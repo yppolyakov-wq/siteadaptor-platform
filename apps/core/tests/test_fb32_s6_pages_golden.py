@@ -224,6 +224,10 @@ def _promo_detail(cfg, *, others=True, **kw):
     from apps.promotions.tests import test_fb31p3_promo_golden as p3
 
     promo = p3._promo("Brot der Woche", **kw)
+    if kw.get("page_style"):
+        # FB-33 M6 (Р3-A11): свой код шаблона — у старой акции («не тронута», `{}`)
+        type(promo)._base_manager.filter(pk=promo.pk).update(structure={})
+        promo.structure = {}
     if others:
         p3._promo("Kuchen der Woche", days=5)
         p3._promo("Kaffee der Woche", days=6)

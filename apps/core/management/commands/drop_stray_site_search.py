@@ -35,6 +35,11 @@ TOUCHED = ("sections", "page_blocks", "i18n")
 ATTEMPTS = 3
 HOME = "home"  # хост `sections` для `banned_blocks`
 AUDIT_ACTION = "tenant.site_config_cleanup"
+#: FB-33 M6b2 (ревью SF-L8): снимок чистки — только ключи конфига
+UNDO_COPIES_WARNING = (
+    "ВНИМАНИЕ: --undo возвращает только настройки сайта; блоки «Suche», снятые в своих "
+    "структурах страниц (копиях), не возвращаются."
+)
 
 
 @dataclass
@@ -231,6 +236,36 @@ def apply_tenant(tenant_pk, *, dry_run: bool = False) -> Outcome:
     return Outcome("busy")
 
 
+def _stray_rows(value) -> bool:
+    rows = value.get("rows") if isinstance(value, dict) else None
+    banned = _stray("")  # страница объекта, категории, группы — не 404
+    return any(
+        isinstance(r, dict) and siteconfig.cblock_type(r.get("key")) in banned for r in rows or ()
+    )
+
+
+def patch_copies(tenant, *, dry_run: bool = False):
+    """FB-33 M6b2 (§5.2a, §6.2 Б): то же снятие в своих структурах страниц сайта
+    (`object_structure.walk`) — только через `patch_system(caller="site_search")` (сужение,
+    без потолка: команда деплоя). → (найдено копий, `Patched` | None при `--dry-run` или
+    когда найти нечего)."""
+    from django_tenants.utils import tenant_context
+
+    from apps.core import object_structure
+
+    with tenant_context(tenant):
+        refs = [r for r, value in object_structure.walk() if _stray_rows(value)]
+        if dry_run or not refs:
+            return len(refs), None
+
+        def transform(copy: dict):
+            if not _stray_rows(copy):
+                return None
+            return {**copy, "rows": [r for r in copy["rows"] if not _stray_rows({"rows": [r]})]}
+
+        return len(refs), object_structure.patch_system(refs, transform, caller="site_search")
+
+
 def _describe(changes) -> str:
     return ", ".join(
         f"{host} -{count}" + (" ПУСТО" if empty else "") for host, count, empty in changes
@@ -243,7 +278,12 @@ class Command(BaseCommand):
     def add_arguments(self, parser):
         parser.add_argument("--schema", default="", help="один сайт (иначе все)")
         parser.add_argument("--dry-run", action="store_true", help="только отчёт, без записи")
-        parser.add_argument("--undo", action="store_true", help="откат последней чистки")
+        parser.add_argument(
+            "--undo",
+            action="store_true",
+            help="откат последней чистки настроек сайта; снятия в своих структурах страниц "
+            "(копиях) не откатываются",
+        )
 
     def handle(self, *args, **options):
         from apps.core import config_migration as cm
@@ -258,10 +298,12 @@ class Command(BaseCommand):
             if not tenants.exists():
                 raise CommandError(f"нет такого сайта: {options['schema']}")
         if options["undo"]:
+            self.stderr.write(UNDO_COPIES_WARNING)
             self._undo(tenants, cm)
             return
         dry = options["dry_run"]
         keys = ("sites", "blocks", "empty", "unaligned", "malformed", "gone", "busy", "rb", "cache")
+        keys += ("copies", "copies_skipped")
         n = dict.fromkeys(keys, 0)
         failed, total = [], 0
         for tenant in tenants.only("pk", "schema_name"):
@@ -276,14 +318,34 @@ class Command(BaseCommand):
                 self.stderr.write(f"{name}: ОШИБКА {type(exc).__name__}")
                 continue
             self._report(name, out, n)
+            try:
+                found, got = patch_copies(tenant, dry_run=dry)
+            except Exception as exc:  # noqa: BLE001 — один сайт не останавливает остальные
+                logger.exception("%s: %s copies failed", REASON, name)
+                failed.append(name)
+                self.stderr.write(f"{name}: ОШИБКА копий {type(exc).__name__}")
+                continue
+            if found:
+                n["copies"] += found
+                self.stdout.write(
+                    f"{name}: своих структур с «Suche» {found}"
+                    + (f", снято {got.done}, пропущено {got.skipped}" if got else "")
+                )
+                if got and got.skipped:
+                    n["copies_skipped"] += got.skipped
+                    logger.warning("%s: %s — %d copies skipped (broken)", REASON, name, got.skipped)
         self.stdout.write(
             f"{'Проверка' if dry else 'Чистка'}: схем {total}, сайтов с чисткой {n['sites']}, "
             f"блоков {n['blocks']}, страниц пустых {n['empty']}, переводов не выровнено "
             f"{n['unaligned']}, с ошибкой формы {n['malformed']}, исчезли {n['gone']}, занято "
-            f"{n['busy']}, откачено владельцем {n['rb']}, кэш не сброшен {n['cache']}"
+            f"{n['busy']}, откачено владельцем {n['rb']}, кэш не сброшен {n['cache']}, "
+            f"своих структур {n['copies']} (пропущено {n['copies_skipped']})"
         )
         if failed:
             raise CommandError(f"не обработаны сайты: {', '.join(failed)}")
+        if n["copies_skipped"]:
+            # ревью SF-HIGH: битая копия осталась с блоком «Suche» — код ≠ 0 (WARN шага деплоя)
+            raise CommandError(f"битых копий: {n['copies_skipped']} — чинить вручную")
         if n["busy"]:
             raise CommandError(f"занято сайтов: {n['busy']} — повторите команду")
         if n["cache"]:

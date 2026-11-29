@@ -114,6 +114,19 @@ def detail_parts(cfg, own_style: str, site_default: str, host: str = "") -> pp.P
     return parts
 
 
+def promo_detail_parts(cfg, promo, site_default: str, own_page=None) -> pp.Parts:
+    """FB-33 M6b1a: вид «Angebot» страницы акции `promo` по её эффективной странице (§6.1).
+    Свой хост («nur diese») — только у не тронутой (`{}`); у своей `cfg` уже несёт строки копии
+    (`detail_parts.page_config`). Код шаблона акции (`page_style`, читается лишь при
+    `PAGE_LEGACY_READ=1`) — тоже только у не тронутой (Р3-A11: `object_structure.page_style`)."""
+    from apps.core import object_structure
+
+    if own_page is None:
+        own_page = object_structure.page(cfg, "promo", promo)
+    style = object_structure.page_style(promo)
+    return detail_parts(cfg, style, site_default, own_page.legacy_host)
+
+
 def group_parts(cfg, key: str) -> pp.Parts:
     """FB-31 P3 R6: вид страницы группы акций `key` — тем же правилом, что деталь акции:
     свои блоки группы («nur diese») → свой шаблон группы (`promo_groups[key].style`) →

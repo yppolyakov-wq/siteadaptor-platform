@@ -884,6 +884,9 @@ def _service_rich_context(request, service, tenant) -> dict:
     _raw = page_settings.raw_config(request)
     from apps.core import object_structure
 
+    # FB-33 M6b1a: эффективная страница услуги (своя копия — её строки, разделы, шаблон)
+    own_page = detail_parts.object_page(request, _raw, "service", service)
+    _raw = detail_parts.request_page_config(request, _raw, own_page)
     # FB-29.4b: общие настройки + отличия этой услуги (свои показ/скрытие, шаблон).
     _hidden = object_structure.effective_hidden(_raw, "booking", service)
     # Фидбэк 2026-08-04: пикер «выбор специалиста» и секция «Team» — только когда
@@ -955,6 +958,7 @@ def _service_rich_context(request, service, tenant) -> dict:
 
     return {
         "service": service,
+        "own_page": own_page,
         # LS-1: wa.me-ссылка видео-консультации (пусто = секция не видна).
         "video_wa_url": _video_wa_url,
         # UA2-1 (U-A): единый контракт продаваемой сущности (шов UA3/UA4).

@@ -14,6 +14,7 @@ import logging
 from datetime import timedelta
 
 from django.conf import settings
+from django.db import transaction
 from django.utils import timezone
 from django_tenants.utils import get_tenant_model, tenant_context
 
@@ -160,8 +161,9 @@ _RECUR_CLONE_FIELDS = (
     "target_rules",
     "discount_style",
     "card_style",
-    # FB-31.7: шаблон страницы копируется до B3b (строки схемы — `copy_blocks`; без хоста у
-    # родителя вид наследника держит его код — ревью B3a)
+    # FB-31.7: шаблон страницы копируется до B3b (строки схемы — копией структуры; без неё
+    # у родителя вид наследника держит его код — ревью B3a). `structure` сюда не входит:
+    # её пишет `object_structure.clone` (FB-33 M6b2)
     "page_style",
     "group",
     "group_i18n",
@@ -220,24 +222,52 @@ def _spawn_recurrence(promo, now):
     new_starts, new_ends = _next_window(
         promo.starts_at, promo.ends_at, promo.recurrence, now, rules=promo.target_rules
     )
-    heir = Promotion(
-        status="draft",
-        starts_at=new_starts,
-        ends_at=new_ends,
-        recurrence=promo.recurrence,
-        # ревью GA-8: JSON-поля — копией, наследник не делит словари с родителем
-        **{f: copy.deepcopy(getattr(promo, f)) for f in _RECUR_CLONE_FIELDS},
-    )
-    heir.save()
-    PromotionSM().apply(heir, "scheduled")
-    # FB-31.7 B1b-2: своя схема акции (строки шаблона и свои блоки) — у наследника тоже
-    from apps.core import object_structure
+    # FB-33 M6b2 (ревью DR-M4): наследник, его структура и погашение повтора — одной
+    # транзакцией: сбой посередине не оставляет наследника при живом `recurrence` родителя
+    # (иначе следующий тик дал бы второго)
+    with transaction.atomic():
+        heir = Promotion(
+            status="draft",
+            starts_at=new_starts,
+            ends_at=new_ends,
+            recurrence=promo.recurrence,
+            # ревью GA-8: JSON-поля — копией, наследник не делит словари с родителем
+            **{f: copy.deepcopy(getattr(promo, f)) for f in _RECUR_CLONE_FIELDS},
+        )
+        heir.save()
+        PromotionSM().apply(heir, "scheduled")
+        _clone_structure(promo, heir)
 
-    object_structure.copy_blocks("promo", promo, heir)
-
-    promo.recurrence = Promotion.NO_RECUR
-    promo.save(update_fields=["recurrence", "updated_at"])
+        promo.recurrence = Promotion.NO_RECUR
+        promo.save(update_fields=["recurrence", "updated_at"])
     return heir
+
+
+def _clone_structure(promo, heir) -> None:
+    """FB-33 M6b2 (§7.6): своя структура страницы акции — копией в поле наследника
+    (`object_structure.clone` → `write_system(caller="clone")`), хостов в настройках не
+    создаёт (Л8). Тот же путь, что у повтора серии (`prepare_clone`): своя копия — копией
+    без маркеров переноса; родитель `{}` со старыми отличиями — кандидатом; иначе
+    наследник «наследует» (`{"v": 1}`). Отказ проверки копии (сайт исчез, копия не
+    проходит проверку) — наследник живёт с общей структурой, `logger.error` с id акции."""
+    from django.db import connection
+
+    from apps.core import object_structure
+    from apps.core.aufbau_draft import DraftConflict
+    from apps.core.site_schema import SchemaError
+
+    tenant = getattr(connection, "tenant", None)
+    config = getattr(tenant, "site_config", None) or {}
+    try:
+        object_structure.clone(config, "promo", promo, heir)
+    except (SchemaError, DraftConflict) as exc:
+        logger.error(
+            "roll_recurring: structure not cloned from promo %s to heir %s in %s (%s)",
+            promo.pk,
+            heir.pk,
+            getattr(tenant, "schema_name", ""),
+            exc,
+        )
 
 
 def roll_due_recurring(now=None) -> int:
@@ -256,7 +286,11 @@ def roll_due_recurring(now=None) -> int:
     )
     spawned = 0
     for promo in due:
-        _spawn_recurrence(promo, now)
+        try:
+            _spawn_recurrence(promo, now)
+        except Exception:  # noqa: BLE001 — одна акция не останавливает остальные (DR-M4)
+            logger.exception("roll_recurring: promo %s not spawned", promo.pk)
+            continue
         spawned += 1
     return spawned
 

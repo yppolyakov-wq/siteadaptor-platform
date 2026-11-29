@@ -340,7 +340,8 @@ def page_flow(context, host):
     if getattr(request, "tenant", None) is None:
         return empty
     try:
-        return detail_parts.flow_ctx(page_settings.raw_config(request), host)
+        raw = _own_raw(request, page_settings.raw_config(request), _own_page(context))
+        return detail_parts.flow_ctx(raw, host)
     except Exception:  # noqa: BLE001 — сбой превью не роняет страницу формы (как page_blocks)
         logger.warning("page_flow failed for %s", host, exc_info=True)
         return empty
@@ -368,6 +369,11 @@ def page_blocks(context, page_key, part="after"):
         raw = page_settings.raw_config(request)
     except Exception:  # noqa: BLE001 — превью не должно ронять витрину
         raw = tenant.site_config
+    # FB-33 M6b1a: страница объекта со своей копией — общий хост вида из копии (страницу
+    # кладёт в контекст вьюха; без неё — сохранённое/черновик, как прежде)
+    own_page = _own_page(context)
+    raw = _own_raw(request, raw, own_page)
+    pb_own = bool(own_page) and own_page.state == "own" and page_key == own_page.shared_host
     # Аудит переводов 2026-08-13: блоки берём из ЛОКАЛИЗОВАННОГО конфига — раньше
     # тег читал их из голого normalize, и текст C-блоков страниц («Über uns»,
     # корзина) оставался немецким на любой локали даже при готовом оверлее.
@@ -429,8 +435,13 @@ def page_blocks(context, page_key, part="after"):
         clean = {"pb_rows": siteconfig.group_block_rows(blocks), "pb_page_key": page_key}
         clean.update({"site": site, "is_preview": is_preview})
         return mark_safe(render_to_string("storefront/_page_blocks.html", clean, request=request))
+    if pb_own and not blocks:
+        return ""  # решение 19: на своей структуре нет пустого места «＋» Студии
     rows = siteconfig.group_block_rows(blocks)
     ctx = {**context.flatten(), "pb_rows": rows, "pb_page_key": page_key}
+    if pb_own:
+        ctx["pb_own"] = True
+        ctx["pb_de"] = _untranslated_ids(own_page, blocks)
     # UC2-3(b): ссылочным секциям (faq_ref/…) нужен глобальный `site` — на
     # страницах его нет в контексте (в отличие от главной); отдаём тот же
     # локализованный конфиг, НЕ переопределяя, если вьюха уже положила свой.
@@ -438,6 +449,62 @@ def page_blocks(context, page_key, part="after"):
     ctx.setdefault("pb_raw", raw)  # FB-33 M2b-2b: черновик своих вопросов в превью
     html = render_to_string("storefront/_page_blocks.html", ctx, request=request)
     return mark_safe(html)
+
+
+def _own_page(context):
+    """Эффективная страница объекта, которую вьюха положила в контекст (`own_page`), или None."""
+    from apps.core import object_structure
+
+    page = context.get("own_page") if hasattr(context, "get") else None
+    return page if isinstance(page, object_structure.OwnPage) else None
+
+
+def _own_raw(request, raw, own_page):
+    """Конфиг страницы объекта — одной памяткой запроса с вьюхой
+    (`detail_parts.request_page_config`)."""
+    from apps.core import detail_parts
+
+    return detail_parts.request_page_config(request, raw, own_page)
+
+
+def _untranslated_ids(own_page, blocks) -> set:
+    """FB-33 M6 (вопрос 36): блоки копии, чей текст на языке посетителя не переведён, —
+    показаны по-немецки и помечаются `lang="de"` (WCAG 3.1.2)."""
+    from django.conf import settings
+
+    base = settings.LANGUAGE_CODE[:2]
+    loc = (get_language() or base)[:2]
+    if loc == base:
+        return set()
+    done = own_page.i18n.get(loc) if loc in siteconfig.overlay_locales() else None
+    done = done if isinstance(done, dict) else {}
+    out = set()
+    for b in blocks:
+        data = b.get("data") if isinstance(b.get("data"), dict) else {}
+        if b.get("id") and _has_text(data) and not (done.get(b["id"]) or {}).get("data"):
+            out.add(b["id"])
+    return out
+
+
+def _has_text(value, depth: int = 0) -> bool:
+    """Есть ли в данных блока переводимый текст — и во вложенных списках (вопросы FAQ,
+    пункты): то же правило поля, что у оверлея переводов (`siteconfig._split_node`)."""
+    if depth > _TEXT_DEPTH:
+        return False
+    if isinstance(value, str):
+        return bool(value.strip())
+    if isinstance(value, dict):
+        return any(
+            siteconfig._is_translatable_field(k) and _has_text(v, depth + 1)
+            for k, v in value.items()
+        )
+    if isinstance(value, list):
+        return any(_has_text(item, depth + 1) for item in value)
+    return False
+
+
+#: глубина обхода данных блока (`object_structure.MAX_DEPTH` — потолок формата копии)
+_TEXT_DEPTH = 8
 
 
 def _drop_empty_faq(blocks: list, page_key, site, context=None, raw=None) -> list:
@@ -628,6 +695,8 @@ def object_blocks(context, kind, obj, part="after"):
     host = object_structure.object_host(kind, obj)
     if not host or request is None:
         return ""
+    if object_structure.state_of(obj) != object_structure.STATE_LEGACY:
+        return ""  # FB-33 M6: у наследующей и своей страницы старого хоста объекта нет
     try:
         raw = page_settings.raw_config(request)
     except Exception:  # noqa: BLE001 — превью не должно ронять витрину

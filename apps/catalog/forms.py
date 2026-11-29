@@ -185,12 +185,67 @@ def move_category_blocks(old_slug: str, new_slug: str | None) -> bool:
     (длиннее 60 знаков), схему не уносит — она убирается."""
     # FB-29.2c: места показа баннеров («Wo zeigen») переезжают вместе с адресом.
     from apps.core import banners, content_pages
+    from apps.core.page_axes_objects import touched_q
     from apps.tenants import siteconfig
 
     banners.rename_place(f"category:{old_slug}", f"category:{new_slug}" if new_slug else "")
     if new_slug and not siteconfig.category_host(new_slug):
         new_slug = None
+    if new_slug and Category.objects.filter(touched_q(), slug=new_slug).exists():
+        # FB-33 M6b2 (§5.5, §4.4 №1): своя структура едет со строкой категории; старый хост
+        # помеченной категории — мёртвые данные: за слагом не едет (новых старых хостов нет)
+        # и снимается (новая категория со старым слагом его не подхватит, A-12)
+        return _drop_dead_category_host(old_slug, new_slug)
     return content_pages.move_page_blocks(old_slug, new_slug, prefix="catalog:")
+
+
+def _drop_dead_category_host(old_slug: str, new_slug: str) -> bool:
+    """Смена слага категории с `v`: SEO страницы едет за адресом (как у `move_page_blocks`),
+    мёртвый хост `catalog:<старый>` и его переводы снимаются. Одна запись под блокировкой.
+
+    Ревью DR-M7: пока у категории `src == "migrate"`, старый хост — источник
+    `migrate_object_structures --undo`: его не снимаем (за слагом он не едет и не читается —
+    объект с `v` старое хранилище не видит)."""
+    import copy
+    import logging
+
+    from django.db import connection, transaction
+
+    from apps.core import content_pages
+    from apps.tenants import siteconfig
+    from apps.tenants.models import Tenant
+
+    tenant = getattr(connection, "tenant", None)
+    if tenant is None or not getattr(tenant, "pk", None) or not old_slug:
+        return False
+    src = f"{siteconfig.CATEGORY_HOST_PREFIX}{old_slug}"
+    dst = f"{siteconfig.CATEGORY_HOST_PREFIX}{new_slug}"
+    structure = Category.objects.filter(slug=new_slug).values_list("structure", flat=True).first()
+    keep = isinstance(structure, dict) and structure.get("src") == "migrate"
+    dropped = 0
+    with transaction.atomic():
+        fresh = Tenant.objects.select_for_update().filter(pk=tenant.pk).first()
+        if fresh is None:
+            return False
+        config = copy.deepcopy(fresh.site_config or {})
+        changed = content_pages._move_seo(config, src, dst)
+        nodes = [] if keep else [config, *content_pages._i18n_nodes(config)]
+        for node in nodes:
+            pb = node.get("page_blocks")
+            if isinstance(pb, dict) and src in pb:
+                pb.pop(src)
+                dropped += 1
+        if not (changed or dropped):
+            return False
+        fresh.site_config = config
+        fresh.save(update_fields=["site_config"])
+        tenant.site_config = config
+    logging.getLogger(__name__).info(
+        "move_category_blocks: dead category host dropped in %d node(s)%s",
+        dropped,
+        " (kept: migrate source)" if keep else "",
+    )
+    return True
 
 
 class ProductForm(OverlayI18nFormMixin, DynamicI18nFormMixin, forms.ModelForm):
