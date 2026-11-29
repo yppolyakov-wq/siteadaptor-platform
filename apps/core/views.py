@@ -3180,10 +3180,21 @@ def home_builder_view(request):
                 htx_stale,
                 htx_written,
             )
+            # FB-33 стык M6b2+M6c1: служебный `scope` в своих структурах — та же транзакция
+            copies = list_blocks.apply_type_scope_copies(saved_cfg)
             # FB-33 M6c1 (решения 10, 19): хосты своих структур — как в свежей строке
+            if copies is not None and copies.done:
+                saved_cfg = siteconfig.normalize(saved_cfg)  # вид типа — в `promo_groups`
             _studio_store(
                 request.tenant, saved_cfg, fresh_row.site_config, update_fields=update_fields
             )
+        if copies is not None and copies.refused:
+            logging.getLogger(__name__).error(
+                "studio save: type scope of own structures refused (%s) in %s",
+                copies.refused,
+                request.tenant.schema_name,
+            )
+            messages.warning(request, _("Diese Einstellung kann hier nicht gespeichert werden."))
         messages.success(request, _("Gespeichert."))
         # ревью №1: пропуск секции виден — заметка на каждую
         section_labels = {key: label for key, label, _default in siteconfig.SECTIONS}

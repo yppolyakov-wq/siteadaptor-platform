@@ -263,7 +263,6 @@ def _structure_writes(queries) -> int:
     )
 
 
-@pytest.mark.xfail(strict=True, reason="FB-33 стык M6b2+M6c1: ещё не сделано")
 def test_m6_studio_save_walks_type_scope_copies(site, monkeypatch):
     from apps.core import list_blocks
 
@@ -278,7 +277,19 @@ def test_m6_studio_save_walks_type_scope_copies(site, monkeypatch):
     monkeypatch.setattr(list_blocks, "apply_type_scope_copies", spy)
     _own_with_scope()
     _builder(site, {"hero_title": "Neu"})
-    assert seen, "Save Студии не обошёл копии"
+    assert seen and seen[0] is not None, "Save Студии не обошёл копии"
+    assert seen[0].refused == ""
+
+
+@pytest.mark.xfail(
+    strict=True, reason="M6c2: patch_system читает сырую копию для чисток (DR-HIGH M6b2)"
+)
+def test_m6_studio_save_cleans_scope_of_copy(site):
+    """Save Студии снимает служебный `scope` в копии (done ≥ 1) — после правки ядра M6c2."""
+    obj = _own_with_scope()
+    _builder(site, {"hero_title": "Neu"})
+    value = type(obj)._base_manager.filter(pk=obj.pk).values_list("structure", flat=True).get()
+    assert all("scope" not in (r.get("data") or {}) for r in value["rows"])
 
 
 def test_m6_studio_preview_and_autosave_do_not_walk_copies(site, monkeypatch):
@@ -297,7 +308,6 @@ def test_m6_studio_preview_and_autosave_do_not_walk_copies(site, monkeypatch):
     assert _structure_writes(ctx.captured_queries) == 0
 
 
-@pytest.mark.xfail(strict=True, reason="FB-33 стык M6b2+M6c1: ещё не сделано")
 def test_m6_studio_save_reports_refused_copies(site, monkeypatch):
     from django.contrib.messages import get_messages
 
