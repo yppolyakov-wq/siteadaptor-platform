@@ -49,7 +49,8 @@ def test_site_default_applies_to_every_offer():
 def test_own_style_beats_the_site_default():
     """«Только эта акция» — ради этого поле и заводилось (длинный рассказ у одной,
     короткий флаер у другой)."""
-    promo = PromotionFactory(status="active", page_style="kompakt")
+    # FB-33 M6b1a: свой `page_style` — поле старого хранилища, объект явно {}
+    promo = PromotionFactory(status="active", page_style="kompakt", structure={})
     html = _render(promo, {"site_defaults": {"promo_detail_style": "plakat"}})
     assert 'data-promo-detail="kompakt"' in html
 

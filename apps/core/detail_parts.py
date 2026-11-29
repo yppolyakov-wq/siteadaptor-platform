@@ -8,14 +8,14 @@
 владельца: «после последнего раздела — как сейчас»). Строк разделов нет — все блоки в хвосте,
 страница байт-в-байт прежняя.
 
-Модуль чистый (без БД).
+Модуль чистый (без БД); исключение — `own_draft` (право на превью черновика своей копии).
 """
 
 from __future__ import annotations
 
 import logging
 
-from apps.core import detail_sections
+from apps.core import detail_sections, object_structure
 
 logger = logging.getLogger(__name__)
 
@@ -134,14 +134,12 @@ KAUF_FIRST = frozenset({"service_detail", "product_detail", "stay_detail"})
 #: FB-32 S4: страницы с разделами, но без покупки (строки «Buchung» в схеме нет)
 
 
-#: FB-31 P5 R8: вид объекта → общий хост его детали (у тура — страница событий)
-OBJECT_SHARED = {
-    "product": "product_detail",
-    "service": "service_detail",
-    "stay": "stay_detail",
-    "event": "event_detail",
-    "tour": "event_detail",
-}
+#: FB-31 P5 R8: вид объекта → общий хост его детали (у тура — страница событий).
+#: FB-33 M6b1a: вывод из единого реестра `object_structure.KINDS` (без акции, Р1-4)
+OBJECT_SHARED = object_structure.object_shared()
+#: FB-33 M6 §7.4: ключ сессии черновиков страниц объекта (своя копия); пишет черновик
+#: (`aufbau_draft`, M6c2), витрина только читает — `own_draft`
+OWN_DRAFT_KEY = "aufbau_own"
 
 
 def module_of(host: str) -> str:
@@ -354,12 +352,13 @@ def flow(
 def own_anchors(config, kind: str, obj, order: list[str]) -> dict | None:
     """R8: якоря своих блоков объекта ({"host", "lead", "after", "tail"}) — None, если строк
     разделов у объекта нет (свои блоки одним куском, как раньше: `object_blocks`)."""
-    from apps.core import object_structure
     from apps.tenants import siteconfig
 
     host = object_structure.object_host(kind, obj)
     if not host or kind not in OBJECT_SHARED:
         return None
+    if object_structure.state_of(obj) != object_structure.STATE_LEGACY:
+        return None  # FB-33 M6: свои блоки наследующей и своей страницы — не старый хост
     # ревью R8: всегда по НОРМАЛИЗОВАННОМУ конфигу — вьюха и тег хвоста видят одни якоря
     # (сырой черновик хранит якоря, которые нормализация уплотняет)
     raw = (siteconfig.normalize(config).get("page_blocks") or {}).get(host)
@@ -370,12 +369,13 @@ def own_anchors(config, kind: str, obj, order: list[str]) -> dict | None:
 
 def object_order(config, kind: str, obj) -> list[str]:
     """R8: полный порядок разделов страницы объекта (со скрытыми) — у товара и номера
-    постоянный, у прочих — свой порядок объекта поверх общего."""
-    from apps.core import object_structure
-
+    постоянный, у прочих — свой порядок объекта поверх общего (FB-33 M6: у объекта с `v` —
+    порядок его эффективной страницы)."""
     host = OBJECT_SHARED.get(kind, "")
     if host in FIXED_ORDER:
         return list(flow_section_keys(host))
+    if object_structure.state_of(obj) != object_structure.STATE_LEGACY:
+        return list(object_structure.page(config, kind, obj).order)
     return object_structure.effective_full_order(config, module_of(host), obj)
 
 
@@ -463,15 +463,16 @@ def object_for_host(host: str):
 def object_edit_rows(config, host: str, rows) -> list[dict]:
     """Строки схемы ОДНОГО объекта: его разделы (свой порядок и видимость «nur hier») и
     свои блоки между ними. Объекта нет — прежний плоский список своих блоков."""
-    from apps.core import object_structure
-
     obj = object_for_host(host)
     if obj is None:
         return [r for r in (rows if isinstance(rows, list) else []) if isinstance(r, dict)]
     kind = object_kind(host)
     module = module_of(OBJECT_SHARED[kind])
     order = object_order(config, kind, obj)
-    hidden = object_structure.effective_hidden(config, module, obj)
+    if object_structure.state_of(obj) != object_structure.STATE_LEGACY:
+        hidden = set(object_structure.page(config, kind, obj).hidden)
+    else:
+        hidden = object_structure.effective_hidden(config, module, obj)
     return edit_rows(config, host, rows, order, hidden)
 
 
@@ -480,8 +481,8 @@ def object_lift(
 ) -> tuple[list[dict], dict | None]:
     """Обратно из строк схемы объекта: (строки для `page_blocks[host]` — якоря и свои блоки,
     пусто, если своих блоков нет; состояние разделов {hidden, shown, order} для
-    `page_override` объекта либо None — строк разделов нет, ничего не менять)."""
-    from apps.core import object_structure
+    `page_override` объекта либо None — строк разделов нет, ничего не менять). FB-33 M6:
+    у объекта с `v` старых отличий нет (`_raw` пуст) — черновик копии пишет M6c2."""
     from apps.tenants import siteconfig
 
     if obj is None:  # ревью R8: `commit` передаёт объект, заблокированный в транзакции
@@ -760,3 +761,136 @@ def own_tail(config, kind: str, obj) -> str | None:
     if own is None:
         return None
     return ids_part(own["tail"]) if own["tail"] else ""
+
+
+# ───────── FB-33 M6b1a: эффективная страница объекта на витрине ─────────
+
+
+def own_draft(request) -> dict | None:
+    """Черновик своей копии в превью (`?preview=1&aufbau=<код>`) — `{"code", "copy",
+    "reset"}` для `object_structure.page(draft=…)` либо None. Только члену команды с правом
+    сайта (`page_settings._may_preview`); применит его `page()` и только у объекта этого
+    кода (S-3)."""
+    get = getattr(request, "GET", None)
+    if get is None or get.get("preview") != "1" or get.get("stand") == "saved":
+        return None
+    code = (get.get("aufbau") or "")[:120]
+    session = getattr(request, "session", None)
+    if not code or session is None:
+        return None
+    drafts = session.get(OWN_DRAFT_KEY)
+    entry = drafts.get(code) if isinstance(drafts, dict) else None
+    if not isinstance(entry, dict):
+        return None
+    from apps.core import page_settings
+
+    if not page_settings._may_preview(request):
+        return None
+    return {"code": code, "copy": entry.get("copy"), "reset": bool(entry.get("reset"))}
+
+
+def object_page(request, config, kind: str, obj):
+    """Эффективная страница объекта детальной вьюхи (§6.1): `object_structure.page` с
+    черновиком превью этого объекта. Вьюха зовёт после всех проверок 404 и кладёт результат
+    в контекст (`own_page`) — привязки к запросу нет. Черновик — только при праве видеть
+    объекты вида (§8.5, решение 11: `object_structure.may_view`), иначе сохранённое."""
+    draft = own_draft(request)
+    if draft is not None and not _may_view(request, kind):
+        draft = None
+    return object_structure.page(config, kind, obj, draft=draft)
+
+
+def _may_view(request, kind: str) -> bool:
+    user = getattr(request, "user", None)
+    if not getattr(user, "is_authenticated", True):
+        return False
+    try:
+        return object_structure.may_view(user, kind)
+    except Exception:  # noqa: BLE001 — fail closed (как `page_settings._may_preview`)
+        logger.warning("own draft: rights check failed for %s", kind, exc_info=True)
+        return False
+
+
+def request_page_config(request, config, own_page):
+    """`page_config` один раз на запрос: вьюха и теги блоков (их зовут на каждый кусок
+    страницы) с той же парой (конфиг, страница) получают тот же словарь — и кэш
+    локализованного конфига тега не промахивается."""
+    if own_page is None or own_page.state != object_structure.STATE_OWN:
+        return config
+    memo = getattr(request, "_own_page_raw", None)
+    if memo and memo[0] is config and memo[1] is own_page:
+        return memo[2]
+    out = page_config(config, own_page)
+    try:
+        request._own_page_raw = (config, own_page, out)
+    except AttributeError:
+        pass
+    return out
+
+
+def page_config(config, own_page):
+    """Конфиг, которым рисуется страница объекта: у своей копии (`own`) — общий хост вида,
+    его разделы, шаблон, настройки и переводы строк — из копии (поверх копии `config`); у
+    не тронутой и наследующей — `config` как есть (тот же объект: старый путь байт-в-байт)."""
+    if own_page is None or own_page.state != object_structure.STATE_OWN:
+        return config
+    import copy
+
+    from apps.tenants import siteconfig
+
+    out = dict(config) if isinstance(config, dict) else {}
+    host = own_page.shared_host
+    blocks = out.get("page_blocks")
+    blocks = dict(blocks) if isinstance(blocks, dict) else {}
+    blocks[host] = [copy.deepcopy(r) for r in own_page.rows]
+    out["page_blocks"] = blocks
+    module = module_of(host)
+    if module:
+        key = siteconfig.detail_section_config_key(module)
+        node = dict(out[key]) if isinstance(out.get(key), dict) else {}
+        node["hidden"] = sorted(own_page.hidden)
+        node["order"] = list(own_page.order)
+        out[key] = node
+        for section, flag in VISIBILITY_KEYS.get(module, {}).items():
+            out[flag] = section not in own_page.hidden
+        for section, flag in VISIBILITY_ON.get(module, {}).items():
+            out[flag] = section not in own_page.hidden
+    kind = own_page.ref.kind
+    if object_structure.KINDS[kind].has_layout:
+        key = siteconfig._DETAIL_LAYOUT_KEYS[kind]
+        node = dict(out[key]) if isinstance(out.get(key), dict) else {}
+        if own_page.layout:
+            node["layout"] = own_page.layout
+        else:
+            node.pop("layout", None)
+        out[key] = node
+    for code, value in own_page.settings.items():
+        name = object_structure.config_key(code)
+        if value is None:
+            out.pop(name, None)
+        else:
+            out[name] = copy.deepcopy(value)
+    i18n = out.get("i18n")
+    i18n = dict(i18n) if isinstance(i18n, dict) else {}
+    for lang in set(i18n) | set(own_page.i18n):
+        layer = dict(i18n[lang]) if isinstance(i18n.get(lang), dict) else {}
+        pages = layer.get("page_blocks")
+        pages = dict(pages) if isinstance(pages, dict) else {}
+        overlay = own_page.overlay(lang)
+        if any(overlay):
+            pages[host] = overlay
+        else:
+            pages.pop(host, None)
+        if pages:
+            layer["page_blocks"] = pages
+        else:
+            layer.pop("page_blocks", None)
+        if layer:
+            i18n[lang] = layer
+        else:
+            i18n.pop(lang, None)  # язык без переводов — без пустого слоя
+    if i18n:
+        out["i18n"] = i18n
+    else:
+        out.pop("i18n", None)
+    return out

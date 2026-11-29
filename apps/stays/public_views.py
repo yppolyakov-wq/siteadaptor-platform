@@ -417,6 +417,9 @@ def unterkunft_unit(request, pk):
     _raw = page_settings.raw_config(request)
     from apps.core import object_structure
 
+    # FB-33 M6b1a: эффективная страница номера (своя копия — её строки, разделы, шаблон)
+    own_page = detail_parts.object_page(request, _raw, "stay", unit)
+    _raw = detail_parts.request_page_config(request, _raw, own_page)
     # FB-29 R5: общие настройки + отличия этого номера
     _hidden = object_structure.effective_hidden(_raw, "stays", unit)
     # UA4-2: data-driven секции ТЕЛА детали (description/amenities/reviews) — цикл в шаблоне
@@ -449,6 +452,7 @@ def unterkunft_unit(request, pk):
 
     ctx = {
         "unit": unit,
+        "own_page": own_page,
         # UA2-1 (U-A): единый контракт продаваемой сущности (шов UA3/UA4).
         # UA3-2: buybox_ready = валидный выбор дат → _buybox рендерит POST-форму.
         "sellable": sellable_for("stay", unit, buybox_ready=bool(quote and quote["available"])),
