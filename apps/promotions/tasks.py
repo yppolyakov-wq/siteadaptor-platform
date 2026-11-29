@@ -217,47 +217,75 @@ def _closed(closures, day) -> bool:
 def _spawn_recurrence(promo, now):
     """Создать запланированного наследника завершившейся повторяющейся акции.
 
-    recurrence уходит к наследнику, у родителя гасится → цепочка одиночная.
+    recurrence уходит к наследнику, у родителя гасится → цепочка одиночная. Кандидат
+    `promo` прочитан без блокировки: под транзакцией строка родителя перечитывается
+    `FOR UPDATE SKIP LOCKED` с тем же `recurrence` (ревью БД M6b2 MEDIUM-1) — занята другим
+    проходом beat или повтор уже погашен → None, второго наследника нет.
     """
-    new_starts, new_ends = _next_window(
-        promo.starts_at, promo.ends_at, promo.recurrence, now, rules=promo.target_rules
-    )
     # FB-33 M6b2 (ревью DR-M4): наследник, его структура и погашение повтора — одной
     # транзакцией: сбой посередине не оставляет наследника при живом `recurrence` родителя
     # (иначе следующий тик дал бы второго)
     with transaction.atomic():
+        # порядок блокировок писателя структуры (`object_structure`: Tenant → объект) —
+        # строку арендатора первой, иначе `write_system` клона брал бы её после строки
+        # акции (инверсия с правкой страницы в кабинете)
+        config = _lock_site_config()
+        locked = (
+            Promotion.objects.select_for_update(skip_locked=True)
+            .filter(pk=promo.pk, status="ended", recurrence=promo.recurrence)
+            .first()
+        )
+        if locked is None:
+            return None
+        new_starts, new_ends = _next_window(
+            locked.starts_at, locked.ends_at, locked.recurrence, now, rules=locked.target_rules
+        )
         heir = Promotion(
             status="draft",
             starts_at=new_starts,
             ends_at=new_ends,
-            recurrence=promo.recurrence,
+            recurrence=locked.recurrence,
             # ревью GA-8: JSON-поля — копией, наследник не делит словари с родителем
-            **{f: copy.deepcopy(getattr(promo, f)) for f in _RECUR_CLONE_FIELDS},
+            **{f: copy.deepcopy(getattr(locked, f)) for f in _RECUR_CLONE_FIELDS},
         )
         heir.save()
         PromotionSM().apply(heir, "scheduled")
-        _clone_structure(promo, heir)
+        _clone_structure(locked, heir, config)
 
-        promo.recurrence = Promotion.NO_RECUR
-        promo.save(update_fields=["recurrence", "updated_at"])
+        locked.recurrence = Promotion.NO_RECUR
+        locked.save(update_fields=["recurrence", "updated_at"])
     return heir
 
 
-def _clone_structure(promo, heir) -> None:
+def _lock_site_config() -> dict:
+    """Строка арендатора соединения под `FOR UPDATE` — `site_config` свежим чтением (не
+    объект Tenant начала прохода). Арендатора без строки (public) — `{}` без блокировки."""
+    from django.db import connection
+
+    from apps.tenants.models import Tenant
+
+    pk = getattr(getattr(connection, "tenant", None), "pk", None)
+    if pk is None:
+        return {}
+    row = Tenant.objects.select_for_update().filter(pk=pk).values_list("site_config", flat=True)
+    return row.first() or {}
+
+
+def _clone_structure(promo, heir, config) -> None:
     """FB-33 M6b2 (§7.6): своя структура страницы акции — копией в поле наследника
     (`object_structure.clone` → `write_system(caller="clone")`), хостов в настройках не
     создаёт (Л8). Тот же путь, что у повтора серии (`prepare_clone`): своя копия — копией
-    без маркеров переноса; родитель `{}` со старыми отличиями — кандидатом; иначе
-    наследник «наследует» (`{"v": 1}`). Отказ проверки копии (сайт исчез, копия не
-    проходит проверку) — наследник живёт с общей структурой, `logger.error` с id акции."""
+    без маркеров переноса; родитель `{}` со старыми отличиями — кандидатом (по `config`,
+    прочитанному под блокировкой арендатора); иначе наследник «наследует» (`{"v": 1}`).
+    Отказ проверки копии (сайт исчез, копия не проходит проверку) — наследник остаётся
+    с тем, с чем родился (`structure_born` → `{"v": 1}`, «наследует», не `{}`: старое
+    хранилище он не читает), `logger.error` с id акции."""
     from django.db import connection
 
     from apps.core import object_structure
     from apps.core.aufbau_draft import DraftConflict
     from apps.core.site_schema import SchemaError
 
-    tenant = getattr(connection, "tenant", None)
-    config = getattr(tenant, "site_config", None) or {}
     try:
         object_structure.clone(config, "promo", promo, heir)
     except (SchemaError, DraftConflict) as exc:
@@ -265,7 +293,7 @@ def _clone_structure(promo, heir) -> None:
             "roll_recurring: structure not cloned from promo %s to heir %s in %s (%s)",
             promo.pk,
             heir.pk,
-            getattr(tenant, "schema_name", ""),
+            getattr(getattr(connection, "tenant", None), "schema_name", ""),
             exc,
         )
 
@@ -287,11 +315,12 @@ def roll_due_recurring(now=None) -> int:
     spawned = 0
     for promo in due:
         try:
-            _spawn_recurrence(promo, now)
+            heir = _spawn_recurrence(promo, now)
         except Exception:  # noqa: BLE001 — одна акция не останавливает остальные (DR-M4)
             logger.exception("roll_recurring: promo %s not spawned", promo.pk)
             continue
-        spawned += 1
+        if heir is not None:
+            spawned += 1
     return spawned
 
 

@@ -1439,6 +1439,31 @@ class ScopeCopies(NamedTuple):
     refused: str = ""
 
 
+# jsonpath предпроверки: строка копии со служебным `scope` в данных (формат копии —
+# `{"v": 1, "rows": [{"key", "id", "data": {…}}, …]}`, `object_structure`). Надмножество
+# `_stray_scope` (тип строки не сверяется) — точный отбор делает обход
+_SCOPE_JSONPATH = "$.rows[*].data.scope"
+
+
+def _scope_copy_kinds() -> tuple:
+    """Ревью БД M6b2 MEDIUM-3: виды, у которых есть копия со служебным `scope`, — один
+    `EXISTS` на вид (`structure @? jsonpath`), без чтения JSON копий. Пусто — обход
+    (`object_structure.walk`, JSON всех копий) на Save Студии не нужен."""
+    from django.db.models import BooleanField
+    from django.db.models.expressions import RawSQL
+
+    from apps.core import object_structure
+
+    found = []
+    for kind in object_structure.KINDS:
+        model = object_structure.model_of(kind)
+        column = f'"{model._meta.db_table}"."{model._meta.get_field("structure").column}"'
+        has_scope = RawSQL(f"{column} @? %s", (_SCOPE_JSONPATH,), output_field=BooleanField())
+        if model._base_manager.filter(has_scope).exists():
+            found.append(kind)
+    return tuple(found)
+
+
 def apply_type_scope_copies(cfg: dict) -> ScopeCopies | None:
     """FB-33 M6b2 (§5.2a, §6.2 Б): страховка `apply_type_scope` для своих структур страниц
     (`object_structure.walk`) — служебный `scope` из старых данных снимается, охват «Den
@@ -1457,7 +1482,10 @@ def apply_type_scope_copies(cfg: dict) -> ScopeCopies | None:
 
     if not isinstance(cfg, dict):
         return None
-    refs = [r for r, value in object_structure.walk() if _stray_scope(value)]
+    kinds = _scope_copy_kinds()
+    if not kinds:
+        return None
+    refs = [r for r, value in object_structure.walk(kinds) if _stray_scope(value)]
     if not refs:
         return None
     work: dict = {"types": None}

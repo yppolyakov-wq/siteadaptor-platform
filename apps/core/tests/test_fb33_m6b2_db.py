@@ -58,7 +58,6 @@ def _titles(value) -> list:
 # 1 — два прохода beat не дают двух наследников ─────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason="M6b2 ревью БД п.1: правка следующим коммитом")
 def test_m6db_stale_candidate_spawns_no_second_heir(site):
     """Второй проход прочёл кандидата до того, как первый погасил повтор: под блокировкой
     строка уже без `recurrence` — второго наследника нет."""
@@ -73,7 +72,6 @@ def test_m6db_stale_candidate_spawns_no_second_heir(site):
     assert Promotion.objects.exclude(pk=parent.pk).count() == 1
 
 
-@pytest.mark.xfail(strict=True, reason="M6b2 ревью БД п.1: правка следующим коммитом")
 def test_m6db_parent_row_locked_skip_locked(site):
     """Строка родителя берётся `FOR UPDATE SKIP LOCKED` (занятая другим проходом —
     пропускается), а Tenant — раньше строки акции (порядок писателя Tenant → объект)."""
@@ -95,7 +93,6 @@ def test_m6db_parent_row_locked_skip_locked(site):
 # 2 — копия наследнику: свежий конфиг, отказ → «наследует» ─────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason="M6b2 ревью БД п.2: правка следующим коммитом")
 def test_m6db_clone_reads_fresh_site_config(site):
     """Старый хост родителя записан после того, как проход взял арендатора: наследник
     всё равно получает кандидата из свежего `site_config`."""
@@ -136,7 +133,6 @@ def test_m6db_refused_clone_leaves_heir_inheriting(site, monkeypatch):
 # 3 — предпроверка копий с `scope` ──────────────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason="M6b2 ревью БД п.3: правка следующим коммитом")
 def test_m6db_type_scope_precheck_skips_walk(site, monkeypatch):
     """Копий со служебным `scope` нет (есть чистые копии): ни `walk()`, ни чтения JSON
     копий — не больше одного запроса `EXISTS` на вид."""
