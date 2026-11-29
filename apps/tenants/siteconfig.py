@@ -24,7 +24,14 @@ from django.utils.translation import gettext_lazy as _
 from apps.catalog.category_styles import VALID_PAGE_STYLES as _CATEGORY_PAGE_STYLES
 from apps.catalog.category_styles import VALID_ROOT_STYLES as _ROOT_PAGE_STYLES
 from apps.catalog.option_styles import VARIANT_STYLE_KEYS as _CATALOG_VARIANT_STYLE_KEYS
-from apps.core import card_forms, detail_sections, faq_content, faq_views, home_texts
+from apps.core import (
+    card_forms,
+    detail_sections,
+    faq_content,
+    faq_views,
+    home_texts,
+    object_structure,
+)
 from apps.promotions.group_styles import VALID_GROUP_STYLES as _GROUP_PAGE_STYLES
 from apps.promotions.group_styles import VALID_PROMO_PAGE_STYLES as _PROMO_PAGE_STYLES
 from apps.promotions.group_styles import (
@@ -1401,8 +1408,9 @@ _MAX_PROMO_GROUP_HOSTS = 40
 CONTENT_PAGE_HOST_RE = re.compile(r"^seite:[-a-zA-Z0-9_]{1,80}\Z")
 #: FB-29.4b: СВОИ блоки объекта (товар, услуга), видимые только на его странице — хост
 #: «product:<uuid hex>» / «service:<uuid hex>». Свой потолок: объектов тысячи, а конфиг
-#: читается на каждом запросе.
-OBJECT_HOST_KINDS = ("product", "service", "stay", "event", "promo", "tour")
+#: читается на каждом запросе. FB-33 M6b2: состав — вывод из единого реестра видов
+#: (`object_structure.KINDS`, прежний поимённо: товар, услуга, номер, событие, акция, тур).
+OBJECT_HOST_KINDS = object_structure.object_host_kinds()
 _MAX_OBJECT_HOSTS = 120  # общий на все виды (товар, услуга, номер, событие, акция, тур)
 _OBJECT_HOST_RE = re.compile(rf"^(?:{'|'.join(OBJECT_HOST_KINDS)}):[0-9a-f]{{32}}\Z")
 
