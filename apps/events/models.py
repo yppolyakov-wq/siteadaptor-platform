@@ -14,7 +14,7 @@ from django.db import models
 from django.utils.translation import gettext_lazy as _
 
 from apps.core import payment_methods
-from apps.core.models import I18nMixin, TimestampedModel
+from apps.core.models import I18nMixin, OwnStructureMixin, TimestampedModel
 from apps.promotions.models import Customer
 from apps.secrets.fields import EncryptedJSONField
 
@@ -28,7 +28,7 @@ DEFAULT_WAIVER_TEXT = (
 )
 
 
-class Tour(I18nMixin, TimestampedModel):
+class Tour(I18nMixin, TimestampedModel, OwnStructureMixin):
     """Тур-продукт: контент один, дат продажи много (MT-1, закрывает гэп T6).
 
     Раньше каждый заезд был отдельным `Event` с продублированным описанием. Тур
@@ -231,7 +231,7 @@ class Tour(I18nMixin, TimestampedModel):
         return Decimal(self.from_price_cents) / 100
 
 
-class Event(I18nMixin, TimestampedModel):
+class Event(I18nMixin, TimestampedModel, OwnStructureMixin):
     STATUS_DRAFT = "draft"
     STATUS_PUBLISHED = "published"
     STATUS_CANCELLED = "cancelled"
@@ -876,7 +876,7 @@ class EventWaitlistEntry(TimestampedModel):
         return f"{self.email} → {self.event_id}"
 
 
-class Teacher(I18nMixin, TimestampedModel):
+class Teacher(I18nMixin, TimestampedModel, OwnStructureMixin):
     """R3: ведущий/преподаватель ретрита (фото, био, соцсети). Связь M2M с Event;
     даёт фильтр каталога по преподавателю и страницы учителей на витрине."""
 
@@ -1032,7 +1032,7 @@ class InstallmentCharge(TimestampedModel):
         return f"Charge {self.plan_id} #{self.sequence} ({self.status})"
 
 
-class BlogPost(I18nMixin, TimestampedModel):
+class BlogPost(I18nMixin, TimestampedModel, OwnStructureMixin):
     """RT4: запись блога/новостей бизнеса (TENANT). Лёгкий контент-тип: новости
     ретрита, статьи, анонсы. Публичный список /blog/ + детальная /blog/<slug>/."""
 

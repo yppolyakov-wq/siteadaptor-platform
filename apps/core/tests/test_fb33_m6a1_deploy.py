@@ -11,10 +11,6 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-import pytest
-
-pytestmark = pytest.mark.xfail(strict=True, reason="M6a1: PGOPTIONS ещё нет")
-
 ROOT = Path(__file__).resolve().parents[3]
 PGOPTIONS = "-e PGOPTIONS=-clock_timeout=3000"
 

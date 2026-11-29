@@ -8,6 +8,7 @@
 multi-user, M6 / master-plan §7).
 """
 
+import logging
 import uuid
 from decimal import Decimal
 
@@ -16,6 +17,8 @@ from django.db import models
 from django.utils import timezone
 from django.utils.translation import get_language
 from django.utils.translation import gettext_lazy as _
+
+logger = logging.getLogger(__name__)
 
 
 class TimestampedModel(models.Model):
@@ -27,6 +30,44 @@ class TimestampedModel(models.Model):
 
     class Meta:
         abstract = True
+
+
+def structure_born() -> dict:
+    """FB-33 M6: значение поля `structure` у объекта, созданного новым кодом, — «наследует».
+
+    Строки, вставленные старым web в окне деплоя, и все существующие строки получают `{}`
+    (`db_default`, «не тронуто»: читается старое хранилище). План
+    `docs/fb33-m6-plan-2026-11-27.md` §4.1."""
+    return {"v": 1}
+
+
+class OwnStructureMixin(models.Model):
+    """FB-33 M6: своя структура страницы объекта (`{}` / `{"v": 1}` / `{"v": 1, "rows": …}`).
+
+    Пишет поле только `apps/core/object_structure.py` (`QuerySet.update`); форма объекта его не
+    видит (`editable=False`). Любой `UPDATE` через `save()` колонку не пишет — устаревший
+    экземпляр (полный `form.save()`, импорт, клон серии) не затрёт копию; вставка (новый объект,
+    клон `pk = None`) несёт значение как обычно. План §5.3.
+    """
+
+    STRUCTURE_FIELD = "structure"
+
+    structure = models.JSONField(default=structure_born, db_default={}, blank=True, editable=False)
+
+    class Meta:
+        abstract = True
+
+    def _do_update(self, base_qs, using, pk_val, values, update_fields, forced_update):
+        # Закрытое API Django 5.2 (`Model._save_table`); сигнатуру держит замок
+        # `test_m6_do_update_signature_matches_django`. `values` — (поле, модель, значение).
+        if update_fields is not None and self.STRUCTURE_FIELD in update_fields:
+            logger.warning(
+                "M6: save(update_fields=…) не пишет structure (%s %s) — писатель object_structure",
+                self._meta.label,
+                pk_val,
+            )
+        values = [v for v in values if v[0].name != self.STRUCTURE_FIELD]
+        return super()._do_update(base_qs, using, pk_val, values, update_fields, forced_update)
 
 
 def resolve_overlay(base: str, overlay, locale: str | None = None) -> str:
@@ -503,7 +544,7 @@ class Banner(I18nMixin, TimestampedModel):
         return self.title or str(self.pk)
 
 
-class ContentPage(I18nMixin, TimestampedModel):
+class ContentPage(I18nMixin, TimestampedModel, OwnStructureMixin):
     """M21.6: своя страница сайта владельца (Versand, Zahlungsarten, Über uns, …).
 
     Адрес — ``/seite/<slug>/``; slug из ``apps.core.content_pages.SYSTEM_PAGES``

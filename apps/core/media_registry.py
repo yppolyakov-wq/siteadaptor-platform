@@ -7,6 +7,9 @@ backfill-командой, write-back'ом alt и проверкой занят�
 
 Demo-FileRef (SVG-вьюха /medien/demo.svg, без "path") реестром игнорируются.
 jobs.JobPhoto (ImageField) — отдельная система, вне CM-4.
+FB-33 M6: поле `structure` объектов (`OwnStructureMixin`) — копия блоков страницы, как и
+`site_config["page_blocks"]`: блоки реестром сегодня не сканируются, своя структура — тоже
+(паритет со старым хранилищем; решение о защите фото блоков — отдельной задачей).
 """
 
 import re

@@ -16,7 +16,7 @@ from django.db import models
 from django.utils.translation import gettext_lazy as _
 
 from apps.core import payment_methods
-from apps.core.models import I18nMixin, TimestampedModel
+from apps.core.models import I18nMixin, OwnStructureMixin, TimestampedModel
 from apps.promotions.models import Customer
 from apps.secrets.fields import EncryptedTextField
 
@@ -49,7 +49,7 @@ _AMENITY_LABELS = {key: (label, icon) for key, label, icon in AMENITIES}
 _AMENITY_KEYS = {key for key, _l, _i in AMENITIES}
 
 
-class StayUnit(I18nMixin, TimestampedModel):
+class StayUnit(I18nMixin, TimestampedModel, OwnStructureMixin):
     """Тип размещения. ``quantity`` — сколько идентичных юнитов этого типа
     доступно за ночь (анти-овербукинг пускает, пока занятость ночи < quantity).
     Ferienwohnung/Ferienhaus = 1, «Doppelzimmer ×3» = 3."""

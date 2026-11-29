@@ -16,7 +16,7 @@ from django.utils.translation import gettext_lazy as _
 
 from apps.core import payment_methods
 from apps.core.i18n_seq import overlay_seq
-from apps.core.models import I18nMixin, TimestampedModel
+from apps.core.models import I18nMixin, OwnStructureMixin, TimestampedModel
 from apps.promotions.models import Customer
 
 # KA-12 E4.4a: потолок буфера после визита — единственный источник. На нём держится
@@ -121,7 +121,7 @@ class Resource(I18nMixin, TimestampedModel):
         return Decimal(self.deposit_cents or 0) / 100
 
 
-class Service(I18nMixin, TimestampedModel):
+class Service(I18nMixin, TimestampedModel, OwnStructureMixin):
     """Услуга с ценой и длительностью (G10): «Ölwechsel — 30 мин, 49 €».
 
     Бизнес-уровень: бронируется на любом свободном ресурсе под её длительность

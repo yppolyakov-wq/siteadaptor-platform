@@ -16,7 +16,7 @@ from django.db.models.functions import Upper
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
-from apps.core.models import I18nMixin, SoftDeleteMixin, TimestampedModel
+from apps.core.models import I18nMixin, OwnStructureMixin, SoftDeleteMixin, TimestampedModel
 
 _CENTS = Decimal("0.01")
 
@@ -242,7 +242,7 @@ class CouponCampaign(TimestampedModel):
         return (self.discount_cents or 0) / 100
 
 
-class Promotion(SoftDeleteMixin, I18nMixin):
+class Promotion(SoftDeleteMixin, I18nMixin, OwnStructureMixin):
     DISCOUNT = "discount"
     RESERVATION = "reservation"
     PROMO_TYPES = [(DISCOUNT, _("Discount")), (RESERVATION, _("Reservation"))]
@@ -731,6 +731,33 @@ class Promotion(SoftDeleteMixin, I18nMixin):
             return 0
         left = (self.ends_at - timezone.now()).total_seconds()
         return max(0, min(100, round(left / total * 100)))
+
+
+class PromoGroupPage(TimestampedModel, OwnStructureMixin):
+    """FB-33 M6 (решения 3, 15, 27): страница группы акций — носитель своей структуры.
+
+    Группа не объект: ключ — точная строка `Promotion.group` (≤ 50) либо встроенный `sys:*`.
+    Строки нет — группа читается по-старому (`legacy`); строку создаёт перенос или первая
+    запись (`object_structure`, M6a2), витрина её не создаёт. Страница переживает последнюю
+    акцию своей группы. `host` — `siteconfig.promo_group_host(key)`, считается при создании
+    (поиск по коду страницы без перебора групп). План §4.1, §4.5.
+    """
+
+    key = models.CharField(max_length=64, unique=True)
+    host = models.CharField(max_length=48, unique=True)
+
+    class Meta:
+        ordering = ["key"]
+
+    def __str__(self):
+        return self.key
+
+    def save(self, *args, **kwargs):
+        if self._state.adding and not self.host:
+            from apps.tenants.siteconfig import promo_group_host
+
+            self.host = promo_group_host(self.key)
+        super().save(*args, **kwargs)
 
 
 class PromotionChannelView(models.Model):

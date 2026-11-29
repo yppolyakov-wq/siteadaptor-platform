@@ -13,7 +13,13 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from apps.core.labels import LABELS
-from apps.core.models import I18nMixin, SoftDeleteMixin, TimestampedModel, resolve_overlay
+from apps.core.models import (
+    I18nMixin,
+    OwnStructureMixin,
+    SoftDeleteMixin,
+    TimestampedModel,
+    resolve_overlay,
+)
 
 # Ф3: переводимые метки бейджа для витрины. BADGE_CHOICES на модели остаётся
 # немецким (форма кабинета/БД/миграции не трогаем) — здесь тот же msgid, но
@@ -22,7 +28,7 @@ from apps.core.models import I18nMixin, SoftDeleteMixin, TimestampedModel, resol
 BADGE_LABELS = LABELS
 
 
-class Category(SoftDeleteMixin, I18nMixin):
+class Category(SoftDeleteMixin, I18nMixin, OwnStructureMixin):
     parent = models.ForeignKey(
         "self",
         null=True,
@@ -138,7 +144,7 @@ class Category(SoftDeleteMixin, I18nMixin):
         return rows
 
 
-class Product(SoftDeleteMixin, I18nMixin):
+class Product(SoftDeleteMixin, I18nMixin, OwnStructureMixin):
     sku = models.CharField(max_length=100, blank=True, db_index=True)
 
     # MX-5 (способ продажи — свойство КАРТОЧКИ, прецедент Service.primary_action):
@@ -971,7 +977,7 @@ class ModifierOption(TimestampedModel):
         return img.get("url", "")
 
 
-class Combo(I18nMixin, SoftDeleteMixin):
+class Combo(I18nMixin, SoftDeleteMixin, OwnStructureMixin):
     """Комбо-набор (A4 Gastro): несколько позиций по фикс-цене (Menü/Deal).
 
     Состав — группы выбора (ComboGroup): фиксированная позиция = группа с одной

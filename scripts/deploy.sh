@@ -201,15 +201,18 @@ else
 	# Сбой параллельного прогона (взаимная блокировка на public-таблицах и т. п.) —
 	# повтор по одной схеме: миграции атомарны, применённое не повторяется.
 	# Занятая блокировка (код LOCK_BUSY) — не сбой миграций: повтор ждал бы её ещё раз.
+	# FB-33 M6a1: lock_timeout 3 с на каждую DDL схем (переменная PGOPTIONS libpq, слитно —
+	# раскрывается без кавычек): долгая транзакция витрины даёт отказ и повтор, а не очередь
+	# за ACCESS EXCLUSIVE. Действует на все будущие миграции схем.
 	rc=0
 	# shellcheck disable=SC2086
-	$COMPOSE run --rm $LOCK_ENV web python manage.py run_locked migrate_schemas --tenant --executor=multiprocessing || rc=$?
+	$COMPOSE run --rm $LOCK_ENV -e PGOPTIONS=-clock_timeout=3000 web python manage.py run_locked migrate_schemas --tenant --executor=multiprocessing || rc=$?
 	if [ "$rc" = "$LOCK_BUSY" ]; then lock_busy_stop; fi
 	if [ "$rc" != "0" ]; then
 		echo "    параллельно не вышло — повтор по одной схеме"
 		rc=0
 		# shellcheck disable=SC2086
-		{ $COMPOSE run --rm $LOCK_ENV web python manage.py run_locked migrate_schemas --tenant; } || rc=$?
+		{ $COMPOSE run --rm $LOCK_ENV -e PGOPTIONS=-clock_timeout=3000 web python manage.py run_locked migrate_schemas --tenant; } || rc=$?
 		if [ "$rc" = "$LOCK_BUSY" ]; then lock_busy_stop; fi
 		if [ "$rc" != "0" ]; then exit "$rc"; fi
 	fi
