@@ -11,6 +11,8 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[3]
 PGOPTIONS = "-e PGOPTIONS=-clock_timeout=3000"
 
@@ -37,3 +39,32 @@ def test_deploy_sh_tenant_migrate_has_lock_timeout():
     # во всём файле — ровно две строки с переменной (обе в [6b])
     whole = (ROOT / "scripts" / "deploy.sh").read_text()
     assert whole.count("PGOPTIONS=") == 2
+
+
+def test_m6_databases_options_do_not_override_pgoptions():
+    """`OPTIONS["options"]` у БД перебил бы `PGOPTIONS` (libpq берёт параметр соединения выше
+    переменной окружения): ни один модуль настроек его не задаёт."""
+    import ast
+
+    from django.conf import settings
+
+    assert "options" not in settings.DATABASES["default"].get("OPTIONS", {})
+    for name in ("base", "production", "stand", "_stand", "development"):
+        tree = ast.parse((ROOT / "config" / "settings" / f"{name}.py").read_text())
+        for node in ast.walk(tree):
+            if not isinstance(node, (ast.Assign, ast.AugAssign, ast.AnnAssign, ast.Expr)):
+                continue
+            if "DATABASES" not in ast.unparse(node):
+                continue
+            consts = {c.value for c in ast.walk(node) if isinstance(c, ast.Constant)}
+            assert "options" not in consts, f"{name}.py: {ast.unparse(node)[:120]}"
+
+
+@pytest.mark.xfail(strict=True, reason="правка ревью M6a1: печать SHOW lock_timeout в [6b]")
+def test_deploy_sh_prints_lock_timeout_before_tenant_migrate():
+    """Шаг [6b] один раз печатает `SHOW lock_timeout` тем же окружением — до миграций."""
+    body = _steps()["6b"]
+    show = [ln for ln in body.splitlines() if "SHOW lock_timeout" in ln]
+    assert len(show) == 1, show
+    assert PGOPTIONS in show[0], show[0]
+    assert body.index("SHOW lock_timeout") < body.index("migrate_schemas --tenant")
