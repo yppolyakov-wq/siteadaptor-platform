@@ -29,10 +29,7 @@ from apps.core.tests.test_fb33_m6a2_support import (
     text_block,
 )
 
-pytestmark = [
-    pytest.mark.django_db,
-    pytest.mark.xfail(strict=True, reason="M6a2: ядро своей структуры ещё не написано"),
-]  # M6a2-RED
+pytestmark = pytest.mark.django_db
 
 
 @pytest.fixture

@@ -1,43 +1,255 @@
-"""FB-29.4b: своя структура страницы у объекта (товар, услуга) поверх общей.
+"""FB-29.4b → FB-33 M6: своя структура страницы объекта — единственный писатель и читатель.
 
-Общий вид страницы задаёт «Website › Seitenaufbau» (`site_config["<kind>_detail"]`:
-скрытые разделы и шаблон). Объект хранит только ОТЛИЧИЯ — поле `page_override`:
+**Старое хранилище (до стопки 20, только у объектов `structure == {}`).** Общий вид страницы
+задаёт «Website › Seitenaufbau» (`site_config["<kind>_detail"]`: скрытые разделы и шаблон).
+Объект хранит только ОТЛИЧИЯ — поле `page_override`:
 
     {"hidden": [...], "shown": [...], "layout": "tabs" | "breit" | "standard"}
 
 `hidden` — раздел скрыт только у этого объекта; `shown` — показан, хотя у всех скрыт;
-`layout` — свой шаблон страницы (`standard` — обычный вид, даже если у сайта другой).
-Пустое поле = объект выглядит как все. Единственный читатель и чистильщик поля — здесь.
+`layout` — свой шаблон страницы (`standard` — обычный вид, даже если у сайта другой);
+свои блоки — хост `<kind>:<hex>` в `site_config["page_blocks"]`.
+
+**Своя структура (FB-33 M6, план `docs/fb33-m6-plan-2026-11-27.md` §4–§7).** Поле `structure`
+(`apps.core.models.OwnStructureMixin`): `{}` — не тронуто (читается старое хранилище),
+`{"v": 1}` — наследует общую, `{"v": 1, "rows": …}` — своя отвязанная копия (формат v1, §4.2).
+Пишет поле только этот модуль (`QuerySet.update`); читает — `page()`. Объект с `v` старое
+хранилище не видит нигде: `_raw`, `own_blocks`, `blocks_first`, `deviations` для него пусты.
 """
 
 from __future__ import annotations
 
+import copy as _copy
+import hashlib
+import json
+import logging
+import unicodedata
+import uuid
+from dataclasses import dataclass, field
+from types import MappingProxyType
+from typing import NamedTuple
+
+from django.utils.translation import gettext_lazy as _lazy
+
 from apps.core import detail_sections
+
+logger = logging.getLogger(__name__)
 
 #: Свой выбор «обычный вид» (у общих настроек обычный вид — пустая строка).
 LAYOUT_STANDARD = "standard"
 
-#: Вид сущности → модуль реестра разделов (`detail_sections`).
-#: R5: номер и событие — свои реестры разделов; у акции разделов нет (только свои блоки).
-MODULES = {
-    "product": "catalog",
-    "service": "booking",
-    "stay": "stays",
-    "event": "events",
-    "promo": "",
-    # T1: тур делит реестр разделов и тип страницы с событием (R9 — и шаблон страницы)
-    "tour": "events",
+
+# ───────── FB-33 M6: единый реестр видов (§5.1, Р1-4) ─────────
+
+
+@dataclass(frozen=True)
+class Kind:
+    """Вид страницы со своей структурой. Шесть прежних списков видов выводятся отсюда
+    (`object_kinds`, `object_models`, `object_shared`, `modules`, `layout_kinds`,
+    `object_edit_views`, `object_host_kinds`) с прежним составом поимённо."""
+
+    code: str
+    model: str  # путь модели одной строкой
+    module: str  # модуль разделов старого хранилища (`MODULES`; у акции — "")
+    shared: str  # общий хост типа ("" — по конфигу: категория, группа)
+    page_type: str  # тип страницы настроек (`page_settings.cabinet_settings`)
+    prefix: str  # префикс виртуального (старого) хоста
+    edit_route: str  # право записи — маршрут формы объекта
+    list_route: str  # право просмотра имён — маршрут списка вида
+    objects: object  # подпись вида во множественном числе (`gettext_lazy`)
+    for_all: object  # «Für alle …» (`gettext_lazy`)
+    object_page: bool = True  # хост `<kind>:<hex>` (`OBJECT_KINDS`, `OBJECT_HOST_KINDS`)
+    shares_sections: bool = True  # `detail_parts.OBJECT_SHARED`, `OBJECT_EDIT_VIEWS`
+    has_layout: bool = True  # `LAYOUT_KINDS`
+    orderable: bool = False  # свой порядок разделов в копии
+    fixed_order: bool = False  # порядок разделов закреплён (`detail_parts.FIXED_ORDER`)
+
+
+KINDS: dict[str, Kind] = {
+    k.code: k
+    for k in (
+        Kind(
+            "product",
+            "apps.catalog.models.Product",
+            "catalog",
+            "product_detail",
+            "product",
+            "product:",
+            "catalog:product-edit",
+            "catalog:product-list",
+            _lazy("Produkte"),
+            _lazy("Für alle Produkte"),
+            fixed_order=True,
+        ),
+        Kind(
+            "service",
+            "apps.booking.models.Service",
+            "booking",
+            "service_detail",
+            "service",
+            "service:",
+            "booking:service-edit",
+            "booking:services",
+            _lazy("Leistungen"),
+            _lazy("Für alle Leistungen"),
+            orderable=True,
+        ),
+        Kind(
+            "stay",
+            "apps.stays.models.StayUnit",
+            "stays",
+            "stay_detail",
+            "stay",
+            "stay:",
+            "stays:unit-edit",
+            "stays:units",
+            _lazy("Zimmer"),
+            _lazy("Für alle Zimmer"),
+            fixed_order=True,
+        ),
+        Kind(
+            "event",
+            "apps.events.models.Event",
+            "events",
+            "event_detail",
+            "event",
+            "event:",
+            "events:edit",
+            "events:list",
+            _lazy("Veranstaltungen"),
+            _lazy("Für alle Veranstaltungen"),
+            orderable=True,
+        ),
+        Kind(
+            "promo",
+            "apps.promotions.models.Promotion",
+            "",
+            "promo_detail",
+            "promo",
+            "promo:",
+            "promotions:promotion-edit",
+            "promotions:promotion-list",
+            _lazy("Aktionen"),
+            _lazy("Für alle Aktionen"),
+            shares_sections=False,
+            has_layout=False,
+            fixed_order=True,
+        ),
+        # T1: тур делит реестр разделов и тип страницы с событием (R9 — и шаблон страницы)
+        Kind(
+            "tour",
+            "apps.events.models.Tour",
+            "events",
+            "event_detail",
+            "event",
+            "tour:",
+            "events:tour-edit",
+            "events:tour-list",
+            _lazy("Touren"),
+            _lazy("Für alle Touren"),
+            orderable=True,
+        ),
+        Kind(
+            "category",
+            "apps.catalog.models.Category",
+            "",
+            "",
+            "category",
+            "catalog:",
+            "catalog:category-edit",
+            "catalog:category-list",
+            _lazy("Kategorien"),
+            _lazy("Für alle Kategorien"),
+            object_page=False,
+            shares_sections=False,
+            has_layout=False,
+        ),
+        Kind(
+            "promo_group",
+            "apps.promotions.models.PromoGroupPage",
+            "",
+            "",
+            "promo_group",
+            "promo_group:",
+            "promotions:promotion-edit",
+            "promotions:promotion-list",
+            _lazy("Aktionsgruppen"),
+            _lazy("Für alle Aktionsgruppen"),
+            object_page=False,
+            shares_sections=False,
+            has_layout=False,
+        ),
+    )
 }
+#: решение 23: общий тип событий и туров в счётных фразах
+SHARED_OBJECTS = {"event_detail": _lazy("Veranstaltungen und Touren")}
+
+
+def object_kinds() -> tuple[str, ...]:
+    """`site_schema.OBJECT_KINDS` и `siteconfig.OBJECT_HOST_KINDS`: виды с хостом `<kind>:<hex>`."""
+    return tuple(c for c, k in KINDS.items() if k.object_page)
+
+
+object_host_kinds = object_kinds
+
+
+def object_models() -> dict[str, str]:
+    """`site_schema._OBJECT_MODELS`."""
+    return {c: KINDS[c].model for c in object_kinds()}
+
+
+def object_shared() -> dict[str, str]:
+    """`detail_parts.OBJECT_SHARED` (без акции)."""
+    return {c: k.shared for c, k in KINDS.items() if k.shares_sections}
+
+
+def modules() -> dict[str, str]:
+    """`MODULES` старого хранилища."""
+    return {c: KINDS[c].module for c in object_kinds()}
+
+
+def layout_kinds() -> tuple[str, ...]:
+    """`LAYOUT_KINDS`."""
+    return tuple(c for c, k in KINDS.items() if k.has_layout)
+
+
+def object_edit_views() -> dict[str, str]:
+    """`aufbau_draft.OBJECT_EDIT_VIEWS` (без акции)."""
+    return {c: k.edit_route for c, k in KINDS.items() if k.shares_sections}
+
+
+#: Вид сущности → модуль реестра разделов (`detail_sections`) — вывод из `KINDS`.
+#: R5: номер и событие — свои реестры разделов; у акции разделов нет (только свои блоки).
+MODULES = modules()
 #: FB-31 P5 R8: модули, у которых объект может хранить свой порядок разделов (решение
 #: владельца — событие, тур, услуга; у товара и номера порядок постоянный)
 ORDERABLE_MODULES = frozenset({"events", "booking"})
 
-#: Виды, у которых есть ось «шаблон страницы» (`siteconfig.detail_layout`).
+#: Виды, у которых есть ось «шаблон страницы» (`siteconfig.detail_layout`) — вывод из `KINDS`.
 #: FB-31 P5 R9: тур — с общей раскладкой «Veranstaltungsseite».
-LAYOUT_KINDS = ("product", "service", "stay", "event", "tour")
+LAYOUT_KINDS = layout_kinds()
+
+
+def _peek(obj):
+    """Значение `structure` без запроса (отложенное поле — как «не тронуто»: старые функции
+    чтения не делают скрытых запросов; строгая проверка — `state_of`)."""
+    value = getattr(obj, "__dict__", {}).get("structure", {})
+    return value
+
+
+def _marked(obj) -> bool:
+    """FB-33 M6 (A-4): объект с `v` старое хранилище не читает нигде."""
+    value = _peek(obj)
+    return (
+        isinstance(value, dict)
+        and "v" in value
+        or (value is not None and not isinstance(value, dict))
+    )
 
 
 def _raw(obj) -> dict:
+    if _marked(obj):
+        return {}
     value = getattr(obj, "page_override", None)
     return value if isinstance(value, dict) else {}
 
@@ -51,6 +263,8 @@ def _state(config, obj) -> dict:
     """Отличия объекта: черновик «Seitenaufbau» (превью) либо сохранённые."""
     drafts = (config or {}).get(DRAFT_KEY) if isinstance(config, dict) else None
     hexed = getattr(getattr(obj, "pk", None), "hex", "")
+    if _marked(obj):
+        return {}  # M6: черновик старой формы объекта с `v` не читается
     if isinstance(drafts, dict) and isinstance(drafts.get(hexed), dict):
         return drafts[hexed]
     return _raw(obj)
@@ -60,7 +274,7 @@ def _fresh(obj) -> dict:
     """Сохранённые отличия объекта прямо из базы (новый объект — как в памяти)."""
     pk = getattr(obj, "pk", None)
     model = type(obj)
-    if pk is None or not hasattr(model, "objects"):
+    if pk is None or not hasattr(model, "objects") or _marked(obj):
         return _raw(obj)
     value = model.objects.filter(pk=pk).values_list("page_override", flat=True).first()
     return value if isinstance(value, dict) else _raw(obj)
@@ -289,6 +503,8 @@ def schema_code(kind: str, obj) -> str:
 
 
 def own_blocks(config, kind: str, obj) -> list:
+    if _marked(obj):
+        return []  # M6: мёртвый хост объекта с `v` не показывается
     host = object_host(kind, obj)
     blocks = ((config or {}).get("page_blocks") or {}).get(host) if host else None
     return [b for b in blocks or [] if isinstance(b, dict) and b.get("id")]
@@ -401,3 +617,1678 @@ def copy_blocks(kind: str, old, new) -> bool:
         fresh.save(update_fields=["site_config"])
         tenant.site_config = config
     return True
+
+
+def page_style(obj) -> str:
+    """Р3-A11: старый код шаблона страницы объекта (`Category.page_style`,
+    `Promotion.page_style`) — только у не тронутых (`{}`); у объекта с `v` его нет и при
+    `PAGE_LEGACY_READ=1`."""
+    if _marked(obj):
+        return ""
+    return str(getattr(obj, "page_style", "") or "")
+
+
+# ═════════ FB-33 M6: своя структура — формат v1, писатель, чтение ═════════
+
+VERSION = 1
+STATE_LEGACY, STATE_INHERIT, STATE_OWN = "legacy", "inherit", "own"
+
+#: потолки копии (§4.4) — отказ, не обрезка
+MAX_BLOCKS = 30  # = siteconfig._MAX_CBLOCKS
+STRUCTURE_MAX_BYTES = 262_144
+DRAFT_MAX_BYTES = 524_288
+DRAFTS_TOTAL_MAX_BYTES = 1_048_576
+MAX_DEPTH = 6
+OWN_NAMES_MAX = 20
+MIGRATE_BATCH = 500
+PATCH_WEB_MAX = 50
+
+#: системные целые записи (§5.1): все четыре вне веба; белый список не расширяется (Р3-S1)
+SYSTEM_CALLERS = ("migrate", "undo", "seed", "clone")
+#: узкий вход обходчиков (§5.2a): caller → достижим ли из веба
+PATCH_CALLERS = {
+    "banner_delete": True,
+    "type_scope": True,
+    "quick_links": False,
+    "site_search": False,
+    "demo_i18n": False,
+}
+SOURCES = ("migrate", "seed")
+USER_KEYS = frozenset({"rows", "sections", "settings", "i18n"})
+SYSTEM_KEYS = frozenset({"v", "src", "lh"})
+SECTION_KEYS = ("hidden", "order", "seen", "layout")
+LAYOUTS = (LAYOUT_STANDARD, "tabs", "breit")
+GROUP_KEY_MAX = 64
+_SCALARS = (str, int, float, bool, type(None))
+#: «один раз на объект на процесс» для предупреждений чтения
+_WARNED: set = set()
+
+
+class StructureDeferred(Exception):
+    """`state_of` на экземпляре с отложенным `structure` — скрытый N+1 (Р3-D10)."""
+
+
+class Ref(NamedTuple):
+    """Адрес страницы: вид и pk объекта (у группы акций — точный ключ группы)."""
+
+    kind: str
+    key: object
+
+
+def _error(code: str):
+    from apps.core.site_schema import SchemaError
+
+    return SchemaError(code)
+
+
+def _conflict():
+    from apps.core.aufbau_draft import DraftConflict
+
+    return DraftConflict()
+
+
+def _kind(kind: str) -> Kind:
+    found = KINDS.get(kind) if isinstance(kind, str) else None
+    if found is None:
+        raise _error("kind")
+    return found
+
+
+def model_of(kind: str):
+    import importlib
+
+    module, _dot, name = _kind(kind).model.rpartition(".")
+    return getattr(importlib.import_module(module), name)
+
+
+def _tenant():
+    from django.db import connection
+
+    return getattr(connection, "tenant", None)
+
+
+def _schema() -> str:
+    return str(getattr(_tenant(), "schema_name", "") or "")
+
+
+def _warn_once(kind: str, key, message: str) -> None:
+    mark = (_schema(), kind, str(key))
+    if mark in _WARNED:
+        return
+    _WARNED.add(mark)
+    logger.warning("object_structure: %s (%s %s %s)", message, mark[0], kind, key)
+
+
+# ───────── адрес страницы ─────────
+
+
+def ref(kind: str, obj) -> Ref:
+    """Адрес страницы объекта; у группы акций `obj` — строка `PromoGroupPage` или ключ."""
+    _kind(kind)
+    if kind == "promo_group":
+        key = obj if isinstance(obj, str) else getattr(obj, "key", "")
+        return Ref(kind, key)
+    return Ref(kind, getattr(obj, "pk", None))
+
+
+def legacy_host(r: Ref, obj=None) -> str:
+    """Старый виртуальный хост страницы (`<kind>:<hex>`, `catalog:<slug>`, `promo_group:<md5>`)."""
+    from apps.tenants import siteconfig
+
+    if r.kind == "promo_group":
+        return siteconfig.promo_group_host(r.key)
+    if r.kind == "category":
+        return siteconfig.category_host(getattr(obj, "slug", "")) if obj is not None else ""
+    hexed = getattr(r.key, "hex", "")
+    return f"{KINDS[r.kind].prefix}{hexed}" if hexed else ""
+
+
+def code_of(r: Ref, obj=None) -> str:
+    """Код строки экрана «Seitenaufbau» (`<kind>@<хост>`)."""
+    host = legacy_host(r, obj)
+    return f"{r.kind}@{host}" if host else ""
+
+
+def is_structure_host(host) -> bool:
+    """Виртуальный хост своей структуры: объект, категория, группа акций (§5.1)."""
+    from apps.tenants import siteconfig
+
+    if not isinstance(host, str):
+        return False
+    return (
+        siteconfig.is_object_host(host)
+        or bool(siteconfig._CATEGORY_HOST_RE.match(host))
+        or siteconfig.is_promo_group_host(host)
+    )
+
+
+def group_page(key):
+    """Строка `PromoGroupPage` группы или None — без создания."""
+    from apps.promotions.models import PromoGroupPage
+
+    if not isinstance(key, str) or not key:
+        return None
+    return PromoGroupPage.objects.filter(key=key).first()
+
+
+def group_page_for_host(host):
+    from apps.promotions.models import PromoGroupPage
+    from apps.tenants import siteconfig
+
+    if not siteconfig.is_promo_group_host(host):
+        return None
+    return PromoGroupPage.objects.filter(host=host).first()
+
+
+def _live_group_key(host: str) -> str:
+    from apps.core import site_schema
+    from apps.tenants import siteconfig
+
+    try:
+        groups = site_schema._live_promo_groups()
+    except Exception:  # noqa: BLE001 — сбой чтения групп: страницы нет, не 500
+        logger.warning("object_structure: live groups lookup failed", exc_info=True)
+        return ""
+    return next((k for k, _l in groups if siteconfig.promo_group_host(k) == host), "")
+
+
+def ref_for_code(code) -> Ref | None:
+    """Единственный разбор кода страницы `<kind>@<хост>`: точный префикс, объект найден и
+    жив, тип страницы у бизнеса есть — иначе None (§8.5)."""
+    from apps.core import site_schema
+    from apps.tenants import siteconfig
+
+    if not isinstance(code, str) or code.count("@") != 1:
+        return None
+    kind, host = code.split("@", 1)
+    spec = KINDS.get(kind)
+    if spec is None or not host.startswith(spec.prefix):
+        return None
+    if site_schema._page_type(code) is None:
+        return None
+    if kind == "promo_group":
+        if not siteconfig.is_promo_group_host(host):
+            return None
+        row = group_page_for_host(host)
+        key = row.key if row is not None else _live_group_key(host)
+        return Ref(kind, key) if key else None
+    model = model_of(kind)
+    if kind == "category":
+        slug = host[len(spec.prefix) :]
+        if siteconfig.category_host(slug) != host:
+            return None
+        pk = model.objects.filter(slug=slug).order_by("pk").values_list("pk", flat=True).first()
+        return Ref(kind, pk) if pk is not None else None
+    if not siteconfig.is_object_host(host):
+        return None
+    try:
+        pk = uuid.UUID(host[len(spec.prefix) :])
+    except ValueError:
+        return None
+    if pk.hex != host[len(spec.prefix) :]:
+        return None
+    return Ref(kind, pk) if model.objects.filter(pk=pk).exists() else None
+
+
+# ───────── состояние ─────────
+
+
+def _state_value(value) -> str:
+    if isinstance(value, dict) and not value:
+        return STATE_LEGACY
+    if not isinstance(value, dict) or value.get("v") != VERSION:
+        return STATE_INHERIT  # битая или незнакомая версия — как «наследует» (Р1-10)
+    return STATE_OWN if "rows" in value else STATE_INHERIT
+
+
+def state_of(obj) -> str:
+    """`legacy / inherit / own` с загруженного экземпляра, без запроса. Отложенное поле —
+    `StructureDeferred` (Р3-D10). `None` (группа без строки `PromoGroupPage`) — `legacy`."""
+    if obj is None:
+        return STATE_LEGACY
+    if "structure" in obj.get_deferred_fields():
+        raise StructureDeferred(f"{type(obj).__name__}.structure is deferred")
+    value = obj.structure
+    if isinstance(value, dict) and "v" in value and value.get("v") != VERSION:
+        _warn_once(type(obj).__name__, obj.pk, f"unknown structure version {value.get('v')!r}")
+    return _state_value(value)
+
+
+def states(kind: str, pks) -> dict:
+    """То же пачкой: один запрос на вид, без выборки значения (D-10, Р3-D6). У группы акций
+    `pks` — ключи; ключ без строки — `legacy`."""
+    from django.db.models import BooleanField, ExpressionWrapper, Q
+
+    keys = [k for k in dict.fromkeys(pks or ()) if k is not None]
+    if not keys:
+        return {}
+    model = model_of(kind)
+    field_name = "key" if kind == "promo_group" else "pk"
+    flag = lambda q: ExpressionWrapper(q, output_field=BooleanField())  # noqa: E731
+    rows = (
+        model._base_manager.filter(**{f"{field_name}__in": keys})
+        .annotate(
+            has_rows=flag(Q(structure__has_key="rows")),
+            has_v=flag(Q(structure__has_key="v")),
+            v1=flag(Q(structure__v=VERSION)),
+        )
+        .values_list(field_name, "has_rows", "has_v", "v1")
+    )
+    out = {}
+    for key, has_rows, has_v, v1 in rows:
+        out[key] = STATE_OWN if has_rows and v1 else STATE_INHERIT if has_v else STATE_LEGACY
+    if kind == "promo_group":
+        for key in keys:
+            out.setdefault(key, STATE_LEGACY)
+    return out
+
+
+def fingerprint(value) -> str:
+    """Отпечаток сохранённого значения поля (`base` черновика)."""
+    text = json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False, default=str)
+    return hashlib.sha1(text.encode(), usedforsecurity=False).hexdigest()
+
+
+# ───────── общая структура типа ─────────
+
+
+def section_module(kind: str) -> str:
+    """Модуль разделов страницы вида (у акции — `promo`; у категории и группы разделов нет)."""
+    from apps.core import detail_parts
+
+    shared = _kind(kind).shared
+    return detail_parts.module_of(shared) if shared else ""
+
+
+def shared_host(config, kind: str) -> str:
+    """Общий хост строк вида (категория — «Alle Kategorien» либо каталог)."""
+    from apps.tenants import siteconfig
+
+    spec = _kind(kind)
+    if kind == "category":
+        return siteconfig.shared_category_host(config)
+    if kind == "promo_group":
+        return "promo_group"
+    return spec.shared
+
+
+def _norm(config) -> dict:
+    from apps.tenants import siteconfig
+
+    return siteconfig.normalize(config if isinstance(config, dict) else {})
+
+
+def canonical_rows(host: str, rows) -> list:
+    """Каноническая форма строк = `normalize_page_blocks` под ключом общего хоста (Р3-A3)."""
+    from apps.tenants import siteconfig
+
+    items = [r for r in (rows if isinstance(rows, list) else []) if isinstance(r, dict)]
+    return siteconfig.normalize_page_blocks({host: _copy.deepcopy(items)}).get(host, [])
+
+
+def _shared_rows(norm: dict, kind: str) -> list:
+    from apps.tenants import siteconfig
+
+    host = shared_host(norm, kind)
+    return canonical_rows(host, siteconfig.page_rows(norm, host))
+
+
+def _registry(kind: str) -> tuple[tuple, tuple]:
+    """(все разделы реестра модуля, двигаемые разделы)."""
+    module = section_module(kind)
+    if not module:
+        return (), ()
+    return detail_sections.section_keys(module), detail_sections.flow_keys(module)
+
+
+def mandatory_sections(kind: str) -> frozenset:
+    """Разделы, которые копия получает всегда и скрыть не может (LMIV, `hideable=False`)."""
+    from apps.core import detail_parts
+
+    host = _kind(kind).shared
+    keys, _flow = _registry(kind)
+    return frozenset(k for k in keys if host and not detail_parts.hideable(host, k))
+
+
+def _shared_sections(norm: dict, kind: str) -> dict:
+    from apps.core import detail_parts
+    from apps.tenants import siteconfig
+
+    keys, flow = _registry(kind)
+    module = section_module(kind)
+    spec = _kind(kind)
+    layout = LAYOUT_STANDARD
+    if spec.has_layout:
+        layout = siteconfig.detail_layout(norm, kind) or LAYOUT_STANDARD
+    if not module:
+        return {"hidden": [], "order": [], "seen": [], "layout": layout}
+    hidden = siteconfig.detail_section_hidden(norm, module)
+    order = list(flow) if spec.fixed_order else detail_parts.full_order(norm, module)
+    return {
+        "hidden": [k for k in keys if k in hidden],
+        "order": [k for k in order if k in flow],
+        "seen": list(keys),
+        "layout": layout,
+    }
+
+
+def _layout_code(kind: str) -> str:
+    return f"{_kind(kind).page_type}_detail_layout" if _kind(kind).has_layout else ""
+
+
+#: коды шаблонов, которые после FB-31.7 — строки осей в `rows` (§6.3)
+_TEMPLATE_CODES = frozenset({"promo_detail_style", "category_page_style", "promo_group_style"})
+
+
+def page_setting_codes(kind: str) -> tuple[str, ...]:
+    """Все коды настроек типа, входящие в копию (13 на стопку 18, §3 №5): реестр
+    `page_settings.cabinet_settings(<тип>)` минус «Design» плюс строки `SETTING_ROWS`."""
+    from apps.core import page_settings, site_schema
+
+    spec = _kind(kind)
+    out = [
+        s.code
+        for s in page_settings.cabinet_settings(spec.page_type)
+        if s.code not in page_settings.DESIGN_SETTINGS
+    ]
+    out += [c for c in site_schema.SETTING_ROWS.get(spec.page_type, {}) if c not in out]
+    return tuple(out)
+
+
+def setting_codes(kind: str) -> tuple[str, ...]:
+    """Коды, которые копия хранит в `settings`: без шаблона страницы (`sections.layout`) и
+    без кодов шаблонов (строки осей в `rows`)."""
+    skip = {_layout_code(kind)} | _TEMPLATE_CODES
+    return tuple(c for c in page_setting_codes(kind) if c not in skip)
+
+
+def config_key(code: str) -> str:
+    """Ключ конфига настройки (`page_settings._LAYOUT_KEYS`, иначе первый шаг `site_key`)."""
+    from apps.core import page_settings, studio_pages
+
+    setting = studio_pages.SETTINGS[code]
+    if page_settings.kind_of(setting) == page_settings.KIND_LAYOUT:
+        return page_settings._LAYOUT_KEYS[code]
+    return setting.site_key[0]
+
+
+def _shared_settings(norm: dict, kind: str) -> dict:
+    return {c: _copy.deepcopy(norm.get(config_key(c))) for c in setting_codes(kind)}
+
+
+def _overlay_by_id(norm: dict, host: str, rows: list) -> dict:
+    """Позиционный оверлей переводов хоста → `{язык: {id: {"data": …}}}` (A-9)."""
+    out: dict = {}
+    for lang, layer in (norm.get("i18n") or {}).items():
+        over = (layer.get("page_blocks") or {}).get(host) if isinstance(layer, dict) else None
+        if not isinstance(over, list):
+            continue
+        for i, item in enumerate(over):
+            if i >= len(rows) or not rows[i].get("id") or not isinstance(item, dict):
+                continue
+            data = item.get("data")
+            if isinstance(data, dict) and data:
+                out.setdefault(lang, {})[rows[i]["id"]] = {"data": _copy.deepcopy(data)}
+    return out
+
+
+def _merge_i18n(base: dict, extra: dict) -> dict:
+    out = _copy.deepcopy(base)
+    for lang, per in extra.items():
+        for bid, entry in per.items():
+            out.setdefault(lang, {})[bid] = _copy.deepcopy(entry)
+    return out
+
+
+def shared_fingerprint(config, kind: str) -> str:
+    """Отпечаток общей структуры (строки + разделы + настройки + переводы общего хоста) —
+    `shared_base` первой копии (Р1-9)."""
+    norm = _norm(config)
+    rows = _shared_rows(norm, kind)
+    return fingerprint(
+        {
+            "rows": rows,
+            "sections": _shared_sections(norm, kind),
+            "settings": _shared_settings(norm, kind),
+            "i18n": _overlay_by_id(norm, shared_host(norm, kind), rows),
+        }
+    )
+
+
+# ───────── строки редактора ↔ каноническая форма ─────────
+
+
+def from_editor_rows(kind: str, items) -> tuple[list, list]:
+    """Строки редактора (все якоря разделов, `detail_parts.edit_rows`) → (`rows` в
+    канонической форме, `sections.order`). Единственное место, где порядок разделов
+    выводится из строк (§4.2)."""
+    from apps.core import detail_parts
+
+    spec = _kind(kind)
+    _keys, flow = _registry(kind)
+    in_place = set(detail_sections.in_place_keys(section_module(kind))) if flow else set()
+    rows, order = [], []
+    for item in items if isinstance(items, list) else []:
+        if not isinstance(item, dict):
+            continue
+        key = item.get("key")
+        if not item.get("id") and key in flow:
+            if key not in order:
+                order.append(key)
+            axis = detail_parts.AXIS_SECTIONS.get(spec.shared, frozenset())
+            row = {k: v for k, v in item.items() if k != "enabled"} if key in axis else {"key": key}
+            rows.append(row)
+            continue
+        if not item.get("id") and key in in_place:
+            continue  # FB-33 M2g: разделы «на месте» не хранятся
+        rows.append(_copy.deepcopy(item))
+    order += [k for k in flow if k not in order]
+    if spec.fixed_order:
+        order = list(flow)
+    return canonical_rows(shared_host({}, kind), rows), order
+
+
+# ───────── проверка копии (§5.4) ─────────
+
+
+def _shape(value) -> None:
+    """Форма и типы узлов, глубина ≤ `MAX_DEPTH` — без рекурсии (Р3-S8)."""
+    if not isinstance(value, dict):
+        raise _error("shape")
+    stack = [(value, 1)]
+    while stack:
+        node, depth = stack.pop()
+        if depth > MAX_DEPTH:
+            raise _error("shape")
+        if isinstance(node, dict):
+            for key, child in node.items():
+                if not isinstance(key, str):
+                    raise _error("shape")
+                if isinstance(child, (dict, list)):
+                    stack.append((child, depth + 1))
+                elif not isinstance(child, _SCALARS):
+                    raise _error("shape")
+        else:
+            for child in node:
+                if isinstance(child, (dict, list)):
+                    stack.append((child, depth + 1))
+                elif not isinstance(child, _SCALARS):
+                    raise _error("shape")
+
+
+def _str_list(value) -> list:
+    if not isinstance(value, list) or not all(isinstance(v, str) for v in value):
+        raise _error("sections")
+    if len(set(value)) != len(value):
+        raise _error("sections")
+    return value
+
+
+def _check_rows(kind: str, host: str, rows, order: list) -> list:
+    from apps.core import detail_parts
+
+    if not isinstance(rows, list) or not all(isinstance(r, dict) for r in rows):
+        raise _error("rows")
+    given = [r["id"] for r in rows if r.get("id")]
+    if len(set(given)) != len(given):
+        raise _error("rows")
+    if len(given) > MAX_BLOCKS:
+        raise _error("too_many")
+    out = canonical_rows(host, rows)
+    before = {r["id"]: r for r in rows if r.get("id")}
+    after = {r["id"]: r for r in out if r.get("id")}
+    # потеря — пропал блок, у блока сменились данные или нормализация дала блоку новый id
+    # (блок без id); якоря, голые оси и маркер списка законно каноникализируются (Р3-A3)
+    if set(before) != set(after):
+        raise _error("rows")
+    for bid, row in after.items():
+        # нормализация законно дописывает поля по умолчанию; потеря — изменённое или
+        # снятое поле, которое пришло (обрезка текста, чужое поле)
+        sent = before[bid].get("data") or {}
+        kept = row.get("data") or {}
+        if not isinstance(sent, dict) or any(kept.get(k) != v for k, v in sent.items()):
+            raise _error("rows")
+    pure = detail_parts.anchor_keys(host)
+    anchors = [r["key"] for r in out if not r.get("id") and r.get("key") in pure]
+    it = iter(order)
+    if not all(k in it for k in anchors):
+        raise _error("order")
+    return out
+
+
+def _check_sections(kind: str, raw) -> dict:
+    spec = _kind(kind)
+    if not isinstance(raw, dict) or set(raw) != set(SECTION_KEYS):
+        raise _error("sections")
+    keys, flow = _registry(kind)
+    hidden, order, seen = (_str_list(raw.get(k)) for k in ("hidden", "order", "seen"))
+    layout = raw.get("layout")
+    allowed_layouts = LAYOUTS if spec.has_layout else (LAYOUT_STANDARD,)
+    if layout not in allowed_layouts:
+        raise _error("sections")
+    if not set(seen) <= set(keys) or not set(order) | set(hidden) <= set(seen):
+        raise _error("sections")
+    if not set(order) <= set(flow) or set(order) != set(flow) & set(seen):
+        raise _error("sections")
+    if spec.fixed_order and order != [k for k in flow if k in seen]:
+        raise _error("fixed_order")
+    if set(hidden) & mandatory_sections(kind):
+        raise _error("locked")
+    return {"hidden": list(hidden), "order": list(order), "seen": list(seen), "layout": layout}
+
+
+def _check_settings(kind: str, raw, tenant, *, strict: bool) -> dict:
+    from apps.core import page_settings, studio_pages
+    from apps.tenants import siteconfig
+
+    codes = setting_codes(kind)
+    if not isinstance(raw, dict) or set(raw) != set(codes):
+        raise _error("settings")
+    out = {}
+    for code in codes:
+        value = raw[code]
+        key = config_key(code)
+        if value is not None and siteconfig.normalize({key: value}).get(key) != value:
+            raise _error("settings")
+        setting = studio_pages.SETTINGS[code]
+        probe = value.get("preset", "") if isinstance(value, dict) else value
+        if strict and value is not None and tenant is not None:
+            try:
+                page_settings.validate(tenant, code, probe)
+            except page_settings.PageSettingError as exc:
+                raise _error("settings") from exc
+        elif page_settings.kind_of(setting) == page_settings.KIND_BOOL and not isinstance(
+            value, (bool, type(None))
+        ):
+            raise _error("settings")
+        out[code] = _copy.deepcopy(value)
+    return out
+
+
+def _tr_cap(row: dict, name: str) -> int:
+    from apps.core import block_i18n, hero_tiles
+    from apps.tenants import siteconfig
+
+    btype = siteconfig.cblock_type(row.get("key") or "") or row.get("key") or ""
+    if name == "labels":
+        return hero_tiles.LABEL_MAX
+    if btype in block_i18n.TEXT_FIELDS:
+        if name == "rows":
+            return block_i18n._ROWS_MAX
+        return siteconfig.CBLOCK_INPUT_CAPS.get(btype, {}).get(name, 200)
+    return siteconfig.CBLOCK_TEXT_CAPS["body"]  # прочие блоки: потолок длинного текста
+
+
+def _check_i18n(raw, rows: list, tenant, *, strict: bool = True) -> dict:
+    from django.conf import settings as dj_settings
+
+    from apps.tenants import siteconfig
+
+    if raw in (None, {}):
+        return {}
+    if not isinstance(raw, dict):
+        raise _error("i18n")
+    langs = set(getattr(tenant, "active_locales", None) or []) - {dj_settings.LANGUAGE_CODE}
+    by_id = {r["id"]: r for r in rows if r.get("id")}
+    out: dict = {}
+    for lang, per in raw.items():
+        if lang not in langs and not strict and isinstance(lang, str):
+            continue  # чтение: язык, снятый с сайта позже, копию не «ломает»
+        if lang not in langs or not isinstance(per, dict):
+            raise _error("i18n")
+        for bid, entry in per.items():
+            row = by_id.get(bid)
+            if row is None or not isinstance(entry, dict) or set(entry) != {"data"}:
+                raise _error("i18n")
+            data = entry["data"]
+            if not isinstance(data, dict):
+                raise _error("i18n")
+            for name, text in data.items():
+                if name not in (row.get("data") or {}) or not siteconfig._is_translatable_field(
+                    name
+                ):
+                    raise _error("i18n")
+                cap = _tr_cap(row, name)
+                values = list(text.values()) if isinstance(text, dict) else [text]
+                if not all(isinstance(t, str) and len(t) <= cap for t in values):
+                    raise _error("i18n")
+            if data:
+                out.setdefault(lang, {})[bid] = {"data": _copy.deepcopy(data)}
+    return out
+
+
+def _check(
+    r: Ref, structure, *, tenant=None, system: bool = False, strict: bool = True, config=None
+) -> dict:
+    _kind(r.kind)
+    try:
+        _shape(structure)
+    except RecursionError as exc:
+        raise _error("shape") from exc
+    allowed = USER_KEYS | (SYSTEM_KEYS if system else frozenset())
+    if not set(structure) <= allowed or not {"rows", "sections", "settings"} <= set(structure):
+        raise _error("keys")
+    if system:
+        if "v" in structure and structure["v"] != VERSION:
+            raise _error("version")
+        src = structure.get("src")
+        if src is not None and src not in SOURCES:
+            raise _error("keys")
+        if "lh" in structure and (src != "migrate" or not isinstance(structure["lh"], str)):
+            raise _error("keys")
+    tenant = tenant if tenant is not None else _tenant()
+    sections = _check_sections(r.kind, structure["sections"])
+    if config is None:
+        config = getattr(tenant, "site_config", None) or {}
+    host = shared_host(config, r.kind)
+    rows = _check_rows(r.kind, host, structure["rows"], sections["order"])
+    out = {"v": VERSION, "rows": rows, "sections": sections}
+    out["settings"] = _check_settings(r.kind, structure["settings"], tenant, strict=strict)
+    out["i18n"] = _check_i18n(structure.get("i18n"), rows, tenant, strict=strict)
+    if system:
+        for key in ("src", "lh"):
+            if key in structure:
+                out[key] = structure[key]
+    if len(json.dumps(out, ensure_ascii=False).encode()) > STRUCTURE_MAX_BYTES:
+        raise _error("too_big")
+    return out
+
+
+def validate(r: Ref, structure, *, tenant=None, config=None) -> dict:
+    """Проверка пользовательской копии (§5.4): форма, глубина, белый список ключей, строки
+    под ключом общего хоста (потеря — отказ), разделы, настройки, переводы, размер по
+    нормализованному. Возвращает то, что будет записано. Чистая (без записи)."""
+    return _check(r, structure, tenant=tenant, config=config)
+
+
+def materialize(kind: str, structure: dict) -> dict:
+    """Решение 25: записываемая копия знает все разделы реестра — новые необязательные
+    скрыты (и стоят в `order` по реестру), обязательные видны; разделы, убранные из реестра,
+    снимаются. Остальное не трогается."""
+    if not isinstance(structure, dict) or not isinstance(structure.get("sections"), dict):
+        return structure
+    keys, flow = _registry(kind)
+    raw = structure["sections"]
+    seen = raw.get("seen") if isinstance(raw.get("seen"), list) else None
+    if seen is None:
+        return structure
+    gone = {k for k in seen if isinstance(k, str) and k not in keys}
+    out = dict(structure)
+    sec = {
+        **raw,  # лишние ключи остаются — их отклонит проверка
+        "hidden": [k for k in raw.get("hidden") or [] if k not in gone],
+        "order": [k for k in raw.get("order") or [] if k not in gone],
+        "seen": [k for k in seen if k not in gone],
+        "layout": raw.get("layout"),
+    }
+    must = mandatory_sections(kind)
+    for key in keys:
+        if key in sec["seen"]:
+            continue
+        sec["seen"].append(key)
+        if key in flow and key not in sec["order"]:
+            _insert_by_registry(sec["order"], key, flow)
+        if key not in must and key not in sec["hidden"]:
+            sec["hidden"].append(key)
+    out["sections"] = sec
+    return out
+
+
+def _insert_by_registry(order: list, key: str, registry) -> None:
+    """После ближайшего предыдущего раздела реестра, который в `order` есть; иначе в конец."""
+    reg = list(registry)
+    prev = [k for k in reg[: reg.index(key)] if k in order]
+    if prev:
+        order.insert(order.index(prev[-1]) + 1, key)
+    else:
+        order.append(key)
+
+
+# ───────── права (§5.2 №1, §8.5) ─────────
+
+
+def require(user, r) -> None:
+    """Оба права: `website.edit` и право формы объекта из `KINDS`. `user is None`, вид без
+    маршрута права, неизвестный вид — `SchemaError("rights")`."""
+    from apps.core import view_perms
+
+    spec = KINDS.get(getattr(r, "kind", None)) if r is not None else None
+    if user is None or spec is None or not spec.edit_route:
+        raise _error("rights")
+    if not view_perms.allowed(user, "site-schema", "POST"):
+        raise _error("rights")
+    if not view_perms.allowed(user, spec.edit_route, "POST"):
+        raise _error("rights")
+
+
+def may_view(user, kind: str) -> bool:
+    """Право видеть имена объектов вида (маршрут списка, решение 11)."""
+    from apps.core import view_perms
+
+    spec = KINDS.get(kind)
+    if user is None or spec is None or not spec.list_route:
+        return False
+    return view_perms.allowed(user, spec.list_route, "GET")
+
+
+# ───────── запись (§5.2) ─────────
+
+
+def _check_group_key(key) -> str:
+    """Точный ключ группы: NFC, без управляющих символов, 1…64, без обрезки (§8.5)."""
+    if not isinstance(key, str) or not key.strip() or not 1 <= len(key) <= GROUP_KEY_MAX:
+        raise _error("gone")
+    if unicodedata.normalize("NFC", key) != key:
+        raise _error("gone")
+    if any(unicodedata.category(ch)[0] == "C" for ch in key):
+        raise _error("gone")
+    return key
+
+
+def _lock_tenant(*, migrate: bool = False):
+    from apps.tenants.models import Tenant
+
+    tenant = _tenant()
+    pk = getattr(tenant, "pk", None)
+    if pk is None:
+        raise _error("gone")
+    if migrate:
+        from apps.core import config_migration
+
+        return config_migration.lock(Tenant, pk)
+    return Tenant.objects.select_for_update().get(pk=pk)
+
+
+def _lock_object(r: Ref, *, create: bool = False):
+    """Строка объекта под блокировкой `FOR NO KEY UPDATE` (Р3-D5); вызывается только после
+    `_lock_tenant` (порядок Tenant → объект). Группа: строка создаётся только при `create`."""
+    from django.db import IntegrityError, transaction
+
+    model = model_of(r.kind)
+    if r.kind != "promo_group":
+        return model.objects.select_for_update(no_key=True).filter(pk=r.key).first()
+    row = model.objects.select_for_update(no_key=True).filter(key=r.key).first()
+    if row is not None or not create:
+        return row
+    from apps.tenants import siteconfig
+
+    key = _check_group_key(r.key)
+    if key not in {k for k, _l in _live_groups()}:
+        raise _error("gone")
+    try:
+        with transaction.atomic():
+            model.objects.create(key=key, host=siteconfig.promo_group_host(key), structure={})
+    except IntegrityError:
+        pass  # гонка: строку создал соседний запрос — берём её
+    return model.objects.select_for_update(no_key=True).filter(key=key).first()
+
+
+def _live_groups() -> list:
+    from apps.core import site_schema
+
+    return site_schema._live_promo_groups()
+
+
+def _bump_on_commit(schema: str) -> None:
+    from django.db import transaction
+
+    from apps.core.pagecache import bump_storefront_cache
+
+    if schema:
+        transaction.on_commit(lambda: bump_storefront_cache(schema))
+
+
+def _store(r: Ref, value: dict, *, touch: bool) -> int:
+    from django.utils import timezone
+
+    model = model_of(r.kind)
+    field_name = "key" if r.kind == "promo_group" else "pk"
+    fields = {"structure": value}
+    if touch:
+        fields["updated_at"] = timezone.now()
+    return model._base_manager.filter(**{field_name: r.key}).update(**fields)
+
+
+def write(r: Ref, structure, *, user, base, shared_base=None, force: bool = False) -> dict:
+    """Пользовательский вход: права → проверка → блокировки Tenant → объект → сверки под
+    блокировкой → `QuerySet.update` (§5.2). `structure=None` — сброс в `{"v": 1}`. `force`
+    снимает только конфликт отпечатка, не права и не проверку (S-2)."""
+    from django.db import transaction
+
+    _kind(getattr(r, "kind", None))
+    require(user, r)
+    value = None if structure is None else validate(r, materialize(r.kind, structure))
+    with transaction.atomic():
+        locked = _lock_tenant()
+        obj = _lock_object(r, create=True)
+        if obj is None:
+            raise _error("gone")
+        current = obj.structure
+        if isinstance(current, dict) and "v" in current and current.get("v") != VERSION:
+            raise _error("version")
+        if not force and base != fingerprint(current):
+            raise _conflict()
+        if (
+            value is not None
+            and shared_base is not None
+            and not force
+            and _state_value(current) != STATE_OWN
+            and shared_base != shared_fingerprint(locked.site_config or {}, r.kind)
+        ):
+            raise _conflict()
+        final = {"v": VERSION} if value is None else value  # пользователь снимает src и lh
+        _store(r, final, touch=True)
+        _bump_on_commit(locked.schema_name)
+    return final
+
+
+def write_system(r: Ref, structure, *, caller, src=None, base=None) -> dict:
+    """Системный вход, целая запись значения: только `SYSTEM_CALLERS` (вне веба). Те же
+    проверка и блокировки, без прав; `updated_at` не трогает; кэш — кроме переноса."""
+    from django.db import transaction
+
+    if caller not in SYSTEM_CALLERS:
+        raise _error("caller")
+    _kind(getattr(r, "kind", None))
+    if src is not None and src not in SOURCES:
+        raise _error("keys")
+    if structure is None:
+        value = {"v": VERSION, **({"src": src} if src else {})}
+    else:
+        payload = dict(structure) if isinstance(structure, dict) else structure
+        if isinstance(payload, dict) and caller == "clone":
+            payload.pop("src", None)  # клон и вставка маркеры срезают (D-5)
+            payload.pop("lh", None)
+        if isinstance(payload, dict) and src is not None:
+            payload["src"] = src
+        value = _check(r, materialize(r.kind, payload), system=True)
+    with transaction.atomic():
+        locked = _lock_tenant(migrate=caller == "migrate")
+        obj = _lock_object(r, create=True)
+        if obj is None:
+            raise _error("gone")
+        if base is not None and base != fingerprint(obj.structure):
+            raise _conflict()
+        _store(r, value, touch=False)
+        if caller != "migrate":
+            _bump_on_commit(locked.schema_name)
+    return value
+
+
+def _strings(node) -> set:
+    out, stack = set(), [node]
+    while stack:
+        item = stack.pop()
+        if isinstance(item, str):
+            out.add(item)
+        elif isinstance(item, dict):
+            stack.extend(item.values())
+        elif isinstance(item, list):
+            stack.extend(item)
+    return out
+
+
+def _narrows(old: dict, new: dict) -> bool:
+    """§5.2a №4: только сужение — блоков, текстов и переводов не прибавилось, разделы и
+    настройки те же."""
+    old_blocks = {r["id"]: r for r in old.get("rows", []) if r.get("id")}
+    new_blocks = {r["id"]: r for r in new.get("rows", []) if r.get("id")}
+    if not set(new_blocks) <= set(old_blocks):
+        return False
+    for bid, row in new_blocks.items():
+        if row.get("key") != old_blocks[bid].get("key"):
+            return False
+        if not _strings(row.get("data")) <= _strings(old_blocks[bid].get("data")):
+            return False
+    plain = lambda rows: [  # noqa: E731
+        json.dumps(r, sort_keys=True) for r in rows if not r.get("id")
+    ]
+    if not set(plain(new.get("rows", []))) <= set(plain(old.get("rows", []))):
+        return False
+    if new.get("sections") != old.get("sections") or new.get("settings") != old.get("settings"):
+        return False
+    for lang, per in (new.get("i18n") or {}).items():
+        for bid, entry in per.items():
+            before = ((old.get("i18n") or {}).get(lang) or {}).get(bid, {}).get("data", {})
+            for name, text in entry.get("data", {}).items():
+                if before.get(name) != text:
+                    return False
+    return True
+
+
+def patch_system(refs, transform, *, caller) -> int:
+    """Узкий системный вход обходчиков (§5.2a): перечитать копию под блокировкой,
+    `transform(copy) -> copy | None`, полная проверка и «только сужение». Вызывающий из веба
+    правит не больше `PATCH_WEB_MAX` объектов за вызов. `src`/`lh` и `updated_at` не
+    трогает; кэш — один сброс на вызов. Возвращает число записанных объектов."""
+    from django.db import transaction
+
+    if caller not in PATCH_CALLERS:
+        raise _error("caller")
+    items = [refs] if isinstance(refs, Ref) else list(refs or ())
+    if PATCH_CALLERS[caller] and len(items) > PATCH_WEB_MAX:
+        logger.warning(
+            "object_structure: patch %s capped in %s: %d of %d",
+            caller,
+            _schema(),
+            PATCH_WEB_MAX,
+            len(items),
+        )
+        items = items[:PATCH_WEB_MAX]
+    done = 0
+    with transaction.atomic():
+        locked = _lock_tenant()
+        for r in items:
+            obj = _lock_object(r)
+            if obj is None or _state_value(obj.structure) != STATE_OWN:
+                continue
+            old = obj.structure
+            new = transform(_copy.deepcopy(old))
+            if new is None:
+                continue
+            body = {k: v for k, v in new.items() if k not in SYSTEM_KEYS}
+            value = _check(r, body, system=True, tenant=locked)
+            for key in ("src", "lh"):
+                if key in old:
+                    value[key] = old[key]
+            if not _narrows(old, value):
+                raise _error("widen")
+            if value != old:
+                _store(r, value, touch=False)
+                done += 1
+        if done:
+            _bump_on_commit(locked.schema_name)
+    return done
+
+
+def mark_inherit_batch(kind: str, pks, *, config_hash: str) -> list:
+    """Перенос (§8.1 №1): объекты `{}` из `pks` → «наследует от переноса»
+    (`{"v": 1, "src": "migrate", "lh": …}`), пачками ≤ `MIGRATE_BATCH`, занятые строки
+    пропускаются (`skip_locked`), под блокировкой конфига. Возвращает помеченные pk."""
+    from django.db import transaction
+
+    model = model_of(kind)
+    keys = list(dict.fromkeys(pks or ()))
+    value = {"v": VERSION, "src": "migrate", "lh": str(config_hash)}
+    done: list = []
+    for start in range(0, len(keys), MIGRATE_BATCH):
+        batch = keys[start : start + MIGRATE_BATCH]
+        with transaction.atomic():
+            _lock_tenant(migrate=True)
+            got = list(
+                model.objects.select_for_update(no_key=True, skip_locked=True)
+                .filter(pk__in=batch, structure={})
+                .values_list("pk", flat=True)
+            )
+            if got:
+                model._base_manager.filter(pk__in=got).update(structure=value)
+            done += got
+    return done
+
+
+def unmark_batch(kind: str, pks) -> int:
+    """`--undo` переноса: «наследует от переноса» без правок → снова `{}`."""
+    from django.db import transaction
+
+    model = model_of(kind)
+    keys = list(dict.fromkeys(pks or ()))
+    done = 0
+    for start in range(0, len(keys), MIGRATE_BATCH):
+        batch = keys[start : start + MIGRATE_BATCH]
+        with transaction.atomic():
+            _lock_tenant(migrate=True)
+            rows = list(
+                model.objects.select_for_update(no_key=True, skip_locked=True)
+                .filter(pk__in=batch, structure__src="migrate")
+                .exclude(structure__has_key="rows")
+                .values_list("pk", flat=True)
+            )
+            if rows:
+                done += model._base_manager.filter(pk__in=rows).update(structure={})
+    return done
+
+
+# ───────── копия-кандидат (§7.1) ─────────
+
+
+def _legacy_object_rows(norm: dict, r: Ref, obj, shared: list) -> tuple[list, list, dict]:
+    """Строки объекта `{}` по сегодняшнему правилу показа: у раздела сначала общие блоки,
+    потом свои (`detail_parts.flow`); `blocks_first` — местом своих. → (строки, свои id,
+    переводы своего хоста по новым id)."""
+    from apps.core import detail_parts
+
+    host = legacy_host(r, obj)
+    raw_own = (norm.get("page_blocks") or {}).get(host) or []
+    own_rows = [dict(x) for x in raw_own if isinstance(x, dict)]
+    shared_ids = {x["id"] for x in shared if x.get("id")}
+    tr_own = _overlay_by_id(norm, host, own_rows)
+    renamed = {}
+    for row in own_rows:
+        if row.get("id") in shared_ids:  # Л9: коллизия id своего и общего блока
+            new_id = f"own-{uuid.uuid4().hex[:10]}"
+            renamed[row["id"]] = new_id
+            row["id"] = new_id
+    for lang in tr_own:
+        tr_own[lang] = {renamed.get(k, k): v for k, v in tr_own[lang].items()}
+    own_ids = [x["id"] for x in own_rows if x.get("id")]
+    if not own_ids:
+        return shared, [], {}
+    spec = KINDS[r.kind]
+    keys, flow = _registry(r.kind)
+    order = (
+        list(flow)
+        if spec.fixed_order or not flow
+        else effective_full_order(norm, section_module(r.kind), obj)
+    )
+    sa = detail_parts.anchors(shared, spec.shared, order) if flow else {"placed": False}
+    oa = detail_parts.anchors(own_rows, host, order) if flow else {"placed": False}
+    if not sa["placed"] and not oa["placed"]:
+        first = r.kind == "promo" and blocks_first(obj, r.kind)
+        own_blocks_ = [x for x in own_rows if x.get("id")]
+        return (own_blocks_ + shared if first else shared + own_blocks_), own_ids, tr_own
+    by_id = {x["id"]: x for x in shared + own_rows if x.get("id")}
+    extra = [x for x in shared if not x.get("id") and x.get("key") not in flow]
+
+    def part(a, name, key=None):
+        if not a.get("placed"):
+            return []
+        ids = a[name] if key is None else a["after"].get(key, [])
+        return [by_id[i] for i in ids if i in by_id]
+
+    tail_shared = [x for x in shared if x.get("id")] if not sa["placed"] else part(sa, "tail")
+    tail_own = [x for x in own_rows if x.get("id")] if not oa["placed"] else part(oa, "tail")
+    seq = extra + part(sa, "lead") + part(oa, "lead")
+    axis = detail_parts.AXIS_SECTIONS.get(spec.shared, frozenset())
+    stored_axis = {x["key"]: x for x in shared if not x.get("id") and x.get("key") in axis}
+    for key in order:
+        seq.append(stored_axis.get(key, {"key": key}))
+        seq += part(sa, "after", key) + part(oa, "after", key)
+    seq += tail_shared + tail_own
+    return seq, own_ids, tr_own
+
+
+def _legacy_category_rows(norm: dict, r: Ref, obj, shared: list) -> tuple[list, list, dict]:
+    """Категория `{}` (Л4): блоки — свои, если `has_own_schema`, иначе общие; оси — свои,
+    если у хоста категории есть строки осей, иначе общие. Совпавшие с общими блоки
+    (копии прежнего `adopt`) получают id общего (`siteconfig._match_items`)."""
+    from apps.tenants import siteconfig
+
+    host = legacy_host(r, obj)
+    own = [dict(x) for x in (norm.get("page_blocks") or {}).get(host) or [] if isinstance(x, dict)]
+    if not own:
+        return shared, [], {}
+    tr_own = _overlay_by_id(norm, host, own)
+    has_blocks = siteconfig.has_own_schema(norm, host)
+    has_axes = any(not x.get("id") for x in own)
+    base = own if has_blocks else shared
+    if has_axes != has_blocks:
+        donor = own if has_axes else shared
+        base = [x for x in base if x.get("id")]
+        for i, x in enumerate(y for y in donor if not y.get("id")):
+            base.insert(min(i, len(base)), x)
+    if has_blocks:
+        ident = lambda x: [json.dumps([x.get("key"), x.get("data")], sort_keys=True)]  # noqa: E731
+        shared_blocks = [x for x in shared if x.get("id")]
+        mine = [x for x in base if x.get("id")]
+        match = siteconfig._match_items(
+            [ident(x)[0] for x in mine], [ident(x) for x in shared_blocks]
+        )
+        renamed = {}
+        taken = {x["id"] for x in mine}
+        for row, idx in zip(mine, match, strict=True):
+            if idx is not None and shared_blocks[idx]["id"] not in taken - {row["id"]}:
+                renamed[row["id"]] = shared_blocks[idx]["id"]
+                row["id"] = shared_blocks[idx]["id"]
+        for lang in tr_own:
+            tr_own[lang] = {renamed.get(k, k): v for k, v in tr_own[lang].items()}
+    shared_ids = {x["id"] for x in shared if x.get("id")}
+    own_ids = [x["id"] for x in base if x.get("id") and x["id"] not in shared_ids]
+    return base, own_ids, tr_own
+
+
+def candidate(config, r: Ref, obj, *, legacy: bool = False) -> dict:
+    """Копия-кандидат v1 (тело без `v`/`src`/`lh` — их ставит писатель): то, что страница показывает СЕЙЧАС (A2, перенос, сидер, клон —
+    одна функция, §7.1). `legacy=True` — как показал бы старый путь, независимо от поля
+    (только системные вызывающие и сторожа «born»)."""
+    from apps.tenants import siteconfig
+
+    norm = _norm(config)
+    state = state_of(obj) if obj is not None else STATE_LEGACY
+    if state == STATE_OWN and not legacy:
+        return _copy.deepcopy({k: v for k, v in obj.structure.items() if k not in SYSTEM_KEYS})
+    shared = _shared_rows(norm, r.kind)
+    host = shared_host(norm, r.kind)
+    sections = _shared_sections(norm, r.kind)
+    i18n = _overlay_by_id(norm, host, shared)
+    rows = shared
+    if legacy or state == STATE_LEGACY:
+        if r.kind == "category":
+            rows, _ids, tr = _legacy_category_rows(norm, r, obj, shared)
+        elif r.kind == "promo_group":
+            own_host = legacy_host(r, obj)
+            if own_host in (norm.get("page_blocks") or {}):
+                rows = canonical_rows("promo_group", siteconfig.page_rows(norm, own_host))
+                tr = _overlay_by_id(norm, own_host, rows)
+            else:
+                tr = {}
+        else:
+            rows, _ids, tr = _legacy_object_rows(norm, r, obj, shared)
+            module = section_module(r.kind)
+            if module and KINDS[r.kind].module:
+                _keys, flow = _registry(r.kind)
+                hidden = effective_hidden(norm, module, obj)
+                sections["hidden"] = [k for k in sections["seen"] if k in hidden]
+                if not KINDS[r.kind].fixed_order:
+                    sections["order"] = effective_full_order(norm, module, obj)
+            if KINDS[r.kind].has_layout:
+                sections["layout"] = effective_layout(norm, r.kind, obj) or LAYOUT_STANDARD
+        i18n = _merge_i18n(i18n, tr)
+        host_key = shared_host(norm, r.kind) if r.kind != "promo_group" else "promo_group"
+        rows = canonical_rows(host_key, rows)
+        ids = {x["id"] for x in rows if x.get("id")}
+        i18n = {
+            lang: {k: v for k, v in per.items() if k in ids}
+            for lang, per in i18n.items()
+            if any(k in ids for k in per)
+        }
+    return {
+        "rows": rows,
+        "sections": sections,
+        "settings": _shared_settings(norm, r.kind),
+        "i18n": i18n,
+    }
+
+
+def has_legacy_data(config, r: Ref, obj) -> bool:
+    """Есть ли у объекта `{}` старые отличия (`page_override` или хост в конфиге)."""
+    if obj is not None and getattr(obj, "page_override", None):
+        return True
+    return legacy_host(r, obj) in ((config or {}).get("page_blocks") or {})
+
+
+# ───────── чтение (§6.1) ─────────
+
+
+@dataclass(frozen=True)
+class OwnPage:
+    """Эффективная страница объекта (неизменяемая)."""
+
+    state: str
+    ref: Ref
+    shared_host: str
+    rows: tuple
+    hidden: frozenset
+    order: tuple
+    layout: str  # "" | "tabs" | "breit" — как `siteconfig.detail_layout`
+    settings: MappingProxyType
+    own_ids: frozenset
+    legacy_host: str = ""
+    i18n: MappingProxyType = field(default_factory=lambda: MappingProxyType({}))
+
+    def overlay(self, locale) -> list:
+        """Позиционный оверлей переводов строк страницы (для `siteconfig.localize`)."""
+        per = self.i18n.get(locale) or {}
+        return [_copy.deepcopy(per.get(r.get("id"), {})) if r.get("id") else {} for r in self.rows]
+
+
+def _frozen(rows) -> tuple:
+    return tuple(_copy.deepcopy(r) for r in rows)
+
+
+def _shared_page(norm, kind, r, state, obj=None) -> OwnPage:
+    host = shared_host(norm, kind)
+    rows = _shared_rows(norm, kind)
+    sec = _shared_sections(norm, kind)
+    hidden, order, layout = frozenset(sec["hidden"]), tuple(sec["order"]), sec["layout"]
+    own_ids: frozenset = frozenset()
+    old_host = ""
+    if state == STATE_LEGACY:
+        from apps.tenants import siteconfig
+
+        old_host = legacy_host(r, obj) if (obj is not None or kind == "promo_group") else ""
+        module = section_module(kind)
+        if obj is not None and KINDS[kind].module:
+            hidden = frozenset(effective_hidden(norm, module, obj))
+            order = tuple(effective_full_order(norm, module, obj))
+            if KINDS[kind].fixed_order:
+                order = tuple(sec["order"])
+            own_ids = frozenset(b["id"] for b in own_blocks(norm, kind, obj))
+        if KINDS[kind].has_layout and obj is not None:
+            layout = effective_layout(norm, kind, obj) or LAYOUT_STANDARD
+        if kind == "category" and siteconfig.has_own_schema(norm, old_host):
+            rows = canonical_rows(host, siteconfig.page_rows(norm, old_host))
+        elif kind == "promo_group" and old_host in (norm.get("page_blocks") or {}):
+            rows = canonical_rows("promo_group", siteconfig.page_rows(norm, old_host))
+        elif kind == "promo" and obj is not None:
+            own_ids = frozenset(b["id"] for b in own_blocks(norm, kind, obj))
+    return OwnPage(
+        state=state,
+        ref=r,
+        shared_host=host,
+        rows=_frozen(rows),
+        hidden=hidden,
+        order=order,
+        layout="" if layout == LAYOUT_STANDARD else layout,
+        settings=MappingProxyType(_shared_settings(norm, kind)),
+        own_ids=own_ids,
+        legacy_host=old_host,
+        i18n=MappingProxyType(_overlay_by_id(norm, host, rows)),
+    )
+
+
+def _own_page(norm, kind, r, value) -> OwnPage:
+    """Копия → страница: строки под ключом общего хоста, обязательные разделы из реестра,
+    новые необязательные — скрыты (решение 25), недостающие настройки — общие."""
+    host = shared_host(norm, kind)
+    keys, flow = _registry(kind)
+    sec = value["sections"]
+    seen = set(sec["seen"])
+    must = mandatory_sections(kind)
+    order = [k for k in sec["order"] if k in flow]
+    hidden = {k for k in sec["hidden"] if k in keys} - must
+    for key in keys:
+        if key in seen:
+            continue
+        if key in flow and key not in order:
+            _insert_by_registry(order, key, flow)
+        if key not in must:
+            hidden.add(key)
+    for key in must:
+        if key in flow and key not in order:
+            _insert_by_registry(order, key, flow)
+    if KINDS[kind].fixed_order:
+        order = [k for k in flow if k in order]
+    settings = _shared_settings(norm, kind)
+    settings.update({k: v for k, v in (value.get("settings") or {}).items() if k in settings})
+    shared_ids = {x["id"] for x in _shared_rows(norm, kind) if x.get("id")}
+    rows = list(value["rows"])
+    return OwnPage(
+        state=STATE_OWN,
+        ref=r,
+        shared_host=host,
+        rows=_frozen(rows),
+        hidden=frozenset(hidden),
+        order=tuple(order),
+        layout="" if sec["layout"] == LAYOUT_STANDARD else sec["layout"],
+        settings=MappingProxyType(settings),
+        own_ids=frozenset(x["id"] for x in rows if x.get("id") and x["id"] not in shared_ids),
+        i18n=MappingProxyType(_copy.deepcopy(value.get("i18n") or {})),
+    )
+
+
+def page(config, kind: str, obj, *, draft=None) -> OwnPage:
+    """Единственная точка чтения — «эффективная страница объекта» (§6.1). Состояние — с
+    загруженного экземпляра (запросов нет; у группы `obj` — строка `PromoGroupPage`, None
+    или ключ — тогда один запрос). `draft` — `{"code", "copy", "reset"}` черновика превью:
+    применяется, только если его код — этот объект (S-3); право на превью проверяет вызывающий
+    (`page_settings._may_preview`). Битая копия — как «наследует», 200, предупреждение."""
+    _kind(kind)
+    key_or_obj = obj
+    if kind == "promo_group" and isinstance(obj, str):
+        obj = group_page(obj)
+    r = ref(kind, obj if obj is not None else key_or_obj)
+    # памятка на экземпляре на время запроса: ссылки на конфиг и значение поля держатся в
+    # ней же — совпадение `id` у нового словаря после `refresh_from_db` невозможно
+    structure = getattr(obj, "structure", None)
+    memo_key = (id(config), id(structure), draft is not None)
+    memo = getattr(obj, "_own_page", None) if obj is not None else None
+    hit = memo.get(memo_key) if isinstance(memo, dict) else None
+    if hit is not None and hit[0] is config and hit[1] is structure:
+        return hit[2]
+    norm = _norm(config)
+    state = state_of(obj)
+    value = obj.structure if state == STATE_OWN else None
+    if draft and isinstance(draft, dict) and ref_for_code(draft.get("code")) == r:
+        if draft.get("reset"):
+            state, value = STATE_INHERIT, None
+        elif isinstance(draft.get("copy"), dict):
+            state, value = STATE_OWN, draft["copy"]
+    result = None
+    if state == STATE_OWN:
+        try:
+            body = {k: v for k, v in value.items() if k not in SYSTEM_KEYS}
+            # раздел, убранный из реестра релизом, читатель пропускает (не «битая копия»)
+            checked = _check(r, materialize(kind, body), strict=False, config=norm)
+            result = _own_page(norm, kind, r, checked)
+        except (ValueError, TypeError, KeyError, AttributeError):
+            _warn_once(kind, r.key, "broken structure — rendered as inherit")
+            state = STATE_INHERIT
+    if result is None:
+        result = _shared_page(norm, kind, r, state, obj)
+    if obj is not None:
+        memo = memo if isinstance(memo, dict) else {}
+        memo[memo_key] = (config, structure, result)
+        obj._own_page = memo
+    return result
+
+
+def setting(own_page: OwnPage, config, code: str):
+    """Значение настройки типа для этой страницы (форма — как в нормализованном конфиге под
+    `config_key(code)`): из копии или общее (§6.3)."""
+    from apps.core import page_settings, studio_pages
+
+    kind = own_page.ref.kind
+    if code == _layout_code(kind):
+        return own_page.layout
+    if code in _TEMPLATE_CODES:
+        norm = _norm(config)
+        if own_page.state == STATE_OWN:
+            blocks = dict(norm.get("page_blocks") or {})
+            blocks[own_page.shared_host] = [dict(x) for x in own_page.rows]
+            norm = _norm({**norm, "page_blocks": blocks})
+        return page_settings.current_value(norm, studio_pages.SETTINGS[code], norm)[0]
+    if code in own_page.settings:
+        return _copy.deepcopy(own_page.settings[code])
+    return _copy.deepcopy(_norm(config).get(config_key(code)))
+
+
+# ───────── счёт «Gilt für …» (§6.5) ─────────
+
+
+def _name_field(kind: str) -> str:
+    return {
+        "event": "title",
+        "tour": "title",
+        "promo": "title",
+        "promo_group": "key",
+    }.get(kind, "name")
+
+
+def counts(config, kind: str, user, *, delta: int = 0) -> dict:
+    """«Gilt für N von M …» по общему хосту (события и туры вместе): два запроса на модель
+    (всего, свои — копии плюс объекты `{}` со старыми отличиями), имена — отдельным запросом
+    с потолком и только при праве просмотра. `delta` — поправка черновика этой страницы."""
+    from django.db.models import Q
+
+    from apps.core import site_schema
+    from apps.tenants import siteconfig
+
+    spec = _kind(kind)
+    kinds = [c for c, k in KINDS.items() if k.shared and k.shared == spec.shared] or [kind]
+    blocks = (config or {}).get("page_blocks") or {}
+    total = own = 0
+    names: list = []
+    may = all(may_view(user, k) for k in kinds)
+    for k in kinds:
+        model = model_of(k)
+        if k == "promo_group":
+            live = [g for g, _l in site_schema._live_promo_groups()]
+            total += len(live)
+            mine = Q(structure__has_key="rows")
+            olds = [g for g in live if siteconfig.promo_group_host(g) in blocks]
+            qs = model.objects.filter(mine | Q(structure={}, key__in=olds))
+            own += qs.count() + len(
+                set(olds) - set(model.objects.filter(key__in=olds).values_list("key", flat=True))
+            )
+            if may and len(names) < OWN_NAMES_MAX:
+                names += list(
+                    qs.order_by("key", "pk").values_list("key", flat=True)[:OWN_NAMES_MAX]
+                )
+            continue
+        total += model.objects.count()
+        legacy = Q(structure={})
+        if k == "category":
+            slugs = [h[len("catalog:") :] for h in blocks if siteconfig._CATEGORY_HOST_RE.match(h)]
+            legacy &= Q(slug__in=slugs)
+        else:
+            hexes = [
+                h.split(":", 1)[1]
+                for h in blocks
+                if siteconfig.is_object_host(h) and h.startswith(KINDS[k].prefix)
+            ]
+            legacy &= ~Q(page_override={}) | Q(pk__in=[uuid.UUID(x) for x in hexes])
+        qs = model.objects.filter(Q(structure__has_key="rows") | legacy)
+        own += qs.count()
+        if may and len(names) < OWN_NAMES_MAX:
+            room = OWN_NAMES_MAX - len(names)
+            names += [
+                site_schema._object_label(o) for o in qs.order_by(_name_field(k), "pk")[:room]
+            ]
+    own = max(0, own - delta)
+    return {
+        "shared_host": spec.shared or shared_host(config, kind),
+        "kinds": tuple(kinds),
+        "objects": SHARED_OBJECTS.get(spec.shared, spec.objects),
+        "total": total,
+        "own": own,
+        "inherit": max(0, total - own),
+        "names": names if may else None,
+        "more": max(0, own - len(names)) if may else 0,
+    }
+
+
+# ───────── список потерь сброса (§7.3) ─────────
+
+
+def _block_name(row: dict) -> str:
+    from apps.core import block_catalog
+
+    title = (row.get("data") or {}).get("title")
+    if isinstance(title, str) and title.strip():
+        return title.strip()
+    return str(block_catalog.menu_label(row.get("key") or "") or row.get("key") or "")
+
+
+def names_text(names: list) -> str:
+    """Имена через запятую; больше `OWN_NAMES_MAX` — хвост «und %(n)s weitere» (решение 26)."""
+    from django.utils.translation import gettext
+
+    shown = [f"„{n}“" for n in names[:OWN_NAMES_MAX]]
+    text = ", ".join(shown)
+    rest = len(names) - len(shown)
+    if rest > 0:
+        text = f"{text} {gettext('und %(n)s weitere') % {'n': rest}}"
+    return text
+
+
+def losses(config, r: Ref, obj, copy) -> list:
+    """Что пропадёт при сбросе (по порядку §7.3): блоки «nur hier», правленые блоки из общей,
+    отличия разделов и настроек, блок «Banner». Пусто — `[nothing]` с принятой фразой."""
+    from django.utils.translation import gettext, ngettext
+
+    norm = _norm(config)
+    copy = copy if isinstance(copy, dict) else {}
+    shared = _shared_rows(norm, r.kind)
+    shared_by_id = {x["id"]: x for x in shared if x.get("id")}
+    shared_tr = _overlay_by_id(norm, shared_host(norm, r.kind), shared)
+    rows = [x for x in copy.get("rows") or [] if isinstance(x, dict)]
+    own = [x for x in rows if x.get("id") and x["id"] not in shared_by_id]
+    edited = []
+    for x in rows:
+        base = shared_by_id.get(x.get("id"))
+        if base is None:
+            continue
+        tr_new = {lang: (per.get(x["id"]) or {}) for lang, per in (copy.get("i18n") or {}).items()}
+        tr_old = {lang: (per.get(x["id"]) or {}) for lang, per in shared_tr.items()}
+        strip = lambda d: {k: v for k, v in d.items() if v}  # noqa: E731
+        if x.get("data") != base.get("data") or strip(tr_new) != strip(tr_old):
+            edited.append(x)
+    out = []
+    if own:
+        names = [_block_name(x) for x in own]
+        out.append(
+            {
+                "kind": "own_blocks",
+                "n": len(own),
+                "text": ngettext(
+                    "%(n)s Block nur für diese Seite: %(names)s – mit Texten und Übersetzungen",
+                    "%(n)s Blöcke nur für diese Seite: %(names)s – mit Texten und Übersetzungen",
+                    len(own),
+                )
+                % {"n": len(own), "names": names_text(names)},
+            }
+        )
+    if edited:
+        names = [_block_name(x) for x in edited]
+        out.append(
+            {
+                "kind": "edited_blocks",
+                "n": len(edited),
+                "text": ngettext(
+                    "%(n)s geänderter Block: %(names)s – mit Texten und Übersetzungen",
+                    "%(n)s geänderte Blöcke: %(names)s – mit Texten und Übersetzungen",
+                    len(edited),
+                )
+                % {"n": len(edited), "names": names_text(names)},
+            }
+        )
+    sec = copy.get("sections") or {}
+    shared_sec = _shared_sections(norm, r.kind)
+    module = section_module(r.kind)
+    labels = detail_sections.section_labels(module) if module else {}
+    diffs = []
+    for key in sec.get("hidden") or []:
+        if key not in shared_sec["hidden"]:
+            diffs.append(gettext("„%(name)s“ ausgeblendet") % {"name": labels.get(key, key)})
+    shared_set = _shared_settings(norm, r.kind)
+    for code, value in (copy.get("settings") or {}).items():
+        if shared_set.get(code) != value:
+            view = value.get("preset", "") if isinstance(value, dict) else value
+            diffs.append(
+                gettext("„%(name)s“ als %(view)s") % {"name": _setting_label(code), "view": view}
+            )
+    if sec.get("layout") and sec.get("layout") != shared_sec["layout"]:
+        diffs.append(
+            gettext("„%(name)s“ als %(view)s")
+            % {"name": _setting_label(_layout_code(r.kind)), "view": sec["layout"]}
+        )
+    if diffs:
+        out.append(
+            {
+                "kind": "settings",
+                "n": len(diffs),
+                "text": gettext("eigene Einstellungen: %(list)s") % {"list": ", ".join(diffs)},
+            }
+        )
+    if any(x.get("key") == "banner" and (x.get("data") or {}).get("from_page") for x in rows):
+        out.append(
+            {
+                "kind": "banner",
+                "n": 1,
+                "text": gettext(
+                    "Block „Banner“: Banner dieser Seite stehen danach dort, wo die gemeinsame "
+                    "Struktur sie zeigt."
+                ),
+            }
+        )
+    if not out:
+        out.append({"kind": "nothing", "n": 0, "text": gettext("Dabei geht nichts verloren.")})
+    return out
+
+
+def _setting_label(code: str) -> str:
+    from apps.core import studio_pages
+
+    setting = studio_pages.SETTINGS.get(code)
+    return str(getattr(setting, "label", "") or code)
+
+
+# ───────── обход, клоны, Студия, остаток ─────────
+
+
+def walk(kinds=None):
+    """Все своих структуры схемы: `(Ref, копия)` — для обходчиков формата блоков (§6.2 Б)."""
+    for kind in kinds or tuple(KINDS):
+        model = model_of(kind)
+        name = "key" if kind == "promo_group" else "pk"
+        rows = model._base_manager.filter(structure__has_key="rows").values_list(name, "structure")
+        for key, value in rows.iterator():
+            if _state_value(value) == STATE_OWN:
+                yield Ref(kind, key), value
+
+
+def _clone_value(config, kind: str, source) -> dict:
+    state = state_of(source)
+    if state == STATE_OWN:
+        body = {k: _copy.deepcopy(v) for k, v in source.structure.items() if k not in SYSTEM_KEYS}
+        return {"v": VERSION, **body}
+    if state == STATE_LEGACY and has_legacy_data(config, ref(kind, source), source):
+        return {"v": VERSION, **candidate(config, ref(kind, source), source, legacy=True)}
+    return {"v": VERSION}
+
+
+def prepare_clone(config, kind: str, source, clone) -> None:
+    """Повтор серии (решение 21): клон до `save()` получает копию исходного без `src`/`lh`;
+    исходный `{}` со старыми отличиями — кандидата; иначе «наследует»."""
+    clone.structure = _clone_value(config, kind, source)
+
+
+def clone(config, kind: str, source, heir) -> dict:
+    """Наследник повторяющейся акции (после `save()`): та же копия — `write_system("clone")`."""
+    value = _clone_value(config, kind, source)
+    body = {k: v for k, v in value.items() if k != "v"} if "rows" in value else None
+    return write_system(ref(kind, heir), body, caller="clone")
+
+
+def keep_structure_hosts(target, current) -> dict:
+    """Поддерево хостов своих структур (блоки и оверлеи `i18n.<язык>.page_blocks.<хост>`) —
+    из `current`, а не из `target` (откат версии, автосейв и превью Студии, §5.5)."""
+    out = _copy.deepcopy(target if isinstance(target, dict) else {})
+    current = current if isinstance(current, dict) else {}
+
+    def graft(dst: dict, src: dict) -> None:
+        for host in [h for h in dst if is_structure_host(h)]:
+            dst.pop(host)
+        for host, rows in src.items():
+            if is_structure_host(host):
+                dst[host] = _copy.deepcopy(rows)
+
+    blocks = out.get("page_blocks") if isinstance(out.get("page_blocks"), dict) else None
+    cur_blocks = current.get("page_blocks") if isinstance(current.get("page_blocks"), dict) else {}
+    if blocks is not None or any(is_structure_host(h) for h in cur_blocks):
+        blocks = dict(blocks or {})
+        graft(blocks, cur_blocks)
+        out["page_blocks"] = blocks
+    cur_i18n = current.get("i18n") if isinstance(current.get("i18n"), dict) else {}
+    langs = set(out.get("i18n") or {}) | set(cur_i18n)
+    for lang in langs:
+        layer = (out.get("i18n") or {}).get(lang)
+        cur_layer = cur_i18n.get(lang) if isinstance(cur_i18n.get(lang), dict) else {}
+        cur_pb = (
+            cur_layer.get("page_blocks") if isinstance(cur_layer.get("page_blocks"), dict) else {}
+        )
+        pb = layer.get("page_blocks") if isinstance(layer, dict) else None
+        if not isinstance(pb, dict) and not any(is_structure_host(h) for h in cur_pb):
+            continue
+        layer = dict(layer) if isinstance(layer, dict) else {}
+        pb = dict(pb) if isinstance(pb, dict) else {}
+        graft(pb, cur_pb)
+        layer["page_blocks"] = pb
+        out.setdefault("i18n", {})[lang] = layer
+    return out
+
+
+def dead_hosts(config) -> list:
+    """Старые хосты объектов, категорий и групп с `v` — только для отчёта `--residue`. От
+    хостов конфига: один запрос на вид по `pk__in` / `slug__in` / `host__in` (Р3-D6)."""
+    from django.db.models import Q
+
+    from apps.tenants import siteconfig
+
+    hosts = [h for h in ((config or {}).get("page_blocks") or {}) if is_structure_host(h)]
+    groups: dict = {}
+    for host in hosts:
+        if siteconfig.is_promo_group_host(host):
+            groups.setdefault("promo_group", {})[host] = host
+        elif siteconfig.is_object_host(host):
+            kind, hexed = host.split(":", 1)
+            groups.setdefault(kind, {})[uuid.UUID(hexed)] = host
+        else:
+            groups.setdefault("category", {})[host[len("catalog:") :]] = host
+    dead = []
+    for kind, by_key in groups.items():
+        model = model_of(kind)
+        name = {"promo_group": "host", "category": "slug"}.get(kind, "pk")
+        found = (
+            model._base_manager.filter(**{f"{name}__in": list(by_key)})
+            .filter(Q(structure__has_key="v"))
+            .values_list(name, flat=True)
+        )
+        dead += [by_key[k] for k in found if k in by_key]
+    return sorted(set(dead))
+
+
+def shop_state(obj, kind: str) -> dict:
+    """Строка «Seite im Shop» формы объекта: состояние и код страницы в «Seitenaufbau»."""
+    r = ref(kind, obj)
+    return {"state": state_of(obj), "code": code_of(r, obj)}

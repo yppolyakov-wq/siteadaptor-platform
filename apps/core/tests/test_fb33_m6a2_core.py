@@ -25,10 +25,7 @@ from apps.core.tests.test_fb33_m6a2_support import (
     text_block,
 )
 
-pytestmark = [
-    pytest.mark.django_db,
-    pytest.mark.xfail(strict=True, reason="M6a2: ядро своей структуры ещё не написано"),
-]  # M6a2-RED
+pytestmark = pytest.mark.django_db
 
 
 @pytest.fixture
@@ -185,3 +182,20 @@ def test_m6a2_setting_template_code_from_copy_rows(site, monkeypatch):
         "state": "inherit",
         "code": f"product@product:{p.pk.hex}",
     }
+
+
+def test_m6a2_language_removed_later_keeps_copy(site, monkeypatch):
+    """Чтение: перевод на язык, снятый с сайта после копии, страницу не «ломает» (запись — да)."""
+    user = full_rights(monkeypatch)
+    p = product()
+    set_config(site, page_blocks={"product_detail": [text_block("pb-a", "A")]})
+    r = os_.ref("product", p)
+    value = os_.candidate(site.site_config, r, p)
+    value["i18n"] = {"en": {"pb-a": {"data": {"title": "A-en"}}}}
+    os_.write(r, value, user=user, base=os_.fingerprint(stored(p)))
+    p.refresh_from_db()
+    site.enabled_locales = ["de"]
+    page = os_.page(site.site_config, "product", p)
+    assert page.state == "own" and page.overlay("en") == [{}]
+    with pytest.raises(os_._error("x").__class__, match="i18n"):
+        os_.validate(r, value)

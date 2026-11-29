@@ -33,7 +33,6 @@ def _app_files():
 # 16 ───────────────────────────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason="M6a2: ядро своей структуры ещё не написано")  # M6a2-RED
 def test_m6_kind_registry_is_single_source():
     """Шесть прежних списков видов = выводы из `KINDS` (замена списка выводом — срез-владелец)."""
     from apps.core import aufbau_draft, detail_parts, site_schema
@@ -56,7 +55,6 @@ def test_m6_kind_registry_is_single_source():
         assert os_.model_of(code)._meta.get_field("structure"), code
 
 
-@pytest.mark.xfail(strict=True, reason="M6a2: ядро своей структуры ещё не написано")  # M6a2-RED
 def test_m6_registry_preserves_current_membership():
     """Состав поимённо (Р1-4): у `OBJECT_SHARED` и `OBJECT_EDIT_VIEWS` нет акции."""
     six = ("product", "service", "stay", "event", "promo", "tour")
@@ -89,7 +87,6 @@ def test_m6_registry_preserves_current_membership():
     assert tuple(os_.KINDS) == (*six, "category", "promo_group")
 
 
-@pytest.mark.xfail(strict=True, reason="M6a2: ядро своей структуры ещё не написано")  # M6a2-RED
 def test_m6_kind_labels_are_lazy():
     import polib
 
@@ -221,7 +218,6 @@ def _is_object_lock(call) -> bool:
     return text.endswith("select_for_update") and "Tenant" not in text
 
 
-@pytest.mark.xfail(strict=True, reason="M6a2: ядро своей структуры ещё не написано")  # M6a2-RED
 def test_m6_lock_order_tenant_then_object():
     """Блокировки в неизменном порядке: строка `Tenant` → строка объекта (D-15)."""
     checked = 0
@@ -238,7 +234,6 @@ def test_m6_lock_order_tenant_then_object():
     assert checked >= 5  # write, write_system, patch_system, mark, unmark
 
 
-@pytest.mark.xfail(strict=True, reason="M6a2: ядро своей структуры ещё не написано")  # M6a2-RED
 def test_m6_write_locks_object_no_key(monkeypatch):
     """Объект — `FOR NO KEY UPDATE` (совместим с `FOR KEY SHARE` вставок дочерних строк)."""
     locks = 0
@@ -253,7 +248,6 @@ def test_m6_write_locks_object_no_key(monkeypatch):
     assert locks >= 4, "объект блокируют `_lock_object` и массовые входы переноса"
 
 
-@pytest.mark.xfail(strict=True, reason="M6a2: ядро своей структуры ещё не написано")  # M6a2-RED
 @pytest.mark.django_db
 def test_m6_write_locks_object_no_key_sql(monkeypatch):
     from apps.core.tests.test_fb33_m6a2_support import full_rights, product, site_ctx
