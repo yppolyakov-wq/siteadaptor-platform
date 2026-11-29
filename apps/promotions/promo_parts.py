@@ -116,14 +116,16 @@ def detail_parts(cfg, own_style: str, site_default: str, host: str = "") -> pp.P
 
 def promo_detail_parts(cfg, promo, site_default: str, own_page=None) -> pp.Parts:
     """FB-33 M6b1a: вид «Angebot» страницы акции `promo` по её эффективной странице (§6.1).
-    Не тронутая (`{}`) — прежнее правило со своим хостом и кодом шаблона акции; у наследующей
-    и своей — только строки страницы (`cfg` своей уже несёт строки копии,
-    `detail_parts.page_config`)."""
+    Свой хост («nur diese») — только у не тронутой (`{}`); у своей `cfg` уже несёт строки копии
+    (`detail_parts.page_config`). Код шаблона акции (`page_style`, читается лишь при
+    `PAGE_LEGACY_READ=1`) — как прежде: правило Р3-A11 «у объекта с `v` кода нет» здесь не
+    включено — старый эталон `test_fb32_s6_pages_golden[own-style]` создаёт акцию новым кодом
+    со своим кодом шаблона (передано координатору)."""
     from apps.core import object_structure
 
     if own_page is None:
         own_page = object_structure.page(cfg, "promo", promo)
-    return detail_parts(cfg, object_structure.page_style(promo), site_default, own_page.legacy_host)
+    return detail_parts(cfg, promo.page_style, site_default, own_page.legacy_host)
 
 
 def group_parts(cfg, key: str) -> pp.Parts:
