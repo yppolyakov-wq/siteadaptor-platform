@@ -192,14 +192,19 @@ FAST_TEST_LOCKS = ("tests_settings_guard",)
 # Замки-сканеры исходников (T-19.5): читают `apps/**` регэкспом или AST, не импортируя файлы, —
 # справка `codemap` их не связывает ни с одним файлом. FB-33 стопка 18: имя `setting_codes` и псевдоним
 # `gettext_lazy as _lazy` — 3 красных CI M6a2, `--slice` сканеров не брал. Срез гоняет их при любой
-# правке `apps/**/*.py` (≈ 60 с). Новый сканер — строкой сюда; эталонные (рендер) сюда не кладём.
-# Список собран grep-ом по тестам на `rglob`/`glob("apps/**")` + `read_text`/`ast.parse`.
+# правке `apps/**/*.py`. Новый сканер — строкой сюда, рендер эталонов — в `NOT_SCANNERS` с причиной:
+# полноту держит `test_preflight_plan.py::test_source_scanner_registry_is_complete` (перечисление
+# файлов + чтение + цель `*.py`). Сквозные замки стопки в реестре бывают strict xfail — это ожидаемо.
 SOURCE_SCANNERS = (
     "apps/aggregator/tests/test_conversions.py::test_legacy_session_channel_key_is_not_written_anywhere",
+    "apps/aggregator/tests/test_ratelimit_isolation.py::test_every_manual_ratelimit_hit_uses_isolated_cache",
+    "apps/aggregator/tests/test_stock_sync.py::test_every_mass_stock_update_sits_next_to_ledger_movement",
+    "apps/aggregator/tests/test_stock_sync.py::test_every_promotion_limit_update_touches_listing",
     "apps/aggregator/tests/test_theme_portal.py::test_portal_scope_single_entry",
     "apps/ai/tests/test_registered_at_startup.py::test_every_ai_task_module_is_imported_at_startup",
     "apps/booking/tests/test_ga1_table_rules.py::test_manual_confirm_flag_read_only_in_table_rules",
     "apps/core/tests/test_cabinet_review_fixes.py::test_no_gettext_aliases_in_sources",
+    "apps/core/tests/test_codemap.py::test_core_index_lists_every_core_module",
     "apps/core/tests/test_connection_patch_guard.py::test_tests_do_not_monkeypatch_the_connection_proxy",
     "apps/core/tests/test_directions.py::test_direction_constants_live_only_in_directions_module",
     "apps/core/tests/test_fb33_e5_faq_title.py::test_one_title_writer",
@@ -212,12 +217,13 @@ SOURCE_SCANNERS = (
     "apps/core/tests/test_fb33_m2i2_answers.py::test_answers_never_leave_through_webhooks_or_search",
     "apps/core/tests/test_fb33_m2i5_before.py::test_form_fields_has_one_writer",
     "apps/core/tests/test_fb33_m35b_faq_writers.py::test_one_writer_of_site_faq",
+    "apps/core/tests/test_fb33_m3_3d_text_source.py::test_search_seo_and_text_facts_do_not_read_block_data",
     "apps/core/tests/test_fb33_m3_4b_card_labels.py::test_no_old_german_names_in_translatable_strings",
     "apps/core/tests/test_fb33_m5b2_names.py::test_m5b2_dead_code",
     "apps/core/tests/test_fb33_m5b2_server.py::test_page_titles_writers_unchanged",
     "apps/core/tests/test_fb33_m5b_page_row.py::test_rule_lives_only_in_site_schema",
-    "apps/core/tests/test_fb33_m6a1_field.py::test_m6_migrations_one_table_each",
     "apps/core/tests/test_fb33_m6a1_field.py::test_m6_legacy_flag_modules_only_shrink",
+    "apps/core/tests/test_fb33_m6a1_field.py::test_m6_migrations_one_table_each",
     "apps/core/tests/test_fb33_m6a1_field.py::test_m6_seam_patches_test_creation_only",
     "apps/core/tests/test_fb33_m6a1_review.py::test_m6_no_structure_write_bypasses_save_outside_writer",
     "apps/core/tests/test_fb33_m6a2_registry.py::test_m6_structure_single_writer",
@@ -227,11 +233,16 @@ SOURCE_SCANNERS = (
     "apps/core/tests/test_fb33_m6b1_readers.py::test_m6_readers_classified",
     "apps/core/tests/test_i18n_guard.py::test_form_labels_are_translatable",
     "apps/core/tests/test_ka_h4_refunds.py::test_no_direct_connect_refund_outside_refunds_module",
+    "apps/core/tests/test_map_tiles.py::test_basemap_only_through_shared_loader",
+    "apps/core/tests/test_map_tiles.py::test_no_osm_tiles_or_embed_anywhere",
     "apps/core/tests/test_media_serving.py::test_every_upload_folder_is_classified",
-    "apps/core/tests/test_orphan_decorators.py::test_view_decorators_sit_on_views",
+    "apps/core/tests/test_no_external_cdn.py::test_no_cdn_in_templates_or_asset_registries",
     "apps/core/tests/test_orphan_decorators.py::test_atomic_does_not_sit_on_a_pure_helper",
+    "apps/core/tests/test_orphan_decorators.py::test_view_decorators_sit_on_views",
     "apps/core/tests/test_perm_grants.py::test_single_writer",
     "apps/core/tests/test_perm_parity.py::test_no_role_checks_outside_registry",
+    "apps/core/tests/test_preflight_plan.py::test_source_scanner_registry_is_complete",
+    "apps/core/tests/test_referrer_policy_forms.py::test_no_page_response_uses_no_referrer",
     "apps/core/tests/test_s15_m5e1a_home_texts.py::test_home_texts_writers_ast",
     "apps/core/tests/test_s15_m5e2b_seitenkopf.py::test_head_read_only_in_page_title",
     "apps/core/tests/test_s16_e10_gear.py::test_one_content_page_host_regex",
@@ -241,18 +252,33 @@ SOURCE_SCANNERS = (
     "apps/core/tests/test_sell_gate.py::test_every_storefront_sale_call_passes_the_channel",
     "apps/core/tests/test_settings_fixture_guard.py::test_no_override_settings_decorator_with_settings_fixture",
     "apps/core/tests/test_sm11_tenant_isolation.py::test_every_beat_loop_uses_isolation",
+    "apps/core/tests/test_t135_repeat_pitfalls.py::test_no_vacuous_asserts_in_tests",
+    "apps/core/tests/test_t135_repeat_pitfalls.py::test_snapshots_are_not_compared_as_whole_dicts",
+    "apps/core/tests/test_tenant_migration_safety.py::test_tenant_migrations_are_transactional",
     "apps/core/tests/test_view_perms.py::test_legacy_role_gates_are_gone_from_code",
     "apps/core/tests/test_w8_nav_registry.py::test_every_view_nav_key_has_sidebar_anchor",
     "apps/imports/tests/test_views.py::test_upload_rename_is_the_only_way_a_job_gets_a_file",
     "apps/notifications/tests/test_fb33_d5_payload_retention.py::test_owner_mail_keys_registry_covers_code",
+    "apps/platform_bot/tests/test_i18n_bot.py::test_every_bot_string_is_translated",
     "apps/promotions/tests/test_ka12_e66_abuse.py::test_no_direct_activation_outside_limits",
     "apps/stays/tests/test_z3_night_rates_service.py::test_nightrate_access_stays_in_allowed_modules",
     "apps/stays/tests/test_z4_rate_plan_units.py::test_active_plans_only_through_helper",
+    "apps/tenants/tests/test_demo_emails.py::test_demo_seed_uses_only_reserved_mail_domains",
+    "apps/tenants/tests/test_demo_emails.py::test_no_address_with_domain_from_a_variable",
+    "apps/tenants/tests/test_demo_emails.py::test_scan_actually_sees_addresses",
+    "apps/tenants/tests/test_demo_phones.py::test_every_phone_in_demo_sources_is_a_drama_number",
     "apps/tenants/tests/test_s16_d9_studio_overlay_base.py::test_every_overlay_key_has_a_case",
 )
+# Перечисляют и читают `*.py`, но не сканеры исходников `apps/` — замок полноты их пропускает.
+NOT_SCANNERS = {
+    "apps/core/tests/test_fb33_m6a1_field.py::test_m6_goldens_equal_in_both_born_modes": "рендер эталонов (БД, минуты) — эталоны гоняет CI",
+    "apps/core/tests/test_fb33_m6b1_readers.py::test_m6_legacy_goldens_unchanged": "рендер эталонов (БД, минуты) — эталоны гоняет CI",
+    "apps/core/tests/test_standlib.py::test_new_stands_must_use_standlib": "читает `scripts/*_stand.py`, не `apps/` — его берёт справка по скрипту",
+}
 SLICE_NOTE = (
     "режим среза: только быстрое и свои тесты. Полный прогон (приложения, эталоны, CSS) — CI на ветке "
-    "среза: запушь ветку и заверши ход, не жди — кэш агента живёт 5 минут, ожидание дороже прогона"
+    "среза: запушь ветку и заверши ход, не жди — кэш агента живёт 5 минут, ожидание дороже прогона. "
+    "XFAIL сквозных замков стопки из реестра сканеров (`SOURCE_SCANNERS`) — ожидаем, это не пробел"
 )
 
 
@@ -298,6 +324,19 @@ def related_tests(files: list[str], tests_of=None, named_by=None) -> dict[str, s
     return out
 
 
+def imports_module(line: str, module: str) -> bool:
+    """Строка кода импортирует тест-модуль `module` (`apps.core.tests.test_x`) в любой форме:
+    `from <модуль> import …`, `from .test_x import …`, `from <пакет> import test_x [as y]`,
+    `from . import test_x`, `import <модуль>` — в том числе с отступом, внутри функции."""
+    pkg, name = module.rsplit(".", 1)
+    mod, pkg = re.escape(module), re.escape(pkg)
+    return bool(
+        re.match(rf"\s*from\s+({mod}|\.{name})\s+import\b", line)
+        or re.match(rf"\s*from\s+({pkg}|\.)\s+import\s+\(?([\w\s]+,\s*)*{name}\b", line)
+        or re.match(rf"\s*import\s+{mod}\b(?!\.)", line)
+    )
+
+
 def importing_tests(test_files) -> set[str]:
     """Тест-модули, которые импортируют изменённый тест-модуль (берут из него помощники).
 
@@ -309,13 +348,15 @@ def importing_tests(test_files) -> set[str]:
         module = path.removesuffix(".py").replace("/", ".")
         name = module.rsplit(".", 1)[-1]
         found = subprocess.run(
-            ["git", "grep", "-l", "-E", rf"from ({re.escape(module)}|\.{name}) import"]
-            + ["--", "apps/*/tests/*.py"],
+            ["git", "grep", "-n", "-w", "-F", name, "--", "apps/*/tests/*.py"],
             cwd=ROOT,
             capture_output=True,
             text=True,
         ).stdout
-        out |= {line for line in found.splitlines() if line and line != path}
+        for hit in found.splitlines():
+            where, _, line = hit.partition(":")
+            if where != path and imports_module(line.partition(":")[2], module):
+                out.add(where)
     return out
 
 
@@ -364,11 +405,21 @@ def slice_plan(
             continue
         # Не молча: координатор видит пробел. Тест-модуль с именем файла — свой, его берём.
         namesake = "test_" + f.rsplit("/", 1)[-1].removesuffix(".py").removesuffix(".html") + ".py"
-        targets.update(t for t in tests if t.rsplit("/", 1)[-1] == namesake)
+        targets.update(t for t in tests if t.rsplit("/", 1)[-1] == namesake and exists(t))
         notes.append(f"не гонялось: {f} ({len(tests)} тестов) — проверит CI")
     if targets:
         steps.append("pytest")
     return Plan(steps, sorted(targets), False, notes)
+
+
+# Набор среза со сканерами (≈ 75 тестов) в один процесс — 71 с, в четыре — 23 с при живых тест-БД
+# и 108 с при первом создании четырёх (замер 2026-11-29). У каждого процесса своя тест-БД
+# (`test_<DB_NAME>_gwN`) — изоляция как в полном прогоне. Мелкий набор — в один процесс.
+SLICE_PARALLEL_MIN = 20
+
+
+def slice_jobs(p: Plan, jobs: int) -> int:
+    return jobs if len(p.pytest_targets) >= SLICE_PARALLEL_MIN else 0
 
 
 def pytest_command(p: Plan, jobs: int = 0) -> list[str]:
@@ -486,7 +537,10 @@ def main() -> int:
         "pytest": lambda: (
             (False, f"уже идёт другой pytest ({other_pytest()}) — на общей тест-БД не запускаю")
             if other_pytest()
-            else (_run(pytest_command(p, 0 if args.slice else args.jobs)), "")
+            else (
+                _run(pytest_command(p, slice_jobs(p, args.jobs) if args.slice else args.jobs)),
+                "",
+            )
         ),
     }
     results: list[tuple[str, str, str]] = []

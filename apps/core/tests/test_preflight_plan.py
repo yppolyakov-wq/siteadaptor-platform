@@ -325,7 +325,6 @@ def test_slice_prints_what_it_did_not_run_and_takes_the_namesake_test():
 
 
 # --- T-19.5, правки ревью (django-reviewer, 2026-11-29) ------------------------------------------
-_XF = dict(strict=True, reason="T-19.5 правки ревью: реализация следующим коммитом")
 _ENUM = re.compile(r"\.(rglob|glob|iterdir)\(|os\.walk\(")
 _READ = re.compile(r"read_text\(|\bopen\(|ast\.parse\(|read_bytes\(")
 _PY = re.compile(r"""["'][^"']*\.py["']""")
@@ -333,7 +332,7 @@ _PY = re.compile(r"""["'][^"']*\.py["']""")
 
 def _scanner_candidates():
     """Тесты, которые перечисляют файлы и читают их, с целью `*.py`: функция теста вместе с
-    помощниками и константами модуля, которые она называет."""
+    помощниками и константами модуля, которые она называет (транзитивно)."""
     for path in sorted(ROOT.glob("apps/*/tests/**/test_*.py")):
         src = path.read_text(encoding="utf-8")
         if not _ENUM.search(src):
@@ -349,13 +348,16 @@ def _scanner_candidates():
         for name, body in parts.items():
             if not name.startswith("test_") or not body.startswith(("def", "async")):
                 continue
-            used = [v for k, v in parts.items() if k != name and re.search(rf"\b{k}\b", body)]
-            whole = body + "".join(used)
+            whole, seen = body, {name}
+            while more := [
+                k for k in parts if k not in seen and re.search(rf"\b{re.escape(k)}\b", whole)
+            ]:
+                seen.update(more)
+                whole += "".join(parts[k] for k in more)
             if _ENUM.search(whole) and _READ.search(whole) and _PY.search(whole):
                 yield f"{path.relative_to(ROOT)}::{name}"
 
 
-@pytest.mark.xfail(**_XF)
 def test_source_scanner_registry_is_complete():
     # Ревью среза «стенды»: девять сканеров вне реестра — их срез снова бы не взял.
     mod = _mod()
@@ -372,7 +374,6 @@ def test_source_scanner_registry_is_complete():
         assert f"def {func}(" in (ROOT / path).read_text(encoding="utf-8"), node
 
 
-@pytest.mark.xfail(**_XF)
 @pytest.mark.parametrize(
     "line, hit",
     [
@@ -393,7 +394,6 @@ def test_importing_tests_reads_every_import_form(line, hit):
     assert _mod().imports_module(line, "apps.core.tests.test_x") is hit
 
 
-@pytest.mark.xfail(**_XF)
 def test_namesake_is_taken_only_if_it_exists():
     mod = _mod()
     big = {f"apps/tenants/tests/test_{n}.py" for n in range(50)} | {
@@ -405,3 +405,10 @@ def test_namesake_is_taken_only_if_it_exists():
         related=lambda files: {files[0]: big},
     )
     assert "apps/tenants/tests/test_siteconfig.py" not in p.pytest_targets
+
+
+def test_slice_with_scanners_runs_in_parallel_small_set_in_one_process():
+    mod = _mod()
+    big = mod.slice_plan(["apps/core/form_spec.py"])
+    assert mod.slice_jobs(big, 4) == 4
+    assert mod.slice_jobs(mod.Plan([], ["apps/core/tests/test_a.py"], False, []), 4) == 0

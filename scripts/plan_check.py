@@ -330,8 +330,17 @@ def _own_test(path: str) -> bool:
     return "/tests/" in path and name.startswith("test_") and name.endswith(".py")
 
 
-def verify(slices: list[Slice], touched: dict[str, list[str]]) -> list[str]:
-    """Что срез тронул сверх заявленного и где прогноз эталонов не сошёлся (ПОСЛЕ кода)."""
+def plan_path(plan: str) -> str:
+    """Путь плана от корня репозитория, как его пишет git (для `verify`)."""
+    path = pathlib.Path(plan).resolve()
+    return str(path.relative_to(ROOT)) if path.is_relative_to(ROOT) else ""
+
+
+def verify(slices: list[Slice], touched: dict[str, list[str]], plan: str = "") -> list[str]:
+    """Что срез тронул сверх заявленного и где прогноз эталонов не сошёлся (ПОСЛЕ кода).
+
+    Сам план (`plan`) срез правит по `--add` — дописывает файлы в свою строку (T-19.2); вписать план
+    в строки параллельных срезов нельзя — это «делят файл» у `check`. Поэтому файл плана не в счёт."""
     out = []
     reserved = [f for s in slices for f in s.shared]
     for s in slices:
@@ -346,7 +355,7 @@ def verify(slices: list[Slice], touched: dict[str, list[str]]) -> list[str]:
             out.append(f"{s.name}: нет прогноза эталонов — сверить число изменённых не с чем")
         goldens = [f for f in files if "golden" in f.split("/")[-2:][0] or "/golden" in f]
         for f in files:
-            if f in goldens or _own_test(f):
+            if f in goldens or _own_test(f) or f == plan:
                 continue
             if any(r.matches(f) for r in reserved) and not any(o.matches(f) for o in s.shared):
                 out.append(f"{s.name}: тронул общий файл {f} — его правит только координатор")
@@ -388,35 +397,81 @@ def log_args(base: str, ref: str, dep_refs: list[str], exists=_ref_exists) -> li
     return [_resolve(ref, exists), "--not", base, *(_resolve(d, exists) for d in dep_refs)]
 
 
-def _touched(args: list[str], root: pathlib.Path = ROOT) -> list[str]:
-    # `--first-parent`: коммиты других срезов, пришедшие в ветку слиянием, срезу не засчитываем.
-    cmd = ["git", "log", "--no-merges", "--first-parent", "--name-only", "--format=", *args]
+def names_slice(subject: str, name: str) -> bool:
+    """Тема коммита называет срез словом: `M6b1` не засчитывается срезу `M6b1a` и наоборот."""
+    return re.search(rf"(?<![\w-]){re.escape(name)}(?![\w-])", subject) is not None
+
+
+def _commits(args: list[str], root: pathlib.Path = ROOT) -> list[tuple[str, str, list[str]]]:
+    """(sha7, тема, файлы) коммитов ветки среза. `--first-parent`: коммиты, пришедшие слиянием
+    (зависимость вторым родителем), — не срезу."""
+    cmd = [
+        "git",
+        "log",
+        "--no-merges",
+        "--first-parent",
+        "--name-only",
+        "--format=%x00%h %s",
+        *args,
+    ]
     out = subprocess.run(cmd, cwd=root, capture_output=True, text=True, check=True).stdout
-    return sorted({line for line in out.splitlines() if line})
+    commits = []
+    for chunk in out.split("\0")[1:]:
+        head, *files = chunk.splitlines()
+        sha, _, subject = head.partition(" ")
+        commits.append((sha, subject, [f for f in files if f]))
+    return commits
+
+
+def _same_commit(a: str, b: str, root: pathlib.Path) -> bool:
+    cmd = ["git", "rev-parse", a + "^{commit}", b + "^{commit}"]
+    out = subprocess.run(cmd, cwd=root, capture_output=True, text=True)
+    revs = out.stdout.split()
+    return out.returncode == 0 and len(revs) == 2 and revs[0] == revs[1]
 
 
 def touched_by_slice(
-    slices: list[Slice], base: str, root: pathlib.Path = ROOT
+    slices: list[Slice], base: str, root: pathlib.Path = ROOT, notes: list[str] | None = None
 ) -> tuple[dict[str, list[str]], list[str]]:
-    """(срез → тронутые файлы, расхождения). База среза — ветки срезов из «Зависит от» (все);
-    срезу без зависимости с веткой — `base`. Ветка, которую git не читает (не подтянута, опечатка),
-    — находка «не проверено», а не падение с трассировкой."""
+    """(срез → тронутые файлы, расхождения). База среза — ветки срезов из «Зависит от» (все) и
+    `base`. Срезу засчитываются только коммиты, чья тема называет его ID словом: ветку стопки
+    перематывают в ветку среза (стопка 18, M6c1), и коммиты координатора — не срезу; они уходят в
+    `notes` строкой «не засчитано срезу». Ветка, которую git не читает, — находка «не проверено»."""
     branches = {s.name: branch_ref(s.branch) for s in slices}
     exists = lambda ref: _ref_exists(ref, root)  # noqa: E731
+    notes = [] if notes is None else notes
     touched: dict[str, list[str]] = {}
     problems: list[str] = []
     for s in slices:
         ref = branches[s.name]
         if not ref:
             continue
+        if ".." not in ref and _same_commit(_resolve(ref, exists), base, root):
+            notes.append(f"{s.name}: совпадает с базой — сверять нечего")
+            continue
         deps = [branches[d] for d in s.deps if branches.get(d)]
         try:
-            touched[s.name] = _touched(log_args(base, ref, deps, exists), root)
+            commits = _commits(log_args(base, ref, deps, exists), root)
         except subprocess.CalledProcessError as err:
             why = (err.stderr or "").strip().splitlines()[-1:] or ["git log не выполнился"]
             problems.append(
                 f"{s.name}: ветка «{ref}» не читается ({why[0][:90]}) — сверка не выполнена; "
                 "подтянуть: git fetch origin 'refs/heads/claude/*:refs/remotes/origin/claude/*'"
+            )
+            continue
+        own = [c for c in commits if names_slice(c[1], s.name)]
+        other = [c[0] for c in commits if not names_slice(c[1], s.name)]
+        touched[s.name] = sorted({f for c in own for f in c[2]})
+        if other:
+            word = "коммит" if len(other) % 10 == 1 and len(other) % 100 != 11 else "коммита"
+            word = (
+                "коммитов"
+                if not 1 <= len(other) % 10 <= 4 or 11 <= len(other) % 100 <= 14
+                else word
+            )
+            notes.append(
+                f"{s.name}: не засчитано срезу: {len(other)} {word} ({', '.join(reversed(other))}) — "
+                "в теме нет ID среза"
             )
     return touched, problems
 
@@ -463,8 +518,11 @@ def main() -> int:
         print(f"волна {n}: " + ", ".join(wave))
     if args.verify:
         skipped = [s.name for s in slices if not s.branch]
-        touched, unreadable = touched_by_slice(slices, args.base)
-        found += unreadable + verify(slices, touched)
+        notes: list[str] = []
+        touched, unreadable = touched_by_slice(slices, args.base, notes=notes)
+        found += unreadable + verify(slices, touched, plan_path(args.plan))
+        for note in notes:
+            print("· " + note)
         if skipped:
             # Срез без ветки сверить нечем — это не «чисто», а «не проверено».
             found.append("нет ветки для сверки (не проверено): " + ", ".join(skipped))

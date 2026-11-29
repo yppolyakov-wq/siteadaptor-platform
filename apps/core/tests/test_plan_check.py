@@ -10,8 +10,6 @@
 import importlib.util
 import pathlib
 
-import pytest
-
 ROOT = pathlib.Path(__file__).resolve().parents[3]
 
 
@@ -396,10 +394,8 @@ def test_verify_takes_the_branch_of_the_dependency_as_the_base(tmp_path):
 
 
 # --- T-14.3.1, правки ревью (django-reviewer, 2026-11-29) ---------------------------------------
-_XF = dict(strict=True, reason="T-14.3.1 правки ревью: реализация следующим коммитом")
 
 
-@pytest.mark.xfail(**_XF)
 def test_verify_credits_a_slice_only_with_commits_that_name_it(tmp_path):
     # Стопка 18: ветку стопки перемотали в ветку M6c1 — коммиты координатора (план, передача,
     # журнал) засчитались срезу. Срезу — только коммиты с его ID словом; остальные — строкой.
@@ -427,7 +423,6 @@ def test_verify_credits_a_slice_only_with_commits_that_name_it(tmp_path):
     assert any(n.startswith("M6b1a: не засчитано срезу: 2 коммита (") for n in notes), notes
 
 
-@pytest.mark.xfail(**_XF)
 def test_verify_slice_equal_to_the_base_is_a_note_not_a_finding(tmp_path):
     root = tmp_path
     _repo(root)
@@ -438,3 +433,11 @@ def test_verify_slice_equal_to_the_base_is_a_note_not_a_finding(tmp_path):
     assert problems == [] and "P0" not in touched
     assert m.verify(slices, touched) == []
     assert any("P0" in n and "совпадает с базой" in n for n in notes), notes
+
+
+def test_verify_lets_a_slice_edit_its_row_in_the_plan():
+    # Стопка 18: M6b1a, M6b2, M6c1 дописывали свои строки плана по `--add`; вписать план в строки
+    # параллельных срезов — это «делят файл» у `check`. Файл плана не в счёт, другой документ — в счёт.
+    slices = _plan("| A | — | `x.py` | — | 0 | a |")
+    found = _mod().verify(slices, {"A": ["x.py", "docs/p.md", "docs/q.md"]}, "docs/p.md")
+    assert found == ["A: тронул docs/q.md вне плана — дописать в план или вернуть"], found

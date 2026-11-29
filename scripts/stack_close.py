@@ -122,7 +122,7 @@ def read_state(
                 plan_check.table_errors(text)
                 + plan_check.check(slices)
                 + unreadable
-                + plan_check.verify(slices, touched)
+                + plan_check.verify(slices, touched, plan_check.plan_path(plan))
             )
             missing = [s.name for s in slices if not s.branch]
             if missing:
