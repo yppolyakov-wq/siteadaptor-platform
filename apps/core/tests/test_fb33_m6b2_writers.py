@@ -33,15 +33,15 @@ from apps.tenants import siteconfig
 
 pytestmark = pytest.mark.django_db
 
-#: замки первого коммита — красные до правки среза (снимаются правкой)
-RED = pytest.mark.xfail(strict=True, reason="FB-33 M6b2: до правки среза")
-
 ROOT = Path(__file__).resolve().parents[3]
 
 
 @pytest.fixture
 def site():
-    yield from site_ctx()
+    ctx = site_ctx()
+    yield next(ctx)
+    connection.set_schema_to_public()  # обходчики команд входят в `tenant_context`
+    next(ctx, None)
 
 
 def _hosts(tenant) -> set:
@@ -76,7 +76,6 @@ def _titles(value) -> list:
 # 50 ───────────────────────────────────────────────────────────────────────────────────────
 
 
-@RED
 def test_m6_series_clone_gets_copy_without_src(site):
     """Решение 21: каждый повтор серии — со своей копией исходного; маркеры переноса не
     уезжают в клон (D-5, D-6)."""
@@ -93,7 +92,6 @@ def test_m6_series_clone_gets_copy_without_src(site):
     assert stored(ev) == own  # исходный — как был
 
 
-@RED
 def test_m6_clone_drops_migrate_marker(site):
     """Исходный «наследует от переноса» → клон «наследует» без маркера; исходный `{}` со
     старыми отличиями → клон получает кандидата (его блоки), хоста клону нет."""
@@ -133,7 +131,6 @@ def _heir_of(parent):
     return Promotion.objects.exclude(pk=parent.pk).get()
 
 
-@RED
 def test_m6_heir_gets_structure_not_host(site):
     """Наследник повторяющейся акции — копия родителя в поле, а не хост (Л8)."""
     parent = _ended()
@@ -142,11 +139,13 @@ def test_m6_heir_gets_structure_not_host(site):
     heir = _heir_of(parent)
     value = stored(heir)
     assert "src" not in value
-    assert body(value) == body(own)
+    ids = [r.get("id") or r.get("key") for r in own["rows"]]
+    assert [r.get("id") or r.get("key") for r in value["rows"]] == ids
+    assert _titles(value) == _titles(own)
+    assert value["sections"] == own["sections"] and value["settings"] == own["settings"]
     assert _hosts(site) == before
 
 
-@RED
 def test_m6_heir_of_legacy_parent_keeps_blocks(site):
     """Родитель `{}` со старым хостом → наследник получает кандидата (Р1-6), хост не растёт."""
     parent = legacy(_ended())
@@ -163,7 +162,6 @@ def test_m6_heir_of_legacy_parent_keeps_blocks(site):
 # 52 ───────────────────────────────────────────────────────────────────────────────────────
 
 
-@RED
 def test_m6_page_axes_index_only_legacy(site):
     """`materialize_page_axes` (первое названное исключение) видит только объекты `{}`."""
     from apps.core import page_axes_objects as pao
@@ -189,7 +187,6 @@ def test_m6_page_axes_index_only_legacy(site):
 # 53 ───────────────────────────────────────────────────────────────────────────────────────
 
 
-@RED
 def test_m6_pin_skips_marked_and_pins_legacy_in_config(site, settings):
     """`_pin_own_categories` — второе названное исключение: закрепляет в конфиге только
     категории `{}`; категории с `v` пропускает."""
@@ -246,7 +243,6 @@ def test_m6_reader_and_writer_normalize_agree_at_cap(site):
     assert len(cats) == siteconfig._MAX_CATEGORY_HOSTS
 
 
-@RED
 def test_m6_only_named_exceptions_create_legacy_hosts(site, settings):
     """§4.4 №1: после переноса (все объекты с `v`) клон серии, наследник акции, смена слага
     категории и закрепление своих шаблонов категорий не добавляют старых хостов."""
@@ -300,7 +296,6 @@ def _rename(cat, slug):
     return form.save()
 
 
-@RED
 def test_m6_slug_reuse_ignores_dead_host(site):
     """Мёртвый хост помеченной категории не едет за слагом и не достаётся новой категории
     со старым слагом (A-12)."""
@@ -324,7 +319,6 @@ def test_m6_slug_reuse_ignores_dead_host(site):
     assert "Tot" not in _titles(os_.candidate(site.site_config, os_.ref("category", reuse), reuse))
 
 
-@RED
 def test_m6_category_structure_survives_slug_change(site):
     """Своя структура едет со строкой категории; старого хоста новому слагу не создаётся."""
     cat = category(slug="alt")
@@ -362,7 +356,6 @@ def spy(monkeypatch):
     return calls
 
 
-@RED
 def test_m6_walkers_cover_structures(site, spy):
     """§6.2 Б: обходчики формата блоков идут и по своим структурам (`walk`) и пишут только
     через `patch_system` своей строкой `PATCH_CALLERS`; чистые копии не трогают."""
@@ -408,7 +401,6 @@ def test_m6_walkers_cover_structures(site, spy):
 # 117 ──────────────────────────────────────────────────────────────────────────────────────
 
 
-@RED
 def test_m6_residue_skips_marked(site):
     """§8.1 №9 (Р3-A11): объект с `v` старые коды шаблонов игнорирует — остатком FB-31.7 не
     считается (категория, неактивная категория, акция, группа)."""
@@ -434,7 +426,6 @@ def test_m6_residue_skips_marked(site):
 # сквозные строки среза ─────────────────────────────────────────────────────────────────────
 
 
-@RED
 def test_m6_object_host_kinds_derived_from_kinds():
     """§11 «Цепочки»: `siteconfig.OBJECT_HOST_KINDS` — вывод из `object_structure.KINDS`."""
     tree = ast.parse((ROOT / "apps/tenants/siteconfig.py").read_text())

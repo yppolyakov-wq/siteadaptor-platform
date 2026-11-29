@@ -28,6 +28,47 @@ UNDO_WARNING = (
 )
 
 
+#: старый ключ виджета баннера (M2c-4 его никто не читает)
+LEGACY_KEY = "hero_widget"
+
+
+def _stale(value) -> bool:
+    rows = value.get("rows") if isinstance(value, dict) else None
+    return any(
+        isinstance(r, dict) and isinstance(r.get("data"), dict) and LEGACY_KEY in r["data"]
+        for r in rows or ()
+    )
+
+
+def patch_copies(tenant, *, dry_run: bool = False):
+    """FB-33 M6b2 (§5.2a, §6.2 Б): своих структур страниц (`object_structure.walk`) перенос
+    не касается — блок «Schnellzugriff» в копию не добавляется (это расширение); старый ключ
+    `hero_widget` в данных блоков копии только снимается, через
+    `patch_system(caller="quick_links")` (сужение, без потолка: команда деплоя).
+    → (найдено копий, `Patched` | None при `--dry-run` или когда найти нечего)."""
+    from django_tenants.utils import tenant_context
+
+    from apps.core import object_structure
+
+    with tenant_context(tenant):
+        refs = [r for r, value in object_structure.walk() if _stale(value)]
+        if dry_run or not refs:
+            return len(refs), None
+
+        def transform(copy: dict):
+            if not _stale(copy):
+                return None
+            rows = [
+                {**r, "data": {k: v for k, v in r["data"].items() if k != LEGACY_KEY}}
+                if _stale({"rows": [r]})
+                else r
+                for r in copy["rows"]
+            ]
+            return {**copy, "rows": rows}
+
+        return len(refs), object_structure.patch_system(refs, transform, caller="quick_links")
+
+
 class Command(BaseCommand):
     help = "FB-33 M2c: плитки баннера главной -> отдельный блок «Schnellzugriff»"
 
@@ -81,6 +122,18 @@ class Command(BaseCommand):
                             "откат не выполнен"
                         )
                     continue
+                found, got = patch_copies(tenant, dry_run=options["dry_run"])
+                if found:
+                    self.stdout.write(
+                        f"{tenant.schema_name}: своих структур с hero_widget {found}"
+                        + (f", снято {got.done}, пропущено {got.skipped}" if got else "")
+                    )
+                    if got and got.skipped:
+                        logger.warning(
+                            "detach_quick_links: %s — %d copies skipped (broken)",
+                            tenant.schema_name,
+                            got.skipped,
+                        )
                 result = qlm.apply_tenant(tenant, dry_run=options["dry_run"])
                 if result.action.startswith("skip:"):
                     skipped += 1

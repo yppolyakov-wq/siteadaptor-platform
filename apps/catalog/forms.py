@@ -190,7 +190,51 @@ def move_category_blocks(old_slug: str, new_slug: str | None) -> bool:
     banners.rename_place(f"category:{old_slug}", f"category:{new_slug}" if new_slug else "")
     if new_slug and not siteconfig.category_host(new_slug):
         new_slug = None
+    if new_slug and Category.objects.filter(slug=new_slug).exclude(structure={}).exists():
+        # FB-33 M6b2 (§5.5, §4.4 №1): своя структура едет со строкой категории; старый хост
+        # помеченной категории — мёртвые данные: за слагом не едет (новых старых хостов нет)
+        # и снимается (новая категория со старым слагом его не подхватит, A-12)
+        return _drop_dead_category_host(old_slug, new_slug)
     return content_pages.move_page_blocks(old_slug, new_slug, prefix="catalog:")
+
+
+def _drop_dead_category_host(old_slug: str, new_slug: str) -> bool:
+    """Смена слага категории с `v`: SEO страницы едет за адресом (как у `move_page_blocks`),
+    мёртвый хост `catalog:<старый>` и его переводы снимаются. Одна запись под блокировкой."""
+    import copy
+
+    from django.db import connection, transaction
+
+    from apps.core import content_pages
+    from apps.tenants import siteconfig
+    from apps.tenants.models import Tenant
+
+    tenant = getattr(connection, "tenant", None)
+    if tenant is None or not getattr(tenant, "pk", None) or not old_slug:
+        return False
+    src = f"{siteconfig.CATEGORY_HOST_PREFIX}{old_slug}"
+    dst = f"{siteconfig.CATEGORY_HOST_PREFIX}{new_slug}"
+    with transaction.atomic():
+        fresh = Tenant.objects.select_for_update().filter(pk=tenant.pk).first()
+        if fresh is None:
+            return False
+        config = copy.deepcopy(fresh.site_config or {})
+        changed = content_pages._move_seo(config, src, dst)
+        blocks = config.get("page_blocks")
+        if isinstance(blocks, dict) and src in blocks:
+            blocks.pop(src)
+            changed = True
+        for node in content_pages._i18n_nodes(config):
+            pb = node.get("page_blocks")
+            if isinstance(pb, dict) and src in pb:
+                pb.pop(src)
+                changed = True
+        if not changed:
+            return False
+        fresh.site_config = config
+        fresh.save(update_fields=["site_config"])
+        tenant.site_config = config
+    return True
 
 
 class ProductForm(OverlayI18nFormMixin, DynamicI18nFormMixin, forms.ModelForm):

@@ -56,6 +56,9 @@ class ObjectIndex:
     groups: list[str] = field(default_factory=list)  # живые группы (ключ — как у акции)
     #: неактивные категории со своим кодом — не закрепляются (заметка `unpinned`)
     inactive_coded: list[str] = field(default_factory=list)
+    #: FB-33 M6b2: группы со строкой `PromoGroupPage` с `v` — вид в своей структуре
+    #: (старые коды им не читаются; остаток FB-31.7 их не считает)
+    marked_groups: frozenset = frozenset()
 
 
 @dataclass
@@ -66,37 +69,49 @@ class UnitResult:
 
 
 def build_index() -> ObjectIndex:
-    """Объекты текущей схемы — по запросу на вид."""
+    """Объекты текущей схемы — по запросу на вид.
+
+    FB-33 M6b2 (§5.5, Р3-S4): только «не тронутые» объекты (`structure == {}`) — у
+    объекта с `v` вид страницы в своей структуре или общий, старое хранилище ему не пишется
+    (перенос FB-31.7 и `_pin_own_categories` — два названных исключения, только для `{}`).
+    Группа без строки `PromoGroupPage` или со строкой `{}` — «не тронута»."""
     from apps.catalog.models import Category
-    from apps.promotions.models import Promotion
+    from apps.promotions.models import PromoGroupPage, Promotion
 
     cats = list(
-        Category.objects.filter(is_active=True)
+        Category.objects.filter(is_active=True, structure={})
         .order_by("pk")
         .values_list("slug", "page_style", "parent__slug")
     )
     promos = list(
-        Promotion.objects.exclude(page_style="").order_by("pk").values_list("pk", "page_style")
+        Promotion.objects.filter(structure={})
+        .exclude(page_style="")
+        .order_by("pk")
+        .values_list("pk", "page_style")
     )
     on_sale = set(
-        Promotion.objects.filter(Promotion.on_sale_q())
+        Promotion.objects.filter(Promotion.on_sale_q(), structure={})
         .exclude(page_style="")
         .values_list("pk", flat=True)
     )
+    marked = frozenset(
+        PromoGroupPage.objects.filter(structure__has_key="v").values_list("key", flat=True)
+    )
     groups = sorted(
-        set(Promotion.objects.exclude(group="").values_list("group", flat=True).distinct())
+        set(Promotion.objects.exclude(group="").values_list("group", flat=True).distinct()) - marked
     )
     return ObjectIndex(
         categories=[CategoryRef(s, p or "", ps or "") for s, p, ps in cats],
         # ревью 2b (H3): с корзиной — у удалённой мягко категории хост восстановим
         all_category_slugs=frozenset(Category.all_objects.values_list("slug", flat=True)),
         inactive_coded=sorted(
-            Category.objects.filter(is_active=False)
+            Category.objects.filter(is_active=False, structure={})
             .exclude(page_style="")
             .values_list("slug", flat=True)
         ),
         promos=[PromoRef(pk.hex, st or "", pk in on_sale) for pk, st in promos],
         groups=groups,
+        marked_groups=marked,
     )
 
 
@@ -334,7 +349,7 @@ def migrate_groups(raw: dict, idx: ObjectIndex) -> tuple[dict, UnitResult]:
         for g in (siteconfig.normalize_promo_groups(per_group) or {})
         if group_styles.group_style(g, per_group, "")
     ]
-    res.notes += [f"orphan:{g}" for g in styled if g not in live]
+    res.notes += [f"orphan:{g}" for g in styled if g not in live and g not in idx.marked_groups]
     keys = [g for g in idx.groups if group_styles.group_style(g, per_group, "")]
     if not keys:
         return copy.deepcopy(src), res

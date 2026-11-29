@@ -34,7 +34,9 @@ def test_code_without_rows_is_residue_and_migrated_site_is_clean():
 def test_own_category_code_without_rows_is_residue():
     from apps.catalog.tests.factories import CategoryFactory
 
-    CategoryFactory(slug="brot", name={"de": "Brot"}, page_style="tabs")
+    cat = CategoryFactory(slug="brot", name={"de": "Brot"}, page_style="tabs")
+    # FB-33 M6b2 (§8.1 №9): остаток FB-31.7 — только у «не тронутых» (`{}`) категорий
+    type(cat).objects.filter(pk=cat.pk).update(structure={})
     assert "view:category:brot" in par.tenant_residue(_tenant({}))
 
 

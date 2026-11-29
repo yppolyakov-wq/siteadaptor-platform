@@ -160,8 +160,9 @@ _RECUR_CLONE_FIELDS = (
     "target_rules",
     "discount_style",
     "card_style",
-    # FB-31.7: шаблон страницы копируется до B3b (строки схемы — `copy_blocks`; без хоста у
-    # родителя вид наследника держит его код — ревью B3a)
+    # FB-31.7: шаблон страницы копируется до B3b (строки схемы — копией структуры; без неё
+    # у родителя вид наследника держит его код — ревью B3a). `structure` сюда не входит:
+    # её пишет `object_structure.clone` (FB-33 M6b2)
     "page_style",
     "group",
     "group_i18n",
@@ -230,14 +231,44 @@ def _spawn_recurrence(promo, now):
     )
     heir.save()
     PromotionSM().apply(heir, "scheduled")
-    # FB-31.7 B1b-2: своя схема акции (строки шаблона и свои блоки) — у наследника тоже
-    from apps.core import object_structure
-
-    object_structure.copy_blocks("promo", promo, heir)
+    _clone_structure(promo, heir)
 
     promo.recurrence = Promotion.NO_RECUR
     promo.save(update_fields=["recurrence", "updated_at"])
     return heir
+
+
+def _clone_structure(promo, heir) -> None:
+    """FB-33 M6b2 (§7.6): своя структура страницы акции — копией в поле наследника
+    (`object_structure.clone` → `write_system(caller="clone")`), хостов в настройках не
+    создаёт (Л8). Родитель `{}` со старыми отличиями → наследник получает кандидата;
+    отличий нет — наследник как родился («наследует»), записи нет. Не вышло (копия не
+    проходит проверку, сайт исчез) — наследник живёт с общей структурой, причина в журнале."""
+    from django.db import connection
+
+    from apps.core import object_structure
+    from apps.core.aufbau_draft import DraftConflict
+    from apps.core.site_schema import SchemaError
+
+    tenant = getattr(connection, "tenant", None)
+    config = getattr(tenant, "site_config", None) or {}
+    state = object_structure.state_of(promo)
+    if state == object_structure.STATE_INHERIT or (
+        state == object_structure.STATE_LEGACY
+        and not object_structure.has_legacy_data(
+            config, object_structure.ref("promo", promo), promo
+        )
+    ):
+        return
+    try:
+        object_structure.clone(config, "promo", promo, heir)
+    except (SchemaError, DraftConflict) as exc:
+        logger.warning(
+            "roll_recurring: structure not cloned to heir %s in %s (%s)",
+            heir.pk,
+            getattr(tenant, "schema_name", ""),
+            exc,
+        )
 
 
 def roll_due_recurring(now=None) -> int:

@@ -17,6 +17,7 @@
 
 from __future__ import annotations
 
+import logging
 from urllib.parse import urlencode
 
 from django.urls import reverse
@@ -25,6 +26,8 @@ from django.utils.translation import gettext_lazy
 
 from apps.core import card_forms
 from apps.tenants import siteconfig
+
+logger = logging.getLogger(__name__)
 
 # Вид без каких-либо настроек — как у одноимённой секции главной.
 _DEFAULTS = {
@@ -1381,11 +1384,19 @@ def apply_type_scope(cfg: dict, ids=None, rows=None) -> None:
     """
     if not isinstance(cfg, dict):
         return
+    items = _list_blocks_of(cfg) if rows is None else _list_rows(rows)
+    types = _scope_items(cfg, items, ids if isinstance(ids, dict) else {}, None)
+    if types is not None:
+        cfg["promo_groups"] = types
+
+
+def _scope_items(cfg: dict, items, ids: dict, types):
+    """Ядро `apply_type_scope`: оси вида блоков в охвате «Den ganzen Typ» — типу акции
+    (`types` — рабочая копия `promo_groups` либо None), у блока они снимаются; служебный
+    `scope` снимается всегда. Мутирует `data` блоков; возвращает `types`."""
     from apps.promotions import promo_types
 
-    ids = ids if isinstance(ids, dict) else {}
-    types = None
-    for item in _list_blocks_of(cfg) if rows is None else _list_rows(rows):
+    for item in items:
         data = item["data"]
         scoped = data.pop("scope", None) == "type"
         kind = type_scope_kind(item)
@@ -1408,8 +1419,50 @@ def apply_type_scope(cfg: dict, ids=None, rows=None) -> None:
         types[kind] = entry
         for axis in _VIEW_AXES:
             data.pop(axis, None)
-    if types is not None:
-        cfg["promo_groups"] = types
+    return types
+
+
+def _stray_scope(value) -> bool:
+    rows = value.get("rows") if isinstance(value, dict) else None
+    return any("scope" in item["data"] for item in _list_rows(rows))
+
+
+def apply_type_scope_copies(cfg: dict):
+    """FB-33 M6b2 (§5.2a, §6.2 Б): страховка `apply_type_scope` для своих структур страниц
+    (`object_structure.walk`) — служебный `scope` из старых данных снимается, охват «Den
+    ganzen Typ» отдаёт вид типу в `cfg["promo_groups"]` (мутирует `cfg`, как
+    `apply_type_scope`). Копии пишет только `object_structure.patch_system(caller="type_scope")`
+    — только сужение, не больше `PATCH_WEB_MAX` копий за вызов (остаток дочищает следующий
+    Save; мёртвый `scope` в копии безвредно игнорируется витриной). Только для записи
+    (Save Студии), не для превью: зовущий уже пишет конфиг. → `Patched` | None (чистить
+    нечего). Отказ проверки копии — в журнал, `cfg` не меняется."""
+    from apps.core import object_structure
+    from apps.core.aufbau_draft import DraftConflict
+    from apps.core.site_schema import SchemaError
+
+    if not isinstance(cfg, dict):
+        return None
+    refs = [r for r, value in object_structure.walk() if _stray_scope(value)]
+    if not refs:
+        return None
+    work: dict = {"types": None}
+
+    def transform(copy: dict):
+        if not _stray_scope(copy):
+            return None
+        work["types"] = _scope_items(cfg, _list_rows(copy.get("rows")), {}, work["types"])
+        return copy
+
+    try:
+        done = object_structure.patch_system(refs, transform, caller="type_scope")
+    except (SchemaError, DraftConflict) as exc:
+        logger.warning("apply_type_scope_copies: refused (%s), %d copies left", exc, len(refs))
+        return None
+    if done.skipped:
+        logger.warning("apply_type_scope_copies: %d broken copies skipped", done.skipped)
+    if work["types"] is not None:
+        cfg["promo_groups"] = work["types"]
+    return done
 
 
 def editor_options(

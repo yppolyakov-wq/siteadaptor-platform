@@ -514,8 +514,16 @@ def create_series(source, *, interval, count):
 
     Копирует все поля события (включая JSON и M2M teachers/accommodation_units),
     сдвигая starts_at/ends_at; все повторы (и источник) получают общий series_id.
-    Билеты НЕ копируются. Возвращает список созданных Event."""
+    Билеты НЕ копируются. Возвращает список созданных Event.
+
+    FB-33 M6b2 (решение 21): своя структура страницы — копией исходного без маркеров
+    переноса (`object_structure.prepare_clone`); исходный `{}` со старыми отличиями даёт
+    клону кандидата, хоста клону не создаётся."""
     import uuid
+
+    from django.db import connection
+
+    from apps.core import object_structure
 
     if interval not in SERIES_INTERVALS:
         interval = "weekly"
@@ -526,8 +534,11 @@ def create_series(source, *, interval, count):
         if not source.series_id:
             source.series_id = series_id
             source.save(update_fields=["series_id", "updated_at"])
+        fresh = Event.objects.get(pk=source.pk)
+        config = getattr(getattr(connection, "tenant", None), "site_config", None) or {}
         for i in range(1, count + 1):
             clone = Event.objects.get(pk=source.pk)
+            object_structure.prepare_clone(config, "event", fresh, clone)
             clone.pk = None
             clone._state.adding = True
             clone.series_id = series_id

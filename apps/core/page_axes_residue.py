@@ -71,15 +71,18 @@ def _views(cfg: dict, idx, promos) -> dict:
         out[f"listing:{surface}"] = listing_parts.effective(norm, surface)
     for key in sorted(siteconfig.PAGE_TEMPLATE_HOSTS):
         out[f"site:{key}"] = siteconfig.page_template_parts(norm, key)
-    for ref in idx.categories:
+    for ref in idx.categories:  # FB-33 M6b2 (§8.1 №9): индекс — только объекты `{}`
         cat = SimpleNamespace(slug=ref.slug, page_style=ref.page_style)
         out[f"category:{ref.slug}"] = catalog_parts.category_parts(norm, cat)
     default = (norm.get("site_defaults") or {}).get("promo_detail_style", "")
+    untouched = {p.hex for p in idx.promos}  # акция с `v` старый код не читает
     for hexed, own in promos:
+        if hexed not in untouched:
+            continue
         out[f"promo:{hexed}"] = promo_parts.detail_parts(norm, own, default, f"promo:{hexed}")
     # ревью B3a: и встроенные типы (`sys:*`), и группы со своим шаблоном без живых акций
     styled = siteconfig.normalize_promo_groups(norm.get("promo_groups")) or {}
-    for group in sorted({*idx.groups, *styled, *_builtin_keys()}):
+    for group in sorted({*idx.groups, *styled, *_builtin_keys()} - set(idx.marked_groups)):
         out[f"group:{group}"] = promo_parts.group_parts(norm, group)
     return out
 
