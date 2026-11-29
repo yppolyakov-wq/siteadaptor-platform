@@ -151,7 +151,9 @@ def _builder_req(tenant, data=None):
 
 def test_studio_lists_category_pages_and_inserts_into_their_host():
     """Без записи в preview_pages Studio не могла открыть страницу категории —
-    панель показывала бы настройки главной, а «+» слал бы блок не в тот хост."""
+    панель показывала бы настройки главной. FB-33 M6c1 (решение 10): блоки своей
+    структуры категории Студия не добавляет и не рисует — «+» в хост категории
+    отклоняется, их правит «Seitenaufbau» этой страницы."""
     from apps.core import views as core_views
     from apps.tenants.tests.factories import TenantFactory
 
@@ -170,13 +172,21 @@ def test_studio_lists_category_pages_and_inserts_into_their_host():
         )
     )
     tenant.refresh_from_db()
-    blocks = siteconfig.normalize(tenant.site_config)["page_blocks"]
-    assert [b["key"] for b in blocks["catalog:catering"]] == ["gallery_ref"]
+    blocks = siteconfig.normalize(tenant.site_config).get("page_blocks") or {}
+    assert "catalog:catering" not in blocks  # вставка в свою структуру отклонена
     assert "catalog" not in blocks  # общий хост каталога не тронут
 
-    # и блок ПРАВИТСЯ: билдер рисует строку формы для этого хоста
+    # и строки формы для этого хоста билдер не рисует (даже если блоки там есть)
+    tenant.site_config = {
+        **(tenant.site_config or {}),
+        "page_blocks": {
+            "catalog:catering": [{"key": "gallery_ref", "id": "pb-c1", "enabled": True}]
+        },
+    }
+    tenant.save()
     body2 = core_views.home_builder_view(_builder_req(tenant)).content.decode()
-    assert 'value="catalog:catering"' in body2
+    assert 'value="catalog:catering"' not in body2
+    assert "/sortiment/catering/" in body2  # страница по-прежнему видна в Студии
 
 
 # --- порядок блоков и подпись категорий (фидбэк 2026-08-26) ------------------

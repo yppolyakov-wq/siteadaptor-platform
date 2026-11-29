@@ -35,6 +35,9 @@ HEX = "0123456789abcdef0123456789abcdef"
 #: держит живые категорию, страницы и группу акций (`_live_pages`)
 GROUP = "Sommer"
 CATEGORY_HOST = "catalog:brot"
+#: FB-33 M6c1 (решение 10): хосты своих структур Студия не рисует — ссылки окна проверяются на
+#: своей странице (хост не своей структуры)
+PAGE_HOST = "seite:x"
 
 
 def _liste(ref, title=""):
@@ -66,6 +69,16 @@ def _live_pages():
     for slug in ("x", "x-2"):
         ContentPage.objects.create(slug=slug, title=slug, body="b", is_published=True)
     PromotionFactory(group=GROUP)
+
+
+def _studio_post(tenant, data):
+    req = RequestFactory().post("/dashboard/site/home/", data)
+    SessionMiddleware(lambda r: None).process_request(req)
+    MessageMiddleware(lambda r: None).process_request(req)
+    req.user = SimpleNamespace(is_authenticated=True)
+    tenant.refresh_from_db()
+    req.tenant = tenant
+    return views.home_builder_view(req)
 
 
 def _studio(tenant) -> str:
@@ -105,9 +118,12 @@ def _href(attrs) -> str:
 
 
 def test_window_url_from_window_links():
-    tenant = _tenant({CATEGORY_HOST: [_liste("l2"), _banner("b2")]})
-    part = _page_part(_studio(tenant), CATEGORY_HOST)
-    code = site_schema.page_code_of_host(CATEGORY_HOST)
+    tenant = _tenant({PAGE_HOST: [_liste("l2"), _banner("b2")], CATEGORY_HOST: [_liste("l9")]})
+    html = _studio(tenant)
+    # M6c1: блоки своей структуры категории в Студии не рисуются (их правит «Seitenaufbau»)
+    assert f'data-page-key="{CATEGORY_HOST}"' not in html
+    part = _page_part(html, PAGE_HOST)
+    code = site_schema.page_code_of_host(PAGE_HOST)
     assert code
     assert escape(window_links.block_window_url(code, "l2", "wie")) in part
     assert escape(window_links.block_window_url(code, "b2")) in part
@@ -121,9 +137,22 @@ def test_window_url_from_window_links():
     "host", [CATEGORY_HOST, "seite:x", "seite:x-2", siteconfig.promo_group_host(GROUP)]
 )  # fmt: skip
 def test_pbhost_key_not_ref(host):
-    """Страница окна — код хоста (`page_code_of_host`), а не ключ блока или голый хост."""
+    """Страница окна — код хоста (`page_code_of_host`), а не ключ блока или голый хост.
+    M6c1 (решение 10): у хоста своей структуры (категория, группа) строк в Студии нет вовсе —
+    ни части страницы, ни ссылки окна; вставка в него отклоняется."""
+    from apps.core import object_structure
+
     tenant = _tenant({host: [_liste("l2")]})
-    part = _page_part(_studio(tenant), host)
+    html = _studio(tenant)
+    if object_structure.is_structure_host(host):
+        assert f'data-page-key="{host}"' not in html
+        assert f'data-pb-page="{host}"' not in html
+        _studio_post(tenant, {"action": "add_block", "block_type": "text", "page_key": host})
+        tenant.refresh_from_db()
+        rows = (tenant.site_config.get("page_blocks") or {}).get(host) or []
+        assert [b.get("id") for b in rows] == ["l2"]
+        return
+    part = _page_part(html, host)
     (fenster,) = _anchors(part, "Fenster öffnen")
     href = _href(fenster[0])
     code = site_schema.page_code_of_host(host)
@@ -135,22 +164,24 @@ def test_host_without_code_no_link():
     host = f"product:{HEX}"
     assert site_schema.page_code_of_host(host) == ""
     tenant = _tenant({host: [_liste("l2"), _banner("b2")]})
-    part = _page_part(_studio(tenant), host)
-    assert not _anchors(part, "Fenster öffnen")
-    assert not _anchors(part, "Seitenaufbau öffnen")
+    html = _studio(tenant)
+    # M6c1 (решение 10): хост своей структуры товара Студия не рисует — ни строк, ни ссылок
+    assert f'data-page-key="{host}"' not in html
+    assert f'data-pb-page="{host}"' not in html
+    assert escape(window_links.block_window_url(host, "l2", "wie")) not in html
 
 
 def test_links_plain_named_leaveok():
     tenant = _tenant(
         {
-            CATEGORY_HOST: [
+            PAGE_HOST: [
                 _liste("l2", "Neuheiten"),
                 _liste("l3", "Angebote"),
                 _banner("b2"),
             ]
         }
     )
-    part = _page_part(_studio(tenant), CATEGORY_HOST)
+    part = _page_part(_studio(tenant), PAGE_HOST)
     links = _anchors(part, "Fenster öffnen") + _anchors(part, "Seitenaufbau öffnen")
     assert len(links) == 3
     for attrs, _inner, _body in links:
