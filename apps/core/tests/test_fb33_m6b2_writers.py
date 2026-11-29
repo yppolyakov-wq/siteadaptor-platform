@@ -63,7 +63,8 @@ def _own(site, kind, obj, rows, **extra):
 
 
 def _mark(obj, value=None):
-    value = {"v": 1} if value is None else value
+    """Объект «тронут» новым хранилищем (пометка сидера, `touched_q`)."""
+    value = {"v": 1, "src": "seed"} if value is None else value
     type(obj)._base_manager.filter(pk=obj.pk).update(structure=value)
     obj.structure = value
     return obj
@@ -174,7 +175,7 @@ def test_m6_page_axes_index_only_legacy(site):
     p_old = legacy(promo(page_style="plakat", group="Alt"))
     _mark(promo(page_style="plakat", group="Neu"))
     PromoGroupPage.objects.create(
-        key="Neu", host=siteconfig.promo_group_host("Neu"), structure={"v": 1}
+        key="Neu", host=siteconfig.promo_group_host("Neu"), structure={"v": 1, "src": "seed"}
     )
     idx = pao.build_index()
     assert [c.slug for c in idx.categories] == ["alt"]
@@ -424,7 +425,7 @@ def test_m6_residue_skips_marked(site):
     _mark(category(slug="neu-aus", page_style="tabs", is_active=False))
     p_new = _mark(promo(page_style="plakat", group="Neu"))
     PromoGroupPage.objects.create(
-        key="Neu", host=siteconfig.promo_group_host("Neu"), structure={"v": 1}
+        key="Neu", host=siteconfig.promo_group_host("Neu"), structure={"v": 1, "src": "seed"}
     )
     set_config(site, promo_groups={"Neu": {"style": "plakat"}})
     Tenant.objects.filter(pk=site.pk).update(schema_name="public")

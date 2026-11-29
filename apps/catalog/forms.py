@@ -185,12 +185,13 @@ def move_category_blocks(old_slug: str, new_slug: str | None) -> bool:
     (длиннее 60 знаков), схему не уносит — она убирается."""
     # FB-29.2c: места показа баннеров («Wo zeigen») переезжают вместе с адресом.
     from apps.core import banners, content_pages
+    from apps.core.page_axes_objects import touched_q
     from apps.tenants import siteconfig
 
     banners.rename_place(f"category:{old_slug}", f"category:{new_slug}" if new_slug else "")
     if new_slug and not siteconfig.category_host(new_slug):
         new_slug = None
-    if new_slug and Category.objects.filter(slug=new_slug).exclude(structure={}).exists():
+    if new_slug and Category.objects.filter(touched_q(), slug=new_slug).exists():
         # FB-33 M6b2 (§5.5, §4.4 №1): своя структура едет со строкой категории; старый хост
         # помеченной категории — мёртвые данные: за слагом не едет (новых старых хостов нет)
         # и снимается (новая категория со старым слагом его не подхватит, A-12)

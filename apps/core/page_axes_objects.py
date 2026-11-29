@@ -68,35 +68,47 @@ class UnitResult:
     pages: list[str] = field(default_factory=list)  # пути для сверки рендером
 
 
+def touched_q():
+    """Объект «тронут» новым хранилищем: своя копия (`rows`) или пометка переноса/сидера
+    (`src`). Рождённый `{"v": 1}` без них (создан после деплоя M6a1, в том числе объекты кита
+    до M6b4) — нет: его вид в этой стопке ещё держит старое хранилище (ревью CI M6b2)."""
+    from django.db.models import Q
+
+    return Q(structure__has_key="rows") | Q(structure__has_key="src")
+
+
 def build_index() -> ObjectIndex:
     """Объекты текущей схемы — по запросу на вид.
 
-    FB-33 M6b2 (§5.5, Р3-S4): только «не тронутые» объекты (`structure == {}`) — у
-    объекта с `v` вид страницы в своей структуре или общий, старое хранилище ему не пишется
-    (перенос FB-31.7 и `_pin_own_categories` — два названных исключения, только для `{}`).
-    Группа без строки `PromoGroupPage` или со строкой `{}` — «не тронута»."""
+    FB-33 M6b2 (§5.5, Р3-S4): только «не тронутые» объекты (`touched_q` — нет): у объекта со
+    своей копией или пометкой переноса вид страницы в своей структуре или общий, старое
+    хранилище ему не пишется (перенос FB-31.7 и `_pin_own_categories` — два названных
+    исключения). Рождённый `{"v": 1}` пока в индексе: сидер китов строит из индекса хосты
+    своих категорий (`demo_kits.apply_kit`, до M6b4 — §7.6); M6b4 сужает до `{}`.
+    Группа без строки `PromoGroupPage` или с нетронутой строкой — «не тронута»."""
     from apps.catalog.models import Category
     from apps.promotions.models import PromoGroupPage, Promotion
 
+    touched = touched_q()
     cats = list(
-        Category.objects.filter(is_active=True, structure={})
+        Category.objects.filter(is_active=True)
+        .exclude(touched)
         .order_by("pk")
         .values_list("slug", "page_style", "parent__slug")
     )
     promos = list(
-        Promotion.objects.filter(structure={})
+        Promotion.objects.exclude(touched)
         .exclude(page_style="")
         .order_by("pk")
         .values_list("pk", "page_style")
     )
     on_sale = set(
-        Promotion.objects.filter(Promotion.on_sale_q(), structure={})
+        Promotion.objects.filter(Promotion.on_sale_q())
+        .exclude(touched)
         .exclude(page_style="")
         .values_list("pk", flat=True)
     )
-    marked = frozenset(
-        PromoGroupPage.objects.filter(structure__has_key="v").values_list("key", flat=True)
-    )
+    marked = frozenset(PromoGroupPage.objects.filter(touched).values_list("key", flat=True))
     groups = sorted(
         set(Promotion.objects.exclude(group="").values_list("group", flat=True).distinct()) - marked
     )
@@ -105,7 +117,8 @@ def build_index() -> ObjectIndex:
         # ревью 2b (H3): с корзиной — у удалённой мягко категории хост восстановим
         all_category_slugs=frozenset(Category.all_objects.values_list("slug", flat=True)),
         inactive_coded=sorted(
-            Category.objects.filter(is_active=False, structure={})
+            Category.objects.filter(is_active=False)
+            .exclude(touched)
             .exclude(page_style="")
             .values_list("slug", flat=True)
         ),

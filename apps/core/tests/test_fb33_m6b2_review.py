@@ -48,7 +48,8 @@ def _own(site, kind, obj, rows, **extra):
 
 
 def _mark(obj, value=None):
-    value = {"v": 1} if value is None else value
+    """Объект «тронут» новым хранилищем (пометка сидера, `touched_q`)."""
+    value = {"v": 1, "src": "seed"} if value is None else value
     type(obj)._base_manager.filter(pk=obj.pk).update(structure=value)
     obj.structure = value
     return obj
@@ -315,6 +316,56 @@ def test_m6r_drop_stray_undo_warns_about_copies(site, capsys):
     assert "копи" in parser.format_help()
     call_command("drop_stray_site_search", schema=site.schema_name, undo=True)
     assert "своих структур" in capsys.readouterr().err
+
+
+# CI M6b2 — рождённый `{"v": 1}` (объекты кита до M6b4) старое хранилище не теряет ───────────
+
+
+def test_m6r_born_objects_stay_in_index_for_kits(site):
+    """Ревью CI: фильтр «только `{}`» выкидывал из `build_index` рождённые `{"v": 1}` — а
+    сидер китов строит из индекса хосты своих категорий (`demo_kits.apply_kit`, до M6b4):
+    свой вид категории кита терялся. Вне индекса — только «тронутые» (`rows` или `src`)."""
+    from apps.core import page_axes_objects as pao
+
+    born = category(slug="kit")
+    assert stored(born) == {"v": 1}
+    _mark(category(slug="seeded"))
+    own = category(slug="own")
+    _own(site, "category", own, [text_block("o1", "Eigen")])
+    legacy(category(slug="alt"))
+    idx = pao.build_index()
+    assert sorted(c.slug for c in idx.categories) == ["alt", "kit"]
+
+
+def test_m6r_kit_category_view_survives_seeding(site):
+    """Тот же путь, что у кита: рождённая категория со своим кодом из спеки получает строки
+    своего хоста (`migrate_objects` по индексу)."""
+    from apps.catalog import catalog_parts
+    from apps.core import page_axes_migration, page_axes_objects
+
+    category(slug="kit")
+    idx = page_axes_objects.build_index()
+    idx.categories = [
+        page_axes_objects.CategoryRef(r.slug, "schaufenster", r.parent_slug) for r in idx.categories
+    ]
+    cfg, _report = page_axes_migration.migrate_objects({}, idx)
+    from apps.catalog.models import Category
+
+    view = catalog_parts.category_parts(siteconfig.normalize(cfg), Category.objects.get(slug="kit"))
+    assert catalog_parts.legacy_code(view) == "schaufenster"
+
+
+def test_m6r_born_category_slug_change_moves_host(site):
+    """Рождённая (не тронутая) категория: смена слага по-прежнему переносит хост."""
+    from apps.catalog.forms import move_category_blocks
+    from apps.catalog.models import Category
+
+    cat = category(slug="alt")
+    set_config(site, page_blocks={siteconfig.category_host("alt"): [text_block("a", "A")]})
+    Category.objects.filter(pk=cat.pk).update(slug="neu")
+    move_category_blocks("alt", "neu")
+    site.refresh_from_db()
+    assert siteconfig.category_host("neu") in (site.site_config.get("page_blocks") or {})
 
 
 # DR-(б) — закрытые имена `content_pages`, на которые опирается смена слага ───────────────────

@@ -121,15 +121,18 @@ def tenant_residue(tenant) -> list[str]:
 
         idx = page_axes_objects.build_index()
         promos = list(Promotion.objects.exclude(page_style="").values_list("pk", "page_style"))
-        # FB-33 M6b2 (ревью DR-M3, §8.1 №9): в корзине — тоже только объекты `{}`
+        # FB-33 M6b2 (ревью DR-M3, §8.1 №9): в корзине — тоже только нетронутые объекты
+        touched = page_axes_objects.touched_q()
         hidden_cats = (
             Category.all_objects.exclude(page_style="")
-            .filter(deleted_at__isnull=False, structure={})
+            .exclude(touched)
+            .filter(deleted_at__isnull=False)
             .count()
         )
         hidden_promos = (
             Promotion.all_objects.exclude(page_style="")
-            .filter(deleted_at__isnull=False, structure={})
+            .exclude(touched)
+            .filter(deleted_at__isnull=False)
             .count()
         )
     reasons += [f"view:{k}" for k in view_residue(cfg, idx, [(pk.hex, st) for pk, st in promos])]
