@@ -74,7 +74,7 @@ def _host_of(obj) -> str:
     return os_.legacy_host(os_.ref(kind, obj), obj)
 
 
-def _seed(site, host, *, history=None, templates=None):
+def _seed(site, host, *, history=None, templates=None, **extra):
     """Сырой конфиг (мимо `normalize`): хост структуры с полем `JUNK` и его перевод."""
     config = {
         "page_blocks": {
@@ -87,6 +87,7 @@ def _seed(site, host, *, history=None, templates=None):
         config["history"] = history
     if templates is not None:
         config["block_templates"] = templates
+    config.update(extra)
     set_config(site, **config)
     return config
 
@@ -174,14 +175,75 @@ def _draft_post(site, host):
 
 
 def _path_autosave(site, host):
+    """Автосейв — как его покажет Студия: черновик из базы, восстановленный в новой сессии."""
     _seed(site, host)
     _draft_post(site, host)
-    return _db_config(site)["_draft"]
+    request = _req("get", "/dashboard/site/home/", site)
+    site.refresh_from_db()
+    from apps.core import views
+
+    views.home_builder_view(request)
+    return request.session["site_preview_draft"]
 
 
 def _path_preview_draft(site, host):
     _seed(site, host)
     return _draft_post(site, host).session["site_preview_draft"]
+
+
+# ───────── M6c1 ревью DR-M1: прочие записи конфига Студии (девятый путь и дальше) ─────────
+
+_HISTORY = [{"ts": "2026-11-01T10:00:00+00:00", "config": {}}]
+
+
+def _path_save_gallery_video(site, host):
+    _seed(site, host)
+    _builder(site, {"action": "save_gallery_video", "gallery_video": "https://example.org/v"})
+    return _db_config(site)
+
+
+def _path_label_version(site, host):
+    _seed(site, host, history=copy.deepcopy(_HISTORY))
+    _builder(site, {"action": "label_version:0", "version_label": "Ostern"})
+    return _db_config(site)
+
+
+def _path_save_version(site, host):
+    _seed(site, host)
+    _builder(site, {"action": "save_version", "version_label": "Vorher"})
+    return _db_config(site)
+
+
+def _path_save_block_template(site, host):
+    _seed(site, host)
+    _builder(
+        site,
+        {
+            "action": "save_block_template:pbm6c1p",
+            "cb_type_pbm6c1p": "text",
+            "cb_pbm6c1p_title": "T",
+        },
+    )
+    return _db_config(site)
+
+
+def _path_delete_block_template(site, host):
+    tpl = {"key": "text", "label": "Vorlage", "data": {"title": "Aus der Vorlage"}}
+    _seed(site, host, templates={"tplm6c1": tpl})
+    _builder(site, {"action": "delete_block_template:tplm6c1"})
+    return _db_config(site)
+
+
+def _path_use_page_template(site, host):
+    _seed(site, host, page_templates={"ptm6c1": {"label": "P", "sections": []}})
+    _builder(site, {"action": "use_page_template:ptm6c1"})
+    return _db_config(site)
+
+
+def _path_add_type_block(site, host):
+    _seed(site, host)
+    _builder(site, {"action": "add_type_block:rabatt"})
+    return _db_config(site)
 
 
 PATHS = {
@@ -193,7 +255,27 @@ PATHS = {
     "restore_version": _path_restore_version,
     "autosave": _path_autosave,
     "preview_draft": _path_preview_draft,
+    "save_gallery_video": _path_save_gallery_video,
+    "label_version": _path_label_version,
+    "save_version": _path_save_version,
+    "save_block_template": _path_save_block_template,
+    "delete_block_template": _path_delete_block_template,
+    "use_page_template": _path_use_page_template,
+    "add_type_block": _path_add_type_block,
 }
+
+
+#: M6c1 ревью DR-M1/DR-M3: пути, которые ещё переписывают хосты своих структур (strict xfail)
+_RED = {
+    "autosave",
+    "save_gallery_video",
+    "label_version",
+    "save_version",
+    "use_page_template",
+    "add_type_block",
+}
+_XF = pytest.mark.xfail(strict=True, reason="FB-33 M6c1 ревью: путь Студии мимо одной точки")
+PATH_PARAMS = [pytest.param(p, marks=_XF) if p in _RED else p for p in PATHS]
 
 
 def _object(state):
@@ -206,7 +288,7 @@ def _object(state):
 # 57 ───────────────────────────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.parametrize("path", list(PATHS))
+@pytest.mark.parametrize("path", PATH_PARAMS)
 def test_m6_no_config_writer_accepts_object_hosts(site, path):
     """Сквозной (§5.6): структура объекта и хосты своих структур после пути Студии те же —
     у товара и у категории; новых хостов структур путь не создаёт."""
@@ -287,7 +369,7 @@ def test_m6_version_restore_keeps_structures(site):
 
 
 @pytest.mark.parametrize("state", ["legacy", "marked"])
-@pytest.mark.parametrize("path", list(PATHS))
+@pytest.mark.parametrize("path", PATH_PARAMS)
 def test_m6_version_restore_keeps_structure_hosts_bytewise(site, state, path):
     obj = _object(state)
     host = _host_of(obj)
