@@ -177,14 +177,14 @@ def test_m6_copy_materializes_every_key(site, monkeypatch, kind):
         )()
         r = os_.ref(kind, obj)
     value = os_.candidate(site.site_config, r, obj)
-    assert set(value["settings"]) == set(os_.setting_codes(kind))
+    assert set(value["settings"]) == set(os_.stored_setting_codes(kind))
     assert set(value["sections"]) == {"hidden", "order", "seen", "layout"}
     base = os_.fingerprint(stored(obj) if obj is not None else {})
     os_.write(r, value, user=user, base=base)
     saved = (
         stored(obj) if obj is not None else os_.group_page("Sommer").structure
     )  # строку группы создал писатель
-    assert set(saved["settings"]) == set(os_.setting_codes(kind))
+    assert set(saved["settings"]) == set(os_.stored_setting_codes(kind))
     if kind == "category":
         set_config(site, catalog_sort="price_asc", catalog_show_filters=False)
         if obj is not None:
