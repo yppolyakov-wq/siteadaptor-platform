@@ -40839,3 +40839,289 @@ msgstr "(language: %(lang)s)"
 
 msgid "Name wird nicht übersetzt."
 msgstr "The name is not translated."
+
+#. FB-33 стопка 18 (M6-0, план §9.5) 2026-11-29
+msgid "Eigene Struktur"
+msgstr "Own structure"
+
+#, python-format
+msgid "Änderungen an der gemeinsamen Struktur „%(name)s“ gelten hier nicht."
+msgstr "Changes to the shared structure “%(name)s” do not apply here."
+
+msgid "Zur gemeinsamen Struktur zurück"
+msgstr "Back to the shared structure"
+
+msgid "Zur gemeinsamen Struktur zurück?"
+msgstr "Back to the shared structure?"
+
+#, python-format
+msgid "Gemeinsame Struktur „%(name)s“"
+msgstr "Shared structure “%(name)s”"
+
+#, python-format
+msgid "gilt für %(objects)s."
+msgstr "applies to %(objects)s."
+
+msgid "Änderungen dort gelten auch hier."
+msgstr "Changes there also apply here."
+
+msgid "Diese Seite hat jetzt eine eigene Struktur. Mit „Speichern“ wird es wirksam."
+msgstr "This page now has its own structure. It takes effect with “Save”."
+
+msgid "Reihenfolge fest"
+msgstr "Fixed order"
+
+msgid "Block „Banner“: Banner dieser Seite stehen danach dort, wo die gemeinsame Struktur sie zeigt."
+msgstr "“Banner” block: this page’s banners will then appear where the shared structure shows them."
+
+msgid "Sobald Sie hier etwas ändern, bekommt diese Seite eine eigene Struktur."
+msgstr "As soon as you change something here, this page gets its own structure."
+
+msgid "Gemeinsame Struktur bearbeiten"
+msgstr "Edit shared structure"
+
+msgid "Kopf und Fuß der Website sind hier nicht änderbar."
+msgstr "The website header and footer cannot be changed here."
+
+#, python-format
+msgid "„%(title)s“ zeigt danach wieder die gemeinsame Struktur „%(name)s“."
+msgstr "“%(title)s” will then show the shared structure “%(name)s” again."
+
+msgid "Dabei geht verloren:"
+msgstr "This will be lost:"
+
+#, python-format
+msgid "eigene Einstellungen: %(list)s"
+msgstr "own settings: %(list)s"
+
+#, python-format
+msgid "„%(name)s“ ausgeblendet"
+msgstr "“%(name)s” hidden"
+
+#, python-format
+msgid "„%(name)s“ als %(view)s"
+msgstr "“%(name)s” as %(view)s"
+
+msgid "Wirksam erst mit „Speichern“. Bis dahin können Sie mit „Verwerfen“ alles zurückholen."
+msgstr "Takes effect only with “Save”. Until then you can undo everything with “Discard”."
+
+msgid "Eigene Struktur verwerfen"
+msgstr "Discard own structure"
+
+msgid "Gemeinsame Struktur übernommen. Mit „Speichern“ wird es wirksam."
+msgstr "Shared structure applied. It takes effect with “Save”."
+
+msgid "Seite im Shop"
+msgstr "Page in the shop"
+
+msgid "Im Seitenaufbau ansehen"
+msgstr "View in page layout"
+
+#, python-format
+msgid "%(objects)s mit eigener Struktur"
+msgstr "%(objects)s with own structure"
+
+msgid "eigene Struktur"
+msgstr "own structure"
+
+#, python-format
+msgid "%(name)s (für alle %(objects)s)"
+msgstr "%(name)s (for all %(objects)s)"
+
+msgid "Dabei geht nichts verloren."
+msgstr "Nothing will be lost."
+
+msgid "Diese Seite wurde nicht automatisch übernommen. Bitte prüfen Sie die Vorschau, bevor Sie speichern."
+msgstr "This page was not transferred automatically. Please check the preview before saving."
+
+msgid "Wie alle Produktseiten"
+msgstr "Like all product pages"
+
+msgid "Für alle Produkte"
+msgstr "For all products"
+
+msgid "Anderes Produkt öffnen"
+msgstr "Open another product"
+
+msgid "Wie alle Leistungsseiten"
+msgstr "Like all service pages"
+
+msgid "Für alle Leistungen"
+msgstr "For all services"
+
+msgid "Andere Leistung öffnen"
+msgstr "Open another service"
+
+msgid "Wie alle Zimmerseiten"
+msgstr "Like all room pages"
+
+msgid "Für alle Zimmer"
+msgstr "For all rooms"
+
+msgid "Anderes Zimmer öffnen"
+msgstr "Open another room"
+
+msgid "Wie alle Veranstaltungsseiten"
+msgstr "Like all event pages"
+
+msgid "Für alle Veranstaltungen"
+msgstr "For all events"
+
+msgid "Andere Veranstaltung öffnen"
+msgstr "Open another event"
+
+msgid "Wie alle Tourseiten"
+msgstr "Like all tour pages"
+
+msgid "Für alle Touren"
+msgstr "For all tours"
+
+msgid "Andere Tour öffnen"
+msgstr "Open another tour"
+
+msgid "Wie alle Aktionsseiten"
+msgstr "Like all offer pages"
+
+msgid "Für alle Aktionen"
+msgstr "For all offers"
+
+msgid "Andere Aktion öffnen"
+msgstr "Open another offer"
+
+msgid "Wie alle Kategorieseiten"
+msgstr "Like all category pages"
+
+msgid "Für alle Kategorien"
+msgstr "For all categories"
+
+msgid "Andere Kategorie öffnen"
+msgstr "Open another category"
+
+msgid "Wie alle Aktionsgruppen"
+msgstr "Like all offer groups"
+
+msgid "Für alle Aktionsgruppen"
+msgstr "For all offer groups"
+
+msgid "Andere Aktionsgruppe öffnen"
+msgstr "Open another offer group"
+
+msgid "Für alle Veranstaltungen und Touren"
+msgstr "For all events and tours"
+
+msgid "Veranstaltungen und Touren"
+msgstr "events and tours"
+
+#, python-format
+msgid "%(n)s Block nur für diese Seite: %(names)s – mit Texten und Übersetzungen"
+msgid_plural "%(n)s Blöcke nur für diese Seite: %(names)s – mit Texten und Übersetzungen"
+msgstr[0] "%(n)s block only for this page: %(names)s – with texts and translations"
+msgstr[1] "%(n)s blocks only for this page: %(names)s – with texts and translations"
+
+#, python-format
+msgid "%(n)s Block nur für diese Seite"
+msgid_plural "%(n)s Blöcke nur für diese Seite"
+msgstr[0] "%(n)s block only for this page"
+msgstr[1] "%(n)s blocks only for this page"
+
+#, python-format
+msgid "Änderungen hier gelten dort nicht."
+msgid_plural "Änderungen hier gelten für diese %(n)s nicht."
+msgstr[0] "Changes here do not apply there."
+msgstr[1] "Changes here do not apply to these %(n)s."
+
+#, python-format
+msgid "%(n)s geänderter Block: %(names)s – mit Texten und Übersetzungen"
+msgid_plural "%(n)s geänderte Blöcke: %(names)s – mit Texten und Übersetzungen"
+msgstr[0] "%(n)s changed block: %(names)s – with texts and translations"
+msgstr[1] "%(n)s changed blocks: %(names)s – with texts and translations"
+
+#, python-format
+msgid "Gilt für %(n)s von %(m)s Produkt."
+msgid_plural "Gilt für %(n)s von %(m)s Produkten."
+msgstr[0] "Applies to %(n)s of %(m)s product."
+msgstr[1] "Applies to %(n)s of %(m)s products."
+
+#, python-format
+msgid "%(n)s Leistung"
+msgid_plural "%(n)s Leistungen"
+msgstr[0] "%(n)s service"
+msgstr[1] "%(n)s services"
+
+#, python-format
+msgid "Gilt für %(n)s von %(m)s Leistung."
+msgid_plural "Gilt für %(n)s von %(m)s Leistungen."
+msgstr[0] "Applies to %(n)s of %(m)s service."
+msgstr[1] "Applies to %(n)s of %(m)s services."
+
+#, python-format
+msgid "%(n)s Zimmer"
+msgid_plural "%(n)s Zimmer"
+msgstr[0] "%(n)s room"
+msgstr[1] "%(n)s rooms"
+
+#, python-format
+msgid "Gilt für %(n)s von %(m)s Zimmer."
+msgid_plural "Gilt für %(n)s von %(m)s Zimmern."
+msgstr[0] "Applies to %(n)s of %(m)s room."
+msgstr[1] "Applies to %(n)s of %(m)s rooms."
+
+#, python-format
+msgid "Gilt für %(n)s von %(m)s Veranstaltung."
+msgid_plural "Gilt für %(n)s von %(m)s Veranstaltungen."
+msgstr[0] "Applies to %(n)s of %(m)s event."
+msgstr[1] "Applies to %(n)s of %(m)s events."
+
+#, python-format
+msgid "%(n)s Tour"
+msgid_plural "%(n)s Touren"
+msgstr[0] "%(n)s tour"
+msgstr[1] "%(n)s tours"
+
+#, python-format
+msgid "Gilt für %(n)s von %(m)s Tour."
+msgid_plural "Gilt für %(n)s von %(m)s Touren."
+msgstr[0] "Applies to %(n)s of %(m)s tour."
+msgstr[1] "Applies to %(n)s of %(m)s tours."
+
+#, python-format
+msgid "Gilt für %(n)s von %(m)s Aktion."
+msgid_plural "Gilt für %(n)s von %(m)s Aktionen."
+msgstr[0] "Applies to %(n)s of %(m)s offer."
+msgstr[1] "Applies to %(n)s of %(m)s offers."
+
+#, python-format
+msgid "%(n)s Kategorie"
+msgid_plural "%(n)s Kategorien"
+msgstr[0] "%(n)s category"
+msgstr[1] "%(n)s categories"
+
+#, python-format
+msgid "Gilt für %(n)s von %(m)s Kategorie."
+msgid_plural "Gilt für %(n)s von %(m)s Kategorien."
+msgstr[0] "Applies to %(n)s of %(m)s category."
+msgstr[1] "Applies to %(n)s of %(m)s categories."
+
+#, python-format
+msgid "%(n)s Aktionsgruppe"
+msgid_plural "%(n)s Aktionsgruppen"
+msgstr[0] "%(n)s offer group"
+msgstr[1] "%(n)s offer groups"
+
+#, python-format
+msgid "Gilt für %(n)s von %(m)s Aktionsgruppe."
+msgid_plural "Gilt für %(n)s von %(m)s Aktionsgruppen."
+msgstr[0] "Applies to %(n)s of %(m)s offer group."
+msgstr[1] "Applies to %(n)s of %(m)s offer groups."
+
+#, python-format
+msgid "%(n)s Veranstaltungen und Touren"
+msgid_plural "%(n)s Veranstaltungen und Touren"
+msgstr[0] "%(n)s events and tours"
+msgstr[1] "%(n)s events and tours"
+
+#, python-format
+msgid "Gilt für %(n)s von %(m)s Veranstaltungen und Touren."
+msgid_plural "Gilt für %(n)s von %(m)s Veranstaltungen und Touren."
+msgstr[0] "Applies to %(n)s of %(m)s events and tours."
+msgstr[1] "Applies to %(n)s of %(m)s events and tours."

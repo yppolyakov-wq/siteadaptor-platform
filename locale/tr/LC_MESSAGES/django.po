@@ -40986,3 +40986,289 @@ msgstr "(dil: %(lang)s)"
 
 msgid "Name wird nicht übersetzt."
 msgstr "İsim çevrilmez."
+
+#. FB-33 стопка 18 (M6-0, план §9.5) 2026-11-29
+msgid "Eigene Struktur"
+msgstr "Kendi yapı"
+
+#, python-format
+msgid "Änderungen an der gemeinsamen Struktur „%(name)s“ gelten hier nicht."
+msgstr "Ortak yapı “%(name)s” üzerindeki değişiklikler burada geçerli değildir."
+
+msgid "Zur gemeinsamen Struktur zurück"
+msgstr "Ortak yapıya dön"
+
+msgid "Zur gemeinsamen Struktur zurück?"
+msgstr "Ortak yapıya dönülsün mü?"
+
+#, python-format
+msgid "Gemeinsame Struktur „%(name)s“"
+msgstr "Ortak yapı “%(name)s”"
+
+#, python-format
+msgid "gilt für %(objects)s."
+msgstr "%(objects)s için geçerli."
+
+msgid "Änderungen dort gelten auch hier."
+msgstr "Oradaki değişiklikler burada da geçerlidir."
+
+msgid "Diese Seite hat jetzt eine eigene Struktur. Mit „Speichern“ wird es wirksam."
+msgstr "Bu sayfanın artık kendi yapısı var. “Kaydet” ile geçerli olur."
+
+msgid "Reihenfolge fest"
+msgstr "Sıra sabit"
+
+msgid "Block „Banner“: Banner dieser Seite stehen danach dort, wo die gemeinsame Struktur sie zeigt."
+msgstr "“Banner” bloğu: bu sayfanın bannerları ardından ortak yapının gösterdiği yerde durur."
+
+msgid "Sobald Sie hier etwas ändern, bekommt diese Seite eine eigene Struktur."
+msgstr "Burada bir şeyi değiştirdiğiniz anda bu sayfa kendi yapısını alır."
+
+msgid "Gemeinsame Struktur bearbeiten"
+msgstr "Ortak yapıyı düzenle"
+
+msgid "Kopf und Fuß der Website sind hier nicht änderbar."
+msgstr "Web sitesinin üst ve alt bilgisi burada değiştirilemez."
+
+#, python-format
+msgid "„%(title)s“ zeigt danach wieder die gemeinsame Struktur „%(name)s“."
+msgstr "“%(title)s” ardından yeniden ortak yapı “%(name)s”yi gösterir."
+
+msgid "Dabei geht verloren:"
+msgstr "Bu sırada kaybolacaklar:"
+
+#, python-format
+msgid "eigene Einstellungen: %(list)s"
+msgstr "kendi ayarlar: %(list)s"
+
+#, python-format
+msgid "„%(name)s“ ausgeblendet"
+msgstr "“%(name)s” gizli"
+
+#, python-format
+msgid "„%(name)s“ als %(view)s"
+msgstr "“%(name)s”, %(view)s olarak"
+
+msgid "Wirksam erst mit „Speichern“. Bis dahin können Sie mit „Verwerfen“ alles zurückholen."
+msgstr "Yalnızca “Kaydet” ile geçerli olur. O zamana kadar “Vazgeç” ile her şeyi geri alabilirsiniz."
+
+msgid "Eigene Struktur verwerfen"
+msgstr "Kendi yapıyı at"
+
+msgid "Gemeinsame Struktur übernommen. Mit „Speichern“ wird es wirksam."
+msgstr "Ortak yapı alındı. “Kaydet” ile geçerli olur."
+
+msgid "Seite im Shop"
+msgstr "Mağazadaki sayfa"
+
+msgid "Im Seitenaufbau ansehen"
+msgstr "Sayfa yapısında görüntüle"
+
+#, python-format
+msgid "%(objects)s mit eigener Struktur"
+msgstr "Kendi yapısı olan %(objects)s"
+
+msgid "eigene Struktur"
+msgstr "kendi yapı"
+
+#, python-format
+msgid "%(name)s (für alle %(objects)s)"
+msgstr "%(name)s (tüm %(objects)s için)"
+
+msgid "Dabei geht nichts verloren."
+msgstr "Bu sırada hiçbir şey kaybolmaz."
+
+msgid "Diese Seite wurde nicht automatisch übernommen. Bitte prüfen Sie die Vorschau, bevor Sie speichern."
+msgstr "Bu sayfa otomatik olarak aktarılmadı. Kaydetmeden önce lütfen önizlemeyi kontrol edin."
+
+msgid "Wie alle Produktseiten"
+msgstr "Tüm ürün sayfaları gibi"
+
+msgid "Für alle Produkte"
+msgstr "Tüm ürünler için"
+
+msgid "Anderes Produkt öffnen"
+msgstr "Başka ürün aç"
+
+msgid "Wie alle Leistungsseiten"
+msgstr "Tüm hizmet sayfaları gibi"
+
+msgid "Für alle Leistungen"
+msgstr "Tüm hizmetler için"
+
+msgid "Andere Leistung öffnen"
+msgstr "Başka hizmet aç"
+
+msgid "Wie alle Zimmerseiten"
+msgstr "Tüm oda sayfaları gibi"
+
+msgid "Für alle Zimmer"
+msgstr "Tüm odalar için"
+
+msgid "Anderes Zimmer öffnen"
+msgstr "Başka oda aç"
+
+msgid "Wie alle Veranstaltungsseiten"
+msgstr "Tüm etkinlik sayfaları gibi"
+
+msgid "Für alle Veranstaltungen"
+msgstr "Tüm etkinlikler için"
+
+msgid "Andere Veranstaltung öffnen"
+msgstr "Başka etkinlik aç"
+
+msgid "Wie alle Tourseiten"
+msgstr "Tüm tur sayfaları gibi"
+
+msgid "Für alle Touren"
+msgstr "Tüm turlar için"
+
+msgid "Andere Tour öffnen"
+msgstr "Başka tur aç"
+
+msgid "Wie alle Aktionsseiten"
+msgstr "Tüm kampanya sayfaları gibi"
+
+msgid "Für alle Aktionen"
+msgstr "Tüm kampanyalar için"
+
+msgid "Andere Aktion öffnen"
+msgstr "Başka kampanya aç"
+
+msgid "Wie alle Kategorieseiten"
+msgstr "Tüm kategori sayfaları gibi"
+
+msgid "Für alle Kategorien"
+msgstr "Tüm kategoriler için"
+
+msgid "Andere Kategorie öffnen"
+msgstr "Başka kategori aç"
+
+msgid "Wie alle Aktionsgruppen"
+msgstr "Tüm kampanya grupları gibi"
+
+msgid "Für alle Aktionsgruppen"
+msgstr "Tüm kampanya grupları için"
+
+msgid "Andere Aktionsgruppe öffnen"
+msgstr "Başka kampanya grubu aç"
+
+msgid "Für alle Veranstaltungen und Touren"
+msgstr "Tüm etkinlikler ve turlar için"
+
+msgid "Veranstaltungen und Touren"
+msgstr "etkinlikler ve turlar"
+
+#, python-format
+msgid "%(n)s Block nur für diese Seite: %(names)s – mit Texten und Übersetzungen"
+msgid_plural "%(n)s Blöcke nur für diese Seite: %(names)s – mit Texten und Übersetzungen"
+msgstr[0] "Yalnızca bu sayfaya ait %(n)s blok: %(names)s – metinler ve çevirilerle"
+msgstr[1] "Yalnızca bu sayfaya ait %(n)s blok: %(names)s – metinler ve çevirilerle"
+
+#, python-format
+msgid "%(n)s Block nur für diese Seite"
+msgid_plural "%(n)s Blöcke nur für diese Seite"
+msgstr[0] "yalnızca bu sayfaya ait %(n)s blok"
+msgstr[1] "yalnızca bu sayfaya ait %(n)s blok"
+
+#, python-format
+msgid "Änderungen hier gelten dort nicht."
+msgid_plural "Änderungen hier gelten für diese %(n)s nicht."
+msgstr[0] "Buradaki değişiklikler orada geçerli değildir."
+msgstr[1] "Buradaki değişiklikler bu %(n)s için geçerli değildir."
+
+#, python-format
+msgid "%(n)s geänderter Block: %(names)s – mit Texten und Übersetzungen"
+msgid_plural "%(n)s geänderte Blöcke: %(names)s – mit Texten und Übersetzungen"
+msgstr[0] "%(n)s değiştirilmiş blok: %(names)s – metinler ve çevirilerle"
+msgstr[1] "%(n)s değiştirilmiş blok: %(names)s – metinler ve çevirilerle"
+
+#, python-format
+msgid "Gilt für %(n)s von %(m)s Produkt."
+msgid_plural "Gilt für %(n)s von %(m)s Produkten."
+msgstr[0] "%(m)s ürün içinden %(n)s tanesi için geçerli."
+msgstr[1] "%(m)s ürün içinden %(n)s tanesi için geçerli."
+
+#, python-format
+msgid "%(n)s Leistung"
+msgid_plural "%(n)s Leistungen"
+msgstr[0] "%(n)s hizmet"
+msgstr[1] "%(n)s hizmet"
+
+#, python-format
+msgid "Gilt für %(n)s von %(m)s Leistung."
+msgid_plural "Gilt für %(n)s von %(m)s Leistungen."
+msgstr[0] "%(m)s hizmet içinden %(n)s tanesi için geçerli."
+msgstr[1] "%(m)s hizmet içinden %(n)s tanesi için geçerli."
+
+#, python-format
+msgid "%(n)s Zimmer"
+msgid_plural "%(n)s Zimmer"
+msgstr[0] "%(n)s oda"
+msgstr[1] "%(n)s oda"
+
+#, python-format
+msgid "Gilt für %(n)s von %(m)s Zimmer."
+msgid_plural "Gilt für %(n)s von %(m)s Zimmern."
+msgstr[0] "%(m)s oda içinden %(n)s tanesi için geçerli."
+msgstr[1] "%(m)s oda içinden %(n)s tanesi için geçerli."
+
+#, python-format
+msgid "Gilt für %(n)s von %(m)s Veranstaltung."
+msgid_plural "Gilt für %(n)s von %(m)s Veranstaltungen."
+msgstr[0] "%(m)s etkinlik içinden %(n)s tanesi için geçerli."
+msgstr[1] "%(m)s etkinlik içinden %(n)s tanesi için geçerli."
+
+#, python-format
+msgid "%(n)s Tour"
+msgid_plural "%(n)s Touren"
+msgstr[0] "%(n)s tur"
+msgstr[1] "%(n)s tur"
+
+#, python-format
+msgid "Gilt für %(n)s von %(m)s Tour."
+msgid_plural "Gilt für %(n)s von %(m)s Touren."
+msgstr[0] "%(m)s tur içinden %(n)s tanesi için geçerli."
+msgstr[1] "%(m)s tur içinden %(n)s tanesi için geçerli."
+
+#, python-format
+msgid "Gilt für %(n)s von %(m)s Aktion."
+msgid_plural "Gilt für %(n)s von %(m)s Aktionen."
+msgstr[0] "%(m)s kampanya içinden %(n)s tanesi için geçerli."
+msgstr[1] "%(m)s kampanya içinden %(n)s tanesi için geçerli."
+
+#, python-format
+msgid "%(n)s Kategorie"
+msgid_plural "%(n)s Kategorien"
+msgstr[0] "%(n)s kategori"
+msgstr[1] "%(n)s kategori"
+
+#, python-format
+msgid "Gilt für %(n)s von %(m)s Kategorie."
+msgid_plural "Gilt für %(n)s von %(m)s Kategorien."
+msgstr[0] "%(m)s kategori içinden %(n)s tanesi için geçerli."
+msgstr[1] "%(m)s kategori içinden %(n)s tanesi için geçerli."
+
+#, python-format
+msgid "%(n)s Aktionsgruppe"
+msgid_plural "%(n)s Aktionsgruppen"
+msgstr[0] "%(n)s kampanya grubu"
+msgstr[1] "%(n)s kampanya grubu"
+
+#, python-format
+msgid "Gilt für %(n)s von %(m)s Aktionsgruppe."
+msgid_plural "Gilt für %(n)s von %(m)s Aktionsgruppen."
+msgstr[0] "%(m)s kampanya grubu içinden %(n)s tanesi için geçerli."
+msgstr[1] "%(m)s kampanya grubu içinden %(n)s tanesi için geçerli."
+
+#, python-format
+msgid "%(n)s Veranstaltungen und Touren"
+msgid_plural "%(n)s Veranstaltungen und Touren"
+msgstr[0] "%(n)s etkinlik ve tur"
+msgstr[1] "%(n)s etkinlik ve tur"
+
+#, python-format
+msgid "Gilt für %(n)s von %(m)s Veranstaltungen und Touren."
+msgid_plural "Gilt für %(n)s von %(m)s Veranstaltungen und Touren."
+msgstr[0] "%(m)s etkinlik ve tur içinden %(n)s tanesi için geçerli."
+msgstr[1] "%(m)s etkinlik ve tur içinden %(n)s tanesi için geçerli."

@@ -41183,3 +41183,327 @@ msgstr "(мова: %(lang)s)"
 
 msgid "Name wird nicht übersetzt."
 msgstr "Ім’я не перекладається."
+
+#. FB-33 стопка 18 (M6-0, план §9.5) 2026-11-29
+msgid "Eigene Struktur"
+msgstr "Власна структура"
+
+#, python-format
+msgid "Änderungen an der gemeinsamen Struktur „%(name)s“ gelten hier nicht."
+msgstr "Зміни спільної структури «%(name)s» тут не діють."
+
+msgid "Zur gemeinsamen Struktur zurück"
+msgstr "Повернутися до спільної структури"
+
+msgid "Zur gemeinsamen Struktur zurück?"
+msgstr "Повернутися до спільної структури?"
+
+#, python-format
+msgid "Gemeinsame Struktur „%(name)s“"
+msgstr "Спільна структура «%(name)s»"
+
+#, python-format
+msgid "gilt für %(objects)s."
+msgstr "діє для: %(objects)s."
+
+msgid "Änderungen dort gelten auch hier."
+msgstr "Зміни там діють і тут."
+
+msgid "Diese Seite hat jetzt eine eigene Struktur. Mit „Speichern“ wird es wirksam."
+msgstr "Ця сторінка тепер має власну структуру. Набуде чинності після «Зберегти»."
+
+msgid "Reihenfolge fest"
+msgstr "Порядок закріплено"
+
+msgid "Block „Banner“: Banner dieser Seite stehen danach dort, wo die gemeinsame Struktur sie zeigt."
+msgstr "Блок «Banner»: банери цієї сторінки потім будуть там, де їх показує спільна структура."
+
+msgid "Sobald Sie hier etwas ändern, bekommt diese Seite eine eigene Struktur."
+msgstr "Щойно ви щось зміните тут, ця сторінка отримає власну структуру."
+
+msgid "Gemeinsame Struktur bearbeiten"
+msgstr "Змінити спільну структуру"
+
+msgid "Kopf und Fuß der Website sind hier nicht änderbar."
+msgstr "Шапку й підвал сайту тут змінити не можна."
+
+#, python-format
+msgid "„%(title)s“ zeigt danach wieder die gemeinsame Struktur „%(name)s“."
+msgstr "Після цього «%(title)s» знову показуватиме спільну структуру «%(name)s»."
+
+msgid "Dabei geht verloren:"
+msgstr "При цьому буде втрачено:"
+
+#, python-format
+msgid "eigene Einstellungen: %(list)s"
+msgstr "власні налаштування: %(list)s"
+
+#, python-format
+msgid "„%(name)s“ ausgeblendet"
+msgstr "«%(name)s» приховано"
+
+#, python-format
+msgid "„%(name)s“ als %(view)s"
+msgstr "«%(name)s» у вигляді «%(view)s»"
+
+msgid "Wirksam erst mit „Speichern“. Bis dahin können Sie mit „Verwerfen“ alles zurückholen."
+msgstr "Набуде чинності лише після «Зберегти». До того все можна повернути кнопкою «Скасувати»."
+
+msgid "Eigene Struktur verwerfen"
+msgstr "Відмовитися від власної структури"
+
+msgid "Gemeinsame Struktur übernommen. Mit „Speichern“ wird es wirksam."
+msgstr "Спільну структуру взято. Набуде чинності після «Зберегти»."
+
+msgid "Seite im Shop"
+msgstr "Сторінка в магазині"
+
+msgid "Im Seitenaufbau ansehen"
+msgstr "Переглянути в «Seitenaufbau»"
+
+#, python-format
+msgid "%(objects)s mit eigener Struktur"
+msgstr "%(objects)s з власною структурою"
+
+msgid "eigene Struktur"
+msgstr "власна структура"
+
+#, python-format
+msgid "%(name)s (für alle %(objects)s)"
+msgstr "%(name)s (для всіх: %(objects)s)"
+
+msgid "Dabei geht nichts verloren."
+msgstr "При цьому нічого не буде втрачено."
+
+msgid "Diese Seite wurde nicht automatisch übernommen. Bitte prüfen Sie die Vorschau, bevor Sie speichern."
+msgstr "Цю сторінку не було перенесено автоматично. Перевірте попередній перегляд перед збереженням."
+
+msgid "Wie alle Produktseiten"
+msgstr "Як усі сторінки товарів"
+
+msgid "Für alle Produkte"
+msgstr "Для всіх товарів"
+
+msgid "Anderes Produkt öffnen"
+msgstr "Відкрити інший товар"
+
+msgid "Wie alle Leistungsseiten"
+msgstr "Як усі сторінки послуг"
+
+msgid "Für alle Leistungen"
+msgstr "Для всіх послуг"
+
+msgid "Andere Leistung öffnen"
+msgstr "Відкрити іншу послугу"
+
+msgid "Wie alle Zimmerseiten"
+msgstr "Як усі сторінки номерів"
+
+msgid "Für alle Zimmer"
+msgstr "Для всіх номерів"
+
+msgid "Anderes Zimmer öffnen"
+msgstr "Відкрити інший номер"
+
+msgid "Wie alle Veranstaltungsseiten"
+msgstr "Як усі сторінки подій"
+
+msgid "Für alle Veranstaltungen"
+msgstr "Для всіх подій"
+
+msgid "Andere Veranstaltung öffnen"
+msgstr "Відкрити іншу подію"
+
+msgid "Wie alle Tourseiten"
+msgstr "Як усі сторінки турів"
+
+msgid "Für alle Touren"
+msgstr "Для всіх турів"
+
+msgid "Andere Tour öffnen"
+msgstr "Відкрити інший тур"
+
+msgid "Wie alle Aktionsseiten"
+msgstr "Як усі сторінки акцій"
+
+msgid "Für alle Aktionen"
+msgstr "Для всіх акцій"
+
+msgid "Andere Aktion öffnen"
+msgstr "Відкрити іншу акцію"
+
+msgid "Wie alle Kategorieseiten"
+msgstr "Як усі сторінки категорій"
+
+msgid "Für alle Kategorien"
+msgstr "Для всіх категорій"
+
+msgid "Andere Kategorie öffnen"
+msgstr "Відкрити іншу категорію"
+
+msgid "Wie alle Aktionsgruppen"
+msgstr "Як усі групи акцій"
+
+msgid "Für alle Aktionsgruppen"
+msgstr "Для всіх груп акцій"
+
+msgid "Andere Aktionsgruppe öffnen"
+msgstr "Відкрити іншу групу акцій"
+
+msgid "Für alle Veranstaltungen und Touren"
+msgstr "Для всіх подій і турів"
+
+msgid "Veranstaltungen und Touren"
+msgstr "подій і турів"
+
+#, python-format
+msgid "%(n)s Block nur für diese Seite: %(names)s – mit Texten und Übersetzungen"
+msgid_plural "%(n)s Blöcke nur für diese Seite: %(names)s – mit Texten und Übersetzungen"
+msgstr[0] "%(n)s блок лише для цієї сторінки: %(names)s — з текстами й перекладами"
+msgstr[1] "%(n)s блоки лише для цієї сторінки: %(names)s — з текстами й перекладами"
+msgstr[2] "%(n)s блоків лише для цієї сторінки: %(names)s — з текстами й перекладами"
+msgstr[3] "%(n)s блоки лише для цієї сторінки: %(names)s — з текстами й перекладами"
+
+#, python-format
+msgid "%(n)s Block nur für diese Seite"
+msgid_plural "%(n)s Blöcke nur für diese Seite"
+msgstr[0] "%(n)s блок лише для цієї сторінки"
+msgstr[1] "%(n)s блоки лише для цієї сторінки"
+msgstr[2] "%(n)s блоків лише для цієї сторінки"
+msgstr[3] "%(n)s блоки лише для цієї сторінки"
+
+#, python-format
+msgid "Änderungen hier gelten dort nicht."
+msgid_plural "Änderungen hier gelten für diese %(n)s nicht."
+msgstr[0] "Зміни тут там не діють."
+msgstr[1] "Зміни тут для цих %(n)s не діють."
+msgstr[2] "Зміни тут для цих %(n)s не діють."
+msgstr[3] "Зміни тут для цих %(n)s не діють."
+
+#, python-format
+msgid "%(n)s geänderter Block: %(names)s – mit Texten und Übersetzungen"
+msgid_plural "%(n)s geänderte Blöcke: %(names)s – mit Texten und Übersetzungen"
+msgstr[0] "%(n)s змінений блок: %(names)s — з текстами й перекладами"
+msgstr[1] "%(n)s змінені блоки: %(names)s — з текстами й перекладами"
+msgstr[2] "%(n)s змінених блоків: %(names)s — з текстами й перекладами"
+msgstr[3] "%(n)s змінені блоки: %(names)s — з текстами й перекладами"
+
+#, python-format
+msgid "Gilt für %(n)s von %(m)s Produkt."
+msgid_plural "Gilt für %(n)s von %(m)s Produkten."
+msgstr[0] "Діє для %(n)s з %(m)s товару."
+msgstr[1] "Діє для %(n)s з %(m)s товарів."
+msgstr[2] "Діє для %(n)s з %(m)s товарів."
+msgstr[3] "Діє для %(n)s з %(m)s товарів."
+
+#, python-format
+msgid "%(n)s Leistung"
+msgid_plural "%(n)s Leistungen"
+msgstr[0] "%(n)s послуга"
+msgstr[1] "%(n)s послуги"
+msgstr[2] "%(n)s послуг"
+msgstr[3] "%(n)s послуги"
+
+#, python-format
+msgid "Gilt für %(n)s von %(m)s Leistung."
+msgid_plural "Gilt für %(n)s von %(m)s Leistungen."
+msgstr[0] "Діє для %(n)s з %(m)s послуги."
+msgstr[1] "Діє для %(n)s з %(m)s послуг."
+msgstr[2] "Діє для %(n)s з %(m)s послуг."
+msgstr[3] "Діє для %(n)s з %(m)s послуг."
+
+#, python-format
+msgid "%(n)s Zimmer"
+msgid_plural "%(n)s Zimmer"
+msgstr[0] "%(n)s номер"
+msgstr[1] "%(n)s номери"
+msgstr[2] "%(n)s номерів"
+msgstr[3] "%(n)s номери"
+
+#, python-format
+msgid "Gilt für %(n)s von %(m)s Zimmer."
+msgid_plural "Gilt für %(n)s von %(m)s Zimmern."
+msgstr[0] "Діє для %(n)s з %(m)s номера."
+msgstr[1] "Діє для %(n)s з %(m)s номерів."
+msgstr[2] "Діє для %(n)s з %(m)s номерів."
+msgstr[3] "Діє для %(n)s з %(m)s номерів."
+
+#, python-format
+msgid "Gilt für %(n)s von %(m)s Veranstaltung."
+msgid_plural "Gilt für %(n)s von %(m)s Veranstaltungen."
+msgstr[0] "Діє для %(n)s з %(m)s події."
+msgstr[1] "Діє для %(n)s з %(m)s подій."
+msgstr[2] "Діє для %(n)s з %(m)s подій."
+msgstr[3] "Діє для %(n)s з %(m)s подій."
+
+#, python-format
+msgid "%(n)s Tour"
+msgid_plural "%(n)s Touren"
+msgstr[0] "%(n)s тур"
+msgstr[1] "%(n)s тури"
+msgstr[2] "%(n)s турів"
+msgstr[3] "%(n)s тури"
+
+#, python-format
+msgid "Gilt für %(n)s von %(m)s Tour."
+msgid_plural "Gilt für %(n)s von %(m)s Touren."
+msgstr[0] "Діє для %(n)s з %(m)s туру."
+msgstr[1] "Діє для %(n)s з %(m)s турів."
+msgstr[2] "Діє для %(n)s з %(m)s турів."
+msgstr[3] "Діє для %(n)s з %(m)s турів."
+
+#, python-format
+msgid "Gilt für %(n)s von %(m)s Aktion."
+msgid_plural "Gilt für %(n)s von %(m)s Aktionen."
+msgstr[0] "Діє для %(n)s з %(m)s акції."
+msgstr[1] "Діє для %(n)s з %(m)s акцій."
+msgstr[2] "Діє для %(n)s з %(m)s акцій."
+msgstr[3] "Діє для %(n)s з %(m)s акцій."
+
+#, python-format
+msgid "%(n)s Kategorie"
+msgid_plural "%(n)s Kategorien"
+msgstr[0] "%(n)s категорія"
+msgstr[1] "%(n)s категорії"
+msgstr[2] "%(n)s категорій"
+msgstr[3] "%(n)s категорії"
+
+#, python-format
+msgid "Gilt für %(n)s von %(m)s Kategorie."
+msgid_plural "Gilt für %(n)s von %(m)s Kategorien."
+msgstr[0] "Діє для %(n)s з %(m)s категорії."
+msgstr[1] "Діє для %(n)s з %(m)s категорій."
+msgstr[2] "Діє для %(n)s з %(m)s категорій."
+msgstr[3] "Діє для %(n)s з %(m)s категорій."
+
+#, python-format
+msgid "%(n)s Aktionsgruppe"
+msgid_plural "%(n)s Aktionsgruppen"
+msgstr[0] "%(n)s група акцій"
+msgstr[1] "%(n)s групи акцій"
+msgstr[2] "%(n)s груп акцій"
+msgstr[3] "%(n)s групи акцій"
+
+#, python-format
+msgid "Gilt für %(n)s von %(m)s Aktionsgruppe."
+msgid_plural "Gilt für %(n)s von %(m)s Aktionsgruppen."
+msgstr[0] "Діє для %(n)s з %(m)s групи акцій."
+msgstr[1] "Діє для %(n)s з %(m)s груп акцій."
+msgstr[2] "Діє для %(n)s з %(m)s груп акцій."
+msgstr[3] "Діє для %(n)s з %(m)s груп акцій."
+
+#, python-format
+msgid "%(n)s Veranstaltungen und Touren"
+msgid_plural "%(n)s Veranstaltungen und Touren"
+msgstr[0] "%(n)s подія й тур"
+msgstr[1] "%(n)s події й тури"
+msgstr[2] "%(n)s подій і турів"
+msgstr[3] "%(n)s події й тури"
+
+#, python-format
+msgid "Gilt für %(n)s von %(m)s Veranstaltungen und Touren."
+msgid_plural "Gilt für %(n)s von %(m)s Veranstaltungen und Touren."
+msgstr[0] "Діє для %(n)s з %(m)s подій і турів."
+msgstr[1] "Діє для %(n)s з %(m)s подій і турів."
+msgstr[2] "Діє для %(n)s з %(m)s подій і турів."
+msgstr[3] "Діє для %(n)s з %(m)s подій і турів."
