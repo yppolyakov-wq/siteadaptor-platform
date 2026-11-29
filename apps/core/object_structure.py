@@ -1022,7 +1022,7 @@ def page_setting_codes(kind: str) -> tuple[str, ...]:
     return tuple(out)
 
 
-def setting_codes(kind: str) -> tuple[str, ...]:
+def stored_setting_codes(kind: str) -> tuple[str, ...]:
     """Коды, которые копия хранит в `settings`: без шаблона страницы (`sections.layout`) и
     без кодов шаблонов (строки осей в `rows`)."""
     skip = {_layout_code(kind)} | _TEMPLATE_CODES
@@ -1040,7 +1040,7 @@ def config_key(code: str) -> str:
 
 
 def _shared_settings(norm: dict, kind: str) -> dict:
-    return {c: _copy.deepcopy(norm.get(config_key(c))) for c in setting_codes(kind)}
+    return {c: _copy.deepcopy(norm.get(config_key(c))) for c in stored_setting_codes(kind)}
 
 
 def _overlay_by_id(norm: dict, host: str, rows: list) -> dict:
@@ -1227,7 +1227,7 @@ def _check_settings(kind: str, raw, tenant, *, strict: bool) -> dict:
     from apps.core import page_settings, studio_pages
     from apps.tenants import siteconfig
 
-    codes = setting_codes(kind)
+    codes = stored_setting_codes(kind)
     if not isinstance(raw, dict) or set(raw) != set(codes):
         raise _error("settings")
     out = {}
