@@ -18,6 +18,7 @@
 from __future__ import annotations
 
 import logging
+from typing import NamedTuple
 from urllib.parse import urlencode
 
 from django.urls import reverse
@@ -1427,15 +1428,29 @@ def _stray_scope(value) -> bool:
     return any("scope" in item["data"] for item in _list_rows(rows))
 
 
-def apply_type_scope_copies(cfg: dict):
+class ScopeCopies(NamedTuple):
+    """Итог `apply_type_scope_copies`: записано, пропущено (битая копия), отложено потолком
+    (`remaining` — следующему Save) и `refused` — код отказа проверки ("" — отказа нет;
+    при отказе ни одна копия не записана, `cfg` не менялся)."""
+
+    done: int
+    skipped: int
+    remaining: list
+    refused: str = ""
+
+
+def apply_type_scope_copies(cfg: dict) -> ScopeCopies | None:
     """FB-33 M6b2 (§5.2a, §6.2 Б): страховка `apply_type_scope` для своих структур страниц
     (`object_structure.walk`) — служебный `scope` из старых данных снимается, охват «Den
     ganzen Typ» отдаёт вид типу в `cfg["promo_groups"]` (мутирует `cfg`, как
     `apply_type_scope`). Копии пишет только `object_structure.patch_system(caller="type_scope")`
-    — только сужение, не больше `PATCH_WEB_MAX` копий за вызов (остаток дочищает следующий
-    Save; мёртвый `scope` в копии безвредно игнорируется витриной). Только для записи
-    (Save Студии), не для превью: зовущий уже пишет конфиг. → `Patched` | None (чистить
-    нечего). Отказ проверки копии — в журнал, `cfg` не меняется."""
+    — только сужение, не больше `PATCH_WEB_MAX` копий за вызов.
+
+    Звать на Save Студии В ОДНОЙ ТРАНЗАКЦИИ с записью конфига (копии и `promo_groups`
+    пишутся вместе), не из превью и не из автосейва: функция пишет в базу. `remaining` —
+    следующему Save (мёртвый `scope` в копии витрина безвредно игнорирует).
+    → `ScopeCopies` | None (чистить нечего). Отказ проверки копии — `refused` с кодом и
+    запись в журнал, `cfg` не меняется."""
     from apps.core import object_structure
     from apps.core.aufbau_draft import DraftConflict
     from apps.core.site_schema import SchemaError
@@ -1456,13 +1471,13 @@ def apply_type_scope_copies(cfg: dict):
     try:
         done = object_structure.patch_system(refs, transform, caller="type_scope")
     except (SchemaError, DraftConflict) as exc:
-        logger.warning("apply_type_scope_copies: refused (%s), %d copies left", exc, len(refs))
-        return None
+        logger.error("apply_type_scope_copies: refused (%s), %d copies left", exc, len(refs))
+        return ScopeCopies(0, 0, refs, str(exc) or type(exc).__name__)
     if done.skipped:
         logger.warning("apply_type_scope_copies: %d broken copies skipped", done.skipped)
     if work["types"] is not None:
         cfg["promo_groups"] = work["types"]
-    return done
+    return ScopeCopies(done.done, done.skipped, list(done.remaining))
 
 
 def editor_options(

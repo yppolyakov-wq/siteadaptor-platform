@@ -104,7 +104,7 @@ class Command(BaseCommand):
         if options["residue"]:
             self._residue(tenants)
             return
-        done = skipped = busy = nothing = 0
+        done = skipped = busy = nothing = broken = 0
         failed = []
         for tenant in tenants.only("pk", "schema_name"):
             try:
@@ -122,13 +122,21 @@ class Command(BaseCommand):
                             "откат не выполнен"
                         )
                     continue
-                found, got = patch_copies(tenant, dry_run=options["dry_run"])
+                # ревью SF-MEDIUM: сбой копий не отменяет основной перенос плиток
+                try:
+                    found, got = patch_copies(tenant, dry_run=options["dry_run"])
+                except Exception as exc:  # noqa: BLE001 — основной перенос идёт дальше
+                    logger.exception("detach_quick_links: %s copies failed", tenant.schema_name)
+                    failed.append(f"{tenant.schema_name} (копии: {type(exc).__name__})")
+                    self.stderr.write(f"{tenant.schema_name}: ОШИБКА копий {type(exc).__name__}")
+                    found, got = 0, None
                 if found:
                     self.stdout.write(
                         f"{tenant.schema_name}: своих структур с hero_widget {found}"
                         + (f", снято {got.done}, пропущено {got.skipped}" if got else "")
                     )
                     if got and got.skipped:
+                        broken += got.skipped
                         logger.warning(
                             "detach_quick_links: %s — %d copies skipped (broken)",
                             tenant.schema_name,
@@ -162,6 +170,9 @@ class Command(BaseCommand):
         )
         if failed:
             raise CommandError(f"не обработаны сайты: {', '.join(failed)}")
+        if broken:
+            # ревью SF-HIGH: битая копия осталась со старым ключом — код ≠ 0 (WARN шага деплоя)
+            raise CommandError(f"битых копий: {broken} — чинить вручную")
         if skipped and not options["undo"]:
             # пропущенный сайт остался со старым ключом, а витрина его не читает (M2c-4) —
             # плиток там нет; код ≠ 0, чтобы шаг деплоя показал WARN
@@ -169,12 +180,14 @@ class Command(BaseCommand):
         self.stdout.write(self.style.SUCCESS("Готово"))
 
     def _residue(self, tenants):
-        """Сколько сайтов ещё со старым ключом. Остаток или сбой чтения → код ≠ 0 (шаг
-        деплоя печатает WARN): витрина ключ не читает, плиток у таких сайтов нет."""
+        """Сколько сайтов ещё со старым ключом — в настройках или в своих структурах страниц
+        (копиях; та же проверка «устарело», что у переноса). Остаток или сбой чтения → код ≠ 0
+        (шаг деплоя печатает WARN): витрина ключ не читает, плиток у таких сайтов нет."""
         left, broken = [], []
-        for tenant in tenants.only("schema_name", "site_config"):
+        for tenant in tenants.only("pk", "schema_name", "site_config"):
             try:
-                if qlm.residue(tenant):
+                found, _got = patch_copies(tenant, dry_run=True)
+                if qlm.residue(tenant) or found:
                     left.append(tenant.schema_name)
             except Exception:  # noqa: BLE001 — один сайт не роняет проверку остальных
                 logger.exception("detach_quick_links --residue: %s failed", tenant.schema_name)

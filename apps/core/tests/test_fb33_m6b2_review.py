@@ -71,7 +71,6 @@ def _roll():
 # DR-M4 / SF-M3 — наследник акции одной транзакцией ────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason="M6b2 ревью DR-M4: наследник не в atomic")
 def test_m6r_heir_spawn_atomic_and_loop_goes_on(site, monkeypatch, caplog):
     """Сбой копии структуры наследнику (неожиданное исключение) откатывает наследника и
     не гасит повтор родителя; остальные акции обрабатываются; следующий тик — ровно один
@@ -106,7 +105,6 @@ def test_m6r_heir_spawn_atomic_and_loop_goes_on(site, monkeypatch, caplog):
 # SF-M4 — отказ копии наследнику — error ──────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason="M6b2 ревью SF-M4: отказ копии — warning")
 def test_m6r_heir_copy_refusal_logged_as_error(site, monkeypatch, caplog):
     parent = _ended()
     _own(site, "promo", parent, [text_block("p1", "Eigen")])
@@ -125,7 +123,6 @@ def test_m6r_heir_copy_refusal_logged_as_error(site, monkeypatch, caplog):
 # DR-M5 — наследующий родитель: тот же путь клона, что у серии ───────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason="M6b2 ревью DR-M5: INHERIT-родитель мимо clone")
 def test_m6r_inherit_parent_heir_goes_through_clone(site, monkeypatch):
     from apps.promotions.models import Promotion
 
@@ -149,7 +146,6 @@ def test_m6r_inherit_parent_heir_goes_through_clone(site, monkeypatch):
 # DR-M6 / SF-L10 — серия: значение клона один раз, конфиг свежим чтением ─────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason="M6b2 ревью DR-M6: candidate на каждый клон")
 def test_m6r_series_candidate_once_and_fresh_config(site, monkeypatch):
     from apps.events.services import create_series
     from apps.tenants.models import Tenant
@@ -179,7 +175,6 @@ def test_m6r_series_candidate_once_and_fresh_config(site, monkeypatch):
 # DR-M3 — корзина: объекты с `v` остатком не считаются ───────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason="M6b2 ревью DR-M3: корзина без фильтра {}")
 def test_m6r_residue_trash_skips_marked(site):
     from apps.catalog.models import Category
     from apps.core import page_axes_residue
@@ -200,7 +195,6 @@ def test_m6r_residue_trash_skips_marked(site):
 # DR-M7 / SF-L9 — хост, источник `--undo` переноса, не снимается ────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason="M6b2 ревью DR-M7: снимает хост при src=migrate")
 def test_m6r_slug_change_keeps_host_of_migrated(site, caplog):
     from apps.catalog.forms import move_category_blocks
     from apps.catalog.models import Category
@@ -226,7 +220,6 @@ def test_m6r_slug_change_keeps_host_of_migrated(site, caplog):
 # SF-M6 / DR-L9 — отказ `apply_type_scope_copies` различим ──────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason="M6b2 ревью SF-M6: отказ — None")
 def test_m6r_type_scope_copies_refusal_distinct(site, monkeypatch):
     from apps.core import list_blocks
 
@@ -255,7 +248,6 @@ def _patched(done, skipped):
     return os_.Patched(done, skipped, [])
 
 
-@pytest.mark.xfail(strict=True, reason="M6b2 ревью SF-HIGH: битые копии — код 0")
 def test_m6r_drop_stray_broken_copies_fail(site, monkeypatch):
     from apps.core.management.commands import drop_stray_site_search as cmd
 
@@ -264,7 +256,6 @@ def test_m6r_drop_stray_broken_copies_fail(site, monkeypatch):
         call_command("drop_stray_site_search", schema=site.schema_name)
 
 
-@pytest.mark.xfail(strict=True, reason="M6b2 ревью SF-HIGH: битые копии — код 0")
 def test_m6r_detach_broken_copies_fail(site, monkeypatch):
     from apps.core import quick_links_migration as qlm
     from apps.core.management.commands import detach_quick_links as cmd
@@ -275,7 +266,6 @@ def test_m6r_detach_broken_copies_fail(site, monkeypatch):
         call_command("detach_quick_links", schema=site.schema_name)
 
 
-@pytest.mark.xfail(strict=True, reason="M6b2 ревью SF-HIGH: --residue не видит копии")
 def test_m6r_detach_residue_sees_copies(site):
     cat = category(slug="c")
     own = _own(site, "category", cat, [text_block("c-c", "Eigen")])
@@ -295,7 +285,6 @@ def qlm_result(qlm):
     return SimpleNamespace(action="none", changed=False)
 
 
-@pytest.mark.xfail(strict=True, reason="M6b2 ревью SF-MEDIUM: сбой копий отменяет перенос")
 def test_m6r_detach_copies_failure_keeps_main_move(site, monkeypatch, capsys):
     from apps.core import quick_links_migration as qlm
     from apps.core.management.commands import detach_quick_links as cmd
@@ -319,7 +308,6 @@ def test_m6r_detach_copies_failure_keeps_main_move(site, monkeypatch, capsys):
 # SF-L8 — `--undo` чистки «Suche» копии не откатывает ──────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason="M6b2 ревью SF-L8: --undo молчит о копиях")
 def test_m6r_drop_stray_undo_warns_about_copies(site, capsys):
     from apps.core.management.commands import drop_stray_site_search as cmd
 

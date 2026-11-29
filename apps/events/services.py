@@ -518,12 +518,16 @@ def create_series(source, *, interval, count):
 
     FB-33 M6b2 (решение 21): своя структура страницы — копией исходного без маркеров
     переноса (`object_structure.prepare_clone`); исходный `{}` со старыми отличиями даёт
-    клону кандидата, хоста клону не создаётся."""
+    клону кандидата, хоста клону не создаётся. Значение считается один раз на серию (каждому
+    клону — своя копия), конфиг — свежим чтением сайта, как и само событие."""
+    import copy
     import uuid
+    from types import SimpleNamespace
 
     from django.db import connection
 
     from apps.core import object_structure
+    from apps.tenants.models import Tenant
 
     if interval not in SERIES_INTERVALS:
         interval = "weekly"
@@ -535,10 +539,17 @@ def create_series(source, *, interval, count):
             source.series_id = series_id
             source.save(update_fields=["series_id", "updated_at"])
         fresh = Event.objects.get(pk=source.pk)
-        config = getattr(getattr(connection, "tenant", None), "site_config", None) or {}
+        tenant_pk = getattr(getattr(connection, "tenant", None), "pk", None)
+        config = (
+            Tenant.objects.filter(pk=tenant_pk).values_list("site_config", flat=True).first()
+            if tenant_pk
+            else None
+        ) or {}
+        proto = SimpleNamespace(structure=None)
+        object_structure.prepare_clone(config, "event", fresh, proto)
         for i in range(1, count + 1):
             clone = Event.objects.get(pk=source.pk)
-            object_structure.prepare_clone(config, "event", fresh, clone)
+            clone.structure = copy.deepcopy(proto.structure)
             clone.pk = None
             clone._state.adding = True
             clone.series_id = series_id

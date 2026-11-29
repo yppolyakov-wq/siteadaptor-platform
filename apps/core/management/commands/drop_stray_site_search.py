@@ -35,6 +35,11 @@ TOUCHED = ("sections", "page_blocks", "i18n")
 ATTEMPTS = 3
 HOME = "home"  # хост `sections` для `banned_blocks`
 AUDIT_ACTION = "tenant.site_config_cleanup"
+#: FB-33 M6b2 (ревью SF-L8): снимок чистки — только ключи конфига
+UNDO_COPIES_WARNING = (
+    "ВНИМАНИЕ: --undo возвращает только настройки сайта; блоки «Suche», снятые в своих "
+    "структурах страниц (копиях), не возвращаются."
+)
 
 
 @dataclass
@@ -273,7 +278,12 @@ class Command(BaseCommand):
     def add_arguments(self, parser):
         parser.add_argument("--schema", default="", help="один сайт (иначе все)")
         parser.add_argument("--dry-run", action="store_true", help="только отчёт, без записи")
-        parser.add_argument("--undo", action="store_true", help="откат последней чистки")
+        parser.add_argument(
+            "--undo",
+            action="store_true",
+            help="откат последней чистки настроек сайта; снятия в своих структурах страниц "
+            "(копиях) не откатываются",
+        )
 
     def handle(self, *args, **options):
         from apps.core import config_migration as cm
@@ -288,6 +298,7 @@ class Command(BaseCommand):
             if not tenants.exists():
                 raise CommandError(f"нет такого сайта: {options['schema']}")
         if options["undo"]:
+            self.stderr.write(UNDO_COPIES_WARNING)
             self._undo(tenants, cm)
             return
         dry = options["dry_run"]
@@ -332,6 +343,9 @@ class Command(BaseCommand):
         )
         if failed:
             raise CommandError(f"не обработаны сайты: {', '.join(failed)}")
+        if n["copies_skipped"]:
+            # ревью SF-HIGH: битая копия осталась с блоком «Suche» — код ≠ 0 (WARN шага деплоя)
+            raise CommandError(f"битых копий: {n['copies_skipped']} — чинить вручную")
         if n["busy"]:
             raise CommandError(f"занято сайтов: {n['busy']} — повторите команду")
         if n["cache"]:

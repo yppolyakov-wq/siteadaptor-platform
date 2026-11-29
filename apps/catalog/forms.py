@@ -200,8 +200,13 @@ def move_category_blocks(old_slug: str, new_slug: str | None) -> bool:
 
 def _drop_dead_category_host(old_slug: str, new_slug: str) -> bool:
     """Смена слага категории с `v`: SEO страницы едет за адресом (как у `move_page_blocks`),
-    мёртвый хост `catalog:<старый>` и его переводы снимаются. Одна запись под блокировкой."""
+    мёртвый хост `catalog:<старый>` и его переводы снимаются. Одна запись под блокировкой.
+
+    Ревью DR-M7: пока у категории `src == "migrate"`, старый хост — источник
+    `migrate_object_structures --undo`: его не снимаем (за слагом он не едет и не читается —
+    объект с `v` старое хранилище не видит)."""
     import copy
+    import logging
 
     from django.db import connection, transaction
 
@@ -214,26 +219,31 @@ def _drop_dead_category_host(old_slug: str, new_slug: str) -> bool:
         return False
     src = f"{siteconfig.CATEGORY_HOST_PREFIX}{old_slug}"
     dst = f"{siteconfig.CATEGORY_HOST_PREFIX}{new_slug}"
+    structure = Category.objects.filter(slug=new_slug).values_list("structure", flat=True).first()
+    keep = isinstance(structure, dict) and structure.get("src") == "migrate"
+    dropped = 0
     with transaction.atomic():
         fresh = Tenant.objects.select_for_update().filter(pk=tenant.pk).first()
         if fresh is None:
             return False
         config = copy.deepcopy(fresh.site_config or {})
         changed = content_pages._move_seo(config, src, dst)
-        blocks = config.get("page_blocks")
-        if isinstance(blocks, dict) and src in blocks:
-            blocks.pop(src)
-            changed = True
-        for node in content_pages._i18n_nodes(config):
+        nodes = [] if keep else [config, *content_pages._i18n_nodes(config)]
+        for node in nodes:
             pb = node.get("page_blocks")
             if isinstance(pb, dict) and src in pb:
                 pb.pop(src)
-                changed = True
-        if not changed:
+                dropped += 1
+        if not (changed or dropped):
             return False
         fresh.site_config = config
         fresh.save(update_fields=["site_config"])
         tenant.site_config = config
+    logging.getLogger(__name__).info(
+        "move_category_blocks: dead category host dropped in %d node(s)%s",
+        dropped,
+        " (kept: migrate source)" if keep else "",
+    )
     return True
 
 
