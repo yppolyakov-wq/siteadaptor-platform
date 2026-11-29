@@ -147,7 +147,7 @@ def _detail_ctx(request, promo, form) -> dict:
     _cfg_raw = _promo_page_config(request) if getattr(request, "tenant", None) else {}
     # FB-33 M6b1a: эффективная страница акции (своя копия — её строки и разделы)
     own_page = detail_parts.object_page(request, _cfg_raw, "promo", promo)
-    _cfg_raw = detail_parts.page_config(_cfg_raw, own_page)
+    _cfg_raw = detail_parts.request_page_config(request, _cfg_raw, own_page)
     # DL-16.3 (AD3): «Weitere Aktionen» — та же группа, иначе другие активные.
     # FB-32 S6f: скрыт строкой «Seitenaufbau» — без запросов
     show_related = (_cfg_raw or {}).get("promo_show_related") is not False
@@ -2442,7 +2442,7 @@ def product_detail(request, pk=None, pslug=None, cslug=None):
     _raw, _prev = page_settings.preview_raw(request)
     # FB-33 M6b1a: эффективная страница товара (своя копия — её строки, разделы, настройки)
     own_page = detail_parts.object_page(request, _raw, "product", product)
-    _raw = detail_parts.page_config(_raw, own_page)
+    _raw = detail_parts.request_page_config(request, _raw, own_page)
     _cfg = siteconfig.normalize(_raw)
     # DL-14: атрибуты «полных рядов» ставит шаблон (spread + авто-колонки по числу).
     # FB-33 M6 §6.3: «Ähnliche Produkte» — настройка копии (`product_related`)

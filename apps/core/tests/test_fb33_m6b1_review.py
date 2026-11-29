@@ -13,8 +13,6 @@ from types import MappingProxyType
 
 import pytest
 from django.contrib.auth.models import AnonymousUser
-from django.db import connection
-from django.test.utils import CaptureQueriesContext
 from django.utils import translation
 
 from apps.core import object_structure as os_
@@ -54,7 +52,6 @@ def site():
 # ───────── 1: код шаблона акции — только у не тронутой (Р3-A11) ─────────
 
 
-@pytest.mark.xfail(strict=True, reason="ревью M6b1a п.1: старый `page_style` у акции с `v`")
 @pytest.mark.parametrize("structure", [{"v": 1}, {"v": 1, "inherit": True}])
 def test_m6_promo_with_v_ignores_old_page_style(site, structure):
     from apps.core.page_axes_migration import legacy_view
@@ -81,9 +78,7 @@ def _draft_req(site, obj, user):
     copy_ = os_.candidate(site.site_config, os_.ref("product", obj), obj)
     copy_["rows"].append(text_block("pb-draft", "Entwurf"))
     session = {detail_parts.OWN_DRAFT_KEY: {code: {"sv": 1, "copy": copy_, "reset": False}}}
-    request = _req("/x/", site, get={"preview": "1", "aufbau": code}, session=session)
-    request.user = user
-    return request
+    return _req("/x/", site, get={"preview": "1", "aufbau": code}, session=session, user=user)
 
 
 def _draft_shown(site, obj, user) -> bool:
@@ -99,7 +94,6 @@ def test_m6_preview_draft_anonymous_not_applied(site):
     assert not _draft_shown(site, obj, AnonymousUser())
 
 
-@pytest.mark.xfail(strict=True, reason="ревью M6b1a п.2: превью черновика без права вида")
 def test_m6_preview_draft_needs_object_view_right(site, monkeypatch):
     from apps.core import page_settings
 
@@ -126,7 +120,6 @@ def _five(value):
         value["rows"].append(text_block(f"pb-own{n}", f"Nur hier {n}"))
 
 
-@pytest.mark.xfail(strict=True, reason="ревью M6b1a п.3: `page_config` на каждый вызов тега")
 @pytest.mark.parametrize("kind", KINDS6)
 def test_m6_page_config_once_per_request(site, monkeypatch, kind):
     from apps.core import detail_parts
@@ -148,7 +141,6 @@ def test_m6_page_config_once_per_request(site, monkeypatch, kind):
     assert len(calls) <= 1, len(calls)
 
 
-@pytest.mark.xfail(strict=True, reason="ревью M6b1a п.3: `page_flow` мимо памятки запроса")
 def test_m6_page_flow_uses_request_memo(site, monkeypatch):
     from django.template import Context
 
@@ -169,34 +161,9 @@ def test_m6_page_flow_uses_request_memo(site, monkeypatch):
     assert len(calls) <= 1, len(calls)
 
 
-@pytest.mark.parametrize("kind", ["product", "event"])
-def test_m6_detail_query_budget_five_blocks(site, monkeypatch, kind):
-    """Бюджет «+0» и на копии с ≥ 5 блоками (блоков столько же, сколько у общей)."""
-    rows = [text_block(f"pb-{n}", f"Gemeinsam {n}") for n in range(6)]
-    set_config(site, page_blocks={SHARED[kind]: rows})
-    obj = _make(kind)
-    counts = {}
-    for state in ("legacy", "own"):
-        if state == "legacy":
-            legacy(obj)
-        else:
-
-            def mutate(value):
-                value["rows"][-1]["data"]["title"] = "Nur hier"
-
-            _own(site, monkeypatch, kind, obj, mutate)
-        _render(kind, obj, site)
-        with CaptureQueriesContext(connection) as ctx:
-            html, _c = _render(kind, obj, site)
-        counts[state] = len(ctx.captured_queries)
-    assert "Nur hier" in html
-    assert counts["own"] == counts["legacy"], counts
-
-
 # ───────── 4: пустые слои переводов не пишутся ─────────
 
 
-@pytest.mark.xfail(strict=True, reason="ревью M6b1a п.4: пустой слой `{}` в `i18n`")
 def test_m6_page_config_writes_no_empty_i18n_layers(site, monkeypatch):
     from apps.core import detail_parts
 
@@ -213,7 +180,6 @@ def test_m6_page_config_writes_no_empty_i18n_layers(site, monkeypatch):
 # ───────── 5: аудит LMIV — состояние по правилу `state_of` ─────────
 
 
-@pytest.mark.xfail(strict=True, reason="ревью M6b1a п.5: свой фильтр копии вместо `_own_q`")
 def test_m6_lmiv_audit_filter_is_state_of_rule():
     text = (ROOT / "apps/catalog/management/commands/lmiv_info_audit.py").read_text("utf-8")
     assert 'has_key="rows"' not in text
@@ -238,7 +204,6 @@ def test_m6_lmiv_audit_copy_without_rows_is_inherit(site):
 # ───────── 6: `lang="de"` — и текст во вложенных списках ─────────
 
 
-@pytest.mark.xfail(strict=True, reason="ревью M6b1a п.6: вложенные списки не учтены")
 def test_m6_untranslated_nested_list_marked(site, monkeypatch):
     from apps.tenants.templatetags import siteui
 

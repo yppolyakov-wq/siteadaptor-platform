@@ -95,8 +95,10 @@ def _make(kind):
     return PromotionFactory()
 
 
-def _req(path, tenant, get=None, session=None):
+def _req(path, tenant, get=None, session=None, user=None):
     request = RequestFactory().get(path, get or {})
+    if user is not None:
+        request.user = user
     request.META["REMOTE_ADDR"] = "10.1.2.3"
     SessionMiddleware(lambda r: None).process_request(request)
     MessageMiddleware(lambda r: None).process_request(request)
@@ -174,8 +176,10 @@ KINDS6 = ["product", "service", "stay", "event", "tour", "promo"]
 @pytest.mark.parametrize("kind", KINDS6)
 def test_m6_detail_query_budget(site, monkeypatch, kind):
     """Своя копия рисуется без лишних запросов: «+0» против не тронутого и наследующего
-    (блоков столько же: каждый блок рисуется со своими контекст-процессорами)."""
-    rows = [text_block("pb-a", "Gemeinsam"), text_block("pb-b", "Zweiter")]
+    (блоков столько же: каждый блок рисуется со своими контекст-процессорами). Ревью M6b1a:
+    ≥ 5 блоков в копии — повторные вызовы тегов не добавляют запросов."""
+    rows = [text_block("pb-a", "Gemeinsam")]
+    rows += [text_block(f"pb-{n}", f"Block {n}") for n in range(5)]
     set_config(site, page_blocks={SHARED[kind]: rows})
 
     def mutate(value):
@@ -308,6 +312,7 @@ def test_m6_preview_draft_of_other_object_not_applied(site, monkeypatch):
     from apps.core import detail_parts, page_settings
 
     monkeypatch.setattr(page_settings, "_may_preview", lambda request: True)
+    user = full_rights(monkeypatch)  # право вида объекта (§8.5) — замок `test_fb33_m6b1_review`
     set_config(site, page_blocks={"product_detail": [text_block("pb-a", "Gemeinsam")]})
     a, b = _make("product"), _make("product")
     code_a = os_.code_of(os_.ref("product", a), a)
@@ -315,14 +320,14 @@ def test_m6_preview_draft_of_other_object_not_applied(site, monkeypatch):
     copy_a["rows"].append(text_block("pb-draft", "Entwurf A"))
     session = {detail_parts.OWN_DRAFT_KEY: {code_a: {"sv": 1, "copy": copy_a, "reset": False}}}
     get = {"preview": "1", "aufbau": code_a}
-    html, _c = _render("product", b, site, get=get, session=session)
+    html, _c = _render("product", b, site, get=get, session=session, user=user)
     assert "Entwurf A" not in html, "черновик A на странице B не применяется"
-    html, _c = _render("product", a, site, get=get, session=session)
+    html, _c = _render("product", a, site, get=get, session=session, user=user)
     assert "Entwurf A" in html
     html, _c = _render("product", a, site, session=session)
     assert "Entwurf A" not in html, "без превью — сохранённое"
     monkeypatch.setattr(page_settings, "_may_preview", lambda request: False)
-    html, _c = _render("product", a, site, get=get, session=session)
+    html, _c = _render("product", a, site, get=get, session=session, user=user)
     assert "Entwurf A" not in html, "без права на превью черновик не применяется"
 
 

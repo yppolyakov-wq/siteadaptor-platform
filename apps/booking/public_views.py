@@ -886,7 +886,7 @@ def _service_rich_context(request, service, tenant) -> dict:
 
     # FB-33 M6b1a: эффективная страница услуги (своя копия — её строки, разделы, шаблон)
     own_page = detail_parts.object_page(request, _raw, "service", service)
-    _raw = detail_parts.page_config(_raw, own_page)
+    _raw = detail_parts.request_page_config(request, _raw, own_page)
     # FB-29.4b: общие настройки + отличия этой услуги (свои показ/скрытие, шаблон).
     _hidden = object_structure.effective_hidden(_raw, "booking", service)
     # Фидбэк 2026-08-04: пикер «выбор специалиста» и секция «Team» — только когда

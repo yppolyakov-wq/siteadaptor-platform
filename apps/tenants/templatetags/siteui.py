@@ -340,7 +340,7 @@ def page_flow(context, host):
     if getattr(request, "tenant", None) is None:
         return empty
     try:
-        raw = detail_parts.page_config(page_settings.raw_config(request), _own_page(context))
+        raw = _own_raw(request, page_settings.raw_config(request), _own_page(context))
         return detail_parts.flow_ctx(raw, host)
     except Exception:  # noqa: BLE001 — сбой превью не роняет страницу формы (как page_blocks)
         logger.warning("page_flow failed for %s", host, exc_info=True)
@@ -460,21 +460,11 @@ def _own_page(context):
 
 
 def _own_raw(request, raw, own_page):
-    """`detail_parts.page_config` один раз на запрос (тег зовут на каждый кусок блоков): та же
-    пара (конфиг, страница) — тот же словарь, иначе кэш локализованного конфига промахивается."""
+    """Конфиг страницы объекта — одной памяткой запроса с вьюхой
+    (`detail_parts.request_page_config`)."""
     from apps.core import detail_parts
 
-    if own_page is None or own_page.state != "own":
-        return raw
-    memo = getattr(request, "_own_page_raw", None)
-    if memo and memo[0] is raw and memo[1] is own_page:
-        return memo[2]
-    out = detail_parts.page_config(raw, own_page)
-    try:
-        request._own_page_raw = (raw, own_page, out)
-    except AttributeError:
-        pass
-    return out
+    return detail_parts.request_page_config(request, raw, own_page)
 
 
 def _untranslated_ids(own_page, blocks) -> set:
@@ -491,13 +481,30 @@ def _untranslated_ids(own_page, blocks) -> set:
     out = set()
     for b in blocks:
         data = b.get("data") if isinstance(b.get("data"), dict) else {}
-        texts = any(
-            isinstance(v, str) and v.strip() and siteconfig._is_translatable_field(k)
-            for k, v in data.items()
-        )
-        if b.get("id") and texts and not (done.get(b["id"]) or {}).get("data"):
+        if b.get("id") and _has_text(data) and not (done.get(b["id"]) or {}).get("data"):
             out.add(b["id"])
     return out
+
+
+def _has_text(value, depth: int = 0) -> bool:
+    """Есть ли в данных блока переводимый текст — и во вложенных списках (вопросы FAQ,
+    пункты): то же правило поля, что у оверлея переводов (`siteconfig._split_node`)."""
+    if depth > _TEXT_DEPTH:
+        return False
+    if isinstance(value, str):
+        return bool(value.strip())
+    if isinstance(value, dict):
+        return any(
+            siteconfig._is_translatable_field(k) and _has_text(v, depth + 1)
+            for k, v in value.items()
+        )
+    if isinstance(value, list):
+        return any(_has_text(item, depth + 1) for item in value)
+    return False
+
+
+#: глубина обхода данных блока (`object_structure.MAX_DEPTH` — потолок формата копии)
+_TEXT_DEPTH = 8
 
 
 def _drop_empty_faq(blocks: list, page_key, site, context=None, raw=None) -> list:

@@ -353,7 +353,7 @@ def veranstaltung_detail(request, pk):
     _raw = page_settings.raw_config(request)
     # FB-33 M6b1a: эффективная страница события (своя копия — её строки, разделы, шаблон)
     own_page = detail_parts.object_page(request, _raw, "event", event)
-    _raw = detail_parts.page_config(_raw, own_page)
+    _raw = detail_parts.request_page_config(request, _raw, own_page)
     _hidden = object_structure.effective_hidden(_raw, "events", event)
 
     from apps.core import detail_sections
@@ -1080,7 +1080,7 @@ def tour_detail(request, slug):
     raw = page_settings.raw_config(request)
     # FB-33 M6b1a: эффективная страница тура (своя копия — её строки, разделы, шаблон)
     own_page = detail_parts.object_page(request, raw, "tour", tour)
-    raw = detail_parts.page_config(raw, own_page)
+    raw = detail_parts.request_page_config(request, raw, own_page)
     order = object_structure.effective_order(raw, "events", tour)
     labels = detail_sections.section_labels("events")
     return render(

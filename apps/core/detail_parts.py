@@ -792,8 +792,40 @@ def own_draft(request) -> dict | None:
 def object_page(request, config, kind: str, obj):
     """Эффективная страница объекта детальной вьюхи (§6.1): `object_structure.page` с
     черновиком превью этого объекта. Вьюха зовёт после всех проверок 404 и кладёт результат
-    в контекст (`own_page`) — привязки к запросу нет."""
-    return object_structure.page(config, kind, obj, draft=own_draft(request))
+    в контекст (`own_page`) — привязки к запросу нет. Черновик — только при праве видеть
+    объекты вида (§8.5, решение 11: `object_structure.may_view`), иначе сохранённое."""
+    draft = own_draft(request)
+    if draft is not None and not _may_view(request, kind):
+        draft = None
+    return object_structure.page(config, kind, obj, draft=draft)
+
+
+def _may_view(request, kind: str) -> bool:
+    user = getattr(request, "user", None)
+    if not getattr(user, "is_authenticated", True):
+        return False
+    try:
+        return object_structure.may_view(user, kind)
+    except Exception:  # noqa: BLE001 — fail closed (как `page_settings._may_preview`)
+        logger.warning("own draft: rights check failed for %s", kind, exc_info=True)
+        return False
+
+
+def request_page_config(request, config, own_page):
+    """`page_config` один раз на запрос: вьюха и теги блоков (их зовут на каждый кусок
+    страницы) с той же парой (конфиг, страница) получают тот же словарь — и кэш
+    локализованного конфига тега не промахивается."""
+    if own_page is None or own_page.state != object_structure.STATE_OWN:
+        return config
+    memo = getattr(request, "_own_page_raw", None)
+    if memo and memo[0] is config and memo[1] is own_page:
+        return memo[2]
+    out = page_config(config, own_page)
+    try:
+        request._own_page_raw = (config, own_page, out)
+    except AttributeError:
+        pass
+    return out
 
 
 def page_config(config, own_page):
@@ -853,7 +885,12 @@ def page_config(config, own_page):
             layer["page_blocks"] = pages
         else:
             layer.pop("page_blocks", None)
-        i18n[lang] = layer
+        if layer:
+            i18n[lang] = layer
+        else:
+            i18n.pop(lang, None)  # язык без переводов — без пустого слоя
     if i18n:
         out["i18n"] = i18n
+    else:
+        out.pop("i18n", None)
     return out

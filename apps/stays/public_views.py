@@ -419,7 +419,7 @@ def unterkunft_unit(request, pk):
 
     # FB-33 M6b1a: эффективная страница номера (своя копия — её строки, разделы, шаблон)
     own_page = detail_parts.object_page(request, _raw, "stay", unit)
-    _raw = detail_parts.page_config(_raw, own_page)
+    _raw = detail_parts.request_page_config(request, _raw, own_page)
     # FB-29 R5: общие настройки + отличия этого номера
     _hidden = object_structure.effective_hidden(_raw, "stays", unit)
     # UA4-2: data-driven секции ТЕЛА детали (description/amenities/reviews) — цикл в шаблоне

@@ -40,8 +40,10 @@ def products_hiding_info(config) -> int:
     from apps.core import object_structure
 
     count = 0
+    # предотбор — то же правило, что `state_of`: «не тронут» (`{}`) со старыми отличиями либо
+    # своя копия (`_own_q`: `rows` и версия формата); решает всё равно `state_of` ниже
     candidates = Product.objects.filter(
-        (Q(structure={}) & ~Q(page_override={})) | Q(structure__has_key="rows")
+        (Q(structure={}) & ~Q(page_override={})) | object_structure._own_q()
     ).only("pk", "page_override", "structure")
     for product in candidates:
         state = object_structure.state_of(product)
