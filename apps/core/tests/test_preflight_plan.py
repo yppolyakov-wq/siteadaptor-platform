@@ -9,8 +9,6 @@ CI 1116/1121/1122/1145. Теперь набор проверок выбирае�
 import importlib.util
 import pathlib
 
-import pytest
-
 ROOT = pathlib.Path(__file__).resolve().parents[3]
 
 
@@ -219,8 +217,10 @@ def test_slice_mode_runs_only_fast_checks_and_own_tests():
 
 
 def test_slice_mode_without_own_tests_says_so():
-    p = _mod().slice_plan(["apps/core/form_spec.py"])
-    assert "pytest" not in p.steps
+    mod = _mod()
+    p = mod.slice_plan(["apps/core/form_spec.py"])
+    # T-19.5: правка кода зовёт сканеры исходников, но это не «свои тесты» среза
+    assert set(p.pytest_targets) == set(mod.SOURCE_SCANNERS)
     assert any("своих тестов" in n for n in p.notes), "срез без тестов — это видно, а не «чисто»"
 
 
@@ -261,7 +261,8 @@ def test_slice_takes_tests_of_changed_files_from_the_code_map():
 
 
 def test_slice_without_the_code_map_keeps_the_old_set():
-    assert _mod().slice_plan(["apps/core/form_spec.py"]).pytest_targets == []
+    mod = _mod()
+    assert mod.slice_plan(["apps/core/form_spec.py"]).pytest_targets == sorted(mod.SOURCE_SCANNERS)
 
 
 def test_related_tests_follow_a_template_to_the_tests_of_code_that_names_it():
@@ -286,10 +287,7 @@ def test_related_tests_follow_a_template_to_the_tests_of_code_that_names_it():
 # M6a2; не взял `test_s15_m5e3_own_category.py`, который берёт помощников из изменённого
 # `test_fb33_e2_studio_links.py`, — красный CI верхушки; файлы > 40 тестов пропускал молча.
 
-_XF = dict(strict=True, reason="T-19.5: реализация следующим коммитом")
 
-
-@pytest.mark.xfail(**_XF)
 def test_slice_takes_source_scanners_on_any_app_code_change():
     mod = _mod()
     p = mod.slice_plan(["apps/core/object_structure.py"])
@@ -307,13 +305,11 @@ def test_slice_takes_source_scanners_on_any_app_code_change():
     assert mod.slice_plan(["docs/a.md"]).pytest_targets == [], "документы сканеры не зовут"
 
 
-@pytest.mark.xfail(**_XF)
 def test_slice_takes_test_modules_that_import_a_changed_test_module():
     p = _mod().slice_plan(["apps/core/tests/test_fb33_e2_studio_links.py"])
     assert "apps/core/tests/test_s15_m5e3_own_category.py" in p.pytest_targets
 
 
-@pytest.mark.xfail(**_XF)
 def test_slice_prints_what_it_did_not_run_and_takes_the_namesake_test():
     mod = _mod()
     big = {f"apps/tenants/tests/test_{n}.py" for n in range(50)}

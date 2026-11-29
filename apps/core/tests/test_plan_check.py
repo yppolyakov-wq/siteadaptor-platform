@@ -10,8 +10,6 @@
 import importlib.util
 import pathlib
 
-import pytest
-
 ROOT = pathlib.Path(__file__).resolve().parents[3]
 
 
@@ -189,8 +187,16 @@ def test_verify_compares_a_chained_slice_by_its_own_range():
     приписывала срезу файлы предшественников (52 ложных ✗). В колонке «Ветка» — диапазон
     `откуда..куда`: сверяется только он; простая ветка — как раньше, от `--base`."""
     m = _mod()
-    assert m.diff_spec("P0", "claude/x-d4a..claude/x-d4b") == "claude/x-d4a...claude/x-d4b"
-    assert m.diff_spec("P0", "claude/x-d3") == "P0...claude/x-d3"
+    yes = lambda ref: True  # noqa: E731
+    assert m.log_args("P0", "claude/x-d4a..claude/x-d4b", [], yes) == [
+        "claude/x-d4b",
+        "--not",
+        "claude/x-d4a",
+    ]
+    assert m.log_args("P0", "claude/x-d3", [], yes) == ["claude/x-d3", "--not", "P0"]
+    # T-14.3.1: база среза — ветки его зависимостей (все), плюс `--base`
+    assert m.log_args("P0", "b", ["a1", "a2"], yes) == ["b", "--not", "P0", "a1", "a2"]
+    assert m.branch_ref(" `claude/m6-m6a1` ") == "claude/m6-m6a1"
 
 
 # --- T-17 (2026-11-24): последовательность вместо параллельности ---------------------------------
@@ -220,13 +226,19 @@ def test_wave_wider_than_the_limit_is_reported():
 
 
 def test_branch_cell_may_carry_its_own_base():
-    # Цепочка срезов: у каждого своя база (`diff_spec` — стопка 13). Замок на оба вида записи.
+    # Цепочка срезов: у каждого своя база (стопка 13; с T-14.3.1 — `log_args`). Замок на оба вида записи.
     mod = _mod()
-    assert mod.diff_spec("origin/main", "claude/s-e8") == "origin/main...claude/s-e8"
-    assert (
-        mod.diff_spec("origin/main", "63421de..origin/claude/s-e8")
-        == "63421de...origin/claude/s-e8"
-    )
+    yes = lambda ref: True  # noqa: E731
+    assert mod.log_args("origin/main", "claude/s-e8", [], yes) == [
+        "claude/s-e8",
+        "--not",
+        "origin/main",
+    ]
+    assert mod.log_args("origin/main", "63421de..origin/claude/s-e8", [], yes) == [
+        "origin/claude/s-e8",
+        "--not",
+        "63421de",
+    ]
 
 
 def test_unreadable_slice_range_is_a_finding_not_a_crash():
@@ -245,14 +257,20 @@ def test_branch_is_read_from_origin_when_there_is_no_local_one():
     # Колонка «Ветка» пишется без `origin/`; из чужого клона локальной ветки нет (стопка 15).
     m = _mod()
     only_remote = lambda ref: ref.startswith("origin/")  # noqa: E731
-    assert m.diff_spec("P0", "claude/s-k0", exists=only_remote) == "P0...origin/claude/s-k0"
-    assert (
-        m.diff_spec("P0", "claude/s-k0..claude/s-e8c", exists=only_remote)
-        == "origin/claude/s-k0...origin/claude/s-e8c"
-    )
+    assert m.log_args("P0", "claude/s-k0", ["claude/s-a"], only_remote) == [
+        "origin/claude/s-k0",
+        "--not",
+        "P0",
+        "origin/claude/s-a",
+    ]
+    assert m.log_args("P0", "claude/s-k0..claude/s-e8c", [], only_remote) == [
+        "origin/claude/s-e8c",
+        "--not",
+        "origin/claude/s-k0",
+    ]
     # локальная есть — берём её; нет нигде — имя как записано (git сам скажет «не читается»)
-    assert m.diff_spec("P0", "claude/s-k0", exists=lambda ref: True) == "P0...claude/s-k0"
-    assert m.diff_spec("P0", "claude/s-k0", exists=lambda ref: False) == "P0...claude/s-k0"
+    assert m.log_args("P0", "claude/s-k0", [], lambda ref: True)[0] == "claude/s-k0"
+    assert m.log_args("P0", "claude/s-k0", [], lambda ref: False)[0] == "claude/s-k0"
 
 
 def test_review_fix_batch_is_checked_against_the_plan_table():
@@ -341,7 +359,6 @@ def _commit(root, name):
     _git(root, "commit", "-q", "-m", name)
 
 
-@pytest.mark.xfail(strict=True, reason="T-14.3.1: реализация следующим коммитом")
 def test_verify_takes_the_branch_of_the_dependency_as_the_base(tmp_path):
     root = tmp_path
     _git(root, "init", "-q", "-b", "main")

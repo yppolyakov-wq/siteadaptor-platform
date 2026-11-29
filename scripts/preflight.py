@@ -23,6 +23,7 @@ import dataclasses
 import importlib.util
 import os
 import pathlib
+import re
 import shutil
 import subprocess
 import sys
@@ -188,6 +189,67 @@ FAST_TEMPLATE_LOCKS = ("template_comments", "template_tags", "template_extends")
 # Статические замки конвенций тестов (ast, без БД): срез с изменённым тестом гоняет их сам —
 # FB-33 стопка 14 (E5): `--slice` не видел `test_settings_fixture_guard`, красный — только на верхушке.
 FAST_TEST_LOCKS = ("tests_settings_guard",)
+# Замки-сканеры исходников (T-19.5): читают `apps/**` регэкспом или AST, не импортируя файлы, —
+# справка `codemap` их не связывает ни с одним файлом. FB-33 стопка 18: имя `setting_codes` и псевдоним
+# `gettext_lazy as _lazy` — 3 красных CI M6a2, `--slice` сканеров не брал. Срез гоняет их при любой
+# правке `apps/**/*.py` (≈ 60 с). Новый сканер — строкой сюда; эталонные (рендер) сюда не кладём.
+# Список собран grep-ом по тестам на `rglob`/`glob("apps/**")` + `read_text`/`ast.parse`.
+SOURCE_SCANNERS = (
+    "apps/aggregator/tests/test_conversions.py::test_legacy_session_channel_key_is_not_written_anywhere",
+    "apps/aggregator/tests/test_theme_portal.py::test_portal_scope_single_entry",
+    "apps/ai/tests/test_registered_at_startup.py::test_every_ai_task_module_is_imported_at_startup",
+    "apps/booking/tests/test_ga1_table_rules.py::test_manual_confirm_flag_read_only_in_table_rules",
+    "apps/core/tests/test_cabinet_review_fixes.py::test_no_gettext_aliases_in_sources",
+    "apps/core/tests/test_connection_patch_guard.py::test_tests_do_not_monkeypatch_the_connection_proxy",
+    "apps/core/tests/test_directions.py::test_direction_constants_live_only_in_directions_module",
+    "apps/core/tests/test_fb33_e5_faq_title.py::test_one_title_writer",
+    "apps/core/tests/test_fb33_e7_woher_list.py::test_flags_moved_once",
+    "apps/core/tests/test_fb33_e7_woher_list.py::test_removed_msgids_gone",
+    "apps/core/tests/test_fb33_e8_main_list_name.py::test_main_list_name_everywhere_calls",
+    "apps/core/tests/test_fb33_m2b2b_object_faq.py::test_one_writer_of_object_faq",
+    "apps/core/tests/test_fb33_m2b2b_review.py::test_commit_is_called_with_the_request_user",
+    "apps/core/tests/test_fb33_m2c_quick_links_before.py::test_known_places_that_touch_hero_widget",
+    "apps/core/tests/test_fb33_m2i2_answers.py::test_answers_never_leave_through_webhooks_or_search",
+    "apps/core/tests/test_fb33_m2i5_before.py::test_form_fields_has_one_writer",
+    "apps/core/tests/test_fb33_m35b_faq_writers.py::test_one_writer_of_site_faq",
+    "apps/core/tests/test_fb33_m3_4b_card_labels.py::test_no_old_german_names_in_translatable_strings",
+    "apps/core/tests/test_fb33_m5b2_names.py::test_m5b2_dead_code",
+    "apps/core/tests/test_fb33_m5b2_server.py::test_page_titles_writers_unchanged",
+    "apps/core/tests/test_fb33_m5b_page_row.py::test_rule_lives_only_in_site_schema",
+    "apps/core/tests/test_fb33_m6a1_field.py::test_m6_migrations_one_table_each",
+    "apps/core/tests/test_fb33_m6a1_field.py::test_m6_legacy_flag_modules_only_shrink",
+    "apps/core/tests/test_fb33_m6a1_field.py::test_m6_seam_patches_test_creation_only",
+    "apps/core/tests/test_fb33_m6a1_review.py::test_m6_no_structure_write_bypasses_save_outside_writer",
+    "apps/core/tests/test_fb33_m6a2_registry.py::test_m6_structure_single_writer",
+    "apps/core/tests/test_fb33_m6a2_registry.py::test_m6_system_callers_cover_walkers",
+    "apps/core/tests/test_fb33_m6a2_review.py::test_m6_views_never_import_system_writers",
+    "apps/core/tests/test_fb33_m6b1_readers.py::test_m6_raw_config_files_classified_before_code",
+    "apps/core/tests/test_fb33_m6b1_readers.py::test_m6_readers_classified",
+    "apps/core/tests/test_i18n_guard.py::test_form_labels_are_translatable",
+    "apps/core/tests/test_ka_h4_refunds.py::test_no_direct_connect_refund_outside_refunds_module",
+    "apps/core/tests/test_media_serving.py::test_every_upload_folder_is_classified",
+    "apps/core/tests/test_orphan_decorators.py::test_view_decorators_sit_on_views",
+    "apps/core/tests/test_orphan_decorators.py::test_atomic_does_not_sit_on_a_pure_helper",
+    "apps/core/tests/test_perm_grants.py::test_single_writer",
+    "apps/core/tests/test_perm_parity.py::test_no_role_checks_outside_registry",
+    "apps/core/tests/test_s15_m5e1a_home_texts.py::test_home_texts_writers_ast",
+    "apps/core/tests/test_s15_m5e2b_seitenkopf.py::test_head_read_only_in_page_title",
+    "apps/core/tests/test_s16_e10_gear.py::test_one_content_page_host_regex",
+    "apps/core/tests/test_s16_t1a_usp_i18n.py::test_usp_translation_written_by_block_i18n_only",
+    "apps/core/tests/test_s16_t1b_seo_i18n.py::test_one_rule_for_window_languages",
+    "apps/core/tests/test_s16_t2_felder_langs.py::test_window_langs_owns_note_strings",
+    "apps/core/tests/test_sell_gate.py::test_every_storefront_sale_call_passes_the_channel",
+    "apps/core/tests/test_settings_fixture_guard.py::test_no_override_settings_decorator_with_settings_fixture",
+    "apps/core/tests/test_sm11_tenant_isolation.py::test_every_beat_loop_uses_isolation",
+    "apps/core/tests/test_view_perms.py::test_legacy_role_gates_are_gone_from_code",
+    "apps/core/tests/test_w8_nav_registry.py::test_every_view_nav_key_has_sidebar_anchor",
+    "apps/imports/tests/test_views.py::test_upload_rename_is_the_only_way_a_job_gets_a_file",
+    "apps/notifications/tests/test_fb33_d5_payload_retention.py::test_owner_mail_keys_registry_covers_code",
+    "apps/promotions/tests/test_ka12_e66_abuse.py::test_no_direct_activation_outside_limits",
+    "apps/stays/tests/test_z3_night_rates_service.py::test_nightrate_access_stays_in_allowed_modules",
+    "apps/stays/tests/test_z4_rate_plan_units.py::test_active_plans_only_through_helper",
+    "apps/tenants/tests/test_s16_d9_studio_overlay_base.py::test_every_overlay_key_has_a_case",
+)
 SLICE_NOTE = (
     "режим среза: только быстрое и свои тесты. Полный прогон (приложения, эталоны, CSS) — CI на ветке "
     "среза: запушь ветку и заверши ход, не жди — кэш агента живёт 5 минут, ожидание дороже прогона"
@@ -236,7 +298,33 @@ def related_tests(files: list[str], tests_of=None, named_by=None) -> dict[str, s
     return out
 
 
-def slice_plan(files: list[str], exists=lambda path: (ROOT / path).is_file(), related=None) -> Plan:
+def importing_tests(test_files) -> set[str]:
+    """Тест-модули, которые импортируют изменённый тест-модуль (берут из него помощники).
+
+    FB-33 стопка 18: `test_s15_m5e3_own_category.py` берёт `_studio` из `test_fb33_e2_studio_links.py`;
+    срез правил второй, `--slice` первый не взял — красный CI верхушки.
+    """
+    out: set[str] = set()
+    for path in test_files:
+        module = path.removesuffix(".py").replace("/", ".")
+        name = module.rsplit(".", 1)[-1]
+        found = subprocess.run(
+            ["git", "grep", "-l", "-E", rf"from ({re.escape(module)}|\.{name}) import"]
+            + ["--", "apps/*/tests/*.py"],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+        ).stdout
+        out |= {line for line in found.splitlines() if line and line != path}
+    return out
+
+
+def slice_plan(
+    files: list[str],
+    exists=lambda path: (ROOT / path).is_file(),
+    related=None,
+    importing_tests=importing_tests,
+) -> Plan:
     """Набор исполнителя среза (T-16): линт, переводы, изменённые тесты и статические замки шаблонов.
 
     Запись расхода стопки 13: 47 % счёта — перезапись контекста агентов, ждавших тесты дольше
@@ -260,17 +348,24 @@ def slice_plan(files: list[str], exists=lambda path: (ROOT / path).is_file(), re
         if "/tests/" in f and name.startswith("test_") and name.endswith(".py") and exists(f):
             targets.add(f)
             targets.update(LOCKS[k] for k in FAST_TEST_LOCKS)
-    if not any("/tests/test_" in t and t not in LOCKS.values() for t in targets):
+    if not any(
+        "/tests/test_" in t and t not in LOCKS.values() and t not in SOURCE_SCANNERS
+        for t in targets
+    ):
         notes.append(
             "своих тестов в срезе нет — замки первого коммита обязательны (sa-increment, шаг 5)"
         )
+    if any(f.startswith("apps/") and f.endswith(".py") for f in files):
+        targets.update(SOURCE_SCANNERS)
+    targets.update(importing_tests([f for f in files if _is_test_file(f) and exists(f)]))
     for f, tests in sorted((related(files) if related else {}).items()):
-        if len(tests) > SLICE_FILE_CAP:
-            notes.append(
-                f"{f}: {len(tests)} тестов — больше {SLICE_FILE_CAP}, срез их не гоняет: проверит CI"
-            )
-        else:
+        if len(tests) <= SLICE_FILE_CAP:
             targets.update(tests)
+            continue
+        # Не молча: координатор видит пробел. Тест-модуль с именем файла — свой, его берём.
+        namesake = "test_" + f.rsplit("/", 1)[-1].removesuffix(".py").removesuffix(".html") + ".py"
+        targets.update(t for t in tests if t.rsplit("/", 1)[-1] == namesake)
+        notes.append(f"не гонялось: {f} ({len(tests)} тестов) — проверит CI")
     if targets:
         steps.append("pytest")
     return Plan(steps, sorted(targets), False, notes)

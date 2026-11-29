@@ -11,8 +11,8 @@
   именно правится), `шаблон/_bw_*.html`, `+новый/файл.py` (файла ещё нет).
 - «Общие файлы» — правит только координатор на верхушке (`static/css/app.css`, общие эталоны, `.po`).
 - «Эталоны» — прогноз: сколько файлов эталонов изменит срез (число; «?» — прогноза нет, это находка).
-- «Ветка» — ветка или коммит среза, нужна для `--verify`; срез на ветке другого среза — диапазоном
-  `ветка-предшественника..ветка-среза` (сверяется только своё).
+- «Ветка» — ветка или коммит среза (можно в бэктиках), нужна для `--verify`; база среза — ветки
+  срезов из «Зависит от», без них — `--base` (T-14.3.1); явный диапазон `откуда..куда` тоже читается.
 
 До кода (`check`): зависимости существуют и без циклов; срезы, которые могут идти параллельно, не
 делят файл — даже разными строками (T-17: файл повторяется в срезах → срезы идут по очереди);
@@ -360,9 +360,9 @@ def verify(slices: list[Slice], touched: dict[str, list[str]]) -> list[str]:
     return out
 
 
-def _ref_exists(ref: str) -> bool:
+def _ref_exists(ref: str, root: pathlib.Path = ROOT) -> bool:
     cmd = ["git", "rev-parse", "--verify", "--quiet", ref + "^{commit}"]
-    return subprocess.run(cmd, cwd=ROOT, capture_output=True).returncode == 0
+    return subprocess.run(cmd, cwd=root, capture_output=True).returncode == 0
 
 
 def _resolve(ref: str, exists) -> str:
@@ -373,40 +373,49 @@ def _resolve(ref: str, exists) -> str:
     return "origin/" + ref
 
 
-def diff_spec(base: str, ref: str, exists=_ref_exists) -> str:
-    """Что сверять: колонка «Ветка» — ветка (от `--base`) или диапазон `откуда..куда` для среза,
-    чья ветка построена на ветке другого среза (иначе срезу достаются файлы предшественника)."""
+def branch_ref(cell: str) -> str:
+    """Колонка «Ветка»: имя ветки или коммит; обратные кавычки снимаем (T-14.3.1)."""
+    return cell.strip().strip("`").strip()
+
+
+def log_args(base: str, ref: str, dep_refs: list[str], exists=_ref_exists) -> list[str]:
+    """Что сверять (T-14.3.1): коммиты ветки среза, которых нет ни в `--base`, ни в ветках срезов,
+    от которых он зависит. Стопка 18 шла цепочкой (M6a1 → M6a2 → волна): сверка с одним P0
+    приписывала поздним срезам файлы ранних. Явный диапазон `откуда..куда` — как раньше."""
     if ".." in ref:
         start, _, end = ref.partition("..")
-        return f"{_resolve(start, exists)}...{_resolve(end.lstrip('.'), exists)}"
-    return f"{base}...{_resolve(ref, exists)}"
+        return [_resolve(end.lstrip("."), exists), "--not", _resolve(start, exists)]
+    return [_resolve(ref, exists), "--not", base, *(_resolve(d, exists) for d in dep_refs)]
 
 
-def _touched(base: str, ref: str) -> list[str]:
-    out = subprocess.run(
-        ["git", "diff", "--name-only", diff_spec(base, ref)],
-        cwd=ROOT,
-        capture_output=True,
-        text=True,
-        check=True,
-    ).stdout
-    return [line for line in out.splitlines() if line]
+def _touched(args: list[str], root: pathlib.Path = ROOT) -> list[str]:
+    # `--first-parent`: коммиты других срезов, пришедшие в ветку слиянием, срезу не засчитываем.
+    cmd = ["git", "log", "--no-merges", "--first-parent", "--name-only", "--format=", *args]
+    out = subprocess.run(cmd, cwd=root, capture_output=True, text=True, check=True).stdout
+    return sorted({line for line in out.splitlines() if line})
 
 
-def touched_by_slice(slices: list[Slice], base: str) -> tuple[dict[str, list[str]], list[str]]:
-    """(срез → тронутые файлы, расхождения). Ветка, которую git не читает (не подтянута, опечатка),
+def touched_by_slice(
+    slices: list[Slice], base: str, root: pathlib.Path = ROOT
+) -> tuple[dict[str, list[str]], list[str]]:
+    """(срез → тронутые файлы, расхождения). База среза — ветки срезов из «Зависит от» (все);
+    срезу без зависимости с веткой — `base`. Ветка, которую git не читает (не подтянута, опечатка),
     — находка «не проверено», а не падение с трассировкой."""
+    branches = {s.name: branch_ref(s.branch) for s in slices}
+    exists = lambda ref: _ref_exists(ref, root)  # noqa: E731
     touched: dict[str, list[str]] = {}
     problems: list[str] = []
     for s in slices:
-        if not s.branch:
+        ref = branches[s.name]
+        if not ref:
             continue
+        deps = [branches[d] for d in s.deps if branches.get(d)]
         try:
-            touched[s.name] = _touched(base, s.branch)
+            touched[s.name] = _touched(log_args(base, ref, deps, exists), root)
         except subprocess.CalledProcessError as err:
-            why = (err.stderr or "").strip().splitlines()[-1:] or ["git diff не выполнился"]
+            why = (err.stderr or "").strip().splitlines()[-1:] or ["git log не выполнился"]
             problems.append(
-                f"{s.name}: ветка «{s.branch}» не читается ({why[0][:90]}) — сверка не выполнена; "
+                f"{s.name}: ветка «{ref}» не читается ({why[0][:90]}) — сверка не выполнена; "
                 "подтянуть: git fetch origin 'refs/heads/claude/*:refs/remotes/origin/claude/*'"
             )
     return touched, problems
