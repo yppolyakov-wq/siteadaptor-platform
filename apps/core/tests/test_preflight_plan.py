@@ -9,6 +9,8 @@ CI 1116/1121/1122/1145. Теперь набор проверок выбирае�
 import importlib.util
 import pathlib
 
+import pytest
+
 ROOT = pathlib.Path(__file__).resolve().parents[3]
 
 
@@ -277,3 +279,46 @@ def test_related_tests_follow_a_template_to_the_tests_of_code_that_names_it():
         named_by=lambda path: sorted(index.get(path, {}).get("__strings__", ())),
     )
     assert got == {"templates/storefront/x.html": {"apps/catalog/tests/test_views_x.py"}}
+
+
+# --- T-19.5 (2026-11-29, срез «стенды»): сканеры исходников и импортёры тест-модулей -----------
+# FB-33 стопка 18: `--slice` не взял сканеры (не импортируют и не называют файл) — 3 красных CI
+# M6a2; не взял `test_s15_m5e3_own_category.py`, который берёт помощников из изменённого
+# `test_fb33_e2_studio_links.py`, — красный CI верхушки; файлы > 40 тестов пропускал молча.
+
+_XF = dict(strict=True, reason="T-19.5: реализация следующим коммитом")
+
+
+@pytest.mark.xfail(**_XF)
+def test_slice_takes_source_scanners_on_any_app_code_change():
+    mod = _mod()
+    p = mod.slice_plan(["apps/core/object_structure.py"])
+    for node in (
+        "apps/core/tests/test_cabinet_review_fixes.py::test_no_gettext_aliases_in_sources",
+        "apps/core/tests/test_fb33_m5b_page_row.py::test_rule_lives_only_in_site_schema",
+    ):
+        assert node in p.pytest_targets, node
+    assert "pytest" in p.steps
+    assert any("своих тестов" in n for n in p.notes), "сканер — не «свой тест»"
+    # реестр живой: каждый узел — существующая функция существующего файла
+    for node in mod.SOURCE_SCANNERS:
+        path, _, func = node.partition("::")
+        assert f"def {func}(" in (ROOT / path).read_text(encoding="utf-8"), node
+    assert mod.slice_plan(["docs/a.md"]).pytest_targets == [], "документы сканеры не зовут"
+
+
+@pytest.mark.xfail(**_XF)
+def test_slice_takes_test_modules_that_import_a_changed_test_module():
+    p = _mod().slice_plan(["apps/core/tests/test_fb33_e2_studio_links.py"])
+    assert "apps/core/tests/test_s15_m5e3_own_category.py" in p.pytest_targets
+
+
+@pytest.mark.xfail(**_XF)
+def test_slice_prints_what_it_did_not_run_and_takes_the_namesake_test():
+    mod = _mod()
+    big = {f"apps/tenants/tests/test_{n}.py" for n in range(50)}
+    big.add("apps/tenants/tests/test_siteconfig.py")
+    p = mod.slice_plan(["apps/tenants/siteconfig.py"], related=lambda files: {files[0]: big})
+    assert "не гонялось: apps/tenants/siteconfig.py (51 тестов) — проверит CI" in p.notes, p.notes
+    assert "apps/tenants/tests/test_siteconfig.py" in p.pytest_targets
+    assert "apps/tenants/tests/test_0.py" not in p.pytest_targets

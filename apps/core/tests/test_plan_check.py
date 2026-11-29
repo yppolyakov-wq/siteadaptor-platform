@@ -10,6 +10,8 @@
 import importlib.util
 import pathlib
 
+import pytest
+
 ROOT = pathlib.Path(__file__).resolve().parents[3]
 
 
@@ -320,3 +322,50 @@ def test_recon_template_is_a_valid_inventory_and_names_its_sections():
         "вывод",
     ):
         assert needle in text, needle
+
+
+# --- T-14.3.1 (2026-11-29, срез «стенды»): `--verify` понимает срезы цепочкой ------------------
+# FB-33 стопка 18: срезы шли цепочкой (M6a1 → M6a2 → волна), а `--verify --base <P0>` сравнивал
+# каждую ветку с P0 — поздние срезы показывали файлы ранних «вне плана»; кавычки в «Ветка» мешали.
+
+
+def _git(root, *args):
+    import subprocess
+
+    subprocess.run(["git", *args], cwd=root, check=True, capture_output=True)
+
+
+def _commit(root, name):
+    (root / name).write_text(name)
+    _git(root, "add", name)
+    _git(root, "commit", "-q", "-m", name)
+
+
+@pytest.mark.xfail(strict=True, reason="T-14.3.1: реализация следующим коммитом")
+def test_verify_takes_the_branch_of_the_dependency_as_the_base(tmp_path):
+    root = tmp_path
+    _git(root, "init", "-q", "-b", "main")
+    _git(root, "config", "user.email", "t@t")
+    _git(root, "config", "user.name", "t")
+    _commit(root, "p0.py")
+    _git(root, "tag", "P0")
+    _git(root, "checkout", "-q", "-b", "sl-a")
+    _commit(root, "a.py")
+    _git(root, "checkout", "-q", "-b", "sl-c", "P0")
+    _commit(root, "c.py")  # чужой срез, придёт в B слиянием
+    _git(root, "checkout", "-q", "-b", "sl-b", "sl-a")
+    _commit(root, "b.py")
+    _commit(root, "stray.py")
+    _git(root, "merge", "-q", "--no-edit", "sl-c")
+    m = _mod()
+    slices = _plan(
+        "| A | P0 | `a.py` | — | 0 | `sl-a` |",
+        "| B | A | `b.py` | — | 0 | `sl-b` |",
+    )
+    touched, problems = m.touched_by_slice(slices, "P0", root=root)
+    assert problems == [], problems
+    assert sorted(touched["A"]) == ["a.py"]
+    assert sorted(touched["B"]) == ["b.py", "stray.py"], "файлы A и слитого C — не срезу B"
+    found = m.verify(slices, touched)
+    assert any("B" in f and "stray.py" in f for f in found), found
+    assert not any("a.py" in f or "c.py" in f for f in found), found
