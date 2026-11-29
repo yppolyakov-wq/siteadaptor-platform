@@ -4072,6 +4072,11 @@ UC6-6g: внутренний скролл + кламп у нижнего кра�
     // оставалось ни одной «+»-кнопки и ни одной ручки: вставить и переставить блок
     // было нельзя до перезагрузки канвы. Пересчитываем цели и довешиваем недостающее;
     // повторный вызов идемпотентен (sfOnce на узел — иначе «+» вставился бы дважды).
+    function pbHostInForm(host) {
+      return Array.prototype.some.call(document.querySelectorAll("[data-pb-page]"), function (el) {
+        return el.getAttribute("data-pb-page") === host;
+      });
+    }
     function bindCanvasBlocks() {
       // FB-27 R8: «+» вставки и ручки перетаскивания на холсте не показываем — состав и
       // порядок блоков правит «Seitenaufbau». Правило в документе кадра сильнее inline-стиля.
@@ -4081,9 +4086,12 @@ UC6-6g: внутренний скролл + кламп у нижнего кра�
         lockCss.textContent = "[data-sf-ins],[data-sf-drag]{display:none !important}";
         (doc.head || doc.documentElement).appendChild(lockCss);
       }
+      // FB-33 M6c1 (решение 19): у хоста без строк формы (своя структура объекта, категории,
+      // группы — сервер их не рисует) Студия блоки не правит: ни «+», ни ручек ⠿, ни меток
+      var pbLocked = !!curPbHost && !pbHostInForm(curPbHost);
       var sfEditTargets = (previewPath === "/"
         ? Array.prototype.slice.call(doc.querySelectorAll("[data-sf-section]"))
-        : (curPbHost ? Array.prototype.slice.call(doc.querySelectorAll('[data-pb-host] [data-sf-section]')) : [])
+        : (curPbHost && !pbLocked ? Array.prototype.slice.call(doc.querySelectorAll('[data-pb-host] [data-sf-section]')) : [])
       ).filter(function (s) {
         // STU-12c: шапка/подвал — не блоки: без «+» и ручки ⠿ (клик ведёт в свою колонку).
         var k = s.getAttribute("data-sf-section");
@@ -4186,7 +4194,7 @@ UC6-6g: внутренний скролл + кламп у нижнего кра�
       // встаёт над списком, на нижнюю — под ним (value-based movePageBlock относительно
       // строки «Hauptliste»; сверяющий рендер черновика поставит блок на место).
       // «＋» над списком вставляет новый блок сразу над ним (add_after="pbmain").
-      var mainList = curPbHost ? doc.querySelector("[data-pb-main]") : null;
+      var mainList = curPbHost && !pbLocked ? doc.querySelector("[data-pb-main]") : null;
       if (mainList && sfOnce(mainList, "pbMain")) {
         var mBar = doc.createElement("div");
         mBar.setAttribute("style", "position:relative;height:0;");

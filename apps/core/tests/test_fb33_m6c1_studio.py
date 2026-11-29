@@ -206,7 +206,6 @@ def _object(state):
 # 57 ───────────────────────────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason="FB-33 M6c1: Студия ещё пишет хосты своих структур")
 @pytest.mark.parametrize("path", list(PATHS))
 def test_m6_no_config_writer_accepts_object_hosts(site, path):
     """Сквозной (§5.6): структура объекта и хосты своих структур после пути Студии те же —
@@ -224,7 +223,6 @@ def test_m6_no_config_writer_accepts_object_hosts(site, path):
 # 58 ───────────────────────────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason="FB-33 M6c1: Студия ещё пишет хосты своих структур")
 def test_m6_studio_form_hides_structure_hosts(site):
     obj = _object("legacy")
     host = _host_of(obj)
@@ -256,7 +254,6 @@ def _tenant_config():
     return connection.tenant.site_config or {}
 
 
-@pytest.mark.xfail(strict=True, reason="FB-33 M6c1: Студия ещё пишет хосты своих структур")
 def test_m6_studio_no_add_block_on_own_page_gear_to_seitenaufbau(site):
     from apps.core import window_links
 
@@ -275,13 +272,12 @@ def test_m6_studio_no_add_block_on_own_page_gear_to_seitenaufbau(site):
     assert _subtree(_db_config(site)) == _subtree(before)
     # холст: у хоста своей структуры «＋» и ручек ⠿ нет (правило в разметке Студии)
     body = _builder(site, method="get").content.decode()
-    assert "STRUCTURE_HOST_RES" in body and "isStructureHost(curPbHost)" in body
+    assert "pbHostInForm(curPbHost)" in body
 
 
 # 60 ───────────────────────────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason="FB-33 M6c1: Студия ещё пишет хосты своих структур")
 def test_m6_version_restore_keeps_structures(site):
     obj = _object("legacy")
     host = _host_of(obj)
@@ -290,7 +286,6 @@ def test_m6_version_restore_keeps_structures(site):
     assert [b["id"] for b in rows] == ["pbm6c1a"]  # не «Alte Version» из снимка
 
 
-@pytest.mark.xfail(strict=True, reason="FB-33 M6c1: Студия ещё пишет хосты своих структур")
 @pytest.mark.parametrize("state", ["legacy", "marked"])
 @pytest.mark.parametrize("path", list(PATHS))
 def test_m6_version_restore_keeps_structure_hosts_bytewise(site, state, path):

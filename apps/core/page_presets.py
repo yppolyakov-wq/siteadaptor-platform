@@ -322,6 +322,10 @@ def apply_page_preset(cfg, host, preset_id, tenant=None):
 
     LB-4d-2: `below` — блоки под основным списком; с `tenant` блок источника
     выключенного модуля не кладётся."""
+    from apps.core import object_structure
+
+    if object_structure.is_structure_host(host):
+        return False  # FB-33 M6c1 (решение 10): своя структура — только «Seitenaufbau»
     reg = PAGE_PRESETS.get(host)
     preset = next((p for p in (reg["presets"] if reg else ()) if p["key"] == preset_id), None)
     if preset is None:

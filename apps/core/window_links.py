@@ -11,7 +11,8 @@ from __future__ import annotations
 
 import logging
 import re
-from urllib.parse import urlencode
+import uuid
+from urllib.parse import urlencode, urlsplit
 
 from django.contrib import messages
 from django.urls import reverse
@@ -25,6 +26,8 @@ REF_RE = re.compile(r"[A-Za-z0-9_:-]{1,40}")
 PB_HOST_PREFIX = "pbhost:"
 #: суффикс хостов деталей: раздел детали на канве — `<страница>_<раздел>` (`service_faq`)
 DETAIL_SUFFIX = "_detail"
+#: M6c1: объектов с одним адресом (`slug` товара не уникален), среди которых ищется путь
+SLUG_CANDIDATES = 20
 
 
 def schema_url() -> str:
@@ -175,6 +178,72 @@ def canvas_key(request, code: str, ref: str, host: str | None = None) -> str:
     return ref
 
 
+def _own_object(code: str, path: str):
+    """(вид, объект) страницы `code` / пути `path` или (вид, None): `code` — код страницы
+    объекта, категории, группы (`<kind>@<хост>`) либо общий код типа, тогда объект — из пути."""
+    from apps.core import object_structure, site_schema
+
+    if "@" in code:
+        r = object_structure.ref_for_code(code)
+        if r is None:
+            return "", None
+        if r.kind == "promo_group":
+            return r.kind, object_structure.group_page(r.key)
+        model = object_structure.model_of(r.kind)
+        return r.kind, model.objects.filter(pk=r.key).first()
+    clean = urlsplit(path).path or "/"
+    key = _path_key(clean)
+    if not key:
+        return "", None
+    for kind in object_structure.KINDS:
+        if kind == "promo_group" or site_schema.OBJECT_PAGE_TYPES.get(kind, kind) != code:
+            continue
+        obj = _object_by_key(object_structure.model_of(kind), key, clean)
+        if obj is not None:
+            return kind, obj
+    return "", None
+
+
+def _path_key(clean_path: str) -> str:
+    """pk или адрес объекта из пути витрины (SEO-адрес товара — `pslug`); "" — без объекта."""
+    from django.urls import Resolver404
+    from django.urls import resolve as resolve_url
+
+    try:
+        kwargs = resolve_url(clean_path, urlconf="config.urls_tenant").kwargs
+    except (Resolver404, ValueError):
+        return ""
+    return str(kwargs.get("pk") or kwargs.get("pslug") or kwargs.get("slug") or "")
+
+
+def _object_by_key(model, key: str, clean_path: str):
+    """Объект пути витрины: по pk (uuid) или по адресу; адрес не уникален (товар) — тот,
+    чей адрес страницы совпадает с путём."""
+    try:
+        return model.objects.filter(pk=uuid.UUID(key)).first()
+    except ValueError:
+        pass
+    if not any(f.name == "slug" for f in model._meta.fields):
+        return None
+    found = list(model.objects.filter(slug=key)[:SLUG_CANDIDATES])
+    if len(found) == 1:
+        return found[0]
+    return next((o for o in found if getattr(o, "get_absolute_url", str)() == clean_path), None)
+
+
+def own_structure_code(code: str, path: str = "") -> str:
+    """FB-33 M6c1 (решение 19): код страницы со своей структурой ("" — страница наследует
+    общую, «не тронута» или это не страница объекта, категории, группы)."""
+    from apps.core import object_structure
+
+    if not code:
+        return ""
+    kind, obj = _own_object(code, path)
+    if obj is None or object_structure.state_of(obj) != object_structure.STATE_OWN:
+        return ""
+    return object_structure.code_of(object_structure.ref(kind, obj), obj)
+
+
 def studio_settings_url(request, path: str, ref: str = "", tab: str = "") -> str:
     """⚙ Студии: адрес окна блока `ref` страницы канвы `path`. Без `ref` — схема страницы;
     ключ самой страницы — её настройки (`site_schema.settings_url`); строка общих блоков
@@ -188,6 +257,21 @@ def studio_settings_url(request, path: str, ref: str = "", tab: str = "") -> str
         if ref:
             messages.info(request, _("Diesen Block finden Sie im Seitenaufbau nicht."))
         return schema_url()
+    try:
+        own = own_structure_code(code, path)
+    except Exception:  # noqa: BLE001 — ⚙ не должна ронять переход: прежний путь
+        logger.warning("window link: own structure of %s not resolved", code, exc_info=True)
+        own = ""
+    if own:
+        # FB-33 M6c1 (решение 19): у страницы со своей структурой ⚙ ведёт в «Seitenaufbau»
+        # ЭТОЙ страницы — не на общую схему типа и не в настройки типа
+        block = ""
+        if ref:
+            try:
+                block = _block_of(request, own, _host(tenant, own), ref)
+            except Exception:  # noqa: BLE001 — нет строки: схема страницы
+                logger.warning("window link: block %r of %s not resolved", ref, own, exc_info=True)
+        return block_window_url(own, block, tab) if block else page_url(own)
     von = _von(tenant, code, path)
     if not ref:
         return page_url(code, von)

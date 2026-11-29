@@ -2251,6 +2251,49 @@ def _structure_is_stale(request, posted_hash):
     return True
 
 
+def _studio_keeps_structures(request, config: dict, current=None) -> dict:
+    """FB-33 M6c1 (решения 10, 19): Студия хостов своих структур (объект, категория, группа
+    акций) не правит — их блоки и оверлеи переводов берутся из сохранённой строки бизнеса
+    (`current`; без него — свежей), а не из собранного конфига (`normalize` их не трогает)."""
+    from apps.core import object_structure
+    from apps.tenants.models import Tenant
+
+    if current is None:
+        current = (
+            Tenant.objects.filter(pk=request.tenant.pk)
+            .values_list("site_config", flat=True)
+            .first()
+        )
+    return object_structure.keep_structure_hosts(config, current or {})
+
+
+def _studio_type_scope(config: dict) -> None:
+    """FB-33 M6c1: страховка `apply_type_scope` Студии — по конфигу без хостов своих структур
+    (их блоки Студия не трогает; копии объектов обходит только `patch_system`, §5.2a)."""
+    from apps.core import object_structure
+
+    pages = config.get("page_blocks")
+    if not isinstance(pages, dict) or not any(map(object_structure.is_structure_host, pages)):
+        list_blocks.apply_type_scope(config)
+        return
+    view = {
+        **config,
+        "page_blocks": {
+            h: rows for h, rows in pages.items() if not object_structure.is_structure_host(h)
+        },
+    }
+    list_blocks.apply_type_scope(view)  # данные блоков общие с `config` — правка на месте
+    if "promo_groups" in view:
+        config["promo_groups"] = view["promo_groups"]
+
+
+def _refuse_structure_host(request) -> None:
+    """FB-33 M6c1: отказ Студии на хосте своей структуры — понятной фразой, без внутреннего."""
+    messages.info(
+        request, _("Neue Blöcke, Breite und Inhalt der Blöcke stellen Sie im Seitenaufbau ein.")
+    )
+
+
 @login_required
 def home_builder_view(request):
     """Конструктор главной (S2b): порядок/видимость блоков главной + тизеры
@@ -2336,6 +2379,15 @@ def home_builder_view(request):
             # практике page_key всегда валиден — из data-pb-host витрины).
             if is_fetch and page_key and not host:
                 return _add_block_fetch_response(request, None, "")
+            # FB-33 M6c1 (решения 10, 19): блоки своей структуры объекта, категории, группы
+            # Студия не добавляет — их правит «Seitenaufbau» этой страницы
+            from apps.core import object_structure
+
+            if object_structure.is_structure_host(host):
+                if is_fetch:
+                    return _add_block_fetch_response(request, None, "")
+                _refuse_structure_host(request)
+                return _redirect_builder(request)
             # UC2-3(b): ссылочные секции-справочники валидны ТОЛЬКО на странице
             # (host); на главной живут настоящие секции — там тип отклоняется.
             _allowed = siteconfig.REPEATABLE_BLOCKS + (siteconfig.PAGE_REF_BLOCKS if host else ())
@@ -2368,7 +2420,9 @@ def home_builder_view(request):
                     _insert_after_section(rows, new_block, request.POST.get("add_after"))
                     siteconfig.realign_block_overlays(cfg, new_sections=rows)
                     cfg["sections"] = rows
-                request.tenant.site_config = siteconfig.normalize(cfg)
+                request.tenant.site_config = _studio_keeps_structures(
+                    request, siteconfig.normalize(cfg)
+                )
                 request.tenant.save(update_fields=["site_config", "updated_at"])
                 if not is_fetch:
                     messages.success(request, _("Block added."))
@@ -2414,6 +2468,12 @@ def home_builder_view(request):
                     for note in dict.fromkeys(cut):
                         messages.warning(request, note)
             elif verb == "use_block_template" and ident in tpls:
+                from apps.core import object_structure
+
+                if object_structure.is_structure_host(request.POST.get("page_key", "")):
+                    # FB-33 M6c1: в свою структуру шаблон не вставляется (решение 10)
+                    _refuse_structure_host(request)
+                    return _redirect_builder(request)
                 tpl = tpls[ident]
                 # STU-12e: id задаём здесь (а не оставляем normalize) — только так вставленный
                 # блок можно открыть сразу (`?block=`), как и при обычной вставке.
@@ -2460,7 +2520,9 @@ def home_builder_view(request):
                 tpls.pop(ident)
                 messages.success(request, _("Template removed."))
             cfg["block_templates"] = tpls
-            request.tenant.site_config = siteconfig.normalize(cfg)
+            request.tenant.site_config = _studio_keeps_structures(
+                request, siteconfig.normalize(cfg)
+            )
             request.tenant.save(update_fields=["site_config", "updated_at"])
             return _redirect_builder(request, block_id=inserted_id)
         # SE-4b: применить/удалить шаблон страницы. use_page_template:<id> ЗАМЕНЯЕТ весь
@@ -2500,7 +2562,9 @@ def home_builder_view(request):
                 cfg["page_blocks"] = old_blocks
                 siteconfig.realign_block_overlays(cfg, new_page_blocks=new_blocks)
                 cfg["page_blocks"] = new_blocks
-                request.tenant.site_config = siteconfig.normalize(cfg)
+                request.tenant.site_config = _studio_keeps_structures(
+                    request, siteconfig.normalize(cfg)
+                )
                 request.tenant.save(update_fields=["site_config", "updated_at"])
                 messages.success(request, _("Page template applied."))
             return _redirect_builder(request)
@@ -2605,7 +2669,11 @@ def home_builder_view(request):
                 target["history"] = [
                     {"ts": timezone.now().isoformat(), "config": current_snap}
                 ] + history
-                request.tenant.site_config = siteconfig.normalize(target)
+                # FB-33 M6c1 (решение 19): свои структуры объектов откат версии не трогает —
+                # поддерево их хостов и переводов остаётся как сейчас (и у объектов `{}`)
+                request.tenant.site_config = _studio_keeps_structures(
+                    request, siteconfig.normalize(target)
+                )
                 request.tenant.save(update_fields=["site_config", "updated_at"])
                 messages.success(request, _("Version restored."))
             return redirect("site-home")
@@ -2824,11 +2892,18 @@ def home_builder_view(request):
         # хостов в конфиге и не бывает — normalize_page_blocks дропает `if blocks`),
         # поэтому пересборка из всех pb_id-строк не теряет блоки других страниц.
         if request.POST.get("pb_present") == "1":
+            from apps.core import object_structure
+
             pb_items: dict[str, list] = {}
             for bid in request.POST.getlist("pb_id"):
                 host = request.POST.get(f"pb_page_{bid}", "")
                 btype = request.POST.get(f"cb_type_{bid}", "")
                 if not siteconfig.is_page_block_host(host):
+                    continue
+                if object_structure.is_structure_host(host):
+                    # FB-33 M6c1 (решение 10): блоки своей структуры Студия не правит —
+                    # строка формы для такого хоста (старая вкладка, подделка) отклоняется
+                    structure_ignored = True
                     continue
                 # LB-2: строка «Hauptliste» — маркер основного списка на своей позиции
                 # (normalize оставит его, только если над списком есть блоки).
@@ -2874,8 +2949,9 @@ def home_builder_view(request):
                 config, new_page_blocks=new_pages, skip_locale=save_loc if translating else None
             )
             config["page_blocks"] = new_pages
-        # FB-33 M4c: страховка — сметает устаревший `scope` из старых данных (охват — в окне блока)
-        list_blocks.apply_type_scope(config)
+        # FB-33 M4c: страховка — сметает устаревший `scope` из старых данных (охват — в окне блока);
+        # M6c1: мимо хостов своих структур
+        _studio_type_scope(config)
         # SE-4b: сохранить текущую компоновку как шаблон страницы. Снимок берём из только
         # что собранного config["sections"] → ловит несохранённые правки порядка/видимости
         # (как save_block_template ловит правки C-блока). normalize() ниже санитизирует.
@@ -3104,6 +3180,10 @@ def home_builder_view(request):
             fresh_row = (
                 Tenant.objects.select_for_update().only("site_config").get(pk=request.tenant.pk)
             )
+            # FB-33 M6c1 (решения 10, 19): хосты своих структур — как в свежей строке
+            request.tenant.site_config = _studio_keeps_structures(
+                request, request.tenant.site_config, fresh_row.site_config
+            )
             htx_stale += home_texts.recheck(
                 request.tenant.site_config,
                 siteconfig.normalize(fresh_row.site_config),
@@ -3282,10 +3362,16 @@ def home_builder_view(request):
     page_cblocks = []
     # KAT-1/фидбэк 2026-08-26: кроме фикс-страниц, свои блоки может иметь КАЖДАЯ
     # категория (хост «catalog:<slug>») — берём такие хосты из самого конфига.
+    # FB-33 M6c1 (решение 10): хосты своих структур (объект, категория, группа) в форме не
+    # рисуются — их блоки правит только «Seitenaufbau» этой страницы
+    from apps.core import object_structure
+
     _hosts = list(siteconfig.PAGE_BLOCK_HOSTS) + sorted(
         h
         for h in (config.get("page_blocks") or {})
-        if h not in siteconfig.PAGE_BLOCK_HOSTS and siteconfig.is_page_block_host(h)
+        if h not in siteconfig.PAGE_BLOCK_HOSTS
+        and siteconfig.is_page_block_host(h)
+        and not object_structure.is_structure_host(h)
     )
     from apps.core import window_links  # E2: адрес окна блока страницы
 
@@ -4036,9 +4122,16 @@ def site_preview_draft(request):
     # (whitelist хостов, _clean_cblock, кап) на normalize ниже.
     if isinstance(data.get("page_blocks"), dict):
         # FB-27 R8: хосты и состав страниц — как сохранено (см. Save).
+        # M6c1: блоки своих структур черновик Студии не несёт (решение 10)
+        from apps.core import object_structure
+
         pages = site_schema.merge_pages(
             cfg.get("page_blocks") or {},
-            {h: b for h, b in data["page_blocks"].items() if isinstance(b, list)},
+            {
+                h: b
+                for h, b in data["page_blocks"].items()
+                if isinstance(b, list) and not object_structure.is_structure_host(h)
+            },
         )
         siteconfig.realign_block_overlays(cfg, new_page_blocks=pages)
         cfg["page_blocks"] = pages
@@ -4121,8 +4214,9 @@ def site_preview_draft(request):
             # пустым FAQ, и Save стёр бы вопросы)
             _parsed.pop("faq", None)
         cfg.update(_parsed)
-    # FB-33 M4c: страховка — сметает устаревший `scope` из старых данных (охват — в окне блока)
-    list_blocks.apply_type_scope(cfg)
+    # FB-33 M4c: страховка — сметает устаревший `scope` из старых данных (охват — в окне блока);
+    # M6c1: мимо хостов своих структур
+    _studio_type_scope(cfg)
     # STU-19a: the draft must show cabinet-owned settings as stored (no-op until 19e).
     from apps.core import page_settings
 
@@ -4133,7 +4227,6 @@ def site_preview_draft(request):
     accent = data.get("accent")
     if isinstance(accent, str) and re.fullmatch(r"#[0-9a-fA-F]{6}", accent.strip()):
         draft["_accent"] = accent.strip()
-    request.session["site_preview_draft"] = draft
     # SE-5b-2: автосейв черновика в БД — переживает закрытие браузера/смену устройства
     # (сессия теряется, черновик — нет). Пишем через .update(): (1) не триггерит сигнал
     # сброса кэша витрины (опубликованный контент не менялся), (2) дешевле полного save().
@@ -4150,6 +4243,8 @@ def site_preview_draft(request):
     with transaction.atomic():
         row = Tenant.objects.select_for_update().only("site_config").get(pk=request.tenant.pk)
         published = row.site_config if isinstance(row.site_config, dict) else {}
+        # FB-33 M6c1: хосты своих структур в черновике — как опубликовано (решение 10)
+        draft = _studio_keeps_structures(request, draft, published)
         new_cfg = {
             **published,
             "_draft": draft,
@@ -4157,6 +4252,7 @@ def site_preview_draft(request):
             "_draft_lang": siteconfig.content_locale(request, request.tenant),
         }
         Tenant.objects.filter(pk=row.pk).update(site_config=new_cfg)
+    request.session["site_preview_draft"] = draft
     return HttpResponse(status=204)
 
 
