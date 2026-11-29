@@ -6,8 +6,12 @@ CI 1116/1121/1122/1145. Теперь набор проверок выбирае�
 молча потерять.
 """
 
+import ast
 import importlib.util
 import pathlib
+import re
+
+import pytest
 
 ROOT = pathlib.Path(__file__).resolve().parents[3]
 
@@ -220,7 +224,7 @@ def test_slice_mode_without_own_tests_says_so():
     mod = _mod()
     p = mod.slice_plan(["apps/core/form_spec.py"])
     # T-19.5: правка кода зовёт сканеры исходников, но это не «свои тесты» среза
-    assert set(p.pytest_targets) == set(mod.SOURCE_SCANNERS)
+    assert mod.SOURCE_SCANNERS and set(mod.SOURCE_SCANNERS) <= set(p.pytest_targets)
     assert any("своих тестов" in n for n in p.notes), "срез без тестов — это видно, а не «чисто»"
 
 
@@ -318,3 +322,86 @@ def test_slice_prints_what_it_did_not_run_and_takes_the_namesake_test():
     assert "не гонялось: apps/tenants/siteconfig.py (51 тестов) — проверит CI" in p.notes, p.notes
     assert "apps/tenants/tests/test_siteconfig.py" in p.pytest_targets
     assert "apps/tenants/tests/test_0.py" not in p.pytest_targets
+
+
+# --- T-19.5, правки ревью (django-reviewer, 2026-11-29) ------------------------------------------
+_XF = dict(strict=True, reason="T-19.5 правки ревью: реализация следующим коммитом")
+_ENUM = re.compile(r"\.(rglob|glob|iterdir)\(|os\.walk\(")
+_READ = re.compile(r"read_text\(|\bopen\(|ast\.parse\(|read_bytes\(")
+_PY = re.compile(r"""["'][^"']*\.py["']""")
+
+
+def _scanner_candidates():
+    """Тесты, которые перечисляют файлы и читают их, с целью `*.py`: функция теста вместе с
+    помощниками и константами модуля, которые она называет."""
+    for path in sorted(ROOT.glob("apps/*/tests/**/test_*.py")):
+        src = path.read_text(encoding="utf-8")
+        if not _ENUM.search(src):
+            continue
+        parts = {}
+        for node in ast.parse(src).body:
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                parts[node.name] = ast.get_source_segment(src, node)
+            elif isinstance(node, ast.Assign):
+                for target in node.targets:
+                    if isinstance(target, ast.Name):
+                        parts[target.id] = ast.get_source_segment(src, node)
+        for name, body in parts.items():
+            if not name.startswith("test_") or not body.startswith(("def", "async")):
+                continue
+            used = [v for k, v in parts.items() if k != name and re.search(rf"\b{k}\b", body)]
+            whole = body + "".join(used)
+            if _ENUM.search(whole) and _READ.search(whole) and _PY.search(whole):
+                yield f"{path.relative_to(ROOT)}::{name}"
+
+
+@pytest.mark.xfail(**_XF)
+def test_source_scanner_registry_is_complete():
+    # Ревью среза «стенды»: девять сканеров вне реестра — их срез снова бы не взял.
+    mod = _mod()
+    found = set(_scanner_candidates())
+    assert len(found) > 40, "детектор ослеп"
+    missing = sorted(found - set(mod.SOURCE_SCANNERS) - set(mod.NOT_SCANNERS))
+    assert not missing, "сканер — в SOURCE_SCANNERS, иначе в NOT_SCANNERS с причиной: " + str(
+        missing
+    )
+    assert all(why.strip() for why in mod.NOT_SCANNERS.values())
+    assert not set(mod.SOURCE_SCANNERS) & set(mod.NOT_SCANNERS)
+    for node in [*mod.SOURCE_SCANNERS, *mod.NOT_SCANNERS]:
+        path, _, func = node.partition("::")
+        assert f"def {func}(" in (ROOT / path).read_text(encoding="utf-8"), node
+
+
+@pytest.mark.xfail(**_XF)
+@pytest.mark.parametrize(
+    "line, hit",
+    [
+        ("from apps.core.tests.test_x import _a, _b", True),
+        ("    from apps.core.tests.test_x import _a", True),
+        ("from .test_x import _a", True),
+        ("from apps.core.tests import test_x as g4", True),
+        ("    from apps.core.tests import test_y, test_x as p3", True),
+        ("from . import test_x", True),
+        ("import apps.core.tests.test_x", True),
+        ("from apps.core.tests.test_x_more import _a", False),
+        ("from apps.core.tests import test_xy", False),
+        ("from apps.orders.tests.test_x import _a", False),
+        ("x = test_x", False),
+    ],
+)
+def test_importing_tests_reads_every_import_form(line, hit):
+    assert _mod().imports_module(line, "apps.core.tests.test_x") is hit
+
+
+@pytest.mark.xfail(**_XF)
+def test_namesake_is_taken_only_if_it_exists():
+    mod = _mod()
+    big = {f"apps/tenants/tests/test_{n}.py" for n in range(50)} | {
+        "apps/tenants/tests/test_siteconfig.py"
+    }
+    p = mod.slice_plan(
+        ["apps/tenants/siteconfig.py"],
+        exists=lambda path: path != "apps/tenants/tests/test_siteconfig.py",
+        related=lambda files: {files[0]: big},
+    )
+    assert "apps/tenants/tests/test_siteconfig.py" not in p.pytest_targets

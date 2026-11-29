@@ -10,6 +10,8 @@
 import importlib.util
 import pathlib
 
+import pytest
+
 ROOT = pathlib.Path(__file__).resolve().parents[3]
 
 
@@ -353,26 +355,31 @@ def _git(root, *args):
     subprocess.run(["git", *args], cwd=root, check=True, capture_output=True)
 
 
-def _commit(root, name):
+def _commit(root, name, subject=None):
     (root / name).write_text(name)
     _git(root, "add", name)
-    _git(root, "commit", "-q", "-m", name)
+    _git(root, "commit", "-q", "-m", subject or name)
+
+
+def _repo(root):
+    _git(root, "init", "-q", "-b", "main")
+    _git(root, "config", "user.email", "t@t")
+    _git(root, "config", "user.name", "t")
+    _git(root, "config", "commit.gpgsign", "false")
+    _commit(root, "p0.py", "P0: план")
+    _git(root, "tag", "P0")
 
 
 def test_verify_takes_the_branch_of_the_dependency_as_the_base(tmp_path):
     root = tmp_path
-    _git(root, "init", "-q", "-b", "main")
-    _git(root, "config", "user.email", "t@t")
-    _git(root, "config", "user.name", "t")
-    _commit(root, "p0.py")
-    _git(root, "tag", "P0")
+    _repo(root)
     _git(root, "checkout", "-q", "-b", "sl-a")
-    _commit(root, "a.py")
+    _commit(root, "a.py", "FB-33 A: a")
     _git(root, "checkout", "-q", "-b", "sl-c", "P0")
-    _commit(root, "c.py")  # чужой срез, придёт в B слиянием
+    _commit(root, "c.py", "FB-33 C: c")  # чужой срез, придёт в B слиянием
     _git(root, "checkout", "-q", "-b", "sl-b", "sl-a")
-    _commit(root, "b.py")
-    _commit(root, "stray.py")
+    _commit(root, "b.py", "FB-33 B: b")
+    _commit(root, "stray.py", "FB-33 B: лишнее")
     _git(root, "merge", "-q", "--no-edit", "sl-c")
     m = _mod()
     slices = _plan(
@@ -386,3 +393,48 @@ def test_verify_takes_the_branch_of_the_dependency_as_the_base(tmp_path):
     found = m.verify(slices, touched)
     assert any("B" in f and "stray.py" in f for f in found), found
     assert not any("a.py" in f or "c.py" in f for f in found), found
+
+
+# --- T-14.3.1, правки ревью (django-reviewer, 2026-11-29) ---------------------------------------
+_XF = dict(strict=True, reason="T-14.3.1 правки ревью: реализация следующим коммитом")
+
+
+@pytest.mark.xfail(**_XF)
+def test_verify_credits_a_slice_only_with_commits_that_name_it(tmp_path):
+    # Стопка 18: ветку стопки перемотали в ветку M6c1 — коммиты координатора (план, передача,
+    # журнал) засчитались срезу. Срезу — только коммиты с его ID словом; остальные — строкой.
+    root = tmp_path
+    _repo(root)
+    _git(root, "checkout", "-q", "-b", "sl-a")
+    _commit(root, "a.py", "FB-33 M6b1: a")
+    _git(root, "checkout", "-q", "-b", "stack", "P0")
+    _commit(root, "handoff.md", "FB-33 стопка 18: передача")
+    _git(root, "checkout", "-q", "-b", "sl-b", "stack")  # ветка среза от перемотанной ветки стопки
+    _commit(root, "b.py", "FB-33 M6b1a: b")
+    _commit(root, "plan.md", "FB-33 стопка 18: журнал")
+    _git(root, "merge", "-q", "--no-edit", "sl-a")  # зависимость — вторым родителем
+    _commit(root, "b2.py", "FB-33 M6b1a: стык")
+    m = _mod()
+    slices = _plan(
+        "| M6b1 | P0 | `a.py` | — | 0 | `sl-a` |",
+        "| M6b1a | M6b1 | `b.py`, `b2.py` | — | 0 | `sl-b` |",
+    )
+    notes = []
+    touched, problems = m.touched_by_slice(slices, "P0", root=root, notes=notes)
+    assert problems == [], problems
+    assert touched == {"M6b1": ["a.py"], "M6b1a": ["b.py", "b2.py"]}, touched
+    assert m.verify(slices, touched) == []
+    assert any(n.startswith("M6b1a: не засчитано срезу: 2 коммита (") for n in notes), notes
+
+
+@pytest.mark.xfail(**_XF)
+def test_verify_slice_equal_to_the_base_is_a_note_not_a_finding(tmp_path):
+    root = tmp_path
+    _repo(root)
+    m = _mod()
+    slices = _plan("| P0 | — | `p0.py` | — | 0 | `P0` |")
+    notes = []
+    touched, problems = m.touched_by_slice(slices, "P0", root=root, notes=notes)
+    assert problems == [] and "P0" not in touched
+    assert m.verify(slices, touched) == []
+    assert any("P0" in n and "совпадает с базой" in n for n in notes), notes
