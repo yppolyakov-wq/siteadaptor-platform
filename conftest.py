@@ -92,18 +92,44 @@ def _structure_save_is_error():
 
 
 def _legacy_born(sender, instance, created, raw=False, **kwargs):
-    """Только что вставленная строка получает `{}` — как строка, вставленная старым web."""
+    """Только что вставленная строка получает `{}` — как строка, вставленная старым web.
+
+    Явное значение (`create(structure=…)`, клон с копией) шов молча не сбрасывает — ошибка:
+    такой тест проверяет новое хранилище и флага `M6_LEGACY_OBJECTS` нести не должен. `{}`
+    явно — то же, что даёт шов."""
     if not created or raw:
         return
+    from apps.core.models import structure_born
+
+    if instance.structure not in (structure_born(), {}):
+        raise AssertionError(
+            f"M6 шов: {sender._meta.label} создан с явным structure={instance.structure!r} — "
+            "модуль с M6_LEGACY_OBJECTS сбросил бы его в {}"
+        )
     sender._base_manager.filter(pk=instance.pk).update(structure={})
     instance.structure = {}
+
+
+def _connect_first(signal, receiver, sender, dispatch_uid):
+    """Подключить приёмник ПЕРВЫМ: остальные приёмники `post_save` (портал, кэш, поиск)
+    видят уже `{}`, а не «рождённое» значение. `Signal.receivers` — закрытое API Django
+    (список `(lookup_key, ref, is_async)`); тестовый шов, прод-код его не трогает."""
+    signal.connect(receiver, sender=sender, weak=False, dispatch_uid=dispatch_uid)
+    with signal.lock:
+        ours = [r for r in signal.receivers if r[0][0] == dispatch_uid]
+        signal.receivers[:] = ours + [r for r in signal.receivers if r[0][0] != dispatch_uid]
+        signal.sender_receivers_cache.clear()
 
 
 @contextlib.contextmanager
 def legacy_objects_seam():
     """FB-33 M6 §4.1: шов тестов старого хранилища. Объект, созданный в тесте (фабрикой,
     `create` или прод-кодом), после вставки получает `structure = {}` («не тронуто») —
-    читается старое хранилище. `structure_born`, писатель и читатель не подменяются."""
+    читается старое хранилище. `structure_born`, писатель и читатель не подменяются.
+
+    Ограничение: `bulk_create` не шлёт `post_save` — такие объекты остаются «рождёнными»
+    (`{"v": 1}`); тесту старого хранилища с `bulk_create` нужно `update(structure={})` после
+    вставки (план §12.5)."""
     from django.apps import apps
     from django.db.models.signals import post_save
 
@@ -111,9 +137,7 @@ def legacy_objects_seam():
 
     models = [m for m in apps.get_models() if issubclass(m, OwnStructureMixin)]
     for model in models:
-        post_save.connect(
-            _legacy_born, sender=model, weak=False, dispatch_uid=f"m6-legacy-{model._meta.label}"
-        )
+        _connect_first(post_save, _legacy_born, model, f"m6-legacy-{model._meta.label}")
     try:
         yield
     finally:

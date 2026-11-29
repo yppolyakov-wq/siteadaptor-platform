@@ -37,7 +37,10 @@ def structure_born() -> dict:
 
     Строки, вставленные старым web в окне деплоя, и все существующие строки получают `{}`
     (`db_default`, «не тронуто»: читается старое хранилище). План
-    `docs/fb33-m6-plan-2026-11-27.md` §4.1."""
+    `docs/fb33-m6-plan-2026-11-27.md` §4.1.
+
+    Импортируется миграциями двенадцати моделей (`default=apps.core.models.structure_born`) —
+    не переименовывать и не удалять."""
     return {"v": 1}
 
 
@@ -57,15 +60,26 @@ class OwnStructureMixin(models.Model):
     class Meta:
         abstract = True
 
-    def _do_update(self, base_qs, using, pk_val, values, update_fields, forced_update):
-        # Закрытое API Django 5.2 (`Model._save_table`); сигнатуру держит замок
-        # `test_m6_do_update_signature_matches_django`. `values` — (поле, модель, значение).
+    def save(self, *args, **kwargs):
+        # Предупреждение — только по ЯВНОМУ `update_fields` вызывающего: у экземпляра из
+        # `.defer()/.only()` Django сам выводит `update_fields` из загруженных полей (туда
+        # попадает `structure`), это не ошибка вызывающего. Позиционный `update_fields` —
+        # четвёртый аргумент (устаревшая форма Django 5.x).
+        update_fields = kwargs.get("update_fields", args[3] if len(args) > 3 else None)
         if update_fields is not None and self.STRUCTURE_FIELD in update_fields:
             logger.warning(
                 "M6: save(update_fields=…) не пишет structure (%s %s) — писатель object_structure",
                 self._meta.label,
-                pk_val,
+                self.pk,
             )
+        super().save(*args, **kwargs)
+
+    save.alters_data = True
+
+    def _do_update(self, base_qs, using, pk_val, values, update_fields, forced_update):
+        # Закрытое API Django 5.2 (`Model._save_table`); сигнатуру держит замок
+        # `test_m6_do_update_signature_matches_django`. `values` — (поле, модель, значение).
+        # Только фильтр: колонку не пишет никакой `UPDATE` через `save()`.
         values = [v for v in values if v[0].name != self.STRUCTURE_FIELD]
         return super()._do_update(base_qs, using, pk_val, values, update_fields, forced_update)
 

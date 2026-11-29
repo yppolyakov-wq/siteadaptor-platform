@@ -11,8 +11,6 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-import pytest
-
 ROOT = Path(__file__).resolve().parents[3]
 PGOPTIONS = "-e PGOPTIONS=-clock_timeout=3000"
 
@@ -36,9 +34,9 @@ def test_deploy_sh_tenant_migrate_has_lock_timeout():
         assert line.index(PGOPTIONS) < line.index("migrate_schemas"), line
     for step in ("5", "6a", "8"):
         assert "PGOPTIONS" not in steps[step], f"шаг [{step}] не должен нести PGOPTIONS"
-    # во всём файле — ровно две строки с переменной (обе в [6b])
+    # во всём файле — три строки с переменной (все в [6b])
     whole = (ROOT / "scripts" / "deploy.sh").read_text()
-    assert whole.count("PGOPTIONS=") == 2
+    assert whole.count("PGOPTIONS=") == 3  # две миграции + печать SHOW lock_timeout
 
 
 def test_m6_databases_options_do_not_override_pgoptions():
@@ -60,7 +58,6 @@ def test_m6_databases_options_do_not_override_pgoptions():
             assert "options" not in consts, f"{name}.py: {ast.unparse(node)[:120]}"
 
 
-@pytest.mark.xfail(strict=True, reason="правка ревью M6a1: печать SHOW lock_timeout в [6b]")
 def test_deploy_sh_prints_lock_timeout_before_tenant_migrate():
     """Шаг [6b] один раз печатает `SHOW lock_timeout` тем же окружением — до миграций."""
     body = _steps()["6b"]

@@ -27,7 +27,6 @@ pytestmark = pytest.mark.django_db
 # 1 ───────────────────────────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason="правка ревью M6a1: update_fields от defer — не явный")
 @pytest.mark.parametrize("label", MODELS)
 def test_m6_defer_save_neither_warns_nor_writes(label, caplog):
     """`.defer(<поле>).get().save()` — `update_fields` выводит Django, не вызывающий:
@@ -107,7 +106,6 @@ def test_m6_no_structure_write_bypasses_save_outside_writer():
 # 3 ───────────────────────────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason="правка ревью M6a1: шов молча сбрасывал явное значение")
 def test_m6_seam_explicit_structure_on_create_is_error():
     import conftest
     from apps.events.models import Teacher
@@ -119,7 +117,6 @@ def test_m6_seam_explicit_structure_on_create_is_error():
         Teacher.objects.create(name="Leer", structure={})
 
 
-@pytest.mark.xfail(strict=True, reason="правка ревью M6a1: приёмник шва подключался последним")
 def test_m6_seam_receiver_runs_before_other_post_save():
     import conftest
     from apps.events.models import Teacher
@@ -139,7 +136,6 @@ def test_m6_seam_receiver_runs_before_other_post_save():
     assert seen == [{}]
 
 
-@pytest.mark.xfail(strict=True, reason="правка ревью M6a1: ограничение bulk_create не описано")
 def test_m6_seam_documents_bulk_create_limit():
     conf = (ROOT / "conftest.py").read_text()
     assert "bulk_create" in conf.split("def legacy_objects_seam", 1)[1].split("@pytest", 1)[0]
@@ -148,7 +144,6 @@ def test_m6_seam_documents_bulk_create_limit():
 # 4 ───────────────────────────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason="правка ревью M6a1: пустой ключ давал host=''")
 def test_m6_promo_group_page_empty_key_is_error():
     from apps.promotions.models import PromoGroupPage
 
@@ -157,7 +152,6 @@ def test_m6_promo_group_page_empty_key_is_error():
     assert not PromoGroupPage.objects.exists()
 
 
-@pytest.mark.xfail(strict=True, reason="правка ревью M6a1: CheckConstraint key/host")
 @pytest.mark.parametrize("empty", ["key", "host"])
 def test_m6_promo_group_page_empty_key_or_host_rejected_by_db(empty):
     from apps.promotions.models import PromoGroupPage
@@ -168,7 +162,6 @@ def test_m6_promo_group_page_empty_key_or_host_rejected_by_db(empty):
         PromoGroupPage.objects.bulk_create([PromoGroupPage(**row)])
 
 
-@pytest.mark.xfail(strict=True, reason="правка ревью M6a1: ограничения — в миграции 0039")
 def test_m6_promo_group_page_constraints_in_migration_0039():
     from apps.promotions.models import PromoGroupPage
 

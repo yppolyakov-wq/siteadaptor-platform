@@ -42,6 +42,16 @@ class Migration(migrations.Migration):
             ],
             options={
                 "ordering": ["key"],
+                "constraints": [
+                    models.CheckConstraint(
+                        condition=models.Q(("key", ""), _negated=True),
+                        name="promo_group_page_key_nonempty",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(("host", ""), _negated=True),
+                        name="promo_group_page_host_nonempty",
+                    ),
+                ],
             },
         ),
     ]

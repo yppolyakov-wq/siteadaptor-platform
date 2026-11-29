@@ -748,11 +748,22 @@ class PromoGroupPage(TimestampedModel, OwnStructureMixin):
 
     class Meta:
         ordering = ["key"]
+        constraints = [
+            # `bulk_create` минует `save()`: пустые ключ и код страницы держит БД.
+            models.CheckConstraint(
+                condition=~models.Q(key=""), name="promo_group_page_key_nonempty"
+            ),
+            models.CheckConstraint(
+                condition=~models.Q(host=""), name="promo_group_page_host_nonempty"
+            ),
+        ]
 
     def __str__(self):
         return self.key
 
     def save(self, *args, **kwargs):
+        if not self.key:
+            raise ValueError("PromoGroupPage: пустой key — у страницы группы нет кода")
         if self._state.adding and not self.host:
             from apps.tenants.siteconfig import promo_group_host
 

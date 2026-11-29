@@ -203,7 +203,11 @@ else
 	# Занятая блокировка (код LOCK_BUSY) — не сбой миграций: повтор ждал бы её ещё раз.
 	# FB-33 M6a1: lock_timeout 3 с на каждую DDL схем (переменная PGOPTIONS libpq, слитно —
 	# раскрывается без кавычек): долгая транзакция витрины даёт отказ и повтор, а не очередь
-	# за ACCESS EXCLUSIVE. Действует на все будущие миграции схем.
+	# за ACCESS EXCLUSIVE. Действует на все будущие миграции схем. Один раз перед миграциями —
+	# печать действующего значения тем же окружением (`OPTIONS["options"]` у БД перебил бы
+	# PGOPTIONS; замок `test_m6_databases_options_do_not_override_pgoptions`).
+	$COMPOSE run --rm -e PGOPTIONS=-clock_timeout=3000 web python manage.py shell -c "from django.db import connection; c = connection.cursor(); c.execute('SHOW lock_timeout'); print('    lock_timeout миграций схем:', c.fetchone()[0])" \
+		|| echo "    lock_timeout не прочитан — миграции идут дальше"
 	rc=0
 	# shellcheck disable=SC2086
 	$COMPOSE run --rm $LOCK_ENV -e PGOPTIONS=-clock_timeout=3000 web python manage.py run_locked migrate_schemas --tenant --executor=multiprocessing || rc=$?
