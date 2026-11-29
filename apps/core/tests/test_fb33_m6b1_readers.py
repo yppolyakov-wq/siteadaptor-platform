@@ -199,7 +199,6 @@ M6B1A_FILES = (
 )
 
 
-@pytest.mark.xfail(strict=True, reason="M6b1a: читатели среза ещё не зовут `page()`")
 @pytest.mark.parametrize("rel", M6B1A_FILES)
 def test_m6b1a_readers_read_through_page(rel):
     """Срезовая половина замка 37: строки А среза M6b1a читают через `page()`."""
@@ -247,7 +246,6 @@ def test_m6_legacy_goldens_unchanged():
 
 
 @pytest.mark.django_db
-@pytest.mark.xfail(strict=True, reason="M6b1a: аудит LMIV ещё читает `page_override` напрямую")
 def test_m6_lmiv_audit_reads_effective_page(monkeypatch):
     from django.db import connection
 
@@ -277,6 +275,7 @@ def _lmiv_case(monkeypatch):
     value = os_.candidate(tenant.site_config, r, own)
     value["sections"]["hidden"] = ["info"]
     os_.write(r, value, user=full_rights(monkeypatch), base=os_.fingerprint(stored(own)))
+    own.refresh_from_db()
     Tenant.objects.filter(pk=tenant.pk).update(business_type="bakery")
     tenant.business_type = "bakery"
     old = legacy(product(page_override={"hidden": ["info"]}))  # не тронут — считается

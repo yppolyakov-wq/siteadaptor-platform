@@ -43,7 +43,7 @@ SHARED = {
 }
 TEMPLATE = {
     "product": "storefront/product_detail.html",
-    "service": "storefront/service_detail.html",
+    "service": "storefront/service_slots.html",  # деталь услуги с выбором времени
     "stay": "storefront/stay_detail.html",
     "event": "storefront/event_detail.html",
     "tour": "storefront/tour_detail.html",
@@ -171,11 +171,16 @@ KINDS6 = ["product", "service", "stay", "event", "tour", "promo"]
 # 39 ───────────────────────────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason="M6b1a: детали ещё не читают копию через `page()`")
 @pytest.mark.parametrize("kind", KINDS6)
 def test_m6_detail_query_budget(site, monkeypatch, kind):
-    """Своя копия рисуется без лишних запросов: «+0» против не тронутого и наследующего."""
-    set_config(site, page_blocks={SHARED[kind]: [text_block("pb-a", "Gemeinsam")]})
+    """Своя копия рисуется без лишних запросов: «+0» против не тронутого и наследующего
+    (блоков столько же: каждый блок рисуется со своими контекст-процессорами)."""
+    rows = [text_block("pb-a", "Gemeinsam"), text_block("pb-b", "Zweiter")]
+    set_config(site, page_blocks={SHARED[kind]: rows})
+
+    def mutate(value):
+        value["rows"][-1]["data"]["title"] = "Nur hier"
+
     obj = _make(kind)
     counts = {}
     for state in ("legacy", "inherit", "own"):
@@ -185,7 +190,7 @@ def test_m6_detail_query_budget(site, monkeypatch, kind):
             type(obj)._base_manager.filter(pk=obj.pk).update(structure={"v": 1})
             obj.refresh_from_db()
         else:
-            _own(site, monkeypatch, kind, obj, _add_own_block("Nur hier"))
+            _own(site, monkeypatch, kind, obj, mutate)
         _render(kind, obj, site)  # прогрев кэшей процесса
         with CaptureQueriesContext(connection) as ctx:
             html, _c = _render(kind, obj, site)
@@ -204,7 +209,6 @@ def test_m6_detail_query_budget_listing_pages(kind):
 # 42 ───────────────────────────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason="M6b1a: детали ещё не читают копию через `page()`")
 def test_m6_own_page_replaces_shared_rows(site, monkeypatch):
     """Правка общей после копии до «своей» страницы не доходит: строки, разделы, настройки."""
     from apps.tenants import siteconfig
@@ -247,7 +251,6 @@ def test_m6_own_page_replaces_shared_rows(site, monkeypatch):
     assert ctx["related_layout"]["cols"] == 2
 
 
-@pytest.mark.xfail(strict=True, reason="M6b1a: детали ещё не читают копию через `page()`")
 @pytest.mark.parametrize("kind", ["event", "tour", "service"])
 def test_m6_own_page_order_from_copy(site, monkeypatch, kind):
     """Свой порядок разделов копии (событие, тур, услуга) — не общий."""
@@ -275,7 +278,6 @@ def test_m6_own_page_order_from_copy(site, monkeypatch, kind):
 # 43 ───────────────────────────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason="M6b1a: старый хост объекта ещё рисуется")
 @pytest.mark.parametrize("kind", KINDS6)
 def test_m6_inherit_ignores_old_host_and_override(site, kind):
     obj = _make(kind)
@@ -302,7 +304,6 @@ def test_m6_inherit_ignores_old_host_and_override(site, kind):
 # 44 ───────────────────────────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason="M6b1a: черновик копии в превью ещё не читается")
 def test_m6_preview_draft_of_other_object_not_applied(site, monkeypatch):
     from apps.core import detail_parts, page_settings
 
@@ -328,7 +329,6 @@ def test_m6_preview_draft_of_other_object_not_applied(site, monkeypatch):
 # 45 ───────────────────────────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason="M6b1a: тег блоков ещё не знает своей страницы")
 def test_m6_404_never_sees_own_page(site, monkeypatch):
     from django.template import Context
 
@@ -360,7 +360,6 @@ def test_m6_404_never_sees_own_page(site, monkeypatch):
 # 46 ───────────────────────────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason="M6b1a: своя страница ещё печатает `data-pb-host`")
 @pytest.mark.parametrize("kind", ["product", "event", "promo"])
 def test_m6_own_page_has_no_pb_host(site, monkeypatch, kind):
     set_config(site, page_blocks={SHARED[kind]: [text_block("pb-a", "Gemeinsam")]})
@@ -377,7 +376,6 @@ def test_m6_own_page_has_no_pb_host(site, monkeypatch, kind):
 # 49 ───────────────────────────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason="M6b1a: переводы копии ещё не накладываются")
 def test_m6_copy_overlay_localized_german_fallback_marked(site, monkeypatch):
     set_config(
         site,

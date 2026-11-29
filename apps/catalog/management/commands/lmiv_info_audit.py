@@ -30,14 +30,31 @@ def site_hides_info(config) -> bool:
 
 
 def products_hiding_info(config) -> int:
-    """Товары, у которых своя структура скрывает `info` (сохранённое, без замка LMIV)."""
+    """Товары, у которых своя структура скрывает `info` (сохранённое, без замка LMIV).
+    FB-33 M6b1a: состояние — `object_structure.state_of`; не тронутый (`{}`) — старые
+    отличия `page_override`, своя копия — её сохранённые скрытые разделы, наследующий —
+    ничего своего (старые отличия у него не читаются)."""
+    from django.db.models import Q
+
     from apps.catalog.models import Product
     from apps.core import object_structure
 
     count = 0
-    for product in Product.objects.exclude(page_override={}).only("pk", "page_override"):
-        own = object_structure.clean(object_structure._state(config or {}, product), "catalog")
-        if "info" in own.get("hidden", []):
+    candidates = Product.objects.filter(
+        (Q(structure={}) & ~Q(page_override={})) | Q(structure__has_key="rows")
+    ).only("pk", "page_override", "structure")
+    for product in candidates:
+        state = object_structure.state_of(product)
+        if state == object_structure.STATE_LEGACY:
+            hidden = object_structure.clean(
+                object_structure._state(config or {}, product), "catalog"
+            ).get("hidden", [])
+        elif state == object_structure.STATE_OWN:
+            sections = product.structure.get("sections")
+            hidden = sections.get("hidden", []) if isinstance(sections, dict) else []
+        else:
+            continue
+        if "info" in hidden:
             count += 1
     return count
 

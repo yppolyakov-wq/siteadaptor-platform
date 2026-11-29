@@ -145,6 +145,9 @@ def _detail_ctx(request, promo, form) -> dict:
             }
     # STU-15a / FB-32 S6f: конфиг тем же путём, что обзор акций (черновик в превью)
     _cfg_raw = _promo_page_config(request) if getattr(request, "tenant", None) else {}
+    # FB-33 M6b1a: эффективная страница акции (своя копия — её строки и разделы)
+    own_page = detail_parts.object_page(request, _cfg_raw, "promo", promo)
+    _cfg_raw = detail_parts.page_config(_cfg_raw, own_page)
     # DL-16.3 (AD3): «Weitere Aktionen» — та же группа, иначе другие активные.
     # FB-32 S6f: скрыт строкой «Seitenaufbau» — без запросов
     show_related = (_cfg_raw or {}).get("promo_show_related") is not False
@@ -176,6 +179,7 @@ def _detail_ctx(request, promo, form) -> dict:
         _cfg_raw,
         promo,
         (_sd or {}).get("promo_detail_style", "") if isinstance(_sd, dict) else "",
+        own_page,
     )
 
     # T-8.2: что делает кнопка акции (заказ / отложить / заявка / только показать).
@@ -190,6 +194,7 @@ def _detail_ctx(request, promo, form) -> dict:
         # В5 V5-5: канал/карточка каталога — скрытыми полями форм (страница не кэшируется)
         "attr": attribution.context(request),
         "promotion": promo,
+        "own_page": own_page,
         "promo_response": resp,
         "promo_detail_style": detail_style,
         "form": form,
@@ -472,15 +477,14 @@ def storefront_home(request):
 #: Сколько акций должно быть в группе, чтобы она получила СВОЮ секцию с
 #: заголовком. Сетка страницы — 3 колонки, поэтому группа из одной карточки
 #: оставляет две трети строки пустыми (фидбэк владельца 2026-08-07).
-def _detail_style(cfg, promo, site_default: str) -> str:
-    """FB-31 P3: вид строки «Angebot» детали акции — правило `promo_parts.detail_parts`."""
-    from apps.core import object_structure
+def _detail_style(cfg, promo, site_default: str, own_page=None) -> str:
+    """FB-31 P3: вид строки «Angebot» детали акции — правило `promo_parts.detail_parts`.
+    FB-33 M6b1a: свой хост и свой код шаблона — только у не тронутой акции (`own_page`)."""
     from apps.core import page_parts as pp
 
     from . import promo_parts
 
-    host = object_structure.object_host("promo", promo)
-    parts = promo_parts.detail_parts(cfg, promo.page_style, site_default, host)
+    parts = promo_parts.promo_detail_parts(cfg, promo, site_default, own_page)
     return pp.legacy_code(promo_parts.PROMO_DETAIL, parts)
 
 
@@ -2436,9 +2440,13 @@ def product_detail(request, pk=None, pslug=None, cslug=None):
     from .price_layer import attach_promos
 
     _raw, _prev = page_settings.preview_raw(request)
+    # FB-33 M6b1a: эффективная страница товара (своя копия — её строки, разделы, настройки)
+    own_page = detail_parts.object_page(request, _raw, "product", product)
+    _raw = detail_parts.page_config(_raw, own_page)
     _cfg = siteconfig.normalize(_raw)
     # DL-14: атрибуты «полных рядов» ставит шаблон (spread + авто-колонки по числу).
-    related_layout = _cfg["detail_related_layout"]
+    # FB-33 M6 §6.3: «Ähnliche Produkte» — настройка копии (`product_related`)
+    related_layout = object_structure.setting(own_page, _cfg, "product_related")
     related_mode = siteconfig.related_mode(related_layout)  # FB-31 P5 R7: вид «Wie»
     limit = related_layout.get("max", siteconfig.RELATED_MAX_DEFAULT)
     related = attach_promos(
@@ -2467,6 +2475,7 @@ def product_detail(request, pk=None, pslug=None, cslug=None):
         "storefront/product_detail.html",
         {
             "product": product,
+            "own_page": own_page,
             # P6 «ценовой слой»: активная акция на ЭТОТ товар — баннер с промо-ценой
             # и ссылкой на акцию (чекаут по промо-цене — там, /p/<uuid>/kaufen/).
             "target_promo": (target_promo := promo_for_product(product)),

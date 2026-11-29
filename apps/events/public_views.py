@@ -24,6 +24,7 @@ from django.utils.translation import gettext as _
 from apps.billing import connect
 from apps.core import (
     design_samples,
+    detail_parts,
     listing_composition,
     object_structure,
     option_trackers,
@@ -350,6 +351,9 @@ def veranstaltung_detail(request, pk):
     # SE-2b-2: при ?preview=1 берём черновик из сессии (on-canvas правка порядка/
     # видимости тематических секций детальной), иначе — сохранённый site_config.
     _raw = page_settings.raw_config(request)
+    # FB-33 M6b1a: эффективная страница события (своя копия — её строки, разделы, шаблон)
+    own_page = detail_parts.object_page(request, _raw, "event", event)
+    _raw = detail_parts.page_config(_raw, own_page)
     _hidden = object_structure.effective_hidden(_raw, "events", event)
 
     from apps.core import detail_sections
@@ -358,6 +362,7 @@ def veranstaltung_detail(request, pk):
 
     ctx = {
         "event": event,
+        "own_page": own_page,
         # UA2-1 (U-A): единый контракт продаваемой сущности (шов UA3/UA4).
         "sellable": sellable_for("event", event),
         # UA4-4b: отзывы о событии (generic reviews.Review, только верифиц. участники).
@@ -1001,7 +1006,6 @@ def _tours_flat(request) -> bool:
 def _detail_flow(raw, order, kind="", obj=None) -> dict:
     """FB-31 P5: поток тела детали события/тура и `part` хвоста блоков (R8: со своими
     блоками объекта между разделами)."""
-    from apps.core import detail_parts
     from apps.tenants import siteconfig
 
     rows = (siteconfig.normalize(raw).get("page_blocks") or {}).get("event_detail") or []
@@ -1074,6 +1078,9 @@ def tour_detail(request, slug):
     audience = route_audience(request, tour)
     stops = tour.route(audience)
     raw = page_settings.raw_config(request)
+    # FB-33 M6b1a: эффективная страница тура (своя копия — её строки, разделы, шаблон)
+    own_page = detail_parts.object_page(request, raw, "tour", tour)
+    raw = detail_parts.page_config(raw, own_page)
     order = object_structure.effective_order(raw, "events", tour)
     labels = detail_sections.section_labels("events")
     return render(
@@ -1081,6 +1088,7 @@ def tour_detail(request, slug):
         "storefront/tour_detail.html",
         {
             "tour": tour,
+            "own_page": own_page,
             "audience": audience,
             "route_days": itinerary_mod.by_day(stops),
             "route_points": itinerary_mod.map_points(stops),
