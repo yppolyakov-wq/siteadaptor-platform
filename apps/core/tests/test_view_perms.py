@@ -17,6 +17,8 @@ from apps.core.models import Membership
 from apps.core.tests import legacy_role_gates as LG
 from apps.tenants.tests.factories import TenantFactory
 
+M6_LEGACY_OBJECTS = True  # FB-33 M6 §4.1: объекты тестов — «не тронуто» (шов, стопка 20)
+
 OWNER_ONLY_KEYS = frozenset(permissions.PERMS) - permissions.PRESETS["admin"]
 ADMIN_ONLY_KEYS = permissions.PRESETS["admin"] - permissions.PRESETS["staff"]
 # E6.7f: «сегодня у staff» = пресет E6.7a; ключи, снятые В-2/В-3, — осознанно admin-дефолт.

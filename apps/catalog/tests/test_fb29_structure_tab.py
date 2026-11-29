@@ -13,6 +13,8 @@ from apps.catalog.tests.factories import ProductFactory
 from apps.catalog.tests.test_views import _attach_session_user
 from apps.core import object_structure as ost
 
+M6_LEGACY_OBJECTS = True  # FB-33 M6 §4.1: объекты тестов — «не тронуто» (шов, стопка 20)
+
 BASE = {
     "name_de": "Tee", "name_en": "", "description_de": "", "description_en": "",
     "base_price": "2.00", "currency": "EUR", "sku": "", "is_active": "on",

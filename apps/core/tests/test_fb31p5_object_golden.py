@@ -16,6 +16,8 @@ from django.utils import timezone
 
 from apps.core.tests import test_fb31p5_detail_golden as g
 
+M6_LEGACY_OBJECTS = True  # FB-33 M6 §4.1: объекты тестов — «не тронуто» (шов, стопка 20)
+
 pytestmark = pytest.mark.django_db
 
 OWN = {"key": "text", "id": "t-own", "data": {"title": "Nur hier", "body": "Eigener Block"}}

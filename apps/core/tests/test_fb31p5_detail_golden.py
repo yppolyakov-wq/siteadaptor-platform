@@ -20,6 +20,8 @@ from django.utils import timezone
 from apps.promotions.tests import test_fb31p3_promo_golden as _p3
 from apps.tenants.tests.factories import TenantFactory
 
+M6_LEGACY_OBJECTS = True  # FB-33 M6 §4.1: объекты тестов — «не тронуто» (шов, стопка 20)
+
 pytestmark = pytest.mark.django_db
 GOLDEN = Path(__file__).parent / "golden_fb31p5"
 UPDATE = os.environ.get("FB31P5_GOLDEN") == "update"

@@ -1,5 +1,8 @@
 """Общие фикстуры всех тестов."""
 
+import contextlib
+import logging
+
 import pytest
 
 
@@ -64,6 +67,68 @@ def _legacy_template_codes(request):
     from apps.core.page_axes_migration import legacy_view
 
     with legacy_view(True):
+        yield
+
+
+class StructureSaveIsError(logging.Handler):
+    """FB-33 M6 §5.3: `save(update_fields=[…, "structure"])` поле не пишет — в проде
+    предупреждение в логе, в тестах ошибка (писатель структуры — только `object_structure`)."""
+
+    def emit(self, record):
+        message = record.getMessage()
+        if message.startswith("M6: save(update_fields"):
+            raise AssertionError(message)
+
+
+@pytest.fixture(autouse=True)
+def _structure_save_is_error():
+    log = logging.getLogger("apps.core.models")
+    handler = StructureSaveIsError(level=logging.WARNING)
+    log.addHandler(handler)
+    try:
+        yield
+    finally:
+        log.removeHandler(handler)
+
+
+def _legacy_born(sender, instance, created, raw=False, **kwargs):
+    """Только что вставленная строка получает `{}` — как строка, вставленная старым web."""
+    if not created or raw:
+        return
+    sender._base_manager.filter(pk=instance.pk).update(structure={})
+    instance.structure = {}
+
+
+@contextlib.contextmanager
+def legacy_objects_seam():
+    """FB-33 M6 §4.1: шов тестов старого хранилища. Объект, созданный в тесте (фабрикой,
+    `create` или прод-кодом), после вставки получает `structure = {}` («не тронуто») —
+    читается старое хранилище. `structure_born`, писатель и читатель не подменяются."""
+    from django.apps import apps
+    from django.db.models.signals import post_save
+
+    from apps.core.models import OwnStructureMixin
+
+    models = [m for m in apps.get_models() if issubclass(m, OwnStructureMixin)]
+    for model in models:
+        post_save.connect(
+            _legacy_born, sender=model, weak=False, dispatch_uid=f"m6-legacy-{model._meta.label}"
+        )
+    try:
+        yield
+    finally:
+        for model in models:
+            post_save.disconnect(sender=model, dispatch_uid=f"m6-legacy-{model._meta.label}")
+
+
+@pytest.fixture(autouse=True)
+def _m6_legacy_objects(request):
+    """Модуль старого хранилища объявляет `M6_LEGACY_OBJECTS = True` (список только
+    сокращается — замок `test_m6_legacy_flag_modules_only_shrink`; шов снимает стопка 20)."""
+    if not getattr(request.module, "M6_LEGACY_OBJECTS", False):
+        yield
+        return
+    with legacy_objects_seam():
         yield
 
 

@@ -21,6 +21,8 @@ from apps.publishing.models import Channel
 from apps.secrets import crypto
 from apps.tenants.tests.factories import TenantFactory
 
+M6_LEGACY_OBJECTS = True  # FB-33 M6 §4.1: объекты тестов — «не тронуто» (шов, стопка 20)
+
 pytestmark = [pytest.mark.django_db, pytest.mark.urls("config.urls_tenant")]
 
 IMG = [{"url": "/media/p.webp", "is_primary": True}]

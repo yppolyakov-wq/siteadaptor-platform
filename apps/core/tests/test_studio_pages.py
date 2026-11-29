@@ -22,6 +22,8 @@ from django.urls import get_resolver
 from apps.core import compositions
 from apps.core import studio_pages as sp
 
+M6_LEGACY_OBJECTS = True  # FB-33 M6 §4.1: объекты тестов — «не тронуто» (шов, стопка 20)
+
 
 def _tenant_url_names() -> set[str]:
     resolver = get_resolver("config.urls_tenant")

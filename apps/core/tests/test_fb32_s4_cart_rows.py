@@ -9,6 +9,8 @@ from apps.core.tests.test_fb27_r2_draft import Browser
 from apps.core.tests.test_fb29_banner_pick import _cfg, _tenant
 from apps.core.tests.test_fb31p5_detail_golden import _req
 
+M6_LEGACY_OBJECTS = True  # FB-33 M6 §4.1: объекты тестов — «не тронуто» (шов, стопка 20)
+
 pytestmark = pytest.mark.django_db
 
 TEXT = {

@@ -14,6 +14,8 @@ from django.urls import reverse
 from apps.core import nav_registry
 from apps.core.templatetags.cabinet import HUB_TABS
 
+M6_LEGACY_OBJECTS = True  # FB-33 M6 §4.1: объекты тестов — «не тронуто» (шов, стопка 20)
+
 pytestmark = pytest.mark.django_db
 
 

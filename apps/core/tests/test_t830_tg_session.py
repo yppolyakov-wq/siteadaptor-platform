@@ -19,6 +19,8 @@ from apps.core.models import Membership
 from apps.platform_bot import links
 from apps.tenants.tests.factories import TenantFactory
 
+M6_LEGACY_OBJECTS = True  # FB-33 M6 §4.1: объекты тестов — «не тронуто» (шов, стопка 20)
+
 pytestmark = pytest.mark.django_db
 UID = 515151
 

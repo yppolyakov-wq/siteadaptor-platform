@@ -9,6 +9,8 @@ import pytest
 from django.conf import settings
 from django.template.loader import render_to_string
 
+M6_LEGACY_OBJECTS = True  # FB-33 M6 §4.1: объекты тестов — «не тронуто» (шов, стопка 20)
+
 ROOT = Path(settings.BASE_DIR) / "templates"
 
 # экран → маршрут «создать», на который ведёт кнопка пустого состояния

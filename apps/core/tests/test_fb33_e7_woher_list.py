@@ -27,6 +27,8 @@ from apps.core.tests.test_fb33_m5d4d_events import _event, _tour
 from apps.core.tests.test_fb33_m5d4d_events import _inhalt as _event_inhalt
 from apps.core.tests.test_fb33_m5d4d_events import _tenant as _event_tenant
 
+M6_LEGACY_OBJECTS = True  # FB-33 M6 §4.1: объекты тестов — «не тронуто» (шов, стопка 20)
+
 pytestmark = pytest.mark.django_db
 
 ROOT = Path(__file__).resolve().parents[3]

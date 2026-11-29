@@ -10,6 +10,8 @@ from apps.core.tests import test_fb33_m2g_before as before
 from apps.core.tests.test_fb31p5_object_schema import _code, _tenant, can_edit  # noqa: F401
 from apps.tenants import siteconfig
 
+M6_LEGACY_OBJECTS = True  # FB-33 M6 §4.1: объекты тестов — «не тронуто» (шов, стопка 20)
+
 pytestmark = pytest.mark.django_db
 frozen_now = before.frozen_now
 B1 = {"key": "text", "id": "b1", "data": {"title": "Zwischen", "body": "x"}}

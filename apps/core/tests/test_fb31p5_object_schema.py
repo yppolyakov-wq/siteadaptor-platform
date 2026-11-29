@@ -9,6 +9,8 @@ from apps.core.tests import test_fb31p5_detail_golden as g
 from apps.core.tests import test_fb31p5_object_golden as og
 from apps.tenants import siteconfig
 
+M6_LEGACY_OBJECTS = True  # FB-33 M6 §4.1: объекты тестов — «не тронуто» (шов, стопка 20)
+
 pytestmark = pytest.mark.django_db
 
 SHARED = {"key": "text", "id": "t-sh", "data": {"title": "Allgemein", "body": "Für alle"}}

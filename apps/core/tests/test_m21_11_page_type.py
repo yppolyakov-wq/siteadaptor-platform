@@ -11,6 +11,8 @@ from django.conf import settings
 from apps.core import studio_pages as sp
 from apps.tenants import siteconfig
 
+M6_LEGACY_OBJECTS = True  # FB-33 M6 §4.1: объекты тестов — «не тронуто» (шов, стопка 20)
+
 TEMPLATES = Path(settings.BASE_DIR) / "templates" / "storefront"
 
 

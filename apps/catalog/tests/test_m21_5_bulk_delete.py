@@ -9,6 +9,8 @@ from apps.catalog import views
 from apps.catalog.models import Product
 from apps.catalog.tests.test_wr6_bulk_csv import _req
 
+M6_LEGACY_OBJECTS = True  # FB-33 M6 §4.1: объекты тестов — «не тронуто» (шов, стопка 20)
+
 pytestmark = pytest.mark.django_db
 
 

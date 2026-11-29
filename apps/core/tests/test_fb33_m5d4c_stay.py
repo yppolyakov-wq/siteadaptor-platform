@@ -45,6 +45,8 @@ from apps.core.tests.test_fb33_m5d4a_product import (
 )
 from apps.stays.models import StayUnit
 
+M6_LEGACY_OBJECTS = True  # FB-33 M6 §4.1: объекты тестов — «не тронуто» (шов, стопка 20)
+
 pytestmark = pytest.mark.django_db
 
 #: раздел → (вид источника, экран ссылки, «Dieser Block zeigt», «Woher» строки типа)

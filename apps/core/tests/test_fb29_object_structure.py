@@ -9,6 +9,8 @@ import pytest
 from apps.core import object_structure as ost
 from apps.tenants import siteconfig
 
+M6_LEGACY_OBJECTS = True  # FB-33 M6 §4.1: объекты тестов — «не тронуто» (шов, стопка 20)
+
 CFG = {"product_detail": {"hidden": ["related"], "layout": "tabs"}}
 
 

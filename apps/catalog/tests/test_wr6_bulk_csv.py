@@ -15,6 +15,8 @@ from apps.catalog import views
 from apps.catalog.models import PriceLog, Product
 from apps.imports.processors.product import ProductProcessor
 
+M6_LEGACY_OBJECTS = True  # FB-33 M6 §4.1: объекты тестов — «не тронуто» (шов, стопка 20)
+
 pytestmark = pytest.mark.django_db
 
 

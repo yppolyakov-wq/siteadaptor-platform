@@ -32,6 +32,8 @@ from apps.core.tests.test_fb33_m5b2_server import _as_before_deploy
 from apps.tenants import siteconfig
 from apps.tenants.tests.factories import TenantFactory
 
+M6_LEGACY_OBJECTS = True  # FB-33 M6 §4.1: объекты тестов — «не тронуто» (шов, стопка 20)
+
 pytestmark = pytest.mark.django_db
 
 PAGE = site_schema.PAGE_REF

@@ -8,6 +8,8 @@ from apps.promotions import promo_parts
 from apps.promotions.tests.test_fb31p3_promo_golden import _check, _overview, _seed
 from apps.tenants import siteconfig
 
+M6_LEGACY_OBJECTS = True  # FB-33 M6 §4.1: объекты тестов — «не тронуто» (шов, стопка 20)
+
 # FB-31.7 B3b: модуль проверяет отрисовку по старым кодам шаблонов (до B4) — см. conftest
 LEGACY_CODES = True
 

@@ -26,6 +26,8 @@ from apps.promotions.models import Promotion
 from apps.tenants import siteconfig
 from apps.tenants.tests.factories import TenantFactory
 
+M6_LEGACY_OBJECTS = True  # FB-33 M6 §4.1: объекты тестов — «не тронуто» (шов, стопка 20)
+
 pytestmark = pytest.mark.django_db
 
 _N = itertools.count()

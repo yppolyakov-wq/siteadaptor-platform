@@ -31,6 +31,8 @@ from apps.core.tests.test_assistant_a2 import (  # noqa: F401 — фикстур
 )
 from apps.tenants.tests.factories import TenantFactory
 
+M6_LEGACY_OBJECTS = True  # FB-33 M6 §4.1: объекты тестов — «не тронуто» (шов, стопка 20)
+
 pytestmark = pytest.mark.django_db
 
 KUCHEN = "neue Kategorie Kuchen, Produkt Käsekuchen 3,20 € in Kuchen"

@@ -23,7 +23,6 @@ from django.utils import timezone
 ROOT = Path(__file__).resolve().parents[3]
 
 pytestmark = pytest.mark.django_db
-XF = pytest.mark.xfail(strict=True, reason="M6a1: поля и охраны ещё нет")
 
 # Двенадцать моделей с миксином (§4.1, решение 20): метка → (как создать, поле для правки).
 MODELS = [
@@ -112,7 +111,6 @@ OWN = {"v": 1, "rows": [{"key": "faq"}]}
 # 1 ───────────────────────────────────────────────────────────────────────────────────────
 
 
-@XF
 def test_m6_migrations_one_table_each():
     """Каждая миграция M6 — ровно одна таблица, без `RunSQL` (таймаут — `PGOPTIONS`)."""
     for rel, (model_name, op_name) in MIGRATIONS.items():
@@ -139,7 +137,6 @@ def test_m6_migrations_one_table_each():
 # 2 ───────────────────────────────────────────────────────────────────────────────────────
 
 
-@XF
 @pytest.mark.parametrize("label", MODELS)
 def test_m6_new_object_born_inherit_db_default_legacy(label):
     """Вставка новым кодом → `{"v": 1}`; вставка без колонки (старый web) → `{}`."""
@@ -164,7 +161,6 @@ def test_m6_new_object_born_inherit_db_default_legacy(label):
     assert nullable == "NO"
 
 
-@XF
 def test_m6_raw_insert_without_column_reads_legacy():
     """Сырой `INSERT` без колонки `structure` (как у старого web) даёт `{}`."""
     from apps.promotions.models import PromoGroupPage
@@ -183,7 +179,6 @@ def test_m6_raw_insert_without_column_reads_legacy():
 # 3 ───────────────────────────────────────────────────────────────────────────────────────
 
 
-@XF
 @pytest.mark.parametrize("label", MODELS)
 def test_m6_full_save_keeps_structure(label):
     """Устаревший экземпляр (форма, импорт, клон серии) + полный `save()` поле не меняет."""
@@ -203,12 +198,11 @@ def test_m6_full_save_keeps_structure(label):
     assert fresh.structure == OWN
 
 
-@XF
 def test_m6_save_update_fields_with_structure_warns_and_skips(caplog):
     """`save(update_fields=[…, "structure"])` поле не пишет; предупреждение (в тестах — ошибка)."""
     obj, field = _make("catalog.Category")
     obj.structure = OWN
-    with pytest.raises(AssertionError, match="structure"):
+    with pytest.raises(AssertionError, match="structure"), transaction.atomic():
         obj.save(update_fields=["structure", field])
     # без строгого обработчика тестов — предупреждение в логе и запись прочих полей
     from conftest import StructureSaveIsError
@@ -233,7 +227,6 @@ def test_m6_save_update_fields_with_structure_warns_and_skips(caplog):
 # 4 ───────────────────────────────────────────────────────────────────────────────────────
 
 
-@XF
 def test_m6_save_of_deleted_row_inside_atomic_keeps_transaction_usable():
     """Полный `save()` жёстко удалённой строки — родной путь «UPDATE 0 → INSERT»."""
     from apps.events.models import Teacher
@@ -251,7 +244,6 @@ def test_m6_save_of_deleted_row_inside_atomic_keeps_transaction_usable():
     assert again.name == "Wieder da" and again.structure == OWN
 
 
-@XF
 def test_m6_do_update_signature_matches_django():
     """`_do_update` — закрытое API Django: смена сигнатуры видна первым же прогоном."""
     from apps.core.models import OwnStructureMixin
@@ -269,7 +261,6 @@ def test_m6_do_update_signature_matches_django():
 # 5 ───────────────────────────────────────────────────────────────────────────────────────
 
 
-@XF
 def test_m6_clone_without_adding_flag_still_inserts():
     """Клон `pk = None` у загруженного экземпляра (`_state.adding` = False) — вставка с полем."""
     from apps.events.models import Event
@@ -289,9 +280,12 @@ def test_m6_clone_without_adding_flag_still_inserts():
 # 6 ───────────────────────────────────────────────────────────────────────────────────────
 
 
-@XF
 @pytest.mark.parametrize("how", ["defer", "only"])
-def test_m6_save_with_deferred_fields_does_not_query_or_overwrite(how, django_assert_num_queries):
+def test_m6_save_with_deferred_fields_does_not_query_or_overwrite(how):
+    """Экземпляр из `.defer()/.only()` — родной путь Django: отложенное поле не догружается
+    и в `UPDATE` не попадает; копия в БД цела."""
+    from django.test.utils import CaptureQueriesContext
+
     from apps.catalog.models import Product
 
     obj, _f = _make("catalog.Product")
@@ -300,10 +294,14 @@ def test_m6_save_with_deferred_fields_does_not_query_or_overwrite(how, django_as
     inst = (qs.defer("structure") if how == "defer" else qs.only("id", "sku")).get()
     assert "structure" in inst.get_deferred_fields()
     inst.sku = f"neu-{uuid.uuid4().hex[:6]}"
-    with django_assert_num_queries(1):  # один UPDATE, без догрузки отложенного поля
+    with CaptureQueriesContext(connection) as ctx:
         inst.save()
+    product_sql = [q["sql"] for q in ctx.captured_queries if Product._meta.db_table in q["sql"]]
+    assert any(sql.startswith("UPDATE") for sql in product_sql), product_sql
+    assert not any('"structure"' in sql for sql in product_sql), product_sql
     assert "structure" in inst.get_deferred_fields()
     assert _db_structure(obj) == OWN
+    assert Product.objects.get(pk=obj.pk).sku == inst.sku
 
 
 # 7 ───────────────────────────────────────────────────────────────────────────────────────
@@ -334,7 +332,78 @@ def test_m6_full_save_signals_same_as_before():
 # переписавший модуль на структуру, снимает флаг и строку здесь; новый файл с флагом — красный.
 LEGACY_MODULES = frozenset(
     {
-        # @@LEGACY@@
+        "apps/booking/tests/test_fb29_structure_tab.py",
+        "apps/catalog/tests/test_category_page_2026_08_26.py",
+        "apps/catalog/tests/test_fb29_structure_tab.py",
+        "apps/catalog/tests/test_fb3016_catalog_golden.py",
+        "apps/catalog/tests/test_m21_5_bulk_delete.py",
+        "apps/catalog/tests/test_storefront.py",
+        "apps/catalog/tests/test_variant_photo.py",
+        "apps/catalog/tests/test_wr6_bulk_csv.py",
+        "apps/core/tests/test_a4_actions.py",
+        "apps/core/tests/test_ais5_translate.py",
+        "apps/core/tests/test_diagnoses_a0.py",
+        "apps/core/tests/test_empty_states.py",
+        "apps/core/tests/test_fb27_r3_width.py",
+        "apps/core/tests/test_fb27_r7_category.py",
+        "apps/core/tests/test_fb29_leftovers.py",
+        "apps/core/tests/test_fb29_object_blocks.py",
+        "apps/core/tests/test_fb29_object_kinds.py",
+        "apps/core/tests/test_fb29_object_structure.py",
+        "apps/core/tests/test_fb29_tour_blocks.py",
+        "apps/core/tests/test_fb3016_r5_all_categories.py",
+        "apps/core/tests/test_fb317_b1b2_migrate.py",
+        "apps/core/tests/test_fb31p3_panels.py",
+        "apps/core/tests/test_fb31p5_detail_golden.py",
+        "apps/core/tests/test_fb31p5_object_golden.py",
+        "apps/core/tests/test_fb31p5_object_schema.py",
+        "apps/core/tests/test_fb31p6_studio_writers.py",
+        "apps/core/tests/test_fb32_s4_cart_rows.py",
+        "apps/core/tests/test_fb32_s6a_text_pages.py",
+        "apps/core/tests/test_fb33_e2_studio_links.py",
+        "apps/core/tests/test_fb33_e7_woher_list.py",
+        "apps/core/tests/test_fb33_m2b2b_render.py",
+        "apps/core/tests/test_fb33_m2b2b_review.py",
+        "apps/core/tests/test_fb33_m2b2b_window.py",
+        "apps/core/tests/test_fb33_m2g_events.py",
+        "apps/core/tests/test_fb33_m3_6_review.py",
+        "apps/core/tests/test_fb33_m3_6a_seite.py",
+        "apps/core/tests/test_fb33_m4_window_links.py",
+        "apps/core/tests/test_fb33_m5b2_review.py",
+        "apps/core/tests/test_fb33_m5b2_review2.py",
+        "apps/core/tests/test_fb33_m5b2_window.py",
+        "apps/core/tests/test_fb33_m5d2_core.py",
+        "apps/core/tests/test_fb33_m5d2_review.py",
+        "apps/core/tests/test_fb33_m5d4a_product.py",
+        "apps/core/tests/test_fb33_m5d4b_service.py",
+        "apps/core/tests/test_fb33_m5d4c_stay.py",
+        "apps/core/tests/test_fb33_m5d4e_promo_combo_blog.py",
+        "apps/core/tests/test_fb33_stack3_joints.py",
+        "apps/core/tests/test_frame_escape_links.py",
+        "apps/core/tests/test_ka_w2_nav_locks.py",
+        "apps/core/tests/test_m21_11_page_type.py",
+        "apps/core/tests/test_main_list_marker.py",
+        "apps/core/tests/test_package_gate.py",
+        "apps/core/tests/test_s15_e8c_cleanup.py",
+        "apps/core/tests/test_s15_k0_cabinet_roots.py",
+        "apps/core/tests/test_s15_m5e2a_inhalt_page.py",
+        "apps/core/tests/test_s15_m5e2b_seitenkopf.py",
+        "apps/core/tests/test_s15_m5e3_own_category.py",
+        "apps/core/tests/test_sidebar_st4b.py",
+        "apps/core/tests/test_stu19i_miniapp.py",
+        "apps/core/tests/test_studio_pages.py",
+        "apps/core/tests/test_t830_tg_session.py",
+        "apps/core/tests/test_text_from_facts.py",
+        "apps/core/tests/test_view_perms.py",
+        "apps/core/tests/test_w8_nav_registry.py",
+        "apps/core/tests/test_x0_x7_locks.py",
+        "apps/core/tests/test_x4_navigation.py",
+        "apps/events/tests/test_fb33_e4_details_base.py",
+        "apps/promotions/tests/test_fb31p3_groups.py",
+        "apps/promotions/tests/test_fb31p3_promo_golden.py",
+        "apps/publishing/tests/test_merchant_feed_screen.py",
+        "apps/tenants/tests/test_fb31_p0_page_rows.py",
+        "apps/tenants/tests/test_fb33_e8_site_search.py",
     }
 )
 
@@ -353,7 +422,6 @@ def _flagged():
     return found
 
 
-@XF
 def test_m6_legacy_flag_modules_only_shrink():
     found = _flagged()
     assert LEGACY_MODULES, "список модулей старого хранилища пуст"
@@ -363,7 +431,6 @@ def test_m6_legacy_flag_modules_only_shrink():
     assert not gone, f"флаг снят — уберите строку из LEGACY_MODULES: {gone}"
 
 
-@XF
 def test_m6_seam_patches_test_creation_only(request):
     """Шов — только тестовый: имя флага читает лишь `conftest.py`, прод-код его не знает,
     `structure_born()` в модуле со швом та же, а `{}` получает уже вставленная строка."""
@@ -391,7 +458,6 @@ def test_m6_seam_patches_test_creation_only(request):
 # 10 ──────────────────────────────────────────────────────────────────────────────────────
 
 
-@XF
 def test_m6_promo_group_page_unique_key_and_host():
     from apps.promotions.models import PromoGroupPage
     from apps.tenants import siteconfig
@@ -412,7 +478,6 @@ def test_m6_promo_group_page_unique_key_and_host():
 # 105 ─────────────────────────────────────────────────────────────────────────────────────
 
 
-@XF
 def test_m6_structure_not_in_any_modelform():
     """`editable=False`: поле не попадает ни в одну `ModelForm` (и `"__all__"`, и admin)."""
     from django import forms
@@ -423,8 +488,13 @@ def test_m6_structure_not_in_any_modelform():
         M = _model(label)
         assert M._meta.get_field("structure").editable is False, label
         assert "structure" not in modelform_factory(M, fields="__all__").base_fields, label
-    for app in ("catalog", "booking", "stays", "events", "promotions", "core"):
-        importlib.import_module(f"apps.{app}.forms")
+    import pkgutil
+
+    import apps as apps_pkg
+
+    for info in pkgutil.walk_packages(apps_pkg.__path__, "apps."):
+        if info.name.rsplit(".", 1)[-1].startswith("forms") and ".tests" not in info.name:
+            importlib.import_module(info.name)
 
     def walk(cls):
         for sub in cls.__subclasses__():
@@ -452,7 +522,6 @@ GOLDEN_MODULES = (
 )
 
 
-@XF
 @pytest.mark.parametrize(
     "mode",
     [

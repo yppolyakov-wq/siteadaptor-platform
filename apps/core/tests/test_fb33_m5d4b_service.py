@@ -43,6 +43,8 @@ from apps.core.tests.test_fb33_m5d4a_product import (
     without_sources,
 )
 
+M6_LEGACY_OBJECTS = True  # FB-33 M6 §4.1: объекты тестов — «не тронуто» (шов, стопка 20)
+
 pytestmark = pytest.mark.django_db
 
 VIDEO_NOTE = "Der Chat geht an Ihre WhatsApp-Nummer aus „Mein Geschäft“."

@@ -15,6 +15,8 @@ from pathlib import Path
 
 from django.conf import settings
 
+M6_LEGACY_OBJECTS = True  # FB-33 M6 §4.1: объекты тестов — «не тронуто» (шов, стопка 20)
+
 STOREFRONT_TEMPLATES = Path(settings.BASE_DIR) / "templates" / "storefront"
 
 # Признаки ссылки в DENY-зону: реверс кабинетных url-имён или литеральный href.
