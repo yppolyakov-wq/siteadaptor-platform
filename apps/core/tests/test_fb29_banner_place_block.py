@@ -95,6 +95,9 @@ def test_hidden_place_block_does_not_swallow_the_banners():
 
 def test_place_block_in_the_objects_own_blocks_counts_too():
     p = _product()
+    # FB-33 M6b1a: своя схема — старым ключом site_config, значит объект старого хранилища ({})
+    Product.objects.filter(pk=p.pk).update(structure={})
+    p.refresh_from_db()
     _banner_on(p)
     tenant = _tenant({f"product:{p.pk.hex}": [PLACE]})
     assert _render(tenant, '{% place_banners "product" product %}', product=p).strip() == ""
