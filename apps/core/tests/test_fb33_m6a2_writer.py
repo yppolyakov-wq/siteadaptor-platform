@@ -436,7 +436,9 @@ def test_m6_write_bumps_storefront_cache_on_commit(
     assert len(hooks) == 1 and calls == [site.schema_name]
     # перенос кэш не сбрасывает (раз на схему — команда)
     with django_capture_on_commit_callbacks(execute=True) as hooks:
-        os_.write_system(r, body(value), caller="migrate", src="migrate")
+        os_.write_system(
+            r, body(value), caller="migrate", src="migrate", base=os_.fingerprint(stored(p))
+        )
     assert hooks == []
 
 
@@ -458,7 +460,7 @@ def test_m6_user_write_sets_updated_at_no_post_save(site, monkeypatch):
         _write(r, p, value, user)
         sys_before = type(p)._base_manager.filter(pk=p.pk).values_list("updated_at", flat=True)
         stamp = sys_before.get()
-        os_.write_system(r, body(value), caller="seed", src="seed")
+        os_.write_system(r, body(value), caller="seed", src="seed", base=os_.fingerprint(stored(p)))
     finally:
         post_save.disconnect(spy)
     assert seen == []
@@ -646,7 +648,7 @@ def test_m6_web_reachable_system_write_only_narrows(site, monkeypatch, caller):
         c["rows"] = [x for x in c["rows"] if x.get("id") != "b"]
         return c
 
-    assert os_.patch_system(r, drop_b, caller=caller) == 1
+    assert os_.patch_system(r, drop_b, caller=caller).done == 1
     assert [x["id"] for x in stored(p)["rows"]] == ["a"]
     with pytest.raises(SchemaError, match="caller"):
         os_.patch_system(r, drop_b, caller="studio")
@@ -682,7 +684,9 @@ def test_m6_write_system_callers_and_markers(site):
     p = legacy(product())
     r = os_.ref("product", p)
     value = os_.candidate(site.site_config, r, p, legacy=True)
-    os_.write_system(r, {**value, "lh": "a" * 40}, caller="migrate", src="migrate")
+    os_.write_system(
+        r, {**value, "lh": "a" * 40}, caller="migrate", src="migrate", base=os_.fingerprint({})
+    )
     assert stored(p)["src"] == "migrate" and stored(p)["lh"] == "a" * 40
-    os_.write_system(r, None, caller="undo")
+    os_.write_system(r, None, caller="undo", base=os_.fingerprint(stored(p)))
     assert stored(p) == {"v": 1}

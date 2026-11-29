@@ -40,7 +40,6 @@ from apps.core.tests.test_fb33_m6a2_support import (
 ROOT = Path(__file__).resolve().parents[3]
 
 pytestmark = pytest.mark.django_db
-_RED = pytest.mark.xfail(strict=True, reason="M6a2: правка ревью ещё не сделана")  # M6a2-REVIEW-RED
 
 
 @pytest.fixture
@@ -61,7 +60,6 @@ def _own(site, user, obj, kind="product", mutate=None):
 # 1 ────────────────────────────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason="M6a2: правка ревью ещё не сделана")  # M6a2-REVIEW-RED
 def test_m6_system_write_keeps_user_copy_written_after_candidate(site, monkeypatch):
     user = full_rights(monkeypatch)
     p = legacy(product())
@@ -83,7 +81,6 @@ def test_m6_system_write_keeps_user_copy_written_after_candidate(site, monkeypat
 # 2 ────────────────────────────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason="M6a2: правка ревью ещё не сделана")  # M6a2-REVIEW-RED
 def test_m6_patch_skips_broken_object_writes_healthy(site, monkeypatch, caplog):
     user = full_rights(monkeypatch)
     rows = [text_block("a", "Eins"), text_block("b", "Zwei")]
@@ -124,7 +121,6 @@ def test_m6_patch_skips_broken_object_writes_healthy(site, monkeypatch, caplog):
 # 3 ────────────────────────────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason="M6a2: правка ревью ещё не сделана")  # M6a2-REVIEW-RED
 def test_m6_candidate_of_own_after_language_removed_writes(site, monkeypatch):
     user = full_rights(monkeypatch)
     set_config(site, page_blocks={"product_detail": [text_block("pb-a", "A")]})
@@ -175,7 +171,6 @@ def test_m6_axis_rows_carry_no_translatable_fields():
 # 5 ────────────────────────────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason="M6a2: правка ревью ещё не сделана")  # M6a2-REVIEW-RED
 def test_m6_page_draft_check_without_queries(site):
     items = [product() for _ in range(20)]
     draft = {"code": os_.code_of(os_.ref("product", items[0]), items[0]), "reset": True}
@@ -186,7 +181,6 @@ def test_m6_page_draft_check_without_queries(site):
     assert pages[0].state == "inherit"
 
 
-@pytest.mark.xfail(strict=True, reason="M6a2: правка ревью ещё не сделана")  # M6a2-REVIEW-RED
 def test_m6_page_memo_keyed_by_draft(site, monkeypatch):
     user = full_rights(monkeypatch)
     p = product()
@@ -201,7 +195,6 @@ def test_m6_page_memo_keyed_by_draft(site, monkeypatch):
 # 6 ────────────────────────────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason="M6a2: правка ревью ещё не сделана")  # M6a2-REVIEW-RED
 def test_m6_page_normalizes_config_once(site, monkeypatch):
     from apps.tenants import siteconfig
 
@@ -227,7 +220,6 @@ def test_m6_page_normalizes_config_once(site, monkeypatch):
 # 7 ────────────────────────────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason="M6a2: правка ревью ещё не сделана")  # M6a2-REVIEW-RED
 def test_m6_write_revalidates_under_lock(site, monkeypatch):
     from apps.tenants.models import Tenant
 
@@ -246,7 +238,6 @@ def test_m6_write_revalidates_under_lock(site, monkeypatch):
 # 8 ────────────────────────────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason="M6a2: правка ревью ещё не сделана")  # M6a2-REVIEW-RED
 def test_m6_validate_refuses_row_field_and_plain_row_loss(site):
     p = product()
     r = os_.ref("product", p)
@@ -275,7 +266,6 @@ def test_m6_validate_refuses_row_field_and_plain_row_loss(site):
 # 9 ────────────────────────────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason="M6a2: правка ревью ещё не сделана")  # M6a2-REVIEW-RED
 def test_m6_patch_reports_remaining_over_web_cap(site, monkeypatch):
     user = full_rights(monkeypatch)
     p = product()
@@ -289,7 +279,6 @@ def test_m6_patch_reports_remaining_over_web_cap(site, monkeypatch):
 # 11 ───────────────────────────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason="M6a2: правка ревью ещё не сделана")  # M6a2-REVIEW-RED
 def test_m6_ref_for_code_inactive_type_none(site):
     ev = event()
     code = os_.code_of(os_.ref("event", ev), ev)
@@ -305,13 +294,9 @@ def test_m6_ref_for_code_inactive_type_none(site):
 @pytest.mark.parametrize(
     "sections",
     [
-        pytest.param({"hidden": 5, "order": [], "seen": [], "layout": "standard"}, marks=_RED),
-        pytest.param(
-            {"hidden": [], "order": [["x"]], "seen": [], "layout": "standard"}, marks=_RED
-        ),
-        pytest.param(
-            {"hidden": [], "order": [], "seen": [["faq"]], "layout": "standard"}, marks=_RED
-        ),
+        {"hidden": 5, "order": [], "seen": [], "layout": "standard"},
+        {"hidden": [], "order": [["x"]], "seen": [], "layout": "standard"},
+        {"hidden": [], "order": [], "seen": [["faq"]], "layout": "standard"},
         {"hidden": [{"a": 1}], "order": [], "seen": "faq", "layout": "standard"},
     ],
 )
@@ -326,7 +311,6 @@ def test_m6_materialize_garbage_sections_refused(site, sections):
 # 14 ───────────────────────────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason="M6a2: правка ревью ещё не сделана")  # M6a2-REVIEW-RED
 def test_m6_input_size_and_row_count_checked_first(site, monkeypatch):
     user = full_rights(monkeypatch)
     p = product()
@@ -347,7 +331,6 @@ def test_m6_input_size_and_row_count_checked_first(site, monkeypatch):
 # 15 ───────────────────────────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason="M6a2: правка ревью ещё не сделана")  # M6a2-REVIEW-RED
 def test_m6_narrows_compares_block_data_by_key(site, monkeypatch):
     user = full_rights(monkeypatch)
     p = product()
@@ -390,9 +373,9 @@ def test_m6_views_never_import_system_writers():
 @pytest.mark.parametrize(
     "value",
     [
-        pytest.param({"x": 1}, marks=_RED),
-        pytest.param(None, marks=_RED),
-        pytest.param([], marks=_RED),
+        {"x": 1},
+        None,
+        [],
         {"v": 1, "rows": []},
         {"v": 3},
         {},
@@ -414,7 +397,6 @@ def test_m6_states_agree_with_state_of_on_garbage(site, value):
 # 18 ───────────────────────────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason="M6a2: правка ревью ещё не сделана")  # M6a2-REVIEW-RED
 def test_m6_page_memo_not_corrupted_by_caller(site, monkeypatch):
     user = full_rights(monkeypatch)
     p = product()
@@ -428,7 +410,6 @@ def test_m6_page_memo_not_corrupted_by_caller(site, monkeypatch):
 # 19 ───────────────────────────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason="M6a2: правка ревью ещё не сделана")  # M6a2-REVIEW-RED
 def test_m6_lock_object_bad_pk_is_gone(site, monkeypatch):
     user = full_rights(monkeypatch)
     p = product()

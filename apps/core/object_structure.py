@@ -23,6 +23,7 @@ import copy as _copy
 import hashlib
 import json
 import logging
+import threading
 import unicodedata
 import uuid
 from dataclasses import dataclass, field
@@ -238,13 +239,9 @@ def _peek(obj):
 
 
 def _marked(obj) -> bool:
-    """FB-33 M6 (A-4): объект с `v` старое хранилище не читает нигде."""
-    value = _peek(obj)
-    return (
-        isinstance(value, dict)
-        and "v" in value
-        or (value is not None and not isinstance(value, dict))
-    )
+    """FB-33 M6 (A-4): объект не «не тронут» (`{}`) — старое хранилище не читает нигде.
+    Одно правило с `_state_value` и `states` (мусор — как «наследует»)."""
+    return _state_value(_peek(obj)) != STATE_LEGACY
 
 
 def _raw(obj) -> dict:
@@ -639,6 +636,8 @@ STRUCTURE_MAX_BYTES = 262_144
 DRAFT_MAX_BYTES = 524_288
 DRAFTS_TOTAL_MAX_BYTES = 1_048_576
 MAX_DEPTH = 6
+#: строк копии всего (блоки + якоря разделов + строки осей); блоков — `MAX_BLOCKS`
+MAX_ROWS = 80
 OWN_NAMES_MAX = 20
 MIGRATE_BATCH = 500
 PATCH_WEB_MAX = 50
@@ -654,6 +653,8 @@ PATCH_CALLERS = {
     "demo_i18n": False,
 }
 SOURCES = ("migrate", "seed")
+#: системные вызывающие, которые пишут по кандидату — без отпечатка `base` отказ
+BASE_REQUIRED = ("migrate", "seed", "undo")
 USER_KEYS = frozenset({"rows", "sections", "settings", "i18n"})
 SYSTEM_KEYS = frozenset({"v", "src", "lh"})
 SECTION_KEYS = ("hidden", "order", "seen", "layout")
@@ -804,7 +805,8 @@ def ref_for_code(code) -> Ref | None:
     spec = KINDS.get(kind)
     if spec is None or not host.startswith(spec.prefix):
         return None
-    if site_schema._page_type(code) is None:
+    pt = site_schema._page_type(code)
+    if pt is None or not _type_active(pt.code):
         return None
     if kind == "promo_group":
         if not siteconfig.is_promo_group_host(host):
@@ -828,6 +830,16 @@ def ref_for_code(code) -> Ref | None:
     if pk.hex != host[len(spec.prefix) :]:
         return None
     return Ref(kind, pk) if model.objects.filter(pk=pk).exists() else None
+
+
+def _type_active(type_code: str) -> bool:
+    """Тип страницы у бизнеса есть (модуль включён, витрина его показывает, §8.5)."""
+    from apps.core import page_settings
+
+    tenant = _tenant()
+    if tenant is None or not hasattr(tenant, "is_module_active"):
+        return False
+    return page_settings.type_active(tenant, type_code)
 
 
 # ───────── состояние ─────────
@@ -868,15 +880,16 @@ def states(kind: str, pks) -> dict:
     rows = (
         model._base_manager.filter(**{f"{field_name}__in": keys})
         .annotate(
-            has_rows=flag(Q(structure__has_key="rows")),
-            has_v=flag(Q(structure__has_key="v")),
+            has_rows=flag(_own_q()),
             v1=flag(Q(structure__v=VERSION)),
+            empty=flag(Q(structure={})),
         )
-        .values_list(field_name, "has_rows", "has_v", "v1")
+        .values_list(field_name, "has_rows", "v1", "empty")
     )
     out = {}
-    for key, has_rows, has_v, v1 in rows:
-        out[key] = STATE_OWN if has_rows and v1 else STATE_INHERIT if has_v else STATE_LEGACY
+    # то же правило, что `_state_value`: только `{}` — «не тронуто», мусор — «наследует»
+    for key, has_rows, v1, empty in rows:
+        out[key] = STATE_LEGACY if empty else STATE_OWN if has_rows and v1 else STATE_INHERIT
     if kind == "promo_group":
         for key in keys:
             out.setdefault(key, STATE_LEGACY)
@@ -912,10 +925,24 @@ def shared_host(config, kind: str) -> str:
     return spec.shared
 
 
+_NORM = threading.local()
+
+
 def _norm(config) -> dict:
+    """`siteconfig.normalize` один раз на конфиг: однослотная памятка потока по самому
+    объекту (ссылка держится — `id` не переиспользуется) и снимку его верхних ключей
+    (переприсвоенный ключ — нормализуем заново). Результат не мутировать."""
     from apps.tenants import siteconfig
 
-    return siteconfig.normalize(config if isinstance(config, dict) else {})
+    if not isinstance(config, dict):
+        return siteconfig.normalize({})
+    stamp = tuple((k, id(v)) for k, v in config.items())
+    slot = getattr(_NORM, "slot", None)
+    if slot is not None and slot[0] is config and slot[1] == stamp:
+        return slot[2]
+    out = siteconfig.normalize(config)
+    _NORM.slot = (config, stamp, out)
+    return out
 
 
 def canonical_rows(host: str, rows) -> list:
@@ -1126,9 +1153,12 @@ def _str_list(value) -> list:
 
 def _check_rows(kind: str, host: str, rows, order: list) -> list:
     from apps.core import detail_parts
+    from apps.tenants import siteconfig
 
     if not isinstance(rows, list) or not all(isinstance(r, dict) for r in rows):
         raise _error("rows")
+    if len(rows) > MAX_ROWS:
+        raise _error("too_many")
     given = [r["id"] for r in rows if r.get("id")]
     if len(set(given)) != len(given):
         raise _error("rows")
@@ -1147,6 +1177,22 @@ def _check_rows(kind: str, host: str, rows, order: list) -> list:
         sent = before[bid].get("data") or {}
         kept = row.get("data") or {}
         if not isinstance(sent, dict) or any(kept.get(k) != v for k, v in sent.items()):
+            raise _error("rows")
+        sent_key = before[bid].get("key")
+        if row.get("key") != (siteconfig.cblock_type(sent_key) or sent_key):
+            raise _error("rows")
+        # прочие поля присланной строки (ширина, видимость, шрифт) — без подмены
+        for name, value in before[bid].items():
+            if name not in ("id", "key", "data") and row.get(name) != value:
+                raise _error("rows")
+    # строки без `id` с содержимым (вид оси, поля маркера) — те же, в том же порядке, без
+    # дублей; голые якоря, оси и маркер законно сжимаются (Р3-A3)
+    sent_plain = [x for x in rows if not x.get("id") and set(x) - {"key", "enabled"}]
+    kept_plain = [x for x in out if not x.get("id") and set(x) - {"key"}]
+    if [x.get("key") for x in sent_plain] != [x.get("key") for x in kept_plain]:
+        raise _error("rows")
+    for sent, kept in zip(sent_plain, kept_plain, strict=True):
+        if "style" in sent and kept.get("style") != sent["style"]:
             raise _error("rows")
     pure = detail_parts.anchor_keys(host)
     anchors = [r["key"] for r in out if not r.get("id") and r.get("key") in pure]
@@ -1188,7 +1234,7 @@ def _check_settings(kind: str, raw, tenant, *, strict: bool) -> dict:
     for code in codes:
         value = raw[code]
         key = config_key(code)
-        if value is not None and siteconfig.normalize({key: value}).get(key) != value:
+        if strict and value is not None and siteconfig.normalize({key: value}).get(key) != value:
             raise _error("settings")
         setting = studio_pages.SETTINGS[code]
         probe = value.get("preset", "") if isinstance(value, dict) else value
@@ -1261,6 +1307,7 @@ def _check(
     r: Ref, structure, *, tenant=None, system: bool = False, strict: bool = True, config=None
 ) -> dict:
     _kind(r.kind)
+    precheck(structure)
     try:
         _shape(structure)
     except RecursionError as exc:
@@ -1294,6 +1341,17 @@ def _check(
     return out
 
 
+def precheck(structure) -> None:
+    """Размер входа ДО разбора (`DRAFT_MAX_BYTES`): огромное тело не доходит до
+    `materialize` и нормализации. Несериализуемое и слишком глубокое — `shape`."""
+    try:
+        size = len(json.dumps(structure, ensure_ascii=False).encode())
+    except (TypeError, ValueError, RecursionError) as exc:
+        raise _error("shape") from exc
+    if size > DRAFT_MAX_BYTES:
+        raise _error("too_big")
+
+
 def validate(r: Ref, structure, *, tenant=None, config=None) -> dict:
     """Проверка пользовательской копии (§5.4): форма, глубина, белый список ключей, строки
     под ключом общего хоста (потеря — отказ), разделы, настройки, переводы, размер по
@@ -1309,9 +1367,10 @@ def materialize(kind: str, structure: dict) -> dict:
         return structure
     keys, flow = _registry(kind)
     raw = structure["sections"]
-    seen = raw.get("seen") if isinstance(raw.get("seen"), list) else None
-    if seen is None:
-        return structure
+    lists = [raw.get(k) for k in ("hidden", "order", "seen")]
+    if not all(isinstance(x, list) and all(isinstance(v, str) for v in x) for x in lists):
+        return structure  # мусор — как есть: откажет проверка (не 500)
+    seen = raw["seen"]
     gone = {k for k in seen if isinstance(k, str) and k not in keys}
     out = dict(structure)
     sec = {
@@ -1406,7 +1465,11 @@ def _lock_object(r: Ref, *, create: bool = False):
 
     model = model_of(r.kind)
     if r.kind != "promo_group":
-        return model.objects.select_for_update(no_key=True).filter(pk=r.key).first()
+        try:
+            pk = r.key if isinstance(r.key, uuid.UUID) else uuid.UUID(str(r.key))
+        except (TypeError, ValueError, AttributeError) as exc:
+            raise _error("gone") from exc
+        return model.objects.select_for_update(no_key=True).filter(pk=pk).first()
     row = model.objects.select_for_update(no_key=True).filter(key=r.key).first()
     if row is not None or not create:
         return row
@@ -1457,9 +1520,17 @@ def write(r: Ref, structure, *, user, base, shared_base=None, force: bool = Fals
 
     _kind(getattr(r, "kind", None))
     require(user, r)
-    value = None if structure is None else validate(r, materialize(r.kind, structure))
+    if structure is not None:
+        precheck(structure)
+        validate(r, materialize(r.kind, structure))  # ранний отказ — до блокировок
+    value = None
     with transaction.atomic():
         locked = _lock_tenant()
+        if structure is not None:
+            # ещё раз — по сайту под блокировкой (языки, общий хост, настройки), security LOW 6
+            value = validate(
+                r, materialize(r.kind, structure), tenant=locked, config=locked.site_config
+            )
         obj = _lock_object(r, create=True)
         if obj is None:
             raise _error("gone")
@@ -1484,12 +1555,19 @@ def write(r: Ref, structure, *, user, base, shared_base=None, force: bool = Fals
 
 def write_system(r: Ref, structure, *, caller, src=None, base=None) -> dict:
     """Системный вход, целая запись значения: только `SYSTEM_CALLERS` (вне веба). Те же
-    проверка и блокировки, без прав; `updated_at` не трогает; кэш — кроме переноса."""
+    проверка и блокировки, без прав; `updated_at` не трогает; кэш — кроме переноса.
+
+    `base` — отпечаток значения поля, по которому вызывающий строил кандидата: под
+    блокировкой значение обязано быть тем же (иначе `DraftConflict` — пользователь успел
+    сохранить свою копию). У `BASE_REQUIRED` он обязателен; без него (клон) запись не идёт
+    поверх «своей» копии."""
     from django.db import transaction
 
     if caller not in SYSTEM_CALLERS:
         raise _error("caller")
     _kind(getattr(r, "kind", None))
+    if base is None and caller in BASE_REQUIRED:
+        raise _error("base")
     if src is not None and src not in SOURCES:
         raise _error("keys")
     if structure is None:
@@ -1509,28 +1587,27 @@ def write_system(r: Ref, structure, *, caller, src=None, base=None) -> dict:
             raise _error("gone")
         if base is not None and base != fingerprint(obj.structure):
             raise _conflict()
+        if base is None and _state_value(obj.structure) == STATE_OWN:
+            raise _conflict()
         _store(r, value, touch=False)
         if caller != "migrate":
             _bump_on_commit(locked.schema_name)
     return value
 
 
-def _strings(node) -> set:
-    out, stack = set(), [node]
-    while stack:
-        item = stack.pop()
-        if isinstance(item, str):
-            out.add(item)
-        elif isinstance(item, dict):
-            stack.extend(item.values())
-        elif isinstance(item, list):
-            stack.extend(item)
-    return out
+def _sub(new, old) -> bool:
+    """`new` — сужение `old` по структуре: у словаря — только прежние ключи с суженными
+    значениями, у списка — только прежние элементы, скаляр — тот же."""
+    if isinstance(new, dict):
+        return isinstance(old, dict) and all(k in old and _sub(v, old[k]) for k, v in new.items())
+    if isinstance(new, list):
+        return isinstance(old, list) and all(any(_sub(x, y) for y in old) for x in new)
+    return new == old
 
 
 def _narrows(old: dict, new: dict) -> bool:
-    """§5.2a №4: только сужение — блоков, текстов и переводов не прибавилось, разделы и
-    настройки те же."""
+    """§5.2a №4: только сужение — блоков, текстов и переводов не прибавилось (данные блока
+    сравниваются по структуре: текст другого поля — не сужение), разделы и настройки те же."""
     old_blocks = {r["id"]: r for r in old.get("rows", []) if r.get("id")}
     new_blocks = {r["id"]: r for r in new.get("rows", []) if r.get("id")}
     if not set(new_blocks) <= set(old_blocks):
@@ -1538,7 +1615,7 @@ def _narrows(old: dict, new: dict) -> bool:
     for bid, row in new_blocks.items():
         if row.get("key") != old_blocks[bid].get("key"):
             return False
-        if not _strings(row.get("data")) <= _strings(old_blocks[bid].get("data")):
+        if not _sub(row.get("data") or {}, old_blocks[bid].get("data") or {}):
             return False
     plain = lambda rows: [  # noqa: E731
         json.dumps(r, sort_keys=True) for r in rows if not r.get("id")
@@ -1547,58 +1624,82 @@ def _narrows(old: dict, new: dict) -> bool:
         return False
     if new.get("sections") != old.get("sections") or new.get("settings") != old.get("settings"):
         return False
-    for lang, per in (new.get("i18n") or {}).items():
-        for bid, entry in per.items():
-            before = ((old.get("i18n") or {}).get(lang) or {}).get(bid, {}).get("data", {})
-            for name, text in entry.get("data", {}).items():
-                if before.get(name) != text:
-                    return False
-    return True
+    return _sub(new.get("i18n") or {}, old.get("i18n") or {})
 
 
-def patch_system(refs, transform, *, caller) -> int:
-    """Узкий системный вход обходчиков (§5.2a): перечитать копию под блокировкой,
-    `transform(copy) -> copy | None`, полная проверка и «только сужение». Вызывающий из веба
-    правит не больше `PATCH_WEB_MAX` объектов за вызов. `src`/`lh` и `updated_at` не
-    трогает; кэш — один сброс на вызов. Возвращает число записанных объектов."""
+class Patched(NamedTuple):
+    """Итог `patch_system`: записано, пропущено (битая копия), не обработано из-за потолка."""
+
+    done: int
+    skipped: int
+    remaining: list
+
+
+def _soft(r: Ref, value: dict, *, tenant, config) -> dict:
+    """Мягкое чтение копии — то же, что у `page()`: разделы, убранные из реестра, сняты,
+    новые — скрыты; перевод на снятый с сайта язык отброшен; маркеры `src`/`lh` — как были."""
+    body = {k: v for k, v in value.items() if k not in SYSTEM_KEYS}
+    out = _check(r, materialize(r.kind, body), strict=False, tenant=tenant, config=config)
+    for key in ("src", "lh"):
+        if key in value:
+            out[key] = value[key]
+    return out
+
+
+def patch_system(refs, transform, *, caller) -> Patched:
+    """Узкий системный вход обходчиков (§5.2a): перечитать копию под блокировкой и прочесть
+    её так же мягко, как `page()`; `transform(copy) -> copy | None`; результат — проверка и
+    «только сужение» (нарушение — `SchemaError("widen")`, вызов целиком откатывается).
+
+    Битая копия (не читается и `page()`) пропускается с `logger.warning`, здоровые
+    записываются. Вызывающий из веба правит не больше `PATCH_WEB_MAX` объектов за вызов:
+    необработанные адреса — в `remaining` (вызывающий в цикле передаёт их следующему вызову
+    или оставляет следующему запросу — мёртвая ссылка в копии безвредна). `src`/`lh` и
+    `updated_at` не трогает; кэш — один сброс на вызов."""
     from django.db import transaction
 
     if caller not in PATCH_CALLERS:
         raise _error("caller")
     items = [refs] if isinstance(refs, Ref) else list(refs or ())
+    remaining: list = []
     if PATCH_CALLERS[caller] and len(items) > PATCH_WEB_MAX:
+        items, remaining = items[:PATCH_WEB_MAX], items[PATCH_WEB_MAX:]
         logger.warning(
-            "object_structure: patch %s capped in %s: %d of %d",
+            "object_structure: patch %s capped in %s: %d left",
             caller,
             _schema(),
-            PATCH_WEB_MAX,
-            len(items),
+            len(remaining),
         )
-        items = items[:PATCH_WEB_MAX]
-    done = 0
+    done = skipped = 0
     with transaction.atomic():
         locked = _lock_tenant()
+        config = locked.site_config or {}
         for r in items:
             obj = _lock_object(r)
             if obj is None or _state_value(obj.structure) != STATE_OWN:
                 continue
-            old = obj.structure
+            try:
+                old = _soft(r, obj.structure, tenant=locked, config=config)
+            except (ValueError, TypeError, KeyError, AttributeError):
+                skipped += 1
+                logger.warning("object_structure: patch %s skipped broken %s", caller, r.kind)
+                continue
             new = transform(_copy.deepcopy(old))
             if new is None:
                 continue
             body = {k: v for k, v in new.items() if k not in SYSTEM_KEYS}
-            value = _check(r, body, system=True, tenant=locked)
+            value = _check(r, body, system=True, strict=False, tenant=locked, config=config)
             for key in ("src", "lh"):
                 if key in old:
                     value[key] = old[key]
             if not _narrows(old, value):
                 raise _error("widen")
-            if value != old:
+            if value != obj.structure:
                 _store(r, value, touch=False)
                 done += 1
         if done:
             _bump_on_commit(locked.schema_name)
-    return done
+    return Patched(done, skipped, remaining)
 
 
 def mark_inherit_batch(kind: str, pks, *, config_hash: str) -> list:
@@ -1755,7 +1856,11 @@ def candidate(config, r: Ref, obj, *, legacy: bool = False) -> dict:
     norm = _norm(config)
     state = state_of(obj) if obj is not None else STATE_LEGACY
     if state == STATE_OWN and not legacy:
-        return _copy.deepcopy({k: v for k, v in obj.structure.items() if k not in SYSTEM_KEYS})
+        try:  # мягкое чтение, как `page()`: снятый язык или раздел записи не ломают
+            soft = _soft(r, obj.structure, tenant=None, config=norm)
+            return _copy.deepcopy({k: v for k, v in soft.items() if k not in SYSTEM_KEYS})
+        except (ValueError, TypeError, KeyError, AttributeError):
+            _warn_once(r.kind, r.key, "broken structure — candidate from shared")
     shared = _shared_rows(norm, r.kind)
     host = shared_host(norm, r.kind)
     sections = _shared_sections(norm, r.kind)
@@ -1930,15 +2035,17 @@ def page(config, kind: str, obj, *, draft=None) -> OwnPage:
     # памятка на экземпляре на время запроса: ссылки на конфиг и значение поля держатся в
     # ней же — совпадение `id` у нового словаря после `refresh_from_db` невозможно
     structure = getattr(obj, "structure", None)
-    memo_key = (id(config), id(structure), draft is not None)
+    memo_key = (id(config), id(structure), id(draft))
     memo = getattr(obj, "_own_page", None) if obj is not None else None
     hit = memo.get(memo_key) if isinstance(memo, dict) else None
-    if hit is not None and hit[0] is config and hit[1] is structure:
-        return hit[2]
+    if hit is not None and hit[0] is config and hit[1] is structure and hit[2] is draft:
+        return _detached(hit[3])
     norm = _norm(config)
     state = state_of(obj)
     value = obj.structure if state == STATE_OWN else None
-    if draft and isinstance(draft, dict) and ref_for_code(draft.get("code")) == r:
+    # код черновика — без запросов: сравнение с кодом этого объекта (S-3; N+1 в листинге)
+    mine = isinstance(draft, dict) and draft.get("code") and draft["code"] == code_of(r, obj)
+    if mine:
         if draft.get("reset"):
             state, value = STATE_INHERIT, None
         elif isinstance(draft.get("copy"), dict):
@@ -1952,14 +2059,27 @@ def page(config, kind: str, obj, *, draft=None) -> OwnPage:
             result = _own_page(norm, kind, r, checked)
         except (ValueError, TypeError, KeyError, AttributeError):
             _warn_once(kind, r.key, "broken structure — rendered as inherit")
+            value = None
             state = STATE_INHERIT
     if result is None:
         result = _shared_page(norm, kind, r, state, obj)
     if obj is not None:
         memo = memo if isinstance(memo, dict) else {}
-        memo[memo_key] = (config, structure, result)
+        memo[memo_key] = (config, structure, draft, result)
         obj._own_page = memo
-    return result
+    return _detached(result)
+
+
+def _detached(own_page: OwnPage) -> OwnPage:
+    """Копия страницы из памятки: мутация строк или настроек вызывающим памятку не портит."""
+    import dataclasses
+
+    return dataclasses.replace(
+        own_page,
+        rows=_frozen(own_page.rows),
+        settings=MappingProxyType(_copy.deepcopy(dict(own_page.settings))),
+        i18n=MappingProxyType(_copy.deepcopy(dict(own_page.i18n))),
+    )
 
 
 def setting(own_page: OwnPage, config, code: str):
@@ -1983,6 +2103,12 @@ def setting(own_page: OwnPage, config, code: str):
 
 
 # ───────── счёт «Gilt für …» (§6.5) ─────────
+
+
+def _own_q():  # noqa: N802 — фабрика условия «своя копия»
+    from django.db.models import Q
+
+    return Q(structure__has_key="rows", structure__v=VERSION)
 
 
 def _name_field(kind: str) -> str:
@@ -2014,7 +2140,7 @@ def counts(config, kind: str, user, *, delta: int = 0) -> dict:
         if k == "promo_group":
             live = [g for g, _l in site_schema._live_promo_groups()]
             total += len(live)
-            mine = Q(structure__has_key="rows")
+            mine = _own_q()
             olds = [g for g in live if siteconfig.promo_group_host(g) in blocks]
             qs = model.objects.filter(mine | Q(structure={}, key__in=olds))
             own += qs.count() + len(
@@ -2037,7 +2163,7 @@ def counts(config, kind: str, user, *, delta: int = 0) -> dict:
                 if siteconfig.is_object_host(h) and h.startswith(KINDS[k].prefix)
             ]
             legacy &= ~Q(page_override={}) | Q(pk__in=[uuid.UUID(x) for x in hexes])
-        qs = model.objects.filter(Q(structure__has_key="rows") | legacy)
+        qs = model.objects.filter(_own_q() | legacy)
         own += qs.count()
         if may and len(names) < OWN_NAMES_MAX:
             room = OWN_NAMES_MAX - len(names)

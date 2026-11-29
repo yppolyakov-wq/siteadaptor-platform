@@ -122,7 +122,7 @@ def test_m6a2_clones_drop_markers_and_walk(site, monkeypatch):
     ev = event()
     r = os_.ref("event", ev)
     value = os_.candidate(site.site_config, r, ev)
-    os_.write_system(r, value, caller="migrate", src="migrate")
+    os_.write_system(r, value, caller="migrate", src="migrate", base=os_.fingerprint(stored(ev)))
     ev.refresh_from_db()
     from apps.events.models import Event
 
