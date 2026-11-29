@@ -520,9 +520,7 @@ def create_series(source, *, interval, count):
     переноса (`object_structure.prepare_clone`); исходный `{}` со старыми отличиями даёт
     клону кандидата, хоста клону не создаётся. Значение считается один раз на серию (каждому
     клону — своя копия), конфиг — свежим чтением сайта, как и само событие."""
-    import copy
     import uuid
-    from types import SimpleNamespace
 
     from django.db import connection
 
@@ -545,11 +543,12 @@ def create_series(source, *, interval, count):
             if tenant_pk
             else None
         ) or {}
-        proto = SimpleNamespace(structure=None)
+        # несохранённый образец: кандидат считается один раз, клоны берут копию образца
+        proto = Event()
         object_structure.prepare_clone(config, "event", fresh, proto)
         for i in range(1, count + 1):
             clone = Event.objects.get(pk=source.pk)
-            clone.structure = copy.deepcopy(proto.structure)
+            object_structure.prepare_clone(config, "event", proto, clone)
             clone.pk = None
             clone._state.adding = True
             clone.series_id = series_id
