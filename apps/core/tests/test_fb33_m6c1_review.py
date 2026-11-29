@@ -64,7 +64,6 @@ def _studio_functions():
     return {n.name: n for n in tree.body if isinstance(n, ast.FunctionDef)}
 
 
-@pytest.mark.xfail(strict=True, reason="FB-33 M6c1 ревью: ещё не сделано")
 def test_m6_studio_config_writes_only_through_store():
     """Каждая запись `site_config` в функциях Студии — через `_studio_store` (он зовёт
     `_studio_keeps_structures`); зеркало `x.site_config = y.site_config` допустимо."""
@@ -92,7 +91,6 @@ def _many_object_hosts(n=121):
     return {f"product:{uuid.uuid4().hex}": [_block(f"pbx{i}", "X")] for i in range(n)}
 
 
-@pytest.mark.xfail(strict=True, reason="FB-33 M6c1 ревью: ещё не сделано")
 @pytest.mark.parametrize(
     "post",
     [
@@ -127,7 +125,6 @@ def _locked_before_update(queries) -> bool:
     return bool(upd) and bool(lock) and min(lock) < min(upd)
 
 
-@pytest.mark.xfail(strict=True, reason="FB-33 M6c1 ревью: ещё не сделано")
 @pytest.mark.parametrize(
     "post",
     [
@@ -155,7 +152,6 @@ def test_m6_studio_write_locks_row_before_update(site, post):
 # ───────── DR-M3: автосейв без хостов своих структур ─────────
 
 
-@pytest.mark.xfail(strict=True, reason="FB-33 M6c1 ревью: ещё не сделано")
 def test_m6_autosave_draft_has_no_structure_hosts(site):
     obj = legacy(product())
     host = _host_of(obj)
@@ -164,7 +160,6 @@ def test_m6_autosave_draft_has_no_structure_hosts(site):
     assert _subtree(_db_config(site)["_draft"]) == {"pb": {}, "i18n": {}}
 
 
-@pytest.mark.xfail(strict=True, reason="FB-33 M6c1 ревью: ещё не сделано")
 def test_m6_restored_draft_shows_current_structure_hosts(site):
     """Хост структуры переписан мимо Студии после автосейва — восстановленный черновик
     Студии показывает новый подсписок, а не старый."""
@@ -203,7 +198,6 @@ def test_m6_page_preset_refuses_structure_host(site):
 # ───────── DR-L5 / SR-L2: ⚙ по адресу объекта ─────────
 
 
-@pytest.mark.xfail(strict=True, reason="FB-33 M6c1 ревью: ещё не сделано")
 def test_m6_own_code_by_slug_checks_path_even_for_single_candidate(site):
     from apps.core import window_links
     from apps.events.models import Event
@@ -229,7 +223,6 @@ def test_m6_own_code_path_normalized(site):
 # ───────── DR-L7: снимок версии без хостов своих структур ─────────
 
 
-@pytest.mark.xfail(strict=True, reason="FB-33 M6c1 ревью: ещё не сделано")
 def test_m6_save_version_snapshot_without_structure_hosts(site):
     obj = legacy(product())
     host = _host_of(obj)
@@ -270,7 +263,7 @@ def _structure_writes(queries) -> int:
     )
 
 
-@pytest.mark.xfail(strict=True, reason="FB-33 M6c1 ревью: ещё не сделано")
+@pytest.mark.xfail(strict=True, reason="FB-33 стык M6b2+M6c1: ещё не сделано")
 def test_m6_studio_save_walks_type_scope_copies(site, monkeypatch):
     from apps.core import list_blocks
 
@@ -304,7 +297,7 @@ def test_m6_studio_preview_and_autosave_do_not_walk_copies(site, monkeypatch):
     assert _structure_writes(ctx.captured_queries) == 0
 
 
-@pytest.mark.xfail(strict=True, reason="FB-33 M6c1 ревью: ещё не сделано")
+@pytest.mark.xfail(strict=True, reason="FB-33 стык M6b2+M6c1: ещё не сделано")
 def test_m6_studio_save_reports_refused_copies(site, monkeypatch):
     from django.contrib.messages import get_messages
 

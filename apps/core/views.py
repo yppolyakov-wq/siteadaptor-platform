@@ -730,8 +730,7 @@ def _copy_builtin_list(request, key: str):
     _insert_after_section(rows, {"key": "list", "id": new_id, "enabled": True, "data": data}, key)
     siteconfig.realign_block_overlays(cfg, new_sections=rows)
     cfg["sections"] = rows
-    request.tenant.site_config = siteconfig.normalize(cfg)
-    request.tenant.save(update_fields=["site_config", "updated_at"])
+    _studio_write(request, cfg)
     return new_id
 
 
@@ -1247,8 +1246,7 @@ def _save_hero_slide(request) -> None:
         messages.info(request, _("Slide limit reached (max 6)."))
         return
     cfg["heroes"] = heroes
-    request.tenant.site_config = siteconfig.normalize(cfg)
-    request.tenant.save(update_fields=["site_config", "updated_at"])
+    _studio_write(request, cfg)
     messages.success(request, _("Banner slide saved."))
 
 
@@ -1262,8 +1260,7 @@ def _delete_hero_slide(request) -> None:
     if 0 <= idx < len(heroes):
         heroes.pop(idx)
         cfg["heroes"] = heroes
-        request.tenant.site_config = siteconfig.normalize(cfg)
-        request.tenant.save(update_fields=["site_config", "updated_at"])
+        _studio_write(request, cfg)
         messages.success(request, _("Slide removed."))
 
 
@@ -1278,8 +1275,7 @@ def _move_hero_slide(request) -> None:
     if 0 <= idx < len(heroes) and 0 <= j < len(heroes):
         heroes[idx], heroes[j] = heroes[j], heroes[idx]
         cfg["heroes"] = heroes
-        request.tenant.site_config = siteconfig.normalize(cfg)
-        request.tenant.save(update_fields=["site_config", "updated_at"])
+        _studio_write(request, cfg)
 
 
 def _parse_opening_hours(request) -> dict:
@@ -1902,8 +1898,7 @@ def _upload_gallery_images(request) -> None:
         except ValidationError as exc:
             messages.error(request, f"{f.name}: {'; '.join(exc.messages)}")
     cfg["gallery"] = gallery
-    request.tenant.site_config = siteconfig.normalize(cfg)
-    request.tenant.save(update_fields=["site_config", "updated_at"])
+    _studio_write(request, cfg)
     messages.success(request, _("Bilder hochgeladen."))
 
 
@@ -1922,8 +1917,7 @@ def _delete_gallery_image(request, image_id: str) -> None:
     if removed is not None:
         delete_stored_image(removed)
         cfg["gallery"] = gallery
-        request.tenant.site_config = siteconfig.normalize(cfg)
-        request.tenant.save(update_fields=["site_config", "updated_at"])
+        _studio_write(request, cfg)
         messages.success(request, _("Bild gelöscht."))
 
 
@@ -2251,20 +2245,35 @@ def _structure_is_stale(request, posted_hash):
     return True
 
 
-def _studio_keeps_structures(request, config: dict, current=None) -> dict:
+def _studio_keeps_structures(config: dict, current) -> dict:
     """FB-33 M6c1 (решения 10, 19): Студия хостов своих структур (объект, категория, группа
     акций) не правит — их блоки и оверлеи переводов берутся из сохранённой строки бизнеса
-    (`current`; без него — свежей), а не из собранного конфига (`normalize` их не трогает)."""
+    `current` (прочитанной под блокировкой), а не из собранного конфига."""
     from apps.core import object_structure
+
+    return object_structure.keep_structure_hosts(config, current or {})
+
+
+def _studio_store(tenant, config: dict, current, *, update_fields=None) -> None:
+    """FB-33 M6c1 ревью DR-M1: ЕДИНСТВЕННАЯ запись `site_config` Студии (вьюха, её помощники,
+    канва) — поддерево хостов своих структур всегда из `current` (замок AST)."""
+    tenant.site_config = _studio_keeps_structures(config, current)
+    tenant.save(update_fields=list(update_fields or ("site_config", "updated_at")))
+
+
+def _studio_write(request, config: dict, *, normalize: bool = True) -> None:
+    """Запись конфига Студии под блокировкой строки бизнеса (DR-M2, SR-L1): `current` для
+    хостов своих структур читается `select_for_update` в той же транзакции, что и запись."""
+    from apps.tenants import siteconfig
     from apps.tenants.models import Tenant
 
-    if current is None:
-        current = (
-            Tenant.objects.filter(pk=request.tenant.pk)
-            .values_list("site_config", flat=True)
-            .first()
+    with transaction.atomic():
+        row = Tenant.objects.select_for_update().only("site_config").get(pk=request.tenant.pk)
+        _studio_store(
+            request.tenant,
+            siteconfig.normalize(config) if normalize else config,
+            row.site_config,
         )
-    return object_structure.keep_structure_hosts(config, current or {})
 
 
 def _studio_type_scope(config: dict) -> None:
@@ -2334,8 +2343,7 @@ def home_builder_view(request):
         if request.POST.get("action") == "save_gallery_video":
             cfg = siteconfig.normalize(request.tenant.site_config)
             cfg["gallery_video"] = request.POST.get("gallery_video", "").strip()
-            request.tenant.site_config = siteconfig.normalize(cfg)
-            request.tenant.save(update_fields=["site_config", "updated_at"])
+            _studio_write(request, cfg)
             messages.success(request, _("Gespeichert."))
             return _redirect_builder(request)
         # M1: лого бизнеса (multipart) — в шапку витрины.
@@ -2420,10 +2428,7 @@ def home_builder_view(request):
                     _insert_after_section(rows, new_block, request.POST.get("add_after"))
                     siteconfig.realign_block_overlays(cfg, new_sections=rows)
                     cfg["sections"] = rows
-                request.tenant.site_config = _studio_keeps_structures(
-                    request, siteconfig.normalize(cfg)
-                )
-                request.tenant.save(update_fields=["site_config", "updated_at"])
+                _studio_write(request, cfg)
                 if not is_fetch:
                     messages.success(request, _("Block added."))
             if is_fetch:
@@ -2520,10 +2525,7 @@ def home_builder_view(request):
                 tpls.pop(ident)
                 messages.success(request, _("Template removed."))
             cfg["block_templates"] = tpls
-            request.tenant.site_config = _studio_keeps_structures(
-                request, siteconfig.normalize(cfg)
-            )
-            request.tenant.save(update_fields=["site_config", "updated_at"])
+            _studio_write(request, cfg)
             return _redirect_builder(request, block_id=inserted_id)
         # SE-4b: применить/удалить шаблон страницы. use_page_template:<id> ЗАМЕНЯЕТ весь
         # набор секций снимком (это шаблон СТРАНИЦЫ, не вставка); delete_page_template:<id>
@@ -2540,8 +2542,7 @@ def home_builder_view(request):
                 ptpls.pop(ident)
                 cfg["page_templates"] = ptpls
                 messages.success(request, _("Page template removed."))
-            request.tenant.site_config = siteconfig.normalize(cfg)
-            request.tenant.save(update_fields=["site_config", "updated_at"])
+            _studio_write(request, cfg)
             return redirect("site-home")
         # ST-2: пресет НЕ-home страницы (реестр page_presets; сейчас info/cart).
         # use_page_preset:<host>:<id> — идемпотентная замена посеянных блоков
@@ -2562,10 +2563,7 @@ def home_builder_view(request):
                 cfg["page_blocks"] = old_blocks
                 siteconfig.realign_block_overlays(cfg, new_page_blocks=new_blocks)
                 cfg["page_blocks"] = new_blocks
-                request.tenant.site_config = _studio_keeps_structures(
-                    request, siteconfig.normalize(cfg)
-                )
-                request.tenant.save(update_fields=["site_config", "updated_at"])
+                _studio_write(request, cfg)
                 messages.success(request, _("Page template applied."))
             return _redirect_builder(request)
         # LB-3b (план §12.6): «＋ <тип>» из подсказки «типы без своего блока» — блок
@@ -2589,8 +2587,7 @@ def home_builder_view(request):
                 )
                 siteconfig.realign_block_overlays(cfg, new_page_blocks=pb)
                 cfg["page_blocks"] = pb
-                request.tenant.site_config = siteconfig.normalize(cfg)
-                request.tenant.save(update_fields=["site_config", "updated_at"])
+                _studio_write(request, cfg)
                 messages.success(request, _("Block added."))
             return _redirect_builder(request)
         # STU-12g: сборки (Startpaket) применяются на экране «Design des Shops».
@@ -2600,12 +2597,13 @@ def home_builder_view(request):
             cfg = siteconfig.normalize(request.tenant.site_config)
             label = (request.POST.get("version_label") or "").strip()[:60]
             snap = {k: v for k, v in cfg.items() if k not in siteconfig._SNAPSHOT_EXCLUDE}
+            # FB-33 M6c1 ревью DR-L7: свои структуры откат версии не берёт — в снимок их не кладём
+            snap = _studio_keeps_structures(snap, {})
             entry = {"ts": timezone.now().isoformat(), "config": snap}
             if label:
                 entry["label"] = label
             cfg["history"] = siteconfig.normalize_history([entry] + list(cfg.get("history") or []))
-            request.tenant.site_config = siteconfig.normalize(cfg)
-            request.tenant.save(update_fields=["site_config", "updated_at"])
+            _studio_write(request, cfg)
             messages.success(request, _("Version saved."))
             return redirect("site-home")
         # A3: переименовать снимок истории (label_version:<idx> + version_label).
@@ -2624,8 +2622,7 @@ def home_builder_view(request):
                 else:
                     history[idx].pop("label", None)
                 cfg["history"] = siteconfig.normalize_history(history)
-                request.tenant.site_config = siteconfig.normalize(cfg)
-                request.tenant.save(update_fields=["site_config", "updated_at"])
+                _studio_write(request, cfg)
                 messages.success(request, _("Version renamed."))
             return redirect("site-home")
         # SE-5b: откат на версию из истории. restore_version:<idx> — заменить текущий
@@ -2671,10 +2668,7 @@ def home_builder_view(request):
                 ] + history
                 # FB-33 M6c1 (решение 19): свои структуры объектов откат версии не трогает —
                 # поддерево их хостов и переводов остаётся как сейчас (и у объектов `{}`)
-                request.tenant.site_config = _studio_keeps_structures(
-                    request, siteconfig.normalize(target)
-                )
-                request.tenant.save(update_fields=["site_config", "updated_at"])
+                _studio_write(request, target)
                 messages.success(request, _("Version restored."))
             return redirect("site-home")
         # SE-2c-1: быстрое создание категории прямо в редакторе (мини-форма «+ Kategorie»,
@@ -3165,7 +3159,7 @@ def home_builder_view(request):
                 config["usp_bar"] = fresh["usp_bar"]
             else:
                 config.pop("usp_bar", None)
-        request.tenant.site_config = siteconfig.normalize(config)
+        saved_cfg = siteconfig.normalize(config)
         # FB-27 R0: сверка под блокировкой строки, в одной транзакции с записью — схему
         # могли сохранить в другом месте, пока шёл этот запрос (запись целого конфига
         # откатила бы её). Сверяем с отпечатком начала запроса — и для форм без поля.
@@ -3180,17 +3174,16 @@ def home_builder_view(request):
             fresh_row = (
                 Tenant.objects.select_for_update().only("site_config").get(pk=request.tenant.pk)
             )
-            # FB-33 M6c1 (решения 10, 19): хосты своих структур — как в свежей строке
-            request.tenant.site_config = _studio_keeps_structures(
-                request, request.tenant.site_config, fresh_row.site_config
-            )
             htx_stale += home_texts.recheck(
-                request.tenant.site_config,
+                saved_cfg,
                 siteconfig.normalize(fresh_row.site_config),
                 htx_stale,
                 htx_written,
             )
-            request.tenant.save(update_fields=update_fields)
+            # FB-33 M6c1 (решения 10, 19): хосты своих структур — как в свежей строке
+            _studio_store(
+                request.tenant, saved_cfg, fresh_row.site_config, update_fields=update_fields
+            )
         messages.success(request, _("Gespeichert."))
         # ревью №1: пропуск секции виден — заметка на каждую
         section_labels = {key: label for key, label, _default in siteconfig.SECTIONS}
@@ -3234,9 +3227,10 @@ def home_builder_view(request):
         db_draft = None
     from_draft = isinstance(db_draft, dict)
     if from_draft:
-        config = siteconfig.normalize(db_draft)
+        # FB-33 M6c1 ревью DR-M3: хостов своих структур в `_draft` нет — они из опубликованного
+        config = _studio_keeps_structures(siteconfig.normalize(db_draft), raw_cfg)
         if hasattr(request, "session") and not request.session.get("site_preview_draft"):
-            request.session["site_preview_draft"] = siteconfig.normalize(db_draft)
+            request.session["site_preview_draft"] = copy.deepcopy(config)
         messages.info(request, _("Restored your unpublished draft."))
     else:
         config = siteconfig.normalize(request.tenant.site_config)
@@ -3901,8 +3895,7 @@ def _upload_cover_gallery(request, key: str) -> None:
     cur["gallery"] = gallery
     arch[key] = cur
     cfg["archetypes"] = arch
-    request.tenant.site_config = siteconfig.normalize(cfg)
-    request.tenant.save(update_fields=["site_config", "updated_at"])
+    _studio_write(request, cfg)
     messages.success(request, _("Bilder hochgeladen."))
 
 
@@ -3930,8 +3923,7 @@ def _upload_cover_hero(request, key: str) -> None:
     cur["hero_image"] = ref["url"]
     arch[key] = cur
     cfg["archetypes"] = arch
-    request.tenant.site_config = siteconfig.normalize(cfg)
-    request.tenant.save(update_fields=["site_config", "updated_at"])
+    _studio_write(request, cfg)
     messages.success(request, _("Banner hochgeladen."))
 
 
@@ -3953,8 +3945,7 @@ def _delete_cover_image(request, key: str, image_id: str) -> None:
         cur["gallery"] = gallery
         arch[key] = cur
         cfg["archetypes"] = arch
-        request.tenant.site_config = siteconfig.normalize(cfg)
-        request.tenant.save(update_fields=["site_config", "updated_at"])
+        _studio_write(request, cfg)
         messages.success(request, _("Bild gelöscht."))
 
 
@@ -4243,11 +4234,12 @@ def site_preview_draft(request):
     with transaction.atomic():
         row = Tenant.objects.select_for_update().only("site_config").get(pk=request.tenant.pk)
         published = row.site_config if isinstance(row.site_config, dict) else {}
-        # FB-33 M6c1: хосты своих структур в черновике — как опубликовано (решение 10)
-        draft = _studio_keeps_structures(request, draft, published)
+        # FB-33 M6c1 (решение 10): хосты своих структур в черновике — как опубликовано; в
+        # `_draft` базы их нет вовсе (ревью DR-M3): восстановление берёт их из опубликованного
+        draft = _studio_keeps_structures(draft, published)
         new_cfg = {
             **published,
-            "_draft": draft,
+            "_draft": _studio_keeps_structures(draft, {}),
             "_draft_ts": timezone.now().isoformat(),
             "_draft_lang": siteconfig.content_locale(request, request.tenant),
         }
@@ -4341,8 +4333,7 @@ def site_cblock_photo_edit(request):
         draft = siteconfig.normalize(db_draft)
         _patch(draft)
         new_cfg = {**new_cfg, "_draft": draft, "_draft_ts": published.get("_draft_ts", "")}
-    request.tenant.site_config = new_cfg
-    request.tenant.save(update_fields=["site_config", "updated_at"])
+    _studio_write(request, new_cfg, normalize=False)  # FB-33 M6c1: одна точка записи
     sess = request.session.get("site_preview_draft")
     if isinstance(sess, dict) and _patch(sess):
         request.session["site_preview_draft"] = sess
@@ -4393,8 +4384,7 @@ def site_inline_edit(request):
             result = home_texts.set_text(cfg, key, name, value, locale)
             if result == home_texts.REJECTED:
                 return HttpResponse(status=422)  # небезопасная ссылка — не записано
-            locked.site_config = siteconfig.normalize(cfg)
-            locked.save(update_fields=["site_config", "updated_at"])
+            _studio_store(locked, siteconfig.normalize(cfg), locked.site_config)
         request.tenant.site_config = locked.site_config
         if result == home_texts.CAPPED:
             # ревью №4: обрезанное — ответ с тем, что сохранено (канва показывает правду)
@@ -4421,8 +4411,7 @@ def site_inline_edit(request):
             locked = Tenant.objects.select_for_update().get(pk=request.tenant.pk)
             cfg = siteconfig.normalize(locked.site_config)
             result = page_title.set_field(cfg, host, name, value, locale)
-            locked.site_config = siteconfig.normalize(cfg)
-            locked.save(update_fields=["site_config", "updated_at"])
+            _studio_store(locked, siteconfig.normalize(cfg), locked.site_config)
         request.tenant.site_config = locked.site_config
         if result == page_title.CAPPED:
             from django.http import JsonResponse
@@ -4470,8 +4459,7 @@ def site_inline_edit(request):
                 return HttpResponse(status=409)
             if not faq_content.set_text(cfg, int(parts[1]), parts[2], value, locale):
                 return HttpResponseBadRequest()
-            locked.site_config = siteconfig.normalize(cfg)
-            locked.save(update_fields=["site_config", "updated_at"])
+            _studio_store(locked, siteconfig.normalize(cfg), locked.site_config)
         request.tenant.site_config = locked.site_config
         return HttpResponse(status=204)
     elif field and field.startswith("section_intros."):
@@ -4494,8 +4482,7 @@ def site_inline_edit(request):
         siteconfig.set_overlay_value(cfg, locale, path, value)
     else:
         siteconfig.set_value(cfg, path, value)
-    request.tenant.site_config = siteconfig.normalize(cfg)
-    request.tenant.save(update_fields=["site_config", "updated_at"])
+    _studio_write(request, cfg)
     return HttpResponse(status=204)
 
 

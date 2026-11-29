@@ -191,7 +191,7 @@ def _own_object(code: str, path: str):
             return r.kind, object_structure.group_page(r.key)
         model = object_structure.model_of(r.kind)
         return r.kind, model.objects.filter(pk=r.key).first()
-    clean = urlsplit(path).path or "/"
+    clean = (urlsplit(path).path or "/").rstrip("/") + "/"  # SR-L2: без query и с «/»
     key = _path_key(clean)
     if not key:
         return "", None
@@ -216,19 +216,30 @@ def _path_key(clean_path: str) -> str:
     return str(kwargs.get("pk") or kwargs.get("pslug") or kwargs.get("slug") or "")
 
 
+def _same_path(a: str, b: str) -> bool:
+    """Пути витрины равны без query, якоря и конечного слэша (SR-L2)."""
+
+    def norm(p):
+        return (urlsplit(p or "").path or "/").rstrip("/") + "/"
+
+    return norm(a) == norm(b)
+
+
 def _object_by_key(model, key: str, clean_path: str):
-    """Объект пути витрины: по pk (uuid) или по адресу; адрес не уникален (товар) — тот,
-    чей адрес страницы совпадает с путём."""
+    """Объект пути витрины: по pk (uuid) или по адресу; по адресу — только тот, чей адрес
+    страницы совпадает с путём, даже если кандидат один (DR-L5: событие и тур с одним
+    `slug`, товар — адрес не уникален)."""
     try:
         return model.objects.filter(pk=uuid.UUID(key)).first()
     except ValueError:
         pass
     if not any(f.name == "slug" for f in model._meta.fields):
         return None
-    found = list(model.objects.filter(slug=key)[:SLUG_CANDIDATES])
-    if len(found) == 1:
-        return found[0]
-    return next((o for o in found if getattr(o, "get_absolute_url", str)() == clean_path), None)
+    found = model.objects.filter(slug=key)[:SLUG_CANDIDATES]
+    return next(
+        (o for o in found if _same_path(getattr(o, "get_absolute_url", str)(), clean_path)),
+        None,
+    )
 
 
 def own_structure_code(code: str, path: str = "") -> str:

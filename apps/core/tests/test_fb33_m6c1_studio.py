@@ -265,19 +265,6 @@ PATHS = {
 }
 
 
-#: M6c1 ревью DR-M1/DR-M3: пути, которые ещё переписывают хосты своих структур (strict xfail)
-_RED = {
-    "autosave",
-    "save_gallery_video",
-    "label_version",
-    "save_version",
-    "use_page_template",
-    "add_type_block",
-}
-_XF = pytest.mark.xfail(strict=True, reason="FB-33 M6c1 ревью: путь Студии мимо одной точки")
-PATH_PARAMS = [pytest.param(p, marks=_XF) if p in _RED else p for p in PATHS]
-
-
 def _object(state):
     obj = product()
     if state == "legacy":
@@ -288,7 +275,7 @@ def _object(state):
 # 57 ───────────────────────────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.parametrize("path", PATH_PARAMS)
+@pytest.mark.parametrize("path", list(PATHS))
 def test_m6_no_config_writer_accepts_object_hosts(site, path):
     """Сквозной (§5.6): структура объекта и хосты своих структур после пути Студии те же —
     у товара и у категории; новых хостов структур путь не создаёт."""
@@ -369,7 +356,7 @@ def test_m6_version_restore_keeps_structures(site):
 
 
 @pytest.mark.parametrize("state", ["legacy", "marked"])
-@pytest.mark.parametrize("path", PATH_PARAMS)
+@pytest.mark.parametrize("path", list(PATHS))
 def test_m6_version_restore_keeps_structure_hosts_bytewise(site, state, path):
     obj = _object(state)
     host = _host_of(obj)
