@@ -30,7 +30,7 @@ from dataclasses import dataclass, field
 from types import MappingProxyType
 from typing import NamedTuple
 
-from django.utils.translation import gettext_lazy as _lazy
+from django.utils.translation import gettext_lazy
 
 from apps.core import detail_sections
 
@@ -78,8 +78,8 @@ KINDS: dict[str, Kind] = {
             "product:",
             "catalog:product-edit",
             "catalog:product-list",
-            _lazy("Produkte"),
-            _lazy("Für alle Produkte"),
+            gettext_lazy("Produkte"),
+            gettext_lazy("Für alle Produkte"),
             fixed_order=True,
         ),
         Kind(
@@ -91,8 +91,8 @@ KINDS: dict[str, Kind] = {
             "service:",
             "booking:service-edit",
             "booking:services",
-            _lazy("Leistungen"),
-            _lazy("Für alle Leistungen"),
+            gettext_lazy("Leistungen"),
+            gettext_lazy("Für alle Leistungen"),
             orderable=True,
         ),
         Kind(
@@ -104,8 +104,8 @@ KINDS: dict[str, Kind] = {
             "stay:",
             "stays:unit-edit",
             "stays:units",
-            _lazy("Zimmer"),
-            _lazy("Für alle Zimmer"),
+            gettext_lazy("Zimmer"),
+            gettext_lazy("Für alle Zimmer"),
             fixed_order=True,
         ),
         Kind(
@@ -117,8 +117,8 @@ KINDS: dict[str, Kind] = {
             "event:",
             "events:edit",
             "events:list",
-            _lazy("Veranstaltungen"),
-            _lazy("Für alle Veranstaltungen"),
+            gettext_lazy("Veranstaltungen"),
+            gettext_lazy("Für alle Veranstaltungen"),
             orderable=True,
         ),
         Kind(
@@ -130,8 +130,8 @@ KINDS: dict[str, Kind] = {
             "promo:",
             "promotions:promotion-edit",
             "promotions:promotion-list",
-            _lazy("Aktionen"),
-            _lazy("Für alle Aktionen"),
+            gettext_lazy("Aktionen"),
+            gettext_lazy("Für alle Aktionen"),
             shares_sections=False,
             has_layout=False,
             fixed_order=True,
@@ -146,8 +146,8 @@ KINDS: dict[str, Kind] = {
             "tour:",
             "events:tour-edit",
             "events:tour-list",
-            _lazy("Touren"),
-            _lazy("Für alle Touren"),
+            gettext_lazy("Touren"),
+            gettext_lazy("Für alle Touren"),
             orderable=True,
         ),
         Kind(
@@ -159,8 +159,8 @@ KINDS: dict[str, Kind] = {
             "catalog:",
             "catalog:category-edit",
             "catalog:category-list",
-            _lazy("Kategorien"),
-            _lazy("Für alle Kategorien"),
+            gettext_lazy("Kategorien"),
+            gettext_lazy("Für alle Kategorien"),
             object_page=False,
             shares_sections=False,
             has_layout=False,
@@ -174,8 +174,8 @@ KINDS: dict[str, Kind] = {
             "promo_group:",
             "promotions:promotion-edit",
             "promotions:promotion-list",
-            _lazy("Aktionsgruppen"),
-            _lazy("Für alle Aktionsgruppen"),
+            gettext_lazy("Aktionsgruppen"),
+            gettext_lazy("Für alle Aktionsgruppen"),
             object_page=False,
             shares_sections=False,
             has_layout=False,
@@ -183,7 +183,7 @@ KINDS: dict[str, Kind] = {
     )
 }
 #: решение 23: общий тип событий и туров в счётных фразах
-SHARED_OBJECTS = {"event_detail": _lazy("Veranstaltungen und Touren")}
+SHARED_OBJECTS = {"event_detail": gettext_lazy("Veranstaltungen und Touren")}
 
 
 def object_kinds() -> tuple[str, ...]:
