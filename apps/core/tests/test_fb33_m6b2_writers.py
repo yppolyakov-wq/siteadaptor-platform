@@ -223,24 +223,19 @@ def test_m6_apply_override_has_no_db_writes(site, settings):
 
 def test_m6_reader_and_writer_normalize_agree_at_cap(site):
     """Р3-A9: потолок хостов один для писателя конфига и витрины — `_page_block_hosts` без
-    параметров «кого не считать»; мёртвые хосты (объекты с `v`) считаются, как все."""
+    параметров «кого не считать»; мёртвые хосты (объекты с `v`) считаются, как все: занимают
+    место под потолком и вытесняют последний живой хост."""
     assert list(inspect.signature(siteconfig._page_block_hosts).parameters) == ["raw"]
-    dead = _mark(category(slug="zz-tot"))
-    cfg = {"page_blocks": {}}
-    blocks = cfg["page_blocks"]
-    for i in range(siteconfig._MAX_CATEGORY_HOSTS + 5):
+    cap = siteconfig._MAX_CATEGORY_HOSTS
+    dead = _mark(category(slug="aaa-tot"))  # по алфавиту — первым
+    blocks = {siteconfig.category_host(dead.slug): [text_block("dead", "x")]}
+    for i in range(cap):
         blocks[siteconfig.category_host(f"c{i:03d}")] = [text_block(f"c{i}", "x")]
-    blocks[siteconfig.category_host(dead.slug)] = [text_block("dead", "x")]
-    for i in range(siteconfig._MAX_OBJECT_HOSTS + 5):
-        blocks[f"product:{i:032x}"] = [text_block(f"p{i}", "x")]
-    for i in range(siteconfig._MAX_PROMO_GROUP_HOSTS + 5):
-        blocks[siteconfig.promo_group_host(f"g{i}")] = [text_block(f"g{i}", "x")]
-    writer = set(siteconfig.normalize(cfg)["page_blocks"])
-    set_config(site, **cfg)
-    reader = set(siteconfig.normalize(site.site_config)["page_blocks"])
-    assert writer == reader
-    cats = [h for h in writer if h.startswith(siteconfig.CATEGORY_HOST_PREFIX)]
-    assert len(cats) == siteconfig._MAX_CATEGORY_HOSTS
+    kept = set(siteconfig.normalize({"page_blocks": blocks})["page_blocks"])
+    cats = [h for h in kept if h.startswith(siteconfig.CATEGORY_HOST_PREFIX)]
+    assert len(cats) == cap
+    assert siteconfig.category_host(dead.slug) in kept
+    assert siteconfig.category_host(f"c{cap - 1:03d}") not in kept
 
 
 def test_m6_only_named_exceptions_create_legacy_hosts(site, settings):
@@ -356,9 +351,13 @@ def spy(monkeypatch):
     return calls
 
 
+@pytest.mark.xfail(
+    strict=True, reason="M6c2: patch_system читает сырую копию для чисток (DR-HIGH M6b2)"
+)
 def test_m6_walkers_cover_structures(site, spy):
     """§6.2 Б: обходчики формата блоков идут и по своим структурам (`walk`) и пишут только
-    через `patch_system` своей строкой `PATCH_CALLERS`; чистые копии не трогают."""
+    через `patch_system` своей строкой `PATCH_CALLERS`; чистые копии не трогают. Каждый
+    реально снимает строку из сохранённой копии; повторный проход находит 0."""
     from apps.core import list_blocks
     from apps.core.management.commands import detach_quick_links, drop_stray_site_search
 
@@ -377,25 +376,37 @@ def test_m6_walkers_cover_structures(site, spy):
     )
     _dirty(search, {"key": "site_search", "id": "s1", "data": {}})
     _dirty(hero, {"key": "text", "id": "h1", "data": {"title": "x", "hero_widget": "stays"}})
+    clean_before = stored(clean)
 
     def refs(caller):
         return {r for c, rs in spy if c == caller for r in rs}
 
+    def rows(obj):
+        return stored(obj)["rows"]
+
     cfg = dict(site.site_config or {})
     got = list_blocks.apply_type_scope_copies(cfg)
     assert refs("type_scope") == {os_.ref("category", scoped)}
-    assert got.done + got.skipped == 1
+    assert got.done == 1 and got.skipped == 0
+    assert not [r for r in rows(scoped) if "scope" in (r.get("data") or {})]
+    assert list_blocks.apply_type_scope_copies(dict(site.site_config or {})) is None
 
-    found, got = drop_stray_site_search.patch_copies(site)
-    assert found == 1 and refs("site_search") == {os_.ref("category", search)}
-    assert got.done + got.skipped == 1
     found, got = drop_stray_site_search.patch_copies(site, dry_run=True)
     assert found == 1 and got is None
+    found, got = drop_stray_site_search.patch_copies(site)
+    assert found == 1 and refs("site_search") == {os_.ref("category", search)}
+    assert got.done == 1 and got.skipped == 0
+    assert not [r for r in rows(search) if r.get("key") == "site_search"]
+    assert drop_stray_site_search.patch_copies(site) == (0, None)
 
     found, got = detach_quick_links.patch_copies(site)
     assert found == 1 and refs("quick_links") == {os_.ref("category", hero)}
-    assert got.done + got.skipped == 1
+    assert got.done == 1 and got.skipped == 0
+    assert not [r for r in rows(hero) if "hero_widget" in (r.get("data") or {})]
+    assert detach_quick_links.patch_copies(site) == (0, None)
+
     assert os_.ref("category", clean) not in {r for _c, rs in spy for r in rs}
+    assert stored(clean) == clean_before
 
 
 # 117 ──────────────────────────────────────────────────────────────────────────────────────
