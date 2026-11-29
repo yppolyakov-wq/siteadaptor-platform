@@ -229,15 +229,45 @@ def _liste(ref):
     return {"key": "list", "id": ref, "enabled": True, "data": {"source": "events", "title": ""}}
 
 
-def test_deleted_category_no_window_url():
-    """Ghost: у блоков удалённой категории (хост остался в конфиге) ссылки в окно нет; у живой
-    — есть."""
-    from apps.core.tests.test_fb33_e2_studio_links import _anchors, _page_part, _studio
+#: FB-33 M6c1 (решение 10): хосты своих структур категорий Студия не рисует — проверки
+#: «живая ли страница» идут на своих страницах (`seite:<slug>`), которые Студия правит
+LIVE, GONE = "seite:x", "seite:weg"
 
-    tenant = _tenant({OWN: [_liste("l2")], "catalog:weg": [_liste("l3")]})
+
+def _live_page(slug="x"):
+    from apps.core.models import ContentPage
+
+    ContentPage.objects.create(slug=slug, title=slug, body="b", is_published=True)
+
+
+def test_deleted_category_no_window_url():
+    """Ghost: у блоков удалённой страницы (хост остался в конфиге) ссылки в окно нет; у живой
+    — есть. M6c1: блоки своей структуры категории (живой и удалённой) Студия не рисует вовсе
+    и вставку в них отклоняет."""
+    from apps.core.tests.test_fb33_e2_studio_links import (
+        _anchors,
+        _page_part,
+        _studio,
+        _studio_post,
+    )
+
+    tenant = _tenant(
+        {
+            OWN: [_liste("l2")],
+            "catalog:weg": [_liste("l3")],
+            LIVE: [_liste("l4")],
+            GONE: [_liste("l5")],
+        }
+    )
+    _live_page()
     html = _studio(tenant)
-    assert _anchors(_page_part(html, OWN), "Fenster öffnen")
-    assert not _anchors(_page_part(html, "catalog:weg"), "Fenster öffnen")
+    assert _anchors(_page_part(html, LIVE), "Fenster öffnen")
+    assert not _anchors(_page_part(html, GONE), "Fenster öffnen")
+    for host in (OWN, "catalog:weg"):
+        assert f'data-page-key="{host}"' not in html
+    _studio_post(tenant, {"action": "add_block", "block_type": "text", "page_key": OWN})
+    tenant.refresh_from_db()
+    assert [b.get("id") for b in tenant.site_config["page_blocks"][OWN]] == ["l2"]
 
 
 def test_window_url_opens_that_block():
@@ -246,11 +276,14 @@ def test_window_url_opens_that_block():
 
     from apps.core.tests.test_fb33_e2_studio_links import _anchors, _href, _page_part, _studio
 
-    tenant = _tenant({OWN: [_liste("l2")], "catalog:weg": [_liste("l3")]})
-    (fenster,) = _anchors(_page_part(_studio(tenant), OWN), "Fenster öffnen")
+    tenant = _tenant({OWN: [_liste("l2")], LIVE: [_liste("l4")], GONE: [_liste("l5")]})
+    _live_page()
+    html = _studio(tenant)
+    assert f'data-page-key="{OWN}"' not in html  # M6c1: своя структура категории — не здесь
+    (fenster,) = _anchors(_page_part(html, LIVE), "Fenster öffnen")
     url = urlsplit(_href(fenster[0]))
     _html, _view, selected = _capture(Browser(tenant), f"?{url.query}")
-    assert selected and selected["ref"] == "l2"
+    assert selected and selected["ref"] == "l4"
 
 
 def test_ghost_check_constant_queries(monkeypatch):
@@ -260,10 +293,18 @@ def test_ghost_check_constant_queries(monkeypatch):
     from apps.core.tests.test_fb33_e2_studio_links import _studio
 
     tenant = _tenant()
-    blocks = {f"catalog:g{i}": [_liste(f"l{i}")] for i in range(4)}
+    _live_page()
+    # M6c1 (решение 10): хосты своих структур категорий Студия не рисует и не проверяет —
+    # «живая ли страница» считается по своим страницам
+    blocks = {f"seite:g{i}": [_liste(f"l{i}")] for i in range(4)}
     _set_rows(tenant, OWN, [_liste("l0x")])
     cfg = copy.deepcopy(tenant.site_config)
-    cfg["page_blocks"] = {OWN: [_liste("l0x")], "seite:x": [_liste("l9")], **blocks}
+    cfg["page_blocks"] = {
+        OWN: [_liste("l0x")],
+        "catalog:g9": [_liste("l8")],
+        "seite:x": [_liste("l9")],
+        **blocks,
+    }
     tenant.site_config = siteconfig.normalize(cfg)
     tenant.save()
     loads, checks = [], []
@@ -281,9 +322,9 @@ def test_ghost_check_constant_queries(monkeypatch):
     monkeypatch.setattr(site_schema, "host_for", host_for)
     with CaptureQueriesContext(connection) as q:
         _studio(tenant)
-    assert sorted(loads) == ["category", "text"], loads
-    assert checks.count(True) == 6  # каждый хост подстраницы — с готовыми слагами
-    slug_reads = [x for x in q.captured_queries if 'SELECT "catalog_category"."slug"' in x["sql"]]
+    assert sorted(loads) == ["text"], loads  # категорий в строках Студии нет
+    assert checks.count(True) == 5  # каждый хост подстраницы — с готовыми слагами
+    slug_reads = [x for x in q.captured_queries if 'SELECT "core_contentpage"."slug"' in x["sql"]]
     assert len(slug_reads) == 1
 
 
@@ -419,7 +460,8 @@ def test_known_slugs_for_db_error_logs_and_falls_back(monkeypatch, caplog):
     from apps.catalog.models import Category
     from apps.core.tests.test_fb33_e2_studio_links import _anchors, _page_part, _studio
 
-    tenant = _tenant({OWN: [_liste("l2")]})
+    tenant = _tenant({OWN: [_liste("l2")], LIVE: [_liste("l4")]})
+    _live_page()
 
     def boom(*a, **kw):
         raise DatabaseError("boom")
@@ -429,7 +471,10 @@ def test_known_slugs_for_db_error_logs_and_falls_back(monkeypatch, caplog):
         assert site_schema.known_slugs_for(OWN_CODE) is None
         html = _studio(tenant)
     assert any(r.exc_info for r in caplog.records if r.levelno == logging.WARNING)
-    assert _anchors(_page_part(html, OWN), "Fenster öffnen")
+    # Студия без слагов категорий не падает: своя страница со ссылкой, категория (M6c1,
+    # решение 10) — не в Студии
+    assert _anchors(_page_part(html, LIVE), "Fenster öffnen")
+    assert f'data-page-key="{OWN}"' not in html
 
 
 def test_live_groups_db_error_falls_back(monkeypatch, caplog):
