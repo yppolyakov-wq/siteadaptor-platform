@@ -1,0 +1,160 @@
+#!/usr/bin/env python
+"""Текст запуска сессии по срезу — из таблицы плана, а не по памяти (T-22.1).
+
+    uv run python scripts/session_brief.py <план> <срез> --stack 18 --branch <ветка стопки>
+
+Сессия 18a: 52 % счёта — повторное чтение накопленного контекста координатора (509 тыс. токенов);
+отступления от правил пришлись на вторую половину сессии. Последовательный срез ведёт своя короткая
+сессия: вход в неё стоит меньше доллара, правила она читает заново. Параллельную волну ведёт одна
+сессия — иначе своды и стыки срезов достаются владельцу.
+"""
+
+from __future__ import annotations
+
+import argparse
+import importlib.util
+import pathlib
+import re
+import sys
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+CHECKLIST = ROOT / "docs" / "review-checklist.md"
+
+# Кого звать на дифф — по файлам среза (таблица `docs/pitfalls.md` §0, в сжатом виде).
+_REVIEWERS = (
+    ("database-reviewer", ("/migrations/", "models.py", "/management/commands/")),
+    ("security-reviewer", ("perm", "views", "object_structure", "forms.py", "ssrf", "auth")),
+    ("silent-failure-hunter", ("/management/commands/", "tasks.py", "webhook", "services.py")),
+    ("a11y-architect", ("templates/", "static/js/", ".html")),
+)
+_SKILLS = (
+    ("sa-block-editor", ("aufbau", "site_schema", "_bw_", "block_", "object_structure", "studio")),
+    ("sa-storefront", ("templates/storefront/", "siteui", "public_views", "siteconfig", "seo")),
+    ("sa-i18n", ("locale/", "i18n", ".po")),
+    ("sa-stand", ("static/js/", "_stand.py", "templates/")),
+    ("sa-deals-money", ("fsm.py", "finance", "orders", "billing", "refunds", "vat.py")),
+    ("sa-cabinet-screen", ("nav_registry", "permissions", "view_perms", "drawer", "cabinet")),
+)
+
+
+def _plan_check():
+    spec = importlib.util.spec_from_file_location("plan_check", ROOT / "scripts" / "plan_check.py")
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules.setdefault("plan_check", mod)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _pick(table, files: list[str]) -> list[str]:
+    return [name for name, marks in table if any(m in f for f in files for m in marks)]
+
+
+def reviewers(files: list[str]) -> list[str]:
+    return ["django-reviewer", *_pick(_REVIEWERS, files)]
+
+
+def skills(files: list[str]) -> list[str]:
+    return ["sa-increment", *_pick(_SKILLS, files)]
+
+
+def checklist_size() -> int:
+    numbers = re.findall(r"^(\d+)\. ", CHECKLIST.read_text(encoding="utf-8"), re.M)
+    return max(int(n) for n in numbers)
+
+
+def brief(plan_text: str, name: str, stack: str, plan_path: str, stack_branch: str) -> str:
+    pc = _plan_check()
+    slices = pc.parse(plan_text)
+    by_name = {s.name: s for s in slices}
+    if name not in by_name:
+        return f"✗ среза «{name}» нет в таблице плана {plan_path}: " + ", ".join(by_name)
+    me = by_name[name]
+    files = [f.path for f in me.own]
+    # Новая сессия стартует с ветки СТОПКИ: прошлая сессия влила в неё все свои срезы и правки ревью.
+    # Ветка одного среза-предшественника не годится — в ней нет второго предшественника и передачи
+    # (ошибка первой редакции этого скрипта на срезе M6b1b: он зависит от M6b1a и M6b2).
+    start = stack_branch
+    deps = [d for d in me.deps if d in by_name]
+    note = (
+        f" Срез зависит от {', '.join(deps)} — по передаче проверь, что они влиты в эту ветку."
+        if deps
+        else ""
+    )
+    wave = next((w for w in pc.waves(slices) if name in w), [name])
+    together = [w for w in wave if w != name]
+    n = checklist_size()
+    lines = [
+        f"FB-33 стопка {stack}, срез {name}. Одна сессия — один срез: сделай его и остановись.",
+        "",
+        f"Старт — с ветки стопки, не с `main`: `git fetch origin {start} && git merge --ff-only "
+        f"FETCH_HEAD`.{note} Проверь: `uv run python scripts/plan_check.py {plan_path}` — «план в порядке». "
+        "Не сходится — остановись и скажи мне.",
+        "",
+        f"Что читать. План `{plan_path}` — только строку среза {name} в таблице срезов, его замки "
+        "первого коммита и разделы, на которые строка ссылается; целиком не читать. Передача прошлой "
+        "сессии — `docs/fb33-handoff-2026-11-24.md` §1. Решения владельца сильнее текста плана.",
+        "",
+        "Скиллы в начале: " + ", ".join(f"`{s}`" for s in skills(files)) + ".",
+        "",
+        "Файлы среза: " + ", ".join(f"`{f}`" for f in files) + ".",
+        f"Прогноз эталонов: {me.goldens if me.goldens is not None else 'не задан — выясни grep-ом'}"
+        " (перепроверь grep-ом во всех `golden_*`).",
+        "",
+        "Порядок. Красные замки первым коммитом (strict xfail, где поведения нет) → код → "
+        "`preflight.py --slice` до конца → пуш ветки среза → ревью по диффу → правки одной пачкой.",
+        "",
+        "Ревью по диффу: "
+        + ", ".join(f"`{r}`" for r in reviewers(files))
+        + ". Каждому в промпт: «пройди "
+        f'`docs/review-checklist.md` по каждому из {n} вопросов, на каждый — "чисто" или находка с '
+        "file:line». Отчёт с выборочным проходом не принимать. `database-reviewer` — до свода среза.",
+        "",
+        "Напоминания (нарушались в прошлых сессиях):",
+        "- свежий worktree: сначала собрать `.mo` polib-ом, иначе сотни красных эталонов;",
+        f"- `PREFLIGHT_BASE=origin/{start}`; красный или недоигравший `--slice` — не пушить;",
+        "- ID среза — в тему каждого коммита (иначе сверка плана его не засчитает);",
+        "- сторож красный — стоп и вопрос мне, а не обход правила;",
+        "- правка после паузы дольше 5 минут — свежим исполнителем с находкой, файлом и красным тестом;",
+        "- файл вне строки среза — сначала `plan_check.py <план> --add <срез> <файл…>`;",
+        "- кто пишет и кто читает поле или ключ — `scripts/codemap.py --field <поле>` (`--key <ключ>`), "
+        "а не серия поисков;",
+        "- каждый шаг оплачивает весь контекст заново: независимые вызовы (чтения, поиски) — одним шагом;",
+        '- статус CI — одной строкой: `gh api "repos/{owner}/{repo}/actions/runs?branch=<ветка>&per_page=1" '
+        "--jq '.workflow_runs[]|\"\\(.head_sha[0:9]) \\(.status) \\(.conclusion)\"'`, или агент одной строкой;",
+        "- источники (логи, эталоны, разделы плана, отчёты агентов) читает агент на младшей модели и "
+        "возвращает выписку с file:line или число; суждения и ревью младшей модели не отдавать;",
+        "- пуш — на границе среза, документы — со срезом.",
+        "",
+        "Журнал. Строка на находку в `docs/skill-feedback.md`, шаг «FB-33 стопка "
+        f"{stack}»; «было, не сработало» — сразу замком, имя замка в строке.",
+        "",
+        "Конец сессии. Срез влит в ветку стопки, CI на её верхушке зелёный; в плане — колонка «Ветка»; "
+        "в handoff — передача: ветка и верхний коммит, сделано, отложено, открытые находки, отступления, "
+        "расход, красные и замещённые прогоны CI, таблица «агент · шагов · контекст в конце» (и у координатора). "
+        "Напиши мне имя ветки. В `main` — только по моему «своди».",
+    ]
+    if together:
+        lines.insert(
+            2,
+            f"Срез идёт в волне с {', '.join(together)} — волну ведёт одной сессией координатор: "
+            "исполнитель на срез, своды и стыки — его.",
+        )
+        lines.insert(3, "")
+    return "\n".join(lines)
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description="Текст запуска сессии по срезу (T-22.1)")
+    ap.add_argument("plan")
+    ap.add_argument("slice")
+    ap.add_argument("--stack", required=True)
+    ap.add_argument("--branch", required=True, help="ветка стопки")
+    args = ap.parse_args()
+    text = pathlib.Path(args.plan).read_text(encoding="utf-8")
+    out = brief(text, args.slice, args.stack, args.plan, args.branch)
+    print(out)
+    return 1 if out.startswith("✗") else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

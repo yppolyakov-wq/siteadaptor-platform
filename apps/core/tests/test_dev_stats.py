@@ -6,6 +6,7 @@
 
 import importlib.util
 import pathlib
+import re
 
 ROOT = pathlib.Path(__file__).resolve().parents[3]
 
@@ -251,9 +252,11 @@ def test_review_checklist_holds_the_stack16_questions():
         "снят ДО правки",
     ):
         assert needle in checklist, needle
-    assert "40. " in checklist and "(48 вопросов" in (
-        root / ".claude/skills/sa-increment/SKILL.md"
-    ).read_text(encoding="utf-8")
+    # число вопросов в скилле — то же, что в чеклисте (T-21: 48, T-22: 56), а не вписанное в замок
+    last = max(int(n) for n in re.findall(r"^(\d+)\. ", checklist, re.M))
+    assert f"({last} вопрос" in (root / ".claude/skills/sa-increment/SKILL.md").read_text(
+        encoding="utf-8"
+    )
     # одно правило про app.css в срезе, а не два противоречащих (находка стопки 16, строка 75)
     skill = (root / ".claude/skills/sa-increment/SKILL.md").read_text(encoding="utf-8")
     assert "не правят общие доки, `app.css`" not in skill
@@ -285,6 +288,31 @@ def test_recon_before_plan_rules_are_in_the_skill_and_checklist():
         assert needle in checklist, needle
     template = (root / "docs/stack-plan-template.md").read_text(encoding="utf-8")
     assert "Ловушки инвентаря" in template and "Опорные факты кода" in template
+
+
+def test_review_checklist_holds_the_session_18a_questions():
+    # T-22.2: сессия 18a — 37 находок диффа, 31 без правила: обход писателя, гонки, массовые операции.
+    root = mod_root()
+    checklist = (root / "docs/review-checklist.md").read_text(encoding="utf-8")
+    for needle in (
+        "## Л.",
+        "56. ",
+        "bulk_update",
+        "после блокировки",
+        "done / skipped / remaining",
+    ):
+        assert needle in checklist, needle
+    skill = (root / ".claude/skills/sa-increment/SKILL.md").read_text(encoding="utf-8")
+    assert "session_brief.py" in skill and "своя сессия" in skill
+
+
+def test_increment_skill_holds_the_context_rereading_rules():
+    # T-23: чтение = размер контекста × число шагов; в 18a — 288 млн токенов, 52 % счёта.
+    skill = (mod_root() / ".claude/skills/sa-increment/SKILL.md").read_text(encoding="utf-8")
+    for needle in ("одним шагом", "gh api", "выписк", "шагов и контекст"):
+        assert needle in skill, needle
+    journal = (mod_root() / "docs/skill-feedback.md").read_text(encoding="utf-8")
+    assert "| Агент | Шагов | Контекст в конце |" in journal
 
 
 def mod_root():

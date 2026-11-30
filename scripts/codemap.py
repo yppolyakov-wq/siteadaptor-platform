@@ -450,13 +450,172 @@ def plan_report(root: pathlib.Path, plan: str, index: dict) -> str:
     return "\n".join(out) + "\n"
 
 
+# --- T-24.1: кто пишет и кто читает поле или ключ ----------------------------------------------
+_QUERY_CALLS = frozenset(
+    (
+        "filter",
+        "exclude",
+        "get",
+        "Q",
+        "annotate",
+        "order_by",
+        "values",
+        "values_list",
+        "only",
+        "defer",
+    )
+)
+_FLOW_LIMIT = 60
+
+
+class _Flow(ast.NodeVisitor):
+    """Использования имени `name` в одном файле: запись и чтение атрибута, ключа, именованного аргумента."""
+
+    def __init__(self, name: str, path: str) -> None:
+        self.name, self.path = name, path
+        self.func = "<модуль>"
+        self.writes: list[dict] = []
+        self.reads: list[dict] = []
+
+    def _add(self, bucket: list, node: ast.AST, how: str) -> None:
+        row = {"path": self.path, "line": node.lineno, "func": self.func, "how": how}
+        if row not in bucket:
+            bucket.append(row)
+
+    def _is_name(self, node: ast.AST | None) -> bool:
+        return isinstance(node, ast.Constant) and node.value == self.name
+
+    def _has_name(self, node: ast.AST | None) -> bool:
+        return isinstance(node, ast.List | ast.Tuple | ast.Set) and any(
+            map(self._is_name, node.elts)
+        )
+
+    def visit_FunctionDef(self, node: ast.FunctionDef) -> None:
+        outer, self.func = self.func, node.name
+        self.generic_visit(node)
+        self.func = outer
+
+    visit_AsyncFunctionDef = visit_FunctionDef
+
+    def visit_Attribute(self, node: ast.Attribute) -> None:
+        if node.attr == self.name:
+            if isinstance(node.ctx, ast.Store | ast.Del):
+                self._add(self.writes, node, f"obj.{self.name} = …")
+            else:
+                self._add(self.reads, node, f"obj.{self.name}")
+        self.generic_visit(node)
+
+    def visit_Subscript(self, node: ast.Subscript) -> None:
+        if self._is_name(node.slice):
+            if isinstance(node.ctx, ast.Store | ast.Del):
+                self._add(self.writes, node, f"x['{self.name}'] = …")
+            else:
+                self._add(self.reads, node, f"x['{self.name}']")
+        self.generic_visit(node)
+
+    def visit_Dict(self, node: ast.Dict) -> None:
+        if any(self._is_name(k) for k in node.keys):
+            self._add(self.writes, node, f"{{'{self.name}': …}}")
+        self.generic_visit(node)
+
+    def visit_Compare(self, node: ast.Compare) -> None:
+        if self._is_name(node.left) and any(isinstance(op, ast.In | ast.NotIn) for op in node.ops):
+            self._add(self.reads, node, f"'{self.name}' in x")
+        self.generic_visit(node)
+
+    def visit_Call(self, node: ast.Call) -> None:
+        func = node.func
+        called = func.attr if isinstance(func, ast.Attribute) else getattr(func, "id", "")
+        for kw in node.keywords:
+            if kw.arg == "update_fields" and self._has_name(kw.value):
+                self._add(self.writes, node, f"update_fields=[…'{self.name}'…]")
+            elif kw.arg and (kw.arg == self.name or kw.arg.startswith(self.name + "__")):
+                bucket = self.reads if called in _QUERY_CALLS else self.writes
+                self._add(bucket, node, f"{called}({kw.arg}=…)")
+        if called == "bulk_update" and any(self._has_name(a) for a in node.args[1:]):
+            self._add(self.writes, node, f"bulk_update([…'{self.name}'…])")
+        if called in ("getattr", "hasattr", "setattr") and len(node.args) > 1:
+            if self._is_name(node.args[1]):
+                bucket = self.writes if called == "setattr" else self.reads
+                self._add(bucket, node, f"{called}(obj, '{self.name}')")
+        if node.args and self._is_name(node.args[0]):
+            if called == "get":
+                self._add(self.reads, node, f"x.get('{self.name}')")
+            elif called in ("pop", "setdefault"):
+                self._add(self.writes, node, f"x.{called}('{self.name}')")
+        self.generic_visit(node)
+
+
+def data_flow(root: pathlib.Path, name: str) -> dict:
+    """Кто пишет и кто читает поле или ключ `name` (без тестов): записи с `path`, `line`, `func`, `how`.
+
+    Инвентарь стопки 17 и ревью сессии 18a искали это серией поисков вручную — обход писателя через
+    `bulk_update` и `update_fields`, читателей мимо единой точки. Здесь — один проход по дереву разбора.
+    """
+    flow: dict = {"writes": [], "reads": [], "tests": [], "templates": []}
+    for top in _ROOTS:
+        for file in sorted((root / top).rglob("*.py")) if (root / top).is_dir() else []:
+            path = file.relative_to(root).as_posix()
+            if any(skip in f"/{path}" for skip in _SKIP):
+                continue
+            try:
+                source = file.read_text(encoding="utf-8")
+                if name not in source:
+                    continue
+                visitor = _Flow(name, path)
+                visitor.visit(ast.parse(source))
+            except (SyntaxError, UnicodeDecodeError):
+                continue
+            if _is_test(path):
+                if visitor.writes or visitor.reads:
+                    flow["tests"].append(path)
+                continue
+            flow["writes"] += visitor.writes
+            flow["reads"] += visitor.reads
+    mark = re.compile(rf"\.{re.escape(name)}\b")
+    for file in (
+        sorted((root / "templates").rglob("*.html")) if (root / "templates").is_dir() else []
+    ):
+        if mark.search(file.read_text(encoding="utf-8", errors="ignore")):
+            flow["templates"].append(file.relative_to(root).as_posix())
+    return flow
+
+
+def flow_report(root: pathlib.Path, name: str) -> str:
+    flow = data_flow(root, name)
+    if not any(flow.values()):
+        return f"`{name}`: использований не найдено (атрибут, ключ, именованный аргумент)"
+
+    def rows(title: str, items: list[dict]) -> list[str]:
+        out = [f"{title} ({len(items)}):"]
+        out += [
+            f"- {r['path']}:{r['line']} · {r['func']}() · {r['how']}" for r in items[:_FLOW_LIMIT]
+        ]
+        if len(items) > _FLOW_LIMIT:
+            out.append(f"- … ещё {len(items) - _FLOW_LIMIT}")
+        return out
+
+    lines = [f"# `{name}` — кто пишет и кто читает", *rows("Пишут", flow["writes"]), ""]
+    lines += rows("Читают", flow["reads"])
+    lines += [
+        "",
+        f"шаблоны: {len(flow['templates'])}" + "".join(f"\n- {p}" for p in flow["templates"][:20]),
+    ]
+    lines += [f"тесты: {len(flow['tests'])}" + "".join(f"\n- {p}" for p in flow["tests"][:20])]
+    return "\n".join(lines)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="Справка по коду (T-15)")
     ap.add_argument("target", nargs="?")
     ap.add_argument("--plan", help="план стопки с таблицей срезов")
     ap.add_argument("--core-index", action="store_true", help=f"пересобрать {CORE_INDEX}")
     ap.add_argument("--mutual", action="store_true", help="взаимные зависимости приложений")
+    ap.add_argument("--field", "--key", dest="flow", help="кто пишет и кто читает поле или ключ")
     args = ap.parse_args()
+    if args.flow:
+        print(flow_report(ROOT, args.flow))
+        return 0
     index = build_index(ROOT)
     note = broken_note(index)
     if args.core_index:

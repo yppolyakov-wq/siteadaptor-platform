@@ -234,3 +234,81 @@ def test_template_is_searched_by_its_full_file_name():
     assert word == "_cb_row.html" and skill_needle == "_cb_row.html"
     tests, _how = mod._tests_of(ROOT, index, "templates/tenant/_cb_row.html")
     assert len(tests) >= 5, sorted(tests)
+
+
+# --- T-24.1 (2026-11-30): кто пишет и кто читает поле или ключ --------------------------------
+
+FLOW = {
+    "apps/catalog/models.py": "class Product:\n    structure = None\n",
+    "apps/core/object_structure.py": (
+        "def write(obj, rows):\n"
+        "    obj.structure = {'v': 1, 'rows': rows}\n"
+        "    type(obj).objects.filter(pk=obj.pk).update(structure=obj.structure)\n"
+        "def page(obj):\n"
+        "    return obj.structure.get('rows')\n"
+    ),
+    "apps/catalog/views.py": (
+        "def save_form(obj):\n"
+        "    obj.save(update_fields=['name', 'structure'])\n"
+        "def bulk(qs):\n"
+        "    qs.bulk_update(qs, ['structure'])\n"
+        "def show(cfg):\n"
+        "    blocks = cfg['page_blocks']\n"
+        "    cfg['page_blocks'] = blocks[:3]\n"
+        "    return cfg.get('page_blocks'), {'page_blocks': []}\n"
+    ),
+    "apps/catalog/tests/test_x.py": "def test_x(obj):\n    obj.structure = {}\n",
+    "apps/catalog/structure_notes.py": "STRUCTURE = 'structure is a word here'\n",
+}
+
+
+def test_field_flow_separates_writers_from_readers_with_file_and_line(tmp_path):
+    m = _mod()
+    flow = m.data_flow(_tree(tmp_path, FLOW), "structure")
+    writes = {(r["path"], r["line"], r["how"]) for r in flow["writes"]}
+    assert ("apps/core/object_structure.py", 2, "obj.structure = …") in writes
+    assert ("apps/core/object_structure.py", 3, "update(structure=…)") in writes
+    # обход писателя — то, что искали вручную в сессии 18a: update_fields и bulk_update
+    assert ("apps/catalog/views.py", 2, "update_fields=[…'structure'…]") in writes
+    assert ("apps/catalog/views.py", 4, "bulk_update([…'structure'…])") in writes
+    reads = {(r["path"], r["line"]) for r in flow["reads"]}
+    assert ("apps/core/object_structure.py", 5) in reads
+    # функция, в которой стоит строка, — чтобы не открывать файл
+    assert {r["func"] for r in flow["writes"] if r["path"].endswith("object_structure.py")} == {
+        "write"
+    }
+    # слово в обычной строке — не использование; тесты считаются отдельно, а не в списках
+    assert not any("structure_notes" in r["path"] for r in flow["writes"] + flow["reads"])
+    assert flow["tests"] == ["apps/catalog/tests/test_x.py"]
+
+
+def test_key_flow_reads_subscripts_get_and_dict_literals(tmp_path):
+    m = _mod()
+    flow = m.data_flow(_tree(tmp_path, FLOW), "page_blocks")
+    assert [(r["line"], r["how"]) for r in flow["writes"]] == [
+        (7, "x['page_blocks'] = …"),
+        (8, "{'page_blocks': …}"),
+    ]
+    assert sorted(r["line"] for r in flow["reads"]) == [6, 8]
+
+
+def test_flow_report_is_short_and_says_when_nothing_is_found(tmp_path):
+    m = _mod()
+    root = _tree(tmp_path, FLOW)
+    text = m.flow_report(root, "structure")
+    assert "Пишут (4)" in text and "Читают (2)" in text and "apps/catalog/views.py:2" in text
+    assert "тесты: 1" in text
+    assert "не найдено" in m.flow_report(root, "no_such_name")
+
+
+def test_flow_sees_getattr_and_setattr_by_name(tmp_path):
+    # в проекте поле часто читают как `getattr(obj, "page_override", None)` — без этого читатель один
+    files = {
+        "apps/core/detail.py": (
+            "def read(obj):\n    return getattr(obj, 'page_override', None)\n"
+            "def put(obj, v):\n    setattr(obj, 'page_override', v)\n"
+        )
+    }
+    flow = _mod().data_flow(_tree(tmp_path, files), "page_override")
+    assert [(r["line"], r["func"]) for r in flow["reads"]] == [(2, "read")]
+    assert [(r["line"], r["func"]) for r in flow["writes"]] == [(4, "put")]
