@@ -377,8 +377,11 @@ def _drop_picks_in_structures(keys: set, *, refs=None, pop_empty: bool = False) 
     for _round in range(_DROP_ROUNDS_MAX):
         try:
             result = object_structure.patch_system(refs, transform, caller="banner_delete")
-        except ValueError as exc:  # `SchemaError` — подкласс: отказ проверки одной из копий
-            result = _drop_one_by_one(refs, transform, exc)
+        except ValueError:
+            # M6c2b: отказ одной копии `patch_system` сам относит в `skipped` (M6c2a) — сюда
+            # доходит только отказ всего вызова; удаление баннера он не откатывает
+            logger.exception("banners: picks of %d structures not dropped", len(refs))
+            break
         skipped += result.skipped
         refs = list(result.remaining)
         if not refs:
@@ -390,31 +393,6 @@ def _drop_picks_in_structures(keys: set, *, refs=None, pop_empty: bool = False) 
             skipped,
             len(refs),
         )
-
-
-def _drop_one_by_one(refs: list, transform, exc):
-    """Вызов пачкой откатился отказом проверки (`patch_system` — всё или ничего): та же
-    пачка по одной копии, отказавшие — в журнал видом и ключом и в `skipped`."""
-    from apps.core import object_structure
-
-    batch, remaining = (
-        refs[: object_structure.PATCH_WEB_MAX],
-        refs[object_structure.PATCH_WEB_MAX :],
-    )
-    skipped = 0
-    for r in batch:
-        try:
-            object_structure.patch_system(r, transform, caller="banner_delete")
-        except ValueError as one:
-            skipped += 1
-            logger.warning(
-                "banners: pick kept in %s %s — copy refused (%s; batch: %s)",
-                r.kind,
-                r.key,
-                one,
-                exc,
-            )
-    return object_structure.Patched(0, skipped, remaining)
 
 
 def delete(tenant, banner) -> None:
