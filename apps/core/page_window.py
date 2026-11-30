@@ -300,8 +300,11 @@ def _category_rows(config: dict, host: str, category) -> list:
     pending = config.get(site_schema.OWN_ITEMS_KEY)
     if isinstance(pending, dict) and isinstance(pending.get(host), list):
         return pending[host]
-    if category is not None and object_structure.state_of(category) == object_structure.STATE_OWN:
+    state = object_structure.state_of(category) if category is not None else None
+    if state == object_structure.STATE_OWN:
         return list(object_structure.page(config, "category", category).rows)
+    if state == object_structure.STATE_INHERIT:
+        return []  # наследует: своего вида нет, старый хост не читается (ревью)
     return ((config.get("page_blocks") or {}).get(host)) or []
 
 

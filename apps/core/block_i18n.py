@@ -269,7 +269,7 @@ def _block_entry(config: dict, page: dict, ref: str, home: bool, host: str):
     if _own_host(page):
         from apps.core import aufbau_draft
 
-        tr = aufbau_draft.own_saved_i18n(config, str(page.get("host") or ""))
+        tr = aufbau_draft.own_saved_i18n(config, str(page.get("host") or ""), page)
         out = {}
         for loc in _locales():
             entry = (tr.get(loc) or {}).get(ref) if isinstance(tr.get(loc), dict) else None

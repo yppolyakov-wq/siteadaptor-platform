@@ -3701,7 +3701,7 @@ def home_builder_view(request):
             "preview_start_path": _safe_preview_page(request.GET.get("page")),
             # FB-27 R8c: «Aufbau ändern» открывает схему страницы, которая на холсте
             "aufbau_url": site_schema.url_for_path(
-                request.tenant, _safe_preview_page(request.GET.get("page"))
+                request.tenant, _safe_preview_page(request.GET.get("page")), request.user
             ),
             # STU-12e: `?block=<id|key>` — открыть настройки этого блока сразу (вставка).
             "open_block": re.sub(r"[^A-Za-z0-9_:-]", "", request.GET.get("block", ""))[:40],

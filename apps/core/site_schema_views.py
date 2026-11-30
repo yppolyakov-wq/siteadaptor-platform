@@ -7,6 +7,7 @@ from urllib.parse import quote
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.db import OperationalError
 from django.http import Http404
 from django.shortcuts import redirect, render
 from django.urls import reverse
@@ -23,7 +24,7 @@ INSERT_OPS = ("add", "add_row")
 VON_MAX = 300
 
 
-def _page_path(tenant, raw, code: str) -> str:
+def _page_path(tenant, raw, code: str, user=None) -> str:
     """E1: путь страницы витрины `von` (с неё открыли окно: ⚙ Студии) — только если чистка
     канвы ничего не отрезала (ревью M1), длина не больше `VON_MAX` и код страницы пути —
     код открытой схемы; со страницы объекта со своими блоками (`<вид>@…`) — и общая схема
@@ -37,7 +38,7 @@ def _page_path(tenant, raw, code: str) -> str:
         return ""  # ревью E1 (security): управляющие символы и пробел — не путь канвы
     if _safe_preview_page(raw) != raw:
         return ""
-    found = site_schema.code_for_path(tenant, raw)
+    found = site_schema.code_for_path(tenant, raw, user)
     if found == code:
         return raw
     if site_schema.is_object_code(found):
@@ -227,7 +228,7 @@ def _old_title_link(request, tenant, code: str) -> str:
     настройка — нет. У страницы без ★-строки — страница без блока. "" — ссылка не старая."""
     if request.method != "GET" or not site_schema.is_title_alias(request.GET.get("block")):
         return ""
-    von = _page_path(tenant, request.GET.get("von"), code)  # ревью E1: та же сверка
+    von = _page_path(tenant, request.GET.get("von"), code, request.user)  # ревью E1: та же сверка
     keep = {
         k: v
         for k, v in _keep(request.GET, von).items()
@@ -491,6 +492,15 @@ def site_schema_view(request):
                     "Ihr Entwurf wurde nicht gespeichert."
                 ),
             )
+        except OperationalError as exc:
+            # ревью M6c2b db-4: строку объекта или баннера держит другая запись дольше потолка
+            # веб-записи (`object_structure.WEB_LOCK_TIMEOUT`) — черновик цел, повторить позже
+            from apps.core import config_migration
+
+            if not config_migration.is_lock_timeout(exc):
+                raise
+            logger.warning("site schema: %s of %s refused — row busy", op, code)
+            messages.error(request, _("Bitte einen Moment warten und erneut versuchen."))
         else:
             # FB-33 M3-5a: ни одна ветка отказа не сработала. Отказ без исключения бывает только
             # у «Abbrechen» (CANCEL_CONFLICT) — переход по вкладке его не касается: он идёт
@@ -500,7 +510,7 @@ def site_schema_view(request):
         # FB-33 M3-1b: «Fertig» и «Abbrechen» закрывают окно блока
         closed = op in ("delete", "revert") or op in aufbau_draft.WINDOW_OPS
         # E1 (ревью M2): `von` из формы — сверка заново, подделанный не попадает в адрес
-        keep = _keep(request.POST, _page_path(tenant, request.POST.get("von"), code))
+        keep = _keep(request.POST, _page_path(tenant, request.POST.get("von"), code, request.user))
         if op in INSERT_OPS:
             # FB-33 M5c-1: новый блок — новое открытие окна (токен и вкладку выдаёт GET), а не
             # продолжение окна, из которого пришла форма; отказ окно закрывает
@@ -602,7 +612,7 @@ def site_schema_view(request):
                 return redirect(f"{back}?tab=bloecke")
         return redirect(target)
     saved = siteconfig.normalize(tenant.site_config)
-    groups = site_schema.type_groups(tenant, saved)
+    groups = site_schema.type_groups(tenant, saved, user=request.user)
     # FB-29.4b: свои блоки объекта — строки нет в списке типов, добавляем её одну.
     own_row = site_schema.object_row(saved, code)
     if own_row is not None:
@@ -820,7 +830,7 @@ def site_schema_view(request):
                 width_mates = [b["label"] for b in row if b["ref"] != selected["ref"]]
     # E1: страница, с которой открыли окно (`von`, сверка раз на запрос) — и для «Auf der
     # Seite bearbeiten», и для «Vorschau»; без неё — образец типа
-    von = _page_path(tenant, request.GET.get("von"), code)
+    von = _page_path(tenant, request.GET.get("von"), code, request.user)
     preview_url = von or (current.preview_url if current else "")
     studio = reverse("site-home")
     if preview_url:
@@ -836,6 +846,12 @@ def site_schema_view(request):
             row = site_schema.object_row(saved, other)
             if row is not None:
                 labels[other] = row.label
+        elif other not in labels and aufbau_draft.is_own_code(other):
+            # ревью db L-1: страница своей структуры вне выбора (категория за первыми
+            # `CATEGORY_ROWS_MAX`, неактивная) — черновик жив, пока жива страница
+            label = aufbau_draft.own_label(tenant, other)
+            if label:
+                labels[other] = label
     aufbau_draft.prune(request, labels)
     other_drafts = [
         {"code": c, "label": labels[c]}

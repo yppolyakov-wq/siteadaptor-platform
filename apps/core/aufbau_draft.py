@@ -20,6 +20,7 @@ import json
 import logging
 import re
 import secrets
+import threading
 import time
 
 from django.db import transaction
@@ -30,8 +31,8 @@ logger = logging.getLogger(__name__)
 
 SESSION_KEY = "aufbau_draft"
 #: FB-33 M6c2b (§7.4, A-11): черновики страниц своей структуры (объект, категория, группа
-#: акций) — свой ключ сессии; прежний код его не видит, новый не применяет к таким кодам
-#: черновик старой формы из `SESSION_KEY` (= `detail_parts.OWN_DRAFT_KEY`, его читает превью)
+#: акций) — свой ключ сессии (= `detail_parts.OWN_DRAFT_KEY`, его читает превью); прежний код
+#: его не видит, новый не применяет к таким кодам черновик старой формы из `SESSION_KEY`
 OWN_KEY = "aufbau_own"
 #: версия формы черновика своей структуры
 OWN_FORM = 1
@@ -1435,7 +1436,9 @@ def setting_op(
     _require(request, code)  # FB-33 M6c2b: права — до черновика
     if is_own_code(code):
         # FB-33 M6c2b (§6.3, §7.4): настройка страницы своей структуры — в копию черновика, не
-        # в настройки типа; «auf alle Listen» здесь нет (`apply_all` не действует)
+        # в настройки типа; «auf alle Listen» здесь нет — отказ, не молчание (§8.5, ревью sec-2)
+        if apply_all:
+            raise site_schema.SchemaError("setting")
         _own_setting_op(request, tenant, code, setting, value, output, ref, token)
         return []
     _pt, host, home = site_schema.resolve(tenant, code)
@@ -1505,6 +1508,11 @@ def commit(request, tenant, code: str, *, force: bool = False, notes: list | Non
     from apps.tenants.models import Tenant
 
     _require(request, code)  # FB-33 M6c2b: права — до черновика; `force` их не снимает
+    from apps.core import object_structure
+
+    # ревью M6c2b db-4: строка `Tenant` держится до конца записи — чужая занятая строка
+    # объекта или баннера не вешает запрос (отказ, вьюха просит повторить)
+    object_structure.web_lock_timeout()
     if is_own_code(code):  # FB-33 M6c2b: копия — писателем, конфиг — по ключам
         return _own_commit(request, tenant, code, force, notes)
     draft = get(request, code)
@@ -1571,9 +1579,6 @@ def commit(request, tenant, code: str, *, force: bool = False, notes: list | Non
             list_blocks.apply_type_scope(config, draft[SCOPE_KEY], _scope_rows(config, home, host))
         elif notes is not None:
             notes.append(list_panel.scope_rights_note())
-    _commit_object(
-        config, host, draft["items"], getattr(request, "user", None), draft, notes, force
-    )
     if "title" in draft:
         _put_title(config, host, draft["title"])
     if "next" in draft:
@@ -1656,7 +1661,9 @@ def commit(request, tenant, code: str, *, force: bool = False, notes: list | Non
     return True
 
 
-#: R8 (ревью безопасности): разделы страницы объекта — то же право, что у формы объекта
+#: R8 (ревью безопасности): разделы страницы объекта — то же право, что у формы объекта.
+#: FB-33 M6c2b: старый путь записи объекта снят (право проверяет `object_structure.require`
+#: по `KINDS`); список держит замок состава реестра (`test_fb33_m6a2_registry`)
 OBJECT_EDIT_VIEWS = {
     "product": "catalog:product-edit",
     "service": "booking:service-edit",
@@ -1699,66 +1706,16 @@ def _block_i18n():
     return block_i18n
 
 
-def _commit_object(
-    config: dict,
-    host: str,
-    items: list[dict],
-    user=None,
-    draft: dict | None = None,
-    notes: list | None = None,
-    force: bool = False,
-) -> None:
-    """R8: разделы схемы объекта — в его `page_override`, FB-33 M2b-2b: свои вопросы FAQ
-    черновика — в сам объект (в транзакции `commit`, после блокировки строки бизнеса — тот же
-    порядок блокировок везде). Одна блокировка объекта, у каждой части своя проверка права и
-    свои поля записи."""
-    from apps.core import detail_parts
-
-    kind = detail_parts.object_kind(host)
-    if not kind:
-        return
-    locked = _lock_object(host)
-    if locked is None:
-        # объект удалили, пока шла правка — блоки сохранены, разделов и вопросов больше нет
-        if draft and "ofaq" in draft and notes is not None:
-            notes.append(_object_faq().gone_note())
-        return
-    fields = _commit_sections(config, host, items, user, locked, kind)
-    fields += _object_faq().commit(locked, kind, draft, user, notes, force)
-    if not fields:
-        return
-    if any(f.name == "updated_at" for f in locked._meta.concrete_fields):
-        fields.append("updated_at")  # как у формы объекта (sitemap, портал)
-    locked.save(update_fields=list(dict.fromkeys(fields)))
-
-
 def _lock_object(host: str):
-    """Объект хоста своих блоков под `select_for_update` (None — его нет)."""
+    """Объект хоста своих блоков под `FOR NO KEY UPDATE` (None — его нет): тот же режим, что
+    у писателя копии (`object_structure._lock_object`), — без апгрейда блокировки в одной
+    транзакции (ревью db-5, класс D5)."""
     from apps.core import detail_parts
 
     obj = detail_parts.object_for_host(host)
     if obj is None:
         return None
-    return type(obj).objects.select_for_update().filter(pk=obj.pk).first()
-
-
-def _commit_sections(config: dict, host: str, items: list[dict], user, locked, kind: str) -> list:
-    """R8: разделы схемы объекта → `page_override` (состояние — по объекту, заблокированному
-    в `_lock_object`: вкладка карточки могла успеть записать). Возвращает поля записи."""
-    from apps.core import detail_parts, object_structure, view_perms
-
-    _rows, state = detail_parts.object_lift(config, host, copy.deepcopy(items), obj=locked)
-    if state is None:
-        return []
-    module = detail_parts.module_of(detail_parts.shared_host(host))
-    value = object_structure.schema_value(locked, module, state)
-    if value == object_structure._raw(locked):
-        return []
-    if user is not None and not view_perms.allowed(user, OBJECT_EDIT_VIEWS[kind], "POST"):
-        # сотрудник с правом на сайт, но без права на этот объект: разделы не меняет
-        raise site_schema.SchemaError("rights")
-    locked.page_override = value
-    return ["page_override"]
+    return type(obj).objects.select_for_update(no_key=True).filter(pk=obj.pk).first()
 
 
 def _room_after_purge(tenant, host) -> bool:
@@ -1818,6 +1775,11 @@ OWN_CONFIG_KEYS = (
 )
 
 
+#: §7.2a: виды объектов без «Wo zeigen» на своей странице (у тура его нет, ревью django L-7;
+#: `site_schema.place_capable`)
+NO_SHOW_ON_KINDS = frozenset({"tour"})
+
+
 def side_part_allowed(part: str, kind: str) -> bool:
     """Часть `part` черновика есть у страницы вида `kind` (§7.2a)."""
     row = OWN_SIDE_PARTS.get(part)
@@ -1833,6 +1795,8 @@ def side_part_allowed(part: str, kind: str) -> bool:
         return False
     if part == "ofaq":
         return kind in object_faq.KINDS
+    if part == "show_on" and kind in NO_SHOW_ON_KINDS:
+        return False
     return row[0]
 
 
@@ -1895,29 +1859,115 @@ def _own_object(r):
     return obj
 
 
-def own_saved_i18n(config: dict, host: str) -> dict:
+#: ревью M6c2b db-2: «сохранённые» переводы страницы своей структуры — один разбор на конфиг
+#: и страницу (окно и конфликт спрашивают по каждому блоку); однослотная памятка потока, как
+#: `object_structure._norm`: ссылка на конфиг держится — `id` не переиспользуется
+_SAVED_I18N = threading.local()
+
+
+def own_saved_i18n(config: dict, host: str, draft: dict | None = None, tenant=None) -> dict:
     """FB-33 M6c2b (§7.2a `btr`, замок 74): переводы текстов блоков, которые страница своей
     структуры `host` показывает без черновика, — `{язык: {id: {"data": …}}}` (сохранённая
-    копия, наследование или старые данные — `object_structure.candidate` по `config`). Это
-    «сохранённое» окна переводов (`block_i18n.saved_for`): показ, снятие при правке немецкого
-    и отпечаток конфликта. Страницы нет — {}."""
+    копия, наследование или старые данные — `object_structure.candidate` по `config`; у
+    черновика со сбросом — наследуемые, `inherit_body`). Это «сохранённое» окна переводов
+    (`block_i18n.saved_for`): показ, снятие при правке немецкого и отпечаток конфликта.
+    `tenant` — сайт запроса (нет — сайт соединения). Страницы нет — {}."""
     from django.db import connection
 
     from apps.core import object_structure
 
-    kind = next(
-        (k for k, spec in object_structure.KINDS.items() if str(host).startswith(spec.prefix)),
-        "",
+    tenant = tenant if tenant is not None else getattr(connection, "tenant", None)
+    reset = bool(isinstance(draft, dict) and draft.get("reset"))
+    stamp = (
+        tuple((k, id(v)) for k, v in config.items()) if isinstance(config, dict) else (),
+        str(host),
+        reset,
+        getattr(tenant, "pk", None),
     )
-    r = object_structure.ref_for_code(f"{kind}@{host}", getattr(connection, "tenant", None))
+    slot = getattr(_SAVED_I18N, "slot", None)
+    if slot is not None and slot[0] is config and slot[1] == stamp:
+        return copy.deepcopy(slot[2])
+    kind = _host_kind(host)
+    r = object_structure.ref_for_code(f"{kind}@{host}", tenant)
+    tr: dict = {}
+    if r is not None:
+        try:
+            obj = _own_object(r)
+        except site_schema.SchemaError:
+            obj = r = None
+    if r is not None:
+        body = (
+            object_structure.inherit_body(config, r)
+            if reset
+            else object_structure.candidate(config, r, obj)
+        )
+        found = body.get("i18n")
+        tr = found if isinstance(found, dict) else {}
+    _SAVED_I18N.slot = (config, stamp, copy.deepcopy(tr))
+    return tr
+
+
+def own_label(tenant, code: str) -> str:
+    """Подпись страницы своей структуры для списка черновиков ("" — страницы нет): имя
+    категории, ключ группы акций, название объекта."""
+    from apps.core import object_structure
+
+    r = object_structure.ref_for_code(code, tenant)
     if r is None:
-        return {}
+        return ""
     try:
         obj = _own_object(r)
     except site_schema.SchemaError:
-        return {}
-    tr = object_structure.candidate(config, r, obj).get("i18n")
-    return tr if isinstance(tr, dict) else {}
+        return ""
+    if r.kind == "promo_group":
+        return str(r.key)
+    return str(obj) if obj is not None else ""
+
+
+def _host_kind(host) -> str:
+    """Вид страницы своей структуры по хосту (`<префикс вида>…`), "" — не такой хост."""
+    from apps.core import object_structure
+
+    return next(
+        (k for k, spec in object_structure.KINDS.items() if str(host).startswith(spec.prefix)),
+        "",
+    )
+
+
+def _host_object(kind: str, host: str):
+    """Объект страницы своей структуры по хосту — одним запросом, без проверки типа (её делает
+    экран, открывший страницу); нет — None."""
+    from apps.core import detail_parts, object_structure
+    from apps.tenants import siteconfig
+
+    if kind == "promo_group":
+        return object_structure.group_page_for_host(host)
+    if kind == "category":
+        slug = host[len(object_structure.KINDS[kind].prefix) :]
+        if siteconfig.category_host(slug) != host:
+            return None
+        model = object_structure.model_of(kind)
+        return model.objects.filter(slug=slug).order_by("pk").first()
+    return detail_parts.object_for_host(host)
+
+
+def own_saved_items(config: dict, host: str) -> list[dict] | None:
+    """FB-33 M6c2b (ревью django-1): строки экрана страницы своей структуры БЕЗ черновика. У
+    сохранённой копии (`state_of` — own) — те же строки, с которых начнётся черновик
+    (`_body_items` по `object_structure.candidate`): блоки копии, а не старый хост `<вид>:<hex>`.
+    Иначе None — прежний путь (наследование и старые данные `{}`)."""
+    from apps.core import object_structure
+
+    if not object_structure.is_structure_host(host):
+        return None
+    kind = _host_kind(host)
+    if not kind:
+        return None
+    obj = _host_object(kind, host)
+    if obj is None or object_structure.state_of(obj) != object_structure.STATE_OWN:
+        return None
+    r = object_structure.ref(kind, obj)
+    return _body_items(config, r, host, object_structure.candidate(config, r, obj))
 
 
 def _stored(obj) -> dict:
@@ -2159,10 +2209,17 @@ def _own_op(
         draft.pop("skipped", None)
         draft["items"] = _body_items(full, r, host, _base_body(full, r, obj, draft))
         draft.pop(WINDOW_KEY, None)
+        # ревью django-1: переводы окна — часть копии; сброс снимает и их (иначе следующая
+        # правка «оживила» бы перевод снятой копии)
+        for key in _block_i18n().DRAFT_KEYS:
+            draft.pop(key, None)
         _sync_scope(config, draft)
         return _own_settle(request, code, draft, "")
     if op_name == "adopt":
-        # FB-27 R7 → M6c2b: «своя схема категории» — та же копия-кандидат (A2)
+        # FB-27 R7 → M6c2b: «своя схема категории» — та же копия-кандидат (A2); у других
+        # видов такой операции нет (ревью sec-1, §8.5)
+        if r.kind != "category":
+            raise site_schema.SchemaError("op")
         draft["adopt"] = adopt = True
         draft.pop(WINDOW_KEY, None)
         ref = ""
@@ -2327,7 +2384,7 @@ def _own_info(request, config: dict, code: str, draft: dict) -> dict:
 
     try:
         r, obj, _host = _own_target(request.tenant, code)
-    except (site_schema.SchemaError, AttributeError):
+    except site_schema.SchemaError:
         return {"count": 0, "conflict": False, "skipped": False}
     moved = draft.get("base") != object_structure.fingerprint(_stored(obj))
     count = int(draft.get("copy") is not None or bool(draft.get("reset")))
@@ -2437,6 +2494,10 @@ def _own_commit(request, tenant, code: str, force: bool, notes: list | None) -> 
         elif notes is not None and faq_content.dropped_note() not in notes:
             notes.append(faq_content.dropped_note())
     _write_named_keys(locked, pristine, config)
+    if not structure:
+        # ревью db-1: «Speichern» только частей (свои вопросы, «Wo zeigen», охват) — витрина
+        # меняется, а писатель копии (он сбрасывает кэш сам) не звался: сброс после коммита
+        object_structure._bump_on_commit(locked.schema_name)
     tenant.site_config = locked.site_config
     _put(request, code, None)
     return True

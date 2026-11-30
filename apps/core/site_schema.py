@@ -108,8 +108,7 @@ def _preview_url(pt) -> str:
 
         module, model_name, flt = sample
         model = getattr(importlib.import_module(module), model_name)
-        found = model.objects.filter(**flt).order_by("pk")
-        obj = _inheriting_first(found).first()
+        obj = _inheriting_first(model.objects.filter(**flt).order_by("pk"))
         if obj is not None and hasattr(obj, "get_absolute_url"):
             try:
                 return obj.get_absolute_url()
@@ -131,16 +130,16 @@ def _preview_url(pt) -> str:
 
 
 def _inheriting_first(queryset):
-    """FB-33 M6c2b (§7.2): превью ОБЩЕГО типа — сначала объект, который его наследует (у своей
-    копии превью показало бы не общую страницу); нет такого — любой. Один запрос."""
-    from django.db.models import BooleanField, ExpressionWrapper
-
+    """FB-33 M6c2b (§7.2): превью ОБЩЕГО типа — первый по `pk` объект, который его наследует
+    (у своей копии превью показало бы не общую страницу); нет такого — первый по `pk`. Ревью
+    db-3: условие — фильтром, порядок — только `pk` (индекс), без сортировки по выражению над
+    JSONB; второй запрос — только когда наследующих нет."""
     from apps.core import object_structure
 
     if not any(f.name == "structure" for f in queryset.model._meta.concrete_fields):
-        return queryset
-    own = ExpressionWrapper(object_structure.own_q(), output_field=BooleanField())
-    return queryset.annotate(_m6_own=own).order_by("_m6_own", "pk")
+        return queryset.first()
+    found = queryset.exclude(object_structure.own_q()).order_by("pk").first()
+    return found if found is not None else queryset.order_by("pk").first()
 
 
 def _slots_preview_url() -> str:
@@ -818,6 +817,7 @@ def category_pages(config: dict) -> list[SubPage]:
     """Категории, у которых может быть своя схема: сначала те, у кого она уже есть, затем
     остальные по названию. Один запрос; адрес длиннее хоста — без строки."""
     from apps.catalog.models import Category
+    from apps.core import object_structure
     from apps.tenants import siteconfig
 
     own, rest = [], []
@@ -828,7 +828,13 @@ def category_pages(config: dict) -> list[SubPage]:
         page = SubPage(
             f"{CATEGORY}@{host}", str(cat), host, reverse("storefront-category", args=[cat.slug])
         )
-        (own if siteconfig.has_own_schema(config, host) else rest).append(page)
+        # FB-33 M6c2b (ревью): «своя» — по состоянию строки (копия в поле); старый хост —
+        # только у не тронутой (`{}`) категории
+        state = object_structure.state_of(cat)
+        mine = state == object_structure.STATE_OWN or (
+            state == object_structure.STATE_LEGACY and siteconfig.has_own_schema(config, host)
+        )
+        (own if mine else rest).append(page)
     key = lambda p: p.label.lower()  # noqa: E731
     return sorted(own, key=key) + sorted(rest, key=key)
 
@@ -865,10 +871,11 @@ def _live_promo_groups() -> list[tuple[str, str]]:
     return [(g, g) for g in own] + [(k, str(promo_types.builtin_label(k))) for k in builtin]
 
 
-def promo_group_pages(config: dict) -> list[SubPage]:
+def promo_group_pages(config: dict, user=None) -> list[SubPage]:
     """Группы акций, у которых может быть своя схема (сначала с ней, затем по названию).
     FB-33 M6c2b (решение 27): и страницы групп со своей структурой, пережившие последнюю
-    акцию, — «<ключ> — eigene Struktur» (открывается и сбрасывается)."""
+    акцию, — «<ключ> — eigene Struktur» (открывается и сбрасывается); их имена — только
+    пользователю с правом просмотра групп (`object_structure.may_view`, ревью sec L-2)."""
     from urllib.parse import urlencode
 
     from apps.tenants import siteconfig
@@ -883,6 +890,10 @@ def promo_group_pages(config: dict) -> list[SubPage]:
         preview = f"{reverse('storefront-aktionen')}?{urlencode({'gruppe': key})}"
         page = SubPage(f"{PROMO_GROUP}@{host}", label, host, preview)
         (own if host in blocks or key in own_pages else rest).append(page)
+    from apps.core import object_structure
+
+    if not object_structure.may_view(user, PROMO_GROUP):
+        own_pages = {}
     for key, host in own_pages.items():
         # второй источник `object_structure.ref_for_code`: строка `PromoGroupPage` со своей
         # структурой без живой группы; без своей структуры смотреть нечего — её нет
@@ -900,35 +911,39 @@ def _groups_and_own_pages() -> tuple[list[tuple[str, str]], dict[str, str]]:
     (`object_structure.own_q`) — тем же числом запросов: строки страниц групп подмешаны в
     запрос своих рубрик (UNION), второй запрос — встроенные типы, как прежде. Сбой БД — пусто
     (в лог), выбор страниц не падает."""
+    try:
+        return _groups_and_own_pages_raw()
+    except DatabaseError:
+        logger.warning("site_schema: promo groups lookup failed", exc_info=True)
+        return [], {}
+
+
+def _groups_and_own_pages_raw() -> tuple[list[tuple[str, str]], dict[str, str]]:
+    """`_groups_and_own_pages` без перехвата сбоя БД (`known_slugs_for` отличает «групп нет» от
+    «не прочиталось»)."""
     from django.db.models import BooleanField, CharField, Value
 
     from apps.core import object_structure
     from apps.promotions import promo_types
     from apps.promotions.models import PromoGroupPage, Promotion
 
-    try:
-        rubrics = (
-            Promotion.objects.exclude(group="")
-            .order_by("group")
-            .values_list(
-                "group",
-                Value("", output_field=CharField()),
-                Value(False, output_field=BooleanField()),
-            )
-            .distinct()[:PROMO_GROUP_ROWS_MAX]
+    rubrics = (
+        Promotion.objects.exclude(group="")
+        .order_by("group")
+        .values_list(
+            "group",
+            Value("", output_field=CharField()),
+            Value(False, output_field=BooleanField()),
         )
-        pages = (
-            PromoGroupPage.objects.filter(object_structure.own_q())
-            .order_by("key")
-            .values_list("key", "host", Value(True, output_field=BooleanField()))[
-                :PROMO_GROUP_ROWS_MAX
-            ]
-        )
-        rows = list(rubrics.union(pages, all=True))
-        builtin = promo_types.live_builtin_keys(Promotion.objects.filter(status="active"))
-    except DatabaseError:
-        logger.warning("site_schema: promo groups lookup failed", exc_info=True)
-        return [], {}
+        .distinct()[:PROMO_GROUP_ROWS_MAX]
+    )
+    pages = (
+        PromoGroupPage.objects.filter(object_structure.own_q())
+        .order_by("key")
+        .values_list("key", "host", Value(True, output_field=BooleanField()))[:PROMO_GROUP_ROWS_MAX]
+    )
+    rows = list(rubrics.union(pages, all=True))
+    builtin = promo_types.live_builtin_keys(Promotion.objects.filter(status="active"))
     own = sorted(name for name, _host, page in rows if not page)
     own_pages = {name: host for name, host, page in rows if page}
     groups = [(g, g) for g in own] + [(k, str(promo_types.builtin_label(k))) for k in builtin]
@@ -944,18 +959,18 @@ def promo_group_key(host: str) -> str:
     return next((k for k, _l in live_promo_groups() if siteconfig.promo_group_host(k) == host), "")
 
 
-def url_for_path(tenant, path: str) -> str:
+def url_for_path(tenant, path: str, user=None) -> str:
     """FB-27 R8c: адрес «Seitenaufbau» для страницы витрины `path` — ссылка «Aufbau ändern»
     из Студии открывает схему той страницы, что на холсте. Страница без своей схемы или
     незнакомый путь — экран без выбора (главная)."""
     from urllib.parse import urlencode
 
     base = reverse("site-schema")
-    code = code_for_path(tenant, path)
+    code = code_for_path(tenant, path, user)
     return f"{base}?{urlencode({'seite': code})}" if code else base
 
 
-def code_for_path(tenant, path: str) -> str:
+def code_for_path(tenant, path: str, user=None) -> str:
     """Код строки схемы для страницы витрины `path` ("" — путь не наш или у страницы нет
     своей схемы). T2: у объекта со своими блоками — его строка «Nur diese Seite».
     FB-33 M4: вынесено из `url_for_path` — им же пользуется ⚙ Студии (`window_links`)."""
@@ -980,7 +995,7 @@ def code_for_path(tenant, path: str) -> str:
     own = (
         f"{PROMO_GROUP}@{siteconfig.promo_group_host(group)}"
         if group
-        else _own_code(tenant, code, _path_ref(path))
+        else _own_code(tenant, code, _path_ref(path), user)
     )
     # T2: у объекта со своими блоками открываем ЕГО строку — «Nur diese Seite»
     for candidate in (own, code):
@@ -1018,7 +1033,9 @@ def _path_object(kind: str, ref: dict):
     """Объект вида `kind` по разобранному пути (`_path_ref`) с полем `structure` или None —
     тот же разбор, что у вьюхи витрины (товар по SEO-адресу — с категорией или без)."""
     model = object_model(kind)
-    qs = model.objects.only("pk", "structure")
+    names = {f.name for f in model._meta.concrete_fields}
+    live = [n for n in ("is_active", "is_published", "status") if n in names]
+    qs = model.objects.only("pk", "structure", *live)  # `_object_live` — без догрузки
     route = _OBJECT_PREVIEW_ROUTES.get(kind)
     if ref.get("pslug"):
         if kind != "product":
@@ -1034,7 +1051,16 @@ def _path_object(kind: str, ref: dict):
     return qs.filter(pk=uuid.UUID(str(ref.get("pk") or ref.get("slug")))).first()
 
 
-def _own_code(tenant, type_code: str, ref: dict) -> str:
+def _object_live(obj) -> bool:
+    """Объект показан посетителю (не выключен, не черновик) — по полям, что есть у модели."""
+    return (
+        getattr(obj, "is_active", True) is not False
+        and getattr(obj, "is_published", True) is not False
+        and getattr(obj, "status", "") != "draft"
+    )
+
+
+def _own_code(tenant, type_code: str, ref: dict, user=None) -> str:
     """Код строки своей структуры объекта страницы (`ref` — разбор пути, `_path_ref`) либо "":
     вид без своей структуры, объекта нет, ни своей копии в поле (`object_structure.state_of`),
     ни старых своих блоков (`page_blocks`) у него нет."""
@@ -1054,6 +1080,8 @@ def _own_code(tenant, type_code: str, ref: dict) -> str:
         hexed = obj.pk.hex if obj is not None else ""
         if not hexed:
             continue
+        if not _object_live(obj) and not object_structure.may_view(user, kind):
+            continue  # ревью sec L-4: неактивный объект — только с правом просмотра вида
         host = f"{kind}:{hexed}"
         if object_structure.state_of(obj) == object_structure.STATE_OWN or blocks.get(host):
             return f"{kind}@{host}"
@@ -1146,7 +1174,11 @@ def known_slugs_for(code: str) -> set[str] | None:
 
             return set(Category.objects.values_list("slug", flat=True))
         if pt.code == PROMO_GROUP:
-            return {siteconfig.promo_group_host(k) for k, _l in _live_promo_groups()}
+            # ревью db L-4: и хосты страниц групп со своей структурой без акций — тот же
+            # ответ, что у одиночного `host_for`
+            groups, own_pages = _groups_and_own_pages_raw()
+            live = {siteconfig.promo_group_host(k) for k, _l in groups}
+            return live | {h for h in own_pages.values() if h}
         if pt.code == TEXT:
             from apps.core.models import ContentPage
 
@@ -1204,11 +1236,14 @@ def host_for(
             return host if host in live_groups else ""
         if promo_group_key(host):
             return host
-        # FB-33 M6c2b (решение 27): страница группы без акций, но со строкой `PromoGroupPage`,
-        # открывается и сбрасывается
+        # FB-33 M6c2b (решение 27): страница группы без акций, но со своей структурой
+        # (`PromoGroupPage`), открывается и сбрасывается — как в пакетном ответе
+        # `known_slugs_for` и в выборе страниц (`promo_group_pages`)
         from apps.core import object_structure
+        from apps.promotions.models import PromoGroupPage
 
-        return host if object_structure.group_page_for_host(host) is not None else ""
+        own = PromoGroupPage.objects.filter(object_structure.own_q(), host=host).exists()
+        return host if own else ""
     if pt.code != TEXT:
         return ""
     if host == "versand":
@@ -1501,13 +1536,13 @@ def blocks_for(
         return []
     if host is None:
         host = host_for(code)
-    pending = config.get(OWN_ITEMS_KEY)
+    own_rows = False  # строки своей структуры: общие блоки — её строки, не пунктир
     if pt.code == "home":
         items = config.get("sections") or []
     elif not host:
         return []
-    elif isinstance(pending, dict) and isinstance(pending.get(host), list):
-        items = pending[host]  # FB-33 M6c2b: строки черновика своей структуры (`overlay`)
+    elif (own := _own_rows(config, host)) is not None:
+        items, own_rows = own, True
     else:
         from apps.core import detail_parts
 
@@ -1629,7 +1664,7 @@ def blocks_for(
         _confirm_next_row(config, out)
     if form_of(host):
         _form_row(config, out, host)
-    if _dp.object_kind(host or ""):
+    if _dp.object_kind(host or "") and not own_rows:
         out = _with_shared_rows(config, host, out)
     if catalog_page and not (_has_combos() if has_combos is None else has_combos):
         # «Sets & Menüs» — только если наборы есть (иначе строке нечего показывать)
@@ -2334,9 +2369,13 @@ PLACE_FIELDS = (*SLIDER_FIELDS, *SHOW_FIELDS, "from_page")
 
 def place_capable(host: str) -> bool:
     """Есть ли у страниц этого хоста объект, которому баннер задают в «Wo zeigen»
-    (страница товара, услуги, каталог и категории, свои блоки объекта)."""
+    (страница товара, услуги, каталог и категории, свои блоки объекта; у тура — нет,
+    `aufbau_draft.NO_SHOW_ON_KINDS`)."""
+    from apps.core import aufbau_draft
     from apps.tenants import siteconfig
 
+    if isinstance(host, str) and host.split(":", 1)[0] in aufbau_draft.NO_SHOW_ON_KINDS:
+        return False
     return host in (
         "product_detail",
         "service_detail",
@@ -2569,9 +2608,10 @@ def _row(
     )
 
 
-def type_groups(tenant, config: dict) -> list[tuple[str, list[PageRow]]]:
+def type_groups(tenant, config: dict, user=None) -> list[tuple[str, list[PageRow]]]:
     """Опции select «Seitentyp» группами: главная, затем группа главного направления
-    бизнеса, остальные направления, в конце «Inhalte» (вкл. каждую текстовую страницу)."""
+    бизнеса, остальные направления, в конце «Inhalte» (вкл. каждую текстовую страницу).
+    `user` — для имён осиротевших групп акций (`promo_group_pages`)."""
     from apps.core import archetypes
 
     types = {pt.code: pt for pt in structure_types(tenant)}
@@ -2603,7 +2643,7 @@ def type_groups(tenant, config: dict) -> list[tuple[str, list[PageRow]]]:
                 _row(
                     config, pt_group, code=p.code, label=p.label, preview=p.preview_url, host=p.host
                 )
-                for p in promo_group_pages(config)
+                for p in promo_group_pages(config, user=user)
             ]
             if promo_rows:
                 groups.append((str(_PROMO_GROUP_GROUP), promo_rows))
@@ -3452,13 +3492,25 @@ def _rows_host(code: str) -> str:
 OWN_ITEMS_KEY = "_own_items"
 
 
+def _own_rows(config: dict, host: str) -> list[dict] | None:
+    """FB-33 M6c2b: строки страницы своей структуры — черновика (`aufbau_draft.overlay`) или,
+    без него, сохранённой копии (`aufbau_draft.own_saved_items`, ревью django-1); None —
+    прежний путь (не такая страница, наследование, старые данные)."""
+    pending = (config or {}).get(OWN_ITEMS_KEY)
+    if isinstance(pending, dict) and isinstance(pending.get(host), list):
+        return pending[host]
+    from apps.core import aufbau_draft
+
+    return aufbau_draft.own_saved_items(config or {}, host)
+
+
 def load_items(config: dict, home: bool, host: str) -> list[dict]:
     """Копия блоков страницы в том виде, в котором их правит схема."""
     from apps.tenants import siteconfig
 
-    pending = (config or {}).get(OWN_ITEMS_KEY) if not home else None
-    if isinstance(pending, dict) and isinstance(pending.get(host), list):
-        return copy.deepcopy(pending[host])  # M6c2b: строки черновика своей структуры
+    own = _own_rows(config, host) if not home else None
+    if own is not None:
+        return copy.deepcopy(own)  # M6c2b: строки своей структуры (черновик или копия)
     if home:
         items = copy.deepcopy(config.get("sections") or [])
         # FB-29.2: выбор баннеров главной хранится в `hero_banners`; на время правки он

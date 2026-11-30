@@ -635,7 +635,8 @@ MAX_BLOCKS = 30  # = siteconfig._MAX_CBLOCKS
 STRUCTURE_MAX_BYTES = 262_144
 DRAFT_MAX_BYTES = 524_288
 DRAFTS_TOTAL_MAX_BYTES = 1_048_576
-MAX_DEPTH = 6
+#: 7: перевод строк «Zahlen» — `i18n.<язык>.<id>.data.rows[].{value,label}` (M6c2b, ревью)
+MAX_DEPTH = 7
 #: строк копии всего (блоки + якоря разделов + строки осей); блоков — `MAX_BLOCKS`
 MAX_ROWS = 80
 OWN_NAMES_MAX = 20
@@ -831,6 +832,13 @@ def ref_for_code(code, tenant=None) -> Ref | None:
     if pk.hex != host[len(spec.prefix) :]:
         return None
     return Ref(kind, pk) if model.objects.filter(pk=pk).exists() else None
+
+
+def _page_type_of(kind: str):
+    """Тип страницы вида (как у `ref_for_code`: тур — тип событий)."""
+    from apps.core import site_schema
+
+    return site_schema._page_type(f"{kind}@{KINDS[kind].prefix}")
 
 
 def _type_active(type_code: str, tenant=None) -> bool:
@@ -1266,6 +1274,24 @@ def _tr_cap(row: dict, name: str) -> int:
     return siteconfig.CBLOCK_TEXT_CAPS["body"]  # прочие блоки: потолок длинного текста
 
 
+def _tr_strings(text) -> list | None:
+    """Строки перевода поля: текст, словарь подписей (`labels`) или — у «Zahlen» (`rows`) —
+    список пар `{value, label}` той же формы, что перевод общего хоста в `site_config.i18n`
+    (`block_i18n._rows_list`; витрина накладывает его тем же `localize`). Иное — None."""
+    if isinstance(text, dict):
+        return list(text.values())
+    if isinstance(text, list):
+        if len(text) > MAX_ROWS:
+            return None
+        out = []
+        for item in text:
+            if not isinstance(item, dict) or not set(item) <= {"value", "label"}:
+                return None
+            out += list(item.values())
+        return out
+    return [text]
+
+
 def _check_i18n(raw, rows: list, tenant, *, strict: bool = True) -> dict:
     from django.conf import settings as dj_settings
 
@@ -1296,8 +1322,8 @@ def _check_i18n(raw, rows: list, tenant, *, strict: bool = True) -> dict:
                 ):
                     raise _error("i18n")
                 cap = _tr_cap(row, name)
-                values = list(text.values()) if isinstance(text, dict) else [text]
-                if not all(isinstance(t, str) and len(t) <= cap for t in values):
+                values = _tr_strings(text)
+                if values is None or not all(isinstance(t, str) and len(t) <= cap for t in values):
                     raise _error("i18n")
             if data:
                 out.setdefault(lang, {})[bid] = {"data": _copy.deepcopy(data)}
@@ -1523,9 +1549,27 @@ def _bump(schema: str) -> None:
     from apps.core.pagecache import bump_storefront_cache
 
     try:
-        bump_storefront_cache(schema)
+        ok = bump_storefront_cache(schema)
     except Exception:  # noqa: BLE001 — запись состоялась; кэш догонит срок жизни
         logger.exception("object_structure: storefront cache not bumped (%s)", schema)
+        return
+    if ok is False:  # сбой кэша без исключения (`bump_storefront_cache` fail-open)
+        logger.warning("object_structure: storefront cache not bumped (%s)", schema)
+
+
+#: потолок ожидания блокировки веб-писателем (ревью M6c2b db-4): строка `Tenant` уже
+#: держится, объект или баннер заняты — отказ, а не зависший запрос (у деплоя —
+#: `config_migration.LOCK_TIMEOUT`)
+WEB_LOCK_TIMEOUT = "3s"
+
+
+def web_lock_timeout() -> None:
+    """`SET LOCAL lock_timeout` веб-записи (до первой блокировки, внутри транзакции); занято
+    дольше — `OperationalError` с SQLSTATE 55P03 (`config_migration.is_lock_timeout`)."""
+    from django.db import connection
+
+    with connection.cursor() as cur:
+        cur.execute(f"SET LOCAL lock_timeout = '{WEB_LOCK_TIMEOUT}'")
 
 
 def _store(r: Ref, value: dict, *, touch: bool) -> int:
@@ -1556,7 +1600,12 @@ def write(
         validate(r, materialize(r.kind, structure), tenant=tenant)
     value = None
     with transaction.atomic():
+        web_lock_timeout()
         locked = _lock_tenant(tenant=tenant)
+        # тип страницы выключили, пока шла правка, — перепроверка по строке под блокировкой
+        pt = _page_type_of(r.kind)
+        if pt is None or not _type_active(pt.code, locked):
+            raise _error("gone")
         if structure is not None:
             # ещё раз — по сайту под блокировкой (языки, общий хост, настройки), security LOW 6
             value = validate(
@@ -1898,7 +1947,10 @@ def _patch_locked(batch: list, transform, caller: str, *, deploy: bool, with_ref
     written: list = []
     skipped: list = []
     missing: list = []
-    # деплой — под `lock_timeout` (как перенос): занятый сайт не вешает `deploy.sh`
+    # деплой — под `lock_timeout` (как перенос): занятый сайт не вешает `deploy.sh`; веб —
+    # под своим потолком (ревью M6c2b db-4)
+    if not deploy:
+        web_lock_timeout()
     locked = _lock_tenant(migrate=deploy)
     config = locked.site_config or {}
     for r in batch:
