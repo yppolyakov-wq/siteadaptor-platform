@@ -450,29 +450,58 @@ def test_m6_copy_setting_readers_listed():
 
 # 40 ───────────────────────────────────────────────────────────────────────────────────────
 
-#: массовые читатели, которым замер §6.4 дал основание для `defer("structure")`. Замер
-#: M6b1b (2026-11-30): 400 товаров, копии у 30 %, копия 8 крупных блоков — 4,8 КБ текста,
-#: в строке 674 Б (сжата, ниже порога TOAST); список товаров 24,1 мс без `defer` и
-#: 24,4 мс с ним — основания нет, список пуст.
-#: Перемер ревью БД (2026-11-30): 400 товаров, копии у 30 %, 12 блоков из случайных немецких
-#: слов + `i18n` en/tr/ru/uk — текст копии 43,7 КБ, в строке `pg_column_size` 12,5 КБ (ср.;
-#: макс. 12,6 КБ, вынесено в TOAST); лучшее из 7: список товаров 67–80 мс без `defer`,
-#: 25–26 мс с `defer("structure")` (−61…68 %) — разница ≥ 10 %, решение — за координатором.
-BULK_DEFER: dict = {}
+#: массовые читатели с `defer("structure")` по замеру §6.4: файл → функция, где строится
+#: выборка. Первый замер M6b1b (синтетический повтор одной фразы: 4,8 КБ → 674 Б, разницы
+#: нет) занижен. Перемер ревью БД (2026-11-30): 400 товаров, копии у 30 %, 12 блоков из
+#: случайных немецких слов + `i18n` en/tr/ru/uk — текст копии 43,7 КБ, `pg_column_size`
+#: 12,5 КБ (TOAST); лучшее из 7: список товаров 67–80 мс без `defer`, 25–26 мс с ним
+#: (−61…68 %). `defer` — фидам товаров (поле не читают, `state_of`/`page()` не зовут);
+#: листинг каталога рисует карточки общими путями витрины — там поле не откладывается.
+BULK_DEFER = {
+    "apps/catalog/google.py": "_active_products",
+    "apps/promotions/public_views.py": "product_feed_xml",
+}
 BULK_READERS = ("apps/catalog/feed.py", "apps/aggregator/tasks.py", "apps/catalog/google.py")
+_DEFER = re.compile(r"""defer\(\s*["']structure["']""")
+_READS = re.compile(r"\b(state_of|object_structure\.page|\.structure)\b")
 
 
+def _function_source(rel: str, name: str) -> str:
+    import ast
+
+    text = (ROOT / rel).read_text(encoding="utf-8")
+    node = next(
+        n for n in ast.walk(ast.parse(text)) if isinstance(n, ast.FunctionDef) and n.name == name
+    )
+    return ast.get_source_segment(text, node)
+
+
+@pytest.mark.xfail(strict=True, reason="M6b1b: defer фидам по замеру §6.4")
 def test_m6_bulk_readers_defer_structure():
-    """`defer("structure")` — только у поимённого читателя, и он не зовёт `state_of` /
-    `page()` (отложенное поле там — ошибка, а не скрытый запрос, Р3-D10)."""
+    """`defer("structure")` — только у поимённых читателей замера, и в их функции нет
+    `state_of` / `page()` / чтения поля (отложенное поле там — ошибка, Р3-D10); прочие
+    массовые читатели без `defer`."""
+    for rel, name in BULK_DEFER.items():
+        body = _function_source(rel, name)
+        assert _DEFER.search(body), f"{rel}::{name}: нет defer"
+        assert not _READS.search(body), f"{rel}::{name}: читает structure"
     for rel in BULK_READERS:
-        text = (ROOT / rel).read_text(encoding="utf-8")
-        defers = re.search(r"""defer\([^)]*["']structure["']""", text)
-        if rel not in BULK_DEFER:
-            assert not defers, f"{rel}: defer без записи замера"
+        if rel in BULK_DEFER:
             continue
-        assert defers, rel
-        assert not re.search(r"\b(state_of|object_structure\.page)\(", text), rel
+        assert not _DEFER.search((ROOT / rel).read_text(encoding="utf-8")), rel
+
+
+@pytest.mark.xfail(strict=True, reason="M6b1b: defer фидам по замеру §6.4")
+def test_m6_feeds_render_with_deferred_structure(site):
+    """Фид товаров с отложенным полем строится без ошибки и без запроса поля на товар."""
+    from apps.promotions import public_views
+
+    for n in range(3):
+        _category(f"feed-{n}")
+    with CaptureQueriesContext(connection) as ctx:
+        response = public_views.product_feed_xml(_req("/feed.xml", site))
+    assert response.status_code == 200
+    assert not any('"structure"' in q["sql"] for q in ctx.captured_queries)
 
 
 # правки ревью M6b1b ───────────────────────────────────────────────────────────────────────
