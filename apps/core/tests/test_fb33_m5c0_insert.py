@@ -280,30 +280,40 @@ def test_insert_after_categories():
     assert _order(items).index(new) == _order(moved).index(mover)
 
 
-def test_insert_on_inherited_category():
-    """L5: категория без своей схемы — `after` только из её собственных строк (неявного
-    `adopt` нет): блок каталога в позиции — отказ, без `after` — как прежде."""
+def test_insert_on_inherited_category(monkeypatch):
+    """L5 → FB-33 M6c2b (решение 9, A2): категория без своей схемы — первая правка делает копию
+    того, что страница показывает (с блоками каталога): блок встаёт сразу после блока каталога,
+    текст A2, хост категории не пишется. Неизвестный `after` — отказ, черновика нет."""
     from apps.catalog.models import Category
+    from apps.core import view_perms
 
+    # своя структура категории — с правом на сайт и на категорию (решение 11); заглушка
+    # пользователя `Browser` — владелец
+    monkeypatch.setattr(view_perms, "allowed", lambda *a, **k: True)
     b = Browser(_tenant())
     cat = Category.objects.create(name={"de": "Tee"}, slug="tee")
-    code = f"category@{siteconfig.category_host(cat.slug)}"
+    host = siteconfig.category_host(cat.slug)
+    code = f"category@{host}"
     b.post(seite="catalog", op="add", type="text")
     b.post(seite="catalog", op="save")
-    catalog_block = [i for i in _draft_items(b, "catalog") if i.get("id")] or [
+    catalog_block = [
         i
         for i in (siteconfig.normalize(b.tenant.site_config).get("page_blocks") or {}).get(
             "catalog", []
         )
         if i.get("id")
     ]
-    resp, _m = b.post(seite=code, op="add", type="text", after=catalog_block[0]["id"])
-    own = [i for i in _draft_items(b, code) if i.get("id")]
-    assert all(i["id"] != catalog_block[0]["id"] for i in own)
-    assert "block" not in _query(resp), "чужой ref — отказ"
-
-
-# --- №31: запросы ------------------------------------------------------------------------------
+    resp, msgs = b.post(seite=code, op="add", type="text", after="nope")
+    assert any("nicht möglich" in m for m in msgs), "неизвестный after — отказ"
+    assert _draft_items(b, code) == [] and "block" not in _query(resp)
+    resp, msgs = b.post(seite=code, op="add", type="text", after=catalog_block[0]["id"])
+    assert msgs == [aufbau_draft.a2_note()]
+    ids = [i["id"] for i in _draft_items(b, code) if i.get("id")]
+    at = ids.index(catalog_block[0]["id"])
+    assert len(ids) == at + 2 and ids[at + 1] not in {catalog_block[0]["id"]}
+    assert (aufbau_draft.get(b._request("get"), code) or {}).get("copy") is not None
+    b.tenant.refresh_from_db()
+    assert host not in (siteconfig.normalize(b.tenant.site_config).get("page_blocks") or {})
 
 
 def test_add_after_queries():
