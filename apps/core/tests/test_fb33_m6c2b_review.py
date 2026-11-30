@@ -7,6 +7,7 @@
 
 from __future__ import annotations
 
+import re
 import threading
 import time
 from types import SimpleNamespace
@@ -316,7 +317,8 @@ def test_m6r_inheriting_first_orders_by_pk_only(site):
     assert sqls
     for sql in sqls:
         tail = sql.split("ORDER BY", 1)[1] if "ORDER BY" in sql else ""
-        assert "structure" not in tail, sql
+        # только индекс pk: ни выражения над `structure`, ни его псевдонима
+        assert re.fullmatch(r'\s*"catalog_product"\."id" ASC(\s+LIMIT \d+)?\s*', tail), sql
 
 
 # MEDIUM-5 (db-4): веб-писатель не ждёт блокировку бесконечно ───────────────────────────────
@@ -622,7 +624,10 @@ def test_m6r_inherit_category_rows_empty(site, monkeypatch):
         site,
         page_blocks={
             "catalog": [text_block("pb-c", "Katalog")],
-            host: [{"key": siteconfig.MAIN_LIST_KEY, "style": "tabs"}],
+            host: [
+                {"key": siteconfig.MAIN_LIST_KEY, "style": "tabs"},
+                text_block("pb-old", "Alt"),
+            ],
         },
     )
     cat = category(slug="alt")
