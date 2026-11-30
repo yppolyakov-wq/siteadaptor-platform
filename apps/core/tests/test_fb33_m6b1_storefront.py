@@ -204,10 +204,7 @@ def test_m6_detail_query_budget(site, monkeypatch, kind):
     assert counts["own"] == counts["legacy"] == counts["inherit"], counts
 
 
-@pytest.mark.parametrize("kind", ["category", "promo_group"])
-@pytest.mark.xfail(strict=True, reason="M6b1b: категория «+0», группа «+1»")
-def test_m6_detail_query_budget_listing_pages(kind):
-    pytest.fail("M6b1b: бюджет страницы категории и группы акций")
+# бюджет страниц категории и группы — `test_fb33_m6b1b_listing.py` (M6b1b)
 
 
 # 42 ───────────────────────────────────────────────────────────────────────────────────────
