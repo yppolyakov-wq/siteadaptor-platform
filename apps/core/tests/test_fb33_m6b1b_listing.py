@@ -469,3 +469,258 @@ def test_m6_bulk_readers_defer_structure():
             continue
         assert defers, rel
         assert not re.search(r"\b(state_of|object_structure\.page)\(", text), rel
+
+
+# правки ревью M6b1b ───────────────────────────────────────────────────────────────────────
+
+REVIEW_FIX = pytest.mark.xfail(strict=True, reason="M6b1b: правки ревью")
+
+
+def _strip_host(html: str) -> str:
+    html = re.sub(r'(name="csrfmiddlewaretoken" value=")[^"]*', r"\1", html)
+    html = re.sub(r"\b[0-9a-f]{32}\b", "<hex>", html)  # одноразовые метки форм
+    html = re.sub(r' data-pb-host="[^"]*"', "", html)
+    return "\n".join(line.strip() for line in html.splitlines() if line.strip())
+
+
+def _born(kind, obj, tenant):
+    """Копия «не тронутого» объекта тем же путём, что перенос и сидер:
+    `candidate(legacy=True)` → `write_system(caller="seed")`."""
+    r = os_.ref(kind, obj)
+    tenant.refresh_from_db()
+    value = os_.candidate(tenant.site_config, r, obj, legacy=True)
+    os_.write_system(r, value, caller="seed", src="seed", base=os_.fingerprint({}))
+    obj.refresh_from_db()
+    assert os_.state_of(obj) == "own"
+
+
+@REVIEW_FIX
+@pytest.mark.parametrize(("kind", "anchor"), [("service", "video"), ("event", "idea")])
+def test_m6_candidate_own_anchors_do_not_move_shared_blocks(site, kind, anchor):
+    """Ревью HIGH: голые якоря разделов своего хоста — места СВОИХ блоков; кандидат не
+    переносит их в общие строки (иначе общий блок встаёт после чужого якоря). Порядок
+    блоков страницы копии — тот же, что у не тронутой."""
+    from apps.core.tests.test_fb33_m6b1_storefront import _make, _render
+
+    obj = legacy(_make(kind))
+    r = os_.ref(kind, obj)
+    set_config(
+        site,
+        page_blocks={
+            os_.KINDS[kind].shared: [text_block("pb-g", "Gemeinsamxx")],
+            # своё — перед якорем `anchor` своего хоста (место своего блока)
+            os_.legacy_host(r, obj): [
+                text_block("pb-e", "Eigenxx"),
+                {"key": anchor, "enabled": True},
+            ],
+        },
+    )
+    old, _c = _render(kind, obj, site)
+    _born(kind, obj, site)
+    new, _c = _render(kind, obj, site)
+    assert "Gemeinsamxx" in old and "Eigenxx" in old
+    assert _strip_host(new) == _strip_host(old)
+
+
+@REVIEW_FIX
+def test_m6_category_inherit_candidate_without_root_axes(site, monkeypatch):
+    """Ревью MEDIUM: наследующая категория → своя копия без правок (не-legacy кандидат) —
+    та же страница; оси корня каталога (вид «Regale» строками) без «Alle Kategorien» на
+    категорию не переходят и в копии."""
+    set_config(
+        site,
+        page_blocks={
+            "catalog": [
+                {"key": "categories", "style": "regale"},
+                {"key": "main"},
+                text_block("pb-a", "Gemeinsam"),
+            ]
+        },
+    )
+    cat = _category()
+    _category("brot-weizen", parent=cat)
+    _inherit("category", cat)
+    before, _c = _view("category", site, "brot", CATEGORY_TEMPLATE)
+    _own(site, monkeypatch, "category", cat)
+    after, ctx = _view("category", site, "brot", CATEGORY_TEMPLATE)
+    assert ctx["own_page"].state == "own"
+    assert _strip_host(after) == _strip_host(before)
+
+
+def _pick_block(*keys, bid="bp9"):
+    return {"key": "banner", "id": bid, "enabled": True, "data": {"pick": [str(k) for k in keys]}}
+
+
+def _cats_with_pick(site, monkeypatch, n, *keys, prefix="cat"):
+    """`n` категорий со своей копией, в которой блок «Banner» выбирает `keys` (одна копия
+    писателем, остальные — тем же значением)."""
+    cats = [_category(f"{prefix}-{i}") for i in range(n)]
+
+    def mutate(value):
+        value["rows"].append(_pick_block(*keys))
+
+    _own(site, monkeypatch, "category", cats[0], mutate)
+    value = cats[0].structure
+    type(cats[0])._base_manager.filter(pk__in=[c.pk for c in cats[1:]]).update(structure=value)
+    return cats
+
+
+@REVIEW_FIX
+def test_m6_banner_delete_survives_refused_copy(site, monkeypatch):
+    """Ревью MEDIUM: отказ проверки копии при записи (`SchemaError`) не откатывает удаление
+    баннера (не 500); выбор в копии остаётся мёртвой ссылкой."""
+    from apps.core import banners
+    from apps.core.models import Banner
+
+    b = banners.create({"title": "Weg", "image": {"url": "/media/hero/a.jpg"}})
+    _cats_with_pick(site, monkeypatch, 1, b.pk)
+    monkeypatch.setattr(os_, "_narrows", lambda old, new: False)
+    banners.delete(site, b)
+    assert not Banner.objects.filter(pk=b.pk).exists()
+
+
+@REVIEW_FIX
+def test_m6_banner_places_query_count_flat(site, monkeypatch):
+    """Ревью MEDIUM: `places()` отбирает копии в БД — число запросов не зависит от числа
+    копий, JSON копий не выгружается (копии без баннера не грузятся)."""
+    from apps.core import banners
+
+    b = banners.create({"title": "Weg", "image": {"url": "/media/hero/a.jpg"}})
+    other = banners.create({"title": "Anders", "image": {"url": "/media/hero/b.jpg"}})
+    _cats_with_pick(site, monkeypatch, 3, other.pk, prefix="other")
+    counts = {}
+    for n, prefix in ((1, "one"), (6, "six")):
+        _cats_with_pick(site, monkeypatch, n, b.pk, prefix=prefix)
+        with CaptureQueriesContext(connection) as ctx:
+            got = banners.places(site, b)
+        counts[n] = len(ctx.captured_queries)
+        assert sum(p.startswith("catalog:") for p in got) == (1 if n == 1 else 7), got
+        assert not any("other-" in p for p in got), got
+        for q in ctx.captured_queries:
+            head = q["sql"].split(" FROM ", 1)[0]
+            assert "structure" not in head, q["sql"]
+    assert counts[1] == counts[6], counts
+
+
+@REVIEW_FIX
+def test_m6_banner_delete_past_web_cap(site, monkeypatch):
+    """Ревью MEDIUM: копий больше `PATCH_WEB_MAX` — удаление чистит все (крутит
+    `patch_system` по `remaining`), а не оставляет `pick` из мёртвых ключей."""
+    from apps.core import banners
+
+    b = banners.create({"title": "Weg", "image": {"url": "/media/hero/a.jpg"}})
+    cats = _cats_with_pick(site, monkeypatch, os_.PATCH_WEB_MAX + 1, b.pk)
+    banners.delete(site, b)
+    left = [
+        c.slug
+        for c in type(cats[0])._base_manager.filter(pk__in=[c.pk for c in cats])
+        if str(b.pk) in str(c.structure)
+    ]
+    assert left == []
+
+
+@REVIEW_FIX
+def test_m6_banner_picks_tolerate_raw_json(monkeypatch):
+    """Ревью MEDIUM: сырой JSON копии — `rows` не список, в `pick` словари и списки: обход
+    берёт только строки, без `TypeError`."""
+    from apps.core import banners
+
+    assert list(banners._row_picks({"rows": {"a": 1}})) == []
+    assert list(banners._row_picks({"rows": "x"})) == []
+    seen = {}
+
+    def fake(refs, transform, *, caller):
+        seen["t"] = transform
+        return os_.Patched(0, 0, [])
+
+    monkeypatch.setattr(os_, "patch_system", fake)
+    banners._drop_picks_in_structures({"k1"}, refs=[os_.Ref("category", "x")])
+    value = {"rows": [{"key": "banner", "data": {"pick": [{"x": 1}, "k1", ["y"], "k2"]}}]}
+    out = seen["t"](value)
+    assert out["rows"][0]["data"]["pick"] == [{"x": 1}, ["y"], "k2"]
+    assert seen["t"]({"rows": [{"data": {"pick": {"k1": 1}}}]}) is None
+    assert seen["t"]({"rows": "x"}) is None
+
+
+@REVIEW_FIX
+def test_m6_banner_place_of_deleted_category_skipped(site):
+    """Ревью LOW: категория без слага (удалена) места «Wo zeigen» не даёт."""
+    import uuid
+
+    from apps.core import banners
+
+    assert banners._structure_places([os_.Ref("category", uuid.uuid4())]) == []
+
+
+@REVIEW_FIX
+def test_m6_place_rows_own_copy_of_this_object_only(site, monkeypatch):
+    """Ревью LOW: строки своей копии — без чтения конфига и только для страницы ЭТОГО
+    объекта (страница другой категории того же вида их не получает)."""
+    from apps.core import detail_parts, page_settings
+    from apps.tenants.templatetags import siteui
+
+    cat = _category()
+    other = _category("kuchen")
+    legacy(other)
+
+    def mutate(value):
+        value["rows"].append(dict(PLACE, id="bp2"))
+
+    _own(site, monkeypatch, "category", cat, mutate)
+    request = _req("/sortiment/brot/", site)
+    own_page = detail_parts.object_page(request, site.site_config, "category", cat)
+    calls = []
+    real = page_settings.raw_config
+    monkeypatch.setattr(page_settings, "raw_config", lambda req: calls.append(1) or real(req))
+    rows = siteui._place_rows({"own_page": own_page}, request, "category", cat)
+    assert any(r.get("id") == "bp2" for r in rows) and calls == []
+    rows = siteui._place_rows({"own_page": own_page}, request, "category", other)
+    assert not any(r.get("id") == "bp2" for r in rows)
+
+
+@REVIEW_FIX
+@pytest.mark.parametrize("bad", ["x" * (os_.GROUP_KEY_MAX + 1), "Som\x07mer"])
+def test_m6_group_key_unreadable_no_query(site, bad):
+    """Ревью LOW: `?gruppe=` длиннее `GROUP_KEY_MAX` или с управляющими символами —
+    страница группы без запроса строки `PromoGroupPage`."""
+    _promo_group("Sommer")
+    with CaptureQueriesContext(connection) as ctx:
+        _html, ctx_ = _view("promo_group", site, bad, GROUP_TEMPLATE)
+    assert not any('"promotions_promogrouppage"' in q["sql"] for q in ctx.captured_queries)
+    assert ctx_.get("own_page") is None
+
+
+def test_m6_block_csrf_token_without_request(site, monkeypatch):
+    """Ревью LOW: блок рисуется без `request` (`siteui._render_part`) — форма блока
+    рассылки на странице категории получает непустой CSRF-токен."""
+    cat = _category()
+
+    def mutate(value):
+        value["rows"].append({"key": "newsletter", "id": "nl1", "enabled": True, "data": {}})
+
+    _own(site, monkeypatch, "category", cat, mutate)
+    html, _c = _view("category", site, "brot", CATEGORY_TEMPLATE)
+    tokens = re.findall(r'name="csrfmiddlewaretoken" value="([^"]*)"', html)
+    assert tokens and all(tokens), tokens
+
+
+def test_m6_copy_block_without_translation_marked_german(site, monkeypatch):
+    """Ревью LOW: копия категории, язык `en` — `<div class="contents" lang="de">` ровно у
+    блока без перевода."""
+    from django.utils import translation
+
+    set_config(site, page_blocks={"category": [text_block("pb-a", "Gemeinsam")]})
+    cat = _category()
+
+    def mutate(value):
+        value["rows"].append(text_block("pb-b", "Nurdeutsch"))
+        value.setdefault("i18n", {}).setdefault("en", {})["pb-a"] = {"data": {"title": "Shared EN"}}
+
+    _own(site, monkeypatch, "category", cat, mutate)
+    with translation.override("en"):
+        html, _c = _view("category", site, "brot", CATEGORY_TEMPLATE)
+    marked = re.findall(r'<div class="contents" lang="de">(.*?)</div>', html, re.S)
+    assert "Shared EN" in html
+    assert html.count('<div class="contents" lang="de">') == 1
+    assert "Nurdeutsch" in html[html.index('<div class="contents" lang="de">') :]
+    assert marked

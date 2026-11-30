@@ -523,7 +523,7 @@ GOLDEN_MODULES = (
 
 
 @pytest.mark.parametrize("mode", ["legacy", "born"])
-def test_m6_goldens_equal_in_both_born_modes(mode):
+def test_m6_goldens_equal_in_both_born_modes(mode, monkeypatch, settings):
     """«legacy» — модули эталонов несут шов (объекты фикстур `{}`), сами эталоны сверяют
     HTML; «born» (M6b1b) — каждый тест модуля идёт ещё раз: объект, который витрина читает
     через `page()`, рождается копией `candidate(legacy=True)` → проверка писателя → `src=seed`
@@ -540,3 +540,28 @@ def test_m6_goldens_equal_in_both_born_modes(mode):
             assert 'usefixtures("m6_golden_mode")' in text, rel
         source = inspect.getsource(conftest._born_page)
         assert "candidate(" in source and "legacy=True" in source and '"seed"' in source
+        _born_product_shows_own_block(conftest, monkeypatch, settings)
+
+
+def _born_product_shows_own_block(conftest, monkeypatch, settings):
+    """Ревью M6b1b: «born» поведенчески — товар `{}` со своим блоком в старом хосте после
+    `page()` обёртки `conftest._born_page` несёт копию `src="seed"`, страница рисует свой блок."""
+    from apps.core import object_structure as ost
+    from apps.core.tests.test_fb33_m6a2_support import legacy, make_tenant, set_config, text_block
+    from apps.core.tests.test_fb33_m6b1_storefront import _make, _render
+
+    settings.ROOT_URLCONF = "config.urls_tenant"
+    before = getattr(connection, "tenant", None)
+    try:
+        tenant = make_tenant("online_shop")
+        obj = legacy(_make("product"))
+        host = ost.legacy_host(ost.ref("product", obj), obj)
+        set_config(tenant, page_blocks={host: [text_block("pb-own", "Eigenblockxx")]})
+        monkeypatch.setattr(ost, "page", conftest._born_page(ost.page))
+        html, _ctx = _render("product", obj, tenant)
+        obj.refresh_from_db()
+        assert obj.structure.get("src") == "seed", obj.structure
+        assert ost.state_of(obj) == ost.STATE_OWN
+        assert "Eigenblockxx" in html
+    finally:
+        connection.tenant = before
