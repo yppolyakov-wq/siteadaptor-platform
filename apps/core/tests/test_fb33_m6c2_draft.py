@@ -886,7 +886,6 @@ def _i18n_hosts(site, lang="en") -> dict:
     return ((_raw_config(site).get("i18n") or {}).get(lang) or {}).get("page_blocks") or {}
 
 
-@pytest.mark.xfail(strict=True, reason="M6c2b И3: переводы текстов блока — часть копии")
 def test_m6_btr_on_object_writes_into_copy(site, monkeypatch):
     user = full_rights(monkeypatch)
     _shared(site)
@@ -900,7 +899,6 @@ def test_m6_btr_on_object_writes_into_copy(site, monkeypatch):
     assert host not in _i18n_hosts(site) and "product_detail" not in _i18n_hosts(site)
 
 
-@pytest.mark.xfail(strict=True, reason="M6c2b И3: правка немецкого снимает перевод копии")
 def test_m6_edit_source_drops_copy_translation(site, monkeypatch):
     user = full_rights(monkeypatch)
     _shared(site)
@@ -915,7 +913,6 @@ def test_m6_edit_source_drops_copy_translation(site, monkeypatch):
     assert "pb-a" not in (stored(obj).get("i18n") or {}).get("en", {})
 
 
-@pytest.mark.xfail(strict=True, reason="M6c2b И3: «Speichern» на языке перевода")
 def test_m6_save_on_translation_language_keeps_german_base(site, monkeypatch):
     user = full_rights(monkeypatch)
     _shared(site)

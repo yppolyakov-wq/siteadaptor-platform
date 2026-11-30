@@ -254,6 +254,41 @@ def _ov_rows(node: dict, home: bool, host: str):
     return rows if isinstance(rows, list) else None
 
 
+def _own_host(page: dict) -> bool:
+    """FB-33 M6c2b (§7.2a `btr`): страница своей структуры (объект, категория, группа акций) —
+    переводы текстов её блоков живут в копии по `id`, не позиционным оверлеем `site_config`."""
+    from apps.core import object_structure
+
+    return not page.get("home") and object_structure.is_structure_host(page.get("host"))
+
+
+def _block_entry(config: dict, page: dict, ref: str, home: bool, host: str):
+    """Переводы блока `ref` по языкам: `{язык: data}` — у страницы своей структуры из того, что
+    она показывает без черновика (`aufbau_draft.own_saved_i18n`, по `id`), иначе позиционный
+    оверлей хоста. Блока нет — None."""
+    if _own_host(page):
+        from apps.core import aufbau_draft
+
+        tr = aufbau_draft.own_saved_i18n(config, str(page.get("host") or ""))
+        out = {}
+        for loc in _locales():
+            entry = (tr.get(loc) or {}).get(ref) if isinstance(tr.get(loc), dict) else None
+            data = entry.get("data") if isinstance(entry, dict) else None
+            out[loc] = data if isinstance(data, dict) else {}
+        return out
+    idx = index_of(config, home, host, ref)
+    if idx is None:
+        return None
+    overlay = config.get("i18n") if isinstance(config.get("i18n"), dict) else {}
+    out = {}
+    for loc in _locales():
+        node = overlay.get(loc) if isinstance(overlay.get(loc), dict) else {}
+        rows = _ov_rows(node, home, host) or []
+        entry = rows[idx] if idx < len(rows) and isinstance(rows[idx], dict) else {}
+        out[loc] = entry.get("data") if isinstance(entry.get("data"), dict) else {}
+    return out
+
+
 def saved_for(config: dict, page: dict, ref: str) -> dict:
     """Сохранённые переводы окна строки: {язык: {ключ: текст}} (только непустые)."""
     from apps.core import object_faq as _ofaq
@@ -264,16 +299,14 @@ def saved_for(config: dict, page: dict, ref: str) -> dict:
         found.add("faq")  # источник блока переключается в окне — отпечаток от него не зависит
     overlay = config.get("i18n") if isinstance(config.get("i18n"), dict) else {}
     out: dict = {}
-    idx = index_of(config, home, host, ref) if {"block", "tiles"} & found else None
+    blocks = _block_entry(config, page, ref, home, host) if {"block", "tiles"} & found else None
     okind, obj = _object(host) if "ofaq" in found else ("", None)
     obj_tr = _ofaq.overlays(obj, okind) if obj is not None else {}
     for loc in _locales():
         node = overlay.get(loc) if isinstance(overlay.get(loc), dict) else {}
         mine: dict = {}
-        if idx is not None:
-            rows = _ov_rows(node, home, host) or []
-            entry = rows[idx] if idx < len(rows) and isinstance(rows[idx], dict) else {}
-            data = entry.get("data") if isinstance(entry.get("data"), dict) else {}
+        if blocks is not None:
+            data = blocks.get(loc) or {}
             if "block" in found:
                 for field in TEXT_FIELDS[_type(_row(page, ref))]:
                     text = _rows_text(data.get(field)) if field == "rows" else _s(data.get(field))
@@ -771,10 +804,9 @@ def apply(config: dict, draft: dict, home: bool, host: str) -> None:
     """Переводы блоков, «Seitentitel», «Was passiert jetzt» и подписей плашек черновика —
     в `config` (показ — копия превью, «Speichern» — заблокированная строка). Позиции блоков —
     по их месту в `config` (блоки уже на своих местах). Вопросы FAQ — `explicit`."""
-    from apps.core import hero_tiles
-
     btr = draft.get("btr") if isinstance(draft.get("btr"), dict) else {}
-    rows = _rows_of(config, home, host) if btr else []
+    own_page = _own_host(draft)
+    rows = _rows_of(config, home, host) if btr and not own_page else []
     by_id = {r.get("id"): (i, r) for i, r in enumerate(rows) if isinstance(r, dict) and r.get("id")}
     for ref, per_loc in btr.items():
         found = kinds(draft, ref)
@@ -806,20 +838,83 @@ def apply(config: dict, draft: dict, home: bool, host: str) -> None:
                         logger.debug("block_i18n: %s %s — not a window text, skipped", ref, key)
                 elif "usp" in found and home and key.startswith("usp."):
                     _put_usp(config, draft, ref, loc, key, text)
+                elif own_page:
+                    # FB-33 M6c2b: тексты блоков своей структуры — в копии (`apply_own`)
+                    continue
                 elif at is None:
                     # блока на странице больше нет — переводить нечего
                     logger.debug("block_i18n: block %s is gone — translation skipped", ref)
                     continue
-                elif "block" in found and key in TEXT_FIELDS.get(_type(at[1]), ()):
-                    value = _rows_list(text) if key == "rows" else text
-                    _set_path(config, loc, (*_block_path(home, host, at[0]), key), value)
-                elif "tiles" in found and key.startswith("label."):
-                    tile = key[6:]
-                    own = hero_tiles.clean_data(at[1].get("data") or {}).get("labels") or {}
-                    if tile in own or not text:  # перевод — только у своей немецкой подписи
-                        _set_path(
-                            config, loc, (*_block_path(home, host, at[0]), "labels", tile), text
-                        )
+                else:
+                    sub = _block_target(found, at[1], key, text)
+                    if sub is not None:
+                        value = _rows_list(text) if key == "rows" else text
+                        _set_path(config, loc, (*_block_path(home, host, at[0]), *sub), value)
+
+
+def _block_target(found, row: dict, key: str, text: str):
+    """Куда в `data` блока ложится перевод поля `key` (None — не текст этого блока): тексты
+    C-блока — `(поле,)`, подпись плашки — `("labels", ключ)`, только у своей немецкой подписи
+    (снять — всегда). Одно правило для оверлея хоста (`apply`) и копии (`apply_own`)."""
+    from apps.core import hero_tiles
+
+    if "block" in found and key in TEXT_FIELDS.get(_type(row), ()):
+        return (key,)
+    if "tiles" in found and key.startswith("label."):
+        tile = key[6:]
+        own = hero_tiles.clean_data(row.get("data") or {}).get("labels") or {}
+        if tile in own or not text:
+            return ("labels", tile)
+    return None
+
+
+def apply_own(i18n: dict, draft: dict, rows: list) -> dict:
+    """FB-33 M6c2b (§7.2a `btr`, замок 74): переводы текстов блоков и подписей плашек черновика
+    страницы своей структуры — в переводы её копии `{язык: {id: {"data": …}}}` по `id` блока
+    (`rows` — строки копии; "" снимает перевод поля). Возвращает новый словарь без пустых
+    узлов; пишет его в поле объекта писатель копии (`object_structure.write`)."""
+    out = copy.deepcopy(i18n) if isinstance(i18n, dict) else {}
+    btr = draft.get("btr") if isinstance(draft.get("btr"), dict) else {}
+    by_id = {r["id"]: r for r in rows or () if isinstance(r, dict) and r.get("id")}
+    for ref, per_loc in sorted(btr.items()):
+        row = by_id.get(ref)
+        if row is None:
+            continue  # блока в копии нет — переводить нечего
+        found = kinds(draft, ref)
+        for loc, entries in sorted((per_loc or {}).items()):
+            if loc not in _locales():
+                continue
+            for key, text in sorted((entries or {}).items()):
+                sub = _block_target(found, row, key, text) if isinstance(text, str) else None
+                if sub is None:
+                    continue
+                value = _rows_list(text) if key == "rows" else text
+                _set_own(out, loc, (ref, "data", *sub), value)
+    return out
+
+
+def _set_own(i18n: dict, loc: str, path: tuple, value) -> None:
+    if value:
+        node = i18n.setdefault(loc, {})
+        for step in path[:-1]:
+            if not isinstance(node.get(step), dict):
+                node[step] = {}
+            node = node[step]
+        node[path[-1]] = value
+        return
+    trail, node = [], i18n.get(loc)
+    for step in path[:-1]:
+        if not isinstance(node, dict) or not isinstance(node.get(step), dict):
+            return
+        trail.append((node, step))
+        node = node[step]
+    if isinstance(node, dict):
+        node.pop(path[-1], None)
+    for parent, step in reversed(trail):
+        if parent[step] == {}:
+            parent.pop(step)
+    if i18n.get(loc) == {}:
+        i18n.pop(loc)
 
 
 def _seo_room(config: dict, loc: str, host: str) -> bool:

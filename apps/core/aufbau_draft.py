@@ -1879,13 +1879,45 @@ def _own_target(tenant, code: str):
     r = object_structure.ref_for_code(code, tenant)
     if r is None:
         raise site_schema.SchemaError("page")
+    return r, _own_object(r), host
+
+
+def _own_object(r):
+    """Объект страницы своей структуры (у группы — строка `PromoGroupPage` или None); объекта
+    нет — `SchemaError("page")`."""
+    from apps.core import object_structure
+
     if r.kind == "promo_group":
-        obj = object_structure.group_page(r.key)
-    else:
-        obj = object_structure.model_of(r.kind)._base_manager.filter(pk=r.key).first()
-        if obj is None:
-            raise site_schema.SchemaError("page")
-    return r, obj, host
+        return object_structure.group_page(r.key)
+    obj = object_structure.model_of(r.kind)._base_manager.filter(pk=r.key).first()
+    if obj is None:
+        raise site_schema.SchemaError("page")
+    return obj
+
+
+def own_saved_i18n(config: dict, host: str) -> dict:
+    """FB-33 M6c2b (§7.2a `btr`, замок 74): переводы текстов блоков, которые страница своей
+    структуры `host` показывает без черновика, — `{язык: {id: {"data": …}}}` (сохранённая
+    копия, наследование или старые данные — `object_structure.candidate` по `config`). Это
+    «сохранённое» окна переводов (`block_i18n.saved_for`): показ, снятие при правке немецкого
+    и отпечаток конфликта. Страницы нет — {}."""
+    from django.db import connection
+
+    from apps.core import object_structure
+
+    kind = next(
+        (k for k, spec in object_structure.KINDS.items() if str(host).startswith(spec.prefix)),
+        "",
+    )
+    r = object_structure.ref_for_code(f"{kind}@{host}", getattr(connection, "tenant", None))
+    if r is None:
+        return {}
+    try:
+        obj = _own_object(r)
+    except site_schema.SchemaError:
+        return {}
+    tr = object_structure.candidate(config, r, obj).get("i18n")
+    return tr if isinstance(tr, dict) else {}
 
 
 def _stored(obj) -> dict:
@@ -2026,6 +2058,10 @@ def _own_sync(
     base = _base_body(config, r, obj, draft)
     template = draft.get("copy") if isinstance(draft.get("copy"), dict) else base
     body = _items_body(config, r, host, draft["items"], template)
+    # §7.2a `btr` (замок 74): переводы текстов блоков — часть копии: то, что страница
+    # показывает без черновика, и поверх — переводы окна (`block_i18n.apply_own`)
+    shown = _items_body(config, r, host, draft["items"], {**template, "i18n": base.get("i18n")})
+    body["i18n"] = _block_i18n().apply_own(shown["i18n"], draft, body["rows"])
     _check_no_loss(r, config, before, draft["items"], body, op_name, ref)
     plain = _items_body(config, r, host, _body_items(config, r, host, base), base)
     if body == plain and not force and not draft.get("adopt"):
@@ -2098,8 +2134,10 @@ def _own_op(
     window_ref = ref
     if _own_refused(request, draft, host, ref, op_name, fields, config):
         raise site_schema.SchemaError("block")
+    # переводы — по полному конфигу: «сохранённое» своей страницы — её кандидат, у старых
+    # данных — со старым хостом (`own_saved_i18n`)
     tr_prior = (
-        _block_i18n().before(config, draft, ref)
+        _block_i18n().before(full, draft, ref)
         if op_name in ("update", "faq_update") and _block_i18n().kinds(draft, ref)
         else None
     )
@@ -2167,7 +2205,7 @@ def _own_op(
         _take_scope(request, draft, window_ref, wanted_scope)
     _sync_scope(config, draft)
     if tr_prior is not None:
-        _block_i18n().take(request, config, draft, window_ref, tr_prior, fields, notes)
+        _block_i18n().take(request, full, draft, window_ref, tr_prior, fields, notes)
     if row_edit:
         _drop_snapshot(draft, window_ref)
     if op_name == "delete":
