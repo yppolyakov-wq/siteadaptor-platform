@@ -231,6 +231,8 @@ SOURCE_SCANNERS = (
     "apps/core/tests/test_fb33_m6a2_review.py::test_m6_views_never_import_system_writers",
     "apps/core/tests/test_fb33_m6b1_readers.py::test_m6_raw_config_files_classified_before_code",
     "apps/core/tests/test_fb33_m6b1_readers.py::test_m6_readers_classified",
+    "apps/core/tests/test_fb33_m6b1b_listing.py::test_m6_copy_setting_readers_listed",
+    "apps/core/tests/test_fb33_m6b1b_listing.py::test_m6_bulk_readers_defer_structure",
     "apps/core/tests/test_i18n_guard.py::test_form_labels_are_translatable",
     "apps/core/tests/test_ka_h4_refunds.py::test_no_direct_connect_refund_outside_refunds_module",
     "apps/core/tests/test_map_tiles.py::test_basemap_only_through_shared_loader",
