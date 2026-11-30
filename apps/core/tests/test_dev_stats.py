@@ -306,5 +306,14 @@ def test_review_checklist_holds_the_session_18a_questions():
     assert "session_brief.py" in skill and "своя сессия" in skill
 
 
+def test_increment_skill_holds_the_context_rereading_rules():
+    # T-23: чтение = размер контекста × число шагов; в 18a — 288 млн токенов, 52 % счёта.
+    skill = (mod_root() / ".claude/skills/sa-increment/SKILL.md").read_text(encoding="utf-8")
+    for needle in ("одним шагом", "gh api", "выписк", "шагов и контекст"):
+        assert needle in skill, needle
+    journal = (mod_root() / "docs/skill-feedback.md").read_text(encoding="utf-8")
+    assert "| Агент | Шагов | Контекст в конце |" in journal
+
+
 def mod_root():
     return _mod().ROOT
