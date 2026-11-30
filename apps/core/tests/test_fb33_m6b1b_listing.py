@@ -476,7 +476,6 @@ def _function_source(rel: str, name: str) -> str:
     return ast.get_source_segment(text, node)
 
 
-@pytest.mark.xfail(strict=True, reason="M6b1b: defer фидам по замеру §6.4")
 def test_m6_bulk_readers_defer_structure():
     """`defer("structure")` — только у поимённых читателей замера, и в их функции нет
     `state_of` / `page()` / чтения поля (отложенное поле там — ошибка, Р3-D10); прочие
@@ -491,7 +490,6 @@ def test_m6_bulk_readers_defer_structure():
         assert not _DEFER.search((ROOT / rel).read_text(encoding="utf-8")), rel
 
 
-@pytest.mark.xfail(strict=True, reason="M6b1b: defer фидам по замеру §6.4")
 def test_m6_feeds_render_with_deferred_structure(site):
     """Фид товаров с отложенным полем строится без ошибки и без запроса поля на товар."""
     from apps.promotions import public_views

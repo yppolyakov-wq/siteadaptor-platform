@@ -124,7 +124,9 @@ def _active_products():
     from .models import Product, ProductVariant, VariantOption
 
     return (
+        # FB-33 M6b1b (§6.4): своя структура страницы фиду не нужна — копия в TOAST
         Product.objects.filter(is_active=True)
+        .defer("structure")
         .select_related("category")  # KAT-3: SEO-ссылка товара без N+1
         .prefetch_related(
             Prefetch(

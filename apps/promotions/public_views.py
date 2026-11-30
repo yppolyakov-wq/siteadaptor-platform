@@ -3847,6 +3847,7 @@ def product_feed_xml(request):
     products = (
         Product.objects.filter(is_active=True)
         .select_related("category")  # KAT-3: SEO-link в фиде без N+1
+        .defer("structure", "category__structure")  # FB-33 M6b1b (§6.4): копии — в TOAST
         .prefetch_related("variants")
         .order_by("-created_at")
     )
