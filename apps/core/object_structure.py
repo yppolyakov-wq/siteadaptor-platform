@@ -1512,10 +1512,19 @@ def _live_groups() -> list:
 def _bump_on_commit(schema: str) -> None:
     from django.db import transaction
 
+    if schema:
+        transaction.on_commit(lambda: _bump(schema))
+
+
+def _bump(schema: str) -> None:
+    """Сброс кэша витрины ПОСЛЕ коммита: копия уже записана — сбой кэша не превращает
+    успешную запись в ошибку запроса (M6c2b, отложенное 18b2), а виден в журнале."""
     from apps.core.pagecache import bump_storefront_cache
 
-    if schema:
-        transaction.on_commit(lambda: bump_storefront_cache(schema))
+    try:
+        bump_storefront_cache(schema)
+    except Exception:  # noqa: BLE001 — запись состоялась; кэш догонит срок жизни
+        logger.exception("object_structure: storefront cache not bumped (%s)", schema)
 
 
 def _store(r: Ref, value: dict, *, touch: bool) -> int:
@@ -2199,14 +2208,8 @@ def candidate(config, r: Ref, obj, *, legacy: bool = False) -> dict:
             return _copy.deepcopy({k: v for k, v in soft.items() if k not in SYSTEM_KEYS})
         except (ValueError, TypeError, KeyError, AttributeError):
             _warn_once(r.kind, r.key, "broken structure — candidate from shared")
-    shared = _shared_rows(norm, r.kind)
-    if r.kind == "category":
-        # M6b1b: оси корня каталога на категорию не переходят — в любой ветке (и «своя»
-        # копия наследующей категории, пока нет «Alle Kategorien»)
-        shared = _category_shared(norm, shared)
-    host = shared_host(norm, r.kind)
-    sections = _shared_sections(norm, r.kind)
-    i18n = _overlay_by_id(norm, host, shared)
+    base = inherit_body(norm, r)
+    shared, sections, i18n = base["rows"], base["sections"], base["i18n"]
     rows = shared
     if legacy or state == STATE_LEGACY:
         if r.kind == "category":
@@ -2244,6 +2247,40 @@ def candidate(config, r: Ref, obj, *, legacy: bool = False) -> dict:
         "settings": _shared_settings(norm, r.kind),
         "i18n": i18n,
     }
+
+
+def inherit_body(config, r: Ref) -> dict:
+    """Тело страницы, которая наследует: общая структура вида сейчас (строки, разделы,
+    настройки, переводы общего хоста по `id`). Основа кандидата и сброс черновика (§7.3)."""
+    norm = _norm(config)
+    shared = _shared_rows(norm, r.kind)
+    if r.kind == "category":
+        # M6b1b: оси корня каталога на категорию не переходят — в любой ветке (и «своя»
+        # копия наследующей категории, пока нет «Alle Kategorien»)
+        shared = _category_shared(norm, shared)
+    return {
+        "rows": shared,
+        "sections": _shared_sections(norm, r.kind),
+        "settings": _shared_settings(norm, r.kind),
+        "i18n": _overlay_by_id(norm, shared_host(norm, r.kind), shared),
+    }
+
+
+#: памятка переноса «ПРОПУЩЕНО» (§8.1 №11): ключ кэша схемы, значение `{"<вид>:<pk>": …}`
+SKIPPED_CACHE = "m6:skipped:{schema}"
+
+
+def was_skipped(r: Ref) -> bool:
+    """Объект в памятке пропущенных переносом (§7.2, решение 26). Кэш недоступен — «нет»:
+    памятка только подсказка, не основание записи."""
+    from django.core.cache import cache
+
+    try:
+        memo = cache.get(SKIPPED_CACHE.format(schema=_schema()))
+    except Exception:  # noqa: BLE001 — сбой кэша не ломает правку страницы
+        logger.warning("object_structure: skipped memo unavailable", exc_info=True)
+        return False
+    return isinstance(memo, dict) and f"{r.kind}:{r.key}" in memo
 
 
 def has_legacy_data(config, r: Ref, obj) -> bool:

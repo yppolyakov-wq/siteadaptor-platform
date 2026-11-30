@@ -406,7 +406,6 @@ def test_m6_copy_overlay_localized_german_fallback_marked(site, monkeypatch):
 # 115 ──────────────────────────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason="M6c2: `preview_raw` накладывает части черновика копии")
 def test_m6_object_preview_shows_side_parts(site, monkeypatch):
     """Превью страницы объекта — и структура копии, и части (FAQ, заголовок FAQ, свои
     вопросы, охват); сохранённая страница — ничего из черновика."""
@@ -414,9 +413,11 @@ def test_m6_object_preview_shows_side_parts(site, monkeypatch):
 
     monkeypatch.setattr(page_settings, "_may_preview", lambda request: True)
     faq = {"key": "faq_ref", "id": "pb-faq", "enabled": True, "data": {}}
+    # свои вопросы объекта рисует блок FAQ с источником «объект» (M2b-2b)
+    ofaq = {"key": "faq_ref", "id": "pb-ofaq", "enabled": True, "data": {"source": "object"}}
     set_config(
         site,
-        page_blocks={"product_detail": [text_block("pb-a", "Gemeinsam"), faq]},
+        page_blocks={"product_detail": [text_block("pb-a", "Gemeinsam"), faq, ofaq]},
         faq=[{"q": "Alte Frage?", "a": "Ja."}],
     )
     obj = _make("product")
@@ -427,12 +428,14 @@ def test_m6_object_preview_shows_side_parts(site, monkeypatch):
         "sv": 1,
         "copy": copy_,
         "reset": False,
-        "faq": [{"q": "Neue Frage?", "a": "Ja."}],
+        "faq": {"items": [{"q": "Neue Frage?", "a": "Ja."}], "src": [None]},  # форма части
         "faq_title": "Fragen hier",
         "ofaq": {"items": [{"q": "Eigene Frage?", "a": "Ja."}], "src": [None], "obj": obj.pk.hex},
     }
     session = {detail_parts.OWN_DRAFT_KEY: {code: draft}}
-    html, _c = _render("product", obj, site, get={"preview": "1", "aufbau": code}, session=session)
+    user = full_rights(monkeypatch)  # право вида объекта (§8.5) — как замок 44
+    get = {"preview": "1", "aufbau": code}
+    html, _c = _render("product", obj, site, get=get, session=session, user=user)
     assert "Entwurf" in html
     assert "Neue Frage?" in html and "Fragen hier" in html and "Eigene Frage?" in html
     html, _c = _render("product", obj, site, session=session)

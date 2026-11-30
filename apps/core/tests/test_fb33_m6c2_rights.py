@@ -143,9 +143,6 @@ def test_m6_every_op_requires_object_right(site, monkeypatch, kind):
         assert not (session.get(OWN) or {}).get(code), op_name
 
 
-@pytest.mark.xfail(
-    strict=True, reason="M6c2b: запись копии — через писателя `object_structure.write`"
-)
 def test_m6_force_does_not_skip_rights(site, monkeypatch):
     obj, code = _page(site, "product")
     full = rights(monkeypatch, WEBSITE, os_.KINDS["product"].edit_route)

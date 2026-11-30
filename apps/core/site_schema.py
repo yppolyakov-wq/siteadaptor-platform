@@ -108,7 +108,8 @@ def _preview_url(pt) -> str:
 
         module, model_name, flt = sample
         model = getattr(importlib.import_module(module), model_name)
-        obj = model.objects.filter(**flt).order_by("pk").first()
+        found = model.objects.filter(**flt).order_by("pk")
+        obj = _inheriting(found).first() or found.first()
         if obj is not None and hasattr(obj, "get_absolute_url"):
             try:
                 return obj.get_absolute_url()
@@ -127,6 +128,16 @@ def _preview_url(pt) -> str:
                 except NoReverseMatch:
                     continue
     return ""
+
+
+def _inheriting(queryset):
+    """FB-33 M6c2b (§7.2): превью ОБЩЕГО типа — на объекте, который его наследует (у своей
+    копии превью показало бы не общую страницу)."""
+    from apps.core import object_structure
+
+    if not any(f.name == "structure" for f in queryset.model._meta.concrete_fields):
+        return queryset
+    return queryset.exclude(object_structure.own_q())
 
 
 def _slots_preview_url() -> str:
@@ -1110,7 +1121,13 @@ def host_for(
         # FB-31 P3 R6: только живая группа акций — иначе POST плодил бы хосты-призраки
         if live_groups is not None:  # стопка 15 M5e-3: хосты живых групп, загруженные раз
             return host if host in live_groups else ""
-        return host if promo_group_key(host) else ""
+        if promo_group_key(host):
+            return host
+        # FB-33 M6c2b (решение 27): страница группы без акций, но со строкой `PromoGroupPage`,
+        # открывается и сбрасывается
+        from apps.core import object_structure
+
+        return host if object_structure.group_page_for_host(host) is not None else ""
     if pt.code != TEXT:
         return ""
     if host == "versand":
@@ -1403,10 +1420,13 @@ def blocks_for(
         return []
     if host is None:
         host = host_for(code)
+    pending = config.get(OWN_ITEMS_KEY)
     if pt.code == "home":
         items = config.get("sections") or []
     elif not host:
         return []
+    elif isinstance(pending, dict) and isinstance(pending.get(host), list):
+        items = pending[host]  # FB-33 M6c2b: строки черновика своей структуры (`overlay`)
     else:
         from apps.core import detail_parts
 
@@ -3346,10 +3366,18 @@ def _rows_host(code: str) -> str:
     return _host(pt) if pt is not None else last
 
 
+#: FB-33 M6c2b: строки черновика своей структуры в конфиге показа (`aufbau_draft.overlay`):
+#: {хост страницы: строки редактора}; служебный ключ — `normalize` его не хранит
+OWN_ITEMS_KEY = "_own_items"
+
+
 def load_items(config: dict, home: bool, host: str) -> list[dict]:
     """Копия блоков страницы в том виде, в котором их правит схема."""
     from apps.tenants import siteconfig
 
+    pending = (config or {}).get(OWN_ITEMS_KEY) if not home else None
+    if isinstance(pending, dict) and isinstance(pending.get(host), list):
+        return copy.deepcopy(pending[host])  # M6c2b: строки черновика своей структуры
     if home:
         items = copy.deepcopy(config.get("sections") or [])
         # FB-29.2: выбор баннеров главной хранится в `hero_banners`; на время правки он

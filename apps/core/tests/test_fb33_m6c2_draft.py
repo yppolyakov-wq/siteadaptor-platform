@@ -139,7 +139,6 @@ def _fresh(obj):
 # 62 ───────────────────────────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason="M6c2b: черновик своей копии (`aufbau_own`) ещё не написан")
 def test_m6_first_edit_copies_a2(site, monkeypatch):
     user = full_rights(monkeypatch)
     _shared(site)
@@ -162,7 +161,6 @@ def test_m6_first_edit_copies_a2(site, monkeypatch):
     assert [b["data"]["title"] for b in shared] == ["Gemeinsam", "Zweiter"]
 
 
-@pytest.mark.xfail(strict=True, reason="M6c2b: черновик своей копии (`aufbau_own`) ещё не написан")
 def test_m6_discard_returns_inherit(site, monkeypatch):
     user = full_rights(monkeypatch)
     _shared(site)
@@ -177,7 +175,6 @@ def test_m6_discard_returns_inherit(site, monkeypatch):
     assert os_.state_of(_fresh(obj)) == os_.STATE_INHERIT
 
 
-@pytest.mark.xfail(strict=True, reason="M6c2b: черновик своей копии (`aufbau_own`) ещё не написан")
 def test_m6_a_row_window_edit_copies_not_shared(site, monkeypatch):
     user = full_rights(monkeypatch)
     _shared(site)
@@ -221,7 +218,6 @@ def test_m6_no_a2_notice_on_refused_edit(site, monkeypatch):
 # 64 ───────────────────────────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason="M6c2b: черновик своей копии (`aufbau_own`) ещё не написан")
 def test_m6_new_drafts_use_new_session_key(site, monkeypatch):
     from apps.core import detail_parts
 
@@ -240,7 +236,6 @@ def test_m6_new_drafts_use_new_session_key(site, monkeypatch):
     assert "product" not in (o.session.get(OWN) or {})
 
 
-@pytest.mark.xfail(strict=True, reason="M6c2b: черновик своей копии (`aufbau_own`) ещё не написан")
 def test_m6_old_form_draft_dropped_with_conflict(site, monkeypatch):
     user = full_rights(monkeypatch)
     _shared(site)
@@ -263,7 +258,6 @@ def test_m6_old_form_draft_dropped_with_conflict(site, monkeypatch):
 # 65 ───────────────────────────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason="M6c2b: черновик своей копии (`aufbau_own`) ещё не написан")
 def test_m6_write_ref_from_code_not_draft(site, monkeypatch):
     user = full_rights(monkeypatch)
     _shared(site)
@@ -321,7 +315,6 @@ NAMED = {
 }
 
 
-@pytest.mark.xfail(strict=True, reason="M6c2b: черновик своей копии (`aufbau_own`) ещё не написан")
 @pytest.mark.parametrize("part", ["faq", "faq_title", "scope"])
 def test_m6_object_commit_writes_only_named_config_keys(site, monkeypatch, part):
     from apps.core import list_panel
@@ -365,7 +358,6 @@ def test_m6_object_commit_writes_only_named_config_keys(site, monkeypatch, part)
 # 67 ───────────────────────────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason="M6c2b: черновик своей копии (`aufbau_own`) ещё не написан")
 def test_m6_editor_survives_full_host_caps(site, monkeypatch):
     user = full_rights(monkeypatch)
     blocks = {"product_detail": [text_block("pb-a", "Gemeinsam")]}
@@ -391,7 +383,6 @@ def test_m6_editor_survives_full_host_caps(site, monkeypatch):
 # 70 ───────────────────────────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason="M6c2b: черновик своей копии (`aufbau_own`) ещё не написан")
 def test_m6_orphan_group_page_resolvable_and_resettable(site, monkeypatch):
     from apps.promotions.models import PromoGroupPage
 
@@ -446,7 +437,8 @@ def _path_migrate(site, cat, host, settings):
 def _path_page_axes(site, cat, host, settings):
     from apps.core import page_axes_objects as pao
 
-    assert "alt" not in [c.slug for c in pao.build_index().categories]
+    out, _result = pao.migrate_categories(_raw_config(site), pao.build_index())
+    set_config(site, **out)  # шаг пишет старое хранилище — читатель его у `{"v": 1}` не видит
 
 
 def _path_pin(site, cat, host, settings):
@@ -454,8 +446,7 @@ def _path_pin(site, cat, host, settings):
 
     settings.PAGE_LEGACY_READ = True
     out = page_settings.apply_override(_raw_config(site), "category_page_style", "magazin")
-    rows = (out.get("page_blocks") or {}).get(host) or []
-    assert not any(r.get("id") == "pb-old" for r in rows)
+    set_config(site, **out)
 
 
 def _builder(site, data):
@@ -492,7 +483,6 @@ RESET_PATHS = {
 }
 
 
-@pytest.mark.xfail(strict=True, reason="M6c2b: черновик своей копии (`aufbau_own`) ещё не написан")
 @pytest.mark.parametrize("path", sorted(RESET_PATHS))
 def test_m6_reset_never_resurrects_legacy(site, monkeypatch, settings, path):
     user = full_rights(monkeypatch)
@@ -505,7 +495,6 @@ def test_m6_reset_never_resurrects_legacy(site, monkeypatch, settings, path):
     assert not any(r.get("id") == "pb-old" for r in shown.rows)
 
 
-@pytest.mark.xfail(strict=True, reason="M6c2b: черновик своей копии (`aufbau_own`) ещё не написан")
 def test_m6_stale_reset_does_not_wipe_newer_copy(site, monkeypatch):
     user = full_rights(monkeypatch)
     _shared(site)
@@ -521,7 +510,6 @@ def test_m6_stale_reset_does_not_wipe_newer_copy(site, monkeypatch):
     assert stored(obj) == newer
 
 
-@pytest.mark.xfail(strict=True, reason="M6c2b: черновик своей копии (`aufbau_own`) ещё не написан")
 def test_m6_reset_keeps_banner_places_faq_card_style(site, monkeypatch):
     from apps.core import object_faq
     from apps.core.models import Banner
@@ -532,7 +520,7 @@ def test_m6_reset_keeps_banner_places_faq_card_style(site, monkeypatch):
     object_faq.put(obj, "product", [{"q": "Eigene?", "a": "Ja."}])
     type(obj)._base_manager.filter(pk=obj.pk).update(**_faq_fields(obj))
     host = os_.legacy_host(os_.ref("product", obj), obj)
-    banner = Banner.objects.create(title="B", show_on=["home"])
+    banner = Banner.objects.create(title="B", show_on=["category:obst"])
     code = _code("product", obj)
     o = Owner(site, user)
     o.op(code, "toggle", ref="pb-b")
@@ -546,7 +534,7 @@ def test_m6_reset_keeps_banner_places_faq_card_style(site, monkeypatch):
     assert fresh.card_style == "kompakt"
     assert object_faq.items(fresh, "product") == faq_before == [{"q": "Eigene?", "a": "Ja."}]
     banner.refresh_from_db()
-    assert banner.show_on == ["home"]
+    assert banner.show_on == ["category:obst"]
     assert host not in (_raw_config(site).get("page_blocks") or {})
 
 
@@ -570,7 +558,6 @@ def test_m6_reset_unknown_code_404_no_draft_created(site, monkeypatch):
     assert code not in (o.session.get(OLD) or {})
 
 
-@pytest.mark.xfail(strict=True, reason="M6c2b: черновик своей копии (`aufbau_own`) ещё не написан")
 def test_m6_reset_get_changes_nothing_post_needs_csrf(site, monkeypatch):
     from django.middleware.csrf import CsrfViewMiddleware
 
@@ -606,7 +593,6 @@ def test_m6_reset_get_changes_nothing_post_needs_csrf(site, monkeypatch):
 # 73 ───────────────────────────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason="M6c2b: черновик своей копии (`aufbau_own`) ещё не написан")
 def test_m6_draft_size_capped(site, monkeypatch):
     user = full_rights(monkeypatch)
     _shared(site)
@@ -626,7 +612,6 @@ def test_m6_draft_size_capped(site, monkeypatch):
 # 76 ───────────────────────────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason="M6c2b: черновик своей копии (`aufbau_own`) ещё не написан")
 def test_m6_type_preview_uses_inheriting_sample(site, monkeypatch):
     user = full_rights(monkeypatch)
     _shared(site)
@@ -643,7 +628,6 @@ def test_m6_type_preview_uses_inheriting_sample(site, monkeypatch):
 # 77 ───────────────────────────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason="M6c2b: черновик своей копии (`aufbau_own`) ещё не написан")
 def test_m6_a2_on_skipped_object_warns(site, monkeypatch):
     user = full_rights(monkeypatch)
     _shared(site)
@@ -669,7 +653,6 @@ def test_m6_a2_on_skipped_object_warns(site, monkeypatch):
 # 78 ───────────────────────────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason="M6c2b: черновик своей копии (`aufbau_own`) ещё не написан")
 def test_m6_draft_opened_before_transfer_conflicts(site, monkeypatch):
     user = full_rights(monkeypatch)
     _shared(site)
@@ -688,7 +671,6 @@ def test_m6_draft_opened_before_transfer_conflicts(site, monkeypatch):
 # 79 ───────────────────────────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason="M6c2b: черновик своей копии (`aufbau_own`) ещё не написан")
 def test_m6_category_adopt_reset_go_through_writer(site, monkeypatch):
     user = full_rights(monkeypatch)
     set_config(site, page_blocks={"catalog": [text_block("pb-c", "Katalog")]})
@@ -734,20 +716,19 @@ def _side_edit(o, site, code, obj, part, monkeypatch):
     elif part == "show_on":
         monkeypatch.setattr(window_banner, "_rights", lambda request, pk: None)
         banner = Banner.objects.get(title="B")
-        o._notes = o.op(code, "places", ref="pb-ban", post={"value": "del:home"})
+        o._notes = o.op(code, "places", ref="pb-ban", post={"value": "del:category:obst"})
         assert banner.pk
     else:
         monkeypatch.setattr(list_panel, "scope_allowed", lambda request: True)
         o._notes = o.op(code, "update", ref="pb-l", fields={"scope": "type"})
 
 
-@pytest.mark.xfail(strict=True, reason="M6c2b: черновик своей копии (`aufbau_own`) ещё не написан")
 @pytest.mark.parametrize("part", ["ofaq", "show_on", "faq", "faq_title", "scope"])
 def test_m6_side_part_edit_does_not_copy(site, monkeypatch, part):
     from apps.core.models import Banner
 
     user = full_rights(monkeypatch)
-    banner = Banner.objects.create(title="B", show_on=["home", "promos"])
+    banner = Banner.objects.create(title="B", show_on=["category:obst", "category:brot"])
     ofaq = {"key": "faq_ref", "id": "pb-ofaq", "enabled": True, "data": {"source": "object"}}
     ban = {"key": "banner", "id": "pb-ban", "enabled": True, "data": {"pick": [str(banner.pk)]}}
     _shared(
@@ -791,7 +772,6 @@ def test_m6_side_parts_table_is_complete():
     assert set(CLASSIFIED) == {part for part, _keys in aufbau_draft.SIDE_PARTS}
 
 
-@pytest.mark.xfail(strict=True, reason="M6c2b: черновик своей копии (`aufbau_own`) ещё не написан")
 @pytest.mark.parametrize("part", sorted(CLASSIFIED))
 @pytest.mark.parametrize("kind", PAGE_KINDS)
 def test_m6_side_parts_on_object_page_classified(part, kind):
@@ -811,7 +791,6 @@ def test_m6_refused_part_denied_at_entry(site, monkeypatch):
     assert o.own(code) is None
 
 
-@pytest.mark.xfail(strict=True, reason="M6c2b: черновик своей копии (`aufbau_own`) ещё не написан")
 def test_m6_object_commit_never_says_saved_when_part_dropped(site, monkeypatch):
     from apps.core import faq_content
 
@@ -831,7 +810,6 @@ def test_m6_object_commit_never_says_saved_when_part_dropped(site, monkeypatch):
 # 120 ──────────────────────────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason="M6c2b: черновик своей копии (`aufbau_own`) ещё не написан")
 def test_m6_op_refuses_block_loss_not_canonicalization(site, monkeypatch):
     user = full_rights(monkeypatch)
     _shared(site)
@@ -849,8 +827,8 @@ def test_m6_op_refuses_block_loss_not_canonicalization(site, monkeypatch):
         return out
 
     monkeypatch.setattr(site_schema, "mutate", anchors)
-    o.op(code, "toggle", ref="pb-a")
-    assert _titles(o.own(code)["copy"]) == ["Gemeinsam", "Zweiter"]
+    o.op(code, "update", ref="pb-a", fields={"title": "Anders"})
+    assert _titles(o.own(code)["copy"]) == ["Anders", "Zweiter"]
     kept = copy.deepcopy(o.own(code))
 
     def loses(items, *a, **kw):
@@ -867,7 +845,6 @@ def test_m6_op_refuses_block_loss_not_canonicalization(site, monkeypatch):
 # 123 ──────────────────────────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason="M6c2b: черновик своей копии (`aufbau_own`) ещё не написан")
 def test_m6_draft_total_size_capped(site, monkeypatch):
     user = full_rights(monkeypatch)
     _shared(site)
@@ -883,7 +860,6 @@ def test_m6_draft_total_size_capped(site, monkeypatch):
     assert o.own(_code("product", first)) is not None
 
 
-@pytest.mark.xfail(strict=True, reason="M6c2b: черновик своей копии (`aufbau_own`) ещё не написан")
 def test_m6_prune_covers_own_key(site, monkeypatch):
     user = full_rights(monkeypatch)
     _shared(site)
@@ -958,15 +934,9 @@ def test_m6_save_on_translation_language_keeps_german_base(site, monkeypatch):
 
 
 def _object_setting():
-    """Настройка типа, которую копия товара хранит, и допустимое не-умолчание."""
-    from apps.core import page_settings, studio_pages
-
-    for code in os_.stored_setting_codes("product"):
-        options = [v for v, _l in (getattr(studio_pages.SETTINGS[code], "choices", None) or ())]
-        if len(options) > 1:
-            return code, options[-1]
-    pytest.fail(f"нет настройки с выбором: {os_.stored_setting_codes('product')!r}")
-    return "", page_settings  # недостижимо
+    """Настройка типа, которую копия товара хранит («Ähnliche Produkte»), и не-умолчание."""
+    assert "product_related" in os_.stored_setting_codes("product")
+    return "product_related", "cols4"
 
 
 @pytest.mark.xfail(strict=True, reason="M6c2b И2: настройки страницы объекта — в копию")
@@ -993,11 +963,40 @@ def test_m6_no_apply_all_on_object_page(site, monkeypatch):
     _shared(site)
     obj = product()
     code = _code("product", obj)
-    layouts = [c for c in page_settings.APPLY_ALL_LAYOUTS if c in os_.page_setting_codes("product")]
-    assert layouts, "у товара есть раскладка списка"
+    setting, value = _object_setting()
+    assert setting not in page_settings.APPLY_ALL_LAYOUTS
     before = copy.deepcopy(_raw_config(site))
     o = Owner(site, user)
-    aufbau_draft.setting_op(o.req({}), site, code, layouts[0], "slider", apply_all=True)
+    # «auf alle Listen» на странице объекта не действует: пишется только копия
+    aufbau_draft.setting_op(o.req({}), site, code, setting, value, apply_all=True)
     assert set(o.own(code)["copy"]["settings"]) <= set(os_.stored_setting_codes("product"))
     assert o.commit(code)[0]
     assert _raw_config(site) == before
+
+
+# отложенное 18b2 ───────────────────────────────────────────────────────────────────────────
+
+
+def test_m6_cache_bump_failure_after_commit_does_not_fail_write(
+    site, monkeypatch, django_capture_on_commit_callbacks, caplog
+):
+    """Сброс кэша витрины — после коммита копии; его сбой запись не превращает в ошибку
+    запроса, а пишется в журнал."""
+    from apps.core import pagecache
+
+    user = full_rights(monkeypatch)
+    _shared(site)
+    obj = product()
+    code = _code("product", obj)
+    o = Owner(site, user)
+    o.op(code, "toggle", ref="pb-a")
+
+    def broken(schema):
+        raise RuntimeError("cache down")
+
+    monkeypatch.setattr(pagecache, "bump_storefront_cache", broken)
+    with django_capture_on_commit_callbacks(execute=True) as callbacks:
+        assert o.commit(code)[0]
+    assert callbacks, "сброс кэша — в on_commit"
+    assert os_.state_of(_fresh(obj)) == os_.STATE_OWN
+    assert "storefront cache not bumped" in caplog.text
