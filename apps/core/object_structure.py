@@ -880,7 +880,7 @@ def states(kind: str, pks) -> dict:
     rows = (
         model._base_manager.filter(**{f"{field_name}__in": keys})
         .annotate(
-            has_rows=flag(_own_q()),
+            has_rows=flag(own_q()),
             v1=flag(Q(structure__v=VERSION)),
             empty=flag(Q(structure={})),
         )
@@ -1458,9 +1458,11 @@ def _lock_tenant(*, migrate: bool = False):
     return Tenant.objects.select_for_update().get(pk=pk)
 
 
-def _lock_object(r: Ref, *, create: bool = False):
+def _lock_object(r: Ref, *, create: bool = False, skip_locked: bool = False):
     """Строка объекта под блокировкой `FOR NO KEY UPDATE` (Р3-D5); вызывается только после
-    `_lock_tenant` (порядок Tenant → объект). Группа: строка создаётся только при `create`."""
+    `_lock_tenant` (порядок Tenant → объект). Группа: строка создаётся только при `create`.
+    `skip_locked` — команды деплоя (`patch_system`): занятая строка — None, как исчезнувшая
+    (отличает их вызывающий)."""
     from django.db import IntegrityError, transaction
 
     model = model_of(r.kind)
@@ -1469,8 +1471,16 @@ def _lock_object(r: Ref, *, create: bool = False):
             pk = r.key if isinstance(r.key, uuid.UUID) else uuid.UUID(str(r.key))
         except (TypeError, ValueError, AttributeError) as exc:
             raise _error("gone") from exc
-        return model.objects.select_for_update(no_key=True).filter(pk=pk).first()
-    row = model.objects.select_for_update(no_key=True).filter(key=r.key).first()
+        return (
+            model.objects.select_for_update(no_key=True, skip_locked=skip_locked)
+            .filter(pk=pk)
+            .first()
+        )
+    row = (
+        model.objects.select_for_update(no_key=True, skip_locked=skip_locked)
+        .filter(key=r.key)
+        .first()
+    )
     if row is not None or not create:
         return row
     from apps.tenants import siteconfig
@@ -1628,11 +1638,15 @@ def _narrows(old: dict, new: dict) -> bool:
 
 
 class Patched(NamedTuple):
-    """Итог `patch_system`: записано, пропущено (битая копия), не обработано из-за потолка."""
+    """Итог `patch_system`: записано; пропущено (битая копия или результат, не прошедший
+    проверку); не обработано (`remaining`: потолок вызывающего из веба, у команд деплоя — и
+    строки, занятые соседней транзакцией); исчезло (`gone`: объект удалён или мягко удалён —
+    блокируются только живые, §5.2 №3; не пишется и битой копией не считается)."""
 
     done: int
     skipped: int
     remaining: list
+    gone: int = 0
 
 
 def _soft(r: Ref, value: dict, *, tenant, config) -> dict:
@@ -1646,23 +1660,54 @@ def _soft(r: Ref, value: dict, *, tenant, config) -> dict:
     return out
 
 
+def _raw_copy(value) -> dict:
+    """M6c2a: сырое чтение копии для чисток — проверка только формы (размер, глубина, ключи
+    верхнего уровня, строки — словари), без нормализации строк: то, что снимают обходчики
+    (блок «Suche», служебный `scope`, старый ключ баннера), остаётся на месте, иначе копия
+    читалась бы «битой» именно тогда, когда её надо чистить. Результат `transform` проверяет
+    писатель (`_check`)."""
+    precheck(value)
+    try:
+        _shape(value)
+    except RecursionError as exc:
+        raise _error("shape") from exc
+    if not set(value) <= USER_KEYS | SYSTEM_KEYS or not {"rows", "sections", "settings"} <= set(
+        value
+    ):
+        raise _error("keys")
+    rows = value["rows"]
+    if not isinstance(rows, list) or not all(isinstance(x, dict) for x in rows):
+        raise _error("rows")
+    if not isinstance(value["sections"], dict) or not isinstance(value["settings"], dict):
+        raise _error("sections")
+    if not isinstance(value.get("i18n") or {}, dict):
+        raise _error("i18n")
+    return _copy.deepcopy(value)
+
+
+#: ошибки разбора одной копии — `skipped` на копию, остальные пишутся
+_COPY_ERRORS = (ValueError, TypeError, KeyError, AttributeError)
+
+
 def patch_system(refs, transform, *, caller) -> Patched:
-    """Узкий системный вход обходчиков (§5.2a): перечитать копию под блокировкой и прочесть
-    её так же мягко, как `page()`; `transform(copy) -> copy | None`; результат — проверка и
-    «только сужение» (нарушение — `SchemaError("widen")`, вызов целиком откатывается).
+    """Узкий системный вход обходчиков (§5.2a): перечитать копию под блокировкой (сырой, с
+    проверкой формы — `_raw_copy`); `transform(copy) -> copy | None`; результат — «только
+    сужение» (нарушение — ошибка вызывающего: `SchemaError("widen")`, вызов откатывается) и
+    обычная проверка писателя.
 
-    Битая копия (не читается и `page()`) пропускается с `logger.warning`, здоровые
-    записываются. Вызывающий из веба правит не больше `PATCH_WEB_MAX` объектов за вызов:
-    необработанные адреса — в `remaining` (вызывающий в цикле передаёт их следующему вызову
-    или оставляет следующему запросу — мёртвая ссылка в копии безвредна). `src`/`lh` и
-    `updated_at` не трогает; кэш — один сброс на вызов."""
-    from django.db import transaction
-
+    Битая копия и результат, не прошедший проверку, — `skipped` на копию с `logger.warning`,
+    остальные записываются. Удалённый и мягко удалённый объект — `gone`. Вызывающий из веба
+    правит не больше `PATCH_WEB_MAX` объектов за вызов одной транзакцией: необработанные — в
+    `remaining` (мёртвая ссылка в копии безвредна). Команды деплоя — пачками по
+    `MIGRATE_BATCH`, транзакция на пачку, строки объектов — `SKIP LOCKED`: занятые — в
+    `remaining` (повтор команды). `src`/`lh` и `updated_at` не трогает; кэш — сброс на
+    транзакцию с записью."""
     if caller not in PATCH_CALLERS:
         raise _error("caller")
     items = [refs] if isinstance(refs, Ref) else list(refs or ())
+    web = PATCH_CALLERS[caller]
     remaining: list = []
-    if PATCH_CALLERS[caller] and len(items) > PATCH_WEB_MAX:
+    if web and len(items) > PATCH_WEB_MAX:
         items, remaining = items[:PATCH_WEB_MAX], items[PATCH_WEB_MAX:]
         logger.warning(
             "object_structure: patch %s capped in %s: %d left",
@@ -1670,36 +1715,88 @@ def patch_system(refs, transform, *, caller) -> Patched:
             _schema(),
             len(remaining),
         )
-    done = skipped = 0
+    size = len(items) if web else MIGRATE_BATCH
+    total = [0, 0, 0]  # done, skipped, gone
+    busy: list = []
+    for start in range(0, len(items), max(size, 1)):
+        got = _patch_batch(items[start : start + size], transform, caller, skip_locked=not web)
+        for i in range(3):
+            total[i] += got[i]
+        busy += got[3]
+    if busy:
+        logger.warning(
+            "object_structure: patch %s in %s: %d busy left", caller, _schema(), len(busy)
+        )
+    return Patched(total[0], total[1], busy + remaining, total[2])
+
+
+def _patch_batch(batch: list, transform, caller: str, *, skip_locked: bool) -> tuple:
+    """Одна транзакция `patch_system`: Tenant → объекты пачки. → (done, skipped, gone, busy)."""
+    from django.db import transaction
+
+    done = skipped = gone = 0
+    busy: list = []
     with transaction.atomic():
         locked = _lock_tenant()
         config = locked.site_config or {}
-        for r in items:
-            obj = _lock_object(r)
-            if obj is None or _state_value(obj.structure) != STATE_OWN:
+        for r in batch:
+            try:
+                obj = _lock_object(r, skip_locked=skip_locked)
+            except _COPY_ERRORS:
+                obj = None
+            if obj is None:
+                if skip_locked and _alive(r):
+                    busy.append(r)
+                else:
+                    gone += 1
+                continue
+            if _state_value(obj.structure) != STATE_OWN:
                 continue
             try:
-                old = _soft(r, obj.structure, tenant=locked, config=config)
-            except (ValueError, TypeError, KeyError, AttributeError):
+                old = _raw_copy(obj.structure)
+            except _COPY_ERRORS:
                 skipped += 1
                 logger.warning("object_structure: patch %s skipped broken %s", caller, r.kind)
                 continue
             new = transform(_copy.deepcopy(old))
             if new is None:
                 continue
+            try:
+                narrow = isinstance(new, dict) and _narrows(old, new)
+            except (TypeError, KeyError, AttributeError):
+                narrow = False
+            if not narrow:
+                raise _error("widen")
             body = {k: v for k, v in new.items() if k not in SYSTEM_KEYS}
-            value = _check(r, body, system=True, strict=False, tenant=locked, config=config)
+            try:
+                value = _check(
+                    r,
+                    materialize(r.kind, body),
+                    system=True,
+                    strict=False,
+                    tenant=locked,
+                    config=config,
+                )
+            except _COPY_ERRORS:
+                skipped += 1
+                logger.warning("object_structure: patch %s skipped refused %s", caller, r.kind)
+                continue
             for key in ("src", "lh"):
                 if key in old:
                     value[key] = old[key]
-            if not _narrows(old, value):
-                raise _error("widen")
             if value != obj.structure:
                 _store(r, value, touch=False)
                 done += 1
         if done:
             _bump_on_commit(locked.schema_name)
-    return Patched(done, skipped, remaining)
+    return done, skipped, gone, busy
+
+
+def _alive(r: Ref) -> bool:
+    """Строка объекта жива (не удалена и не мягко удалена) — без блокировки."""
+    model = model_of(r.kind)
+    field_name = "key" if r.kind == "promo_group" else "pk"
+    return model.objects.filter(**{field_name: r.key}).exists()
 
 
 def mark_inherit_batch(kind: str, pks, *, config_hash: str) -> list:
@@ -2116,6 +2213,11 @@ def page(config, kind: str, obj, *, draft=None) -> OwnPage:
             value = None
             state = STATE_INHERIT
     if result is None:
+        drafts = config.get(DRAFT_KEY) if isinstance(config, dict) else None
+        if state == STATE_LEGACY and isinstance(drafts, dict):
+            # M6c2a (§19.11 M6b1a-7): черновик старой формы превью (`normalize` его не
+            # хранит) — тем же путём, что прямые `effective_*` читателей
+            norm = {**norm, DRAFT_KEY: drafts}
         result = _shared_page(norm, kind, r, state, obj)
     if obj is not None:
         memo = memo if isinstance(memo, dict) else {}
@@ -2159,7 +2261,8 @@ def setting(own_page: OwnPage, config, code: str):
 # ───────── счёт «Gilt für …» (§6.5) ─────────
 
 
-def _own_q():  # noqa: N802 — фабрика условия «своя копия»
+def own_q():
+    """Условие запроса «своя копия» (`rows` и версия формата); решает `state_of`."""
     from django.db.models import Q
 
     return Q(structure__has_key="rows", structure__v=VERSION)
@@ -2194,7 +2297,7 @@ def counts(config, kind: str, user, *, delta: int = 0) -> dict:
         if k == "promo_group":
             live = [g for g, _l in site_schema._live_promo_groups()]
             total += len(live)
-            mine = _own_q()
+            mine = own_q()
             olds = [g for g in live if siteconfig.promo_group_host(g) in blocks]
             qs = model.objects.filter(mine | Q(structure={}, key__in=olds))
             own += qs.count() + len(
@@ -2217,7 +2320,7 @@ def counts(config, kind: str, user, *, delta: int = 0) -> dict:
                 if siteconfig.is_object_host(h) and h.startswith(KINDS[k].prefix)
             ]
             legacy &= ~Q(page_override={}) | Q(pk__in=[uuid.UUID(x) for x in hexes])
-        qs = model.objects.filter(_own_q() | legacy)
+        qs = model.objects.filter(own_q() | legacy)
         own += qs.count()
         if may and len(names) < OWN_NAMES_MAX:
             room = OWN_NAMES_MAX - len(names)

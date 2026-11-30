@@ -352,9 +352,6 @@ def spy(monkeypatch):
     return calls
 
 
-@pytest.mark.xfail(
-    strict=True, reason="M6c2: patch_system читает сырую копию для чисток (DR-HIGH M6b2)"
-)
 def test_m6_walkers_cover_structures(site, spy):
     """§6.2 Б: обходчики формата блоков идут и по своим структурам (`walk`) и пишут только
     через `patch_system` своей строкой `PATCH_CALLERS`; чистые копии не трогают. Каждый

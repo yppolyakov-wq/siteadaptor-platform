@@ -41,9 +41,9 @@ def products_hiding_info(config) -> int:
 
     count = 0
     # предотбор — то же правило, что `state_of`: «не тронут» (`{}`) со старыми отличиями либо
-    # своя копия (`_own_q`: `rows` и версия формата); решает всё равно `state_of` ниже
+    # своя копия (`own_q`: `rows` и версия формата); решает всё равно `state_of` ниже
     candidates = Product.objects.filter(
-        (Q(structure={}) & ~Q(page_override={})) | object_structure._own_q()
+        (Q(structure={}) & ~Q(page_override={})) | object_structure.own_q()
     ).only("pk", "page_override", "structure")
     for product in candidates:
         state = object_structure.state_of(product)

@@ -281,9 +281,6 @@ def test_m6_studio_save_walks_type_scope_copies(site, monkeypatch):
     assert seen[0].refused == ""
 
 
-@pytest.mark.xfail(
-    strict=True, reason="M6c2: patch_system читает сырую копию для чисток (DR-HIGH M6b2)"
-)
 def test_m6_studio_save_cleans_scope_of_copy(site):
     """Save Студии снимает служебный `scope` в копии (done ≥ 1) — после правки ядра M6c2."""
     obj = _own_with_scope()

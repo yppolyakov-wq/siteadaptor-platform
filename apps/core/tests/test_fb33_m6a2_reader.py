@@ -112,6 +112,10 @@ def test_m6_marked_object_ignores_legacy_everywhere(site):
     assert os_.own_blocks(cfg, "product", p) and os_.deviations(p, "catalog") == 2
     page = os_.page(cfg, "product", p)
     assert page.state == "legacy" and page.own_ids == {"pb-own"} and page.legacy_host == host
+    # M6c2a (§19.11 M6b1a-7): черновик старой формы превью — тот же, что у `effective_*`
+    assert page.hidden == os_.effective_hidden(cfg, "catalog", p) and "description" in page.hidden
+    plain = {k: v for k, v in cfg.items() if k != "_object_override"}
+    page = os_.page(plain, "product", p)
     assert "reviews" in page.hidden and page.layout == "tabs"
 
 

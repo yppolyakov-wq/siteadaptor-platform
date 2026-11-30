@@ -246,9 +246,9 @@ def _stray_rows(value) -> bool:
 
 def patch_copies(tenant, *, dry_run: bool = False):
     """FB-33 M6b2 (§5.2a, §6.2 Б): то же снятие в своих структурах страниц сайта
-    (`object_structure.walk`) — только через `patch_system(caller="site_search")` (сужение,
-    без потолка: команда деплоя). → (найдено копий, `Patched` | None при `--dry-run` или
-    когда найти нечего)."""
+    (`object_structure.walk`) — только через `patch_system(caller="site_search")` (сужение;
+    команда деплоя — пачками по `MIGRATE_BATCH`, занятые копии — в `remaining`, M6c2a).
+    → (найдено копий, `Patched` | None при `--dry-run` или когда найти нечего)."""
     from django_tenants.utils import tenant_context
 
     from apps.core import object_structure
@@ -303,7 +303,7 @@ class Command(BaseCommand):
             return
         dry = options["dry_run"]
         keys = ("sites", "blocks", "empty", "unaligned", "malformed", "gone", "busy", "rb", "cache")
-        keys += ("copies", "copies_skipped")
+        keys += ("copies", "copies_skipped", "copies_busy", "copies_gone")
         n = dict.fromkeys(keys, 0)
         failed, total = [], 0
         for tenant in tenants.only("pk", "schema_name"):
@@ -329,23 +329,35 @@ class Command(BaseCommand):
                 n["copies"] += found
                 self.stdout.write(
                     f"{name}: своих структур с «Suche» {found}"
-                    + (f", снято {got.done}, пропущено {got.skipped}" if got else "")
+                    + (
+                        f", снято {got.done}, пропущено {got.skipped}, занято "
+                        f"{len(got.remaining)}, исчезли {got.gone}"
+                        if got
+                        else ""
+                    )
                 )
                 if got and got.skipped:
                     n["copies_skipped"] += got.skipped
                     logger.warning("%s: %s — %d copies skipped (broken)", REASON, name, got.skipped)
+                if got:
+                    n["copies_busy"] += len(got.remaining)
+                    n["copies_gone"] += got.gone
         self.stdout.write(
             f"{'Проверка' if dry else 'Чистка'}: схем {total}, сайтов с чисткой {n['sites']}, "
             f"блоков {n['blocks']}, страниц пустых {n['empty']}, переводов не выровнено "
             f"{n['unaligned']}, с ошибкой формы {n['malformed']}, исчезли {n['gone']}, занято "
             f"{n['busy']}, откачено владельцем {n['rb']}, кэш не сброшен {n['cache']}, "
-            f"своих структур {n['copies']} (пропущено {n['copies_skipped']})"
+            f"своих структур {n['copies']} (пропущено {n['copies_skipped']}, занято "
+            f"{n['copies_busy']}, исчезли {n['copies_gone']})"
         )
         if failed:
             raise CommandError(f"не обработаны сайты: {', '.join(failed)}")
         if n["copies_skipped"]:
             # ревью SF-HIGH: битая копия осталась с блоком «Suche» — код ≠ 0 (WARN шага деплоя)
             raise CommandError(f"битых копий: {n['copies_skipped']} — чинить вручную")
+        if n["copies_busy"]:
+            # M6c2a: копия, занятая соседней транзакцией (`SKIP LOCKED`), не дочищена
+            raise CommandError(f"занято копий: {n['copies_busy']} — повторите команду")
         if n["busy"]:
             raise CommandError(f"занято сайтов: {n['busy']} — повторите команду")
         if n["cache"]:

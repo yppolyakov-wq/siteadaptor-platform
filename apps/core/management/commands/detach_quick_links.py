@@ -44,7 +44,8 @@ def patch_copies(tenant, *, dry_run: bool = False):
     """FB-33 M6b2 (§5.2a, §6.2 Б): своих структур страниц (`object_structure.walk`) перенос
     не касается — блок «Schnellzugriff» в копию не добавляется (это расширение); старый ключ
     `hero_widget` в данных блоков копии только снимается, через
-    `patch_system(caller="quick_links")` (сужение, без потолка: команда деплоя).
+    `patch_system(caller="quick_links")` (сужение; команда деплоя — пачками по
+    `MIGRATE_BATCH`, занятые копии — в `remaining`, M6c2a).
     → (найдено копий, `Patched` | None при `--dry-run` или когда найти нечего)."""
     from django_tenants.utils import tenant_context
 
@@ -104,7 +105,7 @@ class Command(BaseCommand):
         if options["residue"]:
             self._residue(tenants)
             return
-        done = skipped = busy = nothing = broken = 0
+        done = skipped = busy = nothing = broken = busy_copies = 0
         failed = []
         for tenant in tenants.only("pk", "schema_name"):
             try:
@@ -133,8 +134,15 @@ class Command(BaseCommand):
                 if found:
                     self.stdout.write(
                         f"{tenant.schema_name}: своих структур с hero_widget {found}"
-                        + (f", снято {got.done}, пропущено {got.skipped}" if got else "")
+                        + (
+                            f", снято {got.done}, пропущено {got.skipped}, занято "
+                            f"{len(got.remaining)}, исчезли {got.gone}"
+                            if got
+                            else ""
+                        )
                     )
+                    if got:
+                        busy_copies += len(got.remaining)
                     if got and got.skipped:
                         broken += got.skipped
                         logger.warning(
@@ -173,6 +181,9 @@ class Command(BaseCommand):
         if broken:
             # ревью SF-HIGH: битая копия осталась со старым ключом — код ≠ 0 (WARN шага деплоя)
             raise CommandError(f"битых копий: {broken} — чинить вручную")
+        if busy_copies:
+            # M6c2a: копия, занятая соседней транзакцией (`SKIP LOCKED`), со старым ключом
+            raise CommandError(f"занято копий: {busy_copies} — повторите команду")
         if skipped and not options["undo"]:
             # пропущенный сайт остался со старым ключом, а витрина его не читает (M2c-4) —
             # плиток там нет; код ≠ 0, чтобы шаг деплоя показал WARN

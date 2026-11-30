@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import ast
+import re
 import threading
 from pathlib import Path
 
@@ -73,7 +74,6 @@ def _drop_search(copy):
 # п.1 — сырое чтение копии для чисток ──────────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason="M6c2a: сырое чтение копии")
 @pytest.mark.django_db
 def test_m6_patch_reads_raw_copy_for_cleaning(site):
     """Обходчик получает сырую копию (строка, которую нормализация срезала бы, — на месте),
@@ -96,7 +96,6 @@ def test_m6_patch_reads_raw_copy_for_cleaning(site):
 # п.2 — мягко удалённые объекты считаются ─────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason="M6c2a: счёт мягко удалённых")
 @pytest.mark.django_db
 def test_m6_patch_counts_soft_deleted_as_gone(site):
     """Мягко удалённый объект не пишется (блокировки — у живых, §5.2 №3), но считается
@@ -115,7 +114,6 @@ def test_m6_patch_counts_soft_deleted_as_gone(site):
 # п.3 — ошибка одной копии — `skipped` на копию ───────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason="M6c2a: skipped на копию")
 @pytest.mark.django_db
 def test_m6_patch_one_refused_copy_skips_only_it(site, caplog):
     """Результат одной копии не проходит проверку (другая старая строка осталась) — эта копия
@@ -134,7 +132,6 @@ def test_m6_patch_one_refused_copy_skips_only_it(site, caplog):
 # п.4 — превью старой формы через `page()` ────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason="M6c2a: превью старой формы через page()")
 @pytest.mark.django_db
 def test_m6_legacy_preview_draft_through_page(site):
     """Черновик старой формы (`DRAFT_KEY`) объекта `{}` виден `page()` так же, как прямым
@@ -157,7 +154,6 @@ def test_m6_legacy_preview_draft_through_page(site):
 # п.6 — `own_q` публичная ─────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason="M6c2a: own_q публичная")
 def test_m6_own_q_is_public():
     """Условие «своя копия» зовут вне ядра (`lmiv_info_audit`) — оно публичное."""
     assert callable(getattr(os_, "own_q", None))
@@ -165,7 +161,7 @@ def test_m6_own_q_is_public():
     for path in (ROOT / "apps").rglob("*.py"):
         if "/tests/" in str(path):
             continue
-        assert "_own_q" not in path.read_text(), path
+        assert not re.search(r"\b_own_q\b", path.read_text()), path
 
 
 # п.7 — превью охвата типа не пишет в базу ────────────────────────────────────────────────
@@ -202,7 +198,6 @@ def test_m6_type_scope_preview_never_writes(site, django_assert_num_queries):
 # п.8 — пачки для команд деплоя ───────────────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason="M6c2a: пачки команд деплоя")
 @pytest.mark.django_db
 def test_m6_patch_deploy_callers_batched(site, monkeypatch):
     """Команда деплоя (`site_search`, `quick_links`) правит копии пачками по `MIGRATE_BATCH`,
@@ -241,7 +236,6 @@ def test_m6_patch_deploy_callers_batched(site, monkeypatch):
     assert not [q for q in ctx.captured_queries if "SKIP LOCKED" in q["sql"]]
 
 
-@pytest.mark.xfail(strict=True, reason="M6c2a: код выхода при занятых копиях")
 @pytest.mark.django_db
 @pytest.mark.parametrize("command", ["drop_stray_site_search", "detach_quick_links"])
 def test_m6_deploy_command_busy_copies_fail(site, monkeypatch, command):
@@ -345,7 +339,6 @@ def test_m6_write_concurrent_threads(tx_site, monkeypatch):
     assert [x["id"] for x in stored(p)["rows"] if x.get("id")] == ["a", "c"]
 
 
-@pytest.mark.xfail(strict=True, reason="M6c2a: skip_locked команд деплоя")
 @pytest.mark.django_db(transaction=True)
 def test_m6_patch_deploy_skips_busy_rows(tx_site):
     """Команда деплоя не ждёт строку, занятую соседней транзакцией: она — в `remaining`,

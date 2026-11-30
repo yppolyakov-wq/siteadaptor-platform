@@ -183,7 +183,7 @@ def test_m6_page_config_writes_no_empty_i18n_layers(site, monkeypatch):
 def test_m6_lmiv_audit_filter_is_state_of_rule():
     text = (ROOT / "apps/catalog/management/commands/lmiv_info_audit.py").read_text("utf-8")
     assert 'has_key="rows"' not in text
-    assert "_own_q()" in text
+    assert "object_structure.own_q()" in text
 
 
 def test_m6_lmiv_audit_copy_without_rows_is_inherit(site):
