@@ -686,16 +686,32 @@ def _type_fingerprint(config: dict, kind: str) -> str:
     return _fingerprint(promo_types.settings_for(config.get("promo_groups"), kind))
 
 
-def _take_scope(request, draft: dict, ref: str, wanted: str) -> None:
+def promo_types_allowed(request) -> bool:
+    """Право писать настройки типа акции (`promo_groups`) — маршрут экрана «Aktionstypen»,
+    как у `list_panel.scope_allowed`, но строго: без пользователя или без членства — нет
+    (решение владельца 2026-11-30: общие ключи со страницы объекта — только с правом типа;
+    `scope_allowed` для хрома пропускает не членов команды)."""
+    from apps.core import view_perms
+
+    user = getattr(request, "user", None)
+    return user is not None and view_perms.allowed(user, "promotions:promo-type-save", "POST")
+
+
+def _take_scope(request, draft: dict, ref: str, wanted: str, allowed: bool | None = None) -> None:
     """Поле «Ansicht gilt für» формы окна — в черновик, с типом блока на момент выбора.
     Без права на типы акций поддельный запрос охват не ставит (поля в окне нет); блок без
-    своих осей вида охват не получает. Выбор у блока снимает выбор у других блоков типа."""
+    своих осей вида охват не получает. Выбор у блока снимает выбор у других блоков типа.
+    `allowed` — право, проверенное вызывающим (страница своей структуры — строго,
+    `promo_types_allowed`); None — `list_panel.scope_allowed`."""
     from apps.core import list_blocks, list_panel
+
+    if allowed is None:
+        allowed = list_panel.scope_allowed(request)
 
     pending = dict(draft.get(SCOPE_KEY) or {}) if isinstance(draft.get(SCOPE_KEY), dict) else {}
     if wanted != "type":
         pending.pop(ref, None)
-    elif ref not in pending and list_panel.scope_allowed(request):
+    elif ref not in pending and allowed:
         item = next((it for it in draft.get("items") or [] if _ident(it) == ref), None)
         kind = list_blocks.type_scope_kind(item)
         if kind:
@@ -1426,10 +1442,12 @@ def setting_op(
     apply_all: bool = False,
     ref: str = "",
     token: str = "",
+    notes: list | None = None,
 ) -> list[str]:
     """FB-27 R4: настройка типа страницы — в черновик. Возвращает коды «на все списки»,
     которым значение не подошло (их пропустили). SchemaError / PageSettingError — если
-    саму настройку здесь менять нельзя или значение недопустимо."""
+    саму настройку здесь менять нельзя или значение недопустимо. `notes` — сообщения правки
+    (A2 первой копии своей структуры, ревью a11y M1)."""
     from apps.core import page_settings
     from apps.tenants import siteconfig
 
@@ -1439,7 +1457,7 @@ def setting_op(
         # в настройки типа; «auf alle Listen» здесь нет — отказ, не молчание (§8.5, ревью sec-2)
         if apply_all:
             raise site_schema.SchemaError("setting")
-        _own_setting_op(request, tenant, code, setting, value, output, ref, token)
+        _own_setting_op(request, tenant, code, setting, value, output, ref, token, notes)
         return []
     _pt, host, home = site_schema.resolve(tenant, code)
     codes = site_schema.setting_codes(tenant, code)
@@ -2148,11 +2166,13 @@ def _own_working(request, code: str, config: dict, r, obj, host: str) -> tuple[d
 
 
 def _own_sync(
-    config, r, obj, host, draft, before, op_name, ref, notes, force=False, tenant=None
+    config, r, obj, host, draft, before, op_name, ref, notes, force=False, tenant=None, first=None
 ) -> None:
     """После операции: строки редактора → копия черновика. Совпала с тем, что страница
     показывает без черновика, — копии нет (A); отличается — копия, проверенная писателем
-    (`validate`); первая копия — текст A2 в живую область (и отметка «пропущено переносом»)."""
+    (`validate`); первая копия — текст A2 в живую область (и отметка «пропущено переносом»).
+    `first` — копии до операции не было (вызывающий, который уже положил копию-шаблон в
+    черновик, — правка настройки); None — по самому черновику."""
     from apps.core import object_structure
 
     base = _base_body(config, r, obj, draft)
@@ -2171,7 +2191,7 @@ def _own_sync(
     object_structure.validate(
         r, object_structure.materialize(r.kind, copy.deepcopy(body)), tenant=tenant, config=config
     )
-    if draft.get("copy") is None:
+    if (draft.get("copy") is None) if first is None else first:
         if notes is not None:
             notes.append(a2_note())
         if object_structure.was_skipped(r):
@@ -2309,7 +2329,14 @@ def _own_op(
             config=config,
         )
     if wanted_scope is not None:
-        _take_scope(request, draft, window_ref, wanted_scope)
+        # решение владельца 2026-11-30: охват пишет `promo_groups` (ключ сайта) — только с
+        # правом на типы акций, проверенным явно; без него — заметка, части объекта пишутся
+        scope_ok = promo_types_allowed(request)
+        if wanted_scope == "type" and not scope_ok and notes is not None:
+            from apps.core import list_panel
+
+            notes.append(list_panel.scope_rights_note())
+        _take_scope(request, draft, window_ref, wanted_scope, allowed=scope_ok)
     _sync_scope(config, draft)
     if tr_prior is not None:
         _block_i18n().take(request, full, draft, window_ref, tr_prior, fields, notes)
@@ -2390,7 +2417,7 @@ def _restore_own_settings(config: dict, r, obj, draft: dict, proto: dict) -> Non
     draft["copy"] = body
 
 
-def _own_setting_op(request, tenant, code, setting, value, output, ref, token) -> None:
+def _own_setting_op(request, tenant, code, setting, value, output, ref, token, notes=None) -> None:
     """`setting_op` страницы своей структуры (§6.3, §7.4): значение — в `settings` копии
     черновика (форма — как в нормализованном конфиге под `config_key`), настройки типа не
     меняются. Коды — только те, что копия хранит (`stored_setting_codes`); иначе
@@ -2415,6 +2442,7 @@ def _own_setting_op(request, tenant, code, setting, value, output, ref, token) -
     token = clean_token(token)
     before = copy.deepcopy(draft) if token and ref else None
     previous = copy.deepcopy(settings.get(setting))
+    first = draft.get("copy") is None  # до копии-шаблона: A2 — только у первой копии
     settings[setting] = copy.deepcopy(siteconfig.normalize(after).get(key))
     body["settings"] = settings
     draft["copy"] = body
@@ -2425,7 +2453,10 @@ def _own_setting_op(request, tenant, code, setting, value, output, ref, token) -
         if isinstance(proto, dict):
             kept = proto.setdefault(OWN_SETTINGS_SNAPSHOT, {})
             kept.setdefault(setting, previous)
-    _own_sync(full, r, obj, host, draft, items_before, "setting", ref, None, tenant=tenant)
+    # ревью a11y M1: первая копия правкой настройки (★) — тот же A2, что у правки блока
+    _own_sync(
+        full, r, obj, host, draft, items_before, "setting", ref, notes, tenant=tenant, first=first
+    )
     _own_settle(request, code, draft, ref)
 
 
@@ -2494,7 +2525,7 @@ def _own_commit(request, tenant, code: str, force: bool, notes: list | None) -> 
     if draft.get(SCOPE_KEY):
         from apps.core import list_blocks, list_panel
 
-        if list_panel.scope_allowed(request):
+        if promo_types_allowed(request):  # решение 2026-11-30: строго, не `scope_allowed`
             # копии нет (A) — оси у блока общей страницы не снимаются (решение 28)
             rows = value["rows"] if value is not None else copy.deepcopy(draft["items"])
             list_blocks.apply_type_scope(config, draft[SCOPE_KEY], rows)

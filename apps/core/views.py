@@ -8,7 +8,7 @@ from urllib.parse import quote
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.db import transaction
+from django.db import OperationalError, transaction
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -3163,31 +3163,44 @@ def home_builder_view(request):
         # FB-27 R0: сверка под блокировкой строки, в одной транзакции с записью — схему
         # могли сохранить в другом месте, пока шёл этот запрос (запись целого конфига
         # откатила бы её). Сверяем с отпечатком начала запроса — и для форм без поля.
-        with transaction.atomic():
-            if _structure_is_stale(request, start_hash):
-                return _redirect_builder(request)
-            # FB-33 стопка 15 M5e-1a (A3, ревью №5): тексты секций главной сверяются со СВЕЖЕЙ
-            # строкой под той же блокировкой — окно блока или канва могли записать их, пока шёл
-            # этот запрос; такая секция и пропущенные остаются как в свежей строке
-            from apps.tenants.models import Tenant
+        try:
+            with transaction.atomic():
+                if _structure_is_stale(request, start_hash):
+                    return _redirect_builder(request)
+                # FB-33 стопка 15 M5e-1a (A3, ревью №5): тексты секций главной сверяются со СВЕЖЕЙ
+                # строкой под той же блокировкой — окно блока или канва могли записать их, пока шёл
+                # этот запрос; такая секция и пропущенные остаются как в свежей строке
+                from apps.tenants.models import Tenant
 
-            fresh_row = (
-                Tenant.objects.select_for_update().only("site_config").get(pk=request.tenant.pk)
+                fresh_row = (
+                    Tenant.objects.select_for_update().only("site_config").get(pk=request.tenant.pk)
+                )
+                htx_stale += home_texts.recheck(
+                    saved_cfg,
+                    siteconfig.normalize(fresh_row.site_config),
+                    htx_stale,
+                    htx_written,
+                )
+                # FB-33 стык M6b2+M6c1: служебный `scope` в своих структурах — та же транзакция
+                copies = list_blocks.apply_type_scope_copies(saved_cfg)
+                # FB-33 M6c1 (решения 10, 19): хосты своих структур — как в свежей строке
+                if copies is not None and copies.done:
+                    saved_cfg = siteconfig.normalize(saved_cfg)  # вид типа — в `promo_groups`
+                _studio_store(
+                    request.tenant, saved_cfg, fresh_row.site_config, update_fields=update_fields
+                )
+        except OperationalError as exc:
+            # ревью M6c2b (веб-вызывающие patch_system): копии своих структур держит другая
+            # запись дольше потолка веб-записи — ничего не записано, повторить позже
+            from apps.core import config_migration
+
+            if not config_migration.is_lock_timeout(exc):
+                raise
+            logging.getLogger(__name__).warning(
+                "studio save: refused in %s — row busy", request.tenant.schema_name
             )
-            htx_stale += home_texts.recheck(
-                saved_cfg,
-                siteconfig.normalize(fresh_row.site_config),
-                htx_stale,
-                htx_written,
-            )
-            # FB-33 стык M6b2+M6c1: служебный `scope` в своих структурах — та же транзакция
-            copies = list_blocks.apply_type_scope_copies(saved_cfg)
-            # FB-33 M6c1 (решения 10, 19): хосты своих структур — как в свежей строке
-            if copies is not None and copies.done:
-                saved_cfg = siteconfig.normalize(saved_cfg)  # вид типа — в `promo_groups`
-            _studio_store(
-                request.tenant, saved_cfg, fresh_row.site_config, update_fields=update_fields
-            )
+            messages.error(request, _("Bitte einen Moment warten und erneut versuchen."))
+            return _redirect_builder(request)
         if copies is not None and copies.refused:
             logging.getLogger(__name__).error(
                 "studio save: type scope of own structures refused (%s) in %s",
@@ -3202,13 +3215,21 @@ def home_builder_view(request):
         )
         if left:
             # FB-33 M6c2b (отложенное 18b2): пропущенные копии и отложенные потолком — видны
-            # владельцу, а не только в логе обходчика
+            # владельцу, а не только в логе обходчика (ревью a11y M4: число — ngettext)
             messages.warning(
                 request,
-                _("Die Ansicht wurde auf Seiten mit eigener Struktur nicht übernommen: %(n)s.")
+                ngettext(
+                    "Die Ansicht wurde auf %(n)s Seite mit eigener Struktur nicht übernommen. "
+                    "Bitte diese Seite im Seitenaufbau anpassen.",
+                    "Die Ansicht wurde auf %(n)s Seiten mit eigener Struktur nicht übernommen. "
+                    "Bitte diese Seiten im Seitenaufbau anpassen.",
+                    left,
+                )
                 % {"n": left},
             )
-        messages.success(request, _("Gespeichert."))
+        if copies is None or not (copies.refused or left):
+            # ревью L-8: «Gespeichert.» при отказе или пропуске копий — неправда (чеклист)
+            messages.success(request, _("Gespeichert."))
         # ревью №1: пропуск секции виден — заметка на каждую
         section_labels = {key: label for key, label, _default in siteconfig.SECTIONS}
         for key in dict.fromkeys(htx_stale):

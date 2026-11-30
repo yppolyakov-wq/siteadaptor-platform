@@ -147,7 +147,7 @@ def test_m6_force_does_not_skip_rights(site, monkeypatch):
     full = rights(monkeypatch, WEBSITE, os_.KINDS["product"].edit_route)
     session = _req(site, full).session
     aufbau_draft.op(_req(site, full, {}, session), site, code, "toggle", ref="pb-a")
-    assert (session.get(OWN) or {}).get(code) or (session.get("aufbau_draft") or {}).get(code)
+    assert (session.get(OWN) or {}).get(code)
     weak = rights(monkeypatch, WEBSITE)
     with pytest.raises(site_schema.SchemaError) as err:
         aufbau_draft.commit(_req(site, weak, {}, session), site, code, force=True)
@@ -184,20 +184,72 @@ VIEW_QUERIES = {
 }
 
 
+def _banner_back(site, user, code, session=None):
+    """«+ Neuer Banner» из окна блока страницы `code`: `banner_views._save` с `schema_seite`
+    (новый баннер сразу встаёт в выбор места — в черновик страницы) → (ответ, сообщения,
+    сессия)."""
+    from django.contrib.messages import get_messages
+
+    from apps.core import banner_views
+
+    post = {"b_title": "Neu", "schema_seite": code, "schema_ref": "pb-ban"}
+    request = _req(site, user, post, session)
+    resp = banner_views._save(request, None)
+    return resp, [str(m) for m in get_messages(request)], request.session
+
+
 @pytest.mark.parametrize("entry", sorted(VIEW_QUERIES))
 def test_m6_object_page_requires_view_right(site, monkeypatch, entry):
     obj, code = _page(site, "product")
     user = SimpleNamespace(is_authenticated=True)
+    if entry == "banner-back":
+        # ревью sec L-7: второй вход в черновик — сохранение баннера из окна блока
+        # (`banner_views._save`), а не только возврат на экран
+        set_config(site, page_blocks={"product_detail": [_banner_row()]})
+        prod = os_.KINDS["product"]
+        rights(monkeypatch, WEBSITE, prod.list_route, prod.edit_route)
+        resp, said, session = _banner_back(site, user, code)
+        assert resp.status_code == 302
+        assert said == ["Banner gespeichert und hier hinzugefügt."]
+        assert (session.get(OWN) or {}).get(code), "с правом — в черновик страницы"
+        rights(monkeypatch, WEBSITE, prod.list_route)  # без права на товар
+        resp, said, session = _banner_back(site, user, code)
+        assert resp.status_code == 302
+        assert said == ["Banner gespeichert – hier ist er nicht hinzugefügt, bitte auswählen."]
+        assert not (session.get(OWN) or {}).get(code), "без права — черновика нет"
     rights(monkeypatch, WEBSITE, os_.KINDS["product"].list_route)
     assert _view(site, user, VIEW_QUERIES[entry](code)) in (200, 302)
     rights(monkeypatch, WEBSITE)
     assert _view(site, user, VIEW_QUERIES[entry](code)) in (403, 404)
 
 
+def _banner_row():
+    return {"key": "banner", "id": "pb-ban", "enabled": True, "data": {}}
+
+
 # 121 ──────────────────────────────────────────────────────────────────────────────────────
 
-#: публичные функции черновика с кодом страницы — точки входа (§7.4)
-ENTRY_POINTS = ("op", "setting_op", "cancel", "discard", "commit")
+#: публичные функции `aufbau_draft` с параметром `code`, которые НЕ точки входа записи —
+#: только читают (с причиной); всё прочее с `code` — вход и обязан звать право первым
+READ_ONLY = {
+    "is_own_code": "разбор кода без сессии и базы",
+    "get": "показ черновика; экран и превью гейтят право просмотра (`may_view`)",
+    "info": "счётчик и конфликт для списка страниц, не пишет",
+    "own_label": "подпись страницы для списка черновиков, не пишет",
+}
+
+
+def _entry_points() -> list[str]:
+    """Точки входа черновика — AST-ом: публичные функции модуля с параметром `code`."""
+    tree = ast.parse(inspect.getsource(aufbau_draft))
+    found = []
+    for node in tree.body:
+        if not isinstance(node, ast.FunctionDef) or node.name.startswith("_"):
+            continue
+        args = {a.arg for a in [*node.args.args, *node.args.kwonlyargs]}
+        if "code" in args and node.name not in READ_ONLY:
+            found.append(node.name)
+    return found
 
 
 def _calls_require_first(func) -> bool:
@@ -220,7 +272,10 @@ def _calls_require_first(func) -> bool:
 
 
 def test_m6_draft_entry_points_all_check_rights(site, monkeypatch):
-    missing = [n for n in ENTRY_POINTS if not _calls_require_first(getattr(aufbau_draft, n))]
+    entries = _entry_points()
+    assert {"op", "setting_op", "cancel", "discard", "commit"} <= set(entries), entries
+    assert set(READ_ONLY) <= {n for n in dir(aufbau_draft) if not n.startswith("_")}
+    missing = [n for n in entries if not _calls_require_first(getattr(aufbau_draft, n))]
     assert missing == []
     # поведенчески — второй вход (`banner_views`): новый баннер на странице объекта без права
     obj, code = _page(site, "product")
@@ -251,6 +306,10 @@ def _ofaq_draft(obj, kind):
         "host": os_.legacy_host(os_.ref(kind, obj), obj),
         "ofaq": {"items": [{"q": "Eigene?", "a": "Ja."}], "src": [None], "obj": obj.pk.hex},
         "ofaq_base": faq_content.fingerprint(object_faq.items(obj, kind)),
+        # строки черновика с блоком своих вопросов: без них `commit` не публикует (fail-closed)
+        "items": [
+            {"key": "faq_ref", "id": "pb-ofaq", "enabled": True, "data": {"source": "object"}}
+        ],
     }
 
 

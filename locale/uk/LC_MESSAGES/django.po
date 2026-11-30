@@ -41508,10 +41508,6 @@ msgstr[1] "Діє для %(n)s з %(m)s подій і турів."
 msgstr[2] "Діє для %(n)s з %(m)s подій і турів."
 msgstr[3] "Діє для %(n)s з %(m)s подій і турів."
 
-#, python-format
-msgid "Die Ansicht wurde auf Seiten mit eigener Struktur nicht übernommen: %(n)s."
-msgstr "Вигляд не застосовано до сторінок із власною структурою: %(n)s."
-
 msgid "Diese Kategorie-Seite darf nur ändern, wer auch Kategorien bearbeiten darf."
 msgstr "Цю сторінку категорії може змінювати лише той, хто може редагувати й категорії."
 

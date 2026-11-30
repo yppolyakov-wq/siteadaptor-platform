@@ -41521,10 +41521,6 @@ msgstr[1] "Действует для %(n)s из %(m)s мероприятий и 
 msgstr[2] "Действует для %(n)s из %(m)s мероприятий и туров."
 msgstr[3] "Действует для %(n)s из %(m)s мероприятий и туров."
 
-#, python-format
-msgid "Die Ansicht wurde auf Seiten mit eigener Struktur nicht übernommen: %(n)s."
-msgstr "Вид не применён к страницам со своей структурой: %(n)s."
-
 msgid "Diese Kategorie-Seite darf nur ändern, wer auch Kategorien bearbeiten darf."
 msgstr "Эту страницу категории может менять только тот, кто может редактировать и категории."
 

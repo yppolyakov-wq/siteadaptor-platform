@@ -11,6 +11,7 @@ from __future__ import annotations
 import copy
 import json
 import uuid
+from types import SimpleNamespace
 
 import pytest
 from django.contrib.messages.middleware import MessageMiddleware
@@ -117,6 +118,23 @@ class Owner:
 
 def _code(kind, obj):
     return os_.code_of(os_.ref(kind, obj), obj)
+
+
+def _promo_types(monkeypatch):
+    """Право на типы акций сверх подменённых прав: охват «Den ganzen Typ» со страницы
+    объекта пишет `promo_groups` только с ним (решение владельца 2026-11-30, проверка строгая
+    — `aufbau_draft.promo_types_allowed`); хромовый `scope_allowed` — для показа."""
+    from apps.core import list_panel, view_perms
+
+    prior = view_perms.allowed
+    monkeypatch.setattr(
+        view_perms,
+        "allowed",
+        lambda user, name, method: (
+            name == "promotions:promo-type-save" or prior(user, name, method)
+        ),
+    )
+    monkeypatch.setattr(list_panel, "scope_allowed", lambda request: True)
 
 
 def _shared(site, *rows, **extra):
@@ -317,10 +335,9 @@ NAMED = {
 
 @pytest.mark.parametrize("part", ["faq", "faq_title", "scope"])
 def test_m6_object_commit_writes_only_named_config_keys(site, monkeypatch, part):
-    from apps.core import list_panel
 
     user = full_rights(monkeypatch)
-    monkeypatch.setattr(list_panel, "scope_allowed", lambda request: True)
+    _promo_types(monkeypatch)
     _shared(
         site,
         text_block("pb-a", "Gemeinsam"),
@@ -574,12 +591,10 @@ def test_m6_reset_get_changes_nothing_post_needs_csrf(site, monkeypatch):
     request = RequestFactory().get("/dashboard/site/aufbau/", {"seite": code, "op": "reset"})
     SessionMiddleware(lambda r: None).process_request(request)
     MessageMiddleware(lambda r: None).process_request(request)
-    request.user = user
+    request.user = SimpleNamespace(is_authenticated=True)  # права — подменённый `allowed`
     request.tenant = site
-    try:
-        site_schema_view(request)
-    except Exception:  # noqa: BLE001 — показ экрана не предмет замка: важна запись
-        pass
+    connection.tenant = site
+    assert site_schema_view(request).status_code == 200, "GET только показывает экран"
     assert stored(obj) == own
     assert not (request.session.get(OWN) or {}).get(code)
     post = RequestFactory().post("/dashboard/site/aufbau/", {"seite": code, "op": "reset"})
@@ -697,7 +712,7 @@ def test_m6_category_adopt_reset_go_through_writer(site, monkeypatch):
 
 
 def _side_edit(o, site, code, obj, part, monkeypatch):
-    from apps.core import list_panel, window_banner
+    from apps.core import window_banner
     from apps.core.models import Banner
 
     if part == "faq":
@@ -719,7 +734,7 @@ def _side_edit(o, site, code, obj, part, monkeypatch):
         o._notes = o.op(code, "places", ref="pb-ban", post={"value": "del:category:obst"})
         assert banner.pk
     else:
-        monkeypatch.setattr(list_panel, "scope_allowed", lambda request: True)
+        _promo_types(monkeypatch)
         o._notes = o.op(code, "update", ref="pb-l", fields={"scope": "type"})
 
 
@@ -919,12 +934,18 @@ def test_m6_save_on_translation_language_keeps_german_base(site, monkeypatch):
     obj = product()
     code = _code("product", obj)
     o = Owner(site, user)
+    shared_before = copy.deepcopy(_raw_config(site)["page_blocks"]["product_detail"])
     with translation.override("en"):
-        _tr(o, code, "pb-a", "Gemeinsam", "Shared EN")
+        # ревью L-1: немецкое поле изменено в окне на языке перевода — оно немецкое и пишется
+        # в немецкую базу копии; перевод — только в `i18n.en`; общая страница не тронута
+        _tr(o, code, "pb-a", "Gemeinsam neu", "Shared EN")
         assert o.commit(code)[0]
     value = stored(obj)
-    assert _titles(value)[0] == "Gemeinsam"
+    assert _titles(value)[0] == "Gemeinsam neu"
     assert value["i18n"]["en"]["pb-a"]["data"]["title"] == "Shared EN"
+    assert "Shared EN" not in json.dumps(value["rows"]), "перевод не ушёл в немецкую базу"
+    assert _raw_config(site)["page_blocks"]["product_detail"] == shared_before
+    assert "i18n" not in _raw_config(site), "перевод копии — не в конфиг сайта"
 
 
 # 75 (И2: экран) ───────────────────────────────────────────────────────────────────────────
@@ -981,7 +1002,7 @@ def test_m6_scope_preview_of_copy_strips_block_axes(site, monkeypatch):
     from apps.core import detail_parts, list_panel, page_settings
 
     user = full_rights(monkeypatch)
-    monkeypatch.setattr(list_panel, "scope_allowed", lambda request: True)
+    _promo_types(monkeypatch)
     monkeypatch.setattr(page_settings, "_may_preview", lambda request: True)
     _shared(site, text_block("pb-a", "Gemeinsam"), _list_row())
     obj = product()
@@ -1073,7 +1094,11 @@ def test_m6_studio_save_reports_skipped_and_remaining_copies(site, monkeypatch):
     request = _req("post", "/dashboard/site/home/", site, {"hero_title": "Neu"})
     views.home_builder_view(request)
     texts = [str(m) for m in get_messages(request)]
-    assert "Die Ansicht wurde auf Seiten mit eigener Struktur nicht übernommen: 5." in texts
+    assert (
+        "Die Ansicht wurde auf 5 Seiten mit eigener Struktur nicht übernommen. "
+        "Bitte diese Seiten im Seitenaufbau anpassen."
+    ) in texts
+    assert "Gespeichert." not in texts
 
 
 def test_m6_promo_type_label_reads_own_group_copy(site, monkeypatch):

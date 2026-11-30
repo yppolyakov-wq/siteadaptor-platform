@@ -7,6 +7,7 @@
 
 from __future__ import annotations
 
+import copy
 import re
 import threading
 import time
@@ -607,3 +608,423 @@ def test_m6r_inherit_category_rows_empty(site, monkeypatch):
     assert os_.state_of(cat) == os_.STATE_INHERIT
     cfg = siteconfig.normalize(site.site_config)
     assert page_window._category_rows(cfg, host, cat) == []
+
+
+# ═══════════ ИП-B: тексты отказов, объявления, право типа, таймаут веба ═══════════════════
+
+A2 = "Diese Seite hat jetzt eine eigene Struktur. Mit „Speichern“ wird es wirksam."
+PROMO_TYPES = "promotions:promo-type-save"
+SCOPE_NOTE = (
+    "„Ansicht gilt für“ wurde nicht übernommen: Dafür fehlt das Recht, Aktionstypen zu bearbeiten."
+)
+
+
+def _post_view(site, owner, data):
+    """POST экрана «Seitenaufbau» в сессии `owner` → (ответ, сообщения)."""
+    from django.contrib.messages import get_messages
+
+    from apps.core.site_schema_views import site_schema_view
+
+    request = RequestFactory().post("/dashboard/site/aufbau/", data)
+    SessionMiddleware(lambda r: None).process_request(request)
+    if owner.session is not None:
+        request.session = owner.session
+    owner.session = request.session
+    MessageMiddleware(lambda r: None).process_request(request)
+    request.user = SimpleNamespace(is_authenticated=True)  # права — подменённый `allowed`
+    site.refresh_from_db()
+    request.tenant = site
+    connection.tenant = site
+    resp = site_schema_view(request)
+    return resp, [str(m) for m in get_messages(request)]
+
+
+# 1 (a11y M1): A2 и тогда, когда копию создала правка настройки ★ ──────────────────────────
+
+
+def test_m6_a2_notice_on_first_setting_edit(site, monkeypatch):
+    full_rights(monkeypatch)
+    _shared(site)
+    obj = product()
+    code = _code("product", obj)
+    o = Owner(site, None)
+    post = {"seite": code, "op": "setting", "setting": "product_related"}
+    _resp, said = _post_view(site, o, {**post, "value": "cols2"})
+    assert o.own(code)["copy"] is not None, "копия — правкой настройки"
+    assert said.count(A2) == 1, said
+    _resp, said = _post_view(site, o, {**post, "value": "cols3"})
+    assert o.own(code)["copy"]["settings"]["product_related"]["preset"] == "cols3"
+    assert A2 not in said, "копия уже была"
+    # отказанная настройка — не объявление: копия не создаётся
+    other = Owner(site, None)
+    code2 = _code("product", product())
+    _resp, said = _post_view(site, other, {**post, "seite": code2, "value": "kein-wert"})
+    assert other.own(code2) is None
+    assert A2 not in said and said, said
+
+
+# 2 (a11y M2): свои тексты у «page» и «too_big»; ссылки «Ungespeicherte Entwürfe» ─────────
+
+OWN_TEXTS = {
+    "page": "Diese Seite gibt es nicht mehr. Bitte die Seitenliste neu öffnen.",
+    "too_big": "Der Entwurf ist zu groß geworden. Bitte zuerst speichern oder Blöcke entfernen.",
+}
+
+
+@pytest.mark.parametrize("err", sorted(OWN_TEXTS))
+def test_m6_page_and_too_big_refusals_have_own_text(site, monkeypatch, err):
+    full_rights(monkeypatch)
+    _shared(site)
+    code = _code("product", product())
+
+    def refuse(*a, **k):
+        raise site_schema.SchemaError(err)
+
+    monkeypatch.setattr(aufbau_draft, "op", refuse)
+    resp, said = _post_view(site, Owner(site, None), {"seite": code, "op": "toggle", "ref": "pb-a"})
+    assert resp.status_code == 302
+    assert said == [OWN_TEXTS[err]]
+
+
+def test_m6_page_gone_names_the_page(site, monkeypatch):
+    """Объект удалили, пока страница открыта — «Seite gibt es nicht mehr», а не общий отказ."""
+    full_rights(monkeypatch)
+    _shared(site)
+    obj = product()
+    code = _code("product", obj)
+    type(obj)._base_manager.filter(pk=obj.pk).delete()
+    _resp, said = _post_view(
+        site, Owner(site, None), {"seite": code, "op": "toggle", "ref": "pb-a"}
+    )
+    assert said == [OWN_TEXTS["page"]]
+
+
+def _other_drafts(html: str) -> str:
+    match = re.search(r"<p[^>]*data-schema-other-drafts[^>]*>(.*?)</p>", html, re.S)
+    return match.group(1) if match else ""
+
+
+def test_m6_other_drafts_link_only_viewable_pages(site, monkeypatch):
+    from apps.core.tests.test_fb33_m6a2_support import WEBSITE, rights
+
+    user = full_rights(monkeypatch)
+    _shared(site)
+    obj = product()
+    code = _code("product", obj)
+    o = Owner(site, user)
+    o.op(code, "toggle", ref="pb-a")
+    assert o.own(code)
+    html = _screen_with_session(site, user, o, {"seite": "home"}).content.decode()
+    assert obj.pk.hex in _other_drafts(html), "с правом просмотра — ссылка есть"
+    rights(monkeypatch, WEBSITE)  # без права просмотра товаров
+    html = _screen_with_session(site, user, o, {"seite": "home"}).content.decode()
+    assert obj.pk.hex not in _other_drafts(html)
+    assert o.own(code), "черновик не снимается — только ссылка скрыта"
+
+
+# 3 (a11y M3): отказ «rights» называет право вида ──────────────────────────────────────────
+
+RIGHTS_TEXT = {
+    "category": "Diese Kategorie-Seite darf nur ändern, wer auch Kategorien bearbeiten darf.",
+    "promo_group": (
+        "Diese Seite einer Aktionsgruppe darf nur ändern, wer auch Aktionen bearbeiten darf."
+    ),
+}
+OBJECT_RIGHTS_TEXT = (
+    "Abschnitte dieser Seite darf nur ändern, wer auch das Angebot selbst bearbeiten darf."
+)
+
+
+@pytest.mark.parametrize("kind", tuple(os_.KINDS))
+def test_m6_rights_note_names_kind(site, monkeypatch, kind):
+    from apps.core.tests.test_fb33_m6a2_support import WEBSITE, rights
+    from apps.core.tests.test_fb33_m6c2_rights import _page as rights_page
+
+    _obj, code = rights_page(site, kind)
+    rights(monkeypatch, WEBSITE, os_.KINDS[kind].list_route)  # без права формы вида
+    _resp, said = _post_view(
+        site, Owner(site, None), {"seite": code, "op": "toggle", "ref": "pb-a"}
+    )
+    assert said == [RIGHTS_TEXT.get(kind, OBJECT_RIGHTS_TEXT)]
+
+
+# 4 (a11y M4, review L-8): Save Студии — число страниц ngettext, без «Gespeichert.» ─────────
+
+
+def _studio_save(site, monkeypatch, result):
+    from django.contrib.messages import get_messages
+
+    from apps.core import list_blocks, views
+    from apps.core.tests.test_fb33_m6c1_studio import _req
+
+    monkeypatch.setattr(list_blocks, "apply_type_scope_copies", lambda cfg: result)
+    connection.tenant = site
+    request = _req("post", "/dashboard/site/home/", site, {"hero_title": "Neu"})
+    resp = views.home_builder_view(request)
+    return resp, [str(m) for m in get_messages(request)]
+
+
+@pytest.mark.parametrize(
+    ("skipped", "remaining", "text"),
+    [
+        (
+            1,
+            [],
+            "Die Ansicht wurde auf 1 Seite mit eigener Struktur nicht übernommen. "
+            "Bitte diese Seite im Seitenaufbau anpassen.",
+        ),
+        (
+            2,
+            ["r1", "r2", "r3"],
+            "Die Ansicht wurde auf 5 Seiten mit eigener Struktur nicht übernommen. "
+            "Bitte diese Seiten im Seitenaufbau anpassen.",
+        ),
+    ],
+)
+def test_m6_studio_save_left_pages_plural_and_no_saved(site, monkeypatch, skipped, remaining, text):
+    from apps.core import list_blocks
+
+    _resp, said = _studio_save(site, monkeypatch, list_blocks.ScopeCopies(0, skipped, remaining))
+    assert text in said
+    assert "Gespeichert." not in said, "«Gespeichert.» при пропуске — неправда"
+
+
+def test_m6_studio_save_refused_copies_no_saved(site, monkeypatch):
+    from apps.core import list_blocks
+
+    _resp, said = _studio_save(site, monkeypatch, list_blocks.ScopeCopies(0, 0, ["r"], "rows"))
+    assert "Diese Einstellung kann hier nicht gespeichert werden." in said
+    assert "Gespeichert." not in said
+
+
+def test_m6_studio_save_clean_says_saved(site, monkeypatch):
+    from apps.core import list_blocks
+
+    _resp, said = _studio_save(site, monkeypatch, list_blocks.ScopeCopies(2, 0, []))
+    assert "Gespeichert." in said
+    _resp, said = _studio_save(site, monkeypatch, None)
+    assert "Gespeichert." in said
+
+
+# 5 (решение владельца 2026-11-30): общие ключи со страницы объекта — только с правом типа ──
+
+
+def _scope_page(site, monkeypatch, *, promo: bool):
+    """Товар с общей страницей (текст + «Liste» акций типа); сотрудник с `website.edit` и
+    правом на товар, право на типы акций — по `promo`."""
+    from apps.core.tests.test_fb33_m6a2_support import WEBSITE, rights
+
+    routes = {WEBSITE, os_.KINDS["product"].edit_route, os_.KINDS["product"].list_route}
+    user = rights(monkeypatch, *routes, *((PROMO_TYPES,) if promo else ()))
+    _shared(
+        site,
+        text_block("pb-a", "Gemeinsam"),
+        _list_row(),
+        promo_groups={"Sommer": {"layout": "grid"}},
+    )
+    obj = product()
+    return user, obj, _code("product", obj)
+
+
+def test_m6_scope_on_object_page_needs_promo_types_right(site, monkeypatch):
+    user, obj, code = _scope_page(site, monkeypatch, promo=False)
+    before = copy.deepcopy(_raw_config(site).get("promo_groups"))
+    o = Owner(site, user)
+    o.op(code, "toggle", ref="pb-a")  # копия товара
+    notes = o.op(code, "update", ref="pb-l", fields={"scope": "type"})
+    assert SCOPE_NOTE in notes, "отказ охвата — заметкой"
+    assert not (o.own(code) or {}).get("scope")
+    ok, _said = o.commit(code)
+    assert ok
+    assert _raw_config(site).get("promo_groups") == before, "ключ сайта не тронут"
+    assert os_.state_of(type(obj)._base_manager.get(pk=obj.pk)) == os_.STATE_OWN, "копия записана"
+
+
+def test_m6_scope_right_revoked_before_save_keeps_promo_groups(site, monkeypatch):
+    """Охват выбран с правом; к «Speichern» права нет — `promo_groups` не меняется, заметка,
+    копия товара записана. `list_panel.scope_allowed` (хром, fail-open) не решает."""
+    from apps.core import list_panel
+    from apps.core.tests.test_fb33_m6a2_support import WEBSITE, rights
+
+    user, obj, code = _scope_page(site, monkeypatch, promo=True)
+    before = copy.deepcopy(_raw_config(site).get("promo_groups"))
+    o = Owner(site, user)
+    o.op(code, "toggle", ref="pb-a")
+    o.op(code, "update", ref="pb-l", fields={"scope": "type"})
+    assert (o.own(code) or {}).get("scope")
+    monkeypatch.setattr(list_panel, "scope_allowed", lambda request: True)
+    rights(monkeypatch, WEBSITE, os_.KINDS["product"].edit_route, os_.KINDS["product"].list_route)
+    ok, said = o.commit(code)
+    assert ok and SCOPE_NOTE in said
+    assert _raw_config(site).get("promo_groups") == before
+    assert os_.state_of(type(obj)._base_manager.get(pk=obj.pk)) == os_.STATE_OWN
+
+
+def test_m6_scope_on_object_page_with_promo_types_right(site, monkeypatch):
+    user, obj, code = _scope_page(site, monkeypatch, promo=True)
+    before = copy.deepcopy(_raw_config(site).get("promo_groups"))
+    o = Owner(site, user)
+    o.op(code, "toggle", ref="pb-a")
+    notes = o.op(code, "update", ref="pb-l", fields={"scope": "type"})
+    assert SCOPE_NOTE not in notes
+    ok, said = o.commit(code)
+    assert ok and SCOPE_NOTE not in said
+    assert _raw_config(site).get("promo_groups") != before, "вид отдан типу"
+
+
+def test_m6_scope_without_user_refused(site, monkeypatch):
+    """Строго: без пользователя права на типы нет (хромовый `scope_allowed` пропустил бы)."""
+    from apps.core import list_panel
+
+    full_rights(monkeypatch)
+    request = SimpleNamespace(user=None)
+    assert aufbau_draft.promo_types_allowed(request) is False
+    assert list_panel.scope_allowed(request) is True, "хром fail-open — поэтому строгая проверка"
+
+
+# 6: таймаут блокировки у веб-вызывающих `patch_system` ────────────────────────────────────
+
+
+def _busy(timeout=True):
+    from apps.core import config_migration
+
+    class Busy(Exception):
+        sqlstate = config_migration.LOCK_NOT_AVAILABLE if timeout else "40001"
+
+    def raiser(*a, **k):
+        try:
+            raise Busy()
+        except Busy as cause:
+            raise OperationalError("lock timeout" if timeout else "other") from cause
+
+    return raiser
+
+
+def test_m6r_studio_save_lock_timeout_no_500(site, monkeypatch):
+    from django.contrib.messages import get_messages
+
+    from apps.core import list_blocks, views
+    from apps.core.tests.test_fb33_m6c1_studio import _req
+
+    set_config(site, hero_title="Alt")
+    monkeypatch.setattr(list_blocks, "apply_type_scope_copies", _busy())
+    connection.tenant = site
+    request = _req("post", "/dashboard/site/home/", site, {"hero_title": "Neu"})
+    resp = views.home_builder_view(request)
+    said = [str(m) for m in get_messages(request)]
+    assert resp.status_code == 302
+    assert "Bitte einen Moment warten und erneut versuchen." in said
+    assert "Gespeichert." not in said
+    assert _raw_config(site).get("hero_title") == "Alt", "ничего не записано"
+
+
+def test_m6r_studio_save_other_operational_error_raises(site, monkeypatch):
+    from apps.core import list_blocks, views
+    from apps.core.tests.test_fb33_m6c1_studio import _req
+
+    monkeypatch.setattr(list_blocks, "apply_type_scope_copies", _busy(timeout=False))
+    connection.tenant = site
+    request = _req("post", "/dashboard/site/home/", site, {"hero_title": "Neu"})
+    with pytest.raises(OperationalError):
+        views.home_builder_view(request)
+
+
+def _banner_delete(site, banner):
+    from django.contrib.messages import get_messages
+
+    from apps.core import banner_views
+
+    request = RequestFactory().post(f"/dashboard/site/banner/{banner.pk}/loeschen/")
+    SessionMiddleware(lambda r: None).process_request(request)
+    MessageMiddleware(lambda r: None).process_request(request)
+    request.user = SimpleNamespace(is_authenticated=True)
+    request.tenant = site
+    connection.tenant = site
+    resp = banner_views._write_delete.__wrapped__(request, banner)  # право — не предмет замка
+    return resp, [str(m) for m in get_messages(request)]
+
+
+def test_m6r_banner_delete_lock_timeout_no_500(site, monkeypatch):
+    from apps.core import banners
+    from apps.core.models import Banner
+
+    banner = Banner.objects.create(title="B")
+    monkeypatch.setattr(banners, "_drop_picks_in_structures", _busy())
+    resp, said = _banner_delete(site, banner)
+    assert resp.status_code == 302
+    assert said == ["Bitte einen Moment warten und erneut versuchen."]
+    assert Banner.objects.filter(pk=banner.pk).exists(), "ничего не удалено"
+
+
+def test_m6r_banner_delete_other_operational_error_raises(site, monkeypatch):
+    from apps.core import banners
+    from apps.core.models import Banner
+
+    banner = Banner.objects.create(title="B")
+    monkeypatch.setattr(banners, "_drop_picks_in_structures", _busy(timeout=False))
+    with pytest.raises(OperationalError):
+        _banner_delete(site, banner)
+
+
+@pytest.mark.django_db(transaction=True)
+def test_m6r_banner_delete_real_lock_timeout(monkeypatch):
+    """Настоящая блокировка: копию товара с баннером держит другая транзакция — удаление
+    баннера ждёт не дольше потолка веб-записи и честно отказывает (без 500)."""
+    from apps.core.models import Banner
+
+    before = getattr(connection, "tenant", None)
+    site = make_tenant("online_shop")
+    Tenant.objects.filter(pk=site.pk).update(disabled_modules=[])
+    try:
+        banner = Banner.objects.create(title="B")
+        obj = product()
+        row = {"key": "banner", "id": "pb-ban", "enabled": True, "data": {"pick": [str(banner.pk)]}}
+        type(obj)._base_manager.filter(pk=obj.pk).update(structure={"v": 1, "rows": [row]})
+        held, release = threading.Event(), threading.Event()
+
+        def hold():
+            try:
+                with transaction.atomic():
+                    type(obj).objects.select_for_update().filter(pk=obj.pk).first()
+                    held.set()
+                    release.wait(30)
+            finally:
+                connections.close_all()
+
+        holder = threading.Thread(target=hold)
+        holder.start()
+        assert held.wait(10)
+        started = time.monotonic()
+        try:
+            resp, said = _banner_delete(site, banner)
+        finally:
+            elapsed = time.monotonic() - started
+            release.set()
+            holder.join(10)
+        limit = float(os_.WEB_LOCK_TIMEOUT.rstrip("s"))
+        assert elapsed <= limit + 1
+        assert resp.status_code == 302
+        assert "Bitte einen Moment warten und erneut versuchen." in said
+        assert Banner.objects.filter(pk=banner.pk).exists()
+    finally:
+        connection.tenant = before
+
+
+# 7: `object_faq.commit` — черновик без строк при убранном блоке не публикует ────────────────
+
+
+def test_m6_object_faq_draft_without_items_does_not_publish(site, monkeypatch):
+    from apps.core import faq_content, object_faq
+
+    user = full_rights(monkeypatch)
+    _shared(site)  # общая страница без блока своих вопросов
+    obj = product()
+    draft = {
+        "host": os_.legacy_host(os_.ref("product", obj), obj),
+        "ofaq": {"items": [{"q": "Eigene?", "a": "Ja."}], "src": [None], "obj": obj.pk.hex},
+        "ofaq_base": faq_content.fingerprint(object_faq.items(obj, "product")),
+    }
+    notes: list = []
+    assert object_faq.commit(obj, "product", draft, user, notes, False) == []
+    assert object_faq.items(obj, "product") == []
+    assert notes == [object_faq.dropped_note()]

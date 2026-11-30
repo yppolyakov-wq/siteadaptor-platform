@@ -5,9 +5,12 @@
 прислать нельзя). Права — `view_perms`: чтение `website.view`, запись `website.edit`.
 """
 
+import logging
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
+from django.db import OperationalError
 from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -16,6 +19,8 @@ from django.utils.translation import gettext as _
 from apps.core import banners
 from apps.core.models import Banner
 from apps.core.view_perms import perm_required
+
+logger = logging.getLogger(__name__)
 
 #: поле формы → поле баннера (белый список; всё прочее из POST игнорируется)
 _FORM_FIELDS = {
@@ -271,6 +276,17 @@ def banner_delete(request, pk):
 
 @perm_required("website.edit")
 def _write_delete(request, banner):
-    banners.delete(request.tenant, banner)
+    try:
+        banners.delete(request.tenant, banner)
+    except OperationalError as exc:
+        # ревью M6c2b (веб-вызывающие patch_system): копию своей структуры с этим баннером
+        # держит другая запись дольше потолка веб-записи — ничего не удалено, повторить позже
+        from apps.core import config_migration
+
+        if not config_migration.is_lock_timeout(exc):
+            raise
+        logger.warning("banner delete: %s refused — row busy", banner.pk)
+        messages.error(request, _("Bitte einen Moment warten und erneut versuchen."))
+        return redirect("site-banners")
     messages.success(request, _("Banner gelöscht."))
     return redirect("site-banners")

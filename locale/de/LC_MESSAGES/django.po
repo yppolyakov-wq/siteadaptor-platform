@@ -41213,10 +41213,6 @@ msgid_plural "Gilt für %(n)s von %(m)s Veranstaltungen und Touren."
 msgstr[0] "Gilt für %(n)s von %(m)s Veranstaltungen und Touren."
 msgstr[1] "Gilt für %(n)s von %(m)s Veranstaltungen und Touren."
 
-#, python-format
-msgid "Die Ansicht wurde auf Seiten mit eigener Struktur nicht übernommen: %(n)s."
-msgstr "Die Ansicht wurde auf Seiten mit eigener Struktur nicht übernommen: %(n)s."
-
 msgid "Diese Kategorie-Seite darf nur ändern, wer auch Kategorien bearbeiten darf."
 msgstr "Diese Kategorie-Seite darf nur ändern, wer auch Kategorien bearbeiten darf."
 

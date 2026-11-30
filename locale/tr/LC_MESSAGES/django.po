@@ -41273,10 +41273,6 @@ msgid_plural "Gilt für %(n)s von %(m)s Veranstaltungen und Touren."
 msgstr[0] "%(m)s etkinlik ve tur içinden %(n)s tanesi için geçerli."
 msgstr[1] "%(m)s etkinlik ve tur içinden %(n)s tanesi için geçerli."
 
-#, python-format
-msgid "Die Ansicht wurde auf Seiten mit eigener Struktur nicht übernommen: %(n)s."
-msgstr "Görünüm kendi yapısı olan sayfalara uygulanmadı: %(n)s."
-
 msgid "Diese Kategorie-Seite darf nur ändern, wer auch Kategorien bearbeiten darf."
 msgstr "Bu kategori sayfasını yalnızca kategorileri de düzenleyebilen kişi değiştirebilir."
 

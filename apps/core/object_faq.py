@@ -893,9 +893,11 @@ def commit(locked, kind: str, draft: dict | None, user, notes: list | None, forc
         raise site_schema.SchemaError("rights")
     if not _allowed(user, kind):
         raise site_schema.SchemaError("ofaq_rights")
-    if "items" in draft and not any(is_row(draft, it) for it in draft.get("items") or ()):
-        # блок своих вопросов из черновика убрали — правку «в тени» не публикуем (черновик без
-        # строк — только часть «свои вопросы», строки страницы он не менял)
+    rows = draft.get("items")
+    if not isinstance(rows, list) or not any(is_row(draft, it) for it in rows):
+        # блок своих вопросов из черновика убрали — правку «в тени» не публикуем. Черновик без
+        # строк (`items`) не доказывает, что блок на странице есть, — тоже не публикуем
+        # (ревью M6c2b sec L-6: fail-closed; все писатели черновика несут `items`)
         if notes is not None:
             notes.append(dropped_note())
         return []

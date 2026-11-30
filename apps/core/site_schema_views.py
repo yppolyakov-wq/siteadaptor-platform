@@ -265,6 +265,34 @@ def _title_hint(layout: dict, blocks: list[dict], at, host: str) -> dict | None:
     return None
 
 
+def _may_open(request, code: str) -> bool:
+    """Ссылка на страницу ведёт туда, куда пользователь может войти: страница своей структуры
+    — с правом просмотра вида (`object_structure.may_view`, тот же гейт, что у GET экрана;
+    ревью a11y M2). Черновик при этом не снимается."""
+    from apps.core import aufbau_draft, object_structure
+
+    if not aufbau_draft.is_own_code(code):
+        return True
+    return object_structure.may_view(request.user, code.split("@", 1)[0])
+
+
+def _rights_note(code: str) -> str:
+    """Отказ `rights` называет право вида страницы (ревью a11y M3): категория и группа акций
+    — свои тексты, объекты — прежний."""
+    from apps.core import aufbau_draft
+
+    kind = code.split("@", 1)[0] if aufbau_draft.is_own_code(code) else ""
+    if kind == "category":
+        return _("Diese Kategorie-Seite darf nur ändern, wer auch Kategorien bearbeiten darf.")
+    if kind == "promo_group":
+        return _(
+            "Diese Seite einer Aktionsgruppe darf nur ändern, wer auch Aktionen bearbeiten darf."
+        )
+    return _(
+        "Abschnitte dieser Seite darf nur ändern, wer auch das Angebot selbst bearbeiten darf."
+    )
+
+
 @login_required
 def site_schema_view(request):
     from apps.core import aufbau_draft
@@ -351,7 +379,10 @@ def site_schema_view(request):
                     apply_all=request.POST.get("apply_all") == "1",
                     ref=ref,  # FB-33 M3-1b: снимок окна ★/строки-носителя
                     token=token,
+                    notes=notes,  # ревью a11y M1: A2 первой копии правкой настройки
                 )
+                for note in notes:
+                    messages.warning(request, note)
                 if skipped:
                     from apps.core import studio_pages
 
@@ -444,11 +475,17 @@ def site_schema_view(request):
                     ),
                 )
             elif exc.args and exc.args[0] == "rights":
+                messages.error(request, _rights_note(code))
+            elif exc.args and exc.args[0] == "page":
+                # ревью a11y M2: объект или группу удалили, пока страница была открыта
+                messages.error(
+                    request, _("Diese Seite gibt es nicht mehr. Bitte die Seitenliste neu öffnen.")
+                )
+            elif exc.args and exc.args[0] == "too_big":
                 messages.error(
                     request,
                     _(
-                        "Abschnitte dieser Seite darf nur ändern, wer auch das Angebot "
-                        "selbst bearbeiten darf."
+                        "Der Entwurf ist zu groß geworden. Bitte zuerst speichern oder Blöcke entfernen."
                     ),
                 )
             elif exc.args and exc.args[0] in ("ofaq_rights", "ofaq_conflict"):
@@ -856,7 +893,7 @@ def site_schema_view(request):
     other_drafts = [
         {"code": c, "label": labels[c]}
         for c in aufbau_draft.dirty_codes(request)
-        if c != code and c in labels
+        if c != code and c in labels and _may_open(request, c)
     ]
     layout = site_schema.schema_layout(blocks)
     # FB-33 M5c-2: номера строк — только показ (окно и действия — по ref)
