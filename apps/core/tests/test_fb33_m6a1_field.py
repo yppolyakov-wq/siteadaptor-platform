@@ -332,6 +332,15 @@ def test_m6_full_save_signals_same_as_before():
 # переписавший модуль на структуру, снимает флаг и строку здесь; новый файл с флагом — красный.
 LEGACY_MODULES = frozenset(
     {
+        # M6b1b (решение владельца 2026-11-30): характеризация своих кодов категории (FB-31.7,
+        # `LEGACY_CODES`) — осознанное исключение из «только сокращается»; снимают B4 / стопка 20
+        "apps/catalog/tests/test_dl20_category_layouts.py",
+        "apps/catalog/tests/test_dl16_category.py",
+        "apps/core/tests/test_lay5_grid_ownership.py",
+        "apps/catalog/tests/test_composition_parity.py",
+        "apps/tenants/tests/test_category_landing.py",
+        "apps/orders/tests/test_menu_storefront.py",
+        "apps/promotions/tests/test_sf5_more_links.py",
         "apps/booking/tests/test_fb29_structure_tab.py",
         "apps/catalog/tests/test_category_page_2026_08_26.py",
         "apps/catalog/tests/test_fb29_structure_tab.py",

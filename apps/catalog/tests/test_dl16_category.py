@@ -17,6 +17,8 @@ from apps.tenants.tests.factories import TenantFactory
 
 # FB-31.7 B3b: модуль проверяет отрисовку по старым кодам шаблонов (до B4) — см. conftest
 LEGACY_CODES = True
+# FB-33 M6b1b (решение владельца 2026-11-30): свой код категории читается только у «не тронутой»
+M6_LEGACY_OBJECTS = True  # FB-33 M6 §4.1: объекты тестов — «не тронуто» (шов, стопка 20)
 
 pytestmark = pytest.mark.django_db
 
