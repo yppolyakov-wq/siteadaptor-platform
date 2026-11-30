@@ -296,6 +296,19 @@ def test_flow_report_is_short_and_says_when_nothing_is_found(tmp_path):
     m = _mod()
     root = _tree(tmp_path, FLOW)
     text = m.flow_report(root, "structure")
-    assert "Пишут (4)" in text and "Читают (1)" in text and "apps/catalog/views.py:2" in text
+    assert "Пишут (4)" in text and "Читают (2)" in text and "apps/catalog/views.py:2" in text
     assert "тесты: 1" in text
     assert "не найдено" in m.flow_report(root, "no_such_name")
+
+
+def test_flow_sees_getattr_and_setattr_by_name(tmp_path):
+    # в проекте поле часто читают как `getattr(obj, "page_override", None)` — без этого читатель один
+    files = {
+        "apps/core/detail.py": (
+            "def read(obj):\n    return getattr(obj, 'page_override', None)\n"
+            "def put(obj, v):\n    setattr(obj, 'page_override', v)\n"
+        )
+    }
+    flow = _mod().data_flow(_tree(tmp_path, files), "page_override")
+    assert [(r["line"], r["func"]) for r in flow["reads"]] == [(2, "read")]
+    assert [(r["line"], r["func"]) for r in flow["writes"]] == [(4, "put")]
