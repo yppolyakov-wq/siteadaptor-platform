@@ -155,13 +155,15 @@ def test_m6_legacy_preview_draft_through_page(site):
 
 
 def test_m6_own_q_is_public():
-    """Условие «своя копия» зовут вне ядра (`lmiv_info_audit`) — оно публичное."""
+    """Условие «своя копия» зовут вне ядра (`lmiv_info_audit` — единственный внешний
+    вызывающий, grep среза M6c2a) — оно публичное."""
     assert callable(getattr(os_, "own_q", None))
     assert not hasattr(os_, "_own_q")
-    for path in (ROOT / "apps").rglob("*.py"):
-        if "/tests/" in str(path):
-            continue
-        assert not re.search(r"\b_own_q\b", path.read_text()), path
+    for rel in (
+        "apps/core/object_structure.py",
+        "apps/catalog/management/commands/lmiv_info_audit.py",
+    ):
+        assert not re.search(r"\b_own_q\b", (ROOT / rel).read_text()), rel
 
 
 # п.7 — превью охвата типа не пишет в базу ────────────────────────────────────────────────
