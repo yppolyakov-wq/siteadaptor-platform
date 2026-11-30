@@ -10,6 +10,7 @@ from __future__ import annotations
 import ast
 import re
 import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -36,6 +37,8 @@ ROOT = Path(__file__).resolve().parents[3]
 
 SEARCH_ROW = {"key": "site_search", "id": "s1", "data": {}}
 HERO_ROW = {"key": "text", "id": "h1", "data": {"title": "x", "hero_widget": "stays"}}
+#: чужая грязь (не служебный ключ обходчика): нормализация срезает поле — проверка отказывает
+BAD_ROW = {"key": "text", "id": "b1", "data": {"title": "x", "bogus": 1}}
 
 
 @pytest.fixture
@@ -116,10 +119,10 @@ def test_m6_patch_counts_soft_deleted_as_gone(site):
 
 @pytest.mark.django_db
 def test_m6_patch_one_refused_copy_skips_only_it(site, caplog):
-    """Результат одной копии не проходит проверку (другая старая строка осталась) — эта копия
-    `skipped`, остальные записаны; вызов целиком не откатывается."""
+    """Результат одной копии не проходит проверку (осталась чужая грязь — не служебный ключ
+    обходчика) — эта копия `skipped`, остальные записаны; вызов целиком не откатывается."""
     sick, well = category(slug="krank"), category(slug="gesund")
-    r_sick = _own(site, "category", sick, [text_block("c-k", "K")], SEARCH_ROW, HERO_ROW)
+    r_sick = _own(site, "category", sick, [text_block("c-k", "K")], SEARCH_ROW, BAD_ROW)
     r_well = _own(site, "category", well, [text_block("c-g", "G")], SEARCH_ROW)
     before = stored(sick)
     got = os_.patch_system([r_sick, r_well], _drop_search, caller="site_search")
@@ -223,7 +226,7 @@ def test_m6_patch_deploy_callers_batched(site, monkeypatch):
     with CaptureQueriesContext(connection) as ctx:
         got = os_.patch_system(refs, _drop_search, caller="site_search")
     assert (got.done, got.skipped, got.remaining) == (5, 0, [])
-    assert len(locks) >= 3
+    assert len(locks) == 3
     sqls = [q["sql"] for q in ctx.captured_queries]
     obj_locks = [s for s in sqls if "FOR NO KEY UPDATE" in s]
     assert obj_locks and all("SKIP LOCKED" in s for s in obj_locks)
@@ -265,8 +268,9 @@ def test_m6_deploy_command_busy_copies_fail(site, monkeypatch, command):
 # п.9 — два потока писателя ───────────────────────────────────────────────────────────────
 
 
-def _run_pair(first, second, *, tenant):
-    """`first` держит блокировки до старта `second`; итоги — по порядку потоков."""
+def _run_pair(first, second, *, tenant, probe=None):
+    """`first` держит блокировки до старта `second`; итоги — по порядку потоков. `probe` —
+    проверка, пока `second` ждёт (до отпускания `first`)."""
     results: dict = {}
     hold = threading.Event()
     release = threading.Event()
@@ -296,6 +300,8 @@ def _run_pair(first, second, *, tenant):
         t2.start()
         t2.join(0.5)  # второй ждёт блокировку `Tenant`
         assert t2.is_alive(), "второй поток не ждал блокировки"
+        if probe is not None:
+            probe()
         release.set()
         t1.join(10)
         t2.join(10)
@@ -375,3 +381,398 @@ def test_m6_patch_deploy_skips_busy_rows(tx_site):
     assert got.done == 1 and got.remaining == [r_busy]
     assert [x for x in stored(busy)["rows"] if x.get("key") == "site_search"]
     assert not [x for x in stored(free)["rows"] if x.get("key") == "site_search"]
+
+
+# правки ревью M6c2a ──────────────────────────────────────────────────────────────────────
+
+_XF = pytest.mark.xfail(strict=True, reason="FB-33 M6c2a: правки ревью — поведения ещё нет")
+
+
+def _search_left(obj) -> bool:
+    return bool([x for x in stored(obj)["rows"] if x.get("key") == "site_search"])
+
+
+# №1 — Tenant у деплой-вызывающих под `lock_timeout`, занятый сайт — вся пачка в `remaining`
+
+
+@_XF
+@pytest.mark.django_db(transaction=True)
+def test_m6_patch_deploy_busy_tenant_is_remaining(tx_site, monkeypatch):
+    """Команда деплоя не висит на сайте, строку `Tenant` которого держит соседняя транзакция:
+    блокировка — с `lock_timeout` (как перенос), по таймауту пачка целиком в `remaining`, не
+    исключение."""
+    from apps.core import config_migration as cm
+    from apps.tenants.models import Tenant
+
+    tenant = tx_site
+    monkeypatch.setattr(cm, "LOCK_TIMEOUT", "200ms")
+    cat = category(slug="t-busy")
+    r = _own(tenant, "category", cat, [text_block("c-t", "T")], SEARCH_ROW)
+    held, done = threading.Event(), threading.Event()
+
+    def hold():
+        from django.db import transaction
+
+        try:
+            with transaction.atomic():
+                Tenant.objects.select_for_update().filter(pk=tenant.pk).first()
+                held.set()
+                done.wait(3)
+        finally:
+            connection.close()
+
+    t = threading.Thread(target=hold)
+    t.start()
+    try:
+        assert held.wait(5)
+        started = time.monotonic()
+        got = os_.patch_system([r], _drop_search, caller="site_search")
+        elapsed = time.monotonic() - started
+    finally:
+        done.set()
+        t.join(10)
+    assert (got.done, got.skipped, got.remaining) == (0, 0, [r])
+    assert elapsed < 2, "команда ждала блокировку Tenant без lock_timeout"
+    assert _search_left(cat)
+
+
+# №2 — исключение `transform` — `skipped` на копию ────────────────────────────────────────
+
+
+@_XF
+@pytest.mark.django_db
+def test_m6_patch_transform_error_skips_one_copy(site):
+    """`transform` упал на одной копии (данные) — она `skipped`, остальные записаны."""
+    sick, well = category(slug="t-krank"), category(slug="t-gesund")
+    r_sick = _own(site, "category", sick, [text_block("c-k", "K")], SEARCH_ROW)
+    r_well = _own(site, "category", well, [text_block("c-g", "G")], SEARCH_ROW)
+
+    def transform(copy):
+        if any(x.get("id") == "c-k" for x in copy["rows"]):
+            raise ValueError("kaputt")
+        return _drop_search(copy)
+
+    got = os_.patch_system([r_sick, r_well], transform, caller="site_search")
+    assert (got.done, got.skipped) == (1, 1)
+    assert _search_left(sick) and not _search_left(well)
+
+
+# №3 — журнал пропуска с адресом и кодом; ошибка кода — со стеком; блокировка — не `gone`
+
+
+@_XF
+@pytest.mark.django_db
+def test_m6_patch_skip_log_names_key_and_code(site, caplog):
+    """Пропуск копии — `warning` с вызывающим, видом, ключом и кодом отказа (без содержимого
+    копии); итог несёт ключи пропущенных; команда печатает `вид:ключ`."""
+    import io
+
+    sick = category(slug="log-krank")
+    r_sick = _own(site, "category", sick, [text_block("c-k", "K")], SEARCH_ROW, BAD_ROW)
+    got = os_.patch_system([r_sick], _drop_search, caller="site_search")
+    assert got.skipped == 1
+    assert list(got.skipped_refs) == [r_sick]
+    hits = [
+        rec.getMessage()
+        for rec in caplog.records
+        if rec.levelname == "WARNING" and str(sick.pk) in rec.getMessage()
+    ]
+    assert hits, caplog.messages
+    assert "site_search" in hits[0] and "category" in hits[0] and "rows" in hits[0]
+    assert "bogus" not in hits[0], "содержимое копии в журнал не идёт"
+    out = io.StringIO()
+    with pytest.raises(CommandError, match="битых копий"):
+        call_command("drop_stray_site_search", schema=site.schema_name, stdout=out)
+    assert f"category:{sick.pk}" in out.getvalue()
+
+
+@_XF
+@pytest.mark.django_db
+def test_m6_patch_programming_error_logged_with_stack(site, caplog):
+    """Ошибка кода на копии (`TypeError` в `transform`) — `skipped`, но в журнал со стеком
+    (`logger.exception`), а не тихим «битая копия»; деплой не падает."""
+    sick, well = category(slug="bug-a"), category(slug="bug-b")
+    r_sick = _own(site, "category", sick, [text_block("c-k", "K")], SEARCH_ROW)
+    r_well = _own(site, "category", well, [text_block("c-g", "G")], SEARCH_ROW)
+
+    def transform(copy):
+        if any(x.get("id") == "c-k" for x in copy["rows"]):
+            raise TypeError("ошибка кода")
+        return _drop_search(copy)
+
+    got = os_.patch_system([r_sick, r_well], transform, caller="site_search")
+    assert (got.done, got.skipped) == (1, 1)
+    errors = [rec for rec in caplog.records if rec.levelname == "ERROR"]
+    assert errors and errors[0].exc_info, caplog.messages
+    assert str(sick.pk) in errors[0].getMessage()
+
+
+@_XF
+@pytest.mark.django_db
+def test_m6_patch_lock_error_not_gone(site, monkeypatch):
+    """Ошибка блокировки строки объекта — не «исчез»: вызов падает (не `gone` молча);
+    `SchemaError("gone")` (битый ключ) — по-прежнему `gone`."""
+    cat = category(slug="lock-err")
+    r = _own(site, "category", cat, [text_block("c-l", "L")], SEARCH_ROW)
+    bad = os_.Ref("category", "kein-uuid")
+    got = os_.patch_system([bad], _drop_search, caller="site_search")
+    assert got.gone == 1
+
+    def boom(*a, **kw):
+        raise TypeError("lock")
+
+    monkeypatch.setattr(os_, "_lock_object", boom)
+    with pytest.raises(TypeError):
+        os_.patch_system([r], _drop_search, caller="site_search")
+
+
+# №4 — обходчики — только по живым ────────────────────────────────────────────────────────
+
+
+@_XF
+@pytest.mark.django_db
+def test_m6_walk_live_only(site):
+    """`walk(live=True)` не отдаёт мягко удалённые копии; предпроверка `scope` Студии — тоже."""
+    from apps.core import list_blocks
+
+    dead, live = category(slug="w-tot"), category(slug="w-lebt")
+    scope_row = {
+        "key": "list",
+        "id": "l1",
+        "data": {"source": "promotions", "type": "T", "cols": 3, "scope": "type"},
+    }
+    r_dead = _own(site, "category", dead, [text_block("c-t", "T")], scope_row)
+    r_live = _own(site, "category", live, [text_block("c-l", "L")])
+    type(dead)._base_manager.filter(pk=dead.pk).update(deleted_at=timezone.now())
+    found = {r for r, _v in os_.walk(("category",), live=True)}
+    assert r_live in found and r_dead not in found
+    assert list_blocks._scope_copy_kinds() == ()
+
+
+@_XF
+@pytest.mark.django_db
+def test_m6_residue_ignores_soft_deleted_copies(site):
+    """Мягко удалённая копия со старым ключом — не остаток: `--residue` зелёный, команды её
+    не находят."""
+    from apps.core.management.commands import detach_quick_links, drop_stray_site_search
+
+    dead = category(slug="r-tot")
+    _own(site, "category", dead, [text_block("c-t", "T")], SEARCH_ROW, HERO_ROW)
+    type(dead)._base_manager.filter(pk=dead.pk).update(deleted_at=timezone.now())
+    assert detach_quick_links.patch_copies(site, dry_run=True) == (0, None)
+    assert drop_stray_site_search.patch_copies(site, dry_run=True) == (0, None)
+    call_command("detach_quick_links", "--residue", schema=site.schema_name)
+
+
+# №5 — грязь двух обходчиков в одной копии сходится ───────────────────────────────────────
+
+
+@_XF
+@pytest.mark.django_db
+def test_m6_two_walkers_one_copy_converges(site):
+    """Копия с «Suche» и `hero_widget`: один проход любого обходчика снимает служебные ключи
+    обоих (пишется то, что оставляет нормализация читателя), второй проход — 0."""
+    from apps.core.management.commands import detach_quick_links, drop_stray_site_search
+
+    both = category(slug="beide")
+    _own(site, "category", both, [text_block("c-b", "B")], SEARCH_ROW, HERO_ROW)
+    found, got = drop_stray_site_search.patch_copies(site)
+    assert found == 1 and (got.done, got.skipped) == (1, 0)
+    rows = stored(both)["rows"]
+    assert not [x for x in rows if x.get("key") == "site_search"]
+    assert not [x for x in rows if "hero_widget" in (x.get("data") or {})]
+    assert [x["id"] for x in rows if x.get("id")] == ["c-b", "h1"]
+    assert detach_quick_links.patch_copies(site) == (0, None)
+    assert drop_stray_site_search.patch_copies(site) == (0, None)
+
+
+@pytest.mark.django_db
+def test_m6_two_walkers_foreign_dirt_still_skipped(site):
+    """Канонизация перед проверкой — только служебные ключи обходчиков: чужая грязь (поле,
+    которое нормализация срезала бы) по-прежнему отказ копии, а не тихая чистка."""
+    sick = category(slug="fremd")
+    r = _own(site, "category", sick, [text_block("c-f", "F")], SEARCH_ROW, BAD_ROW)
+    before = stored(sick)
+    got = os_.patch_system(r, _drop_search, caller="site_search")
+    assert (got.done, got.skipped) == (0, 1)
+    assert stored(sick) == before
+
+
+# №6 — «только сужение» — по записываемому значению ───────────────────────────────────────
+
+
+@_XF
+@pytest.mark.django_db
+def test_m6_patch_written_value_still_narrows(site, monkeypatch):
+    """Сужение проверяется по тому, что пишется (после проверки писателя): прибавка в
+    нормализованном значении — `SchemaError("widen")`, копия не записана."""
+    from apps.core.site_schema import SchemaError
+
+    cat = category(slug="weit")
+    r = _own(site, "category", cat, [text_block("c-w", "W")], SEARCH_ROW)
+    before = stored(cat)
+    real = os_._check
+
+    def wider(*a, **kw):
+        out = real(*a, **kw)
+        if kw.get("system"):
+            out["rows"] = [*out["rows"], *os_.canonical_rows("catalog", [text_block("x", "X")])]
+        return out
+
+    monkeypatch.setattr(os_, "_check", wider)
+    with pytest.raises(SchemaError, match="widen"):
+        os_.patch_system(r, _drop_search, caller="site_search")
+    assert stored(cat) == before
+
+
+@pytest.mark.django_db
+def test_m6_patch_widen_still_aborts_batch(site):
+    """Расширение от `transform` — ошибка кода вызывающего: вызов откатывается (fail-closed),
+    ни одна копия пачки не записана."""
+    from apps.core.site_schema import SchemaError
+
+    a, b = category(slug="w-a"), category(slug="w-b")
+    r_a = _own(site, "category", a, [text_block("c-a", "A")], SEARCH_ROW)
+    r_b = _own(site, "category", b, [text_block("c-b", "B")], SEARCH_ROW)
+
+    def transform(copy):
+        out = _drop_search(copy)
+        if any(x.get("id") == "c-b" for x in copy["rows"]):
+            out["rows"] = [*out["rows"], text_block("neu", "N")]
+        return out
+
+    with pytest.raises(SchemaError, match="widen"):
+        os_.patch_system([r_a, r_b], transform, caller="banner_delete")
+    assert _search_left(a) and _search_left(b)
+
+
+@pytest.mark.django_db
+def test_m6_patch_registry_sections_allowed(site):
+    """Разрешённое расширение: разделы, которые реестр добавил после записи копии
+    (`materialize`), появляются в записанном значении — это не `widen`."""
+    cat = product()
+    _own(site, "product", cat, [text_block("c-r", "R")], SEARCH_ROW)
+    value = stored(cat)
+    sec = value["sections"]
+    assert sec["seen"], "у вида есть разделы реестра"
+    gone = sec["seen"][-1]
+    for k in ("hidden", "order", "seen"):
+        sec[k] = [x for x in sec[k] if x != gone]
+    type(cat)._base_manager.filter(pk=cat.pk).update(structure=value)
+    got = os_.patch_system(os_.ref("product", cat), _drop_search, caller="site_search")
+    assert (got.done, got.skipped) == (1, 0)
+    assert gone in stored(cat)["sections"]["seen"]
+
+
+# №7 — вид типа — только из записанных копий ──────────────────────────────────────────────
+
+
+@_XF
+@pytest.mark.django_db
+def test_m6_type_scope_skipped_copy_does_not_touch_promo_groups(site):
+    """`apply_type_scope_copies`: копия, которая не записана (`skipped`), вид своему типу в
+    `promo_groups` не отдаёт; записанная — отдаёт."""
+    from apps.core import list_blocks
+
+    def scoped(t):
+        return {
+            "key": "list",
+            "id": f"l-{t}",
+            "data": {"source": "promotions", "type": t, "cols": 3, "scope": "type"},
+        }
+
+    sick, well = category(slug="ts-krank"), category(slug="ts-gesund")
+    _own(site, "category", sick, [text_block("c-k", "K")], scoped("A"), BAD_ROW)
+    _own(site, "category", well, [text_block("c-g", "G")], scoped("B"))
+    cfg = dict(site.site_config or {})
+    got = list_blocks.apply_type_scope_copies(cfg)
+    assert (got.done, got.skipped) == (1, 1)
+    groups = cfg.get("promo_groups") or {}
+    assert "B" in groups and "A" not in groups
+
+
+# №8 — `src`/`lh` — только допустимые ──────────────────────────────────────────────────────
+
+
+@_XF
+@pytest.mark.django_db
+def test_m6_patch_keeps_only_valid_src_lh(site):
+    """Маркеры копии переносятся только в допустимой форме (правило `write_system`):
+    `src` из `SOURCES`, `lh` — строка и только при `src="migrate"`."""
+    ok, bad = category(slug="m-ok"), category(slug="m-bad")
+    for obj, extra in ((ok, {"src": "migrate", "lh": "abc"}), (bad, {"src": "x", "lh": 5})):
+        _own(site, "category", obj, [text_block(f"c-{obj.slug}", "M")], SEARCH_ROW)
+        value = {**stored(obj), **extra}
+        type(obj)._base_manager.filter(pk=obj.pk).update(structure=value)
+    refs = [os_.ref("category", ok), os_.ref("category", bad)]
+    got = os_.patch_system(refs, _drop_search, caller="site_search")
+    assert got.done == 2
+    assert (stored(ok).get("src"), stored(ok).get("lh")) == ("migrate", "abc")
+    assert "src" not in stored(bad) and "lh" not in stored(bad)
+
+
+# №9 — порядок блокировок Tenant → объект против `write` ──────────────────────────────────
+
+
+@pytest.mark.django_db(transaction=True)
+def test_m6_patch_system_vs_write_two_threads(tx_site, monkeypatch):
+    """`patch_system` против `write`: второй ждёт на строке `Tenant` (порядок Tenant →
+    объект), перечитывает копию под блокировкой и не теряет записи первого."""
+    tenant = tx_site
+    user = full_rights(monkeypatch)
+    p = product()
+    r = os_.ref("product", p)
+    base = os_.fingerprint(stored(p))
+    one = os_.candidate(tenant.site_config, r, p)
+    one["rows"] = [*one["rows"], text_block("a", "Eins")]
+    seen: list = []
+
+    def transform(copy):
+        seen.append([x["id"] for x in copy["rows"] if x.get("id")])
+        return None
+
+    def probe():
+        with connection.cursor() as cur:
+            cur.execute(
+                "SELECT query FROM pg_stat_activity WHERE wait_event_type = 'Lock' "
+                "AND datname = current_database()"
+            )
+            waiting = [q for (q,) in cur.fetchall()]
+        assert waiting and all("tenants_tenant" in q for q in waiting), waiting
+
+    first, second = _run_pair(
+        lambda: os_.write(r, one, user=user, base=base),
+        lambda: os_.patch_system(r, transform, caller="banner_delete"),
+        tenant=tenant,
+        probe=probe,
+    )
+    assert isinstance(first, dict), first
+    assert isinstance(second, os_.Patched), second
+    assert seen == [["a"]]
+    assert [x["id"] for x in stored(p)["rows"] if x.get("id")] == ["a"]
+
+
+# №10 — мелочи ─────────────────────────────────────────────────────────────────────────────
+
+
+@_XF
+@pytest.mark.django_db
+def test_m6_patch_not_own_under_lock_is_gone(site):
+    """Копия, переставшая быть «своей» к блокировке (сброс в «наследует»), — `gone`, а не
+    молча мимо итога."""
+    cat = category(slug="nicht-eigen")
+    type(cat)._base_manager.filter(pk=cat.pk).update(structure={"v": 1})
+    got = os_.patch_system(os_.ref("category", cat), _drop_search, caller="site_search")
+    assert (got.done, got.skipped, got.gone) == (0, 0, 1)
+
+
+@_XF
+@pytest.mark.django_db
+def test_m6_patch_batch_size_must_be_positive(site, monkeypatch):
+    """`MIGRATE_BATCH` ≤ 0 — `ValueError` вызывающему, а не тихая пачка по одной."""
+    cat = category(slug="null-batch")
+    r = _own(site, "category", cat, [text_block("c-n", "N")], SEARCH_ROW)
+    monkeypatch.setattr(os_, "MIGRATE_BATCH", 0)
+    with pytest.raises(ValueError):
+        os_.patch_system(r, _drop_search, caller="site_search")
+    assert _search_left(cat)
