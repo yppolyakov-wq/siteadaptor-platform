@@ -26,6 +26,24 @@ def _urlconf(settings):
 
 
 @pytest.fixture(autouse=True)
+def _owner(monkeypatch):
+    """FB-33 M6c2b (решение 11, §5.2): своя структура категории пишется с правом на сайт и на
+    категорию — у заглушки пользователя `Browser` членства нет, это владелец."""
+    from apps.core import view_perms
+
+    monkeypatch.setattr(view_perms, "allowed", lambda *a, **k: True)
+
+
+def _own_rows(slug="tee"):
+    """FB-33 M6c2b: строки своей копии категории (поле `Category.structure`)."""
+    from apps.core import object_structure
+
+    cat = Category.objects.get(slug=slug)
+    assert object_structure.state_of(cat) == object_structure.STATE_OWN, cat.structure
+    return cat.structure["rows"]
+
+
+@pytest.fixture(autouse=True)
 def _restore_connection_tenant():
     """`_tenant()` ставит арендатора в соединение (перенос блоков читает его оттуда) —
     после теста возвращаем прежнего, иначе следующие тесты окажутся в чужой схеме."""
@@ -195,10 +213,12 @@ def test_adopt_copies_the_catalog_blocks_through_the_draft():
     assert 'data-schema-category="own"' in browser.get(f"?seite={code}")
     browser.post(seite=code, op="save")
     hosts = _hosts(tenant)
-    own = hosts["catalog:tee"]
+    # FB-33 M6c2b (§7.2, §7.1): копия — в поле категории, хост не пишется; блоки общей
+    # страницы копия берёт с их `id` (Р1-7), поэтому прежней проверки «новые id» нет
+    own = _own_rows()
+    assert "catalog:tee" not in hosts
     assert [b.get("key") for b in own] == ["text", "main", "text"]
     assert [b["data"]["title"] for b in own if b.get("id")] == ["Oben", "Unten"]
-    assert {b["id"] for b in own if b.get("id")}.isdisjoint({"b1", "b2"})
     assert [b.get("id") for b in hosts["catalog"] if b.get("id")] == ["b1", "b2"]
 
 
@@ -210,8 +230,15 @@ def test_reset_returns_the_page_to_the_catalog_blocks():
     browser.post(seite=code, op="reset")
     assert "catalog:tee" in _hosts(tenant)
     browser.post(seite=code, op="save")
-    assert "catalog:tee" not in _hosts(tenant)
-    assert "Alle" in _site(tenant, "catalog:tee")
+    # FB-33 M6c2b (§7.3): сброс пишет `{"v": 1}`; старый хост остаётся до уборки (стопка 20),
+    # его не читает никто — страница показывает блоки каталога
+    from apps.core import object_structure
+
+    cat = Category.objects.get(slug="tee")
+    assert cat.structure == {"v": 1}
+    shown = object_structure.page(_cfg(tenant), "category", cat)  # читатель витрины (§6.1)
+    titles = [r["data"]["title"] for r in shown.rows if r.get("id")]
+    assert titles == ["Alle"]
 
 
 def test_adopt_and_reset_exist_only_for_categories():
@@ -236,9 +263,13 @@ def test_forty_first_own_schema_is_refused_instead_of_vanishing():
     tenant = _tenant({**full, "catalog": [_text(99, "Alle")]})
     _cat()
     browser = Browser(tenant)
+    # FB-33 M6c2b (§7.4 правило 2): своя структура — поле категории, хост не создаётся;
+    # потолок хостов правку больше не отказывает и ничего не «исчезает»
     for data in ({"op": "adopt"}, {"op": "add", "type": "text"}):
         _resp, msgs = browser.post(seite="category@catalog:tee", **data)
-        assert any("eigenem Aufbau" in m for m in msgs), msgs
+        assert not any("eigenem Aufbau" in m for m in msgs), msgs
+    browser.post(seite="category@catalog:tee", op="save")
+    assert sum(1 for b in _own_rows() if b.get("key") == "text") == 2
     Category.objects.create(slug="c000", name={"de": "Erste"})
     _resp, msgs = browser.post(seite="category@catalog:c000", op="add", type="text")
-    assert not msgs  # у категории со своей схемой правки идут как обычно
+    assert not any("eigenem Aufbau" in m for m in msgs), msgs

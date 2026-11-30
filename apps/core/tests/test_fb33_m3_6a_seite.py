@@ -40,7 +40,7 @@ class _Req:
 
 
 def _raw(browser, code="text"):
-    return (browser.session.get(aufbau_draft.SESSION_KEY) or {}).get(code)
+    return (browser.session.get(aufbau_draft._key(code)) or {}).get(code)  # M6c2b: свой ключ
 
 
 def _tabs(html):

@@ -48,6 +48,10 @@ def _setup(blocks=None, shared_blocks=None):
     svc = Service.objects.create(
         name="Balayage", duration_minutes=150, is_active=True, faq=OWN, faq_i18n={"ru": RU}
     )
+    # FB-33 M6c2b: блоки объекта заданы старым хостом — объект «не тронут» (`{}`) и для
+    # модулей без шва, которые зовут этот помощник (иначе страница наследует общую)
+    Service._base_manager.filter(pk=svc.pk).update(structure={})
+    svc.structure = {}
     host = ost.object_host("service", svc)
     page_blocks = {}
     if blocks is not None:
@@ -64,7 +68,11 @@ def own_block(bid="faqown01"):
 
 
 def _drafts(b):
-    return copy.deepcopy((b.session or {}).get(aufbau_draft.SESSION_KEY) or {})
+    # FB-33 M6c2b: черновики страниц своей структуры — под `OWN_KEY` (§7.4)
+    session = b.session or {}
+    drafts = {**(session.get(aufbau_draft.SESSION_KEY) or {})}
+    drafts.update(session.get(aufbau_draft.OWN_KEY) or {})
+    return copy.deepcopy(drafts)
 
 
 def _svc(svc):
@@ -154,8 +162,9 @@ def test_switch_source_and_back():
     html = b.get(f"?seite={code}&block=faqown01&tab=texte")
     assert 'value="Parkplatz?"' in html  # теперь правятся общие вопросы
     b.post(seite=code, op="save")
-    blocks = siteconfig.normalize(Tenant.objects.get(pk=tenant.pk).site_config)["page_blocks"]
-    assert blocks[ost.object_host("service", svc)][0]["data"] == {}
+    # FB-33 M6c2b: смена источника — правка блока, она едет в копию страницы (поле объекта)
+    saved = next(r for r in _svc(svc).structure["rows"] if r.get("id") == "faqown01")
+    assert saved["data"] == {}
     assert _svc(svc).faq == OWN
 
 

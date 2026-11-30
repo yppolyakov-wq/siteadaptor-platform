@@ -11,8 +11,8 @@ from django.test import RequestFactory
 
 from apps.booking.models import Service
 from apps.catalog.models import Product
+from apps.core import aufbau_draft, site_schema
 from apps.core import object_structure as ost
-from apps.core import site_schema
 from apps.core.modules import default_disabled_for
 from apps.core.tests.test_fb27_r2_draft import Browser
 from apps.tenants import siteconfig
@@ -27,6 +27,15 @@ pytestmark = pytest.mark.django_db
 @pytest.fixture(autouse=True)
 def _urlconf(settings):
     settings.ROOT_URLCONF = "config.urls_tenant"
+
+
+@pytest.fixture(autouse=True)
+def _owner(monkeypatch):
+    """FB-33 M6c2b (решение 11, §5.2): своя структура пишется только с правом на сайт и на сам
+    объект — у заглушки пользователя `Browser` членства нет, это владелец."""
+    from apps.core import view_perms
+
+    monkeypatch.setattr(view_perms, "allowed", lambda *a, **k: True)
 
 
 @pytest.fixture(autouse=True)
@@ -57,6 +66,17 @@ def _product(name="Darjeeling"):
 def _hosts(tenant):
     cfg = siteconfig.normalize(Tenant.objects.get(pk=tenant.pk).site_config)
     return cfg.get("page_blocks") or {}
+
+
+def _fresh(obj):
+    return type(obj)._base_manager.get(pk=obj.pk)
+
+
+def _own_texts(obj) -> int:
+    """FB-33 M6c2b: блоков «Text» в своей копии объекта (поле `structure`)."""
+    value = _fresh(obj).structure
+    assert ost.state_of(_fresh(obj)) == ost.STATE_OWN, value
+    return sum(1 for r in value["rows"] if r.get("id") and r.get("key") == "text")
 
 
 def _site(tenant, kind, obj):
@@ -110,12 +130,13 @@ def test_own_block_is_added_through_the_draft_and_saved_to_the_object_host():
     html = b.get(f"?seite={code}")
     assert "Darjeeling" in html, "строка объекта есть в выборе страницы"
     resp, msgs = b.post(seite=code, op="add", type="text")
-    assert resp.status_code == 302 and not msgs
+    assert resp.status_code == 302 and msgs == [aufbau_draft.a2_note()]  # M6c2b: текст A2
     assert _hosts(tenant) == {}, "пока черновик"
+    assert ost.state_of(_fresh(p)) == ost.STATE_LEGACY
     b.post(seite=code, op="save")
-    hosts = _hosts(tenant)
-    assert list(hosts) == [f"product:{p.pk.hex}"]
-    assert "product_detail" not in hosts, "общие блоки страницы товара не тронуты"
+    # FB-33 M6c2b (§7.4): блок — в своей копии объекта, а не в `page_blocks[<хост>]`
+    assert _hosts(tenant) == {}, "общие блоки и старое хранилище не тронуты"
+    assert _own_texts(p) == 1
 
 
 def test_tour_gets_its_own_blocks_through_the_same_screen():
@@ -130,10 +151,11 @@ def test_tour_gets_its_own_blocks_through_the_same_screen():
     b = Browser(tenant)
     assert "Rheinsteig" in b.get(f"?seite={code}")
     resp, msgs = b.post(seite=code, op="add", type="text")
-    assert resp.status_code == 302 and not msgs
+    assert resp.status_code == 302 and msgs == [aufbau_draft.a2_note()]  # M6c2b: текст A2
     b.post(seite=code, op="save")
-    hosts = _hosts(tenant)
-    assert list(hosts) == [f"tour:{tour.pk.hex}"]
+    # FB-33 M6c2b (§7.4): своя копия тура, а не хост `tour:<hex>`
+    assert _hosts(tenant) == {}
+    assert _own_texts(tour) == 1
     assert site_schema.setting_codes(tenant, code) == []
 
 
@@ -214,9 +236,13 @@ def test_ghost_hosts_are_purged_when_room_is_needed():
     tenant = _tenant(blocks)
     p = _product()
     b = Browser(tenant)
-    resp, msgs = b.post(seite=ost.schema_code("product", p), op="add", type="text")
-    assert not msgs, "призраки убраны, место нашлось"
-    assert not any(k.startswith("product:") for k in _hosts(tenant))
+    code = ost.schema_code("product", p)
+    resp, msgs = b.post(seite=code, op="add", type="text")
+    # FB-33 M6c2b (§7.4 правило 2): хост страницы не создаётся — потолок хостов правку не
+    # останавливает, чистить место под хост не нужно (призраки убирает уборка, стопка 20)
+    assert msgs == [aufbau_draft.a2_note()], "места хватает и без чистки"
+    b.post(seite=code, op="save")
+    assert _own_texts(p) == 1
 
 
 def test_deleted_to_trash_product_keeps_its_blocks_until_room_is_needed():
@@ -236,7 +262,7 @@ def test_object_draft_survives_opening_another_page():
     html = b.get("?seite=home")
     assert "Darjeeling" in html, "черновик объекта виден среди прочих черновиков"
     b.post(seite=code, op="save")
-    assert list(_hosts(tenant)) == [f"product:{p.pk.hex}"]
+    assert _own_texts(p) == 1  # FB-33 M6c2b: в своей копии объекта
 
 
 def test_enter_in_the_form_does_not_press_reset():

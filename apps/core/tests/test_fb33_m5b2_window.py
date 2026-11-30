@@ -321,7 +321,7 @@ def test_category_view_reset_and_cancel_on_star():
     b.get(f"?seite={CATEGORY}&block=main&wopen=openA1")
     _resp, msgs = b.post(seite=CATEGORY, op="view_reset", ref="main", wopen="openA1")
     assert not any("nicht möglich" in m for m in msgs)
-    items = b.session[aufbau_draft.SESSION_KEY][CATEGORY]["items"]
+    items = b.session[aufbau_draft.OWN_KEY][CATEGORY]["items"]  # M6c2b: свой ключ
     marker = next(i for i in items if i.get("key") == "main" and not i.get("id"))
     assert "style" not in marker
     _resp, msgs = said(*b.post(seite=CATEGORY, op="revert", ref="main", wopen="openA1"))

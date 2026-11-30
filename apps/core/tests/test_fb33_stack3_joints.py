@@ -47,7 +47,11 @@ def _cat(slug="brot"):
 
 
 def _drafts(b):
-    return copy.deepcopy((b.session or {}).get(aufbau_draft.SESSION_KEY) or {})
+    # FB-33 M6c2b: черновики страниц своей структуры — под `OWN_KEY` (§7.4)
+    session = b.session or {}
+    drafts = {**(session.get(aufbau_draft.SESSION_KEY) or {})}
+    drafts.update(session.get(aufbau_draft.OWN_KEY) or {})
+    return copy.deepcopy(drafts)
 
 
 def _detail():

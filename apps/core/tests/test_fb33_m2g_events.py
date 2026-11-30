@@ -134,7 +134,9 @@ def test_object_schema_of_an_event_and_a_tour(can_edit):  # noqa: F811
     b.post(seite=_code("tour", tour), op="toggle", ref="private_tour")
     b.post(seite=_code("tour", tour), op="save")
     tour.refresh_from_db()
-    assert tour.page_override == {"hidden": ["private_tour"]}
+    # FB-33 M6c2b (§7.4): разделы — в своей копии тура, `page_override` не пишется
+    assert not tour.page_override
+    assert "private_tour" in tour.structure["sections"]["hidden"]
 
 
 # ── тур ──

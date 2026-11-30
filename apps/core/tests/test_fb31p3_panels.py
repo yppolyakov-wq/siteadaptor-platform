@@ -204,7 +204,12 @@ def test_group_settings_live_on_their_own_rows():
     assert not site_schema.SETTINGS_FOLLOWERS
 
 
-def test_own_group_page_opens_and_saves_its_own_view():
+def test_own_group_page_opens_and_saves_its_own_view(monkeypatch):
+    from apps.core import view_perms
+
+    # FB-33 M6c2b (решение 11): своя структура пишется с правом на сайт и на объект —
+    # у заглушки пользователя `Browser` членства нет, это владелец
+    monkeypatch.setattr(view_perms, "allowed", lambda *a, **k: True)
     _groups()
     host = siteconfig.promo_group_host("Räumung")
     tenant = _shop()
@@ -212,7 +217,13 @@ def test_own_group_page_opens_and_saves_its_own_view():
     assert 'data-schema-block="page_head"' in b.get(f"?seite=promo_group@{host}")
     b.post(seite=f"promo_group@{host}", op="catview", ref="page_head", value="prospekt")
     b.post(seite=f"promo_group@{host}", op="save")
-    assert {"key": "page_head", "enabled": True, "style": "prospekt"} in _saved(tenant, host)
+    # FB-33 M6c2b (§7.4): вид группы — в своей копии (`PromoGroupPage.structure`), не в хосте
+    from apps.promotions.models import PromoGroupPage
+
+    rows = PromoGroupPage.objects.get(key="Räumung").structure["rows"]
+    head = next(r for r in rows if r.get("key") == "page_head")
+    assert head.get("style") == "prospekt"
+    assert _saved(tenant, host) == []
 
 
 def test_review_paused_group_keeps_its_own_schema_reachable():

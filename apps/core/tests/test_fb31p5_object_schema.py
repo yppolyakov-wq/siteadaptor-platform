@@ -233,7 +233,9 @@ def test_object_schema_shows_sections_and_saves_hidden_only_here(can_edit):
     b.post(seite=_code("product", p), op="toggle", ref="info")
     b.post(seite=_code("product", p), op="save")
     p.refresh_from_db()
-    assert p.page_override == {"hidden": ["info"]}
+    # FB-33 M6c2b (§7.4): разделы — в своей копии объекта, `page_override` не пишется
+    assert p.page_override == {}
+    assert p.structure["sections"]["hidden"] == ["info"]
     b.tenant.refresh_from_db()
     host = f"product:{p.pk.hex}"
     assert host not in (siteconfig.normalize(b.tenant.site_config).get("page_blocks") or {}), (
@@ -264,7 +266,8 @@ def test_event_object_order_is_saved_only_here(can_edit):
     want = list(full)
     i = want.index("faq")
     want[i - 1], want[i] = want[i], want[i - 1]
-    assert ev.page_override.get("order") == want
+    assert ev.structure["sections"]["order"] == want  # FB-33 M6c2b: в своей копии
+    assert not ev.page_override
     b.tenant.refresh_from_db()
     saved = siteconfig.normalize(b.tenant.site_config)["event_detail"]
     assert saved == siteconfig.normalize({})["event_detail"], "общий порядок не тронут"
@@ -292,7 +295,8 @@ def test_shared_blocks_are_read_only_rows_in_the_object_schema():
         site_schema.mutate(items, _code("event", ev), "toggle", "shared:t-sh")
 
 
-def test_own_block_between_sections_from_the_schema():
+def test_own_block_between_sections_from_the_schema(can_edit):
+    # FB-33 M6c2b (решение 11): своя структура — с правом на объект (как разделы)
     from apps.core.tests.test_fb27_r2_draft import Browser
 
     ev = og._event()
@@ -305,11 +309,11 @@ def test_own_block_between_sections_from_the_schema():
     html = b.get(f"?seite={code}")
     assert "data-schema-draft" in html
     b.post(seite=code, op="save")
+    ev.refresh_from_db()
+    # FB-33 M6c2b (§7.4): свой блок — в своей копии события, хост не пишется
+    assert any(r.get("id") for r in ev.structure["rows"]), "свой блок сохранён"
     b.tenant.refresh_from_db()
-    rows = (siteconfig.normalize(b.tenant.site_config).get("page_blocks") or {})[
-        f"event:{ev.pk.hex}"
-    ]
-    assert any(r.get("id") for r in rows), "свой блок сохранён (в хвосте — якоря не нужны)"
+    assert f"event:{ev.pk.hex}" not in (b.tenant.site_config.get("page_blocks") or {})
 
 
 def test_object_edited_elsewhere_is_a_draft_conflict():
@@ -362,7 +366,7 @@ def test_review_website_editor_without_catalog_rights_cannot_change_object_secti
 
     def allowed(user, name, method):
         seen.append(name)
-        return False
+        return name == "site-schema"  # редактор сайта без права на товары
 
     monkeypatch.setattr(view_perms, "allowed", allowed)
     p = og._product()
@@ -370,5 +374,7 @@ def test_review_website_editor_without_catalog_rights_cannot_change_object_secti
     b.post(seite=_code("product", p), op="toggle", ref="info")
     _resp, msgs = b.post(seite=_code("product", p), op="save")
     p.refresh_from_db()
-    assert p.page_override == {} and seen == ["catalog:product-edit"]
+    # FB-33 M6c2b: структура объекта — писателем `object_structure.write` (оба права, §8.5)
+    assert p.page_override == {} and p.structure == {}  # не тронуто
+    assert "catalog:product-edit" in seen
     assert any("bearbeiten darf" in m for m in msgs)

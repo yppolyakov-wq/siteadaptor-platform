@@ -19,7 +19,7 @@ from django.test.utils import CaptureQueriesContext
 
 from apps.catalog import catalog_parts
 from apps.catalog.tests.factories import CategoryFactory, ProductFactory
-from apps.core import site_schema
+from apps.core import object_structure, site_schema
 from apps.core.tests.test_fb27_r2_draft import Browser
 from apps.core.tests.test_fb33_m3_window_before import _capture
 from apps.tenants import siteconfig
@@ -393,6 +393,11 @@ def test_no_connection_tenant_in_site_schema():
 def test_a8_uses_passed_config_not_connection(monkeypatch):
     """Ревью 1 №1 (a): правка через черновик (`Browser`) при чужом `connection.tenant` —
     унаследованные оси из конфига бизнеса запроса."""
+    from apps.core import view_perms
+
+    # FB-33 M6c2b (решение 11): своя структура пишется с правом на сайт и на объект —
+    # у заглушки пользователя `Browser` членства нет, это владелец
+    monkeypatch.setattr(view_perms, "allowed", lambda *a, **k: True)
     from apps.catalog.models import Category
 
     other = TenantFactory(business_type="online_shop", disabled_modules=[])
@@ -408,7 +413,13 @@ def test_a8_uses_passed_config_not_connection(monkeypatch):
         b.post(seite=OWN_CODE, op="catview", ref="categories", value="index")
         b.post(seite=OWN_CODE, op="save")
         tenant.refresh_from_db()
-        parts = catalog_parts.category_parts(tenant.site_config, Category.objects.get(slug="brot"))
+        cat = Category.objects.get(slug="brot")
+        # FB-33 M6c2b: правка — в своей копии категории; читатель витрины — с её страницей
+        own_page = object_structure.page(tenant.site_config, "category", cat)
+        from apps.core import detail_parts
+
+        cfg = detail_parts.page_config(tenant.site_config, own_page)  # как вьюха категории
+        parts = catalog_parts.category_parts(cfg, cat, own_page)
         assert parts.head == "titelbild" and parts.categories == "index", foreign
         _set_rows(tenant, OWN, [_text_block()])
 
