@@ -963,10 +963,12 @@ def test_m6_no_apply_all_on_object_page(site, monkeypatch):
     assert setting not in page_settings.APPLY_ALL_LAYOUTS
     before = copy.deepcopy(_raw_config(site))
     o = Owner(site, user)
-    # «auf alle Listen» на странице объекта не действует: пишется только копия
-    aufbau_draft.setting_op(o.req({}), site, code, setting, value, apply_all=True)
-    assert set(o.own(code)["copy"]["settings"]) <= set(os_.stored_setting_codes("product"))
-    assert o.commit(code)[0]
+    # «auf alle Listen» на странице объекта нет (§8.5): отказ, копия не создана, сайт как был
+    with pytest.raises(site_schema.SchemaError) as err:
+        aufbau_draft.setting_op(o.req({}), site, code, setting, value, apply_all=True)
+    assert err.value.args[0] == "setting"
+    assert o.own(code) is None
+    assert stored(obj) == {"v": 1}
     assert _raw_config(site) == before
 
 
