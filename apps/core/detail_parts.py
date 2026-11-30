@@ -460,10 +460,17 @@ def object_for_host(host: str):
     return site_schema._object_for(f"{kind}@{host}")
 
 
-def object_edit_rows(config, host: str, rows) -> list[dict]:
+#: «объект ещё не искали» (None — искали, нет): читатели экрана передают найденный объект
+#: дальше, без второго запроса (FB-33 M6c2b, `site_schema._own_rows`)
+MISSING = object()
+
+
+def object_edit_rows(config, host: str, rows, obj=MISSING) -> list[dict]:
     """Строки схемы ОДНОГО объекта: его разделы (свой порядок и видимость «nur hier») и
-    свои блоки между ними. Объекта нет — прежний плоский список своих блоков."""
-    obj = object_for_host(host)
+    свои блоки между ними. Объекта нет — прежний плоский список своих блоков. `obj` — уже
+    найденный объект хоста (по умолчанию — найти)."""
+    if obj is MISSING:
+        obj = object_for_host(host)
     if obj is None:
         return [r for r in (rows if isinstance(rows, list) else []) if isinstance(r, dict)]
     kind = object_kind(host)

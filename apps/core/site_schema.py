@@ -129,17 +129,22 @@ def _preview_url(pt) -> str:
     return ""
 
 
+#: превью общего типа: сколько первых по `pk` объектов смотреть в поисках наследующего
+PREVIEW_SCAN = 20
+
+
 def _inheriting_first(queryset):
     """FB-33 M6c2b (§7.2): превью ОБЩЕГО типа — первый по `pk` объект, который его наследует
-    (у своей копии превью показало бы не общую страницу); нет такого — первый по `pk`. Ревью
-    db-3: условие — фильтром, порядок — только `pk` (индекс), без сортировки по выражению над
-    JSONB; второй запрос — только когда наследующих нет."""
+    (у своей копии превью показало бы не общую страницу), среди первых `PREVIEW_SCAN`; нет
+    такого — первый по `pk`. Ревью db-3: один запрос по индексу `pk` с LIMIT, без сортировки
+    по выражению над JSONB; состояние — `object_structure.state_of` загруженной строки."""
     from apps.core import object_structure
 
+    rows = list(queryset.order_by("pk")[:PREVIEW_SCAN])
     if not any(f.name == "structure" for f in queryset.model._meta.concrete_fields):
-        return queryset.first()
-    found = queryset.exclude(object_structure.own_q()).order_by("pk").first()
-    return found if found is not None else queryset.order_by("pk").first()
+        return rows[0] if rows else None
+    inheriting = (r for r in rows if object_structure.state_of(r) != object_structure.STATE_OWN)
+    return next(inheriting, rows[0] if rows else None)
 
 
 def _slots_preview_url() -> str:
@@ -1080,8 +1085,10 @@ def _own_code(tenant, type_code: str, ref: dict, user=None) -> str:
         hexed = obj.pk.hex if obj is not None else ""
         if not hexed:
             continue
-        if not _object_live(obj) and not object_structure.may_view(user, kind):
-            continue  # ревью sec L-4: неактивный объект — только с правом просмотра вида
+        if user is not None and not _object_live(obj) and not object_structure.may_view(user, kind):
+            # ревью sec L-4: неактивный объект — только с правом просмотра вида (пользователь
+            # известен: ссылка «Aufbau ändern» Студии); без пользователя — как прежде
+            continue
         host = f"{kind}:{hexed}"
         if object_structure.state_of(obj) == object_structure.STATE_OWN or blocks.get(host):
             return f"{kind}@{host}"
@@ -1176,9 +1183,14 @@ def known_slugs_for(code: str) -> set[str] | None:
         if pt.code == PROMO_GROUP:
             # ревью db L-4: и хосты страниц групп со своей структурой без акций — тот же
             # ответ, что у одиночного `host_for`
-            groups, own_pages = _groups_and_own_pages_raw()
-            live = {siteconfig.promo_group_host(k) for k, _l in groups}
-            return live | {h for h in own_pages.values() if h}
+            from apps.core import object_structure
+            from apps.promotions.models import PromoGroupPage
+
+            live = {siteconfig.promo_group_host(k) for k, _l in _live_promo_groups()}
+            own = PromoGroupPage.objects.filter(object_structure.own_q()).values_list(
+                "host", flat=True
+            )
+            return live | {h for h in own if h}
         if pt.code == TEXT:
             from apps.core.models import ContentPage
 
@@ -1536,20 +1548,24 @@ def blocks_for(
         return []
     if host is None:
         host = host_for(code)
+    from apps.core import detail_parts
+
     own_rows = False  # строки своей структуры: общие блоки — её строки, не пунктир
+    found = detail_parts.MISSING  # объект страницы, найденный `_own_rows` (без второго запроса)
     if pt.code == "home":
         items = config.get("sections") or []
     elif not host:
         return []
-    elif (own := _own_rows(config, host)) is not None:
-        items, own_rows = own, True
+    elif (own := _own_rows(config, host))[0] is not None:
+        items, own_rows = own[0], True
     else:
-        from apps.core import detail_parts
-
+        found = own[1]
         if detail_parts.module_of(host):  # FB-31 P5: разделы детали среди блоков
             items = detail_parts.edit_rows(config, host, siteconfig.page_rows(config, host))
         elif detail_parts.object_kind(host):  # R8: своя схема одного объекта
-            items = detail_parts.object_edit_rows(config, host, siteconfig.page_rows(config, host))
+            items = detail_parts.object_edit_rows(
+                config, host, siteconfig.page_rows(config, host), obj=found
+            )
         else:
             items = siteconfig.main_list_sequence(host, siteconfig.page_rows(config, host))
     out = []
@@ -1623,7 +1639,7 @@ def blocks_for(
         # FB-30.16 R4: блоки каталога — вид категорий и вид товаров ★ (стратегия FB-31)
         if catalog_page and (main or key in siteconfig.CATALOG_PART_STYLES):
             if catalog_seen is None:
-                catalog_seen = catalog_seen_parts(config, host)
+                catalog_seen = catalog_seen_parts(config, host, category=found)
             out[-1].update(_catalog_view_panel(catalog_seen, item, main))
         elif siteconfig.part_surface(host) is not None and (
             main or (key in siteconfig.part_surface(host).keys() and not item.get("id"))
@@ -1665,7 +1681,7 @@ def blocks_for(
     if form_of(host):
         _form_row(config, out, host)
     if _dp.object_kind(host or "") and not own_rows:
-        out = _with_shared_rows(config, host, out)
+        out = _with_shared_rows(config, host, out, obj=found)
     if catalog_page and not (_has_combos() if has_combos is None else has_combos):
         # «Sets & Menüs» — только если наборы есть (иначе строке нечего показывать)
         out = [b for b in out if b["key"] != siteconfig.CATALOG_SETS_KEY]
@@ -3063,19 +3079,23 @@ def _has_combos() -> bool:
         return True
 
 
-def catalog_seen_parts(config: dict, host: str):
+def catalog_seen_parts(config: dict, host: str, category=None):
     """Части страницы каталога `host`, как их видит посетитель (`catalog_parts.Parts`): у своей
     схемы категории — правило витрины `catalog_parts.category_parts` (свой хост — только при
     осях, иначе «Alle Kategorien»); категорию ищем один раз. Нет категории — свои строки."""
     from apps.catalog import catalog_parts
+    from apps.core import detail_parts
     from apps.tenants import siteconfig
 
+    if category is None:
+        category = detail_parts.MISSING
     if not siteconfig.is_shared_catalog_host(host):
         slug = host.removeprefix(siteconfig.CATEGORY_HOST_PREFIX)
         try:
             from apps.catalog.models import Category
 
-            category = Category.objects.filter(slug=slug).first()
+            if category is detail_parts.MISSING:  # уже найденную (`_own_rows`) не ищем
+                category = Category.objects.filter(slug=slug).first()
         except Exception:  # noqa: BLE001 — экран не должен падать без схемы бизнеса
             logger.exception("site_schema: category %r lookup failed - own rows", slug)
             category = None
@@ -3492,23 +3512,29 @@ def _rows_host(code: str) -> str:
 OWN_ITEMS_KEY = "_own_items"
 
 
-def _own_rows(config: dict, host: str) -> list[dict] | None:
+def _own_rows(config: dict, host: str) -> tuple[list[dict] | None, object]:
     """FB-33 M6c2b: строки страницы своей структуры — черновика (`aufbau_draft.overlay`) или,
-    без него, сохранённой копии (`aufbau_draft.own_saved_items`, ревью django-1); None —
-    прежний путь (не такая страница, наследование, старые данные)."""
+    без него, сохранённой копии (`aufbau_draft.own_saved`, ревью django-1), и найденный при
+    этом объект (`detail_parts.MISSING` — не искали); строк нет (None) — прежний путь (не
+    такая страница, наследование, старые данные), объект — ему же, без второго запроса."""
+    from apps.core import detail_parts, object_structure
+
     pending = (config or {}).get(OWN_ITEMS_KEY)
     if isinstance(pending, dict) and isinstance(pending.get(host), list):
-        return pending[host]
+        return pending[host], detail_parts.MISSING
+    if not object_structure.is_structure_host(host):
+        return None, detail_parts.MISSING
     from apps.core import aufbau_draft
 
-    return aufbau_draft.own_saved_items(config or {}, host)
+    return aufbau_draft.own_saved(config or {}, host)
 
 
 def load_items(config: dict, home: bool, host: str) -> list[dict]:
     """Копия блоков страницы в том виде, в котором их правит схема."""
+    from apps.core import detail_parts
     from apps.tenants import siteconfig
 
-    own = _own_rows(config, host) if not home else None
+    own, found = _own_rows(config, host) if not home else (None, detail_parts.MISSING)
     if own is not None:
         return copy.deepcopy(own)  # M6c2b: строки своей структуры (черновик или копия)
     if home:
@@ -3523,15 +3549,15 @@ def load_items(config: dict, home: bool, host: str) -> list[dict]:
                 # FB-32 S2: пункты полосы доверия едут в черновике в своей строке
                 item["data"] = {"items": siteconfig.clean_usp(config.get("usp_bar"))}
         return items
-    from apps.core import detail_parts
-
     if detail_parts.module_of(host):  # FB-31 P5: разделы детали — строками среди блоков
         return copy.deepcopy(
             detail_parts.edit_rows(config, host, siteconfig.page_rows(config, host))
         )
     if detail_parts.object_kind(host):  # R8: своя схема одного объекта
         return copy.deepcopy(
-            detail_parts.object_edit_rows(config, host, siteconfig.page_rows(config, host))
+            detail_parts.object_edit_rows(
+                config, host, siteconfig.page_rows(config, host), obj=found
+            )
         )
     return copy.deepcopy(siteconfig.main_list_sequence(host, siteconfig.page_rows(config, host)))
 
@@ -3559,13 +3585,15 @@ def _mark_sections(config: dict, kind: str, obj, out: list[dict], idx: list[int]
         first["summary"] = f"{first['summary']} · {_('Eigene Reihenfolge der Abschnitte')}"
 
 
-def _with_shared_rows(config: dict, host: str, out: list[dict]) -> list[dict]:
+def _with_shared_rows(config: dict, host: str, out: list[dict], obj=None) -> list[dict]:
     """R8 (решение владельца): в схеме одного объекта общие блоки страницы видны пунктиром
-    на своих местах (у раздела — перед своими), правятся на общей схеме."""
+    на своих местах (у раздела — перед своими), правятся на общей схеме. `obj` — уже
+    найденный объект (`detail_parts.MISSING`/None по умолчанию — найти)."""
     from apps.core import detail_parts
     from apps.tenants import siteconfig
 
-    obj = detail_parts.object_for_host(host)
+    if obj is None or obj is detail_parts.MISSING:
+        obj = detail_parts.object_for_host(host)
     if obj is None:
         return out
     kind = detail_parts.object_kind(host)

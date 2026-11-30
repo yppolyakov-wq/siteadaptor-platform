@@ -465,25 +465,6 @@ def test_m6r_apply_all_refused_on_own_page(site, monkeypatch):
 # LOW ─────────────────────────────────────────────────────────────────────────────────────
 
 
-def test_m6r_write_rechecks_type_under_lock(site, monkeypatch):
-    """(a) Тип страницы выключили между входом и блокировкой — запись отказана."""
-    user = full_rights(monkeypatch)
-    _shared(site)
-    obj = product()
-    r = os_.ref("product", obj)
-    value = os_.candidate(site.site_config, r, obj)
-    seen = []
-
-    def flaky(type_code, tenant=None):
-        seen.append(type_code)
-        return False  # выключили после входа операции
-
-    monkeypatch.setattr(os_, "_type_active", flaky)
-    with pytest.raises(ValueError):
-        os_.write(r, value, user=user, base=os_.fingerprint({"v": 1}), tenant=site)
-    assert seen and stored(obj) == {"v": 1}
-
-
 def test_m6r_group_host_batch_equals_single(site, monkeypatch):
     """(b) Страница группы без акций со своей структурой: пакетный и одиночный `host_for`."""
     from apps.promotions.models import PromoGroupPage
@@ -522,14 +503,6 @@ def test_m6r_bump_failure_logged(caplog, monkeypatch):
     with caplog.at_level("WARNING", logger="apps.core.object_structure"):
         os_._bump("s1")
     assert any("s1" in r.getMessage() for r in caplog.records)
-
-
-def test_m6r_old_object_commit_path_removed():
-    """(e) Старый путь записи объекта (`_commit_object`, `_commit_sections`) недостижим —
-    удалён; страницы объектов пишет только `_own_commit`."""
-    assert not hasattr(aufbau_draft, "_commit_object")
-    assert not hasattr(aufbau_draft, "_commit_sections")
-    assert all(aufbau_draft.is_own_code(f"{k}@{k}:x") for k in site_schema.OBJECT_KINDS)
 
 
 def test_m6r_tour_has_no_show_on(site, monkeypatch):

@@ -24,7 +24,7 @@ INSERT_OPS = ("add", "add_row")
 VON_MAX = 300
 
 
-def _page_path(tenant, raw, code: str, user=None) -> str:
+def _page_path(tenant, raw, code: str) -> str:
     """E1: путь страницы витрины `von` (с неё открыли окно: ⚙ Студии) — только если чистка
     канвы ничего не отрезала (ревью M1), длина не больше `VON_MAX` и код страницы пути —
     код открытой схемы; со страницы объекта со своими блоками (`<вид>@…`) — и общая схема
@@ -38,7 +38,7 @@ def _page_path(tenant, raw, code: str, user=None) -> str:
         return ""  # ревью E1 (security): управляющие символы и пробел — не путь канвы
     if _safe_preview_page(raw) != raw:
         return ""
-    found = site_schema.code_for_path(tenant, raw, user)
+    found = site_schema.code_for_path(tenant, raw)
     if found == code:
         return raw
     if site_schema.is_object_code(found):
@@ -228,7 +228,7 @@ def _old_title_link(request, tenant, code: str) -> str:
     настройка — нет. У страницы без ★-строки — страница без блока. "" — ссылка не старая."""
     if request.method != "GET" or not site_schema.is_title_alias(request.GET.get("block")):
         return ""
-    von = _page_path(tenant, request.GET.get("von"), code, request.user)  # ревью E1: та же сверка
+    von = _page_path(tenant, request.GET.get("von"), code)  # ревью E1: та же сверка
     keep = {
         k: v
         for k, v in _keep(request.GET, von).items()
@@ -510,7 +510,7 @@ def site_schema_view(request):
         # FB-33 M3-1b: «Fertig» и «Abbrechen» закрывают окно блока
         closed = op in ("delete", "revert") or op in aufbau_draft.WINDOW_OPS
         # E1 (ревью M2): `von` из формы — сверка заново, подделанный не попадает в адрес
-        keep = _keep(request.POST, _page_path(tenant, request.POST.get("von"), code, request.user))
+        keep = _keep(request.POST, _page_path(tenant, request.POST.get("von"), code))
         if op in INSERT_OPS:
             # FB-33 M5c-1: новый блок — новое открытие окна (токен и вкладку выдаёт GET), а не
             # продолжение окна, из которого пришла форма; отказ окно закрывает
@@ -830,7 +830,7 @@ def site_schema_view(request):
                 width_mates = [b["label"] for b in row if b["ref"] != selected["ref"]]
     # E1: страница, с которой открыли окно (`von`, сверка раз на запрос) — и для «Auf der
     # Seite bearbeiten», и для «Vorschau»; без неё — образец типа
-    von = _page_path(tenant, request.GET.get("von"), code, request.user)
+    von = _page_path(tenant, request.GET.get("von"), code)
     preview_url = von or (current.preview_url if current else "")
     studio = reverse("site-home")
     if preview_url:

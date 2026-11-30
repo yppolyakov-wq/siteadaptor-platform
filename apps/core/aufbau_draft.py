@@ -1579,6 +1579,9 @@ def commit(request, tenant, code: str, *, force: bool = False, notes: list | Non
             list_blocks.apply_type_scope(config, draft[SCOPE_KEY], _scope_rows(config, home, host))
         elif notes is not None:
             notes.append(list_panel.scope_rights_note())
+    _commit_object(
+        config, host, draft["items"], getattr(request, "user", None), draft, notes, force
+    )
     if "title" in draft:
         _put_title(config, host, draft["title"])
     if "next" in draft:
@@ -1661,9 +1664,7 @@ def commit(request, tenant, code: str, *, force: bool = False, notes: list | Non
     return True
 
 
-#: R8 (ревью безопасности): разделы страницы объекта — то же право, что у формы объекта.
-#: FB-33 M6c2b: старый путь записи объекта снят (право проверяет `object_structure.require`
-#: по `KINDS`); список держит замок состава реестра (`test_fb33_m6a2_registry`)
+#: R8 (ревью безопасности): разделы страницы объекта — то же право, что у формы объекта
 OBJECT_EDIT_VIEWS = {
     "product": "catalog:product-edit",
     "service": "booking:service-edit",
@@ -1706,6 +1707,39 @@ def _block_i18n():
     return block_i18n
 
 
+def _commit_object(
+    config: dict,
+    host: str,
+    items: list[dict],
+    user=None,
+    draft: dict | None = None,
+    notes: list | None = None,
+    force: bool = False,
+) -> None:
+    """R8: разделы схемы объекта — в его `page_override`, FB-33 M2b-2b: свои вопросы FAQ
+    черновика — в сам объект (в транзакции `commit`, после блокировки строки бизнеса — тот же
+    порядок блокировок везде). Одна блокировка объекта, у каждой части своя проверка права и
+    свои поля записи."""
+    from apps.core import detail_parts
+
+    kind = detail_parts.object_kind(host)
+    if not kind:
+        return
+    locked = _lock_object(host)
+    if locked is None:
+        # объект удалили, пока шла правка — блоки сохранены, разделов и вопросов больше нет
+        if draft and "ofaq" in draft and notes is not None:
+            notes.append(_object_faq().gone_note())
+        return
+    fields = _commit_sections(config, host, items, user, locked, kind)
+    fields += _object_faq().commit(locked, kind, draft, user, notes, force)
+    if not fields:
+        return
+    if any(f.name == "updated_at" for f in locked._meta.concrete_fields):
+        fields.append("updated_at")  # как у формы объекта (sitemap, портал)
+    locked.save(update_fields=list(dict.fromkeys(fields)))
+
+
 def _lock_object(host: str):
     """Объект хоста своих блоков под `FOR NO KEY UPDATE` (None — его нет): тот же режим, что
     у писателя копии (`object_structure._lock_object`), — без апгрейда блокировки в одной
@@ -1716,6 +1750,25 @@ def _lock_object(host: str):
     if obj is None:
         return None
     return type(obj).objects.select_for_update(no_key=True).filter(pk=obj.pk).first()
+
+
+def _commit_sections(config: dict, host: str, items: list[dict], user, locked, kind: str) -> list:
+    """R8: разделы схемы объекта → `page_override` (состояние — по объекту, заблокированному
+    в `_lock_object`: вкладка карточки могла успеть записать). Возвращает поля записи."""
+    from apps.core import detail_parts, object_structure, view_perms
+
+    _rows, state = detail_parts.object_lift(config, host, copy.deepcopy(items), obj=locked)
+    if state is None:
+        return []
+    module = detail_parts.module_of(detail_parts.shared_host(host))
+    value = object_structure.schema_value(locked, module, state)
+    if value == object_structure._raw(locked):
+        return []
+    if user is not None and not view_perms.allowed(user, OBJECT_EDIT_VIEWS[kind], "POST"):
+        # сотрудник с правом на сайт, но без права на этот объект: разделы не меняет
+        raise site_schema.SchemaError("rights")
+    locked.page_override = value
+    return ["page_override"]
 
 
 def _room_after_purge(tenant, host) -> bool:
@@ -1951,23 +2004,20 @@ def _host_object(kind: str, host: str):
     return detail_parts.object_for_host(host)
 
 
-def own_saved_items(config: dict, host: str) -> list[dict] | None:
-    """FB-33 M6c2b (ревью django-1): строки экрана страницы своей структуры БЕЗ черновика. У
-    сохранённой копии (`state_of` — own) — те же строки, с которых начнётся черновик
-    (`_body_items` по `object_structure.candidate`): блоки копии, а не старый хост `<вид>:<hex>`.
-    Иначе None — прежний путь (наследование и старые данные `{}`)."""
+def own_saved(config: dict, host: str) -> tuple[list[dict] | None, object]:
+    """FB-33 M6c2b (ревью django-1): строки экрана страницы своей структуры БЕЗ черновика и её
+    объект (одним запросом; его берут и прежние читатели экрана — без второго поиска). У
+    сохранённой копии (`state_of` — own) строки те же, с которых начнётся черновик
+    (`_body_items` по `object_structure.candidate`): блоки копии, а не старый хост
+    `<вид>:<hex>`. Иначе строк нет (None) — прежний путь (наследование и старые данные `{}`)."""
     from apps.core import object_structure
 
-    if not object_structure.is_structure_host(host):
-        return None
     kind = _host_kind(host)
-    if not kind:
-        return None
-    obj = _host_object(kind, host)
+    obj = _host_object(kind, host) if kind else None
     if obj is None or object_structure.state_of(obj) != object_structure.STATE_OWN:
-        return None
+        return None, obj
     r = object_structure.ref(kind, obj)
-    return _body_items(config, r, host, object_structure.candidate(config, r, obj))
+    return _body_items(config, r, host, object_structure.candidate(config, r, obj)), obj
 
 
 def _stored(obj) -> dict:

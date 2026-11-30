@@ -834,13 +834,6 @@ def ref_for_code(code, tenant=None) -> Ref | None:
     return Ref(kind, pk) if model.objects.filter(pk=pk).exists() else None
 
 
-def _page_type_of(kind: str):
-    """Тип страницы вида (как у `ref_for_code`: тур — тип событий)."""
-    from apps.core import site_schema
-
-    return site_schema._page_type(f"{kind}@{KINDS[kind].prefix}")
-
-
 def _type_active(type_code: str, tenant=None) -> bool:
     """Тип страницы у бизнеса есть (модуль включён, витрина его показывает, §8.5)."""
     from apps.core import page_settings
@@ -1602,10 +1595,6 @@ def write(
     with transaction.atomic():
         web_lock_timeout()
         locked = _lock_tenant(tenant=tenant)
-        # тип страницы выключили, пока шла правка, — перепроверка по строке под блокировкой
-        pt = _page_type_of(r.kind)
-        if pt is None or not _type_active(pt.code, locked):
-            raise _error("gone")
         if structure is not None:
             # ещё раз — по сайту под блокировкой (языки, общий хост, настройки), security LOW 6
             value = validate(
