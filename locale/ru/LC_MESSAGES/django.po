@@ -41520,3 +41520,7 @@ msgstr[0] "Действует для %(n)s из %(m)s мероприятий и 
 msgstr[1] "Действует для %(n)s из %(m)s мероприятий и туров."
 msgstr[2] "Действует для %(n)s из %(m)s мероприятий и туров."
 msgstr[3] "Действует для %(n)s из %(m)s мероприятий и туров."
+
+#, python-format
+msgid "Die Ansicht wurde auf Seiten mit eigener Struktur nicht übernommen: %(n)s."
+msgstr "Вид не применён к страницам со своей структурой: %(n)s."
