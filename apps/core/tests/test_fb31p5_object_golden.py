@@ -18,7 +18,9 @@ from apps.core.tests import test_fb31p5_detail_golden as g
 
 M6_LEGACY_OBJECTS = True  # FB-33 M6 §4.1: объекты тестов — «не тронуто» (шов, стопка 20)
 
-pytestmark = pytest.mark.django_db
+pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("m6_golden_mode")]
+#: FB-33 M6b1b (Р3-A7, §12.1): сторож идёт и в режиме «born» — тот же эталон
+M6_BORN_GOLDEN = True
 
 OWN = {"key": "text", "id": "t-own", "data": {"title": "Nur hier", "body": "Eigener Block"}}
 

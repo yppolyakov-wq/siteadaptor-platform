@@ -22,7 +22,9 @@ from apps.tenants.tests.factories import TenantFactory
 
 M6_LEGACY_OBJECTS = True  # FB-33 M6 §4.1: объекты тестов — «не тронуто» (шов, стопка 20)
 
-pytestmark = pytest.mark.django_db
+pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("m6_golden_mode")]
+#: FB-33 M6b1b (Р3-A7, §12.1): сторож идёт и в режиме «born» — тот же эталон
+M6_BORN_GOLDEN = True
 GOLDEN = Path(__file__).parent / "golden_fb31p5"
 UPDATE = os.environ.get("FB31P5_GOLDEN") == "update"
 DETAILS = {
@@ -92,7 +94,10 @@ def _check(name, html):
         GOLDEN.mkdir(exist_ok=True)
         path.write_text(got)
         return
-    assert got == path.read_text(), f"детальная страница изменилась: {path.name}"
+    from conftest import golden_text  # FB-33 M6b1b: режим «born» без `data-pb-host`
+
+    want = path.read_text()
+    assert golden_text(got) == golden_text(want), f"детальная страница изменилась: {path.name}"
 
 
 def _req(path, cfg):

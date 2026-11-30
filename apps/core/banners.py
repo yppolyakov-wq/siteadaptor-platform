@@ -13,8 +13,11 @@ import json
 import logging
 import re
 import uuid
+from types import SimpleNamespace
 
 from django.utils import timezone
+
+logger = logging.getLogger(__name__)
 
 #: Поля слайда, которые баннер хранит строками как есть.
 _TEXT_FIELDS = ("title", "text", "button_label", "button_url", "link")
@@ -258,13 +261,88 @@ def status(tenant, banner) -> list[str]:
 
 
 def places(tenant, banner) -> list[str]:
-    """Где баннер выбран: коды мест («home», хост страницы) без повторов."""
+    """Где баннер выбран: коды мест («home», хост страницы) без повторов. FB-33 M6b1b (§6.2 Б):
+    и в своих структурах объектов — место такой страницы называется её прежним хостом
+    (`object_structure.legacy_host`), как у не тронутой."""
     key = str(banner.pk)
     out: list[str] = []
     for place, holder in _picks(tenant.site_config or {}):
         if key in (holder.get("pick") or []) and place not in out:
             out.append(place)
+    for place in _structure_places(_structures_with({key})):
+        if place and place not in out:
+            out.append(place)
     return out
+
+
+def _row_picks(value):
+    """Данные блоков своей структуры (`rows`), где может храниться выбор `pick`."""
+    for item in (value.get("rows") if isinstance(value, dict) else None) or []:
+        if isinstance(item, dict) and isinstance(item.get("data"), dict):
+            yield item["data"]
+
+
+def _structures_with(keys: set) -> list:
+    """FB-33 M6b1b: адреса своих структур, в чьих блоках выбран один из баннеров `keys`
+    (`object_structure.walk`; пустой набор — без запросов)."""
+    from apps.core import object_structure
+
+    if not keys:
+        return []
+    return [
+        r
+        for r, value in object_structure.walk()
+        if any(keys & set(holder.get("pick") or []) for holder in _row_picks(value))
+    ]
+
+
+def _structure_places(refs) -> list[str]:
+    """Прежние хосты страниц (`catalog:<slug>`, `<kind>:<hex>`, `promo_group:<md5>`) —
+    у категории слаг читается одним запросом на всех."""
+    from apps.core import object_structure
+
+    slugs = {}
+    cats = [r.key for r in refs if r.kind == "category"]
+    if cats:
+        model = object_structure.model_of("category")
+        slugs = dict(model._base_manager.filter(pk__in=cats).values_list("pk", "slug"))
+    out = []
+    for r in refs:
+        obj = SimpleNamespace(slug=slugs.get(r.key, "")) if r.kind == "category" else None
+        out.append(object_structure.legacy_host(r, obj))
+    return out
+
+
+def _drop_picks_in_structures(keys: set, *, pop_empty: bool = False) -> None:
+    """FB-33 M6b1b (§5.2a, §6.2 Б): убрать баннеры `keys` из выбора блоков своих структур —
+    только узким системным входом `patch_system(caller="banner_delete")`. Вызов из веба
+    правит не больше `PATCH_WEB_MAX` копий; остальные — мёртвая ссылка в копии безвредна
+    (`resolve` пропускает удалённую запись), в журнал — предупреждение."""
+    from apps.core import object_structure
+
+    refs = _structures_with(keys)
+    if not refs:
+        return
+
+    def transform(value):
+        changed = False
+        for holder in _row_picks(value):
+            pick = holder.get("pick")
+            if isinstance(pick, list) and keys & set(pick):
+                holder["pick"] = [p for p in pick if p not in keys]
+                if pop_empty and not holder["pick"]:
+                    holder.pop("pick")
+                changed = True
+        return value if changed else None
+
+    result = object_structure.patch_system(refs, transform, caller="banner_delete")
+    if result.skipped or result.remaining:
+        logger.warning(
+            "banners: picks left in %d structures (skipped %d, capped %d)",
+            result.skipped + len(result.remaining),
+            result.skipped,
+            len(result.remaining),
+        )
 
 
 def delete(tenant, banner) -> None:
@@ -291,6 +369,7 @@ def delete(tenant, banner) -> None:
                 fresh.site_config = config
                 fresh.save(update_fields=["site_config", "updated_at"])
                 tenant.site_config = config
+        _drop_picks_in_structures({key})
         path = (banner.image or {}).get("path") or ""
         banner.delete()
         if path:
@@ -576,6 +655,8 @@ def undo_legacy(tenant) -> int:
                 fresh.site_config = raw
                 fresh.save(update_fields=["site_config", "updated_at"])
                 tenant.site_config = raw
+        if fresh is not None and keys:
+            _drop_picks_in_structures(keys, pop_empty=True)
         for banner in imported:
             banner.delete()
     return len(imported)
@@ -925,18 +1006,17 @@ def page_place_key(context) -> str:
     return ""
 
 
-def place_block_present(config, hosts) -> bool:
-    """Стоит ли в структуре этих хостов включённый блок «Banner» с источником «баннеры
-    этой страницы» — тогда место баннеров задаёт он, а место по умолчанию молчит."""
-    blocks = (config or {}).get("page_blocks") or {}
-    for host in hosts:
-        for block in blocks.get(host) or []:
-            if (
-                isinstance(block, dict)
-                and block.get("key") == "banner"
-                and block.get("enabled", True)
-                and isinstance(block.get("data"), dict)
-                and block["data"].get("from_page")
-            ):
-                return True
+def place_block_present(rows) -> bool:
+    """Стоит ли в этих строках страницы включённый блок «Banner» с источником «баннеры этой
+    страницы» — тогда место баннеров задаёт он, а место по умолчанию молчит. FB-33 M6b1b
+    (А-9): получает строки (эффективной страницы или старых хостов), а не имена хостов."""
+    for block in rows or ():
+        if (
+            isinstance(block, dict)
+            and block.get("key") == "banner"
+            and block.get("enabled", True)
+            and isinstance(block.get("data"), dict)
+            and block["data"].get("from_page")
+        ):
+            return True
     return False

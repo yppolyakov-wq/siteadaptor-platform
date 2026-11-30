@@ -37,7 +37,7 @@ def test_promotion_page_has_its_own_blocks_and_can_host_a_place_block():
     assert not site_schema.place_capable("info")
     place = {"key": "banner", "id": "b1", "enabled": True, "data": {"from_page": True}}
     cfg = siteconfig.normalize({"page_blocks": {"promo_detail": [place]}})
-    assert banners.place_block_present(cfg, ["promo_detail"])
+    assert banners.place_block_present(cfg["page_blocks"]["promo_detail"])  # M6b1b: строки
 
 
 def test_draft_promotions_are_not_offered():

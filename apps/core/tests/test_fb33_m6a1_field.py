@@ -522,22 +522,21 @@ GOLDEN_MODULES = (
 )
 
 
-@pytest.mark.parametrize(
-    "mode",
-    [
-        "legacy",
-        pytest.param("born", marks=pytest.mark.xfail(strict=True, reason="M6b1b: перенос")),
-    ],
-)
+@pytest.mark.parametrize("mode", ["legacy", "born"])
 def test_m6_goldens_equal_in_both_born_modes(mode):
     """«legacy» — модули эталонов несут шов (объекты фикстур `{}`), сами эталоны сверяют
-    HTML; «born» — те же фикстуры без шва через `candidate(legacy=True)` →
-    `write_system(caller="seed")` дают тот же эталон (strict xfail до M6b1b)."""
+    HTML; «born» (M6b1b) — каждый тест модуля идёт ещё раз: объект, который витрина читает
+    через `page()`, рождается копией `candidate(legacy=True)` → проверка писателя → `src=seed`
+    (`conftest._born_page`) и обязан дать тот же эталон."""
     flagged = _flagged()
     for rel in GOLDEN_MODULES:
         assert rel in flagged, rel
     if mode == "born":
-        from apps.core import object_structure as ost
+        import conftest
 
-        assert callable(ost.candidate) and callable(ost.write_system)
-        pytest.fail("M6b1b: прогон фикстур эталонов в режиме «born» не написан")
+        for rel in GOLDEN_MODULES:
+            text = (ROOT / rel).read_text(encoding="utf-8")
+            assert "M6_BORN_GOLDEN = True" in text, rel
+            assert 'usefixtures("m6_golden_mode")' in text, rel
+        source = inspect.getsource(conftest._born_page)
+        assert "candidate(" in source and "legacy=True" in source and '"seed"' in source

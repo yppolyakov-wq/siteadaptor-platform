@@ -184,24 +184,38 @@ def effective(cfg, host: str, *, code: str = "") -> Parts:
     return parts
 
 
-def category_host(cfg, category) -> str:
+def category_host(cfg, category, own_page=None) -> str:
     """Хост строк страницы категории (правило витрины R5): своя схема `catalog:<slug>`, если в
-    ней записаны оси, иначе «Alle Kategorien» (`category`)."""
+    ней записаны оси, иначе «Alle Kategorien» (`category`). FB-33 M6b1b: у категории со своей
+    структурой (`own_page.state == "own"`) строки копии лежат под общим хостом вида в конфиге
+    страницы (`detail_parts.page_config`); у наследующей старый хост не читается."""
+    from apps.core import object_structure
     from apps.tenants import siteconfig
 
+    if own_page is not None and own_page.state == object_structure.STATE_OWN:
+        return own_page.shared_host
+    if own_page is not None and own_page.state == object_structure.STATE_INHERIT:
+        return "category"
     own = siteconfig.category_host(category.slug)
     rows = ((cfg or {}).get("page_blocks") or {}).get(own) or []
     return own if has_parts(rows) else "category"
 
 
-def category_parts(cfg, category) -> Parts:
+def category_parts(cfg, category, own_page=None) -> Parts:
     """FB-31.7 B1b-2: части страницы категории, как их видит посетитель — свой код категории
     (или «Alle Kategorien» из `site_defaults`), поверх — строки её хоста. Единый читатель для
-    самой страницы и для табов родителя (раньше табы смотрели только код — ревью B1b-2)."""
+    самой страницы и для табов родителя (раньше табы смотрели только код — ревью B1b-2).
+    FB-33 M6b1b: `own_page` — эффективная страница категории (§6.1); свой код шаблона —
+    только у не тронутой (`object_structure.page_style`, Р3-A11)."""
     from apps.catalog.category_styles import page_style
+    from apps.core import object_structure
 
     default = (((cfg or {}).get("site_defaults") or {}).get("category_page_style")) or ""
-    return effective(cfg, category_host(cfg, category), code=page_style(category, default))
+    if own_page is not None and own_page.state != object_structure.STATE_LEGACY:
+        code = page_style(None, default)
+    else:
+        code = page_style(category, default)
+    return effective(cfg, category_host(cfg, category, own_page), code=code)
 
 
 # ───────── FB-31.7 B1b: шаблон → строки (писатель на оси) ─────────

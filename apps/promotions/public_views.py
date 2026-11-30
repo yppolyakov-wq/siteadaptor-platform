@@ -757,6 +757,12 @@ def promotion_list(request):
     # DL-17.3: конфиг страницы с учётом черновика билдера (?preview=1) — один раз
     # на запрос: из него берутся и раскладка групп (A3), и шаблон страницы группы (DL-20).
     page_cfg = _promo_page_config(request)
+    # FB-33 M6b1b (§6.1, §6.4): страница группы — её эффективная страница до первого чтения
+    # конфига (`promo_index_layout` и строки копии); «+1» — строка `PromoGroupPage` по ключу
+    own_page = None
+    if sel["gruppe"]:
+        own_page = detail_parts.object_page(request, page_cfg, "promo_group", sel["gruppe"])
+        page_cfg = detail_parts.request_page_config(request, page_cfg, own_page)
     cfg = siteconfig.normalize(page_cfg)
     promo_layout = siteconfig.normalize_promo_layout(page_cfg.get("promo_layout"))
     # DL-21.2: шаблон ОБЗОРА (только без выбранной группы — у группы свой, DL-20).
@@ -1074,7 +1080,7 @@ def promotion_list(request):
         group_label = group_labels.get(selected, selected)
         # FB-31 P3: шапка группы и вид её списка — отдельные оси; R6: строки «Alle
         # Angebotsgruppen» и своя схема группы (правило — `promo_parts.group_parts`)
-        gparts = _promo_parts.group_parts(cfg, selected)
+        gparts = _promo_parts.group_parts(cfg, selected, own_page)
         group_style = _pp.legacy_code(_promo_parts.PROMO_GROUP, gparts)
         group_head_style = gparts.head
         ends = [p.ends_at for p in promotions if p.ends_at]
@@ -1169,6 +1175,7 @@ def promotion_list(request):
             "promo_view": pparts.view,
             "group_head_style": group_head_style,
             "promo_group_key": selected or "",  # R6: чьи блоки показывает страница группы
+            "own_page": own_page,  # FB-33 M6b1b: теги блоков страницы группы
             "promo_hero": promo_hero,
             "promo_tabs": promo_tabs,
             "promo_head_photo": promo_head_photo,
@@ -1594,6 +1601,21 @@ def _facets_narrow(sel: dict, params) -> bool:
     return any(sel.get(key) for key in _NARROWING_FACETS)
 
 
+def _parent_parts(base_raw, cfg, own_page, parent):
+    """FB-33 M6b1b (§6.1, А-30): части родительской категории — его отдельная эффективная
+    страница по конфигу БЕЗ копии текущей (черновик принадлежит объекту вьюхи). Запросов
+    нет: родитель загружен `select_related`, `structure` не откладывается."""
+    from apps.catalog import catalog_parts
+    from apps.tenants import siteconfig
+
+    parent_page = object_structure.page(base_raw, "category", parent)
+    own = object_structure.STATE_OWN
+    if parent_page.state != own and (own_page is None or own_page.state != own):
+        return catalog_parts.category_parts(cfg, parent, parent_page)
+    parent_cfg = siteconfig.normalize(detail_parts.page_config(base_raw, parent_page))
+    return catalog_parts.category_parts(parent_cfg, parent, parent_page)
+
+
 def product_list(request, slug=None):
     """Публичный каталог витрины (Track C1): активные товары + фасет-фильтры + сортировка.
 
@@ -1616,7 +1638,10 @@ def product_list(request, slug=None):
     category = None
     path_mode = slug is not None
     if path_mode:
-        category = get_object_or_404(Category, slug=slug, is_active=True)
+        # FB-33 M6b1b (§6.1): родитель — вместе со страницей (его части читают табы, А-30)
+        category = get_object_or_404(
+            Category.objects.select_related("parent"), slug=slug, is_active=True
+        )
     else:
         slug = request.GET.get("kategorie", "")
         if slug:
@@ -1630,6 +1655,14 @@ def product_list(request, slug=None):
     is_preview = request.GET.get("preview") == "1"
     # STU-19b: + `?tpl=` — cabinet preview of one page setting (nothing is stored)
     raw_cfg, _prev = page_settings.preview_raw(request)
+    # FB-33 M6b1b (§6.1, §6.3): эффективная страница категории — до первого чтения конфига:
+    # у своей копии её строки, настройки (`catalog_layout`, сортировка, фильтры,
+    # подкатегории) и переводы — в конфиге страницы; у не тронутой — конфиг как есть
+    own_page = None
+    base_raw = raw_cfg
+    if category is not None and path_mode:
+        own_page = detail_parts.object_page(request, raw_cfg, "category", category)
+        raw_cfg = detail_parts.request_page_config(request, raw_cfg, own_page)
     cfg = siteconfig.normalize(raw_cfg)
     from django.utils.translation import get_language
 
@@ -1656,7 +1689,9 @@ def product_list(request, slug=None):
     from apps.catalog.category_styles import root_page_style as _root_page_style
 
     _cat_style_default = cfg["site_defaults"].get("category_page_style", "")
-    cat_style = _category_page_style(category, _cat_style_default) if category is not None else ""
+    # FB-33 M6b1b (Р3-A11): свой код шаблона — только у не тронутой категории
+    _style_of = category if own_page is None or own_page.state == "legacy" else None
+    cat_style = _category_page_style(_style_of, _cat_style_default) if category is not None else ""
     # DL-21.1: у КОРНЯ /sortiment/ свой ключ `catalog_page_style` — дефолт категорий
     # сюда не наследуется (Р-2 плана); роль подкатегорий играют корневые направления.
     if not path_mode:
@@ -1669,7 +1704,7 @@ def product_list(request, slug=None):
 
     if category is not None and path_mode:
         # своя схема категории сильнее «Alle Kategorien» (R5) — `catalog_parts.category_host`
-        _parts_host = _catalog_parts.category_host(cfg, category)
+        _parts_host = _catalog_parts.category_host(cfg, category, own_page)
     else:
         _parts_host = "" if path_mode else "catalog"
     _cat_parts = (
@@ -1856,7 +1891,7 @@ def product_list(request, slug=None):
         elif (
             category.parent_id
             # FB-31.7 B1b-2: табы родителя — по его строкам поверх кода, как сама страница
-            and _catalog_parts.legacy_code(_catalog_parts.category_parts(cfg, category.parent))
+            and _catalog_parts.legacy_code(_parent_parts(base_raw, cfg, own_page, category.parent))
             == "tabs"
         ):
             tabs_source = category.parent
@@ -2281,6 +2316,7 @@ def product_list(request, slug=None):
             # KAT-1/фидбэк 2026-08-26: у страницы категории — свой хост C-блоков
             # («catalog:<slug>»), поэтому галерея/отзывы/команда добавляются на
             # ОДНУ категорию, а не на весь каталог. Пусто вне path-режима.
+            "own_page": own_page,  # FB-33 M6b1b: теги блоков и баннеров страницы
             "category_block_host": (
                 siteconfig.category_host(category.slug)
                 if path_mode and category is not None

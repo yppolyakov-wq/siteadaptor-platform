@@ -1772,6 +1772,9 @@ def _legacy_object_rows(norm: dict, r: Ref, obj, shared: list) -> tuple[list, li
     for lang in tr_own:
         tr_own[lang] = {renamed.get(k, k): v for k, v in tr_own[lang].items()}
     own_ids = [x["id"] for x in own_rows if x.get("id")]
+    # M6b1b: строки осей своего хоста (вид «Angebot» акции после шага FB-31.7 из её кода
+    # шаблона) сильнее общих того же ключа — как `promo_parts.detail_parts` поверх хоста
+    shared = _with_own_axes(shared, [x for x in own_rows if not x.get("id") and x.get("key")])
     if not own_ids:
         return shared, [], {}
     spec = KINDS[r.kind]
@@ -1784,7 +1787,9 @@ def _legacy_object_rows(norm: dict, r: Ref, obj, shared: list) -> tuple[list, li
     sa = detail_parts.anchors(shared, spec.shared, order) if flow else {"placed": False}
     oa = detail_parts.anchors(own_rows, host, order) if flow else {"placed": False}
     if not sa["placed"] and not oa["placed"]:
-        first = r.kind == "promo" and blocks_first(obj, r.kind)
+        # M6b1b: «свои блоки впереди» (R3) — у любого вида: тег `object_blocks` рисует их
+        # частью `before` прямо над общими блоками хвоста
+        first = blocks_first(obj, r.kind)
         own_blocks_ = [x for x in own_rows if x.get("id")]
         return (own_blocks_ + shared if first else shared + own_blocks_), own_ids, tr_own
     by_id = {x["id"]: x for x in shared + own_rows if x.get("id")}
@@ -1808,6 +1813,47 @@ def _legacy_object_rows(norm: dict, r: Ref, obj, shared: list) -> tuple[list, li
     return seq, own_ids, tr_own
 
 
+def _with_own_axes(rows: list, axes: list) -> list:
+    """Строки `rows`, где строка оси (без `id`) того же ключа заменена своей из `axes`; ось,
+    которой в `rows` нет, встаёт на своё место по порядку `axes` (как у категории, Л4)."""
+    if not axes:
+        return rows
+    out = [dict(x) for x in rows]
+    for i, axis in enumerate(axes):
+        at = next(
+            (n for n, x in enumerate(out) if not x.get("id") and x.get("key") == axis["key"]),
+            None,
+        )
+        if at is None:
+            out.insert(min(i, len(out)), dict(axis))
+        else:
+            out[at] = dict(axis)
+    return out
+
+
+#: поля строк осей страницы каталога (`catalog_parts.from_rows`) — вид, а не место блоков
+_CATEGORY_AXIS_FIELDS = ("style", "grid", "focus")
+
+
+def _category_shared(norm: dict, shared: list) -> list:
+    """Общие строки страницы категории `{}` без своей схемы, как их видит посетитель: блоки —
+    общего хоста (`shared_category_host`: «Alle Kategorien» или каталог), оси — только хоста
+    «Alle Kategorien» (`catalog_parts.category_host`). Пока его нет, блоки берутся у корня
+    каталога, а его оси (вид «Regale», шапка, сетка ★) на категорию не переходят — строки
+    осей остаются местами (маркер списка `main`), без полей вида."""
+    from apps.tenants import siteconfig
+
+    if siteconfig.shared_category_host(norm) == "category":
+        return shared
+    out = []
+    for row in shared:
+        if row.get("id"):
+            out.append(row)
+            continue
+        out.append({k: v for k, v in row.items() if k not in _CATEGORY_AXIS_FIELDS})
+    return canonical_rows("catalog", out)
+
+
 def _legacy_category_rows(norm: dict, r: Ref, obj, shared: list) -> tuple[list, list, dict]:
     """Категория `{}` (Л4): блоки — свои, если `has_own_schema`, иначе общие; оси — свои,
     если у хоста категории есть строки осей, иначе общие. Совпавшие с общими блоки
@@ -1816,6 +1862,7 @@ def _legacy_category_rows(norm: dict, r: Ref, obj, shared: list) -> tuple[list, 
 
     host = legacy_host(r, obj)
     own = [dict(x) for x in (norm.get("page_blocks") or {}).get(host) or [] if isinstance(x, dict)]
+    shared = _category_shared(norm, shared)  # M6b1b: оси корня каталога — не категории
     if not own:
         return shared, [], {}
     tr_own = _overlay_by_id(norm, host, own)

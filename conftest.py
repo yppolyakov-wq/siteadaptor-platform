@@ -2,6 +2,7 @@
 
 import contextlib
 import logging
+import re
 
 import pytest
 
@@ -154,6 +155,117 @@ def _m6_legacy_objects(request):
         return
     with legacy_objects_seam():
         yield
+
+
+def _born_tenant(config):
+    """Тенант проверки копии: у части эталонов `connection.tenant` — `FakeTenant` схемы;
+    тогда — несохранённый `Tenant` с конфигом эталона, все модули и языки."""
+    from django.conf import settings
+    from django.db import connection
+
+    from apps.tenants.models import Tenant
+
+    current = getattr(connection, "tenant", None)
+    if isinstance(current, Tenant):
+        return current
+    langs = [code for code, _name in settings.LANGUAGES]
+    return Tenant(
+        schema_name=connection.schema_name,
+        site_config=config or {},
+        disabled_modules=[],
+        enabled_locales=langs,
+    )
+
+
+def _axes_done(config, kind):
+    """Порядок деплоя: шаг FB-31.7 `materialize_page_axes` (свои коды шаблонов категории,
+    акции, группы → строки осей) идёт ДО переноса — кандидат строится по его итогу (копия
+    кода не читает, Р3-A11)."""
+    import copy
+
+    from apps.core import page_axes_objects as pao
+
+    step = {
+        "category": pao.migrate_categories,
+        "promo": pao.migrate_promos,
+        "promo_group": pao.migrate_groups,
+    }.get(kind)
+    if step is None:
+        return config
+    out, _result = step(copy.deepcopy(config or {}), pao.build_index())
+    return out
+
+
+def _born_page(real):
+    """FB-33 M6b1b (Р3-A7, замок 106): режим «born» сторожей эталонов. Объект «не тронуто»,
+    который витрина читает через `page()`, сначала становится своей копией — тем же путём, что
+    перенос и сидер: `candidate(legacy=True)` → проверка писателя → запись с `src="seed"`
+    (тенант эталонов часто не сохранён — блокировки `write_system` недоступны, поэтому
+    значение пишется точечным `update`, как `_store`). Эталон обязан совпасть с «legacy»."""
+    from apps.core import object_structure as ost
+
+    made: set = set()  # объекты, рождённые здесь: тест может править их старые данные дальше
+
+    def page(config, kind, obj, *, draft=None):
+        target = obj
+        if kind == "promo_group" and isinstance(obj, str):
+            target = ost.group_page(obj)
+            if target is None and obj:
+                from apps.promotions.models import PromoGroupPage
+                from apps.tenants import siteconfig
+
+                host = siteconfig.promo_group_host(obj)
+                target = PromoGroupPage.objects.create(key=obj, host=host, structure={})
+        mark = (type(target).__name__, getattr(target, "pk", None)) if target is not None else None
+        if mark in made:
+            target.structure = {}  # копия обвязки — заново из старых данных объекта
+        if target is not None and ost.state_of(target) == ost.STATE_LEGACY:
+            made.add(mark)
+            r = ost.ref(kind, target)
+            body = ost.candidate(_axes_done(config, kind), r, target, legacy=True)
+            value = ost._check(
+                r,
+                ost.materialize(kind, {**body, "src": "seed"}),
+                system=True,
+                tenant=_born_tenant(config),
+            )
+            type(target)._base_manager.filter(pk=target.pk).update(structure=value)
+            target.structure = value
+        return real(config, kind, target if target is not None else obj, draft=draft)
+
+    return page
+
+
+#: режим текущего теста сторожа эталонов (читает `golden_text`)
+_GOLDEN_MODE = {"mode": "legacy"}
+_PB_HOST_ATTR = re.compile(r' data-pb-host="[^"]*"')
+
+
+def golden_text(html: str) -> str:
+    """Текст для сверки с эталоном: в режиме «born» без `data-pb-host` — на своей структуре
+    метка хоста не печатается (решение 19, §12.1; как `page_axes_migration._PB_HOST`)."""
+    if _GOLDEN_MODE["mode"] == "born":
+        return _PB_HOST_ATTR.sub("", html)
+    return html
+
+
+@pytest.fixture
+def m6_golden_mode(request, monkeypatch):
+    """«legacy» — объекты сторожа не тронуты (шов); «born» — копия рождается при чтении."""
+    mode = getattr(request, "param", "legacy")
+    if mode == "born":
+        from apps.core import object_structure as ost
+
+        monkeypatch.setattr(ost, "page", _born_page(ost.page))
+    monkeypatch.setitem(_GOLDEN_MODE, "mode", mode)
+    return mode
+
+
+def pytest_generate_tests(metafunc):
+    """Сторож эталонов (`M6_BORN_GOLDEN = True`) идёт в обоих режимах (§12.1)."""
+    if getattr(metafunc.module, "M6_BORN_GOLDEN", False):
+        if "m6_golden_mode" in metafunc.fixturenames:
+            metafunc.parametrize("m6_golden_mode", ["legacy", "born"], indirect=True)
 
 
 @pytest.hookimpl(wrapper=True)

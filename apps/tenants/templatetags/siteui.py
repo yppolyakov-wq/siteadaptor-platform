@@ -299,6 +299,11 @@ def list_block(context, block):
         return {"items": []}
     site = context.get("site")
     cfg = site if isinstance(site, dict) and "sections" in site else None
+    own_page = _own_page(context)
+    if own_page is not None and own_page.state == "own":
+        # FB-33 M6b1b (А-36): блок в копии наследует раскладку листинга из КОПИИ — конфиг
+        # страницы объекта (тот же разбор, что у тега `page_blocks` этого запроса)
+        cfg = _own_site(request, own_page)
     if cfg is None:
         cfg = siteconfig.normalize(tenant.site_config)
     # FB-29 R7: блок в узкой ширине (⅔, ½, ⅓) — столько колонок, сколько помещается
@@ -437,9 +442,39 @@ def page_blocks(context, page_key, part="after"):
         return mark_safe(render_to_string("storefront/_page_blocks.html", clean, request=request))
     if pb_own and not blocks:
         return ""  # решение 19: на своей структуре нет пустого места «＋» Студии
+    if pb_own and own_page.own_ids:
+        # M6b1b: свои блоки («nur hier») и общие — отдельными кусками, как рисовал старый
+        # путь (общий хост и хост объекта — два вызова тега): вид страницы после переноса
+        # тот же (сторожа «born»)
+        runs = _own_runs(blocks, own_page.own_ids)
+        if len(runs) > 1:
+            return mark_safe(
+                "".join(
+                    _pb_html(context, request, raw, site, page_key, run, own_page) for run in runs
+                )
+            )
+    return mark_safe(
+        _pb_html(context, request, raw, site, page_key, blocks, own_page if pb_own else None)
+    )
+
+
+def _own_runs(blocks, own_ids) -> list:
+    """Подряд идущие куски: свои блоки копии отдельно от общих."""
+    runs: list = []
+    for block in blocks:
+        mine = block.get("id") in own_ids
+        if runs and runs[-1][0] == mine:
+            runs[-1][1].append(block)
+        else:
+            runs.append((mine, [block]))
+    return [run for _mine, run in runs]
+
+
+def _pb_html(context, request, raw, site, page_key, blocks, own_page) -> str:
+    """Один кусок блоков страницы — разметкой `_page_blocks.html`."""
     rows = siteconfig.group_block_rows(blocks)
     ctx = {**context.flatten(), "pb_rows": rows, "pb_page_key": page_key}
-    if pb_own:
+    if own_page is not None:
         ctx["pb_own"] = True
         ctx["pb_de"] = _untranslated_ids(own_page, blocks)
     # UC2-3(b): ссылочным секциям (faq_ref/…) нужен глобальный `site` — на
@@ -447,8 +482,67 @@ def page_blocks(context, page_key, part="after"):
     # локализованный конфиг, НЕ переопределяя, если вьюха уже положила свой.
     ctx.setdefault("site", site)
     ctx.setdefault("pb_raw", raw)  # FB-33 M2b-2b: черновик своих вопросов в превью
-    html = render_to_string("storefront/_page_blocks.html", ctx, request=request)
-    return mark_safe(html)
+    return _render_part(context, "storefront/_page_blocks.html", ctx)
+
+
+#: FB-33 M6b1b (долг M6b1a): контекст части уже несёт вывод контекст-процессоров страницы
+_PROCESSED = "_sf_processed"
+
+
+def _render_part(context, template_name: str, ctx: dict) -> str:
+    """Кусок витрины (блок, ряд блоков, баннер, плитки) — контекстом страницы. Внутри
+    `RequestContext` (или куска, нарисованного из него) процессоры уже отработали, и их
+    значения — в `ctx` (`flatten`): кусок рисуется без `request`, чтобы процессоры
+    (`Membership.count`, модули, портал…) не шли заново на каждый блок. Вне его (сторонний
+    шаблон, тест с `Context`) — как прежде, `render_to_string(request=…)`."""
+    from django.template import RequestContext
+    from django.template.loader import get_template
+
+    if isinstance(context, RequestContext) or ctx.get(_PROCESSED):
+        return get_template(template_name).render({**ctx, _PROCESSED: True})
+    return render_to_string(template_name, ctx, request=context.get("request"))
+
+
+def _own_site(request, own_page):
+    """Нормализованный и локализованный конфиг страницы объекта — памяткой тега
+    `page_blocks` (`request._page_blocks_site`), без повторного разбора на каждый блок."""
+    from apps.core import page_settings
+
+    try:
+        raw = page_settings.raw_config(request)
+    except Exception:  # noqa: BLE001 — превью не должно ронять витрину
+        logger.warning("siteui: raw_config failed, using saved config", exc_info=True)
+        raw = getattr(getattr(request, "tenant", None), "site_config", None)
+    raw = _own_raw(request, raw, own_page)
+    cache_key = ("_pb_site", get_language())
+    cached = getattr(request, "_page_blocks_site", None)
+    if cached and cached[0] == cache_key and cached[1] is raw:
+        return cached[2]
+    site = siteconfig.localize(siteconfig.normalize(raw), get_language())
+    try:
+        request._page_blocks_site = (cache_key, raw, site)
+    except AttributeError:
+        pass
+    return site
+
+
+def _structure_host(request, own_page) -> str:
+    """FB-33 M6b1b: хост блоков страницы категории или группы с отметкой (`v`): у своей копии —
+    общий хост вида (строки копии в нём — `detail_parts.page_config`); у наследующей — тот же
+    общий хост, что у не тронутой без своей схемы («Alle Kategorien» / «Alle
+    Angebotsgruppen», иначе каталог / обзор)."""
+    from apps.core import object_structure, page_settings
+
+    if own_page.state == object_structure.STATE_OWN:
+        return own_page.shared_host
+    try:
+        raw = page_settings.raw_config(request)
+    except Exception:  # noqa: BLE001 — превью не должно ронять витрину
+        logger.warning("siteui: raw_config failed, using saved config", exc_info=True)
+        raw = getattr(getattr(request, "tenant", None), "site_config", None)
+    if own_page.ref.kind == "category":
+        return siteconfig.shared_category_host(raw or {})
+    return siteconfig.shared_promo_group_host(raw or {})
 
 
 def _own_page(context):
@@ -601,6 +695,11 @@ def category_blocks(context, category_host="", part="after"):
     её странице. Своей схемы нет (хост пуст) — страница показывает блоки каталога."""
     host = "catalog"
     request = context.get("request")
+    own_page = _own_page(context) if category_host else None
+    if own_page is not None and own_page.ref.kind == "category" and own_page.state != "legacy":
+        # FB-33 M6b1b (А-4): своя копия — общий хост вида, строки копии кладёт конфиг страницы;
+        # наследующая — общие блоки, старый хост `catalog:<slug>` не читается
+        return page_blocks(context, _structure_host(request, own_page), part)
     if category_host and request is not None:  # корень каталога — без лишней нормализации
         from apps.core import page_settings
 
@@ -623,6 +722,10 @@ def promo_blocks(context, group_key="", part="after"):
     группы, иначе «Alle Angebotsgruppen», иначе блоки обзора (как до R6)."""
     host = "promos"
     request = context.get("request")
+    own_page = _own_page(context) if group_key else None
+    if own_page is not None and own_page.ref.kind == "promo_group" and own_page.state != "legacy":
+        # FB-33 M6b1b (А-5): как у категории — хост `promo_group:<md5>` у группы с `v` мёртв
+        return page_blocks(context, _structure_host(request, own_page), part)
     if group_key and request is not None:
         from apps.core import page_settings
 
@@ -637,6 +740,47 @@ def promo_blocks(context, group_key="", part="after"):
         else:
             host = siteconfig.shared_promo_group_host(cfg)
     return page_blocks(context, host, part)
+
+
+def _place_rows(context, request, kind, obj) -> list:
+    """Строки страницы, в которых ищется блок-место «Banner dieser Seite» (А-6). Страница с
+    отметкой (`v`) — строки её эффективной страницы под общим хостом вида (у своей — копия);
+    мёртвые хосты `<kind>:<hex>` / `catalog:<slug>` не читаются. Не тронутая — как прежде:
+    своя схема категории либо каталог; у объекта — общий хост и его свои блоки (R5)."""
+    from apps.core import object_structure, page_settings
+
+    tenant = getattr(request, "tenant", None)
+    try:
+        raw = page_settings.raw_config(request)
+    except Exception:  # noqa: BLE001 — превью не должно ронять витрину
+        logger.warning("place_banners: raw_config failed, using saved config", exc_info=True)
+        raw = getattr(tenant, "site_config", None)
+    own = {"promotion": "promo"}.get(kind, kind)
+    own_page = _own_page(context)
+    if (
+        own_page is not None
+        and own_page.ref.kind == own
+        and own_page.state != object_structure.STATE_LEGACY
+    ):
+        if own_page.state == object_structure.STATE_OWN:
+            return list(own_page.rows)
+        host = own_page.shared_host
+        if kind == "category":
+            host = siteconfig.shared_category_host(raw or {})
+        return siteconfig.page_rows(siteconfig.normalize(raw), host)
+    config = siteconfig.normalize(raw)
+    if kind == "category":
+        mine = siteconfig.category_host(getattr(obj, "slug", ""))
+        hosts = [mine if siteconfig.has_own_schema(config, mine) else "catalog"]
+    else:  # блок-место — в блоках типа страницы либо в своих блоках объекта (R5)
+        hexed = getattr(getattr(obj, "pk", None), "hex", "")
+        # вид объекта: акция — «promo»; тип страницы: тур делит его с событием
+        from apps.core import site_schema
+
+        shared = site_schema.OBJECT_PAGE_TYPES.get(own, own)
+        hosts = [f"{shared}_detail", f"{own}:{hexed}"]
+    blocks = config.get("page_blocks") or {}
+    return [row for host in hosts for row in blocks.get(host) or []]
 
 
 @register.simple_tag(takes_context=True)
@@ -657,30 +801,12 @@ def place_banners(context, kind, obj):
     # страницы». Стоит такой блок — это место по умолчанию молчит. Структуру читаем,
     # только когда баннеры для страницы есть (обычная страница — один запрос, без разбора).
     if kind in banners.SHOW_ON_TYPES:
-        tenant = getattr(request, "tenant", None)
-        try:
-            from apps.core import page_settings
-
-            config = siteconfig.normalize(page_settings.raw_config(request))
-        except Exception:  # noqa: BLE001 — превью не должно ронять витрину
-            config = siteconfig.normalize(getattr(tenant, "site_config", None))
-        if kind == "category":
-            own = siteconfig.category_host(getattr(obj, "slug", ""))
-            hosts = [own if siteconfig.has_own_schema(config, own) else "catalog"]
-        else:  # блок-место — в блоках типа страницы либо в своих блоках объекта (R5)
-            hexed = getattr(getattr(obj, "pk", None), "hex", "")
-            # вид объекта: акция — «promo»; тип страницы: тур делит его с событием
-            from apps.core import site_schema
-
-            own = {"promotion": "promo"}.get(kind, kind)
-            shared = site_schema.OBJECT_PAGE_TYPES.get(own, own)
-            hosts = [f"{shared}_detail", f"{own}:{hexed}"]
-        if banners.place_block_present(config, hosts):
+        if banners.place_block_present(_place_rows(context, request, kind, obj)):
             return ""
     # `auto_place`: баннер стоит здесь сам, блока в схеме нет — без меток правки Студии
     block = {"pick": picks, "height": "sm", "arrows": len(picks) > 1, "auto_place": True}
     ctx = {**context.flatten(), "block": block, "is_preview": False}
-    html = render_to_string("storefront/sections/_block_banner.html", ctx, request=request)
+    html = _render_part(context, "storefront/sections/_block_banner.html", ctx)
     return mark_safe(html)
 
 
@@ -822,7 +948,8 @@ def quick_links_html(context, link_set, hidden=None, labels=None):
     if not link_set:
         return ""
     keys = registry.tile_keys(link_set)
-    html = render_to_string(
+    html = _render_part(
+        context,
         "storefront/sections/_hero_widget.html",
         {
             **context.flatten(),
@@ -830,7 +957,6 @@ def quick_links_html(context, link_set, hidden=None, labels=None):
             "ql_hidden": [k for k in hidden or () if k in keys] if isinstance(hidden, list) else [],
             "ql_labels": registry.shown_labels(link_set, labels),
         },
-        request=context.get("request"),
     )
     return mark_safe(html) if html.strip() and "<a " in html else ""
 
@@ -907,7 +1033,7 @@ def render_block(context, block):
                 row["no_ld"] = True
             if faq_views.is_detail_host(host):
                 row["detail"] = True
-        html = render_to_string(tpl, {**context.flatten(), "section_row": row}, request=request)
+        html = _render_part(context, tpl, {**context.flatten(), "section_row": row})
         return mark_safe(html)
     # D.2: C-блок — рендерим партиал с данными самого блока.
     if key in CBLOCK_TEMPLATES:
@@ -919,20 +1045,20 @@ def render_block(context, block):
         )
         # UC6-4: id блока — для on-canvas фото-кнопки 📷 (data-edit-pk).
         block_id = block.get("id") if isinstance(block, dict) else ""
-        html = render_to_string(
+        html = _render_part(
+            context,
             CBLOCK_TEMPLATES[key],
             {**context.flatten(), "block": data or {}, "block_id": block_id or ""},
-            request=request,
         )
         return mark_safe(html)
     tpl = BLOCK_TEMPLATES.get(key)
     if not tpl:
         return ""
     # UC6-6d: строка секции — в контекст (вариант отображения section_row.style).
-    html = render_to_string(
+    html = _render_part(
+        context,
         tpl,
         {**context.flatten(), "section_row": block if isinstance(block, dict) else {}},
-        request=request,
     )
     anchor = _BLOCK_ANCHOR_ID.get(key)
     if anchor:

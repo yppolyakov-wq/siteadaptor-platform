@@ -149,7 +149,6 @@ def _retitle(title):
 # долг M6b1a: бюджет листингов ────────────────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason="M6b1b: категория читает копию через page()")
 def test_m6_listing_query_budget_category(site, monkeypatch):
     """Страница категории: «+0» — копия, наследующая и не тронутая рисуются одним числом
     запросов (блоков столько же)."""
@@ -172,7 +171,6 @@ def test_m6_listing_query_budget_category(site, monkeypatch):
     assert counts["own"] == counts["legacy"] == counts["inherit"], counts
 
 
-@pytest.mark.xfail(strict=True, reason="M6b1b: группа читает копию через page()")
 def test_m6_listing_query_budget_promo_group(site, monkeypatch):
     """Страница группы акций: «+1» — один запрос строки `PromoGroupPage` по ключу, в любом
     состоянии; копия рисуется тем же числом запросов."""
@@ -200,7 +198,6 @@ def test_m6_listing_query_budget_promo_group(site, monkeypatch):
 # поведение: своя страница вместо общей, наследующая — без старого хоста ─────────────────
 
 
-@pytest.mark.xfail(strict=True, reason="M6b1b: категория читает копию через page()")
 def test_m6_category_own_page_replaces_shared_and_old_host(site, monkeypatch):
     from apps.tenants import siteconfig
 
@@ -211,6 +208,7 @@ def test_m6_category_own_page_replaces_shared_and_old_host(site, monkeypatch):
         catalog_show_filters=True,
     )
     cat = _category()
+    legacy(cat)
     html, _ctx = _view("category", site, "brot", CATEGORY_TEMPLATE)
     assert "Alt" in html, "не тронутая — свой старый хост, как прежде"
     _inherit("category", cat)
@@ -228,7 +226,6 @@ def test_m6_category_own_page_replaces_shared_and_old_host(site, monkeypatch):
     assert ctx["catalog_show_filters"] is False, "настройка копии — до первого чтения"
 
 
-@pytest.mark.xfail(strict=True, reason="M6b1b: группа читает копию через page()")
 def test_m6_group_own_page_replaces_shared_and_old_host(site, monkeypatch):
     from apps.tenants import siteconfig
 
@@ -255,7 +252,6 @@ def test_m6_group_own_page_replaces_shared_and_old_host(site, monkeypatch):
 # 116 ──────────────────────────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason="M6b1b: части родителя — page() родителя")
 def test_m6_foreign_object_parts_no_extra_query(site, monkeypatch):
     """Подкатегория показывает табы родителя по его СВОЕЙ структуре (вид «Tabs» строкой
     «Kategorien» копии), запросов — столько же, сколько при табах родителя по старому
@@ -300,7 +296,6 @@ def _banner_on(kind, obj, title="Nur hier"):
     return b
 
 
-@pytest.mark.xfail(strict=True, reason="M6b1b: место баннеров — по строкам страницы")
 def test_m6_place_banners_from_page_rows(site, monkeypatch):
     """Блок «Banner dieser Seite» в копии категории глушит место по умолчанию; в мёртвом
     старом хосте наследующей — нет (там место по умолчанию рисует баннер)."""
@@ -330,7 +325,6 @@ def test_m6_place_banners_from_page_rows(site, monkeypatch):
     assert html.count("Nur hier") == 1, "баннер — один раз, на месте блока копии"
 
 
-@pytest.mark.xfail(strict=True, reason="M6b1b: удаление баннера чистит выбор в копиях")
 def test_m6_banner_delete_cleans_picks_in_structures(site, monkeypatch):
     from apps.core import banners
     from apps.core.models import Banner
@@ -361,7 +355,6 @@ def test_m6_banner_delete_cleans_picks_in_structures(site, monkeypatch):
 # 36: блок «Liste» в копии наследует раскладку копии ───────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason="M6b1b: «Liste» берёт конфиг страницы объекта")
 def test_m6_list_block_in_copy_inherits_copy_layout(site, monkeypatch):
     from django.template import Context
 
@@ -391,7 +384,6 @@ def test_m6_list_block_in_copy_inherits_copy_layout(site, monkeypatch):
 # долг M6b1a: блоки не зовут контекст-процессоры на каждый кусок ───────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason="M6b1b: блоки рисуются контекстом страницы")
 def test_m6_blocks_do_not_rerun_context_processors(site):
     """Шесть блоков страницы — столько же запросов, сколько один: тег `page_blocks` не
     прогоняет контекст-процессоры (`Membership.count` и др.) на каждый блок."""

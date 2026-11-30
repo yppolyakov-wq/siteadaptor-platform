@@ -32,7 +32,9 @@ M6_LEGACY_OBJECTS = True  # FB-33 M6 §4.1: объекты тестов — «н
 # FB-31.7 B3b: модуль проверяет отрисовку по старым кодам шаблонов (до B4) — см. conftest
 LEGACY_CODES = True
 
-pytestmark = pytest.mark.django_db
+pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("m6_golden_mode")]
+#: FB-33 M6b1b (Р3-A7, §12.1): сторож идёт и в режиме «born» — тот же эталон
+M6_BORN_GOLDEN = True
 GOLDEN = Path(__file__).parent / "golden_fb31p3"
 UPDATE = os.environ.get("FB31P3_GOLDEN") == "update"
 
@@ -85,7 +87,10 @@ def _check(name: str, html: str):
         GOLDEN.mkdir(exist_ok=True)
         path.write_text(got)
         return
-    assert got == path.read_text(), f"вид страницы акций изменился: {path.name}"
+    from conftest import golden_text  # FB-33 M6b1b: режим «born» без `data-pb-host`
+
+    want = path.read_text()
+    assert golden_text(got) == golden_text(want), f"вид страницы акций изменился: {path.name}"
 
 
 def _promo(title, group="Wochenangebote", days=3, **kw):

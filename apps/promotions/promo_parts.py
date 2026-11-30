@@ -127,10 +127,16 @@ def promo_detail_parts(cfg, promo, site_default: str, own_page=None) -> pp.Parts
     return detail_parts(cfg, style, site_default, own_page.legacy_host)
 
 
-def group_parts(cfg, key: str) -> pp.Parts:
+def group_parts(cfg, key: str, own_page=None) -> pp.Parts:
     """FB-31 P3 R6: вид страницы группы акций `key` — тем же правилом, что деталь акции:
     свои блоки группы («nur diese») → свой шаблон группы (`promo_groups[key].style`) →
-    строки «Alle Angebotsgruppen» → дефолт сайта (`site_defaults.promo_group_style`)."""
+    строки «Alle Angebotsgruppen» → дефолт сайта (`site_defaults.promo_group_style`).
+    FB-33 M6b1b: `own_page` — эффективная страница группы (§6.1). Свой хост и свой шаблон —
+    только у не тронутой; у своей строки копии лежат под `promo_group` конфига страницы
+    (`detail_parts.page_config`), у наследующей — общие."""
+    from apps.core import object_structure
+
+    marked = own_page is not None and own_page.state != object_structure.STATE_LEGACY
     from apps.tenants import siteconfig
 
     from . import group_styles
@@ -142,13 +148,15 @@ def group_parts(cfg, key: str) -> pp.Parts:
     sd = cfg.get("site_defaults") or {}
     from apps.core.page_axes_migration import is_objects_blind, read_old
 
-    own = "" if is_objects_blind() else group_styles.group_style(key, cfg.get("promo_groups"), "")
+    own = ""
+    if not (is_objects_blind() or marked):
+        own = group_styles.group_style(key, cfg.get("promo_groups"), "")
     if own:
         parts = pp.from_code(PROMO_GROUP, own)
     else:
         site_code = group_styles.group_style("", None, read_old(sd.get("promo_group_style", "")))
         parts = pp.effective_rows(PROMO_GROUP, blocks.get("promo_group"), code=site_code)
-    host = siteconfig.promo_group_host(key)
+    host = "" if marked else siteconfig.promo_group_host(key)
     if host and blocks.get(host):
         parts = pp.effective_rows(
             PROMO_GROUP, blocks[host], code=pp.legacy_code(PROMO_GROUP, parts)
