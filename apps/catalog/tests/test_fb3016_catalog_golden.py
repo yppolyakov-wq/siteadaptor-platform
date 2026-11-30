@@ -91,13 +91,18 @@ def _request(path, tenant):
 def _check(name: str, html: str):
     path = GOLDEN / f"{name}.html"
     got = _normalize(html)
+    from conftest import golden_rewrites, golden_text  # FB-33 M6b1b: режим «born»
+
+    if UPDATE and not golden_rewrites():
+        # пересъёмка — только в «legacy»; «born» сверяет с тем, что снято (если снято)
+        if path.exists():
+            assert golden_text(got) == golden_text(path.read_text()), path.name
+        return
     if UPDATE or not path.exists():
         if not UPDATE:
             pytest.fail(f"нет снимка {path.name}: FB3016_GOLDEN=update")
         path.write_text(got)
         return
-    from conftest import golden_text  # FB-33 M6b1b: режим «born» без `data-pb-host`
-
     want = path.read_text()
     assert golden_text(got) == golden_text(want), f"вид каталога изменился: {path.name}"
 

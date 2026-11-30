@@ -1772,12 +1772,17 @@ def _legacy_object_rows(norm: dict, r: Ref, obj, shared: list) -> tuple[list, li
     for lang in tr_own:
         tr_own[lang] = {renamed.get(k, k): v for k, v in tr_own[lang].items()}
     own_ids = [x["id"] for x in own_rows if x.get("id")]
+    spec = KINDS[r.kind]
     # M6b1b: строки осей своего хоста (вид «Angebot» акции после шага FB-31.7 из её кода
-    # шаблона) сильнее общих того же ключа — как `promo_parts.detail_parts` поверх хоста
-    shared = _with_own_axes(shared, [x for x in own_rows if not x.get("id") and x.get("key")])
+    # шаблона) сильнее общих того же ключа — как `promo_parts.detail_parts` поверх хоста.
+    # Только оси (`AXIS_SECTIONS`): голые якоря разделов своего хоста — места своих блоков,
+    # в общие строки они не переходят (иначе общий блок встаёт после чужого якоря)
+    axis_keys = detail_parts.AXIS_SECTIONS.get(spec.shared, frozenset())
+    shared = _with_own_axes(
+        shared, [x for x in own_rows if not x.get("id") and x.get("key") in axis_keys]
+    )
     if not own_ids:
         return shared, [], {}
-    spec = KINDS[r.kind]
     keys, flow = _registry(r.kind)
     order = (
         list(flow)
@@ -1804,8 +1809,7 @@ def _legacy_object_rows(norm: dict, r: Ref, obj, shared: list) -> tuple[list, li
     tail_shared = [x for x in shared if x.get("id")] if not sa["placed"] else part(sa, "tail")
     tail_own = [x for x in own_rows if x.get("id")] if not oa["placed"] else part(oa, "tail")
     seq = extra + part(sa, "lead") + part(oa, "lead")
-    axis = detail_parts.AXIS_SECTIONS.get(spec.shared, frozenset())
-    stored_axis = {x["key"]: x for x in shared if not x.get("id") and x.get("key") in axis}
+    stored_axis = {x["key"]: x for x in shared if not x.get("id") and x.get("key") in axis_keys}
     for key in order:
         seq.append(stored_axis.get(key, {"key": key}))
         seq += part(sa, "after", key) + part(oa, "after", key)
@@ -1855,14 +1859,13 @@ def _category_shared(norm: dict, shared: list) -> list:
 
 
 def _legacy_category_rows(norm: dict, r: Ref, obj, shared: list) -> tuple[list, list, dict]:
-    """Категория `{}` (Л4): блоки — свои, если `has_own_schema`, иначе общие; оси — свои,
+    """Категория `{}` (Л4; `shared` — уже `_category_shared`): блоки — свои, если `has_own_schema`, иначе общие; оси — свои,
     если у хоста категории есть строки осей, иначе общие. Совпавшие с общими блоки
     (копии прежнего `adopt`) получают id общего (`siteconfig._match_items`)."""
     from apps.tenants import siteconfig
 
     host = legacy_host(r, obj)
     own = [dict(x) for x in (norm.get("page_blocks") or {}).get(host) or [] if isinstance(x, dict)]
-    shared = _category_shared(norm, shared)  # M6b1b: оси корня каталога — не категории
     if not own:
         return shared, [], {}
     tr_own = _overlay_by_id(norm, host, own)
@@ -1909,6 +1912,10 @@ def candidate(config, r: Ref, obj, *, legacy: bool = False) -> dict:
         except (ValueError, TypeError, KeyError, AttributeError):
             _warn_once(r.kind, r.key, "broken structure — candidate from shared")
     shared = _shared_rows(norm, r.kind)
+    if r.kind == "category":
+        # M6b1b: оси корня каталога на категорию не переходят — в любой ветке (и «своя»
+        # копия наследующей категории, пока нет «Alle Kategorien»)
+        shared = _category_shared(norm, shared)
     host = shared_host(norm, r.kind)
     sections = _shared_sections(norm, r.kind)
     i18n = _overlay_by_id(norm, host, shared)

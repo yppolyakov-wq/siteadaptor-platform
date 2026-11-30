@@ -276,51 +276,86 @@ def places(tenant, banner) -> list[str]:
 
 
 def _row_picks(value):
-    """Данные блоков своей структуры (`rows`), где может храниться выбор `pick`."""
-    for item in (value.get("rows") if isinstance(value, dict) else None) or []:
+    """Данные блоков своей структуры (`rows` — только список), где может храниться `pick`."""
+    rows = value.get("rows") if isinstance(value, dict) else None
+    for item in rows if isinstance(rows, list) else ():
         if isinstance(item, dict) and isinstance(item.get("data"), dict):
             yield item["data"]
 
 
+#: jsonpath отбора копий в БД: в выборе блока стоит один из ключей `$ks` (сравнение с
+#: последовательностью — «хотя бы один»; не-строки и не-списки в lax-режиме не совпадают)
+_PICK_JSONPATH = "$.rows[*].data.pick[*] ? (@ == $ks[*])"
+
+#: предел повторов `patch_system` по `remaining` (потолок `PATCH_WEB_MAX` за вызов)
+_DROP_ROUNDS_MAX = 20
+
+
 def _structures_with(keys: set) -> list:
-    """FB-33 M6b1b: адреса своих структур, в чьих блоках выбран один из баннеров `keys`
-    (`object_structure.walk`; пустой набор — без запросов)."""
+    """FB-33 M6b1b: адреса своих структур живых объектов, в чьих блоках выбран один из
+    баннеров `keys` — отбор в БД (`jsonb_path_exists` с параметрами, один запрос на вид),
+    JSON копий не выгружается. Пустой набор — без запросов."""
+    from django.db.models import BooleanField
+    from django.db.models.expressions import RawSQL
+
     from apps.core import object_structure
 
+    keys = sorted(k for k in keys or () if isinstance(k, str) and k)
     if not keys:
         return []
-    return [
-        r
-        for r, value in object_structure.walk()
-        if any(keys & set(holder.get("pick") or []) for holder in _row_picks(value))
-    ]
+    params = (_PICK_JSONPATH, json.dumps({"ks": keys}))
+    out = []
+    for kind in object_structure.KINDS:
+        model = object_structure.model_of(kind)
+        column = f'"{model._meta.db_table}"."{model._meta.get_field("structure").column}"'
+        has_pick = RawSQL(
+            f"jsonb_path_exists({column}, %s::jsonpath, %s::jsonb)",
+            params,
+            output_field=BooleanField(),
+        )
+        name = "key" if kind == "promo_group" else "pk"
+        found = (
+            model.objects.filter(structure__has_key="rows", structure__v=object_structure.VERSION)
+            .filter(has_pick)
+            .values_list(name, flat=True)
+        )
+        out += [object_structure.Ref(kind, key) for key in found]
+    return out
 
 
 def _structure_places(refs) -> list[str]:
     """Прежние хосты страниц (`catalog:<slug>`, `<kind>:<hex>`, `promo_group:<md5>`) —
-    у категории слаг читается одним запросом на всех."""
+    у категории слаг читается одним запросом на всех; категория без слага (удалена) места
+    не даёт."""
     from apps.core import object_structure
 
     slugs = {}
     cats = [r.key for r in refs if r.kind == "category"]
     if cats:
         model = object_structure.model_of("category")
-        slugs = dict(model._base_manager.filter(pk__in=cats).values_list("pk", "slug"))
+        slugs = dict(model.objects.filter(pk__in=cats).values_list("pk", "slug"))
     out = []
     for r in refs:
-        obj = SimpleNamespace(slug=slugs.get(r.key, "")) if r.kind == "category" else None
-        out.append(object_structure.legacy_host(r, obj))
+        if r.kind == "category":
+            slug = slugs.get(r.key) or ""
+            if not slug:
+                continue
+            out.append(object_structure.legacy_host(r, SimpleNamespace(slug=slug)))
+            continue
+        out.append(object_structure.legacy_host(r, None))
     return out
 
 
-def _drop_picks_in_structures(keys: set, *, pop_empty: bool = False) -> None:
+def _drop_picks_in_structures(keys: set, *, refs=None, pop_empty: bool = False) -> None:
     """FB-33 M6b1b (§5.2a, §6.2 Б): убрать баннеры `keys` из выбора блоков своих структур —
-    только узким системным входом `patch_system(caller="banner_delete")`. Вызов из веба
-    правит не больше `PATCH_WEB_MAX` копий; остальные — мёртвая ссылка в копии безвредна
-    (`resolve` пропускает удалённую запись), в журнал — предупреждение."""
+    только узким системным входом `patch_system(caller="banner_delete")`, по `remaining`
+    до пустого (не больше `_DROP_ROUNDS_MAX` вызовов). `refs` — адреса, отобранные ДО
+    транзакции (`_structures_with`; `patch_system` перечитывает копии под блокировкой).
+    Отказ проверки копии (`SchemaError`/`ValueError`) удаление баннера не откатывает: в
+    журнал — вид и ключ, мёртвая ссылка в копии безвредна (`resolve` её пропускает)."""
     from apps.core import object_structure
 
-    refs = _structures_with(keys)
+    refs = list(_structures_with(keys) if refs is None else refs)
     if not refs:
         return
 
@@ -328,21 +363,58 @@ def _drop_picks_in_structures(keys: set, *, pop_empty: bool = False) -> None:
         changed = False
         for holder in _row_picks(value):
             pick = holder.get("pick")
-            if isinstance(pick, list) and keys & set(pick):
-                holder["pick"] = [p for p in pick if p not in keys]
-                if pop_empty and not holder["pick"]:
+            if not isinstance(pick, list):
+                continue
+            kept = [p for p in pick if not (isinstance(p, str) and p in keys)]
+            if len(kept) != len(pick):
+                holder["pick"] = kept
+                if pop_empty and not kept:
                     holder.pop("pick")
                 changed = True
         return value if changed else None
 
-    result = object_structure.patch_system(refs, transform, caller="banner_delete")
-    if result.skipped or result.remaining:
+    skipped = 0
+    for _round in range(_DROP_ROUNDS_MAX):
+        try:
+            result = object_structure.patch_system(refs, transform, caller="banner_delete")
+        except ValueError as exc:  # `SchemaError` — подкласс: отказ проверки одной из копий
+            result = _drop_one_by_one(refs, transform, exc)
+        skipped += result.skipped
+        refs = list(result.remaining)
+        if not refs:
+            break
+    if skipped or refs:
         logger.warning(
             "banners: picks left in %d structures (skipped %d, capped %d)",
-            result.skipped + len(result.remaining),
-            result.skipped,
-            len(result.remaining),
+            skipped + len(refs),
+            skipped,
+            len(refs),
         )
+
+
+def _drop_one_by_one(refs: list, transform, exc):
+    """Вызов пачкой откатился отказом проверки (`patch_system` — всё или ничего): та же
+    пачка по одной копии, отказавшие — в журнал видом и ключом и в `skipped`."""
+    from apps.core import object_structure
+
+    batch, remaining = (
+        refs[: object_structure.PATCH_WEB_MAX],
+        refs[object_structure.PATCH_WEB_MAX :],
+    )
+    skipped = 0
+    for r in batch:
+        try:
+            object_structure.patch_system(r, transform, caller="banner_delete")
+        except ValueError as one:
+            skipped += 1
+            logger.warning(
+                "banners: pick kept in %s %s — copy refused (%s; batch: %s)",
+                r.kind,
+                r.key,
+                one,
+                exc,
+            )
+    return object_structure.Patched(0, skipped, remaining)
 
 
 def delete(tenant, banner) -> None:
@@ -355,6 +427,7 @@ def delete(tenant, banner) -> None:
     from apps.tenants.models import Tenant
 
     key = str(banner.pk)
+    refs = _structures_with({key})  # отбор копий — до блокировки (M6b1b, ревью БД)
     with transaction.atomic():
         fresh = Tenant.objects.select_for_update().filter(pk=tenant.pk).first()
         if fresh is not None:
@@ -369,7 +442,7 @@ def delete(tenant, banner) -> None:
                 fresh.site_config = config
                 fresh.save(update_fields=["site_config", "updated_at"])
                 tenant.site_config = config
-        _drop_picks_in_structures({key})
+        _drop_picks_in_structures({key}, refs=refs)
         path = (banner.image or {}).get("path") or ""
         banner.delete()
         if path:
@@ -628,12 +701,13 @@ def undo_legacy(tenant) -> int:
     from apps.core.models import Banner
     from apps.tenants.models import Tenant
 
+    imported_q = Q(legacy_key__startswith=_LEGACY_PREFIX) | Q(legacy_key__startswith=_BLOCK_PREFIX)
+    # отбор копий — до блокировки (M6b1b, ревью БД); `patch_system` перечитывает их под ней
+    refs = _structures_with(
+        {str(pk) for pk in Banner.objects.filter(imported_q).values_list("pk", flat=True)}
+    )
     with transaction.atomic():
-        imported = list(
-            Banner.objects.filter(
-                Q(legacy_key__startswith=_LEGACY_PREFIX) | Q(legacy_key__startswith=_BLOCK_PREFIX)
-            )
-        )
+        imported = list(Banner.objects.filter(imported_q))
         keys = {str(b.pk) for b in imported}
         fresh = Tenant.objects.select_for_update().filter(pk=tenant.pk).first()
         if fresh is not None and keys:
@@ -656,7 +730,7 @@ def undo_legacy(tenant) -> int:
                 fresh.save(update_fields=["site_config", "updated_at"])
                 tenant.site_config = raw
         if fresh is not None and keys:
-            _drop_picks_in_structures(keys, pop_empty=True)
+            _drop_picks_in_structures(keys, refs=refs, pop_empty=True)
         for banner in imported:
             banner.delete()
     return len(imported)

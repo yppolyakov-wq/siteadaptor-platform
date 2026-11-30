@@ -192,7 +192,11 @@ def _axes_done(config, kind):
     }.get(kind)
     if step is None:
         return config
-    out, _result = step(copy.deepcopy(config or {}), pao.build_index())
+    from apps.core import page_axes_migration as pam
+
+    out, result = step(copy.deepcopy(config or {}), pao.build_index())
+    # шаг не должен отказать (иначе кандидат строился бы не по итогу деплоя)
+    assert result.status in ("", pam.DONE, pam.SAME), (kind, result.status, result.notes)
     return out
 
 
@@ -247,6 +251,12 @@ def golden_text(html: str) -> str:
     if _GOLDEN_MODE["mode"] == "born":
         return _PB_HOST_ATTR.sub("", html)
     return html
+
+
+def golden_rewrites() -> bool:
+    """Можно ли переснимать эталон в этом тесте (`<MOD>_GOLDEN=update`): только в режиме
+    «legacy» — «born» обязан совпасть с эталоном, а не переписать его."""
+    return _GOLDEN_MODE["mode"] != "born"
 
 
 @pytest.fixture

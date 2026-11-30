@@ -506,14 +506,7 @@ def _render_part(context, template_name: str, ctx: dict) -> str:
 def _own_site(request, own_page):
     """Нормализованный и локализованный конфиг страницы объекта — памяткой тега
     `page_blocks` (`request._page_blocks_site`), без повторного разбора на каждый блок."""
-    from apps.core import page_settings
-
-    try:
-        raw = page_settings.raw_config(request)
-    except Exception:  # noqa: BLE001 — превью не должно ронять витрину
-        logger.warning("siteui: raw_config failed, using saved config", exc_info=True)
-        raw = getattr(getattr(request, "tenant", None), "site_config", None)
-    raw = _own_raw(request, raw, own_page)
+    raw = _own_raw(request, _shown_raw(request), own_page)
     cache_key = ("_pb_site", get_language())
     cached = getattr(request, "_page_blocks_site", None)
     if cached and cached[0] == cache_key and cached[1] is raw:
@@ -531,18 +524,14 @@ def _structure_host(request, own_page) -> str:
     общий хост вида (строки копии в нём — `detail_parts.page_config`); у наследующей — тот же
     общий хост, что у не тронутой без своей схемы («Alle Kategorien» / «Alle
     Angebotsgruppen», иначе каталог / обзор)."""
-    from apps.core import object_structure, page_settings
+    from apps.core import object_structure
 
     if own_page.state == object_structure.STATE_OWN:
         return own_page.shared_host
-    try:
-        raw = page_settings.raw_config(request)
-    except Exception:  # noqa: BLE001 — превью не должно ронять витрину
-        logger.warning("siteui: raw_config failed, using saved config", exc_info=True)
-        raw = getattr(getattr(request, "tenant", None), "site_config", None)
+    raw = _shown_raw(request) or {}
     if own_page.ref.kind == "category":
-        return siteconfig.shared_category_host(raw or {})
-    return siteconfig.shared_promo_group_host(raw or {})
+        return siteconfig.shared_category_host(raw)
+    return siteconfig.shared_promo_group_host(raw)
 
 
 def _own_page(context):
@@ -747,26 +736,23 @@ def _place_rows(context, request, kind, obj) -> list:
     отметкой (`v`) — строки её эффективной страницы под общим хостом вида (у своей — копия);
     мёртвые хосты `<kind>:<hex>` / `catalog:<slug>` не читаются. Не тронутая — как прежде:
     своя схема категории либо каталог; у объекта — общий хост и его свои блоки (R5)."""
-    from apps.core import object_structure, page_settings
+    from apps.core import object_structure
 
-    tenant = getattr(request, "tenant", None)
-    try:
-        raw = page_settings.raw_config(request)
-    except Exception:  # noqa: BLE001 — превью не должно ронять витрину
-        logger.warning("place_banners: raw_config failed, using saved config", exc_info=True)
-        raw = getattr(tenant, "site_config", None)
     own = {"promotion": "promo"}.get(kind, kind)
     own_page = _own_page(context)
-    if (
+    mine = (
         own_page is not None
         and own_page.ref.kind == own
+        and str(own_page.ref.key) == str(getattr(obj, "pk", ""))  # страница этого объекта
         and own_page.state != object_structure.STATE_LEGACY
-    ):
-        if own_page.state == object_structure.STATE_OWN:
-            return list(own_page.rows)
+    )
+    if mine and own_page.state == object_structure.STATE_OWN:
+        return list(own_page.rows)  # своя копия — без чтения конфига
+    raw = _shown_raw(request) or {}
+    if mine:
         host = own_page.shared_host
         if kind == "category":
-            host = siteconfig.shared_category_host(raw or {})
+            host = siteconfig.shared_category_host(raw)
         return siteconfig.page_rows(siteconfig.normalize(raw), host)
     config = siteconfig.normalize(raw)
     if kind == "category":

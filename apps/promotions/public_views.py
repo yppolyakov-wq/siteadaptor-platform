@@ -760,7 +760,7 @@ def promotion_list(request):
     # FB-33 M6b1b (§6.1, §6.4): страница группы — её эффективная страница до первого чтения
     # конфига (`promo_index_layout` и строки копии); «+1» — строка `PromoGroupPage` по ключу
     own_page = None
-    if sel["gruppe"]:
+    if _group_key_readable(sel["gruppe"]):  # длинный или с управляющими — без запроса
         own_page = detail_parts.object_page(request, page_cfg, "promo_group", sel["gruppe"])
         page_cfg = detail_parts.request_page_config(request, page_cfg, own_page)
     cfg = siteconfig.normalize(page_cfg)
@@ -1599,6 +1599,16 @@ def _facets_narrow(sel: dict, params) -> bool:
     if (params.get("q") or "").strip():
         return True
     return any(sel.get(key) for key in _NARROWING_FACETS)
+
+
+def _group_key_readable(key) -> bool:
+    """FB-33 M6b1b: ключ `?gruppe=` может быть ключом строки `PromoGroupPage` — непустой,
+    не длиннее `object_structure.GROUP_KEY_MAX`, без управляющих символов (Unicode C)."""
+    import unicodedata
+
+    if not isinstance(key, str) or not key or len(key) > object_structure.GROUP_KEY_MAX:
+        return False
+    return not any(unicodedata.category(ch)[0] == "C" for ch in key)
 
 
 def _parent_parts(base_raw, cfg, own_page, parent):

@@ -454,6 +454,10 @@ def test_m6_copy_setting_readers_listed():
 #: M6b1b (2026-11-30): 400 товаров, копии у 30 %, копия 8 крупных блоков — 4,8 КБ текста,
 #: в строке 674 Б (сжата, ниже порога TOAST); список товаров 24,1 мс без `defer` и
 #: 24,4 мс с ним — основания нет, список пуст.
+#: Перемер ревью БД (2026-11-30): 400 товаров, копии у 30 %, 12 блоков из случайных немецких
+#: слов + `i18n` en/tr/ru/uk — текст копии 43,7 КБ, в строке `pg_column_size` 12,5 КБ (ср.;
+#: макс. 12,6 КБ, вынесено в TOAST); лучшее из 7: список товаров 67–80 мс без `defer`,
+#: 25–26 мс с `defer("structure")` (−61…68 %) — разница ≥ 10 %, решение — за координатором.
 BULK_DEFER: dict = {}
 BULK_READERS = ("apps/catalog/feed.py", "apps/aggregator/tasks.py", "apps/catalog/google.py")
 
@@ -472,8 +476,6 @@ def test_m6_bulk_readers_defer_structure():
 
 
 # правки ревью M6b1b ───────────────────────────────────────────────────────────────────────
-
-REVIEW_FIX = pytest.mark.xfail(strict=True, reason="M6b1b: правки ревью")
 
 
 def _strip_host(html: str) -> str:
@@ -494,7 +496,6 @@ def _born(kind, obj, tenant):
     assert os_.state_of(obj) == "own"
 
 
-@REVIEW_FIX
 @pytest.mark.parametrize(("kind", "anchor"), [("service", "video"), ("event", "idea")])
 def test_m6_candidate_own_anchors_do_not_move_shared_blocks(site, kind, anchor):
     """Ревью HIGH: голые якоря разделов своего хоста — места СВОИХ блоков; кандидат не
@@ -522,7 +523,6 @@ def test_m6_candidate_own_anchors_do_not_move_shared_blocks(site, kind, anchor):
     assert _strip_host(new) == _strip_host(old)
 
 
-@REVIEW_FIX
 def test_m6_category_inherit_candidate_without_root_axes(site, monkeypatch):
     """Ревью MEDIUM: наследующая категория → своя копия без правок (не-legacy кандидат) —
     та же страница; оси корня каталога (вид «Regale» строками) без «Alle Kategorien» на
@@ -565,7 +565,6 @@ def _cats_with_pick(site, monkeypatch, n, *keys, prefix="cat"):
     return cats
 
 
-@REVIEW_FIX
 def test_m6_banner_delete_survives_refused_copy(site, monkeypatch):
     """Ревью MEDIUM: отказ проверки копии при записи (`SchemaError`) не откатывает удаление
     баннера (не 500); выбор в копии остаётся мёртвой ссылкой."""
@@ -579,7 +578,6 @@ def test_m6_banner_delete_survives_refused_copy(site, monkeypatch):
     assert not Banner.objects.filter(pk=b.pk).exists()
 
 
-@REVIEW_FIX
 def test_m6_banner_places_query_count_flat(site, monkeypatch):
     """Ревью MEDIUM: `places()` отбирает копии в БД — число запросов не зависит от числа
     копий, JSON копий не выгружается (копии без баннера не грузятся)."""
@@ -602,7 +600,6 @@ def test_m6_banner_places_query_count_flat(site, monkeypatch):
     assert counts[1] == counts[6], counts
 
 
-@REVIEW_FIX
 def test_m6_banner_delete_past_web_cap(site, monkeypatch):
     """Ревью MEDIUM: копий больше `PATCH_WEB_MAX` — удаление чистит все (крутит
     `patch_system` по `remaining`), а не оставляет `pick` из мёртвых ключей."""
@@ -619,7 +616,6 @@ def test_m6_banner_delete_past_web_cap(site, monkeypatch):
     assert left == []
 
 
-@REVIEW_FIX
 def test_m6_banner_picks_tolerate_raw_json(monkeypatch):
     """Ревью MEDIUM: сырой JSON копии — `rows` не список, в `pick` словари и списки: обход
     берёт только строки, без `TypeError`."""
@@ -642,7 +638,6 @@ def test_m6_banner_picks_tolerate_raw_json(monkeypatch):
     assert seen["t"]({"rows": "x"}) is None
 
 
-@REVIEW_FIX
 def test_m6_banner_place_of_deleted_category_skipped(site):
     """Ревью LOW: категория без слага (удалена) места «Wo zeigen» не даёт."""
     import uuid
@@ -652,7 +647,6 @@ def test_m6_banner_place_of_deleted_category_skipped(site):
     assert banners._structure_places([os_.Ref("category", uuid.uuid4())]) == []
 
 
-@REVIEW_FIX
 def test_m6_place_rows_own_copy_of_this_object_only(site, monkeypatch):
     """Ревью LOW: строки своей копии — без чтения конфига и только для страницы ЭТОГО
     объекта (страница другой категории того же вида их не получает)."""
@@ -678,7 +672,6 @@ def test_m6_place_rows_own_copy_of_this_object_only(site, monkeypatch):
     assert not any(r.get("id") == "bp2" for r in rows)
 
 
-@REVIEW_FIX
 @pytest.mark.parametrize("bad", ["x" * (os_.GROUP_KEY_MAX + 1), "Som\x07mer"])
 def test_m6_group_key_unreadable_no_query(site, bad):
     """Ревью LOW: `?gruppe=` длиннее `GROUP_KEY_MAX` или с управляющими символами —
