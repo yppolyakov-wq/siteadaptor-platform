@@ -511,6 +511,10 @@ c) история броней (email-связка с Customer) → d) наст�
     - ⏳ ст.7 · 7.15 — M2i-7.1: повтор возврата покрывает и «владелец отменил оплаченный заказ, Stripe отказал» — сообщить владельцу как улучшение.
     - ⏳ S13-D5-event-cancel — сводка владельцу «Veranstaltung abgesagt» (`events/services.py:607`, ключ `event-cancel:…:owner`) несёт коды билетов клиентов; по Art. 17 не стирается (`crm.dsgvo.OWNER_MAIL_EXEMPT`, ревью §10.6) — стирать ли и её (тогда коды билетов клиента — в префиксы).
   - **Код-редактор:**
+    - ⏳ ст.18 · M6c2b-1 — ★ настройки на странице объекта: писатель `_own_setting_op` готов, `site_schema.setting_codes`/`row_settings` для кода объекта отдают `[]` (замки `test_fb29_object_blocks.py::test_object_page_has_no_type_settings`, `test_tour_object_blocks…`; `settings_groups`/`related_view` читают тип, а не копию) — M6c3/M6c4 с переписью этих замков.
+    - ⏳ ст.18 · M6c2b-2 — `object_structure.write`: перепроверка `_type_active` под блокировкой (LOW, гонка «модуль выключен между разбором и записью»); откат — краснит `test_fb33_m6a2_writer.py` (пишут событие при выключенном events).
+    - ⏳ ст.18 · M6c2b-3 — семантика «сброс → набран перевод → Speichern» пишет копию (первая правка, решение 9), а не сброс; §7.3 буквой говорит `write(None)` — сверить на обходе владельца.
+    - ⏳ ст.18 · M6c2b-4 — `code_for_path` без пользователя (`_page_path` «von», `window_links`) не фильтрует неактивные объекты по `may_view` (sec L-4).
     - ✅ (ст.16, 2026-11-27) ст.4 · 4.1a — M3-5c: переводы USP (полоса доверия) в окне (`_bw_usp.html`; `block_i18n.py` usp не знает). — сделано T1a (вид `usp` в `block_i18n`), «Übersetzen» — T3b.
     - ✅ (ст.16, 2026-11-27) ст.4 · 4.1b — M3-5c: переводы SEO страницы в окне (`_bw_seo.html`). — сделано T1b (вид `seo`, `page_seo(locale=)`), «Übersetzen» — T3b.
     - ✅ (ст.16, 2026-11-27) ст.4 · 4.2 — «Deutsch (Grundtext)» и язык бизнеса первым во вкладке «Felder» (`block_i18n.py:787`; в `form_spec.py` нет). — сделано T2 (`i18n_input.window_langs`).
@@ -616,6 +620,8 @@ c) история броней (email-связка с Customer) → d) наст�
     - ⏳ ст.12 · 12.11 — K: `registration.collect` не сверяет select со списком (формула `=…` в CSV; `registration.py:101`) → ст.13 D6.
     - ⏳ S13-D5-offer — предложение без FK на клиента (только `Offer.customer_email`) при удалении по Art. 17 сохраняет `customer_name`/`customer_email`/`note`: `ERASURE_POLICY` идёт по FK, в `_email_linked` оферт нет (письма владельцу о нём D5 уже стирает по адресу).
   - **a11y:**
+    - ⏳ ст.18 · M6c2b-5 — без права просмотра страницы объекта — голый 404; с JS `aufbau.js:245,1238` пишет «nicht gespeichert … neu laden» (a11y M2) — честная короткая страница в M6c3 (шаблон).
+    - ⏳ ст.18 · M6c2b-6 — отмена, вернувшая страницу к общей структуре, не объявляется; подписи «eigene Struktur» у живых групп в выборе; абзац `skipped` над кнопками (решение 26) — M6c3 (a11y L1–L3).
     - ⏳ ст.13 · S13-base-role — роль сообщения об ошибке в `storefront/_base.html` (`status` → `alert`).
     - ⏳ ст.13 · S13-kds — доска KDS: `text-gray-400` (контраст 2.54), кнопки 36 px.
     - ⏳ ст.13 · S13-event-form — имя/e-mail/телефон брони события только с placeholder (без `<label>`, `autocomplete`), без `maxlength` (эталоны).
@@ -682,6 +688,7 @@ c) история броней (email-связка с Customer) → d) наст�
     - ⏳ передача · F31 — нет защиты от ручного `migrate` в обход `run_locked`.
     - ❓ передача · F32 — диск сервера (`docker system df`).
   - **Уборка:**
+    - ⏳ ст.18 · M6c2b-7 — мёртвый старый путь коммита объектов `aufbau_draft._commit_object`/`_commit_sections`/`OBJECT_EDIT_VIEWS` (недостижим: `is_own_code` покрывает `OBJECT_KINDS`); держат замки `test_fb33_m2b2b_review.py::test_commit_is_called_with_the_request_user`, `test_fb33_m6a2_registry.py:46` — снять вместе (стопка 20).
     - ⏳ ст.13 · S13-mark-paid — тело `mark_*_paid` трижды (`booking`, `stays`, `events/payments.py`) и второй платёж заказа inline в `orders/payments.py:592-633` рядом с `payment_holds.is_extra_payment/record_extra_payment` — свести в один помощник (итоговое ревью стопки 13).
     - ⏳ ст.1 · 1.6a — старый конструктор (`site_home.html`) подписывает виды FAQ по `SECTION_STYLE_LABELS`, не по `faq_views` (`siteconfig.py:4766`).
     - ⏳ ст.1 · 1.12 — `media_registry` не учитывает фото блоков (при сборке мусора медиа — `INACTIVE_FIELDS`).
