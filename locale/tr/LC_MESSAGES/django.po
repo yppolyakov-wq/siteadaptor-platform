@@ -41276,3 +41276,21 @@ msgstr[1] "%(m)s etkinlik ve tur içinden %(n)s tanesi için geçerli."
 #, python-format
 msgid "Die Ansicht wurde auf Seiten mit eigener Struktur nicht übernommen: %(n)s."
 msgstr "Görünüm kendi yapısı olan sayfalara uygulanmadı: %(n)s."
+
+msgid "Diese Kategorie-Seite darf nur ändern, wer auch Kategorien bearbeiten darf."
+msgstr "Bu kategori sayfasını yalnızca kategorileri de düzenleyebilen kişi değiştirebilir."
+
+msgid "Diese Seite einer Aktionsgruppe darf nur ändern, wer auch Aktionen bearbeiten darf."
+msgstr "Bu kampanya grubu sayfasını yalnızca kampanyaları da düzenleyebilen kişi değiştirebilir."
+
+msgid "Diese Seite gibt es nicht mehr. Bitte die Seitenliste neu öffnen."
+msgstr "Bu sayfa artık yok. Lütfen sayfa listesini yeniden açın."
+
+msgid "Der Entwurf ist zu groß geworden. Bitte zuerst speichern oder Blöcke entfernen."
+msgstr "Taslak çok büyüdü. Lütfen önce kaydedin veya bazı blokları kaldırın."
+
+#, python-format
+msgid "Die Ansicht wurde auf %(n)s Seite mit eigener Struktur nicht übernommen. Bitte diese Seite im Seitenaufbau anpassen."
+msgid_plural "Die Ansicht wurde auf %(n)s Seiten mit eigener Struktur nicht übernommen. Bitte diese Seiten im Seitenaufbau anpassen."
+msgstr[0] "Görünüm, kendi yapısı olan %(n)s sayfaya uygulanmadı. Lütfen sayfa yapısında uyarlayın."
+msgstr[1] "Görünüm, kendi yapısı olan %(n)s sayfaya uygulanmadı. Lütfen sayfa yapısında uyarlayın."

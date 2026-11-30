@@ -41511,3 +41511,23 @@ msgstr[3] "Діє для %(n)s з %(m)s подій і турів."
 #, python-format
 msgid "Die Ansicht wurde auf Seiten mit eigener Struktur nicht übernommen: %(n)s."
 msgstr "Вигляд не застосовано до сторінок із власною структурою: %(n)s."
+
+msgid "Diese Kategorie-Seite darf nur ändern, wer auch Kategorien bearbeiten darf."
+msgstr "Цю сторінку категорії може змінювати лише той, хто може редагувати й категорії."
+
+msgid "Diese Seite einer Aktionsgruppe darf nur ändern, wer auch Aktionen bearbeiten darf."
+msgstr "Цю сторінку групи акцій може змінювати лише той, хто може редагувати й акції."
+
+msgid "Diese Seite gibt es nicht mehr. Bitte die Seitenliste neu öffnen."
+msgstr "Цієї сторінки більше немає. Відкрийте список сторінок знову."
+
+msgid "Der Entwurf ist zu groß geworden. Bitte zuerst speichern oder Blöcke entfernen."
+msgstr "Чернетка стала завеликою. Спершу збережіть її або видаліть частину блоків."
+
+#, python-format
+msgid "Die Ansicht wurde auf %(n)s Seite mit eigener Struktur nicht übernommen. Bitte diese Seite im Seitenaufbau anpassen."
+msgid_plural "Die Ansicht wurde auf %(n)s Seiten mit eigener Struktur nicht übernommen. Bitte diese Seiten im Seitenaufbau anpassen."
+msgstr[0] "Вигляд не застосовано до %(n)s сторінки з власною структурою. Налаштуйте її в «Структурі сторінки»."
+msgstr[1] "Вигляд не застосовано до %(n)s сторінок з власною структурою. Налаштуйте їх у «Структурі сторінки»."
+msgstr[2] "Вигляд не застосовано до %(n)s сторінок з власною структурою. Налаштуйте їх у «Структурі сторінки»."
+msgstr[3] "Вигляд не застосовано до %(n)s сторінок з власною структурою. Налаштуйте їх у «Структурі сторінки»."

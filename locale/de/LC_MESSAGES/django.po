@@ -41216,3 +41216,21 @@ msgstr[1] "Gilt für %(n)s von %(m)s Veranstaltungen und Touren."
 #, python-format
 msgid "Die Ansicht wurde auf Seiten mit eigener Struktur nicht übernommen: %(n)s."
 msgstr "Die Ansicht wurde auf Seiten mit eigener Struktur nicht übernommen: %(n)s."
+
+msgid "Diese Kategorie-Seite darf nur ändern, wer auch Kategorien bearbeiten darf."
+msgstr "Diese Kategorie-Seite darf nur ändern, wer auch Kategorien bearbeiten darf."
+
+msgid "Diese Seite einer Aktionsgruppe darf nur ändern, wer auch Aktionen bearbeiten darf."
+msgstr "Diese Seite einer Aktionsgruppe darf nur ändern, wer auch Aktionen bearbeiten darf."
+
+msgid "Diese Seite gibt es nicht mehr. Bitte die Seitenliste neu öffnen."
+msgstr "Diese Seite gibt es nicht mehr. Bitte die Seitenliste neu öffnen."
+
+msgid "Der Entwurf ist zu groß geworden. Bitte zuerst speichern oder Blöcke entfernen."
+msgstr "Der Entwurf ist zu groß geworden. Bitte zuerst speichern oder Blöcke entfernen."
+
+#, python-format
+msgid "Die Ansicht wurde auf %(n)s Seite mit eigener Struktur nicht übernommen. Bitte diese Seite im Seitenaufbau anpassen."
+msgid_plural "Die Ansicht wurde auf %(n)s Seiten mit eigener Struktur nicht übernommen. Bitte diese Seiten im Seitenaufbau anpassen."
+msgstr[0] "Die Ansicht wurde auf %(n)s Seite mit eigener Struktur nicht übernommen. Bitte diese Seite im Seitenaufbau anpassen."
+msgstr[1] "Die Ansicht wurde auf %(n)s Seiten mit eigener Struktur nicht übernommen. Bitte diese Seiten im Seitenaufbau anpassen."
