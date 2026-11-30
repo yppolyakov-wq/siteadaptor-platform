@@ -7,6 +7,7 @@ from urllib.parse import quote
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.http import Http404
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils.http import urlencode
@@ -270,6 +271,15 @@ def site_schema_view(request):
 
     tenant = request.tenant
     code = request.GET.get("seite") or request.POST.get("seite") or "home"
+    if request.method != "POST" and aufbau_draft.is_own_code(code):
+        # FB-33 M6c2b (§8.5, S-8, решение 11): страница своей структуры раскрывает имя объекта
+        # и тексты его блоков — одного `website.view` мало, нужно право просмотра вида (экран,
+        # подтверждение сброса, фрагмент и окно блока, возврат из формы баннера); запись
+        # проверяет каждая точка входа черновика (`aufbau_draft._require`)
+        from apps.core import object_structure
+
+        if not object_structure.may_view(request.user, code.split("@", 1)[0]):
+            raise Http404
     if request.method == "POST":
         op = request.POST.get("op", "")
         ref = request.POST.get("ref", "")

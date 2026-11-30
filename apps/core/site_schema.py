@@ -872,14 +872,44 @@ def promo_group_pages(config: dict) -> list[SubPage]:
     from apps.tenants import siteconfig
 
     blocks = (config or {}).get("page_blocks") or {}
+    own_pages = _own_group_pages()
     own, rest = [], []
+    live = set()
     for key, label in live_promo_groups():
+        live.add(key)
         host = siteconfig.promo_group_host(key)
         preview = f"{reverse('storefront-aktionen')}?{urlencode({'gruppe': key})}"
         page = SubPage(f"{PROMO_GROUP}@{host}", label, host, preview)
-        (own if host in blocks else rest).append(page)
+        (own if host in blocks or key in own_pages else rest).append(page)
+    for key, host in own_pages.items():
+        # FB-33 M6c2b (решение 27, §8.5): страница группы со своей структурой, пережившая
+        # последнюю акцию, — в выборе: открывается и сбрасывается (второй источник
+        # `object_structure.ref_for_code`); без своей структуры смотреть нечего — её нет
+        if key in live or not host:
+            continue
+        preview = f"{reverse('storefront-aktionen')}?{urlencode({'gruppe': key})}"
+        label = f"{key} — {_('eigene Struktur')}"
+        own.append(SubPage(f"{PROMO_GROUP}@{host}", label, host, preview))
     key = lambda p: p.label.lower()  # noqa: E731
     return sorted(own, key=key) + sorted(rest, key=key)
+
+
+def _own_group_pages() -> dict[str, str]:
+    """`{ключ: хост}` строк `PromoGroupPage` со своей структурой (`object_structure.own_q`), до
+    `PROMO_GROUP_ROWS_MAX`; сбой чтения — пусто (в лог), выбор страниц не падает."""
+    from apps.core import object_structure
+    from apps.promotions.models import PromoGroupPage
+
+    try:
+        rows = (
+            PromoGroupPage.objects.filter(object_structure.own_q())
+            .order_by("key")
+            .values_list("key", "host")[:PROMO_GROUP_ROWS_MAX]
+        )
+        return dict(rows)
+    except DatabaseError:
+        logger.warning("site_schema: own promo group pages lookup failed", exc_info=True)
+        return {}
 
 
 def promo_group_key(host: str) -> str:
@@ -941,8 +971,9 @@ def code_for_path(tenant, path: str) -> str:
     return ""
 
 
-def _path_ref(path: str) -> str:
-    """pk или адрес объекта из пути витрины ("" — путь без объекта)."""
+def _path_ref(path: str) -> dict:
+    """Объект из пути витрины: `{"pk"}`, `{"slug"}` или `{"pslug", "cslug"}` (SEO-адрес товара,
+    KAT-3); `{}` — путь без объекта."""
     from urllib.parse import urlsplit
 
     from django.urls import Resolver404
@@ -951,33 +982,57 @@ def _path_ref(path: str) -> str:
     try:
         kwargs = resolve_url(urlsplit(path).path or "/", urlconf="config.urls_tenant").kwargs
     except (Resolver404, ValueError):
-        return ""
-    return str(kwargs.get("pk") or kwargs.get("slug") or "")
+        return {}
+    for name in ("pk", "slug"):
+        if kwargs.get(name):
+            return {name: str(kwargs[name])}
+    if kwargs.get("pslug"):  # FB-33 M6c2b: SEO-адрес товара
+        return {"pslug": str(kwargs["pslug"]), "cslug": str(kwargs.get("cslug") or "")}
+    return {}
 
 
-def _own_code(tenant, type_code: str, ref: str) -> str:
-    """Код строки своих блоков объекта страницы (`ref` — pk или адрес из пути) либо "":
-    вид без своих блоков, объекта нет, своих блоков у него нет."""
+def _path_object(kind: str, ref: dict):
+    """Объект вида `kind` по разобранному пути (`_path_ref`) с полем `structure` или None —
+    тот же разбор, что у вьюхи витрины (товар по SEO-адресу — с категорией или без)."""
+    model = object_model(kind)
+    qs = model.objects.only("pk", "structure")
+    route = _OBJECT_PREVIEW_ROUTES.get(kind)
+    if ref.get("pslug"):
+        if kind != "product":
+            return None
+        if ref.get("cslug"):
+            qs = qs.filter(slug=ref["pslug"], category__slug=ref["cslug"])
+        else:
+            qs = qs.filter(slug=ref["pslug"], category__isnull=True)
+        return qs.filter(is_active=True).first()
+    if route:  # адрес по своему полю (тур — slug)
+        value = ref.get("slug") or ref.get("pk")
+        return qs.filter(**{route[1]: value}).first() if value else None
+    return qs.filter(pk=uuid.UUID(str(ref.get("pk") or ref.get("slug")))).first()
+
+
+def _own_code(tenant, type_code: str, ref: dict) -> str:
+    """Код строки своей структуры объекта страницы (`ref` — разбор пути, `_path_ref`) либо "":
+    вид без своей структуры, объекта нет, ни своей копии в поле (`object_structure.state_of`),
+    ни старых своих блоков (`page_blocks`) у него нет."""
+    from apps.core import object_structure
+
     if not ref:
         return ""
     blocks = (getattr(tenant, "site_config", None) or {}).get("page_blocks") or {}
-    if not blocks:
-        return ""  # своих блоков нет ни у кого — без запроса к базе
     kinds = [type_code, *(k for k, shared in OBJECT_PAGE_TYPES.items() if shared == type_code)]
     for kind in kinds:
         if kind not in OBJECT_KINDS:
             continue
-        route = _OBJECT_PREVIEW_ROUTES.get(kind)
         try:
-            if route:  # адрес по своему полю (тур — slug)
-                obj = object_model(kind).objects.filter(**{route[1]: ref}).only("pk").first()
-                hexed = obj.pk.hex if obj else ""
-            else:
-                hexed = uuid.UUID(str(ref)).hex
-        except (ValueError, TypeError):
+            obj = _path_object(kind, ref)
+        except (ValueError, TypeError, AttributeError):
+            continue
+        hexed = obj.pk.hex if obj is not None else ""
+        if not hexed:
             continue
         host = f"{kind}:{hexed}"
-        if hexed and blocks.get(host):
+        if object_structure.state_of(obj) == object_structure.STATE_OWN or blocks.get(host):
             return f"{kind}@{host}"
     return ""
 

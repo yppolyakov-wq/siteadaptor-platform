@@ -159,6 +159,20 @@ def _key(code: str) -> str:
     return OWN_KEY if is_own_code(code) else SESSION_KEY
 
 
+def _require(request, code) -> None:
+    """FB-33 M6c2b (§7.4, Р3-S3): у кода своей структуры каждая точка входа черновика первым
+    действием проверяет оба права (`website.edit` и право формы вида, `object_structure.require`)
+    — до чтения и создания черновика: черновик приходит от клиента, проверки на входе страницы
+    мало. Вид — из префикса кода (права от объекта не зависят); жив ли объект, решает разбор
+    кода дальше (`object_structure.ref_for_code`). Отказ — `SchemaError("rights")`."""
+    if not is_own_code(code):
+        return
+    from apps.core import object_structure
+
+    kind = code.split("@", 1)[0]
+    object_structure.require(getattr(request, "user", None), object_structure.Ref(kind, None))
+
+
 def _expired(draft: dict) -> bool:
     """«Пустой» черновик (только снимок окна, FB-33 M3-1b) старше суток — как его нет."""
     if not draft.get(IDLE_KEY):
@@ -1167,6 +1181,7 @@ def cancel(request, tenant, code: str, ref: str, token: str = "") -> str:
     тем временем сохранили в другом месте, черновик не трогаем."""
     from apps.tenants import siteconfig
 
+    _require(request, code)  # FB-33 M6c2b: права — до черновика
     if is_own_code(code):  # FB-33 M6c2b
         return _own_cancel(request, tenant, code, ref, token)
     _pt, host, home = site_schema.resolve(tenant, code)
@@ -1219,6 +1234,7 @@ def op(
     окна иначе молча откатил бы и её (скрытие, перестановку)."""
     from apps.tenants import siteconfig
 
+    _require(request, code)  # FB-33 M6c2b: права — до черновика и до разбора операции
     if is_own_code(code):  # FB-33 M6c2b: страница своей структуры — черновик копии
         return _own_op(
             request,
@@ -1416,10 +1432,12 @@ def setting_op(
     from apps.core import page_settings
     from apps.tenants import siteconfig
 
+    _require(request, code)  # FB-33 M6c2b: права — до черновика
     if is_own_code(code):
-        # FB-33 M6c2b: настройки страницы своей структуры — часть копии (§7.4); запись в
-        # настройки ТИПА отсюда закрыта, пока черновик копии их не держит (срез экрана)
-        raise site_schema.SchemaError("setting")
+        # FB-33 M6c2b (§6.3, §7.4): настройка страницы своей структуры — в копию черновика, не
+        # в настройки типа; «auf alle Listen» здесь нет (`apply_all` не действует)
+        _own_setting_op(request, tenant, code, setting, value, output, ref, token)
+        return []
     _pt, host, home = site_schema.resolve(tenant, code)
     codes = site_schema.setting_codes(tenant, code)
     if setting not in codes:
@@ -1472,6 +1490,7 @@ def setting_op(
 
 
 def discard(request, code: str) -> None:
+    _require(request, code)  # FB-33 M6c2b: права — до черновика
     _put(request, code, None)
     if is_own_code(code) and code in _all(request):
         _drop_old_form(request, code)
@@ -1485,6 +1504,7 @@ def commit(request, tenant, code: str, *, force: bool = False, notes: list | Non
     from apps.tenants import siteconfig
     from apps.tenants.models import Tenant
 
+    _require(request, code)  # FB-33 M6c2b: права — до черновика; `force` их не снимает
     if is_own_code(code):  # FB-33 M6c2b: копия — писателем, конфиг — по ключам
         return _own_commit(request, tenant, code, force, notes)
     draft = get(request, code)
@@ -2195,10 +2215,73 @@ def _own_cancel(request, tenant, code: str, ref: str, token: str) -> str:
         return CANCEL_CONFLICT
     before = copy.deepcopy(draft["items"])
     _revert(draft, ref, proto)
+    _restore_own_settings(full, r, obj, draft, proto)
     _sync_scope(_own_config(full, host), draft)
     _own_sync(full, r, obj, host, draft, before, "delete", ref, None, tenant=tenant)
     _own_settle(request, code, draft, ref)
     return CANCEL_DONE
+
+
+#: ключ снимка окна: настройки копии до первой их правки в этом окне (`{код: значение}`)
+OWN_SETTINGS_SNAPSHOT = "osettings"
+
+
+def _own_template(config: dict, r, obj, draft: dict) -> dict:
+    """Копия черновика или то, что страница показывает без него (шаблон `_own_sync`)."""
+    if isinstance(draft.get("copy"), dict):
+        return copy.deepcopy(draft["copy"])
+    return copy.deepcopy(_base_body(config, r, obj, draft))
+
+
+def _restore_own_settings(config: dict, r, obj, draft: dict, proto: dict) -> None:
+    """«Abbrechen» окна: настройки копии, правленные в этом окне, — как при его открытии."""
+    saved = proto.get(OWN_SETTINGS_SNAPSHOT)
+    if not isinstance(saved, dict) or not saved:
+        return
+    body = _own_template(config, r, obj, draft)
+    settings = dict(body.get("settings") or {})
+    settings.update(copy.deepcopy(saved))
+    body["settings"] = settings
+    draft["copy"] = body
+
+
+def _own_setting_op(request, tenant, code, setting, value, output, ref, token) -> None:
+    """`setting_op` страницы своей структуры (§6.3, §7.4): значение — в `settings` копии
+    черновика (форма — как в нормализованном конфиге под `config_key`), настройки типа не
+    меняются. Коды — только те, что копия хранит (`stored_setting_codes`); иначе
+    `SchemaError("setting")`. Совпала копия с тем, что страница показывает без черновика, —
+    копии нет (`_own_sync`)."""
+    from apps.core import object_structure, page_settings
+    from apps.tenants import siteconfig
+
+    r, obj, host = _own_target(tenant, code)
+    if setting not in object_structure.stored_setting_codes(r.kind):
+        raise site_schema.SchemaError("setting")
+    ref = _alias(ref)
+    full = siteconfig.normalize(tenant.site_config)
+    draft, _existed = _own_working(request, code, full, r, obj, host)
+    body = _own_template(full, r, obj, draft)
+    settings = dict(body.get("settings") or {})
+    shown = {**full, object_structure.config_key(setting): copy.deepcopy(settings.get(setting))}
+    gate = page_settings.composition_gate(full)
+    cleaned = page_settings.validate(tenant, setting, value, gate, config=shown)
+    after = page_settings.apply_override(shown, setting, cleaned, output)
+    key = object_structure.config_key(setting)
+    token = clean_token(token)
+    before = copy.deepcopy(draft) if token and ref else None
+    previous = copy.deepcopy(settings.get(setting))
+    settings[setting] = copy.deepcopy(siteconfig.normalize(after).get(key))
+    body["settings"] = settings
+    draft["copy"] = body
+    items_before = copy.deepcopy(draft["items"])
+    if before is not None:
+        _snapshot(tenant, code, host, draft, ref, token, source=before)
+        proto = (draft.get(WINDOW_KEY) or {}).get(ref)
+        if isinstance(proto, dict):
+            kept = proto.setdefault(OWN_SETTINGS_SNAPSHOT, {})
+            kept.setdefault(setting, previous)
+    _own_sync(full, r, obj, host, draft, items_before, "setting", ref, None, tenant=tenant)
+    _own_settle(request, code, draft, ref)
 
 
 def _own_info(request, config: dict, code: str, draft: dict) -> dict:

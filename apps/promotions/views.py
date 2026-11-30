@@ -358,6 +358,15 @@ def _promo_type_rows(request):
     style_labels = {key: label for key, label, _hint in GROUP_PAGE_STYLES}
     _norm = siteconfig.normalize(raw)
     card_labels = {key: label for key, label, _hint in card_forms.forms_for(card_forms.PROMO)}
+    from apps.core import detail_parts, object_structure
+
+    from .models import PromoGroupPage
+
+    # FB-33 M6c2b (отложенное 18b2): строки страниц групп — одним запросом; вид группы со своей
+    # копией читается из копии (`object_structure.page` → `detail_parts.page_config`)
+    group_pages = {
+        page.key: page for page in PromoGroupPage.objects.filter(key__in=[r["key"] for r in rows])
+    }
     for row in rows:
         settings = promo_types.settings_for(saved, row["key"])
         layout = settings.get("layout") or {}
@@ -381,8 +390,17 @@ def _promo_type_rows(request):
 
         from . import promo_parts as _promo_parts
 
+        group_page = group_pages.get(row["key"])
+        own_page = (
+            object_structure.page(_norm, "promo_group", group_page)
+            if group_page is not None
+            else None
+        )
         _view = _pp.legacy_code(
-            _promo_parts.PROMO_GROUP, _promo_parts.group_parts(_norm, row["key"])
+            _promo_parts.PROMO_GROUP,
+            _promo_parts.group_parts(
+                detail_parts.page_config(_norm, own_page), row["key"], own_page
+            ),
         )
         row["style_label"] = style_labels.get(_view, "")
         row["card_label"] = card_labels.get(row["card"], "")

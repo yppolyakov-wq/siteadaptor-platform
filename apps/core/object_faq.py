@@ -740,9 +740,14 @@ def state(obj, kind: str, draft: dict | None = None) -> tuple[list[dict], list]:
 
 
 def _allowed(user, kind: str) -> bool:
-    from apps.core import aufbau_draft, view_perms
+    """FB-33 M6c2b (§5.5, §8.5, Р3-S5): право формы объекта — из `object_structure.KINDS`;
+    без пользователя (`None`), вид без маршрута права — отказ."""
+    from apps.core import object_structure, view_perms
 
-    return user is None or view_perms.allowed(user, aufbau_draft.OBJECT_EDIT_VIEWS[kind], "POST")
+    spec = object_structure.KINDS.get(kind)
+    if user is None or spec is None or not spec.edit_route:
+        return False
+    return view_perms.allowed(user, spec.edit_route, "POST")
 
 
 def window_op(request, config: dict, draft: dict, ref: str, notes: list | None) -> str:
@@ -883,13 +888,17 @@ def commit(locked, kind: str, draft: dict | None, user, notes: list | None, forc
     if pending is not None and pending.get("obj") not in (None, locked.pk.hex):
         logger.warning("object_faq: draft of another object ignored (%s)", kind)
         return []
-    if not any(is_row(draft, it) for it in draft.get("items") or ()):
-        # блок своих вопросов из черновика убрали — правку «в тени» не публикуем
+    if user is None:
+        # FB-33 M6c2b (Р3-S5): запись без пользователя — отказ, а не «можно всё»
+        raise site_schema.SchemaError("rights")
+    if not _allowed(user, kind):
+        raise site_schema.SchemaError("ofaq_rights")
+    if "items" in draft and not any(is_row(draft, it) for it in draft.get("items") or ()):
+        # блок своих вопросов из черновика убрали — правку «в тени» не публикуем (черновик без
+        # строк — только часть «свои вопросы», строки страницы он не менял)
         if notes is not None:
             notes.append(dropped_note())
         return []
-    if not _allowed(user, kind):
-        raise site_schema.SchemaError("ofaq_rights")
     if pending is None:  # только переводы: вопросы — сохранённые, по своим местам
         if block_i18n.obj_moved(draft, locked, kind):
             # ревью H2: вопросы объекта изменили между проверкой и блокировкой (или запись поверх)

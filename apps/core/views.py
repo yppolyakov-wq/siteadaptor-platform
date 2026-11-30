@@ -3195,6 +3195,19 @@ def home_builder_view(request):
                 request.tenant.schema_name,
             )
             messages.warning(request, _("Diese Einstellung kann hier nicht gespeichert werden."))
+        left = (
+            copies.skipped + len(copies.remaining)
+            if copies is not None and not copies.refused
+            else 0
+        )
+        if left:
+            # FB-33 M6c2b (отложенное 18b2): пропущенные копии и отложенные потолком — видны
+            # владельцу, а не только в логе обходчика
+            messages.warning(
+                request,
+                _("Die Ansicht wurde auf Seiten mit eigener Struktur nicht übernommen: %(n)s.")
+                % {"n": left},
+            )
         messages.success(request, _("Gespeichert."))
         # ревью №1: пропуск секции виден — заметка на каждую
         section_labels = {key: label for key, label, _default in siteconfig.SECTIONS}
