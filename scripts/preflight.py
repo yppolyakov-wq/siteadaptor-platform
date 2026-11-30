@@ -214,6 +214,7 @@ SOURCE_SCANNERS = (
     "apps/core/tests/test_fb33_m2b2b_object_faq.py::test_one_writer_of_object_faq",
     "apps/core/tests/test_fb33_m2b2b_review.py::test_commit_is_called_with_the_request_user",
     "apps/core/tests/test_fb33_m2c_quick_links_before.py::test_known_places_that_touch_hero_widget",
+    "apps/core/tests/test_fb33_m2c_quick_links_before.py::test_no_indirect_hero_widget_key_outside_owners",
     "apps/core/tests/test_fb33_m2i2_answers.py::test_answers_never_leave_through_webhooks_or_search",
     "apps/core/tests/test_fb33_m2i5_before.py::test_form_fields_has_one_writer",
     "apps/core/tests/test_fb33_m35b_faq_writers.py::test_one_writer_of_site_faq",

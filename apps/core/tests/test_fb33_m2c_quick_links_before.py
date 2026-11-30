@@ -81,8 +81,33 @@ def test_known_places_that_touch_hero_widget():
     assert found == [
         "apps/core/hero_tiles.py",  # имя партиала `_hero_widget.html` в комментариях
         "apps/core/management/commands/detach_quick_links.py",  # M2c-2: команда переноса
+        "apps/core/object_structure.py",  # M6c2a: patch_system снимает служебный ключ обходчиков
         "apps/core/quick_links_migration.py",  # M2c-2: перенос (снимает ключ)
         "apps/tenants/demo_kits.py",  # поле кита `hero_widget` (набор), не ключ конфига
         "apps/tenants/sitetemplates.py",  # ось сборки `hero_widget` → `_bundle_tiles`
         "apps/tenants/templatetags/siteui.py",  # `quick_links_html` рисует партиал
     ]
+
+
+def test_no_indirect_hero_widget_key_outside_owners():
+    """Замок M6c2a: обход сторожа выше косвенной ссылкой. Ключ `hero_widget` живёт константой
+    `LEGACY_KEY` в команде `detach_quick_links`; файл, который берёт её по имени (или импортирует
+    из модуля команды), трогает ключ так же, как литерал, но литерала в нём нет — сторож его не
+    видит. Такое место должно писать литерал и стоять в перечне выше, а не прятаться."""
+    import pathlib
+    import re
+
+    root = pathlib.Path(__file__).resolve().parents[3]
+    owner = "apps/core/management/commands/detach_quick_links.py"
+    indirect = re.compile(
+        r"\bLEGACY_KEY\b|commands\.detach_quick_links\b|commands import detach_quick_links\b"
+    )
+    found = sorted(
+        str(p.relative_to(root))
+        for p in (root / "apps").rglob("*.py")
+        if "/tests/" not in str(p)
+        and "/migrations/" not in str(p)
+        and str(p.relative_to(root)) != owner
+        and indirect.search(p.read_text(encoding="utf-8"))
+    )
+    assert found == []

@@ -1701,23 +1701,18 @@ def _raw_copy(value) -> dict:
 
 
 #: служебные ключи обходчиков формата блоков (§6.2 Б), которые нормализация читателя
-#: срезает: строка блока «Suche» и ключи данных блока (`_walker_data`: охват «Den ganzen
+#: срезает: строка блока «Suche» и ключи данных блока (`WALKER_DATA`: охват «Den ganzen
 #: Typ», старый виджет баннера). Проход любого обходчика снимает их все — копия с грязью
 #: двух обходчиков сходится за один проход (ревью M6c2a)
 WALKER_ROWS = frozenset({"site_search"})
-
-
-def _walker_data() -> frozenset:
-    """Ключи данных блока, которые снимают обходчики; старый ключ баннера — из его команды
-    переноса (одно имя на код, замок мест M2c)."""
-    from apps.core.management.commands.detach_quick_links import LEGACY_KEY
-
-    return frozenset({"scope", LEGACY_KEY})
+#: литерал `hero_widget` здесь, а не ссылка на константу команды — ядро не импортирует
+#: модуль команды, место видно сторожу M2c (решение владельца, M6c2a)
+WALKER_DATA = frozenset({"scope", "hero_widget"})
 
 
 def _scrub(host: str, rows):
     """Строки копии без служебных ключей обходчиков — ровно того из `WALKER_ROWS` /
-    `_walker_data()`, что срезает каноническая форма (`canonical_rows`). Чужая грязь остаётся:
+    `WALKER_DATA`, что срезает каноническая форма (`canonical_rows`). Чужая грязь остаётся:
     её отклонит проверка писателя (копия — `skipped`, а не тихая чистка)."""
     from apps.tenants import siteconfig
 
@@ -1726,7 +1721,6 @@ def _scrub(host: str, rows):
     canon = canonical_rows(host, rows)
     by_id = {x["id"]: x for x in canon if x.get("id")}
     plain = {x.get("key") for x in canon if not x.get("id")}
-    walker_data = _walker_data()
     out = []
     for row in rows:
         if not isinstance(row, dict):
@@ -1739,7 +1733,7 @@ def _scrub(host: str, rows):
         data = row.get("data")
         if bid in by_id and isinstance(data, dict):
             kept = by_id[bid].get("data") or {}
-            drop = {k for k in walker_data if k in data and k not in kept}
+            drop = {k for k in WALKER_DATA if k in data and k not in kept}
             if drop:
                 row = {**row, "data": {k: v for k, v in data.items() if k not in drop}}
         out.append(row)
