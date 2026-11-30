@@ -77,12 +77,17 @@ def test_wip_of_other_stacks_does_not_block():
     assert _failed(wip=["docs/wip/fb33-stack14-e1-wip.patch"]) == []
 
 
-def test_stack_12_closed_by_hand_passes_the_real_check():
-    # Стопка 12 закрыта вручную до появления команды — на ней скрипт проверяется вхолостую.
+def test_a_closed_stack_passes_the_real_check():
+    # Скрипт проверяется вхолостую на закрытой стопке. Раньше — на стопке 12; её строка «Ранее»
+    # ушла из CLAUDE.md §3 в архив (T-23.3), поэтому берём самую свежую закрытую стопку, которую
+    # §3 ещё называет: строки «Ранее» будут уходить в архив и дальше.
     mod = _mod()
-    state = mod.read_state("FB-33 стопка 12", "12", merged=True, plan="")
-    failed = [name for ok, name, _ in mod.checks("FB-33 стопка 12", "12", state) if ok is False]
-    assert failed == [], failed
+    claude = (ROOT / "CLAUDE.md").read_text(encoding="utf-8")
+    number = next(n for n in ("16", "15", "17", "18", "19", "20") if f"стопка {n} " in claude)
+    label = f"FB-33 стопка {number}"
+    state = mod.read_state(label, number, merged=True, plan="")
+    failed = [name for ok, name, _ in mod.checks(label, number, state) if ok is False]
+    assert failed == [], (label, failed)
 
 
 # --- ревью silent-failure-hunter (2026-11-24) ---------------------------------------------------

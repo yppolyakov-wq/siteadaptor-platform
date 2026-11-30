@@ -26,3 +26,14 @@ def test_claude_md_points_to_memory_docs():
     for doc in ("build-log.md", "project-memory.md", "pitfalls.md", "task-catalog.md"):
         assert doc in text, f"CLAUDE.md потерял ссылку на docs/{doc}"
         assert (ROOT / "docs" / doc).exists(), f"docs/{doc} не существует"
+
+
+def test_status_section_keeps_only_recent_history():
+    # T-23.3 (2026-11-30): §3 накопил 14 строк «Ранее» — 6,7 КБ, которые каждая сессия и каждый
+    # агент читали на каждом шаге. История живёт в docs/build-log.md.
+    text = (pathlib.Path(__file__).resolve().parents[3] / "CLAUDE.md").read_text(encoding="utf-8")
+    earlier = [line for line in text.splitlines() if line.startswith("- **Ранее")]
+    assert len(earlier) <= 3, (
+        "в CLAUDE.md §3 больше трёх строк «Ранее»: самую старую перенеси дословно в "
+        "docs/claude-md-archive-2026-11-30.md"
+    )
