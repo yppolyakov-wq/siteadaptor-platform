@@ -866,25 +866,26 @@ def _live_promo_groups() -> list[tuple[str, str]]:
 
 
 def promo_group_pages(config: dict) -> list[SubPage]:
-    """Группы акций, у которых может быть своя схема (сначала с ней, затем по названию)."""
+    """Группы акций, у которых может быть своя схема (сначала с ней, затем по названию).
+    FB-33 M6c2b (решение 27): и страницы групп со своей структурой, пережившие последнюю
+    акцию, — «<ключ> — eigene Struktur» (открывается и сбрасывается)."""
     from urllib.parse import urlencode
 
     from apps.tenants import siteconfig
 
     blocks = (config or {}).get("page_blocks") or {}
-    own_pages = _own_group_pages()
+    groups, own_pages = _groups_and_own_pages()
     own, rest = [], []
     live = set()
-    for key, label in live_promo_groups():
+    for key, label in groups:
         live.add(key)
         host = siteconfig.promo_group_host(key)
         preview = f"{reverse('storefront-aktionen')}?{urlencode({'gruppe': key})}"
         page = SubPage(f"{PROMO_GROUP}@{host}", label, host, preview)
         (own if host in blocks or key in own_pages else rest).append(page)
     for key, host in own_pages.items():
-        # FB-33 M6c2b (решение 27, §8.5): страница группы со своей структурой, пережившая
-        # последнюю акцию, — в выборе: открывается и сбрасывается (второй источник
-        # `object_structure.ref_for_code`); без своей структуры смотреть нечего — её нет
+        # второй источник `object_structure.ref_for_code`: строка `PromoGroupPage` со своей
+        # структурой без живой группы; без своей структуры смотреть нечего — её нет
         if key in live or not host:
             continue
         preview = f"{reverse('storefront-aktionen')}?{urlencode({'gruppe': key})}"
@@ -894,22 +895,44 @@ def promo_group_pages(config: dict) -> list[SubPage]:
     return sorted(own, key=key) + sorted(rest, key=key)
 
 
-def _own_group_pages() -> dict[str, str]:
-    """`{ключ: хост}` строк `PromoGroupPage` со своей структурой (`object_structure.own_q`), до
-    `PROMO_GROUP_ROWS_MAX`; сбой чтения — пусто (в лог), выбор страниц не падает."""
+def _groups_and_own_pages() -> tuple[list[tuple[str, str]], dict[str, str]]:
+    """`live_promo_groups` и `{ключ: хост}` строк `PromoGroupPage` со своей структурой
+    (`object_structure.own_q`) — тем же числом запросов: строки страниц групп подмешаны в
+    запрос своих рубрик (UNION), второй запрос — встроенные типы, как прежде. Сбой БД — пусто
+    (в лог), выбор страниц не падает."""
+    from django.db.models import BooleanField, CharField, Value
+
     from apps.core import object_structure
-    from apps.promotions.models import PromoGroupPage
+    from apps.promotions import promo_types
+    from apps.promotions.models import PromoGroupPage, Promotion
 
     try:
-        rows = (
+        rubrics = (
+            Promotion.objects.exclude(group="")
+            .order_by("group")
+            .values_list(
+                "group",
+                Value("", output_field=CharField()),
+                Value(False, output_field=BooleanField()),
+            )
+            .distinct()[:PROMO_GROUP_ROWS_MAX]
+        )
+        pages = (
             PromoGroupPage.objects.filter(object_structure.own_q())
             .order_by("key")
-            .values_list("key", "host")[:PROMO_GROUP_ROWS_MAX]
+            .values_list("key", "host", Value(True, output_field=BooleanField()))[
+                :PROMO_GROUP_ROWS_MAX
+            ]
         )
-        return dict(rows)
+        rows = list(rubrics.union(pages, all=True))
+        builtin = promo_types.live_builtin_keys(Promotion.objects.filter(status="active"))
     except DatabaseError:
-        logger.warning("site_schema: own promo group pages lookup failed", exc_info=True)
-        return {}
+        logger.warning("site_schema: promo groups lookup failed", exc_info=True)
+        return [], {}
+    own = sorted(name for name, _host, page in rows if not page)
+    own_pages = {name: host for name, host, page in rows if page}
+    groups = [(g, g) for g in own] + [(k, str(promo_types.builtin_label(k))) for k in builtin]
+    return groups, own_pages
 
 
 def promo_group_key(host: str) -> str:
