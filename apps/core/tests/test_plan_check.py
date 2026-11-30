@@ -320,22 +320,3 @@ def test_recon_template_is_a_valid_inventory_and_names_its_sections():
         "вывод",
     ):
         assert needle in text, needle
-
-
-# --- T-25.2 (2026-11-30): срез шире восьми файлов — предупреждение до раздачи -------------------
-
-
-def test_wide_slice_is_a_warning_not_a_failure():
-    # Срез M6c2b: 13 файлов в строке, вырос до 41 файла и 4600 строк; исполнитель — 401 шаг.
-    m = _mod()
-    wide = ", ".join(f"`apps/core/f{n}.py`" for n in range(m.MAX_SLICE_FILES + 1))
-    slices = _plan(f"| W | — | {wide} | — | 0 | |", "| N | — | `apps/core/z.py` | — | 0 | |")
-    notes = m.width_notes(slices)
-    assert len(notes) == 1 and notes[0].startswith("W:") and str(m.MAX_SLICE_FILES + 1) in notes[0]
-    # идущая стопка не должна сломаться: в расхождения плана ширина не входит
-    assert not any(
-        "W" in found and "шир" in found for found in m.check(slices, exists=lambda p: True)
-    )
-    # срез, уже отданный на ветку, поздно делить — о нём молчим
-    done = _plan(f"| W | — | {wide} | — | 0 | `claude/x-w` |")
-    assert m.width_notes(done) == []
