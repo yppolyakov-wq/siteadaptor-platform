@@ -1460,7 +1460,7 @@ def _scope_copy_kinds() -> tuple:
         model = object_structure.model_of(kind)
         column = f'"{model._meta.db_table}"."{model._meta.get_field("structure").column}"'
         has_scope = RawSQL(f"{column} @? %s", (_SCOPE_JSONPATH,), output_field=BooleanField())
-        if model._base_manager.filter(has_scope).exists():
+        if model.objects.filter(has_scope).exists():  # только живые (ревью M6c2a)
             found.append(kind)
     return tuple(found)
 
@@ -1486,27 +1486,47 @@ def apply_type_scope_copies(cfg: dict) -> ScopeCopies | None:
     kinds = _scope_copy_kinds()
     if not kinds:
         return None
-    refs = [r for r, value in object_structure.walk(kinds) if _stray_scope(value)]
+    refs = [r for r, value in object_structure.walk(kinds, live=True) if _stray_scope(value)]
     if not refs:
         return None
-    work: dict = {"types": None}
+    seen: dict = {}
 
-    def transform(copy: dict):
+    def transform(copy: dict, r):
         if not _stray_scope(copy):
             return None
-        work["types"] = _scope_items(cfg, _list_rows(copy.get("rows")), {}, work["types"])
+        seen[r] = _scoped_rows(cfg, r.kind, copy.get("rows"))
+        _scope_items(cfg, _list_rows(copy.get("rows")), {}, {})  # у копии — снять, вид — ниже
         return copy
 
     try:
-        done = object_structure.patch_system(refs, transform, caller="type_scope")
+        done = object_structure.patch_system(refs, transform, caller="type_scope", with_ref=True)
     except (SchemaError, DraftConflict) as exc:
         logger.error("apply_type_scope_copies: refused (%s), %d copies left", exc, len(refs))
         return ScopeCopies(0, 0, refs, str(exc) or type(exc).__name__)
     if done.skipped:
         logger.warning("apply_type_scope_copies: %d broken copies skipped", done.skipped)
-    if work["types"] is not None:
-        cfg["promo_groups"] = work["types"]
+    # ревью M6c2a: вид типу отдают только записанные копии (пропущенная копия охват держит)
+    types = None
+    for r in done.written:
+        types = _scope_items(cfg, _list_rows(seen.get(r)), {}, types)
+    if types is not None:
+        cfg["promo_groups"] = types
     return ScopeCopies(done.done, done.skipped, list(done.remaining))
+
+
+def _scoped_rows(cfg: dict, kind: str, rows) -> list:
+    """Строки копии для вида типа — в канонической форме читателя: тип, оси и карточка такие,
+    какими их видит витрина (ревью M6c2a, SR LOW: ключ типа из сырых данных копии в
+    `promo_groups` не идёт); служебный `scope` — из сырой строки (каноника его срезает)."""
+    from apps.core import object_structure
+
+    scopes = {x.get("id"): x["data"]["scope"] for x in _list_rows(rows) if "scope" in x["data"]}
+    host = object_structure.shared_host(cfg, kind)
+    out = object_structure.canonical_rows(host, rows)
+    for item in _list_rows(out):
+        if item.get("id") in scopes:
+            item["data"]["scope"] = scopes[item["id"]]
+    return out
 
 
 def editor_options(

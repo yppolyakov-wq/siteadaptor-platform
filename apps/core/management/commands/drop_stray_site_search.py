@@ -25,6 +25,7 @@ from dataclasses import dataclass, field
 
 from django.core.management.base import BaseCommand, CommandError
 
+from apps.core import object_structure
 from apps.tenants import siteconfig
 from apps.tenants.models import Tenant
 
@@ -251,10 +252,8 @@ def patch_copies(tenant, *, dry_run: bool = False):
     → (найдено копий, `Patched` | None при `--dry-run` или когда найти нечего)."""
     from django_tenants.utils import tenant_context
 
-    from apps.core import object_structure
-
     with tenant_context(tenant):
-        refs = [r for r, value in object_structure.walk() if _stray_rows(value)]
+        refs = [r for r, value in object_structure.walk(live=True) if _stray_rows(value)]
         if dry_run or not refs:
             return len(refs), None
 
@@ -336,6 +335,11 @@ class Command(BaseCommand):
                         else ""
                     )
                 )
+                if got and got.skipped_refs:
+                    self.stdout.write(
+                        f"{name}: пропущены копии: "
+                        + object_structure.describe_refs(got.skipped_refs)
+                    )
                 if got and got.skipped:
                     n["copies_skipped"] += got.skipped
                     logger.warning("%s: %s — %d copies skipped (broken)", REASON, name, got.skipped)

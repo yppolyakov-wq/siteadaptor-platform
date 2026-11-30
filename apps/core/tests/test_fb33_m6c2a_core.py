@@ -385,8 +385,6 @@ def test_m6_patch_deploy_skips_busy_rows(tx_site):
 
 # правки ревью M6c2a ──────────────────────────────────────────────────────────────────────
 
-_XF = pytest.mark.xfail(strict=True, reason="FB-33 M6c2a: правки ревью — поведения ещё нет")
-
 
 def _search_left(obj) -> bool:
     return bool([x for x in stored(obj)["rows"] if x.get("key") == "site_search"])
@@ -395,7 +393,6 @@ def _search_left(obj) -> bool:
 # №1 — Tenant у деплой-вызывающих под `lock_timeout`, занятый сайт — вся пачка в `remaining`
 
 
-@_XF
 @pytest.mark.django_db(transaction=True)
 def test_m6_patch_deploy_busy_tenant_is_remaining(tx_site, monkeypatch):
     """Команда деплоя не висит на сайте, строку `Tenant` которого держит соседняя транзакция:
@@ -439,7 +436,6 @@ def test_m6_patch_deploy_busy_tenant_is_remaining(tx_site, monkeypatch):
 # №2 — исключение `transform` — `skipped` на копию ────────────────────────────────────────
 
 
-@_XF
 @pytest.mark.django_db
 def test_m6_patch_transform_error_skips_one_copy(site):
     """`transform` упал на одной копии (данные) — она `skipped`, остальные записаны."""
@@ -460,7 +456,6 @@ def test_m6_patch_transform_error_skips_one_copy(site):
 # №3 — журнал пропуска с адресом и кодом; ошибка кода — со стеком; блокировка — не `gone`
 
 
-@_XF
 @pytest.mark.django_db
 def test_m6_patch_skip_log_names_key_and_code(site, caplog):
     """Пропуск копии — `warning` с вызывающим, видом, ключом и кодом отказа (без содержимого
@@ -486,7 +481,6 @@ def test_m6_patch_skip_log_names_key_and_code(site, caplog):
     assert f"category:{sick.pk}" in out.getvalue()
 
 
-@_XF
 @pytest.mark.django_db
 def test_m6_patch_programming_error_logged_with_stack(site, caplog):
     """Ошибка кода на копии (`TypeError` в `transform`) — `skipped`, но в журнал со стеком
@@ -507,7 +501,6 @@ def test_m6_patch_programming_error_logged_with_stack(site, caplog):
     assert str(sick.pk) in errors[0].getMessage()
 
 
-@_XF
 @pytest.mark.django_db
 def test_m6_patch_lock_error_not_gone(site, monkeypatch):
     """Ошибка блокировки строки объекта — не «исчез»: вызов падает (не `gone` молча);
@@ -529,7 +522,6 @@ def test_m6_patch_lock_error_not_gone(site, monkeypatch):
 # №4 — обходчики — только по живым ────────────────────────────────────────────────────────
 
 
-@_XF
 @pytest.mark.django_db
 def test_m6_walk_live_only(site):
     """`walk(live=True)` не отдаёт мягко удалённые копии; предпроверка `scope` Студии — тоже."""
@@ -549,7 +541,6 @@ def test_m6_walk_live_only(site):
     assert list_blocks._scope_copy_kinds() == ()
 
 
-@_XF
 @pytest.mark.django_db
 def test_m6_residue_ignores_soft_deleted_copies(site):
     """Мягко удалённая копия со старым ключом — не остаток: `--residue` зелёный, команды её
@@ -567,7 +558,6 @@ def test_m6_residue_ignores_soft_deleted_copies(site):
 # №5 — грязь двух обходчиков в одной копии сходится ───────────────────────────────────────
 
 
-@_XF
 @pytest.mark.django_db
 def test_m6_two_walkers_one_copy_converges(site):
     """Копия с «Suche» и `hero_widget`: один проход любого обходчика снимает служебные ключи
@@ -601,7 +591,6 @@ def test_m6_two_walkers_foreign_dirt_still_skipped(site):
 # №6 — «только сужение» — по записываемому значению ───────────────────────────────────────
 
 
-@_XF
 @pytest.mark.django_db
 def test_m6_patch_written_value_still_narrows(site, monkeypatch):
     """Сужение проверяется по тому, что пишется (после проверки писателя): прибавка в
@@ -667,7 +656,6 @@ def test_m6_patch_registry_sections_allowed(site):
 # №7 — вид типа — только из записанных копий ──────────────────────────────────────────────
 
 
-@_XF
 @pytest.mark.django_db
 def test_m6_type_scope_skipped_copy_does_not_touch_promo_groups(site):
     """`apply_type_scope_copies`: копия, которая не записана (`skipped`), вид своему типу в
@@ -694,7 +682,6 @@ def test_m6_type_scope_skipped_copy_does_not_touch_promo_groups(site):
 # №8 — `src`/`lh` — только допустимые ──────────────────────────────────────────────────────
 
 
-@_XF
 @pytest.mark.django_db
 def test_m6_patch_keeps_only_valid_src_lh(site):
     """Маркеры копии переносятся только в допустимой форме (правило `write_system`):
@@ -755,7 +742,6 @@ def test_m6_patch_system_vs_write_two_threads(tx_site, monkeypatch):
 # №10 — мелочи ─────────────────────────────────────────────────────────────────────────────
 
 
-@_XF
 @pytest.mark.django_db
 def test_m6_patch_not_own_under_lock_is_gone(site):
     """Копия, переставшая быть «своей» к блокировке (сброс в «наследует»), — `gone`, а не
@@ -766,7 +752,6 @@ def test_m6_patch_not_own_under_lock_is_gone(site):
     assert (got.done, got.skipped, got.gone) == (0, 0, 1)
 
 
-@_XF
 @pytest.mark.django_db
 def test_m6_patch_batch_size_must_be_positive(site, monkeypatch):
     """`MIGRATE_BATCH` ≤ 0 — `ValueError` вызывающему, а не тихая пачка по одной."""

@@ -1303,10 +1303,10 @@ def _check_i18n(raw, rows: list, tenant, *, strict: bool = True) -> dict:
     return out
 
 
-def _check(
-    r: Ref, structure, *, tenant=None, system: bool = False, strict: bool = True, config=None
-) -> dict:
-    _kind(r.kind)
+def _head(structure, *, system: bool) -> None:
+    """Голова проверки копии — размер входа, форма и глубина, белый список ключей верхнего
+    уровня (у системной записи — и маркеры `src`/`lh`). Общая для `_check` и сырого чтения
+    копии обходчиками (`_raw_copy`)."""
     precheck(structure)
     try:
         _shape(structure)
@@ -1315,6 +1315,13 @@ def _check(
     allowed = USER_KEYS | (SYSTEM_KEYS if system else frozenset())
     if not set(structure) <= allowed or not {"rows", "sections", "settings"} <= set(structure):
         raise _error("keys")
+
+
+def _check(
+    r: Ref, structure, *, tenant=None, system: bool = False, strict: bool = True, config=None
+) -> dict:
+    _kind(r.kind)
+    _head(structure, system=system)
     if system:
         if "v" in structure and structure["v"] != VERSION:
             raise _error("version")
@@ -1638,15 +1645,32 @@ def _narrows(old: dict, new: dict) -> bool:
 
 
 class Patched(NamedTuple):
-    """Итог `patch_system`: записано; пропущено (битая копия или результат, не прошедший
-    проверку); не обработано (`remaining`: потолок вызывающего из веба, у команд деплоя — и
-    строки, занятые соседней транзакцией); исчезло (`gone`: объект удалён или мягко удалён —
-    блокируются только живые, §5.2 №3; не пишется и битой копией не считается)."""
+    """Итог `patch_system`: записано; пропущено (битая копия, сбой `transform` или результат,
+    не прошедший проверку); не обработано (`remaining`: потолок вызывающего из веба, у команд
+    деплоя — строки, занятые соседней транзакцией, и пачка целиком, если строка `Tenant`
+    занята дольше `lock_timeout`); исчезло (`gone`: объект удалён, мягко удалён или копия к
+    блокировке перестала быть «своей» — блокируются только живые, §5.2 №3; не пишется и
+    битой копией не считается). `written` — адреса записанных копий, `skipped_refs` —
+    пропущенных (по порядку вызова; поля с умолчанием — старые вызывающие не ломаются)."""
 
     done: int
     skipped: int
     remaining: list
     gone: int = 0
+    written: tuple = ()
+    skipped_refs: tuple = ()
+
+
+#: сколько адресов пропущенных копий печатают команды деплоя
+REFS_SHOWN_MAX = 20
+
+
+def describe_refs(refs, limit: int = REFS_SHOWN_MAX) -> str:
+    """`вид:ключ` через запятую, не больше `limit`, затем «и ещё N» — вывод команд деплоя
+    (адрес копии, без её содержимого)."""
+    keys = [f"{r.kind}:{r.key}" for r in refs]
+    rest = len(keys) - limit
+    return ", ".join(keys[:limit]) + (f" и ещё {rest}" if rest > 0 else "")
 
 
 def _soft(r: Ref, value: dict, *, tenant, config) -> dict:
@@ -1661,20 +1685,11 @@ def _soft(r: Ref, value: dict, *, tenant, config) -> dict:
 
 
 def _raw_copy(value) -> dict:
-    """M6c2a: сырое чтение копии для чисток — проверка только формы (размер, глубина, ключи
-    верхнего уровня, строки — словари), без нормализации строк: то, что снимают обходчики
-    (блок «Suche», служебный `scope`, старый ключ баннера), остаётся на месте, иначе копия
-    читалась бы «битой» именно тогда, когда её надо чистить. Результат `transform` проверяет
-    писатель (`_check`)."""
-    precheck(value)
-    try:
-        _shape(value)
-    except RecursionError as exc:
-        raise _error("shape") from exc
-    if not set(value) <= USER_KEYS | SYSTEM_KEYS or not {"rows", "sections", "settings"} <= set(
-        value
-    ):
-        raise _error("keys")
+    """M6c2a: сырое чтение копии для чисток — голова проверки (`_head`) и строки — словари,
+    без нормализации строк: то, что снимают обходчики (блок «Suche», служебный `scope`,
+    старый ключ баннера), остаётся на месте, иначе копия читалась бы «битой» именно тогда,
+    когда её надо чистить. Результат `transform` проверяет писатель (`_check`)."""
+    _head(value, system=True)
     rows = value["rows"]
     if not isinstance(rows, list) or not all(isinstance(x, dict) for x in rows):
         raise _error("rows")
@@ -1685,27 +1700,131 @@ def _raw_copy(value) -> dict:
     return _copy.deepcopy(value)
 
 
-#: ошибки разбора одной копии — `skipped` на копию, остальные пишутся
-_COPY_ERRORS = (ValueError, TypeError, KeyError, AttributeError)
+#: служебные ключи обходчиков формата блоков (§6.2 Б), которые нормализация читателя
+#: срезает: строка блока «Suche» и ключи данных блока (`_walker_data`: охват «Den ganzen
+#: Typ», старый виджет баннера). Проход любого обходчика снимает их все — копия с грязью
+#: двух обходчиков сходится за один проход (ревью M6c2a)
+WALKER_ROWS = frozenset({"site_search"})
 
 
-def patch_system(refs, transform, *, caller) -> Patched:
+def _walker_data() -> frozenset:
+    """Ключи данных блока, которые снимают обходчики; старый ключ баннера — из его команды
+    переноса (одно имя на код, замок мест M2c)."""
+    from apps.core.management.commands.detach_quick_links import LEGACY_KEY
+
+    return frozenset({"scope", LEGACY_KEY})
+
+
+def _scrub(host: str, rows):
+    """Строки копии без служебных ключей обходчиков — ровно того из `WALKER_ROWS` /
+    `_walker_data()`, что срезает каноническая форма (`canonical_rows`). Чужая грязь остаётся:
+    её отклонит проверка писателя (копия — `skipped`, а не тихая чистка)."""
+    from apps.tenants import siteconfig
+
+    if not isinstance(rows, list):
+        return rows
+    canon = canonical_rows(host, rows)
+    by_id = {x["id"]: x for x in canon if x.get("id")}
+    plain = {x.get("key") for x in canon if not x.get("id")}
+    walker_data = _walker_data()
+    out = []
+    for row in rows:
+        if not isinstance(row, dict):
+            out.append(row)
+            continue
+        bid = row.get("id")
+        btype = siteconfig.cblock_type(row.get("key")) or row.get("key")
+        if btype in WALKER_ROWS and (bid not in by_id if bid else row.get("key") not in plain):
+            continue
+        data = row.get("data")
+        if bid in by_id and isinstance(data, dict):
+            kept = by_id[bid].get("data") or {}
+            drop = {k for k in walker_data if k in data and k not in kept}
+            if drop:
+                row = {**row, "data": {k: v for k, v in data.items() if k not in drop}}
+        out.append(row)
+    return out
+
+
+def _markers(value: dict) -> dict:
+    """Маркеры `src`/`lh` копии в допустимой форме — правило системной записи (`_check`):
+    `src` из `SOURCES`, `lh` — строка и только при `src="migrate"`; иное снимается."""
+    src = value.get("src")
+    if not isinstance(src, str) or src not in SOURCES:
+        return {}
+    out = {"src": src}
+    if src == "migrate" and isinstance(value.get("lh"), str):
+        out["lh"] = value["lh"]
+    return out
+
+
+def _canon(r: Ref, value: dict, config) -> dict:
+    """Сторона «было» для проверки сужения — тем же путём, что записываемое значение:
+    строки без служебных ключей обходчиков в канонической форме, разделы — с разделами,
+    которые реестр добавил после записи копии (`materialize` — явно разрешённое
+    расширение, решение 25); настройки и переводы — как есть (проверка их только сужает)."""
+    host = shared_host(config, r.kind)
+    return {
+        "rows": canonical_rows(host, _scrub(host, value["rows"])),
+        "sections": materialize(r.kind, {"sections": value["sections"]})["sections"],
+        "settings": value["settings"],
+        "i18n": value.get("i18n") or {},
+    }
+
+
+def _data_errors() -> tuple:
+    from django.core.exceptions import ValidationError
+
+    return (ValueError, ValidationError)  # SchemaError — подкласс ValueError
+
+
+def _skip(caller: str, r: Ref, exc: Exception, *, bug: bool) -> None:
+    """Журнал пропуска копии: вызывающий и адрес копии; у ошибки данных — код отказа (текст
+    `SchemaError` — код; у прочих — имя типа: текст исключения может нести содержимое копии),
+    у ошибки кода — стек (`logger.exception`)."""
+    from apps.core.site_schema import SchemaError
+
+    if bug:
+        logger.exception(
+            "object_structure: patch %s skipped %s:%s — error in code", caller, r.kind, r.key
+        )
+        return
+    code = str(exc) if isinstance(exc, SchemaError) else type(exc).__name__
+    logger.warning("object_structure: patch %s skipped %s:%s (%s)", caller, r.kind, r.key, code)
+
+
+def patch_system(refs, transform, *, caller, with_ref: bool = False) -> Patched:
     """Узкий системный вход обходчиков (§5.2a): перечитать копию под блокировкой (сырой, с
-    проверкой формы — `_raw_copy`); `transform(copy) -> copy | None`; результат — «только
-    сужение» (нарушение — ошибка вызывающего: `SchemaError("widen")`, вызов откатывается) и
-    обычная проверка писателя.
+    проверкой формы — `_raw_copy`); `transform(copy) -> copy | None` (`with_ref` —
+    `transform(copy, ref)`: вызывающий копит своё по адресу и применяет только за
+    `written`); результат — «только сужение» и обычная проверка писателя.
 
-    Битая копия и результат, не прошедший проверку, — `skipped` на копию с `logger.warning`,
-    остальные записываются. Удалённый и мягко удалённый объект — `gone`. Вызывающий из веба
-    правит не больше `PATCH_WEB_MAX` объектов за вызов одной транзакцией: необработанные — в
-    `remaining` (мёртвая ссылка в копии безвредна). Команды деплоя — пачками по
-    `MIGRATE_BATCH`, транзакция на пачку, строки объектов — `SKIP LOCKED`: занятые — в
-    `remaining` (повтор команды). `src`/`lh` и `updated_at` не трогает; кэш — сброс на
-    транзакцию с записью."""
+    Перед проверкой результат теряет служебные ключи обходчиков (`_scrub`): пишется то, что
+    оставляет нормализация читателя, — копия с грязью двух обходчиков чистится за проход.
+    «Только сужение» проверяется дважды: по результату `transform` (сырое к сырому) и по
+    записываемому значению против той же канонизации старой копии (`_canon`); разделы,
+    добавленные реестром (`materialize`), — разрешённое расширение. Нарушение — ошибка кода
+    вызывающего: `SchemaError("widen")`, вызов откатывается (у команд деплоя — текущая
+    пачка; прежние пачки записаны).
+
+    Битая копия, ошибка данных в `transform` и результат, не прошедший проверку, — `skipped`
+    на копию (`logger.warning` с адресом и кодом); ошибка кода на копии — тоже `skipped`, но
+    `logger.exception` со стеком. Удалённый, мягко удалённый объект и копия, переставшая
+    быть «своей», — `gone`. Ошибка блокировки строки объекта (кроме битого ключа) — не
+    `gone`: исключение вызывающему.
+
+    Вызывающий из веба правит не больше `PATCH_WEB_MAX` объектов за вызов одной транзакцией:
+    необработанные — в `remaining` (мёртвая ссылка в копии безвредна). Команды деплоя —
+    пачками по `MIGRATE_BATCH` (≤ 0 — `ValueError`), транзакция на пачку, `Tenant` — под
+    `lock_timeout` (занят — пачка целиком в `remaining`), строки объектов — `SKIP LOCKED`:
+    занятые — в `remaining` (повтор команды). Маркеры `src`/`lh` — только допустимые
+    (`_markers`), `updated_at` не трогает; кэш — сброс на транзакцию с записью."""
     if caller not in PATCH_CALLERS:
         raise _error("caller")
-    items = [refs] if isinstance(refs, Ref) else list(refs or ())
     web = PATCH_CALLERS[caller]
+    if not web and MIGRATE_BATCH <= 0:
+        raise ValueError("MIGRATE_BATCH must be positive")
+    items = [refs] if isinstance(refs, Ref) else list(refs or ())
     remaining: list = []
     if web and len(items) > PATCH_WEB_MAX:
         items, remaining = items[:PATCH_WEB_MAX], items[PATCH_WEB_MAX:]
@@ -1715,88 +1834,166 @@ def patch_system(refs, transform, *, caller) -> Patched:
             _schema(),
             len(remaining),
         )
+    if not items:
+        return Patched(0, 0, remaining, 0)
     size = len(items) if web else MIGRATE_BATCH
     total = [0, 0, 0]  # done, skipped, gone
     busy: list = []
-    for start in range(0, len(items), max(size, 1)):
-        got = _patch_batch(items[start : start + size], transform, caller, skip_locked=not web)
+    written: list = []
+    skipped_refs: list = []
+    for start in range(0, len(items), size):
+        got = _patch_batch(
+            items[start : start + size], transform, caller, deploy=not web, with_ref=with_ref
+        )
         for i in range(3):
             total[i] += got[i]
         busy += got[3]
+        written += got[4]
+        skipped_refs += got[5]
     if busy:
         logger.warning(
             "object_structure: patch %s in %s: %d busy left", caller, _schema(), len(busy)
         )
-    return Patched(total[0], total[1], busy + remaining, total[2])
+    return Patched(
+        total[0], total[1], busy + remaining, total[2], tuple(written), tuple(skipped_refs)
+    )
 
 
-def _patch_batch(batch: list, transform, caller: str, *, skip_locked: bool) -> tuple:
-    """Одна транзакция `patch_system`: Tenant → объекты пачки. → (done, skipped, gone, busy)."""
-    from django.db import transaction
+def _patch_batch(batch: list, transform, caller: str, *, deploy: bool, with_ref: bool) -> tuple:
+    """Одна транзакция `patch_system`: Tenant → объекты пачки. Строка `Tenant` команды деплоя
+    занята дольше `lock_timeout` — пачка целиком в `busy`, не исключение.
+    → (done, skipped, gone, busy, written, skipped_refs)."""
+    from django.db import OperationalError, transaction
 
-    done = skipped = gone = 0
-    busy: list = []
-    with transaction.atomic():
-        locked = _lock_tenant()
-        config = locked.site_config or {}
-        for r in batch:
-            try:
-                obj = _lock_object(r, skip_locked=skip_locked)
-            except _COPY_ERRORS:
-                obj = None
-            if obj is None:
-                if skip_locked and _alive(r):
-                    busy.append(r)
-                else:
-                    gone += 1
-                continue
-            if _state_value(obj.structure) != STATE_OWN:
-                continue
-            try:
-                old = _raw_copy(obj.structure)
-            except _COPY_ERRORS:
-                skipped += 1
-                logger.warning("object_structure: patch %s skipped broken %s", caller, r.kind)
-                continue
-            new = transform(_copy.deepcopy(old))
-            if new is None:
-                continue
-            try:
-                narrow = isinstance(new, dict) and _narrows(old, new)
-            except (TypeError, KeyError, AttributeError):
-                narrow = False
-            if not narrow:
-                raise _error("widen")
+    from apps.core import config_migration
+
+    try:
+        with transaction.atomic():
+            return _patch_locked(batch, transform, caller, deploy=deploy, with_ref=with_ref)
+    except OperationalError as exc:
+        if not deploy or not config_migration.is_lock_timeout(exc):
+            raise
+        logger.warning(
+            "object_structure: patch %s in %s: site busy, %d left", caller, _schema(), len(batch)
+        )
+        return 0, 0, 0, list(batch), [], []
+
+
+def _patch_locked(batch: list, transform, caller: str, *, deploy: bool, with_ref: bool) -> tuple:
+    """Тело транзакции `_patch_batch` (Tenant уже не взят: берётся здесь первым)."""
+    from django.db import DatabaseError
+
+    from apps.core.site_schema import SchemaError
+
+    data_errors = _data_errors()
+    gone = 0
+    written: list = []
+    skipped: list = []
+    missing: list = []
+    # деплой — под `lock_timeout` (как перенос): занятый сайт не вешает `deploy.sh`
+    locked = _lock_tenant(migrate=deploy)
+    config = locked.site_config or {}
+    for r in batch:
+        try:
+            obj = _lock_object(r, skip_locked=deploy)
+        except SchemaError as exc:
+            if str(exc) != "gone":
+                raise
+            gone += 1  # битый ключ ссылки — объекта нет
+            continue
+        if obj is None:
+            missing.append(r)
+            continue
+        if _state_value(obj.structure) != STATE_OWN:
+            gone += 1  # копию сбросили между обходом и блокировкой
+            continue
+        try:
+            old = _raw_copy(obj.structure)
+            work = _copy.deepcopy(old)
+            new = transform(work, r) if with_ref else transform(work)
+        except data_errors as exc:
+            _skip(caller, r, exc, bug=False)
+            skipped.append(r)
+            continue
+        except DatabaseError:
+            raise
+        except Exception as exc:  # noqa: BLE001 — ошибка кода на копии: стек в журнал
+            _skip(caller, r, exc, bug=True)
+            skipped.append(r)
+            continue
+        if new is None:
+            continue
+        try:
+            narrow = isinstance(new, dict) and _narrows(old, new)
+        except (TypeError, KeyError, AttributeError):
+            narrow = False
+        if not narrow:
+            raise _error("widen")
+        try:
             body = {k: v for k, v in new.items() if k not in SYSTEM_KEYS}
+            body["rows"] = _scrub(shared_host(config, r.kind), body.get("rows"))
+            value = _check(
+                r,
+                materialize(r.kind, {**body, **_markers(old)}),
+                system=True,
+                strict=False,
+                tenant=locked,
+                config=config,
+            )
+            base = _canon(r, old, config)
+        except data_errors as exc:
+            _skip(caller, r, exc, bug=False)
+            skipped.append(r)
+            continue
+        except DatabaseError:
+            raise
+        except Exception as exc:  # noqa: BLE001 — ошибка кода на копии: стек в журнал
+            _skip(caller, r, exc, bug=True)
+            skipped.append(r)
+            continue
+        if not _narrows(base, value):
+            raise _error("widen")
+        if value != obj.structure:
+            _store(r, value, touch=False)
+            written.append(r)
+    busy: list = []
+    if missing:
+        alive = _alive(missing) if deploy else set()
+        busy = [r for r in missing if r in alive]
+        gone += len(missing) - len(busy)
+    if written:
+        _bump_on_commit(locked.schema_name)
+    return len(written), len(skipped), gone, busy, written, skipped
+
+
+def _alive(refs) -> set:
+    """Живые (не удалены и не мягко удалены) среди `refs` — без блокировки, один запрос на
+    вид пачки. Ключ, который база не принимает, — не живой."""
+    from django.core.exceptions import ValidationError
+
+    by_kind: dict = {}
+    for r in refs:
+        by_kind.setdefault(r.kind, []).append(r)
+    out: set = set()
+    for kind, rs in by_kind.items():
+        field_name = "key" if kind == "promo_group" else "pk"
+        keys: dict = {}
+        for r in rs:
             try:
-                value = _check(
-                    r,
-                    materialize(r.kind, body),
-                    system=True,
-                    strict=False,
-                    tenant=locked,
-                    config=config,
-                )
-            except _COPY_ERRORS:
-                skipped += 1
-                logger.warning("object_structure: patch %s skipped refused %s", caller, r.kind)
+                key = r.key if kind == "promo_group" else uuid.UUID(str(r.key))
+            except (TypeError, ValueError, AttributeError):
                 continue
-            for key in ("src", "lh"):
-                if key in old:
-                    value[key] = old[key]
-            if value != obj.structure:
-                _store(r, value, touch=False)
-                done += 1
-        if done:
-            _bump_on_commit(locked.schema_name)
-    return done, skipped, gone, busy
-
-
-def _alive(r: Ref) -> bool:
-    """Строка объекта жива (не удалена и не мягко удалена) — без блокировки."""
-    model = model_of(r.kind)
-    field_name = "key" if r.kind == "promo_group" else "pk"
-    return model.objects.filter(**{field_name: r.key}).exists()
+            keys[key] = r
+        try:
+            found = list(
+                model_of(kind)
+                .objects.filter(**{f"{field_name}__in": list(keys)})
+                .values_list(field_name, flat=True)
+            )
+        except (ValidationError, ValueError, TypeError):
+            continue
+        out |= {keys[k] for k in found if k in keys}
+    return out
 
 
 def mark_inherit_batch(kind: str, pks, *, config_hash: str) -> list:
@@ -2469,12 +2666,16 @@ def _setting_label(code: str) -> str:
 # ───────── обход, клоны, Студия, остаток ─────────
 
 
-def walk(kinds=None):
-    """Все своих структуры схемы: `(Ref, копия)` — для обходчиков формата блоков (§6.2 Б)."""
+def walk(kinds=None, *, live: bool = False):
+    """Все своих структуры схемы: `(Ref, копия)` — для обходчиков формата блоков (§6.2 Б).
+    `live` — только живые объекты (без мягко удалённых): обходчики чистят и считают остаток
+    только по ним (ревью M6c2a); восстановленный объект с грязью витрина читает «битой» —
+    как «наследует», — следующий проход дочистит."""
     for kind in kinds or tuple(KINDS):
         model = model_of(kind)
         name = "key" if kind == "promo_group" else "pk"
-        rows = model._base_manager.filter(structure__has_key="rows").values_list(name, "structure")
+        manager = model.objects if live else model._base_manager
+        rows = manager.filter(structure__has_key="rows").values_list(name, "structure")
         for key, value in rows.iterator():
             if _state_value(value) == STATE_OWN:
                 yield Ref(kind, key), value

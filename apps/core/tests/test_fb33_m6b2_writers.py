@@ -343,10 +343,10 @@ def spy(monkeypatch):
     calls: list = []
     real = os_.patch_system
 
-    def wrapper(refs, transform, *, caller):
+    def wrapper(refs, transform, *, caller, **kw):
         refs = list(refs)
         calls.append((caller, refs))
-        return real(refs, transform, caller=caller)
+        return real(refs, transform, caller=caller, **kw)
 
     monkeypatch.setattr(os_, "patch_system", wrapper)
     return calls
