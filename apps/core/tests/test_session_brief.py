@@ -73,7 +73,7 @@ def test_brief_picks_reviewers_and_skills_by_the_files_of_the_slice():
 def test_brief_carries_the_reminders_that_were_broken_in_session_18a():
     text = _brief("M6b")
     for needle in (
-        "по каждому из",  # ревьюер проходит чеклист целиком, выборочный отчёт не принимать
+        "по каждому вопросу",  # ревьюер проходит свои разделы целиком, выборочный отчёт не принимать
         "ID среза — в тему каждого коммита",
         "сторож красный — стоп",
         "агент одной строкой",  # статус CI координатор сам не читает
@@ -82,7 +82,7 @@ def test_brief_carries_the_reminders_that_were_broken_in_session_18a():
     ):
         assert needle in text, needle
     # число вопросов чеклиста берётся из файла, а не вписано в текст
-    assert f"по каждому из {_mod().checklist_size()}" in text
+    assert f"всего вопросов {_mod().checklist_size()}" in text
 
 
 def test_unknown_slice_and_parallel_wave_are_reported():

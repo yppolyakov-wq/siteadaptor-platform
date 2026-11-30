@@ -180,6 +180,19 @@ def _overlap(a: File, b: File) -> bool:
 
 # Сколько срезов можно вести одновременно: исполнители — главная строка расхода (стопка 13 — ≈ 80 %).
 MAX_PARALLEL = 3
+# Срез шире — предупреждение, не расхождение (T-25.2): M6c2b был заявлен на 13 файлов, вырос до 41 и
+# 4600 строк, исполнитель прошёл 401 шаг. Идущую стопку проверка ломать не должна.
+MAX_SLICE_FILES = 8
+
+
+def width_notes(slices: list[Slice]) -> list[str]:
+    """Ещё не отданные срезы шире `MAX_SLICE_FILES` файлов: делить или вести по коммитам."""
+    return [
+        f"{s.name}: {len(s.own)} файлов в срезе — шире {MAX_SLICE_FILES}: раздели на последовательные срезы "
+        "или распиши исполнителей по коммитам (потолок исполнителя — 150 шагов)"
+        for s in slices
+        if not s.branch and len(s.own) > MAX_SLICE_FILES
+    ]
 
 
 def on_disk(path: str) -> bool:
@@ -459,6 +472,8 @@ def main() -> int:
         if skipped:
             # Срез без ветки сверить нечем — это не «чисто», а «не проверено».
             found.append("нет ветки для сверки (не проверено): " + ", ".join(skipped))
+    for note in width_notes(slices):
+        print("⚠ " + note)
     for p in found:
         print("✗ " + p)
     if not found:
