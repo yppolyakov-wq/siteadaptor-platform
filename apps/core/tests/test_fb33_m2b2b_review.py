@@ -255,10 +255,12 @@ def test_hidden_section_hint():
 
 
 def test_panel_without_rights_shows_no_editor_and_no_links(monkeypatch):
-    from apps.core import view_perms
+    from apps.core import object_structure, view_perms
 
     tenant, svc, code = _setup([own_block()], shared_blocks=[own_block("faqsh")])
-    monkeypatch.setattr(view_perms, "allowed", lambda *a, **k: False)
+    # FB-33 M6c2b (решение 11, §8.5): просмотр страницы объекта есть, права формы услуги нет
+    edit = object_structure.KINDS["service"].edit_route
+    monkeypatch.setattr(view_perms, "allowed", lambda user, name, method: name != edit)
     b = Browser(tenant)
     html = b.get(f"?seite={code}&block=faqown01&tab=texte")
     assert 'name="faq_scope" value="noaccess"' in html and 'name="faq_0_q"' not in html

@@ -1,7 +1,5 @@
 """FB-27 R2: черновик «Seitenaufbau» — правки попадают на сайт только по «Speichern»."""
 
-from types import SimpleNamespace
-
 import pytest
 from django.contrib.messages import get_messages
 from django.contrib.messages.middleware import MessageMiddleware
@@ -29,12 +27,30 @@ def _tenant():
     )
 
 
-class Browser:
-    """Один владелец в одной вкладке: сессия живёт между запросами."""
+def owner_user():
+    """Владелец бизнеса с членством (FB-33 M6c2b, решение 11: страница объекта требует
+    `website.edit` и право на объект — у пользователя-заглушки без членства прав нет)."""
+    from uuid import uuid4
 
-    def __init__(self, tenant):
+    from django.contrib.auth import get_user_model
+
+    from apps.core.models import Membership
+
+    user = get_user_model().objects.create_user(
+        username=f"owner-{uuid4().hex[:8]}", password="pw12345678"
+    )
+    Membership.objects.create(user=user, role=Membership.ROLE_OWNER)
+    return user
+
+
+class Browser:
+    """Один владелец в одной вкладке: сессия живёт между запросами. `user` — свой
+    пользователь (сотрудник без права); по умолчанию — владелец с членством."""
+
+    def __init__(self, tenant, user=None):
         self.tenant = tenant
         self.session = None
+        self.user = user if user is not None else owner_user()
 
     def _request(self, method, data=None, query=""):
         req = getattr(RequestFactory(), method)("/dashboard/site/aufbau/" + query, data or {})
@@ -43,7 +59,7 @@ class Browser:
             req.session = self.session
         self.session = req.session
         MessageMiddleware(lambda r: None).process_request(req)
-        req.user = SimpleNamespace(is_authenticated=True)
+        req.user = self.user
         self.tenant.refresh_from_db()
         req.tenant = self.tenant
         return req

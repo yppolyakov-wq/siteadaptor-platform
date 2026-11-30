@@ -207,7 +207,12 @@ def _object_html(scope, monkeypatch):
         return tenant, svc, "service"
     tenant, svc, code = _ow._setup([_ow.own_block()])
     if scope == "noaccess":
-        monkeypatch.setattr(view_perms, "allowed", lambda *a, **k: False)
+        # FB-33 M6c2b (решение 11, §8.5): сотрудник видит страницу объекта (право просмотра
+        # вида), но без права формы объекта; без просмотра страница объекта — 404
+        from apps.core import object_structure
+
+        edit = object_structure.KINDS["service"].edit_route
+        monkeypatch.setattr(view_perms, "allowed", lambda user, name, method: name != edit)
     return tenant, svc, code
 
 

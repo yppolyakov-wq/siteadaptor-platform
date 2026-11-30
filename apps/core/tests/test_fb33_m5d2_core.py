@@ -708,10 +708,18 @@ def test_link_right_is_the_right_to_open_the_screen(monkeypatch):
     code = object_structure.schema_code("product", product)
     blind = _staff(["sortiment.view", "sortiment.edit", "sortiment.delete"])
     reader = _staff(["sortiment.edit", "sortiment.delete"])
+    from django.http import Http404
+
     for query in ("?seite=product&block=description", f"?seite={code}&block=description"):
-        part = _staff_part(tenant, blind, query)
-        assert "data-inhalt-link" not in part and "<a " not in part, query
-        assert NO_RIGHT in part and "data-inhalt-reason" in part, query
+        if query.startswith(f"?seite={code}"):
+            # FB-33 M6c2b (§8.5 «Просмотр», S-8, решение 11): страница объекта без права
+            # просмотра вида закрыта целиком — 404, окна с причиной нет
+            with pytest.raises(Http404):
+                _staff_part(tenant, blind, query)
+        else:
+            part = _staff_part(tenant, blind, query)
+            assert "data-inhalt-link" not in part and "<a " not in part, query
+            assert NO_RIGHT in part and "data-inhalt-reason" in part, query
         part = _staff_part(tenant, reader, query)
         assert "data-inhalt-link" in part and NO_RIGHT not in part, query
 
