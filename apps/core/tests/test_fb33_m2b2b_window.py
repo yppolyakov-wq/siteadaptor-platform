@@ -196,8 +196,15 @@ def test_without_rights_no_edit(monkeypatch):
 
     tenant, svc, code = _setup([own_block()])
     monkeypatch.setattr(view_perms, "allowed", lambda *a, **k: False)
-    _resp, msgs = _post(Browser(tenant), code, svc, faq_remove="0")
-    assert object_faq.error_note("ofaq_rights") in msgs
+    b = Browser(tenant)
+    _resp, msgs = _post(b, code, svc, faq_remove="0")
+    # FB-33 M6c2b (§7.4): права на объект — первым действием точки входа черновика, до разбора
+    # части окна; без права ни на сайт, ни на объект — общий отказ прав, черновика нет
+    assert (
+        "Abschnitte dieser Seite darf nur ändern, wer auch das Angebot selbst bearbeiten darf."
+        in msgs
+    )
+    assert not (b.session.get("aufbau_own") or {}).get(code)
 
 
 def test_removed_block_keeps_questions_while_the_section_shows_them():

@@ -128,7 +128,6 @@ def _mutate_ops() -> list[str]:
 # 68 ───────────────────────────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason="M6c2b И2: `require` в каждой операции черновика")
 @pytest.mark.parametrize("kind", KINDS)
 def test_m6_every_op_requires_object_right(site, monkeypatch, kind):
     ops = _mutate_ops()
@@ -185,7 +184,6 @@ VIEW_QUERIES = {
 }
 
 
-@pytest.mark.xfail(strict=True, reason="M6c2b И2: экран страницы объекта — право просмотра")
 @pytest.mark.parametrize("entry", sorted(VIEW_QUERIES))
 def test_m6_object_page_requires_view_right(site, monkeypatch, entry):
     obj, code = _page(site, "product")
@@ -221,7 +219,6 @@ def _calls_require_first(func) -> bool:
     return bool(events) and events[0][1] == "require"
 
 
-@pytest.mark.xfail(strict=True, reason="M6c2b И2: `require` до сессии в пяти точках входа")
 def test_m6_draft_entry_points_all_check_rights(site, monkeypatch):
     missing = [n for n in ENTRY_POINTS if not _calls_require_first(getattr(aufbau_draft, n))]
     assert missing == []
@@ -234,7 +231,6 @@ def test_m6_draft_entry_points_all_check_rights(site, monkeypatch):
     assert not (session.get(OWN) or {}).get(code)
 
 
-@pytest.mark.xfail(strict=True, reason="M6c2b И2: неизвестная операция — отказ до черновика")
 def test_m6_unknown_op_on_object_code_denied(site, monkeypatch):
     obj, code = _page(site, "product")
     weak = rights(monkeypatch, WEBSITE)
@@ -258,7 +254,6 @@ def _ofaq_draft(obj, kind):
     }
 
 
-@pytest.mark.xfail(strict=True, reason="M6c2b И2: `object_faq` без пользователя — отказ")
 def test_m6_object_faq_without_user_refused(site):
     from apps.core import object_faq
 
@@ -268,7 +263,6 @@ def test_m6_object_faq_without_user_refused(site):
     assert err.value.args[0] == "rights"
 
 
-@pytest.mark.xfail(strict=True, reason="M6c2b И2: право своих вопросов — из `KINDS`")
 @pytest.mark.parametrize("kind", ["product", "service", "event", "tour"])
 def test_m6_object_faq_right_from_kinds(site, monkeypatch, kind):
     from apps.core import object_faq
@@ -285,7 +279,6 @@ def test_m6_object_faq_right_from_kinds(site, monkeypatch, kind):
 # 124 ──────────────────────────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason="M6c2b И2: осиротевшая страница группы в выборе")
 def test_m6_orphan_group_page_listed_in_picker(site, monkeypatch):
     from apps.promotions.models import PromoGroupPage
 

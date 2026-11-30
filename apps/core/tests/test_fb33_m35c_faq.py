@@ -85,7 +85,12 @@ def test_object_faq_translation_needs_rights(monkeypatch):
         assert object_faq.overlays(_svc(svc), "service")["ru"][1] == {"q": "Мыть волосы?"}
         monkeypatch.setattr(view_perms, "allowed", lambda *a, **k: False)
         _resp, msgs = _post(b, code, svc, faq_0_q_ru="Нельзя")
-    assert object_faq.error_note("ofaq_rights") in msgs
+    # FB-33 M6c2b (§7.4): права на объект — первым действием точки входа черновика, до разбора
+    # части окна; без права ни на сайт, ни на объект — общий отказ прав, черновика нет
+    assert (
+        "Abschnitte dieser Seite darf nur ändern, wer auch das Angebot selbst bearbeiten darf."
+        in msgs
+    )
     assert faq_content is not None
 
 

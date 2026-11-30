@@ -936,10 +936,10 @@ def test_m6_save_on_translation_language_keeps_german_base(site, monkeypatch):
 def _object_setting():
     """Настройка типа, которую копия товара хранит («Ähnliche Produkte»), и не-умолчание."""
     assert "product_related" in os_.stored_setting_codes("product")
-    return "product_related", "cols4"
+    # не-умолчание: по умолчанию у «Ähnliche Produkte» — `cols4` (`detail_related_layout`)
+    return "product_related", "cols2"
 
 
-@pytest.mark.xfail(strict=True, reason="M6c2b И2: настройки страницы объекта — в копию")
 def test_m6_object_settings_write_copy_not_type(site, monkeypatch):
     user = full_rights(monkeypatch)
     _shared(site)
@@ -951,11 +951,10 @@ def test_m6_object_settings_write_copy_not_type(site, monkeypatch):
     aufbau_draft.setting_op(o.req({}), site, code, setting, value)
     assert o.own(code)["copy"] is not None
     assert o.commit(code)[0]
-    assert stored(obj)["settings"][setting] is not None
+    assert stored(obj)["settings"][setting]["preset"] == value
     assert _raw_config(site) == before, "настройка типа не меняется"
 
 
-@pytest.mark.xfail(strict=True, reason="M6c2b И2: «auf alle Listen» на странице объекта нет")
 def test_m6_no_apply_all_on_object_page(site, monkeypatch):
     from apps.core import page_settings
 
@@ -1028,3 +1027,105 @@ def test_m6_cache_bump_failure_after_commit_does_not_fail_write(
     assert callbacks, "сброс кэша — в on_commit"
     assert os_.state_of(_fresh(obj)) == os_.STATE_OWN
     assert "storefront cache not bumped" in caplog.text
+
+
+def _own_field(obj, kind="product"):
+    """Своя копия прямо в поле (как после «Speichern»), старых хостов нет."""
+    r = os_.ref(kind, obj)
+    body = os_.candidate(connection.tenant.site_config, r, obj)
+    type(obj)._base_manager.filter(pk=obj.pk).update(structure={"v": 1, **body})
+
+
+@pytest.mark.parametrize("seo", [False, True])
+def test_m6_code_for_path_finds_own_field_and_seo_slug(site, monkeypatch, seo):
+    """⚙ Студии с детали товара открывает его своё «Seitenaufbau» и тогда, когда своя
+    структура — в поле объекта (не в `page_blocks`), и по SEO-адресу `/sortiment/p/<slug>/`."""
+    from django.urls import reverse
+
+    _shared(site)
+    connection.tenant = site
+    obj = product(slug="apfel", category=None, is_active=True)
+    path = (
+        reverse("storefront-product-slug", args=["apfel"])
+        if seo
+        else reverse("storefront-product", args=[obj.pk])
+    )
+    assert site_schema.code_for_path(site, path) != _code("product", obj), "без копии — общая"
+    _own_field(obj)
+    site.refresh_from_db()
+    assert not (site.site_config.get("page_blocks") or {}).get(f"product:{obj.pk.hex}")
+    assert site_schema.code_for_path(site, path) == _code("product", obj)
+
+
+def test_m6_studio_save_reports_skipped_and_remaining_copies(site, monkeypatch):
+    """Save Студии: копии, которые обходчик пропустил или отложил потолком, — сообщением
+    владельцу с числом (не только в журнале)."""
+    from django.contrib.messages import get_messages
+
+    from apps.core import list_blocks, views
+    from apps.core.tests.test_fb33_m6c1_studio import _req
+
+    monkeypatch.setattr(
+        list_blocks,
+        "apply_type_scope_copies",
+        lambda cfg: list_blocks.ScopeCopies(1, 2, ["r1", "r2", "r3"]),
+    )
+    connection.tenant = site
+    request = _req("post", "/dashboard/site/home/", site, {"hero_title": "Neu"})
+    views.home_builder_view(request)
+    texts = [str(m) for m in get_messages(request)]
+    assert "Die Ansicht wurde auf Seiten mit eigener Struktur nicht übernommen: 5." in texts
+
+
+def test_m6_promo_type_label_reads_own_group_copy(site, monkeypatch):
+    """«Aktionstypen»: подпись вида группы со своей копией — из копии (как видит посетитель),
+    а не из общих строк «Alle Angebotsgruppen»."""
+    from apps.promotions import views as promo_views
+    from apps.promotions.models import PromoGroupPage
+    from apps.promotions.tests.factories import PromotionFactory
+
+    PromotionFactory(group="Sommer", status="active")
+
+    def head(style):
+        return [{"key": "page_head", "style": style}]
+
+    def label():
+        request = Owner(site, object()).req()
+        rows = promo_views._promo_type_rows(request)
+        return next(r["style_label"] for r in rows if r["key"] == "Sommer")
+
+    set_config(site, page_blocks={"promo_group": head("countdown")})
+    target = label()
+    set_config(site, page_blocks={"promo_group": head("prospekt")})
+    shared = label()
+    assert target != shared
+    r = os_.Ref("promo_group", "Sommer")
+    body = os_.candidate(site.site_config, r, None)
+    for row in body["rows"]:
+        if row.get("key") == "page_head":
+            row["style"] = "countdown"
+    PromoGroupPage.objects.create(
+        key="Sommer", host=siteconfig.promo_group_host("Sommer"), structure={"v": 1, **body}
+    )
+    assert label() == target
+
+
+def test_m6_web_commit_locks_tenant_before_object(site, monkeypatch):
+    """DB-П5: веб-вход «Speichern» страницы своей структуры берёт блокировки в порядке
+    писателя — строка `Tenant`, затем строка объекта (копия и свои вопросы FAQ)."""
+    from django.test.utils import CaptureQueriesContext
+
+    user = full_rights(monkeypatch)
+    _shared(site)
+    obj = product()
+    code = _code("product", obj)
+    o = Owner(site, user)
+    o.op(code, "toggle", ref="pb-a")
+    with CaptureQueriesContext(connection) as ctx:
+        assert o.commit(code)[0]
+    sqls = [q["sql"] for q in ctx.captured_queries]
+    locks = [i for i, s in enumerate(sqls) if " FOR " in s and "UPDATE" in s]
+    tenant = [i for i in locks if "tenants_tenant" in sqls[i]]
+    objects = [i for i in locks if "catalog_product" in sqls[i]]
+    assert tenant and objects
+    assert min(tenant) < min(objects)
