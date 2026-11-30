@@ -70,14 +70,15 @@ def brief(plan_text: str, name: str, stack: str, plan_path: str, stack_branch: s
         return f"✗ среза «{name}» нет в таблице плана {plan_path}: " + ", ".join(by_name)
     me = by_name[name]
     files = [f.path for f in me.own]
-    # Откуда стартовать: ветка среза-предшественника, если она записана в плане; иначе ветка стопки.
-    prev = next((by_name[d] for d in reversed(me.deps) if d in by_name), None)
-    prev_branch = (prev.branch.split("..")[-1].strip("` ") if prev and prev.branch else "") or ""
-    start = prev_branch or stack_branch
+    # Новая сессия стартует с ветки СТОПКИ: прошлая сессия влила в неё все свои срезы и правки ревью.
+    # Ветка одного среза-предшественника не годится — в ней нет второго предшественника и передачи
+    # (ошибка первой редакции этого скрипта на срезе M6b1b: он зависит от M6b1a и M6b2).
+    start = stack_branch
+    deps = [d for d in me.deps if d in by_name]
     note = (
-        ""
-        if prev_branch or not prev
-        else f" (ветка среза {prev.name} в плане не записана — беру ветку стопки; сверь с передачей)"
+        f" Срез зависит от {', '.join(deps)} — по передаче проверь, что они влиты в эту ветку."
+        if deps
+        else ""
     )
     wave = next((w for w in pc.waves(slices) if name in w), [name])
     together = [w for w in wave if w != name]
@@ -85,8 +86,8 @@ def brief(plan_text: str, name: str, stack: str, plan_path: str, stack_branch: s
     lines = [
         f"FB-33 стопка {stack}, срез {name}. Одна сессия — один срез: сделай его и остановись.",
         "",
-        f"Старт. `git fetch origin {start} && git merge --ff-only FETCH_HEAD`{note}. "
-        f"Проверь: `uv run python scripts/plan_check.py {plan_path}` — «план в порядке». "
+        f"Старт — с ветки стопки, не с `main`: `git fetch origin {start} && git merge --ff-only "
+        f"FETCH_HEAD`.{note} Проверь: `uv run python scripts/plan_check.py {plan_path}` — «план в порядке». "
         "Не сходится — остановись и скажи мне.",
         "",
         f"Что читать. План `{plan_path}` — только строку среза {name} в таблице срезов, его замки "

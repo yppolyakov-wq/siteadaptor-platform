@@ -40,15 +40,16 @@ def test_brief_names_the_slice_its_files_and_where_to_start_from():
     text = _brief("M6b")
     assert "срез M6b" in text and "docs/x-plan.md" in text
     assert "apps/core/object_structure.py" in text and "apps/core/view_perms.py" in text
-    # срез-предшественник отдан на ветке — стартуем с неё, а не с main и не с ветки стопки
-    assert "git fetch origin claude/m6-a" in text and "merge --ff-only" in text
-    assert "PREFLIGHT_BASE=origin/claude/m6-a" in text
+    # новая сессия стартует с ветки стопки: в ветке одного среза-предшественника нет остальных
+    # срезов и правок ревью (первая редакция скрипта послала срез M6b1b на ветку M6b2 без M6b1a)
+    assert "git fetch origin claude/stack-18" in text and "merge --ff-only" in text
+    assert "claude/m6-a" not in text
+    assert "PREFLIGHT_BASE=origin/claude/stack-18" in text
+    assert "зависит от M6a" in text and "влиты в эту ветку" in text
 
 
-def test_brief_starts_from_the_stack_branch_when_the_predecessor_has_no_branch():
-    text = _brief("M6c")
-    assert "git fetch origin claude/stack-18" in text
-    assert "ветка среза M6b в плане не записана" in text
+def test_first_slice_has_no_dependency_note():
+    assert "зависит от" not in _brief("M6a")
 
 
 def test_brief_picks_reviewers_and_skills_by_the_files_of_the_slice():
