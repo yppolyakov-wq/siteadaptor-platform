@@ -977,6 +977,34 @@ def test_m6_no_apply_all_on_object_page(site, monkeypatch):
 # отложенное 18b2 ───────────────────────────────────────────────────────────────────────────
 
 
+def test_m6_scope_preview_of_copy_strips_block_axes(site, monkeypatch):
+    """Превью копии (состояние B) с охватом «Den ganzen Typ»: у блока копии оси сняты (вид — у
+    типа, как после «Speichern»); без права на типы — блок как есть."""
+    from apps.core import detail_parts, list_panel, page_settings
+
+    user = full_rights(monkeypatch)
+    monkeypatch.setattr(list_panel, "scope_allowed", lambda request: True)
+    monkeypatch.setattr(page_settings, "_may_preview", lambda request: True)
+    _shared(site, text_block("pb-a", "Gemeinsam"), _list_row())
+    obj = product()
+    code = _code("product", obj)
+    o = Owner(site, user)
+    o.op(code, "toggle", ref="pb-a")  # копия есть (B)
+    o.op(code, "update", ref="pb-l", fields={"scope": "type"})
+    assert o.own(code)["copy"] is not None and o.own(code)["scope"]
+    request = RequestFactory().get("/x/", {"preview": "1", "aufbau": code})
+    request.session = o.session
+    request.user = user
+    shown = detail_parts.own_draft(request)
+    row = next(r for r in shown["copy"]["rows"] if r.get("id") == "pb-l")
+    assert "out" not in row["data"]
+    kept = next(r for r in o.own(code)["copy"]["rows"] if r.get("id") == "pb-l")
+    assert kept["data"]["out"] == "slider", "черновик в сессии не меняется"
+    monkeypatch.setattr(list_panel, "scope_allowed", lambda request: False)
+    row = next(r for r in detail_parts.own_draft(request)["copy"]["rows"] if r.get("id") == "pb-l")
+    assert row["data"]["out"] == "slider"
+
+
 def test_m6_cache_bump_failure_after_commit_does_not_fail_write(
     site, monkeypatch, django_capture_on_commit_callbacks, caplog
 ):

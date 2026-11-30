@@ -1832,6 +1832,12 @@ def skipped_note() -> str:
     )
 
 
+def _page_window():
+    from apps.core import page_window
+
+    return page_window
+
+
 def _drop_old_form(request, code: str) -> bool:
     """Черновик старой формы у кода своей структуры (до деплоя) — снять (A-11, Л21)."""
     drafts = dict(_all(request))
@@ -1850,7 +1856,7 @@ def _own_target(tenant, code: str):
     from apps.core import object_structure
 
     _pt, host, _home = site_schema.resolve(tenant, code)
-    r = object_structure.ref_for_code(code)
+    r = object_structure.ref_for_code(code, tenant)
     if r is None:
         raise site_schema.SchemaError("page")
     if r.kind == "promo_group":
@@ -1989,7 +1995,9 @@ def _own_working(request, code: str, config: dict, r, obj, host: str) -> tuple[d
     return draft, raw is not None
 
 
-def _own_sync(config, r, obj, host, draft, before, op_name, ref, notes, force=False) -> None:
+def _own_sync(
+    config, r, obj, host, draft, before, op_name, ref, notes, force=False, tenant=None
+) -> None:
     """После операции: строки редактора → копия черновика. Совпала с тем, что страница
     показывает без черновика, — копии нет (A); отличается — копия, проверенная писателем
     (`validate`); первая копия — текст A2 в живую область (и отметка «пропущено переносом»)."""
@@ -2004,7 +2012,9 @@ def _own_sync(config, r, obj, host, draft, before, op_name, ref, notes, force=Fa
         draft["copy"] = None
         draft.pop("skipped", None)
         return
-    object_structure.validate(r, object_structure.materialize(r.kind, copy.deepcopy(body)))
+    object_structure.validate(
+        r, object_structure.materialize(r.kind, copy.deepcopy(body)), tenant=tenant, config=config
+    )
     if draft.get("copy") is None:
         if notes is not None:
             notes.append(a2_note())
@@ -2104,6 +2114,9 @@ def _own_op(
         ref = window_banner.places_op(request, config, draft, code, host, ref, notes)
     elif _is_tiles_edit(draft, ref, op_name, fields):
         _tiles_op(draft, ref, fields, notes)
+    elif _page_window().is_view_reset(host, ref, op_name):
+        # своя ось вида категории («zurücksetzen» у ★) — правка строк копии
+        ref = _page_window().view_reset(draft, ref)
     elif (
         post.get("faq_present") == "1"
         and post.get("faq_source") == "object"
@@ -2142,7 +2155,19 @@ def _own_op(
         _block_i18n().drop(draft, window_ref)
     elif before is not None:
         _snapshot(tenant, code, host, draft, window_ref, token, source=before)
-    _own_sync(full, r, obj, host, draft, items_before, op_name, window_ref, notes, force=adopt)
+    _own_sync(
+        full,
+        r,
+        obj,
+        host,
+        draft,
+        items_before,
+        op_name,
+        window_ref,
+        notes,
+        force=adopt,
+        tenant=tenant,
+    )
     return _own_settle(request, code, draft, ref)
 
 
@@ -2171,7 +2196,7 @@ def _own_cancel(request, tenant, code: str, ref: str, token: str) -> str:
     before = copy.deepcopy(draft["items"])
     _revert(draft, ref, proto)
     _sync_scope(_own_config(full, host), draft)
-    _own_sync(full, r, obj, host, draft, before, "delete", ref, None)
+    _own_sync(full, r, obj, host, draft, before, "delete", ref, None, tenant=tenant)
     _own_settle(request, code, draft, ref)
     return CANCEL_DONE
 
@@ -2255,6 +2280,7 @@ def _own_commit(request, tenant, code: str, force: bool, notes: list | None) -> 
             base=draft.get("base"),
             shared_base=draft.get("shared_base"),
             force=force,
+            tenant=locked,
         )
     window_banner.commit(config, draft, code, host, force=force, notes=notes, request=request)
     _commit_own_faq(host, draft, user, notes, force)

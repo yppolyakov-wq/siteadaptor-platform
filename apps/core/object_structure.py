@@ -793,9 +793,10 @@ def _live_group_key(host: str) -> str:
     return next((k for k, _l in groups if siteconfig.promo_group_host(k) == host), "")
 
 
-def ref_for_code(code) -> Ref | None:
+def ref_for_code(code, tenant=None) -> Ref | None:
     """Единственный разбор кода страницы `<kind>@<хост>`: точный префикс, объект найден и
-    жив, тип страницы у бизнеса есть — иначе None (§8.5)."""
+    жив, тип страницы у бизнеса есть — иначе None (§8.5). `tenant` — сайт запроса (по
+    умолчанию — сайт соединения)."""
     from apps.core import site_schema
     from apps.tenants import siteconfig
 
@@ -806,7 +807,7 @@ def ref_for_code(code) -> Ref | None:
     if spec is None or not host.startswith(spec.prefix):
         return None
     pt = site_schema._page_type(code)
-    if pt is None or not _type_active(pt.code):
+    if pt is None or not _type_active(pt.code, tenant):
         return None
     if kind == "promo_group":
         if not siteconfig.is_promo_group_host(host):
@@ -832,11 +833,11 @@ def ref_for_code(code) -> Ref | None:
     return Ref(kind, pk) if model.objects.filter(pk=pk).exists() else None
 
 
-def _type_active(type_code: str) -> bool:
+def _type_active(type_code: str, tenant=None) -> bool:
     """Тип страницы у бизнеса есть (модуль включён, витрина его показывает, §8.5)."""
     from apps.core import page_settings
 
-    tenant = _tenant()
+    tenant = tenant if tenant is not None else _tenant()
     if tenant is None or not hasattr(tenant, "is_module_active"):
         return False
     return page_settings.type_active(tenant, type_code)
@@ -1451,10 +1452,10 @@ def _check_group_key(key) -> str:
     return key
 
 
-def _lock_tenant(*, migrate: bool = False):
+def _lock_tenant(*, migrate: bool = False, tenant=None):
     from apps.tenants.models import Tenant
 
-    tenant = _tenant()
+    tenant = tenant if tenant is not None else _tenant()
     pk = getattr(tenant, "pk", None)
     if pk is None:
         raise _error("gone")
@@ -1538,20 +1539,24 @@ def _store(r: Ref, value: dict, *, touch: bool) -> int:
     return model._base_manager.filter(**{field_name: r.key}).update(**fields)
 
 
-def write(r: Ref, structure, *, user, base, shared_base=None, force: bool = False) -> dict:
+def write(
+    r: Ref, structure, *, user, base, shared_base=None, force: bool = False, tenant=None
+) -> dict:
     """Пользовательский вход: права → проверка → блокировки Tenant → объект → сверки под
     блокировкой → `QuerySet.update` (§5.2). `structure=None` — сброс в `{"v": 1}`. `force`
-    снимает только конфликт отпечатка, не права и не проверку (S-2)."""
+    снимает только конфликт отпечатка, не права и не проверку (S-2). `tenant` — сайт запроса
+    (по умолчанию — сайт соединения)."""
     from django.db import transaction
 
     _kind(getattr(r, "kind", None))
     require(user, r)
     if structure is not None:
         precheck(structure)
-        validate(r, materialize(r.kind, structure))  # ранний отказ — до блокировок
+        # ранний отказ — до блокировок
+        validate(r, materialize(r.kind, structure), tenant=tenant)
     value = None
     with transaction.atomic():
-        locked = _lock_tenant()
+        locked = _lock_tenant(tenant=tenant)
         if structure is not None:
             # ещё раз — по сайту под блокировкой (языки, общий хост, настройки), security LOW 6
             value = validate(

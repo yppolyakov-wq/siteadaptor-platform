@@ -109,7 +109,7 @@ def _preview_url(pt) -> str:
         module, model_name, flt = sample
         model = getattr(importlib.import_module(module), model_name)
         found = model.objects.filter(**flt).order_by("pk")
-        obj = _inheriting(found).first() or found.first()
+        obj = _inheriting_first(found).first()
         if obj is not None and hasattr(obj, "get_absolute_url"):
             try:
                 return obj.get_absolute_url()
@@ -130,14 +130,17 @@ def _preview_url(pt) -> str:
     return ""
 
 
-def _inheriting(queryset):
-    """FB-33 M6c2b (§7.2): превью ОБЩЕГО типа — на объекте, который его наследует (у своей
-    копии превью показало бы не общую страницу)."""
+def _inheriting_first(queryset):
+    """FB-33 M6c2b (§7.2): превью ОБЩЕГО типа — сначала объект, который его наследует (у своей
+    копии превью показало бы не общую страницу); нет такого — любой. Один запрос."""
+    from django.db.models import BooleanField, ExpressionWrapper
+
     from apps.core import object_structure
 
     if not any(f.name == "structure" for f in queryset.model._meta.concrete_fields):
         return queryset
-    return queryset.exclude(object_structure.own_q())
+    own = ExpressionWrapper(object_structure.own_q(), output_field=BooleanField())
+    return queryset.annotate(_m6_own=own).order_by("_m6_own", "pk")
 
 
 def _slots_preview_url() -> str:

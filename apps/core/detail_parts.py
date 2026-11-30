@@ -786,7 +786,20 @@ def own_draft(request) -> dict | None:
 
     if not page_settings._may_preview(request):
         return None
-    return {"code": code, "copy": entry.get("copy"), "reset": bool(entry.get("reset"))}
+    value = entry.get("copy")
+    scope = entry.get("scope")
+    if isinstance(value, dict) and isinstance(scope, dict) and scope:
+        # FB-33 M6c2b (§7.2a «scope», состояние B): «Den ganzen Typ» — превью показывает то,
+        # что запишет «Speichern»: оси блока копии уходят типу (вид типа — в конфиге превью,
+        # `aufbau_draft.overlay`), у блока копии они сняты. Без права на типы — как есть.
+        from apps.core import list_blocks, list_panel
+
+        if list_panel.scope_allowed(request):
+            import copy
+
+            value = copy.deepcopy(value)
+            list_blocks.apply_type_scope({}, scope, value.get("rows"))
+    return {"code": code, "copy": value, "reset": bool(entry.get("reset"))}
 
 
 def object_page(request, config, kind: str, obj):

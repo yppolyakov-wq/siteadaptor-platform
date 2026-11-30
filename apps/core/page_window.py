@@ -292,6 +292,19 @@ def _marker(rows):
     )
 
 
+def _category_rows(config: dict, host: str, category) -> list:
+    """FB-33 M6c2b: строки страницы категории, как их видит окно — черновика своей структуры
+    (`site_schema.OWN_ITEMS_KEY`), своей копии (`object_structure.page`) или старого хоста."""
+    from apps.core import object_structure, site_schema
+
+    pending = config.get(site_schema.OWN_ITEMS_KEY)
+    if isinstance(pending, dict) and isinstance(pending.get(host), list):
+        return pending[host]
+    if category is not None and object_structure.state_of(category) == object_structure.STATE_OWN:
+        return list(object_structure.page(config, "category", category).rows)
+    return ((config.get("page_blocks") or {}).get(host)) or []
+
+
 def category_inherit(config: dict, host: str, category) -> dict:
     """«Wie bei allen Kategorie-Seiten: <вид> · für alle ändern — hier geändert gilt nur für
     „<категория>“ · zurücksetzen»: вид из общей схемы категорий и свой вид этой категории
@@ -304,7 +317,7 @@ def category_inherit(config: dict, host: str, category) -> dict:
     code = category_styles.page_style(category, default)
     shared = siteconfig.shared_category_host(config)
     base = catalog_parts.effective(config, shared, code=code).products
-    marker = _marker(((config.get("page_blocks") or {}).get(host)) or [])
+    marker = _marker(_category_rows(config, host, category))
     own = bool(marker and ("style" in marker or "grid" in marker))
     own_value = (marker or {}).get("style") or "raster"
     return {
