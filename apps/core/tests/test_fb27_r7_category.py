@@ -25,15 +25,6 @@ def _urlconf(settings):
     settings.ROOT_URLCONF = "config.urls_tenant"
 
 
-@pytest.fixture(autouse=True)
-def _owner(monkeypatch):
-    """FB-33 M6c2b (решение 11, §5.2): своя структура категории пишется с правом на сайт и на
-    категорию — у заглушки пользователя `Browser` членства нет, это владелец."""
-    from apps.core import view_perms
-
-    monkeypatch.setattr(view_perms, "allowed", lambda *a, **k: True)
-
-
 def _own_rows(slug="tee"):
     """FB-33 M6c2b: строки своей копии категории (поле `Category.structure`)."""
     from apps.core import object_structure
@@ -219,6 +210,7 @@ def test_adopt_copies_the_catalog_blocks_through_the_draft():
     assert "catalog:tee" not in hosts
     assert [b.get("key") for b in own] == ["text", "main", "text"]
     assert [b["data"]["title"] for b in own if b.get("id")] == ["Oben", "Unten"]
+    assert {b["id"] for b in own if b.get("id")} == {"b1", "b2"}, "id общей страницы (Р1-7)"
     assert [b.get("id") for b in hosts["catalog"] if b.get("id")] == ["b1", "b2"]
 
 
@@ -258,7 +250,7 @@ def test_preview_after_reset_shows_the_catalog_blocks_like_the_saved_page():
     assert "Alle" in html and "Nur Tee" not in html
 
 
-def test_forty_first_own_schema_is_refused_instead_of_vanishing():
+def test_own_schema_past_the_category_host_cap_is_kept_in_the_category():
     full = {f"catalog:c{i:03d}": [_text(i, "x")] for i in range(siteconfig._MAX_CATEGORY_HOSTS)}
     tenant = _tenant({**full, "catalog": [_text(99, "Alle")]})
     _cat()

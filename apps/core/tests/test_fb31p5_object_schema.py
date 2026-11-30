@@ -376,5 +376,6 @@ def test_review_website_editor_without_catalog_rights_cannot_change_object_secti
     p.refresh_from_db()
     # FB-33 M6c2b: структура объекта — писателем `object_structure.write` (оба права, §8.5)
     assert p.page_override == {} and p.structure == {}  # не тронуто
-    assert "catalog:product-edit" in seen
+    # ровно два права: сайт и форма товара (решение 11, §5.2) — ни больше, ни подмены
+    assert set(seen) == {"site-schema", "catalog:product-edit"}
     assert any("bearbeiten darf" in m for m in msgs)

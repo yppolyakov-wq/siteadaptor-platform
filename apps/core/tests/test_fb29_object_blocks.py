@@ -30,15 +30,6 @@ def _urlconf(settings):
 
 
 @pytest.fixture(autouse=True)
-def _owner(monkeypatch):
-    """FB-33 M6c2b (решение 11, §5.2): своя структура пишется только с правом на сайт и на сам
-    объект — у заглушки пользователя `Browser` членства нет, это владелец."""
-    from apps.core import view_perms
-
-    monkeypatch.setattr(view_perms, "allowed", lambda *a, **k: True)
-
-
-@pytest.fixture(autouse=True)
 def _restore_connection_tenant():
     before = getattr(connection, "tenant", None)
     yield
@@ -228,8 +219,9 @@ def test_reset_on_the_tab_keeps_the_own_blocks():
     assert changed == ["page_override"] and host in _hosts(tenant)
 
 
-def test_ghost_hosts_are_purged_when_room_is_needed():
-    """Ревью: блоки удалённых объектов освобождают место — без хука на каждое удаление."""
+def test_full_object_host_cap_does_not_stop_an_own_structure():
+    """FB-33 M6c2b (§7.4 правило 2): все хосты объектов заняты (призраки удалённых) — своя
+    структура товара всё равно пишется: она в поле объекта, хост не нужен."""
     blocks = {
         f"product:{uuid.uuid4().hex}": [_text(i, "x")] for i in range(siteconfig._MAX_OBJECT_HOSTS)
     }
