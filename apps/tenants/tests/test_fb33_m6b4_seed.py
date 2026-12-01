@@ -97,3 +97,141 @@ def test_m6_demo_i18n_block_translations_in_copy(monkeypatch):
     cat = Category.objects.get(slug="kiste")
     tr = cat.structure["i18n"]["en"]["pb-kit-1"]["data"]
     assert tr["title"] == "Welcome to the shop"
+
+
+# ── ревью M6b4: H1–H3, M2, M3 ──────────────────────────────────────────────────
+
+
+def _row(bid: str, title: str) -> dict:
+    return {"key": "text", "id": bid, "enabled": True, "data": {"title": title, "body": "x"}}
+
+
+def _own_rows(cfg, kind, obj) -> list:
+    """Что показывает страница из своей копии: (id, key, data) своих блоков."""
+    page = os_.page(cfg, kind, obj)
+    return [(r["id"], r["key"], r["data"]) for r in page.rows if r.get("id") in page.own_ids]
+
+
+def _shown(blocks) -> list:
+    return [(b["id"], b["key"], b["data"]) for b in blocks]
+
+
+@pytest.mark.xfail(strict=True, reason="H1: языки кита выставляются после записи копий")
+def test_m6_seed_kit_locales_before_structures(monkeypatch):
+    """Кит с языками сверх текущих у тенанта: переводы блока хоста едут в копию на все языки
+    кита, `write_system` не падает `SchemaError: i18n`."""
+    import dataclasses
+
+    kit = dataclasses.replace(_kit(monkeypatch), enabled_locales=["de", "en", "ru"])
+    monkeypatch.setitem(demo_kits.KITS, kit.key, kit)
+    monkeypatch.setitem(
+        demo_i18n._MAPS,
+        "ru",
+        {**demo_i18n._map("ru"), TEXT["title"]: "Добро пожаловать"},
+    )
+    tenant = TenantFactory(
+        schema_name="public",
+        slug="m6b4l",
+        name="K",
+        business_type="retail",
+        enabled_locales=["de"],
+    )
+    assert demo_kits.apply_kit(tenant, kit.key) is True
+    cat = Category.objects.get(slug="kiste")
+    tr = cat.structure["i18n"]
+    assert tr["en"]["pb-kit-1"]["data"]["title"] == "Welcome to the shop"
+    assert tr["ru"]["pb-kit-1"]["data"]["title"] == "Добро пожаловать"
+
+
+@pytest.mark.xfail(strict=True, reason="H2: исключение писателя роняет посев кита")
+def test_m6_seed_writer_error_skips_host(monkeypatch, caplog):
+    """Ошибка писателя на одном хосте: остальные записаны, пропущенный остаётся в конфиге
+    (страница не теряется), посев не падает, в журнале — хост и причина."""
+    from apps.core.site_schema import SchemaError
+
+    tenant = TenantFactory(schema_name="public", slug="m6b4e", name="K", business_type="retail")
+    a = Category.objects.create(name="A", slug="m6a")
+    b = Category.objects.create(name="B", slug="m6b")
+    c = Category.objects.create(name="C", slug="m6c")
+    cfg = {
+        "page_blocks": {
+            "catalog:m6a": [_row("pb-a", "A")],
+            "catalog:m6b": [_row("pb-b", "B")],
+            "catalog:m6c": [_row("pb-c", "C")],
+        }
+    }
+    real = os_.write_system
+
+    def flaky(r, body, **kw):
+        if r.key == b.pk:
+            raise SchemaError("i18n")
+        return real(r, body, **kw)
+
+    monkeypatch.setattr(os_, "write_system", flaky)
+    out = demo_kits._hosts_to_structures(tenant, cfg, "t")
+    assert set(out["page_blocks"]) == {"catalog:m6b"}
+    assert out["page_blocks"]["catalog:m6b"] == cfg["page_blocks"]["catalog:m6b"]
+    for cat in (a, c):
+        cat.refresh_from_db()
+        assert cat.structure.get("src") == "seed"
+    b.refresh_from_db()
+    assert b.structure.get("src") != "seed"
+    assert "catalog:m6b" in caplog.text
+
+
+@pytest.mark.xfail(strict=True, reason="M2: при исключении tenant.site_config остаётся чужим")
+def test_m6_seed_site_config_untouched_on_error(monkeypatch):
+    tenant = TenantFactory(schema_name="public", slug="m6b4m", name="K", business_type="retail")
+    Category.objects.create(name="A", slug="m6m")
+    before = tenant.site_config
+    cfg = {"page_blocks": {"catalog:m6m": [_row("pb-m", "M")]}}
+
+    def boom(*a, **kw):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(os_, "write_system", boom)
+    with pytest.raises(RuntimeError):
+        demo_kits._hosts_to_structures(tenant, cfg, "t")
+    assert tenant.site_config == before
+
+
+@pytest.mark.xfail(strict=True, reason="H3: хост встроенной группы снимается как «без объекта»")
+def test_m6_seed_builtin_group_host_moved():
+    """Хост встроенной группы (`sys:reservation`) — тем же правилом, что читатель
+    (`ref_for_code`): переносится в структуру её страницы, не снимается."""
+    from apps.promotions.models import PromoGroupPage
+    from apps.promotions.tests.factories import PromotionFactory
+    from apps.tenants import siteconfig
+
+    tenant = TenantFactory(schema_name="public", slug="m6b4g", name="K", business_type="retail")
+    PromotionFactory(promo_type="reservation", status="active", group="")
+    host = siteconfig.promo_group_host("sys:reservation")
+    blocks = [_row("pb-g", "Gruppe")]
+    out = demo_kits._hosts_to_structures(tenant, {"page_blocks": {host: blocks}}, "t")
+    assert host not in out["page_blocks"]
+    row = PromoGroupPage.objects.get(key="sys:reservation")
+    assert row.structure.get("src") == "seed"
+    assert _own_rows(out, "promo_group", row) == _shown(blocks)
+
+
+def test_m6_seed_promo_hosts_copy_equals_display():
+    """M3: своя группа акций (`promo_group:<md5>`) и акция (`promo:<hex>`) — копия показывает
+    ровно то, что показывал старый хост."""
+    from apps.promotions.models import PromoGroupPage
+    from apps.promotions.tests.factories import PromotionFactory
+    from apps.tenants import siteconfig
+
+    tenant = TenantFactory(schema_name="public", slug="m6b4o", name="K", business_type="retail")
+    promo = PromotionFactory(group="Sommer")
+    g_host = siteconfig.promo_group_host("Sommer")
+    p_host = os_.object_host("promo", promo)
+    g_blocks, p_blocks = [_row("pb-sg", "Sommer")], [_row("pb-p1", "Aktion")]
+    cfg = {"page_blocks": {g_host: g_blocks, p_host: p_blocks}}
+    out = demo_kits._hosts_to_structures(tenant, cfg, "t")
+    assert not {g_host, p_host} & set(out["page_blocks"])
+    group = PromoGroupPage.objects.get(key="Sommer")
+    promo.refresh_from_db()
+    assert group.structure.get("src") == "seed"
+    assert promo.structure.get("src") == "seed"
+    assert _own_rows(out, "promo_group", group) == _shown(g_blocks)
+    assert _own_rows(out, "promo", promo) == _shown(p_blocks)
