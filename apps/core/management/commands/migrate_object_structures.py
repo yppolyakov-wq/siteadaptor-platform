@@ -77,20 +77,22 @@ def _object_path(r: os_.Ref, obj) -> str:
 
 
 def render_check(tenant):
-    """`check(ref, obj, value) -> bool` для ядра: страница объекта до переноса и с копией
-    `value` совпадает по HTML (помощник рендера `materialize_page_axes`: нормализует
+    """`check(ref, obj, value) -> bool | None` для ядра: страница объекта до переноса и с
+    копией `value` совпадает по HTML (помощник рендера `materialize_page_axes`: нормализует
     `data-pb-host`, токены форм, nonce). Каждый рендер — новый запрос без памяток прошлого.
+    Страницы нет ни до, ни после (404 / ответ ≠ 200) — None: «не сверено», не «совпало»;
+    есть только с одной стороны — расхождение (ревью №4).
 
     «После» — копия записывается системным входом писателя в транзакции, которая
     откатывается после рендера (подмены поля мимо писателя нет; строки сайта и объекта
-    заблокированы только на время одного рендера). Ошибка рендера — «не совпало» (объект не
-    трогается), в журнал — только тип ошибки и pk."""
+    заблокированы только на время одного рендера; так и при `--dry-run`). Сбой рендера не
+    глотается: ядро отличает занятость (busy) и сбой (`render_error`) от расхождения и не
+    ставит им памятку (ревью №2)."""
     from django.http import Http404
 
     from apps.core import page_axes_migration
 
     render = page_axes_migration.renderer(tenant)
-    schema = tenant.schema_name
 
     def at(config, path):
         try:
@@ -102,28 +104,17 @@ def render_check(tenant):
         # пробелы между тегами (пустые ветки шаблона) посетитель не видит
         return _SPACE.sub(" ", _PB_HOST_ATTR.sub("", html))
 
-    def check(r: os_.Ref, obj, value: dict) -> bool:
-        ident = sm._ident(r)
-        try:
-            path = _object_path(r, obj)
-            config = sm._fresh_config(tenant)
-            before = at(config, path)
-            body = {k: v for k, v in value.items() if k not in os_.SYSTEM_KEYS}
-            with transaction.atomic():
-                os_.write_system(r, body, caller="migrate", src="migrate", base=sm.EMPTY_LH)
-                after = at(config, path)
-                transaction.set_rollback(True)
-        except Exception as exc:  # noqa: BLE001 — не сверено: объект не трогается
-            logger.warning(
-                "m6 migrate render check failed: %s schema=%s kind=%s pk=%s",
-                type(exc).__name__,
-                schema,
-                r.kind,
-                ident,
-            )
-            return False
-        # страница не отдаётся ни до, ни после (снят с витрины) — сверять нечего, подпись
-        # вида уже совпала
+    def check(r: os_.Ref, obj, value: dict) -> bool | None:
+        path = _object_path(r, obj)
+        config = sm._fresh_config(tenant)
+        before = at(config, path)
+        body = {k: v for k, v in value.items() if k not in os_.SYSTEM_KEYS}
+        with transaction.atomic():
+            os_.write_system(r, body, caller="migrate", src="migrate", base=sm.EMPTY_LH)
+            after = at(config, path)
+            transaction.set_rollback(True)
+        if before is None and after is None:
+            return None  # страницы нет (снят с витрины): сверять нечего — «не сверено»
         return before == after
 
     return check
@@ -134,7 +125,12 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument("--schema", default="", help="одна схема бизнеса (иначе все)")
-        parser.add_argument("--dry-run", action="store_true", help="тот же отчёт, без записи")
+        parser.add_argument(
+            "--dry-run",
+            action="store_true",
+            help="тот же отчёт, без записи (сверка HTML --verify-render всё равно идёт: копия "
+            "пишется в откатываемой транзакции под блокировкой сайта и строки объекта)",
+        )
         parser.add_argument(
             "--residue",
             action="store_true",
@@ -189,6 +185,8 @@ class Command(BaseCommand):
                     + sum(report.left.values())
                     + len(report.failed)
                     + len(report.residue)
+                    # копии записаны, а кэш витрины не сброшен (`config_migration.bump`)
+                    + int(bool(report.written and not report.dry_run and not report.bumped))
                 )
                 if remaining:
                     problems.append(schema)

@@ -32,12 +32,21 @@ logger = logging.getLogger(__name__)
 TRASH_KINDS = frozenset({"product", "promo"})
 #: срок памятки «ПРОПУЩЕНО» (§8.1 №11)
 SKIPPED_TTL = 30 * 24 * 3600
+#: версия кода сверки в штампе памятки: после правки сверки (подпись, рендер) пропуски прошлых
+#: версий сверяются заново, а не висят «без изменений» 30 дней (ревью №2)
+MEMO_VERSION = 2
 #: отпечаток «старых данных нет» — `lh` массовой пометки
 EMPTY_LH = os_.fingerprint({})
+#: виды, чей старый хост переходит к другому объекту (слаг категории освобождается и
+#: занимается заново); у остальных хост привязан к pk / ключу и чужим не бывает (ревью №1)
+CLAIM_KINDS = frozenset({"category"})
+#: сбой разбора старых данных объекта (мусорный конфиг, чужой тип поля) — «invalid» на объект
+_BAD_DATA = (AttributeError, TypeError, ValueError, KeyError)
 
 # причины «ПРОПУЩЕНО»
 SKIP_SIGNATURE = "signature"  # подпись вида до и после разошлась
 SKIP_RENDER = "render"  # HTML страницы до и после разошёлся (`--verify-render`)
+SKIP_RENDER_ERROR = "render_error"  # сверка HTML упала (тип ошибки — в журнале), без памятки
 SKIP_INVALID = "invalid"  # кандидат не прошёл проверку писателя / потолок
 SKIP_BUSY = "busy"  # сайт занят (lock_timeout) или конфиг менялся дважды
 SKIP_CHANGED = "changed"  # объект изменился под блокировкой (своя копия, удалён)
@@ -47,6 +56,10 @@ SKIP_ERROR = "error"  # сбой записи (тип ошибки — в жур
 
 class _Stale(Exception):
     """Конфиг сайта под блокировкой не тот, по которому строился кандидат."""
+
+
+class _Changed(Exception):
+    """Старые данные объекта под блокировкой не те, по которым строился кандидат (ревью №7)."""
 
 
 @dataclass
@@ -250,28 +263,46 @@ def _manager(kind: str):
     return model.objects
 
 
-def _objects(kind: str) -> list:
+def _objects(kind: str):
     """`(Ref, объект | None)` вида со `structure == {}` — без блокировок, одним запросом
-    (у группы — живые ключи и их строки `PromoGroupPage`)."""
+    кусками (`iterator`, ревью №15; у группы — живые ключи и их строки `PromoGroupPage`)."""
     if kind != "promo_group":
         rows = _manager(kind).filter(structure={}).order_by("pk")
-        return [(os_.Ref(kind, o.pk), o) for o in rows]
+        for o in rows.iterator(chunk_size=os_.MIGRATE_BATCH):
+            yield os_.Ref(kind, o.pk), o
+        return
     pages = {p.key: p for p in os_.model_of(kind).objects.all()}
-    out = []
     for key in sorted({k for k, _label in os_._live_groups()}):
         page = pages.get(key)
         if page is None or page.structure == {}:
-            out.append((os_.Ref(kind, key), page))
-    return out
+            yield os_.Ref(kind, key), page
 
 
-def _marked_lh(kind: str) -> set:
-    """`lh` объектов вида, уже помеченных переносом (§8.1 №10) — один запрос."""
-    manager = os_.model_of(kind)._base_manager
-    found = manager.filter(structure__src="migrate", structure__has_key="lh").values_list(
-        "structure__lh", flat=True
+def _marked_lh(kind: str, config) -> set:
+    """`lh` старых хостов, которые помеченные переносом объекты вида уже ПОКИНУЛИ (§8.1 №10,
+    Р3-A8): слаг сменился — их прежний хост теперь читает новичок со старым слагом, и копировать
+    ему эти данные нельзя. Объект, всё ещё сидящий на своих данных, хост не держит: тот же `lh`
+    у другого объекта — просто одинаковые данные (ревью №1). Только `CLAIM_KINDS`, один
+    запрос."""
+    if kind not in CLAIM_KINDS:
+        return set()
+    marked = (
+        os_.model_of(kind)
+        ._base_manager.filter(structure__src="migrate", structure__has_key="lh")
+        .exclude(structure__lh=EMPTY_LH)
     )
-    return {x for x in found if isinstance(x, str) and x != EMPTY_LH}
+    out: set = set()
+    for obj in marked.iterator(chunk_size=os_.MIGRATE_BATCH):
+        lh = obj.structure.get("lh") if isinstance(obj.structure, dict) else None
+        if not isinstance(lh, str):
+            continue
+        try:
+            now = legacy_hash(config, os_.ref(kind, obj), obj)
+        except _BAD_DATA:
+            continue
+        if now != lh:
+            out.add(lh)
+    return out
 
 
 def _scan_hosts(raw: dict, norm: dict, report: Report) -> None:
@@ -359,7 +390,7 @@ def _memo_set(schema: str, memo: dict) -> None:
 
 
 def _stamp(obj, chash: str) -> list:
-    return [chash, str(getattr(obj, "updated_at", "") or "")]
+    return [MEMO_VERSION, chash, str(getattr(obj, "updated_at", "") or "")]
 
 
 # ───────── запись ─────────
@@ -382,29 +413,39 @@ def _log_failure(exc, schema: str, kind: str, ident: str) -> None:
     )
 
 
-def _write_one(tenant, chash: str, r: os_.Ref, value: dict | None, lh: str) -> bool:
+def _write_one(tenant, config, chash: str, r: os_.Ref, value: dict | None, lh: str) -> bool:
     """Одна внешняя транзакция на объект. `value=None` — «наследует» с `lh`. → записано ли
-    (False — объект уже не `{}` или строка занята)."""
+    (False — объект уже не `{}`, удалён или строка занята). Под блокировкой сайта и строки
+    объекта старые данные объекта (`page_override`, `page_style`, слаг) перечитываются и
+    сверяются с `lh` кандидата: правка владельца между кандидатом и записью — `_Changed`, а не
+    копия по старому значению (ревью №7)."""
     from django.db import transaction
 
     with transaction.atomic(durable=True):
         _locked_config(tenant, chash)
+        group = r.kind == "promo_group"
+        # группа без строки `PromoGroupPage` и «наследует»: строка `{}` создаётся здесь, чтобы
+        # пометка легла общим входом с `lh` (ревью №5; иначе вечный остаток `no_lh`)
+        obj = os_._lock_object(r, create=group and value is None)
+        if obj is None and not group:
+            return False
+        if legacy_hash(config, r, obj) != lh:
+            raise _Changed
         if value is None:
-            if r.kind == "promo_group" and os_.group_page(r.key) is None:
-                os_.write_system(r, None, caller="migrate", src="migrate", base=EMPTY_LH)
-                return True
-            pk = r.key if r.kind != "promo_group" else os_.group_page(r.key).pk
-            return bool(os_.mark_inherit_batch(r.kind, [pk], config_hash=lh))
+            return bool(os_.mark_inherit_batch(r.kind, [obj.pk], config_hash=lh))
         os_.write_system(r, {**value, "lh": lh}, caller="migrate", src="migrate", base=EMPTY_LH)
         return True
 
 
 def _mark_mass(tenant, state: dict, kind: str, items: list, report: Report) -> None:
     """Объекты без старых данных → «наследует» пачками ≤ `MIGRATE_BATCH` по возрастанию pk;
-    каждая пачка — своя внешняя транзакция под блокировкой сайта (Р3-D2)."""
+    каждая пачка — своя внешняя транзакция под блокировкой сайта (Р3-D2). Не помеченные
+    пачкой перечитываются: всё ещё `{}` — заняты (`busy`, числом), прочие (своя копия,
+    удалён, появились старые данные) — SKIP_CHANGED (ревью №8, №16)."""
     from django.db import OperationalError, transaction
 
-    pks = sorted((obj.pk for _r, obj in items if obj is not None), key=lambda x: (str(type(x)), x))
+    by_pk = {obj.pk: (r, obj) for r, obj in items if obj is not None}
+    pks = sorted(by_pk, key=lambda x: (str(type(x)), x))
     size = os_.MIGRATE_BATCH
     for start in range(0, len(pks), size):
         batch = pks[start : start + size]
@@ -420,22 +461,36 @@ def _mark_mass(tenant, state: dict, kind: str, items: list, report: Report) -> N
                 break
             except _Stale:
                 if attempt:
-                    report.skipped[SKIP_BUSY] += [(kind, str(pk)) for pk in batch]
+                    report.busy[kind] += len(batch)
                     batch = []
                     break
                 _reload(tenant, state)
-                by_pk = {obj.pk: (r, obj) for r, obj in items if obj is not None}
-                batch = [pk for pk in batch if legacy_hash(state["config"], *by_pk[pk]) == EMPTY_LH]
+                still = [pk for pk in batch if _lh_or_none(state["config"], *by_pk[pk]) == EMPTY_LH]
+                gone = set(batch) - set(still)
+                report.skipped[SKIP_CHANGED] += [(kind, str(pk)) for pk in batch if pk in gone]
+                batch = still
             except OperationalError as exc:
                 if not config_migration.is_lock_timeout(exc):
                     raise
-                report.skipped[SKIP_BUSY] += [(kind, str(pk)) for pk in batch]
+                report.busy[kind] += len(batch)
                 batch = []
                 break
-        if got:
-            report.inherit[kind] += len(got)
-        if len(batch) > len(got):
-            report.busy[kind] += len(batch) - len(got)
+        report.inherit[kind] += len(got)
+        done = set(got)
+        rest = [pk for pk in batch if pk not in done]
+        if rest:
+            empty = set(
+                _manager(kind).filter(pk__in=rest, structure={}).values_list("pk", flat=True)
+            )
+            report.busy[kind] += len(empty)
+            report.skipped[SKIP_CHANGED] += [(kind, str(pk)) for pk in rest if pk not in empty]
+
+
+def _lh_or_none(config, r: os_.Ref, obj) -> str | None:
+    try:
+        return legacy_hash(config, r, obj)
+    except _BAD_DATA:
+        return None
 
 
 def _reload(tenant, state: dict) -> None:
@@ -463,7 +518,49 @@ def _prepare(state: dict, r: os_.Ref, obj) -> tuple:
     return plain, lh
 
 
-def _one(tenant, state, r, obj, report, render_check, verified: Counter) -> None:
+def _invalid(state, kind: str, ident: str, exc: Exception, report: Report) -> None:
+    report.skipped[SKIP_INVALID].append((kind, ident))
+    # только тип: текст SchemaError несёт id блоков, текст прочих — куски конфига (ревью №13)
+    logger.warning(
+        "m6 migrate skipped: invalid %s schema=%s kind=%s pk=%s",
+        type(exc).__name__,
+        state["schema"],
+        kind,
+        ident,
+    )
+
+
+def _render(state, r, obj, shown, report, render_check, verified) -> str | None:
+    """Сверка HTML (`--verify-render`). → причина пропуска, "" — совпало или не сверялось,
+    None — пропуск без памятки (занято / сбой рендера, ревью №2). Пара без HTML (страницы
+    нет ни до, ни после) — «не сверено» в `notes`, квоту не тратит (ревью №4)."""
+    from django.db import OperationalError
+
+    kind, ident = r.kind, _ident(r)
+    limit = state["verify_render"]
+    if render_check is None or (limit is not None and verified[kind] >= limit):
+        return ""
+    try:
+        same = render_check(r, obj, shown)
+    except OperationalError as exc:
+        if config_migration.is_lock_timeout(exc):
+            report.skipped[SKIP_BUSY].append((kind, ident))
+            return None
+        _log_failure(exc, state["schema"], kind, ident)
+        report.skipped[SKIP_RENDER_ERROR].append((kind, ident))
+        return None
+    except Exception as exc:  # noqa: BLE001 — сбой рендера не «расхождение»: без памятки
+        _log_failure(exc, state["schema"], kind, ident)
+        report.skipped[SKIP_RENDER_ERROR].append((kind, ident))
+        return None
+    if same is None:
+        report.notes["render_unverified"].append((kind, ident))
+        return ""
+    verified[kind] += 1
+    return "" if same else SKIP_RENDER
+
+
+def _one(tenant, state, r, obj, lh, report, render_check, verified) -> None:
     from django.db import OperationalError
 
     from apps.core.aufbau_draft import DraftConflict
@@ -476,8 +573,7 @@ def _one(tenant, state, r, obj, report, render_check, verified: Counter) -> None
         report.skipped[SKIP_UNCHANGED].append((kind, ident))
         state["new_memo"][memo_key] = old
         return
-    lh = legacy_hash(state["config"], r, obj)
-    if lh != EMPTY_LH and lh in state["claimed"][kind]:
+    if lh in state["claimed"][kind]:
         # хост уже отдан помеченному владельцу (Р3-A8): его мёртвые данные не копируем
         report.notes["claimed"].append((kind, ident))
         _commit(tenant, state, r, obj, None, lh, report)
@@ -485,16 +581,8 @@ def _one(tenant, state, r, obj, report, render_check, verified: Counter) -> None
     for attempt in (0, 1):
         try:
             value, lh = _prepare(state, r, obj)
-        except (SchemaError, ValueError, TypeError, KeyError) as exc:
-            report.skipped[SKIP_INVALID].append((kind, ident))
-            logger.warning(
-                "m6 migrate skipped: invalid %s(%s) schema=%s kind=%s pk=%s",
-                type(exc).__name__,
-                exc if isinstance(exc, SchemaError) else "",
-                state["schema"],
-                kind,
-                ident,
-            )
+        except (SchemaError, *_BAD_DATA) as exc:
+            _invalid(state, kind, ident, exc, report)
             return
         # сверка «до = после» — и у «наследует»: кандидат, потерявший отличие, совпал бы
         # с общей, и пометка молча сменила бы вид страницы
@@ -503,16 +591,10 @@ def _one(tenant, state, r, obj, report, render_check, verified: Counter) -> None
         before = signature(state["config"], kind, obj, key=key)
         after = signature(state["config"], kind, obj, shown, key=key)
         reason = SKIP_SIGNATURE if before != after else ""
-        limit = state["verify_render"]
-        if (
-            not reason
-            and value is not None
-            and render_check is not None
-            and (limit is None or verified[kind] < limit)
-        ):
-            verified[kind] += 1
-            if not render_check(r, obj, shown):
-                reason = SKIP_RENDER
+        if not reason and value is not None:
+            reason = _render(state, r, obj, shown, report, render_check, verified)
+            if reason is None:
+                return
         if reason:
             report.skipped[reason].append((kind, ident))
             state["new_memo"][memo_key] = _stamp(obj, state["hash"])
@@ -527,7 +609,7 @@ def _one(tenant, state, r, obj, report, render_check, verified: Counter) -> None
                 report.skipped[SKIP_BUSY].append((kind, ident))
                 return
             _reload(tenant, state)
-        except DraftConflict:
+        except (_Changed, DraftConflict):
             report.skipped[SKIP_CHANGED].append((kind, ident))
             return
         except SchemaError as exc:
@@ -543,12 +625,39 @@ def _one(tenant, state, r, obj, report, render_check, verified: Counter) -> None
 
 def _commit(tenant, state, r, obj, value, lh, report) -> None:
     kind, ident = r.kind, _ident(r)
-    if not state["dry_run"] and not _write_one(tenant, state["hash"], r, value, lh):
+    if not state["dry_run"] and not _write_one(
+        tenant, state["config"], state["hash"], r, value, lh
+    ):
         report.skipped[SKIP_CHANGED].append((kind, ident))
         return
     (report.own if value is not None else report.inherit)[kind] += 1
     if value is not None:
         report.owned.append((kind, ident))
+
+
+def _migrate_kind(tenant, state, kind: str, report: Report, render_check, verified) -> None:
+    from apps.core.aufbau_draft import DraftConflict
+
+    state["claimed"][kind] = _marked_lh(kind, state["config"])
+    mass = []
+    for r, obj in _objects(kind):
+        ident = _ident(r)
+        try:
+            lh = legacy_hash(state["config"], r, obj)
+        except _BAD_DATA as exc:
+            _invalid(state, kind, ident, exc, report)
+            continue
+        if lh == EMPTY_LH:
+            mass.append((r, obj))
+            continue
+        try:
+            _one(tenant, state, r, obj, lh, report, render_check, verified)
+        except (_Changed, DraftConflict):
+            report.skipped[SKIP_CHANGED].append((kind, ident))
+        except Exception as exc:  # noqa: BLE001 — сбой объекта не роняет схему (S-9)
+            _log_failure(exc, state["schema"], kind, ident)
+            report.failed.append((kind, ident, type(exc).__name__))
+    _mark_mass(tenant, state, kind, mass, report)
 
 
 def migrate_schema(
@@ -558,10 +667,12 @@ def migrate_schema(
     render_check: Callable | None = None,
     verify_render: int | None = 3,
 ) -> Report:
-    """Перенос одной схемы (сайт соединения). `render_check(ref, obj, value) -> bool` — сверка
-    HTML до и после (команда даёт помощник рендера), не больше `verify_render` объектов на
-    вид (None — все). Транзакцию не открывает: каждая запись — своя внешняя (`durable`),
-    вызов внутри чужой транзакции — `RuntimeError` (Р3-D3)."""
+    """Перенос одной схемы (сайт соединения). `render_check(ref, obj, value) -> bool | None`
+    — сверка HTML до и после (команда даёт помощник рендера; None — страницы нет, не
+    сверено), не больше `verify_render` сверенных объектов на вид (None — все). Транзакцию не
+    открывает: каждая запись — своя внешняя (`durable`), вызов внутри чужой транзакции —
+    `RuntimeError` (Р3-D3). Сбой вида не останавливает остальные; памятка и сброс кэша —
+    в `finally`: записанные копии без сброса не остаются (ревью №6)."""
     _assert_outermost()
     schema = getattr(tenant, "schema_name", "") or ""
     report = Report(schema=schema, dry_run=dry_run)
@@ -575,30 +686,30 @@ def migrate_schema(
         "claimed": {},
     }
     _reload(tenant, state)
-    _scan_hosts(state["config"], os_._norm(state["config"]), report)
-    _unknown_versions(report)
-    verified: Counter = Counter()
-    for kind in os_.KINDS:
-        state["claimed"][kind] = _marked_lh(kind)
-        mass = []
-        for r, obj in _objects(kind):
-            if legacy_hash(state["config"], r, obj) == EMPTY_LH:
-                mass.append((r, obj))
-                continue
+    try:
+        try:
+            _scan_hosts(state["config"], os_._norm(state["config"]), report)
+            _unknown_versions(report)
+        except Exception as exc:  # noqa: BLE001 — отчёт о хостах не останавливает перенос
+            _log_failure(exc, schema, "-", "-")
+            report.failed.append(("-", "-", type(exc).__name__))
+        verified: Counter = Counter()
+        for kind in os_.KINDS:
             try:
-                _one(tenant, state, r, obj, report, render_check, verified)
-            except Exception as exc:  # noqa: BLE001 — сбой объекта не роняет схему (S-9)
-                _log_failure(exc, schema, kind, _ident(r))
-                report.failed.append((kind, _ident(r), type(exc).__name__))
-        _mark_mass(tenant, state, kind, mass, report)
-    for (_series, _fp), items in state["series"].items():
-        if len(items) > 1:
-            report.notes["series"] += items
-    if not dry_run:
-        _memo_set(schema, state["new_memo"])
-        if report.written:
-            report.bumped = True
-            config_migration.bump(schema, label="migrate_object_structures")
+                _migrate_kind(tenant, state, kind, report, render_check, verified)
+            except Exception as exc:  # noqa: BLE001 — сбой вида не роняет остальные виды
+                _log_failure(exc, schema, kind, "-")
+                report.failed.append((kind, "-", type(exc).__name__))
+        for (_series, _fp), items in state["series"].items():
+            if len(items) > 1:
+                report.notes["series"] += items
+    finally:
+        if not dry_run:
+            _memo_set(schema, state["new_memo"])
+            if report.written:
+                report.bumped = bool(
+                    config_migration.bump(schema, label="migrate_object_structures")
+                )
     return report
 
 
@@ -646,10 +757,16 @@ def undo_schema(tenant) -> Report:
                 context={"rows": done},
                 tenant_schema=schema,
             )
-        for obj in marked.filter(structure__has_key="rows").order_by("pk"):
+        copies = marked.filter(structure__has_key="rows").order_by("pk")
+        for obj in copies.iterator(chunk_size=os_.MIGRATE_BATCH):
             r = os_.ref(kind, obj)
             ident = _ident(r)
-            if legacy_hash(config, r, obj) != obj.structure.get("lh"):
+            now = _lh_or_none(config, r, obj)
+            if now is None:
+                report.notes["invalid"].append((kind, ident))
+                report.left[kind] += 1
+                continue
+            if now != obj.structure.get("lh"):
                 report.notes["lh_mismatch"].append((kind, ident))
                 report.left[kind] += 1
                 continue
@@ -688,15 +805,19 @@ def residue_schema(tenant) -> Report:
     config = _fresh_config(tenant)
     for kind in os_.KINDS:
         for r, obj in _objects(kind):
-            if legacy_hash(config, r, obj) != EMPTY_LH:
-                report.residue.append((kind, _ident(r), "legacy"))
+            now = _lh_or_none(config, r, obj)
+            if now != EMPTY_LH:
+                report.residue.append((kind, _ident(r), "legacy" if now else "invalid"))
         if kind == "promo_group":
             rows = os_.model_of(kind).objects.filter(structure__has_key="v")
         else:
             rows = _manager(kind).filter(structure__has_key="v")
-        for obj in rows.order_by("pk"):
+        for obj in rows.order_by("pk").iterator(chunk_size=os_.MIGRATE_BATCH):
             r = os_.ref(kind, obj)
-            now = legacy_hash(config, r, obj)
+            now = _lh_or_none(config, r, obj)
+            if now is None:
+                report.residue.append((kind, _ident(r), "invalid"))
+                continue
             if now == EMPTY_LH:
                 continue
             lh = obj.structure.get("lh") if isinstance(obj.structure, dict) else None

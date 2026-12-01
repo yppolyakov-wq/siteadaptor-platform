@@ -490,9 +490,7 @@ def test_m6_migrate_reports_ghosts_overcap_series_unknown_version(site, sm, monk
     os_._NORM.__dict__.clear()
     set_config(site, page_blocks=raw)
     report = sm.migrate_schema(site, dry_run=True)
-    assert report.notes["ghost"] == [ghost.split(":", 1)[1]] or ghost.split(":", 1)[1] in str(
-        report.notes["ghost"]
-    )
+    assert report.notes["ghost"] == [ghost.split(":", 1)[1]]
     assert ("product", str(over.pk)) in report.notes["overcap"]
     assert report.notes["group_unknown"] == ["0" * 32]
     assert len(report.notes["series"]) == 2
@@ -633,16 +631,15 @@ def test_m6_migrate_log_has_no_business_text(site, sm, monkeypatch, caplog):
 
 # ───────── ревью M6b3 (находки 1–16 сводки ревьюеров) ─────────
 
-REVIEW = "M6b3 ревью: поведение ещё не исправлено"
-
 
 def _lock_timeout():
-    from types import SimpleNamespace
-
     from django.db import OperationalError
 
+    class _LockNotAvailable(Exception):
+        sqlstate = config_migration.LOCK_NOT_AVAILABLE
+
     exc = OperationalError("canceling statement due to lock timeout")
-    exc.__cause__ = SimpleNamespace(sqlstate=config_migration.LOCK_NOT_AVAILABLE)
+    exc.__cause__ = _LockNotAvailable()
     return exc
 
 
@@ -654,7 +651,6 @@ def _fake_renderer(monkeypatch, at):
     monkeypatch.setattr(page_axes_migration, "renderer", lambda tenant: SimpleNamespace(at=at))
 
 
-@pytest.mark.xfail(strict=True, reason=f"{REVIEW} (1: claimed по одному lh)")
 def test_m6_review_same_override_not_claimed(site, sm):
     """№1: `lh` без хоста — два объекта с одинаковым `page_override` дают один `lh`; второй,
     пропущенный в первый прогон, не «наследует» мимо подписи из-за копии первого."""
@@ -669,7 +665,6 @@ def test_m6_review_same_override_not_claimed(site, sm):
     assert os_.state_of(type(second)._base_manager.get(pk=second.pk)) == os_.STATE_OWN
 
 
-@pytest.mark.xfail(strict=True, reason=f"{REVIEW} (2: сбой рендера = расхождение + памятка)")
 def test_m6_review_render_failure_paths(site, sm):
     """№2: занятость при сверке — busy без памятки; сбой рендера — своя причина без памятки;
     памятка только у настоящего расхождения и несёт версию кода."""
@@ -721,7 +716,6 @@ def test_m6_review_command_not_done_on_leftovers(site, sm, monkeypatch, capsys, 
     assert "Готово" not in out.out + out.err
 
 
-@pytest.mark.xfail(strict=True, reason=f"{REVIEW} (4: страница без HTML = «сверено»)")
 def test_m6_review_render_without_page_not_verified_no_quota(site, sm, monkeypatch):
     """№4: пара без HTML — «не сверено (нет страницы)», квоту `--verify-render` не тратит;
     у команды обе стороны None — None, одна — расхождение."""
@@ -750,12 +744,13 @@ def test_m6_review_render_without_page_not_verified_no_quota(site, sm, monkeypat
     pages = iter([None, None, None, "<p>x</p>"])
     _fake_renderer(monkeypatch, lambda config, path: next(pages))
     fresh = legacy(product())
+    r = os_.ref("product", fresh)
+    value = {"v": 1, **os_.candidate(site.site_config, r, fresh, legacy=True)}
     check = cmd.render_check(site)
-    assert check(os_.ref("product", fresh), fresh, {"v": 1}) is None
-    assert check(os_.ref("product", fresh), fresh, {"v": 1}) is False
+    assert check(r, fresh, value) is None
+    assert check(r, fresh, value) is False
 
 
-@pytest.mark.xfail(strict=True, reason=f"{REVIEW} (5: группа без строки — без lh)")
 def test_m6_review_group_without_row_marked_with_lh(site, sm, monkeypatch):
     """№5: группа без строки `PromoGroupPage`, совпавшая с общей при старых данных, — строка
     «наследует» с `lh` (иначе вечный остаток `no_lh`)."""
@@ -777,7 +772,6 @@ def test_m6_review_group_without_row_marked_with_lh(site, sm, monkeypatch):
     assert not [x for x in sm.residue_schema(site).residue if x[0] == "promo_group"]
 
 
-@pytest.mark.xfail(strict=True, reason=f"{REVIEW} (6: сбой вида без сброса кэша)")
 def test_m6_review_bump_in_finally_and_kind_failure_isolated(site, sm, monkeypatch):
     """№6: сбой массовой пометки одного вида — копии уже записаны: кэш сбрасывается, другие
     виды доигрывают; `bumped` — по результату сброса."""
@@ -808,7 +802,6 @@ def test_m6_review_bump_in_finally_and_kind_failure_isolated(site, sm, monkeypat
     assert any(kind == "product" for kind, _i, _e in report.failed)
 
 
-@pytest.mark.xfail(strict=True, reason=f"{REVIEW} (7: поля объекта не перепроверяются)")
 def test_m6_review_object_fields_rechecked_under_lock(site, sm, monkeypatch):
     """№7: `page_override` поменяли между кандидатом и записью — копия по старому значению
     не пишется (SKIP_CHANGED), правка владельца цела."""
@@ -827,7 +820,6 @@ def test_m6_review_object_fields_rechecked_under_lock(site, sm, monkeypatch):
     assert ("product", str(mine.pk)) in report.skipped["changed"]
 
 
-@pytest.mark.xfail(strict=True, reason=f"{REVIEW} (8/16: ложный busy в массовой пометке)")
 def test_m6_review_mass_busy_vs_changed(site, sm, monkeypatch):
     """№8/№16: не помеченные пачкой — занятые (busy, числом) и изменившиеся (SKIP_CHANGED)
     различаются; построчного «SKIPPED busy» у пачки нет."""
@@ -848,7 +840,6 @@ def test_m6_review_mass_busy_vs_changed(site, sm, monkeypatch):
     assert not any("SKIPPED busy" in line for line in report.lines())
 
 
-@pytest.mark.xfail(strict=True, reason=f"{REVIEW} (8: после _Stale объекты выпадают)")
 def test_m6_review_mass_stale_changed_reported(site, sm, monkeypatch):
     """№8: под блокировкой конфиг другой и у объекта пачки появились старые данные — он в
     отчёте (SKIP_CHANGED), а не пропал."""
@@ -856,23 +847,21 @@ def test_m6_review_mass_stale_changed_reported(site, sm, monkeypatch):
 
     grown = legacy(product())
     plain = legacy(product())
-    real = sm._locked_config
-    calls: list = []
+    real = sm._marked_lh
 
-    def locked(tenant, chash):
-        calls.append(chash)
-        if len(calls) == 1:
+    def marked(kind, config):
+        # сайт сохранили после чтения конфига переносом, до пачки: под блокировкой — другой
+        if kind == "product":
             cfg = {"page_blocks": _own_host("product", grown, text_block("pb-n", "Neu"))}
             Tenant.objects.filter(pk=site.pk).update(site_config=cfg)
-        return real(tenant, chash)
+        return real(kind, config)
 
-    monkeypatch.setattr(sm, "_locked_config", locked)
+    monkeypatch.setattr(sm, "_marked_lh", marked)
     report = sm.migrate_schema(site)
     assert ("product", str(grown.pk)) in report.skipped["changed"]
     assert stored(grown) == {} and stored(plain)["src"] == "migrate"
 
 
-@pytest.mark.xfail(strict=True, reason=f"{REVIEW} (10: --help молчит о сверке в --dry-run)")
 def test_m6_review_render_check_leaves_no_trace(site, sm):
     """№10: сверка рендера «после» — в откатываемой транзакции: поле объекта на диске прежнее,
     строка `PromoGroupPage` не создана; `--help` говорит, что `--dry-run` тоже сверяет."""
@@ -908,7 +897,6 @@ def test_m6_review_render_check_leaves_no_trace(site, sm):
     assert "откатываемой" in help_text
 
 
-@pytest.mark.xfail(strict=True, reason=f"{REVIEW} (11: сбой помощника рендера глотается)")
 @pytest.mark.parametrize("mode", ["differs", "error"])
 def test_m6_review_command_render_check_html(site, sm, monkeypatch, mode):
     """№11/№2: помощник рендера реально отдаёт разный HTML — SKIP_RENDER; падает — сбой
@@ -931,7 +919,6 @@ def test_m6_review_command_render_check_html(site, sm, monkeypatch, mode):
     assert stored(mine) == {}
 
 
-@pytest.mark.xfail(strict=True, reason=f"{REVIEW} (13/14: SchemaError в журнале, сбой lh)")
 def test_m6_review_invalid_log_and_bad_legacy_hash(site, sm, monkeypatch, caplog):
     """№13: в журнал — только тип SchemaError (текст несёт id блоков); №14: сбой отпечатка
     старых данных у объекта — «invalid» на объект, а не FAILED / сбой схемы."""
