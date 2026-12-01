@@ -8,9 +8,9 @@ from urllib.parse import quote
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import OperationalError
-from django.http import Http404
 from django.shortcuts import redirect, render
 from django.urls import reverse
+from django.utils.html import format_html
 from django.utils.http import urlencode
 from django.utils.translation import gettext as _
 
@@ -81,6 +81,53 @@ def _keep(source, von: str = "") -> dict:
 
 #: E9 (стопка 14): значения `abbruch` в адресе после «Abbrechen» (белый список GET)
 CANCEL_KINDS = ("done", "conflict", "same")
+#: M6c2b-6 (M6c3): «Abbrechen» вернул страницу объекта к общей структуре — флаг в адресе рядом
+#: с `abbruch=done` (только значение "1"; текст строится здесь же, `_cancel_text`)
+SHARED_AGAIN_Q = "gemeinsam"
+
+#: FB-33 M6c3 (§9.2, Y-10, Р1-37): метка сообщения, которое со скриптами звучит в одной живой
+#: области (`data-schema-live`; при открытом окне блока — его `data-bwin-status`), а видимая
+#: плашка сообщения перестаёт быть второй живой областью (`aufbau.js`): A2, итог сброса,
+#: возврат к общей структуре после «Verwerfen»
+SAY_TAG = "schema-say"
+
+
+def _say(request, level: int, text: str) -> None:
+    messages.add_message(request, level, text, extra_tags=SAY_TAG)
+
+
+def _note(request, note: str) -> None:
+    """Заметка операции черновика: A2 (первая своя копия) — с меткой живой области."""
+    from apps.core import aufbau_draft
+
+    if note == aufbau_draft.a2_note():
+        _say(request, messages.WARNING, note)
+    else:
+        messages.warning(request, note)
+
+
+def _own_state(request, tenant, code: str) -> str:
+    """M6c2b-6: что показывает страница своей структуры с черновиком — «b» (своя копия в
+    черновике или сохранённая), «a» (общая структура); не страница объекта — ""."""
+    from apps.core import aufbau_draft, object_structure
+
+    if not aufbau_draft.is_own_code(code):
+        return ""
+    draft = aufbau_draft.get(request, code) or {}
+    if draft.get("reset"):
+        return "a"
+    if draft.get("copy") is not None:
+        return "b"
+    try:
+        _r, obj, _host = aufbau_draft._own_target(tenant, code)
+    except site_schema.SchemaError:
+        return ""
+    return "b" if object_structure.state_of(obj) == object_structure.STATE_OWN else "a"
+
+
+def _shared_again() -> str:
+    """M6c2b-6: отмена или «Verwerfen» вернули страницу к общей структуре."""
+    return _("Diese Seite zeigt wieder die gemeinsame Struktur.")
 
 
 def _cancel_kind(done: str) -> str:
@@ -94,10 +141,12 @@ def _cancel_kind(done: str) -> str:
     return "same"
 
 
-def _cancel_text(kind: str) -> tuple[int, str]:
-    """E9: уровень и текст итога «Abbrechen» (тексты M3-1b; вне белого списка — «нечего»)."""
+def _cancel_text(kind: str, shared: bool = False) -> tuple[int, str]:
+    """E9: уровень и текст итога «Abbrechen» (тексты M3-1b; вне белого списка — «нечего»).
+    `shared` (M6c2b-6) — отмена вернула страницу объекта к общей структуре: одним текстом."""
     if kind == "done":
-        return messages.SUCCESS, _("Änderungen an diesem Block zurückgenommen.")
+        done = _("Änderungen an diesem Block zurückgenommen.")
+        return messages.SUCCESS, f"{done} {_shared_again()}" if shared else done
     if kind == "conflict":
         return messages.ERROR, _(
             "Die Seite wurde inzwischen an anderer Stelle gespeichert – "
@@ -308,7 +357,10 @@ def site_schema_view(request):
         from apps.core import object_structure
 
         if not object_structure.may_view(request.user, code.split("@", 1)[0]):
-            raise Http404
+            # M6c2b-5 (M6c3): честная короткая страница вместо голого 404 — без имени объекта
+            return render(
+                request, "tenant/schema_no_access.html", {"nav": "site-schema"}, status=403
+            )
     if request.method == "POST":
         op = request.POST.get("op", "")
         ref = request.POST.get("ref", "")
@@ -332,13 +384,22 @@ def site_schema_view(request):
         if row_form:
             token = ""
         cancel_kind = ""  # E9: итог «Abbrechen» (`CANCEL_KINDS`), пусто — отмены не было
+        back_shared = False  # M6c2b-6: отмена вернула страницу объекта к общей структуре
+        # ревью M6c3: «Gemeinsame Struktur übernommen …» — только если сброс снял копию (B)
+        reset_from_b = op == "reset" and _own_state(request, tenant, code) == "b"
         try:
             if op == "revert":
                 # FB-33 M3-1b: «Abbrechen» — блок как на момент открытия окна; итог честный.
                 # E9 (стопка 14): у строки блока итог — в адресе (`abbruch`), сообщение — у
                 # строки; нет строки с ссылкой (★-строка, блок удалён) — вверху, ниже
+                was = _own_state(request, tenant, code)
                 done = aufbau_draft.cancel(request, tenant, code, ref, token)
                 cancel_kind = _cancel_kind(done)
+                back_shared = (
+                    cancel_kind == "done"
+                    and was == "b"
+                    and _own_state(request, tenant, code) == "a"
+                )
             elif op == "save":
                 force = request.POST.get("force") == "1"
                 said: list[str] = []  # FB-33 M2i-5: что запись поправила (способ связи)
@@ -353,8 +414,15 @@ def site_schema_view(request):
                     )
                 ref = ""
             elif op == "discard":
+                was = _own_state(request, tenant, code)
                 aufbau_draft.discard(request, code)
-                messages.success(request, _("Änderungen verworfen."))
+                if was == "b" and _own_state(request, tenant, code) == "a":
+                    # M6c2b-6: «Verwerfen» вернул страницу объекта к общей структуре
+                    _say(
+                        request, messages.SUCCESS, f"{_('Änderungen verworfen.')} {_shared_again()}"
+                    )
+                else:
+                    messages.success(request, _("Änderungen verworfen."))
                 ref = ""
             elif op == "setting":
                 # FB-27 R4: настройка типа страницы — в черновик. `out_mode` — сентинел
@@ -382,7 +450,7 @@ def site_schema_view(request):
                     notes=notes,  # ревью a11y M1: A2 первой копии правкой настройки
                 )
                 for note in notes:
-                    messages.warning(request, note)
+                    _note(request, note)
                 if skipped:
                     from apps.core import studio_pages
 
@@ -436,7 +504,7 @@ def site_schema_view(request):
                     if field_error and note == field_error:
                         messages.error(request, note)
                     else:
-                        messages.warning(request, note)
+                        _note(request, note)
                 # S8: у действий выбора баннера — сообщение (после «убрать» кнопка, на
                 # которой стоял фокус, исчезает; читатель экрана слышит, что произошло).
                 said = _PICK_SAID.get(op)
@@ -579,10 +647,12 @@ def site_schema_view(request):
             # E9 (решение владельца 2026-11-24): итог «Abbrechen» — белым списком, GET пишет
             # сообщение у строки и сверяет `zuletzt` со строками схемы
             keep["abbruch"] = cancel_kind
+            if back_shared:
+                keep[SHARED_AGAIN_Q] = "1"
         elif cancel_kind:
             # ★-строка страницы, блок удалён в другой вкладке, общая строка, пустой ref —
             # строки с ссылкой нет: итог не теряется, а стоит вверху (ревью E9)
-            messages.add_message(request, *_cancel_text(cancel_kind))
+            messages.add_message(request, *_cancel_text(cancel_kind, back_shared))
         target = _url(code, "" if closed else ref, keep)
         if (op in aufbau_draft.WINDOW_OPS or cancel_row) and ref:
             # FB-33 M5c-3 (a11y B3): «Fertig» без скриптов — к строке блока (её ⚙); E9: и
@@ -639,6 +709,18 @@ def site_schema_view(request):
             base, anchor = target.split("#", 1)
             opened = urlencode({"offen": request.POST.get("setting", "")})
             target = f"{base}&{opened}#{anchor}"
+        if op == "reset" and applied:
+            # FB-33 M6c3 (§9.1 M6Zurueck, Y-16): после сброса — фокус на заголовок схемы
+            if reset_from_b:
+                _say(
+                    request,
+                    messages.SUCCESS,
+                    _("Gemeinsame Struktur übernommen. Mit „Speichern“ wird es wirksam."),
+                )
+            target = f"{target.split('#', 1)[0]}#schema-title"
+        if op == "discard" and aufbau_draft.is_own_code(code):
+            # FB-33 M6c3 (§9.2, Y-16): после «Verwerfen» на странице объекта — фокус на заголовок
+            target = f"{target.split('#', 1)[0]}#schema-title"
         if request.POST.get("zurueck") == "seiten":
             # FB-27 «Seiten»: действие пришло со вкладки «Blöcke» страницы — возвращаемся
             # туда. Адрес — по имени маршрута из кода страницы, не из запроса.
@@ -651,12 +733,20 @@ def site_schema_view(request):
     saved = siteconfig.normalize(tenant.site_config)
     groups = site_schema.type_groups(tenant, saved, user=request.user)
     # FB-29.4b: свои блоки объекта — строки нет в списке типов, добавляем её одну.
+    # FB-33 M6c3 (§9.2, Y-19): страницы со своей структурой — пунктами «<имя> — eigene
+    # Struktur» после группы своего типа (при праве просмотра вида)
+    groups = site_schema.own_picker_groups(groups, request.user, saved)
     own_row = site_schema.object_row(saved, code)
     if own_row is not None:
-        groups = [*groups, (str(_("Nur diese Seite")), [own_row])]
+        # пункт «<имя> — eigene Struktur» уже в выборе — второй группы не нужно; заголовок и
+        # превью страницы — у строки объекта (`current` ниже)
+        if not any(r.code == code for _label, items in groups for r in items):
+            groups = [*groups, (str(_("Nur diese Seite")), [own_row])]
     rows = [r for _label, items in groups for r in items]
     # Тип, которого у бизнеса нет (или мусор в адресе), не открывается — главная.
     current = next((r for r in rows if r.code == code), rows[0] if rows else None)
+    if own_row is not None and current is not None and current.code == own_row.code:
+        current = own_row
     code = current.code if current else "home"
     old = _old_title_link(request, tenant, code)
     if old:
@@ -680,6 +770,49 @@ def site_schema_view(request):
             _("Keine weitere Frage möglich: Die Nummern für eigene Fragen sind aufgebraucht."),
         )
     draft_info = aufbau_draft.info(request, saved, code)
+    # FB-33 M6c3 (§9.1, §9.2): плашка страницы своей структуры (A / B / A после сброса);
+    # объект строки — тот же, что ниже у «Inhalt» и ссылки назад (один поиск)
+    from apps.core import detail_parts
+
+    row_object = (
+        detail_parts.object_for_host(current.host)
+        if current is not None and site_schema.is_object_code(code)
+        else None
+    )
+    plate = site_schema.own_plate(request, saved, code, draft, obj=row_object)
+    if request.GET.get("zuruecksetzen") == "1" and plate is not None:
+        # FB-33 M6c3 (§9.2, Y-5, Y-6): подтверждение сброса — без скриптов страница, со
+        # скриптами её блок в `<dialog>` (`aufbau.js`). Нечего сбрасывать или нет права на
+        # запись — обычный экран страницы
+        # 8ж (ревью M6c3): вид «Telefon» и проверенный путь `von` — в форме
+        # (`_schema_keep.html`) и ссылках страницы
+        von = _page_path(tenant, request.GET.get("von"), code)
+        keep = {"ansicht": "telefon"} if request.GET.get("ansicht") == "telefon" else {}
+        if von:
+            keep["von"] = von
+        confirm = site_schema.reset_confirm(saved, plate, draft)
+        if confirm is None:
+            return redirect(_url(code, keep=keep))
+        name = current.label if current else ""
+        if name and plate["lang"]:
+            # a11y 5: имя объекта в первой фразе (`_schema_reset_text.html`) — с `lang`
+            name = format_html('<span lang="{}">{}</span>', plate["lang"], name)
+        return render(
+            request,
+            "tenant/schema_reset.html",
+            {
+                "nav": "site-schema",
+                "code": code,
+                "name": name,
+                "own_plate": plate,
+                "reset": confirm,
+                "back_url": _url(code, keep=keep),
+                "phone_view": "ansicht" in keep,
+                "von": von,
+                "skipped_note": aufbau_draft.skipped_note() if confirm["skipped"] else "",
+            },
+        )
+    settings_config = site_schema.own_settings_config(config, plate)
     # FB-33 M5b-2 / стопка 14 E8: имя главного списка («Menü-Pakete» у гастро) — в самой
     # `blocks_for` по тенанту
     blocks = site_schema.blocks_for(
@@ -842,18 +975,18 @@ def site_schema_view(request):
             "active": request.GET.get("block") == site_schema.PAGE_REF,
         }
     if (selected and selected.get("carrier")) or (page_row and page_row["active"]):
-        settings = site_schema.settings_groups(tenant, code, config)
+        settings = site_schema.settings_groups(tenant, code, settings_config)
         design_rows = site_schema.design_rows(tenant, code)
     # FB-31 P5 R7: строка раздела со своими настройками («Ähnliche › Wie»)
     if selected and site_schema.row_settings(code, selected["ref"]):
         selected["setting_row"] = True
-        settings = site_schema.settings_groups(tenant, code, config, row=selected["ref"])
+        settings = site_schema.settings_groups(tenant, code, settings_config, row=selected["ref"])
         wanted = site_schema.SETTING_ROW_DESIGN.get(selected["ref"], ())
         design_rows = [d for d in site_schema.design_rows(tenant, code) if d["code"] in wanted]
         row_view = (
-            site_schema.related_view(config)
+            site_schema.related_view(settings_config)
             if selected["ref"] == "related"
-            else site_schema.related_view(config, "cart_upsell_layout")
+            else site_schema.related_view(settings_config, "cart_upsell_layout")
             if selected["ref"] == "upsell"
             else {}
         )
@@ -939,10 +1072,13 @@ def site_schema_view(request):
     if selected is None and request.GET.get("abbruch") in CANCEL_KINDS:
         if anchor is not None and not anchor.get("shared"):
             cancel_ref, cancel_kind = anchor["ref"], request.GET["abbruch"]
-            cancel_msg = _cancel_text(cancel_kind)[1]
+            cancel_msg = _cancel_text(cancel_kind, request.GET.get(SHARED_AGAIN_Q) == "1")[1]
         else:
             # страховка (ревью E9): строки уже нет — итог вверху, а не молча
-            messages.add_message(request, *_cancel_text(request.GET["abbruch"]))
+            messages.add_message(
+                request,
+                *_cancel_text(request.GET["abbruch"], request.GET.get(SHARED_AGAIN_Q) == "1"),
+            )
     # FB-33 M5b-2 (V4, a11y Y-H2): серая метка «Überschrift der Seite» — только в разметке,
     # после ряда с последним видимым блоком над заголовком (не строка: не в `blocks`/рядах)
     title_hint = None
@@ -950,9 +1086,6 @@ def site_schema_view(request):
         title_hint = _title_hint(layout, blocks, site_schema.title_hint_at(host, blocks), host)
     confirm_remove = bool(selected) and request.GET.get("entfernen") == "1"
     # FB-33 M5d-2: объект строки «Nur diese Seite» ищем один раз — он же в ссылке «назад»
-    from apps.core import detail_parts
-
-    row_object = detail_parts.object_for_host(host) if site_schema.is_object_code(code) else None
     object_back = site_schema.object_back(code, row_object)
     # FB-33 M5d-1 / M5d-2: «Inhalt» — что показывает строка и где правится её содержимое
     window_parts.content_part(
@@ -1027,6 +1160,13 @@ def site_schema_view(request):
             ),
             # FB-29.4b S8: со строки своих блоков объекта — ссылка назад к нему
             "object_back": object_back,
+            # FB-33 M6c3: плашка своей структуры, «Gilt für …» общей страницы вида
+            "own_plate": plate,
+            # метка «nur hier» (Y-15) и 🔒 «Reihenfolge fest» (Y-14) — по ref строки
+            "own_refs": plate["own_ids"] if plate else frozenset(),
+            "order_fixed_refs": site_schema.order_fixed_refs(host, blocks),
+            "gilt": None if plate else site_schema.gilt(saved, code, request.user, tenant),
+            "skipped_note": aufbau_draft.skipped_note() if draft and draft_info["skipped"] else "",
             # R8: общие блоки в схеме объекта — правятся на общей схеме его типа страницы
             "shared_url": site_schema.shared_schema_url(code),
             "add_groups": site_schema.add_groups(code, saved),

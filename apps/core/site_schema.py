@@ -1712,7 +1712,28 @@ def blocks_for(
     for b in out:
         if b["fixed"]:
             b["can_up"] = b["can_down"] = False
+        # FB-33 M6c3 (§9.2, Y-14, решение 17): разделы товара и номера с закреплённым порядком
+        # — только скрыть; 🔒 и «Reihenfolge fest» текстом строки, без ⠿ и «выше/ниже»
+        if _order_fixed(host, b):
+            b["can_up"] = b["can_down"] = False
     return out
+
+
+def order_fixed_refs(host, blocks: list[dict]) -> frozenset:
+    """FB-33 M6c3: ref строк разделов с закреплённым порядком (подпись «Reihenfolge fest»)."""
+    return frozenset(b["ref"] for b in blocks if _order_fixed(host, b))
+
+
+def _order_fixed(host, row: dict) -> bool:
+    """Строка раздела страницы с постоянным порядком разделов (товар, номер и их объекты:
+    `detail_parts.FIXED_ORDER`); закреплённые строки («Kaufen») — своя подпись."""
+    return (
+        not row.get("cblock")
+        and not row.get("main")
+        and not row.get("pinned")
+        and _sec_parts.shared_host(host or "") in _sec_parts.FIXED_ORDER
+        and row.get("key") in _sec_parts.section_keys(host or "")
+    )
 
 
 #: FB-27 R1: подписи и доли ширины блока в схеме (ширины — `siteconfig.CBLOCK_WIDTHS`).
@@ -4365,10 +4386,22 @@ SETTING_ROW_DESIGN = {"related": ("product_card_form",), "upsell": ("product_car
 
 def row_settings(code: str, ref: str) -> tuple[str, ...]:
     """Настройки, которые живут на строке `ref` страницы `code` (пусто — у строки их нет)."""
-    if is_object_code(code):
-        return ()
     owned = SETTING_ROWS.get(str(code).split("@", 1)[0], {})
+    if is_object_code(code):
+        # FB-33 M6c3 (M6c2b-1): у страницы объекта — те настройки строки, что хранит копия
+        allowed = _own_setting_codes(code)
+        return tuple(c for c, row in owned.items() if row == ref and c in allowed)
     return tuple(c for c, row in owned.items() if row == ref)
+
+
+def _own_setting_codes(code: str) -> tuple[str, ...]:
+    """Коды настроек, которые пишет копия страницы объекта (`object_structure`)."""
+    from apps.core import object_structure
+
+    kind = str(code).split("@", 1)[0]
+    if kind not in object_structure.KINDS:
+        return ()
+    return object_structure.stored_setting_codes(kind)
 
 
 _RELATED_COLS = frozenset(f"cols{n}" for n in range(2, 7))
@@ -4442,11 +4475,17 @@ def setting_codes(tenant, code: str) -> list[str]:
     from apps.core import page_settings
 
     out: list[str] = []
+    # FB-33 M6c3 (M6c2b-1, §3 №5): у страницы объекта — настройки, которые хранит его копия
+    # (писатель — `aufbau_draft._own_setting_op`); остальные — у общей строки типа
+    allowed = None
     if is_object_code(code):
-        return out  # настройки типа страницы — у общей строки, не у объекта
+        rows = SETTING_ROWS.get(str(code).split("@", 1)[0], {})
+        allowed = [c for c in _own_setting_codes(code) if c not in rows]  # строки разделов — свои
     hidden = _not_on_page(code)
     for type_code in setting_types(tenant, code):
         for s in page_settings.cabinet_settings(type_code):
+            if allowed is not None and s.code not in allowed:
+                continue
             if s.code not in out and s.code not in hidden and page_settings.applies(tenant, s):
                 out.append(s.code)
     return out
@@ -4566,6 +4605,7 @@ def settings_groups(tenant, code: str, config: dict, row: str = "") -> list[dict
 
     owned = SETTING_ROWS.get(str(code).split("@", 1)[0], {})
     seen: set[str] = {c for c, r in owned.items() if r != row}
+    allowed = set(_own_setting_codes(code)) if is_object_code(code) else None
     out = []
     for i, type_code in enumerate(setting_types(tenant, code)):
         found = page_settings.schema(tenant, (type_code,), config=config)
@@ -4575,7 +4615,10 @@ def settings_groups(tenant, code: str, config: dict, row: str = "") -> list[dict
         rows = [
             s
             for s in found[0].settings
-            if s.code not in seen and s.code not in hidden and (not row or owned.get(s.code) == row)
+            if s.code not in seen
+            and s.code not in hidden
+            and (not row or owned.get(s.code) == row)
+            and (allowed is None or s.code in allowed)
         ]
         seen.update(s.code for s in rows)
         if rows:
@@ -4685,3 +4728,433 @@ def apply(
     locked.save(update_fields=["site_config", "updated_at"])
     tenant.site_config = locked.site_config
     return ref
+
+
+# ───────── FB-33 M6c3: экран своей структуры (план §9.1, §9.2) ─────────
+
+#: пунктов «<имя> — eigene Struktur» одного вида в выборе страницы (дальше — «Anderes … öffnen»)
+OWN_PICKER_MAX = 40
+
+#: «Anderes Produkt öffnen» — ссылка на список объектов вида в кабинете (без JS)
+_OTHER_LABELS = {
+    "product": gettext_lazy("Anderes Produkt öffnen"),
+    "service": gettext_lazy("Andere Leistung öffnen"),
+    "stay": gettext_lazy("Anderes Zimmer öffnen"),
+    "event": gettext_lazy("Andere Veranstaltung öffnen"),
+    "tour": gettext_lazy("Andere Tour öffnen"),
+    "promo": gettext_lazy("Andere Aktion öffnen"),
+    "category": gettext_lazy("Andere Kategorie öffnen"),
+    "promo_group": gettext_lazy("Andere Aktionsgruppe öffnen"),
+}
+
+
+def _count_kind(kinds) -> str:
+    kinds = tuple(kinds)
+    return kinds[0] if len(kinds) == 1 else "event_tour"
+
+
+def own_objects_text(kinds, n: int) -> str:
+    """«14 Produkte» — число объектов вида (события и туры вместе — одной фразой, решение 23)."""
+    from django.utils.translation import ngettext
+
+    kind = _count_kind(kinds)
+    if kind == "product":
+        text = ngettext("%(n)s Produkt", "%(n)s Produkte", n)
+    elif kind == "service":
+        text = ngettext("%(n)s Leistung", "%(n)s Leistungen", n)
+    elif kind == "stay":
+        text = ngettext("%(n)s Zimmer", "%(n)s Zimmer", n)
+    elif kind == "event":
+        text = ngettext("%(n)s Veranstaltung", "%(n)s Veranstaltungen", n)
+    elif kind == "tour":
+        text = ngettext("%(n)s Tour", "%(n)s Touren", n)
+    elif kind == "promo":
+        text = ngettext("%(n)s Aktion", "%(n)s Aktionen", n)
+    elif kind == "category":
+        text = ngettext("%(n)s Kategorie", "%(n)s Kategorien", n)
+    elif kind == "promo_group":
+        text = ngettext("%(n)s Aktionsgruppe", "%(n)s Aktionsgruppen", n)
+    else:
+        text = ngettext("%(n)s Veranstaltungen und Touren", "%(n)s Veranstaltungen und Touren", n)
+    return text % {"n": n}
+
+
+def _gilt_text(kinds, n: int, m: int) -> str:
+    """«Gilt für 13 von 15 Produkten.» (форма — по `m`)."""
+    from django.utils.translation import ngettext
+
+    kind = _count_kind(kinds)
+    if kind == "product":
+        text = ngettext(
+            "Gilt für %(n)s von %(m)s Produkt.", "Gilt für %(n)s von %(m)s Produkten.", m
+        )
+    elif kind == "service":
+        text = ngettext(
+            "Gilt für %(n)s von %(m)s Leistung.", "Gilt für %(n)s von %(m)s Leistungen.", m
+        )
+    elif kind == "stay":
+        text = ngettext("Gilt für %(n)s von %(m)s Zimmer.", "Gilt für %(n)s von %(m)s Zimmern.", m)
+    elif kind == "event":
+        text = ngettext(
+            "Gilt für %(n)s von %(m)s Veranstaltung.",
+            "Gilt für %(n)s von %(m)s Veranstaltungen.",
+            m,
+        )
+    elif kind == "tour":
+        text = ngettext("Gilt für %(n)s von %(m)s Tour.", "Gilt für %(n)s von %(m)s Touren.", m)
+    elif kind == "promo":
+        text = ngettext("Gilt für %(n)s von %(m)s Aktion.", "Gilt für %(n)s von %(m)s Aktionen.", m)
+    elif kind == "category":
+        text = ngettext(
+            "Gilt für %(n)s von %(m)s Kategorie.", "Gilt für %(n)s von %(m)s Kategorien.", m
+        )
+    elif kind == "promo_group":
+        text = ngettext(
+            "Gilt für %(n)s von %(m)s Aktionsgruppe.",
+            "Gilt für %(n)s von %(m)s Aktionsgruppen.",
+            m,
+        )
+    else:
+        text = ngettext(
+            "Gilt für %(n)s von %(m)s Veranstaltungen und Touren.",
+            "Gilt für %(n)s von %(m)s Veranstaltungen und Touren.",
+            m,
+        )
+    return text % {"n": n, "m": m}
+
+
+def names_lang(tenant) -> str:
+    """`lang` имён объектов в кабинете (Р1-36, «только когда язык известен»): у сайта одного
+    языка имя — на нём; отличен от языка кабинета — его код, иначе "" (атрибута нет)."""
+    from django.utils.translation import get_language
+
+    locales = list(getattr(tenant, "active_locales", None) or [])
+    if len(locales) != 1:
+        return ""
+    lang = locales[0]
+    return "" if (get_language() or "").split("-")[0] == lang else lang
+
+
+def own_filter(config: dict, kind: str):
+    """Q «своих» страниц вида — то же условие, что у счёта `object_structure.counts`: копии
+    (`own_q`) плюс объекты `{}` со старыми отличиями (страница такого объекта открывается по
+    коду так же). Один фильтр для выбора страницы и имён «Gilt für» (ревью M6c3 sec MEDIUM-1;
+    паритет со счётом — замок `test_own_lists_follow_counts_with_legacy`)."""
+    from django.db.models import Q
+
+    from apps.core import object_structure
+    from apps.tenants import siteconfig
+
+    blocks = (config or {}).get("page_blocks") or {}
+    legacy = Q(structure={})
+    if kind == PROMO_GROUP:
+        olds = [g for g, _l in _live_promo_groups() if siteconfig.promo_group_host(g) in blocks]
+        legacy &= Q(key__in=olds)
+    elif kind == CATEGORY:
+        slugs = [h[len("catalog:") :] for h in blocks if siteconfig._CATEGORY_HOST_RE.match(h)]
+        legacy &= Q(slug__in=slugs)
+    else:
+        prefix = object_structure.KINDS[kind].prefix
+        hexes = [
+            h.split(":", 1)[1]
+            for h in blocks
+            if siteconfig.is_object_host(h) and h.startswith(prefix)
+        ]
+        legacy &= ~Q(page_override={}) | Q(pk__in=[uuid.UUID(x) for x in hexes])
+    return object_structure.own_q() | legacy
+
+
+def counted_own(config: dict, r, obj) -> bool:
+    """Объект страницы — «свой» в `own_filter` (без запроса: по загруженному экземпляру)."""
+    from apps.core import object_structure
+
+    state = object_structure.state_of(obj)
+    if state == object_structure.STATE_OWN:
+        return True
+    if state != object_structure.STATE_LEGACY:
+        return False
+    if obj is None and r.kind != PROMO_GROUP:
+        return False
+    blocks = (config or {}).get("page_blocks") or {}
+    if object_structure.legacy_host(r, obj) in blocks:
+        return True
+    return r.kind not in (CATEGORY, PROMO_GROUP) and bool(getattr(obj, "page_override", None))
+
+
+def _own_list(config: dict, kind: str, limit: int) -> list[tuple[str, str]]:
+    """[(код страницы, имя)] «своих» страниц вида (`own_filter`) — одним запросом, с потолком;
+    у групп акций — и группы `{}` со старыми отличиями без строки `PromoGroupPage`."""
+    from apps.core import object_structure
+
+    model = object_structure.model_of(kind)
+    qs = model.objects.filter(own_filter(config, kind)).order_by(
+        object_structure._name_field(kind), "pk"
+    )[:limit]
+    out = []
+    for obj in qs:
+        label = str(obj.key) if kind == PROMO_GROUP else _object_label(obj)
+        out.append((object_structure.code_of(object_structure.ref(kind, obj), obj), label))
+    if kind == PROMO_GROUP and len(out) < limit:
+        from apps.tenants import siteconfig
+
+        blocks = (config or {}).get("page_blocks") or {}
+        olds = [g for g, _l in _live_promo_groups() if siteconfig.promo_group_host(g) in blocks]
+        known = set(model.objects.filter(key__in=olds).values_list("key", flat=True))
+        for key in sorted(set(olds) - known)[: limit - len(out)]:
+            out.append((object_structure.code_of(object_structure.ref(kind, key)), key))
+    return out
+
+
+def own_picker_groups(
+    groups: list, user, config: dict | None = None
+) -> list[tuple[str, list[PageRow]]]:
+    """Выбор страницы (§9.2, Y-19): после группы с общим типом — группа «2 Produkte mit
+    eigener Struktur» с пунктами «<имя> — eigene Struktur» (метка — текстом пункта). Только
+    при праве просмотра вида и когда своя структура у вида есть. «Свои» — `own_filter` (как
+    у счёта «Gilt für»). Запросы: один (UNION по видам, первые по имени, с потолком) — есть ли
+    свои структуры; больше потолка — COUNT; имена — запросом на вид, где они есть (без
+    запроса на объект). Текст пункта общего типа не меняется."""
+    from django.db.models import CharField, Value
+
+    from apps.core import object_structure
+
+    places: dict[str, int] = {}
+    for kind in OBJECT_KINDS:
+        type_code = OBJECT_PAGE_TYPES.get(kind, kind)
+        at = next(
+            (i for i, (_l, rows) in enumerate(groups) if any(r.code == type_code for r in rows)),
+            None,
+        )
+        if at is not None and object_structure.may_view(user, kind):
+            places[kind] = at
+    if not places:
+        return list(groups)
+    union = None
+    for kind in places:
+        part = (
+            object_structure.model_of(kind)
+            .objects.filter(own_filter(config, kind))
+            .order_by(object_structure._name_field(kind), "pk")
+            .values_list(Value(kind, output_field=CharField()), "pk")[: OWN_PICKER_MAX + 1]
+        )
+        union = part if union is None else union.union(part, all=True)
+    found: dict[str, list] = {}
+    try:
+        for kind, pk in union:
+            found.setdefault(kind, []).append(pk)
+    except DatabaseError:
+        logger.warning("site_schema: own pages lookup failed", exc_info=True)
+        return list(groups)
+    out = list(groups)
+    inserted: dict[int, int] = {}
+    mark = _("eigene Struktur")
+    for kind, at in places.items():
+        pks = found.get(kind)
+        if not pks:
+            continue
+        model = object_structure.model_of(kind)
+        total = len(pks)
+        if total > OWN_PICKER_MAX:
+            total = model.objects.filter(own_filter(config, kind)).count()
+        objs = model.objects.filter(pk__in=pks[:OWN_PICKER_MAX]).order_by(
+            object_structure._name_field(kind), "pk"
+        )
+        rows = [
+            PageRow(
+                code=object_structure.code_of(object_structure.ref(kind, o), o),
+                label=f"{_object_label(o)} — {mark}",
+                host="",
+                count=0,
+                preview_url="",
+            )
+            for o in objs
+        ]
+        label = _("%(objects)s mit eigener Struktur") % {
+            "objects": own_objects_text((kind,), total)
+        }
+        # после группы типа (и уже вставленных групп своих структур — по порядку видов)
+        pos = at + 1 + sum(n for i, n in inserted.items() if i <= at)
+        out.insert(pos, (label, rows))
+        inserted[at] = inserted.get(at, 0) + 1
+    return out
+
+
+def _shared_kind(config: dict, code: str) -> str:
+    """Вид, чья общая структура — страница `code` ("" — не общая страница вида)."""
+    from apps.core import object_structure
+
+    if "@" in str(code):
+        return ""
+    host = host_for(code)
+    if not host:
+        return ""
+    return next(
+        (k for k in object_structure.KINDS if object_structure.shared_host(config, k) == host),
+        "",
+    )
+
+
+def gilt(config: dict, code: str, user, tenant=None) -> dict | None:
+    """«Gilt für %(n)s von %(m)s …» общей страницы вида (§9.2, Y-18): числа — `counts`,
+    имена (до `OWN_NAMES_MAX`, ссылками) — только при праве просмотра вида; `m == 0` — None."""
+    from urllib.parse import urlencode
+
+    from django.utils.translation import ngettext
+
+    from apps.core import object_structure
+
+    kind = _shared_kind(config, code)
+    if not kind:
+        return None
+    found = object_structure.counts(config, kind, None)
+    if not found["total"]:
+        return None
+    kinds = found["kinds"]
+    may = all(object_structure.may_view(user, k) for k in kinds)
+    names: list[tuple[str, str]] = []
+    if may and found["own"]:
+        for k in kinds:
+            room = object_structure.OWN_NAMES_MAX - len(names)
+            if room <= 0:
+                break
+            names += _own_list(config, k, room)
+    own = found["own"]
+    url = reverse("site-schema")
+    return {
+        "text": _gilt_text(kinds, found["inherit"], found["total"]),
+        "own": own,
+        "own_text": _("%(objects)s mit eigener Struktur")
+        % {"objects": own_objects_text(kinds, own)},
+        "names": [{"url": f"{url}?{urlencode({'seite': c})}", "label": n} for c, n in names]
+        if may
+        else None,
+        "more": max(0, own - len(names)) if may else 0,
+        "not_here": ngettext(
+            "Änderungen hier gelten dort nicht.",
+            "Änderungen hier gelten für diese %(n)s nicht.",
+            own,
+        )
+        % {"n": own},
+        "lang": names_lang(tenant) if tenant is not None else "",
+    }
+
+
+def _own_page(config: dict, r, obj, code: str, draft: dict):
+    from apps.core import object_structure
+
+    return object_structure.page(
+        config,
+        r.kind,
+        obj,
+        draft={"code": code, "copy": draft.get("copy"), "reset": draft.get("reset")},
+    )
+
+
+def own_plate(request, config: dict, code: str, draft, obj=None) -> dict | None:
+    """Плашка страницы своей структуры (§9.1, §9.2, Y-11, Y-13): состояние «a» (наследует, и
+    после сброса) или «b» (своя копия — сохранённая или в черновике), подписи, счёт «gilt für»
+    с поправкой черновика этой страницы, право на запись (без него — только чтение)."""
+    from urllib.parse import urlencode
+
+    from apps.core import aufbau_draft, object_structure
+
+    if not aufbau_draft.is_own_code(code):
+        return None
+    kind = code.split("@", 1)[0]
+    if obj is not None and is_object_code(code) and is_object_of(obj, kind, code.split("@", 1)[1]):
+        # объект строки экран уже нашёл (`detail_parts.object_for_host`) — без второго поиска
+        r = object_structure.ref(kind, obj)
+    else:
+        try:
+            r, obj, _host = aufbau_draft._own_target(request.tenant, code)
+        except SchemaError:
+            return None
+    saved_own = object_structure.state_of(obj) == object_structure.STATE_OWN
+    draft = draft if isinstance(draft, dict) else {}
+    if draft.get("reset"):
+        state = "a"
+    elif draft.get("copy") is not None:
+        state = "b"
+    else:
+        state = "b" if saved_own else "a"
+    # поправка счёта на показ этой страницы: «своя» в `counts` (копия или `{}` со старыми
+    # отличиями, `counted_own`) в состоянии A — из наследующих; не «своя» в B — из своих
+    counted = counted_own(config, r, obj)
+    delta = 1 if counted and state == "a" else -1 if not counted and state == "b" else 0
+    try:
+        object_structure.require(request.user, r)
+        may_edit = True
+    except SchemaError:
+        may_edit = False
+    found = object_structure.counts(config, r.kind, None, delta=delta)
+    pt = _page_type(code)
+    type_label = str(pt.label) if pt is not None else ""
+    if r.kind == "category":
+        shared_code = "catalog"
+    elif r.kind == PROMO_GROUP:
+        shared_code = PROMO_GROUP
+    else:
+        shared_code = OBJECT_PAGE_TYPES.get(r.kind, r.kind)
+    spec = object_structure.KINDS[r.kind]
+    try:
+        other_url = reverse(spec.list_route)
+    except NoReverseMatch:
+        other_url = ""
+    page = _own_page(config, r, obj, code, draft)
+    return {
+        "state": state,
+        "kind": r.kind,
+        "title": _("Gemeinsame Struktur „%(name)s“") % {"name": type_label},
+        "type_label": type_label,
+        "gilt": _("gilt für %(objects)s.")
+        % {"objects": own_objects_text(found["kinds"], found["inherit"])},
+        "may_edit": may_edit,
+        "shared_url": f"{reverse('site-schema')}?{urlencode({'seite': shared_code})}",
+        "reset_url": f"?{urlencode({'seite': code, 'zuruecksetzen': '1'})}",
+        "other_url": other_url if object_structure.may_view(request.user, r.kind) else "",
+        "other_label": str(_OTHER_LABELS.get(r.kind, "")),
+        "own_ids": page.own_ids if state == "b" else frozenset(),
+        "page": page,
+        "ref": r,
+        "obj": obj,
+        "delta": delta,
+        # a11y 5 (ревью M6c3): `lang` имени объекта — как у имён «Gilt für» (`names_lang`)
+        "lang": names_lang(request.tenant),
+    }
+
+
+def reset_confirm(config: dict, plate: dict | None, draft) -> dict | None:
+    """Подтверждение «Zur gemeinsamen Struktur zurück» (§7.3, §9.2, Y-5…Y-8): что пропадёт
+    (`object_structure.losses` по копии черновика, иначе сохранённой), пропущена ли страница
+    переносом (решение 26). Нечего сбрасывать (состояние A) или нет права на запись — None."""
+    from apps.core import object_structure
+
+    if not plate or plate["state"] != "b" or not plate["may_edit"]:
+        return None
+    r, obj = plate["ref"], plate["obj"]
+    copy = draft.get("copy") if isinstance(draft, dict) else None
+    if not isinstance(copy, dict):
+        stored = getattr(obj, "structure", None)
+        stored = stored if isinstance(stored, dict) else {}
+        copy = {k: v for k, v in stored.items() if k not in object_structure.SYSTEM_KEYS}
+    lines = object_structure.losses(config, r, obj, copy)
+    return {
+        "losses": [x for x in lines if x.get("kind") != "nothing"],
+        "nothing": next((x["text"] for x in lines if x.get("kind") == "nothing"), ""),
+        "skipped": object_structure.was_skipped(r),
+    }
+
+
+def own_settings_config(config: dict, plate: dict | None) -> dict:
+    """Рабочий словарь ★ настроек страницы своей структуры (M6c2b-1): значения её копии
+    (черновика или сохранённой), иначе общие (`object_structure.setting`) — панель показывает
+    то, что пишет `aufbau_draft._own_setting_op`, а не настройки типа."""
+    from apps.core import object_structure
+
+    if not plate:
+        return config
+    page = plate["page"]
+    out = dict(config)
+    for setting in object_structure.stored_setting_codes(plate["kind"]):
+        out[object_structure.config_key(setting)] = object_structure.setting(page, config, setting)
+    return out

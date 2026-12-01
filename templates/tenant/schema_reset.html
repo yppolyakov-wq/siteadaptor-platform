@@ -1,0 +1,28 @@
+{% extends "tenant/_base_dashboard.html" %}
+{% load i18n %}
+{% block dash_title %}{% trans "Zurücksetzen" %} – „{{ name }}“ – {% trans "Seitenaufbau" %}{% endblock %}
+
+{% block dash_content %}
+{% comment %}FB-33 M6c3 (§9.2, Y-5, Y-6): «Zur gemeinsamen Struktur zurück» без скриптов — крошки, вопрос,
+общий текст (`_schema_reset_text.html`) и кнопки в том же порядке, что в окне. Со скриптами
+`aufbau.js` берёт блок `data-schema-reset-box` этой страницы в `<dialog class="ui-bwin">`:
+заголовок — имя окна, первая фраза — описание, `data-bwin-msgs` — его сообщения (`aufbauError`).
+«Eigene Struktur verwerfen» — операция черновика `reset` (§7.3), сайт меняет только «Speichern».{% endcomment %}
+<nav aria-label="{% trans 'Brotkrumen' %}" class="mb-4 text-sm text-gray-700" data-breadcrumbs>
+  <a href="{% url 'site-schema' %}" class="underline hover:no-underline">{% trans "Seitenaufbau" %}</a> <span aria-hidden="true">›</span>
+  <a href="{{ back_url }}" class="underline hover:no-underline">„{% if own_plate.lang %}<span lang="{{ own_plate.lang }}">{{ name }}</span>{% else %}{{ name }}{% endif %}“</a> <span aria-hidden="true">›</span>
+  <span aria-current="page">{% trans "Zurücksetzen" %}</span>
+</nav>
+<div class="ui-card max-w-2xl p-4 text-sm text-gray-800" role="region" aria-labelledby="schema-reset-title" data-schema-reset-box>
+  <h1 id="schema-reset-title" class="ui-h1 mb-3 focus:outline-none" tabindex="-1">{% trans "Zur gemeinsamen Struktur zurück?" %}</h1>
+  <div data-bwin-msgs></div>
+  {% include "tenant/_schema_reset_text.html" %}
+  <form method="post" action="{{ back_url }}" class="mt-4 flex flex-wrap items-center gap-3" data-schema-reset-confirm>
+    {% csrf_token %}
+    {% comment %}ревью M6c3 (LOW ж): скрытые поля экрана (вид «Telefon», `von`) — общим партиалом.{% endcomment %}
+    {% include "tenant/_schema_keep.html" with row_form=True %}
+    <a href="{{ back_url }}" class="ui-btn ui-btn-secondary" data-schema-reset-cancel>{% trans "Abbrechen" %}</a>
+    <button type="submit" name="op" value="reset" class="ui-btn ui-btn-danger">{% trans "Eigene Struktur verwerfen" %}</button>
+  </form>
+</div>
+{% endblock %}

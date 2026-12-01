@@ -1770,6 +1770,10 @@ input[type="datetime-local"] {
   .ui-bwin[open] { display: flex; }
   .ui-bwin::backdrop { background: rgba(17, 24, 39, 0.35); }
   .ui-bwin [data-schema-panel] { position: static; inset: auto; z-index: auto; flex: 1 1 auto; min-height: 0; max-height: none; overflow-y: auto; overscroll-behavior: contain; padding: 1rem 4rem 1.25rem 1.25rem; border-radius: 0; box-shadow: none; scroll-padding-bottom: 1.5rem; }
+  /* FB-33 M6c3 ревью (HIGH, Y-17): окно сброса — тело прокручивается само (`.ui-bwin` — flex и
+     overflow:hidden), подвал с кнопками липкий; запас снизу — фокус не уходит под подвал. */
+  .ui-bwin [data-schema-reset-box] { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: 0; scroll-padding-bottom: 5.5rem; }
+  .ui-bwin [data-schema-reset-confirm] { position: sticky; bottom: 0; z-index: 1; padding: 0.75rem 0 max(1rem, env(safe-area-inset-bottom)); background: var(--ui-surface); border-top: 1px solid #E5E7EB; }
   .ui-bwin-close { position: absolute; top: 0.5rem; right: 0.5rem; z-index: 1; width: 2.75rem; height: 2.75rem; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 0.75rem; background: #F3F4F6; color: #374151; cursor: pointer; }
   .ui-bwin-close:hover { background: #E5E7EB; }
   .ui-bwin-close:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: 2px; }

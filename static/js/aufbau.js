@@ -70,8 +70,9 @@ function aufbauSubmitCopy(form, submitter) {
   var abbruch = params.get("abbruch");
   if (abbruch && params.get("zuletzt")) back = { seite: seite, ref: params.get("zuletzt"), ts: Date.now() };
   if (back && back.seite === seite && Date.now() - back.ts < 30000) {
-    // FB-33 M5c-3: «Fertig» и × — на ⚙ строки блока (у ★ и скрытых строк — их ссылка)
-    var row = Array.prototype.find.call(document.querySelectorAll("[data-schema-gear]"), function (a) {
+    // FB-33 M5c-3: «Fertig» и × — на ⚙ строки блока (у ★ и скрытых строк — их ссылка);
+    // M6c3 (Y-16): после удаления — «⋯» соседней строки
+    var row = (back.more && back.ref && document.getElementById("schema-more-" + back.ref)) || Array.prototype.find.call(document.querySelectorAll("[data-schema-gear]"), function (a) {
       return a.getAttribute("data-schema-gear") === back.ref;
     }) || Array.prototype.find.call(document.querySelectorAll("[data-schema-block]"), function (a) {
       return a.getAttribute("data-schema-block") === back.ref;
@@ -86,6 +87,7 @@ function aufbauSubmitCopy(form, submitter) {
       // E9: и `abbruch` — F5 сообщение не повторяет (видимый абзац у строки остаётся до ухода)
       if ((location.hash || abbruch) && window.history && history.replaceState) {
         params.delete("abbruch");
+        params.delete("gemeinsam");  // M6c2b-6: флаг возврата к общей структуре — вместе с ним
         var rest = params.toString();
         history.replaceState(history.state, "", location.pathname + (rest ? "?" + rest : ""));
       }
@@ -101,6 +103,8 @@ function aufbauSubmitCopy(form, submitter) {
       }
       // фокус без плавной прокрутки (prefers-reduced-motion — ничего не анимируем)
       row.focus();
+      // FB-33 M6c3 (§9.2, Y-1): объявление A2 из окна — повтор в области схемы после «Fertig»
+      if (back.say && !said) aufbauSay(back.say);
       if (said) {
         // L3: в живую область — без `aria-hidden` («⚠» не читается)
         var copy = said.cloneNode(true);
@@ -257,7 +261,7 @@ function aufbauSubmitCopy(form, submitter) {
         lastRefused = refused;
         refusedShown = false;
         if (!refused) clearErrors();
-        relay();
+        var relayed = relayCopy();
         // FB-33 M3-7: правка записана — «Vorschau» окна перерисует кадр
         if (!refused) document.dispatchEvent(new CustomEvent("aufbau:saved"));
         if (refused) whole = true;
@@ -314,10 +318,20 @@ function aufbauSubmitCopy(form, submitter) {
         if (!quiet) langNote();
         else staleNote();
         var live = liveRegion();
-        if (refused) {
-          // Отказ читает сам role="alert"; на телефоне лист не должен его закрывать.
+        // ревью M6c3 (LOW з): как прежний `relay()` — заметки сервера (не alert) звучат и при
+        // отказе, и в тихом режиме (перевод частями); alert читает себя сам
+        if (relayed && (refused || quiet)) {
           clearTimeout(saidTimer);
           if (live) live.textContent = "";
+          saidTimer = setTimeout(function () {
+            var now = liveRegion();
+            if (now) now.textContent = relayed;
+          }, 100);
+        }
+        if (refused) {
+          // Отказ читает сам role="alert"; на телефоне лист не должен его закрывать.
+          if (!relayed) clearTimeout(saidTimer);
+          if (live && !relayed) live.textContent = "";
           var box = (win && win.querySelector("[data-bwin-msgs]")) || document.querySelector("[data-schema-messages]");
           if (box) box.scrollIntoView({ block: "start" });
         } else if (live && !quiet) {
@@ -325,6 +339,8 @@ function aufbauSubmitCopy(form, submitter) {
           live.textContent = "";
           var said = live.getAttribute("data-done") || "";
           if (noteNow && noteNow !== noteBefore) said = (said + " " + noteNow).trim();
+          // FB-33 M6c3 (Y-10): объявления сервера (A2) — в том же тексте, не вторым поверх
+          if (relayed) said = (said + " " + relayed).trim();
           // ревью e2e: один таймер; живая область — та, что есть к его срабатыванию (окно могли
           // закрыть или подменить)
           clearTimeout(saidTimer);
@@ -475,9 +491,11 @@ function aufbauSubmitCopy(form, submitter) {
 
   function here() { return new URLSearchParams(location.search).get("seite") || "home"; }
 
-  function stash(key, ref) {
+  function stash(key, ref, extra) {
     try {
-      sessionStorage.setItem(key, JSON.stringify({ seite: here(), ref: ref, ts: Date.now() }));
+      var rec = { seite: here(), ref: ref, ts: Date.now() };
+      if (extra) Object.keys(extra).forEach(function (k) { rec[k] = extra[k]; });
+      sessionStorage.setItem(key, JSON.stringify(rec));
     } catch (err) { /* без хранилища — без этого удобства */ }
   }
 
@@ -528,10 +546,26 @@ function aufbauSubmitCopy(form, submitter) {
   }
 
   // Сообщения сервера (отказ, «Nichts zurückzunehmen») при открытом окне — копией внутри окна.
-  function relay() {
+  // FB-33 M6c3 (§9.2, Y-1, Y-10): объявление A2 (`data-schema-say`) — тоже в окне; копия под
+  // `inert` теряет `role` (одна живая область — окна), текст A2 помнится до «Fertig» (`winSay`)
+  // и повторяется в области схемы после перезагрузки. `relayCopy` копирует и возвращает текст
+  // (правка окна говорит его вместе с «Übernommen.» одним текстом), `relay` ещё и говорит его.
+  var winSay = "";
+  function relayCopy() {
     var box = win && win.querySelector("[data-bwin-msgs]");
     var src = document.querySelector("[data-schema-messages]");
-    if (!box || !src) return;
+    if (!src) return "";
+    if (!box) {
+      // ревью M6c3 (MEDIUM-3): правка без окна (★ настройки страницы, «Wie», шторка) — A2 из
+      // ответа звучит в речи правки одним текстом; видимая плашка без `role` (не второй текст)
+      var spoken = [];
+      Array.prototype.forEach.call(src.querySelectorAll("[data-schema-say]"), function (m) {
+        m.removeAttribute("role");
+        var t = msgText(m);
+        if (t) spoken.push(t);
+      });
+      return spoken.join(" ");
+    }
     box.querySelectorAll("[data-bwin-relayed]").forEach(function (n) { n.remove(); });
     var said = [];
     Array.prototype.forEach.call(src.children, function (m) {
@@ -539,16 +573,28 @@ function aufbauSubmitCopy(form, submitter) {
       var alert = m.getAttribute("role") === "alert";
       // role=alert — только ошибки; прочее читает одна живая область окна
       if (alert) p.setAttribute("role", "alert");
-      else if (!langOwn(msgText(m))) said.push(msgText(m));
+      else {
+        if (!langOwn(msgText(m))) said.push(msgText(m));
+        m.removeAttribute("role");
+      }
+      if (m.hasAttribute("data-schema-say")) {
+        p.setAttribute("data-schema-say", "");
+        winSay = msgText(m);
+      }
       p.setAttribute("data-bwin-relayed", "");
       p.className = alert ? "ui-bwin-alert" : "ui-bwin-note";
       p.textContent = m.textContent.trim();
       box.appendChild(p);
     });
-    var live = said.length && win.querySelector("[data-bwin-status]");
+    return said.join(" ");
+  }
+
+  function relay() {
+    var said = relayCopy();
+    var live = said && win && win.querySelector("[data-bwin-status]");
     if (live) {
       live.textContent = "";
-      setTimeout(function () { live.textContent = said.join(" "); }, 100);
+      setTimeout(function () { live.textContent = said; }, 100);
     }
   }
 
@@ -723,12 +769,28 @@ function aufbauSubmitCopy(form, submitter) {
     next.focus();
   });
 
+  function neighbour(ref) {
+    var rows = Array.prototype.map.call(
+      document.querySelectorAll("[data-schema-lines] [data-schema-drag], [data-schema-lines] [data-schema-pinned]"),
+      function (li) { return li.getAttribute("data-schema-drag") || li.getAttribute("data-schema-pinned"); });
+    var at = rows.indexOf(ref);
+    if (at < 0) return "";
+    return rows[at + 1] || rows[at - 1] || "";
+  }
+
   // Куда вернуть фокус после перезагрузки, которой окно закрывается.
   function remember(form, submitter) {
     var op = submitter && submitter.value;
-    if (op !== "window_done" && op !== "revert") return false;
     var ref = form.querySelector('input[name="ref"]');
-    if (ref) stash(BACK, ref.value);
+    if (op === "delete" && ref) {
+      // FB-33 M6c3 (§9.2, Y-16): после удаления — фокус на «⋯» соседней строки (следующей,
+      // нет — предыдущей; нет и её — заголовок схемы)
+      stash(BACK, neighbour(ref.value), { more: true });
+      return false;
+    }
+    if (op !== "window_done" && op !== "revert") return false;
+    // M6c3 (Y-1): объявление A2 этого окна повторяется в области схемы после «Fertig»
+    if (ref) stash(BACK, ref.value, op === "window_done" && winSay ? { say: winSay } : null);
     return true;
   }
   document.addEventListener("submit", function (e) {
@@ -981,6 +1043,191 @@ function aufbauSubmitCopy(form, submitter) {
   if (!win) { langNote(); unsolo(); }  // окно зовёт langNote само (openWindow)
 })();
 
+/* FB-33 M6c3 (§9.2, Y-5…Y-9, Y-16): «Zur gemeinsamen Struktur zurück» со скриптами — ссылка
+   плашки открывает нативный `<dialog class="ui-bwin">`; содержимое — блок `data-schema-reset-box`
+   страницы подтверждения (та же ссылка без скриптов): текст один, читается в момент открытия.
+   Имя окна — вопрос, описание — первая фраза; сообщения — в `data-bwin-msgs` окна (`aufbauError`).
+   На время запроса кнопка `aria-disabled`; итог звучит при любом исходе (успех — живая область
+   после фокуса на заголовок, отказ / обрыв / пустой ответ — сообщение в окне). «Abbrechen» и
+   Esc — фокус на ссылку плашки. */
+(function () {
+  "use strict";
+  if (typeof HTMLDialogElement !== "function" || !HTMLDialogElement.prototype.showModal) return;
+  if (!window.fetch || !window.DOMParser || !window.FormData) return;
+  var dlg = null;
+  var opening = false;
+
+  function fetchText(url, init) {
+    var ctl = window.AbortController ? new AbortController() : null;
+    if (ctl) setTimeout(function () { ctl.abort(); }, 10000);
+    init = init || {};
+    init.credentials = "same-origin";
+    if (ctl) init.signal = ctl.signal;
+    return fetch(url, init).then(function (resp) {
+      if (!resp.ok) {
+        var err = new Error("status " + resp.status);
+        err.status = resp.status;  // ревью LOW (б): ответ сервера, а не обрыв
+        throw err;
+      }
+      return resp.text();
+    });
+  }
+
+  function trigger() { return document.querySelector("[data-schema-reset]"); }
+
+  function close(focusLink) {
+    if (!dlg) return;
+    var d = dlg;
+    dlg = null;
+    try { if (d.open) d.close(); } catch (err) { if (window.console) console.debug("aufbau: Zurücksetzen", err); }
+    d.remove();
+    document.documentElement.classList.remove("ui-bwin-lock");
+    var target = focusLink ? trigger() : null;
+    if (target) target.focus({ preventScroll: false });
+    else focusTitle();
+  }
+
+  function focusTitle() {
+    var t = document.getElementById("schema-title");
+    if (!t) return;
+    t.setAttribute("tabindex", "-1");
+    t.focus({ preventScroll: false });
+  }
+
+  function swap(doc, selector) {
+    var now = document.querySelector(selector);
+    var next = doc.querySelector(selector);
+    if (now && next) now.replaceWith(document.importNode(next, true));
+  }
+
+  function settled(doc) {
+    // ответ — экран страницы: отказ сервера звучит в окне, успех — экран без копии
+    var refused = doc.querySelector('[data-schema-messages] [role="alert"]');
+    if (refused) {
+      aufbauError(refused.textContent.trim());
+      return false;
+    }
+    // ревью MEDIUM-4: говорится только объявление (`data-schema-say`), без глифа `aria-hidden`
+    var said = doc.querySelector("[data-schema-messages] [data-schema-say]");
+    var text = "";
+    if (said) {
+      var c = said.cloneNode(true);
+      Array.prototype.forEach.call(c.querySelectorAll("[aria-hidden]"), function (n) { n.remove(); });
+      text = c.textContent.replace(/\s+/g, " ").trim();
+    }
+    ["[data-schema-messages]", "[data-schema-status]", "[data-schema-map]", "[data-schema-panel]"].forEach(function (s) { swap(doc, s); });
+    // Y-10: итог звучит один раз — в живой области; видимая плашка без `role`
+    document.querySelectorAll("[data-schema-messages] [data-schema-say]").forEach(function (n) { n.removeAttribute("role"); });
+    // ревью LOW (а): окно закрыли Esc / «Abbrechen» во время запроса — фокус всё равно на заголовок
+    if (dlg) close(false);
+    else focusTitle();
+    // Y-16: сначала фокус на заголовок, затем текст в пустую живую область — одной точкой речи
+    aufbauSay(text, 150);
+    return true;
+  }
+
+  function submit(form, btn) {
+    if (btn.getAttribute("aria-disabled") === "true") return;  // повторный клик — запрос в пути
+    btn.setAttribute("aria-disabled", "true");
+    var data = new FormData(form);
+    data.set(btn.name, btn.value);
+    var posted = false;
+    fetchText(form.action, { method: "POST", body: data })
+      .then(function (html) {
+        var doc = new DOMParser().parseFromString(html, "text/html");
+        if (!doc.querySelector("[data-schema-map]")) throw new Error("no schema");
+        posted = true;  // сервер ответил экраном: дальше сбой — только отрисовки
+        if (!settled(doc)) btn.removeAttribute("aria-disabled");
+      })
+      .catch(function (err) {
+        if (window.console) console.error("aufbau: Zurücksetzen", err);
+        btn.removeAttribute("aria-disabled");
+        // ревью LOW (в, г): ответ принят, но не отрисован, или таймаут (записано ли — неизвестно) —
+        // не «nicht gespeichert»: перезагрузка показывает настоящий черновик
+        if (posted || (err && err.name === "AbortError")) {
+          location.reload();
+          return;
+        }
+        aufbauError();
+      });
+  }
+
+  function open(box, link) {
+    dlg = document.createElement("dialog");
+    dlg.className = "ui-bwin";
+    dlg.setAttribute("aria-modal", "true");
+    dlg.setAttribute("aria-labelledby", "schema-reset-title");
+    dlg.setAttribute("aria-describedby", "schema-reset-desc");  // Y-7: только первая фраза
+    dlg.setAttribute("data-schema-reset-dialog", "");
+    var body = document.importNode(box, true);
+    ["role", "aria-labelledby", "aria-describedby"].forEach(function (k) { body.removeAttribute(k); });
+    body.className = "p-4 text-sm text-gray-800";
+    var h1 = body.querySelector("h1#schema-reset-title");
+    if (h1) {
+      // в окне — заголовок окна, не страницы
+      var h2 = document.createElement("h2");
+      h2.id = h1.id;
+      // ревью LOW (е): видимое кольцо фокуса, как у заголовка схемы
+      h2.className = "font-semibold text-lg mb-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600";
+      h2.setAttribute("tabindex", "-1");
+      h2.textContent = h1.textContent;
+      h1.replaceWith(h2);
+    }
+    dlg.appendChild(body);
+    document.body.appendChild(dlg);
+    dlg.addEventListener("cancel", function (e) { e.preventDefault(); close(true); });
+    dlg.addEventListener("click", function (e) {
+      if (e.target.closest && e.target.closest("[data-schema-reset-cancel]")) {
+        e.preventDefault();
+        close(true);
+      }
+    });
+    dlg.addEventListener("submit", function (e) {
+      var form = e.target.closest("[data-schema-reset-confirm]");
+      if (!form) return;
+      e.preventDefault();
+      submit(form, e.submitter || form.querySelector('button[name="op"]'));
+    });
+    document.documentElement.classList.add("ui-bwin-lock");
+    try {
+      dlg.showModal();
+    } catch (err) {
+      // окно не открылось — страница подтверждения без скриптов
+      if (window.console) console.error("aufbau: Zurücksetzen", err);
+      dlg.remove();
+      dlg = null;
+      document.documentElement.classList.remove("ui-bwin-lock");
+      location.assign(link.href);
+      return;
+    }
+    body.scrollTop = 0;
+    var title = dlg.querySelector("#schema-reset-title");
+    if (title) title.focus({ preventScroll: true });
+  }
+
+  document.addEventListener("click", function (e) {
+    var link = e.target.closest ? e.target.closest("[data-schema-reset]") : null;
+    if (!link || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    e.preventDefault();
+    if (dlg || opening) return;
+    opening = true;
+    fetchText(link.href)
+      .then(function (html) {
+        var box = new DOMParser().parseFromString(html, "text/html").querySelector("[data-schema-reset-box]");
+        // сбрасывать нечего или права нет — сервер вернул экран: показать его
+        if (!box) { location.assign(link.href); return; }
+        open(box, link);
+      })
+      .catch(function (err) {
+        if (window.console) console.error("aufbau: Zurücksetzen", err);
+        // ревью LOW (б): сервер ответил не 200 — его страница (сброс без скриптов) честнее ошибки
+        if (err && err.status) { location.assign(link.href); return; }
+        aufbauError();
+      })
+      .then(function () { opening = false; });
+  });
+})();
+
 /* FB-33 M5c-5 (a11y A3): реальная высота липкой полосы черновика (перенос подписи, крупный
    шрифт, safe-area) — в `--schema-draft-h` на <html>: по ней scroll-padding и нижний отступ
    страницы (app.css). Полосу подменяет автосохранение — следим за шапкой. */
@@ -1046,16 +1293,23 @@ window.aufbauMoved = function (ref, text) {
 /* FB-33 E9: задержанная озвучка после перезагрузки — общая у «⋯» строки и «Abbrechen».
    Ревью M5c (silent HIGH): озвучивается только готовый текст сервера — не «Übernommen.»
    по умолчанию (отказ иначе звучал бы успехом). Ревью e2e: один таймер, живая область —
-   перечитать к срабатыванию. */
-function aufbauSay(text) {
-  clearTimeout(aufbauSay.timer);
+   перечитать к срабатыванию. Ревью M6c3 (MEDIUM-5): две речи одной загрузки («Nummer n» и A2,
+   «Abbrechen» и A2, сброс окном) не затирают друг друга — тексты до срабатывания склеиваются
+   в один, тот же текст дважды не звучит. `delay` — пауза после фокуса (по умолчанию 300 мс). */
+function aufbauSay(text, delay) {
   var live = document.querySelector("[data-schema-live]");
   if (!live || !text) return;
+  clearTimeout(aufbauSay.timer);
+  var queue = aufbauSay.queue || "";
+  if (queue.indexOf(text) < 0) queue = (queue + " " + text).trim();
+  aufbauSay.queue = queue;
   live.textContent = "";
   aufbauSay.timer = setTimeout(function () {
+    var said = aufbauSay.queue;
+    aufbauSay.queue = "";
     var now = document.querySelector("[data-schema-live]");
-    if (now) now.textContent = text;
-  }, 300);
+    if (now) now.textContent = said;
+  }, delay || 300);
 }
 (function () {
   "use strict";
@@ -1071,6 +1325,31 @@ function aufbauSay(text) {
   } catch (err) { if (window.console) console.debug("aufbau: Adresse", err); }
   window.aufbauMoved(ref, said ? said.textContent.trim() : "");
 })();
+
+/* FB-33 M6c3 (§9.2, Y-10, Y-16): объявление сервера с меткой `data-schema-say` (A2 после строки
+   «⋯» / «＋ Block», «Verwerfen» с возвратом к общей структуре, сброс без окна) после перезагрузки
+   звучит в одной живой области `data-schema-live` — после фокуса, в пустую область; видимая
+   плашка теряет `role` (не второй текст). Окно блока, открытое при загрузке, говорит его само
+   (`relay`). */
+(function () {
+  "use strict";
+  var m = document.querySelector("[data-schema-messages] [data-schema-say]");
+  if (!m || aufbauWindowWanted()) return;
+  m.removeAttribute("role");
+  var c = m.cloneNode(true);
+  Array.prototype.forEach.call(c.querySelectorAll("[aria-hidden]"), function (n) { n.remove(); });
+  aufbauSay(c.textContent.replace(/\s+/g, " ").trim());
+})();
+
+/* FB-33 M6c3 ревью (MEDIUM-2, Р1-40): «Gemeinsame Struktur bearbeiten» при несохранённом
+   черновике — с вопросом. Делегированно на `document` и в момент клика: плашку подменяет
+   автосохранение (DOMParser), инлайн-скрипт в ней не выполнился бы. Формы объекта
+   (`_object_structure.html`) спрашивают своим скриптом — здесь только плашка схемы. */
+document.addEventListener("click", function (e) {
+  var link = e.target.closest ? e.target.closest("[data-schema-own] [data-ps-leave]") : null;
+  if (!link || e.defaultPrevented) return;
+  if (!window.confirm(link.getAttribute("data-ps-leave"))) e.preventDefault();
+});
 
 /* FB-33 M5c-2 (a11y B1): «⋯» строк — открыт один; щелчок мимо и уход фокуса закрывают (Esc —
    в шаблоне); «＋ Block» под строкой и в конце — тоже один открытый. */

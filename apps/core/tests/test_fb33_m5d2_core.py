@@ -54,6 +54,7 @@ GOLDEN = Path(__file__).parent / "golden_fb33m5d2"
 REGEN = bool(os.environ.get("FB33_M5D2_REGEN"))
 
 #: число SQL прогретого экрана объектной строки на базе `cf12834` (A6: после кода — не больше)
+#: FB-33 M6c3: +2 к замеру — плашка «gilt für N …» (`object_structure.counts`: всего и свои)
 _QUERIES = GOLDEN / "queries.json"
 BASE_OBJECT_QUERIES = json.loads(_QUERIES.read_text())["object_row"] if _QUERIES.exists() else 0
 
@@ -542,6 +543,17 @@ def test_object_row_queries_as_on_the_base():
     assert count <= BASE_OBJECT_QUERIES, count
 
 
+def test_object_row_budget_exactly_22():
+    """FB-33 M6c3 (ревью, бюджет 20→22): ровно 22 — осознанно. +2 — два COUNT плашки своей
+    структуры (`object_structure.counts`: всего и свои): «gilt für N …» плашка показывает в
+    обоих состояниях (A и B) каждой страницы объекта, без него плашки нет. Меньше — замер
+    устарел (обновить `queries.json` и этот замок); больше — новый запрос на экране."""
+    assert BASE_OBJECT_QUERIES == 22
+    tenant, product = _shop()
+    code = object_structure.schema_code("product", product)
+    assert _warm_count(Browser(tenant), f"?seite={code}&block=description") == 22
+
+
 def test_object_resolved_once(monkeypatch):
     """A6 / №3: с частью «Inhalt» на объектной строке — запросов не больше, чем на базе без
     неё: объект резолвится один раз (`object_back(code, obj)`), видимость — из флагов."""
@@ -708,14 +720,15 @@ def test_link_right_is_the_right_to_open_the_screen(monkeypatch):
     code = object_structure.schema_code("product", product)
     blind = _staff(["sortiment.view", "sortiment.edit", "sortiment.delete"])
     reader = _staff(["sortiment.edit", "sortiment.delete"])
-    from django.http import Http404
+    from apps.core.tests.test_staff_walk import _open as walk_open
 
     for query in ("?seite=product&block=description", f"?seite={code}&block=description"):
         if query.startswith(f"?seite={code}"):
             # FB-33 M6c2b (§8.5 «Просмотр», S-8, решение 11): страница объекта без права
-            # просмотра вида закрыта целиком — 404, окна с причиной нет
-            with pytest.raises(Http404):
-                _staff_part(tenant, blind, query)
+            # просмотра вида закрыта целиком — окна с причиной нет; M6c3 (M6c2b-5): честная
+            # короткая страница 403 вместо голого 404
+            resp = walk_open(f"/dashboard/site/aufbau/{query}", tenant, blind)
+            assert resp.status_code == 403 and "data-schema-no-access" in resp.content.decode()
         else:
             part = _staff_part(tenant, blind, query)
             assert "data-inhalt-link" not in part and "<a " not in part, query

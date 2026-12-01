@@ -1,0 +1,12 @@
+{% load i18n %}{% comment %}FB-33 M6c3 (§7.3, §9.1 M6Zurueck, §9.2 Y-6…Y-8): текст подтверждения сброса — один на страницу
+без скриптов (`schema_reset.html`) и окно со скриптами (`aufbau.js` берёт блок той же страницы). Первая
+фраза — описание окна (`schema-reset-desc`, Y-7); список потерь — `<ul>` строками
+`object_structure.losses`; пусто — принятая фраза вместо заголовка и списка; абзац о странице,
+пропущенной переносом (решение 26), — над кнопками. Параметры: name, own_plate, reset, skipped_note.{% endcomment %}
+<p id="schema-reset-desc">{% blocktrans with title=name name=own_plate.type_label %}„{{ title }}“ zeigt danach wieder die gemeinsame Struktur „{{ name }}“.{% endblocktrans %}</p>
+{% if reset.losses %}<p class="mt-3 font-semibold">{% trans "Dabei geht verloren:" %}</p>
+<ul class="mt-1 list-disc space-y-1 pl-5">
+  {% for line in reset.losses %}<li>{{ line.text }}</li>
+  {% endfor %}</ul>{% else %}<p class="mt-3">{{ reset.nothing }}</p>{% endif %}
+<p class="mt-3 text-gray-700">{% trans "Wirksam erst mit „Speichern“. Bis dahin können Sie mit „Verwerfen“ alles zurückholen." %}</p>
+{% if skipped_note %}<p role="note" class="mt-3 text-amber-900" data-schema-skipped>{{ skipped_note }}</p>{% endif %}

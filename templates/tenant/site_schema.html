@@ -21,7 +21,7 @@
     </select>
     {% comment %}Со скриптами страница открывается сразу по выбору; без них — кнопкой.{% endcomment %}
     <button class="ui-btn ui-btn-secondary" data-schema-open>{% trans "Öffnen" %}</button>
-  </form>
+  </form>{% if own_plate.other_url %}{% comment %}FB-33 M6c3 (Р1-41): другой объект вида — список кабинета, без скриптов.{% endcomment %}<a href="{{ own_plate.other_url }}" class="inline-flex items-center min-h-[44px] text-sm font-semibold text-indigo-700 underline hover:no-underline" data-schema-other>{{ own_plate.other_label }}&nbsp;<span aria-hidden="true">→</span></a>{% endif %}
   {% comment %}FB-27 V4 (макет Main): как стоят блоки на компьютере и на телефоне (там — всегда
   друг под другом). Обычные ссылки; выбранный вид помечен `aria-current`.{% endcomment %}
   <div class="hidden md:inline-flex rounded-full border border-gray-300 p-0.5 text-sm" role="group" aria-label="{% trans 'Ansicht' %}" data-schema-view>
@@ -34,6 +34,7 @@
   {% if preview_url %}<a href="{{ preview_url }}?{{ preview_query }}" target="_blank" rel="noopener" class="inline-flex items-center min-h-[44px] text-sm font-semibold text-indigo-700 hover:underline">{% trans "Vorschau" %}<span class="sr-only"> ({% trans "öffnet in neuem Tab" %})</span></a>{% endif %}
   {% if draft %}{% comment %}FB-33 M5c-5 (a11y A3): состояние черновика и его кнопки — одной полосой; на высоком телефоне она липнет к низу (правило app.css), иначе — в шапке.{% endcomment %}
   <div class="flex flex-wrap items-center gap-x-3 gap-y-2" data-schema-draftbar>
+  {% if skipped_note %}{% comment %}FB-33 M6c3 (§7.2, решение 26): страница, пропущенная переносом, — над кнопками, не в живой области.{% endcomment %}<p role="note" class="basis-full text-sm text-amber-900" data-schema-skipped>{{ skipped_note }}</p>{% endif %}
   <p class="text-sm text-amber-900" data-schema-draft-note><strong>{% trans "Entwurf" %}</strong> · {% blocktrans with n=draft.count %}Änderungen: {{ n }}{% endblocktrans %}<span class="sr-only"> – {% trans "noch nicht auf der Website" %}</span></p>
   <form method="post" class="flex items-center gap-2" data-schema-draft>
     {% csrf_token %}
@@ -74,7 +75,7 @@
 <div data-schema-messages data-schema-error="{% trans 'Die Änderung wurde nicht gespeichert. Bitte die Seite neu laden und noch einmal versuchen.' %}">
 {% if messages %}
   {% for m in messages %}
-    <div role="{% if m.tags == 'error' %}alert{% else %}status{% endif %}" class="mb-3 rounded-lg px-4 py-2 text-sm {% if m.tags == 'error' %}bg-red-50 text-red-700{% elif m.tags == 'warning' %}bg-amber-50 text-amber-900{% else %}bg-green-50 text-green-800{% endif %}">{% if m.tags == 'warning' %}<span aria-hidden="true">⚠ </span>{% endif %}{{ m }}</div>
+    <div role="{% if m.level_tag == 'error' %}alert{% else %}status{% endif %}" class="mb-3 rounded-lg px-4 py-2 text-sm {% if m.level_tag == 'error' %}bg-red-50 text-red-700{% elif m.level_tag == 'warning' %}bg-amber-50 text-amber-900{% else %}bg-green-50 text-green-800{% endif %}"{% if m.extra_tags == 'schema-say' %} data-schema-say{% endif %}>{% if m.level_tag == 'warning' %}<span aria-hidden="true">⚠ </span>{% endif %}{{ m }}</div>
   {% endfor %}
 {% endif %}
 </div>
@@ -97,11 +98,19 @@
 
 <div class="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_20rem] gap-4 items-start" data-site-schema>
   <section class="ui-card p-4" aria-labelledby="schema-title" data-schema-map>
-    <h2 id="schema-title" class="font-semibold mb-3"><span class="sr-only">{% trans "Aufbau" %}: </span>{{ current.label }}</h2>
+    <h2 id="schema-title" class="font-semibold mb-3{% if own_plate %} focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600{% endif %}"{% if own_plate %} tabindex="-1"{% endif %}><span class="sr-only">{% trans "Aufbau" %}: </span>{% if own_plate.lang %}<span lang="{{ own_plate.lang }}">{{ current.label }}</span>{% else %}{{ current.label }}{% endif %}</h2>
     {% if object_back %}
     {% comment %}FB-29.4b S8: свои блоки объекта — путь назад к его карточке.{% endcomment %}
-    <p class="mb-3 text-sm" data-schema-object-back><a href="{{ object_back.url }}" class="inline-flex min-h-[44px] items-center font-semibold text-indigo-700 underline hover:no-underline"><span aria-hidden="true">←&nbsp;</span>{% blocktrans with name=object_back.label %}Zurück zu «{{ name }}»{% endblocktrans %}</a> <span class="text-gray-700">· {% trans "Diese Blöcke erscheinen nur auf dieser einen Seite." %}</span></p>
-    {% endif %}
+    <p class="mb-3 text-sm" data-schema-object-back><a href="{{ object_back.url }}" class="inline-flex min-h-[44px] items-center font-semibold text-indigo-700 underline hover:no-underline"><span aria-hidden="true">←&nbsp;</span>{% blocktrans with name=object_back.label %}Zurück zu «{{ name }}»{% endblocktrans %}</a>{% if not own_plate %} <span class="text-gray-700">· {% trans "Diese Blöcke erscheinen nur auf dieser einen Seite." %}</span>{% endif %}</p>
+    {% endif %}{% if own_plate %}{% include "tenant/_schema_own.html" with p=own_plate %}{% endif %}{% if gilt %}{% comment %}FB-33 M6c3 (§9.2, Y-18): общая страница вида — для скольких объектов она действует; имена — в закрытом списке и только при праве просмотра вида.{% endcomment %}
+    <div class="mb-3 text-sm text-gray-800" data-schema-gilt>
+      <p>{{ gilt.text }}</p>
+      {% if gilt.own %}{% if gilt.names is not None %}<details class="mt-1">
+        <summary class="inline-flex items-center min-h-[44px] cursor-pointer font-semibold text-indigo-700">{{ gilt.own_text }}</summary>
+        <ul class="mt-1 flex flex-wrap gap-x-3">{% for n in gilt.names %}<li><a href="{{ n.url }}" class="inline-flex items-center min-h-[24px] underline"{% if gilt.lang %} lang="{{ gilt.lang }}"{% endif %}>{{ n.label }}</a></li>{% endfor %}{% if gilt.more %}<li>{% blocktrans with n=gilt.more %}und {{ n }} weitere{% endblocktrans %}</li>{% endif %}</ul>
+      </details>{% else %}<p>{{ gilt.own_text }}</p>{% endif %}
+      <p class="text-gray-700">{{ gilt.not_here }}</p>{% endif %}
+    </div>{% endif %}
     {% if category_row %}
     {% comment %}FB-27 R7: у категории либо свой набор блоков, либо блоки каталога.{% endcomment %}
     <div class="mb-3 rounded-xl border border-gray-300 bg-gray-50 px-3 py-2.5 text-sm text-gray-800" data-schema-category="{% if category_row.own %}own{% else %}catalog{% endif %}">
@@ -147,7 +156,7 @@
       {% endif %}{% with row=line.blocks %}
       <ul class="flex flex-col {% if not phone_view %}md:flex-row {% endif %}gap-2" role="list" data-schema-row{% if row|length > 1 %} aria-label="{% trans 'Blöcke nebeneinander' %}: {{ row|length }}"{% endif %}>
         {% for b in row %}
-        <li class="min-w-0" style="flex: {% if b.basis %}0 1 {{ b.basis }}%{% else %}{{ b.flex|stringformat:'g' }} 1 0%{% endif %}"{% if not b.pinned %} data-schema-drag="{{ b.ref }}"{% else %} data-schema-pinned="{{ b.ref }}"{% if b.drop_after %} data-schema-drop-only="after"{% endif %}{% endif %}{% if b.basis %} data-schema-share="{{ b.basis }}"{% endif %}>
+        <li class="min-w-0" style="flex: {% if b.basis %}0 1 {{ b.basis }}%{% else %}{{ b.flex|stringformat:'g' }} 1 0%{% endif %}"{% if not b.pinned and b.ref not in order_fixed_refs %} data-schema-drag="{{ b.ref }}"{% else %} data-schema-pinned="{{ b.ref }}"{% if b.drop_after %} data-schema-drop-only="after"{% endif %}{% endif %}{% if b.basis %} data-schema-share="{{ b.basis }}"{% endif %}>
         {% if b.shared %}<div class="rounded-xl border border-dashed border-gray-400 bg-gray-50 px-3 py-2.5 text-sm text-gray-700 min-h-[44px]" data-schema-shared="{{ b.ref }}"><span class="block font-semibold">{{ b.label }}<span class="sr-only"> – {% trans "gilt für alle Seiten" %}</span></span><span class="block text-xs text-gray-600 break-words">{{ b.summary }}</span>{% if shared_url %} <a href="{{ shared_url }}" class="inline-flex items-center min-h-[44px] text-xs font-semibold text-indigo-700 underline">{% trans "Bearbeiten" %}<span class="sr-only"> – {{ b.label }}</span></a>{% endif %}</div>{% else %}{% include "tenant/_schema_row.html" %}{% endif %}</li>
         {% endfor %}
         {% if line.slot and not phone_view %}
@@ -202,7 +211,7 @@
       </div>
       {% if not confirm_remove and not selected.pinned %}{% if selected.can_up or selected.can_down or selected.can_hide or selected.cblock %}{% include "tenant/_schema_more.html" with b=selected row=False %}{% endif %}{% endif %}
     </div>
-    {% if inserted_msg %}{% comment %}FB-33 M5c-3 (a11y B3): что вставили и под каким номером; со скриптами — ещё описание окна при открытии.{% endcomment %}<p id="schema-inserted" class="mt-2 rounded-lg bg-green-50 px-3 py-2 text-sm text-green-800" data-schema-inserted>{{ inserted_msg }}</p>{% endif %}
+    {% if own_plate %}{% comment %}FB-33 M6c3 (§9.2, Y-2): в шапке окна страницы объекта — чья это страница; в состоянии A — подсказка A2 (со скриптами правка пишется по `change`).{% endcomment %}<p class="mt-1 text-xs text-gray-700 break-words" data-schema-scope>„{% if own_plate.lang %}<span lang="{{ own_plate.lang }}">{{ current.label }}</span>{% else %}{{ current.label }}{% endif %}“{% if own_plate.state == "a" and own_plate.may_edit %} <span aria-hidden="true">·</span> {% trans "Sobald Sie hier etwas ändern, bekommt diese Seite eine eigene Struktur." %}{% endif %}</p>{% endif %}{% if inserted_msg %}{% comment %}FB-33 M5c-3 (a11y B3): что вставили и под каким номером; со скриптами — ещё описание окна при открытии.{% endcomment %}<p id="schema-inserted" class="mt-2 rounded-lg bg-green-50 px-3 py-2 text-sm text-green-800" data-schema-inserted>{{ inserted_msg }}</p>{% endif %}
     {% if confirm_remove and selected.cblock %}
     {% include "tenant/_bw_views.html" %}{% include "tenant/_bw_settings.html" %}
     <form method="post" class="mt-4 rounded-xl bg-red-50 p-3 space-y-3" data-schema-confirm>

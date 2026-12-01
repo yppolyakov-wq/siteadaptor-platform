@@ -41255,6 +41255,10 @@ msgstr "Відмовитися від власної структури"
 msgid "Gemeinsame Struktur übernommen. Mit „Speichern“ wird es wirksam."
 msgstr "Спільну структуру взято. Набуде чинності після «Зберегти»."
 
+#. FB-33 стопка 18 (M6c3, M6c2b-6) 2026-12-01
+msgid "Diese Seite zeigt wieder die gemeinsame Struktur."
+msgstr "Ця сторінка знову показує спільну структуру."
+
 msgid "Seite im Shop"
 msgstr "Сторінка в магазині"
 
