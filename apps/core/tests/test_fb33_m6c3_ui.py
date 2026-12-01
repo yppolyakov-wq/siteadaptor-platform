@@ -304,7 +304,8 @@ def test_m6_single_live_region_single_text(site, monkeypatch):
         '[data-schema-messages] [data-schema-say]").forEach(function (n) { n.removeAttribute("role")'
         in chunk
     )
-    assert "[data-schema-live]" in chunk
+    # ревью M6c3 (MEDIUM-5): речь — одной точкой `aufbauSay` (живая область `data-schema-live`)
+    assert "aufbauSay(text, 150)" in chunk
 
 
 def test_m6_cancel_back_to_shared_is_announced(site, monkeypatch):
@@ -676,7 +677,9 @@ def test_m6_shared_edit_link_guards_unsaved_draft(site, monkeypatch):
     plate = _plate(_screen(o, {"seite": code}))
     link = re.search(r"<a [^>]*data-schema-shared-edit[^>]*>", plate).group(0)
     assert "data-ps-leave=" in link
-    assert "[data-schema-shared-edit][data-ps-leave]" in plate, "вопрос — скриптом плашки"
+    # ревью M6c3 (MEDIUM-2): вопрос задаёт `aufbau.js` делегированно (замок —
+    # `test_fb33_m6c3_review.py::test_shared_edit_question_is_delegated_not_inline`)
+    assert "<script" not in plate
 
 
 def test_m6_pick_other_object_works_without_js(site, monkeypatch):

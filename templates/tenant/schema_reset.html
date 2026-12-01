@@ -10,7 +10,7 @@
 «Eigene Struktur verwerfen» — операция черновика `reset` (§7.3), сайт меняет только «Speichern».{% endcomment %}
 <nav aria-label="{% trans 'Brotkrumen' %}" class="mb-4 text-sm text-gray-700" data-breadcrumbs>
   <a href="{% url 'site-schema' %}" class="underline hover:no-underline">{% trans "Seitenaufbau" %}</a> <span aria-hidden="true">›</span>
-  <a href="{{ back_url }}" class="underline hover:no-underline">„{{ name }}“</a> <span aria-hidden="true">›</span>
+  <a href="{{ back_url }}" class="underline hover:no-underline">„{% if own_plate.lang %}<span lang="{{ own_plate.lang }}">{{ name }}</span>{% else %}{{ name }}{% endif %}“</a> <span aria-hidden="true">›</span>
   <span aria-current="page">{% trans "Zurücksetzen" %}</span>
 </nav>
 <div class="ui-card max-w-2xl p-4 text-sm text-gray-800" role="region" aria-labelledby="schema-reset-title" data-schema-reset-box>
@@ -19,7 +19,8 @@
   {% include "tenant/_schema_reset_text.html" %}
   <form method="post" action="{{ back_url }}" class="mt-4 flex flex-wrap items-center gap-3" data-schema-reset-confirm>
     {% csrf_token %}
-    <input type="hidden" name="seite" value="{{ code }}">
+    {% comment %}ревью M6c3 (LOW ж): скрытые поля экрана (вид «Telefon», `von`) — общим партиалом.{% endcomment %}
+    {% include "tenant/_schema_keep.html" with row_form=True %}
     <a href="{{ back_url }}" class="ui-btn ui-btn-secondary" data-schema-reset-cancel>{% trans "Abbrechen" %}</a>
     <button type="submit" name="op" value="reset" class="ui-btn ui-btn-danger">{% trans "Eigene Struktur verwerfen" %}</button>
   </form>
