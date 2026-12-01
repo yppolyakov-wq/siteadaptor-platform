@@ -1663,6 +1663,17 @@ def test_every_kit_defines_opening_hours():
     assert missing == [], f"киты без часов работы: {missing}"
 
 
+def _category_view(raw, category):
+    """Части страницы категории, как их видит витрина: эффективная страница (`page()`) и
+    конфиг её отрисовки (`detail_parts.page_config`) — FB-33 M6b4: свой вид кита в структуре."""
+    from apps.catalog import catalog_parts
+    from apps.core import detail_parts, object_structure
+
+    page = object_structure.page(raw, "category", category)
+    cfg = siteconfig.normalize(detail_parts.page_config(raw, page))
+    return catalog_parts.category_parts(cfg, category, page)
+
+
 def test_dl20_aktionsmarkt_group_pages_inherit_and_override():
     """DL-20: у страницы группы акций — общий дефолт «Prospekt» и группы со своим
     шаблоном поверх него (приоритет виден на витрине); у направления
@@ -1696,8 +1707,9 @@ def test_dl20_aktionsmarkt_group_pages_inherit_and_override():
 
     tuete = Category.objects.get(slug="ueberraschungstueten")
     assert tuete.page_style == "", "B3a: поле не пишется, вид — строками"
-    view = catalog_parts.category_parts(siteconfig.normalize(cfg), tuete)
-    assert catalog_parts.legacy_code(view) == "schaufenster"
+    # FB-33 M6b4: свой вид категории кита — в её структуре (хоста в конфиге нет)
+    assert siteconfig.category_host(tuete.slug) not in (cfg.get("page_blocks") or {})
+    assert catalog_parts.legacy_code(_category_view(cfg, tuete)) == "schaufenster"
     # DL-21.2: обзорная /aktionen/ — «Kopfbild» (FB-31.7 B2: строками схемы)
     assert siteconfig.page_template_code(siteconfig.normalize(cfg), "promo_page_style") == (
         "kopfbild"
@@ -1715,9 +1727,10 @@ def test_dl20_clothing_category_pages_inherit_and_override():
     norm = siteconfig.normalize(t.site_config)
     from apps.catalog import catalog_parts
 
-    # FB-31.7 B3a: свой шаблон кита — строками своей схемы категории (поле не пишется)
+    # FB-31.7 B3a: свой шаблон кита — строками своей схемы категории (поле не пишется);
+    # FB-33 M6b4: эти строки — в структуре категории, читаются через `page()`
     styles = {
-        c.slug: catalog_parts.legacy_code(catalog_parts.category_parts(norm, c))
+        c.slug: catalog_parts.legacy_code(_category_view(t.site_config, c))
         for c in Category.objects.filter(parent=None)
     }
     # MODE-3: три направления — «Regale» (полки подкатегорий), Accessoires без

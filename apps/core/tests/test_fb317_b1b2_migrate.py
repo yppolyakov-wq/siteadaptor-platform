@@ -159,8 +159,12 @@ def test_apply_tenant_moves_objects_with_a_snapshot_and_undo():
 @pytest.mark.parametrize("kit", ["aktionsmarkt", "clothing", "outlet"])
 def test_demo_kits_with_own_templates_move_without_mismatch(kit):
     """Киты со своими шаблонами категорий, «Alle Kategorien» и групп акций: кит сам пишет их
-    строками своих хостов (как перенос), и перенос на сервере их не трогает — без расхождений
-    по отрисованным страницам (повтор SAME, а не «ПРОПУЩЕНО»)."""
+    строками своих хостов (как перенос) и — FB-33 M6b4 — сразу переводит хосты в структуры
+    объектов (`src="seed"`); перенос на сервере их не трогает — без расхождений по
+    отрисованным страницам (повтор SAME, а не «ПРОПУЩЕНО»)."""
+    from apps.catalog.models import Category
+    from apps.core import object_structure
+    from apps.promotions.models import PromoGroupPage
     from apps.tenants import demo_kits
 
     tenant = TenantFactory(
@@ -169,8 +173,10 @@ def test_demo_kits_with_own_templates_move_without_mismatch(kit):
     assert demo_kits.apply_kit(tenant, kit) is True
     tenant.refresh_from_db()
     blocks = tenant.site_config.get("page_blocks") or {}
-    want = {"aktionsmarkt": "promo_group:", "clothing": "category", "outlet": "promo_group:"}
-    assert any(h.startswith(want[kit]) for h in blocks), (kit, sorted(blocks))
+    assert not [h for h in blocks if object_structure.is_structure_host(h)], (kit, sorted(blocks))
+    model = PromoGroupPage if kit in ("aktionsmarkt", "outlet") else Category
+    seeded = model.objects.filter(structure__src="seed")
+    assert seeded.exists(), kit
     report = pam.apply_tenant(tenant)
     assert not report.mismatches, (kit, report.surfaces, report.notes)
     assert not report.changed, (kit, report.surfaces)

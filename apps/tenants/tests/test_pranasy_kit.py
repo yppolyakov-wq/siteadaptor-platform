@@ -153,7 +153,13 @@ def test_pranasy_seeds_the_full_catering_menu():
     cfg = siteconfig.normalize(tenant.site_config)
     # Menü-Pakete über dem Raster — FB-31.7 B3a: строками своей схемы (поле не пишется)
     assert catering.page_style == ""
-    assert catalog_parts.legacy_code(catalog_parts.category_parts(cfg, catering)) == "sets"
+    # FB-33 M6b4: строки своей схемы кита — в структуре категории, читаются через `page()`
+    from apps.core import detail_parts, object_structure
+
+    page = object_structure.page(tenant.site_config, "category", catering)
+    pcfg = siteconfig.normalize(detail_parts.page_config(tenant.site_config, page))
+    assert siteconfig.category_host("catering") not in (cfg.get("page_blocks") or {})
+    assert catalog_parts.legacy_code(catalog_parts.category_parts(pcfg, catering, page)) == "sets"
 
     subs = {c.slug: c for c in Category.objects.filter(parent=catering)}
     assert set(subs) == {"suppen", "beilagen", "ragouts", "saucen", "vorspeisen", "salate"}
