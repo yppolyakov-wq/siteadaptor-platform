@@ -736,6 +736,9 @@ def undo_schema(tenant) -> Report:
 
     schema = getattr(tenant, "schema_name", "") or ""
     report = Report(schema=schema)
+    # M6b3.1 R2: памятка пропусков снимается с откатом — повторный перенос сверяет заново, а не
+    # пишет «SKIPPED unchanged» по отметке, поставленной до отката
+    _memo_set(schema, {})
     config = _fresh_config(tenant)
     for kind in os_.KINDS:
         manager = os_.model_of(kind)._base_manager

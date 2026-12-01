@@ -157,7 +157,6 @@ def test_legacy_category_render_same_after_transfer(site, sm, case):
 # R2 ───────────────────────────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason="M6b3.1 R2: памятка пропусков переживает --undo")
 def test_undo_clears_skipped_memo_so_rerun_rechecks(site, sm):
     mine = legacy(product())
     set_config(site, page_blocks={f"product:{mine.pk.hex}": [text_block("pb-own", "Nur hier")]})
