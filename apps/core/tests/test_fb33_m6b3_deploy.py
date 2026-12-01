@@ -11,8 +11,6 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-import pytest
-
 ROOT = Path(__file__).resolve().parents[3]
 COMMAND = "migrate_object_structures"
 
@@ -25,7 +23,6 @@ def _manage_lines(text: str) -> list[tuple[int, str]]:
     ]
 
 
-@pytest.mark.xfail(strict=True, reason="M6b3/C2: шаг деплоя переноса ещё не добавлен")
 def test_deploy_sh_migrate_structures_locked_and_last():
     text = (ROOT / "scripts" / "deploy.sh").read_text()
     lines = _manage_lines(text)

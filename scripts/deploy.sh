@@ -301,6 +301,27 @@ if ! $COMPOSE exec -T web python manage.py drop_stray_site_search; then
 	echo "!!! Those sites still drop the search block at read time; re-run:"
 	echo "!!! python manage.py drop_stray_site_search"
 fi
+# FB-33 M6b3 (план fb33-m6 §8.1–8.3): старые данные страниц объектов (свои хосты блоков,
+# `page_override`, хосты категорий и групп акций) -> своя структура объекта (поле `structure`).
+# ПОСЛЕДНИМ из переносов: кандидат строится по итогу materialize_page_axes, form_i18n_realign и
+# drop_stray_site_search; после подъёма нового web [7] — старый web поле не знает. Под run_locked
+# (как миграции схем): не пересекается с пересевом демо и вторым деплоем. Вид до и после
+# сверяется; расхождение — объект не тронут («SKIPPED»), читается старым путём. Сбой, пропуски и
+# занятые строки деплой не останавливают (warn_step); повтор берёт только непернесённое.
+# Откат — новым кодом ДО отката кода: python manage.py migrate_object_structures --undo
+rc=0
+# shellcheck disable=SC2086
+$COMPOSE exec -T $LOCK_ENV web python manage.py run_locked migrate_object_structures || rc=$?
+if [ "$rc" != "0" ]; then
+	warn_step "migrate_object_structures"
+	echo "!!! WARN: migrate_object_structures FAILED, skipped objects or the ops lock was busy (exit $rc, see above)."
+	echo "!!! Those objects keep reading their old page data. Re-run:"
+	echo "!!! python manage.py run_locked migrate_object_structures"
+fi
+if ! $COMPOSE exec -T web python manage.py migrate_object_structures --residue; then
+	warn_step "migrate_object_structures --residue"
+	echo "!!! WARN: migrate_object_structures --residue: objects still read the old page data (see above)."
+fi
 if [ "${#DEPLOY_WARNS[@]}" -gt 0 ]; then
 	echo "!!! WARN summary: ${#DEPLOY_WARNS[@]} step(s) finished with warnings:"
 	for w in "${DEPLOY_WARNS[@]}"; do echo "!!!   - $w"; done
