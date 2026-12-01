@@ -85,14 +85,14 @@ def test_reset_dialog_body_scrolls_and_footer_sticks():
 
 def test_shared_edit_question_is_delegated_not_inline():
     """Инлайн-`<script>` плашки после подмены (DOMParser) не выполняется — вопрос задаёт
-    `aufbau.js` делегированно в момент клика; формы объекта (`_object_structure.html`) — свои."""
+    `aufbau.js` делегированно в момент клика; формы объекта (`_object_page_row.html`, M6c4) — свои."""
     assert "<script" not in OWN_PARTIAL.read_text()
     js = _js()
     at = js.index("[data-schema-own] [data-ps-leave]")
     chunk = js[at - 400 : at + 600]
     assert 'document.addEventListener("click"' in chunk
     assert 'window.confirm(link.getAttribute("data-ps-leave"))' in chunk
-    assert "<script" in Path("templates/tenant/_object_structure.html").read_text()
+    assert "<script" in Path("templates/tenant/_object_page_row.html").read_text()
 
 
 # MEDIUM-3, 4, 5 ───────────────────────────────────────────────────────────────────────────
