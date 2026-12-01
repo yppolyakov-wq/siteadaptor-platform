@@ -1,0 +1,28 @@
+{% load i18n %}{% comment %}FB-33 M6c3 (план §9.1, §9.2; a11y Y-11, Y-13, Р1-36, Р1-40, Р1-43): плашка страницы
+своей структуры — одна для A («наследует»), B («своя копия») и «A после сброса». Имя области —
+короткий заголовок (`aria-labelledby`), остальное — обычные абзацы; «·» — отдельный span без
+чтения, части фразы — отдельные msgid. Без права на объект — только чтение: без подсказки A2
+и без ссылки сброса. Сброс — ссылка (окно и страница сброса — срез M6c3/A2). Ссылка на общую
+структуру — с вопросом при несохранённом черновике (`data-ps-leave`). Параметр: p (`own_plate`).{% endcomment %}
+<section class="mb-3 rounded-xl border border-gray-500 bg-gray-50 px-3 py-2.5 text-sm text-gray-800" aria-labelledby="schema-own-title" data-schema-own="{{ p.state }}">
+  {% if p.state == "b" %}
+  <p><strong id="schema-own-title" class="font-semibold">{% trans "Eigene Struktur" %}</strong> <span aria-hidden="true">·</span> {% blocktrans with name=p.type_label %}Änderungen an der gemeinsamen Struktur „{{ name }}“ gelten hier nicht.{% endblocktrans %}</p>
+  {% if p.may_edit %}<a href="{{ p.reset_url }}" class="mt-2 ui-btn ui-btn-secondary w-full sm:w-auto" data-schema-reset>{% trans "Zur gemeinsamen Struktur zurück" %}</a>{% endif %}
+  {% else %}
+  <p><strong id="schema-own-title" class="font-semibold">{{ p.title }}</strong> <span aria-hidden="true">·</span> {{ p.gilt }} {% trans "Änderungen dort gelten auch hier." %}</p>
+  {% if p.may_edit %}<p class="mt-1 text-gray-700">{% trans "Sobald Sie hier etwas ändern, bekommt diese Seite eine eigene Struktur." %}</p>{% endif %}
+  {% endif %}
+  <p class="mt-1"><a href="{{ p.shared_url }}" class="inline-flex items-center min-h-[44px] font-semibold text-indigo-700 underline hover:no-underline" data-schema-shared-edit{% if draft %} data-ps-leave="{% trans 'Ungespeicherte Änderungen gehen verloren.' %}"{% endif %}>{% trans "Gemeinsame Struktur bearbeiten" %}&nbsp;<span aria-hidden="true">→</span></a></p>
+  <p class="text-xs text-gray-700">{% trans "Kopf und Fuß der Website sind hier nicht änderbar." %}</p>
+  {% if draft %}<script>
+  (function () {
+    "use strict";
+    // Р1-40: уход на общую структуру при несохранённом черновике — с вопросом
+    document.querySelectorAll("[data-schema-shared-edit][data-ps-leave]").forEach(function (a) {
+      a.addEventListener("click", function (e) {
+        if (!window.confirm(a.getAttribute("data-ps-leave"))) e.preventDefault();
+      });
+    });
+  })();
+  </script>{% endif %}
+</section>

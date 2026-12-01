@@ -651,12 +651,20 @@ def site_schema_view(request):
     saved = siteconfig.normalize(tenant.site_config)
     groups = site_schema.type_groups(tenant, saved, user=request.user)
     # FB-29.4b: свои блоки объекта — строки нет в списке типов, добавляем её одну.
+    # FB-33 M6c3 (§9.2, Y-19): страницы со своей структурой — пунктами «<имя> — eigene
+    # Struktur» после группы своего типа (при праве просмотра вида)
+    groups = site_schema.own_picker_groups(groups, request.user)
     own_row = site_schema.object_row(saved, code)
     if own_row is not None:
-        groups = [*groups, (str(_("Nur diese Seite")), [own_row])]
+        # пункт «<имя> — eigene Struktur» уже в выборе — второй группы не нужно; заголовок и
+        # превью страницы — у строки объекта (`current` ниже)
+        if not any(r.code == code for _label, items in groups for r in items):
+            groups = [*groups, (str(_("Nur diese Seite")), [own_row])]
     rows = [r for _label, items in groups for r in items]
     # Тип, которого у бизнеса нет (или мусор в адресе), не открывается — главная.
     current = next((r for r in rows if r.code == code), rows[0] if rows else None)
+    if own_row is not None and current is not None and current.code == own_row.code:
+        current = own_row
     code = current.code if current else "home"
     old = _old_title_link(request, tenant, code)
     if old:
@@ -680,6 +688,17 @@ def site_schema_view(request):
             _("Keine weitere Frage möglich: Die Nummern für eigene Fragen sind aufgebraucht."),
         )
     draft_info = aufbau_draft.info(request, saved, code)
+    # FB-33 M6c3 (§9.1, §9.2): плашка страницы своей структуры (A / B / A после сброса);
+    # объект строки — тот же, что ниже у «Inhalt» и ссылки назад (один поиск)
+    from apps.core import detail_parts
+
+    row_object = (
+        detail_parts.object_for_host(current.host)
+        if current is not None and site_schema.is_object_code(code)
+        else None
+    )
+    plate = site_schema.own_plate(request, saved, code, draft, obj=row_object)
+    settings_config = site_schema.own_settings_config(config, plate)
     # FB-33 M5b-2 / стопка 14 E8: имя главного списка («Menü-Pakete» у гастро) — в самой
     # `blocks_for` по тенанту
     blocks = site_schema.blocks_for(
@@ -842,18 +861,18 @@ def site_schema_view(request):
             "active": request.GET.get("block") == site_schema.PAGE_REF,
         }
     if (selected and selected.get("carrier")) or (page_row and page_row["active"]):
-        settings = site_schema.settings_groups(tenant, code, config)
+        settings = site_schema.settings_groups(tenant, code, settings_config)
         design_rows = site_schema.design_rows(tenant, code)
     # FB-31 P5 R7: строка раздела со своими настройками («Ähnliche › Wie»)
     if selected and site_schema.row_settings(code, selected["ref"]):
         selected["setting_row"] = True
-        settings = site_schema.settings_groups(tenant, code, config, row=selected["ref"])
+        settings = site_schema.settings_groups(tenant, code, settings_config, row=selected["ref"])
         wanted = site_schema.SETTING_ROW_DESIGN.get(selected["ref"], ())
         design_rows = [d for d in site_schema.design_rows(tenant, code) if d["code"] in wanted]
         row_view = (
-            site_schema.related_view(config)
+            site_schema.related_view(settings_config)
             if selected["ref"] == "related"
-            else site_schema.related_view(config, "cart_upsell_layout")
+            else site_schema.related_view(settings_config, "cart_upsell_layout")
             if selected["ref"] == "upsell"
             else {}
         )
@@ -950,9 +969,6 @@ def site_schema_view(request):
         title_hint = _title_hint(layout, blocks, site_schema.title_hint_at(host, blocks), host)
     confirm_remove = bool(selected) and request.GET.get("entfernen") == "1"
     # FB-33 M5d-2: объект строки «Nur diese Seite» ищем один раз — он же в ссылке «назад»
-    from apps.core import detail_parts
-
-    row_object = detail_parts.object_for_host(host) if site_schema.is_object_code(code) else None
     object_back = site_schema.object_back(code, row_object)
     # FB-33 M5d-1 / M5d-2: «Inhalt» — что показывает строка и где правится её содержимое
     window_parts.content_part(
@@ -1027,6 +1043,13 @@ def site_schema_view(request):
             ),
             # FB-29.4b S8: со строки своих блоков объекта — ссылка назад к нему
             "object_back": object_back,
+            # FB-33 M6c3: плашка своей структуры, «Gilt für …» общей страницы вида
+            "own_plate": plate,
+            # метка «nur hier» (Y-15) и 🔒 «Reihenfolge fest» (Y-14) — по ref строки
+            "own_refs": plate["own_ids"] if plate else frozenset(),
+            "order_fixed_refs": site_schema.order_fixed_refs(host, blocks),
+            "gilt": None if plate else site_schema.gilt(saved, code, request.user, tenant),
+            "skipped_note": aufbau_draft.skipped_note() if draft and draft_info["skipped"] else "",
             # R8: общие блоки в схеме объекта — правятся на общей схеме его типа страницы
             "shared_url": site_schema.shared_schema_url(code),
             "add_groups": site_schema.add_groups(code, saved),

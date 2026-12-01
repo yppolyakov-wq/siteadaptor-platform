@@ -49,7 +49,7 @@ TYPES = ("online_shop", "restaurant", "friseur", "hotel", "events")
 #: страница без настроек типа и без «Design» — у всех пяти типов (замер плана, 2026-11-22)
 NO_SETTINGS = "confirmation"
 #: L4 — число запросов до среза (замер 2026-11-22 на коммите P0 4adb4e4)
-QUERIES_PAGE_WINDOW = 27
+QUERIES_PAGE_WINDOW = 28  # FB-33 M6c3: +1 — свои структуры в выборе страницы (один UNION)
 QUERIES_STUDIO = {("home", "hero"): 0, ("text", "info"): 0}  # после прогрева — без запросов
 
 

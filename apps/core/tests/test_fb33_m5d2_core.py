@@ -54,6 +54,7 @@ GOLDEN = Path(__file__).parent / "golden_fb33m5d2"
 REGEN = bool(os.environ.get("FB33_M5D2_REGEN"))
 
 #: число SQL прогретого экрана объектной строки на базе `cf12834` (A6: после кода — не больше)
+#: FB-33 M6c3: +2 к замеру — плашка «gilt für N …» (`object_structure.counts`: всего и свои)
 _QUERIES = GOLDEN / "queries.json"
 BASE_OBJECT_QUERIES = json.loads(_QUERIES.read_text())["object_row"] if _QUERIES.exists() else 0
 

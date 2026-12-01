@@ -364,7 +364,8 @@ def test_related_part_only_on_the_object_row():
     assert block_window.tabs(selected, view)
     code = object_structure.schema_code("product", product)
     part, _panel_html, selected, view = _inhalt(tenant, f"?seite={code}&block=related")
-    assert [t["parts"] for t in block_window.tabs(selected, view)] == [["inhalt"]]
+    # FB-33 M6c3 (M6c2b-1): у товара — ещё «Wie» своей копии (`row_settings`, решение 17)
+    assert [t["parts"] for t in block_window.tabs(selected, view)] == [["inhalt"], ["settings"]]
     assert f"Dieser Block zeigt: {RELATED[0]}." in _text(part)
     assert dd(part, "woher") == RELATED[1]
     assert link_of(part) is None and "data-inhalt-reason" not in part

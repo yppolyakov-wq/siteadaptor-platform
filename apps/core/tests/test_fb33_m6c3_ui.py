@@ -121,7 +121,6 @@ def _ids(html: str) -> _Ids:
 # 90 ───────────────────────────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason="M6c3/A1")
 def test_m6_plate_a_same_after_reset(site, monkeypatch):
     full_rights(monkeypatch)
     _shared(site)
@@ -135,10 +134,16 @@ def test_m6_plate_a_same_after_reset(site, monkeypatch):
     plate_b = _plate(_screen(o, {"seite": code}))
     assert 'data-schema-own="b"' in plate_b and "zuruecksetzen=1" in plate_b
     o.op(code, "reset")
-    assert _plate(_screen(o, {"seite": code})) == plate_a, "A после сброса — та же плашка A"
+    after = _plate(_screen(o, {"seite": code}))
+    # отличие — только вопрос перед уходом (черновик сброса не сохранён)
+    after = re.sub(r' data-ps-leave="[^"]*"', "", after)
+
+    def bare(text):
+        return re.sub(r"\s+", " ", re.sub(r"<script>.*?</script>", "", text, flags=re.S))
+
+    assert bare(after) == bare(plate_a), "A после сброса — та же плашка A"
 
 
-@pytest.mark.xfail(strict=True, reason="M6c3/A1")
 def test_m6_plate_readonly_without_object_right(site, monkeypatch):
     full_rights(monkeypatch)
     _shared(site)
@@ -153,7 +158,6 @@ def test_m6_plate_readonly_without_object_right(site, monkeypatch):
     assert 'data-schema-own="a"' in plate and A2_HINT not in plate
 
 
-@pytest.mark.xfail(strict=True, reason="M6c3/A1")
 def test_m6_plate_one_name_no_landmark_sentence(site, monkeypatch):
     full_rights(monkeypatch)
     _shared(site)
@@ -238,7 +242,6 @@ def test_m6_reset_dialog_has_msgs_host():
 # 94 ───────────────────────────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason="M6c3/A1")
 @pytest.mark.parametrize("state", ["a", "b", "phone"])
 def test_m6_every_movable_row_has_more_menu(site, monkeypatch, state):
     full_rights(monkeypatch)
@@ -266,7 +269,6 @@ def test_m6_every_movable_row_has_more_menu(site, monkeypatch, state):
 # 95 ───────────────────────────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason="M6c3/A1")
 @pytest.mark.parametrize("where", ["object", "shared"])
 def test_m6_lock_label_is_text_in_row_description(site, monkeypatch, where):
     full_rights(monkeypatch)
@@ -286,7 +288,6 @@ def test_m6_lock_label_is_text_in_row_description(site, monkeypatch, where):
     assert "feste Position" in kauf and "Reihenfolge fest" not in kauf
 
 
-@pytest.mark.xfail(strict=True, reason="M6c3/A1")
 def test_m6_own_row_not_styled_as_selected(site, monkeypatch):
     full_rights(monkeypatch)
     _shared(site)
@@ -311,7 +312,6 @@ def test_m6_own_row_not_styled_as_selected(site, monkeypatch):
 # 96 ───────────────────────────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason="M6c3/A1")
 def test_m6_own_list_truncation_and_no_names(site, monkeypatch):
     full_rights(monkeypatch)
     _shared(site)
@@ -340,7 +340,6 @@ def test_m6_gilt_absent_without_objects(site, monkeypatch):
     assert "data-schema-gilt" not in _screen(Owner(site, _user()), {"seite": "product"})
 
 
-@pytest.mark.xfail(strict=True, reason="M6c3/A1")
 def test_m6_page_picker_marks_own_in_text(site, monkeypatch):
     full_rights(monkeypatch)
     _shared(site)
@@ -349,7 +348,8 @@ def test_m6_page_picker_marks_own_in_text(site, monkeypatch):
     product(name="Dinkel")
     o = Owner(site, _user())
     html = _screen(o, {"seite": "home"})
-    select = html[html.find('<select name="seite"') : html.find("</select>")]
+    start = html.find('<select name="seite"')
+    select = html[start : html.find("</select>", start)]
     assert '<option value="product">Produktseite</option>' in select, "текст общего пункта тот же"
     group = re.search(
         r'<optgroup label="1 Produkt mit eigener Struktur">(.*?)</optgroup>', select, re.S
@@ -395,7 +395,6 @@ def test_m6_describedby_targets_unique(site, monkeypatch, state):
     assert not missing, missing
 
 
-@pytest.mark.xfail(strict=True, reason="M6c3/A1")
 @pytest.mark.parametrize("state", ["a", "b"])
 def test_m6_focus_heading_present_in_both_states(site, monkeypatch, state):
     full_rights(monkeypatch)
@@ -413,7 +412,6 @@ def test_m6_focus_heading_present_in_both_states(site, monkeypatch, state):
 # 98 ───────────────────────────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason="M6c3/A1")
 def test_m6_shared_edit_link_guards_unsaved_draft(site, monkeypatch):
     full_rights(monkeypatch)
     _shared(site)
@@ -432,7 +430,6 @@ def test_m6_shared_edit_link_guards_unsaved_draft(site, monkeypatch):
     assert "[data-schema-shared-edit][data-ps-leave]" in plate, "вопрос — скриптом плашки"
 
 
-@pytest.mark.xfail(strict=True, reason="M6c3/A1")
 def test_m6_pick_other_object_works_without_js(site, monkeypatch):
     from django.urls import reverse
 
@@ -447,12 +444,12 @@ def test_m6_pick_other_object_works_without_js(site, monkeypatch):
     assert '<span aria-hidden="true">→</span>' in link.group(1)
 
 
-@pytest.mark.xfail(strict=True, reason="M6c3/A1")
 def test_m6_no_middot_in_msgids_labels_separate_span():
     src = OWN_PARTIAL.read_text()
-    for tag in re.findall(
-        r"{%\s*(?:trans|blocktrans)[^%]*%}(?:.*?{%\s*endblocktrans\s*%})?", src, re.S
-    ):
+    tags = re.findall(r"{%\s*trans\s[^%]*%}", src)
+    tags += re.findall(r"{%\s*blocktrans[^%]*%}.*?{%\s*endblocktrans\s*%}", src, re.S)
+    assert tags
+    for tag in tags:
         assert "·" not in tag, tag
     assert re.findall(r"·", src) and all(
         m == '<span aria-hidden="true">·</span>' for m in re.findall(r"<span[^>]*>·</span>", src)
@@ -462,7 +459,6 @@ def test_m6_no_middot_in_msgids_labels_separate_span():
     assert '{% trans "Reihenfolge fest" %}' in row
 
 
-@pytest.mark.xfail(strict=True, reason="M6c3/A1")
 def test_m6_object_names_lang_only_when_known(site, monkeypatch):
     from apps.tenants.models import Tenant
 
@@ -486,19 +482,19 @@ def test_m6_object_names_lang_only_when_known(site, monkeypatch):
 # §9.2 без номера: ★ настройки, пропущенная страница, правка «не структуры», копия ──────────
 
 
-@pytest.mark.xfail(strict=True, reason="M6c3/A1")
-def test_m6_object_page_has_settings_row(site, monkeypatch):
+def test_m6_object_related_row_has_own_settings(site, monkeypatch):
+    """M6c2b-1: «Ähnliche Produkte · Wie» на странице товара — настройка, которую хранит копия
+    (писатель `_own_setting_op`); ★ без своих настроек не рисуется (шаблон страницы — §3 №6)."""
     full_rights(monkeypatch)
     _shared(site)
     code = _code("product", product(name="Roggenbrot"))
-    codes = site_schema.setting_codes(site, code)
-    assert codes and set(codes) <= set(os_.stored_setting_codes("product"))
-    assert site_schema.page_row_ref(site, code) == site_schema.PAGE_REF
-    html = _screen(Owner(site, _user()), {"seite": code})
-    assert 'id="schema-row-__page"' in html and "Einstellungen der Seite" in html
+    assert site_schema.row_settings(code, "related") == ("product_related",)
+    assert site_schema.setting_codes(site, code) == []
+    html = _screen(Owner(site, _user()), {"seite": code, "block": "related"})
+    panel = html[html.find('id="schema-panel"') :]
+    assert "product_related" in panel
 
 
-@pytest.mark.xfail(strict=True, reason="M6c3/A1")
 def test_m6_skipped_page_note_role_note(site, monkeypatch):
     from django.core.cache import cache
 
@@ -523,7 +519,6 @@ def test_m6_skipped_page_note_role_note(site, monkeypatch):
         cache.delete(key)
 
 
-@pytest.mark.xfail(strict=True, reason="M6c3/A1")
 def test_m6_side_part_edit_keeps_plate_a(site, monkeypatch):
     from apps.core import faq_content
 
@@ -564,7 +559,6 @@ def test_m6_new_section_after_copy_in_hidden(site, monkeypatch):
     assert 'data-schema-block="reviews"' in hidden and "Einblenden" in hidden
 
 
-@pytest.mark.xfail(strict=True, reason="M6c3/A1")
 def test_m6_kopf_fuss_note_only_on_object_pages(site, monkeypatch):
     full_rights(monkeypatch)
     _shared(site, text_block("pb-a", "Gemeinsam"))
@@ -574,7 +568,6 @@ def test_m6_kopf_fuss_note_only_on_object_pages(site, monkeypatch):
     assert note not in _screen(o, {"seite": "product"})
 
 
-@pytest.mark.xfail(strict=True, reason="M6c3/A1")
 def test_m6_plate_counts_follow_draft(site, monkeypatch):
     full_rights(monkeypatch)
     _shared(site)
