@@ -1793,6 +1793,10 @@ input[type="datetime-local"] {
   /* FB-33 M3-9c: без скриптов окна нет — те же цели в самой панели блока (aside#schema-panel
      в «Seitenaufbau»); правило сильнее класса высоты у элемента (min-h-[…]) — как и в окне */
   [data-schema-panel] :is(button, summary, select, [role="tab"], a.ui-btn) { min-height: 2.75rem; }
+  /* FB-33 18d: цели 44 px по стенду M6 — плашка своей структуры, страница сброса без скриптов,
+     «Öffnen» и «Eigene Blöcke entfernen» в «Seitenaufbau», «Kartenform» в строке «Seite im Shop» */
+  :is([data-schema-own], [data-schema-reset-confirm], [data-schema-category], [data-object-page-row]) :is(button, select, a.ui-btn),
+  .ui-btn[data-schema-open] { min-height: 2.75rem; }
   /* FB-33 M5d-1: «Inhalt bearbeiten: …» — отдельная ссылка (не в строке текста), цель 44 px */
   [data-schema-panel] a[data-inhalt-link], .ui-bwin a[data-inhalt-link] { display: inline-flex; align-items: center; min-height: 2.75rem; max-width: 100%; }
   /* FB-33 M5d-2b: подпись ссылки — flex-элемент; без min-width: 0 длинное имя объекта без
