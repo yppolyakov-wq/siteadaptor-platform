@@ -318,13 +318,18 @@ def test_m6r_drop_stray_undo_warns_about_copies(site, capsys):
     assert "своих структур" in capsys.readouterr().err
 
 
-# CI M6b2 — рождённый `{"v": 1}` (объекты кита до M6b4) старое хранилище не теряет ───────────
+# M6b4 (Р3-S4) — фильтр «не тронут» снова «только `{}`»: кит пишет структуры сам ──────────
 
 
-def test_m6r_born_objects_stay_in_index_for_kits(site):
-    """Ревью CI: фильтр «только `{}`» выкидывал из `build_index` рождённые `{"v": 1}` — а
-    сидер китов строит из индекса хосты своих категорий (`demo_kits.apply_kit`, до M6b4):
-    свой вид категории кита терялся. Вне индекса — только «тронутые» (`rows` или `src`)."""
+_M6B4 = pytest.mark.xfail(strict=True, reason="M6b4: фильтр сужается следующим коммитом")
+
+
+@_M6B4
+def test_m6r_born_objects_out_of_index(site):
+    """M6b4: рождённый `{"v": 1}` наследует общую структуру и старого хранилища не читает —
+    из `build_index` (шаг деплоя, остаток, смена слага) он выпадает вместе с «тронутыми»;
+    в индексе только `{}`. Сидер китов строит свой индекс (`seed=True`): свои только что
+    рождённые объекты кит переводит в структуры сам (`demo_kits`, §7.6)."""
     from apps.core import page_axes_objects as pao
 
     born = category(slug="kit")
@@ -333,18 +338,20 @@ def test_m6r_born_objects_stay_in_index_for_kits(site):
     own = category(slug="own")
     _own(site, "category", own, [text_block("o1", "Eigen")])
     legacy(category(slug="alt"))
-    idx = pao.build_index()
-    assert sorted(c.slug for c in idx.categories) == ["alt", "kit"]
+    assert sorted(c.slug for c in pao.build_index().categories) == ["alt"]
+    seed = sorted(c.slug for c in pao.build_index(seed=True).categories)
+    assert seed == ["alt", "kit"]
 
 
+@_M6B4
 def test_m6r_kit_category_view_survives_seeding(site):
     """Тот же путь, что у кита: рождённая категория со своим кодом из спеки получает строки
-    своего хоста (`migrate_objects` по индексу)."""
+    своего хоста (`migrate_objects` по индексу сидера)."""
     from apps.catalog import catalog_parts
     from apps.core import page_axes_migration, page_axes_objects
 
     category(slug="kit")
-    idx = page_axes_objects.build_index()
+    idx = page_axes_objects.build_index(seed=True)
     idx.categories = [
         page_axes_objects.CategoryRef(r.slug, "schaufenster", r.parent_slug) for r in idx.categories
     ]
@@ -355,12 +362,29 @@ def test_m6r_kit_category_view_survives_seeding(site):
     assert catalog_parts.legacy_code(view) == "schaufenster"
 
 
-def test_m6r_born_category_slug_change_moves_host(site):
-    """Рождённая (не тронутая) категория: смена слага по-прежнему переносит хост."""
+@_M6B4
+def test_m6r_born_category_slug_change_drops_dead_host(site):
+    """Рождённая категория старый хост не читает: при смене слага он — мёртвые данные и
+    снимается, за слагом не едет (§4.4 №1)."""
     from apps.catalog.forms import move_category_blocks
     from apps.catalog.models import Category
 
     cat = category(slug="alt")
+    set_config(site, page_blocks={siteconfig.category_host("alt"): [text_block("a", "A")]})
+    Category.objects.filter(pk=cat.pk).update(slug="neu")
+    move_category_blocks("alt", "neu")
+    site.refresh_from_db()
+    blocks = site.site_config.get("page_blocks") or {}
+    assert siteconfig.category_host("neu") not in blocks
+    assert siteconfig.category_host("alt") not in blocks
+
+
+def test_m6r_legacy_category_slug_change_moves_host(site):
+    """Категория `{}` (не тронута): смена слага по-прежнему переносит хост."""
+    from apps.catalog.forms import move_category_blocks
+    from apps.catalog.models import Category
+
+    cat = legacy(category(slug="alt"))
     set_config(site, page_blocks={siteconfig.category_host("alt"): [text_block("a", "A")]})
     Category.objects.filter(pk=cat.pk).update(slug="neu")
     move_category_blocks("alt", "neu")
