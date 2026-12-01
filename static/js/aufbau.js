@@ -70,8 +70,9 @@ function aufbauSubmitCopy(form, submitter) {
   var abbruch = params.get("abbruch");
   if (abbruch && params.get("zuletzt")) back = { seite: seite, ref: params.get("zuletzt"), ts: Date.now() };
   if (back && back.seite === seite && Date.now() - back.ts < 30000) {
-    // FB-33 M5c-3: «Fertig» и × — на ⚙ строки блока (у ★ и скрытых строк — их ссылка)
-    var row = Array.prototype.find.call(document.querySelectorAll("[data-schema-gear]"), function (a) {
+    // FB-33 M5c-3: «Fertig» и × — на ⚙ строки блока (у ★ и скрытых строк — их ссылка);
+    // M6c3 (Y-16): после удаления — «⋯» соседней строки
+    var row = (back.more && back.ref && document.getElementById("schema-more-" + back.ref)) || Array.prototype.find.call(document.querySelectorAll("[data-schema-gear]"), function (a) {
       return a.getAttribute("data-schema-gear") === back.ref;
     }) || Array.prototype.find.call(document.querySelectorAll("[data-schema-block]"), function (a) {
       return a.getAttribute("data-schema-block") === back.ref;
@@ -86,6 +87,7 @@ function aufbauSubmitCopy(form, submitter) {
       // E9: и `abbruch` — F5 сообщение не повторяет (видимый абзац у строки остаётся до ухода)
       if ((location.hash || abbruch) && window.history && history.replaceState) {
         params.delete("abbruch");
+        params.delete("gemeinsam");  // M6c2b-6: флаг возврата к общей структуре — вместе с ним
         var rest = params.toString();
         history.replaceState(history.state, "", location.pathname + (rest ? "?" + rest : ""));
       }
@@ -101,6 +103,8 @@ function aufbauSubmitCopy(form, submitter) {
       }
       // фокус без плавной прокрутки (prefers-reduced-motion — ничего не анимируем)
       row.focus();
+      // FB-33 M6c3 (§9.2, Y-1): объявление A2 из окна — повтор в области схемы после «Fertig»
+      if (back.say && !said) aufbauSay(back.say);
       if (said) {
         // L3: в живую область — без `aria-hidden` («⚠» не читается)
         var copy = said.cloneNode(true);
@@ -257,7 +261,7 @@ function aufbauSubmitCopy(form, submitter) {
         lastRefused = refused;
         refusedShown = false;
         if (!refused) clearErrors();
-        relay();
+        var relayed = relay(true);
         // FB-33 M3-7: правка записана — «Vorschau» окна перерисует кадр
         if (!refused) document.dispatchEvent(new CustomEvent("aufbau:saved"));
         if (refused) whole = true;
@@ -325,6 +329,8 @@ function aufbauSubmitCopy(form, submitter) {
           live.textContent = "";
           var said = live.getAttribute("data-done") || "";
           if (noteNow && noteNow !== noteBefore) said = (said + " " + noteNow).trim();
+          // FB-33 M6c3 (Y-10): объявления сервера (A2) — в том же тексте, не вторым поверх
+          if (relayed) said = (said + " " + relayed).trim();
           // ревью e2e: один таймер; живая область — та, что есть к его срабатыванию (окно могли
           // закрыть или подменить)
           clearTimeout(saidTimer);
@@ -475,9 +481,11 @@ function aufbauSubmitCopy(form, submitter) {
 
   function here() { return new URLSearchParams(location.search).get("seite") || "home"; }
 
-  function stash(key, ref) {
+  function stash(key, ref, extra) {
     try {
-      sessionStorage.setItem(key, JSON.stringify({ seite: here(), ref: ref, ts: Date.now() }));
+      var rec = { seite: here(), ref: ref, ts: Date.now() };
+      if (extra) Object.keys(extra).forEach(function (k) { rec[k] = extra[k]; });
+      sessionStorage.setItem(key, JSON.stringify(rec));
     } catch (err) { /* без хранилища — без этого удобства */ }
   }
 
@@ -528,10 +536,15 @@ function aufbauSubmitCopy(form, submitter) {
   }
 
   // Сообщения сервера (отказ, «Nichts zurückzunehmen») при открытом окне — копией внутри окна.
-  function relay() {
+  // FB-33 M6c3 (§9.2, Y-1, Y-10): объявление A2 (`data-schema-say`) — тоже в окне; копия под
+  // `inert` теряет `role` (одна живая область — окна), текст A2 помнится до «Fertig» (`winSay`)
+  // и повторяется в области схемы после перезагрузки. `quiet` — текст возвращается вызывающему
+  // (правка окна говорит его вместе с «Übernommen.» одним текстом), а не пишется здесь.
+  var winSay = "";
+  function relay(quiet) {
     var box = win && win.querySelector("[data-bwin-msgs]");
     var src = document.querySelector("[data-schema-messages]");
-    if (!box || !src) return;
+    if (!box || !src) return "";
     box.querySelectorAll("[data-bwin-relayed]").forEach(function (n) { n.remove(); });
     var said = [];
     Array.prototype.forEach.call(src.children, function (m) {
@@ -539,17 +552,26 @@ function aufbauSubmitCopy(form, submitter) {
       var alert = m.getAttribute("role") === "alert";
       // role=alert — только ошибки; прочее читает одна живая область окна
       if (alert) p.setAttribute("role", "alert");
-      else if (!langOwn(msgText(m))) said.push(msgText(m));
+      else {
+        if (!langOwn(msgText(m))) said.push(msgText(m));
+        m.removeAttribute("role");
+      }
+      if (m.hasAttribute("data-schema-say")) {
+        p.setAttribute("data-schema-say", "");
+        winSay = msgText(m);
+      }
       p.setAttribute("data-bwin-relayed", "");
       p.className = alert ? "ui-bwin-alert" : "ui-bwin-note";
       p.textContent = m.textContent.trim();
       box.appendChild(p);
     });
+    if (quiet) return said.join(" ");
     var live = said.length && win.querySelector("[data-bwin-status]");
     if (live) {
       live.textContent = "";
       setTimeout(function () { live.textContent = said.join(" "); }, 100);
     }
+    return "";
   }
 
   // Новая панель (после подмены) — заголовок принимает фокус программно.
@@ -723,12 +745,28 @@ function aufbauSubmitCopy(form, submitter) {
     next.focus();
   });
 
+  function neighbour(ref) {
+    var rows = Array.prototype.map.call(
+      document.querySelectorAll("[data-schema-lines] [data-schema-drag], [data-schema-lines] [data-schema-pinned]"),
+      function (li) { return li.getAttribute("data-schema-drag") || li.getAttribute("data-schema-pinned"); });
+    var at = rows.indexOf(ref);
+    if (at < 0) return "";
+    return rows[at + 1] || rows[at - 1] || "";
+  }
+
   // Куда вернуть фокус после перезагрузки, которой окно закрывается.
   function remember(form, submitter) {
     var op = submitter && submitter.value;
-    if (op !== "window_done" && op !== "revert") return false;
     var ref = form.querySelector('input[name="ref"]');
-    if (ref) stash(BACK, ref.value);
+    if (op === "delete" && ref) {
+      // FB-33 M6c3 (§9.2, Y-16): после удаления — фокус на «⋯» соседней строки (следующей,
+      // нет — предыдущей; нет и её — заголовок схемы)
+      stash(BACK, neighbour(ref.value), { more: true });
+      return false;
+    }
+    if (op !== "window_done" && op !== "revert") return false;
+    // M6c3 (Y-1): объявление A2 этого окна повторяется в области схемы после «Fertig»
+    if (ref) stash(BACK, ref.value, op === "window_done" && winSay ? { say: winSay } : null);
     return true;
   }
   document.addEventListener("submit", function (e) {
@@ -1040,6 +1078,8 @@ function aufbauSubmitCopy(form, submitter) {
     var said = doc.querySelector("[data-schema-messages] > :last-child");
     var text = said ? said.textContent.replace(/\s+/g, " ").trim() : "";
     ["[data-schema-messages]", "[data-schema-status]", "[data-schema-map]", "[data-schema-panel]"].forEach(function (s) { swap(doc, s); });
+    // Y-10: итог звучит один раз — в живой области; видимая плашка без `role`
+    document.querySelectorAll("[data-schema-messages] [data-schema-say]").forEach(function (n) { n.removeAttribute("role"); });
     close(false);
     // Y-16: сначала фокус на заголовок, затем (≈150 мс) текст в пустую живую область
     var live = document.querySelector("[data-schema-live]");
@@ -1233,6 +1273,21 @@ function aufbauSay(text) {
     history.replaceState(history.state, "", u.pathname + u.search);
   } catch (err) { if (window.console) console.debug("aufbau: Adresse", err); }
   window.aufbauMoved(ref, said ? said.textContent.trim() : "");
+})();
+
+/* FB-33 M6c3 (§9.2, Y-10, Y-16): объявление сервера с меткой `data-schema-say` (A2 после строки
+   «⋯» / «＋ Block», «Verwerfen» с возвратом к общей структуре, сброс без окна) после перезагрузки
+   звучит в одной живой области `data-schema-live` — после фокуса, в пустую область; видимая
+   плашка теряет `role` (не второй текст). Окно блока, открытое при загрузке, говорит его само
+   (`relay`). */
+(function () {
+  "use strict";
+  var m = document.querySelector("[data-schema-messages] [data-schema-say]");
+  if (!m || aufbauWindowWanted()) return;
+  m.removeAttribute("role");
+  var c = m.cloneNode(true);
+  Array.prototype.forEach.call(c.querySelectorAll("[aria-hidden]"), function (n) { n.remove(); });
+  aufbauSay(c.textContent.replace(/\s+/g, " ").trim());
 })();
 
 /* FB-33 M5c-2 (a11y B1): «⋯» строк — открыт один; щелчок мимо и уход фокуса закрывают (Esc —

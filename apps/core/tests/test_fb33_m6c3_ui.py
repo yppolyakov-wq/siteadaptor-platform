@@ -175,37 +175,198 @@ def test_m6_plate_one_name_no_landmark_sentence(site, monkeypatch):
 # 91 (A2) ──────────────────────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason="M6c3/A2: подсказка A2 и имя страницы в шапке окна")
+def _panel(html: str) -> str:
+    m = re.search(r'<aside[^>]*id="schema-panel".*?</aside>', html, re.S)
+    return m.group(0) if m else ""
+
+
+def _say_messages(o, query, post):
+    """POST экрана → сообщения запроса (текст, метки)."""
+    from django.contrib.messages import get_messages
+
+    from apps.core.site_schema_views import site_schema_view
+
+    request = o.req(post)
+    resp = site_schema_view(request)
+    return resp, [(str(m), m.extra_tags) for m in get_messages(request)]
+
+
+def _screen_with(o, query, said):
+    """Экран с сообщением прошлого запроса (`said` — [(текст, метка)])."""
+    from django.contrib import messages as dj
+
+    from apps.core.site_schema_views import site_schema_view
+
+    request = o.req()
+    request.GET = request.GET.copy()
+    request.GET.update(query)
+    for text, tag in said:
+        dj.add_message(request, dj.WARNING, text, extra_tags=tag)
+    return site_schema_view(request).content.decode()
+
+
+def _js_fn(name: str) -> str:
+    js = AUFBAU_JS.read_text()
+    at = js.index(f"function {name}(")
+    return js[at : js.index("\n  }\n", at)]
+
+
 def test_m6_window_names_scope_in_state_a(site, monkeypatch):
     full_rights(monkeypatch)
     _shared(site)
+    o = Owner(site, _user())
     code = _code("product", product(name="Roggenbrot"))
-    html = _screen(Owner(site, _user()), {"seite": code, "block": "description"})
-    panel = html[html.find('id="schema-panel"') :]
-    assert "Roggenbrot" in panel and A2_HINT in panel
+    panel = _panel(_screen(o, {"seite": code, "block": "description"}))
+    scope = re.search(r"<p[^>]*data-schema-scope[^>]*>(.*?)</p>", panel, re.S)
+    assert scope, "шапка окна называет страницу"
+    assert "„Roggenbrot“" in scope.group(1) and A2_HINT in scope.group(1)
+    assert '<span aria-hidden="true">·</span>' in scope.group(1), "«·» — без чтения"
+    # B — своя копия: имя есть, подсказки A2 нет
+    _obj, own = _own_product(o, name="Dinkel")
+    scope = re.search(
+        r"data-schema-scope[^>]*>(.*?)</p>",
+        _screen(o, {"seite": own, "block": "description"}),
+        re.S,
+    )
+    assert "„Dinkel“" in scope.group(1) and A2_HINT not in scope.group(1)
+    # без права на объект — только имя (подсказка о записи не нужна)
+    rights(monkeypatch, WEBSITE, "catalog:product-list")
+    scope = re.search(
+        r"data-schema-scope[^>]*>(.*?)</p>",
+        _screen(o, {"seite": code, "block": "description"}),
+        re.S,
+    )
+    assert "„Roggenbrot“" in scope.group(1) and A2_HINT not in scope.group(1)
+    # общая страница вида — без строки страницы
+    assert "data-schema-scope" not in _screen(o, {"seite": "product", "block": "description"})
 
 
-@pytest.mark.xfail(strict=True, reason="M6c3/A2: объявление A2 — в области сообщений окна")
 def test_m6_a2_notice_spoken_inside_window(site, monkeypatch):
     full_rights(monkeypatch)
     _shared(site)
+    o = Owner(site, _user())
     code = _code("product", product(name="Roggenbrot"))
-    html = _screen(Owner(site, _user()), {"seite": code, "block": "description"})
-    assert re.search(r"data-bwin-msgs[^>]*data-a2=", html)
+    resp, said = _say_messages(o, {}, {"seite": code, "op": "add", "type": "text"})
+    assert resp.status_code == 302
+    assert (A2, "schema-say") in said, "A2 помечен для одной живой области"
+    html = _screen_with(o, {"seite": code}, said)
+    msgs = html[html.find("data-schema-messages") :]
+    assert re.search(
+        r'<div role="status"[^>]*data-schema-say>[^<]*<span aria-hidden="true">⚠ </span>'
+        + re.escape(A2),
+        msgs,
+    )
+    # со скриптами: окно копирует A2 в `data-bwin-msgs`, копия под `inert` теряет role; правка
+    # окна говорит «Übernommen.» и A2 одним текстом; «Fertig» повторяет A2 в области схемы
+    relay = _js_fn("relay")
+    assert (
+        "data-bwin-msgs" in relay
+        and "data-schema-say" in relay
+        and 'removeAttribute("role")' in relay
+    )
+    assert "winSay = msgText(m)" in relay and 'if (quiet) return said.join(" ")' in relay
+    js = AUFBAU_JS.read_text()
+    assert "var relayed = relay(true);" in js and 'said = (said + " " + relayed).trim()' in js
+    assert "{ say: winSay }" in _js_fn("remember") and "aufbauSay(back.say)" in js
 
 
 # 92 (A2) ──────────────────────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason="M6c3/A2: тексты A2 и сброса — в одной живой области")
 def test_m6_single_live_region_single_text(site, monkeypatch):
     full_rights(monkeypatch)
     _shared(site)
+    o = Owner(site, _user())
     code = _code("product", product(name="Roggenbrot"))
-    html = _screen(Owner(site, _user()), {"seite": code})
+    html = _screen_with(o, {"seite": code}, [(A2, "schema-say")])
+    # одна живая область, разметка прежняя (31 эталон `page_nojs`)
     assert html.count("data-schema-live") == 1
-    live = re.search(r"<p role=\"status\"[^>]*data-schema-live[^>]*>", html).group(0)
-    assert "data-a2=" in live and "data-reset=" in live
+    assert '<p role="status" class="sr-only" data-schema-live data-done="Übernommen."></p>' in html
+    # сброс и «Verwerfen» с возвратом к общей — та же метка
+    _obj, own = _own_product(o, name="Dinkel")
+    resp, said = _say_messages(o, {}, {"seite": own, "op": "reset"})
+    assert resp.status_code == 302 and [t for _x, t in said] == ["schema-say"]
+    # без метки — прежнее (не объявление живой областью)
+    resp, said = _say_messages(o, {}, {"seite": own, "op": "discard"})
+    assert said == [("Änderungen verworfen.", "")]
+    js = AUFBAU_JS.read_text()
+    # после перезагрузки — в `data-schema-live` (после фокуса), плашка без role
+    at = js.index("FB-33 M6c3 (§9.2, Y-10, Y-16)")
+    chunk = js[at : at + 1200]
+    assert (
+        "[data-schema-messages] [data-schema-say]" in chunk and 'removeAttribute("role")' in chunk
+    )
+    assert "aufbauSay(" in chunk and "aufbauWindowWanted()" in chunk
+    # сброс окном: текст — в живую область, видимая плашка — без role (не два текста)
+    at = js.index("function settled(doc)")
+    chunk = js[at : at + 1500]
+    assert (
+        '[data-schema-messages] [data-schema-say]").forEach(function (n) { n.removeAttribute("role")'
+        in chunk
+    )
+    assert "[data-schema-live]" in chunk
+
+
+def test_m6_cancel_back_to_shared_is_announced(site, monkeypatch):
+    """M6c2b-6: «Abbrechen» окна, вернувший страницу к общей структуре, — сказано одним текстом."""
+    from apps.core import aufbau_draft
+    from apps.core.site_schema_views import _cancel_text, _own_state
+
+    full_rights(monkeypatch)
+    _shared(site)
+    o = Owner(site, _user())
+    code = _code("product", product(name="Roggenbrot"))
+    assert _own_state(o.req(), site, code) == "a"
+    o.op(code, "add", block_type="text")
+    assert _own_state(o.req(), site, code) == "b"
+    aufbau_draft.discard(o.req(), code)
+    assert _own_state(o.req(), site, code) == "a"
+    assert _own_state(o.req(), site, "product") == ""
+    level, text = _cancel_text("done", True)
+    assert text == (
+        "Änderungen an diesem Block zurückgenommen. Diese Seite zeigt wieder die gemeinsame Struktur."
+    )
+    # после перезагрузки: `abbruch=done` + флаг `gemeinsam` — один текст у строки или вверху
+    html = _screen(
+        o, {"seite": code, "abbruch": "done", "gemeinsam": "1", "zuletzt": "description"}
+    )
+    assert text in html
+    assert text not in _screen(o, {"seite": code, "abbruch": "done", "zuletzt": "description"})
+    js = AUFBAU_JS.read_text()
+    assert 'params.delete("gemeinsam")' in js, "F5 не повторяет"
+    # «Verwerfen» копии черновика: объявление и фокус на заголовок
+    o.op(code, "add", block_type="text")
+    resp, said = _say_messages(o, {}, {"seite": code, "op": "discard"})
+    assert resp["Location"].endswith("#schema-title")
+    assert said == [
+        ("Änderungen verworfen. Diese Seite zeigt wieder die gemeinsame Struktur.", "schema-say")
+    ]
+
+
+def test_m6_delete_focus_goes_to_neighbour_more():
+    js = AUFBAU_JS.read_text()
+    assert "stash(BACK, neighbour(ref.value), { more: true })" in _js_fn("remember")
+    assert 'back.more && back.ref && document.getElementById("schema-more-" + back.ref)' in js
+
+
+def test_m6_no_view_right_honest_page(site, monkeypatch):
+    """M6c2b-5: без права просмотра вида — короткая страница 403 без имени объекта."""
+    full_rights(monkeypatch)
+    _shared(site)
+    o = Owner(site, _user())
+    code = _code("product", product(name="Roggenbrot"))
+    rights(monkeypatch, WEBSITE)
+    from apps.core.site_schema_views import site_schema_view
+
+    request = o.req()
+    request.GET = request.GET.copy()
+    request.GET.update({"seite": code})
+    resp = site_schema_view(request)
+    html = resp.content.decode()
+    assert resp.status_code == 403
+    assert "data-schema-no-access" in html and "Roggenbrot" not in html
+    assert "Dafür fehlt Ihnen die Berechtigung — bitte die Inhaberin fragen." in html
+    assert re.search(r"<h1[^>]*>Seitenaufbau</h1>", html)
 
 
 # 93 (A2) ──────────────────────────────────────────────────────────────────────────────────

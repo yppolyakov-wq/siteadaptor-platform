@@ -8,7 +8,6 @@ from urllib.parse import quote
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import OperationalError
-from django.http import Http404
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils.http import urlencode
@@ -81,6 +80,53 @@ def _keep(source, von: str = "") -> dict:
 
 #: E9 (стопка 14): значения `abbruch` в адресе после «Abbrechen» (белый список GET)
 CANCEL_KINDS = ("done", "conflict", "same")
+#: M6c2b-6 (M6c3): «Abbrechen» вернул страницу объекта к общей структуре — флаг в адресе рядом
+#: с `abbruch=done` (только значение "1"; текст строится здесь же, `_cancel_text`)
+SHARED_AGAIN_Q = "gemeinsam"
+
+#: FB-33 M6c3 (§9.2, Y-10, Р1-37): метка сообщения, которое со скриптами звучит в одной живой
+#: области (`data-schema-live`; при открытом окне блока — его `data-bwin-status`), а видимая
+#: плашка сообщения перестаёт быть второй живой областью (`aufbau.js`): A2, итог сброса,
+#: возврат к общей структуре после «Verwerfen»
+SAY_TAG = "schema-say"
+
+
+def _say(request, level: int, text: str) -> None:
+    messages.add_message(request, level, text, extra_tags=SAY_TAG)
+
+
+def _note(request, note: str) -> None:
+    """Заметка операции черновика: A2 (первая своя копия) — с меткой живой области."""
+    from apps.core import aufbau_draft
+
+    if note == aufbau_draft.a2_note():
+        _say(request, messages.WARNING, note)
+    else:
+        messages.warning(request, note)
+
+
+def _own_state(request, tenant, code: str) -> str:
+    """M6c2b-6: что показывает страница своей структуры с черновиком — «b» (своя копия в
+    черновике или сохранённая), «a» (общая структура); не страница объекта — ""."""
+    from apps.core import aufbau_draft, object_structure
+
+    if not aufbau_draft.is_own_code(code):
+        return ""
+    draft = aufbau_draft.get(request, code) or {}
+    if draft.get("reset"):
+        return "a"
+    if draft.get("copy") is not None:
+        return "b"
+    try:
+        _r, obj, _host = aufbau_draft._own_target(tenant, code)
+    except site_schema.SchemaError:
+        return ""
+    return "b" if object_structure.state_of(obj) == object_structure.STATE_OWN else "a"
+
+
+def _shared_again() -> str:
+    """M6c2b-6: отмена или «Verwerfen» вернули страницу к общей структуре."""
+    return _("Diese Seite zeigt wieder die gemeinsame Struktur.")
 
 
 def _cancel_kind(done: str) -> str:
@@ -94,10 +140,12 @@ def _cancel_kind(done: str) -> str:
     return "same"
 
 
-def _cancel_text(kind: str) -> tuple[int, str]:
-    """E9: уровень и текст итога «Abbrechen» (тексты M3-1b; вне белого списка — «нечего»)."""
+def _cancel_text(kind: str, shared: bool = False) -> tuple[int, str]:
+    """E9: уровень и текст итога «Abbrechen» (тексты M3-1b; вне белого списка — «нечего»).
+    `shared` (M6c2b-6) — отмена вернула страницу объекта к общей структуре: одним текстом."""
     if kind == "done":
-        return messages.SUCCESS, _("Änderungen an diesem Block zurückgenommen.")
+        done = _("Änderungen an diesem Block zurückgenommen.")
+        return messages.SUCCESS, f"{done} {_shared_again()}" if shared else done
     if kind == "conflict":
         return messages.ERROR, _(
             "Die Seite wurde inzwischen an anderer Stelle gespeichert – "
@@ -308,7 +356,10 @@ def site_schema_view(request):
         from apps.core import object_structure
 
         if not object_structure.may_view(request.user, code.split("@", 1)[0]):
-            raise Http404
+            # M6c2b-5 (M6c3): честная короткая страница вместо голого 404 — без имени объекта
+            return render(
+                request, "tenant/schema_no_access.html", {"nav": "site-schema"}, status=403
+            )
     if request.method == "POST":
         op = request.POST.get("op", "")
         ref = request.POST.get("ref", "")
@@ -332,13 +383,20 @@ def site_schema_view(request):
         if row_form:
             token = ""
         cancel_kind = ""  # E9: итог «Abbrechen» (`CANCEL_KINDS`), пусто — отмены не было
+        back_shared = False  # M6c2b-6: отмена вернула страницу объекта к общей структуре
         try:
             if op == "revert":
                 # FB-33 M3-1b: «Abbrechen» — блок как на момент открытия окна; итог честный.
                 # E9 (стопка 14): у строки блока итог — в адресе (`abbruch`), сообщение — у
                 # строки; нет строки с ссылкой (★-строка, блок удалён) — вверху, ниже
+                was = _own_state(request, tenant, code)
                 done = aufbau_draft.cancel(request, tenant, code, ref, token)
                 cancel_kind = _cancel_kind(done)
+                back_shared = (
+                    cancel_kind == "done"
+                    and was == "b"
+                    and _own_state(request, tenant, code) == "a"
+                )
             elif op == "save":
                 force = request.POST.get("force") == "1"
                 said: list[str] = []  # FB-33 M2i-5: что запись поправила (способ связи)
@@ -353,8 +411,15 @@ def site_schema_view(request):
                     )
                 ref = ""
             elif op == "discard":
+                was = _own_state(request, tenant, code)
                 aufbau_draft.discard(request, code)
-                messages.success(request, _("Änderungen verworfen."))
+                if was == "b" and _own_state(request, tenant, code) == "a":
+                    # M6c2b-6: «Verwerfen» вернул страницу объекта к общей структуре
+                    _say(
+                        request, messages.SUCCESS, f"{_('Änderungen verworfen.')} {_shared_again()}"
+                    )
+                else:
+                    messages.success(request, _("Änderungen verworfen."))
                 ref = ""
             elif op == "setting":
                 # FB-27 R4: настройка типа страницы — в черновик. `out_mode` — сентинел
@@ -382,7 +447,7 @@ def site_schema_view(request):
                     notes=notes,  # ревью a11y M1: A2 первой копии правкой настройки
                 )
                 for note in notes:
-                    messages.warning(request, note)
+                    _note(request, note)
                 if skipped:
                     from apps.core import studio_pages
 
@@ -436,7 +501,7 @@ def site_schema_view(request):
                     if field_error and note == field_error:
                         messages.error(request, note)
                     else:
-                        messages.warning(request, note)
+                        _note(request, note)
                 # S8: у действий выбора баннера — сообщение (после «убрать» кнопка, на
                 # которой стоял фокус, исчезает; читатель экрана слышит, что произошло).
                 said = _PICK_SAID.get(op)
@@ -579,10 +644,12 @@ def site_schema_view(request):
             # E9 (решение владельца 2026-11-24): итог «Abbrechen» — белым списком, GET пишет
             # сообщение у строки и сверяет `zuletzt` со строками схемы
             keep["abbruch"] = cancel_kind
+            if back_shared:
+                keep[SHARED_AGAIN_Q] = "1"
         elif cancel_kind:
             # ★-строка страницы, блок удалён в другой вкладке, общая строка, пустой ref —
             # строки с ссылкой нет: итог не теряется, а стоит вверху (ревью E9)
-            messages.add_message(request, *_cancel_text(cancel_kind))
+            messages.add_message(request, *_cancel_text(cancel_kind, back_shared))
         target = _url(code, "" if closed else ref, keep)
         if (op in aufbau_draft.WINDOW_OPS or cancel_row) and ref:
             # FB-33 M5c-3 (a11y B3): «Fertig» без скриптов — к строке блока (её ⚙); E9: и
@@ -641,9 +708,14 @@ def site_schema_view(request):
             target = f"{base}&{opened}#{anchor}"
         if op == "reset" and applied:
             # FB-33 M6c3 (§9.1 M6Zurueck, Y-16): после сброса — фокус на заголовок схемы
-            messages.success(
-                request, _("Gemeinsame Struktur übernommen. Mit „Speichern“ wird es wirksam.")
+            _say(
+                request,
+                messages.SUCCESS,
+                _("Gemeinsame Struktur übernommen. Mit „Speichern“ wird es wirksam."),
             )
+            target = f"{target.split('#', 1)[0]}#schema-title"
+        if op == "discard" and aufbau_draft.is_own_code(code):
+            # FB-33 M6c3 (§9.2, Y-16): после «Verwerfen» на странице объекта — фокус на заголовок
             target = f"{target.split('#', 1)[0]}#schema-title"
         if request.POST.get("zurueck") == "seiten":
             # FB-27 «Seiten»: действие пришло со вкладки «Blöcke» страницы — возвращаемся
@@ -984,10 +1056,13 @@ def site_schema_view(request):
     if selected is None and request.GET.get("abbruch") in CANCEL_KINDS:
         if anchor is not None and not anchor.get("shared"):
             cancel_ref, cancel_kind = anchor["ref"], request.GET["abbruch"]
-            cancel_msg = _cancel_text(cancel_kind)[1]
+            cancel_msg = _cancel_text(cancel_kind, request.GET.get(SHARED_AGAIN_Q) == "1")[1]
         else:
             # страховка (ревью E9): строки уже нет — итог вверху, а не молча
-            messages.add_message(request, *_cancel_text(request.GET["abbruch"]))
+            messages.add_message(
+                request,
+                *_cancel_text(request.GET["abbruch"], request.GET.get(SHARED_AGAIN_Q) == "1"),
+            )
     # FB-33 M5b-2 (V4, a11y Y-H2): серая метка «Überschrift der Seite» — только в разметке,
     # после ряда с последним видимым блоком над заголовком (не строка: не в `blocks`/рядах)
     title_hint = None

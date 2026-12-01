@@ -75,7 +75,7 @@
 <div data-schema-messages data-schema-error="{% trans 'Die Änderung wurde nicht gespeichert. Bitte die Seite neu laden und noch einmal versuchen.' %}">
 {% if messages %}
   {% for m in messages %}
-    <div role="{% if m.tags == 'error' %}alert{% else %}status{% endif %}" class="mb-3 rounded-lg px-4 py-2 text-sm {% if m.tags == 'error' %}bg-red-50 text-red-700{% elif m.tags == 'warning' %}bg-amber-50 text-amber-900{% else %}bg-green-50 text-green-800{% endif %}">{% if m.tags == 'warning' %}<span aria-hidden="true">⚠ </span>{% endif %}{{ m }}</div>
+    <div role="{% if m.level_tag == 'error' %}alert{% else %}status{% endif %}" class="mb-3 rounded-lg px-4 py-2 text-sm {% if m.level_tag == 'error' %}bg-red-50 text-red-700{% elif m.level_tag == 'warning' %}bg-amber-50 text-amber-900{% else %}bg-green-50 text-green-800{% endif %}"{% if m.extra_tags == 'schema-say' %} data-schema-say{% endif %}>{% if m.level_tag == 'warning' %}<span aria-hidden="true">⚠ </span>{% endif %}{{ m }}</div>
   {% endfor %}
 {% endif %}
 </div>
@@ -211,7 +211,7 @@
       </div>
       {% if not confirm_remove and not selected.pinned %}{% if selected.can_up or selected.can_down or selected.can_hide or selected.cblock %}{% include "tenant/_schema_more.html" with b=selected row=False %}{% endif %}{% endif %}
     </div>
-    {% if inserted_msg %}{% comment %}FB-33 M5c-3 (a11y B3): что вставили и под каким номером; со скриптами — ещё описание окна при открытии.{% endcomment %}<p id="schema-inserted" class="mt-2 rounded-lg bg-green-50 px-3 py-2 text-sm text-green-800" data-schema-inserted>{{ inserted_msg }}</p>{% endif %}
+    {% if own_plate %}{% comment %}FB-33 M6c3 (§9.2, Y-2): в шапке окна страницы объекта — чья это страница; в состоянии A — подсказка A2 (со скриптами правка пишется по `change`).{% endcomment %}<p class="mt-1 text-xs text-gray-700 break-words" data-schema-scope>„{{ current.label }}“{% if own_plate.state == "a" and own_plate.may_edit %} <span aria-hidden="true">·</span> {% trans "Sobald Sie hier etwas ändern, bekommt diese Seite eine eigene Struktur." %}{% endif %}</p>{% endif %}{% if inserted_msg %}{% comment %}FB-33 M5c-3 (a11y B3): что вставили и под каким номером; со скриптами — ещё описание окна при открытии.{% endcomment %}<p id="schema-inserted" class="mt-2 rounded-lg bg-green-50 px-3 py-2 text-sm text-green-800" data-schema-inserted>{{ inserted_msg }}</p>{% endif %}
     {% if confirm_remove and selected.cblock %}
     {% include "tenant/_bw_views.html" %}{% include "tenant/_bw_settings.html" %}
     <form method="post" class="mt-4 rounded-xl bg-red-50 p-3 space-y-3" data-schema-confirm>
