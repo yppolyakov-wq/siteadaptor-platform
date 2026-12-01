@@ -303,7 +303,8 @@ def test_m6_reset_dialog_description_short(site, monkeypatch):
     box = _reset_box(_screen(o, {"seite": code, "zuruecksetzen": "1"}))
     head = box.split(">", 1)[0]
     assert 'aria-labelledby="schema-reset-title"' in head
-    assert 'aria-describedby="schema-reset-desc"' in head
+    # описание окна ставит `aufbau.js` (у страницы `aria-describedby` к id партиала не нужен)
+    assert '"aria-describedby", "schema-reset-desc"' in AUFBAU_JS.read_text()
     desc = re.search(r'id="schema-reset-desc"[^>]*>(.*?)</p>', box, re.S).group(1)
     assert (
         desc.strip() == "„Roggenbrot“ zeigt danach wieder die gemeinsame Struktur „Produktseite“."
