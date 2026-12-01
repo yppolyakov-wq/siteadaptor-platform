@@ -41230,3 +41230,7 @@ msgid "Die Ansicht wurde auf %(n)s Seite mit eigener Struktur nicht übernommen.
 msgid_plural "Die Ansicht wurde auf %(n)s Seiten mit eigener Struktur nicht übernommen. Bitte diese Seiten im Seitenaufbau anpassen."
 msgstr[0] "Die Ansicht wurde auf %(n)s Seite mit eigener Struktur nicht übernommen. Bitte diese Seite im Seitenaufbau anpassen."
 msgstr[1] "Die Ansicht wurde auf %(n)s Seiten mit eigener Struktur nicht übernommen. Bitte diese Seiten im Seitenaufbau anpassen."
+
+#, python-format
+msgid "„%(name)s“ eingeblendet"
+msgstr "„%(name)s“ eingeblendet"

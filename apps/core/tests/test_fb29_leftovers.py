@@ -223,8 +223,3 @@ def test_grid_blocks_in_a_narrow_width_stack_their_columns():
     half = render("w12")
     assert "sm:grid-cols-4 md:grid-cols-2" in half and half.count("md:grid-cols-2") == 1
     assert "md:grid-cols-1" not in wide and wide.count("md:grid-cols-2") == 1
-
-
-def test_reset_hint_mentions_the_position_of_own_blocks():
-    src = pathlib.Path("templates/tenant/_object_structure.html").read_text()
-    assert "ps.blocks_first" in src.split('id="ps-reset-help"', 1)[1].split("</span>", 1)[0]

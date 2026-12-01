@@ -86,16 +86,6 @@ def test_own_order_only_where_order_moves():
     assert object_structure.deviations(ev, "events") == 1
 
 
-def test_tab_save_keeps_own_order_and_reset_clears_it():
-    ev = og._event()
-    ev.page_override = {"order": ["faq", "idea"]}
-    ev.save(update_fields=["page_override"])  # P6 A5: вкладка читает сохранённое
-    object_structure.apply_post(ev, "event", {"page_override_present": "1", "ps_layout": "tabs"})
-    assert ev.page_override == {"layout": "tabs", "order": ["faq", "idea"]}
-    object_structure.apply_post(ev, "event", {"page_override_present": "1", "ps_reset": "1"})
-    assert ev.page_override == {}
-
-
 # ── витрина ──
 
 
@@ -189,14 +179,6 @@ def test_review_raw_anchors_that_normalize_drops_still_show_the_block_once(kind)
     keys = list(detail_parts.section_keys(og.SHARED_HOST[kind]))
     html = _render(kind, obj, {"page_blocks": {host: [*[{"key": k} for k in keys], og.OWN]}})
     assert html.count("Eigener Block") == 1
-
-
-def test_review_tab_keeps_the_stored_order_untrimmed():
-    ev = og._event()
-    ev.page_override = {"order": ["faq", "gone_section", "idea"]}
-    ev.save(update_fields=["page_override"])
-    object_structure.apply_post(ev, "event", {"page_override_present": "1", "ps_layout": ""})
-    assert ev.page_override["order"] == ["faq", "gone_section", "idea"]
 
 
 # ── R8e: схема объекта в «Seitenaufbau» ──

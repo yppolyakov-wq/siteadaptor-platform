@@ -209,16 +209,6 @@ def test_deleting_the_object_frees_its_host_with_translations():
     assert host not in fresh["i18n"]["en"]["page_blocks"]
 
 
-def test_reset_on_the_tab_keeps_the_own_blocks():
-    """Ревью: сброс вкладки — право каталога; блоки сайта он не трогает."""
-    p = _product()
-    host = f"product:{p.pk.hex}"
-    tenant = _tenant({host: [_text(1, "Nur hier")]})
-    p.page_override = {"hidden": ["reviews"]}
-    changed = ost.apply_post(p, "product", {"page_override_present": "1", "ps_reset": "1"})
-    assert changed == ["page_override"] and host in _hosts(tenant)
-
-
 def test_full_object_host_cap_does_not_stop_an_own_structure():
     """FB-33 M6c2b (§7.4 правило 2): все хосты объектов заняты (призраки удалённых) — своя
     структура товара всё равно пишется: она в поле объекта, хост не нужен."""
@@ -257,13 +247,6 @@ def test_object_draft_survives_opening_another_page():
     assert _own_texts(p) == 1  # FB-33 M6c2b: в своей копии объекта
 
 
-def test_enter_in_the_form_does_not_press_reset():
-    import pathlib
-
-    part = pathlib.Path("templates/tenant/_object_structure.html").read_text()
-    assert part.index("data-ps-default-submit") < part.index('name="ps_reset"')
-
-
 def test_host_pattern_rejects_a_trailing_newline():
     assert not siteconfig.is_object_host("product:" + "a" * 32 + "\n")
 
@@ -295,15 +278,11 @@ def test_own_blocks_can_stand_above_the_shared_ones():
     assert "Nur hier" in render("before") and render("after").strip() == ""
 
 
-def test_position_is_saved_from_the_tab_and_is_presence_minimal():
+def test_position_is_presence_minimal():
+    # FB-33 M6c4: галочка вкладки снята вместе с вкладкой формы (замок 100 `test_m6_form_save_
+    # never_writes_structure`); хранение — по-прежнему минимальное
     assert ost.clean({"blocks_first": "1"}, "catalog") == {"blocks_first": True}
     assert ost.clean({"blocks_first": ""}, "catalog") == {}
-    post = {"page_override_present": "1", "ps_blocks_first": "1"}
-    # FB-31 P5 R8 (осознанно): у страниц с разделами место своих блоков задаёт схема;
-    # галочка вкладки осталась только у акции (разделов нет)
-    assert ost.from_post(post, "catalog") == {}
-    assert ost.from_post(post, "") == {"blocks_first": True}
-    assert ost.from_post({"page_override_present": "1"}, "catalog") == {}
     assert ost.deviations(SimpleNamespace(page_override={"blocks_first": True}), "catalog") == 0
 
 

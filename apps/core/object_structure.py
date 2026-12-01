@@ -59,6 +59,9 @@ class Kind:
     list_route: str  # право просмотра имён — маршрут списка вида
     objects: object  # подпись вида во множественном числе (`gettext_lazy`)
     for_all: object  # «Für alle …» (`gettext_lazy`)
+    like_all: object = (
+        ""  # M6c4: «Wie alle …» строки «Seite im Shop» формы объекта (`gettext_lazy`)
+    )
     object_page: bool = True  # хост `<kind>:<hex>` (`OBJECT_KINDS`, `OBJECT_HOST_KINDS`)
     shares_sections: bool = True  # `detail_parts.OBJECT_SHARED`, `OBJECT_EDIT_VIEWS`
     has_layout: bool = True  # `LAYOUT_KINDS`
@@ -80,6 +83,7 @@ KINDS: dict[str, Kind] = {
             "catalog:product-list",
             gettext_lazy("Produkte"),
             gettext_lazy("Für alle Produkte"),
+            like_all=gettext_lazy("Wie alle Produktseiten"),
             fixed_order=True,
         ),
         Kind(
@@ -93,6 +97,7 @@ KINDS: dict[str, Kind] = {
             "booking:services",
             gettext_lazy("Leistungen"),
             gettext_lazy("Für alle Leistungen"),
+            like_all=gettext_lazy("Wie alle Leistungsseiten"),
             orderable=True,
         ),
         Kind(
@@ -106,6 +111,7 @@ KINDS: dict[str, Kind] = {
             "stays:units",
             gettext_lazy("Zimmer"),
             gettext_lazy("Für alle Zimmer"),
+            like_all=gettext_lazy("Wie alle Zimmerseiten"),
             fixed_order=True,
         ),
         Kind(
@@ -119,6 +125,7 @@ KINDS: dict[str, Kind] = {
             "events:list",
             gettext_lazy("Veranstaltungen"),
             gettext_lazy("Für alle Veranstaltungen"),
+            like_all=gettext_lazy("Wie alle Veranstaltungsseiten"),
             orderable=True,
         ),
         Kind(
@@ -132,6 +139,7 @@ KINDS: dict[str, Kind] = {
             "promotions:promotion-list",
             gettext_lazy("Aktionen"),
             gettext_lazy("Für alle Aktionen"),
+            like_all=gettext_lazy("Wie alle Aktionsseiten"),
             shares_sections=False,
             has_layout=False,
             fixed_order=True,
@@ -148,6 +156,7 @@ KINDS: dict[str, Kind] = {
             "events:tour-list",
             gettext_lazy("Touren"),
             gettext_lazy("Für alle Touren"),
+            like_all=gettext_lazy("Wie alle Tourseiten"),
             orderable=True,
         ),
         Kind(
@@ -161,6 +170,7 @@ KINDS: dict[str, Kind] = {
             "catalog:category-list",
             gettext_lazy("Kategorien"),
             gettext_lazy("Für alle Kategorien"),
+            like_all=gettext_lazy("Wie alle Kategorieseiten"),
             object_page=False,
             shares_sections=False,
             has_layout=False,
@@ -176,6 +186,7 @@ KINDS: dict[str, Kind] = {
             "promotions:promotion-list",
             gettext_lazy("Aktionsgruppen"),
             gettext_lazy("Für alle Aktionsgruppen"),
+            like_all=gettext_lazy("Wie alle Aktionsgruppen"),
             object_page=False,
             shares_sections=False,
             has_layout=False,
@@ -265,16 +276,6 @@ def _state(config, obj) -> dict:
     if isinstance(drafts, dict) and isinstance(drafts.get(hexed), dict):
         return drafts[hexed]
     return _raw(obj)
-
-
-def _fresh(obj) -> dict:
-    """Сохранённые отличия объекта прямо из базы (новый объект — как в памяти)."""
-    pk = getattr(obj, "pk", None)
-    model = type(obj)
-    if pk is None or not hasattr(model, "objects") or _marked(obj):
-        return _raw(obj)
-    value = model.objects.filter(pk=pk).values_list("page_override", flat=True).first()
-    return value if isinstance(value, dict) else _raw(obj)
 
 
 def schema_value(obj, module: str, state: dict) -> dict:
@@ -374,113 +375,6 @@ def deviations(obj, module: str) -> int:
         + (1 if "layout" in own else 0)
         + (1 if own.get("order") else 0)  # R8: свой порядок разделов
     )
-
-
-# ───────── кабинет: вкладка «Seitenaufbau» объекта ─────────
-
-_STATES = {"hide": "hidden", "show": "shown"}
-
-
-def from_post(post, module: str) -> dict | None:
-    """Значение вкладки из формы. Нет сентинела `page_override_present` — None: форму
-    прислало другое место кабинета, поле не трогаем (W0). Кнопка «Zurück zum Standard»
-    (`ps_reset`) — пустое значение. R8 (решение владельца): разделы и место своих блоков
-    правятся в схеме «Seitenaufbau» — вкладка присылает только шаблон страницы (поля
-    разделов устаревшей формы не читаются)."""
-    if not post.get("page_override_present"):
-        return None
-    if post.get("ps_reset"):
-        return {}
-    raw = {"layout": post.get("ps_layout") or ""}
-    if not module:  # акция: разделов нет — место своих блоков остаётся галочкой вкладки
-        raw["blocks_first"] = post.get("ps_blocks_first") or ""
-    return clean(raw, module)
-
-
-def apply_post(obj, kind: str, post) -> list[str]:
-    """Записать вкладку в объект (без сохранения); вернуть изменённые поля. Сброс
-    возвращает и форму карточки к общей. R8: разделы, свой порядок и прежняя галочка
-    «свои блоки впереди» — как были (их пишет схема «Seitenaufbau»), меняется шаблон."""
-    module = MODULES[kind]
-    value = from_post(post, module)
-    if value is None:
-        return []
-    if value or not post.get("ps_reset"):
-        own_keys = ("layout", "blocks_first") if not module else ("layout",)
-        # P6 A5 (ревью базы R8e): разделы и порядок — по свежему чтению, а не по объекту
-        # начала запроса: схема «Seitenaufbau» могла сохранить их, пока открыта форма
-        current = _fresh(obj)
-        keep = {k: v for k, v in current.items() if k not in own_keys}
-        if kind not in LAYOUT_KINDS:
-            value.pop("layout", None)  # у акции шаблона страницы нет — присланное не храним
-        value = clean({**keep, **value}, module)
-        # (ревью R8: свой порядок — как хранится, без усечения)
-        raw_order = current.get("order")
-        if module in ORDERABLE_MODULES and isinstance(raw_order, list) and raw_order:
-            value["order"] = raw_order
-    changed = []
-    if value != _raw(obj):
-        obj.page_override = value
-        changed.append("page_override")
-    # Свои блоки объекта сброс НЕ трогает: это содержимое сайта (право `website.edit`),
-    # их убирают на экране «Seitenaufbau».
-    if post.get("ps_reset") and getattr(obj, "card_style", ""):
-        obj.card_style = ""
-        changed.append("card_style")
-    return changed
-
-
-def panel(config, kind: str, obj) -> dict:
-    """Данные вкладки: разделы с общим состоянием и выбором объекта, шаблоны страницы."""
-    from django.utils.translation import gettext_lazy as _
-
-    from apps.core import page_settings
-    from apps.tenants import siteconfig
-
-    module = MODULES[kind]
-    own = clean(_raw(obj), module)
-    shared_hidden = siteconfig.detail_section_hidden(config, module)
-    rows = []
-    for section in detail_sections.sections_for(module):
-        state = (
-            "hide"
-            if section.key in own.get("hidden", [])
-            else "show"
-            if section.key in own.get("shown", [])
-            else "standard"
-        )
-        rows.append(
-            {
-                "key": section.key,
-                "label": section.label,
-                "shared_visible": section.key not in shared_hidden,
-                "state": state,
-            }
-        )
-    shared_layout = siteconfig.detail_layout(config, kind)
-    labels = dict(page_settings.DETAIL_LAYOUT_OPTIONS)
-    current = own.get("layout", "")
-    layouts = []
-    if kind in LAYOUT_KINDS:
-        layouts = [{"value": "", "label": _("Wie alle"), "hint": labels.get(shared_layout, "")}]
-        for value, label in page_settings.DETAIL_LAYOUT_OPTIONS:
-            layouts.append({"value": value or LAYOUT_STANDARD, "label": label, "hint": ""})
-    for option in layouts:
-        option["checked"] = option["value"] == current
-    from django.urls import reverse
-
-    code = schema_code(kind, obj)
-    return {
-        "rows": rows,
-        "layouts": layouts,
-        "deviations": deviations(obj, module),
-        "kind": kind,
-        # свои блоки объекта: сколько их и где править (экран «Seitenaufbau»)
-        "own_blocks": len(own_blocks(config, kind, obj)),
-        "blocks_first": bool(own.get("blocks_first")),
-        "own_order": bool(own.get("order")),  # R8: свой порядок разделов (схема)
-        "blocks_url": f"{reverse('site-schema')}?seite={code}" if code else "",
-    }
 
 
 # ───────── свои блоки объекта (только на его странице) ─────────
@@ -656,6 +550,11 @@ PATCH_CALLERS = {
 SOURCES = ("migrate", "seed")
 #: системные вызывающие, которые пишут по кандидату — без отпечатка `base` отказ
 BASE_REQUIRED = ("migrate", "seed", "undo")
+#: §8.1 №2 (находка M6b3): перенос и его откат видят мягко удалённые товары и акции
+#: (`all_objects` — восстановленный объект не теряет вид); категории — только живые; прочие
+#: вызывающие корзину не трогают (§5.2 №3)
+TRASH_CALLERS = ("migrate", "undo")
+TRASH_KINDS = ("product", "promo")
 USER_KEYS = frozenset({"rows", "sections", "settings", "i18n"})
 SYSTEM_KEYS = frozenset({"v", "src", "lh"})
 SECTION_KEYS = ("hidden", "order", "seen", "layout")
@@ -1485,11 +1384,18 @@ def _lock_tenant(*, migrate: bool = False, tenant=None):
     return Tenant.objects.select_for_update().get(pk=pk)
 
 
-def _lock_object(r: Ref, *, create: bool = False, skip_locked: bool = False):
+def _rows_of(kind: str, *, trash: bool = False):
+    """Менеджер строк вида: живые; `trash` (перенос, `TRASH_CALLERS`) — у `TRASH_KINDS`
+    вместе с корзиной."""
+    model = model_of(kind)
+    return model.all_objects if trash and kind in TRASH_KINDS else model.objects
+
+
+def _lock_object(r: Ref, *, create: bool = False, skip_locked: bool = False, trash: bool = False):
     """Строка объекта под блокировкой `FOR NO KEY UPDATE` (Р3-D5); вызывается только после
     `_lock_tenant` (порядок Tenant → объект). Группа: строка создаётся только при `create`.
     `skip_locked` — команды деплоя (`patch_system`): занятая строка — None, как исчезнувшая
-    (отличает их вызывающий)."""
+    (отличает их вызывающий). `trash` — перенос: товары и акции и из корзины (`_rows_of`)."""
     from django.db import IntegrityError, transaction
 
     model = model_of(r.kind)
@@ -1499,7 +1405,8 @@ def _lock_object(r: Ref, *, create: bool = False, skip_locked: bool = False):
         except (TypeError, ValueError, AttributeError) as exc:
             raise _error("gone") from exc
         return (
-            model.objects.select_for_update(no_key=True, skip_locked=skip_locked)
+            _rows_of(r.kind, trash=trash)
+            .select_for_update(no_key=True, skip_locked=skip_locked)
             .filter(pk=pk)
             .first()
         )
@@ -1651,7 +1558,7 @@ def write_system(r: Ref, structure, *, caller, src=None, base=None) -> dict:
         value = _check(r, materialize(r.kind, payload), system=True)
     with transaction.atomic():
         locked = _lock_tenant(migrate=caller == "migrate")
-        obj = _lock_object(r, create=True)
+        obj = _lock_object(r, create=True, trash=caller in TRASH_CALLERS)
         if obj is None:
             raise _error("gone")
         if base is not None and base != fingerprint(obj.structure):
@@ -2060,7 +1967,8 @@ def mark_inherit_batch(kind: str, pks, *, config_hash: str) -> list:
         with transaction.atomic():
             _lock_tenant(migrate=True)
             got = list(
-                model.objects.select_for_update(no_key=True, skip_locked=True)
+                _rows_of(kind, trash=True)
+                .select_for_update(no_key=True, skip_locked=True)
                 .filter(pk__in=batch, structure={})
                 .values_list("pk", flat=True)
             )
@@ -2082,7 +1990,8 @@ def unmark_batch(kind: str, pks) -> int:
         with transaction.atomic():
             _lock_tenant(migrate=True)
             rows = list(
-                model.objects.select_for_update(no_key=True, skip_locked=True)
+                _rows_of(kind, trash=True)
+                .select_for_update(no_key=True, skip_locked=True)
                 .filter(pk__in=batch, structure__src="migrate")
                 .exclude(structure__has_key="rows")
                 .values_list("pk", flat=True)
@@ -2124,14 +2033,20 @@ def _legacy_object_rows(norm: dict, r: Ref, obj, shared: list) -> tuple[list, li
     shared = _with_own_axes(
         shared, [x for x in own_rows if not x.get("id") and x.get("key") in axis_keys]
     )
-    if not own_ids:
-        return shared, [], {}
     keys, flow = _registry(r.kind)
     order = (
         list(flow)
         if spec.fixed_order or not flow
         else effective_full_order(norm, section_module(r.kind), obj)
     )
+    # находка M6b3: свой порядок разделов без своих блоков — якоря общих строк встают по
+    # порядку объекта (иначе копия не проходит проверку порядка и перенос её пропускает)
+    if not own_ids and (
+        spec.fixed_order
+        or not flow
+        or order == detail_parts.full_order(norm, section_module(r.kind))
+    ):
+        return shared, [], {}
     sa = detail_parts.anchors(shared, spec.shared, order) if flow else {"placed": False}
     oa = detail_parts.anchors(own_rows, host, order) if flow else {"placed": False}
     if not sa["placed"] and not oa["placed"]:
@@ -2697,6 +2612,16 @@ def losses(config, r: Ref, obj, copy) -> list:
     for key in sec.get("hidden") or []:
         if key not in shared_sec["hidden"]:
             diffs.append(gettext("„%(name)s“ ausgeblendet") % {"name": labels.get(key, key)})
+    # ревью M6c4 (A2a, Y-8): раздел, скрытый в общей, показан здесь (копия его видела — `seen`;
+    # раздел новее копии следует общей и не теряется)
+    own_hidden, own_seen = set(sec.get("hidden") or []), set(sec.get("seen") or [])
+    for key in shared_sec["hidden"]:
+        if key in own_seen and key not in own_hidden:
+            diffs.append(gettext("„%(name)s“ eingeblendet") % {"name": labels.get(key, key)})
+    # свой порядок разделов: общие ключи в другом порядке (новые/ушедшие разделы — не отличие)
+    own_order = [k for k in sec.get("order") or [] if k in shared_sec["order"]]
+    if own_order != [k for k in shared_sec["order"] if k in own_order]:
+        diffs.append(gettext("Eigene Reihenfolge der Abschnitte"))
     shared_set = _shared_settings(norm, r.kind)
     for code, value in (copy.get("settings") or {}).items():
         if shared_set.get(code) != value:
@@ -2853,3 +2778,44 @@ def shop_state(obj, kind: str) -> dict:
     """Строка «Seite im Shop» формы объекта: состояние и код страницы в «Seitenaufbau»."""
     r = ref(kind, obj)
     return {"state": state_of(obj), "code": code_of(r, obj)}
+
+
+def page_row(request, kind: str, obj) -> dict:
+    """FB-33 M6c4 (§9.3): строка «Seite im Shop» формы объекта (`tenant/_object_page_row.html`) —
+    состояние страницы и ссылка на неё в «Seitenaufbau»; одна точка для всех форм объектов.
+    Форма структуру не пишет; у нового объекта строки нет (Y-21) — пустой словарь."""
+    from urllib.parse import urlencode
+
+    from django.urls import reverse
+
+    if obj is None or getattr(obj, "pk", None) is None:
+        return {}
+    config = getattr(getattr(request, "tenant", None), "site_config", None) or {}
+    shop = shop_state(obj, kind)
+    own = shop["state"] == STATE_OWN or (
+        shop["state"] == STATE_LEGACY and has_legacy_data(config, ref(kind, obj), obj)
+    )
+    code = shop["code"]
+    url = f"{reverse('site-schema')}?{urlencode({'seite': code})}" if code else ""
+    if url and not _may_open_page(getattr(request, "user", None), kind, url):
+        url = ""  # ревью M6c4 sec M1: без права — состояние без ссылки
+    return {
+        "own": own,
+        "n": len(page(config, kind, obj).own_ids) if own else 0,
+        "url": url,
+        # ревью M6c4 (LOW): у страницы нет кода (слишком длинный слаг категории) — подсказка
+        "no_page": not code,
+        "like_all": _kind(kind).like_all,
+    }
+
+
+def _may_open_page(user, kind: str, url: str) -> bool:
+    """Ссылка строки «Seite im Shop» ведёт туда, куда сотрудник войдёт: экран «Seitenaufbau»
+    (W/WE, `view_perms.url_allowed`) и страница своей структуры вида (`may_view` — тот же
+    гейт, что у GET экрана, `site_schema_views`). Не член команды — как хром (fail-open:
+    в кабинет его не пускает middleware)."""
+    from apps.core import permissions, view_perms
+
+    if not view_perms.url_allowed(user, url):
+        return False
+    return not permissions.is_member(user) or may_view(user, kind)

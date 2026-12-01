@@ -8,7 +8,6 @@ from django.contrib.auth.decorators import login_required
 from django.db import transaction
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
-from django.urls import reverse
 from django.utils import timezone
 from django.utils.formats import date_format
 from django.utils.translation import gettext as _
@@ -211,12 +210,7 @@ def event_edit(request, pk):
         event = get_object_or_404(Event, pk=event.pk)  # свежая строка: отпечаток, фото
     elif request.method == "POST" and form.is_valid():
         _save_faq(request, event, "event")  # FB-33 M2b-2b: свои вопросы FAQ (пары полей)
-        # FB-29 R5: своя структура страницы события — по сентинелу (W0)
-        from apps.core import object_structure
-
-        changed = object_structure.apply_post(event, "event", request.POST)
-        if changed:
-            event.save(update_fields=[*changed, "updated_at"])
+        # FB-33 M6c4 (§9.3): структуру страницы форма не пишет — её правят в «Seitenaufbau»
         _add_event_photos(event, request.FILES.getlist("photos"))
         if event.status == Event.STATUS_PUBLISHED and not was_published:
             # CM-3: первая публикация → авто-черновик поста в каналы.
@@ -237,25 +231,17 @@ def event_edit(request, pk):
             "event": event,
             "nav": "events",
             "category_presets": taxonomy.CATEGORIES,
-            "page_structure": object_structure_panel(request, event, post=conflict),
-            "page_structure_url": reverse("site-schema") + "?seite=event",
+            "page_row": _page_row(request, "event", event),
             **_faq_ctx(request, event, "event", conflict),
         },
     )
 
 
-def object_structure_panel(request, obj, kind="event", post=False):
-    """FB-29 R5/T1: данные секции «Seitenaufbau» формы события или тура. `post` — после
-    отказа формы (FB-33 стопка 14 E4): выбор из POST на копии объекта, без записи."""
-    import copy
-
+def _page_row(request, kind, obj) -> dict:
+    """FB-33 M6c4 (§9.3): строка «Seite im Shop» формы события или тура (вкладка снята)."""
     from apps.core import object_structure
 
-    if post:
-        obj = copy.copy(obj)
-        object_structure.apply_post(obj, kind, request.POST)  # только атрибуты копии
-    config = getattr(getattr(request, "tenant", None), "site_config", None) or {}
-    return object_structure.panel(config, kind, obj)
+    return object_structure.page_row(request, kind, obj)
 
 
 @login_required
@@ -664,10 +650,8 @@ def tour_edit(request, pk):
         if request.POST.get("it_present"):
             tour.itinerary = itinerary.from_post(request.POST)
             tour.save(update_fields=["itinerary"])
-        # FB-29 T1: своя структура страницы тура — по сентинелу (W0)
-        changed = object_structure.apply_post(tour, "tour", request.POST)
-        if changed:
-            tour.save(update_fields=[*changed, "updated_at"])
+        # FB-33 M6c4 (§9.3): структуру страницы тура форма не пишет — разделы, записанные
+        # в окне «Seitenaufbau», пока форма открыта, остаются как есть
         _add_tour_photos(tour, request.FILES.getlist("photos"))
         if request.POST.get("delete_image"):
             _delete_tour_photo(tour, request.POST["delete_image"])
@@ -688,9 +672,8 @@ def tour_edit(request, pk):
             "stops": stops + [{}] * 3,
             "visibility_choices": itinerary.visibility_choices(),
             "departures": tour.departures.order_by("starts_at"),
-            "page_structure": object_structure_panel(request, tour, "tour", post=conflict),
+            "page_row": _page_row(request, "tour", tour),
             **_faq_ctx(request, tour, "tour", conflict),
-            "page_structure_url": reverse("site-schema") + "?seite=event",
         },
     )
 

@@ -15,7 +15,7 @@ from django.urls import reverse
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
-from apps.core import card_forms, freshness, vat
+from apps.core import card_forms, freshness, object_structure, vat
 from apps.core.archetypes import FOOD_BUSINESS_TYPES as _FOOD_BUSINESS_TYPES
 from apps.core.i18n_input import apply_i18n_overlay, extra_locales, i18n_inputs_for
 from apps.core.richtext import clean_input
@@ -213,19 +213,6 @@ def product_create(request):
     )
 
 
-def _page_structure_ctx(request, product) -> dict:
-    """FB-29.4b: данные вкладки «Seitenaufbau» формы товара."""
-    from django.urls import reverse
-
-    from apps.core import object_structure
-
-    config = getattr(getattr(request, "tenant", None), "site_config", None) or {}
-    return {
-        "page_structure": object_structure.panel(config, "product", product),
-        "page_structure_url": reverse("site-schema") + "?seite=product",
-    }
-
-
 def _faq_ctx(request, product) -> dict:
     from apps.core import object_faq
 
@@ -259,12 +246,8 @@ def product_edit(request, pk):
             actor=getattr(request.user, "username", ""),
         )
         _handle_uploads(request, product)
-        # FB-29.4b: вкладка «Seitenaufbau» — отличия страницы этого товара (сентинел W0).
-        from apps.core import object_structure
-
-        changed = object_structure.apply_post(product, "product", request.POST)
-        if changed:
-            product.save(update_fields=[*changed, "updated_at"])
+        # FB-33 M6c4 (§9.3): вкладки «Seitenaufbau» нет — структуру страницы форма не пишет
+        # (правится только на экране «Seitenaufbau»; поля `ps_*` не читаются).
         # FB-33 M2b-2b: свои вопросы FAQ — по сентинелу, под блокировкой и со сверкой отпечатка
         faq_notes: list = []
         object_faq.save_from_form(
@@ -280,7 +263,8 @@ def product_edit(request, pk):
             "form": form,
             "is_create": False,
             "product": product,
-            **_page_structure_ctx(request, product),
+            # FB-33 M6c4: строка «Seite im Shop» вместо вкладки «Seitenaufbau»
+            "page_row": object_structure.page_row(request, "product", product),
             # FB-33 M2b-2b: свои вопросы FAQ товара (общий редактор форм объекта)
             **_faq_ctx(request, product),
             "variants": product.variants.all(),
@@ -918,17 +902,6 @@ def _is_uuid(value) -> bool:
     return True
 
 
-def _category_schema_url(category) -> str:
-    from urllib.parse import urlencode
-
-    from django.urls import reverse
-
-    from apps.core import site_schema
-
-    code = site_schema.category_code(category.slug)
-    return f"{reverse('site-schema')}?{urlencode({'seite': code})}" if code else ""
-
-
 @login_required
 def category_create(request):
     form = CategoryForm(
@@ -974,8 +947,8 @@ def category_edit(request, pk):
             "is_create": False,
             "category": category,
             "nav": "categories",
-            # FB-31.7 B1b-2: вид страницы категории — в «Seitenaufbau» (своя схема)
-            "schema_url": _category_schema_url(category),
+            # FB-33 M6c4: строка «Seite im Shop» — вид страницы категории в «Seitenaufbau»
+            "page_row": object_structure.page_row(request, "category", category),
             # STU-12j (F9): формы карточки товаров ЭТОЙ категории (плитки, как у товара)
             "category_card_forms": card_forms.forms_for(card_forms.PRODUCT),
             **_i18n_ctx(form, request),

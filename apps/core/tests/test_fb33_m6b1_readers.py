@@ -73,7 +73,6 @@ A = {
     "templates/storefront/tour_detail.html": "M6b1a, А-11",
     "templates/storefront/promotion_detail.html": "M6b1a, А-10",
     "templates/storefront/sections/_block_list.html": "M6b1b, А-36",
-    "templates/tenant/_object_structure.html": "M6c4 (снятие вкладки формы объекта)",
     "templates/tenant/site_home.html": "M6c1 (Студия)",
 }
 #: Б — сквозные обходчики формата блоков (§6.2 Б)

@@ -1,0 +1,38 @@
+{% load i18n %}{% comment %}FB-33 M6c4 (план fb33-m6 §9.3, артборд «M6Wo»): строка «Seite im Shop» формы объекта вместо снятой вкладки «Seitenaufbau». Форма структуру не пишет — только показывает состояние и ведёт на страницу объекта в «Seitenaufbau»; здесь же поле «Kartenform». У нового объекта строки нет (Y-21) — включающий шаблон не зовёт партиал без `row`.
+Параметры: row ({own, n, url, no_page, like_all} — `object_structure.page_row`; ссылка описана `<p>` состояния через aria-describedby — строка одна на странице; нет ссылки без права, нет кода страницы — подсказка), box_class (классы fieldset в сетке формы, напр. категория), card_field (поле card_style), card_items (плитки `_cardform_picker`; нет — обычное поле `_pf_field`); формы без Django-формы (услуга, номер, акция) — card_choices [(значение, подпись)] и card_value: обычный `<select name="card_style">`.{% endcomment %}
+<fieldset class="space-y-3 rounded-xl border border-gray-500 px-4 py-3{% if box_class %} {{ box_class }}{% endif %}" data-object-page-row>
+  <legend class="px-1 text-sm font-semibold text-gray-900">{% trans "Seite im Shop" %}</legend>
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <p class="text-sm text-gray-700" id="object-page-row-state" data-page-row-state="{% if row.own %}own{% else %}inherit{% endif %}">{% if row.own %}{% trans "Eigene Struktur" %}{% if row.n %} <span aria-hidden="true">·</span><span class="sr-only">, </span> <span>{% blocktrans count n=row.n %}{{ n }} Block nur für diese Seite{% plural %}{{ n }} Blöcke nur für diese Seite{% endblocktrans %}</span>{% endif %}{% else %}{{ row.like_all }}{% endif %}</p>
+    {% if row.url %}<a href="{{ row.url }}" aria-describedby="object-page-row-state" class="inline-flex min-h-[44px] items-center font-semibold text-indigo-700 hover:underline" data-ps-leave="{% trans 'Ungespeicherte Änderungen gehen verloren.' %}">{% if row.own %}{% trans "Im Seitenaufbau bearbeiten" %}{% else %}{% trans "Im Seitenaufbau ansehen" %}{% endif %} <span aria-hidden="true">→</span></a>{% elif row.no_page %}<p class="text-xs ui-muted">{% trans "Nach dem Speichern im Seitenaufbau bearbeiten." %}</p>{% endif %}
+  </div>
+  {% if card_field %}{% if card_items %}
+  <div>
+    {% include "tenant/_cardform_picker.html" with name="card_style" value=card_field.value|default:"" items=card_items title=card_field.label span="one" %}
+    {% if card_field.help_text %}<p class="text-xs ui-muted mt-1" id="{{ card_field.auto_id }}_helptext">{{ card_field.help_text }}</p>{% endif %}
+    {% if card_field.errors %}<div id="{{ card_field.auto_id }}_errors">{% for err in card_field.errors %}<p class="text-xs text-red-600 mt-1" data-field-error>{{ err }}</p>{% endfor %}</div>{% endif %}
+  </div>
+  {% else %}{% with field=card_field %}{% include "catalog/_pf_field.html" %}{% endwith %}{% endif %}{% endif %}
+  {% if card_choices %}
+  <label class="block"><span class="block text-sm font-medium mb-1">{% trans "Kartenform" %}</span>
+    <select name="card_style" class="ui-input">{% for value, label in card_choices %}<option value="{{ value }}"{% if value == card_value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+  {% endif %}
+</fieldset>
+{% comment %}FB-31 P6 A5: переход в «Seitenaufbau» из формы объекта — предупреждение, если в форме есть несохранённые правки (без JS — обычная ссылка).{% endcomment %}
+<script>
+(function () {
+  var box = document.currentScript && document.currentScript.previousElementSibling;
+  var links = box ? box.querySelectorAll("[data-ps-leave]") : [];
+  var form = links.length && links[0].closest("form");
+  if (!form) return;
+  var dirty = false;
+  form.addEventListener("input", function () { dirty = true; });
+  form.addEventListener("change", function () { dirty = true; });
+  Array.prototype.forEach.call(links, function (link) {
+    link.addEventListener("click", function (e) {
+      if (e.ctrlKey || e.metaKey || e.shiftKey) return;  // новая вкладка — правки не теряются
+      if (dirty && !window.confirm(link.getAttribute("data-ps-leave"))) e.preventDefault();
+    });
+  });
+})();
+</script>
