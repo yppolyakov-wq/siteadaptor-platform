@@ -25103,6 +25103,48 @@ def _hosts_to_structures(tenant, cfg: dict, key: str) -> dict:
     return out
 
 
+def _mark_legacy_groups(tenant, cfg: dict, key: str) -> None:
+    """FB-33 M6b4.1 (план M6 §7.6, §8.1 №1): живые группы акций, у которых после
+    `_hosts_to_structures` остались старые данные (запись вида `promo_groups[key]` без своего
+    хоста), но нет страницы с `v`, кит помечает «наследует» писателем
+    (`write_system(None, caller="seed")`) — как их пометил бы перенос. Иначе после каждого
+    пересева они читаются старым путём и дают остаток `legacy` шага [8]."""
+    import logging
+
+    from django_tenants.utils import tenant_context
+
+    from apps.core import object_structure as os_
+    from apps.core import structure_migration
+    from apps.core.aufbau_draft import DraftConflict
+
+    if not cfg.get("promo_groups"):
+        return
+    prev = tenant.site_config
+    tenant.site_config = cfg
+    try:
+        with tenant_context(tenant):
+            model = os_.model_of("promo_group")
+            pages = {p.key: p for p in model.objects.all()}
+            for group in sorted({k for k, _label in os_._live_groups()}):
+                page = pages.get(group)
+                if page is not None and page.structure != {}:
+                    continue
+                r = os_.Ref("promo_group", group)
+                if structure_migration.legacy_hash(cfg, r, page) == structure_migration.EMPTY_LH:
+                    continue
+                try:
+                    os_.write_system(r, None, caller="seed", src="seed", base=os_.fingerprint({}))
+                except (DraftConflict, ValueError) as exc:  # SchemaError — ValueError
+                    logging.getLogger(__name__).warning(
+                        "apply_kit %s: promo group not marked: %s (%s)",
+                        key,
+                        group,
+                        type(exc).__name__,
+                    )
+    finally:
+        tenant.site_config = prev
+
+
 def apply_kit(tenant, key: str) -> bool:
     """Наполнить тенант полноценным демо-сайтом по киту. False — неизвестный кит.
 
@@ -25826,6 +25868,7 @@ def apply_kit(tenant, key: str) -> bool:
             tenant.default_locale = valid[0]
             update_fields += ["enabled_locales", "default_locale"]
     cfg = _hosts_to_structures(tenant, cfg, key)
+    _mark_legacy_groups(tenant, cfg, key)  # M6b4.1: группы с видом без хоста — не `legacy`
     tenant.site_config = cfg
     tenant.primary_color = accent
     if kit_enabled_modules(kit):

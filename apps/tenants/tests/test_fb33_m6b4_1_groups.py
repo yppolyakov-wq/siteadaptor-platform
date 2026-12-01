@@ -19,7 +19,6 @@ from apps.tenants.tests.factories import TenantFactory
 pytestmark = pytest.mark.django_db
 
 KITS = [("aktionsmarkt", "grocery"), ("outlet", "retail")]
-RED = pytest.mark.xfail(strict=True, reason="M6b4.1: правка следующим коммитом")
 
 
 def _seed(key: str, btype: str):
@@ -31,7 +30,6 @@ def _seed(key: str, btype: str):
     return tenant
 
 
-@RED
 @pytest.mark.parametrize(("key", "btype"), KITS)
 def test_m6_seed_kit_groups_leave_no_residue(key, btype):
     tenant = _seed(key, btype)
@@ -40,7 +38,6 @@ def test_m6_seed_kit_groups_leave_no_residue(key, btype):
     assert not got, got
 
 
-@RED
 def test_m6_seed_kit_groups_with_entry_not_read_legacy():
     """aktionsmarkt: «Wochenangebote» и `sys:mystery` — запись вида без своего хоста."""
     tenant = _seed("aktionsmarkt", "grocery")

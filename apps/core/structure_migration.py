@@ -126,9 +126,10 @@ def _fresh_config(tenant) -> dict:
     return Tenant.objects.filter(pk=tenant.pk).values_list("site_config", flat=True).first() or {}
 
 
-def _legacy_data(config, r: os_.Ref, obj) -> dict:
+def _legacy_data(config, r: os_.Ref, obj, *, group: bool = True) -> dict:
     """Старые данные страницы (сырой конфиг): `page_override`, строки и переводы старого
-    хоста, свой код шаблона, запись группы в `promo_groups`. Пустые части не входят."""
+    хоста, свой код шаблона, запись группы в `promo_groups` (`group=False` — без неё). Пустые
+    части не входят."""
     cfg = config if isinstance(config, dict) else {}
     host = os_.legacy_host(r, obj)
     data: dict = {}
@@ -148,7 +149,7 @@ def _legacy_data(config, r: os_.Ref, obj) -> dict:
     style = getattr(obj, "page_style", "") if obj is not None else ""
     if style:
         data["style"] = style
-    if r.kind == "promo_group":
+    if group and r.kind == "promo_group":
         groups = cfg.get("promo_groups")
         entry = groups.get(r.key) if isinstance(groups, dict) else None
         if entry:
@@ -834,7 +835,10 @@ def residue_schema(tenant) -> Report:
                 continue
             lh = obj.structure.get("lh") if isinstance(obj.structure, dict) else None
             if not isinstance(lh, str):
-                report.residue.append((kind, _ident(r), "no_lh"))
+                # M6b4.1: вид группы в списке `promo_groups[key]` у страницы с `v` — не старое
+                # хранилище: он вне копии (§4.2), его пишет и новый код (§7.2a №1, кит)
+                if _legacy_data(config, r, obj, group=False):
+                    report.residue.append((kind, _ident(r), "no_lh"))
             elif lh != now:
                 report.residue.append((kind, _ident(r), "lh"))
     dead = os_.dead_hosts(config)
