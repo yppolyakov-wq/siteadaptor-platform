@@ -258,15 +258,15 @@ def test_m6_a2_notice_spoken_inside_window(site, monkeypatch):
     )
     # со скриптами: окно копирует A2 в `data-bwin-msgs`, копия под `inert` теряет role; правка
     # окна говорит «Übernommen.» и A2 одним текстом; «Fertig» повторяет A2 в области схемы
-    relay = _js_fn("relay")
+    relay = _js_fn("relayCopy")
     assert (
         "data-bwin-msgs" in relay
         and "data-schema-say" in relay
         and 'removeAttribute("role")' in relay
     )
-    assert "winSay = msgText(m)" in relay and 'if (quiet) return said.join(" ")' in relay
+    assert "winSay = msgText(m)" in relay and 'return said.join(" ")' in relay
     js = AUFBAU_JS.read_text()
-    assert "var relayed = relay(true);" in js and 'said = (said + " " + relayed).trim()' in js
+    assert "var relayed = relayCopy();" in js and 'said = (said + " " + relayed).trim()' in js
     assert "{ say: winSay }" in _js_fn("remember") and "aufbauSay(back.say)" in js
 
 

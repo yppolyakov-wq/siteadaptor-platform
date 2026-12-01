@@ -261,7 +261,7 @@ function aufbauSubmitCopy(form, submitter) {
         lastRefused = refused;
         refusedShown = false;
         if (!refused) clearErrors();
-        var relayed = relay(true);
+        var relayed = relayCopy();
         // FB-33 M3-7: правка записана — «Vorschau» окна перерисует кадр
         if (!refused) document.dispatchEvent(new CustomEvent("aufbau:saved"));
         if (refused) whole = true;
@@ -538,10 +538,10 @@ function aufbauSubmitCopy(form, submitter) {
   // Сообщения сервера (отказ, «Nichts zurückzunehmen») при открытом окне — копией внутри окна.
   // FB-33 M6c3 (§9.2, Y-1, Y-10): объявление A2 (`data-schema-say`) — тоже в окне; копия под
   // `inert` теряет `role` (одна живая область — окна), текст A2 помнится до «Fertig» (`winSay`)
-  // и повторяется в области схемы после перезагрузки. `quiet` — текст возвращается вызывающему
-  // (правка окна говорит его вместе с «Übernommen.» одним текстом), а не пишется здесь.
+  // и повторяется в области схемы после перезагрузки. `relayCopy` копирует и возвращает текст
+  // (правка окна говорит его вместе с «Übernommen.» одним текстом), `relay` ещё и говорит его.
   var winSay = "";
-  function relay(quiet) {
+  function relayCopy() {
     var box = win && win.querySelector("[data-bwin-msgs]");
     var src = document.querySelector("[data-schema-messages]");
     if (!box || !src) return "";
@@ -565,13 +565,16 @@ function aufbauSubmitCopy(form, submitter) {
       p.textContent = m.textContent.trim();
       box.appendChild(p);
     });
-    if (quiet) return said.join(" ");
-    var live = said.length && win.querySelector("[data-bwin-status]");
+    return said.join(" ");
+  }
+
+  function relay() {
+    var said = relayCopy();
+    var live = said && win.querySelector("[data-bwin-status]");
     if (live) {
       live.textContent = "";
-      setTimeout(function () { live.textContent = said.join(" "); }, 100);
+      setTimeout(function () { live.textContent = said; }, 100);
     }
-    return "";
   }
 
   // Новая панель (после подмены) — заголовок принимает фокус программно.
