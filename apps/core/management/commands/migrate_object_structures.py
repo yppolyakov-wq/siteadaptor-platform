@@ -224,7 +224,19 @@ class Command(BaseCommand):
         if mode == "undo":
             return sm.undo_schema(tenant)
         check = render_check(tenant) if verify != 0 else None
-        return sm.migrate_schema(tenant, dry_run=dry_run, render_check=check, verify_render=verify)
+        report = sm.migrate_schema(
+            tenant, dry_run=dry_run, render_check=check, verify_render=verify
+        )
+        if not dry_run:
+            # M6b3.1 R3: перенос не говорит «Готово», если `--residue` (шаг deploy.sh после
+            # переноса, план §8.2 — warn_step при остатке) скажет «НЕ ГОТОВО»; объекты, уже
+            # названные пропуском или сбоем, вторым остатком не повторяются
+            named = {(kind, ident) for items in report.skipped.values() for kind, ident in items}
+            named |= {(kind, ident) for kind, ident, _err in report.failed}
+            report.residue += [
+                row for row in sm.residue_schema(tenant).residue if row[:2] not in named
+            ]
+        return report
 
     def _summary(self, mode: str, dry_run: bool, totals: dict, problems: list) -> None:
         n = totals["schemas"]

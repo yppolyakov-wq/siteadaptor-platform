@@ -171,7 +171,6 @@ def test_undo_clears_skipped_memo_so_rerun_rechecks(site, sm):
 # R3 ───────────────────────────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason="M6b3.1 R3: перенос «Готово» при остатке no_lh")
 def test_migrate_exit_agrees_with_residue_on_no_lh(site, capsys):
     born = product()  # `{"v": 1}` без `lh`: старых данных не было
     set_config(site, page_blocks={f"product:{born.pk.hex}": [text_block("pb-b", "Alt")]})
