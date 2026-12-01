@@ -73,7 +73,7 @@ def test_brief_picks_reviewers_and_skills_by_the_files_of_the_slice():
 def test_brief_carries_the_reminders_that_were_broken_in_session_18a():
     text = _brief("M6b")
     for needle in (
-        "по каждому из",  # ревьюер проходит чеклист целиком, выборочный отчёт не принимать
+        "по каждому вопросу",  # ревьюер проходит свои разделы целиком, выборочный отчёт не принимать
         "ID среза — в тему каждого коммита",
         "сторож красный — стоп",
         "агент одной строкой",  # статус CI координатор сам не читает
@@ -82,7 +82,7 @@ def test_brief_carries_the_reminders_that_were_broken_in_session_18a():
     ):
         assert needle in text, needle
     # число вопросов чеклиста берётся из файла, а не вписано в текст
-    assert f"по каждому из {_mod().checklist_size()}" in text
+    assert f"всего вопросов {_mod().checklist_size()}" in text
 
 
 def test_unknown_slice_and_parallel_wave_are_reported():
@@ -109,3 +109,36 @@ def test_brief_carries_the_rules_that_cut_context_rereading():
         assert needle in text, needle
     # суждение младшей модели не отдаём — только то, что можно проверить
     assert "суждени" in text
+
+
+# --- T-25 (2026-11-30): долго живущий агент и ревью всего диффа всеми вопросами -----------------
+
+
+def test_brief_sets_the_step_cap_for_executors():
+    text = _brief("M6b")
+    assert "150 шагов" in text and "250 тыс." in text and "записк" in text
+    assert "scripts/agent_steps.py" in text  # сессия сама видит своего самого дорогого агента
+
+
+def test_brief_gives_each_reviewer_its_sections_of_the_checklist():
+    m = _mod()
+    # django-reviewer — весь список: находку на стыке областей ловит он
+    assert m.review_sections("django-reviewer") == "все разделы"
+    assert "К" in m.review_sections("database-reviewer") and "Л" in m.review_sections(
+        "database-reviewer"
+    )
+    assert "Е" in m.review_sections("a11y-architect") and "Ж" not in m.review_sections(
+        "a11y-architect"
+    )
+    assert "Ж" in m.review_sections("security-reviewer")
+    # каждый названный раздел существует в чеклисте
+    letters = set(m.checklist_letters())
+    for reviewer in (
+        "database-reviewer",
+        "security-reviewer",
+        "silent-failure-hunter",
+        "a11y-architect",
+    ):
+        assert set(m.review_sections(reviewer).replace(",", " ").split()) <= letters, reviewer
+    text = _brief("M6c")
+    assert "`a11y-architect` — разделы" in text and "`django-reviewer` — все разделы" in text
