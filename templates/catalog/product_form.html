@@ -113,6 +113,8 @@ main-колонка + правая колонка «Preis & Bestand»/«Kategori
         <p class="text-sm font-medium">{% trans "Marke & Zustand" %}</p>
         {% for field in form %}{% if field.name == 'brand' or field.name == 'condition' or field.name == 'condition_note' %}{% include "catalog/_pf_field.html" %}{% endif %}{% endfor %}
       </div>
+      {% comment %}FB-33 M6c4 (§9.3), M6c4.1 (решение 32): строка «Seite im Shop» внизу «Basics», как у услуги, номера и события (только у сохранённого товара, Y-21); структуру форма не пишет.{% endcomment %}
+      {% if page_row %}{% include "tenant/_object_page_row.html" with row=page_row %}{% endif %}
     </div>
 
     {# Panel: Labeling — пищевая маркировка (гейт по архетипу) + Herkunft/Zutaten #}
@@ -155,8 +157,8 @@ main-колонка + правая колонка «Preis & Bestand»/«Kategori
         <label class="flex items-center gap-2 text-sm font-medium">{% render_field field %} {{ field.label }}</label>
       {% endif %}{% endfor %}
       {% for field in form %}{% if field.name == 'badge' or field.name == 'variant_style' %}{% include "catalog/_pf_field.html" %}{% endif %}{% endfor %}
-      {% comment %}FB-33 M6c4 (§9.3): вкладка «Seitenaufbau» снята — строка «Seite im Shop» с полем «Kartenform» (только у сохранённого товара, Y-21); структуру форма не пишет.{% endcomment %}
-      {% for field in form %}{% if field.name == 'card_style' %}{% if page_row %}{% include "tenant/_object_page_row.html" with row=page_row card_field=field %}{% else %}{% include "catalog/_pf_field.html" %}{% endif %}{% endif %}{% endfor %}
+      {% comment %}FB-33 M6c4.1 (решение 32): «Kartenform» — обычным полем здесь; строка «Seite im Shop» — внизу «Basics».{% endcomment %}
+      {% for field in form %}{% if field.name == 'card_style' %}{% include "catalog/_pf_field.html" %}{% endif %}{% endfor %}
       {% if product %}
       {% comment %}FB-33 M2b-2b: свои вопросы FAQ товара — их показывает блок «FAQ» на его странице (M6c4: из снятой вкладки «Seitenaufbau» сюда).{% endcomment %}
       {% i18n_base_locale as base_loc %}<div data-product-faq>{% include "tenant/_object_faq_fields.html" with rows=faq_rows base=faq_base sentinel=True %}</div>
