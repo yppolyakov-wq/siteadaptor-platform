@@ -113,8 +113,11 @@ def _post_service(user):
 
     s = Service.objects.create(name="Schnitt")
     _window(s)
-    data = {"action": "update", "service": str(s.pk), "duration": "30", "price_eur": "10"}
-    _services_view(svc_req("post", {**data, **STALE_TAB, "ps_layout": "tabs"}))
+    data = {"action": "update", "service": str(s.pk), "duration": "45", "price_eur": "10"}
+    resp = _services_view(svc_req("post", {**data, **STALE_TAB, "ps_layout": "tabs"}))
+    assert resp.status_code == 302
+    s.refresh_from_db()
+    assert s.duration_minutes == 45, "форма услуги сохранилась (ревью M6c4 django M1)"
     return s
 
 
@@ -125,10 +128,16 @@ def _post_stay(user):
 
     unit = StayUnit.objects.create(name="FeWo", price_cents=9000)
     _window(unit)
-    data = {"action": "unit_settings", "unit": str(unit.pk), "price_eur": "90", "quantity": "1"}
-    stay_views.units(
+    data = {
+        "action": "unit_settings", "unit": str(unit.pk), "price_eur": "90", "quantity": "1",
+        "min_nights": "3",
+    }  # fmt: skip
+    resp = stay_views.units(
         stay_req("post", "/dashboard/stays/units/", {**data, **STALE_TAB, "ps_layout": "tabs"})
     )
+    assert resp.status_code == 302
+    unit.refresh_from_db()
+    assert unit.min_nights == 3, "форма номера сохранилась"
     return unit
 
 
@@ -138,7 +147,10 @@ def _post_event(user):
 
     ev = Event.objects.create(title="Konzert", starts_at=timezone.now())
     _window(ev)
-    _post("event", ev, _data("event", ev, **{**STALE_TAB, "ps_layout": "tabs"}))
+    data = _data("event", ev, **{**STALE_TAB, "ps_layout": "tabs", "title": "Konzert neu"})
+    assert _post("event", ev, data).status_code == 302
+    ev.refresh_from_db()
+    assert ev.title == "Konzert neu", "форма события сохранилась"
     return ev
 
 
@@ -148,7 +160,10 @@ def _post_tour(user):
 
     tour = Tour.objects.create(title="Rheinsteig", slug=f"rhein-{uuid.uuid4().hex[:6]}")
     _window(tour)
-    _post("tour", tour, _data("tour", tour, **{**STALE_TAB, "ps_layout": "tabs"}))
+    data = _data("tour", tour, **{**STALE_TAB, "ps_layout": "tabs", "title": "Rheinsteig neu"})
+    assert _post("tour", tour, data).status_code == 302
+    tour.refresh_from_db()
+    assert tour.title == "Rheinsteig neu", "форма тура сохранилась"
     return tour
 
 
@@ -159,10 +174,12 @@ def _post_promo(user):
     promo = PromotionFactory()
     _window(promo)
     data = {
-        "title_de": "A", "promo_type": "reservation", "max_per_customer": "1",
+        "title_de": "Neu A", "promo_type": "reservation", "max_per_customer": "1",
         "reservation_ttl_hours": "24", **STALE_TAB,
     }  # fmt: skip
-    promo_views.promotion_edit(_req(user, "post", data=data), pk=promo.pk)
+    assert promo_views.promotion_edit(_req(user, "post", data=data), pk=promo.pk).status_code == 302
+    promo.refresh_from_db()
+    assert promo.title.get("de") == "Neu A", "форма акции сохранилась"
     return promo
 
 
@@ -238,7 +255,7 @@ def test_m6_card_style_still_saved(user):
     for html in (_product_page(user, p), _category_page(user, cat)):
         row = _row(html)
         assert 'name="card_style"' in row, "Kartenform — в строке «Seite im Shop»"
-        assert html.count('name="card_style"') == 1 or 'type="radio"' in row
+        assert html.count('name="card_style"') == 1, "одно поле (у категории — плитки)"
 
 
 # ───────── 102: строка «Seite im Shop» ─────────
@@ -296,7 +313,8 @@ def test_m6_page_row_fieldset_and_link_targets(user, site):
     row = _row(_category_page(user, cat, tenant=site))
     assert "<legend" in row and "Wie alle Kategorieseiten" in row
     code = os_.code_of(os_.ref("category", cat), cat)
-    assert f"seite={code}".replace("@", "%40").replace(":", "%3A") in row or f"seite={code}" in row
+    link = re.search(r"<a [^>]*href=\"([^\"]+)\"[^>]*>", row)
+    assert link and f"seite={code}" in link.group(1).replace("%40", "@").replace("%3A", ":")
 
 
 def test_m6_page_row_absent_for_new_object(user):
@@ -342,3 +360,105 @@ def test_m6_page_row_on_service_stay_and_promo_forms(user):
         assert like[kind] in row and "Im Seitenaufbau ansehen" in row, kind
         if kind != "stay":
             assert 'name="card_style"' in row and html.count('name="card_style"') == 1, kind
+
+
+# ───────── ревью M6c4 (сессия 18c) ─────────
+
+
+def _staff(user):
+    """Сотрудник команды (права решает подменённый `view_perms.allowed`, `rights`)."""
+    from apps.core.models import Membership
+
+    Membership.objects.create(user=user, role=Membership.ROLE_STAFF)
+    return user
+
+
+@pytest.mark.xfail(strict=True, reason="M6c4 ревью sec M1: ссылка строки без проверки прав")
+def test_m6_page_row_link_needs_site_and_kind_rights(user, site, monkeypatch):
+    """sec M1: ссылка на «Seitenaufbau» — только с правом экрана (W/WE) и правом вида
+    (`may_view`, тот же гейт, что у GET экрана); без права — строка с состоянием, без ссылки."""
+    from apps.core.tests.test_fb33_m6a2_support import WEBSITE, rights
+
+    p = ProductFactory(name={"de": "Tee", "en": ""}, base_price="2.00")
+    staff = _staff(user)
+    list_route = os_.KINDS["product"].list_route
+    cases = [((WEBSITE, list_route), True), ((list_route,), False), ((WEBSITE,), False)]
+    for granted, linked in cases:
+        rights(monkeypatch, *granted)
+        row = os_.page_row(_req(staff, tenant=site), "product", p)
+        assert bool(row["url"]) is linked, granted
+        assert row["like_all"], "состояние показывается и без ссылки"
+
+
+@pytest.mark.xfail(strict=True, reason="M6c4 ревью a11y: ссылка не описана состоянием")
+def test_m6_page_row_link_described_by_state(user, site):
+    """a11y: имя ссылки одинаково во всех формах — её описывает `<p>` состояния (id на
+    странице один, цель существует); между «Eigene Struktur» и числом блоков — пауза «, »."""
+    own = ProductFactory(name={"de": "Brot", "en": ""}, base_price="3.00")
+    _own(site, "product", own, text_block("o1", "Sauerteig"))
+    for html in (_product_page(user, own, tenant=site), _category_page(user, CategoryFactory())):
+        row = _row(html)
+        link = re.search(r"<a [^>]*>", row).group(0)
+        ref = re.search(r'aria-describedby="([^"]+)"', link)
+        assert ref, "ссылка описана состоянием"
+        assert html.count(f'id="{ref.group(1)}"') == 1
+        assert re.search(rf'<p [^>]*id="{ref.group(1)}"[^>]*data-page-row-state', row)
+    row = _row(_product_page(user, own, tenant=site))
+    assert re.search(r'<span aria-hidden="true">·</span>\s*<span class="sr-only">, </span>', row)
+
+
+def test_m6_product_faq_saved_whatever_page_structure(user, site):
+    """a11y (FAQ переехал в «Marketing»): форма товара пишет свои вопросы при любой структуре
+    страницы — наследует или своя (сентинел `faq_present` в `data-product-faq`)."""
+    from apps.core import object_faq
+
+    plain = ProductFactory(name={"de": "Tee", "en": ""}, base_price="2.00")
+    own = ProductFactory(name={"de": "Brot", "en": ""}, base_price="3.00")
+    _own(site, "product", own, text_block("o1", "Sauerteig"))
+    for p in (plain, own):
+        html = _product_page(user, p, tenant=site)
+        box = re.search(r"<div data-product-faq>.*?name=\"faq_present\"", html, re.S)
+        assert box, "редактор вопросов в форме"
+        data = {**PRODUCT_POST, "faq_present": "1", "faq_q_0": "Bio?", "faq_a_0": "Ja."}
+        resp = views.product_edit(_req(user, "post", data=data, tenant=site), pk=p.pk)
+        assert resp.status_code == 302
+        p.refresh_from_db()
+        assert [x["q"] for x in object_faq.items(p, "product")] == ["Bio?"]
+
+
+def test_m6_foreign_card_style_not_saved(user):
+    """Чужой `card_style` (тег, неизвестный ключ) у товара, услуги и акции не сохраняется."""
+    from apps.booking.models import Service
+    from apps.booking.tests.test_video_service import _req as svc_req
+    from apps.booking.tests.test_video_service import _services_view
+    from apps.promotions import views as promo_views
+    from apps.promotions.tests.factories import PromotionFactory
+
+    for bad in ("<script>alert(1)</script>", "nope"):
+        p = ProductFactory(name={"de": "Tee", "en": ""}, base_price="2.00")
+        views.product_edit(_req(user, "post", data={**PRODUCT_POST, "card_style": bad}), pk=p.pk)
+        p.refresh_from_db()
+        assert p.card_style == "", bad
+        s = Service.objects.create(name="Schnitt")
+        data = {"action": "update", "service": str(s.pk), "duration": "30", "price_eur": "10"}
+        _services_view(svc_req("post", {**data, "card_style": bad}))
+        s.refresh_from_db()
+        assert s.card_style == "", bad
+        promo = PromotionFactory()
+        data = {
+            "title_de": "A", "promo_type": "reservation", "max_per_customer": "1",
+            "reservation_ttl_hours": "24", "card_style": bad,
+        }  # fmt: skip
+        promo_views.promotion_edit(_req(user, "post", data=data), pk=promo.pk)
+        promo.refresh_from_db()
+        assert promo.card_style == "", bad
+
+
+@pytest.mark.xfail(strict=True, reason="M6c4 ревью LOW: строка без ссылки ничего не объясняет")
+def test_m6_category_long_slug_row_explains(user, site):
+    """Категория со слишком длинным для «Seitenaufbau» слагом: ссылки нет — есть подсказка."""
+    cat = CategoryFactory(slug="k" * 80)
+    assert os_.code_of(os_.ref("category", cat), cat) == ""
+    row = _row(_category_page(user, cat, tenant=site))
+    assert "<a " not in row
+    assert "Nach dem Speichern im Seitenaufbau bearbeiten." in row

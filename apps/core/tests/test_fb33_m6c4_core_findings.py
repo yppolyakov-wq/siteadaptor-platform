@@ -105,3 +105,44 @@ def test_m6c4_legacy_candidate_takes_object_order_over_shared_anchors(site):
     assert os_.candidate(site.site_config, rp, plain, legacy=True)["rows"] == (
         os_.canonical_rows("event_detail", shared)
     )
+
+
+# 3 ─────── ревью M6c4 (A2a, §7.3 / Y-8): потери видят порядок и показанный раздел ───────
+
+
+def _texts(site, r, obj, copy) -> list:
+    return [x["text"] for x in os_.losses(site.site_config, r, obj, copy)]
+
+
+@pytest.mark.xfail(strict=True, reason="M6c4 ревью A2a: losses() не видит свой порядок разделов")
+def test_m6c4_losses_list_own_section_order(site):
+    """Копия, где изменён только порядок разделов, — не «Dabei geht nichts verloren.»."""
+    ev = event()
+    r = os_.ref("event", ev)
+    copy = os_.candidate(site.site_config, r, ev)
+    assert _texts(site, r, ev, copy) == ["Dabei geht nichts verloren."]
+    order = copy["sections"]["order"]
+    assert len(order) >= 2
+    copy["sections"]["order"] = [order[1], order[0], *order[2:]]
+    texts = _texts(site, r, ev, copy)
+    assert len(texts) == 1 and "Eigene Reihenfolge der Abschnitte" in texts[0], texts
+
+
+@pytest.mark.xfail(strict=True, reason="M6c4 ревью A2a: losses() не видит показанный раздел")
+def test_m6c4_losses_list_section_shown_here_hidden_in_shared(site):
+    """Раздел, скрытый в общей структуре и показанный на этой странице, — «„…“ eingeblendet»."""
+    from apps.core import detail_sections
+    from apps.tenants import siteconfig
+
+    ev = event()
+    r = os_.ref("event", ev)
+    module = os_.section_module("event")
+    copy = os_.candidate(site.site_config, r, ev)
+    key = copy["sections"]["seen"][0]
+    set_config(site, **{siteconfig.detail_section_config_key(module): {"hidden": [key]}})
+    shared = os_.candidate(site.site_config, r, ev)
+    assert key in shared["sections"]["hidden"], "раздел скрыт в общей"
+    assert key not in copy["sections"]["hidden"]
+    name = detail_sections.section_labels(module).get(key, key)
+    texts = _texts(site, r, ev, copy)
+    assert len(texts) == 1 and f"„{name}“ eingeblendet" in texts[0], texts
