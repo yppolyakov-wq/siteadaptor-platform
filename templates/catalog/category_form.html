@@ -52,20 +52,19 @@ main-колонка (языки/название/описание/фото) + п
       размерная таблица жили в узком рейле (~1500 px), а основная колонка была короткой —
       теперь они здесь, пикеры рядом; в рейле осталась структура и флажки.{% endcomment %}
       <div class="grid gap-4 md:grid-cols-2 pt-2 border-t border-gray-100" data-category-display>
-        {% comment %}FB-31.7 B1b-2: вид страницы категории правится в «Seitenaufbau» (своя схема категории); на создании — после сохранения.{% endcomment %}
-        <div data-category-page-link>
-          <p class="text-sm font-medium" id="cat-page-tpl">{% trans "Seitenvorlage" %}</p>
-          {% if schema_url %}<a href="{{ schema_url }}" aria-describedby="cat-page-tpl" class="mt-1 inline-flex min-h-[44px] items-center font-semibold text-indigo-700 hover:underline">{% trans "Im Seitenaufbau bearbeiten" %} <span aria-hidden="true">→</span></a>
-          {% else %}<p class="text-xs ui-muted mt-1">{% trans "Nach dem Speichern im Seitenaufbau bearbeiten." %}</p>{% endif %}
-        </div>
+        {% comment %}FB-33 M6c4 (§9.3): строка «Seite im Shop» — вид страницы категории правится в «Seitenaufbau» (своя структура категории), здесь же «Kartenform». На создании строки нет (Y-21) — после сохранения.{% endcomment %}
+        {% for field in form %}{% if field.name == 'card_style' %}
+        {% if page_row %}{% include "tenant/_object_page_row.html" with row=page_row card_field=field card_items=category_card_forms %}
+        {% else %}
+        <p class="text-xs ui-muted" data-category-page-link>{% trans "Nach dem Speichern im Seitenaufbau bearbeiten." %}</p>
         {% comment %}STU-12j (F9): форма карточек ТОВАРОВ этой категории — слой между
            товаром и сайтом. Пустое = как на сайте; своё у товара побеждает.{% endcomment %}
-        {% for field in form %}{% if field.name == 'card_style' %}
           <div>
             {% include "tenant/_cardform_picker.html" with name="card_style" value=field.value|default:"" items=category_card_forms title=field.label span="one" %}
             <p class="text-xs ui-muted mt-1" id="{{ field.auto_id }}_helptext">{{ field.help_text }}</p>
             {% if field.errors %}<div id="{{ field.auto_id }}_errors">{% for err in field.errors %}<p class="text-xs text-red-600 mt-1" data-field-error>{{ err }}</p>{% endfor %}</div>{% endif %}
           </div>
+        {% endif %}
         {% endif %}{% endfor %}
       </div>
       {# E9.10: общий партиал поля — с переводами размерной таблицы по языкам. #}

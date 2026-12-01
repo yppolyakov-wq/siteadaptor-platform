@@ -45,7 +45,6 @@ PRODUCT_POST = {
 CATEGORY_POST = {"name_de": "Brot", "name_en": "", "sort_order": "0", "is_active": "on"}
 
 B2 = pytest.mark.xfail(strict=True, reason="M6c4/B2: форма вида ещё пишет вкладку")
-B1 = pytest.mark.xfail(strict=True, reason="M6c4/B1: строки «Seite im Shop» ещё нет")
 
 
 @pytest.fixture(autouse=True)
@@ -170,7 +169,7 @@ def _post_promo(user):
 
 
 FORMS = [
-    pytest.param(_post_product, id="product", marks=B1),
+    pytest.param(_post_product, id="product"),
     pytest.param(_post_category, id="category"),
     pytest.param(_post_service, id="service", marks=B2),
     pytest.param(_post_stay, id="stay", marks=B2),
@@ -220,7 +219,6 @@ def test_m6_tab_partial_has_no_callers():
     assert tpl == [] and py == []
 
 
-@B1
 def test_m6_catalog_forms_have_no_tab():
     """101 (часть M6c4): каталог — без вкладки, без сентинела и без разбора её полей."""
     form = (ROOT / "templates/catalog/product_form.html").read_text(encoding="utf-8")
@@ -229,7 +227,6 @@ def test_m6_catalog_forms_have_no_tab():
     assert "apply_post" not in src and "object_structure.panel(" not in src
 
 
-@B1
 def test_m6_card_style_still_saved(user):
     """101: «Kartenform» живёт в строке «Seite im Shop» и сохраняется формой."""
     p = ProductFactory(name={"de": "Tee", "en": ""}, base_price="2.00")
@@ -280,7 +277,6 @@ def _own(site, kind, obj, *rows):
     obj.structure = full
 
 
-@B1
 def test_m6_page_row_fieldset_and_link_targets(user, site):
     """102: fieldset/legend, оба состояния, ссылка на страницу объекта в «Seitenaufbau»
     (≥ 44 px, под `data-ps-leave`); у категории — та же строка."""

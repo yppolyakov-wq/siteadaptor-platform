@@ -13,6 +13,7 @@ from django.db.models import Count
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy
 from django.views.decorators.http import require_POST
 
 from apps.core import card_forms, freshness, vat
@@ -213,16 +214,38 @@ def product_create(request):
     )
 
 
-def _page_structure_ctx(request, product) -> dict:
-    """FB-29.4b: данные вкладки «Seitenaufbau» формы товара."""
+#: FB-33 M6c4 (§9.1 «M6Wo»): подпись строки «Seite im Shop» у страницы, наследующей общую
+LIKE_ALL = {
+    "product": gettext_lazy("Wie alle Produktseiten"),
+    "category": gettext_lazy("Wie alle Kategorieseiten"),
+}
+
+
+def _page_row(request, kind: str, obj) -> dict:
+    """FB-33 M6c4 (§9.3): строка «Seite im Shop» формы объекта — состояние страницы и ссылка
+    на неё в «Seitenaufbau». Форма структуру не пишет; у нового объекта строки нет (Y-21)."""
+    from urllib.parse import urlencode
+
     from django.urls import reverse
 
     from apps.core import object_structure
 
+    if obj is None or getattr(obj, "pk", None) is None:
+        return {}
     config = getattr(getattr(request, "tenant", None), "site_config", None) or {}
+    shop = object_structure.shop_state(obj, kind)
+    own_page = object_structure.page(config, kind, obj)
+    r = object_structure.ref(kind, obj)
+    own = shop["state"] == object_structure.STATE_OWN or (
+        shop["state"] == object_structure.STATE_LEGACY
+        and object_structure.has_legacy_data(config, r, obj)
+    )
+    code = shop["code"]
     return {
-        "page_structure": object_structure.panel(config, "product", product),
-        "page_structure_url": reverse("site-schema") + "?seite=product",
+        "own": own,
+        "n": len(own_page.own_ids) if own else 0,
+        "url": f"{reverse('site-schema')}?{urlencode({'seite': code})}" if code else "",
+        "like_all": LIKE_ALL[kind],
     }
 
 
@@ -259,12 +282,8 @@ def product_edit(request, pk):
             actor=getattr(request.user, "username", ""),
         )
         _handle_uploads(request, product)
-        # FB-29.4b: вкладка «Seitenaufbau» — отличия страницы этого товара (сентинел W0).
-        from apps.core import object_structure
-
-        changed = object_structure.apply_post(product, "product", request.POST)
-        if changed:
-            product.save(update_fields=[*changed, "updated_at"])
+        # FB-33 M6c4 (§9.3): вкладки «Seitenaufbau» нет — структуру страницы форма не пишет
+        # (правится только на экране «Seitenaufbau»; поля `ps_*` не читаются).
         # FB-33 M2b-2b: свои вопросы FAQ — по сентинелу, под блокировкой и со сверкой отпечатка
         faq_notes: list = []
         object_faq.save_from_form(
@@ -280,7 +299,8 @@ def product_edit(request, pk):
             "form": form,
             "is_create": False,
             "product": product,
-            **_page_structure_ctx(request, product),
+            # FB-33 M6c4: строка «Seite im Shop» вместо вкладки «Seitenaufbau»
+            "page_row": _page_row(request, "product", product),
             # FB-33 M2b-2b: свои вопросы FAQ товара (общий редактор форм объекта)
             **_faq_ctx(request, product),
             "variants": product.variants.all(),
@@ -918,17 +938,6 @@ def _is_uuid(value) -> bool:
     return True
 
 
-def _category_schema_url(category) -> str:
-    from urllib.parse import urlencode
-
-    from django.urls import reverse
-
-    from apps.core import site_schema
-
-    code = site_schema.category_code(category.slug)
-    return f"{reverse('site-schema')}?{urlencode({'seite': code})}" if code else ""
-
-
 @login_required
 def category_create(request):
     form = CategoryForm(
@@ -974,8 +983,8 @@ def category_edit(request, pk):
             "is_create": False,
             "category": category,
             "nav": "categories",
-            # FB-31.7 B1b-2: вид страницы категории — в «Seitenaufbau» (своя схема)
-            "schema_url": _category_schema_url(category),
+            # FB-33 M6c4: строка «Seite im Shop» — вид страницы категории в «Seitenaufbau»
+            "page_row": _page_row(request, "category", category),
             # STU-12j (F9): формы карточки товаров ЭТОЙ категории (плитки, как у товара)
             "category_card_forms": card_forms.forms_for(card_forms.PRODUCT),
             **_i18n_ctx(form, request),
