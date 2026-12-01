@@ -82,23 +82,13 @@ def test_tour_screen_links_back_to_the_tour_form():
 
 
 def test_tour_has_sections_and_the_event_page_layout():
-    # FB-31 P5 R9 (решение владельца): тур берёт раскладку «Veranstaltungsseite», своя — «nur hier»
-    tour = _tour()
-    panel = ost.panel({"event_detail": {"layout": "breit"}}, "tour", tour)
-    assert panel["rows"] and panel["layouts"][0]["value"] == ""
-    assert str(panel["layouts"][0]["hint"]) == "Volle Breite", "«wie alle» — раскладка событий"
-    post = {"page_override_present": "1", "ps_layout": "tabs", "ps_faq": "hide"}
-    assert ost.apply_post(tour, "tour", post) == ["page_override"]
-    assert tour.page_override == {"layout": "tabs"}, "R8: разделы — в схеме, не во вкладке"
+    # FB-31 P5 R9 (решение владельца): тур берёт раскладку «Veranstaltungsseite».
+    # FB-33 M6c4: вкладка формы (`panel`, `apply_post`) снята — форма тура структуру не пишет
+    # (замки 100 [tour] и `test_m6_tour_form_does_not_overwrite_sections_written_in_window`)
+    from apps.core import detail_sections
 
-
-def test_form_without_the_sentinel_leaves_the_field_alone():
-    tour = _tour(page_override={"hidden": ["faq"]})
-    assert ost.apply_post(tour, "tour", {"ps_faq": "show"}) == []
-    assert ost.apply_post(tour, "tour", {"page_override_present": "1", "ps_reset": "1"}) == [
-        "page_override"
-    ]
-    assert tour.page_override == {}
+    assert siteconfig.detail_layout({"event_detail": {"layout": "breit"}}, "tour") == "breit"
+    assert "tour" in ost.LAYOUT_KINDS and detail_sections.sections_for(ost.MODULES["tour"])
 
 
 def test_untouched_tour_keeps_the_shared_order():
@@ -194,11 +184,12 @@ def test_templates_and_views_are_wired():
     shared = src.index('{% page_blocks "event_detail" part=detail_tail_part|default:"after" %}')
     after = src.index('{% object_blocks "tour" tour %}')
     assert before < shared < after
+    # FB-33 M6c4: вместо вкладки — строка «Seite im Shop» (форма структуру не пишет)
     form = pathlib.Path("templates/events/tour_form.html").read_text()
-    assert "tenant/_object_structure.html" in form
-    assert form.index("_object_structure.html") < form.index('value="delete"')
+    assert "tenant/_object_page_row.html" in form
+    assert form.index("_object_page_row.html") < form.index('value="delete"')
     views = pathlib.Path("apps/events/views.py").read_text()
-    assert 'object_structure.apply_post(tour, "tour"' in views
+    assert '_page_row(request, "tour", tour)' in views and "apply_post" not in views
 
 
 def _cabinet_post(tour, data):
@@ -216,17 +207,18 @@ def _cabinet_post(tour, data):
     return views.tour_edit.__wrapped__(request, pk=tour.pk)
 
 
-def test_tour_form_saves_the_structure_with_the_other_fields():
+def test_tour_form_saves_the_fields_and_never_the_structure():
+    """FB-33 M6c4 (§9.3): поля тура сохраняются, структуру страницы форма не пишет — ни без
+    сентинела (W0), ни с устаревшими полями снятой вкладки."""
     tour = _tour(page_override={"hidden": ["venue"]})
     base = {"title": "Rheinsteig neu", "slug": tour.slug}
     assert _cabinet_post(tour, base).status_code == 302
     tour.refresh_from_db()
     assert tour.title == "Rheinsteig neu" and tour.page_override == {"hidden": ["venue"]}, "W0"
-    # FB-31 P5 R8 (осознанно): разделы и место своих блоков — в схеме; вкладка их не трогает
     post = {**base, "page_override_present": "1", "ps_faq": "hide", "ps_layout": "tabs"}
     assert _cabinet_post(tour, post).status_code == 302
     tour.refresh_from_db()
-    assert tour.page_override == {"hidden": ["venue"], "layout": "tabs"}
+    assert tour.page_override == {"hidden": ["venue"]}
     assert tour.title == "Rheinsteig neu"
 
 

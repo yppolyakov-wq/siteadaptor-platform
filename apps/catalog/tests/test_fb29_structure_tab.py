@@ -1,8 +1,7 @@
-"""FB-29.4b S2: вкладка «Seitenaufbau» в форме товара и на странице услуги — показ
-разделов, шаблон страницы, сброс. Сохранение из другого места поле не трогает (W0)."""
+"""FB-29.4b S2 (FB-33 M6c4: вкладка снята): сохранение формы товара не трогает отличия страницы
+(W0), формы несут строку «Seite im Shop» вместо вкладки «Seitenaufbau»."""
 
 import pathlib
-from types import SimpleNamespace
 
 import pytest
 from django.contrib.auth import get_user_model
@@ -45,33 +44,18 @@ def test_save_without_the_tab_keeps_the_override(user):
     assert p.page_override == {"hidden": ["reviews"]}
 
 
-def test_post_garbage_is_dropped():
-    post = {"page_override_present": "1", "ps_reviews": "DROP", "ps_nope": "hide", "ps_layout": "x"}
-    assert ost.from_post(post, "catalog") == {}
-    assert ost.from_post({"ps_reviews": "hide"}, "catalog") is None
-
-
-def test_panel_describes_every_section_for_the_tab():
-    cfg = {"product_detail": {"hidden": ["related"]}}
-    obj = SimpleNamespace(page_override={"shown": ["related"], "hidden": ["reviews"]})
-    panel = ost.panel(cfg, "product", obj)
-    rows = {r["key"]: r for r in panel["rows"]}
-    assert rows["related"]["state"] == "show" and rows["related"]["shared_visible"] is False
-    assert rows["reviews"]["state"] == "hide" and rows["reviews"]["shared_visible"] is True
-    assert rows["description"]["state"] == "standard"
-    assert panel["deviations"] == 2
-    assert [o["value"] for o in panel["layouts"]][0] == ""  # «wie alle»
-
-
-def test_templates_carry_the_tab_and_the_sentinel():
-    part = pathlib.Path("templates/tenant/_object_structure.html").read_text()
-    assert 'name="page_override_present"' in part and 'name="ps_reset"' in part
-    # FB-31 P5 R8 (осознанно): разделы — сводкой со ссылкой в схему, выбор шаблона — радио
-    assert 'name="ps_layout"' in part and "data-ps-summary" in part and "ps.blocks_url" in part
-    assert 'aria-describedby="ps-reset-help"' in part
-    # FB-33 M6c4: формы товара и услуги вкладку больше не несут — строка «Seite im Shop»
-    # (замки `catalog/tests/test_fb33_m6c4_form_row.py` 100–102)
-    for path in ("templates/catalog/product_form.html", "templates/booking/service_page.html"):
+def test_forms_carry_the_page_row_instead_of_the_tab():
+    """FB-33 M6c4: вкладка «Seitenaufbau» (партиал, сентинел, разбор `ps_*`, `panel`) снята —
+    формы объектов несут строку «Seite im Shop». Что поля вкладки не пишутся и у партиала нет
+    вызовов — замки `catalog/tests/test_fb33_m6c4_form_row.py` 100–101."""
+    assert not pathlib.Path("templates/tenant/_object_structure.html").exists()
+    assert not hasattr(ost, "apply_post") and not hasattr(ost, "panel")
+    for path in (
+        "templates/catalog/product_form.html",
+        "templates/booking/service_page.html",
+        "templates/events/event_form.html",
+        "templates/events/tour_form.html",
+    ):
         form = pathlib.Path(path).read_text()
         assert "tenant/_object_structure.html" not in form
         assert "tenant/_object_page_row.html" in form

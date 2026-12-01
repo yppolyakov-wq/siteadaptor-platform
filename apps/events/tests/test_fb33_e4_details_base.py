@@ -315,12 +315,13 @@ def test_invalid_form_keeps_posted_base(kind):
 
 @pytest.mark.parametrize("kind", KINDS)
 def test_conflict_keeps_typed_route_and_layout(kind):
-    """HIGH-2: при отказе маршрут тура и шаблон страницы — как набраны, база не меняется."""
+    """HIGH-2: при отказе маршрут тура — как набран, база не меняется. FB-33 M6c4: шаблона
+    страницы в форме больше нет (вкладка снята) — строка «Seite im Shop» на месте."""
     obj, data = _conflict(kind)
     data.update(page_override_present="1", ps_layout="tabs")
     before = _model(kind).objects.get(pk=obj.pk)
     page = _post(kind, obj, data).content.decode()
-    assert re.search(r'name="ps_layout" value="tabs" checked', page)
+    assert 'name="ps_layout"' not in page and "data-object-page-row" in page
     fresh = _model(kind).objects.get(pk=obj.pk)
     assert fresh.page_override == before.page_override
     if kind == "tour":

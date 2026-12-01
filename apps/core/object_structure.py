@@ -278,16 +278,6 @@ def _state(config, obj) -> dict:
     return _raw(obj)
 
 
-def _fresh(obj) -> dict:
-    """Сохранённые отличия объекта прямо из базы (новый объект — как в памяти)."""
-    pk = getattr(obj, "pk", None)
-    model = type(obj)
-    if pk is None or not hasattr(model, "objects") or _marked(obj):
-        return _raw(obj)
-    value = model.objects.filter(pk=pk).values_list("page_override", flat=True).first()
-    return value if isinstance(value, dict) else _raw(obj)
-
-
 def schema_value(obj, module: str, state: dict) -> dict:
     """R8: отличия объекта после правки схемы — разделы (hidden/shown/order) из схемы,
     остальное (шаблон страницы, прежняя галочка) — как было. Единственный писатель —
@@ -385,113 +375,6 @@ def deviations(obj, module: str) -> int:
         + (1 if "layout" in own else 0)
         + (1 if own.get("order") else 0)  # R8: свой порядок разделов
     )
-
-
-# ───────── кабинет: вкладка «Seitenaufbau» объекта ─────────
-
-_STATES = {"hide": "hidden", "show": "shown"}
-
-
-def from_post(post, module: str) -> dict | None:
-    """Значение вкладки из формы. Нет сентинела `page_override_present` — None: форму
-    прислало другое место кабинета, поле не трогаем (W0). Кнопка «Zurück zum Standard»
-    (`ps_reset`) — пустое значение. R8 (решение владельца): разделы и место своих блоков
-    правятся в схеме «Seitenaufbau» — вкладка присылает только шаблон страницы (поля
-    разделов устаревшей формы не читаются)."""
-    if not post.get("page_override_present"):
-        return None
-    if post.get("ps_reset"):
-        return {}
-    raw = {"layout": post.get("ps_layout") or ""}
-    if not module:  # акция: разделов нет — место своих блоков остаётся галочкой вкладки
-        raw["blocks_first"] = post.get("ps_blocks_first") or ""
-    return clean(raw, module)
-
-
-def apply_post(obj, kind: str, post) -> list[str]:
-    """Записать вкладку в объект (без сохранения); вернуть изменённые поля. Сброс
-    возвращает и форму карточки к общей. R8: разделы, свой порядок и прежняя галочка
-    «свои блоки впереди» — как были (их пишет схема «Seitenaufbau»), меняется шаблон."""
-    module = MODULES[kind]
-    value = from_post(post, module)
-    if value is None:
-        return []
-    if value or not post.get("ps_reset"):
-        own_keys = ("layout", "blocks_first") if not module else ("layout",)
-        # P6 A5 (ревью базы R8e): разделы и порядок — по свежему чтению, а не по объекту
-        # начала запроса: схема «Seitenaufbau» могла сохранить их, пока открыта форма
-        current = _fresh(obj)
-        keep = {k: v for k, v in current.items() if k not in own_keys}
-        if kind not in LAYOUT_KINDS:
-            value.pop("layout", None)  # у акции шаблона страницы нет — присланное не храним
-        value = clean({**keep, **value}, module)
-        # (ревью R8: свой порядок — как хранится, без усечения)
-        raw_order = current.get("order")
-        if module in ORDERABLE_MODULES and isinstance(raw_order, list) and raw_order:
-            value["order"] = raw_order
-    changed = []
-    if value != _raw(obj):
-        obj.page_override = value
-        changed.append("page_override")
-    # Свои блоки объекта сброс НЕ трогает: это содержимое сайта (право `website.edit`),
-    # их убирают на экране «Seitenaufbau».
-    if post.get("ps_reset") and getattr(obj, "card_style", ""):
-        obj.card_style = ""
-        changed.append("card_style")
-    return changed
-
-
-def panel(config, kind: str, obj) -> dict:
-    """Данные вкладки: разделы с общим состоянием и выбором объекта, шаблоны страницы."""
-    from django.utils.translation import gettext_lazy as _
-
-    from apps.core import page_settings
-    from apps.tenants import siteconfig
-
-    module = MODULES[kind]
-    own = clean(_raw(obj), module)
-    shared_hidden = siteconfig.detail_section_hidden(config, module)
-    rows = []
-    for section in detail_sections.sections_for(module):
-        state = (
-            "hide"
-            if section.key in own.get("hidden", [])
-            else "show"
-            if section.key in own.get("shown", [])
-            else "standard"
-        )
-        rows.append(
-            {
-                "key": section.key,
-                "label": section.label,
-                "shared_visible": section.key not in shared_hidden,
-                "state": state,
-            }
-        )
-    shared_layout = siteconfig.detail_layout(config, kind)
-    labels = dict(page_settings.DETAIL_LAYOUT_OPTIONS)
-    current = own.get("layout", "")
-    layouts = []
-    if kind in LAYOUT_KINDS:
-        layouts = [{"value": "", "label": _("Wie alle"), "hint": labels.get(shared_layout, "")}]
-        for value, label in page_settings.DETAIL_LAYOUT_OPTIONS:
-            layouts.append({"value": value or LAYOUT_STANDARD, "label": label, "hint": ""})
-    for option in layouts:
-        option["checked"] = option["value"] == current
-    from django.urls import reverse
-
-    code = schema_code(kind, obj)
-    return {
-        "rows": rows,
-        "layouts": layouts,
-        "deviations": deviations(obj, module),
-        "kind": kind,
-        # свои блоки объекта: сколько их и где править (экран «Seitenaufbau»)
-        "own_blocks": len(own_blocks(config, kind, obj)),
-        "blocks_first": bool(own.get("blocks_first")),
-        "own_order": bool(own.get("order")),  # R8: свой порядок разделов (схема)
-        "blocks_url": f"{reverse('site-schema')}?seite={code}" if code else "",
-    }
 
 
 # ───────── свои блоки объекта (только на его странице) ─────────

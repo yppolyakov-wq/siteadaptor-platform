@@ -44,8 +44,6 @@ PRODUCT_POST = {
 
 CATEGORY_POST = {"name_de": "Brot", "name_en": "", "sort_order": "0", "is_active": "on"}
 
-B2 = pytest.mark.xfail(strict=True, reason="M6c4/B2: форма вида ещё пишет вкладку")
-
 
 @pytest.fixture(autouse=True)
 def _urlconf(settings):
@@ -173,8 +171,8 @@ FORMS = [
     pytest.param(_post_category, id="category"),
     pytest.param(_post_service, id="service"),
     pytest.param(_post_stay, id="stay"),
-    pytest.param(_post_event, id="event", marks=B2),
-    pytest.param(_post_tour, id="tour", marks=B2),
+    pytest.param(_post_event, id="event"),
+    pytest.param(_post_tour, id="tour"),
     pytest.param(_post_promo, id="promo"),
 ]
 
@@ -187,7 +185,6 @@ def test_m6_form_save_never_writes_structure(post, user):
     assert _stored(obj) == (WINDOW, {})
 
 
-@B2
 def test_m6_tour_form_does_not_overwrite_sections_written_in_window(user):
     """100: разделы тура, сохранённые в окне «Seitenaufbau», пока форма тура открыта,
     форма тура не затирает (половина S14-E4-route-fp)."""
@@ -199,7 +196,6 @@ def test_m6_tour_form_does_not_overwrite_sections_written_in_window(user):
 # ───────── 101: вкладка снята, форма карточки сохраняется ─────────
 
 
-@pytest.mark.xfail(strict=True, reason="M6c4/B2: партиал ещё в формах услуги, номера, событий")
 def test_m6_tab_partial_has_no_callers():
     """101: у партиала вкладки и разбора её полей нет вызовов (codemap + grep `include`)."""
     tpl = [
