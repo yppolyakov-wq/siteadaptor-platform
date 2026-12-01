@@ -41298,3 +41298,7 @@ msgstr[1] "Görünüm, kendi yapısı olan %(n)s sayfaya uygulanmadı. Lütfen s
 #, python-format
 msgid "„%(name)s“ eingeblendet"
 msgstr "“%(name)s” gösteriliyor"
+
+#. M6c4.1 (18d): решение 31
+msgid "Nicht gespeicherte Änderungen bleiben als Entwurf erhalten und werden noch nicht veröffentlicht. Weiter?"
+msgstr "Kaydedilmemiş değişiklikler taslak olarak kalır ve henüz yayınlanmaz. Devam edilsin mi?"

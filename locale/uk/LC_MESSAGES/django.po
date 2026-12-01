@@ -41535,3 +41535,7 @@ msgstr[3] "Вигляд не застосовано до %(n)s сторінок 
 #, python-format
 msgid "„%(name)s“ eingeblendet"
 msgstr "«%(name)s» показано"
+
+#. M6c4.1 (18d): решение 31
+msgid "Nicht gespeicherte Änderungen bleiben als Entwurf erhalten und werden noch nicht veröffentlicht. Weiter?"
+msgstr "Незбережені зміни залишаться чернеткою і поки не будуть опубліковані. Продовжити?"

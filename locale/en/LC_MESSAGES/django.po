@@ -41151,3 +41151,7 @@ msgstr[1] "The view was not applied to %(n)s pages with their own structure. Ple
 #, python-format
 msgid "„%(name)s“ eingeblendet"
 msgstr "“%(name)s” shown"
+
+#. M6c4.1 (18d): решение 31
+msgid "Nicht gespeicherte Änderungen bleiben als Entwurf erhalten und werden noch nicht veröffentlicht. Weiter?"
+msgstr "Unsaved changes are kept as a draft and are not published yet. Continue?"
