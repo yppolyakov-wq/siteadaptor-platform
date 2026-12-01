@@ -54,7 +54,7 @@ main-колонка (языки/название/описание/фото) + п
       <div class="grid gap-4 md:grid-cols-2 pt-2 border-t border-gray-100" data-category-display>
         {% comment %}FB-33 M6c4 (§9.3): строка «Seite im Shop» — вид страницы категории правится в «Seitenaufbau» (своя структура категории), здесь же «Kartenform». На создании строки нет (Y-21) — после сохранения.{% endcomment %}
         {% for field in form %}{% if field.name == 'card_style' %}
-        {% if page_row %}{% include "tenant/_object_page_row.html" with row=page_row card_field=field card_items=category_card_forms %}
+        {% if page_row %}{% include "tenant/_object_page_row.html" with row=page_row card_field=field card_items=category_card_forms box_class="min-w-0 md:col-span-2" %}
         {% else %}
         <p class="text-xs ui-muted" data-category-page-link>{% trans "Nach dem Speichern im Seitenaufbau bearbeiten." %}</p>
         {% comment %}STU-12j (F9): форма карточек ТОВАРОВ этой категории — слой между

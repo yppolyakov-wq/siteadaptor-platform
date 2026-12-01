@@ -2796,9 +2796,26 @@ def page_row(request, kind: str, obj) -> dict:
         shop["state"] == STATE_LEGACY and has_legacy_data(config, ref(kind, obj), obj)
     )
     code = shop["code"]
+    url = f"{reverse('site-schema')}?{urlencode({'seite': code})}" if code else ""
+    if url and not _may_open_page(getattr(request, "user", None), kind, url):
+        url = ""  # ревью M6c4 sec M1: без права — состояние без ссылки
     return {
         "own": own,
         "n": len(page(config, kind, obj).own_ids) if own else 0,
-        "url": f"{reverse('site-schema')}?{urlencode({'seite': code})}" if code else "",
+        "url": url,
+        # ревью M6c4 (LOW): у страницы нет кода (слишком длинный слаг категории) — подсказка
+        "no_page": not code,
         "like_all": _kind(kind).like_all,
     }
+
+
+def _may_open_page(user, kind: str, url: str) -> bool:
+    """Ссылка строки «Seite im Shop» ведёт туда, куда сотрудник войдёт: экран «Seitenaufbau»
+    (W/WE, `view_perms.url_allowed`) и страница своей структуры вида (`may_view` — тот же
+    гейт, что у GET экрана, `site_schema_views`). Не член команды — как хром (fail-open:
+    в кабинет его не пускает middleware)."""
+    from apps.core import permissions, view_perms
+
+    if not view_perms.url_allowed(user, url):
+        return False
+    return not permissions.is_member(user) or may_view(user, kind)

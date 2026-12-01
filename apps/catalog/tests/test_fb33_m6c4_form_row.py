@@ -373,7 +373,6 @@ def _staff(user):
     return user
 
 
-@pytest.mark.xfail(strict=True, reason="M6c4 ревью sec M1: ссылка строки без проверки прав")
 def test_m6_page_row_link_needs_site_and_kind_rights(user, site, monkeypatch):
     """sec M1: ссылка на «Seitenaufbau» — только с правом экрана (W/WE) и правом вида
     (`may_view`, тот же гейт, что у GET экрана); без права — строка с состоянием, без ссылки."""
@@ -390,7 +389,6 @@ def test_m6_page_row_link_needs_site_and_kind_rights(user, site, monkeypatch):
         assert row["like_all"], "состояние показывается и без ссылки"
 
 
-@pytest.mark.xfail(strict=True, reason="M6c4 ревью a11y: ссылка не описана состоянием")
 def test_m6_page_row_link_described_by_state(user, site):
     """a11y: имя ссылки одинаково во всех формах — её описывает `<p>` состояния (id на
     странице один, цель существует); между «Eigene Struktur» и числом блоков — пауза «, »."""
@@ -454,7 +452,6 @@ def test_m6_foreign_card_style_not_saved(user):
         assert promo.card_style == "", bad
 
 
-@pytest.mark.xfail(strict=True, reason="M6c4 ревью LOW: строка без ссылки ничего не объясняет")
 def test_m6_category_long_slug_row_explains(user, site):
     """Категория со слишком длинным для «Seitenaufbau» слагом: ссылки нет — есть подсказка."""
     cat = CategoryFactory(slug="k" * 80)
