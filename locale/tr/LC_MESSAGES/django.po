@@ -41058,6 +41058,10 @@ msgstr "Kendi yapıyı at"
 msgid "Gemeinsame Struktur übernommen. Mit „Speichern“ wird es wirksam."
 msgstr "Ortak yapı alındı. “Kaydet” ile geçerli olur."
 
+#. FB-33 стопка 18 (M6c3, M6c2b-6) 2026-12-01
+msgid "Diese Seite zeigt wieder die gemeinsame Struktur."
+msgstr "Bu sayfa yeniden ortak yapıyı gösteriyor."
+
 msgid "Seite im Shop"
 msgstr "Mağazadaki sayfa"
 

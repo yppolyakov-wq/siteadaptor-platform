@@ -41268,6 +41268,10 @@ msgstr "Отказаться от своей структуры"
 msgid "Gemeinsame Struktur übernommen. Mit „Speichern“ wird es wirksam."
 msgstr "Общая структура взята. Вступит в силу после «Сохранить»."
 
+#. FB-33 стопка 18 (M6c3, M6c2b-6) 2026-12-01
+msgid "Diese Seite zeigt wieder die gemeinsame Struktur."
+msgstr "Эта страница снова показывает общую структуру."
+
 msgid "Seite im Shop"
 msgstr "Страница в магазине"
 
