@@ -5050,6 +5050,30 @@ def own_plate(request, config: dict, code: str, draft, obj=None) -> dict | None:
         "other_label": str(_OTHER_LABELS.get(r.kind, "")),
         "own_ids": page.own_ids if state == "b" else frozenset(),
         "page": page,
+        "ref": r,
+        "obj": obj,
+    }
+
+
+def reset_confirm(config: dict, plate: dict | None, draft) -> dict | None:
+    """Подтверждение «Zur gemeinsamen Struktur zurück» (§7.3, §9.2, Y-5…Y-8): что пропадёт
+    (`object_structure.losses` по копии черновика, иначе сохранённой), пропущена ли страница
+    переносом (решение 26). Нечего сбрасывать (состояние A) или нет права на запись — None."""
+    from apps.core import object_structure
+
+    if not plate or plate["state"] != "b" or not plate["may_edit"]:
+        return None
+    r, obj = plate["ref"], plate["obj"]
+    copy = draft.get("copy") if isinstance(draft, dict) else None
+    if not isinstance(copy, dict):
+        stored = getattr(obj, "structure", None)
+        stored = stored if isinstance(stored, dict) else {}
+        copy = {k: v for k, v in stored.items() if k not in object_structure.SYSTEM_KEYS}
+    lines = object_structure.losses(config, r, obj, copy)
+    return {
+        "losses": [x for x in lines if x.get("kind") != "nothing"],
+        "nothing": next((x["text"] for x in lines if x.get("kind") == "nothing"), ""),
+        "skipped": object_structure.was_skipped(r),
     }
 
 

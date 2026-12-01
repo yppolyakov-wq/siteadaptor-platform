@@ -981,6 +981,169 @@ function aufbauSubmitCopy(form, submitter) {
   if (!win) { langNote(); unsolo(); }  // окно зовёт langNote само (openWindow)
 })();
 
+/* FB-33 M6c3 (§9.2, Y-5…Y-9, Y-16): «Zur gemeinsamen Struktur zurück» со скриптами — ссылка
+   плашки открывает нативный `<dialog class="ui-bwin">`; содержимое — блок `data-schema-reset-box`
+   страницы подтверждения (та же ссылка без скриптов): текст один, читается в момент открытия.
+   Имя окна — вопрос, описание — первая фраза; сообщения — в `data-bwin-msgs` окна (`aufbauError`).
+   На время запроса кнопка `aria-disabled`; итог звучит при любом исходе (успех — живая область
+   после фокуса на заголовок, отказ / обрыв / пустой ответ — сообщение в окне). «Abbrechen» и
+   Esc — фокус на ссылку плашки. */
+(function () {
+  "use strict";
+  if (typeof HTMLDialogElement !== "function" || !HTMLDialogElement.prototype.showModal) return;
+  if (!window.fetch || !window.DOMParser || !window.FormData) return;
+  var dlg = null;
+  var opening = false;
+
+  function fetchText(url, init) {
+    var ctl = window.AbortController ? new AbortController() : null;
+    if (ctl) setTimeout(function () { ctl.abort(); }, 10000);
+    init = init || {};
+    init.credentials = "same-origin";
+    if (ctl) init.signal = ctl.signal;
+    return fetch(url, init).then(function (resp) {
+      if (!resp.ok) throw new Error("status " + resp.status);
+      return resp.text();
+    });
+  }
+
+  function trigger() { return document.querySelector("[data-schema-reset]"); }
+
+  function close(focusLink) {
+    if (!dlg) return;
+    var d = dlg;
+    dlg = null;
+    try { if (d.open) d.close(); } catch (err) { if (window.console) console.debug("aufbau: Zurücksetzen", err); }
+    d.remove();
+    document.documentElement.classList.remove("ui-bwin-lock");
+    var target = focusLink ? trigger() : null;
+    if (!target) {
+      target = document.getElementById("schema-title");
+      if (target) target.setAttribute("tabindex", "-1");
+    }
+    if (target) target.focus({ preventScroll: false });
+  }
+
+  function swap(doc, selector) {
+    var now = document.querySelector(selector);
+    var next = doc.querySelector(selector);
+    if (now && next) now.replaceWith(document.importNode(next, true));
+  }
+
+  function settled(doc) {
+    // ответ — экран страницы: отказ сервера звучит в окне, успех — экран без копии
+    var refused = doc.querySelector('[data-schema-messages] [role="alert"]');
+    if (refused) {
+      aufbauError(refused.textContent.trim());
+      return false;
+    }
+    var said = doc.querySelector("[data-schema-messages] > :last-child");
+    var text = said ? said.textContent.replace(/\s+/g, " ").trim() : "";
+    ["[data-schema-messages]", "[data-schema-status]", "[data-schema-map]", "[data-schema-panel]"].forEach(function (s) { swap(doc, s); });
+    close(false);
+    // Y-16: сначала фокус на заголовок, затем (≈150 мс) текст в пустую живую область
+    var live = document.querySelector("[data-schema-live]");
+    if (live && text) {
+      live.textContent = "";
+      setTimeout(function () {
+        var now = document.querySelector("[data-schema-live]");
+        if (now) now.textContent = text;
+      }, 150);
+    }
+    return true;
+  }
+
+  function submit(form, btn) {
+    if (btn.getAttribute("aria-disabled") === "true") return;  // повторный клик — запрос в пути
+    btn.setAttribute("aria-disabled", "true");
+    var data = new FormData(form);
+    data.set(btn.name, btn.value);
+    fetchText(form.action, { method: "POST", body: data })
+      .then(function (html) {
+        var doc = new DOMParser().parseFromString(html, "text/html");
+        if (!doc.querySelector("[data-schema-map]")) throw new Error("no schema");
+        if (!settled(doc)) btn.removeAttribute("aria-disabled");
+      })
+      .catch(function (err) {
+        if (window.console) console.error("aufbau: Zurücksetzen", err);
+        btn.removeAttribute("aria-disabled");
+        aufbauError();
+      });
+  }
+
+  function open(box, link) {
+    dlg = document.createElement("dialog");
+    dlg.className = "ui-bwin";
+    dlg.setAttribute("aria-modal", "true");
+    dlg.setAttribute("aria-labelledby", "schema-reset-title");
+    dlg.setAttribute("aria-describedby", "schema-reset-desc");  // Y-7: только первая фраза
+    dlg.setAttribute("data-schema-reset-dialog", "");
+    var body = document.importNode(box, true);
+    ["role", "aria-labelledby", "aria-describedby"].forEach(function (k) { body.removeAttribute(k); });
+    body.className = "p-4 text-sm text-gray-800";
+    var h1 = body.querySelector("h1#schema-reset-title");
+    if (h1) {
+      // в окне — заголовок окна, не страницы
+      var h2 = document.createElement("h2");
+      h2.id = h1.id;
+      h2.className = "font-semibold text-lg mb-3 focus:outline-none";
+      h2.setAttribute("tabindex", "-1");
+      h2.textContent = h1.textContent;
+      h1.replaceWith(h2);
+    }
+    dlg.appendChild(body);
+    document.body.appendChild(dlg);
+    dlg.addEventListener("cancel", function (e) { e.preventDefault(); close(true); });
+    dlg.addEventListener("click", function (e) {
+      if (e.target.closest && e.target.closest("[data-schema-reset-cancel]")) {
+        e.preventDefault();
+        close(true);
+      }
+    });
+    dlg.addEventListener("submit", function (e) {
+      var form = e.target.closest("[data-schema-reset-confirm]");
+      if (!form) return;
+      e.preventDefault();
+      submit(form, e.submitter || form.querySelector('button[name="op"]'));
+    });
+    document.documentElement.classList.add("ui-bwin-lock");
+    try {
+      dlg.showModal();
+    } catch (err) {
+      // окно не открылось — страница подтверждения без скриптов
+      if (window.console) console.error("aufbau: Zurücksetzen", err);
+      dlg.remove();
+      dlg = null;
+      document.documentElement.classList.remove("ui-bwin-lock");
+      location.assign(link.href);
+      return;
+    }
+    body.scrollTop = 0;
+    var title = dlg.querySelector("#schema-reset-title");
+    if (title) title.focus({ preventScroll: true });
+  }
+
+  document.addEventListener("click", function (e) {
+    var link = e.target.closest ? e.target.closest("[data-schema-reset]") : null;
+    if (!link || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    e.preventDefault();
+    if (dlg || opening) return;
+    opening = true;
+    fetchText(link.href)
+      .then(function (html) {
+        var box = new DOMParser().parseFromString(html, "text/html").querySelector("[data-schema-reset-box]");
+        // сбрасывать нечего или права нет — сервер вернул экран: показать его
+        if (!box) { location.assign(link.href); return; }
+        open(box, link);
+      })
+      .catch(function (err) {
+        if (window.console) console.error("aufbau: Zurücksetzen", err);
+        aufbauError();
+      })
+      .then(function () { opening = false; });
+  });
+})();
+
 /* FB-33 M5c-5 (a11y A3): реальная высота липкой полосы черновика (перенос подписи, крупный
    шрифт, safe-area) — в `--schema-draft-h` на <html>: по ней scroll-padding и нижний отступ
    страницы (app.css). Полосу подменяет автосохранение — следим за шапкой. */

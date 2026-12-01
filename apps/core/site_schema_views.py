@@ -639,6 +639,12 @@ def site_schema_view(request):
             base, anchor = target.split("#", 1)
             opened = urlencode({"offen": request.POST.get("setting", "")})
             target = f"{base}&{opened}#{anchor}"
+        if op == "reset" and applied:
+            # FB-33 M6c3 (§9.1 M6Zurueck, Y-16): после сброса — фокус на заголовок схемы
+            messages.success(
+                request, _("Gemeinsame Struktur übernommen. Mit „Speichern“ wird es wirksam.")
+            )
+            target = f"{target.split('#', 1)[0]}#schema-title"
         if request.POST.get("zurueck") == "seiten":
             # FB-27 «Seiten»: действие пришло со вкладки «Blöcke» страницы — возвращаемся
             # туда. Адрес — по имени маршрута из кода страницы, не из запроса.
@@ -698,6 +704,26 @@ def site_schema_view(request):
         else None
     )
     plate = site_schema.own_plate(request, saved, code, draft, obj=row_object)
+    if request.GET.get("zuruecksetzen") == "1" and plate is not None:
+        # FB-33 M6c3 (§9.2, Y-5, Y-6): подтверждение сброса — без скриптов страница, со
+        # скриптами её блок в `<dialog>` (`aufbau.js`). Нечего сбрасывать или нет права на
+        # запись — обычный экран страницы
+        confirm = site_schema.reset_confirm(saved, plate, draft)
+        if confirm is None:
+            return redirect(_url(code))
+        return render(
+            request,
+            "tenant/schema_reset.html",
+            {
+                "nav": "site-schema",
+                "code": code,
+                "name": current.label if current else "",
+                "own_plate": plate,
+                "reset": confirm,
+                "back_url": _url(code),
+                "skipped_note": aufbau_draft.skipped_note() if confirm["skipped"] else "",
+            },
+        )
     settings_config = site_schema.own_settings_config(config, plate)
     # FB-33 M5b-2 / стопка 14 E8: имя главного списка («Menü-Pakete» у гастро) — в самой
     # `blocks_for` по тенанту

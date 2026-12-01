@@ -221,7 +221,6 @@ def _reset_box(html: str) -> str:
     return m.group(0) if m else ""
 
 
-@pytest.mark.xfail(strict=True, reason="M6c3/A2: страница сброса без JS")
 def test_m6_reset_without_js_page(site, monkeypatch):
     full_rights(monkeypatch)
     _shared(site)
@@ -250,7 +249,6 @@ def test_m6_reset_without_js_page(site, monkeypatch):
     assert 'data-schema-own="a"' in _plate(_screen(o, {"seite": code}))
 
 
-@pytest.mark.xfail(strict=True, reason="M6c3/A2: сброс только там, где есть что сбрасывать")
 def test_m6_reset_page_only_for_own_copy_with_right(site, monkeypatch):
     from apps.core.site_schema_views import site_schema_view
 
@@ -272,7 +270,6 @@ def test_m6_reset_page_only_for_own_copy_with_right(site, monkeypatch):
     assert resp.status_code == 302 and "zuruecksetzen" not in resp["Location"]
 
 
-@pytest.mark.xfail(strict=True, reason="M6c3/A2: пустой список потерь и абзац пропущенной копии")
 def test_m6_reset_page_nothing_lost_and_skipped(site, monkeypatch):
     full_rights(monkeypatch)
     _shared(site)
@@ -287,19 +284,17 @@ def test_m6_reset_page_nothing_lost_and_skipped(site, monkeypatch):
     assert re.search(r'role="note"[^>]*>Diese Seite wurde nicht automatisch übernommen', box)
 
 
-@pytest.mark.xfail(strict=True, reason="M6c3/A2: один партиал текста сброса")
 def test_m6_reset_page_and_dialog_same_text():
     page = RESET_PAGE.read_text()
     text = RESET_TEXT.read_text()
     assert 'include "tenant/_schema_reset_text.html"' in page
-    for phrase in ("Dabei geht verloren:", "Dabei geht nichts verloren.", "Wirksam erst mit"):
+    for phrase in ("Dabei geht verloren:", "Wirksam erst mit", 'id="schema-reset-desc"'):
         assert phrase in text and phrase not in page
     # окно со скриптами строится из той же страницы (её блока), а не из своей копии текста
     js = AUFBAU_JS.read_text()
     assert "data-schema-reset-box" in js and "Dabei geht" not in js
 
 
-@pytest.mark.xfail(strict=True, reason="M6c3/A2: описание окна сброса — только первая фраза")
 def test_m6_reset_dialog_description_short(site, monkeypatch):
     full_rights(monkeypatch)
     _shared(site)
@@ -315,7 +310,6 @@ def test_m6_reset_dialog_description_short(site, monkeypatch):
     )
 
 
-@pytest.mark.xfail(strict=True, reason="M6c3/A2: свой контейнер сообщений окна сброса")
 def test_m6_reset_dialog_has_msgs_host(site, monkeypatch):
     full_rights(monkeypatch)
     _shared(site)
@@ -326,7 +320,9 @@ def test_m6_reset_dialog_has_msgs_host(site, monkeypatch):
     # `aufbauError` ищет `dialog.ui-bwin[open] [data-bwin-msgs]` — окно сброса того же класса;
     # кнопка на время запроса — aria-disabled, итог при любом исходе
     js = AUFBAU_JS.read_text()
-    chunk = js[js.find("data-schema-reset-box") - 4000 : js.find("data-schema-reset-box") + 6000]
+    at = js.find("FB-33 M6c3 (§9.2, Y-5")
+    assert at > 0
+    chunk = js[at : at + 8000]
     assert '"ui-bwin' in chunk and "aria-disabled" in chunk and "aufbauError" in chunk
 
 
