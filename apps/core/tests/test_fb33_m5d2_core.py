@@ -543,6 +543,17 @@ def test_object_row_queries_as_on_the_base():
     assert count <= BASE_OBJECT_QUERIES, count
 
 
+def test_object_row_budget_exactly_22():
+    """FB-33 M6c3 (ревью, бюджет 20→22): ровно 22 — осознанно. +2 — два COUNT плашки своей
+    структуры (`object_structure.counts`: всего и свои): «gilt für N …» плашка показывает в
+    обоих состояниях (A и B) каждой страницы объекта, без него плашки нет. Меньше — замер
+    устарел (обновить `queries.json` и этот замок); больше — новый запрос на экране."""
+    assert BASE_OBJECT_QUERIES == 22
+    tenant, product = _shop()
+    code = object_structure.schema_code("product", product)
+    assert _warm_count(Browser(tenant), f"?seite={code}&block=description") == 22
+
+
 def test_object_resolved_once(monkeypatch):
     """A6 / №3: с частью «Inhalt» на объектной строке — запросов не больше, чем на базе без
     неё: объект резолвится один раз (`object_back(code, obj)`), видимость — из флагов."""
