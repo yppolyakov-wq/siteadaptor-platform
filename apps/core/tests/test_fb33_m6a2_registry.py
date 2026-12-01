@@ -155,6 +155,7 @@ SYSTEM_CALLER_FILES = {
     "apps/tenants/demo_kits.py",
     "apps/promotions/tasks.py",
     "apps/core/management/commands/migrate_object_structures.py",
+    "apps/core/structure_migration.py",
 }
 #: обходчик формата блоков, который пишет (§6.2 Б) → его строка `PATCH_CALLERS`
 WALKERS = {

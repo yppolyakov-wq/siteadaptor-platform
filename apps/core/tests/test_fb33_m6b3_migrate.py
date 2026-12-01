@@ -207,11 +207,6 @@ def test_m6_migrate_category_slug_reuse_goes_to_alive(site, sm):
     assert ("category", str(dead.pk)) in report.notes["dead_category"]
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="M6b3: писатель (`_lock_object`, `mark_inherit_batch`) берёт только живые строки "
-    "(`objects`) — перенос корзины товаров и акций ждёт правки `object_structure` (all_objects)",
-)
 def test_m6_migrate_trashed_products_promos_transferred(site, sm):
     trashed = legacy(product())
     gone_promo = legacy(promo())

@@ -426,7 +426,7 @@ def _write_one(tenant, config, chash: str, r: os_.Ref, value: dict | None, lh: s
         group = r.kind == "promo_group"
         # группа без строки `PromoGroupPage` и «наследует»: строка `{}` создаётся здесь, чтобы
         # пометка легла общим входом с `lh` (ревью №5; иначе вечный остаток `no_lh`)
-        obj = os_._lock_object(r, create=group and value is None)
+        obj = os_._lock_object(r, create=group and value is None, trash=True)
         if obj is None and not group:
             return False
         if legacy_hash(config, r, obj) != lh:
