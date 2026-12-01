@@ -472,7 +472,6 @@ def _panel(html: str, name: str) -> str:
     return html[start : end if end != -1 else len(html)]
 
 
-@pytest.mark.xfail(strict=True, reason="M6c4.1: строка ещё в «Marketing»")
 def test_m6c4_1_product_page_row_in_basics(user, site):
     """32: строка «Seite im Shop» товара — внизу вкладки «Basics», не в «Marketing»;
     Kartenform и FAQ — в «Marketing», поле `card_style` на странице ровно одно."""
@@ -490,7 +489,6 @@ def test_m6c4_1_product_page_row_in_basics(user, site):
     assert "<input" not in tail.split("</fieldset>", 1)[1].split("<script", 1)[0]
 
 
-@pytest.mark.xfail(strict=True, reason="M6c4.1: текст вопроса ещё прежний")
 def test_m6c4_1_leave_texts():
     """31: у «Gemeinsame Struktur bearbeiten» — честный вопрос (черновик остаётся);
     у строки «Seite im Shop» формы объекта — прежний (поля формы теряются)."""

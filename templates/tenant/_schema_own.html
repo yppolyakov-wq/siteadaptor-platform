@@ -13,6 +13,6 @@
   <p><strong id="schema-own-title" class="font-semibold">{{ p.title }}</strong> <span aria-hidden="true">·</span> {{ p.gilt }} {% trans "Änderungen dort gelten auch hier." %}</p>
   {% if p.may_edit %}<p class="mt-1 text-gray-700">{% trans "Sobald Sie hier etwas ändern, bekommt diese Seite eine eigene Struktur." %}</p>{% endif %}
   {% endif %}
-  <p class="mt-1"><a href="{{ p.shared_url }}" class="inline-flex items-center min-h-[44px] font-semibold text-indigo-700 underline hover:no-underline" data-schema-shared-edit{% if draft %} data-ps-leave="{% trans 'Ungespeicherte Änderungen gehen verloren.' %}"{% endif %}>{% trans "Gemeinsame Struktur bearbeiten" %}&nbsp;<span aria-hidden="true">→</span></a></p>
+  <p class="mt-1"><a href="{{ p.shared_url }}" class="inline-flex items-center min-h-[44px] font-semibold text-indigo-700 underline hover:no-underline" data-schema-shared-edit{% if draft %} data-ps-leave="{% trans 'Nicht gespeicherte Änderungen bleiben als Entwurf erhalten und werden noch nicht veröffentlicht. Weiter?' %}"{% endif %}>{% trans "Gemeinsame Struktur bearbeiten" %}&nbsp;<span aria-hidden="true">→</span></a></p>
   <p class="text-xs text-gray-700">{% trans "Kopf und Fuß der Website sind hier nicht änderbar." %}</p>
 </section>
