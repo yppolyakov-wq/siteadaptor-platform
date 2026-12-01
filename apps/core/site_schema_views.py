@@ -10,6 +10,7 @@ from django.contrib.auth.decorators import login_required
 from django.db import OperationalError
 from django.shortcuts import redirect, render
 from django.urls import reverse
+from django.utils.html import format_html
 from django.utils.http import urlencode
 from django.utils.translation import gettext as _
 
@@ -384,6 +385,8 @@ def site_schema_view(request):
             token = ""
         cancel_kind = ""  # E9: итог «Abbrechen» (`CANCEL_KINDS`), пусто — отмены не было
         back_shared = False  # M6c2b-6: отмена вернула страницу объекта к общей структуре
+        # ревью M6c3: «Gemeinsame Struktur übernommen …» — только если сброс снял копию (B)
+        reset_from_b = op == "reset" and _own_state(request, tenant, code) == "b"
         try:
             if op == "revert":
                 # FB-33 M3-1b: «Abbrechen» — блок как на момент открытия окна; итог честный.
@@ -708,11 +711,12 @@ def site_schema_view(request):
             target = f"{base}&{opened}#{anchor}"
         if op == "reset" and applied:
             # FB-33 M6c3 (§9.1 M6Zurueck, Y-16): после сброса — фокус на заголовок схемы
-            _say(
-                request,
-                messages.SUCCESS,
-                _("Gemeinsame Struktur übernommen. Mit „Speichern“ wird es wirksam."),
-            )
+            if reset_from_b:
+                _say(
+                    request,
+                    messages.SUCCESS,
+                    _("Gemeinsame Struktur übernommen. Mit „Speichern“ wird es wirksam."),
+                )
             target = f"{target.split('#', 1)[0]}#schema-title"
         if op == "discard" and aufbau_draft.is_own_code(code):
             # FB-33 M6c3 (§9.2, Y-16): после «Verwerfen» на странице объекта — фокус на заголовок
@@ -731,7 +735,7 @@ def site_schema_view(request):
     # FB-29.4b: свои блоки объекта — строки нет в списке типов, добавляем её одну.
     # FB-33 M6c3 (§9.2, Y-19): страницы со своей структурой — пунктами «<имя> — eigene
     # Struktur» после группы своего типа (при праве просмотра вида)
-    groups = site_schema.own_picker_groups(groups, request.user)
+    groups = site_schema.own_picker_groups(groups, request.user, saved)
     own_row = site_schema.object_row(saved, code)
     if own_row is not None:
         # пункт «<имя> — eigene Struktur» уже в выборе — второй группы не нужно; заголовок и
@@ -780,19 +784,31 @@ def site_schema_view(request):
         # FB-33 M6c3 (§9.2, Y-5, Y-6): подтверждение сброса — без скриптов страница, со
         # скриптами её блок в `<dialog>` (`aufbau.js`). Нечего сбрасывать или нет права на
         # запись — обычный экран страницы
+        # 8ж (ревью M6c3): вид «Telefon» и проверенный путь `von` — в форме
+        # (`_schema_keep.html`) и ссылках страницы
+        von = _page_path(tenant, request.GET.get("von"), code)
+        keep = {"ansicht": "telefon"} if request.GET.get("ansicht") == "telefon" else {}
+        if von:
+            keep["von"] = von
         confirm = site_schema.reset_confirm(saved, plate, draft)
         if confirm is None:
-            return redirect(_url(code))
+            return redirect(_url(code, keep=keep))
+        name = current.label if current else ""
+        if name and plate["lang"]:
+            # a11y 5: имя объекта в первой фразе (`_schema_reset_text.html`) — с `lang`
+            name = format_html('<span lang="{}">{}</span>', plate["lang"], name)
         return render(
             request,
             "tenant/schema_reset.html",
             {
                 "nav": "site-schema",
                 "code": code,
-                "name": current.label if current else "",
+                "name": name,
                 "own_plate": plate,
                 "reset": confirm,
-                "back_url": _url(code),
+                "back_url": _url(code, keep=keep),
+                "phone_view": "ansicht" in keep,
+                "von": von,
                 "skipped_note": aufbau_draft.skipped_note() if confirm["skipped"] else "",
             },
         )

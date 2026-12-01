@@ -202,7 +202,6 @@ def test_apply_speaks_relayed_on_refused_and_quiet():
 # ───────── A3b: Python (ревью sec MEDIUM-1, django-py, a11y 5) ─────────
 
 RESET_SAID = "Gemeinsame Struktur übernommen. Mit „Speichern“ wird es wirksam."
-XF_A3B = "M6c3 ревью A3b: правка ещё не сделана"
 
 
 def _legacy_with_diff(obj):
@@ -235,7 +234,6 @@ def _tour(name):
     return Tour.objects.create(title=name, slug=name.lower().replace(" ", "-"))
 
 
-@pytest.mark.xfail(strict=True, reason=XF_A3B)
 @pytest.mark.django_db
 def test_own_lists_follow_counts_with_legacy(site, monkeypatch):  # noqa: F811
     """MEDIUM-1: «свои» в выборе и в именах «Gilt für» — тот же фильтр, что у счёта
@@ -255,7 +253,6 @@ def test_own_lists_follow_counts_with_legacy(site, monkeypatch):  # noqa: F811
     }
 
 
-@pytest.mark.xfail(strict=True, reason=XF_A3B)
 @pytest.mark.django_db
 def test_plate_legacy_counted_once(site, monkeypatch):  # noqa: F811
     """MEDIUM-1: объект `{}` со старыми отличиями уже «свой» в `counts`; плашка показывает его
@@ -276,7 +273,6 @@ def test_plate_legacy_counted_once(site, monkeypatch):  # noqa: F811
     assert found["state"] == "b" and found["delta"] == 0
 
 
-@pytest.mark.xfail(strict=True, reason=XF_A3B)
 @pytest.mark.django_db
 def test_picker_union_of_kinds_on_postgres(site, monkeypatch, caplog):  # noqa: F811
     """MEDIUM-2: UNION нескольких видов строится на Postgres (без молчаливого отказа):
@@ -296,7 +292,6 @@ def test_picker_union_of_kinds_on_postgres(site, monkeypatch, caplog):  # noqa: 
     ]
 
 
-@pytest.mark.xfail(strict=True, reason=XF_A3B)
 @pytest.mark.django_db
 def test_picker_query_budget_absolute(site, monkeypatch):  # noqa: F811
     """MEDIUM-3: выбор — один UNION на все виды + запрос имён на вид со своими; больше
@@ -343,7 +338,6 @@ def test_shared_page_gilt_query_budget(site, monkeypatch):  # noqa: F811
     assert len(many) == len(one)
 
 
-@pytest.mark.xfail(strict=True, reason=XF_A3B)
 @pytest.mark.django_db
 def test_reset_said_only_from_state_b(site, monkeypatch):  # noqa: F811
     """LOW: «Gemeinsame Struktur übernommen …» — только если страница была в состоянии B."""
@@ -357,7 +351,6 @@ def test_reset_said_only_from_state_b(site, monkeypatch):  # noqa: F811
     assert RESET_SAID not in [t for t, _tag in said]
 
 
-@pytest.mark.xfail(strict=True, reason=XF_A3B)
 @pytest.mark.django_db
 def test_gilt_links_urlencoded_and_plate_lang(site, monkeypatch):  # noqa: F811
     """LOW: ссылки имён «Gilt für» — через urlencode; плашка несёт `lang` имён объекта."""
@@ -372,7 +365,6 @@ def test_gilt_links_urlencoded_and_plate_lang(site, monkeypatch):  # noqa: F811
     assert plate["lang"] == site_schema.names_lang(site)
 
 
-@pytest.mark.xfail(strict=True, reason=XF_A3B)
 @pytest.mark.django_db
 def test_reset_page_keeps_view_and_name_lang(site, monkeypatch):  # noqa: F811
     """LOW 8ж / a11y 5: страница сброса без скриптов несёт `ansicht` в форме и ссылках; имя

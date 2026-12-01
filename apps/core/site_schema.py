@@ -4835,26 +4835,84 @@ def names_lang(tenant) -> str:
     return "" if (get_language() or "").split("-")[0] == lang else lang
 
 
-def _own_list(kind: str, limit: int) -> list[tuple[str, str]]:
-    """[(код страницы, имя)] объектов вида со своей структурой — одним запросом, с потолком."""
+def own_filter(config: dict, kind: str):
+    """Q «своих» страниц вида — то же условие, что у счёта `object_structure.counts`: копии
+    (`own_q`) плюс объекты `{}` со старыми отличиями (страница такого объекта открывается по
+    коду так же). Один фильтр для выбора страницы и имён «Gilt für» (ревью M6c3 sec MEDIUM-1;
+    паритет со счётом — замок `test_own_lists_follow_counts_with_legacy`)."""
+    from django.db.models import Q
+
+    from apps.core import object_structure
+    from apps.tenants import siteconfig
+
+    blocks = (config or {}).get("page_blocks") or {}
+    legacy = Q(structure={})
+    if kind == PROMO_GROUP:
+        olds = [g for g, _l in _live_promo_groups() if siteconfig.promo_group_host(g) in blocks]
+        legacy &= Q(key__in=olds)
+    elif kind == CATEGORY:
+        slugs = [h[len("catalog:") :] for h in blocks if siteconfig._CATEGORY_HOST_RE.match(h)]
+        legacy &= Q(slug__in=slugs)
+    else:
+        prefix = object_structure.KINDS[kind].prefix
+        hexes = [
+            h.split(":", 1)[1]
+            for h in blocks
+            if siteconfig.is_object_host(h) and h.startswith(prefix)
+        ]
+        legacy &= ~Q(page_override={}) | Q(pk__in=[uuid.UUID(x) for x in hexes])
+    return object_structure.own_q() | legacy
+
+
+def counted_own(config: dict, r, obj) -> bool:
+    """Объект страницы — «свой» в `own_filter` (без запроса: по загруженному экземпляру)."""
+    from apps.core import object_structure
+
+    state = object_structure.state_of(obj)
+    if state == object_structure.STATE_OWN:
+        return True
+    if state != object_structure.STATE_LEGACY:
+        return False
+    if obj is None and r.kind != PROMO_GROUP:
+        return False
+    blocks = (config or {}).get("page_blocks") or {}
+    if object_structure.legacy_host(r, obj) in blocks:
+        return True
+    return r.kind not in (CATEGORY, PROMO_GROUP) and bool(getattr(obj, "page_override", None))
+
+
+def _own_list(config: dict, kind: str, limit: int) -> list[tuple[str, str]]:
+    """[(код страницы, имя)] «своих» страниц вида (`own_filter`) — одним запросом, с потолком;
+    у групп акций — и группы `{}` со старыми отличиями без строки `PromoGroupPage`."""
     from apps.core import object_structure
 
     model = object_structure.model_of(kind)
-    qs = model.objects.filter(object_structure.own_q()).order_by(
+    qs = model.objects.filter(own_filter(config, kind)).order_by(
         object_structure._name_field(kind), "pk"
     )[:limit]
     out = []
     for obj in qs:
         label = str(obj.key) if kind == PROMO_GROUP else _object_label(obj)
         out.append((object_structure.code_of(object_structure.ref(kind, obj), obj), label))
+    if kind == PROMO_GROUP and len(out) < limit:
+        from apps.tenants import siteconfig
+
+        blocks = (config or {}).get("page_blocks") or {}
+        olds = [g for g, _l in _live_promo_groups() if siteconfig.promo_group_host(g) in blocks]
+        known = set(model.objects.filter(key__in=olds).values_list("key", flat=True))
+        for key in sorted(set(olds) - known)[: limit - len(out)]:
+            out.append((object_structure.code_of(object_structure.ref(kind, key)), key))
     return out
 
 
-def own_picker_groups(groups: list, user) -> list[tuple[str, list[PageRow]]]:
+def own_picker_groups(
+    groups: list, user, config: dict | None = None
+) -> list[tuple[str, list[PageRow]]]:
     """Выбор страницы (§9.2, Y-19): после группы с общим типом — группа «2 Produkte mit
     eigener Struktur» с пунктами «<имя> — eigene Struktur» (метка — текстом пункта). Только
-    при праве просмотра вида и когда своя структура у вида есть. Запросы: один (UNION по
-    видам, с потолком) — есть ли свои структуры; имена — запросом на вид, где они есть (без
+    при праве просмотра вида и когда своя структура у вида есть. «Свои» — `own_filter` (как
+    у счёта «Gilt für»). Запросы: один (UNION по видам, первые по имени, с потолком) — есть ли
+    свои структуры; больше потолка — COUNT; имена — запросом на вид, где они есть (без
     запроса на объект). Текст пункта общего типа не меняется."""
     from django.db.models import CharField, Value
 
@@ -4875,8 +4933,8 @@ def own_picker_groups(groups: list, user) -> list[tuple[str, list[PageRow]]]:
     for kind in places:
         part = (
             object_structure.model_of(kind)
-            .objects.filter(object_structure.own_q())
-            .order_by()
+            .objects.filter(own_filter(config, kind))
+            .order_by(object_structure._name_field(kind), "pk")
             .values_list(Value(kind, output_field=CharField()), "pk")[: OWN_PICKER_MAX + 1]
         )
         union = part if union is None else union.union(part, all=True)
@@ -4897,7 +4955,7 @@ def own_picker_groups(groups: list, user) -> list[tuple[str, list[PageRow]]]:
         model = object_structure.model_of(kind)
         total = len(pks)
         if total > OWN_PICKER_MAX:
-            total = model.objects.filter(object_structure.own_q()).count()
+            total = model.objects.filter(own_filter(config, kind)).count()
         objs = model.objects.filter(pk__in=pks[:OWN_PICKER_MAX]).order_by(
             object_structure._name_field(kind), "pk"
         )
@@ -4939,6 +4997,8 @@ def _shared_kind(config: dict, code: str) -> str:
 def gilt(config: dict, code: str, user, tenant=None) -> dict | None:
     """«Gilt für %(n)s von %(m)s …» общей страницы вида (§9.2, Y-18): числа — `counts`,
     имена (до `OWN_NAMES_MAX`, ссылками) — только при праве просмотра вида; `m == 0` — None."""
+    from urllib.parse import urlencode
+
     from django.utils.translation import ngettext
 
     from apps.core import object_structure
@@ -4957,7 +5017,7 @@ def gilt(config: dict, code: str, user, tenant=None) -> dict | None:
             room = object_structure.OWN_NAMES_MAX - len(names)
             if room <= 0:
                 break
-            names += _own_list(k, room)
+            names += _own_list(config, k, room)
     own = found["own"]
     url = reverse("site-schema")
     return {
@@ -4965,7 +5025,9 @@ def gilt(config: dict, code: str, user, tenant=None) -> dict | None:
         "own": own,
         "own_text": _("%(objects)s mit eigener Struktur")
         % {"objects": own_objects_text(kinds, own)},
-        "names": [{"url": f"{url}?seite={c}", "label": n} for c, n in names] if may else None,
+        "names": [{"url": f"{url}?{urlencode({'seite': c})}", "label": n} for c, n in names]
+        if may
+        else None,
         "more": max(0, own - len(names)) if may else 0,
         "not_here": ngettext(
             "Änderungen hier gelten dort nicht.",
@@ -5015,7 +5077,10 @@ def own_plate(request, config: dict, code: str, draft, obj=None) -> dict | None:
         state = "b"
     else:
         state = "b" if saved_own else "a"
-    delta = 1 if saved_own and state == "a" else -1 if not saved_own and state == "b" else 0
+    # поправка счёта на показ этой страницы: «своя» в `counts` (копия или `{}` со старыми
+    # отличиями, `counted_own`) в состоянии A — из наследующих; не «своя» в B — из своих
+    counted = counted_own(config, r, obj)
+    delta = 1 if counted and state == "a" else -1 if not counted and state == "b" else 0
     try:
         object_structure.require(request.user, r)
         may_edit = True
@@ -5052,6 +5117,9 @@ def own_plate(request, config: dict, code: str, draft, obj=None) -> dict | None:
         "page": page,
         "ref": r,
         "obj": obj,
+        "delta": delta,
+        # a11y 5 (ревью M6c3): `lang` имени объекта — как у имён «Gilt für» (`names_lang`)
+        "lang": names_lang(request.tenant),
     }
 
 
