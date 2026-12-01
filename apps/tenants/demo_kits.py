@@ -25009,14 +25009,31 @@ def _place_kit_tiles(cfg: dict, kit: DemoKit, key: str) -> dict:
 
 
 def _host_ref(host: str, tenant):
-    """Объект своей страницы по старому хосту — разбор кода страницы ядра (`ref_for_code`)."""
-    from apps.core import object_structure as os_
+    """Объект своей страницы по старому хосту → `(Ref, объект)` или None. Разбор вида — как у
+    ядра (`object_structure.dead_hosts`), проверка «объект жив, тип страницы у бизнеса есть» —
+    единым разбором кода страницы (`ref_for_code`)."""
+    import uuid
 
-    for kind in os_.KINDS:
-        r = os_.ref_for_code(f"{kind}@{host}", tenant)
-        if r is not None:
-            return r
-    return None
+    from apps.catalog.models import Category
+    from apps.core import object_structure as os_
+    from apps.promotions.models import Promotion
+
+    if siteconfig.is_promo_group_host(host):
+        groups = Promotion.objects.exclude(group="").values_list("group", flat=True).distinct()
+        key = next((g for g in groups if siteconfig.promo_group_host(g) == host), "")
+        r, obj = os_.Ref("promo_group", key), os_.group_page(key)
+    elif siteconfig.is_object_host(host):
+        kind, hexed = host.split(":", 1)
+        obj = os_.model_of(kind).objects.filter(pk=uuid.UUID(hexed)).first()
+        r = os_.ref(kind, obj) if obj is not None else None
+    else:
+        obj = Category.objects.filter(slug=host[len("catalog:") :]).order_by("pk").first()
+        r = os_.ref("category", obj) if obj is not None else None
+    if r is None or not r.key:
+        return None
+    if os_.ref_for_code(os_.code_of(r, obj), tenant) != r:
+        return None
+    return r, obj
 
 
 def _hosts_to_structures(tenant, cfg: dict, key: str) -> dict:
@@ -25040,13 +25057,11 @@ def _hosts_to_structures(tenant, cfg: dict, key: str) -> dict:
     tenant.site_config = cfg
     with tenant_context(tenant):
         for host in hosts:
-            r = _host_ref(host, tenant)
-            if r is None:
+            found = _host_ref(host, tenant)
+            if found is None:
                 log.warning("apply_kit %s: page host without object dropped: %s", key, host)
                 continue
-            obj = os_.group_page(r.key) if r.kind == "promo_group" else None
-            if r.kind != "promo_group":
-                obj = os_.model_of(r.kind).objects.get(pk=r.key)
+            r, obj = found
             body = os_.candidate(cfg, r, obj, legacy=True)
             base = os_.fingerprint(obj.structure if obj is not None else {})
             os_.write_system(r, body, caller="seed", src="seed", base=base)
