@@ -2128,13 +2128,28 @@ def _legacy_category_rows(norm: dict, r: Ref, obj, shared: list) -> tuple[list, 
         return shared, [], {}
     tr_own = _overlay_by_id(norm, host, own)
     has_blocks = siteconfig.has_own_schema(norm, host)
-    has_axes = any(not x.get("id") for x in own)
+    from apps.catalog import catalog_parts
+
+    # оси хоста категории читаются витриной, только если вид записан явно (правило R5,
+    # `catalog_parts.category_host`): голый ★ или «Kategorien» среди своих блоков — не оси
+    has_axes = catalog_parts.has_parts(own)
     base = own if has_blocks else shared
     if has_axes != has_blocks:
-        donor = own if has_axes else shared
-        base = [x for x in base if x.get("id")]
-        for i, x in enumerate(y for y in donor if not y.get("id")):
-            base.insert(min(i, len(base)), x)
+        # M6b3.1 R1: старая витрина делит блоки источника его ★ (`siteui.category_blocks` →
+        # `split_at_main`): над ★ — прямо перед ★ осей, под ★ — после осей. У источника без ★
+        # все блоки под списком; у осей без ★ при ★ источника — голый ★ после осей (место
+        # списка без полей вида, как маркер общего хоста)
+        axes = [y for y in (own if has_axes else shared) if not y.get("id")]
+        above, below = siteconfig.split_at_main(base)
+        above = [x for x in above if x.get("id")]
+        below = [x for x in below if x.get("id")]
+        at = next((n for n, x in enumerate(axes) if siteconfig.is_main_marker(x)), None)
+        if at is None and any(siteconfig.is_main_marker(x) for x in base):
+            axes, at = [*axes, {"key": siteconfig.MAIN_LIST_KEY}], len(axes)
+        if at is None:
+            base = axes + above + below
+        else:
+            base = axes[:at] + above + axes[at:] + below
     if has_blocks:
         ident = lambda x: [json.dumps([x.get("key"), x.get("data")], sort_keys=True)]  # noqa: E731
         shared_blocks = [x for x in shared if x.get("id")]

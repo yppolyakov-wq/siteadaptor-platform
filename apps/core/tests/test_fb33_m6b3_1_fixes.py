@@ -82,43 +82,76 @@ def _transfer_with_render(site, sm, cat):
 # R1 ───────────────────────────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason="M6b3.1 R1: блоки над ★ уходят под оси")
 def test_legacy_category_axes_only_keeps_shared_blocks_above_main(site):
     cat = legacy(category(slug="herren"))
     set_config(site, page_blocks={"category": SHARED, "catalog:herren": OWN_AXES})
     rows = os_.candidate(site.site_config, os_.ref("category", cat), cat, legacy=True)["rows"]
-    names = _names(rows)
-    assert names.index("l1") < names.index("l2") < names.index("main") < names.index("l3"), names
+    assert _names(rows) == ["page_head", "categories", "l1", "l2", "main", "combos", "l3"]
 
 
-@pytest.mark.xfail(strict=True, reason="M6b3.1 R1: сверка рендера пропускает категорию")
-def test_legacy_category_axes_only_render_same_after_transfer(site, sm):
+#: (общий хост «Alle Kategorien», свой хост категории) — показ старой витрины задают
+#: `siteui.category_blocks` (блоки: свои при `has_own_schema`, делит ★) и
+#: `catalog_parts.category_host` (оси: свои при `has_parts`)
+RENDER_CASES = {
+    # R1 репетиции: свои оси, своих блоков нет — блоки общего хоста над ★ остаются над ★
+    "axes_only": (SHARED, OWN_AXES),
+    # обратная ветка: свои блоки со своим ★, осей нет (голый ★ — не ось)
+    "blocks_only": (
+        [
+            {"key": "page_head", "style": "titelbild"},
+            text_block("s1", "Gemeinsam"),
+            {"key": "categories", "style": "tabs"},
+            {"key": "main", "style": "magazin"},
+            {"key": "combos", "style": "below"},
+        ],
+        [text_block("o1", "Oben"), {"key": "main"}, text_block("o2", "Unten")],
+    ),
+    # у общего хоста нет ★ — его блоки под списком
+    "shared_without_main": (
+        [{"key": "page_head"}, text_block("x1", "A"), text_block("x2", "B")],
+        [{"key": "categories", "style": "tabs"}, {"key": "main", "style": "magazin"}],
+    ),
+    # у своих осей нет ★, у общего хоста есть — место списка между блоками
+    "axes_without_main": (
+        [text_block("x1", "A"), {"key": "main"}, text_block("x2", "B")],
+        [{"key": "page_head", "style": "titelbild"}, {"key": "combos", "style": "above"}],
+    ),
+    "several_below_main": (
+        [text_block("x1", "A"), {"key": "main"}, text_block("x2", "B"), text_block("x3", "C")],
+        [
+            {"key": "combos", "style": "above"},
+            {"key": "categories", "style": "regale"},
+            {"key": "main", "style": "mosaik"},
+        ],
+    ),
+    # свои блоки без ★ — все под списком
+    "own_blocks_without_main": (
+        [
+            {"key": "categories", "style": "tabs"},
+            {"key": "main", "style": "magazin"},
+            {"key": "combos", "style": "below"},
+        ],
+        [text_block("o1", "A"), text_block("o2", "B")],
+    ),
+    # свои блоки со ★, у осей общего хоста ★ нет
+    "own_main_shared_axes_without_main": (
+        [{"key": "page_head", "style": "titelbild"}],
+        [text_block("o1", "A"), {"key": "main"}, text_block("o2", "B")],
+    ),
+}
+
+
+@pytest.mark.parametrize("case", list(RENDER_CASES))
+def test_legacy_category_render_same_after_transfer(site, sm, case):
+    """Поведенческий замок: страница категории до переноса и с копией одна (HTML-сверка
+    команды по всем объектам) — категория получает свою копию, а не «SKIPPED render»."""
+    shared, own = RENDER_CASES[case]
     cat = legacy(category(slug="herren"))
-    set_config(site, page_blocks={"category": SHARED, "catalog:herren": OWN_AXES})
+    set_config(site, page_blocks={"category": shared, "catalog:herren": own})
     _report, skipped = _transfer_with_render(site, sm, cat)
-    assert not skipped
+    assert not skipped, case
     cat.refresh_from_db()
-    assert os_.state_of(cat) == os_.STATE_OWN
-
-
-@pytest.mark.xfail(strict=True, reason="M6b3.1 R1: свой ★ без осей теряется, блоки под осями")
-def test_legacy_category_own_blocks_without_axes_render_same_after_transfer(site, sm):
-    """Обратная ветка: свои блоки категории без осей — оси общего хоста, блоки свои; вид
-    страницы до и после переноса один."""
-    cat = legacy(category(slug="damen"))
-    shared_axes = [
-        {"key": "page_head", "style": "titelbild"},
-        text_block("s1", "Gemeinsam"),
-        {"key": "categories", "style": "tabs"},
-        {"key": "main", "style": "magazin"},
-        {"key": "combos", "style": "below"},
-    ]
-    own_blocks = [text_block("o1", "Oben"), {"key": "main"}, text_block("o2", "Unten")]
-    set_config(site, page_blocks={"category": shared_axes, "catalog:damen": own_blocks})
-    _report, skipped = _transfer_with_render(site, sm, cat)
-    assert not skipped
-    cat.refresh_from_db()
-    assert os_.state_of(cat) == os_.STATE_OWN
+    assert os_.state_of(cat) == os_.STATE_OWN, case
 
 
 # R2 ───────────────────────────────────────────────────────────────────────────────────────
