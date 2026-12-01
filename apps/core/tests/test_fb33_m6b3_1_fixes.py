@@ -187,3 +187,75 @@ def test_migrate_exit_agrees_with_residue_on_no_lh(site, capsys):
         if mode == "migrate":
             assert "Готово" not in out.out + out.err
     assert codes["residue"] != 0 and codes["migrate"] != 0, codes
+
+
+# ревью среза ─────────────────────────────────────────────────────────────────────────────
+
+
+def _call(site, capsys):
+    try:
+        call_command("migrate_object_structures", schema=site.schema_name)
+        code = 0
+    except SystemExit as exc:
+        code = exc.code
+    out = capsys.readouterr()
+    return code, out.out, out.err
+
+
+@pytest.mark.xfail(strict=True, reason="M1: занятый объект считается дважды")
+def test_busy_transfer_does_not_count_residue_twice(site, sm, capsys, monkeypatch):
+    from collections import Counter
+
+    monkeypatch.setattr(
+        sm,
+        "migrate_schema",
+        lambda tenant, **kw: sm.Report(schema=tenant.schema_name, busy=Counter({"product": 1})),
+    )
+    monkeypatch.setattr(
+        sm,
+        "residue_schema",
+        lambda tenant: sm.Report(
+            schema=tenant.schema_name, residue=[("product", "p-busy", "legacy")]
+        ),
+    )
+    code, out, err = _call(site, capsys)
+    assert code != 0
+    assert "RESIDUE" not in out
+    assert "остаток не сверен" in out + err
+    assert "Готово" not in out + err
+
+
+@pytest.mark.xfail(strict=True, reason="M2: сбой обхода остатка теряет отчёт переноса")
+def test_residue_failure_after_transfer_keeps_report(site, sm, capsys, monkeypatch):
+    from collections import Counter
+
+    def fake_migrate(tenant, **kw):
+        report = sm.Report(schema=tenant.schema_name, own=Counter({"product": 1}), bumped=True)
+        report.owned.append(("product", "p-own"))
+        return report
+
+    def boom(tenant):
+        raise RuntimeError("secret business text")
+
+    monkeypatch.setattr(sm, "migrate_schema", fake_migrate)
+    monkeypatch.setattr(sm, "residue_schema", boom)
+    code, out, err = _call(site, capsys)
+    assert code != 0
+    assert f"{site.schema_name} OWN product p-own" in out
+    assert f"{site.schema_name} FAILED - - RuntimeError" in out
+    assert "своих 1" in out
+    assert "secret business text" not in out + err
+
+
+@pytest.mark.xfail(strict=True, reason="L1: памятка, записанная во время отката, остаётся")
+def test_undo_clears_memo_written_during_pass(site, sm, monkeypatch):
+    schema = site.schema_name
+    real = sm._fresh_config
+
+    def racing(tenant):
+        sm._memo_set(schema, {"product:x": ["v", "h", ""]})  # параллельный перенос
+        return real(tenant)
+
+    monkeypatch.setattr(sm, "_fresh_config", racing)
+    sm.undo_schema(site)
+    assert sm._memo_get(schema) == {}
