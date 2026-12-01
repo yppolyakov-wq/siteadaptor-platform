@@ -59,6 +59,9 @@ class Kind:
     list_route: str  # право просмотра имён — маршрут списка вида
     objects: object  # подпись вида во множественном числе (`gettext_lazy`)
     for_all: object  # «Für alle …» (`gettext_lazy`)
+    like_all: object = (
+        ""  # M6c4: «Wie alle …» строки «Seite im Shop» формы объекта (`gettext_lazy`)
+    )
     object_page: bool = True  # хост `<kind>:<hex>` (`OBJECT_KINDS`, `OBJECT_HOST_KINDS`)
     shares_sections: bool = True  # `detail_parts.OBJECT_SHARED`, `OBJECT_EDIT_VIEWS`
     has_layout: bool = True  # `LAYOUT_KINDS`
@@ -80,6 +83,7 @@ KINDS: dict[str, Kind] = {
             "catalog:product-list",
             gettext_lazy("Produkte"),
             gettext_lazy("Für alle Produkte"),
+            like_all=gettext_lazy("Wie alle Produktseiten"),
             fixed_order=True,
         ),
         Kind(
@@ -93,6 +97,7 @@ KINDS: dict[str, Kind] = {
             "booking:services",
             gettext_lazy("Leistungen"),
             gettext_lazy("Für alle Leistungen"),
+            like_all=gettext_lazy("Wie alle Leistungsseiten"),
             orderable=True,
         ),
         Kind(
@@ -106,6 +111,7 @@ KINDS: dict[str, Kind] = {
             "stays:units",
             gettext_lazy("Zimmer"),
             gettext_lazy("Für alle Zimmer"),
+            like_all=gettext_lazy("Wie alle Zimmerseiten"),
             fixed_order=True,
         ),
         Kind(
@@ -119,6 +125,7 @@ KINDS: dict[str, Kind] = {
             "events:list",
             gettext_lazy("Veranstaltungen"),
             gettext_lazy("Für alle Veranstaltungen"),
+            like_all=gettext_lazy("Wie alle Veranstaltungsseiten"),
             orderable=True,
         ),
         Kind(
@@ -132,6 +139,7 @@ KINDS: dict[str, Kind] = {
             "promotions:promotion-list",
             gettext_lazy("Aktionen"),
             gettext_lazy("Für alle Aktionen"),
+            like_all=gettext_lazy("Wie alle Aktionsseiten"),
             shares_sections=False,
             has_layout=False,
             fixed_order=True,
@@ -148,6 +156,7 @@ KINDS: dict[str, Kind] = {
             "events:tour-list",
             gettext_lazy("Touren"),
             gettext_lazy("Für alle Touren"),
+            like_all=gettext_lazy("Wie alle Tourseiten"),
             orderable=True,
         ),
         Kind(
@@ -161,6 +170,7 @@ KINDS: dict[str, Kind] = {
             "catalog:category-list",
             gettext_lazy("Kategorien"),
             gettext_lazy("Für alle Kategorien"),
+            like_all=gettext_lazy("Wie alle Kategorieseiten"),
             object_page=False,
             shares_sections=False,
             has_layout=False,
@@ -176,6 +186,7 @@ KINDS: dict[str, Kind] = {
             "promotions:promotion-list",
             gettext_lazy("Aktionsgruppen"),
             gettext_lazy("Für alle Aktionsgruppen"),
+            like_all=gettext_lazy("Wie alle Aktionsgruppen"),
             object_page=False,
             shares_sections=False,
             has_layout=False,
@@ -2853,3 +2864,27 @@ def shop_state(obj, kind: str) -> dict:
     """Строка «Seite im Shop» формы объекта: состояние и код страницы в «Seitenaufbau»."""
     r = ref(kind, obj)
     return {"state": state_of(obj), "code": code_of(r, obj)}
+
+
+def page_row(request, kind: str, obj) -> dict:
+    """FB-33 M6c4 (§9.3): строка «Seite im Shop» формы объекта (`tenant/_object_page_row.html`) —
+    состояние страницы и ссылка на неё в «Seitenaufbau»; одна точка для всех форм объектов.
+    Форма структуру не пишет; у нового объекта строки нет (Y-21) — пустой словарь."""
+    from urllib.parse import urlencode
+
+    from django.urls import reverse
+
+    if obj is None or getattr(obj, "pk", None) is None:
+        return {}
+    config = getattr(getattr(request, "tenant", None), "site_config", None) or {}
+    shop = shop_state(obj, kind)
+    own = shop["state"] == STATE_OWN or (
+        shop["state"] == STATE_LEGACY and has_legacy_data(config, ref(kind, obj), obj)
+    )
+    code = shop["code"]
+    return {
+        "own": own,
+        "n": len(page(config, kind, obj).own_ids) if own else 0,
+        "url": f"{reverse('site-schema')}?{urlencode({'seite': code})}" if code else "",
+        "like_all": _kind(kind).like_all,
+    }

@@ -13,10 +13,9 @@ from django.db.models import Count
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.translation import gettext as _
-from django.utils.translation import gettext_lazy
 from django.views.decorators.http import require_POST
 
-from apps.core import card_forms, freshness, vat
+from apps.core import card_forms, freshness, object_structure, vat
 from apps.core.archetypes import FOOD_BUSINESS_TYPES as _FOOD_BUSINESS_TYPES
 from apps.core.i18n_input import apply_i18n_overlay, extra_locales, i18n_inputs_for
 from apps.core.richtext import clean_input
@@ -214,41 +213,6 @@ def product_create(request):
     )
 
 
-#: FB-33 M6c4 (§9.1 «M6Wo»): подпись строки «Seite im Shop» у страницы, наследующей общую
-LIKE_ALL = {
-    "product": gettext_lazy("Wie alle Produktseiten"),
-    "category": gettext_lazy("Wie alle Kategorieseiten"),
-}
-
-
-def _page_row(request, kind: str, obj) -> dict:
-    """FB-33 M6c4 (§9.3): строка «Seite im Shop» формы объекта — состояние страницы и ссылка
-    на неё в «Seitenaufbau». Форма структуру не пишет; у нового объекта строки нет (Y-21)."""
-    from urllib.parse import urlencode
-
-    from django.urls import reverse
-
-    from apps.core import object_structure
-
-    if obj is None or getattr(obj, "pk", None) is None:
-        return {}
-    config = getattr(getattr(request, "tenant", None), "site_config", None) or {}
-    shop = object_structure.shop_state(obj, kind)
-    own_page = object_structure.page(config, kind, obj)
-    r = object_structure.ref(kind, obj)
-    own = shop["state"] == object_structure.STATE_OWN or (
-        shop["state"] == object_structure.STATE_LEGACY
-        and object_structure.has_legacy_data(config, r, obj)
-    )
-    code = shop["code"]
-    return {
-        "own": own,
-        "n": len(own_page.own_ids) if own else 0,
-        "url": f"{reverse('site-schema')}?{urlencode({'seite': code})}" if code else "",
-        "like_all": LIKE_ALL[kind],
-    }
-
-
 def _faq_ctx(request, product) -> dict:
     from apps.core import object_faq
 
@@ -300,7 +264,7 @@ def product_edit(request, pk):
             "is_create": False,
             "product": product,
             # FB-33 M6c4: строка «Seite im Shop» вместо вкладки «Seitenaufbau»
-            "page_row": _page_row(request, "product", product),
+            "page_row": object_structure.page_row(request, "product", product),
             # FB-33 M2b-2b: свои вопросы FAQ товара (общий редактор форм объекта)
             **_faq_ctx(request, product),
             "variants": product.variants.all(),
@@ -984,7 +948,7 @@ def category_edit(request, pk):
             "category": category,
             "nav": "categories",
             # FB-33 M6c4: строка «Seite im Shop» — вид страницы категории в «Seitenaufbau»
-            "page_row": _page_row(request, "category", category),
+            "page_row": object_structure.page_row(request, "category", category),
             # STU-12j (F9): формы карточки товаров ЭТОЙ категории (плитки, как у товара)
             "category_card_forms": card_forms.forms_for(card_forms.PRODUCT),
             **_i18n_ctx(form, request),
