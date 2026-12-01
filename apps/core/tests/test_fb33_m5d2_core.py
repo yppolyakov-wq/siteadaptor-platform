@@ -709,14 +709,15 @@ def test_link_right_is_the_right_to_open_the_screen(monkeypatch):
     code = object_structure.schema_code("product", product)
     blind = _staff(["sortiment.view", "sortiment.edit", "sortiment.delete"])
     reader = _staff(["sortiment.edit", "sortiment.delete"])
-    from django.http import Http404
+    from apps.core.tests.test_staff_walk import _open as walk_open
 
     for query in ("?seite=product&block=description", f"?seite={code}&block=description"):
         if query.startswith(f"?seite={code}"):
             # FB-33 M6c2b (§8.5 «Просмотр», S-8, решение 11): страница объекта без права
-            # просмотра вида закрыта целиком — 404, окна с причиной нет
-            with pytest.raises(Http404):
-                _staff_part(tenant, blind, query)
+            # просмотра вида закрыта целиком — окна с причиной нет; M6c3 (M6c2b-5): честная
+            # короткая страница 403 вместо голого 404
+            resp = walk_open(f"/dashboard/site/aufbau/{query}", tenant, blind)
+            assert resp.status_code == 403 and "data-schema-no-access" in resp.content.decode()
         else:
             part = _staff_part(tenant, blind, query)
             assert "data-inhalt-link" not in part and "<a " not in part, query
