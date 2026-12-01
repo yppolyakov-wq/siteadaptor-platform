@@ -116,7 +116,6 @@ def _shown(blocks) -> list:
     return [(b["id"], b["key"], b["data"]) for b in blocks]
 
 
-@pytest.mark.xfail(strict=True, reason="H1: языки кита выставляются после записи копий")
 def test_m6_seed_kit_locales_before_structures(monkeypatch):
     """Кит с языками сверх текущих у тенанта: переводы блока хоста едут в копию на все языки
     кита, `write_system` не падает `SchemaError: i18n`."""
@@ -143,7 +142,6 @@ def test_m6_seed_kit_locales_before_structures(monkeypatch):
     assert tr["ru"]["pb-kit-1"]["data"]["title"] == "Добро пожаловать"
 
 
-@pytest.mark.xfail(strict=True, reason="H2: исключение писателя роняет посев кита")
 def test_m6_seed_writer_error_skips_host(monkeypatch, caplog):
     """Ошибка писателя на одном хосте: остальные записаны, пропущенный остаётся в конфиге
     (страница не теряется), посев не падает, в журнале — хост и причина."""
@@ -179,7 +177,6 @@ def test_m6_seed_writer_error_skips_host(monkeypatch, caplog):
     assert "catalog:m6b" in caplog.text
 
 
-@pytest.mark.xfail(strict=True, reason="M2: при исключении tenant.site_config остаётся чужим")
 def test_m6_seed_site_config_untouched_on_error(monkeypatch):
     tenant = TenantFactory(schema_name="public", slug="m6b4m", name="K", business_type="retail")
     Category.objects.create(name="A", slug="m6m")
@@ -195,7 +192,6 @@ def test_m6_seed_site_config_untouched_on_error(monkeypatch):
     assert tenant.site_config == before
 
 
-@pytest.mark.xfail(strict=True, reason="H3: хост встроенной группы снимается как «без объекта»")
 def test_m6_seed_builtin_group_host_moved():
     """Хост встроенной группы (`sys:reservation`) — тем же правилом, что читатель
     (`ref_for_code`): переносится в структуру её страницы, не снимается."""

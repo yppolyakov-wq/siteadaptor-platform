@@ -25011,16 +25011,18 @@ def _place_kit_tiles(cfg: dict, kit: DemoKit, key: str) -> dict:
 def _host_ref(host: str, tenant):
     """Объект своей страницы по старому хосту → `(Ref, объект)` или None. Разбор вида — как у
     ядра (`object_structure.dead_hosts`), проверка «объект жив, тип страницы у бизнеса есть» —
-    единым разбором кода страницы (`ref_for_code`)."""
+    единым разбором кода страницы (`ref_for_code`). Ключ группы — тем же правилом, что
+    читатель: свои группы и встроенные (`sys:*`), без своего списка (ревью M6b4 H3)."""
     import uuid
 
     from apps.catalog.models import Category
     from apps.core import object_structure as os_
-    from apps.promotions.models import Promotion
 
     if siteconfig.is_promo_group_host(host):
-        groups = Promotion.objects.exclude(group="").values_list("group", flat=True).distinct()
-        key = next((g for g in groups if siteconfig.promo_group_host(g) == host), "")
+        # ключ — как у `ref_for_code`: строка страницы группы, иначе живая группа ядра (код
+        # страницы здесь не собирается: литерал «@» ловит сторож адресов засева)
+        row = os_.group_page_for_host(host)
+        key = row.key if row is not None else os_._live_group_key(host)
         r, obj = os_.Ref("promo_group", key), os_.group_page(key)
     elif siteconfig.is_object_host(host):
         kind, hexed = host.split(":", 1)
@@ -25049,24 +25051,46 @@ def _hosts_to_structures(tenant, cfg: dict, key: str) -> dict:
     from django_tenants.utils import tenant_context
 
     from apps.core import object_structure as os_
+    from apps.core.aufbau_draft import DraftConflict
 
     hosts = [h for h in (cfg.get("page_blocks") or {}) if os_.is_structure_host(h)]
     if not hosts:
         return cfg
     log = logging.getLogger(__name__)
+    gone, skipped = set(), 0
+    prev = tenant.site_config
     tenant.site_config = cfg
-    with tenant_context(tenant):
-        for host in hosts:
-            found = _host_ref(host, tenant)
-            if found is None:
-                log.warning("apply_kit %s: page host without object dropped: %s", key, host)
-                continue
-            r, obj = found
-            body = os_.candidate(cfg, r, obj, legacy=True)
-            base = os_.fingerprint(obj.structure if obj is not None else {})
-            os_.write_system(r, body, caller="seed", src="seed", base=base)
+    try:
+        with tenant_context(tenant):
+            for host in hosts:
+                found = _host_ref(host, tenant)
+                if found is None:
+                    log.warning("apply_kit %s: page host without object dropped: %s", key, host)
+                    gone.add(host)
+                    continue
+                r, obj = found
+                # ревью M6b4 H2: битая запись одного хоста не роняет посев — хост остаётся в
+                # конфиге старым хостом (страница не теряется), причина — в журнал
+                try:
+                    body = os_.candidate(cfg, r, obj, legacy=True)
+                    base = os_.fingerprint(obj.structure if obj is not None else {})
+                    os_.write_system(r, body, caller="seed", src="seed", base=base)
+                except (DraftConflict, ValueError) as exc:  # SchemaError — ValueError
+                    skipped += 1
+                    log.warning(
+                        "apply_kit %s: page host kept, structure not written: %s (%s: %s)",
+                        key,
+                        host,
+                        type(exc).__name__,
+                        exc,
+                    )
+                    continue
+                gone.add(host)
+    finally:
+        tenant.site_config = prev  # ревью M6b4 M2: конфиг тенанта присваивает вызывающий
+    if skipped:
+        log.warning("apply_kit %s: %d page host(s) kept as legacy hosts", key, skipped)
     out = dict(cfg)
-    gone = set(hosts)
     out["page_blocks"] = {h: v for h, v in cfg["page_blocks"].items() if h not in gone}
     i18n = {}
     for lang, layer in (cfg.get("i18n") or {}).items():
@@ -25792,10 +25816,18 @@ def apply_kit(tenant, key: str) -> bool:
         demo_i18n.overlay_config(cfg, _demo_locales)
     # FB-33 M6b4 (§7.6): хосты своих страниц кита — в структуры объектов (после оверлея:
     # демо-переводы блоков хоста едут в копию по id); старых хостов кит не оставляет
+    update_fields = ["site_config", "primary_color", "updated_at"]
+    if kit.enabled_locales:  # DL-1: языки витрины (переключатель в шапке демо)
+        # Только валидные коды из реестра LANGUAGES; первый — default_locale. До записи
+        # копий: писатель сверяет переводы копии с языками тенанта (ревью M6b4 H1).
+        valid = [c for c in kit.enabled_locales if c in dict(settings.LANGUAGES)]
+        if valid:
+            tenant.enabled_locales = valid
+            tenant.default_locale = valid[0]
+            update_fields += ["enabled_locales", "default_locale"]
     cfg = _hosts_to_structures(tenant, cfg, key)
     tenant.site_config = cfg
     tenant.primary_color = accent
-    update_fields = ["site_config", "primary_color", "updated_at"]
     if kit_enabled_modules(kit):
         update_fields.append("disabled_modules")
     if kit.delivery.get("enabled"):
@@ -25872,13 +25904,6 @@ def apply_kit(tenant, key: str) -> bool:
         tenant.google_rating_count = int(kit.google_rating.get("count", 0))
         tenant.google_rating_updated_at = timezone.now()
         update_fields += ["google_rating", "google_rating_count", "google_rating_updated_at"]
-    if kit.enabled_locales:  # DL-1: языки витрины (переключатель в шапке демо)
-        # Только валидные коды из реестра LANGUAGES; первый — default_locale.
-        valid = [c for c in kit.enabled_locales if c in dict(settings.LANGUAGES)]
-        if valid:
-            tenant.enabled_locales = valid
-            tenant.default_locale = valid[0]
-            update_fields += ["enabled_locales", "default_locale"]
     tenant.save(update_fields=update_fields)
     _seed_legal_docs(tenant, kit)  # E-2/L5: честное право в демо (вместо placeholder)
     if _demo_locales:  # DL-2/DL-3: переводы контента на все включённые локали
