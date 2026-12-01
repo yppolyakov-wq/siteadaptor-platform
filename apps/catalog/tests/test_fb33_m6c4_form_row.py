@@ -241,7 +241,7 @@ def test_m6_catalog_forms_have_no_tab():
 
 
 def test_m6_card_style_still_saved(user):
-    """101: «Kartenform» живёт в строке «Seite im Shop» и сохраняется формой."""
+    """101: «Kartenform» сохраняется формой; у категории — в строке «Seite im Shop»."""
     p = ProductFactory(name={"de": "Tee", "en": ""}, base_price="2.00")
     req = _req(user, "post", data={**PRODUCT_POST, "card_style": "compact"})
     assert views.product_edit(req, pk=p.pk).status_code == 302
@@ -252,10 +252,10 @@ def test_m6_card_style_still_saved(user):
     assert views.category_edit(_req(user, "post", data=data), pk=cat.pk).status_code == 302
     cat.refresh_from_db()
     assert cat.card_style == "compact"
-    for html in (_product_page(user, p), _category_page(user, cat)):
-        row = _row(html)
-        assert 'name="card_style"' in row, "Kartenform — в строке «Seite im Shop»"
-        assert html.count('name="card_style"') == 1, "одно поле (у категории — плитки)"
+    html = _category_page(user, cat)
+    assert 'name="card_style"' in _row(html), "у категории Kartenform — в строке «Seite im Shop»"
+    assert html.count('name="card_style"') == 1, "одно поле (плитки)"
+    # у товара Kartenform — в «Marketing» (решение 32): замок test_m6c4_1_product_page_row_in_basics
 
 
 # ───────── 102: строка «Seite im Shop» ─────────
@@ -459,3 +459,46 @@ def test_m6_category_long_slug_row_explains(user, site):
     row = _row(_category_page(user, cat, tenant=site))
     assert "<a " not in row
     assert "Nach dem Speichern im Seitenaufbau bearbeiten." in row
+
+
+# ───────── M6c4.1 (решения владельца 31–32, план §1) ─────────
+
+
+def _panel(html: str, name: str) -> str:
+    """Панель вкладки формы товара: от `data-pf-panel="<name>"` до следующей панели."""
+    start = html.find(f'data-pf-panel="{name}"')
+    assert start != -1, name
+    end = html.find('data-pf-panel="', start + 1)
+    return html[start : end if end != -1 else len(html)]
+
+
+@pytest.mark.xfail(strict=True, reason="M6c4.1: строка ещё в «Marketing»")
+def test_m6c4_1_product_page_row_in_basics(user, site):
+    """32: строка «Seite im Shop» товара — внизу вкладки «Basics», не в «Marketing»;
+    Kartenform и FAQ — в «Marketing», поле `card_style` на странице ровно одно."""
+    p = ProductFactory(name={"de": "Tee", "en": ""}, base_price="2.00")
+    html = _product_page(user, p, tenant=site)
+    grund, markt = _panel(html, "grund"), _panel(html, "markt")
+    assert "data-object-page-row" in grund and "data-object-page-row" not in markt
+    assert html.count("data-object-page-row") == 1
+    row = _row(html)
+    assert 'name="card_style"' not in row
+    assert 'name="card_style"' in markt and html.count('name="card_style"') == 1
+    assert "data-product-faq" in markt
+    # строка — последняя в «Basics»: после неё в панели нет полей формы
+    tail = grund[grund.find("data-object-page-row") :]
+    assert "<input" not in tail.split("</fieldset>", 1)[1].split("<script", 1)[0]
+
+
+@pytest.mark.xfail(strict=True, reason="M6c4.1: текст вопроса ещё прежний")
+def test_m6c4_1_leave_texts():
+    """31: у «Gemeinsame Struktur bearbeiten» — честный вопрос (черновик остаётся);
+    у строки «Seite im Shop» формы объекта — прежний (поля формы теряются)."""
+    leave = r"data-ps-leave=\"\{% trans '([^']+)' %\}\""
+    own = (ROOT / "templates/tenant/_schema_own.html").read_text(encoding="utf-8")
+    row = (ROOT / "templates/tenant/_object_page_row.html").read_text(encoding="utf-8")
+    assert re.findall(leave, own) == [
+        "Nicht gespeicherte Änderungen bleiben als Entwurf erhalten und werden noch nicht "
+        "veröffentlicht. Weiter?"
+    ]
+    assert re.findall(leave, row) == ["Ungespeicherte Änderungen gehen verloren."]
