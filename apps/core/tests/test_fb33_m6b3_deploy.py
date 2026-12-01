@@ -22,9 +22,6 @@ import pytest
 ROOT = Path(__file__).resolve().parents[3]
 COMMAND = "migrate_object_structures"
 STEP = "migrate_structures_step"
-STEP_XFAIL = pytest.mark.xfail(
-    strict=True, reason="M6b3 ревью №9: шаг деплоя ещё не вынесен в функцию bash"
-)
 
 
 def _text() -> str:
@@ -45,7 +42,6 @@ def _step_body(text: str) -> str:
     return found.group(0)
 
 
-@STEP_XFAIL
 def test_deploy_sh_migrate_structures_locked_and_last():
     text = _text()
     body = _step_body(text)
@@ -95,7 +91,6 @@ def _run_step(tmp_path, run_rc: int, residue_rc: int) -> tuple[list[str], list[s
     return warns, log.read_text().splitlines()
 
 
-@STEP_XFAIL
 @pytest.mark.parametrize(
     ("run_rc", "residue_rc", "want"),
     [
