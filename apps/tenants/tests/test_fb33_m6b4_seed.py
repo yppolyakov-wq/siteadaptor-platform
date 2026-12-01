@@ -12,7 +12,6 @@ from apps.tenants.tests.factories import TenantFactory
 
 pytestmark = pytest.mark.django_db
 
-_XFAIL = pytest.mark.xfail(strict=True, reason="M6b4: кит пишет структуры — следующий коммит")
 
 TEXT = {"title": "Willkommen im Laden", "body": "Frisch jeden Tag."}
 
@@ -53,7 +52,6 @@ def _structure_hosts(cfg) -> list:
     return hosts
 
 
-@_XFAIL
 def test_m6_seed_kit_categories_in_structure(monkeypatch):
     kit = _kit(monkeypatch)
     tenant = TenantFactory(schema_name="public", slug="m6b4", name="K", business_type="retail")
@@ -74,7 +72,6 @@ def test_m6_seed_kit_categories_in_structure(monkeypatch):
     assert "pb-kit-1" in page.own_ids
 
 
-@_XFAIL
 def test_m6_seed_real_kit_hosts_in_structure():
     """Настоящий кит со своим хостом категории (pranasy: «catalog:catering»)."""
     tenant = TenantFactory(schema_name="public", slug="m6b4p", name="P", business_type="restaurant")
@@ -87,14 +84,12 @@ def test_m6_seed_real_kit_hosts_in_structure():
     assert "anfrage_ref" in keys
 
 
-@_XFAIL
 def test_m6_seeder_version_bumped():
     from apps.tenants import demo_fingerprint
 
     assert demo_fingerprint.SEEDER_VERSION >= 25
 
 
-@_XFAIL
 def test_m6_demo_i18n_block_translations_in_copy(monkeypatch):
     kit = _kit(monkeypatch)
     tenant = TenantFactory(schema_name="public", slug="m6b4i", name="K", business_type="retail")

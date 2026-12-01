@@ -321,10 +321,6 @@ def test_m6r_drop_stray_undo_warns_about_copies(site, capsys):
 # M6b4 (Р3-S4) — фильтр «не тронут» снова «только `{}`»: кит пишет структуры сам ──────────
 
 
-_M6B4 = pytest.mark.xfail(strict=True, reason="M6b4: фильтр сужается следующим коммитом")
-
-
-@_M6B4
 def test_m6r_born_objects_out_of_index(site):
     """M6b4: рождённый `{"v": 1}` наследует общую структуру и старого хранилища не читает —
     из `build_index` (шаг деплоя, остаток, смена слага) он выпадает вместе с «тронутыми»;
@@ -343,7 +339,6 @@ def test_m6r_born_objects_out_of_index(site):
     assert seed == ["alt", "kit"]
 
 
-@_M6B4
 def test_m6r_kit_category_view_survives_seeding(site):
     """Тот же путь, что у кита: рождённая категория со своим кодом из спеки получает строки
     своего хоста (`migrate_objects` по индексу сидера)."""
@@ -362,7 +357,6 @@ def test_m6r_kit_category_view_survives_seeding(site):
     assert catalog_parts.legacy_code(view) == "schaufenster"
 
 
-@_M6B4
 def test_m6r_born_category_slug_change_drops_dead_host(site):
     """Рождённая категория старый хост не читает: при смене слага он — мёртвые данные и
     снимается, за слагом не едет (§4.4 №1)."""

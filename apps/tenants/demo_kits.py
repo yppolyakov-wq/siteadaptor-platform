@@ -25008,6 +25008,62 @@ def _place_kit_tiles(cfg: dict, kit: DemoKit, key: str) -> dict:
     return new
 
 
+def _host_ref(host: str, tenant):
+    """Объект своей страницы по старому хосту — разбор кода страницы ядра (`ref_for_code`)."""
+    from apps.core import object_structure as os_
+
+    for kind in os_.KINDS:
+        r = os_.ref_for_code(f"{kind}@{host}", tenant)
+        if r is not None:
+            return r
+    return None
+
+
+def _hosts_to_structures(tenant, cfg: dict, key: str) -> dict:
+    """FB-33 M6b4 (план M6 §7.6, §4.4 №1): хосты категорий, акций и групп кита
+    (`catalog:<slug>` из спеки, строки своих шаблонов после `migrate_objects`) превращаются в
+    структуры объектов писателем — `candidate(legacy=True)` → `write_system(caller="seed")` —
+    и убираются из конфига вместе с их позиционными переводами (`i18n.<язык>.page_blocks`).
+    Хост без живого объекта или с выключенным типом страницы — мёртвые данные: снимается с
+    записью в журнал. Писатель проверяет копию по конфигу сайта соединения: на время записи
+    `tenant.site_config` — собираемый конфиг, соединение — на тенанте кита."""
+    import logging
+
+    from django_tenants.utils import tenant_context
+
+    from apps.core import object_structure as os_
+
+    hosts = [h for h in (cfg.get("page_blocks") or {}) if os_.is_structure_host(h)]
+    if not hosts:
+        return cfg
+    log = logging.getLogger(__name__)
+    tenant.site_config = cfg
+    with tenant_context(tenant):
+        for host in hosts:
+            r = _host_ref(host, tenant)
+            if r is None:
+                log.warning("apply_kit %s: page host without object dropped: %s", key, host)
+                continue
+            obj = os_.group_page(r.key) if r.kind == "promo_group" else None
+            if r.kind != "promo_group":
+                obj = os_.model_of(r.kind).objects.get(pk=r.key)
+            body = os_.candidate(cfg, r, obj, legacy=True)
+            base = os_.fingerprint(obj.structure if obj is not None else {})
+            os_.write_system(r, body, caller="seed", src="seed", base=base)
+    out = dict(cfg)
+    gone = set(hosts)
+    out["page_blocks"] = {h: v for h, v in cfg["page_blocks"].items() if h not in gone}
+    i18n = {}
+    for lang, layer in (cfg.get("i18n") or {}).items():
+        pb = layer.get("page_blocks") if isinstance(layer, dict) else None
+        if isinstance(pb, dict) and gone & set(pb):
+            layer = {**layer, "page_blocks": {h: v for h, v in pb.items() if h not in gone}}
+        i18n[lang] = layer
+    if i18n:
+        out["i18n"] = i18n
+    return out
+
+
 def apply_kit(tenant, key: str) -> bool:
     """Наполнить тенант полноценным демо-сайтом по киту. False — неизвестный кит.
 
@@ -25696,7 +25752,8 @@ def apply_kit(tenant, key: str) -> bool:
     # своих хостов, как после переноса `materialize_page_axes` (сверка по осям)
     from apps.core import page_axes_objects
 
-    _idx = page_axes_objects.build_index()
+    # FB-33 M6b4: индекс сидера — с только что рождёнными объектами кита (`{"v": 1}`)
+    _idx = page_axes_objects.build_index(seed=True)
     # B3a: свои шаблоны категорий кита — из спеки (поле `Category.page_style` не пишется)
     _idx.categories = [
         page_axes_objects.CategoryRef(r.slug, kit_cat_codes.get(r.slug, ""), r.parent_slug)
@@ -25718,6 +25775,9 @@ def apply_kit(tenant, key: str) -> bool:
         from . import demo_i18n
 
         demo_i18n.overlay_config(cfg, _demo_locales)
+    # FB-33 M6b4 (§7.6): хосты своих страниц кита — в структуры объектов (после оверлея:
+    # демо-переводы блоков хоста едут в копию по id); старых хостов кит не оставляет
+    cfg = _hosts_to_structures(tenant, cfg, key)
     tenant.site_config = cfg
     tenant.primary_color = accent
     update_fields = ["site_config", "primary_color", "updated_at"]
