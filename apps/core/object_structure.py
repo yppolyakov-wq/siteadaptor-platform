@@ -2612,6 +2612,16 @@ def losses(config, r: Ref, obj, copy) -> list:
     for key in sec.get("hidden") or []:
         if key not in shared_sec["hidden"]:
             diffs.append(gettext("„%(name)s“ ausgeblendet") % {"name": labels.get(key, key)})
+    # ревью M6c4 (A2a, Y-8): раздел, скрытый в общей, показан здесь (копия его видела — `seen`;
+    # раздел новее копии следует общей и не теряется)
+    own_hidden, own_seen = set(sec.get("hidden") or []), set(sec.get("seen") or [])
+    for key in shared_sec["hidden"]:
+        if key in own_seen and key not in own_hidden:
+            diffs.append(gettext("„%(name)s“ eingeblendet") % {"name": labels.get(key, key)})
+    # свой порядок разделов: общие ключи в другом порядке (новые/ушедшие разделы — не отличие)
+    own_order = [k for k in sec.get("order") or [] if k in shared_sec["order"]]
+    if own_order != [k for k in shared_sec["order"] if k in own_order]:
+        diffs.append(gettext("Eigene Reihenfolge der Abschnitte"))
     shared_set = _shared_settings(norm, r.kind)
     for code, value in (copy.get("settings") or {}).items():
         if shared_set.get(code) != value:

@@ -114,7 +114,6 @@ def _texts(site, r, obj, copy) -> list:
     return [x["text"] for x in os_.losses(site.site_config, r, obj, copy)]
 
 
-@pytest.mark.xfail(strict=True, reason="M6c4 ревью A2a: losses() не видит свой порядок разделов")
 def test_m6c4_losses_list_own_section_order(site):
     """Копия, где изменён только порядок разделов, — не «Dabei geht nichts verloren.»."""
     ev = event()
@@ -128,7 +127,6 @@ def test_m6c4_losses_list_own_section_order(site):
     assert len(texts) == 1 and "Eigene Reihenfolge der Abschnitte" in texts[0], texts
 
 
-@pytest.mark.xfail(strict=True, reason="M6c4 ревью A2a: losses() не видит показанный раздел")
 def test_m6c4_losses_list_section_shown_here_hidden_in_shared(site):
     """Раздел, скрытый в общей структуре и показанный на этой странице, — «„…“ eingeblendet»."""
     from apps.core import detail_sections
