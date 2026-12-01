@@ -39,12 +39,20 @@ def test_m6_seed_kit_groups_leave_no_residue(key, btype):
 
 
 def test_m6_seed_kit_groups_with_entry_not_read_legacy():
-    """aktionsmarkt: «Wochenangebote» и `sys:mystery` — запись вида без своего хоста."""
+    """aktionsmarkt: группы с кодом шаблона в спеке кита (у «Wochenangebote» — без своего
+    хоста) не читаются старым путём; у групп со страницей `v` кода шаблона в записи нет, вид
+    типа (`card`, `layout`) остаётся. `sys:mystery` несёт только вид типа — старых данных нет."""
+    from apps.promotions import promo_types
+
+    spec = demo_kits.KITS["aktionsmarkt"].config_patch["promo_groups"]
     tenant = _seed("aktionsmarkt", "grocery")
-    entries = tenant.site_config.get("promo_groups") or {}
     live = {k for k, _l in os_._live_groups()}
-    keys = sorted(k for k in entries if k in live)
-    assert keys, "у кита есть живые группы с записью вида"
+    keys = sorted(k for k in spec if k in live and promo_types.settings_for(spec, k).get("style"))
+    assert "Wochenangebote" in keys
     pages = {p.key: p for p in PromoGroupPage.objects.filter(key__in=keys)}
     legacy = [k for k in keys if k not in pages or os_.state_of(pages[k]) == os_.STATE_LEGACY]
     assert not legacy, legacy
+    entries = tenant.site_config.get("promo_groups") or {}
+    assert not [k for k in keys if promo_types.settings_for(entries, k).get("style")]
+    assert promo_types.settings_for(entries, "Räumung").get("card") == "ring"
+    assert promo_types.settings_for(entries, "sys:mystery") == {"card": "deal"}

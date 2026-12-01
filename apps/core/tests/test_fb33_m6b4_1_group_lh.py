@@ -13,7 +13,6 @@ from apps.core.tests.test_fb33_m6a2_support import promo, set_config, site_ctx, 
 
 pytestmark = pytest.mark.django_db
 
-RED = pytest.mark.xfail(strict=True, reason="M6b4.1: правка следующим коммитом")
 KEY = "Sommer"
 
 
@@ -58,7 +57,6 @@ def _group_residue(sm, site) -> set:
     return {(k, why) for k, _ident, why in sm.residue_schema(site).residue if k == "promo_group"}
 
 
-@RED
 def test_m6_type_view_change_after_migrate_is_not_residue(site, sm):
     _migrated(site, sm)
     # охват «Den ganzen Typ» / экран типов: форма карточки и раскладка — новые
@@ -83,7 +81,6 @@ def test_m6_group_template_code_edit_after_migrate_is_residue(site, sm):
     assert _group_residue(sm, site) == {("promo_group", "lh")}
 
 
-@RED
 def test_m6_group_lh_ignores_type_view(site, sm):
     """Формула: `lh` группы с одним видом типа (без хоста и кода) — «старых данных нет»."""
     promo(group=KEY)

@@ -1694,12 +1694,22 @@ def test_dl20_aktionsmarkt_group_pages_inherit_and_override():
     )
     assert "promo_group_style" not in cfg["site_defaults"]
     groups = cfg["promo_groups"]
-    assert groups["Räumung"]["style"] == "countdown"
-    assert groups["Anti-Food-Waste"]["style"] == "schaufenster"
+    # FB-33 M6b4.1 (осознанная переписка): свой шаблон группы — в её структуре (копия кита со
+    # строками шаблона); код `promo_groups[key].style` у страницы с `v` не читается (§8.1 №9) —
+    # кит его не оставляет. Группа с одним кодом без хоста («Wochenangebote») помечена
+    # «наследует», как её пометил бы перенос.
+    from apps.core import object_structure as os_
+    from apps.promotions.models import PromoGroupPage
+
+    pages = {p.key: p for p in PromoGroupPage.objects.all()}
+    for key in ("Räumung", "Anti-Food-Waste"):
+        assert os_.state_of(pages[key]) == os_.STATE_OWN, key
+        assert "style" not in groups[key], key
+    assert os_.state_of(pages["Wochenangebote"]) == os_.STATE_INHERIT
+    assert "Wochenangebote" not in groups
     # PT-8: вид типа задан целиком — карточка и раскладка, а не только шаблон
     assert groups["Räumung"]["card"] == "ring"
     assert groups["Anti-Food-Waste"]["layout"]["scroll"] is True
-    assert groups["Wochenangebote"] == "regale"  # только шаблон → прежняя строка
     assert groups["sys:mystery"]["card"] == "deal"  # встроенный тип — та же ось
     # прежние оси site_defaults не затёрты мерджем config_patch (один уровень вглубь)
     assert cfg["site_defaults"]["card_style"] == "regal"

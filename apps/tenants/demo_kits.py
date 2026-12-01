@@ -25103,12 +25103,14 @@ def _hosts_to_structures(tenant, cfg: dict, key: str) -> dict:
     return out
 
 
-def _mark_legacy_groups(tenant, cfg: dict, key: str) -> None:
-    """FB-33 M6b4.1 (план M6 §7.6, §8.1 №1): живые группы акций, у которых после
-    `_hosts_to_structures` остались старые данные (запись вида `promo_groups[key]` без своего
-    хоста), но нет страницы с `v`, кит помечает «наследует» писателем
-    (`write_system(None, caller="seed")`) — как их пометил бы перенос. Иначе после каждого
-    пересева они читаются старым путём и дают остаток `legacy` шага [8]."""
+def _mark_legacy_groups(tenant, cfg: dict, key: str) -> dict:
+    """FB-33 M6b4.1 (план M6 §7.6, §8.1 №1, №9): живые группы акций, у которых после
+    `_hosts_to_structures` остались старые данные (код шаблона `promo_groups[key].style` без
+    своего хоста), но нет страницы с `v`, кит помечает «наследует» писателем
+    (`write_system(None, caller="seed")`) — как их пометил бы перенос. Код шаблона у групп
+    со страницей `v` не читается (§8.1 №9) и новым кодом не пишется (FB-31.7 B1b-2) — кит его
+    из записи убирает; вид типа (`card`, `layout`) остаётся. Иначе каждый пересев давал
+    остаток шага [8] (`legacy` / `no_lh`). → конфиг кита."""
     import logging
 
     from django_tenants.utils import tenant_context
@@ -25117,8 +25119,9 @@ def _mark_legacy_groups(tenant, cfg: dict, key: str) -> None:
     from apps.core import structure_migration
     from apps.core.aufbau_draft import DraftConflict
 
-    if not cfg.get("promo_groups"):
-        return
+    groups = cfg.get("promo_groups")
+    if not isinstance(groups, dict) or not groups:
+        return cfg
     prev = tenant.site_config
     tenant.site_config = cfg
     try:
@@ -25141,8 +25144,19 @@ def _mark_legacy_groups(tenant, cfg: dict, key: str) -> None:
                         group,
                         type(exc).__name__,
                     )
+            marked = set(model.objects.filter(structure__has_key="v").values_list("key", flat=True))
     finally:
         tenant.site_config = prev
+    out = {}
+    for group, entry in groups.items():
+        if group in marked and isinstance(entry, str):
+            continue  # строковая запись — только код шаблона
+        if group in marked and isinstance(entry, dict) and "style" in entry:
+            entry = {k: v for k, v in entry.items() if k != "style"}
+            if not entry:
+                continue
+        out[group] = entry
+    return {**cfg, "promo_groups": out}
 
 
 def apply_kit(tenant, key: str) -> bool:
@@ -25868,7 +25882,7 @@ def apply_kit(tenant, key: str) -> bool:
             tenant.default_locale = valid[0]
             update_fields += ["enabled_locales", "default_locale"]
     cfg = _hosts_to_structures(tenant, cfg, key)
-    _mark_legacy_groups(tenant, cfg, key)  # M6b4.1: группы с видом без хоста — не `legacy`
+    cfg = _mark_legacy_groups(tenant, cfg, key)  # M6b4.1: группы без хоста — не `legacy`
     tenant.site_config = cfg
     tenant.primary_color = accent
     if kit_enabled_modules(kit):
