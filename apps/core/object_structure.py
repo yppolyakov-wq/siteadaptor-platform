@@ -550,6 +550,11 @@ PATCH_CALLERS = {
 SOURCES = ("migrate", "seed")
 #: системные вызывающие, которые пишут по кандидату — без отпечатка `base` отказ
 BASE_REQUIRED = ("migrate", "seed", "undo")
+#: §8.1 №2 (находка M6b3): перенос и его откат видят мягко удалённые товары и акции
+#: (`all_objects` — восстановленный объект не теряет вид); категории — только живые; прочие
+#: вызывающие корзину не трогают (§5.2 №3)
+TRASH_CALLERS = ("migrate", "undo")
+TRASH_KINDS = ("product", "promo")
 USER_KEYS = frozenset({"rows", "sections", "settings", "i18n"})
 SYSTEM_KEYS = frozenset({"v", "src", "lh"})
 SECTION_KEYS = ("hidden", "order", "seen", "layout")
@@ -1379,11 +1384,18 @@ def _lock_tenant(*, migrate: bool = False, tenant=None):
     return Tenant.objects.select_for_update().get(pk=pk)
 
 
-def _lock_object(r: Ref, *, create: bool = False, skip_locked: bool = False):
+def _rows_of(kind: str, *, trash: bool = False):
+    """Менеджер строк вида: живые; `trash` (перенос, `TRASH_CALLERS`) — у `TRASH_KINDS`
+    вместе с корзиной."""
+    model = model_of(kind)
+    return model.all_objects if trash and kind in TRASH_KINDS else model.objects
+
+
+def _lock_object(r: Ref, *, create: bool = False, skip_locked: bool = False, trash: bool = False):
     """Строка объекта под блокировкой `FOR NO KEY UPDATE` (Р3-D5); вызывается только после
     `_lock_tenant` (порядок Tenant → объект). Группа: строка создаётся только при `create`.
     `skip_locked` — команды деплоя (`patch_system`): занятая строка — None, как исчезнувшая
-    (отличает их вызывающий)."""
+    (отличает их вызывающий). `trash` — перенос: товары и акции и из корзины (`_rows_of`)."""
     from django.db import IntegrityError, transaction
 
     model = model_of(r.kind)
@@ -1393,7 +1405,8 @@ def _lock_object(r: Ref, *, create: bool = False, skip_locked: bool = False):
         except (TypeError, ValueError, AttributeError) as exc:
             raise _error("gone") from exc
         return (
-            model.objects.select_for_update(no_key=True, skip_locked=skip_locked)
+            _rows_of(r.kind, trash=trash)
+            .select_for_update(no_key=True, skip_locked=skip_locked)
             .filter(pk=pk)
             .first()
         )
@@ -1545,7 +1558,7 @@ def write_system(r: Ref, structure, *, caller, src=None, base=None) -> dict:
         value = _check(r, materialize(r.kind, payload), system=True)
     with transaction.atomic():
         locked = _lock_tenant(migrate=caller == "migrate")
-        obj = _lock_object(r, create=True)
+        obj = _lock_object(r, create=True, trash=caller in TRASH_CALLERS)
         if obj is None:
             raise _error("gone")
         if base is not None and base != fingerprint(obj.structure):
@@ -1954,7 +1967,8 @@ def mark_inherit_batch(kind: str, pks, *, config_hash: str) -> list:
         with transaction.atomic():
             _lock_tenant(migrate=True)
             got = list(
-                model.objects.select_for_update(no_key=True, skip_locked=True)
+                _rows_of(kind, trash=True)
+                .select_for_update(no_key=True, skip_locked=True)
                 .filter(pk__in=batch, structure={})
                 .values_list("pk", flat=True)
             )
@@ -1976,7 +1990,8 @@ def unmark_batch(kind: str, pks) -> int:
         with transaction.atomic():
             _lock_tenant(migrate=True)
             rows = list(
-                model.objects.select_for_update(no_key=True, skip_locked=True)
+                _rows_of(kind, trash=True)
+                .select_for_update(no_key=True, skip_locked=True)
                 .filter(pk__in=batch, structure__src="migrate")
                 .exclude(structure__has_key="rows")
                 .values_list("pk", flat=True)
@@ -2018,14 +2033,20 @@ def _legacy_object_rows(norm: dict, r: Ref, obj, shared: list) -> tuple[list, li
     shared = _with_own_axes(
         shared, [x for x in own_rows if not x.get("id") and x.get("key") in axis_keys]
     )
-    if not own_ids:
-        return shared, [], {}
     keys, flow = _registry(r.kind)
     order = (
         list(flow)
         if spec.fixed_order or not flow
         else effective_full_order(norm, section_module(r.kind), obj)
     )
+    # находка M6b3: свой порядок разделов без своих блоков — якоря общих строк встают по
+    # порядку объекта (иначе копия не проходит проверку порядка и перенос её пропускает)
+    if not own_ids and (
+        spec.fixed_order
+        or not flow
+        or order == detail_parts.full_order(norm, section_module(r.kind))
+    ):
+        return shared, [], {}
     sa = detail_parts.anchors(shared, spec.shared, order) if flow else {"placed": False}
     oa = detail_parts.anchors(own_rows, host, order) if flow else {"placed": False}
     if not sa["placed"] and not oa["placed"]:

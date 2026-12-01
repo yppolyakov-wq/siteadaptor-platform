@@ -43,7 +43,6 @@ def _trash(obj):
 # 1 ────────────────────────────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason="M6c4/B2c: перенос не видит корзину")
 @pytest.mark.parametrize("make,kind", [(product, "product"), (promo, "promo")])
 def test_m6c4_migrate_marks_trashed_products_and_promos(site, make, kind):
     obj = _trash(legacy(make()))
@@ -59,7 +58,6 @@ def test_m6c4_migrate_skips_trashed_categories(site):
     assert stored(cat) == {}
 
 
-@pytest.mark.xfail(strict=True, reason="M6c4/B2c: перенос не видит корзину")
 @pytest.mark.parametrize("make,kind", [(product, "product"), (promo, "promo")])
 def test_m6c4_write_system_migrate_reaches_trash_others_do_not(site, make, kind):
     obj = _trash(legacy(make()))
@@ -88,7 +86,6 @@ def test_m6c4_write_system_migrate_skips_trashed_category(site):
 # 2 ────────────────────────────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason="M6c4/B2c: кандидат падает в SchemaError(order)")
 def test_m6c4_legacy_candidate_takes_object_order_over_shared_anchors(site):
     ev = legacy(event(page_override={"order": ["idea", "for_whom"]}))
     shared = [{"key": "for_whom"}, text_block("pb-s", "Gemeinsam"), {"key": "idea"}]
