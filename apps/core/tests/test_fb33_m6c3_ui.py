@@ -211,6 +211,16 @@ def test_m6_single_live_region_single_text(site, monkeypatch):
 # 93 (A2) ──────────────────────────────────────────────────────────────────────────────────
 
 
+RESET_PAGE = Path("templates/tenant/schema_reset.html")
+RESET_TEXT = Path("templates/tenant/_schema_reset_text.html")
+AUFBAU_JS = Path("static/js/aufbau.js")
+
+
+def _reset_box(html: str) -> str:
+    m = re.search(r"<div[^>]*data-schema-reset-box.*?</form>", html, re.S)
+    return m.group(0) if m else ""
+
+
 @pytest.mark.xfail(strict=True, reason="M6c3/A2: страница сброса без JS")
 def test_m6_reset_without_js_page(site, monkeypatch):
     full_rights(monkeypatch)
@@ -219,24 +229,105 @@ def test_m6_reset_without_js_page(site, monkeypatch):
     _obj, code = _own_product(o)
     html = _screen(o, {"seite": code, "zuruecksetzen": "1"})
     assert "<title>Zurücksetzen – „Roggenbrot“ – Seitenaufbau" in html
-    assert 'aria-current="page"' in html and "Eigene Struktur verwerfen" in html
+    nav = re.search(r'<nav aria-label="Brotkrumen".*?</nav>', html, re.S).group(0)
+    assert 'aria-current="page"' in nav and "Seitenaufbau" in nav and "Roggenbrot" in nav
+    box = _reset_box(html)
+    assert re.search(r'<h1[^>]*id="schema-reset-title"', box)
+    assert "„Roggenbrot“ zeigt danach wieder die gemeinsame Struktur „Produktseite“." in box
+    # список потерь — <ul>, блок «nur hier» поимённо
+    assert "Dabei geht verloren:" in box and re.search(r"<ul[^>]*>\s*<li>[^<]*nur für diese", box)
+    assert "Bis dahin können Sie mit „Verwerfen“ alles zurückholen." in box
+    # порядок кнопок: «Abbrechen», затем «Eigene Struktur verwerfen» (op=reset)
+    assert box.index("Abbrechen") < box.index("Eigene Struktur verwerfen")
+    assert re.search(r'<button[^>]*name="op" value="reset"', box)
+    assert "data-site-schema" not in html, "страница подтверждения, а не экран"
+    # «Eigene Struktur verwerfen» → черновик сброса, назад на страницу с фокусом на заголовок
+    from apps.core.site_schema_views import site_schema_view
+
+    resp = site_schema_view(o.req({"seite": code, "op": "reset"}))
+    assert resp.status_code == 302 and resp["Location"].endswith("#schema-title")
+    assert (o.own(code) or {}).get("reset") is True
+    assert 'data-schema-own="a"' in _plate(_screen(o, {"seite": code}))
+
+
+@pytest.mark.xfail(strict=True, reason="M6c3/A2: сброс только там, где есть что сбрасывать")
+def test_m6_reset_page_only_for_own_copy_with_right(site, monkeypatch):
+    from apps.core.site_schema_views import site_schema_view
+
+    full_rights(monkeypatch)
+    _shared(site)
+    o = Owner(site, _user())
+    inherit = _code("product", product(name="Dinkel"))
+    request = o.req()
+    request.GET = request.GET.copy()
+    request.GET.update({"seite": inherit, "zuruecksetzen": "1"})
+    resp = site_schema_view(request)
+    assert resp.status_code == 302 and "zuruecksetzen" not in resp["Location"]
+    _obj, code = _own_product(o)
+    rights(monkeypatch, WEBSITE, "catalog:product-list")  # смотреть можно, править — нет
+    request = o.req()
+    request.GET = request.GET.copy()
+    request.GET.update({"seite": code, "zuruecksetzen": "1"})
+    resp = site_schema_view(request)
+    assert resp.status_code == 302 and "zuruecksetzen" not in resp["Location"]
+
+
+@pytest.mark.xfail(strict=True, reason="M6c3/A2: пустой список потерь и абзац пропущенной копии")
+def test_m6_reset_page_nothing_lost_and_skipped(site, monkeypatch):
+    full_rights(monkeypatch)
+    _shared(site)
+    o = Owner(site, _user())
+    _obj, code = _own_product(o)
+    nothing = {"kind": "nothing", "n": 0, "text": "Dabei geht nichts verloren."}
+    monkeypatch.setattr(os_, "losses", lambda *a, **k: [nothing])
+    monkeypatch.setattr(os_, "was_skipped", lambda r: True)
+    box = _reset_box(_screen(o, {"seite": code, "zuruecksetzen": "1"}))
+    assert "Dabei geht nichts verloren." in box and "Dabei geht verloren:" not in box
+    assert "<ul" not in box.split("data-schema-reset-confirm")[0]
+    assert re.search(r'role="note"[^>]*>Diese Seite wurde nicht automatisch übernommen', box)
 
 
 @pytest.mark.xfail(strict=True, reason="M6c3/A2: один партиал текста сброса")
 def test_m6_reset_page_and_dialog_same_text():
-    assert Path("templates/tenant/_schema_reset_text.html").exists()
-    assert "_schema_reset_text.html" in Path("templates/tenant/schema_reset.html").read_text()
+    page = RESET_PAGE.read_text()
+    text = RESET_TEXT.read_text()
+    assert 'include "tenant/_schema_reset_text.html"' in page
+    for phrase in ("Dabei geht verloren:", "Dabei geht nichts verloren.", "Wirksam erst mit"):
+        assert phrase in text and phrase not in page
+    # окно со скриптами строится из той же страницы (её блока), а не из своей копии текста
+    js = AUFBAU_JS.read_text()
+    assert "data-schema-reset-box" in js and "Dabei geht" not in js
 
 
 @pytest.mark.xfail(strict=True, reason="M6c3/A2: описание окна сброса — только первая фраза")
-def test_m6_reset_dialog_description_short():
-    src = Path("templates/tenant/_schema_reset_text.html").read_text()
-    assert "aria-describedby" in src or "id=" in src
+def test_m6_reset_dialog_description_short(site, monkeypatch):
+    full_rights(monkeypatch)
+    _shared(site)
+    o = Owner(site, _user())
+    _obj, code = _own_product(o)
+    box = _reset_box(_screen(o, {"seite": code, "zuruecksetzen": "1"}))
+    head = box.split(">", 1)[0]
+    assert 'aria-labelledby="schema-reset-title"' in head
+    assert 'aria-describedby="schema-reset-desc"' in head
+    desc = re.search(r'id="schema-reset-desc"[^>]*>(.*?)</p>', box, re.S).group(1)
+    assert (
+        desc.strip() == "„Roggenbrot“ zeigt danach wieder die gemeinsame Struktur „Produktseite“."
+    )
 
 
 @pytest.mark.xfail(strict=True, reason="M6c3/A2: свой контейнер сообщений окна сброса")
-def test_m6_reset_dialog_has_msgs_host():
-    assert "data-bwin-msgs" in Path("templates/tenant/schema_reset.html").read_text()
+def test_m6_reset_dialog_has_msgs_host(site, monkeypatch):
+    full_rights(monkeypatch)
+    _shared(site)
+    o = Owner(site, _user())
+    _obj, code = _own_product(o)
+    box = _reset_box(_screen(o, {"seite": code, "zuruecksetzen": "1"}))
+    assert "data-bwin-msgs" in box
+    # `aufbauError` ищет `dialog.ui-bwin[open] [data-bwin-msgs]` — окно сброса того же класса;
+    # кнопка на время запроса — aria-disabled, итог при любом исходе
+    js = AUFBAU_JS.read_text()
+    chunk = js[js.find("data-schema-reset-box") - 4000 : js.find("data-schema-reset-box") + 6000]
+    assert '"ui-bwin' in chunk and "aria-disabled" in chunk and "aufbauError" in chunk
 
 
 # 94 ───────────────────────────────────────────────────────────────────────────────────────
