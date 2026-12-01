@@ -613,7 +613,7 @@ def _own_product(site, user, rows):
 
 
 #: §5.2a — поимённо (новый обходчик без строки — красный `test_m6_system_callers_cover_walkers`)
-PATCH_CALLERS = ("banner_delete", "demo_i18n", "quick_links", "site_search", "type_scope")
+PATCH_CALLERS = ("banner_delete", "quick_links", "site_search", "type_scope")
 
 
 @pytest.mark.parametrize("caller", PATCH_CALLERS)

@@ -545,7 +545,6 @@ PATCH_CALLERS = {
     "type_scope": True,
     "quick_links": False,
     "site_search": False,
-    "demo_i18n": False,
 }
 SOURCES = ("migrate", "seed")
 #: системные вызывающие, которые пишут по кандидату — без отпечатка `base` отказ
@@ -681,7 +680,7 @@ def group_page_for_host(host):
     return PromoGroupPage.objects.filter(host=host).first()
 
 
-def _live_group_key(host: str) -> str:
+def live_group_key(host: str) -> str:
     from apps.core import site_schema
     from apps.tenants import siteconfig
 
@@ -713,7 +712,7 @@ def ref_for_code(code, tenant=None) -> Ref | None:
         if not siteconfig.is_promo_group_host(host):
             return None
         row = group_page_for_host(host)
-        key = row.key if row is not None else _live_group_key(host)
+        key = row.key if row is not None else live_group_key(host)
         return Ref(kind, key) if key else None
     model = model_of(kind)
     if kind == "category":

@@ -25022,7 +25022,7 @@ def _host_ref(host: str, tenant):
         # ключ — как у `ref_for_code`: строка страницы группы, иначе живая группа ядра (код
         # страницы здесь не собирается: литерал «@» ловит сторож адресов засева)
         row = os_.group_page_for_host(host)
-        key = row.key if row is not None else os_._live_group_key(host)
+        key = row.key if row is not None else os_.live_group_key(host)
         r, obj = os_.Ref("promo_group", key), os_.group_page(key)
     elif siteconfig.is_object_host(host):
         kind, hexed = host.split(":", 1)

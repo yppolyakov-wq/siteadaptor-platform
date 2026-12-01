@@ -163,7 +163,6 @@ WALKERS = {
     "apps/core/list_blocks.py": "type_scope",
     "apps/core/management/commands/detach_quick_links.py": "quick_links",
     "apps/core/management/commands/drop_stray_site_search.py": "site_search",
-    "apps/tenants/demo_i18n.py": "demo_i18n",
 }
 
 
@@ -177,10 +176,6 @@ def _system_calls(tree):
             yield name, caller.value if isinstance(caller, ast.Constant) else None
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="сквозной: обходчики переходят на `patch_system` в M6b1b/M6b2/M6b4; снимает координатор",
-)
 def test_m6_system_callers_cover_walkers():
     used: dict = {}
     for rel, tree in _app_files():
