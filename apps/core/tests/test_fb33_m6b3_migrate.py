@@ -64,7 +64,6 @@ def _two_products(site):
 # 80 ───────────────────────────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason=CORE)
 def test_m6_migrate_dry_run_writes_nothing(site, sm):
     mine, plain = _two_products(site)
     report = sm.migrate_schema(site, dry_run=True)
@@ -73,7 +72,6 @@ def test_m6_migrate_dry_run_writes_nothing(site, sm):
     assert report.dry_run and not report.bumped
 
 
-@pytest.mark.xfail(strict=True, reason=CORE)
 def test_m6_migrate_second_run_is_noop(site, sm):
     mine, plain = _two_products(site)
     first = sm.migrate_schema(site)
@@ -88,7 +86,6 @@ def test_m6_migrate_second_run_is_noop(site, sm):
 # 81 ───────────────────────────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason=CORE)
 def test_m6_migrate_writes_copy_only_on_difference_else_inherit_marked(site, sm):
     mine = legacy(product())
     plain = legacy(product())
@@ -98,7 +95,8 @@ def test_m6_migrate_writes_copy_only_on_difference_else_inherit_marked(site, sm)
         site,
         page_blocks={
             **_own_host("product", mine, text_block("pb-own", "Nur hier")),
-            **_own_host("product", same),
+            # только якорь раздела, блоков нет — вид как у общей
+            **_own_host("product", same, {"key": os_._registry("product")[1][0]}),
         },
     )
     report = sm.migrate_schema(site)
@@ -116,7 +114,6 @@ def test_m6_migrate_writes_copy_only_on_difference_else_inherit_marked(site, sm)
 # 82 ───────────────────────────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason=CORE)
 def test_m6_migrate_rechecks_config_and_object_under_lock(site, sm, monkeypatch):
     from apps.tenants.models import Tenant
 
@@ -132,7 +129,7 @@ def test_m6_migrate_rechecks_config_and_object_under_lock(site, sm, monkeypatch)
 
     def candidate(config, r, obj, *, legacy=False):
         calls.append(r)
-        if len(calls) == 1:
+        if r.key == mine.pk and sum(1 for x in calls if x.key == mine.pk) == 1:
             # пока кандидат строится без блокировок, сайт сохранили: под блокировкой конфиг
             # другой — кандидат строится заново (один повтор)
             changed = {**blocks, **_own_host("product", mine, text_block("pb-own", "Neu"))}
@@ -179,7 +176,6 @@ def test_m6_render_identical_after_transfer(site, sm):
         assert sm.signature(site.site_config, kind, obj) == before[kind], kind
 
 
-@pytest.mark.xfail(strict=True, reason=CORE)
 def test_m6_migrate_skips_on_signature_mismatch(site, sm, monkeypatch):
     mine, _plain = _two_products(site)
     real = os_.candidate
@@ -202,7 +198,6 @@ def test_m6_migrate_skips_on_signature_mismatch(site, sm, monkeypatch):
 # 84 ───────────────────────────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason=CORE)
 def test_m6_migrate_category_slug_reuse_goes_to_alive(site, sm):
     dead = legacy(category(slug="brot"))
     dead.delete()
@@ -236,7 +231,6 @@ def test_m6_migrate_trashed_products_promos_transferred(site, sm):
 # 85 ───────────────────────────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason=CORE)
 def test_m6_migrate_undo_restores_inherit_marked(site, sm):
     mine, plain = _two_products(site)
     born = product()  # рождён новым кодом: `{"v": 1}` без `src` — не наш
@@ -247,7 +241,6 @@ def test_m6_migrate_undo_restores_inherit_marked(site, sm):
     assert report.undone["product"] == 2 and not report.left
 
 
-@pytest.mark.xfail(strict=True, reason=CORE)
 def test_m6_residue_reports_legacy_edits_on_marked(site, sm):
     mine, plain = _two_products(site)
     sm.migrate_schema(site)
@@ -265,7 +258,6 @@ def test_m6_residue_reports_legacy_edits_on_marked(site, sm):
     assert report.notes["dead_host"], "мёртвые хосты помеченных — в отчёте (числом)"
 
 
-@pytest.mark.xfail(strict=True, reason=CORE)
 def test_m6_undo_batches_inherit_and_reports_lh_mismatch(site, sm, monkeypatch):
     monkeypatch.setattr(os_, "MIGRATE_BATCH", 2)
     plain = [legacy(product()) for _ in range(5)]
@@ -300,7 +292,6 @@ def test_m6_undo_batches_inherit_and_reports_lh_mismatch(site, sm, monkeypatch):
     assert report.undone["product"] == 6 and report.left["product"] == 1
 
 
-@pytest.mark.xfail(strict=True, reason=CORE)
 def test_m6_residue_marked_without_lh(site, sm):
     born = product()  # `{"v": 1}`: старых данных не было — любые старые данные теперь остаток
     marked = legacy(product())
@@ -391,7 +382,6 @@ def test_m6_migrate_rejects_public(site):
 # 87 ───────────────────────────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason=CORE)
 def test_m6_migrate_bumps_cache_once_per_schema(site, sm, monkeypatch):
     a = legacy(product())
     b = legacy(product())
@@ -416,7 +406,6 @@ def test_m6_migrate_bumps_cache_once_per_schema(site, sm, monkeypatch):
     assert bumps == [], "ничего не записано — сброса нет"
 
 
-@pytest.mark.xfail(strict=True, reason=CORE)
 def test_m6_migrate_no_post_save_no_updated_at(site, sm):
     from django.db.models.signals import post_save
 
@@ -441,7 +430,6 @@ def test_m6_migrate_no_post_save_no_updated_at(site, sm):
 # 89 ───────────────────────────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason=CORE)
 def test_m6_migrate_reports_ghosts_overcap_series_unknown_version(site, sm, monkeypatch):
     import uuid
 
@@ -483,7 +471,6 @@ def test_m6_migrate_reports_ghosts_overcap_series_unknown_version(site, sm, monk
 # 125 ──────────────────────────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason=CORE)
 def test_m6_migrate_mass_mark_batched_skip_locked_under_tenant_lock(site, sm, monkeypatch):
     monkeypatch.setattr(os_, "MIGRATE_BATCH", 2)
     objs = [legacy(product()) for _ in range(5)]
@@ -509,7 +496,6 @@ def test_m6_migrate_mass_mark_batched_skip_locked_under_tenant_lock(site, sm, mo
 # 126 ──────────────────────────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason=CORE)
 def test_m6_migrate_object_tx_is_outermost(site, sm, monkeypatch):
     a = legacy(product())
     b = legacy(product())
@@ -542,7 +528,6 @@ def test_m6_migrate_object_tx_is_outermost(site, sm, monkeypatch):
 # 127 ──────────────────────────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason=CORE)
 def test_m6_migrate_skips_host_claimed_by_marked(site, sm):
     owner = legacy(category(slug="brot"))
     set_config(site, page_blocks={"catalog:brot": [text_block("pb-c", "Brot")]})
@@ -584,7 +569,6 @@ def _noop_queries(site, sm, monkeypatch, n: int) -> int:
     return len(ctx.captured_queries)
 
 
-@pytest.mark.xfail(strict=True, reason=CORE)
 def test_m6_migrate_noop_run_query_budget(site, sm, monkeypatch):
     small = _noop_queries(site, sm, monkeypatch, 2)
     monkeypatch.undo()
@@ -595,7 +579,6 @@ def test_m6_migrate_noop_run_query_budget(site, sm, monkeypatch):
 # 129 ──────────────────────────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason=CORE)
 def test_m6_migrate_log_has_no_business_text(site, sm, monkeypatch, caplog):
     mine = legacy(product())
     set_config(site, page_blocks=_own_host("product", mine, text_block("pb-own", "Eigen")))
