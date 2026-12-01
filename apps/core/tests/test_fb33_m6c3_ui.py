@@ -289,23 +289,9 @@ def test_m6_single_live_region_single_text(site, monkeypatch):
     # без метки — прежнее (не объявление живой областью)
     resp, said = _say_messages(o, {}, {"seite": own, "op": "discard"})
     assert said == [("Änderungen verworfen.", "")]
-    js = AUFBAU_JS.read_text()
-    # после перезагрузки — в `data-schema-live` (после фокуса), плашка без role
-    at = js.index("FB-33 M6c3 (§9.2, Y-10, Y-16)")
-    chunk = js[at : at + 1200]
-    assert (
-        "[data-schema-messages] [data-schema-say]" in chunk and 'removeAttribute("role")' in chunk
-    )
-    assert "aufbauSay(" in chunk and "aufbauWindowWanted()" in chunk
-    # сброс окном: текст — в живую область, видимая плашка — без role (не два текста)
-    at = js.index("function settled(doc)")
-    chunk = js[at : at + 1500]
-    assert (
-        '[data-schema-messages] [data-schema-say]").forEach(function (n) { n.removeAttribute("role")'
-        in chunk
-    )
-    # ревью M6c3 (MEDIUM-5): речь — одной точкой `aufbauSay` (живая область `data-schema-live`)
-    assert "aufbauSay(text, 150)" in chunk
+    # речь со скриптами (после перезагрузки и после сброса окном — текст в `data-schema-live`,
+    # видимая плашка без role) — стенд `scripts/fb33_m6_struktur_stand.py`, коды `a2-live`,
+    # `reset-say` (18c-2)
 
 
 def test_m6_cancel_back_to_shared_is_announced(site, monkeypatch):
@@ -452,9 +438,8 @@ def test_m6_reset_page_and_dialog_same_text():
     assert 'include "tenant/_schema_reset_text.html"' in page
     for phrase in ("Dabei geht verloren:", "Wirksam erst mit", 'id="schema-reset-desc"'):
         assert phrase in text and phrase not in page
-    # окно со скриптами строится из той же страницы (её блока), а не из своей копии текста
-    js = AUFBAU_JS.read_text()
-    assert "data-schema-reset-box" in js and "Dabei geht" not in js
+    # окно со скриптами показывает тот же текст, что страница, — стенд
+    # `scripts/fb33_m6_struktur_stand.py`, код `reset-same` (18c-2)
 
 
 def test_m6_reset_dialog_description_short(site, monkeypatch):
@@ -465,8 +450,8 @@ def test_m6_reset_dialog_description_short(site, monkeypatch):
     box = _reset_box(_screen(o, {"seite": code, "zuruecksetzen": "1"}))
     head = box.split(">", 1)[0]
     assert 'aria-labelledby="schema-reset-title"' in head
-    # описание окна ставит `aufbau.js` (у страницы `aria-describedby` к id партиала не нужен)
-    assert '"aria-describedby", "schema-reset-desc"' in AUFBAU_JS.read_text()
+    # описание окна (`aria-describedby` → `schema-reset-desc`) ставит `aufbau.js` — стенд
+    # `scripts/fb33_m6_struktur_stand.py`, код `reset` (18c-2)
     desc = re.search(r'id="schema-reset-desc"[^>]*>(.*?)</p>', box, re.S).group(1)
     assert (
         desc.strip() == "„Roggenbrot“ zeigt danach wieder die gemeinsame Struktur „Produktseite“."
@@ -480,13 +465,8 @@ def test_m6_reset_dialog_has_msgs_host(site, monkeypatch):
     _obj, code = _own_product(o)
     box = _reset_box(_screen(o, {"seite": code, "zuruecksetzen": "1"}))
     assert "data-bwin-msgs" in box
-    # `aufbauError` ищет `dialog.ui-bwin[open] [data-bwin-msgs]` — окно сброса того же класса;
-    # кнопка на время запроса — aria-disabled, итог при любом исходе
-    js = AUFBAU_JS.read_text()
-    at = js.find("FB-33 M6c3 (§9.2, Y-5")
-    assert at > 0
-    chunk = js[at : at + 8000]
-    assert '"ui-bwin' in chunk and "aria-disabled" in chunk and "aufbauError" in chunk
+    # кнопка aria-disabled на время запроса, сообщение отказа в окне, кнопка снова доступна — стенд
+    # `scripts/fb33_m6_struktur_stand.py`, код `reset-error` (18c-2)
 
 
 # 94 ───────────────────────────────────────────────────────────────────────────────────────

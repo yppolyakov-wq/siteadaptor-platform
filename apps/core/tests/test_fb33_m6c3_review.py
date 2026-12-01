@@ -3,7 +3,8 @@
 имён объекта, мелочи окна сброса.
 
 План `docs/fb33-m6-plan-2026-11-27.md` §9.2 (Y-1, Y-10, Y-16, Y-17), находки ревью сессии 18c.
-JS-замки — подстроки `static/js/aufbau.js` (стенд поведения — следующая сессия).
+JS-замки — подстроки `static/js/aufbau.js`; поведение липкого подвала окна сброса, вопроса
+`data-ps-leave` и речи после сброса — стенд `scripts/fb33_m6_struktur_stand.py` (18c-2).
 """
 
 from __future__ import annotations
@@ -37,8 +38,6 @@ from apps.core.tests.test_fb33_m6c3_ui import (  # noqa: F401
 )
 
 AUFBAU_JS = Path("static/js/aufbau.js")
-APP_SRC = Path("static/src/app.css")
-APP_CSS = Path("static/css/app.css")
 OWN_PARTIAL = Path("templates/tenant/_schema_own.html")
 RESET_PAGE = Path("templates/tenant/schema_reset.html")
 RESET_TEXT = Path("templates/tenant/_schema_reset_text.html")
@@ -59,25 +58,7 @@ def _fn(name: str) -> str:
     return js[at:end]
 
 
-def _rule(css: str, selector: str) -> str:
-    m = re.search(re.escape(selector) + r"\s*\{([^}]*)\}", css)
-    return m.group(1) if m else ""
-
-
-# HIGH-1 ───────────────────────────────────────────────────────────────────────────────────
-
-
-def test_reset_dialog_body_scrolls_and_footer_sticks():
-    """Y-17: `.ui-bwin` — flex/overflow:hidden; тело окна сброса прокручивается само, подвал
-    с кнопками липкий, у тела запас снизу (фокус не под подвалом), правило есть в сборке."""
-    src = APP_SRC.read_text()
-    body = _rule(src, ".ui-bwin [data-schema-reset-box]")
-    for need in ("flex: 1 1 auto", "min-height: 0", "overflow-y: auto", "scroll-padding-bottom"):
-        assert need in body, need
-    foot = _rule(src, ".ui-bwin [data-schema-reset-confirm]")
-    assert "position: sticky" in foot and "bottom: 0" in foot and "background" in foot
-    built = APP_CSS.read_text()
-    assert "[data-schema-reset-box]" in built and "[data-schema-reset-confirm]" in built
+# HIGH-1 (липкий подвал окна сброса, 844 × 390 и 360 × 225) — стенд, код `phone` (18c-2)
 
 
 # MEDIUM-2 ─────────────────────────────────────────────────────────────────────────────────
@@ -87,11 +68,8 @@ def test_shared_edit_question_is_delegated_not_inline():
     """Инлайн-`<script>` плашки после подмены (DOMParser) не выполняется — вопрос задаёт
     `aufbau.js` делегированно в момент клика; формы объекта (`_object_page_row.html`, M6c4) — свои."""
     assert "<script" not in OWN_PARTIAL.read_text()
-    js = _js()
-    at = js.index("[data-schema-own] [data-ps-leave]")
-    chunk = js[at - 400 : at + 600]
-    assert 'document.addEventListener("click"' in chunk
-    assert 'window.confirm(link.getAttribute("data-ps-leave"))' in chunk
+    # вопрос после подмены плашки задаётся (текст решения 31, отказ и согласие) — стенд
+    # `scripts/fb33_m6_struktur_stand.py`, код `leave` (18c-2)
     assert "<script" in Path("templates/tenant/_object_page_row.html").read_text()
 
 
@@ -107,12 +85,8 @@ def test_relay_copy_without_window_speaks_say_once():
     assert "msgText(" in branch
 
 
-def test_settled_speaks_only_say_without_hidden_glyph():
-    fn = _fn("settled")
-    assert "> :last-child" not in fn
-    assert "[data-schema-messages] [data-schema-say]" in fn
-    assert "[aria-hidden]" in fn
-    assert "aufbauSay(" in fn, "одна точка речи (LOW-6)"
+# `settled`: говорится только объявление без «⚠», фокус на заголовок, плашка без role —
+# стенд `scripts/fb33_m6_struktur_stand.py`, код `reset-say` (18c-2)
 
 
 def test_aufbau_say_joins_texts_of_one_load():

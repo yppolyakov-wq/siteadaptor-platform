@@ -423,12 +423,21 @@ def reset_window(rep, browser, d, out) -> None:
     # отказ сети: POST оборван — сообщение в окне, кнопка снова доступна, страница на месте
     page.click("[data-schema-reset]")
     page.wait_for_selector("dialog[open][data-schema-reset-dialog]")
+    held: list = []
     page.route(
         "**/dashboard/site/aufbau/**",
-        lambda r: r.abort() if r.request.method == "POST" else r.continue_(),
+        lambda r: held.append(r) if r.request.method == "POST" else r.continue_(),
     )
     btn = page.locator('dialog[open] [data-schema-reset-confirm] button[name="op"][value="reset"]')
     btn.click()
+    page.wait_for_timeout(500)
+    rep.check(
+        btn.get_attribute("aria-disabled") == "true",
+        "reset: на время запроса кнопка aria-disabled",
+        code="reset-error",
+    )
+    for r in held:
+        r.abort()
     page.wait_for_timeout(1200)
     msg = (
         page.inner_text("dialog [data-bwin-msgs]").strip()
