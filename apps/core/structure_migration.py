@@ -728,17 +728,27 @@ def _assert_outermost() -> None:
 def undo_schema(tenant) -> Report:
     """`--undo`: «наследует от переноса» — пачками (`unmark_batch`), одна строка аудита на
     схему и вид; копии от переноса — по одной, только при совпавшем `lh`."""
+    schema = getattr(tenant, "schema_name", "") or ""
+    report = Report(schema=schema)
+    # M6b3.1 R2: памятка пропусков снимается с откатом — повторный перенос сверяет заново, а не
+    # пишет «SKIPPED unchanged» по отметке, поставленной до отката
+    _memo_set(schema, {})
+    try:
+        _undo_objects(tenant, schema, report)
+    finally:
+        # M6b3.1 L1: перенос без `run_locked`, шедший параллельно, мог записать памятку уже
+        # после очистки — снимается и после прохода
+        _memo_set(schema, {})
+    return report
+
+
+def _undo_objects(tenant, schema: str, report: Report) -> None:
     from django.db import transaction
 
     from apps.audit.services import audit_event
     from apps.core.aufbau_draft import DraftConflict
     from apps.core.site_schema import SchemaError
 
-    schema = getattr(tenant, "schema_name", "") or ""
-    report = Report(schema=schema)
-    # M6b3.1 R2: памятка пропусков снимается с откатом — повторный перенос сверяет заново, а не
-    # пишет «SKIPPED unchanged» по отметке, поставленной до отката
-    _memo_set(schema, {})
     config = _fresh_config(tenant)
     for kind in os_.KINDS:
         manager = os_.model_of(kind)._base_manager
@@ -796,7 +806,6 @@ def undo_schema(tenant) -> Report:
                 actor="migrate_object_structures",
                 tenant_schema=schema,
             )
-    return report
 
 
 def residue_schema(tenant) -> Report:

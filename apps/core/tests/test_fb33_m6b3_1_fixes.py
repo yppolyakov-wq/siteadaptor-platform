@@ -202,7 +202,6 @@ def _call(site, capsys):
     return code, out.out, out.err
 
 
-@pytest.mark.xfail(strict=True, reason="M1: занятый объект считается дважды")
 def test_busy_transfer_does_not_count_residue_twice(site, sm, capsys, monkeypatch):
     from collections import Counter
 
@@ -225,7 +224,6 @@ def test_busy_transfer_does_not_count_residue_twice(site, sm, capsys, monkeypatc
     assert "Готово" not in out + err
 
 
-@pytest.mark.xfail(strict=True, reason="M2: сбой обхода остатка теряет отчёт переноса")
 def test_residue_failure_after_transfer_keeps_report(site, sm, capsys, monkeypatch):
     from collections import Counter
 
@@ -247,7 +245,6 @@ def test_residue_failure_after_transfer_keeps_report(site, sm, capsys, monkeypat
     assert "secret business text" not in out + err
 
 
-@pytest.mark.xfail(strict=True, reason="L1: памятка, записанная во время отката, остаётся")
 def test_undo_clears_memo_written_during_pass(site, sm, monkeypatch):
     schema = site.schema_name
     real = sm._fresh_config
