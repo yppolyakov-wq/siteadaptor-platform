@@ -1,0 +1,242 @@
+"""FB-33 M6b3: перенос старых данных страниц объектов в свою структуру (план
+`docs/fb33-m6-plan-2026-11-27.md` §8.1–§8.3).
+
+Шаг `deploy.sh` [8] — последним из переносов, под `run_locked`. По всем схемам бизнеса (или
+`--schema <имя>`; `public` и неизвестное имя — отказ): ядро `apps.core.structure_migration` —
+одна схема за вызов, схема — сайт соединения. Здесь — обход схем, аргументы, сверка HTML
+(`--verify-render`), вывод и код выхода.
+
+    migrate_object_structures [--schema S] [--dry-run] [--verify-render N|all]
+    migrate_object_structures --residue     # остаток: что ещё читается старым путём
+    migrate_object_structures --undo        # откат переноса (§8.3) — новым кодом ДО отката кода
+
+Вывод и журнал — без текстов бизнеса: схема, вид, pk (у группы — md5 ключа), тип ошибки.
+«Готово» — только если ни одна схема не упала и нет пропусков, занятых строк и остатка;
+иначе код выхода ≠ 0 (деплой — `warn_step`). Упавшая схема не останавливает остальные.
+"""
+
+from __future__ import annotations
+
+import logging
+import re
+import sys
+
+from django.core.management.base import BaseCommand, CommandError
+from django.db import connection, transaction
+
+from apps.core import object_structure as os_
+from apps.core import structure_migration as sm
+from apps.tenants.models import Tenant
+
+logger = logging.getLogger(__name__)
+
+#: сверка HTML по умолчанию — столько объектов на вид на сайт (§8.1 №4)
+VERIFY_RENDER_DEFAULT = 3
+#: маршрут детальной страницы вида (аргумент — pk)
+_ROUTES = {
+    "product": "storefront-product",
+    "service": "storefront-service-detail",
+    "stay": "storefront-unterkunft-unit",
+    "event": "storefront-event",
+    "promo": "storefront-promotion",
+}
+
+
+#: метка редактора «чей хост держит блоки» — у копии её нет вовсе (посетитель её не видит;
+#: помощник рендера выравнивает только значение)
+_PB_HOST_ATTR = re.compile(r'\s+data-pb-host="[^"]*"')
+_SPACE = re.compile(r"\s+")
+
+
+def _verify_limit(raw: str) -> int | None:
+    """`N` (≥ 0) или `all` → None (все)."""
+    if str(raw).strip().lower() == "all":
+        return None
+    try:
+        value = int(raw)
+    except (TypeError, ValueError):
+        raise CommandError("--verify-render: число или all") from None
+    if value < 0:
+        raise CommandError("--verify-render: число ≥ 0 или all")
+    return value
+
+
+def _object_path(r: os_.Ref, obj) -> str:
+    """Адрес страницы объекта на витрине (в схеме тенанта)."""
+    from django.urls import reverse
+
+    from apps.core import page_axes_objects
+
+    if r.kind == "category":
+        return page_axes_objects.page_url("categories", obj.slug)
+    if r.kind == "promo_group":
+        return page_axes_objects.page_url("promo_groups", r.key)
+    if r.kind == "tour":
+        return reverse("storefront-tour", args=[obj.slug], urlconf="config.urls_tenant")
+    return reverse(_ROUTES[r.kind], args=[obj.pk], urlconf="config.urls_tenant")
+
+
+def render_check(tenant):
+    """`check(ref, obj, value) -> bool` для ядра: страница объекта до переноса и с копией
+    `value` совпадает по HTML (помощник рендера `materialize_page_axes`: нормализует
+    `data-pb-host`, токены форм, nonce). Каждый рендер — новый запрос без памяток прошлого.
+
+    «После» — копия записывается системным входом писателя в транзакции, которая
+    откатывается после рендера (подмены поля мимо писателя нет; строки сайта и объекта
+    заблокированы только на время одного рендера). Ошибка рендера — «не совпало» (объект не
+    трогается), в журнал — только тип ошибки и pk."""
+    from django.http import Http404
+
+    from apps.core import page_axes_migration
+
+    render = page_axes_migration.renderer(tenant)
+    schema = tenant.schema_name
+
+    def at(config, path):
+        try:
+            html = render.at(config, path)
+        except Http404:
+            return None  # как ответ ≠ 200 у помощника: страницы нет
+        if html is None:
+            return None
+        # пробелы между тегами (пустые ветки шаблона) посетитель не видит
+        return _SPACE.sub(" ", _PB_HOST_ATTR.sub("", html))
+
+    def check(r: os_.Ref, obj, value: dict) -> bool:
+        ident = sm._ident(r)
+        try:
+            path = _object_path(r, obj)
+            config = sm._fresh_config(tenant)
+            before = at(config, path)
+            body = {k: v for k, v in value.items() if k not in os_.SYSTEM_KEYS}
+            with transaction.atomic():
+                os_.write_system(r, body, caller="migrate", src="migrate", base=sm.EMPTY_LH)
+                after = at(config, path)
+                transaction.set_rollback(True)
+        except Exception as exc:  # noqa: BLE001 — не сверено: объект не трогается
+            logger.warning(
+                "m6 migrate render check failed: %s schema=%s kind=%s pk=%s",
+                type(exc).__name__,
+                schema,
+                r.kind,
+                ident,
+            )
+            return False
+        # страница не отдаётся ни до, ни после (снят с витрины) — сверять нечего, подпись
+        # вида уже совпала
+        return before == after
+
+    return check
+
+
+class Command(BaseCommand):
+    help = "FB-33 M6b3: перенести старые данные страниц объектов в их свою структуру"
+
+    def add_arguments(self, parser):
+        parser.add_argument("--schema", default="", help="одна схема бизнеса (иначе все)")
+        parser.add_argument("--dry-run", action="store_true", help="тот же отчёт, без записи")
+        parser.add_argument(
+            "--residue",
+            action="store_true",
+            help="только остаток: что ещё читается старым путём (ничего не пишет)",
+        )
+        parser.add_argument(
+            "--undo",
+            action="store_true",
+            help="откат: вернуть в {} то, что пометил перенос (до отката кода)",
+        )
+        parser.add_argument(
+            "--verify-render",
+            default=str(VERIFY_RENDER_DEFAULT),
+            help=f"сверка HTML: N объектов на вид (по умолчанию {VERIFY_RENDER_DEFAULT}) или all",
+        )
+
+    def handle(self, *args, **options):
+        if options["residue"] and options["undo"]:
+            raise CommandError("--residue и --undo вместе не бывают")
+        verify = _verify_limit(options["verify_render"])
+        tenants = self._tenants(options["schema"])
+        mode = "residue" if options["residue"] else "undo" if options["undo"] else "migrate"
+        dry_run = bool(options["dry_run"]) and mode == "migrate"
+        # прежнее состояние соединения — как было (тесты держат сайт в `connection.tenant`
+        # при схеме public)
+        before = (getattr(connection, "tenant", None), connection.schema_name)
+        totals = {"schemas": 0, "own": 0, "inherit": 0, "undone": 0, "skipped": 0}
+        problems: list[str] = []
+        try:
+            for tenant in tenants:
+                schema = tenant.schema_name
+                totals["schemas"] += 1
+                try:
+                    connection.set_tenant(tenant)
+                    report = self._run(mode, tenant, dry_run, verify)
+                except Exception as exc:  # noqa: BLE001 — схема не роняет остальные (S-9)
+                    # без `exc_info` и `str(exc)`: DETAIL базы несёт тексты бизнеса (Р3-S9)
+                    logger.error("m6 migrate failed: %s schema=%s", type(exc).__name__, schema)
+                    self.stderr.write(f"{schema} FAILED {type(exc).__name__}")
+                    problems.append(schema)
+                    continue
+                for line in report.lines():
+                    self.stdout.write(line)
+                totals["own"] += sum(report.own.values())
+                totals["inherit"] += sum(report.inherit.values())
+                totals["undone"] += sum(report.undone.values())
+                skipped = sum(len(v) for v in report.skipped.values())
+                totals["skipped"] += skipped
+                remaining = (
+                    skipped
+                    + sum(report.busy.values())
+                    + sum(report.left.values())
+                    + len(report.failed)
+                    + len(report.residue)
+                )
+                if remaining:
+                    problems.append(schema)
+        finally:
+            prev_tenant, prev_schema = before
+            if prev_tenant is not None and prev_schema == prev_tenant.schema_name:
+                connection.set_tenant(prev_tenant)
+            else:
+                connection.set_schema_to_public()
+                if prev_tenant is not None:
+                    connection.tenant = prev_tenant
+        self._summary(mode, dry_run, totals, problems)
+        if problems:
+            self.stderr.write(
+                f"НЕ ГОТОВО: схем с остатком, пропусками или сбоем — {len(problems)}: "
+                + ", ".join(problems)
+            )
+            sys.exit(1)
+        self.stdout.write(self.style.SUCCESS("Готово"))
+
+    def _tenants(self, schema: str):
+        tenants = Tenant.objects.exclude(schema_name="public").order_by("schema_name")
+        if not schema:
+            return list(tenants)
+        if schema == "public":
+            raise CommandError("public — платформа, а не сайт бизнеса")
+        found = list(tenants.filter(schema_name=schema))
+        if not found:
+            raise CommandError("нет такой схемы бизнеса")
+        return found
+
+    def _run(self, mode: str, tenant, dry_run: bool, verify):
+        if mode == "residue":
+            return sm.residue_schema(tenant)
+        if mode == "undo":
+            return sm.undo_schema(tenant)
+        check = render_check(tenant) if verify != 0 else None
+        return sm.migrate_schema(tenant, dry_run=dry_run, render_check=check, verify_render=verify)
+
+    def _summary(self, mode: str, dry_run: bool, totals: dict, problems: list) -> None:
+        n = totals["schemas"]
+        if mode == "residue":
+            self.stdout.write(f"residue: {len(problems)} (схем {n})")
+        elif mode == "undo":
+            self.stdout.write(f"Откат: схем {n}, возвращено {totals['undone']}")
+        else:
+            label = "Проверка" if dry_run else "Перенос"
+            self.stdout.write(
+                f"{label}: схем {n}, своих {totals['own']}, наследует {totals['inherit']}, "
+                f"пропущено {totals['skipped']}"
+            )

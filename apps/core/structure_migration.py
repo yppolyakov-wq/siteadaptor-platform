@@ -64,6 +64,8 @@ class Report:
     undone: Counter = field(default_factory=Counter)
     left: Counter = field(default_factory=Counter)
     residue: list = field(default_factory=list)  # (вид, pk, причина)
+    #: (вид, pk) получивших свою копию — строкой вывода на объект (их единицы на схему)
+    owned: list = field(default_factory=list)
     bumped: bool = False
 
     @property
@@ -80,6 +82,8 @@ class Report:
                     parts.append(f"{name}={getattr(self, name)[kind]}")
             if parts:
                 out.append(f"{self.schema} {kind}: " + " ".join(parts))
+        for kind, ident in self.owned:
+            out.append(f"{self.schema} OWN {kind} {ident}")
         for reason, items in sorted(self.skipped.items()):
             for kind, ident in items:
                 out.append(f"{self.schema} SKIPPED {reason} {kind} {ident}")
@@ -539,13 +543,12 @@ def _one(tenant, state, r, obj, report, render_check, verified: Counter) -> None
 
 def _commit(tenant, state, r, obj, value, lh, report) -> None:
     kind, ident = r.kind, _ident(r)
-    if state["dry_run"]:
-        (report.own if value is not None else report.inherit)[kind] += 1
-        return
-    if not _write_one(tenant, state["hash"], r, value, lh):
+    if not state["dry_run"] and not _write_one(tenant, state["hash"], r, value, lh):
         report.skipped[SKIP_CHANGED].append((kind, ident))
         return
     (report.own if value is not None else report.inherit)[kind] += 1
+    if value is not None:
+        report.owned.append((kind, ident))
 
 
 def migrate_schema(

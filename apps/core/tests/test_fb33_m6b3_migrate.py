@@ -3,7 +3,7 @@
 
 План `docs/fb33-m6-plan-2026-11-27.md` §8.1 (перенос), §8.3 (откат), §7.1 (кандидат), замки
 §15 №80–89 и №125–129. Замки, идущие через команду (аргументы, вывод, обход схем), —
-strict xfail «M6b3/C2»: команду пишет следующий срез. Ядро проверяется напрямую: схема —
+через `call_command`. Ядро проверяется напрямую: схема —
 сайт соединения (тесты проекта держат TENANT-приложения как SHARED, `CLAUDE.md` §5).
 """
 
@@ -33,7 +33,6 @@ from apps.core.tests.test_fb33_m6a2_support import (
 
 pytestmark = pytest.mark.django_db
 
-C2 = "M6b3/C2: команда `migrate_object_structures` ещё не написана"
 CORE = "M6b3/C1: ядро `structure_migration` ещё не написано"
 
 
@@ -151,7 +150,6 @@ def test_m6_migrate_rechecks_config_and_object_under_lock(site, sm, monkeypatch)
 # 83 ───────────────────────────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason=C2)
 def test_m6_render_identical_after_transfer(site, sm):
     """Те же фикстуры, что режим «legacy» сторожей: вид страниц до и после команды один."""
     mine = legacy(product())
@@ -313,8 +311,11 @@ def test_m6_residue_marked_without_lh(site, sm):
 # 86 ───────────────────────────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason=C2)
 def test_m6_migrate_schema_isolation_two_tenants(site, sm, monkeypatch):
+    """Команда идёт только по названной схеме, в соединении — её сайт; памятка — с именем схемы
+    в ключе. Строки объектов в тестах общие (TENANT-приложения как SHARED, `CLAUDE.md` §5) —
+    изоляцию строк доказывает прогон на стенде ≥ 2 схем (§8.1), поэтому чужая схема здесь —
+    `--dry-run`."""
     from django.core.cache import cache
 
     first = site
@@ -322,9 +323,19 @@ def test_m6_migrate_schema_isolation_two_tenants(site, sm, monkeypatch):
     set_config(first, page_blocks=_own_host("product", mine, text_block("pb-own", "Eins")))
     second = make_tenant()
     set_config(second, page_blocks={})
-    call_command("migrate_object_structures", schema=second.schema_name)
+    seen: list = []
+    real = sm.migrate_schema
+
+    def spy(tenant, **kw):
+        seen.append((tenant.schema_name, connection.schema_name, connection.tenant.pk))
+        return real(tenant, **kw)
+
+    monkeypatch.setattr(sm, "migrate_schema", spy)
+    call_command("migrate_object_structures", schema=second.schema_name, dry_run=True)
+    assert seen == [(second.schema_name, second.schema_name, second.pk)]
     assert stored(mine) == {}, "прогон чужой схемы этот сайт не трогает"
     call_command("migrate_object_structures", schema=first.schema_name)
+    assert seen[1:] == [(first.schema_name, first.schema_name, first.pk)]
     assert "rows" in stored(mine)
     keys = [os_.SKIPPED_CACHE.format(schema=t.schema_name) for t in (first, second)]
     assert keys[0] != keys[1] and all(
@@ -332,7 +343,6 @@ def test_m6_migrate_schema_isolation_two_tenants(site, sm, monkeypatch):
     )
 
 
-@pytest.mark.xfail(strict=True, reason=C2)
 def test_m6_migrate_output_has_no_business_text(site, capsys):
     mine = legacy(product(name={"de": "Geheimtorte"}))
     set_config(site, page_blocks=_own_host("product", mine, text_block("pb-own", "Sommer Sale")))
@@ -343,7 +353,6 @@ def test_m6_migrate_output_has_no_business_text(site, capsys):
     assert str(mine.pk) in text and site.schema_name in text
 
 
-@pytest.mark.xfail(strict=True, reason=C2)
 def test_m6_migrate_failure_does_not_poison_next_schema(site, sm, monkeypatch):
     first = site
     second = make_tenant()
@@ -363,7 +372,6 @@ def test_m6_migrate_failure_does_not_poison_next_schema(site, sm, monkeypatch):
     assert "rows" in stored(mine), "следующая схема доиграла"
 
 
-@pytest.mark.xfail(strict=True, reason=C2)
 def test_m6_migrate_rejects_public(site):
     from django.core.management import get_commands
     from django.core.management.base import CommandError
@@ -377,6 +385,30 @@ def test_m6_migrate_rejects_public(site):
     mine = legacy(product())
     call_command("migrate_object_structures", schema=site.schema_name, dry_run=True)
     assert stored(mine) == {}
+
+
+def test_m6_migrate_command_residue_undo_and_verify_render(site, capsys):
+    """Режимы команды: остаток до переноса — код ≠ 0, после — «residue: 0»; `--undo` возвращает
+    перенесённое; `--verify-render` — число или all."""
+    from django.core.management.base import CommandError
+
+    mine, plain = _two_products(site)
+    with pytest.raises(SystemExit) as exc:
+        call_command("migrate_object_structures", schema=site.schema_name, residue=True)
+    assert exc.value.code != 0
+    assert f"RESIDUE legacy product {mine.pk}" in capsys.readouterr().out
+    call_command("migrate_object_structures", schema=site.schema_name, verify_render="all")
+    assert "rows" in stored(mine) and stored(plain)["src"] == "migrate"
+    assert "Готово" in capsys.readouterr().out
+    call_command("migrate_object_structures", schema=site.schema_name, residue=True)
+    assert "residue: 0" in capsys.readouterr().out
+    call_command("migrate_object_structures", schema=site.schema_name, undo=True)
+    assert stored(mine) == {} and stored(plain) == {}
+    for bad in ("x", "-1"):
+        with pytest.raises(CommandError):
+            call_command("migrate_object_structures", schema=site.schema_name, verify_render=bad)
+    with pytest.raises(CommandError):
+        call_command("migrate_object_structures", residue=True, undo=True)
 
 
 # 87 ───────────────────────────────────────────────────────────────────────────────────────
