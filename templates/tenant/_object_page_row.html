@@ -1,5 +1,5 @@
 {% load i18n %}{% comment %}FB-33 M6c4 (план fb33-m6 §9.3, артборд «M6Wo»): строка «Seite im Shop» формы объекта вместо снятой вкладки «Seitenaufbau». Форма структуру не пишет — только показывает состояние и ведёт на страницу объекта в «Seitenaufbau»; здесь же поле «Kartenform». У нового объекта строки нет (Y-21) — включающий шаблон не зовёт партиал без `row`.
-Параметры: row ({own, n, url, like_all} — `catalog.views._page_row`), card_field (поле card_style), card_items (плитки `_cardform_picker`; нет — обычное поле `_pf_field`).{% endcomment %}
+Параметры: row ({own, n, url, like_all} — `object_structure.page_row`), card_field (поле card_style), card_items (плитки `_cardform_picker`; нет — обычное поле `_pf_field`); формы без Django-формы (услуга, номер, акция) — card_choices [(значение, подпись)] и card_value: обычный `<select name="card_style">`.{% endcomment %}
 <fieldset class="space-y-3 rounded-xl border border-gray-500 px-4 py-3" data-object-page-row>
   <legend class="px-1 text-sm font-semibold text-gray-900">{% trans "Seite im Shop" %}</legend>
   <div class="flex flex-wrap items-center justify-between gap-3">
@@ -13,6 +13,10 @@
     {% if card_field.errors %}<div id="{{ card_field.auto_id }}_errors">{% for err in card_field.errors %}<p class="text-xs text-red-600 mt-1" data-field-error>{{ err }}</p>{% endfor %}</div>{% endif %}
   </div>
   {% else %}{% with field=card_field %}{% include "catalog/_pf_field.html" %}{% endwith %}{% endif %}{% endif %}
+  {% if card_choices %}
+  <label class="block"><span class="block text-sm font-medium mb-1">{% trans "Kartenform" %}</span>
+    <select name="card_style" class="ui-input">{% for value, label in card_choices %}<option value="{{ value }}"{% if value == card_value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+  {% endif %}
 </fieldset>
 {% comment %}FB-31 P6 A5: переход в «Seitenaufbau» из формы объекта — предупреждение, если в форме есть несохранённые правки (без JS — обычная ссылка).{% endcomment %}
 <script>

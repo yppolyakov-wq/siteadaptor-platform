@@ -171,11 +171,11 @@ def _post_promo(user):
 FORMS = [
     pytest.param(_post_product, id="product"),
     pytest.param(_post_category, id="category"),
-    pytest.param(_post_service, id="service", marks=B2),
-    pytest.param(_post_stay, id="stay", marks=B2),
+    pytest.param(_post_service, id="service"),
+    pytest.param(_post_stay, id="stay"),
     pytest.param(_post_event, id="event", marks=B2),
     pytest.param(_post_tour, id="tour", marks=B2),
-    pytest.param(_post_promo, id="promo", marks=B2),
+    pytest.param(_post_promo, id="promo"),
 ]
 
 
@@ -311,3 +311,38 @@ def test_m6_page_row_absent_for_new_object(user):
     for page in (html, cat):
         assert "data-object-page-row" not in page and "Seite im Shop" not in page
         assert 'name="card_style"' in page
+
+
+def test_m6_page_row_on_service_stay_and_promo_forms(user):
+    """102 (B2a): услуга, номер и акция — та же строка «Seite im Shop» без вкладки; «Kartenform»
+    у услуги и акции — в строке, одним полем."""
+    from apps.booking.models import Service
+    from apps.booking.tests.test_video_service import _req as svc_req
+    from apps.booking.views import services_view
+    from apps.promotions import views as promo_views
+    from apps.promotions.tests.factories import PromotionFactory
+    from apps.stays import views as stay_views
+    from apps.stays.models import StayUnit
+    from apps.stays.tests.test_cabinet import _req as stay_req
+
+    s = Service.objects.create(name="Schnitt")
+    unit = StayUnit.objects.create(name="FeWo", price_cents=9000)
+    promo = PromotionFactory()
+    with override("de"):
+        pages = {
+            "service": services_view(svc_req(), pk=s.pk).content.decode(),
+            "stay": stay_views.units(stay_req(), pk=unit.pk).content.decode(),
+            "promo": promo_views.promotion_edit(_req(user), pk=promo.pk).content.decode(),
+        }
+    like = {
+        "service": "Wie alle Leistungsseiten",
+        "stay": "Wie alle Zimmerseiten",
+        "promo": "Wie alle Aktionsseiten",
+    }
+    for kind, html in pages.items():
+        assert "data-object-structure-section" not in html and "data-svc-structure" not in html
+        assert 'name="page_override_present"' not in html, kind
+        row = _row(html)
+        assert like[kind] in row and "Im Seitenaufbau ansehen" in row, kind
+        if kind != "stay":
+            assert 'name="card_style"' in row and html.count('name="card_style"') == 1, kind

@@ -91,12 +91,16 @@ def test_detail_templates_render_own_blocks_on_both_sides():
 
 
 def test_cabinet_forms_carry_the_section():
-    for name in (
-        "templates/stays/unit_page.html",
-        "templates/events/event_form.html",
-        "templates/promotions/promotion_form.html",
-    ):
-        assert "tenant/_object_structure.html" in pathlib.Path(name).read_text(), name
+    # FB-33 M6c4 (§9.3): номер и акция — строка «Seite im Shop» вместо вкладки (замки 100–102
+    # `catalog/tests/test_fb33_m6c4_form_row.py`); событие — до B2b
+    for name in ("templates/stays/unit_page.html", "templates/promotions/promotion_form.html"):
+        text = pathlib.Path(name).read_text()
+        assert "tenant/_object_page_row.html" in text, name
+        assert "tenant/_object_structure.html" not in text, name
+    assert (
+        "tenant/_object_structure.html"
+        in pathlib.Path("templates/events/event_form.html").read_text()
+    )
 
 
 def test_event_form_saves_only_with_the_sentinel(settings):
@@ -118,10 +122,13 @@ def test_views_read_the_object_override():
     events = pathlib.Path("apps/events/public_views.py").read_text()
     assert 'object_structure.effective_hidden(_raw, "stays", unit)' in stays
     assert 'object_structure.effective_order(_raw, "events", event)' in events
-    for src, kind in ((pathlib.Path("apps/stays/views.py").read_text(), '"stay"'),
-                      (pathlib.Path("apps/events/views.py").read_text(), '"event"'),
+    events_cab = pathlib.Path("apps/events/views.py").read_text()
+    assert "object_structure.apply_post(" in events_cab and '"event"' in events_cab  # до B2b
+    # FB-33 M6c4: формы номера и акции структуру не пишут — только строка «Seite im Shop»
+    for src, kind in ((pathlib.Path("apps/stays/views.py").read_text(), "kind"),
                       (pathlib.Path("apps/promotions/views.py").read_text(), '"promo"')):  # fmt: skip
-        assert "object_structure.apply_post(" in src and kind in src
+        assert "object_structure.apply_post(" not in src
+        assert f"object_structure.page_row(request, {kind}" in src
 
 
 def test_promotion_never_stores_a_layout():

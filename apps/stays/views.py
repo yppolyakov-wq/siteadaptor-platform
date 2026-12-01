@@ -1158,14 +1158,10 @@ def _room_page_url(pk, tab: str | None) -> str:
 
 
 def _structure_ctx(request, kind, obj) -> dict:
-    """FB-29 R5: данные секции «Seitenaufbau» объекта в его форме."""
+    """FB-33 M6c4 (§9.3): строка «Seite im Shop» объекта в его форме (структуру форма не пишет)."""
     from apps.core import object_structure
 
-    config = getattr(getattr(request, "tenant", None), "site_config", None) or {}
-    return {
-        "page_structure": object_structure.panel(config, kind, obj),
-        "page_structure_url": reverse("site-schema") + f"?seite={kind}",
-    }
+    return {"page_row": object_structure.page_row(request, kind, obj)}
 
 
 @login_required
@@ -1273,12 +1269,6 @@ def units(request, pk=None):
                 unit.badge = clean_label(request.POST.get("badge"))
                 _uf.append("badge")
             _uf += apply_i18n_overlay(unit, request.POST, getattr(request, "tenant", None))  # L3d
-            # FB-29 R5: своя структура страницы номера — по сентинелу (W0)
-            from apps.core import object_structure
-
-            _uf += [
-                f for f in object_structure.apply_post(unit, "stay", request.POST) if f not in _uf
-            ]
             # FB-33 M2b-2b: свои вопросы FAQ номера — по сентинелу, писателем `object_faq.put`
             from apps.core import object_faq
 
