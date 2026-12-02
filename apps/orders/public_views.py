@@ -450,7 +450,7 @@ def combo_detail_public(request, pk):
         {
             "combo": combo,
             "own_page": own_page,
-            "combo_flow": _combo_flow(site_cfg, own_page),
+            "combo_flow": _safe_combo_flow(site_cfg, own_page, combo.pk),
             "pool_courses": pool_courses,
             "from_price": combo_price_from(combo),
             "min_qty": combo.min_persons or 1,
@@ -478,6 +478,16 @@ def combo_detail_public(request, pk):
             and tenant.is_module_active("jobs"),
         },
     )
+
+
+def _safe_combo_flow(site_cfg, own_page, pk) -> dict:
+    """Устойчивость прежнего тега `page_flow`: сбой построения потока — предупреждение в лог
+    и пустой поток (прежняя разметка), а не 500 на витрине."""
+    try:
+        return _combo_flow(site_cfg, own_page)
+    except Exception:  # noqa: BLE001 — витрина не падает из-за потока разделов
+        logger.warning("combo %s: page flow failed", pk, exc_info=True)
+        return {"page_flow": [], "tail_part": ""}
 
 
 def _combo_flow(site_cfg, own_page) -> dict:

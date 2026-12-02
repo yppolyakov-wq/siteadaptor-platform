@@ -257,3 +257,24 @@ def test_m6d2_blog_show_more_copy_and_inherit_independent(site):
     os_.write_system(r, value, caller="seed", base=os_.fingerprint(stored(own)))
     own.refresh_from_db()
     assert other.title in _html("blog_post", own, site)
+
+
+def test_m6d2_combo_flow_failure_falls_back(site, monkeypatch, caplog):
+    """Сбой построения потока Kombi — warning и прежняя разметка (как у тега `page_flow`),
+    не 500."""
+    import logging
+
+    from apps.core import detail_parts
+
+    def boom(*args, **kwargs):
+        raise RuntimeError("flow")
+
+    set_config(site, combo_detail={"order": ["related", "config", "reviews", "examples", "cta"]})
+    combo = _make("combo")
+    monkeypatch.setattr(detail_parts, "flow", boom)
+    ctx = _combo_ctx(monkeypatch)
+    with caplog.at_level(logging.WARNING, logger="apps.orders.public_views"):
+        html = _html("combo", combo, site)
+    assert ctx["combo_flow"]["page_flow"] == []
+    assert CTA in html
+    assert any("page flow failed" in r.getMessage() for r in caplog.records)
