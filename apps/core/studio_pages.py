@@ -698,6 +698,18 @@ PAGE_TYPES: tuple[PageType, ...] = (
     ),
     # FB-32 S6g-1: страницы без схемы — свои блоки над содержимым и под ним
     PageType("teachers", _("Teachers"), ("storefront-teachers",), (), block_host="teachers"),
+    # стопка 19 M6e2 (R6): общие типы своих структур — страница учителя (`/lehrer/<pk>/`,
+    # превью — первый активный учитель, `site_schema._SAMPLES`) и своя страница «Textseite»
+    # (`ContentPage`, решения 5 и 6): роут тот же, что у «Seite» — адрес своей страницы
+    # узнаётся как «Seite» (первый в `_BY_URL_NAME`), общий тип открывается только кодом
+    PageType(
+        "teacher",
+        _("Lehrerseite"),
+        ("storefront-teacher",),
+        (),
+        block_host="teacher_detail",
+    ),
+    PageType("textseite", _("Textseite"), ("storefront-content-page",), (), block_host="textseite"),
     PageType(
         "event_calendar",
         _("Retreat calendar"),

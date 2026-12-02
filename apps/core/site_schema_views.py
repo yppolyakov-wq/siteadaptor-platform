@@ -38,14 +38,15 @@ def _page_path(tenant, raw, code: str) -> str:
         return ""  # ревью E1 (security): управляющие символы и пробел — не путь канвы
     if _safe_preview_page(raw) != raw:
         return ""
-    found = site_schema.code_for_path(tenant, raw)
-    if found == code:
-        return raw
-    if site_schema.is_object_code(found):
+    with site_schema.seen_objects() as seen:  # объекты пути — один поиск на код и видимость (№31)
+        found = site_schema.code_for_path(tenant, raw)
+    same = found == code
+    if not same and site_schema.is_object_code(found):
         kind = found.split("@", 1)[0]
-        if site_schema.OBJECT_PAGE_TYPES.get(kind, kind) == code:
-            return raw
-    return ""
+        same = site_schema.OBJECT_PAGE_TYPES.get(kind, kind) == code
+    # стопка 19 M6e2 (S15-von): только существующая видимая страница (несуществующий
+    # `seite:<slug>`, черновик страницы, выключенный объект — как без `von`)
+    return raw if same and site_schema.path_page_visible(raw, found, seen) else ""
 
 
 def _keep(source, von: str = "") -> dict:
@@ -241,6 +242,28 @@ def _row_ops(layout: dict, selected) -> dict:
     if above and not (allowed & set(site_schema.ROW_SHARE)):
         above = None  # блоку нельзя быть узким — в ряд он не встанет
     return {"beside_target": above, "selected_in_row": len(lines[at]["blocks"]) > 1}
+
+
+#: флаги строки схемы, которые рисуют действия правки («⋯»: выше/ниже, скрыть, удалить)
+_EDIT_FLAGS = ("can_up", "can_down", "can_hide", "cblock")
+
+
+def _read_only_rows(blocks: list, layout: dict, selected) -> None:
+    """Стопка 19 M6e2 (решение 30): у строк экрана «только чтение» нет действий правки — флаги
+    `_EDIT_FLAGS` сняты у строк, рядов, скрытых и выбранной (после сборки окна блока)."""
+    rows = [*blocks, *(layout.get("hidden") or [])]
+    for line in layout.get("lines") or []:
+        rows += line.get("blocks") or []
+    if selected:
+        rows.append(selected)
+        content = selected.get("content")
+        if isinstance(content, dict):
+            # ревью F2 (a11y E-1): «Inhalt» не подсказывает «… über „⋯“» — «⋯» здесь нет
+            content["actions"] = ""
+    for row in rows:
+        if isinstance(row, dict):
+            for flag in _EDIT_FLAGS:
+                row[flag] = False
 
 
 def _is_anfrage_ref(row: dict) -> bool:
@@ -750,6 +773,9 @@ def site_schema_view(request):
     if own_row is not None and current is not None and current.code == own_row.code:
         current = own_row
     code = current.code if current else "home"
+    if code == "textseite" and not current.preview_url:
+        # ревью F8: образец «Textseite» — только у выбранного типа (одним запросом)
+        current.preview_url = site_schema.text_type_preview_url()
     old = _old_title_link(request, tenant, code)
     if old:
         return redirect(old)
@@ -1087,6 +1113,12 @@ def site_schema_view(request):
     if page_ref == site_schema.PAGE_REF:
         title_hint = _title_hint(layout, blocks, site_schema.title_hint_at(host, blocks), host)
     confirm_remove = bool(selected) and request.GET.get("entfernen") == "1"
+    # стопка 19 M6e2 (решение 30, 18c-1): страница объекта без права на объект — только чтение
+    # целиком: без «⋯», «＋ Block», перетаскивания, «Speichern»; окно блока — без правки
+    read_only = not aufbau_draft.may_edit(request, code)
+    if read_only:
+        confirm_remove = False
+        add_at = None
     # FB-33 M5d-2: объект строки «Nur diese Seite» ищем один раз — он же в ссылке «назад»
     object_back = site_schema.object_back(code, row_object)
     # FB-33 M5d-1 / M5d-2: «Inhalt» — что показывает строка и где правится её содержимое
@@ -1108,6 +1140,8 @@ def site_schema_view(request):
         if selected and block_window.has_preview(window) and not confirm_remove and preview_url
         else None
     )
+    if read_only:  # после окна блока: оно строится по `cblock` выбранной строки
+        _read_only_rows(blocks, layout, selected)
     return render(
         request,
         "tenant/site_schema.html",
@@ -1193,6 +1227,7 @@ def site_schema_view(request):
             + (f"&{urlencode({'von': von})}" if von else ""),
             # E1: проверенный путь страницы — скрытым полем всех форм (`_schema_keep.html`)
             "von": von,
+            "read_only": read_only,  # стопка 19 M6e2 (решение 30)
             # Панель правит текст ОСНОВНОГО языка; при нескольких языках — подсказка.
             "multi_lang": len(tenant.active_locales) > 1,
         },

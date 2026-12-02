@@ -41282,3 +41282,83 @@ msgstr "Nur ansehen"
 
 msgid "Sie können diese Seite ansehen, aber nicht ändern. Dafür brauchen Sie das Recht, dieses Objekt zu bearbeiten."
 msgstr "Sie können diese Seite ansehen, aber nicht ändern. Dafür brauchen Sie das Recht, dieses Objekt zu bearbeiten."
+
+#. FB-33 стопка 19 (M6e2): счёт, «Gilt für» и слова вида — Kombi, Blog, Lehrer, Textseite; R9
+#, python-format
+msgid "%(n)s Kombi"
+msgid_plural "%(n)s Kombis"
+msgstr[0] "%(n)s Kombi"
+msgstr[1] "%(n)s Kombis"
+
+#, python-format
+msgid "%(n)s Blogbeitrag"
+msgid_plural "%(n)s Blogbeiträge"
+msgstr[0] "%(n)s Blogbeitrag"
+msgstr[1] "%(n)s Blogbeiträge"
+
+#, python-format
+msgid "%(n)s Lehrer"
+msgid_plural "%(n)s Lehrer"
+msgstr[0] "%(n)s Lehrer"
+msgstr[1] "%(n)s Lehrer"
+
+#, python-format
+msgid "%(n)s Textseite"
+msgid_plural "%(n)s Textseiten"
+msgstr[0] "%(n)s Textseite"
+msgstr[1] "%(n)s Textseiten"
+
+#, python-format
+msgid "Gilt für %(n)s von %(m)s Kombi."
+msgid_plural "Gilt für %(n)s von %(m)s Kombis."
+msgstr[0] "Gilt für %(n)s von %(m)s Kombi."
+msgstr[1] "Gilt für %(n)s von %(m)s Kombis."
+
+#, python-format
+msgid "Gilt für %(n)s von %(m)s Blogbeitrag."
+msgid_plural "Gilt für %(n)s von %(m)s Blogbeiträgen."
+msgstr[0] "Gilt für %(n)s von %(m)s Blogbeitrag."
+msgstr[1] "Gilt für %(n)s von %(m)s Blogbeiträgen."
+
+#, python-format
+msgid "Gilt für %(n)s von %(m)s Lehrer."
+msgid_plural "Gilt für %(n)s von %(m)s Lehrern."
+msgstr[0] "Gilt für %(n)s von %(m)s Lehrer."
+msgstr[1] "Gilt für %(n)s von %(m)s Lehrern."
+
+#, python-format
+msgid "Gilt für %(n)s von %(m)s Textseite."
+msgid_plural "Gilt für %(n)s von %(m)s Textseiten."
+msgstr[0] "Gilt für %(n)s von %(m)s Textseite."
+msgstr[1] "Gilt für %(n)s von %(m)s Textseiten."
+
+msgid "dieses Kombi-Angebots"
+msgstr "dieses Kombi-Angebots"
+
+msgid "dieses Beitrags"
+msgstr "dieses Beitrags"
+
+msgid "bei jedem Lehrer"
+msgstr "bei jedem Lehrer"
+
+msgid "dieses Lehrers"
+msgstr "dieses Lehrers"
+
+msgid "bei allen Lehrern"
+msgstr "bei allen Lehrern"
+
+msgid "bei jeder Textseite"
+msgstr "bei jeder Textseite"
+
+msgid "dieser Textseite"
+msgstr "dieser Textseite"
+
+msgid "bei allen Textseiten"
+msgstr "bei allen Textseiten"
+
+msgid "Verschieben über „⋯“."
+msgstr "Verschieben über „⋯“."
+
+#. FB-33 стопка 19 (M6e2, ревью a11y E-4): подсказка экрана в режиме «Nur ansehen»
+msgid "Tippen Sie links auf einen Block, um seine Einstellungen anzusehen."
+msgstr "Tippen Sie links auf einen Block, um seine Einstellungen anzusehen."

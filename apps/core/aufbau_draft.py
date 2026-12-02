@@ -189,19 +189,41 @@ def _key(code: str) -> str:
     return OWN_KEY if is_own_code(code) else SESSION_KEY
 
 
+def _text_page_code(code) -> bool:
+    """Код страницы под адресом своей текстовой страницы (`text@seite:*`) — без проверки
+    слага (E6: системные слаги — тоже)."""
+    from apps.core import object_structure
+
+    spec = object_structure.KINDS["text"]
+    return isinstance(code, str) and code.startswith(f"{spec.code}@{spec.prefix}")
+
+
 def _require(request, code) -> None:
     """FB-33 M6c2b (§7.4, Р3-S3): у кода своей структуры каждая точка входа черновика первым
     действием проверяет оба права (`website.edit` и право формы вида, `object_structure.require`)
     — до чтения и создания черновика: черновик приходит от клиента, проверки на входе страницы
     мало. Вид — из префикса кода (права от объекта не зависят); жив ли объект, решает разбор
     кода дальше (`object_structure.ref_for_code`). Отказ — `SchemaError("rights")`.
-    M6d1 R2: и у видов `NOT_YET_EDITABLE` (прежний путь черновика) — права те же."""
-    if not object_code(code):
+    M6d1 R2: и у видов `NOT_YET_EDITABLE` (прежний путь черновика) — права те же.
+    Стопка 19 M6e2 (E6, ревью M6e1): любой код `text@seite:*` — с правом своей страницы, даже
+    если это слаг системной страницы (не объект, `object_structure.text_host`)."""
+    if not object_code(code) and not _text_page_code(code):
         return
     from apps.core import object_structure
 
     kind = code.split("@", 1)[0]
     object_structure.require(getattr(request, "user", None), object_structure.Ref(kind, None))
+
+
+def may_edit(request, code) -> bool:
+    """Стопка 19 M6e2 (решение 30, 18c-1): страницу `code` этот пользователь может править —
+    то же правило, что у каждой точки входа черновика (`_require`); без него экран страницы
+    объекта — только чтение целиком (запись и так отказана сервером)."""
+    try:
+        _require(request, code)
+    except site_schema.SchemaError:
+        return False
+    return True
 
 
 def _expired(draft: dict) -> bool:
@@ -1868,16 +1890,30 @@ OWN_SIDE_PARTS = {
     "btr": (True, True, True),
     "scope": (True, True, True),
     "htx": (False, False, False),  # тексты секций — только главная
+    "seo": (False, False, False),  # стопка 19 M6e2: SEO — только своя страница `seite:`
 }
+
+#: Стопка 19 M6e2 (К13): части черновика ТОЛЬКО своей структуры, вне `SIDE_PARTS` (у прежнего
+#: пути SEO — в сохранённом состоянии и отпечатке, `_saved_state`): SEO своей страницы
+#: `seite:<slug>` («Einstellungen der Seite»). Писатель — `content_pages.put_page_seo` через
+#: `page_window.commit`; пути конфига — `OWN_CONFIG_KEYS` с `OWN_HOST`.
+OWN_ONLY_PARTS = (("seo", ("seo", "seo_base")),)
+#: виды страниц, у которых SEO своей страницы — часть черновика (`siteconfig.is_seo_page_host`)
+SEO_KINDS = frozenset({"text"})
 
 #: §7.2a №1: ключи `site_config`, которые вправе изменить «Speichern» своей структуры —
 #: пути от корня; `*` — любой язык или тип акции. Больше ничего.
+#: `OWN_HOST` — хост открытой страницы (стопка 19 M6e2: SEO своей страницы `seite:` и
+#: переводы SEO, которые снимает `put_page_seo`), чужие хосты не пишутся.
+OWN_HOST = "<host>"
 OWN_CONFIG_KEYS = (
     ("faq",),
     ("section_titles", "faq"),
     ("promo_groups", "*"),
     ("i18n", "*", "faq"),
     ("i18n", "*", "section_titles", "faq"),
+    ("seo", "pages", OWN_HOST),
+    ("i18n", "*", "seo", "pages", OWN_HOST),
 )
 
 
@@ -1903,7 +1939,14 @@ def side_part_allowed(part: str, kind: str) -> bool:
         return kind in object_faq.KINDS
     if part == "show_on" and kind in NO_SHOW_ON_KINDS:
         return False
+    if part == "seo":
+        return kind in SEO_KINDS
     return row[0]
+
+
+def _own_parts() -> tuple:
+    """Части черновика своей структуры вне копии: общие (`SIDE_PARTS`) и свои (`OWN_ONLY_PARTS`)."""
+    return SIDE_PARTS + OWN_ONLY_PARTS
 
 
 def a2_note() -> str:
@@ -2054,6 +2097,11 @@ def _host_object(kind: str, host: str):
             return None
         model = object_structure.model_of(kind)
         return model.objects.filter(slug=slug).order_by("pk").first()
+    if kind == "text":  # ревью F11: своя страница `seite:<slug>` — по слагу
+        if not siteconfig.is_content_page_host(host):
+            return None
+        slug = host[len(object_structure.KINDS[kind].prefix) :]
+        return object_structure.model_of(kind).objects.filter(slug=slug).first()
     return detail_parts.object_for_host(host)
 
 
@@ -2063,9 +2111,12 @@ def own_saved(config: dict, host: str) -> tuple[list[dict] | None, object]:
     сохранённой копии (`state_of` — own) строки те же, с которых начнётся черновик
     (`_body_items` по `object_structure.candidate`): блоки копии, а не старый хост
     `<вид>:<hex>`. Иначе строк нет (None) — прежний путь (наследование и старые данные `{}`)."""
-    from apps.core import object_structure
+    from apps.core import detail_parts, object_structure
 
     kind = _host_kind(host)
+    if kind in NOT_YET_EDITABLE and not object_structure.is_structure_host(host):
+        # своя страница `seite:<slug>` прежним путём объекта не искала — запроса нет (ревью F11)
+        return None, detail_parts.MISSING
     obj = _host_object(kind, host) if kind else None
     if kind in NOT_YET_EDITABLE:  # M6d1 R2: экран — прежний путь, как правка (`is_own_code`)
         return None, obj
@@ -2241,7 +2292,7 @@ def _own_settle(request, code: str, draft: dict, ref: str = "") -> str:
     clean = (
         draft.get("copy") is None
         and not draft.get("reset")
-        and not any(part in draft for part, _keys in SIDE_PARTS)
+        and not any(part in draft for part, _keys in _own_parts())
     )
     if clean and draft.get(WINDOW_KEY):
         draft[IDLE_KEY] = True
@@ -2254,9 +2305,10 @@ def _own_settle(request, code: str, draft: dict, ref: str = "") -> str:
     return ref
 
 
-def _own_refused(request, draft, host, ref, op_name, fields, config) -> bool:
+def _own_refused(request, draft, host, ref, op_name, fields, config, kind="") -> bool:
     """Правка части, которой у страницы своей структуры нет (§7.2a №3): «Felder», тексты
-    главной, «Seitentitel», «Was passiert jetzt», SEO, закреплённые правовые кнопки."""
+    главной, «Seitentitel», «Was passiert jetzt», SEO (кроме своей страницы `seite:`, стопка 19
+    M6e2), закреплённые правовые кнопки."""
     from apps.core import legal_buttons, page_window
 
     return (
@@ -2266,8 +2318,30 @@ def _own_refused(request, draft, host, ref, op_name, fields, config) -> bool:
         or site_schema.is_next_edit(host, ref, op_name)
         or site_schema.is_form_edit(host, ref, op_name)
         or legal_buttons.is_legal(host, ref)
-        or page_window.is_seo_edit(host, ref, op_name, fields)
+        or (
+            page_window.is_seo_edit(host, ref, op_name, fields)
+            and not side_part_allowed("seo", kind)
+        )
     )
+
+
+def _own_seo_op(config: dict, draft: dict, host: str, fields: dict) -> str:
+    """Стопка 19 M6e2 (К13): заголовок и описание своей страницы для поисковиков — часть
+    черновика вне копии (`OWN_ONLY_PARTS`); база правки — сохранённое на первой правке
+    (`page_window.SEO_BASE_KEY`: «Speichern» пишет только изменённые поля). Вернулись к
+    сохранённому или к базе правки (ревью F5: сохранённое могли сменить в другом месте) — части
+    нет."""
+    from apps.core import page_window
+
+    saved = page_window.saved_seo(config, host)
+    if page_window.SEO_KEY not in draft:
+        draft[page_window.SEO_KEY] = copy.deepcopy(saved)
+    ref = page_window.seo_op(config, draft, host, fields, {})
+    seo = draft.get(page_window.SEO_KEY)
+    if seo == saved or seo == draft.get(page_window.SEO_BASE_KEY):
+        draft.pop(page_window.SEO_KEY, None)
+        draft.pop(page_window.SEO_BASE_KEY, None)
+    return ref
 
 
 def _own_op(
@@ -2289,7 +2363,7 @@ def _own_op(
         return _own_settle(request, code, draft, ref)
     token = clean_token(token)
     window_ref = ref
-    if _own_refused(request, draft, host, ref, op_name, fields, config):
+    if _own_refused(request, draft, host, ref, op_name, fields, config, r.kind):
         raise site_schema.SchemaError("block")
     # переводы — по полному конфигу: «сохранённое» своей страницы — её кандидат, у старых
     # данных — со старым хостом (`own_saved_i18n`)
@@ -2336,6 +2410,8 @@ def _own_op(
         ref = window_banner.places_op(request, config, draft, code, host, ref, notes)
     elif _is_tiles_edit(draft, ref, op_name, fields):
         _tiles_op(draft, ref, fields, notes)
+    elif _page_window().is_seo_edit(host, ref, op_name, fields):
+        ref = _own_seo_op(full, draft, host, fields)  # допуск — `_own_refused` выше
     elif _page_window().is_view_reset(host, ref, op_name):
         # своя ось вида категории («zurücksetzen» у ★) — правка строк копии
         ref = _page_window().view_reset(draft, ref)
@@ -2506,7 +2582,7 @@ def _own_info(request, config: dict, code: str, draft: dict) -> dict:
         return {"count": 0, "conflict": False, "skipped": False}
     moved = draft.get("base") != object_structure.fingerprint(_stored(obj))
     count = int(draft.get("copy") is not None or bool(draft.get("reset")))
-    count += sum(1 for part, _keys in SIDE_PARTS if part in draft)
+    count += sum(1 for part, _keys in _own_parts() if part in draft)
     return {
         "count": count,
         "conflict": moved
@@ -2611,7 +2687,11 @@ def _own_commit(request, tenant, code: str, force: bool, notes: list | None) -> 
             faq_content.put_title(config, draft["faq_title"])
         elif notes is not None and faq_content.dropped_note() not in notes:
             notes.append(faq_content.dropped_note())
-    _write_named_keys(locked, pristine, config)
+    if side_part_allowed("seo", r.kind):
+        # стопка 19 M6e2 (К13): SEO своей страницы — писателем `put_page_seo` (только поля,
+        # изменённые в окне, поверх сохранённого под блокировкой)
+        _page_window().commit(config, host, draft)
+    _write_named_keys(locked, pristine, config, host)
     if not structure:
         # ревью db-1: «Speichern» только частей (свои вопросы, «Wo zeigen», охват) — витрина
         # меняется, а писатель копии (он сбрасывает кэш сам) не звался: сброс после коммита
@@ -2642,20 +2722,23 @@ def _commit_own_faq(host: str, draft: dict, user, notes, force: bool) -> None:
     locked.save(update_fields=list(dict.fromkeys(fields)))
 
 
-def _paths(config: dict, path: tuple, prefix: tuple = ()) -> list[tuple]:
-    """Пути `OWN_CONFIG_KEYS` с раскрытым `*` по ключам `config`."""
+def _paths(config: dict, path: tuple, prefix: tuple = (), host: str = "") -> list[tuple]:
+    """Пути `OWN_CONFIG_KEYS` с раскрытым `*` по ключам `config` и `OWN_HOST` — хостом
+    страницы (без хоста путь не пишется)."""
     if not path:
         return [prefix]
     head, rest = path[0], path[1:]
+    if head == OWN_HOST:
+        return _paths(config, rest, (*prefix, host), host) if host else []
     if head != "*":
-        return _paths(config, rest, (*prefix, head))
+        return _paths(config, rest, (*prefix, head), host)
     node = config
     for step in prefix:
         node = node.get(step) if isinstance(node, dict) else None
     keys = list(node) if isinstance(node, dict) else []
     out: list = []
     for key in keys:
-        out += _paths(config, rest, (*prefix, key))
+        out += _paths(config, rest, (*prefix, key), host)
     return out
 
 
@@ -2668,13 +2751,14 @@ def _dig(config, path: tuple):
     return node, True
 
 
-def _write_named_keys(locked, pristine: dict, after: dict) -> None:
+def _write_named_keys(locked, pristine: dict, after: dict, host: str = "") -> None:
     """§7.2a №1–2: в СЫРОЙ конфиг под блокировкой переносятся только изменённые значения
-    поимённых ключей; конфиг сохраняется, только если хоть один изменился."""
+    поимённых ключей (`OWN_HOST` — хост страницы `host`); конфиг сохраняется, только если
+    хоть один изменился."""
     raw = copy.deepcopy(locked.site_config) if isinstance(locked.site_config, dict) else {}
     changed = False
     for spec in OWN_CONFIG_KEYS:
-        paths = set(_paths(pristine, spec)) | set(_paths(after, spec))
+        paths = set(_paths(pristine, spec, host=host)) | set(_paths(after, spec, host=host))
         for path in sorted(paths):
             old, had = _dig(pristine, path)
             new, has = _dig(after, path)

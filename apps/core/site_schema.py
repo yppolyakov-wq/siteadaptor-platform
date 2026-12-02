@@ -11,6 +11,8 @@
 
 from __future__ import annotations
 
+import contextlib
+import contextvars
 import copy
 import functools
 import logging
@@ -40,6 +42,12 @@ _SAMPLES = {
     "service": ("apps.booking.models", "Service", {"is_active": True}),
     "stay": ("apps.stays.models", "StayUnit", {"is_active": True}),
     "combo": ("apps.catalog.models", "Combo", {"is_active": True}),  # FB-32 S6g-3
+    # стопка 19 M6e2: запись блога — по слагу (`_OBJECT_PREVIEW_ROUTES`)
+    "blog_post": ("apps.events.models", "BlogPost", {"is_published": True}),
+    # R6: «Lehrerseite» — первый активный учитель (`/lehrer/<pk>/`). У «Textseite» образца
+    # нет: превью — у своей страницы (`text@seite:<slug>`), запрос на каждый показ выбора
+    # страниц не тратим (замки числа запросов экрана)
+    "teacher": ("apps.events.models", "Teacher", {"is_active": True}),
 }
 
 
@@ -131,6 +139,21 @@ def _preview_url(pt) -> str:
 
 #: превью общего типа: сколько первых по `pk` объектов смотреть в поисках наследующего
 PREVIEW_SCAN = 20
+
+
+def text_type_preview_url() -> str:
+    """Ревью M6e2 F8: образец общего типа «Textseite» — первая опубликованная своя (не
+    системная) страница, наследующая тип (`_inheriting_first`); "" — таких нет. Один запрос —
+    зовёт только экран с выбранным типом (в выборе страниц образца нет: замки числа запросов)."""
+    from apps.core import content_pages
+    from apps.core.models import ContentPage
+
+    page = _inheriting_first(
+        ContentPage.objects.filter(is_published=True).exclude(
+            slug__in=list(content_pages.SYSTEM_PAGES)
+        )
+    )
+    return content_pages.content_url(page.slug) if page is not None else ""
 
 
 def _inheriting_first(queryset):
@@ -584,11 +607,24 @@ OBJECT_WORDS = {
     "promo": {"every": gettext_lazy("bei jeder Aktion"), "all": gettext_lazy("bei allen Aktionen")},
     "combo": {
         "every": gettext_lazy("bei jedem Kombi-Angebot"),
+        "this": gettext_lazy("dieses Kombi-Angebots"),
         "all": gettext_lazy("bei allen Kombi-Angeboten"),
     },
     "post": {
         "every": gettext_lazy("bei jedem Beitrag"),
+        "this": gettext_lazy("dieses Beitrags"),
         "all": gettext_lazy("bei allen Beiträgen"),
+    },
+    # стопка 19 M6e2: общие типы своих структур «Lehrerseite» и «Textseite»
+    "teacher": {
+        "every": gettext_lazy("bei jedem Lehrer"),
+        "this": gettext_lazy("dieses Lehrers"),
+        "all": gettext_lazy("bei allen Lehrern"),
+    },
+    "text": {
+        "every": gettext_lazy("bei jeder Textseite"),
+        "this": gettext_lazy("dieser Textseite"),
+        "all": gettext_lazy("bei allen Textseiten"),
     },
 }
 #: общий хост детали → вид объекта для `OBJECT_WORDS` (у событий и туров хост один — вид
@@ -601,16 +637,25 @@ _HOST_WORD_KIND = {
     "promo_detail": "promo",
     "combo_detail": "combo",
     "blog_post": "post",
+    "teacher_detail": "teacher",
+    "textseite": "text",
 }
+#: стопка 19 M6e2: вид объекта (`detail_parts.object_kind`) → ключ `OBJECT_WORDS`, где они разные
+_OBJECT_WORD_KIND = {"blog_post": "post"}
 
 
 def word_kind(host: str, only: str = "") -> str:
     """FB-33 M5d-2: вид объекта (ключ `OBJECT_WORDS`) по хосту строк — общему или одного
-    объекта; "" — у страницы объектов нет (корзина, текст). `only` — чей раздел на общем
-    хосте событий и туров."""
+    объекта (стопка 19 M6e2: и своей страницы `seite:<slug>` — «Textseite»); "" — у страницы
+    объектов нет (корзина, «Über uns», «Versand»). `only` — чей раздел на общем хосте событий
+    и туров."""
     from apps.core import detail_parts
+    from apps.tenants import siteconfig
 
-    kind = detail_parts.object_kind(host) or _HOST_WORD_KIND.get(host or "", "")
+    kind = detail_parts.object_kind(host)
+    kind = _OBJECT_WORD_KIND.get(kind, kind) or _HOST_WORD_KIND.get(host or "", "")
+    if not kind and siteconfig.is_content_page_host(host or ""):
+        kind = "text"
     if kind == "event" and only in OBJECT_WORDS:
         return only
     return kind
@@ -643,6 +688,7 @@ def object_words(host: str, only: str = "", kinds: tuple = ()) -> dict:
 _OBJECT_PREVIEW_ROUTES = {
     "tour": ("storefront-tour", "slug"),
     "category": ("storefront-category", "slug"),
+    "blog_post": ("storefront-blog-post", "slug"),  # стопка 19 M6e2
 }
 _OBJECT_MODELS = {
     # путь одной строкой: пара («модуль», «Имя») читается проверкой переводов как подпись
@@ -1083,10 +1129,62 @@ def _object_live(obj) -> bool:
     )
 
 
+#: стопка 19 M6e2: объекты пути, найденные `_own_code` в одном разборе (`seen_objects`)
+_PATH_SEEN: contextvars.ContextVar = contextvars.ContextVar("site_schema_path_seen", default=None)
+
+
+@contextlib.contextmanager
+def seen_objects():
+    """Объекты пути витрины по видам, найденные `code_for_path` внутри блока, — для
+    `path_page_visible` без второго запроса (бюджет `von`, №31)."""
+    seen: dict = {}
+    token = _PATH_SEEN.set(seen)
+    try:
+        yield seen
+    finally:
+        _PATH_SEEN.reset(token)
+
+
+def path_page_visible(path: str, code: str, seen: dict | None = None) -> bool:
+    """Стопка 19 M6e2 (S15-von): страница витрины `path` с кодом схемы `code` существует и
+    видна посетителю — своя страница `seite:<slug>` опубликована, объект страницы (своя строка
+    объекта или объект пути страницы типа) есть и не выключен (`_object_live`). Страница типа
+    без объекта в пути (списки, главная) — видна. `seen` — объекты пути, уже найденные
+    `code_for_path` (по видам), — без второго запроса."""
+    from apps.core import object_structure
+
+    base, _sep, host = str(code or "").partition("@")
+    if base == TEXT and host.startswith(object_structure.KINDS[TEXT].prefix):
+        from apps.core.models import ContentPage
+
+        slug = host[len(object_structure.KINDS[TEXT].prefix) :]
+        return ContentPage.objects.filter(slug=slug, is_published=True).exists()
+    seen = seen or {}
+    if is_object_code(code):
+        kind = code.split("@", 1)[0]
+        obj = seen.get(kind)
+        if obj is None or not is_object_of(obj, kind, code.split("@", 1)[1]):
+            obj = _object_for(code)
+        return obj is not None and _object_live(obj)
+    ref = _path_ref(path)
+    shared = (k for k, s in OBJECT_PAGE_TYPES.items() if s == code)
+    kinds = [k for k in (code, *shared) if k in OBJECT_KINDS]
+    if not ref or not kinds:
+        return True
+    for kind in kinds:
+        try:
+            obj = seen[kind] if kind in seen else _path_object(kind, ref)
+        except (ValueError, TypeError, AttributeError):
+            continue
+        if obj is not None:
+            return _object_live(obj)
+    return False
+
+
 def _own_code(tenant, type_code: str, ref: dict, user=None) -> str:
     """Код строки своей структуры объекта страницы (`ref` — разбор пути, `_path_ref`) либо "":
     вид без своей структуры, объекта нет, ни своей копии в поле (`object_structure.state_of`),
-    ни старых своих блоков (`page_blocks`) у него нет."""
+    ни старых своих блоков (`page_blocks`) у него нет. Найденный объект — и в `seen_objects`."""
     from apps.core import object_structure
 
     if not ref:
@@ -1100,6 +1198,9 @@ def _own_code(tenant, type_code: str, ref: dict, user=None) -> str:
             obj = _path_object(kind, ref)
         except (ValueError, TypeError, AttributeError):
             continue
+        seen = _PATH_SEEN.get()
+        if seen is not None:
+            seen[kind] = obj
         hexed = obj.pk.hex if obj is not None else ""
         if not hexed:
             continue
@@ -2866,6 +2967,18 @@ def resolve(tenant, code: str):
         raise SchemaError("page")
     if pt.code == TEXT and host == "versand" and not versand_shown(tenant):
         raise SchemaError("page")  # M3-9a: страницы нет без заказов — не правится и POST'ом
+    if pt.code == TEXT and host.startswith("seite:"):
+        from apps.core import content_pages, object_structure
+
+        slug = host.split(":", 1)[1]
+        # ревью F1: сначала слаг против `SYSTEM_PAGES` (без запросов); `text_system_slugs`
+        # (`schema_ref` системных страниц, у «Versand» — запрос к заказам) — только при совпадении
+        if slug in content_pages.SYSTEM_PAGES and slug in object_structure.text_system_slugs(
+            tenant
+        ):
+            # стопка 19 M6e2 (E6, ревью M6e1): системная страница («Über uns», «Versand» при
+            # заказах) рисует хост типа, не `seite:<slug>` — блоки в мёртвый хост не пишутся
+            raise SchemaError("page")
     return pt, host, home
 
 
@@ -3557,11 +3670,15 @@ def _own_rows(config: dict, host: str) -> tuple[list[dict] | None, object]:
     этом объект (`detail_parts.MISSING` — не искали); строк нет (None) — прежний путь (не
     такая страница, наследование, старые данные), объект — ему же, без второго запроса."""
     from apps.core import detail_parts, object_structure
+    from apps.tenants import siteconfig
 
     pending = (config or {}).get(OWN_ITEMS_KEY)
     if isinstance(pending, dict) and isinstance(pending.get(host), list):
         return pending[host], detail_parts.MISSING
-    if not object_structure.is_structure_host(host):
+    # ревью F11: своя текстовая страница `seite:<slug>` — тоже страница своей структуры (хост
+    # её старых блоков не виртуальный, `is_structure_host` его не знает): без черновика экран
+    # берёт сохранённую копию, как витрина (`detail_parts.request_page_config`)
+    if not (object_structure.is_structure_host(host) or siteconfig.is_content_page_host(host)):
         return None, detail_parts.MISSING
     from apps.core import aufbau_draft
 
@@ -4792,6 +4909,14 @@ def own_objects_text(kinds, n: int) -> str:
         text = ngettext("%(n)s Kategorie", "%(n)s Kategorien", n)
     elif kind == "promo_group":
         text = ngettext("%(n)s Aktionsgruppe", "%(n)s Aktionsgruppen", n)
+    elif kind == "combo":
+        text = ngettext("%(n)s Kombi", "%(n)s Kombis", n)
+    elif kind == "blog_post":
+        text = ngettext("%(n)s Blogbeitrag", "%(n)s Blogbeiträge", n)
+    elif kind == "teacher":
+        text = ngettext("%(n)s Lehrer", "%(n)s Lehrer", n)
+    elif kind == "text":
+        text = ngettext("%(n)s Textseite", "%(n)s Textseiten", n)
     else:
         text = ngettext("%(n)s Veranstaltungen und Touren", "%(n)s Veranstaltungen und Touren", n)
     return text % {"n": n}
@@ -4831,6 +4956,18 @@ def _gilt_text(kinds, n: int, m: int) -> str:
             "Gilt für %(n)s von %(m)s Aktionsgruppe.",
             "Gilt für %(n)s von %(m)s Aktionsgruppen.",
             m,
+        )
+    elif kind == "combo":
+        text = ngettext("Gilt für %(n)s von %(m)s Kombi.", "Gilt für %(n)s von %(m)s Kombis.", m)
+    elif kind == "blog_post":
+        text = ngettext(
+            "Gilt für %(n)s von %(m)s Blogbeitrag.", "Gilt für %(n)s von %(m)s Blogbeiträgen.", m
+        )
+    elif kind == "teacher":
+        text = ngettext("Gilt für %(n)s von %(m)s Lehrer.", "Gilt für %(n)s von %(m)s Lehrern.", m)
+    elif kind == "text":
+        text = ngettext(
+            "Gilt für %(n)s von %(m)s Textseite.", "Gilt für %(n)s von %(m)s Textseiten.", m
         )
     else:
         text = ngettext(

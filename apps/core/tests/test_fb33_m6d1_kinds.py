@@ -426,10 +426,7 @@ def test_m6d1_new_kinds_not_editable_until_readers(site, rf, monkeypatch):
         obj = make(kind)
         code = os_.code_of(os_.ref(kind, obj), obj)
         assert code and not aufbau_draft.is_own_code(code), code
-        pt = site_schema._page_type(code)
-        if kind == "teacher":
-            assert pt is None  # R6: типа «Lehrerseite» ещё нет (M6e2) — страница не правится
-            continue
+        pt = site_schema._page_type(code)  # R6 (M6e2): у учителя — тип «Lehrerseite»
         assert page_settings.type_active(site, pt.code), code
         req = _session_request(rf)
         with pytest.raises(SchemaError, match="rights"):  # без пользователя — отказ

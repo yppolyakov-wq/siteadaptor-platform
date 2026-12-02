@@ -41195,3 +41195,83 @@ msgstr "View only"
 
 msgid "Sie können diese Seite ansehen, aber nicht ändern. Dafür brauchen Sie das Recht, dieses Objekt zu bearbeiten."
 msgstr "You can view this page but not change it. To do so, you need permission to edit this item."
+
+#. FB-33 стопка 19 (M6e2): счёт, «Gilt für» и слова вида — Kombi, Blog, Lehrer, Textseite; R9
+#, python-format
+msgid "%(n)s Kombi"
+msgid_plural "%(n)s Kombis"
+msgstr[0] "%(n)s combo"
+msgstr[1] "%(n)s combos"
+
+#, python-format
+msgid "%(n)s Blogbeitrag"
+msgid_plural "%(n)s Blogbeiträge"
+msgstr[0] "%(n)s blog post"
+msgstr[1] "%(n)s blog posts"
+
+#, python-format
+msgid "%(n)s Lehrer"
+msgid_plural "%(n)s Lehrer"
+msgstr[0] "%(n)s teacher"
+msgstr[1] "%(n)s teachers"
+
+#, python-format
+msgid "%(n)s Textseite"
+msgid_plural "%(n)s Textseiten"
+msgstr[0] "%(n)s text page"
+msgstr[1] "%(n)s text pages"
+
+#, python-format
+msgid "Gilt für %(n)s von %(m)s Kombi."
+msgid_plural "Gilt für %(n)s von %(m)s Kombis."
+msgstr[0] "Applies to %(n)s of %(m)s combo."
+msgstr[1] "Applies to %(n)s of %(m)s combos."
+
+#, python-format
+msgid "Gilt für %(n)s von %(m)s Blogbeitrag."
+msgid_plural "Gilt für %(n)s von %(m)s Blogbeiträgen."
+msgstr[0] "Applies to %(n)s of %(m)s blog post."
+msgstr[1] "Applies to %(n)s of %(m)s blog posts."
+
+#, python-format
+msgid "Gilt für %(n)s von %(m)s Lehrer."
+msgid_plural "Gilt für %(n)s von %(m)s Lehrern."
+msgstr[0] "Applies to %(n)s of %(m)s teacher."
+msgstr[1] "Applies to %(n)s of %(m)s teachers."
+
+#, python-format
+msgid "Gilt für %(n)s von %(m)s Textseite."
+msgid_plural "Gilt für %(n)s von %(m)s Textseiten."
+msgstr[0] "Applies to %(n)s of %(m)s text page."
+msgstr[1] "Applies to %(n)s of %(m)s text pages."
+
+msgid "dieses Kombi-Angebots"
+msgstr "of this combo"
+
+msgid "dieses Beitrags"
+msgstr "of this post"
+
+msgid "bei jedem Lehrer"
+msgstr "for every teacher"
+
+msgid "dieses Lehrers"
+msgstr "of this teacher"
+
+msgid "bei allen Lehrern"
+msgstr "for all teachers"
+
+msgid "bei jeder Textseite"
+msgstr "on every text page"
+
+msgid "dieser Textseite"
+msgstr "of this text page"
+
+msgid "bei allen Textseiten"
+msgstr "on all text pages"
+
+msgid "Verschieben über „⋯“."
+msgstr "Move via “⋯”."
+
+#. FB-33 стопка 19 (M6e2, ревью a11y E-4): подсказка экрана в режиме «Nur ansehen»
+msgid "Tippen Sie links auf einen Block, um seine Einstellungen anzusehen."
+msgstr "Tap a block on the left to view its settings."

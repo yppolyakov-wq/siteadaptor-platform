@@ -41579,3 +41579,99 @@ msgstr "Лише перегляд"
 
 msgid "Sie können diese Seite ansehen, aber nicht ändern. Dafür brauchen Sie das Recht, dieses Objekt zu bearbeiten."
 msgstr "Цю сторінку можна переглядати, але не змінювати. Для цього потрібне право редагувати цей об'єкт."
+
+#. FB-33 стопка 19 (M6e2): счёт, «Gilt für» и слова вида — Kombi, Blog, Lehrer, Textseite; R9
+#, python-format
+msgid "%(n)s Kombi"
+msgid_plural "%(n)s Kombis"
+msgstr[0] "%(n)s комбо"
+msgstr[1] "%(n)s комбо"
+msgstr[2] "%(n)s комбо"
+msgstr[3] "%(n)s комбо"
+
+#, python-format
+msgid "%(n)s Blogbeitrag"
+msgid_plural "%(n)s Blogbeiträge"
+msgstr[0] "%(n)s допис блогу"
+msgstr[1] "%(n)s дописи блогу"
+msgstr[2] "%(n)s дописів блогу"
+msgstr[3] "%(n)s допису блогу"
+
+#, python-format
+msgid "%(n)s Lehrer"
+msgid_plural "%(n)s Lehrer"
+msgstr[0] "%(n)s викладач"
+msgstr[1] "%(n)s викладачі"
+msgstr[2] "%(n)s викладачів"
+msgstr[3] "%(n)s викладача"
+
+#, python-format
+msgid "%(n)s Textseite"
+msgid_plural "%(n)s Textseiten"
+msgstr[0] "%(n)s текстова сторінка"
+msgstr[1] "%(n)s текстові сторінки"
+msgstr[2] "%(n)s текстових сторінок"
+msgstr[3] "%(n)s текстової сторінки"
+
+#, python-format
+msgid "Gilt für %(n)s von %(m)s Kombi."
+msgid_plural "Gilt für %(n)s von %(m)s Kombis."
+msgstr[0] "Діє для %(n)s з %(m)s комбо."
+msgstr[1] "Діє для %(n)s з %(m)s комбо."
+msgstr[2] "Діє для %(n)s з %(m)s комбо."
+msgstr[3] "Діє для %(n)s з %(m)s комбо."
+
+#, python-format
+msgid "Gilt für %(n)s von %(m)s Blogbeitrag."
+msgid_plural "Gilt für %(n)s von %(m)s Blogbeiträgen."
+msgstr[0] "Діє для %(n)s з %(m)s допису блогу."
+msgstr[1] "Діє для %(n)s з %(m)s дописів блогу."
+msgstr[2] "Діє для %(n)s з %(m)s дописів блогу."
+msgstr[3] "Діє для %(n)s з %(m)s дописів блогу."
+
+#, python-format
+msgid "Gilt für %(n)s von %(m)s Lehrer."
+msgid_plural "Gilt für %(n)s von %(m)s Lehrern."
+msgstr[0] "Діє для %(n)s з %(m)s викладача."
+msgstr[1] "Діє для %(n)s з %(m)s викладачів."
+msgstr[2] "Діє для %(n)s з %(m)s викладачів."
+msgstr[3] "Діє для %(n)s з %(m)s викладачів."
+
+#, python-format
+msgid "Gilt für %(n)s von %(m)s Textseite."
+msgid_plural "Gilt für %(n)s von %(m)s Textseiten."
+msgstr[0] "Діє для %(n)s з %(m)s текстової сторінки."
+msgstr[1] "Діє для %(n)s з %(m)s текстових сторінок."
+msgstr[2] "Діє для %(n)s з %(m)s текстових сторінок."
+msgstr[3] "Діє для %(n)s з %(m)s текстових сторінок."
+
+msgid "dieses Kombi-Angebots"
+msgstr "цього комбо"
+
+msgid "dieses Beitrags"
+msgstr "цього допису"
+
+msgid "bei jedem Lehrer"
+msgstr "у кожного викладача"
+
+msgid "dieses Lehrers"
+msgstr "цього викладача"
+
+msgid "bei allen Lehrern"
+msgstr "у всіх викладачів"
+
+msgid "bei jeder Textseite"
+msgstr "на кожній текстовій сторінці"
+
+msgid "dieser Textseite"
+msgstr "цієї текстової сторінки"
+
+msgid "bei allen Textseiten"
+msgstr "на всіх текстових сторінках"
+
+msgid "Verschieben über „⋯“."
+msgstr "Перемістити — через «⋯»."
+
+#. FB-33 стопка 19 (M6e2, ревью a11y E-4): подсказка экрана в режиме «Nur ansehen»
+msgid "Tippen Sie links auf einen Block, um seine Einstellungen anzusehen."
+msgstr "Натисніть на блок ліворуч, щоб переглянути його налаштування."

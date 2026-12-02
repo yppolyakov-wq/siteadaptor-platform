@@ -333,9 +333,10 @@ NAMED = {
 }
 
 
-@pytest.mark.parametrize("part", ["faq", "faq_title", "scope"])
+@pytest.mark.parametrize("part", ["faq", "faq_title", "scope", "seo"])
 def test_m6_object_commit_writes_only_named_config_keys(site, monkeypatch, part):
-
+    if part == "seo":
+        return _seo_commit_case(site, monkeypatch)
     user = full_rights(monkeypatch)
     _promo_types(monkeypatch)
     _shared(
@@ -370,6 +371,45 @@ def test_m6_object_commit_writes_only_named_config_keys(site, monkeypatch, part)
     changed = _changed_keys(before, _raw_config(site))
     assert changed, "часть записана"
     assert changed <= NAMED[part], changed
+
+
+def _seo_commit_case(site, monkeypatch):
+    """Стопка 19 M6e2 (К13): SEO своей страницы `seite:<slug>` — часть «не структура»;
+    «Speichern» пишет только `seo.pages.<хост>` (и снятые переводы этого хоста), писатель —
+    `content_pages.put_page_seo` через `page_window.commit`. Набор `NOT_YET_EDITABLE` — пустой
+    (его снимает координатор после свода волны)."""
+    from apps.core.models import ContentPage
+
+    monkeypatch.setattr(aufbau_draft, "NOT_YET_EDITABLE", frozenset())
+    user = full_rights(monkeypatch)
+    page = ContentPage.objects.create(slug="ueber-mich", title="Über mich")
+    host = "seite:ueber-mich"
+    other = {"title": "Andere Seite"}
+    set_config(
+        site,
+        page_blocks={"textseite": [text_block("pb-a", "Gemeinsam"), text_block("pb-b", "Zwei")]},
+        seo={"pages": {host: {"title": "Alt", "noindex": True}, "seite:andere": other}},
+        i18n={"en": {"seo": {"pages": {host: {"title": "Old"}}}}},
+    )
+    code = _code("text", page)
+    assert code == f"text@{host}"
+    o = Owner(site, user)
+    before = copy.deepcopy(_raw_config(site))
+    o.op(code, "toggle", ref="pb-a")
+    assert o.commit(code)[0]
+    assert _raw_config(site) == before, "одна структура — конфиг сайта не меняется"
+    assert os_.state_of(_fresh(page)) == os_.STATE_OWN
+    before = copy.deepcopy(_raw_config(site))
+    o.op(code, "update", ref=site_schema.PAGE_REF, fields={"seo_title": "Neu"})
+    assert o.own(code), "правка SEO держит черновик"
+    o.op(code, "toggle", ref="pb-b")
+    assert o.commit(code)[0]
+    after = _raw_config(site)
+    changed = _changed_keys(before, after)
+    assert changed and changed <= {"seo", "i18n.en.seo"}, changed
+    assert after["seo"]["pages"][host] == {"title": "Neu", "noindex": True}
+    assert after["seo"]["pages"]["seite:andere"] == other
+    assert host not in ((after.get("i18n") or {}).get("en", {}).get("seo") or {}).get("pages", {})
 
 
 # 67 ───────────────────────────────────────────────────────────────────────────────────────
@@ -779,12 +819,20 @@ CLASSIFIED = {
     "scope": (True, True, True),
     "form": (False, False, False),
     "htx": (False, False, False),
+    "seo": (False, False, False),  # стопка 19 M6e2: только своя страница `seite:`
 }
 PAGE_KINDS = ("product", "category", "promo_group")
 
 
 def test_m6_side_parts_table_is_complete():
-    assert set(CLASSIFIED) == {part for part, _keys in aufbau_draft.SIDE_PARTS}
+    """Каждая часть черновика вне сохранённого состояния своей страницы (`SIDE_PARTS` и
+    `OWN_ONLY_PARTS`, стопка 19 M6e2: SEO `seite:`) классифицирована в `OWN_SIDE_PARTS`."""
+    parts = {part for part, _keys in aufbau_draft.SIDE_PARTS}
+    parts |= {part for part, _keys in aufbau_draft.OWN_ONLY_PARTS}
+    assert set(CLASSIFIED) == parts == set(aufbau_draft.OWN_SIDE_PARTS)
+    # SEO — только у своей страницы `seite:` (вид `text`)
+    assert aufbau_draft.side_part_allowed("seo", "text")
+    assert not any(aufbau_draft.side_part_allowed("seo", k) for k in os_.KINDS if k != "text")
 
 
 @pytest.mark.parametrize("part", sorted(CLASSIFIED))
