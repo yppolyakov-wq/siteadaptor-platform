@@ -27,17 +27,19 @@ def site(settings):
     yield from site_ctx()
 
 
-def _req(tenant, path="/"):
+def _req(tenant, path="/", *, get=None, session=None, user=None):
     from django.contrib.auth.models import AnonymousUser
     from django.contrib.messages.middleware import MessageMiddleware
     from django.contrib.sessions.middleware import SessionMiddleware
     from django.test import RequestFactory
 
-    request = RequestFactory().get(path)
+    request = RequestFactory().get(path, get or {})
     SessionMiddleware(lambda r: None).process_request(request)
     MessageMiddleware(lambda r: None).process_request(request)
+    for key, value in (session or {}).items():
+        request.session[key] = value
     request.tenant = tenant
-    request.user = AnonymousUser()
+    request.user = user if user is not None else AnonymousUser()
     return request
 
 
@@ -185,3 +187,96 @@ def test_m6e_legal_pages_no_blocks(site):
     )
     html = _main(public_views.impressum(_req(site, "/impressum/")).content.decode())
     assert "Werbung im Impressum" not in html and "Für alle Textseiten" not in html
+
+
+# ревью круга 1 (план §4.5) ───────────────────────────────────────────────────────────────
+
+
+@pytest.mark.xfail(strict=True, reason="E2: locked_in_place переезжает в detail_parts (план §4.5)")
+def test_m6e_locked_in_place_single_point():
+    """E2: закрепление разделов на месте реестра — одна точка рядом с `locked_keys`."""
+    from apps.core import content_page_views, detail_parts
+
+    assert not hasattr(content_page_views, "locked_in_place")
+    assert detail_parts.locked_in_place(["contact", "pagetext"], "info") == ["pagetext", "contact"]
+    assert detail_parts.locked_in_place(["pagetext"], "page") == ["pagetext"]
+
+
+def test_m6e_info_order_does_not_move_contact(site):
+    """E2: `info_detail.order` ставит «Kontakt» вперёд — на витрине «Kontakt» всё равно после
+    текста (🔒 место реестра); свой блок между ними — на месте своей строки."""
+    rows = [{"key": "pagetext"}, text_block("pb-i", "Anfahrt"), {"key": "contact"}]
+    set_config(
+        site,
+        about_title="Wir sind da",
+        info_detail={"order": ["contact", "pagetext"]},
+        page_blocks={"info": rows},
+    )
+    html = _about(site)
+    assert html.index("Wir sind da") < html.index("Anfahrt") < html.index("+49 212 1234")
+
+
+def _draft_req(site, page, monkeypatch, *, with_draft: bool):
+    from apps.core import detail_parts, page_settings
+    from apps.core.tests.test_fb33_m6a2_support import full_rights
+
+    monkeypatch.setattr(page_settings, "_may_preview", lambda request: True)
+    user = full_rights(monkeypatch)
+    r = os_.ref("text", page)
+    code = os_.code_of(r, page)
+    copy_ = os_.candidate(site.site_config, r, page)
+    copy_["rows"] = [text_block("pb-draft", "Entwurf der Seite")]
+    session = {detail_parts.OWN_DRAFT_KEY: {code: {"sv": 1, "copy": copy_, "reset": False}}}
+    get = {"preview": "1", "aufbau": code} if with_draft else {}
+    return _req(site, f"/{page.slug}/", get=get, session=session, user=user)
+
+
+@pytest.mark.xfail(strict=True, reason="E7: no-store у превью черновика (план §4.5)")
+def test_m6e_draft_preview_not_cached(site, monkeypatch):
+    """E7: ответ с применённым черновиком копии — `Cache-Control: no-store`."""
+    from apps.core import content_page_views
+
+    page = _page()
+    set_config(site, page_blocks={"textseite": [text_block("pb-t", "Für alle Textseiten")]})
+    request = _draft_req(site, page, monkeypatch, with_draft=True)
+    response = content_page_views.storefront_page(request, page.slug)
+    assert "Entwurf der Seite" in response.content.decode()
+    assert "no-store" in response.get("Cache-Control", "")
+
+
+def test_m6e_saved_page_cache_header_untouched(site, monkeypatch):
+    """E7: без черновика (опубликованная страница) заголовок кэша не добавляется."""
+    from apps.core import content_page_views
+
+    page = _page()
+    set_config(site, page_blocks={"textseite": [text_block("pb-t", "Für alle Textseiten")]})
+    request = _draft_req(site, page, monkeypatch, with_draft=False)
+    response = content_page_views.storefront_page(request, page.slug)
+    html = response.content.decode()
+    assert "Für alle Textseiten" in html and "Entwurf der Seite" not in html
+    assert not response.has_header("Cache-Control")
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason='M6g1: перенос забирает {"v":1} с непустым seite:<slug> (план §4.5 E1)',
+)
+def test_m6e_born_text_page_legacy_blocks_shown_after_transfer(site):
+    """E1: страница, рождённая `{"v":1}` (после выката стопки 18), со своими блоками на
+    `seite:<slug>` (вкладка формы до M6f1, импорт) — после переноса витрина их показывает."""
+    from apps.core import structure_migration
+
+    page = _page()
+    assert os_.state_of(page) == os_.STATE_INHERIT
+    set_config(
+        site,
+        page_blocks={
+            "textseite": [text_block("pb-t", "Für alle Textseiten")],
+            f"seite:{page.slug}": [text_block("pb-own", "Eigener Block der Seite")],
+        },
+    )
+    structure_migration.migrate_schema(site, render_check=lambda r, obj, v: True)
+    page.refresh_from_db()
+    site.refresh_from_db()
+    set_config(site, **site.site_config)
+    assert "Eigener Block der Seite" in _main(_render(site, page))
