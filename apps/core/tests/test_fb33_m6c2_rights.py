@@ -47,6 +47,11 @@ SHARED = {
     "promo": "promo_detail",
     "category": "catalog",
     "promo_group": "promo_group",
+    # стопка 19 M6d1
+    "combo": "combo_detail",
+    "blog_post": "blog_post",
+    "teacher": "teacher_detail",
+    "text": "textseite",
 }
 
 
@@ -79,6 +84,10 @@ def _obj(kind):
 
     if kind == "category":
         return category(slug="obst")
+    if kind in ("combo", "blog_post", "teacher", "text"):
+        from apps.core.tests.test_fb33_m6d1_kinds import make
+
+        return make(kind)
     if kind == "promo_group":
         PromotionFactory(group="Sommer")
         return PromoGroupPage.objects.create(
@@ -233,6 +242,7 @@ def _banner_row():
 #: только читают (с причиной); всё прочее с `code` — вход и обязан звать право первым
 READ_ONLY = {
     "is_own_code": "разбор кода без сессии и базы",
+    "object_code": "разбор кода без сессии и базы (M6d1 R10)",
     "get": "показ черновика; экран и превью гейтят право просмотра (`may_view`)",
     "info": "счётчик и конфликт для списка страниц, не пишет",
     "own_label": "подпись страницы для списка черновиков, не пишет",

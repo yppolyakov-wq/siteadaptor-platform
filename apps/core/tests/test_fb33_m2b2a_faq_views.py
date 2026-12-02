@@ -40,10 +40,14 @@ def test_every_section_host_is_detail_only_if_it_is_a_detail_page(host):
 
 @pytest.mark.parametrize("kind", sorted(detail_parts.OBJECT_SHARED))
 def test_own_object_hosts_are_details(kind):
-    """R8: свой хост объекта (товар, услуга, номер, событие, тур) — детальная страница."""
+    """R8: свой хост объекта (товар, услуга, номер, событие, тур) — детальная страница;
+    стопка 19 M6d1: у Kombi, блога, учителя, своей страницы — как у их общего хоста (не деталь)."""
     host = f"{kind}:{'a' * 32}"
-    assert faq_views.is_detail_host(host)
-    assert detail_parts.shared_host(host) in DETAIL
+    shared = detail_parts.shared_host(host)
+    assert shared == detail_parts.OBJECT_SHARED[kind]
+    assert faq_views.is_detail_host(host) is (shared in DETAIL)
+    if kind in ("product", "service", "stay", "event", "tour"):
+        assert shared in DETAIL
 
 
 @pytest.mark.parametrize(

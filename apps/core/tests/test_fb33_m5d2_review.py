@@ -171,7 +171,8 @@ def _field_errors() -> list:
     bad = []
     for module, s in _sourced():
         for kind in _kinds_of(module, s):
-            meta = site_schema.object_model(kind)._meta
+            # M6d1: вид из реестра (`text` — своя страница — не в `OBJECT_KINDS`)
+            meta = object_structure.model_of(kind)._meta
             for path in s.source.fields:
                 # FB-33 M5d-8 (E7): пункт одного вида (`SourceField.kinds`) — поле только его модели
                 if kind not in (getattr(path, "kinds", ()) or (kind,)):

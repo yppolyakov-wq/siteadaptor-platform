@@ -317,10 +317,11 @@ def _title_hint(layout: dict, blocks: list[dict], at, host: str) -> dict | None:
 def _may_open(request, code: str) -> bool:
     """Ссылка на страницу ведёт туда, куда пользователь может войти: страница своей структуры
     — с правом просмотра вида (`object_structure.may_view`, тот же гейт, что у GET экрана;
-    ревью a11y M2). Черновик при этом не снимается."""
+    ревью a11y M2; M6d1 R10 — у любой страницы объекта, `aufbau_draft.object_code`).
+    Черновик при этом не снимается."""
     from apps.core import aufbau_draft, object_structure
 
-    if not aufbau_draft.is_own_code(code):
+    if not aufbau_draft.object_code(code):
         return True
     return object_structure.may_view(request.user, code.split("@", 1)[0])
 
@@ -330,7 +331,7 @@ def _rights_note(code: str) -> str:
     — свои тексты, объекты — прежний."""
     from apps.core import aufbau_draft
 
-    kind = code.split("@", 1)[0] if aufbau_draft.is_own_code(code) else ""
+    kind = code.split("@", 1)[0] if aufbau_draft.object_code(code) else ""
     if kind == "category":
         return _("Diese Kategorie-Seite darf nur ändern, wer auch Kategorien bearbeiten darf.")
     if kind == "promo_group":
@@ -349,11 +350,12 @@ def site_schema_view(request):
 
     tenant = request.tenant
     code = request.GET.get("seite") or request.POST.get("seite") or "home"
-    if request.method != "POST" and aufbau_draft.is_own_code(code):
-        # FB-33 M6c2b (§8.5, S-8, решение 11): страница своей структуры раскрывает имя объекта
+    if request.method != "POST" and aufbau_draft.object_code(code):
+        # FB-33 M6c2b (§8.5, S-8, решение 11): страница объекта раскрывает имя объекта
         # и тексты его блоков — одного `website.view` мало, нужно право просмотра вида (экран,
         # подтверждение сброса, фрагмент и окно блока, возврат из формы баннера); запись
-        # проверяет каждая точка входа черновика (`aufbau_draft._require`)
+        # проверяет каждая точка входа черновика (`aufbau_draft._require`). M6d1 R10: гейт —
+        # у любой страницы объекта (`object_code`), и у видов прежнего пути `NOT_YET_EDITABLE`
         from apps.core import object_structure
 
         if not object_structure.may_view(request.user, code.split("@", 1)[0]):

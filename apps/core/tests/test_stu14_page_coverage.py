@@ -53,14 +53,28 @@ def test_no_page_type_has_an_empty_panel():
     assert not empty, f"типы страниц с пустой панелью: {empty}"
 
 
+#: FB-33 стопка 19 M6d1 (решение владельца 2026-12-02, вариант «а»): общие хосты, которые
+#: объявлены раньше своей витрины — поимённо, по строке на хост; строку снимает срез витрины
+NOT_YET_RENDERED = {
+    "teacher_detail": "снимает M6d2",  # `templates/storefront/lehrer_detail.html`
+    "textseite": "снимает M6e1",  # `templates/storefront/content_page.html`
+}
+
+
 def test_every_declared_block_host_is_actually_rendered():
     """Хост C-блоков обещан → шаблон витрины обязан его выводить.
 
     Иначе владелец ставит блок, сохраняет и не находит его на странице.
     """
     rendered = _rendered_hosts()
-    missing = sorted(h for h in siteconfig.PAGE_BLOCK_HOSTS if h not in rendered)
+    missing = sorted(
+        h for h in siteconfig.PAGE_BLOCK_HOSTS if h not in rendered and h not in NOT_YET_RENDERED
+    )
     assert not missing, f"хосты объявлены, но не выводятся ни одним шаблоном: {missing}"
+    # обратная проверка: хост из временного исключения начал выводиться — снять его строку
+    early = sorted(h for h in NOT_YET_RENDERED if h in rendered)
+    assert not early, f"хост уже выводится — снимите его из NOT_YET_RENDERED: {early}"
+    assert set(NOT_YET_RENDERED) <= set(siteconfig.PAGE_BLOCK_HOSTS)
 
 
 def test_text_pages_have_their_own_hosts():

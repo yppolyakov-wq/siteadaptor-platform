@@ -125,9 +125,13 @@ def test_page_type_is_a_select_above_the_schema():
     assert "data-schema-pages" not in src and "data-schema-subpages" not in src
 
 
-def test_text_type_offers_each_page_with_its_own_preview():
-    """M21.11: у типа «Seite» выбор страницы — Über uns, Versand и свои страницы."""
+def test_text_type_offers_each_page_with_its_own_preview(monkeypatch):
+    """M21.11: у типа «Seite» выбор страницы — Über uns, Versand и свои страницы. Своя
+    страница — объект: GET экрана под правом просмотра вида (M6d1 R10) — у владельца оно есть."""
+    from apps.core import view_perms
     from apps.core.models import ContentPage
+
+    monkeypatch.setattr(view_perms, "allowed", lambda user, name, method: True)
 
     ContentPage.objects.create(slug="zahlung", title="Zahlung", is_published=True)
     body = _get(_tenant(), "text@seite:zahlung")
