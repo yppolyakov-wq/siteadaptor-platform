@@ -25,6 +25,8 @@
     </div>
     {% endwith %}
   {% endfor %}
+  {% if page_row %}{% comment %}FB-33 M6f1: строка «Seite im Shop» (как у товара, M6c4); структуру форма не пишет.{% endcomment %}
+    {% include "tenant/_object_page_row.html" with row=page_row %}{% endif %}
   <div class="flex gap-2">
     <button type="submit" class="ui-btn ui-btn-primary">{% trans "Save" %}</button>
     <a href="{% url 'events:teacher-list' %}" class="px-5 py-2 text-sm text-gray-500 hover:underline">{% trans "Cancel" %}</a>

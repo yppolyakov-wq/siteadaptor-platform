@@ -338,15 +338,23 @@ def test_m6_page_row_on_service_stay_and_promo_forms(user):
     from apps.stays import views as stay_views
     from apps.stays.models import StayUnit
     from apps.stays.tests.test_cabinet import _req as stay_req
+    from apps.tenants.tests.factories import TenantFactory
 
     s = Service.objects.create(name="Schnitt")
     unit = StayUnit.objects.create(name="FeWo", price_cents=9000)
     promo = PromotionFactory()
+    # ревью M6f1 (MEDIUM-2): ссылка строки — только при типе страницы у бизнеса (модули
+    # «stays», «promotions» включены); запрос кабинета всегда несёт сайт
+    site = TenantFactory.build(disabled_modules=[])
+    stay_req_on = stay_req()
+    stay_req_on.tenant = site
     with override("de"):
         pages = {
             "service": services_view(svc_req(), pk=s.pk).content.decode(),
-            "stay": stay_views.units(stay_req(), pk=unit.pk).content.decode(),
-            "promo": promo_views.promotion_edit(_req(user), pk=promo.pk).content.decode(),
+            "stay": stay_views.units(stay_req_on, pk=unit.pk).content.decode(),
+            "promo": promo_views.promotion_edit(
+                _req(user, tenant=site), pk=promo.pk
+            ).content.decode(),
         }
     like = {
         "service": "Wie alle Leistungsseiten",

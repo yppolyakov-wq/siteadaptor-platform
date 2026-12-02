@@ -1254,6 +1254,8 @@ def combo_edit(request, pk):
             "combo": combo,
             "products": products,
             "nav": "combos",
+            # FB-33 M6f1: строка «Seite im Shop» (у нового Kombi её нет — Y-21)
+            "page_row": object_structure.page_row(request, "combo", combo),
             "extra_locales": extra_locales(getattr(request, "tenant", None)),
             **_combo_form_ctx(request),
         },
