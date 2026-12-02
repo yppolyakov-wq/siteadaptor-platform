@@ -12,7 +12,6 @@ from __future__ import annotations
 import re
 import uuid
 from decimal import Decimal
-from pathlib import Path
 
 import pytest
 from django.contrib.auth import get_user_model
@@ -23,8 +22,6 @@ from apps.core import object_structure as os_
 from apps.core.tests.test_fb33_m6a2_support import WEBSITE, rights, site_ctx, text_block
 
 pytestmark = pytest.mark.django_db
-
-ROOT = Path(__file__).resolve().parents[3]
 
 #: значение «в окне» (записано мимо формы, пока она открыта)
 WINDOW = {"v": 1, "rows": [], "src": "window"}
@@ -37,8 +34,15 @@ def _urlconf(settings):
 
 @pytest.fixture
 def site():
+    """Сайт со всеми модулями: ссылка строки — только при типе страницы у бизнеса (блог —
+    модуль «blog», учитель — «events»; ревью M6f1 MEDIUM-2)."""
+    from apps.tenants.models import Tenant
+
     ctx = site_ctx()
-    yield next(ctx)
+    tenant = next(ctx)
+    Tenant.objects.filter(pk=tenant.pk).update(disabled_modules=[])
+    tenant.disabled_modules = []
+    yield tenant
     next(ctx, None)
 
 
@@ -139,7 +143,11 @@ def test_m6f1_form_has_page_row_with_link(kind, make, like, user, site):
     link = re.search(r"<a [^>]*href=\"([^\"]+)\"[^>]*>", row)
     assert link and f"seite={code}" in link.group(1).replace("%40", "@").replace("%3A", ":")
     assert "min-h-[44px]" in link.group(0) and "data-ps-leave=" in link.group(0)
+    assert 'aria-describedby="object-page-row-state"' in link.group(0)
     assert html.count('id="object-page-row-state"') == 1
+    # ревью M6f1 (a11y LOW-3): строка стоит до кнопки сохранения формы
+    start = html.index("data-object-page-row")
+    assert start < html.find("ui-btn-primary", start), "кнопки сохранения после строки нет"
     assert "Eigene Struktur" not in row
 
 
@@ -172,12 +180,21 @@ def test_m6f1_no_row_for_new_object(user, site):
         assert "data-object-page-row" not in html and "Seite im Shop" not in html
 
 
-def test_m6f1_system_page_has_no_row(user, site):
-    """«Über uns» — хост типа, а не страница вида `text`: строка вводила бы в заблуждение."""
+@pytest.mark.parametrize(
+    ("slug", "has_row"),
+    [pytest.param("ueber-uns", False, id="ueber-uns"), pytest.param("versand", True, id="versand")],
+)
+def test_m6f1_system_page_has_no_row(slug, has_row, user, site):
+    """«Über uns» — хост типа, а не страница вида `text`: строка вводила бы в заблуждение.
+    Ревью M6f1 (LOW-4): «Versand» у магазина без модуля заказов — своя страница, строка есть."""
     from apps.core.models import ContentPage
+    from apps.tenants.models import Tenant
 
-    page = ContentPage.objects.create(slug="ueber-uns", title="Über uns", body="<p>x</p>")
-    assert "data-object-page-row" not in _get("text", page, user, site)
+    disabled = sorted({*(site.disabled_modules or []), "orders"})
+    Tenant.objects.filter(pk=site.pk).update(disabled_modules=disabled)
+    site.disabled_modules = disabled
+    page = ContentPage.objects.create(slug=slug, title=slug, body="<p>x</p>")
+    assert ("data-object-page-row" in _get("text", page, user, site)) is has_row
 
 
 @pytest.mark.parametrize(("kind", "make", "like"), KINDS)
@@ -219,13 +236,153 @@ def test_m6f1_form_save_never_writes_structure(kind, make, like, user, site):
     assert model._base_manager.filter(pk=obj.pk).values_list("structure", flat=True).get() == WINDOW
 
 
-def test_m6f1_templates_use_shared_partial():
-    """Четыре формы берут строку из общего партиала (одна точка, не копии разметки)."""
-    for rel in (
-        "templates/catalog/combo_form.html",
-        "templates/events/blog_edit.html",
-        "templates/events/teacher_form.html",
-        "templates/tenant/content_page_form.html",
-    ):
-        src = (ROOT / rel).read_text(encoding="utf-8")
-        assert 'include "tenant/_object_page_row.html"' in src, rel
+def _maker(kind):
+    """Сохранённый объект вида с формой редактирования (замок полноты ниже)."""
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from apps.booking.models import Service
+    from apps.catalog.models import Category
+    from apps.catalog.tests.factories import ProductFactory
+    from apps.events.models import Event, Tour
+    from apps.promotions.tests.factories import PromotionFactory
+    from apps.stays.models import StayUnit
+
+    tag = uuid.uuid4().hex[:6]
+    makers = {
+        "product": lambda: ProductFactory(name={"de": f"Brot {tag}"}, sku=f"sku-{tag}"),
+        "service": lambda: Service.objects.create(
+            name=f"Schnitt {tag}", duration_minutes=30, price_cents=4900, is_active=True
+        ),
+        "stay": lambda: StayUnit.objects.create(name=f"FeWo {tag}", price_cents=9000),
+        "event": lambda: Event.objects.create(
+            title=f"Konzert {tag}",
+            starts_at=timezone.now() + timedelta(days=7),
+            status=Event.STATUS_PUBLISHED,
+        ),
+        "tour": lambda: Tour.objects.create(
+            title=f"Tour {tag}", slug=f"tour-{tag}", is_published=True
+        ),
+        "promo": PromotionFactory,
+        "category": lambda: Category.objects.create(name=f"Brote {tag}", slug=f"brote-{tag}"),
+        "combo": _combo,
+        "blog_post": _blog,
+        "teacher": _teacher,
+        "text": _text,
+    }
+    return makers.get(kind)
+
+
+def _form_kinds() -> list[str]:
+    """Виды реестра со своей формой: первый вид каждого маршрута формы (группа акций формы не
+    имеет — её `edit_route` — форма акции)."""
+    seen: dict[str, str] = {}
+    for code, spec in os_.KINDS.items():
+        seen.setdefault(spec.edit_route, code)
+    return list(seen.values())
+
+
+@pytest.mark.parametrize("kind", _form_kinds())
+def test_m6f1_every_object_form_has_row(kind, user, site):
+    """Ревью M6f1 (LOW-1): замок полноты по реестру `object_structure.KINDS` — отрисованная
+    форма сохранённого объекта каждого вида содержит строку «Seite im Shop» из общего
+    партиала (новый вид без строки — красный, без ручного списка шаблонов)."""
+    from django.urls import resolve, reverse
+
+    make = _maker(kind)
+    assert make is not None, f"вид {kind} без образца объекта — дополни `_maker`"
+    obj = make()
+    url = reverse(os_.KINDS[kind].edit_route, kwargs={"pk": obj.pk})
+    match = resolve(url)
+    req = _req(user, tenant=site)
+    req.path = req.path_info = url
+    with override("de"):
+        resp = match.func(req, *match.args, **match.kwargs)
+    assert resp.status_code == 200, kind
+    row = _row(resp.content.decode())
+    assert re.search(r"<legend[^>]*>\s*Seite im Shop\s*</legend>", row), kind
+
+
+def test_m6f1_post_error_row_keeps_saved_slug(user, site):
+    """Ревью M6f1 (MEDIUM-1): ошибка POST своей страницы (пустой заголовок, новый слаг) — поле
+    показывает набранный слаг, а ссылка строки ведёт на сохранённую страницу."""
+    from apps.core import content_page_views
+
+    page = _text()
+    saved = page.slug
+    data = {"title": "", "slug": "ganz-neu", "body": "<p>x</p>"}
+    with override("de"):
+        resp = content_page_views.page_edit(_req(user, "post", data, site), page.pk)
+    assert resp.status_code == 200
+    html = resp.content.decode()
+    assert 'value="ganz-neu"' in html
+    link = re.search(r"<a [^>]*href=\"([^\"]+)\"[^>]*>", _row(html))
+    href = link.group(1).replace("%40", "@").replace("%3A", ":")
+    assert f"seite=text@seite:{saved}" in href and "ganz-neu" not in href
+
+
+@pytest.mark.parametrize(
+    ("kind", "make", "like"),
+    [
+        pytest.param("combo", _combo, "Wie alle Kombiseiten", id="combo"),
+        pytest.param("teacher", _teacher, "Wie alle Lehrerseiten", id="teacher"),
+    ],
+)
+def test_m6f1_inactive_type_has_no_link(kind, make, like, user, site):
+    """Ревью M6f1 (MEDIUM-2): единственный объект выключен — типа страницы у бизнеса нет
+    (`page_settings.type_active`), экран открыл бы «Startseite»: ссылки нет, состояние есть."""
+    obj = make()
+    type(obj).objects.filter(pk=obj.pk).update(is_active=False)
+    obj.refresh_from_db()
+    row = _row(_get(kind, obj, user, site))
+    assert "<a " not in row and like in row
+
+
+def test_m6f1_bound_form_marks_row_dirty(user, site):
+    """Ревью M6f1 (a11y MEDIUM-1): форма перерисована с ошибкой POST — несохранённый ввод в
+    полях; строка помечена `data-ps-dirty`, и уход по ссылке спросит подтверждение. GET — нет."""
+    from apps.events import views as ev
+
+    teacher = _teacher()
+    assert "data-ps-dirty" not in _row(_get("teacher", teacher, user, site))
+    with override("de"):
+        resp = ev.teacher_edit(_req(user, "post", {"name": ""}, site), pk=teacher.pk)
+    assert resp.status_code == 200
+    html = resp.content.decode()
+    assert "data-ps-dirty" in _row(html)
+    assert 'hasAttribute("data-ps-dirty")' in html  # скрипт стартует «грязным»
+
+
+@pytest.mark.parametrize(
+    ("tab", "calls"),
+    [("", 1), ("suche", 0), ("bloecke", 0)],
+)
+def test_m6f1_page_row_only_for_text_tab(tab, calls, user, site, monkeypatch):
+    """Ревью M6f1 (LOW-2): строку своей страницы считают только для вкладки «Text»."""
+    from apps.core import content_page_views
+
+    real = os_.page_row
+    seen = []
+
+    def spy(*args, **kwargs):
+        seen.append(args[1])
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(os_, "page_row", spy)
+    page = _text()
+    req = _req(user, "get", {"tab": tab} if tab else {}, site)
+    with override("de"):
+        assert content_page_views.page_edit(req, page.pk).status_code == 200
+    assert len(seen) == calls
+
+
+def test_m6f1_link_needs_rights_via_view(user, site, monkeypatch):
+    """Ревью M6f1 (LOW-1): через вьюху — у сотрудника без права на список учителей строка с
+    состоянием, но без ссылки."""
+    from apps.core.models import Membership
+
+    Membership.objects.filter(user=user).update(role=Membership.ROLE_STAFF)
+    rights(monkeypatch, WEBSITE, os_.KINDS["teacher"].edit_route)
+    row = _row(_get("teacher", _teacher(), user, site))
+    assert "<a " not in row and "Wie alle Lehrerseiten" in row

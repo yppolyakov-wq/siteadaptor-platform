@@ -228,8 +228,9 @@ def _form(request, page, *, created: bool):
     """Форма страницы. Системная (Über uns/Versand) — с закреплённым адресом."""
     # UUID-pk есть и у несохранённой страницы — признак записи в БД только _state.
     saved_slug = "" if page._state.adding else page.slug
-    # до разбора POST: при ошибке форма показывает набранный слаг, а строка — сохранённую страницу
-    page_row = _page_row(request, page)
+    # до разбора POST: при ошибке форма показывает набранный слаг, а строка — сохранённую страницу;
+    # строка — только на вкладке «Text» (ревью M6f1 LOW-2: вкладка — то же правило, что ниже)
+    page_row = _page_row(request, page) if request.GET.get("tab", "") not in PAGE_TABS else {}
     # Форма вкладки «Suchmaschinen» шлёт только свои поля — текст страницы она не трогает.
     if request.method == "POST" and request.POST.get("seo_present") != "1":
         try:
@@ -308,7 +309,7 @@ def _form(request, page, *, created: bool):
             "page": page,
             # FB-33 M6f1: строка «Seite im Shop» — у сохранённой своей страницы (у новой и у
             # системной «Über uns»/«Versand» страницы вида `text` нет — хост типа, не объект)
-            "page_row": page_row if tab == "text" else {},
+            "page_row": page_row,
             "created": created,
             "page_url": content_pages.page_url(
                 SimpleNamespace(slug=saved_slug), getattr(request, "tenant", None)
