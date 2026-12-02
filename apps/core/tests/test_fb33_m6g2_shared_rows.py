@@ -57,7 +57,6 @@ def _refs(site, code):
     ]
 
 
-@pytest.mark.xfail(strict=True, reason="M6g2: общие строки учителя и своей страницы не видны")
 @pytest.mark.parametrize("kind", ["teacher", "text"])
 def test_m6g2_inherit_screen_shows_shared_rows(site, monkeypatch, kind):
     """Наследует, черновика нет: блок общего типа — строкой пунктиром на экране (как у Kombi)."""
