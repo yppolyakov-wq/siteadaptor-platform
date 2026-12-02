@@ -41010,6 +41010,18 @@ msgstr "For all offer groups"
 msgid "Andere Aktionsgruppe öffnen"
 msgstr "Open another offer group"
 
+msgid "Anderes Kombi-Angebot öffnen"
+msgstr "Open another combo offer"
+
+msgid "Anderen Beitrag öffnen"
+msgstr "Open another post"
+
+msgid "Anderen Lehrer öffnen"
+msgstr "Open another teacher"
+
+msgid "Andere Seite öffnen"
+msgstr "Open another page"
+
 msgid "Für alle Veranstaltungen und Touren"
 msgstr "For all events and tours"
 

@@ -41354,6 +41354,18 @@ msgstr "Для всіх груп акцій"
 msgid "Andere Aktionsgruppe öffnen"
 msgstr "Відкрити іншу групу акцій"
 
+msgid "Anderes Kombi-Angebot öffnen"
+msgstr "Відкрити іншу комбо-пропозицію"
+
+msgid "Anderen Beitrag öffnen"
+msgstr "Відкрити інший допис"
+
+msgid "Anderen Lehrer öffnen"
+msgstr "Відкрити іншого викладача"
+
+msgid "Andere Seite öffnen"
+msgstr "Відкрити іншу сторінку"
+
 msgid "Für alle Veranstaltungen und Touren"
 msgstr "Для всіх подій і турів"
 

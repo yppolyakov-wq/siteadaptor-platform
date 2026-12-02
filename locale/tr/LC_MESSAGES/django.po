@@ -41157,6 +41157,18 @@ msgstr "Tüm kampanya grupları için"
 msgid "Andere Aktionsgruppe öffnen"
 msgstr "Başka kampanya grubu aç"
 
+msgid "Anderes Kombi-Angebot öffnen"
+msgstr "Başka kombi teklifi aç"
+
+msgid "Anderen Beitrag öffnen"
+msgstr "Başka yazı aç"
+
+msgid "Anderen Lehrer öffnen"
+msgstr "Başka öğretmen aç"
+
+msgid "Andere Seite öffnen"
+msgstr "Başka sayfa aç"
+
 msgid "Für alle Veranstaltungen und Touren"
 msgstr "Tüm etkinlikler ve turlar için"
 
