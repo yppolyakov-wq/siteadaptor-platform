@@ -63,10 +63,13 @@ def test_every_named_symbol_is_defined(area_map):
 
 
 def test_the_lock_itself_sees_a_stale_reference(tmp_path):
-    text = "`apps/core/money.py::parse_amount` и `apps/core/money.py::no_such_thing`, файл `apps/core/nope.py`"
+    text = (
+        "`apps/core/money.py::parse_amount` и `apps/core/money.py::no_such_thing`, "
+        "файл `apps/core/nope.py`"
+    )
     assert _symbols(text) == [
-        ("apps/core/money.py", "parse_amount"),
         ("apps/core/money.py", "no_such_thing"),
+        ("apps/core/money.py", "parse_amount"),
     ]
     assert _defined("apps/core/money.py", "parse_amount") and not _defined(
         "apps/core/money.py", "no_such_thing"
