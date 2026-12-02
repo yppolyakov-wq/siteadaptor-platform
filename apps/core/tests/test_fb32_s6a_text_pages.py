@@ -446,7 +446,10 @@ def test_combo_rows_config_fixed_others_hide():
         "related",
     )
     rows = {r["ref"]: r for r in site_schema.blocks_for({}, "combo", tenant=None)}
-    assert rows["config"]["pinned"] and not rows["related"]["pinned"]
+    # стопка 19 M6d1 (решение 14): разделы Kombi двигаются; конфигуратор (цена, PAngV) — не
+    # скрывается, прочие скрываются
+    assert not rows["config"]["fixed"] and not rows["config"]["can_hide"]
+    assert rows["related"]["can_hide"]
     assert detail_parts.KAUF_REF not in rows
 
 

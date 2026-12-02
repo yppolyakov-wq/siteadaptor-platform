@@ -41,6 +41,7 @@ BASE_REGISTRY = Path(__file__).parent / "golden_fb33m5d2" / "registry.json"
 ANCHOR = "fb33-stack-anchor-m5d4e"
 
 ACT_HIDE = "Ausblenden über „⋯“."
+ACT_HIDE_MOVE = "Ausblenden und Verschieben über „⋯“."
 ACT_SHOW = "Schließen Sie das Fenster; dann „Einblenden“ unter „Ausgeblendet“."
 FIXED = "Er gehört fest zur Seite und lässt sich nicht ausblenden oder verschieben."
 NOTHING_TO_DO = "Nichts zu pflegen."
@@ -235,13 +236,16 @@ def test_combo_type_only():
     """Kombi — только тип страницы: конфигуратор закреплён, ссылка — список «Kombi»;
     «Weitere Menüs» — авто, без ссылки; «Beispiele» (FB-33 стопка 14 E6) — ссылка «Galerie» в
     Студию на главной; оба только скрываются."""
-    assert "combo" not in site_schema.OBJECT_KINDS
+    # стопка 19 M6d1: Kombi — вид своей структуры (`combo@combo:<hex>`); слова «this» — M6e2
+    assert "combo" in site_schema.OBJECT_KINDS
     assert "this" not in site_schema.OBJECT_WORDS["combo"]
-    assert not site_schema.is_object_code(f"combo@combo:{uuid.uuid4().hex}")
+    assert site_schema.is_object_code(f"combo@combo:{uuid.uuid4().hex}")
     assert not detail_parts.object_kind("combo_detail")
     tenant = _tenant()
     part, ct = _inhalt(tenant, "?seite=combo&block=config")
-    assert ct["fixed"] is True and FIXED in _text(part) and ct["visibility"] == ""
+    # M6d1 (решение 14): конфигуратор двигается, но не скрывается (PAngV)
+    assert ct["fixed"] is False and FIXED not in _text(part), (ct["visibility"], ct["actions"])
+    assert ct["actions"] == "", ct["actions"]
     assert ct["link"] == {
         "label": "Kombi",
         "url": reverse("catalog:combo-list"),
@@ -250,7 +254,8 @@ def test_combo_type_only():
     assert "Inhalt bearbeiten: Kombi" in _text(part)
     part, ct = _inhalt(tenant, "?seite=combo&block=related")
     assert ct["link"] is None and not ct["reason"] and "<a " not in part
-    assert ct["visibility"] == "sichtbar." and ct["actions"] == ACT_HIDE
+    # M6d1 (решение 14): разделы Kombi двигаются
+    assert ct["visibility"] == "sichtbar." and ct["actions"] == ACT_HIDE_MOVE
     assert ct["woher"].startswith("automatisch") and "Erscheint nur" in ct["woher"]
     # FB-33 стопка 14 E6 (осознанно): «Beispiele» — ссылка «Galerie» в Студию на главной
     part, ct = _inhalt(tenant, "?seite=combo&block=examples")
@@ -260,7 +265,7 @@ def test_combo_type_only():
         "only_here": False,
     }
     assert not ct["reason"] and "Inhalt bearbeiten: Galerie" in _text(part)
-    assert ct["visibility"] == "sichtbar." and ct["actions"] == ACT_HIDE
+    assert ct["visibility"] == "sichtbar." and ct["actions"] == ACT_HIDE_MOVE  # M6d1
     assert not ct["woher"].startswith("automatisch") and "Erscheint nur" in ct["woher"]
 
 

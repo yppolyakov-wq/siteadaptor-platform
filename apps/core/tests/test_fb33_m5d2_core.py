@@ -97,6 +97,10 @@ MSGIDS = (
 #: объекта, `detail_parts.OBJECT_SHARED`)
 WORD_FORMS = ("every", "this", "all")
 EXTRA_KINDS = ("combo", "post")
+#: стопка 19 M6d1: виды без своего ключа слов (блог — «post», у учителя разделов нет)
+NO_WORDS = ("blog_post", "teacher")
+#: стопка 19 M6d1: виды своей структуры, чьи слова «this» придут с экраном (M6e2)
+WORDS_LATER = ("combo",)
 #: якоря срезов стопки 12 в каждом `.po` (параллельные срезы пишут только после своего)
 ANCHORS = ("m5d2", "m5d3", "m5d4a", "m5d4b", "m5d4c", "m5d4d", "m5d4e", "m5d5", "kinder")
 
@@ -287,9 +291,12 @@ def test_registry_is_written_out_for_parallel_slices():
 
 def test_object_words_keys():
     words = site_schema.OBJECT_WORDS
-    assert set(words) == set(site_schema.OBJECT_KINDS) | set(EXTRA_KINDS)
+    # стопка 19 M6d1: запись блога и учитель — виды своей структуры; слова блога — под
+    # ключом «post» (EXTRA_KINDS), у учителя разделов нет — слов окна «Inhalt» нет
+    assert set(words) == set(site_schema.OBJECT_KINDS) - set(NO_WORDS) | set(EXTRA_KINDS)
     for kind, forms in words.items():
-        own_schema = kind in detail_parts.OBJECT_SHARED
+        # слова «this» у видов стопки 19 — экран M6e2 (`WORDS_LATER`)
+        own_schema = kind in detail_parts.OBJECT_SHARED and kind not in WORDS_LATER
         assert set(forms) == set(WORD_FORMS if own_schema else ("every", "all")), kind
         for form, text in forms.items():
             assert type(text).__name__ == "__proxy__", (kind, form)  # gettext_lazy
