@@ -186,14 +186,25 @@ def _key(code: str) -> str:
     return OWN_KEY if is_own_code(code) else SESSION_KEY
 
 
+def _text_page_code(code) -> bool:
+    """Код страницы под адресом своей текстовой страницы (`text@seite:*`) — без проверки
+    слага (E6: системные слаги — тоже)."""
+    from apps.core import object_structure
+
+    spec = object_structure.KINDS["text"]
+    return isinstance(code, str) and code.startswith(f"{spec.code}@{spec.prefix}")
+
+
 def _require(request, code) -> None:
     """FB-33 M6c2b (§7.4, Р3-S3): у кода своей структуры каждая точка входа черновика первым
     действием проверяет оба права (`website.edit` и право формы вида, `object_structure.require`)
     — до чтения и создания черновика: черновик приходит от клиента, проверки на входе страницы
     мало. Вид — из префикса кода (права от объекта не зависят); жив ли объект, решает разбор
     кода дальше (`object_structure.ref_for_code`). Отказ — `SchemaError("rights")`.
-    M6d1 R2: и у видов `NOT_YET_EDITABLE` (прежний путь черновика) — права те же."""
-    if not object_code(code):
+    M6d1 R2: и у видов `NOT_YET_EDITABLE` (прежний путь черновика) — права те же.
+    Стопка 19 M6e2 (E6, ревью M6e1): любой код `text@seite:*` — с правом своей страницы, даже
+    если это слаг системной страницы (не объект, `object_structure.text_host`)."""
+    if not object_code(code) and not _text_page_code(code):
         return
     from apps.core import object_structure
 

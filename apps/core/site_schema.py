@@ -1341,9 +1341,14 @@ def host_for(
     if host.startswith("seite:") and siteconfig.is_page_block_host(host):
         # Ревью безопасности: только существующая страница — иначе POST плодил бы
         # хосты-призраки и вытеснял настоящие (у page_blocks общий потолок хостов).
+        from apps.core import object_structure
         from apps.core.models import ContentPage
 
         slug = host.split(":", 1)[1]
+        if slug in object_structure.text_system_slugs():
+            # стопка 19 M6e2 (E6, ревью M6e1): системная страница («Über uns», «Versand» при
+            # заказах) рисует хост типа, не `seite:<slug>` — блоки в мёртвый хост не пишутся
+            return ""
         if known_slugs is not None:
             return host if slug in known_slugs else ""
         if ContentPage.objects.filter(slug=slug).exists():

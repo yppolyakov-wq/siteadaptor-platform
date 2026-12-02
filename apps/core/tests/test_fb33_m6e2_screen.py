@@ -187,7 +187,6 @@ def test_m6e2_teacher_ref_for_code(site):
 # ───────────── E6 (ревью M6e1): системный слаг под кодом своей страницы ─────────────
 
 
-@pytest.mark.xfail(strict=True, reason="M6e2 E6: text@seite:<системный слаг> — до правки")
 def test_m6e2_system_slug_text_code_refused(site, monkeypatch):
     """Код `text@seite:<слаг системной страницы>` («Über uns») — не своя страница и не хост:
     с одним `website.edit` — отказ прав (как у своей страницы, `content-page-edit`); с правом
