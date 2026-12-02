@@ -2997,7 +2997,9 @@ def page_row(request, kind: str, obj) -> dict:
         url = ""  # ревью M6c4 sec M1: без права — состояние без ссылки
     if url and ref_for_code(code, getattr(request, "tenant", None)) is None:
         # ревью M6f1 (MEDIUM-2): типа страницы у бизнеса нет (выключен единственный Kombi) —
-        # экран открыл бы «Startseite»; правило то же, что у экрана (`ref_for_code`)
+        # экран открыл бы страницу объекта группой «Nur diese Seite» (`site_schema.object_row`
+        # тип не проверяет), но сохранить её нельзя: `aufbau_draft._own_target` →
+        # `ref_for_code` → `SchemaError("page")`; правило то же, что у записи (`ref_for_code`)
         url = ""
     return {
         "own": own,
