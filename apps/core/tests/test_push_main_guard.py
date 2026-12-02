@@ -1,8 +1,9 @@
 """T-27: свод в `main` — только после подтверждения владельца.
 
 Сессия 18d свела стопку 18 в `main`, не дождавшись слова владельца: правило в скилле было,
-не сработало. Перехватчик `.claude/hooks/push-main-guard.py` на каждую команду Bash отвечает
-«спросить владельца», если команда пишет в `main`; пуши в рабочие ветки не трогает.
+не сработало. Перехватчик `.claude/hooks/push-main-guard.py` отказывает команде Bash, которая
+пишет в `main`, пока в ней нет явной отметки о слове владельца (`OWNER_SAID_SVODI=1 git push …`);
+решение «ask» в облачных сессиях запрос не показывает. Пуши в рабочие ветки не задеты.
 """
 
 import json
@@ -31,7 +32,7 @@ def _decision(command, branch="claude/x"):
     assert done.returncode == 0, done.stderr
     if not done.stdout.strip():
         return None
-    return json.loads(done.stdout)["hookSpecificOutput"]
+    return json.loads(done.stdout)
 
 
 ASKS = [
@@ -61,12 +62,26 @@ PASSES = [
 
 
 @pytest.mark.parametrize("command", ASKS)
-def test_write_to_main_asks_owner(command):
+def test_write_to_main_denied_without_owner_word(command):
     out = _decision(command)
     assert out is not None, command
+    out = out["hookSpecificOutput"]
     assert out["hookEventName"] == "PreToolUse"
-    assert out["permissionDecision"] == "ask"
-    assert "main" in out["permissionDecisionReason"]
+    assert out["permissionDecision"] == "deny"
+    assert "OWNER_SAID_SVODI=1" in out["permissionDecisionReason"]
+
+
+def test_owner_word_mark_lets_push_through_and_is_shown():
+    out = _decision("git fetch origin main && OWNER_SAID_SVODI=1 git push origin HEAD:main")
+    assert "hookSpecificOutput" not in out
+    assert "своди" in out["systemMessage"]
+
+
+def test_mark_on_another_command_does_not_count():
+    out = _decision("OWNER_SAID_SVODI=1 git status && git push origin HEAD:main")
+    assert out["hookSpecificOutput"]["permissionDecision"] == "deny"
+    out = _decision("OWNER_SAID_SVODI=1 git push origin HEAD:main; git push origin HEAD:main")
+    assert out["hookSpecificOutput"]["permissionDecision"] == "deny"
 
 
 @pytest.mark.parametrize("command", PASSES)
@@ -74,9 +89,11 @@ def test_other_commands_untouched(command):
     assert _decision(command) is None, command
 
 
-def test_bare_push_on_main_asks_owner():
-    assert _decision("git push", branch="main")["permissionDecision"] == "ask"
-    assert _decision("git push origin", branch="main")["permissionDecision"] == "ask"
+def test_bare_push_on_main_denied():
+    for command in ("git push", "git push origin"):
+        assert (
+            _decision(command, branch="main")["hookSpecificOutput"]["permissionDecision"] == "deny"
+        )
     assert _decision("git push", branch="claude/x") is None
 
 
