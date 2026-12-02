@@ -2,7 +2,7 @@
 
 План `docs/fb33-m6-plan-2026-11-27.md` §6.2 (перечень А / Б / В), §12.1 (сторожа «до»),
 §15 замки 37, 41, 48. Замок 37 — сквозной: зелёным он становится на верхушке стопки
-(все строки А переведены на `page()`); перечень пополнен стопкой 19 (P19, 18d-10).
+(все строки А переведены на `page()`); перечень пополнен, xfail снят стопкой 19 (P19, 18d-10, В4).
 """
 
 from __future__ import annotations
@@ -163,10 +163,69 @@ def test_m6_raw_config_files_classified_before_code():
         assert rel in (A if cls == "A" else C), rel
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="18d-10: перечень полон (P19 стопки 19); третье условие «строки А на Python зовут `page()`» красное на 15 писателях/обходчиках/охранах — вопрос владельцу (план стопки 19 §9 В4)",
-)
+#: В4 (стопка 19, P19, решение владельца 2026-12-02): строки А на Python, которые не зовут точку
+#: чтения, — поимённо: свой вход (регулярка, обязана найтись в файле) и причина. Сырого чтения
+#: поля мимо писателя у них нет — это писатели, обходчики, охраны хостов и функции с готовым `own_page`.
+A_ENTRY = {
+    "apps/catalog/catalog_parts.py": (
+        r"own_page\.state",
+        "получает готовый `own_page` от вызывающего",
+    ),
+    "apps/catalog/forms.py": (
+        r'values_list\("structure"',
+        "сверка слага категории (claimed), не показ",
+    ),
+    "apps/core/banners.py": (r"object_structure\.patch_system\(", "обходчик удаления баннера"),
+    "apps/core/block_i18n.py": (r"object_structure\.is_structure_host\(", "охрана хостов структур"),
+    "apps/core/list_blocks.py": (r"object_structure\.(walk|patch_system)\(", "обходчик копий"),
+    "apps/core/object_faq.py": (r"object_structure\.KINDS", "право формы объекта из реестра видов"),
+    "apps/core/page_axes_objects.py": (
+        r"~Q\(structure=\{\}\)",
+        "индекс осей — только нетронутые объекты",
+    ),
+    "apps/core/page_axes_residue.py": (r"touched_q\(", "остаток осей — только нетронутые объекты"),
+    "apps/core/page_presets.py": (
+        r"object_structure\.is_structure_host\(",
+        "охрана хостов структур",
+    ),
+    "apps/core/page_settings.py": (r"def preview_raw\(", "превью черновика копии"),
+    "apps/core/views.py": (
+        r"object_structure\.(is_structure_host|keep_structure_hosts)\(",
+        "Студия: охрана хостов",
+    ),
+    "apps/core/window_banner.py": (r"SHOW_ON_KEY", "часть «не структура» (места баннера)"),
+    "apps/core/window_parts.py": (
+        r"site_schema\.is_object_of\(",
+        "часть окна объекта, структуру не читает",
+    ),
+    "apps/tenants/demo_kits.py": (r"os_\.(candidate|write_system)\(", "кит пишет копии писателем"),
+    "apps/tenants/siteconfig.py": (
+        r"object_structure\.object_host_kinds\(",
+        "регулярка хостов из реестра видов",
+    ),
+}
+#: Прямые обращения к полю `structure` (`.structure`, `"structure"`, `structure=`) в строках А на Python:
+#: файл → (сколько, причина). Новое обращение мимо писателя и точки чтения — красный замок.
+RAW_STRUCTURE = re.compile(r'\.structure\b|"structure"|\bstructure=')
+A_RAW = {
+    "apps/core/banners.py": (1, "имя колонки для `patch_system` пачками"),
+    "apps/promotions/public_views.py": (1, "`defer` копии в листинге (§6.4)"),
+    "apps/catalog/management/commands/lmiv_info_audit.py": (
+        3,
+        "аудит: фильтр нетронутых и разделы копии",
+    ),
+    "apps/core/site_schema.py": (
+        4,
+        "есть ли поле, `only` для живости, фильтр нетронутых, сверка сохранённой",
+    ),
+    "apps/core/aufbau_draft.py": (1, "отпечаток сохранённой копии для черновика"),
+    "apps/core/page_axes_objects.py": (1, "фильтр нетронутых (`touched_q`)"),
+    "apps/catalog/forms.py": (1, "сверка слага категории"),
+    "apps/tenants/demo_kits.py": (2, "отпечаток копии и признак тронутости при засеве"),
+    "apps/core/list_blocks.py": (1, "имя колонки для `patch_system` пачками"),
+}
+
+
 def test_m6_readers_classified():
     found = _found()
     listed = set(A) | set(B) | set(C)
@@ -177,15 +236,25 @@ def test_m6_readers_classified():
     assert not stale, stale
     for rel, why in C.items():
         assert why.strip(), rel
-    # строки А на Python читают через одну точку чтения
+    py_a = sorted(r for r in A if r.endswith(".py") and r != "apps/core/object_structure.py")
+    assert set(A_ENTRY) <= set(py_a) and set(A_RAW) <= set(py_a)
+    texts = {rel: (ROOT / rel).read_text(encoding="utf-8") for rel in py_a}
+    # строки А на Python читают через одну точку чтения — или стоят в `A_ENTRY` со своим входом
     unread = sorted(
         rel
-        for rel in A
-        if rel.endswith(".py")
-        and rel != "apps/core/object_structure.py"
-        and not READS_PAGE.search((ROOT / rel).read_text(encoding="utf-8"))
+        for rel in py_a
+        if not READS_PAGE.search(texts[rel])
+        and not (rel in A_ENTRY and re.search(A_ENTRY[rel][0], texts[rel]))
     )
-    assert not unread, f"строки А читают мимо `page()`: {unread}"
+    assert not unread, f"строки А читают мимо `page()` и без записи в `A_ENTRY`: {unread}"
+    # записи `A_ENTRY` не лишние: у файла, перешедшего на `page()`, запись снимается
+    stale_entry = sorted(r for r in A_ENTRY if READS_PAGE.search(texts[r]))
+    assert not stale_entry, f"зовут `page()` — снять из `A_ENTRY`: {stale_entry}"
+    raw = {rel: len(RAW_STRUCTURE.findall(texts[rel])) for rel in py_a}
+    raw = {rel: n for rel, n in raw.items() if n}
+    assert raw == {rel: n for rel, (n, _why) in A_RAW.items()}, (
+        f"прямые обращения к полю `structure` в строках А: {raw}"
+    )
 
 
 M6B1A_FILES = (
