@@ -86,6 +86,22 @@ def area_maps(root: pathlib.Path = ROOT) -> list[str]:
     return [f"docs/{p.name}" for p in docs if p.name != "codemap-core.md"]
 
 
+def maps_for(files: list[str], root: pathlib.Path = ROOT) -> list[str]:
+    """Карты областей для файлов среза (T-30): на файл — одна карта, где он назван чаще всего.
+
+    Исполнителю — свои карты, не все восемь: карта — 12–15 тыс. токенов, оплачиваемых на каждом шаге.
+    Общий файл (`middleware.py`) назван во многих картах — берётся та, что о нём больше всего.
+    """
+    texts = {rel: (root / rel).read_text(encoding="utf-8") for rel in area_maps(root)}
+    out: list[str] = []
+    for f in files:
+        counts = {rel: text.count(f"`{f}") for rel, text in texts.items()}
+        best = max(counts, key=counts.get, default=None)
+        if best and counts[best] and best not in out:
+            out.append(best)
+    return out
+
+
 def brief(plan_text: str, name: str, stack: str, plan_path: str, stack_branch: str) -> str:
     pc = _plan_check()
     slices = pc.parse(plan_text)
@@ -145,16 +161,16 @@ def brief(plan_text: str, name: str, stack: str, plan_path: str, stack_branch: s
         f"- `PREFLIGHT_BASE=origin/{start}`; красный или недоигравший `--slice` — не пушить;",
         "- ID среза — в тему каждого коммита (иначе сверка плана его не засчитает);",
         "- сторож красный — стоп и вопрос мне, а не обход правила;",
-        *(
-            [
-                "- сначала карта области — "
-                + ", ".join(f"`{m}`" for m in area_maps())
-                + " (хранение, писатели, читатели, ловушки); поиск по коду — только того, чего в карте нет; "
-                "переименовал названное в карте — правь карту в том же коммите (замок `test_area_maps.py`);"
-            ]
-            if area_maps()
-            else []
-        ),
+        "- карта области (T-24, T-30): "
+        + (
+            "твои — " + ", ".join(f"`{m}`" for m in maps_for(files)) + "; "
+            if maps_for(files)
+            else "твоих файлов нет ни в одной; "
+        )
+        + "какая карта чья — `docs/reading-map.md` §2; в своей прочитай раздел «За минуту», раздел «Ловушки» и строки своих файлов "
+        "(`grep -n '<файл>' <карта>`), карту целиком не читать (12–15 тыс. токенов на каждый шаг); поиск "
+        "по коду — только того, чего в карте нет; переименовал названное в карте — правь карту в том же "
+        "коммите (замок `test_area_maps.py`);",
         "- `.mo` собирает сам `preflight` (T-28); стенд после сохранения, отказа, подмены панели зовёт "
         "`standlib.focus_kept`;",
         "- потолок исполнителя — 150 шагов или 250 тыс. токенов контекста: дальше свежий исполнитель по "
@@ -177,7 +193,8 @@ def brief(plan_text: str, name: str, stack: str, plan_path: str, stack_branch: s
         "в handoff — передача: ветка и верхний коммит, сделано, отложено, открытые находки, отступления, "
         "расход, красные и замещённые прогоны CI, таблица «агент · шагов · контекст в конце» (и у координатора). "
         "Прогони `uv run python scripts/agent_steps.py docs/fb33-handoff-2026-11-24.md` и впиши в передачу, "
-        "кто был выше потолка. Напиши мне имя ветки. В `main` — только по моему «своди».",
+        "кто был выше потолка; таблицу `uv run python scripts/agent_reads.py` (чтений до первой правки, карта, "
+        "модель — замер T-30) — туда же. Напиши мне имя ветки. В `main` — только по моему «своди».",
     ]
     if me.model:
         lines[2:2] = [
