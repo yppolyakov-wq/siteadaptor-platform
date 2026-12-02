@@ -305,3 +305,186 @@ def test_m6e2_move_only_row_says_move():
     assert act(can_hide=True, can_up=True) == "Ausblenden und Verschieben über „⋯“."
     assert act(can_hide=True) == "Ausblenden über „⋯“."
     assert act(can_hide=False) == ""
+
+
+# ───────────── правки ревью круга 1 (план §4.6: F1–F9, F11) ─────────────
+
+
+@pytest.mark.xfail(strict=True, reason="F1: schema_ref всех системных страниц на каждый seite:*")
+def test_m6e2_f1_resolve_own_slug_no_system_lookup(site, monkeypatch):
+    """F1: `resolve` своей страницы `seite:<не системный слаг>` не спрашивает `schema_ref`
+    системных страниц (у «Versand» — запрос к заказам); системный слаг — по-прежнему отказ."""
+    from django.test.utils import CaptureQueriesContext
+
+    from apps.core import content_pages
+    from apps.core.models import ContentPage
+
+    ContentPage.objects.create(slug="unsere-geschichte", title="Unsere Geschichte")
+    ContentPage.objects.create(slug="ueber-uns", title="Über uns")
+    calls = []
+    real = content_pages.schema_ref
+
+    def spy(slug, tenant=None):
+        calls.append(slug)
+        return real(slug, tenant)
+
+    monkeypatch.setattr(content_pages, "schema_ref", spy)
+    with CaptureQueriesContext(connection) as ctx:
+        site_schema.resolve(site, "text@seite:unsere-geschichte")
+    assert calls == [], calls
+    assert not [q["sql"] for q in ctx.captured_queries if "orders_" in q["sql"]]
+    with pytest.raises(site_schema.SchemaError, match="page"):
+        site_schema.resolve(site, "text@seite:ueber-uns")
+    assert calls == ["ueber-uns"], calls
+
+
+def _readonly_block_html(site, monkeypatch, **query):
+    set_config(site, page_blocks={"product_detail": [text_block("pb-a", "Gemeinsam")]})
+    obj = product()
+    user = _viewer(monkeypatch, "product")
+    return _get(site, user, {"seite": _code("product", obj), **query}).content.decode()
+
+
+@pytest.mark.xfail(strict=True, reason="F2: подсказка о «⋯» в режиме чтения")
+def test_m6e2_f2_readonly_window_has_no_dots_hint(site, monkeypatch):
+    """F2 (a11y E-1): в «Nur ansehen» окно блока не подсказывает «… über „⋯“» — «⋯» нет."""
+    for block in ("description", "pb-a"):
+        html = _readonly_block_html(site, monkeypatch, block=block)
+        assert "data-schema-readonly-window" in html, block
+        assert "über „⋯“" not in html, block
+
+
+@pytest.mark.xfail(strict=True, reason="F3: мёртвый футер окна в режиме чтения")
+def test_m6e2_f3_readonly_window_footer_and_described(site, monkeypatch):
+    """F3 (a11y E-2, E-5): футера окна («Abbrechen»/«Fertig») в режиме чтения нет — «Fertig»
+    остаётся ссылкой; выключенное окно связано с плашкой (`aria-describedby`); вкладки окна —
+    ссылки (кнопки вкладок формы в выключенном fieldset мертвы), без подсказки «Übernehmen»."""
+    html = _readonly_block_html(site, monkeypatch, block="pb-a")
+    assert re.search(
+        r'<fieldset disabled[^>]*aria-describedby="schema-ro-title"[^>]*data-schema-readonly-window',
+        html,
+    )
+    assert 'value="revert"' not in html and 'value="window_done"' not in html
+    assert re.search(r"<a [^>]*data-schema-done>", html), "«Fertig» — ссылка"
+    assert 'name="zu_tab"' not in html
+    assert "Erst „Übernehmen“" not in html
+
+
+@pytest.mark.xfail(strict=True, reason="F4: подсказка выбора блока в режиме чтения")
+def test_m6e2_f4_readonly_pick_hint(site, monkeypatch):
+    """F4 (a11y E-4): без выбранного блока в режиме чтения — «… um seine Einstellungen
+    anzusehen.», не «verschieben, ausblenden oder entfernen»."""
+    html = _readonly_block_html(site, monkeypatch)
+    assert "Tippen Sie links auf einen Block, um seine Einstellungen anzusehen." in html
+    assert "um ihn zu verschieben" not in html
+
+
+@pytest.mark.xfail(strict=True, reason="F5: возврат к базе SEO сверяется с сохранённым")
+def test_m6e2_f5_seo_back_to_base_drops_part(site):
+    """F5: SEO сменили в другом месте, пользователь вернул своё к базе правки — части нет
+    (счётчик «Änderungen» не растёт)."""
+    from apps.core import page_window
+
+    host = "seite:ueber-mich"
+    config = {"seo": {"pages": {host: {"title": "Alt"}}}}
+    draft: dict = {}
+    aufbau_draft._own_seo_op(config, draft, host, {"seo_title": "Mein"})
+    assert draft[page_window.SEO_KEY] == {"title": "Mein"}
+    assert draft[page_window.SEO_BASE_KEY] == {"title": "Alt"}
+    elsewhere = {"seo": {"pages": {host: {"title": "Fremd"}}}}
+    aufbau_draft._own_seo_op(elsewhere, draft, host, {"seo_title": "Alt"})
+    assert page_window.SEO_KEY not in draft
+    assert page_window.SEO_BASE_KEY not in draft
+
+
+@pytest.mark.parametrize("kind", ["teacher", "combo"])
+def test_m6e2_f6_off_object_no_von(site, kind):
+    """F6: выключенный учитель и выключенный Kombi — страницы нет (`path_page_visible`
+    False), `von` пуст; включённый — виден."""
+    from apps.core.site_schema_views import _page_path
+    from apps.core.tests.test_fb33_m6d1_kinds import make
+
+    obj = make(kind)
+    code = _code(kind, obj)
+    assert site_schema.path_page_visible("", code)
+    type(obj).objects.filter(pk=obj.pk).update(is_active=False)
+    assert not site_schema.path_page_visible("", code)
+    url = obj.get_absolute_url() if hasattr(obj, "get_absolute_url") else ""
+    if url:
+        assert _page_path(site, url, code) == ""
+
+
+def test_m6e2_f8_textseite_no_broken_preview_link(site, monkeypatch):
+    """F8: у общего типа «Textseite» без своих страниц — пустой `preview_url` и нет битой
+    ссылки (`href=""`, `href="None"`, `href="?preview…"`)."""
+    full_rights(monkeypatch)
+    html = _get(site, SimpleNamespace(is_authenticated=True), {"seite": "textseite"})
+    html = html.content.decode()
+    assert 'href=""' not in html and 'href="None' not in html and 'href="?preview' not in html
+
+
+@pytest.mark.xfail(strict=True, reason="F8: образец превью «Textseite»")
+def test_m6e2_f8_textseite_sample_when_selected(site, monkeypatch):
+    """F8: образец «Textseite» — первая опубликованная своя страница (наследующая общий
+    тип, не системная), строится только при выбранном типе; «Vorschau» ведёт на неё."""
+    from apps.core import content_pages
+    from apps.core.models import ContentPage
+
+    ContentPage.objects.create(slug="ueber-uns", title="Über uns")
+    ContentPage.objects.create(slug="entwurf", title="Entwurf", is_published=False)
+    ContentPage.objects.create(slug="geschichte", title="Geschichte")
+    full_rights(monkeypatch)
+    html = _get(site, SimpleNamespace(is_authenticated=True), {"seite": "textseite"})
+    html = html.content.decode()
+    assert f'href="{content_pages.content_url("geschichte")}?' in html
+
+
+def test_m6e2_f9_system_slug_commit_refused_without_page_right(site, monkeypatch):
+    """F9 (sec): «Speichern» на `text@seite:<системный слаг>` без `content-page-edit` —
+    отказ `rights`, как и операция."""
+    from apps.core.models import ContentPage
+
+    ContentPage.objects.create(slug="ueber-uns", title="Über uns")
+    code = "text@seite:ueber-uns"
+    request = RequestFactory().post("/dashboard/site/aufbau/", {})
+    SessionMiddleware(lambda r: None).process_request(request)
+    request.tenant = site
+    request.user = rights(monkeypatch, WEBSITE)
+    with pytest.raises(site_schema.SchemaError, match="rights"):
+        aufbau_draft.op(request, site, code, "toggle", ref="pb-a", notes=[])
+    with pytest.raises(site_schema.SchemaError, match="rights"):
+        aufbau_draft.commit(request, site, code, notes=[])
+
+
+@pytest.mark.xfail(strict=True, reason="F11: экран берёт строки старого хоста seite:<slug>")
+def test_m6e2_f11_text_page_own_copy_rows_on_screen(site, monkeypatch):
+    """F11: экран своей страницы `text@seite:<slug>` с сохранённой своей копией (черновика
+    нет) показывает строки копии, а не старого хоста `seite:<slug>` — как витрина
+    (`detail_parts.request_page_config`)."""
+    from apps.core import detail_parts
+    from apps.core.tests.test_fb33_m6d1_kinds import _seed_copy, make
+
+    monkeypatch.setattr(aufbau_draft, "NOT_YET_EDITABLE", frozenset())
+    page = make("text")
+    host = f"seite:{page.slug}"
+    set_config(
+        site,
+        page_blocks={
+            "textseite": [text_block("pb-a", "Gemeinsam")],
+            host: [text_block("pb-old", "Altblock")],
+        },
+    )
+    _seed_copy("text", page, [text_block("pb-a", "Gemeinsam"), text_block("pb-own", "Nur hier")])
+    assert os_.state_of(page) == os_.STATE_OWN
+    own_page = os_.page(site.site_config, "text", page)
+    shown = detail_parts.request_page_config(SimpleNamespace(), site.site_config, own_page)
+    shop = [
+        r.get("id") for r in (shown.get("page_blocks") or {}).get("textseite", []) if r.get("id")
+    ]
+    assert shop == ["pb-a", "pb-own"], shop
+    rows = site_schema.load_items(site.site_config, False, host)
+    assert [r.get("id") for r in rows if r.get("id")] == shop
+    full_rights(monkeypatch)
+    html = _get(site, SimpleNamespace(is_authenticated=True), {"seite": f"text@{host}"})
+    html = html.content.decode()
+    assert "Nur hier" in html and "Altblock" not in html
