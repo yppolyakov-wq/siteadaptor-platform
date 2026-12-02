@@ -152,9 +152,7 @@ def _all(request, key: str = SESSION_KEY) -> dict:
 #: набор пуст; новый вид в `KINDS` без читателя витрины ставится сюда (замок
 #: `test_m6d1_new_kinds_not_editable_until_readers` с обратной проверкой: вьюха витрины вида
 #: кладёт `own_page` — вид снять).
-NOT_YET_EDITABLE: frozenset[str] = (
-    frozenset()
-)  # свод волны M6d2/M6e1/M6e2: все четыре вида сняты (план §4.3a)
+NOT_YET_EDITABLE: frozenset[str] = frozenset()
 
 
 def object_code(code) -> bool:

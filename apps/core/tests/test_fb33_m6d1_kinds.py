@@ -444,9 +444,7 @@ def test_m6d1_new_kinds_not_editable_until_readers(site, rf, monkeypatch):
         obj = make(kind)
         code = os_.code_of(os_.ref(kind, obj), obj)
         assert code and aufbau_draft.is_own_code(code), code
-        if site_schema._page_type(code) is None:
-            assert kind == "teacher", code  # R6: типа «Lehrerseite» ещё нет (M6e2)
-            continue
+        assert site_schema._page_type(code) is not None, code  # R6: «Lehrerseite» есть (M6e2)
         req = _session_request(rf)
         req.user = user
         aufbau_draft.op(req, site, code, "add", block_type="text")
@@ -511,8 +509,8 @@ def test_m6d1_text_order_from_one_page_not_shared():
 
 def test_m6d1_get_gate_for_object_pages(site, monkeypatch):
     """R10: страница объекта раскрывает имя объекта — GET экрана под правом просмотра вида:
-    Kombi (после M6d2, §4.3a — путь своей структуры) и своя текстовая страница (`text` — ещё
-    в `NOT_YET_EDITABLE`, прежний путь черновика). Сотрудник с правом сайта без права списка
+    Kombi и своя текстовая страница (после свода волны, §4.3a — обе путём своей структуры).
+    Сотрудник с правом сайта без права списка
     вида — 403; с правом — 200."""
     from types import SimpleNamespace
 
@@ -531,8 +529,7 @@ def test_m6d1_get_gate_for_object_pages(site, monkeypatch):
     assert _view(site, user, {"seite": code}) == 200
     page = make("text")
     code = f"text@seite:{page.slug}"
-    assert "text" in aufbau_draft.NOT_YET_EDITABLE
-    assert not aufbau_draft.is_own_code(code)
+    assert aufbau_draft.is_own_code(code), "своя страница — путь своей структуры (§4.3a)"
     rights(monkeypatch, WEBSITE)
     assert _view(site, user, {"seite": code}) == 403
     rights(monkeypatch, WEBSITE, *NEW["text"][1:])
