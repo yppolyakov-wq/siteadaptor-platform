@@ -38,6 +38,11 @@ RO = "ro19@ptx.test"
 AUFBAU = "/dashboard/site/aufbau/"
 A2 = "Diese Seite hat jetzt eine eigene Struktur."
 KINDS = ("combo", "blog_post", "teacher", "text")
+#: у учителя и своей страницы в состоянии A строк с «⋯» нет: блоки общего типа — пунктиром
+#: «dort bearbeiten» (как у товара), текст своей страницы закреплён; первая правка — «＋ Block»
+MORE_KINDS = ("combo", "blog_post")
+#: «Speichern» и сброс — фокус не на body и на телефоне (решение владельца, M6g2)
+A2_SIZES = ((1440, 900), (390, 844))
 ROW = "[data-object-page-row]"
 
 SETUP = f"""
@@ -147,14 +152,27 @@ def discard(page, code) -> None:
 
 
 def make_draft(page, code) -> bool:
-    """Правка: «⋯» первой строки с «Ausblenden»/«Einblenden» → переключить."""
+    """Первая правка: «⋯» первой строки с «Ausblenden»/«Einblenden» → переключить; строк с
+    «⋯» нет (учитель, своя страница) — «＋ Block» в конце → «Text» → «Fertig» окна (A2
+    повторяется в области схемы)."""
     page.goto(screen(code))
     more = page.locator('[data-schema-lines] [data-schema-more]:has(button[value="toggle"])').first
-    if not more.count():
+    if more.count():
+        more.locator("summary").click()
+        with page.expect_navigation():
+            more.locator('button[value="toggle"]').click()
+        return True
+    add = page.locator('details[data-schema-add="end"]').first
+    if not add.count():
         return False
-    more.locator("summary").click()
+    add.locator("summary").click()
     with page.expect_navigation():
-        more.locator('button[value="toggle"]').click()
+        add.locator('button[name="type"][value="text"]').first.click()
+    done = page.locator('button[name="op"][value="window_done"]:visible').first
+    if not done.count():
+        return False
+    with page.expect_navigation():
+        done.click()
     return True
 
 
@@ -182,7 +200,10 @@ def pages(rep, browser, d, out) -> None:
             rep.check(resp.status == 200, f"{t}: ответ {resp.status}", code="status")
             rep.check(own_state(page) == "a", f"{t}: плашка A ({own_state(page)!r})", code="plate")
             more = page.locator('[data-schema-lines] summary[id^="schema-more-"]').count()
-            rep.check(more > 0, f"{t}: «⋯» у строк ({more})", code="more")
+            if kind in MORE_KINDS:
+                rep.check(more > 0, f"{t}: «⋯» у строк ({more})", code="more")
+            shared = page.locator("[data-schema-lines] [data-schema-shared]").count()
+            rep.check(shared > 0, f"{t}: блоки общего типа пунктиром ({shared})", code="shared")
             rep.check(
                 page.locator("[data-schema-readonly]").count() == 0,
                 f"{t}: владельцу — без «Nur ansehen»",
@@ -199,13 +220,13 @@ def pages(rep, browser, d, out) -> None:
 def a2_flow(rep, browser, d, out) -> None:
     for kind in KINDS:
         code = d["codes"][kind]
-        for lang in sl.LANGS:
-            tag = f"a2 {kind} {lang}"
-            page = sl.open_page(browser, 1440, 900, js=True, lang=lang)
+        for (w, h), lang in ((size, lang) for size in A2_SIZES for lang in sl.LANGS):
+            tag = f"a2 {kind} {w} {lang}"
+            page = sl.open_page(browser, w, h, js=True, lang=lang)
             sl.login(page, sl.BASE_URL, sl.EMAIL, sl.PASSWORD)
             discard(page, code)
             rep.check(own_state(page) == "a", f"{tag}: до правки — A", code="a2")
-            if not rep.check(make_draft(page, code), f"{tag}: «⋯» → «Ausblenden»", code="a2"):
+            if not rep.check(make_draft(page, code), f"{tag}: первая правка", code="a2"):
                 page.context.close()
                 continue
             said = live_text(page)
@@ -222,7 +243,7 @@ def a2_flow(rep, browser, d, out) -> None:
                 code="save",
             )
             sl.focus_kept(rep, page, f"{tag}: после «Speichern»")
-            sl.shot(page, out, f"s19_a2_{kind}_{lang}")
+            sl.shot(page, out, f"s19_a2_{kind}_{w}_{lang}")
             # сброс к общей (окно): сначала отказ сети — сообщение в окне, фокус не на body
             page.click("[data-schema-reset]")
             page.wait_for_selector("dialog[open][data-schema-reset-dialog]", timeout=5000)
