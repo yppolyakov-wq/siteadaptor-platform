@@ -182,3 +182,31 @@ def test_m6e2_teacher_ref_for_code(site):
 
     teacher = Teacher.objects.create(name="Anna")
     assert os_.ref_for_code(_code("teacher", teacher), site) is not None
+
+
+# ───────────── E6 (ревью M6e1): системный слаг под кодом своей страницы ─────────────
+
+
+@pytest.mark.xfail(strict=True, reason="M6e2 E6: text@seite:<системный слаг> — до правки")
+def test_m6e2_system_slug_text_code_refused(site, monkeypatch):
+    """Код `text@seite:<слаг системной страницы>` («Über uns») — не своя страница и не хост:
+    с одним `website.edit` — отказ прав (как у своей страницы, `content-page-edit`); с правом
+    страниц — отказ записи (хоста нет, блоки в мёртвый хост не пишутся); экран его не открывает."""
+    from apps.core.models import ContentPage
+
+    ContentPage.objects.create(slug="ueber-uns", title="Über uns")
+    code = "text@seite:ueber-uns"
+    assert site_schema.host_for(code) == ""
+    request = RequestFactory().post("/dashboard/site/aufbau/", {})
+    SessionMiddleware(lambda r: None).process_request(request)
+    request.tenant = site
+    request.user = rights(monkeypatch, WEBSITE)
+    with pytest.raises(site_schema.SchemaError, match="rights"):
+        aufbau_draft.op(request, site, code, "add", block_type="text", notes=[])
+    request.user = rights(monkeypatch, WEBSITE, os_.KINDS["text"].edit_route)
+    with pytest.raises(site_schema.SchemaError):
+        aufbau_draft.op(request, site, code, "add", block_type="text", notes=[])
+    site.refresh_from_db()
+    assert "seite:ueber-uns" not in ((site.site_config or {}).get("page_blocks") or {})
+    html = _get(site, SimpleNamespace(is_authenticated=True), {"seite": code}).content.decode()
+    assert f'value="{code}" selected' not in html
