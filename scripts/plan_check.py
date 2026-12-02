@@ -54,6 +54,12 @@ class Slice:
     goldens: int | None
     branch: str
     own_text: str = ""  # ячейка как написана: текст без бэктиков — не «нет файлов», а ошибка записи
+    model: str = ""  # T-29: исполнитель среза; пусто — модель координатора
+
+
+#: T-29: необязательная 7-я колонка «Модель» — механические срезы на младшей модели.
+MODELS = ("sonnet", "haiku", "opus", "fable")
+_HEAD = ["Срез", "Зависит от", "Свои файлы"]
 
 
 def _files(cell: str) -> list[File]:
@@ -68,48 +74,72 @@ def _files(cell: str) -> list[File]:
 
 def parse(text: str) -> list[Slice]:
     """Первая таблица с шапкой «| Срез | Зависит от | Свои файлы | …» → срезы."""
-    slices, inside = [], False
+    slices, width = [], 0
     for line in text.splitlines():
         cells = [c.strip() for c in line.strip().strip("|").split("|")]
         if not line.lstrip().startswith("|"):
-            if inside:
+            if width:
                 break
             continue
-        if cells[:3] == ["Срез", "Зависит от", "Свои файлы"]:
-            inside = True
+        if cells[:3] == _HEAD:
+            width = len(cells) if len(cells) in (6, 7) else 6
             continue
-        if not inside or len(cells) != 6 or set(cells[0]) <= {"-", ":"}:
+        if not width or len(cells) != width or set(cells[0]) <= {"-", ":"}:
             continue
         deps = [d.strip() for d in cells[1].split(",") if d.strip() not in _EMPTY]
         goldens = int(cells[4]) if cells[4].isdigit() else None
+        model = cells[6].lower() if width == 7 and cells[6] not in _EMPTY else ""
         slices.append(
-            Slice(cells[0], deps, _files(cells[2]), _files(cells[3]), goldens, cells[5], cells[2])
+            Slice(
+                cells[0],
+                deps,
+                _files(cells[2]),
+                _files(cells[3]),
+                goldens,
+                cells[5],
+                cells[2],
+                model,
+            )
         )
     return slices
 
 
 def table_errors(text: str) -> list[str]:
     """Строки таблицы срезов, которые `parse` не смог прочитать: молча терять срез нельзя."""
-    out, state = [], "before"  # before → inside → after
+    out, state, width = [], "before", 6  # before → inside → after
     for n, line in enumerate(text.splitlines(), 1):
         cells = [c.strip() for c in line.strip().strip("|").split("|")]
         is_row = line.lstrip().startswith("|")
         if state == "before":
-            if is_row and cells[:3] == ["Срез", "Зависит от", "Свои файлы"]:
-                state = "inside"
+            if is_row and cells[:3] == _HEAD:
+                state, width = "inside", len(cells)
+                if width not in (6, 7):
+                    out.append(
+                        f"строка {n}: в шапке таблицы срезов {width} колонок — нужно 6 или 7 (+«Модель»)"
+                    )
+                    width = 6
             continue
         if state == "inside":
             if not is_row:
                 state = "after"
-            elif len(cells) != 6 and not set(cells[0]) <= {"-", ":"}:
+            elif len(cells) != width and not set(cells[0]) <= {"-", ":"}:
                 out.append(
-                    f"строка {n} (срез «{cells[0]}»): {len(cells)} колонок вместо 6 — лишняя «|» в ячейке или пропущена колонка"
+                    f"строка {n} (срез «{cells[0]}»): {len(cells)} колонок вместо {width} — лишняя «|» в ячейке или пропущена колонка"
+                )
+            elif (
+                width == 7
+                and not set(cells[0]) <= {"-", ":"}
+                and cells[6] not in _EMPTY
+                and cells[6].lower() not in MODELS
+            ):
+                out.append(
+                    f"строка {n} (срез «{cells[0]}»): модель «{cells[6]}» неизвестна — {', '.join(MODELS)} или пусто"
                 )
             continue
         # после таблицы: строка, похожая на срез (6 колонок, в 3-й бэктики или прочерк), — разрыв
         if (
             is_row
-            and len(cells) == 6
+            and len(cells) == width
             and cells[0] not in ("Срез",)
             and not set(cells[0]) <= {"-", ":"}
         ):

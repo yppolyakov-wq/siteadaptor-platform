@@ -41,9 +41,15 @@
 
 ## Срезы
 
-| Срез | Зависит от | Свои файлы | Общие файлы | Эталоны | Ветка |
-|---|---|---|---|---|---|
-| P0 | — | `apps/core/detail_sections.py`, `apps/core/window_parts.py`, `+apps/core/tests/golden_example/registry.json` | `static/css/app.css`, `locale/*/LC_MESSAGES/django.po` | 1 | |
-| G1 | P0 | `apps/core/detail_sections.py:60-74` | — | 0 | |
-| G2 | G1 | `apps/core/detail_sections.py:102-114` | — | 0 | |
-| K | P0 | `apps/events/registration.py:18-59` | — | 0 | |
+Колонка «Модель» необязательна (T-29, решение владельца 2026-12-02): `sonnet` — у механического среза
+(мёртвый код, msgid, однотипная правка по образцу, перенос эталонов); пусто — модель координатора.
+Срез с выбором поведения, деньгами, правами или миграцией — пусто. `plan_check` проверяет значение,
+`session_brief` пишет исполнителю, на какой модели его звать. В передаче — сколько правок ревью
+пришлось на срезы младшей модели: по этому числу владелец решает, расширять ли пробу.
+
+| Срез | Зависит от | Свои файлы | Общие файлы | Эталоны | Ветка | Модель |
+|---|---|---|---|---|---|---|
+| P0 | — | `apps/core/detail_sections.py`, `apps/core/window_parts.py`, `+apps/core/tests/golden_example/registry.json` | `static/css/app.css`, `locale/*/LC_MESSAGES/django.po` | 1 | | |
+| G1 | P0 | `apps/core/detail_sections.py:60-74` | — | 0 | | sonnet |
+| G2 | G1 | `apps/core/detail_sections.py:102-114` | — | 0 | | sonnet |
+| K | P0 | `apps/events/registration.py:18-59` | — | 0 | | |
