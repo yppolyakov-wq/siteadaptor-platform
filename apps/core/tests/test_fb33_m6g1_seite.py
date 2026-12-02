@@ -21,10 +21,6 @@ from apps.core.tests.test_fb33_m6a2_support import legacy, set_config, site_ctx,
 
 pytestmark = pytest.mark.django_db
 
-M6G1 = pytest.mark.xfail(
-    strict=True, raises=AssertionError, reason="M6g1: перенос `seite:` ещё не написан"
-)
-
 
 @pytest.fixture
 def site():
@@ -57,7 +53,6 @@ def _rows(value) -> list:
     return [r.get("id") for r in (value or {}).get("rows") or [] if r.get("id")]
 
 
-@M6G1
 def test_m6g_seite_with_blocks_transferred_empty_inherits(site, sm, capsys):
     """`{}` со своими блоками на `seite:<slug>` — своя копия (сверка HTML всех), пустая —
     «наследует» от переноса; повтор — 0 изменений; остаток 0; `--undo` — снова `{}`; новая
@@ -92,7 +87,6 @@ def test_m6g_seite_with_blocks_transferred_empty_inherits(site, sm, capsys):
     assert stored(mine) == {} and stored(plain) == {}
 
 
-@M6G1
 def test_m6g_seite_claimed_host_not_copied(site, sm):
     """К18: хост `seite:<slug>`, отданный помеченной переносом странице (слаг сменился), —
     новичку со старым слагом его данные не копируются."""
@@ -110,7 +104,6 @@ def test_m6g_seite_claimed_host_not_copied(site, sm):
     assert "rows" not in stored(newcomer)
 
 
-@M6G1
 def test_m6g_born_text_page_with_legacy_blocks_transferred(site, sm):
     """E1: страница, рождённая `{"v": 1}` после выката стопки 18, с непустым `seite:<slug>`
     (вкладка формы до M6f1, импорт) — своя копия (`candidate(legacy=True)` →
@@ -151,7 +144,6 @@ def test_m6g_born_text_page_with_legacy_blocks_transferred(site, sm):
     assert not [x for x in sm.residue_schema(site).residue if x[1] == str(born.pk)]
 
 
-@M6G1
 def test_m6g_born_text_page_changed_under_lock_skipped(site, sm, monkeypatch):
     """E1: страница, которую владелец сохранил между кандидатом и записью, — «changed», копия
     не пишется поверх (base — отпечаток `{"v": 1}`, а не `{}`)."""
@@ -170,7 +162,6 @@ def test_m6g_born_text_page_changed_under_lock_skipped(site, sm, monkeypatch):
     assert "rows" not in stored(born)
 
 
-@M6G1
 def test_m6g_system_text_pages_not_migrated(site, sm):
     """R11: системный слаг («Über uns») — хост типа `info`, не объект вида `text`: перенос его
     не выбирает (`_objects`), не метит, не зовёт незнакомой версией и не считает остатком."""

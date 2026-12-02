@@ -12,11 +12,16 @@
 * `residue_schema` — остаток: `{}` со старыми данными, правки старого web после переноса,
   мёртвые хосты.
 
+FB-33 стопка 19 M6g1: вид `text` (своя страница, хост `seite:<slug>`) — как прочие `{}`, плюс
+страница, рождённая `{"v": 1}` после выката стопки 18, с непустым `seite:<slug>` (E1) — в копию;
+системные слаги (`object_structure.not_objects_q`) не выбираются нигде (R11).
+
 Отчёт и журнал — без текстов бизнеса: только схема, вид, pk (у группы — md5 ключа).
 """
 
 from __future__ import annotations
 
+import itertools
 import logging
 from collections import Counter, defaultdict
 from collections.abc import Callable
@@ -33,13 +38,18 @@ TRASH_KINDS = frozenset({"product", "promo"})
 #: срок памятки «ПРОПУЩЕНО» (§8.1 №11)
 SKIPPED_TTL = 30 * 24 * 3600
 #: версия кода сверки в штампе памятки: после правки сверки (подпись, рендер) пропуски прошлых
-#: версий сверяются заново, а не висят «без изменений» 30 дней (ревью №2)
-MEMO_VERSION = 2
+#: версий сверяются заново, а не висят «без изменений» 30 дней (ревью №2). 3 — M6g1: вид
+#: `text` и страницы `{"v": 1}` (E1); формула `lh` прежних видов не менялась (К15/К17)
+MEMO_VERSION = 3
 #: отпечаток «старых данных нет» — `lh` массовой пометки
 EMPTY_LH = os_.fingerprint({})
-#: виды, чей старый хост переходит к другому объекту (слаг категории освобождается и
-#: занимается заново); у остальных хост привязан к pk / ключу и чужим не бывает (ревью №1)
-CLAIM_KINDS = frozenset({"category"})
+#: виды, чей старый хост переходит к другому объекту (слаг категории и своей страницы
+#: освобождается и занимается заново); у остальных хост привязан к pk / ключу и чужим не
+#: бывает (ревью №1, M6g1 К18)
+CLAIM_KINDS = frozenset({"category", "text"})
+#: M6g1 (E1): виды, у которых объект, рождённый «наследует» (`{"v": 1}` без пометок), может
+#: держать старые данные — блоки на хосте по слагу писали вкладка формы и импорт
+BORN_KINDS = frozenset({"text"})
 #: сбой разбора старых данных объекта (мусорный конфиг, чужой тип поля) — «invalid» на объект
 _BAD_DATA = (AttributeError, TypeError, ValueError, KeyError)
 
@@ -210,11 +220,15 @@ def _sequence(rows: list, host: str, own_host: str, order: list, extra: list, fi
     return seq + part(sa, "tail", fallback=blocks) + part(oa, "tail", fallback=own)
 
 
-def signature(config, kind: str, obj, value: dict | None = None, *, key=None) -> tuple:
+def signature(
+    config, kind: str, obj, value: dict | None = None, *, key=None, legacy: bool = False
+) -> tuple:
     """Подпись вида страницы: видимые разделы по порядку, вид раскладки, значения настроек,
     последовательность блоков с данными и текстами на каждом языке. `value=None` — как
     страница показывается сейчас (старый путь у `{}`), иначе — страница копии `value`.
-    `key` — ключ группы акций без строки `PromoGroupPage` (`obj=None`)."""
+    `key` — ключ группы акций без строки `PromoGroupPage` (`obj=None`). `legacy=True` (при
+    `value=None`) — как показал бы старый путь, независимо от поля (M6g1: подпись «до» у
+    рождённой `{"v": 1}`, E1; общий читатель `_shared_page` в состоянии «не тронуто»)."""
     norm = os_._norm(config)
     r = os_.ref(kind, obj if obj is not None else (key or ""))
     target = r.key if (kind == "promo_group" and obj is None) else obj
@@ -224,7 +238,10 @@ def signature(config, kind: str, obj, value: dict | None = None, *, key=None) ->
     if value is not None:
         code = os_.code_of(r, obj)
         draft = {"code": code, "copy": value} if "rows" in value else {"code": code, "reset": True}
-    page = os_.page(norm, kind, target, draft=draft)
+    if legacy and value is None:
+        page = os_._shared_page(norm, kind, r, os_.STATE_LEGACY, obj)
+    else:
+        page = os_.page(norm, kind, target, draft=draft)
     order = list(page.order)
     visible = tuple(k for k in order if k not in page.hidden)
     rows = [dict(x) for x in page.rows]
@@ -260,10 +277,11 @@ def signature(config, kind: str, obj, value: dict | None = None, *, key=None) ->
 
 
 def _manager(kind: str):
+    """Строки вида, которые объекты своей структуры: у `TRASH_KINDS` — с корзиной; системные
+    страницы вида `text` — не объекты (R11, `not_objects_q`)."""
     model = os_.model_of(kind)
-    if kind in TRASH_KINDS:
-        return model.all_objects
-    return model.objects
+    rows = model.all_objects if kind in TRASH_KINDS else model.objects
+    return rows.exclude(os_.not_objects_q(kind))
 
 
 def _objects(kind: str):
@@ -281,6 +299,37 @@ def _objects(kind: str):
             yield os_.Ref(kind, key), page
 
 
+def _born(kind: str, config):
+    """M6g1 (E1): `(Ref, объект)` вида `BORN_KINDS`, рождённые «наследует» (`{"v": 1}` ровно,
+    без `src`/`lh`/строк), у которых в конфиге есть свой хост по слагу (`seite:<slug>`, в
+    `page_blocks` или в переводах). Системные слаги не выбираются (`_manager`)."""
+    from apps.tenants import siteconfig
+
+    if kind not in BORN_KINDS:
+        return
+    cfg = config if isinstance(config, dict) else {}
+    layers = [cfg] + [x for x in (cfg.get("i18n") or {}).values() if isinstance(x, dict)]
+    prefix = os_.KINDS[kind].prefix
+    slugs = sorted(
+        {
+            h[len(prefix) :]
+            for layer in layers
+            for h in (layer.get("page_blocks") or {})
+            if siteconfig.is_content_page_host(h)
+        }
+    )
+    if not slugs:
+        return
+    rows = _manager(kind).filter(structure={"v": os_.VERSION}, slug__in=slugs).order_by("pk")
+    for o in rows.iterator(chunk_size=os_.MIGRATE_BATCH):
+        yield os_.Ref(kind, o.pk), o
+
+
+def _is_born(obj) -> bool:
+    """Объект уже с отметкой (`v`) — рождён «наследует» (выбран `_born`)."""
+    return isinstance(getattr(obj, "structure", None), dict) and "v" in obj.structure
+
+
 def _marked_lh(kind: str, config) -> set:
     """`lh` старых хостов, которые помеченные переносом объекты вида уже ПОКИНУЛИ (§8.1 №10,
     Р3-A8): слаг сменился — их прежний хост теперь читает новичок со старым слагом, и копировать
@@ -293,6 +342,7 @@ def _marked_lh(kind: str, config) -> set:
         os_.model_of(kind)
         ._base_manager.filter(structure__src="migrate", structure__has_key="lh")
         .exclude(structure__lh=EMPTY_LH)
+        .exclude(os_.not_objects_q(kind))
     )
     out: set = set()
     for obj in marked.iterator(chunk_size=os_.MIGRATE_BATCH):
@@ -356,6 +406,7 @@ def _unknown_versions(report: Report) -> None:
         odd = (
             manager.filter(structure__has_key="v")
             .exclude(structure__v=os_.VERSION)
+            .exclude(os_.not_objects_q(kind))
             .values_list(name, flat=True)
         )
         for key in odd:
@@ -416,12 +467,15 @@ def _log_failure(exc, schema: str, kind: str, ident: str) -> None:
     )
 
 
-def _write_one(tenant, config, chash: str, r: os_.Ref, value: dict | None, lh: str) -> bool:
+def _write_one(
+    tenant, config, chash: str, r: os_.Ref, value: dict | None, lh: str, base: str = EMPTY_LH
+) -> bool:
     """Одна внешняя транзакция на объект. `value=None` — «наследует» с `lh`. → записано ли
     (False — объект уже не `{}`, удалён или строка занята). Под блокировкой сайта и строки
     объекта старые данные объекта (`page_override`, `page_style`, слаг) перечитываются и
     сверяются с `lh` кандидата: правка владельца между кандидатом и записью — `_Changed`, а не
-    копия по старому значению (ревью №7)."""
+    копия по старому значению (ревью №7). `base` — отпечаток поля, по которому строился
+    кандидат (`{}`; у рождённой `{"v": 1}` — её, M6g1): иначе писатель откажет `DraftConflict`."""
     from django.db import transaction
 
     with transaction.atomic(durable=True):
@@ -436,7 +490,7 @@ def _write_one(tenant, config, chash: str, r: os_.Ref, value: dict | None, lh: s
             raise _Changed
         if value is None:
             return bool(os_.mark_inherit_batch(r.kind, [obj.pk], config_hash=lh))
-        os_.write_system(r, {**value, "lh": lh}, caller="migrate", src="migrate", base=EMPTY_LH)
+        os_.write_system(r, {**value, "lh": lh}, caller="migrate", src="migrate", base=base)
         return True
 
 
@@ -570,6 +624,7 @@ def _one(tenant, state, r, obj, lh, report, render_check, verified) -> None:
     from apps.core.site_schema import SchemaError
 
     kind, ident = r.kind, _ident(r)
+    born = _is_born(obj)
     memo_key = f"{kind}:{r.key}"
     old = state["memo"].get(memo_key)
     if old is not None and old == _stamp(obj, state["hash"]):
@@ -577,9 +632,11 @@ def _one(tenant, state, r, obj, lh, report, render_check, verified) -> None:
         state["new_memo"][memo_key] = old
         return
     if lh in state["claimed"][kind]:
-        # хост уже отдан помеченному владельцу (Р3-A8): его мёртвые данные не копируем
+        # хост уже отдан помеченному владельцу (Р3-A8): его мёртвые данные не копируем;
+        # рождённая «наследует» и так наследует — без записи (M6g1)
         report.notes["claimed"].append((kind, ident))
-        _commit(tenant, state, r, obj, None, lh, report)
+        if not born:
+            _commit(tenant, state, r, obj, None, lh, report)
         return
     for attempt in (0, 1):
         try:
@@ -587,14 +644,22 @@ def _one(tenant, state, r, obj, lh, report, render_check, verified) -> None:
         except (SchemaError, *_BAD_DATA) as exc:
             _invalid(state, kind, ident, exc, report)
             return
+        if born and value is None:
+            # M6g1 (E1): старые данные рождённой совпали с общей — она их и так показывает
+            report.notes["born_same"].append((kind, ident))
+            return
         # сверка «до = после» — и у «наследует»: кандидат, потерявший отличие, совпал бы
-        # с общей, и пометка молча сменила бы вид страницы
+        # с общей, и пометка молча сменила бы вид страницы. У рождённой «до» — как показал бы
+        # старый путь (её старые блоки сейчас не видны — их и возвращает перенос, E1)
         shown = {"v": os_.VERSION, **(value or {})}
         key = r.key if r.kind == "promo_group" else None
-        before = signature(state["config"], kind, obj, key=key)
+        before = signature(state["config"], kind, obj, key=key, legacy=born)
         after = signature(state["config"], kind, obj, shown, key=key)
         reason = SKIP_SIGNATURE if before != after else ""
-        if not reason and value is not None:
+        if born and not reason:
+            # HTML «до» у рождённой — без её старых блоков: сверять нечего, имя — в отчёт
+            report.notes["born"].append((kind, ident))
+        elif not reason and value is not None:
             reason = _render(state, r, obj, shown, report, render_check, verified)
             if reason is None:
                 return
@@ -628,8 +693,9 @@ def _one(tenant, state, r, obj, lh, report, render_check, verified) -> None:
 
 def _commit(tenant, state, r, obj, value, lh, report) -> None:
     kind, ident = r.kind, _ident(r)
+    base = os_.fingerprint(obj.structure) if _is_born(obj) else EMPTY_LH
     if not state["dry_run"] and not _write_one(
-        tenant, state["config"], state["hash"], r, value, lh
+        tenant, state["config"], state["hash"], r, value, lh, base
     ):
         report.skipped[SKIP_CHANGED].append((kind, ident))
         return
@@ -643,7 +709,7 @@ def _migrate_kind(tenant, state, kind: str, report: Report, render_check, verifi
 
     state["claimed"][kind] = _marked_lh(kind, state["config"])
     mass = []
-    for r, obj in _objects(kind):
+    for r, obj in itertools.chain(_objects(kind), _born(kind, state["config"])):
         ident = _ident(r)
         try:
             lh = legacy_hash(state["config"], r, obj)
@@ -651,7 +717,8 @@ def _migrate_kind(tenant, state, kind: str, report: Report, render_check, verifi
             _invalid(state, kind, ident, exc, report)
             continue
         if lh == EMPTY_LH:
-            mass.append((r, obj))
+            if not _is_born(obj):  # рождённая без старых данных уже наследует
+                mass.append((r, obj))
             continue
         try:
             _one(tenant, state, r, obj, lh, report, render_check, verified)
@@ -826,7 +893,7 @@ def residue_schema(tenant) -> Report:
         if kind == "promo_group":
             rows = os_.model_of(kind).objects.filter(structure__has_key="v")
         else:
-            rows = _manager(kind).filter(structure__has_key="v")
+            rows = _manager(kind).filter(structure__has_key="v")  # без системных (R11)
         for obj in rows.order_by("pk").iterator(chunk_size=os_.MIGRATE_BATCH):
             r = os_.ref(kind, obj)
             now = _lh_or_none(config, r, obj)

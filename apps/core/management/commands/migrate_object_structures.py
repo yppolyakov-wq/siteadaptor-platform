@@ -73,6 +73,8 @@ def _object_path(r: os_.Ref, obj) -> str:
         return page_axes_objects.page_url("promo_groups", r.key)
     if r.kind == "tour":
         return reverse("storefront-tour", args=[obj.slug], urlconf="config.urls_tenant")
+    if r.kind == "text":  # M6g1: своя страница — по слагу (`/<slug>/`)
+        return reverse("storefront-content-page", args=[obj.slug], urlconf="config.urls_tenant")
     return reverse(_ROUTES[r.kind], args=[obj.pk], urlconf="config.urls_tenant")
 
 
