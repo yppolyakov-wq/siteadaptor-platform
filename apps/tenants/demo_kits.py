@@ -25025,10 +25025,11 @@ def _host_ref(host: str, tenant):
         key = row.key if row is not None else os_.live_group_key(host)
         r, obj = os_.Ref("promo_group", key), os_.group_page(key)
     elif siteconfig.is_content_page_host(host):
-        # M6g2: своя страница — по слагу (`seite:<slug>`, разбор — `ref_for_code`, вид `text`)
-        r = os_.ref_for_code(f"text@{host}", tenant)
-        obj = os_.model_of("text").objects.filter(pk=r.key).first() if r is not None else None
-        r = r if obj is not None else None
+        # M6g2: своя страница — по слагу (`seite:<slug>`, вид `text`); системный слаг и
+        # выключенный тип отсекает общая проверка ниже (`ref_for_code`)
+        slug = host[len(os_.KINDS["text"].prefix) :]
+        obj = os_.model_of("text").objects.filter(slug=slug).first()
+        r = os_.ref("text", obj) if obj is not None else None
     elif siteconfig.is_object_host(host):
         kind, hexed = host.split(":", 1)
         obj = os_.model_of(kind).objects.filter(pk=uuid.UUID(hexed)).first()
