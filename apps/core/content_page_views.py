@@ -159,9 +159,10 @@ def pages_list(request):
 PAGE_TABS = ("bloecke", "suche")
 
 
-def _blocks_tab(request, slug: str) -> dict:
+def _blocks_tab(request, slug: str, page=None) -> dict:
     """Вкладка «Blöcke»: блоки страницы из «Seitenaufbau» (с его черновиком). Правки идут
-    теми же операциями на тот же экран — второго писателя нет."""
+    теми же операциями на тот же экран — второго писателя нет. `page` — страница формы
+    (`_form`; у системной без записи в БД — None)."""
     from urllib.parse import urlencode
 
     from apps.core import aufbau_draft, site_schema
@@ -175,9 +176,9 @@ def _blocks_tab(request, slug: str) -> dict:
     if not draft and aufbau_draft.is_own_code(code):
         # M6e1 (план §9 В7): без черновика — та же страница, что на витрине
         # (`storefront_page`): наследующая — общий хост «Textseite», «не тронутая» со своими
-        # блоками — старый `seite:<slug>`. Черновик и сохранённую копию строк экрана отдаёт
-        # `blocks_for` по коду (тот же источник, что у «Seitenaufbau»)
-        config, host = _own_tab_source(request, saved, slug, host, config)
+        # блоками — старый `seite:<slug>`, своя копия — её строки. Черновик строк экрана
+        # отдаёт `blocks_for` по коду (тот же источник, что у «Seitenaufbau»)
+        config, host = _own_tab_source(request, saved, page, host, config)
     query = {"preview": "1", "aufbau": code} if draft else {"preview": "1", "stand": "saved"}
     from apps.core import view_perms
 
@@ -193,20 +194,22 @@ def _blocks_tab(request, slug: str) -> dict:
     }
 
 
-def _own_tab_source(request, saved, slug: str, host: str, config) -> tuple:
+def _own_tab_source(request, saved, page, host: str, config) -> tuple:
     """(конфиг, хост) строк вкладки «Blöcke» страницы своей структуры без черновика —
-    `detail_parts.object_page` (как витрина); старый путь — (`config`, `host`) как есть."""
+    `detail_parts.object_page` (как витрина): наследующая — общий хост «Textseite», своя
+    копия — её строки под тем же хостом (`request_page_config`, те же id блоков, с которых
+    начнётся черновик); старый путь — (`config`, `host`) как есть. `page` — страница формы
+    (E11: без второго чтения по слагу); системная без записи в БД (None) — старый путь."""
     from apps.core import detail_parts, object_structure
 
     tenant = getattr(request, "tenant", None)
-    page = ContentPage.objects.filter(slug=slug).first()
-    if page is None or not object_structure.text_host(slug, tenant):
+    if page is None or page._state.adding or not object_structure.text_host(page.slug, tenant):
         return config, host
     own_page = detail_parts.object_page(request, saved, "text", page)
-    if _reads_old_host(saved, host, own_page) or own_page.state == object_structure.STATE_OWN:
-        # своя копия: `blocks_for` по коду читает её строки (`aufbau_draft.own_saved`) —
-        # с теми же ref, с которых начнётся черновик
+    if _reads_old_host(saved, host, own_page):
         return config, host
+    # E9: копию по коду (`aufbau_draft.own_saved`) экран читает только у хостов
+    # `is_structure_host`, а `seite:<slug>` не из них — строки копии берём здесь, как витрина
     return detail_parts.request_page_config(request, saved, own_page), own_page.shared_host
 
 
@@ -243,7 +246,7 @@ def _form(request, page, *, created: bool):
     schema_slug = saved_slug or (page.slug if page.slug in content_pages.SYSTEM_PAGES else "")
     tab = request.GET.get("tab", "")
     tab = tab if schema_slug and tab in PAGE_TABS else "text"
-    extra = _blocks_tab(request, schema_slug) if tab == "bloecke" else {}
+    extra = _blocks_tab(request, schema_slug, page) if tab == "bloecke" else {}
     if tab == "suche":
         tenant = getattr(request, "tenant", None)
         host = content_pages.schema_ref(schema_slug, tenant)[0]

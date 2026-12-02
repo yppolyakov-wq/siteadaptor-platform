@@ -872,6 +872,9 @@ def draft_applies(request, kind: str, obj) -> bool:
     draft = own_draft(request)
     if draft is None or not _may_view(request, kind):
         return False
+    # `page` применяет только сброс или копию-словарь (E9: без них страница — сохранённая)
+    if not (draft.get("reset") or isinstance(draft.get("copy"), dict)):
+        return False
     return draft["code"] == object_structure.code_of(object_structure.ref(kind, obj), obj)
 
 
