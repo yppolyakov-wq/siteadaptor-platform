@@ -1,0 +1,341 @@
+"""FB-33 стопка 19 M6d1: виды Kombi, запись блога, учитель и своя текстовая страница в едином
+реестре `object_structure.KINDS`; общие хосты `teacher_detail`, `textseite`; раскреплённый
+порядок разделов Kombi и «Textseite» (решение 14); закреплённые 🔒 разделы «Über uns» и
+«Versand» (решение 5); правовые страницы — без блоков.
+
+План `docs/fb33-stack19-plan-2026-12-02.md` §2 в/д/е, §3 (К4, К6, К7, Л18, Л19), §4.1 «M6d1»;
+рамка — `docs/fb33-m6-plan-2026-11-27.md` §1 (решения 1, 5, 6, 14, 17, 20, 24, 25), §10.
+Объекты рождаются новым кодом (`{"v": 1}`), «не тронуто» — явно `legacy(obj)`.
+"""
+
+from __future__ import annotations
+
+import uuid
+from decimal import Decimal
+from pathlib import Path
+
+import pytest
+
+from apps.core import aufbau_draft, detail_parts, detail_sections, site_schema
+from apps.core import object_structure as os_
+from apps.core.site_schema import SchemaError
+from apps.core.tests.test_fb33_m6a2_support import (
+    WEBSITE,
+    body,
+    legacy,
+    rights,
+    set_config,
+    site_ctx,
+    stored,
+    text_block,
+)
+from apps.tenants import siteconfig
+
+ROOT = Path(__file__).resolve().parents[3]
+pytestmark = pytest.mark.django_db
+#: замки первого коммита M6d1 — снимаются кодом среза
+RED = pytest.mark.xfail(strict=True, reason="M6d1: виды и общие типы ещё не в реестре")
+
+#: новый вид → (общий хост, маршрут формы, маршрут списка)
+NEW = {
+    "combo": ("combo_detail", "catalog:combo-edit", "catalog:combo-list"),
+    "blog_post": ("blog_post", "blog-edit", "blog-list"),
+    "teacher": ("teacher_detail", "events:teacher-edit", "events:teacher-list"),
+    "text": ("textseite", "content-page-edit", "content-pages"),
+}
+
+
+@pytest.fixture
+def site():
+    yield from site_ctx()
+
+
+def make(kind: str):
+    tag = uuid.uuid4().hex[:6]
+    if kind == "combo":
+        from apps.catalog.models import Combo
+
+        return Combo.objects.create(name=f"Menü {tag}", price=Decimal("19.00"))
+    if kind == "blog_post":
+        from apps.events.models import BlogPost
+
+        return BlogPost.objects.create(title=f"Beitrag {tag}", slug=f"beitrag-{tag}")
+    if kind == "teacher":
+        from apps.events.models import Teacher
+
+        return Teacher.objects.create(name=f"Lehrerin {tag}")
+    from apps.core.models import ContentPage
+
+    return ContentPage.objects.create(slug=f"seite-{tag}", title=f"Seite {tag}")
+
+
+def _seed_copy(kind, obj, rows):
+    """Своя копия через системный вход сидера (как кит): кандидат + свои строки."""
+    r = os_.ref(kind, obj)
+    value = os_.candidate(obj_config(), r, obj)
+    value["rows"] = rows
+    os_.write_system(r, value, caller="seed", base=os_.fingerprint(stored(obj)))
+    obj.refresh_from_db()
+    return r
+
+
+def obj_config():
+    from django.db import connection
+
+    return connection.tenant.site_config
+
+
+# ───────── реестр ─────────
+
+
+@RED
+def test_m6d_new_kinds_in_registry():
+    """Четыре вида — в `KINDS`; литералы `site_schema`/`aufbau_draft` — выводы реестра (К4)."""
+    for kind, (shared, edit, listing) in NEW.items():
+        spec = os_.KINDS[kind]
+        assert spec.shared == shared, kind
+        assert spec.edit_route == edit and spec.list_route == listing, kind
+        assert not spec.has_layout, kind
+        assert spec.like_all and spec.for_all and spec.objects, kind
+        assert aufbau_draft.OBJECT_EDIT_VIEWS[kind] == edit, kind
+        assert os_.model_of(kind)._meta.get_field("structure"), kind
+    # хост `<kind>:<hex>` — у Kombi, блога, учителя; своя страница адресуется слагом
+    assert {"combo", "blog_post", "teacher"} <= set(os_.object_kinds())
+    assert "text" not in os_.object_kinds()
+    assert os_.KINDS["text"].prefix == "seite:"
+    assert site_schema.OBJECT_KINDS == os_.object_kinds()
+    assert siteconfig.OBJECT_HOST_KINDS == os_.object_kinds()
+    for kind in ("combo", "blog_post", "teacher"):
+        assert site_schema._OBJECT_MODELS[kind] == os_.KINDS[kind].model
+        assert site_schema._OBJECT_EDIT_URLS[kind] == os_.KINDS[kind].edit_route
+
+
+@RED
+def test_m6d_new_shared_hosts_declared():
+    """`teacher_detail` и `textseite` — общие хосты типа (`normalize` их хранит), без
+    сжатия якорей (К6: у учителя разделов нет, у «Textseite» — модуль своих страниц)."""
+    assert "teacher_detail" in siteconfig.PAGE_BLOCK_HOSTS
+    assert "textseite" in siteconfig.PAGE_BLOCK_HOSTS
+    rows = [text_block("pb-t", "Über mich")]
+    norm = siteconfig.normalize({"page_blocks": {"teacher_detail": rows, "textseite": rows}})
+    assert [b["id"] for b in norm["page_blocks"]["teacher_detail"]] == ["pb-t"]
+    assert [b["id"] for b in norm["page_blocks"]["textseite"]] == ["pb-t"]
+    assert detail_parts.module_of("textseite") == "page"
+    assert detail_parts.module_of("teacher_detail") == ""
+
+
+@RED
+def test_m6d_new_kind_hosts_under_object_cap():
+    """Хосты новых видов — объектные: под общим потолком `normalize` (120), мусор — нет."""
+    blocks = {f"combo:{uuid.uuid4().hex}": [text_block("pb-x", "X")] for _ in range(121)}
+    blocks["teacher:nothex"] = [text_block("pb-y", "Y")]
+    norm = siteconfig.normalize({"page_blocks": blocks})
+    kept = [h for h in norm["page_blocks"] if h.startswith("combo:")]
+    assert len(kept) == siteconfig._MAX_OBJECT_HOSTS
+    assert "teacher:nothex" not in norm["page_blocks"]
+    assert siteconfig.is_object_host(f"blog_post:{uuid.uuid4().hex}")
+    assert not siteconfig.is_object_host(f"text:{uuid.uuid4().hex}")
+
+
+# ───────── Kombi и блог: наследует → своя копия ─────────
+
+
+@pytest.mark.parametrize("kind", ["combo", "blog_post"])
+@RED
+def test_m6d_combo_blog_inherit_then_copy(site, kind):
+    shared = NEW[kind][0]
+    set_config(site, page_blocks={shared: [text_block("pb-a", "Gemeinsam")]})
+    obj = make(kind)
+    assert os_.state_of(obj) == os_.STATE_INHERIT
+    page = os_.page(site.site_config, kind, obj)
+    assert page.state == os_.STATE_INHERIT and page.shared_host == shared
+    assert [r.get("id") for r in page.rows if r.get("id")] == ["pb-a"]
+    code = os_.code_of(os_.ref(kind, obj), obj)
+    assert code == f"{kind}@{kind}:{obj.pk.hex}"
+    _seed_copy(kind, obj, [text_block("pb-a", "Gemeinsam"), text_block("pb-own", "Nur hier")])
+    assert os_.state_of(obj) == os_.STATE_OWN
+    own = os_.page(site.site_config, kind, obj)
+    assert own.state == os_.STATE_OWN and own.own_ids == frozenset({"pb-own"})
+    # общая структура дальше копию не трогает
+    set_config(site, page_blocks={shared: [text_block("pb-b", "Neu")]})
+    again = os_.page(site.site_config, kind, obj)
+    assert [r.get("id") for r in again.rows if r.get("id")] == ["pb-a", "pb-own"]
+
+
+@pytest.mark.parametrize("kind", list(NEW))
+@RED
+def test_m6d_combo_blog_rights(site, kind, monkeypatch):
+    """Решение 11: `website.edit` + право формы объекта; имена — правом списка."""
+    shared, edit, listing = NEW[kind]
+    obj = make(kind)
+    r = os_.ref(kind, obj)
+    for granted in ((WEBSITE,), (edit,)):
+        user = rights(monkeypatch, *granted)
+        with pytest.raises(SchemaError):
+            os_.require(user, r)
+        with pytest.raises(SchemaError):
+            os_.write(r, None, user=user, base=os_.fingerprint(stored(obj)))
+        assert not os_.may_view(user, kind)
+    user = rights(monkeypatch, WEBSITE, edit, listing)
+    os_.require(user, r)
+    assert os_.may_view(user, kind)
+    assert body(os_.write(r, None, user=user, base=os_.fingerprint(stored(obj)))) == {}
+
+
+@RED
+def test_m6d_counts_new_kinds_without_page_override(site):
+    """«Gilt für …» у видов без `page_override`: старые свои — только хосты конфига."""
+    combo = legacy(make("combo"))
+    page = legacy(make("text"))
+    make("combo")
+    set_config(
+        site,
+        page_blocks={
+            f"combo:{combo.pk.hex}": [text_block("pb-o", "Alt")],
+            f"seite:{page.slug}": [text_block("pb-s", "Alt")],
+        },
+    )
+    assert os_.counts(site.site_config, "combo", None)["own"] == 1
+    assert os_.counts(site.site_config, "combo", None)["total"] == 2
+    assert os_.counts(site.site_config, "text", None)["own"] == 1
+
+
+# ───────── своя текстовая страница: адрес — слаг ─────────
+
+
+@RED
+def test_m6d_text_page_addressed_by_slug(site):
+    """`text@seite:<slug>` ↔ `ContentPage`: тот же код, что у строки экрана сегодня;
+    несуществующий слаг, «Über uns» и «Versand» (хосты типа) — не страница объекта."""
+    page = make("text")
+    r = os_.ref("text", page)
+    assert os_.legacy_host(r, page) == f"seite:{page.slug}"
+    code = os_.code_of(r, page)
+    assert code == f"text@seite:{page.slug}"
+    assert os_.ref_for_code(code, site) == r
+    for bad in ("text@seite:gibt-es-nicht", "text@versand", "text@info", "text", "text@seite:"):
+        assert os_.ref_for_code(bad, site) is None, bad
+
+
+@RED
+def test_m6d_text_page_legacy_blocks_then_inherit(site):
+    """Решение 5: страница с блоками (старый хост `seite:<slug>`) показывает их; пустая —
+    наследует «Textseite»."""
+    full, empty = legacy(make("text")), legacy(make("text"))
+    set_config(
+        site,
+        page_blocks={
+            "textseite": [text_block("pb-t", "Für alle Textseiten")],
+            f"seite:{full.slug}": [text_block("pb-own", "Eigener Text")],
+        },
+    )
+    mine = os_.page(site.site_config, "text", full)
+    assert mine.state == os_.STATE_LEGACY and mine.shared_host == "textseite"
+    assert [r.get("id") for r in mine.rows if r.get("id")] == ["pb-own"]
+    assert os_.has_legacy_data(site.site_config, os_.ref("text", full), full)
+    shared = os_.page(site.site_config, "text", empty)
+    assert [r.get("id") for r in shared.rows if r.get("id")] == ["pb-t"]
+    cand = os_.candidate(site.site_config, os_.ref("text", full), full)
+    assert [r.get("id") for r in cand["rows"] if r.get("id")] == ["pb-own"]
+
+
+# ───────── решение 14: порядок разделов Kombi и «Textseite» ─────────
+
+
+@RED
+def test_m6d_kombi_textseite_sections_orderable_shared_and_copy(site):
+    for kind, host in (("combo", "combo_detail"), ("text", "textseite")):
+        spec = os_.KINDS[kind]
+        assert spec.orderable and not spec.fixed_order, kind
+        assert not detail_parts.fixed_order(host), host
+        assert detail_parts.module_of(host) in os_.ORDERABLE_MODULES, host
+    # «Über uns», «Versand», запись блога — порядок по-прежнему закреплён
+    for host in ("info", "versand", "blog_post"):
+        assert detail_parts.fixed_order(host), host
+    # общая: порядок Kombi хранится (`combo_detail.order`, presence-minimal) и читается
+    flow = list(detail_sections.flow_keys("combo"))
+    moved = [flow[-1], *flow[:-1]]
+    assert "combo_detail" not in siteconfig.normalize({})
+    norm = siteconfig.normalize({"combo_detail": {"order": moved}})
+    assert norm["combo_detail"]["order"] == moved
+    assert detail_parts.full_order(norm, "combo") == moved
+    # «Seitenaufbau» общей: строки разделов в новом порядке → порядок в конфиге
+    config: dict = {}
+    rows = detail_parts.lift(config, "combo_detail", [{"key": k} for k in moved])
+    assert config["combo_detail"]["order"] == moved
+    assert all(not r.get("id") for r in rows)
+    config = {"combo_detail": {"order": moved}}
+    detail_parts.lift(config, "combo_detail", [{"key": k} for k in flow])
+    assert "order" not in (config.get("combo_detail") or {})
+    # копия: наследует общий порядок, свой порядок держит (не сбрасывается к реестру)
+    set_config(site, combo_detail={"order": moved})
+    obj = make("combo")
+    assert list(os_.page(site.site_config, "combo", obj).order) == moved
+    r = os_.ref("combo", obj)
+    value = os_.candidate(site.site_config, r, obj)
+    assert value["sections"]["order"] == moved
+    value["sections"]["order"] = list(reversed(moved))
+    os_.write_system(r, value, caller="seed", base=os_.fingerprint(stored(obj)))
+    obj.refresh_from_db()
+    assert list(os_.page(site.site_config, "combo", obj).order) == list(reversed(moved))
+
+
+# ───────── учитель ─────────
+
+
+@RED
+def test_m6d_teacher_inherits_shared_blocks(site):
+    set_config(site, page_blocks={"teacher_detail": [text_block("pb-l", "Kurse")]})
+    teacher = make("teacher")
+    page = os_.page(site.site_config, "teacher", teacher)
+    assert page.shared_host == "teacher_detail" and page.state == os_.STATE_INHERIT
+    assert [r.get("id") for r in page.rows if r.get("id")] == ["pb-l"]
+    assert os_.section_module("teacher") == ""
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="M6d2: `lehrer_detail` и `templates/storefront/lehrer_detail.html` впервые "
+    "выводят блоки общего хоста `teacher_detail` через `object_structure.page()`",
+)
+def test_m6d_teacher_detail_renders_shared_blocks():
+    tpl = (ROOT / "templates/storefront/lehrer_detail.html").read_text()
+    assert "teacher_detail" in tpl
+
+
+# ───────── решение 5: закреплённые разделы «Über uns» и «Versand», правовые ─────────
+
+
+@RED
+def test_m6e_info_contact_locked():
+    """«Über uns»: раздел «Kontakt» закреплён 🔒 (порядок постоянный, у копии — всегда,
+    решение 25); видимость — прежний ключ `about_contact`. «Über uns» — хост типа, не вид."""
+    assert detail_parts.locked_keys("info") == ("contact",)
+    assert detail_parts.fixed_order("info")
+    assert not any(k.shared == "info" for k in os_.KINDS.values())
+    assert "contact" in detail_sections.section_keys("info")
+
+
+@RED
+def test_m6e_versand_cost_block_locked():
+    """«Versand»: «Versandkosten» закреплены 🔒 и не скрываются (§ 6 PAngV) — ни схемой,
+    ни устаревшим значением конфига."""
+    assert detail_parts.locked_keys("versand") == ("costs",)
+    assert detail_parts.fixed_order("versand")
+    assert not detail_parts.hideable("versand", "costs")
+    hidden = siteconfig.detail_section_hidden({"versand_detail": {"hidden": ["costs"]}}, "versand")
+    assert "costs" not in hidden
+    assert not any(k.shared == "versand" for k in os_.KINDS.values())
+
+
+def test_m6e_legal_pages_no_blocks():
+    """Правовые страницы (`LegalDoc`) — не вид своей структуры и без блоков (решение 5)."""
+    from apps.core import studio_pages
+
+    assert not any(k.model.endswith(".LegalDoc") for k in os_.KINDS.values())
+    assert not studio_pages.page_type("legal").block_host
+    rows = [text_block("pb-l", "Werbung")]
+    for host in ("legal", "impressum", "datenschutz", "widerruf", "agb"):
+        assert not siteconfig.is_page_block_host(host), host
+        norm = siteconfig.normalize({"page_blocks": {host: rows}})
+        assert host not in norm.get("page_blocks", {}), host
