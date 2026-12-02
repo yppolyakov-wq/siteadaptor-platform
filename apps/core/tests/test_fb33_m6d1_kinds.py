@@ -325,7 +325,9 @@ def test_m6e_legal_pages_no_blocks():
 # ───────── правки ревью M6d1 (план стопки 19 §4.3, R1–R4) ─────────
 
 #: R2: виды, чью свою структуру витрина ещё не читает (M6d2, M6e1, M6e2)
-NOT_YET = frozenset({"combo", "blog_post", "teacher", "text"})
+NOT_YET = frozenset({"text"})
+#: §4.3a: виды, чью структуру витрина уже читает, сняты из набора срезом-читателем (M6d2)
+READY = frozenset({"combo", "blog_post", "teacher"})
 #: R2 (обратная проверка): вьюха витрины вида — начнёт класть `own_page`, вид снимается
 STOREFRONT_VIEW = {
     "combo": ("apps.orders.public_views", "combo_detail_public"),
@@ -415,7 +417,8 @@ def test_m6d1_new_kinds_not_editable_until_readers(site, rf, monkeypatch):
     from apps.core.tests.test_fb33_m6a2_support import full_rights, product
 
     assert aufbau_draft.NOT_YET_EDITABLE == NOT_YET
-    assert NOT_YET <= set(os_.KINDS) and set(STOREFRONT_VIEW) == NOT_YET
+    assert NOT_YET <= set(os_.KINDS) and set(STOREFRONT_VIEW) == NOT_YET | READY
+    assert not (NOT_YET & READY)
     user = full_rights(monkeypatch)  # права объекта проверяются и на прежнем пути
     site.disabled_modules = []  # типы видов у сайта есть
     site.save(update_fields=["disabled_modules"])
@@ -439,11 +442,27 @@ def test_m6d1_new_kinds_not_editable_until_readers(site, rf, monkeypatch):
         assert _saved_ids(site, code.split("@", 1)[1]), code
         obj.refresh_from_db()
         assert os_.state_of(obj) != os_.STATE_OWN, code
+    # §4.3a: снятые виды — путь своей структуры; первая правка и «Speichern» дают копию (A2)
+    for kind in sorted(READY):
+        obj = make(kind)
+        code = os_.code_of(os_.ref(kind, obj), obj)
+        assert code and aufbau_draft.is_own_code(code), code
+        if site_schema._page_type(code) is None:
+            assert kind == "teacher", code  # R6: типа «Lehrerseite» ещё нет (M6e2)
+            continue
+        req = _session_request(rf)
+        req.user = user
+        aufbau_draft.op(req, site, code, "add", block_type="text")
+        assert aufbau_draft.commit(req, site, code), code
+        obj.refresh_from_db()
+        assert os_.state_of(obj) == os_.STATE_OWN, code
     # прежние виды — путь своей структуры
     item = product()
     assert aufbau_draft.is_own_code(os_.code_of(os_.ref("product", item), item))
     # обратная проверка: вьюха витрины вида читает свою структуру — снять вид из набора
-    early = sorted(k for k in STOREFRONT_VIEW if _reads_structure(k))
+    early = sorted(k for k in NOT_YET if _reads_structure(k))
+    late = sorted(k for k in READY if not _reads_structure(k))
+    assert not late, f"сняты из набора, а витрина структуру не читает: {late}"
     assert not early, f"витрина читает структуру — снимите из NOT_YET_EDITABLE: {early}"
     # без набора своя страница — путь своей структуры; хосты типа и системные слаги — нет
     monkeypatch.setattr(aufbau_draft, "NOT_YET_EDITABLE", frozenset())
@@ -505,7 +524,9 @@ def test_m6d1_get_gate_for_not_yet_editable_kinds(site, monkeypatch):
     site.save(update_fields=["disabled_modules"])
     obj = make("combo")
     code = os_.code_of(os_.ref("combo", obj), obj)
-    assert code.startswith("combo@combo:") and not aufbau_draft.is_own_code(code)
+    assert code.startswith(
+        "combo@combo:"
+    )  # §4.3a: после M6d2 Kombi — путь своей структуры, гейт тот же
     user = SimpleNamespace(is_authenticated=True)
     rights(monkeypatch, WEBSITE)
     assert _view(site, user, {"seite": code}) == 403
