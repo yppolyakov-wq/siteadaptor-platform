@@ -238,7 +238,7 @@ def event_edit(request, pk):
 
 
 def _page_row(request, kind, obj) -> dict:
-    """FB-33 M6c4 (§9.3): строка «Seite im Shop» формы события или тура (вкладка снята)."""
+    """FB-33 M6c4 (§9.3), M6f1: строка «Seite im Shop» формы события, тура, блога, учителя."""
     from apps.core import object_structure
 
     return object_structure.page_row(request, kind, obj)
@@ -890,6 +890,8 @@ def blog_edit(request, pk):
         {
             "nav": "events",
             "post": post,
+            # FB-33 M6f1: строка «Seite im Shop»
+            "page_row": _page_row(request, "blog_post", post),
             "i18n_inputs": i18n_inputs_for(
                 post, getattr(request, "tenant", None), fields=_BLOG_I18N
             ),
@@ -1034,7 +1036,13 @@ def teacher_edit(request, pk):
     return render(
         request,
         "events/teacher_form.html",
-        {"form": form, "teacher": teacher, "nav": "events"},
+        {
+            "form": form,
+            "teacher": teacher,
+            "nav": "events",
+            # FB-33 M6f1: строка «Seite im Shop»
+            "page_row": _page_row(request, "teacher", teacher),
+        },
     )
 
 

@@ -26,8 +26,6 @@ pytestmark = pytest.mark.django_db
 
 ROOT = Path(__file__).resolve().parents[3]
 
-XF = pytest.mark.xfail(strict=True, reason="M6f1: строки в формах ещё нет")
-
 #: значение «в окне» (записано мимо формы, пока она открыта)
 WINDOW = {"v": 1, "rows": [], "src": "window"}
 
@@ -129,7 +127,6 @@ KINDS = [
 
 
 @pytest.mark.parametrize(("kind", "make", "like"), KINDS)
-@XF
 def test_m6f1_form_has_page_row_with_link(kind, make, like, user, site):
     """Сохранённый объект: fieldset/legend «Seite im Shop», состояние «наследует» и ссылка
     на его страницу в «Seitenaufbau» (≥ 44 px, `data-ps-leave`, описана состоянием)."""
@@ -146,7 +143,6 @@ def test_m6f1_form_has_page_row_with_link(kind, make, like, user, site):
     assert "Eigene Struktur" not in row
 
 
-@XF
 def test_m6f1_own_structure_state(user, site):
     """Своя структура: «Eigene Struktur», число блоков и «bearbeiten» (на примере Kombi)."""
     from apps.catalog.models import Combo
@@ -223,7 +219,6 @@ def test_m6f1_form_save_never_writes_structure(kind, make, like, user, site):
     assert model._base_manager.filter(pk=obj.pk).values_list("structure", flat=True).get() == WINDOW
 
 
-@XF
 def test_m6f1_templates_use_shared_partial():
     """Четыре формы берут строку из общего партиала (одна точка, не копии разметки)."""
     for rel in (

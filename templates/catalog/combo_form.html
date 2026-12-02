@@ -118,6 +118,8 @@
       </label>
       <p class="text-xs ui-muted -mt-2">{% trans "Guests pick any dishes of the category at à la carte prices — choice groups below are ignored." %}</p>
     </div>
+    {% if page_row %}{% comment %}FB-33 M6f1: строка «Seite im Shop» (как у товара, M6c4); структуру форма не пишет.{% endcomment %}
+    {% include "tenant/_object_page_row.html" with row=page_row %}{% endif %}
     <button class="ui-btn ui-btn-primary">{% trans "Save" %}</button>
   </form>
 

@@ -213,10 +213,23 @@ def _own_tab_source(request, saved, page, host: str, config) -> tuple:
     return detail_parts.request_page_config(request, saved, own_page), own_page.shared_host
 
 
+def _page_row(request, page) -> dict:
+    """FB-33 M6f1: данные строки «Seite im Shop» формы страницы (`object_structure.page_row`)."""
+    from apps.core import object_structure
+
+    if page._state.adding or not object_structure.text_host(
+        page.slug, getattr(request, "tenant", None)
+    ):
+        return {}
+    return object_structure.page_row(request, "text", page)
+
+
 def _form(request, page, *, created: bool):
     """Форма страницы. Системная (Über uns/Versand) — с закреплённым адресом."""
     # UUID-pk есть и у несохранённой страницы — признак записи в БД только _state.
     saved_slug = "" if page._state.adding else page.slug
+    # до разбора POST: при ошибке форма показывает набранный слаг, а строка — сохранённую страницу
+    page_row = _page_row(request, page)
     # Форма вкладки «Suchmaschinen» шлёт только свои поля — текст страницы она не трогает.
     if request.method == "POST" and request.POST.get("seo_present") != "1":
         try:
@@ -293,6 +306,9 @@ def _form(request, page, *, created: bool):
             "tab": tab,
             "has_tabs": bool(schema_slug),
             "page": page,
+            # FB-33 M6f1: строка «Seite im Shop» — у сохранённой своей страницы (у новой и у
+            # системной «Über uns»/«Versand» страницы вида `text` нет — хост типа, не объект)
+            "page_row": page_row if tab == "text" else {},
             "created": created,
             "page_url": content_pages.page_url(
                 SimpleNamespace(slug=saved_slug), getattr(request, "tenant", None)

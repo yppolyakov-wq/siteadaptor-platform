@@ -71,6 +71,8 @@
         {% if 'payment-settings'|can_open:request %}<a href="{% url 'payment-settings' %}?tab=lieferung" class="text-indigo-700 underline">{% trans "Versandarten ändern" %} →</a>{% endif %}</p>
     </fieldset>
     {% endif %}
+    {% if page_row %}{% comment %}FB-33 M6f1: строка «Seite im Shop» (как у товара, M6c4); структуру форма не пишет.{% endcomment %}
+    {% include "tenant/_object_page_row.html" with row=page_row %}{% endif %}
     {% if 'content-page-new'|can_open:request %}
     <button class="ui-btn ui-btn-primary">{% trans "Speichern" %}</button>
     {% endif %}
