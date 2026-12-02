@@ -73,6 +73,8 @@ def _object_path(r: os_.Ref, obj) -> str:
         return page_axes_objects.page_url("promo_groups", r.key)
     if r.kind == "tour":
         return reverse("storefront-tour", args=[obj.slug], urlconf="config.urls_tenant")
+    if r.kind == "text":  # M6g1: своя страница — по слагу (`/<slug>/`)
+        return reverse("storefront-content-page", args=[obj.slug], urlconf="config.urls_tenant")
     return reverse(_ROUTES[r.kind], args=[obj.pk], urlconf="config.urls_tenant")
 
 
@@ -87,7 +89,12 @@ def render_check(tenant):
     откатывается после рендера (подмены поля мимо писателя нет; строки сайта и объекта
     заблокированы только на время одного рендера; так и при `--dry-run`). Сбой рендера не
     глотается: ядро отличает занятость (busy) и сбой (`render_error`) от расхождения и не
-    ставит им памятку (ревью №2)."""
+    ставит им памятку (ревью №2).
+
+    M6g1 G6: у рождённой (`born=True`) HTML «до» без её старых блоков — сверяется только «после»:
+    ответ 200 и блоки копии (`data-sf-section="<id>"`) на странице, иначе исключение (ядро —
+    `render_error`). Запись «после» — по отпечатку текущего значения поля (`base`). Страница
+    анониму не отдаётся (не опубликована, 404) — None: «не сверено», копия пишется (G11)."""
     from django.http import Http404
 
     from apps.core import page_axes_migration
@@ -104,15 +111,32 @@ def render_check(tenant):
         # пробелы между тегами (пустые ветки шаблона) посетитель не видит
         return _SPACE.sub(" ", _PB_HOST_ATTR.sub("", html))
 
-    def check(r: os_.Ref, obj, value: dict) -> bool | None:
+    def check(r: os_.Ref, obj, value: dict, *, born: bool = False) -> bool | None:
         path = _object_path(r, obj)
         config = sm._fresh_config(tenant)
-        before = at(config, path)
+        before = None if born else at(config, path)
         body = {k: v for k, v in value.items() if k not in os_.SYSTEM_KEYS}
+        current = (
+            type(obj)._base_manager.filter(pk=obj.pk).values_list("structure", flat=True).first()
+            if obj is not None
+            else None
+        )
+        base = os_.fingerprint(current if current is not None else {})
         with transaction.atomic():
-            os_.write_system(r, body, caller="migrate", src="migrate", base=sm.EMPTY_LH)
+            os_.write_system(r, body, caller="migrate", src="migrate", base=base)
             after = at(config, path)
             transaction.set_rollback(True)
+        if born:
+            if after is None:
+                return None  # G11: страница снята с витрины — «не сверено», не сбой
+            ids = [
+                x["id"]
+                for x in body.get("rows") or []
+                if isinstance(x, dict) and x.get("id") and x.get("enabled", True)
+            ]
+            if any(f'data-sf-section="{bid}"' not in after for bid in ids):
+                raise RuntimeError("born page: copy not rendered")
+            return True
         if before is None and after is None:
             return None  # страницы нет (снят с витрины): сверять нечего — «не сверено»
         return before == after

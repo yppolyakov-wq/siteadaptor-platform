@@ -260,11 +260,6 @@ def test_m6e_saved_page_cache_header_untouched(site, monkeypatch):
     assert not response.has_header("Cache-Control")
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason='M6g1: перенос забирает {"v":1} с непустым seite:<slug> (план §4.5 E1)',
-)
 def test_m6e_born_text_page_legacy_blocks_shown_after_transfer(site):
     """E1: страница, рождённая `{"v":1}` (после выката стопки 18), со своими блоками на
     `seite:<slug>` (вкладка формы до M6f1, импорт) — после переноса витрина их показывает."""
@@ -279,7 +274,7 @@ def test_m6e_born_text_page_legacy_blocks_shown_after_transfer(site):
             f"seite:{page.slug}": [text_block("pb-own", "Eigener Block der Seite")],
         },
     )
-    structure_migration.migrate_schema(site, render_check=lambda r, obj, v: True)
+    structure_migration.migrate_schema(site, render_check=lambda r, obj, v, **kw: True)
     page.refresh_from_db()
     site.refresh_from_db()
     set_config(site, **site.site_config)
