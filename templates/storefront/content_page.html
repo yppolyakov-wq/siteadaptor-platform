@@ -1,12 +1,13 @@
 {% extends "storefront/_base.html" %}
 {% load i18n siteui %}
-{% block title %}{% page_seo pb_host as pseo %}{% if pseo.title %}{{ pseo.title }}{% else %}{{ page_title }} — {{ request.tenant.name|default:"Shop" }}{% endif %}{% endblock %}
-{% block meta_description %}{% page_seo pb_host as pseo %}{% if pseo.description %}{{ pseo.description }}{% else %}{{ page_body|striptags|truncatechars:155 }}{% endif %}{% endblock %}
-{% block robots %}{% page_seo pb_host as pseo %}{% if pseo.noindex and not request.tenant.is_demo %}<meta name="robots" content="noindex,follow">{% endif %}{% endblock %}
+{% block title %}{% page_seo seo_host as pseo %}{% if pseo.title %}{{ pseo.title }}{% else %}{{ page_title }} — {{ request.tenant.name|default:"Shop" }}{% endif %}{% endblock %}
+{% block meta_description %}{% page_seo seo_host as pseo %}{% if pseo.description %}{{ pseo.description }}{% else %}{{ page_body|striptags|truncatechars:155 }}{% endif %}{% endblock %}
+{% block robots %}{% page_seo seo_host as pseo %}{% if pseo.noindex and not request.tenant.is_demo %}<meta name="robots" content="noindex,follow">{% endif %}{% endblock %}
 
 {% block content %}
 {% comment %}M21.6: своя страница сайта. Ширина — настройка «Textbreite» (text_width).{% endcomment %}
-{% if page_flow %}{% for it in page_flow %}{% if it.part %}<div class="{% text_width_class %}">{% page_blocks pb_host it.part %}</div>
+{% comment %}FB-33 стопка 19 M6e1: блоки — общего типа «Textseite» (наследует или своя копия, `own_page`), у старой страницы со своими блоками — её хост `seite:<slug>`.{% endcomment %}
+{% if page_flow %}{% for it in page_flow %}{% if it.part %}<div class="{% text_width_class %}">{% if pb_shared %}{% page_blocks "textseite" it.part %}{% else %}{% page_blocks pb_host it.part %}{% endif %}</div>
 {% endif %}{% endfor %}{% endif %}<article class="sf-card bg-white rounded-2xl shadow-sm p-6 md:p-8 {% text_width_class %}" data-content-page="{{ page.slug }}">
   {% if is_draft %}
     <p class="mb-4 rounded-lg bg-amber-50 text-amber-900 text-sm px-3 py-2" role="status">{% trans "Entwurf — nur für Ihr Team sichtbar." %}</p>
@@ -14,6 +15,6 @@
   <h1 class="text-2xl md:text-3xl font-bold mb-5">{{ page_title }}</h1>
   {% include "storefront/_page_body.html" with body=page_body %}
 </article>
-{% comment %}M21.11 P3: свои блоки этой страницы (хост seite:<slug>).{% endcomment %}
-<div class="{% text_width_class %}">{% if page_flow %}{% page_blocks pb_host tail_part %}{% else %}{% page_blocks pb_host %}{% endif %}</div>
+{% comment %}M21.11 P3: блоки после текста.{% endcomment %}
+<div class="{% text_width_class %}">{% if pb_shared %}{% page_blocks "textseite" tail_part %}{% elif page_flow %}{% page_blocks pb_host tail_part %}{% else %}{% page_blocks pb_host %}{% endif %}</div>
 {% endblock %}

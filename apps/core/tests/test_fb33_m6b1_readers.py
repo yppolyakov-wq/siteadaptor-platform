@@ -62,6 +62,7 @@ A = {
     "apps/promotions/views.py": "M6c2, А-34",
     "apps/core/page_axes_residue.py": "M6b2, А-35",
     "apps/core/list_blocks.py": "M6b1b, А-36 (и обходчик Б — M6b2)",
+    "apps/core/content_page_views.py": "стопка 19 M6e1 (`seite:<slug>` → «Textseite»)",
     # шаблоны (проверка «через `page()`» к шаблонам не применяется — контекст даёт вьюха)
     "templates/storefront/_page_blocks.html": "M6b1a, А-14",
     "templates/storefront/_detail_sections.html": "M6b1a, А-11 (поток из `own_page`)",
@@ -77,6 +78,7 @@ A = {
     "templates/storefront/blog_detail.html": "M6d2 (`own_page` в контексте тегов)",
     "templates/storefront/lehrer_detail.html": "M6d2 (хост `teacher_detail`)",
     "templates/storefront/sections/_block_list.html": "M6b1b, А-36",
+    "templates/storefront/content_page.html": "стопка 19 M6e1 (`textseite` / `seite:<slug>`)",
     "templates/tenant/site_home.html": "M6c1 (Студия)",
 }
 #: Б — сквозные обходчики формата блоков (§6.2 Б)
@@ -94,7 +96,6 @@ C = {
     "apps/tenants/sitetemplates.py": "общие хосты типов при создании сайта",
     "apps/core/page_axes_migration.py": "FB-31.7 по индексу `build_index` (фильтр `{}` — А-24)",
     "apps/core/content_pages.py": "`seite:<slug>` — стопка 19 (M6e1)",
-    "apps/core/content_page_views.py": "`seite:<slug>` — стопка 19 (M6e1); `raw_config` страницы",
     "apps/core/confirmation_page.py": "фикс-хост подтверждения",
     "apps/core/not_found_page.py": "фикс-хост 404; копию не видит (замок 45)",
     "apps/core/page_title.py": "заголовки фикс-хостов типов",
@@ -113,7 +114,6 @@ C = {
     "templates/tenant/_board_columns_panel.html": "комментарий (порядок как в `page_blocks`)",
     "templates/tenant/_cb_row.html": "строка Студии: хост приходит готовым (Студия — M6c1)",
     "templates/tenant/content_page_form.html": "`seite:<slug>` — стопка 19 (M6f1)",
-    "templates/storefront/content_page.html": "`seite:<slug>` — стопка 19 (M6e1)",
     "templates/storefront/listing.html": 'комментарий наследнику (`page_blocks "<хост>"`)',
     "templates/storefront/_confirmation_after.html": _FIXED,
 }
@@ -129,7 +129,7 @@ for _name in (
 RAW_CONFIG_FILES = {
     "apps/booking/public_views.py": "A",
     "apps/collections/public_views.py": "C",
-    "apps/core/content_page_views.py": "C",
+    "apps/core/content_page_views.py": "A",
     "apps/core/page_settings.py": "A",
     "apps/events/public_views.py": "A",
     "apps/orders/public_views.py": "A",

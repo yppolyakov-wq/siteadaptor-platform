@@ -175,6 +175,17 @@ def locked_keys(host: str) -> tuple[str, ...]:
     return tuple(s.key for s in detail_sections.sections_for(module) if s.locked)
 
 
+def locked_in_place(order: list[str], host: str) -> list[str]:
+    """FB-33 стопка 19 M6e1 (В6, `DetailSection.locked`): закреплённые 🔒 разделы страницы
+    стоят на месте реестра; прочие — в сохранённом порядке на оставшихся местах."""
+    locked = set(locked_keys(host))
+    registry = list(flow_section_keys(host))
+    if not locked or sorted(order) != sorted(registry):
+        return list(order)
+    free = iter(k for k in order if k not in locked)
+    return [k if k in locked else next(free) for k in registry]
+
+
 def hideable(host: str, key: str, business_type: str | None = None) -> bool:
     """Можно ли скрыть раздел (у текста своей страницы — нельзя; у еды «Zutaten/Allergene» —
     нельзя: LMIV, FB-33 M2f). `business_type` — по умолчанию тип текущего сайта."""
@@ -853,6 +864,18 @@ def object_page(request, config, kind: str, obj):
     if draft is not None and not _may_view(request, kind):
         draft = None
     return object_structure.page(config, kind, obj, draft=draft)
+
+
+def draft_applies(request, kind: str, obj) -> bool:
+    """FB-33 стопка 19 M6e1 (E7): к странице этого объекта применится черновик превью (те же
+    условия, что у `object_page` и `object_structure.page`) — ответ не кэшировать."""
+    draft = own_draft(request)
+    if draft is None or not _may_view(request, kind):
+        return False
+    # `page` применяет только сброс или копию-словарь (E9: без них страница — сохранённая)
+    if not (draft.get("reset") or isinstance(draft.get("copy"), dict)):
+        return False
+    return draft["code"] == object_structure.code_of(object_structure.ref(kind, obj), obj)
 
 
 def _may_view(request, kind: str) -> bool:

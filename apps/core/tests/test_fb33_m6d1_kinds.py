@@ -325,9 +325,9 @@ def test_m6e_legal_pages_no_blocks():
 # ───────── правки ревью M6d1 (план стопки 19 §4.3, R1–R4) ─────────
 
 #: R2: виды, чью свою структуру витрина ещё не читает (M6d2, M6e1, M6e2)
-NOT_YET = frozenset({"text"})
-#: §4.3a: виды, чью структуру витрина уже читает, сняты из набора срезом-читателем (M6d2)
-READY = frozenset({"combo", "blog_post", "teacher"})
+NOT_YET: frozenset[str] = frozenset()
+#: §4.3a: виды, чью структуру витрина уже читает, сняты срезами-читателями (M6d2, M6e1; свод волны)
+READY = frozenset({"combo", "blog_post", "teacher", "text"})
 #: R2 (обратная проверка): вьюха витрины вида — начнёт класть `own_page`, вид снимается
 STOREFRONT_VIEW = {
     "combo": ("apps.orders.public_views", "combo_detail_public"),

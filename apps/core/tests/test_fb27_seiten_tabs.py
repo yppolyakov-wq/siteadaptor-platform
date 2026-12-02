@@ -27,6 +27,9 @@ def _setup(blocks=None):
         site_config={"page_blocks": {"seite:zahlung": blocks or []}},
     )
     page = ContentPage.objects.create(slug="zahlung", title="Zahlung", is_published=True)
+    # как в проде до переноса M6g1 (план §9 В7): старая страница `{}` со своими блоками
+    ContentPage.objects.filter(pk=page.pk).update(structure={})
+    page.refresh_from_db()
     return tenant, page, _user()
 
 
@@ -127,3 +130,52 @@ def test_blocks_tab_is_read_only_for_someone_who_may_not_change_the_layout(monke
     html = _edit(tenant, page, user, "?tab=bloecke")
     assert 'data-page-block="a"' in html and "data-page-blocks-readonly" in html
     assert 'name="zurueck"' not in html and "data-page-blocks-add" not in html
+
+
+def _shared_setup():
+    """M6e1 (план §9 В7): страница, рождённая новым кодом (`{"v": 1}`, наследует), — блоки
+    общего хоста «Textseite»; мёртвый `seite:<slug>` не читается."""
+    tenant = TenantFactory(
+        schema_name="public",
+        slug="tabs3",
+        name="Tabs3",
+        site_config={
+            "page_blocks": {
+                "textseite": [_text("t1", "Für alle Textseiten"), _text("t2", "Zweiter gemeinsam")],
+                "seite:zahlung": [_text("dead", "Toter Host")],
+            }
+        },
+    )
+    page = ContentPage.objects.create(slug="zahlung", title="Zahlung", is_published=True)
+    assert page.structure == {"v": 1}
+    return tenant, page, _user()
+
+
+def test_blocks_tab_of_an_inheriting_page_shows_the_shared_textseite_blocks():
+    """В7: вкладка показывает то же, что витрина: у наследующей — общий хост «Textseite»;
+    операция вкладки уходит в черновик своей структуры и после возврата видна во вкладке."""
+    tenant, page, user = _shared_setup()
+    html = _edit(tenant, page, user, "?tab=bloecke")
+    assert 'data-page-block="t1"' in html and "Für alle Textseiten" in html
+    assert html.index('data-page-block="t1"') < html.index('data-page-block="t2"')
+    assert 'data-page-block="dead"' not in html and "Toter Host" not in html
+    assert "data-page-blocks-draft" not in html
+    req = _req(
+        "/dashboard/site/aufbau/",
+        method="post",
+        data={"seite": "text@seite:zahlung", "op": "down", "ref": "t1", "zurueck": "seiten"},
+        user=user,
+        tenant=tenant,
+    )
+    resp = site_schema_view(req)
+    assert resp.status_code == 302
+    assert resp.url == f"/dashboard/site/seiten/{page.pk}/?tab=bloecke"
+    # на сайте ничего: правка в черновике своей структуры, общий хост не тронут
+    saved = siteconfig.normalize(Tenant.objects.get(pk=tenant.pk).site_config)
+    assert [b["id"] for b in saved["page_blocks"]["textseite"]] == ["t1", "t2"]
+    assert ContentPage.objects.get(pk=page.pk).structure == {"v": 1}
+    html = views.page_edit(
+        _with_session(_req("/x/?tab=bloecke", user=user, tenant=tenant), req), page.pk
+    ).content.decode()
+    assert "data-page-blocks-draft" in html and "Toter Host" not in html
+    assert html.index('data-page-block="t2"') < html.index('data-page-block="t1"')

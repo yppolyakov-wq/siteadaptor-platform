@@ -58,6 +58,8 @@ def _page(cfg):
     ContentPage.objects.get_or_create(
         slug="anfahrt", defaults={"title": "Anfahrt", "body": "<p>Hier</p>"}
     )
+    # FB-33 стопка 19 M6e1: снимок старой страницы со своими блоками — «не тронуто» (`{}`)
+    ContentPage.objects.filter(slug="anfahrt").update(structure={})
     cfg = {**cfg, "page_blocks": {"seite:anfahrt": (cfg.get("page_blocks") or {}).get("info", [])}}
     req = _req("/anfahrt/", cfg)
     return _main(content_page_views.storefront_page(req, "anfahrt").content.decode())

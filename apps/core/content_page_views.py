@@ -10,6 +10,7 @@ from django.contrib.auth.decorators import login_required
 from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils.cache import patch_cache_control
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
@@ -31,10 +32,58 @@ def _can_preview(request) -> bool:
     return view_perms.allowed(user, "content-pages", "GET")
 
 
-def _page_flow(request, host: str) -> dict:
-    from apps.core import detail_parts, page_settings
+def _text_flow(config, host: str) -> dict:
+    """Поток своей страницы (`page_flow`, `tail_part`): строки хоста и разделы в порядке
+    `page_detail.order` (решение 14; у своей копии — её `sections.order`, его кладёт
+    `detail_parts.page_config`). Своих блоков нет — прежняя разметка."""
+    from apps.core import detail_parts
+    from apps.tenants import siteconfig
 
-    return detail_parts.flow_ctx(page_settings.raw_config(request), host)
+    if not ((config or {}).get("page_blocks") or {}).get(host):
+        return {"page_flow": [], "tail_part": "after"}
+    norm = siteconfig.normalize(config)
+    rows = siteconfig.page_rows(norm, host)
+    module = detail_parts.module_of(host)
+    order = detail_parts.locked_in_place(detail_parts.full_order(norm, module), host)
+    hidden = siteconfig.detail_section_hidden(norm, module)
+    shown = [k for k in order if k not in hidden]
+    return {
+        "page_flow": detail_parts.flow(rows, host, shown, all_order=order),
+        "tail_part": detail_parts.tail_part(rows, host, order),
+    }
+
+
+def _reads_old_host(raw, host: str, own_page) -> bool:
+    """Страница рисует блоки старого хоста `seite:<slug>`: системный слаг (`own_page` None) или
+    «не тронута» (`{}`) со своими блоками там (перенос — M6g1). Иначе — путь своей структуры
+    (общий хост «Textseite» или копия). Одно правило для витрины и вкладки «Blöcke» (В7)."""
+    from apps.core import object_structure
+
+    if own_page is None:
+        return True
+    legacy_own = own_page.state == object_structure.STATE_LEGACY
+    return bool(legacy_own and ((raw or {}).get("page_blocks") or {}).get(host))
+
+
+def _text_blocks(request, raw, page, own_page) -> dict:
+    """FB-33 стопка 19 M6e1: блоки своей страницы по её эффективной странице `own_page`.
+
+    Наследует (и «не тронута» без своих блоков) — общий хост «Textseite»; своя копия — её
+    строки под тем же хостом (`detail_parts.page_config`); «не тронута» со своими блоками
+    (`page_blocks["seite:<slug>"]`) — эти блоки, как раньше (перенос — M6g1). Системный слаг
+    («Über uns», «Versand» при заказах, `own_page` None) — не объект: старый хост `seite:<slug>`."""
+    from apps.core import detail_parts
+
+    host = f"{detail_parts.PAGE_PREFIX}{page.slug}"
+    if _reads_old_host(raw, host, own_page):
+        return {"pb_host": host, "pb_shared": False, **_text_flow(raw, host)}
+    config = detail_parts.request_page_config(request, raw, own_page)
+    return {
+        "own_page": own_page,
+        "pb_host": own_page.shared_host,
+        "pb_shared": True,
+        **_text_flow(config, own_page.shared_host),
+    }
 
 
 def storefront_page(request, slug):
@@ -44,6 +93,14 @@ def storefront_page(request, slug):
     target = content_pages.system_url(page.slug, getattr(request, "tenant", None))
     if target and page.is_published:
         return redirect(target, permanent=True)
+    from apps.core import detail_parts, object_structure, page_settings
+
+    raw = page_settings.raw_config(request)
+    own_page = None
+    drafted = False
+    if object_structure.text_host(page.slug, getattr(request, "tenant", None)):
+        own_page = detail_parts.object_page(request, raw, "text", page)
+        drafted = detail_parts.draft_applies(request, "text", page)
     response = render(
         request,
         "storefront/content_page.html",
@@ -52,13 +109,17 @@ def storefront_page(request, slug):
             "page_title": page.title_localized(),
             "page_body": sanitize_page(page.body_localized()),
             "is_draft": not page.is_published,
-            "pb_host": f"seite:{page.slug}",
+            # SEO — по адресу страницы, не по общему хосту блоков
+            "seo_host": f"seite:{page.slug}",
             # FB-32 S6a: свои блоки над текстом; пусто — прежняя разметка
-            **_page_flow(request, f"seite:{page.slug}"),
+            **_text_blocks(request, raw, page, own_page),
         },
     )
     if not page.is_published:
         response["Cache-Control"] = "private, no-store"  # черновик не кэшируется
+    elif drafted:
+        # E7 (ревью M6e1): превью черновика копии опубликованной страницы — не в кэш
+        patch_cache_control(response, private=True, no_store=True)
     return response
 
 
@@ -98,9 +159,10 @@ def pages_list(request):
 PAGE_TABS = ("bloecke", "suche")
 
 
-def _blocks_tab(request, slug: str) -> dict:
+def _blocks_tab(request, slug: str, page=None) -> dict:
     """Вкладка «Blöcke»: блоки страницы из «Seitenaufbau» (с его черновиком). Правки идут
-    теми же операциями на тот же экран — второго писателя нет."""
+    теми же операциями на тот же экран — второго писателя нет. `page` — страница формы
+    (`_form`; у системной без записи в БД — None)."""
     from urllib.parse import urlencode
 
     from apps.core import aufbau_draft, site_schema
@@ -111,6 +173,12 @@ def _blocks_tab(request, slug: str) -> dict:
     saved = siteconfig.normalize(getattr(tenant, "site_config", None) or {})
     draft = aufbau_draft.get(request, code)
     config = aufbau_draft.overlay(saved, draft) if draft else saved
+    if not draft and aufbau_draft.is_own_code(code):
+        # M6e1 (план §9 В7): без черновика — та же страница, что на витрине
+        # (`storefront_page`): наследующая — общий хост «Textseite», «не тронутая» со своими
+        # блоками — старый `seite:<slug>`, своя копия — её строки. Черновик строк экрана
+        # отдаёт `blocks_for` по коду (тот же источник, что у «Seitenaufbau»)
+        config, host = _own_tab_source(request, saved, page, host, config)
     query = {"preview": "1", "aufbau": code} if draft else {"preview": "1", "stand": "saved"}
     from apps.core import view_perms
 
@@ -124,6 +192,25 @@ def _blocks_tab(request, slug: str) -> dict:
         "schema_url": f"{reverse('site-schema')}?{urlencode({'seite': code})}",
         "schema_preview_query": urlencode(query),
     }
+
+
+def _own_tab_source(request, saved, page, host: str, config) -> tuple:
+    """(конфиг, хост) строк вкладки «Blöcke» страницы своей структуры без черновика —
+    `detail_parts.object_page` (как витрина): наследующая — общий хост «Textseite», своя
+    копия — её строки под тем же хостом (`request_page_config`, те же id блоков, с которых
+    начнётся черновик); старый путь — (`config`, `host`) как есть. `page` — страница формы
+    (E11: без второго чтения по слагу); системная без записи в БД (None) — старый путь."""
+    from apps.core import detail_parts, object_structure
+
+    tenant = getattr(request, "tenant", None)
+    if page is None or page._state.adding or not object_structure.text_host(page.slug, tenant):
+        return config, host
+    own_page = detail_parts.object_page(request, saved, "text", page)
+    if _reads_old_host(saved, host, own_page):
+        return config, host
+    # E9: копию по коду (`aufbau_draft.own_saved`) экран читает только у хостов
+    # `is_structure_host`, а `seite:<slug>` не из них — строки копии берём здесь, как витрина
+    return detail_parts.request_page_config(request, saved, own_page), own_page.shared_host
 
 
 def _form(request, page, *, created: bool):
@@ -159,7 +246,7 @@ def _form(request, page, *, created: bool):
     schema_slug = saved_slug or (page.slug if page.slug in content_pages.SYSTEM_PAGES else "")
     tab = request.GET.get("tab", "")
     tab = tab if schema_slug and tab in PAGE_TABS else "text"
-    extra = _blocks_tab(request, schema_slug) if tab == "bloecke" else {}
+    extra = _blocks_tab(request, schema_slug, page) if tab == "bloecke" else {}
     if tab == "suche":
         tenant = getattr(request, "tenant", None)
         host = content_pages.schema_ref(schema_slug, tenant)[0]
