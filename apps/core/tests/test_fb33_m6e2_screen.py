@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+import re
 import uuid
 from types import SimpleNamespace
 
@@ -81,7 +82,6 @@ def _code(kind, obj):
 # ───────────── S15-von ─────────────
 
 
-@pytest.mark.xfail(strict=True, reason="M6e2: `von` — только видимой страницы (до кода)")
 def test_m6e_von_unknown_text_page_rejected(site):
     """`von` принимается только у существующей видимой страницы: несуществующий
     `seite:<slug>`, неопубликованная своя страница, выключенный или несуществующий объект — ""."""
@@ -100,6 +100,22 @@ def test_m6e_von_unknown_text_page_rejected(site):
     assert _page_path(site, ghost, "product") == ""
 
 
+def test_m6e2_blog_preview_and_von_by_slug(site):
+    """Адрес превью записи блога — по слагу (`_OBJECT_PREVIEW_ROUTES`): строка объекта, образец
+    общего типа, `von` со страницы записи; черновик записи — без `von`."""
+    from apps.core.site_schema_views import _page_path
+    from apps.events.models import BlogPost
+
+    post = BlogPost.objects.create(title="Neu", slug="neu", is_published=True)
+    BlogPost.objects.create(title="Entwurf", slug="entwurf", is_published=False)
+    row = site_schema.object_row({}, _code("blog_post", post))
+    assert row is not None and row.preview_url == "/blog/neu/"
+    pt = next(p for p in site_schema.studio_pages.PAGE_TYPES if p.code == "blog_post")
+    assert site_schema._preview_url(pt) == "/blog/neu/"
+    assert _page_path(site, "/blog/neu/", "blog_post") == "/blog/neu/"
+    assert _page_path(site, "/blog/entwurf/", "blog_post") == ""
+
+
 # ───────────── «только чтение» (решение 30) ─────────────
 
 
@@ -109,7 +125,7 @@ def _viewer(monkeypatch, kind):
     return SimpleNamespace(is_authenticated=True)
 
 
-@pytest.mark.xfail(strict=True, reason="M6e2: «только чтение» экрана (до кода)")
+@pytest.mark.xfail(strict=True, reason="M6e2: «только чтение» экрана (следующий коммит)")
 def test_m6e2_readonly_screen_has_no_edit_controls(site, monkeypatch):
     """Без права на объект: нет «⋯», «＋ Block», «Speichern», перетаскивания; плашка «Nur
     ansehen» текстом; окно блока — без правки (поля выключены, «Fertig» — ссылка). Сервер
@@ -121,11 +137,15 @@ def test_m6e2_readonly_screen_has_no_edit_controls(site, monkeypatch):
     html = _get(site, user, {"seite": code}).content.decode()
     assert "data-schema-readonly" in html
     assert READONLY_TITLE in html and READONLY_TEXT in html
-    for marker in ("data-schema-add", "data-schema-more", 'value="save"', "data-schema-drag"):
+    for marker in (r"<details[^>]*data-schema-add", r"<details[^>]*data-schema-more"):
+        assert not re.search(marker, html), marker
+    for marker in ('value="save"', 'data-schema-drag="', 'value="toggle"'):
         assert marker not in html, marker
-    html = _get(site, user, {"seite": code, "block": "pb-a"}).content.decode()
-    assert "<fieldset disabled" in html
-    assert 'value="window_done"' not in html, "«Fertig» без правки — ссылка, не POST"
+    html = _get(site, user, {"seite": code, "block": "description"}).content.decode()
+    window = html.index("<fieldset disabled")
+    assert html.index('value="window_done"') > window, "кнопки окна — внутри выключенного"
+    assert 'name="op" value="window_done" class="inline-flex' not in html, "«Fertig» — ссылка"
+    assert "data-schema-done>" in html
     # сервер: отказ на операцию и на «Speichern» остаётся
     request = RequestFactory().post("/dashboard/site/aufbau/", {})
     SessionMiddleware(lambda r: None).process_request(request)
@@ -141,12 +161,14 @@ def test_m6e2_readonly_screen_has_no_edit_controls(site, monkeypatch):
     combo = Combo.objects.create(name="Menü", price="19.00")
     user = _viewer(monkeypatch, "combo")
     html = _get(site, user, {"seite": _code("combo", combo)}).content.decode()
-    assert "data-schema-readonly" in html and "data-schema-add" not in html
+    assert "data-schema-readonly" in html
+    assert not re.search(r"<details[^>]*data-schema-add", html)
     # с правом на объект — правка на месте
     full_rights(monkeypatch)
     owner = SimpleNamespace(is_authenticated=True)
     html = _get(site, owner, {"seite": code}).content.decode()
-    assert "data-schema-readonly" not in html and "data-schema-add" in html
+    assert "data-schema-readonly" not in html
+    assert re.search(r"<details[^>]*data-schema-add", html)
 
 
 # ───────────── R6: учитель в типах страниц ─────────────

@@ -333,20 +333,7 @@ NAMED = {
 }
 
 
-@pytest.mark.parametrize(
-    "part",
-    [
-        "faq",
-        "faq_title",
-        "scope",
-        pytest.param(
-            "seo",
-            marks=pytest.mark.xfail(
-                strict=True, reason="M6e2: SEO `seite:` — часть «не структура»"
-            ),
-        ),
-    ],
-)
+@pytest.mark.parametrize("part", ["faq", "faq_title", "scope", "seo"])
 def test_m6_object_commit_writes_only_named_config_keys(site, monkeypatch, part):
     if part == "seo":
         return _seo_commit_case(site, monkeypatch)
@@ -837,7 +824,6 @@ CLASSIFIED = {
 PAGE_KINDS = ("product", "category", "promo_group")
 
 
-@pytest.mark.xfail(strict=True, reason="M6e2: строка SEO `seite:` в `OWN_SIDE_PARTS`")
 def test_m6_side_parts_table_is_complete():
     """Каждая часть черновика вне сохранённого состояния своей страницы (`SIDE_PARTS` и
     `OWN_ONLY_PARTS`, стопка 19 M6e2: SEO `seite:`) классифицирована в `OWN_SIDE_PARTS`."""

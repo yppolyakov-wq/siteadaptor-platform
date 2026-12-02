@@ -40,6 +40,8 @@ _SAMPLES = {
     "service": ("apps.booking.models", "Service", {"is_active": True}),
     "stay": ("apps.stays.models", "StayUnit", {"is_active": True}),
     "combo": ("apps.catalog.models", "Combo", {"is_active": True}),  # FB-32 S6g-3
+    # стопка 19 M6e2: запись блога — по слагу (`_OBJECT_PREVIEW_ROUTES`)
+    "blog_post": ("apps.events.models", "BlogPost", {"is_published": True}),
 }
 
 
@@ -643,6 +645,7 @@ def object_words(host: str, only: str = "", kinds: tuple = ()) -> dict:
 _OBJECT_PREVIEW_ROUTES = {
     "tour": ("storefront-tour", "slug"),
     "category": ("storefront-category", "slug"),
+    "blog_post": ("storefront-blog-post", "slug"),  # стопка 19 M6e2
 }
 _OBJECT_MODELS = {
     # путь одной строкой: пара («модуль», «Имя») читается проверкой переводов как подпись
@@ -1081,6 +1084,37 @@ def _object_live(obj) -> bool:
         and getattr(obj, "is_published", True) is not False
         and getattr(obj, "status", "") != "draft"
     )
+
+
+def path_page_visible(path: str, code: str) -> bool:
+    """Стопка 19 M6e2 (S15-von): страница витрины `path` с кодом схемы `code` существует и
+    видна посетителю — своя страница `seite:<slug>` опубликована, объект страницы (своя строка
+    объекта или объект пути страницы типа) есть и не выключен (`_object_live`). Страница типа
+    без объекта в пути (списки, главная) — видна."""
+    from apps.core import object_structure
+
+    base, _sep, host = str(code or "").partition("@")
+    if base == TEXT and host.startswith(object_structure.KINDS[TEXT].prefix):
+        from apps.core.models import ContentPage
+
+        slug = host[len(object_structure.KINDS[TEXT].prefix) :]
+        return ContentPage.objects.filter(slug=slug, is_published=True).exists()
+    if is_object_code(code):
+        obj = _object_for(code)
+        return obj is not None and _object_live(obj)
+    ref = _path_ref(path)
+    shared = (k for k, s in OBJECT_PAGE_TYPES.items() if s == code)
+    kinds = [k for k in (code, *shared) if k in OBJECT_KINDS]
+    if not ref or not kinds:
+        return True
+    for kind in kinds:
+        try:
+            obj = _path_object(kind, ref)
+        except (ValueError, TypeError, AttributeError):
+            continue
+        if obj is not None:
+            return _object_live(obj)
+    return False
 
 
 def _own_code(tenant, type_code: str, ref: dict, user=None) -> str:

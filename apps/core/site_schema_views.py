@@ -39,13 +39,13 @@ def _page_path(tenant, raw, code: str) -> str:
     if _safe_preview_page(raw) != raw:
         return ""
     found = site_schema.code_for_path(tenant, raw)
-    if found == code:
-        return raw
-    if site_schema.is_object_code(found):
+    same = found == code
+    if not same and site_schema.is_object_code(found):
         kind = found.split("@", 1)[0]
-        if site_schema.OBJECT_PAGE_TYPES.get(kind, kind) == code:
-            return raw
-    return ""
+        same = site_schema.OBJECT_PAGE_TYPES.get(kind, kind) == code
+    # стопка 19 M6e2 (S15-von): только существующая видимая страница (несуществующий
+    # `seite:<slug>`, черновик страницы, выключенный объект — как без `von`)
+    return raw if same and site_schema.path_page_visible(raw, found) else ""
 
 
 def _keep(source, von: str = "") -> dict:
