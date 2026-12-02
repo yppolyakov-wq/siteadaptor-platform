@@ -240,6 +240,9 @@ def _versand_shop(orders: bool):
     page = ContentPage.objects.create(
         slug="versand", title="Versand", body="<p>x</p>", is_published=True
     )
+    # как в проде до переноса M6g1 (план §9 В7): старая страница `{}` со своими блоками
+    ContentPage.objects.filter(pk=page.pk).update(structure={})
+    page.refresh_from_db()
     return tenant, page
 
 
