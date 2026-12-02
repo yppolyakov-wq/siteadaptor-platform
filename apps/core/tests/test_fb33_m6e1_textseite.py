@@ -64,9 +64,6 @@ def _main(html: str) -> str:
     return html[start : html.find("</main>", start)] if start != -1 else html
 
 
-@pytest.mark.xfail(
-    strict=True, reason="M6e1: storefront_page читает ContentPage через object_structure.page()"
-)
 def test_m6e_seite_inherits_textseite(site):
     inherit = _page()
     own = _page()
@@ -99,9 +96,6 @@ def test_m6e_seite_inherits_textseite(site):
     assert "Für alle Textseiten" in html
 
 
-@pytest.mark.xfail(
-    strict=True, reason="M6e1: блоки «Textseite» встают по строкам разделов (поток страницы)"
-)
 def test_m6e_textseite_flow_lead_block_above_text(site):
     """Решение 14: строки «Textseite» — свои блоки до и после раздела «Text»."""
     page = _page()
@@ -134,7 +128,6 @@ def _about(tenant) -> str:
     return _main(public_views.about_page(_req(tenant, "/ueber-uns/")).content.decode())
 
 
-@pytest.mark.xfail(strict=True, reason="M6e1: `DetailSection.locked` — метка закреплённого порядка")
 def test_m6e_info_contact_locked(site):
     """В6 (владелец, 2026-12-02): 🔒 «Kontakt» — только закреплённый порядок; скрытие — ключом
     `about_contact`, как прежде. Читатель ставит закреплённые разделы на место реестра."""

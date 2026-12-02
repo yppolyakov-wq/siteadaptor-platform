@@ -57,7 +57,6 @@ def test_no_page_type_has_an_empty_panel():
 #: объявлены раньше своей витрины — поимённо, по строке на хост; строку снимает срез витрины
 NOT_YET_RENDERED = {
     "teacher_detail": "снимает M6d2",  # `templates/storefront/lehrer_detail.html`
-    "textseite": "снимает M6e1",  # `templates/storefront/content_page.html`
 }
 
 

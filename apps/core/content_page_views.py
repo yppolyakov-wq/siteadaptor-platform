@@ -31,10 +31,60 @@ def _can_preview(request) -> bool:
     return view_perms.allowed(user, "content-pages", "GET")
 
 
-def _page_flow(request, host: str) -> dict:
-    from apps.core import detail_parts, page_settings
+def locked_in_place(order: list[str], host: str) -> list[str]:
+    """FB-33 стопка 19 M6e1 (В6, `DetailSection.locked`): закреплённые 🔒 разделы страницы
+    стоят на месте реестра; прочие — в сохранённом порядке на оставшихся местах."""
+    from apps.core import detail_parts
 
-    return detail_parts.flow_ctx(page_settings.raw_config(request), host)
+    locked = set(detail_parts.locked_keys(host))
+    registry = list(detail_parts.flow_section_keys(host))
+    if not locked or sorted(order) != sorted(registry):
+        return list(order)
+    free = iter(k for k in order if k not in locked)
+    return [k if k in locked else next(free) for k in registry]
+
+
+def _text_flow(config, host: str) -> dict:
+    """Поток своей страницы (`page_flow`, `tail_part`): строки хоста и разделы в порядке
+    `page_detail.order` (решение 14; у своей копии — её `sections.order`, его кладёт
+    `detail_parts.page_config`). Своих блоков нет — прежняя разметка."""
+    from apps.core import detail_parts
+    from apps.tenants import siteconfig
+
+    if not ((config or {}).get("page_blocks") or {}).get(host):
+        return {"page_flow": [], "tail_part": "after"}
+    norm = siteconfig.normalize(config)
+    rows = siteconfig.page_rows(norm, host)
+    module = detail_parts.module_of(host)
+    order = locked_in_place(detail_parts.full_order(norm, module), host)
+    hidden = siteconfig.detail_section_hidden(norm, module)
+    shown = [k for k in order if k not in hidden]
+    return {
+        "page_flow": detail_parts.flow(rows, host, shown, all_order=order),
+        "tail_part": detail_parts.tail_part(rows, host, order),
+    }
+
+
+def _text_blocks(request, raw, page, own_page) -> dict:
+    """FB-33 стопка 19 M6e1: блоки своей страницы по её эффективной странице `own_page`.
+
+    Наследует (и «не тронута» без своих блоков) — общий хост «Textseite»; своя копия — её
+    строки под тем же хостом (`detail_parts.page_config`); «не тронута» со своими блоками
+    (`page_blocks["seite:<slug>"]`) — эти блоки, как раньше (перенос — M6g1). Системный слаг
+    («Über uns», «Versand» при заказах, `own_page` None) — не объект: старый хост `seite:<slug>`."""
+    from apps.core import detail_parts, object_structure
+
+    host = f"{detail_parts.PAGE_PREFIX}{page.slug}"
+    legacy_own = own_page is not None and own_page.state == object_structure.STATE_LEGACY
+    if own_page is None or (legacy_own and ((raw or {}).get("page_blocks") or {}).get(host)):
+        return {"pb_host": host, "pb_shared": False, **_text_flow(raw, host)}
+    config = detail_parts.request_page_config(request, raw, own_page)
+    return {
+        "own_page": own_page,
+        "pb_host": own_page.shared_host,
+        "pb_shared": True,
+        **_text_flow(config, own_page.shared_host),
+    }
 
 
 def storefront_page(request, slug):
@@ -44,6 +94,12 @@ def storefront_page(request, slug):
     target = content_pages.system_url(page.slug, getattr(request, "tenant", None))
     if target and page.is_published:
         return redirect(target, permanent=True)
+    from apps.core import detail_parts, object_structure, page_settings
+
+    raw = page_settings.raw_config(request)
+    own_page = None
+    if object_structure.text_host(page.slug, getattr(request, "tenant", None)):
+        own_page = detail_parts.object_page(request, raw, "text", page)
     response = render(
         request,
         "storefront/content_page.html",
@@ -52,9 +108,10 @@ def storefront_page(request, slug):
             "page_title": page.title_localized(),
             "page_body": sanitize_page(page.body_localized()),
             "is_draft": not page.is_published,
-            "pb_host": f"seite:{page.slug}",
+            # SEO — по адресу страницы, не по общему хосту блоков
+            "seo_host": f"seite:{page.slug}",
             # FB-32 S6a: свои блоки над текстом; пусто — прежняя разметка
-            **_page_flow(request, f"seite:{page.slug}"),
+            **_text_blocks(request, raw, page, own_page),
         },
     )
     if not page.is_published:
