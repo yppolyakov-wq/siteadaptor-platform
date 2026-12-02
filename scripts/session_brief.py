@@ -80,6 +80,12 @@ def checklist_size() -> int:
     return max(int(n) for n in numbers)
 
 
+def area_maps(root: pathlib.Path = ROOT) -> list[str]:
+    """Карты областей (T-24): `docs/codemap-<область>.md`, без оглавления ядра."""
+    docs = sorted((root / "docs").glob("codemap-*.md"))
+    return [f"docs/{p.name}" for p in docs if p.name != "codemap-core.md"]
+
+
 def brief(plan_text: str, name: str, stack: str, plan_path: str, stack_branch: str) -> str:
     pc = _plan_check()
     slices = pc.parse(plan_text)
@@ -136,10 +142,21 @@ def brief(plan_text: str, name: str, stack: str, plan_path: str, stack_branch: s
         "между ревьюерами по группам файлов. `database-reviewer` — до свода среза.",
         "",
         "Напоминания (нарушались в прошлых сессиях):",
-        "- свежий worktree: сначала собрать `.mo` polib-ом, иначе сотни красных эталонов;",
         f"- `PREFLIGHT_BASE=origin/{start}`; красный или недоигравший `--slice` — не пушить;",
         "- ID среза — в тему каждого коммита (иначе сверка плана его не засчитает);",
         "- сторож красный — стоп и вопрос мне, а не обход правила;",
+        *(
+            [
+                "- сначала карта области — "
+                + ", ".join(f"`{m}`" for m in area_maps())
+                + " (хранение, писатели, читатели, ловушки); поиск по коду — только того, чего в карте нет; "
+                "переименовал названное в карте — правь карту в том же коммите (замок `test_area_maps.py`);"
+            ]
+            if area_maps()
+            else []
+        ),
+        "- `.mo` собирает сам `preflight` (T-28); стенд после сохранения, отказа, подмены панели зовёт "
+        "`standlib.focus_kept`;",
         "- потолок исполнителя — 150 шагов или 250 тыс. токенов контекста: дальше свежий исполнитель по "
         "короткой записке прежнего (сделано, осталось, где остановился); чтение растёт как квадрат шагов;",
         "- правка после паузы дольше 5 минут — свежим исполнителем с находкой, файлом и красным тестом;",

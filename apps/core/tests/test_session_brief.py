@@ -142,3 +142,21 @@ def test_brief_gives_each_reviewer_its_sections_of_the_checklist():
         assert set(m.review_sections(reviewer).replace(",", " ").split()) <= letters, reviewer
     text = _brief("M6c")
     assert "`a11y-architect` — разделы" in text and "`django-reviewer` — все разделы" in text
+
+
+def test_area_maps_are_found_without_the_core_index(tmp_path):
+    """T-24.3: текст запуска называет карты областей — сначала карта, поиск — чего в ней нет."""
+    docs = tmp_path / "docs"
+    docs.mkdir()
+    for name in ("codemap-core.md", "codemap-object-structure.md", "codemap-mutual-baseline.txt"):
+        (docs / name).write_text("x", encoding="utf-8")
+    assert _mod().area_maps(tmp_path) == ["docs/codemap-object-structure.md"]
+
+
+def test_brief_points_to_every_area_map_and_to_the_new_mechanisms():
+    m = _mod()
+    text = _brief("M6b")
+    for area_map in m.area_maps():
+        assert f"`{area_map}`" in text
+    assert ("сначала карта области" in text) is bool(m.area_maps())
+    assert "focus_kept" in text and "собирает сам `preflight`" in text
