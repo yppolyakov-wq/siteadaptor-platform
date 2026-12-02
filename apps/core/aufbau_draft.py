@@ -151,7 +151,7 @@ def _all(request, key: str = SESSION_KEY) -> dict:
 #: идут прежним путём черновика (иначе правка копии молча не видна на сайте). Набор снимает
 #: координатор после свода M6d2/M6e1/M6e2 (замок `test_m6d1_new_kinds_not_editable_until_readers`
 #: с обратной проверкой: вьюха витрины вида кладёт `own_page` — вид снять).
-NOT_YET_EDITABLE = frozenset({"combo", "blog_post", "teacher", "text"})
+NOT_YET_EDITABLE = frozenset({"text"})  # M6d2 (план §4.3a): combo, blog_post, teacher сняты
 
 
 def object_code(code) -> bool:

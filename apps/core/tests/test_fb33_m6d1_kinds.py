@@ -281,11 +281,6 @@ def test_m6d_teacher_inherits_shared_blocks(site):
     assert os_.section_module("teacher") == ""
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="M6d2: `lehrer_detail` и `templates/storefront/lehrer_detail.html` впервые "
-    "выводят блоки общего хоста `teacher_detail` через `object_structure.page()`",
-)
 def test_m6d_teacher_detail_renders_shared_blocks():
     tpl = (ROOT / "templates/storefront/lehrer_detail.html").read_text()
     assert "teacher_detail" in tpl
@@ -330,7 +325,9 @@ def test_m6e_legal_pages_no_blocks():
 # ───────── правки ревью M6d1 (план стопки 19 §4.3, R1–R4) ─────────
 
 #: R2: виды, чью свою структуру витрина ещё не читает (M6d2, M6e1, M6e2)
-NOT_YET = frozenset({"combo", "blog_post", "teacher", "text"})
+NOT_YET = frozenset({"text"})
+#: §4.3a: виды, чью структуру витрина уже читает, сняты из набора срезом-читателем (M6d2)
+READY = frozenset({"combo", "blog_post", "teacher"})
 #: R2 (обратная проверка): вьюха витрины вида — начнёт класть `own_page`, вид снимается
 STOREFRONT_VIEW = {
     "combo": ("apps.orders.public_views", "combo_detail_public"),
@@ -420,7 +417,8 @@ def test_m6d1_new_kinds_not_editable_until_readers(site, rf, monkeypatch):
     from apps.core.tests.test_fb33_m6a2_support import full_rights, product
 
     assert aufbau_draft.NOT_YET_EDITABLE == NOT_YET
-    assert NOT_YET <= set(os_.KINDS) and set(STOREFRONT_VIEW) == NOT_YET
+    assert NOT_YET <= set(os_.KINDS) and set(STOREFRONT_VIEW) == NOT_YET | READY
+    assert not (NOT_YET & READY)
     user = full_rights(monkeypatch)  # права объекта проверяются и на прежнем пути
     site.disabled_modules = []  # типы видов у сайта есть
     site.save(update_fields=["disabled_modules"])
@@ -444,11 +442,27 @@ def test_m6d1_new_kinds_not_editable_until_readers(site, rf, monkeypatch):
         assert _saved_ids(site, code.split("@", 1)[1]), code
         obj.refresh_from_db()
         assert os_.state_of(obj) != os_.STATE_OWN, code
+    # §4.3a: снятые виды — путь своей структуры; первая правка и «Speichern» дают копию (A2)
+    for kind in sorted(READY):
+        obj = make(kind)
+        code = os_.code_of(os_.ref(kind, obj), obj)
+        assert code and aufbau_draft.is_own_code(code), code
+        if site_schema._page_type(code) is None:
+            assert kind == "teacher", code  # R6: типа «Lehrerseite» ещё нет (M6e2)
+            continue
+        req = _session_request(rf)
+        req.user = user
+        aufbau_draft.op(req, site, code, "add", block_type="text")
+        assert aufbau_draft.commit(req, site, code), code
+        obj.refresh_from_db()
+        assert os_.state_of(obj) == os_.STATE_OWN, code
     # прежние виды — путь своей структуры
     item = product()
     assert aufbau_draft.is_own_code(os_.code_of(os_.ref("product", item), item))
     # обратная проверка: вьюха витрины вида читает свою структуру — снять вид из набора
-    early = sorted(k for k in STOREFRONT_VIEW if _reads_structure(k))
+    early = sorted(k for k in NOT_YET if _reads_structure(k))
+    late = sorted(k for k in READY if not _reads_structure(k))
+    assert not late, f"сняты из набора, а витрина структуру не читает: {late}"
     assert not early, f"витрина читает структуру — снимите из NOT_YET_EDITABLE: {early}"
     # без набора своя страница — путь своей структуры; хосты типа и системные слаги — нет
     monkeypatch.setattr(aufbau_draft, "NOT_YET_EDITABLE", frozenset())
@@ -498,23 +512,33 @@ def test_m6d1_text_order_from_one_page_not_shared():
     assert "order" not in (shared.get("page_detail") or {})
 
 
-def test_m6d1_get_gate_for_not_yet_editable_kinds(site, monkeypatch):
-    """R10: страница объекта вида из `NOT_YET_EDITABLE` (прежний путь черновика) раскрывает
-    имя объекта — GET экрана под правом просмотра вида, как у своей структуры: сотрудник с
-    `website.view`/`website.edit` без права списка Kombi — 403; владелец — 200."""
+def test_m6d1_get_gate_for_object_pages(site, monkeypatch):
+    """R10: страница объекта раскрывает имя объекта — GET экрана под правом просмотра вида:
+    Kombi (после M6d2, §4.3a — путь своей структуры) и своя текстовая страница (`text` — ещё
+    в `NOT_YET_EDITABLE`, прежний путь черновика). Сотрудник с правом сайта без права списка
+    вида — 403; с правом — 200."""
     from types import SimpleNamespace
 
     from apps.core.tests.test_fb33_m6c2_rights import _view
 
     site.disabled_modules = []
     site.save(update_fields=["disabled_modules"])
-    obj = make("combo")
-    code = os_.code_of(os_.ref("combo", obj), obj)
-    assert code.startswith("combo@combo:") and not aufbau_draft.is_own_code(code)
     user = SimpleNamespace(is_authenticated=True)
+    combo = make("combo")
+    code = os_.code_of(os_.ref("combo", combo), combo)
+    assert code.startswith("combo@combo:")
+    assert aufbau_draft.is_own_code(code), "Kombi — путь своей структуры (§4.3a)"
     rights(monkeypatch, WEBSITE)
     assert _view(site, user, {"seite": code}) == 403
     rights(monkeypatch, WEBSITE, *NEW["combo"][1:])
+    assert _view(site, user, {"seite": code}) == 200
+    page = make("text")
+    code = f"text@seite:{page.slug}"
+    assert "text" in aufbau_draft.NOT_YET_EDITABLE
+    assert not aufbau_draft.is_own_code(code)
+    rights(monkeypatch, WEBSITE)
+    assert _view(site, user, {"seite": code}) == 403
+    rights(monkeypatch, WEBSITE, *NEW["text"][1:])
     assert _view(site, user, {"seite": code}) == 200
 
 

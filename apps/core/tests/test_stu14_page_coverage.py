@@ -56,7 +56,6 @@ def test_no_page_type_has_an_empty_panel():
 #: FB-33 стопка 19 M6d1 (решение владельца 2026-12-02, вариант «а»): общие хосты, которые
 #: объявлены раньше своей витрины — поимённо, по строке на хост; строку снимает срез витрины
 NOT_YET_RENDERED = {
-    "teacher_detail": "снимает M6d2",  # `templates/storefront/lehrer_detail.html`
     "textseite": "снимает M6e1",  # `templates/storefront/content_page.html`
 }
 
