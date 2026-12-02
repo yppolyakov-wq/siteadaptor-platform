@@ -4910,6 +4910,10 @@ _OTHER_LABELS = {
     "promo": gettext_lazy("Andere Aktion öffnen"),
     "category": gettext_lazy("Andere Kategorie öffnen"),
     "promo_group": gettext_lazy("Andere Aktionsgruppe öffnen"),
+    "combo": gettext_lazy("Anderes Kombi-Angebot öffnen"),
+    "blog_post": gettext_lazy("Anderen Beitrag öffnen"),
+    "teacher": gettext_lazy("Anderen Lehrer öffnen"),
+    "text": gettext_lazy("Andere Seite öffnen"),
 }
 
 

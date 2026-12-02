@@ -37,13 +37,7 @@ def site():
         yield tenant
 
 
-_RED = pytest.mark.xfail(strict=True, reason="M6g2: подписи новых видов ещё нет")
-_NEW = {"combo", "blog_post", "teacher", "text"}
-
-
-@pytest.mark.parametrize(
-    "kind", [pytest.param(k, marks=_RED) if k in _NEW else k for k in sorted(os_.KINDS)]
-)
+@pytest.mark.parametrize("kind", sorted(os_.KINDS))
 def test_m6g2_other_label_for_every_kind(kind):
     assert str(site_schema._OTHER_LABELS.get(kind, "")).strip(), kind
 
@@ -57,12 +51,10 @@ def test_m6g2_other_label_for_every_kind(kind):
         ("text", "Andere Seite öffnen"),
     ],
 )
-@_RED
 def test_m6g2_other_label_words(kind, label):
     assert str(site_schema._OTHER_LABELS.get(kind, "")) == label
 
 
-@_RED
 @pytest.mark.django_db
 def test_m6g2_no_empty_other_link(site, monkeypatch):
     """Подписи нет — ссылки «→» нет (адрес списка есть); подпись есть — ссылка есть."""

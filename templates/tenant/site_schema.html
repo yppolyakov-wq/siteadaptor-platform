@@ -21,7 +21,7 @@
     </select>
     {% comment %}Со скриптами страница открывается сразу по выбору; без них — кнопкой.{% endcomment %}
     <button class="ui-btn ui-btn-secondary" data-schema-open>{% trans "Öffnen" %}</button>
-  </form>{% if own_plate.other_url %}{% comment %}FB-33 M6c3 (Р1-41): другой объект вида — список кабинета, без скриптов.{% endcomment %}<a href="{{ own_plate.other_url }}" class="inline-flex items-center min-h-[44px] text-sm font-semibold text-indigo-700 underline hover:no-underline" data-schema-other>{{ own_plate.other_label }}&nbsp;<span aria-hidden="true">→</span></a>{% endif %}
+  </form>{% if own_plate.other_url and own_plate.other_label %}{% comment %}FB-33 M6c3 (Р1-41): другой объект вида — список кабинета, без скриптов; без подписи ссылки нет (M6g2).{% endcomment %}<a href="{{ own_plate.other_url }}" class="inline-flex items-center min-h-[44px] text-sm font-semibold text-indigo-700 underline hover:no-underline" data-schema-other>{{ own_plate.other_label }}&nbsp;<span aria-hidden="true">→</span></a>{% endif %}
   {% comment %}FB-27 V4 (макет Main): как стоят блоки на компьютере и на телефоне (там — всегда
   друг под другом). Обычные ссылки; выбранный вид помечен `aria-current`.{% endcomment %}
   <div class="hidden md:inline-flex rounded-full border border-gray-300 p-0.5 text-sm" role="group" aria-label="{% trans 'Ansicht' %}" data-schema-view>
