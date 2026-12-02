@@ -1,0 +1,163 @@
+"""FB-33 стопка 19 M6e2: экран «Seitenaufbau» и черновик — `von` только существующей видимой
+страницы (S15-von), «только чтение» страницы объекта без права на объект (решение 30, 18c-1),
+учитель в типах страниц (R6), SEO своей страницы `seite:` — часть «не структура» (К13).
+
+План `docs/fb33-stack19-plan-2026-12-02.md` §1 (18c-1, S15-von), §2ж, §3 (К13, К19), §4.1
+«M6e2», §4.3 R6; рамка — `docs/fb33-m6-plan-2026-11-27.md` §1 (решения 19, 28, 29, 30).
+Виды из `aufbau_draft.NOT_YET_EDITABLE` проверяются с набором, подменённым пустым (его снимает
+координатор после свода волны).
+"""
+
+from __future__ import annotations
+
+import uuid
+from types import SimpleNamespace
+
+import pytest
+from django.contrib.messages.middleware import MessageMiddleware
+from django.contrib.sessions.middleware import SessionMiddleware
+from django.db import connection
+from django.test import RequestFactory
+from django.utils import translation
+
+from apps.core import aufbau_draft, site_schema
+from apps.core import object_structure as os_
+from apps.core.tests.test_fb33_m6a2_support import (
+    WEBSITE,
+    full_rights,
+    product,
+    rights,
+    set_config,
+    site_ctx,
+    stored,
+    text_block,
+)
+
+pytestmark = pytest.mark.django_db
+
+READONLY_TITLE = "Nur ansehen"
+READONLY_TEXT = (
+    "Sie können diese Seite ansehen, aber nicht ändern. Dafür brauchen Sie das Recht, "
+    "dieses Objekt zu bearbeiten."
+)
+
+
+@pytest.fixture(autouse=True)
+def _urlconf(settings):
+    settings.ROOT_URLCONF = "config.urls_tenant"
+
+
+@pytest.fixture(autouse=True)
+def _german():
+    with translation.override("de"):
+        yield
+
+
+@pytest.fixture
+def site():
+    for tenant in site_ctx():
+        tenant.disabled_modules = []
+        tenant.save(update_fields=["disabled_modules"])
+        yield tenant
+
+
+def _get(site, user, query):
+    from apps.core.site_schema_views import site_schema_view
+
+    request = RequestFactory().get("/dashboard/site/aufbau/", query)
+    SessionMiddleware(lambda r: None).process_request(request)
+    MessageMiddleware(lambda r: None).process_request(request)
+    request.user = user
+    site.refresh_from_db()
+    connection.tenant = site
+    request.tenant = site
+    return site_schema_view(request)
+
+
+def _code(kind, obj):
+    return os_.code_of(os_.ref(kind, obj), obj)
+
+
+# ───────────── S15-von ─────────────
+
+
+@pytest.mark.xfail(strict=True, reason="M6e2: `von` — только видимой страницы (до кода)")
+def test_m6e_von_unknown_text_page_rejected(site):
+    """`von` принимается только у существующей видимой страницы: несуществующий
+    `seite:<slug>`, неопубликованная своя страница, выключенный или несуществующий объект — ""."""
+    from apps.core.models import ContentPage
+    from apps.core.site_schema_views import _page_path
+
+    ContentPage.objects.create(slug="da", title="Da", is_published=True)
+    ContentPage.objects.create(slug="entwurf", title="Entwurf", is_published=False)
+    assert _page_path(site, "/seite/da/", "text@seite:da") == "/seite/da/"
+    assert _page_path(site, "/seite/nope/", "text@seite:nope") == ""
+    assert _page_path(site, "/seite/entwurf/", "text@seite:entwurf") == ""
+    on, off = product(), product(is_active=False)
+    assert _page_path(site, on.get_absolute_url(), "product") == on.get_absolute_url()
+    assert _page_path(site, off.get_absolute_url(), "product") == ""
+    ghost = f"/sortiment/{uuid.uuid4()}/"
+    assert _page_path(site, ghost, "product") == ""
+
+
+# ───────────── «только чтение» (решение 30) ─────────────
+
+
+def _viewer(monkeypatch, kind):
+    """Сотрудник с `website.edit` и правом списка вида, без права формы объекта."""
+    rights(monkeypatch, WEBSITE, os_.KINDS[kind].list_route)
+    return SimpleNamespace(is_authenticated=True)
+
+
+@pytest.mark.xfail(strict=True, reason="M6e2: «только чтение» экрана (до кода)")
+def test_m6e2_readonly_screen_has_no_edit_controls(site, monkeypatch):
+    """Без права на объект: нет «⋯», «＋ Block», «Speichern», перетаскивания; плашка «Nur
+    ansehen» текстом; окно блока — без правки (поля выключены, «Fertig» — ссылка). Сервер
+    отказывает в операции и в «Speichern». С правом — экран как прежде."""
+    set_config(site, page_blocks={"product_detail": [text_block("pb-a", "Gemeinsam")]})
+    obj = product()
+    code = _code("product", obj)
+    user = _viewer(monkeypatch, "product")
+    html = _get(site, user, {"seite": code}).content.decode()
+    assert "data-schema-readonly" in html
+    assert READONLY_TITLE in html and READONLY_TEXT in html
+    for marker in ("data-schema-add", "data-schema-more", 'value="save"', "data-schema-drag"):
+        assert marker not in html, marker
+    html = _get(site, user, {"seite": code, "block": "pb-a"}).content.decode()
+    assert "<fieldset disabled" in html
+    assert 'value="window_done"' not in html, "«Fertig» без правки — ссылка, не POST"
+    # сервер: отказ на операцию и на «Speichern» остаётся
+    request = RequestFactory().post("/dashboard/site/aufbau/", {})
+    SessionMiddleware(lambda r: None).process_request(request)
+    request.user, request.tenant = user, site
+    with pytest.raises(site_schema.SchemaError, match="rights"):
+        aufbau_draft.op(request, site, code, "toggle", ref="pb-a", notes=[])
+    with pytest.raises(site_schema.SchemaError, match="rights"):
+        aufbau_draft.commit(request, site, code, notes=[])
+    assert stored(obj) == {"v": 1}
+    # вид прежнего пути (`NOT_YET_EDITABLE`, плашки своей структуры нет) — та же плашка
+    from apps.catalog.models import Combo
+
+    combo = Combo.objects.create(name="Menü", price="19.00")
+    user = _viewer(monkeypatch, "combo")
+    html = _get(site, user, {"seite": _code("combo", combo)}).content.decode()
+    assert "data-schema-readonly" in html and "data-schema-add" not in html
+    # с правом на объект — правка на месте
+    full_rights(monkeypatch)
+    owner = SimpleNamespace(is_authenticated=True)
+    html = _get(site, owner, {"seite": code}).content.decode()
+    assert "data-schema-readonly" not in html and "data-schema-add" in html
+
+
+# ───────────── R6: учитель в типах страниц ─────────────
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="M6e2: тип «Lehrerseite» требует строки `page_settings.TYPE_MODULES` (файл вне среза)",
+)
+def test_m6e2_teacher_ref_for_code(site):
+    from apps.events.models import Teacher
+
+    teacher = Teacher.objects.create(name="Anna")
+    assert os_.ref_for_code(_code("teacher", teacher), site) is not None
