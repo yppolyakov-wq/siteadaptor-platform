@@ -228,10 +228,13 @@ def test_draft_of_a_vanished_page_is_dropped():
     b = Browser(_tenant())
     page = ContentPage.objects.create(slug="weg", title="Weg", body="x", is_published=True)
     b.post(seite="text@seite:weg", op="add", type="text")
-    assert "text@seite:weg" in b.session[aufbau_draft.SESSION_KEY]
+    # FB-33 стопка 19 M6e1: своя страница — код своей структуры, черновик под своим ключом сессии
+    key = aufbau_draft._key("text@seite:weg")
+    assert key == aufbau_draft.OWN_KEY
+    assert "text@seite:weg" in b.session[key]
     page.delete()
     b.get("?seite=home")
-    assert aufbau_draft.SESSION_KEY not in b.session
+    assert "text@seite:weg" not in b.session.get(key, {})
 
 
 def test_home_sections_go_through_the_draft_too():
