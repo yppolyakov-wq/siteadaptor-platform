@@ -325,3 +325,154 @@ def test_m6e_legal_pages_no_blocks():
         assert not siteconfig.is_page_block_host(host), host
         norm = siteconfig.normalize({"page_blocks": {host: rows}})
         assert host not in norm.get("page_blocks", {}), host
+
+
+# ───────── правки ревью M6d1 (план стопки 19 §4.3, R1–R4) ─────────
+
+#: R2: виды, чью свою структуру витрина ещё не читает (M6d2, M6e1, M6e2)
+NOT_YET = frozenset({"combo", "blog_post", "teacher", "text"})
+#: R2 (обратная проверка): шаблон витрины вида — его вьюха начнёт класть `own_page`
+STOREFRONT_TEMPLATE = {
+    "combo": "storefront/combo_detail.html",
+    "blog_post": "storefront/blog_detail.html",
+    "teacher": "storefront/lehrer_detail.html",
+    "text": "storefront/content_page.html",
+}
+
+
+def _session_request(rf):
+    from django.contrib.sessions.middleware import SessionMiddleware
+
+    req = rf.post("/")
+    SessionMiddleware(lambda r: None).process_request(req)
+    return req  # без пользователя: путь своей структуры отказал бы (`SchemaError("rights")`)
+
+
+def _saved_ids(tenant, host: str) -> list:
+    from apps.tenants.models import Tenant
+
+    cfg = Tenant.objects.get(pk=tenant.pk).site_config or {}
+    return [b.get("id") for b in (cfg.get("page_blocks") or {}).get(host) or []]
+
+
+def _readers_of(template: str) -> list[str]:
+    """Тела функций приложений, рендерящих `template` (без тестов)."""
+    import ast
+
+    found = []
+    for path in sorted((ROOT / "apps").rglob("*.py")):
+        if "tests" in path.parts:
+            continue
+        text = path.read_text(encoding="utf-8")
+        if template not in text:
+            continue
+        for node in ast.walk(ast.parse(text)):
+            if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
+                segment = ast.get_source_segment(text, node) or ""
+                if template in segment:
+                    found.append(segment)
+    return found
+
+
+@pytest.mark.parametrize(
+    "code, host",
+    [
+        ("text", "info"),
+        pytest.param(
+            "text@versand",
+            "versand",
+            marks=pytest.mark.xfail(
+                strict=True, reason="M6d1 R1: `is_own_code` — префикс вида → SchemaError"
+            ),
+        ),
+    ],
+)
+def test_m6d1_type_text_codes_keep_old_path(site, rf, code, host):
+    """R1: «Über uns» и «Versand» — хосты ТИПА: правка блока и «Speichern» — старым путём
+    черновика (сессия `SESSION_KEY`, запись в `page_blocks[<хост>]`), без `SchemaError`."""
+    assert not aufbau_draft.is_own_code(code)
+    req = _session_request(rf)
+    aufbau_draft.op(req, site, code, "add", block_type="text")
+    assert code in req.session[aufbau_draft.SESSION_KEY]
+    assert aufbau_draft.commit(req, site, code)
+    assert _saved_ids(site, host)
+
+
+@pytest.mark.xfail(strict=True, reason="M6d1 R2: `aufbau_draft.NOT_YET_EDITABLE` ещё нет")
+def test_m6d1_new_kinds_not_editable_until_readers(site, rf, monkeypatch):
+    """R2: витрина структуру Kombi, блога, учителя и своей страницы ещё не читает — их коды
+    идут старым путём (правка не теряется молча); набор поимённый, снимает координатор после
+    свода M6d2/M6e1/M6e2. Обратная проверка: вьюха витрины вида кладёт `own_page` — снять."""
+    from apps.core.tests.test_fb33_m6a2_support import product
+
+    assert aufbau_draft.NOT_YET_EDITABLE == NOT_YET
+    assert NOT_YET <= set(os_.KINDS) and set(STOREFRONT_TEMPLATE) == NOT_YET
+    for kind in sorted(NOT_YET):
+        obj = make(kind)
+        code = os_.code_of(os_.ref(kind, obj), obj)
+        assert code and not aufbau_draft.is_own_code(code), code
+        req = _session_request(rf)
+        aufbau_draft.op(req, site, code, "add", block_type="text")
+        assert aufbau_draft.commit(req, site, code), code
+        assert _saved_ids(site, code.split("@", 1)[1]), code
+        obj.refresh_from_db()
+        assert os_.state_of(obj) != os_.STATE_OWN, code
+    # прежние виды — путь своей структуры
+    item = product()
+    assert aufbau_draft.is_own_code(os_.code_of(os_.ref("product", item), item))
+    # обратная проверка: вьюха витрины вида читает свою структуру — снять вид из набора
+    early = sorted(
+        kind
+        for kind, tpl in STOREFRONT_TEMPLATE.items()
+        if any("own_page" in body_ for body_ in _readers_of(tpl))
+    )
+    assert not early, f"витрина читает структуру — снимите из NOT_YET_EDITABLE: {early}"
+    assert all(_readers_of(tpl) for tpl in STOREFRONT_TEMPLATE.values())
+    # без набора своя страница — путь своей структуры; хосты типа и системные слаги — нет
+    monkeypatch.setattr(aufbau_draft, "NOT_YET_EDITABLE", frozenset())
+    page = make("text")
+    assert aufbau_draft.is_own_code(f"text@seite:{page.slug}")
+    for code in ("text", "text@versand", "text@info", "text@seite:ueber-uns", "text@seite:versand"):
+        assert not aufbau_draft.is_own_code(code), code
+
+
+@pytest.mark.xfail(strict=True, reason="M6d1 R3: системные слаги — объекты `text`")
+def test_m6d1_system_slugs_are_not_text_objects(site):
+    """R3: страницы с адресом системной («Über uns», «Versand» при заказах) — не объекты
+    своей структуры: кода нет, в «Gilt für N von M» не считаются, своими не выбираются."""
+    from apps.core import content_pages
+    from apps.core.models import ContentPage
+
+    for slug in ("versand", "ueber-uns"):
+        assert not content_pages.schema_ref(slug, site)[0].startswith("seite:"), slug
+    system = [legacy(ContentPage.objects.create(slug=s, title=s)) for s in ("versand", "ueber-uns")]
+    mine = legacy(make("text"))
+    set_config(
+        site,
+        page_blocks={
+            f"seite:{p.slug}": [text_block(f"pb-{p.slug}", "Alt")] for p in [*system, mine]
+        },
+    )
+    for page in system:
+        assert os_.ref_for_code(f"text@seite:{page.slug}", site) is None, page.slug
+        assert os_.text_host(page.slug) == "", page.slug
+        assert os_.code_of(os_.ref("text", page), page) == "", page.slug
+    assert os_.ref_for_code(f"text@seite:{mine.slug}", site) == os_.ref("text", mine)
+    got = os_.counts(site.site_config, "text", None)
+    assert (got["total"], got["own"]) == (1, 1)
+    own = ContentPage.objects.filter(site_schema.own_filter(site.site_config, "text"))
+    assert list(own.values_list("slug", flat=True)) == [mine.slug]
+
+
+@pytest.mark.xfail(strict=True, reason="M6d1 R4: порядок `page` пишется со строки любой `seite:`")
+def test_m6d1_text_order_from_one_page_not_shared():
+    """R4: порядок разделов «Textseite» общий (`page_detail.order`) — пишется только с общего
+    хоста `textseite`; строки отдельной страницы `seite:<slug>` его не трогают."""
+    rows = [{"key": k} for k in detail_sections.flow_keys("page")]
+    stale = {"page_detail": {"order": ["pagetext", "alt"]}}
+    one = {"page_detail": dict(stale["page_detail"])}
+    detail_parts.lift(one, "seite:ueber-mich", [dict(r) for r in rows])
+    assert one == stale
+    shared = {"page_detail": dict(stale["page_detail"])}
+    detail_parts.lift(shared, "textseite", [dict(r) for r in rows])
+    assert "order" not in (shared.get("page_detail") or {})
