@@ -215,18 +215,23 @@ def test_m6e_info_order_does_not_move_contact(site):
     assert html.index("Wir sind da") < html.index("Anfahrt") < html.index("+49 212 1234")
 
 
-def _draft_req(site, page, monkeypatch, *, with_draft: bool):
+def _draft_req(site, page, monkeypatch, *, with_draft: bool, user=None, entry=None, get=None):
+    """Запрос превью с черновиком копии `page` в сессии. `user` — по умолчанию со всеми
+    правами; `entry` — своя запись черновика; `get` — свои параметры адреса."""
     from apps.core import detail_parts, page_settings
     from apps.core.tests.test_fb33_m6a2_support import full_rights
 
     monkeypatch.setattr(page_settings, "_may_preview", lambda request: True)
-    user = full_rights(monkeypatch)
+    user = full_rights(monkeypatch) if user is None else user
     r = os_.ref("text", page)
     code = os_.code_of(r, page)
-    copy_ = os_.candidate(site.site_config, r, page)
-    copy_["rows"] = [text_block("pb-draft", "Entwurf der Seite")]
-    session = {detail_parts.OWN_DRAFT_KEY: {code: {"sv": 1, "copy": copy_, "reset": False}}}
-    get = {"preview": "1", "aufbau": code} if with_draft else {}
+    if entry is None:
+        copy_ = os_.candidate(site.site_config, r, page)
+        copy_["rows"] = [text_block("pb-draft", "Entwurf der Seite")]
+        entry = {"sv": 1, "copy": copy_, "reset": False}
+    session = {detail_parts.OWN_DRAFT_KEY: {code: entry}}
+    if get is None:
+        get = {"preview": "1", "aufbau": code} if with_draft else {}
     return _req(site, f"/{page.slug}/", get=get, session=session, user=user)
 
 
@@ -257,6 +262,7 @@ def test_m6e_saved_page_cache_header_untouched(site, monkeypatch):
 
 @pytest.mark.xfail(
     strict=True,
+    raises=AssertionError,
     reason='M6g1: перенос забирает {"v":1} с непустым seite:<slug> (план §4.5 E1)',
 )
 def test_m6e_born_text_page_legacy_blocks_shown_after_transfer(site):
@@ -278,3 +284,131 @@ def test_m6e_born_text_page_legacy_blocks_shown_after_transfer(site):
     site.refresh_from_db()
     set_config(site, **site.site_config)
     assert "Eigener Block der Seite" in _main(_render(site, page))
+
+
+# ревью круга 2 (план §4.5 E8–E9) ─────────────────────────────────────────────────────────
+
+
+def _tab(tenant, page) -> str:
+    """Вкладка «Blöcke» формы страницы (`page_edit` → `_form` → `_blocks_tab`)."""
+    from apps.core import content_page_views
+    from apps.core.tests.test_m21_6_content_pages import _user
+
+    request = _req(tenant, "/x/", get={"tab": "bloecke"}, user=_user())
+    return content_page_views.page_edit(request, page.pk).content.decode()
+
+
+def _own_copy(site, page, bid: str, title: str):
+    r = os_.ref("text", page)
+    value = os_.candidate(site.site_config, r, page)
+    value["rows"] = [text_block(bid, title)]
+    os_.write_system(r, value, caller="seed", base=os_.fingerprint(stored(page)))
+    page.refresh_from_db()
+    assert os_.state_of(page) == os_.STATE_OWN
+
+
+def test_m6e_born_page_with_legacy_blocks_reads_shared_host_until_transfer(site):
+    """E8: страница `{"v":1}` с непустыми блоками на `seite:<slug>` — и витрина, и вкладка
+    «Blöcke» показывают общий хост `textseite`, а не `seite:<slug>`. До переноса M6g1 это
+    ожидаемо (после переноса страница станет копией — strict xfail E1 выше): выкат только
+    стопкой целиком с переносом M6g1 (план §4.5 E1/E8)."""
+    page = _page()
+    assert os_.state_of(page) == os_.STATE_INHERIT
+    set_config(
+        site,
+        page_blocks={
+            "textseite": [text_block("pb-t", "Für alle Textseiten")],
+            f"seite:{page.slug}": [text_block("pb-own", "Eigener Block der Seite")],
+        },
+    )
+    html = _main(_render(site, page))
+    assert "Für alle Textseiten" in html and "Eigener Block der Seite" not in html
+    tab = _tab(site, page)
+    assert 'data-page-block="pb-t"' in tab and 'data-page-block="pb-own"' not in tab
+
+
+def test_m6e_blocks_tab_untouched_page_without_own_blocks_shows_shared_host(site):
+    """E9 (а): «не тронутая» (`{}`) без своих блоков — вкладка показывает общий `textseite`."""
+    page = legacy(_page())
+    set_config(site, page_blocks={"textseite": [text_block("pb-t", "Für alle Textseiten")]})
+    tab = _tab(site, page)
+    assert 'data-page-block="pb-t"' in tab
+
+
+def test_m6e_blocks_tab_own_copy_shows_copy_rows(site):
+    """E9 (а): своя копия — вкладка показывает строки копии, не общий хост."""
+    page = _page()
+    set_config(site, page_blocks={"textseite": [text_block("pb-t", "Für alle Textseiten")]})
+    _own_copy(site, page, "pb-own", "Nur auf dieser Seite")
+    tab = _tab(site, page)
+    assert 'data-page-block="pb-own"' in tab and 'data-page-block="pb-t"' not in tab
+
+
+def _no_draft_applied(site, page, request):
+    from apps.core import content_page_views, detail_parts
+
+    assert detail_parts.draft_applies(request, "text", page) is False
+    response = content_page_views.storefront_page(request, page.slug)
+    html = response.content.decode()
+    assert "Für alle Textseiten" in html and "Entwurf der Seite" not in html
+    assert "no-store" not in response.get("Cache-Control", "")
+
+
+def test_m6e_draft_not_applied_without_view_right(site, monkeypatch):
+    """E9 (б): без права видеть объекты вида черновик не применён — и no-store нет."""
+    from apps.core.tests.test_fb33_m6a2_support import WEBSITE, rights
+
+    page = _page()
+    set_config(site, page_blocks={"textseite": [text_block("pb-t", "Für alle Textseiten")]})
+    user = rights(monkeypatch, WEBSITE)
+    request = _draft_req(site, page, monkeypatch, with_draft=True, user=user)
+    _no_draft_applied(site, page, request)
+
+
+def test_m6e_draft_of_other_page_not_applied(site, monkeypatch):
+    """E9 (б): черновик с чужим кодом (другой страницы) к этой не применяется."""
+    page = _page()
+    other = _page()
+    set_config(site, page_blocks={"textseite": [text_block("pb-t", "Für alle Textseiten")]})
+    request = _draft_req(site, other, monkeypatch, with_draft=True)
+    _no_draft_applied(site, page, request)
+
+
+def test_m6e_draft_not_applied_on_saved_stand(site, monkeypatch):
+    """E9 (б): `?stand=saved` — сохранённое, черновик не применён."""
+    page = _page()
+    set_config(site, page_blocks={"textseite": [text_block("pb-t", "Für alle Textseiten")]})
+    code = os_.code_of(os_.ref("text", page), page)
+    get = {"preview": "1", "aufbau": code, "stand": "saved"}
+    request = _draft_req(site, page, monkeypatch, with_draft=True, get=get)
+    _no_draft_applied(site, page, request)
+
+
+def test_m6e_draft_without_copy_not_applied(site, monkeypatch):
+    """E9 (б): запись черновика без копии и без сброса `object_structure.page` не применяет —
+    `draft_applies` с ним согласен (no-store нет)."""
+    page = _page()
+    set_config(site, page_blocks={"textseite": [text_block("pb-t", "Für alle Textseiten")]})
+    entry = {"sv": 1, "copy": None, "reset": False}
+    request = _draft_req(site, page, monkeypatch, with_draft=True, entry=entry)
+    _no_draft_applied(site, page, request)
+
+
+def test_m6e_reset_draft_applies_and_is_not_cached(site, monkeypatch):
+    """E9 (б): черновик со сбросом `object_structure.page` применяет (копия → наследует) —
+    `draft_applies` согласен: витрина показывает общий хост, ответ с no-store."""
+    from apps.core import content_page_views, detail_parts
+
+    page = _page()
+    set_config(site, page_blocks={"textseite": [text_block("pb-t", "Für alle Textseiten")]})
+    _own_copy(site, page, "pb-own", "Nur auf dieser Seite")
+    entry = {"sv": 1, "copy": None, "reset": True}
+    request = _draft_req(site, page, monkeypatch, with_draft=True, entry=entry)
+    assert detail_parts.draft_applies(request, "text", page) is True
+    assert detail_parts.object_page(request, site.site_config, "text", page).state == (
+        os_.STATE_INHERIT
+    )
+    response = content_page_views.storefront_page(request, page.slug)
+    html = _main(response.content.decode())
+    assert "Für alle Textseiten" in html and "Nur auf dieser Seite" not in html
+    assert "no-store" in response.get("Cache-Control", "")
