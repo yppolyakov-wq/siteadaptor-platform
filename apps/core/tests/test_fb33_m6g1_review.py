@@ -9,6 +9,7 @@ import logging
 
 import pytest
 from django.core.management import call_command
+from django.db import connection
 
 from apps.core import object_structure as os_
 from apps.core.tests.test_fb33_m6a2_support import (
@@ -24,9 +25,6 @@ from apps.core.tests.test_fb33_m6a2_support import (
 )
 
 pytestmark = pytest.mark.django_db
-
-#: замок до правки (снимается коммитом правки)
-_BEFORE = pytest.mark.xfail(strict=True, reason="M6g1 G1–G7: до правки")
 
 OK = lambda r, obj, v, **kw: True  # noqa: E731 — сверка HTML «совпало»
 
@@ -84,7 +82,6 @@ def _migrated_copy(site, sm):
 # ───────── G1: сброс владельцем не отменяется переносом ─────────
 
 
-@_BEFORE
 def test_m6g1_g1_reset_survives_next_migrate(site, sm, monkeypatch, capsys):
     page = _migrated_copy(site, sm)
     user = full_rights(monkeypatch)
@@ -103,7 +100,6 @@ def test_m6g1_g1_reset_survives_next_migrate(site, sm, monkeypatch, capsys):
     assert "rows" not in stored(page)
 
 
-@_BEFORE
 def test_m6g1_g1_reset_survives_rename(site, sm, monkeypatch):
     from apps.core import content_pages
 
@@ -120,7 +116,6 @@ def test_m6g1_g1_reset_survives_rename(site, sm, monkeypatch):
     assert not sm.residue_schema(site).residue
 
 
-@_BEFORE
 def test_m6g1_g1_reset_survives_undo(site, sm, monkeypatch):
     page = _migrated_copy(site, sm)
     user = full_rights(monkeypatch)
@@ -133,7 +128,6 @@ def test_m6g1_g1_reset_survives_undo(site, sm, monkeypatch):
     assert not sm.residue_schema(site).residue
 
 
-@_BEFORE
 def test_m6g1_g1_user_copy_of_text_keeps_lh_other_kinds_unchanged(site, sm, monkeypatch):
     """Копия владельца у `text` тоже держит `lh` (её старые данные — не остаток); у прочих
     видов запись писателя прежняя (`{"v": 1}` без маркеров)."""
@@ -172,7 +166,6 @@ def test_m6g1_g1_born_reset_without_old_data_stays_plain(site, sm, monkeypatch):
 
 @pytest.mark.parametrize("shared_tr", [False, True])
 @pytest.mark.parametrize("born", [False, True])
-@_BEFORE
 def test_m6g1_g2_text_translations_from_old_host(site, sm, shared_tr, born):
     page = _page() if born else legacy(_page())
     host = f"seite:{page.slug}"
@@ -195,7 +188,6 @@ def test_m6g1_g2_text_translations_from_old_host(site, sm, shared_tr, born):
     assert value["i18n"]["en"]["pb-own"]["data"]["title"] == "Own block"
 
 
-@_BEFORE
 def test_m6g1_g2_category_translations_from_old_host(site, sm):
     """Ветка `category`: витрина `{}` со своей схемой читает переводы `catalog:<slug>` —
     подпись «до» тем же путём."""
@@ -213,7 +205,6 @@ def test_m6g1_g2_category_translations_from_old_host(site, sm):
     assert report.own["category"] == 1
 
 
-@_BEFORE
 def test_m6g1_g2_promo_group_translations_from_old_host(site, sm):
     """Ветка `promo_group`: витрина группы без строки читает свой хост и его переводы."""
     from apps.tenants import siteconfig
@@ -235,7 +226,6 @@ def test_m6g1_g2_promo_group_translations_from_old_host(site, sm):
 # ───────── G3: рождённая без отличия и «claimed» — пометка с `lh` ─────────
 
 
-@_BEFORE
 def test_m6g1_g3_born_same_marked_with_lh(site, sm, capsys):
     page = _page()
     same = [text_block("pb-t", "Für alle Textseiten")]
@@ -248,7 +238,6 @@ def test_m6g1_g3_born_same_marked_with_lh(site, sm, capsys):
     assert not sm.residue_schema(site).residue
 
 
-@_BEFORE
 def test_m6g1_g3_born_claimed_marked_with_lh(site, sm, capsys):
     from apps.core.models import ContentPage
 
@@ -301,7 +290,6 @@ def test_m6g1_g4_product_lh_formula_pinned(site, sm):
 # ───────── G5: хосты `seite:` в сканере ─────────
 
 
-@_BEFORE
 def test_m6g1_g5_scan_reports_dead_and_overcap_seite_hosts(site, sm):
     pages = [_page(slug=f"s{n:02d}") for n in range(41)]
     blocks = {f"seite:{p.slug}": [text_block(f"pb-{n}", "B")] for n, p in enumerate(pages)}
@@ -322,7 +310,6 @@ def test_m6g1_g5_scan_reports_dead_and_overcap_seite_hosts(site, sm):
 # ───────── G6: сверка HTML рождённой ─────────
 
 
-@_BEFORE
 def test_m6g1_g6_born_render_checked(site, sm):
     """Рождённая с копией — рендер «после» сверяется (сбой — `render_error`)."""
     born = _page()
@@ -339,7 +326,6 @@ def test_m6g1_g6_born_render_checked(site, sm):
     assert "rows" not in stored(born)
 
 
-@_BEFORE
 def test_m6g1_g6_command_render_check_born(site, sm):
     from apps.core.management.commands import migrate_object_structures as cmd
 
@@ -348,18 +334,21 @@ def test_m6g1_g6_command_render_check_born(site, sm):
     r = os_.ref("text", born)
     value, _lh = sm._prepare({"config": sm._fresh_config(site)}, r, born)
     shown = {"v": os_.VERSION, **value}
-    check = cmd.render_check(site)
-    assert check(r, born, shown, born=True) is True
-    assert stored(born) == {"v": os_.VERSION}  # откатано
-    off = {**shown, "rows": [{**x, "enabled": False} for x in shown["rows"]]}
-    with pytest.raises(Exception):  # noqa: B017 — любой сбой — `render_error` ядра
-        check(r, born, off, born=True)
+    try:
+        check = cmd.render_check(site)
+        assert check(r, born, shown, born=True) is True
+        assert stored(born) == {"v": os_.VERSION}  # откатано
+        type(born).objects.filter(pk=born.pk).update(is_published=False)  # 404 «после»
+        with pytest.raises(RuntimeError):  # ядро — `render_error`
+            check(r, born, shown, born=True)
+    finally:
+        connection.set_schema_to_public()
+        connection.tenant = site
 
 
 # ───────── G7: порядок, битый конфиг, журнал ─────────
 
 
-@_BEFORE
 def test_m6g1_g7_born_note_only_after_write(site, sm, monkeypatch):
     born = _page()
     set_config(site, page_blocks={f"seite:{born.slug}": [text_block("pb-own", "Eigener Block")]})
@@ -381,7 +370,6 @@ def test_m6g1_g7_born_note_only_after_write(site, sm, monkeypatch):
     assert ("text", str(born.pk)) not in report.notes["born"]
 
 
-@_BEFORE
 def test_m6g1_g7_born_selected_after_objects(site, sm, monkeypatch):
     calls = []
     real_objects, real_born = sm._objects, sm._born
@@ -400,7 +388,6 @@ def test_m6g1_g7_born_selected_after_objects(site, sm, monkeypatch):
     assert calls.index(("objects_done", "text")) < calls.index(("born", "text"))
 
 
-@_BEFORE
 def test_m6g1_g7_broken_born_config_does_not_stop_mass(site, sm, monkeypatch):
     plain = legacy(_page())
 
@@ -418,7 +405,6 @@ def test_m6g1_g7_broken_born_config_does_not_stop_mass(site, sm, monkeypatch):
         list(sm._born("text", {"i18n": ["en"]}))
 
 
-@_BEFORE
 def test_m6g1_g7_marked_lh_failure_logged(site, sm, monkeypatch, caplog):
     _migrated_copy(site, sm)
 

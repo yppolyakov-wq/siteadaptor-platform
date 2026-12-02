@@ -625,6 +625,10 @@ TRASH_CALLERS = ("migrate", "undo")
 TRASH_KINDS = ("product", "promo")
 USER_KEYS = frozenset({"rows", "sections", "settings", "i18n"})
 SYSTEM_KEYS = frozenset({"v", "src", "lh"})
+#: M6g1 (E1, G1): виды, у которых страница, рождённая «наследует» (`{"v": 1}`), может держать
+#: старые данные — блоки на хосте по слагу (`seite:<slug>`) пишут вкладка формы и импорт.
+#: Пользовательская запись такого вида хранит `lh` старых данных (перенос её не отменяет)
+BORN_KINDS = frozenset({"text"})
 SECTION_KEYS = ("hidden", "order", "seen", "layout")
 LAYOUTS = (LAYOUT_STANDARD, "tabs", "breit")
 GROUP_KEY_MAX = 64
@@ -1350,7 +1354,9 @@ def _check(
         src = structure.get("src")
         if src is not None and src not in SOURCES:
             raise _error("keys")
-        if "lh" in structure and (src != "migrate" or not isinstance(structure["lh"], str)):
+        # `lh` без `src` — пользовательская запись вида `BORN_KINDS` (M6g1 G1)
+        lh_ok = src in (None, "migrate") and isinstance(structure.get("lh"), str)
+        if "lh" in structure and not lh_ok:
             raise _error("keys")
     tenant = tenant if tenant is not None else _tenant()
     sections = _check_sections(r.kind, structure["sections"])
@@ -1634,19 +1640,41 @@ def write(
         ):
             raise _conflict()
         final = {"v": VERSION} if value is None else value  # пользователь снимает src и lh
+        lh = _user_lh(locked.site_config, r, obj)
+        if lh:
+            # M6g1 G1: выбор владельца (сброс, своя копия) перенос не отменяет — `lh` ставит
+            # сервер (пользователь его не присылает)
+            final = {**final, "lh": lh}
         _store(r, final, touch=True)
         _bump_on_commit(locked.schema_name)
     return final
 
 
-def write_system(r: Ref, structure, *, caller, src=None, base=None) -> dict:
+def _user_lh(config, r: Ref, obj) -> str:
+    """M6g1 G1: `lh` старых данных страницы вида `BORN_KINDS` на момент пользовательской
+    записи (формула переноса `structure_migration.legacy_hash`); "" — не тот вид или старых
+    данных нет (тогда позже записанные блоки забирает перенос, E1)."""
+    if r.kind not in BORN_KINDS:
+        return ""
+    from apps.core import structure_migration
+
+    try:
+        lh = structure_migration.legacy_hash(config, r, obj)
+    except (AttributeError, TypeError, ValueError, KeyError) as exc:
+        logger.warning("own structure: legacy hash failed %s kind=%s", type(exc).__name__, r.kind)
+        return ""
+    return "" if lh == structure_migration.EMPTY_LH else lh
+
+
+def write_system(r: Ref, structure, *, caller, src=None, base=None, lh=None) -> dict:
     """Системный вход, целая запись значения: только `SYSTEM_CALLERS` (вне веба). Те же
     проверка и блокировки, без прав; `updated_at` не трогает; кэш — кроме переноса.
 
     `base` — отпечаток значения поля, по которому вызывающий строил кандидата: под
     блокировкой значение обязано быть тем же (иначе `DraftConflict` — пользователь успел
     сохранить свою копию). У `BASE_REQUIRED` он обязателен; без него (клон) запись не идёт
-    поверх «своей» копии."""
+    поверх «своей» копии. `lh` — только «наследует» переноса (`structure=None`,
+    `src="migrate"`): пометка рождённой страницы с `lh` её старых данных (M6g1 G3)."""
     from django.db import transaction
 
     if caller not in SYSTEM_CALLERS:
@@ -1656,8 +1684,12 @@ def write_system(r: Ref, structure, *, caller, src=None, base=None) -> dict:
         raise _error("base")
     if src is not None and src not in SOURCES:
         raise _error("keys")
+    if lh is not None and (structure is not None or src != "migrate" or not isinstance(lh, str)):
+        raise _error("keys")
     if structure is None:
         value = {"v": VERSION, **({"src": src} if src else {})}
+        if lh is not None:
+            value["lh"] = lh
     else:
         payload = dict(structure) if isinstance(structure, dict) else structure
         if isinstance(payload, dict) and caller == "clone":
@@ -1811,12 +1843,13 @@ def _scrub(host: str, rows):
 
 def _markers(value: dict) -> dict:
     """Маркеры `src`/`lh` копии в допустимой форме — правило системной записи (`_check`):
-    `src` из `SOURCES`, `lh` — строка и только при `src="migrate"`; иное снимается."""
+    `src` из `SOURCES`, `lh` — строка и только при `src="migrate"` или без `src`
+    (пользовательская запись вида `BORN_KINDS`, M6g1 G1); иное снимается."""
     src = value.get("src")
-    if not isinstance(src, str) or src not in SOURCES:
+    if src is not None and (not isinstance(src, str) or src not in SOURCES):
         return {}
-    out = {"src": src}
-    if src == "migrate" and isinstance(value.get("lh"), str):
+    out = {"src": src} if src is not None else {}
+    if src in (None, "migrate") and isinstance(value.get("lh"), str):
         out["lh"] = value["lh"]
     return out
 
@@ -2413,6 +2446,10 @@ def _shared_page(norm, kind, r, state, obj=None) -> OwnPage:
     hidden, order, layout = frozenset(sec["hidden"]), tuple(sec["order"]), sec["layout"]
     own_ids: frozenset = frozenset()
     old_host = ""
+    # переводы — с хоста, чьи строки показаны: витрина не тронутой страницы со своими строками
+    # читает старый хост и его переводы (M6g1 G2: `siteui.category_blocks`, `promo_blocks`,
+    # своя страница `seite:<slug>`)
+    tr_host = host
     if state == STATE_LEGACY:
         from apps.tenants import siteconfig
 
@@ -2428,11 +2465,14 @@ def _shared_page(norm, kind, r, state, obj=None) -> OwnPage:
             layout = effective_layout(norm, kind, obj) or LAYOUT_STANDARD
         if kind == "category" and siteconfig.has_own_schema(norm, old_host):
             rows = canonical_rows(host, siteconfig.page_rows(norm, old_host))
+            tr_host = old_host
         elif kind == "promo_group" and old_host in (norm.get("page_blocks") or {}):
             rows = canonical_rows("promo_group", siteconfig.page_rows(norm, old_host))
+            tr_host = old_host
         elif kind == "text" and old_host in (norm.get("page_blocks") or {}):
             # M6d1 (решение 5): страница с блоками — свои строки старого хоста `seite:<slug>`
             rows = canonical_rows(host, siteconfig.page_rows(norm, old_host))
+            tr_host = old_host
         elif kind == "promo" and obj is not None:
             own_ids = frozenset(b["id"] for b in own_blocks(norm, kind, obj))
     return OwnPage(
@@ -2446,7 +2486,7 @@ def _shared_page(norm, kind, r, state, obj=None) -> OwnPage:
         settings=MappingProxyType(_shared_settings(norm, kind)),
         own_ids=own_ids,
         legacy_host=old_host,
-        i18n=MappingProxyType(_overlay_by_id(norm, host, rows)),
+        i18n=MappingProxyType(_overlay_by_id(norm, tr_host, rows)),
     )
 
 

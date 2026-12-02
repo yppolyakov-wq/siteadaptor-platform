@@ -274,7 +274,7 @@ def test_m6e_born_text_page_legacy_blocks_shown_after_transfer(site):
             f"seite:{page.slug}": [text_block("pb-own", "Eigener Block der Seite")],
         },
     )
-    structure_migration.migrate_schema(site, render_check=lambda r, obj, v: True)
+    structure_migration.migrate_schema(site, render_check=lambda r, obj, v, **kw: True)
     page.refresh_from_db()
     site.refresh_from_db()
     set_config(site, **site.site_config)

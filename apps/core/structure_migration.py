@@ -21,7 +21,6 @@ FB-33 стопка 19 M6g1: вид `text` (своя страница, хост `
 
 from __future__ import annotations
 
-import itertools
 import logging
 from collections import Counter, defaultdict
 from collections.abc import Callable
@@ -48,8 +47,9 @@ EMPTY_LH = os_.fingerprint({})
 #: бывает (ревью №1, M6g1 К18)
 CLAIM_KINDS = frozenset({"category", "text"})
 #: M6g1 (E1): виды, у которых объект, рождённый «наследует» (`{"v": 1}` без пометок), может
-#: держать старые данные — блоки на хосте по слагу писали вкладка формы и импорт
-BORN_KINDS = frozenset({"text"})
+#: держать старые данные — блоки на хосте по слагу писали вкладка формы и импорт (список —
+#: у писателя: его пользовательская запись хранит `lh`, G1)
+BORN_KINDS = os_.BORN_KINDS
 #: сбой разбора старых данных объекта (мусорный конфиг, чужой тип поля) — «invalid» на объект
 _BAD_DATA = (AttributeError, TypeError, ValueError, KeyError)
 
@@ -301,28 +301,30 @@ def _objects(kind: str):
 
 def _born(kind: str, config):
     """M6g1 (E1): `(Ref, объект)` вида `BORN_KINDS`, рождённые «наследует» (`{"v": 1}` ровно,
-    без `src`/`lh`/строк), у которых в конфиге есть свой хост по слагу (`seite:<slug>`, в
-    `page_blocks` или в переводах). Системные слаги не выбираются (`_manager`)."""
+    без `src`/`lh`/строк: сброс владельцем хранит `lh`, G1), у которых в конфиге есть свой хост
+    по слагу (`seite:<slug>`, в `page_blocks` или в переводах). Системные слаги не выбираются
+    (`_manager`). Конфиг разбирается при вызове: битый (`page_blocks`/`i18n` не словари) —
+    `TypeError` сразу, а не на середине обхода (G7)."""
     from apps.tenants import siteconfig
 
     if kind not in BORN_KINDS:
-        return
+        return iter(())
     cfg = config if isinstance(config, dict) else {}
-    layers = [cfg] + [x for x in (cfg.get("i18n") or {}).values() if isinstance(x, dict)]
+    i18n = cfg.get("i18n") or {}
+    if not isinstance(i18n, dict):
+        raise TypeError("i18n")
+    hosts = [cfg.get("page_blocks") or {}]
+    hosts += [x.get("page_blocks") or {} for x in i18n.values() if isinstance(x, dict)]
+    if not all(isinstance(x, dict) for x in hosts):
+        raise TypeError("page_blocks")
     prefix = os_.KINDS[kind].prefix
     slugs = sorted(
-        {
-            h[len(prefix) :]
-            for layer in layers
-            for h in (layer.get("page_blocks") or {})
-            if siteconfig.is_content_page_host(h)
-        }
+        {h[len(prefix) :] for x in hosts for h in x if siteconfig.is_content_page_host(h)}
     )
     if not slugs:
-        return
+        return iter(())
     rows = _manager(kind).filter(structure={"v": os_.VERSION}, slug__in=slugs).order_by("pk")
-    for o in rows.iterator(chunk_size=os_.MIGRATE_BATCH):
-        yield os_.Ref(kind, o.pk), o
+    return ((os_.Ref(kind, o.pk), o) for o in rows.iterator(chunk_size=os_.MIGRATE_BATCH))
 
 
 def _is_born(obj) -> bool:
@@ -351,7 +353,14 @@ def _marked_lh(kind: str, config) -> set:
             continue
         try:
             now = legacy_hash(config, os_.ref(kind, obj), obj)
-        except _BAD_DATA:
+        except _BAD_DATA as exc:
+            # G7: хост не считается занятым — сказать в журнал (только тип и pk)
+            logger.warning(
+                "m6 migrate: claimed lh unreadable %s kind=%s pk=%s",
+                type(exc).__name__,
+                kind,
+                obj.pk,
+            )
             continue
         if now != lh:
             out.add(lh)
@@ -397,6 +406,31 @@ def _scan_hosts(raw: dict, norm: dict, report: Report) -> None:
                 report.notes["ghost"].append(f"catalog:{os_.fingerprint(slug)[:12]}")
             elif host not in kept:
                 report.notes["overcap"].append(("category", os_.fingerprint(slug)[:12]))
+    _scan_text_hosts(raw, kept, report)
+
+
+def _scan_text_hosts(raw: dict, kept: set, report: Report) -> None:
+    """M6g1 G5: хосты своих страниц `seite:<slug>` — без страницы (`ghost`, md5 слага) и
+    срезанные потолком нормализации (`overcap`, pk). Системные слаги — хосты типа, живые
+    (R11). `object_structure.is_structure_host` их не видит намеренно (его зовёт Студия)."""
+    from apps.core import content_pages
+    from apps.tenants import siteconfig
+
+    prefix = os_.KINDS["text"].prefix
+    slugs = {
+        h[len(prefix) :]: h
+        for h in (raw.get("page_blocks") or {})
+        if siteconfig.is_content_page_host(h) and h[len(prefix) :] not in content_pages.SYSTEM_PAGES
+    }
+    if not slugs:
+        return
+    model = os_.model_of("text")
+    found = dict(model.objects.filter(slug__in=list(slugs)).values_list("slug", "pk"))
+    for slug, host in sorted(slugs.items()):
+        if slug not in found:
+            report.notes["ghost"].append(f"{prefix}{os_.fingerprint(slug)[:12]}")
+        elif host not in kept:
+            report.notes["overcap"].append(("text", str(found[slug])))
 
 
 def _unknown_versions(report: Report) -> None:
@@ -468,14 +502,24 @@ def _log_failure(exc, schema: str, kind: str, ident: str) -> None:
 
 
 def _write_one(
-    tenant, config, chash: str, r: os_.Ref, value: dict | None, lh: str, base: str = EMPTY_LH
+    tenant,
+    config,
+    chash: str,
+    r: os_.Ref,
+    value: dict | None,
+    lh: str,
+    base: str = EMPTY_LH,
+    *,
+    born: bool = False,
 ) -> bool:
     """Одна внешняя транзакция на объект. `value=None` — «наследует» с `lh`. → записано ли
     (False — объект уже не `{}`, удалён или строка занята). Под блокировкой сайта и строки
     объекта старые данные объекта (`page_override`, `page_style`, слаг) перечитываются и
     сверяются с `lh` кандидата: правка владельца между кандидатом и записью — `_Changed`, а не
     копия по старому значению (ревью №7). `base` — отпечаток поля, по которому строился
-    кандидат (`{}`; у рождённой `{"v": 1}` — её, M6g1): иначе писатель откажет `DraftConflict`."""
+    кандидат (`{}`; у рождённой `{"v": 1}` — её, M6g1): иначе писатель откажет `DraftConflict`.
+    `born` — рождённая «наследует»: пометка с `lh` входом писателя по `base` (M6g1 G3; пачка
+    `mark_inherit_batch` берёт только `{}`)."""
     from django.db import transaction
 
     with transaction.atomic(durable=True):
@@ -488,6 +532,9 @@ def _write_one(
             return False
         if legacy_hash(config, r, obj) != lh:
             raise _Changed
+        if value is None and born:
+            os_.write_system(r, None, caller="migrate", src="migrate", base=base, lh=lh)
+            return True
         if value is None:
             return bool(os_.mark_inherit_batch(r.kind, [obj.pk], config_hash=lh))
         os_.write_system(r, {**value, "lh": lh}, caller="migrate", src="migrate", base=base)
@@ -587,10 +634,12 @@ def _invalid(state, kind: str, ident: str, exc: Exception, report: Report) -> No
     )
 
 
-def _render(state, r, obj, shown, report, render_check, verified) -> str | None:
+def _render(state, r, obj, shown, report, render_check, verified, born=False) -> str | None:
     """Сверка HTML (`--verify-render`). → причина пропуска, "" — совпало или не сверялось,
     None — пропуск без памятки (занято / сбой рендера, ревью №2). Пара без HTML (страницы
-    нет ни до, ни после) — «не сверено» в `notes`, квоту не тратит (ревью №4)."""
+    нет ни до, ни после) — «не сверено» в `notes`, квоту не тратит (ревью №4). У рождённой
+    (`born`) HTML «до» — без её старых блоков: сверка — `render_check(..., born=True)`,
+    страница с копией отдаётся и несёт блоки копии; иначе — сбой (`render_error`, G6)."""
     from django.db import OperationalError
 
     kind, ident = r.kind, _ident(r)
@@ -598,7 +647,7 @@ def _render(state, r, obj, shown, report, render_check, verified) -> str | None:
     if render_check is None or (limit is not None and verified[kind] >= limit):
         return ""
     try:
-        same = render_check(r, obj, shown)
+        same = render_check(r, obj, shown, born=True) if born else render_check(r, obj, shown)
     except OperationalError as exc:
         if config_migration.is_lock_timeout(exc):
             report.skipped[SKIP_BUSY].append((kind, ident))
@@ -632,11 +681,10 @@ def _one(tenant, state, r, obj, lh, report, render_check, verified) -> None:
         state["new_memo"][memo_key] = old
         return
     if lh in state["claimed"][kind]:
-        # хост уже отдан помеченному владельцу (Р3-A8): его мёртвые данные не копируем;
-        # рождённая «наследует» и так наследует — без записи (M6g1)
+        # хост уже отдан помеченному владельцу (Р3-A8): его мёртвые данные не копируем; и
+        # рождённая «наследует» — пометкой с `lh` (G3: иначе вечный остаток `no_lh`)
         report.notes["claimed"].append((kind, ident))
-        if not born:
-            _commit(tenant, state, r, obj, None, lh, report)
+        _commit(tenant, state, r, obj, None, lh, report)
         return
     for attempt in (0, 1):
         try:
@@ -644,23 +692,17 @@ def _one(tenant, state, r, obj, lh, report, render_check, verified) -> None:
         except (SchemaError, *_BAD_DATA) as exc:
             _invalid(state, kind, ident, exc, report)
             return
-        if born and value is None:
-            # M6g1 (E1): старые данные рождённой совпали с общей — она их и так показывает
-            report.notes["born_same"].append((kind, ident))
-            return
         # сверка «до = после» — и у «наследует»: кандидат, потерявший отличие, совпал бы
         # с общей, и пометка молча сменила бы вид страницы. У рождённой «до» — как показал бы
-        # старый путь (её старые блоки сейчас не видны — их и возвращает перенос, E1)
+        # старый путь (её старые блоки сейчас не видны — их и возвращает перенос, E1); её
+        # старые данные, совпавшие с общей, — пометка с `lh` (G3)
         shown = {"v": os_.VERSION, **(value or {})}
         key = r.key if r.kind == "promo_group" else None
         before = signature(state["config"], kind, obj, key=key, legacy=born)
         after = signature(state["config"], kind, obj, shown, key=key)
         reason = SKIP_SIGNATURE if before != after else ""
-        if born and not reason:
-            # HTML «до» у рождённой — без её старых блоков: сверять нечего, имя — в отчёт
-            report.notes["born"].append((kind, ident))
-        elif not reason and value is not None:
-            reason = _render(state, r, obj, shown, report, render_check, verified)
+        if not reason and value is not None:
+            reason = _render(state, r, obj, shown, report, render_check, verified, born)
             if reason is None:
                 return
         if reason:
@@ -670,13 +712,13 @@ def _one(tenant, state, r, obj, lh, report, render_check, verified) -> None:
         if value is not None and kind == "event" and getattr(obj, "series_id", None):
             state["series"][(obj.series_id, os_.fingerprint(value))].append((kind, ident))
         try:
-            _commit(tenant, state, r, obj, value, lh, report)
-            return
+            done = _commit(tenant, state, r, obj, value, lh, report)
         except _Stale:
             if attempt:
                 report.skipped[SKIP_BUSY].append((kind, ident))
                 return
             _reload(tenant, state)
+            continue
         except (_Changed, DraftConflict):
             report.skipped[SKIP_CHANGED].append((kind, ident))
             return
@@ -689,44 +731,66 @@ def _one(tenant, state, r, obj, lh, report, render_check, verified) -> None:
                 raise
             report.skipped[SKIP_BUSY].append((kind, ident))
             return
+        if born and done:
+            # имя рождённой — в отчёт после записи (G7): копия — «born», пометка — «born_same»
+            report.notes["born" if value is not None else "born_same"].append((kind, ident))
+        return
 
 
-def _commit(tenant, state, r, obj, value, lh, report) -> None:
+def _commit(tenant, state, r, obj, value, lh, report) -> bool:
+    """Запись кандидата (`_write_one`). → записано ли (False — SKIP_CHANGED уже в отчёте)."""
     kind, ident = r.kind, _ident(r)
-    base = os_.fingerprint(obj.structure) if _is_born(obj) else EMPTY_LH
+    born = _is_born(obj)
+    base = os_.fingerprint(obj.structure) if born else EMPTY_LH
     if not state["dry_run"] and not _write_one(
-        tenant, state["config"], state["hash"], r, value, lh, base
+        tenant, state["config"], state["hash"], r, value, lh, base, born=born
     ):
         report.skipped[SKIP_CHANGED].append((kind, ident))
-        return
+        return False
     (report.own if value is not None else report.inherit)[kind] += 1
     if value is not None:
         report.owned.append((kind, ident))
+    return True
+
+
+def _step(tenant, state, kind, r, obj, report, render_check, verified, mass: list) -> None:
+    """Один объект прохода: старые данные → пустые в массовую пометку, иначе `_one`."""
+    from apps.core.aufbau_draft import DraftConflict
+
+    ident = _ident(r)
+    try:
+        lh = legacy_hash(state["config"], r, obj)
+    except _BAD_DATA as exc:
+        _invalid(state, kind, ident, exc, report)
+        return
+    if lh == EMPTY_LH:
+        if not _is_born(obj):  # рождённая без старых данных уже наследует
+            mass.append((r, obj))
+        return
+    try:
+        _one(tenant, state, r, obj, lh, report, render_check, verified)
+    except (_Changed, DraftConflict):
+        report.skipped[SKIP_CHANGED].append((kind, ident))
+    except Exception as exc:  # noqa: BLE001 — сбой объекта не роняет схему (S-9)
+        _log_failure(exc, state["schema"], kind, ident)
+        report.failed.append((kind, ident, type(exc).__name__))
 
 
 def _migrate_kind(tenant, state, kind: str, report: Report, render_check, verified) -> None:
-    from apps.core.aufbau_draft import DraftConflict
-
     state["claimed"][kind] = _marked_lh(kind, state["config"])
-    mass = []
-    for r, obj in itertools.chain(_objects(kind), _born(kind, state["config"])):
-        ident = _ident(r)
-        try:
-            lh = legacy_hash(state["config"], r, obj)
-        except _BAD_DATA as exc:
-            _invalid(state, kind, ident, exc, report)
-            continue
-        if lh == EMPTY_LH:
-            if not _is_born(obj):  # рождённая без старых данных уже наследует
-                mass.append((r, obj))
-            continue
-        try:
-            _one(tenant, state, r, obj, lh, report, render_check, verified)
-        except (_Changed, DraftConflict):
-            report.skipped[SKIP_CHANGED].append((kind, ident))
-        except Exception as exc:  # noqa: BLE001 — сбой объекта не роняет схему (S-9)
-            _log_failure(exc, state["schema"], kind, ident)
-            report.failed.append((kind, ident, type(exc).__name__))
+    mass: list = []
+    args = (report, render_check, verified, mass)
+    for r, obj in _objects(kind):
+        _step(tenant, state, kind, r, obj, *args)
+    # G7: рождённые — отдельным проходом по конфигу после возможного `_reload` первого;
+    # битый конфиг — пропуск «invalid» на вид, массовая пометка `{}` идёт
+    try:
+        born = _born(kind, state["config"])
+    except _BAD_DATA as exc:
+        _invalid(state, kind, "-", exc, report)
+        born = ()
+    for r, obj in born:
+        _step(tenant, state, kind, r, obj, *args)
     _mark_mass(tenant, state, kind, mass, report)
 
 
