@@ -41342,3 +41342,79 @@ msgstr "Yalnızca görüntüleme"
 
 msgid "Sie können diese Seite ansehen, aber nicht ändern. Dafür brauchen Sie das Recht, dieses Objekt zu bearbeiten."
 msgstr "Bu sayfayı görüntüleyebilirsiniz ama değiştiremezsiniz. Bunun için bu öğeyi düzenleme yetkiniz olmalıdır."
+
+#. FB-33 стопка 19 (M6e2): счёт, «Gilt für» и слова вида — Kombi, Blog, Lehrer, Textseite; R9
+#, python-format
+msgid "%(n)s Kombi"
+msgid_plural "%(n)s Kombis"
+msgstr[0] "%(n)s kombi"
+msgstr[1] "%(n)s kombi"
+
+#, python-format
+msgid "%(n)s Blogbeitrag"
+msgid_plural "%(n)s Blogbeiträge"
+msgstr[0] "%(n)s blog yazısı"
+msgstr[1] "%(n)s blog yazısı"
+
+#, python-format
+msgid "%(n)s Lehrer"
+msgid_plural "%(n)s Lehrer"
+msgstr[0] "%(n)s öğretmen"
+msgstr[1] "%(n)s öğretmen"
+
+#, python-format
+msgid "%(n)s Textseite"
+msgid_plural "%(n)s Textseiten"
+msgstr[0] "%(n)s metin sayfası"
+msgstr[1] "%(n)s metin sayfası"
+
+#, python-format
+msgid "Gilt für %(n)s von %(m)s Kombi."
+msgid_plural "Gilt für %(n)s von %(m)s Kombis."
+msgstr[0] "%(m)s kombiden %(n)s için geçerli."
+msgstr[1] "%(m)s kombiden %(n)s için geçerli."
+
+#, python-format
+msgid "Gilt für %(n)s von %(m)s Blogbeitrag."
+msgid_plural "Gilt für %(n)s von %(m)s Blogbeiträgen."
+msgstr[0] "%(m)s blog yazısından %(n)s için geçerli."
+msgstr[1] "%(m)s blog yazısından %(n)s için geçerli."
+
+#, python-format
+msgid "Gilt für %(n)s von %(m)s Lehrer."
+msgid_plural "Gilt für %(n)s von %(m)s Lehrern."
+msgstr[0] "%(m)s öğretmenden %(n)s için geçerli."
+msgstr[1] "%(m)s öğretmenden %(n)s için geçerli."
+
+#, python-format
+msgid "Gilt für %(n)s von %(m)s Textseite."
+msgid_plural "Gilt für %(n)s von %(m)s Textseiten."
+msgstr[0] "%(m)s metin sayfasından %(n)s için geçerli."
+msgstr[1] "%(m)s metin sayfasından %(n)s için geçerli."
+
+msgid "dieses Kombi-Angebots"
+msgstr "bu kombinin"
+
+msgid "dieses Beitrags"
+msgstr "bu yazının"
+
+msgid "bei jedem Lehrer"
+msgstr "her öğretmende"
+
+msgid "dieses Lehrers"
+msgstr "bu öğretmenin"
+
+msgid "bei allen Lehrern"
+msgstr "tüm öğretmenlerde"
+
+msgid "bei jeder Textseite"
+msgstr "her metin sayfasında"
+
+msgid "dieser Textseite"
+msgstr "bu metin sayfasının"
+
+msgid "bei allen Textseiten"
+msgstr "tüm metin sayfalarında"
+
+msgid "Verschieben über „⋯“."
+msgstr "“⋯” ile taşıyın."

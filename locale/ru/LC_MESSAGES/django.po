@@ -41592,3 +41592,95 @@ msgstr "Только просмотр"
 
 msgid "Sie können diese Seite ansehen, aber nicht ändern. Dafür brauchen Sie das Recht, dieses Objekt zu bearbeiten."
 msgstr "Эту страницу можно смотреть, но не менять. Для этого нужно право редактировать этот объект."
+
+#. FB-33 стопка 19 (M6e2): счёт, «Gilt für» и слова вида — Kombi, Blog, Lehrer, Textseite; R9
+#, python-format
+msgid "%(n)s Kombi"
+msgid_plural "%(n)s Kombis"
+msgstr[0] "%(n)s комбо"
+msgstr[1] "%(n)s комбо"
+msgstr[2] "%(n)s комбо"
+msgstr[3] "%(n)s комбо"
+
+#, python-format
+msgid "%(n)s Blogbeitrag"
+msgid_plural "%(n)s Blogbeiträge"
+msgstr[0] "%(n)s запись блога"
+msgstr[1] "%(n)s записи блога"
+msgstr[2] "%(n)s записей блога"
+msgstr[3] "%(n)s записи блога"
+
+#, python-format
+msgid "%(n)s Lehrer"
+msgid_plural "%(n)s Lehrer"
+msgstr[0] "%(n)s преподаватель"
+msgstr[1] "%(n)s преподавателя"
+msgstr[2] "%(n)s преподавателей"
+msgstr[3] "%(n)s преподавателя"
+
+#, python-format
+msgid "%(n)s Textseite"
+msgid_plural "%(n)s Textseiten"
+msgstr[0] "%(n)s текстовая страница"
+msgstr[1] "%(n)s текстовые страницы"
+msgstr[2] "%(n)s текстовых страниц"
+msgstr[3] "%(n)s текстовой страницы"
+
+#, python-format
+msgid "Gilt für %(n)s von %(m)s Kombi."
+msgid_plural "Gilt für %(n)s von %(m)s Kombis."
+msgstr[0] "Действует для %(n)s из %(m)s комбо."
+msgstr[1] "Действует для %(n)s из %(m)s комбо."
+msgstr[2] "Действует для %(n)s из %(m)s комбо."
+msgstr[3] "Действует для %(n)s из %(m)s комбо."
+
+#, python-format
+msgid "Gilt für %(n)s von %(m)s Blogbeitrag."
+msgid_plural "Gilt für %(n)s von %(m)s Blogbeiträgen."
+msgstr[0] "Действует для %(n)s из %(m)s записи блога."
+msgstr[1] "Действует для %(n)s из %(m)s записей блога."
+msgstr[2] "Действует для %(n)s из %(m)s записей блога."
+msgstr[3] "Действует для %(n)s из %(m)s записей блога."
+
+#, python-format
+msgid "Gilt für %(n)s von %(m)s Lehrer."
+msgid_plural "Gilt für %(n)s von %(m)s Lehrern."
+msgstr[0] "Действует для %(n)s из %(m)s преподавателя."
+msgstr[1] "Действует для %(n)s из %(m)s преподавателей."
+msgstr[2] "Действует для %(n)s из %(m)s преподавателей."
+msgstr[3] "Действует для %(n)s из %(m)s преподавателей."
+
+#, python-format
+msgid "Gilt für %(n)s von %(m)s Textseite."
+msgid_plural "Gilt für %(n)s von %(m)s Textseiten."
+msgstr[0] "Действует для %(n)s из %(m)s текстовой страницы."
+msgstr[1] "Действует для %(n)s из %(m)s текстовых страниц."
+msgstr[2] "Действует для %(n)s из %(m)s текстовых страниц."
+msgstr[3] "Действует для %(n)s из %(m)s текстовых страниц."
+
+msgid "dieses Kombi-Angebots"
+msgstr "этого комбо"
+
+msgid "dieses Beitrags"
+msgstr "этой записи"
+
+msgid "bei jedem Lehrer"
+msgstr "у каждого преподавателя"
+
+msgid "dieses Lehrers"
+msgstr "этого преподавателя"
+
+msgid "bei allen Lehrern"
+msgstr "у всех преподавателей"
+
+msgid "bei jeder Textseite"
+msgstr "на каждой текстовой странице"
+
+msgid "dieser Textseite"
+msgstr "этой текстовой страницы"
+
+msgid "bei allen Textseiten"
+msgstr "на всех текстовых страницах"
+
+msgid "Verschieben über „⋯“."
+msgstr "Переместить — через «⋯»."
