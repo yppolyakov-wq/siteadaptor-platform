@@ -708,6 +708,8 @@ c) история броней (email-связка с Customer) → d) наст�
     - ⏳ ст.18 · 18d-9 — `SYSTEM_CALLER_FILES` содержит `demo_i18n.py`, хотя вызовов писателя там больше нет (стык `ade2973`) — убрать из перечня.
     - ⏳ ст.18 · 18d-10 — `test_m6_readers_classified` красный: `structure_migration.py` не в перечне читателей — стопка 19.
     - ⏳ ст.18 · 18d-11 — `plan_check`: не знает удалённых файлов (обозначение «удалён срезом») и коммитов `.po` координатора в worktree среза; формат «ветка → ветка стопки» в колонке «Ветка» не читался.
+    - ⏳ ст.19 · 19-cscart-lock — `apps/imports/cscart.py::apply_design` пишет `site_config` копией без блокировки `Tenant` (`:1414, 1547-1549`); вход только из команды `import_cscart`, LOW (план стопки 19 §2а).
+    - ⏳ ст.19 · 19-cscart-web — если импорт CS-Cart появится в кабинете: создание страниц и правка `info` — через `write` с правами импортирующего, не `write_system` (план стопки 19 §2а).
     - ⏳ ст.13 · S13-mark-paid — тело `mark_*_paid` трижды (`booking`, `stays`, `events/payments.py`) и второй платёж заказа inline в `orders/payments.py:592-633` рядом с `payment_holds.is_extra_payment/record_extra_payment` — свести в один помощник (итоговое ревью стопки 13).
     - ⏳ ст.1 · 1.6a — старый конструктор (`site_home.html`) подписывает виды FAQ по `SECTION_STYLE_LABELS`, не по `faq_views` (`siteconfig.py:4766`).
     - ⏳ ст.1 · 1.12 — `media_registry` не учитывает фото блоков (при сборке мусора медиа — `INACTIVE_FIELDS`).

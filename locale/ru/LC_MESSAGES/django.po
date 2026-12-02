@@ -41552,3 +41552,43 @@ msgstr "«%(name)s» показан"
 #. M6c4.1 (18d): решение 31
 msgid "Nicht gespeicherte Änderungen bleiben als Entwurf erhalten und werden noch nicht veröffentlicht. Weiter?"
 msgstr "Несохранённые изменения останутся черновиком и пока не будут опубликованы. Продолжить?"
+
+#. FB-33 стопка 19 (P19): план fb33-stack19-plan-2026-12-02.md §5
+msgid "Wie alle Kombiseiten"
+msgstr "Как все страницы комбо"
+
+msgid "Wie alle Blogbeiträge"
+msgstr "Как все записи блога"
+
+msgid "Wie alle Lehrerseiten"
+msgstr "Как все страницы преподавателей"
+
+msgid "Wie alle Textseiten"
+msgstr "Как все текстовые страницы"
+
+msgid "Für alle Kombis"
+msgstr "Для всех комбо"
+
+msgid "Für alle Blogbeiträge"
+msgstr "Для всех записей блога"
+
+msgid "Für alle Lehrer"
+msgstr "Для всех преподавателей"
+
+msgid "Für alle Textseiten"
+msgstr "Для всех текстовых страниц"
+
+msgid "Blogbeiträge"
+msgstr "Записи блога"
+
+msgid "Textseiten"
+msgstr "Текстовые страницы"
+
+msgid "Lehrerseite"
+msgstr "Страница преподавателя"
+
+msgid "Nur ansehen"
+msgstr "Только просмотр"
+
+msgid "Sie können diese Seite ansehen, aber nicht ändern. Dafür brauchen Sie das Recht, dieses Objekt zu bearbeiten."
+msgstr "Эту страницу можно смотреть, но не менять. Для этого нужно право редактировать этот объект."

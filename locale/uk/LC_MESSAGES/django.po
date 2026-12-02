@@ -41539,3 +41539,43 @@ msgstr "«%(name)s» показано"
 #. M6c4.1 (18d): решение 31
 msgid "Nicht gespeicherte Änderungen bleiben als Entwurf erhalten und werden noch nicht veröffentlicht. Weiter?"
 msgstr "Незбережені зміни залишаться чернеткою і поки не будуть опубліковані. Продовжити?"
+
+#. FB-33 стопка 19 (P19): план fb33-stack19-plan-2026-12-02.md §5
+msgid "Wie alle Kombiseiten"
+msgstr "Як усі сторінки комбо"
+
+msgid "Wie alle Blogbeiträge"
+msgstr "Як усі записи блогу"
+
+msgid "Wie alle Lehrerseiten"
+msgstr "Як усі сторінки викладачів"
+
+msgid "Wie alle Textseiten"
+msgstr "Як усі текстові сторінки"
+
+msgid "Für alle Kombis"
+msgstr "Для всіх комбо"
+
+msgid "Für alle Blogbeiträge"
+msgstr "Для всіх записів блогу"
+
+msgid "Für alle Lehrer"
+msgstr "Для всіх викладачів"
+
+msgid "Für alle Textseiten"
+msgstr "Для всіх текстових сторінок"
+
+msgid "Blogbeiträge"
+msgstr "Записи блогу"
+
+msgid "Textseiten"
+msgstr "Текстові сторінки"
+
+msgid "Lehrerseite"
+msgstr "Сторінка викладача"
+
+msgid "Nur ansehen"
+msgstr "Лише перегляд"
+
+msgid "Sie können diese Seite ansehen, aber nicht ändern. Dafür brauchen Sie das Recht, dieses Objekt zu bearbeiten."
+msgstr "Цю сторінку можна переглядати, але не змінювати. Для цього потрібне право редагувати цей об'єкт."

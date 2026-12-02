@@ -2,7 +2,7 @@
 
 План `docs/fb33-m6-plan-2026-11-27.md` §6.2 (перечень А / Б / В), §12.1 (сторожа «до»),
 §15 замки 37, 41, 48. Замок 37 — сквозной: зелёным он становится на верхушке стопки
-(все строки А переведены на `page()`), там координатор снимает strict xfail.
+(все строки А переведены на `page()`); перечень пополнен стопкой 19 (P19, 18d-10).
 """
 
 from __future__ import annotations
@@ -84,7 +84,8 @@ B = {
 #: В — не правятся, с причиной
 _FIXED = "только фикс-хост типа страницы через тег `page_blocks`; хоста объекта нет"
 C = {
-    "apps/imports/cscart.py": "пишет только `info` и `seite:` (стопка 19, M6g1)",
+    "apps/imports/cscart.py": "пишет только хост типа `info`; `ContentPage` рождается наследующей (план стопки 19 §2а)",
+    "apps/core/structure_migration.py": "ядро переноса (M6b3): читает старое хранилище ради `candidate` (18d-10)",
     "apps/tenants/onboarding.py": "общие хосты типов при создании сайта",
     "apps/tenants/sitetemplates.py": "общие хосты типов при создании сайта",
     "apps/core/page_axes_migration.py": "FB-31.7 по индексу `build_index` (фильтр `{}` — А-24)",
@@ -163,7 +164,8 @@ def test_m6_raw_config_files_classified_before_code():
 
 
 @pytest.mark.xfail(
-    strict=True, reason="сквозной (§11.1): строки А других срезов ещё читают мимо `page()`"
+    strict=True,
+    reason="18d-10: перечень полон (P19 стопки 19); третье условие «строки А на Python зовут `page()`» красное на 15 писателях/обходчиках/охранах — вопрос владельцу (план стопки 19 §9 В4)",
 )
 def test_m6_readers_classified():
     found = _found()

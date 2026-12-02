@@ -41155,3 +41155,43 @@ msgstr "“%(name)s” shown"
 #. M6c4.1 (18d): решение 31
 msgid "Nicht gespeicherte Änderungen bleiben als Entwurf erhalten und werden noch nicht veröffentlicht. Weiter?"
 msgstr "Unsaved changes are kept as a draft and are not published yet. Continue?"
+
+#. FB-33 стопка 19 (P19): план fb33-stack19-plan-2026-12-02.md §5
+msgid "Wie alle Kombiseiten"
+msgstr "Like all combo pages"
+
+msgid "Wie alle Blogbeiträge"
+msgstr "Like all blog posts"
+
+msgid "Wie alle Lehrerseiten"
+msgstr "Like all teacher pages"
+
+msgid "Wie alle Textseiten"
+msgstr "Like all text pages"
+
+msgid "Für alle Kombis"
+msgstr "For all combos"
+
+msgid "Für alle Blogbeiträge"
+msgstr "For all blog posts"
+
+msgid "Für alle Lehrer"
+msgstr "For all teachers"
+
+msgid "Für alle Textseiten"
+msgstr "For all text pages"
+
+msgid "Blogbeiträge"
+msgstr "Blog posts"
+
+msgid "Textseiten"
+msgstr "Text pages"
+
+msgid "Lehrerseite"
+msgstr "Teacher page"
+
+msgid "Nur ansehen"
+msgstr "View only"
+
+msgid "Sie können diese Seite ansehen, aber nicht ändern. Dafür brauchen Sie das Recht, dieses Objekt zu bearbeiten."
+msgstr "You can view this page but not change it. To do so, you need permission to edit this item."

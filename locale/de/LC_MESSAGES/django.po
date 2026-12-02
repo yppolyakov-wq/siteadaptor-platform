@@ -41242,3 +41242,43 @@ msgstr "„%(name)s“ eingeblendet"
 #. M6c4.1 (18d): решение 31
 msgid "Nicht gespeicherte Änderungen bleiben als Entwurf erhalten und werden noch nicht veröffentlicht. Weiter?"
 msgstr "Nicht gespeicherte Änderungen bleiben als Entwurf erhalten und werden noch nicht veröffentlicht. Weiter?"
+
+#. FB-33 стопка 19 (P19): план fb33-stack19-plan-2026-12-02.md §5
+msgid "Wie alle Kombiseiten"
+msgstr "Wie alle Kombiseiten"
+
+msgid "Wie alle Blogbeiträge"
+msgstr "Wie alle Blogbeiträge"
+
+msgid "Wie alle Lehrerseiten"
+msgstr "Wie alle Lehrerseiten"
+
+msgid "Wie alle Textseiten"
+msgstr "Wie alle Textseiten"
+
+msgid "Für alle Kombis"
+msgstr "Für alle Kombis"
+
+msgid "Für alle Blogbeiträge"
+msgstr "Für alle Blogbeiträge"
+
+msgid "Für alle Lehrer"
+msgstr "Für alle Lehrer"
+
+msgid "Für alle Textseiten"
+msgstr "Für alle Textseiten"
+
+msgid "Blogbeiträge"
+msgstr "Blogbeiträge"
+
+msgid "Textseiten"
+msgstr "Textseiten"
+
+msgid "Lehrerseite"
+msgstr "Lehrerseite"
+
+msgid "Nur ansehen"
+msgstr "Nur ansehen"
+
+msgid "Sie können diese Seite ansehen, aber nicht ändern. Dafür brauchen Sie das Recht, dieses Objekt zu bearbeiten."
+msgstr "Sie können diese Seite ansehen, aber nicht ändern. Dafür brauchen Sie das Recht, dieses Objekt zu bearbeiten."
