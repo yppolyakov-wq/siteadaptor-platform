@@ -41358,3 +41358,7 @@ msgstr "bei allen Textseiten"
 
 msgid "Verschieben über „⋯“."
 msgstr "Verschieben über „⋯“."
+
+#. FB-33 стопка 19 (M6e2, ревью a11y E-4): подсказка экрана в режиме «Nur ansehen»
+msgid "Tippen Sie links auf einen Block, um seine Einstellungen anzusehen."
+msgstr "Tippen Sie links auf einen Block, um seine Einstellungen anzusehen."
