@@ -195,7 +195,8 @@ def test_m6e2_system_slug_text_code_refused(site, monkeypatch):
 
     ContentPage.objects.create(slug="ueber-uns", title="Über uns")
     code = "text@seite:ueber-uns"
-    assert site_schema.host_for(code) == ""
+    with pytest.raises(site_schema.SchemaError, match="page"):
+        site_schema.resolve(site, code)
     request = RequestFactory().post("/dashboard/site/aufbau/", {})
     SessionMiddleware(lambda r: None).process_request(request)
     request.tenant = site
