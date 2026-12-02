@@ -16,5 +16,5 @@
   {% include "storefront/_page_body.html" with body=page_body %}
 </article>
 {% comment %}M21.11 P3: блоки после текста.{% endcomment %}
-<div class="{% text_width_class %}">{% if pb_shared %}{% page_blocks "textseite" tail_part %}{% else %}{% page_blocks pb_host tail_part %}{% endif %}</div>
+<div class="{% text_width_class %}">{% if pb_shared %}{% page_blocks "textseite" tail_part %}{% elif page_flow %}{% page_blocks pb_host tail_part %}{% else %}{% page_blocks pb_host %}{% endif %}</div>
 {% endblock %}
