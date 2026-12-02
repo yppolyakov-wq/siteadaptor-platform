@@ -142,6 +142,8 @@ _CLOSED_REASONS = {
 #: поэтому без «in der Liste» (список под модальным окном инертен)
 _ACT_HIDE_MOVE = gettext_lazy("Ausblenden und Verschieben über „⋯“.")
 _ACT_HIDE = gettext_lazy("Ausblenden über „⋯“.")
+#: стопка 19 M6e2 (R9): строку скрыть нельзя (🔒, конфигуратор Kombi), переместить — можно
+_ACT_MOVE = gettext_lazy("Verschieben über „⋯“.")
 #: ответ владельца (план стопки 12 §11): у скрытой строки — текст, кнопки в окне нет
 _ACT_SHOW = gettext_lazy("Schließen Sie das Fenster; dann „Einblenden“ unter „Ausgeblendet“.")
 _VISIBLE = gettext_lazy("sichtbar.")
@@ -882,6 +884,8 @@ def _content_visibility(
         actions = str(_ACT_HIDE_MOVE)
     elif can_hide:
         actions = str(_ACT_HIDE)
+    elif selected.get("can_up") or selected.get("can_down"):
+        actions = str(_ACT_MOVE)
     else:
         actions = ""
     if key in detail_parts.food_locked(module, getattr(tenant, "business_type", None)):

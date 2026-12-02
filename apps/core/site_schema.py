@@ -44,6 +44,10 @@ _SAMPLES = {
     "combo": ("apps.catalog.models", "Combo", {"is_active": True}),  # FB-32 S6g-3
     # стопка 19 M6e2: запись блога — по слагу (`_OBJECT_PREVIEW_ROUTES`)
     "blog_post": ("apps.events.models", "BlogPost", {"is_published": True}),
+    # R6: «Lehrerseite» — первый активный учитель (`/lehrer/<pk>/`); «Textseite» — первая
+    # опубликованная своя страница по слагу (системные слаги — не свои, `_preview_qs`)
+    "teacher": ("apps.events.models", "Teacher", {"is_active": True}),
+    "textseite": ("apps.core.models", "ContentPage", {"is_published": True}),
 }
 
 
@@ -112,7 +116,12 @@ def _preview_url(pt) -> str:
 
         module, model_name, flt = sample
         model = getattr(importlib.import_module(module), model_name)
-        obj = _inheriting_first(model.objects.filter(**flt).order_by("pk"))
+        queryset = model.objects.filter(**flt)
+        if pt.code == "textseite":
+            from apps.core import object_structure
+
+            queryset = queryset.exclude(object_structure.not_objects_q("text"))
+        obj = _inheriting_first(queryset.order_by("pk"))
         if obj is not None and hasattr(obj, "get_absolute_url"):
             try:
                 return obj.get_absolute_url()
@@ -588,11 +597,24 @@ OBJECT_WORDS = {
     "promo": {"every": gettext_lazy("bei jeder Aktion"), "all": gettext_lazy("bei allen Aktionen")},
     "combo": {
         "every": gettext_lazy("bei jedem Kombi-Angebot"),
+        "this": gettext_lazy("dieses Kombi-Angebots"),
         "all": gettext_lazy("bei allen Kombi-Angeboten"),
     },
     "post": {
         "every": gettext_lazy("bei jedem Beitrag"),
+        "this": gettext_lazy("dieses Beitrags"),
         "all": gettext_lazy("bei allen Beiträgen"),
+    },
+    # стопка 19 M6e2: общие типы своих структур «Lehrerseite» и «Textseite»
+    "teacher": {
+        "every": gettext_lazy("bei jedem Lehrer"),
+        "this": gettext_lazy("dieses Lehrers"),
+        "all": gettext_lazy("bei allen Lehrern"),
+    },
+    "text": {
+        "every": gettext_lazy("bei jeder Textseite"),
+        "this": gettext_lazy("dieser Textseite"),
+        "all": gettext_lazy("bei allen Textseiten"),
     },
 }
 #: общий хост детали → вид объекта для `OBJECT_WORDS` (у событий и туров хост один — вид
@@ -605,16 +627,25 @@ _HOST_WORD_KIND = {
     "promo_detail": "promo",
     "combo_detail": "combo",
     "blog_post": "post",
+    "teacher_detail": "teacher",
+    "textseite": "text",
 }
+#: стопка 19 M6e2: вид объекта (`detail_parts.object_kind`) → ключ `OBJECT_WORDS`, где они разные
+_OBJECT_WORD_KIND = {"blog_post": "post"}
 
 
 def word_kind(host: str, only: str = "") -> str:
     """FB-33 M5d-2: вид объекта (ключ `OBJECT_WORDS`) по хосту строк — общему или одного
-    объекта; "" — у страницы объектов нет (корзина, текст). `only` — чей раздел на общем
-    хосте событий и туров."""
+    объекта (стопка 19 M6e2: и своей страницы `seite:<slug>` — «Textseite»); "" — у страницы
+    объектов нет (корзина, «Über uns», «Versand»). `only` — чей раздел на общем хосте событий
+    и туров."""
     from apps.core import detail_parts
+    from apps.tenants import siteconfig
 
-    kind = detail_parts.object_kind(host) or _HOST_WORD_KIND.get(host or "", "")
+    kind = detail_parts.object_kind(host)
+    kind = _OBJECT_WORD_KIND.get(kind, kind) or _HOST_WORD_KIND.get(host or "", "")
+    if not kind and siteconfig.is_content_page_host(host or ""):
+        kind = "text"
     if kind == "event" and only in OBJECT_WORDS:
         return only
     return kind
@@ -648,6 +679,7 @@ _OBJECT_PREVIEW_ROUTES = {
     "tour": ("storefront-tour", "slug"),
     "category": ("storefront-category", "slug"),
     "blog_post": ("storefront-blog-post", "slug"),  # стопка 19 M6e2
+    "textseite": ("storefront-content-page", "slug"),  # R6: своя страница — по слагу
 }
 _OBJECT_MODELS = {
     # путь одной строкой: пара («модуль», «Имя») читается проверкой переводов как подпись
@@ -4859,6 +4891,14 @@ def own_objects_text(kinds, n: int) -> str:
         text = ngettext("%(n)s Kategorie", "%(n)s Kategorien", n)
     elif kind == "promo_group":
         text = ngettext("%(n)s Aktionsgruppe", "%(n)s Aktionsgruppen", n)
+    elif kind == "combo":
+        text = ngettext("%(n)s Kombi", "%(n)s Kombis", n)
+    elif kind == "blog_post":
+        text = ngettext("%(n)s Blogbeitrag", "%(n)s Blogbeiträge", n)
+    elif kind == "teacher":
+        text = ngettext("%(n)s Lehrer", "%(n)s Lehrer", n)
+    elif kind == "text":
+        text = ngettext("%(n)s Textseite", "%(n)s Textseiten", n)
     else:
         text = ngettext("%(n)s Veranstaltungen und Touren", "%(n)s Veranstaltungen und Touren", n)
     return text % {"n": n}
@@ -4898,6 +4938,18 @@ def _gilt_text(kinds, n: int, m: int) -> str:
             "Gilt für %(n)s von %(m)s Aktionsgruppe.",
             "Gilt für %(n)s von %(m)s Aktionsgruppen.",
             m,
+        )
+    elif kind == "combo":
+        text = ngettext("Gilt für %(n)s von %(m)s Kombi.", "Gilt für %(n)s von %(m)s Kombis.", m)
+    elif kind == "blog_post":
+        text = ngettext(
+            "Gilt für %(n)s von %(m)s Blogbeitrag.", "Gilt für %(n)s von %(m)s Blogbeiträgen.", m
+        )
+    elif kind == "teacher":
+        text = ngettext("Gilt für %(n)s von %(m)s Lehrer.", "Gilt für %(n)s von %(m)s Lehrern.", m)
+    elif kind == "text":
+        text = ngettext(
+            "Gilt für %(n)s von %(m)s Textseite.", "Gilt für %(n)s von %(m)s Textseiten.", m
         )
     else:
         text = ngettext(

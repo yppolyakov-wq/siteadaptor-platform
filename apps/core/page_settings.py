@@ -68,6 +68,9 @@ TYPE_MODULES: dict[str, str | None] = {
     "anfrage": "jobs",
     # FB-32 S6g-1
     "teachers": "events",
+    # стопка 19 M6e2 (R6): общие типы своих структур — учитель и своя страница
+    "teacher": "events",
+    "textseite": None,
     "event_calendar": "events",
     "passes": "booking",
     "booking_slots": "booking",
@@ -648,7 +651,7 @@ def _storefront_shows(tenant, type_code: str) -> bool:
         from apps.booking.models import Resource
 
         return Resource.objects.filter(is_active=True, bookable_online=True).exists()
-    if type_code == "teachers":
+    if type_code in ("teachers", "teacher"):
         from apps.events.models import Teacher
 
         return Teacher.objects.filter(is_active=True).exists()
