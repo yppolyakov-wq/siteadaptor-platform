@@ -53,18 +53,6 @@ def _text_flow(config, host: str) -> dict:
     }
 
 
-def _reads_old_host(raw, host: str, own_page) -> bool:
-    """Страница рисует блоки старого хоста `seite:<slug>`: системный слаг (`own_page` None) или
-    «не тронута» (`{}`) со своими блоками там (перенос — M6g1). Иначе — путь своей структуры
-    (общий хост «Textseite» или копия). Одно правило для витрины и вкладки «Blöcke» (В7)."""
-    from apps.core import object_structure
-
-    if own_page is None:
-        return True
-    legacy_own = own_page.state == object_structure.STATE_LEGACY
-    return bool(legacy_own and ((raw or {}).get("page_blocks") or {}).get(host))
-
-
 def _text_blocks(request, raw, page, own_page) -> dict:
     """FB-33 стопка 19 M6e1: блоки своей страницы по её эффективной странице `own_page`.
 
@@ -72,10 +60,10 @@ def _text_blocks(request, raw, page, own_page) -> dict:
     строки под тем же хостом (`detail_parts.page_config`); «не тронута» со своими блоками
     (`page_blocks["seite:<slug>"]`) — эти блоки, как раньше (перенос — M6g1). Системный слаг
     («Über uns», «Versand» при заказах, `own_page` None) — не объект: старый хост `seite:<slug>`."""
-    from apps.core import detail_parts
+    from apps.core import detail_parts, object_structure
 
     host = f"{detail_parts.PAGE_PREFIX}{page.slug}"
-    if _reads_old_host(raw, host, own_page):
+    if object_structure.reads_old_host(raw, host, getattr(own_page, "state", None)):
         return {"pb_host": host, "pb_shared": False, **_text_flow(raw, host)}
     config = detail_parts.request_page_config(request, raw, own_page)
     return {
@@ -206,7 +194,7 @@ def _own_tab_source(request, saved, page, host: str, config) -> tuple:
     if page is None or page._state.adding or not object_structure.text_host(page.slug, tenant):
         return config, host
     own_page = detail_parts.object_page(request, saved, "text", page)
-    if _reads_old_host(saved, host, own_page):
+    if object_structure.reads_old_host(saved, host, getattr(own_page, "state", None)):
         return config, host
     # E9: копию по коду (`aufbau_draft.own_saved`) экран читает только у хостов
     # `is_structure_host`, а `seite:<slug>` не из них — строки копии берём здесь, как витрина

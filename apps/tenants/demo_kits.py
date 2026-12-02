@@ -25024,6 +25024,12 @@ def _host_ref(host: str, tenant):
         row = os_.group_page_for_host(host)
         key = row.key if row is not None else os_.live_group_key(host)
         r, obj = os_.Ref("promo_group", key), os_.group_page(key)
+    elif siteconfig.is_content_page_host(host):
+        # M6g2: своя страница — по слагу (`seite:<slug>`, вид `text`); системный слаг и
+        # выключенный тип отсекает общая проверка ниже (`ref_for_code`)
+        slug = host[len(os_.KINDS["text"].prefix) :]
+        obj = os_.model_of("text").objects.filter(slug=slug).first()
+        r = os_.ref("text", obj) if obj is not None else None
     elif siteconfig.is_object_host(host):
         kind, hexed = host.split(":", 1)
         obj = os_.model_of(kind).objects.filter(pk=uuid.UUID(hexed)).first()
@@ -25040,7 +25046,8 @@ def _host_ref(host: str, tenant):
 
 def _hosts_to_structures(tenant, cfg: dict, key: str) -> dict:
     """FB-33 M6b4 (план M6 §7.6, §4.4 №1): хосты категорий, акций и групп кита
-    (`catalog:<slug>` из спеки, строки своих шаблонов после `migrate_objects`) превращаются в
+    (`catalog:<slug>` из спеки, строки своих шаблонов после `migrate_objects`), с M6g2 — и
+    свои страницы (`seite:<slug>`; Kombi, блог, учитель — `<kind>:<hex>`) превращаются в
     структуры объектов писателем — `candidate(legacy=True)` → `write_system(caller="seed")` —
     и убираются из конфига вместе с их позиционными переводами (`i18n.<язык>.page_blocks`).
     Хост без живого объекта или с выключенным типом страницы — мёртвые данные: снимается с
@@ -25053,8 +25060,10 @@ def _hosts_to_structures(tenant, cfg: dict, key: str) -> dict:
     from apps.core import object_structure as os_
     from apps.core.aufbau_draft import DraftConflict
 
-    hosts = [h for h in (cfg.get("page_blocks") or {}) if os_.is_structure_host(h)]
-    if not hosts:
+    blocks = cfg.get("page_blocks") or {}
+    pages = [h for h in blocks if siteconfig.is_content_page_host(h)]
+    hosts = [h for h in blocks if os_.is_structure_host(h)]
+    if not hosts and not pages:
         return cfg
     log = logging.getLogger(__name__)
     gone, skipped = set(), 0
@@ -25062,6 +25071,11 @@ def _hosts_to_structures(tenant, cfg: dict, key: str) -> dict:
     tenant.site_config = cfg
     try:
         with tenant_context(tenant):
+            # M6g2 (§4.8 G4): свои страницы кита (`seite:<slug>`) — тем же путём; системные
+            # слаги («Über uns», «Versand» при заказах) — не объекты вида `text`, их хост
+            # остаётся в конфиге (как у переноса, R11)
+            system = os_.text_system_slugs(tenant)
+            hosts += [h for h in pages if h[len("seite:") :] not in system]
             for host in hosts:
                 found = _host_ref(host, tenant)
                 if found is None:

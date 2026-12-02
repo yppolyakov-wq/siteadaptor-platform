@@ -1805,8 +1805,8 @@ def blocks_for(
         _confirm_next_row(config, out)
     if form_of(host):
         _form_row(config, out, host)
-    if _dp.object_kind(host or "") and not own_rows:
-        out = _with_shared_rows(config, host, out, obj=found)
+    if _shared_rows_kind(host) and not own_rows:
+        out = _with_shared_rows(config, host, out, obj=found, tenant=tenant)
     if catalog_page and not (_has_combos() if has_combos is None else has_combos):
         # «Sets & Menüs» — только если наборы есть (иначе строке нечего показывать)
         out = [b for b in out if b["key"] != siteconfig.CATALOG_SETS_KEY]
@@ -3758,24 +3758,46 @@ def _mark_sections(config: dict, kind: str, obj, out: list[dict], idx: list[int]
         first["summary"] = f"{first['summary']} · {_('Eigene Reihenfolge der Abschnitte')}"
 
 
-def _with_shared_rows(config: dict, host: str, out: list[dict], obj=None) -> list[dict]:
+def _shared_rows_kind(host) -> str:
+    """Вид страницы объекта, у которой есть общий хост типа (`detail_parts.OBJECT_SHARED`), по
+    префиксу хоста из реестра `object_structure.KINDS`: `<kind>:<hex>` и своя страница
+    `seite:<slug>` (FB-33 стопка 19 M6g2) — одно правило; "" — не такая страница."""
+    from apps.core import aufbau_draft, detail_parts
+
+    kind = aufbau_draft._host_kind(host) if isinstance(host, str) else ""
+    return kind if kind in detail_parts.OBJECT_SHARED else ""
+
+
+def _with_shared_rows(
+    config: dict, host: str, out: list[dict], obj=None, tenant=None
+) -> list[dict]:
     """R8 (решение владельца): в схеме одного объекта общие блоки страницы видны пунктиром
     на своих местах (у раздела — перед своими), правятся на общей схеме. `obj` — уже
-    найденный объект (`detail_parts.MISSING`/None по умолчанию — найти)."""
-    from apps.core import detail_parts
+    найденный объект (`detail_parts.MISSING`/None по умолчанию — найти). Вид и общий хост —
+    `_shared_rows_kind` (и своя страница `seite:<slug>`); страница без разделов (учитель) — общие
+    строки до и после своих (M6g2). Своя страница, которая читает старый хост `seite:<slug>`
+    (`object_structure.reads_old_host`, как витрина), общих строк не получает (ревью M6g2 H1)."""
+    from apps.core import aufbau_draft, detail_parts, object_structure
     from apps.tenants import siteconfig
 
+    kind = _shared_rows_kind(host)
     if obj is None or obj is detail_parts.MISSING:
-        obj = detail_parts.object_for_host(host)
+        obj = aufbau_draft._host_object(kind, host) if kind else None
     if obj is None:
         return out
-    kind = detail_parts.object_kind(host)
-    shared = detail_parts.shared_host(host)
+    if kind == "text":
+        slug = host[len(object_structure.KINDS[kind].prefix) :]
+        own = object_structure.text_host(slug, tenant)
+        if object_structure.reads_old_host(
+            config, host, object_structure.state_of(obj) if own else None
+        ):
+            return out
+    shared = detail_parts.OBJECT_SHARED[kind]
     rows = siteconfig.page_rows(config, shared)
     a = detail_parts.anchors(rows, shared, detail_parts.object_order(config, kind, obj))
     by_id = {r["id"]: r for r in rows if isinstance(r, dict) and r.get("id")}
     if not by_id:
-        keys = set(detail_parts.section_keys(host))
+        keys = set(detail_parts.section_keys(shared))
         idx = [i for i, b in enumerate(out) if b["key"] in keys and not b["cblock"]]
         _mark_sections(config, kind, obj, out, idx)
         return out
@@ -3810,10 +3832,11 @@ def _with_shared_rows(config: dict, host: str, out: list[dict], obj=None) -> lis
 
     # FB-33 M2g: и строки «на месте» — общий хвост встаёт после них (страница события рисует
     # группы и серию до хвоста блоков)
-    keys = set(detail_parts.section_keys(host))
+    keys = set(detail_parts.section_keys(shared))
     sections = [i for i, b in enumerate(out) if b["key"] in keys and not b["cblock"]]
-    if not sections:
-        return out
+    if not sections:  # разделов нет (учитель): общие — до и после своих
+        rest = [i for v in a["after"].values() for i in v] + a["tail"]
+        return rows_for(a["lead"]) + list(out) + rows_for(rest)
     _mark_sections(config, kind, obj, out, sections)
     merged = list(out[: sections[0]]) + rows_for(a["lead"])
     for n, i in enumerate(sections):
@@ -4897,6 +4920,10 @@ _OTHER_LABELS = {
     "promo": gettext_lazy("Andere Aktion öffnen"),
     "category": gettext_lazy("Andere Kategorie öffnen"),
     "promo_group": gettext_lazy("Andere Aktionsgruppe öffnen"),
+    "combo": gettext_lazy("Anderes Kombi-Angebot öffnen"),
+    "blog_post": gettext_lazy("Anderen Beitrag öffnen"),
+    "teacher": gettext_lazy("Anderen Lehrer öffnen"),
+    "text": gettext_lazy("Andere Seite öffnen"),
 }
 
 

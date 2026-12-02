@@ -1351,6 +1351,62 @@ function aufbauSay(text, delay) {
   aufbauSay(c.textContent.replace(/\s+/g, " ").trim());
 })();
 
+/* FB-33 стопка 19 M6g2 (стенд, решение владельца): после «Speichern» (обычный POST с
+   перезагрузкой) кнопки больше нет — фокус падал в body. Отправка помечает переход (запись на
+   30 с, стирается при чтении; другая отправка её снимает — ревью H3); новая страница ставит
+   фокус по исходу (ревью H2): конфликт — на его текст (выход — форма «Trotzdem speichern»),
+   отказ записи (`role="alert"`) при целом черновике — на «Speichern», иначе — на заголовок
+   схемы (с кольцом фокуса, H4). Итог записи («Gespeichert.», предупреждения, отказ) звучит в живой области — после
+   фокуса, видимые плашки теряют `role` (не второй текст). Без JS — как прежде. */
+(function () {
+  "use strict";
+  var KEY = "aufbauSaved";
+  var seite = new URLSearchParams(location.search).get("seite") || "home";
+  document.addEventListener("submit", function (e) {
+    var b = e.submitter;
+    var saving = !!b && b.name === "op" && b.value === "save";
+    try {
+      if (saving) sessionStorage.setItem(KEY, JSON.stringify({ seite: seite, ts: Date.now() }));
+      else sessionStorage.removeItem(KEY);
+    } catch (err) { if (window.console) console.debug("aufbau: Speichern", err); }
+  }, true);
+  var rec = null;
+  try {
+    rec = JSON.parse(sessionStorage.getItem(KEY) || "null");
+    sessionStorage.removeItem(KEY);
+  } catch (err) { rec = null; }
+  if (!rec || rec.seite !== seite || Date.now() - rec.ts > 30000 || aufbauWindowWanted()) return;
+  // исход — до снятия `role` с плашек (ниже)
+  var refused = !!document.querySelector('[data-schema-messages] [role="alert"]');
+  var target = document.querySelector("[data-schema-conflict] #schema-conflict-text");
+  if (!target && refused) target = document.querySelector('[data-schema-draftbar] button[value="save"]');
+  if (!target) {
+    target = document.getElementById("schema-title");
+    if (target) {
+      // кольцо фокуса — вместе с `tabindex` (ревью H4: в шаблоне — только при плашке; классы
+      // есть в app.css из шаблонов, Tailwind `static/js` не сканирует)
+      target.setAttribute("tabindex", "-1");
+      target.classList.add("focus:outline-none", "focus-visible:ring-2", "focus-visible:ring-indigo-600");
+    }
+  }
+  if (!target) return;
+  target.focus({ preventScroll: false });
+  window.addEventListener("load", function () {
+    var at = document.activeElement;
+    if (!at || at === document.body) target.focus({ preventScroll: true });
+  }, { once: true });
+  var said = [];
+  Array.prototype.forEach.call(document.querySelectorAll("[data-schema-messages] > [role]"), function (m) {
+    if (m.hasAttribute("data-schema-say")) return;  // его говорит объявление сервера (выше)
+    m.removeAttribute("role");
+    var c = m.cloneNode(true);
+    Array.prototype.forEach.call(c.querySelectorAll("[aria-hidden]"), function (n) { n.remove(); });
+    var text = c.textContent.replace(/\s+/g, " ").trim();
+    if (text) said.push(text);
+  });
+  if (said.length) aufbauSay(said.join(" "));
+})();
+
 /* FB-33 M6c3 ревью (MEDIUM-2, Р1-40): «Gemeinsame Struktur bearbeiten» при несохранённом
    черновике — с вопросом. Делегированно на `document` и в момент клика: плашку подменяет
    автосохранение (DOMParser), инлайн-скрипт в ней не выполнился бы. Формы объекта
