@@ -133,9 +133,9 @@ def _about(tenant) -> str:
 def test_m6e_info_contact_locked(site):
     """В6 (владелец, 2026-12-02): 🔒 «Kontakt» — только закреплённый порядок; скрытие — ключом
     `about_contact`, как прежде. Читатель ставит закреплённые разделы на место реестра."""
-    from apps.core import content_page_views
+    from apps.core import detail_parts
 
-    assert content_page_views.locked_in_place(["contact", "pagetext"], "info") == [
+    assert detail_parts.locked_in_place(["contact", "pagetext"], "info") == [
         "pagetext",
         "contact",
     ]
@@ -192,7 +192,6 @@ def test_m6e_legal_pages_no_blocks(site):
 # ревью круга 1 (план §4.5) ───────────────────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason="E2: locked_in_place переезжает в detail_parts (план §4.5)")
 def test_m6e_locked_in_place_single_point():
     """E2: закрепление разделов на месте реестра — одна точка рядом с `locked_keys`."""
     from apps.core import content_page_views, detail_parts
@@ -231,7 +230,6 @@ def _draft_req(site, page, monkeypatch, *, with_draft: bool):
     return _req(site, f"/{page.slug}/", get=get, session=session, user=user)
 
 
-@pytest.mark.xfail(strict=True, reason="E7: no-store у превью черновика (план §4.5)")
 def test_m6e_draft_preview_not_cached(site, monkeypatch):
     """E7: ответ с применённым черновиком копии — `Cache-Control: no-store`."""
     from apps.core import content_page_views

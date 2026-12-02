@@ -10,6 +10,7 @@ from django.contrib.auth.decorators import login_required
 from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils.cache import patch_cache_control
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
@@ -31,19 +32,6 @@ def _can_preview(request) -> bool:
     return view_perms.allowed(user, "content-pages", "GET")
 
 
-def locked_in_place(order: list[str], host: str) -> list[str]:
-    """FB-33 стопка 19 M6e1 (В6, `DetailSection.locked`): закреплённые 🔒 разделы страницы
-    стоят на месте реестра; прочие — в сохранённом порядке на оставшихся местах."""
-    from apps.core import detail_parts
-
-    locked = set(detail_parts.locked_keys(host))
-    registry = list(detail_parts.flow_section_keys(host))
-    if not locked or sorted(order) != sorted(registry):
-        return list(order)
-    free = iter(k for k in order if k not in locked)
-    return [k if k in locked else next(free) for k in registry]
-
-
 def _text_flow(config, host: str) -> dict:
     """Поток своей страницы (`page_flow`, `tail_part`): строки хоста и разделы в порядке
     `page_detail.order` (решение 14; у своей копии — её `sections.order`, его кладёт
@@ -56,7 +44,7 @@ def _text_flow(config, host: str) -> dict:
     norm = siteconfig.normalize(config)
     rows = siteconfig.page_rows(norm, host)
     module = detail_parts.module_of(host)
-    order = locked_in_place(detail_parts.full_order(norm, module), host)
+    order = detail_parts.locked_in_place(detail_parts.full_order(norm, module), host)
     hidden = siteconfig.detail_section_hidden(norm, module)
     shown = [k for k in order if k not in hidden]
     return {
@@ -98,8 +86,10 @@ def storefront_page(request, slug):
 
     raw = page_settings.raw_config(request)
     own_page = None
+    drafted = False
     if object_structure.text_host(page.slug, getattr(request, "tenant", None)):
         own_page = detail_parts.object_page(request, raw, "text", page)
+        drafted = detail_parts.draft_applies(request, "text", page)
     response = render(
         request,
         "storefront/content_page.html",
@@ -116,6 +106,9 @@ def storefront_page(request, slug):
     )
     if not page.is_published:
         response["Cache-Control"] = "private, no-store"  # черновик не кэшируется
+    elif drafted:
+        # E7 (ревью M6e1): превью черновика копии опубликованной страницы — не в кэш
+        patch_cache_control(response, private=True, no_store=True)
     return response
 
 
