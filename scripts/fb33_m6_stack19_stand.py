@@ -8,6 +8,9 @@ Kombi, Blogbeitrag, Lehrer и своя страница (`text@seite:<slug>`) �
 - `a2` — первая правка → B и A2 в живой области; «Speichern» → своя (B), `focus_kept`; сброс
   («Zur gemeinsamen Struktur zurück»): отказ сети в окне → сообщение, `focus_kept`; повтор → A,
   `focus_kept`; «Speichern» → снова «наследует», `focus_kept`;
+- `save_focus` — цель фокуса после «Speichern» по исходу (ревью M6g2 H2): конфликт (страницу
+  сохранили в другой сессии) → текст конфликта; отказ записи (черновик цел, `role="alert"`) →
+  «Speichern»; запись — заголовок схемы;
 - `readonly` — сотрудник без права на объект (`website.edit` есть, права формы вида нет): плашка
   «Nur ansehen», нет «⋯», «Block hinzufügen», «Speichern»;
 - `rows` — строка «Seite im Shop» в четырёх формах ведёт в экран своей страницы объекта.
@@ -181,6 +184,141 @@ def save(page) -> None:
     with page.expect_navigation():
         btn.click()
     page.wait_for_load_state()
+
+
+#: id активного элемента; «Speichern» полосы черновика — `save`; body — ""
+FOCUSED = (
+    "(() => { const a = document.activeElement; if (!a || a === document.body) return ''; "
+    "if (a.matches('[data-schema-draftbar] button[value=\"save\"]')) return 'save'; "
+    "return a.id || a.tagName.toLowerCase(); })()"
+)
+#: отказ записи без конфликта (строку держит другая запись) — сообщение сервера
+REFUSED = "Bitte einen Moment warten und erneut versuchen."
+
+
+def focused(page, timeout=1500) -> str:
+    """Цель фокуса после перезагрузки: скрипт ставит её сразу и ещё раз на `load`."""
+    page.wait_for_load_state()
+    waited, got = 0, page.evaluate(FOCUSED)
+    while waited < timeout:
+        page.wait_for_timeout(100)
+        waited += 100
+        got = page.evaluate(FOCUSED)
+    return got
+
+
+def reset_to_shared(page, code) -> None:
+    """Страница снова «как у всех» (A): черновик снят, своя копия сброшена и сохранена."""
+    discard(page, code)
+    if own_state(page) == "a":
+        return
+    page.click("[data-schema-reset]")
+    page.wait_for_selector("dialog[open][data-schema-reset-dialog]", timeout=5000)
+    btn = page.locator('dialog[open] [data-schema-reset-confirm] button[name="op"][value="reset"]')
+    with page.expect_response(lambda r: r.request.method == "POST"):
+        btn.click()
+    page.wait_for_function("!document.querySelector('dialog[open]')", timeout=5000)
+    if page.locator('[data-schema-draftbar] button[value="save"]').count():
+        save(page)
+
+
+#: отказ на странице после перехода: сообщение сервера `role="alert"` в плашках схемы — до
+#: скриптов страницы (наблюдатель срабатывает раньше выполнения внешнего скрипта)
+INJECT_REFUSAL = (
+    "(() => { let on = null; try { on = sessionStorage.getItem('standRefuse'); "
+    "sessionStorage.removeItem('standRefuse'); } catch (e) { return; } if (!on) return; "
+    "new MutationObserver((ms, obs) => { const box = document.querySelector("
+    "'[data-schema-messages]'); if (!box) return; const m = document.createElement('div'); "
+    "m.setAttribute('role', 'alert'); m.textContent = on; box.prepend(m); obs.disconnect(); })"
+    ".observe(document, { childList: true, subtree: true }); })()"
+)
+
+
+def refuse_once(page):
+    """Отказ записи: POST «Speichern» уходит на сервер как GET экрана (черновик цел), экран —
+    с сообщением отказа `role="alert"`, как у «Bitte einen Moment warten» (строку держит
+    другая запись). Подменять сам документ (`fulfill`) нельзя: Chromium считает его внешним и
+    не грузит скрипты с loopback (Private Network Access). Возвращает снятие перехвата."""
+    done: list = []
+
+    def handle(route):
+        if route.request.method != "POST" or done:
+            route.continue_()
+            return
+        done.append(True)
+        route.continue_(method="GET")
+
+    page.add_init_script(INJECT_REFUSAL)
+    page.evaluate("m => sessionStorage.setItem('standRefuse', m)", REFUSED)
+    page.route("**/dashboard/site/aufbau/**", handle)
+    return lambda: page.unroute("**/dashboard/site/aufbau/**", handle)
+
+
+def save_focus(rep, browser, d, out) -> None:
+    kind = "combo"
+    code = d["codes"][kind]
+    for (w, h), lang in ((size, lang) for size in A2_SIZES for lang in sl.LANGS):
+        tag = f"focus {kind} {w} {lang}"
+        page = sl.open_page(browser, w, h, js=True, lang=lang)
+        sl.login(page, sl.BASE_URL, sl.EMAIL, sl.PASSWORD)
+        reset_to_shared(page, code)
+        if not rep.check(make_draft(page, code), f"{tag}: правка", code="focus"):
+            page.context.close()
+            continue
+        # конфликт: ту же страницу сохранили в другой сессии
+        other = sl.open_page(browser, w, h, js=True, lang=lang)
+        sl.login(other, sl.BASE_URL, sl.EMAIL, sl.PASSWORD)
+        discard(other, code)
+        rep.check(make_draft(other, code), f"{tag}: правка в другой сессии", code="focus")
+        save(other)
+        other.context.close()
+        save(page)
+        rep.check(
+            page.locator("[data-schema-conflict]").count() == 1,
+            f"{tag}: конфликт — форма «Trotzdem speichern»",
+            code="focus-conflict",
+        )
+        got = focused(page)
+        rep.check(
+            got == "schema-conflict-text",
+            f"{tag}: конфликт — фокус на тексте конфликта ({got!r})",
+            code="focus-conflict",
+        )
+        rep.check(
+            page.get_attribute("[data-schema-conflict]", "aria-describedby")
+            == "schema-conflict-text",
+            f"{tag}: форма конфликта описана текстом",
+            code="focus-conflict",
+        )
+        sl.shot(page, out, f"s19_focus_conflict_{w}_{lang}")
+        # отказ записи без конфликта: черновик цел — фокус на «Speichern»
+        reset_to_shared(page, code)
+        make_draft(page, code)
+        unroute = refuse_once(page)
+        save(page)
+        unroute()
+        said = page.inner_text("[data-schema-messages]").strip()
+        bar = page.locator('[data-schema-draftbar] button[value="save"]').count()
+        rep.check(
+            REFUSED in said and bar == 1,
+            f"{tag}: отказ — сообщение и черновик ({said[:60]!r}, «Speichern» ×{bar})",
+            code="focus-refuse",
+        )
+        got = focused(page)
+        rep.check(
+            got == "save", f"{tag}: отказ — фокус на «Speichern» ({got!r})", code="focus-refuse"
+        )
+        # запись: фокус на заголовке схемы
+        save(page)
+        got = focused(page)
+        rep.check(
+            got == "schema-title",
+            f"{tag}: запись — фокус на заголовке ({got!r})",
+            code="focus-save",
+        )
+        reset_to_shared(page, code)
+        rep.check(not page.js_errors, f"{tag}: без ошибок JS ({page.js_errors[:2]})", code="js")
+        page.context.close()
 
 
 # ───────── сценарии ─────────
@@ -358,6 +496,7 @@ def main() -> None:
     with sl.launch() as browser:
         pages(rep, browser, d, out)
         a2_flow(rep, browser, d, out)
+        save_focus(rep, browser, d, out)
         readonly(rep, browser, d, out)
         rows(rep, browser, d, out)
     print("скриншоты:", out)

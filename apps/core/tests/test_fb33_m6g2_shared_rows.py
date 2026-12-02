@@ -91,3 +91,83 @@ def test_m6g2_combo_inherit_rows_unchanged(site):
     set_config(site, page_blocks={"combo_detail": [text_block("pb-a", "Gemeinsam")]})
     refs = _refs(site, _code("combo", make("combo")))
     assert refs[-1] == "shared:pb-a" and refs.count("shared:pb-a") == 1, refs
+
+
+# ревью M6g2 (план §4.9 H1, H5) ─────────────────────────────────────────────────────────────
+
+
+def _legacy_page_with_own_blocks(site):
+    """«Не тронута» (`structure={}`) со своими блоками на старом хосте `seite:<slug>`."""
+    from apps.core.models import ContentPage
+
+    page = make("text")
+    ContentPage.objects.filter(pk=page.pk).update(structure={})
+    page.refresh_from_db()
+    assert os_.state_of(page) == os_.STATE_LEGACY
+    set_config(
+        site,
+        page_blocks={
+            "textseite": [text_block("pb-a", "Gemeinsam")],
+            f"seite:{page.slug}": [text_block("pb-old", "Eigener alter Block")],
+        },
+    )
+    return page
+
+
+@pytest.mark.xfail(strict=True, reason="M6g2 H1: экран рисует общие строки, витрина — нет")
+def test_m6g2_legacy_own_blocks_screen_reads_old_host_like_storefront(site):
+    """H1: «не тронута» со своими блоками — экран, как витрина и вкладка «Blöcke»
+    (`object_structure.reads_old_host`), рисует только старый хост: без общих строк."""
+    from apps.core import content_page_views
+    from apps.core.tests.test_fb33_m6e1_textseite import _main, _render, _req
+
+    page = _legacy_page_with_own_blocks(site)
+    page.is_published = True
+    page.save(update_fields=["is_published"])
+    refs = _refs(site, _code("text", page))
+    assert not [r for r in refs if r.startswith("shared:")], refs
+    assert "pb-old" in refs and "pb-a" not in refs, refs
+    own_page = os_.page(site.site_config, "text", page)
+    flow = content_page_views._text_blocks(_req(site), site.site_config, page, own_page)
+    assert flow["pb_host"] == f"seite:{page.slug}" and not flow["pb_shared"]
+    html = _main(_render(site, page))
+    assert "Eigener alter Block" in html and "Gemeinsam" not in html
+
+
+@pytest.mark.xfail(strict=True, reason="M6g2 H1: правила ещё нет в ядре")
+def test_m6g2_reads_old_host_single_point():
+    """H1: правило «страница читает старый хост» — одна точка ядра, без копий во вьюхах."""
+    import inspect
+
+    from apps.core import content_page_views
+
+    assert callable(getattr(os_, "reads_old_host", None))
+    assert "STATE_LEGACY" not in inspect.getsource(content_page_views)
+    assert "STATE_LEGACY" not in inspect.getsource(site_schema)
+
+
+def _list_row(site, page):
+    from apps.core import content_pages
+
+    return next(r for r in content_pages.all_rows(site) if r.key == f"page:{page.slug}")
+
+
+def test_m6g2_pages_list_counts_shared_rows_of_inheriting_page(site):
+    """H5: колонка «Blöcke» списка «Seiten» у наследующей своей страницы считает общие блоки
+    «Textseite» — честно, как на витрине."""
+    set_config(
+        site,
+        page_blocks={
+            "textseite": [text_block("pb-a", "Gemeinsam"), text_block("pb-b", "Auch gemeinsam")]
+        },
+    )
+    page = make("text")
+    assert os_.state_of(page) == os_.STATE_INHERIT
+    assert _list_row(site, page).blocks == "Text + 1"
+
+
+@pytest.mark.xfail(strict=True, reason="M6g2 H1: счёт берёт общие строки у «не тронутой»")
+def test_m6g2_pages_list_legacy_own_blocks_counts_old_host_only(site):
+    """H1/H5: «не тронута» со своими блоками — счёт только по старому хосту (как витрина)."""
+    page = _legacy_page_with_own_blocks(site)
+    assert _list_row(site, page).blocks == "Text"
