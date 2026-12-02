@@ -256,6 +256,10 @@ def _read_only_rows(blocks: list, layout: dict, selected) -> None:
         rows += line.get("blocks") or []
     if selected:
         rows.append(selected)
+        content = selected.get("content")
+        if isinstance(content, dict):
+            # ревью F2 (a11y E-1): «Inhalt» не подсказывает «… über „⋯“» — «⋯» здесь нет
+            content["actions"] = ""
     for row in rows:
         if isinstance(row, dict):
             for flag in _EDIT_FLAGS:
@@ -769,6 +773,9 @@ def site_schema_view(request):
     if own_row is not None and current is not None and current.code == own_row.code:
         current = own_row
     code = current.code if current else "home"
+    if code == "textseite" and not current.preview_url:
+        # ревью F8: образец «Textseite» — только у выбранного типа (одним запросом)
+        current.preview_url = site_schema.text_type_preview_url()
     old = _old_title_link(request, tenant, code)
     if old:
         return redirect(old)

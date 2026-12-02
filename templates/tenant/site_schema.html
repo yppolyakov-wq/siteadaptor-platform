@@ -226,11 +226,11 @@
     </form>
     {% else %}
     {% if selected.family_label %}<p class="mt-3 text-xs text-gray-600" data-schema-family>{{ selected.family_label }}</p>{% endif %}
-    {% if read_only %}{% comment %}Стопка 19 M6e2 (решение 30): окно блока — только просмотр: поля и кнопки выключены, «Fertig» — ссылка выше.{% endcomment %}<fieldset disabled class="min-w-0" data-schema-readonly-window>{% include "tenant/_block_window.html" %}</fieldset>{% else %}{% include "tenant/_block_window.html" %}{% endif %}
+    {% if read_only %}{% comment %}Стопка 19 M6e2 (решение 30): окно блока — только просмотр: поля и кнопки выключены, «Fertig» — ссылка выше; футера окна нет, плашка «Nur ansehen» — описание fieldset (ревью F3).{% endcomment %}<fieldset disabled class="min-w-0" aria-describedby="schema-ro-title" data-schema-readonly-window>{% include "tenant/_block_window.html" %}</fieldset>{% else %}{% include "tenant/_block_window.html" %}{% endif %}
     {% endif %}
     {% else %}
     <h2 id="schema-panel-title" class="font-semibold">{% trans "Block wählen" %}</h2>
-    <p class="mt-2 text-sm text-gray-600">{% trans "Tippen Sie links auf einen Block, um ihn zu verschieben, auszublenden oder zu entfernen." %}</p>
+    <p class="mt-2 text-sm text-gray-600">{% if read_only %}{% trans "Tippen Sie links auf einen Block, um seine Einstellungen anzusehen." %}{% else %}{% trans "Tippen Sie links auf einen Block, um ihn zu verschieben, auszublenden oder zu entfernen." %}{% endif %}</p>
     {% endif %}
   </aside>
 </div>

@@ -141,6 +141,21 @@ def _preview_url(pt) -> str:
 PREVIEW_SCAN = 20
 
 
+def text_type_preview_url() -> str:
+    """Ревью M6e2 F8: образец общего типа «Textseite» — первая опубликованная своя (не
+    системная) страница, наследующая тип (`_inheriting_first`); "" — таких нет. Один запрос —
+    зовёт только экран с выбранным типом (в выборе страниц образца нет: замки числа запросов)."""
+    from apps.core import content_pages
+    from apps.core.models import ContentPage
+
+    page = _inheriting_first(
+        ContentPage.objects.filter(is_published=True).exclude(
+            slug__in=list(content_pages.SYSTEM_PAGES)
+        )
+    )
+    return content_pages.content_url(page.slug) if page is not None else ""
+
+
 def _inheriting_first(queryset):
     """FB-33 M6c2b (§7.2): превью ОБЩЕГО типа — первый по `pk` объект, который его наследует
     (у своей копии превью показало бы не общую страницу), среди первых `PREVIEW_SCAN`; нет
@@ -2953,9 +2968,14 @@ def resolve(tenant, code: str):
     if pt.code == TEXT and host == "versand" and not versand_shown(tenant):
         raise SchemaError("page")  # M3-9a: страницы нет без заказов — не правится и POST'ом
     if pt.code == TEXT and host.startswith("seite:"):
-        from apps.core import object_structure
+        from apps.core import content_pages, object_structure
 
-        if host.split(":", 1)[1] in object_structure.text_system_slugs(tenant):
+        slug = host.split(":", 1)[1]
+        # ревью F1: сначала слаг против `SYSTEM_PAGES` (без запросов); `text_system_slugs`
+        # (`schema_ref` системных страниц, у «Versand» — запрос к заказам) — только при совпадении
+        if slug in content_pages.SYSTEM_PAGES and slug in object_structure.text_system_slugs(
+            tenant
+        ):
             # стопка 19 M6e2 (E6, ревью M6e1): системная страница («Über uns», «Versand» при
             # заказах) рисует хост типа, не `seite:<slug>` — блоки в мёртвый хост не пишутся
             raise SchemaError("page")
@@ -3650,11 +3670,15 @@ def _own_rows(config: dict, host: str) -> tuple[list[dict] | None, object]:
     этом объект (`detail_parts.MISSING` — не искали); строк нет (None) — прежний путь (не
     такая страница, наследование, старые данные), объект — ему же, без второго запроса."""
     from apps.core import detail_parts, object_structure
+    from apps.tenants import siteconfig
 
     pending = (config or {}).get(OWN_ITEMS_KEY)
     if isinstance(pending, dict) and isinstance(pending.get(host), list):
         return pending[host], detail_parts.MISSING
-    if not object_structure.is_structure_host(host):
+    # ревью F11: своя текстовая страница `seite:<slug>` — тоже страница своей структуры (хост
+    # её старых блоков не виртуальный, `is_structure_host` его не знает): без черновика экран
+    # берёт сохранённую копию, как витрина (`detail_parts.request_page_config`)
+    if not (object_structure.is_structure_host(host) or siteconfig.is_content_page_host(host)):
         return None, detail_parts.MISSING
     from apps.core import aufbau_draft
 

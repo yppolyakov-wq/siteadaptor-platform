@@ -2094,6 +2094,11 @@ def _host_object(kind: str, host: str):
             return None
         model = object_structure.model_of(kind)
         return model.objects.filter(slug=slug).order_by("pk").first()
+    if kind == "text":  # ревью F11: своя страница `seite:<slug>` — по слагу
+        if not siteconfig.is_content_page_host(host):
+            return None
+        slug = host[len(object_structure.KINDS[kind].prefix) :]
+        return object_structure.model_of(kind).objects.filter(slug=slug).first()
     return detail_parts.object_for_host(host)
 
 
@@ -2103,9 +2108,12 @@ def own_saved(config: dict, host: str) -> tuple[list[dict] | None, object]:
     сохранённой копии (`state_of` — own) строки те же, с которых начнётся черновик
     (`_body_items` по `object_structure.candidate`): блоки копии, а не старый хост
     `<вид>:<hex>`. Иначе строк нет (None) — прежний путь (наследование и старые данные `{}`)."""
-    from apps.core import object_structure
+    from apps.core import detail_parts, object_structure
 
     kind = _host_kind(host)
+    if kind in NOT_YET_EDITABLE and not object_structure.is_structure_host(host):
+        # своя страница `seite:<slug>` прежним путём объекта не искала — запроса нет (ревью F11)
+        return None, detail_parts.MISSING
     obj = _host_object(kind, host) if kind else None
     if kind in NOT_YET_EDITABLE:  # M6d1 R2: экран — прежний путь, как правка (`is_own_code`)
         return None, obj
@@ -2318,14 +2326,16 @@ def _own_seo_op(config: dict, draft: dict, host: str, fields: dict) -> str:
     """Стопка 19 M6e2 (К13): заголовок и описание своей страницы для поисковиков — часть
     черновика вне копии (`OWN_ONLY_PARTS`); база правки — сохранённое на первой правке
     (`page_window.SEO_BASE_KEY`: «Speichern» пишет только изменённые поля). Вернулись к
-    сохранённому — части нет."""
+    сохранённому или к базе правки (ревью F5: сохранённое могли сменить в другом месте) — части
+    нет."""
     from apps.core import page_window
 
     saved = page_window.saved_seo(config, host)
     if page_window.SEO_KEY not in draft:
         draft[page_window.SEO_KEY] = copy.deepcopy(saved)
     ref = page_window.seo_op(config, draft, host, fields, {})
-    if draft.get(page_window.SEO_KEY) == saved:
+    seo = draft.get(page_window.SEO_KEY)
+    if seo == saved or seo == draft.get(page_window.SEO_BASE_KEY):
         draft.pop(page_window.SEO_KEY, None)
         draft.pop(page_window.SEO_BASE_KEY, None)
     return ref
