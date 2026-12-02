@@ -279,6 +279,9 @@ def test_every_type_has_a_preview_strategy():
             "blog_post",
             "lookbook",
             "combo",  # FB-32 S6g-3: превью — первый активный набор (`site_schema._SAMPLES`)
+            "teacher",  # стопка 19 M6e2: первый активный учитель (`site_schema._SAMPLES`)
+            # стопка 19 M6e2: общий тип своих страниц — превью у своей страницы (`text@seite:`)
+            "textseite",
         }, page.code
 
 

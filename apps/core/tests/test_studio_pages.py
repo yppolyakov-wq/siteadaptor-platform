@@ -568,6 +568,10 @@ def test_every_page_type_resolves_from_its_own_route():
     for pt in sp.PAGE_TYPES:
         if pt.code == "promo_group":
             continue  # тот же роут, что обзор; отличается ?gruppe= (свой замок выше)
+        if pt.code == "textseite":
+            # стопка 19 M6e2: общий тип своих страниц — роут «Seite», узнаётся как «Seite»
+            assert sp._BY_URL_NAME["storefront-content-page"].code == "text"
+            continue
         ok = any(
             sp.resolve_page(path).code == pt.code for name in pt.url_names for path in _paths(name)
         )

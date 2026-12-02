@@ -213,10 +213,11 @@ def test_no_g1_row_without_window(code):
 
 
 def test_blog_type_only():
-    """Запись блога — только тип страницы: своей схемы объекта нет, слов «dieses …» нет;
-    «Text» закреплён (фраза «fest», без «Auf der Seite»), ссылка — список «Blog»."""
+    """Запись блога — тип страницы; своя схема — у вида `blog_post` (стопка 19), слова
+    «dieses Beitrags» — под ключом «post» (M6e2); «Text» закреплён (фраза «fest», без «Auf der
+    Seite»), ссылка — список «Blog»."""
     assert "post" not in site_schema.OBJECT_KINDS
-    assert "this" not in site_schema.OBJECT_WORDS["post"]
+    assert str(site_schema.OBJECT_WORDS["post"]["this"]) == "dieses Beitrags"
     assert not site_schema.is_object_code(f"post@post:{uuid.uuid4().hex}")
     assert not detail_parts.object_kind("blog_post")
     tenant = _tenant()
@@ -238,14 +239,15 @@ def test_combo_type_only():
     Студию на главной; оба только скрываются."""
     # стопка 19 M6d1: Kombi — вид своей структуры (`combo@combo:<hex>`); слова «this» — M6e2
     assert "combo" in site_schema.OBJECT_KINDS
-    assert "this" not in site_schema.OBJECT_WORDS["combo"]
+    assert str(site_schema.OBJECT_WORDS["combo"]["this"]) == "dieses Kombi-Angebots"
     assert site_schema.is_object_code(f"combo@combo:{uuid.uuid4().hex}")
     assert not detail_parts.object_kind("combo_detail")
     tenant = _tenant()
     part, ct = _inhalt(tenant, "?seite=combo&block=config")
     # M6d1 (решение 14): конфигуратор двигается, но не скрывается (PAngV)
     assert ct["fixed"] is False and FIXED not in _text(part), (ct["visibility"], ct["actions"])
-    assert ct["actions"] == "", ct["actions"]
+    # M6e2 (R9): скрыть нельзя, переместить можно — «Verschieben über „⋯“.», без «Ausblenden»
+    assert ct["actions"] == "Verschieben über „⋯“.", ct["actions"]
     assert ct["link"] == {
         "label": "Kombi",
         "url": reverse("catalog:combo-list"),

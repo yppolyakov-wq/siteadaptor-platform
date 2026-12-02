@@ -44,10 +44,10 @@ _SAMPLES = {
     "combo": ("apps.catalog.models", "Combo", {"is_active": True}),  # FB-32 S6g-3
     # стопка 19 M6e2: запись блога — по слагу (`_OBJECT_PREVIEW_ROUTES`)
     "blog_post": ("apps.events.models", "BlogPost", {"is_published": True}),
-    # R6: «Lehrerseite» — первый активный учитель (`/lehrer/<pk>/`); «Textseite» — первая
-    # опубликованная своя страница по слагу (системные слаги — не свои, `_preview_qs`)
+    # R6: «Lehrerseite» — первый активный учитель (`/lehrer/<pk>/`). У «Textseite» образца
+    # нет: превью — у своей страницы (`text@seite:<slug>`), запрос на каждый показ выбора
+    # страниц не тратим (замки числа запросов экрана)
     "teacher": ("apps.events.models", "Teacher", {"is_active": True}),
-    "textseite": ("apps.core.models", "ContentPage", {"is_published": True}),
 }
 
 
@@ -116,12 +116,7 @@ def _preview_url(pt) -> str:
 
         module, model_name, flt = sample
         model = getattr(importlib.import_module(module), model_name)
-        queryset = model.objects.filter(**flt)
-        if pt.code == "textseite":
-            from apps.core import object_structure
-
-            queryset = queryset.exclude(object_structure.not_objects_q("text"))
-        obj = _inheriting_first(queryset.order_by("pk"))
+        obj = _inheriting_first(model.objects.filter(**flt).order_by("pk"))
         if obj is not None and hasattr(obj, "get_absolute_url"):
             try:
                 return obj.get_absolute_url()
@@ -679,7 +674,6 @@ _OBJECT_PREVIEW_ROUTES = {
     "tour": ("storefront-tour", "slug"),
     "category": ("storefront-category", "slug"),
     "blog_post": ("storefront-blog-post", "slug"),  # стопка 19 M6e2
-    "textseite": ("storefront-content-page", "slug"),  # R6: своя страница — по слагу
 }
 _OBJECT_MODELS = {
     # путь одной строкой: пара («модуль», «Имя») читается проверкой переводов как подпись
