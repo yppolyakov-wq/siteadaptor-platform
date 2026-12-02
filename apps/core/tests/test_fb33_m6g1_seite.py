@@ -55,8 +55,9 @@ def _rows(value) -> list:
 
 def test_m6g_seite_with_blocks_transferred_empty_inherits(site, sm, capsys):
     """`{}` со своими блоками на `seite:<slug>` — своя копия (сверка HTML всех), пустая —
-    «наследует» от переноса; повтор — 0 изменений; остаток 0; `--undo` — снова `{}`; новая
-    версия памятки (К15/К17); мягкого удаления у страниц нет — корзина не переносится."""
+    «наследует» от переноса; повтор — 0 изменений; остаток 0; `--undo` — снова `{}`; мягкого
+    удаления у страниц нет — корзина не переносится. Памятка прошлой версии и эталон `lh` —
+    `test_fb33_m6g1_review.py` (G4)."""
     mine = legacy(_page())
     plain = legacy(_page())
     set_config(
@@ -66,7 +67,6 @@ def test_m6g_seite_with_blocks_transferred_empty_inherits(site, sm, capsys):
             f"seite:{mine.slug}": [text_block("pb-own", "Eigener Block")],
         },
     )
-    assert sm.MEMO_VERSION >= 3, "К15: новые виды в переносе — новая версия памятки"
     assert "text" not in sm.TRASH_KINDS and "text" in sm.CLAIM_KINDS
 
     dry = sm.migrate_schema(site, dry_run=True)
@@ -95,11 +95,11 @@ def test_m6g_seite_claimed_host_not_copied(site, sm):
     first = legacy(_page())
     old = first.slug
     set_config(site, page_blocks={f"seite:{old}": [text_block("pb-own", "Alter Block")]})
-    sm.migrate_schema(site, render_check=lambda r, obj, v: True)
+    sm.migrate_schema(site, render_check=lambda r, obj, v, **kw: True)
     assert "rows" in stored(first)
     ContentPage.objects.filter(pk=first.pk).update(slug=f"{old}-neu")
     newcomer = legacy(_page(slug=old))
-    report = sm.migrate_schema(site, render_check=lambda r, obj, v: True)
+    report = sm.migrate_schema(site, render_check=lambda r, obj, v, **kw: True)
     assert ("text", str(newcomer.pk)) in report.notes["claimed"]
     assert "rows" not in stored(newcomer)
 
@@ -108,7 +108,8 @@ def test_m6g_born_text_page_with_legacy_blocks_transferred(site, sm):
     """E1: страница, рождённая `{"v": 1}` после выката стопки 18, с непустым `seite:<slug>`
     (вкладка формы до M6f1, импорт) — своя копия (`candidate(legacy=True)` →
     `write_system(caller="migrate")`); без блоков и помеченная сидером — не трогаются;
-    идемпотентно."""
+    идемпотентно; остаток — весь пуст (G4: посеянная страница со своим хостом — забота
+    сидера M6g2)."""
     born = _page()
     empty = _page()
     seeded = _page()
@@ -125,13 +126,12 @@ def test_m6g_born_text_page_with_legacy_blocks_transferred(site, sm):
         page_blocks={
             "textseite": [text_block("pb-t", "Für alle Textseiten")],
             f"seite:{born.slug}": [text_block("pb-own", "Eigener Block")],
-            f"seite:{seeded.slug}": [text_block("pb-seed", "Gesät")],
         },
     )
     sm.migrate_schema(site, dry_run=True)
     assert stored(born) == {"v": os_.VERSION}
 
-    report = sm.migrate_schema(site, render_check=lambda r, obj, v: True)
+    report = sm.migrate_schema(site, render_check=lambda r, obj, v, **kw: True)
     assert report.own["text"] == 1 and ("text", str(born.pk)) in report.owned
     value = stored(born)
     assert _rows(value) == ["pb-own"]
@@ -139,9 +139,9 @@ def test_m6g_born_text_page_with_legacy_blocks_transferred(site, sm):
     assert stored(empty) == {"v": os_.VERSION}
     assert stored(seeded) == {"v": os_.VERSION, "src": "seed"}
 
-    again = sm.migrate_schema(site, render_check=lambda r, obj, v: True)
+    again = sm.migrate_schema(site, render_check=lambda r, obj, v, **kw: True)
     assert not again.own and not again.inherit and not again.skipped
-    assert not [x for x in sm.residue_schema(site).residue if x[1] == str(born.pk)]
+    assert not sm.residue_schema(site).residue
 
 
 def test_m6g_born_text_page_changed_under_lock_skipped(site, sm, monkeypatch):
@@ -157,7 +157,7 @@ def test_m6g_born_text_page_changed_under_lock_skipped(site, sm, monkeypatch):
         return real(*args, **kw)
 
     monkeypatch.setattr(sm, "_write_one", racing)
-    report = sm.migrate_schema(site, render_check=lambda r, obj, v: True)
+    report = sm.migrate_schema(site, render_check=lambda r, obj, v, **kw: True)
     assert ("text", str(born.pk)) in report.skipped[sm.SKIP_CHANGED]
     assert "rows" not in stored(born)
 
@@ -171,7 +171,7 @@ def test_m6g_system_text_pages_not_migrated(site, sm):
     other = legacy(_page())
     set_config(site, page_blocks={"seite:ueber-uns": [text_block("pb-x", "Nicht hier")]})
     assert about.pk not in {r.key for r, _o in sm._objects("text")}
-    report = sm.migrate_schema(site, render_check=lambda r, obj, v: True)
+    report = sm.migrate_schema(site, render_check=lambda r, obj, v, **kw: True)
     assert stored(about) == {}
     assert report.inherit["text"] == 1 and stored(other)["src"] == "migrate"
     assert not any(ident == str(about.pk) for _k, ident, _w in sm.residue_schema(site).residue)
@@ -181,6 +181,10 @@ def test_m6g_system_text_pages_not_migrated(site, sm):
     sm._unknown_versions(noted)
     assert ("text", str(about.pk)) not in noted.notes["version"]
     assert not any(ident == str(about.pk) for _k, ident, _w in sm.residue_schema(site).residue)
+
+
+#: имена хоста своей страницы и записи мимо писателя (G8: и префикс, и перенос блоков)
+_CSCART_BANNED = frozenset({"text_host", "write_system", "PAGE_PREFIX", "move_page_blocks"})
 
 
 def _cscart_tree():
@@ -204,10 +208,12 @@ def test_m6g_cscart_pages_via_writer(site):
         elif isinstance(node, ast.Constant) and isinstance(node.value, str):
             if "seite:" in node.value:
                 bad.append(("seite", node.lineno))
-        elif isinstance(node, ast.Name) and node.id == "text_host":
-            bad.append(("text_host", node.lineno))
-        elif isinstance(node, ast.Attribute) and node.attr in ("text_host", "write_system"):
+        elif isinstance(node, ast.Name) and node.id in _CSCART_BANNED:
+            bad.append((node.id, node.lineno))
+        elif isinstance(node, ast.Attribute) and node.attr in _CSCART_BANNED:
             bad.append((node.attr, node.lineno))
+        elif isinstance(node, ast.alias) and node.name in _CSCART_BANNED:
+            bad.append((node.name, getattr(node, "lineno", 0)))
     assert not bad, bad
 
     site_ = cscart.ScrapedSite(
