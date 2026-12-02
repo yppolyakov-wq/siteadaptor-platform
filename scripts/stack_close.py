@@ -77,6 +77,12 @@ def checks(label: str, stack: str, state: dict) -> list[tuple[bool | None, str, 
             ),
         ),
         (
+            # T-26: сессия стопки 18 попросила «своди», не влив последний срез в верхушку.
+            None if state.get("unmerged", []) is None else not state.get("unmerged", []),
+            "ветки срезов влиты",
+            "; ".join((state.get("unmerged") or ["план не задан (--plan) — не проверено"])[:6]),
+        ),
+        (
             state["merged"],
             "ветка в main",
             "git не ответил (нет origin/main или клон обрезан) — проверить вручную: git fetch origin main"
@@ -102,8 +108,42 @@ def _merged(ref: str) -> bool:
     )
 
 
+def _ahead(ref: str, branch: str) -> int | None:
+    """Сколько коммитов ветки среза нет в верхушке `ref`; None — git ветку не читает."""
+    for name in (branch, "origin/" + branch):
+        out = subprocess.run(
+            ["git", "rev-list", "--count", f"{ref}..{name}"],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+        )
+        if out.returncode == 0:
+            return int(out.stdout.strip() or 0)
+    return None
+
+
+def unmerged_slices(slices, ref: str, ahead=_ahead) -> list[str]:
+    """Срезы плана, чья ветка не дошла до верхушки стопки (T-26). Срез без ветки — не сюда."""
+    out = []
+    for s in slices:
+        branch = s.branch.split("..")[-1].strip("` .")
+        if not branch:
+            continue
+        count = ahead(ref, branch)
+        if count is None:
+            out.append(f"{s.name}: ветка {branch} не читается — подтянуть и проверить заново")
+        elif count:
+            out.append(f"{s.name}: {branch} — {count} коммитов не в верхушке")
+    return out
+
+
 def read_state(
-    label: str, stack: str, merged: bool | None, plan: str, base: str = "origin/main"
+    label: str,
+    stack: str,
+    merged: bool | None,
+    plan: str,
+    base: str = "origin/main",
+    ref: str = "HEAD",
 ) -> dict:
     docs = ROOT / "docs"
     work_map = _load("work_map")
@@ -139,7 +179,12 @@ def read_state(
         "merged": merged,
         "map_status": rows[stack].status if stack in rows else None,
         "plan_problems": plan_problems,
+        "unmerged": unmerged_slices(_load("plan_check").parse(_text(plan)), ref) if plan else None,
     }
+
+
+def _text(path: str) -> str:
+    return pathlib.Path(path).read_text(encoding="utf-8")
 
 
 def main() -> int:
@@ -157,7 +202,7 @@ def main() -> int:
     args = ap.parse_args()
     label = args.label or f"FB-33 стопка {args.stack}"
     subprocess.run(["git", "fetch", "-q", "origin", "main"], cwd=ROOT)
-    state = read_state(label, args.stack, _merged(args.ref), args.plan, args.base)
+    state = read_state(label, args.stack, _merged(args.ref), args.plan, args.base, args.ref)
     results = checks(label, args.stack, state)
     print(f"закрытие «{label}»:")
     for ok, name, todo in results:
@@ -166,7 +211,11 @@ def main() -> int:
     failed = [
         name
         for ok, name, _ in results
-        if ok is False or (ok is None and not (args.no_plan and name == "план сверен с фактом"))
+        if ok is False
+        or (
+            ok is None
+            and not (args.no_plan and name in ("план сверен с фактом", "ветки срезов влиты"))
+        )
     ]
     if not failed:
         print(f'всё закрыто: uv run python scripts/work_map.py --set {args.stack} "в main"')
