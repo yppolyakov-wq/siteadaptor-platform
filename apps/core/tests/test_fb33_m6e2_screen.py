@@ -125,7 +125,6 @@ def _viewer(monkeypatch, kind):
     return SimpleNamespace(is_authenticated=True)
 
 
-@pytest.mark.xfail(strict=True, reason="M6e2: «только чтение» экрана (следующий коммит)")
 def test_m6e2_readonly_screen_has_no_edit_controls(site, monkeypatch):
     """Без права на объект: нет «⋯», «＋ Block», «Speichern», перетаскивания; плашка «Nur
     ansehen» текстом; окно блока — без правки (поля выключены, «Fertig» — ссылка). Сервер

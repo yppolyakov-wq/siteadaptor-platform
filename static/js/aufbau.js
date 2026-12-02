@@ -33,9 +33,18 @@ function aufbauError(text) {
 function aufbauWindowWanted() {
   var panel = document.querySelector("[data-schema-panel]");
   if (!panel || !panel.querySelector('button[value="window_done"]')) return false;
+  // стопка 19 M6e2 (решение 30): «только чтение» — панель колонкой, правка не вешается
+  if (aufbauReadOnly()) return false;
   if (typeof HTMLDialogElement !== "function" || !HTMLDialogElement.prototype.showModal) return false;
   if (!window.fetch || !window.DOMParser || !window.FormData || !HTMLFormElement.prototype.requestSubmit) return false;
   return !new URLSearchParams(location.search).has("drawer");
+}
+
+/* Стопка 19 M6e2 (решение 30, 18c-1): страница объекта без права на объект — только чтение
+   (плашка «Nur ansehen», `data-schema-readonly`): окно блока не открывается диалогом, правка по
+   `change` не уходит; сервер всё равно отказывает. */
+function aufbauReadOnly() {
+  return !!document.querySelector("[data-schema-readonly]");
 }
 
 function aufbauSubmitCopy(form, submitter) {
@@ -136,6 +145,7 @@ function aufbauSubmitCopy(form, submitter) {
   "use strict";
   if (!window.fetch || !window.DOMParser || !window.FormData) return;
   if (!HTMLFormElement.prototype.requestSubmit) return;
+  if (aufbauReadOnly()) return;  // стопка 19 M6e2: только чтение — правка не вешается
   // FB-30.2: настройки типа страницы (вид баннера, шаблон, карточка) — тоже без «Übernehmen».
   // Настройка вывода списка (галочка «и для других списков») остаётся с кнопкой: галочка
   // переписала бы другие страницы раньше, чем владелец выбрал вид.

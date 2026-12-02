@@ -201,6 +201,17 @@ def _require(request, code) -> None:
     object_structure.require(getattr(request, "user", None), object_structure.Ref(kind, None))
 
 
+def may_edit(request, code) -> bool:
+    """Стопка 19 M6e2 (решение 30, 18c-1): страницу `code` этот пользователь может править —
+    то же правило, что у каждой точки входа черновика (`_require`); без него экран страницы
+    объекта — только чтение целиком (запись и так отказана сервером)."""
+    try:
+        _require(request, code)
+    except site_schema.SchemaError:
+        return False
+    return True
+
+
 def _expired(draft: dict) -> bool:
     """«Пустой» черновик (только снимок окна, FB-33 M3-1b) старше суток — как его нет."""
     if not draft.get(IDLE_KEY):
