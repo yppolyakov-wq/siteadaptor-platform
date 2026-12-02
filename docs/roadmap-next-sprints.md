@@ -711,6 +711,8 @@ c) история броней (email-связка с Customer) → d) наст�
     - ⏳ ст.19 · 19-cscart-lock — `apps/imports/cscart.py::apply_design` пишет `site_config` копией без блокировки `Tenant` (`:1414, 1547-1549`); вход только из команды `import_cscart`, LOW (план стопки 19 §2а).
     - ⏳ ст.19 · 19-cscart-web — если импорт CS-Cart появится в кабинете: создание страниц и правка `info` — через `write` с правами импортирующего, не `write_system` (план стопки 19 §2а).
     - ⏳ ст.19 · 19-cap-order — потолок 120 объектных хостов в `siteconfig.normalize` общий на все виды, хосты по алфавиту: при переполнении `blog_post:`/`combo:` вытеснят `product:` молча (LOW, ревью M6d1 R8).
+    - ⏳ ст.19 · 19-ast-readers — замок `NOT_YET_EDITABLE` (`test_fb33_m6d1_kinds.py::STRUCTURE_READS`) ловит только `X.f()` из набора; вызов через `from … import object_page` или другие читатели `detail_parts` (`:389`, `:491`) пройдёт мимо; набор снимается координатором после волны M6d2/M6e1/M6e2 (LOW, ревью M6d1 круг 3).
+    - ⏳ ст.19 · 19-fb25-owner — `test_fb25_site_schema::test_text_type_offers_each_page_with_its_own_preview` подменяет `view_perms.allowed` на True целиком; дать настоящего владельца, как в замках прав (LOW, ревью M6d1 круг 3).
     - ⏳ ст.13 · S13-mark-paid — тело `mark_*_paid` трижды (`booking`, `stays`, `events/payments.py`) и второй платёж заказа inline в `orders/payments.py:592-633` рядом с `payment_holds.is_extra_payment/record_extra_payment` — свести в один помощник (итоговое ревью стопки 13).
     - ⏳ ст.1 · 1.6a — старый конструктор (`site_home.html`) подписывает виды FAQ по `SECTION_STYLE_LABELS`, не по `faq_views` (`siteconfig.py:4766`).
     - ⏳ ст.1 · 1.12 — `media_registry` не учитывает фото блоков (при сборке мусора медиа — `INACTIVE_FIELDS`).
