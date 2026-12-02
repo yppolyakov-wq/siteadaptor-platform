@@ -512,25 +512,33 @@ def test_m6d1_text_order_from_one_page_not_shared():
     assert "order" not in (shared.get("page_detail") or {})
 
 
-def test_m6d1_get_gate_for_not_yet_editable_kinds(site, monkeypatch):
-    """R10: страница объекта вида из `NOT_YET_EDITABLE` (прежний путь черновика) раскрывает
-    имя объекта — GET экрана под правом просмотра вида, как у своей структуры: сотрудник с
-    `website.view`/`website.edit` без права списка Kombi — 403; владелец — 200."""
+def test_m6d1_get_gate_for_object_pages(site, monkeypatch):
+    """R10: страница объекта раскрывает имя объекта — GET экрана под правом просмотра вида:
+    Kombi (после M6d2, §4.3a — путь своей структуры) и своя текстовая страница (`text` — ещё
+    в `NOT_YET_EDITABLE`, прежний путь черновика). Сотрудник с правом сайта без права списка
+    вида — 403; с правом — 200."""
     from types import SimpleNamespace
 
     from apps.core.tests.test_fb33_m6c2_rights import _view
 
     site.disabled_modules = []
     site.save(update_fields=["disabled_modules"])
-    obj = make("combo")
-    code = os_.code_of(os_.ref("combo", obj), obj)
-    assert code.startswith(
-        "combo@combo:"
-    )  # §4.3a: после M6d2 Kombi — путь своей структуры, гейт тот же
     user = SimpleNamespace(is_authenticated=True)
+    combo = make("combo")
+    code = os_.code_of(os_.ref("combo", combo), combo)
+    assert code.startswith("combo@combo:")
+    assert aufbau_draft.is_own_code(code), "Kombi — путь своей структуры (§4.3a)"
     rights(monkeypatch, WEBSITE)
     assert _view(site, user, {"seite": code}) == 403
     rights(monkeypatch, WEBSITE, *NEW["combo"][1:])
+    assert _view(site, user, {"seite": code}) == 200
+    page = make("text")
+    code = f"text@seite:{page.slug}"
+    assert "text" in aufbau_draft.NOT_YET_EDITABLE
+    assert not aufbau_draft.is_own_code(code)
+    rights(monkeypatch, WEBSITE)
+    assert _view(site, user, {"seite": code}) == 403
+    rights(monkeypatch, WEBSITE, *NEW["text"][1:])
     assert _view(site, user, {"seite": code}) == 200
 
 
