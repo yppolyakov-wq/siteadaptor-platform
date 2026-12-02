@@ -173,15 +173,23 @@ def test_m6e2_readonly_screen_has_no_edit_controls(site, monkeypatch):
 # ───────────── R6: учитель в типах страниц ─────────────
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="M6e2: тип «Lehrerseite» требует строки `page_settings.TYPE_MODULES` (файл вне среза)",
-)
 def test_m6e2_teacher_ref_for_code(site):
+    """R6: у учителя есть тип «Lehrerseite» (Студия и экран), у своих страниц — «Textseite»;
+    оба типа — в `page_settings.TYPE_MODULES`; «Lehrerseite» — только при активном учителе."""
+    from apps.core import page_settings, studio_pages
     from apps.events.models import Teacher
 
     teacher = Teacher.objects.create(name="Anna")
     assert os_.ref_for_code(_code("teacher", teacher), site) is not None
+    assert site_schema._page_type(_code("teacher", teacher)).code == "teacher"
+    labels = {p.code: str(p.label) for p in studio_pages.PAGE_TYPES}
+    assert labels["teacher"] == "Lehrerseite" and labels["textseite"] == "Textseite"
+    assert site_schema.host_for("teacher") == "teacher_detail"
+    assert site_schema.host_for("textseite") == "textseite"
+    assert page_settings.type_active(site, "teacher")
+    assert page_settings.type_active(site, "textseite")
+    Teacher.objects.update(is_active=False)
+    assert not page_settings.type_active(site, "teacher")
 
 
 # ───────────── E6 (ревью M6e1): системный слаг под кодом своей страницы ─────────────
@@ -210,3 +218,90 @@ def test_m6e2_system_slug_text_code_refused(site, monkeypatch):
     assert "seite:ueber-uns" not in ((site.site_config or {}).get("page_blocks") or {})
     html = _get(site, SimpleNamespace(is_authenticated=True), {"seite": code}).content.decode()
     assert f'value="{code}" selected' not in html
+
+
+# ───────────── счёт, «Gilt für» и слова вида: Kombi, блог, учитель, своя страница ─────────────
+
+#: общий тип вида → (вид, «N …» для 1 и 2, «Gilt für 2 von 2 …»)
+KIND_TEXTS = {
+    "combo": ("combo", "1 Kombi", "2 Kombis", "Gilt für 2 von 2 Kombis."),
+    "blog_post": (
+        "blog_post",
+        "1 Blogbeitrag",
+        "2 Blogbeiträge",
+        "Gilt für 2 von 2 Blogbeiträgen.",
+    ),
+    "teacher": ("teacher", "1 Lehrer", "2 Lehrer", "Gilt für 2 von 2 Lehrern."),
+    "textseite": ("text", "1 Textseite", "2 Textseiten", "Gilt für 2 von 2 Textseiten."),
+}
+EVENT_TOUR = "Veranstaltungen und Touren"
+
+
+@pytest.mark.parametrize("code", sorted(KIND_TEXTS))
+def test_m6e2_kind_counts_and_gilt_own_words(site, monkeypatch, code):
+    """Счёт и «Gilt für» общей страницы Kombi, блога, учителя и «Textseite» — словами своего
+    вида, не «Veranstaltungen und Touren» (на экране и в фразе выбора страниц)."""
+    from apps.core.tests.test_fb33_m6d1_kinds import make
+
+    monkeypatch.setattr(aufbau_draft, "NOT_YET_EDITABLE", frozenset())
+    kind, one, two, gilt = KIND_TEXTS[code]
+    assert site_schema.own_objects_text((kind,), 1) == one
+    assert site_schema.own_objects_text((kind,), 2) == two
+    assert site_schema._gilt_text((kind,), 2, 2) == gilt
+    assert site_schema._gilt_text((kind,), 1, 1) == f"Gilt für 1 von {one}."
+    for _i in range(2):
+        obj = make(kind)
+        if kind == "blog_post":
+            obj.is_published = True
+            obj.save(update_fields=["is_published"])
+    full_rights(monkeypatch)
+    html = _get(site, SimpleNamespace(is_authenticated=True), {"seite": code}).content.decode()
+    assert "data-schema-gilt" in html, code
+    assert gilt in html, code
+    assert EVENT_TOUR not in html, code
+
+
+def test_m6e2_kind_words():
+    """Слова вида в окне «Inhalt»: общий хост и страница одного объекта — свой род и число;
+    корзина, «Über uns» и «Versand» — без слов (у этих страниц объектов нет)."""
+    hexed = uuid.uuid4().hex
+    expect = {
+        "combo_detail": ("bei jedem Kombi-Angebot", "bei allen Kombi-Angeboten"),
+        f"combo:{hexed}": ("bei jedem Kombi-Angebot", "dieses Kombi-Angebots"),
+        "blog_post": ("bei jedem Beitrag", "bei allen Beiträgen"),
+        f"blog_post:{hexed}": ("bei jedem Beitrag", "dieses Beitrags"),
+        "teacher_detail": ("bei jedem Lehrer", "bei allen Lehrern"),
+        f"teacher:{hexed}": ("bei jedem Lehrer", "dieses Lehrers"),
+        "textseite": ("bei jeder Textseite", "bei allen Textseiten"),
+        "seite:unsere-geschichte": ("bei jeder Textseite", "dieser Textseite"),
+    }
+    for host, (every, other) in expect.items():
+        words = {k: str(v) for k, v in site_schema.object_words(host).items()}
+        assert words.get("every") == every, host
+        assert other in words.values(), host
+    for host in ("cart", "info", "versand", "home", ""):
+        assert site_schema.word_kind(host) == "", host
+        assert site_schema.object_words(host) == {}, host
+
+
+# ───────────── R9: строку можно только переместить ─────────────
+
+
+def test_m6e2_move_only_row_says_move():
+    """R9: строка, которую скрыть нельзя (🔒, конфигуратор Kombi), но можно переместить, —
+    «Verschieben über „⋯“.», без «Ausblenden»; со скрытием — прежняя фраза; ни того ни другого —
+    пусто."""
+    from apps.core import window_parts
+
+    src = SimpleNamespace(kind="block")
+
+    def act(**flags):
+        selected = {"enabled": True, **flags}
+        return window_parts._content_visibility(selected, src, "", "x", False, {}, None)[1]
+
+    assert act(can_hide=False, can_up=True) == "Verschieben über „⋯“."
+    assert act(can_hide=False, can_down=True) == "Verschieben über „⋯“."
+    assert "Ausblenden" not in act(can_hide=False, can_up=True, can_down=True)
+    assert act(can_hide=True, can_up=True) == "Ausblenden und Verschieben über „⋯“."
+    assert act(can_hide=True) == "Ausblenden über „⋯“."
+    assert act(can_hide=False) == ""
