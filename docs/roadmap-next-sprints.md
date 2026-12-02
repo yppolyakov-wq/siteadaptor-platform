@@ -716,6 +716,7 @@ c) история броней (email-связка с Customer) → d) наст�
     - ⏳ ст.19 · 19-text-flow — `content_page_views._text_flow` дублирует `detail_parts.flow_ctx` (порядок из `full_order`); свести, когда у модуля `page` появится второй раздел (LOW, ревью M6e1 E5).
     - ⏳ ст.19 · 19-blog-draft-preview — превью черновика неопубликованной записи блога в «Seitenaufbau» даёт 404: `events/public_views.blog_detail` показывает только опубликованные (превью по слагу опубликованной — починено в M6e2).
     - ⏳ ст.19 · 19-seo-seite-tr — переводы SEO своей `seite:` страницы (btr `SEO_NS`) путь своей структуры не сохраняет (старый пробел; M6e2 сделал немецкое SEO через `OWN_ONLY_PARTS`).
+    - ⏳ ст.19 · 19-ro-fields — экран «Nur ansehen»: текстовые поля окна блока `readonly` вместо `fieldset disabled` (фокус и выделение длинного значения с клавиатуры; ревью a11y M6e2 E-2).
     - ⏳ ст.13 · S13-mark-paid — тело `mark_*_paid` трижды (`booking`, `stays`, `events/payments.py`) и второй платёж заказа inline в `orders/payments.py:592-633` рядом с `payment_holds.is_extra_payment/record_extra_payment` — свести в один помощник (итоговое ревью стопки 13).
     - ⏳ ст.1 · 1.6a — старый конструктор (`site_home.html`) подписывает виды FAQ по `SECTION_STYLE_LABELS`, не по `faq_views` (`siteconfig.py:4766`).
     - ⏳ ст.1 · 1.12 — `media_registry` не учитывает фото блоков (при сборке мусора медиа — `INACTIVE_FIELDS`).
