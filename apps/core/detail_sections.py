@@ -150,6 +150,10 @@ class DetailSection:
     #: FB-33 M5d-2: откуда содержимое (поле объекта, настройка, текст страницы, авто); None и
     #: `content_nav` — прежняя строка G2 (экран настроек, сводка — из строки)
     source: ContentSource | None = None
+    #: FB-33 стопка 19 M6d1 (решение 5): закреплённый 🔒 раздел текстовой страницы типа —
+    #: порядок постоянный, своя копия получает его всегда (решение 25); скрывается ли —
+    #: по-прежнему `hideable` («Versandkosten» — нет, § 6 PAngV)
+    locked: bool = False
 
 
 #: FB-33 M5d-3: закреплённый текст текстовой страницы («Über uns», «Versand», своя «Seite») —
@@ -696,7 +700,7 @@ DETAIL_SECTIONS: dict[str, tuple[DetailSection, ...]] = {
             content_nav="content-pages",
             source=_PAGE_TEXT,
         ),
-        DetailSection("contact", _("Kontakt & Öffnungszeiten")),
+        DetailSection("contact", _("Kontakt & Öffnungszeiten"), locked=True),
     ),
     # --- page ---
     "page": (
@@ -907,6 +911,7 @@ DETAIL_SECTIONS: dict[str, tuple[DetailSection, ...]] = {
             "costs",
             _("Versandkosten"),
             hideable=False,
+            locked=True,
             content_nav="payment-settings",
             source=ContentSource(
                 kind="setting",

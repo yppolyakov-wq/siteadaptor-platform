@@ -33,8 +33,6 @@ from apps.tenants import siteconfig
 
 ROOT = Path(__file__).resolve().parents[3]
 pytestmark = pytest.mark.django_db
-#: замки первого коммита M6d1 — снимаются кодом среза
-RED = pytest.mark.xfail(strict=True, reason="M6d1: виды и общие типы ещё не в реестре")
 
 #: новый вид → (общий хост, маршрут формы, маршрут списка)
 NEW = {
@@ -88,7 +86,6 @@ def obj_config():
 # ───────── реестр ─────────
 
 
-@RED
 def test_m6d_new_kinds_in_registry():
     """Четыре вида — в `KINDS`; литералы `site_schema`/`aufbau_draft` — выводы реестра (К4)."""
     for kind, (shared, edit, listing) in NEW.items():
@@ -110,7 +107,6 @@ def test_m6d_new_kinds_in_registry():
         assert site_schema._OBJECT_EDIT_URLS[kind] == os_.KINDS[kind].edit_route
 
 
-@RED
 def test_m6d_new_shared_hosts_declared():
     """`teacher_detail` и `textseite` — общие хосты типа (`normalize` их хранит), без
     сжатия якорей (К6: у учителя разделов нет, у «Textseite» — модуль своих страниц)."""
@@ -124,7 +120,6 @@ def test_m6d_new_shared_hosts_declared():
     assert detail_parts.module_of("teacher_detail") == ""
 
 
-@RED
 def test_m6d_new_kind_hosts_under_object_cap():
     """Хосты новых видов — объектные: под общим потолком `normalize` (120), мусор — нет."""
     blocks = {f"combo:{uuid.uuid4().hex}": [text_block("pb-x", "X")] for _ in range(121)}
@@ -141,7 +136,6 @@ def test_m6d_new_kind_hosts_under_object_cap():
 
 
 @pytest.mark.parametrize("kind", ["combo", "blog_post"])
-@RED
 def test_m6d_combo_blog_inherit_then_copy(site, kind):
     shared = NEW[kind][0]
     set_config(site, page_blocks={shared: [text_block("pb-a", "Gemeinsam")]})
@@ -163,7 +157,6 @@ def test_m6d_combo_blog_inherit_then_copy(site, kind):
 
 
 @pytest.mark.parametrize("kind", list(NEW))
-@RED
 def test_m6d_combo_blog_rights(site, kind, monkeypatch):
     """Решение 11: `website.edit` + право формы объекта; имена — правом списка."""
     shared, edit, listing = NEW[kind]
@@ -182,7 +175,6 @@ def test_m6d_combo_blog_rights(site, kind, monkeypatch):
     assert body(os_.write(r, None, user=user, base=os_.fingerprint(stored(obj)))) == {}
 
 
-@RED
 def test_m6d_counts_new_kinds_without_page_override(site):
     """«Gilt für …» у видов без `page_override`: старые свои — только хосты конфига."""
     combo = legacy(make("combo"))
@@ -203,7 +195,6 @@ def test_m6d_counts_new_kinds_without_page_override(site):
 # ───────── своя текстовая страница: адрес — слаг ─────────
 
 
-@RED
 def test_m6d_text_page_addressed_by_slug(site):
     """`text@seite:<slug>` ↔ `ContentPage`: тот же код, что у строки экрана сегодня;
     несуществующий слаг, «Über uns» и «Versand» (хосты типа) — не страница объекта."""
@@ -217,7 +208,6 @@ def test_m6d_text_page_addressed_by_slug(site):
         assert os_.ref_for_code(bad, site) is None, bad
 
 
-@RED
 def test_m6d_text_page_legacy_blocks_then_inherit(site):
     """Решение 5: страница с блоками (старый хост `seite:<slug>`) показывает их; пустая —
     наследует «Textseite»."""
@@ -242,7 +232,6 @@ def test_m6d_text_page_legacy_blocks_then_inherit(site):
 # ───────── решение 14: порядок разделов Kombi и «Textseite» ─────────
 
 
-@RED
 def test_m6d_kombi_textseite_sections_orderable_shared_and_copy(site):
     for kind, host in (("combo", "combo_detail"), ("text", "textseite")):
         spec = os_.KINDS[kind]
@@ -283,7 +272,6 @@ def test_m6d_kombi_textseite_sections_orderable_shared_and_copy(site):
 # ───────── учитель ─────────
 
 
-@RED
 def test_m6d_teacher_inherits_shared_blocks(site):
     set_config(site, page_blocks={"teacher_detail": [text_block("pb-l", "Kurse")]})
     teacher = make("teacher")
@@ -306,7 +294,6 @@ def test_m6d_teacher_detail_renders_shared_blocks():
 # ───────── решение 5: закреплённые разделы «Über uns» и «Versand», правовые ─────────
 
 
-@RED
 def test_m6e_info_contact_locked():
     """«Über uns»: раздел «Kontakt» закреплён 🔒 (порядок постоянный, у копии — всегда,
     решение 25); видимость — прежний ключ `about_contact`. «Über uns» — хост типа, не вид."""
@@ -316,7 +303,6 @@ def test_m6e_info_contact_locked():
     assert "contact" in detail_sections.section_keys("info")
 
 
-@RED
 def test_m6e_versand_cost_block_locked():
     """«Versand»: «Versandkosten» закреплены 🔒 и не скрываются (§ 6 PAngV) — ни схемой,
     ни устаревшим значением конфига."""

@@ -56,17 +56,23 @@ def test_m6_kind_registry_is_single_source():
 
 
 def test_m6_registry_preserves_current_membership():
-    """Состав поимённо (Р1-4): у `OBJECT_SHARED` и `OBJECT_EDIT_VIEWS` нет акции."""
+    """Состав поимённо (Р1-4): у `OBJECT_SHARED` и `OBJECT_EDIT_VIEWS` нет акции. Стопка 19
+    M6d1: + Kombi, запись блога, учитель (хост `<kind>:<hex>`) и своя страница (по слагу)."""
     six = ("product", "service", "stay", "event", "promo", "tour")
-    assert os_.object_kinds() == six
-    assert os_.object_host_kinds() == six
-    assert set(os_.object_models()) == set(six)
+    m6d = ("combo", "blog_post", "teacher")
+    assert os_.object_kinds() == (*six, *m6d)
+    assert os_.object_host_kinds() == (*six, *m6d)
+    assert set(os_.object_models()) == {*six, *m6d}
     assert os_.object_shared() == {
         "product": "product_detail",
         "service": "service_detail",
         "stay": "stay_detail",
         "event": "event_detail",
         "tour": "event_detail",
+        "combo": "combo_detail",
+        "blog_post": "blog_post",
+        "teacher": "teacher_detail",
+        "text": "textseite",
     }
     assert os_.modules() == {
         "product": "catalog",
@@ -75,6 +81,9 @@ def test_m6_registry_preserves_current_membership():
         "event": "events",
         "promo": "",
         "tour": "events",
+        "combo": "",
+        "blog_post": "",
+        "teacher": "",
     }
     assert os_.layout_kinds() == ("product", "service", "stay", "event", "tour")
     assert os_.object_edit_views() == {
@@ -83,8 +92,12 @@ def test_m6_registry_preserves_current_membership():
         "stay": "stays:unit-edit",
         "event": "events:edit",
         "tour": "events:tour-edit",
+        "combo": "catalog:combo-edit",
+        "blog_post": "blog-edit",
+        "teacher": "events:teacher-edit",
+        "text": "content-page-edit",
     }
-    assert tuple(os_.KINDS) == (*six, "category", "promo_group")
+    assert tuple(os_.KINDS) == (*six, "category", "promo_group", *m6d, "text")
 
 
 def test_m6_kind_labels_are_lazy():

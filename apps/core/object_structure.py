@@ -191,6 +191,73 @@ KINDS: dict[str, Kind] = {
             shares_sections=False,
             has_layout=False,
         ),
+        # FB-33 стопка 19 M6d1 (решения 4, 6, 14): старого хранилища у четырёх видов нет
+        # (`module` пуст: ни `page_override`, ни своих хостов до M6) — кроме `seite:<slug>`
+        # своей страницы (переносит M6g1). Порядок разделов Kombi и «Textseite» двигается.
+        Kind(
+            "combo",
+            "apps.catalog.models.Combo",
+            "",
+            "combo_detail",
+            "combo",
+            "combo:",
+            "catalog:combo-edit",
+            "catalog:combo-list",
+            gettext_lazy("Kombis"),
+            gettext_lazy("Für alle Kombis"),
+            like_all=gettext_lazy("Wie alle Kombiseiten"),
+            has_layout=False,
+            orderable=True,
+        ),
+        Kind(
+            "blog_post",
+            "apps.events.models.BlogPost",
+            "",
+            "blog_post",
+            "blog_post",
+            "blog_post:",
+            "blog-edit",
+            "blog-list",
+            gettext_lazy("Blogbeiträge"),
+            gettext_lazy("Für alle Blogbeiträge"),
+            like_all=gettext_lazy("Wie alle Blogbeiträge"),
+            has_layout=False,
+            fixed_order=True,
+        ),
+        # у учителя разделов нет — только блоки общего типа «Lehrerseite»
+        Kind(
+            "teacher",
+            "apps.events.models.Teacher",
+            "",
+            "teacher_detail",
+            "teacher",
+            "teacher:",
+            "events:teacher-edit",
+            "events:teacher-list",
+            gettext_lazy("Lehrer"),
+            gettext_lazy("Für alle Lehrer"),
+            like_all=gettext_lazy("Wie alle Lehrerseiten"),
+            has_layout=False,
+        ),
+        # решение 5: своя страница — адрес по слагу (`seite:<slug>`, код `text@seite:<slug>`
+        # — тот же, что у строки экрана), не `<kind>:<hex>`; «Über uns» (`info`) и «Versand»
+        # (`versand`) — хосты типа в конфиге, не вид; правовые (`LegalDoc`) — без блоков
+        Kind(
+            "text",
+            "apps.core.models.ContentPage",
+            "",
+            "textseite",
+            "text",
+            "seite:",
+            "content-page-edit",
+            "content-pages",
+            gettext_lazy("Textseiten"),
+            gettext_lazy("Für alle Textseiten"),
+            like_all=gettext_lazy("Wie alle Textseiten"),
+            object_page=False,
+            has_layout=False,
+            orderable=True,
+        ),
     )
 }
 #: решение 23: общий тип событий и туров в счётных фразах
@@ -235,7 +302,7 @@ def object_edit_views() -> dict[str, str]:
 MODULES = modules()
 #: FB-31 P5 R8: модули, у которых объект может хранить свой порядок разделов (решение
 #: владельца — событие, тур, услуга; у товара и номера порядок постоянный)
-ORDERABLE_MODULES = frozenset({"events", "booking"})
+ORDERABLE_MODULES = frozenset({"events", "booking", "combo", "page"})  # M6d1: решение 14
 
 #: Виды, у которых есть ось «шаблон страницы» (`siteconfig.detail_layout`) — вывод из `KINDS`.
 #: FB-31 P5 R9: тур — с общей раскладкой «Veranstaltungsseite».
@@ -639,8 +706,18 @@ def legacy_host(r: Ref, obj=None) -> str:
         return siteconfig.promo_group_host(r.key)
     if r.kind == "category":
         return siteconfig.category_host(getattr(obj, "slug", "")) if obj is not None else ""
+    if r.kind == "text":
+        return text_host(getattr(obj, "slug", "")) if obj is not None else ""
     hexed = getattr(r.key, "hex", "")
     return f"{KINDS[r.kind].prefix}{hexed}" if hexed else ""
+
+
+def text_host(slug) -> str:
+    """M6d1: хост своей страницы по слагу (`seite:<slug>`; "" — слаг не годится в хост)."""
+    from apps.tenants import siteconfig
+
+    host = f"{KINDS['text'].prefix}{slug}" if isinstance(slug, str) else ""
+    return host if siteconfig.is_content_page_host(host) else ""
 
 
 def code_of(r: Ref, obj=None) -> str:
@@ -720,6 +797,14 @@ def ref_for_code(code, tenant=None) -> Ref | None:
         if siteconfig.category_host(slug) != host:
             return None
         pk = model.objects.filter(slug=slug).order_by("pk").values_list("pk", flat=True).first()
+        return Ref(kind, pk) if pk is not None else None
+    if kind == "text":
+        # M6d1: своя страница — по слагу (`seite:<slug>`; слаг уникален), «Über uns» и
+        # «Versand» (`text`, `text@versand`) — хосты типа, не страница объекта
+        slug = host[len(spec.prefix) :]
+        if text_host(slug) != host:
+            return None
+        pk = model.objects.filter(slug=slug).values_list("pk", flat=True).first()
         return Ref(kind, pk) if pk is not None else None
     if not siteconfig.is_object_host(host):
         return None
@@ -2189,10 +2274,11 @@ def candidate(config, r: Ref, obj, *, legacy: bool = False) -> dict:
     if legacy or state == STATE_LEGACY:
         if r.kind == "category":
             rows, _ids, tr = _legacy_category_rows(norm, r, obj, shared)
-        elif r.kind == "promo_group":
+        elif r.kind in ("promo_group", "text"):
             own_host = legacy_host(r, obj)
             if own_host in (norm.get("page_blocks") or {}):
-                rows = canonical_rows("promo_group", siteconfig.page_rows(norm, own_host))
+                host_key = "promo_group" if r.kind == "promo_group" else KINDS[r.kind].shared
+                rows = canonical_rows(host_key, siteconfig.page_rows(norm, own_host))
                 tr = _overlay_by_id(norm, own_host, rows)
             else:
                 tr = {}
@@ -2318,6 +2404,9 @@ def _shared_page(norm, kind, r, state, obj=None) -> OwnPage:
             rows = canonical_rows(host, siteconfig.page_rows(norm, old_host))
         elif kind == "promo_group" and old_host in (norm.get("page_blocks") or {}):
             rows = canonical_rows("promo_group", siteconfig.page_rows(norm, old_host))
+        elif kind == "text" and old_host in (norm.get("page_blocks") or {}):
+            # M6d1 (решение 5): страница с блоками — свои строки старого хоста `seite:<slug>`
+            rows = canonical_rows(host, siteconfig.page_rows(norm, old_host))
         elif kind == "promo" and obj is not None:
             own_ids = frozenset(b["id"] for b in own_blocks(norm, kind, obj))
     return OwnPage(
@@ -2477,6 +2566,8 @@ def _name_field(kind: str) -> str:
         "tour": "title",
         "promo": "title",
         "promo_group": "key",
+        "blog_post": "title",
+        "text": "title",
     }.get(kind, "name")
 
 
@@ -2516,13 +2607,19 @@ def counts(config, kind: str, user, *, delta: int = 0) -> dict:
         if k == "category":
             slugs = [h[len("catalog:") :] for h in blocks if siteconfig._CATEGORY_HOST_RE.match(h)]
             legacy &= Q(slug__in=slugs)
+        elif k == "text":
+            slugs = [h[len("seite:") :] for h in blocks if siteconfig.is_content_page_host(h)]
+            legacy &= Q(slug__in=slugs)
         else:
             hexes = [
                 h.split(":", 1)[1]
                 for h in blocks
                 if siteconfig.is_object_host(h) and h.startswith(KINDS[k].prefix)
             ]
-            legacy &= ~Q(page_override={}) | Q(pk__in=[uuid.UUID(x) for x in hexes])
+            olds = Q(pk__in=[uuid.UUID(x) for x in hexes])
+            # M6d1: у новых видов `page_override` нет — старые свои только хостом конфига
+            has_override = any(f.name == "page_override" for f in model._meta.get_fields())
+            legacy &= (~Q(page_override={}) | olds) if has_override else olds
         qs = model.objects.filter(own_q() | legacy)
         own += qs.count()
         if may and len(names) < OWN_NAMES_MAX:

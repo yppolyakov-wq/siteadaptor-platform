@@ -47,6 +47,11 @@ SHARED = {
     "promo": "promo_detail",
     "category": "catalog",
     "promo_group": "promo_group",
+    # стопка 19 M6d1
+    "combo": "combo_detail",
+    "blog_post": "blog_post",
+    "teacher": "teacher_detail",
+    "text": "textseite",
 }
 
 
@@ -79,6 +84,10 @@ def _obj(kind):
 
     if kind == "category":
         return category(slug="obst")
+    if kind in ("combo", "blog_post", "teacher", "text"):
+        from apps.core.tests.test_fb33_m6d1_kinds import make
+
+        return make(kind)
     if kind == "promo_group":
         PromotionFactory(group="Sommer")
         return PromoGroupPage.objects.create(

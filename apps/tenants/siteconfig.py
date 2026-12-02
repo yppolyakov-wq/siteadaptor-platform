@@ -1337,6 +1337,10 @@ PAGE_BLOCK_HOSTS = (
     # FB-31 P3 R6: «Alle Angebotsgruppen» — общие блоки страниц групп акций (пока не
     # сохранены, группы показывают блоки обзора `/aktionen/`, как и раньше)
     "promo_group",
+    # FB-33 стопка 19 M6d1: общие типы своих структур — «Lehrerseite» (`Teacher`) и
+    # «Textseite» (`ContentPage`, решения 5 и 6); выводят их витрины M6d2 и M6e1
+    "teacher_detail",
+    "textseite",
 )
 
 # UC2-3(b) («да» владельца 2026-07-19): ссылочные секции-справочники — типы
@@ -2981,7 +2985,12 @@ DETAIL_LAYOUTS = ("tabs", "breit")
 
 
 #: FB-31 P5: модули, у которых порядок разделов хранится, только если владелец его задал
-_PRESENCE_ORDER_MODULES = frozenset({"booking"})
+_PRESENCE_ORDER_MODULES = frozenset({"booking", "combo", "page"})  # M6d1: решение 14
+
+
+#: M6d1: модули с раскреплённым порядком, чей `<module>_detail` хранит только `order`
+#: (= `detail_parts.UNPINNED_MODULES`; замок `test_fb33_m6d1_kinds`)
+UNPINNED_ORDER_MODULES = ("combo", "page")
 
 
 def normalize_detail_sections(raw, module: str) -> dict:
@@ -6135,6 +6144,13 @@ def _normalize_impl(config) -> dict:
         config.get("service_detail"), "booking"
     )
     normalized["stay_detail"] = normalize_detail_sections(config.get("stay_detail"), "stays")
+    # FB-33 стопка 19 M6d1 (решение 14): порядок разделов Kombi и «Textseite» — только
+    # заданный владельцем (видимость Kombi — прежние ключи `combo_show_*`, у текста — нет)
+    for _mod in UNPINNED_ORDER_MODULES:
+        _key = detail_section_config_key(_mod)
+        _order = normalize_detail_sections(config.get(_key), _mod).get("order")
+        if _order:
+            normalized[_key] = {"order": _order}
     # SE-2d: глобальные дефолты стиля карточек («весь сайт»; наследуются сетками
     # без своего visual-override). Пустые 0/false → без регрессии для legacy.
     normalized["site_defaults"] = normalize_site_defaults(config.get("site_defaults"))

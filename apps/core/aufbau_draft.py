@@ -1689,6 +1689,11 @@ OBJECT_EDIT_VIEWS = {
     "stay": "stays:unit-edit",
     "event": "events:edit",
     "tour": "events:tour-edit",
+    # FB-33 стопка 19 M6d1: виды из `object_structure.KINDS`
+    "combo": "catalog:combo-edit",
+    "blog_post": "blog-edit",
+    "teacher": "events:teacher-edit",
+    "text": "content-page-edit",
 }
 
 

@@ -54,6 +54,8 @@ SECTION_HOSTS = {
     "booking_slots": "booking_slots",
     # FB-32 S6g-3
     "combo_detail": "combo",
+    # FB-33 стопка 19 M6d1 (решение 5): общий тип «Textseite» своих страниц `seite:<slug>`
+    "textseite": "page",
 }
 #: FB-32 S6a: хосты своих страниц «Seite» (`seite:<slug>`) — модуль разделов «page»
 PAGE_PREFIX = "seite:"
@@ -76,9 +78,10 @@ _FORM_PAGES = frozenset(
 NO_KAUF_MODULES = (
     frozenset({"cart", "info", "page", "versand", "promo", "combo", "confirmation"}) | _FORM_PAGES
 )
-FIXED_ORDER_MODULES = (
-    frozenset({"info", "page", "versand", "promo", "combo", "confirmation"}) | _FORM_PAGES
-)
+#: FB-33 стопка 19 M6d1 (решение 14): разделы Kombi и «Textseite» двигаются — и в общей, и в
+#: копии; видимость Kombi — прежние ключи (`VISIBILITY_KEYS`), порядок — `<module>_detail.order`
+UNPINNED_MODULES = frozenset({"combo", "page"})
+FIXED_ORDER_MODULES = frozenset({"info", "versand", "promo", "confirmation"}) | _FORM_PAGES
 #: FB-32 S6f: разделы, которые одновременно строки осей (P3): хранят свой вид (`style`), а
 #: «поставлено» (`anchors.placed`) по ним не считается — старые `[offer(style), блоки]`
 #: рисуются прежней разметкой (все блоки в хвосте)
@@ -162,6 +165,14 @@ def has_kauf(host: str) -> bool:
 def fixed_order(host: str) -> bool:
     """Порядок разделов постоянный — строки разделов только скрываются (не двигаются)."""
     return shared_host(host) in FIXED_ORDER or module_of(host) in FIXED_ORDER_MODULES
+
+
+def locked_keys(host: str) -> tuple[str, ...]:
+    """FB-33 стопка 19 M6d1 (решение 5): закреплённые 🔒 разделы страницы (порядок постоянный,
+    копия получает их всегда — решение 25): «Kontakt» у «Über uns», «Versandkosten» у
+    «Versand» (§ 6 PAngV; не скрываются — `hideable=False` в реестре)."""
+    module = module_of(shared_host(host or ""))
+    return tuple(s.key for s in detail_sections.sections_for(module) if s.locked)
 
 
 def hideable(host: str, key: str, business_type: str | None = None) -> bool:
@@ -561,7 +572,9 @@ def lift(config: dict, host: str, items: list[dict]) -> list[dict]:
         set(hidden)
         | {k for k in detail_sections.in_place_keys(module) if k not in present and k in before}
     )
-    if module in VISIBILITY_KEYS or module in FIXED_ORDER_MODULES:
+    if module in VISIBILITY_KEYS or module in FIXED_ORDER_MODULES or module in UNPINNED_MODULES:
+        if module in UNPINNED_MODULES:
+            _lift_order(config, module, order)
         return strip_in_place(host, _lift_flags(config, host, module, items, keys, hidden))
     cfg_key = siteconfig.detail_section_config_key(module)
     detail = dict(config.get(cfg_key) or {}) if isinstance(config.get(cfg_key), dict) else {}
@@ -572,6 +585,26 @@ def lift(config: dict, host: str, items: list[dict]) -> list[dict]:
         config[cfg_key] = detail
     rows = [{"key": r["key"]} if r.get("key") in keys and not r.get("id") else r for r in items]
     return strip_in_place(host, rows)
+
+
+def _lift_order(config: dict, module: str, order: list[str]) -> None:
+    """M6d1 (решение 14): порядок разделов раскреплённой страницы — в `<module>_detail.order`
+    (presence-minimal: порядок реестра не хранится)."""
+    from apps.tenants import siteconfig
+
+    cfg_key = siteconfig.detail_section_config_key(module)
+    detail = dict(config.get(cfg_key) or {}) if isinstance(config.get(cfg_key), dict) else {}
+    flow = list(detail_sections.flow_keys(module))
+    order = [k for k in order if k in flow]
+    order += [k for k in flow if k not in order]
+    if order != flow:
+        detail["order"] = order
+    else:
+        detail.pop("order", None)
+    if detail:
+        config[cfg_key] = detail
+    else:
+        config.pop(cfg_key, None)
 
 
 def _lift_flags(

@@ -536,7 +536,19 @@ class SubPage:
 #: FB-27 R7: своя схема категории — строка «category@catalog:<slug>».
 CATEGORY = "category"
 #: FB-29.4b: свои блоки объекта — строка «product@product:<hex>» / «service@service:<hex>».
-OBJECT_KINDS = ("product", "service", "stay", "event", "promo", "tour")
+#: FB-33 стопка 19 M6d1: + Kombi, запись блога, учитель (`object_structure.object_kinds`);
+#: своя страница — код `text@seite:<slug>` (тип «Seite», `TEXT`), не здесь
+OBJECT_KINDS = (
+    "product",
+    "service",
+    "stay",
+    "event",
+    "promo",
+    "tour",
+    "combo",
+    "blog_post",
+    "teacher",
+)
 #: T1: вид объекта без своего типа страницы → тип, чьи блоки и настройки он делит.
 OBJECT_PAGE_TYPES = {"tour": "event"}
 #: FB-33 M5d-2: слова вида объекта в текстах окна «Inhalt» (род и число — по виду, не по
@@ -640,6 +652,9 @@ _OBJECT_MODELS = {
     "event": "apps.events.models.Event",
     "promo": "apps.promotions.models.Promotion",
     "tour": "apps.events.models.Tour",
+    "combo": "apps.catalog.models.Combo",  # M6d1
+    "blog_post": "apps.events.models.BlogPost",
+    "teacher": "apps.events.models.Teacher",
 }
 
 
@@ -659,6 +674,9 @@ _OBJECT_EDIT_URLS = {
     "event": "events:edit",
     "promo": "promotions:promotion-edit",
     "tour": "events:tour-edit",
+    "combo": "catalog:combo-edit",  # M6d1
+    "blog_post": "blog-edit",
+    "teacher": "events:teacher-edit",
 }
 
 
@@ -4853,6 +4871,10 @@ def own_filter(config: dict, kind: str):
     elif kind == CATEGORY:
         slugs = [h[len("catalog:") :] for h in blocks if siteconfig._CATEGORY_HOST_RE.match(h)]
         legacy &= Q(slug__in=slugs)
+    elif kind == "text":
+        # M6d1: своя страница — старый хост `seite:<slug>` (паритет с `counts`)
+        slugs = [h[len("seite:") :] for h in blocks if siteconfig.is_content_page_host(h)]
+        legacy &= Q(slug__in=slugs)
     else:
         prefix = object_structure.KINDS[kind].prefix
         hexes = [
@@ -4860,7 +4882,11 @@ def own_filter(config: dict, kind: str):
             for h in blocks
             if siteconfig.is_object_host(h) and h.startswith(prefix)
         ]
-        legacy &= ~Q(page_override={}) | Q(pk__in=[uuid.UUID(x) for x in hexes])
+        olds = Q(pk__in=[uuid.UUID(x) for x in hexes])
+        # M6d1: у Kombi, блога, учителя `page_override` нет (паритет с `counts`)
+        model = object_structure.model_of(kind)
+        has_override = any(f.name == "page_override" for f in model._meta.get_fields())
+        legacy &= (~Q(page_override={}) | olds) if has_override else olds
     return object_structure.own_q() | legacy
 
 
