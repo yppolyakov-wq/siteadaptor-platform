@@ -462,9 +462,13 @@ def test_owner_mails_erased_in_batches():
     orders = Order.objects.bulk_create(
         [
             Order(
-                customer=c, reference_code=_ref(), status="picked_up", payment_state="paid", total=1
+                customer=c,
+                reference_code=f"D5-B{i:05d}",  # не случайный: 450 кодов из 16⁶ сталкивались
+                status="picked_up",
+                payment_state="paid",
+                total=1,
             )
-            for _ in range(450)
+            for i in range(450)
         ]
     )
     Notification.objects.bulk_create(
