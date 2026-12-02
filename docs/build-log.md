@@ -25163,3 +25163,23 @@ security/silent-failure): тупик в двусторонних прятках,
 - Строка `model` снята у `django-reviewer`, `security-reviewer`, `database-reviewer`, `silent-failure-hunter`,
   `a11y-architect`, `code-reviewer`, `python-reviewer` (берут модель вызывающего); `scripts/session_brief.py` велит звать
   ревьюеров с явным `model: "opus"`. Замок `apps/core/tests/test_agent_models.py`. Остальные агенты — без изменений.
+
+## 2026-12-02 — FB-33 стопка 19: своя структура Kombi, блога, учителя и своих страниц (M6d1…M6g2)
+- План — `docs/fb33-stack19-plan-2026-12-02.md` (срезы §3, решения по ревью §4.x). Сессии 19a (P19, M6d1, M6d2, M6e1,
+  M6e2, стык, эталоны) и 19b (M6f1, M6g1, M6g2), ветка `claude/fb33-stack19`; подробно — `docs/fb33-handoff-2026-11-24.md`
+  §1. Миграций нет, шаг `deploy.sh` [8] прежний; в `main` — по «своди».
+- **M6d1:** виды `combo`, `blog_post`, `teacher`, `text` в реестре `KINDS`; хосты `teacher_detail`, `textseite`; разделы
+  Kombi и «Textseite» раскреплены. **M6d2:** витрина Kombi, блога, учителя читает через `page()`. **M6e1:** своя страница
+  (`ContentPage.structure`) наследует общий тип «Textseite». **M6e2:** экран «Seitenaufbau» и черновик для новых видов,
+  пункт «Textseite» в выборе страниц.
+- **M6f1** (исполнитель `sonnet`, проба T-29): строка «Seite im Shop» в формах Kombi, блога, учителя и своей страницы по
+  образцу M6c4; форма структуру не пишет.
+- **M6g1:** перенос `seite:<slug>` (и `{"v":1}` с непустым хостом) в копию своей страницы — `structure_migration._born`,
+  `BORN_KINDS`, `lh` при записи пользователем (сброс владельцем не оживает), переводы старого хоста в подписи.
+- **M6g2:** сидер `seite:` кита → `write_system(caller="seed")`, `SEEDER_VERSION` 27 (демо пересевается без смены
+  данных); общие блоки типа на экране учителя и своей страницы; «Anderes … öffnen» ×4; фокус после «Speichern» по
+  исходу; одно правило `object_structure.reads_old_host`; стенд `scripts/fb33_m6_stack19_stand.py` 1316 ✓ / 0 ✗.
+- **Репетиция переноса** на копии демо + синтетика `seite:`: перенос, повтор 0, `--residue` 0, витрина до = после,
+  `--undo` возвращает копии (после отката шаг [8] даст WARN — ожидаемо).
+- **После деплоя:** `sync_aggregator` → `rebuild_search_index` → `seed_demo_tenants --group all --changed --jobs 3`.
+- **Ревью:** журнал `docs/skill-feedback.md`, строки «FB-33 стопка 19»; CRITICAL/HIGH открытых нет.

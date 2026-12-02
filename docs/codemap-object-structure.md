@@ -258,7 +258,21 @@ HTML всё равно пишет копию в откатываемой тра�
 остаток FB-31.7 — `apps/core/page_axes_residue.py::tenant_residue`. В тестах — флаг модуля
 `M6_LEGACY_OBJECTS = True` (`conftest.py::legacy_objects_seam`: вставленный объект получает `{}`).
 
-**Сидер китов:** `apps/tenants/demo_kits.py::_hosts_to_structures` (хосты кита → структуры через `candidate(legacy=True)` и `write_system(caller="seed")`), `apps/tenants/demo_kits.py::_mark_legacy_groups`; `SEEDER_VERSION` 26 — `apps/tenants/demo_fingerprint.py`.
+**Сидер китов:** `apps/tenants/demo_kits.py::_hosts_to_structures` (хосты кита → структуры через `candidate(legacy=True)` и `write_system(caller="seed")`), `apps/tenants/demo_kits.py::_mark_legacy_groups`; хост `seite:<slug>` кита — в структуру своей страницы (`_host_ref`), мёртвый хост снимается, системный слаг не трогается; `SEEDER_VERSION` 27 — `apps/tenants/demo_fingerprint.py`.
+
+**Рождённые копии `seite:` (M6g1).** Своя страница `ContentPage` с `structure` ровно `{"v":1}` и
+непустым хостом `seite:<slug>` (страница создана после стопки 18, но хост писал старый web) —
+`apps/core/structure_migration.py::_born`: копия хоста пишется `write_system(caller="migrate", lh=…)`,
+отметка — `{"v":1,"lh":H}` без `src` (два прохода `_step`). `lh` у `write_system` разрешён только
+для `caller="migrate"`, видов `BORN_KINDS` (`{"text"}`, `apps/core/object_structure.py`) и пустого
+поля. Пользователь, записав структуру вида из `BORN_KINDS`, тоже ставит `lh` (`_user_lh`) —
+поэтому сброс владельцем не оживает при повторном переносе; `_marked_lh` считает `lh` без `src`.
+Хосты для сверки — `_scan_text_hosts` (минус `text_system_slugs()`); адрес сверки HTML —
+`reverse("storefront-content-page")`; `render_check(..., born=True)` без копии-блоков — ошибка.
+Откат `--undo` возвращает рождённые копии в `{}` → шаг [8] после отката даёт WARN (остаток legacy).
+
+**Старый хост читает ли объект** — одна функция `apps/core/object_structure.py::reads_old_host`
+(витрина, вкладка «Blöcke», экран «Seitenaufbau», счёт «Seiten»; M6g2 H1).
 
 ## 7. Переводы блоков
 
@@ -407,7 +421,7 @@ HTML всё равно пишет копию в откатываемой тра�
 20. **`has_legacy_data` и `_legacy_data` — два определения «старых данных»** (форма и счёт против
     переноса); расходятся на `page_style` и `promo_groups[key].style` (отложено 18d).
 
-## 11. Что осталось стопке 19
+## 11. Срезы стопки 19 (сделаны, 19a/19b; ветка `claude/fb33-stack19`)
 
 Рамка — план §10, строки срезов — §11; свой план-док стопки 19 пишется в её начале. Ниже — какие
 места этой карты тронет срез (файлы — из строки среза плана).
