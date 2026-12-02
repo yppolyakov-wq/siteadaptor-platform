@@ -38,14 +38,15 @@ def _page_path(tenant, raw, code: str) -> str:
         return ""  # ревью E1 (security): управляющие символы и пробел — не путь канвы
     if _safe_preview_page(raw) != raw:
         return ""
-    found = site_schema.code_for_path(tenant, raw)
+    with site_schema.seen_objects() as seen:  # объекты пути — один поиск на код и видимость (№31)
+        found = site_schema.code_for_path(tenant, raw)
     same = found == code
     if not same and site_schema.is_object_code(found):
         kind = found.split("@", 1)[0]
         same = site_schema.OBJECT_PAGE_TYPES.get(kind, kind) == code
     # стопка 19 M6e2 (S15-von): только существующая видимая страница (несуществующий
     # `seite:<slug>`, черновик страницы, выключенный объект — как без `von`)
-    return raw if same and site_schema.path_page_visible(raw, found) else ""
+    return raw if same and site_schema.path_page_visible(raw, found, seen) else ""
 
 
 def _keep(source, von: str = "") -> dict:

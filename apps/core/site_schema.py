@@ -11,6 +11,8 @@
 
 from __future__ import annotations
 
+import contextlib
+import contextvars
 import copy
 import functools
 import logging
@@ -1086,11 +1088,28 @@ def _object_live(obj) -> bool:
     )
 
 
-def path_page_visible(path: str, code: str) -> bool:
+#: стопка 19 M6e2: объекты пути, найденные `_own_code` в одном разборе (`seen_objects`)
+_PATH_SEEN: contextvars.ContextVar = contextvars.ContextVar("site_schema_path_seen", default=None)
+
+
+@contextlib.contextmanager
+def seen_objects():
+    """Объекты пути витрины по видам, найденные `code_for_path` внутри блока, — для
+    `path_page_visible` без второго запроса (бюджет `von`, №31)."""
+    seen: dict = {}
+    token = _PATH_SEEN.set(seen)
+    try:
+        yield seen
+    finally:
+        _PATH_SEEN.reset(token)
+
+
+def path_page_visible(path: str, code: str, seen: dict | None = None) -> bool:
     """Стопка 19 M6e2 (S15-von): страница витрины `path` с кодом схемы `code` существует и
     видна посетителю — своя страница `seite:<slug>` опубликована, объект страницы (своя строка
     объекта или объект пути страницы типа) есть и не выключен (`_object_live`). Страница типа
-    без объекта в пути (списки, главная) — видна."""
+    без объекта в пути (списки, главная) — видна. `seen` — объекты пути, уже найденные
+    `code_for_path` (по видам), — без второго запроса."""
     from apps.core import object_structure
 
     base, _sep, host = str(code or "").partition("@")
@@ -1099,8 +1118,12 @@ def path_page_visible(path: str, code: str) -> bool:
 
         slug = host[len(object_structure.KINDS[TEXT].prefix) :]
         return ContentPage.objects.filter(slug=slug, is_published=True).exists()
+    seen = seen or {}
     if is_object_code(code):
-        obj = _object_for(code)
+        kind = code.split("@", 1)[0]
+        obj = seen.get(kind)
+        if obj is None or not is_object_of(obj, kind, code.split("@", 1)[1]):
+            obj = _object_for(code)
         return obj is not None and _object_live(obj)
     ref = _path_ref(path)
     shared = (k for k, s in OBJECT_PAGE_TYPES.items() if s == code)
@@ -1109,7 +1132,7 @@ def path_page_visible(path: str, code: str) -> bool:
         return True
     for kind in kinds:
         try:
-            obj = _path_object(kind, ref)
+            obj = seen[kind] if kind in seen else _path_object(kind, ref)
         except (ValueError, TypeError, AttributeError):
             continue
         if obj is not None:
@@ -1120,7 +1143,7 @@ def path_page_visible(path: str, code: str) -> bool:
 def _own_code(tenant, type_code: str, ref: dict, user=None) -> str:
     """Код строки своей структуры объекта страницы (`ref` — разбор пути, `_path_ref`) либо "":
     вид без своей структуры, объекта нет, ни своей копии в поле (`object_structure.state_of`),
-    ни старых своих блоков (`page_blocks`) у него нет."""
+    ни старых своих блоков (`page_blocks`) у него нет. Найденный объект — и в `seen_objects`."""
     from apps.core import object_structure
 
     if not ref:
@@ -1134,6 +1157,9 @@ def _own_code(tenant, type_code: str, ref: dict, user=None) -> str:
             obj = _path_object(kind, ref)
         except (ValueError, TypeError, AttributeError):
             continue
+        seen = _PATH_SEEN.get()
+        if seen is not None:
+            seen[kind] = obj
         hexed = obj.pk.hex if obj is not None else ""
         if not hexed:
             continue

@@ -157,6 +157,8 @@ def test_object_code_of_the_type_is_accepted(monkeypatch, found, ok):
     """§9 №1: общая схема типа со страницы объекта со своими блоками (`<тип>@…`)."""
     tenant, _first, second = _shop()
     monkeypatch.setattr(site_schema, "code_for_path", lambda t, p: found)
+    # стопка 19 M6e2 (S15-von): здесь — только сверка кода; видимость страницы — свой замок
+    monkeypatch.setattr(site_schema, "path_page_visible", lambda path, code, seen=None: True)
     _html, ctx = _ctx(Browser(tenant), f"?seite=product&block=related&von={second}")
     assert (_studio_page(ctx) == second) is ok
     assert ("von=" in ctx["keep_q"]) is ok
