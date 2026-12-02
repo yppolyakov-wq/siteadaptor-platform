@@ -9,6 +9,7 @@
 import importlib.util
 import json
 import pathlib
+import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[3]
 
@@ -18,6 +19,7 @@ def _load():
         "agent_reads", ROOT / "scripts" / "agent_reads.py"
     )
     mod = importlib.util.module_from_spec(spec)
+    sys.modules["agent_reads"] = mod  # dataclass ищет свой модуль
     spec.loader.exec_module(mod)
     return mod
 
@@ -61,6 +63,17 @@ def test_reads_before_first_edit_and_map(tmp_path):
     assert got.name == "срез E1" and got.model == "sonnet"
     assert got.reads_before_edit == 3  # Read карты, Grep, sed -n
     assert got.map_read and got.steps == 4 and got.context_end == 90_000
+
+
+def test_writing_a_map_is_not_reading_it(tmp_path):
+    ar = _load()
+    f = _write(
+        tmp_path,
+        "a3",
+        [_turn(_tool("Write", file_path="/r/docs/codemap-portal.md", content="…"))],
+        {"description": "map:portal"},
+    )
+    assert not ar.stats(f).map_read
 
 
 def test_agent_without_edit_counts_all_reads_and_no_map(tmp_path):
