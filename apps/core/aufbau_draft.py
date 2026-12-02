@@ -154,23 +154,28 @@ def _all(request, key: str = SESSION_KEY) -> dict:
 NOT_YET_EDITABLE = frozenset({"combo", "blog_post", "teacher", "text"})
 
 
-def is_own_code(code) -> bool:
-    """Код страницы своей структуры — без запросов к объекту; живой ли объект, решает
-    `object_structure.ref_for_code`. Вид — из `object_structure.KINDS` (не из
-    `NOT_YET_EDITABLE`), хост — с префиксом вида; у `text` — только `seite:<slug>` своей
-    страницы (M6d1 R1: `text`, `text@versand` — хосты ТИПА «Über uns» и «Versand», системные
-    слаги — не объекты, `object_structure.text_host`)."""
+def _object_code(code) -> bool:
+    """Код страницы ОБЪЕКТА вида из `object_structure.KINDS` — без запросов к объекту: хост
+    с префиксом вида; у `text` — только `seite:<slug>` своей страницы (M6d1 R1: `text`,
+    `text@versand` — хосты ТИПА «Über uns» и «Versand», системные слаги — не объекты,
+    `object_structure.text_host`). Права объекта (`_require`) — по нему."""
     if not isinstance(code, str) or code.count("@") != 1:
         return False
     from apps.core import object_structure
 
     kind, host = code.split("@", 1)
     spec = object_structure.KINDS.get(kind)
-    if spec is None or kind in NOT_YET_EDITABLE or not host.startswith(spec.prefix):
+    if spec is None or not host.startswith(spec.prefix):
         return False
     if kind == "text":
         return object_structure.text_host(host[len(spec.prefix) :]) == host
     return True
+
+
+def is_own_code(code) -> bool:
+    """Код страницы своей структуры (`_object_code` вида не из `NOT_YET_EDITABLE`) — без
+    запросов; живой ли объект, решает `object_structure.ref_for_code`."""
+    return _object_code(code) and code.split("@", 1)[0] not in NOT_YET_EDITABLE
 
 
 def _key(code: str) -> str:
@@ -182,8 +187,9 @@ def _require(request, code) -> None:
     действием проверяет оба права (`website.edit` и право формы вида, `object_structure.require`)
     — до чтения и создания черновика: черновик приходит от клиента, проверки на входе страницы
     мало. Вид — из префикса кода (права от объекта не зависят); жив ли объект, решает разбор
-    кода дальше (`object_structure.ref_for_code`). Отказ — `SchemaError("rights")`."""
-    if not is_own_code(code):
+    кода дальше (`object_structure.ref_for_code`). Отказ — `SchemaError("rights")`.
+    M6d1 R2: и у видов `NOT_YET_EDITABLE` (прежний путь черновика) — права те же."""
+    if not _object_code(code):
         return
     from apps.core import object_structure
 

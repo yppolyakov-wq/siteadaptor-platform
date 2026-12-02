@@ -331,12 +331,12 @@ def test_m6e_legal_pages_no_blocks():
 
 #: R2: виды, чью свою структуру витрина ещё не читает (M6d2, M6e1, M6e2)
 NOT_YET = frozenset({"combo", "blog_post", "teacher", "text"})
-#: R2 (обратная проверка): шаблон витрины вида — его вьюха начнёт класть `own_page`
-STOREFRONT_TEMPLATE = {
-    "combo": "storefront/combo_detail.html",
-    "blog_post": "storefront/blog_detail.html",
-    "teacher": "storefront/lehrer_detail.html",
-    "text": "storefront/content_page.html",
+#: R2 (обратная проверка): вьюха витрины вида — начнёт класть `own_page`, вид снимается
+STOREFRONT_VIEW = {
+    "combo": ("apps.orders.public_views", "combo_detail_public"),
+    "blog_post": ("apps.events.public_views", "blog_detail"),
+    "teacher": ("apps.events.public_views", "lehrer_detail"),
+    "text": ("apps.core.content_page_views", "storefront_page"),
 }
 
 
@@ -355,23 +355,13 @@ def _saved_ids(tenant, host: str) -> list:
     return [b.get("id") for b in (cfg.get("page_blocks") or {}).get(host) or []]
 
 
-def _readers_of(template: str) -> list[str]:
-    """Тела функций приложений, рендерящих `template` (без тестов)."""
-    import ast
+def _view_source(kind: str) -> str:
+    """Текст вьюхи витрины вида (`STOREFRONT_VIEW`)."""
+    import importlib
+    import inspect
 
-    found = []
-    for path in sorted((ROOT / "apps").rglob("*.py")):
-        if "tests" in path.parts:
-            continue
-        text = path.read_text(encoding="utf-8")
-        if template not in text:
-            continue
-        for node in ast.walk(ast.parse(text)):
-            if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
-                segment = ast.get_source_segment(text, node) or ""
-                if template in segment:
-                    found.append(segment)
-    return found
+    module, name = STOREFRONT_VIEW[kind]
+    return inspect.getsource(getattr(importlib.import_module(module), name))
 
 
 @pytest.mark.parametrize("code, host", [("text", "info"), ("text@versand", "versand")])
@@ -390,13 +380,13 @@ def test_m6d1_new_kinds_not_editable_until_readers(site, rf, monkeypatch):
     """R2: витрина структуру Kombi, блога, учителя и своей страницы ещё не читает — их коды
     идут старым путём (правка не теряется молча); набор поимённый, снимает координатор после
     свода M6d2/M6e1/M6e2. Обратная проверка: вьюха витрины вида кладёт `own_page` — снять."""
-    from apps.core.tests.test_fb33_m6a2_support import product
+    from apps.core import page_settings
+    from apps.core.tests.test_fb33_m6a2_support import full_rights, product
 
     assert aufbau_draft.NOT_YET_EDITABLE == NOT_YET
-    assert NOT_YET <= set(os_.KINDS) and set(STOREFRONT_TEMPLATE) == NOT_YET
-    from apps.core import page_settings
-
-    site.disabled_modules = []  # типы всех четырёх видов у сайта есть
+    assert NOT_YET <= set(os_.KINDS) and set(STOREFRONT_VIEW) == NOT_YET
+    user = full_rights(monkeypatch)  # права объекта проверяются и на прежнем пути
+    site.disabled_modules = []  # типы видов у сайта есть
     site.save(update_fields=["disabled_modules"])
     for kind in sorted(NOT_YET):
         obj = make(kind)
@@ -408,7 +398,12 @@ def test_m6d1_new_kinds_not_editable_until_readers(site, rf, monkeypatch):
             continue
         assert page_settings.type_active(site, pt.code), code
         req = _session_request(rf)
+        with pytest.raises(SchemaError, match="rights"):  # без пользователя — отказ
+            aufbau_draft.op(req, site, code, "add", block_type="text")
+        assert not (req.session.get(aufbau_draft.SESSION_KEY) or {}).get(code), code
+        req.user = user
         aufbau_draft.op(req, site, code, "add", block_type="text")
+        assert code in req.session[aufbau_draft.SESSION_KEY], code
         assert aufbau_draft.commit(req, site, code), code
         assert _saved_ids(site, code.split("@", 1)[1]), code
         obj.refresh_from_db()
@@ -417,13 +412,8 @@ def test_m6d1_new_kinds_not_editable_until_readers(site, rf, monkeypatch):
     item = product()
     assert aufbau_draft.is_own_code(os_.code_of(os_.ref("product", item), item))
     # обратная проверка: вьюха витрины вида читает свою структуру — снять вид из набора
-    early = sorted(
-        kind
-        for kind, tpl in STOREFRONT_TEMPLATE.items()
-        if any("own_page" in body_ for body_ in _readers_of(tpl))
-    )
+    early = sorted(k for k in STOREFRONT_VIEW if "own_page" in _view_source(k))
     assert not early, f"витрина читает структуру — снимите из NOT_YET_EDITABLE: {early}"
-    assert all(_readers_of(tpl) for tpl in STOREFRONT_TEMPLATE.values())
     # без набора своя страница — путь своей структуры; хосты типа и системные слаги — нет
     monkeypatch.setattr(aufbau_draft, "NOT_YET_EDITABLE", frozenset())
     page = make("text")
