@@ -20,6 +20,7 @@
 from __future__ import annotations
 
 import copy as _copy
+import functools
 import hashlib
 import json
 import logging
@@ -30,6 +31,7 @@ from dataclasses import dataclass, field
 from types import MappingProxyType
 from typing import NamedTuple
 
+from django.db.models import Q
 from django.utils.translation import gettext_lazy
 
 from apps.core import detail_sections
@@ -712,12 +714,29 @@ def legacy_host(r: Ref, obj=None) -> str:
     return f"{KINDS[r.kind].prefix}{hexed}" if hexed else ""
 
 
-def text_host(slug) -> str:
-    """M6d1: хост своей страницы по слагу (`seite:<slug>`; "" — слаг не годится в хост)."""
+def text_system_slugs(tenant=None) -> frozenset:
+    """M6d1 (ревью R3): слаги системных страниц, у которых своя системная страница есть
+    (`content_pages.schema_ref` — не `seite:`: «Über uns» всегда, «Versand» при заказах) — не
+    объекты вида `text`. `tenant` — по умолчанию сайт соединения."""
+    from apps.core import content_pages
+
+    prefix = KINDS["text"].prefix
+    return frozenset(
+        s
+        for s in content_pages.SYSTEM_PAGES
+        if not content_pages.schema_ref(s, tenant)[0].startswith(prefix)
+    )
+
+
+def text_host(slug, tenant=None) -> str:
+    """M6d1: хост своей страницы по слагу (`seite:<slug>`; "" — слаг не годится в хост или
+    это системная страница, `text_system_slugs`)."""
     from apps.tenants import siteconfig
 
     host = f"{KINDS['text'].prefix}{slug}" if isinstance(slug, str) else ""
-    return host if siteconfig.is_content_page_host(host) else ""
+    if not siteconfig.is_content_page_host(host):
+        return ""
+    return "" if slug in text_system_slugs(tenant) else host
 
 
 def code_of(r: Ref, obj=None) -> str:
@@ -802,7 +821,7 @@ def ref_for_code(code, tenant=None) -> Ref | None:
         # M6d1: своя страница — по слагу (`seite:<slug>`; слаг уникален), «Über uns» и
         # «Versand» (`text`, `text@versand`) — хосты типа, не страница объекта
         slug = host[len(spec.prefix) :]
-        if text_host(slug) != host:
+        if text_host(slug, tenant) != host:
             return None
         pk = model.objects.filter(slug=slug).values_list("pk", flat=True).first()
         return Ref(kind, pk) if pk is not None else None
@@ -2571,6 +2590,26 @@ def _name_field(kind: str) -> str:
     }.get(kind, "name")
 
 
+@functools.cache
+def _has_override(kind: str) -> bool:
+    """У модели вида есть старое поле `page_override` (у Kombi, блога, учителя — нет)."""
+    return any(f.name == "page_override" for f in model_of(kind)._meta.get_fields())
+
+
+def legacy_q(kind: str, hexes) -> Q:
+    """M6d1 (ревью R5): «старые свои» объекты вида с хостом `<вид>:<hex>` — непустой
+    `page_override` или хост блоков в конфиге (`hexes`); одно условие счёта `counts` и выбора
+    `site_schema.own_filter` (вместе с `Q(structure={})`)."""
+    olds = Q(pk__in=[uuid.UUID(x) for x in hexes])
+    return (~Q(page_override={}) | olds) if _has_override(kind) else olds
+
+
+def not_objects_q(kind: str) -> Q:
+    """M6d1 (ревью R3): строки модели вида, которые не объекты своей структуры (системные
+    слаги у `text`, `text_system_slugs`); пустой Q — таких нет."""
+    return Q(slug__in=text_system_slugs()) if kind == "text" else Q()
+
+
 def counts(config, kind: str, user, *, delta: int = 0) -> dict:
     """«Gilt für N von M …» по общему хосту (события и туры вместе): два запроса на модель
     (всего, свои — копии плюс объекты `{}` со старыми отличиями), имена — отдельным запросом
@@ -2602,7 +2641,8 @@ def counts(config, kind: str, user, *, delta: int = 0) -> dict:
                     qs.order_by("key", "pk").values_list("key", flat=True)[:OWN_NAMES_MAX]
                 )
             continue
-        total += model.objects.count()
+        base = model.objects.exclude(not_objects_q(k))
+        total += base.count()
         legacy = Q(structure={})
         if k == "category":
             slugs = [h[len("catalog:") :] for h in blocks if siteconfig._CATEGORY_HOST_RE.match(h)]
@@ -2616,11 +2656,8 @@ def counts(config, kind: str, user, *, delta: int = 0) -> dict:
                 for h in blocks
                 if siteconfig.is_object_host(h) and h.startswith(KINDS[k].prefix)
             ]
-            olds = Q(pk__in=[uuid.UUID(x) for x in hexes])
-            # M6d1: у новых видов `page_override` нет — старые свои только хостом конфига
-            has_override = any(f.name == "page_override" for f in model._meta.get_fields())
-            legacy &= (~Q(page_override={}) | olds) if has_override else olds
-        qs = model.objects.filter(own_q() | legacy)
+            legacy &= legacy_q(k, hexes)
+        qs = base.filter(own_q() | legacy)
         own += qs.count()
         if may and len(names) < OWN_NAMES_MAX:
             room = OWN_NAMES_MAX - len(names)

@@ -374,19 +374,7 @@ def _readers_of(template: str) -> list[str]:
     return found
 
 
-@pytest.mark.parametrize(
-    "code, host",
-    [
-        ("text", "info"),
-        pytest.param(
-            "text@versand",
-            "versand",
-            marks=pytest.mark.xfail(
-                strict=True, reason="M6d1 R1: `is_own_code` — префикс вида → SchemaError"
-            ),
-        ),
-    ],
-)
+@pytest.mark.parametrize("code, host", [("text", "info"), ("text@versand", "versand")])
 def test_m6d1_type_text_codes_keep_old_path(site, rf, code, host):
     """R1: «Über uns» и «Versand» — хосты ТИПА: правка блока и «Speichern» — старым путём
     черновика (сессия `SESSION_KEY`, запись в `page_blocks[<хост>]`), без `SchemaError`."""
@@ -398,7 +386,6 @@ def test_m6d1_type_text_codes_keep_old_path(site, rf, code, host):
     assert _saved_ids(site, host)
 
 
-@pytest.mark.xfail(strict=True, reason="M6d1 R2: `aufbau_draft.NOT_YET_EDITABLE` ещё нет")
 def test_m6d1_new_kinds_not_editable_until_readers(site, rf, monkeypatch):
     """R2: витрина структуру Kombi, блога, учителя и своей страницы ещё не читает — их коды
     идут старым путём (правка не теряется молча); набор поимённый, снимает координатор после
@@ -407,10 +394,19 @@ def test_m6d1_new_kinds_not_editable_until_readers(site, rf, monkeypatch):
 
     assert aufbau_draft.NOT_YET_EDITABLE == NOT_YET
     assert NOT_YET <= set(os_.KINDS) and set(STOREFRONT_TEMPLATE) == NOT_YET
+    from apps.core import page_settings
+
+    site.disabled_modules = []  # типы всех четырёх видов у сайта есть
+    site.save(update_fields=["disabled_modules"])
     for kind in sorted(NOT_YET):
         obj = make(kind)
         code = os_.code_of(os_.ref(kind, obj), obj)
         assert code and not aufbau_draft.is_own_code(code), code
+        pt = site_schema._page_type(code)
+        if kind == "teacher":
+            assert pt is None  # R6: типа «Lehrerseite» ещё нет (M6e2) — страница не правится
+            continue
+        assert page_settings.type_active(site, pt.code), code
         req = _session_request(rf)
         aufbau_draft.op(req, site, code, "add", block_type="text")
         assert aufbau_draft.commit(req, site, code), code
@@ -436,7 +432,6 @@ def test_m6d1_new_kinds_not_editable_until_readers(site, rf, monkeypatch):
         assert not aufbau_draft.is_own_code(code), code
 
 
-@pytest.mark.xfail(strict=True, reason="M6d1 R3: системные слаги — объекты `text`")
 def test_m6d1_system_slugs_are_not_text_objects(site):
     """R3: страницы с адресом системной («Über uns», «Versand» при заказах) — не объекты
     своей структуры: кода нет, в «Gilt für N von M» не считаются, своими не выбираются."""
@@ -464,7 +459,6 @@ def test_m6d1_system_slugs_are_not_text_objects(site):
     assert list(own.values_list("slug", flat=True)) == [mine.slug]
 
 
-@pytest.mark.xfail(strict=True, reason="M6d1 R4: порядок `page` пишется со строки любой `seite:`")
 def test_m6d1_text_order_from_one_page_not_shared():
     """R4: порядок разделов «Textseite» общий (`page_detail.order`) — пишется только с общего
     хоста `textseite`; строки отдельной страницы `seite:<slug>` его не трогают."""

@@ -146,14 +146,31 @@ def _all(request, key: str = SESSION_KEY) -> dict:
     return drafts if isinstance(drafts, dict) else {}
 
 
+#: FB-33 стопка 19 M6d1 (ревью R2): виды из `object_structure.KINDS`, чью свою структуру
+#: витрина ещё не читает (M6d2 — учитель и блог, M6e1 — своя страница, M6e2 — Kombi): их коды
+#: идут прежним путём черновика (иначе правка копии молча не видна на сайте). Набор снимает
+#: координатор после свода M6d2/M6e1/M6e2 (замок `test_m6d1_new_kinds_not_editable_until_readers`
+#: с обратной проверкой: вьюха витрины вида кладёт `own_page` — вид снять).
+NOT_YET_EDITABLE = frozenset({"combo", "blog_post", "teacher", "text"})
+
+
 def is_own_code(code) -> bool:
-    """Код страницы своей структуры (`<вид>@<хост>` вида из `object_structure.KINDS`) — без
-    запросов; живой ли объект, решает `object_structure.ref_for_code`."""
+    """Код страницы своей структуры — без запросов к объекту; живой ли объект, решает
+    `object_structure.ref_for_code`. Вид — из `object_structure.KINDS` (не из
+    `NOT_YET_EDITABLE`), хост — с префиксом вида; у `text` — только `seite:<slug>` своей
+    страницы (M6d1 R1: `text`, `text@versand` — хосты ТИПА «Über uns» и «Versand», системные
+    слаги — не объекты, `object_structure.text_host`)."""
     if not isinstance(code, str) or code.count("@") != 1:
         return False
     from apps.core import object_structure
 
-    return code.split("@", 1)[0] in object_structure.KINDS
+    kind, host = code.split("@", 1)
+    spec = object_structure.KINDS.get(kind)
+    if spec is None or kind in NOT_YET_EDITABLE or not host.startswith(spec.prefix):
+        return False
+    if kind == "text":
+        return object_structure.text_host(host[len(spec.prefix) :]) == host
+    return True
 
 
 def _key(code: str) -> str:
@@ -2037,6 +2054,8 @@ def own_saved(config: dict, host: str) -> tuple[list[dict] | None, object]:
 
     kind = _host_kind(host)
     obj = _host_object(kind, host) if kind else None
+    if kind in NOT_YET_EDITABLE:  # M6d1 R2: экран — прежний путь, как правка (`is_own_code`)
+        return None, obj
     if obj is None or object_structure.state_of(obj) != object_structure.STATE_OWN:
         return None, obj
     r = object_structure.ref(kind, obj)

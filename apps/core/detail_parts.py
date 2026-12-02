@@ -573,7 +573,9 @@ def lift(config: dict, host: str, items: list[dict]) -> list[dict]:
         | {k for k in detail_sections.in_place_keys(module) if k not in present and k in before}
     )
     if module in VISIBILITY_KEYS or module in FIXED_ORDER_MODULES or module in UNPINNED_MODULES:
-        if module in UNPINNED_MODULES:
+        if module in UNPINNED_MODULES and host in SECTION_HOSTS:
+            # M6d1 R4: общий порядок — только с общего хоста (`textseite`, `combo_detail`),
+            # строки одной страницы `seite:<slug>` его не трогают
             _lift_order(config, module, order)
         return strip_in_place(host, _lift_flags(config, host, module, items, keys, hidden))
     cfg_key = siteconfig.detail_section_config_key(module)

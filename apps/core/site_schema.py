@@ -4882,12 +4882,11 @@ def own_filter(config: dict, kind: str):
             for h in blocks
             if siteconfig.is_object_host(h) and h.startswith(prefix)
         ]
-        olds = Q(pk__in=[uuid.UUID(x) for x in hexes])
-        # M6d1: у Kombi, блога, учителя `page_override` нет (паритет с `counts`)
-        model = object_structure.model_of(kind)
-        has_override = any(f.name == "page_override" for f in model._meta.get_fields())
-        legacy &= (~Q(page_override={}) | olds) if has_override else olds
-    return object_structure.own_q() | legacy
+        legacy &= object_structure.legacy_q(kind, hexes)  # M6d1 R5: паритет с `counts`
+    mine = object_structure.own_q() | legacy
+    # M6d1 R3: системные слаги `text` — не объекты (паритет с `counts`)
+    other = object_structure.not_objects_q(kind)
+    return mine & ~other if other else mine
 
 
 def counted_own(config: dict, r, obj) -> bool:
