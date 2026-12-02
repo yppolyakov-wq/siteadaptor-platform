@@ -1351,6 +1351,47 @@ function aufbauSay(text, delay) {
   aufbauSay(c.textContent.replace(/\s+/g, " ").trim());
 })();
 
+/* FB-33 стопка 19 M6g2 (стенд, решение владельца): после «Speichern» (обычный POST с
+   перезагрузкой) кнопки больше нет — фокус падал в body. Отправка помечает переход (запись на
+   30 с, стирается при чтении); новая страница ставит фокус на заголовок схемы, итог записи
+   («Gespeichert.», предупреждения, отказ) звучит в живой области — после фокуса, видимые
+   плашки теряют `role` (не второй текст). Без JS — как прежде. */
+(function () {
+  "use strict";
+  var KEY = "aufbauSaved";
+  var seite = new URLSearchParams(location.search).get("seite") || "home";
+  document.addEventListener("submit", function (e) {
+    var b = e.submitter;
+    if (!b || b.name !== "op" || b.value !== "save") return;
+    try { sessionStorage.setItem(KEY, JSON.stringify({ seite: seite, ts: Date.now() })); }
+    catch (err) { if (window.console) console.debug("aufbau: Speichern", err); }
+  }, true);
+  var rec = null;
+  try {
+    rec = JSON.parse(sessionStorage.getItem(KEY) || "null");
+    sessionStorage.removeItem(KEY);
+  } catch (err) { rec = null; }
+  if (!rec || rec.seite !== seite || Date.now() - rec.ts > 30000 || aufbauWindowWanted()) return;
+  var title = document.getElementById("schema-title");
+  if (!title) return;
+  title.setAttribute("tabindex", "-1");
+  title.focus({ preventScroll: false });
+  window.addEventListener("load", function () {
+    var at = document.activeElement;
+    if (!at || at === document.body) title.focus({ preventScroll: true });
+  }, { once: true });
+  var said = [];
+  Array.prototype.forEach.call(document.querySelectorAll("[data-schema-messages] > [role]"), function (m) {
+    if (m.hasAttribute("data-schema-say")) return;  // его говорит объявление сервера (выше)
+    m.removeAttribute("role");
+    var c = m.cloneNode(true);
+    Array.prototype.forEach.call(c.querySelectorAll("[aria-hidden]"), function (n) { n.remove(); });
+    var text = c.textContent.replace(/\s+/g, " ").trim();
+    if (text) said.push(text);
+  });
+  if (said.length) aufbauSay(said.join(" "));
+})();
+
 /* FB-33 M6c3 ревью (MEDIUM-2, Р1-40): «Gemeinsame Struktur bearbeiten» при несохранённом
    черновике — с вопросом. Делегированно на `document` и в момент клика: плашку подменяет
    автосохранение (DOMParser), инлайн-скрипт в ней не выполнился бы. Формы объекта
