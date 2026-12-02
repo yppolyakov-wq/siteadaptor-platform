@@ -308,11 +308,16 @@ def lehrer_detail(request, pk):
     """Витрина: страница преподавателя — био, соцсети, ближайшие ретриты (R3)."""
     _require_events_active(request)
     teacher = get_object_or_404(Teacher, pk=pk, is_active=True)
+    # FB-33 M6d2: блоки страницы учителя — общий хост `teacher_detail` либо своя копия
+    own_page = detail_parts.object_page(
+        request, page_settings.raw_config(request), "teacher", teacher
+    )
     return render(
         request,
         "storefront/lehrer_detail.html",
         {
             "teacher": teacher,
+            "own_page": own_page,
             "events": teacher.upcoming_events(),
             # MT-D4 («немного про гида»): какие поездки ведёт именно он.
             "tours": teacher.tours.filter(is_published=True),
@@ -1140,11 +1145,19 @@ def blog_detail(request, slug):
     from .models import BlogPost
 
     post = get_object_or_404(BlogPost, slug=slug, is_published=True)
+    raw = page_settings.raw_config(request)
+    # FB-33 M6d2: эффективная страница записи (своя копия — её строки и видимость разделов)
+    own_page = detail_parts.object_page(request, raw, "blog_post", post)
+    raw = detail_parts.request_page_config(request, raw, own_page)
     recent = []
     # FB-32 S6e: «More posts» скрыт строкой «Seitenaufbau» — без запроса
-    if page_settings.raw_config(request).get("blog_show_more") is not False:
+    if raw.get("blog_show_more") is not False:
         recent = BlogPost.objects.filter(is_published=True).exclude(pk=post.pk)[:4]
-    return render(request, "storefront/blog_detail.html", {"post": post, "recent": recent})
+    return render(
+        request,
+        "storefront/blog_detail.html",
+        {"post": post, "recent": recent, "own_page": own_page},
+    )
 
 
 def ticket_qr(request, code):

@@ -39,7 +39,8 @@ A = {
     "apps/promotions/public_views.py": "M6b1a (товар, акция), M6b1b (категория, группа), А-10, А-30",
     "apps/booking/public_views.py": "M6b1a, А-11",
     "apps/stays/public_views.py": "M6b1a, А-11",
-    "apps/events/public_views.py": "M6b1a, А-11",
+    "apps/events/public_views.py": "M6b1a, А-11; M6d2 (запись блога, учитель)",
+    "apps/orders/public_views.py": "M6d2 (деталь Kombi)",
     "apps/catalog/catalog_parts.py": "M6b1b, А-12",
     "apps/promotions/promo_parts.py": "M6b1a (`detail_parts`), M6b1b (`group_parts`), А-12",
     "apps/catalog/management/commands/lmiv_info_audit.py": "M6b1a, А-15",
@@ -72,6 +73,9 @@ A = {
     "templates/storefront/event_detail.html": "M6b1a, А-11",
     "templates/storefront/tour_detail.html": "M6b1a, А-11",
     "templates/storefront/promotion_detail.html": "M6b1a, А-10",
+    "templates/storefront/combo_detail.html": "M6d2 (поток из `own_page`)",
+    "templates/storefront/blog_detail.html": "M6d2 (`own_page` в контексте тегов)",
+    "templates/storefront/lehrer_detail.html": "M6d2 (хост `teacher_detail`)",
     "templates/storefront/sections/_block_list.html": "M6b1b, А-36",
     "templates/tenant/site_home.html": "M6c1 (Студия)",
 }
@@ -106,7 +110,6 @@ C = {
     "apps/stays/models.py": "определение поля `page_override`",
     "apps/booking/views.py": "форма услуги: вкладка старого хранилища — снимает M6c4",
     "apps/collections/public_views.py": "`raw_config`: лукбук и галерея — фикс-хосты",
-    "apps/orders/public_views.py": "`raw_config`: корзина и Kombi — стопка 19 (M6d2)",
     "templates/tenant/_board_columns_panel.html": "комментарий (порядок как в `page_blocks`)",
     "templates/tenant/_cb_row.html": "строка Студии: хост приходит готовым (Студия — M6c1)",
     "templates/tenant/content_page_form.html": "`seite:<slug>` — стопка 19 (M6f1)",
@@ -115,7 +118,7 @@ C = {
     "templates/storefront/_confirmation_after.html": _FIXED,
 }
 for _name in (
-    "about anfrage blog_detail blog_index booking_index booking_slots cart combo_detail combos "
+    "about anfrage blog_index booking_index booking_slots cart combos "
     "event_calendar event_index finder gallery gift_voucher lehrer_index lookbook loyalty "
     "message_contact not_found passes reviews service_index shipping_info stay_index team "
     "tour_index wishlist"
@@ -129,7 +132,7 @@ RAW_CONFIG_FILES = {
     "apps/core/content_page_views.py": "C",
     "apps/core/page_settings.py": "A",
     "apps/events/public_views.py": "A",
-    "apps/orders/public_views.py": "C",
+    "apps/orders/public_views.py": "A",
     "apps/promotions/public_views.py": "A",
     "apps/stays/public_views.py": "A",
     "apps/tenants/templatetags/siteui.py": "A",

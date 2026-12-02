@@ -1,5 +1,5 @@
 {% extends "storefront/_base.html" %}
-{% load i18n richtext %}
+{% load i18n richtext siteui %}
 {% block title %}{{ teacher.name }} — {{ request.tenant.name }}{% endblock %}
 
 {% block content %}
@@ -46,4 +46,6 @@
     </div>
   {% endif %}
 </div>
+{% comment %}FB-33 M6d2: свои блоки страницы учителя — общий хост `teacher_detail` либо своя копия (`own_page`).{% endcomment %}
+{% page_blocks "teacher_detail" %}
 {% endblock %}

@@ -281,11 +281,6 @@ def test_m6d_teacher_inherits_shared_blocks(site):
     assert os_.section_module("teacher") == ""
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="M6d2: `lehrer_detail` и `templates/storefront/lehrer_detail.html` впервые "
-    "выводят блоки общего хоста `teacher_detail` через `object_structure.page()`",
-)
 def test_m6d_teacher_detail_renders_shared_blocks():
     tpl = (ROOT / "templates/storefront/lehrer_detail.html").read_text()
     assert "teacher_detail" in tpl

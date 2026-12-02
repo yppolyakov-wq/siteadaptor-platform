@@ -396,10 +396,14 @@ def combo_detail_public(request, pk):
     tenant = getattr(request, "tenant", None)
     orders_on = orders_active(tenant)
     # FB-32 S6g-3: тот же путь, что у блоков (черновик «Seitenaufbau» в превью)
-    from apps.core import page_settings
+    from apps.core import detail_parts, page_settings
     from apps.tenants import siteconfig
 
-    site_cfg = siteconfig.normalize(page_settings.raw_config(request)) if tenant is not None else {}
+    raw = page_settings.raw_config(request)
+    # FB-33 M6d2: эффективная страница Kombi (своя копия — её строки, разделы и порядок)
+    own_page = detail_parts.object_page(request, raw, "combo", combo)
+    raw = detail_parts.request_page_config(request, raw, own_page)
+    site_cfg = siteconfig.normalize(raw)
     hide = {
         key
         for key in ("reviews", "examples", "cta", "related")
@@ -445,6 +449,8 @@ def combo_detail_public(request, pk):
         "storefront/combo_detail.html",
         {
             "combo": combo,
+            "own_page": own_page,
+            "combo_flow": _combo_flow(site_cfg, own_page),
             "pool_courses": pool_courses,
             "from_price": combo_price_from(combo),
             "min_qty": combo.min_persons or 1,
@@ -472,6 +478,23 @@ def combo_detail_public(request, pk):
             and tenant.is_module_active("jobs"),
         },
     )
+
+
+def _combo_flow(site_cfg, own_page) -> dict:
+    """FB-33 M6d2: поток разделов Kombi в сохранённом порядке (решение 14: общий —
+    `combo_detail.order`, у копии — её `sections.order`) со своими блоками между ними и `part`
+    хвоста. Без строк разделов и в порядке реестра — пусто: прежняя разметка байт-в-байт."""
+    from apps.core import detail_parts
+    from apps.tenants import siteconfig
+
+    host = own_page.shared_host
+    rows = siteconfig.page_rows(site_cfg, host)
+    full = list(own_page.order)
+    order = [k for k in full if k not in own_page.hidden]
+    items = detail_parts.flow(rows, host, order, all_order=full)
+    if not items and full != list(detail_parts.flow_section_keys(host)):
+        items = [{"section": k} for k in order]
+    return {"page_flow": items, "tail_part": detail_parts.tail_part(rows, host, full)}
 
 
 def combo_review_submit(request, pk):

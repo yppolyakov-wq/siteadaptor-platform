@@ -3,7 +3,7 @@
 {% block title %}{{ combo.name_localized }} · {{ request.tenant.name }}{% endblock %}
 
 {% block content %}
-{% page_flow "combo_detail" as pf %}{% if pf.page_flow %}{% comment %}FB-32 S6g-3: конфигуратор (закреплён: форма и цена — PAngV), отзывы, примеры, CTA, другие наборы и свои блоки между ними — строки «Seitenaufbau».{% endcomment %}
+{% with pf=combo_flow %}{% if pf.page_flow %}{% comment %}FB-32 S6g-3: конфигуратор (закреплён: форма и цена — PAngV), отзывы, примеры, CTA, другие наборы и свои блоки между ними — строки «Seitenaufbau». FB-33 M6d2: поток — из страницы Kombi (`own_page`), в сохранённом порядке.{% endcomment %}
 {% for it in pf.page_flow %}{% if it.section == "config" %}{% include "storefront/_combo_config.html" %}{% elif it.section == "reviews" %}{% include "storefront/_entity_reviews.html" %}{% elif it.section == "examples" %}{% include "storefront/_combo_examples.html" %}{% elif it.section == "cta" %}{% include "storefront/_combo_cta.html" %}{% elif it.section == "related" %}{% include "storefront/_combo_related.html" %}{% else %}{% page_blocks "combo_detail" it.part %}{% endif %}{% endfor %}
 {% page_blocks "combo_detail" pf.tail_part %}
 {% else %}
@@ -16,7 +16,7 @@
 {% include "storefront/_combo_cta.html" %}
 {% include "storefront/_combo_related.html" %}
 {% page_blocks "combo_detail" %}
-{% endif %}
+{% endif %}{% endwith %}
 
 <script>
 (function () {

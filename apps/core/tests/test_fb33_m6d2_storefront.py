@@ -102,7 +102,6 @@ def _copy(tenant, kind, obj, rows=None, order=None):
     assert os_.state_of(obj) == os_.STATE_OWN
 
 
-@pytest.mark.xfail(strict=True, reason="M6d2: витрина Kombi/блога/учителя читает через page()")
 @pytest.mark.parametrize("kind", list(SHARED))
 def test_m6d2_combo_blog_teacher_storefront_reads_structure(site, kind):
     """Наследует — блоки общего хоста вида; своя копия — только свои строки (К10: экземпляр
@@ -118,7 +117,6 @@ def test_m6d2_combo_blog_teacher_storefront_reads_structure(site, kind):
     assert "Gemeinsam M6d2" not in html
 
 
-@pytest.mark.xfail(strict=True, reason="M6d2: порядок разделов Kombi — из сохранённого порядка")
 def test_m6d2_combo_section_order_from_structure(site):
     """Решение 14: витрина Kombi рисует разделы в сохранённом порядке — общем
     (`combo_detail.order`) у наследующего и своём (`sections.order`) у копии."""
