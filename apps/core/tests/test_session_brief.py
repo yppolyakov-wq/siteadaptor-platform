@@ -153,10 +153,19 @@ def test_area_maps_are_found_without_the_core_index(tmp_path):
     assert _mod().area_maps(tmp_path) == ["docs/codemap-object-structure.md"]
 
 
-def test_brief_points_to_every_area_map_and_to_the_new_mechanisms():
+def test_maps_for_names_only_maps_that_mention_the_slice_files(tmp_path):
+    """T-30: исполнителю — карты, где названы его файлы, а не все восемь (карта — 12–15 тыс. токенов)."""
+    docs = tmp_path / "docs"
+    docs.mkdir()
+    (docs / "codemap-storefront.md").write_text("`apps/core/seo.py::build`", encoding="utf-8")
+    (docs / "codemap-i18n.md").write_text("`apps/core/i18n_input.py`", encoding="utf-8")
     m = _mod()
+    assert m.maps_for(["apps/core/seo.py"], tmp_path) == ["docs/codemap-storefront.md"]
+    assert m.maps_for(["apps/nothing.py"], tmp_path) == []
+
+
+def test_brief_points_to_sections_of_own_maps_and_to_the_new_mechanisms():
     text = _brief("M6b")
-    for area_map in m.area_maps():
-        assert f"`{area_map}`" in text
-    assert ("сначала карта области" in text) is bool(m.area_maps())
+    assert "«За минуту»" in text and "«Ловушки»" in text and "целиком не читать" in text
+    assert "docs/reading-map.md" in text and "agent_reads.py" in text
     assert "focus_kept" in text and "собирает сам `preflight`" in text
