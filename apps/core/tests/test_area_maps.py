@@ -75,3 +75,22 @@ def test_the_lock_itself_sees_a_stale_reference(tmp_path):
         "apps/core/money.py", "no_such_thing"
     )
     assert "apps/core/nope.py" in _paths(text) and not (ROOT / "apps/core/nope.py").exists()
+
+
+READING_MAP = ROOT / "docs" / "reading-map.md"
+
+
+def test_reading_map_names_only_existing_paths():
+    """T-24.4: указатель «что, где и кому читать» не ссылается на несуществующее."""
+    text = READING_MAP.read_text(encoding="utf-8")
+    named = {p for p in _PATH.findall(text) if p.startswith((*ROOTS, "CLAUDE.md"))}
+    missing = sorted(p for p in named if not (ROOT / p).exists())
+    assert not missing, f"reading-map.md: путей нет в дереве — {missing}"
+
+
+def test_reading_map_lists_every_area_map():
+    text = READING_MAP.read_text(encoding="utf-8")
+    unlisted = [p.name for p in MAPS if f"`docs/{p.name}`" not in text]
+    assert not unlisted, f"карты области нет в docs/reading-map.md §2 — {unlisted}"
+    for role in ("Исполнитель среза", "Координатор стопки", "Ревьюер", "Владелец"):
+        assert role in text
