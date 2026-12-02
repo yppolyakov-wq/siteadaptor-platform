@@ -2938,7 +2938,8 @@ def shop_state(obj, kind: str) -> dict:
 def page_row(request, kind: str, obj) -> dict:
     """FB-33 M6c4 (§9.3): строка «Seite im Shop» формы объекта (`tenant/_object_page_row.html`) —
     состояние страницы и ссылка на неё в «Seitenaufbau»; одна точка для всех форм объектов.
-    Форма структуру не пишет; у нового объекта строки нет (Y-21) — пустой словарь."""
+    Форма структуру не пишет; у нового объекта строки нет (Y-21) — пустой словарь. Ссылки нет
+    без права и без типа страницы у бизнеса (`ref_for_code`); `bound` — форма по POST."""
     from urllib.parse import urlencode
 
     from django.urls import reverse
@@ -2954,6 +2955,10 @@ def page_row(request, kind: str, obj) -> dict:
     url = f"{reverse('site-schema')}?{urlencode({'seite': code})}" if code else ""
     if url and not _may_open_page(getattr(request, "user", None), kind, url):
         url = ""  # ревью M6c4 sec M1: без права — состояние без ссылки
+    if url and ref_for_code(code, getattr(request, "tenant", None)) is None:
+        # ревью M6f1 (MEDIUM-2): типа страницы у бизнеса нет (выключен единственный Kombi) —
+        # экран открыл бы «Startseite»; правило то же, что у экрана (`ref_for_code`)
+        url = ""
     return {
         "own": own,
         "n": len(page(config, kind, obj).own_ids) if own else 0,
@@ -2961,6 +2966,9 @@ def page_row(request, kind: str, obj) -> dict:
         # ревью M6c4 (LOW): у страницы нет кода (слишком длинный слаг категории) — подсказка
         "no_page": not code,
         "like_all": _kind(kind).like_all,
+        # ревью M6f1 (a11y MEDIUM-1): форма перерисована по POST (ошибка) — в полях
+        # несохранённый ввод, уход по ссылке спросит подтверждение (`data-ps-dirty`)
+        "bound": getattr(request, "method", "") == "POST",
     }
 
 

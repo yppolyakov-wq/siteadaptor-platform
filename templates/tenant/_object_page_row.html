@@ -1,6 +1,6 @@
 {% load i18n %}{% comment %}FB-33 M6c4 (план fb33-m6 §9.3, артборд «M6Wo»): строка «Seite im Shop» формы объекта вместо снятой вкладки «Seitenaufbau». Форма структуру не пишет — только показывает состояние и ведёт на страницу объекта в «Seitenaufbau»; здесь же поле «Kartenform». У нового объекта строки нет (Y-21) — включающий шаблон не зовёт партиал без `row`.
-Параметры: row ({own, n, url, no_page, like_all} — `object_structure.page_row`; ссылка описана `<p>` состояния через aria-describedby — строка одна на странице; нет ссылки без права, нет кода страницы — подсказка), box_class (классы fieldset в сетке формы, напр. категория), card_field (поле card_style), card_items (плитки `_cardform_picker`; нет — обычное поле `_pf_field`); формы без Django-формы (услуга, номер, акция) — card_choices [(значение, подпись)] и card_value: обычный `<select name="card_style">`.{% endcomment %}
-<fieldset class="space-y-3 rounded-xl border border-gray-500 px-4 py-3{% if box_class %} {{ box_class }}{% endif %}" data-object-page-row>
+Параметры: row ({own, n, url, no_page, like_all, bound} — `object_structure.page_row`; bound — форма перерисована по POST: `data-ps-dirty`, скрипт стартует «грязным»; ссылка описана `<p>` состояния через aria-describedby — строка одна на странице; нет ссылки без права, нет кода страницы — подсказка), box_class (классы fieldset в сетке формы, напр. категория), card_field (поле card_style), card_items (плитки `_cardform_picker`; нет — обычное поле `_pf_field`); формы без Django-формы (услуга, номер, акция) — card_choices [(значение, подпись)] и card_value: обычный `<select name="card_style">`.{% endcomment %}
+<fieldset class="space-y-3 rounded-xl border border-gray-500 px-4 py-3{% if box_class %} {{ box_class }}{% endif %}" data-object-page-row{% if row.bound %} data-ps-dirty{% endif %}>
   <legend class="px-1 text-sm font-semibold text-gray-900">{% trans "Seite im Shop" %}</legend>
   <div class="flex flex-wrap items-center justify-between gap-3">
     <p class="text-sm text-gray-700" id="object-page-row-state" data-page-row-state="{% if row.own %}own{% else %}inherit{% endif %}">{% if row.own %}{% trans "Eigene Struktur" %}{% if row.n %} <span aria-hidden="true">·</span><span class="sr-only">, </span> <span>{% blocktrans count n=row.n %}{{ n }} Block nur für diese Seite{% plural %}{{ n }} Blöcke nur für diese Seite{% endblocktrans %}</span>{% endif %}{% else %}{{ row.like_all }}{% endif %}</p>
@@ -25,7 +25,7 @@
   var links = box ? box.querySelectorAll("[data-ps-leave]") : [];
   var form = links.length && links[0].closest("form");
   if (!form) return;
-  var dirty = false;
+  var dirty = box.hasAttribute("data-ps-dirty");  // ревью M6f1: перерисовка с ошибкой POST
   form.addEventListener("input", function () { dirty = true; });
   form.addEventListener("change", function () { dirty = true; });
   Array.prototype.forEach.call(links, function (link) {
