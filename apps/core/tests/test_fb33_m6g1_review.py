@@ -226,6 +226,7 @@ def test_m6g1_g2_promo_group_translations_from_old_host(site, sm):
 # ───────── G3: рождённая без отличия и «claimed» — пометка с `lh` ─────────
 
 
+@pytest.mark.xfail(strict=True, reason="M6g1 круг 2: G12 пометка рождённой без src")
 def test_m6g1_g3_born_same_marked_with_lh(site, sm, capsys):
     page = _page()
     same = [text_block("pb-t", "Für alle Textseiten")]
@@ -234,10 +235,11 @@ def test_m6g1_g3_born_same_marked_with_lh(site, sm, capsys):
     call_command("migrate_object_structures", schema=site.schema_name, verify_render="all")
     out = capsys.readouterr().out
     assert "Готово" in out
-    assert stored(page) == {"v": os_.VERSION, "src": "migrate", "lh": lh}
+    assert stored(page) == {"v": os_.VERSION, "lh": lh}  # G12: без `src`
     assert not sm.residue_schema(site).residue
 
 
+@pytest.mark.xfail(strict=True, reason="M6g1 круг 2: G12 пометка рождённой без src")
 def test_m6g1_g3_born_claimed_marked_with_lh(site, sm, capsys):
     from apps.core.models import ContentPage
 
@@ -252,7 +254,7 @@ def test_m6g1_g3_born_claimed_marked_with_lh(site, sm, capsys):
     call_command("migrate_object_structures", schema=site.schema_name, verify_render="all")
     out = capsys.readouterr().out
     assert f"NOTE claimed text {born.pk}" in out and "Готово" in out
-    assert stored(born) == {"v": os_.VERSION, "src": "migrate", "lh": lh}
+    assert stored(born) == {"v": os_.VERSION, "lh": lh}  # G12: без `src`
 
 
 # ───────── G4: памятка и эталонный `lh` ─────────
@@ -326,6 +328,7 @@ def test_m6g1_g6_born_render_checked(site, sm):
     assert "rows" not in stored(born)
 
 
+@pytest.mark.xfail(strict=True, reason="M6g1 круг 2: G11 неопубликованная рождённая — не сверено")
 def test_m6g1_g6_command_render_check_born(site, sm):
     from apps.core.management.commands import migrate_object_structures as cmd
 
@@ -338,9 +341,10 @@ def test_m6g1_g6_command_render_check_born(site, sm):
         check = cmd.render_check(site)
         assert check(r, born, shown, born=True) is True
         assert stored(born) == {"v": os_.VERSION}  # откатано
-        type(born).objects.filter(pk=born.pk).update(is_published=False)  # 404 «после»
-        with pytest.raises(RuntimeError):  # ядро — `render_error`
-            check(r, born, shown, born=True)
+        # G11: неопубликованная — «после» 404 анониму: «не сверено» (None), не сбой
+        type(born).objects.filter(pk=born.pk).update(is_published=False)
+        assert check(r, born, shown, born=True) is None
+        assert stored(born) == {"v": os_.VERSION}
     finally:
         connection.set_schema_to_public()
         connection.tenant = site
@@ -441,3 +445,187 @@ def test_m6g1_g9_undo_born_copy_back_to_legacy(site, sm):
     assert sm.signature(config, "text", born) == shown
     report = sm.migrate_schema(site, render_check=OK)
     assert report.own["text"] == 1 and _rows(stored(born)) == ["pb-own"]
+
+
+# ═════════ круг 2 (G11–G15) ═════════
+
+R2 = "M6g1 круг 2: {}"
+
+
+# ───────── G11: неопубликованная рождённая ─────────
+
+
+def test_m6g1_g11_command_render_page_without_copy_blocks_fails(site, sm, monkeypatch):
+    """Страница отдалась, но без блоков копии — сбой (ядро — `render_error`)."""
+    from apps.core import page_axes_migration
+    from apps.core.management.commands import migrate_object_structures as cmd
+
+    born = _page()
+    set_config(site, page_blocks={f"seite:{born.slug}": [text_block("pb-own", "Eigener Block")]})
+    r = os_.ref("text", born)
+    value, _lh = sm._prepare({"config": sm._fresh_config(site)}, r, born)
+
+    class Bare:
+        def at(self, config, path):
+            return "<main><p>Haupttext</p></main>"
+
+    monkeypatch.setattr(page_axes_migration, "renderer", lambda tenant: Bare())
+    try:
+        check = cmd.render_check(site)
+        with pytest.raises(RuntimeError):
+            check(r, born, {"v": os_.VERSION, **value}, born=True)
+    finally:
+        connection.set_schema_to_public()
+        connection.tenant = site
+
+
+@pytest.mark.xfail(strict=True, reason=R2.format("G11 неопубликованная рождённая — копия"))
+def test_m6g1_g11_unpublished_born_copy_written(site, sm, capsys):
+    born = _page()
+    type(born).objects.filter(pk=born.pk).update(is_published=False)
+    set_config(site, page_blocks={f"seite:{born.slug}": [text_block("pb-own", "Eigener Block")]})
+    call_command("migrate_object_structures", schema=site.schema_name, verify_render="all")
+    out = capsys.readouterr().out
+    assert f"NOTE render_unverified text {born.pk}" in out, out
+    assert "Готово" in out
+    assert _rows(stored(born)) == ["pb-own"]
+
+
+# ───────── G12: откат пометки рождённой ─────────
+
+
+def _claimed_born(site, sm):
+    from apps.core.models import ContentPage
+
+    first = legacy(_page())
+    old = first.slug
+    set_config(
+        site,
+        page_blocks={
+            "textseite": [text_block("pb-t", "Für alle Textseiten")],
+            f"seite:{old}": [text_block("pb-own", "Alter Block")],
+        },
+    )
+    sm.migrate_schema(site, render_check=OK)
+    ContentPage.objects.filter(pk=first.pk).update(slug=f"{old}-neu")
+    return _page(slug=old)
+
+
+def _same_born(site, sm):
+    page = _page()
+    same = [text_block("pb-t", "Für alle Textseiten")]
+    set_config(site, page_blocks={"textseite": same, f"seite:{page.slug}": same})
+    return page
+
+
+@pytest.mark.xfail(strict=True, reason=R2.format("G12 откат пометки рождённой"))
+@pytest.mark.parametrize("case", ["claimed", "born_same"])
+def test_m6g1_g12_undo_keeps_born_mark(site, sm, case):
+    born = (_claimed_born if case == "claimed" else _same_born)(site, sm)
+    r = os_.ref("text", born)
+    lh = sm.legacy_hash(sm._fresh_config(site), r, born)
+    sm.migrate_schema(site, render_check=OK)
+    mark = {"v": os_.VERSION, "lh": lh}
+    assert stored(born) == mark
+    sm.undo_schema(site)  # у «claimed» копия переименованной остаётся (`lh_mismatch`)
+    assert stored(born) == mark
+    born.refresh_from_db()
+    config = sm._fresh_config(site)
+    shown = sm.signature(config, "text", born)
+    assert shown == sm.signature(config, "text", born, {"v": os_.VERSION})  # общая «Textseite»
+    assert "Alter Block" not in repr(shown) and "Für alle Textseiten" in repr(shown)
+    report = sm.migrate_schema(site, render_check=OK)
+    assert not report.own and not report.inherit and not report.skipped, report.lines()
+    assert stored(born) == mark
+    assert not sm.residue_schema(site).residue
+
+
+# ───────── G13: `lh` без `src` — только `BORN_KINDS`, `lh=` — только перенос ─────────
+
+
+@pytest.mark.xfail(strict=True, reason=R2.format("G13 lh без src у product"))
+def test_m6g1_g13_product_lh_without_src_refused(site):
+    from apps.core.site_schema import SchemaError
+
+    item = product()
+    r = os_.ref("product", item)
+    body = {**os_.inherit_body(site.site_config or {}, r), "lh": "x"}
+    with pytest.raises(SchemaError):
+        os_._check(r, os_.materialize("product", body), system=True)
+    assert os_._markers({"v": os_.VERSION, "lh": "x"}, "product") == {}
+
+
+def test_m6g1_g13_text_lh_without_src_allowed(site):
+    page = _page()
+    r = os_.ref("text", page)
+    body = {**os_.inherit_body(site.site_config or {}, r), "lh": "x"}
+    assert os_._check(r, os_.materialize("text", body), system=True)["lh"] == "x"
+
+
+@pytest.mark.xfail(strict=True, reason=R2.format("G13 write_system(lh=) только переносу"))
+def test_m6g1_g13_write_system_lh_only_migrate(site):
+    from apps.core.site_schema import SchemaError
+
+    page = _page()
+    item = product()
+    r = os_.ref("text", page)
+    base = os_.fingerprint(stored(page))
+    with pytest.raises(SchemaError):
+        os_.write_system(r, None, caller="seed", src="migrate", base=base, lh="x")
+    with pytest.raises(SchemaError):
+        os_.write_system(r, None, caller="seed", base=base, lh="x")
+    p = os_.ref("product", item)
+    with pytest.raises(SchemaError):
+        os_.write_system(p, None, caller="migrate", base=os_.fingerprint(stored(item)), lh="x")
+    assert stored(page) == {"v": os_.VERSION}
+
+
+# ───────── G14: системные слаги сканера — по модулям ─────────
+
+
+@pytest.mark.xfail(strict=True, reason=R2.format("G14 versand без заказов"))
+def test_m6g1_g14_scan_versand_without_orders(site, sm):
+    from apps.tenants.models import Tenant
+
+    disabled = [*(site.disabled_modules or []), "orders"]
+    Tenant.objects.filter(pk=site.pk).update(disabled_modules=disabled)
+    site.disabled_modules = disabled
+    connection.tenant = site
+    assert "versand" not in os_.text_system_slugs()
+    config = {"page_blocks": {"seite:versand": [text_block("pb-v", "Versand")]}}
+    report = sm.Report(schema=site.schema_name)
+    sm._scan_hosts(config, os_._norm(config), report)
+    assert f"seite:{os_.fingerprint('versand')[:12]}" in report.notes["ghost"]
+
+
+# ───────── G15: запись владельца держит хост от новичка ─────────
+
+
+@pytest.mark.xfail(strict=True, reason=R2.format("G15 запись владельца держит хост"))
+@pytest.mark.parametrize("how", ["reset", "copy"])
+def test_m6g1_g15_owner_record_claims_host(site, sm, monkeypatch, how):
+    from apps.core.models import ContentPage
+
+    first = legacy(_page())
+    old = first.slug
+    set_config(
+        site,
+        page_blocks={
+            "textseite": [text_block("pb-t", "Für alle Textseiten")],
+            f"seite:{old}": [text_block("pb-own", "Alter Block")],
+        },
+    )
+    user = full_rights(monkeypatch)
+    r = os_.ref("text", first)
+    if how == "reset":
+        _reset(r, first, user)
+    else:
+        body = os_.candidate(sm._fresh_config(site), r, first)
+        os_.write(r, body, user=user, base=os_.fingerprint(stored(first)))
+    assert "src" not in stored(first) and stored(first).get("lh")
+    # смена слага мимо `save_page` (старый хост остаётся, как у G3 «claimed»)
+    ContentPage.objects.filter(pk=first.pk).update(slug=f"{old}-neu")
+    newcomer = _page(slug=old)
+    report = sm.migrate_schema(site, render_check=OK)
+    assert ("text", str(newcomer.pk)) in report.notes["claimed"], report.lines()
+    assert "rows" not in stored(newcomer)
