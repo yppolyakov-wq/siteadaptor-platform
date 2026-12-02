@@ -53,6 +53,18 @@ def _text_flow(config, host: str) -> dict:
     }
 
 
+def _reads_old_host(raw, host: str, own_page) -> bool:
+    """Страница рисует блоки старого хоста `seite:<slug>`: системный слаг (`own_page` None) или
+    «не тронута» (`{}`) со своими блоками там (перенос — M6g1). Иначе — путь своей структуры
+    (общий хост «Textseite» или копия). Одно правило для витрины и вкладки «Blöcke» (В7)."""
+    from apps.core import object_structure
+
+    if own_page is None:
+        return True
+    legacy_own = own_page.state == object_structure.STATE_LEGACY
+    return bool(legacy_own and ((raw or {}).get("page_blocks") or {}).get(host))
+
+
 def _text_blocks(request, raw, page, own_page) -> dict:
     """FB-33 стопка 19 M6e1: блоки своей страницы по её эффективной странице `own_page`.
 
@@ -60,11 +72,10 @@ def _text_blocks(request, raw, page, own_page) -> dict:
     строки под тем же хостом (`detail_parts.page_config`); «не тронута» со своими блоками
     (`page_blocks["seite:<slug>"]`) — эти блоки, как раньше (перенос — M6g1). Системный слаг
     («Über uns», «Versand» при заказах, `own_page` None) — не объект: старый хост `seite:<slug>`."""
-    from apps.core import detail_parts, object_structure
+    from apps.core import detail_parts
 
     host = f"{detail_parts.PAGE_PREFIX}{page.slug}"
-    legacy_own = own_page is not None and own_page.state == object_structure.STATE_LEGACY
-    if own_page is None or (legacy_own and ((raw or {}).get("page_blocks") or {}).get(host)):
+    if _reads_old_host(raw, host, own_page):
         return {"pb_host": host, "pb_shared": False, **_text_flow(raw, host)}
     config = detail_parts.request_page_config(request, raw, own_page)
     return {
@@ -161,6 +172,12 @@ def _blocks_tab(request, slug: str) -> dict:
     saved = siteconfig.normalize(getattr(tenant, "site_config", None) or {})
     draft = aufbau_draft.get(request, code)
     config = aufbau_draft.overlay(saved, draft) if draft else saved
+    if not draft and aufbau_draft.is_own_code(code):
+        # M6e1 (план §9 В7): без черновика — та же страница, что на витрине
+        # (`storefront_page`): наследующая — общий хост «Textseite», «не тронутая» со своими
+        # блоками — старый `seite:<slug>`. Черновик и сохранённую копию строк экрана отдаёт
+        # `blocks_for` по коду (тот же источник, что у «Seitenaufbau»)
+        config, host = _own_tab_source(request, saved, slug, host, config)
     query = {"preview": "1", "aufbau": code} if draft else {"preview": "1", "stand": "saved"}
     from apps.core import view_perms
 
@@ -174,6 +191,23 @@ def _blocks_tab(request, slug: str) -> dict:
         "schema_url": f"{reverse('site-schema')}?{urlencode({'seite': code})}",
         "schema_preview_query": urlencode(query),
     }
+
+
+def _own_tab_source(request, saved, slug: str, host: str, config) -> tuple:
+    """(конфиг, хост) строк вкладки «Blöcke» страницы своей структуры без черновика —
+    `detail_parts.object_page` (как витрина); старый путь — (`config`, `host`) как есть."""
+    from apps.core import detail_parts, object_structure
+
+    tenant = getattr(request, "tenant", None)
+    page = ContentPage.objects.filter(slug=slug).first()
+    if page is None or not object_structure.text_host(slug, tenant):
+        return config, host
+    own_page = detail_parts.object_page(request, saved, "text", page)
+    if _reads_old_host(saved, host, own_page) or own_page.state == object_structure.STATE_OWN:
+        # своя копия: `blocks_for` по коду читает её строки (`aufbau_draft.own_saved`) —
+        # с теми же ref, с которых начнётся черновик
+        return config, host
+    return detail_parts.request_page_config(request, saved, own_page), own_page.shared_host
 
 
 def _form(request, page, *, created: bool):

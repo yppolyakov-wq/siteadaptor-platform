@@ -151,7 +151,6 @@ def _shared_setup():
     return tenant, page, _user()
 
 
-@pytest.mark.xfail(strict=True, reason="M6e1 В7: вкладка «Blöcke» ещё читает seite:<slug>")
 def test_blocks_tab_of_an_inheriting_page_shows_the_shared_textseite_blocks():
     """В7: вкладка показывает то же, что витрина: у наследующей — общий хост «Textseite»;
     операция вкладки уходит в черновик своей структуры и после возврата видна во вкладке."""
