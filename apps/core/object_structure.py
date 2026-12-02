@@ -1533,6 +1533,13 @@ def _lock_object(r: Ref, *, create: bool = False, skip_locked: bool = False, tra
     return model.objects.select_for_update(no_key=True).filter(key=key).first()
 
 
+def _system_text(r: Ref, obj, tenant) -> bool:
+    """M6d1 R11: страница с системным слагом (`text_system_slugs`: «Über uns», «Versand» при
+    заказах) — не объект вида `text`; запись копии на неё (перенос, сидер, клон, веб) —
+    отказ `gone`, как у исчезнувшего объекта. Проверка — под блокировкой сайта `tenant`."""
+    return r.kind == "text" and getattr(obj, "slug", None) in text_system_slugs(tenant)
+
+
 def _live_groups() -> list:
     from apps.core import site_schema
 
@@ -1611,7 +1618,7 @@ def write(
                 r, materialize(r.kind, structure), tenant=locked, config=locked.site_config
             )
         obj = _lock_object(r, create=True)
-        if obj is None:
+        if obj is None or _system_text(r, obj, locked):
             raise _error("gone")
         current = obj.structure
         if isinstance(current, dict) and "v" in current and current.get("v") != VERSION:
@@ -1662,7 +1669,7 @@ def write_system(r: Ref, structure, *, caller, src=None, base=None) -> dict:
     with transaction.atomic():
         locked = _lock_tenant(migrate=caller == "migrate")
         obj = _lock_object(r, create=True, trash=caller in TRASH_CALLERS)
-        if obj is None:
+        if obj is None or _system_text(r, obj, locked):
             raise _error("gone")
         if base is not None and base != fingerprint(obj.structure):
             raise _conflict()

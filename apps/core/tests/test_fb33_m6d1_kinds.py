@@ -355,13 +355,49 @@ def _saved_ids(tenant, host: str) -> list:
     return [b.get("id") for b in (cfg.get("page_blocks") or {}).get(host) or []]
 
 
-def _view_source(kind: str) -> str:
-    """Текст вьюхи витрины вида (`STOREFRONT_VIEW`)."""
+#: вызовы, которыми вьюха витрины читает свою структуру объекта: (имя модуля, функция)
+STRUCTURE_READS = {
+    ("detail_parts", "object_page"),
+    ("object_structure", "page"),
+    ("os_", "page"),
+}
+
+
+def _reads_structure(kind: str) -> bool:
+    """R12: вьюха витрины вида (`STOREFRONT_VIEW`) зовёт читателя своей структуры
+    (`STRUCTURE_READS`) — по `ast` функции, комментарии и строки не считаются."""
+    import ast
     import importlib
     import inspect
+    import textwrap
 
     module, name = STOREFRONT_VIEW[kind]
-    return inspect.getsource(getattr(importlib.import_module(module), name))
+    src = textwrap.dedent(inspect.getsource(getattr(importlib.import_module(module), name)))
+    return _calls_reader(ast.parse(src))
+
+
+def _calls_reader(tree) -> bool:
+    import ast
+
+    return any(
+        isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Attribute)
+        and isinstance(node.func.value, ast.Name)
+        and (node.func.value.id, node.func.attr) in STRUCTURE_READS
+        for node in ast.walk(tree)
+    )
+
+
+def test_m6d1_reads_structure_probe():
+    """R12: проба обратной проверки видит вызов и не видит комментарий."""
+    import ast
+
+    def probe(src: str) -> bool:
+        return _calls_reader(ast.parse(src))
+
+    assert probe("own = detail_parts.object_page(cfg, 'combo', obj)")
+    assert probe("own = os_.page(cfg, 'text', obj)")
+    assert not probe("# own_page = detail_parts.object_page(cfg)\nx = 'os_.page()'")
 
 
 @pytest.mark.parametrize("code, host", [("text", "info"), ("text@versand", "versand")])
@@ -412,7 +448,7 @@ def test_m6d1_new_kinds_not_editable_until_readers(site, rf, monkeypatch):
     item = product()
     assert aufbau_draft.is_own_code(os_.code_of(os_.ref("product", item), item))
     # обратная проверка: вьюха витрины вида читает свою структуру — снять вид из набора
-    early = sorted(k for k in STOREFRONT_VIEW if "own_page" in _view_source(k))
+    early = sorted(k for k in STOREFRONT_VIEW if _reads_structure(k))
     assert not early, f"витрина читает структуру — снимите из NOT_YET_EDITABLE: {early}"
     # без набора своя страница — путь своей структуры; хосты типа и системные слаги — нет
     monkeypatch.setattr(aufbau_draft, "NOT_YET_EDITABLE", frozenset())
@@ -462,7 +498,6 @@ def test_m6d1_text_order_from_one_page_not_shared():
     assert "order" not in (shared.get("page_detail") or {})
 
 
-@pytest.mark.xfail(strict=True, reason="M6d1 R10: GET-гейт по `object_code`")
 def test_m6d1_get_gate_for_not_yet_editable_kinds(site, monkeypatch):
     """R10: страница объекта вида из `NOT_YET_EDITABLE` (прежний путь черновика) раскрывает
     имя объекта — GET экрана под правом просмотра вида, как у своей структуры: сотрудник с
@@ -483,7 +518,6 @@ def test_m6d1_get_gate_for_not_yet_editable_kinds(site, monkeypatch):
     assert _view(site, user, {"seite": code}) == 200
 
 
-@pytest.mark.xfail(strict=True, reason="M6d1 R11: системная страница — не объект `text`")
 def test_m6d1_write_system_refuses_system_text_page(site, monkeypatch):
     """R11: копия на страницу с системным слагом («Über uns», «Versand» при заказах) не
     пишется ни системным входом (перенос, сидер, клон), ни пользовательским — `gone`."""

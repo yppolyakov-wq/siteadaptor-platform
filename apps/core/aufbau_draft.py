@@ -154,11 +154,12 @@ def _all(request, key: str = SESSION_KEY) -> dict:
 NOT_YET_EDITABLE = frozenset({"combo", "blog_post", "teacher", "text"})
 
 
-def _object_code(code) -> bool:
+def object_code(code) -> bool:
     """Код страницы ОБЪЕКТА вида из `object_structure.KINDS` — без запросов к объекту: хост
     с префиксом вида; у `text` — только `seite:<slug>` своей страницы (M6d1 R1: `text`,
     `text@versand` — хосты ТИПА «Über uns» и «Versand», системные слаги — не объекты,
-    `object_structure.text_host`). Права объекта (`_require`) — по нему."""
+    `object_structure.text_host`). Права объекта (`_require`) и гейт просмотра экрана
+    (`site_schema_views`, M6d1 R10) — по нему; «своя структура» — `is_own_code`."""
     if not isinstance(code, str) or code.count("@") != 1:
         return False
     from apps.core import object_structure
@@ -173,9 +174,12 @@ def _object_code(code) -> bool:
 
 
 def is_own_code(code) -> bool:
-    """Код страницы своей структуры (`_object_code` вида не из `NOT_YET_EDITABLE`) — без
-    запросов; живой ли объект, решает `object_structure.ref_for_code`."""
-    return _object_code(code) and code.split("@", 1)[0] not in NOT_YET_EDITABLE
+    """Код страницы своей структуры (`object_code` вида не из `NOT_YET_EDITABLE`) — без
+    запросов; живой ли объект, решает `object_structure.ref_for_code`. Дешёвая проверка
+    набора — первой (M6d1 R13)."""
+    if not isinstance(code, str) or code.split("@", 1)[0] in NOT_YET_EDITABLE:
+        return False
+    return object_code(code)
 
 
 def _key(code: str) -> str:
@@ -189,7 +193,7 @@ def _require(request, code) -> None:
     мало. Вид — из префикса кода (права от объекта не зависят); жив ли объект, решает разбор
     кода дальше (`object_structure.ref_for_code`). Отказ — `SchemaError("rights")`.
     M6d1 R2: и у видов `NOT_YET_EDITABLE` (прежний путь черновика) — права те же."""
-    if not _object_code(code):
+    if not object_code(code):
         return
     from apps.core import object_structure
 
