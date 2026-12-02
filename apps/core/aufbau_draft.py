@@ -2103,19 +2103,35 @@ def _host_object(kind: str, host: str):
     return detail_parts.object_for_host(host)
 
 
-def own_saved(config: dict, host: str) -> tuple[list[dict] | None, object]:
+def _is_host_object(kind: str, host: str, obj) -> bool:
+    """Переданный объект — объект страницы `host` (пока — только своя текстовая страница
+    `seite:<slug>` по слагу); иначе его не берут и ищут по хосту."""
+    from apps.core import object_structure
+
+    if obj is None or kind != "text":
+        return False
+    model = object_structure.model_of(kind)
+    slug = host[len(object_structure.KINDS[kind].prefix) :]
+    return isinstance(obj, model) and getattr(obj, "slug", None) == slug
+
+
+def own_saved(config: dict, host: str, obj=None) -> tuple[list[dict] | None, object]:
     """FB-33 M6c2b (ревью django-1): строки экрана страницы своей структуры БЕЗ черновика и её
     объект (одним запросом; его берут и прежние читатели экрана — без второго поиска). У
     сохранённой копии (`state_of` — own) строки те же, с которых начнётся черновик
     (`_body_items` по `object_structure.candidate`): блоки копии, а не старый хост
-    `<вид>:<hex>`. Иначе строк нет (None) — прежний путь (наследование и старые данные `{}`)."""
+    `<вид>:<hex>`. Иначе строк нет (None) — прежний путь (наследование и старые данные `{}`).
+    `obj` — объект страницы, уже прочитанный списком страниц (стык стопки 19: своя `ContentPage`
+    хоста `seite:<slug>`; берётся, только если это объект этого хоста), — без запроса на строку
+    списка; None — найти по хосту."""
     from apps.core import detail_parts, object_structure
 
     kind = _host_kind(host)
     if kind in NOT_YET_EDITABLE and not object_structure.is_structure_host(host):
         # своя страница `seite:<slug>` прежним путём объекта не искала — запроса нет (ревью F11)
         return None, detail_parts.MISSING
-    obj = _host_object(kind, host) if kind else None
+    if not (kind and _is_host_object(kind, host, obj)):
+        obj = _host_object(kind, host) if kind else None
     if kind in NOT_YET_EDITABLE:  # M6d1 R2: экран — прежний путь, как правка (`is_own_code`)
         return None, obj
     if obj is None or object_structure.state_of(obj) != object_structure.STATE_OWN:

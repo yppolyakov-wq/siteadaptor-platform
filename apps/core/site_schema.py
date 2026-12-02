@@ -18,6 +18,7 @@ import functools
 import logging
 import uuid
 from dataclasses import dataclass
+from dataclasses import field as dc_field
 from fractions import Fraction
 
 from django.db import DatabaseError, transaction
@@ -554,6 +555,9 @@ class SubPage:
     label: str
     host: str
     preview_url: str
+    #: стык стопки 19: объект страницы, уже прочитанный списком (своя `ContentPage`), —
+    #: строке схемы без второго запроса на страницу; None — не читали
+    obj: object = dc_field(default=None, compare=False, repr=False)
 
 
 #: FB-27 R7: своя схема категории — строка «category@catalog:<slug>».
@@ -1280,6 +1284,7 @@ def text_pages(tenant=None) -> list[SubPage]:
                 page.title,
                 f"seite:{page.slug}",
                 content_pages.content_url(page.slug),
+                obj=page,
             )
         )
     return out
@@ -1653,6 +1658,7 @@ def blocks_for(
     has_combos: bool | None = None,
     *,
     tenant,
+    obj=None,
 ) -> list[dict]:
     """Строки схемы: {ref, key, label, enabled, main, cblock, summary} по порядку страницы.
 
@@ -1675,7 +1681,7 @@ def blocks_for(
         items = config.get("sections") or []
     elif not host:
         return []
-    elif (own := _own_rows(config, host))[0] is not None:
+    elif (own := _own_rows(config, host, obj))[0] is not None:
         items, own_rows = own[0], True
     else:
         found = own[1]
@@ -2747,13 +2753,16 @@ def _row(
     label: str = "",
     preview: str = "",
     host: str | None = None,
+    obj=None,
 ) -> PageRow:
     code = code or pt.code
     if host is None:
         host = host_for(code)
     # строке списка страниц нужен только счёт СВОИХ блоков: «Sets & Menüs» в него не входит,
     # поэтому базу о наборах не спрашиваем (has_combos=False — строки нет, запроса нет)
-    blocks = blocks_for(config, code, host=host, summaries=False, has_combos=False, tenant=None)
+    blocks = blocks_for(
+        config, code, host=host, summaries=False, has_combos=False, tenant=None, obj=obj
+    )
     return PageRow(
         code=code,
         label=label or str(pt.label),
@@ -2809,7 +2818,15 @@ def type_groups(tenant, config: dict, user=None) -> list[tuple[str, list[PageRow
             continue
         if code == TEXT:
             content.extend(
-                _row(config, pt, code=p.code, label=p.label, preview=p.preview_url, host=p.host)
+                _row(
+                    config,
+                    pt,
+                    code=p.code,
+                    label=p.label,
+                    preview=p.preview_url,
+                    host=p.host,
+                    obj=p.obj,
+                )
                 for p in text_pages(tenant)
             )
         else:
@@ -3664,7 +3681,7 @@ def _rows_host(code: str) -> str:
 OWN_ITEMS_KEY = "_own_items"
 
 
-def _own_rows(config: dict, host: str) -> tuple[list[dict] | None, object]:
+def _own_rows(config: dict, host: str, obj=None) -> tuple[list[dict] | None, object]:
     """FB-33 M6c2b: строки страницы своей структуры — черновика (`aufbau_draft.overlay`) или,
     без него, сохранённой копии (`aufbau_draft.own_saved`, ревью django-1), и найденный при
     этом объект (`detail_parts.MISSING` — не искали); строк нет (None) — прежний путь (не
@@ -3682,7 +3699,7 @@ def _own_rows(config: dict, host: str) -> tuple[list[dict] | None, object]:
         return None, detail_parts.MISSING
     from apps.core import aufbau_draft
 
-    return aufbau_draft.own_saved(config or {}, host)
+    return aufbau_draft.own_saved(config or {}, host, obj=obj)
 
 
 def load_items(config: dict, home: bool, host: str) -> list[dict]:

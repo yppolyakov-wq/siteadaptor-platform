@@ -768,7 +768,10 @@ def _attach_blocks(rows: list, tenant) -> None:
         row.host = host
         row.schema_url = f"{reverse('site-schema')}?seite={code}"
         try:
-            blocks = site_schema.blocks_for(config, code, host=host, summaries=False, tenant=tenant)
+            # стык стопки 19: объект своей страницы уже прочитан списком — без запроса на строку
+            blocks = site_schema.blocks_for(
+                config, code, host=host, summaries=False, tenant=tenant, obj=row.page
+            )
         except Exception:  # noqa: BLE001 — колонка пуста, но ошибку видно в журнале
             log.warning("pages list: blocks column failed for %s", code, exc_info=True)
             continue

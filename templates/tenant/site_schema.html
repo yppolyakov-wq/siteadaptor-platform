@@ -102,7 +102,11 @@
     {% if object_back %}
     {% comment %}FB-29.4b S8: свои блоки объекта — путь назад к его карточке.{% endcomment %}
     <p class="mb-3 text-sm" data-schema-object-back><a href="{{ object_back.url }}" class="inline-flex min-h-[44px] items-center font-semibold text-indigo-700 underline hover:no-underline"><span aria-hidden="true">←&nbsp;</span>{% blocktrans with name=object_back.label %}Zurück zu «{{ name }}»{% endblocktrans %}</a>{% if not own_plate %} <span class="text-gray-700">· {% trans "Diese Blöcke erscheinen nur auf dieser einen Seite." %}</span>{% endif %}</p>
-    {% endif %}{% if own_plate or read_only %}{% comment %}Стопка 19 M6e2 (решение 30): без права на объект — плашка «Nur ansehen» (и у страницы без плашки своей структуры).{% endcomment %}{% include "tenant/_schema_own.html" with p=own_plate ro=read_only %}{% endif %}{% if gilt %}{% comment %}FB-33 M6c3 (§9.2, Y-18): общая страница вида — для скольких объектов она действует; имена — в закрытом списке и только при праве просмотра вида.{% endcomment %}
+    {% endif %}{% if read_only %}
+{% comment %}Стопка 19 M6e2 (решение 30, В1): без права на объект — только чтение экрана целиком; плашка — обычный текст (не aria-hidden), имя области — заголовок. Стык стопки 19: плашка — в этом шаблоне, рядом с fieldset окна, чей aria-describedby на неё ссылается (сторож test_form_a11y).{% endcomment %}<section class="mb-3 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2.5 text-sm text-amber-900" aria-labelledby="schema-ro-title" data-schema-readonly>
+  <p><strong id="schema-ro-title" class="font-semibold">{% trans "Nur ansehen" %}</strong></p>
+  <p class="mt-1">{% trans "Sie können diese Seite ansehen, aber nicht ändern. Dafür brauchen Sie das Recht, dieses Objekt zu bearbeiten." %}</p>
+</section>{% endif %}{% if own_plate %}{% include "tenant/_schema_own.html" with p=own_plate %}{% endif %}{% if gilt %}{% comment %}FB-33 M6c3 (§9.2, Y-18): общая страница вида — для скольких объектов она действует; имена — в закрытом списке и только при праве просмотра вида.{% endcomment %}
     <div class="mb-3 text-sm text-gray-800" data-schema-gilt>
       <p>{{ gilt.text }}</p>
       {% if gilt.own %}{% if gilt.names is not None %}<details class="mt-1">
