@@ -61,7 +61,7 @@
 | Наличие и действие | `availability`, `remaining`, `action`, `is_new`, `is_surprise` | `sold_out` / `on_request` / пусто | — |
 | Цена | `old_price`, `new_price`, `discount_percent`, `price_reference`, `price_condition`, `price_per_person`, `min_persons` | Decimal 10,2; условие цены — JSON | — |
 | Платное продвижение | `featured_until`, `featured_payment_ref`, `featured_impressions`, `featured_clicks` | дата окончания + счётчики | — |
-| Модерация | `hidden_at`, `hidden_reason`; жалобы — `apps/aggregator/models.py::ListingReport` | авто-находки помечены `AUTO_MARKER` в `ip_hash` | сообщение 1000 симв. |
+| Модерация | `hidden_at`, `hidden_reason` (пишут админка и порог жалоб); жалобы — `apps/aggregator/models.py::ListingReport` | авто-находки помечены `AUTO_MARKER` в `ip_hash` | сообщение 1000 симв. |
 | Портал | `apps/aggregator/models.py::AggregatorPortal` | ключ — `host` (уникальный); охват: `city`, `business_type`, `theme_tags`, `theme_categories`, `show_demo`; бренд: `title`/`tagline`/`intro` (JSON i18n), `primary_color`, `logo_url`; `operator` → `PortalOperator` | хост 253 симв. |
 | Оператор (Impressum портала) | `apps/aggregator/models.py::PortalOperator` | реквизиты, `reviewed_at` | — |
 | Житель | `apps/aggregator/models.py::PortalUser` | `email` уникальный, **может быть NULL** (житель только из Telegram); `follow_token`, `locale`, `marketing_opt_out` | — |
@@ -101,7 +101,7 @@ Redis (не база): карта хостов порталов, счётчик�
 | `featured_until`, `featured_payment_ref` | `apps/billing/services.py::apply_featured_purchase` | вебхук Stripe (featured-checkout, `apps/aggregator/featuring.py`) |
 | `featured_impressions`, `featured_clicks` | `apps/aggregator/views.py::split_featured`, `apps/aggregator/views.py::featured_click` (F-инкремент) | лента, клик |
 | `fulfilment` | `apps/aggregator/tasks.py::refresh_fulfilment` | `apps/orders/shipping_admin.py` |
-| `FollowSubscription` | `apps/aggregator/follow.py::_upsert` | `apps/aggregator/follow.py::confirm` (после DOI), `apps/aggregator/follow.py::follow_now` (вошедший житель) |
+| `FollowSubscription` | `apps/aggregator/follow.py::_upsert` | `apps/aggregator/follow.py::confirm` (после DOI), `apps/aggregator/follow.py::follow_now` (вошедший житель и кнопка бота портала `apps/aggregator/portal_bot.py`) |
 | `FollowDigest`, `last_sent_at` | `apps/aggregator/follow_digest.py::send` (строка вставляется ДО отправки) | `apps/aggregator/follow_digest.py::run_daily`, `apps/aggregator/follow_digest.py::run_instant` |
 | `BusinessRating` | `apps/aggregator/reviews.py::recompute_rating` | `apps/aggregator/review_moderation.py`, `apps/aggregator/admin.py`, демо-киты |
 | `SearchQueryLog` | `apps/aggregator/search_log.py::log` | только `apps/aggregator/search.py::record` |
@@ -112,11 +112,12 @@ Redis (не база): карта хостов порталов, счётчик�
 
 **Где писателей больше одного (осознанно — не добавлять третьего):**
 
-- **`hidden_at` / `hidden_reason`** — три места: действия админки (`apps/aggregator/admin.py`),
-  порог жалоб в `apps/aggregator/reports.py::file_report`, авто-модерация
-  `apps/aggregator/moderation.py::flag` (через жалобу-маркер). Все — `.update()` мимо `save()`;
-  допустимо, потому что поля не входят в `INDEXED_FIELDS`. Синк их **не трогает** (скрытое
-  переживает ресинк — замок в `apps/aggregator/tests/test_catalog_hygiene.py`).
+- **`hidden_at` / `hidden_reason`** — два места: действия админки (`apps/aggregator/admin.py`,
+  скрыть/вернуть листинг и решить жалобу) и порог жалоб в `apps/aggregator/reports.py::file_report`.
+  Авто-модерация `apps/aggregator/moderation.py::flag` карточку **не скрывает** — только пишет
+  открытую жалобу-маркер (`AUTO_MARKER`) в очередь модератора. Все записи — `.update()` мимо
+  `save()`; допустимо, потому что поля не входят в `INDEXED_FIELDS`. Синк их **не трогает**
+  (скрытое переживает ресинк — замок в `apps/aggregator/tests/test_catalog_hygiene.py`).
 - **Поля бизнеса** — `_upsert_listing` (по одному листингу) и `refresh_tenant_fields` (один
   `.update()` на все листинги схемы, затем явный `search_index.refresh`). У событий свой город:
   `refresh_tenant_fields` их город не переписывает.
@@ -135,7 +136,7 @@ Redis (не база): карта хостов порталов, счётчик�
 1. `apps/aggregator/middleware.py::AggregatorPortalMiddleware` (сразу после TenantMainMiddleware):
    `apps/aggregator/middleware.py::resolve_portal` — только на public-схеме, по карте хостов.
    Нашёл → `request.portal` и `request.urlconf = "config.urls_portal"`; портал с `show_demo`
-   получает заголовок `X-Robots-Tag: noindex` на все ответы.
+   получает заголовок `X-Robots-Tag: noindex, follow` на все ответы.
 2. Пул: `apps/aggregator/portal_scope.py::pool` → `apps/aggregator/views.py::listings_for` →
    `apps/aggregator/models.py::ListingQuerySet` метод `public()`. Тема портала накладывается
    `apps/aggregator/portal_scope.py::apply`; карточка компании входит в тему через свои предложения.
@@ -169,7 +170,7 @@ Redis (не база): карта хостов порталов, счётчик�
 | Кэш | Ключ и срок | Сброс |
 |---|---|---|
 | Карта хост → портал | `apps/aggregator/middleware.py::portal_host_map`, 300 с | сигнал post_save/post_delete портала → `apps/aggregator/middleware.py::clear_portal_cache`. `.update()` порталов сигнал не шлёт — ждать TTL |
-| HTML страниц портала | `apps/core/pagecache.py::cache_public_page`: ключ хост + путь + язык, `PUBLIC_PAGE_CACHE_TTL` (120 с) | **версии нет, сброса нет** — только TTL. Мимо кэша: любой query-параметр, не-GET, непустая сессия |
+| HTML страниц портала | `apps/core/pagecache.py::cache_public_page`: ключ хост + путь + язык, `PUBLIC_PAGE_CACHE_TTL` (120 с) | в ключе есть версия схемы (`sfver:public`), но синк портала её не поднимает — фактически **сброса нет, только TTL**. Мимо кэша: любой query-параметр, не-GET, непустая сессия |
 | Охват в ключах блоков/счётчиков | `apps/aggregator/portal_scope.py::fingerprint` | смена темы, города, `show_demo` меняет ключ |
 | Счётчик живых районов | `PORTAL_DISTRICT_COUNT_TTL` (300 с), `apps/aggregator/district_liveness.py` | TTL |
 | Словарь разделов MCP | `apps/aggregator/mcp/handlers.py::CATEGORIES_TTL` | TTL |
@@ -199,7 +200,7 @@ Redis (не база): карта хостов порталов, счётчик�
 | Маячок показов | `apps/aggregator/views.py::impression_beacon` | тот же origin, тело ≤ 1 КБ, пачка ≤ `MAX_BATCH`, лимит |
 | Фид | `apps/aggregator/portal_views.py::portal_feed_json`, `apps/aggregator/portal_views.py::portal_feed_atom` | `apps/aggregator/open_feed.py::parse_params`, `apps/aggregator/open_feed.py::rate_limited`, не больше `apps/aggregator/open_feed.py::MAX_ITEMS` |
 | MCP `POST /mcp/` | `apps/aggregator/mcp/views.py::mcp_endpoint` | `apps/aggregator/mcp/views.py::mcp_available` (иначе 404), Origin, размер тела, лимиты IP и общий; схема аргументов — `apps/aggregator/mcp/tools.py::call_tool`; действия (бронь, купон) — `apps/aggregator/mcp/actions.py::precheck` + письмо-подтверждение, выключатель `MCP_ACTIONS_ENABLED` |
-| Вебхук бота портала `tg/` + секрет | `apps/aggregator/telegram_bot.py::webhook` | секрет в пути; апдейт → задача с дедупом по `update_id` |
+| Вебхук бота портала `tg/` + секрет | `apps/aggregator/telegram_bot.py::webhook` | только POST, бот только портала этого хоста (без портала — 404), заголовок `X-Telegram-Bot-Api-Secret-Token` сверяется с хранимым секретом, лимит; апдейт → `portal_bot_update` с дедупом `dedupe_key` |
 | Вебхук общего бота, Mini App | `apps/platform_bot/webhook.py::webhook`, `apps/platform_bot/miniapp.py::app_auth` | секрет, подпись initData (`apps/platform_bot/webapp_auth.py`) |
 | Админка порталов, ботов, модерации | `apps/aggregator/admin.py` | только public, staff; тема портала — `AggregatorPortal` метод `clean()` (неизвестный ключ = ошибка формы, а не пустая выдача) |
 
@@ -340,9 +341,9 @@ Redis (не база): карта хостов порталов, счётчик�
 - **Тесты не запускались**, кроме замка карты; поведение описано по чтению кода и докстрингов.
 - **Большие файлы целиком не читал**: `apps/aggregator/portal_bot.py`, `apps/aggregator/portal_views.py`,
   `apps/aggregator/portal_home_blocks.py`, `apps/aggregator/follow_center.py`, `apps/aggregator/ai_search.py`,
-  `apps/aggregator/admin.py` — по ним только список функций и точки записи. В частности не
-  проверено: через какую функцию бот портала создаёт подписку (ожидаю `follow_now`, не подтверждено)
-  и как именно дедуплицируются апдейты вебхука бота портала.
+  `apps/aggregator/admin.py` — по ним только список функций и точки записи (бот создаёт подписку
+  через `follow_now`; апдейт вебхука дедуплицируется ключом `apps/aggregator/telegram_bot.py::dedupe_key`
+  по паре бот + `update_id`, сбой обработки снимает замок — это проверено; сценарии меню бота — нет).
 - **Состав каждого снимка по полям** (что именно `_product_snapshot`, `_stay_snapshot`,
   `_event_snapshot`, `_menu_snapshot` берут из схемы) не расписан — смотреть функцию своего вида.
 - **Веса и состав индекса** (`_parts`, `_labels` в `apps/aggregator/search_index.py`) и словари
