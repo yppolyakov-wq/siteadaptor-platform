@@ -98,7 +98,7 @@
 
 <div class="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_20rem] gap-4 items-start" data-site-schema>
   <section class="ui-card p-4" aria-labelledby="schema-title" data-schema-map>
-    <h2 id="schema-title" class="font-semibold mb-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600"{% if own_plate %} tabindex="-1"{% endif %}><span class="sr-only">{% trans "Aufbau" %}: </span>{% if own_plate.lang %}<span lang="{{ own_plate.lang }}">{{ current.label }}</span>{% else %}{{ current.label }}{% endif %}</h2>
+    <h2 id="schema-title" class="font-semibold mb-3{% if own_plate %} focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600{% endif %}"{% if own_plate %} tabindex="-1"{% endif %}><span class="sr-only">{% trans "Aufbau" %}: </span>{% if own_plate.lang %}<span lang="{{ own_plate.lang }}">{{ current.label }}</span>{% else %}{{ current.label }}{% endif %}</h2>
     {% if object_back %}
     {% comment %}FB-29.4b S8: свои блоки объекта — путь назад к его карточке.{% endcomment %}
     <p class="mb-3 text-sm" data-schema-object-back><a href="{{ object_back.url }}" class="inline-flex min-h-[44px] items-center font-semibold text-indigo-700 underline hover:no-underline"><span aria-hidden="true">←&nbsp;</span>{% blocktrans with name=object_back.label %}Zurück zu «{{ name }}»{% endblocktrans %}</a>{% if not own_plate %} <span class="text-gray-700">· {% trans "Diese Blöcke erscheinen nur auf dieser einen Seite." %}</span>{% endif %}</p>

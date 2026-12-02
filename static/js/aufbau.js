@@ -1356,7 +1356,7 @@ function aufbauSay(text, delay) {
    30 с, стирается при чтении; другая отправка её снимает — ревью H3); новая страница ставит
    фокус по исходу (ревью H2): конфликт — на его текст (выход — форма «Trotzdem speichern»),
    отказ записи (`role="alert"`) при целом черновике — на «Speichern», иначе — на заголовок
-   схемы. Итог записи («Gespeichert.», предупреждения, отказ) звучит в живой области — после
+   схемы (с кольцом фокуса, H4). Итог записи («Gespeichert.», предупреждения, отказ) звучит в живой области — после
    фокуса, видимые плашки теряют `role` (не второй текст). Без JS — как прежде. */
 (function () {
   "use strict";
@@ -1382,7 +1382,12 @@ function aufbauSay(text, delay) {
   if (!target && refused) target = document.querySelector('[data-schema-draftbar] button[value="save"]');
   if (!target) {
     target = document.getElementById("schema-title");
-    if (target) target.setAttribute("tabindex", "-1");
+    if (target) {
+      // кольцо фокуса — вместе с `tabindex` (ревью H4: в шаблоне — только при плашке; классы
+      // есть в app.css из шаблонов, Tailwind `static/js` не сканирует)
+      target.setAttribute("tabindex", "-1");
+      target.classList.add("focus:outline-none", "focus-visible:ring-2", "focus-visible:ring-indigo-600");
+    }
   }
   if (!target) return;
   target.focus({ preventScroll: false });
