@@ -41097,6 +41097,18 @@ msgstr "Für alle Aktionsgruppen"
 msgid "Andere Aktionsgruppe öffnen"
 msgstr "Andere Aktionsgruppe öffnen"
 
+msgid "Anderes Kombi-Angebot öffnen"
+msgstr "Anderes Kombi-Angebot öffnen"
+
+msgid "Anderen Beitrag öffnen"
+msgstr "Anderen Beitrag öffnen"
+
+msgid "Anderen Lehrer öffnen"
+msgstr "Anderen Lehrer öffnen"
+
+msgid "Andere Seite öffnen"
+msgstr "Andere Seite öffnen"
+
 msgid "Für alle Veranstaltungen und Touren"
 msgstr "Für alle Veranstaltungen und Touren"
 
