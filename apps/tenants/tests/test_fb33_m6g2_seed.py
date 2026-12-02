@@ -58,7 +58,6 @@ def _seite_hosts(cfg) -> list:
     return hosts
 
 
-@pytest.mark.xfail(strict=True, reason="M6g2: хосты seite: кита — в структуры, до кода")
 def test_m6g2_seed_seite_host_in_structure(monkeypatch):
     """Свой хост `seite:<slug>` кита — своя копия страницы писателем (src `seed`), демо-перевод
     блока — в копии; хоста в конфиге (и в его переводах) нет; остаток переноса пуст (G4)."""
@@ -77,7 +76,6 @@ def test_m6g2_seed_seite_host_in_structure(monkeypatch):
     assert structure_migration.residue_schema(tenant).residue == []
 
 
-@pytest.mark.xfail(strict=True, reason="M6g2: хосты seite: кита — в структуры, до кода")
 def test_m6g2_seed_dead_seite_host_dropped(monkeypatch):
     """Хост `seite:<slug>` без страницы — мёртвые данные: снимается, как хосты прежних видов."""
     kit = _kit(monkeypatch, {"seite:gibt-es-nicht": [("text", dict(TEXT))]})
@@ -120,7 +118,6 @@ def test_m6g2_real_kits_new_kinds_no_residue(key):
     assert structure_migration.residue_schema(tenant).residue == []
 
 
-@pytest.mark.xfail(strict=True, reason="M6g2: SEEDER_VERSION 27 — до кода")
 def test_m6g2_seeder_version_27():
     from apps.tenants import demo_fingerprint
 
