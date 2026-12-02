@@ -25154,3 +25154,12 @@ security/silent-failure): тупик в двусторонних прятках,
   контекст в конце; таблица — в передачу (текст запуска это требует). Сравнение — стопка 19 против 18
   (`docs/reading-map.md` §6). Журналы этой сессии гипотезу не проверяют: агенты карты строили, а не правили код.
 - Замки `apps/core/tests/test_agent_reads.py`, `test_session_brief.py::test_maps_for_*`.
+
+### 2026-12-02 — T-31: ревьюеры не на младшей модели (без миграций)
+
+- Находка сессии 19a по таблице `scripts/agent_reads.py` (T-30, колонка «модель»): у ревьюеров в frontmatter
+  `.claude/agents/*.md` стояло `model: sonnet`, все ревью стопок до 19a включительно шли на младшей модели — правило
+  «ревью и суждения младшей модели не отдавать» в тексте запуска frontmatter не перебивало.
+- Строка `model` снята у `django-reviewer`, `security-reviewer`, `database-reviewer`, `silent-failure-hunter`,
+  `a11y-architect`, `code-reviewer`, `python-reviewer` (берут модель вызывающего); `scripts/session_brief.py` велит звать
+  ревьюеров с явным `model: "opus"`. Замок `apps/core/tests/test_agent_models.py`. Остальные агенты — без изменений.
