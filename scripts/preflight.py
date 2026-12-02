@@ -477,6 +477,29 @@ def other_pytest() -> str:
     return same_db_pytest(procs, os.environ.get("DB_NAME", ""))
 
 
+def stale_catalogs(root: pathlib.Path = ROOT) -> list[pathlib.Path]:
+    """Каталоги `.po`, у которых `.mo` нет или он старше (T-28).
+
+    `.mo` в git нет: в свежем worktree без них краснеют сотни эталонов. Правило «сначала собери
+    `.mo`» стояло в скилле и в каждом брифе и всё равно не срабатывало — теперь собирает гейт.
+    """
+    stale = []
+    for po in sorted(root.glob("locale/*/LC_MESSAGES/*.po")):
+        mo = po.with_suffix(".mo")
+        if not mo.is_file() or mo.stat().st_mtime < po.stat().st_mtime:
+            stale.append(po)
+    return stale
+
+
+def compile_catalogs(catalogs: list[pathlib.Path]) -> list[str]:
+    """Собрать `.mo` polib-ом (gettext локально нет); вернуть языки собранных каталогов."""
+    import polib
+
+    for po in catalogs:
+        polib.pofile(str(po)).save_as_mofile(str(po.with_suffix(".mo")))
+    return [po.parent.parent.name for po in catalogs]
+
+
 def _run(cmd: list[str]) -> bool:
     print("    $ " + " ".join(cmd), flush=True)
     return subprocess.run(cmd, cwd=ROOT).returncode == 0
@@ -553,6 +576,10 @@ def main() -> int:
             results.append((name, "–", "пропущен по --fast (не проверено)"))
             continue
         print(f"\n== {name}", flush=True)
+        if name == "pytest":
+            built = compile_catalogs(stale_catalogs())
+            if built:
+                print("  собраны .mo (не было или старше .po): " + ", ".join(built), flush=True)
         ok, why = runners[name]()
         results.append((name, "✓" if ok else "✗", why))
 

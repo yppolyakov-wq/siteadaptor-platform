@@ -5,7 +5,8 @@
 `playwright install`). Здесь это одно место: `Report`, `SIZES`/`LANGS`/`JS_MODES`, `launch`,
 `open_page`, `login`, `settle`, `overflow`, `shot`, `matrix`. Доступность (T-14.5) —
 `a11y_check` на каждой открытой странице: цели касания, фокус внутри `aria-hidden`, имена
-элементов управления, контраст текста; возврат фокуса после закрытия окна — `focus_returns`.
+элементов управления, контраст текста; возврат фокуса после закрытия окна — `focus_returns`;
+фокус не потерян после сохранения, отказа или подмены панели — `focus_kept` (звать после действия).
 
 Правило: **новые стенды — только через каркас; старые переносим при следующей правке**
 (замок — `apps/core/tests/test_standlib.py`, список `LEGACY_STANDS` можно только сокращать).
@@ -556,6 +557,29 @@ def focus_returns(page, opener_selector: str, close, *, opened=None, timeout: in
     return True
 
 
+def focus_kept(rep: Report, page, tag: str, *, timeout: int = 1000) -> bool:
+    """После действия (сохранение, отказ, подмена панели, перезагрузка) фокус не остался на
+    `body` (T-28). Звать ПОСЛЕ каждого такого действия стенда: «фокус ушёл на body» — восемь
+    находок ревью за стопки 14–16, правило в скилле было и не срабатывало. Фокус двигают и
+    браузер, и скрипт, поэтому ждём до `timeout`; в подписи — на чём он оказался."""
+    where = (
+        "(() => { const a = document.activeElement; if (!a || a === document.body || "
+        "a === document.documentElement) return ''; "
+        "return a.tagName.toLowerCase() + (a.id ? '#' + a.id : ''); })()"
+    )
+    waited, got = 0, page.evaluate(where)
+    while not got and waited < timeout:
+        page.wait_for_timeout(100)
+        waited += 100
+        got = page.evaluate(where)
+    return rep.check(
+        bool(got),
+        f"{tag}: фокус после действия — {got or 'на body (потерян)'}",
+        sigs="a11y-focus: фокус на body после действия",
+        code="a11y-focus",
+    )
+
+
 def a11y_check(
     rep: Report, page, tag: str, *, scope: str = "body", minimum: int = TARGET_MIN, contrast=True
 ) -> bool:
@@ -880,6 +904,22 @@ def _selftest_a11y(lock: Report, browser) -> None:
         page.context.close()
 
 
+def _selftest_focus(lock: Report, browser) -> None:
+    """`focus_kept`: фокус, поставленный скриптом с задержкой, — ✓; оставшийся на body — ✗."""
+    print("— доступность: фокус после действия")
+    late = "<script>setTimeout(() => document.getElementById('b').focus(), 250)</script>"
+    for script, want in ((late, True), ("", False)):
+        page = open_page(browser, 390, 844, url=_SELF_URL)
+        page.set_content(_HEAD + f'<body><button id="b">Speichern</button>{script}</body></html>')
+        probe = Report(quiet=True)
+        got = focus_kept(probe, page, "selftest", timeout=600)
+        lock.check(
+            got is want and (probe.codes == []) is want,
+            f"focus_kept: фокус {'на кнопке' if want else 'на body'} → {got} ({probe.codes})",
+        )
+        page.context.close()
+
+
 def selftest() -> None:
     """Каркас на заведомо хороших и сломанных страницах; сломанный каркас → ✗ и код 1."""
     lock = Report()
@@ -964,6 +1004,7 @@ def selftest() -> None:
             )
             page.context.close()
         _selftest_a11y(lock, browser)
+        _selftest_focus(lock, browser)
     lock.finish("standlib selftest")
 
 
