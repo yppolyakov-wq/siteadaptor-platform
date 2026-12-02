@@ -1354,8 +1354,9 @@ def _check(
         src = structure.get("src")
         if src is not None and src not in SOURCES:
             raise _error("keys")
-        # `lh` без `src` — пользовательская запись вида `BORN_KINDS` (M6g1 G1)
-        lh_ok = src in (None, "migrate") and isinstance(structure.get("lh"), str)
+        # `lh` без `src` — запись владельца или пометка рождённой вида `BORN_KINDS` (M6g1 G1,
+        # G12); у прочих видов — только при `src="migrate"` (G13)
+        lh_ok = _lh_allowed(r.kind, src, structure.get("lh"))
         if "lh" in structure and not lh_ok:
             raise _error("keys")
     tenant = tenant if tenant is not None else _tenant()
@@ -1673,8 +1674,9 @@ def write_system(r: Ref, structure, *, caller, src=None, base=None, lh=None) -> 
     `base` — отпечаток значения поля, по которому вызывающий строил кандидата: под
     блокировкой значение обязано быть тем же (иначе `DraftConflict` — пользователь успел
     сохранить свою копию). У `BASE_REQUIRED` он обязателен; без него (клон) запись не идёт
-    поверх «своей» копии. `lh` — только «наследует» переноса (`structure=None`,
-    `src="migrate"`): пометка рождённой страницы с `lh` её старых данных (M6g1 G3)."""
+    поверх «своей» копии. `lh` — только «наследует» переноса (`caller="migrate"`,
+    `structure=None`, без `src`) у вида `BORN_KINDS`: пометка рождённой страницы с `lh` её
+    старых данных `{"v": 1, "lh": …}` — та же форма, что запись владельца (M6g1 G3, G12, G13)."""
     from django.db import transaction
 
     if caller not in SYSTEM_CALLERS:
@@ -1684,7 +1686,13 @@ def write_system(r: Ref, structure, *, caller, src=None, base=None, lh=None) -> 
         raise _error("base")
     if src is not None and src not in SOURCES:
         raise _error("keys")
-    if lh is not None and (structure is not None or src != "migrate" or not isinstance(lh, str)):
+    if lh is not None and (
+        caller != "migrate"
+        or structure is not None
+        or src is not None
+        or r.kind not in BORN_KINDS
+        or not isinstance(lh, str)
+    ):
         raise _error("keys")
     if structure is None:
         value = {"v": VERSION, **({"src": src} if src else {})}
@@ -1841,15 +1849,22 @@ def _scrub(host: str, rows):
     return out
 
 
-def _markers(value: dict) -> dict:
+def _lh_allowed(kind: str, src, lh) -> bool:
+    """Правило маркера `lh` системной записи: строка при `src="migrate"`; без `src` — только у
+    `BORN_KINDS` (запись владельца G1, пометка рождённой G12; M6g1 G13)."""
+    if not isinstance(lh, str):
+        return False
+    return src == "migrate" or (src is None and kind in BORN_KINDS)
+
+
+def _markers(value: dict, kind: str) -> dict:
     """Маркеры `src`/`lh` копии в допустимой форме — правило системной записи (`_check`):
-    `src` из `SOURCES`, `lh` — строка и только при `src="migrate"` или без `src`
-    (пользовательская запись вида `BORN_KINDS`, M6g1 G1); иное снимается."""
+    `src` из `SOURCES`, `lh` — `_lh_allowed`; иное снимается."""
     src = value.get("src")
     if src is not None and (not isinstance(src, str) or src not in SOURCES):
         return {}
     out = {"src": src} if src is not None else {}
-    if src in (None, "migrate") and isinstance(value.get("lh"), str):
+    if _lh_allowed(kind, src, value.get("lh")):
         out["lh"] = value["lh"]
     return out
 
@@ -2033,7 +2048,7 @@ def _patch_locked(batch: list, transform, caller: str, *, deploy: bool, with_ref
             body["rows"] = _scrub(shared_host(config, r.kind), body.get("rows"))
             value = _check(
                 r,
-                materialize(r.kind, {**body, **_markers(old)}),
+                materialize(r.kind, {**body, **_markers(old, r.kind)}),
                 system=True,
                 strict=False,
                 tenant=locked,

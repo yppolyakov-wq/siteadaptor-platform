@@ -93,7 +93,8 @@ def render_check(tenant):
 
     M6g1 G6: у рождённой (`born=True`) HTML «до» без её старых блоков — сверяется только «после»:
     ответ 200 и блоки копии (`data-sf-section="<id>"`) на странице, иначе исключение (ядро —
-    `render_error`). Запись «после» — по отпечатку текущего значения поля (`base`)."""
+    `render_error`). Запись «после» — по отпечатку текущего значения поля (`base`). Страница
+    анониму не отдаётся (не опубликована, 404) — None: «не сверено», копия пишется (G11)."""
     from django.http import Http404
 
     from apps.core import page_axes_migration
@@ -126,12 +127,14 @@ def render_check(tenant):
             after = at(config, path)
             transaction.set_rollback(True)
         if born:
+            if after is None:
+                return None  # G11: страница снята с витрины — «не сверено», не сбой
             ids = [
                 x["id"]
                 for x in body.get("rows") or []
                 if isinstance(x, dict) and x.get("id") and x.get("enabled", True)
             ]
-            if after is None or any(f'data-sf-section="{bid}"' not in after for bid in ids):
+            if any(f'data-sf-section="{bid}"' not in after for bid in ids):
                 raise RuntimeError("born page: copy not rendered")
             return True
         if before is None and after is None:

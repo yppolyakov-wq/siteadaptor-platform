@@ -336,13 +336,19 @@ def _marked_lh(kind: str, config) -> set:
     """`lh` старых хостов, которые помеченные переносом объекты вида уже ПОКИНУЛИ (§8.1 №10,
     Р3-A8): слаг сменился — их прежний хост теперь читает новичок со старым слагом, и копировать
     ему эти данные нельзя. Объект, всё ещё сидящий на своих данных, хост не держит: тот же `lh`
-    у другого объекта — просто одинаковые данные (ревью №1). Только `CLAIM_KINDS`, один
-    запрос."""
+    у другого объекта — просто одинаковые данные (ревью №1). У `BORN_KINDS` хост держит и
+    запись с `lh` без `src` — владельца (G1) и пометка рождённой (G12): M6g1 G15. Только
+    `CLAIM_KINDS`, один запрос."""
+    from django.db.models import Q
+
     if kind not in CLAIM_KINDS:
         return set()
+    owners = Q(structure__src="migrate")
+    if kind in BORN_KINDS:
+        owners |= ~Q(structure__has_key="src")
     marked = (
         os_.model_of(kind)
-        ._base_manager.filter(structure__src="migrate", structure__has_key="lh")
+        ._base_manager.filter(owners, structure__has_key="lh")
         .exclude(structure__lh=EMPTY_LH)
         .exclude(os_.not_objects_q(kind))
     )
@@ -412,15 +418,17 @@ def _scan_hosts(raw: dict, norm: dict, report: Report) -> None:
 def _scan_text_hosts(raw: dict, kept: set, report: Report) -> None:
     """M6g1 G5: хосты своих страниц `seite:<slug>` — без страницы (`ghost`, md5 слага) и
     срезанные потолком нормализации (`overcap`, pk). Системные слаги — хосты типа, живые
-    (R11). `object_structure.is_structure_host` их не видит намеренно (его зовёт Студия)."""
-    from apps.core import content_pages
+    (R11); какие слаги системные — по модулям сайта (`text_system_slugs`, как `not_objects_q`:
+    «Versand» без заказов — обычная страница, G14). `object_structure.is_structure_host` их не
+    видит намеренно (его зовёт Студия)."""
     from apps.tenants import siteconfig
 
     prefix = os_.KINDS["text"].prefix
+    system = os_.text_system_slugs()
     slugs = {
         h[len(prefix) :]: h
         for h in (raw.get("page_blocks") or {})
-        if siteconfig.is_content_page_host(h) and h[len(prefix) :] not in content_pages.SYSTEM_PAGES
+        if siteconfig.is_content_page_host(h) and h[len(prefix) :] not in system
     }
     if not slugs:
         return
@@ -518,7 +526,9 @@ def _write_one(
     сверяются с `lh` кандидата: правка владельца между кандидатом и записью — `_Changed`, а не
     копия по старому значению (ревью №7). `base` — отпечаток поля, по которому строился
     кандидат (`{}`; у рождённой `{"v": 1}` — её, M6g1): иначе писатель откажет `DraftConflict`.
-    `born` — рождённая «наследует»: пометка с `lh` входом писателя по `base` (M6g1 G3; пачка
+    `born` — рождённая «наследует»: пометка `{"v": 1, "lh": …}` без `src` входом писателя по
+    `base` (M6g1 G3, G12: та же форма, что запись владельца — откат и `_born` её не берут, иначе
+    `--undo` вернул бы `{}` и витрина показала бы мёртвые блоки чужой/старой страницы; пачка
     `mark_inherit_batch` берёт только `{}`)."""
     from django.db import transaction
 
@@ -533,7 +543,7 @@ def _write_one(
         if legacy_hash(config, r, obj) != lh:
             raise _Changed
         if value is None and born:
-            os_.write_system(r, None, caller="migrate", src="migrate", base=base, lh=lh)
+            os_.write_system(r, None, caller="migrate", base=base, lh=lh)
             return True
         if value is None:
             return bool(os_.mark_inherit_batch(r.kind, [obj.pk], config_hash=lh))
