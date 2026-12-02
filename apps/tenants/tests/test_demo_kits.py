@@ -1674,6 +1674,17 @@ def _category_view(raw, category):
     return catalog_parts.category_parts(cfg, category, page)
 
 
+def _group_view(raw, key):
+    """Вид страницы группы акций `key`, как его видит витрина (`public_views` группы):
+    эффективная страница группы, конфиг её отрисовки и `promo_parts.group_parts`."""
+    from apps.core import detail_parts, object_structure
+    from apps.promotions import promo_parts
+
+    page = object_structure.page(raw, "promo_group", key)
+    cfg = siteconfig.normalize(detail_parts.page_config(raw, page))
+    return promo_parts.group_parts(cfg, key, page)
+
+
 def test_dl20_aktionsmarkt_group_pages_inherit_and_override():
     """DL-20: у страницы группы акций — общий дефолт «Prospekt» и группы со своим
     шаблоном поверх него (приоритет виден на витрине); у направления
@@ -1694,12 +1705,38 @@ def test_dl20_aktionsmarkt_group_pages_inherit_and_override():
     )
     assert "promo_group_style" not in cfg["site_defaults"]
     groups = cfg["promo_groups"]
-    assert groups["Räumung"]["style"] == "countdown"
-    assert groups["Anti-Food-Waste"]["style"] == "schaufenster"
+    # FB-33 M6b4.1 (осознанная переписка): свой шаблон группы — в её структуре (копия кита со
+    # строками шаблона); код `promo_groups[key].style` у страницы с `v` не читается (§8.1 №9) —
+    # кит его не оставляет. Группа с одним кодом без хоста («Wochenangebote») помечена
+    # «наследует», как её пометил бы перенос.
+    from apps.core import object_structure as os_
+    from apps.promotions.models import PromoGroupPage
+
+    pages = {p.key: p for p in PromoGroupPage.objects.all()}
+    for key in ("Räumung", "Anti-Food-Waste"):
+        assert os_.state_of(pages[key]) == os_.STATE_OWN, key
+        assert "style" not in groups[key], key
+    # вид шаблона кита реально лёг в строки структуры группы (витрина видит его без кода)
+    from apps.core import page_parts as pp
+    from apps.promotions import promo_parts
+
+    common = _group_view(cfg, "")
+    assert pp.legacy_code(promo_parts.PROMO_GROUP, common) == "prospekt"
+    raeumung = _group_view(cfg, "Räumung")
+    assert pp.legacy_code(promo_parts.PROMO_GROUP, raeumung) == "countdown"
+    assert raeumung.head == "countdown"
+    waste = _group_view(cfg, "Anti-Food-Waste")
+    assert pp.legacy_code(promo_parts.PROMO_GROUP, waste) == "schaufenster"
+    assert waste != common and raeumung != common and waste != raeumung
+    # «Wochenangebote»: помечена «наследует», вид «regale» снят ОСОЗНАННО (отложено, план
+    # §8.1 №9: кандидат группы без хоста не переносит код шаблона; витрина читала бы его
+    # только при PAGE_LEGACY_READ=1) — группа показывает общий вид «Prospekt».
+    assert os_.state_of(pages["Wochenangebote"]) == os_.STATE_INHERIT
+    assert "Wochenangebote" not in groups
+    assert _group_view(cfg, "Wochenangebote") == common
     # PT-8: вид типа задан целиком — карточка и раскладка, а не только шаблон
     assert groups["Räumung"]["card"] == "ring"
     assert groups["Anti-Food-Waste"]["layout"]["scroll"] is True
-    assert groups["Wochenangebote"] == "regale"  # только шаблон → прежняя строка
     assert groups["sys:mystery"]["card"] == "deal"  # встроенный тип — та же ось
     # прежние оси site_defaults не затёрты мерджем config_patch (один уровень вглубь)
     assert cfg["site_defaults"]["card_style"] == "regal"

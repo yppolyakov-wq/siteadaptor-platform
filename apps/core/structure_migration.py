@@ -128,7 +128,9 @@ def _fresh_config(tenant) -> dict:
 
 def _legacy_data(config, r: os_.Ref, obj) -> dict:
     """Старые данные страницы (сырой конфиг): `page_override`, строки и переводы старого
-    хоста, свой код шаблона, запись группы в `promo_groups`. Пустые части не входят."""
+    хоста, свой код шаблона (у группы — `promo_groups[key].style`, §8.1 №9). Вид типа в той же
+    записи (`card`, `layout`) — текущие данные (§4.2, §7.2a №1: их пишут экран типов и охват
+    «Den ganzen Typ»), в старые не входит (M6b4.1). Пустые части не входят."""
     cfg = config if isinstance(config, dict) else {}
     host = os_.legacy_host(r, obj)
     data: dict = {}
@@ -149,10 +151,11 @@ def _legacy_data(config, r: os_.Ref, obj) -> dict:
     if style:
         data["style"] = style
     if r.kind == "promo_group":
-        groups = cfg.get("promo_groups")
-        entry = groups.get(r.key) if isinstance(groups, dict) else None
-        if entry:
-            data["group"] = entry
+        from apps.promotions import promo_types
+
+        code = promo_types.settings_for(cfg.get("promo_groups"), r.key).get("style")
+        if code:
+            data["group_style"] = code
     return data
 
 
