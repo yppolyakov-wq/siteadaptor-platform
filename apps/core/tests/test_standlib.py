@@ -327,3 +327,30 @@ def test_a11y_check_fails_loudly_when_the_scope_is_missing(capsys):
     rep = sl.Report(quiet=True)
     assert sl.a11y_check(rep, NoScope(), "окно", scope="#gone") is False
     assert rep.ok == 0 and rep.codes == ["a11y"] and "#gone" in rep.fail[0]
+
+
+class _FocusPage:
+    """Заглушка: `evaluate` отдаёт очередное значение фокуса, `wait_for_timeout` считает ожидание."""
+
+    def __init__(self, answers):
+        self.answers, self.waited = list(answers), 0
+
+    def evaluate(self, _js):
+        return self.answers.pop(0) if len(self.answers) > 1 else self.answers[0]
+
+    def wait_for_timeout(self, ms):
+        self.waited += ms
+
+
+def test_focus_kept_waits_for_late_focus_and_fails_on_body(capsys):
+    """T-28: «фокус после действия ушёл на body» — восемь находок ревью стопок 14–16."""
+    sl = _mod()
+    rep = sl.Report()
+    late = _FocusPage(["", "", "button#save"])
+    assert sl.focus_kept(rep, late, "окно: Speichern") is True
+    assert late.waited == 200 and not rep.fail
+    lost = _FocusPage([""])
+    assert sl.focus_kept(rep, lost, "окно: отказ", timeout=300) is False
+    assert lost.waited == 300 and rep.codes == ["a11y-focus"]
+    assert "на body (потерян)" in capsys.readouterr().out
+    assert "focus_kept" in sl.__doc__
