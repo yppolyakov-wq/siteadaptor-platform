@@ -460,3 +460,41 @@ def test_m6d1_text_order_from_one_page_not_shared():
     shared = {"page_detail": dict(stale["page_detail"])}
     detail_parts.lift(shared, "textseite", [dict(r) for r in rows])
     assert "order" not in (shared.get("page_detail") or {})
+
+
+@pytest.mark.xfail(strict=True, reason="M6d1 R10: GET-гейт по `object_code`")
+def test_m6d1_get_gate_for_not_yet_editable_kinds(site, monkeypatch):
+    """R10: страница объекта вида из `NOT_YET_EDITABLE` (прежний путь черновика) раскрывает
+    имя объекта — GET экрана под правом просмотра вида, как у своей структуры: сотрудник с
+    `website.view`/`website.edit` без права списка Kombi — 403; владелец — 200."""
+    from types import SimpleNamespace
+
+    from apps.core.tests.test_fb33_m6c2_rights import _view
+
+    site.disabled_modules = []
+    site.save(update_fields=["disabled_modules"])
+    obj = make("combo")
+    code = os_.code_of(os_.ref("combo", obj), obj)
+    assert code.startswith("combo@combo:") and not aufbau_draft.is_own_code(code)
+    user = SimpleNamespace(is_authenticated=True)
+    rights(monkeypatch, WEBSITE)
+    assert _view(site, user, {"seite": code}) == 403
+    rights(monkeypatch, WEBSITE, *NEW["combo"][1:])
+    assert _view(site, user, {"seite": code}) == 200
+
+
+@pytest.mark.xfail(strict=True, reason="M6d1 R11: системная страница — не объект `text`")
+def test_m6d1_write_system_refuses_system_text_page(site, monkeypatch):
+    """R11: копия на страницу с системным слагом («Über uns», «Versand» при заказах) не
+    пишется ни системным входом (перенос, сидер, клон), ни пользовательским — `gone`."""
+    from apps.core.models import ContentPage
+    from apps.core.tests.test_fb33_m6a2_support import full_rights
+
+    page = legacy(ContentPage.objects.create(slug="ueber-uns", title="Über uns"))
+    r = os_.ref("text", page)
+    with pytest.raises(SchemaError, match="gone"):
+        os_.write_system(r, None, caller="seed", base=os_.fingerprint(stored(page)))
+    with pytest.raises(SchemaError, match="gone"):
+        os_.write(r, None, user=full_rights(monkeypatch), base=os_.fingerprint(stored(page)))
+    page.refresh_from_db()
+    assert stored(page) == {}
