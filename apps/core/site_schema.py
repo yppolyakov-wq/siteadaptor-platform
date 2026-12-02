@@ -1806,7 +1806,7 @@ def blocks_for(
     if form_of(host):
         _form_row(config, out, host)
     if _shared_rows_kind(host) and not own_rows:
-        out = _with_shared_rows(config, host, out, obj=found)
+        out = _with_shared_rows(config, host, out, obj=found, tenant=tenant)
     if catalog_page and not (_has_combos() if has_combos is None else has_combos):
         # «Sets & Menüs» — только если наборы есть (иначе строке нечего показывать)
         out = [b for b in out if b["key"] != siteconfig.CATALOG_SETS_KEY]
@@ -3768,13 +3768,16 @@ def _shared_rows_kind(host) -> str:
     return kind if kind in detail_parts.OBJECT_SHARED else ""
 
 
-def _with_shared_rows(config: dict, host: str, out: list[dict], obj=None) -> list[dict]:
+def _with_shared_rows(
+    config: dict, host: str, out: list[dict], obj=None, tenant=None
+) -> list[dict]:
     """R8 (решение владельца): в схеме одного объекта общие блоки страницы видны пунктиром
     на своих местах (у раздела — перед своими), правятся на общей схеме. `obj` — уже
     найденный объект (`detail_parts.MISSING`/None по умолчанию — найти). Вид и общий хост —
     `_shared_rows_kind` (и своя страница `seite:<slug>`); страница без разделов (учитель) — общие
-    строки до и после своих (M6g2)."""
-    from apps.core import aufbau_draft, detail_parts
+    строки до и после своих (M6g2). Своя страница, которая читает старый хост `seite:<slug>`
+    (`object_structure.reads_old_host`, как витрина), общих строк не получает (ревью M6g2 H1)."""
+    from apps.core import aufbau_draft, detail_parts, object_structure
     from apps.tenants import siteconfig
 
     kind = _shared_rows_kind(host)
@@ -3782,6 +3785,13 @@ def _with_shared_rows(config: dict, host: str, out: list[dict], obj=None) -> lis
         obj = aufbau_draft._host_object(kind, host) if kind else None
     if obj is None:
         return out
+    if kind == "text":
+        slug = host[len(object_structure.KINDS[kind].prefix) :]
+        own = object_structure.text_host(slug, tenant)
+        if object_structure.reads_old_host(
+            config, host, object_structure.state_of(obj) if own else None
+        ):
+            return out
     shared = detail_parts.OBJECT_SHARED[kind]
     rows = siteconfig.page_rows(config, shared)
     a = detail_parts.anchors(rows, shared, detail_parts.object_order(config, kind, obj))

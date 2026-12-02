@@ -874,6 +874,16 @@ def state_of(obj) -> str:
     return _state_value(value)
 
 
+def reads_old_host(config, host: str, state: str | None) -> bool:
+    """Своя страница рисует блоки старого хоста `seite:<slug>`: системный слаг (`state` None —
+    не объект своей структуры) или «не тронута» (`legacy`) со своими блоками там (перенос —
+    M6g1). Иначе — путь своей структуры (общий хост «Textseite» или копия). Одно правило для
+    витрины, вкладки «Blöcke» и экрана «Seitenaufbau» (ревью M6g2 H1)."""
+    if state is None:
+        return True
+    return state == STATE_LEGACY and bool(((config or {}).get("page_blocks") or {}).get(host))
+
+
 def states(kind: str, pks) -> dict:
     """То же пачкой: один запрос на вид, без выборки значения (D-10, Р3-D6). У группы акций
     `pks` — ключи; ключ без строки — `legacy`."""

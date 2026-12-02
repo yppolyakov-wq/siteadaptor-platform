@@ -1353,18 +1353,22 @@ function aufbauSay(text, delay) {
 
 /* FB-33 стопка 19 M6g2 (стенд, решение владельца): после «Speichern» (обычный POST с
    перезагрузкой) кнопки больше нет — фокус падал в body. Отправка помечает переход (запись на
-   30 с, стирается при чтении); новая страница ставит фокус на заголовок схемы, итог записи
-   («Gespeichert.», предупреждения, отказ) звучит в живой области — после фокуса, видимые
-   плашки теряют `role` (не второй текст). Без JS — как прежде. */
+   30 с, стирается при чтении; другая отправка её снимает — ревью H3); новая страница ставит
+   фокус по исходу (ревью H2): конфликт — на его текст (выход — форма «Trotzdem speichern»),
+   отказ записи (`role="alert"`) при целом черновике — на «Speichern», иначе — на заголовок
+   схемы. Итог записи («Gespeichert.», предупреждения, отказ) звучит в живой области — после
+   фокуса, видимые плашки теряют `role` (не второй текст). Без JS — как прежде. */
 (function () {
   "use strict";
   var KEY = "aufbauSaved";
   var seite = new URLSearchParams(location.search).get("seite") || "home";
   document.addEventListener("submit", function (e) {
     var b = e.submitter;
-    if (!b || b.name !== "op" || b.value !== "save") return;
-    try { sessionStorage.setItem(KEY, JSON.stringify({ seite: seite, ts: Date.now() })); }
-    catch (err) { if (window.console) console.debug("aufbau: Speichern", err); }
+    var saving = !!b && b.name === "op" && b.value === "save";
+    try {
+      if (saving) sessionStorage.setItem(KEY, JSON.stringify({ seite: seite, ts: Date.now() }));
+      else sessionStorage.removeItem(KEY);
+    } catch (err) { if (window.console) console.debug("aufbau: Speichern", err); }
   }, true);
   var rec = null;
   try {
@@ -1372,13 +1376,19 @@ function aufbauSay(text, delay) {
     sessionStorage.removeItem(KEY);
   } catch (err) { rec = null; }
   if (!rec || rec.seite !== seite || Date.now() - rec.ts > 30000 || aufbauWindowWanted()) return;
-  var title = document.getElementById("schema-title");
-  if (!title) return;
-  title.setAttribute("tabindex", "-1");
-  title.focus({ preventScroll: false });
+  // исход — до снятия `role` с плашек (ниже)
+  var refused = !!document.querySelector('[data-schema-messages] [role="alert"]');
+  var target = document.querySelector("[data-schema-conflict] #schema-conflict-text");
+  if (!target && refused) target = document.querySelector('[data-schema-draftbar] button[value="save"]');
+  if (!target) {
+    target = document.getElementById("schema-title");
+    if (target) target.setAttribute("tabindex", "-1");
+  }
+  if (!target) return;
+  target.focus({ preventScroll: false });
   window.addEventListener("load", function () {
     var at = document.activeElement;
-    if (!at || at === document.body) title.focus({ preventScroll: true });
+    if (!at || at === document.body) target.focus({ preventScroll: true });
   }, { once: true });
   var said = [];
   Array.prototype.forEach.call(document.querySelectorAll("[data-schema-messages] > [role]"), function (m) {

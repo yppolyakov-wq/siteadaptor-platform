@@ -102,8 +102,10 @@ def test_m6g2_seed_system_seite_host_kept(monkeypatch):
 
 @pytest.mark.parametrize("key", ["pranasy", "hotel"])
 def test_m6g2_real_kits_new_kinds_no_residue(key):
-    """Настоящие киты с Kombi и учителями (pranasy) и блогом (hotel): объекты новых видов
-    рождаются «наследует» или своими, остатка переноса нет."""
+    """Сторож, а не замок правки M6g2: настоящие киты с Kombi и учителями (pranasy) и блогом
+    (hotel) сеют объекты новых видов «наследует» или своими, остатка переноса нет. Своих
+    текстовых страниц со своей структурой киты не создают — пересев по `SEEDER_VERSION` 27
+    данных не меняет (ревью M6g2 H7)."""
     from apps.catalog.models import Combo
     from apps.events.models import BlogPost, Teacher
 
