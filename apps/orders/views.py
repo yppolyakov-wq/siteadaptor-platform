@@ -130,12 +130,31 @@ def deliveries(request):
 
 
 def _active_kitchen_orders():
-    """Заказы в работе для KDS: принятые/новые, старые сверху (FIFO кухни)."""
+    """Заказы в работе для KDS: принятые/новые, старые сверху (FIFO кухни).
+
+    FB-33 K (S13-§10.2-L6): новый онлайн-заказ, оплата которого не дошла (Stripe, не оплачен,
+    Checkout не завершён — нет `stripe_payment_intent`), идёт после остальных: кухне его не
+    готовить, пока гость не заплатил. Оплата «в пути» и принятый владельцем — на своём месте."""
+    from django.db.models import BooleanField, Case, Q, Value, When
+
+    unpaid_online = Q(
+        status=Order.STATUS_NEW,
+        payment_method=Order.METHOD_STRIPE,
+        payment_state=Order.PAYMENT_UNPAID,
+        stripe_payment_intent="",
+    )
     return (
         Order.objects.filter(status__in=(Order.STATUS_NEW, Order.STATUS_CONFIRMED))
         .select_related("customer")
         .prefetch_related("items")
-        .order_by("created_at")
+        .annotate(
+            kds_unpaid_online=Case(
+                When(unpaid_online, then=Value(True)),
+                default=Value(False),
+                output_field=BooleanField(),
+            )
+        )
+        .order_by("kds_unpaid_online", "created_at")
     )
 
 
