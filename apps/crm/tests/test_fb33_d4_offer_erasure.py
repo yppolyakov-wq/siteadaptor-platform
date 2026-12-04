@@ -27,6 +27,8 @@ pytestmark = pytest.mark.django_db
 #: (token, статус, даты, валюта) или ссылки (conversation, customer, order).
 PII_FIELDS = ("customer_name", "customer_email", "note")
 
+_RED = pytest.mark.xfail(strict=True, reason="FB-33 D4 блокер: ещё не сделано")
+
 
 @pytest.fixture(autouse=True)
 def _tenant_urlconf(settings):
@@ -196,14 +198,65 @@ def test_accepted_offer_and_its_order_are_both_cleared():
     assert offer.order_id == order.pk
 
 
-def test_open_email_only_offer_is_cleared_too():
-    """Блокер Art. 17 (3) b смотрит сделки по FK; предложение по адресу его не держит —
-    поведение блокера срез не меняет, адресат стирается как у копий по адресу."""
+def test_expired_open_email_only_offer_is_cleared():
+    """Открытое, но истёкшее предложение по адресу клиента не держит (как по FK) —
+    адресат стирается."""
     customer = _customer()
-    offer = _offer(status="open")
+    offer = _offer(status="open", valid_until=datetime.date(2020, 1, 1))
     dsgvo.erase_customer(customer)
     _assert_erased(offer)
     assert offer.status == "open"
+
+
+def _thread_linked_open_offer(customer):
+    offer = _anonymous_offer()
+    offer.conversation.customer = customer
+    offer.conversation.save(update_fields=["customer"])
+    return offer
+
+
+@_RED
+@pytest.mark.parametrize("link", ["email", "thread"])
+def test_open_unlinked_offer_blocks_erasure(link):
+    """Решение владельца «блокировать так же»: открытое предложение без FK, которое правило
+    `_unlinked_offers` относит к клиенту, держит стирание, как открытое предложение по FK
+    (Art. 17 (3) b). Ничего не стёрто."""
+    from apps.inbox.models import Conversation
+
+    customer = _customer()
+    offer = _offer(status="open") if link == "email" else _thread_linked_open_offer(customer)
+    note = offer.note
+    assert dsgvo.erasure_blockers(customer)
+    with pytest.raises(dsgvo.ErasureBlocked) as exc:
+        dsgvo.erase_customer(customer)
+    assert "offenes Angebot" in str(exc.value)
+    customer.refresh_from_db()
+    offer.refresh_from_db()
+    assert customer.name == "Erika Muster" and customer.email == "erika@example.com"
+    assert offer.note == note
+    if link == "thread":
+        assert Conversation.objects.filter(pk=offer.conversation_id).exists()
+
+
+@pytest.mark.parametrize("status", ["accepted", "declined", "cancelled"])
+def test_closed_unlinked_offer_does_not_block(status):
+    customer = _customer()
+    offer = _offer(status=status)
+    assert dsgvo.erasure_blockers(customer) == []
+    dsgvo.erase_customer(customer)
+    _assert_erased(offer)
+
+
+@_RED
+def test_cli_email_without_card_open_offer_blocks():
+    """CLI по адресу без карточки: открытое предложение по адресу — тот же блокер."""
+    from django.core.management.base import CommandError
+
+    offer = _offer(status="open")
+    with pytest.raises(CommandError, match="offenes Angebot"):
+        _cli("--email", "erika@example.com", "--delete")
+    offer.refresh_from_db()
+    assert offer.customer_name == "Erika Muster" and offer.note
 
 
 def test_public_offer_page_shows_no_personal_data_after_erasure():
@@ -444,28 +497,28 @@ def test_anonymous_offer_accepted_note_erased_via_order_customer():
     assert "Sonderanfertigung" in html and "Musterweg" not in html
 
 
-def test_anonymous_open_offer_erased_via_conversation_customer():
+def test_anonymous_declined_offer_erased_via_conversation_customer():
     """Тред анонимный при отправке, позже привязан к карточке: связь — через тред
-    (тред удаляется стиранием, связь читается ДО удаления)."""
-    offer = _anonymous_offer()
+    (тред удаляется стиранием, связь читается ДО удаления). Открытое такое предложение
+    стирание держит (`test_open_unlinked_offer_blocks_erasure`), отклонённое — стирается."""
     customer = _customer()
-    offer.conversation.customer = customer
-    offer.conversation.save(update_fields=["customer"])
+    offer = _thread_linked_open_offer(customer)
+    Offer.objects.filter(pk=offer.pk).update(status="declined")
     dsgvo.erase_customer(customer)
     offer.refresh_from_db()
-    assert offer.note == "" and offer.status == "open"
+    assert offer.note == "" and offer.status == "declined"
     html = _page(offer)
-    assert 'name="action" value="accept"' in html
+    assert "Sonderanfertigung" in html
     assert "Musterweg" not in html and "Erika" not in html
 
 
-def test_public_open_offer_form_shows_no_name_or_email_after_erasure():
+def test_public_expired_offer_shows_no_name_or_email_after_erasure():
+    """Открытое живое предложение стирание держит; истёкшее — стирается, страница без ПДн."""
     customer = _customer()
-    offer = _offer(status="open")
-    assert 'value="erika@example.com"' in _page(offer)
+    offer = _offer(status="open", valid_until=datetime.date(2020, 1, 1))
     dsgvo.erase_customer(customer)
     html = _page(offer)
-    assert 'name="action" value="accept"' in html
+    assert "Sonderanfertigung" in html
     for leaked in ("Erika", "erika@example.com", "Musterweg"):
         assert leaked not in html
 
