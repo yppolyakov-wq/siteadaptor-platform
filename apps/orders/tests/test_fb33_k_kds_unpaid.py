@@ -105,7 +105,8 @@ def test_unpaid_online_beyond_limit_still_counted(monkeypatch):
     _online_unpaid(a)
     ctx = views._kitchen_context(_req())
     assert [o.pk for o in ctx["orders"]] == [b, c]
-    assert ctx["kds_more"] == 1 and ctx["kds_more_new"] == 1
+    # решение владельца (стопка 20, K-6): брошенный Checkout за потолком в «davon N neu» не идёт
+    assert ctx["kds_more"] == 1 and ctx["kds_more_new"] == 0
 
 
 def test_answers_decoded_only_for_shown(monkeypatch):
@@ -133,3 +134,28 @@ def test_equal_created_at_ordered_by_pk():
         Order.objects.filter(pk=pk).update(created_at=same)
     assert list(views._active_kitchen_orders().query.order_by)[-1] == "pk"
     assert _shown() == sorted(pks)
+
+
+def test_kds_more_new_excludes_unpaid_online():
+    """K-6 (решение владельца): «davon N neu» за потолком не считает брошенные Checkout —
+    то же условие, что уводит заказ в хвост; `kds_more` их по-прежнему считает."""
+    pks = _orders(views.KDS_MAX_ORDERS + 3)
+    paid, abandoned = pks[: views.KDS_MAX_ORDERS], pks[views.KDS_MAX_ORDERS :]
+    Order.objects.filter(pk__in=paid).update(
+        payment_method=Order.METHOD_STRIPE, payment_state=Order.PAYMENT_PAID
+    )
+    for pk in abandoned:
+        _online_unpaid(pk)
+    ctx = views._kitchen_context(_req())
+    assert [o.pk for o in ctx["orders"]] == paid
+    assert ctx["kds_more"] == 3
+    assert ctx["kds_more_new"] == 0, "брошенный Checkout посчитан в «davon N neu»"
+
+
+def test_kds_more_new_counts_payment_in_transit(monkeypatch):
+    """Оплата «в пути» (SEPA/Klarna) — обычный новый заказ: и на месте, и в счётчике."""
+    monkeypatch.setattr(views, "KDS_MAX_ORDERS", 2)
+    pks = _orders(3)
+    _online_unpaid(pks[-1], intent="pi_k_transit")
+    ctx = views._kitchen_context(_req())
+    assert ctx["kds_more"] == 1 and ctx["kds_more_new"] == 1
