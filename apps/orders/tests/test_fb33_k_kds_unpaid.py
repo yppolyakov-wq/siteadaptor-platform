@@ -122,3 +122,14 @@ def test_answers_decoded_only_for_shown(monkeypatch):
     monkeypatch.setattr(form_answers, "rows", counting)
     views._kitchen_context(_req())
     assert len(calls) == 2
+
+
+def test_equal_created_at_ordered_by_pk():
+    """Равное `created_at` — порядок стабилен: последний ключ сортировки `pk`."""
+    pks = _orders(4)
+    same = timezone.now() - timezone.timedelta(hours=1)
+    # обновляем в обратном порядке — физический порядок строк расходится с pk
+    for pk in reversed(pks):
+        Order.objects.filter(pk=pk).update(created_at=same)
+    assert list(views._active_kitchen_orders().query.order_by)[-1] == "pk"
+    assert _shown() == sorted(pks)
