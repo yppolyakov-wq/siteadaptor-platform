@@ -306,10 +306,18 @@ def is_extra_payment(kind: str, obj, intent: str, *, newly_paid: bool) -> bool:
     )
 
 
-def record_extra_payment(kind: str, obj, *, intent: str, amount_cents: int | None = None):
+def record_extra_payment(
+    kind: str,
+    obj,
+    *,
+    intent: str,
+    amount_cents: int | None = None,
+    default_cents: int | None = None,
+):
     """FB-33 D4b: строка книги второго платежа — на сумму, которую списал Stripe
-    (`amount_total`); без неё — как онлайн-платёж сделки. Пишется и у возвращённой сделки
-    (иначе деньги выпали бы из книги). Звать под блокировкой сделки."""
+    (`amount_total`); без неё — `default_cents` вида (заказ — его итог, FB-33 D3), иначе
+    как онлайн-платёж сделки. Пишется и у возвращённой сделки (иначе деньги выпали бы из
+    книги). Звать под блокировкой сделки."""
     from apps.core import folio, money_contract
 
     if not amount_cents:
@@ -318,9 +326,12 @@ def record_extra_payment(kind: str, obj, *, intent: str, amount_cents: int | Non
             kind,
             obj.pk,
         )
-        total = money_contract._total(kind, obj)
-        online = min(money_contract._online_paid(kind, obj, total), total)
-        amount_cents = int((online * 100).to_integral_value())
+        if default_cents is not None:
+            amount_cents = default_cents
+        else:
+            total = money_contract._total(kind, obj)
+            online = min(money_contract._online_paid(kind, obj, total), total)
+            amount_cents = int((online * 100).to_integral_value())
     # ревью (§10.7): строка нового пути — `EXTRA_SOURCE`, её одну трогает автоповтор
     return folio.record(
         kind,
@@ -387,6 +398,97 @@ def locked_deal(model, pk):
         return model.objects.select_for_update(of=("self",)).filter(pk=pk).first()
     except (ValidationError, ValueError):
         return None
+
+
+def deposit_target(obj) -> str:
+    """KA-H6: Anzahlung меньше итога → «deposit» (остаток открыт), иначе «paid»
+    (запись и номер; у билета — свой признак депозита)."""
+    model = type(obj)
+    if 0 < obj.deposit_cents < obj.total_cents:
+        return model.PAYMENT_DEPOSIT
+    return model.PAYMENT_PAID
+
+
+def mark_deal_paid(
+    kind: str,
+    *,
+    tenant_schema: str,
+    deal_id: str,
+    payment_intent: str = "",
+    amount_cents: int | None = None,
+    target,
+    manual_confirm,
+    after_paid=None,
+) -> bool:
+    """FB-33 D3 (S13-mark-paid): одно тело вебхука «оплачено» записи, номера, билета.
+    Кросс-схемно, идемпотентно. Различия вида — параметрами: `target(obj)` — состояние
+    оплаты после платежа; `manual_confirm(obj)` — подтверждает только владелец (иначе
+    pending → confirmed); `after_paid(obj)` — шаг после оплаты (синк предоплаты).
+
+    FB-33 D4b: строка — под блокировкой (`locked_deal`, как у заказа), вызовы Stripe —
+    после неё. Второй платёж Stripe к сделке с уже записанным главным (решение владельца
+    2026-11-24: и у неотменённой) — строкой книги на `amount_cents` и назад только он
+    (`settle_extra_payment`); главный intent не перезаписывается, у номера с «nicht
+    erstatten» главный остаётся у бизнеса."""
+    from django_tenants.utils import schema_context
+
+    from apps.core import folio
+    from apps.core.fsm import IllegalTransition
+
+    if not tenant_schema or not deal_id:
+        return False
+    model = transactions.model_for(kind)
+    with schema_context(tenant_schema):
+        with transaction.atomic():
+            obj = locked_deal(model, deal_id)
+            if obj is None:
+                return False
+            fields = []
+            state = target(obj)
+            # refunded не воскрешаем повтором вебхука (иначе возврат стал бы возможен снова).
+            # Уже полностью оплаченную (стойка) сделку вебхук не понижает.
+            newly = obj.payment_state not in (state, model.PAYMENT_PAID, model.PAYMENT_REFUNDED)
+            extra = is_extra_payment(kind, obj, payment_intent, newly_paid=newly)
+            if newly:
+                obj.payment_state = state
+                fields.append("payment_state")
+            # Главный платёж вторым не перезаписываем; главного нет (касса, потом онлайн) —
+            # этот становится главным, как раньше.
+            if (
+                payment_intent
+                and obj.stripe_payment_intent != payment_intent
+                and (newly or not obj.stripe_payment_intent)
+            ):
+                obj.stripe_payment_intent = payment_intent
+                fields.append("stripe_payment_intent")
+            if obj.payment_due_at is not None:  # KA-P6: оплачено — удержание снято
+                obj.payment_due_at = None
+                fields.append("payment_due_at")
+            if extra:
+                record_extra_payment(kind, obj, intent=payment_intent, amount_cents=amount_cents)
+            elif (
+                "payment_state" in fields or "stripe_payment_intent" in fields
+            ) and obj.payment_state != "refunded":
+                # KA-12 B2-3: платёж в фолио ДО записи состояния (opening легаси);
+                # новый intent пишется и у уже «оплаченной» сделки (поздний вебхук
+                # после кассы) — иначе онлайн-деньги выпали бы из книги.
+                folio.record_online(kind, obj, intent=payment_intent)
+            if fields:
+                fields.append("updated_at")
+                obj.save(update_fields=fields)
+        # ревью H3: возвраты, FSM и синк предоплаты — после блокировки строки
+        settle_late_safely(kind, obj, newly_paid="payment_state" in fields)
+        if extra:
+            settle_extra_safely(kind, obj, intent=payment_intent)
+        # Авто-подтверждение, если вид не требует ручной проверки (анти-фрод).
+        if not manual_confirm(obj) and obj.status == model.STATUS_PENDING:
+            try:
+                transactions.sm_for(kind).apply(obj, model.STATUS_CONFIRMED)
+            except IllegalTransition:
+                pass
+        if after_paid is not None:
+            after_paid(obj)
+    return True
 
 
 #: Виды, чей второй платёж повторяет beat (`retry_extra_refunds` из

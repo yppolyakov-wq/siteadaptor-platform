@@ -23,10 +23,7 @@ from apps.core.tests.test_fb33_d3_mark_paid_characterization import (  # noqa: F
     fake_stripe,
 )
 
-pytestmark = [
-    pytest.mark.django_db,
-    pytest.mark.xfail(strict=True, reason="FB-33 D3: тело ещё не сведено"),
-]
+pytestmark = pytest.mark.django_db
 
 
 @pytest.mark.parametrize("kind", ("booking", "stay", "ticket"))

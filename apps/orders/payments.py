@@ -645,13 +645,10 @@ def mark_order_paid(
             # FB-33 D4a: второй платёж Stripe к неотменённому заказу — решение по свежей
             # строке под блокировкой (повтор того же intent находит свою строку; легаси —
             # повтор главного intent не дубль, ревью H1).
-            extra = (
-                not newly_paid
-                and not cancelled
-                and bool(order.stripe_payment_intent)
-                and payment_intent != order.stripe_payment_intent
-                and order.payment_state in (Order.PAYMENT_PAID, Order.PAYMENT_REFUNDED)
-                and payment_holds.is_new_payment("order", order, payment_intent)
+            # FB-33 D3: решение и строка — общими `is_extra_payment`/`record_extra_payment`
+            # (как у записи, номера, билета); у заказа — только неотменённый.
+            extra = not cancelled and payment_holds.is_extra_payment(
+                "order", order, payment_intent, newly_paid=newly_paid
             )
             main_before = order.stripe_payment_intent
             fields = []
@@ -670,19 +667,13 @@ def mark_order_paid(
             from apps.core import folio
 
             if extra:
-                if not amount_cents:
-                    logger.warning(
-                        "order %s: second payment without amount_total — booked at order total",
-                        order.pk,
-                    )
-                folio.record(
+                # без `amount_total` — на итог заказа (как раньше)
+                payment_holds.record_extra_payment(
                     "order",
                     order,
-                    amount_cents=int(amount_cents or 0) or int(round(order.total * 100)),
-                    purpose="full",
-                    method="stripe",
-                    source=payment_holds.EXTRA_SOURCE,
                     intent=payment_intent,
+                    amount_cents=amount_cents,
+                    default_cents=int(round(order.total * 100)),
                 )
             elif (newly_paid or new_intent) and order.payment_state != Order.PAYMENT_REFUNDED:
                 # KA-12 B2-3: платёж в фолио ДО записи состояния (opening легаси);
