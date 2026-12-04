@@ -27,6 +27,8 @@ pytestmark = pytest.mark.django_db
 #: (token, статус, даты, валюта) или ссылки (conversation, customer, order).
 PII_FIELDS = ("customer_name", "customer_email", "note")
 
+_RED = pytest.mark.xfail(strict=True, reason="FB-33 D4 ревью 2: ещё не сделано")
+
 
 @pytest.fixture(autouse=True)
 def _tenant_urlconf(settings):
@@ -242,6 +244,7 @@ def test_cli_email_without_customer_card_clears_offers():
 
     TenantFactory(schema_name="public")  # тестовые настройки держат данные в public
     offer = _offer()
+    _mail(f"offer:{offer.pk}:accepted:owner")
     out = StringIO()
     call_command(
         "dsgvo_customer",
@@ -254,6 +257,103 @@ def test_cli_email_without_customer_card_clears_offers():
     )
     _assert_erased(offer)
     assert dsgvo.OFFER_BY_EMAIL_STAT in out.getvalue()
+    assert _mail_wiped(f"offer:{offer.pk}:accepted:owner")
+
+
+def _cli(*extra) -> str:
+    from io import StringIO
+
+    from django.core.management import call_command
+
+    TenantFactory(schema_name="public")  # тестовые настройки держат данные в public
+    out = StringIO()
+    call_command("dsgvo_customer", "--schema", "public", *extra, stdout=out)
+    return out.getvalue()
+
+
+@_RED
+def test_cli_export_email_without_customer_card_includes_offer():
+    """Art. 15 через CLI по адресу без карточки: в выгрузке те же предложения, что стирает
+    `--delete` (`_unlinked_offers`), с позициями."""
+    import json
+
+    offer = _offer()
+    payload = json.loads(_cli("--email", "erika@example.com"))
+    ids = [pk for pks in dsgvo._unlinked_offers("erika@example.com").values() for pk in pks]
+    rows = payload["offers"]
+    assert [row["id"] for row in rows] == [str(pk) for pk in ids] == [str(offer.pk)]
+    assert rows[0]["lines"][0]["title"] == "Sonderanfertigung"
+
+
+@_RED
+def test_cli_export_twins_offer_once():
+    """Две карточки с одним адресом: предложение по адресу — в выгрузке один раз."""
+    import json
+
+    _customer()
+    _customer(name="Erika M.")
+    offer = _offer()
+    payload = json.loads(_cli("--email", "erika@example.com"))
+    seen = [row["id"] for row in payload["offers"]]
+    for full in payload["full"]:
+        seen += [row["id"] for row in full["data"].get("orders.Offer", [])]
+    assert seen.count(str(offer.pk)) == 1
+
+
+@_RED
+def test_cli_email_only_review_is_found():
+    """За адресом только отзыв (копия по адресу) — CLI находит и стирает его."""
+    from apps.reviews.models import Review
+
+    review = Review.objects.create(
+        entity_kind="product",
+        entity_id=uuid.uuid4(),
+        author_name="Erika",
+        email="erika@example.com",
+        rating=5,
+    )
+    out = _cli("--email", "erika@example.com", "--delete")
+    assert "reviews.Review" in out
+    review.refresh_from_db()
+    assert review.email == ""
+
+
+@_RED
+def test_spaced_card_email_still_erases_copies_written_with_same_spaces():
+    """Адрес карточки с пробелами: копии, записанные тем же адресом, по-прежнему стираются."""
+    from apps.notifications.models import Notification
+
+    spaced = " Erika@Example.COM "
+    customer = _customer(email=spaced)
+    n = Notification.objects.create(
+        dedupe_key="resv:x:confirmed:customer",
+        type="reservation",
+        recipient=spaced,
+        subject="Ihre Reservierung, Erika Muster",
+        status="sent",
+    )
+    dsgvo.erase_customer(customer)
+    n.refresh_from_db()
+    assert n.subject == "" and n.recipient == ""
+
+
+@_RED
+def test_linked_offer_customer_mail_to_snapshot_address_wiped():
+    """Предложение найдено по связи, а снимок адреса — старый: письмо клиенту о нём (на
+    старый адрес) тоже стирается."""
+    customer = _customer()
+    order = Order.objects.create(
+        customer=customer,
+        reference_code=f"O-{uuid.uuid4().hex[:6]}",
+        status="picked_up",
+        payment_state="paid",
+        total=Decimal("45.00"),
+    )
+    offer = _offer(email="old@example.com", status="accepted", order=order)
+    _mail(f"offer:{offer.pk}:sent:customer", recipient="old@example.com")
+    dsgvo.erase_customer(customer)
+    _assert_erased(offer)
+    assert _mail_wiped(f"offer:{offer.pk}:sent:customer")
 
 
 def test_offer_fields_with_personal_data_are_all_in_policy():
@@ -345,8 +445,7 @@ def test_owner_mail_and_offer_by_email_use_same_match():
     for offer in rows:
         _mail(f"offer:{offer.pk}:accepted:owner")
     dsgvo.erase_customer(customer)
-    if linked_customer.pk != customer.pk:
-        dsgvo.erase_customer(linked_customer)
+    assert linked_customer.pk == customer.pk  # заказ нашёл карточку по адресу
     for offer in rows:
         offer.refresh_from_db()
         erased = offer.note == ""
