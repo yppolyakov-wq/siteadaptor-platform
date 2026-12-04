@@ -169,3 +169,47 @@ def test_brief_points_to_sections_of_own_maps_and_to_the_new_mechanisms():
     assert "«За минуту»" in text and "«Ловушки»" in text and "целиком не читать" in text
     assert "docs/reading-map.md" in text and "agent_reads.py" in text
     assert "focus_kept" in text and "собирает сам `preflight`" in text
+
+
+# --- T-35 (2026-12-04): модель по виду среза, карта — справка (замеры ab-skills-models) -----------
+
+PLAN_MODEL = (
+    "## 11. Срезы\n\n| Срез | Зависит от | Свои файлы | Общие файлы | Эталоны | Ветка | Модель |\n"
+    "|---|---|---|---|---|---|---|\n"
+    "| C1 | — | `apps/core/list_blocks.py` | — | 0 | | sonnet |\n"
+    "| C2 | — | `apps/core/management/commands/move_x.py` | — | 0 | | sonnet |\n"
+    "| C3 | — | `apps/core/refunds.py` | — | 0 | | |\n"
+)
+
+
+def test_heavy_recognises_data_money_and_rights():
+    sb = _mod()
+    assert sb.heavy(["apps/core/list_blocks.py", "templates/tenant/x.html"]) == []
+    assert sb.heavy(["apps/core/structure_migration.py"]) == ["перенос данных"]
+    assert sb.heavy(["apps/catalog/migrations/0047_x.py", "apps/core/fsm.py"]) == [
+        "перенос данных",
+        "деньги",
+    ]
+    assert sb.heavy(["apps/core/view_perms.py"]) == ["права"]
+
+
+def test_heavy_slice_is_not_given_to_junior_model():
+    sb = _mod()
+    kw = {"stack": "20", "plan_path": "docs/x.md", "stack_branch": "claude/s20"}
+    light = sb.brief(PLAN_MODEL, "C1", **kw)
+    assert 'model: "sonnet"' in light and "по образцу" in light
+    heavy = sb.brief(PLAN_MODEL, "C2", **kw)
+    assert 'model: "sonnet"' not in heavy
+    assert "перенос данных" in heavy and "младшей модели не отдавать" in heavy
+    money = sb.brief(PLAN_MODEL, "C3", **kw)
+    assert "деньги" in money and "младшей модели не отдавать" in money
+
+
+def test_map_is_reference_after_impact_not_required_reading():
+    text = _brief("M6b")
+    assert "карта — справка" in text and "сначала `impact.py`" in text
+
+
+def test_skill_names_the_model_rule():
+    text = (ROOT / ".claude/skills/sa-increment/SKILL.md").read_text(encoding="utf-8")
+    assert "T-35" in text and "младшей модели не отдавать" in text
