@@ -1,4 +1,4 @@
-"""FB-33 D2 (S13-§9.5): отмена заказа владельцем или клиентом закрывает его открытые сессии
+"""FB-33 D2 (S13-§9.5): отмена заказа владельцем (кабинет, карточка сделки) закрывает его открытые сессии
 Stripe Checkout, как автоотмена (D4a) — иначе клиент оплачивает уже отменённый заказ.
 
 Л2 плана: закрытие сессии — внешний вызов, не в транзакции перехода. Эффект перехода
@@ -188,8 +188,6 @@ def test_task_skips_order_not_cancelled(biz, fake, queued):
 
 # --- FB-33 D2, ревью круг 1 -------------------------------------------------------
 
-_REVIEW = pytest.mark.xfail(strict=True, reason="FB-33 D2: правки ревью круга 1")
-
 
 @pytest.fixture
 def custom_cancel(biz, monkeypatch):
@@ -205,7 +203,6 @@ def custom_cancel(biz, monkeypatch):
     return "storno_kunde"
 
 
-@_REVIEW
 def test_custom_cancel_role_queues_expiry(
     biz, fake, queued, custom_cancel, django_capture_on_commit_callbacks
 ):
@@ -220,7 +217,6 @@ def test_custom_cancel_role_queues_expiry(
     assert fake.expired == [("cs_1", ACCOUNT)]
 
 
-@_REVIEW
 def test_retries_exhausted_logs_error(
     biz, fake, queued, caplog, django_capture_on_commit_callbacks
 ):
@@ -240,7 +236,6 @@ def test_retries_exhausted_logs_error(
     assert gave_up and connection.schema_name in gave_up[0].getMessage()
 
 
-@_REVIEW
 def test_broker_down_logs_and_cancel_stays(
     biz, fake, monkeypatch, caplog, django_capture_on_commit_callbacks
 ):
@@ -260,7 +255,6 @@ def test_broker_down_logs_and_cancel_stays(
     assert order.status == Order.STATUS_CANCELLED
 
 
-@_REVIEW
 def test_no_account_with_sessions_warns(
     biz, fake, queued, caplog, django_capture_on_commit_callbacks
 ):
@@ -271,11 +265,10 @@ def test_no_account_with_sessions_warns(
     type(biz).objects.filter(pk=biz.pk).update(stripe_connect_id="")
     with caplog.at_level(logging.WARNING):
         assert _run(queued[0]) == {"skipped": True}
-    warned = [r for r in caplog.records if r.levelno == logging.WARNING]
-    assert warned and connection.schema_name in warned[0].getMessage()
+    warned = [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING]
+    assert any("no Stripe account" in m and connection.schema_name in m for m in warned), warned
 
 
-@_REVIEW
 def test_session_remembered_after_cancel_is_closed(
     biz, fake, queued, django_capture_on_commit_callbacks
 ):

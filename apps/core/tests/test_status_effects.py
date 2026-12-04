@@ -644,7 +644,6 @@ def test_job_custom_status_reachable_via_apply(monkeypatch):
     assert job.status == "done"
 
 
-@pytest.mark.xfail(strict=True, reason="FB-33 D2: правки ревью круга 1")
 def test_custom_cancel_order_expires_checkout_sessions(monkeypatch):
     """FB-33 D2: зеркало встроенной отмены заказа — свой статус роли cancelled закрывает
     открытые сессии Stripe Checkout (`payments.expire_sessions_after_cancel`); другие виды

@@ -378,18 +378,27 @@ def expire_sessions_after_cancel(order) -> None:
     после коммита поставить задачу `tasks.expire_cancelled_order_sessions` (закрытие тем же
     `expire_open_sessions`, что у автоотмены). Внешний вызов — не в транзакции перехода (Л2);
     откат перехода — задачи нет. Оплачен (возврат — свой путь) или сессий нет — ничего.
-    Брокер недоступен — в лог: отмена в силе, сессия закроется сроком, поздняя оплата
-    вернётся прежним путём."""
+
+    Сессии читаются ПОСЛЕ коммита: сессия, запомненная чекаутом в момент отмены, либо уже
+    видна здесь, либо её чекаут увидит отмену (`order_checkout_url`); оба поставят задачу —
+    второй съест `dedupe_key`. Брокер недоступен — ERROR со схемой: отмена в силе, сессия
+    закроется сроком, поздняя оплата вернётся прежним путём."""
     from django.db import connection, transaction
 
-    if order.payment_state != order.PAYMENT_UNPAID or not remembered_sessions(order.pk):
+    from .models import Order
+
+    if getattr(order, "payment_state", None) != Order.PAYMENT_UNPAID:
         return
     schema = connection.schema_name
     order_id = str(order.pk)
 
     def _enqueue():
+        from apps.core import tenant_iter
+
         from .tasks import expire_cancelled_order_sessions
 
+        if not remembered_sessions(order_id, schema=schema):
+            return
         try:
             expire_cancelled_order_sessions.delay(
                 dedupe_key=f"order-expire:{schema}:{order_id}",
@@ -397,9 +406,22 @@ def expire_sessions_after_cancel(order) -> None:
                 order_id=order_id,
             )
         except Exception:  # noqa: BLE001 — отмена уже записана
-            logger.exception("order %s: checkout sessions expiry not queued", order_id)
+            tenant_iter._tag_sentry(schema, "expire_cancelled_order_sessions")
+            logger.exception("order %s (%s): checkout sessions expiry not queued", order_id, schema)
 
     transaction.on_commit(_enqueue)
+
+
+def _expire_if_cancelled(order, tenant) -> None:
+    """FB-33 D2 (ревью): сессия запомнена, а заказ уже отменён (отмена прошла между открытием
+    чекаута и запоминанием) — перечитать статус из БД и закрыть её той же задачей."""
+    from apps.core import status_registry
+
+    fresh = type(order).objects.filter(pk=order.pk).first()
+    if fresh is not None and fresh.status in status_registry.cancelled_statuses_for(
+        "order", tenant
+    ):
+        expire_sessions_after_cancel(fresh)
 
 
 def order_checkout_url(order, tenant, *, success_url: str, cancel_url: str) -> str:
@@ -422,6 +444,7 @@ def order_checkout_url(order, tenant, *, success_url: str, cancel_url: str) -> s
         expires_at=_session_expires_at(order),
     )
     _remember_session(order, session_id, tenant.stripe_connect_id)
+    _expire_if_cancelled(order, tenant)
     return url
 
 

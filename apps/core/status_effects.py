@@ -281,6 +281,12 @@ def apply_custom_effects(kind: str, instance, src_desc, dst_desc) -> None:
         from apps.finance.advance import cancel_unpaid_for_deal
 
         cancel_unpaid_for_deal(kind, instance)
+        if kind == "order":
+            # FB-33 D2 (зеркало встроенной отмены заказа): закрыть открытые сессии Stripe
+            # Checkout — после коммита, задачей (встроенный `cancelled` сюда не заходит).
+            from apps.orders.payments import expire_sessions_after_cancel
+
+            expire_sessions_after_cancel(instance)
         # KA-12 E1.12 (ревью): «ohne Erstattung» — деньги остаются у бизнеса,
         # значит и выручка остаётся (сторно без возврата обнулило бы журнал).
         if src_desc is not None and src_desc.revenue_recognized and not dst_desc.no_refund:
