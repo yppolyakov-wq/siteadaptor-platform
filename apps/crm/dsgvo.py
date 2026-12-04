@@ -100,6 +100,11 @@ OWNER_MAIL_EXEMPT = {
 OWNER_MAIL_SUFFIXES = (":owner", ":owner:tg")
 #: Сделки без FK на клиента — по адресу (как `_email_linked`): метка → (поле адреса, префикс).
 OWNER_MAIL_BY_EMAIL = {"orders.Offer": ("customer_email", "offer")}
+#: FB-33 D4 (S13-D5-offer): предложение без FK на клиента (анонимный тред) хранит адресата
+#: только снимком — стираем его по адресу теми же полями, что правило `clear` по FK
+#: (`ERASURE_POLICY`); суммы, позиции, статус и сроки остаются. Предложение с FK на ДРУГУЮ
+#: карточку с тем же адресом — её данные: их стирает запрос по ней.
+OFFER_BY_EMAIL_STAT = "orders.Offer.by_email"
 #: Префиксов в одном OR — пачка; клиент с сотнями сделок даёт несколько UPDATE в той же atomic.
 OWNER_MAIL_BATCH = 200
 
@@ -452,6 +457,20 @@ def _purge_documents(document_services, documents):
             logging.getLogger(__name__).exception("dsgvo: purge failed for %s", document.pk)
 
 
+def _erase_offers_by_email(email) -> dict:
+    """Предложения без FK с адресом клиента: затереть поля правила `clear` предложения.
+    Пустой адрес не совпадает ни с чем (иначе стёрлись бы все предложения без адреса)."""
+    email = (email or "").strip()
+    if not email:
+        return {}
+    from apps.orders.models import Offer
+
+    _action, names = ERASURE_POLICY["orders.Offer"]
+    fields = {name: _clear_value(Offer._meta.get_field(name)) for name in names}
+    qs = Offer.objects.filter(customer__isnull=True, customer_email__iexact=email)
+    return {OFFER_BY_EMAIL_STAT: qs.update(**fields)}
+
+
 def _erase_email_linked(email, chats) -> dict:
     stats = {}
     linked = _email_linked(email)
@@ -465,6 +484,7 @@ def _erase_email_linked(email, chats) -> dict:
             stats[label] = qs.update(recipient="", subject="", payload={}, last_error="")
         else:
             stats[label], _detail = qs.delete()
+    stats.update(_erase_offers_by_email(email))
     if chats:
         from apps.notifications.models import Notification
 

@@ -27,8 +27,6 @@ pytestmark = pytest.mark.django_db
 #: (token, статус, даты, валюта) или ссылки (conversation, customer, order).
 PII_FIELDS = ("customer_name", "customer_email", "note")
 
-_RED = pytest.mark.xfail(strict=True, reason="FB-33 D4: Offer по адресу ещё не стирается")
-
 
 @pytest.fixture(autouse=True)
 def _tenant_urlconf(settings):
@@ -66,7 +64,6 @@ def _assert_intact(offer):
     assert offer.customer_name and offer.customer_email and offer.note
 
 
-@_RED
 def test_email_only_offer_loses_personal_data_and_keeps_money():
     customer = _customer()
     offer = _offer()
@@ -81,7 +78,6 @@ def test_email_only_offer_loses_personal_data_and_keeps_money():
     assert stats[dsgvo.OFFER_BY_EMAIL_STAT] == 1
 
 
-@_RED
 def test_email_match_ignores_case_and_spaces():
     customer = _customer(email=" Erika@Example.COM ")
     offer = _offer(email="erika@example.com")
@@ -99,7 +95,6 @@ def test_other_addresses_and_empty_addresses_stay():
     assert blank.customer_name == "Kim" and blank.note
 
 
-@_RED
 def test_customer_without_email_does_not_touch_blank_offers():
     """Клиент без адреса: пустой адрес НЕ совпадает с предложениями без адреса."""
     customer = _customer(email="")
@@ -120,7 +115,6 @@ def test_offer_linked_to_another_customer_with_same_email_stays():
     _assert_intact(theirs)
 
 
-@_RED
 def test_accepted_offer_and_its_order_are_both_cleared():
     customer = _customer()
     order = Order.objects.create(
@@ -140,7 +134,6 @@ def test_accepted_offer_and_its_order_are_both_cleared():
     assert offer.order_id == order.pk
 
 
-@_RED
 def test_open_email_only_offer_is_cleared_too():
     """Блокер Art. 17 (3) b смотрит сделки по FK; предложение по адресу его не держит —
     поведение блокера срез не меняет, адресат стирается как у копий по адресу."""
@@ -151,7 +144,6 @@ def test_open_email_only_offer_is_cleared_too():
     assert offer.status == "open"
 
 
-@_RED
 def test_public_offer_page_shows_no_personal_data_after_erasure():
     from django.contrib.messages.middleware import MessageMiddleware
 
@@ -170,7 +162,6 @@ def test_public_offer_page_shows_no_personal_data_after_erasure():
         assert leaked not in html
 
 
-@_RED
 def test_repeat_erasure_is_noop():
     customer = _customer()
     offer = _offer()
@@ -180,7 +171,6 @@ def test_repeat_erasure_is_noop():
     assert stats.get(dsgvo.OFFER_BY_EMAIL_STAT, 0) == 0
 
 
-@_RED
 def test_cli_email_without_customer_card_clears_offers():
     """CLI `dsgvo_customer --delete` по адресу без карточки — тот же путь по адресу."""
     offer = _offer()
