@@ -25,7 +25,10 @@ from apps.promotions.models import Customer, Reservation, WaitlistEntry
 def _customers(email: str, customer=None) -> list:
     """Клиенты по e-mail + (T-8.30l) клиент из сессии ЛК — у входа через Telegram
     e-mail может не быть, права Art. 15/17 у него те же."""
-    found = list(Customer.objects.filter(email__iexact=email)) if email else []
+    from apps.crm import dsgvo
+
+    match = dsgvo._email_q("email", email)
+    found = list(Customer.objects.filter(match)) if match is not None else []
     if customer is not None and all(c.pk != customer.pk for c in found):
         found.append(customer)
     return found
@@ -49,7 +52,7 @@ def _export_payload(email: str, customer=None) -> dict:
         full.append(export)
     reservations = Reservation.objects.filter(customer__in=customers).select_related("promotion")
     waitlist = (
-        WaitlistEntry.objects.filter(email__iexact=email).select_related("promotion")
+        WaitlistEntry.objects.filter(dsgvo._email_q("email", email)).select_related("promotion")
         if email
         else WaitlistEntry.objects.none()
     )
@@ -57,7 +60,7 @@ def _export_payload(email: str, customer=None) -> dict:
     from apps.notifications.models import Notification
 
     notifications = (
-        Notification.objects.filter(recipient__iexact=email)
+        Notification.objects.filter(dsgvo._email_q("recipient", email))
         if email
         else Notification.objects.none()
     )
@@ -120,6 +123,15 @@ def _export_payload(email: str, customer=None) -> dict:
         "full": full,
         # FB-33 D4: предложения без карточки по адресу — то, что стирает `--delete`
         "offers": offers,
+        # копии по адресу без карточки (у карточки они — в `full`); лист ожидания акций и
+        # уведомления — уже в разделах выше
+        "email_linked": (
+            {}
+            if customers
+            else dsgvo.email_linked_rows(
+                email, skip=("promotions.WaitlistEntry", "notifications.Notification")
+            )
+        ),
     }
 
 
@@ -173,7 +185,7 @@ class Command(BaseCommand):
         from apps.crm import dsgvo
 
         with schema_context(schema):
-            has_customer = Customer.objects.filter(email__iexact=email).exists()
+            has_customer = bool(_customers(email))
             # FB-33 D4: копии по адресу и предложения без карточки — тоже данные клиента
             has_email_data = dsgvo.has_email_data(email)
             if not (has_customer or has_email_data):

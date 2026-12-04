@@ -224,19 +224,17 @@ def _related_specs():
 
 
 def _email_q(field, email):
-    """Совпадение по адресу без учёта регистра — и по адресу как есть, и без пробелов по
-    краям (копии пишутся адресом карточки, CLI и формы — обрезанным). Пустой адрес → None:
+    """Совпадение по адресу без учёта регистра и пробелов по краям — с обеих сторон
+    (копии пишутся адресом карточки, CLI и формы — обрезанным). Пустой адрес → None:
     он не совпадает ни с чем."""
     from django.db.models import Q
+    from django.db.models.functions import Trim
+    from django.db.models.lookups import IExact
 
-    raw = email or ""
-    stripped = raw.strip()
+    stripped = (email or "").strip()
     if not stripped:
         return None
-    match = Q(**{f"{field}__iexact": stripped})
-    if raw != stripped:
-        match |= Q(**{f"{field}__iexact": raw})
-    return match
+    return Q(IExact(Trim(field), stripped))
 
 
 def _email_linked(email):
@@ -271,6 +269,18 @@ def has_email_data(email) -> bool:
     )
 
 
+def email_linked_rows(email, skip=()) -> dict[str, list]:
+    """Выгрузка копий по адресу (`_email_linked`) — метка → строки `_row`, пустые не идут."""
+    out = {}
+    for label, qs in _email_linked(email).items():
+        if label in skip:
+            continue
+        rows = [_row(obj) for obj in qs]
+        if rows:
+            out[label] = rows
+    return out
+
+
 def unlinked_offer_rows(email, customer=None) -> list[dict]:
     """Выгрузка предложений без FK (`_unlinked_offers`) — тем же `_row`/`_children`."""
     from apps.orders.models import Offer
@@ -295,10 +305,8 @@ def export_customer(customer) -> dict:
             rows.append(row)
         if rows:
             sections[label] = rows
-    for label, qs in _email_linked(customer.email).items():
-        rows = [_row(obj) for obj in qs]
-        if rows:
-            sections.setdefault(label, []).extend(rows)
+    for label, rows in email_linked_rows(customer.email).items():
+        sections.setdefault(label, []).extend(rows)
     # FB-33 D4: предложения без FK — те же, что стирает Art. 17 (FK-строк среди них нет)
     offers = unlinked_offer_rows(customer.email, customer)
     if offers:
@@ -382,6 +390,8 @@ def erase_customer(customer, tenant=None) -> dict:
         email = customer.email
         # FB-33 D4: предложения без FK — ДО стирания (связь через тред уходит с тредом)
         offers = _unlinked_offers(email, customer)
+        # письма клиенту о предложениях карточки — по ключу (снимок адреса бывает старым)
+        own_offers = {"own": list(customer.offers.values_list("pk", flat=True))}
         # FB-33 D5: ключи писем владельцу — ДО стирания (тред удаляется с сообщениями)
         owner_prefixes = _owner_mail_prefixes(customer, offers)
         for label, model, field in _related_specs():
@@ -426,6 +436,7 @@ def erase_customer(customer, tenant=None) -> dict:
         if files:
             transaction.on_commit(lambda: _delete_files(files))
         stats.update(_erase_email_linked(email, chats, offers))
+        stats["notifications.offer"] += _erase_offer_customer_mails(own_offers)
         stats["notifications.owner"] = _erase_owner_mails(owner_prefixes)
         _anonymize_customer(customer)
         if documents:
