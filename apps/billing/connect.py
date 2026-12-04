@@ -156,8 +156,11 @@ def _session_client(connect_id: str):
     )
 
 
-#: FB-33 D1: таймаут вызова возврата и создания Checkout, секунд (умолчание библиотеки —
-#: 80 с на попытку: зависший Stripe держал веб-воркер дольше его собственного таймаута).
+#: FB-33 D1: таймауты вызова возврата и создания Checkout, секунд: на соединение и на чтение
+#: ответа — `requests` считает их отдельно (умолчание библиотеки — 80 с на каждое, до трёх
+#: попыток). Худший случай: (5 + 15) с × 2 попытки + пауза повтора (до 5 с) ≈ 45 с — меньше
+#: таймаута gunicorn (180 с в проде, `docker-compose.prod.yml`; 60 с — умолчание `Dockerfile`).
+PAYMENT_CONNECT_TIMEOUT = 5
 PAYMENT_TIMEOUT = 15
 #: FB-33 D1: сетевых повторов возврата и Checkout. Повтор POST безопасен: ключ
 #: идемпотентности (свой у возврата, иначе — библиотечный) один на все попытки.
@@ -173,7 +176,7 @@ def _payment_client(connect_id: str):
         _secret() or None,
         stripe_account=connect_id,
         max_network_retries=PAYMENT_RETRIES,
-        http_client=stripe.RequestsClient(timeout=PAYMENT_TIMEOUT),
+        http_client=stripe.RequestsClient(timeout=(PAYMENT_CONNECT_TIMEOUT, PAYMENT_TIMEOUT)),
     )
 
 

@@ -85,10 +85,8 @@ def test_payment_client_has_timeout_and_bounded_retries(monkeypatch):
     connect._payment_client("acct_x")
     assert seen["stripe_account"] == "acct_x"
     assert seen["max_network_retries"] == connect.PAYMENT_RETRIES
-    assert getattr(seen["http_client"], "_timeout", None) == connect.PAYMENT_TIMEOUT
     assert 0 < connect.PAYMENT_TIMEOUT < 80  # короче умолчания библиотеки
-    # худший случай (все попытки до таймаута) укладывается в таймаут веб-воркера (60 с)
-    assert connect.PAYMENT_TIMEOUT * (connect.PAYMENT_RETRIES + 1) < 60
+    # сам таймаут и худший случай — `test_payment_timeout_is_split_and_fits_the_web_worker`
 
 
 def test_no_secret_key_is_refused_locally(settings, no_global_calls):

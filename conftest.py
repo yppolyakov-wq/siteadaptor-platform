@@ -299,3 +299,47 @@ def pytest_runtest_teardown(item, nextitem):
             "(или `connection.tenant = before` в фикстуре)"
         )
     return result
+
+
+#: FB-33 D1: транспорты `stripe`, которые ходят в сеть (какие есть в установленной версии).
+_STRIPE_TRANSPORTS = (
+    "RequestsClient",
+    "HTTPXClient",
+    "UrlFetchClient",
+    "PycurlClient",
+    "UrllibClient",
+    "Urllib2Client",
+    "AIOHTTPClient",
+)
+_STRIPE_SENDERS = ("request", "request_stream", "request_async", "request_stream_async")
+
+
+@pytest.fixture(autouse=True, scope="session")
+def _no_real_stripe_http():
+    """FB-33 D1: тесты не ходят в Stripe по сети. Забытый мок раньше тихо уходил в
+    `api.stripe.com` (и «проходил» на 401 или таймауте) — теперь тест падает с адресом вызова.
+    Подменяются только настоящие транспорты; свой транспорт теста (наследник
+    `stripe.HTTPClient` со своим `request`) и подмена `stripe.RequestsClient` не задеты."""
+    from stripe import _http_client
+
+    def blocker(name):
+        def blocked(self, method=None, url=None, *args, **kwargs):
+            pytest.fail(f"real Stripe HTTP in tests: {method} {url} via {name} — замокай вызов")
+
+        blocked.blocked_in_tests = True
+        return blocked
+
+    saved = []
+    for cls_name in _STRIPE_TRANSPORTS:
+        cls = getattr(_http_client, cls_name, None)
+        if cls is None:
+            continue
+        for sender in _STRIPE_SENDERS:
+            if sender in vars(cls):
+                saved.append((cls, sender, vars(cls)[sender]))
+                setattr(cls, sender, blocker(f"{cls_name}.{sender}"))
+    try:
+        yield
+    finally:
+        for cls, sender, original in saved:
+            setattr(cls, sender, original)

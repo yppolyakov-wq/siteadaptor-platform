@@ -85,6 +85,7 @@ def retry_failed(*, now=None, limit=200) -> int:
 
     from apps.core.fsm import IllegalTransition
 
+    from . import services
     from .models import Notification
 
     now = now or timezone.now()
@@ -114,15 +115,40 @@ def retry_failed(*, now=None, limit=200) -> int:
         except IllegalTransition:
             continue  # параллельный проход уже вернул в очередь
         nid, attempt, schema = str(n.id), n.attempts, connection.schema_name
+        # FB-33 D1: брокер снова недоступен — строка возвращается в FAILED (а не остаётся
+        # pending навсегда), проход идёт дальше (`services._enqueue`).
         transaction.on_commit(
-            lambda nid=nid, attempt=attempt, schema=schema: send_notification.delay(
-                dedupe_key=f"send:{nid}:retry{attempt}",
-                tenant_schema=schema,
-                notification_id=nid,
+            lambda nid=nid, attempt=attempt, schema=schema: services._enqueue(
+                nid, schema, f"send:{nid}:retry{attempt}"
             )
         )
         requeued += 1
+    _report_stuck(now)
     return requeued
+
+
+#: FB-33 D1: pending дольше этого срока — доставка не была поставлена (старый сбой).
+STUCK_AFTER = __import__("datetime").timedelta(minutes=15)
+
+
+def _report_stuck(now) -> None:
+    """Зависшие pending текущей схемы — одной строкой лога на проход. Не досылаем: после
+    сбоя или деплоя старые подтверждения и напоминания клиенту не нужны; видно только
+    за окно повтора, чтобы давняя строка не шумела вечно."""
+    from django.db import connection
+
+    from .models import Notification
+
+    stuck = Notification.objects.filter(
+        status=PENDING, updated_at__lt=now - STUCK_AFTER, updated_at__gte=now - RETRY_WINDOW
+    ).count()
+    if stuck:
+        logger.warning(
+            "%s notification(s) stuck in pending for over %s min in schema %s (not re-sent)",
+            stuck,
+            int(STUCK_AFTER.total_seconds() // 60),
+            connection.schema_name,
+        )
 
 
 @idempotent_task()

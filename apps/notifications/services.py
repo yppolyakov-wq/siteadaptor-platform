@@ -13,13 +13,12 @@ FB-33 D1: постановка в очередь не удалась (броке
 import logging
 
 from django.db import connection, transaction
+from django.utils import timezone
 from django_tenants.utils import schema_context
-
-from apps.core.fsm import IllegalTransition
 
 from .models import Notification
 from .state_machine import FAILED, PENDING, NotificationSM
-from .tasks import send_notification
+from .tasks import RETRY_WINDOW, send_notification
 
 logger = logging.getLogger(__name__)
 
@@ -27,11 +26,14 @@ logger = logging.getLogger(__name__)
 ENQUEUE_FAILED = "enqueue-failed"
 
 
-def _enqueue(nid: str, schema: str) -> None:
+def _enqueue(nid: str, schema: str, dedupe_key: str = "") -> None:
     """Поставить доставку (зовётся после коммита). Сбой брокера — в лог и пометкой на
-    строке, наружу не уходит: событие уже записано, вызывающий (сделка, вебхук) не падает."""
+    строке, наружу не уходит: событие уже записано, вызывающий (сделка, вебхук, проход
+    повтора) не падает. `dedupe_key` — ключ задачи повтора (`tasks.retry_failed`)."""
     try:
-        send_notification.delay(dedupe_key=f"send:{nid}", tenant_schema=schema, notification_id=nid)
+        send_notification.delay(
+            dedupe_key=dedupe_key or f"send:{nid}", tenant_schema=schema, notification_id=nid
+        )
     except Exception:  # noqa: BLE001 — любой отказ брокера; письмо не теряем молча
         logger.exception("notification %s not enqueued (schema %s)", nid, schema)
         _mark_enqueue_failed(nid, schema)
@@ -39,29 +41,41 @@ def _enqueue(nid: str, schema: str) -> None:
 
 def _mark_enqueue_failed(nid: str, schema: str) -> None:
     try:
-        # Коммит мог пройти уже вне схемы события — строку ищем в её схеме.
-        with schema_context(schema):
-            notification = Notification.objects.filter(id=nid, status=PENDING).first()
+        # Коммит мог пройти уже вне схемы события — строку ищем в её схеме. Пометка и
+        # статус — одной транзакцией: «pending + enqueue-failed» наполовину не остаётся.
+        with schema_context(schema), transaction.atomic():
+            notification = (
+                Notification.objects.select_for_update().filter(id=nid, status=PENDING).first()
+            )
             if notification is None:
                 return
             notification.last_error = ENQUEUE_FAILED
             notification.save(update_fields=["last_error", "updated_at"])
             NotificationSM().apply(notification, FAILED)
     except Exception:  # noqa: BLE001 — строка останется pending; видно в логах
-        logger.exception("notification %s not marked as %s", nid, ENQUEUE_FAILED)
+        logger.exception(
+            "notification %s not marked as %s (schema %s)", nid, ENQUEUE_FAILED, schema
+        )
 
 
 def _requeue_unsent(notification) -> None:
     """Повторный `notify` события, чью доставку не удалось поставить: ставим ту же строку
-    снова (вторая не создаётся). Сбой ДОСТАВКИ сюда не относится — его ведёт `retry_failed`."""
-    if notification.status != FAILED or notification.last_error != ENQUEUE_FAILED:
+    снова (вторая не создаётся). Сбой ДОСТАВКИ сюда не относится — его ведёт `retry_failed`.
+
+    Решение — по строке В БД под блокировкой: объект в памяти мог устареть (проход повтора
+    уже вернул строку в очередь или доставка упала с постоянной ошибкой), а `apply` в тот же
+    статус — тихий no-op. Окно — как у `retry_failed`: старое тело через дни не отправляем."""
+    if notification.status != FAILED:
         return
-    try:
-        NotificationSM().apply(notification, PENDING)
-    except IllegalTransition:
-        return  # параллельный вызов или проход повтора уже вернул в очередь
-    schema, nid = connection.schema_name, str(notification.id)
-    transaction.on_commit(lambda: _enqueue(nid, schema))
+    with transaction.atomic():
+        row = Notification.objects.select_for_update().filter(pk=notification.pk).first()
+        if row is None or row.status != FAILED or row.last_error != ENQUEUE_FAILED:
+            return
+        if row.updated_at < timezone.now() - RETRY_WINDOW:
+            return
+        NotificationSM().apply(row, PENDING)
+        schema, nid = connection.schema_name, str(row.id)
+        transaction.on_commit(lambda: _enqueue(nid, schema))
 
 
 def tenant_locale() -> str:
