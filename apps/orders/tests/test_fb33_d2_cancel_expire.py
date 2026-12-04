@@ -184,3 +184,111 @@ def test_task_skips_order_not_cancelled(biz, fake, queued):
     }
     assert _run(kw) == {"skipped": True}
     assert fake.expired == []
+
+
+# --- FB-33 D2, ревью круг 1 -------------------------------------------------------
+
+_REVIEW = pytest.mark.xfail(strict=True, reason="FB-33 D2: правки ревью круга 1")
+
+
+@pytest.fixture
+def custom_cancel(biz, monkeypatch):
+    """Свой статус бизнеса `storno_kunde` с ролью cancelled и ребро new → storno_kunde."""
+    from apps.core import status_registry
+
+    biz.site_config = {
+        "status_defs": {"order": [{"code": "storno_kunde", "role": "cancelled"}]},
+        "status_edges": {"order": [{"src": "new", "dst": "storno_kunde"}]},
+    }
+    biz.save(update_fields=["site_config"])
+    monkeypatch.setattr(status_registry, "_current_tenant", lambda: biz)
+    return "storno_kunde"
+
+
+@_REVIEW
+def test_custom_cancel_role_queues_expiry(
+    biz, fake, queued, custom_cancel, django_capture_on_commit_callbacks
+):
+    order = _fresh()
+    d4a._checkout(order, biz)
+    with django_capture_on_commit_callbacks(execute=True):
+        OrderSM().apply(order, custom_cancel, actor=None)
+    assert [q["dedupe_key"] for q in queued] == [
+        f"order-expire:{connection.schema_name}:{order.pk}"
+    ]
+    assert _run(queued[0]) == {"closed": 1}
+    assert fake.expired == [("cs_1", ACCOUNT)]
+
+
+@_REVIEW
+def test_retries_exhausted_logs_error(
+    biz, fake, queued, caplog, django_capture_on_commit_callbacks
+):
+    task = tasks.expire_cancelled_order_sessions
+    assert task.max_retries == 6
+    order = _fresh()
+    d4a._checkout(order, biz)
+    fake.errors["cs_1"] = stripe.error.APIConnectionError("timeout")
+    with django_capture_on_commit_callbacks(execute=True):
+        OrderSM().apply(order, "cancelled", actor=None)
+    with caplog.at_level(logging.WARNING):
+        result = task.apply(kwargs=queued[0], retries=task.max_retries, throw=False)
+    assert result.failed()
+    gave_up = [
+        r for r in caplog.records if r.levelno == logging.ERROR and "gave up" in r.getMessage()
+    ]
+    assert gave_up and connection.schema_name in gave_up[0].getMessage()
+
+
+@_REVIEW
+def test_broker_down_logs_and_cancel_stays(
+    biz, fake, monkeypatch, caplog, django_capture_on_commit_callbacks
+):
+    from kombu.exceptions import OperationalError
+
+    def _down(**kw):
+        raise OperationalError("broker down")
+
+    monkeypatch.setattr(tasks.expire_cancelled_order_sessions, "delay", _down)
+    order = _fresh()
+    d4a._checkout(order, biz)
+    with caplog.at_level(logging.ERROR), django_capture_on_commit_callbacks(execute=True):
+        OrderSM().apply(order, "cancelled", actor=None)
+    errors = [r for r in caplog.records if r.levelno == logging.ERROR]
+    assert errors and connection.schema_name in errors[0].getMessage()
+    order.refresh_from_db()
+    assert order.status == Order.STATUS_CANCELLED
+
+
+@_REVIEW
+def test_no_account_with_sessions_warns(
+    biz, fake, queued, caplog, django_capture_on_commit_callbacks
+):
+    order = _fresh()
+    d4a._checkout(order, biz)
+    with django_capture_on_commit_callbacks(execute=True):
+        OrderSM().apply(order, "cancelled", actor=None)
+    type(biz).objects.filter(pk=biz.pk).update(stripe_connect_id="")
+    with caplog.at_level(logging.WARNING):
+        assert _run(queued[0]) == {"skipped": True}
+    warned = [r for r in caplog.records if r.levelno == logging.WARNING]
+    assert warned and connection.schema_name in warned[0].getMessage()
+
+
+@_REVIEW
+def test_session_remembered_after_cancel_is_closed(
+    biz, fake, queued, django_capture_on_commit_callbacks
+):
+    """Гонка: сессия запомнена после коммита отмены (объект заказа у чекаута — старый)."""
+    order = _fresh()
+    stale = Order.objects.get(pk=order.pk)
+    with django_capture_on_commit_callbacks(execute=True):
+        OrderSM().apply(order, "cancelled", actor=None)
+    assert queued == []  # сессий ещё нет
+    with django_capture_on_commit_callbacks(execute=True):
+        payments.order_checkout_url(
+            stale, biz, success_url="https://s/ok", cancel_url="https://s/x"
+        )
+    assert len(queued) == 1
+    assert _run(queued[0]) == {"closed": 1}
+    assert fake.expired == [("cs_1", ACCOUNT)]

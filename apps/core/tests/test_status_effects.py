@@ -642,3 +642,27 @@ def test_job_custom_status_reachable_via_apply(monkeypatch):
     JobSM().apply(job, "done")  # обратно в builtin-граф (commit_stock и пр. — on_transition)
     job.refresh_from_db()
     assert job.status == "done"
+
+
+@pytest.mark.xfail(strict=True, reason="FB-33 D2: правки ревью круга 1")
+def test_custom_cancel_order_expires_checkout_sessions(monkeypatch):
+    """FB-33 D2: зеркало встроенной отмены заказа — свой статус роли cancelled закрывает
+    открытые сессии Stripe Checkout (`payments.expire_sessions_after_cancel`); другие виды
+    и повторный вход cancel → cancel — нет."""
+    from apps.orders import payments
+
+    calls = []
+    monkeypatch.setattr(payments, "expire_sessions_after_cancel", calls.append)
+    monkeypatch.setattr(status_effects, "restore_stock_for", lambda *a, **k: None)
+    monkeypatch.setattr(status_effects, "unredeem_for", lambda *a, **k: None)
+    monkeypatch.setattr("apps.finance.advance.cancel_unpaid_for_deal", lambda *a, **k: None)
+    cancel = StatusDescriptor(
+        code="storno_kunde", role="cancelled", stage="terminal", builtin=False
+    )
+    new = StatusDescriptor(code="new", role="active", stage="intake")
+    order = SimpleNamespace(id="o-d2")
+    status_effects.apply_custom_effects("order", order, new, cancel)
+    assert calls == [order]
+    status_effects.apply_custom_effects("booking", order, new, cancel)
+    status_effects.apply_custom_effects("order", order, cancel, cancel)
+    assert calls == [order]
