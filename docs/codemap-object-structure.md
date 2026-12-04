@@ -9,7 +9,8 @@
 
 ## 1. За минуту
 
-Страница объекта на витрине (товар, услуга, номер, событие, тур, акция, категория, группа акций)
+Страница объекта на витрине (товар, услуга, номер, событие, тур, акция, категория, группа акций;
+со стопки 19 — Kombi, запись блога, учитель и своя текстовая страница `seite:<slug>`)
 собирается из строк (блоки, якоря разделов, строки осей), видимости и порядка разделов, шаблона
 страницы, настроек типа и переводов блоков. До M6 всё это было общим на тип, а объект хранил
 только отличия. M6 даёт объекту отвязанную копию всей структуры в JSON-поле `structure`.
@@ -41,7 +42,8 @@
 
 **Перенос (деплой):** `apps/core/structure_migration.py::migrate_schema` превращает `{}` в
 `inherit` (старых данных нет) или в `own` (кандидат = то, что страница показывает сейчас), сверяя
-вид «до = после». Старые данные не удаляются до стопки 20.
+вид «до = после»; хосты `seite:<slug>` своих страниц — туда же (`_born`, раздел 6). Старые данные не
+удаляются до стопки 20 (срез M7e плана `docs/fb33-stack20-plan-2026-12-02.md`).
 
 ## 2. Хранение
 
@@ -297,8 +299,8 @@ HTML всё равно пишет копию в откатываемой тра�
 
 ## 8. Виды объектов
 
-Реестр — `apps/core/object_structure.py::KINDS` (восемь видов). Поле `structure` и охрана `save`
-есть у двенадцати моделей; четыре вида ждут стопку 19.
+Реестр — `apps/core/object_structure.py::KINDS` (двенадцать видов: восемь стопки 18 и `combo`,
+`blog_post`, `teacher`, `text` стопки 19). Поле `structure` и охрана `save` есть у двенадцати моделей.
 
 | Вид (`KINDS`) | Модель | Миграция поля | Общий хост | Вьюха витрины (`object_page`) | Строка формы (`page_row`) |
 |---|---|---|---|---|---|
@@ -310,14 +312,17 @@ HTML всё равно пишет копию в откатываемой тра�
 | `tour` | `Tour` | `apps/events/migrations/0041_fb33_m6_tour_structure.py` | `event_detail` (делит с событием) | `apps/events/public_views.py::tour_detail` | `apps/events/views.py::tour_edit` |
 | `promo` | `Promotion` | `apps/promotions/migrations/0038_fb33_m6_promotion_structure.py` | `promo_detail` | `apps/promotions/public_views.py::_detail_ctx` | `apps/promotions/views.py::promotion_edit` |
 | `promo_group` | `PromoGroupPage` (новая таблица) | `apps/promotions/migrations/0039_fb33_m6_promo_group_page.py` | `promo_group` | `apps/promotions/public_views.py::promotion_list` | нет своей формы (право — форма акции) |
-| — (стопка 19) | `Combo` | `apps/catalog/migrations/0049_fb33_m6_combo_structure.py` | `combo_detail` (уже в `PAGE_BLOCK_HOSTS`) | `apps/orders/public_views.py::combo_detail_public` — мимо `page()` | нет |
-| — (стопка 19) | `BlogPost` | `apps/events/migrations/0042_fb33_m6_blogpost_structure.py` | `blog_post` (уже есть) | `apps/events/public_views.py::blog_detail` — мимо `page()` | нет |
-| — (стопка 19) | `Teacher` | `apps/events/migrations/0043_fb33_m6_teacher_structure.py` | нет ни хоста, ни типа | `apps/events/public_views.py::lehrer_detail` — блоков нет | нет |
-| — (стопка 19) | `ContentPage` | `apps/core/migrations/0022_fb33_m6_contentpage_structure.py` | нет (`seite:<slug>` — свой хост в конфиге) | `apps/core/content_page_views.py::storefront_page` — мимо `page()` | нет |
+| `combo` | `Combo` | `apps/catalog/migrations/0049_fb33_m6_combo_structure.py` | `combo_detail` | `apps/orders/public_views.py::combo_detail_public` (поток разделов — `_combo_flow`, при сбое `_safe_combo_flow` → прежняя разметка) | `apps/catalog/views.py::combo_edit` |
+| `blog_post` | `BlogPost` | `apps/events/migrations/0042_fb33_m6_blogpost_structure.py` | `blog_post` | `apps/events/public_views.py::blog_detail` | `apps/events/views.py::blog_edit` |
+| `teacher` | `Teacher` | `apps/events/migrations/0043_fb33_m6_teacher_structure.py` | `teacher_detail` (новый хост и тип «Lehrerseite») | `apps/events/public_views.py::lehrer_detail` | `apps/events/views.py::teacher_edit` |
+| `text` | `ContentPage` (только свои страницы; системные слаги — не объекты, `text_host`, `not_objects_q`) | `apps/core/migrations/0022_fb33_m6_contentpage_structure.py` | `textseite` (новый хост и тип «Textseite») | `apps/core/content_page_views.py::storefront_page` (`_text_blocks`, `_text_flow`) | `apps/core/content_page_views.py::_page_row` |
 
 Свойства вида задаёт `apps/core/object_structure.py::Kind`: `object_page` (хост `<kind>:<hex>`),
 `shares_sections`, `has_layout` (нет у акции, категории, группы), `orderable` (событие, тур,
-услуга), `fixed_order` (товар, номер, акция). Адрес группы — ключ (`Ref.key` — строка), у
+услуга, Kombi, своя страница — `ORDERABLE_MODULES`; у Kombi и «Textseite» порядок двигается и в общей
+странице — `apps/core/detail_parts.py::UNPINNED_MODULES`, зеркало `apps/tenants/siteconfig.py::UNPINNED_ORDER_MODULES`),
+`fixed_order` (товар, номер, акция). У четырёх видов стопки 19 старого хранилища нет (`module` пуст,
+`_has_override` — ложь), кроме хоста `seite:<slug>` своей страницы (переносит M6g1). Адрес группы — ключ (`Ref.key` — строка), у
 остальных — pk. Корзину перенос видит только у товара и акции (`TRASH_KINDS`).
 
 ## 9. Замки, эталоны, стенды
@@ -338,7 +343,7 @@ HTML всё равно пишет копию в откатываемой тра�
 | AST «колонку пишет только писатель» | тот же файл | присваивание и `update(structure=…)` вне ядра |
 | `test_m6_do_update_signature_matches_django` | `apps/core/tests/test_fb33_m6a1_field.py` | закрытое API Django под охраной `save` |
 | `test_m6_legacy_flag_modules_only_shrink` | тот же файл | список модулей с `M6_LEGACY_OBJECTS` только сокращается (сейчас 80 модулей) |
-| `test_m6_readers_classified` (strict xfail до стопки 19) | `apps/core/tests/test_fb33_m6b1_readers.py` | перечень читателей А / Б / В; `structure_migration.py` в перечень не внесён |
+| `test_m6_readers_classified` | `apps/core/tests/test_fb33_m6b1_readers.py` | перечень читателей А / Б / В; xfail снят стопкой 19: строка А читает через `page()` или записана в `A_ENTRY` (свой вход) либо `A_RAW` (сырое поле) |
 | `test_m6_side_parts_table_is_complete`, `test_m6_object_commit_writes_only_named_config_keys` | `apps/core/tests/test_fb33_m6c2_draft.py` | `OWN_SIDE_PARTS` и `OWN_CONFIG_KEYS` |
 | `test_m6_walkers_cover_structures` | `apps/core/tests/test_fb33_m6b2_writers.py` | обходчики формата блоков доходят до копий |
 | бюджет запросов экрана и строки объекта | тесты экрана M6c3 | подняты осознанно (передача 18c) |
@@ -366,7 +371,7 @@ HTML всё равно пишет копию в откатываемой тра�
    пропадёт в проде и упадёт в тестах. Только входы писателя.
 3. **Переименование или удаление `structure_born`** ломает двенадцать миграций, которые её
    импортируют.
-4. **Новый вид в `KINDS`** (стопка 19) без правки литералов `site_schema.OBJECT_KINDS`,
+4. **Новый вид в `KINDS`** без правки литералов `site_schema.OBJECT_KINDS`,
    `_OBJECT_MODELS`, `aufbau_draft.OBJECT_EDIT_VIEWS` — красный замок реестра (рядом ещё литералы
    без замка: `_OBJECT_EDIT_URLS`, `OBJECT_WORDS`, `_OBJECT_PREVIEW_ROUTES`);
    `siteconfig.OBJECT_HOST_KINDS` и регулярка хоста выводятся из `KINDS` при импорте, то есть
@@ -396,7 +401,7 @@ HTML всё равно пишет копию в откатываемой тра�
     мимо `apps/core/views.py::_studio_store` затрёт старые хосты объектов `{}` (у них это
     единственные данные). Замок AST.
 13. **«Speichern» своей страницы пишет в конфиг только `OWN_CONFIG_KEYS`.** Новая часть «не
-    структура» (стопка 19: SEO страницы `seite:`) без строки в `OWN_SIDE_PARTS` и пути в
+    структура» (пример стопки 19 — SEO страницы `seite:`, `OWN_ONLY_PARTS`) без строки в `OWN_SIDE_PARTS` или `OWN_ONLY_PARTS` и пути в
     `OWN_CONFIG_KEYS` — молча не сохранится, плюс красный замок полноты таблицы.
 14. **Репетиция R1 (закрыто):** кандидат категории «свои оси без своих блоков» уводил блоки общего
     хоста из положения над ★ под ★ — порядок блоков категории делится по маркеру списка, как на
@@ -420,6 +425,24 @@ HTML всё равно пишет копию в откатываемой тра�
     `may_view`. Новая точка входа черновика без `_require` — дыра (ревью M6c2b).
 20. **`has_legacy_data` и `_legacy_data` — два определения «старых данных»** (форма и счёт против
     переноса); расходятся на `page_style` и `promo_groups[key].style` (отложено 18d).
+
+### Точки стопки 19, которых нет в разделах выше
+
+| Что | Где | Зачем знать |
+|---|---|---|
+| Код страницы объекта без запросов | `apps/core/aufbau_draft.py::object_code`, `apps/core/aufbau_draft.py::_text_page_code` | `text` и `text@versand` — хосты ТИПА, не объекты; объект — только `seite:<slug>` своей страницы |
+| Право править страницу | `apps/core/aufbau_draft.py::may_edit` | то же правило, что у входов черновика; без права экран — «Nur ansehen» (`apps/core/site_schema_views.py::_read_only_rows`) |
+| SEO своей страницы — часть черновика вне копии | `apps/core/aufbau_draft.py::OWN_ONLY_PARTS`, `apps/core/aufbau_draft.py::SEO_KINDS`, `apps/core/aufbau_draft.py::_own_seo_op`, `apps/core/aufbau_draft.py::OWN_HOST` | «Speichern» пишет только изменённые поля SEO и только хост открытой страницы |
+| Закреплённые 🔒 разделы | `apps/core/detail_parts.py::locked_keys`, `apps/core/detail_parts.py::locked_in_place` | «Kontakt» у «Über uns», «Versandkosten» у «Versand» (PAngV) — не скрываются, стоят на месте реестра |
+| Превью черновика не кэшируется | `apps/core/detail_parts.py::draft_applies` | ответ с применённым черновиком — `no-store`; условия те же, что у `object_page` |
+| Параметр `von` | `apps/core/site_schema.py::path_page_visible`, `apps/core/site_schema.py::seen_objects` | страница должна существовать и быть видна посетителю; без второго запроса |
+| Образец типа «Textseite» | `apps/core/site_schema.py::text_type_preview_url` | один запрос, зовёт только экран с выбранным типом (замки числа запросов) |
+| Общие блоки типа на экране объекта | `apps/core/site_schema.py::_shared_rows_kind` | вид по префиксу хоста из `KINDS`, включая `seite:<slug>` |
+| Системный слаг — не объект | `apps/core/object_structure.py::_system_text`, `apps/core/object_structure.py::text_host`, `apps/core/object_structure.py::not_objects_q` | запись копии на «Über uns»/«Versand» — отказ `gone` |
+| «Старые свои» объекты | `apps/core/object_structure.py::legacy_q` | одно условие для счёта `counts` и выбора `site_schema.own_filter` |
+| Маркер `lh` | `apps/core/object_structure.py::_lh_allowed`, `apps/core/structure_migration.py::_is_born` | `lh` без `src` — только у `BORN_KINDS`; иначе сброс владельца ожил бы на повторном переносе |
+| Вид без читателя витрины | `apps/core/aufbau_draft.py::NOT_YET_EDITABLE` | сейчас пуст; новый вид в `KINDS` сначала ставится сюда (замок `test_m6d1_new_kinds_not_editable_until_readers`) |
+| Вкладка «Blöcke» формы страницы | `apps/core/content_page_views.py::_own_tab_source` | читает ту же страницу, что витрина (`detail_parts.object_page`) |
 
 ## 11. Срезы стопки 19 (сделаны, 19a/19b; ветка `claude/fb33-stack19`)
 
@@ -458,7 +481,6 @@ HTML всё равно пишет копию в откатываемой тра�
 - Соседи, внутрь которых не смотрел: `apps/core/object_faq.py`, `apps/core/window_banner.py`,
   `apps/core/page_presets.py`, `apps/tenants/demo_i18n.py`, `apps/core/list_blocks.py` (кроме входа
   обходчика), `apps/core/banners.py` (кроме двух функций), шаблоны `templates/storefront/`.
-- Раздел 11 пересказывает план §10–§11, а не код: вид `text`, хосты `teacher_detail`, `textseite`
-  — из плана, в коде их нет; развилка «импорт CS-Cart через `write` или `write_system`» планом
-  оставлена на план стопки 19. Какие из 80 модулей с `M6_LEGACY_OBJECTS` заденет стопка 19 — не
-  выяснялось.
+- Раздел 11 — срезы стопки 19 по её плану и передаче; таблица «Точки стопки 19» перед ним сверена с кодом
+  2026-12-04 по именам и докстрингам, поведение прогоном не проверялось. Импорт CS-Cart структуру не пишет
+  (вывод плана стопки 19 §2а).

@@ -146,6 +146,20 @@
 | Мета title и description | `apps/core/seo_meta.py::resolve`, `apps/core/seo_meta.py::clamp`; у страниц — `apps/tenants/templatetags/siteui.py::page_seo` | `templates/storefront/_base.html` |
 | Rich-text | `apps/core/richtext.py::sanitize` (короткие поля), `apps/core/richtext.py::sanitize_page` (страницы), `apps/core/richtext.py::to_plain` (фид, PDF, JSON-LD) | — |
 
+### 4.2a. Детальная страница объекта читает свою структуру (M6, стопки 18–19)
+
+Вьюха детальной страницы любого из двенадцати видов (`apps/core/object_structure.py::KINDS`) берёт
+`own_page` через `apps/core/detail_parts.py::object_page` и рисует по `apps/core/detail_parts.py::page_config`
+— общая страница типа или копия объекта. Подробно — `docs/codemap-object-structure.md` §4 и §8. Для витрины важно:
+
+- ответ, к которому применён черновик превью, не кэшируется: `apps/core/detail_parts.py::draft_applies` → `no-store`;
+- закреплённые 🔒 разделы («Kontakt» у «Über uns», «Versandkosten» у «Versand», PAngV) не скрываются и стоят на
+  месте реестра: `apps/core/detail_parts.py::locked_keys`, `apps/core/detail_parts.py::locked_in_place`;
+- старый хост `seite:<slug>` читается только по одному правилу — `apps/core/object_structure.py::reads_old_host`;
+- поток разделов Kombi — `apps/orders/public_views.py::_combo_flow`; сбой построения — предупреждение в лог и
+  прежняя разметка, а не 500 (`apps/orders/public_views.py::_safe_combo_flow`);
+- своя текстовая страница — `apps/core/content_page_views.py::storefront_page` (`_text_blocks`, `_text_flow`).
+
 ### 4.3. Кэш страниц: ключи и сброс
 
 Мимо кэша главной (`apps/core/pagecache.py::cache_storefront_page`): TTL 0, не GET, любой

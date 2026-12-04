@@ -196,7 +196,8 @@ def brief(plan_text: str, name: str, stack: str, plan_path: str, stack_branch: s
         "расход, красные и замещённые прогоны CI, таблица «агент · шагов · контекст в конце» (и у координатора). "
         "Прогони `uv run python scripts/agent_steps.py docs/fb33-handoff-2026-11-24.md` и впиши в передачу, "
         "кто был выше потолка; таблицу `uv run python scripts/agent_reads.py` (чтений до первой правки, карта, "
-        "модель — замер T-30) — туда же. Напиши мне имя ветки. В `main` — только по моему «своди».",
+        "модель — замер T-30) — туда же; `uv run python scripts/map_drift.py --base origin/main` — новые имена, которых "
+        "нет в картах: допиши карту области в том же коммите (T-32). Напиши мне имя ветки. В `main` — только по моему «своди».",
     ]
     if me.model:
         lines[2:2] = [

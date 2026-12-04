@@ -319,16 +319,25 @@ zeigen» и SEO → `store_items` → чистка подписей плашек
 Читатель текста блока берёт `apps/core/block_catalog.py::active_data` (запомненные поля другого
 вида блока — `INACTIVE_FIELDS`), а не сырое `data`. Журнал находок — `docs/skill-feedback.md`.
 
+### Со стопки 19
+
+- Экран страницы объекта без права на объект — «Nur ansehen» целиком: `apps/core/aufbau_draft.py::may_edit`,
+  `apps/core/site_schema_views.py::_read_only_rows` (действия правки сняты у строк; запись и так отказана сервером).
+- Параметр `von` принимает только существующую и видимую посетителю страницу:
+  `apps/core/site_schema.py::path_page_visible`.
+- SEO своей страницы `seite:<slug>` — часть черновика вне копии (`apps/core/aufbau_draft.py::OWN_ONLY_PARTS`);
+  остальное про страницы объектов — `docs/codemap-object-structure.md`, таблица «Точки стопки 19».
+
 ## 9. Соседние области
 
 | Область | Карта | Граница |
 |---|---|---|
 | своя структура объекта | `docs/codemap-object-structure.md` | коды `<вид>@<хост>`, ключ сессии `aufbau_own`, ветки `_own_*` в `aufbau_draft`, поле `structure`, перенос; экран и окно общие |
-| витрина | codemap-storefront (ещё нет) | рендер блоков, листинги, карточки, `detail_sections`, кэш страниц; редактор отдаёт конфиг, рисует витрина |
-| i18n | codemap-i18n (ещё нет) | каталоги `.po`, язык кабинета, оверлеи контента в целом; здесь — только переводы, набранные в окне (`block_i18n`, `labels_i18n`) |
-| кабинет | codemap-cabinet (ещё нет) | навигация, права (`view_perms`, `permissions`), шторка, формы объектов (включая вкладку со своими вопросами FAQ) |
-| сделки и деньги | codemap-deals-money (ещё нет) | ответы на свои вопросы формы в сделке (`form_answers`), подпись кнопки § 312j — не править |
-| склад, портал | codemap-inventory, codemap-portal (ещё нет) | прямых стыков нет |
+| витрина | `docs/codemap-storefront.md` | рендер блоков, листинги, карточки, `detail_sections`, кэш страниц; редактор отдаёт конфиг, рисует витрина |
+| i18n | `docs/codemap-i18n.md` | каталоги `.po`, язык кабинета, оверлеи контента в целом; здесь — только переводы, набранные в окне (`block_i18n`, `labels_i18n`) |
+| кабинет | `docs/codemap-cabinet.md` | навигация, права (`view_perms`, `permissions`), шторка, формы объектов (включая вкладку со своими вопросами FAQ) |
+| сделки и деньги | `docs/codemap-deals-money.md` | ответы на свои вопросы формы в сделке (`form_answers`), подпись кнопки § 312j — не править |
+| склад, портал | `docs/codemap-inventory.md`, `docs/codemap-portal.md` | прямых стыков нет |
 
 Ядро целиком — `docs/codemap-core.md`; единые точки — `docs/project-memory.md` §3.
 
