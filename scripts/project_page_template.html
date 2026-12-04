@@ -1,0 +1,217 @@
+<title>Карта проекта</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@500;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Раскладка: слева схема областей (узел = область, линия = импорты), справа — карточка выбранной; ниже таблицы и стопки. */
+:root {
+  --bg: #f3f5f6; --panel: #ffffff; --ink: #17232b; --muted: #5d6f7a; --line: #d5dde2;
+  --cool: #c9d6dd; --heat: #d9480f; --link: #6b8494; --ok: #2b8a3e; --warn: #c2410c;
+  --display: "Onest", "Inter", system-ui, sans-serif;
+  --body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #10181d; --panel: #18232a; --ink: #e6edf1; --muted: #93a5b0; --line: #2b3a43;
+  --cool: #33454f; --heat: #ff8a4c; --link: #7f99a8; --ok: #69db7c; --warn: #ffa94d; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #10181d; --panel: #18232a; --ink: #e6edf1; --muted: #93a5b0; --line: #2b3a43;
+  --cool: #33454f; --heat: #ff8a4c; --link: #7f99a8; --ok: #69db7c; --warn: #ffa94d; color-scheme: dark }
+body { background: var(--bg); color: var(--ink); font: 15px/1.5 var(--body); }
+.wrap { max-width: 1120px; margin: 0 auto; padding-block: 28px 56px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 36px; }
+h1 { font: 700 30px/1.15 var(--display); margin: 0; text-wrap: balance; }
+h2 { font: 700 19px/1.25 var(--display); margin: 0 0 4px; text-wrap: balance; }
+p { margin: 0; max-width: 68ch; }
+.meta, .note { color: var(--muted); font-size: 13px; }
+.meta code, td code, .files code { font: 12px var(--mono); }
+header { display: flex; flex-direction: column; gap: 8px; }
+.lead { font-size: 16px; }
+section { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.map { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 16px; align-items: start; }
+@media (max-width: 760px) { .map { grid-template-columns: minmax(0, 1fr); } }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 16px; min-width: 0; }
+svg { display: block; width: 100%; height: auto; }
+.edge { stroke: var(--link); opacity: .28; }
+.edge.on { stroke: var(--heat); opacity: .9; }
+.edge.off { opacity: .07; }
+.node circle { stroke: var(--ink); stroke-width: 1; cursor: pointer; }
+.node.sel circle { stroke-width: 3; }
+.node:focus-visible { outline: none; }
+.node:focus-visible circle { stroke: var(--heat); stroke-width: 3; }
+.node text { fill: var(--ink); font: 600 12.5px var(--body); pointer-events: none; }
+.node text.sub { fill: var(--muted); font: 11px var(--mono); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; color: var(--muted); font-size: 12.5px; }
+.swatch { display: inline-block; width: 44px; height: 9px; border-radius: 5px; vertical-align: middle; margin-right: 6px;
+  background: linear-gradient(90deg, var(--cool), var(--heat)); }
+.card h3 { font: 700 18px/1.2 var(--display); margin: 0 0 2px; }
+.kv { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; margin: 12px 0; }
+.kv div { display: flex; flex-direction: column; }
+.kv b { font: 600 20px/1.1 var(--mono); font-variant-numeric: tabular-nums; }
+.kv span { color: var(--muted); font-size: 12.5px; }
+.files { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.files li { display: flex; justify-content: space-between; gap: 10px; }
+.files code { overflow-wrap: anywhere; min-width: 0; }
+.files i { font: normal 12px var(--mono); color: var(--muted); white-space: nowrap; }
+.sub-h { font: 600 12px var(--body); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin-top: 14px; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 7px 10px 7px 0; border-bottom: 1px solid var(--line); white-space: nowrap; }
+th { font: 600 12px var(--body); letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+td.n, th.n { text-align: right; font-family: var(--mono); font-size: 13px; }
+.bar { display: inline-block; height: 8px; border-radius: 4px; background: var(--heat); vertical-align: middle; margin-right: 8px; min-width: 2px; }
+.bar.cover { background: var(--ok); }
+.flag { color: var(--warn); font-weight: 600; }
+.charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+@media (max-width: 760px) { .charts { grid-template-columns: minmax(0, 1fr); } }
+.chart text { fill: var(--muted); font: 11px var(--mono); }
+.chart .val { fill: var(--ink); }
+.chart rect { fill: var(--link); }
+.chart rect.last { fill: var(--heat); }
+.chart line { stroke: var(--line); }
+.chart line.goal { stroke: var(--ok); stroke-dasharray: 4 3; }
+.queue { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.queue li { display: grid; grid-template-columns: 34px 96px minmax(0, 1fr); gap: 10px; align-items: baseline; }
+.queue b { font: 600 14px var(--mono); }
+.pill { font-size: 12px; padding: 1px 8px; border-radius: 10px; border: 1px solid var(--line); color: var(--muted); text-align: center; }
+.pill.next { border-color: var(--heat); color: var(--heat); }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>Карта проекта</h1>
+    <p class="lead" id="lead"></p>
+    <p class="meta" id="meta"></p>
+  </header>
+
+  <section>
+    <h2>Области и связи между ними</h2>
+    <p class="note">Круг — область кода с картой. Размер — объём кода, цвет — сколько правок за период, линия — импорты между областями. Нажмите на круг.</p>
+    <div class="map">
+      <div class="panel">
+        <svg id="graph" viewBox="0 0 600 490" role="group" aria-label="Схема областей"></svg>
+        <div class="legend"><span><span class="swatch"></span>мало правок → много</span><span>толщина линии — число импортов</span></div>
+      </div>
+      <div class="panel card" id="card" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Где копятся правки и находки</h2>
+    <div class="scroll"><table id="areas"></table></div>
+    <p class="note">Находки — строки журнала ревью, где назван файл области. «После мержа» — то, что дошло до <code>main</code>.</p>
+  </section>
+
+  <section>
+    <h2>Где работа идёт, а карты нет</h2>
+    <p class="note">Приложения по числу правок за период. Покрытие — доля файлов, названных хотя бы в одной карте области.</p>
+    <div class="scroll"><table id="apps"></table></div>
+  </section>
+
+  <section>
+    <h2>Стопки: цена и переделки</h2>
+    <div class="charts">
+      <div class="panel"><div class="sub-h" style="margin-top:0">Расход на коммит, $</div><svg class="chart" id="cost" viewBox="0 0 480 220"></svg></div>
+      <div class="panel"><div class="sub-h" style="margin-top:0">Доля правок после ревью, %</div><svg class="chart" id="share" viewBox="0 0 480 220"></svg></div>
+    </div>
+    <p class="note">Расход снимается со стопки 11; у стопки без снятого расхода столбца нет. Пунктир — цель 20 %.</p>
+  </section>
+
+  <section>
+    <h2>Очередь стопок</h2>
+    <ul class="queue" id="queue"></ul>
+  </section>
+</div>
+
+<script>
+const D = /*DATA*/null;
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const fmt = (n) => Number(n).toLocaleString("ru-RU");
+const NS = "http://www.w3.org/2000/svg";
+const el = (tag, attrs, text) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; return e; };
+
+const areas = D.areas, maxC = Math.max(...areas.map((a) => a.commits), 1), maxL = Math.max(...areas.map((a) => a.loc), 1);
+const maxN = Math.max(...D.links.map((l) => l.n), 1);
+const heat = (c) => `color-mix(in oklab, var(--heat) ${Math.round(Math.sqrt(c / maxC) * 100)}%, var(--cool))`;
+const hot = [...areas].sort((a, b) => b.commits - a.commits)[0];
+const noisy = [...areas].sort((a, b) => b.findings - a.findings)[0];
+$("lead").textContent = `Больше всего правок за ${D.days} дней — «${hot.title}» (${fmt(hot.commits)}). Больше всего находок ревью — «${noisy.title}» (${noisy.findings}).`;
+$("meta").innerHTML = `Собрано из репозитория ${esc(D.generated)}, коммит <code>${esc(D.commit)}</code>. Обновить: <code>uv run python scripts/project_page.py --html &lt;файл&gt;</code>`;
+
+/* схема */
+const g = $("graph"), cx = 300, cy = 232, R = 165, pos = {};
+areas.forEach((a, i) => { const t = (i / areas.length) * 2 * Math.PI - Math.PI / 2; pos[a.id] = { x: cx + R * Math.cos(t), y: cy + R * Math.sin(t), t }; });
+const edges = D.links.map((l) => { const p = pos[l.a], q = pos[l.b];
+  const e = el("line", { x1: p.x, y1: p.y, x2: q.x, y2: q.y, class: "edge", "stroke-width": (0.6 + (l.n / maxN) * 7).toFixed(1) });
+  g.appendChild(e); return { l, e }; });
+const nodes = {};
+areas.forEach((a) => { const p = pos[a.id], r = 13 + Math.sqrt(a.loc / maxL) * 25;
+  const n = el("g", { class: "node", tabindex: 0, role: "button", "aria-label": `${a.title}: ${a.commits} правок` });
+  n.appendChild(el("circle", { cx: p.x, cy: p.y, r: r.toFixed(1), fill: heat(a.commits) }));
+  const out = r + 15, lx = p.x + Math.cos(p.t) * out, ly = p.y + Math.sin(p.t) * out;
+  const anchor = Math.abs(Math.cos(p.t)) < 0.3 ? "middle" : Math.cos(p.t) > 0 ? "start" : "end";
+  const up = Math.sin(p.t) < -0.3 ? -12 : 0;
+  n.appendChild(el("text", { x: lx, y: ly + 4 + up, "text-anchor": anchor }, a.title));
+  n.appendChild(el("text", { x: lx, y: ly + 18 + up, "text-anchor": anchor, class: "sub" }, `${fmt(a.commits)} правок`));
+  n.addEventListener("click", () => select(a.id));
+  n.addEventListener("keydown", (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); select(a.id); } });
+  g.appendChild(n); nodes[a.id] = n; });
+
+function select(id) {
+  const a = areas.find((x) => x.id === id);
+  for (const k in nodes) nodes[k].classList.toggle("sel", k === id);
+  edges.forEach(({ l, e }) => { const on = l.a === id || l.b === id; e.classList.toggle("on", on); e.classList.toggle("off", !on); });
+  const near = D.links.filter((l) => l.a === id || l.b === id).map((l) => ({ id: l.a === id ? l.b : l.a, n: l.n })).sort((x, y) => y.n - x.n).slice(0, 4);
+  const title = (i) => areas.find((x) => x.id === i).title;
+  $("card").innerHTML = `<h3>${esc(a.title)}</h3><div class="meta"><code>${esc(a.map)}</code></div>
+    <div class="kv">
+      <div><b>${fmt(a.commits)}</b><span>правок файлов за ${D.days} дней</span></div>
+      <div><b>${fmt(a.loc)}</b><span>строк в ${a.files} файлах</span></div>
+      <div><b>${a.findings}</b><span>находок ревью${a.after_merge ? `, из них <span class="flag">${a.after_merge} после мержа</span>` : ""}</span></div>
+      <div><b>${a.traps}</b><span>ловушек записано в карте</span></div>
+    </div>
+    <div class="sub-h">Чаще всего правят</div>
+    <ul class="files">${a.top.map((t) => `<li><code>${esc(t.path)}</code><i>${t.commits}</i></li>`).join("") || "<li>правок за период нет</li>"}</ul>
+    <div class="sub-h">Теснее всего связана с</div>
+    <ul class="files">${near.map((n) => `<li><span>${esc(title(n.id))}</span><i>${n.n} импортов</i></li>`).join("")}</ul>`;
+}
+select(hot.id);
+
+/* таблицы */
+const maxF = Math.max(...areas.map((a) => a.findings), 1);
+$("areas").innerHTML = `<tr><th>Область</th><th>Правок за ${D.days} дн.</th><th class="n">Находок</th><th class="n">После мержа</th><th class="n">Ловушек</th><th class="n">Файлов</th><th class="n">Строк</th></tr>` +
+  [...areas].sort((a, b) => b.commits - a.commits).map((a) => `<tr><td>${esc(a.title)}</td>
+   <td><span class="bar" style="width:${Math.round((a.commits / maxC) * 120)}px"></span>${fmt(a.commits)}</td>
+   <td class="n">${a.findings}</td><td class="n ${a.after_merge ? "flag" : ""}">${a.after_merge}</td><td class="n">${a.traps}</td>
+   <td class="n">${a.files}</td><td class="n">${fmt(a.loc)}</td></tr>`).join("");
+const apps = D.apps.filter((r) => r.commits > 0).slice(0, 12), maxA = Math.max(...apps.map((r) => r.commits), 1);
+$("apps").innerHTML = `<tr><th>Приложение</th><th>Правок за ${D.days} дн.</th><th>Покрытие картами</th><th class="n">Файлов</th><th class="n">Строк</th></tr>` +
+  apps.map((r) => { const cov = Math.round((r.mapped / r.files) * 100);
+    return `<tr><td><code>apps/${esc(r.app)}</code></td>
+   <td><span class="bar" style="width:${Math.round((r.commits / maxA) * 120)}px"></span>${fmt(r.commits)}</td>
+   <td><span class="bar cover" style="width:${Math.max(cov, 1)}px"></span><span class="${cov < 30 ? "flag" : ""}">${cov} %</span></td>
+   <td class="n">${r.files}</td><td class="n">${fmt(r.loc)}</td></tr>`; }).join("");
+
+/* столбики стопок: одна шкала на график, подпись значения над столбцом */
+function bars(svg, rows, value, digits, goal) {
+  const W = 480, H = 220, L = 30, B = 26, T = 16, vals = rows.map(value), max = Math.max(...vals.filter((v) => v != null), goal || 0) * 1.12;
+  const y = (v) => T + (H - T - B) * (1 - v / max), step = (W - L - 6) / rows.length, bw = Math.min(step * 0.62, 26);
+  [0, max / 2, max].forEach((t) => { svg.appendChild(el("line", { x1: L, x2: W, y1: y(t), y2: y(t) }));
+    svg.appendChild(el("text", { x: L - 5, y: y(t) + 4, "text-anchor": "end" }, t.toFixed(t < 10 ? 1 : 0))); });
+  if (goal) svg.appendChild(el("line", { class: "goal", x1: L, x2: W, y1: y(goal), y2: y(goal) }));
+  rows.forEach((r, i) => { const x = L + step * i + (step - bw) / 2, v = vals[i];
+    svg.appendChild(el("text", { x: x + bw / 2, y: H - 8, "text-anchor": "middle" }, r.stack));
+    if (v == null) return;
+    svg.appendChild(el("rect", { x, y: y(v), width: bw, height: Math.max(y(0) - y(v), 1), rx: 2, class: i === rows.length - 1 ? "last" : "" }));
+    svg.appendChild(el("text", { x: x + bw / 2, y: y(v) - 4, "text-anchor": "middle", class: "val" }, v.toFixed(digits))); });
+}
+const costed = D.stacks.filter((s) => s.cost != null);
+bars($("cost"), costed, (s) => s.cost / s.commits, 1);
+bars($("share"), D.stacks, (s) => (s.review != null ? (s.review / s.commits) * 100 : null), 0, 20);
+
+const firstNext = D.queue.findIndex((q) => q.status !== "в main");
+$("queue").innerHTML = D.queue.slice(Math.max(firstNext - 3, 0)).map((q, i, arr) => {
+  const next = q.status !== "в main" && (i === 0 || arr[i - 1].status === "в main");
+  return `<li><b>${esc(q.stack)}</b><span class="pill ${next ? "next" : ""}">${next ? "следующая" : esc(q.status)}</span><span>${esc(q.what.replace(/`/g, ""))}</span></li>`; }).join("");
+</script>
