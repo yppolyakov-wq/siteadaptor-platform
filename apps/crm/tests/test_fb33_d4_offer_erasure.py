@@ -27,6 +27,8 @@ pytestmark = pytest.mark.django_db
 #: (token, статус, даты, валюта) или ссылки (conversation, customer, order).
 PII_FIELDS = ("customer_name", "customer_email", "note")
 
+_RED = pytest.mark.xfail(strict=True, reason="FB-33 D4 ревью 3: ещё не сделано")
+
 
 @pytest.fixture(autouse=True)
 def _tenant_urlconf(settings):
@@ -347,6 +349,75 @@ def test_linked_offer_customer_mail_to_snapshot_address_wiped():
     dsgvo.erase_customer(customer)
     _assert_erased(offer)
     assert _mail_wiped(f"offer:{offer.pk}:sent:customer")
+
+
+def _review(email="erika@example.com"):
+    from apps.reviews.models import Review
+
+    return Review.objects.create(
+        entity_kind="product",
+        entity_id=uuid.uuid4(),
+        author_name="Erika",
+        email=email,
+        rating=5,
+    )
+
+
+@_RED
+def test_cli_export_email_only_review_includes_review():
+    """CLI-выгрузка по адресу без карточки показывает копии по адресу, которые `--delete`
+    стирает (здесь — отзыв)."""
+    import json
+
+    review = _review()
+    payload = json.loads(_cli("--email", "erika@example.com"))
+    rows = payload["email_linked"]["reviews.Review"]
+    assert [row["id"] for row in rows] == [str(review.pk)]
+
+
+@_RED
+def test_fk_offer_customer_mail_to_old_address_wiped():
+    """Предложение с FK отправлено на старый адрес, карточка сменила адрес: письмо клиенту о
+    нём (на старый адрес) стирается по ключу."""
+    customer = _customer(email="new@example.com")
+    offer = _offer(email="old@example.com", customer=customer)
+    _mail(f"offer:{offer.pk}:sent:customer", recipient="old@example.com")
+    dsgvo.erase_customer(customer)
+    assert _mail_wiped(f"offer:{offer.pk}:sent:customer")
+
+
+def test_neighbour_offer_customer_mail_stays():
+    """Граница префикса: ключ `offer:<pk>:` не задевает ключ с pk, начинающимся так же."""
+    customer = _customer()
+    offer = _offer()
+    _mail(f"offer:{offer.pk}:sent:customer", recipient="erika@example.com")
+    _mail(f"offer:{offer.pk}0:sent:customer", recipient="max@example.com")
+    dsgvo.erase_customer(customer)
+    assert _mail_wiped(f"offer:{offer.pk}:sent:customer")
+    assert not _mail_wiped(f"offer:{offer.pk}0:sent:customer")
+
+
+@_RED
+def test_cli_trimmed_email_finds_spaced_card_and_copies():
+    """CLI с обрезанным адресом находит карточку и копии, записанные адресом с пробелами."""
+    from apps.notifications.models import Notification
+
+    spaced = " Erika@Example.COM "
+    customer = _customer(email=spaced)
+    review = _review(email=spaced)
+    n = Notification.objects.create(
+        dedupe_key="resv:y:confirmed:customer",
+        type="reservation",
+        recipient=spaced,
+        subject="Ihre Reservierung, Erika Muster",
+        status="sent",
+    )
+    _cli("--email", "erika@example.com", "--delete")
+    customer.refresh_from_db()
+    review.refresh_from_db()
+    n.refresh_from_db()
+    assert customer.name == dsgvo.ANONYMIZED_NAME
+    assert review.email == "" and n.subject == ""
 
 
 def test_offer_fields_with_personal_data_are_all_in_policy():
