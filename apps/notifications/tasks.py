@@ -80,16 +80,11 @@ def retry_failed(*, now=None, limit=200) -> int:
     минуту терял письмо клиенту навсегда. Постоянные ошибки не повторяем."""
     from datetime import timedelta
 
-    from django.db import connection, transaction
     from django.db.models import Q
 
-    from apps.core.fsm import IllegalTransition
-
-    from . import services
     from .models import Notification
 
     now = now or timezone.now()
-    sm = NotificationSM()
     requeued = 0
     # Ревью волны 2: только свежие сбои (сутки) — после деплоя не рассылаем старые
     # напоминания/подтверждения; постоянные ошибки и пауза — в запросе, чтобы они не
@@ -110,21 +105,33 @@ def retry_failed(*, now=None, limit=200) -> int:
     for n in rows:
         if n.updated_at > now - timedelta(minutes=10 * (2 ** max(n.attempts - 1, 0))):
             continue
-        try:
-            sm.apply(n, PENDING)
-        except IllegalTransition:
-            continue  # параллельный проход уже вернул в очередь
-        nid, attempt, schema = str(n.id), n.attempts, connection.schema_name
-        # FB-33 D1: брокер снова недоступен — строка возвращается в FAILED (а не остаётся
-        # pending навсегда), проход идёт дальше (`services._enqueue`).
-        transaction.on_commit(
-            lambda nid=nid, attempt=attempt, schema=schema: services._enqueue(
-                nid, schema, f"send:{nid}:retry{attempt}"
-            )
-        )
-        requeued += 1
+        if _requeue_row(n):
+            requeued += 1
     _report_stuck(now)
     return requeued
+
+
+def _requeue_row(n) -> bool:
+    """Вернуть упавшую строку в очередь → поставлена ли доставка.
+
+    FB-33 D1 (ревью): решение — по строке В БД под блокировкой. Объект прохода мог устареть
+    (параллельный проход или повторный `notify` уже вернули строку в очередь), а `apply` в тот
+    же статус — тихий no-op: без перечитывания ставилась вторая задача с другим ключом."""
+    from django.db import connection, transaction
+
+    from . import services
+    from .models import Notification
+
+    with transaction.atomic():
+        row = Notification.objects.select_for_update().filter(pk=n.pk).first()
+        if row is None or row.status != FAILED:
+            return False
+        NotificationSM().apply(row, PENDING)
+        nid, attempt, schema = str(row.id), row.attempts, connection.schema_name
+        # Брокер снова недоступен — строка возвращается в FAILED (а не остаётся pending
+        # навсегда), проход идёт дальше (`services._enqueue`).
+        transaction.on_commit(lambda: services._enqueue(nid, schema, f"send:{nid}:retry{attempt}"))
+    return True
 
 
 #: FB-33 D1: pending дольше этого срока — доставка не была поставлена (старый сбой).
