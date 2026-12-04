@@ -401,27 +401,18 @@ def _refund_given_up(schema: str, order, tenant, state: str) -> None:
             logger.warning("refund-retry %s: флаг письма не записан — заказ %s", schema, order.pk)
 
 
-def retry_late_refunds(now=None) -> int:
-    """FB-33 M2i-7.1 (ревью): повторить возврат оплаты отменённых заказов текущей схемы.
-
-    Оплата пришла к отменённому заказу, а возврат не прошёл (сбой Stripe) — заказ остался
-    «отменён · оплачен» (`payments.refund_open`). Отмена заказа всегда возвращает оплату,
-    поэтому такое сочетание — незавершённый возврат; повтор безопасен: Stripe узнаёт его
-    по ключу идемпотентности. Только свежие платежи (`REFUND_RETRY_DAYS`), ограниченное
-    число попыток — дальше владелец возвращает сам (письмо о сбое и пометка в карточке).
-    → сколько заказов стало «возвращено»."""
-    from django.db import connection
+def _late_refunds_due(now, tenant) -> list:
+    """Заказы к повтору возврата: свежий платёж Stripe с открытым остатком, статус роли
+    cancelled, оплачен картой — и возврат действительно не состоялся
+    (`payments._late_refund_open`: встроенный `cancelled` — по состоянию, свой статус отмены
+    и `returned` — по факту сбоя). Свежие первыми: исчерпанные не держат окно."""
     from django.db.models import F
-    from django_tenants.utils import get_tenant_model
 
-    from apps.core import payment_holds, refunds
+    from apps.core import status_registry
     from apps.core.models import DealPayment
 
-    from .payments import _cancelled_statuses
+    from .payments import _late_refund_open
 
-    now = now or timezone.now()
-    schema = connection.schema_name
-    tenant = get_tenant_model().objects.filter(schema_name=schema).first()
     fresh = (
         DealPayment.objects.filter(
             deal_kind="order",
@@ -431,17 +422,43 @@ def retry_late_refunds(now=None) -> int:
         .exclude(stripe_payment_intent="")
         .values_list("deal_id", flat=True)
     )
-    due = list(
+    candidates = (
         Order.objects.filter(
             pk__in=fresh,
-            # ревью D3: тот же набор, что у вебхука (свой статус отмены без «ohne Erstattung»)
-            status__in=_cancelled_statuses(tenant),
+            status__in=status_registry.cancelled_statuses_for("order", tenant),
             payment_state=Order.PAYMENT_PAID,
             payment_method=Order.METHOD_STRIPE,
         )
         .exclude(stripe_payment_intent="")
-        .order_by("-created_at")[:ABANDONED_BATCH]  # свежие первыми: исчерпанные не держат окно
+        .order_by("-created_at")
     )
+    due = []
+    for order in candidates.iterator():
+        if _late_refund_open(order, tenant):
+            due.append(order)
+            if len(due) >= ABANDONED_BATCH:
+                break
+    return due
+
+
+def retry_late_refunds(now=None) -> int:
+    """FB-33 M2i-7.1 (ревью): повторить возврат оплаты отменённых заказов текущей схемы.
+
+    Оплата пришла к отменённому заказу, а возврат не прошёл (сбой Stripe) — заказ остался
+    «отменён · оплачен» (`payments.refund_open`). Отмена заказа всегда возвращает оплату,
+    поэтому такое сочетание — незавершённый возврат; повтор безопасен: Stripe узнаёт его
+    по ключу идемпотентности. Свой статус отмены и `returned` — только при факте сбоя
+    возврата (`_late_refunds_due`, ревью D3, круг 2). Только свежие платежи (`REFUND_RETRY_DAYS`), ограниченное
+    число попыток — дальше владелец возвращает сам (письмо о сбое и пометка в карточке).
+    → сколько заказов стало «возвращено»."""
+    from django.db import connection
+    from django_tenants.utils import get_tenant_model
+
+    from apps.core import payment_holds, refunds
+
+    now = now or timezone.now()
+    schema = connection.schema_name
+    tenant = get_tenant_model().objects.filter(schema_name=schema).first()
     # FB-33 D4a: повтор возврата второго платежа — общий для видов сделок, в ядре; его сбой
     # не отменяет повтор главного ниже (§10.8)
     done = 0
@@ -449,6 +466,11 @@ def retry_late_refunds(now=None) -> int:
         done = payment_holds.retry_extra_refunds(now)  # все виды с книгой
     except Exception:  # noqa: BLE001
         logger.exception("refund-retry %s: повтор вторых платежей упал", schema)
+    try:
+        due = _late_refunds_due(now, tenant)
+    except Exception:  # noqa: BLE001 — битые настройки статусов не роняют beat
+        logger.exception("refund-retry %s: отбор заказов упал", schema)
+        return done
     if not due:
         return done
     for order in due:

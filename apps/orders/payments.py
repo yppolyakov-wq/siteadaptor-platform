@@ -106,29 +106,37 @@ def payment_processing(order) -> bool:
     return order.payment_state == Order.PAYMENT_UNPAID and bool(order.stripe_payment_intent)
 
 
-def _cancelled_statuses(tenant=None) -> tuple[str, ...]:
-    """FB-33 D3: коды «отменён — деньги назад» для оплаты заказа (поздняя оплата, пометка
-    «Rückerstattung offen», платёж «в пути», повтор возврата `retry_late_refunds`):
-    встроенный `cancelled` + СВОИ статусы бизнеса с ролью cancelled БЕЗ «ohne Erstattung»
-    (`no_refund`). Не входят (ревью D3): своя отмена «ohne Erstattung» — деньги у бизнеса по
-    решению владельца; встроенный `returned` — как до D3 (расширение — решение владельца).
-    Для них второй платёж идёт путём второго платежа: назад только он.
-    Под `schema_context` вебхука тенант — по схеме (как `payment_holds.settle_late_payment`:
-    иначе свои статусы не видны); тенант не найден — только встроенный, WARNING."""
+def _schema_tenant():
+    """Тенант текущей схемы (под `schema_context` вебхука и beat `connection.tenant` не тот);
+    не найден — None и WARNING со схемой."""
     from django.db import connection
     from django_tenants.utils import get_tenant_model
 
-    from apps.core import status_registry
-
-    from .models import Order
-
-    if tenant is None:
-        tenant = get_tenant_model().objects.filter(schema_name=connection.schema_name).first()
+    tenant = get_tenant_model().objects.filter(schema_name=connection.schema_name).first()
     if tenant is None:
         logger.warning(
             "order cancel statuses: tenant for schema %s not found — built-in only",
             connection.schema_name,
         )
+    return tenant
+
+
+def _cancelled_statuses(tenant=None) -> tuple[str, ...]:
+    """FB-33 D3: коды «отменён — деньги назад» для поздней оплаты и платежа «в пути» заказа
+    (`_is_late_new_payment`, `mark_order_paid`, `mark_order_processing`): встроенный
+    `cancelled` + СВОИ статусы бизнеса с ролью cancelled БЕЗ «ohne Erstattung»
+    (`no_refund`). Не входят (ревью D3): своя отмена «ohne Erstattung» — деньги у бизнеса по
+    решению владельца; встроенный `returned` — как до D3 (расширение — решение владельца).
+    Для них второй платёж идёт путём второго платежа: назад только он.
+    Пометка и повтор возврата — НЕ по этому набору, а `_late_refund_open` (по факту сбоя).
+    Тенант — по схеме (`_schema_tenant`); не найден — только встроенный."""
+    from apps.core import status_registry
+
+    from .models import Order
+
+    if tenant is None:
+        tenant = _schema_tenant()
+    if tenant is None:
         return (Order.STATUS_CANCELLED,)
     custom = status_registry.custom_descriptors(tenant, "order")
     return (Order.STATUS_CANCELLED,) + tuple(
@@ -136,10 +144,19 @@ def _cancelled_statuses(tenant=None) -> tuple[str, ...]:
     )
 
 
-def _late_refund_open(order, cancelled=None) -> bool:
-    """Отменённый заказ (`_cancelled_statuses`: без «ohne Erstattung» и `returned`),
-    оплаченный онлайн, деньги не возвращены: такая отмена всегда возвращает оплату, значит
-    возврат не прошёл (сбой Stripe). `cancelled` — коды отмены, если уже прочитаны."""
+def _late_refund_open(order, tenant=None) -> bool:
+    """Возврат оплаты отменённого заказа не состоялся — пометка «Rückerstattung offen» и
+    повтор `tasks.retry_late_refunds` (одно правило, ревью D3, круг 2). Заказ оплачен
+    онлайн (paid · Stripe · главный платёж), деньги не возвращены, и:
+    - встроенный `cancelled` — по состоянию (как до D3): такая отмена всегда возвращает
+      оплату, значит возврат не прошёл;
+    - любой СВОЙ статус роли cancelled (в т. ч. «ohne Erstattung») и `returned` — только при
+      ФАКТЕ сбоя возврата (`refunds.refund_failure_open`: письмо владельцу о сбое новее
+      последнего возврата по книге). Иначе правка своих статусов задним числом (роль →
+      cancelled, снятие «ohne Erstattung») вернула бы заказ, оставленный бизнесу.
+    `tenant` — если уже прочитан (иначе по схеме)."""
+    from apps.core import refunds, status_registry
+
     from .models import Order
 
     if not (
@@ -148,9 +165,13 @@ def _late_refund_open(order, cancelled=None) -> bool:
         and order.stripe_payment_intent
     ):
         return False
-    if cancelled is None:
-        cancelled = _cancelled_statuses()
-    return order.status in cancelled
+    if order.status == Order.STATUS_CANCELLED:
+        return True
+    if tenant is None:
+        tenant = _schema_tenant()
+    if order.status not in status_registry.cancelled_statuses_for("order", tenant):
+        return False
+    return refunds.refund_failure_open("order", order)
 
 
 def refund_open(order) -> bool:
@@ -737,7 +758,7 @@ def mark_order_paid(
             # карточке и письмо, повтор — `retry_late_refunds`).
             payment_holds.settle_extra_safely("order", order, intent=payment_intent)
         order.refresh_from_db(fields=["payment_state"])
-        if newly_paid and _late_refund_open(order, cancelled_codes):
+        if newly_paid and _late_refund_open(order):
             logger.error("order %s: late payment on a cancelled order is not refunded", order.pk)
         # FB-33 M2i-7: письма, не ушедшие без адреса, — после записи адреса И на повторе
         # вебхука (ревью п.1: сбой постановки после записи иначе терял их навсегда).

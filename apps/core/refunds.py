@@ -915,19 +915,33 @@ def refund_failure_open(kind: str, obj) -> bool:
     (`FAILED_OPEN_REASONS`) новее последнего возврата по книге сделки (`refunded_at`).
     Возврат потом прошёл (повтор, вручную в кабинете) — книга новее письма, факта нет.
     Не видно: письмо не поставлено (у владельца нет адреса, сбой постановки) — тогда
-    пометки нет (ложная пометка хуже: приглашает вернуть законно оставленное). +2 запроса."""
+    пометки нет (ложная пометка хуже: приглашает вернуть законно оставленное). +2–3 запроса.
+
+    Ревью D3, круг 2 — дополнительные условия (не вместо факта): бизнес оставил деньги себе
+    (запись «{id}:retained», `money_contract.retain_on_cancel`: «nicht erstatten», неявка) —
+    факта нет; у сделки в `NO_REFUND_TARGETS` (неявка, истёкшее удержание) не считаются
+    письма `partial` (частичный возврат — Minderung, переплата — шёл до неявки и не делает
+    её незавершённым возвратом); письмо `cancel` (поздняя оплата истёкшего удержания не
+    вернулась) — считается. Надёжного момента отмены у сделок нет — письма не отсекаются по
+    нему."""
     from django.db.models import Max, Q
 
     from apps.core.models import DealPayment
+    from apps.finance.models import RevenueEntry
     from apps.notifications.models import Notification
 
+    if RevenueEntry.objects.filter(source=kind, source_ref=f"{obj.pk}:retained").exists():
+        return False
     last = DealPayment.objects.filter(deal_kind=kind, deal_id=obj.pk).aggregate(
         last=Max("refunded_at")
     )["last"]
-    reasons = Q()
-    for reason in FAILED_OPEN_REASONS:
-        reasons |= Q(dedupe_key__startswith=_failed_key_prefix(kind, obj.pk, reason))
-    failures = Notification.objects.filter(reasons, type="refund_failed_owner")
+    reasons = FAILED_OPEN_REASONS
+    if getattr(obj, "status", "") in NO_REFUND_TARGETS:
+        reasons = tuple(r for r in reasons if r != "partial")
+    match = Q()
+    for reason in reasons:
+        match |= Q(dedupe_key__startswith=_failed_key_prefix(kind, obj.pk, reason))
+    failures = Notification.objects.filter(match, type="refund_failed_owner")
     if last is not None:
         failures = failures.filter(created_at__gt=last)
     return failures.exists()
