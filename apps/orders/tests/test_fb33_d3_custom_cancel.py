@@ -123,3 +123,99 @@ def test_builtin_cancel_unchanged(stripe_refunds):
     _paid(order, "pi_late")
     assert order.payment_state == Order.PAYMENT_REFUNDED
     assert payments.refund_open(order) is False
+
+
+# --- FB-33 D3, правки ревью: набор «отмена» для оплаты заказа -------------------------
+# = встроенный `cancelled` + СВОИ коды роли cancelled без «ohne Erstattung» (`no_refund`).
+# Встроенный `returned` и своя отмена «ohne Erstattung» — не отмена для поздней оплаты:
+# второй платёж к такому заказу идёт путём второго платежа (как на ветке D2) — назад
+# только он, главный платёж остаётся у бизнеса.
+
+STORNO_OHNE = "storno_ohne"
+
+
+def _with_no_refund_code(biz):
+    biz.site_config = {
+        "status_defs": {
+            "order": [
+                {"code": STORNO, "role": "cancelled"},
+                {"code": STORNO_OHNE, "role": "cancelled", "no_refund": True},
+            ]
+        },
+        "status_edges": {"order": [{"src": "new", "dst": STORNO}]},
+    }
+    biz.save()
+
+
+def _set_status(order, status):
+    Order.objects.filter(pk=order.pk).update(status=status)
+    order.refresh_from_db()
+
+
+def _row(order, intent):
+    return DealPayment.objects.get(
+        deal_kind="order", deal_id=order.pk, stripe_payment_intent=intent
+    )
+
+
+@pytest.mark.parametrize("status", [STORNO_OHNE, Order.STATUS_RETURNED])
+def test_second_payment_to_no_refund_custom_cancel_refunds_only_second(
+    status, biz, stripe_refunds, caplog
+):
+    """Ревью D3 п.1–2 (CRITICAL): отмена «ohne Erstattung» и `returned` — второй платёж
+    назад один (как на D2), главный платёж не трогается, ложного ERROR нет."""
+    _with_no_refund_code(biz)
+    order = _paid(_order(hours_ago=1, email="gast@example.com"), "pi_main")
+    _set_status(order, status)
+    stripe_refunds.clear()
+    caplog.set_level("ERROR", logger="apps.orders.payments")
+    order = _paid(order, "pi_second", amount_cents=1000)
+    assert [c["payment_intent"] for c in stripe_refunds] == ["pi_second"]
+    assert _row(order, "pi_main").refunded_cents == 0
+    assert _row(order, "pi_second").refunded_cents == 1000
+    assert order.payment_state == Order.PAYMENT_PAID
+    assert order.stripe_payment_intent == "pi_main"
+    assert "is not refunded" not in caplog.text
+
+
+def test_no_flag_on_no_refund_custom_cancel_order(biz, stripe_refunds):
+    """Ревью D3 п.3: заказ, отменённый «ohne Erstattung» и оплаченный картой, — деньги у
+    бизнеса по решению владельца, пометки «Rückerstattung offen» нет."""
+    _with_no_refund_code(biz)
+    order = _paid(_order(hours_ago=1, email="gast@example.com"), "pi_main")
+    _set_status(order, STORNO_OHNE)
+    assert order.payment_state == Order.PAYMENT_PAID
+    assert payments.refund_open(order) is False
+
+
+def test_retry_late_refunds_custom_cancel(monkeypatch):
+    """Ревью D3 п.6: свой статус отмены с упавшим поздним возвратом помечен — beat его
+    повторяет (как встроенный `cancelled`)."""
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from apps.orders import tasks
+
+    def declined(**kw):
+        raise stripe.error.CardError("declined", None, "card_declined")
+
+    monkeypatch.setattr("apps.billing.connect.refund", declined)
+    order = _order(hours_ago=1)
+    _storno(order)
+    _paid(order, "pi_late")
+    assert payments.refund_open(order) is True
+    calls = []
+    monkeypatch.setattr("apps.billing.connect.refund", lambda **kw: calls.append(kw))
+    tasks.retry_late_refunds(timezone.now() + timedelta(hours=1))
+    order.refresh_from_db()
+    assert [c["payment_intent"] for c in calls] == ["pi_late"]
+    assert order.payment_state == Order.PAYMENT_REFUNDED
+
+
+def test_cancelled_statuses_without_tenant_warns(biz, caplog):
+    """Ревью D3 п.9: тенант схемы не найден — встроенная отмена и WARNING со схемой."""
+    type(biz).objects.filter(pk=biz.pk).update(schema_name="d3_elsewhere")
+    caplog.set_level("WARNING", logger="apps.orders.payments")
+    assert payments._cancelled_statuses() == (Order.STATUS_CANCELLED,)
+    assert connection.schema_name in caplog.text
