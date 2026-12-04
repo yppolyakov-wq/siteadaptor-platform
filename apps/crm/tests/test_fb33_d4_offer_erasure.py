@@ -27,8 +27,6 @@ pytestmark = pytest.mark.django_db
 #: (token, статус, даты, валюта) или ссылки (conversation, customer, order).
 PII_FIELDS = ("customer_name", "customer_email", "note")
 
-_RED = pytest.mark.xfail(strict=True, reason="FB-33 D4 блокер: ещё не сделано")
-
 
 @pytest.fixture(autouse=True)
 def _tenant_urlconf(settings):
@@ -48,8 +46,7 @@ def _offer(email="erika@example.com", name="Erika Muster", status="declined", **
         customer_email=email,
         note="Hallo Erika, Lieferung an Musterweg 1, Tel. 0170 1",
         status=status,
-        valid_until=datetime.date(2030, 1, 1),
-        **kw,
+        **{"valid_until": datetime.date(2030, 1, 1), **kw},
     )
     OfferLine.objects.create(offer=offer, title="Sonderanfertigung", unit_price=Decimal("45.00"))
     return offer
@@ -215,7 +212,6 @@ def _thread_linked_open_offer(customer):
     return offer
 
 
-@_RED
 @pytest.mark.parametrize("link", ["email", "thread"])
 def test_open_unlinked_offer_blocks_erasure(link):
     """Решение владельца «блокировать так же»: открытое предложение без FK, которое правило
@@ -247,7 +243,6 @@ def test_closed_unlinked_offer_does_not_block(status):
     _assert_erased(offer)
 
 
-@_RED
 def test_cli_email_without_card_open_offer_blocks():
     """CLI по адресу без карточки: открытое предложение по адресу — тот же блокер."""
     from django.core.management.base import CommandError

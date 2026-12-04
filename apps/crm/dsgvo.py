@@ -331,14 +331,36 @@ def erasure_blockers(customer, tenant=None) -> list:
     from apps.promotions.tasks import open_deal_q
 
     blocked = Customer.objects.filter(pk=customer.pk).filter(open_deal_q(tenant)).exists()
-    if not blocked:
+    # FB-33 D4 (владелец: «блокировать так же»): открытое предложение без FK, которое
+    # `_unlinked_offers` относит к клиенту, держит стирание, как предложение по FK
+    if not blocked and not _live_unlinked_offer(customer.email, customer):
         return []
-    return [
-        _(
-            "Der Kunde hat noch eine offene Bestellung, Buchung, ein offenes Angebot oder "
-            "eine unbezahlte Rechnung. Bitte zuerst abschließen oder stornieren."
-        )
-    ]
+    return list(_BLOCKED)
+
+
+def email_erasure_blockers(email) -> list:
+    """Блокер для адреса без карточки (CLI): живое предложение без FK по адресу."""
+    return list(_BLOCKED) if _live_unlinked_offer(email) else []
+
+
+def _live_unlinked_offer(email, customer=None) -> bool:
+    from django.apps import apps as django_apps
+
+    from apps.promotions.tasks import live_offer_q
+
+    ids = [pk for pks in _unlinked_offers(email, customer).values() for pk in pks]
+    if not ids:
+        return False
+    Offer = django_apps.get_model("orders.Offer")
+    return Offer.objects.filter(live_offer_q(), pk__in=ids).exists()
+
+
+_BLOCKED = [
+    _(
+        "Der Kunde hat noch eine offene Bestellung, Buchung, ein offenes Angebot oder "
+        "eine unbezahlte Rechnung. Bitte zuerst abschließen oder stornieren."
+    )
+]
 
 
 def _anonymize_customer(customer):

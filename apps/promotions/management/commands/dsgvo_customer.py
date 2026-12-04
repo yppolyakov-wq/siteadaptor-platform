@@ -151,6 +151,11 @@ def _erase(email: str, customer=None, tenant=None) -> dict:
         blockers = dsgvo.erasure_blockers(c, tenant)
         if blockers:
             raise CommandError(" ".join(str(b) for b in blockers))
+    # FB-33 D4: адрес без карточки — живое предложение по адресу держит так же
+    if email and not customers:
+        blockers = dsgvo.email_erasure_blockers(email)
+        if blockers:
+            raise CommandError(" ".join(str(b) for b in blockers))
 
     stats: dict = {"customers_anonymized": len(customers)}
     with transaction.atomic():
