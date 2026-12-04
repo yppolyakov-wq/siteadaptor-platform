@@ -127,3 +127,38 @@ def test_job_and_already_settled_deals_never_reach_the_late_path(monkeypatch):
     type(stay).objects.filter(pk=stay.pk).update(payment_state="paid")
     assert advance.on_advance_paid(inv, source="bank") is None
     assert _paid_rows(stay) == []
+
+
+# --- правки ревью (круг 1) ---------------------------------------------------------
+
+
+def test_late_refund_db_error_keeps_invoice_paid(monkeypatch, caplog):
+    """Ошибка БД в возврате ломала бы транзакцию перехода «bezahlt»: возврат идёт в своей
+    точке сохранения, оплата документа остаётся, письмо владельцу ставится."""
+    from django.db import connection
+
+    from apps.notifications.models import Notification
+
+    stay = _stay()
+    inv = advance.create_advance_invoice("stay", stay, TENANT)
+    mails = []
+
+    def db_error(kind, obj, *, newly_paid):
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT 1/0")
+
+    def mail(kind, obj, tenant, **kw):
+        Notification.objects.count()  # транзакция жива: письмо можно записать
+        mails.append(kind)
+
+    monkeypatch.setattr(payment_holds, "settle_late_payment", db_error)
+    monkeypatch.setattr(refunds, "_notify_owner_failed", mail)
+    with caplog.at_level(logging.ERROR):
+        InvoiceSM().apply(inv, "paid", source="bank")
+    inv.refresh_from_db()
+    stay.refresh_from_db()
+    assert inv.status == "paid" and stay.payment_state == "deposit"
+    assert sum(r.amount_cents for r in _paid_rows(stay)) == 5000
+    assert mails == ["stay"]
+    crashed = [r for r in caplog.records if "refund of a late payment crashed" in r.getMessage()]
+    assert crashed and connection.schema_name in crashed[0].getMessage()  # схема — в логе

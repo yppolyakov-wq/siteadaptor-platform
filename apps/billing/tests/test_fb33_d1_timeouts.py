@@ -256,3 +256,43 @@ def test_retries_are_bounded_then_the_error_surfaces(flaky):
     with pytest.raises(stripe.error.APIConnectionError):
         connect.refund(connect_id="acct_1", payment_intent="pi_9", idempotency_key="k")
     assert len(flaky.made[-1].seen) == connect.PAYMENT_RETRIES + 1
+
+
+# --- правки ревью (круг 1) ---------------------------------------------------------
+
+
+def test_payment_timeout_is_split_and_fits_the_web_worker(monkeypatch):
+    """Таймаут `requests` — отдельно на соединение и на чтение; худший случай считается по
+    обоим, по всем попыткам и с паузами между ними."""
+    seen = {}
+
+    class _Fake:
+        def __init__(self, api_key, **kw):
+            seen.update(kw)
+
+    monkeypatch.setattr(stripe, "StripeClient", _Fake)
+    connect._payment_client("acct_x")
+    assert seen["http_client"]._timeout == (
+        connect.PAYMENT_CONNECT_TIMEOUT,
+        connect.PAYMENT_TIMEOUT,
+    )
+    attempts = connect.PAYMENT_RETRIES + 1
+    pauses = connect.PAYMENT_RETRIES * stripe.HTTPClient.MAX_DELAY
+    worst = (connect.PAYMENT_CONNECT_TIMEOUT + connect.PAYMENT_TIMEOUT) * attempts + pauses
+    # gunicorn: 180 с в проде (`docker-compose.prod.yml`), 60 с — умолчание образа (`Dockerfile`)
+    assert worst < 60
+
+
+def test_tests_cannot_reach_stripe_over_http(settings):
+    """Предохранитель корневого `conftest.py`: настоящий транспорт Stripe в тестах не ходит в
+    сеть, а валит тест — забытый мок виден сразу, а не «401 от api.stripe.com»."""
+    assert getattr(stripe.RequestsClient.request, "blocked_in_tests", False)  # до вызова
+    settings.STRIPE_LIVE_MODE = False
+    settings.STRIPE_TEST_SECRET_KEY = "sk_test_guard"
+    client = connect._payment_client("acct_guard")
+    with pytest.raises(pytest.fail.Exception, match="real Stripe HTTP in tests"):
+        client.v1.refunds.create(params={"payment_intent": "pi_guard"})
+
+
+def test_own_test_transports_are_not_blocked():
+    assert not getattr(_FlakyHTTP.request, "blocked_in_tests", False)

@@ -144,3 +144,125 @@ def test_enqueue_runs_in_the_schema_of_the_event(broker, django_capture_on_commi
     with django_capture_on_commit_callbacks(execute=True):
         _notify()
     assert broker.sent[0]["tenant_schema"] == connection.schema_name
+
+
+# --- правки ревью (круг 1) ---------------------------------------------------------
+
+
+def _later(minutes=11):
+    return timezone.now() + timedelta(minutes=minutes)
+
+
+def test_retry_with_broker_still_down_keeps_row_retryable(
+    broker, django_capture_on_commit_callbacks
+):
+    """Повтор при всё ещё лежащем брокере: проход не обрывается, строки снова FAILED."""
+    broker.down = True
+    with django_capture_on_commit_callbacks(execute=True):
+        _notify("order:1:confirmed")
+        _notify("order:2:confirmed")
+    with django_capture_on_commit_callbacks(execute=True):
+        assert ntasks.retry_failed(now=_later()) == 2  # без исключения, обе строки
+    rows = list(Notification.objects.order_by("dedupe_key"))
+    assert [(r.status, r.last_error) for r in rows] == [(FAILED, services.ENQUEUE_FAILED)] * 2
+    broker.down = False
+    with django_capture_on_commit_callbacks(execute=True):
+        assert ntasks.retry_failed(now=_later(30)) == 2  # и следующий проход их берёт
+    assert len(broker.sent) == 2
+    assert all(":retry" in kw["dedupe_key"] for kw in broker.sent)
+
+
+def test_requeue_after_beat_requeue_does_not_enqueue_twice(
+    broker, django_capture_on_commit_callbacks
+):
+    broker.down = True
+    with django_capture_on_commit_callbacks(execute=True):
+        n = _notify()
+    broker.down = False
+    stale = Notification.objects.get(pk=n.pk)  # объект до прохода повтора: FAILED
+    with django_capture_on_commit_callbacks(execute=True):
+        assert ntasks.retry_failed(now=_later()) == 1
+    with django_capture_on_commit_callbacks(execute=True):
+        assert _notify() is None
+        services._requeue_unsent(stale)  # устаревший объект: в БД строка уже PENDING
+    assert len(broker.sent) == 1
+
+
+def test_requeue_rechecks_the_row_under_lock(broker, django_capture_on_commit_callbacks):
+    """В БД уже сбой ДОСТАВКИ с постоянной ошибкой, в памяти — старая пометка постановки."""
+    broker.down = True
+    with django_capture_on_commit_callbacks(execute=True):
+        n = _notify()
+    broker.down = False
+    stale = Notification.objects.get(pk=n.pk)
+    Notification.objects.filter(pk=n.pk).update(attempts=3, last_error="Telegram (403)")
+    with django_capture_on_commit_callbacks(execute=True):
+        services._requeue_unsent(stale)
+    n.refresh_from_db()
+    assert n.status == FAILED and broker.sent == []
+
+
+def test_requeue_ignores_rows_older_than_retry_window(broker, django_capture_on_commit_callbacks):
+    """Повторный notify через дни не отправляет старое тело (окно — как у `retry_failed`)."""
+    broker.down = True
+    with django_capture_on_commit_callbacks(execute=True):
+        n = _notify()
+    broker.down = False
+    old = timezone.now() - ntasks.RETRY_WINDOW - timedelta(minutes=1)
+    Notification.objects.filter(pk=n.pk).update(updated_at=old)
+    with django_capture_on_commit_callbacks(execute=True):
+        assert _notify() is None
+    n.refresh_from_db()
+    assert n.status == FAILED and broker.sent == []
+
+
+def test_failed_mark_leaves_no_half_state(
+    broker, monkeypatch, caplog, django_capture_on_commit_callbacks
+):
+    """Пометка — одно целое: не удалась смена статуса — не остаётся и `last_error`
+    (сироты «pending + enqueue-failed» нет); в логе — схема."""
+    from django.db import connection
+
+    from apps.notifications.state_machine import NotificationSM
+
+    def boom(self, *a, **k):
+        raise RuntimeError("db gone")
+
+    broker.down = True
+    with monkeypatch.context() as m:
+        m.setattr(NotificationSM, "apply", boom)
+        with caplog.at_level(logging.ERROR), django_capture_on_commit_callbacks(execute=True):
+            n = _notify()
+    n.refresh_from_db()
+    assert (n.status, n.last_error) == (PENDING, "")
+    marked = [r for r in caplog.records if "not marked" in r.getMessage()]
+    assert marked and connection.schema_name in marked[0].getMessage()
+
+
+def test_stuck_pending_rows_are_reported_not_resent(
+    broker, caplog, django_capture_on_commit_callbacks
+):
+    """Строка, зависшая в pending (старый сбой), видна в логе прохода; её не досылаем."""
+    from django.db import connection
+
+    with django_capture_on_commit_callbacks(execute=True):
+        n = _notify()
+        _notify("order:2:confirmed")  # свежая pending — не считается
+    broker.sent.clear()
+    Notification.objects.filter(pk=n.pk).update(updated_at=timezone.now() - timedelta(minutes=16))
+    with caplog.at_level(logging.WARNING), django_capture_on_commit_callbacks(execute=True):
+        assert ntasks.retry_failed() == 0
+    stuck = [r for r in caplog.records if "stuck in pending" in r.getMessage()]
+    assert len(stuck) == 1
+    assert "1 notification" in stuck[0].getMessage()
+    assert connection.schema_name in stuck[0].getMessage()
+    n.refresh_from_db()
+    assert n.status == PENDING and broker.sent == []
+
+
+def test_no_stuck_warning_when_nothing_is_stuck(broker, caplog, django_capture_on_commit_callbacks):
+    with django_capture_on_commit_callbacks(execute=True):
+        _notify()
+    with caplog.at_level(logging.WARNING):
+        ntasks.retry_failed()
+    assert "stuck in pending" not in caplog.text
