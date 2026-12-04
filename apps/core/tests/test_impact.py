@@ -40,7 +40,9 @@ USER = (
 
 def test_callers_name_line_and_enclosing_function():
     im = _mod()
-    got = im.callers("page", {"apps/core/lib.py": LIB, "apps/shop/views.py": USER})
+    got = im.callers(
+        "page", "apps/core/lib.py", {"apps/core/lib.py": LIB, "apps/shop/views.py": USER}
+    )
     assert got == [
         ("apps/core/lib.py", 5, "other"),
         ("apps/shop/views.py", 5, "view"),
@@ -51,9 +53,25 @@ def test_callers_name_line_and_enclosing_function():
 
 def test_callers_skip_definition_and_import_lines():
     im = _mod()
-    got = im.callers("page", {"apps/core/lib.py": LIB, "apps/shop/views.py": USER})
+    got = im.callers(
+        "page", "apps/core/lib.py", {"apps/core/lib.py": LIB, "apps/shop/views.py": USER}
+    )
     assert ("apps/core/lib.py", 1, "") not in got
     assert all(line != 2 for path, line, _ in got if path.endswith("views.py"))
+
+
+def test_callers_ignore_same_name_that_is_not_ours():
+    im = _mod()
+    foreign = (
+        "from apps.other.lib import page\n\ndef f(page):\n    logger = page\n    return page.x\n"
+    )
+    relative = "from . import lib as L\n\ndef g():\n    return L.page()\n"
+    got = im.callers(
+        "page",
+        "apps/core/lib.py",
+        {"apps/core/lib.py": LIB, "apps/x/foreign.py": foreign, "apps/core/rel.py": relative},
+    )
+    assert got == [("apps/core/lib.py", 5, "other"), ("apps/core/rel.py", 4, "g")]
 
 
 def test_renders_lists_templates_of_one_function():

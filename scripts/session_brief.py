@@ -181,6 +181,8 @@ def brief(plan_text: str, name: str, stack: str, plan_path: str, stack_branch: s
         "- файл вне строки среза — сначала `plan_check.py <план> --add <срез> <файл…>`;",
         "- кто пишет и кто читает поле или ключ — `scripts/codemap.py --field <поле>` (`--key <ключ>`), "
         "а не серия поисков;",
+        "- перед правкой функции — `uv run python scripts/impact.py <файл>::<имя>` (T-33): кто зовёт, адреса, "
+        "шаблоны, тесты с эталонами, ловушки карт про это имя; по шаблону — `impact.py <путь.html>`;",
         "- каждый шаг оплачивает весь контекст заново: независимые вызовы (чтения, поиски) — одним шагом;",
         '- статус CI — одной строкой: `gh api "repos/{owner}/{repo}/actions/runs?branch=<ветка>&per_page=1" '
         "--jq '.workflow_runs[]|\"\\(.head_sha[0:9]) \\(.status) \\(.conclusion)\"'`, или агент одной строкой;",
