@@ -347,10 +347,21 @@ def settle_extra_safely(kind: str, obj, *, intent: str) -> None:
 def settle_late_safely(kind: str, obj, *, newly_paid: bool) -> None:
     """Вебхук записи, номера, билета: возврат поздней оплаты (как у заказа) — сбой не роняет
     вебхук (Stripe не должен получить 500 за принятую оплату), владельцу — письмо."""
+    schema = connection.schema_name
     try:
-        settle_late_payment(kind, obj, newly_paid=newly_paid)
+        if connection.in_atomic_block:
+            # FB-33 D1 (ревью): зовут и из транзакции перехода (`InvoiceSM.apply` предоплаты) —
+            # ошибка БД в возврате сломала бы её целиком: «bezahlt» откатился бы, письмо не
+            # ушло бы. Точка сохранения — только там; вне транзакции (вебхуки) записи возврата
+            # фиксируются по ходу, как раньше, и блокировки на время вызова Stripe не держатся.
+            with transaction.atomic():
+                settle_late_payment(kind, obj, newly_paid=newly_paid)
+        else:
+            settle_late_payment(kind, obj, newly_paid=newly_paid)
     except Exception:  # noqa: BLE001 — оплата записана
-        logger.exception("%s %s: refund of a late payment crashed", kind, obj.pk)
+        logger.exception(
+            "%s %s: refund of a late payment crashed (schema %s)", kind, obj.pk, schema
+        )
         from django_tenants.utils import get_tenant_model
 
         from apps.core import refunds
@@ -362,7 +373,9 @@ def settle_late_safely(kind: str, obj, *, newly_paid: bool) -> None:
                 kind, obj, tenant, once="late-" + refunds.duplicate_key(kind, obj.pk, intent)
             )
         except Exception:  # noqa: BLE001
-            logger.exception("%s %s: late-refund failure mail not sent", kind, obj.pk)
+            logger.exception(
+                "%s %s: late-refund failure mail not sent (schema %s)", kind, obj.pk, schema
+            )
 
 
 def _mail_duplicate(kind: str, obj, intent: str) -> None:
