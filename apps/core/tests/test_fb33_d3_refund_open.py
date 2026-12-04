@@ -64,7 +64,6 @@ def _cancel(obj):
     obj.refresh_from_db()
 
 
-@pytest.mark.xfail(strict=True, reason="FB-33 D3: пометки у записи, номера, билета ещё нет")
 @pytest.mark.parametrize("kind", KINDS)
 def test_flag_on_failed_late_refund(kind, fake_stripe, biz):
     obj = char._make(kind)
@@ -75,7 +74,6 @@ def test_flag_on_failed_late_refund(kind, fake_stripe, biz):
     assert FLAG in body and TEXT in body
 
 
-@pytest.mark.xfail(strict=True, reason="FB-33 D3: пометки у записи, номера, билета ещё нет")
 @pytest.mark.parametrize("kind", KINDS)
 def test_flag_on_failed_second_payment_refund(kind, fake_stripe, biz):
     obj = char._make(kind)

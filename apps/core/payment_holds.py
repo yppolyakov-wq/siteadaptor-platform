@@ -400,6 +400,34 @@ def locked_deal(model, pk):
         return None
 
 
+def refund_open(kind: str, obj, tenant=None) -> bool:
+    """FB-33 D3 (S13-refund-open): пометка «Rückerstattung offen» в карточке записи,
+    номера, билета — по образцу заказа (`orders.payments.refund_open`). Деньги должны были
+    уйти назад, а Stripe этого не подтвердил:
+    - отменённая (роль `cancelled`, своя отмена без «ohne Erstattung») сделка оплачена
+      картой, возврат не прошёл (поздняя оплата или отмена) — и бизнес её не оставил себе:
+      нет записи «{id}:retained» (`money_contract.retain_on_cancel`: «nicht erstatten»);
+    - второй платёж (строка `EXTRA_SOURCE`) с открытым остатком — его возврат не прошёл
+      (доплата остатка `deal_balance` — законная строка, не пометка).
+    +1–2 запроса, только у сделки с платежом Stripe."""
+    from apps.core import folio, refunds
+
+    main = (getattr(obj, "stripe_payment_intent", "") or "").strip()
+    if not main:
+        return False
+    status = getattr(obj, "status", "")
+    if (
+        status in status_registry.cancelled_statuses_for(kind, tenant)
+        and getattr(obj, "payment_state", "") in refunds._refundable_states(type(obj))
+        and not getattr(status_registry.resolve(kind, status, tenant), "no_refund", False)
+    ):
+        from apps.finance.models import RevenueEntry
+
+        if not RevenueEntry.objects.filter(source=kind, source_ref=f"{obj.id}:retained").exists():
+            return True
+    return folio.open_card_rows(kind, obj, exclude_intent=main).filter(source=EXTRA_SOURCE).exists()
+
+
 def deposit_target(obj) -> str:
     """KA-H6: Anzahlung меньше итога → «deposit» (остаток открыт), иначе «paid»
     (запись и номер; у билета — свой признак депозита)."""
