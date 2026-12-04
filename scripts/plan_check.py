@@ -8,7 +8,8 @@
     | Срез | Зависит от | Свои файлы | Общие файлы | Эталоны | Ветка |
 
 - «Свои файлы» — в бэктиках через запятую: `путь`, `путь:10-20,40-55` (строки — ориентир, что
-  именно правится), `шаблон/_bw_*.html`, `+новый/файл.py` (файла ещё нет).
+  именно правится), `шаблон/_bw_*.html`, `+новый/файл.py` (файла ещё нет),
+  `-старый/файл.py` (срез файл удаляет, T-37).
 - «Общие файлы» — правит только координатор на верхушке (`static/css/app.css`, общие эталоны, `.po`).
 - «Эталоны» — прогноз: сколько файлов эталонов изменит срез (число; «?» — прогноза нет, это находка).
 - «Ветка» — ветка или коммит среза (можно в бэктиках), нужна для `--verify`; база среза — ветки
@@ -40,6 +41,7 @@ class File:
     path: str
     ranges: list[tuple[int, int]]
     new: bool = False
+    gone: bool = False  # T-37: `-путь` — срез файл удаляет
 
     def matches(self, path: str) -> bool:
         return fnmatch.fnmatch(path, self.path)
@@ -65,10 +67,10 @@ _HEAD = ["Срез", "Зависит от", "Свои файлы"]
 def _files(cell: str) -> list[File]:
     out = []
     for token in re.findall(r"`([^`]+)`", cell):
-        new = token.startswith("+")
-        path, _, tail = token.lstrip("+").partition(":")
+        new, gone = token.startswith("+"), token.startswith("-")
+        path, _, tail = token.lstrip("+-").partition(":")
         ranges = [(int(a), int(b or a)) for a, b in re.findall(r"(\d+)(?:-(\d+))?", tail)]
-        out.append(File(path.strip(), ranges, new))
+        out.append(File(path.strip(), ranges, new, gone))
     return out
 
 
@@ -271,7 +273,8 @@ def check(slices: list[Slice], exists=on_disk) -> list[str]:
                 out.append(
                     f"{s.name}: {f.path} — общий файл, его правит только координатор на верхушке"
                 )
-            if not f.new and not exists(f.path):
+            # T-37: удаляемый файл (`-путь`) до кода обязан быть; срез сделан (ветка названа) — его уже нет
+            if not f.new and not (f.gone and s.branch) and not exists(f.path):
                 out.append(
                     f"{s.name}: {f.path} — такого файла нет (предпосылка без проверки по коду; новый файл — с «+»)"
                 )
@@ -373,6 +376,11 @@ def _own_test(path: str) -> bool:
     return "/tests/" in path and name.startswith("test_") and name.endswith(".py")
 
 
+def _catalog(path: str) -> bool:
+    """Каталог переводов: `.po` и `.mo` в worktree среза коммитит координатор — срезу не в счёт (T-37)."""
+    return fnmatch.fnmatch(path, "locale/*/LC_MESSAGES/django.[pm]o")
+
+
 def plan_path(plan: str) -> str:
     """Путь плана от корня репозитория, как его пишет git (для `verify`)."""
     path = pathlib.Path(plan).resolve()
@@ -398,7 +406,7 @@ def verify(slices: list[Slice], touched: dict[str, list[str]], plan: str = "") -
             out.append(f"{s.name}: нет прогноза эталонов — сверить число изменённых не с чем")
         goldens = [f for f in files if "golden" in f.split("/")[-2:][0] or "/golden" in f]
         for f in files:
-            if f in goldens or _own_test(f) or f == plan:
+            if f in goldens or _own_test(f) or _catalog(f) or f == plan:
                 continue
             if any(r.matches(f) for r in reserved) and not any(o.matches(f) for o in s.shared):
                 out.append(f"{s.name}: тронул общий файл {f} — его правит только координатор")
@@ -427,7 +435,9 @@ def _resolve(ref: str, exists) -> str:
 
 def branch_ref(cell: str) -> str:
     """Колонка «Ветка»: имя ветки или коммит; обратные кавычки снимаем (T-14.3.1)."""
-    return cell.strip().strip("`").strip()
+    # T-37: «ветка → ветка стопки» — ветка среза слева от стрелки (стопка 18 так писала, сверка не читала)
+    own = re.split(r"\s*(?:→|->)\s*", cell.strip(), maxsplit=1)[0]
+    return own.strip().strip("`").strip()
 
 
 def log_args(base: str, ref: str, dep_refs: list[str], exists=_ref_exists) -> list[str]:
