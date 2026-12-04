@@ -4,12 +4,64 @@ notify() — единственная точка создания Notification. 
 no-op (вернёт None): unique в БД даёт гарантию «одно событие = одно уведомление»
 независимо от Redis. Создание строки идёт в текущей транзакции (атомарно с
 доменным событием), enqueue отправки — после коммита.
+
+FB-33 D1: постановка в очередь не удалась (брокер недоступен) — строка уходит в FAILED
+с пометкой `ENQUEUE_FAILED`: её подбирает обычный повтор (`tasks.retry_failed`), а
+повторный `notify` того же события ставит её снова. Вызывающего сбой не роняет.
 """
 
+import logging
+
 from django.db import connection, transaction
+from django_tenants.utils import schema_context
+
+from apps.core.fsm import IllegalTransition
 
 from .models import Notification
+from .state_machine import FAILED, PENDING, NotificationSM
 from .tasks import send_notification
+
+logger = logging.getLogger(__name__)
+
+#: FB-33 D1: `last_error` строки, которую не удалось поставить в очередь (доставки не было).
+ENQUEUE_FAILED = "enqueue-failed"
+
+
+def _enqueue(nid: str, schema: str) -> None:
+    """Поставить доставку (зовётся после коммита). Сбой брокера — в лог и пометкой на
+    строке, наружу не уходит: событие уже записано, вызывающий (сделка, вебхук) не падает."""
+    try:
+        send_notification.delay(dedupe_key=f"send:{nid}", tenant_schema=schema, notification_id=nid)
+    except Exception:  # noqa: BLE001 — любой отказ брокера; письмо не теряем молча
+        logger.exception("notification %s not enqueued (schema %s)", nid, schema)
+        _mark_enqueue_failed(nid, schema)
+
+
+def _mark_enqueue_failed(nid: str, schema: str) -> None:
+    try:
+        # Коммит мог пройти уже вне схемы события — строку ищем в её схеме.
+        with schema_context(schema):
+            notification = Notification.objects.filter(id=nid, status=PENDING).first()
+            if notification is None:
+                return
+            notification.last_error = ENQUEUE_FAILED
+            notification.save(update_fields=["last_error", "updated_at"])
+            NotificationSM().apply(notification, FAILED)
+    except Exception:  # noqa: BLE001 — строка останется pending; видно в логах
+        logger.exception("notification %s not marked as %s", nid, ENQUEUE_FAILED)
+
+
+def _requeue_unsent(notification) -> None:
+    """Повторный `notify` события, чью доставку не удалось поставить: ставим ту же строку
+    снова (вторая не создаётся). Сбой ДОСТАВКИ сюда не относится — его ведёт `retry_failed`."""
+    if notification.status != FAILED or notification.last_error != ENQUEUE_FAILED:
+        return
+    try:
+        NotificationSM().apply(notification, PENDING)
+    except IllegalTransition:
+        return  # параллельный вызов или проход повтора уже вернул в очередь
+    schema, nid = connection.schema_name, str(notification.id)
+    transaction.on_commit(lambda: _enqueue(nid, schema))
 
 
 def tenant_locale() -> str:
@@ -85,13 +137,10 @@ def notify(
         },
     )
     if not created:
+        _requeue_unsent(notification)
         return None
 
     schema = connection.schema_name
     nid = str(notification.id)
-    transaction.on_commit(
-        lambda: send_notification.delay(
-            dedupe_key=f"send:{nid}", tenant_schema=schema, notification_id=nid
-        )
-    )
+    transaction.on_commit(lambda: _enqueue(nid, schema))
     return notification

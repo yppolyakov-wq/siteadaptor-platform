@@ -87,6 +87,23 @@ def fake(monkeypatch):
 
     monkeypatch.setattr(connect, "_client", lambda: _Client)
 
+    def payment_client(connect_id):  # FB-33 D1: Checkout создаёт свой клиент оплат
+        class _PaySessions:
+            @staticmethod
+            def create(params=None, options=None):
+                return f.create(**(params or {}), stripe_account=connect_id)
+
+        class _PayV1:
+            class checkout:  # noqa: N801
+                sessions = _PaySessions
+
+        class _Pay:
+            v1 = _PayV1
+
+        return _Pay
+
+    monkeypatch.setattr(connect, "_payment_client", payment_client)
+
     def session_client(connect_id):
         class _Sessions:
             @staticmethod

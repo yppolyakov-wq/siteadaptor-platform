@@ -91,6 +91,16 @@ def test_payment_client_has_timeout_and_bounded_retries(monkeypatch):
     assert connect.PAYMENT_TIMEOUT * (connect.PAYMENT_RETRIES + 1) < 60
 
 
+def test_no_secret_key_is_refused_locally(settings, no_global_calls):
+    """Ключа нет — отказ тем же исключением, что раньше, и без запроса в сеть."""
+    settings.STRIPE_LIVE_MODE = False
+    settings.STRIPE_TEST_SECRET_KEY = ""
+    with pytest.raises(stripe.error.AuthenticationError):
+        connect.refund(connect_id="acct_1", payment_intent="pi_9", idempotency_key="k")
+    with pytest.raises(stripe.error.AuthenticationError):
+        connect.connected_checkout_session(**SESSION)
+
+
 def test_global_stripe_settings_untouched(monkeypatch, no_global_calls):
     rec = _Recorder(result={"url": "u", "id": "cs_1"})
     monkeypatch.setattr(connect, "_payment_client", rec.client, raising=False)
@@ -167,7 +177,8 @@ def test_checkout_timeout_reaches_the_caller(monkeypatch):
 
 
 def test_checkout_result_read_from_a_real_stripe_object(monkeypatch):
-    """Ответ библиотеки — `StripeObject`, а не словарь: `.get` у него нет."""
+    """Ответ своего клиента — `StripeObject`, не словарь: чтения `["url"]` и `.get("id")`
+    работают и на нём (`.get` объекту возвращает dj-stripe, `djstripe/_stripe_compat.py`)."""
     session = stripe.checkout.Session.construct_from(
         {"id": "cs_real", "url": "https://checkout/real"}, "sk_test_x"
     )

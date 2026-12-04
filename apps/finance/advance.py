@@ -229,8 +229,7 @@ def on_advance_paid(invoice, *, source: str = "invoice") -> None:
                 "advance %s paid: deal %s state %s", invoice.pk, invoice.deal_id, obj.payment_state
             )
             return
-        from apps.core import folio
-        from apps.core.payment_holds import settle_late_payment
+        from apps.core import folio, payment_holds
 
         # Пришли деньги ДОКУМЕНТА (депозит брони мог пересчитаться после выставления).
         paid_cents = int((Decimal(invoice.gross) * 100).to_integral_value())
@@ -251,7 +250,9 @@ def on_advance_paid(invoice, *, source: str = "invoice") -> None:
             obj.payment_due_at = None
             fields.append("payment_due_at")
         obj.save(update_fields=fields)
-    settle_late_payment(kind, obj, newly_paid=True)
+    # FB-33 D1: как у остальных видов — сбой возврата поздней оплаты не откатывает отметку
+    # «bezahlt» документа (банк, кнопка), а пишется в лог и письмом владельцу.
+    payment_holds.settle_late_safely(kind, obj, newly_paid=True)
 
 
 # --- B2-8c: вычет в итоговом счёте и сторно неоплаченной -------------------------

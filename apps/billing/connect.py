@@ -156,6 +156,27 @@ def _session_client(connect_id: str):
     )
 
 
+#: FB-33 D1: таймаут вызова возврата и создания Checkout, секунд (умолчание библиотеки —
+#: 80 с на попытку: зависший Stripe держал веб-воркер дольше его собственного таймаута).
+PAYMENT_TIMEOUT = 15
+#: FB-33 D1: сетевых повторов возврата и Checkout. Повтор POST безопасен: ключ
+#: идемпотентности (свой у возврата, иначе — библиотечный) один на все попытки.
+PAYMENT_RETRIES = 1
+
+
+def _payment_client(connect_id: str):
+    """FB-33 D1: свой клиент Stripe для денег клиента (возврат, Checkout) — таймаут и число
+    повторов на вызов, сразу на connected account бизнеса. Общие `stripe.*` (вебхук,
+    dj-stripe) не трогает; исключения те же, что у общего клиента (без ключа —
+    `AuthenticationError` сразу, без обращения в сеть)."""
+    return stripe.StripeClient(
+        _secret() or None,
+        stripe_account=connect_id,
+        max_network_retries=PAYMENT_RETRIES,
+        http_client=stripe.RequestsClient(timeout=PAYMENT_TIMEOUT),
+    )
+
+
 def expire_session(*, connect_id: str, session_id: str) -> str:
     """FB-33 D4a: закрыть открытую сессию Checkout на connected account бизнеса.
 
@@ -237,8 +258,7 @@ def _create_connected_session(
         extra["payment_method_types"] = list(payment_method_types)
     if expires_at:  # KA-P6: сессия живёт не дольше удержания сделки
         extra["expires_at"] = int(expires_at)
-    session = _client().checkout.Session.create(
-        stripe_account=connect_id,
+    params = dict(
         mode="payment",
         **extra,
         line_items=[
@@ -256,7 +276,8 @@ def _create_connected_session(
         metadata=metadata,
         payment_intent_data=intent_data,
     )
-    return session
+    # FB-33 D1: таймаут и повторы — одна точка для Checkout всех видов сделок.
+    return _payment_client(connect_id).v1.checkout.sessions.create(params=params)
 
 
 def refund(
@@ -270,12 +291,12 @@ def refund(
 
     KA-H4: `idempotency_key` — повтор того же возврата Stripe не исполнит дважды.
     KA-12 B2-4: `amount_cents` — частичный возврат (без него — весь платёж)."""
-    kwargs = {"payment_intent": payment_intent, "stripe_account": connect_id}
+    params = {"payment_intent": payment_intent}
     if amount_cents is not None:
-        kwargs["amount"] = int(amount_cents)
-    if idempotency_key:
-        kwargs["idempotency_key"] = idempotency_key
-    _client().Refund.create(**kwargs)
+        params["amount"] = int(amount_cents)
+    # FB-33 D1: таймаут и повторы на вызов; «не ответил» уходит вызывающему исключением.
+    options = {"idempotency_key": idempotency_key} if idempotency_key else {}
+    _payment_client(connect_id).v1.refunds.create(params=params, options=options)
 
 
 # --- Рассрочка (R10): мандат + off-session списания -----------------------
@@ -302,8 +323,7 @@ def installment_checkout_session(
     fee = application_fee_cents(amount_cents, business_type)
     if fee > 0:
         intent_data["application_fee_amount"] = fee
-    session = _client().checkout.Session.create(
-        stripe_account=connect_id,
+    params = dict(
         mode="payment",
         customer_creation="always",
         line_items=[
@@ -321,6 +341,7 @@ def installment_checkout_session(
         metadata=metadata,
         payment_intent_data=intent_data,
     )
+    session = _payment_client(connect_id).v1.checkout.sessions.create(params=params)
     return session["url"]
 
 
