@@ -266,3 +266,34 @@ def test_no_stuck_warning_when_nothing_is_stuck(broker, caplog, django_capture_o
     with caplog.at_level(logging.WARNING):
         ntasks.retry_failed()
     assert "stuck in pending" not in caplog.text
+
+
+# --- правки ревью (круг 1, B): проход повтора решает по строке в БД --------------------
+
+
+@pytest.mark.parametrize("in_db", [PENDING, SENT])
+def test_retry_pass_rechecks_the_row_under_lock(in_db, broker, django_capture_on_commit_callbacks):
+    """Объект прохода устарел: строку уже вернул в очередь другой проход или повторный
+    `notify` (или её уже отправили) — вторая задача не ставится, статус не трогается."""
+    with django_capture_on_commit_callbacks(execute=True):
+        n = _notify()
+    broker.sent.clear()
+    Notification.objects.filter(pk=n.pk).update(status=FAILED, attempts=1, last_error="timeout")
+    stale = Notification.objects.get(pk=n.pk)
+    Notification.objects.filter(pk=n.pk).update(status=in_db)
+    with django_capture_on_commit_callbacks(execute=True):
+        assert ntasks._requeue_row(stale) is False
+    n.refresh_from_db()
+    assert n.status == in_db and broker.sent == []
+
+
+def test_retry_pass_requeues_a_failed_row_once(broker, django_capture_on_commit_callbacks):
+    with django_capture_on_commit_callbacks(execute=True):
+        n = _notify()
+    broker.sent.clear()
+    Notification.objects.filter(pk=n.pk).update(status=FAILED, attempts=1, last_error="timeout")
+    stale = Notification.objects.get(pk=n.pk)
+    with django_capture_on_commit_callbacks(execute=True):
+        assert ntasks._requeue_row(stale) is True
+        assert ntasks._requeue_row(stale) is False  # второй проход с тем же объектом
+    assert [kw["dedupe_key"] for kw in broker.sent] == [f"send:{n.id}:retry1"]
