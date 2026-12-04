@@ -385,3 +385,14 @@ def test_s1_text_page_published_one_helper(site, monkeypatch):
     assert site_schema._structure_page_live("text@seite:gibtsnicht")
     assert site_schema.path_page_visible("/seite/gibtsnicht/", "text@seite:gibtsnicht")
     assert len(calls) == 2
+
+
+def test_s1_text_page_published_once_per_path(site, django_assert_num_queries):
+    """Ревью S1: в одном разборе пути (`seen_objects`, как `_page_path`) публикацию своей
+    страницы спрашивает один запрос — второй вопрос берёт ответ из `seen`."""
+    code = "text@seite:gibtsnicht"
+    with site_schema.seen_objects() as seen:
+        with django_assert_num_queries(1):
+            assert not site_schema._structure_page_live(code)
+    with django_assert_num_queries(0):
+        assert not site_schema.path_page_visible("/seite/gibtsnicht/", code, seen)
