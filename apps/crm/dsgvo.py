@@ -283,7 +283,9 @@ def email_linked_rows(email, skip=()) -> dict[str, list]:
 
 def unlinked_offer_rows(email, customer=None) -> list[dict]:
     """Выгрузка предложений без FK (`_unlinked_offers`) — тем же `_row`/`_children`."""
-    from apps.orders.models import Offer
+    from django.apps import apps as django_apps
+
+    Offer = django_apps.get_model("orders.Offer")  # без импорта apps.orders (взаимная зависимость)
 
     ids = [pk for pks in _unlinked_offers(email, customer).values() for pk in pks]
     rows = []
@@ -518,9 +520,10 @@ def _unlinked_offers(email, customer=None) -> dict[str, list]:
     По адресу (снимок старых данных; пустой адрес не совпадает ни с чем — иначе стёрлись
     бы все предложения без адреса) и, для карточки, по связи: заказ принятого предложения
     или тред. Предложения с FK (своей или чужой карточки) сюда не входят никогда."""
+    from django.apps import apps as django_apps
     from django.db.models import Q
 
-    from apps.orders.models import Offer
+    Offer = django_apps.get_model("orders.Offer")  # без импорта apps.orders (взаимная зависимость)
 
     unlinked = Offer.objects.filter(customer__isnull=True)
     out = {}
@@ -540,7 +543,9 @@ def _unlinked_offers(email, customer=None) -> dict[str, list]:
 
 def _erase_offers(offers) -> dict:
     """Затереть поля правила `clear` предложения (`ERASURE_POLICY`) у `offers`."""
-    from apps.orders.models import Offer
+    from django.apps import apps as django_apps
+
+    Offer = django_apps.get_model("orders.Offer")  # без импорта apps.orders (взаимная зависимость)
 
     _action, names = ERASURE_POLICY["orders.Offer"]
     fields = {name: _clear_value(Offer._meta.get_field(name)) for name in names}
