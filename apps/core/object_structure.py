@@ -1629,6 +1629,10 @@ def write(
     with transaction.atomic():
         web_lock_timeout()
         locked = _lock_tenant(tenant=tenant)
+        # M6c2b-2: тип страницы — ещё раз по сайту под блокировкой (модуль выключили между
+        # разбором кода и записью); отказ — как у `ref_for_code` на неактивном типе
+        if not _type_active(KINDS[r.kind].page_type, locked):
+            raise _error("page")
         if structure is not None:
             # ещё раз — по сайту под блокировкой (языки, общий хост, настройки), security LOW 6
             value = validate(

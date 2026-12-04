@@ -21,6 +21,10 @@ def site_ctx():
     оттуда); после теста — прежний арендатор."""
     before = getattr(connection, "tenant", None)
     tenant = make_tenant()
+    # стопка 20 S1 (M6c2b-2): писатель проверяет тип страницы под блокировкой — у сайта
+    # замков включены все модули (запись события, записи блога, учителя — не отказ `page`)
+    type(tenant).objects.filter(pk=tenant.pk).update(disabled_modules=[])
+    tenant.disabled_modules = []
     yield tenant
     connection.tenant = before
 

@@ -262,7 +262,7 @@ def studio_settings_url(request, path: str, ref: str = "", tab: str = "") -> str
     from apps.core import site_schema
 
     tenant = request.tenant
-    code = site_schema.code_for_path(tenant, path)
+    code = site_schema.code_for_path(tenant, path, getattr(request, "user", None))
     ref = clean_ref(ref)
     if not code:
         if ref:

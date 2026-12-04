@@ -1078,8 +1078,42 @@ def code_for_path(tenant, path: str, user=None) -> str:
             resolve(tenant, candidate)
         except SchemaError:
             continue  # объекта уже нет — общая строка типа
+        if not _structure_page_live(candidate) and not _may_view_code(user, candidate):
+            continue  # M6c2b-4: скрытая страница своей структуры — только с правом вида
         return candidate
     return ""
+
+
+def _may_view_code(user, code: str) -> bool:
+    """Право просмотра вида страницы своей структуры `code` (`object_structure.may_view`)."""
+    from apps.core import object_structure
+
+    return object_structure.may_view(user, str(code).split("@", 1)[0])
+
+
+def _structure_page_live(code: str) -> bool:
+    """M6c2b-4: страница своей структуры категории, своей страницы `seite:` или группы акций
+    видна посетителю (категория активна, страница опубликована, группа жива). Прочие коды —
+    True: объекты видов `OBJECT_KINDS` проверяет `_own_code` (объект уже прочитан)."""
+    from apps.core import object_structure
+    from apps.tenants import siteconfig
+
+    base, _sep, host = str(code).partition("@")
+    if not host:
+        return True
+    if base == TEXT and host.startswith(object_structure.KINDS[TEXT].prefix):
+        from apps.core.models import ContentPage
+
+        slug = host[len(object_structure.KINDS[TEXT].prefix) :]
+        return ContentPage.objects.filter(slug=slug, is_published=True).exists()
+    if base == CATEGORY and host.startswith(siteconfig.CATEGORY_HOST_PREFIX):
+        from apps.catalog.models import Category
+
+        slug = host[len(siteconfig.CATEGORY_HOST_PREFIX) :]
+        return Category.objects.filter(slug=slug, is_active=True).exists()
+    if base == PROMO_GROUP:
+        return bool(promo_group_key(host))
+    return True
 
 
 def _path_ref(path: str) -> dict:
@@ -1208,9 +1242,9 @@ def _own_code(tenant, type_code: str, ref: dict, user=None) -> str:
         hexed = obj.pk.hex if obj is not None else ""
         if not hexed:
             continue
-        if user is not None and not _object_live(obj) and not object_structure.may_view(user, kind):
-            # ревью sec L-4: неактивный объект — только с правом просмотра вида (пользователь
-            # известен: ссылка «Aufbau ändern» Студии); без пользователя — как прежде
+        if not _object_live(obj) and not object_structure.may_view(user, kind):
+            # ревью sec L-4, M6c2b-4: неактивный объект — только с правом просмотра вида;
+            # без пользователя (`may_view(None)` — нет) — общая строка типа
             continue
         host = f"{kind}:{hexed}"
         if object_structure.state_of(obj) == object_structure.STATE_OWN or blocks.get(host):
@@ -4752,6 +4786,8 @@ def page_row_ref(tenant, code: str, blocks: list[dict] | None = None) -> str:
     `tenant=None` — настройки не проверяются (адрес настроек типа, `settings_url`)."""
     from apps.core import page_title
 
+    if not isinstance(code, str) or not code:
+        return ""
     if tenant is not None:
         try:
             has = bool(setting_codes(tenant, code)) or bool(design_codes(tenant, code))
@@ -4761,6 +4797,8 @@ def page_row_ref(tenant, code: str, blocks: list[dict] | None = None) -> str:
             return ""
         if not has and not page_title.has_head(host_for(code)):
             return ""
+    elif not _may_have_page_row(code):
+        return ""  # G10: у типа такой строки не бывает ни у одного бизнеса
     pt = _page_type(code)
     if pt is None:
         return ""
@@ -4770,6 +4808,26 @@ def page_row_ref(tenant, code: str, blocks: list[dict] | None = None) -> str:
     if blocks is None:
         blocks = _default_rows(pt.code)
     return carrier if any(b["ref"] == carrier for b in blocks) else PAGE_REF
+
+
+def _may_have_page_row(code: str) -> bool:
+    """G10: правило `page_row_ref` без тенанта — у страницы `code` бывают настройки типа,
+    «Design» или своя шапка (как `setting_codes` / `design_codes` / `has_head`, но без
+    проверки «включено и применимо у этого бизнеса»)."""
+    from apps.core import page_settings, page_title
+
+    pt = _page_type(code)
+    if pt is None:
+        return False
+    types = (pt.code, *SETTINGS_FOLLOWERS.get(pt.code, ()))
+    codes = {s.code for t in types for s in page_settings.cabinet_settings(t)}
+    if is_object_code(code):
+        rows = SETTING_ROWS.get(code.split("@", 1)[0], {})
+        allowed = {c for c in _own_setting_codes(code) if c not in rows}
+        return bool(codes & allowed - _not_on_page(code))
+    if codes - _not_on_page(code) or codes & set(page_settings.DESIGN_SETTINGS):
+        return True
+    return page_title.has_head(code.split("@", 1)[1] if "@" in code else _host(pt))
 
 
 def settings_groups(tenant, code: str, config: dict, row: str = "") -> list[dict]:

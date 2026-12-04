@@ -92,9 +92,9 @@ def _spy(monkeypatch):
     calls = []
     real = site_schema.code_for_path
 
-    def spy(tenant, path):
+    def spy(tenant, path, user=None):
         calls.append(path)
-        return real(tenant, path)
+        return real(tenant, path, user)
 
     monkeypatch.setattr(site_schema, "code_for_path", spy)
     return calls
