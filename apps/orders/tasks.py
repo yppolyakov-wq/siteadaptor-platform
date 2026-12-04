@@ -277,7 +277,7 @@ def _last_attempt() -> bool:
     """Идёт последняя попытка задачи Celery (повторов больше не будет)."""
     from celery import current_task
 
-    if current_task is None:
+    if not current_task:  # прокси: вне задачи пуст, а не None
         return False
     retries = getattr(current_task.request, "retries", 0) or 0
     return retries >= (current_task.max_retries or 0)

@@ -551,6 +551,8 @@ def test_custom_no_refund_cancel_keeps_revenue(monkeypatch):
     monkeypatch.setattr(status_effects, "record_reversal_for", lambda k, i: calls.append(k))
     for name in ("restore_stock_for", "unredeem_for"):
         monkeypatch.setattr(status_effects, name, lambda *a, **kw: None)
+    # FB-33 D2: заглушка `object()` — не заказ; закрытие сессий Stripe — свой замок.
+    monkeypatch.setattr("apps.orders.payments.expire_sessions_after_cancel", lambda o: None)
     src = StatusDescriptor(code="done_x", role="done", stage="done", revenue_recognized=True)
     keep = StatusDescriptor(
         code="storno_nr", role="cancelled", stage="terminal", builtin=False, no_refund=True

@@ -289,10 +289,7 @@ def test_session_remembered_after_cancel_is_closed(
 
 # --- FB-33 D2, ревью круг 2 -------------------------------------------------------
 
-_REVIEW2 = pytest.mark.xfail(strict=True, reason="FB-33 D2: правки ревью круга 2")
 
-
-@_REVIEW2
 def test_session_remembered_after_successful_cancel_task_is_closed(
     biz, fake, queued, django_capture_on_commit_callbacks
 ):
@@ -313,7 +310,6 @@ def test_session_remembered_after_successful_cancel_task_is_closed(
     assert ("cs_2", ACCOUNT) in fake.expired
 
 
-@_REVIEW2
 def test_task_run_outside_worker_raises_runtime_error(
     biz, fake, queued, django_capture_on_commit_callbacks
 ):
@@ -328,7 +324,6 @@ def test_task_run_outside_worker_raises_runtime_error(
         tasks.expire_cancelled_order_sessions.run(**kw)
 
 
-@_REVIEW2
 def test_expire_helper_is_strict_about_order():
     """Помощник ждёт заказ: заглушка без `payment_state` — ошибка, а не молчаливый пропуск."""
     with pytest.raises(AttributeError):

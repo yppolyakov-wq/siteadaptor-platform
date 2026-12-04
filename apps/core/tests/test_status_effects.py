@@ -121,6 +121,8 @@ def _capture(monkeypatch):
     monkeypatch.setattr(
         status_effects, "record_reversal_for", lambda k, i: calls.append(("reversal", k))
     )
+    # FB-33 D2: заглушки `object()` — не заказ; закрытие сессий Stripe проверяет свой замок.
+    monkeypatch.setattr("apps.orders.payments.expire_sessions_after_cancel", lambda o: None)
     return calls
 
 
