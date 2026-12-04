@@ -1102,10 +1102,7 @@ def _structure_page_live(code: str) -> bool:
     if not host:
         return True
     if base == TEXT and host.startswith(object_structure.KINDS[TEXT].prefix):
-        from apps.core.models import ContentPage
-
-        slug = host[len(object_structure.KINDS[TEXT].prefix) :]
-        return ContentPage.objects.filter(slug=slug, is_published=True).exists()
+        return _text_page_published(host, _PATH_SEEN.get())
     if base == CATEGORY and host.startswith(siteconfig.CATEGORY_HOST_PREFIX):
         from apps.catalog.models import Category
 
@@ -1114,6 +1111,23 @@ def _structure_page_live(code: str) -> bool:
     if base == PROMO_GROUP:
         return bool(promo_group_key(host))
     return True
+
+
+def _text_page_published(host: str, seen: dict | None = None) -> bool:
+    """Своя страница `seite:<slug>` (хост `host`) опубликована — единое правило для
+    `code_for_path` и `path_page_visible`. `seen` (`seen_objects`) — ответ на хост
+    запоминается: второй вопрос в одном разборе пути — без запроса."""
+    from apps.core import object_structure
+    from apps.core.models import ContentPage
+
+    key = ("published", host)
+    if seen is not None and key in seen:
+        return seen[key]
+    slug = host[len(object_structure.KINDS[TEXT].prefix) :]
+    published = ContentPage.objects.filter(slug=slug, is_published=True).exists()
+    if seen is not None:
+        seen[key] = published
+    return published
 
 
 def _path_ref(path: str) -> dict:
@@ -1193,10 +1207,7 @@ def path_page_visible(path: str, code: str, seen: dict | None = None) -> bool:
 
     base, _sep, host = str(code or "").partition("@")
     if base == TEXT and host.startswith(object_structure.KINDS[TEXT].prefix):
-        from apps.core.models import ContentPage
-
-        slug = host[len(object_structure.KINDS[TEXT].prefix) :]
-        return ContentPage.objects.filter(slug=slug, is_published=True).exists()
+        return _text_page_published(host, seen)
     seen = seen or {}
     if is_object_code(code):
         kind = code.split("@", 1)[0]
@@ -4821,13 +4832,20 @@ def _may_have_page_row(code: str) -> bool:
         return False
     types = (pt.code, *SETTINGS_FOLLOWERS.get(pt.code, ()))
     codes = {s.code for t in types for s in page_settings.cabinet_settings(t)}
+    host = _host(pt)
+    if "@" in code:
+        # ревью S1: хост подстраницы — как у правила с тенантом (`host_for`): несуществующей
+        # категории, страницы, группы, объекта строки нет
+        host = host_for(code)
+        if not host:
+            return False
     if is_object_code(code):
         rows = SETTING_ROWS.get(code.split("@", 1)[0], {})
         allowed = {c for c in _own_setting_codes(code) if c not in rows}
         return bool(codes & allowed - _not_on_page(code))
     if codes - _not_on_page(code) or codes & set(page_settings.DESIGN_SETTINGS):
         return True
-    return page_title.has_head(code.split("@", 1)[1] if "@" in code else _host(pt))
+    return page_title.has_head(host)
 
 
 def settings_groups(tenant, code: str, config: dict, row: str = "") -> list[dict]:
