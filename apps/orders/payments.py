@@ -106,17 +106,35 @@ def payment_processing(order) -> bool:
     return order.payment_state == Order.PAYMENT_UNPAID and bool(order.stripe_payment_intent)
 
 
-def _late_refund_open(order) -> bool:
-    """Отменённый заказ, оплаченный онлайн, деньги не возвращены: у заказа отмена всегда
-    возвращает оплату, значит возврат не прошёл (сбой Stripe)."""
+def _cancelled_statuses(tenant=None) -> tuple[str, ...]:
+    """FB-33 D3: коды отмены заказа по роли — встроенный `cancelled` и свои статусы бизнеса
+    с ролью cancelled. Под `schema_context` вебхука тенант — по схеме (как
+    `payment_holds.settle_late_payment`: иначе свои статусы не видны)."""
+    from django.db import connection
+    from django_tenants.utils import get_tenant_model
+
+    from apps.core import status_registry
+
+    if tenant is None:
+        tenant = get_tenant_model().objects.filter(schema_name=connection.schema_name).first()
+    return status_registry.cancelled_statuses_for("order", tenant)
+
+
+def _late_refund_open(order, cancelled=None) -> bool:
+    """Отменённый заказ (роль cancelled), оплаченный онлайн, деньги не возвращены: у заказа
+    отмена всегда возвращает оплату, значит возврат не прошёл (сбой Stripe). `cancelled` —
+    коды отмены, если уже прочитаны (`_cancelled_statuses`)."""
     from .models import Order
 
-    return (
-        order.status == Order.STATUS_CANCELLED
-        and order.payment_state == Order.PAYMENT_PAID
+    if not (
+        order.payment_state == Order.PAYMENT_PAID
         and order.payment_method == Order.METHOD_STRIPE
-        and bool(order.stripe_payment_intent)
-    )
+        and order.stripe_payment_intent
+    ):
+        return False
+    if cancelled is None:
+        cancelled = _cancelled_statuses()
+    return order.status in cancelled
 
 
 def refund_open(order) -> bool:
@@ -514,7 +532,7 @@ def _adopt_payer_email(order, raw) -> str:
     return "adopted"
 
 
-def _is_late_new_payment(order, payment_intent: str) -> bool:
+def _is_late_new_payment(order, payment_intent: str, cancelled) -> bool:
     """FB-33 M2i-7.1: к ОТМЕНЁННОМУ заказу пришли новые деньги — платёж, которого нет в
     книге сделки. Это не повтор вебхука (тот находит свою строку), а ещё одна оплата:
     вторая открытая сессия Stripe, в т.ч. раньше, чем вернули первую. Такой платёж
@@ -522,9 +540,7 @@ def _is_late_new_payment(order, payment_intent: str) -> bool:
     Легаси без книги: повтор по intent самого заказа новым платежом не считаем."""
     from apps.core import payment_holds
 
-    from .models import Order
-
-    if order.status != Order.STATUS_CANCELLED:
+    if order.status not in cancelled:
         return False
     return payment_holds.is_new_payment("order", order, payment_intent)
 
@@ -559,7 +575,8 @@ def mark_order_processing(*, tenant_schema: str, order_id: str, payment_intent: 
         if (
             order is None
             or order.payment_state != Order.PAYMENT_UNPAID
-            or order.status == Order.STATUS_CANCELLED  # поздняя оплата вернётся сама
+            # поздняя оплата вернётся сама; FB-33 D3: свой статус отмены — тоже
+            or order.status in _cancelled_statuses()
             or order.stripe_payment_intent
         ):
             return False
@@ -635,12 +652,14 @@ def mark_order_paid(
             order = _locked_order(order_id)
             if order is None:
                 return False
-            cancelled = order.status == Order.STATUS_CANCELLED
+            # FB-33 D3: отмена — по роли (свой статус бизнеса с ролью cancelled — тоже)
+            cancelled_codes = _cancelled_statuses()
+            cancelled = order.status in cancelled_codes
             # Новые деньги: заказ ещё не оплачен ИЛИ к отменённому пришёл платёж, которого
             # нет в книге (второй/гоночный). Ревью B2-3: refunded НЕотменённого заказа
             # повтором вебхука не воскрешаем (как у броней).
             newly_paid = order.payment_state == Order.PAYMENT_UNPAID or _is_late_new_payment(
-                order, payment_intent
+                order, payment_intent, cancelled_codes
             )
             # FB-33 D4a: второй платёж Stripe к неотменённому заказу — решение по свежей
             # строке под блокировкой (повтор того же intent находит свою строку; легаси —
@@ -702,7 +721,7 @@ def mark_order_paid(
             # карточке и письмо, повтор — `retry_late_refunds`).
             payment_holds.settle_extra_safely("order", order, intent=payment_intent)
         order.refresh_from_db(fields=["payment_state"])
-        if newly_paid and _late_refund_open(order):
+        if newly_paid and _late_refund_open(order, cancelled_codes):
             logger.error("order %s: late payment on a cancelled order is not refunded", order.pk)
         # FB-33 M2i-7: письма, не ушедшие без адреса, — после записи адреса И на повторе
         # вебхука (ревью п.1: сбой постановки после записи иначе терял их навсегда).

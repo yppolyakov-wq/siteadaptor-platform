@@ -72,7 +72,6 @@ def _storno(order):
     order.refresh_from_db()
 
 
-@pytest.mark.xfail(strict=True, reason="FB-33 D3: статус отмены сравнивается литералом")
 def test_failed_late_refund_flagged_on_custom_cancel(monkeypatch):
     def declined(**kw):
         raise stripe.error.CardError("declined", None, "card_declined")
@@ -85,7 +84,6 @@ def test_failed_late_refund_flagged_on_custom_cancel(monkeypatch):
     assert payments.refund_open(order) is True
 
 
-@pytest.mark.xfail(strict=True, reason="FB-33 D3: статус отмены сравнивается литералом")
 def test_processing_payment_not_bound_to_custom_cancelled_order():
     order = _order(hours_ago=1)
     _storno(order)
@@ -97,7 +95,6 @@ def test_processing_payment_not_bound_to_custom_cancelled_order():
     assert order.stripe_payment_intent == ""
 
 
-@pytest.mark.xfail(strict=True, reason="FB-33 D3: статус отмены сравнивается литералом")
 def test_late_payment_to_refunded_custom_cancelled_is_late_not_extra(stripe_refunds):
     """Как у встроенного `cancelled` (замок-характеризация `second_after_refunded_cancel`):
     поздний платёж к отменённому и возвращённому заказу — новая оплата (строка вебхука),
