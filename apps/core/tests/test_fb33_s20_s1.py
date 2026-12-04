@@ -208,13 +208,17 @@ def test_s1_code_for_path_inactive_object_needs_view_right(site, monkeypatch, ki
     path = _path(kind, obj)
     live = site_schema.code_for_path(site, path)
     _deactivate(kind, obj)
-    if live != code:
-        # вид, у которого путь не ведёт к строке объекта и у живого: менять нечего
-        pytest.skip(f"{kind}: путь витрины не даёт строку объекта ({live!r})")
+    assert live == code, f"{kind}: путь витрины живого объекта ведёт к его строке"
     assert site_schema.code_for_path(site, path, user=strong) == code
+    # ревью S1: без права — точный ответ (закреплено как есть): у объектов и группы акций —
+    # общий код типа, у категории и своей страницы `seite:` — "" (общей строки у пути нет)
+    if kind in ("category", "text"):
+        hidden = ""
+    else:
+        hidden = site_schema.OBJECT_PAGE_TYPES.get(kind, os_.KINDS[kind].page_type)
     weak = rights(monkeypatch, "site-schema")
-    assert site_schema.code_for_path(site, path, user=weak) != code
-    assert site_schema.code_for_path(site, path) != code
+    assert site_schema.code_for_path(site, path, user=weak) == hidden
+    assert site_schema.code_for_path(site, path) == hidden
 
 
 def test_s1_code_for_path_live_object_without_user_unchanged(site, monkeypatch):
@@ -261,7 +265,17 @@ def _everything_applies(monkeypatch):
     monkeypatch.setattr(page_settings, "applies", lambda tenant, s: True)
 
 
-@pytest.mark.parametrize("code", [pt.code for pt in studio_pages.PAGE_TYPES])
+#: ревью S1: подстраницы (хост после «@»), в том числе несуществующие — правило без тенанта
+#: берёт хост так же, как с тенантом (`host_for`)
+SUBPAGE_CODES = [
+    "category@catalog:gibtsnicht",
+    "text@versand",
+    "text@seite:gibtsnicht",
+    f"promo_group@promo_group:{'0' * 32}",
+]
+
+
+@pytest.mark.parametrize("code", [pt.code for pt in studio_pages.PAGE_TYPES] + SUBPAGE_CODES)
 def test_s1_static_page_row_matches_most_capable_tenant(site, monkeypatch, code):
     """Без тенанта — тот же ответ, что у бизнеса, где всё включено и применимо: `__page`
     только у типа, у которого такая строка бывает («Bestätigung», 404 — нет)."""
@@ -324,3 +338,50 @@ def test_s1_studio_gear_passes_user_for_inactive_object(site, monkeypatch):
     request.user = rights(monkeypatch, "site-schema")
     url = window_links.studio_settings_url(request, _path("service", obj))
     assert parse_qs(urlsplit(url).query).get("seite") != [f"service@{host}"]
+
+
+def _gear_request(site, user):
+    from django.contrib.messages.middleware import MessageMiddleware
+    from django.contrib.sessions.middleware import SessionMiddleware
+    from django.test import RequestFactory
+
+    request = RequestFactory().get("/x/")
+    SessionMiddleware(lambda r: None).process_request(request)
+    MessageMiddleware(lambda r: None).process_request(request)
+    request.user = user
+    request.tenant = site
+    return request
+
+
+def test_s1_studio_gear_own_copy_hidden_object_weak_user(site, monkeypatch):
+    """Ревью S1 (sec L): ⚙ Студии у скрытой услуги со своей копией В ПОЛЕ — строка объекта
+    только с правом вида (`own_structure_code` ищет объект по пути с той же проверкой, что
+    `_own_code`); без права — не раскрывает объект."""
+    from urllib.parse import parse_qs, urlsplit
+
+    from apps.core import window_links
+
+    user = full_rights(monkeypatch)
+    obj = _obj("service")
+    code = _own(site, "service", obj)
+    _deactivate("service", obj)
+    path = _path("service", obj)
+    url = window_links.studio_settings_url(_gear_request(site, user), path)
+    assert parse_qs(urlsplit(url).query).get("seite") == [code]
+    weak = rights(monkeypatch, "site-schema")
+    url = window_links.studio_settings_url(_gear_request(site, weak), path)
+    assert parse_qs(urlsplit(url).query).get("seite") != [code]
+    assert code.split("@", 1)[1] not in url
+
+
+def test_s1_text_page_published_one_helper(site, monkeypatch):
+    """Ревью S1: правило «своя страница `seite:` опубликована» — один помощник
+    (`_text_page_published`): его зовут и `code_for_path` (через `_structure_page_live`),
+    и `path_page_visible`."""
+    calls = []
+    monkeypatch.setattr(
+        site_schema, "_text_page_published", lambda *a, **kw: calls.append(a) or True
+    )
+    assert site_schema._structure_page_live("text@seite:gibtsnicht")
+    assert site_schema.path_page_visible("/seite/gibtsnicht/", "text@seite:gibtsnicht")
+    assert len(calls) == 2
