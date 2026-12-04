@@ -178,9 +178,10 @@ def canvas_key(request, code: str, ref: str, host: str | None = None) -> str:
     return ref
 
 
-def _own_object(code: str, path: str):
+def _own_object(code: str, path: str, user=None):
     """(вид, объект) страницы `code` / пути `path` или (вид, None): `code` — код страницы
-    объекта, категории, группы (`<kind>@<хост>`) либо общий код типа, тогда объект — из пути."""
+    объекта, категории, группы (`<kind>@<хост>`) либо общий код типа, тогда объект — из пути
+    (скрытый от посетителя — только у `user` с правом просмотра вида, как `_own_code`)."""
     from apps.core import object_structure, site_schema
 
     if "@" in code:
@@ -199,8 +200,11 @@ def _own_object(code: str, path: str):
         if kind == "promo_group" or site_schema.OBJECT_PAGE_TYPES.get(kind, kind) != code:
             continue
         obj = _object_by_key(object_structure.model_of(kind), key, clean)
-        if obj is not None:
-            return kind, obj
+        if obj is None:
+            continue
+        if not site_schema._object_live(obj) and not object_structure.may_view(user, kind):
+            continue  # ревью S1 (sec): скрытый объект — только с правом вида (как `_own_code`)
+        return kind, obj
     return "", None
 
 
@@ -242,14 +246,15 @@ def _object_by_key(model, key: str, clean_path: str):
     )
 
 
-def own_structure_code(code: str, path: str = "") -> str:
+def own_structure_code(code: str, path: str = "", user=None) -> str:
     """FB-33 M6c1 (решение 19): код страницы со своей структурой ("" — страница наследует
-    общую, «не тронута» или это не страница объекта, категории, группы)."""
+    общую, «не тронута» или это не страница объекта, категории, группы). `user` — для
+    скрытого объекта пути (право просмотра вида)."""
     from apps.core import object_structure
 
     if not code:
         return ""
-    kind, obj = _own_object(code, path)
+    kind, obj = _own_object(code, path, user)
     if obj is None or object_structure.state_of(obj) != object_structure.STATE_OWN:
         return ""
     return object_structure.code_of(object_structure.ref(kind, obj), obj)
@@ -262,14 +267,15 @@ def studio_settings_url(request, path: str, ref: str = "", tab: str = "") -> str
     from apps.core import site_schema
 
     tenant = request.tenant
-    code = site_schema.code_for_path(tenant, path)
+    user = getattr(request, "user", None)
+    code = site_schema.code_for_path(tenant, path, user)
     ref = clean_ref(ref)
     if not code:
         if ref:
             messages.info(request, _("Diesen Block finden Sie im Seitenaufbau nicht."))
         return schema_url()
     try:
-        own = own_structure_code(code, path)
+        own = own_structure_code(code, path, user)
     except Exception:  # noqa: BLE001 — ⚙ не должна ронять переход: прежний путь
         logger.warning("window link: own structure of %s not resolved", code, exc_info=True)
         own = ""

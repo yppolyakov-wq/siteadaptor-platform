@@ -258,7 +258,9 @@ def test_studio_link_opens_the_objects_own_row_when_it_has_blocks():
 def test_studio_link_for_an_event_with_own_blocks():
     from django.utils import timezone
 
-    event = Event.objects.create(title="Abend", starts_at=timezone.now())
+    event = Event.objects.create(
+        title="Abend", starts_at=timezone.now(), status=Event.STATUS_PUBLISHED
+    )
     host = f"event:{event.pk.hex}"
     own = TenantFactory.build(
         enabled_modules=["events"], site_config={"page_blocks": {host: [_text("b1", "Eigen")]}}
