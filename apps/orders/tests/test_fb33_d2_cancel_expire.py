@@ -285,3 +285,51 @@ def test_session_remembered_after_cancel_is_closed(
     assert len(queued) == 1
     assert _run(queued[0]) == {"closed": 1}
     assert fake.expired == [("cs_1", ACCOUNT)]
+
+
+# --- FB-33 D2, ревью круг 2 -------------------------------------------------------
+
+_REVIEW2 = pytest.mark.xfail(strict=True, reason="FB-33 D2: правки ревью круга 2")
+
+
+@_REVIEW2
+def test_session_remembered_after_successful_cancel_task_is_closed(
+    biz, fake, queued, django_capture_on_commit_callbacks
+):
+    """S1 закрыта задачей отмены (ключ держится час) → чекаут запомнил S2 → своя задача
+    со своим ключом (id сессии), а не `duplicate`."""
+    order = _fresh()
+    d4a._checkout(order, biz, n=1)
+    stale = Order.objects.get(pk=order.pk)
+    with django_capture_on_commit_callbacks(execute=True):
+        OrderSM().apply(order, "cancelled", actor=None)
+    assert _run(queued[0]) == {"closed": 1}
+    with django_capture_on_commit_callbacks(execute=True):
+        payments.order_checkout_url(
+            stale, biz, success_url="https://s/ok", cancel_url="https://s/x"
+        )
+    assert queued[1]["dedupe_key"] != queued[0]["dedupe_key"]
+    assert _run(queued[1]) == {"closed": 1}
+    assert ("cs_2", ACCOUNT) in fake.expired
+
+
+@_REVIEW2
+def test_task_run_outside_worker_raises_runtime_error(
+    biz, fake, queued, django_capture_on_commit_callbacks
+):
+    """Вне задачи Celery (`.run`) проверка «последняя попытка» не падает AttributeError."""
+    order = _fresh()
+    d4a._checkout(order, biz)
+    fake.errors["cs_1"] = stripe.error.APIConnectionError("timeout")
+    with django_capture_on_commit_callbacks(execute=True):
+        OrderSM().apply(order, "cancelled", actor=None)
+    kw = {k: v for k, v in queued[0].items() if k != "dedupe_key"}
+    with pytest.raises(RuntimeError, match="not expired"):
+        tasks.expire_cancelled_order_sessions.run(**kw)
+
+
+@_REVIEW2
+def test_expire_helper_is_strict_about_order():
+    """Помощник ждёт заказ: заглушка без `payment_state` — ошибка, а не молчаливый пропуск."""
+    with pytest.raises(AttributeError):
+        payments.expire_sessions_after_cancel(object())
