@@ -154,10 +154,14 @@ class Command(BaseCommand):
         if not get_tenant_model().objects.filter(schema_name=schema).exists():
             raise CommandError(f"Схема {schema!r} не найдена")
 
+        from apps.crm import dsgvo
+
         with schema_context(schema):
             has_customer = Customer.objects.filter(email__iexact=email).exists()
             has_waitlist = WaitlistEntry.objects.filter(email__iexact=email).exists()
-            if not (has_customer or has_waitlist):
+            # FB-33 D4: предложение без карточки (только адрес) — тоже данные клиента
+            has_offer = any(dsgvo._unlinked_offers(email).values())
+            if not (has_customer or has_waitlist or has_offer):
                 raise CommandError(f"Данных по {email} в схеме {schema} не найдено")
 
             if options["delete"]:

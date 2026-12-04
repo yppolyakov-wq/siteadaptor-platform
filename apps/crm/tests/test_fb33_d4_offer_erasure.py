@@ -27,8 +27,6 @@ pytestmark = pytest.mark.django_db
 #: (token, статус, даты, валюта) или ссылки (conversation, customer, order).
 PII_FIELDS = ("customer_name", "customer_email", "note")
 
-_RED = pytest.mark.xfail(strict=True, reason="FB-33 D4 ревью 1: ещё не сделано")
-
 
 @pytest.fixture(autouse=True)
 def _tenant_urlconf(settings):
@@ -138,7 +136,6 @@ def test_email_only_offer_loses_personal_data_and_keeps_money():
     assert stats[dsgvo.OFFER_BY_EMAIL_STAT] == 1
 
 
-@_RED
 def test_email_match_ignores_case_and_spaces():
     customer = _customer(email=" Erika@Example.COM ")
     offer = _offer(email="erika@example.com")
@@ -236,7 +233,6 @@ def test_repeat_erasure_is_noop():
     assert stats.get(dsgvo.OFFER_BY_EMAIL_STAT, 0) == 0
 
 
-@_RED
 def test_cli_email_without_customer_card_clears_offers():
     """CLI `dsgvo_customer --delete` по адресу без карточки: за адресом только предложение
     без FK — это данные, команда не падает «не найдено» и стирает их."""
@@ -273,7 +269,6 @@ def test_offer_fields_with_personal_data_are_all_in_policy():
     assert text_fields - set(PII_FIELDS) == {"status", "currency"}
 
 
-@_RED
 def test_anonymous_offer_accepted_note_erased_via_order_customer():
     """Анонимное предложение принято: имя и адрес ушли в заказ (`Order.customer`), в самом
     предложении — только note. Связь с человеком — `offer.order.customer`."""
@@ -290,7 +285,6 @@ def test_anonymous_offer_accepted_note_erased_via_order_customer():
     assert "Sonderanfertigung" in html and "Musterweg" not in html
 
 
-@_RED
 def test_anonymous_open_offer_erased_via_conversation_customer():
     """Тред анонимный при отправке, позже привязан к карточке: связь — через тред
     (тред удаляется стиранием, связь читается ДО удаления)."""
@@ -325,7 +319,6 @@ def test_unrelated_anonymous_offer_stays():
     assert other.note == "Hallo Max"
 
 
-@_RED
 def test_owner_mail_of_twin_customer_offer_stays():
     """Двойник с тем же адресом: письма владельцу о ЕГО предложении не трогаем."""
     customer = _customer()
@@ -336,7 +329,6 @@ def test_owner_mail_of_twin_customer_offer_stays():
     assert not _mail_wiped(f"offer:{theirs.pk}:accepted:owner")
 
 
-@_RED
 def test_owner_mail_and_offer_by_email_use_same_match():
     """Предложение стёрто ⇔ письма владельцу о нём стёрты — одно правило совпадения."""
 
@@ -362,7 +354,6 @@ def test_owner_mail_and_offer_by_email_use_same_match():
     assert [o.note == "" for o in rows] == [True, True, False, False, True]
 
 
-@_RED
 def test_export_includes_offer_linked_by_order_or_email():
     """Art. 15: выгрузка показывает те же предложения, что стирает Art. 17 — без дублей."""
 
