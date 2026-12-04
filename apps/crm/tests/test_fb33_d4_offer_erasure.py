@@ -27,6 +27,8 @@ pytestmark = pytest.mark.django_db
 #: (token, статус, даты, валюта) или ссылки (conversation, customer, order).
 PII_FIELDS = ("customer_name", "customer_email", "note")
 
+_RED = pytest.mark.xfail(strict=True, reason="FB-33 D4 ревью 1: ещё не сделано")
+
 
 @pytest.fixture(autouse=True)
 def _tenant_urlconf(settings):
@@ -51,6 +53,64 @@ def _offer(email="erika@example.com", name="Erika Muster", status="declined", **
     )
     OfferLine.objects.create(offer=offer, title="Sonderanfertigung", unit_price=Decimal("45.00"))
     return offer
+
+
+def _mail(key, recipient="owner@example.com"):
+    from apps.notifications.models import Notification
+
+    return Notification.objects.create(
+        dedupe_key=key,
+        type="offer",
+        recipient=recipient,
+        subject="Angebot — Erika Muster",
+        payload={"name": "Erika Muster", "note": "Musterweg 1"},
+        status="sent",
+    )
+
+
+def _mail_wiped(key) -> bool:
+    from apps.notifications.models import Notification
+
+    n = Notification.objects.get(dedupe_key=key)
+    return n.payload == {} and n.subject == ""
+
+
+def _anonymous_offer(status_open=True, note="Hallo Erika, Lieferung an Musterweg 1"):
+    """Живой путь: тред без адреса → `send_offer` (имя/адрес пусты, ПДн — в note)."""
+    from apps.inbox.services import start_conversation
+    from apps.orders import offers
+
+    conv = start_conversation(subject="Frage", body="Hi")
+    assert conv.customer_id is None
+    offer = offers.send_offer(
+        conv,
+        lines=[{"title": "Sonderanfertigung", "unit_price": "45.00", "qty": 1}],
+        note=note,
+    )
+    assert offer.customer_id is None and offer.customer_email == ""
+    return offer
+
+
+def _accept_closed(offer, **kw):
+    """Принять предложение и закрыть заказ (живой заказ блокирует стирание)."""
+    from apps.orders import offers
+
+    order = offers.accept_offer(offer, **kw)
+    Order.objects.filter(pk=order.pk).update(status="picked_up", payment_state="paid")
+    offer.refresh_from_db()
+    return order
+
+
+def _page(offer) -> str:
+    from django.contrib.messages.middleware import MessageMiddleware
+
+    from apps.orders import public_views
+
+    request = RequestFactory().get("/o/x/")
+    request.session = import_module(dj_settings.SESSION_ENGINE).SessionStore()
+    MessageMiddleware(lambda r: None).process_request(request)
+    request.tenant = TenantFactory.build(name="Laden")
+    return public_views.offer_page(request, token=offer.token).content.decode()
 
 
 def _assert_erased(offer):
@@ -78,11 +138,16 @@ def test_email_only_offer_loses_personal_data_and_keeps_money():
     assert stats[dsgvo.OFFER_BY_EMAIL_STAT] == 1
 
 
+@_RED
 def test_email_match_ignores_case_and_spaces():
     customer = _customer(email=" Erika@Example.COM ")
     offer = _offer(email="erika@example.com")
+    _mail(f"offer:{offer.pk}:sent:customer", recipient="erika@example.com")
+    _mail(f"offer:{offer.pk}:accepted:owner")
     dsgvo.erase_customer(customer)
     _assert_erased(offer)
+    assert _mail_wiped(f"offer:{offer.pk}:sent:customer")
+    assert _mail_wiped(f"offer:{offer.pk}:accepted:owner")
 
 
 def test_other_addresses_and_empty_addresses_stay():
@@ -171,12 +236,28 @@ def test_repeat_erasure_is_noop():
     assert stats.get(dsgvo.OFFER_BY_EMAIL_STAT, 0) == 0
 
 
+@_RED
 def test_cli_email_without_customer_card_clears_offers():
-    """CLI `dsgvo_customer --delete` по адресу без карточки — тот же путь по адресу."""
+    """CLI `dsgvo_customer --delete` по адресу без карточки: за адресом только предложение
+    без FK — это данные, команда не падает «не найдено» и стирает их."""
+    from io import StringIO
+
+    from django.core.management import call_command
+
+    TenantFactory(schema_name="public")  # тестовые настройки держат данные в public
     offer = _offer()
-    stats = dsgvo._erase_email_linked("Erika@example.com", [])
+    out = StringIO()
+    call_command(
+        "dsgvo_customer",
+        "--schema",
+        "public",
+        "--email",
+        "Erika@example.com",
+        "--delete",
+        stdout=out,
+    )
     _assert_erased(offer)
-    assert stats[dsgvo.OFFER_BY_EMAIL_STAT] == 1
+    assert dsgvo.OFFER_BY_EMAIL_STAT in out.getvalue()
 
 
 def test_offer_fields_with_personal_data_are_all_in_policy():
@@ -190,3 +271,109 @@ def test_offer_fields_with_personal_data_are_all_in_policy():
     }
     # остальное — служебное: статус и валюта
     assert text_fields - set(PII_FIELDS) == {"status", "currency"}
+
+
+@_RED
+def test_anonymous_offer_accepted_note_erased_via_order_customer():
+    """Анонимное предложение принято: имя и адрес ушли в заказ (`Order.customer`), в самом
+    предложении — только note. Связь с человеком — `offer.order.customer`."""
+
+    offer = _anonymous_offer()
+    order = _accept_closed(offer, name="Erika Muster", email="erika@example.com")
+    assert offer.customer_id is None and order.customer_id
+    stats = dsgvo.erase_customer(order.customer)
+    offer.refresh_from_db()
+    assert offer.note == ""
+    assert offer.order_id == order.pk and offer.status == "accepted"
+    assert stats[dsgvo.OFFER_LINKED_STAT] == 1
+    html = _page(offer)
+    assert "Sonderanfertigung" in html and "Musterweg" not in html
+
+
+@_RED
+def test_anonymous_open_offer_erased_via_conversation_customer():
+    """Тред анонимный при отправке, позже привязан к карточке: связь — через тред
+    (тред удаляется стиранием, связь читается ДО удаления)."""
+    offer = _anonymous_offer()
+    customer = _customer()
+    offer.conversation.customer = customer
+    offer.conversation.save(update_fields=["customer"])
+    dsgvo.erase_customer(customer)
+    offer.refresh_from_db()
+    assert offer.note == "" and offer.status == "open"
+    html = _page(offer)
+    assert 'name="action" value="accept"' in html
+    assert "Musterweg" not in html and "Erika" not in html
+
+
+def test_public_open_offer_form_shows_no_name_or_email_after_erasure():
+    customer = _customer()
+    offer = _offer(status="open")
+    assert 'value="erika@example.com"' in _page(offer)
+    dsgvo.erase_customer(customer)
+    html = _page(offer)
+    assert 'name="action" value="accept"' in html
+    for leaked in ("Erika", "erika@example.com", "Musterweg"):
+        assert leaked not in html
+
+
+def test_unrelated_anonymous_offer_stays():
+    other = _anonymous_offer(note="Hallo Max")
+    customer = _customer()
+    dsgvo.erase_customer(customer)
+    other.refresh_from_db()
+    assert other.note == "Hallo Max"
+
+
+@_RED
+def test_owner_mail_of_twin_customer_offer_stays():
+    """Двойник с тем же адресом: письма владельцу о ЕГО предложении не трогаем."""
+    customer = _customer()
+    twin = _customer(name="Erika M.")
+    theirs = _offer(customer=twin)
+    _mail(f"offer:{theirs.pk}:accepted:owner")
+    dsgvo.erase_customer(customer)
+    assert not _mail_wiped(f"offer:{theirs.pk}:accepted:owner")
+
+
+@_RED
+def test_owner_mail_and_offer_by_email_use_same_match():
+    """Предложение стёрто ⇔ письма владельцу о нём стёрты — одно правило совпадения."""
+
+    customer = _customer()
+    twin = _customer(name="Erika M.")
+    by_email = _offer()
+    own = _offer(customer=customer)
+    theirs = _offer(customer=twin)
+    stranger = _offer(email="max@example.com", name="Max")
+    anon = _anonymous_offer()
+    order = _accept_closed(anon, name="Erika Muster", email="erika@example.com")
+    linked_customer = order.customer
+    rows = (by_email, own, theirs, stranger, anon)
+    for offer in rows:
+        _mail(f"offer:{offer.pk}:accepted:owner")
+    dsgvo.erase_customer(customer)
+    if linked_customer.pk != customer.pk:
+        dsgvo.erase_customer(linked_customer)
+    for offer in rows:
+        offer.refresh_from_db()
+        erased = offer.note == ""
+        assert erased == _mail_wiped(f"offer:{offer.pk}:accepted:owner"), offer.pk
+    assert [o.note == "" for o in rows] == [True, True, False, False, True]
+
+
+@_RED
+def test_export_includes_offer_linked_by_order_or_email():
+    """Art. 15: выгрузка показывает те же предложения, что стирает Art. 17 — без дублей."""
+
+    customer = _customer()
+    by_email = _offer()
+    own = _offer(customer=customer)
+    _offer(email="max@example.com", name="Max")
+    anon = _anonymous_offer()
+    order = _accept_closed(anon, name="Erika Muster", email="erika@example.com")
+    assert order.customer_id == customer.pk  # заказ нашёл карточку по адресу
+    rows = dsgvo.export_customer(customer)["data"]["orders.Offer"]
+    ids = [row["id"] for row in rows]
+    assert sorted(ids) == sorted(str(o.pk) for o in (by_email, own, anon))
+    assert all("lines" in row for row in rows)
