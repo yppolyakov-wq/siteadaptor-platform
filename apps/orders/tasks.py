@@ -12,6 +12,7 @@ from django.conf import settings
 from django.utils import timezone
 
 from apps.core import tenant_iter
+from apps.core.jobs import idempotent_task
 
 from .models import Order
 from .notifications import enqueue_order_email
@@ -270,6 +271,76 @@ def _expire_sessions(schema: str, pks, run=None) -> None:
         return
     if closed:
         logger.info("abandoned-online %s: checkout sessions closed=%s", schema, closed)
+
+
+def _last_attempt() -> bool:
+    """Идёт последняя попытка задачи Celery (повторов больше не будет)."""
+    from celery import current_task
+
+    if not current_task:  # прокси: вне задачи пуст, а не None
+        return False
+    retries = getattr(current_task.request, "retries", 0) or 0
+    return retries >= (current_task.max_retries or 0)
+
+
+@idempotent_task(autoretry_for=(RuntimeError,), retry_backoff=60, max_retries=6)
+def expire_cancelled_order_sessions(*, tenant_schema, order_id):
+    """FB-33 D2 (S13-§9.5): закрыть открытые сессии Checkout заказа, отменённого не
+    автоотменой (её проход закрывает сам — `_expire_sessions`). Ставит эффект перехода
+    в отмену (встроенный `cancelled` или свой статус роли cancelled) после коммита.
+    Аккаунт — из `Tenant`; нет тенанта, аккаунта или заказа — WARNING и пропуск; заказ не
+    отменён — INFO и пропуск. «Не ответил» (`unknown`/`offline`) — сессии остаются, задача
+    падает `RuntimeError` → Celery повторит (ключ дедупа снимает `idempotent_task`);
+    последняя попытка — ERROR «gave up» и метка Sentry: сессия закроется сроком, поздняя
+    оплата вернётся прежним путём."""
+    from django_tenants.utils import get_tenant_model, schema_context
+
+    from apps.core import status_registry
+
+    from .payments import expire_open_sessions, remembered_sessions
+
+    with schema_context("public"):
+        tenant = get_tenant_model().objects.filter(schema_name=tenant_schema).first()
+    if tenant is None:
+        logger.warning("expire sessions %s: tenant not found (order %s)", tenant_schema, order_id)
+        return {"skipped": True}
+    connect_id = (getattr(tenant, "stripe_connect_id", "") or "").strip()
+    with schema_context(tenant_schema):
+        if not connect_id:
+            logger.warning(
+                "expire sessions %s: order %s — no Stripe account, %d sessions left",
+                tenant_schema,
+                order_id,
+                len(remembered_sessions(order_id)),
+            )
+            return {"skipped": True}
+        order = Order.objects.filter(pk=order_id).first()
+        if order is None:
+            logger.warning("expire sessions %s: order %s not found", tenant_schema, order_id)
+            return {"skipped": True}
+        if order.status not in status_registry.cancelled_statuses_for("order", tenant):
+            logger.info("expire sessions %s: order %s not cancelled", tenant_schema, order_id)
+            return {"skipped": True}
+        closed = expire_open_sessions([order.pk], connect_id=connect_id)
+        left = [s for s in remembered_sessions(order.pk) if s.get("acct") == connect_id]
+    if left:
+        if _last_attempt():
+            tenant_iter._tag_sentry(tenant_schema, "expire_cancelled_order_sessions")
+            logger.error(
+                "expire sessions %s: order %s — gave up, %d checkout sessions left open",
+                tenant_schema,
+                order_id,
+                len(left),
+            )
+        else:
+            logger.warning(
+                "expire sessions %s: order %s — %d checkout sessions not expired, retry",
+                tenant_schema,
+                order_id,
+                len(left),
+            )
+        raise RuntimeError(f"order {order_id}: checkout sessions not expired")
+    return {"closed": closed}
 
 
 #: Повторы возврата поздней оплаты: сколько раз и за какой срок после платежа.
