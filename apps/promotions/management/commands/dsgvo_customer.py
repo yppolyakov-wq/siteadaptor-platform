@@ -32,7 +32,21 @@ def _customers(email: str, customer=None) -> list:
 
 
 def _export_payload(email: str, customer=None) -> dict:
+    from apps.crm import dsgvo
+
     customers = _customers(email, customer)
+    offers = dsgvo.unlinked_offer_rows(email)
+    # у двойников с одним адресом предложение без FK — в выгрузке один раз
+    seen = {row["id"] for row in offers}
+    full = []
+    for c in customers:
+        export = _full_export(c)
+        rows = export["data"].get("orders.Offer")
+        if rows:
+            kept = [row for row in rows if row["id"] not in seen]
+            seen.update(row["id"] for row in kept)
+            export["data"]["orders.Offer"] = kept
+        full.append(export)
     reservations = Reservation.objects.filter(customer__in=customers).select_related("promotion")
     waitlist = (
         WaitlistEntry.objects.filter(email__iexact=email).select_related("promotion")
@@ -103,7 +117,9 @@ def _export_payload(email: str, customer=None) -> dict:
         ],
         # KA-12 E6.1: полная выгрузка по всем сделкам (заказы, брони, билеты, заявки,
         # предложения, счета, переписка) — та же, что у кнопки владельца.
-        "full": [_full_export(c) for c in customers],
+        "full": full,
+        # FB-33 D4: предложения без карточки по адресу — то, что стирает `--delete`
+        "offers": offers,
     }
 
 
@@ -158,10 +174,9 @@ class Command(BaseCommand):
 
         with schema_context(schema):
             has_customer = Customer.objects.filter(email__iexact=email).exists()
-            has_waitlist = WaitlistEntry.objects.filter(email__iexact=email).exists()
-            # FB-33 D4: предложение без карточки (только адрес) — тоже данные клиента
-            has_offer = any(dsgvo._unlinked_offers(email).values())
-            if not (has_customer or has_waitlist or has_offer):
+            # FB-33 D4: копии по адресу и предложения без карточки — тоже данные клиента
+            has_email_data = dsgvo.has_email_data(email)
+            if not (has_customer or has_email_data):
                 raise CommandError(f"Данных по {email} в схеме {schema} не найдено")
 
             if options["delete"]:

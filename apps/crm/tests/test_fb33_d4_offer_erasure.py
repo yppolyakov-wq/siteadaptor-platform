@@ -27,8 +27,6 @@ pytestmark = pytest.mark.django_db
 #: (token, статус, даты, валюта) или ссылки (conversation, customer, order).
 PII_FIELDS = ("customer_name", "customer_email", "note")
 
-_RED = pytest.mark.xfail(strict=True, reason="FB-33 D4 ревью 2: ещё не сделано")
-
 
 @pytest.fixture(autouse=True)
 def _tenant_urlconf(settings):
@@ -271,7 +269,6 @@ def _cli(*extra) -> str:
     return out.getvalue()
 
 
-@_RED
 def test_cli_export_email_without_customer_card_includes_offer():
     """Art. 15 через CLI по адресу без карточки: в выгрузке те же предложения, что стирает
     `--delete` (`_unlinked_offers`), с позициями."""
@@ -285,7 +282,6 @@ def test_cli_export_email_without_customer_card_includes_offer():
     assert rows[0]["lines"][0]["title"] == "Sonderanfertigung"
 
 
-@_RED
 def test_cli_export_twins_offer_once():
     """Две карточки с одним адресом: предложение по адресу — в выгрузке один раз."""
     import json
@@ -300,7 +296,6 @@ def test_cli_export_twins_offer_once():
     assert seen.count(str(offer.pk)) == 1
 
 
-@_RED
 def test_cli_email_only_review_is_found():
     """За адресом только отзыв (копия по адресу) — CLI находит и стирает его."""
     from apps.reviews.models import Review
@@ -318,7 +313,6 @@ def test_cli_email_only_review_is_found():
     assert review.email == ""
 
 
-@_RED
 def test_spaced_card_email_still_erases_copies_written_with_same_spaces():
     """Адрес карточки с пробелами: копии, записанные тем же адресом, по-прежнему стираются."""
     from apps.notifications.models import Notification
@@ -337,7 +331,6 @@ def test_spaced_card_email_still_erases_copies_written_with_same_spaces():
     assert n.subject == "" and n.recipient == ""
 
 
-@_RED
 def test_linked_offer_customer_mail_to_snapshot_address_wiped():
     """Предложение найдено по связи, а снимок адреса — старый: письмо клиенту о нём (на
     старый адрес) тоже стирается."""
