@@ -129,13 +129,39 @@ def deliveries(request):
     )
 
 
+def _kds_unpaid_online_q():
+    """FB-33 K: онлайн-заказ «new», Checkout которого не завершён (Stripe, не оплачен, нет
+    `stripe_payment_intent`) — на доске в хвосте и не в «davon N neu». Оплата «в пути» — нет."""
+    from django.db.models import Q
+
+    return Q(
+        status=Order.STATUS_NEW,
+        payment_method=Order.METHOD_STRIPE,
+        payment_state=Order.PAYMENT_UNPAID,
+        stripe_payment_intent="",
+    )
+
+
 def _active_kitchen_orders():
-    """Заказы в работе для KDS: принятые/новые, старые сверху (FIFO кухни)."""
+    """Заказы в работе для KDS: принятые/новые, старые сверху (FIFO кухни).
+
+    FB-33 K (S13-§10.2-L6): новый онлайн-заказ, оплата которого не дошла (Stripe, не оплачен,
+    Checkout не завершён — нет `stripe_payment_intent`), идёт после остальных: кухне его не
+    готовить, пока гость не заплатил. Оплата «в пути» и принятый владельцем — на своём месте."""
+    from django.db.models import BooleanField, Case, Value, When
+
     return (
         Order.objects.filter(status__in=(Order.STATUS_NEW, Order.STATUS_CONFIRMED))
         .select_related("customer")
         .prefetch_related("items")
-        .order_by("created_at")
+        .annotate(
+            kds_unpaid_online=Case(
+                When(_kds_unpaid_online_q(), then=Value(True)),
+                default=Value(False),
+                output_field=BooleanField(),
+            )
+        )
+        .order_by("kds_unpaid_online", "created_at", "pk")
     )
 
 
@@ -173,9 +199,16 @@ def _kitchen_context(request) -> dict:
     if len(orders) > KDS_MAX_ORDERS:
         # между выборкой и счётом заказ мог закрыться — скрытых всё равно не меньше одного
         hidden = max(_active_kitchen_orders().count() - KDS_MAX_ORDERS, 1)
-        # ревью §10.4: новые (ещё не принятые) за потолком называются отдельно
-        shown_new = sum(o.status == Order.STATUS_NEW for o in ctx["orders"])
-        all_new = _active_kitchen_orders().filter(status=Order.STATUS_NEW).count()
+        # ревью §10.4: новые (ещё не принятые) за потолком называются отдельно;
+        # K-6 (владелец): брошенный Checkout (`kds_unpaid_online`) в них не считается
+        shown_new = sum(
+            o.status == Order.STATUS_NEW and not o.kds_unpaid_online for o in ctx["orders"]
+        )
+        all_new = (
+            _active_kitchen_orders()
+            .filter(status=Order.STATUS_NEW, kds_unpaid_online=False)
+            .count()
+        )
         ctx.update(
             kds_more=hidden,
             kds_more_new=max(min(all_new - shown_new, hidden), 0),
