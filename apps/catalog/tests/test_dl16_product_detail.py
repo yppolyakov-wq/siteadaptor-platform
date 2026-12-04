@@ -173,12 +173,12 @@ def test_recent_container_and_endpoint_reserved():
 def test_recent_fragment_keeps_client_order_and_drops_garbage():
     a = ProductFactory(name={"de": "Alpha"})
     b = ProductFactory(name={"de": "Beta"})
-    dead = ProductFactory(name={"de": "Tot"}, is_active=False)
+    dead = ProductFactory(name={"de": "Totes Brot"}, is_active=False)
     ids = ",".join([str(b.pk), "not-a-uuid", str(dead.pk), str(uuid.uuid4()), str(a.pk)])
     resp = public_views.products_recent(_req("/sortiment/zuletzt/", params={"ids": ids}))
     body = resp.content.decode()
     assert body.index("Beta") < body.index("Alpha")
-    assert "Tot" not in body and body.count(CARD_WRAP) == 2
+    assert "Totes Brot" not in body and body.count(CARD_WRAP) == 2
     # пусто / мусор → пустой ответ (JS не раскрывает блок)
     assert public_views.products_recent(_req("/sortiment/zuletzt/")).content == b""
     assert (
