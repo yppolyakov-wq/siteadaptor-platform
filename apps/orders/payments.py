@@ -107,23 +107,39 @@ def payment_processing(order) -> bool:
 
 
 def _cancelled_statuses(tenant=None) -> tuple[str, ...]:
-    """FB-33 D3: коды отмены заказа по роли — встроенный `cancelled` и свои статусы бизнеса
-    с ролью cancelled. Под `schema_context` вебхука тенант — по схеме (как
-    `payment_holds.settle_late_payment`: иначе свои статусы не видны)."""
+    """FB-33 D3: коды «отменён — деньги назад» для оплаты заказа (поздняя оплата, пометка
+    «Rückerstattung offen», платёж «в пути», повтор возврата `retry_late_refunds`):
+    встроенный `cancelled` + СВОИ статусы бизнеса с ролью cancelled БЕЗ «ohne Erstattung»
+    (`no_refund`). Не входят (ревью D3): своя отмена «ohne Erstattung» — деньги у бизнеса по
+    решению владельца; встроенный `returned` — как до D3 (расширение — решение владельца).
+    Для них второй платёж идёт путём второго платежа: назад только он.
+    Под `schema_context` вебхука тенант — по схеме (как `payment_holds.settle_late_payment`:
+    иначе свои статусы не видны); тенант не найден — только встроенный, WARNING."""
     from django.db import connection
     from django_tenants.utils import get_tenant_model
 
     from apps.core import status_registry
 
+    from .models import Order
+
     if tenant is None:
         tenant = get_tenant_model().objects.filter(schema_name=connection.schema_name).first()
-    return status_registry.cancelled_statuses_for("order", tenant)
+    if tenant is None:
+        logger.warning(
+            "order cancel statuses: tenant for schema %s not found — built-in only",
+            connection.schema_name,
+        )
+        return (Order.STATUS_CANCELLED,)
+    custom = status_registry.custom_descriptors(tenant, "order")
+    return (Order.STATUS_CANCELLED,) + tuple(
+        code for code, d in custom.items() if d.role == "cancelled" and not d.no_refund
+    )
 
 
 def _late_refund_open(order, cancelled=None) -> bool:
-    """Отменённый заказ (роль cancelled), оплаченный онлайн, деньги не возвращены: у заказа
-    отмена всегда возвращает оплату, значит возврат не прошёл (сбой Stripe). `cancelled` —
-    коды отмены, если уже прочитаны (`_cancelled_statuses`)."""
+    """Отменённый заказ (`_cancelled_statuses`: без «ohne Erstattung» и `returned`),
+    оплаченный онлайн, деньги не возвращены: такая отмена всегда возвращает оплату, значит
+    возврат не прошёл (сбой Stripe). `cancelled` — коды отмены, если уже прочитаны."""
     from .models import Order
 
     if not (

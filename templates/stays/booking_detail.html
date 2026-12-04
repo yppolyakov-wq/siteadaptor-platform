@@ -67,7 +67,6 @@
 
 {% block deal_payment %}
   {% include "stays/_stay_payment.html" %}
-  {% if deal_refund_open %}<p class="text-sm text-amber-700 mt-1" data-refund-open>{% trans "Rückerstattung offen — bitte in Stripe prüfen" %}</p>{% endif %}
 {% endblock %}
 
 {% block deal_rail_extra %}

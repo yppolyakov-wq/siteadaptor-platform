@@ -417,8 +417,11 @@ def retry_late_refunds(now=None) -> int:
     from apps.core import payment_holds, refunds
     from apps.core.models import DealPayment
 
+    from .payments import _cancelled_statuses
+
     now = now or timezone.now()
     schema = connection.schema_name
+    tenant = get_tenant_model().objects.filter(schema_name=schema).first()
     fresh = (
         DealPayment.objects.filter(
             deal_kind="order",
@@ -431,7 +434,8 @@ def retry_late_refunds(now=None) -> int:
     due = list(
         Order.objects.filter(
             pk__in=fresh,
-            status=Order.STATUS_CANCELLED,
+            # ревью D3: тот же набор, что у вебхука (свой статус отмены без «ohne Erstattung»)
+            status__in=_cancelled_statuses(tenant),
             payment_state=Order.PAYMENT_PAID,
             payment_method=Order.METHOD_STRIPE,
         )
@@ -447,7 +451,6 @@ def retry_late_refunds(now=None) -> int:
         logger.exception("refund-retry %s: повтор вторых платежей упал", schema)
     if not due:
         return done
-    tenant = get_tenant_model().objects.filter(schema_name=schema).first()
     for order in due:
         state = _refund_retry_state(schema, order.pk, now)
         if state in (payment_holds.RETRY_EXHAUSTED, payment_holds.RETRY_BLIND):

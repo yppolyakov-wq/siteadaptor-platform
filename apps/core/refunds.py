@@ -896,6 +896,43 @@ def _rollback(kind: str, obj, previous: str, tenant) -> RefundResult:
     return RefundResult.FAILED
 
 
+def _failed_key_prefix(kind: str, pk, reason: str) -> str:
+    """Начало ключа письма о сбое возврата (`_notify_owner_failed`) — по нему же читает
+    `refund_failure_open`."""
+    from django.db import connection
+
+    return f"refund-failed:{connection.schema_name}:{kind}:{pk}:{reason}:"
+
+
+#: FB-33 D3 (ревью): причины письма о сбое, при которых деньги клиента должны были уйти
+#: назад и не ушли (отмена, частичный возврат Stornogebühr). `price` (вернули, цену не
+#: снизили) и `duplicate` (второй платёж — своя строка `extra`) — не сюда.
+FAILED_OPEN_REASONS = ("cancel", "partial")
+
+
+def refund_failure_open(kind: str, obj) -> bool:
+    """FB-33 D3 (ревью): ФАКТ несостоявшегося возврата — письмо владельцу о сбое возврата
+    (`FAILED_OPEN_REASONS`) новее последнего возврата по книге сделки (`refunded_at`).
+    Возврат потом прошёл (повтор, вручную в кабинете) — книга новее письма, факта нет.
+    Не видно: письмо не поставлено (у владельца нет адреса, сбой постановки) — тогда
+    пометки нет (ложная пометка хуже: приглашает вернуть законно оставленное). +2 запроса."""
+    from django.db.models import Max, Q
+
+    from apps.core.models import DealPayment
+    from apps.notifications.models import Notification
+
+    last = DealPayment.objects.filter(deal_kind=kind, deal_id=obj.pk).aggregate(
+        last=Max("refunded_at")
+    )["last"]
+    reasons = Q()
+    for reason in FAILED_OPEN_REASONS:
+        reasons |= Q(dedupe_key__startswith=_failed_key_prefix(kind, obj.pk, reason))
+    failures = Notification.objects.filter(reasons, type="refund_failed_owner")
+    if last is not None:
+        failures = failures.filter(created_at__gt=last)
+    return failures.exists()
+
+
 def _notify_owner_failed(
     kind: str,
     obj,
@@ -956,13 +993,11 @@ def _notify_owner_failed(
                 + " "
                 + _("Möglicherweise wurde die Zahlung bereits erstattet — bitte in Stripe prüfen.")
             )
+    prefix = _failed_key_prefix(kind, obj.pk, reason)
     try:
         notify(
             dedupe_key=(
-                f"refund-failed:{connection.schema_name}:{kind}:{obj.pk}:{reason}:{once}"
-                if once
-                else f"refund-failed:{connection.schema_name}:{kind}:{obj.pk}:{reason}:{cents}:"
-                f"{timezone.now():%Y%m%d%H%M}"
+                f"{prefix}{once}" if once else f"{prefix}{cents}:{timezone.now():%Y%m%d%H%M}"
             ),
             type="refund_failed_owner",
             recipient=recipient,

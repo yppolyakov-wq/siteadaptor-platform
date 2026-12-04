@@ -321,14 +321,25 @@ def record_extra_payment(
     from apps.core import folio, money_contract
 
     if not amount_cents:
-        logger.warning(
-            "%s %s: second payment without amount_total — booked as the online share",
-            kind,
-            obj.pk,
-        )
         if default_cents is not None:
+            # заказ: на его итог (FB-33 D3, ревью — текст по ветке)
+            logger.warning(
+                "%s: %s %s, second payment %s without amount_total — booked at the %s total",
+                connection.schema_name,
+                kind,
+                obj.pk,
+                intent,
+                kind,
+            )
             amount_cents = default_cents
         else:
+            logger.warning(
+                "%s: %s %s, second payment %s without amount_total — booked as the online share",
+                connection.schema_name,
+                kind,
+                obj.pk,
+                intent,
+            )
             total = money_contract._total(kind, obj)
             online = min(money_contract._online_paid(kind, obj, total), total)
             amount_cents = int((online * 100).to_integral_value())
@@ -345,9 +356,10 @@ def record_extra_payment(
 
 
 def settle_extra_safely(kind: str, obj, *, intent: str) -> None:
-    """Вебхук: вернуть второй платёж после блокировки; сбой не роняет вебхук. Пометки
-    «Rückerstattung offen» у записи, номера, билета нет (roadmap) — поэтому упавший код тоже
-    письмо `duplicate` (одно на платёж); повтор — `retry_extra_refunds`."""
+    """Вебхук: вернуть второй платёж после блокировки; сбой не роняет вебхук. Упавший код —
+    письмо `duplicate` (одно на платёж) у любого вида; строка `extra` остаётся открытой —
+    пометка «Rückerstattung offen» в карточке (`refund_open`, у заказа — его
+    `orders.payments.refund_open`); повтор — `retry_extra_refunds`."""
     try:
         settle_extra_payment(kind, obj, intent=intent)
     except Exception:  # noqa: BLE001 — оплата записана; Stripe не должен получить 500
@@ -404,28 +416,33 @@ def refund_open(kind: str, obj, tenant=None) -> bool:
     """FB-33 D3 (S13-refund-open): пометка «Rückerstattung offen» в карточке записи,
     номера, билета — по образцу заказа (`orders.payments.refund_open`). Деньги должны были
     уйти назад, а Stripe этого не подтвердил:
-    - отменённая (роль `cancelled`, своя отмена без «ohne Erstattung») сделка оплачена
-      картой, возврат не прошёл (поздняя оплата или отмена) — и бизнес её не оставил себе:
-      нет записи «{id}:retained» (`money_contract.retain_on_cancel`: «nicht erstatten»);
+    - отменённая (роль `cancelled`, своя отмена без «ohne Erstattung») сделка, по которой
+      возврат НЕ СОСТОЯЛСЯ (ревью D3: факт — `refunds.refund_failure_open`, письмо о сбое
+      новее последнего возврата), а деньги картой ещё у бизнеса: сделка «оплачена» или
+      открыта иная карточная строка (доплата остатка, Stripe не ответил). Законно
+      оставленное — Stornogebühr билета, платная гостевая отмена номера, «nicht erstatten»
+      — сбоя не имеет и не помечается;
     - второй платёж (строка `EXTRA_SOURCE`) с открытым остатком — его возврат не прошёл
-      (доплата остатка `deal_balance` — законная строка, не пометка).
-    +1–2 запроса, только у сделки с платежом Stripe."""
+      (доплата остатка `deal_balance` неотменённой сделки — законная строка, не пометка).
+    +1–4 запроса, только у сделки с платежом Stripe."""
     from apps.core import folio, refunds
 
     main = (getattr(obj, "stripe_payment_intent", "") or "").strip()
     if not main:
         return False
+    other_rows = folio.open_card_rows(kind, obj, exclude_intent=main)
     status = getattr(obj, "status", "")
     if (
         status in status_registry.cancelled_statuses_for(kind, tenant)
-        and getattr(obj, "payment_state", "") in refunds._refundable_states(type(obj))
         and not getattr(status_registry.resolve(kind, status, tenant), "no_refund", False)
+        and (
+            getattr(obj, "payment_state", "") in refunds._refundable_states(type(obj))
+            or other_rows.exists()
+        )
+        and refunds.refund_failure_open(kind, obj)
     ):
-        from apps.finance.models import RevenueEntry
-
-        if not RevenueEntry.objects.filter(source=kind, source_ref=f"{obj.id}:retained").exists():
-            return True
-    return folio.open_card_rows(kind, obj, exclude_intent=main).filter(source=EXTRA_SOURCE).exists()
+        return True
+    return other_rows.filter(source=EXTRA_SOURCE).exists()
 
 
 def deposit_target(obj) -> str:
