@@ -19,6 +19,7 @@
 from __future__ import annotations
 
 import ast
+import functools
 import pathlib
 import re
 import sys
@@ -85,6 +86,7 @@ class _Uses(ast.NodeVisitor):
         self.generic_visit(node)
 
 
+@functools.cache
 def _parse(src: str) -> ast.AST | None:
     try:
         return ast.parse(src)
@@ -112,8 +114,13 @@ def callers(name: str, home: str, sources: dict[str, str]) -> list[tuple[str, in
     верхнего уровня (метод) ищется как атрибут у любого объекта: точнее без типов не узнать.
     """
     method = not _top_level(_parse(sources.get(home, "")), name)
+    stem = home.rsplit("/", 2)[-2] if home.endswith("__init__.py") else home.rsplit("/", 1)[-1][:-3]
     out = []
     for path, src in sorted(sources.items()):
+        # имени в тексте нет, или (для имени верхнего уровня) чужой файл не называет наш модуль —
+        # привязки быть не может, разбирать файл незачем (T-36: оглавление приложения)
+        if name not in src or (path != home and not method and stem not in src):
+            continue
         tree = _parse(src)
         if tree is None:
             continue

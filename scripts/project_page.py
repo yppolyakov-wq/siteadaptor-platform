@@ -169,9 +169,14 @@ def collect(root: pathlib.Path = ROOT) -> dict:
         if path in codemap._META or not path.startswith("apps/") or codemap._is_test(path):
             continue
         app = path.split("/")[1]
-        row = apps.setdefault(app, {"app": app, "files": 0, "mapped": 0, "loc": 0, "commits": 0})
+        row = apps.setdefault(
+            app, {"app": app, "files": 0, "mapped": 0, "untested": 0, "loc": 0, "commits": 0}
+        )
         row["files"] += 1
         row["mapped"] += path in owner
+        # файл, который не импортирует ни один тест (T-36); пустые `__init__` и миграции не считаем
+        plain = "/migrations/" not in path and not path.endswith("__init__.py")
+        row["untested"] += plain and not codemap.importers(index, path, tests=True)
         row["loc"] += _loc(root, path)
         row["commits"] += changed[path]
 

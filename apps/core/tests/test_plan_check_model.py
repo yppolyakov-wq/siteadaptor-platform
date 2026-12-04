@@ -21,7 +21,7 @@ def _load(name):
 
 HEAD7 = "| Срез | Зависит от | Свои файлы | Общие файлы | Эталоны | Ветка | Модель |\n|---|---|---|---|---|---|---|\n"
 PLAN7 = (
-    "## Срезы\n\n" + HEAD7 + "| C1 | — | `apps/core/money.py` | — | 0 | | sonnet |\n"
+    "## Срезы\n\n" + HEAD7 + "| C1 | — | `apps/core/list_blocks.py` | — | 0 | | sonnet |\n"
     "| C2 | C1 | `apps/core/vat.py` | — | 0 | | |\n"
 )
 PLAN6 = (

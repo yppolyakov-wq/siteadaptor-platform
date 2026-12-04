@@ -103,8 +103,8 @@ td.n, th.n { text-align: right; font-family: var(--mono); font-size: 13px; }
   </section>
 
   <section>
-    <h2>Где работа идёт, а карты нет</h2>
-    <p class="note">Приложения по числу правок за период. Покрытие — доля файлов, названных хотя бы в одной карте области.</p>
+    <h2>Где работа идёт и чем она прикрыта</h2>
+    <p class="note">Приложения по числу правок за период. «Рукописная карта» — доля файлов, названных в карте области (ловушки и решения). Состав любого приложения целиком даёт оглавление из кода: <code>uv run python scripts/app_index.py &lt;приложение&gt;</code>. «Без тестов» — файлы, которые не импортирует ни один тест.</p>
     <div class="scroll"><table id="apps"></table></div>
   </section>
 
@@ -186,12 +186,12 @@ $("areas").innerHTML = `<tr><th>Область</th><th>Правок за ${D.day
    <td class="n">${a.findings}</td><td class="n ${a.after_merge ? "flag" : ""}">${a.after_merge}</td><td class="n">${a.traps}</td>
    <td class="n">${a.files}</td><td class="n">${fmt(a.loc)}</td></tr>`).join("");
 const apps = D.apps.filter((r) => r.commits > 0).slice(0, 12), maxA = Math.max(...apps.map((r) => r.commits), 1);
-$("apps").innerHTML = `<tr><th>Приложение</th><th>Правок за ${D.days} дн.</th><th>Покрытие картами</th><th class="n">Файлов</th><th class="n">Строк</th></tr>` +
+$("apps").innerHTML = `<tr><th>Приложение</th><th>Правок за ${D.days} дн.</th><th>Рукописная карта</th><th class="n">Без тестов</th><th class="n">Файлов</th><th class="n">Строк</th></tr>` +
   apps.map((r) => { const cov = Math.round((r.mapped / r.files) * 100);
     return `<tr><td><code>apps/${esc(r.app)}</code></td>
    <td><span class="bar" style="width:${Math.round((r.commits / maxA) * 120)}px"></span>${fmt(r.commits)}</td>
    <td><span class="bar cover" style="width:${Math.max(cov, 1)}px"></span><span class="${cov < 30 ? "flag" : ""}">${cov} %</span></td>
-   <td class="n">${r.files}</td><td class="n">${fmt(r.loc)}</td></tr>`; }).join("");
+   <td class="n ${r.untested / r.files > 0.3 ? "flag" : ""}">${r.untested}</td><td class="n">${r.files}</td><td class="n">${fmt(r.loc)}</td></tr>`; }).join("");
 
 /* столбики стопок: одна шкала на график, подпись значения над столбцом */
 function bars(svg, rows, value, digits, goal) {

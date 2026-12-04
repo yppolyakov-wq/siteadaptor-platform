@@ -47,16 +47,18 @@ def test_rows_list_every_file_with_public_names_and_outside_use():
 
 def test_report_on_real_app_covers_every_file():
     ai = _mod("app_index")
-    out = ai.report(ROOT, "promotions")
+    out = ai.report(
+        ROOT, "reviews"
+    )  # маленькое приложение: оглавление большого строится около минуты
     files = [
         p.relative_to(ROOT).as_posix()
-        for p in (ROOT / "apps/promotions").rglob("*.py")
+        for p in (ROOT / "apps/reviews").rglob("*.py")
         if "/tests/" not in p.as_posix()
         and "/migrations/" not in p.as_posix()
         and p.name != "__init__.py"
     ]
     assert files and all(f"`{f}`" in out for f in files)
-    assert "price_layer.py" in out and "без тестов" in out
+    assert "без тестов" in out and "impact.py" in out
 
 
 def test_unknown_app_is_reported():
@@ -65,9 +67,6 @@ def test_unknown_app_is_reported():
 
 
 def test_project_page_counts_files_without_tests_and_names_the_index():
-    pp = _mod("project_page")
     template = (ROOT / "scripts" / "project_page_template.html").read_text(encoding="utf-8")
-    assert "app_index.py" in template and "untested" in template
-    assert "untested" in pp.collect.__code__.co_consts or "untested" in (
-        ROOT / "scripts" / "project_page.py"
-    ).read_text(encoding="utf-8")
+    assert "app_index.py" in template and "r.untested" in template
+    assert '"untested"' in (ROOT / "scripts" / "project_page.py").read_text(encoding="utf-8")
