@@ -441,3 +441,43 @@ def test_verify_lets_a_slice_edit_its_row_in_the_plan():
     slices = _plan("| A | — | `x.py` | — | 0 | a |")
     found = _mod().verify(slices, {"A": ["x.py", "docs/p.md", "docs/q.md"]}, "docs/p.md")
     assert found == ["A: тронул docs/q.md вне плана — дописать в план или вернуть"], found
+
+
+# --- T-37 (2026-12-05, отложенное 18d-11): удалённые файлы, `.po` координатора, «ветка → ветка» ----
+
+
+def test_file_deleted_by_the_slice_is_written_with_minus():
+    mod = _mod()
+    todo = _plan("| A | — | `-apps/core/old.py`, `apps/core/a.py` | — | 0 | |")
+    assert todo[0].own[0].path == "apps/core/old.py" and todo[0].own[0].gone
+    # до кода файл обязан существовать — иначе удалять нечего (предпосылка без проверки)
+    assert any("old.py" in p for p in mod.check(todo, _exists("apps/core/a.py")))
+    assert not mod.check(todo, _exists("apps/core/a.py", "apps/core/old.py"))
+    # срез сделан (ветка названа) — файла уже нет, и это не находка
+    done = _plan("| A | — | `-apps/core/old.py`, `apps/core/a.py` | — | 0 | `claude/a` |")
+    assert not mod.check(done, _exists("apps/core/a.py"))
+    assert not mod.verify(done, {"A": ["apps/core/old.py", "apps/core/a.py"]})
+
+
+def test_verify_does_not_blame_a_slice_for_translation_catalogs():
+    # `.po` и `.mo` в worktree среза коммитит координатор (сборка каталогов) — срезу не в счёт
+    slices = _plan(
+        "| A | — | `apps/core/a.py` | — | 0 | |",
+        "| B | A | `apps/core/b.py` | `locale/*/LC_MESSAGES/django.po` | 0 | |",
+    )
+    touched = {
+        "A": [
+            "apps/core/a.py",
+            "locale/ru/LC_MESSAGES/django.po",
+            "locale/ru/LC_MESSAGES/django.mo",
+        ]
+    }
+    assert not _mod().verify(slices, touched)
+    assert _mod().verify(slices, {"A": ["apps/core/a.py", "locale/README.md"]})
+
+
+def test_branch_cell_with_arrow_names_the_branch_of_the_slice():
+    mod = _mod()
+    assert mod.branch_ref("`claude/s-a` → `claude/stack-18`") == "claude/s-a"
+    assert mod.branch_ref("claude/s-a -> claude/stack-18") == "claude/s-a"
+    assert mod.branch_ref("`63421de..claude/s-a`") == "63421de..claude/s-a"
