@@ -361,16 +361,18 @@ def drop_changed(config: dict, key: str, old, new, aligned: list | None = None) 
             logger.warning("home_texts: i18n %s is not a list — translations left as is", key)
             continue
         if field:
-            by_key = {}
-            for item in _items(old):
-                by_key.setdefault(str(item.get(field, "")), item)
+            if aligned is None:
+                # пункт-источник — тем же сопоставлением, что выровняло переводы
+                # (`siteconfig.list_matches`: k-й дубль ↔ k-й дубль), не первым вхождением
+                olds = old if isinstance(old, list) else []
+                aligned = [
+                    olds[i] if i is not None and isinstance(olds[i], dict) else None
+                    for i in siteconfig.list_matches(olds, new, field)
+                ]
             moved = []
             for j, item in enumerate(new):
                 entry = tr[j] if j < len(tr) else {}
-                if aligned is not None:
-                    src = aligned[j] if j < len(aligned) else None
-                else:
-                    src = by_key.get(str(item.get(field, "")))
+                src = aligned[j] if j < len(aligned) else None
                 if isinstance(entry, dict) and src is not None:
                     entry = _drop_node(src, item, entry) or {}
                 moved.append(entry)

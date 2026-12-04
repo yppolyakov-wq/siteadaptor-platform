@@ -2004,6 +2004,15 @@ def _page_block_hosts(raw: dict) -> list:
         (k for k in extra if is_object_host(k)),
         key=lambda k: (OBJECT_HOST_KINDS.index(k.split(":", 1)[0]), k),
     )
+    if len(objects) > _MAX_OBJECT_HOSTS:
+        # ревью S2: переполнение не молча — число и виды отрезанных (без хостов и текста)
+        cut = objects[_MAX_OBJECT_HOSTS:]
+        log.warning(
+            "siteconfig: object host cap %s reached, dropped %s hosts of kinds %s",
+            _MAX_OBJECT_HOSTS,
+            len(cut),
+            ",".join(sorted({k.split(":", 1)[0] for k in cut})),
+        )
     groups = [k for k in extra if is_promo_group_host(k)]
     pages = [
         k
@@ -4709,6 +4718,17 @@ def _list_item_ident(item, field: str):
     return "v:" + str(item.get(field, "")) if isinstance(item, dict) else None
 
 
+def list_matches(old_items, new_items, field: str) -> list:
+    """Индекс старого пункта списка для каждого нового (`None` — новый) по значению ключевого
+    поля; одинаковые значения — k-й дубль ↔ k-й дубль (`_match_items`). Одно правило для
+    `realign_list_overlays` и сверки «изменено» `home_texts.drop_changed` (ревью S2)."""
+    old_items = old_items if isinstance(old_items, list) else []
+    return _match_items(
+        [_list_item_ident(it, field) for it in new_items or ()],
+        [[_list_item_ident(it, field)] if isinstance(it, dict) else [] for it in old_items],
+    )
+
+
 def realign_list_overlays(config: dict, new_lists: dict, key_fields: dict | None = None) -> dict:
     """Переставить переводы списков вслед за изменившейся базой.
 
@@ -4736,10 +4756,7 @@ def realign_list_overlays(config: dict, new_lists: dict, key_fields: dict | None
         # индекс старого элемента для каждого нового по значению ключа; одинаковые
         # значения — k-й дубль ↔ k-й дубль (FB-33 S2, S16-realign-dup: раньше `setdefault`
         # сводил все дубли на первое вхождение и перевод второго терялся)
-        found = _match_items(
-            [_list_item_ident(it, field) for it in new_items],
-            [[_list_item_ident(it, field)] if isinstance(it, dict) else [] for it in old_items],
-        )
+        found = list_matches(old_items, new_items, field)
         for node in overlay.values():
             if not isinstance(node, dict) or not isinstance(node.get(list_key), list):
                 continue

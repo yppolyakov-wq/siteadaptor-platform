@@ -440,25 +440,26 @@ def _texts(cfg: dict, host: str) -> tuple:
 def _copy_overlays(out: dict, norm: dict, host: str) -> dict:
     """Переводы блоков нового хоста группы — от общих блоков, с которых он скопирован
     (`page_rows`): сопоставление по личности блока (id, как `realign_block_overlays`), не по
-    позиции — у копии с обзора акций часть строк отфильтрована."""
+    позиции — у копии с обзора акций часть строк отфильтрована. Одинаковые личности (два
+    блока с одним id) — k-й ↔ k-й (`siteconfig._match_items`, ревью S2): фильтр `page_rows`
+    решает по личности (есть id или маркер списка), поэтому дубли одной личности уходят или
+    остаются вместе и порядок k-х не сбивается."""
     from apps.tenants import siteconfig
 
     source = siteconfig.shared_promo_group_host(norm)
     src_rows = _blocks(norm).get(source) or []
     new_rows = _blocks(siteconfig.normalize(out)).get(host) or []
-    index_of = {}
-    for i, item in enumerate(src_rows):
-        index_of.setdefault(siteconfig._item_identity(item, "title"), i)
+    found = siteconfig._match_items(
+        [siteconfig._item_identity(item, "title") for item in new_rows],
+        [[siteconfig._item_identity(item, "title")] for item in src_rows],
+    )
     i18n = norm.get("i18n") if isinstance(norm.get("i18n"), dict) else {}
     res = copy.deepcopy(out)
     for loc, layer in i18n.items():
         tr = ((layer or {}).get("page_blocks") or {}).get(source)
         if not isinstance(tr, list) or not tr:
             continue
-        moved = []
-        for item in new_rows:
-            k = index_of.get(siteconfig._item_identity(item, "title"))
-            moved.append(copy.deepcopy(tr[k]) if k is not None and k < len(tr) else {})
+        moved = [copy.deepcopy(tr[k]) if k is not None and k < len(tr) else {} for k in found]
         while moved and not moved[-1]:
             moved.pop()
         if not moved:

@@ -1026,6 +1026,10 @@ def _save_design_config(tenant, base: dict, config: dict) -> None:
         if locked is None:
             return
         merged = dict(locked.site_config or {})
+        if "page_blocks" in changed:
+            changed["page_blocks"] = _merge_page_blocks(
+                base.get("page_blocks"), changed["page_blocks"], merged.get("page_blocks")
+            )
         merged.update(changed)
         for k in removed:
             merged.pop(k, None)
@@ -1033,6 +1037,25 @@ def _save_design_config(tenant, base: dict, config: dict) -> None:
             locked.site_config = merged
             locked.save(update_fields=["site_config"])
         tenant.site_config = merged
+
+
+def _merge_page_blocks(base, ours, fresh) -> dict:
+    """Ревью S2: `apply_pages` пересобирает весь `page_blocks`, поэтому сливаем по хостам —
+    поверх свежих блоков только хосты, которые перенос изменил (сверка с нормализованной
+    базой: нормализация сама по себе хост не «меняет»). Хост, изменённый и переносом, и
+    владельцем за время переноса, — побеждает перенос."""
+    from apps.tenants import siteconfig
+
+    base = siteconfig.normalize_page_blocks(base if isinstance(base, dict) else {})
+    ours = ours if isinstance(ours, dict) else {}
+    out = dict(fresh) if isinstance(fresh, dict) else {}
+    for host, rows in ours.items():
+        if base.get(host, _MISSING) != rows:
+            out[host] = rows
+    for host in base:
+        if host not in ours:
+            out.pop(host, None)
+    return siteconfig.normalize_page_blocks(out)
 
 
 _MISSING = object()
