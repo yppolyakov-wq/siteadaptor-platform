@@ -81,3 +81,20 @@ def test_object_host_cap_does_not_evict_products_for_new_kinds():
     out = siteconfig.normalize_page_blocks(raw)
     assert sum(1 for k in out if k.startswith("product:")) == cap
     assert not any(k.startswith(("blog_post:", "combo:")) for k in out)
+
+
+def test_object_host_cap_overflow_logs_dropped(caplog):
+    """Переполнение потолка объектных хостов не молча: предупреждение с числом и видами
+    отрезанных хостов (без содержимого и без самих хостов)."""
+    cap = siteconfig._MAX_OBJECT_HOSTS
+    blk = [{"key": "text", "id": "t", "data": {"title": "Geheim"}}]
+    raw = {f"product:{i:032x}": copy.deepcopy(blk) for i in range(cap)}
+    raw["blog_post:" + "f" * 32] = copy.deepcopy(blk)
+    raw["combo:" + "e" * 32] = copy.deepcopy(blk)
+    with caplog.at_level("WARNING", logger="apps.tenants.siteconfig"):
+        siteconfig.normalize_page_blocks(raw)
+    msgs = [r.getMessage() for r in caplog.records if r.levelname == "WARNING"]
+    hit = [m for m in msgs if "blog_post" in m and "combo" in m]
+    assert hit, msgs
+    assert " 2 " in hit[0]
+    assert "Geheim" not in hit[0] and "f" * 32 not in hit[0]
