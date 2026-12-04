@@ -488,7 +488,7 @@ c) история броней (email-связка с Customer) → d) наст�
   - **Решение владельца:**
     - ⏳ ст.4 · 4.8 — M4: «Speichern und öffnen» у ⚙ Студии при несохранённых правках (отложено владельцем 2026-11-21).
     - ✅ (ст.16, 2026-11-27) ст.4 · 4.13 — подпись «Grundtext» → «Ausgangstext»? (`project-memory.md`, стопка 4). — сделано T5: «Deutsch (Ausgangstext)».
-    - ⏳ ст.5 · 5.2 — M3-7: `allow-scripts` в кадре «Vorschau» (`aufbau_preview.js:140`; рекомендация — без скриптов).
+    - ✅ ст.5 · 5.2 — M3-7: `allow-scripts` в кадре «Vorschau» (`aufbau_preview.js:140`; рекомендация — без скриптов). — сделано: allow-scripts в кадре «Vorschau» — static/js/aufbau_preview.js (sandbox="allow-same-origin"); замок test_fb33_m37_preview.py::test_frame_sandbox_has_no_scripts_forms_or_top_navigation.
     - ❓ ст.6 · 6.4 — C5: строка про столик у любого бизнеса с `orders` — печатал ли владелец QR.
     - ⏳ ст.6 · 6.6 — M2i-7b: остальные онлайн-оплаты (запись, билеты, Mehrfachkarte, сертификат, доплата остатка, номера) требуют e-mail до оплаты и не берут адрес из вебхука (`booking/public_views.py:257-263`; перенос `orders.payments._adopt_payer_email` в core при втором потребителе).
     - ⏳ ст.6 · 6.7 — M2i-7: принятый риск — письма на непроверенный адрес из Stripe и «старейший клиент» по e-mail; задача «адрес не подтверждён».
@@ -511,7 +511,7 @@ c) история броней (email-связка с Customer) → d) наст�
     - ⏳ ст.7 · 7.15 — M2i-7.1: повтор возврата покрывает и «владелец отменил оплаченный заказ, Stripe отказал» — сообщить владельцу как улучшение.
     - ⏳ S13-D5-event-cancel — сводка владельцу «Veranstaltung abgesagt» (`events/services.py:607`, ключ `event-cancel:…:owner`) несёт коды билетов клиентов; по Art. 17 не стирается (`crm.dsgvo.OWNER_MAIL_EXEMPT`, ревью §10.6) — стирать ли и её (тогда коды билетов клиента — в префиксы).
   - **Код-редактор:**
-    - ⏳ ст.18 · M6c2b-1 — ★ настройки на странице объекта: писатель `_own_setting_op` готов, `site_schema.setting_codes`/`row_settings` для кода объекта отдают `[]` (замки `test_fb29_object_blocks.py::test_object_page_has_no_type_settings`, `test_tour_object_blocks…`; `settings_groups`/`related_view` читают тип, а не копию) — M6c3/M6c4 с переписью этих замков.
+    - ✅ ст.18 · M6c2b-1 — ★ настройки на странице объекта: писатель `_own_setting_op` готов, `site_schema.setting_codes`/`row_settings` для кода объекта отдают `[]` (замки `test_fb29_object_blocks.py::test_object_page_has_no_type_settings`, `test_tour_object_blocks…`; `settings_groups`/`related_view` читают тип, а не копию) — M6c3/M6c4 с переписью этих замков. — сделано: ★ настройки на странице объекта (setting_codes/row_settings отдавали []) — apps/core/site_schema.py::_own_setting_codes / row_settings (M6c3/M6c4).
     - ⏳ ст.18 · M6c2b-2 — `object_structure.write`: перепроверка `_type_active` под блокировкой (LOW, гонка «модуль выключен между разбором и записью»); откат — краснит `test_fb33_m6a2_writer.py` (пишут событие при выключенном events).
     - ⏳ ст.18 · M6c2b-3 — семантика «сброс → набран перевод → Speichern» пишет копию (первая правка, решение 9), а не сброс; §7.3 буквой говорит `write(None)` — сверить на обходе владельца.
     - ⏳ ст.18 · M6c2b-4 — `code_for_path` без пользователя (`_page_path` «von», `window_links`) не фильтрует неактивные объекты по `may_view` (sec L-4).
@@ -520,17 +520,17 @@ c) история броней (email-связка с Customer) → d) наст�
     - ✅ (ст.16, 2026-11-27) ст.4 · 4.2 — «Deutsch (Grundtext)» и язык бизнеса первым во вкладке «Felder» (`block_i18n.py:787`; в `form_spec.py` нет). — сделано T2 (`i18n_input.window_langs`).
     - ✅ (ст.16, 2026-11-27) ст.4 · 4.5 — «🌐 Übersetzen» для «Texte» и свой `id` вместо единственного `id="i18n-ai-note"` (`_bw_formfields_ai.html:2,4`). — сделано T3 (id блока языков по `ns`).
     - ✅ (ст.16, 2026-11-27) ст.4 · 4.6 — M2i-5c: перевод формы заявки частями (> 60 текстов / 6000 знаков — `i18n_translate.py:36,38,155`). — сделано T4 (части по потолкам сервера одним нажатием).
-    - ⏳ ст.4 · 4.11 (🔁 F29) — «Auf der Seite bearbeiten» ведёт на образец типа, а не на объект (`site_schema_views.py:696-699`).
-    - ⏳ ст.4 · 4.12 (🔁 F29) — «Seitenaufbau öffnen» у баннера не на главной — голый экран (`_cb_row.html:196`).
-    - ⏳ ст.5 · 5.10 (🔁 F28) — M4b: ссылка «Liste» блока страницы (не главной) на окно (`_cb_row.html:154-155`).
+    - ✅ ст.4 · 4.11 (🔁 F29) — «Auf der Seite bearbeiten» ведёт на образец типа, а не на объект (`site_schema_views.py:696-699`). — сделано: «Auf der Seite bearbeiten» вело на образец типа — apps/core/site_schema_views.py (E1: `von` → preview_url объекта).
+    - ✅ ст.4 · 4.12 (🔁 F29) — «Seitenaufbau öffnen» у баннера не на главной — голый экран (`_cb_row.html:196`). — сделано: «Seitenaufbau öffnen» у баннера не на главной — голый экран — apps/core/views.py (E2, ст.14); замок apps/core/tests/test_fb33_e2_studio_links.py.
+    - ✅ ст.5 · 5.10 (🔁 F28) — M4b: ссылка «Liste» блока страницы (не главной) на окно (`_cb_row.html:154-155`). — сделано: Ссылка «Liste» блока страницы (не главной) на окно — apps/core/views.py (E2, ст.14); test_fb33_e2_studio_links.py.
     - ⏳ ст.6 · 6.17a — ~80 видов блоков без окна: остаток вне M5d — главная, листинги, категории (`scripts/fb33_m5d_inventory.py`).
-    - ⏳ ст.3 · 3.4 — M2b-2b: форма события/тура перезаписывает прочие ключи `details` (сверка отпечатка `details` целиком).
-    - ⏳ ст.3 · 3.5 (🔁 2.13, 1.6b) — «Überschrift» блока FAQ в окне (`_bw_faq.html`; `section_titles.faq` черновик не держит).
+    - ✅ ст.3 · 3.4 — M2b-2b: форма события/тура перезаписывает прочие ключи `details` (сверка отпечатка `details` целиком). — сделано: Форма события/тура перезаписывает прочие ключи details — apps/events/views.py::_save_form_fresh (details_base, E4); apps/events/landing.py::fingerprint.
+    - ✅ ст.3 · 3.5 (🔁 2.13, 1.6b) — «Überschrift» блока FAQ в окне (`_bw_faq.html`; `section_titles.faq` черновик не держит). — сделано: «Überschrift» блока FAQ в окне, черновик её не держал — templates/tenant/_bw_faq.html (faq_title); apps/core/aufbau_draft.py (FAQ_TITLE_KEYS, E5).
     - ⏳ ст.3 · 3.6 — переводы своих вопросов объекта в окне (`_bw_faq.html:45`).
     - ⏳ ст.3 · 3.7 — `aufbau_draft.info` не показывает конфликт своих вопросов (`aufbau_draft.py:772-777`).
     - ⏳ ст.3 · 3.8 — ссылки на формы на общем хосте — первые 8 без поиска (`object_faq.py:645` `LINKS_MAX`).
     - ❓ ст.3 · 3.9 — общий хост: «Eigene Fragen jeder Seite» без правки списка (`object_faq.py:1023`).
-    - ⏳ ст.3 · 3.10 — M3-6: ось «Breite der Seite» на одну страницу (`_schema_settings.html:58`).
+    - ✅ ст.3 · 3.10 — M3-6: ось «Breite der Seite» на одну страницу (`_schema_settings.html:58`). — устарело: Ось «Breite der Seite» на одну страницу — строки «Breite der Seite» в коде нет.
     - ⏳ (→ стопка 23, нужен макет; разбор стопки 20) ст.3 · 3.11 — виды мест «Katalog»/«Seite» в «Wo zeigen» и «Wo zeigen» у слайдера (`window_banner.py:6-7`).
     - ⏳ ст.3 · 3.12 — снимок `show_on` общий: «Abbrechen» вернёт и места второго баннер-блока (`aufbau_draft.py:890-892`).
     - ❓ ст.3 · 3.13 — «N Seiten» считает и текущий блок (`window_banner.py:135`).
@@ -553,10 +553,10 @@ c) история броней (email-связка с Customer) → d) наст�
     - ⏳ ст.8 · 8.1 — M5a: `site_search` ограничен хостом `not_found` только в «+ Block»; `normalize` принимает на любом (`siteconfig.py:174`).
     - ⏳ ст.8 · 8.8 — M2i-6: язык, включённый позже, не получает перевод подписи пресета (`anfrage_presets.py:107-108,120-121`).
     - ⏳ ст.10 · 10.4 — класс `ui-tone-run` («запущено») у плашки «Hauptliste» (`site_schema.html:201`, `_cb_row.html:17`).
-    - ⏳ ст.10 · 10.5 — имя главного списка в `blocks_for` без тенанта («Sets & Pakete» у гастро; `site_schema.py:1380`).
+    - ✅ ст.10 · 10.5 — имя главного списка в `blocks_for` без тенанта («Sets & Pakete» у гастро; `site_schema.py:1380`). — сделано: Имя главного списка в blocks_for без тенанта («Sets & Pakete» у гастро) — apps/core/site_schema.py::main_list_name(host, tenant); blocks_for передаёт tenant.
     - ❓ ст.11 · 11.4 — сводки «тип · параметры» не у всех строк схемы (`_schema_row.html:13`; прогон `fb33_m5d_inventory.py`).
     - ⏳ ст.12 · 12.1 — M5d-4e: «Beispiele unserer Arbeit» без ссылки — нет записи `nav_registry` галереи (`detail_sections.py:755-757`; M5d-6).
-    - ⏳ ст.12 · 12.3 — M5d-4a: «Woher» — одна подпись вкладки, не из нескольких полей (`detail_sections.py:143-145`; M5d-8).
+    - ✅ ст.12 · 12.3 — M5d-4a: «Woher» — одна подпись вкладки, не из нескольких полей (`detail_sections.py:143-145`; M5d-8). — сделано: «Woher» — одна подпись вкладки, не из нескольких полей — apps/core/detail_sections.py (M5d-8, E7).
     - ⏳ ст.12 · 12.4 — M5d-4b: «— ausgefüllt. / — leer.» для галочки «Video-Beratung» (`window_parts.py:145-146`).
     - ⏳ ст.12 · 12.5 — M5d-3: фраза про «Versandarten…» в `note` до «Er gehört fest…» (`_bw_inhalt.html:2-3`).
     - ⏳ ст.7 · 7.1 (🔁 F16) — M4c: блок только с `card` при охвате «Den ganzen Typ» снимает `layout` типа; раздельного охвата по осям нет.
@@ -587,16 +587,16 @@ c) история броней (email-связка с Customer) → d) наст�
     - ⏳ ст.5 · 5.3 (🔁 F25) — M2i-34: ответы на вопросы, удалённые до POST, теряются молча (`form_answers.py:161-168`) → ст.13 D1.
     - ⏳ ст.5 · 5.4 (🔁 F24) — KDS: расшифровка `custom_answers` на каждый поллинг, без лимита (`orders/views.py:132-149`) → ст.13 D2.
     - ❓ ст.6 · 6.8a (🔁 7.16) — ratelimit писем и страниц (отложено координатором стопки 7).
-    - ⏳ ст.1 · 1.3a — перевод закреплённых подписей заявки («What do you need?», «Name» — хардкод `_anfrage_form.html:10`).
+    - ✅ ст.1 · 1.3a — перевод закреплённых подписей заявки («What do you need?», «Name» — хардкод `_anfrage_form.html:10`). — сделано: Перевод закреплённых подписей заявки («What do you need?») — templates/storefront/_anfrage_form.html ({% trans %}); msgid в 5 .po (ru «Что вам нужно?»).
     - ⏳ ст.1 · 1.3b — полоса главной: textarea однострочно, choice/bool не рисует (`sections/_anfrage.html:41`).
-    - ⏳ ст.8 · 8.6 — M5a: превью подтверждения несёт JSON-LD (`_base.html:30`) → ст.13 D7.
-    - ⏳ ст.9 · 9.11 — M5a-2: JSON-LD на выдаче `?q=` (`_base.html:30`, `products.html:16`) → ст.13 D7.
+    - ✅ ст.8 · 8.6 — M5a: превью подтверждения несёт JSON-LD (`_base.html:30`) → ст.13 D7. — сделано: Превью подтверждения несёт JSON-LD — templates/storefront/_base.html:30 (storefront_personal_noindex скрывает localbusiness_jsonld; D7).
+    - ✅ ст.9 · 9.11 — M5a-2: JSON-LD на выдаче `?q=` (`_base.html:30`, `products.html:16`) → ст.13 D7. — сделано: JSON-LD на выдаче ?q= — templates/storefront/_base.html:30 (storefront_search_noindex; D7).
     - ⏳ ст.9 · 9.3 — «Slide» → «Banner-Slide» у фото категории (`_category_header.html:24`).
     - ⏳ ст.9 · 9.8 — query и cookie обходят кэш 404 (`pagecache.py:154-156`) — принято.
     - ⏳ ст.9 · 9.9 — поля Tenant на 404 устаревают до 60 с (`pagecache.py:118`) — принято.
     - ⏳ ст.9 · 9.10 — прогрев кэша 404 без блокировки (`pagecache.py:141`).
     - ❓ ст.9 · 9.12 — порядок токенов `Vary` на хите ≠ промаху.
-    - ⏳ ст.7 · 7.14 (🔁 F19) — M2i-7.1: «Jetzt bezahlen» видна за минуты до отмены / при оплате «в пути» (`order_confirmation.html:69-71`) → ст.13 D4a.
+    - ✅ ст.7 · 7.14 (🔁 F19) — M2i-7.1: «Jetzt bezahlen» видна за минуты до отмены / при оплате «в пути» (`order_confirmation.html:69-71`) → ст.13 D4a. — сделано: «Jetzt bezahlen» видна за минуты до отмены / при оплате «в пути» — apps/orders/payments.py::pay_window_closed / payment_processing; templates/storefront/order_confirmation.html (D4a).
     - ⏳ S13-§9.9 — D7: настоящие подтверждения `/bestellung/<code>/` несут LocalBusiness и без `noindex` — после мнения `seo-specialist`.
     - ⏳ S13-§10.2-L7 — D7: FAQPage на выдаче `?q=` — вопрос `seo-specialist`.
     - ⏳ S13-§10.2-L6 — D2: неоплаченные `new` (онлайн-оплата не дошла) стоят в голове доски KDS.
@@ -607,21 +607,21 @@ c) история броней (email-связка с Customer) → d) наст�
     - ⏳ ст.13 · S13-replay — повторённые Stripe СТАРЫЕ события второго платежа после деплоя D4 станут «новым вторым платежом» (граница по дате).
     - ⏳ ст.13 · S13-refund-open — пометка «Rückerstattung offen» в карточках записи, номера, билета (сейчас — письмо и повтор).
     - ⏳ ст.13 · S13-timeouts — таймаут и `max_network_retries` у `connect.refund` и создания Checkout (сейчас только у `expire`/`retrieve`).
-    - ⏳ ст.6 · 6.8b — M2i-7: `mark_order_paid` → False = 200 без заказа молча (`billing/webhooks.py:217-219`) → ст.13 D3.
-    - ⏳ ст.6 · 6.18c (🔁 F22) — лишний лог и запрос на повтор вебхука («`catch_up` при «same»») → ст.13 D3.
-    - ⏳ ст.7 · 7.11 (🔁 F17) — M2i-7.1: `Session.expire` в Stripe при автоотмене не зовётся (сессия моложе 45 мин живёт без своего срока) → ст.13 D4a.
-    - ⏳ ст.7 · 7.12 (🔁 F20) — M2i-7.1: «второй intent» у брони/номера/билета (`mark_deposit_paid`, `mark_stay_paid`, билеты) → ст.13 D4b.
+    - ✅ ст.6 · 6.8b — M2i-7: `mark_order_paid` → False = 200 без заказа молча (`billing/webhooks.py:217-219`) → ст.13 D3. — сделано: mark_order_paid → False = 200 без заказа молча — apps/billing/webhooks.py::_money_not_booked (D3).
+    - ✅ ст.6 · 6.18c (🔁 F22) — лишний лог и запрос на повтор вебхука («`catch_up` при «same»») → ст.13 D3. — сделано: Лишний лог/запрос на повтор вебхука (catch_up при «same») — apps/orders/payments.py::mark_order_paid (missing_customer_mails, D3).
+    - ✅ ст.7 · 7.11 (🔁 F17) — M2i-7.1: `Session.expire` в Stripe при автоотмене не зовётся (сессия моложе 45 мин живёт без своего срока) → ст.13 D4a. — сделано: Session.expire в Stripe при автоотмене не зовётся — apps/orders/payments.py::expire_open_sessions; apps/orders/tasks.py (D4a).
+    - ✅ ст.7 · 7.12 (🔁 F20) — M2i-7.1: «второй intent» у брони/номера/билета (`mark_deposit_paid`, `mark_stay_paid`, билеты) → ст.13 D4b. — сделано: «Второй intent» у брони/номера/билета — apps/booking\|stays\|events/payments.py (payment_holds.is_extra_payment/record_extra_payment, D4b).
     - ⏳ ст.7 · 7.13 — M2i-7.1: писем владельцу «заказ отменён автоматически» и «поздняя оплата возвращена» нет (карточка и лог).
-    - ⏳ передача · F21 — два платежа на НЕотменённом заказе (решение владельца: вернуть второй сразу) → ст.13 D4a.
+    - ✅ передача · F21 — два платежа на НЕотменённом заказе (решение владельца: вернуть второй сразу) → ст.13 D4a. — сделано: Два платежа на неотменённом заказе (вернуть второй сразу) — apps/core/payment_holds.py::is_extra_payment; apps/orders/payments.py::_is_late_new_payment (D4a/D4b).
     - ⏳ S13-§9.12 — D3: автовозврат оплаты без сделки (Connect, аккаунт сверен); сейчас письмо владельцу «Zahlung nicht verbucht» (сделку могли удалить намеренно).
     - ⏳ S13-§9.5 — D4a: `Session.expire` и при ручной отмене заказа владельцем (сейчас — только автоотмена; поздняя оплата и так возвращается).
   - **ПДн:**
-    - ⏳ ст.5 · 5.5 (🔁 F23) — `Notification.payload` с ответами владельцу — в DSGVO-карту (ретеншн 30 дней есть, `notifications/tasks.py:136-151`; `dsgvo-review.md:13` — только `recipient`) → ст.13 D5.
-    - ⏳ ст.12 · 12.11 — K: `registration.collect` не сверяет select со списком (формула `=…` в CSV; `registration.py:101`) → ст.13 D6.
+    - ✅ ст.5 · 5.5 (🔁 F23) — `Notification.payload` с ответами владельцу — в DSGVO-карту (ретеншн 30 дней есть, `notifications/tasks.py:136-151`; `dsgvo-review.md:13` — только `recipient`) → ст.13 D5. — сделано: Notification.payload с ответами владельцу — в DSGVO-карту — docs/dsgvo-review.md:14 (payload, срок 30 дней); apps/notifications/tasks.py::purge_payloads.
+    - ✅ ст.12 · 12.11 — K: `registration.collect` не сверяет select со списком (формула `=…` в CSV; `registration.py:101`) → ст.13 D6. — сделано: registration.collect не сверяет select со списком (формула в CSV) — apps/events/registration.py::invalid_selects (D6).
     - ⏳ S13-D5-offer — предложение без FK на клиента (только `Offer.customer_email`) при удалении по Art. 17 сохраняет `customer_name`/`customer_email`/`note`: `ERASURE_POLICY` идёт по FK, в `_email_linked` оферт нет (письма владельцу о нём D5 уже стирает по адресу).
   - **a11y:**
-    - ⏳ ст.18 · M6c2b-5 — без права просмотра страницы объекта — голый 404; с JS `aufbau.js:245,1238` пишет «nicht gespeichert … neu laden» (a11y M2) — честная короткая страница в M6c3 (шаблон).
-    - ⏳ ст.18 · M6c2b-6 — отмена, вернувшая страницу к общей структуре, не объявляется; подписи «eigene Struktur» у живых групп в выборе; абзац `skipped` над кнопками (решение 26) — M6c3 (a11y L1–L3).
+    - ✅ ст.18 · M6c2b-5 — без права просмотра страницы объекта — голый 404; с JS `aufbau.js:245,1238` пишет «nicht gespeichert … neu laden» (a11y M2) — честная короткая страница в M6c3 (шаблон). — сделано: Без права просмотра страницы объекта — голый 404 — templates/tenant/schema_no_access.html (M6c3, 44c1661b5).
+    - ✅ ст.18 · M6c2b-6 — отмена, вернувшая страницу к общей структуре, не объявляется; подписи «eigene Struktur» у живых групп в выборе; абзац `skipped` над кнопками (решение 26) — M6c3 (a11y L1–L3). — сделано: Отмена, вернувшая к общей структуре, не объявляется; подписи «eigene Struktur» — apps/core/site_schema_views.py (текст «Diese Seite zeigt wieder die gemeinsame Struktur.»); M6c3 (5891189b3, 792bf95a0).
     - ⏳ ст.13 · S13-base-role — роль сообщения об ошибке в `storefront/_base.html` (`status` → `alert`).
     - ⏳ ст.13 · S13-kds — доска KDS: `text-gray-400` (контраст 2.54), кнопки 36 px.
     - ⏳ ст.13 · S13-event-form — имя/e-mail/телефон брони события только с placeholder (без `<label>`, `autocomplete`), без `maxlength` (эталоны).
@@ -672,10 +672,10 @@ c) история броней (email-связка с Customer) → d) наст�
     - ✅ (ст.16, 2026-11-27) ст.16 · S16-hook-redis — хук сессии `.claude/hooks/session-start.sh` экспортировал `REDIS_CACHE_URL=…/1` — базу кэша pytest (`cache.clear()` = FLUSHDB): стенды и инвентарь на ней теряли сессию (находка K1). Решение владельца — править сразу: хук больше не экспортирует `/1`, стенду своя база `REDIS_CACHE_URL=…/<N>`, по умолчанию `/2` (ветка `claude/fb33-stack-16-hook`, замок 38d3ae0, хук 82c04eb).
     - ⏳ ст.16 · S16-hreflang — переводы SEO страницы (T1b) отдаются на одном адресе по языку посетителя; поисковик видит немецкий; языковые адреса и hreflang — отдельной задачей (решение владельца 2026-11-26).
     - ⏳ ст.16 · S16-realign-dup — `realign_list_overlays` и `remap` в `realign_block_overlays` сводят пункты с одинаковым ключом на первое вхождение (`setdefault`) — путь сохранения на немецком (находка D9; на языке перевода закрыто `_match_items`).
-    - ⏳ ст.16 · S16-hook-redis — хук сессии `.claude/hooks/session-start.sh` экспортирует `REDIS_CACHE_URL=…/1` — это база кэша pytest (`cache.clear()` = FLUSHDB): стенды и инвентарь на ней теряют сессию; не экспортировать `/1` или дать стендам свою базу — решение владельца (находка K1).
+    - ✅ ст.16 · S16-hook-redis — хук сессии `.claude/hooks/session-start.sh` экспортирует `REDIS_CACHE_URL=…/1` — это база кэша pytest (`cache.clear()` = FLUSHDB): стенды и инвентарь на ней теряют сессию; не экспортировать `/1` или дать стендам свою базу — решение владельца (находка K1). — дубль ✅-строки выше (ст.16, 2026-11-27), ведётся там.
     - ⏳ ст.16 · S16-m2i5c-stand — стенд `scripts/fb33_m2i5c_translate_stand.py --only-t4` на стенд-БД среза T3 не находит кнопку «Übersetzen» — проверить: дефект стенда или окружения (T3 стенд m2i5c не гонял).
   - **Ops:**
-    - ⏳ ст.3 · 3.18 — `lock_timeout` для `migrate_schemas` (AddField с `db_default` на 130+ схемах; `run_locked.py:48` — не БД).
+    - ✅ ст.3 · 3.18 — `lock_timeout` для `migrate_schemas` (AddField с `db_default` на 130+ схемах; `run_locked.py:48` — не БД). — сделано: lock_timeout для migrate_schemas — scripts/deploy.sh (PGOPTIONS=-clock_timeout=3000 у migrate_schemas --tenant; M6a1).
     - ⏳ ст.1 · 1.1 — снять позиционный `legacy_event_i18n` после `form_i18n_realign` и `--residue` на сервере (до 2026-12-15; `siteconfig.py:5688`, `form_spec.py:848`, `jobs/views.py:195`, `demo_i18n.py:289-290`).
     - ⏳ ст.9 · 9.7 — кэш 404 не заменяет лимит частоты.
     - ⏳ ст.7 · 7.4 — одна блокировка на весь отрезок миграций деплоя (сейчас по шагу; пересев между «shared» и «tenant»).
@@ -690,12 +690,12 @@ c) история броней (email-связка с Customer) → d) наст�
   - **Уборка:**
     - ⏳ ст.18 · M6c2b-7 — мёртвый старый путь коммита объектов `aufbau_draft._commit_object`/`_commit_sections`/`OBJECT_EDIT_VIEWS` (недостижим: `is_own_code` покрывает `OBJECT_KINDS`); держат замки `test_fb33_m2b2b_review.py::test_commit_is_called_with_the_request_user`, `test_fb33_m6a2_registry.py:46` — снять вместе (стопка 20).
     - ⏳ ст.18 · 18c-1 — экран «Seitenaufbau» без права на объект: «только чтение» сейчас у одной плашки (Y-11), «⋯», «Block hinzufügen», «Speichern» видны (сервер отказывает). **Решение владельца 30 (2026-12-01): прятать весь набор правок** — «только чтение» экрана целиком; стопка 19, срез M6e2 (план §1 №30).
-    - ⏳ ст.18 · 18c-2 — замки M6c3 91/92/93 и часть замков ревью проверяют подстроки `aufbau.js`; поведение (живая область, фокус, окно сброса 844×390 / 400 %, липкий подвал) — стенд `scripts/fb33_m6_struktur_stand.py` (следующая сессия).
+    - ✅ ст.18 · 18c-2 — замки M6c3 91/92/93 и часть замков ревью проверяют подстроки `aufbau.js`; поведение (живая область, фокус, окно сброса 844×390 / 400 %, липкий подвал) — стенд `scripts/fb33_m6_struktur_stand.py` (следующая сессия). — сделано: Замки M6c3 91/92/93 проверяли подстроки aufbau.js — стенд — scripts/fb33_m6_struktur_stand.py; коммиты 448dbfbff, 24477eda8.
     - ⏳ ст.18 · 18c-3 — состояние A страницы объекта показывает строки общей структуры, а не строки кандидата (§7.2): нужен `_own_rows`/`aufbau_draft.own_saved` для наследующего состояния (срез-владелец `aufbau_draft.py` — M6e2); ★ `layout` в «Einstellungen der Seite» (§3 №6) — писатель `_own_setting_op` отказывает коду `layout`.
     - ⏳ ст.18 · 18c-4 — `losses()` отдаёт готовые строки: Y-8 «каждое имя — отдельный `<li>` при перечне длиннее трёх» и `lang` у имён в списке потерь требуют структурного вывода (`object_structure.py`).
     - ⏳ ст.18 · 18c-5 — LOW M6b3: md5 ключа памятки пропусков (`was_skipped` и `structure_migration`, текст ключа группы в Redis); `overcap`/`version`/`ghost` не влияют на код выхода; шаг `deploy.sh` без таймаута; изоляция схем — стенд ≥ 2 схем и прогон на копии прода (следующая сессия).
     - ⏳ ст.18 · 18c-6 — LOW M6c4: обёртка `apps/events/views.py::_page_row` (замок `test_fb29_object_kinds.py:119` держит её текст); `deviations()` без боевых вызовов; `site_schema.category_code` и `object_structure.code_of` — два способа; мёртвые msgid снятой вкладки (15 шт., список — передача 18c) — P19.
-    - ⏳ ст.18 · 18c-7 — текст `data-ps-leave` «Ungespeicherte Änderungen gehen verloren.» у «Gemeinsame Struktur bearbeiten»: черновик остаётся в сессии — сверить формулировку с владельцем; FAQ товара переехал в панель «Marketing» (обнаруживаемость строки «Seite im Shop» у товара). **Решения владельца 31–32 (2026-12-01): текст «…bleiben als Entwurf erhalten…» у `_schema_own.html` (у формы объекта прежний — поля формы теряются); строка у товара — вкладка «Basics» внизу — срез M6c4.1 (18d).**
+    - ✅ ст.18 · 18c-7 — текст `data-ps-leave` «Ungespeicherte Änderungen gehen verloren.» у «Gemeinsame Struktur bearbeiten»: черновик остаётся в сессии — сверить формулировку с владельцем; FAQ товара переехал в панель «Marketing» (обнаруживаемость строки «Seite im Shop» у товара). **Решения владельца 31–32 (2026-12-01): текст «…bleiben als Entwurf erhalten…» у `_schema_own.html` (у формы объекта прежний — поля формы теряются); строка у товара — вкладка «Basics» внизу — срез M6c4.1 (18d).** — сделано: Текст data-ps-leave у «Gemeinsame Struktur bearbeiten»; строка «Seite im Shop» у товара (решения 31–32) — коммиты 29d9efdb9, 9791ad518, 6fde38925 (M6c4.1).
     - ⏳ ст.18 · 18c-8 — один фильтр «своих»: `object_structure.counts` дублирует условие `site_schema.own_filter` (держит замок паритета `test_own_lists_follow_counts_with_legacy`) — `counts` звать `own_filter` (срез-владелец `object_structure.py`); метка заметки A2 в `aufbau_draft.a2_note()` вместо сравнения текста в `site_schema_views._note`; `plate.reset_url` без `ansicht`; двойной `span lang` в крошках `schema_reset.html`.
     - ⏳ ст.18 · 18d-1 — шаблон группы акций без хоста (`style`, напр. «regale») не переносится: `object_structure.candidate()` (`object_structure.py:2192-2198`) код шаблона не читает, сверка «наследует» HTML не гоняет (`structure_migration.py:597`) — расхождение с планом §8.1 №9. Витрина читает `style` только при `PAGE_LEGACY_READ=1` (`config/settings/base.py:342-344`, по умолчанию 0) — при 0 посетитель ничего не теряет. Стопка 19 (P19): кандидат группы без хоста переводит код в строки (как `pp.rows_with`, FB-31.7), сверка «до» с чтением старых кодов; владельцу — `PAGE_LEGACY_READ` в `.env.prod` до выката.
     - ⏳ ст.18 · 18d-2 — `has_legacy_data` (`object_structure.py:2261`) — второе определение «старые данные», без `style` групп; свести к одному (стопка 19, M6d1).
@@ -733,7 +733,7 @@ c) история броней (email-связка с Customer) → d) наст�
     - ⏳ ст.2 · 2.7 — мёртвая ветка `f.name == "card"` (`_schema_list_field.html:3,14`).
     - ⏳ ст.8 · 8.9 — `i18n_input.extra_locales` глотает исключение без лога (`i18n_input.py:25-26`).
     - ⏳ ст.9 · 9.1 — общий JS «точка + `aria-current`» в трёх шаблонах (`_archetype_cover.html:51`, `_category_header.html:43`, `sections/_banner_slider_script.html:28`).
-    - ⏳ ст.9 · 9.13 — `site_schema._default_rows` кэширует dict (`lru_cache`; в тестах — `cache_clear`).
+    - ✅ ст.9 · 9.13 — `site_schema._default_rows` кэширует dict (`lru_cache`; в тестах — `cache_clear`). — сделано: _default_rows кэширует dict — apps/core/site_schema.py::_default_rows (lru_cache, возвращает tuple).
     - ⏳ ст.10 · 10.6 — двойной расчёт `page_row_ref`/`pseudo_row` во вьюхе (`site_schema_views.py:530,538,665`).
     - ⏳ ст.11 · 11.8 — миниатюры строк схемы (`_schema_thumb.html`) — снос отдельной уборкой (оставлены по ответу владельца).
     - ⏳ ст.7 · 7.2 — вызовы `list_blocks.apply_type_scope` в Студии (`views.py`: Save и `site_preview_draft`) только чистят случайный ключ — снять.
