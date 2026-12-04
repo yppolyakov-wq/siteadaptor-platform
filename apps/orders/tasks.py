@@ -12,6 +12,7 @@ from django.conf import settings
 from django.utils import timezone
 
 from apps.core import tenant_iter
+from apps.core.jobs import idempotent_task
 
 from .models import Order
 from .notifications import enqueue_order_email
@@ -270,6 +271,40 @@ def _expire_sessions(schema: str, pks, run=None) -> None:
         return
     if closed:
         logger.info("abandoned-online %s: checkout sessions closed=%s", schema, closed)
+
+
+@idempotent_task(autoretry_for=(RuntimeError,), retry_backoff=60, max_retries=3)
+def expire_cancelled_order_sessions(*, tenant_schema, order_id):
+    """FB-33 D2 (S13-§9.5): закрыть открытые сессии Checkout заказа, отменённого не
+    автоотменой (её проход закрывает сам — `_expire_sessions`). Ставит эффект перехода
+    `OrderSM` → `cancelled` после коммита. Аккаунт — из `Tenant`; нет аккаунта, заказа или
+    он не отменён — пропуск. «Не ответил» (`unknown`/`offline`) — сессии остаются, задача
+    падает `RuntimeError` → Celery повторит (ключ дедупа снимает `idempotent_task`);
+    повторы кончились — сессия закроется сроком, поздняя оплата вернётся прежним путём."""
+    from django_tenants.utils import get_tenant_model, schema_context
+
+    from .payments import expire_open_sessions, remembered_sessions
+
+    with schema_context("public"):
+        tenant = get_tenant_model().objects.filter(schema_name=tenant_schema).first()
+    connect_id = (getattr(tenant, "stripe_connect_id", "") or "").strip()
+    if not connect_id:
+        return {"skipped": True}
+    with schema_context(tenant_schema):
+        order = Order.objects.filter(pk=order_id).first()
+        if order is None or order.status != Order.STATUS_CANCELLED:
+            return {"skipped": True}
+        closed = expire_open_sessions([order.pk], connect_id=connect_id)
+        left = [s for s in remembered_sessions(order.pk) if s.get("acct") == connect_id]
+    if left:
+        logger.warning(
+            "order %s (%s): %d checkout sessions not expired — retry",
+            order_id,
+            tenant_schema,
+            len(left),
+        )
+        raise RuntimeError(f"order {order_id}: checkout sessions not expired")
+    return {"closed": closed}
 
 
 #: Повторы возврата поздней оплаты: сколько раз и за какой срок после платежа.

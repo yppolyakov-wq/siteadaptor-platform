@@ -373,6 +373,35 @@ def expire_open_sessions(order_pks, *, connect_id: str, run: ExpirePass | None =
     return closed
 
 
+def expire_sessions_after_cancel(order) -> None:
+    """FB-33 D2 (S13-§9.5): отменённый неоплаченный заказ с запомненными сессиями Checkout —
+    после коммита поставить задачу `tasks.expire_cancelled_order_sessions` (закрытие тем же
+    `expire_open_sessions`, что у автоотмены). Внешний вызов — не в транзакции перехода (Л2);
+    откат перехода — задачи нет. Оплачен (возврат — свой путь) или сессий нет — ничего.
+    Брокер недоступен — в лог: отмена в силе, сессия закроется сроком, поздняя оплата
+    вернётся прежним путём."""
+    from django.db import connection, transaction
+
+    if order.payment_state != order.PAYMENT_UNPAID or not remembered_sessions(order.pk):
+        return
+    schema = connection.schema_name
+    order_id = str(order.pk)
+
+    def _enqueue():
+        from .tasks import expire_cancelled_order_sessions
+
+        try:
+            expire_cancelled_order_sessions.delay(
+                dedupe_key=f"order-expire:{schema}:{order_id}",
+                tenant_schema=schema,
+                order_id=order_id,
+            )
+        except Exception:  # noqa: BLE001 — отмена уже записана
+            logger.exception("order %s: checkout sessions expiry not queued", order_id)
+
+    transaction.on_commit(_enqueue)
+
+
 def order_checkout_url(order, tenant, *, success_url: str, cancel_url: str) -> str:
     """URL Stripe-оплаты заказа (на connected account бизнеса). FB-33 D4a: id сессии
     запоминается — автоотмена заказа закроет её (`expire_open_sessions`)."""

@@ -20,10 +20,7 @@ from apps.orders.state_machine import OrderSM
 from apps.orders.tests import test_fb33_d4a_session_expire as d4a
 from apps.orders.tests.test_fb33_m2i71_abandoned import _order
 
-pytestmark = [
-    pytest.mark.django_db,
-    pytest.mark.xfail(strict=True, reason="FB-33 D2: отмена ещё не закрывает сессии"),
-]
+pytestmark = pytest.mark.django_db
 
 ACCOUNT = d4a.ACCOUNT
 fake = d4a.fake

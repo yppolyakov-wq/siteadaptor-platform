@@ -55,6 +55,15 @@ class OrderSM(StateMachine):
         if t.dst in ("cancelled", "returned"):
             _restore_stock(instance)
 
+        # FB-33 D2 (S13-§9.5): отмена с любой поверхности (кабинет, карточка сделки,
+        # клиент) закрывает открытые сессии Stripe Checkout — после коммита, задачей.
+        # Автоотмена закрывает свои сессии сама проходом `ExpirePass` — её не дублируем.
+        if t.dst == "cancelled":
+            from .payments import ABANDONED_ACTOR, expire_sessions_after_cancel
+
+            if kw.get("actor") != ABANDONED_ACTOR:
+                expire_sessions_after_cancel(instance)
+
         # B1.4: отмена → вернуть использование промокода/Gutschein (однократно —
         # FSM не даёт второй переход в cancelled).
         # KA-12 B2-7a: и возврат заказа (`returned`) — сертификат клиента не сгорает.
