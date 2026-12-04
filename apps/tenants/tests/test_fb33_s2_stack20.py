@@ -10,7 +10,6 @@ from apps.tenants import siteconfig
 
 
 # --- S16-realign-dup ---------------------------------------------------------------------
-@pytest.mark.xfail(strict=True, reason="FB-33 S2: до правки")
 def test_realign_list_overlays_keeps_duplicate_keys_apart():
     """Два пункта с одинаковым ключом: k-й дубль ↔ k-й дубль, а не оба — на первый."""
     config = {
@@ -39,7 +38,6 @@ def _dup_blocks():
     ]
 
 
-@pytest.mark.xfail(strict=True, reason="FB-33 S2: до правки")
 def test_realign_block_overlays_keeps_duplicate_ids_apart():
     """Два блока с одним id (старая копия): перевод второго не съезжает на первый."""
     old = siteconfig.normalize_page_blocks({"info": _dup_blocks()})
@@ -73,7 +71,6 @@ def test_normalize_drops_site_search_on_object_host_and_home():
 
 
 # --- 19-cap-order ------------------------------------------------------------------------
-@pytest.mark.xfail(strict=True, reason="FB-33 S2: до правки")
 def test_object_host_cap_does_not_evict_products_for_new_kinds():
     """Потолок общий; при переполнении молча режутся хосты новых видов, а не `product:`."""
     cap = siteconfig._MAX_OBJECT_HOSTS

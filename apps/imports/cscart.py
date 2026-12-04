@@ -17,6 +17,7 @@
 
 from __future__ import annotations
 
+import copy
 import html as html_lib
 import io
 import json
@@ -1012,6 +1013,31 @@ def apply_about(tenant, site: ScrapedSite) -> bool:
     return True
 
 
+def _save_design_config(tenant, base: dict, config: dict) -> None:
+    """FB-33 S2 (19-cscart-lock): записать в ``site_config`` только ключи верхнего уровня,
+    которые перенос изменил, — поверх СВЕЖЕГО конфига под блокировкой ``Tenant``. Сеть
+    картинок идёт долго; без этого правка владельца, сохранённая за это время, терялась."""
+    from apps.tenants.models import Tenant
+
+    changed = {k: v for k, v in config.items() if base.get(k, _MISSING) != v}
+    removed = [k for k in base if k not in config]
+    with transaction.atomic():
+        locked = Tenant.objects.select_for_update().filter(pk=tenant.pk).first()
+        if locked is None:
+            return
+        merged = dict(locked.site_config or {})
+        merged.update(changed)
+        for k in removed:
+            merged.pop(k, None)
+        if merged != (locked.site_config or {}):
+            locked.site_config = merged
+            locked.save(update_fields=["site_config"])
+        tenant.site_config = merged
+
+
+_MISSING = object()
+
+
 # --- M21.3: перенос главной и визуала --------------------------------------------------
 
 
@@ -1411,7 +1437,8 @@ def apply_design(
     fetch_image = (fetch_image or _default_fetch_image) if with_images else None
     notes: list = []
     home = site.home or CsHome()
-    config = dict(tenant.site_config or {})
+    base = copy.deepcopy(tenant.site_config or {})
+    config = copy.deepcopy(base)
     fresh = not siteconfig.normalize_heroes(config.get("heroes"))
     fields: set = set()
 
@@ -1544,9 +1571,9 @@ def apply_design(
         config["menus"] = siteconfig._normalize_menus(menus, nav)
         notes.append("footer: «Versand & Zahlung» → own pages Versand, Zahlungsarten")
 
-    tenant.site_config = config
-    fields.add("site_config")
-    tenant.save(update_fields=sorted(fields))
+    if fields:
+        tenant.save(update_fields=sorted(fields))
+    _save_design_config(tenant, base, config)
     if fresh and config.get("heroes"):
         # FB-29.2 S5: слайды переезда — записи библиотеки «Banner» (один раз; повторный
         # прогон и правки владельца не трогает — см. `banners.import_legacy`).

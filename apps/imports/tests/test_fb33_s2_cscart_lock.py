@@ -9,7 +9,6 @@ from apps.imports.tests.test_cscart import _jpeg, _logo_png, _site_with_home
 
 
 @pytest.mark.django_db
-@pytest.mark.xfail(strict=True, reason="FB-33 S2: до правки")
 def test_apply_design_keeps_concurrent_site_config_edit():
     from apps.tenants.models import Tenant
     from apps.tenants.tests.factories import TenantFactory

@@ -1998,7 +1998,12 @@ def _page_block_hosts(raw: dict) -> list:
     # FB-27 R7: у категорий и своих страниц потолки РАЗДЕЛЬНЫЕ — раньше общий срез по
     # алфавиту первым выбрасывал блоки текстовых страниц («catalog:» раньше «seite:»).
     cats = [k for k in extra if k.startswith(CATEGORY_HOST_PREFIX)]
-    objects = [k for k in extra if is_object_host(k)]
+    # FB-33 S2 (19-cap-order): потолок объектных хостов общий — при переполнении режутся
+    # хосты видов, что в реестре дальше (новые виды), а не `product:` по алфавиту
+    objects = sorted(
+        (k for k in extra if is_object_host(k)),
+        key=lambda k: (OBJECT_HOST_KINDS.index(k.split(":", 1)[0]), k),
+    )
     groups = [k for k in extra if is_promo_group_host(k)]
     pages = [
         k
@@ -4698,6 +4703,12 @@ def is_translation_locale(tenant, locale: str) -> bool:
     )
 
 
+def _list_item_ident(item, field: str):
+    """Личность элемента списка для `realign_list_overlays` — значение ключевого поля
+    (пустое значение тоже ключ); не словарь — без личности (`None`)."""
+    return "v:" + str(item.get(field, "")) if isinstance(item, dict) else None
+
+
 def realign_list_overlays(config: dict, new_lists: dict, key_fields: dict | None = None) -> dict:
     """Переставить переводы списков вслед за изменившейся базой.
 
@@ -4722,23 +4733,18 @@ def realign_list_overlays(config: dict, new_lists: dict, key_fields: dict | None
         old_items = config.get(list_key)
         if not isinstance(old_items, list):
             continue
-        # старое значение ключа → индекс в старой базе (первое вхождение)
-        index_of = {}
-        for i, item in enumerate(old_items):
-            if isinstance(item, dict):
-                index_of.setdefault(str(item.get(field, "")), i)
+        # индекс старого элемента для каждого нового по значению ключа; одинаковые
+        # значения — k-й дубль ↔ k-й дубль (FB-33 S2, S16-realign-dup: раньше `setdefault`
+        # сводил все дубли на первое вхождение и перевод второго терялся)
+        found = _match_items(
+            [_list_item_ident(it, field) for it in new_items],
+            [[_list_item_ident(it, field)] if isinstance(it, dict) else [] for it in old_items],
+        )
         for node in overlay.values():
             if not isinstance(node, dict) or not isinstance(node.get(list_key), list):
                 continue
             old_tr = node[list_key]
-            node[list_key] = [
-                old_tr[index_of[str((it or {}).get(field, ""))]]
-                if isinstance(it, dict)
-                and str(it.get(field, "")) in index_of
-                and index_of[str(it.get(field, ""))] < len(old_tr)
-                else {}
-                for it in new_items
-            ]
+            node[list_key] = [old_tr[i] if i is not None and i < len(old_tr) else {} for i in found]
     return config
 
 
@@ -4761,13 +4767,15 @@ def realign_block_overlays(
         return
 
     def remap(old_items, new_items, old_tr):
-        index_of: dict = {}
-        for i, item in enumerate(old_items if isinstance(old_items, list) else []):
-            index_of.setdefault(_item_identity(item, "title"), i)
-        moved = []
-        for item in new_items:
-            idx = index_of.get(_item_identity(item, "title"))
-            moved.append(old_tr[idx] if idx is not None and idx < len(old_tr) else {})
+        # одинаковые личности (два блока с одним id) — k-й ↔ k-й (FB-33 S2, S16-realign-dup)
+        found = _match_items(
+            [_item_identity(item, "title") for item in new_items],
+            [
+                [_item_identity(item, "title")]
+                for item in (old_items if isinstance(old_items, list) else [])
+            ],
+        )
+        moved = [old_tr[idx] if idx is not None and idx < len(old_tr) else {} for idx in found]
         while moved and not moved[-1]:
             moved.pop()  # хвост без переводов не храним — как и раньше
         return moved
