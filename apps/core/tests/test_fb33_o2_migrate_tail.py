@@ -318,6 +318,18 @@ def test_o2_seed_group_lookup_failure_fails_kit(monkeypatch):
     with pytest.raises(DatabaseError):
         demo_kits._mark_legacy_groups(tenant, {"promo_groups": {"o2g": "tiles"}}, "t")
 
+    # ревью O2, круг 2 №5: на уровне команды — «✗», код ≠ 0, отпечаток не записан
+    stamps = _seed_command_env(monkeypatch, tenant)
+
+    def fake_apply(t, key, busy=None):
+        demo_kits._mark_legacy_groups(t, {"promo_groups": {"o2g": "tiles"}}, key, busy)
+        return True
+
+    monkeypatch.setattr(demo_kits, "apply_kit", fake_apply)
+    err = _seed_cafe_fails()
+    assert "✗" in err and "lookup failed" in err
+    assert stamps == []
+
 
 def test_o2_seed_busy_reported_to_operator(monkeypatch):
     """Ревью O2 №2: занятая строка при записи структуры — не тихий пропуск: хост назван в
@@ -446,6 +458,9 @@ def test_o2_max_seconds_bounds_schema_tail(site, sm, monkeypatch, capsys):
     out = capsys.readouterr()
     assert f"{site.schema_name} category: left=1" in out.out
     assert "Готово" not in out.out
+    # ревью O2, круг 2 №3: не дошедшие по сроку — не «заняты»
+    assert "срок" in out.out
+    assert "заняты" not in out.out
 
 
 def test_o2_deploy_max_seconds_within_ops_lock_timeout():
@@ -456,7 +471,8 @@ def test_o2_deploy_max_seconds_within_ops_lock_timeout():
     text = (ROOT / "scripts" / "deploy.sh").read_text()
     budget = int(re.search(r"STRUCTURES_MAX_SECONDS:-(\d+)", text).group(1))
     wait = int(re.search(r"OPS_LOCK_TIMEOUT:-(\d+)", text).group(1))
-    assert 0 < budget <= wait
+    # ревью O2, круг 2 №4: строго с запасом — начатый объект доигрывает после срока
+    assert budget > 0 and wait - budget >= DEPLOY_LOCK_MARGIN
 
 
 def test_o2_seed_lock_timeout_not_leaking():
@@ -480,3 +496,105 @@ def test_o2_seed_lock_timeout_not_leaking():
     )
     assert "catalog:o2lk" not in out["page_blocks"]
     assert current() == was
+
+
+# ───────── ревью O2, круг 2 ─────────
+
+DEPLOY_LOCK_MARGIN = 60  # с: запас ожидания ops-блокировки над сроком шага [8]
+
+
+def _seed_command_env(monkeypatch, tenant) -> list:
+    """Пересев одного кита без тяжёлых шагов: тенант готов, порталы и агрегатор — заглушки.
+    → список вызовов `demo_fingerprint.stamp`."""
+    from apps.aggregator import tasks as agg_tasks
+    from apps.core import ops_lock
+    from apps.tenants import demo_fingerprint
+    from apps.tenants.management.commands import seed_demo_tenants as cmd
+
+    monkeypatch.setenv(ops_lock.ENV_HELD, "1")
+    monkeypatch.setattr(cmd.services, "create_business", lambda **kw: (tenant, "/login/"))
+    stamps: list = []
+    monkeypatch.setattr(demo_fingerprint, "stamp", lambda *a, **kw: stamps.append(a))
+    monkeypatch.setattr(agg_tasks, "reconcile_schema", lambda schema: None)
+    for name in ("_ensure_city_portal", "_ensure_theme_portal", "_ensure_hotel_portal"):
+        monkeypatch.setattr(cmd.Command, name, lambda self, *a: None)
+    return stamps
+
+
+def _seed_cafe_fails() -> str:
+    from io import StringIO
+
+    from django.core.management.base import CommandError
+
+    err = StringIO()
+    with pytest.raises(CommandError):
+        call_command("seed_demo_tenants", "--kit", "cafe", stdout=StringIO(), stderr=err)
+    return err.getvalue()
+
+
+def _draft_conflict():
+    from apps.core.aufbau_draft import DraftConflict
+
+    return DraftConflict()
+
+
+@pytest.mark.parametrize(
+    "boom, reason",
+    [(_draft_conflict, "DraftConflict"), (lambda: ValueError("bad kit"), "ValueError")],
+    ids=["conflict", "value"],
+)
+def test_o2_seed_conflict_not_stamped(monkeypatch, boom, reason):
+    """Ревью O2, круг 2 №1: параллельный писатель (`DraftConflict`) и ошибка данных кита
+    (`ValueError`/`SchemaError`) при записи структуры хоста — не тихий пропуск: хост в
+    `busy` с причиной, пересев выводит «✗», отпечаток не ставится."""
+    from apps.catalog.models import Category
+    from apps.tenants import demo_kits
+
+    tenant = _kit_tenant("o2cf")
+    Category.objects.create(name="A", slug="o2cf")
+
+    def write(r, body, **kw):
+        raise boom()
+
+    monkeypatch.setattr(os_, "write_system", write)
+    cfg = {"page_blocks": {"catalog:o2cf": [text_block("pb-c", "C")]}}
+    busy: list = []
+    out = demo_kits._hosts_to_structures(tenant, cfg, "t", busy=busy)
+    assert "catalog:o2cf" in out["page_blocks"]
+    assert len(busy) == 1 and "catalog:o2cf" in busy[0] and reason in busy[0]
+
+    stamps = _seed_command_env(monkeypatch, tenant)
+
+    def fake_apply(t, key, busy=None):
+        demo_kits._hosts_to_structures(t, dict(cfg), key, busy)
+        return True
+
+    monkeypatch.setattr(demo_kits, "apply_kit", fake_apply)
+    err = _seed_cafe_fails()
+    assert "✗" in err and "cafe" in err and reason in err
+    assert stamps == []
+    # ревью O2, круг 2 №2: простой `--kit X` пропустил бы существующий тенант
+    assert "--recreate" in err and "--changed" in err
+
+
+@pytest.mark.parametrize(
+    "boom, reason",
+    [(_draft_conflict, "DraftConflict"), (lambda: ValueError("bad kit"), "ValueError")],
+    ids=["conflict", "value"],
+)
+def test_o2_seed_group_conflict_named(monkeypatch, sm, boom, reason):
+    """Ревью O2, круг 2 №1: то же для пометки группы акций «наследует»."""
+    from apps.tenants import demo_kits, siteconfig
+
+    tenant = _kit_tenant("o2cg")
+    monkeypatch.setattr(sm, "live_groups", lambda: [("o2g", "G")])
+    monkeypatch.setattr(sm, "legacy_hash", lambda cfg, r, page: "1" * 64)
+
+    def write(r, body, **kw):
+        raise boom()
+
+    monkeypatch.setattr(os_, "write_system", write)
+    busy: list = []
+    demo_kits._mark_legacy_groups(tenant, {"promo_groups": {"o2g": "tiles"}}, "t", busy)
+    host = siteconfig.promo_group_host("o2g")
+    assert len(busy) == 1 and host in busy[0] and reason in busy[0]
