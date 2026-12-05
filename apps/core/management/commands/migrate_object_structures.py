@@ -296,13 +296,15 @@ class Command(BaseCommand):
             return report
         # M6b3.1 R3: перенос не говорит «Готово», если `--residue` (шаг deploy.sh после
         # переноса, план §8.2 — warn_step при остатке) скажет «НЕ ГОТОВО»
-        unnamed = sum(report.busy.values()) + sum(report.left.values())
-        if unnamed:
-            # занятые — счётчик без ключей: по объектам остаток не сверить без двойного
-            # счёта; код ≠ 0 уже держат сами `busy`
+        busy, left = sum(report.busy.values()), sum(report.left.values())
+        if busy or left:
+            # занятые и не дошедшие — счётчики без ключей: по объектам остаток не сверить без
+            # двойного счёта; код ≠ 0 уже держат сами `busy`/`left`. Ревью O2, круг 2 №3:
+            # `left` у переноса — только срок шага, «заняты» ему не пишем
+            parts = [f"{busy} заняты"] if busy else []
+            parts += [f"{left} не дошли — срок"] if left else []
             self.stdout.write(
-                f"{tenant.schema_name}: остаток не сверен: {unnamed} объектов заняты — "
-                "повторить перенос"
+                f"{tenant.schema_name}: остаток не сверен: {', '.join(parts)} — повторить перенос"
             )
             return report
         try:

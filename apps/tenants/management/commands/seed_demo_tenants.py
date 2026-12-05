@@ -110,7 +110,11 @@ SEED_CHANGED_LOCK = 7_310_202_610_200_002
 
 
 class SeedIncomplete(Exception):
-    """Кит засеян не полностью (ревью O2 №2: структура хоста не записана — строка занята)."""
+    """Кит засеян не полностью (ревью O2 №2, круг 2 №1: структура хоста не записана — строка
+    занята, параллельный писатель или ошибка данных кита)."""
+
+
+SEED_INCOMPLETE_NAMED = 5  # сколько хостов без структуры назвать в «✗»
 
 
 class Command(BaseCommand):
@@ -397,8 +401,9 @@ class Command(BaseCommand):
         with schema_context(tenant.schema_name):
             demo_kits.apply_kit(tenant, key, busy=busy)
         # T-10 D-2: отпечаток — после успешного засева (сбой выше = отпечатка нет →
-        # следующий --changed пересеет кит). Ревью O2 №2: структура не записана из-за занятой
-        # строки — засев неполный: без отпечатка, кит — в сбоях (ниже, после порталов).
+        # следующий --changed пересеет кит). Ревью O2 №2: структура не записана (занятая
+        # строка, параллельный писатель, ошибка данных) — засев неполный: без отпечатка,
+        # кит — в сбоях (ниже, после порталов).
         from apps.tenants import demo_fingerprint
 
         if not busy:
@@ -432,9 +437,16 @@ class Command(BaseCommand):
         )
         if busy:
             # `_seed` выводит «✗ <кит>: …» и считает кит сбойным (код 1, и в `--jobs`)
+            named = ", ".join(busy[:SEED_INCOMPLETE_NAMED])
+            more = (
+                f" и ещё {len(busy) - SEED_INCOMPLETE_NAMED}"
+                if len(busy) > SEED_INCOMPLETE_NAMED
+                else ""
+            )
             raise SeedIncomplete(
-                f"структура не записана — строка занята ({len(busy)}), отпечаток не записан; "
-                f"повторите пересев"
+                f"структура не записана ({len(busy)}: {named}{more}) — строка занята, изменена "
+                "параллельно или ошибка данных кита; отпечаток не записан; "
+                "повторите с --recreate или --changed"
             )
         return True
 
