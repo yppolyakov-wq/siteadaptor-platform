@@ -197,8 +197,9 @@ def _cabinet_post(tour, data):
 
     from django.contrib.messages.storage.fallback import FallbackStorage
 
-    from apps.events import views
+    from apps.events import landing, views
 
+    data = {"details_base": landing.fingerprint(tour), **data}  # FB-33 стопка 20 E2
     request = RequestFactory().post("/", data)
     request.tenant = TenantFactory.build(enabled_modules=["events"])
     request.user = SimpleNamespace(is_authenticated=True)

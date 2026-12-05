@@ -53,6 +53,17 @@ def _cab(path="/dashboard/events/touren/", method="get", data=None):
     return request
 
 
+def _bases(tour, data: dict) -> dict:
+    """FB-33 стопка 20 E2: форма несёт отпечатки `details_base` и `itinerary_base` — без них отказ."""
+    from apps.events import landing
+
+    return {
+        "details_base": landing.fingerprint(tour),
+        "itinerary_base": landing.route_fingerprint(tour),
+        **data,
+    }
+
+
 ROUTE = [
     {
         "day": 1,
@@ -408,7 +419,8 @@ class TestCabinet:
             "it_title_1": "Sarchu Camp",
             "it_visibility_1": itinerary.PRIVATE,
         }
-        views.tour_edit(_cab(method="post", data=data), pk=tour.pk)
+        resp = views.tour_edit(_cab(method="post", data=_bases(tour, data)), pk=tour.pk)
+        assert resp.status_code == 302
         tour.refresh_from_db()
         assert [s["title"] for s in tour.itinerary] == ["Manali", "Sarchu Camp"]
         assert tour.itinerary[1]["visibility"] == itinerary.PRIVATE
@@ -417,7 +429,8 @@ class TestCabinet:
     def test_partial_post_without_sentinel_keeps_route(self):
         """Инвариант W0: форма без редактора маршрута не стирает маршрут."""
         tour = _tour()
-        views.tour_edit(_cab(method="post", data={"title": tour.title}), pk=tour.pk)
+        data = _bases(tour, {"title": tour.title})
+        assert views.tour_edit(_cab(method="post", data=data), pk=tour.pk).status_code == 302
         tour.refresh_from_db()
         assert len(tour.itinerary) == 3
 
@@ -432,7 +445,8 @@ class TestCabinet:
             "faq_a_0": "Klasse A erforderlich.",
             "bring_text": "Helm\nHandschuhe",
         }
-        views.tour_edit(_cab(method="post", data=data), pk=tour.pk)
+        resp = views.tour_edit(_cab(method="post", data=_bases(tour, data)), pk=tour.pk)
+        assert resp.status_code == 302
         tour.refresh_from_db()
         assert tour.landing["faq"] == [{"q": "Führerschein?", "a": "Klasse A erforderlich."}]
         assert tour.landing["bring"] == ["Helm", "Handschuhe"]
