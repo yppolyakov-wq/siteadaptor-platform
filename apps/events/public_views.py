@@ -868,7 +868,7 @@ def veranstaltung_waitlist(request, pk):
             phone=(request.POST.get("phone") or "").strip(),
             party_size=qty,
         )
-    except ValueError:  # A1b: e-mail длиннее поля — отказ у формы, а не 500
+    except services.WaitlistEmailTooLong:  # A1b: e-mail длиннее поля — отказ у формы, а не 500
         messages.error(request, _("Please enter a valid email."))
         return _event_anchor(event)
     messages.success(request, _("We'll let you know as soon as a spot opens up."))
