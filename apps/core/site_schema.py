@@ -1025,21 +1025,10 @@ def promo_group_key(host: str) -> str:
     return next((k for k, _l in live_promo_groups() if siteconfig.promo_group_host(k) == host), "")
 
 
-def url_for_path(tenant, path: str, user=None) -> str:
-    """FB-27 R8c: адрес «Seitenaufbau» для страницы витрины `path` — ссылка «Aufbau ändern»
-    из Студии открывает схему той страницы, что на холсте. Страница без своей схемы или
-    незнакомый путь — экран без выбора (главная)."""
-    from urllib.parse import urlencode
-
-    base = reverse("site-schema")
-    code = code_for_path(tenant, path, user)
-    return f"{base}?{urlencode({'seite': code})}" if code else base
-
-
 def code_for_path(tenant, path: str, user=None) -> str:
     """Код строки схемы для страницы витрины `path` ("" — путь не наш или у страницы нет
     своей схемы). T2: у объекта со своими блоками — его строка «Nur diese Seite».
-    FB-33 M4: вынесено из `url_for_path` — им же пользуется ⚙ Студии (`window_links`)."""
+    Адрес схемы строит `window_links.page_url` (⚙ Студии и «Aufbau ändern»)."""
     if not isinstance(path, str) or not path.startswith("/") or path.startswith("//"):
         return ""
     try:

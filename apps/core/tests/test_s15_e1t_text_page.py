@@ -17,6 +17,7 @@ import pytest
 from apps.core import site_schema, site_schema_views, studio_pages, window_links
 from apps.core.tests.test_fb27_r2_draft import Browser, _tenant
 from apps.core.tests.test_fb33_e1_von import OWN_BLOCK, _ctx, _q, _req, _studio_page
+from apps.core.tests.test_fb33_m4_window_links import schema_url_for
 
 pytestmark = pytest.mark.django_db
 
@@ -59,7 +60,7 @@ def test_ghost_text_page_no_link(settings):
     """A6: страницы нет — ссылки нет ("" и экран без выбора), не запасной «Über uns»."""
     tenant = _pages(settings, {"seite:ghost": [OWN_BLOCK]})
     assert site_schema.code_for_path(tenant, "/ghost/") == ""
-    assert "seite=" not in site_schema.url_for_path(tenant, "/ghost/")
+    assert "seite=" not in schema_url_for(tenant, "/ghost/")
 
 
 def test_about_page_still_text(settings):
