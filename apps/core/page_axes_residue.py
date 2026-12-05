@@ -15,10 +15,9 @@ from __future__ import annotations
 import copy
 from types import SimpleNamespace
 
+# старые ключи — одно определение в page_axes_migration (ревью M7e №8)
 from apps.core.page_axes_migration import SITE_DEFAULT_KEYS, SITE_KEYS
 from apps.core.page_axes_migration import with_legacy as pam_with_legacy
-
-__all__ = ["SITE_DEFAULT_KEYS", "SITE_KEYS"]  # старые ключи — одно определение (ревью M7e №8)
 
 
 def strip_site_codes(cfg: dict) -> dict:

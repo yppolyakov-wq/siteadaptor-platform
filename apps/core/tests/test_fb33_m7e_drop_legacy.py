@@ -419,7 +419,7 @@ def test_group_without_promotions_is_a_manual_decision_not_untransferred():
 
     out, error = _run("--apply", "--drop-orphans")
     assert error is None, out
-    assert "promo_groups" not in _cfg(tenant)
+    assert pam.legacy_keys(_cfg(tenant)) == []
     assert SiteConfigSnapshot.objects.filter(tenant=tenant, reason=REASON).count() == 1
     out, error = _run("--undo")
     assert error is None, out

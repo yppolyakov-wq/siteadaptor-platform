@@ -681,20 +681,15 @@ def undo_tenant(tenant) -> str:
 # ───────── B4: снятие старых ключей (команда `drop_legacy_page_keys`, ops владельца) ─────────
 
 DROP_REASON = "fb31.7-drop-legacy-keys"
-#: ключи верхнего уровня, внутри которых лежат старые коды (их и хранит снимок)
-DROP_TOUCHED = (
-    "page_styles",
-    "catalog_page_style",
-    "promo_page_style",
-    "site_defaults",
-    "promo_groups",
-)
-DROP_LABEL = "drop_legacy_page_keys"
-DROP_AUDIT_ACTION = "tenant.site_config_cleanup"
 #: старые ключи шаблонов уровня сайта — ОДНО определение (ревью M7e №8): снятие B4 и сверка
 #: остатка B3a (`page_axes_residue`) берут их отсюда
 SITE_KEYS = ("page_styles", "catalog_page_style", "promo_page_style")
 SITE_DEFAULT_KEYS = ("category_page_style", "promo_group_style", "promo_detail_style")
+#: ключи верхнего уровня, внутри которых лежат старые коды (их и хранит снимок): ключи сайта,
+#: раздел `site_defaults` (три ключа выше) и `promo_groups` (шаблоны типов акций)
+DROP_TOUCHED = (*SITE_KEYS, "site_defaults", "promo_groups")
+DROP_LABEL = "drop_legacy_page_keys"
+DROP_AUDIT_ACTION = "tenant.site_config_cleanup"
 #: итог сайта у снятия; RACED — настройки или объекты менялись все `_ATTEMPTS` раз
 DROP_NONE, DROP_WOULD, DROPPED, DROP_GONE = "none", "would-drop", "dropped", "gone"
 RACED = "raced"
@@ -860,6 +855,9 @@ class DropOutcome:
     orphans: list[str] = field(default_factory=list)
     #: снятые ключи, которые вид не задавали («снято (не читалось)»)
     unread: list[str] = field(default_factory=list)
+    #: запись внутри чужой внешней транзакции: коммит решает она, сброс кэша отложен до него
+    #: (пустой `cache` при `DROPPED` тогда — не сбой)
+    deferred: bool = False
 
 
 def _drop_objects(tenant):
@@ -889,14 +887,19 @@ def _committed(flag: list) -> bool:
     return bool(flag) or connection.in_atomic_block
 
 
-def drop_tenant(tenant, *, apply: bool = False) -> DropOutcome:
+def drop_tenant(tenant, *, apply: bool = False, drop_orphans: bool = False) -> DropOutcome:
     """B4: снять перенесённые старые коды одного сайта. Расчёт — без блокировки; запись —
     одна транзакция общим писателем переносов (`config_migration.write_with_snapshot`): строка
     сайта под блокировкой, сверка «настройки и объекты не менялись» (иначе — заново), снимок
     тронутых ключей (`drop_undo_tenant`), событие аудита — обязательное (сбой — откат всей
     схемы, а не тихий ROLLBACK). Без `apply` — только отчёт. Битые настройки —
     `BrokenConfig` (сайт не тронут). Ключи групп со своей структурой не снимаются (ждут 18d-1),
-    ключи групп без акций — тоже (решает владелец)."""
+    ключи групп без акций — тоже (решает владелец), а с `drop_orphans` снимаются вместе с
+    перенесёнными под тем же снимком (экран типов акций такие группы не показывает, при
+    `PAGE_LEGACY_READ=0` их стиль посетитель уже не видит).
+
+    Внутри чужой внешней транзакции (`atomic` вокруг вызова) итог — DROPPED до её коммита:
+    коммит и откат решает она, сброс кэша отложен (`deferred`, `cache` пуст)."""
     from django.db import OperationalError, transaction
 
     from apps.audit.services import audit_event
@@ -925,8 +928,13 @@ def drop_tenant(tenant, *, apply: bool = False) -> DropOutcome:
         live = {*idx.groups, *page_axes_residue._builtin_keys()}
         orphans = [p for p in kept if p[0] == "promo_groups" and p[1] not in live]
         outcome.waiting = [key_label(p) for p in sorted(waiting)]
-        outcome.orphans = [key_label(p) for p in orphans]
         outcome.kept = [key_label(p) for p in kept if p not in orphans]
+        if drop_orphans:  # ревью-2 №3: решение владельца — снять вместе с перенесённым
+            for path in orphans:
+                new = without_legacy_key(new, path)
+            dropped = [*dropped, *orphans]
+            orphans = []
+        outcome.orphans = [key_label(p) for p in orphans]
         outcome.dropped = [key_label(p) for p in dropped]
         if not dropped:
             return outcome
@@ -978,6 +986,7 @@ def drop_tenant(tenant, *, apply: bool = False) -> DropOutcome:
             continue  # кабинет успел сохранить — считаем заново
         if not _committed(committed):
             raise DropRolledBack("коммита не было")
+        outcome.deferred = not committed  # внешняя транзакция ещё не закоммичена
         outcome.status = DROPPED
         return outcome
     outcome.status = RACED

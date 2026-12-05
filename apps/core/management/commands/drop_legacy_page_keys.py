@@ -14,8 +14,10 @@
   остаётся — строка «НЕ ПЕРЕНЕСЕНО», код выхода ≠ 0;
 * ключ группы акций **со своей структурой** не снимается — «ждёт 18d-1» (шаблон группы без
   хоста перенос M6 не перевёл, стопка 23); это ожидаемо, код 0, итог «Готово, ждут 18d-1: N»;
-* ключ группы **без акций** (не встроенной, без своей структуры) перенос не переносит —
-  строка «группа без акций — решить вручную», ключ цел, код ≠ 0;
+* ключ группы **без акций** (не встроенной, без своей структуры) перенос не переносит, а экран
+  типов акций такую группу не показывает — строка «группа без акций — решить вручную», ключ
+  цел, код ≠ 0; `--drop-orphans` снимает такие ключи вместе с перенесёнными под тем же
+  снимком (`--undo` их возвращает): при `PAGE_LEGACY_READ=0` этот стиль посетитель уже не видит;
 * снятый ключ, который вид не задавал (недопустимый код, группа сверх потолка), помечен
   «снято (не читалось)»;
 * одна схема — одна транзакция под блокировкой строки сайта, общим писателем переносов
@@ -33,6 +35,13 @@
 сменились под ними). Пересев демо, публикация старого черновика или восстановление версии из
 истории могут вернуть ключи — **повтор команды безопасен** (снимет перенесённое снова; без
 ключей — 0).
+
+Внутри чужой внешней транзакции (`atomic` вокруг вызова) снятие — «снято» до её коммита, сброс
+кэша отложен до него; сама команда так не запускается.
+
+После закрытия 18d-1 (стопка 23: шаблон группы без хоста переведён) команду запустить ещё раз —
+она снимет ключи «ждёт 18d-1». Снимать `PAGE_LEGACY_READ`, пока такие ключи ждут, безопасно:
+группы со своей структурой свой `style` не читают.
 
 `--undo` возвращает ключи последнего снятия. Окно отката — **до первого сохранения сайта**:
 после него — «changed» с id снимка `SiteConfigSnapshot`; восстановление вручную из снимка или
@@ -64,14 +73,19 @@ class Command(BaseCommand):
             "--dry-run", action="store_true", help="только отчёт — так и по умолчанию"
         )
         parser.add_argument("--undo", action="store_true", help="откат последнего снятия")
+        parser.add_argument(
+            "--drop-orphans",
+            action="store_true",
+            help="снять и шаблоны групп без акций (их не видно в кабинете)",
+        )
 
     def handle(self, *args, **options):
         if options["schema"] == "public":
             raise CommandError("public — платформа, а не сайт бизнеса")
         if options["apply"] and options["dry_run"]:
             raise CommandError("--apply и --dry-run вместе не задаются")
-        if options["undo"] and (options["apply"] or options["dry_run"]):
-            raise CommandError("--undo не сочетается с --apply и --dry-run")
+        if options["undo"] and (options["apply"] or options["dry_run"] or options["drop_orphans"]):
+            raise CommandError("--undo не сочетается с --apply, --dry-run и --drop-orphans")
         tenants = Tenant.objects.exclude(schema_name="public").order_by("schema_name")
         if options["schema"]:
             tenants = tenants.filter(schema_name=options["schema"])
@@ -80,9 +94,9 @@ class Command(BaseCommand):
         tenants = tenants.only("pk", "schema_name")
         if options["undo"]:
             return self._undo(tenants, one=bool(options["schema"]))
-        return self._drop(tenants, apply=options["apply"])
+        return self._drop(tenants, apply=options["apply"], drop_orphans=options["drop_orphans"])
 
-    def _drop(self, tenants, *, apply: bool):
+    def _drop(self, tenants, *, apply: bool, drop_orphans: bool):
         schemas = keys = kept_keys = busy = raced = gone = stale_cache = 0
         waiting = orphan_keys = nested_broken = 0
         kept_sites: list[str] = []
@@ -92,7 +106,7 @@ class Command(BaseCommand):
             schemas += 1
             name = tenant.schema_name
             try:
-                got = pam.drop_tenant(tenant, apply=apply)
+                got = pam.drop_tenant(tenant, apply=apply, drop_orphans=drop_orphans)
             except pam.BrokenConfig as exc:  # ожидаемая форма отказа — без трассы
                 logger.warning("drop_legacy_page_keys: %s broken config: %s", name, exc)
                 failed.append(name)
@@ -101,10 +115,12 @@ class Command(BaseCommand):
             except Exception as exc:  # noqa: BLE001 — один сайт не останавливает остальные
                 logger.exception("drop_legacy_page_keys: %s failed", name)
                 failed.append(name)
-                self.stderr.write(
-                    f"✗ {name}: {type(exc).__name__}: {exc} — транзакция схемы откатилась, "
-                    "ключи не сняты"
+                tail = (
+                    "транзакция схемы откатилась, ключи не сняты"
+                    if apply
+                    else "ошибка расчёта, ничего не записано"
                 )
+                self.stderr.write(f"✗ {name}: {type(exc).__name__}: {exc} — {tail}")
                 continue
             if got.status == pam.DROP_GONE:
                 gone += 1
@@ -150,7 +166,10 @@ class Command(BaseCommand):
             if got.nested:
                 nested_broken += sum(1 for n in got.nested if n.endswith(pam.NESTED_BROKEN))
                 self.stdout.write(f"{name}: не тронуто — {'; '.join(got.nested)}")
-            if any(ok is False for ok in got.cache):
+            # ревью-2 №1: пустой `cache` при «снято» (колбэк упал под robust=True) — тоже сбой;
+            # отложенный до коммита внешней транзакции (`deferred`) — нет
+            deferred = got.deferred and not got.cache
+            if got.status == pam.DROPPED and got.cache != [True] and not deferred:
                 stale_cache += 1
                 self.stderr.write(f"✗ {name}: кэш витрины не сброшен (ключи сняты)")
         label, verb = ("Снятие", "снято ключей") if apply else ("Проверка", "сняло бы ключей")
@@ -171,7 +190,8 @@ class Command(BaseCommand):
         if orphan_sites:
             problems.append(
                 f"групп без акций {orphan_keys} у сайтов: {', '.join(orphan_sites)} — решить "
-                "вручную (снять шаблон группы в кабинете или завести акцию группы)"
+                "вручную: завести акцию группы или повторите с --drop-orphans (при "
+                "PAGE_LEGACY_READ=0 посетитель этот стиль уже не видит)"
             )
         if busy:
             problems.append(f"занято сайтов: {busy} — повторите команду")
@@ -210,10 +230,14 @@ class Command(BaseCommand):
                 self.stdout.write(f"{name}: undone")
             elif result == "changed":
                 changed += 1
-                snap = pam.drop_snapshot_id(tenant)
+                try:
+                    where = f"из снимка SiteConfigSnapshot {pam.drop_snapshot_id(tenant)}"
+                except Exception:  # noqa: BLE001 — ошибка БД не обрывает откат остальных
+                    logger.exception("drop_legacy_page_keys --undo: %s snapshot lookup", name)
+                    where = "из снимка (снимок: не прочитан)"
                 self.stderr.write(
                     f"✗ {name}: changed — настройки меняли после снятия, откат не выполнен; "
-                    f"восстановить вручную из снимка SiteConfigSnapshot {snap} или из бэкапа"
+                    f"восстановить вручную {where} или из бэкапа"
                 )
             else:
                 nothing += 1
