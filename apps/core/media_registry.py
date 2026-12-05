@@ -8,15 +8,22 @@ backfill-командой, write-back'ом alt и проверкой занят�
 Demo-FileRef (SVG-вьюха /medien/demo.svg, без "path") реестром игнорируются.
 jobs.JobPhoto (ImageField) — отдельная система, вне CM-4.
 FB-33 S3 (1.12): фото блоков — строка-адрес в данных блока (`data["url"]` «Bild», «Foto +
-Text», помнящее фото «Text») в `site_config["page_blocks"]` (все хосты, с переводами) и в своей
-структуре объекта (`OwnStructureMixin.structure`: строки и переводы) — тоже занятые пути
-(`_block_image_refs`): без этого медиатека давала удалить фото блока. Только чтение; alt у
-блока своего нет — `write_back_alt` блоки не трогает.
+Text», помнящее фото «Text») во всём `site_config` (`page_blocks` всех хостов с переводами,
+`sections` главной, черновик Студии, снимки версий) и в своей структуре объекта
+(`OwnStructureMixin.structure` целиком) — тоже занятые пути (`_block_image_refs`): без этого
+медиатека давала удалить фото блока. Ссылки из текста (блоки, структура, HTML страниц) только
+защищают от удаления и в `backfill` не идут (`TEXT_SOURCE`); путь с `..`, ведущим `/`, `\\` или
+схемой — не путь (`is_safe_path`). Только чтение; alt у блока своего нет — `write_back_alt`
+блоки не трогает.
 """
 
+import logging
 import re
+from urllib.parse import urlparse
 
 from django.core.files.storage import default_storage
+
+logger = logging.getLogger(__name__)
 
 
 def _iter_gallery_fields():
@@ -67,41 +74,57 @@ def _site_config_refs(tenant):
 
 _IMG_SRC_RE = re.compile(r"""<img\b[^>]*\bsrc\s*=\s*["']([^"']+)["']""", re.I)
 
-
-def _html_image_refs():
-    """M21.8: картинки ВНУТРИ текста — свои страницы (импорт CS-Cart и «🖼 Bild»
-    редактора) и правовые тексты. Без этого медиатека считала их свободными и давала
-    удалить — страница «Versand» оставалась с битой картинкой."""
-    from django.conf import settings
-
-    from apps.core.models import ContentPage, LegalDoc
-
-    prefix = settings.MEDIA_URL or "/media/"
-
-    def refs(html):
-        for src in _IMG_SRC_RE.findall(html or ""):
-            if src.startswith(prefix):
-                yield {"path": src[len(prefix) :], "url": src}
-
-    for page in ContentPage.objects.all():
-        yield from refs(page.body)
-        for text in (page.body_i18n or {}).values():
-            yield from refs(text if isinstance(text, str) else "")
-    for doc in LegalDoc.objects.all():
-        yield from refs(doc.text)
+#: происхождение ссылки: адрес из ТЕКСТА (данные блока, своя структура, HTML страниц) — только
+#: защищает файл от удаления; в реестр (`backfill`) не идёт — текст пишет пользователь, а
+#: хранилище общее на всех бизнесов (ревью S3: «Link» кнопки с чужим путём → удаление чужого
+#: файла). Фото блоков заносятся в реестр при загрузке (`_register_asset`)
+TEXT_SOURCE = "text"
+#: строк своей структуры за одну выборку курсора
+STRUCTURE_CHUNK = 500
+#: признаки строки-ссылки (кроме `MEDIA_URL`): абсолютный адрес и картинка в HTML
+_LINK_HINTS = ("http", "<img")
 
 
-def _url_to_path(url: str, by_url: dict, prefix: str) -> str:
-    """Путь хранилища по адресу файла: локальное хранилище — под `MEDIA_URL`, S3 — адрес
-    записи реестра (без строки запроса: подписанные адреса меняют подпись)."""
-    bare = url.split("#", 1)[0].split("?", 1)[0]
-    if prefix and bare.startswith(prefix):
-        return bare[len(prefix) :]
-    return by_url.get(bare, "")
+def is_safe_path(path) -> bool:
+    """Путь хранилища относительный и без выхода из корня: не путь — ведущий `/`, `\\`,
+    сегмент `..`, схема/диск (`:`) или пусто."""
+    if not path or not isinstance(path, str):
+        return False
+    if path.startswith("/") or "\\" in path or ":" in path:
+        return False
+    return ".." not in path.split("/")
+
+
+def _url_to_path(url: str, assets, prefix: str) -> tuple[str, str]:
+    """(путь хранилища, адрес без строки запроса и фрагмента) по адресу файла.
+
+    Локальное хранилище — путь адреса под `MEDIA_URL` (и абсолютный адрес своего хоста);
+    S3 — адрес записи реестра (подписанные адреса меняют подпись), запасной ход — окончание
+    адреса на путь записи (сменился домен S3/CDN). Небезопасный путь — пусто."""
+    try:
+        parsed = urlparse(url.strip())
+    except ValueError:
+        return "", ""
+    bare = parsed._replace(query="", fragment="").geturl()
+    path = ""
+    if prefix.startswith("/"):
+        if parsed.path.startswith(prefix):
+            path = parsed.path[len(prefix) :]
+    elif bare.startswith(prefix):
+        path = bare[len(prefix) :]
+    if not path:
+        by_url, paths = assets()
+        path = by_url.get(bare, "")
+        if not path:
+            parts = parsed.path.lstrip("/").split("/")
+            path = next(
+                (c for c in ("/".join(parts[i:]) for i in range(len(parts))) if c in paths), ""
+            )
+    return (path, bare) if is_safe_path(path) else ("", "")
 
 
 def _strings(value):
-    """Все строки внутри JSON-значения блока (данные, вложенные списки, переводы)."""
+    """Все строки внутри JSON-значения (данные блока, вложенные списки, переводы)."""
     if isinstance(value, str):
         yield value
     elif isinstance(value, dict):
@@ -110,6 +133,60 @@ def _strings(value):
     elif isinstance(value, list):
         for item in value:
             yield from _strings(item)
+
+
+def _text_refs(texts):
+    """Ссылки на медиа в строках (адрес целиком или `<img src>` в HTML) — с пометкой
+    `TEXT_SOURCE`. В разбор идут только строки, похожие на ссылку; записи реестра читаются
+    одним запросом и только если адрес не под `MEDIA_URL`."""
+    from django.conf import settings
+
+    from apps.core.models import MediaAsset
+
+    prefix = settings.MEDIA_URL or "/media/"
+    cache = []
+
+    def assets():
+        if not cache:
+            by_url, paths = {}, set()
+            for url, path in MediaAsset.objects.exclude(path="").values_list("url", "path"):
+                paths.add(path)
+                if url:
+                    by_url[url.split("#", 1)[0].split("?", 1)[0]] = path
+            cache.append((by_url, paths))
+        return cache[0]
+
+    seen = set()
+    for text in texts:
+        if not text or text in seen:
+            continue
+        lower = text.lower()
+        if prefix not in text and not any(h in lower for h in _LINK_HINTS):
+            continue
+        seen.add(text)
+        candidates = _IMG_SRC_RE.findall(text) if "<img" in lower else [text]
+        for url in candidates:
+            path, bare = _url_to_path(url, assets, prefix)
+            if path:
+                yield {"path": path, "url": bare, "source": TEXT_SOURCE}
+
+
+def _html_image_refs():
+    """M21.8: картинки ВНУТРИ текста — свои страницы (импорт CS-Cart и «🖼 Bild»
+    редактора) и правовые тексты. Без этого медиатека считала их свободными и давала
+    удалить — страница «Versand» оставалась с битой картинкой. Только защита (`TEXT_SOURCE`)."""
+    from apps.core.models import ContentPage, LegalDoc
+
+    def texts():
+        for page in ContentPage.objects.all():
+            yield page.body
+            for text in (page.body_i18n or {}).values():
+                if isinstance(text, str):
+                    yield text
+        for doc in LegalDoc.objects.all():
+            yield doc.text
+
+    yield from _text_refs(texts())
 
 
 def _structure_models():
@@ -125,40 +202,27 @@ def _structure_models():
 
 
 def _block_image_refs(tenant=None):
-    """FB-33 S3: фото блоков — `page_blocks` настроек сайта и своя структура объектов (с
-    корзиной: блоки удалённого в корзину объекта возвращаются вместе с ним)."""
-    from django.conf import settings
+    """FB-33 S3: фото блоков — ВЕСЬ `site_config` (`page_blocks` с переводами, блоки главной
+    `sections`, черновик Студии `_draft`, снимки `history`, `hero_image`, фото команды) и вся
+    своя структура объектов (с корзиной: блоки удалённого в корзину объекта возвращаются вместе
+    с ним). Наследующие структуры (без `USER_KEYS`) не выбираются; строки — курсором."""
+    from apps.core import object_structure
 
-    from apps.core.models import MediaAsset
+    def texts():
+        if tenant is not None:
+            yield from _strings(tenant.site_config or {})
+        keys = sorted(object_structure.USER_KEYS)
+        for model in _structure_models():
+            manager = getattr(model, "all_objects", model.objects)
+            rows = (
+                manager.filter(structure__has_any_keys=keys)
+                .order_by()
+                .values_list("structure", flat=True)
+            )
+            for value in rows.iterator(chunk_size=STRUCTURE_CHUNK):
+                yield from _strings(value)
 
-    sources = []
-    if tenant is not None:
-        cfg = tenant.site_config or {}
-        sources.append(cfg.get("page_blocks"))
-        for layer in (cfg.get("i18n") or {}).values():
-            if isinstance(layer, dict):
-                sources.append(layer.get("page_blocks"))
-    for model in _structure_models():
-        manager = getattr(model, "all_objects", model.objects)
-        for value in manager.values_list("structure", flat=True):
-            if isinstance(value, dict):
-                sources.append(value.get("rows"))
-                sources.append(value.get("i18n"))
-    urls = {s for src in sources for s in _strings(src) if s}
-    if not urls:
-        return
-    prefix = settings.MEDIA_URL or "/media/"
-    by_url = {
-        url.split("?", 1)[0]: path
-        for url, path in MediaAsset.objects.exclude(path="").values_list("url", "path")
-        if url
-    }
-    for text in urls:
-        candidates = _IMG_SRC_RE.findall(text) if "<img" in text.lower() else [text]
-        for url in candidates:
-            path = _url_to_path(url, by_url, prefix)
-            if path:
-                yield {"path": path, "url": url.split("?", 1)[0]}
+    yield from _text_refs(texts())
 
 
 def iter_all_refs(tenant=None):
@@ -197,8 +261,13 @@ def backfill(tenant=None) -> int:
     created = 0
     seen = set()
     for ref in iter_all_refs(tenant):
+        if ref.get("source") == TEXT_SOURCE:
+            continue  # ссылка из текста только защищает — в реестр не идёт
         path = ref.get("path")
         if not path or path in seen:
+            continue
+        if not is_safe_path(path):
+            logger.warning("media registry: backfill skips unsafe path %r", path)
             continue
         seen.add(path)
         _, was_created = MediaAsset.objects.get_or_create(
@@ -264,7 +333,11 @@ def _apply_alt(refs: list, path: str, alt: dict) -> bool:
 
 def delete_unused(asset, tenant=None) -> bool:
     """Удалить файл+запись, ТОЛЬКО если path нигде не используется (защита от
-    битых ссылок). True — удалено."""
+    битых ссылок). True — удалено. Небезопасный путь (`is_safe_path`) — отказ без исключения:
+    хранилище общее на всех бизнесов."""
+    if asset.path and not is_safe_path(asset.path):
+        logger.warning("media registry: refused to delete unsafe path %r", asset.path)
+        return False
     if asset.path in used_paths(tenant):
         return False
     if asset.path and default_storage.exists(asset.path):
