@@ -205,6 +205,8 @@ SOURCE_SCANNERS = (
     "apps/booking/tests/test_ga1_table_rules.py::test_manual_confirm_flag_read_only_in_table_rules",
     "apps/core/tests/test_cabinet_review_fixes.py::test_no_gettext_aliases_in_sources",
     "apps/core/tests/test_codemap.py::test_core_index_lists_every_core_module",
+    # T-38: новый импорт между приложениями — три красных CI стопки 20 (D4, S3)
+    "apps/core/tests/test_codemap.py::test_no_new_mutual_dependencies_between_apps",
     "apps/core/tests/test_connection_patch_guard.py::test_tests_do_not_monkeypatch_the_connection_proxy",
     "apps/core/tests/test_directions.py::test_direction_constants_live_only_in_directions_module",
     "apps/core/tests/test_fb33_e5_faq_title.py::test_one_title_writer",
@@ -288,7 +290,10 @@ SLICE_NOTE = (
 
 # Тесты изменённого файла по справке `codemap` (T-19). Файл, у которого их больше потолка
 # (`apps/core/views.py` — 191), срез не гоняет: это уже не «свои тесты», их проверит CI.
-SLICE_FILE_CAP = 40
+# T-38: потолок был 40 — срез S1 стопки 20 не гонял 140 тестов `site_schema.py`, два красных CI на
+# старом тесте. Замер 2026-12-05: 140 файлов (3210 тестов) в 4 процесса — 2 мин 52 с, в пределах
+# пятиминутного окна исполнителя (T-16).
+SLICE_FILE_CAP = 150
 
 
 def _codemap():

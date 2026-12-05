@@ -316,10 +316,12 @@ def test_slice_takes_test_modules_that_import_a_changed_test_module():
 
 def test_slice_prints_what_it_did_not_run_and_takes_the_namesake_test():
     mod = _mod()
-    big = {f"apps/tenants/tests/test_{n}.py" for n in range(50)}
+    big = {f"apps/tenants/tests/test_{n}.py" for n in range(mod.SLICE_FILE_CAP + 10)}
     big.add("apps/tenants/tests/test_siteconfig.py")
     p = mod.slice_plan(["apps/tenants/siteconfig.py"], related=lambda files: {files[0]: big})
-    assert "не гонялось: apps/tenants/siteconfig.py (51 тестов) — проверит CI" in p.notes, p.notes
+    assert (
+        f"не гонялось: apps/tenants/siteconfig.py ({len(big)} тестов) — проверит CI" in p.notes
+    ), p.notes
     assert "apps/tenants/tests/test_siteconfig.py" in p.pytest_targets
     assert "apps/tenants/tests/test_0.py" not in p.pytest_targets
 
@@ -396,7 +398,7 @@ def test_importing_tests_reads_every_import_form(line, hit):
 
 def test_namesake_is_taken_only_if_it_exists():
     mod = _mod()
-    big = {f"apps/tenants/tests/test_{n}.py" for n in range(50)} | {
+    big = {f"apps/tenants/tests/test_{n}.py" for n in range(mod.SLICE_FILE_CAP + 10)} | {
         "apps/tenants/tests/test_siteconfig.py"
     }
     p = mod.slice_plan(
