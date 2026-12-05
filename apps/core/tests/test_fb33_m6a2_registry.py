@@ -200,6 +200,10 @@ def test_m6_system_callers_cover_walkers():
             assert rel in SYSTEM_CALLER_FILES, (rel, name)
             used.setdefault(rel, set()).add(caller)
     assert set(WALKERS.values()) == set(os_.PATCH_CALLERS)
+    # стопка 20 M7a (18d-9): в перечне нет лишних — каждый зовёт системный вход сам или
+    # через клон ядра (`object_structure.clone` → `write_system(caller="clone")`)
+    for rel in SYSTEM_CALLER_FILES - set(used) - {WRITER}:
+        assert "object_structure.clone(" in (ROOT / rel).read_text(), f"{rel} без вызовов"
     for rel, caller in WALKERS.items():
         assert caller in used.get(rel, set()), f"обходчик {rel} не пишет через patch_system"
 

@@ -137,11 +137,6 @@ def test_o2_max_seconds_rejects_garbage(site):
 # ───────── 18c-5: памятка без текста ключа группы ─────────
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="O2/18c-5: ключ памятки — в `object_structure.was_skipped` (файл среза M7a, "
-    "plan_check: параллельные срезы) — к координатору",
-)
 def test_o2_skipped_memo_has_no_group_key_text(site, sm):
     from django.core.cache import cache
 
