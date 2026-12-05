@@ -150,7 +150,7 @@ def test_segment_skips_tenants_when_all_applied_unless_forced(ops_lock, monkeypa
     assert steps.calls[-1][0].startswith("migrate_schemas --tenant")
 
 
-def test_segment_retries_tenants_one_by_one_then_fails_loudly(ops_lock, monkeypatch):
+def test_segment_retries_tenants_one_by_one_then_fails_loudly(ops_lock, monkeypatch, no_pause):
     steps = _Steps(
         ops_lock,
         {
@@ -318,3 +318,216 @@ def test_holder_tells_children_its_pid(ops_lock):
     with ops_lock.hold(timeout=0):
         assert os.environ.get(holder) == str(os.getpid())
     assert holder not in os.environ
+
+
+# --- ревью O1, круг 1 ---------------------------------------------------------------------------
+
+
+def _kill_lock_holder() -> None:
+    """Оборвать соединение, держащее блокировку (как `pg_terminate_backend` оператора), и
+    дождаться, пока Postgres её снимет."""
+    import time
+
+    from django.db import connection
+
+    from apps.core import ops_lock
+
+    args = [ops_lock.KEY >> 32, ops_lock.KEY & 0xFFFFFFFF]
+    where = (
+        " FROM pg_locks WHERE locktype = 'advisory' AND granted AND objsubid = 1"
+        " AND classid = %s AND objid = %s"
+    )
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT pg_terminate_backend(pid)" + where, args)
+        deadline = time.monotonic() + 10
+        while time.monotonic() < deadline:
+            cursor.execute("SELECT count(*)" + where, args)
+            if not cursor.fetchone()[0]:
+                return
+            time.sleep(0.05)
+    pytest.fail("блокировка не снялась после pg_terminate_backend")
+
+
+@pytest.fixture
+def no_pause(monkeypatch):
+    from apps.core.management.commands import deploy_migrate
+
+    if hasattr(deploy_migrate, "RETRY_PAUSE"):
+        monkeypatch.setattr(deploy_migrate, "RETRY_PAUSE", 0)
+
+
+# п. 1 (HIGH): воркер пула мигрирует несколько пачек — отказ на каждой, не только на первой
+def test_guard_refuses_every_time_while_busy(manual_migrate):
+    ops_lock = manual_migrate
+    with ops_lock.session_lock(timeout=0, what="deploy_migrate"):
+        for _ in range(2):
+            with pytest.raises(CommandError):
+                ops_lock.guard_manual_migrate(sender=None)
+
+
+# п. 2: пробы воркеров одного ручного migrate_schemas не мешают друг другу
+def test_overlapping_guard_probes_do_not_refuse_each_other(manual_migrate):
+    """Проба другого воркера идёт прямо сейчас (держит пробную блокировку) — не отказ."""
+    ops_lock = manual_migrate
+    other = ops_lock._connect()
+    try:
+        other.ensure_connection()
+        other.set_autocommit(True)
+        with other.cursor() as cursor:
+            cursor.execute("SELECT pg_try_advisory_lock_shared(%s)", [ops_lock.KEY])
+            assert cursor.fetchone()[0]
+        ops_lock.guard_manual_migrate(sender=None)  # без CommandError
+    finally:
+        other.close()
+    assert not _locked(ops_lock)
+
+
+def test_guard_probe_refuses_on_exclusive_lock_of_another_connection(manual_migrate):
+    ops_lock = manual_migrate
+    with ops_lock.session_lock(timeout=0, what="seed_demo_tenants"):
+        with pytest.raises(CommandError):
+            ops_lock.guard_manual_migrate(sender=None)
+
+
+# п. 3: потеря блокировки посреди отрезка
+def test_lost_lock_fails_run_locked(ops_lock, monkeypatch):
+    def child(argv, env=None):
+        _kill_lock_holder()  # оператор снял держателя, пока команда шла
+        return 0
+
+    monkeypatch.setattr(ops_lock, "run_child", child)
+    with pytest.raises(SystemExit) as exc:
+        call_command(
+            "run_locked", "migrate_schemas", "--tenant", stdout=StringIO(), stderr=StringIO()
+        )
+    assert exc.value.code not in (0, None, ops_lock.EXIT_BUSY)
+    assert not _locked(ops_lock)
+
+
+def test_segment_does_not_retry_without_lock(ops_lock, monkeypatch, no_pause):
+    calls = []
+
+    def steps(argv, env=None):
+        key = " ".join(argv)
+        calls.append(key)
+        if key == "migration_state --check":
+            return 1
+        if key.startswith("migrate_schemas --tenant --executor"):
+            _kill_lock_holder()
+            return 1
+        return 0
+
+    code, out = _deploy_migrate(monkeypatch, steps)
+    assert "migrate_schemas --tenant" not in calls, calls
+    assert code not in (0, None, ops_lock.EXIT_BUSY)
+    assert "блокиров" in out
+
+
+def test_busy_message_tells_to_terminate_only_a_dead_holder(ops_lock):
+    with ops_lock.session_lock(timeout=0, what="seed_demo_tenants"):
+        with pytest.raises(ops_lock.Busy) as exc:
+            with ops_lock.session_lock(timeout=0):
+                pass
+    text = str(exc.value)
+    assert f"pid {os.getpid()}" in text  # процесс держателя виден в подписи соединения
+    assert "pg_terminate_backend" in text and "живого держателя не снимать" in text
+
+
+# п. 4: пауза перед повтором по одной схеме
+def test_segment_pauses_before_retry_one_by_one(ops_lock, monkeypatch):
+    from apps.core.management.commands import deploy_migrate
+
+    slept = []
+    monkeypatch.setattr(deploy_migrate.time, "sleep", slept.append)
+    steps = _Steps(
+        ops_lock,
+        {
+            "migration_state --check": 1,
+            "migrate_schemas --tenant --executor": 1,
+            "migrate_schemas --tenant": [0],
+        },
+    )
+    code, out = _deploy_migrate(monkeypatch, steps)
+    assert code == 0
+    assert deploy_migrate.RETRY_PAUSE == 10
+    assert slept == [10] and "через 10 с" in out
+
+
+# п. 5: неизвестный кит или группа — код ≠ 0
+def test_seed_unknown_kit_exits_non_zero_sequential_and_parallel(seed):
+    with mock.patch.object(seed.Command, "_seed_one", lambda self, k, o: True):
+        with pytest.raises(CommandError) as exc:
+            call_command(
+                "seed_demo_tenants",
+                "--kit",
+                "cafe,no-such-kit",
+                stdout=StringIO(),
+                stderr=StringIO(),
+            )
+    assert "no-such-kit" in str(exc.value)
+
+    with mock.patch.object(seed.Command, "_seed_parallel", lambda self, k, o, j: (list(k), [])):
+        with pytest.raises(CommandError) as exc:
+            call_command(
+                "seed_demo_tenants",
+                "--kit",
+                "cafe,hotel,no-such-kit",
+                "--jobs",
+                "2",
+                stdout=StringIO(),
+                stderr=StringIO(),
+            )
+    assert "no-such-kit" in str(exc.value)
+
+
+def test_seed_unknown_group_exits_non_zero(seed):
+    with mock.patch.object(seed.Command, "_seed_one", lambda self, k, o: True):
+        with pytest.raises(CommandError) as exc:
+            call_command(
+                "seed_demo_tenants",
+                "--group",
+                "no-such-group",
+                "--kit",
+                "cafe",
+                stdout=StringIO(),
+                stderr=StringIO(),
+            )
+    assert "no-such-group" in str(exc.value)
+
+
+# п. 6: второй SIGTERM во время остановки ребёнка
+def test_second_sigterm_during_stop_still_kills_child(ops_lock, monkeypatch):
+    seen = {}
+
+    class Proc:
+        def wait(self, timeout=None):
+            raise SystemExit(143)  # и первый, и второй SIGTERM
+
+        def terminate(self):
+            seen["terminated"] = True
+
+        def kill(self):
+            seen["killed"] = True
+
+    monkeypatch.setattr(ops_lock.subprocess, "Popen", lambda *a, **kw: Proc())
+    with pytest.raises(SystemExit):
+        ops_lock.run_child(["migrate_schemas", "--shared"])
+    assert seen.get("killed")
+
+
+# п. 7: внуки держателя молчат; флаг без держателя — WARNING и у сторожа
+def test_grandchildren_of_holder_do_not_warn(ops_lock, monkeypatch, caplog):
+    monkeypatch.setenv(ops_lock.ENV_HELD, "1")
+    monkeypatch.setenv(ops_lock.ENV_HOLDER, "1")  # держатель — не родитель, а дед
+    with caplog.at_level("WARNING", logger="apps.core.ops_lock"):
+        with ops_lock.hold(timeout=0, what="seed_demo_tenants --kit cafe"):
+            pass
+    assert "seed_demo_tenants" not in caplog.text
+
+
+def test_guard_warns_when_held_flag_has_no_holder(manual_migrate, monkeypatch, caplog):
+    ops_lock = manual_migrate
+    monkeypatch.setenv(ops_lock.ENV_HELD, "1")
+    with caplog.at_level("WARNING", logger="apps.core.ops_lock"):
+        ops_lock.guard_manual_migrate(sender=None)
+    assert ops_lock.ENV_HELD in caplog.text
