@@ -53,7 +53,9 @@ def _urlconf(settings):
 
 
 def _with_cookie(request):
-    request.COOKIES[settings.SESSION_COOKIE_NAME] = "stand-in"
+    """Гость с настоящей сессией: она есть в хранилище, браузер шлёт её cookie."""
+    request.session.save()
+    request.COOKIES[settings.SESSION_COOKIE_NAME] = request.session.session_key
     return request
 
 

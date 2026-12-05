@@ -488,13 +488,28 @@ _EVENT_INPUT_FIELDS = ("name", "email", "phone")
 _EVENT_REFUSAL_FIELDS = ("name", "email", "phone", "voucher_code", "waiver_name")
 
 
-def _keep_event_input(request, event, errors, message="") -> None:
+def _live_session(request) -> bool:
+    """E1: у гостя есть настоящая сессия — cookie прислан И сессия по нему нашлась в хранилище.
+    Мусорный или протухший cookie даёт пустую сессию с новым ключом (как без cookie). Без
+    cookie хранилище не трогаем (ни запросов, ни `Vary: Cookie`)."""
+    if settings.SESSION_COOKIE_NAME not in request.COOKIES:
+        return False
+    session = request.session
+    try:
+        session.keys()  # загрузить: неизвестный ключ сбрасывается в None
+    except Exception:  # noqa: BLE001 — хранилище сессий недоступно: как без сессии
+        logger.warning("session store unavailable on event refusal", exc_info=True)
+        return False
+    return session.session_key is not None
+
+
+def _keep_event_input(request, event, errors, message="") -> bool:
     """FB-33 D6: ошибка поля не стирает введённое. Берём только известное: имя, контакты,
         число мест, ответы на ВОПРОСЫ ЭТОГО события (`q0…`, не больше их числа) и годные поля
         анкеты (ключи реестра, без полей с ошибкой) — каждое не длиннее `VALUE_MAX`. Слот один
         на сессию: новый перезаписывает прежний. В журнал не пишется. E1: текст отказа (`message`)
     и поле-причина (`invalid`) — в том же слоте; сессию, созданную отказом, не держим дольше
-    `EVENT_INPUT_TTL` (PII не живёт 14 дней)."""
+    `EVENT_INPUT_TTL` (PII не живёт 14 дней). → удалось ли записать слот."""
     post = request.POST
     cap = registration.VALUE_MAX
 
@@ -517,12 +532,13 @@ def _keep_event_input(request, event, errors, message="") -> None:
     data["error"] = str(message)
     data.update(_kept_choices(event, post))
     try:
+        live = _live_session(request)
         request.session[EVENT_INPUT_KEY] = {
             "pk": str(event.pk),
             "data": data,
             "ts": int(time.time()),
         }
-        if settings.SESSION_COOKIE_NAME not in request.COOKIES:
+        if not live:
             request.session.set_expiry(EVENT_INPUT_TTL)
     except Exception:  # noqa: BLE001 — хранилище сессий недоступно: бронь всё равно отклонена
         logger.warning(
@@ -530,6 +546,8 @@ def _keep_event_input(request, event, errors, message="") -> None:
             event.pk,
             exc_info=True,
         )
+        return False
+    return True
 
 
 def _kept_choices(event, post) -> dict:
@@ -567,15 +585,23 @@ def _take_event_input(request, event):
         return None
     ts = slot.get("ts") if isinstance(slot, dict) else None
     if not isinstance(ts, int) or time.time() - ts > EVENT_INPUT_TTL:
-        session.pop(EVENT_INPUT_KEY, None)  # протухший или битый — снимаем на любой странице
+        _drop_event_input(session)  # протухший или битый — снимаем на любой странице
         return None
     if slot.get("pk") != str(event.pk):
         return None
-    session.pop(EVENT_INPUT_KEY, None)
+    _drop_event_input(session)
     data = slot.get("data")
     if not isinstance(data, dict):
         return None
     return _event_form_input(event, data)
+
+
+def _drop_event_input(session) -> None:
+    """Снять слот; срок сессии, укороченный слотом (`EVENT_INPUT_TTL`), — снова по умолчанию
+    (корзина и вход гостя не живут 30 минут)."""
+    session.pop(EVENT_INPUT_KEY, None)
+    if session.get_expiry_age() <= EVENT_INPUT_TTL:
+        session.set_expiry(None)
 
 
 def _event_form_input(event, data) -> dict:
@@ -625,11 +651,9 @@ def _refuse(request, event, message, errors=(), keep=True):
     """S13-event-early, S13-event-anchor: отказ брони — текст отказа и введённое ждут гостя
     в карточке брони (один раз, `_keep_event_input`), возврат к форме (`#buchen`), а не к
     началу страницы: без JS гость иначе не видит ни формы, ни ошибки. `keep=False` (лимит
-    без cookie сессии) — ни сессии, ни запросов к БД: текст уходит обычным сообщением."""
-    if not keep:
-        messages.error(request, message)
-        return _event_anchor(event)
-    _keep_event_input(request, event, list(errors), message)
+    без настоящей сессии) или слот не записался — ни сессии, ни запросов к БД: текст уходит обычным сообщением."""
+    if not keep or not _keep_event_input(request, event, list(errors), message):
+        messages.error(request, message)  # без слота текст отказа не теряется
     return _event_anchor(event)
 
 
@@ -652,10 +676,13 @@ def veranstaltung_book(request, pk):
     if request.POST.get("website"):  # honeypot
         return redirect("storefront-event", pk=pk)
     if ratelimit.hit("event", ratelimit.client_ip(request), limit=RL_LIMIT, window=RL_WINDOW):
-        # без cookie сессии не создаём её на каждый запрос сверх лимита (и не ходим в БД)
-        has_session = settings.SESSION_COOKIE_NAME in request.COOKIES
+        # без настоящей сессии не создаём её на каждый запрос сверх лимита (и не ходим в БД);
+        # мусорный cookie — то же, что без cookie
         return _refuse(
-            request, event, _("Zu viele Versuche. Bitte später erneut."), keep=has_session
+            request,
+            event,
+            _("Zu viele Versuche. Bitte später erneut."),
+            keep=_live_session(request),
         )
 
     name = request.POST.get("name", "").strip()

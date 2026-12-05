@@ -138,7 +138,8 @@ def _refused(case):
     if case == "429":
         # гость с сессией: без cookie сверх лимита ввод не хранится (ревью E1, п. 3)
         request = _req("post", data)
-        request.COOKIES[settings.SESSION_COOKIE_NAME] = "stand-in"
+        request.session.save()  # настоящая сессия (мусорный cookie — как без cookie, круг 2)
+        request.COOKIES[settings.SESSION_COOKIE_NAME] = request.session.session_key
         with mock.patch.object(public_views.ratelimit, "hit", return_value=True):
             resp = public_views.veranstaltung_book(request, pk=event.pk)
     else:

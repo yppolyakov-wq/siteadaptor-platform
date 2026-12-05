@@ -158,13 +158,13 @@
           <div data-rv1-summary hidden class="rounded-lg bg-gray-50 border border-gray-100 px-3 py-2 text-sm text-gray-600"></div>
           <div class="grid sm:grid-cols-2 gap-3">
             <label class="block text-sm text-gray-600">{% trans "Name" %}
-              <input autocomplete="name" name="name" required maxlength="200"{% if event_input.name %} value="{{ event_input.name }}"{% endif %}{% if 'name' in event_input.invalid %} aria-invalid="true" aria-describedby="buchen-error"{% endif %} class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2.5">
+              <input autocomplete="name" name="name" required maxlength="200"{% if event_input.name %} value="{{ event_input.name }}"{% endif %}{% if 'name' in event_input.invalid %} aria-invalid="true" aria-describedby="buchen-error"{% endif %} class="mt-1 w-full rounded-lg border {% if 'name' in event_input.invalid %}border-red-600{% else %}border-gray-300{% endif %} px-3 py-2.5">
             </label>
             <label class="block text-sm text-gray-600">{% trans "Email" %}
-              <input autocomplete="email" name="email" type="email" maxlength="254"{% if event_input.email %} value="{{ event_input.email }}"{% endif %}{% if 'email' in event_input.invalid %} aria-invalid="true" aria-describedby="buchen-error"{% endif %} class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2.5">
+              <input autocomplete="email" name="email" type="email" maxlength="254"{% if event_input.email %} value="{{ event_input.email }}"{% endif %}{% if 'email' in event_input.invalid %} aria-invalid="true" aria-describedby="buchen-error"{% endif %} class="mt-1 w-full rounded-lg border {% if 'email' in event_input.invalid %}border-red-600{% else %}border-gray-300{% endif %} px-3 py-2.5">
             </label>
             <label class="block text-sm text-gray-600 sm:col-span-2">{% trans "Phone (optional)" %}
-              <input autocomplete="tel" type="tel" name="phone" maxlength="40"{% if event_input.phone %} value="{{ event_input.phone }}"{% endif %}{% if 'phone' in event_input.invalid %} aria-invalid="true" aria-describedby="buchen-error"{% endif %} class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2.5">
+              <input autocomplete="tel" type="tel" name="phone" maxlength="40"{% if event_input.phone %} value="{{ event_input.phone }}"{% endif %}{% if 'phone' in event_input.invalid %} aria-invalid="true" aria-describedby="buchen-error"{% endif %} class="mt-1 w-full rounded-lg border {% if 'phone' in event_input.invalid %}border-red-600{% else %}border-gray-300{% endif %} px-3 py-2.5">
             </label>
           </div>
           {% comment %}I18N-12: показываем вопрос на локали гостя, но имя поля
@@ -191,7 +191,7 @@
           {% endfor %}
           {# R4: подарочный/промо-код #}
           <label class="block text-sm text-gray-600">{% trans "Voucher code (optional)" %}
-            <input name="voucher_code" maxlength="12" placeholder="GS-XXXXXX"{% if 'voucher_code' in event_input.invalid %} aria-invalid="true" aria-describedby="buchen-error"{% endif %} class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2.5 uppercase">
+            <input name="voucher_code" maxlength="12" placeholder="GS-XXXXXX"{% if 'voucher_code' in event_input.invalid %} aria-invalid="true" aria-describedby="buchen-error"{% endif %} class="mt-1 w-full rounded-lg border {% if 'voucher_code' in event_input.invalid %}border-red-600{% else %}border-gray-300{% endif %} px-3 py-2.5 uppercase">
           </label>
           {% if event.deposit_percent and event.deposit_percent < 100 %}
             <p class="text-xs text-gray-500">{% blocktrans with p=event.deposit_percent %}Pay {{ p }}% deposit online now — the rest is due on site.{% endblocktrans %}</p>
@@ -211,7 +211,7 @@
               <label class="flex items-start gap-2 text-sm"><input type="checkbox" required class="mt-1"> {% trans "I have read and accept the waiver." %}</label>
               <label class="flex items-start gap-2 text-sm"><input type="checkbox" name="health_confirmed" class="mt-1"> {% trans "I confirm I am fit to participate and disclosed any conditions." %}</label>
               <label class="block text-sm text-gray-600">{% trans "Signature (your full name)" %}
-                <input name="waiver_name" required autocomplete="name" placeholder="{% trans 'Full name' %}"{% if 'waiver_name' in event_input.invalid %} aria-invalid="true" aria-describedby="buchen-error"{% endif %} class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2.5">
+                <input name="waiver_name" required autocomplete="name" maxlength="200" placeholder="{% trans 'Full name' %}"{% if 'waiver_name' in event_input.invalid %} aria-invalid="true" aria-describedby="buchen-error"{% endif %} class="mt-1 w-full rounded-lg border {% if 'waiver_name' in event_input.invalid %}border-red-600{% else %}border-gray-300{% endif %} px-3 py-2.5">
               </label>
             </fieldset>
           {% endif %}
@@ -276,7 +276,9 @@
           if (back) back.addEventListener('click', function () { show(1); });
         });
       })();
-      </script>{% if event_input.error %}
+      </script>
+    {% endif %}
+    {# E1: фокус на отказ — и у формы брони, и у листа ожидания (распродано) #}{% if event_input.error %}
       <script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
       (function () {
         // E1: фокус — на текст отказа; поле-причина на шаге 2 — шаг 2 открыть
@@ -292,7 +294,6 @@
         box.scrollIntoView({ block: 'center', behavior: calm ? 'auto' : 'smooth' });
       })();
       </script>{% endif %}
-    {% endif %}
   </section>
 
   {# R6: групповой / корпоративный запрос индивидуального предложения (движок Angebote) #}
