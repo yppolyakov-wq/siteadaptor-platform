@@ -439,6 +439,10 @@ python manage.py makemigrations <app>
 python manage.py migrate_schemas --shared                 # public
 python manage.py migrate_schemas                          # все tenant-схемы
 python manage.py migrate_schemas --schema=baeckerei_test  # одна схема
+# На сервере (FB-33 O1, 2026-12-05) — ручные миграции ТОЛЬКО под общей блокировкой операций над схемами:
+#   python manage.py run_locked deploy_migrate              # то же, что шаг [5] deploy.sh
+#   python manage.py run_locked migrate_schemas --schema=…  # одна схема
+# Голый migrate_schemas, пока блокировку держит деплой или пересев, — отказ; без блокировки — WARNING (сторож pre_migrate).
 
 # Арендаторы
 python manage.py create_test_tenant [--base-domain siteadaptor.de]
