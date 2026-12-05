@@ -144,7 +144,7 @@ def _cancelled_statuses(tenant=None) -> tuple[str, ...]:
     )
 
 
-def _late_refund_open(order, tenant=None) -> bool:
+def _late_refund_open(order, tenant=None, *, statuses=None) -> bool:
     """Возврат оплаты отменённого заказа не состоялся — пометка «Rückerstattung offen» и
     повтор `tasks.retry_late_refunds` (одно правило, ревью D3, круг 2). Заказ оплачен
     онлайн (paid · Stripe · главный платёж), деньги не возвращены, и:
@@ -154,7 +154,8 @@ def _late_refund_open(order, tenant=None) -> bool:
       ФАКТЕ сбоя возврата (`refunds.refund_failure_open`: письмо владельцу о сбое новее
       последнего возврата по книге). Иначе правка своих статусов задним числом (роль →
       cancelled, снятие «ohne Erstattung») вернула бы заказ, оставленный бизнесу.
-    `tenant` — если уже прочитан (иначе по схеме)."""
+    `tenant` — если уже прочитан (иначе по схеме); `statuses` — набор ролей cancelled, уже
+    прочитанный за проход (`tasks._late_refunds_due`, ревью D3, круг 3): тенант не ищется."""
     from apps.core import refunds, status_registry
 
     from .models import Order
@@ -167,9 +168,11 @@ def _late_refund_open(order, tenant=None) -> bool:
         return False
     if order.status == Order.STATUS_CANCELLED:
         return True
-    if tenant is None:
-        tenant = _schema_tenant()
-    if order.status not in status_registry.cancelled_statuses_for("order", tenant):
+    if statuses is None:
+        if tenant is None:
+            tenant = _schema_tenant()
+        statuses = status_registry.cancelled_statuses_for("order", tenant)
+    if order.status not in statuses:
         return False
     return refunds.refund_failure_open("order", order)
 

@@ -908,6 +908,11 @@ def _failed_key_prefix(kind: str, pk, reason: str) -> str:
 #: назад и не ушли (отмена, частичный возврат Stornogebühr). `price` (вернули, цену не
 #: снизили) и `duplicate` (второй платёж — своя строка `extra`) — не сюда.
 FAILED_OPEN_REASONS = ("cancel", "partial")
+#: Ревью D3, круг 3: виды, у которых фактом сбоя считается только письмо `cancel`. У заказа
+#: нет записи «{id}:retained» (`money_contract.RETAIN_KINDS`) — письмо `partial`
+#: (Preisminderung, поштучный возврат) до отмены «ohne Erstattung», смены роли своего
+#: статуса или `returned` иначе стало бы «фактом» и beat вернул бы весь платёж.
+CANCEL_ONLY_FAILURE_KINDS = ("order",)
 
 
 def refund_failure_open(kind: str, obj) -> bool:
@@ -923,20 +928,28 @@ def refund_failure_open(kind: str, obj) -> bool:
     письма `partial` (частичный возврат — Minderung, переплата — шёл до неявки и не делает
     её незавершённым возвратом); письмо `cancel` (поздняя оплата истёкшего удержания не
     вернулась) — считается. Надёжного момента отмены у сделок нет — письма не отсекаются по
-    нему."""
+    нему.
+
+    Ревью D3, круг 3: у видов `CANCEL_ONLY_FAILURE_KINDS` (заказ) письма `partial` не
+    считаются вовсе; «последний возврат» — только по строкам, кроме второго платежа
+    (`payment_holds.EXTRA_SOURCE`: его сбой — письмо `duplicate`, не отсюда), иначе удачный
+    возврат второго платежа гасил бы факт сбоя главного."""
     from django.db.models import Max, Q
 
     from apps.core.models import DealPayment
+    from apps.core.payment_holds import EXTRA_SOURCE
     from apps.finance.models import RevenueEntry
     from apps.notifications.models import Notification
 
     if RevenueEntry.objects.filter(source=kind, source_ref=f"{obj.pk}:retained").exists():
         return False
-    last = DealPayment.objects.filter(deal_kind=kind, deal_id=obj.pk).aggregate(
-        last=Max("refunded_at")
-    )["last"]
+    last = (
+        DealPayment.objects.filter(deal_kind=kind, deal_id=obj.pk)
+        .exclude(source=EXTRA_SOURCE)
+        .aggregate(last=Max("refunded_at"))["last"]
+    )
     reasons = FAILED_OPEN_REASONS
-    if getattr(obj, "status", "") in NO_REFUND_TARGETS:
+    if kind in CANCEL_ONLY_FAILURE_KINDS or getattr(obj, "status", "") in NO_REFUND_TARGETS:
         reasons = tuple(r for r in reasons if r != "partial")
     match = Q()
     for reason in reasons:

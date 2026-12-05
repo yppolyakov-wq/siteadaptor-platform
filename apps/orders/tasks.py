@@ -405,7 +405,9 @@ def _late_refunds_due(now, tenant) -> list:
     """Заказы к повтору возврата: свежий платёж Stripe с открытым остатком, статус роли
     cancelled, оплачен картой — и возврат действительно не состоялся
     (`payments._late_refund_open`: встроенный `cancelled` — по состоянию, свой статус отмены
-    и `returned` — по факту сбоя). Свежие первыми: исчерпанные не держат окно."""
+    и `returned` — по факту сбоя). Свежие первыми: исчерпанные не держат окно. Набор
+    статусов — один раз на проход (тенант не ищется на каждом кандидате, ревью D3, круг 3);
+    факт сбоя — до 3 запросов на кандидата (O(N), не больше `ABANDONED_BATCH` отобранных)."""
     from django.db.models import F
 
     from apps.core import status_registry
@@ -422,10 +424,11 @@ def _late_refunds_due(now, tenant) -> list:
         .exclude(stripe_payment_intent="")
         .values_list("deal_id", flat=True)
     )
+    statuses = status_registry.cancelled_statuses_for("order", tenant)
     candidates = (
         Order.objects.filter(
             pk__in=fresh,
-            status__in=status_registry.cancelled_statuses_for("order", tenant),
+            status__in=statuses,
             payment_state=Order.PAYMENT_PAID,
             payment_method=Order.METHOD_STRIPE,
         )
@@ -434,7 +437,7 @@ def _late_refunds_due(now, tenant) -> list:
     )
     due = []
     for order in candidates.iterator():
-        if _late_refund_open(order, tenant):
+        if _late_refund_open(order, tenant, statuses=statuses):
             due.append(order)
             if len(due) >= ABANDONED_BATCH:
                 break
