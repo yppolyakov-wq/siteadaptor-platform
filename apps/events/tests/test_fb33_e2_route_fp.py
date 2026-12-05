@@ -73,6 +73,20 @@ def _titles(obj) -> list:
     return [s.get("title") for s in Tour.objects.get(pk=obj.pk).itinerary]
 
 
+def _assert_row_locked(ctx, table: str) -> None:
+    """Ревью E2: строка тура заблокирована (`SELECT … FOR UPDATE`) — и до её `UPDATE`, если он есть."""
+    sqls = [q["sql"] for q in ctx.captured_queries]
+    locks = [
+        i
+        for i, sql in enumerate(sqls)
+        if sql.startswith("SELECT") and f'"{table}"' in sql and "FOR UPDATE" in sql
+    ]
+    assert locks, "нет SELECT … FOR UPDATE по строке тура"
+    updates = [i for i, sql in enumerate(sqls) if sql.startswith("UPDATE") and f'"{table}"' in sql]
+    if updates:
+        assert locks[0] < updates[0], "блокировка строки тура — после её UPDATE"
+
+
 # ───────────── S14-E4-route-fp ─────────────
 
 
@@ -87,8 +101,10 @@ def test_foreign_route_refused():
     obj = _tour()
     page = _get(obj)
     Tour.objects.filter(pk=obj.pk).update(itinerary=FOREIGN_ROUTE)
-    resp = _post(obj, _data(obj, page, title="Neuer Titel"))
+    with CaptureQueriesContext(connection) as ctx:
+        resp = _post(obj, _data(obj, page, title="Neuer Titel"))
     assert resp.status_code == 200
+    _assert_row_locked(ctx, Tour._meta.db_table)
     fresh = Tour.objects.get(pk=obj.pk)
     assert fresh.itinerary == FOREIGN_ROUTE
     assert fresh.title == "Manali – Leh"
@@ -124,7 +140,21 @@ def test_route_written_by_form_save_under_lock():
         if q["sql"].startswith("UPDATE") and f'"{table}"' in q["sql"]
     ]
     assert len(updates) == 1, updates
+    _assert_row_locked(ctx, table)
     assert _titles(obj) == ["Meine Etappe"]
+
+
+def test_invalid_form_keeps_typed_route():
+    """Ревью E2: невалидная форма (пустой заголовок) рисует маршрут как набран, отпечаток — из POST."""
+    obj = _tour()
+    page = _get(obj)
+    data = _data(obj, page, title="")
+    resp = _post(obj, data)
+    assert resp.status_code == 200
+    body = resp.content.decode()
+    assert 'value="Meine Etappe"' in html.unescape(body)
+    assert _hidden(body, "itinerary_base") == data["itinerary_base"]
+    assert _titles(obj) == ["Alt Etappe"]
 
 
 def test_foreign_details_only_route_ok_still_refused():
@@ -149,16 +179,52 @@ def test_without_route_sentinel_route_kept():
     assert fresh.title == "Neu"
 
 
-def test_foreign_structure_kept():
-    """Охранный (половина «разделы», закрыта M6c4): своя структура, записанная в окне после
-    открытия формы, формой не перетирается."""
+# Столбцы вне формы и вне отпечатков: чужая запись после открытия формы (ревью E2: экземпляр
+# формы — прочитанный ДО неё, как при настоящей гонке; свежий объект из базы замок не проверял).
+FOREIGN_COLUMNS = {
+    "page_override": {"hidden": ["faq"]},
+    "images": [{"id": "fremd", "url": "/m/fremd.jpg", "is_primary": True}],
+    "itinerary_i18n": {"en": [{"title": "Foreign stage"}]},
+    "structure": {"v": 1},
+}
+
+
+@pytest.mark.parametrize("field", ["page_override", "images", "itinerary_i18n", "structure"])
+def test_foreign_column_kept_tour(field):
+    """Охранный (половина «разделы», закрыта M6c4): чужие столбцы тура вне формы — не перетираются."""
     obj = _tour()
     page = _get(obj)
-    own = {"hidden": ["faq"]}
-    Tour.objects.filter(pk=obj.pk).update(page_override=own)
-    resp = _post(obj, _data(obj, page))
+    stale = Tour.objects.get(pk=obj.pk)
+    own = FOREIGN_COLUMNS[field]
+    Tour.objects.filter(pk=obj.pk).update(**{field: own})
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(views, "get_object_or_404", lambda *a, **k: stale)  # старый экземпляр
+        resp = _post(obj, _data(obj, page))
     assert resp.status_code == 302
-    assert Tour.objects.get(pk=obj.pk).page_override == own
+    assert getattr(Tour.objects.get(pk=obj.pk), field) == own
+
+
+@pytest.mark.parametrize("field", ["page_override", "images", "structure"])
+def test_foreign_column_kept_event(field):
+    """Ревью E2: чужие столбцы события вне формы — не перетираются полной записью формы."""
+    from apps.events import landing
+
+    ev = Event.objects.create(title="Konzert", starts_at="2030-01-01T10:00:00Z")
+    stale = Event.objects.get(pk=ev.pk)
+    own = FOREIGN_COLUMNS[field]
+    Event.objects.filter(pk=ev.pk).update(**{field: own})
+    data = {
+        "title": "Konzert",
+        "starts_at": "2030-01-01T10:00",
+        "capacity": 0,
+        "price_eur": "0",
+        "details_base": landing.fingerprint(stale),
+    }
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(views, "get_object_or_404", lambda *a, **k: stale)
+        resp = views.event_edit(_cab(method="post", data=data), pk=ev.pk)
+    assert resp.status_code == 302
+    assert getattr(Event.objects.get(pk=ev.pk), field) == own
 
 
 # ───────────── S14-E4-compat ─────────────
