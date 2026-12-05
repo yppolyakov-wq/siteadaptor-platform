@@ -860,15 +860,19 @@ def veranstaltung_waitlist(request, pk):
         qty = max(1, min(int(request.POST.get("quantity", "1")), 50))
     except (TypeError, ValueError):
         qty = 1
-    services.join_waitlist(
-        event,
-        name=(request.POST.get("name") or "").strip(),
-        email=email,
-        phone=(request.POST.get("phone") or "").strip(),
-        party_size=qty,
-    )
+    try:
+        services.join_waitlist(
+            event,
+            name=(request.POST.get("name") or "").strip(),
+            email=email,
+            phone=(request.POST.get("phone") or "").strip(),
+            party_size=qty,
+        )
+    except services.WaitlistEmailTooLong:  # A1b: e-mail длиннее поля — отказ у формы, а не 500
+        messages.error(request, _("Please enter a valid email."))
+        return _event_anchor(event)
     messages.success(request, _("We'll let you know as soon as a spot opens up."))
-    return redirect("storefront-event", pk=pk)
+    return _event_anchor(event)  # A1b: сообщение — в карточке брони
 
 
 def ticket_pay(request, code):

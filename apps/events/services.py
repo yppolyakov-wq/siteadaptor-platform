@@ -437,11 +437,21 @@ def cancel_fee_split(ticket, state) -> dict:
     }
 
 
+class WaitlistEmailTooLong(ValueError):
+    """A1b: e-mail листа ожидания длиннее поля модели (после приведения к нижнему регистру)."""
+
+
 def join_waitlist(event, *, name="", email="", phone="", party_size=1) -> EventWaitlistEntry:
-    """Записать e-mail в лист ожидания события (идемпотентно по event+email)."""
+    """Записать e-mail в лист ожидания события (идемпотентно по event+email).
+
+    A1b: e-mail длиннее поля модели — `WaitlistEmailTooLong` (иначе `DataError` → 500 на
+    витрине). Длина — после `lower()`: «İ» в нижнем регистре — два символа."""
+    email = (email or "").strip().lower()
+    if len(email) > EventWaitlistEntry._meta.get_field("email").max_length:
+        raise WaitlistEmailTooLong("email too long")
     entry, _created = EventWaitlistEntry.objects.get_or_create(
         event=event,
-        email=email.lower(),
+        email=email,
         defaults={
             "name": (name or "")[:200],
             "phone": (phone or "")[:40],

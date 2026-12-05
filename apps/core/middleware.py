@@ -607,10 +607,14 @@ class SuspendedTenantMiddleware:
 
 
 #: FB-33 E1 (ревью): nonce в заголовок CSP — только когда nonce несут ВСЕ инлайн-скрипты
-#: страницы (срез A1: `_base.html`, `_media_gallery.html`, `_point_map.html`). С nonce в
-#: `script-src` браузер перестаёт верить `'unsafe-inline'`, и скрипты без nonce уходят в
-#: отчёты нарушений (в блокирующем режиме — ломаются). До A1 заголовок прежний.
-CSP_NONCE_IN_HEADER = False
+#: страницы. С nonce в `script-src` браузер перестаёт верить `'unsafe-inline'`, и скрипты
+#: без nonce уходят в отчёты нарушений (в блокирующем режиме — ломаются). Заголовок с nonce
+#: идёт на ЛЮБОЙ странице, где шаблон вывел nonce (на витрине — всегда, через `_base.html`).
+#: Nonce несут: `event_detail.html` (с E1), `_base.html`, `_media_gallery.html`,
+#: `_point_map.html`, `_action_bar.html`, `_grid_view_script.html`,
+#: `_option_picker_script.html`, `_slider_script.html` (A1b, 20-e1-csp). У ≈30 других
+#: частичных шаблонов витрины nonce нет — до блокирующего режима (roadmap `20-csp-rest`).
+CSP_NONCE_IN_HEADER = True
 
 
 class CSPNonce:

@@ -6,7 +6,7 @@
 ОПЦИЕЙ владельца — data-sf-speed в секундах, с паузой при наведении/фокусе/скрытой
 вкладке и уважением prefers-reduced-motion. Идемпотентно (dataset.init),
 window.__sfSliderInit — повторная инициализация после KAT-5 fetch-свопа.{% endcomment %}
-<script>
+<script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
 (function () {
   var L_PREV = "{% trans 'Zurück' %}", L_NEXT = "{% trans 'Weiter' %}";
   // 8.12 (WCAG 2.3.3): при prefers-reduced-motion листаем без анимации
@@ -106,7 +106,7 @@ window.__sfSliderInit — повторная инициализация посл
 {% comment %}DL-16.4 (P2 «Hover-Slider»): фото на карточке товара листаются — стрелки при
 наведении (hover-устройства), точки, свайп на таче; клик по стрелке/точке не переходит
 по ссылке карточки. Медиа-бокс несёт data-card-imgs="url|url|…" (≥ 2 фото).{% endcomment %}
-<script>
+<script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
 (function () {
   function build(box) {
     if (box.dataset.cimgInit) return;
