@@ -13,10 +13,7 @@ import pytest
 from apps.core import media_registry
 from apps.core.models import MediaAsset
 
-pytestmark = [
-    pytest.mark.django_db,
-    pytest.mark.xfail(strict=True, reason="FB-33 S3: блоки реестром не сканируются"),
-]
+pytestmark = pytest.mark.django_db
 
 
 def _tenant(page_blocks, **extra):
