@@ -30,7 +30,6 @@ pytestmark = pytest.mark.django_db
 CMD = "drop_legacy_page_keys"
 REASON = "fb31.7-drop-legacy-keys"
 LEGACY_TOP = ("page_styles", "catalog_page_style", "promo_page_style")
-PENDING = pytest.mark.xfail(strict=True, reason="M7e: команды drop_legacy_page_keys ещё нет")
 
 
 def _run(*args):
@@ -65,7 +64,6 @@ def _without_legacy(cfg: dict) -> dict:
     return {k: v for k, v in cfg.items() if k not in LEGACY_TOP}
 
 
-@PENDING
 def test_without_flag_only_reports_and_deletes_nothing():
     """§10: команда без флага не удаляет."""
     before = _site()
@@ -80,7 +78,6 @@ def test_without_flag_only_reports_and_deletes_nothing():
         assert "сняло бы ключей 2" in out
 
 
-@PENDING
 def test_apply_drops_transferred_keys_and_nothing_else():
     before = _site({"i18n": {"ru": {"hero_title": "Привет"}}, "hero_title": "Hallo"})
     tenant = TenantFactory(site_config=copy.deepcopy(before))
@@ -95,7 +92,6 @@ def test_apply_drops_transferred_keys_and_nothing_else():
     assert "снято ключей 2" in out
 
 
-@PENDING
 def test_rerun_after_apply_is_a_noop():
     tenant = TenantFactory(site_config=_site())
     _run("--apply")
@@ -108,7 +104,6 @@ def test_rerun_after_apply_is_a_noop():
     assert SiteConfigSnapshot.objects.filter(tenant=tenant).count() == 1
 
 
-@PENDING
 def test_key_without_rows_is_kept_and_reported():
     """Ключ ещё нужен: строк нет — данные не перенесены, удалять нельзя."""
     before = {**_moved({"page_styles": {"services": "kompakt"}}), "catalog_page_style": "regale"}
@@ -123,7 +118,6 @@ def test_key_without_rows_is_kept_and_reported():
     assert error is not None and "НЕ ПЕРЕНЕСЕНО" in out, "и сухой прогон не молчит об остатке"
 
 
-@PENDING
 def test_promo_group_codes_string_and_dict():
     """Группа акций: мусорный код вид не задаёт — снимается; оси группы (`layout`) остаются."""
     layout = {"preset": "cols3"}
@@ -134,7 +128,6 @@ def test_promo_group_codes_string_and_dict():
     assert _cfg(tenant) == {"promo_groups": {"Sale": {"layout": layout}}}
 
 
-@PENDING
 def test_failed_schema_rolls_back_and_others_continue():
     """Сбой посреди записи: у упавшей схемы ключи целы (одна транзакция), остальные сняты,
     в отчёте «✗», код ≠ 0."""
@@ -157,7 +150,6 @@ def test_failed_schema_rolls_back_and_others_continue():
     assert good.schema_name not in str(error)
 
 
-@PENDING
 @pytest.mark.parametrize(
     "broken",
     [
@@ -183,7 +175,6 @@ def test_broken_record_is_a_cross_line_not_a_crash(broken):
     assert error is not None and bad.schema_name in str(error)
 
 
-@PENDING
 def test_draft_history_and_translation_layers_are_listed_not_touched():
     old = {"catalog_page_style": "regale"}
     extra = {
@@ -204,7 +195,6 @@ def test_draft_history_and_translation_layers_are_listed_not_touched():
     assert "черновик: 1" in line and "история: 1" in line and "переводы ru: 1" in line
 
 
-@PENDING
 def test_inactive_tenant_is_skipped_with_a_mark():
     before = _site()
     tenant = TenantFactory(site_config=copy.deepcopy(before), is_active=False)
@@ -215,7 +205,6 @@ def test_inactive_tenant_is_skipped_with_a_mark():
     assert "пропущено выключенных 1" in out
 
 
-@PENDING
 def test_busy_row_is_reported_and_nonzero():
     before = _site()
     tenant = TenantFactory(site_config=copy.deepcopy(before))
@@ -227,7 +216,6 @@ def test_busy_row_is_reported_and_nonzero():
     assert "занят" in out and error is not None and "занято" in str(error)
 
 
-@PENDING
 def test_concurrent_save_is_recomputed_not_overwritten():
     """Кабинет сохранил настройки между расчётом и записью — пересчёт, чужая правка цела."""
     before = _site()
@@ -247,7 +235,6 @@ def test_concurrent_save_is_recomputed_not_overwritten():
     assert _cfg(tenant) == {**_without_legacy(before), "hero_title": "neu"}
 
 
-@PENDING
 def test_undo_restores_the_keys_and_apply_can_run_again():
     before = _site()
     tenant = TenantFactory(site_config=copy.deepcopy(before))
@@ -259,7 +246,6 @@ def test_undo_restores_the_keys_and_apply_can_run_again():
     assert error is None and _cfg(tenant) == _without_legacy(before)
 
 
-@PENDING
 def test_undo_refuses_when_settings_changed_since():
     tenant = TenantFactory(site_config=_site())
     _run("--apply")
@@ -270,7 +256,6 @@ def test_undo_refuses_when_settings_changed_since():
     assert "changed" in out and error is not None
 
 
-@PENDING
 def test_flag_combinations_are_refused():
     for args in (("--apply", "--dry-run"), ("--undo", "--apply"), ("--schema", "public")):
         with pytest.raises(CommandError):
@@ -279,7 +264,6 @@ def test_flag_combinations_are_refused():
         call_command(CMD, "--schema", "nope", stdout=StringIO(), stderr=StringIO())
 
 
-@PENDING
 def test_legacy_keys_lists_only_codes():
     cfg = {
         "page_styles": {"services": "kompakt", "events": ""},
@@ -308,3 +292,28 @@ def test_flag_stays_and_deploy_does_not_run_the_command():
     assert dj_settings.PAGE_LEGACY_READ is False
     with pam.legacy_view(False):
         assert pam.read_old("regale") == ""
+
+
+@pytest.mark.parametrize("kit", ["aktionsmarkt", "clothing", "outlet", "pranasy"])
+def test_demo_kits_lose_only_transferred_keys_and_keep_the_view(settings, kit):
+    """Настоящие данные китов (свои шаблоны категорий, типы акций): после снятия остатка нет,
+    вид всех поверхностей при чтении старых кодов тот же, повтор — 0."""
+    from apps.core import page_axes_residue as par
+    from apps.tenants import demo_kits
+
+    settings.ROOT_URLCONF = "config.urls_tenant"
+    tenant = TenantFactory(schema_name="public", slug=f"m7e{kit[:8]}", name="K")
+    assert demo_kits.apply_kit(tenant, kit) is True
+    before = _cfg(tenant)
+    idx, promos = pam._drop_objects(tenant)
+    with pam.legacy_view(True):
+        want = par._views(before, idx, promos)
+    got = pam.drop_tenant(tenant, apply=True)
+    assert got.kept == [], kit
+    after = _cfg(tenant)
+    assert pam.legacy_keys(after) == []
+    with pam.legacy_view(True):
+        assert par._views(after, idx, promos) == want
+    tenant.refresh_from_db()
+    assert par.tenant_residue(tenant) == []
+    assert pam.drop_tenant(tenant, apply=True).status == pam.DROP_NONE

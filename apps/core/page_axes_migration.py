@@ -676,3 +676,259 @@ def undo_tenant(tenant) -> str:
         label="materialize_page_axes",
         lock_row=lambda model, pk: _lock(model, pk),
     )
+
+
+# ───────── B4: снятие старых ключей (команда `drop_legacy_page_keys`, ops владельца) ─────────
+
+DROP_REASON = "fb31.7-drop-legacy-keys"
+#: ключи верхнего уровня, внутри которых лежат старые коды (их и хранит снимок)
+DROP_TOUCHED = (
+    "page_styles",
+    "catalog_page_style",
+    "promo_page_style",
+    "site_defaults",
+    "promo_groups",
+)
+DROP_LABEL = "drop_legacy_page_keys"
+DROP_AUDIT_ACTION = "tenant.site_config_cleanup"
+_SITE_CODE_KEYS = ("catalog_page_style", "promo_page_style")
+_SITE_DEFAULT_CODE_KEYS = ("category_page_style", "promo_group_style", "promo_detail_style")
+#: итог сайта у снятия
+DROP_NONE, DROP_WOULD, DROPPED, DROP_GONE = "none", "would-drop", "dropped", "gone"
+
+
+class BrokenConfig(ValueError):
+    """Настройки сайта не той формы, чтобы понять, где в них старые коды: сайт не трогаем."""
+
+
+def _is_code(value, where: str) -> bool:
+    """Лежит ли по адресу `where` код шаблона: пусто — нет; строка — да; иное — запись битая."""
+    if not value:
+        return False
+    if not isinstance(value, str):
+        raise BrokenConfig(f"{where}: ожидалась строка, а там {type(value).__name__}")
+    return True
+
+
+def _section(cfg: dict, key: str) -> dict:
+    node = cfg.get(key)
+    if node is None:
+        return {}
+    if not isinstance(node, dict):
+        raise BrokenConfig(f"{key}: ожидался словарь, а там {type(node).__name__}")
+    return node
+
+
+def legacy_keys(cfg) -> list[tuple[str, ...]]:
+    """Адреса старых кодов шаблонов страниц в сырых настройках (без БД): `page_styles.<список>`,
+    `catalog_page_style`, `promo_page_style`, `site_defaults.<три ключа>`, `promo_groups.<тип>`
+    (значение-строка — только шаблон) и `promo_groups.<тип>.style`. Пустые значения — не данные.
+    Форма не та — `BrokenConfig`: непонятное не снимаем."""
+    if cfg is None:
+        return []
+    if not isinstance(cfg, dict):
+        raise BrokenConfig(f"site_config: ожидался словарь, а там {type(cfg).__name__}")
+    out: list[tuple[str, ...]] = []
+    for surface, code in sorted(_section(cfg, "page_styles").items()):
+        if _is_code(code, f"page_styles.{surface}"):
+            out.append(("page_styles", surface))
+    for key in _SITE_CODE_KEYS:
+        if _is_code(cfg.get(key), key):
+            out.append((key,))
+    defaults = _section(cfg, "site_defaults")
+    for key in _SITE_DEFAULT_CODE_KEYS:
+        if _is_code(defaults.get(key), f"site_defaults.{key}"):
+            out.append(("site_defaults", key))
+    for name, spec in sorted(_section(cfg, "promo_groups").items()):
+        if isinstance(spec, dict):
+            if _is_code(spec.get("style"), f"promo_groups.{name}.style"):
+                out.append(("promo_groups", name, "style"))
+        elif _is_code(spec, f"promo_groups.{name}"):
+            out.append(("promo_groups", name))
+    return out
+
+
+def key_label(path: tuple[str, ...]) -> str:
+    return ".".join(path)
+
+
+def without_legacy_key(cfg: dict, path: tuple[str, ...]) -> dict:
+    """Копия настроек без одного старого кода `path` (адрес из `legacy_keys`); остальные байты
+    не меняются. Опустевший `page_styles` и опустевшая запись типа акций снимаются целиком."""
+    out = copy.deepcopy(cfg)
+    if len(path) == 1:
+        out.pop(path[0], None)
+        return out
+    node = out[path[0]]
+    if len(path) == 3:  # promo_groups.<тип>.style — остальные оси типа остаются
+        node[path[1]].pop(path[2], None)
+        if not node[path[1]]:
+            node.pop(path[1])
+        return out
+    node.pop(path[1], None)
+    if path[0] == "page_styles" and not node:
+        out.pop("page_styles")
+    return out
+
+
+@with_legacy
+def drop_plan(raw: dict, views) -> tuple[dict, list[tuple], list[tuple]]:
+    """Какие старые коды можно снять: по одному, и только если вид всех поверхностей
+    (`views(cfg)` — оси при ЧТЕНИИ старых кодов, как при откате `PAGE_LEGACY_READ=1`) без
+    ключа тот же, что с ним, — значит, вид уже держат строки (данные перенесены). Иначе ключ
+    остаётся («не перенесено»). → (новые настройки, снятые адреса, оставленные адреса)."""
+    out = copy.deepcopy(raw)
+    want = views(out)
+    dropped, kept = [], []
+    for path in legacy_keys(raw):
+        candidate = without_legacy_key(out, path)
+        if views(candidate) == want:
+            out = candidate
+            dropped.append(path)
+        else:
+            kept.append(path)
+    return out, dropped, kept
+
+
+def nested_legacy(cfg: dict) -> list[str]:
+    """Старые коды во вложенных копиях настроек — черновике, истории версий, слоях переводов.
+    Команда их НЕ трогает (неопубликованное и прошлые версии — правка владельца), только
+    называет в отчёте: «черновик: N», «история: N» (версий), «переводы <язык>: N»."""
+
+    def count(node) -> int | None:
+        try:
+            return len(legacy_keys(node)) if isinstance(node, dict) else 0
+        except BrokenConfig:
+            return None
+
+    def note(label: str, n: int | None) -> str:
+        return f"{label}: {'битая запись' if n is None else n}"
+
+    notes = []
+    n = count(cfg.get("_draft"))
+    if n is None or n:
+        notes.append(note("черновик", n))
+    history = cfg.get("history") if isinstance(cfg.get("history"), list) else []
+    counts = [count(h.get("config")) for h in history if isinstance(h, dict)]
+    if any(c is None for c in counts):
+        notes.append(note("история", None))
+    elif any(counts):
+        notes.append(note("история", sum(1 for c in counts if c)))
+    layers = cfg.get("i18n") if isinstance(cfg.get("i18n"), dict) else {}
+    for loc in sorted(layers):
+        n = count(layers[loc])
+        if n is None or n:
+            notes.append(note(f"переводы {loc}", n))
+    return notes
+
+
+@dataclass
+class DropOutcome:
+    status: str = DROP_NONE
+    dropped: list[str] = field(default_factory=list)
+    kept: list[str] = field(default_factory=list)
+    nested: list[str] = field(default_factory=list)
+    #: итоги сброса кэша витрины после коммита (`False` — не сброшен)
+    cache: list[bool] = field(default_factory=list)
+
+
+def _drop_objects(tenant):
+    """Объекты сайта, от которых зависит вид (как у сверки остатка `tenant_residue`)."""
+    from django_tenants.utils import schema_context
+
+    from apps.core import page_axes_objects
+
+    with schema_context(tenant.schema_name):
+        from apps.promotions.models import Promotion
+
+        idx = page_axes_objects.build_index()
+        promos = [
+            (pk.hex, style)
+            for pk, style in Promotion.objects.exclude(page_style="")
+            .order_by("pk")
+            .values_list("pk", "page_style")
+        ]
+    return idx, promos
+
+
+def drop_tenant(tenant, *, apply: bool = False) -> DropOutcome:
+    """B4: снять перенесённые старые коды одного сайта. Расчёт — без блокировки; запись —
+    одна транзакция общим писателем переносов (`config_migration.write_with_snapshot`): строка
+    сайта под блокировкой, сверка «настройки и объекты не менялись» (иначе — заново), снимок
+    тронутых ключей (`drop_undo_tenant`). Без `apply` — только отчёт. Битые настройки —
+    `BrokenConfig` (сайт не тронут)."""
+    from django.db import OperationalError, transaction
+
+    from apps.audit.services import audit_event
+    from apps.core import page_axes_residue
+    from apps.tenants.models import Tenant
+
+    for _attempt in range(_ATTEMPTS):
+        row = Tenant.objects.filter(pk=tenant.pk).values_list("site_config", flat=True).first()
+        if row is None and not Tenant.objects.filter(pk=tenant.pk).exists():
+            return DropOutcome(DROP_GONE)  # сайт удалили во время прогона
+        paths = legacy_keys(row)
+        before = row or {}
+        outcome = DropOutcome(nested=nested_legacy(before))
+        if not paths:
+            return outcome
+        objects = _drop_objects(tenant)
+        idx, promos = objects
+        new, dropped, kept = drop_plan(
+            before, lambda cfg, i=idx, p=promos: page_axes_residue._views(cfg, i, p)
+        )
+        outcome.dropped = [key_label(p) for p in dropped]
+        outcome.kept = [key_label(p) for p in kept]
+        if not dropped:
+            return outcome
+        outcome.status = DROP_WOULD
+        if not apply:
+            return outcome
+        try:
+            with transaction.atomic():
+                written = _cm.write_with_snapshot(
+                    tenant.pk,
+                    before,
+                    new,
+                    reason=DROP_REASON,
+                    touched=DROP_TOUCHED,
+                    lock_row=lambda model, pk: _lock(model, pk),
+                    guard=lambda t=tenant, o=objects: _drop_objects(t) == o,
+                    # мимо save(): кэш сбрасываем сами после коммита, событие аудита — своё
+                    send_signals=False,
+                )
+                if written is not None:
+                    audit_event(
+                        action=DROP_AUDIT_ACTION,
+                        resource_type="tenant",
+                        resource_id=tenant.pk,
+                        tenant_schema=written,
+                        context={"reason": DROP_REASON, "keys": outcome.dropped},
+                    )
+                    transaction.on_commit(
+                        lambda schema=written, sink=outcome.cache: sink.append(
+                            _cm.bump(schema, label=DROP_LABEL)
+                        )
+                    )
+        except Tenant.DoesNotExist:
+            return DropOutcome(DROP_GONE)
+        except OperationalError as exc:
+            if not _cm.is_lock_timeout(exc):
+                raise
+            return DropOutcome(BUSY, nested=outcome.nested)
+        if written is None:
+            continue  # кабинет успел сохранить — считаем заново
+        outcome.status = DROPPED
+        return outcome
+    return DropOutcome(BUSY)
+
+
+def drop_undo_tenant(tenant) -> str:
+    """Откат последнего снятия: "undone" | "none" | "changed" (настройки с тех пор меняли)."""
+    return _cm.undo(
+        tenant.pk,
+        reason=DROP_REASON,
+        touched=DROP_TOUCHED,
+        label=DROP_LABEL,
+        lock_row=lambda model, pk: _lock(model, pk),
+    )
