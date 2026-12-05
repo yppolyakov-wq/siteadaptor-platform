@@ -221,6 +221,7 @@ class Command(BaseCommand):
                 self.style.SUCCESS(f"Готово: {len(done)} из {total}")
                 + (self.style.ERROR(f" · ошибки: {', '.join(failed)}") if failed else "")
             )
+            self._fail_if(failed, total)
             return
         for n, key in enumerate(keys, 1):
             if total > 1:
@@ -235,6 +236,16 @@ class Command(BaseCommand):
             self.stdout.write(
                 self.style.SUCCESS(f"Готово: {len(done)} из {total}")
                 + (self.style.ERROR(f" · ошибки: {', '.join(failed)}") if failed else "")
+            )
+        self._fail_if(failed, total)
+
+    @staticmethod
+    def _fail_if(failed: list[str], total: int) -> None:
+        """FB-33 O1 (7.5): упал хоть один кит — код выхода ≠ 0 (cron и оператор видят сбой,
+        а не «Готово»). Остальные киты к этому моменту уже досеяны."""
+        if failed:
+            raise CommandError(
+                f"Пересев с ошибками ({len(failed)} из {total}): {', '.join(failed)}"
             )
 
     def _slug(self, key: str) -> str:

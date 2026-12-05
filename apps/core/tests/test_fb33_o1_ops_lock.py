@@ -55,7 +55,6 @@ def _locked(ops_lock) -> bool:
 # --- 7.4: один замок на весь отрезок миграций ---------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason="O1 7.4: шаги миграций берут блокировку каждый")
 def test_deploy_migration_segment_takes_the_lock_once():
     body = _main_body()
     locked = [ln for ln in body.splitlines() if "run_locked" in ln]
@@ -96,7 +95,6 @@ def _deploy_migrate(monkeypatch, steps, *args):
     return code, out.getvalue() + err.getvalue()
 
 
-@pytest.mark.xfail(strict=True, reason="O1 7.4: команды deploy_migrate ещё нет")
 def test_segment_runs_every_step_under_one_lock(ops_lock, monkeypatch):
     taken = []
     real = ops_lock.session_lock
@@ -123,7 +121,6 @@ def test_segment_runs_every_step_under_one_lock(ops_lock, monkeypatch):
         assert (env.get("PGOPTIONS") == "-clock_timeout=3000") is tenant, (name, env)
 
 
-@pytest.mark.xfail(strict=True, reason="O1 7.4: команды deploy_migrate ещё нет")
 def test_segment_stops_when_shared_migration_fails(ops_lock, monkeypatch):
     steps = _Steps(ops_lock, {"migrate_schemas --shared": 3})
     code, _out = _deploy_migrate(monkeypatch, steps)
@@ -131,7 +128,6 @@ def test_segment_stops_when_shared_migration_fails(ops_lock, monkeypatch):
     assert [c[0] for c in steps.calls] == ["migrate_schemas --shared"]
 
 
-@pytest.mark.xfail(strict=True, reason="O1 7.4: команды deploy_migrate ещё нет")
 def test_segment_survives_a_missing_template(ops_lock, monkeypatch):
     steps = _Steps(ops_lock, {"ensure_template_schema": 1, "migration_state --check": 1})
     code, out = _deploy_migrate(monkeypatch, steps)
@@ -140,7 +136,6 @@ def test_segment_survives_a_missing_template(ops_lock, monkeypatch):
     assert steps.calls[-1][0].startswith("migrate_schemas --tenant")
 
 
-@pytest.mark.xfail(strict=True, reason="O1 7.4: команды deploy_migrate ещё нет")
 def test_segment_skips_tenants_when_all_applied_unless_forced(ops_lock, monkeypatch):
     steps = _Steps(ops_lock, {"migration_state --check": 0})
     code, out = _deploy_migrate(monkeypatch, steps)
@@ -155,7 +150,6 @@ def test_segment_skips_tenants_when_all_applied_unless_forced(ops_lock, monkeypa
     assert steps.calls[-1][0].startswith("migrate_schemas --tenant")
 
 
-@pytest.mark.xfail(strict=True, reason="O1 7.4: команды deploy_migrate ещё нет")
 def test_segment_retries_tenants_one_by_one_then_fails_loudly(ops_lock, monkeypatch):
     steps = _Steps(
         ops_lock,
@@ -174,7 +168,6 @@ def test_segment_retries_tenants_one_by_one_then_fails_loudly(ops_lock, monkeypa
     assert code == 4 and "по одной схеме" in out
 
 
-@pytest.mark.xfail(strict=True, reason="O1 7.4: команды deploy_migrate ещё нет")
 def test_segment_with_busy_lock_runs_nothing_and_says_busy(ops_lock, monkeypatch):
     steps = _Steps(ops_lock)
     monkeypatch.setenv("OPS_LOCK_TIMEOUT", "0")
@@ -184,7 +177,6 @@ def test_segment_with_busy_lock_runs_nothing_and_says_busy(ops_lock, monkeypatch
     assert steps.calls == [] and "seed_demo_tenants" in out
 
 
-@pytest.mark.xfail(strict=True, reason="O1 7.4: общего run_child ещё нет")
 def test_child_is_stopped_when_the_parent_is_cancelled(ops_lock, monkeypatch):
     """SIGTERM (docker stop, отмена деплоя) родителю — подпроцесс миграций не остаётся сиротой
     без блокировки."""
@@ -219,7 +211,6 @@ def manual_migrate(ops_lock, monkeypatch):
     return ops_lock
 
 
-@pytest.mark.xfail(strict=True, reason="O1 F31: защиты ручного migrate ещё нет")
 def test_manual_migrate_is_refused_while_the_lock_is_held(manual_migrate):
     ops_lock = manual_migrate
     with ops_lock.session_lock(timeout=0, what="seed_demo_tenants"):
@@ -228,7 +219,6 @@ def test_manual_migrate_is_refused_while_the_lock_is_held(manual_migrate):
     assert "run_locked" in str(exc.value) and "seed_demo_tenants" in str(exc.value)
 
 
-@pytest.mark.xfail(strict=True, reason="O1 F31: защиты ручного migrate ещё нет")
 def test_manual_migrate_with_free_lock_warns_and_leaves_no_lock(manual_migrate, caplog):
     ops_lock = manual_migrate
     with caplog.at_level("WARNING", logger="apps.core.ops_lock"):
@@ -238,7 +228,6 @@ def test_manual_migrate_with_free_lock_warns_and_leaves_no_lock(manual_migrate, 
     assert not _locked(ops_lock)
 
 
-@pytest.mark.xfail(strict=True, reason="O1 F31: защиты ручного migrate ещё нет")
 def test_guard_is_silent_under_run_locked_and_outside_manage_py(
     manual_migrate, monkeypatch, caplog
 ):
@@ -256,7 +245,6 @@ def test_guard_is_silent_under_run_locked_and_outside_manage_py(
     assert "run_locked" not in caplog.text
 
 
-@pytest.mark.xfail(strict=True, reason="O1 F31: защиты ручного migrate ещё нет")
 def test_guard_listens_to_pre_migrate():
     import weakref
 
@@ -282,7 +270,6 @@ def seed(ops_lock, monkeypatch):
     return cmd
 
 
-@pytest.mark.xfail(strict=True, reason="O1 7.5: пересев с ошибкой выходит с 0")
 def test_seed_with_a_failed_kit_exits_non_zero(seed):
     def fake(self, key, options):
         if key == "hotel":
@@ -297,7 +284,6 @@ def test_seed_with_a_failed_kit_exits_non_zero(seed):
     assert "hotel" in str(exc.value)
 
 
-@pytest.mark.xfail(strict=True, reason="O1 7.5: пересев с ошибкой выходит с 0")
 def test_seed_parallel_with_a_failed_kit_exits_non_zero(seed):
     with mock.patch.object(
         seed.Command, "_seed_parallel", lambda self, k, o, j: (["cafe"], ["hotel"])
@@ -317,7 +303,6 @@ def test_seed_without_failures_exits_zero(seed):
 # --- 7.6: подпроцессы родителя молчат --------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason="O1 7.6: каждый подпроцесс пишет WARNING")
 def test_children_of_the_holder_do_not_warn(ops_lock, monkeypatch, caplog):
     holder = getattr(ops_lock, "ENV_HOLDER", "SITEADAPTOR_OPS_LOCK_HOLDER")
     monkeypatch.setenv(ops_lock.ENV_HELD, "1")
@@ -328,7 +313,6 @@ def test_children_of_the_holder_do_not_warn(ops_lock, monkeypatch, caplog):
     assert "seed_demo_tenants" not in caplog.text
 
 
-@pytest.mark.xfail(strict=True, reason="O1 7.6: держатель не сообщает свой pid")
 def test_holder_tells_children_its_pid(ops_lock):
     holder = getattr(ops_lock, "ENV_HOLDER", "SITEADAPTOR_OPS_LOCK_HOLDER")
     with ops_lock.hold(timeout=0):

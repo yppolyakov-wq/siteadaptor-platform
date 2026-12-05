@@ -205,16 +205,18 @@ def test_deploy_script_is_valid_bash():
 
 
 def test_deploy_migrations_go_through_the_lock():
-    lines = [ln for ln in _code(_deploy()).splitlines() if "migrate_schemas" in ln]
-    assert len(lines) == 3
-    assert all("manage.py run_locked migrate_schemas" in ln for ln in lines), lines
+    """FB-33 O1 (7.4): весь отрезок миграций — одной командой под одной блокировкой."""
+    lines = [ln for ln in _code(_deploy()).splitlines() if "deploy_migrate" in ln]
+    assert len(lines) == 1
+    assert "manage.py run_locked deploy_migrate" in lines[0], lines
+    assert "migrate_schemas" not in _code(_deploy())
 
 
 def test_deploy_stops_on_busy_lock_instead_of_retrying(ops_lock):
     code = _code(_deploy())
     assert f"LOCK_BUSY={ops_lock.EXIT_BUSY}" in code
     # занятая блокировка — не «параллельно не вышло»: повтор по одной схеме ждал бы ещё раз
-    assert code.count('"$LOCK_BUSY"') >= 2
+    assert code.count('"$LOCK_BUSY"') >= 1
     assert "OPS_LOCK_TIMEOUT" in code  # срок ожидания виден и правится
 
 
@@ -320,9 +322,13 @@ def test_deploy_host_lock_lives_in_the_repo_and_is_not_retaken_after_restart():
 
 
 def test_deploy_template_schema_goes_through_the_lock():
-    lines = [ln for ln in _code(_deploy()).splitlines() if "ensure_template_schema" in ln]
-    assert lines and all("manage.py run_locked ensure_template_schema" in ln for ln in lines)
-    assert _code(_deploy()).count('"$LOCK_BUSY"') >= 4  # занято — стоп, а не «шаблон не готов»
+    """FB-33 O1: шаблон схемы — шаг `deploy_migrate` под той же блокировкой, что миграции;
+    занято — стоп деплоя до первого шага, а не «шаблон не готов»."""
+    from apps.core.management.commands import deploy_migrate
+
+    assert "ensure_template_schema" not in _code(_deploy())
+    assert '"ensure_template_schema"' in pathlib.Path(deploy_migrate.__file__).read_text()
+    assert 'if [ "$rc" = "$LOCK_BUSY" ]; then lock_busy_stop; fi' in _code(_deploy())
 
 
 def test_deploy_cleanup_does_not_hide_a_failed_prune():

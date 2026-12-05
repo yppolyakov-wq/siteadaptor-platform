@@ -35,7 +35,7 @@ def test_deploy_aligns_media_owner_to_the_same_uid():
     # проба записи от имени самого app (без --user)
     assert "run --rm --no-deps web sh -ec 'f=/app/media/.deploy-write-test" in step
     # шаг стоит ДО первой команды приложения под app (миграции, перезапуск)
-    assert sh.index("[2b/8]") < sh.index("migrate_schemas --shared")
+    assert sh.index("[2b/8]") < sh.index("run_locked deploy_migrate")
     # повторное выравнивание после перезапуска: гонка со старыми root-контейнерами
     restart = sh.split("[7/8]", 1)[1].split("\nstep ", 1)[0]
     assert 'exec -T --user 0 web sh -c "$MEDIA_ALIGN"' in restart

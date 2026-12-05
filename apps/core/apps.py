@@ -38,6 +38,14 @@ class CoreConfig(AppConfig):
 
         tg_login.connect()
 
+        # FB-33 O1 (F31): ручной `manage.py migrate[_schemas]` в обход `run_locked` — отказ,
+        # пока блокировку операций над схемами держит деплой или пересев, иначе предупреждение.
+        from django.db.models.signals import pre_migrate
+
+        from apps.core import ops_lock
+
+        pre_migrate.connect(ops_lock.guard_manual_migrate, dispatch_uid="ops_lock_manual_migrate")
+
         # KA-12 E10: изменение членства сбрасывает мемо прав/членства на объекте user.
         from django.db.models.signals import post_delete, post_save
 

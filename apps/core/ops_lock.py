@@ -24,6 +24,15 @@
   процесс, держащий блокировку, сам ничего не мигрирует и соединений не теряет.
 
 Срок ожидания — `OPS_LOCK_TIMEOUT` секунд (по умолчанию 900) либо `--lock-timeout`.
+
+FB-33 O1 (стопка 20):
+
+* деплой берёт блокировку ОДИН раз на весь отрезок миграций (`manage.py deploy_migrate`:
+  shared, шаблон схемы, схемы бизнесов) — между шагами пересев больше не вклинивается (7.4);
+* подпроцессы, которым блокировку передал родитель (`ENV_HOLDER` — pid держателя), не пишут
+  WARNING каждый — только при переменной без держателя, например из `.env` (7.6);
+* ручной `manage.py migrate[_schemas]` без `run_locked` (`guard_manual_migrate`, сигнал
+  `pre_migrate`): блокировка занята — отказ до первой миграции, свободна — предупреждение (F31).
 """
 
 from __future__ import annotations
@@ -45,6 +54,8 @@ logger = logging.getLogger(__name__)
 KEY = 3390_2026_1121
 #: «Блокировка у родителя» — порождённым процессам её брать не надо.
 ENV_HELD = "SITEADAPTOR_OPS_LOCK_HELD"
+#: pid процесса, который держит блокировку: его подпроцессы молчат, чужая переменная — WARNING.
+ENV_HOLDER = "SITEADAPTOR_OPS_LOCK_HOLDER"
 ENV_TIMEOUT = "OPS_LOCK_TIMEOUT"
 DEFAULT_TIMEOUT = 900
 #: Код выхода `run_locked`, когда блокировку не дождались (EX_TEMPFAIL): deploy.sh отличает
@@ -198,20 +209,27 @@ def hold(timeout: float | None = None, what: str = "", poll: float = 2.0, log=No
     """Блокировка на время операции. Если её уже держит родитель (`ENV_HELD`) — сразу
     внутрь; иначе берёт сама и помечает окружение для порождённых процессов."""
     if os.environ.get(ENV_HELD) == "1":
-        # видно в выводе: переменная, случайно попавшая в .env, выключила бы блокировку молча
-        logger.warning(
-            "ops lock: «%s» идёт без своей блокировки — %s=1 (её держит родительский процесс)",
-            what or "операция",
-            ENV_HELD,
-        )
+        if os.environ.get(ENV_HOLDER) in {str(os.getpid()), str(os.getppid())}:
+            # O1 7.6: блокировку передал свой родитель (подпроцесс `--jobs`, команда под
+            # `run_locked`) — штатно, без строки на каждый кит
+            logger.debug("ops lock: «%s» — под блокировкой родителя", what or "операция")
+        else:
+            # видно в выводе: переменная, случайно попавшая в .env, выключила бы блокировку молча
+            logger.warning(
+                "ops lock: «%s» идёт без своей блокировки — %s=1 (её держит родительский процесс)",
+                what or "операция",
+                ENV_HELD,
+            )
         yield
         return
     with session_lock(timeout=timeout, what=what, poll=poll, log=log):
         os.environ[ENV_HELD] = "1"
+        os.environ[ENV_HOLDER] = str(os.getpid())
         try:
             yield
         finally:
             os.environ.pop(ENV_HELD, None)
+            os.environ.pop(ENV_HOLDER, None)
 
 
 def _terminate(signum, _frame):
@@ -223,22 +241,29 @@ def run(argv: list[str], timeout: float | None = None, log=None) -> int:
     блокировку не дождались (команда не запускалась)."""
     what = " ".join(argv)
     with hold(timeout=timeout, what=what, log=log):
-        proc = subprocess.Popen([sys.executable, sys.argv[0], *argv])  # noqa: S603 — argv оператора
+        return run_child(argv)
+
+
+def run_child(argv: list[str], env: dict | None = None) -> int:
+    """`manage.py <argv>` подпроцессом (окружение — своё плюс `env`); код выхода команды.
+    Блокировку не берёт — зовущий держит её сам (`run`, `deploy_migrate`)."""
+    full_env = {**os.environ, **env} if env else None
+    proc = subprocess.Popen([sys.executable, sys.argv[0], *argv], env=full_env)  # noqa: S603 — argv оператора
+    previous = None
+    try:
+        # SIGTERM (docker stop) по умолчанию убивает без finally — команда осталась бы
+        # без родителя и без блокировки; гасим её вместе с собой
+        previous = signal.signal(signal.SIGTERM, _terminate)
+    except ValueError:  # не главный поток (тесты) — обработчик не ставится
         previous = None
-        try:
-            # SIGTERM (docker stop) по умолчанию убивает без finally — команда осталась бы
-            # без родителя и без блокировки; гасим её вместе с собой
-            previous = signal.signal(signal.SIGTERM, _terminate)
-        except ValueError:  # не главный поток (тесты) — обработчик не ставится
-            previous = None
-        try:
-            return proc.wait()
-        except BaseException:
-            _stop(proc)
-            raise
-        finally:
-            if previous is not None:
-                signal.signal(signal.SIGTERM, previous)
+    try:
+        return proc.wait()
+    except BaseException:
+        _stop(proc)
+        raise
+    finally:
+        if previous is not None:
+            signal.signal(signal.SIGTERM, previous)
 
 
 def _stop(proc) -> None:
@@ -248,3 +273,51 @@ def _stop(proc) -> None:
     except Exception:  # noqa: BLE001 — уже завершилась либо не отвечает: добиваем
         with contextlib.suppress(Exception):
             proc.kill()
+
+
+# --- F31: ручной migrate в обход run_locked ----------------------------------------------------
+
+#: Команды, которые оператор зовёт руками вместо `run_locked migrate_schemas …`.
+_MANUAL_COMMANDS = frozenset({"migrate", "migrate_schemas"})
+_MANAGE_SCRIPTS = frozenset({"manage.py", "django-admin"})
+#: Проверка — один раз на процесс: `pre_migrate` приходит на каждое приложение и схему.
+_guard_done = False
+
+
+def _manual_migrate(argv: list[str]) -> bool:
+    """Процесс — это `manage.py migrate[_schemas] …`, набранный руками (регистрация бизнеса,
+    Celery, pytest и шаблон схемы мигрируют своим путём — их не трогаем)."""
+    return (
+        len(argv) > 1
+        and os.path.basename(argv[0]) in _MANAGE_SCRIPTS
+        and argv[1] in _MANUAL_COMMANDS
+    )
+
+
+def guard_manual_migrate(sender=None, **kwargs) -> None:
+    """Приёмник `pre_migrate`: ручной migrate без `run_locked` (F31).
+
+    Блокировку держит деплой или пересев демо — отказ ДО первой миграции (иначе тот же
+    `MigrationSchemaMissing`, ради которого блокировка заведена); свободна — предупреждение
+    (сама команда блокировку не держит: её параллельный исполнитель порождает процессы)."""
+    global _guard_done
+    if _guard_done or os.environ.get(ENV_HELD) == "1" or not _manual_migrate(sys.argv):
+        return
+    _guard_done = True
+    from django.core.management.base import CommandError
+
+    command = " ".join(sys.argv[1:])
+    try:
+        with session_lock(timeout=0, what=f"ручной {command}"[:50]):
+            pass
+    except Busy as exc:
+        raise CommandError(
+            f"«{command}» не начат: {exc} Ручные миграции — через "
+            f"python manage.py run_locked {command} (дождётся конца идущей операции)."
+        ) from exc
+    logger.warning(
+        "ops lock: «%s» идёт без блокировки операций над схемами — пересев демо или деплой "
+        "могут начаться параллельно. Ручные миграции — через python manage.py run_locked %s",
+        command,
+        command,
+    )
