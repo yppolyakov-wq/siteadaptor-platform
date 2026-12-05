@@ -25,6 +25,12 @@ def extra_locales(tenant) -> list[str]:
     Без тенанта (тесты/CLI) — тоже [] (fail-safe)."""
     if tenant is None:
         return []
+    # `FakeTenant` под `schema_context` свойства нет — это не поломка, тихо [].
+    # Смотрим класс (не зовём свойство): исключение настоящего свойства — WARNING ниже.
+    if getattr(type(tenant), "active_locales", None) is None and "active_locales" not in getattr(
+        tenant, "__dict__", {}
+    ):
+        return []
     base = settings.LANGUAGE_CODE
     try:
         return [loc for loc in tenant.active_locales if loc != base]
