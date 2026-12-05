@@ -3,7 +3,7 @@
 1. Текст отказа брони — в карточке брони (`<section id="buchen">` перед `<form>`), один раз;
 2. поле-причина отказа помечено `aria-invalid` + `aria-describedby` на блок ошибки;
 3. сверх лимита без cookie сессии — ни записи сессии, ни запросов к БД;
-4. CSP: до среза A1 nonce в заголовке нет (инлайн-скрипты `_base.html` без nonce);
+4. CSP: nonce в заголовке и во всех инлайн-скриптах страницы (срез A1b);
 5. слишком длинные контакты — отказ, а не 500;
 6. sold-out (`available=0`) — форма листа ожидания с введённым;
 7. слот с PII не живёт дольше своего TTL, если сессию создал отказ;
@@ -148,12 +148,11 @@ def _page(event):
     )
 
 
-def test_event_page_csp_header_without_nonce():
+def test_event_page_csp_header_carries_nonce():
     resp = _page(_event())
-    assert "'nonce-" not in resp["Content-Security-Policy-Report-Only"]
+    assert "'nonce-" in resp["Content-Security-Policy-Report-Only"]
 
 
-@pytest.mark.xfail(strict=True, reason="FB-33 A1: nonce во всех инлайн-скриптах _base.html")
 def test_event_page_rendered_inline_scripts_all_carry_nonce():
     resp = _page(_event())
     found = re.search(r"'nonce-([^']+)'", resp["Content-Security-Policy-Report-Only"])
@@ -161,6 +160,16 @@ def test_event_page_rendered_inline_scripts_all_carry_nonce():
     tags = re.findall(r"<script\b([^>]*)>", resp.content.decode())
     inline = [t for t in tags if "src=" not in t and "application/ld+json" not in t]
     assert inline and all(f'nonce="{found.group(1)}"' in t for t in inline)
+
+
+@pytest.mark.parametrize("name", ["_base", "_media_gallery", "_point_map"])
+def test_storefront_inline_scripts_in_source_carry_nonce(name):
+    """A1b: каждый инлайн-`<script` этих шаблонов несёт nonce (20-e1-csp); `<script>` в тексте
+    JS-комментария тоже ломает страницу-проверку выше — такого в исходнике нет."""
+    source = (settings.BASE_DIR / "templates" / "storefront" / f"{name}.html").read_text()
+    tags = re.findall(r"<script\b[^>]*>", source)
+    bare = [t for t in tags if "src=" not in t and "csp_nonce" not in t]
+    assert tags and not bare, bare
 
 
 # --- 5 -------------------------------------------------------------------------------
@@ -317,3 +326,39 @@ def test_refusal_field_visibly_marked(field, data, kw):
 def test_waiver_name_maxlength():
     _r, html = _detail(_event(waiver_required=True))
     assert 'maxlength="200"' in _input(_form(html), "waiver_name")
+
+
+# --- A1b: сообщения листа ожидания — в карточке брони (20-e1-msgs) -------------------------
+@pytest.mark.parametrize(
+    "case,text",
+    [("429", ERRORS["429"]), ("no_email", "Please enter a valid email.")],
+)
+def test_waitlist_refusal_message_rendered_inside_booking_section_once(case, text):
+    event = _event(capacity=1)
+    data = {"name": "Anna", "email": "" if case == "no_email" else "anna@gast.de"}
+    request, _resp = _waitlist(event, data, limited=case == "429")
+    _r, html = _detail(event, session_from=request)
+    msg = _text(text)
+    assert html.count(msg) == 1, "сообщение не один раз на странице"
+    assert msg in _section(html), "сообщение не в карточке #buchen"
+
+
+def test_waitlist_success_message_inside_booking_section():
+    event = _event(capacity=1)
+    request, resp = _waitlist(event, {"name": "Anna", "email": "anna@gast.de"})
+    assert resp.status_code == 302 and resp.url.endswith("#buchen")
+    _r, html = _detail(event, session_from=request)
+    msg = _text("We'll let you know as soon as a spot opens up.")
+    assert html.count(msg) == 1 and msg in _section(html)
+
+
+def test_waitlist_overlong_email_refused_not_500():
+    from apps.events.models import EventWaitlistEntry
+
+    event = _event(capacity=1)
+    cap = EventWaitlistEntry._meta.get_field("email").max_length
+    email = "a" * (cap - len("@gast.de") + 1) + "@gast.de"
+    request, resp = _waitlist(event, {"name": "Anna", "email": email})
+    assert resp.status_code == 302 and resp.url.endswith("#buchen")
+    assert not EventWaitlistEntry.objects.filter(event=event).exists()
+    assert [str(m) for m in get_messages(request)] == [_text("Please enter a valid email.")]
