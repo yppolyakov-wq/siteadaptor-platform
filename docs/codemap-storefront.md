@@ -270,7 +270,7 @@ CSRF-токен. Хост ключа — домен без порта (`apps/cor
   наборы `golden_fb31p5`, `golden_fb3016`, `golden_fb32` и наборы редактора в `apps/core/tests`.
 - Стенды (Python-Playwright, 1440 и 390, de и ru, с JS и без): каркас `scripts/standlib.py`
   (`scripts/standlib.py::open_page` с `js=False`, матрица `scripts/standlib.py::matrix`); по витрине —
-  `scripts/fb33_m1_card_stand.py`, `scripts/fb33_m2i34_cart_stand.py`,
+  `scripts/fb33_m2i34_cart_stand.py`,
   `scripts/fb33_m5e1b_hometext_stand.py`, `scripts/fb33_m5e2b_seitenkopf_stand.py`,
   `scripts/fb33_m39c_targets_stand.py`; золотые пути — `scripts/golden_paths.py`.
 - Без JS: панель фильтров раскрыта правилом в `<noscript>` (`templates/storefront/_catalog_filters.html`),

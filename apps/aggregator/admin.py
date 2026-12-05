@@ -17,6 +17,8 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from unfold.admin import ModelAdmin
 
+from apps.core.csv_safe import csv_safe
+
 from .models import (
     AggregatorListing,
     AggregatorPortal,
@@ -199,12 +201,6 @@ class SearchResultFilter(admin.SimpleListFilter):
         return queryset
 
 
-def _csv_safe(value) -> str:
-    """Защита от CSV-инъекции: запрос вводит посетитель, а файл откроют в Excel."""
-    text = str(value if value is not None else "")
-    return "'" + text if text[:1] in ("=", "+", "-", "@", "|", "%", "\t", "\r") else text
-
-
 def _csv_response(filename: str, header: list, rows) -> HttpResponse:
     response = HttpResponse(content_type="text/csv; charset=utf-8")
     response["Content-Disposition"] = f'attachment; filename="{filename}"'
@@ -212,7 +208,7 @@ def _csv_response(filename: str, header: list, rows) -> HttpResponse:
     writer = csv.writer(response, delimiter=";")
     writer.writerow(header)
     for row in rows:
-        writer.writerow([_csv_safe(v) for v in row])
+        writer.writerow([csv_safe(v) for v in row])
     return response
 
 
