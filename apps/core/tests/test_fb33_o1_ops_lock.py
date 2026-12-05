@@ -531,3 +531,76 @@ def test_guard_warns_when_held_flag_has_no_holder(manual_migrate, monkeypatch, c
     with caplog.at_level("WARNING", logger="apps.core.ops_lock"):
         ops_lock.guard_manual_migrate(sender=None)
     assert ops_lock.ENV_HELD in caplog.text
+
+
+# --- ревью O1, круг 2 ---------------------------------------------------------------------------
+
+
+# п. 1: держатель деплоя — pid 1 контейнера `compose run`: без хоста pid ничего не говорит на хосте
+def test_holder_signature_identifies_container(ops_lock, monkeypatch):
+    import socket
+
+    from django.db import connection
+
+    host = "3f2a9c1be7d4"  # в докере имя хоста — id контейнера
+    monkeypatch.setattr(socket, "gethostname", lambda: host)
+    what = "migrate_schemas --tenant " + "ж" * 80  # длинная подпись операции (кириллица — 2 байта)
+    with ops_lock.session_lock(timeout=0, what=what):
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT application_name FROM pg_stat_activity WHERE application_name LIKE %s",
+                [f"ops-lock: pid {os.getpid()} %"],
+            )
+            names = [row[0] for row in cursor.fetchall()]
+        with pytest.raises(ops_lock.Busy) as exc:
+            with ops_lock.session_lock(timeout=0):
+                pass
+    assert len(names) == 1, names
+    name = names[0]
+    assert host in name  # обрезается «что», а не хост
+    assert len(name.encode()) <= 63
+    assert len(ops_lock._app_name(what).encode()) <= 63
+    text = str(exc.value)
+    assert host in text and "docker ps" in text and f"docker exec {host} ps" in text
+    assert "живого держателя не снимать" in text
+
+
+# п. 2: одна проба сторожа на вызов migrate по схеме, а не на каждое приложение
+def test_guard_probes_once_per_migrate_call(manual_migrate, monkeypatch):
+    from django.apps import apps as global_apps
+    from django.core.management.sql import emit_pre_migrate_signal
+
+    ops_lock = manual_migrate
+    probes = []
+    monkeypatch.setattr(ops_lock, "_taken_by_other", lambda what: probes.append(what))
+    for _schema in range(2):
+        emit_pre_migrate_signal(0, False, "default", plan=None, apps=global_apps)
+    assert len(probes) == 2, len(probes)  # по одной на каждый migrate
+
+
+# п. 3: блокировку сняли посреди [5a] — [5b] и [5c] без неё не идут
+def test_segment_stops_between_steps_when_lock_lost(ops_lock, monkeypatch, no_pause):
+    monkeypatch.delenv(ops_lock.ENV_BACKEND, raising=False)
+    calls = []
+
+    def steps(argv, env=None):
+        key = " ".join(argv)
+        calls.append(key)
+        if key == "migrate_schemas --shared":
+            _kill_lock_holder()
+        return 0
+
+    code, out = _deploy_migrate(monkeypatch, steps)
+    assert calls == ["migrate_schemas --shared"], calls
+    assert code == ops_lock.EXIT_LOST
+    assert "блокиров" in out
+
+
+# п. 5: флаг без держателя — блокировки нет, «жива» сказать нельзя
+def test_still_held_is_false_for_flag_without_holder(ops_lock, monkeypatch):
+    monkeypatch.setenv(ops_lock.ENV_HELD, "1")
+    monkeypatch.delenv(ops_lock.ENV_HOLDER, raising=False)
+    monkeypatch.delenv(ops_lock.ENV_BACKEND, raising=False)
+    assert ops_lock.still_held() is False
+    monkeypatch.setenv(ops_lock.ENV_HOLDER, "1")  # старый родитель без ENV_BACKEND — живой
+    assert ops_lock.still_held() is True
