@@ -189,7 +189,7 @@ def test_templates_and_views_are_wired():
     assert "tenant/_object_page_row.html" in form
     assert form.index("_object_page_row.html") < form.index('value="delete"')
     views = pathlib.Path("apps/events/views.py").read_text()
-    assert '_page_row(request, "tour", tour)' in views and "apply_post" not in views
+    assert 'object_structure.page_row(request, "tour", tour)' in views and "apply_post" not in views
 
 
 def _cabinet_post(tour, data):
