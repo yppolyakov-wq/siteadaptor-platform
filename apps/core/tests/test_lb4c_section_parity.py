@@ -161,7 +161,7 @@ def test_section_markup_matches_the_snapshot_taken_before_lb4c(name):
     if WRITE:
         GOLDEN.mkdir(exist_ok=True)
         path.write_text(html + "\n", encoding="utf-8")
-    expected = _SHORT_DATE.sub("<dm>", path.read_text(encoding="utf-8").strip())
+    expected = path.read_text(encoding="utf-8").strip()
     assert html == expected, f"разметка секции {name} изменилась"
 
 
