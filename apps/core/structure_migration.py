@@ -44,8 +44,14 @@ MEMO_VERSION = 3
 EMPTY_LH = os_.fingerprint({})
 #: виды, чей старый хост переходит к другому объекту (слаг категории и своей страницы
 #: освобождается и занимается заново); у остальных хост привязан к pk / ключу и чужим не
-#: бывает (ревью №1, M6g1 К18)
-CLAIM_KINDS = frozenset({"category", "text"})
+#: бывает (ревью №1, M6g1 К18). Выводится из `KINDS` (O2, 19-claim-kinds): хост не
+#: `<kind>:<hex>` (`object_page=False`), а по слагу объекта — у модели вида есть поле `slug`
+#: (группа акций держит хост по ключу).
+CLAIM_KINDS = frozenset(
+    code
+    for code, spec in os_.KINDS.items()
+    if not spec.object_page and any(f.name == "slug" for f in os_.model_of(code)._meta.get_fields())
+)
 #: M6g1 (E1): виды, у которых объект, рождённый «наследует» (`{"v": 1}` без пометок), может
 #: держать старые данные — блоки на хосте по слагу писали вкладка формы и импорт (список —
 #: у писателя: его пользовательская запись хранит `lh`, G1)
@@ -914,7 +920,11 @@ def _undo_objects(tenant, schema: str, report: Report) -> None:
                 context={"rows": done},
                 tenant_schema=schema,
             )
-        copies = marked.filter(structure__has_key="rows").order_by("pk")
+        # O2 (19-claim-kinds): строка, ставшая системной страницей (`text_system_slugs`), —
+        # не объект своей структуры: писатель откажет `gone`, копия висела бы в `left`
+        copies = (
+            marked.filter(structure__has_key="rows").exclude(os_.not_objects_q(kind)).order_by("pk")
+        )
         for obj in copies.iterator(chunk_size=os_.MIGRATE_BATCH):
             r = os_.ref(kind, obj)
             ident = _ident(r)

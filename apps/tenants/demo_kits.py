@@ -25088,8 +25088,8 @@ def _hosts_to_structures(tenant, cfg: dict, key: str) -> dict:
                 try:
                     body = os_.candidate(cfg, r, obj, legacy=True)
                     base = os_.fingerprint(obj.structure if obj is not None else {})
-                    os_.write_system(r, body, caller="seed", src="seed", base=base)
-                except (DraftConflict, ValueError) as exc:  # SchemaError — ValueError
+                    _seed_write(r, body, base)
+                except (DraftConflict, ValueError, _SeedBusy) as exc:  # SchemaError — ValueError
                     skipped += 1
                     log.warning(
                         "apply_kit %s: page host kept, structure not written: %s (%s: %s)",
@@ -25117,6 +25117,31 @@ def _hosts_to_structures(tenant, cfg: dict, key: str) -> dict:
     return out
 
 
+class _SeedBusy(Exception):
+    """Строка сайта или объекта занята дольше `config_migration.LOCK_TIMEOUT` (O2, 18d-7)."""
+
+
+def _seed_write(r, body, base: str) -> None:
+    """Запись структуры сидером (`write_system(caller="seed")`) — своя транзакция с
+    `lock_timeout` переноса (O2, 18d-7): пересев под `run_locked` не висит на строке, которую
+    держит правка в кабинете демо. Занято — `_SeedBusy` (хост остаётся старым, посев идёт
+    дальше); прочие сбои базы — наверх."""
+    from django.db import OperationalError, connection, transaction
+
+    from apps.core import config_migration
+    from apps.core import object_structure as os_
+
+    try:
+        with transaction.atomic():
+            with connection.cursor() as cur:
+                cur.execute(f"SET LOCAL lock_timeout = '{config_migration.LOCK_TIMEOUT}'")
+            os_.write_system(r, body, caller="seed", src="seed", base=base)
+    except OperationalError as exc:
+        if config_migration.is_lock_timeout(exc):
+            raise _SeedBusy() from exc
+        raise
+
+
 def _mark_legacy_groups(tenant, cfg: dict, key: str) -> dict:
     """FB-33 M6b4.1 (план M6 §7.6, §8.1 №1, №9): живые группы акций, у которых после
     `_hosts_to_structures` остались старые данные (код шаблона `promo_groups[key].style` без
@@ -25130,7 +25155,7 @@ def _mark_legacy_groups(tenant, cfg: dict, key: str) -> dict:
     from django_tenants.utils import tenant_context
 
     from apps.core import object_structure as os_
-    from apps.core import structure_migration
+    from apps.core import site_schema, structure_migration
     from apps.core.aufbau_draft import DraftConflict
 
     groups = cfg.get("promo_groups")
@@ -25142,7 +25167,9 @@ def _mark_legacy_groups(tenant, cfg: dict, key: str) -> dict:
         with tenant_context(tenant):
             model = os_.model_of("promo_group")
             pages = {p.key: p for p in model.objects.all()}
-            for group in sorted({k for k, _label in os_._live_groups()}):
+            # O2 (18d-7): публичный вход; сбой чтения групп — [] с записью в журнал (группы
+            # не помечены — остаток шага [8] назовёт их, повтор пересева пометит)
+            for group in sorted({k for k, _label in site_schema.live_promo_groups()}):
                 page = pages.get(group)
                 if page is not None and page.structure != {}:
                     continue
@@ -25150,8 +25177,8 @@ def _mark_legacy_groups(tenant, cfg: dict, key: str) -> dict:
                 if structure_migration.legacy_hash(cfg, r, page) == structure_migration.EMPTY_LH:
                     continue
                 try:
-                    os_.write_system(r, None, caller="seed", src="seed", base=os_.fingerprint({}))
-                except (DraftConflict, ValueError) as exc:  # SchemaError — ValueError
+                    _seed_write(r, None, os_.fingerprint({}))
+                except (DraftConflict, ValueError, _SeedBusy) as exc:  # SchemaError — ValueError
                     logging.getLogger(__name__).warning(
                         "apply_kit %s: promo group not marked: %s (%s)",
                         key,

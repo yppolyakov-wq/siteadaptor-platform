@@ -6,13 +6,21 @@
 одна схема за вызов, схема — сайт соединения. Здесь — обход схем, аргументы, сверка HTML
 (`--verify-render`), вывод и код выхода.
 
-    migrate_object_structures [--schema S] [--dry-run] [--verify-render N|all]
+    migrate_object_structures [--schema S] [--dry-run] [--verify-render N|all] [--max-seconds N]
     migrate_object_structures --residue     # остаток: что ещё читается старым путём
     migrate_object_structures --undo        # откат переноса (§8.3) — новым кодом ДО отката кода
 
 Вывод и журнал — без текстов бизнеса: схема, вид, pk (у группы — md5 ключа), тип ошибки.
 «Готово» — только если ни одна схема не упала и нет пропусков, занятых строк и остатка;
 иначе код выхода ≠ 0 (деплой — `warn_step`). Упавшая схема не останавливает остальные.
+
+Заметки (O2, 18c-5): незнакомая версия поля (`version`) — объект не читается и не правится как
+задумано — код ≠ 0; `overcap`, `ghost`, `series`, `claimed` и пр. — о старых данных, которых
+посетитель и так не видит (или о пропуске, уже названном), код выхода не меняют.
+
+`--max-seconds N` (шаг деплоя): схема, начатая до срока, доигрывает (свои транзакции на
+объект), следующие не начинаются и названы «не дошли» — код ≠ 0, повтор берёт непернесённое.
+0 — без срока.
 """
 
 from __future__ import annotations
@@ -20,6 +28,7 @@ from __future__ import annotations
 import logging
 import re
 import sys
+import time
 
 from django.core.management.base import BaseCommand, CommandError
 from django.db import connection, transaction
@@ -32,6 +41,8 @@ logger = logging.getLogger(__name__)
 
 #: сверка HTML по умолчанию — столько объектов на вид на сайт (§8.1 №4)
 VERIFY_RENDER_DEFAULT = 3
+#: заметки отчёта, которые держат код выхода ≠ 0 (прочие — сведения о старых данных)
+FAILING_NOTES = ("version",)
 #: маршрут детальной страницы вида (аргумент — pk)
 _ROUTES = {
     "product": "storefront-product",
@@ -58,6 +69,17 @@ def _verify_limit(raw: str) -> int | None:
         raise CommandError("--verify-render: число или all") from None
     if value < 0:
         raise CommandError("--verify-render: число ≥ 0 или all")
+    return value
+
+
+def _max_seconds(raw) -> int:
+    """`--max-seconds`: целое ≥ 0 (0 — без срока)."""
+    try:
+        value = int(raw)
+    except (TypeError, ValueError):
+        raise CommandError("--max-seconds: целое число секунд ≥ 0") from None
+    if value < 0:
+        raise CommandError("--max-seconds: целое число секунд ≥ 0")
     return value
 
 
@@ -170,11 +192,17 @@ class Command(BaseCommand):
             default=str(VERIFY_RENDER_DEFAULT),
             help=f"сверка HTML: N объектов на вид (по умолчанию {VERIFY_RENDER_DEFAULT}) или all",
         )
+        parser.add_argument(
+            "--max-seconds",
+            default="0",
+            help="срок шага: новые схемы после него не начинаются (код ≠ 0); 0 — без срока",
+        )
 
     def handle(self, *args, **options):
         if options["residue"] and options["undo"]:
             raise CommandError("--residue и --undo вместе не бывают")
         verify = _verify_limit(options["verify_render"])
+        budget = _max_seconds(options["max_seconds"])
         tenants = self._tenants(options["schema"])
         mode = "residue" if options["residue"] else "undo" if options["undo"] else "migrate"
         dry_run = bool(options["dry_run"]) and mode == "migrate"
@@ -183,9 +211,14 @@ class Command(BaseCommand):
         before = (getattr(connection, "tenant", None), connection.schema_name)
         totals = {"schemas": 0, "own": 0, "inherit": 0, "undone": 0, "skipped": 0}
         problems: list[str] = []
+        unreached: list[str] = []
+        started = time.monotonic()
         try:
             for tenant in tenants:
                 schema = tenant.schema_name
+                if budget and time.monotonic() - started >= budget:
+                    unreached.append(schema)
+                    continue
                 totals["schemas"] += 1
                 try:
                     connection.set_tenant(tenant)
@@ -209,6 +242,7 @@ class Command(BaseCommand):
                     + sum(report.left.values())
                     + len(report.failed)
                     + len(report.residue)
+                    + sum(len(report.notes.get(note, ())) for note in FAILING_NOTES)
                     # копии записаны, а кэш витрины не сброшен (`config_migration.bump`)
                     + int(bool(report.written and not report.dry_run and not report.bumped))
                 )
@@ -223,11 +257,17 @@ class Command(BaseCommand):
                 if prev_tenant is not None:
                     connection.tenant = prev_tenant
         self._summary(mode, dry_run, totals, problems)
+        if unreached:
+            self.stderr.write(
+                f"НЕ ГОТОВО: срок {budget} с вышел, схем не дошли — {len(unreached)}: "
+                + ", ".join(unreached)
+            )
         if problems:
             self.stderr.write(
                 f"НЕ ГОТОВО: схем с остатком, пропусками или сбоем — {len(problems)}: "
                 + ", ".join(problems)
             )
+        if problems or unreached:
             sys.exit(1)
         self.stdout.write(self.style.SUCCESS("Готово"))
 
