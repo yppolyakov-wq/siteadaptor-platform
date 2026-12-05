@@ -11,7 +11,9 @@ FB-33 S3 (1.12): фото блоков — строка-адрес в данны
 Text», помнящее фото «Text») во всём `site_config` (`page_blocks` всех хостов с переводами,
 `sections` главной, черновик Студии, снимки версий) и в своей структуре объекта
 (`OwnStructureMixin.structure` целиком) — тоже занятые пути (`_block_image_refs`): без этого
-медиатека давала удалить фото блока. Ссылки из текста (блоки, структура, HTML страниц) только
+медиатека давала удалить фото блока. Ревью S3, круг 2: поля-владельцы загрузок — галереи
+варианта, категории, набора, подборки, записи группы, фото опции; адреса лого и учителя
+(`_owner_url_refs`, только защита). Ссылки из текста (блоки, структура, HTML страниц) только
 защищают от удаления и в `backfill` не идут (`TEXT_SOURCE`); путь с `..`, ведущим `/`, `\\` или
 схемой — не путь (`is_safe_path`). Только чтение; alt у блока своего нет — `write_back_alt`
 блоки не трогает.
@@ -28,7 +30,9 @@ logger = logging.getLogger(__name__)
 
 def _iter_gallery_fields():
     """(queryset, поле-СПИСОК FileRef) — галереи сущностей."""
-    from apps.catalog.models import Product
+    from apps.catalog.models import Category, Combo, Product, ProductVariant
+    from apps.collections.models import Collection
+    from apps.community.models import FeedPost
     from apps.events.models import Event, Tour
     from apps.promotions.models import Promotion
     from apps.stays.models import StayUnit
@@ -38,11 +42,18 @@ def _iter_gallery_fields():
     yield Event.objects.all(), "images"
     yield Tour.objects.all(), "images"  # MT-1: галерея тур-продукта
     yield StayUnit.objects.all(), "images"
+    # ревью S3, круг 2: загрузки этих полей тоже идут через `save_product_image`
+    yield ProductVariant.objects.all(), "images"  # фото варианта (папка `variants`)
+    yield Category.objects.all(), "images"  # FB-6: фото категории
+    yield Combo.objects.all(), "images"  # MEN-2: галерея набора
+    yield Collection.objects.all(), "images"  # M4-B: фото образа подборки
+    yield FeedPost.objects.all(), "images"  # фото записи группы (community)
 
 
 def _iter_single_fields():
     """(queryset, поле-ОДИНОЧНЫЙ FileRef-dict)."""
     from apps.booking.models import Resource
+    from apps.catalog.models import ModifierOption
     from apps.core.models import Banner, Extra
     from apps.events.models import BlogPost
     from apps.publishing.models import SocialPost
@@ -52,13 +63,14 @@ def _iter_single_fields():
     yield Extra.objects.all(), "image"
     yield Banner.objects.all(), "image"  # FB-29.2: фото баннеров из библиотеки
     yield Resource.objects.all(), "photo"
+    yield ModifierOption.objects.all(), "image"  # O-2: фото опции (папка `variants`)
 
 
 def _service_images():
     """Service.image — шим dict|list (UC4-3): нормализуем к списку."""
     from apps.booking.models import Service
 
-    for svc in Service.objects.all():
+    for svc in Service.objects.only("pk", "image").iterator(chunk_size=ROWS_CHUNK):
         yield svc, "image", list(svc.images)
 
 
@@ -81,14 +93,19 @@ _IMG_SRC_RE = re.compile(r"""<img\b[^>]*\bsrc\s*=\s*["']([^"']+)["']""", re.I)
 TEXT_SOURCE = "text"
 #: строк своей структуры за одну выборку курсора
 STRUCTURE_CHUNK = 500
+#: строк галерей и одиночных фото за одну выборку курсора
+ROWS_CHUNK = 500
 #: признаки строки-ссылки (кроме `MEDIA_URL`): абсолютный адрес и картинка в HTML
 _LINK_HINTS = ("http", "<img")
 
 
 def is_safe_path(path) -> bool:
     """Путь хранилища относительный и без выхода из корня: не путь — ведущий `/`, `\\`,
-    сегмент `..`, схема/диск (`:`) или пусто."""
+    сегмент `..`, схема/диск (`:`), управляющие символы (`\\x00` роняет локальное
+    хранилище) или пусто."""
     if not path or not isinstance(path, str):
+        return False
+    if any(ord(ch) < 32 or ch == "\x7f" for ch in path):
         return False
     if path.startswith("/") or "\\" in path or ":" in path:
         return False
@@ -189,6 +206,22 @@ def _html_image_refs():
     yield from _text_refs(texts())
 
 
+def _owner_url_refs(tenant=None):
+    """Ревью S3, круг 2: адрес-строка поля-владельца — лого бизнеса (`Tenant.logo_url`, папка
+    `logo`) и фото учителя (`Teacher.photo_url`, вводится адресом). Только защита
+    (`TEXT_SOURCE`): строку можно вписать руками, в реестр она не идёт."""
+    from apps.events.models import Teacher
+
+    def texts():
+        if tenant is not None:
+            yield getattr(tenant, "logo_url", "") or ""
+        yield from (
+            Teacher.objects.exclude(photo_url="").order_by().values_list("photo_url", flat=True)
+        )
+
+    yield from _text_refs(texts())
+
+
 def _structure_models():
     """Модели со своей структурой — по одному разу (виды делят модель)."""
     from apps.core import object_structure
@@ -230,21 +263,26 @@ def iter_all_refs(tenant=None):
 
     tenant нужен только для site_config-галерей (None → пропустить их)."""
     for qs, field in _iter_gallery_fields():
-        for obj in qs:
-            for ref in getattr(obj, field) or []:
+        for value in _field_values(qs, field):
+            for ref in value or []:
                 if isinstance(ref, dict):
                     yield ref
     for qs, field in _iter_single_fields():
-        for obj in qs:
-            ref = getattr(obj, field)
+        for ref in _field_values(qs, field):
             if isinstance(ref, dict) and ref:
                 yield ref
     for _svc, _field, refs in _service_images():
         yield from refs
     yield from _html_image_refs()
+    yield from _owner_url_refs(tenant)
     yield from _block_image_refs(tenant)
     if tenant is not None:
         yield from _site_config_refs(tenant)
+
+
+def _field_values(qs, field):
+    """Значения одного поля курсором — без `structure`, описаний и прочих колонок строки."""
+    return qs.order_by().values_list(field, flat=True).iterator(chunk_size=ROWS_CHUNK)
 
 
 def used_paths(tenant=None) -> set:
