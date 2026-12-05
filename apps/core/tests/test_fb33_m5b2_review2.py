@@ -197,8 +197,13 @@ def test_summary_msgid_outside_fstring():
         and node.func.id in {"_", "gettext", "gettext_lazy", "ngettext"}
     ]
     assert not gettext_in_fstring
-    with translation.override("ru"):  # и поведением: «Hauptliste» берётся из каталога языка
-        assert str(site_schema.main_list_summary({})) == str(site_schema._("Hauptliste"))
+    # и поведением: «Hauptliste» берётся из каталога языка — сверка с литералом `.po`, не с
+    # тем же `_()`; `.mo` компилирует CI (локально его может не быть — тогда только `ast`)
+    po = (ROOT / "locale" / "ru" / "LC_MESSAGES" / "django.po").read_text(encoding="utf-8")
+    assert 'msgid "Hauptliste"\nmsgstr "Основной список"\n' in po
+    if (ROOT / "locale" / "ru" / "LC_MESSAGES" / "django.mo").exists():
+        with translation.override("ru"):
+            assert str(site_schema.main_list_summary({})) == "Основной список"
 
 
 def test_is_title_alias_exact():
@@ -216,7 +221,7 @@ def test_page_templates_doc_current():
     prose = [
         tok.string
         for tok in tokenize.generate_tokens(io.StringIO(src).readline)
-        if tok.type in {tokenize.STRING, tokenize.COMMENT}
+        if tok.type in {tokenize.STRING, tokenize.FSTRING_MIDDLE, tokenize.COMMENT}
     ]
     assert prose and not [t for t in prose if "★ Hauptliste" in t]
 
@@ -255,8 +260,8 @@ def test_studio_main_row_link_guarded():
     href = link.attrs["href"]
     assert parse_qs(urlsplit(href).query)["block"] == [PAGE]
     scripts = " ".join(sc.text for sc in dom.parse(body).find_all("script"))
-    assert 'querySelectorAll("' in scripts and "[data-stu-window]" in scripts
-    assert ".forEach(" in scripts[scripts.index("[data-stu-window]") :]
+    # один вызов: аргумент `querySelectorAll("…")` с `[data-stu-window]` и сразу `).forEach(`
+    assert re.search(r'querySelectorAll\("[^"]*\[data-stu-window\][^"]*"\)\.forEach\(', scripts)
 
 
 def test_hidden_apply_button_stays_readable():

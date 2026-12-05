@@ -132,6 +132,44 @@ def test_page_type_survives_a_resolved_route(rf, route):
     assert html.count('<meta name="robots"') == 1, "второй robots от флага поиска раздела"
 
 
+@pytest.mark.parametrize(
+    ("case", "route", "args", "query"),
+    [
+        ("archetype_cover", "storefront-products", (), ""),
+        ("storefront_search_noindex", "storefront-products", (), "?q=brot"),
+        ("storefront_personal_noindex", "storefront-order", ("NF404ABC",), ""),
+    ],
+)
+def test_route_keys_do_not_leak_into_the_404_body(rf, case, route, args, query):
+    """8.4: каждый маршрутный ключ процессора контекста погашен `_page` — обложка лендинга
+    архетипа (`modules.archetype_by_landing` + `archetypes.<ключ>.intro`), флаг поиска
+    (маршрут из `SEARCH_NOINDEX_ROUTES` с `?q=`) и флаг личной страницы. Тело то же, что у
+    битого адреса без `resolver_match`."""
+    from django.urls import resolve
+
+    from apps.core import modules
+    from apps.core.context import SEARCH_NOINDEX_ROUTES
+    from apps.core.personal_pages import PERSONAL_ROUTES
+
+    tenant = _tenant()
+    path = reverse(route, args=args)
+    if case == "archetype_cover":
+        key = modules.archetype_by_landing(route)
+        assert key, "маршрут — лендинг архетипа"
+        tenant.site_config = {"archetypes": {key: {"intro": "Obloshka-NF404"}}}
+        tenant.save(update_fields=["site_config"])
+    elif case == "storefront_search_noindex":
+        assert route in SEARCH_NOINDEX_ROUTES
+    else:
+        assert route in PERSONAL_ROUTES
+    req = _req(rf, tenant, path=path + query)
+    req.resolver_match = resolve(path)
+    html = _views().storefront_404(req, Http404()).content.decode()
+    _plain_resp, bare = _html(rf, tenant, path=path + query)
+    assert html == bare, f"{case}: тело 404 зависит от маршрута"
+    assert "Obloshka-NF404" not in html
+
+
 def _plain(rf, req):
     return page_not_found(req, Http404()).content
 
@@ -636,6 +674,15 @@ def test_preview_is_only_for_the_team(rf):
     stranger.membership.delete()
     with pytest.raises(Http404):
         _preview(rf, tenant, user=stranger)  # вошёл, но не в команде
+    staff = _member(tenant)  # в команде, но без права сайта
+    staff.membership.role = staff.membership.ROLE_STAFF
+    staff.membership.permissions = {"remove": ["website.view"]}
+    staff.membership.save(update_fields=["role", "permissions"])
+    from apps.core import permissions
+
+    assert permissions.is_member(staff) and not permissions.has_perm(staff, "website.view")
+    with pytest.raises(Http404):
+        _preview(rf, tenant, user=staff)
 
 
 def test_preview_answers_200_out_of_index_and_cache(rf):

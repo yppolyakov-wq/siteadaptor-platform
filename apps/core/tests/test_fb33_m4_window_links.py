@@ -415,8 +415,13 @@ def test_studio_asks_before_leaving_with_unsaved_edits():
     ждёт стенд Студии (`scripts/fb33_m4_studio_settings_stand.py`) — его строка совпадает."""
     import ast
 
+    from apps.core.tests import dom
+
     tenant = _shop()
-    assert _leave_msg(_studio(tenant)) == LEAVE_QUESTION
+    body = _studio(tenant)
+    assert _leave_msg(body) == LEAVE_QUESTION
+    scripts = " ".join(sc.text for sc in dom.parse(body).find_all("script"))
+    assert "window.confirm(LEAVE_MSG)" in scripts, "вопрос задаётся этим текстом"
     stand = ast.parse((ROOT / "scripts" / "fb33_m4_studio_settings_stand.py").read_text())
     texts = {n.value for n in ast.walk(stand) if isinstance(n, ast.Constant)}
     assert LEAVE_QUESTION in texts, "стенд ждёт другой текст вопроса"

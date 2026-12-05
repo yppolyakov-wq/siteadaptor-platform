@@ -70,6 +70,9 @@ class _Builder(HTMLParser):
         self._n = 0
 
     def handle_starttag(self, tag, attrs):
+        # браузер вложенную <form> выбрасывает молча — дерево замка тогда лгало бы о вложенности
+        if tag == "form" and any(n.tag == "form" for n in (self._cur, *self._cur.ancestors())):
+            raise AssertionError("вложенная форма")
         self._n += 1
         node = Node(tag, dict(attrs), self._n, self._cur)
         self._cur.children.append(node)
