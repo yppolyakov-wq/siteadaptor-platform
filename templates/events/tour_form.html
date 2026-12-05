@@ -61,6 +61,7 @@ MT-1: правка тура. Маршрут — таблица строк (бе�
 
   {# Маршрут. it_present — сентинел: без него частичная форма не тронет наполнение. #}
   <input type="hidden" name="it_present" value="1">
+  {% if tour %}<input type="hidden" name="itinerary_base" value="{{ itinerary_base }}">{% endif %}{# FB-33 стопка 20 E2: отпечаток маршрута — сверка под блокировкой #}
   <fieldset class="border-t pt-4">
     <legend class="text-sm font-semibold mb-1">{% trans "Route (day by day)" %}</legend>
     <p class="text-xs text-gray-500 mb-3">{% trans "Visibility is set per stop: keep your route private, share selected highlights publicly or with participants only." %}</p>

@@ -5,7 +5,7 @@
 его под ОДНОЙ блокировкой строки, и та же строка уходит в `object_faq._sync` (ревью M7).
 Расхождение — отказ ДО записи: ответ 200 с набранным, свои вопросы из POST, свежий отпечаток,
 сообщение перед `<form>` (a11y L5) с просьбой выбрать фото заново. Повторный POST перезаписывает
-осознанно (решение владельца). Поля в POST нет (форма открыта до деплоя) — проверки нет.
+осознанно (решение владельца). Поля в POST нет — отказ (FB-33 стопка 20 E2, S14-E4-compat).
 """
 
 import html
@@ -101,6 +101,9 @@ def _with_base(data: dict, page: str) -> dict:
     base = _base_in(page)
     if base is not None:
         data["details_base"] = base
+    route = re.search(r'name="itinerary_base" value="([^"]*)"', page)  # FB-33 стопка 20 E2
+    if route:
+        data["itinerary_base"] = html.unescape(route.group(1))
     return data
 
 
@@ -163,13 +166,14 @@ def test_legacy_details_not_dict(kind, legacy):
 
 
 @pytest.mark.parametrize("kind", KINDS)
-def test_missing_base_no_check(kind):
-    """Форма открыта до деплоя (поля `details_base` в POST нет) — проверки нет."""
+def test_missing_base_refused(kind):
+    """FB-33 стопка 20 E2 (S14-E4-compat): выкат был — POST без `details_base` больше не проходит
+    без проверки: отказ, чужая правка остаётся."""
     obj = _make(kind, {"idea": "Alt"})
     _foreign(obj, idea="Fremd")
     resp = _post(kind, obj, _data(kind, obj, idea="Meins"))
-    assert resp.status_code == 302
-    assert _model(kind).objects.get(pk=obj.pk).details["idea"] == "Meins"
+    assert resp.status_code == 200
+    assert _model(kind).objects.get(pk=obj.pk).details["idea"] == "Fremd"
 
 
 # ───────────── красные ─────────────

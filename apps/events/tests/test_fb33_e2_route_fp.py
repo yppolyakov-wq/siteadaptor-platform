@@ -78,14 +78,12 @@ def _titles(obj) -> list:
 # ───────────── S14-E4-route-fp ─────────────
 
 
-@pytest.mark.xfail(strict=True, reason="E2: до правки")
 def test_form_carries_route_base():
     """Форма тура несёт отпечаток маршрута рядом с `details_base`."""
     page = _get(_tour())
     assert _hidden(page, "itinerary_base"), "форма не несёт itinerary_base"
 
 
-@pytest.mark.xfail(strict=True, reason="E2: до правки")
 def test_foreign_route_refused():
     """Чужая правка маршрута после открытия формы — отказ: ничего не пишется, маршрут как набран."""
     obj = _tour()
@@ -101,7 +99,6 @@ def test_foreign_route_refused():
     assert 'value="Meine Etappe"' in body
 
 
-@pytest.mark.xfail(strict=True, reason="E2: до правки")
 def test_repeat_after_refusal_overwrites():
     """Повторный POST со свежими отпечатками из страницы отказа перезаписывает осознанно."""
     obj = _tour()
@@ -115,7 +112,6 @@ def test_repeat_after_refusal_overwrites():
     assert _titles(obj) == ["Meine Etappe"]
 
 
-@pytest.mark.xfail(strict=True, reason="E2: до правки")
 def test_route_written_by_form_save_under_lock():
     """Маршрут уходит той же записью формы под блокировкой: одна `UPDATE` строки тура."""
     obj = _tour()
@@ -171,7 +167,6 @@ def test_foreign_structure_kept():
 
 
 @pytest.mark.parametrize("kind", ["event", "tour"])
-@pytest.mark.xfail(strict=True, reason="E2: до правки")
 def test_missing_details_base_refused(kind):
     """POST без `details_base` больше не проходит без проверки — отказ, ничего не пишется."""
     if kind == "event":
@@ -198,7 +193,6 @@ def test_missing_details_base_refused(kind):
     assert CONFLICT in html.unescape(resp.content.decode())
 
 
-@pytest.mark.xfail(strict=True, reason="E2: до правки")
 def test_missing_route_base_refused():
     """Маршрут в POST без `itinerary_base` — отказ (без ветки «поля нет — без проверки»)."""
     obj = _tour()
