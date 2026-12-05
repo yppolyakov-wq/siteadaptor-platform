@@ -37,7 +37,6 @@ def site():
 # ───────────── 3.12 ─────────────
 
 
-@pytest.mark.xfail(strict=True, reason="ED: поведения ещё нет")
 def test_s20_ed_312_abbrechen_keeps_places_of_the_other_banner_block():
     """Два блока «Banner»: правка мест второго между первой правкой и «Abbrechen» первого
     не откатывается (снимок — только баннер своего блока)."""
@@ -60,7 +59,6 @@ def test_s20_ed_312_abbrechen_keeps_places_of_the_other_banner_block():
 # ───────────── 3.7 ─────────────
 
 
-@pytest.mark.xfail(strict=True, reason="ED: поведения ещё нет")
 def test_s20_ed_37_info_shows_own_questions_conflict():
     """Свои вопросы объекта изменили в другом месте — `info` страницы своей структуры
     говорит «конфликт» (раньше — только «Speichern» отказывал)."""
@@ -80,7 +78,6 @@ def test_s20_ed_37_info_shows_own_questions_conflict():
 # ───────────── 19-seo-seite-tr ─────────────
 
 
-@pytest.mark.xfail(strict=True, reason="ED: поведения ещё нет")
 def test_s20_ed_19_seo_translation_of_own_page_is_saved(site, monkeypatch):
     """Перевод SEO своей страницы `seite:<slug>`, набранный в окне ★, «Speichern» своей структуры
     пишет в `i18n.<язык>.seo.pages.<хост>` (и перевод без правки немецкого)."""
@@ -119,7 +116,6 @@ def test_s20_ed_19_seo_translation_of_own_page_is_saved(site, monkeypatch):
 # ───────────── 20-m7a-r8 ─────────────
 
 
-@pytest.mark.xfail(strict=True, reason="ED: поведения ещё нет")
 def test_s20_ed_r8_preview_branch_is_gone():
     """Ветка R8 в `overlay` (служебный ключ превью объекта) снята: объект любого вида идёт
     своей структурой (`NOT_YET_EDITABLE` пуст), читателей ключа в черновике нет."""

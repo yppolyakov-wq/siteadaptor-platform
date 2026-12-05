@@ -527,12 +527,12 @@ c) история броней (email-связка с Customer) → d) наст�
     - ✅ ст.3 · 3.4 — M2b-2b: форма события/тура перезаписывает прочие ключи `details` (сверка отпечатка `details` целиком). — сделано: Форма события/тура перезаписывает прочие ключи details — apps/events/views.py::_save_form_fresh (details_base, E4); apps/events/landing.py::fingerprint.
     - ✅ ст.3 · 3.5 (🔁 2.13, 1.6b) — «Überschrift» блока FAQ в окне (`_bw_faq.html`; `section_titles.faq` черновик не держит). — сделано: «Überschrift» блока FAQ в окне, черновик её не держал — templates/tenant/_bw_faq.html (faq_title); apps/core/aufbau_draft.py (FAQ_TITLE_KEYS, E5).
     - ⏳ ст.3 · 3.6 — переводы своих вопросов объекта в окне (`_bw_faq.html:45`).
-    - ⏳ ст.3 · 3.7 — `aufbau_draft.info` не показывает конфликт своих вопросов (`aufbau_draft.py:772-777`).
+    - ✅ (ст.20, ED) ст.3 · 3.7 — `aufbau_draft.info` не показывал конфликт своих вопросов. — сделано: `aufbau_draft.ofaq_conflict` (отпечаток `ofaq_base`) в `info` и `_own_info`; замок `test_fb33_s20_ed.py::test_s20_ed_37_info_shows_own_questions_conflict`.
     - ⏳ ст.3 · 3.8 — ссылки на формы на общем хосте — первые 8 без поиска (`object_faq.py:645` `LINKS_MAX`).
     - ❓ ст.3 · 3.9 — общий хост: «Eigene Fragen jeder Seite» без правки списка (`object_faq.py:1023`).
     - ✅ ст.3 · 3.10 — M3-6: ось «Breite der Seite» на одну страницу (`_schema_settings.html:58`). — устарело: Ось «Breite der Seite» на одну страницу — строки «Breite der Seite» в коде нет.
     - ⏳ (→ стопка 23, нужен макет; разбор стопки 20) ст.3 · 3.11 — виды мест «Katalog»/«Seite» в «Wo zeigen» и «Wo zeigen» у слайдера (`window_banner.py:6-7`).
-    - ⏳ ст.3 · 3.12 — снимок `show_on` общий: «Abbrechen» вернёт и места второго баннер-блока (`aufbau_draft.py:890-892`).
+    - ✅ (ст.20, ED) ст.3 · 3.12 — снимок `show_on` был общий: «Abbrechen» возвращал и места второго баннер-блока. — сделано: снимок и откат — по баннерам блока (`_banner_pks`, `_revert_show_on`; старый формат снимка в сессии откатывается как раньше); замок `test_s20_ed_312_abbrechen_keeps_places_of_the_other_banner_block`.
     - ❓ ст.3 · 3.13 — «N Seiten» считает и текущий блок (`window_banner.py:135`).
     - ⏳ ст.3 · 3.14 — тексты итога корзины (Überschrift / Zeile für die Summe / Hinweis) — M2i-3.
     - ❓ ст.3 · 3.15 — свой вид товаров одной категории в окне (плитки у ★ категории; `page_window.py:293-316`).
@@ -721,7 +721,7 @@ c) история броней (email-связка с Customer) → d) наст�
     - ⏳ ст.19 · 19-fb25-owner — `test_fb25_site_schema::test_text_type_offers_each_page_with_its_own_preview` подменяет `view_perms.allowed` на True целиком; дать настоящего владельца, как в замках прав (LOW, ревью M6d1 круг 3).
     - ⏳ ст.19 · 19-text-flow — `content_page_views._text_flow` дублирует `detail_parts.flow_ctx` (порядок из `full_order`); свести, когда у модуля `page` появится второй раздел (LOW, ревью M6e1 E5).
     - ⏳ ст.19 · 19-blog-draft-preview — превью черновика неопубликованной записи блога в «Seitenaufbau» даёт 404: `events/public_views.blog_detail` показывает только опубликованные (превью по слагу опубликованной — починено в M6e2).
-    - ⏳ ст.19 · 19-seo-seite-tr — переводы SEO своей `seite:` страницы (btr `SEO_NS`) путь своей структуры не сохраняет (старый пробел; M6e2 сделал немецкое SEO через `OWN_ONLY_PARTS`).
+    - ✅ (ст.20, ED) ст.19 · 19-seo-seite-tr — переводы SEO своей `seite:` страницы (btr `SEO_NS`) путь своей структуры не сохранял. — сделано: `_own_commit` зовёт `block_i18n.apply` после `page_window.commit`; замок `test_s20_ed_19_seo_translation_of_own_page_is_saved`.
     - ⏳ ст.19 · 19-ro-fields — экран «Nur ansehen»: текстовые поля окна блока `readonly` вместо `fieldset disabled` (фокус и выделение длинного значения с клавиатуры; ревью a11y M6e2 E-2).
     - ⏳ ст.13 · S13-mark-paid — тело `mark_*_paid` трижды (`booking`, `stays`, `events/payments.py`) и второй платёж заказа inline в `orders/payments.py:592-633` рядом с `payment_holds.is_extra_payment/record_extra_payment` — свести в один помощник (итоговое ревью стопки 13).
     - ⏳ ст.1 · 1.6a — старый конструктор (`site_home.html`) подписывает виды FAQ по `SECTION_STYLE_LABELS`, не по `faq_views` (`siteconfig.py:4766`).
@@ -811,7 +811,7 @@ c) история броней (email-связка с Customer) → d) наст�
     - ⏳ ст.20 · 20-t1-locks — 10.7: путь живой группы акций в выборке `page_code_of_host`; 7.7: пункт меню/подвала (`apps/tenants/menu.py`, гейт `shipping`); 8.13: проверка самих дат карточек акций («bis dd.mm.» = `ends_at`).
     - ⏳ ст.20 · 20-m7b-csv — `search_log_report --format csv` пишет запрос посетителя без `csv_safe` (MEDIUM, было до среза); DATEV «Belegfeld 1» после апострофа 37 символов (`apps/finance/exports.py:75` — снимать опасный символ, не ставить апостроф).
     - ⏳ ст.20 · 20-m7b-dead — после M7b мертвы ветка `rows is None` в `list_blocks` (≈1388, только тесты) и `site_schema.url_for_path` (только тесты) — срез M7d.
-    - ⏳ ст.20 · 20-m7a-r8 — ветка превью R8 в `aufbau_draft.py` ≈474–485 (`object_lift`/`schema_value`) недостижима — срез ED или M7d.
+    - ✅ (ст.20, ED) ст.20 · 20-m7a-r8 — ветка превью R8 в `aufbau_draft.overlay` недостижима. — сделано: ветка снята (достигал её один старый замок с черновиком без `sv`, он удалён); замок `test_s20_ed_r8_preview_branch_is_gone`. Остаток для M7d: `object_structure.schema_value` стал без вызывающих.
     - ⏳ ст.20 · 20-promo-empty-host — пустой сохранённый хост группы акций по R6 значит «без блоков», а перенос стопки 18 помечал такие группы «наследует» массово без сверки — **ops владельцу**: проверить на проде `promo_group:<md5>: []` в `site_config`.
   - Учёт сводки (M7-0, сверка счётом): было 126 строк-пунктов (115 в блоках стопок 1–6 и 8–12 + 11 строк стопки 7; в строке
     бывало несколько дел) = 192 дела: 104 (`roadmap-stacks-2-7.md`) + 66 (`roadmap-stacks-8-12.md` A–E) + 16 (ст.7, `7.1`…`7.16`)
