@@ -132,6 +132,7 @@ Rabatt → Netto → MwSt. → Gesamt); свой набор строк у каж
     {% elif b.payment_state == 'refunded' %}{% trans "Refunded" %}
     {% else %}{% trans "Vor Ort zu zahlen" %}{% endif %}
   </p>
+  {% if deal_refund_open %}<p class="text-sm text-amber-700 mt-1" data-refund-open>{% trans "Rückerstattung offen — bitte in Stripe prüfen" %}</p>{% endif %}
   {% comment %}KA-12 B6: условия, действующие для гостя (снимок на записи).{% endcomment %}
   {% if b.cancel_policy.v %}
   <p class="text-xs text-gray-500 mt-1" data-deal-cancel-policy>

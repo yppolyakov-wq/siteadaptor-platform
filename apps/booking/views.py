@@ -222,6 +222,8 @@ def booking_detail(request, pk):
     )
     if drawer_mod.is_box(request):
         # UX-D D5.2: шторка записи из Tagesplan — без тяжёлой сборки карточки сделки.
+        from apps.core import deal_card as _deal_card
+
         from . import no_shows as _no_shows
 
         day = timezone.localtime(booking.start).date().isoformat()
@@ -232,6 +234,10 @@ def booking_detail(request, pk):
                 {
                     "b": booking,
                     "no_show": _no_shows.summary(booking.customer),
+                    # ревью D3, круг 2: та же пометка, что в карточке записи
+                    "deal_refund_open": _deal_card.refund_open_flag(
+                        "booking", booking, getattr(request, "tenant", None)
+                    ),
                     "resources": list(
                         Resource.objects.filter(is_active=True).order_by("type", "name")
                     ),

@@ -896,6 +896,70 @@ def _rollback(kind: str, obj, previous: str, tenant) -> RefundResult:
     return RefundResult.FAILED
 
 
+def _failed_key_prefix(kind: str, pk, reason: str) -> str:
+    """Начало ключа письма о сбое возврата (`_notify_owner_failed`) — по нему же читает
+    `refund_failure_open`."""
+    from django.db import connection
+
+    return f"refund-failed:{connection.schema_name}:{kind}:{pk}:{reason}:"
+
+
+#: FB-33 D3 (ревью): причины письма о сбое, при которых деньги клиента должны были уйти
+#: назад и не ушли (отмена, частичный возврат Stornogebühr). `price` (вернули, цену не
+#: снизили) и `duplicate` (второй платёж — своя строка `extra`) — не сюда.
+FAILED_OPEN_REASONS = ("cancel", "partial")
+#: Ревью D3, круг 3: виды, у которых фактом сбоя считается только письмо `cancel`. У заказа
+#: нет записи «{id}:retained» (`money_contract.RETAIN_KINDS`) — письмо `partial`
+#: (Preisminderung, поштучный возврат) до отмены «ohne Erstattung», смены роли своего
+#: статуса или `returned` иначе стало бы «фактом» и beat вернул бы весь платёж.
+CANCEL_ONLY_FAILURE_KINDS = ("order",)
+
+
+def refund_failure_open(kind: str, obj) -> bool:
+    """FB-33 D3 (ревью): ФАКТ несостоявшегося возврата — письмо владельцу о сбое возврата
+    (`FAILED_OPEN_REASONS`) новее последнего возврата по книге сделки (`refunded_at`).
+    Возврат потом прошёл (повтор, вручную в кабинете) — книга новее письма, факта нет.
+    Не видно: письмо не поставлено (у владельца нет адреса, сбой постановки) — тогда
+    пометки нет (ложная пометка хуже: приглашает вернуть законно оставленное). +2–3 запроса.
+
+    Ревью D3, круг 2 — дополнительные условия (не вместо факта): бизнес оставил деньги себе
+    (запись «{id}:retained», `money_contract.retain_on_cancel`: «nicht erstatten», неявка) —
+    факта нет; у сделки в `NO_REFUND_TARGETS` (неявка, истёкшее удержание) не считаются
+    письма `partial` (частичный возврат — Minderung, переплата — шёл до неявки и не делает
+    её незавершённым возвратом); письмо `cancel` (поздняя оплата истёкшего удержания не
+    вернулась) — считается. Надёжного момента отмены у сделок нет — письма не отсекаются по
+    нему.
+
+    Ревью D3, круг 3: у видов `CANCEL_ONLY_FAILURE_KINDS` (заказ) письма `partial` не
+    считаются вовсе; «последний возврат» — только по строкам, кроме второго платежа
+    (`payment_holds.EXTRA_SOURCE`: его сбой — письмо `duplicate`, не отсюда), иначе удачный
+    возврат второго платежа гасил бы факт сбоя главного."""
+    from django.db.models import Max, Q
+
+    from apps.core.models import DealPayment
+    from apps.core.payment_holds import EXTRA_SOURCE
+    from apps.finance.models import RevenueEntry
+    from apps.notifications.models import Notification
+
+    if RevenueEntry.objects.filter(source=kind, source_ref=f"{obj.pk}:retained").exists():
+        return False
+    last = (
+        DealPayment.objects.filter(deal_kind=kind, deal_id=obj.pk)
+        .exclude(source=EXTRA_SOURCE)
+        .aggregate(last=Max("refunded_at"))["last"]
+    )
+    reasons = FAILED_OPEN_REASONS
+    if kind in CANCEL_ONLY_FAILURE_KINDS or getattr(obj, "status", "") in NO_REFUND_TARGETS:
+        reasons = tuple(r for r in reasons if r != "partial")
+    match = Q()
+    for reason in reasons:
+        match |= Q(dedupe_key__startswith=_failed_key_prefix(kind, obj.pk, reason))
+    failures = Notification.objects.filter(match, type="refund_failed_owner")
+    if last is not None:
+        failures = failures.filter(created_at__gt=last)
+    return failures.exists()
+
+
 def _notify_owner_failed(
     kind: str,
     obj,
@@ -956,13 +1020,11 @@ def _notify_owner_failed(
                 + " "
                 + _("Möglicherweise wurde die Zahlung bereits erstattet — bitte in Stripe prüfen.")
             )
+    prefix = _failed_key_prefix(kind, obj.pk, reason)
     try:
         notify(
             dedupe_key=(
-                f"refund-failed:{connection.schema_name}:{kind}:{obj.pk}:{reason}:{once}"
-                if once
-                else f"refund-failed:{connection.schema_name}:{kind}:{obj.pk}:{reason}:{cents}:"
-                f"{timezone.now():%Y%m%d%H%M}"
+                f"{prefix}{once}" if once else f"{prefix}{cents}:{timezone.now():%Y%m%d%H%M}"
             ),
             type="refund_failed_owner",
             recipient=recipient,
