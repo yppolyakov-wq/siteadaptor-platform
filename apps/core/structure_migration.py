@@ -22,6 +22,7 @@ FB-33 стопка 19 M6g1: вид `text` (своя страница, хост `
 from __future__ import annotations
 
 import logging
+import time
 from collections import Counter, defaultdict
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -44,8 +45,14 @@ MEMO_VERSION = 3
 EMPTY_LH = os_.fingerprint({})
 #: виды, чей старый хост переходит к другому объекту (слаг категории и своей страницы
 #: освобождается и занимается заново); у остальных хост привязан к pk / ключу и чужим не
-#: бывает (ревью №1, M6g1 К18)
-CLAIM_KINDS = frozenset({"category", "text"})
+#: бывает (ревью №1, M6g1 К18). Выводится из `KINDS` (O2, 19-claim-kinds): хост не
+#: `<kind>:<hex>` (`object_page=False`), а по слагу объекта — у модели вида есть поле `slug`
+#: (группа акций держит хост по ключу).
+CLAIM_KINDS = frozenset(
+    code
+    for code, spec in os_.KINDS.items()
+    if not spec.object_page and any(f.name == "slug" for f in os_.model_of(code)._meta.get_fields())
+)
 #: M6g1 (E1): виды, у которых объект, рождённый «наследует» (`{"v": 1}` без пометок), может
 #: держать старые данные — блоки на хосте по слагу писали вкладка формы и импорт (список —
 #: у писателя: его пользовательская запись хранит `lh`, G1)
@@ -297,6 +304,19 @@ def _objects(kind: str):
         page = pages.get(key)
         if page is None or page.structure == {}:
             yield os_.Ref(kind, key), page
+
+
+def live_groups() -> list:
+    """Живые группы акций схемы соединения `(ключ, подпись)` — строго: сбой БД наверх, а не
+    «групп нет» (ревью O2 №1; сидер помечает по ним группы кита — пустой список молча
+    оставил бы их непомеченными при «ok» и отпечатке)."""
+    return os_._live_groups()
+
+
+def _out_of_time(state: dict) -> bool:
+    """Срок шага (`--max-seconds`) вышел — объект не начинается (ревью O2 №3)."""
+    deadline = state.get("deadline")
+    return deadline is not None and time.monotonic() >= deadline
 
 
 def _born(kind: str, config):
@@ -563,6 +583,9 @@ def _mark_mass(tenant, state: dict, kind: str, items: list, report: Report) -> N
     size = os_.MIGRATE_BATCH
     for start in range(0, len(pks), size):
         batch = pks[start : start + size]
+        if _out_of_time(state):
+            report.left[kind] += len(batch)
+            continue
         if state["dry_run"]:
             report.inherit[kind] += len(batch)
             continue
@@ -767,6 +790,9 @@ def _step(tenant, state, kind, r, obj, report, render_check, verified, mass: lis
     """Один объект прохода: старые данные → пустые в массовую пометку, иначе `_one`."""
     from apps.core.aufbau_draft import DraftConflict
 
+    if _out_of_time(state):
+        report.left[kind] += 1  # не дошли: повтор шага возьмёт
+        return
     ident = _ident(r)
     try:
         lh = legacy_hash(state["config"], r, obj)
@@ -810,13 +836,17 @@ def migrate_schema(
     dry_run: bool = False,
     render_check: Callable | None = None,
     verify_render: int | None = 3,
+    deadline: float | None = None,
 ) -> Report:
     """Перенос одной схемы (сайт соединения). `render_check(ref, obj, value) -> bool | None`
     — сверка HTML до и после (команда даёт помощник рендера; None — страницы нет, не
     сверено), не больше `verify_render` сверенных объектов на вид (None — все). Транзакцию не
     открывает: каждая запись — своя внешняя (`durable`), вызов внутри чужой транзакции —
     `RuntimeError` (Р3-D3). Сбой вида не останавливает остальные; памятка и сброс кэша —
-    в `finally`: записанные копии без сброса не остаются (ревью №6)."""
+    в `finally`: записанные копии без сброса не остаются (ревью №6). `deadline` — момент
+    `time.monotonic()`, после которого объекты не начинаются: начатый доигрывает, прочие —
+    `left` (ревью O2 №3: схема не держит ops-блокировку дольше срока шага); их записи
+    памятки пропусков теряются — повтор пересверит их заново (лишняя работа, не «Готово»)."""
     _assert_outermost()
     schema = getattr(tenant, "schema_name", "") or ""
     report = Report(schema=schema, dry_run=dry_run)
@@ -828,6 +858,7 @@ def migrate_schema(
         "new_memo": {},
         "series": defaultdict(list),
         "claimed": {},
+        "deadline": deadline,
     }
     _reload(tenant, state)
     try:
@@ -914,7 +945,17 @@ def _undo_objects(tenant, schema: str, report: Report) -> None:
                 context={"rows": done},
                 tenant_schema=schema,
             )
-        copies = marked.filter(structure__has_key="rows").order_by("pk")
+        # O2 (19-claim-kinds): строка, ставшая системной страницей (`text_system_slugs`), —
+        # не объект своей структуры: писатель откажет `gone`, копия висела бы в `left`; её
+        # копия остаётся — заметкой-сведением в выводе (ревью O2 №5), код выхода не меняет
+        system = os_.not_objects_q(kind)
+        copies = marked.filter(structure__has_key="rows")
+        if system:
+            report.notes["system"] += [
+                (kind, str(pk))
+                for pk in copies.filter(system).order_by("pk").values_list("pk", flat=True)
+            ]
+        copies = copies.exclude(system).order_by("pk")
         for obj in copies.iterator(chunk_size=os_.MIGRATE_BATCH):
             r = os_.ref(kind, obj)
             ident = _ident(r)
