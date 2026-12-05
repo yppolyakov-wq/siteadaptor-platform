@@ -10,7 +10,6 @@ S13-base-role и 9.3 — рендером (дерево `apps/core/tests/dom.py`
 import re
 from pathlib import Path
 
-import pytest
 from django.contrib.messages import constants
 from django.contrib.messages.storage.base import Message
 from django.template import Context, Template
@@ -69,7 +68,6 @@ def _strip_media(css: str, query: str) -> str:
         i = k
 
 
-@pytest.mark.xfail(strict=True, reason="8.12: правка CSS — следующим коммитом")
 def test_slider_strip_css_smooth_only_without_reduced_motion():
     """8.12: `scrollBy({behavior:"auto"})` берёт CSS `scroll-behavior` ленты — безусловный `smooth`
     у `.sf-slider-strip` при reduced-motion всё равно анимирует. `smooth` — только под
