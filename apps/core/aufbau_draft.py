@@ -1729,23 +1729,6 @@ def commit(request, tenant, code: str, *, force: bool = False, notes: list | Non
     return True
 
 
-#: R8 (ревью безопасности): разделы страницы объекта — то же право, что у формы объекта.
-#: Стопка 20 M7a (M6c2b-7): старый путь записи разделов снят — код словарь не читает;
-#: литерал держат замки реестра (`test_fb33_m6d1_kinds.py` — файл среза T1), снять с ними
-OBJECT_EDIT_VIEWS = {
-    "product": "catalog:product-edit",
-    "service": "booking:service-edit",
-    "stay": "stays:unit-edit",
-    "event": "events:edit",
-    "tour": "events:tour-edit",
-    # FB-33 стопка 19 M6d1: виды из `object_structure.KINDS`
-    "combo": "catalog:combo-edit",
-    "blog_post": "blog-edit",
-    "teacher": "events:teacher-edit",
-    "text": "content-page-edit",
-}
-
-
 def _object_faq():
     """FB-33 M2b-2b: свои вопросы FAQ объекта (`apps.core.object_faq`, ленивый импорт)."""
     from apps.core import object_faq

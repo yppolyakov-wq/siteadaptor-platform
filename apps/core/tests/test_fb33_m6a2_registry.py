@@ -35,7 +35,7 @@ def _app_files():
 
 def test_m6_kind_registry_is_single_source():
     """Шесть прежних списков видов = выводы из `KINDS` (замена списка выводом — срез-владелец)."""
-    from apps.core import aufbau_draft, detail_parts, site_schema
+    from apps.core import detail_parts, site_schema
     from apps.tenants import siteconfig
 
     assert site_schema.OBJECT_KINDS == os_.object_kinds()
@@ -43,7 +43,6 @@ def test_m6_kind_registry_is_single_source():
     assert detail_parts.OBJECT_SHARED == os_.object_shared()
     assert os_.MODULES == os_.modules()
     assert os_.LAYOUT_KINDS == os_.layout_kinds()
-    assert aufbau_draft.OBJECT_EDIT_VIEWS == os_.object_edit_views()
     assert siteconfig.OBJECT_HOST_KINDS == os_.object_host_kinds()
     # признаки состава реестра совпадают с тем, что сегодня решают модули страниц
     for code, spec in os_.KINDS.items():
@@ -56,7 +55,7 @@ def test_m6_kind_registry_is_single_source():
 
 
 def test_m6_registry_preserves_current_membership():
-    """Состав поимённо (Р1-4): у `OBJECT_SHARED` и `OBJECT_EDIT_VIEWS` нет акции. Стопка 19
+    """Состав поимённо (Р1-4): у `OBJECT_SHARED` и `object_edit_views` нет акции. Стопка 19
     M6d1: + Kombi, запись блога, учитель (хост `<kind>:<hex>`) и своя страница (по слагу)."""
     six = ("product", "service", "stay", "event", "promo", "tour")
     m6d = ("combo", "blog_post", "teacher")

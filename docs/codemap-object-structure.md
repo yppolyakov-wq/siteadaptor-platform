@@ -346,7 +346,7 @@ HTML всё равно пишет копию в откатываемой тра�
 
 | Замок | Файл | Что держит |
 |---|---|---|
-| равенство шести списков видов выводу из `KINDS` | `apps/core/tests/test_fb33_m6a2_registry.py` | `site_schema.OBJECT_KINDS`, `_OBJECT_MODELS`, `aufbau_draft.OBJECT_EDIT_VIEWS` — литералы; новый вид с `object_page=True` требует правки каждого (`OBJECT_EDIT_VIEWS` кодом не читается с M7a — снять вместе с замками) |
+| равенство шести списков видов выводу из `KINDS` | `apps/core/tests/test_fb33_m6a2_registry.py` | `site_schema.OBJECT_KINDS`, `_OBJECT_MODELS` — литералы; новый вид с `object_page=True` требует правки каждого (`aufbau_draft.OBJECT_EDIT_VIEWS` снят ревью M7a №6; маршрут формы — `KINDS[...].edit_route`) |
 | `SYSTEM_CALLER_FILES`, `WALKERS`, `test_m6_system_callers_cover_walkers` | тот же файл | кто вправе звать `write_system` и `patch_system`; обходчик обязан иметь строку `PATCH_CALLERS`; лишних в перечне нет (M7a, 18d-9) |
 | AST «колонку пишет только писатель» | тот же файл | присваивание и `update(structure=…)` вне ядра |
 | `test_m6_do_update_signature_matches_django` | `apps/core/tests/test_fb33_m6a1_field.py` | закрытое API Django под охраной `save` |
@@ -380,7 +380,7 @@ HTML всё равно пишет копию в откатываемой тра�
 3. **Переименование или удаление `structure_born`** ломает двенадцать миграций, которые её
    импортируют.
 4. **Новый вид в `KINDS`** без правки литералов `site_schema.OBJECT_KINDS`,
-   `_OBJECT_MODELS`, `aufbau_draft.OBJECT_EDIT_VIEWS` — красный замок реестра (рядом ещё литералы
+   `_OBJECT_MODELS` — красный замок реестра (рядом ещё литералы
    без замка: `_OBJECT_EDIT_URLS`, `OBJECT_WORDS`, `_OBJECT_PREVIEW_ROUTES`);
    `siteconfig.OBJECT_HOST_KINDS` и регулярка хоста выводятся из `KINDS` при импорте, то есть
    меняется и `normalize` (какие хосты считаются объектными и попадают под потолок 120).
@@ -431,9 +431,13 @@ HTML всё равно пишет копию в откатываемой тра�
 19. **Черновик приходит от клиента.** Код страницы и копия в сессии не доверенные: права — до
     чтения черновика, превью применяет черновик только к объекту с тем же кодом и только при
     `may_view`. Новая точка входа черновика без `_require` — дыра (ревью M6c2b).
-20. **«Старые данные» — одно определение `apps/core/object_structure.py::legacy_data`** (`lh`
-    переноса, строка «Seite im Shop», клон; `has_legacy_data` — его `bool`, M7a 18d-2). Счёт
-    `counts`/`own_filter` (`legacy_q`) — запрос: видит только `page_override` и хост, без кода шаблона.
+20. **«Старые данные» — одно определение `apps/core/object_structure.py::legacy_data`** (отпечаток
+    `lh` переноса; `has_legacy_data` — его `bool`, M7a 18d-2). **«Страница выглядит своей» —
+    `looks_own`** (строка «Seite im Shop», клон серии): то же сравнение, что у переноса
+    (`legacy_body` — его зовёт `structure_migration._prepare`): код шаблона и переводы без строк
+    своей не делают (ревью M7a №1). Счёт `counts`/`own_filter`/`counted_own` — запрос: хосты со
+    строками (`legacy_blocks`, пустой список — общая) и `page_override` (`legacy_q`); замок
+    равенства с `_prepare` — `apps/core/tests/test_fb33_s20_m7a.py::test_m7a_page_row_matches_own_filter`.
 
 ### Точки стопки 19, которых нет в разделах выше
 
