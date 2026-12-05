@@ -150,7 +150,7 @@ def test_deploy_script_stops_before_migrations_when_deploy_check_fails():
     check_lines = [line for line in text.splitlines() if "check --deploy" in line]
     assert check_lines, "префлайт check --deploy исчез из deploy.sh"
     assert all("|| true" not in line for line in check_lines)
-    assert text.index("check --deploy") < text.index("migrate_schemas --shared")
+    assert text.index("check --deploy") < text.index("run_locked deploy_migrate")
 
 
 # --- Ревью диффа (2026-09-09): дефекты самой команды ротации ---

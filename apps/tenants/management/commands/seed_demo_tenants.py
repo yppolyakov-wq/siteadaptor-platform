@@ -153,6 +153,8 @@ class Command(BaseCommand):
 
     def _keys(self, options) -> list[str]:
         keys = _split(options.get("kit"))
+        # ревью O1: неизвестная группа — сбой пересева (код ≠ 0), а не тихий пропуск
+        self._unknown_groups = []
         for group in _split(options.get("group")):
             if group not in KIT_GROUPS:
                 self.stderr.write(
@@ -160,6 +162,7 @@ class Command(BaseCommand):
                         f"  ✗ неизвестная группа: «{group}». Есть: {', '.join(KIT_GROUPS)}"
                     )
                 )
+                self._unknown_groups.append(group)
                 continue
             keys += kits_for_group(group)
         if not options.get("kit") and not options.get("group"):
@@ -194,6 +197,7 @@ class Command(BaseCommand):
             keys = self._changed(keys)
             options = {**options, "recreate": True}
             if not keys:
+                self._fail_if(self._unknown_groups, len(self._unknown_groups))
                 self.stdout.write(self.style.SUCCESS("Изменённых китов нет — пересев не нужен."))
                 return
         # FB-33 M3-9b: пересев удаляет и создаёт схемы — не одновременно с миграциями
@@ -212,15 +216,24 @@ class Command(BaseCommand):
             raise CommandError(str(exc)) from exc
 
     def _seed(self, keys, options):
-        done, failed = [], []
-        total = len(keys)
+        # ревью O1: неизвестный кит или группа — в сбои (код ≠ 0) в обоих режимах; известные
+        # киты при этом сеются
+        groups = list(getattr(self, "_unknown_groups", []))
+        bad_kits = [k for k in keys if k not in demo_kits.KITS]
+        for key in bad_kits:
+            self._report_unknown_kit(key)
+        total = len(keys) + len(groups)
+        keys = [k for k in keys if k in demo_kits.KITS]
+        done, failed = [], [*groups, *bad_kits]
         jobs = max(1, int(options.get("jobs") or 1))
-        if jobs > 1 and total > 1:
-            done, failed = self._seed_parallel(keys, options, jobs)
+        if jobs > 1 and len(keys) > 1:
+            done, parallel_failed = self._seed_parallel(keys, options, jobs)
+            failed += parallel_failed
             self.stdout.write(
                 self.style.SUCCESS(f"Готово: {len(done)} из {total}")
                 + (self.style.ERROR(f" · ошибки: {', '.join(failed)}") if failed else "")
             )
+            self._fail_if(failed, total)
             return
         for n, key in enumerate(keys, 1):
             if total > 1:
@@ -235,6 +248,16 @@ class Command(BaseCommand):
             self.stdout.write(
                 self.style.SUCCESS(f"Готово: {len(done)} из {total}")
                 + (self.style.ERROR(f" · ошибки: {', '.join(failed)}") if failed else "")
+            )
+        self._fail_if(failed, total)
+
+    @staticmethod
+    def _fail_if(failed: list[str], total: int) -> None:
+        """FB-33 O1 (7.5): упал хоть один кит — код выхода ≠ 0 (cron и оператор видят сбой,
+        а не «Готово»). Остальные киты к этому моменту уже досеяны."""
+        if failed:
+            raise CommandError(
+                f"Пересев с ошибками ({len(failed)} из {total}): {', '.join(failed)}"
             )
 
     def _slug(self, key: str) -> str:
@@ -323,21 +346,27 @@ class Command(BaseCommand):
     def _seed_one(self, key, options) -> bool:
         """Один кит. True — что-то сделано (создан/удалён), False — пропущен."""
         if key not in demo_kits.KITS:
-            # Заметное предупреждение: при запуске в Docker частая причина —
-            # контейнер на старом образе (нужен ./scripts/deploy.sh single
-            # для пересборки) ИЛИ опечатка в ключе. Не теряем среди логов.
-            available = ", ".join(demo_kits.KITS)
-            self.stderr.write(
-                self.style.ERROR(
-                    f"\n  ✗ Unbekannter Kit: «{key}» — wird übersprungen.\n"
-                    f"    Verfügbare Kits: {available}\n"
-                    f"    Fehlt Ihr Kit? Der Container läuft evtl. auf einem alten "
-                    f"Image — erst neu bauen:\n"
-                    f"      ./scripts/deploy.sh single   "
-                    f"(git pull + docker compose build + up -d)\n"
-                )
-            )
+            self._report_unknown_kit(key)
             return False
+        return self._seed_known(key, options)
+
+    def _report_unknown_kit(self, key) -> None:
+        # Заметное предупреждение: при запуске в Docker частая причина —
+        # контейнер на старом образе (нужен ./scripts/deploy.sh single
+        # для пересборки) ИЛИ опечатка в ключе. Не теряем среди логов.
+        available = ", ".join(demo_kits.KITS)
+        self.stderr.write(
+            self.style.ERROR(
+                f"\n  ✗ Unbekannter Kit: «{key}» — wird übersprungen.\n"
+                f"    Verfügbare Kits: {available}\n"
+                f"    Fehlt Ihr Kit? Der Container läuft evtl. auf einem alten "
+                f"Image — erst neu bauen:\n"
+                f"      ./scripts/deploy.sh single   "
+                f"(git pull + docker compose build + up -d)\n"
+            )
+        )
+
+    def _seed_known(self, key, options) -> bool:
         slug = self._slug(key)
         existing = Tenant.objects.filter(slug=slug).first()
 

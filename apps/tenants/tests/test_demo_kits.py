@@ -861,10 +861,12 @@ def test_seed_command_unknown_kit_warns_clearly():
     про пересборку контейнера (частая причина в Docker), без обращения к БД."""
     from io import StringIO
 
-    from django.core.management import call_command
+    from django.core.management import CommandError, call_command
 
     err = StringIO()
-    call_command("seed_demo_tenants", kit="does-not-exist", stderr=err)
+    # FB-33 O1 (ревью): неизвестный кит — ещё и код выхода ≠ 0, а не тихий пропуск
+    with pytest.raises(CommandError, match="does-not-exist"):
+        call_command("seed_demo_tenants", kit="does-not-exist", stderr=err)
     out = err.getvalue()
     assert "Unbekannter Kit" in out and "does-not-exist" in out
     assert "Verfügbare Kits" in out and "restaurant" in out

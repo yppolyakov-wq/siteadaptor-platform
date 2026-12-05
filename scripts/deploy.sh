@@ -190,57 +190,21 @@ step "[4/8] Preflight: deploy checks (fail-closed)"
 # (MultiFernet), довести до конца — `manage.py rotate_secrets --apply`.
 $COMPOSE run --rm web python manage.py check --deploy
 
-step "[5/8] Migrate shared (public) schema"
+step "[5/8] Migrations under one ops lock: shared schema, schema template, tenant schemas"
+# FB-33 O1 (7.4): весь отрезок миграций — под ОДНОЙ блокировкой операций над схемами (раньше
+# каждый шаг брал свою, и между шагами пересев демо успевал удалить или создать схему).
+# Шаги — в apps/core/management/commands/deploy_migrate.py, подпроцессами, исходы прежние:
+# shared упала — стоп; шаблон схемы не готов — идём дальше (схемы создаются миграциями);
+# схемы бизнесов — пропуск, если все на последней миграции (FORCE_MIGRATE=1 — прогнать
+# всегда), иначе параллельно (TENANT_MIGRATION_PROCESSES), сбой — повтор по одной схеме;
+# lock_timeout 3 с на DDL схем бизнесов (FB-33 M6a1) ставит сама команда.
+# Блокировку ждём OPS_LOCK_TIMEOUT секунд один раз — до первого шага; не дождались — стоп,
+# схемы не тронуты.
 rc=0
 # shellcheck disable=SC2086
-$COMPOSE run --rm $LOCK_ENV web python manage.py run_locked migrate_schemas --shared || rc=$?
+$COMPOSE run --rm $LOCK_ENV -e FORCE_MIGRATE="${FORCE_MIGRATE:-0}" web python manage.py run_locked deploy_migrate || rc=$?
 if [ "$rc" = "$LOCK_BUSY" ]; then lock_busy_stop; fi
 if [ "$rc" != "0" ]; then exit "$rc"; fi
-
-step "[6a/8] Schema template (fast schema creation)"
-# T-10 D-1: шаблон, копией которого создаются новые схемы (регистрация, пересев демо).
-# Идемпотентно; свежий шаблон — секунды. Сбой не валит деплой: без шаблона схемы
-# создаются прежним путём миграциями.
-# Под той же блокировкой: пересев демо создаёт схемы копией шаблона.
-rc=0
-# shellcheck disable=SC2086
-$COMPOSE run --rm $LOCK_ENV web python manage.py run_locked ensure_template_schema || rc=$?
-if [ "$rc" = "$LOCK_BUSY" ]; then lock_busy_stop; fi
-if [ "$rc" != "0" ]; then
-	echo "    шаблон не готов — новые схемы будут создаваться миграциями"
-fi
-
-step "[6b/8] Migrate tenant schemas"
-# T-10: если по всем схемам применять нечего — шаг пропускается (раньше сотня схем
-# проходилась по одной на каждом деплое). Иначе — параллельно
-# (TENANT_MIGRATION_PROCESSES, по умолчанию 3). FORCE_MIGRATE=1 — прогнать всегда.
-if [ "${FORCE_MIGRATE:-0}" != "1" ] \
-	&& $COMPOSE run --rm web python manage.py migration_state --check; then
-	echo "    все схемы на последней миграции — пропуск"
-else
-	# Сбой параллельного прогона (взаимная блокировка на public-таблицах и т. п.) —
-	# повтор по одной схеме: миграции атомарны, применённое не повторяется.
-	# Занятая блокировка (код LOCK_BUSY) — не сбой миграций: повтор ждал бы её ещё раз.
-	# FB-33 M6a1: lock_timeout 3 с на каждую DDL схем (переменная PGOPTIONS libpq, слитно —
-	# раскрывается без кавычек): долгая транзакция витрины даёт отказ и повтор, а не очередь
-	# за ACCESS EXCLUSIVE. Действует на все будущие миграции схем. Один раз перед миграциями —
-	# печать действующего значения тем же окружением (`OPTIONS["options"]` у БД перебил бы
-	# PGOPTIONS; замок `test_m6_databases_options_do_not_override_pgoptions`).
-	$COMPOSE run --rm -e PGOPTIONS=-clock_timeout=3000 web python manage.py shell -c "from django.db import connection; c = connection.cursor(); c.execute('SHOW lock_timeout'); print('    lock_timeout миграций схем:', c.fetchone()[0])" \
-		|| echo "    lock_timeout не прочитан — миграции идут дальше"
-	rc=0
-	# shellcheck disable=SC2086
-	$COMPOSE run --rm $LOCK_ENV -e PGOPTIONS=-clock_timeout=3000 web python manage.py run_locked migrate_schemas --tenant --executor=multiprocessing || rc=$?
-	if [ "$rc" = "$LOCK_BUSY" ]; then lock_busy_stop; fi
-	if [ "$rc" != "0" ]; then
-		echo "    параллельно не вышло — повтор по одной схеме"
-		rc=0
-		# shellcheck disable=SC2086
-		{ $COMPOSE run --rm $LOCK_ENV -e PGOPTIONS=-clock_timeout=3000 web python manage.py run_locked migrate_schemas --tenant; } || rc=$?
-		if [ "$rc" = "$LOCK_BUSY" ]; then lock_busy_stop; fi
-		if [ "$rc" != "0" ]; then exit "$rc"; fi
-	fi
-fi
 # collectstatic делает сам web при старте (compose). Отдельный шаг `run --rm
 # collectstatic` писал во временный контейнер и только тратил время (T-10).
 # L4/T1-b: .mo компилируются при СБОРКЕ ОБРАЗА (Dockerfile, msgfmt).
