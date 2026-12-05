@@ -484,13 +484,17 @@ EVENT_INPUT_KEY = "event_input"
 #: Сколько секунд слот ждёт гостя (дольше — введённое не возвращается).
 EVENT_INPUT_TTL = 30 * 60
 _EVENT_INPUT_FIELDS = ("name", "email", "phone")
+#: Поля брони, которые отказ может назвать причиной (`aria-invalid` + текст отказа в карточке).
+_EVENT_REFUSAL_FIELDS = ("name", "email", "phone", "voucher_code", "waiver_name")
 
 
-def _keep_event_input(request, event, errors) -> None:
+def _keep_event_input(request, event, errors, message="") -> None:
     """FB-33 D6: ошибка поля не стирает введённое. Берём только известное: имя, контакты,
-    число мест, ответы на ВОПРОСЫ ЭТОГО события (`q0…`, не больше их числа) и годные поля
-    анкеты (ключи реестра, без полей с ошибкой) — каждое не длиннее `VALUE_MAX`. Слот один
-    на сессию: новый перезаписывает прежний. В журнал не пишется."""
+        число мест, ответы на ВОПРОСЫ ЭТОГО события (`q0…`, не больше их числа) и годные поля
+        анкеты (ключи реестра, без полей с ошибкой) — каждое не длиннее `VALUE_MAX`. Слот один
+        на сессию: новый перезаписывает прежний. В журнал не пишется. E1: текст отказа (`message`)
+    и поле-причина (`invalid`) — в том же слоте; сессию, созданную отказом, не держим дольше
+    `EVENT_INPUT_TTL` (PII не живёт 14 дней)."""
     post = request.POST
     cap = registration.VALUE_MAX
 
@@ -509,6 +513,8 @@ def _keep_event_input(request, event, errors) -> None:
         k: v for k, v in collected.items() if k not in errors and k not in registration.NO_ECHO_KEYS
     }
     data["errors"] = [k for k in errors if k in registration.VALID_KEYS]
+    data["invalid"] = [k for k in errors if k in _EVENT_REFUSAL_FIELDS]
+    data["error"] = str(message)
     data.update(_kept_choices(event, post))
     try:
         request.session[EVENT_INPUT_KEY] = {
@@ -516,6 +522,8 @@ def _keep_event_input(request, event, errors) -> None:
             "data": data,
             "ts": int(time.time()),
         }
+        if settings.SESSION_COOKIE_NAME not in request.COOKIES:
+            request.session.set_expiry(EVENT_INPUT_TTL)
     except Exception:  # noqa: BLE001 — хранилище сессий недоступно: бронь всё равно отклонена
         logger.warning(
             "event input not kept in session (event %s): guest re-enters the form",
@@ -593,12 +601,15 @@ def _event_form_input(event, data) -> dict:
         )
         first = first and not bad
     extras = data.get("extras") if isinstance(data.get("extras"), list) else []
+    invalid = data.get("invalid") if isinstance(data.get("invalid"), list) else []
     return {
         **{k: str(data.get(k) or "") for k in _EVENT_INPUT_FIELDS},
         "quantity": data.get("quantity") if isinstance(data.get("quantity"), int) else 1,
         "questions": questions,
         "fields": fields,
         "has_error": any(f["error"] for f in fields),
+        "error": str(data.get("error") or ""),
+        "invalid": [str(k) for k in invalid if k in _EVENT_REFUSAL_FIELDS],
         "tier": str(data.get("tier") or ""),
         "extras": [str(x) for x in extras],
         "stay_unit": str(data.get("stay_unit") or ""),
@@ -606,13 +617,31 @@ def _event_form_input(event, data) -> dict:
     }
 
 
-def _refuse(request, event, message, errors=()):
-    """S13-event-early, S13-event-anchor: отказ брони — сообщение, введённое ждёт гостя в
-    форме (один раз, `_keep_event_input`), возврат к форме (`#buchen`), а не к началу
-    страницы: без JS гость иначе не видит ни формы, ни ошибки."""
-    messages.error(request, message)
-    _keep_event_input(request, event, list(errors))
+def _event_anchor(event):
     return redirect(reverse("storefront-event", args=[event.pk]) + "#buchen")
+
+
+def _refuse(request, event, message, errors=(), keep=True):
+    """S13-event-early, S13-event-anchor: отказ брони — текст отказа и введённое ждут гостя
+    в карточке брони (один раз, `_keep_event_input`), возврат к форме (`#buchen`), а не к
+    началу страницы: без JS гость иначе не видит ни формы, ни ошибки. `keep=False` (лимит
+    без cookie сессии) — ни сессии, ни запросов к БД: текст уходит обычным сообщением."""
+    if not keep:
+        messages.error(request, message)
+        return _event_anchor(event)
+    _keep_event_input(request, event, list(errors), message)
+    return _event_anchor(event)
+
+
+def _overlong_contact(post):
+    """E1: имя, телефон, e-mail длиннее полей покупателя — поле-причина (иначе 500 в сервисе)."""
+    from apps.promotions.models import Customer
+
+    for field in ("name", "phone", "email"):
+        cap = Customer._meta.get_field(field).max_length
+        if len((post.get(field) or "").strip()) > cap:
+            return field
+    return None
 
 
 def veranstaltung_book(request, pk):
@@ -623,11 +652,18 @@ def veranstaltung_book(request, pk):
     if request.POST.get("website"):  # honeypot
         return redirect("storefront-event", pk=pk)
     if ratelimit.hit("event", ratelimit.client_ip(request), limit=RL_LIMIT, window=RL_WINDOW):
-        return _refuse(request, event, _("Zu viele Versuche. Bitte später erneut."))
+        # без cookie сессии не создаём её на каждый запрос сверх лимита (и не ходим в БД)
+        has_session = settings.SESSION_COOKIE_NAME in request.COOKIES
+        return _refuse(
+            request, event, _("Zu viele Versuche. Bitte später erneut."), keep=has_session
+        )
 
     name = request.POST.get("name", "").strip()
     if not name:
-        return _refuse(request, event, _("Please tell us your name."))
+        return _refuse(request, event, _("Please tell us your name."), ("name",))
+    overlong = _overlong_contact(request.POST)
+    if overlong:
+        return _refuse(request, event, registration.error_summary(1), (overlong,))
     try:
         qty = max(1, min(int(request.POST.get("quantity", "1")), 50))
     except (TypeError, ValueError):
@@ -706,9 +742,9 @@ def veranstaltung_book(request, pk):
     except StayUnavailable:
         return _refuse(request, event, _("Sorry, the selected room is no longer available."))
     except services.PromoInvalid:
-        return _refuse(request, event, _("This voucher code is not valid."))
+        return _refuse(request, event, _("This voucher code is not valid."), ("voucher_code",))
     except services.WaiverRequired:
-        return _refuse(request, event, _("Please sign the waiver to register."))
+        return _refuse(request, event, _("Please sign the waiver to register."), ("waiver_name",))
     except option_trackers.PoolFull as exc:
         return _refuse(
             request,
@@ -786,11 +822,13 @@ def veranstaltung_waitlist(request, pk):
         limit=RL_LIMIT,
         window=RL_WINDOW,
     ):
-        return HttpResponse(status=429)
+        # E1: как у брони — к форме с сообщением (сообщение — cookie, сессию не пишем)
+        messages.error(request, _("Zu viele Versuche. Bitte später erneut."))
+        return _event_anchor(event)
     email = (request.POST.get("email") or "").strip()
     if not email:
         messages.error(request, _("Please enter a valid email."))
-        return redirect("storefront-event", pk=pk)
+        return _event_anchor(event)
     try:
         qty = max(1, min(int(request.POST.get("quantity", "1")), 50))
     except (TypeError, ValueError):

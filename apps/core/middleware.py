@@ -606,11 +606,18 @@ class SuspendedTenantMiddleware:
         return self.get_response(request)
 
 
+#: FB-33 E1 (ревью): nonce в заголовок CSP — только когда nonce несут ВСЕ инлайн-скрипты
+#: страницы (срез A1: `_base.html`, `_media_gallery.html`, `_point_map.html`). С nonce в
+#: `script-src` браузер перестаёт верить `'unsafe-inline'`, и скрипты без nonce уходят в
+#: отчёты нарушений (в блокирующем режиме — ломаются). До A1 заголовок прежний.
+CSP_NONCE_IN_HEADER = False
+
+
 class CSPNonce:
     """FB-33 E1: nonce инлайн-скриптов одного ответа (`request.csp_nonce`).
 
     Ленивый по смыслу: в заголовок CSP попадает, только если шаблон его вывел
-    (`nonce="{{ request.csp_nonce }}"`). Иначе политика прежняя — с nonce в `script-src`
+    (`nonce="{{ request.csp_nonce }}"`) и включён `CSP_NONCE_IN_HEADER`. Иначе политика прежняя — с nonce в `script-src`
     браузер перестаёт верить `'unsafe-inline'`, и скрипты без nonce на остальных
     страницах ушли бы в отчёты нарушений."""
 
@@ -657,7 +664,7 @@ class CSPReportOnlyMiddleware:
             and "Content-Security-Policy-Report-Only" not in response
             and response.get("Content-Type", "").startswith("text/html")
         ):
-            if nonce.used:
+            if CSP_NONCE_IN_HEADER and nonce.used:
                 policy = _policy_with_nonce(policy, nonce.value)
             uri = getattr(settings, "CSP_REPORT_URI", "") or ""
             response["Content-Security-Policy-Report-Only"] = (

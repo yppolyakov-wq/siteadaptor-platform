@@ -1,7 +1,8 @@
 """FB-33 стопка 20, срез E1: страница события — CSP-nonce, подписи полей, якорь, ранние отказы,
 месяц календаря.
 
-- S13-csp: инлайн-скрипты страницы события несут nonce, заголовок CSP — тот же nonce;
+- S13-csp: инлайн-скрипты страницы события несут nonce запроса; в заголовок CSP он идёт
+  только с `CSP_NONCE_IN_HEADER` (включит срез A1, ревью E1);
 - S13-event-form: имя, e-mail, телефон брони и листа ожидания — с подписью и `maxlength`;
 - S13-event-anchor: отказ брони без JS возвращает к форме (`#buchen`);
 - S13-event-early: ранний отказ (имя, 429, нет мест, промокод) не теряет введённое;
@@ -14,11 +15,13 @@ from datetime import timedelta
 from unittest import mock
 
 import pytest
+from django.conf import settings
 from django.http import HttpResponse
 from django.template import Context, Template
 from django.test import RequestFactory
 from django.utils import timezone, translation
 
+from apps.core import middleware
 from apps.core.middleware import CSPReportOnlyMiddleware
 from apps.events import public_views
 from apps.events.models import Event, Ticket
@@ -42,7 +45,10 @@ def _nonce_of(header):
     return found.group(1) if found else None
 
 
-def test_event_page_inline_scripts_carry_header_nonce():
+def test_event_page_inline_scripts_carry_request_nonce(monkeypatch):
+    """Код для A1 готов: при включённом `CSP_NONCE_IN_HEADER` скрипты страницы события и
+    заголовок несут один nonce (по умолчанию выключен — `test_fb33_e1_review_fixes`)."""
+    monkeypatch.setattr(middleware, "CSP_NONCE_IN_HEADER", True)
     event = _event()
     request = _req("get")
     resp = CSPReportOnlyMiddleware(lambda r: public_views.veranstaltung_detail(r, pk=event.pk))(
@@ -65,7 +71,8 @@ def test_event_template_every_inline_script_has_nonce():
     assert tags and all('nonce="{{ request.csp_nonce }}"' in t for t in tags)
 
 
-def test_nonce_fresh_per_request_and_absent_when_unused():
+def test_nonce_fresh_per_request_and_absent_when_unused(monkeypatch):
+    monkeypatch.setattr(middleware, "CSP_NONCE_IN_HEADER", True)
     tpl = Template('<script nonce="{{ request.csp_nonce }}">1</script>')
 
     def view(request):
@@ -129,8 +136,11 @@ def _refused(case):
     if case == "voucher":
         data["voucher_code"] = "GS-NOPE00"
     if case == "429":
+        # гость с сессией: без cookie сверх лимита ввод не хранится (ревью E1, п. 3)
+        request = _req("post", data)
+        request.COOKIES[settings.SESSION_COOKIE_NAME] = "stand-in"
         with mock.patch.object(public_views.ratelimit, "hit", return_value=True):
-            request, resp = _book(event, data)
+            resp = public_views.veranstaltung_book(request, pk=event.pk)
     else:
         request, resp = _book(event, data)
     return event, request, resp

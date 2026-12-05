@@ -293,7 +293,7 @@ GUARD_MODULES = (
     "apps/promotions/tests/test_fb31p3_promo_golden.py",
 )
 #: отпечаток трёх каталогов на верхушке M6a2 (6647907) — эталоны не переснимаются (§12.2)
-GUARD_DIGEST = "fa031a672278e2f24387d91366e912a964844cca589bceb3afed69b93fbd0714"  # стопка 20 E1: подписи и maxlength полей брони события (решение владельца 2026-12-05)
+GUARD_DIGEST = "ffb740a0f1385f2b5444e07d80771fe629962a2f70455f22a4368fec50762472"  # стопка 20 E1: подписи и maxlength полей брони, maxlength промокода (решение владельца 2026-12-05)
 
 
 def _digest() -> str:

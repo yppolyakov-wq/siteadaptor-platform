@@ -19,6 +19,8 @@ from django.conf import settings
 from django.contrib.messages import get_messages
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
+from django.utils import translation
+from django.utils.translation import gettext
 
 from apps.core.middleware import CSPReportOnlyMiddleware
 from apps.events import public_views
@@ -32,9 +34,16 @@ pytestmark = pytest.mark.django_db
 ERRORS = {
     "name": "Please tell us your name.",
     "429": "Zu viele Versuche. Bitte später erneut.",
-    "soldout": "Sorry, only 1 seats left.",
+    "soldout": "Sorry, only %(n)s seats left.",
     "voucher": "This voucher code is not valid.",
 }
+
+
+def _text(msgid):
+    """Текст сообщения так, как его видит гость (язык брони — `LANGUAGE_CODE`)."""
+    with translation.override(settings.LANGUAGE_CODE):
+        text = gettext(msgid)
+    return text % {"n": 1} if "%(n)s" in msgid else text
 
 
 @pytest.fixture(autouse=True)
@@ -79,7 +88,7 @@ def _section(html):
 def test_refusal_message_inside_booking_section_once(case):
     event, request, _resp = _refused(case)
     _r, html = _detail(event, session_from=request)
-    text = ERRORS[case]
+    text = _text(ERRORS[case])
     assert html.count(text) == 1, "сообщение отказа не один раз на странице"
     section = _section(html)
     assert text in section.split("<form", 1)[0], "текст отказа не перед формой в #buchen"
@@ -208,7 +217,7 @@ def test_waitlist_refusal_returns_to_anchor_with_message(case, text):
     data = {"name": "Anna", "email": "" if case == "no_email" else "anna@gast.de"}
     request, resp = _waitlist(event, data, limited=case == "429")
     assert resp.status_code == 302 and resp.url.endswith("#buchen"), resp
-    assert [str(m) for m in get_messages(request)] == [text]
+    assert [str(m) for m in get_messages(request)] == [_text(text)]
     assert request.session.modified is False
 
 
