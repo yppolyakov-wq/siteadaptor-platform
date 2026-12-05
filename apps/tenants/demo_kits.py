@@ -25189,7 +25189,7 @@ def _mark_legacy_groups(tenant, cfg: dict, key: str, busy: list | None = None) -
             pages = {p.key: p for p in model.objects.all()}
             # O2 (18d-7, ревью №1): публичный строгий вход — сбой чтения групп роняет кит (без
             # отпечатка: `--changed` повторит), а не молча оставляет группы непомеченными
-            for group in sorted({k for k, _label in structure_migration.live_groups()}):
+            for group in sorted({k for k, _label in os_.live_groups()}):
                 page = pages.get(group)
                 if page is not None and page.structure != {}:
                     continue

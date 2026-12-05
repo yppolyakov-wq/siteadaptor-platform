@@ -288,7 +288,6 @@ def test_storefront_caps_questions_by_kind():
 
 def test_commit_is_called_with_the_request_user():
     src = (ROOT / "apps/core/aufbau_draft.py").read_text()
-    assert 'draft["items"], getattr(request, "user", None), draft, notes, force' in src
     assert "_object_faq().commit(locked, kind, draft, user, notes, force)" in src
     for path in (ROOT / "apps").rglob("*.py"):
         rel = path.relative_to(ROOT).as_posix()

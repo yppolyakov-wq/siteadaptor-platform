@@ -32,27 +32,6 @@ def _can_preview(request) -> bool:
     return view_perms.allowed(user, "content-pages", "GET")
 
 
-def _text_flow(config, host: str) -> dict:
-    """Поток своей страницы (`page_flow`, `tail_part`): строки хоста и разделы в порядке
-    `page_detail.order` (решение 14; у своей копии — её `sections.order`, его кладёт
-    `detail_parts.page_config`). Своих блоков нет — прежняя разметка."""
-    from apps.core import detail_parts
-    from apps.tenants import siteconfig
-
-    if not ((config or {}).get("page_blocks") or {}).get(host):
-        return {"page_flow": [], "tail_part": "after"}
-    norm = siteconfig.normalize(config)
-    rows = siteconfig.page_rows(norm, host)
-    module = detail_parts.module_of(host)
-    order = detail_parts.locked_in_place(detail_parts.full_order(norm, module), host)
-    hidden = siteconfig.detail_section_hidden(norm, module)
-    shown = [k for k in order if k not in hidden]
-    return {
-        "page_flow": detail_parts.flow(rows, host, shown, all_order=order),
-        "tail_part": detail_parts.tail_part(rows, host, order),
-    }
-
-
 def _text_blocks(request, raw, page, own_page) -> dict:
     """FB-33 стопка 19 M6e1: блоки своей страницы по её эффективной странице `own_page`.
 
@@ -64,13 +43,13 @@ def _text_blocks(request, raw, page, own_page) -> dict:
 
     host = f"{detail_parts.PAGE_PREFIX}{page.slug}"
     if object_structure.reads_old_host(raw, host, getattr(own_page, "state", None)):
-        return {"pb_host": host, "pb_shared": False, **_text_flow(raw, host)}
+        return {"pb_host": host, "pb_shared": False, **detail_parts.flow_ctx(raw, host)}
     config = detail_parts.request_page_config(request, raw, own_page)
     return {
         "own_page": own_page,
         "pb_host": own_page.shared_host,
         "pb_shared": True,
-        **_text_flow(config, own_page.shared_host),
+        **detail_parts.flow_ctx(config, own_page.shared_host),
     }
 
 

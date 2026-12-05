@@ -879,13 +879,6 @@ def object_row(config: dict, code: str):
 CATEGORY_ROWS_MAX = 200
 
 
-def category_code(slug: str) -> str:
-    from apps.tenants import siteconfig
-
-    host = siteconfig.category_host(slug)
-    return f"{CATEGORY}@{host}" if host else ""
-
-
 def category_pages(config: dict) -> list[SubPage]:
     """Категории, у которых может быть своя схема: сначала те, у кого она уже есть, затем
     остальные по названию. Один запрос; адрес длиннее хоста — без строки."""
@@ -5114,13 +5107,15 @@ def own_filter(config: dict, kind: str):
     """Q «своих» страниц вида — то же условие, что у счёта `object_structure.counts`: копии
     (`own_q`) плюс объекты `{}` со старыми отличиями (страница такого объекта открывается по
     коду так же). Один фильтр для выбора страницы и имён «Gilt für» (ревью M6c3 sec MEDIUM-1;
-    паритет со счётом — замок `test_own_lists_follow_counts_with_legacy`)."""
+    паритет со счётом — замок `test_own_lists_follow_counts_with_legacy`). Как и счёт, без
+    сборки кандидата: no-op `page_override` и хост, равный копии общих блоков, — «свои», хотя
+    перенос, строка и клон (`object_structure.looks_own`) — «наследует» (ловушка 20 карты)."""
     from django.db.models import Q
 
     from apps.core import object_structure
     from apps.tenants import siteconfig
 
-    blocks = (config or {}).get("page_blocks") or {}
+    blocks = object_structure.legacy_blocks(config)  # ревью M7a №1: пустой хост — общая
     legacy = Q(structure={})
     if kind == PROMO_GROUP:
         olds = [g for g, _l in _live_promo_groups() if siteconfig.promo_group_host(g) in blocks]
@@ -5157,7 +5152,7 @@ def counted_own(config: dict, r, obj) -> bool:
         return False
     if obj is None and r.kind != PROMO_GROUP:
         return False
-    blocks = (config or {}).get("page_blocks") or {}
+    blocks = object_structure.legacy_blocks(config)
     if object_structure.legacy_host(r, obj) in blocks:
         return True
     return r.kind not in (CATEGORY, PROMO_GROUP) and bool(getattr(obj, "page_override", None))

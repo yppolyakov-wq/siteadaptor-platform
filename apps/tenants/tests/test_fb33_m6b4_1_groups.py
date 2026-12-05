@@ -46,7 +46,7 @@ def test_m6_seed_kit_groups_with_entry_not_read_legacy():
 
     spec = demo_kits.KITS["aktionsmarkt"].config_patch["promo_groups"]
     tenant = _seed("aktionsmarkt", "grocery")
-    live = {k for k, _l in os_._live_groups()}
+    live = {k for k, _l in os_.live_groups()}
     keys = sorted(k for k in spec if k in live and promo_types.settings_for(spec, k).get("style"))
     assert "Wochenangebote" in keys
     pages = {p.key: p for p in PromoGroupPage.objects.filter(key__in=keys)}

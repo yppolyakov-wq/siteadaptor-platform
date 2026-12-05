@@ -92,7 +92,7 @@
 | `form_fields[форма]` | `apps/core/form_spec.py::put` (ввод — `apps/core/form_spec.py::parse_post`, слияние с чужой правкой — `apps/core/form_spec.py::merge`) | `commit` через `apps/core/aufbau_draft.py::form_state`; показ в черновике — `apps/core/aufbau_draft.py::_put_form` |
 | `faq`, `i18n[*].faq` | `apps/core/faq_content.py::put` (переводы за вопросом — `apps/core/faq_content.py::remap_overlay`, `apps/core/faq_content.py::apply_explicit`) | `commit`; Студия (`apps/core/views.py::home_builder_view`) |
 | `section_titles["faq"]` | `apps/core/faq_content.py::put_title` | `commit`, `overlay` |
-| свои вопросы объекта | `apps/core/object_faq.py::put`; из формы объекта — `apps/core/object_faq.py::save_from_form` после `apps/core/object_faq.py::lock_fresh`; из окна — `apps/core/object_faq.py::window_op` → `apps/core/object_faq.py::commit` | `aufbau_draft._commit_object`, формы объектов в приложениях |
+| свои вопросы объекта | `apps/core/object_faq.py::put`; из формы объекта — `apps/core/object_faq.py::save_from_form` после `apps/core/object_faq.py::lock_fresh`; из окна — `apps/core/object_faq.py::window_op` → `apps/core/object_faq.py::commit` | `aufbau_draft._own_commit`, формы объектов в приложениях |
 | тексты секций главной | `apps/core/home_texts.py::put` (форма Студии — `apps/core/home_texts.py::put_form`; канва и мастер — `apps/core/home_texts.py::set_text`; окно — `apps/core/home_texts.py::window_op` → `apps/core/home_texts.py::commit`) | Студия, `apps/core/views.py::site_inline_edit`, `commit` |
 | переводы текстов блока из окна | `apps/core/block_i18n.py::take` (в черновик), `apps/core/block_i18n.py::apply` (в конфиг), `apps/core/block_i18n.py::drop` (блок удалён), `apps/core/block_i18n.py::check` (конфликт до записи) | `aufbau_draft.op`, `commit` |
 | шапка страницы | `apps/core/page_title.py::put_head` | `apps/core/aufbau_draft.py::_put_title` |
@@ -192,7 +192,7 @@ zeigen» и SEO → `store_items` → чистка подписей плашек
 вьюхи под `login_required`. Страница своей структуры дополнительно: на GET — право просмотра вида
 (иначе `templates/tenant/schema_no_access.html`, 403), на каждой операции черновика —
 `apps/core/aufbau_draft.py::_require` (оба права, `user=None` = отказ). Свои вопросы объекта — право
-формы объекта (`apps/core/aufbau_draft.py::OBJECT_EDIT_VIEWS`). Охват «Den ganzen Typ» —
+формы объекта (`Kind.edit_route` в `apps/core/object_structure.py::KINDS`, проверка — `apps/core/object_faq.py`). Охват «Den ganzen Typ» —
 `apps/core/list_panel.py::scope_allowed`; отозванное право снимает охват и в показе, и в записи.
 
 **Валидация на границе.**

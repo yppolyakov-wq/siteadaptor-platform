@@ -35,7 +35,7 @@ def _app_files():
 
 def test_m6_kind_registry_is_single_source():
     """Шесть прежних списков видов = выводы из `KINDS` (замена списка выводом — срез-владелец)."""
-    from apps.core import aufbau_draft, detail_parts, site_schema
+    from apps.core import detail_parts, site_schema
     from apps.tenants import siteconfig
 
     assert site_schema.OBJECT_KINDS == os_.object_kinds()
@@ -43,7 +43,6 @@ def test_m6_kind_registry_is_single_source():
     assert detail_parts.OBJECT_SHARED == os_.object_shared()
     assert os_.MODULES == os_.modules()
     assert os_.LAYOUT_KINDS == os_.layout_kinds()
-    assert aufbau_draft.OBJECT_EDIT_VIEWS == os_.object_edit_views()
     assert siteconfig.OBJECT_HOST_KINDS == os_.object_host_kinds()
     # признаки состава реестра совпадают с тем, что сегодня решают модули страниц
     for code, spec in os_.KINDS.items():
@@ -56,7 +55,7 @@ def test_m6_kind_registry_is_single_source():
 
 
 def test_m6_registry_preserves_current_membership():
-    """Состав поимённо (Р1-4): у `OBJECT_SHARED` и `OBJECT_EDIT_VIEWS` нет акции. Стопка 19
+    """Состав поимённо (Р1-4): у `OBJECT_SHARED` и `object_edit_views` нет акции. Стопка 19
     M6d1: + Kombi, запись блога, учитель (хост `<kind>:<hex>`) и своя страница (по слагу)."""
     six = ("product", "service", "stay", "event", "promo", "tour")
     m6d = ("combo", "blog_post", "teacher")
@@ -164,7 +163,6 @@ SYSTEM_CALLER_FILES = {
     "apps/core/list_blocks.py",
     "apps/core/management/commands/drop_stray_site_search.py",
     "apps/core/management/commands/detach_quick_links.py",
-    "apps/tenants/demo_i18n.py",
     "apps/tenants/demo_kits.py",
     "apps/promotions/tasks.py",
     "apps/core/management/commands/migrate_object_structures.py",
@@ -200,6 +198,10 @@ def test_m6_system_callers_cover_walkers():
             assert rel in SYSTEM_CALLER_FILES, (rel, name)
             used.setdefault(rel, set()).add(caller)
     assert set(WALKERS.values()) == set(os_.PATCH_CALLERS)
+    # стопка 20 M7a (18d-9): в перечне нет лишних — каждый зовёт системный вход сам или
+    # через клон ядра (`object_structure.clone` → `write_system(caller="clone")`)
+    for rel in SYSTEM_CALLER_FILES - set(used) - {WRITER}:
+        assert "object_structure.clone(" in (ROOT / rel).read_text(), f"{rel} без вызовов"
     for rel, caller in WALKERS.items():
         assert caller in used.get(rel, set()), f"обходчик {rel} не пишет через patch_system"
 

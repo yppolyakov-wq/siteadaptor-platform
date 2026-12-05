@@ -87,14 +87,13 @@ def obj_config():
 
 
 def test_m6d_new_kinds_in_registry():
-    """Четыре вида — в `KINDS`; литералы `site_schema`/`aufbau_draft` — выводы реестра (К4)."""
+    """Четыре вида — в `KINDS`; литералы `site_schema` — выводы реестра (К4)."""
     for kind, (shared, edit, listing) in NEW.items():
         spec = os_.KINDS[kind]
         assert spec.shared == shared, kind
         assert spec.edit_route == edit and spec.list_route == listing, kind
         assert not spec.has_layout, kind
         assert spec.like_all and spec.for_all and spec.objects, kind
-        assert aufbau_draft.OBJECT_EDIT_VIEWS[kind] == edit, kind
         assert os_.model_of(kind)._meta.get_field("structure"), kind
     # хост `<kind>:<hex>` — у Kombi, блога, учителя; своя страница адресуется слагом
     assert {"combo", "blog_post", "teacher"} <= set(os_.object_kinds())

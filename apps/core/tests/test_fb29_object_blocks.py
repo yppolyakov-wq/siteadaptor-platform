@@ -283,7 +283,6 @@ def test_position_is_presence_minimal():
     # never_writes_structure`); хранение — по-прежнему минимальное
     assert ost.clean({"blocks_first": "1"}, "catalog") == {"blocks_first": True}
     assert ost.clean({"blocks_first": ""}, "catalog") == {}
-    assert ost.deviations(SimpleNamespace(page_override={"blocks_first": True}), "catalog") == 0
 
 
 def test_detail_templates_render_own_blocks_on_both_sides():
@@ -303,7 +302,6 @@ def test_detail_templates_render_own_blocks_on_both_sides():
 
 def test_deleting_a_tour_in_the_cabinet_takes_its_blocks_along():
     """T1: тур удаляется насовсем — хост его блоков не остаётся призраком."""
-    from types import SimpleNamespace
 
     from django.contrib.messages.storage.fallback import FallbackStorage
 

@@ -672,7 +672,9 @@ def page_flow(config, host: str, *, normalized: bool = False) -> list[dict]:
 
 def flow_ctx(config, host: str, *, normalized: bool = False) -> dict:
     """FB-32 S6a: контекст витрины текстовой страницы — `page_flow` (пусто — прежняя
-    разметка) и `tail_part` (блоки после последнего раздела)."""
+    разметка) и `tail_part` (блоки после последнего раздела). Порядок разделов: у закреплённого
+    (`fixed_order`) — реестра; иначе сохранённый `<module>_detail.order` с 🔒 на месте (своя
+    страница, решение 14; у копии его кладёт `page_config`) — стопка 20 M7a, 19-text-flow."""
     from apps.tenants import siteconfig
 
     if not normalized and not ((config or {}).get("page_blocks") or {}).get(host):
@@ -680,8 +682,12 @@ def flow_ctx(config, host: str, *, normalized: bool = False) -> dict:
         return {"page_flow": [], "tail_part": "after"}
     norm = config if normalized else siteconfig.normalize(config)
     rows = siteconfig.page_rows(norm, host)
-    keys = list(flow_section_keys(host))
-    hidden = siteconfig.detail_section_hidden(norm, module_of(host))
+    module = module_of(host)
+    if fixed_order(host):
+        keys = list(flow_section_keys(host))
+    else:
+        keys = locked_in_place(full_order(norm, module), host)
+    hidden = siteconfig.detail_section_hidden(norm, module)
     items = flow(rows, host, [k for k in keys if k not in hidden], all_order=keys)
     return {"page_flow": items, "tail_part": tail_part(rows, host, keys)}
 
@@ -872,10 +878,7 @@ def draft_applies(request, kind: str, obj) -> bool:
     draft = own_draft(request)
     if draft is None or not _may_view(request, kind):
         return False
-    # `page` применяет только сброс или копию-словарь (E9: без них страница — сохранённая)
-    if not (draft.get("reset") or isinstance(draft.get("copy"), dict)):
-        return False
-    return draft["code"] == object_structure.code_of(object_structure.ref(kind, obj), obj)
+    return object_structure.applies_draft(draft, object_structure.ref(kind, obj), obj)
 
 
 def _may_view(request, kind: str) -> bool:
