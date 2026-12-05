@@ -126,7 +126,7 @@
 
         <div class="grid sm:grid-cols-2 gap-3 {% if delivery_enabled %}border-t border-gray-100 pt-4{% endif %}">
           <div class="sm:col-span-2">
-            <label class="block text-sm font-medium mb-1" for="id_name">{% trans "Name" %} *</label>
+            <label class="block text-sm font-medium mb-1" for="id_name">{% trans "Name" %}<span aria-hidden="true"> *</span><span class="sr-only"> ({% trans "Pflichtfeld" %})</span></label>
             <input id="id_name" name="name" type="text" required value="{% firstof checkout_input.name account_customer.name '' %}" class="w-full rounded-lg border border-gray-300 px-3 py-2">
           </div>
           {% if checkout_ff %}{% with f=checkout_ff.email %}{% if f.on %}<div>

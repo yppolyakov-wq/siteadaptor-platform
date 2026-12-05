@@ -9,6 +9,11 @@ window.__sfSliderInit — повторная инициализация посл
 <script>
 (function () {
   var L_PREV = "{% trans 'Zurück' %}", L_NEXT = "{% trans 'Weiter' %}";
+  // 8.12 (WCAG 2.3.3): при prefers-reduced-motion листаем без анимации
+  function motion() {
+    try { return window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"; }
+    catch (e) { return "smooth"; }
+  }
   function build(strip) {
     if (strip.dataset.sliderInit) return;
     strip.dataset.sliderInit = "1";
@@ -47,12 +52,12 @@ window.__sfSliderInit — повторная инициализация посл
       var max = strip.scrollWidth - strip.clientWidth - 1;
       prev.disabled = strip.scrollLeft <= 0; next.disabled = strip.scrollLeft >= max;
     }
-    function go(delta) { strip.scrollBy({ left: delta * strip.clientWidth * 0.9, behavior: "smooth" }); }
+    function go(delta) { strip.scrollBy({ left: delta * strip.clientWidth * 0.9, behavior: motion() }); }
     prev.addEventListener("click", function () { go(-1); });
     next.addEventListener("click", function () { go(+1); });
     dots.addEventListener("click", function (e) {
       var d = e.target.closest(".sf-slider-dot"); if (!d) return;
-      strip.scrollTo({ left: Number(d.dataset.page) * strip.clientWidth, behavior: "smooth" });
+      strip.scrollTo({ left: Number(d.dataset.page) * strip.clientWidth, behavior: motion() });
     });
     strip.addEventListener("keydown", function (e) {
       if (e.key === "ArrowRight") { e.preventDefault(); go(+1); }
@@ -79,7 +84,7 @@ window.__sfSliderInit — повторная инициализация посл
     function step() {
       if (paused || document.hidden) return;
       var max = strip.scrollWidth - strip.clientWidth - 1;
-      if (strip.scrollLeft >= max) strip.scrollTo({ left: 0, behavior: "smooth" });
+      if (strip.scrollLeft >= max) strip.scrollTo({ left: 0, behavior: motion() });
       else next.click();
     }
     function start() { if (!timer) timer = setInterval(step, sec * 1000); }
