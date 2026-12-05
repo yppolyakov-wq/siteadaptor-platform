@@ -22,8 +22,6 @@ from apps.events.models import Event, Tour
 from apps.events.tests.test_fb33_e4_details_base import CONFLICT
 from apps.events.tests.test_tours import _cab
 
-M6_LEGACY_OBJECTS = True  # FB-33 M6 §4.1: объекты тестов — «не тронуто» (шов, стопка 20)
-
 pytestmark = pytest.mark.django_db
 
 OLD_ROUTE = [{"day": 1, "title": "Alt Etappe"}]

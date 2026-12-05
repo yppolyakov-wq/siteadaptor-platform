@@ -142,12 +142,14 @@ def _post_stay(user):
 
 
 def _post_event(user):
+    from apps.events import landing
     from apps.events.models import Event
     from apps.events.tests.test_fb33_e4_details_base import _data, _post
 
     ev = Event.objects.create(title="Konzert", starts_at=timezone.now())
     _window(ev)
     data = _data("event", ev, **{**STALE_TAB, "ps_layout": "tabs", "title": "Konzert neu"})
+    data["details_base"] = landing.fingerprint(ev)  # FB-33 стопка 20 E2: без него — отказ
     assert _post("event", ev, data).status_code == 302
     ev.refresh_from_db()
     assert ev.title == "Konzert neu", "форма события сохранилась"
@@ -155,12 +157,14 @@ def _post_event(user):
 
 
 def _post_tour(user):
+    from apps.events import landing
     from apps.events.models import Tour
     from apps.events.tests.test_fb33_e4_details_base import _data, _post
 
     tour = Tour.objects.create(title="Rheinsteig", slug=f"rhein-{uuid.uuid4().hex[:6]}")
     _window(tour)
     data = _data("tour", tour, **{**STALE_TAB, "ps_layout": "tabs", "title": "Rheinsteig neu"})
+    data["details_base"] = landing.fingerprint(tour)  # FB-33 стопка 20 E2: без него — отказ
     assert _post("tour", tour, data).status_code == 302
     tour.refresh_from_db()
     assert tour.title == "Rheinsteig neu", "форма тура сохранилась"
