@@ -316,10 +316,12 @@ def test_slice_takes_test_modules_that_import_a_changed_test_module():
 
 def test_slice_prints_what_it_did_not_run_and_takes_the_namesake_test():
     mod = _mod()
-    big = {f"apps/tenants/tests/test_{n}.py" for n in range(50)}
+    big = {f"apps/tenants/tests/test_{n}.py" for n in range(mod.SLICE_FILE_CAP + 10)}
     big.add("apps/tenants/tests/test_siteconfig.py")
     p = mod.slice_plan(["apps/tenants/siteconfig.py"], related=lambda files: {files[0]: big})
-    assert "не гонялось: apps/tenants/siteconfig.py (51 тестов) — проверит CI" in p.notes, p.notes
+    assert (
+        f"не гонялось: apps/tenants/siteconfig.py ({len(big)} тестов) — проверит CI" in p.notes
+    ), p.notes
     assert "apps/tenants/tests/test_siteconfig.py" in p.pytest_targets
     assert "apps/tenants/tests/test_0.py" not in p.pytest_targets
 
@@ -396,7 +398,7 @@ def test_importing_tests_reads_every_import_form(line, hit):
 
 def test_namesake_is_taken_only_if_it_exists():
     mod = _mod()
-    big = {f"apps/tenants/tests/test_{n}.py" for n in range(50)} | {
+    big = {f"apps/tenants/tests/test_{n}.py" for n in range(mod.SLICE_FILE_CAP + 10)} | {
         "apps/tenants/tests/test_siteconfig.py"
     }
     p = mod.slice_plan(
@@ -412,3 +414,24 @@ def test_slice_with_scanners_runs_in_parallel_small_set_in_one_process():
     big = mod.slice_plan(["apps/core/form_spec.py"])
     assert mod.slice_jobs(big, 4) == 4
     assert mod.slice_jobs(mod.Plan([], ["apps/core/tests/test_a.py"], False, []), 4) == 0
+
+
+# --- T-38 (2026-12-05): находки стопки 20 — сторож связей приложений и тесты «горячего» модуля ----
+
+
+def test_slice_takes_the_cross_app_guard_on_any_app_code_change():
+    # Стопка 20: три красных CI (D4, S3) — новый импорт между приложениями ловил только полный прогон.
+    mod = _mod()
+    node = "apps/core/tests/test_codemap.py::test_no_new_mutual_dependencies_between_apps"
+    assert node in mod.slice_plan(["apps/crm/services.py"]).pytest_targets
+    assert node not in mod.slice_plan(["docs/a.md"]).pytest_targets
+
+
+def test_slice_runs_tests_of_a_hot_core_module():
+    # Стопка 20, S1: у `apps/core/site_schema.py` 140 тест-файлов — при потолке 40 срез их не гонял и
+    # два прогона CI покраснели на старом тесте. Замер: 140 файлов в 4 процесса — 2 мин 52 с.
+    mod = _mod()
+    hot = {f"apps/core/tests/test_{n}.py" for n in range(140)}
+    p = mod.slice_plan(["apps/core/site_schema.py"], related=lambda files: {files[0]: hot})
+    assert hot <= set(p.pytest_targets)
+    assert not any("не гонялось" in n for n in p.notes), p.notes

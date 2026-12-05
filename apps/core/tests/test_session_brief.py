@@ -213,3 +213,28 @@ def test_map_is_reference_after_impact_not_required_reading():
 def test_skill_names_the_model_rule():
     text = (ROOT / ".claude/skills/sa-increment/SKILL.md").read_text(encoding="utf-8")
     assert "T-35" in text and "младшей модели не отдавать" in text
+
+
+# --- T-39 (2026-12-05): схема расхода — младшая на всех срезах «по образцу», ревью по весу среза ---
+
+
+def test_heavy_slice_goes_to_the_most_senior_model_by_name():
+    # Координатора владелец запускает на `opus`; срез с деньгами или переносом данных — на `fable`
+    # (замер 2: у `fable` ни одной HIGH в четырёх прогонах, у `opus` одна).
+    sb = _mod()
+    kw = {"stack": "20", "plan_path": "docs/x.md", "stack_branch": "claude/s20"}
+    heavy = sb.brief(PLAN_MODEL, "C2", **kw)
+    assert 'model: "fable"' in heavy and "полное ревью" in heavy
+
+
+def test_light_slice_gets_junior_executor_and_one_review_round():
+    sb = _mod()
+    kw = {"stack": "20", "plan_path": "docs/x.md", "stack_branch": "claude/s20"}
+    plain = PLAN_MODEL.replace(
+        "| C3 | — | `apps/core/refunds.py`", "| C3 | — | `apps/core/facets.py`"
+    )
+    light = sb.brief(
+        plain, "C3", **kw
+    )  # колонка «Модель» пуста, срез не задевает деньги, данные, права
+    assert 'model: "sonnet"' in light and "один круг ревью" in light
+    assert "один круг ревью" not in sb.brief(PLAN_MODEL, "C2", **kw)
