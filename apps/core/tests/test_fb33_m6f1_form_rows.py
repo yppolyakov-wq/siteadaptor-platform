@@ -19,6 +19,7 @@ from django.test import RequestFactory
 from django.utils.translation import override
 
 from apps.core import object_structure as os_
+from apps.core.tests import dom
 from apps.core.tests.test_fb33_m6a2_support import WEBSITE, rights, site_ctx, text_block
 
 pytestmark = pytest.mark.django_db
@@ -146,8 +147,13 @@ def test_m6f1_form_has_page_row_with_link(kind, make, like, user, site):
     assert 'aria-describedby="object-page-row-state"' in link.group(0)
     assert html.count('id="object-page-row-state"') == 1
     # ревью M6f1 (a11y LOW-3): строка стоит до кнопки сохранения формы
-    start = html.index("data-object-page-row")
-    assert start < html.find("ui-btn-primary", start), "кнопки сохранения после строки нет"
+    tree = dom.parse(html)
+    page_row = tree.find("fieldset", data_object_page_row=True)
+    form = next(a for a in page_row.ancestors() if a.tag == "form")
+    submit = [b for b in form.find_all("button") if b.attrs.get("type", "submit") == "submit"]
+    save = [b for b in submit if b.has_class("ui-btn-primary")]
+    assert save, "кнопки сохранения в форме объекта нет"
+    assert page_row.pos < min(b.pos for b in save), "строка стоит после кнопки сохранения её формы"
     assert "Eigene Struktur" not in row
 
 
@@ -274,13 +280,28 @@ def _maker(kind):
     return makers.get(kind)
 
 
+#: виды, у которых общий маршрут формы с другим видом, — осознанно и поимённо: группа акций
+#: формы не имеет, её `edit_route` — форма акции (19-f7-locks)
+SHARED_FORM_ROUTE = {"promo_group": "promo"}
+
+
 def _form_kinds() -> list[str]:
-    """Виды реестра со своей формой: первый вид каждого маршрута формы (группа акций формы не
-    имеет — её `edit_route` — форма акции)."""
-    seen: dict[str, str] = {}
+    """Виды реестра со своей формой: каждый, кроме видов из `SHARED_FORM_ROUTE`."""
+    return [code for code in os_.KINDS if code not in SHARED_FORM_ROUTE]
+
+
+def test_m6f1_shared_form_routes_are_named():
+    """19-f7-locks: вид с общим маршрутом формы не пропускается молча — новое совпадение
+    маршрутов красно, пока его не назвали в `SHARED_FORM_ROUTE`; названный делит маршрут с тем
+    видом, которого проверяет замок полноты."""
+    routes: dict[str, list[str]] = {}
     for code, spec in os_.KINDS.items():
-        seen.setdefault(spec.edit_route, code)
-    return list(seen.values())
+        routes.setdefault(spec.edit_route, []).append(code)
+    shared = {c: codes[0] for codes in routes.values() if len(codes) > 1 for c in codes[1:]}
+    assert shared == SHARED_FORM_ROUTE, shared
+    for kind, owner in SHARED_FORM_ROUTE.items():
+        assert os_.KINDS[kind].edit_route == os_.KINDS[owner].edit_route
+        assert owner in _form_kinds()
 
 
 @pytest.mark.parametrize("kind", _form_kinds())

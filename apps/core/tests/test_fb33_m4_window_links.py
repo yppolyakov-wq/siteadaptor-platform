@@ -393,8 +393,33 @@ def test_studio_bar_gear_does_not_open_the_old_panel():
     line = next(li for li in src.splitlines() if 'act === "settings"' in li)
     assert "openBlockPopup" not in line
     assert "{% url 'site-schema-open' %}" in src
-    # несохранённые правки Студии — спросить, прежде чем уйти (решение владельца 2026-11-21)
-    assert "Ungespeicherte Änderungen gehen verloren." in src
+
+
+LEAVE_QUESTION = "Ungespeicherte Änderungen gehen verloren."
+
+
+def _leave_msg(body: str) -> str:
+    """Текст вопроса, который отдаёт Студия странице (`LEAVE_MSG` в отрисованном скрипте)."""
+    import json
+
+    from apps.core.tests import dom
+
+    scripts = " ".join(sc.text for sc in dom.parse(body).find_all("script"))
+    start = scripts.index("var LEAVE_MSG = ") + len("var LEAVE_MSG = ")
+    return json.loads(scripts[start : scripts.index(";", start)])
+
+
+def test_studio_asks_before_leaving_with_unsaved_edits():
+    """18d-8: несохранённые правки Студии — спросить, прежде чем уйти (решение владельца
+    2026-11-21). Смотрим отрисованную страницу, не текст шаблона; тот же вопрос
+    ждёт стенд Студии (`scripts/fb33_m4_studio_settings_stand.py`) — его строка совпадает."""
+    import ast
+
+    tenant = _shop()
+    assert _leave_msg(_studio(tenant)) == LEAVE_QUESTION
+    stand = ast.parse((ROOT / "scripts" / "fb33_m4_studio_settings_stand.py").read_text())
+    texts = {n.value for n in ast.walk(stand) if isinstance(n, ast.Constant)}
+    assert LEAVE_QUESTION in texts, "стенд ждёт другой текст вопроса"
 
 
 # ───────────── L6: вне навигации осознанно ─────────────
