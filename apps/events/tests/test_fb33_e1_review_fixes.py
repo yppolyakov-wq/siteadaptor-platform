@@ -162,13 +162,31 @@ def test_event_page_rendered_inline_scripts_all_carry_nonce():
     assert inline and all(f'nonce="{found.group(1)}"' in t for t in inline)
 
 
-@pytest.mark.parametrize("name", ["_base", "_media_gallery", "_point_map"])
+NONCE_ATTR = 'nonce="{{ request.csp_nonce }}"'
+#: тег целиком: `>` внутри `{% … %}` / `{{ … }}` тег не закрывает
+SCRIPT_TAG = re.compile(r"<script\b(?:\{%.*?%\}|\{\{.*?\}\}|[^>{])*>", re.S)
+DJANGO_COMMENT = re.compile(r"\{% comment %\}.*?\{% endcomment %\}|\{#.*?#\}", re.S)
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "_base",
+        "_media_gallery",
+        "_point_map",
+        "_action_bar",
+        "_grid_view_script",
+        "_option_picker_script",
+        "_slider_script",
+    ],
+)
 def test_storefront_inline_scripts_in_source_carry_nonce(name):
-    """A1b: каждый инлайн-`<script` этих шаблонов несёт nonce (20-e1-csp); `<script>` в тексте
-    JS-комментария тоже ломает страницу-проверку выше — такого в исходнике нет."""
+    """A1b: каждый инлайн-`<script` шаблонов, которые выводит страница события, несёт точный
+    атрибут `nonce="{{ request.csp_nonce }}"` (20-e1-csp); скрипты с `src=` — вне проверки,
+    `<script>` в тексте комментария шаблона — не тег."""
     source = (settings.BASE_DIR / "templates" / "storefront" / f"{name}.html").read_text()
-    tags = re.findall(r"<script\b[^>]*>", source)
-    bare = [t for t in tags if "src=" not in t and "csp_nonce" not in t]
+    tags = SCRIPT_TAG.findall(DJANGO_COMMENT.sub("", source))
+    bare = [t for t in tags if "src=" not in t and NONCE_ATTR not in t]
     assert tags and not bare, bare
 
 
@@ -362,3 +380,101 @@ def test_waitlist_overlong_email_refused_not_500():
     assert resp.status_code == 302 and resp.url.endswith("#buchen")
     assert not EventWaitlistEntry.objects.filter(event=event).exists()
     assert [str(m) for m in get_messages(request)] == [_text("Please enter a valid email.")]
+
+
+# --- A1b, правки ревью (a11y M1/M2/L2/L4, django LOW-4/LOW-5) ------------------------------
+def _waitlist_refused(case="no_email"):
+    event = _event(capacity=1)
+    data = {"name": "Anna", "email": "" if case == "no_email" else "anna@gast.de"}
+    request, _resp = _waitlist(event, data, limited=case == "429")
+    _r, html = _detail(event, session_from=request)
+    return html
+
+
+def _msg_tag(section, text):
+    found = re.search(rf"<p\b[^>]*>\s*{re.escape(text)}\s*</p>", section)
+    assert found, f"нет сообщения «{text}» в #buchen"
+    return found.group(0)
+
+
+@pytest.mark.parametrize("case", ["429", "no_email"])
+def test_waitlist_refusal_message_focusable_and_focused(case):
+    html = _waitlist_refused(case)
+    section = _section(html)
+    text = _text(ERRORS["429"] if case == "429" else "Please enter a valid email.")
+    tag = _msg_tag(section, text)
+    assert "data-buchen-msg" in tag and 'tabindex="-1"' in tag
+    scripts = re.findall(r"<script\b[^>]*>(.*?)</script>", section, re.S)
+    assert any("[data-buchen-msg]" in s and ".focus(" in s and "reduce" in s for s in scripts)
+
+
+def test_booking_section_offset_under_sticky_header():
+    _r, html = _detail(_event())
+    tag = re.search(r'<section id="buchen"[^>]*>', html).group(0)
+    assert re.search(r"\bscroll-mt-\d+\b", tag), tag
+
+
+def test_scroll_margin_class_in_built_css():
+    css = (settings.BASE_DIR / "static" / "css" / "app.css").read_text()
+    assert ".scroll-mt-24" in css
+
+
+@pytest.mark.parametrize("case", ["429", "no_email"])
+def test_waitlist_refusal_message_has_alert_role(case):
+    section = _section(_waitlist_refused(case))
+    text = _text(ERRORS["429"] if case == "429" else "Please enter a valid email.")
+    assert 'role="alert"' in _msg_tag(section, text)
+
+
+def test_waitlist_success_message_has_status_role():
+    event = _event(capacity=1)
+    request, _resp = _waitlist(event, {"name": "Anna", "email": "anna@gast.de"})
+    _r, html = _detail(event, session_from=request)
+    tag = _msg_tag(_section(html), _text("We'll let you know as soon as a spot opens up."))
+    assert 'role="status"' in tag and "data-buchen-msg" not in tag
+
+
+@pytest.mark.parametrize("level", ["warning", "info"])
+def test_warning_and_info_messages_not_green(level):
+    from django.contrib import messages as dj_messages
+
+    event = _event()
+    source = _req("get")
+    getattr(dj_messages, level)(source, f"Hinweis {level}")
+    _r, html = _detail(event, session_from=source)
+    tag = _msg_tag(_section(html), f"Hinweis {level}")
+    assert "green" not in tag and 'role="status"' in tag
+    if level == "warning":
+        assert "amber" in tag
+
+
+def test_waitlist_email_lowercased_before_length_check():
+    """«İ».lower() — два символа: проверка длины после приведения, иначе DataError → 500."""
+    from apps.events.models import EventWaitlistEntry
+
+    event = _event(capacity=1)
+    cap = EventWaitlistEntry._meta.get_field("email").max_length
+    email = "İ" + "a" * (cap - 1 - len("@gast.de")) + "@gast.de"
+    assert len(email) == cap and len(email.lower()) > cap
+    request, resp = _waitlist(event, {"name": "Anna", "email": email})
+    assert resp.status_code == 302 and resp.url.endswith("#buchen")
+    assert not EventWaitlistEntry.objects.filter(event=event).exists()
+    assert [str(m) for m in get_messages(request)] == [_text("Please enter a valid email.")]
+
+
+def test_join_waitlist_overlong_raises_own_exception():
+    from apps.events import services
+
+    event = _event(capacity=1)
+    with pytest.raises(services.WaitlistEmailTooLong):
+        services.join_waitlist(event, email="a" * 300 + "@gast.de")
+    assert issubclass(services.WaitlistEmailTooLong, ValueError)
+
+
+def test_waitlist_view_does_not_swallow_other_value_errors():
+    event = _event(capacity=1)
+    with (
+        mock.patch.object(public_views.services, "join_waitlist", side_effect=ValueError("x")),
+        pytest.raises(ValueError, match="x"),
+    ):
+        _waitlist(event, {"name": "Anna", "email": "anna@gast.de"})
