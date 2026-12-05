@@ -591,7 +591,7 @@ c) история броней (email-связка с Customer) → d) наст�
     - ⏳ ст.1 · 1.3b — полоса главной: textarea однострочно, choice/bool не рисует (`sections/_anfrage.html:41`).
     - ✅ ст.8 · 8.6 — M5a: превью подтверждения несёт JSON-LD (`_base.html:30`) → ст.13 D7. — сделано: Превью подтверждения несёт JSON-LD — templates/storefront/_base.html:30 (storefront_personal_noindex скрывает localbusiness_jsonld; D7).
     - ✅ ст.9 · 9.11 — M5a-2: JSON-LD на выдаче `?q=` (`_base.html:30`, `products.html:16`) → ст.13 D7. — сделано: JSON-LD на выдаче ?q= — templates/storefront/_base.html:30 (storefront_search_noindex; D7).
-    - ⏳ ст.9 · 9.3 — «Slide» → «Banner-Slide» у фото категории (`_category_header.html:24`).
+    - ✅ ст.9 · 9.3 — «Slide» → «Banner-Slide» у фото категории (`_category_header.html:24`). — сделано: storefront/_category_header.html (подпись точки — «Foto N», msgid уже есть; A1 стопки 20).
     - ⏳ ст.9 · 9.8 — query и cookie обходят кэш 404 (`pagecache.py:154-156`) — принято.
     - ⏳ ст.9 · 9.9 — поля Tenant на 404 устаревают до 60 с (`pagecache.py:118`) — принято.
     - ⏳ ст.9 · 9.10 — прогрев кэша 404 без блокировки (`pagecache.py:141`).
@@ -622,7 +622,7 @@ c) история броней (email-связка с Customer) → d) наст�
   - **a11y:**
     - ✅ ст.18 · M6c2b-5 — без права просмотра страницы объекта — голый 404; с JS `aufbau.js:245,1238` пишет «nicht gespeichert … neu laden» (a11y M2) — честная короткая страница в M6c3 (шаблон). — сделано: Без права просмотра страницы объекта — голый 404 — templates/tenant/schema_no_access.html (M6c3, 44c1661b5).
     - ✅ ст.18 · M6c2b-6 — отмена, вернувшая страницу к общей структуре, не объявляется; подписи «eigene Struktur» у живых групп в выборе; абзац `skipped` над кнопками (решение 26) — M6c3 (a11y L1–L3). — сделано: Отмена, вернувшая к общей структуре, не объявляется; подписи «eigene Struktur» — apps/core/site_schema_views.py (текст «Diese Seite zeigt wieder die gemeinsame Struktur.»); M6c3 (5891189b3, 792bf95a0).
-    - ⏳ ст.13 · S13-base-role — роль сообщения об ошибке в `storefront/_base.html` (`status` → `alert`).
+    - ✅ ст.13 · S13-base-role — роль сообщения об ошибке в `storefront/_base.html` (`status` → `alert`). — сделано: storefront/_base.html (role=alert у ошибки; A1 стопки 20).
     - ⏳ ст.13 · S13-kds — доска KDS: `text-gray-400` (контраст 2.54), кнопки 36 px.
     - ⏳ ст.13 · S13-event-form — имя/e-mail/телефон брони события только с placeholder (без `<label>`, `autocomplete`), без `maxlength` (эталоны).
     - ⏳ ст.13 · S13-csp — инлайн-скрипты страницы события без nonce (CSP пока report-only).
@@ -630,8 +630,8 @@ c) история броней (email-связка с Customer) → d) наст�
     - ⏳ ст.1 · 1.11 — `_schema_catalog_view.html:12,21`: рамка `border-gray-200` < 3:1, устаревший текст про Seitenvorlage.
     - ❓ ст.2 · 2.8 — две группы радио одного имени (прогнать a11y-architect).
     - ⏳ ст.2 · 2.15 — контраст `text-amber-600` ≈3,2:1 (`sections/_hero_tiles.html:11`, `_hero_widget.html`) — эталоны многих сайтов.
-    - ⏳ ст.5 · 5.6 — «Name *» в корзине без sr-only «(Pflichtfeld)» (`storefront/cart.html:129`).
-    - ⏳ ст.8 · 8.12 — плавная прокрутка слайдера без `prefers-reduced-motion` (`_slider_script.html:50,55`).
+    - ✅ ст.5 · 5.6 — «Name *» в корзине без sr-only «(Pflichtfeld)» (`storefront/cart.html:129`). — сделано: storefront/cart.html («Name» + sr-only «(Pflichtfeld)»; A1 стопки 20).
+    - ✅ ст.8 · 8.12 — плавная прокрутка слайдера без `prefers-reduced-motion` (`_slider_script.html:50,55`). — сделано: storefront/_slider_script.html (motion() — behavior auto при prefers-reduced-motion; A1 стопки 20).
     - ⏳ ст.9 · 9.4 — без JS точки обложки и шапки — мёртвые кнопки (`_archetype_cover.html:26`).
     - ⏳ ст.9 · 9.5 — автоход обложки 6 с без кнопки паузы, WCAG 2.2.2 (`_archetype_cover.html:57`).
     - ⏳ ст.9 · 9.6 (🔁 F4) — прочие кандидаты мелких целей: `_fulfillment_choice:72`, `products:144`, `lookbook:34`, `wishlist:30,76`, `finder:43`, `offer:105`, `termin_manage:32`, `sections/_cta:19`, `menu/_panel_columns:15`, `booking_index:39`.
