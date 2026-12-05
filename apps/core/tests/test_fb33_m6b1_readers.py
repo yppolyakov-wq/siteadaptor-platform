@@ -110,6 +110,10 @@ C = {
     "apps/promotions/models.py": "определение поля `page_override`",
     "apps/stays/models.py": "определение поля `page_override`",
     "apps/booking/views.py": "форма услуги: вкладка старого хранилища — снимает M6c4",
+    "apps/events/views.py": (
+        "форма события и тура: `page_override` — у заблокированной строки перед `form.save()` "
+        "(стопка 20 E2, ревью: устаревший экземпляр не затирает), не показ"
+    ),
     "apps/collections/public_views.py": "`raw_config`: лукбук и галерея — фикс-хосты",
     "templates/tenant/_board_columns_panel.html": "комментарий (порядок как в `page_blocks`)",
     "templates/tenant/_cb_row.html": "строка Студии: хост приходит готовым (Студия — M6c1)",
