@@ -5,7 +5,7 @@
 один и тот же), остальное — «НЕ ПЕРЕНЕСЕНО» и код ≠ 0; повтор — 0; одна схема — одна
 транзакция под блокировкой конфига (сбой схемы не оставляет полуснятых ключей и не роняет
 остальных); битая запись — строка «✗» по этой схеме; черновик, история версий и слои
-переводов не трогаются и названы в отчёте; выключенный сайт пропущен с отметкой; флаг
+переводов не трогаются и названы в отчёте; выключенный сайт обрабатывается как включённый; флаг
 `PAGE_LEGACY_READ` на месте, в `deploy.sh` команды нет.
 """
 
@@ -399,8 +399,9 @@ def test_group_with_own_structure_keeps_its_key_waiting_for_18d1():
 
 
 def test_group_without_promotions_is_a_manual_decision_not_untransferred():
-    """№3: группа без акций (стиль есть, акций нет) — перенос такие не переносит (`orphan:`),
-    подсказка «сначала materialize_page_axes» неверна: своя строка, ключ цел."""
+    """№3 и ревью-2 №3: группа без акций (стиль есть, акций нет) — перенос такие не переносит
+    (`orphan:`), а экран типов акций её не показывает: без флага ключ цел, код ≠ 0 и подсказка
+    «повторите с `--drop-orphans`»; с флагом — снята под тем же снимком, `--undo` возвращает."""
     before = {"promo_groups": {"Weg": {"style": "magazin"}}}
     tenant = TenantFactory(site_config=copy.deepcopy(before))
     out, error = _run("--apply")
@@ -408,7 +409,21 @@ def test_group_without_promotions_is_a_manual_decision_not_untransferred():
     assert "группа без акций" in out and "promo_groups.Weg.style" in out
     assert "НЕ ПЕРЕНЕСЕНО" not in out
     assert error is not None and "materialize_page_axes" not in str(error)
-    assert "решить вручную" in str(error)
+    assert "решить вручную" in str(error) and "--drop-orphans" in str(error)
+    assert "в кабинете" not in str(error), "в кабинете такой группы не видно"
+
+    out, error = _run("--drop-orphans")
+    assert error is None, out
+    assert "сняло бы" in out and "promo_groups.Weg.style" in out
+    assert _cfg(tenant) == before
+
+    out, error = _run("--apply", "--drop-orphans")
+    assert error is None, out
+    assert "promo_groups" not in _cfg(tenant)
+    assert SiteConfigSnapshot.objects.filter(tenant=tenant, reason=REASON).count() == 1
+    out, error = _run("--undo")
+    assert error is None, out
+    assert _cfg(tenant) == before
 
 
 def test_undo_with_nothing_to_undo_is_counted_and_schema_refuses():
@@ -530,12 +545,108 @@ def test_undo_busy_row_says_retry():
     assert error is not None and tenant.schema_name in out
 
 
-def test_own_commit_callbacks_are_robust():
-    """№10: свои колбэки после коммита — `robust=True` (сбой не выдаётся за «сайт не тронут»)."""
-    import inspect
+def _commit_tenant(prefix: str):
+    """Тенант для тестов с настоящим коммитом (`transaction=True`): соединение — на public."""
+    from django.db import connection
 
-    src = inspect.getsource(pam.drop_tenant) + inspect.getsource(pam.apply_tenant)
-    assert src.count("on_commit(") == src.count("robust=True") > 0
+    connection.set_schema_to_public()
+    return TenantFactory(slug=prefix, site_config=_site())
+
+
+@pytest.mark.django_db(transaction=True)
+def test_cache_bump_exception_under_real_commit_is_a_cross_line():
+    """Ревью-2 №1 (вместо текстового замка `robust=True`): колбэк сброса кэша бросает
+    исключение (под `robust=True` Django его глотает, `cache` пуст) — не успех: «✗ … кэш»,
+    код ≠ 0, ключи сняты."""
+    tenant = _commit_tenant("m7ec")
+    with mock.patch("apps.core.config_migration.bump", side_effect=RuntimeError("redis")):
+        out, error = _run("--apply")
+    assert f"✗ {tenant.schema_name}: кэш витрины не сброшен" in out
+    assert error is not None and "кэш" in str(error)
+    assert not any(k in _cfg(tenant) for k in LEGACY_TOP)
+
+
+@pytest.mark.django_db(transaction=True)
+def test_real_commit_is_dropped_and_missing_commit_is_rolled_back():
+    """Ревью-2 №2а: настоящий коммит — DROPPED, кэш сброшен один раз; колбэков коммита не было
+    (`on_commit` подменён) — `DropRolledBack`, в отчёте «✗», код ≠ 0."""
+    from django.db import transaction
+
+    tenant = _commit_tenant("m7ed")
+    with mock.patch("apps.core.config_migration.bump", return_value=True):
+        got = pam.drop_tenant(tenant, apply=True)
+    assert got.status == pam.DROPPED and got.cache == [True]
+
+    other = _commit_tenant("m7ee")
+    with mock.patch.object(transaction, "on_commit", lambda *a, **k: None):
+        with pytest.raises(pam.DropRolledBack):
+            pam.drop_tenant(other, apply=True)
+    Tenant.objects.filter(pk=other.pk).update(site_config=_site())
+    with mock.patch.object(transaction, "on_commit", lambda *a, **k: None):
+        out, error = _run("--apply", "--schema", other.schema_name)
+    assert f"✗ {other.schema_name}" in out and "DropRolledBack" in out
+    assert error is not None
+
+
+def test_rollback_mark_without_exception_is_not_dropped():
+    """Ревью-2 №2б: журнал только помечает транзакцию к откату (`set_rollback(True)`), не
+    бросая исключения, — снятие не выдаётся за успех: исключение, настройки целы."""
+    from django.db import transaction
+
+    before = _site()
+    tenant = TenantFactory(site_config=copy.deepcopy(before))
+
+    def mark_only(**kwargs):
+        transaction.set_rollback(True)
+
+    with mock.patch("apps.audit.services.audit_event", side_effect=mark_only):
+        with pytest.raises(pam.DropRolledBack):
+            pam.drop_tenant(tenant, apply=True)
+    assert _cfg(tenant) == before
+    assert not SiteConfigSnapshot.objects.filter(tenant=tenant).exists()
+
+
+def test_undo_snapshot_lookup_failure_does_not_stop_the_undo():
+    """Ревью-2 №4: id снимка не прочитался — «снимок: не прочитан», откат остальных идёт."""
+    from django.db import DatabaseError
+
+    tenant = TenantFactory(site_config=_site())
+    _run("--apply")
+    Tenant.objects.filter(pk=tenant.pk).update(site_config={**_cfg(tenant), "hero_title": "n"})
+    with mock.patch.object(pam, "drop_snapshot_id", side_effect=DatabaseError("x")):
+        out, error = _run("--undo")
+    assert "снимок: не прочитан" in out
+    assert error is not None and "настройки меняли" in str(error)
+
+
+def test_dry_run_failure_does_not_claim_a_rollback():
+    """Ревью-2 №5: сбой в сухом прогоне — «ошибка расчёта, ничего не записано», без слов про
+    откат транзакции (её не было)."""
+    TenantFactory(site_config=_site())
+    with mock.patch.object(pam, "drop_plan", side_effect=RuntimeError("x")):
+        out, _error = _run()
+    assert "ошибка расчёта, ничего не записано" in out
+    assert "транзакция схемы откатилась" not in out
+    with mock.patch.object(pam, "drop_plan", side_effect=RuntimeError("x")):
+        out, _error = _run("--apply")
+    assert "транзакция схемы откатилась" in out
+
+
+def test_drop_touched_is_built_from_site_keys_and_residue_has_no_all():
+    """Ревью-2 №8: тронутые ключи снятия — из одного списка; `__all__` у сверки снят."""
+    from apps.core import page_axes_residue as par
+
+    assert pam.DROP_TOUCHED == (*pam.SITE_KEYS, "site_defaults", "promo_groups")
+    assert not hasattr(par, "__all__")
+
+
+def test_docs_name_the_18d1_rerun():
+    """Ревью-2 №6: после 18d-1 (стопка 23) команду запустить ещё раз; снятие флага при
+    «ждут 18d-1» безопасно — и в докстринге команды, и у настройки."""
+    doc = _command_doc()
+    base = Path(dj_settings.BASE_DIR, "config", "settings", "base.py").read_text()
+    for text in (doc, base):
+        assert "18d-1" in text and "ещё раз" in text
 
 
 def test_three_races_are_raced_not_busy_and_keep_the_report():
