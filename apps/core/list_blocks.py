@@ -1354,7 +1354,7 @@ def type_scope_kind(item) -> str:
     return kind if kind and any(item["data"].get(axis) for axis in _VIEW_AXES) else ""
 
 
-def apply_type_scope(cfg: dict, ids=None, rows=None) -> None:
+def apply_type_scope(cfg: dict, ids, rows) -> None:
     """LB-1b: блоки в режиме «Den ganzen Typ» отдают свой вид ТИПУ акции.
 
     Для блока `list` с источником «Aktionen», типом и хотя бы одной своей осью вида
@@ -1366,8 +1366,8 @@ def apply_type_scope(cfg: dict, ids=None, rows=None) -> None:
     FB-33 M4c: охват выбирают в окне блока, черновик страницы держит выбор отдельно от
     данных блока (`aufbau_draft.SCOPE_KEY`): `ids` — {id блока: тип на момент выбора} (тип
     у блока уже другой — вид не уходит), `rows` — строки страницы черновика (блоки других
-    страниц не обходятся). Страницы без строк (`rows` пуст или None) нет — делать нечего:
-    весь конфиг не обходится (M7d; служебный `scope` в конфиге не хранится).
+    страниц не обходятся); оба аргумента обязательны (M7d). Нет строк (`rows` пуст или None) —
+    делать нечего, весь конфиг не обходится (служебный `scope` в конфиге не хранится).
     """
     if not isinstance(cfg, dict):
         return

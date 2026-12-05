@@ -3077,7 +3077,7 @@ def home_builder_view(request):
             _sections = siteconfig.parse_content_sections(request.POST.get)
             # FB-33 стопка 15 M5e-1a: секции главной пишет `home_texts` (тот же разбор; переводы
             # списков выравнивает он же, вслед за базой — LAY-6d; при сохранении ПЕРЕВОДА —
-            # нет, LAY-6b); здесь остаются FAQ и полоса доверия
+            # нет, LAY-6b); здесь остаётся FAQ
             for _key in home_texts.CONTENT_KEYS:
                 _sections.pop(_key, None)
             if not translating:

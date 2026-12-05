@@ -256,8 +256,8 @@ def structure_hash(config) -> str:
 
     blocks = cfg.get("page_blocks") if isinstance(cfg.get("page_blocks"), dict) else {}
     payload = {
-        # FB-32 S2: пункты полосы доверия правит и «Seitenaufbau» — устаревшая вкладка
-        # Студии не должна молча вернуть прежние (ревью)
+        # FB-32 S2: `usp_bar` в отпечатке ловит гонку: запись целого конфига Студии
+        # параллельно с правкой «Seitenaufbau» (ревью)
         "usp_bar": cfg.get("usp_bar") or [],
         "usp_style": next(
             (s.get("style") for s in cfg.get("sections") or [] if _is_usp_row(s)), None
