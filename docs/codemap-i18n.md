@@ -172,6 +172,15 @@
 | пересев демо с переводами | `seed_demo_tenants` → `apps/tenants/demo_kits.py::apply_kit` | после деплоя, если менялись словари (входят в отпечаток — `apps/tenants/demo_fingerprint.py`) |
 | замер покрытия демо | `scripts/demo_i18n_gap.py`, `apps/tenants/demo_i18n_measure.py` | вручную |
 
+### Стопка 20 (FB-33): новые имена (map_drift при закрытии стопки)
+
+- `apps/core/object_structure.py::applies_draft` — описано в карте `docs/codemap-object-structure.md` (раздел «Стопка 20»).
+- Снятие старых ключей шаблонов страниц (B4, команда `drop_legacy_page_keys`, ops владельца): `apps/core/page_axes_migration.py::drop_tenant` (расчёт `apps/core/page_axes_migration.py::drop_plan`, запись одной транзакцией со снимком; итог `apps/core/page_axes_migration.py::DropOutcome`; битые настройки — описано в карте `docs/codemap-object-structure.md` (раздел «Стопка 20»).
+- `apps/core/pagecache.py::NOT_FOUND_LOCK_TTL` — описано в карте `docs/codemap-storefront.md` (раздел «Стопка 20»).
+- `apps/core/middleware.py::CSPNonce` и `apps/core/middleware.py::CSP_NONCE_IN_HEADER` (FB-33 E1) — описано в карте `docs/codemap-cabinet.md` (раздел «Стопка 20»).
+- `apps/tenants/siteconfig.py::list_matches` — индекс старого пункта списка для каждого нового по значению ключевого поля (k-й дубль ↔ k-й дубль); одно правило для `apps/tenants/siteconfig.py::realign_list_overlays` и сверки «изменено» в `apps/core/home_texts.py`.
+- `apps/notifications/services.py::ENQUEUE_FAILED` — описано в карте `docs/codemap-deals-money.md` (раздел «Стопка 20»).
+
 ## 7. Замки, эталоны, стенды
 
 **Гейты (порядок от быстрого к строгому):**

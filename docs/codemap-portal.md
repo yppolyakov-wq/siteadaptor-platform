@@ -237,6 +237,10 @@ Redis (не база): карта хостов порталов, счётчик�
 (состав `_parts`, веса, свёртка) миграции не требует, но требует `rebuild_search_index` — писать
 это в ops-строку инкремента. Миграция `aggregator/0023` ставит `pg_trgm` (роль с `CREATE EXTENSION`).
 
+### Стопка 20 (FB-33): новые имена (map_drift при закрытии стопки)
+
+- `apps/core/pagecache.py::NOT_FOUND_LOCK_TTL` — описано в карте `docs/codemap-storefront.md` (раздел «Стопка 20»).
+
 ## 7. Замки и эталоны
 
 Тесты области — `apps/aggregator/tests/` (≈120 файлов), `apps/platform_bot/tests/`,

@@ -244,6 +244,14 @@ CSRF-токен. Хост ключа — домен без порта (`apps/cor
 повтора. Автоправки конфига идут через `apps/core/config_migration.py::write_with_snapshot`.
 Своих Celery-задач у модулей области нет.
 
+### Стопка 20 (FB-33): новые имена (map_drift при закрытии стопки)
+
+- `apps/tenants/management/commands/seed_demo_tenants.py::SeedIncomplete` — описано в карте `docs/codemap-object-structure.md` (раздел «Стопка 20»).
+- `apps/core/middleware.py::CSPNonce` и `apps/core/middleware.py::CSP_NONCE_IN_HEADER` (FB-33 E1) — описано в карте `docs/codemap-cabinet.md` (раздел «Стопка 20»).
+- `apps/core/pagecache.py::NOT_FOUND_LOCK_TTL` — срок (10 с) замка прогрева записи 404 в кэше витрины; держатель упал — замок истечёт сам (FB-33 K 9.10).
+- `apps/core/object_structure.py::applies_draft` — описано в карте `docs/codemap-object-structure.md` (раздел «Стопка 20»).
+- `apps/tenants/siteconfig.py::list_matches` — описано в карте `docs/codemap-i18n.md` (раздел «Стопка 20»).
+
 ## 7. Замки, эталоны, стенды
 
 | Что стережёт | Тесты |
