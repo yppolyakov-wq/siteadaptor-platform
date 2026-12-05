@@ -609,8 +609,8 @@ FB-33 M2i-3a (2026-11-19) — СНЯТО 2026-11-21 (M2i-7, стопка 6): о�
 - `apps/core/window_links.py` (FB-33 M4) — адреса окна блока из Студии: `block_window_url(code, ref, tab)`,
   `page_url(code)`, `studio_settings_url(request, path, ref, tab)` (путь канвы + ключ секции → окно; раздел детали
   `<страница>_<раздел>` → строка раздела; `pbhost:<хост>` → область своих блоков; иначе страница + messages.info).
-- `site_schema.code_for_path(tenant, path)` (FB-33 M4) — код строки схемы по пути витрины (вынесено из
-  `url_for_path`; «Aktionen» и группа акций — свои строки).
+- `site_schema.code_for_path(tenant, path)` (FB-33 M4) — код строки схемы по пути витрины (`url_for_path`
+  снят в M7d — адрес строит `window_links.page_url`; «Aktionen» и группа акций — свои строки).
 - `apps/core/window_link_views.site_schema_open` (FB-33 M4) — единственный переход «из Студии в окно»
   (GET `site-schema-open`, только 302, ничего не пишет).
 - `window_links.canvas_key(request, code, ref, host=)` + `whole_page(ref)` / `whole_page_refs()` (FB-33 M3-7) — ключ секции

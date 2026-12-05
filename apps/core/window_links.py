@@ -35,7 +35,7 @@ def schema_url() -> str:
 
 
 def page_url(code: str, von: str = "") -> str:
-    """Схема страницы без выбранного блока (как `site_schema.url_for_path`). `von` (E1) —
+    """Схема страницы без выбранного блока. `von` (E1) —
     путь страницы витрины, с которой пришли; экран сверяет его сам (`site_schema_views`)."""
     query = {"seite": code}
     if von:

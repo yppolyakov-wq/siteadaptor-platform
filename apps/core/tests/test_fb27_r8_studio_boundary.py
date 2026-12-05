@@ -4,6 +4,7 @@
 import pytest
 
 from apps.core import site_schema
+from apps.core.tests.test_fb33_m4_window_links import schema_url_for
 from apps.core.tests.test_stu12_groups import _post_builder
 from apps.tenants import siteconfig
 from apps.tenants.models import Tenant
@@ -295,11 +296,11 @@ def test_studio_stays_reachable_by_its_address_and_from_seitenaufbau():
 
 def test_aufbau_link_opens_the_schema_of_the_page_on_the_canvas():
     tenant = _tenant()
-    assert site_schema.url_for_path(tenant, "/").endswith("?seite=home")
-    assert site_schema.url_for_path(tenant, "/ueber-uns/").endswith("?seite=text")
+    assert schema_url_for(tenant, "/").endswith("?seite=home")
+    assert schema_url_for(tenant, "/ueber-uns/").endswith("?seite=text")
     # мусор вместо пути — экран без выбора, без ошибки
     for path in ("", "//evil.example/", "kein-pfad", None):
-        assert site_schema.url_for_path(tenant, path) == "/dashboard/site/aufbau/"
+        assert schema_url_for(tenant, path) == "/dashboard/site/aufbau/"
 
 
 # ───────────── R8d: сохранённые шаблоны блоков — в «+ Block» ─────────────

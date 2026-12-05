@@ -4133,47 +4133,15 @@ def stats_to_text(rows) -> str:
     return "\n".join(f"{r.get('value', '')} | {r.get('label', '')}" for r in rows or [])
 
 
-def usp_to_text(items) -> str:
-    """Сериализация usp_bar в textarea кабинета: «icon | label[ | text]» по строке
-    (GK-5: третья часть — только при непустом описании; 2-частный round-trip
-    байт-в-байт — замок test_usp_bar)."""
-    lines = []
-    for i in items or []:
-        line = f"{i.get('icon', 'check')} | {i.get('label', '')}"
-        if i.get("text"):
-            line += f" | {i['text']}"
-        lines.append(line)
-    return "\n".join(lines)
-
-
-def text_to_usp(text: str) -> list[dict]:
-    """Парс textarea кабинета: строка «icon | label» → {icon, label} (валидация в clean_usp)."""
-    items = []
-    for line in (text or "").splitlines():
-        line = line.strip()
-        if not line:
-            continue
-        parts = [p.strip() for p in line.split("|", 2)]  # GK-5: 3-я часть = описание
-        items.append(
-            {
-                "icon": parts[0],
-                "label": parts[1] if len(parts) > 1 else "",
-                "text": parts[2] if len(parts) > 2 else "",
-            }
-        )
-    return clean_usp(items)
-
-
 # Поля контент-секций (CTA/FAQ/Testimonials/Process/Team/Trust), общие для формы
 # «Site» и конструктора главной (M20d). Имена полей едины во всех формах.
 # FB-33 стопка 15 M5e-1a (A14): источник имён — `home_texts.FIELDS`, здесь — производный
-# кортеж плюс поля, которые пишет не `home_texts` (FAQ — `faq_content`, полоса доверия).
+# кортеж плюс поля, которые пишет не `home_texts` (FAQ — `faq_content`).
 CONTENT_FIELDS = tuple(
     name for key in home_texts.CONTENT_KEYS for name in home_texts.names(key)
 ) + (
     "faq_text",
     "faq_present",  # LAY-1b: сентинел пар полей FAQ (см. _faq_from_form)
-    "usp_text",
 )
 
 
@@ -4234,15 +4202,11 @@ def parse_content_sections(get) -> dict:
     """M20d: разобрать контент-секции из формы в фрагмент site_config.
 
     `get(name, default="")` — request.POST.get / data.get. Возвращает {cta, faq, testimonials,
-    process, team, trust} (+ usp_bar). Секции главной пишет `home_texts.put` (FB-33 стопка 15
-    M5e-1a) тем же разбором `parse_content_section`; здесь — сборка из него."""
+    process, team, trust}. Секции главной пишет `home_texts.put` (FB-33 стопка 15
+    M5e-1a) тем же разбором `parse_content_section`; здесь — сборка из него. Пункты полосы
+    доверия (`usp_bar`) форма Студии не пишет — их правит «Seitenaufbau» (M7d)."""
     out = {key: parse_content_section(key, get) for key in home_texts.CONTENT_KEYS}
     out["faq"] = _faq_from_form(get)
-    # FB-32 S2: пункты полосы доверия правит «Seitenaufbau»; форма Студии их больше не
-    # шлёт — пишем, только если поле прислано (демо-киты, старый черновик), иначе Save
-    # Студии стёр бы пункты
-    if get("usp_text", None) is not None:
-        out["usp_bar"] = text_to_usp(get("usp_text", "") or "")
     return out
 
 

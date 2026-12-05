@@ -5,7 +5,7 @@
 `apps/core/window_links.py` и GET-эндпоинт `site-schema-open` (только 302, внутри экрана
 «Seitenaufbau», ничего не пишет). Неизвестная строка — страница без блока и подсказка.
 
-L1 адреса окна по CASES окна · L2 `url_for_path` прежний · L3 эндпоинт: 302, open redirect,
+L1 адреса окна по CASES окна · L2 адрес схемы из `code_for_path` · L3 эндпоинт: 302, open redirect,
 XSS, права, без записи · L4 после 302 — тот же экран, что эталон окна · L5 ⚙ Студии ведёт
 на эндпоинт, а не в старую панель · L6 эндпоинт — осознанно вне навигации.
 """
@@ -42,6 +42,14 @@ OPEN = "/dashboard/site/aufbau/oeffnen/"
 
 #: CASES окна без доп. запроса (окно — по паре «страница, строка»)
 PAIRS = tuple(c for c in CASES if len(c) == 2)
+
+
+def schema_url_for(tenant, path):
+    """Адрес схемы страницы витрины `path`: её строка (`code_for_path`) или экран без выбора."""
+    from apps.core import window_links
+
+    code = site_schema.code_for_path(tenant, path)
+    return window_links.page_url(code) if code else window_links.schema_url()
 
 
 def _shop():
@@ -120,14 +128,14 @@ def test_tab_is_carried_to_the_window():
 
 
 def test_without_block_the_page_of_the_canvas_opens():
-    """«Aufbau ändern»: без строки — схема страницы канвы (как `url_for_path`)."""
+    """«Aufbau ändern»: без строки — схема страницы канвы (`schema_url_for`)."""
     from apps.core import window_links
 
     tenant = _shop()
     for code in ("home", "catalog", "cart", "text"):
         path = _path(tenant, code)
         req = _req(tenant)
-        assert window_links.studio_settings_url(req, path) == site_schema.url_for_path(tenant, path)
+        assert window_links.studio_settings_url(req, path) == schema_url_for(tenant, path)
         assert _messages(req) == []
 
 
@@ -194,17 +202,17 @@ def test_draft_block_is_found():
     )
 
 
-# ───────────── L2: url_for_path прежний ─────────────
+# ───────────── L2: адрес схемы страницы — из `code_for_path` ─────────────
 
 
-def test_url_for_path_is_built_from_code_for_path():
+def test_schema_url_is_built_from_code_for_path():
     tenant = _shop()
     for path in ("/", "/ueber-uns/", "/warenkorb/", "/sortiment/", "", "//x/", None):
         code = site_schema.code_for_path(tenant, path)
         expected = f"{SCHEMA}?{urlencode({'seite': code})}" if code else SCHEMA
-        assert site_schema.url_for_path(tenant, path) == expected
-    assert site_schema.url_for_path(tenant, "/") == f"{SCHEMA}?seite=home"
-    assert site_schema.url_for_path(tenant, "/ueber-uns/") == f"{SCHEMA}?seite=text"
+        assert schema_url_for(tenant, path) == expected
+    assert schema_url_for(tenant, "/") == f"{SCHEMA}?seite=home"
+    assert schema_url_for(tenant, "/ueber-uns/") == f"{SCHEMA}?seite=text"
 
 
 def test_promos_page_of_the_canvas_has_its_schema():

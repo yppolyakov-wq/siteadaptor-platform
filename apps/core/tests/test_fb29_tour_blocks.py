@@ -11,6 +11,7 @@ from django.test import RequestFactory
 
 from apps.core import banners, site_schema
 from apps.core import object_structure as ost
+from apps.core.tests.test_fb33_m4_window_links import schema_url_for
 from apps.events import public_views
 from apps.events.models import Event, Tour
 from apps.tenants import siteconfig
@@ -247,13 +248,13 @@ def test_studio_link_opens_the_objects_own_row_when_it_has_blocks():
     tour = _tour(slug="rheinsteig-t2")
     host = f"tour:{tour.pk.hex}"
     plain = TenantFactory.build(enabled_modules=["events"], site_config={})
-    assert site_schema.url_for_path(plain, "/tour/rheinsteig-t2/").endswith("?seite=event")
+    assert schema_url_for(plain, "/tour/rheinsteig-t2/").endswith("?seite=event")
     own = TenantFactory.build(
         enabled_modules=["events"], site_config={"page_blocks": {host: [_text("b1", "Eigen")]}}
     )
-    url = site_schema.url_for_path(own, "/tour/rheinsteig-t2/")
+    url = schema_url_for(own, "/tour/rheinsteig-t2/")
     assert url.endswith(f"seite=tour%40tour%3A{tour.pk.hex}")
-    assert site_schema.url_for_path(own, "/tour/gibt-es-nicht/").endswith("?seite=event")
+    assert schema_url_for(own, "/tour/gibt-es-nicht/").endswith("?seite=event")
 
 
 def test_studio_link_for_an_event_with_own_blocks():
@@ -266,7 +267,7 @@ def test_studio_link_for_an_event_with_own_blocks():
     own = TenantFactory.build(
         enabled_modules=["events"], site_config={"page_blocks": {host: [_text("b1", "Eigen")]}}
     )
-    assert site_schema.url_for_path(own, f"/veranstaltung/{event.pk}/").endswith(
+    assert schema_url_for(own, f"/veranstaltung/{event.pk}/").endswith(
         f"seite=event%40event%3A{event.pk.hex}"
     )
     ghost = uuid.uuid4()
@@ -274,6 +275,6 @@ def test_studio_link_for_an_event_with_own_blocks():
         enabled_modules=["events"],
         site_config={"page_blocks": {f"event:{ghost.hex}": [_text("b1", "Alt")]}},
     )
-    assert site_schema.url_for_path(stale, f"/veranstaltung/{ghost}/").endswith("?seite=event"), (
+    assert schema_url_for(stale, f"/veranstaltung/{ghost}/").endswith("?seite=event"), (
         "объекта нет — общая строка"
     )
