@@ -195,14 +195,15 @@ def test_draft_history_and_translation_layers_are_listed_not_touched():
     assert "черновик: 1" in line and "история: 1" in line and "переводы ru: 1" in line
 
 
-def test_inactive_tenant_is_skipped_with_a_mark():
+def test_inactive_tenant_is_processed_like_any_other():
+    """Ревью M7e №4: критерий «перенесено» от активности не зависит — перенос и `--undo`
+    ходят по выключенным сайтам, снятие тоже."""
     before = _site()
     tenant = TenantFactory(site_config=copy.deepcopy(before), is_active=False)
     out, error = _run("--apply")
     assert error is None, out
-    assert _cfg(tenant) == before
-    assert tenant.schema_name in out and "выключен" in out
-    assert "пропущено выключенных 1" in out
+    assert _cfg(tenant) == _without_legacy(before)
+    assert "выключен" not in out
 
 
 def test_busy_row_is_reported_and_nonzero():
@@ -307,13 +308,312 @@ def test_demo_kits_lose_only_transferred_keys_and_keep_the_view(settings, kit):
     before = _cfg(tenant)
     idx, promos = pam._drop_objects(tenant)
     with pam.legacy_view(True):
-        want = par._views(before, idx, promos)
+        want = par.views(before, idx, promos)
     got = pam.drop_tenant(tenant, apply=True)
     assert got.kept == [], kit
     after = _cfg(tenant)
     assert pam.legacy_keys(after) == []
     with pam.legacy_view(True):
-        assert par._views(after, idx, promos) == want
+        assert par.views(after, idx, promos) == want
     tenant.refresh_from_db()
     assert par.tenant_residue(tenant) == []
     assert pam.drop_tenant(tenant, apply=True).status == pam.DROP_NONE
+
+
+# ───────── ревью M7e (django, database, silent-failure) ─────────
+
+
+def _group_page(key: str, structure=None):
+    from apps.promotions.models import PromoGroupPage
+    from apps.tenants import siteconfig
+
+    return PromoGroupPage.objects.create(
+        key=key, host=siteconfig.promo_group_host(key), structure=structure or {"v": 1}
+    )
+
+
+def _broken_tx(**kwargs):
+    """Как `mark_for_rollback_on_error` в `Model.save`: ошибка БД помечает транзакцию."""
+    from django.db import DatabaseError, transaction
+
+    transaction.set_rollback(True)
+    raise DatabaseError("x")
+
+
+def test_audit_failure_rolls_back_loudly_not_silently():
+    """№1: сбой записи события аудита — откат всей схемы, строка «✗», код ≠ 0 (а не тихий
+    ROLLBACK с отчётом «снято» и «Готово»)."""
+    from django.db import DatabaseError
+
+    from apps.audit.models import AuditEvent
+
+    before = _site()
+    tenant = TenantFactory(site_config=copy.deepcopy(before))
+    with mock.patch.object(AuditEvent.objects, "create", side_effect=DatabaseError("x")):
+        out, error = _run("--apply")
+    assert _cfg(tenant) == before, "ключи целы"
+    assert f"✗ {tenant.schema_name}" in out
+    assert error is not None and tenant.schema_name in str(error)
+    assert "снято ключей 2" not in out
+
+
+def test_broken_transaction_is_not_reported_as_dropped():
+    """№1: транзакция помечена к откату (ошибка БД внутри, пойманная ниже) — не «снято»."""
+    from apps.audit.models import AuditEvent
+
+    before = _site()
+    tenant = TenantFactory(site_config=copy.deepcopy(before))
+    got = None
+    with mock.patch.object(AuditEvent.objects, "create", side_effect=_broken_tx):
+        with pytest.raises(Exception):  # noqa: B017,PT011 — любая, но не тихий успех
+            got = pam.drop_tenant(tenant, apply=True)
+    assert got is None
+    assert _cfg(tenant) == before
+
+
+def test_materialize_audit_failure_is_not_silent():
+    """№1, тот же класс в переносе: сломанная аудитом транзакция не проходит молча — сайт
+    не тронут, исключение наружу (команда пишет «ОШИБКА»)."""
+    from apps.audit.models import AuditEvent
+
+    raw = {"catalog_page_style": "regale"}
+    tenant = TenantFactory(site_config=copy.deepcopy(raw))
+    with mock.patch.object(pam, "renderer", return_value=lambda *a, **k: ""):
+        with mock.patch.object(AuditEvent.objects, "create", side_effect=_broken_tx):
+            with pytest.raises(Exception):  # noqa: B017,PT011
+                pam.apply_tenant(tenant)
+    assert _cfg(tenant) == raw
+
+
+def test_group_with_own_structure_keeps_its_key_waiting_for_18d1():
+    """№2: группа со своей структурой — шаблон группы без хоста перенос M6 не перевёл (18d-1,
+    стопка 23): ключ не снимается, строка «ждёт 18d-1», итог «Готово, ждут 18d-1: N»."""
+    before = {"promo_groups": {"Sale": {"style": "magazin", "layout": {"preset": "cols3"}}}}
+    tenant = TenantFactory(site_config=copy.deepcopy(before))
+    _group_page("Sale")
+    out, error = _run("--apply")
+    assert error is None, out
+    assert _cfg(tenant) == before
+    assert "ждёт 18d-1" in out and "promo_groups.Sale.style" in out
+    assert "ждут 18d-1: 1" in out
+
+
+def test_group_without_promotions_is_a_manual_decision_not_untransferred():
+    """№3: группа без акций (стиль есть, акций нет) — перенос такие не переносит (`orphan:`),
+    подсказка «сначала materialize_page_axes» неверна: своя строка, ключ цел."""
+    before = {"promo_groups": {"Weg": {"style": "magazin"}}}
+    tenant = TenantFactory(site_config=copy.deepcopy(before))
+    out, error = _run("--apply")
+    assert _cfg(tenant) == before
+    assert "группа без акций" in out and "promo_groups.Weg.style" in out
+    assert "НЕ ПЕРЕНЕСЕНО" not in out
+    assert error is not None and "materialize_page_axes" not in str(error)
+    assert "решить вручную" in str(error)
+
+
+def test_undo_with_nothing_to_undo_is_counted_and_schema_refuses():
+    """№5: «нечего откатывать» — счётчиком в итоге; с `--schema` — ошибка."""
+    tenant = TenantFactory(site_config=_site())
+    out, error = _run("--undo")
+    assert error is None, out
+    assert "нечего откатывать 1" in out
+    out, error = _run("--undo", "--schema", tenant.schema_name)
+    assert error is not None and "нечего откатывать" in str(error)
+
+
+def _command_doc() -> str:
+    from apps.core.management.commands import drop_legacy_page_keys as cmd
+
+    return cmd.__doc__ or ""
+
+
+def test_undo_changed_names_the_snapshot_and_the_way_back():
+    """№6: «changed» — id снимка и путь восстановления (вручную из снимка или из бэкапа)."""
+    tenant = TenantFactory(site_config=_site())
+    _run("--apply")
+    snap = SiteConfigSnapshot.objects.get(tenant=tenant, reason=REASON)
+    Tenant.objects.filter(pk=tenant.pk).update(site_config={**_cfg(tenant), "hero_title": "n"})
+    out, error = _run("--undo")
+    assert error is not None
+    assert f"SiteConfigSnapshot {snap.pk}" in out and "бэкап" in out
+    assert "до первого сохранения сайта" in _command_doc()
+
+
+def _fail_snapshot_for(pk):
+    create = SiteConfigSnapshot.objects.create
+
+    def run(**kwargs):
+        if kwargs["tenant"].pk == pk:
+            raise RuntimeError("x")
+        return create(**kwargs)
+
+    return run
+
+
+def test_cache_bump_runs_once_after_commit_and_not_on_rollback(
+    django_capture_on_commit_callbacks,
+):
+    """№7: сброс кэша — один раз на схему после коммита; при откате не вызывается."""
+    tenant = TenantFactory(site_config=_site())
+    with mock.patch("apps.core.config_migration.bump", return_value=True) as bump:
+        with django_capture_on_commit_callbacks(execute=True):
+            out, error = _run("--apply")
+    assert error is None, out
+    assert [c.args for c in bump.call_args_list] == [(tenant.schema_name,)]
+
+    other = TenantFactory(site_config=_site())
+    with mock.patch("apps.core.config_migration.bump", return_value=True) as bump:
+        with mock.patch.object(
+            SiteConfigSnapshot.objects, "create", side_effect=_fail_snapshot_for(other.pk)
+        ):
+            with django_capture_on_commit_callbacks(execute=True):
+                _run("--apply", "--schema", other.schema_name)
+    assert bump.call_args_list == []
+
+
+def test_cache_bump_failure_is_a_cross_line_and_nonzero(django_capture_on_commit_callbacks):
+    """№7: сброс кэша не удался — строка с «✗», код ≠ 0 (ключи сняты)."""
+    tenant = TenantFactory(site_config=_site())
+    with mock.patch("apps.core.config_migration.bump", return_value=False):
+        with django_capture_on_commit_callbacks(execute=True) as callbacks:
+            got = pam.drop_tenant(tenant, apply=True)
+    assert callbacks and got.cache == [False]
+    out, err = StringIO(), StringIO()
+    with mock.patch.object(pam, "drop_tenant", return_value=got):
+        with pytest.raises(CommandError, match="кэш"):
+            call_command(CMD, "--apply", stdout=out, stderr=err)
+    assert f"✗ {tenant.schema_name}: кэш витрины не сброшен" in err.getvalue()
+
+
+def test_audit_event_is_written_with_the_dropped_keys():
+    """№7: событие `tenant.site_config_cleanup` с ключами; `tenant.updated` не пишется."""
+    from apps.audit.models import AuditEvent
+
+    tenant = TenantFactory(site_config=_site())
+    AuditEvent.objects.all().delete()
+    _run("--apply")
+    event = AuditEvent.objects.get(action="tenant.site_config_cleanup")
+    assert event.resource_id == str(tenant.pk)
+    assert sorted(event.context["keys"]) == ["catalog_page_style", "page_styles.services"]
+    assert not AuditEvent.objects.filter(action="tenant.updated").exists()
+
+
+def test_site_row_is_locked_for_update():
+    """№7: запись под блокировкой строки сайта."""
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+
+    tenant = TenantFactory(site_config=_site())
+    with CaptureQueriesContext(connection) as ctx:
+        pam.drop_tenant(tenant, apply=True)
+    assert any("FOR UPDATE" in q["sql"] for q in ctx.captured_queries)
+
+
+def test_single_list_of_legacy_site_keys():
+    """№8: один список старых ключей уровня сайта, одна функция видов."""
+    from apps.core import page_axes_residue as par
+
+    assert not hasattr(pam, "_SITE_CODE_KEYS") and not hasattr(pam, "_SITE_DEFAULT_CODE_KEYS")
+    assert par.SITE_KEYS is pam.SITE_KEYS and par.SITE_DEFAULT_KEYS is pam.SITE_DEFAULT_KEYS
+    assert callable(getattr(par, "views", None)) and not hasattr(par, "_views")
+
+
+def test_undo_busy_row_says_retry():
+    """№9: `--undo` на занятой строке — «занят — повторите», а не сырой OperationalError."""
+    tenant = TenantFactory(site_config=_site())
+    _run("--apply")
+    busy = OperationalError("lock timeout")
+    busy.__cause__ = psycopg.errors.LockNotAvailable()
+    with mock.patch.object(pam, "_lock", side_effect=busy):
+        out, error = _run("--undo")
+    assert "занят" in out and "OperationalError" not in out
+    assert error is not None and tenant.schema_name in out
+
+
+def test_own_commit_callbacks_are_robust():
+    """№10: свои колбэки после коммита — `robust=True` (сбой не выдаётся за «сайт не тронут»)."""
+    import inspect
+
+    src = inspect.getsource(pam.drop_tenant) + inspect.getsource(pam.apply_tenant)
+    assert src.count("on_commit(") == src.count("robust=True") > 0
+
+
+def test_three_races_are_raced_not_busy_and_keep_the_report():
+    """№11: сверка трижды не сошлась — RACED («менялись во время прогона»), `kept` в отчёте."""
+    before = {**_site(), "promo_page_style": "kopfbild"}
+    TenantFactory(site_config=copy.deepcopy(before))
+    with mock.patch.object(pam._cm, "write_with_snapshot", return_value=None):
+        out, error = _run("--apply")
+    assert "менялись во время прогона" in out
+    assert "promo_page_style" in out, "НЕ ПЕРЕНЕСЕНО не теряется"
+    assert error is not None
+
+
+def test_raced_outcome_keeps_kept_and_nested():
+    before = {**_site({"_draft": {"catalog_page_style": "regale"}}), "promo_page_style": "kopfbild"}
+    tenant = TenantFactory(site_config=copy.deepcopy(before))
+    with mock.patch.object(pam._cm, "write_with_snapshot", return_value=None):
+        got = pam.drop_tenant(tenant, apply=True)
+    assert got.status == getattr(pam, "RACED", "raced")
+    assert got.kept == ["promo_page_style"] and got.nested
+
+
+def test_empty_non_dict_section_is_empty_not_broken():
+    """№12: пустая не-словарная запись (`[]`, `""`) — пусто, а не «битая»."""
+    assert pam.legacy_keys({"page_styles": [], "promo_groups": "", "site_defaults": []}) == []
+
+
+def test_broken_config_is_a_warning_and_nested_broken_is_counted(caplog):
+    """№13: битые настройки — WARNING без трассы; битые вложенные копии — счётчик в итоге."""
+    import logging
+
+    TenantFactory(site_config={"page_styles": "x"})
+    TenantFactory(site_config=_site({"_draft": {"page_styles": "x"}}))
+    with caplog.at_level(logging.WARNING):
+        out, error = _run("--apply")
+    rows = [r for r in caplog.records if "drop_legacy_page_keys" in r.getMessage()]
+    assert rows and all(r.levelno == logging.WARNING and not r.exc_info for r in rows)
+    assert "битых копий 1" in out
+
+
+def test_dropped_keys_that_set_no_view_are_marked_unread():
+    """№13: снятый ключ, который вид не задавал (недопустимый код) — «снято (не читалось)»."""
+    TenantFactory(site_config={**_site(), "promo_groups": {"Alt": "zzz"}})
+    out, error = _run("--apply")
+    assert error is None, out
+    line = next((r for r in out.splitlines() if "не читалось" in r), "")
+    assert "promo_groups.Alt" in line and "catalog_page_style" not in line
+
+
+#: №14: что сидер китов ещё пишет старыми ключами (roadmap `20-m7e-kits`): пересев этих
+#: китов возвращает ключ — повтор команды его снимает (перенесено, вид тот же)
+KIT_LEGACY: dict[str, list[str]] = {
+    "clothing": ["site_defaults.category_page_style"],
+    "outlet": ["site_defaults.category_page_style"],
+}
+
+
+@pytest.mark.parametrize("kit", ["aktionsmarkt", "clothing", "outlet", "pranasy"])
+def test_fresh_demo_kit_seeds_no_legacy_keys(settings, kit):
+    """№14: свежий кит после сида — без старых ключей (иначе пересев демо вернёт их)."""
+    from apps.tenants import demo_kits
+
+    settings.ROOT_URLCONF = "config.urls_tenant"
+    tenant = TenantFactory(schema_name="public", slug=f"m7f{kit[:8]}", name="K")
+    assert demo_kits.apply_kit(tenant, kit) is True
+    got = [pam.key_label(p) for p in pam.legacy_keys(_cfg(tenant))]
+    assert got == KIT_LEGACY.get(kit, []), got
+
+
+def test_command_doc_names_the_undo_order_and_safe_repeat():
+    """№15: порядок откатов, запуск через run_locked, DraftConflict, повтор безопасен."""
+    doc = _command_doc()
+    for needle in (
+        "drop_legacy_page_keys --undo",
+        "materialize_page_axes --undo",
+        "PAGE_LEGACY_READ=1",
+        "run_locked drop_legacy_page_keys --apply",
+        "DraftConflict",
+        "повтор команды безопасен",
+    ):
+        assert needle in doc, needle
