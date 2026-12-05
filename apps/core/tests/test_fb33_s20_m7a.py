@@ -476,3 +476,125 @@ def test_m7a_no_object_edit_views_literal():
         if isinstance(t, ast.Name)
     }
     assert "OBJECT_EDIT_VIEWS" not in names
+
+
+# ───────── ревью M7a, круг 2 ─────────
+# №1: занятая пачка отката не стирает уже записанные — они в `undone` и в аудите, в `busy` —
+# только остаток.
+
+
+@pytest.mark.django_db
+def test_m7a_undo_partial_busy_keeps_done_and_audit(site, monkeypatch):
+    from apps.audit import services as audit_services
+    from apps.core import structure_migration
+    from apps.core.tests.test_fb33_m6a2_support import legacy, product, stored
+
+    items = [legacy(product()) for _ in range(3)]
+    structure_migration.migrate_schema(site)
+    assert all(stored(p).get("src") == "migrate" and "rows" not in stored(p) for p in items)
+    size = 1
+    monkeypatch.setattr(os_, "MIGRATE_BATCH", size)
+    real = os_._lock_tenant
+    calls = []
+
+    def lock(*a, **kw):
+        calls.append(1)
+        if len(calls) >= 2:
+            _lock_timeout()
+        return real(*a, **kw)
+
+    monkeypatch.setattr(os_, "_lock_tenant", lock)
+    events = []
+    monkeypatch.setattr(audit_services, "audit_event", lambda **kw: events.append(kw))
+    report = structure_migration.undo_schema(site)
+    assert report.undone["product"] == size
+    assert report.busy["product"] == len(items) - size
+    assert not report.failed
+    rows = [
+        e for e in events if e["action"] == "m6_migrate_undo" and e["resource_type"] == "product"
+    ]
+    assert len(rows) == 1
+    assert rows[0]["context"] == {"rows": size}
+    assert sum(1 for p in items if stored(p) == {}) == size
+
+
+# №2: `looks_own` без старых данных — сразу «наследует», как первый шаг переноса (`_step`)
+
+
+@pytest.mark.django_db
+def test_m7a_looks_own_short_circuits_empty_legacy(site, monkeypatch):
+    from apps.core import structure_migration as sm
+    from apps.core.tests.test_fb33_m6a2_support import legacy, product, promo, set_config
+    from apps.tenants import siteconfig
+
+    promo(group="Sommer")
+    set_config(site, page_blocks={siteconfig.promo_group_host("Sommer"): []})
+    p = legacy(product())
+    config = site.site_config
+
+    def boom(*a, **kw):
+        raise AssertionError("materialize must not run without legacy data")
+
+    monkeypatch.setattr(os_, "materialize", boom)
+    group = os_.ref("promo_group", "Sommer")
+    assert sm.legacy_hash(config, group, None) == sm.EMPTY_LH  # перенос: «наследует» массово
+    assert os_.looks_own(config, group, None) is False
+    assert os_.looks_own(config, os_.ref("product", p), p) is False
+
+
+# №3: клон пишет ту же копию, что перенос (`_prepare`), — проверенную писателем
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("case", ["host", "override", "both"])
+def test_m7a_clone_value_equals_migration_value(site, case):
+    from apps.core import detail_sections, structure_migration
+    from apps.core.tests.test_fb33_m6a2_support import event, legacy, set_config, text_block
+
+    hide = list(detail_sections.section_keys("events"))[-1:]
+    src = legacy(event(page_override={"hidden": hide} if case != "host" else {}))
+    host = f"event:{src.pk.hex}"
+    rows = [text_block("pb-own", "Nur hier", "<p>Text</p>")]
+    set_config(site, page_blocks={host: rows} if case != "override" else {})
+    state = {"config": site.site_config}
+    value, _lh = structure_migration._prepare(state, os_.ref("event", src), src)
+    assert value is not None
+    assert os_._clone_value(site.site_config, "event", src) == {"v": os_.VERSION, **value}
+
+
+# №4: `legacy_blocks` — по нормализованному конфигу, как кандидат: хост только из блоков,
+# которые `normalize` выбрасывает, страницу своей не делает
+
+
+@pytest.mark.django_db
+def test_m7a_legacy_blocks_follow_normalized_config(site):
+    from apps.core import site_schema
+    from apps.core.tests.test_fb33_m6a2_support import legacy, product, set_config
+
+    p = legacy(product())
+    host = f"product:{p.pk.hex}"
+    set_config(site, page_blocks={host: [{"foo": 1}]})
+    config = site.site_config
+    assert host not in os_.legacy_blocks(config)
+    assert not _migrated_own(site, "product", p)
+    assert not type(p).objects.filter(site_schema.own_filter(config, "product"), pk=p.pk).exists()
+    assert site_schema.counted_own(config, os_.ref("product", p), p) is False
+    assert os_.counts(config, "product", None)["own"] == 0
+
+
+# №5 (сведение, не правка): счёт запросом (`counts`/`own_filter`/`counted_own`) считает «своим»
+# объект `{}` с `page_override`, по которому страница та же, что общая; перенос, строка и клон —
+# «наследует» (ловушка 20 карты своей структуры).
+
+
+@pytest.mark.django_db
+def test_m7a_noop_override_counted_own_but_inherits(site):
+    from apps.core import detail_sections, site_schema
+    from apps.core.tests.test_fb33_m6a2_support import event, legacy
+
+    shown = list(detail_sections.section_keys("events"))[:1]
+    src = legacy(event(page_override={"shown": shown}))
+    config = site.site_config
+    assert not _migrated_own(site, "event", src)
+    assert os_.looks_own(config, os_.ref("event", src), src) is False
+    assert site_schema.counted_own(config, os_.ref("event", src), src) is True
