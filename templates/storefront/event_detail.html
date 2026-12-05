@@ -222,7 +222,7 @@
         {% include "storefront/_privacy_note.html" %}
       </form>
       {% endif %}
-      <script nonce="{{ request.csp_nonce }}">
+      <script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
       (function () {
         document.querySelectorAll('[data-rv1]').forEach(function (form) {
           if (form.dataset.rv1Init) return;
@@ -274,7 +274,7 @@
         });
       })();
       </script>{% if event_input.has_error %}
-      <script nonce="{{ request.csp_nonce }}">
+      <script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
       (function () {
         var form = document.querySelector('[data-rv1]');
         var bad = form && form.querySelector('[aria-invalid="true"]');
