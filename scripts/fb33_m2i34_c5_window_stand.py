@@ -6,7 +6,8 @@
 вопрос «Allergien» (Pflicht) → «Fertig» → «Speichern» → /warenkorb/ без e-mail и с вопросом
 (required). 1440/390, кабинет de/ru, с JS и без; цели ≥ 44 px, без горизонтальной прокрутки.
 
-    DB_NAME=<стенд-БД> uv run python scripts/fb33_m2i34_c5_window_stand.py --setup   # исходное
+    DB_NAME=<стенд-БД> uv run python scripts/fb33_m35b_stand.py --setup             # кафе m35b (на свежей БД — первым)
+    DB_NAME=<стенд-БД> uv run python scripts/fb33_m2i34_c5_window_stand.py --setup   # исходное + товар в корзину
     DB_NAME=<стенд-БД> python manage.py runserver 0.0.0.0:8045 --settings=config.settings.stand
     DB_NAME=<стенд-БД> STAND_URL=http://m35b.siteadaptor.de:8045 \\
       uv run --with playwright==1.55.0 python scripts/fb33_m2i34_c5_window_stand.py <папка>
@@ -37,6 +38,12 @@ import json, os
 from apps.tenants import siteconfig
 from apps.tenants.models import Tenant
 t = Tenant.objects.get(schema_name={SLUG!r})
+from decimal import Decimal
+from django_tenants.utils import schema_context
+from apps.catalog.models import Product
+with schema_context({SLUG!r}):
+    if not Product.objects.filter(is_active=True).exists():
+        Product.objects.create(name={{"de": "Kuchen"}}, base_price=Decimal("3.50"), is_active=True)
 cfg = siteconfig.normalize(t.site_config or {{}})
 ff = dict(cfg.get("form_fields") or {{}})
 path = {SNAPSHOT!r}
@@ -62,7 +69,12 @@ print("READY", (t.site_config.get("form_fields") or {{}}).get("checkout"))
 def setup() -> bool:
     cmd = ["uv", "run", "python", "manage.py", "shell", "--settings=config.settings.stand"]
     out = subprocess.run([*cmd, "-c", SETUP], capture_output=True, text=True, check=False)
-    print(out.stdout.strip()[-400:] or out.stderr[-1500:])
+    print(out.stdout.strip()[-400:])
+    if (
+        "READY" not in out.stdout
+    ):  # 8.14: на свежей БД тенанта m35b нет — его ставит fb33_m35b_stand
+        print(out.stderr[-1500:])
+        print("Нет READY: на свежей БД сначала `scripts/fb33_m35b_stand.py --setup` (кафе m35b).")
     return "READY" in out.stdout
 
 
@@ -183,7 +195,8 @@ def window_flow(pg, tag, lang, js):
         return False
     check(info["keys"] == ["name", "email", "phone", "note"], f"{tag}: порядок {info['keys']}")
     check("🔒" in info["text"], f"{tag}: имя 🔒")
-    check(not info["preset"] and not info["events"], f"{tag}: без пресета и событий")
+    # «Branchen-Vorlage» у корзины кафе есть (M2i-6, `test_fb33_m2i6_checkout_preset.py:288`), типов событий — нет
+    check(info["preset"] and not info["events"], f"{tag}: пресет типа есть, событий нет")
     check(TEXT[lang]["intro"] in info["text"], f"{tag}: вводная корзины на {lang}")
     check(
         any(TEXT[lang]["table"] in h for h in info["hints"]),

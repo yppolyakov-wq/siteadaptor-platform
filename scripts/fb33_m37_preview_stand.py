@@ -7,6 +7,9 @@
 «Kaufen» — якорь или начало страницы.
 
 Запуск (как fb33_m3_window_stand.py; тенант ptx, owner@ptx.test, у ptx нужен хотя бы один товар):
+    uv run python scripts/text_pages_stand.py --setup        # один раз
+    uv run python scripts/fb33_m35c_i18n_stand.py --setup    # блок «Text» `st35c` на главной (G4)
+    uv run python scripts/fb33_m37_preview_stand.py --setup  # товар у ptx (нужен деталям товара)
     python manage.py runserver 0.0.0.0:8037 --settings=config.settings.stand
     STAND_URL=http://ptx.siteadaptor.de:8037 \\
         uv run --no-project --with playwright python scripts/fb33_m37_preview_stand.py <папка>
@@ -14,14 +17,34 @@ Chromium — /opt/pw-browsers/chromium (playwright install не запускат
 """
 
 import os
+import subprocess
 import sys
 import time
 
-from playwright.sync_api import sync_playwright
+SETUP = """
+from decimal import Decimal
+from django_tenants.utils import schema_context
+from apps.catalog.models import Product
+with schema_context("ptx"):
+    if not Product.objects.exists():
+        Product.objects.create(name={"de": "Pflegeöl"}, base_price=Decimal("19.90"), is_active=True)
+    print("READY", Product.objects.count())
+"""
+
+if sys.argv[1:] == ["--setup"]:
+    subprocess.run(
+        [sys.executable, "manage.py", "shell", "--settings=config.settings.stand", "-c", SETUP],
+        check=False,
+    )
+    sys.exit(0)
+
+from playwright.sync_api import sync_playwright  # noqa: E402
 
 OUT = sys.argv[1]
 U = os.environ.get("STAND_URL", "http://ptx.siteadaptor.de:8000")
-REF = os.environ.get("STAND_REF", "m3d1")  # текстовый блок главной ptx
+REF = os.environ.get(
+    "STAND_REF", "st35c"
+)  # текстовый блок главной ptx (ставит fb33_m35c_i18n_stand --setup)
 DLG = "dialog.ui-bwin"
 PV = f"{DLG} [data-bwin-preview]"
 FRAME = f"{PV} iframe"
