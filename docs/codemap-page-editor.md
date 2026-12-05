@@ -228,6 +228,14 @@ zeigen» и SEO → `store_items` → чистка подписей плашек
 Все шаги идемпотентны, сбой деплой не останавливает (`warn_step`). Откаты переносов — в обратном
 порядке (сначала `materialize_page_axes --undo`, потом плитки) — `docs/pitfalls.md` §2.
 
+### Стопка 20 (FB-33): новые имена (map_drift при закрытии стопки)
+
+- `apps/core/object_structure.py::applies_draft` — описано в карте `docs/codemap-object-structure.md` (раздел «Стопка 20»).
+- `apps/core/pagecache.py::NOT_FOUND_LOCK_TTL` — описано в карте `docs/codemap-storefront.md` (раздел «Стопка 20»).
+- `apps/promotions/tasks.py::live_offer_q` — описано в карте `docs/codemap-deals-money.md` (раздел «Стопка 20»).
+- `scripts/fb33_m37_preview_stand.py::SETUP` и `scripts/fb33_m37_preview_stand.py::setup` — подготовка стенда превью окна блока: создаёт товар в тенанте `ptx` (`--setup`, печатает READY); сам стенд — после неё.
+- `apps/tenants/siteconfig.py::list_matches` — описано в карте `docs/codemap-i18n.md` (раздел «Стопка 20»).
+
 ## 7. Замки, эталоны, стенды
 
 Тестов области — около 175 файлов с префиксом `test_fb33_` в `apps/core/tests/` плюс `test_fb27_`;
