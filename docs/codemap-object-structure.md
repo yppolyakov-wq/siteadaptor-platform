@@ -436,8 +436,14 @@ HTML всё равно пишет копию в откатываемой тра�
     `looks_own`** (строка «Seite im Shop», клон серии): то же сравнение, что у переноса
     (`legacy_body` — его зовёт `structure_migration._prepare`): код шаблона и переводы без строк
     своей не делают (ревью M7a №1). Счёт `counts`/`own_filter`/`counted_own` — запрос: хосты со
-    строками (`legacy_blocks`, пустой список — общая) и `page_override` (`legacy_q`); замок
-    равенства с `_prepare` — `apps/core/tests/test_fb33_s20_m7a.py::test_m7a_page_row_matches_own_filter`.
+    строками (`legacy_blocks` по нормализованному конфигу: пустой список и хост из одних
+    выброшенных `normalize` блоков — общая) и `page_override` (`legacy_q`); замок равенства с
+    `_prepare` — `apps/core/tests/test_fb33_s20_m7a.py::test_m7a_page_row_matches_own_filter`.
+    **Остаток расхождения (осознанно):** счёт запросом кандидата не собирает — объект `{}` с
+    no-op `page_override` (страница та же, что общая) и с хостом, равным копии общих блоков,
+    он считает «своими», а перенос, строка и клон — «наследует»; замок, фиксирующий это, —
+    `apps/core/tests/test_fb33_s20_m7a.py::test_m7a_noop_override_counted_own_but_inherits`.
+    `looks_own` без старых данных (`legacy_data` пуст) — сразу «наследует», как `_step`.
 
 ### Точки стопки 19, которых нет в разделах выше
 

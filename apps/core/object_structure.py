@@ -2507,6 +2507,10 @@ def looks_own(config, r: Ref, obj) -> bool:
     state = state_of(obj) if obj is not None else STATE_LEGACY
     if state != STATE_LEGACY:
         return state == STATE_OWN
+    if not legacy_data(config, r, obj):
+        # первый шаг переноса (`_step`: `lh == EMPTY_LH` → «наследует» массово), без сборки
+        # кандидата (ревью M7a круг 2 №2)
+        return False
     try:
         return legacy_body(config, r, obj) is not None
     except (ValueError, TypeError, KeyError, AttributeError):
@@ -2516,10 +2520,13 @@ def looks_own(config, r: Ref, obj) -> bool:
 
 
 def legacy_blocks(config) -> dict:
-    """Хосты старых блоков со строками: пустой список страницу своей не делает (перенос —
-    «наследует», `legacy_body`). Основа счёта `counts` и выбора `site_schema.own_filter`."""
-    blocks = (config or {}).get("page_blocks") if isinstance(config, dict) else None
-    return {h: v for h, v in (blocks or {}).items() if v} if isinstance(blocks, dict) else {}
+    """Хосты старых блоков со строками — по нормализованному конфигу, как кандидат (ревью M7a
+    круг 2 №4): пустой список и хост из одних блоков, которые `normalize` выбрасывает,
+    страницу своей не делают (перенос — «наследует», `legacy_body`). Основа счёта `counts` и
+    выбора `site_schema.own_filter`. Расхождение с переносом остаётся (ловушка 20 карты):
+    хост, равный копии общих блоков, и no-op `page_override` счёт запросом считает «своими»."""
+    blocks = _norm(config).get("page_blocks")
+    return {h: v for h, v in blocks.items() if v} if isinstance(blocks, dict) else {}
 
 
 # ───────── чтение (§6.1) ─────────
@@ -2782,7 +2789,10 @@ def not_objects_q(kind: str) -> Q:
 def counts(config, kind: str, user, *, delta: int = 0) -> dict:
     """«Gilt für N von M …» по общему хосту (события и туры вместе): два запроса на модель
     (всего, свои — копии плюс объекты `{}` со старыми отличиями), имена — отдельным запросом
-    с потолком и только при праве просмотра. `delta` — поправка черновика этой страницы."""
+    с потолком и только при праве просмотра. `delta` — поправка черновика этой страницы.
+    Счёт запросом, без сборки кандидата: объект `{}` с no-op `page_override` или с хостом,
+    равным копии общих блоков, — «свой», хотя перенос, строка «Seite im Shop» и клон
+    (`looks_own`) назовут его «наследует» (ловушка 20 карты своей структуры)."""
     from django.db.models import Q
 
     from apps.core import site_schema

@@ -883,28 +883,32 @@ def _undo_objects(tenant, schema: str, report: Report) -> None:
             marked.exclude(structure__has_key="rows").order_by("pk").values_list("pk", flat=True)
         )
         if plain:
-            try:
-                done = os_.unmark_batch(kind, plain)
-            except OperationalError as exc:
-                if not config_migration.is_lock_timeout(exc):
-                    raise
-                # ревью M7a №2: пачку держит правка — `busy` (код ≠ 0, повтор отката), не сбой
-                # схемы; обход следующих видов продолжается
-                report.busy[kind] += len(plain)
-                done = None
-        if plain and done is not None:
+            # пачками здесь: записанные до занятой пачки — в `undone` и аудит (ревью M7a круг 2
+            # №1), в `busy` — только остаток (код ≠ 0, повтор отката), не сбой схемы
+            done = busy = 0
+            size = os_.MIGRATE_BATCH
+            for start in range(0, len(plain), size):
+                try:
+                    done += os_.unmark_batch(kind, plain[start : start + size])
+                except OperationalError as exc:
+                    if not config_migration.is_lock_timeout(exc):
+                        raise
+                    busy = len(plain) - start
+                    report.busy[kind] += busy
+                    break
             if done:
                 report.undone[kind] += done
-            if len(plain) > done:
-                report.left[kind] += len(plain) - done
-            audit_event(
-                action="m6_migrate_undo",
-                resource_type=kind,
-                resource_id=schema,
-                actor="migrate_object_structures",
-                context={"rows": done},
-                tenant_schema=schema,
-            )
+            if len(plain) - busy > done:
+                report.left[kind] += len(plain) - busy - done
+            if done or not busy:
+                audit_event(
+                    action="m6_migrate_undo",
+                    resource_type=kind,
+                    resource_id=schema,
+                    actor="migrate_object_structures",
+                    context={"rows": done},
+                    tenant_schema=schema,
+                )
         # O2 (19-claim-kinds): строка, ставшая системной страницей (`text_system_slugs`), —
         # не объект своей структуры: писатель откажет `gone`, копия висела бы в `left`; её
         # копия остаётся — заметкой-сведением в выводе (ревью O2 №5), код выхода не меняет

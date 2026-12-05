@@ -5107,7 +5107,9 @@ def own_filter(config: dict, kind: str):
     """Q «своих» страниц вида — то же условие, что у счёта `object_structure.counts`: копии
     (`own_q`) плюс объекты `{}` со старыми отличиями (страница такого объекта открывается по
     коду так же). Один фильтр для выбора страницы и имён «Gilt für» (ревью M6c3 sec MEDIUM-1;
-    паритет со счётом — замок `test_own_lists_follow_counts_with_legacy`)."""
+    паритет со счётом — замок `test_own_lists_follow_counts_with_legacy`). Как и счёт, без
+    сборки кандидата: no-op `page_override` и хост, равный копии общих блоков, — «свои», хотя
+    перенос, строка и клон (`object_structure.looks_own`) — «наследует» (ловушка 20 карты)."""
     from django.db.models import Q
 
     from apps.core import object_structure
