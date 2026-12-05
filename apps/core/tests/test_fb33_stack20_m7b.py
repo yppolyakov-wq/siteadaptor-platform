@@ -128,6 +128,8 @@ def test_star_row_is_computed_once(_tenant_conn, monkeypatch, settings, query):
     monkeypatch.setattr(page_window, "pseudo_row", spy)
     html = Browser(tenant).get(query)
     assert "data-schema-block=" in html
+    if "block=__page" in query:  # ★ выбрана — окно её строки отрисовано
+        assert 'data-schema-block="__page"' in html
     assert len(calls) == 1, calls
 
 
@@ -150,3 +152,59 @@ def test_no_private_csv_helper_copies():
     assert not hasattr(aggregator_admin, "_csv_safe")
     assert not hasattr(catalog_views, "_csv_safe")
     assert not hasattr(legacy_redirects, "_safe_cell")
+
+
+# ───────── ревью M7b, круг 1 ─────────
+
+
+@pytest.mark.parametrize("prefix", ["=", "+", "-", "@", "|", "%", "\t", "\r"])
+def test_uncsv_strips_every_csv_safe_prefix(prefix):
+    """HIGH: обратный импорт снимает апостроф перед КАЖДЫМ префиксом выгрузки
+    (одна точка истины — `csv_safe`), иначе `'|A1` оседает в артикуле навсегда."""
+    from apps.core.csv_safe import csv_safe
+    from apps.imports.processors.product import _uncsv
+
+    assert _uncsv(csv_safe(prefix + "x")) == prefix + "x"
+
+
+@pytest.mark.django_db
+def test_export_import_round_trip_keeps_prefixed_text(settings):
+    import csv
+    import io
+    import uuid
+    from decimal import Decimal
+
+    from django.contrib.auth import get_user_model
+    from django.test import RequestFactory
+
+    from apps.catalog import views as catalog_views
+    from apps.catalog.models import Product
+    from apps.imports.processors.product import ProductProcessor
+
+    settings.ROOT_URLCONF = "config.urls_tenant"
+    Product.objects.create(name={"de": "% Rabatt-Box"}, sku="|A1", base_price=Decimal("5.00"))
+    request = RequestFactory().get("/x/")
+    request.user = get_user_model().objects.create_user(
+        username=f"u-{uuid.uuid4().hex[:8]}", password="pw1234567"
+    )
+    text = catalog_views.products_export_csv(request).content.decode("utf-8").lstrip("﻿")
+    row = next(csv.DictReader(io.StringIO(text), delimiter=";"))
+    assert row["sku"] == "'|A1" and row["name_de"] == "'% Rabatt-Box"
+    ProductProcessor().create_or_update(
+        {"name_de": row["name_de"], "base_price": "5", "sku": row["sku"]}, update_existing=True
+    )
+    assert Product.objects.filter(sku="|A1").count() == 1
+    assert Product.objects.count() == 1
+    assert Product.objects.get().name["de"] == "% Rabatt-Box"
+
+
+def test_extra_locales_fake_tenant_stays_silent(caplog):
+    """8.9 LOW: под `schema_context` `connection.tenant` — `FakeTenant` без `active_locales`;
+    это не поломка — тихо `[]`, без WARNING на каждую форму."""
+    from django_tenants.postgresql_backend.base import FakeTenant
+
+    from apps.core.i18n_input import extra_locales
+
+    with caplog.at_level(logging.DEBUG, logger="apps.core.i18n_input"):
+        assert extra_locales(FakeTenant("x")) == []
+    assert not caplog.records
