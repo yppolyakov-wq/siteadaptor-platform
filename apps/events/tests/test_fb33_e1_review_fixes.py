@@ -12,6 +12,7 @@
 """
 
 import re
+from importlib import import_module
 from unittest import mock
 
 import pytest
@@ -134,6 +135,7 @@ def test_ratelimited_refusal_without_session_cookie_writes_no_session():
     assert resp.status_code == 302 and resp.url.endswith("#buchen")
     assert request.session.modified is False
     assert len(queries) <= 1, [q["sql"] for q in queries]  # только само событие
+    assert [str(m) for m in get_messages(request)] == [_text(ERRORS["429"])]
 
 
 # --- 4 -------------------------------------------------------------------------------
@@ -228,3 +230,88 @@ def test_voucher_maxlength_and_waiver_autocomplete():
     cap = Ticket._meta.get_field("voucher_code").max_length
     assert f'maxlength="{cap}"' in _input(form, "voucher_code")
     assert 'autocomplete="name"' in _input(form, "waiver_name")
+
+
+# --- круг 2 ------------------------------------------------------------------------------
+JUNK = "junk" * 4
+
+
+def _junk_cookie(request):
+    """Браузер шлёт cookie сессии, которой в хранилище нет (мусор или протухшая)."""
+    request.session = import_module(settings.SESSION_ENGINE).SessionStore(JUNK)
+    request.COOKIES[settings.SESSION_COOKIE_NAME] = JUNK
+    return request
+
+
+def test_ratelimited_refusal_with_unknown_session_cookie_writes_no_session():
+    event = _event()
+    request = _junk_cookie(_req("post", dict(CONTACT)))
+    with mock.patch.object(public_views.ratelimit, "hit", return_value=True):
+        resp = public_views.veranstaltung_book(request, pk=event.pk)
+    assert resp.status_code == 302 and resp.url.endswith("#buchen")
+    assert request.session.modified is False
+    assert [str(m) for m in get_messages(request)] == [_text(ERRORS["429"])]
+
+
+def test_refusal_with_unknown_session_cookie_expiry_bounded_by_slot_ttl():
+    event = _event()
+    request = _junk_cookie(_req("post", {**CONTACT, "name": ""}))
+    with mock.patch.object(public_views.ratelimit, "hit", return_value=False):
+        public_views.veranstaltung_book(request, pk=event.pk)
+    assert public_views.EVENT_INPUT_KEY in request.session
+    assert request.session.get_expiry_age() <= public_views.EVENT_INPUT_TTL
+
+
+def test_refusal_falls_back_to_message_when_session_unwritable():
+    event = _event()
+    request = _req("post", {**CONTACT, "name": ""})
+    with (
+        mock.patch.object(type(request.session), "__setitem__", side_effect=RuntimeError("down")),
+        mock.patch.object(public_views.ratelimit, "hit", return_value=False),
+    ):
+        resp = public_views.veranstaltung_book(request, pk=event.pk)
+    assert resp.status_code == 302 and resp.url.endswith("#buchen")
+    assert [str(m) for m in get_messages(request)] == [_text(ERRORS["name"])]
+
+
+def test_take_slot_restores_default_expiry():
+    event = _event()
+    request, _resp = _post(event, {**CONTACT, "name": ""})
+    assert request.session.get_expiry_age() <= public_views.EVENT_INPUT_TTL
+    _detail(event, session_from=request)
+    assert public_views.EVENT_INPUT_KEY not in request.session
+    assert request.session.get_expiry_age() == settings.SESSION_COOKIE_AGE
+
+
+def test_soldout_refusal_focuses_error_block():
+    event = _event(capacity=1)
+    _post(event, {**CONTACT, "name": "Erst", "email": "erst@gast.de", "quantity": "1"})
+    request, _resp = _post(event, dict(CONTACT), cookie=True)
+    event.refresh_from_db()
+    _r, html = _detail(event, session_from=request)
+    assert 'id="buchen-error"' in html
+    scripts = re.findall(r"<script\b[^>]*>(.*?)</script>", html, re.S)
+    assert any("getElementById('buchen-error')" in s and ".focus(" in s for s in scripts)
+
+
+@pytest.mark.parametrize(
+    "field,data,kw",
+    [
+        ("name", {"name": ""}, {}),
+        ("phone", {"phone": "1" * (Customer._meta.get_field("phone").max_length + 1)}, {}),
+        ("voucher_code", {"voucher_code": "GS-NOPE00"}, {}),
+        ("waiver_name", {}, {"waiver_required": True}),
+    ],
+)
+def test_refusal_field_visibly_marked(field, data, kw):
+    event = _event(**kw)
+    request, _resp = _post(event, {**CONTACT, **data}, cookie=True)
+    _r, html = _detail(event, session_from=request)
+    tag = _input(_form(html), field)
+    assert 'aria-invalid="true"' in tag
+    assert "border-red-600" in tag and "border-gray-300" not in tag
+
+
+def test_waiver_name_maxlength():
+    _r, html = _detail(_event(waiver_required=True))
+    assert 'maxlength="200"' in _input(_form(html), "waiver_name")
