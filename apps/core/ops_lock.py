@@ -44,6 +44,14 @@ FB-33 O1 (стопка 20):
   (`still_held` — по `pg_locks` и pid бэкенда держателя из `ENV_BACKEND`);
 * подпись соединения держателя несёт pid его процесса: снимать держателя
   `pg_terminate_backend` — только если процесса уже нет.
+
+Ревью O1, круг 2:
+
+* в подписи — и хост (в докере — id контейнера): pid держателя деплоя — внутри контейнера;
+  сообщение «занято» отправляет к `docker ps` / `docker exec <хост> ps`;
+* сторож подключён к `pre_migrate` только от `core` — одна проба на вызов migrate по схеме;
+* `still_held` при флаге без держателя — False; `deploy_migrate` проверяет её перед каждым
+  шагом отрезка.
 """
 
 from __future__ import annotations
@@ -51,7 +59,9 @@ from __future__ import annotations
 import contextlib
 import logging
 import os
+import re
 import signal
+import socket
 import subprocess
 import sys
 import time
@@ -147,22 +157,40 @@ def _holder(cursor) -> str:
 
 
 def _busy_message(what: str, holder: str, timeout: float) -> str:
+    found = _SIGNATURE.match(holder)
+    host = found.group(2) if found else "<хост>"
     return (
         f"Блокировка операций над схемами занята{f' ({holder})' if holder else ''}: "
         f"«{what or 'операция'}» не дождалась её за {int(timeout)} с. Одновременно деплой и "
         f"пересев демо не идут. Дождитесь конца идущей операции и запустите снова "
         f"(срок ожидания — {ENV_TIMEOUT}, секунды). Кто держит: SELECT pid, application_name, "
         f"backend_start FROM pg_stat_activity WHERE application_name LIKE '{_APP_PREFIX.strip()}%' "
-        f"(в подписи — pid процесса держателя). SELECT pg_terminate_backend(<pid>) — только если "
-        f"процесса держателя уже нет (ps/docker top); живого держателя не снимать: его операция "
+        f"(в подписи — pid процесса держателя и его хост {host}; в докере хост — id контейнера, "
+        f"а pid — внутри контейнера, на хосте он другой). Жив ли держатель: docker ps (контейнер "
+        f"{host} ещё есть?) и docker exec {host} ps; без докера — ps на машине {host}. "
+        f"SELECT pg_terminate_backend(<pid из pg_stat_activity>) — только если контейнера "
+        f"(процесса) держателя уже нет; живого держателя не снимать: его операция "
         f"пойдёт дальше без защиты, а пересев удалит схемы, которые она мигрирует."
     )
 
 
+#: Потолок `application_name` в Postgres — 63 байта; не-ASCII он хранит экранированным
+#: (`\xd0…`), поэтому подпись — только ASCII.
+_APP_NAME_MAX = 63
+#: Подпись держателя: `pid <pid> @ <хост> | <что>` (после `_APP_PREFIX`).
+_SIGNATURE = re.compile(r"pid (\d+) @ (\S+)")
+
+
+def _ascii(text: str) -> str:
+    return text.encode("ascii", "replace").decode("ascii")
+
+
 def _app_name(what: str) -> str:
-    """Подпись соединения блокировки: pid процесса — первым (обрезка до 63 символов его не
-    съест), по нему оператор проверяет, жив ли держатель."""
-    return f"{_APP_PREFIX}pid {os.getpid()} · {what or 'операция'}"[:63]
+    """Подпись соединения блокировки: pid процесса и хост — первыми (обрезается «что», не
+    они): в докере держатель деплоя — pid 1 контейнера `compose run`, и только хост (id
+    контейнера) говорит оператору, где его искать."""
+    head = _ascii(f"{_APP_PREFIX}pid {os.getpid()} @ {socket.gethostname()} | ")
+    return (head + _ascii(what or "operation"))[:_APP_NAME_MAX]
 
 
 class _Lock:
@@ -245,19 +273,27 @@ def _release(conn, what: str, pid: int) -> bool:
 
 def still_held() -> bool:
     """Блокировка, которую держит родитель (`ENV_BACKEND`), ещё на месте — по `pg_locks`.
-    Pid бэкенда не передан (старый родитель) — проверить нечем, считаем живой."""
-    from django.db import connection
+    Флаг без держателя (`ENV_HELD=1` из .env) — блокировки нет: False. Pid бэкенда не
+    передан при известном держателе (старый родитель) — проверить нечем, считаем живой.
 
+    Запрос — на отдельном коротком соединении: рабочее соединение команды могло часами
+    простаивать, пока шли шаги-подпроцессы, и его мог срезать сетевой экран."""
+    if _flag_without_holder():
+        return False
     raw = os.environ.get(ENV_BACKEND, "").strip()
     if not raw.isdigit():
         logger.debug("ops lock: %s не задан — живость блокировки не проверить", ENV_BACKEND)
         return True
-    with connection.cursor() as cursor:
-        cursor.execute(
-            "SELECT 1" + _LOCK_ROW + " AND l.mode = 'ExclusiveLock' AND l.pid = %s",
-            [*_KEY_ARGS, int(raw)],
-        )
-        return cursor.fetchone() is not None
+    conn = _connect()
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute(
+                "SELECT 1" + _LOCK_ROW + " AND l.mode = 'ExclusiveLock' AND l.pid = %s",
+                [*_KEY_ARGS, int(raw)],
+            )
+            return cursor.fetchone() is not None
+    finally:
+        conn.close()
 
 
 @contextlib.contextmanager
@@ -362,8 +398,8 @@ def _stop(proc) -> None:
 #: Команды, которые оператор зовёт руками вместо `run_locked migrate_schemas …`.
 _MANUAL_COMMANDS = frozenset({"migrate", "migrate_schemas"})
 _MANAGE_SCRIPTS = frozenset({"manage.py", "django-admin"})
-#: Предупреждение «идёт без блокировки» — один раз на процесс (`pre_migrate` приходит на
-#: каждое приложение и схему). Решение «занято» не запоминается: отказ — на каждой пачке.
+#: Предупреждение «идёт без блокировки» — один раз на процесс (сторож зовётся на каждый
+#: migrate по схеме: `pre_migrate` от `core`). Решение «занято» не запоминается: отказ — на каждой пачке.
 _guard_done = False
 
 
@@ -400,7 +436,7 @@ def guard_manual_migrate(sender=None, **kwargs) -> None:
             )
         return
     command = " ".join(sys.argv[1:])
-    busy = _taken_by_other(f"ручной {command}"[:50])
+    busy = _taken_by_other(f"manual {command}")
     if busy is not None:
         from django.core.management.base import CommandError
 

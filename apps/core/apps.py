@@ -44,7 +44,11 @@ class CoreConfig(AppConfig):
 
         from apps.core import ops_lock
 
-        pre_migrate.connect(ops_lock.guard_manual_migrate, dispatch_uid="ops_lock_manual_migrate")
+        # Только от `core` (sender=self): `pre_migrate` шлётся на каждое приложение с моделями,
+        # а проба нужна одна на вызов migrate по схеме (ревью O1, круг 2).
+        pre_migrate.connect(
+            ops_lock.guard_manual_migrate, sender=self, dispatch_uid="ops_lock_manual_migrate"
+        )
 
         # KA-12 E10: изменение членства сбрасывает мемо прав/членства на объекте user.
         from django.db.models.signals import post_delete, post_save

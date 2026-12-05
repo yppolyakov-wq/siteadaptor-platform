@@ -336,6 +336,8 @@ def _kill_lock_holder() -> None:
     where = (
         " FROM pg_locks WHERE locktype = 'advisory' AND granted AND objsubid = 1"
         " AND classid = %s AND objid = %s"
+        # только своя база: соседние прогоны на том же Postgres держат свои блокировки
+        " AND database = (SELECT oid FROM pg_database WHERE datname = current_database())"
     )
     with connection.cursor() as cursor:
         cursor.execute("SELECT pg_terminate_backend(pid)" + where, args)
