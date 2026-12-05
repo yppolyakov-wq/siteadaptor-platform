@@ -601,15 +601,17 @@ def faq_conflict(config: dict, draft: dict) -> bool:
     return draft.get("faq_base") != faq_content.fingerprint(faq_content.base_items(config))
 
 
-def ofaq_conflict(draft: dict, host: str) -> bool:
+def ofaq_conflict(draft: dict, host: str, obj=None) -> bool:
     """3.7: свои вопросы объекта, которые держит черновик, успели изменить в другом месте
-    (отпечаток `ofaq_base`; «Speichern» без `force` в этом случае отказывает)."""
+    (отпечаток `ofaq_base`; «Speichern» без `force` в этом случае отказывает). `obj` — объект
+    страницы, если вызывающий его уже нашёл (`_own_info`), иначе — поиск по хосту."""
     from apps.core import detail_parts, object_faq
 
     kind = detail_parts.object_kind(host)
     if kind not in object_faq.KINDS or not isinstance(draft.get("ofaq"), dict):
         return False
-    obj = detail_parts.object_for_host(host)
+    if obj is None:
+        obj = detail_parts.object_for_host(host)
     return obj is not None and draft.get("ofaq_base") != object_faq.fingerprint(obj, kind)
 
 
@@ -969,7 +971,9 @@ def info(request, config: dict, code: str) -> dict:
         or _keys_conflict(config, draft)
         or _scope_conflict(config, draft)  # FB-33 M4c
         or faq_conflict(config, draft)
-        or ofaq_conflict(draft, str(draft.get("host") or ""))  # 3.7: свои вопросы объекта
+        # 3.7: свои вопросы объекта; сейчас недостижимо (объект любого вида идёт `_own_info`) —
+        # на случай заполнения `NOT_YET_EDITABLE`
+        or ofaq_conflict(draft, str(draft.get("host") or ""))
         or title_conflict(config, draft)  # FB-33 E5: экран конфликта с «Trotzdem speichern»
         or _block_i18n().conflict(config, draft)  # FB-33 M3-5c
         or bool(_home_texts().conflicts(config, draft)),  # стопка 15 M5e-1b
@@ -1179,11 +1183,13 @@ def _place(items: list, proto: dict) -> int:
 
 
 def _banner_pks(item) -> list[str]:
-    """Баннеры выбора блока — чьи места «Wo zeigen» правит окно (`window_banner`)."""
+    """Баннеры выбора блока — чьи места «Wo zeigen» правит окно (`window_banner`); у блока-места
+    (`from_page`) своих баннеров нет, как у `window_banner._chosen`."""
     from apps.tenants import siteconfig
 
     data = item.get("data") if isinstance(item, dict) else None
-    return list(siteconfig.clean_banner_choice(data).get("pick") or []) if data else []
+    choice = siteconfig.clean_banner_choice(data) if data else {}
+    return [] if choice.get("from_page") else list(choice.get("pick") or [])
 
 
 def _revert_show_on(draft: dict, snap: dict, pks) -> None:
@@ -2562,7 +2568,7 @@ def _own_info(request, config: dict, code: str, draft: dict) -> dict:
     from apps.core import object_structure, window_banner
 
     try:
-        r, obj, _host = _own_target(request.tenant, code)
+        r, obj, host = _own_target(request.tenant, code)
     except site_schema.SchemaError:
         return {"count": 0, "conflict": False, "skipped": False}
     moved = draft.get("base") != object_structure.fingerprint(_stored(obj))
@@ -2574,7 +2580,7 @@ def _own_info(request, config: dict, code: str, draft: dict) -> dict:
         or window_banner.conflict(draft)
         or _scope_conflict(config, draft)
         or faq_conflict(config, draft)
-        or ofaq_conflict(draft, _host)  # 3.7: свои вопросы объекта
+        or ofaq_conflict(draft, host, obj)  # 3.7: свои вопросы объекта (объект уже найден)
         or title_conflict(config, draft)
         or _block_i18n().conflict(config, draft),
         "skipped": bool(draft.get("skipped")) and draft.get("copy") is not None,
