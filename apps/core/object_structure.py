@@ -3015,8 +3015,19 @@ def _clone_value(config, kind: str, source) -> dict:
     if state == STATE_OWN:
         body = {k: _copy.deepcopy(v) for k, v in source.structure.items() if k not in SYSTEM_KEYS}
         return {"v": VERSION, **body}
-    if state == STATE_LEGACY and looks_own(config, ref(kind, source), source):
-        return {"v": VERSION, **candidate(config, ref(kind, source), source, legacy=True)}
+    r = ref(kind, source)
+    if state == STATE_LEGACY and legacy_data(config, r, source):
+        # то же значение, что пишет перенос (`legacy_body`), и кандидат собирается один раз
+        # (замок `test_m6r_series_candidate_once_and_fresh_config`); битые данные — как
+        # `looks_own`: по строкам хоста и `page_override`
+        try:
+            body = legacy_body(config, r, source)
+        except (ValueError, TypeError, KeyError, AttributeError):
+            body = (
+                candidate(config, r, source, legacy=True) if looks_own(config, r, source) else None
+            )
+        if body is not None:
+            return {"v": VERSION, **body}
     return {"v": VERSION}
 
 
