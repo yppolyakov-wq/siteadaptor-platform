@@ -116,3 +116,13 @@ def test_deploy_step_warns_by_exit_code(tmp_path, run_rc, residue_rc, want, resi
     assert re.search(rf"\b{COMMAND} --max-seconds \S+$", calls[0].rstrip()), calls[0]
     if residue_runs:
         assert calls[1].rstrip().endswith(f"{COMMAND} --residue")
+
+
+@pytest.mark.parametrize("run_rc", [1, 2])
+def test_deploy_step_residue_for_failed_schema(tmp_path, run_rc):
+    """Ревью O2 №4: перенос упал или не дошёл до схем (срок) — его остаток только по дошедшим;
+    `--residue` по всем — для сведения, без второго предупреждения."""
+    warns, calls = _run_step(tmp_path, run_rc, 1)
+    assert warns == [COMMAND]
+    assert len(calls) == 2, calls
+    assert calls[1].rstrip().endswith(f"{COMMAND} --residue")

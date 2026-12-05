@@ -283,3 +283,200 @@ def test_o2_undo_skips_system_text_page(site, sm):
     assert not report.left["text"]
     assert not report.notes.get("lh_mismatch")
     assert stored(about) == copy
+    # ревью O2 №5: обход не молчаливый — заметка-сведение в выводе, код выхода не меняет
+    from apps.core.management.commands import migrate_object_structures as cmd
+
+    assert report.notes["system"] == [("text", str(about.pk))]
+    assert f"{site.schema_name} NOTE system text {about.pk}" in report.lines()
+    assert "system" not in cmd.FAILING_NOTES
+
+
+# ───────── ревью O2, круг 1 ─────────
+
+
+def _kit_tenant(slug):
+    from apps.tenants.tests.factories import TenantFactory
+
+    return TenantFactory(schema_name="public", slug=slug, name="K", business_type="retail")
+
+
+def test_o2_seed_group_lookup_failure_fails_kit(monkeypatch):
+    """Ревью O2 №1: сбой чтения групп акций — не «групп нет»: исключение наверх, `apply_kit`
+    (зовёт `_mark_legacy_groups` без перехвата) падает, `_seed_known` до отпечатка не доходит
+    — кит в сбоях, `--changed` его повторит."""
+    from django.db import DatabaseError
+
+    from apps.core import site_schema
+    from apps.tenants import demo_kits
+
+    tenant = _kit_tenant("o2gl")
+
+    def down():
+        raise DatabaseError("lookup failed")
+
+    monkeypatch.setattr(site_schema, "_live_promo_groups", down)
+    with pytest.raises(DatabaseError):
+        demo_kits._mark_legacy_groups(tenant, {"promo_groups": {"o2g": "tiles"}}, "t")
+
+
+def test_o2_seed_busy_reported_to_operator(monkeypatch):
+    """Ревью O2 №2: занятая строка при записи структуры — не тихий пропуск: хост назван в
+    `busy` (хост остаётся старым), а пересев выводит «✗», кит — в сбоях (код ≠ 0) без
+    отпечатка."""
+    from io import StringIO
+
+    from django.core.management.base import CommandError
+
+    from apps.catalog.models import Category
+    from apps.tenants import demo_fingerprint, demo_kits
+    from apps.tenants.management.commands import seed_demo_tenants as cmd
+
+    tenant = _kit_tenant("o2bs")
+    Category.objects.create(name="A", slug="o2bs")
+
+    def busy_write(r, body, **kw):
+        raise _lock_timeout()
+
+    monkeypatch.setattr(os_, "write_system", busy_write)
+    busy: list = []
+    out = demo_kits._hosts_to_structures(
+        tenant, {"page_blocks": {"catalog:o2bs": [text_block("pb-b", "B")]}}, "t", busy=busy
+    )
+    assert busy == ["catalog:o2bs"]
+    assert "catalog:o2bs" in out["page_blocks"]
+
+    # оператор: «✗», кит в сбоях, отпечатка нет
+    from apps.aggregator import tasks as agg_tasks
+    from apps.core import ops_lock
+
+    monkeypatch.setenv(ops_lock.ENV_HELD, "1")
+    monkeypatch.setattr(cmd.services, "create_business", lambda **kw: (tenant, "/login/"))
+
+    def fake_apply(t, key, busy=None):
+        if busy is not None:
+            busy.append("catalog:o2bs")
+        return True
+
+    monkeypatch.setattr(cmd.demo_kits, "apply_kit", fake_apply)
+    stamps: list = []
+    monkeypatch.setattr(demo_fingerprint, "stamp", lambda *a, **kw: stamps.append(a))
+    monkeypatch.setattr(agg_tasks, "reconcile_schema", lambda schema: None)
+    for name in ("_ensure_city_portal", "_ensure_theme_portal", "_ensure_hotel_portal"):
+        monkeypatch.setattr(cmd.Command, name, lambda self, *a: None)
+    err = StringIO()
+    with pytest.raises(CommandError):
+        call_command("seed_demo_tenants", "--kit", "cafe", stdout=StringIO(), stderr=err)
+    assert "✗" in err.getvalue() and "cafe" in err.getvalue()
+    assert stamps == []
+
+
+@pytest.mark.django_db(transaction=True)
+def test_o2_seed_busy_real_row_lock():
+    """Ревью O2 №2: настоящая блокировка — вторая сессия держит строку Tenant `FOR UPDATE`:
+    запись сидера укладывается в `LOCK_TIMEOUT` (не висит), хост остаётся, занятость названа."""
+    import threading
+    import time
+
+    from django.db import connection, transaction
+
+    from apps.catalog.models import Category
+    from apps.tenants import demo_kits
+    from apps.tenants.models import Tenant
+
+    before = getattr(connection, "tenant", None)
+    tenant = _kit_tenant("o2rl")
+    Category.objects.create(name="A", slug="o2rl")
+    held, release = threading.Event(), threading.Event()
+
+    def hold():
+        try:
+            with transaction.atomic():
+                Tenant.objects.select_for_update().get(pk=tenant.pk)
+                held.set()
+                release.wait(30)
+        finally:
+            connection.close()
+
+    holder = threading.Thread(target=hold)
+    holder.start()
+    try:
+        assert held.wait(10), "вторая сессия не взяла строку"
+        busy: list = []
+        started = time.monotonic()
+        out = demo_kits._hosts_to_structures(
+            tenant, {"page_blocks": {"catalog:o2rl": [text_block("pb-r", "R")]}}, "t", busy=busy
+        )
+        elapsed = time.monotonic() - started
+    finally:
+        release.set()
+        holder.join(30)
+        connection.tenant = before
+    assert busy == ["catalog:o2rl"]
+    assert "catalog:o2rl" in out["page_blocks"]
+    assert elapsed < 10, elapsed
+
+
+def test_o2_max_seconds_bounds_schema_tail(site, sm, monkeypatch, capsys):
+    """Ревью O2 №3: срок шага действует и внутри начатой схемы — после него объекты не
+    начинаются, названы `left` (код ≠ 0); ops-блокировка не держится дольше срока."""
+    from apps.catalog.models import Category
+    from apps.core.management.commands import migrate_object_structures as cmd
+
+    for n in "abc":
+        legacy(Category.objects.create(name=n, slug=f"o2t{n}"))
+    set_config(site, page_blocks={f"catalog:o2t{n}": [text_block(f"pb-{n}", n)] for n in "abc"})
+    clock = {"now": 0.0}
+    seen: list = []
+
+    def one(tenant, state, r, obj, lh, report, *a):
+        seen.append(r.key)
+        clock["now"] += 100.0  # объект шёл долго (занятая строка — 2 с на копию)
+
+    monkeypatch.setattr(sm, "_one", one)
+    monkeypatch.setattr(cmd.time, "monotonic", lambda: clock["now"])
+    with pytest.raises(SystemExit) as exc:
+        call_command(
+            "migrate_object_structures",
+            schema=site.schema_name,
+            max_seconds="150",
+            verify_render="0",
+        )
+    assert exc.value.code != 0
+    assert len(seen) == 2
+    out = capsys.readouterr()
+    assert f"{site.schema_name} category: left=1" in out.out
+    assert "Готово" not in out.out
+
+
+def test_o2_deploy_max_seconds_within_ops_lock_timeout():
+    """Ревью O2 №3: срок шага [8] по умолчанию не больше ожидания ops-блокировки — иначе
+    ждущие её пересев и повтор деплоя падают с 75, пока перенос ещё идёт."""
+    import re
+
+    text = (ROOT / "scripts" / "deploy.sh").read_text()
+    budget = int(re.search(r"STRUCTURES_MAX_SECONDS:-(\d+)", text).group(1))
+    wait = int(re.search(r"OPS_LOCK_TIMEOUT:-(\d+)", text).group(1))
+    assert 0 < budget <= wait
+
+
+def test_o2_seed_lock_timeout_not_leaking():
+    """Ревью O2 №6: `lock_timeout` записи сидера не переживает её во внешней транзакции."""
+    from django.db import connection
+
+    from apps.catalog.models import Category
+    from apps.tenants import demo_kits
+
+    def current():
+        with connection.cursor() as cur:
+            cur.execute("SHOW lock_timeout")
+            return cur.fetchone()[0]
+
+    tenant = _kit_tenant("o2lk")
+    Category.objects.create(name="A", slug="o2lk")
+    was = current()
+    assert was != config_migration.LOCK_TIMEOUT
+    out = demo_kits._hosts_to_structures(
+        tenant, {"page_blocks": {"catalog:o2lk": [text_block("pb-l", "L")]}}, "t"
+    )
+    assert "catalog:o2lk" not in out["page_blocks"]
+    assert current() == was
