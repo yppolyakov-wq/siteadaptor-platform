@@ -65,7 +65,7 @@ class Kind:
         ""  # M6c4: «Wie alle …» строки «Seite im Shop» формы объекта (`gettext_lazy`)
     )
     object_page: bool = True  # хост `<kind>:<hex>` (`OBJECT_KINDS`, `OBJECT_HOST_KINDS`)
-    shares_sections: bool = True  # `detail_parts.OBJECT_SHARED`, `OBJECT_EDIT_VIEWS`
+    shares_sections: bool = True  # `detail_parts.OBJECT_SHARED`, `object_edit_views`
     has_layout: bool = True  # `LAYOUT_KINDS`
     orderable: bool = False  # свой порядок разделов в копии
     fixed_order: bool = False  # порядок разделов закреплён (`detail_parts.FIXED_ORDER`)
@@ -299,7 +299,7 @@ def layout_kinds() -> tuple[str, ...]:
 
 
 def object_edit_views() -> dict[str, str]:
-    """`aufbau_draft.OBJECT_EDIT_VIEWS` (без акции)."""
+    """Маршрут формы объекта по виду (без акции) — у видов с разделами страницы."""
     return {c: k.edit_route for c, k in KINDS.items() if k.shares_sections}
 
 
@@ -2475,8 +2475,51 @@ def legacy_data(config, r: Ref, obj) -> dict:
 
 
 def has_legacy_data(config, r: Ref, obj) -> bool:
-    """Есть ли у объекта `{}` старые данные страницы (`legacy_data`)."""
+    """Есть ли у объекта `{}` старые данные страницы (`legacy_data`) — для отпечатка и сброса;
+    «выглядит ли страница своей» решает `looks_own`."""
     return bool(legacy_data(config, r, obj))
+
+
+def legacy_body(config, r: Ref, obj) -> dict | None:
+    """Копия, которую перенос запишет объекту `{}`: кандидат старого пути (`legacy=True`),
+    проверенный писателем, без системных ключей; None — она та же, что общая («наследует»).
+    Ошибки проверки — наверх (перенос пропускает объект как `invalid`)."""
+    norm = _norm(config)
+    value = _check(
+        r,
+        materialize(r.kind, {**candidate(config, r, obj, legacy=True), "src": "migrate"}),
+        system=True,
+        config=norm,
+    )
+    shared = _check(r, materialize(r.kind, inherit_body(config, r)), system=True, config=norm)
+    plain = {k: v for k, v in value.items() if k not in SYSTEM_KEYS}
+    if plain == {k: v for k, v in shared.items() if k not in SYSTEM_KEYS}:
+        return None
+    return plain
+
+
+def looks_own(config, r: Ref, obj) -> bool:
+    """Страница объекта выглядит своей (строка «Seite im Shop», клон серии) — одно правило с
+    переносом (`legacy_body`, ревью M7a №1): своя копия; у `{}` — если перенос запишет ей
+    копию, а не «наследует». Код шаблона и переводы без строк страницу своей не делают
+    (витрина их не читает, B3b). Битые старые данные (перенос их пропустит) — по строкам
+    хоста и `page_override`, как счёт `counts`."""
+    state = state_of(obj) if obj is not None else STATE_LEGACY
+    if state != STATE_LEGACY:
+        return state == STATE_OWN
+    try:
+        return legacy_body(config, r, obj) is not None
+    except (ValueError, TypeError, KeyError, AttributeError):
+        _warn_once(r.kind, r.key, "broken legacy data — looks_own by host rows")
+        data = legacy_data(config, r, obj)
+        return bool(data.get("override") or data.get("host"))
+
+
+def legacy_blocks(config) -> dict:
+    """Хосты старых блоков со строками: пустой список страницу своей не делает (перенос —
+    «наследует», `legacy_body`). Основа счёта `counts` и выбора `site_schema.own_filter`."""
+    blocks = (config or {}).get("page_blocks") if isinstance(config, dict) else None
+    return {h: v for h, v in (blocks or {}).items() if v} if isinstance(blocks, dict) else {}
 
 
 # ───────── чтение (§6.1) ─────────
@@ -2724,8 +2767,8 @@ def _has_override(kind: str) -> bool:
 
 def legacy_q(kind: str, hexes) -> Q:
     """M6d1 (ревью R5): «старые свои» объекты вида с хостом `<вид>:<hex>` — непустой
-    `page_override` или хост блоков в конфиге (`hexes`); одно условие счёта `counts` и выбора
-    `site_schema.own_filter` (вместе с `Q(structure={})`)."""
+    `page_override` или хост блоков со строками (`hexes` — из `legacy_blocks`); одно условие
+    счёта `counts` и выбора `site_schema.own_filter` (вместе с `Q(structure={})`)."""
     olds = Q(pk__in=[uuid.UUID(x) for x in hexes])
     return (~Q(page_override={}) | olds) if _has_override(kind) else olds
 
@@ -2747,7 +2790,7 @@ def counts(config, kind: str, user, *, delta: int = 0) -> dict:
 
     spec = _kind(kind)
     kinds = [c for c, k in KINDS.items() if k.shared and k.shared == spec.shared] or [kind]
-    blocks = (config or {}).get("page_blocks") or {}
+    blocks = legacy_blocks(config)
     total = own = 0
     names: list = []
     may = all(may_view(user, k) for k in kinds)
@@ -2962,7 +3005,7 @@ def _clone_value(config, kind: str, source) -> dict:
     if state == STATE_OWN:
         body = {k: _copy.deepcopy(v) for k, v in source.structure.items() if k not in SYSTEM_KEYS}
         return {"v": VERSION, **body}
-    if state == STATE_LEGACY and has_legacy_data(config, ref(kind, source), source):
+    if state == STATE_LEGACY and looks_own(config, ref(kind, source), source):
         return {"v": VERSION, **candidate(config, ref(kind, source), source, legacy=True)}
     return {"v": VERSION}
 
@@ -3067,9 +3110,7 @@ def page_row(request, kind: str, obj) -> dict:
         return {}
     config = getattr(getattr(request, "tenant", None), "site_config", None) or {}
     shop = shop_state(obj, kind)
-    own = shop["state"] == STATE_OWN or (
-        shop["state"] == STATE_LEGACY and has_legacy_data(config, ref(kind, obj), obj)
-    )
+    own = looks_own(config, ref(kind, obj), obj)
     code = shop["code"]
     url = f"{reverse('site-schema')}?{urlencode({'seite': code})}" if code else ""
     if url and not _may_open_page(getattr(request, "user", None), kind, url):

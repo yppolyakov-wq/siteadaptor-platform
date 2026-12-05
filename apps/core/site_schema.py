@@ -5113,7 +5113,7 @@ def own_filter(config: dict, kind: str):
     from apps.core import object_structure
     from apps.tenants import siteconfig
 
-    blocks = (config or {}).get("page_blocks") or {}
+    blocks = object_structure.legacy_blocks(config)  # ревью M7a №1: пустой хост — общая
     legacy = Q(structure={})
     if kind == PROMO_GROUP:
         olds = [g for g, _l in _live_promo_groups() if siteconfig.promo_group_host(g) in blocks]
@@ -5150,7 +5150,7 @@ def counted_own(config: dict, r, obj) -> bool:
         return False
     if obj is None and r.kind != PROMO_GROUP:
         return False
-    blocks = (config or {}).get("page_blocks") or {}
+    blocks = object_structure.legacy_blocks(config)
     if object_structure.legacy_host(r, obj) in blocks:
         return True
     return r.kind not in (CATEGORY, PROMO_GROUP) and bool(getattr(obj, "page_override", None))

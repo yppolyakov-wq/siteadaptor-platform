@@ -602,18 +602,8 @@ def _prepare(state: dict, r: os_.Ref, obj) -> tuple:
     lh) либо исключение проверки."""
     config = state["config"]
     lh = legacy_hash(config, r, obj)
-    body = os_.candidate(config, r, obj, legacy=True)
-    norm = os_._norm(config)
-    value = os_._check(
-        r, os_.materialize(r.kind, {**body, "src": "migrate"}), system=True, config=norm
-    )
-    shared = os_._check(
-        r, os_.materialize(r.kind, os_.inherit_body(config, r)), system=True, config=norm
-    )
-    plain = {k: v for k, v in value.items() if k not in os_.SYSTEM_KEYS}
-    if plain == {k: v for k, v in shared.items() if k not in os_.SYSTEM_KEYS}:
-        return None, lh
-    return plain, lh
+    # одно правило со строкой «Seite im Shop» и клоном (`os_.looks_own`, ревью M7a №1)
+    return os_.legacy_body(config, r, obj), lh
 
 
 def _invalid(state, kind: str, ident: str, exc: Exception, report: Report) -> None:
@@ -893,7 +883,16 @@ def _undo_objects(tenant, schema: str, report: Report) -> None:
             marked.exclude(structure__has_key="rows").order_by("pk").values_list("pk", flat=True)
         )
         if plain:
-            done = os_.unmark_batch(kind, plain)
+            try:
+                done = os_.unmark_batch(kind, plain)
+            except OperationalError as exc:
+                if not config_migration.is_lock_timeout(exc):
+                    raise
+                # ревью M7a №2: пачку держит правка — `busy` (код ≠ 0, повтор отката), не сбой
+                # схемы; обход следующих видов продолжается
+                report.busy[kind] += len(plain)
+                done = None
+        if plain and done is not None:
             if done:
                 report.undone[kind] += done
             if len(plain) > done:
