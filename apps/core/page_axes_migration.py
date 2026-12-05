@@ -636,7 +636,7 @@ def apply_tenant(tenant, *, dry_run: bool = False) -> Report:
             return Report(surfaces={"*": BUSY})
         if written is None:
             continue  # кабинет успел сохранить — считаем заново
-        transaction.on_commit(lambda s=written: _bump(s))
+        transaction.on_commit(lambda s=written: _bump(s), robust=True)
         return report
     return Report(surfaces={"*": BUSY})
 
@@ -691,14 +691,22 @@ DROP_TOUCHED = (
 )
 DROP_LABEL = "drop_legacy_page_keys"
 DROP_AUDIT_ACTION = "tenant.site_config_cleanup"
-_SITE_CODE_KEYS = ("catalog_page_style", "promo_page_style")
-_SITE_DEFAULT_CODE_KEYS = ("category_page_style", "promo_group_style", "promo_detail_style")
-#: итог сайта у снятия
+#: старые ключи шаблонов уровня сайта — ОДНО определение (ревью M7e №8): снятие B4 и сверка
+#: остатка B3a (`page_axes_residue`) берут их отсюда
+SITE_KEYS = ("page_styles", "catalog_page_style", "promo_page_style")
+SITE_DEFAULT_KEYS = ("category_page_style", "promo_group_style", "promo_detail_style")
+#: итог сайта у снятия; RACED — настройки или объекты менялись все `_ATTEMPTS` раз
 DROP_NONE, DROP_WOULD, DROPPED, DROP_GONE = "none", "would-drop", "dropped", "gone"
+RACED = "raced"
 
 
 class BrokenConfig(ValueError):
     """Настройки сайта не той формы, чтобы понять, где в них старые коды: сайт не трогаем."""
+
+
+class DropRolledBack(RuntimeError):
+    """Запись снятия не дошла до коммита (транзакция помечена к откату или коммита не было):
+    ключи целы, но и «снято» сказать нельзя."""
 
 
 def _is_code(value, where: str) -> bool:
@@ -712,7 +720,7 @@ def _is_code(value, where: str) -> bool:
 
 def _section(cfg: dict, key: str) -> dict:
     node = cfg.get(key)
-    if node is None:
+    if not node:  # ревью M7e №12: пустая запись любой формы (`[]`, `""`) — пусто, не битая
         return {}
     if not isinstance(node, dict):
         raise BrokenConfig(f"{key}: ожидался словарь, а там {type(node).__name__}")
@@ -732,11 +740,11 @@ def legacy_keys(cfg) -> list[tuple[str, ...]]:
     for surface, code in sorted(_section(cfg, "page_styles").items()):
         if _is_code(code, f"page_styles.{surface}"):
             out.append(("page_styles", surface))
-    for key in _SITE_CODE_KEYS:
-        if _is_code(cfg.get(key), key):
+    for key in SITE_KEYS:
+        if key != "page_styles" and _is_code(cfg.get(key), key):
             out.append((key,))
     defaults = _section(cfg, "site_defaults")
-    for key in _SITE_DEFAULT_CODE_KEYS:
+    for key in SITE_DEFAULT_KEYS:
         if _is_code(defaults.get(key), f"site_defaults.{key}"):
             out.append(("site_defaults", key))
     for name, spec in sorted(_section(cfg, "promo_groups").items()):
@@ -772,15 +780,18 @@ def without_legacy_key(cfg: dict, path: tuple[str, ...]) -> dict:
 
 
 @with_legacy
-def drop_plan(raw: dict, views) -> tuple[dict, list[tuple], list[tuple]]:
+def drop_plan(raw: dict, views, skip=frozenset()) -> tuple[dict, list[tuple], list[tuple]]:
     """Какие старые коды можно снять: по одному, и только если вид всех поверхностей
     (`views(cfg)` — оси при ЧТЕНИИ старых кодов, как при откате `PAGE_LEGACY_READ=1`) без
     ключа тот же, что с ним, — значит, вид уже держат строки (данные перенесены). Иначе ключ
-    остаётся («не перенесено»). → (новые настройки, снятые адреса, оставленные адреса)."""
+    остаётся («не перенесено»). Адреса из `skip` не трогаются и не считаются ни там, ни там.
+    → (новые настройки, снятые адреса, оставленные адреса)."""
     out = copy.deepcopy(raw)
     want = views(out)
     dropped, kept = [], []
     for path in legacy_keys(raw):
+        if path in skip:
+            continue
         candidate = without_legacy_key(out, path)
         if views(candidate) == want:
             out = candidate
@@ -788,6 +799,19 @@ def drop_plan(raw: dict, views) -> tuple[dict, list[tuple], list[tuple]]:
         else:
             kept.append(path)
     return out, dropped, kept
+
+
+def unread_keys(raw: dict, paths) -> list[tuple]:
+    """Из снятых адресов — те, что вид не задавали вовсе: нормализация настроек их не читает
+    (недопустимый код, группа сверх потолка записей) — в отчёте «снято (не читалось)»."""
+    from apps.tenants import siteconfig
+
+    norm = siteconfig.normalize(raw)
+    return [p for p in paths if siteconfig.normalize(without_legacy_key(raw, p)) == norm]
+
+
+#: пометка битой вложенной копии в отчёте (её и считает итог команды)
+NESTED_BROKEN = "битая запись"
 
 
 def nested_legacy(cfg: dict) -> list[str]:
@@ -802,7 +826,7 @@ def nested_legacy(cfg: dict) -> list[str]:
             return None
 
     def note(label: str, n: int | None) -> str:
-        return f"{label}: {'битая запись' if n is None else n}"
+        return f"{label}: {NESTED_BROKEN if n is None else n}"
 
     notes = []
     n = count(cfg.get("_draft"))
@@ -830,6 +854,12 @@ class DropOutcome:
     nested: list[str] = field(default_factory=list)
     #: итоги сброса кэша витрины после коммита (`False` — не сброшен)
     cache: list[bool] = field(default_factory=list)
+    #: ключи групп со своей структурой — ждут 18d-1 (шаблон группы без хоста не перенесён)
+    waiting: list[str] = field(default_factory=list)
+    #: ключи групп без акций — перенос их не переносит (`orphan:`), решает владелец
+    orphans: list[str] = field(default_factory=list)
+    #: снятые ключи, которые вид не задавали («снято (не читалось)»)
+    unread: list[str] = field(default_factory=list)
 
 
 def _drop_objects(tenant):
@@ -851,18 +881,29 @@ def _drop_objects(tenant):
     return idx, promos
 
 
+def _committed(flag: list) -> bool:
+    """Дошла ли запись до коммита: колбэк `on_commit` поставил флаг. Внутри чужой внешней
+    транзакции (тесты, вызов из `atomic`) коммит решает она — считаем записанным."""
+    from django.db import connection
+
+    return bool(flag) or connection.in_atomic_block
+
+
 def drop_tenant(tenant, *, apply: bool = False) -> DropOutcome:
     """B4: снять перенесённые старые коды одного сайта. Расчёт — без блокировки; запись —
     одна транзакция общим писателем переносов (`config_migration.write_with_snapshot`): строка
     сайта под блокировкой, сверка «настройки и объекты не менялись» (иначе — заново), снимок
-    тронутых ключей (`drop_undo_tenant`). Без `apply` — только отчёт. Битые настройки —
-    `BrokenConfig` (сайт не тронут)."""
+    тронутых ключей (`drop_undo_tenant`), событие аудита — обязательное (сбой — откат всей
+    схемы, а не тихий ROLLBACK). Без `apply` — только отчёт. Битые настройки —
+    `BrokenConfig` (сайт не тронут). Ключи групп со своей структурой не снимаются (ждут 18d-1),
+    ключи групп без акций — тоже (решает владелец)."""
     from django.db import OperationalError, transaction
 
     from apps.audit.services import audit_event
     from apps.core import page_axes_residue
     from apps.tenants.models import Tenant
 
+    outcome = DropOutcome()
     for _attempt in range(_ATTEMPTS):
         row = Tenant.objects.filter(pk=tenant.pk).values_list("site_config", flat=True).first()
         if row is None and not Tenant.objects.filter(pk=tenant.pk).exists():
@@ -874,16 +915,26 @@ def drop_tenant(tenant, *, apply: bool = False) -> DropOutcome:
             return outcome
         objects = _drop_objects(tenant)
         idx, promos = objects
+        waiting = {p for p in paths if p[0] == "promo_groups" and p[1] in idx.marked_groups}
+        groups = page_axes_residue.view_groups(before, idx)  # набор — по исходным настройкам
         new, dropped, kept = drop_plan(
-            before, lambda cfg, i=idx, p=promos: page_axes_residue._views(cfg, i, p)
+            before,
+            lambda cfg, i=idx, p=promos, g=groups: page_axes_residue.views(cfg, i, p, g),
+            skip=waiting,
         )
+        live = {*idx.groups, *page_axes_residue._builtin_keys()}
+        orphans = [p for p in kept if p[0] == "promo_groups" and p[1] not in live]
+        outcome.waiting = [key_label(p) for p in sorted(waiting)]
+        outcome.orphans = [key_label(p) for p in orphans]
+        outcome.kept = [key_label(p) for p in kept if p not in orphans]
         outcome.dropped = [key_label(p) for p in dropped]
-        outcome.kept = [key_label(p) for p in kept]
         if not dropped:
             return outcome
+        outcome.unread = [key_label(p) for p in unread_keys(before, dropped)]
         outcome.status = DROP_WOULD
         if not apply:
             return outcome
+        committed: list[bool] = []
         try:
             with transaction.atomic():
                 written = _cm.write_with_snapshot(
@@ -898,37 +949,63 @@ def drop_tenant(tenant, *, apply: bool = False) -> DropOutcome:
                     send_signals=False,
                 )
                 if written is not None:
+                    # ревью M7e №1: без записи в журнал удаление не проводится (strict)
                     audit_event(
                         action=DROP_AUDIT_ACTION,
                         resource_type="tenant",
                         resource_id=tenant.pk,
                         tenant_schema=written,
                         context={"reason": DROP_REASON, "keys": outcome.dropped},
+                        strict=True,
                     )
+                    if transaction.get_rollback():  # ошибка БД внутри, пойманная ниже
+                        raise DropRolledBack("транзакция помечена к откату")
+                    transaction.on_commit(lambda flag=committed: flag.append(True), robust=True)
                     transaction.on_commit(
                         lambda schema=written, sink=outcome.cache: sink.append(
                             _cm.bump(schema, label=DROP_LABEL)
-                        )
+                        ),
+                        robust=True,
                     )
         except Tenant.DoesNotExist:
             return DropOutcome(DROP_GONE)
         except OperationalError as exc:
             if not _cm.is_lock_timeout(exc):
                 raise
-            return DropOutcome(BUSY, nested=outcome.nested)
+            outcome.status = BUSY
+            return outcome
         if written is None:
             continue  # кабинет успел сохранить — считаем заново
+        if not _committed(committed):
+            raise DropRolledBack("коммита не было")
         outcome.status = DROPPED
         return outcome
-    return DropOutcome(BUSY)
+    outcome.status = RACED
+    return outcome
 
 
 def drop_undo_tenant(tenant) -> str:
-    """Откат последнего снятия: "undone" | "none" | "changed" (настройки с тех пор меняли)."""
+    """Откат последнего снятия: "undone" | "none" | "changed" (настройки с тех пор меняли).
+    Окно отката — до первого сохранения сайта: после него — "changed", восстановление вручную
+    из снимка (`drop_snapshot_id`) или из бэкапа."""
     return _cm.undo(
         tenant.pk,
         reason=DROP_REASON,
         touched=DROP_TOUCHED,
         label=DROP_LABEL,
         lock_row=lambda model, pk: _lock(model, pk),
+    )
+
+
+def drop_snapshot_id(tenant) -> int | None:
+    """Id последнего не откаченного снимка снятия (для ручного восстановления)."""
+    from apps.tenants.models import SiteConfigSnapshot
+
+    return (
+        SiteConfigSnapshot.objects.filter(
+            tenant_id=tenant.pk, reason=DROP_REASON, undone_at__isnull=True
+        )
+        .order_by("-created_at", "-id")
+        .values_list("pk", flat=True)
+        .first()
     )
