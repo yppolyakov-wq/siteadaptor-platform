@@ -853,6 +853,10 @@ class DropOutcome:
     waiting: list[str] = field(default_factory=list)
     #: ключи групп без акций — перенос их не переносит (`orphan:`), решает владелец
     orphans: list[str] = field(default_factory=list)
+    #: ключи встроенных типов с акциями — перенос их не поддерживает (18d-1/B3), ключ цел
+    builtin: list[str] = field(default_factory=list)
+    #: снятые с `drop_orphans` ключи групп без акций («снято (группа без акций)»)
+    dropped_orphans: list[str] = field(default_factory=list)
     #: снятые ключи, которые вид не задавали («снято (не читалось)»)
     unread: list[str] = field(default_factory=list)
     #: запись внутри чужой внешней транзакции: коммит решает она, сброс кэша отложен до него
@@ -879,6 +883,20 @@ def _drop_objects(tenant):
     return idx, promos
 
 
+def _live_builtins(tenant) -> frozenset:
+    """Встроенные типы (`sys:*`), у которых есть акции (любого статуса). Перенос встроенные типы
+    не переносит (`migrate_groups` берёт группы из `Promotion.group`): стиль типа без своих акций
+    у него — `orphan:`, с акциями — «перенос не поддерживает» (18d-1/B3, ревью-3 №2)."""
+    from django_tenants.utils import schema_context
+
+    from apps.promotions import promo_types
+
+    with schema_context(tenant.schema_name):
+        from apps.promotions.models import Promotion
+
+        return frozenset(promo_types.live_builtin_keys(Promotion.objects.all()))
+
+
 def _committed(flag: list) -> bool:
     """Дошла ли запись до коммита: колбэк `on_commit` поставил флаг. Внутри чужой внешней
     транзакции (тесты, вызов из `atomic`) коммит решает она — считаем записанным."""
@@ -894,9 +912,11 @@ def drop_tenant(tenant, *, apply: bool = False, drop_orphans: bool = False) -> D
     тронутых ключей (`drop_undo_tenant`), событие аудита — обязательное (сбой — откат всей
     схемы, а не тихий ROLLBACK). Без `apply` — только отчёт. Битые настройки —
     `BrokenConfig` (сайт не тронут). Ключи групп со своей структурой не снимаются (ждут 18d-1),
-    ключи групп без акций — тоже (решает владелец), а с `drop_orphans` снимаются вместе с
-    перенесёнными под тем же снимком (экран типов акций такие группы не показывает, при
-    `PAGE_LEGACY_READ=0` их стиль посетитель уже не видит).
+    ключи групп без акций (как у переноса — `orphan:`, в т.ч. встроенный тип без своих акций) —
+    тоже (решает владелец), а с `drop_orphans` снимаются вместе с перенесёнными под тем же
+    снимком (экран типов акций такие группы не показывает, при `PAGE_LEGACY_READ=0` их стиль
+    посетитель уже не видит). Встроенный тип с акциями перенос не поддерживает — ключ цел
+    (`builtin`, 18d-1/B3).
 
     Внутри чужой внешней транзакции (`atomic` вокруг вызова) итог — DROPPED до её коммита:
     коммит и откат решает она, сброс кэша отложен (`deferred`, `cache` пуст)."""
@@ -925,14 +945,21 @@ def drop_tenant(tenant, *, apply: bool = False, drop_orphans: bool = False) -> D
             lambda cfg, i=idx, p=promos, g=groups: page_axes_residue.views(cfg, i, p, g),
             skip=waiting,
         )
-        live = {*idx.groups, *page_axes_residue._builtin_keys()}
-        orphans = [p for p in kept if p[0] == "promo_groups" and p[1] not in live]
+        # ревью-3 №2: «сирота» — как у переноса (`orphan:`): группа не из `Promotion.group`, в
+        # т.ч. встроенный тип без своих акций; встроенный тип с акциями — отдельная строка
+        builtins = _live_builtins(tenant)
+        live = {*idx.groups, *builtins}
+        groups_kept = [p for p in kept if p[0] == "promo_groups"]
+        orphans = [p for p in groups_kept if p[1] not in live]
+        builtin = [p for p in groups_kept if p[1] in builtins and p[1] not in idx.groups]
         outcome.waiting = [key_label(p) for p in sorted(waiting)]
-        outcome.kept = [key_label(p) for p in kept if p not in orphans]
+        outcome.kept = [key_label(p) for p in kept if p not in orphans and p not in builtin]
+        outcome.builtin = [key_label(p) for p in builtin]
         if drop_orphans:  # ревью-2 №3: решение владельца — снять вместе с перенесённым
             for path in orphans:
                 new = without_legacy_key(new, path)
             dropped = [*dropped, *orphans]
+            outcome.dropped_orphans = [key_label(p) for p in orphans]
             orphans = []
         outcome.orphans = [key_label(p) for p in orphans]
         outcome.dropped = [key_label(p) for p in dropped]
@@ -952,7 +979,9 @@ def drop_tenant(tenant, *, apply: bool = False, drop_orphans: bool = False) -> D
                     reason=DROP_REASON,
                     touched=DROP_TOUCHED,
                     lock_row=lambda model, pk: _lock(model, pk),
-                    guard=lambda t=tenant, o=objects: _drop_objects(t) == o,
+                    guard=lambda t=tenant, o=objects, b=builtins: (
+                        _drop_objects(t) == o and _live_builtins(t) == b
+                    ),
                     # мимо save(): кэш сбрасываем сами после коммита, событие аудита — своё
                     send_signals=False,
                 )

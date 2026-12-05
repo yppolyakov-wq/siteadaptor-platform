@@ -14,10 +14,14 @@
   остаётся — строка «НЕ ПЕРЕНЕСЕНО», код выхода ≠ 0;
 * ключ группы акций **со своей структурой** не снимается — «ждёт 18d-1» (шаблон группы без
   хоста перенос M6 не перевёл, стопка 23); это ожидаемо, код 0, итог «Готово, ждут 18d-1: N»;
-* ключ группы **без акций** (не встроенной, без своей структуры) перенос не переносит, а экран
-  типов акций такую группу не показывает — строка «группа без акций — решить вручную», ключ
-  цел, код ≠ 0; `--drop-orphans` снимает такие ключи вместе с перенесёнными под тем же
-  снимком (`--undo` их возвращает): при `PAGE_LEGACY_READ=0` этот стиль посетитель уже не видит;
+* ключ группы **без акций** (без своей структуры; как у переноса — `orphan:`, в т.ч.
+  встроенный тип `sys:*` без акций этого типа) перенос не переносит, а экран типов акций такую
+  группу не показывает — строка «группа без акций — решить вручную», ключ цел, код ≠ 0;
+  `--drop-orphans` снимает такие ключи вместе с перенесёнными под тем же снимком (в отчёте —
+  «снято (группа без акций)», `--undo` их возвращает): при `PAGE_LEGACY_READ=0` этот стиль
+  посетитель уже не видит;
+* ключ **встроенного типа с акциями** (`sys:*`) перенос не поддерживает — строка «встроенный
+  тип — перенос не поддерживает (18d-1/B3)», ключ цел, код ≠ 0 (roadmap `20-m7e-sys-style`);
 * снятый ключ, который вид не задавал (недопустимый код, группа сверх потолка), помечен
   «снято (не читалось)»;
 * одна схема — одна транзакция под блокировкой строки сайта, общим писателем переносов
@@ -98,9 +102,10 @@ class Command(BaseCommand):
 
     def _drop(self, tenants, *, apply: bool, drop_orphans: bool):
         schemas = keys = kept_keys = busy = raced = gone = stale_cache = 0
-        waiting = orphan_keys = nested_broken = 0
+        waiting = orphan_keys = builtin_keys = nested_broken = 0
         kept_sites: list[str] = []
         orphan_sites: list[str] = []
+        builtin_sites: list[str] = []
         failed: list[str] = []
         for tenant in tenants:
             schemas += 1
@@ -139,6 +144,11 @@ class Command(BaseCommand):
                 keys += len(got.dropped)
                 verb = "снято" if got.status == pam.DROPPED else "сняло бы"
                 self.stdout.write(f"{name}: {verb} {len(got.dropped)}: {', '.join(got.dropped)}")
+                if got.dropped_orphans:
+                    self.stdout.write(
+                        f"{name}: {verb} (группа без акций) {len(got.dropped_orphans)}: "
+                        f"{', '.join(got.dropped_orphans)}"
+                    )
                 if got.unread:
                     self.stdout.write(
                         f"{name}: {verb} (не читалось) {len(got.unread)}: {', '.join(got.unread)}"
@@ -156,6 +166,13 @@ class Command(BaseCommand):
                 self.stderr.write(
                     f"✗ {name}: группа без акций — решить вручную {len(got.orphans)}: "
                     f"{', '.join(got.orphans)} (перенос такие группы не переносит; ключ цел)"
+                )
+            if got.builtin:
+                builtin_keys += len(got.builtin)
+                builtin_sites.append(name)
+                self.stderr.write(
+                    f"✗ {name}: встроенный тип — перенос не поддерживает (18d-1/B3) "
+                    f"{len(got.builtin)}: {', '.join(got.builtin)} — ключ цел"
                 )
             if got.waiting:
                 waiting += len(got.waiting)
@@ -175,7 +192,8 @@ class Command(BaseCommand):
         label, verb = ("Снятие", "снято ключей") if apply else ("Проверка", "сняло бы ключей")
         self.stdout.write(
             f"{label}: схем {schemas}, {verb} {keys}, не перенесено {kept_keys} "
-            f"(сайтов {len(kept_sites)}), групп без акций {orphan_keys}, ждут 18d-1 {waiting}, "
+            f"(сайтов {len(kept_sites)}), групп без акций {orphan_keys}, встроенных типов "
+            f"{builtin_keys}, ждут 18d-1 {waiting}, "
             f"занято {busy}, менялись во время прогона {raced}, исчезли {gone}, "
             f"с ошибкой {len(failed)}, битых копий {nested_broken}, кэш не сброшен {stale_cache}"
         )
@@ -192,6 +210,11 @@ class Command(BaseCommand):
                 f"групп без акций {orphan_keys} у сайтов: {', '.join(orphan_sites)} — решить "
                 "вручную: завести акцию группы или повторите с --drop-orphans (при "
                 "PAGE_LEGACY_READ=0 посетитель этот стиль уже не видит)"
+            )
+        if builtin_sites:
+            problems.append(
+                f"встроенный тип — перенос не поддерживает (18d-1/B3), ключей {builtin_keys} у "
+                f"сайтов: {', '.join(builtin_sites)} — ключ цел, ждёт переноса встроенных типов"
             )
         if busy:
             problems.append(f"занято сайтов: {busy} — повторите команду")
