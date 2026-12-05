@@ -19,6 +19,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.cache import patch_cache_control
+from django.utils.dates import MONTHS
 from django.utils.translation import gettext as _
 
 from apps.billing import connect
@@ -219,23 +220,6 @@ def _event_matches(event, f) -> bool:
     return True
 
 
-_DE_MONTHS = [
-    "",
-    "Januar",
-    "Februar",
-    "März",
-    "April",
-    "Mai",
-    "Juni",
-    "Juli",
-    "August",
-    "September",
-    "Oktober",
-    "November",
-    "Dezember",
-]
-
-
 def veranstaltung_calendar(request):
     """R3b: годовой календарь ретритов — события, сгруппированные по месяцам."""
     _require_events_active(request)
@@ -248,7 +232,8 @@ def veranstaltung_calendar(request):
     for e in events:
         key = (e.starts_at.year, e.starts_at.month)
         if current is None or current["key"] != key:
-            current = {"key": key, "label": f"{_DE_MONTHS[key[1]]} {key[0]}", "events": []}
+            # 18d-3: месяц — на языке страницы (имена месяцев Django под активным языком)
+            current = {"key": key, "label": f"{MONTHS[key[1]]} {key[0]}", "events": []}
             groups.append(current)
         current["events"].append(e)
     return render(request, "storefront/event_calendar.html", {"groups": groups})
@@ -621,6 +606,15 @@ def _event_form_input(event, data) -> dict:
     }
 
 
+def _refuse(request, event, message, errors=()):
+    """S13-event-early, S13-event-anchor: отказ брони — сообщение, введённое ждёт гостя в
+    форме (один раз, `_keep_event_input`), возврат к форме (`#buchen`), а не к началу
+    страницы: без JS гость иначе не видит ни формы, ни ошибки."""
+    messages.error(request, message)
+    _keep_event_input(request, event, list(errors))
+    return redirect(reverse("storefront-event", args=[event.pk]) + "#buchen")
+
+
 def veranstaltung_book(request, pk):
     _require_events_active(request)
     if request.method != "POST":
@@ -629,12 +623,11 @@ def veranstaltung_book(request, pk):
     if request.POST.get("website"):  # honeypot
         return redirect("storefront-event", pk=pk)
     if ratelimit.hit("event", ratelimit.client_ip(request), limit=RL_LIMIT, window=RL_WINDOW):
-        return HttpResponse(status=429)
+        return _refuse(request, event, _("Zu viele Versuche. Bitte später erneut."))
 
     name = request.POST.get("name", "").strip()
     if not name:
-        messages.error(request, _("Please tell us your name."))
-        return redirect("storefront-event", pk=pk)
+        return _refuse(request, event, _("Please tell us your name."))
     try:
         qty = max(1, min(int(request.POST.get("quantity", "1")), 50))
     except (TypeError, ValueError):
@@ -649,9 +642,7 @@ def veranstaltung_book(request, pk):
     invalid = registration.invalid_selects(event.registration_fields, request.POST)
     if invalid:
         # одно сводное сообщение; что именно не так — у каждого поля
-        messages.error(request, registration.error_summary(len(invalid)))
-        _keep_event_input(request, event, invalid)
-        return redirect("storefront-event", pk=pk)
+        return _refuse(request, event, registration.error_summary(len(invalid)), invalid)
     # R1: ответы на структурированные пресет-поля (страна/питание/опыт…).
     answers.update(registration.collect(event.registration_fields, request.POST))
     # A6 ценовой тир: цена/решение об оплате — по выбранному тиру (иначе единой цене).
@@ -701,43 +692,35 @@ def veranstaltung_book(request, pk):
             signed_ip=ratelimit.client_ip(request),
         )
     except readiness.SellBlocked:
-        messages.error(request, readiness.NEUTRAL_MESSAGE)
-        return redirect("storefront-event", pk=pk)
+        return _refuse(request, event, readiness.NEUTRAL_MESSAGE)
     except services.TierClosed:
-        messages.error(request, _("Dieser Frühbucherpreis ist abgelaufen."))
-        return redirect("storefront-event", pk=pk)
+        return _refuse(request, event, _("Dieser Frühbucherpreis ist abgelaufen."))
     except services.SoldOut as exc:
-        messages.error(
+        return _refuse(
             request,
+            event,
             _("Sorry, only %(n)s seats left.") % {"n": exc.available}
             if exc.available
             else _("Sorry, this event is sold out."),
         )
-        return redirect("storefront-event", pk=pk)
     except StayUnavailable:
-        messages.error(request, _("Sorry, the selected room is no longer available."))
-        return redirect("storefront-event", pk=pk)
+        return _refuse(request, event, _("Sorry, the selected room is no longer available."))
     except services.PromoInvalid:
-        messages.error(request, _("This voucher code is not valid."))
-        return redirect("storefront-event", pk=pk)
+        return _refuse(request, event, _("This voucher code is not valid."))
     except services.WaiverRequired:
-        messages.error(request, _("Please sign the waiver to register."))
-        return redirect("storefront-event", pk=pk)
+        return _refuse(request, event, _("Please sign the waiver to register."))
     except option_trackers.PoolFull as exc:
-        messages.error(
+        return _refuse(
             request,
+            event,
             _("„%(label)s“ ist im gewählten Zeitraum leider ausgebucht.") % {"label": exc.label},
         )
-        return redirect("storefront-event", pk=pk)
     except option_trackers.OptionOutOfStock as exc:
-        messages.error(
-            request,
-            _("„%(label)s“ ist leider nicht mehr verfügbar.") % {"label": exc.label},
+        return _refuse(
+            request, event, _("„%(label)s“ ist leider nicht mehr verfügbar.") % {"label": exc.label}
         )
-        return redirect("storefront-event", pk=pk)
     except (services.EventNotBookable, ValueError):
-        messages.error(request, _("This event is not available."))
-        return redirect("storefront-event", pk=pk)
+        return _refuse(request, event, _("This event is not available."))
 
     conversions.count(request, "deal", "ticket", ticket, attribution=found)  # В5 V5-5
     # Платный билет + подключённая оплата → Stripe Checkout (на счёт бизнеса).

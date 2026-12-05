@@ -7,6 +7,8 @@ apps.core.modules: путь матчится на модуль по самому
 public-схему и пути вне реестра не трогаем.
 """
 
+import secrets
+
 from django.http import Http404, HttpResponseForbidden
 from django.utils.cache import patch_vary_headers
 from django.utils.translation import gettext as _
@@ -604,12 +606,42 @@ class SuspendedTenantMiddleware:
         return self.get_response(request)
 
 
+class CSPNonce:
+    """FB-33 E1: nonce инлайн-скриптов одного ответа (`request.csp_nonce`).
+
+    Ленивый по смыслу: в заголовок CSP попадает, только если шаблон его вывел
+    (`nonce="{{ request.csp_nonce }}"`). Иначе политика прежняя — с nonce в `script-src`
+    браузер перестаёт верить `'unsafe-inline'`, и скрипты без nonce на остальных
+    страницах ушли бы в отчёты нарушений."""
+
+    __slots__ = ("value", "used")
+
+    def __init__(self):
+        self.value = secrets.token_urlsafe(16)
+        self.used = False
+
+    def __str__(self):
+        self.used = True
+        return self.value
+
+
+def _policy_with_nonce(policy: str, nonce: str) -> str:
+    """`'nonce-…'` в директиву `script-src`; без такой директивы политика как была."""
+    parts = [p.strip() for p in policy.split(";")]
+    for i, part in enumerate(parts):
+        if part.split(" ", 1)[0] == "script-src":
+            parts[i] = f"{part} 'nonce-{nonce}'"
+            return "; ".join(parts)
+    return policy
+
+
 class CSPReportOnlyMiddleware:
     """SEC-E-M3 (аудит 2026-11-01): Content-Security-Policy в режиме ОТЧЁТА.
 
     Ничего не блокирует: браузер шлёт нарушения на `CSP_REPORT_URI` (например, адрес
     security-отчётов Sentry). Месяц сбора → разбор → включение блокирующего режима.
-    Пустой `CSP_REPORT_ONLY` выключает заголовок."""
+    Пустой `CSP_REPORT_ONLY` выключает заголовок. FB-33 E1: у запроса — свой nonce
+    (`request.csp_nonce`, см. `CSPNonce`)."""
 
     def __init__(self, get_response):
         self.get_response = get_response
@@ -617,6 +649,7 @@ class CSPReportOnlyMiddleware:
     def __call__(self, request):
         from django.conf import settings
 
+        nonce = request.csp_nonce = CSPNonce()
         response = self.get_response(request)
         policy = getattr(settings, "CSP_REPORT_ONLY", "") or ""
         if (
@@ -624,6 +657,8 @@ class CSPReportOnlyMiddleware:
             and "Content-Security-Policy-Report-Only" not in response
             and response.get("Content-Type", "").startswith("text/html")
         ):
+            if nonce.used:
+                policy = _policy_with_nonce(policy, nonce.value)
             uri = getattr(settings, "CSP_REPORT_URI", "") or ""
             response["Content-Security-Policy-Report-Only"] = (
                 f"{policy}; report-uri {uri}" if uri else policy
