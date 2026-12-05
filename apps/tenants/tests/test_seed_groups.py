@@ -55,8 +55,12 @@ def test_groups_and_kits_combine_and_one_failure_does_not_stop_the_batch():
 
 
 def test_unknown_group_is_reported_and_every_kit_belongs_to_all():
-    _seen, _out, err = _run("--group", "nope")
-    assert "неизвестная группа" in err
+    err = StringIO()
+    # ревью O1: неизвестная группа — сбой пересева (код ≠ 0), не тихий пропуск
+    with mock.patch.object(cmd.Command, "_seed_one", lambda self, k, o: True):
+        with pytest.raises(CommandError, match="nope"):
+            call_command("seed_demo_tenants", "--group", "nope", stdout=StringIO(), stderr=err)
+    assert "неизвестная группа" in err.getvalue()
     assert cmd.kits_for_group("all") == list(demo_kits.KITS)
 
 

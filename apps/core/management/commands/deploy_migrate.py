@@ -14,11 +14,14 @@
 * шаблон схемы не готов — строка в вывод, идём дальше (схемы создаются миграциями);
 * схемы бизнесов: все на последней миграции (`migration_state --check`) — пропуск, если не
   `FORCE_MIGRATE=1`; иначе параллельно, сбой — повтор по одной схеме, его сбой — выход с кодом;
-* блокировку не дождались — ничего не запускалось, код `ops_lock.EXIT_BUSY` (75).
+* блокировку не дождались — ничего не запускалось, код `ops_lock.EXIT_BUSY` (75);
+* ревью O1: перед повтором по одной схеме — пауза `RETRY_PAUSE` и проверка, что блокировка
+  жива (`ops_lock.still_held`); потеряна — стоп с `ops_lock.EXIT_LOST`, без повтора.
 """
 
 import os
 import sys
+import time
 
 from django.core.management.base import BaseCommand
 
@@ -29,9 +32,18 @@ from apps.core import ops_lock
 #: Только схемам бизнесов (и печати значения); `OPTIONS["options"]` у БД перебил бы её
 #: (замок `test_m6_databases_options_do_not_override_pgoptions`).
 TENANT_PGOPTIONS = "-clock_timeout=3000"
+#: Пауза перед повтором по одной схеме, с: долгая транзакция витрины, на которой упал
+#: параллельный проход (`lock_timeout` 3 с), успевает закончиться.
+RETRY_PAUSE = 10
 _SHOW_LOCK_TIMEOUT = (
     "from django.db import connection; c = connection.cursor(); c.execute('SHOW lock_timeout'); "
     "print('    lock_timeout миграций схем:', c.fetchone()[0])"
+)
+
+
+_LOST = (
+    "    блокировка операций над схемами потеряна посреди миграций — повтора нет. Проверьте "
+    "python manage.py migration_state и запустите деплой снова."
 )
 
 
@@ -51,11 +63,14 @@ class Command(BaseCommand):
         try:
             # под `run_locked` блокировка уже у родителя — `hold` молча входит; запущенная
             # руками команда берёт её сама
-            with ops_lock.hold(what="deploy_migrate", log=self._say):
+            with ops_lock.hold(what="deploy_migrate", log=self._say) as lock:
                 code = self._segment()
         except ops_lock.Busy as exc:
             self.stderr.write(self.style.ERROR(str(exc)))
             sys.exit(ops_lock.EXIT_BUSY)
+        if lock.lost:  # брали сами (не под run_locked) и потеряли по дороге
+            self.stderr.write(self.style.ERROR(_LOST))
+            code = code or ops_lock.EXIT_LOST
         if code:
             sys.exit(code)
 
@@ -82,5 +97,11 @@ class Command(BaseCommand):
             return 0
         # взаимная блокировка на public-таблицах и т. п.: миграции атомарны, применённое
         # не повторяется
-        self._say("    параллельно не вышло — повтор по одной схеме")
+        self._say(f"    параллельно не вышло — повтор по одной схеме через {RETRY_PAUSE} с")
+        time.sleep(RETRY_PAUSE)
+        if not ops_lock.still_held():
+            # держателя сняли (pg_terminate_backend) или соединение оборвалось: пересев мог
+            # уже взять блокировку и удалять схемы — мигрировать без неё нельзя
+            self.stderr.write(self.style.ERROR(_LOST))
+            return ops_lock.EXIT_LOST
         return _manage(["migrate_schemas", "--tenant"], env=env)
