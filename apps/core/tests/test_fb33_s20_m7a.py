@@ -80,19 +80,14 @@ def _category(**kw):
     return SimpleNamespace(**{**base, **kw})
 
 
-@pytest.mark.parametrize(
-    ("kind", "obj", "config"),
-    [
-        # код шаблона категории без хоста и без `page_override`
-        ("category", _category(page_style="magazin"), {}),
-        # переводы старого хоста без строк
-        ("category", _category(), {"i18n": {"en": {"page_blocks": {"catalog:tee": [{}]}}}}),
-    ],
-)
-def test_m7a_legacy_data_single_definition(kind, obj, config):
-    r = os_.Ref(kind, obj.pk)
-    assert os_.has_legacy_data(config, r, obj)
-    assert os_.has_legacy_data(config, r, obj) == bool(os_.legacy_data(config, r, obj))
+def test_m7a_legacy_data_single_definition():
+    """`legacy_data` — части старых данных для отпечатка `lh` переноса: код шаблона и
+    переводы старого хоста без строк входят (их смена — «данные поменялись»), хотя страница
+    от них своей не выглядит (`looks_own`, ревью M7a №1)."""
+    styled = _category(page_style="magazin")
+    assert os_.legacy_data({}, os_.Ref("category", None), styled) == {"style": "magazin"}
+    orphan = {"i18n": {"en": {"page_blocks": {"catalog:tee": [{}]}}}}
+    assert os_.legacy_data(orphan, os_.Ref("category", None), _category()) == {"i18n": {"en": [{}]}}
 
 
 def test_m7a_legacy_data_group_style():
@@ -126,13 +121,46 @@ def test_m7a_text_page_flow_is_flow_ctx():
     assert "detail_parts.flow_ctx(" in src
 
 
-def test_m7a_flow_ctx_keeps_saved_order_of_orderable_page():
-    """Своя страница (модуль `page`, порядок не закреплён): порядок разделов — сохранённый
-    (`full_order` с закреплёнными на месте), как было у `_text_flow`."""
+def _page_registry(monkeypatch):
+    """Регистр своей страницы (модуль `page`) из трёх разделов, средний закреплён 🔒: у
+    настоящей «Textseite» раздел один — порядок на ней не виден (ревью M7a №3)."""
+    from apps.core import detail_parts, detail_sections
+
+    keys = ("pagetext", "pb", "pc")
+    real_flow, real_keys = detail_sections.flow_keys, detail_sections.section_keys
+    monkeypatch.setattr(
+        detail_sections, "flow_keys", lambda m: keys if m == "page" else real_flow(m)
+    )
+    monkeypatch.setattr(
+        detail_sections, "section_keys", lambda m: keys if m == "page" else real_keys(m)
+    )
+    monkeypatch.setattr(detail_parts, "locked_keys", lambda host: ("pb",))
+
+
+def test_m7a_flow_ctx_seite_saved_order(monkeypatch):
+    """Своя страница (модуль `page`, порядок не закреплён) со своими строками: поток — в
+    сохранённом `page_detail.order`, закреплённый 🔒 раздел — на месте реестра."""
     from apps.core import detail_parts
 
-    src = ast.unparse(_func("apps/core/detail_parts.py", "flow_ctx"))
-    assert "full_order" in src and "locked_in_place" in src
+    _page_registry(monkeypatch)
+    host = "textseite"
+    config = {
+        "page_blocks": {host: [{"key": "text", "id": "b1", "data": {}}, {"key": "pc"}]},
+        "page_detail": {"order": ["pc", "pb", "pagetext"]},
+    }
+    ctx = detail_parts.flow_ctx(config, host)
+    assert ctx["page_flow"][0] == {"part": "ids:b1"}
+    sections = [x["section"] for x in ctx["page_flow"] if "section" in x]
+    assert sections == ["pc", "pb", "pagetext"]
+    # 🔒 на месте реестра (второй), свободные — в сохранённом порядке
+    config["page_detail"]["order"] = ["pb", "pc", "pagetext"]
+    ctx = detail_parts.flow_ctx(config, host)
+    assert [x["section"] for x in ctx["page_flow"] if "section" in x] == ["pc", "pb", "pagetext"]
+
+
+def test_m7a_flow_ctx_without_own_rows_is_old_markup():
+    from apps.core import detail_parts
+
     host = "textseite"
     config = {"page_blocks": {host: []}}
     assert detail_parts.flow_ctx(config, host) == {"page_flow": [], "tail_part": "after"}
@@ -152,6 +180,16 @@ def test_m7a_applies_draft_rule():
     assert not os_.applies_draft(None, r, obj)
     code = os_.code_of(r, obj)  # "" — у объекта без pk кода нет
     assert not os_.applies_draft({"code": code, "reset": True}, r, obj)
+    mine = SimpleNamespace(pk=uuid.uuid4())
+    r = os_.Ref("product", mine.pk)
+    code = os_.code_of(r, mine)
+    # E9: код совпал, но нет ни сброса, ни копии — страница сохранённая
+    assert not os_.applies_draft({"code": code}, r, mine)
+    assert not os_.applies_draft({"code": code, "copy": None}, r, mine)
+    assert os_.applies_draft({"code": code, "reset": True}, r, mine)
+    assert os_.applies_draft({"code": code, "copy": {}}, r, mine)
+    other = SimpleNamespace(pk=uuid.uuid4())
+    assert not os_.applies_draft({"code": code, "reset": True}, os_.Ref("product", other.pk), other)
 
 
 # ───────── дополнение координатора ─────────
@@ -233,3 +271,208 @@ def test_m7a_undo_busy_row_is_reported_busy(site, monkeypatch):
     assert report.busy["product"] == 1
     assert not report.left["product"]
     assert not report.failed
+
+
+# ───────── ревью M7a, круг 1 ─────────
+# №1: «страница выглядит своей» — одно правило с переносом (`_prepare`): строка «Seite im Shop»,
+# клон и счёт «Gilt für» не называют своей страницу, которую перенос сделает «наследует».
+
+
+def _row(site, kind, obj, monkeypatch):
+    monkeypatch.setattr(os_, "_may_open_page", lambda *a: True)
+    req = SimpleNamespace(tenant=site, user=None, method="GET")
+    return os_.page_row(req, kind, obj)
+
+
+def _migrated_own(site, kind, obj) -> bool:
+    """Решение переноса: `_prepare` → своя копия (не None) или «наследует»."""
+    from apps.core import structure_migration
+
+    state = {"config": site.site_config}
+    value, _lh = structure_migration._prepare(state, os_.ref(kind, obj), obj)
+    return value is not None
+
+
+@pytest.mark.django_db
+def test_m7a_page_row_style_only_category_inherits(site, monkeypatch):
+    from apps.core.tests.test_fb33_m6a2_support import category, legacy
+
+    cat = legacy(category(page_style="magazin"))
+    assert not _migrated_own(site, "category", cat)
+    assert _row(site, "category", cat, monkeypatch)["own"] is False
+
+
+@pytest.mark.django_db
+def test_m7a_page_row_orphan_i18n_inherits(site, monkeypatch):
+    from apps.core.tests.test_fb33_m6a2_support import legacy, product, set_config
+
+    p = legacy(product())
+    host = f"product:{p.pk.hex}"
+    set_config(site, i18n={"en": {"page_blocks": {host: [{"data": {"title": "Only"}}]}}})
+    assert not _migrated_own(site, "product", p)
+    assert _row(site, "product", p, monkeypatch)["own"] is False
+
+
+@pytest.mark.django_db
+def test_m7a_clone_style_only_promo_inherits(site):
+    from apps.core.tests.test_fb33_m6a2_support import legacy, promo
+
+    src = legacy(promo(page_style="tiles"))
+    assert not _migrated_own(site, "promo", src)
+    assert os_._clone_value(site.site_config, "promo", src) == {"v": 1}
+
+
+@pytest.mark.django_db
+def test_m7a_clone_of_source_equal_to_shared_inherits(site):
+    """Старые данные есть (`page_override`), но страница по ним та же, что общая: перенос —
+    «наследует», клон серии — тоже (правки типа доходят до наследника)."""
+    from apps.core import detail_sections
+    from apps.core.tests.test_fb33_m6a2_support import event, legacy
+
+    shown = list(detail_sections.section_keys("events"))[:1]
+    src = legacy(event(page_override={"shown": shown}))
+    assert os_.legacy_data(site.site_config, os_.ref("event", src), src)
+    assert not _migrated_own(site, "event", src)
+    assert os_._clone_value(site.site_config, "event", src) == {"v": 1}
+
+
+def _own_case(site, case):
+    from apps.core.tests.test_fb33_m6a2_support import (
+        category,
+        legacy,
+        product,
+        set_config,
+        text_block,
+    )
+
+    if case == "style":
+        cat = legacy(category(page_style="magazin"))
+        set_config(site)
+        return "category", cat
+    p = legacy(product())
+    host = f"product:{p.pk.hex}"
+    if case == "i18n":
+        set_config(site, i18n={"en": {"page_blocks": {host: [{"data": {"title": "X"}}]}}})
+    elif case == "empty_host":
+        set_config(site, page_blocks={host: []})
+    elif case == "host":
+        set_config(site, page_blocks={host: [text_block("pb-own", "Nur hier")]})
+    else:
+        from apps.core import detail_sections
+
+        hide = list(detail_sections.section_keys("catalog"))[-1:]
+        type(p)._base_manager.filter(pk=p.pk).update(page_override={"hidden": hide})
+        p.page_override = {"hidden": hide}
+        set_config(site)
+    return "product", p
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("case", ["style", "i18n", "empty_host", "host", "override"])
+def test_m7a_page_row_matches_own_filter(site, monkeypatch, case):
+    """Строка «Eigene Struktur» ⇔ объект в `own_filter` / `counted_own` ⇔ перенос пишет копию."""
+    from apps.core import site_schema
+
+    kind, obj = _own_case(site, case)
+    config = site.site_config
+    model = type(obj)
+    listed = model.objects.filter(site_schema.own_filter(config, kind), pk=obj.pk).exists()
+    own = _row(site, kind, obj, monkeypatch)["own"]
+    expected = case in ("host", "override")
+    assert _migrated_own(site, kind, obj) is expected, case
+    assert own is expected, case
+    assert listed is expected, case
+    assert site_schema.counted_own(config, os_.ref(kind, obj), obj) is expected, case
+
+
+# №2/№4: откат — занятая строка пачки «наследует от переноса» — `busy`, а не сбой схемы
+
+
+def _lock_timeout(*a, **kw):
+    from django.db import OperationalError
+
+    from apps.core import config_migration
+
+    class _LockNotAvailable(Exception):
+        sqlstate = config_migration.LOCK_NOT_AVAILABLE
+
+    exc = OperationalError("canceling statement due to lock timeout")
+    exc.__cause__ = _LockNotAvailable()
+    raise exc
+
+
+@pytest.mark.django_db
+def test_m7a_undo_plain_batch_busy_is_busy_not_failed(site, monkeypatch):
+    from apps.core import structure_migration
+    from apps.core.tests.test_fb33_m6a2_support import legacy, product, stored
+
+    p = legacy(product())
+    structure_migration.migrate_schema(site)
+    assert stored(p).get("src") == "migrate" and "rows" not in stored(p)
+    monkeypatch.setattr(os_, "unmark_batch", _lock_timeout)
+    report = structure_migration.undo_schema(site)
+    assert report.busy["product"] >= 1
+    assert not report.failed
+
+
+@pytest.mark.django_db
+def test_m7a_undo_busy_exits_nonzero(site, monkeypatch):
+    from io import StringIO
+
+    from django.core.management import call_command
+
+    from apps.core import structure_migration
+    from apps.core.tests.test_fb33_m6a2_support import legacy, product, set_config, text_block
+
+    mine = legacy(product())
+    set_config(site, page_blocks={f"product:{mine.pk.hex}": [text_block("pb-own", "Nur hier")]})
+    structure_migration.migrate_schema(site)
+    monkeypatch.setattr(os_, "write_system", _lock_timeout)
+    out, err = StringIO(), StringIO()
+    with pytest.raises(SystemExit) as exit_:
+        call_command(
+            "migrate_object_structures", undo=True, schema=site.schema_name, stdout=out, stderr=err
+        )
+    assert exit_.value.code != 0
+    assert "НЕ ГОТОВО" in err.getvalue()
+    assert "busy=" in out.getvalue()
+
+
+# №5: `_own_commit` передаёт пользователя запроса писателю своих вопросов
+
+
+def test_m7a_own_commit_passes_request_user_to_faq():
+    fn = _func("apps/core/aufbau_draft.py", "_own_commit")
+    user_from_request = any(
+        isinstance(n, ast.Assign)
+        and any(isinstance(t, ast.Name) and t.id == "user" for t in n.targets)
+        and ast.unparse(n.value) == "getattr(request, 'user', None)"
+        for n in ast.walk(fn)
+    )
+    assert user_from_request
+    calls = [
+        n
+        for n in ast.walk(fn)
+        if isinstance(n, ast.Call)
+        and isinstance(n.func, ast.Name)
+        and n.func.id == "_commit_own_faq"
+    ]
+    assert len(calls) == 1
+    args = calls[0].args
+    assert isinstance(args[2], ast.Name) and args[2].id == "user"
+    faq = _func("apps/core/aufbau_draft.py", "_commit_own_faq")
+    assert [a.arg for a in faq.args.args][:3] == ["host", "draft", "user"]
+
+
+# №6: литерал `OBJECT_EDIT_VIEWS` снят (код его не читал; право — `KINDS[...].edit_route`)
+
+
+def test_m7a_no_object_edit_views_literal():
+    names = {
+        t.id
+        for n in _tree("apps/core/aufbau_draft.py").body
+        if isinstance(n, ast.Assign)
+        for t in n.targets
+        if isinstance(t, ast.Name)
+    }
+    assert "OBJECT_EDIT_VIEWS" not in names
