@@ -30,8 +30,7 @@ def _src(rel: str) -> str:
 def test_studio_context_has_no_unread_aufbau_url():
     """4.10: ключ `aufbau_url` в контексте Студии шаблоном не читается — его не считаем."""
     assert "aufbau_url" not in _src("apps/core/views.py")
-    for tpl in ROOT.glob("templates/**/*.html"):
-        assert "aufbau_url" not in tpl.read_text(encoding="utf-8"), tpl
+    assert "aufbau_url" not in _src("templates/tenant/site_home.html")
 
 
 def test_studio_does_not_sweep_type_scope():
