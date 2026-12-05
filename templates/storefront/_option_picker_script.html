@@ -10,7 +10,7 @@
 
 Выбор ВСЕГДА пишется в селект и сопровождается событием change — иначе не
 сработала бы подмена главного фото, которая слушает именно его.{% endcomment %}
-<script>
+<script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
 (function () {
   if (window.__sfOptionPickBound) return;
   window.__sfOptionPickBound = true;
