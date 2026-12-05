@@ -34,6 +34,7 @@ from django.utils import translation
 
 from apps.core import list_blocks, page_title, site_schema, views
 from apps.core.modules import default_disabled_for
+from apps.core.tests import dom
 from apps.core.tests.test_fb27_r2_draft import Browser
 from apps.core.tests.test_fb33_m3_window_before import _panel
 from apps.core.tests.test_fb33_m4b_studio_dupes import _req
@@ -105,11 +106,31 @@ def test_page_code_of_host_text_pages():
         assert site_schema.host_for(site_schema.page_code_of_host(host)) == host, host
 
 
-def test_code_for_path_uses_page_code_of_host():
-    """Ветки префиксов хоста живут в одном месте: `code_for_path` зовёт `page_code_of_host`."""
-    src = inspect.getsource(site_schema.code_for_path)
-    assert "page_code_of_host(" in src
-    assert "CATEGORY_HOST_PREFIX" not in src and 'startswith("seite:")' not in src
+def test_code_for_path_agrees_with_page_code_of_host(settings):
+    """Ветки префиксов хоста живут в одном месте (10.7, поведением, не чтением кода):
+    для каждого адреса витрины `code_for_path` даёт ровно тот код, что `page_code_of_host`
+    от хоста блоков этого адреса — категория, своя страница, «Versand», «Über uns», список."""
+    from django.urls import reverse
+
+    from apps.catalog.models import Category
+    from apps.core import studio_pages
+    from apps.core.models import ContentPage
+
+    settings.ROOT_URLCONF = "config.urls_tenant"
+    tenant = _tenant("online_shop")
+    Category.objects.create(name="Brot", slug="brot")
+    ContentPage.objects.create(slug="zahlung", title="Zahlung", is_published=True)
+    paths = {
+        reverse("storefront-category", kwargs={"slug": "brot"}): "category@catalog:brot",
+        reverse("storefront-content-page", kwargs={"slug": "zahlung"}): "text@seite:zahlung",
+        reverse("storefront-shipping"): "text@versand",
+        reverse("storefront-about"): "text",
+        reverse("storefront-products"): "catalog",
+    }
+    for path, want in paths.items():
+        host = studio_pages.resolve_page(path).block_host
+        assert site_schema.page_code_of_host(host) == want, path
+        assert site_schema.code_for_path(tenant, path) == want, path
 
 
 # ───────────── 2. ссылка Студии — по правилу с тенантом ─────────────
@@ -161,8 +182,28 @@ def test_main_list_sources_only_renamed():
 
 
 def test_summary_msgid_outside_fstring():
-    src = inspect.getsource(site_schema.main_list_summary)
-    assert '{_("' not in src and "{_('" not in src
+    """`_()` внутри f-строки каталог не извлекает: разбор функции по `ast`, не по тексту."""
+    import ast
+    import textwrap
+
+    tree = ast.parse(textwrap.dedent(inspect.getsource(site_schema.main_list_summary)))
+    gettext_in_fstring = [
+        node
+        for fstr in ast.walk(tree)
+        if isinstance(fstr, ast.JoinedStr)
+        for node in ast.walk(fstr)
+        if isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Name)
+        and node.func.id in {"_", "gettext", "gettext_lazy", "ngettext"}
+    ]
+    assert not gettext_in_fstring
+    # и поведением: «Hauptliste» берётся из каталога языка — сверка с литералом `.po`, не с
+    # тем же `_()`; `.mo` компилирует CI (локально его может не быть — тогда только `ast`)
+    po = (ROOT / "locale" / "ru" / "LC_MESSAGES" / "django.po").read_text(encoding="utf-8")
+    assert 'msgid "Hauptliste"\nmsgstr "Основной список"\n' in po
+    if (ROOT / "locale" / "ru" / "LC_MESSAGES" / "django.mo").exists():
+        with translation.override("ru"):
+            assert str(site_schema.main_list_summary({})) == "Основной список"
 
 
 def test_is_title_alias_exact():
@@ -172,18 +213,37 @@ def test_is_title_alias_exact():
 
 
 def test_page_templates_doc_current():
+    """Прежнее имя строки не живёт ни в строках, ни в комментариях модуля: токены, не текст."""
+    import io
+    import tokenize
+
     src = (ROOT / "apps" / "core" / "page_templates.py").read_text(encoding="utf-8")
-    assert "★ Hauptliste" not in src
+    prose = [
+        tok.string
+        for tok in tokenize.generate_tokens(io.StringIO(src).readline)
+        if tok.type in {tokenize.STRING, tokenize.FSTRING_MIDDLE, tokenize.COMMENT}
+    ]
+    assert prose and not [t for t in prose if "★ Hauptliste" in t]
 
 
 def test_owner_stand_hauptliste_is_a_german_word_not_a_label():
     """Стенд обхода владельца знает «Hauptliste» только словом немецкого словаря (признак
-    непереведённой строки в ru), подписей строк по нему не ищет — правило верно после W2."""
-    src = (ROOT / "scripts" / "fb33_m3_9_owner_stand.py").read_text(encoding="utf-8")
-    hits = [line for line in src.splitlines() if "Hauptliste" in line]
-    assert len(hits) == 1, hits
-    words = src[src.index("GERMAN_WORDS = frozenset(") :]
-    assert "Hauptliste" in words[: words.index(".split()")]
+    непереведённой строки в ru), подписей строк по нему не ищет — правило верно после W2.
+    Разбор стенда по `ast`: строка со словом — одна, и она внутри значения `GERMAN_WORDS`."""
+    import ast
+
+    tree = ast.parse((ROOT / "scripts" / "fb33_m3_9_owner_stand.py").read_text(encoding="utf-8"))
+    hits = [
+        n for n in ast.walk(tree) if isinstance(n, ast.Constant) and "Hauptliste" in str(n.value)
+    ]
+    assert len(hits) == 1, [h.lineno for h in hits]
+    words = next(
+        n.value
+        for n in ast.walk(tree)
+        if isinstance(n, ast.Assign)
+        and any(isinstance(t, ast.Name) and t.id == "GERMAN_WORDS" for t in n.targets)
+    )
+    assert hits[0] in set(ast.walk(words)), "слово не в словаре немецких слов"
 
 
 # ───────────── 7–10. разметка ─────────────
@@ -191,26 +251,35 @@ def test_owner_stand_hauptliste_is_a_german_word_not_a_label():
 
 def test_studio_main_row_link_guarded():
     """Ссылка «Wie die Liste aussieht» — `data-stu-window`: её ловит `leaveOk()` Студии; в
-    окно ★-строки, не в окно блока стенда M4b (`block=products`)."""
-    row = _main_rows(_studio(_tenant("online_shop", CFG)))["catalog"]
-    link = re.search(r"<a [^>]*data-pb-main-page-link[^>]*>", row).group(0)
-    assert re.search(r"\sdata-stu-window[\s>]", link), link
-    href = re.search(r'href="([^"]+)"', link).group(1).replace("&amp;", "&")
+    окно ★-строки, не в окно блока стенда M4b (`block=products`). Разбор — по дереву ответа;
+    сам обработчик в браузере гоняет стенд (`scripts/fb33_m4_studio_settings_stand.py`)."""
+    body = _studio(_tenant("online_shop", CFG))
+    row = dom.parse(_main_rows(body)["catalog"])
+    link = row.find("a", data_pb_main_page_link=True)
+    assert link is not None and "data-stu-window" in link.attrs, link and link.attrs
+    href = link.attrs["href"]
     assert parse_qs(urlsplit(href).query)["block"] == [PAGE]
-    src = (TPL / "site_home.html").read_text(encoding="utf-8")
-    assert re.search(r'querySelectorAll\("[^"]*\[data-stu-window\][^"]*"\)\.forEach', src)
+    scripts = " ".join(sc.text for sc in dom.parse(body).find_all("script"))
+    # один вызов: аргумент `querySelectorAll("…")` с `[data-stu-window]` и сразу `).forEach(`
+    assert re.search(r'querySelectorAll\("[^"]*\[data-stu-window\][^"]*"\)\.forEach\(', scripts)
 
 
 def test_hidden_apply_button_stays_readable():
     """№8 не принят: невидимая «Übernehmen» формы полей — БЕЗ `aria-hidden` (решение a11y-ревью
     M3-5c, замок `test_fb33_m35c_review::test_invisible_apply_button_is_not_aria_hidden`,
     грабля `pitfalls.md` 2026-11-21 и скилла sa-block-editor). На «Seite» видимая кнопка формы
-    заголовка различима суффиксом «: Seitentitel» (`test_title_form_apply_button_named`)."""
-    src = (TPL / "_bw_fields.html").read_text(encoding="utf-8")
-    buttons = re.findall(r'<button [^>]*class="sr-only"[^>]*>', src)
-    assert buttons
-    for b in buttons:
-        assert 'tabindex="-1"' in b and "aria-hidden" not in b, b
+    заголовка различима суффиксом «: Seitentitel» (`test_title_form_apply_button_named`).
+    Смотрим отрисованную форму, не шаблон."""
+    from apps.core.tests.test_fb33_m35c_draft import _shop, _with_ru
+
+    with translation.override("de"):
+        html = Browser(_shop(_with_ru())).get("?seite=home&block=t1&tab=texte")
+    form = dom.parse(html).find("form", id="bw-form-fields")
+    assert form is not None
+    hidden = [b for b in form.find_all("button") if b.has_class("sr-only")]
+    assert hidden
+    for b in hidden:
+        assert b.attrs.get("tabindex") == "-1" and "aria-hidden" not in b.attrs, b.attrs
 
 
 def test_page_row_position_separated_from_summary():
