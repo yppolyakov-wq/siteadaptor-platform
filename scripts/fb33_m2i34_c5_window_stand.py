@@ -70,11 +70,11 @@ def setup() -> bool:
     cmd = ["uv", "run", "python", "manage.py", "shell", "--settings=config.settings.stand"]
     out = subprocess.run([*cmd, "-c", SETUP], capture_output=True, text=True, check=False)
     print(out.stdout.strip()[-400:])
-    if (
-        "READY" not in out.stdout
-    ):  # 8.14: на свежей БД тенанта m35b нет — его ставит fb33_m35b_stand
+    # 8.14: на свежей БД тенанта m35b нет — его ставит fb33_m35b_stand
+    if "READY" not in out.stdout:
         print(out.stderr[-1500:])
-        print("Нет READY: на свежей БД сначала `scripts/fb33_m35b_stand.py --setup` (кафе m35b).")
+        if "DoesNotExist" in out.stderr:
+            print("Нет тенанта m35b: сначала `scripts/fb33_m35b_stand.py --setup` (кафе m35b).")
     return "READY" in out.stdout
 
 
