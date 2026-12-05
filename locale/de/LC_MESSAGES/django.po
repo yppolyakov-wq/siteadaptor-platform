@@ -12871,9 +12871,6 @@ msgstr "Kartenform"
 msgid "Text auf Foto"
 msgstr "Text auf Foto"
 
-msgid "Kompakte Zeile"
-msgstr "Kompakte Zeile"
-
 msgid "Branche"
 msgstr "Branche"
 
@@ -21539,9 +21536,6 @@ msgstr "Aktionskarte"
 msgid "Preis zuerst"
 msgstr "Preis zuerst"
 
-msgid "Preis-Etikett"
-msgstr "Preis-Etikett"
-
 msgid "Fotos auf der Karte blättern"
 msgstr "Fotos auf der Karte blättern"
 
@@ -22693,10 +22687,6 @@ msgstr "Ansicht gilt für"
 #: templates/tenant/_cb_row.html
 msgid "Nur diesen Block"
 msgstr "Nur diesen Block"
-
-#: templates/tenant/_cb_row.html
-msgid "Den ganzen Typ"
-msgstr "Den ganzen Typ"
 
 #: templates/tenant/_cb_row.html
 msgid "Gilt für alle Blöcke dieses Typs und für seine Seite:"

@@ -12854,9 +12854,6 @@ msgstr "Kart biçimi"
 msgid "Text auf Foto"
 msgstr "Fotoğraf üzerinde metin"
 
-msgid "Kompakte Zeile"
-msgstr "Kompakt satır"
-
 msgid "Branche"
 msgstr "Sektör"
 
@@ -21622,9 +21619,6 @@ msgstr "Kampanya kartı"
 msgid "Preis zuerst"
 msgstr "Önce fiyat"
 
-msgid "Preis-Etikett"
-msgstr "Fiyat etiketi"
-
 msgid "Fotos auf der Karte blättern"
 msgstr "Kart üzerinde fotoğrafları çevir"
 
@@ -22780,10 +22774,6 @@ msgstr "Görünüm şunun için geçerli"
 #: templates/tenant/_cb_row.html
 msgid "Nur diesen Block"
 msgstr "Yalnızca bu blok"
-
-#: templates/tenant/_cb_row.html
-msgid "Den ganzen Typ"
-msgstr "Türün tamamı"
 
 #: templates/tenant/_cb_row.html
 msgid "Gilt für alle Blöcke dieses Typs und für seine Seite:"

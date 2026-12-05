@@ -729,7 +729,7 @@ c) история броней (email-связка с Customer) → d) наст�
     - ⏳ ст.4 · 4.10 — `aufbau_url` в контексте Студии шаблоном не читается (`core/views.py:3540`).
     - ⏳ ст.5 · 5.11 (🔁 F28) — мёртвый JS «Liste»: остался `site_home.html:2869-2870` `[data-lb-source]`.
     - ⏳ ст.5 · 5.12 — «Im Kabinett ändern» / «🖼 Manage slides» — старые области Студии (`site_home.html:313`, `_stu19_summary.html:9`).
-    - ⏳ ст.3 · 3.3 — мёртвые msgid «Kompakte Zeile», «Preis-Etikett» ×5 `.po`.
+    - ✅ ст.3 · 3.3 — мёртвые msgid «Kompakte Zeile», «Preis-Etikett» сняты из пяти `.po` (M7c стопки 20, 2026-12-05; grep: 0 использований в коде, тест `test_fb33_m3_4b_card_labels.py` держит их только в запретном списке имён).
     - ⏳ ст.2 · 2.7 — мёртвая ветка `f.name == "card"` (`_schema_list_field.html:3,14`).
     - ⏳ ст.8 · 8.9 — `i18n_input.extra_locales` глотает исключение без лога (`i18n_input.py:25-26`).
     - ⏳ ст.9 · 9.1 — общий JS «точка + `aria-current`» в трёх шаблонах (`_archetype_cover.html:51`, `_category_header.html:43`, `sections/_banner_slider_script.html:28`).
@@ -737,7 +737,8 @@ c) история броней (email-связка с Customer) → d) наст�
     - ⏳ ст.10 · 10.6 — двойной расчёт `page_row_ref`/`pseudo_row` во вьюхе (`site_schema_views.py:530,538,665`).
     - ⏳ ст.11 · 11.8 — миниатюры строк схемы (`_schema_thumb.html`) — снос отдельной уборкой (оставлены по ответу владельца).
     - ⏳ ст.7 · 7.2 — вызовы `list_blocks.apply_type_scope` в Студии (`views.py`: Save и `site_preview_draft`) только чистят случайный ключ — снять.
-    - ⏳ ст.7 · 7.3 (🔁 F27) — msgid «Den ganzen Typ» (без имени) в `.po` ×5 не используется.
+    - ✅ ст.7 · 7.3 (🔁 F27) — msgid «Den ganzen Typ» (без имени) снят из пяти `.po` (M7c стопки 20; «Den ganzen Typ: %(typ)s» живой — `list_panel.py`).
+    - ⏳ ст.20 · 20-m7c-rest — выписка M7c (эвристика по литералам): ≈498 msgid без использований в коде и тестах (старый хвост: «Homepage builder», «Simple mode», «Merkzettel / Stadtkatalog», группы «Aktionen: Raster…» и др.), 59 — только в тестах; однословные («Board», «Einfach», «Style»…) — сомнительны. Снимать отдельным срезом i18n с ручной сверкой, не пачкой.
     - ⏳ S13-D6 — три копии CSV-помощника рядом с `apps/core/csv_safe.py::csv_safe`: `aggregator/admin.py:202` `_csv_safe`, `catalog/views.py:1635` `_csv_safe`, `core/legacy_redirects.py:209` `_safe_cell` (без `\t \r`) — свести на ядро.
   - **✅ Сделано или закрыто решением (для истории; доказательство — строка сверки):**
     - ✅ ст.4 · 4.3 — перевод вопроса при «Trotzdem speichern» ложится поверх (`faq_content.py:168-171`; `roadmap-stacks-2-7.md` 4.3).
