@@ -414,7 +414,7 @@ def test_group_without_promotions_is_a_manual_decision_not_untransferred():
 
     out, error = _run("--drop-orphans")
     assert error is None, out
-    assert "сняло бы" in out and "promo_groups.Weg.style" in out
+    assert "сняло бы (группа без акций) 1: promo_groups.Weg.style" in out
     assert _cfg(tenant) == before
 
     out, error = _run("--apply", "--drop-orphans")
@@ -424,6 +424,69 @@ def test_group_without_promotions_is_a_manual_decision_not_untransferred():
     out, error = _run("--undo")
     assert error is None, out
     assert _cfg(tenant) == before
+
+
+def _promo(**kw):
+    from apps.promotions.tests.factories import PromotionFactory
+
+    return PromotionFactory(**kw)
+
+
+def test_drop_orphans_takes_only_orphans_not_live_groups_or_live_builtin_types():
+    """Ревью-3 №1: охват `--drop-orphans` — только сироты. Живая группа с непереносимым стилем —
+    «НЕ ПЕРЕНЕСЕНО»; встроенный тип с живой акцией (`sys:reservation`) перенос не поддерживает —
+    своя строка без подсказки про `materialize_page_axes`; группа со своей структурой — «ждёт
+    18d-1»; снимается только группа без акций; код ≠ 0."""
+    before = {
+        "promo_groups": {
+            "Live": {"style": "magazin"},
+            "sys:reservation": {"style": "magazin"},
+            "Sale": {"style": "magazin"},
+            "Weg": {"style": "magazin"},
+        }
+    }
+    tenant = TenantFactory(site_config=copy.deepcopy(before))
+    _promo(group="Live", promo_type="reservation")
+    _group_page("Sale")
+    out, error = _run("--apply", "--drop-orphans")
+    groups = _cfg(tenant)["promo_groups"]
+    assert set(groups) == {"Live", "sys:reservation", "Sale"}, out
+    assert groups["Live"] == groups["sys:reservation"] == groups["Sale"] == {"style": "magazin"}
+    kept = next(r for r in out.splitlines() if "НЕ ПЕРЕНЕСЕНО" in r)
+    assert "promo_groups.Live.style" in kept and "sys:reservation" not in kept
+    builtin = next(r for r in out.splitlines() if "встроенный тип" in r)
+    assert "promo_groups.sys:reservation.style" in builtin
+    assert "materialize_page_axes" not in builtin
+    assert "ждёт 18d-1" in out and "promo_groups.Sale.style" in out
+    assert "снято (группа без акций) 1: promo_groups.Weg.style" in out
+    assert error is not None and "встроенный тип" in str(error)
+
+
+def test_builtin_type_without_its_promotions_is_an_orphan_like_in_the_migration():
+    """Ревью-3 №2: стиль встроенного типа без акций этого типа перенос считает сиротой
+    (`orphan:sys:mystery`) — у снятия то же: «группа без акций», с `--drop-orphans` снят
+    (а не «НЕ ПЕРЕНЕСЕНО» с тупиковой подсказкой «сначала materialize_page_axes»)."""
+    from apps.core import page_axes_objects as pao
+
+    _promo(group="Live", promo_type="reservation")
+    raw = {"promo_groups": {"sys:mystery": {"style": "magazin"}, "Live": {"style": "magazin"}}}
+    moved, report = pam.migrate(raw, objects=pao.build_index())
+    assert "promo_groups:orphan:sys:mystery" in report.notes, report
+    assert not any(n.endswith("orphan:Live") for n in report.notes)
+    assert report.surfaces and pam.legacy_keys(moved)
+    tenant = TenantFactory(site_config=copy.deepcopy(moved))
+
+    out, error = _run("--apply")
+    assert "НЕ ПЕРЕНЕСЕНО" not in out and "встроенный тип" not in out
+    line = next(r for r in out.splitlines() if "группа без акций" in r)
+    assert "promo_groups.sys:mystery.style" in line
+    assert error is not None and "materialize_page_axes" not in str(error)
+    assert "sys:mystery" in _cfg(tenant)["promo_groups"]
+
+    out, error = _run("--apply", "--drop-orphans")
+    assert error is None, out
+    assert "снято (группа без акций) 1: promo_groups.sys:mystery.style" in out
+    assert pam.legacy_keys(_cfg(tenant)) == []
 
 
 def test_undo_with_nothing_to_undo_is_counted_and_schema_refuses():
@@ -569,7 +632,11 @@ def test_cache_bump_exception_under_real_commit_is_a_cross_line():
 @pytest.mark.django_db(transaction=True)
 def test_real_commit_is_dropped_and_missing_commit_is_rolled_back():
     """Ревью-2 №2а: настоящий коммит — DROPPED, кэш сброшен один раз; колбэков коммита не было
-    (`on_commit` подменён) — `DropRolledBack`, в отчёте «✗», код ≠ 0."""
+    (`on_commit` подменён) — `DropRolledBack`, в отчёте «✗», код ≠ 0.
+
+    Вторая половина моделирует состояние, недостижимое в autocommit (вне блока `atomic` коммит
+    после записи есть всегда, колбэки ставятся): это защита на случай, когда снятие вызвано
+    внутри чужой транзакции, которая коммит не провела."""
     from django.db import transaction
 
     tenant = _commit_tenant("m7ed")
