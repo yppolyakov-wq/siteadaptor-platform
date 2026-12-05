@@ -157,6 +157,15 @@ def _save_faq(request, obj, kind: str) -> None:
         messages.warning(request, note)
 
 
+#: Ревью E2: столбцы вне формы и вне отпечатков, которые `form.save()` (пишет все столбцы) вернул бы
+#: из устаревшего экземпляра — берутся у заблокированной строки (страница — окно «Seitenaufbau»,
+#: фото — свои действия формы после записи, переводы маршрута — окно переводов).
+_LOCKED_COLUMNS = {
+    "event": ("page_override", "images"),
+    "tour": ("page_override", "images", "itinerary_i18n"),
+}
+
+
 def _save_form_fresh(form, kind: str, post):
     """Запись формы события/тура: свои вопросы FAQ в экземпляре — свежие, под блокировкой
     строки (ревью M2b-2b: `save` пишет все столбцы — форма, открытая до чужой правки
@@ -199,6 +208,8 @@ def _save_form_fresh(form, kind: str, post):
             )
             return None
         object_faq.lock_fresh(obj, kind, locked=locked)
+        for name in _LOCKED_COLUMNS[kind]:
+            setattr(obj, name, getattr(locked, name))
         if kind == "tour":
             obj.itinerary = (
                 itinerary.from_post(post) if post.get("it_present") else locked.itinerary
@@ -674,8 +685,9 @@ def tour_edit(request, pk):
             _delete_tour_photo(tour, request.POST["delete_image"])
         messages.success(request, _("Tour saved."))
         return redirect("events:tour-edit", pk=tour.pk)
-    if conflict and request.POST.get("it_present"):
-        stops = itinerary.from_post(request.POST)  # отказ: маршрут как набран (без записи)
+    if request.method == "POST" and request.POST.get("it_present"):
+        # отказ или невалидная форма (ревью E2): маршрут как набран (без записи)
+        stops = itinerary.from_post(request.POST)
     else:
         stops = itinerary.normalize(tour.itinerary)
     # FB-33 стопка 20 E2: отпечаток маршрута — как `details_base` в `_faq_ctx`: после отказа
