@@ -14,21 +14,21 @@ set -euo pipefail
 # FB-33 M6b3: шаг [8] переноса своих структур — функцией (вызов и описание — в main), чтобы
 # замок `test_fb33_m6b3_deploy.py` исполнял его с заглушками $COMPOSE / warn_step (ревью №9):
 # код выхода переноса ≠ 0 — один warn_step. O2 (18d-5): перенос сам сверяет остаток (M6b3.1 R3),
-# «0» значит и остатка нет; отдельный --residue — только если перенос не шёл (блокировка
-# занята, LOCK_BUSY) — для сведения, без второго предупреждения. O2 (18c-5): срок шага —
-# STRUCTURES_MAX_SECONDS (по умолчанию 1800 с): новые схемы после него не начинаются.
+# «0» значит и остатка нет; при коде ≠ 0 (сбой, срок вышел, блокировка занята — LOCK_BUSY)
+# его сверка покрывает только дошедшие схемы — отдельный --residue по всем, для сведения, без
+# второго предупреждения (ревью O2 №4). O2 (18c-5, ревью №3): срок шага — STRUCTURES_MAX_SECONDS
+# (по умолчанию 600 с, не больше OPS_LOCK_TIMEOUT: ждущие ops-блокировку не падают с 75): после
+# него объекты и схемы не начинаются.
 migrate_structures_step() {
 # тело без отступа — как у main (замки текста шагов WARN, стопка 15 E8c)
 local rc=0
 # shellcheck disable=SC2086
-$COMPOSE exec -T $LOCK_ENV web python manage.py run_locked migrate_object_structures --max-seconds "${STRUCTURES_MAX_SECONDS:-1800}" || rc=$?
+$COMPOSE exec -T $LOCK_ENV web python manage.py run_locked migrate_object_structures --max-seconds "${STRUCTURES_MAX_SECONDS:-600}" || rc=$?
 if [ "$rc" != "0" ]; then
 	warn_step "migrate_object_structures"
 	echo "!!! WARN: migrate_object_structures FAILED, skipped objects, ran out of time or the ops lock was busy (exit $rc, see above)."
 	echo "!!! Those objects keep reading their old page data. Re-run:"
 	echo "!!! python manage.py run_locked migrate_object_structures"
-fi
-if [ "$rc" = "${LOCK_BUSY:-75}" ]; then
 	$COMPOSE exec -T web python manage.py migrate_object_structures --residue || true
 fi
 }

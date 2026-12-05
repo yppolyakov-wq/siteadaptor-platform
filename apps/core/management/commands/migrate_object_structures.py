@@ -18,9 +18,9 @@
 задумано — код ≠ 0; `overcap`, `ghost`, `series`, `claimed` и пр. — о старых данных, которых
 посетитель и так не видит (или о пропуске, уже названном), код выхода не меняют.
 
-`--max-seconds N` (шаг деплоя): схема, начатая до срока, доигрывает (свои транзакции на
-объект), следующие не начинаются и названы «не дошли» — код ≠ 0, повтор берёт непернесённое.
-0 — без срока.
+`--max-seconds N` (шаг деплоя): после срока объекты не начинаются — начатый доигрывает (своя
+транзакция), прочие объекты схемы — `left`, следующие схемы — «не дошли»; код ≠ 0, повтор
+берёт непернесённое (ревью O2 №3: и внутри схемы). 0 — без срока.
 """
 
 from __future__ import annotations
@@ -195,7 +195,7 @@ class Command(BaseCommand):
         parser.add_argument(
             "--max-seconds",
             default="0",
-            help="срок шага: новые схемы после него не начинаются (код ≠ 0); 0 — без срока",
+            help="срок шага: после него объекты и схемы не начинаются (код ≠ 0); 0 — без срока",
         )
 
     def handle(self, *args, **options):
@@ -220,9 +220,10 @@ class Command(BaseCommand):
                     unreached.append(schema)
                     continue
                 totals["schemas"] += 1
+                deadline = started + budget if budget else None
                 try:
                     connection.set_tenant(tenant)
-                    report = self._run(mode, tenant, dry_run, verify)
+                    report = self._run(mode, tenant, dry_run, verify, deadline)
                 except Exception as exc:  # noqa: BLE001 — схема не роняет остальные (S-9)
                     # без `exc_info` и `str(exc)`: DETAIL базы несёт тексты бизнеса (Р3-S9)
                     logger.error("m6 migrate failed: %s schema=%s", type(exc).__name__, schema)
@@ -282,14 +283,14 @@ class Command(BaseCommand):
             raise CommandError("нет такой схемы бизнеса")
         return found
 
-    def _run(self, mode: str, tenant, dry_run: bool, verify):
+    def _run(self, mode: str, tenant, dry_run: bool, verify, deadline: float | None = None):
         if mode == "residue":
             return sm.residue_schema(tenant)
         if mode == "undo":
             return sm.undo_schema(tenant)
         check = render_check(tenant) if verify != 0 else None
         report = sm.migrate_schema(
-            tenant, dry_run=dry_run, render_check=check, verify_render=verify
+            tenant, dry_run=dry_run, render_check=check, verify_render=verify, deadline=deadline
         )
         if dry_run:
             return report

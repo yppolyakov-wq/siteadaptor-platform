@@ -237,8 +237,9 @@
 **Флаги команды:** `--schema S` (`public` — отказ); `--dry-run` (тот же отчёт без записи; сверка
 HTML всё равно пишет копию в откатываемой транзакции); `--verify-render N|all` (по умолчанию
 `VERIFY_RENDER_DEFAULT` 3 на вид); `--residue` (`apps/core/structure_migration.py::residue_schema`);
-`--undo` (`apps/core/structure_migration.py::undo_schema`); `--max-seconds N` (O2: новые схемы
-после срока не начинаются, «не дошли» — код ≠ 0). «Готово» и код 0 — только без
+`--undo` (`apps/core/structure_migration.py::undo_schema`); `--max-seconds N` (O2: после срока
+объекты и схемы не начинаются — начатый объект доигрывает, прочие объекты схемы — `left`, схемы —
+«не дошли», код ≠ 0; срок идёт в `migrate_schema(deadline=…)`). «Готово» и код 0 — только без
 пропусков, занятых строк, сбоев, остатка и заметки `version` (`FAILING_NOTES`; `overcap`/`ghost` —
 сведения, код не меняют).
 
@@ -248,13 +249,16 @@ HTML всё равно пишет копию в откатываемой тра�
 
 **Откат (`--undo`)** — новым кодом ДО отката кода: `inherit` от переноса — пачками в `{}`; копии
 от переноса — по одной и только при совпавшем `lh` (системные страницы — `not_objects_q` — не
-трогаются, O2); сброшенные владельцем, правленные и клоны остаются с `v`. Памятка пропусков снимается до и после прохода.
+трогаются, O2; их копии — заметкой-сведением `NOTE system`, код не меняют); сброшенные владельцем, правленные и клоны остаются с `v`. Памятка пропусков снимается до и после прохода.
 
 **`scripts/deploy.sh`:** функция `migrate_structures_step` — последним из переносов, после подъёма
-нового web: `run_locked migrate_object_structures --max-seconds $STRUCTURES_MAX_SECONDS` (1800);
-остаток команда сверяет сама, `--residue` — только при занятой блокировке (`LOCK_BUSY`), без
-второго WARN (O2, 18d-5); сбой и пропуски деплой не останавливают (один `warn_step`). Сидер пишет
-структуры через `apps/tenants/demo_kits.py::_seed_write` — с `lock_timeout` переноса (O2, 18d-7). Миграции схем идут под `PGOPTIONS=-clock_timeout=3000`.
+нового web: `run_locked migrate_object_structures --max-seconds $STRUCTURES_MAX_SECONDS` (600, не
+больше `OPS_LOCK_TIMEOUT`); остаток команда сверяет сама (по дошедшим схемам), `--residue` по всем
+— при любом коде ≠ 0, для сведения, без второго WARN (O2, 18d-5); сбой и пропуски деплой не
+останавливают (один `warn_step`). Сидер пишет структуры через `apps/tenants/demo_kits.py::_seed_write`
+— с `lock_timeout` переноса и возвратом прежнего значения (O2, 18d-7); занятая строка — хост в
+`busy` `apply_kit`, кит в сбоях без отпечатка; группы — строгим
+`apps/core/structure_migration.py::live_groups` (сбой БД роняет кит). Миграции схем идут под `PGOPTIONS=-clock_timeout=3000`.
 
 **Флаги окружения.** Своего флага у M6 нет. `PAGE_LEGACY_READ` (настройка в
 `config/settings/base.py`, читает `apps/core/page_axes_migration.py`) — откат FB-31.7 (старые коды

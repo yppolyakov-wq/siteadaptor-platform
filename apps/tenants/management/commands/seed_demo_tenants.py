@@ -109,6 +109,10 @@ THEME_PORTAL_TAGS = ("vegan", "vegetarisch", "bio", "regional")
 SEED_CHANGED_LOCK = 7_310_202_610_200_002
 
 
+class SeedIncomplete(Exception):
+    """Кит засеян не полностью (ревью O2 №2: структура хоста не записана — строка занята)."""
+
+
 class Command(BaseCommand):
     help = "Создать/обновить отдельные демо-тенанты по китам (apps.tenants.demo_kits)."
 
@@ -389,13 +393,16 @@ class Command(BaseCommand):
             email=f"{slug}@example.com",
             password=DEMO_PASSWORD,
         )
+        busy: list = []
         with schema_context(tenant.schema_name):
-            demo_kits.apply_kit(tenant, key)
+            demo_kits.apply_kit(tenant, key, busy=busy)
         # T-10 D-2: отпечаток — после успешного засева (сбой выше = отпечатка нет →
-        # следующий --changed пересеет кит).
+        # следующий --changed пересеет кит). Ревью O2 №2: структура не записана из-за занятой
+        # строки — засев неполный: без отпечатка, кит — в сбоях (ниже, после порталов).
         from apps.tenants import demo_fingerprint
 
-        demo_fingerprint.stamp(tenant, key, demo_fingerprint.kit_fingerprint(kit))
+        if not busy:
+            demo_fingerprint.stamp(tenant, key, demo_fingerprint.kit_fingerprint(kit))
         # Материализовать листинги в общий пул агрегатора (акции/номера/события).
         from apps.aggregator.tasks import reconcile_schema
 
@@ -423,6 +430,12 @@ class Command(BaseCommand):
         self.stdout.write(
             self.style.SUCCESS(f"{slug}: создан → https://{host}/  (login: {login_url})")
         )
+        if busy:
+            # `_seed` выводит «✗ <кит>: …» и считает кит сбойным (код 1, и в `--jobs`)
+            raise SeedIncomplete(
+                f"структура не записана — строка занята ({len(busy)}), отпечаток не записан; "
+                f"повторите пересев"
+            )
         return True
 
     def _ensure_hotel_portal(self):
