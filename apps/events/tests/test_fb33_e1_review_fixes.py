@@ -1,0 +1,319 @@
+"""FB-33 стопка 20, срез E1 — правки ревью (круг 1).
+
+1. Текст отказа брони — в карточке брони (`<section id="buchen">` перед `<form>`), один раз;
+2. поле-причина отказа помечено `aria-invalid` + `aria-describedby` на блок ошибки;
+3. сверх лимита без cookie сессии — ни записи сессии, ни запросов к БД;
+4. CSP: до среза A1 nonce в заголовке нет (инлайн-скрипты `_base.html` без nonce);
+5. слишком длинные контакты — отказ, а не 500;
+6. sold-out (`available=0`) — форма листа ожидания с введённым;
+7. слот с PII не живёт дольше своего TTL, если сессию создал отказ;
+8. лист ожидания: 429 и «нет e-mail» — возврат к `#buchen` с сообщением;
+9. `maxlength` у промокода, `autocomplete="name"` у подписи.
+"""
+
+import re
+from importlib import import_module
+from unittest import mock
+
+import pytest
+from django.conf import settings
+from django.contrib.messages import get_messages
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
+from django.utils import translation
+from django.utils.translation import gettext
+
+from apps.core.middleware import CSPReportOnlyMiddleware
+from apps.events import public_views
+from apps.events.models import Ticket
+from apps.events.tests.test_fb33_d6_select_only import _detail, _event, _form, _req
+from apps.events.tests.test_fb33_e1_event_page import CONTACT, REFUSALS, _input
+from apps.promotions.models import Customer
+
+pytestmark = pytest.mark.django_db
+
+ERRORS = {
+    "name": "Please tell us your name.",
+    "429": "Zu viele Versuche. Bitte später erneut.",
+    "soldout": "Sorry, only %(n)s seats left.",
+    "voucher": "This voucher code is not valid.",
+}
+
+
+def _text(msgid):
+    """Текст сообщения так, как его видит гость (язык брони — `LANGUAGE_CODE`)."""
+    with translation.override(settings.LANGUAGE_CODE):
+        text = gettext(msgid)
+    return text % {"n": 1} if "%(n)s" in msgid else text
+
+
+@pytest.fixture(autouse=True)
+def _urlconf(settings):
+    settings.ROOT_URLCONF = "config.urls_tenant"
+
+
+def _with_cookie(request):
+    """Гость с настоящей сессией: она есть в хранилище, браузер шлёт её cookie."""
+    request.session.save()
+    request.COOKIES[settings.SESSION_COOKIE_NAME] = request.session.session_key
+    return request
+
+
+def _post(event, data, cookie=False, limited=False):
+    request = _req("post", data)
+    if cookie:
+        _with_cookie(request)
+    with mock.patch.object(public_views.ratelimit, "hit", return_value=limited):
+        resp = public_views.veranstaltung_book(request, pk=event.pk)
+    return request, resp
+
+
+def _refused(case):
+    event = _event(capacity=1) if case == "soldout" else _event()
+    data = dict(CONTACT)
+    if case == "name":
+        data["name"] = ""
+    if case == "voucher":
+        data["voucher_code"] = "GS-NOPE00"
+    # гость с сессией (у 429 без cookie ввод не хранится — п. 3)
+    request, resp = _post(event, data, cookie=True, limited=case == "429")
+    return event, request, resp
+
+
+def _section(html):
+    found = re.search(r'<section id="buchen".*?</section>', html, re.S)
+    assert found, "нет карточки брони"
+    return found.group(0)
+
+
+# --- 1 -------------------------------------------------------------------------------
+@pytest.mark.parametrize("case", REFUSALS)
+def test_refusal_message_inside_booking_section_once(case):
+    event, request, _resp = _refused(case)
+    _r, html = _detail(event, session_from=request)
+    text = _text(ERRORS[case])
+    assert html.count(text) == 1, "сообщение отказа не один раз на странице"
+    section = _section(html)
+    assert text in section.split("<form", 1)[0], "текст отказа не перед формой в #buchen"
+    block = re.search(r'<[^>]*id="buchen-error"[^>]*>', section)
+    assert block and 'role="alert"' in block.group(0) and 'tabindex="-1"' in block.group(0)
+
+
+# --- 2 -------------------------------------------------------------------------------
+def _describes(html, tag):
+    ref = re.search(r'aria-describedby="([^"]+)"', tag)
+    assert ref, "нет aria-describedby"
+    for ident in ref.group(1).split():
+        found = re.search(rf'id="{ident}"[^>]*>(.*?)</', html, re.S)
+        assert found and found.group(1).strip(), ident
+
+
+@pytest.mark.parametrize(
+    "field,data,kw",
+    [
+        ("name", {"name": ""}, {}),
+        ("voucher_code", {"voucher_code": "GS-NOPE00"}, {}),
+        ("waiver_name", {}, {"waiver_required": True}),
+    ],
+)
+def test_refusal_field_marked_invalid(field, data, kw):
+    event = _event(**kw)
+    request, _resp = _post(event, {**CONTACT, **data}, cookie=True)
+    _r, html = _detail(event, session_from=request)
+    tag = _input(_form(html), field)
+    assert 'aria-invalid="true"' in tag
+    _describes(html, tag)
+
+
+# --- 3 -------------------------------------------------------------------------------
+def test_ratelimited_refusal_without_session_cookie_writes_no_session():
+    event = _event()
+    request = _req("post", dict(CONTACT))
+    with (
+        mock.patch.object(public_views.ratelimit, "hit", return_value=True),
+        CaptureQueriesContext(connection) as queries,
+    ):
+        resp = public_views.veranstaltung_book(request, pk=event.pk)
+    assert resp.status_code == 302 and resp.url.endswith("#buchen")
+    assert request.session.modified is False
+    assert len(queries) <= 1, [q["sql"] for q in queries]  # только само событие
+    assert [str(m) for m in get_messages(request)] == [_text(ERRORS["429"])]
+
+
+# --- 4 -------------------------------------------------------------------------------
+def _page(event):
+    request = _req("get")
+    return CSPReportOnlyMiddleware(lambda r: public_views.veranstaltung_detail(r, pk=event.pk))(
+        request
+    )
+
+
+def test_event_page_csp_header_without_nonce():
+    resp = _page(_event())
+    assert "'nonce-" not in resp["Content-Security-Policy-Report-Only"]
+
+
+@pytest.mark.xfail(strict=True, reason="FB-33 A1: nonce во всех инлайн-скриптах _base.html")
+def test_event_page_rendered_inline_scripts_all_carry_nonce():
+    resp = _page(_event())
+    found = re.search(r"'nonce-([^']+)'", resp["Content-Security-Policy-Report-Only"])
+    assert found
+    tags = re.findall(r"<script\b([^>]*)>", resp.content.decode())
+    inline = [t for t in tags if "src=" not in t and "application/ld+json" not in t]
+    assert inline and all(f'nonce="{found.group(1)}"' in t for t in inline)
+
+
+# --- 5 -------------------------------------------------------------------------------
+@pytest.mark.parametrize(
+    "field,size",
+    [
+        ("name", Customer._meta.get_field("name").max_length + 1),
+        ("phone", Customer._meta.get_field("phone").max_length + 1),
+        ("email", Customer._meta.get_field("email").max_length + 1),
+    ],
+)
+def test_book_overlong_contact_refused_not_500(field, size):
+    event = _event()
+    value = "x" * size
+    if field == "email":
+        value = "a" * (size - len("@gast.de")) + "@gast.de"
+    _request, resp = _post(event, {**CONTACT, field: value})
+    assert resp.status_code == 302 and resp.url.endswith("#buchen")
+    assert not Ticket.objects.filter(event=event).exists()
+
+
+# --- 6 -------------------------------------------------------------------------------
+def test_soldout_zero_prefills_waitlist_form():
+    event = _event(capacity=1)
+    _post(event, {**CONTACT, "name": "Erst", "email": "erst@gast.de", "quantity": "1"})
+    request, _resp = _post(event, dict(CONTACT), cookie=True)
+    event.refresh_from_db()
+    _r, html = _detail(event, session_from=request)
+    found = re.search(r'<form method="post" action="[^"]*/warteliste/".*?</form>', html, re.S)
+    assert found, "нет формы листа ожидания"
+    form = found.group(0)
+    for value in ("Anna Gast", "anna@gast.de", "0170 123"):
+        assert f'value="{value}"' in form, value
+
+
+# --- 7 -------------------------------------------------------------------------------
+def test_refusal_session_expiry_bounded_by_slot_ttl():
+    event = _event()
+    request, _resp = _post(event, {**CONTACT, "name": ""})
+    assert public_views.EVENT_INPUT_KEY in request.session
+    assert request.session.get_expiry_age() <= public_views.EVENT_INPUT_TTL
+
+
+# --- 8 -------------------------------------------------------------------------------
+def _waitlist(event, data, limited=False):
+    request = _req("post", data)
+    with mock.patch.object(public_views.ratelimit, "hit", return_value=limited):
+        resp = public_views.veranstaltung_waitlist(request, pk=event.pk)
+    return request, resp
+
+
+@pytest.mark.parametrize(
+    "case,text",
+    [("429", ERRORS["429"]), ("no_email", "Please enter a valid email.")],
+)
+def test_waitlist_refusal_returns_to_anchor_with_message(case, text):
+    event = _event(capacity=1)
+    data = {"name": "Anna", "email": "" if case == "no_email" else "anna@gast.de"}
+    request, resp = _waitlist(event, data, limited=case == "429")
+    assert resp.status_code == 302 and resp.url.endswith("#buchen"), resp
+    assert [str(m) for m in get_messages(request)] == [_text(text)]
+    assert request.session.modified is False
+
+
+# --- 9 -------------------------------------------------------------------------------
+def test_voucher_maxlength_and_waiver_autocomplete():
+    _r, html = _detail(_event(waiver_required=True))
+    form = _form(html)
+    cap = Ticket._meta.get_field("voucher_code").max_length
+    assert f'maxlength="{cap}"' in _input(form, "voucher_code")
+    assert 'autocomplete="name"' in _input(form, "waiver_name")
+
+
+# --- круг 2 ------------------------------------------------------------------------------
+JUNK = "junk" * 4
+
+
+def _junk_cookie(request):
+    """Браузер шлёт cookie сессии, которой в хранилище нет (мусор или протухшая)."""
+    request.session = import_module(settings.SESSION_ENGINE).SessionStore(JUNK)
+    request.COOKIES[settings.SESSION_COOKIE_NAME] = JUNK
+    return request
+
+
+def test_ratelimited_refusal_with_unknown_session_cookie_writes_no_session():
+    event = _event()
+    request = _junk_cookie(_req("post", dict(CONTACT)))
+    with mock.patch.object(public_views.ratelimit, "hit", return_value=True):
+        resp = public_views.veranstaltung_book(request, pk=event.pk)
+    assert resp.status_code == 302 and resp.url.endswith("#buchen")
+    assert request.session.modified is False
+    assert [str(m) for m in get_messages(request)] == [_text(ERRORS["429"])]
+
+
+def test_refusal_with_unknown_session_cookie_expiry_bounded_by_slot_ttl():
+    event = _event()
+    request = _junk_cookie(_req("post", {**CONTACT, "name": ""}))
+    with mock.patch.object(public_views.ratelimit, "hit", return_value=False):
+        public_views.veranstaltung_book(request, pk=event.pk)
+    assert public_views.EVENT_INPUT_KEY in request.session
+    assert request.session.get_expiry_age() <= public_views.EVENT_INPUT_TTL
+
+
+def test_refusal_falls_back_to_message_when_session_unwritable():
+    event = _event()
+    request = _req("post", {**CONTACT, "name": ""})
+    with (
+        mock.patch.object(type(request.session), "__setitem__", side_effect=RuntimeError("down")),
+        mock.patch.object(public_views.ratelimit, "hit", return_value=False),
+    ):
+        resp = public_views.veranstaltung_book(request, pk=event.pk)
+    assert resp.status_code == 302 and resp.url.endswith("#buchen")
+    assert [str(m) for m in get_messages(request)] == [_text(ERRORS["name"])]
+
+
+def test_take_slot_restores_default_expiry():
+    event = _event()
+    request, _resp = _post(event, {**CONTACT, "name": ""})
+    assert request.session.get_expiry_age() <= public_views.EVENT_INPUT_TTL
+    _detail(event, session_from=request)
+    assert public_views.EVENT_INPUT_KEY not in request.session
+    assert request.session.get_expiry_age() == settings.SESSION_COOKIE_AGE
+
+
+def test_soldout_refusal_focuses_error_block():
+    event = _event(capacity=1)
+    _post(event, {**CONTACT, "name": "Erst", "email": "erst@gast.de", "quantity": "1"})
+    request, _resp = _post(event, dict(CONTACT), cookie=True)
+    event.refresh_from_db()
+    _r, html = _detail(event, session_from=request)
+    assert 'id="buchen-error"' in html
+    scripts = re.findall(r"<script\b[^>]*>(.*?)</script>", html, re.S)
+    assert any("getElementById('buchen-error')" in s and ".focus(" in s for s in scripts)
+
+
+@pytest.mark.parametrize(
+    "field,data,kw",
+    [
+        ("name", {"name": ""}, {}),
+        ("phone", {"phone": "1" * (Customer._meta.get_field("phone").max_length + 1)}, {}),
+        ("voucher_code", {"voucher_code": "GS-NOPE00"}, {}),
+        ("waiver_name", {}, {"waiver_required": True}),
+    ],
+)
+def test_refusal_field_visibly_marked(field, data, kw):
+    event = _event(**kw)
+    request, _resp = _post(event, {**CONTACT, **data}, cookie=True)
+    _r, html = _detail(event, session_from=request)
+    tag = _input(_form(html), field)
+    assert 'aria-invalid="true"' in tag
+    assert "border-red-600" in tag and "border-gray-300" not in tag
+
+
+def test_waiver_name_maxlength():
+    _r, html = _detail(_event(waiver_required=True))
+    assert 'maxlength="200"' in _input(_form(html), "waiver_name")

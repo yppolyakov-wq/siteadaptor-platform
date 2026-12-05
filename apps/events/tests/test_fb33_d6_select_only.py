@@ -124,9 +124,10 @@ def test_invalid_select_no_ticket_input_kept():
     request, resp = _book(event, {**GOOD, "reg_diet": FORGED})
     assert resp.status_code == 302
     assert not Ticket.objects.filter(event=event).exists()
-    texts = [str(m) for m in get_messages(request)]
-    assert texts == [_summary(1)]
+    # FB-33 E1 (ревью): сводка — в карточке брони из слота ввода, не сообщением `_base`
+    assert [str(m) for m in get_messages(request)] == []
     _resp, html = _detail(event, session_from=request)
+    assert html.count(_summary(1)) == 1 and 'id="buchen-error"' in html
     form = _form(html)
     assert 'value="Anna Gast"' in form and 'value="anna@gast.de"' in form
     assert 'value="0170 123"' in form and 'value="2"' in form

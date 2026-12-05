@@ -95,4 +95,9 @@ def test_calendar_groups_by_month():
 
 
 def ical_months():
-    return public_views._DE_MONTHS[1:]
+    return ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August"] + [
+        "September",
+        "Oktober",
+        "November",
+        "Dezember",
+    ]

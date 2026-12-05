@@ -138,12 +138,18 @@
         <div data-rv1-step="2" class="space-y-3">
           <div data-rv1-summary hidden class="rounded-lg bg-gray-50 border border-gray-100 px-3 py-2 text-sm text-gray-600"></div>
           <div class="grid sm:grid-cols-2 gap-3">
-            <input name="name" required placeholder="Name" class="w-full rounded-lg border border-gray-300 px-3 py-2.5">
-            <input autocomplete="email" name="email" type="email" placeholder="E-Mail" class="w-full rounded-lg border border-gray-300 px-3 py-2.5">
-            <input autocomplete="tel" type="tel" name="phone" placeholder="Telefonnummer (optional)" class="w-full rounded-lg border border-gray-300 px-3 py-2.5 sm:col-span-2">
+            <label class="block text-sm text-gray-600">Name
+              <input autocomplete="name" name="name" required maxlength="200" class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2.5">
+            </label>
+            <label class="block text-sm text-gray-600">E-Mail
+              <input autocomplete="email" name="email" type="email" maxlength="254" class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2.5">
+            </label>
+            <label class="block text-sm text-gray-600 sm:col-span-2">Telefonnummer (optional)
+              <input autocomplete="tel" type="tel" name="phone" maxlength="40" class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2.5">
+            </label>
           </div>
           <label class="block text-sm text-gray-600">Gutscheincode (optional)
-            <input name="voucher_code" placeholder="GS-XXXXXX" class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2.5 uppercase">
+            <input name="voucher_code" maxlength="12" placeholder="GS-XXXXXX" class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2.5 uppercase">
           </label>
           <div class="flex gap-2">
             <button type="button" data-rv1-back hidden class="rounded-lg border border-gray-300 px-4 py-3 text-sm font-medium hover:border-gray-400">← Zurück</button>
