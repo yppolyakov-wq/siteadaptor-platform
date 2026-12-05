@@ -23,6 +23,7 @@ from django.db.models import F
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
+from apps.core.csv_safe import csv_safe
 from apps.core.models import LegacyRedirect
 
 MAX_LEN = 500
@@ -202,9 +203,5 @@ def export_csv(qs) -> str:
     writer.writerow(["alte_adresse", "neue_adresse", "status", "aufrufe"])
     for r in qs:
         source = r.source_path + (f"?{r.source_query}" if r.source_query else "")
-        writer.writerow([_safe_cell(source), _safe_cell(r.target), r.status, r.hits])
+        writer.writerow([csv_safe(source), csv_safe(r.target), r.status, r.hits])
     return buf.getvalue()
-
-
-def _safe_cell(value: str) -> str:
-    return "'" + value if value[:1] in ("=", "+", "-", "@") else value

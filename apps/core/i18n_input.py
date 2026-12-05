@@ -8,10 +8,14 @@
 в оверлей (extra_locales её исключает).
 """
 
+import logging
+
 from django.conf import settings
 from django.utils.text import format_lazy
 
 from apps.core.richtext import clean_input
+
+logger = logging.getLogger(__name__)
 
 
 def extra_locales(tenant) -> list[str]:
@@ -19,10 +23,15 @@ def extra_locales(tenant) -> list[str]:
 
     Тенант с одной (базовой) локалью → [] — форма выглядит как раньше.
     Без тенанта (тесты/CLI) — тоже [] (fail-safe)."""
+    if tenant is None:
+        return []
     base = settings.LANGUAGE_CODE
     try:
         return [loc for loc in tenant.active_locales if loc != base]
     except Exception:  # noqa: BLE001 — ввод переводов не должен ломать CRUD
+        logger.warning(
+            "extra_locales: active_locales unreadable, no translation inputs", exc_info=True
+        )
         return []
 
 

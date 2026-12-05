@@ -20,8 +20,9 @@ from django.urls import NoReverseMatch, reverse
 from django.utils import timezone
 
 from apps.aggregator import portal_views, search, search_log, tasks, views
-from apps.aggregator.admin import SearchQueryLogAdmin, _csv_safe
+from apps.aggregator.admin import SearchQueryLogAdmin
 from apps.aggregator.models import AggregatorListing, AggregatorPortal, SearchQueryLog
+from apps.core.csv_safe import csv_safe
 
 pytestmark = pytest.mark.django_db
 
@@ -358,7 +359,7 @@ def test_csv_export_and_injection_guard():
         "utf-8-sig"
     )
     assert "'=HYPERLINK(1);solingen;portal;4;1;0" in grouped
-    assert _csv_safe("ok") == "ok" and _csv_safe("-1") == "'-1"
+    assert csv_safe("ok") == "ok" and csv_safe("-1") == "'-1"
 
 
 def test_result_filter_shows_only_never_found():
@@ -459,7 +460,7 @@ def test_single_searches_are_purged_earlier():
 
 
 def test_csv_safe_covers_pipe_and_percent():
-    assert _csv_safe("|cmd") == "'|cmd" and _csv_safe("%x") == "'%x"
+    assert csv_safe("|cmd") == "'|cmd" and csv_safe("%x") == "'%x"
 
 
 def test_count_runs_inside_savepoint():

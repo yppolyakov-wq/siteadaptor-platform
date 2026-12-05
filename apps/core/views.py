@@ -2276,26 +2276,6 @@ def _studio_write(request, config: dict, *, normalize: bool = True) -> None:
         )
 
 
-def _studio_type_scope(config: dict) -> None:
-    """FB-33 M6c1: страховка `apply_type_scope` Студии — по конфигу без хостов своих структур
-    (их блоки Студия не трогает; копии объектов обходит только `patch_system`, §5.2a)."""
-    from apps.core import object_structure
-
-    pages = config.get("page_blocks")
-    if not isinstance(pages, dict) or not any(map(object_structure.is_structure_host, pages)):
-        list_blocks.apply_type_scope(config)
-        return
-    view = {
-        **config,
-        "page_blocks": {
-            h: rows for h, rows in pages.items() if not object_structure.is_structure_host(h)
-        },
-    }
-    list_blocks.apply_type_scope(view)  # данные блоков общие с `config` — правка на месте
-    if "promo_groups" in view:
-        config["promo_groups"] = view["promo_groups"]
-
-
 def _refuse_structure_host(request) -> None:
     """FB-33 M6c1: отказ Студии на хосте своей структуры — понятной фразой, без внутреннего."""
     messages.info(
@@ -2943,9 +2923,6 @@ def home_builder_view(request):
                 config, new_page_blocks=new_pages, skip_locale=save_loc if translating else None
             )
             config["page_blocks"] = new_pages
-        # FB-33 M4c: страховка — сметает устаревший `scope` из старых данных (охват — в окне блока);
-        # M6c1: мимо хостов своих структур
-        _studio_type_scope(config)
         # SE-4b: сохранить текущую компоновку как шаблон страницы. Снимок берём из только
         # что собранного config["sections"] → ловит несохранённые правки порядка/видимости
         # (как save_block_template ловит правки C-блока). normalize() ниже санитизирует.
@@ -3720,10 +3697,6 @@ def home_builder_view(request):
             ),
             # T-6.1: deep-link — канва стартует со страницы, где нажали «Edit design».
             "preview_start_path": _safe_preview_page(request.GET.get("page")),
-            # FB-27 R8c: «Aufbau ändern» открывает схему страницы, которая на холсте
-            "aufbau_url": site_schema.url_for_path(
-                request.tenant, _safe_preview_page(request.GET.get("page")), request.user
-            ),
             # STU-12e: `?block=<id|key>` — открыть настройки этого блока сразу (вставка).
             "open_block": re.sub(r"[^A-Za-z0-9_:-]", "", request.GET.get("block", ""))[:40],
             # STU-12a (1B): «Design des Shops →» уводит в кабинет и обязан вернуть на
@@ -4250,9 +4223,6 @@ def site_preview_draft(request):
             # пустым FAQ, и Save стёр бы вопросы)
             _parsed.pop("faq", None)
         cfg.update(_parsed)
-    # FB-33 M4c: страховка — сметает устаревший `scope` из старых данных (охват — в окне блока);
-    # M6c1: мимо хостов своих структур
-    _studio_type_scope(cfg)
     # STU-19a: the draft must show cabinet-owned settings as stored (no-op until 19e).
     from apps.core import page_settings
 
