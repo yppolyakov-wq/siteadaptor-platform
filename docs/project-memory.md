@@ -371,6 +371,16 @@ FB-33 M2i-3a (2026-11-19) — СНЯТО 2026-11-21 (M2i-7, стопка 6): о�
 `scripts/install-git-hooks.sh` на рабочей копии; при переезде Postgres — роль с правом
 `CREATE EXTENSION` (`pg_trgm`).
 
+FB-33 стопка 20 (после выката, 2026-12-05):
+- **Снятие старых ключей страниц (M7e, FB-31.7 B4):** бэкап → `materialize_page_axes --residue` = 0 →
+  `manage.py run_locked drop_legacy_page_keys` (отчёт) → `… --apply` (при «группа без акций» —
+  `--apply --drop-orphans`) → отдельным срезом снять `PAGE_LEGACY_READ`. После 18d-1 (стопка 23) — повтор.
+  Откат: сначала `drop_legacy_page_keys --undo` (окно — до первого сохранения сайта; иначе снимок
+  `SiteConfigSnapshot`/бэкап), затем `materialize_page_axes --undo` с `PAGE_LEGACY_READ=1`. Пересев демо
+  `clothing`/`outlet` возвращает `site_defaults.category_page_style` — повтор команды безопасен.
+- **Ручные миграции — только `run_locked`** (O1): `run_locked deploy_migrate` / `run_locked migrate_schemas …`;
+  репетиция O1 на копии БД — передача 20b, «Владельцу» п.2.
+
 Юридическая вычитка: Datenschutz бизнеса (§8/§8a боты, Mini App, ИИ, импорт с сайта, срок
 3 года заметок мастера, подписки и темы рассылки), Datenschutz портала (статистика поиска,
 «Folgen», Telegram-подписки, ИИ-поиск), уведомление «ИИ работает в США», правовые страницы
