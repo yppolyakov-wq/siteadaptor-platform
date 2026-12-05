@@ -23,6 +23,7 @@ import logging
 import re
 from urllib.parse import urlparse
 
+from django.apps import apps as django_apps
 from django.core.files.storage import default_storage
 
 logger = logging.getLogger(__name__)
@@ -32,7 +33,6 @@ def _iter_gallery_fields():
     """(queryset, поле-СПИСОК FileRef) — галереи сущностей."""
     from apps.catalog.models import Category, Combo, Product, ProductVariant
     from apps.collections.models import Collection
-    from apps.community.models import FeedPost
     from apps.events.models import Event, Tour
     from apps.promotions.models import Promotion
     from apps.stays.models import StayUnit
@@ -47,7 +47,9 @@ def _iter_gallery_fields():
     yield Category.objects.all(), "images"  # FB-6: фото категории
     yield Combo.objects.all(), "images"  # MEN-2: галерея набора
     yield Collection.objects.all(), "images"  # M4-B: фото образа подборки
-    yield FeedPost.objects.all(), "images"  # фото записи группы (community)
+    # community импортирует core: модель — через реестр приложений, без взаимного импорта (codemap)
+    feed_post = django_apps.get_model("community", "FeedPost")
+    yield feed_post.objects.all(), "images"  # фото записи группы (community)
 
 
 def _iter_single_fields():
