@@ -87,7 +87,8 @@ class Report:
     dry_run: bool = False
     own: Counter = field(default_factory=Counter)
     inherit: Counter = field(default_factory=Counter)
-    busy: Counter = field(default_factory=Counter)  # строки, пропущенные `skip_locked`
+    # строки, пропущенные `skip_locked`; у отката — занятые дольше `lock_timeout` (M7a)
+    busy: Counter = field(default_factory=Counter)
     skipped: dict = field(default_factory=lambda: defaultdict(list))
     notes: dict = field(default_factory=lambda: defaultdict(list))
     failed: list = field(default_factory=list)  # (вид, pk, тип ошибки)
@@ -143,42 +144,9 @@ def _fresh_config(tenant) -> dict:
     return Tenant.objects.filter(pk=tenant.pk).values_list("site_config", flat=True).first() or {}
 
 
-def _legacy_data(config, r: os_.Ref, obj) -> dict:
-    """Старые данные страницы (сырой конфиг): `page_override`, строки и переводы старого
-    хоста, свой код шаблона (у группы — `promo_groups[key].style`, §8.1 №9). Вид типа в той же
-    записи (`card`, `layout`) — текущие данные (§4.2, §7.2a №1: их пишут экран типов и охват
-    «Den ganzen Typ»), в старые не входит (M6b4.1). Пустые части не входят."""
-    cfg = config if isinstance(config, dict) else {}
-    host = os_.legacy_host(r, obj)
-    data: dict = {}
-    override = getattr(obj, "page_override", None) if obj is not None else None
-    if override:
-        data["override"] = override
-    rows = (cfg.get("page_blocks") or {}).get(host) if host else None
-    if rows:
-        data["host"] = rows
-    tr = {}
-    for lang, layer in (cfg.get("i18n") or {}).items():
-        over = (layer.get("page_blocks") or {}).get(host) if isinstance(layer, dict) else None
-        if over:
-            tr[lang] = over
-    if tr:
-        data["i18n"] = tr
-    style = getattr(obj, "page_style", "") if obj is not None else ""
-    if style:
-        data["style"] = style
-    if r.kind == "promo_group":
-        from apps.promotions import promo_types
-
-        code = promo_types.settings_for(cfg.get("promo_groups"), r.key).get("style")
-        if code:
-            data["group_style"] = code
-    return data
-
-
 def legacy_hash(config, r: os_.Ref, obj) -> str:
     """`lh` — sha1 старых данных страницы; `EMPTY_LH` — их нет."""
-    return os_.fingerprint(_legacy_data(config, r, obj))
+    return os_.fingerprint(os_.legacy_data(config, r, obj))
 
 
 # ───────── подпись вида (§8.1 №4) ─────────
@@ -300,17 +268,10 @@ def _objects(kind: str):
             yield os_.Ref(kind, o.pk), o
         return
     pages = {p.key: p for p in os_.model_of(kind).objects.all()}
-    for key in sorted({k for k, _label in os_._live_groups()}):
+    for key in sorted({k for k, _label in os_.live_groups()}):
         page = pages.get(key)
         if page is None or page.structure == {}:
             yield os_.Ref(kind, key), page
-
-
-def live_groups() -> list:
-    """Живые группы акций схемы соединения `(ключ, подпись)` — строго: сбой БД наверх, а не
-    «групп нет» (ревью O2 №1; сидер помечает по ним группы кита — пустой список молча
-    оставил бы их непомеченными при «ok» и отпечатке)."""
-    return os_._live_groups()
 
 
 def _out_of_time(state: dict) -> bool:
@@ -404,7 +365,7 @@ def _scan_hosts(raw: dict, norm: dict, report: Report) -> None:
     kept = set(norm.get("page_blocks") or {})
     objects: dict = defaultdict(dict)
     slugs: dict = {}
-    groups = {siteconfig.promo_group_host(k) for k, _label in os_._live_groups()}
+    groups = {siteconfig.promo_group_host(k) for k, _label in os_.live_groups()}
     for host in hosts:
         if siteconfig.is_promo_group_host(host):
             if host not in groups:
@@ -707,7 +668,7 @@ def _one(tenant, state, r, obj, lh, report, render_check, verified) -> None:
 
     kind, ident = r.kind, _ident(r)
     born = _is_born(obj)
-    memo_key = f"{kind}:{r.key}"
+    memo_key = os_.skipped_key(r)
     old = state["memo"].get(memo_key)
     if old is not None and old == _stamp(obj, state["hash"]):
         report.skipped[SKIP_UNCHANGED].append((kind, ident))
@@ -918,7 +879,7 @@ def undo_schema(tenant) -> Report:
 
 
 def _undo_objects(tenant, schema: str, report: Report) -> None:
-    from django.db import transaction
+    from django.db import OperationalError, transaction
 
     from apps.audit.services import audit_event
     from apps.core.aufbau_draft import DraftConflict
@@ -976,6 +937,16 @@ def _undo_objects(tenant, schema: str, report: Report) -> None:
                     if not back:
                         raise DraftConflict()
             except (DraftConflict, SchemaError):
+                report.left[kind] += 1
+                continue
+            except OperationalError as exc:
+                if config_migration.is_lock_timeout(exc):
+                    # стопка 20 M7a: строку держит правка — `busy` (код ≠ 0, повтор отката),
+                    # не сбой; в `left` не идёт — счёт остатка команды не двоится
+                    report.busy[kind] += 1
+                    continue
+                _log_failure(exc, schema, kind, ident)
+                report.failed.append((kind, ident, type(exc).__name__))
                 report.left[kind] += 1
                 continue
             except Exception as exc:  # noqa: BLE001 — сбой объекта не роняет схему

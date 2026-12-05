@@ -582,7 +582,7 @@ def test_o2_seed_group_conflict_named(monkeypatch, sm, boom, reason):
     from apps.tenants import demo_kits, siteconfig
 
     tenant = _kit_tenant("o2cg")
-    monkeypatch.setattr(sm, "live_groups", lambda: [("o2g", "G")])
+    monkeypatch.setattr(os_, "live_groups", lambda: [("o2g", "G")])
     monkeypatch.setattr(sm, "legacy_hash", lambda cfg, r, page: "1" * 64)
 
     def write(r, body, **kw):

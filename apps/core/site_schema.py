@@ -879,13 +879,6 @@ def object_row(config: dict, code: str):
 CATEGORY_ROWS_MAX = 200
 
 
-def category_code(slug: str) -> str:
-    from apps.tenants import siteconfig
-
-    host = siteconfig.category_host(slug)
-    return f"{CATEGORY}@{host}" if host else ""
-
-
 def category_pages(config: dict) -> list[SubPage]:
     """Категории, у которых может быть своя схема: сначала те, у кого она уже есть, затем
     остальные по названию. Один запрос; адрес длиннее хоста — без строки."""

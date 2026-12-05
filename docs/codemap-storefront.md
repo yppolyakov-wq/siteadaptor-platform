@@ -158,7 +158,7 @@
 - старый хост `seite:<slug>` читается только по одному правилу — `apps/core/object_structure.py::reads_old_host`;
 - поток разделов Kombi — `apps/orders/public_views.py::_combo_flow`; сбой построения — предупреждение в лог и
   прежняя разметка, а не 500 (`apps/orders/public_views.py::_safe_combo_flow`);
-- своя текстовая страница — `apps/core/content_page_views.py::storefront_page` (`_text_blocks`, `_text_flow`).
+- своя текстовая страница — `apps/core/content_page_views.py::storefront_page` (`_text_blocks`, поток — `apps/core/detail_parts.py::flow_ctx`).
 
 ### 4.3. Кэш страниц: ключи и сброс
 

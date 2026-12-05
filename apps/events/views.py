@@ -14,7 +14,7 @@ from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 from django.views.decorators.http import require_POST
 
-from apps.core import refunds
+from apps.core import object_structure, refunds
 from apps.core import transactions as core_transactions
 from apps.core.csv_safe import csv_safe
 from apps.core.richtext import clean_input
@@ -259,17 +259,10 @@ def event_edit(request, pk):
             "event": event,
             "nav": "events",
             "category_presets": taxonomy.CATEGORIES,
-            "page_row": _page_row(request, "event", event),
+            "page_row": object_structure.page_row(request, "event", event),
             **_faq_ctx(request, event, "event", conflict),
         },
     )
-
-
-def _page_row(request, kind, obj) -> dict:
-    """FB-33 M6c4 (§9.3), M6f1: строка «Seite im Shop» формы события, тура, блога, учителя."""
-    from apps.core import object_structure
-
-    return object_structure.page_row(request, kind, obj)
 
 
 @login_required
@@ -655,8 +648,6 @@ def tour_edit(request, pk):
     только когда редактор реально был на странице: сентинел `it_present`
     защищает наполнение от затирания частичной формой (инвариант W0).
     """
-    from apps.core import object_structure
-
     from . import landing
 
     tour = get_object_or_404(Tour, pk=pk)
@@ -706,7 +697,7 @@ def tour_edit(request, pk):
             "stops": stops + [{}] * 3,
             "visibility_choices": itinerary.visibility_choices(),
             "departures": tour.departures.order_by("starts_at"),
-            "page_row": _page_row(request, "tour", tour),
+            "page_row": object_structure.page_row(request, "tour", tour),
             "itinerary_base": itinerary_base,
             **_faq_ctx(request, tour, "tour", conflict),
         },
@@ -926,7 +917,7 @@ def blog_edit(request, pk):
             "nav": "events",
             "post": post,
             # FB-33 M6f1: строка «Seite im Shop»
-            "page_row": _page_row(request, "blog_post", post),
+            "page_row": object_structure.page_row(request, "blog_post", post),
             "i18n_inputs": i18n_inputs_for(
                 post, getattr(request, "tenant", None), fields=_BLOG_I18N
             ),
@@ -1076,7 +1067,7 @@ def teacher_edit(request, pk):
             "teacher": teacher,
             "nav": "events",
             # FB-33 M6f1: строка «Seite im Shop»
-            "page_row": _page_row(request, "teacher", teacher),
+            "page_row": object_structure.page_row(request, "teacher", teacher),
         },
     )
 

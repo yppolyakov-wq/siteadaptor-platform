@@ -61,13 +61,6 @@ def test_garbage_in_the_field_never_breaks_the_page():
     assert ost.effective_layout(CFG, "product", obj) == "tabs"
 
 
-def test_deviations_are_counted_for_the_badge():
-    assert ost.deviations(_obj(), "catalog") == 0
-    assert (
-        ost.deviations(_obj(shown=["related"], hidden=["reviews"], layout="breit"), "catalog") == 3
-    )
-
-
 @pytest.mark.django_db
 def test_models_carry_the_override_fields():
     from apps.booking.models import Service

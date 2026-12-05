@@ -204,7 +204,8 @@ def test_m7a_undo_write_is_bounded_by_lock_timeout(site, monkeypatch):
 
 @pytest.mark.django_db
 def test_m7a_undo_busy_row_is_reported_busy(site, monkeypatch):
-    """Занятая строка при откате — `busy` и `left` у вида (понятный итог), не сбой."""
+    """Занятая строка при откате — `busy` у вида (понятный итог, код ≠ 0), не сбой; в `left`
+    не идёт (остаток команды не двоится)."""
     from django.db import OperationalError
 
     from apps.core import config_migration, structure_migration
@@ -230,5 +231,5 @@ def test_m7a_undo_busy_row_is_reported_busy(site, monkeypatch):
     monkeypatch.setattr(os_, "write_system", busy)
     report = structure_migration.undo_schema(site)
     assert report.busy["product"] == 1
-    assert report.left["product"] == 1
+    assert not report.left["product"]
     assert not report.failed

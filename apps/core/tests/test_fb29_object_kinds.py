@@ -114,6 +114,6 @@ def test_views_read_the_object_override():
     # «Seite im Shop»
     for src, kind in ((pathlib.Path("apps/stays/views.py").read_text(), "kind"),
                       (pathlib.Path("apps/promotions/views.py").read_text(), '"promo"'),
-                      (pathlib.Path("apps/events/views.py").read_text(), "kind")):  # fmt: skip
+                      (pathlib.Path("apps/events/views.py").read_text(), '"event"')):  # fmt: skip
         assert "object_structure.apply_post(" not in src
         assert f"object_structure.page_row(request, {kind}" in src

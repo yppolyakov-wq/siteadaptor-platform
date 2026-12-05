@@ -164,7 +164,6 @@ SYSTEM_CALLER_FILES = {
     "apps/core/list_blocks.py",
     "apps/core/management/commands/drop_stray_site_search.py",
     "apps/core/management/commands/detach_quick_links.py",
-    "apps/tenants/demo_i18n.py",
     "apps/tenants/demo_kits.py",
     "apps/promotions/tasks.py",
     "apps/core/management/commands/migrate_object_structures.py",

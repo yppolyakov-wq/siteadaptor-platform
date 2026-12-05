@@ -14,7 +14,7 @@
 (`apps.core.models.OwnStructureMixin`): `{}` — не тронуто (читается старое хранилище),
 `{"v": 1}` — наследует общую, `{"v": 1, "rows": …}` — своя отвязанная копия (формат v1, §4.2).
 Пишет поле только этот модуль (`QuerySet.update`); читает — `page()`. Объект с `v` старое
-хранилище не видит нигде: `_raw`, `own_blocks`, `blocks_first`, `deviations` для него пусты.
+хранилище не видит нигде: `_raw`, `own_blocks`, `blocks_first` для него пусты.
 """
 
 from __future__ import annotations
@@ -69,6 +69,9 @@ class Kind:
     has_layout: bool = True  # `LAYOUT_KINDS`
     orderable: bool = False  # свой порядок разделов в копии
     fixed_order: bool = False  # порядок разделов закреплён (`detail_parts.FIXED_ORDER`)
+    #: `BORN_KINDS`: рождённая «наследует» страница может держать старые данные — блоки на
+    #: хосте по слагу ещё пишут вкладка формы и импорт (M6g1 E1, G1)
+    born_legacy: bool = False
 
 
 KINDS: dict[str, Kind] = {
@@ -259,6 +262,7 @@ KINDS: dict[str, Kind] = {
             object_page=False,
             has_layout=False,
             orderable=True,
+            born_legacy=True,
         ),
     )
 }
@@ -433,17 +437,6 @@ def effective_order(config, module: str, obj) -> list[str]:
     видимость — общая с отличиями объекта."""
     hidden = effective_hidden(config, module, obj)
     return [k for k in effective_full_order(config, module, obj) if k not in hidden]
-
-
-def deviations(obj, module: str) -> int:
-    """Сколько отличий от общего вида у объекта (плашка «N Abweichungen»)."""
-    own = clean(_raw(obj), module)
-    return (
-        len(own.get("hidden", []))
-        + len(own.get("shown", []))
-        + (1 if "layout" in own else 0)
-        + (1 if own.get("order") else 0)  # R8: свой порядок разделов
-    )
 
 
 # ───────── свои блоки объекта (только на его странице) ─────────
@@ -622,13 +615,17 @@ BASE_REQUIRED = ("migrate", "seed", "undo")
 #: (`all_objects` — восстановленный объект не теряет вид); категории — только живые; прочие
 #: вызывающие корзину не трогают (§5.2 №3)
 TRASH_CALLERS = ("migrate", "undo")
+#: команды деплоя: строка сайта — с `lock_timeout` переноса (`config_migration.lock`), занято
+#: дольше — `OperationalError` 55P03, а не ожидание без срока (стопка 20 M7a: и откат). Сидер
+#: ставит свой `lock_timeout` сам (`demo_kits._seed_write`)
+LOCK_TIMEOUT_CALLERS = ("migrate", "undo")
 TRASH_KINDS = ("product", "promo")
 USER_KEYS = frozenset({"rows", "sections", "settings", "i18n"})
 SYSTEM_KEYS = frozenset({"v", "src", "lh"})
 #: M6g1 (E1, G1): виды, у которых страница, рождённая «наследует» (`{"v": 1}`), может держать
 #: старые данные — блоки на хосте по слагу (`seite:<slug>`) пишут вкладка формы и импорт.
 #: Пользовательская запись такого вида хранит `lh` старых данных (перенос её не отменяет)
-BORN_KINDS = frozenset({"text"})
+BORN_KINDS = frozenset(c for c, k in KINDS.items() if k.born_legacy)  # признак — в `KINDS`
 SECTION_KEYS = ("hidden", "order", "seen", "layout")
 LAYOUTS = (LAYOUT_STANDARD, "tabs", "breit")
 GROUP_KEY_MAX = 64
@@ -1540,7 +1537,7 @@ def _lock_object(r: Ref, *, create: bool = False, skip_locked: bool = False, tra
     from apps.tenants import siteconfig
 
     key = _check_group_key(r.key)
-    if key not in {k for k, _l in _live_groups()}:
+    if key not in {k for k, _l in live_groups()}:
         raise _error("gone")
     try:
         with transaction.atomic():
@@ -1557,7 +1554,10 @@ def _system_text(r: Ref, obj, tenant) -> bool:
     return r.kind == "text" and getattr(obj, "slug", None) in text_system_slugs(tenant)
 
 
-def _live_groups() -> list:
+def live_groups() -> list:
+    """Живые группы акций схемы соединения `(ключ, подпись)` — строго: сбой БД наверх, а не
+    «групп нет» (ревью O2 №1: перенос и сидер помечают по ним группы; пустой список молча
+    оставил бы их непомеченными). Единственный вход — для ядра, переноса и сидера."""
     from apps.core import site_schema
 
     return site_schema._live_promo_groups()
@@ -1721,7 +1721,7 @@ def write_system(r: Ref, structure, *, caller, src=None, base=None, lh=None) -> 
             payload["src"] = src
         value = _check(r, materialize(r.kind, payload), system=True)
     with transaction.atomic():
-        locked = _lock_tenant(migrate=caller == "migrate")
+        locked = _lock_tenant(migrate=caller in LOCK_TIMEOUT_CALLERS)
         obj = _lock_object(r, create=True, trash=caller in TRASH_CALLERS)
         if obj is None or _system_text(r, obj, locked):
             raise _error("gone")
@@ -2429,14 +2429,54 @@ def was_skipped(r: Ref) -> bool:
     except Exception:  # noqa: BLE001 — сбой кэша не ломает правку страницы
         logger.warning("object_structure: skipped memo unavailable", exc_info=True)
         return False
-    return isinstance(memo, dict) and f"{r.kind}:{r.key}" in memo
+    return isinstance(memo, dict) and skipped_key(r) in memo
+
+
+def skipped_key(r: Ref) -> str:
+    """Ключ объекта в памятке пропущенных (`SKIPPED_CACHE`): `<вид>:<pk>`, у группы акций —
+    её старый хост (md5 ключа): текст ключа группы в кэш не уходит (18c-5, стопка 20 M7a)."""
+    if r.kind == "promo_group":
+        return legacy_host(r)
+    return f"{r.kind}:{r.key}"
+
+
+def legacy_data(config, r: Ref, obj) -> dict:
+    """Старые данные страницы (сырой конфиг): `page_override`, строки и переводы старого
+    хоста, свой код шаблона (у группы — `promo_groups[key].style`, §8.1 №9). Вид типа в той же
+    записи (`card`, `layout`) — текущие данные (§4.2, §7.2a №1: их пишут экран типов и охват
+    «Den ganzen Typ»), в старые не входит (M6b4.1). Пустые части не входят. Одно определение
+    «старых данных» (стопка 20 M7a, 18d-2): `lh` переноса, строка «Seite im Shop», клон."""
+    cfg = config if isinstance(config, dict) else {}
+    host = legacy_host(r, obj)
+    data: dict = {}
+    override = getattr(obj, "page_override", None) if obj is not None else None
+    if override:
+        data["override"] = override
+    rows = (cfg.get("page_blocks") or {}).get(host) if host else None
+    if rows:
+        data["host"] = rows
+    tr = {}
+    for lang, layer in (cfg.get("i18n") or {}).items():
+        over = (layer.get("page_blocks") or {}).get(host) if isinstance(layer, dict) else None
+        if over:
+            tr[lang] = over
+    if tr:
+        data["i18n"] = tr
+    style = getattr(obj, "page_style", "") if obj is not None else ""
+    if style:
+        data["style"] = style
+    if r.kind == "promo_group":
+        from apps.promotions import promo_types
+
+        code = promo_types.settings_for(cfg.get("promo_groups"), r.key).get("style")
+        if code:
+            data["group_style"] = code
+    return data
 
 
 def has_legacy_data(config, r: Ref, obj) -> bool:
-    """Есть ли у объекта `{}` старые отличия (`page_override` или хост в конфиге)."""
-    if obj is not None and getattr(obj, "page_override", None):
-        return True
-    return legacy_host(r, obj) in ((config or {}).get("page_blocks") or {})
+    """Есть ли у объекта `{}` старые данные страницы (`legacy_data`)."""
+    return bool(legacy_data(config, r, obj))
 
 
 # ───────── чтение (§6.1) ─────────
@@ -2559,6 +2599,18 @@ def _own_page(norm, kind, r, value) -> OwnPage:
     )
 
 
+def applies_draft(draft, r: Ref, obj) -> bool:
+    """Черновик превью применится к странице этого объекта (`page`): код — этот объект (S-3;
+    сравнение кодов без запросов — N+1 в листинге) и несёт сброс или копию-словарь (E9: без
+    них страница — сохранённая). Одно правило для `page` и `detail_parts.draft_applies`
+    (стопка 20 M7a, E12)."""
+    if not isinstance(draft, dict) or not draft.get("code"):
+        return False
+    if not (draft.get("reset") or isinstance(draft.get("copy"), dict)):
+        return False
+    return draft["code"] == code_of(r, obj)
+
+
 def page(config, kind: str, obj, *, draft=None) -> OwnPage:
     """Единственная точка чтения — «эффективная страница объекта» (§6.1). Состояние — с
     загруженного экземпляра (запросов нет; у группы `obj` — строка `PromoGroupPage`, None
@@ -2581,9 +2633,7 @@ def page(config, kind: str, obj, *, draft=None) -> OwnPage:
     norm = _norm(config)
     state = state_of(obj)
     value = obj.structure if state == STATE_OWN else None
-    # код черновика — без запросов: сравнение с кодом этого объекта (S-3; N+1 в листинге)
-    mine = isinstance(draft, dict) and draft.get("code") and draft["code"] == code_of(r, obj)
-    if mine:
+    if applies_draft(draft, r, obj):
         if draft.get("reset"):
             state, value = STATE_INHERIT, None
         elif isinstance(draft.get("copy"), dict):

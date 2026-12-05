@@ -96,7 +96,7 @@
 | `structure`, массовая пометка переноса | `apps/core/object_structure.py::mark_inherit_batch`, `apps/core/object_structure.py::unmark_batch` | `apps/core/structure_migration.py::_mark_mass`, `apps/core/structure_migration.py::_write_one`, `apps/core/structure_migration.py::_undo_objects` |
 | `structure` клона ДО вставки | `apps/core/object_structure.py::prepare_clone` (присваивание на несохранённом экземпляре) | `apps/events/services.py::create_series` |
 | строка `PromoGroupPage` | `apps/core/object_structure.py::_lock_object` (`create=True`) | писатели выше; витрина строку не создаёт |
-| `page_override` (старое) | `apps/core/aufbau_draft.py::_commit_sections` ← `apps/core/aufbau_draft.py::_commit_object` | старый путь `apps/core/aufbau_draft.py::commit`; для кодов объектов недостижим (все они `is_own_code`) — мёртвая ветка до стопки 20 |
+| `page_override` (старое) | новым кодом не пишется: старый путь записи разделов (`_commit_object`/`_commit_sections`) снят стопкой 20 M7a — коды объектов идут своей структурой (`apps/core/aufbau_draft.py::is_own_code`) | — |
 | старые свои хосты в `page_blocks` | новым кодом не пишутся; Студия обязана сохранять их из БД — `apps/core/object_structure.py::keep_structure_hosts` ← `apps/core/views.py::_studio_keeps_structures` | Save, автосейв, превью, откат версии Студии |
 | `site_config` при «Speichern» своей страницы | `apps/core/aufbau_draft.py::_write_named_keys` — только пути `apps/core/aufbau_draft.py::OWN_CONFIG_KEYS` | `apps/core/aufbau_draft.py::_own_commit` |
 
@@ -258,7 +258,7 @@ HTML всё равно пишет копию в откатываемой тра�
 останавливают (один `warn_step`). Сидер пишет структуры через `apps/tenants/demo_kits.py::_seed_write`
 — с `lock_timeout` переноса и возвратом прежнего значения (O2, 18d-7); занятая строка — хост в
 `busy` `apply_kit`, кит в сбоях без отпечатка; группы — строгим
-`apps/core/structure_migration.py::live_groups` (сбой БД роняет кит). Миграции схем идут под `PGOPTIONS=-clock_timeout=3000`.
+`apps/core/object_structure.py::live_groups` (сбой БД роняет кит; единственный вход, M7a). Миграции схем идут под `PGOPTIONS=-clock_timeout=3000`.
 
 **Флаги окружения.** Своего флага у M6 нет. `PAGE_LEGACY_READ` (настройка в
 `config/settings/base.py`, читает `apps/core/page_axes_migration.py`) — откат FB-31.7 (старые коды
@@ -274,7 +274,7 @@ HTML всё равно пишет копию в откатываемой тра�
 непустым хостом `seite:<slug>` (страница создана после стопки 18, но хост писал старый web) —
 `apps/core/structure_migration.py::_born`: копия хоста пишется `write_system(caller="migrate", lh=…)`,
 отметка — `{"v":1,"lh":H}` без `src` (два прохода `_step`). `lh` у `write_system` разрешён только
-для `caller="migrate"`, видов `BORN_KINDS` (`{"text"}`, `apps/core/object_structure.py`) и пустого
+для `caller="migrate"`, видов `BORN_KINDS` (`{"text"}`, признак `Kind.born_legacy` в `KINDS`) и пустого
 поля. Пользователь, записав структуру вида из `BORN_KINDS`, тоже ставит `lh` (`_user_lh`) —
 поэтому сброс владельцем не оживает при повторном переносе; `_marked_lh` считает `lh` без `src`.
 Хосты для сверки — `_scan_text_hosts` (минус `text_system_slugs()`); адрес сверки HTML —
@@ -323,7 +323,7 @@ HTML всё равно пишет копию в откатываемой тра�
 | `combo` | `Combo` | `apps/catalog/migrations/0049_fb33_m6_combo_structure.py` | `combo_detail` | `apps/orders/public_views.py::combo_detail_public` (поток разделов — `_combo_flow`, при сбое `_safe_combo_flow` → прежняя разметка) | `apps/catalog/views.py::combo_edit` |
 | `blog_post` | `BlogPost` | `apps/events/migrations/0042_fb33_m6_blogpost_structure.py` | `blog_post` | `apps/events/public_views.py::blog_detail` | `apps/events/views.py::blog_edit` |
 | `teacher` | `Teacher` | `apps/events/migrations/0043_fb33_m6_teacher_structure.py` | `teacher_detail` (новый хост и тип «Lehrerseite») | `apps/events/public_views.py::lehrer_detail` | `apps/events/views.py::teacher_edit` |
-| `text` | `ContentPage` (только свои страницы; системные слаги — не объекты, `text_host`, `not_objects_q`) | `apps/core/migrations/0022_fb33_m6_contentpage_structure.py` | `textseite` (новый хост и тип «Textseite») | `apps/core/content_page_views.py::storefront_page` (`_text_blocks`, `_text_flow`) | `apps/core/content_page_views.py::_page_row` |
+| `text` | `ContentPage` (только свои страницы; системные слаги — не объекты, `text_host`, `not_objects_q`) | `apps/core/migrations/0022_fb33_m6_contentpage_structure.py` | `textseite` (новый хост и тип «Textseite») | `apps/core/content_page_views.py::storefront_page` (`_text_blocks`, `apps/core/detail_parts.py::flow_ctx`) | `apps/core/content_page_views.py::_page_row` |
 
 Свойства вида задаёт `apps/core/object_structure.py::Kind`: `object_page` (хост `<kind>:<hex>`),
 `shares_sections`, `has_layout` (нет у акции, категории, группы), `orderable` (событие, тур,
@@ -346,8 +346,8 @@ HTML всё равно пишет копию в откатываемой тра�
 
 | Замок | Файл | Что держит |
 |---|---|---|
-| равенство шести списков видов выводу из `KINDS` | `apps/core/tests/test_fb33_m6a2_registry.py` | `site_schema.OBJECT_KINDS`, `_OBJECT_MODELS`, `aufbau_draft.OBJECT_EDIT_VIEWS` — литералы; новый вид с `object_page=True` требует правки каждого |
-| `SYSTEM_CALLER_FILES`, `WALKERS`, `test_m6_system_callers_cover_walkers` | тот же файл | кто вправе звать `write_system` и `patch_system`; обходчик обязан иметь строку `PATCH_CALLERS` |
+| равенство шести списков видов выводу из `KINDS` | `apps/core/tests/test_fb33_m6a2_registry.py` | `site_schema.OBJECT_KINDS`, `_OBJECT_MODELS`, `aufbau_draft.OBJECT_EDIT_VIEWS` — литералы; новый вид с `object_page=True` требует правки каждого (`OBJECT_EDIT_VIEWS` кодом не читается с M7a — снять вместе с замками) |
+| `SYSTEM_CALLER_FILES`, `WALKERS`, `test_m6_system_callers_cover_walkers` | тот же файл | кто вправе звать `write_system` и `patch_system`; обходчик обязан иметь строку `PATCH_CALLERS`; лишних в перечне нет (M7a, 18d-9) |
 | AST «колонку пишет только писатель» | тот же файл | присваивание и `update(structure=…)` вне ядра |
 | `test_m6_do_update_signature_matches_django` | `apps/core/tests/test_fb33_m6a1_field.py` | закрытое API Django под охраной `save` |
 | `test_m6_legacy_flag_modules_only_shrink` | тот же файл | список модулей с `M6_LEGACY_OBJECTS` только сокращается (сейчас 80 модулей) |
@@ -431,8 +431,9 @@ HTML всё равно пишет копию в откатываемой тра�
 19. **Черновик приходит от клиента.** Код страницы и копия в сессии не доверенные: права — до
     чтения черновика, превью применяет черновик только к объекту с тем же кодом и только при
     `may_view`. Новая точка входа черновика без `_require` — дыра (ревью M6c2b).
-20. **`has_legacy_data` и `_legacy_data` — два определения «старых данных»** (форма и счёт против
-    переноса); расходятся на `page_style` и `promo_groups[key].style` (отложено 18d).
+20. **«Старые данные» — одно определение `apps/core/object_structure.py::legacy_data`** (`lh`
+    переноса, строка «Seite im Shop», клон; `has_legacy_data` — его `bool`, M7a 18d-2). Счёт
+    `counts`/`own_filter` (`legacy_q`) — запрос: видит только `page_override` и хост, без кода шаблона.
 
 ### Точки стопки 19, которых нет в разделах выше
 
