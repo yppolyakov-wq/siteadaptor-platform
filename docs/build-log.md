@@ -25254,3 +25254,17 @@ security/silent-failure): тупик в двусторонних прятках,
   колонке «Модель», один круг ревью на старшей модели (повторный — проверка правок HIGH и CRITICAL); срез с деньгами,
   данными или правами — исполнитель `fable` и полное ревью. Скилл `sa-increment`, образец плана, память проекта.
 - **Не проверено:** выигрыш ≈ 20 % счёта сессии — оценка по долям расхода 20a, не замер; первая проба — сессия 20c.
+
+## 2026-12-06 — FB-33 стопка 20: M7 «уборка» и отложенное (U0…A1b, M7c)
+- План — `docs/fb33-stack20-plan-2026-12-02.md` (22 среза, 10 волн). Сессии 20a (U0, D1–D4, S1, S2, K), 20b (E1, S3, O1, E2,
+  T1, O2, M7b, M7a), 20c (T2, M7d, ED, M7e, M7c, A1, A1b, закрытие); ветка `claude/fb33-stack20`, подробно —
+  `docs/fb33-handoff-2026-11-24.md` §9–§11. Миграций нет; в `main` — по «своди».
+- **M7e:** команда `drop_legacy_page_keys` (отчёт; `--apply`, `--drop-orphans`, `--undo`) под `run_locked` — запуск ops
+  владельца после выката (порядок — `docs/project-memory.md` §2). **M7d:** сняты `url_for_path`, ветка `rows is None`
+  (`apply_type_scope` с обязательными аргументами), второй писатель `usp_bar`. **ED:** 3.12, 3.7, 19-seo-seite-tr, 20-m7a-r8.
+  **T2:** стенды на `standlib`. **M7c:** три осиротевших msgid сняты из `.po`.
+- **A1:** роль ошибки в `_base`, Pflichtfeld у Name в корзине, reduced-motion ленты (smooth только под no-preference),
+  подпись «Foto N». **A1b:** nonce у инлайн-скриптов `_base` и партиалов, `CSP_NONCE_IN_HEADER = True` (Report-Only);
+  сообщения листа ожидания — в карточке `#buchen` с фокусом; длинный e-mail → отказ, без 500.
+- Отложено — `docs/roadmap-next-sprints.md`, блок стопки 20 (в т. ч. 20-csp-rest, 20-a1-dup-messages, 20-a1b-scroll —
+  вопрос владельцу о сторожe M6, 20-ci-portal-clock). Снимок — `docs/dev-stats-history.md`: 167 коммитов, 68 правок ревью (41 %).
