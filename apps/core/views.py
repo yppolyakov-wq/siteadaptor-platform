@@ -3758,10 +3758,8 @@ def home_builder_view(request):
             "promo_detail_style": siteconfig.page_template_code(config, "promo_detail_style"),
             "media_shape": config["site_defaults"].get("media_shape", ""),  # DL-10
             "card_slider": config["site_defaults"].get("card_slider", ""),
-            # DL-17.3: страница акций — режим группировки (LAY-7c: «сетка или
-            # лента» переехало в общую ось вывода, отдельного контрола больше нет;
-            # ключ `promo_layout` остаётся только в хранении легаси-конфигов).
-            "promo_grouping": config.get("promo_grouping", ""),
+            # LAY-7c: «сетка или лента» страницы акций — в общей оси вывода, отдельного
+            # контрола нет (ключ `promo_layout` остаётся только в хранении легаси-конфигов).
             # DL-21.2: шаблон обзорной страницы акций + реестр для плиток.
             "promo_page_style": siteconfig.page_template_code(config, "promo_page_style"),
             "promo_page_styles": group_styles.PROMO_PAGE_STYLES,
@@ -4091,10 +4089,6 @@ def site_preview_draft(request):
     # SE-3b: глобальная типографика → в превью (normalize_typography клампит).
     if isinstance(data.get("typography"), dict):
         cfg["typography"] = data["typography"]
-    # DL-17.3: страница акций — режим группировки в черновик (пустое значение
-    # законно снимает ключ; normalize presence-minimal).
-    if "promo_grouping" in data:
-        cfg["promo_grouping"] = siteconfig.normalize_promo_grouping(data.get("promo_grouping"))
     # M20f: дизайн вживую — шрифт + стиль hero (поля site_config).
     if data.get("font") in siteconfig.FONTS:
         cfg["font"] = data["font"]

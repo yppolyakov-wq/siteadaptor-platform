@@ -267,8 +267,6 @@ PAGE_SORT_OPTIONS = {
     "reviews_sort": (("", _("Neueste zuerst")), ("best", _("Beste Bewertung zuerst"))),
 }
 
-PROMO_GROUPING_OPTIONS = (("", _("Nach Gruppen")), ("time", _("Nach Zeit")))
-
 TEXT_WIDTH_OPTIONS = (
     ("", _("Wie bisher")),
     ("narrow", _("Schmale Spalte")),
@@ -375,8 +373,6 @@ def choices(setting: studio_pages.Setting, gate: dict | None = None) -> tuple[Ch
         from apps.tenants import siteconfig
 
         return tuple(Choice(k, label) for k, label in siteconfig.HERO_STYLE_LABELS)
-    if code == "promo_grouping":
-        return tuple(Choice(k, label) for k, label in PROMO_GROUPING_OPTIONS)
     if code == "text_width":
         return tuple(Choice(k, label) for k, label in TEXT_WIDTH_OPTIONS)
     raise PageSettingError(f"no cabinet spec for setting {code!r}")
@@ -1143,15 +1139,14 @@ CABINET_OWNED: frozenset[str] = frozenset(
     | set(_LAYOUT_KEYS)
     # 19f-3: card forms; "only this one" lives in the object forms / offer types
     | {"product_card_form", "promo_card_form"}
-    # 19f-4: page content (sorts, filters, subcategories, menu prices/labels, offer
-    # grouping, cart cross-sell, text width); the Studio keeps block order/visibility
+    # 19f-4: page content (sorts, filters, subcategories, menu prices/labels,
+    # cart cross-sell, text width); the Studio keeps block order/visibility
     | {
         "catalog_sort",
         "catalog_filters",
         "catalog_subcats",
         "catalog_menu_prices",
         "catalog_menu_labels",
-        "promo_grouping",
         "cart_upsell",
         "services_sort",
         "stays_sort",

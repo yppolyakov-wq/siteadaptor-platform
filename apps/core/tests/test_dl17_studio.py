@@ -61,7 +61,7 @@ def test_builder_renders_missing_visual_controls():
     # это общая ось вывода, а два переключателя на одно и то же и были той «кашей»,
     # ради которой затевалась волна LAY. Ключ остаётся в хранении (легаси-конфиги,
     # демо-киты, композиция «Regale»), но панель его больше не пишет.
-    # STU-19f-4 (осознанно): группировка обзора акций — в кабинете (сводка в Студии)
+    # M7d-pg: группировка «Nach Zeit» снята вовсе — контрола нет ни в Студии, ни в кабинете
     assert 'name="promo_grouping"' not in body
     # STU-19f-2 (осознанно): ось вывода обзора акций (вкл. «добить плиткой») — в кабинете
     assert 'name="promo_index_preset_mode"' not in body
@@ -83,19 +83,6 @@ def test_builder_no_longer_ships_hidden_only_design_keys():
 
 
 # --- B. Save ----------------------------------------------------------------
-
-
-def test_save_promo_page_keys():
-    """STU-19f-4 (осознанно): группировку пишет кабинет; "" снимает ключ; Save Студии не трогает."""
-    from apps.core import page_settings
-
-    tenant = TenantFactory(schema_name="public", slug="dl17p", name="DL17P")
-    page_settings.write(tenant, "promo_grouping", "time")
-    cfg = _save(tenant, {"promo_grouping": "", "font": "system"})
-    assert cfg["promo_grouping"] == "time"
-    page_settings.write(tenant, "promo_grouping", "")
-    tenant.refresh_from_db()
-    assert "promo_grouping" not in siteconfig.normalize(tenant.site_config)
 
 
 def test_save_ignores_the_removed_promo_layout_control():
@@ -132,14 +119,12 @@ def test_foreign_save_keeps_studio_keys():
         name="DL17W",
         site_config={
             "promo_layout": "slider",
-            "promo_grouping": "time",
             "site_defaults": {"page_bg": "#faf6ef", "card_chrome": "hard"},
             "sections": [{"key": "products", "enabled": True, "layout": {"tail": "fill"}}],
         },
     )
     cfg = _save(tenant, {"font": "system"})  # чужая область билдера
     assert cfg["promo_layout"] == "slider"
-    assert cfg["promo_grouping"] == "time"
     assert cfg["site_defaults"]["page_bg"] == "#faf6ef"
     assert cfg["site_defaults"]["card_chrome"] == "hard"
 
@@ -166,7 +151,6 @@ def test_draft_carries_new_visual_keys():
         tenant,
         {
             "sections": [{"key": "products", "enabled": True, "layout": {"tail": "fill"}}],
-            "promo_grouping": "time",
             "product_detail": {"hidden": [], "layout": "tabs"},
             "site_defaults": {
                 "promo_card": "preis",
@@ -179,8 +163,6 @@ def test_draft_carries_new_visual_keys():
     )
     products = next(s for s in draft["sections"] if s["key"] == "products")
     assert products["layout"]["tail"] == "fill"
-    # STU-19f-4 (осознанно): группировка акций — в кабинете; черновик Студии её не ставит
-    assert "promo_grouping" not in draft
     # STU-19e-1 (deliberate): the detail layout is cabinet-owned — a Studio draft
     # cannot set it, the stored value (none here) stays
     assert siteconfig.product_detail_layout(draft) == ""
@@ -191,22 +173,6 @@ def test_draft_carries_new_visual_keys():
     assert sd["variant_style"] == "buttons"
     assert sd["card_chrome"] == "line"
     assert sd["page_bg"] == "#faf6ef"
-    # опубликованный конфиг не тронут — правки живут под `_draft`
-    tenant.refresh_from_db()
-    assert "promo_grouping" not in tenant.site_config
-
-
-def test_draft_empty_promo_keys_clear_them():
-    """STU-19f-4 (осознанно): черновик Студии не снимает группировку — её владелец
-    кабинет; сохранённое значение остаётся и в превью."""
-    tenant = TenantFactory(
-        schema_name="public",
-        slug="dl17dc",
-        name="DL17DC",
-        site_config={"promo_grouping": "time"},
-    )
-    draft = _draft(tenant, {"promo_grouping": ""})
-    assert draft["promo_grouping"] == "time"
 
 
 def test_builder_payload_collects_new_keys():
@@ -215,7 +181,7 @@ def test_builder_payload_collects_new_keys():
     tenant = TenantFactory(schema_name="public", slug="dl17j", name="DL17J")
     body = _builder_body(tenant)
     # LAY-7c: строка `payload.promo_layout` удалена вместе с контролом.
-    assert "payload.promo_grouping" not in body  # STU-19f-4: cabinet-owned
+    assert "payload.promo_grouping" not in body  # M7d-pg: «Nach Zeit» снят
     assert "tailSel" not in body  # FB-33 M7d-fs: «Feinschliff» снят, черновик хвост не шлёт
     # STU-19f-3: card forms are cabinet-owned — the draft no longer carries them
     assert "promo_card:" not in body

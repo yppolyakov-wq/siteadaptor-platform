@@ -259,7 +259,6 @@ CONTENT_FIELDS = (
     "catalog_subcats_first",
     "menu_show_prices",
     "menu_labels",
-    "promo_grouping",
     "cart_show_upsell",
     "services_sort",
     "stays_sort",
@@ -284,7 +283,6 @@ def test_studio_save_cannot_change_page_content():
     t = TenantFactory(schema_name="public", slug="stu19c2", name="STU19c2", disabled_modules=[])
     page_settings.write(t, "catalog_sort", "price_asc")
     page_settings.write(t, "text_width", "wide")
-    page_settings.write(t, "promo_grouping", "time")
     views.home_builder_view(
         _request(
             "post",
@@ -294,7 +292,6 @@ def test_studio_save_cannot_change_page_content():
                 "catalog_sort": "newest",
                 "tw_present": "1",
                 "sd_text_width": "",
-                "promo_grouping": "",
             },
             t,
         )
@@ -302,7 +299,6 @@ def test_studio_save_cannot_change_page_content():
     t.refresh_from_db()
     assert t.site_config["catalog_sort"] == "price_asc"
     assert t.site_config["site_defaults"]["text_width"] == "wide"
-    assert t.site_config["promo_grouping"] == "time"
 
 
 @pytest.mark.parametrize("profile,shown", [("aktionen", False), ("", True)])

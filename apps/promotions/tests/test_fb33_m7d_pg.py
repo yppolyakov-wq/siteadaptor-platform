@@ -88,7 +88,6 @@ def test_time_branch_is_gone_from_public_views():
 # ───────── 3: Студия и реестры настроек страницы ─────────
 
 
-@_XF
 def test_studio_registry_has_no_promo_grouping():
     from apps.core import page_settings, studio_pages
 

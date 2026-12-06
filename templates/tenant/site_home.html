@@ -483,9 +483,6 @@
             {% include "tenant/_stu19_summary.html" with s=row.summary %}
           </div>
           {% endfor %}
-          <div class="stu-page-row mt-4" data-stu-setting="promo_grouping" data-stu-axis="content" data-stu-page="promos">
-            {% include "tenant/_stu19_summary.html" with s=stu19.promo_grouping %}
-          </div>
           {% comment %}LAY-3a-2: ось вывода на страницах, где сетка была зашита в
              шаблоне (план LAY §13). Ключ presence-minimal: «Standard» снимает его и
              страница снова рисуется прежними классами.{% endcomment %}
