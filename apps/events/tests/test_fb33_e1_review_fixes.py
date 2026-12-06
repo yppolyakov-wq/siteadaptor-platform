@@ -408,11 +408,8 @@ def test_waitlist_refusal_message_focusable_and_focused(case):
     assert any("[data-buchen-msg]" in s and ".focus(" in s and "reduce" in s for s in scripts)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="20-a1b-scroll: класс у #buchen меняет 25 эталонов и отпечаток сторожа M6 (GUARD_DIGEST) — решение владельца",
-)
 def test_booking_section_offset_under_sticky_header():
+    """20-a1b-scroll (решение владельца 2026-12-06): липкая шапка не закрывает #buchen."""
     _r, html = _detail(_event())
     tag = re.search(r'<section id="buchen"[^>]*>', html).group(0)
     assert re.search(r"\bscroll-mt-\d+\b", tag), tag
