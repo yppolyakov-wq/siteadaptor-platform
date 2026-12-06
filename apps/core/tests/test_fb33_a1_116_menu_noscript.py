@@ -8,7 +8,7 @@ import re
 
 import pytest
 
-from apps.core.tests.test_fb33_m5c3m_menu_tab import TABS, _get, _open_panes
+from apps.core.tests.test_fb33_m5c3m_menu_tab import TABS, _get
 from apps.tenants.tests.factories import TenantFactory
 
 pytestmark = pytest.mark.django_db
@@ -30,6 +30,13 @@ def test_noscript_links_per_tab():
 
 
 @pytest.mark.parametrize("key", TABS)
-def test_noscript_link_opens_its_tab(key):
+def test_noscript_current_tab_link_has_aria_current(key):
     tenant = TenantFactory(schema_name="public", slug=f"a116{key}", name="M")
-    assert _open_panes(_get(tenant, f"?tab={key}")) == [key]
+    ns = _noscript(_get(tenant, f"?tab={key}"))
+    links = re.findall(r"<a ([^>]*)>", ns)
+    assert len(links) == len(TABS)
+    assert all(re.search(r'class="[^"]*\bui-tab\b', a) for a in links)
+    current = [a for a in links if 'aria-current="page"' in a]
+    assert len(current) == 1
+    assert f'href="?tab={key}"' in current[0]
+    assert 'class="ui-tabs' in ns
