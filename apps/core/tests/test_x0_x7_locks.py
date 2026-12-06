@@ -171,8 +171,6 @@ EXPECTED_UNLISTED = frozenset(
         "setup-google",
         # [POST] Г3: «Alles noch aktuell» — приёмник плашки, не экран.
         "city-freshness-confirm",
-        # DL-13 C3: POST-only targeted-write режима страницы акций (панель в списке акций).
-        "promotions:promotion-page-mode",
         # PT-5: POST-only приёмник экрана «Aktionstypen» (сам экран в реестре есть).
         "promotions:promo-type-save",
         # [POST] Д1: старт «Vorschlag aus dem Foto» — JSON-приёмник кнопки ассистента.

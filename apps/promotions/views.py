@@ -245,8 +245,6 @@ def promotion_list(request):
             "campaigns_active": bool(
                 getattr(request, "tenant", None) and request.tenant.is_module_active("crm")
             ),
-            # DL-13 C3: текущий режим страницы /aktionen/ (панель «gliedern»).
-            "promo_grouping": _promo_grouping(request),
             "promo_layout": _promo_layout(request),  # DL-16.2 A3
             # DL-20: шаблон страницы КАЖДОЙ группы (модели группы нет — ключ словаря
             # site_config["promo_groups"] совпадает с ключом фасета `?gruppe=`).
@@ -279,14 +277,6 @@ def _lite(request) -> bool:
     from apps.core import lite_cabinet
 
     return lite_cabinet.is_lite_request(request)
-
-
-def _promo_grouping(request) -> str:
-    from apps.tenants import siteconfig
-
-    raw = getattr(getattr(request, "tenant", None), "site_config", None)
-    raw = raw if isinstance(raw, dict) else {}
-    return siteconfig.normalize_promo_grouping(raw.get("promo_grouping"))
 
 
 def _promo_group_rows(request):
@@ -503,37 +493,6 @@ def promo_type_save(request):
     tenant.save(update_fields=["site_config", "updated_at"])
     messages.success(request, _("Aktionstypen gespeichert."))
     return redirect("promotions:promo-type-list")
-
-
-@login_required
-@require_POST
-def promotion_page_mode(request):
-    """DL-13 C3: режим страницы /aktionen/ — по группам владельца ("") или
-    «по времени» ("time": Endet heute · diese Woche · länger · dauerhaft).
-
-    Targeted-write ключа promo_grouping (паттерн set_presence_view): остальной
-    site_config цел; "" = отсутствие ключа (presence-minimal, golden целы)."""
-    from apps.tenants import siteconfig
-
-    tenant = request.tenant
-    cfg = dict(tenant.site_config) if isinstance(tenant.site_config, dict) else {}
-    mode = siteconfig.normalize_promo_grouping(request.POST.get("mode", ""))
-    if mode:
-        cfg["promo_grouping"] = mode
-    else:
-        cfg.pop("promo_grouping", None)
-    # LAY-7c: `promo_layout` этой формой БОЛЬШЕ НЕ ПИШЕТСЯ (контрол снят —
-    # «сетка или лента» задаёт общая ось вывода). Ключ не трогаем вовсе: форма
-    # шлёт только `mode`, и «пусто → pop» снесло бы выбор владельца при смене
-    # группировки (класс W0).
-    # FB-31.7 B1b: шаблон обзора и шаблоны групп эта форма больше не пишет — они живут
-    # строками «Seitenaufbau» (`siteconfig.set_page_template`). Прежние ветки `page_style` /
-    # `group_style:<имя>` были скрытыми писателями (форма шлёт только `mode`), а вторая ещё
-    # и заменяла словарь настроек группы строкой (карточка и раскладка пропадали молча).
-    tenant.site_config = cfg
-    tenant.save(update_fields=["site_config", "updated_at"])
-    messages.success(request, _("Ansicht der Aktionsseite gespeichert."))
-    return redirect("promotions:promotion-list")
 
 
 # C2: цели QR-печатки — (url-name, модуль-гейт, заголовок, подпись). Невалидная/

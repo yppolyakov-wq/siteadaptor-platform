@@ -8,7 +8,6 @@ from importlib import import_module
 import pytest
 from django.conf import settings as dj_settings
 from django.test import RequestFactory
-from django.utils import timezone
 
 from apps.promotions import public_views
 from apps.promotions.models import Promotion
@@ -80,27 +79,6 @@ def test_groups_default_grid_unchanged_and_slider_mode_strips():
     assert "data-promo-group" not in html
 
 
-def test_time_mode_slider_more_links_only_for_heute_and_woche():
-    tenant = TenantFactory(
-        schema_name="public",
-        slug="dl162b",
-        name="B",
-        disabled_modules=[],
-        site_config={"promo_grouping": "time", "promo_layout": "slider"},
-    )
-    # Бакет «Endet heute» считается по ЛОКАЛЬНОМУ концу суток: «now + 2 ч» поздним
-    # вечером уезжает в завтра, и тест падал по часам (CI 20:05 UTC = 22:05 Berlin).
-    today_end = timezone.localtime().replace(hour=23, minute=58, second=0, microsecond=0)
-    Promotion.objects.create(title={"de": "H"}, status="active", ends_at=today_end)
-    Promotion.objects.create(title={"de": "D"}, status="active")  # dauerhaft
-    html = _get(public_views.promotion_list, "/aktionen/", tenant)
-    # SF-5: бакет показан целиком → ссылка секции гасится; вход в тот же срез —
-    # системный чип «Endet heute» (он и остаётся единственным).
-    assert 'href="?endet=heute"' not in html
-    assert 'href="/aktionen/?endet=heute"' in html  # системный чип — единственный вход
-    assert "?endet=dauerhaft" not in html and "?endet=laenger" not in html
-
-
 def test_list_view_is_flat_table_and_toggle_carries_params():
     tenant = TenantFactory(schema_name="public", slug="dl162c", name="C", disabled_modules=[])
     _seed()
@@ -135,37 +113,6 @@ def test_search_form_and_savings_and_group_chip_on_cards():
     html = _get(public_views.promotion_list, "/aktionen/?sort=endet", tenant)
     assert html.count("data-promo-group") == 3
     assert "data-savings" in html
-
-
-def test_panel_saves_layout_presence_minimal(settings):
-    from types import SimpleNamespace
-
-    from django.contrib.messages.middleware import MessageMiddleware
-    from django.contrib.sessions.middleware import SessionMiddleware
-
-    from apps.promotions import views
-
-    settings.ROOT_URLCONF = "config.urls_tenant"
-    tenant = TenantFactory(
-        schema_name="public", slug="dl162e", name="E", site_config={"seo": {"x": 1}}
-    )
-    # LAY-7c (решение владельца 2026-09-10 «оставить ОДИН контрол»): селект
-    # «Darstellung» снят с панели, и приёмник ключ `promo_layout` больше НЕ ПИШЕТ —
-    # «сетка или лента» задаёт общая ось вывода в Студии. Замок переписан осознанно:
-    # проверяем, что чужое поле в POST ключ не создаёт И не сносит уже сохранённый
-    # выбор (инвариант W0), а targeted-write остальной части конфига цел.
-    tenant.site_config = {"seo": {"x": 1}, "promo_layout": "slider"}
-    tenant.save(update_fields=["site_config"])
-    for layout in ("slider", "", "zzz"):
-        req = RequestFactory().post("/promotions/page-mode/", {"mode": "", "layout": layout})
-        SessionMiddleware(lambda r: None).process_request(req)
-        MessageMiddleware(lambda r: None).process_request(req)
-        req.user = SimpleNamespace(is_authenticated=True)
-        req.tenant = tenant
-        assert views.promotion_page_mode(req).status_code == 302
-        tenant.refresh_from_db()
-        assert tenant.site_config.get("promo_layout") == "slider", (layout, tenant.site_config)
-        assert tenant.site_config.get("seo") == {"x": 1}  # targeted-write
 
 
 def test_sp8_filters_and_search_one_row_type_chips_scroll_on_phone():

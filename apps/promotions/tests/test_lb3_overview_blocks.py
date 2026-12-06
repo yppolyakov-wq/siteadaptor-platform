@@ -218,18 +218,6 @@ def test_typed_upcoming_block_keeps_vorschau():
     assert 'data-upcoming="' in _page(t)
 
 
-def test_time_grouping_drops_the_bucket_an_ending_block_shows():
-    t = _tenant(
-        promo_grouping="time",
-        page_blocks={"promos": [_lb("b1", endet="woche"), MAIN]},
-    )
-    _shop()
-    body = _page(t)
-    sections = _sections(body)
-    assert "heute" not in sections and "woche" not in sections
-    assert "laenger" in sections
-
-
 def test_flat_main_list_is_the_remainder_under_a_heading():
     t = _tenant(page_blocks={"promos": [_lb("b1", type="Räumung"), MAIN]})
     _promo("LB3-Raeumung-1", "Räumung")
@@ -539,53 +527,6 @@ def test_ending_block_narrowed_by_discount_keeps_ending_soon():
     _promo("LB3-Wenig", "", ends_in=2, discount_percent=10)
     body = _page(t)
     assert "LB3-Wenig" in _segment(body, "data-ending-soon")
-
-
-def test_time_grouping_keeps_offers_a_narrowed_ending_block_does_not_show():
-    """Группировка «по времени»: блок «Endet diese Woche · ab −50 %» не забирает срок
-    целиком — акция −10 % с тем же сроком обязана остаться на странице."""
-    t = _tenant(
-        promo_grouping="time",
-        page_blocks={"promos": [_lb("b1", endet="woche", rabatt=50), MAIN]},
-    )
-    _promo("LB3-Halb", "", ends_in=2, discount_percent=60)
-    _promo("LB3-Wenig", "", ends_in=2, discount_percent=10)
-    _promo("LB3-Lange", "", ends_in=30)
-    main = _page(t)
-    main = main[main.index("data-pb-main") :]
-    assert "LB3-Wenig" in main
-
-
-def test_time_grouping_does_not_repeat_offers_an_ending_block_shows():
-    """Блок «Endet diese Woche» забирает из остатка ровно свои акции — по фильтру, а не
-    по названию бакета (в выходные «через 2 дня» уже следующая неделя)."""
-    t = _tenant(
-        promo_grouping="time",
-        page_blocks={"promos": [_lb("b1", endet="woche", title="LB3 Diese Woche"), MAIN]},
-    )
-    _promo("LB3-Bald-1", "", ends_in=2)
-    _promo("LB3-Bald-2", "", ends_in=3)
-    _promo("LB3-Lange", "", ends_in=30)
-    body = _page(t)
-    main = body[body.index("data-pb-main") :]
-    assert "LB3-Bald-1" not in main and "LB3-Bald-2" not in main
-    assert "LB3-Lange" in main
-    block = _segment(body, 'data-sf-list="promotions"')
-    assert "LB3-Bald-1" in block and "LB3-Bald-2" in block
-
-
-def test_time_grouping_with_everything_in_blocks_repeats_nothing():
-    t = _tenant(
-        promo_grouping="time",
-        page_blocks={"promos": [_lb("b1", endet="woche", title="LB3 Diese Woche"), MAIN]},
-    )
-    _promo("LB3-Bald-1", "", ends_in=2)
-    _promo("LB3-Bald-2", "", ends_in=3)
-    body = _page(t)
-    main = body[body.index("data-pb-main") :]
-    assert "LB3-Bald-1" not in main and 'id="aktionen-rest"' not in main
-    anchors = [anchor for anchor, _label, _n in _chips(body)]
-    assert "aktionen-rest" not in anchors
 
 
 def test_list_view_without_a_remainder_draws_no_empty_table():

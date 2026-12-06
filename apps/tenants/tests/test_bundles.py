@@ -157,7 +157,7 @@ def test_deal_bundles_differ_structurally():
     assert by_key["deal_bauhaus"]["hero_style"] == "bento"
     assert by_key["deal_foto"]["hero_style"] == "fullscreen"
     assert by_key["deal_foto"]["card_style"] == "overlay"
-    assert by_key["deal_retro"]["promo_grouping"] == "time"  # Prospekt по времени
+    assert "promo_grouping" not in by_key["deal_retro"]  # M7d-pg: «по времени» снят
     assert by_key["deal_nobel"]["sections_order"][1] == "about"  # Magazin
 
 

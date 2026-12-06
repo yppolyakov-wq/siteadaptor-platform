@@ -222,13 +222,6 @@ SETTINGS: dict[str, Setting] = {
             axis=AXIS_COMPOSITION,
         ),
         _s(
-            "promo_grouping",
-            _("Gruppierung"),
-            "promo_grouping",
-            ("promo_grouping",),
-            axis=AXIS_CONTENT,
-        ),
-        _s(
             "promo_card_form",
             _("Kartenform"),
             "sd_promo_card",
@@ -505,7 +498,6 @@ PAGE_TYPES: tuple[PageType, ...] = (
         (
             "promo_page_style",
             "promo_index_layout",
-            "promo_grouping",
             "promo_card_form",
         ),
     ),

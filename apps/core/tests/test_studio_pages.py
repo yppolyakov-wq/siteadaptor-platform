@@ -197,7 +197,6 @@ def test_every_site_key_resolves_in_normalized_config():
         "blog_index_layout": {"preset": "cols2"},
         "promo_page_style": "kompakt",
         "promo_layout": "slider",
-        "promo_grouping": "time",
         "service_index_layout": {"preset": "cols3"},
         "menu_show_prices": False,
         "menu_labels": True,

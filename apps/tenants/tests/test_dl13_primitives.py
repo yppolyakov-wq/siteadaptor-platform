@@ -17,10 +17,9 @@ from django.test import RequestFactory
 from django.utils import timezone
 
 from apps.catalog.tests.factories import ProductFactory
-from apps.core.tests.clock import freeze_wednesday_noon
 from apps.promotions import public_views
 from apps.promotions.models import Promotion
-from apps.tenants import siteconfig, sitetemplates
+from apps.tenants import siteconfig
 from apps.tenants.tests.factories import TenantFactory
 
 pytestmark = pytest.mark.django_db
@@ -64,7 +63,8 @@ def test_promo_grouping_presence_minimal():
     assert "promo_grouping" not in siteconfig.normalize({})
     assert "promo_grouping" not in siteconfig.normalize({"promo_grouping": ""})
     assert "promo_grouping" not in siteconfig.normalize({"promo_grouping": "junk"})
-    assert siteconfig.normalize({"promo_grouping": "time"})["promo_grouping"] == "time"
+    # M7d-pg: «по времени» снят — сохранённое «time» normalize больше не выдаёт
+    assert "promo_grouping" not in siteconfig.normalize({"promo_grouping": "time"})
 
 
 def test_promotions_limit_default_nine_and_viewall():
@@ -164,95 +164,6 @@ def _aktionen(tenant, params=None):
     req = _req("/aktionen/", **(params or {}))
     req.tenant = tenant
     return public_views.promotion_list(req).content.decode()
-
-
-def test_time_grouping_sections_in_urgency_order(monkeypatch):
-    tenant = TenantFactory(
-        schema_name="public",
-        slug="tg1",
-        name="TG",
-        disabled_modules=[],
-        site_config={"promo_grouping": "time"},
-    )
-    # Секции по сроку считаются от ЧАСОВ: в воскресенье «Endet diese Woche» не бывает
-    # (неделя кончается сегодня — CI 2026-10-04), в 23:59 «Heute-Deal» уже закончился
-    # (CI 2026-09-10). Среда в полдень даёт все четыре секции при любых часах.
-    now = freeze_wednesday_noon(monkeypatch)
-    assert now.weekday() == 2 and now.hour == 12
-    end_today = now.replace(hour=23, minute=59)
-    _promo("Dauer-Deal", group="Wochenangebote")
-    _promo("Heute-Deal", ends_at=end_today)
-    _promo("Woche-Deal", ends_at=end_today + timedelta(days=6 - now.weekday()))
-    _promo("Spaeter-Deal", ends_at=now + timedelta(days=40))
-    body = _aktionen(tenant)
-    heute, woche, laenger, dauer = (
-        body.index("Endet heute"),
-        body.index("Endet diese Woche"),
-        body.index("Länger gültig"),
-        body.index("Dauerhaft"),
-    )
-    assert heute < woche < laenger < dauer
-    # четыре секции по сроку; тематическая группа владельца заголовком не рисуется
-    # (чип-фильтр «Wochenangebote» сверху остаётся — фильтры прежние)
-    assert body.count('<section class="mb-8">') == 4
-    assert '<h2 class="text-lg font-bold mb-3">Wochenangebote' not in body
-    # одиночная секция «Endet heute» есть (порог MIN_GROUP_SECTION не действует)
-    assert body.index("Heute-Deal") > heute
-
-
-def test_time_grouping_off_by_default_and_filters_flatten():
-    tenant = TenantFactory(schema_name="public", slug="tg2", name="TG2", disabled_modules=[])
-    _promo("A", group="Wochenangebote")
-    _promo("B", group="Wochenangebote")
-    body = _aktionen(tenant)
-    assert "Endet diese Woche" not in body and "Dauerhaft" not in body  # прежние группы
-    tenant.site_config = {"promo_grouping": "time"}
-    tenant.save()
-    assert "Dauerhaft" in _aktionen(tenant)
-    assert "Dauerhaft" not in _aktionen(tenant, {"q": "A"})  # фильтр → плоская сетка
-
-
-def test_promo_page_mode_endpoint_targeted_write():
-    from django.contrib.auth import get_user_model
-    from django.contrib.messages.storage.fallback import FallbackStorage
-
-    from apps.promotions import views as cab_views
-
-    tenant = TenantFactory(
-        schema_name="public",
-        slug="pm1",
-        name="PM",
-        disabled_modules=[],
-        site_config={"notify": {"customer": {"email": True}}},
-    )
-    user = get_user_model().objects.create_user("pm1", "pm1@test.de", "pw12345678")
-
-    def post(mode):
-        req = RequestFactory().post("/promotions/aktionsseite/", {"mode": mode})
-        req.tenant = tenant
-        req.user = user
-        req.session = import_module(dj_settings.SESSION_ENGINE).SessionStore()
-        req._messages = FallbackStorage(req)
-        return cab_views.promotion_page_mode(req)
-
-    assert post("time").status_code == 302
-    tenant.refresh_from_db()
-    assert tenant.site_config["promo_grouping"] == "time"
-    assert tenant.site_config["notify"] == {"customer": {"email": True}}  # чужой ключ цел
-    post("")
-    tenant.refresh_from_db()
-    assert "promo_grouping" not in tenant.site_config
-
-
-def test_bundle_axis_promo_grouping_sets_and_resets():
-    cfg = siteconfig.normalize({})
-    sitetemplates._apply_bundle_axes(cfg, {"promo_grouping": "time"})
-    assert cfg["promo_grouping"] == "time"
-    sitetemplates._apply_bundle_axes(cfg, {"promo_grouping": ""})
-    assert "promo_grouping" not in cfg
-    sitetemplates._apply_bundle_axes(cfg, {"hero_style": "split"})  # ось не упомянута → цел
-    assert "promo_grouping" not in cfg
-    assert sitetemplates._DEAL_BASE["promo_grouping"] == ""  # дил-сборки сбрасывают
 
 
 # ── C4 лимит 9 ──────────────────────────────────────────────────────────────

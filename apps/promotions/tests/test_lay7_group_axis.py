@@ -282,27 +282,11 @@ def test_cabinet_panel_no_longer_offers_the_second_control():
     """Дубль был не только в Студии: тот же ключ писала панель списка акций.
 
     Оставить её значило перенести дубль, а не снять его (решение владельца —
-    ОДИН контрол). Соседний селект «Aktionsseite gliedern» остаётся.
+    ОДИН контрол). M7d-pg: соседний селект «Aktionsseite gliedern» снят тоже.
     """
     markup = open("templates/promotions/promotion_list.html", encoding="utf-8").read()
     assert 'name="layout"' not in markup
-    assert 'name="mode"' in markup
-
-
-def test_grouping_change_does_not_wipe_the_legacy_key():
-    """W0: форма шлёт только `mode` — приёмник не имеет права снести `promo_layout`.
-
-    Читаем ИСХОДНИК приёмника: сама вьюха за `@login_required` и пишет в БД, а
-    проверяем мы отсутствие ветки «пусто → pop», то есть форму кода.
-    """
-    import inspect
-
-    from apps.promotions import views as promo_views
-
-    src = inspect.getsource(promo_views.promotion_page_mode)
-    assert 'cfg.pop("promo_layout"' not in src
-    assert 'cfg["promo_layout"]' not in src
-    assert 'request.POST.get("layout"' not in src
+    assert 'name="mode"' not in markup
 
 
 def test_axis_save_retires_the_legacy_key():

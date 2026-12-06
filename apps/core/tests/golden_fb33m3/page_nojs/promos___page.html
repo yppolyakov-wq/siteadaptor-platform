@@ -395,7 +395,7 @@
 
   
   
-  <details class="rounded-xl border border-gray-300" data-schema-setting-box="promo_index_layout">
+  <details class="rounded-xl border border-gray-300" data-schema-setting-box="promo_index_layout" open>
   <summary class="flex items-center justify-between gap-2 px-3 min-h-[44px] cursor-pointer text-sm">
     <span class="font-semibold">Raster</span>
     
@@ -523,49 +523,6 @@
 </fieldset>
 
     <button type="submit" data-schema-apply class="ui-btn ui-btn-secondary w-full mt-3">Übernehmen<span class="sr-only">: Raster</span></button>
-  </form>
-  </details>
-  
-  <details class="rounded-xl border border-gray-300" data-schema-setting-box="promo_grouping">
-  <summary class="flex items-center justify-between gap-2 px-3 min-h-[44px] cursor-pointer text-sm">
-    <span class="font-semibold">Gruppierung</span>
-    
-    <span class="flex items-center gap-2 text-gray-700 text-right"><span>Nach Gruppen</span></span>
-  </summary>
-  <form method="post" class="border-t border-gray-200 p-3" data-schema-setting="promo_grouping" data-pt-setting="promo_grouping">
-    <input type="hidden" name="csrfmiddlewaretoken" value="X">
-    <input type="hidden" name="seite" value="promos"><input type="hidden" name="wopen" value="W"><input type="hidden" name="sprache" value="en">
-
-    <input type="hidden" name="ref" value="__page">
-    <input type="hidden" name="op" value="setting">
-    <input type="hidden" name="setting" value="promo_grouping">
-    
-    <fieldset>
-      <legend class="sr-only">Gruppierung</legend>
-          
-            <div class="grid grid-cols-2 gap-2">
-              
-                <label class="flex flex-col gap-1 text-xs rounded-xl border p-2 min-h-[44px] group cursor-pointer border-gray-200 has-[:checked]:border-2 has-[:checked]:border-indigo-700 has-[:checked]:bg-indigo-50 has-[:focus-visible]:outline has-[:focus-visible]:outline-[3px] has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-indigo-600">
-                  <input type="radio" id="st-promo_grouping-1" name="value" value="" class="sr-only" checked>
-                  
-                  <span>Nach Gruppen<span class="hidden group-has-[:checked]:inline font-semibold text-indigo-700"> ✓</span></span>
-                  
-                  
-                </label>
-              
-                <label class="flex flex-col gap-1 text-xs rounded-xl border p-2 min-h-[44px] group cursor-pointer border-gray-200 has-[:checked]:border-2 has-[:checked]:border-indigo-700 has-[:checked]:bg-indigo-50 has-[:focus-visible]:outline has-[:focus-visible]:outline-[3px] has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-indigo-600">
-                  <input type="radio" id="st-promo_grouping-2" name="value" value="time" class="sr-only" >
-                  
-                  <span>Nach Zeit<span class="hidden group-has-[:checked]:inline font-semibold text-indigo-700"> ✓</span></span>
-                  
-                  
-                </label>
-              
-            </div>
-          
-    </fieldset>
-    
-    <button type="submit" data-schema-apply class="ui-btn ui-btn-secondary w-full mt-3">Übernehmen<span class="sr-only">: Gruppierung</span></button>
   </form>
   </details>
   

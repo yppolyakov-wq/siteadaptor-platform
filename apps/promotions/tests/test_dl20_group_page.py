@@ -200,8 +200,3 @@ def test_cabinet_lists_live_groups_and_no_longer_writes_their_templates():
         return r
 
     assert [r["name"] for r in views._promo_group_rows(_req("get"))] == ["Wochenangebote"]
-    before = dict(tenant.site_config)
-    resp = views.promotion_page_mode(_req("post", {"group_style:Wochenangebote": "magazin"}))
-    assert resp.status_code == 302
-    tenant.refresh_from_db()
-    assert tenant.site_config["promo_groups"] == before["promo_groups"], "настройки группы целы"

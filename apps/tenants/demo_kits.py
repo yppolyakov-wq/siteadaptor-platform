@@ -22966,10 +22966,8 @@ def _lite_menus(neu_group: str = "Neu bei uns") -> dict:
 
 _LITE_COMMON = {
     # О-4 «правильно отсортированные»: на главной срочное первым (endet ↑, бессрочное
-    # в конце), на /aktionen/ — секции по сроку: Endet heute → Diese Woche → Länger →
-    # Dauerhaft (новинки и «под заказ»).
+    # в конце).
     "section_data": {"promotions": {"sort": "endet"}},
-    "config_patch": {"promo_grouping": "time"},
     "profile": "aktionen",
     "primary_module": "promotions",
     "city": "Solingen",
