@@ -26,8 +26,10 @@ from apps.tenants import siteconfig
 pytestmark = pytest.mark.django_db
 
 
-def _autosave(t, body):
-    req = _req("post", "/dashboard/site/preview-draft/", tenant=t, body=body)
+def _autosave(t, body, lang_cookie=None):
+    req = _req(
+        "post", "/dashboard/site/preview-draft/", tenant=t, body=body, lang_cookie=lang_cookie
+    )
     assert views.site_preview_draft(req).status_code == 204
     t.refresh_from_db()
     return t.site_config
@@ -112,18 +114,47 @@ def test_save_drops_draft_htx():
     assert not [k for k in t.site_config if k.startswith("_draft")]
 
 
-def test_photo_patch_keeps_draft_htx(tmp_path, settings):
-    settings.MEDIA_ROOT = str(tmp_path)
-    t = _tenant("s15fp8", sections=[{"key": "image", "id": "ph1", "data": {"url": "/a.jpg"}}])
-    fps = _fps(t)
-    _autosave(t, {"hero_title": "Neu", "htx_base": fps})
+def _photo_patch(t):
     req = _req("post", "/dashboard/site/cblock-photo/", {"pk": "ph1"}, t)
     buf = BytesIO()
     Image.new("RGB", (40, 40), "#abc").save(buf, format="PNG")
     req.FILES["image"] = SimpleUploadedFile("b.png", buf.getvalue(), content_type="image/png")
     assert site_cblock_photo_edit(req).status_code == 200
     t.refresh_from_db()
+
+
+def _photo_tenant(slug):
+    return _tenant(slug, sections=[{"key": "image", "id": "ph1", "data": {"url": "/a.jpg"}}])
+
+
+def test_photo_patch_keeps_draft_htx(tmp_path, settings):
+    settings.MEDIA_ROOT = str(tmp_path)
+    t = _photo_tenant("s15fp8")
+    fps = _fps(t)
+    _autosave(t, {"hero_title": "Neu", "htx_base": fps})
+    _photo_patch(t)
     assert t.site_config.get("_draft_htx") == fps
+
+
+@pytest.mark.xfail(strict=True, reason="S15-draft-fp ревью №1: патч фото теряет _draft_lang")
+def test_photo_patch_keeps_draft_lang(tmp_path, settings):
+    settings.MEDIA_ROOT = str(tmp_path)
+    t = _photo_tenant("s15fp9")
+    _autosave(t, {"about_title": "О нас черновик"}, lang_cookie="ru")
+    assert t.site_config["_draft_lang"] == "ru"
+    _photo_patch(t)
+    assert t.site_config.get("_draft_lang") == "ru"
+
+
+@pytest.mark.xfail(strict=True, reason="S15-draft-fp ревью №1: ru-черновик в de-форме")
+def test_ru_draft_after_photo_patch_not_restored_in_de_form(tmp_path, settings):
+    settings.MEDIA_ROOT = str(tmp_path)
+    t = _photo_tenant("s15fp10")
+    _autosave(t, {"about_title": "О нас черновик"}, lang_cookie="ru")
+    _photo_patch(t)
+    body = _body(t, lang_cookie="de")
+    assert "О нас черновик" not in body, "ru-черновик не подставлен в немецкую форму"
+    assert "О нас черновик" in _body(t, lang_cookie="ru"), "на своём языке — восстановлен"
 
 
 def test_collect_sends_htx_base():
