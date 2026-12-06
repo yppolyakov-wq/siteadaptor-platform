@@ -377,147 +377,6 @@
                 {% endif %}
                   </div>
                 </details>
-                <details class="bld-grp w-full" data-grp="feinschliff" open>
-                  <summary class="bld-grp-sum">{% trans "Feinschliff" %}</summary>
-                  <div class="bld-grp-body flex flex-wrap items-center gap-2">
-                {% if s.is_grid %}
-                  {% if not s.win_list %}
-                  {# M20U-7: пресет раскладки секции-сетки (анти-Битрикс: один клик) #}
-                  <select name="layout_preset_{{ s.key }}" class="rounded-lg border border-gray-300 px-2 py-1.5 text-sm text-gray-600" aria-label="{% trans 'Layout' %}" data-thumb>
-                    {% for pk, plabel in preset_options %}<option value="{{ pk }}" {% if s.layout_preset == pk %}selected{% endif %}>{{ plabel }}</option>{% endfor %}
-                  </select>
-                  {% endif %}
-                  {% comment %}DL-11: хвост неполного последнего ряда — обрезать (дефолт, ряды
-                  всегда полные на любой ширине) или показать всё. Пусто = дефолт (ключ не
-                  пишется, golden целы). Ausgleichen/Scrollen (DS-5) — своя механика.{% endcomment %}
-                  <select name="tail_{{ s.key }}" class="rounded-lg border border-gray-300 px-2 py-1.5 text-sm text-gray-600" aria-label="{% trans 'Letzte Reihe' %}" title="{% trans 'Unvollständige letzte Reihe: abschneiden (Reihen immer voll) oder alles zeigen' %}">
-                    <option value="" {% if not s.layout_tail %}selected{% endif %}>{% trans "Reihen: voll" %}</option>
-                    <option value="show" {% if s.layout_tail == "show" %}selected{% endif %}>{% trans "Reihen: alles zeigen" %}</option>
-                    {# DL-14: неполный ряд распределяется по ширине (отступы больше) #}
-                    <option value="spread" {% if s.layout_tail == "spread" %}selected{% endif %}>{% trans "Reihen: zentrieren" %}</option>
-                    {# DL-17.3: неполный ряд добивается плиткой-подсказкой (DL-11 `fill`) #}
-                    <option value="fill" {% if s.layout_tail == "fill" %}selected{% endif %}>{% trans "Reihen: auffüllen" %}</option>
-                  </select>
-                  {% comment %}LAY-3c: сколько РЯДОВ показывать в секции-превью. Число
-                  элементов считается как «колонки × ряды», поэтому ряд всегда полный —
-                  в отличие от абсолютного числа, которое перестаёт быть ровным при смене
-                  колонок. Пусто = как раньше (действует «Anzahl» ниже, если задано).
-                  Имя поля grid_rows_*: rows_products занят капом прайс-вида (MEN-24c).{% endcomment %}
-                  {% if not s.win_list %}
-                  <input type="number" name="grid_rows_{{ s.key }}" value="{{ s.layout_rows|default_if_none:'' }}" min="1" max="6" data-expert="1"
-                         placeholder="{% trans 'Reihen' %}" class="w-16 rounded-lg border border-gray-300 px-2 py-1.5 text-sm text-gray-600"
-                         aria-label="{% trans 'Reihen' %}" title="{% trans 'Anzahl der Elemente = Spalten × Reihen. Leer = alle zeigen.' %}">
-                  {% endif %}
-                  {% comment %}DS-5: симметрия неполного ряда / горизонтальная лента.
-                  Scroll побеждает balance (grid_class_string).{% endcomment %}
-                  <label class="flex items-center gap-1 text-xs text-gray-500 whitespace-nowrap" data-expert="1" title="{% trans 'Unvollständige Reihe zentrieren' %}">
-                    <input type="checkbox" name="balance_{{ s.key }}" {% if s.layout_balance %}checked{% endif %} class="rounded border-gray-300"> {% trans "Ausgleichen" %}
-                  </label>
-                  {% if not s.win_list %}
-                  <label class="flex items-center gap-1 text-xs text-gray-500 whitespace-nowrap" data-expert="1" title="{% trans 'Kacheln in einer Reihe mit seitlichem Scrollen' %}">
-                    <input type="checkbox" name="scroll_{{ s.key }}" {% if s.layout_scroll %}checked{% endif %} class="rounded border-gray-300"> {% trans "Scrollen" %}
-                  </label>
-                  {% endif %}
-                {% endif %}
-                {% if s.key == "categories" %}
-                  {% comment %}DS-5: высота фото плитки (пусто = аспект по стилю) и
-                  инфо-строка (ab-цена / число товаров).{% endcomment %}
-                  <input type="number" name="img_h_categories" value="{% if s.img_h %}{{ s.img_h }}{% endif %}" min="80" max="480" step="10" placeholder="{% trans 'Bildhöhe' %}" data-expert="1"
-                         class="w-20 rounded-lg border border-gray-300 px-2 py-1.5 text-sm text-gray-600" aria-label="{% trans 'Bildhöhe (px)' %}" title="{% trans 'Bildhöhe (px)' %}">
-                  <label class="flex items-center gap-1 text-xs text-gray-500 whitespace-nowrap" data-expert="1">
-                    <input type="checkbox" name="tile_price_categories" {% if "price" in s.tile_info %}checked{% endif %} class="rounded border-gray-300"> {% trans "ab-Preis" %}
-                  </label>
-                  <label class="flex items-center gap-1 text-xs text-gray-500 whitespace-nowrap" data-expert="1">
-                    <input type="checkbox" name="tile_count_categories" {% if "count" in s.tile_info %}checked{% endif %} class="rounded border-gray-300"> {% trans "Produktanzahl" %}
-                  </label>
-                {% endif %}
-                {% if s.style_options and not s.win_style %}
-                  {% comment %}UC6-6d: вариант отображения секции (FAQ: аккордеон/список/
-                     2 колонки/карты/нумерация) — реестр SECTION_STYLES.{% endcomment %}
-                  <label class="flex items-center gap-1.5 text-xs text-gray-600">
-                    {% trans "Display style" %}
-                    <select name="style_{{ s.key }}" class="rounded border-gray-300 px-1.5 py-1 text-xs text-gray-600">
-                      <option value="">{% trans "Standard" %}</option>
-                      {% for sk, slabel in s.style_options %}
-                        <option value="{{ sk }}" {% if s.style == sk %}selected{% endif %}>{{ slabel }}</option>
-                      {% endfor %}
-                    </select>
-                  </label>
-                {% endif %}
-                {# SE-3d: визуальные параметры блока #}
-                <div class="w-full mt-2 pt-2 border-t border-gray-100 flex items-center gap-3 flex-wrap">
-                  {% comment %}H1.5: шрифт текста секции (оверрайд глобального). «Standard» = наследовать.{% endcomment %}
-                  <label class="flex items-center gap-1.5 text-xs text-gray-600" title="{% trans 'Font for this section text' %}">
-                    {% trans "Font" %}
-                    <select name="font_{{ s.key }}" class="rounded border-gray-300 px-1.5 py-1 text-xs text-gray-600">
-                      <option value="" {% if not s.font %}selected{% endif %}>{% trans "Standard" %}</option>
-                      {% for fk, flabel in font_options %}<option value="{{ fk }}" {% if s.font == fk %}selected{% endif %}>{{ flabel }}</option>{% endfor %}
-                    </select>
-                  </label>
-                  {# Basic: простой тоггл скругления #}
-                  <label class="flex items-center gap-1.5 text-xs text-gray-600 cursor-pointer">
-                    <input type="checkbox" name="visual_radius_{{ s.key }}"
-                           {% if s.visual_radius %}checked{% endif %}
-                           class="rounded border-gray-300 sf-visual-radius-toggle"
-                           data-key="{{ s.key }}">
-                    {% trans "Round corners" %}
-                  </label>
-                  {# Expert: точный radius (slider) #}
-                  <label class="flex items-center gap-1.5 text-xs text-gray-600" data-expert="1">
-                    {% trans "Radius" %}
-                    <input type="range" name="visual_radius_px_{{ s.key }}"
-                           value="{{ s.visual_radius_px|default:0 }}" min="0" max="24" step="2"
-                           class="w-20" data-key="{{ s.key }}" id="sfr-{{ s.key }}">
-                    <output for="sfr-{{ s.key }}" id="sfr-out-{{ s.key }}">{{ s.visual_radius_px|default:0 }}</output>px
-                  </label>
-                  {# Expert: тень #}
-                  <label class="flex items-center gap-1.5 text-xs text-gray-600" data-expert="1">
-                    <input type="checkbox" name="visual_shadow_{{ s.key }}"
-                           {% if s.visual_shadow %}checked{% endif %}
-                           class="rounded border-gray-300">
-                    {% trans "Shadow" %}
-                  </label>
-                  {# Expert SE-3d: отступы + фон карточек секции (override глобального) #}
-                  <label class="flex items-center gap-1.5 text-xs text-gray-600" data-expert="1">
-                    {% trans "Padding" %}
-                    <input type="range" name="visual_padding_{{ s.key }}"
-                           value="{{ s.visual_padding|default:0 }}" min="0" max="32" step="2" class="w-20">
-                  </label>
-                  <label class="flex items-center gap-1.5 text-xs text-gray-600" data-expert="1" title="{% trans 'Card background' %}">
-                    <input type="checkbox" name="visual_bg_on_{{ s.key }}" {% if s.visual_bg %}checked{% endif %} class="rounded border-gray-300">
-                    <input type="color" name="visual_bg_{{ s.key }}" value="{{ s.visual_bg|default:'#ffffff' }}" class="h-6 w-8 rounded border border-gray-300 p-0.5">
-                  </label>
-                </div>
-                {% comment %} SE-3a: микрошаблоны «Quick styles» — один клик задаёт облик (layout+visual)
-                   секции-сетки. Распаковка на фронте в обычные инпуты → live-preview/Save. {% endcomment %}
-                {% if s.is_grid and not s.win_list %}
-                <div class="w-full mt-2 flex items-center gap-1.5 flex-wrap">
-                  <span class="text-xs text-gray-500">{% trans "Quick styles" %}:</span>
-                  {% for mt in micro_templates %}
-                    <button type="button" class="mt-btn text-xs border border-gray-200 rounded-md px-2 py-0.5 hover:border-indigo-400 hover:text-indigo-700"
-                            data-key="{{ s.key }}" data-preset="{{ mt.preset }}" data-radius="{{ mt.radius }}"
-                            data-shadow="{{ mt.shadow|yesno:'1,0' }}" data-padding="{{ mt.padding }}">{{ mt.label }}</button>
-                  {% endfor %}
-                </div>
-                {% endif %}
-                    {% if s.is_grid %}
-                  {% comment %} SE-3c: пер-девайс число колонок (📱 телефон / ▭ планшет / 🖥 десктоп).
-                     Пусто/0 = «как пресет/авто». Expert-режим. {% endcomment %}
-                  <span class="flex items-center gap-1 text-xs text-gray-500" data-expert="1" data-device-ctl="1" title="{% trans 'Columns per device' %}">
-                    📱<input type="number" name="mobile_{{ s.key }}" value="{{ s.layout_mobile }}" min="1" max="2" class="w-11 rounded border border-gray-300 px-1 py-1" aria-label="{% trans 'Columns on phone' %}">
-                    ▭<input type="number" name="tablet_{{ s.key }}" value="{% if s.layout_tablet %}{{ s.layout_tablet }}{% endif %}" min="1" max="4" class="w-11 rounded border border-gray-300 px-1 py-1" aria-label="{% trans 'Columns on tablet' %}">
-                    {% if not s.win_list %}🖥<input type="number" name="cols_{{ s.key }}" value="{{ s.layout_cols }}" min="1" max="6" class="w-11 rounded border border-gray-300 px-1 py-1" aria-label="{% trans 'Columns on desktop' %}">{% endif %}
-                  </span>
-                    {% endif %}
-                {# SE-3c-mid: скрыть секцию на устройстве (📱 телефон / ▭ планшет / 🖥 десктоп). #}
-                <div class="w-full flex items-center gap-2 text-xs text-gray-500" data-expert="1" data-device-ctl="1" title="{% trans 'Hide on device' %}">
-                  <span>{% trans "Hide on" %}:</span>
-                  <label class="flex items-center gap-1"><input type="checkbox" name="hide_mobile_{{ s.key }}" {% if 'mobile' in s.hidden_on %}checked{% endif %} class="rounded border-gray-300">📱</label>
-                  <label class="flex items-center gap-1"><input type="checkbox" name="hide_tablet_{{ s.key }}" {% if 'tablet' in s.hidden_on %}checked{% endif %} class="rounded border-gray-300">▭</label>
-                  <label class="flex items-center gap-1"><input type="checkbox" name="hide_desktop_{{ s.key }}" {% if 'desktop' in s.hidden_on %}checked{% endif %} class="rounded border-gray-300">🖥</label>
-                </div>
-                  </div>
-                </details>
               </div>{% comment %}/.home-block-settings{% endcomment %}
             </div>
           {% endfor %}
@@ -715,7 +574,7 @@
         </fieldset>
       {% comment %} SE-2a-2/SE-2b-1: per-page инспектор лендингов — клик по гриду на канве
          переносит контрол в попап (data-page-key). Раскладка → черновик/Save. {% endcomment %}
-      {% if has_catalog or has_events or has_stays or has_booking or page_cblocks or page_preset_ui %}
+      {% if has_catalog or has_events or has_stays or has_booking or page_cblocks %}
       <fieldset class="ui-card p-6" data-scope="landing">
         <legend class="font-semibold mb-1">{% trans "Landing pages" %}</legend>
         <p class="text-xs ui-muted mb-3">{% trans "Switch the preview to a page and click its grid to edit the layout here." %}</p>
@@ -850,43 +709,6 @@
             <div data-stu-setting="cart_upsell_layout" data-stu-axis="grid" data-stu-page="cart">{% include "tenant/_stu19_summary.html" with s=stu19.cart_upsell_layout %}</div>
           </div>
           {% endif %}
-          {% comment %}ST-2: пресеты страницы (реестр page_presets: «Über uns», корзина).
-             Кнопка шлёт action=use_page_preset:<host>:<id> — ранний обработчик,
-             прочие поля формы игнорируются (паттерн use_page_template); блоки
-             владельца целы, канва возвращается на ту же страницу (page_path).{% endcomment %}
-          {% for pp in page_preset_ui %}
-          <div class="page-block" data-page-key="{{ pp.page_key }}">
-            {% comment %}LB-3b: у страницы акций уже есть «Vorlage der Seite» (композиция
-               обзора, DL-21) — пресет блоков подписан иначе, иначе две карточки звались бы
-               одинаково, а делают разное.{% endcomment %}
-            <span class="text-sm font-medium block mb-2">{% if pp.host == "promos" %}🧱 {% trans "Seitenaufbau" %}{% else %}🎨 {% trans "Page template" %}{% endif %}</span>
-            <div class="flex flex-wrap gap-2">
-              {% for p in pp.presets %}
-              <button type="submit" name="action" value="use_page_preset:{{ pp.host }}:{{ p.key }}"
-                      class="text-left border rounded-xl px-3 py-2 text-xs {% if p.key == pp.current %}border-indigo-500 ring-1 ring-indigo-200 text-indigo-700{% else %}border-gray-300 text-gray-600 hover:border-indigo-400{% endif %}">
-                <span class="block text-base" aria-hidden="true">{{ p.icon }}</span>
-                <span class="font-medium">{{ p.label }}</span>
-                {% if p.recommended %}<span class="block text-[10px] text-emerald-600 mt-0.5">★ {% trans "Recommended" %}</span>{% endif %}
-              </button>
-              {% endfor %}
-            </div>
-            <p class="text-[11px] ui-muted mt-1">{% trans "Your own blocks stay — only template blocks are replaced." %}</p>
-            {% comment %}LB-3b (план §12.6): рубрики без своего блока на странице акций.
-               «＋» кладёт блок «Liste» этого типа над основным списком — секция рубрики
-               уходит из остатка (N-3), а вид блок наследует у типа.{% endcomment %}
-            {% if pp.type_hints %}
-            <div class="mt-3" data-promo-type-hints>
-              <span class="block text-xs text-gray-500 mb-1">{% trans "Aktionstypen ohne eigenen Block:" %}</span>
-              <div class="flex flex-wrap gap-1.5">
-                {% for key in pp.type_hints %}
-                <button type="submit" name="action" value="add_type_block:{{ key }}"
-                        class="rounded-full border border-dashed border-indigo-300 px-2 py-0.5 text-xs text-indigo-700 hover:bg-indigo-50">＋ {{ key }}</button>
-                {% endfor %}
-              </div>
-            </div>
-            {% endif %}
-          </div>
-          {% endfor %}
           {% comment %}UC6-7b: C-блоки СТРАНИЦ (page_blocks) — те же строки-настройки, что
              у блоков главной (общий партиал; маркер pb_id + pb_page_<id>=хост). Показ —
              только на «своей» странице канвы (applyPageScope по data-page-key/pb-хосту);
@@ -2441,36 +2263,8 @@ UC6-6g: внутренний скролл + кламп у нижнего кра�
         return cb;
       }
       var sec = { key: r.key, enabled: r.enabled };
-      // M20U-7: пресет раскладки секции-сетки → в превью.
-      var sel = form.querySelector("select[name='layout_preset_" + r.key + "']");
-      var lay = {};
-      if (sel && sel.value) lay.preset = sel.value;
-      // SE-3c: пер-девайс число колонок (📱/▭/🖥) → в превью.
-      ["cols", "mobile", "tablet"].forEach(function (f) {
-        var el = form.querySelector("input[name='" + f + "_" + r.key + "']");
-        if (el && el.value !== "") lay[f] = parseInt(el.value, 10) || 0;
-      });
-      // DS-5: симметрия/лента → в превью (ключ только при включении).
-      ["balance", "scroll"].forEach(function (f) {
-        var box = form.querySelector("input[name='" + f + "_" + r.key + "']");
-        if (box && box.checked) lay[f] = true;
-      });
-      // DL-17.3: хвост неполного ряда (show/fill/spread) → в превью; "" = дефолт
-      // «обрезать» (ключ не шлём — сервер строит черновик из конфига заново).
-      var tailSel = form.querySelector("select[name='tail_" + r.key + "']");
-      if (tailSel && tailSel.value) lay.tail = tailSel.value;
-      if (Object.keys(lay).length) sec.layout = lay;
-      // DS-5: плитка категорий (высота фото + инфо-строка) → в превью.
-      if (r.key === "categories") {
-        var ih = form.querySelector("input[name='img_h_categories']");
-        if (ih && ih.value) sec.img_h = parseInt(ih.value, 10) || 0;
-        var ti = [];
-        var tp = form.querySelector("input[name='tile_price_categories']");
-        var tc = form.querySelector("input[name='tile_count_categories']");
-        if (tp && tp.checked) ti.push("price");
-        if (tc && tc.checked) ti.push("count");
-        if (ti.length) sec.tile_info = ti;
-      }
+      // FB-33 M7d-fs: вид секции («Feinschliff» — раскладка, стиль, шрифт, скрытие, визуал,
+      // плитка категорий) из Студии снят — черновик его не шлёт, сервер берёт сохранённое.
       // FB-33 M4b: «Höchstens», источник и оси «ЧТО» встроенного списка правит окно
       // блока — черновик их не шлёт (сервер берёт сохранённое, превью = результат Save).
       // MEN-24c: кап строк прайс-вида → в превью.
@@ -2479,38 +2273,9 @@ UC6-6g: внутренний скролл + кламп у нижнего кра�
       // M20U-7: видимость «View all» → в превью.
       var saBox = form.querySelector("input[name='show_all_" + r.key + "']");
       if (saBox) sec.show_all = saBox.checked;
-      // SE-3d: визуальные параметры (radius/shadow) → в превью. Радиус берём из
-      // slider (Эксперт), фолбэк — basic-тоггл «Round corners» → 8px.
-      var rPx = form.querySelector("input[name='visual_radius_px_" + r.key + "']");
-      var rTog = form.querySelector("input[name='visual_radius_" + r.key + "']");
-      var radius = 0;
-      if (rPx && rPx.value !== "") radius = parseInt(rPx.value, 10) || 0;
-      else if (rTog && rTog.checked) radius = 16;
-      var shBox = form.querySelector("input[name='visual_shadow_" + r.key + "']");
-      // SE-3d: отступы + фон карточек секции → в превью (фон лишь при включённом тоггле).
-      var padEl = form.querySelector("input[name='visual_padding_" + r.key + "']");
-      var bgOn = form.querySelector("input[name='visual_bg_on_" + r.key + "']");
-      var bgEl = form.querySelector("input[name='visual_bg_" + r.key + "']");
-      sec.visual = {
-        radius: radius,
-        shadow: !!(shBox && shBox.checked),
-        padding: padEl && padEl.value !== "" ? parseInt(padEl.value, 10) || 0 : 0,
-        background: bgOn && bgOn.checked && bgEl ? bgEl.value : "",
-      };
-      // SE-3c-mid: скрыть секцию на устройстве → в превью.
-      sec.hidden_on = ["mobile", "tablet", "desktop"].filter(function (d) {
-        var el = form.querySelector("input[name='hide_" + d + "_" + r.key + "']");
-        return el && el.checked;
-      });
       // SE-3e: ширина контейнера секции (contained/full) → в превью.
       var wSel = form.querySelector("select[name='width_" + r.key + "']");
       if (wSel && wSel.value) sec.width = wSel.value;
-      // UC6-6d: вариант отображения секции → в превью (normalize валидирует).
-      var stSel = form.querySelector("select[name='style_" + r.key + "']");
-      if (stSel && stSel.value) sec.style = stSel.value;
-      // H1.5: пер-секционный шрифт → в превью ("" допустимо = наследовать).
-      var fSel = form.querySelector("select[name='font_" + r.key + "']");
-      if (fSel) sec.font = fSel.value;
       return sec;
     }).filter(function (s) { return s; });  // убрать C-блоки, помеченные на удаление
     var archetypes = {};
@@ -4672,52 +4437,8 @@ UC6-6g: внутренний скролл + кламп у нижнего кра�
   if (bldRoot) bldRoot.setAttribute("data-mode", "expert");
   if (popup) popup.setAttribute("data-mode", "expert");
 
-  // SE-3d: синхронизация radius-слайдера и тоггла «Round corners»
-  document.querySelectorAll(".sf-visual-radius-toggle").forEach(function(cb) {
-    var key = cb.getAttribute("data-key");
-    var slider = document.querySelector('[name="visual_radius_px_' + key + '"]');
-    var out = document.getElementById("sfr-out-" + key);
-    cb.addEventListener("change", function() {
-      if (slider) {
-        // Basic «Round corners» вкл → выраженное скругление 16px; выкл → дефолт карточки (0).
-        slider.value = cb.checked ? "16" : "0";
-        if (out) out.textContent = slider.value;
-      }
-    });
-    if (slider) {
-      slider.addEventListener("input", function() {
-        if (out) out.textContent = slider.value;
-        if (cb) cb.checked = parseInt(slider.value) > 0;
-      });
-    }
-  });
-
-
   // STU-12g: ползунки радиуса/отступа и «Clear» фона карточек уехали на экран
   // «Design des Shops» вместе со своими контролами.
-
-  // SE-3a: микрошаблоны «Quick styles» — один клик распаковывает облик (layout+visual)
-  // в обычные инпуты секции → live-preview; Save сохраняет распакованные значения.
-  document.querySelectorAll(".mt-btn").forEach(function (b) {
-    b.addEventListener("click", function () {
-      var k = b.getAttribute("data-key");
-      var lay = form.querySelector("select[name='layout_preset_" + k + "']");
-      if (lay) {
-        lay.value = b.getAttribute("data-preset");
-        lay.dispatchEvent(new Event("change", { bubbles: true }));  // SE-7b: синхрон миниатюр
-      }
-      var rng = form.querySelector("input[name='visual_radius_px_" + k + "']");
-      if (rng) {
-        rng.value = b.getAttribute("data-radius");
-        rng.dispatchEvent(new Event("input", { bubbles: true }));  // синхрон output + basic-тоггл
-      }
-      var sh = form.querySelector("input[name='visual_shadow_" + k + "']");
-      if (sh) sh.checked = b.getAttribute("data-shadow") === "1";
-      var pad = form.querySelector("input[name='visual_padding_" + k + "']");
-      if (pad) pad.value = b.getAttribute("data-padding");
-      schedule();  // пере-сериализация черновика → live-preview
-    });
-  });
 })();
 </script>
 

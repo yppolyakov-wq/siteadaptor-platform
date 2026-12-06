@@ -166,20 +166,7 @@ collect()/save работают без переименований. data-cb-id 
           </div>
         </div>
       </details>
-      {% comment %}Темп — только у ленты (у сетки поле скрытое: «Speichern» его не стирает, W0); «Ansicht gilt für» — у блока акций с типом (выбор охвата, не раскладка окна: ревью M4b №3). Пустой группы нет.{% endcomment %}
-      {% if b.data.out == "slider" or not b.data.out and lh.mode_key == "slider" %}
-      <details class="bld-grp w-full" data-grp="feinschliff" open>
-        <summary class="bld-grp-sum">{% trans "Feinschliff" %}</summary>
-        <div class="bld-grp-body">
-          <div class="stu-row" data-lb-speed>
-            <span class="stu-lb">{% trans "Tempo (Sek.)" %}</span>
-            <input type="number" name="cb_{{ b.id }}_speed" data-lb-axis="speed" min="3" max="15" value="{{ b.data.speed|default_if_none:'' }}" placeholder="{% trans 'aus' %}" aria-label="{% trans 'Tempo (Sek.)' %}" class="stu-ctrl stu-num" title="{% trans 'Sekunden zwischen den Folien. Leer = nicht automatisch drehen.' %}">
-          </div>
-        </div>
-      </details>
-      {% else %}
-      <input type="hidden" name="cb_{{ b.id }}_speed" value="{{ b.data.speed|default_if_none:'' }}">
-      {% endif %}
+      {% comment %}FB-33 M7d-fs: «Tempo» ленты из Студии снят; сохранённое `data.speed` остаётся (сервер блок не трогает).{% endcomment %}
     </div>
   {% endif %}
   {% if b.type == "newsletter" %}

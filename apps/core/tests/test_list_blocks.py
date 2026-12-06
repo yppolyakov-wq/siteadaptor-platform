@@ -544,8 +544,7 @@ def _builder_html(tenant):
 
 def test_builder_row_offers_both_sources_and_shows_where_the_view_comes_from():
     """FB-33 M4b (осознанная переписка): источник, фильтры и вид блока «Liste» правит окно
-    блока; в Студии — заголовок, вступление и темп ленты, который виден, потому что
-    действующий вид (от ТИПА) — лента."""
+    блока; в Студии — заголовок и вступление (темп ленты снят в M7d-fs)."""
     _cat("Käse", slug="kaese")
     block = _block(source="promotions", type="Räumung")
     t = _tenant(
@@ -559,7 +558,9 @@ def test_builder_row_offers_both_sources_and_shows_where_the_view_comes_from():
     for field in ("source", "type", "category", "out", "cols", "card"):
         assert f'name="cb_{bid}_{field}"' not in row, field
     assert "data-stu-window" in row and "tab=wie" in row  # ссылка в окно
-    assert "data-lb-speed" in row and f'name="cb_{bid}_speed" data-lb-axis' in row
+    assert (
+        "data-lb-speed" not in row and f'name="cb_{bid}_speed"' not in row
+    )  # M7d-fs: «Tempo» снят
 
 
 def test_inserted_row_gets_the_same_selectors_as_the_form():

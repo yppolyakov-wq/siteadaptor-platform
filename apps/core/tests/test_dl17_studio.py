@@ -216,7 +216,7 @@ def test_builder_payload_collects_new_keys():
     body = _builder_body(tenant)
     # LAY-7c: строка `payload.promo_layout` удалена вместе с контролом.
     assert "payload.promo_grouping" not in body  # STU-19f-4: cabinet-owned
-    assert "if (tailSel && tailSel.value) lay.tail = tailSel.value;" in body
+    assert "tailSel" not in body  # FB-33 M7d-fs: «Feinschliff» снят, черновик хвост не шлёт
     # STU-19f-3: card forms are cabinet-owned — the draft no longer carries them
     assert "promo_card:" not in body
     # STU-12g: card_slider/variant_style — глобальный дизайн, они уехали на экран

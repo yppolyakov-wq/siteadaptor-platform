@@ -1,7 +1,7 @@
 """FB-33 M4b: стенд «из старой панели Студии сняты группы, дублирующие окно блока» (1440/390, de/ru).
 
 Имя секции «Produkte» открывает панель: в ней нет «N in einer Reihe», «Höchstens», «Display
-style», «Width», осей «ЧТО»; есть группа «Feinschliff» и ссылка «Fenster öffnen» (tab=wie).
+style», «Width», осей «ЧТО»; нет группы «Feinschliff» (M7d-fs: снята, сохранённое действует), есть ссылка «Fenster öffnen» (tab=wie).
 «Raster ▾» на плашке блока канвы ведёт в окно на «Wie anordnen», «Breite ▾» нет. Правка
 колонок в окне → «Speichern» схемы → правка текста и «Speichern» Студии → колонки целы.
 Без JS: строка секции несёт ссылку в окно, переход открывает окно колонкой.
@@ -100,15 +100,16 @@ def run(b, w, h, lang):
     bad = [n for n in names if n.startswith(REMOVED) or n.startswith("sl_")]
     check(not bad, f"в панели нет снятых полей ({bad[:4]})")
     check(
-        f"tail_{KEY}" in names and f"font_{KEY}" in names, "«Feinschliff» на месте (хвост, шрифт)"
+        not any(n.startswith(("tail_", "font_", "visual_", "hide_")) for n in names),
+        "«Feinschliff» снят (хвост, шрифт, визуал, скрытие)",
     )
     link = pg.locator("#bld-block-popup a[data-stu-window]")
     check(link.count() == 1 and link.inner_text().strip() == LINK[lang], "ссылка «Fenster öffnen»")
     href = link.get_attribute("href") or ""
     check("tab=wie" in href and f"block={KEY}" in href, f"ссылка — окно, «Wie anordnen» ({href})")
     check(
-        pg.locator("#bld-block-popup summary", has_text=FINE[lang]).count() >= 1,
-        f"группа «{FINE[lang]}»",
+        pg.locator("#bld-block-popup summary", has_text=FINE[lang]).count() == 0,
+        f"группы «{FINE[lang]}» нет",
     )
     pg.screenshot(path=f"{OUT}/m4b_panel_{w}_{lang}.png")
 

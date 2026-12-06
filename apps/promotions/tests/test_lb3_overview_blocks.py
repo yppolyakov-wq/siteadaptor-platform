@@ -508,55 +508,6 @@ def test_standard_preset_takes_back_only_the_seeded_blocks():
     assert page_presets.current_preset(siteconfig.normalize(cfg), "promos") == "standard"
 
 
-def test_builder_suggests_a_block_for_each_type_without_one():
-    t = _tenant(page_blocks={"promos": [_lb("b1", type="Räumung"), MAIN]})
-    _shop()
-    body = _builder(t)
-    assert 'value="add_type_block:Wochenangebote"' in body
-    assert 'value="add_type_block:Räumung"' not in body  # у неё блок уже есть
-    assert 'value="use_page_preset:promos:prospekt"' in body
-
-
-def test_add_type_block_puts_it_above_the_main_list():
-    from apps.core import views
-
-    t = _tenant(page_blocks={"promos": [_lb("b1", type="Räumung"), MAIN, _text("t1", "x")]})
-    _shop()
-    post = {"action": "add_type_block:Wochenangebote", "page_path": "/aktionen/"}
-    resp = views.home_builder_view(_req(t, "/dashboard/site/home/", "post", post))
-    assert resp.status_code == 302
-    t.refresh_from_db()
-    rows = siteconfig.normalize(t.site_config)["page_blocks"]["promos"]
-    keys = [(b.get("key"), (b.get("data") or {}).get("type")) for b in rows]
-    assert keys == [
-        ("list", "Räumung"),
-        ("list", "Wochenangebote"),
-        ("main", None),
-        ("text", None),
-    ]
-
-
-def test_page_preset_keeps_the_owners_translation_on_its_block():
-    """Пресет вставляет блоки ПЕРЕД блоком владельца — его перевод обязан уехать с ним
-    (класс LB-2 §11.7: оверлей мёржится по позиции)."""
-    from apps.core import views
-
-    t = _tenant(
-        page_blocks={"promos": [_text("mine", "LB3-Meins")]},
-        i18n={"ru": {"page_blocks": {"promos": [{"data": {"title": "LB3-Моё"}}]}}},
-    )
-    t.enabled_locales = ["de", "ru"]
-    t.save(update_fields=["enabled_locales"])
-    _shop()
-    post = {"action": "use_page_preset:promos:prospekt", "page_path": "/aktionen/"}
-    views.home_builder_view(_req(t, "/dashboard/site/home/", "post", post))
-    t.refresh_from_db()
-    shown = siteconfig.localize(siteconfig.normalize(t.site_config), "ru")["page_blocks"]["promos"]
-    titles = {b.get("id"): (b.get("data") or {}).get("title") for b in shown}
-    assert titles["mine"] == "LB3-Моё"
-    assert all(title != "LB3-Моё" for bid, title in titles.items() if bid != "mine")
-
-
 def test_aktionsmarkt_demo_promotions_page_is_built_from_blocks():
     """Демо: /aktionen/ собрана пресетом «Prospekt» — блок на каждую рубрику, полоса."""
     from apps.tenants import demo_kits

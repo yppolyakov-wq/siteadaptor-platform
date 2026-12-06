@@ -218,8 +218,9 @@ STUDIO_LAYOUT_KEYS = ("tail", "balance", "mobile", "tablet")
 #: FB-33 M4b: что из строки встроенного списка правит только окно (Was · Wie · Karte).
 _BUILTIN_WINDOW_FIELDS = ("data", "source", "limit", "style")
 #: FB-33 M4b: данные блока «Liste», которые по-прежнему пишет Студия; остальное — окно.
-#: Охват «Ansicht gilt für» с FB-33 M4c правит только окно блока (`aufbau_draft.SCOPE_KEY`).
-LIST_STUDIO_FIELDS = ("title", "intro", "speed")
+#: Охват «Ansicht gilt für» с FB-33 M4c правит только окно блока (`aufbau_draft.SCOPE_KEY`);
+#: «Tempo» (`speed`) с M7d-fs не правит никто — сохранённое остаётся как есть.
+LIST_STUDIO_FIELDS = ("title", "intro")
 
 
 def _is_builtin_list(item: dict) -> bool:
@@ -352,7 +353,8 @@ def _keep(merged: dict, old: dict, fields) -> None:
 
 def _studio_view_only(merged: dict, old: dict, new: dict) -> None:
     """FB-33 M4b: из формы Студии (`new`) у строки остаётся только её — содержимое и
-    «Feinschliff». Снятое из панели Студии (Was · Wie anordnen · Karte) — как сохранено:
+    прежний «Feinschliff» (присланное пишется, неприсланное остаётся). Снятое из панели Студии
+    (Was · Wie anordnen · Karte) — как сохранено:
     «Speichern» без этих полей их не стирает (W0), а устаревшая или подделанная форма их
     не меняет. Одинаково у свежей и у устаревшей вкладки (ревью №1)."""
     from apps.tenants import siteconfig
@@ -365,7 +367,8 @@ def _studio_view_only(merged: dict, old: dict, new: dict) -> None:
         was = old.get("layout") if isinstance(old.get("layout"), dict) else {}
         now = new.get("layout") if isinstance(new.get("layout"), dict) else {}
         layout = copy.deepcopy(was)
-        # ключ «Feinschliff» не прислан — снят (так форма шлёт выключенное и пустое)
+        # M7d-fs: «Feinschliff» из Студии снят — форма и черновик несут сохранённые ключи сами
+        # (`views._studio_view_from_post`); не прислан ключ — снят (так форма шлёт выключенное)
         _keep(layout, now, STUDIO_LAYOUT_KEYS)
         if layout:
             merged["layout"] = layout

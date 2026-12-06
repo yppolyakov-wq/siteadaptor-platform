@@ -283,7 +283,7 @@ def test_editor_row_has_no_scope_control():
     body = _builder(t)
     assert "cb_e1_scope" not in body and "data-lb-scope" not in body
     assert "lb-type-views" not in body
-    assert 'name="cb_e1_speed"' in body  # темп ленты — по-прежнему в «Feinschliff»
+    assert 'name="cb_e1_speed"' not in body  # FB-33 M7d-fs: «Tempo» снят, сохранённое остаётся
     assert not hasattr(list_blocks, "type_views")
 
 

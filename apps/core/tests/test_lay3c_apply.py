@@ -118,7 +118,7 @@ def test_home_section_row_offers_the_rows_control():
     req.tenant = tenant
     body = views.home_builder_view(req).content.decode()
     # FB-33 M4b (осознанная переписка): ряды встроенного списка — «Reihen» окна блока;
-    # у сеток без окна (команда) контрол остаётся в Студии
-    assert 'name="grid_rows_team"' in body
+    # FB-33 M7d-fs: «Feinschliff» снят — и у сеток без окна (команда) контрола в Студии нет
+    assert 'name="grid_rows_team"' not in body
     assert 'name="grid_rows_products"' not in body
     assert 'name="rows_products"' in body, "кап прайс-вида не должен исчезнуть"

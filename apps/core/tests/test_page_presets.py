@@ -105,21 +105,6 @@ def test_presets_for_recommended_first():
     assert page_presets.presets_for("unknown", "bakery") == []
 
 
-def test_builder_action_applies_preset_and_redirects_back():
-    tenant = TenantFactory(schema_name="public", slug="stp1", name="STP1", site_config={})
-    resp = views.home_builder_view(
-        _request(
-            "post",
-            {"action": "use_page_preset:cart:vertrauen", "page_path": "/warenkorb/"},
-            tenant,
-        )
-    )
-    assert resp.status_code == 302 and "page=" in resp["Location"]
-    cfg = siteconfig.normalize(tenant.site_config)
-    assert any(b["id"].startswith("pb-cart-vertrauen-") for b in cfg["page_blocks"]["cart"])
-    assert cfg["cart_show_upsell"] is True
-
-
 def test_builder_action_unknown_preset_keeps_config():
     tenant = TenantFactory(
         schema_name="public", slug="stp2", name="STP2", site_config={"hero_title": "X"}
@@ -132,9 +117,8 @@ def test_builder_action_unknown_preset_keeps_config():
     assert siteconfig.normalize(tenant.site_config) == before
 
 
-def test_builder_renders_preset_pickers():
+def test_builder_renders_no_preset_pickers():
+    """FB-33 M7d-fs (осознанная переписка): кнопок шаблонов страниц в Студии больше нет."""
     tenant = TenantFactory(schema_name="public", slug="stp3", name="STP3", site_config={})
     body = views.home_builder_view(_request("get", tenant=tenant)).content.decode()
-    assert "use_page_preset:info:geschichte" in body  # «Über uns» — у всех
-    if tenant.is_module_active("catalog"):
-        assert "use_page_preset:cart:vertrauen" in body
+    assert "use_page_preset:" not in body

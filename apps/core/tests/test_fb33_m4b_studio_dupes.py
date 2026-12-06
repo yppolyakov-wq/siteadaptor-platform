@@ -143,7 +143,9 @@ def _row(cfg, key, ident="key"):
 # ───────────── CH: характеристика — Студия по-прежнему пишет своё ─────────────
 
 
-def test_studio_still_writes_texts_and_fine_tuning():
+def test_studio_still_writes_texts_and_old_tab_fine_tuning():
+    """FB-33 M7d-fs (осознанная переписка): тексты — из формы; форма старой вкладки с
+    «Feinschliff» пишется как раньше, а «Tempo» блока «Liste» Студия больше не пишет."""
     tenant = _tenant()
     font = list(siteconfig.FONTS)[1]
     cfg = _save(
@@ -172,7 +174,11 @@ def test_studio_still_writes_texts_and_fine_tuning():
     assert row["font"] == font and row["visual"]["radius"] == 8 and row["visual"]["shadow"]
     assert row["hidden_on"] == ["mobile"] and row["rows"] == 4
     liste = _row(cfg, "l1", "id")["data"]
-    assert (liste["title"], liste["intro"], liste["speed"]) == ("Neu", "Hallo", 7)
+    assert (liste["title"], liste["intro"], liste["speed"]) == (
+        "Neu",
+        "Hallo",
+        5,
+    )  # speed — как было
 
 
 # ───────────── L1: у каждого снятого поля есть место в окне ─────────────
@@ -386,13 +392,17 @@ def test_studio_rows_have_no_removed_fields():
     assert "cb_l1_scope" not in names and "cb_l1_pick" not in names
 
 
-def test_studio_rows_keep_content_and_fine_tuning():
+def test_studio_rows_keep_content_without_fine_tuning():
+    """FB-33 M7d-fs: «Feinschliff» снят; остались тексты, `rows_`/`show_all_` и «Tempo» нет."""
     html = _studio(_tenant())
     names = _names(html)
-    for name in KEPT_PRODUCTS:
+    for name in ("rows_products", "show_all_products"):
         assert name in names, name
-    assert {"layout_preset_team", "grid_rows_team", "mobile_team"} <= names  # окна нет
-    assert {"cb_l1_title", "cb_l1_intro", "cb_l1_speed"} <= names
+    for name in KEPT_PRODUCTS:
+        if name not in ("rows_products", "show_all_products"):
+            assert name not in names, name
+    assert not {"layout_preset_team", "grid_rows_team", "mobile_team"} & names
+    assert {"cb_l1_title", "cb_l1_intro"} <= names and "cb_l1_speed" not in names
     assert "copy_builtin:products" in html  # «Als eigenen Block kopieren» — не в окне
 
 
@@ -401,7 +411,7 @@ def test_row_links_into_the_window_without_js():
     for key in ("products", "faq", "usp_bar"):
         assert f"?page=%2F&amp;block={key}&amp;tab=wie" in html, key
     assert "data-stu-window-hint" in html
-    assert "Feinschliff" in html
+    assert 'data-grp="feinschliff"' not in html  # M7d-fs: группа снята
 
 
 # ───────────── L5: плашка ─────────────
@@ -443,7 +453,11 @@ def test_stale_tab_still_writes_texts_and_fine_tuning():
     assert lay["tail"] == "show" and lay["mobile"] == 2
     assert merged["products"]["limit"] == 6 and merged["products"]["style"] == "preisliste"
     data = merged["l1"]["data"]
-    assert (data["title"], data["intro"], data["speed"]) == ("Neu", "Hi", 9)
+    assert (data["title"], data["intro"], data["speed"]) == (
+        "Neu",
+        "Hi",
+        5,
+    )  # «Tempo» Студия не пишет (M7d-fs)
     assert (data["source"], data["cols"]) == ("events", 2)
 
 

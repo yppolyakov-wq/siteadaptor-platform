@@ -115,7 +115,7 @@ def test_promo_list_type_survives_builder_save():
 def test_list_block_survives_builder_save():
     """LB-1: блок «Liste» товаров — фильтр, сортировка и вид переживают Save."""
     # FB-33 M4b (осознанная переписка): выбор и вид пишет окно блока — Save Студии их
-    # не стирает и присланным не меняет; заголовок, вступление и темп — из формы.
+    # не стирает и присланным не меняет; заголовок и вступление — из формы (темп снят с M7d-fs: Студия его не пишет).
     window = {"source": "products", "category": "kaese", "only": "sale", "sort": "price_asc",
               "limit": 8, "out": "slider", "cols": 4, "rows": 2, "card": "regal"}  # fmt: skip
     tenant = TenantFactory(
@@ -142,7 +142,6 @@ def test_list_block_survives_builder_save():
         "cb_lb1_out": "grid",
         "cb_lb1_cols": "2",
         "cb_lb1_rows": "1",
-        "cb_lb1_speed": "5",
         "cb_lb1_card": "compact",
         # поля скрытого источника тоже приходят (W0) — normalize их не хранит
         "cb_lb1_type": "Räumung",
@@ -161,6 +160,5 @@ def test_list_block_survives_builder_save():
         "out": "slider",
         "cols": 4,
         "rows": 2,
-        "speed": 5,
         "card": "regal",
     }

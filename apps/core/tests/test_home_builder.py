@@ -204,8 +204,8 @@ def test_home_builder_get_renders_layout_select():
     tenant = TenantFactory(schema_name="public", slug="hbl2", name="HBL2")
     resp = views.home_builder_view(_request("get", "/dashboard/site/home/", tenant=tenant))
     body = resp.content.decode()
-    # FB-33 M4b (осознанная переписка): у встроенных списков раскладку правит окно блока
-    assert 'name="layout_preset_team"' in body
+    # FB-33 M7d-fs (осознанная переписка): раскладки в Студии нет совсем — «Feinschliff» снят
+    assert 'name="layout_preset_team"' not in body
     assert 'name="layout_preset_products"' not in body
     assert 'name="layout_preset_hero"' not in body  # hero — не сетка
 
@@ -441,8 +441,8 @@ def test_home_builder_per_device_controls_need_no_mode():
     tenant = TenantFactory(schema_name="public", slug="hbmlu", name="HBMLU")
     resp = views.home_builder_view(_request("get", "/dashboard/site/home/", tenant=tenant))
     body = resp.content.decode()
-    # пер-девайс контролы помечены (маркер жив — по нему их находит редактор)
-    assert 'data-device-ctl="1"' in body
+    # FB-33 M7d-fs (осознанная переписка): пер-девайс контролов в Студии больше нет
+    assert 'data-device-ctl="1"' not in body
     # правил-пряталок и их перекрытий больше нет НИ ОДНОГО (сверяем СЕЛЕКТОР:
     # слово `data-mode=basic` осталось в пояснении, почему правила удалены)
     assert "#bld-root[data-mode=basic]" not in body
@@ -708,9 +708,10 @@ def test_home_builder_renders_visual_controls_without_a_mode_toggle():
     body = resp.content.decode()
     assert 'id="bld-mode-basic"' not in body and 'id="bld-mode-expert"' not in body
     assert "sf_editor_mode" not in body  # ключ режима больше не хранится
-    assert 'name="visual_radius_products"' in body  # тоггл скругления
-    assert 'name="visual_radius_px_products"' in body  # слайдер радиуса
-    assert 'name="visual_shadow_products"' in body  # тень
+    # FB-33 M7d-fs (осознанная переписка): визуальных контролов в Студии нет — «Feinschliff» снят
+    assert 'name="visual_radius_products"' not in body
+    assert 'name="visual_radius_px_products"' not in body
+    assert 'name="visual_shadow_products"' not in body
 
 
 def test_home_builder_get_renders_move_buttons():
@@ -1134,22 +1135,21 @@ def test_home_builder_saves_per_device_columns():
 
 
 def test_home_builder_get_renders_per_device_columns():
-    """SE-3c: поля пер-девайс колонок отрисованы для секций-сеток."""
+    """SE-3c → FB-33 M7d-fs (осознанная переписка): полей пер-девайс колонок в Студии нет."""
     tenant = TenantFactory(schema_name="public", slug="hbpdg", name="HBPDG")
     body = views.home_builder_view(
         _request("get", "/dashboard/site/home/", tenant=tenant)
     ).content.decode()
-    assert 'name="tablet_products"' in body and 'name="mobile_products"' in body
+    assert 'name="tablet_products"' not in body and 'name="mobile_products"' not in body
 
 
 def test_home_builder_get_renders_micro_templates():
-    """SE-3a: кнопки «Quick styles» отрисованы для секций-сеток + JS-распаковка."""
+    """SE-3a → FB-33 M7d-fs (осознанная переписка): «Quick styles» из Студии сняты вместе с «Feinschliff»."""
     tenant = TenantFactory(schema_name="public", slug="hbmt2", name="HBMT2")
     body = views.home_builder_view(
         _request("get", "/dashboard/site/home/", tenant=tenant)
     ).content.decode()
-    assert 'class="mt-btn' in body and "data-preset=" in body  # кнопки с пресетом
-    assert ".mt-btn" in body  # JS-обработчик распаковки
+    assert 'class="mt-btn' not in body and ".mt-btn" not in body
 
 
 def test_home_builder_get_renders_apply_all_landings():
@@ -1348,7 +1348,8 @@ def test_home_builder_saves_hidden_on_per_device():
 
 
 def test_home_builder_get_renders_hidden_on_checkboxes():
-    """SE-3c-mid: GET отрисовывает чекбоксы скрытия по устройствам, отражая состояние."""
+    """SE-3c-mid → FB-33 M7d-fs (осознанная переписка): чекбоксов скрытия в Студии нет; сохранённое
+    `hidden_on` продолжает действовать (замок — test_fb33_stack20d_m7dfs)."""
     tenant = TenantFactory(
         schema_name="public",
         slug="hbhog",
@@ -1358,9 +1359,9 @@ def test_home_builder_get_renders_hidden_on_checkboxes():
     body = views.home_builder_view(
         _request("get", "/dashboard/site/home/", tenant=tenant)
     ).content.decode()
-    assert 'name="hide_mobile_products"' in body
-    assert 'name="hide_tablet_products"' in body
-    assert 'name="hide_desktop_products"' in body
+    assert 'name="hide_mobile_products"' not in body
+    assert 'name="hide_tablet_products"' not in body
+    assert 'name="hide_desktop_products"' not in body
 
 
 def test_home_builder_save_page_template_snapshots_layout():
@@ -1644,7 +1645,8 @@ def test_home_builder_se7b_layout_thumbnails():
     ).content.decode()
     # FB-33 M4b (осознанная переписка): у встроенных списков раскладку правит окно блока —
     # миниатюры остаются у сеток без окна (команда)
-    assert 'name="layout_preset_team"' in body and "data-thumb" in body
+    # FB-33 M7d-fs: и у сеток без окна (команда) селекта в Студии больше нет
+    assert 'name="layout_preset_team"' not in body
     assert 'name="layout_preset_products"' not in body
     assert "function presetDiagram" in body  # построитель мини-диаграмм раскладки
     assert "select[data-thumb]" in body  # энхансер выпадашек → миниатюры
