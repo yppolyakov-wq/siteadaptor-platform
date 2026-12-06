@@ -173,11 +173,11 @@ def _builder(tenant):
     return views.home_builder_view(req).content.decode()
 
 
-def test_studio_offers_listing_presets_of_active_modules():
+def test_studio_has_no_listing_preset_buttons():
     t = _tenant(disabled=["events"], business_type="hotel")
     body = _builder(t)
-    assert f'value="use_page_preset:stay_rooms:{_stays_preset()["key"]}"' in body
-    assert "use_page_preset:events:" not in body  # модуль событий выключен
+    # FB-33 M7d-fs (осознанная переписка): кнопок шаблонов страниц в Студии больше нет
+    assert "use_page_preset:" not in body
 
 
 def test_storefront_renders_preset_blocks_on_both_sides_of_the_list():

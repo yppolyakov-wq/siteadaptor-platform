@@ -128,19 +128,8 @@ def _saved_before(tenant, key):
 # ───────── Л1: «Speichern» без полей Feinschliff не меняет сохранённое ─────────
 
 
-RED = pytest.mark.xfail(strict=True, reason="M7d-fs: Л1 — «поля нет» читается как «сбросить»")
-#: Сочетания, где красно ДО правки (прочие уже держатся: у секции нет такого ключа).
-_RED_PAIRS = {
-    ("categories", "layout"),
-    ("products", "layout"),
-    ("team", "layout"),
-    *((k, f) for k in STORED for f in ("hidden_on", "visual")),
-    *((k, "font") for k in ("categories", "faq", "products")),
-}
 _PAIRS = [
-    pytest.param(k, f, marks=RED if (k, f) in _RED_PAIRS else ())
-    for k in sorted(STORED)
-    for f in ("layout", "hidden_on", "font", "visual", "style")
+    (k, f) for k in sorted(STORED) for f in ("layout", "hidden_on", "font", "visual", "style")
 ]
 
 
@@ -153,7 +142,6 @@ def test_save_without_feinschliff_fields_keeps_stored(key, field):
     assert after.get(field) == before.get(field), (key, field)
 
 
-@RED
 @pytest.mark.parametrize("field", ["img_h", "tile_info"])
 def test_save_without_feinschliff_fields_keeps_category_tile(field):
     tenant = _tenant()
@@ -163,7 +151,6 @@ def test_save_without_feinschliff_fields_keeps_category_tile(field):
     assert after.get(field) == before.get(field)
 
 
-@RED
 def test_save_without_tempo_keeps_list_block_speed():
     tenant = _tenant()
     data = _row(_post(tenant, {**BASE, "cb_l1_title": "Neu"}), "l1", "id")["data"]
@@ -181,7 +168,6 @@ def test_save_without_feinschliff_keeps_other_row_values():
 # ───────── неизвестные действия: конфиг не меняется ─────────
 
 
-@RED
 @pytest.mark.parametrize(
     "action", ["use_page_preset:promos:prospekt", "use_page_preset:info:geschichte"]
 )
@@ -194,7 +180,6 @@ def test_page_preset_action_is_unknown(action):
     assert after == seeded
 
 
-@RED
 def test_add_type_block_action_is_unknown():
     tenant = _tenant()
     seeded = copy.deepcopy(tenant.site_config)
@@ -208,7 +193,6 @@ def test_add_type_block_action_is_unknown():
 # ───────── разметка Студии ─────────
 
 
-@RED
 def test_studio_markup_has_no_feinschliff_group():
     html = views.home_builder_view(_req("get", _tenant())).content.decode()
     assert 'data-grp="feinschliff"' not in html
@@ -218,7 +202,6 @@ def test_studio_markup_has_no_feinschliff_group():
         assert f'name="{name}"' not in html, name
 
 
-@RED
 def test_studio_template_sources_have_no_feinschliff():
     for rel in ("templates/tenant/site_home.html", "templates/tenant/_cb_row.html"):
         src = (ROOT / rel).read_text(encoding="utf-8")
@@ -227,7 +210,6 @@ def test_studio_template_sources_have_no_feinschliff():
     assert "_page_preset_ui" not in (ROOT / "apps/core/views.py").read_text()
 
 
-@RED
 def test_live_draft_keeps_stored_feinschliff():
     """Автосохранение (`site_preview_draft`) тоже не должно терять сохранённое."""
     tenant = _tenant()

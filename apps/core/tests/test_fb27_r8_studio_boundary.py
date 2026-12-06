@@ -70,7 +70,7 @@ def test_explicit_studio_actions_stay_visible_until_they_move():
     import pathlib
 
     lines = pathlib.Path("templates/tenant/site_home.html").read_text().splitlines()
-    for action in ("use_page_preset:", "use_page_template:"):
+    for action in ("use_page_template:",):  # FB-33 M7d-fs: use_page_preset снят
         i = next(n for n, ln in enumerate(lines) if f'value="{action}' in ln)
         assert "stu-struct" not in " ".join(lines[i : i + 3]), action
     row = pathlib.Path("templates/tenant/_cb_row.html").read_text()

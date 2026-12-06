@@ -130,10 +130,9 @@ def _locked_before_update(queries) -> bool:
     [
         {"action": "add_block", "block_type": "text", "page_key": "promos"},
         {"action": "use_block_template:tplm6c1", "page_key": "promos"},
-        {"action": "use_page_preset:catalog:standard"},
         {"action": "restore_version:0"},
     ],
-    ids=["add_block", "use_block_template", "use_page_preset", "restore_version"],
+    ids=["add_block", "use_block_template", "restore_version"],
 )
 def test_m6_studio_write_locks_row_before_update(site, post):
     obj = legacy(product())

@@ -107,11 +107,11 @@ def test_block_settings_are_grouped():
     «Erweitert»). Что показать, раскладка, карточка и место — в окне блока."""
     body = _builder(TenantFactory(slug="stgr3", name="StGr3"))
     row = _row(body, "faq")
-    for grp in ("inhalt", "feinschliff"):
-        assert f'data-grp="{grp}"' in row, grp
-    assert 'data-grp="darstellung"' not in row and 'data-grp="erweitert"' not in row
-    fine = _segment(row, 'data-grp="feinschliff"', "</details>")
-    assert 'name="font_faq"' in fine and 'name="hide_mobile_faq"' in fine
+    assert 'data-grp="inhalt"' in row
+    # FB-33 M7d-fs: «Feinschliff» снят — сохранённое действует, править его в Студии негде
+    for grp in ("feinschliff", "darstellung", "erweitert"):
+        assert f'data-grp="{grp}"' not in row, grp
+    assert 'name="font_faq"' not in row and 'name="hide_mobile_faq"' not in row
 
 
 def test_no_field_leaves_the_form_after_the_move():

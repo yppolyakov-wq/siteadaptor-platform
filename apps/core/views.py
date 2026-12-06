@@ -660,7 +660,6 @@ _LIST_BLOCK_FIELDS = (
     "out",
     "cols",
     "rows",
-    "speed",
     "card",
     "style",  # LB-4c: вид-композиция (прайс-лист / spotlight / формы плиток)
     # FB-27 R5: ручной состав («Einzeln») правится в «Seitenaufbau»; строка Студии несёт
@@ -2051,50 +2050,113 @@ def _redirect_builder(request, block_id: str = ""):
     return redirect(f"{base}?{'&'.join(params)}" if params else base)
 
 
-def _page_preset_ui(tenant, config):
-    """ST-2: данные пикеров пресетов страниц для scoped-строк панели билдера
-    («Über uns» всегда — страница есть у всех; корзина — при активном каталоге).
-    config — уже нормализованный site_config."""
-    from apps.core import page_presets
+#: FB-33 M7d-fs: ключи строки встроенной секции, которые прежде писала группа «Feinschliff».
+_STUDIO_VIEW_KEYS = ("hidden_on", "style", "font", "layout", "img_h", "tile_info", "visual")
+#: Имена полей той группы (`<имя>_<ключ секции>`); `img_h_categories`/`tile_*_categories` — у категорий.
+_STUDIO_VIEW_FIELDS = (
+    "layout_preset",
+    "cols",
+    "mobile",
+    "tablet",
+    "balance",
+    "scroll",
+    "tail",
+    "grid_rows",
+    "speed",
+    "style",
+    "font",
+    "hide_mobile",
+    "hide_tablet",
+    "hide_desktop",
+    "visual_radius",
+    "visual_radius_px",
+    "visual_shadow",
+    "visual_bg_on",
+    "visual_bg",
+    "visual_padding",
+)
+_STUDIO_VIEW_CATEGORY_FIELDS = (
+    "img_h_categories",
+    "tile_price_categories",
+    "tile_count_categories",
+)
 
-    shop_pages = _catalog_pages_live(tenant)  # «Nur Aktionen»: no catalog/cart pages
-    hosts = (
-        ("info", True),
-        ("cart", shop_pages),
-        # LB-3b: страница акций — «Standard» или «Prospekt (Blöcke)»
-        ("promos", tenant.is_module_active("promotions")),
-        # LB-4d-2: листинги — «Standard» или блоки над/под списком под архетип
-        ("catalog", shop_pages),
-        ("services", tenant.is_module_active("booking")),
-        ("stay_rooms", tenant.is_module_active("stays")),
-        ("events", tenant.is_module_active("events")),
-        ("tours", tenant.is_module_active("events")),
-    )
-    return [
-        {
-            "host": host,
-            "page_key": host,
-            "presets": page_presets.presets_for(host, tenant.business_type, tenant=tenant),
-            "current": page_presets.current_preset(config, host),
-            "type_hints": _promo_types_without_block(config) if host == "promos" else [],
-        }
-        for host, enabled in hosts
-        if enabled
+
+def _studio_view_from_post(post, key: str, stored: dict) -> dict:
+    """FB-33 M7d-fs: вид встроенной секции из формы Студии. Группы «Feinschliff» в форме нет:
+    ни одного её поля в POST — вид «как сохранено» (грабля W0: «поля нет» не значит «сбросить»).
+    Поля прислала форма старой вкладки (до деплоя) — разбор прежний: что не отмечено, то снято."""
+    from apps.tenants import siteconfig
+
+    out = {k: copy.deepcopy(stored[k]) for k in _STUDIO_VIEW_KEYS if k in stored}
+    names = [f"{f}_{key}" for f in _STUDIO_VIEW_FIELDS]
+    if key == "categories":
+        names += list(_STUDIO_VIEW_CATEGORY_FIELDS)
+    if not any(n in post for n in names):
+        return out
+    for k in _STUDIO_VIEW_KEYS:
+        out.pop(k, None)
+    out["hidden_on"] = [
+        d for d in ("mobile", "tablet", "desktop") if post.get(f"hide_{d}_{key}") == "on"
     ]
-
-
-def _promo_types_without_block(config) -> list[str]:
-    """LB-3b: живые рубрики, у которых на странице акций нет своего блока.
-
-    «Свой» = равнозначный блок (тип без сужающих фильтров, `list_blocks.overview_blocks`):
-    такой блок забирает секцию рубрики из основного списка. Без подсказки новая
-    рубрика тихо жила бы только в остатке, и владелец не знал бы, что её можно
-    вывести отдельным блоком со своим видом.
-    """
-    from apps.core import page_presets
-
-    covered = list_blocks.overview_blocks(config)["types"]
-    return [key for key in page_presets._live_rubrics() if key not in covered]
+    out["style"] = post.get(f"style_{key}", "")
+    out["font"] = post.get(f"font_{key}", "")
+    if key in siteconfig.GRID_SECTION_DEFAULTS:
+        preset = post.get(f"layout_preset_{key}", "")
+        lay = {"preset": preset} if preset in siteconfig.LAYOUT_PRESETS else {}
+        for fld in ("cols", "mobile", "tablet"):
+            v = post.get(f"{fld}_{key}", "")
+            if v != "":
+                lay[fld] = v
+        # FB-30: вид «N в строке» и число колонок — одно значение (сменили вид — он задаёт колонки)
+        if "cols" in lay and preset in siteconfig.LAYOUT_PRESETS:
+            was = stored.get("layout") or {}
+            stored_view = siteconfig.preset_for_cols(was.get("preset"), was.get("cols"))
+            if preset != stored_view:
+                lay.pop("cols", None)
+            else:
+                lay["preset"] = siteconfig.preset_for_cols(preset, lay["cols"]) or preset
+        for fld in ("balance", "scroll"):
+            if post.get(f"{fld}_{key}") == "on":
+                lay[fld] = True
+        if post.get(f"tail_{key}", "") in siteconfig._LAYOUT_TAILS:
+            lay["tail"] = post.get(f"tail_{key}")
+        for _fld, _key in (("grid_rows", "rows"), ("speed", "speed")):
+            _v = (post.get(f"{_fld}_{key}", "") or "").strip()
+            if _v:
+                lay[_key] = _v
+        if lay:
+            out["layout"] = lay
+    if key == "categories":
+        if post.get("img_h_categories", ""):
+            out["img_h"] = post.get("img_h_categories")
+        ti = [
+            name
+            for name, field in (
+                ("price", "tile_price_categories"),
+                ("count", "tile_count_categories"),
+            )
+            if post.get(field) == "on"
+        ]
+        if ti:
+            out["tile_info"] = ti
+    raw_px = post.get(f"visual_radius_px_{key}")
+    if raw_px not in (None, ""):
+        try:
+            radius = max(0, min(24, int(raw_px)))
+        except (TypeError, ValueError):
+            radius = 0
+    else:
+        radius = 16 if post.get(f"visual_radius_{key}") == "on" else 0
+    out["visual"] = {
+        "radius": radius,
+        "shadow": post.get(f"visual_shadow_{key}") == "on",
+        "background": (
+            post.get(f"visual_bg_{key}", "") if post.get(f"visual_bg_on_{key}") == "on" else ""
+        ),
+        "padding": post.get(f"visual_padding_{key}", ""),
+    }
+    return out
 
 
 def _add_block_fetch_response(request, new_id, host):
@@ -2540,51 +2602,9 @@ def home_builder_view(request):
                 messages.success(request, _("Page template removed."))
             _studio_write(request, cfg)
             return redirect("site-home")
-        # ST-2: пресет НЕ-home страницы (реестр page_presets; сейчас info/cart).
-        # use_page_preset:<host>:<id> — идемпотентная замена посеянных блоков
-        # page_blocks[host] + плоские ключи; блоки владельца целы. Редирект
-        # через _redirect_builder — канва остаётся на настраиваемой странице.
-        if action.startswith("use_page_preset:"):
-            from apps.core import page_presets
-
-            _verb, _sep, rest = action.partition(":")
-            host, _sep2, preset_id = rest.partition(":")
-            cfg = siteconfig.normalize(request.tenant.site_config)
-            old_blocks = cfg.get("page_blocks")
-            if page_presets.apply_page_preset(cfg, host, preset_id, tenant=request.tenant):
-                # LB-2 §11.7: пресет вставляет и убирает блоки хоста — переводы блоков
-                # владельца едут за своими блоками. Выравнивание сравнивает СТАРЫЙ
-                # порядок с новым, поэтому на время вызова возвращаем прежний список.
-                new_blocks = cfg.get("page_blocks")
-                cfg["page_blocks"] = old_blocks
-                siteconfig.realign_block_overlays(cfg, new_page_blocks=new_blocks)
-                cfg["page_blocks"] = new_blocks
-                _studio_write(request, cfg)
-                messages.success(request, _("Page template applied."))
-            return _redirect_builder(request)
-        # LB-3b (план §12.6): «＋ <тип>» из подсказки «типы без своего блока» — блок
-        # «Liste» этого типа НАД основным списком страницы акций (там он гасит секцию
-        # типа в остатке, N-3). Вид блок не задаёт — наследует настройки типа.
-        if action.startswith("add_type_block:"):
-            import uuid
-
-            kind = action.partition(":")[2].strip()[: siteconfig._PROMO_GROUP_KEY_MAX]
-            if kind and request.tenant.is_module_active("promotions"):
-                cfg = siteconfig.normalize(request.tenant.site_config)
-                block = {
-                    "key": "list",
-                    "id": uuid.uuid4().hex[:12],
-                    "enabled": True,
-                    "data": {"source": "promotions", "type": kind},
-                }
-                pb = dict(cfg.get("page_blocks") or {})
-                pb["promos"] = _insert_page_block(
-                    pb.get("promos") or [], "promos", block, _ABOVE_MAIN
-                )
-                siteconfig.realign_block_overlays(cfg, new_page_blocks=pb)
-                cfg["page_blocks"] = pb
-                _studio_write(request, cfg)
-                messages.success(request, _("Block added."))
+        # FB-33 M7d-fs: `use_page_preset:` и `add_type_block:` (шаблоны страниц и «＋ <тип>» в
+        # Студии) сняты — неизвестное действие, конфиг не меняется (см. ниже общий отказ).
+        if action.startswith(("use_page_preset:", "add_type_block:")):
             return _redirect_builder(request)
         # STU-12g: сборки (Startpaket) применяются на экране «Design des Shops».
         # A3: сохранить ИМЕНОВАННУЮ версию текущего конфига (снимок в начало истории;
@@ -2744,68 +2764,12 @@ def home_builder_view(request):
             except (TypeError, ValueError):
                 order = 999
             entry = {"key": key, "enabled": request.POST.get(f"enabled_{key}") == "on"}
-            # SE-3c-mid: скрыть секцию на устройствах (mobile/tablet/desktop).
-            entry["hidden_on"] = [
-                d
-                for d in ("mobile", "tablet", "desktop")
-                if request.POST.get(f"hide_{d}_{key}") == "on"
-            ]
-            # SE-3e: ширина контейнера секции (contained/full). normalize валидирует.
-            entry["width"] = request.POST.get(f"width_{key}", "contained")
-            # UC6-6d: вариант отображения секции (normalize валидирует по SECTION_STYLES).
-            entry["style"] = request.POST.get(f"style_{key}", "")
-            # H1.5: пер-секционный шрифт ("" = наследовать). normalize валидирует по FONTS.
-            entry["font"] = request.POST.get(f"font_{key}", "")
-            if key in siteconfig.GRID_SECTION_DEFAULTS:
-                preset = request.POST.get(f"layout_preset_{key}", "")
-                lay = {"preset": preset} if preset in siteconfig.LAYOUT_PRESETS else {}
-                # SE-3c: пер-девайс число колонок (телефон/планшет/десктоп). Пустые →
-                # normalize_layout возьмёт из пресета/авто (без регрессии).
-                for fld in ("cols", "mobile", "tablet"):
-                    v = request.POST.get(f"{fld}_{key}", "")
-                    if v != "":
-                        lay[fld] = v
-                # FB-30: вид «N в строке» и число колонок — одно значение. Сменили вид —
-                # он задаёт колонки; сменили число колонок — вид подстраивается под него.
-                if "cols" in lay and preset in siteconfig.LAYOUT_PRESETS:
-                    stored = (existing_fixed.get(key) or (None, {}))[1].get("layout") or {}
-                    stored_view = siteconfig.preset_for_cols(
-                        stored.get("preset"), stored.get("cols")
-                    )
-                    if preset != stored_view:
-                        lay.pop("cols", None)
-                    else:
-                        lay["preset"] = siteconfig.preset_for_cols(preset, lay["cols"]) or preset
-                # DS-5: симметрия/лента (чекбокс не прислан = выкл — presence).
-                if request.POST.get(f"balance_{key}") == "on":
-                    lay["balance"] = True
-                if request.POST.get(f"scroll_{key}") == "on":
-                    lay["scroll"] = True
-                # DL-11: хвост неполного ряда (пусто = дефолт «обрезать» → ключ не пишется)
-                if request.POST.get(f"tail_{key}", "") in siteconfig._LAYOUT_TAILS:
-                    lay["tail"] = request.POST.get(f"tail_{key}")
-                # LAY-3c: «сколько рядов показывать» и скорость ленты. Имя поля
-                # `grid_rows_<ключ>`, а НЕ `rows_<ключ>`: `rows_products` уже занят
-                # капом строк прайс-вида (MEN-24c), и коллизия молча перепутала бы
-                # два разных числа. Пустое поле ключа не создаёт (клампы —
-                # в normalize_layout).
-                for _fld, _key in (("grid_rows", "rows"), ("speed", "speed")):
-                    _v = (request.POST.get(f"{_fld}_{key}", "") or "").strip()
-                    if _v:
-                        lay[_key] = _v
-                # DS-5: плитка категорий — высота фото + инфо-строка.
-                if key == "categories":
-                    if request.POST.get("img_h_categories", ""):
-                        entry["img_h"] = request.POST.get("img_h_categories")
-                    ti = []
-                    if request.POST.get("tile_price_categories") == "on":
-                        ti.append("price")
-                    if request.POST.get("tile_count_categories") == "on":
-                        ti.append("count")
-                    if ti:
-                        entry["tile_info"] = ti
-                if lay:
-                    entry["layout"] = lay
+            # FB-33 M7d-fs: вид секции («Feinschliff» — раскладка, колонки, хвост ряда, стиль,
+            # шрифт, «скрыть на…», скругление/тень/фон/отступы, плитка категорий) в Студии
+            # больше не правят: поля нет в POST — берётся сохранённое (Л1 плана), прислано —
+            # пишется (старая вкладка до деплоя; normalize валидирует).
+            stored_row = (existing_fixed.get(key) or (None, {}))[1]
+            entry.update(_studio_view_from_post(request.POST, key, stored_row))
             # FB-33 M4b: «Höchstens», источник товаров и оси «ЧТО» встроенного списка
             # правит окно блока — `site_schema.merge_structure` берёт их из сохранённого.
             if key == "products":
@@ -2813,29 +2777,6 @@ def home_builder_view(request):
                 entry["rows"] = request.POST.get("rows_products", "")
             if key in siteconfig.SECTION_VIEWALL_KEYS:
                 entry["show_all"] = request.POST.get(f"show_all_{key}") == "on"
-            # SE-3d: визуальные параметры блока. Источник истины радиуса —
-            # slider `visual_radius_px_{key}` (Эксперт; JS держит его в синхроне с
-            # basic-чекбоксом). Фолбэк: basic-тоггл `visual_radius_{key}` → 16px.
-            raw_px = request.POST.get(f"visual_radius_px_{key}")
-            if raw_px not in (None, ""):
-                try:
-                    radius = max(0, min(24, int(raw_px)))
-                except (TypeError, ValueError):
-                    radius = 0
-            else:
-                radius = 16 if request.POST.get(f"visual_radius_{key}") == "on" else 0
-            entry["visual"] = {
-                "radius": radius,
-                "shadow": request.POST.get(f"visual_shadow_{key}") == "on",
-                # SE-3d: фон/отступы карточек секции (normalize/_clean_visual санитайзит).
-                # Фон применяется лишь при включённом тоггле (color-input всегда шлёт значение).
-                "background": (
-                    request.POST.get(f"visual_bg_{key}", "")
-                    if request.POST.get(f"visual_bg_on_{key}") == "on"
-                    else ""
-                ),
-                "padding": request.POST.get(f"visual_padding_{key}", ""),
-            }
             items.append((order, entry))
         # D.2b: C-блоки — читаем посланные строки (id+тип+данные), удалённые пропускаем.
         for bid in request.POST.getlist("cb_id"):
@@ -3644,7 +3585,6 @@ def home_builder_view(request):
             # UC6-5: карточки библиотеки блоков — иконка + подсказка (вставка даёт
             # демо-данные из siteconfig.CBLOCK_DEMO_DATA). FB-33 M2a: каталог блоков.
             "block_types": block_catalog.studio_block_types(),
-            "preset_options": preset_options,
             "catalog_preset_options": catalog_preset_options,  # DS-5c: канва-селект каталога
             "service_preset_options": service_preset_options,  # MEN-18: прайс-виды услуг
             "source_options": source_options,
@@ -3747,10 +3687,6 @@ def home_builder_view(request):
             "orders_active_for_prices": request.tenant.is_module_active("orders"),
             "is_food_type": _pages_is_food_type(request),
             "related_preset": config["detail_related_layout"]["preset"],
-            # ST-2: пикеры пресетов НЕ-home страниц (реестр page_presets) —
-            # карточки в scoped-строках панели; рекомендованные типу бизнеса
-            # первыми, актив подсвечен current_preset.
-            "page_preset_ui": _page_preset_ui(request.tenant, config),
             "has_events": request.tenant.is_module_active("events"),
             "events_preset": (config.get("events_index_layout") or {}).get("preset", ""),
             "has_stays": request.tenant.is_module_active("stays"),
@@ -3761,19 +3697,6 @@ def home_builder_view(request):
             "storefront_root": config.get("storefront_root", "home"),
             # M20f: дизайн вживую — текущие значения + варианты шрифта.
             "font": config.get("font", "system"),
-            "font_options": [
-                ("system", _("System")),
-                ("serif", _("Serif")),
-                ("rounded", _("Rounded")),
-                # DL-1: self-hosted гарнитуры Look'ов. Без записей в селекте
-                # пересохранение типографики молча сбрасывало такой Look на system.
-                ("editorial", _("Playfair Display")),
-                ("organic", _("Nunito")),
-                ("condensed", _("Barlow Condensed")),
-                ("bricolage", _("Bricolage Grotesque")),
-                ("space", _("Space Grotesk")),
-                ("schibsted", _("Schibsted Grotesk")),
-            ],
             # DL-13 C1: селект стиля баннера (plain/accent/split/fullscreen/bento).
             "hero_style": config.get("hero_style", "plain"),
             "hero_style_options": siteconfig.HERO_STYLE_LABELS,
@@ -3798,7 +3721,6 @@ def home_builder_view(request):
             ],
             "typo_line_height_options": [1.4, 1.5, 1.6, 1.8, 2.0],
             # SE-3a: микрошаблоны «Quick styles» для секций-сеток (распаковка на фронте).
-            "micro_templates": siteconfig.micro_templates(),
             # SE-2d/SE-3d: текущий глобальный стиль карточек («весь сайт») для контролов.
             "card_radius": config["site_defaults"]["card_radius"],
             "card_shadow": config["site_defaults"]["card_shadow"],
@@ -4000,10 +3922,19 @@ def site_preview_draft(request):
     if isinstance(data.get("sections"), list):
         known = {k for k, _l, _d in siteconfig.SECTIONS}
         seen, rows = set(), []
+        stored_view = {
+            s["key"]: s for s in cfg["sections"] if isinstance(s, dict) and "id" not in s
+        }
         for item in data["sections"]:
             key = item.get("key") if isinstance(item, dict) else None
             if key in known and key not in seen:
                 row = {"key": key, "enabled": bool(item.get("enabled"))}
+                # FB-33 M7d-fs: «Feinschliff» из Студии снят — вид секции черновик берёт из
+                # сохранённого; присланное (старая вкладка) поверх него отражается в превью.
+                stored_row = stored_view.get(key) or {}
+                row.update(
+                    {k: copy.deepcopy(stored_row[k]) for k in _STUDIO_VIEW_KEYS if k in stored_row}
+                )
                 # M20U-7: пресет раскладки секции-сетки — отражаем в превью.
                 lay = item.get("layout") if isinstance(item, dict) else None
                 if key in siteconfig.GRID_SECTION_DEFAULTS and isinstance(lay, dict):
@@ -4022,7 +3953,7 @@ def site_preview_draft(request):
                     if lay.get("tail") in siteconfig._LAYOUT_TAILS:
                         sub["tail"] = lay["tail"]
                     if sub:
-                        row["layout"] = sub
+                        row["layout"] = {**(row.get("layout") or {}), **sub}
                 # DS-5: плитка категорий → в превью (normalize клампит/whitelist).
                 if key == "categories":
                     if isinstance(item.get("img_h"), (int, str)):

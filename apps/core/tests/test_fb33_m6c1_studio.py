@@ -152,12 +152,6 @@ def _path_use_block_template(site, host):
     return _db_config(site)
 
 
-def _path_page_preset(site, host):
-    _seed(site, host)
-    _builder(site, {"action": "use_page_preset:catalog:standard"})
-    return _db_config(site)
-
-
 def _path_restore_version(site, host):
     old = {"page_blocks": {host: [_block("pbm6c1old", "Alte Version")]}}
     _seed(site, host, history=[{"ts": "2026-11-01T10:00:00+00:00", "config": old}])
@@ -240,18 +234,11 @@ def _path_use_page_template(site, host):
     return _db_config(site)
 
 
-def _path_add_type_block(site, host):
-    _seed(site, host)
-    _builder(site, {"action": "add_type_block:rabatt"})
-    return _db_config(site)
-
-
 PATHS = {
     "save": _path_save,
     "add_block": _path_add_block,
     "add_block_fetch": _path_add_block_fetch,
     "use_block_template": _path_use_block_template,
-    "page_preset": _path_page_preset,
     "restore_version": _path_restore_version,
     "autosave": _path_autosave,
     "preview_draft": _path_preview_draft,
@@ -261,7 +248,6 @@ PATHS = {
     "save_block_template": _path_save_block_template,
     "delete_block_template": _path_delete_block_template,
     "use_page_template": _path_use_page_template,
-    "add_type_block": _path_add_type_block,
 }
 
 
