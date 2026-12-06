@@ -15,11 +15,9 @@ from __future__ import annotations
 import copy
 from types import SimpleNamespace
 
+# старые ключи — одно определение в page_axes_migration (ревью M7e №8)
+from apps.core.page_axes_migration import SITE_DEFAULT_KEYS, SITE_KEYS
 from apps.core.page_axes_migration import with_legacy as pam_with_legacy
-
-#: старые ключи уровня сайта (для подсчёта в истории/черновике)
-SITE_KEYS = ("page_styles", "catalog_page_style", "promo_page_style")
-SITE_DEFAULT_KEYS = ("category_page_style", "promo_group_style", "promo_detail_style")
 
 
 def strip_site_codes(cfg: dict) -> dict:
@@ -57,9 +55,22 @@ def has_site_codes(cfg) -> bool:
     )
 
 
-def _views(cfg: dict, idx, promos) -> dict:
+def view_groups(cfg: dict, idx) -> list[str]:
+    """Группы акций, чей вид сверяется: живые, со своей записью в настройках `cfg` и встроенные
+    типы (`sys:*`); без групп со своей структурой (`idx.marked_groups` — старые коды им не
+    читаются)."""
+    from apps.tenants import siteconfig
+
+    norm = siteconfig.normalize(cfg if isinstance(cfg, dict) else {})
+    styled = siteconfig.normalize_promo_groups(norm.get("promo_groups")) or {}
+    return sorted({*idx.groups, *styled, *_builtin_keys()} - set(idx.marked_groups))
+
+
+def views(cfg: dict, idx, promos, groups=None) -> dict:
     """Все оси, которые видит посетитель: листинги, шаблоны уровня сайта, категории, акции,
-    группы. Без БД (объекты — из `idx`)."""
+    группы. Без БД (объекты — из `idx`). `groups` — набор групп (по умолчанию —
+    `view_groups(cfg, idx)`); снятие B4 задаёт его по ИСХОДНЫМ настройкам, чтобы группа не
+    выпадала из сверки вместе со своим ключом (ревью M7e №3)."""
     from apps.catalog import catalog_parts
     from apps.core import listing_parts
     from apps.promotions import promo_parts
@@ -81,8 +92,7 @@ def _views(cfg: dict, idx, promos) -> dict:
             continue
         out[f"promo:{hexed}"] = promo_parts.detail_parts(norm, own, default, f"promo:{hexed}")
     # ревью B3a: и встроенные типы (`sys:*`), и группы со своим шаблоном без живых акций
-    styled = siteconfig.normalize_promo_groups(norm.get("promo_groups")) or {}
-    for group in sorted({*idx.groups, *styled, *_builtin_keys()} - set(idx.marked_groups)):
+    for group in view_groups(cfg, idx) if groups is None else groups:
         out[f"group:{group}"] = promo_parts.group_parts(norm, group)
     return out
 
@@ -98,9 +108,9 @@ def view_residue(cfg: dict, idx, promos) -> list[str]:
     """Поверхности, чей вид сменится без старых кодов."""
     from apps.core import page_axes_migration as pam
 
-    before = _views(cfg, idx, promos)
+    before = views(cfg, idx, promos)
     with pam.objects_blind():
-        after = _views(strip_site_codes(cfg), idx, promos)
+        after = views(strip_site_codes(cfg), idx, promos)
     return sorted(k for k in before if before[k] != after.get(k))
 
 

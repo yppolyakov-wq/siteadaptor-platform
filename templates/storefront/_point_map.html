@@ -7,7 +7,7 @@
      data-lat="{{ lat|stringformat:'s' }}" data-lng="{{ lng|stringformat:'s' }}"
      data-down-text="{% trans "Karte nicht verfügbar" %}"></div>
 {% sf_map_loader %}
-<script>
+<script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
 (function () {
   if (!window.sfMap) return;
   document.querySelectorAll("[data-sf-point-map]:not([data-sf-map-init])").forEach(function (el) {

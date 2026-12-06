@@ -2,7 +2,7 @@
 (_grid_view.html) и сворачивание панели фильтров (_filter_toggle.html). Подключён в `_base.html`, поэтому работает на главной, листингах
 и страницах акций разом; гард от повторного включения. Выбор запоминается на ключ
 сетки, поэтому «список» на акциях не переключает каталог.{% endcomment %}
-<script>
+<script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
 (function () {
   if (window.__sfGridViewBound) return;
   window.__sfGridViewBound = true;

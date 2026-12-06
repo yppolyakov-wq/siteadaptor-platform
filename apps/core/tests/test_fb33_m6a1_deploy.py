@@ -4,39 +4,48 @@
 переменной `PGOPTIONS` у обеих строк шага [6b] (`migrate_schemas --tenant`), а не `RunSQL` в
 миграции. `$LOCK_ENV` и соседние `-e` раскрываются без кавычек (`# shellcheck disable=SC2086`),
 поэтому значение — слитно, без пробела. У шагов [5], [6a] и [8] переменной нет.
+
+FB-33 O1 (7.4): шаги [5]–[6b] сведены в `manage.py deploy_migrate` под одной блокировкой —
+переменную ставит команда подпроцессам миграций схем бизнесов, в deploy.sh её нет.
 """
 
 from __future__ import annotations
 
-import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
-PGOPTIONS = "-e PGOPTIONS=-clock_timeout=3000"
-
-
-def _steps() -> dict[str, str]:
-    """Текст `deploy.sh`, разрезанный по строкам `step "[N/8] …"` → {"5": …, "6b": …}."""
-    text = (ROOT / "scripts" / "deploy.sh").read_text()
-    parts = re.split(r'^\s*step "\[([0-9a-z]+)/8\][^\n]*\n', text, flags=re.M)
-    return {parts[i]: parts[i + 1] for i in range(1, len(parts) - 1, 2)}
 
 
 def test_deploy_sh_tenant_migrate_has_lock_timeout():
-    steps = _steps()
-    tenant = [ln for ln in steps["6b"].splitlines() if "migrate_schemas --tenant" in ln]
-    assert len(tenant) == 2, tenant  # параллельный проход и повтор по одной схеме
-    for line in tenant:
-        assert PGOPTIONS in line, line
-        # ровно один аргумент: после `=` до пробела — всё значение
-        value = re.search(r"-e PGOPTIONS=(\S*)", line).group(1)
-        assert value == "-clock_timeout=3000", line
-        assert line.index(PGOPTIONS) < line.index("migrate_schemas"), line
-    for step in ("5", "6a", "8"):
-        assert "PGOPTIONS" not in steps[step], f"шаг [{step}] не должен нести PGOPTIONS"
-    # во всём файле — три строки с переменной (все в [6b])
+    """FB-33 O1 (7.4): миграции схем бизнесов ведёт `deploy_migrate` (шаг [5] под одной
+    блокировкой) — переменная ставится там и только миграциям схем бизнесов."""
+    from unittest import mock
+
+    from apps.core.management.commands import deploy_migrate
+
+    assert deploy_migrate.TENANT_PGOPTIONS == "-clock_timeout=3000"
+    calls = []
+    codes = {"migration_state": 1, "migrate_schemas --tenant --executor": 1}
+
+    def fake(argv, env=None):
+        key = " ".join(argv)
+        calls.append((key, env))
+        return next((c for p, c in codes.items() if key.startswith(p)), 0)
+
+    with mock.patch.object(deploy_migrate, "_manage", fake):
+        assert deploy_migrate.Command()._segment() == 0
+    tenant = [env for key, env in calls if key.startswith("migrate_schemas --tenant")]
+    assert len(tenant) == 2  # параллельный проход и повтор по одной схеме
+    assert all(env == {"PGOPTIONS": "-clock_timeout=3000"} for env in tenant), tenant
+    others = [key for key, env in calls if not env]
+    assert others == [
+        "migrate_schemas --shared",
+        "ensure_template_schema",
+        "migration_state --check",
+    ]
+    # в самом deploy.sh переменной больше нет
     whole = (ROOT / "scripts" / "deploy.sh").read_text()
-    assert whole.count("PGOPTIONS=") == 3  # две миграции + печать SHOW lock_timeout
+    assert "PGOPTIONS=" not in whole
 
 
 def test_m6_databases_options_do_not_override_pgoptions():
@@ -59,9 +68,21 @@ def test_m6_databases_options_do_not_override_pgoptions():
 
 
 def test_deploy_sh_prints_lock_timeout_before_tenant_migrate():
-    """Шаг [6b] один раз печатает `SHOW lock_timeout` тем же окружением — до миграций."""
-    body = _steps()["6b"]
-    show = [ln for ln in body.splitlines() if "SHOW lock_timeout" in ln]
-    assert len(show) == 1, show
-    assert PGOPTIONS in show[0], show[0]
-    assert body.index("SHOW lock_timeout") < body.index("migrate_schemas --tenant")
+    """Отрезок миграций один раз печатает `SHOW lock_timeout` тем же окружением — до миграций
+    схем бизнесов (FB-33 O1: в `deploy_migrate`)."""
+    from unittest import mock
+
+    from apps.core.management.commands import deploy_migrate
+
+    calls = []
+
+    def fake(argv, env=None):
+        calls.append((" ".join(argv), env))
+        return 1 if argv[0] == "migration_state" else 0
+
+    with mock.patch.object(deploy_migrate, "_manage", fake):
+        deploy_migrate.Command()._segment()
+    show = [i for i, (key, _env) in enumerate(calls) if "SHOW lock_timeout" in key]
+    assert len(show) == 1, calls
+    assert calls[show[0]][1] == {"PGOPTIONS": "-clock_timeout=3000"}
+    assert calls[show[0] + 1][0].startswith("migrate_schemas --tenant")

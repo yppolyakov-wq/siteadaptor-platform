@@ -100,7 +100,6 @@ def test_m6_marked_object_ignores_legacy_everywhere(site):
     assert os_._raw(p) == {}
     assert os_.own_blocks(cfg, "product", p) == []
     assert os_.blocks_first(p, "product") is False
-    assert os_.deviations(p, "catalog") == 0
     assert "reviews" not in os_.effective_hidden(cfg, "catalog", p)
     assert "description" not in os_.effective_hidden(cfg, "catalog", p), "черновик не читается"
     assert os_.effective_layout(cfg, "product", p) == ""
@@ -109,7 +108,7 @@ def test_m6_marked_object_ignores_legacy_everywhere(site):
     assert "reviews" not in page.hidden and page.layout == ""
     # тот же объект «не тронут» — старое хранилище как сегодня
     legacy(p)
-    assert os_.own_blocks(cfg, "product", p) and os_.deviations(p, "catalog") == 2
+    assert os_.own_blocks(cfg, "product", p)
     page = os_.page(cfg, "product", p)
     assert page.state == "legacy" and page.own_ids == {"pb-own"} and page.legacy_host == host
     # M6c2a (§19.11 M6b1a-7): черновик старой формы превью — тот же, что у `effective_*`

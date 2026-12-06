@@ -2276,26 +2276,6 @@ def _studio_write(request, config: dict, *, normalize: bool = True) -> None:
         )
 
 
-def _studio_type_scope(config: dict) -> None:
-    """FB-33 M6c1: страховка `apply_type_scope` Студии — по конфигу без хостов своих структур
-    (их блоки Студия не трогает; копии объектов обходит только `patch_system`, §5.2a)."""
-    from apps.core import object_structure
-
-    pages = config.get("page_blocks")
-    if not isinstance(pages, dict) or not any(map(object_structure.is_structure_host, pages)):
-        list_blocks.apply_type_scope(config)
-        return
-    view = {
-        **config,
-        "page_blocks": {
-            h: rows for h, rows in pages.items() if not object_structure.is_structure_host(h)
-        },
-    }
-    list_blocks.apply_type_scope(view)  # данные блоков общие с `config` — правка на месте
-    if "promo_groups" in view:
-        config["promo_groups"] = view["promo_groups"]
-
-
 def _refuse_structure_host(request) -> None:
     """FB-33 M6c1: отказ Студии на хосте своей структуры — понятной фразой, без внутреннего."""
     messages.info(
@@ -2943,9 +2923,6 @@ def home_builder_view(request):
                 config, new_page_blocks=new_pages, skip_locale=save_loc if translating else None
             )
             config["page_blocks"] = new_pages
-        # FB-33 M4c: страховка — сметает устаревший `scope` из старых данных (охват — в окне блока);
-        # M6c1: мимо хостов своих структур
-        _studio_type_scope(config)
         # SE-4b: сохранить текущую компоновку как шаблон страницы. Снимок берём из только
         # что собранного config["sections"] → ловит несохранённые правки порядка/видимости
         # (как save_block_template ловит правки C-блока). normalize() ниже санитизирует.
@@ -3100,7 +3077,7 @@ def home_builder_view(request):
             _sections = siteconfig.parse_content_sections(request.POST.get)
             # FB-33 стопка 15 M5e-1a: секции главной пишет `home_texts` (тот же разбор; переводы
             # списков выравнивает он же, вслед за базой — LAY-6d; при сохранении ПЕРЕВОДА —
-            # нет, LAY-6b); здесь остаются FAQ и полоса доверия
+            # нет, LAY-6b); здесь остаётся FAQ
             for _key in home_texts.CONTENT_KEYS:
                 _sections.pop(_key, None)
             if not translating:
@@ -3144,21 +3121,6 @@ def home_builder_view(request):
         from apps.core import page_settings
 
         config = page_settings.protect_owned(request.tenant, config)
-        if stale_tab:
-            # FB-32 S2: пункты полосы доверия правит и «Seitenaufbau»; устаревшая вкладка
-            # Студии их не перезаписывает (как и структуру)
-            from apps.tenants.models import Tenant
-
-            fresh = (
-                Tenant.objects.filter(pk=request.tenant.pk)
-                .values_list("site_config", flat=True)
-                .first()
-                or {}
-            )
-            if fresh.get("usp_bar"):
-                config["usp_bar"] = fresh["usp_bar"]
-            else:
-                config.pop("usp_bar", None)
         saved_cfg = siteconfig.normalize(config)
         # FB-27 R0: сверка под блокировкой строки, в одной транзакции с записью — схему
         # могли сохранить в другом месте, пока шёл этот запрос (запись целого конфига
@@ -3720,10 +3682,6 @@ def home_builder_view(request):
             ),
             # T-6.1: deep-link — канва стартует со страницы, где нажали «Edit design».
             "preview_start_path": _safe_preview_page(request.GET.get("page")),
-            # FB-27 R8c: «Aufbau ändern» открывает схему страницы, которая на холсте
-            "aufbau_url": site_schema.url_for_path(
-                request.tenant, _safe_preview_page(request.GET.get("page")), request.user
-            ),
             # STU-12e: `?block=<id|key>` — открыть настройки этого блока сразу (вставка).
             "open_block": re.sub(r"[^A-Za-z0-9_:-]", "", request.GET.get("block", ""))[:40],
             # STU-12a (1B): «Design des Shops →» уводит в кабинет и обязан вернуть на
@@ -3899,7 +3857,6 @@ def home_builder_view(request):
                 f"{m['name']} | {m['role']}".rstrip(" |") for m in config["team"]
             ),
             "trust_marks_text": "\n".join(config["trust"]["marks"]),
-            "usp_text": siteconfig.usp_to_text(config["usp_bar"]),
             # W11-5: quick-start (шаблоны витрины + демо) — перенос со страницы «Site».
             "site_templates": sitetemplates.template_cards(request.tenant.business_type),
             "has_demo": demo.has_demo(request.tenant),
@@ -4250,9 +4207,6 @@ def site_preview_draft(request):
             # пустым FAQ, и Save стёр бы вопросы)
             _parsed.pop("faq", None)
         cfg.update(_parsed)
-    # FB-33 M4c: страховка — сметает устаревший `scope` из старых данных (охват — в окне блока);
-    # M6c1: мимо хостов своих структур
-    _studio_type_scope(cfg)
     # STU-19a: the draft must show cabinet-owned settings as stored (no-op until 19e).
     from apps.core import page_settings
 

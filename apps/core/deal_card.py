@@ -233,6 +233,20 @@ def _invoice_id(kind, obj, tenant):
     )
 
 
+def refund_open_flag(kind: str, obj, tenant) -> bool:
+    """Пометка «Rückerstattung offen» записи, номера, билета; сбой чтения книги не роняет
+    карточку сделки (ревью D3) — пометки нет, ошибка в лог."""
+    from apps.core import payment_holds
+
+    if kind not in payment_holds.HOLD_KINDS:
+        return False
+    try:
+        return payment_holds.refund_open(kind, obj, tenant)
+    except Exception:  # noqa: BLE001 — пометка не должна ронять карточку
+        logger.exception("deal card %s %s: refund-open flag not read", kind, obj.pk)
+        return False
+
+
 def card_context(request, kind: str, obj, *, sections=(), links=None, hide_targets=()) -> dict:
     """Общий контекст карточки сделки для `core/deal_card_base.html`.
 
@@ -316,6 +330,9 @@ def card_context(request, kind: str, obj, *, sections=(), links=None, hide_targe
         "deal_rest": _rest_link(request, kind, obj, tenant),
         "deal_refund": _refund_form(request, kind, obj, tenant),
         "refund_choice": refund_choice,
+        # FB-33 D3 (S13-refund-open): «Rückerstattung offen» у записи, номера, билета
+        # (у заказа — своя пометка `refund_open` его вьюхи).
+        "deal_refund_open": refund_open_flag(kind, obj, tenant),
         "deal": deal,
         "deal_obj": obj,
         "deal_kind": kind,

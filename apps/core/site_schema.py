@@ -256,8 +256,8 @@ def structure_hash(config) -> str:
 
     blocks = cfg.get("page_blocks") if isinstance(cfg.get("page_blocks"), dict) else {}
     payload = {
-        # FB-32 S2: пункты полосы доверия правит и «Seitenaufbau» — устаревшая вкладка
-        # Студии не должна молча вернуть прежние (ревью)
+        # FB-32 S2: `usp_bar` в отпечатке ловит гонку: запись целого конфига Студии
+        # параллельно с правкой «Seitenaufbau» (ревью)
         "usp_bar": cfg.get("usp_bar") or [],
         "usp_style": next(
             (s.get("style") for s in cfg.get("sections") or [] if _is_usp_row(s)), None
@@ -879,13 +879,6 @@ def object_row(config: dict, code: str):
 CATEGORY_ROWS_MAX = 200
 
 
-def category_code(slug: str) -> str:
-    from apps.tenants import siteconfig
-
-    host = siteconfig.category_host(slug)
-    return f"{CATEGORY}@{host}" if host else ""
-
-
 def category_pages(config: dict) -> list[SubPage]:
     """Категории, у которых может быть своя схема: сначала те, у кого она уже есть, затем
     остальные по названию. Один запрос; адрес длиннее хоста — без строки."""
@@ -1032,21 +1025,10 @@ def promo_group_key(host: str) -> str:
     return next((k for k, _l in live_promo_groups() if siteconfig.promo_group_host(k) == host), "")
 
 
-def url_for_path(tenant, path: str, user=None) -> str:
-    """FB-27 R8c: адрес «Seitenaufbau» для страницы витрины `path` — ссылка «Aufbau ändern»
-    из Студии открывает схему той страницы, что на холсте. Страница без своей схемы или
-    незнакомый путь — экран без выбора (главная)."""
-    from urllib.parse import urlencode
-
-    base = reverse("site-schema")
-    code = code_for_path(tenant, path, user)
-    return f"{base}?{urlencode({'seite': code})}" if code else base
-
-
 def code_for_path(tenant, path: str, user=None) -> str:
     """Код строки схемы для страницы витрины `path` ("" — путь не наш или у страницы нет
     своей схемы). T2: у объекта со своими блоками — его строка «Nur diese Seite».
-    FB-33 M4: вынесено из `url_for_path` — им же пользуется ⚙ Студии (`window_links`)."""
+    Адрес схемы строит `window_links.page_url` (⚙ Студии и «Aufbau ändern»)."""
     if not isinstance(path, str) or not path.startswith("/") or path.startswith("//"):
         return ""
     try:
@@ -1078,8 +1060,56 @@ def code_for_path(tenant, path: str, user=None) -> str:
             resolve(tenant, candidate)
         except SchemaError:
             continue  # объекта уже нет — общая строка типа
+        if not _structure_page_live(candidate) and not _may_view_code(user, candidate):
+            continue  # M6c2b-4: скрытая страница своей структуры — только с правом вида
         return candidate
     return ""
+
+
+def _may_view_code(user, code: str) -> bool:
+    """Право просмотра вида страницы своей структуры `code` (`object_structure.may_view`)."""
+    from apps.core import object_structure
+
+    return object_structure.may_view(user, str(code).split("@", 1)[0])
+
+
+def _structure_page_live(code: str) -> bool:
+    """M6c2b-4: страница своей структуры категории, своей страницы `seite:` или группы акций
+    видна посетителю (категория активна, страница опубликована, группа жива). Прочие коды —
+    True: объекты видов `OBJECT_KINDS` проверяет `_own_code` (объект уже прочитан)."""
+    from apps.core import object_structure
+    from apps.tenants import siteconfig
+
+    base, _sep, host = str(code).partition("@")
+    if not host:
+        return True
+    if base == TEXT and host.startswith(object_structure.KINDS[TEXT].prefix):
+        return _text_page_published(host, _PATH_SEEN.get())
+    if base == CATEGORY and host.startswith(siteconfig.CATEGORY_HOST_PREFIX):
+        from apps.catalog.models import Category
+
+        slug = host[len(siteconfig.CATEGORY_HOST_PREFIX) :]
+        return Category.objects.filter(slug=slug, is_active=True).exists()
+    if base == PROMO_GROUP:
+        return bool(promo_group_key(host))
+    return True
+
+
+def _text_page_published(host: str, seen: dict | None = None) -> bool:
+    """Своя страница `seite:<slug>` (хост `host`) опубликована — единое правило для
+    `code_for_path` и `path_page_visible`. `seen` (`seen_objects`) — ответ на хост
+    запоминается: второй вопрос в одном разборе пути — без запроса."""
+    from apps.core import object_structure
+    from apps.core.models import ContentPage
+
+    key = ("published", host)
+    if seen is not None and key in seen:
+        return seen[key]
+    slug = host[len(object_structure.KINDS[TEXT].prefix) :]
+    published = ContentPage.objects.filter(slug=slug, is_published=True).exists()
+    if seen is not None:
+        seen[key] = published
+    return published
 
 
 def _path_ref(path: str) -> dict:
@@ -1159,10 +1189,7 @@ def path_page_visible(path: str, code: str, seen: dict | None = None) -> bool:
 
     base, _sep, host = str(code or "").partition("@")
     if base == TEXT and host.startswith(object_structure.KINDS[TEXT].prefix):
-        from apps.core.models import ContentPage
-
-        slug = host[len(object_structure.KINDS[TEXT].prefix) :]
-        return ContentPage.objects.filter(slug=slug, is_published=True).exists()
+        return _text_page_published(host, seen)
     seen = seen or {}
     if is_object_code(code):
         kind = code.split("@", 1)[0]
@@ -1208,9 +1235,9 @@ def _own_code(tenant, type_code: str, ref: dict, user=None) -> str:
         hexed = obj.pk.hex if obj is not None else ""
         if not hexed:
             continue
-        if user is not None and not _object_live(obj) and not object_structure.may_view(user, kind):
-            # ревью sec L-4: неактивный объект — только с правом просмотра вида (пользователь
-            # известен: ссылка «Aufbau ändern» Студии); без пользователя — как прежде
+        if not _object_live(obj) and not object_structure.may_view(user, kind):
+            # ревью sec L-4, M6c2b-4: неактивный объект — только с правом просмотра вида;
+            # без пользователя (`may_view(None)` — нет) — общая строка типа
             continue
         host = f"{kind}:{hexed}"
         if object_structure.state_of(obj) == object_structure.STATE_OWN or blocks.get(host):
@@ -4752,6 +4779,8 @@ def page_row_ref(tenant, code: str, blocks: list[dict] | None = None) -> str:
     `tenant=None` — настройки не проверяются (адрес настроек типа, `settings_url`)."""
     from apps.core import page_title
 
+    if not isinstance(code, str) or not code:
+        return ""
     if tenant is not None:
         try:
             has = bool(setting_codes(tenant, code)) or bool(design_codes(tenant, code))
@@ -4761,6 +4790,8 @@ def page_row_ref(tenant, code: str, blocks: list[dict] | None = None) -> str:
             return ""
         if not has and not page_title.has_head(host_for(code)):
             return ""
+    elif not _may_have_page_row(code):
+        return ""  # G10: у типа такой строки не бывает ни у одного бизнеса
     pt = _page_type(code)
     if pt is None:
         return ""
@@ -4770,6 +4801,33 @@ def page_row_ref(tenant, code: str, blocks: list[dict] | None = None) -> str:
     if blocks is None:
         blocks = _default_rows(pt.code)
     return carrier if any(b["ref"] == carrier for b in blocks) else PAGE_REF
+
+
+def _may_have_page_row(code: str) -> bool:
+    """G10: правило `page_row_ref` без тенанта — у страницы `code` бывают настройки типа,
+    «Design» или своя шапка (как `setting_codes` / `design_codes` / `has_head`, но без
+    проверки «включено и применимо у этого бизнеса»)."""
+    from apps.core import page_settings, page_title
+
+    pt = _page_type(code)
+    if pt is None:
+        return False
+    types = (pt.code, *SETTINGS_FOLLOWERS.get(pt.code, ()))
+    codes = {s.code for t in types for s in page_settings.cabinet_settings(t)}
+    host = _host(pt)
+    if "@" in code:
+        # ревью S1: хост подстраницы — как у правила с тенантом (`host_for`): несуществующей
+        # категории, страницы, группы, объекта строки нет
+        host = host_for(code)
+        if not host:
+            return False
+    if is_object_code(code):
+        rows = SETTING_ROWS.get(code.split("@", 1)[0], {})
+        allowed = {c for c in _own_setting_codes(code) if c not in rows}
+        return bool(codes & allowed - _not_on_page(code))
+    if codes - _not_on_page(code) or codes & set(page_settings.DESIGN_SETTINGS):
+        return True
+    return page_title.has_head(host)
 
 
 def settings_groups(tenant, code: str, config: dict, row: str = "") -> list[dict]:
@@ -5038,13 +5096,15 @@ def own_filter(config: dict, kind: str):
     """Q «своих» страниц вида — то же условие, что у счёта `object_structure.counts`: копии
     (`own_q`) плюс объекты `{}` со старыми отличиями (страница такого объекта открывается по
     коду так же). Один фильтр для выбора страницы и имён «Gilt für» (ревью M6c3 sec MEDIUM-1;
-    паритет со счётом — замок `test_own_lists_follow_counts_with_legacy`)."""
+    паритет со счётом — замок `test_own_lists_follow_counts_with_legacy`). Как и счёт, без
+    сборки кандидата: no-op `page_override` и хост, равный копии общих блоков, — «свои», хотя
+    перенос, строка и клон (`object_structure.looks_own`) — «наследует» (ловушка 20 карты)."""
     from django.db.models import Q
 
     from apps.core import object_structure
     from apps.tenants import siteconfig
 
-    blocks = (config or {}).get("page_blocks") or {}
+    blocks = object_structure.legacy_blocks(config)  # ревью M7a №1: пустой хост — общая
     legacy = Q(structure={})
     if kind == PROMO_GROUP:
         olds = [g for g, _l in _live_promo_groups() if siteconfig.promo_group_host(g) in blocks]
@@ -5081,7 +5141,7 @@ def counted_own(config: dict, r, obj) -> bool:
         return False
     if obj is None and r.kind != PROMO_GROUP:
         return False
-    blocks = (config or {}).get("page_blocks") or {}
+    blocks = object_structure.legacy_blocks(config)
     if object_structure.legacy_host(r, obj) in blocks:
         return True
     return r.kind not in (CATEGORY, PROMO_GROUP) and bool(getattr(obj, "page_override", None))

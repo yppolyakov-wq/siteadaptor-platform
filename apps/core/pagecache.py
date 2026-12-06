@@ -29,10 +29,12 @@ logger = logging.getLogger(__name__)
 
 #: FB-33 M5a-2: потолок TTL записи страницы 404, сек (рабочий — не больше PUBLIC_PAGE_CACHE_TTL)
 NOT_FOUND_CACHE_TTL = 60
+#: FB-33 K (9.10): замок прогрева записи 404 живёт не дольше, сек (держатель упал — истечёт)
+NOT_FOUND_LOCK_TTL = 10
 #: не чаще одной записи журнала о сбое кэша 404 за столько секунд на процесс
 NOT_FOUND_WARN_EVERY = 300
 #: когда процесс в последний раз писал о сбое кэша 404 (time.monotonic) — окно на операцию
-#: (`prepare`, `get`, `set`): отказ записи не прячется за отказом чтения
+#: (`prepare`, `get`, `set`, `lock`, `unlock`): отказ записи не прячется за отказом чтения
 _nf_warned_at: dict[str, float] = {}
 
 
@@ -121,6 +123,11 @@ def cached_not_found(request, render):
     тоже 404. Устаревание: поля бизнеса (имя, телефон, часы, цвет) версию не меняют — до TTL
     (минута) 404 может показать прежние, осознанно.
 
+    FB-33 K (9.10): промах GET греет один запрос — держатель замка (`cache.add`,
+    `NOT_FOUND_LOCK_TTL`), после `add` он перечитывает кэш (запись могла появиться между промахом
+    и замком). Остальные НЕ ждут — сон занял бы синхронный воркер, общий для всех витрин: рисуют
+    сами и не пишут. HEAD замок не берёт (запись он не пишет).
+
     Любой сбой самого кэшевого слоя (хост, сессия, ключ, Redis, проверка и упаковка записи) —
     страница всё равно рисуется, WARNING отсюда: внешний except обработчика ушёл бы в простую
     404 с ERROR. Сбой `render()` — не наш: он уходит вызывающему как есть."""
@@ -131,21 +138,54 @@ def cached_not_found(request, render):
         key = None
     if key is None:
         return render()
-    try:
-        hit = cache.get(key)
-        cached = _unpack(hit, status=404) if hit is not None else None
-    except Exception as exc:  # noqa: BLE001 — кэш недоступен: рисуем страницу
-        _warn_not_found_cache("get", exc)
-        cached = None
+    cached = _read_not_found(key)
     if cached is not None:
         return cached
-    response = render()
+    if request.method != "GET":
+        return render()
+    lock = f"{key}:lock"
+    if not _take_not_found_lock(lock):
+        # FB-33 K (9.10): запись греет другой запрос — не ждём, рисуем сами без записи
+        return render()
     try:
-        if request.method == "GET" and _cacheable(request, response, status=404):
-            cache.set(key, _pack(response), not_found_ttl())
-    except Exception as exc:  # noqa: BLE001
-        _warn_not_found_cache("set", exc)
+        cached = _read_not_found(key)
+        if cached is not None:
+            return cached
+        response = render()
+        try:
+            if _cacheable(request, response, status=404):
+                cache.set(key, _pack(response), not_found_ttl())
+        except Exception as exc:  # noqa: BLE001
+            _warn_not_found_cache("set", exc)
+    finally:
+        _release_not_found_lock(lock)
     return response
+
+
+def _take_not_found_lock(lock: str) -> bool:
+    """FB-33 K (9.10): замок прогрева записи 404 (`cache.add`); сбой кэша — греем без замка."""
+    try:
+        return bool(cache.add(lock, 1, NOT_FOUND_LOCK_TTL))
+    except Exception as exc:  # noqa: BLE001
+        _warn_not_found_cache("lock", exc)
+        return True
+
+
+def _release_not_found_lock(lock: str) -> None:
+    try:
+        cache.delete(lock)
+    except Exception as exc:  # noqa: BLE001 — замок истечёт сам по TTL
+        _warn_not_found_cache("unlock", exc)
+
+
+def _read_not_found(key: str) -> HttpResponse | None:
+    """Запись 404 из кэша; нет её или сбой кэша — None (сбой — WARNING)."""
+    try:
+        hit = cache.get(key)
+        return _unpack(hit, status=404) if hit is not None else None
+    except Exception as exc:  # noqa: BLE001
+        _warn_not_found_cache("get", exc)
+        return None
 
 
 def _nf_lookup_key(request) -> str | None:

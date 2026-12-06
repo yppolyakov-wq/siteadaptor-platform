@@ -62,3 +62,11 @@ def test_hook_is_registered_for_bash():
     ]
     assert any("guard-digest.py" in c for c in commands)
     assert any("push-main-guard.py" in c for c in commands)
+
+
+def test_merge_is_compared_with_the_incoming_branch():
+    # Свод `main` со стопкой 20 принёс отпечаток, пересчитанный там по ответу владельца: сравнение с
+    # HEAD приняло его за самовольный пересчёт и отклонило коммит слияния.
+    m = _mod()
+    assert m.diff_base("") == "HEAD"
+    assert m.diff_base("d9fff7670") == "d9fff7670"

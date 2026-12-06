@@ -66,7 +66,7 @@ item_lang`; хост своей страницы — `apps/tenants/siteconfig.py
   form_window_url`.
 
 **Строка страницы (M5b-2, V4):** ★-строка `__page` — правило только
-`apps/core/site_schema.py::page_row_ref` (звать С тенантом: без него ответ `__page` всегда);
+`apps/core/site_schema.py::page_row_ref` (с тенантом — по настройкам и заголовку страницы; без тенанта — `_may_have_page_row(code)`: объекты и мусор → "", S1 стопки 20);
 псевдоним старого `__title` — `site_schema.py::page_ref, is_title_alias`; окно ★ —
 `apps/core/page_window.py::pseudo_row, list_links`; метка заголовка — `site_schema.py::title_hint_at`
 (вне строк схемы); имя главного списка — `site_schema.py::main_list_name` (тенант обязателен, `blocks_for` зовёт его сам)

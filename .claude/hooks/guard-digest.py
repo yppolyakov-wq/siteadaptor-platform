@@ -43,10 +43,27 @@ def decision(command: str, diff: str):
     }
 
 
-def _diff() -> str:
-    # `git commit -a` берёт и неиндексированное — смотрим всё, что отличается от HEAD
+def _merge_head() -> str:
     done = subprocess.run(
-        ["git", "diff", "HEAD", "-U0", "--", "*.py"],
+        ["git", "rev-parse", "--verify", "--quiet", "MERGE_HEAD"],
+        capture_output=True,
+        text=True,
+        timeout=5,
+        check=False,
+    )
+    return done.stdout.strip() if done.returncode == 0 else ""
+
+
+def diff_base(merge_head: str) -> str:
+    """С чем сравнивать: при слиянии — с приходящей веткой (её отпечаток уже согласован там, где его
+    меняли; своя правка поверх неё останется видна), иначе — с HEAD (`git commit -a` берёт и
+    неиндексированное)."""
+    return merge_head or "HEAD"
+
+
+def _diff() -> str:
+    done = subprocess.run(
+        ["git", "diff", diff_base(_merge_head()), "-U0", "--", "*.py"],
         capture_output=True,
         text=True,
         timeout=10,

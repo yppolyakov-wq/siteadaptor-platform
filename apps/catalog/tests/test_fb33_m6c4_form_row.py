@@ -142,12 +142,14 @@ def _post_stay(user):
 
 
 def _post_event(user):
+    from apps.events import landing
     from apps.events.models import Event
     from apps.events.tests.test_fb33_e4_details_base import _data, _post
 
     ev = Event.objects.create(title="Konzert", starts_at=timezone.now())
     _window(ev)
     data = _data("event", ev, **{**STALE_TAB, "ps_layout": "tabs", "title": "Konzert neu"})
+    data["details_base"] = landing.fingerprint(ev)  # FB-33 стопка 20 E2: без него — отказ
     assert _post("event", ev, data).status_code == 302
     ev.refresh_from_db()
     assert ev.title == "Konzert neu", "форма события сохранилась"
@@ -155,12 +157,14 @@ def _post_event(user):
 
 
 def _post_tour(user):
+    from apps.events import landing
     from apps.events.models import Tour
     from apps.events.tests.test_fb33_e4_details_base import _data, _post
 
     tour = Tour.objects.create(title="Rheinsteig", slug=f"rhein-{uuid.uuid4().hex[:6]}")
     _window(tour)
     data = _data("tour", tour, **{**STALE_TAB, "ps_layout": "tabs", "title": "Rheinsteig neu"})
+    data["details_base"] = landing.fingerprint(tour)  # FB-33 стопка 20 E2: без него — отказ
     assert _post("tour", tour, data).status_code == 302
     tour.refresh_from_db()
     assert tour.title == "Rheinsteig neu", "форма тура сохранилась"
@@ -480,6 +484,19 @@ def _panel(html: str, name: str) -> str:
     return html[start : end if end != -1 else len(html)]
 
 
+def _after_fieldset(html: str, marker: str) -> str:
+    """Разметка после закрытия fieldset с `marker` — по счёту вложенных fieldset (стопка 20
+    M7a, 18d-6: не первый `</fieldset>`)."""
+    pos = html.rfind("<fieldset", 0, html.find(marker))
+    assert pos != -1, marker
+    depth = 0
+    for m in re.finditer(r"<fieldset\b|</fieldset>", html[pos:]):
+        depth += -1 if m.group().startswith("</") else 1
+        if depth == 0:
+            return html[pos + m.end() :]
+    raise AssertionError(f"fieldset {marker} не закрыт")
+
+
 def test_m6c4_1_product_page_row_in_basics(user, site):
     """32: строка «Seite im Shop» товара — внизу вкладки «Basics», не в «Marketing»;
     Kartenform и FAQ — в «Marketing», поле `card_style` на странице ровно одно."""
@@ -492,9 +509,9 @@ def test_m6c4_1_product_page_row_in_basics(user, site):
     assert 'name="card_style"' not in row
     assert 'name="card_style"' in markt and html.count('name="card_style"') == 1
     assert "data-product-faq" in markt
-    # строка — последняя в «Basics»: после неё в панели нет полей формы
-    tail = grund[grund.find("data-object-page-row") :]
-    assert "<input" not in tail.split("</fieldset>", 1)[1].split("<script", 1)[0]
+    # строка — последняя в «Basics»: после её fieldset (с вложенными) в панели нет полей формы
+    after = _after_fieldset(grund, "data-object-page-row")
+    assert "<input" not in after.split("<script", 1)[0]
 
 
 def test_m6c4_1_leave_texts():

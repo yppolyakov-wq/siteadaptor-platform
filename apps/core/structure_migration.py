@@ -22,6 +22,7 @@ FB-33 стопка 19 M6g1: вид `text` (своя страница, хост `
 from __future__ import annotations
 
 import logging
+import time
 from collections import Counter, defaultdict
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -44,8 +45,14 @@ MEMO_VERSION = 3
 EMPTY_LH = os_.fingerprint({})
 #: виды, чей старый хост переходит к другому объекту (слаг категории и своей страницы
 #: освобождается и занимается заново); у остальных хост привязан к pk / ключу и чужим не
-#: бывает (ревью №1, M6g1 К18)
-CLAIM_KINDS = frozenset({"category", "text"})
+#: бывает (ревью №1, M6g1 К18). Выводится из `KINDS` (O2, 19-claim-kinds): хост не
+#: `<kind>:<hex>` (`object_page=False`), а по слагу объекта — у модели вида есть поле `slug`
+#: (группа акций держит хост по ключу).
+CLAIM_KINDS = frozenset(
+    code
+    for code, spec in os_.KINDS.items()
+    if not spec.object_page and any(f.name == "slug" for f in os_.model_of(code)._meta.get_fields())
+)
 #: M6g1 (E1): виды, у которых объект, рождённый «наследует» (`{"v": 1}` без пометок), может
 #: держать старые данные — блоки на хосте по слагу писали вкладка формы и импорт (список —
 #: у писателя: его пользовательская запись хранит `lh`, G1)
@@ -80,7 +87,8 @@ class Report:
     dry_run: bool = False
     own: Counter = field(default_factory=Counter)
     inherit: Counter = field(default_factory=Counter)
-    busy: Counter = field(default_factory=Counter)  # строки, пропущенные `skip_locked`
+    # строки, пропущенные `skip_locked`; у отката — занятые дольше `lock_timeout` (M7a)
+    busy: Counter = field(default_factory=Counter)
     skipped: dict = field(default_factory=lambda: defaultdict(list))
     notes: dict = field(default_factory=lambda: defaultdict(list))
     failed: list = field(default_factory=list)  # (вид, pk, тип ошибки)
@@ -136,42 +144,9 @@ def _fresh_config(tenant) -> dict:
     return Tenant.objects.filter(pk=tenant.pk).values_list("site_config", flat=True).first() or {}
 
 
-def _legacy_data(config, r: os_.Ref, obj) -> dict:
-    """Старые данные страницы (сырой конфиг): `page_override`, строки и переводы старого
-    хоста, свой код шаблона (у группы — `promo_groups[key].style`, §8.1 №9). Вид типа в той же
-    записи (`card`, `layout`) — текущие данные (§4.2, §7.2a №1: их пишут экран типов и охват
-    «Den ganzen Typ»), в старые не входит (M6b4.1). Пустые части не входят."""
-    cfg = config if isinstance(config, dict) else {}
-    host = os_.legacy_host(r, obj)
-    data: dict = {}
-    override = getattr(obj, "page_override", None) if obj is not None else None
-    if override:
-        data["override"] = override
-    rows = (cfg.get("page_blocks") or {}).get(host) if host else None
-    if rows:
-        data["host"] = rows
-    tr = {}
-    for lang, layer in (cfg.get("i18n") or {}).items():
-        over = (layer.get("page_blocks") or {}).get(host) if isinstance(layer, dict) else None
-        if over:
-            tr[lang] = over
-    if tr:
-        data["i18n"] = tr
-    style = getattr(obj, "page_style", "") if obj is not None else ""
-    if style:
-        data["style"] = style
-    if r.kind == "promo_group":
-        from apps.promotions import promo_types
-
-        code = promo_types.settings_for(cfg.get("promo_groups"), r.key).get("style")
-        if code:
-            data["group_style"] = code
-    return data
-
-
 def legacy_hash(config, r: os_.Ref, obj) -> str:
     """`lh` — sha1 старых данных страницы; `EMPTY_LH` — их нет."""
-    return os_.fingerprint(_legacy_data(config, r, obj))
+    return os_.fingerprint(os_.legacy_data(config, r, obj))
 
 
 # ───────── подпись вида (§8.1 №4) ─────────
@@ -293,10 +268,16 @@ def _objects(kind: str):
             yield os_.Ref(kind, o.pk), o
         return
     pages = {p.key: p for p in os_.model_of(kind).objects.all()}
-    for key in sorted({k for k, _label in os_._live_groups()}):
+    for key in sorted({k for k, _label in os_.live_groups()}):
         page = pages.get(key)
         if page is None or page.structure == {}:
             yield os_.Ref(kind, key), page
+
+
+def _out_of_time(state: dict) -> bool:
+    """Срок шага (`--max-seconds`) вышел — объект не начинается (ревью O2 №3)."""
+    deadline = state.get("deadline")
+    return deadline is not None and time.monotonic() >= deadline
 
 
 def _born(kind: str, config):
@@ -384,7 +365,7 @@ def _scan_hosts(raw: dict, norm: dict, report: Report) -> None:
     kept = set(norm.get("page_blocks") or {})
     objects: dict = defaultdict(dict)
     slugs: dict = {}
-    groups = {siteconfig.promo_group_host(k) for k, _label in os_._live_groups()}
+    groups = {siteconfig.promo_group_host(k) for k, _label in os_.live_groups()}
     for host in hosts:
         if siteconfig.is_promo_group_host(host):
             if host not in groups:
@@ -563,6 +544,9 @@ def _mark_mass(tenant, state: dict, kind: str, items: list, report: Report) -> N
     size = os_.MIGRATE_BATCH
     for start in range(0, len(pks), size):
         batch = pks[start : start + size]
+        if _out_of_time(state):
+            report.left[kind] += len(batch)
+            continue
         if state["dry_run"]:
             report.inherit[kind] += len(batch)
             continue
@@ -618,18 +602,8 @@ def _prepare(state: dict, r: os_.Ref, obj) -> tuple:
     lh) либо исключение проверки."""
     config = state["config"]
     lh = legacy_hash(config, r, obj)
-    body = os_.candidate(config, r, obj, legacy=True)
-    norm = os_._norm(config)
-    value = os_._check(
-        r, os_.materialize(r.kind, {**body, "src": "migrate"}), system=True, config=norm
-    )
-    shared = os_._check(
-        r, os_.materialize(r.kind, os_.inherit_body(config, r)), system=True, config=norm
-    )
-    plain = {k: v for k, v in value.items() if k not in os_.SYSTEM_KEYS}
-    if plain == {k: v for k, v in shared.items() if k not in os_.SYSTEM_KEYS}:
-        return None, lh
-    return plain, lh
+    # одно правило со строкой «Seite im Shop» и клоном (`os_.looks_own`, ревью M7a №1)
+    return os_.legacy_body(config, r, obj), lh
 
 
 def _invalid(state, kind: str, ident: str, exc: Exception, report: Report) -> None:
@@ -684,7 +658,7 @@ def _one(tenant, state, r, obj, lh, report, render_check, verified) -> None:
 
     kind, ident = r.kind, _ident(r)
     born = _is_born(obj)
-    memo_key = f"{kind}:{r.key}"
+    memo_key = os_.skipped_key(r)
     old = state["memo"].get(memo_key)
     if old is not None and old == _stamp(obj, state["hash"]):
         report.skipped[SKIP_UNCHANGED].append((kind, ident))
@@ -767,6 +741,9 @@ def _step(tenant, state, kind, r, obj, report, render_check, verified, mass: lis
     """Один объект прохода: старые данные → пустые в массовую пометку, иначе `_one`."""
     from apps.core.aufbau_draft import DraftConflict
 
+    if _out_of_time(state):
+        report.left[kind] += 1  # не дошли: повтор шага возьмёт
+        return
     ident = _ident(r)
     try:
         lh = legacy_hash(state["config"], r, obj)
@@ -810,13 +787,17 @@ def migrate_schema(
     dry_run: bool = False,
     render_check: Callable | None = None,
     verify_render: int | None = 3,
+    deadline: float | None = None,
 ) -> Report:
     """Перенос одной схемы (сайт соединения). `render_check(ref, obj, value) -> bool | None`
     — сверка HTML до и после (команда даёт помощник рендера; None — страницы нет, не
     сверено), не больше `verify_render` сверенных объектов на вид (None — все). Транзакцию не
     открывает: каждая запись — своя внешняя (`durable`), вызов внутри чужой транзакции —
     `RuntimeError` (Р3-D3). Сбой вида не останавливает остальные; памятка и сброс кэша —
-    в `finally`: записанные копии без сброса не остаются (ревью №6)."""
+    в `finally`: записанные копии без сброса не остаются (ревью №6). `deadline` — момент
+    `time.monotonic()`, после которого объекты не начинаются: начатый доигрывает, прочие —
+    `left` (ревью O2 №3: схема не держит ops-блокировку дольше срока шага); их записи
+    памятки пропусков теряются — повтор пересверит их заново (лишняя работа, не «Готово»)."""
     _assert_outermost()
     schema = getattr(tenant, "schema_name", "") or ""
     report = Report(schema=schema, dry_run=dry_run)
@@ -828,6 +809,7 @@ def migrate_schema(
         "new_memo": {},
         "series": defaultdict(list),
         "claimed": {},
+        "deadline": deadline,
     }
     _reload(tenant, state)
     try:
@@ -887,7 +869,7 @@ def undo_schema(tenant) -> Report:
 
 
 def _undo_objects(tenant, schema: str, report: Report) -> None:
-    from django.db import transaction
+    from django.db import OperationalError, transaction
 
     from apps.audit.services import audit_event
     from apps.core.aufbau_draft import DraftConflict
@@ -901,20 +883,43 @@ def _undo_objects(tenant, schema: str, report: Report) -> None:
             marked.exclude(structure__has_key="rows").order_by("pk").values_list("pk", flat=True)
         )
         if plain:
-            done = os_.unmark_batch(kind, plain)
+            # пачками здесь: записанные до занятой пачки — в `undone` и аудит (ревью M7a круг 2
+            # №1), в `busy` — только остаток (код ≠ 0, повтор отката), не сбой схемы
+            done = busy = 0
+            size = os_.MIGRATE_BATCH
+            for start in range(0, len(plain), size):
+                try:
+                    done += os_.unmark_batch(kind, plain[start : start + size])
+                except OperationalError as exc:
+                    if not config_migration.is_lock_timeout(exc):
+                        raise
+                    busy = len(plain) - start
+                    report.busy[kind] += busy
+                    break
             if done:
                 report.undone[kind] += done
-            if len(plain) > done:
-                report.left[kind] += len(plain) - done
-            audit_event(
-                action="m6_migrate_undo",
-                resource_type=kind,
-                resource_id=schema,
-                actor="migrate_object_structures",
-                context={"rows": done},
-                tenant_schema=schema,
-            )
-        copies = marked.filter(structure__has_key="rows").order_by("pk")
+            if len(plain) - busy > done:
+                report.left[kind] += len(plain) - busy - done
+            if done or not busy:
+                audit_event(
+                    action="m6_migrate_undo",
+                    resource_type=kind,
+                    resource_id=schema,
+                    actor="migrate_object_structures",
+                    context={"rows": done},
+                    tenant_schema=schema,
+                )
+        # O2 (19-claim-kinds): строка, ставшая системной страницей (`text_system_slugs`), —
+        # не объект своей структуры: писатель откажет `gone`, копия висела бы в `left`; её
+        # копия остаётся — заметкой-сведением в выводе (ревью O2 №5), код выхода не меняет
+        system = os_.not_objects_q(kind)
+        copies = marked.filter(structure__has_key="rows")
+        if system:
+            report.notes["system"] += [
+                (kind, str(pk))
+                for pk in copies.filter(system).order_by("pk").values_list("pk", flat=True)
+            ]
+        copies = copies.exclude(system).order_by("pk")
         for obj in copies.iterator(chunk_size=os_.MIGRATE_BATCH):
             r = os_.ref(kind, obj)
             ident = _ident(r)
@@ -935,6 +940,16 @@ def _undo_objects(tenant, schema: str, report: Report) -> None:
                     if not back:
                         raise DraftConflict()
             except (DraftConflict, SchemaError):
+                report.left[kind] += 1
+                continue
+            except OperationalError as exc:
+                if config_migration.is_lock_timeout(exc):
+                    # стопка 20 M7a: строку держит правка — `busy` (код ≠ 0, повтор отката),
+                    # не сбой; в `left` не идёт — счёт остатка команды не двоится
+                    report.busy[kind] += 1
+                    continue
+                _log_failure(exc, schema, kind, ident)
+                report.failed.append((kind, ident, type(exc).__name__))
                 report.left[kind] += 1
                 continue
             except Exception as exc:  # noqa: BLE001 — сбой объекта не роняет схему

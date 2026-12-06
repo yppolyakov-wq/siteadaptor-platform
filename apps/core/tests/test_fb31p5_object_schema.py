@@ -83,7 +83,6 @@ def test_own_order_only_where_order_moves():
     assert full[:2] == ["faq", "idea"] and set(full) == set(
         detail_parts.flow_section_keys("event_detail")  # FB-33 M2g: без разделов «на месте»
     )
-    assert object_structure.deviations(ev, "events") == 1
 
 
 # ── витрина ──
@@ -310,21 +309,6 @@ def test_object_edited_elsewhere_is_a_draft_conflict():
     b.post(seite=code, op="save")
     ev.refresh_from_db()
     assert ev.page_override == {"layout": "tabs"}, "чужая правка не перезаписана молча"
-
-
-def test_preview_of_the_object_draft_hides_the_section():
-    from apps.core import aufbau_draft
-
-    ev = og._event()
-    host = f"event:{ev.pk.hex}"
-    items = detail_parts.object_edit_rows({}, host, [])
-    for it in items:
-        if it.get("key") == "faq":
-            it["enabled"] = False
-    cfg = aufbau_draft.overlay({}, {"host": host, "items": items})
-    assert "faq" in object_structure.effective_hidden(cfg, "events", ev)
-    ev.refresh_from_db()
-    assert not ev.page_override, "превью не пишет в объект"
 
 
 def test_object_schema_marks_what_differs_from_all_pages():

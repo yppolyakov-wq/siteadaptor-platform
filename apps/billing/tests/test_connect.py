@@ -103,6 +103,31 @@ def test_set_connect_status_unknown_account_is_noop():
 # --- платежи на connected account (P2.5b/c) -------------------------------
 
 
+def _payments(monkeypatch, create):
+    """FB-33 D1: возврат и Checkout идут своим клиентом (`connect._payment_client`);
+    `create` получает параметры запроса, опции и аккаунт клиента одним набором, как раньше."""
+
+    def client(connect_id):
+        def call(params=None, options=None):
+            return create(**(params or {}), **(options or {}), stripe_account=connect_id)
+
+        class _Service:
+            create = staticmethod(call)
+
+        class _V1:
+            refunds = _Service
+
+            class checkout:  # noqa: N801
+                sessions = _Service
+
+        class _Client:
+            v1 = _V1
+
+        return _Client
+
+    monkeypatch.setattr(connect, "_payment_client", client)
+
+
 def test_connected_checkout_on_account_no_fee(monkeypatch, settings):
     settings.BILLING_APPLICATION_FEE_PERCENT = {}  # вариант B: комиссия 0
     captured = {}
@@ -111,7 +136,7 @@ def test_connected_checkout_on_account_no_fee(monkeypatch, settings):
         captured.update(kw)
         return {"url": "https://checkout/booking"}
 
-    monkeypatch.setattr(stripe.checkout.Session, "create", _create)
+    _payments(monkeypatch, _create)
     url = connect.connected_checkout_session(
         connect_id="acct_1",
         amount_cents=500,
@@ -137,7 +162,7 @@ def test_connected_checkout_includes_fee_when_set(monkeypatch, settings):
         captured.update(kw)
         return {"url": "u"}
 
-    monkeypatch.setattr(stripe.checkout.Session, "create", _create)
+    _payments(monkeypatch, _create)
     connect.connected_checkout_session(
         connect_id="acct_1",
         amount_cents=1000,
@@ -152,7 +177,7 @@ def test_connected_checkout_includes_fee_when_set(monkeypatch, settings):
 
 def test_refund_calls_stripe_on_account(monkeypatch):
     captured = {}
-    monkeypatch.setattr(stripe.Refund, "create", lambda **kw: captured.update(kw))
+    _payments(monkeypatch, lambda **kw: captured.update(kw))
     connect.refund(connect_id="acct_1", payment_intent="pi_9")
     assert captured == {"payment_intent": "pi_9", "stripe_account": "acct_1"}
 
@@ -168,7 +193,7 @@ def test_checkout_passes_payment_method_types(monkeypatch, settings):
         captured.update(kw)
         return {"url": "u"}
 
-    monkeypatch.setattr(stripe.checkout.Session, "create", _create)
+    _payments(monkeypatch, _create)
     connect.connected_checkout_session(
         connect_id="acct_1",
         amount_cents=1000,
@@ -190,7 +215,7 @@ def test_checkout_omits_payment_method_types_when_empty(monkeypatch, settings):
         captured.update(kw)
         return {"url": "u"}
 
-    monkeypatch.setattr(stripe.checkout.Session, "create", _create)
+    _payments(monkeypatch, _create)
     for empty in ([], None):
         captured.clear()
         connect.connected_checkout_session(

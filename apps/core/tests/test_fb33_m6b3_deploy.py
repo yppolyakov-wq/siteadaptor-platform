@@ -7,7 +7,7 @@
 
 Шаг — функция bash `migrate_structures_step`; замок (ревью №9) не только читает текст, но и
 исполняет её с заглушками `$COMPOSE` / `warn_step`: код выхода ≠ 0 — предупреждение в сводке,
-0 — нет; `--residue` — после переноса и при любом его исходе.
+0 — нет; `--residue` — при коде ≠ 0 (по всем схемам, для сведения; O2/18d-5, ревью O2 №4).
 """
 
 from __future__ import annotations
@@ -45,7 +45,9 @@ def _step_body(text: str) -> str:
 def test_deploy_sh_migrate_structures_locked_and_last():
     text = _text()
     body = _step_body(text)
-    runs = [ln for ln in body.splitlines() if re.search(rf"\b{COMMAND}\b(?!\s+--)", ln)]
+    runs = [
+        ln for ln in body.splitlines() if re.search(rf"\b{COMMAND}\b(?!\s+--(?:residue|undo))", ln)
+    ]
     runs = [ln for ln in runs if "manage.py" in ln and not ln.lstrip().startswith("echo")]
     assert len(runs) == 1, runs
     line = runs[0]
@@ -92,19 +94,37 @@ def _run_step(tmp_path, run_rc: int, residue_rc: int) -> tuple[list[str], list[s
 
 
 @pytest.mark.parametrize(
-    ("run_rc", "residue_rc", "want"),
+    ("run_rc", "residue_rc", "want", "residue_runs"),
     [
-        (0, 0, []),
-        (1, 0, [COMMAND]),
-        (75, 0, [COMMAND]),
-        (0, 1, [f"{COMMAND} --residue"]),
-        (1, 1, [COMMAND, f"{COMMAND} --residue"]),
+        # O2/18d-5: перенос сам сверяет остаток (M6b3.1 R3) — «0» значит и остатка нет,
+        # второй обход не нужен; сбой — одно предупреждение, остаток уже в его выводе
+        (0, 0, [], False),
+        (0, 1, [], False),
+        # ревью O2 №4: сбой / срок — сверка переноса только по дошедшим схемам: остаток по
+        # всем — для сведения, без второго WARN
+        (1, 0, [COMMAND], True),
+        (1, 1, [COMMAND], True),
+        # блокировку не дождались — перенос не шёл: остаток — для сведения, без второго WARN
+        (75, 0, [COMMAND], True),
+        (75, 1, [COMMAND], True),
     ],
 )
-def test_deploy_step_warns_by_exit_code(tmp_path, run_rc, residue_rc, want):
+def test_deploy_step_warns_by_exit_code(tmp_path, run_rc, residue_rc, want, residue_runs):
     warns, calls = _run_step(tmp_path, run_rc, residue_rc)
     assert warns == want
-    assert len(calls) == 2, "остаток считается при любом исходе переноса"
+    assert len(calls) == (2 if residue_runs else 1), calls
     assert "run_locked" in calls[0] and "OPS_LOCK_TIMEOUT" in calls[0]
-    assert calls[0].rstrip().endswith(COMMAND)
+    # O2/18c-5: шаг ограничен по времени — бюджет команде, она останавливается между схемами
+    assert re.search(rf"\b{COMMAND} --max-seconds \S+$", calls[0].rstrip()), calls[0]
+    if residue_runs:
+        assert calls[1].rstrip().endswith(f"{COMMAND} --residue")
+
+
+@pytest.mark.parametrize("run_rc", [1, 2])
+def test_deploy_step_residue_for_failed_schema(tmp_path, run_rc):
+    """Ревью O2 №4: перенос упал или не дошёл до схем (срок) — его остаток только по дошедшим;
+    `--residue` по всем — для сведения, без второго предупреждения."""
+    warns, calls = _run_step(tmp_path, run_rc, 1)
+    assert warns == [COMMAND]
+    assert len(calls) == 2, calls
     assert calls[1].rstrip().endswith(f"{COMMAND} --residue")

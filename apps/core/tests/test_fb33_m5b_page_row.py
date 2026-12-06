@@ -35,6 +35,7 @@ from django.test.utils import CaptureQueriesContext
 from apps.catalog.models import Product
 from apps.core import aufbau_draft, site_schema, window_links
 from apps.core.modules import default_disabled_for
+from apps.core.tests import dom
 from apps.core.tests.test_fb27_r2_draft import Browser
 from apps.core.tests.test_fb33_m3_window_before import CFG, _panel
 from apps.tenants import siteconfig
@@ -126,10 +127,11 @@ def test_screen_row_follows_the_view_rule(bt):
         if shown:
             assert 'data-schema-block="__page" aria-current="true"' in html, row.code
             assert 'value="window_done"' in panel, f"{row.code}: строка открыта — окно есть (L5)"
-            assert re.search(
-                r'id="schema-panel-title"[^>]*>(Einstellungen der Seite|Seitentitel und Seite)<',
-                panel,
-            )
+            title = dom.parse(panel).find(id="schema-panel-title")
+            assert title is not None and title.text in (
+                "Einstellungen der Seite",
+                "Seitentitel und Seite",
+            ), (bt, row.code)
         else:
             assert 'value="window_done"' not in panel, f"{row.code}: окна `__page` нет"
         if site_schema.is_object_code(row.code):

@@ -293,7 +293,7 @@ def test_content_fields_derived_from_home_texts():
     names = [n for key in home_texts.CONTENT_KEYS for n in home_texts.names(key)]
     assert tuple(siteconfig.CONTENT_FIELDS[: len(names)]) == tuple(names)
     extra = set(siteconfig.CONTENT_FIELDS) - set(names)
-    assert extra == {"faq_text", "faq_present", "usp_text"}, "FAQ и полоса — не home_texts"
+    assert extra == {"faq_text", "faq_present"}, "FAQ — не home_texts"
 
 
 def test_parse_content_sections_composes_one_parser():

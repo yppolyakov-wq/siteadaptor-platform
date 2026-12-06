@@ -161,5 +161,14 @@ def test_section_markup_matches_the_snapshot_taken_before_lb4c(name):
     if WRITE:
         GOLDEN.mkdir(exist_ok=True)
         path.write_text(html + "\n", encoding="utf-8")
-    expected = _SHORT_DATE.sub("<dm>", path.read_text(encoding="utf-8").strip())
+    expected = path.read_text(encoding="utf-8").strip()
     assert html == expected, f"разметка секции {name} изменилась"
+
+
+@pytest.mark.parametrize("path", sorted(GOLDEN.glob("*.html")), ids=lambda p: p.stem)
+def test_golden_files_are_stored_masked(path):
+    """8.13: эталон на диске уже нормализован — тем же `_normalize`, каким его пишет `LB4C_WRITE`
+    (даты — маской `<dm>`/`<date>`, не числом календаря). Иначе замок сравнивал бы с
+    подчищенной на лету копией, а настоящий снимок «протухал» бы вместе с датой."""
+    text = path.read_text(encoding="utf-8")
+    assert text.strip() == _normalize(text), f"{path.name}: переснять `LB4C_WRITE=1`"

@@ -180,6 +180,13 @@
   `apps/imports/management/commands/update_prices.py`, `apps/imports/management/commands/cleanup_import_files.py`.
 - Миграции склада: `apps/inventory/migrations/` (в списке «к деплою» из CLAUDE.md §3 приложения нет).
 
+### Стопка 20 (FB-33): новые имена (map_drift при закрытии стопки)
+
+- `apps/core/csv_safe.py::csv_unsafe` — обратное к `csv_safe` для импорта: снимает защитный апостроф (`'=…`), чтобы CSV ходил туда-обратно; зовёт `apps/imports/processors/product.py`. `apps/core/csv_safe.py::DANGEROUS_PREFIXES` — префиксы, которые нейтрализует `csv_safe`.
+- `apps/core/middleware.py::CSPNonce` и `apps/core/middleware.py::CSP_NONCE_IN_HEADER` (FB-33 E1) — описано в карте `docs/codemap-cabinet.md` (раздел «Стопка 20»).
+- `apps/core/pagecache.py::NOT_FOUND_LOCK_TTL` — описано в карте `docs/codemap-storefront.md` (раздел «Стопка 20»).
+- `apps/tenants/siteconfig.py::list_matches` — описано в карте `docs/codemap-i18n.md` (раздел «Стопка 20»).
+
 ## 7. Замки и эталоны
 
 | Что стережёт | Файл |

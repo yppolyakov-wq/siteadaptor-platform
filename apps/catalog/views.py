@@ -17,6 +17,7 @@ from django.views.decorators.http import require_POST
 
 from apps.core import card_forms, freshness, object_structure, vat
 from apps.core.archetypes import FOOD_BUSINESS_TYPES as _FOOD_BUSINESS_TYPES
+from apps.core.csv_safe import csv_safe
 from apps.core.i18n_input import apply_i18n_overlay, extra_locales, i18n_inputs_for
 from apps.core.richtext import clean_input
 from apps.inventory.services import log_catalog_change
@@ -1568,20 +1569,20 @@ def products_export_csv(request):
         desc = p.description if isinstance(p.description, dict) else {}
         writer.writerow(
             [
-                _csv_safe(name.get("de", "")),
-                _csv_safe(name.get("en", "")),
-                _csv_safe(desc.get("de", "")),
-                _csv_safe(desc.get("en", "")),
-                _csv_safe(p.sku),
-                _csv_safe(p.gtin),
+                csv_safe(name.get("de", "")),
+                csv_safe(name.get("en", "")),
+                csv_safe(desc.get("de", "")),
+                csv_safe(desc.get("en", "")),
+                csv_safe(p.sku),
+                csv_safe(p.gtin),
                 p.base_price,
                 "" if p.list_price is None else p.list_price,
                 "" if p.cost_price is None else p.cost_price,
                 p.vat_rate,
-                _csv_safe(p.currency),
+                csv_safe(p.currency),
                 "" if p.stock_quantity is None else p.stock_quantity,
-                _csv_safe(p.category.slug) if p.category_id else "",
-                _csv_safe(p.brand),
+                csv_safe(p.category.slug) if p.category_id else "",
+                csv_safe(p.brand),
                 "1" if p.is_active else "0",
                 *("" if v is None else v for v in (p.shipping_weight_g, p.length_cm, p.width_cm)),
                 "" if p.height_cm is None else p.height_cm,
@@ -1591,12 +1592,6 @@ def products_export_csv(request):
         rows += 1
     roles.audit_export(request, "products", rows)
     return response
-
-
-def _csv_safe(value) -> str:
-    """Защита от CSV-инъекции формул (=, +, -, @ в начале ячейки → апостроф)."""
-    text = str(value or "")
-    return "'" + text if text[:1] in ("=", "+", "-", "@", "\t", "\r") else text
 
 
 @login_required

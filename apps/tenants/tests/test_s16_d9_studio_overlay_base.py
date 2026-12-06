@@ -179,14 +179,14 @@ def test_studio_ru_save_keeps_german_usp_base():
     assert cfg["i18n"]["ru"]["usp_bar"] == USP_RU
 
 
-def test_studio_ru_usp_edit_goes_to_translation():
-    """Пункты прислала форма (старый черновик, демо-кит) в ru: правка — в перевод, база цела."""
+def test_studio_ru_save_ignores_posted_usp_text():
+    """M7d: пункты полосы доверия Студия не пишет (второго писателя нет): поле `usp_text`,
+    пришедшее в ru, ни базу, ни перевод не меняет — их правит «Seitenaufbau»."""
     tenant = _tenant({"usp_bar": USP_DE, "i18n": {"ru": {"usp_bar": USP_RU}}})
     usp_text = "clock | Быстро | За 2 дня\nbio | Свежо"
     cfg = _studio_save(tenant, {"content_sections_present": "1", "usp_text": usp_text})
     assert cfg["usp_bar"] == USP_DE
-    assert cfg["i18n"]["ru"]["usp_bar"][0] == {"label": "Быстро", "text": "За 2 дня"}
-    assert cfg["i18n"]["ru"]["usp_bar"][1] == {"label": "Свежо"}
+    assert cfg["i18n"]["ru"]["usp_bar"] == USP_RU
 
 
 # --- класс: ни один ключ с переводом не уходит в базу ---------------------------------
@@ -297,15 +297,13 @@ def test_usp_overlay_key_is_label():
 USP_EN = [{"label": "Fast", "text": "In 1 day"}, {"label": "Fresh"}]
 
 
-def test_studio_ru_usp_label_rename_goes_to_translation():
+def test_studio_ru_save_keeps_every_usp_translation():
     tenant = _tenant(
         {"usp_bar": USP_DE, "i18n": {"ru": {"usp_bar": USP_RU}, "en": {"usp_bar": USP_EN}}}
     )
-    usp_text = "clock | Очень быстро | За 1 день\nbio | Свежо"
-    cfg = _studio_save(tenant, {"content_sections_present": "1", "usp_text": usp_text})
+    cfg = _studio_save(tenant, {"content_sections_present": "1"})
     assert cfg["usp_bar"] == USP_DE
-    assert cfg["i18n"]["ru"]["usp_bar"][0] == {"label": "Очень быстро", "text": "За 1 день"}
-    assert cfg["i18n"]["ru"]["usp_bar"][1] == {"label": "Свежо"}
+    assert cfg["i18n"]["ru"]["usp_bar"] == USP_RU
     assert cfg["i18n"]["en"]["usp_bar"] == USP_EN
 
 

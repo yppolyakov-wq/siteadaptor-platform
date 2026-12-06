@@ -198,6 +198,12 @@ False) `apps/core/readiness.py::sell_allowed` всегда True.
   `health/ready/`, не `apps/core/readiness.py`). Миграций у области не было со времён
   `Membership.permissions`.
 
+### Стопка 20 (FB-33): новые имена (map_drift при закрытии стопки)
+
+- `apps/core/deal_card.py::refund_open_flag` — описано в карте `docs/codemap-deals-money.md` (раздел «Стопка 20»).
+- `apps/core/middleware.py::CSPNonce` и `apps/core/middleware.py::CSP_NONCE_IN_HEADER` (FB-33 E1) — nonce инлайн-скриптов ответа (`request.csp_nonce`); в заголовок CSP попадает, только если шаблон его вывел и флаг включён (по умолчанию выключен, политика прежняя); создаёт его CSP-middleware того же файла.
+- `apps/tenants/siteconfig.py::list_matches` — описано в карте `docs/codemap-i18n.md` (раздел «Стопка 20»).
+
 ## 7. Замки и эталоны
 
 | Что стережёт | Тест |

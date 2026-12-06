@@ -1298,20 +1298,6 @@ def _list_rows(rows) -> list[dict]:
     ]
 
 
-def _list_blocks_of(cfg: dict) -> list[dict]:
-    """Блоки «Liste» конфига в порядке обхода: главная, затем страницы."""
-    found: list = []
-    sections = cfg.get("sections")
-    if isinstance(sections, list):
-        found.extend(sections)
-    pages = cfg.get("page_blocks")
-    if isinstance(pages, dict):
-        for rows in pages.values():
-            if isinstance(rows, list):
-                found.extend(rows)
-    return _list_rows(found)
-
-
 def _axis_int(raw, low: int, high: int) -> int:
     try:
         value = int(raw)
@@ -1368,7 +1354,7 @@ def type_scope_kind(item) -> str:
     return kind if kind and any(item["data"].get(axis) for axis in _VIEW_AXES) else ""
 
 
-def apply_type_scope(cfg: dict, ids=None, rows=None) -> None:
+def apply_type_scope(cfg: dict, ids, rows) -> None:
     """LB-1b: блоки в режиме «Den ganzen Typ» отдают свой вид ТИПУ акции.
 
     Для блока `list` с источником «Aktionen», типом и хотя бы одной своей осью вида
@@ -1380,12 +1366,12 @@ def apply_type_scope(cfg: dict, ids=None, rows=None) -> None:
     FB-33 M4c: охват выбирают в окне блока, черновик страницы держит выбор отдельно от
     данных блока (`aufbau_draft.SCOPE_KEY`): `ids` — {id блока: тип на момент выбора} (тип
     у блока уже другой — вид не уходит), `rows` — строки страницы черновика (блоки других
-    страниц не обходятся). Без `rows` — весь конфиг: страховка, сметает служебный `scope`
-    из старых данных формы Студии (в конфиге он не остаётся ни у одного блока).
+    страниц не обходятся); оба аргумента обязательны (M7d). Нет строк (`rows` пуст или None) —
+    делать нечего, весь конфиг не обходится (служебный `scope` в конфиге не хранится).
     """
     if not isinstance(cfg, dict):
         return
-    items = _list_blocks_of(cfg) if rows is None else _list_rows(rows)
+    items = _list_rows(rows)
     types = _scope_items(cfg, items, ids if isinstance(ids, dict) else {}, None)
     if types is not None:
         cfg["promo_groups"] = types

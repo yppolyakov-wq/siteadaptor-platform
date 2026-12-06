@@ -26,7 +26,7 @@ LEGACY_STANDS = frozenset(
     ais5_translate_stand.py ais7_text_draft_stand.py assistant_a0_stand.py
     assistant_ai_stand.py assistant_help_stand.py aufbau_owner_stand.py aufbau_stand.py
     content_pages_stand.py design_stand.py editor_p5_stand.py editor_p5b_stand.py
-    editor_photo_stand.py fb33_m1_card_stand.py fb33_m2b2a_faq_stand.py
+    editor_photo_stand.py fb33_m2b2a_faq_stand.py
     fb33_m2b2b_faq_stand.py fb33_m2c_quick_links_stand.py fb33_m2i34_c5_window_stand.py
     fb33_m2i34_cart_stand.py fb33_m2i5b_i18n_stand.py fb33_m2i5c_translate_stand.py
     fb33_m35b_stand.py fb33_m35c_i18n_stand.py fb33_m37_preview_stand.py fb33_m3_3_stand.py

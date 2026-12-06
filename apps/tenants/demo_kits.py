@@ -25044,7 +25044,7 @@ def _host_ref(host: str, tenant):
     return r, obj
 
 
-def _hosts_to_structures(tenant, cfg: dict, key: str) -> dict:
+def _hosts_to_structures(tenant, cfg: dict, key: str, busy: list | None = None) -> dict:
     """FB-33 M6b4 (план M6 §7.6, §4.4 №1): хосты категорий, акций и групп кита
     (`catalog:<slug>` из спеки, строки своих шаблонов после `migrate_objects`), с M6g2 — и
     свои страницы (`seite:<slug>`; Kombi, блог, учитель — `<kind>:<hex>`) превращаются в
@@ -25052,7 +25052,10 @@ def _hosts_to_structures(tenant, cfg: dict, key: str) -> dict:
     и убираются из конфига вместе с их позиционными переводами (`i18n.<язык>.page_blocks`).
     Хост без живого объекта или с выключенным типом страницы — мёртвые данные: снимается с
     записью в журнал. Писатель проверяет копию по конфигу сайта соединения: на время записи
-    `tenant.site_config` — собираемый конфиг, соединение — на тенанте кита."""
+    `tenant.site_config` — собираемый конфиг, соединение — на тенанте кита. Хост, чья строка
+    занята (`_SeedBusy`), изменена параллельно (`DraftConflict`) или с ошибкой данных кита,
+    остаётся старым и дописывается в `busy` (ревью O2 №2, круг 2 №1: пересев называет кит
+    сбойным, отпечаток не ставит)."""
     import logging
 
     from django_tenants.utils import tenant_context
@@ -25088,9 +25091,11 @@ def _hosts_to_structures(tenant, cfg: dict, key: str) -> dict:
                 try:
                     body = os_.candidate(cfg, r, obj, legacy=True)
                     base = os_.fingerprint(obj.structure if obj is not None else {})
-                    os_.write_system(r, body, caller="seed", src="seed", base=base)
-                except (DraftConflict, ValueError) as exc:  # SchemaError — ValueError
+                    _seed_write(r, body, base)
+                except (DraftConflict, ValueError, _SeedBusy) as exc:  # SchemaError — ValueError
                     skipped += 1
+                    if busy is not None:
+                        busy.append(_unwritten(host, exc))
                     log.warning(
                         "apply_kit %s: page host kept, structure not written: %s (%s: %s)",
                         key,
@@ -25117,14 +25122,54 @@ def _hosts_to_structures(tenant, cfg: dict, key: str) -> dict:
     return out
 
 
-def _mark_legacy_groups(tenant, cfg: dict, key: str) -> dict:
+class _SeedBusy(Exception):
+    """Строка сайта или объекта занята дольше `config_migration.LOCK_TIMEOUT` (O2, 18d-7)."""
+
+
+def _unwritten(host: str, exc: Exception) -> str:
+    """Запись `busy` о хосте без структуры: занятая строка — сам хост; параллельный писатель
+    (`DraftConflict`) и ошибка данных кита (`ValueError`/`SchemaError`) — с причиной (ревью O2,
+    круг 2 №1: не тихий пропуск — кит в сбоях, отпечаток не ставится)."""
+    return host if isinstance(exc, _SeedBusy) else f"{host} ({type(exc).__name__})"
+
+
+def _seed_write(r, body, base: str) -> None:
+    """Запись структуры сидером (`write_system(caller="seed")`) — своя транзакция с
+    `lock_timeout` переноса (O2, 18d-7): пересев под `run_locked` не висит на строке, которую
+    держит правка в кабинете демо. Занято — `_SeedBusy` (хост остаётся старым, посев идёт
+    дальше, кит — в сбоях); прочие сбои базы — наверх. `SET LOCAL` во внешней транзакции
+    пережил бы точку сохранения — прежнее значение возвращается тут же (ревью O2 №6)."""
+    from django.db import OperationalError, connection, transaction
+
+    from apps.core import config_migration
+    from apps.core import object_structure as os_
+
+    try:
+        with transaction.atomic():
+            with connection.cursor() as cur:
+                cur.execute("SELECT current_setting('lock_timeout')")
+                was = cur.fetchone()[0]
+                cur.execute(
+                    "SELECT set_config('lock_timeout', %s, true)", [config_migration.LOCK_TIMEOUT]
+                )
+            os_.write_system(r, body, caller="seed", src="seed", base=base)
+            with connection.cursor() as cur:
+                cur.execute("SELECT set_config('lock_timeout', %s, true)", [was])
+    except OperationalError as exc:
+        if config_migration.is_lock_timeout(exc):
+            raise _SeedBusy() from exc
+        raise
+
+
+def _mark_legacy_groups(tenant, cfg: dict, key: str, busy: list | None = None) -> dict:
     """FB-33 M6b4.1 (план M6 §7.6, §8.1 №1, №9): живые группы акций, у которых после
     `_hosts_to_structures` остались старые данные (код шаблона `promo_groups[key].style` без
     своего хоста), но нет страницы с `v`, кит помечает «наследует» писателем
     (`write_system(None, caller="seed")`) — как их пометил бы перенос. Код шаблона у групп
     со страницей `v` не читается (§8.1 №9) и новым кодом не пишется (FB-31.7 B1b-2) — кит его
     из записи убирает; вид типа (`card`, `layout`) остаётся. Иначе каждый пересев давал
-    остаток шага [8] (`legacy` / `no_lh`). → конфиг кита."""
+    остаток шага [8] (`legacy` / `no_lh`). Непомеченная группа — в `busy` (ревью O2 №2, круг 2);
+    сбой чтения групп — наверх (ревью O2 №1: кит в сбоях, не «групп нет»). → конфиг кита."""
     import logging
 
     from django_tenants.utils import tenant_context
@@ -25142,7 +25187,9 @@ def _mark_legacy_groups(tenant, cfg: dict, key: str) -> dict:
         with tenant_context(tenant):
             model = os_.model_of("promo_group")
             pages = {p.key: p for p in model.objects.all()}
-            for group in sorted({k for k, _label in os_._live_groups()}):
+            # O2 (18d-7, ревью №1): публичный строгий вход — сбой чтения групп роняет кит (без
+            # отпечатка: `--changed` повторит), а не молча оставляет группы непомеченными
+            for group in sorted({k for k, _label in os_.live_groups()}):
                 page = pages.get(group)
                 if page is not None and page.structure != {}:
                     continue
@@ -25150,8 +25197,10 @@ def _mark_legacy_groups(tenant, cfg: dict, key: str) -> dict:
                 if structure_migration.legacy_hash(cfg, r, page) == structure_migration.EMPTY_LH:
                     continue
                 try:
-                    os_.write_system(r, None, caller="seed", src="seed", base=os_.fingerprint({}))
-                except (DraftConflict, ValueError) as exc:  # SchemaError — ValueError
+                    _seed_write(r, None, os_.fingerprint({}))
+                except (DraftConflict, ValueError, _SeedBusy) as exc:  # SchemaError — ValueError
+                    if busy is not None:
+                        busy.append(_unwritten(siteconfig.promo_group_host(group), exc))
                     logging.getLogger(__name__).warning(
                         "apply_kit %s: promo group not marked: %s (%s)",
                         key,
@@ -25173,12 +25222,14 @@ def _mark_legacy_groups(tenant, cfg: dict, key: str) -> dict:
     return {**cfg, "promo_groups": out}
 
 
-def apply_kit(tenant, key: str) -> bool:
+def apply_kit(tenant, key: str, busy: list | None = None) -> bool:
     """Наполнить тенант полноценным демо-сайтом по киту. False — неизвестный кит.
 
     Вызывать в схеме тенанта. Создаёт каталог (категории+товары с фото/вариантами/
     аллергенами), акции, услуги/номера/события, и собирает site_config (hero-фото,
-    секции, CTA/FAQ/отзывы/галерея, навигация, акцентный цвет)."""
+    секции, CTA/FAQ/отзывы/галерея, навигация, акцентный цвет). `busy` — хосты, чья
+    структура не записана (занятая строка, параллельный писатель, ошибка данных — с
+    причиной; ревью O2 №2, круг 2): вызывающий считает кит сбойным и не ставит отпечаток."""
     kit = KITS.get(key)
     if kit is None:
         return False
@@ -25895,8 +25946,8 @@ def apply_kit(tenant, key: str) -> bool:
             tenant.enabled_locales = valid
             tenant.default_locale = valid[0]
             update_fields += ["enabled_locales", "default_locale"]
-    cfg = _hosts_to_structures(tenant, cfg, key)
-    cfg = _mark_legacy_groups(tenant, cfg, key)  # M6b4.1: группы без хоста — не `legacy`
+    cfg = _hosts_to_structures(tenant, cfg, key, busy)
+    cfg = _mark_legacy_groups(tenant, cfg, key, busy)  # M6b4.1: группы без хоста — не `legacy`
     tenant.site_config = cfg
     tenant.primary_color = accent
     if kit_enabled_modules(kit):

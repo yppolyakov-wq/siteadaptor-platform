@@ -7,19 +7,32 @@ backfill-командой, write-back'ом alt и проверкой занят�
 
 Demo-FileRef (SVG-вьюха /medien/demo.svg, без "path") реестром игнорируются.
 jobs.JobPhoto (ImageField) — отдельная система, вне CM-4.
-FB-33 M6: поле `structure` объектов (`OwnStructureMixin`) — копия блоков страницы, как и
-`site_config["page_blocks"]`: блоки реестром сегодня не сканируются, своя структура — тоже
-(паритет со старым хранилищем; решение о защите фото блоков — отдельной задачей).
+FB-33 S3 (1.12): фото блоков — строка-адрес в данных блока (`data["url"]` «Bild», «Foto +
+Text», помнящее фото «Text») во всём `site_config` (`page_blocks` всех хостов с переводами,
+`sections` главной, черновик Студии, снимки версий) и в своей структуре объекта
+(`OwnStructureMixin.structure` целиком) — тоже занятые пути (`_block_image_refs`): без этого
+медиатека давала удалить фото блока. Ревью S3, круг 2: поля-владельцы загрузок — галереи
+варианта, категории, набора, подборки, записи группы, фото опции; адреса лого и учителя
+(`_owner_url_refs`, только защита). Ссылки из текста (блоки, структура, HTML страниц) только
+защищают от удаления и в `backfill` не идут (`TEXT_SOURCE`); путь с `..`, ведущим `/`, `\\` или
+схемой — не путь (`is_safe_path`). Только чтение; alt у блока своего нет — `write_back_alt`
+блоки не трогает.
 """
 
+import logging
 import re
+from urllib.parse import urlparse
 
+from django.apps import apps as django_apps
 from django.core.files.storage import default_storage
+
+logger = logging.getLogger(__name__)
 
 
 def _iter_gallery_fields():
     """(queryset, поле-СПИСОК FileRef) — галереи сущностей."""
-    from apps.catalog.models import Product
+    from apps.catalog.models import Category, Combo, Product, ProductVariant
+    from apps.collections.models import Collection
     from apps.events.models import Event, Tour
     from apps.promotions.models import Promotion
     from apps.stays.models import StayUnit
@@ -29,11 +42,20 @@ def _iter_gallery_fields():
     yield Event.objects.all(), "images"
     yield Tour.objects.all(), "images"  # MT-1: галерея тур-продукта
     yield StayUnit.objects.all(), "images"
+    # ревью S3, круг 2: загрузки этих полей тоже идут через `save_product_image`
+    yield ProductVariant.objects.all(), "images"  # фото варианта (папка `variants`)
+    yield Category.objects.all(), "images"  # FB-6: фото категории
+    yield Combo.objects.all(), "images"  # MEN-2: галерея набора
+    yield Collection.objects.all(), "images"  # M4-B: фото образа подборки
+    # community импортирует core: модель — через реестр приложений, без взаимного импорта (codemap)
+    feed_post = django_apps.get_model("community", "FeedPost")
+    yield feed_post.objects.all(), "images"  # фото записи группы (community)
 
 
 def _iter_single_fields():
     """(queryset, поле-ОДИНОЧНЫЙ FileRef-dict)."""
     from apps.booking.models import Resource
+    from apps.catalog.models import ModifierOption
     from apps.core.models import Banner, Extra
     from apps.events.models import BlogPost
     from apps.publishing.models import SocialPost
@@ -43,13 +65,14 @@ def _iter_single_fields():
     yield Extra.objects.all(), "image"
     yield Banner.objects.all(), "image"  # FB-29.2: фото баннеров из библиотеки
     yield Resource.objects.all(), "photo"
+    yield ModifierOption.objects.all(), "image"  # O-2: фото опции (папка `variants`)
 
 
 def _service_images():
     """Service.image — шим dict|list (UC4-3): нормализуем к списку."""
     from apps.booking.models import Service
 
-    for svc in Service.objects.all():
+    for svc in Service.objects.only("pk", "image").iterator(chunk_size=ROWS_CHUNK):
         yield svc, "image", list(svc.images)
 
 
@@ -65,28 +88,176 @@ def _site_config_refs(tenant):
 
 _IMG_SRC_RE = re.compile(r"""<img\b[^>]*\bsrc\s*=\s*["']([^"']+)["']""", re.I)
 
+#: происхождение ссылки: адрес из ТЕКСТА (данные блока, своя структура, HTML страниц) — только
+#: защищает файл от удаления; в реестр (`backfill`) не идёт — текст пишет пользователь, а
+#: хранилище общее на всех бизнесов (ревью S3: «Link» кнопки с чужим путём → удаление чужого
+#: файла). Фото блоков заносятся в реестр при загрузке (`_register_asset`)
+TEXT_SOURCE = "text"
+#: строк своей структуры за одну выборку курсора
+STRUCTURE_CHUNK = 500
+#: строк галерей и одиночных фото за одну выборку курсора
+ROWS_CHUNK = 500
+#: признаки строки-ссылки (кроме `MEDIA_URL`): абсолютный адрес и картинка в HTML
+_LINK_HINTS = ("http", "<img")
+
+
+def is_safe_path(path) -> bool:
+    """Путь хранилища относительный и без выхода из корня: не путь — ведущий `/`, `\\`,
+    сегмент `..`, схема/диск (`:`), управляющие символы (`\\x00` роняет локальное
+    хранилище) или пусто."""
+    if not path or not isinstance(path, str):
+        return False
+    if any(ord(ch) < 32 or ch == "\x7f" for ch in path):
+        return False
+    if path.startswith("/") or "\\" in path or ":" in path:
+        return False
+    return ".." not in path.split("/")
+
+
+def _url_to_path(url: str, assets, prefix: str) -> tuple[str, str]:
+    """(путь хранилища, адрес без строки запроса и фрагмента) по адресу файла.
+
+    Локальное хранилище — путь адреса под `MEDIA_URL` (и абсолютный адрес своего хоста);
+    S3 — адрес записи реестра (подписанные адреса меняют подпись), запасной ход — окончание
+    адреса на путь записи (сменился домен S3/CDN). Небезопасный путь — пусто."""
+    try:
+        parsed = urlparse(url.strip())
+    except ValueError:
+        return "", ""
+    bare = parsed._replace(query="", fragment="").geturl()
+    path = ""
+    if prefix.startswith("/"):
+        if parsed.path.startswith(prefix):
+            path = parsed.path[len(prefix) :]
+    elif bare.startswith(prefix):
+        path = bare[len(prefix) :]
+    if not path:
+        by_url, paths = assets()
+        path = by_url.get(bare, "")
+        if not path:
+            parts = parsed.path.lstrip("/").split("/")
+            path = next(
+                (c for c in ("/".join(parts[i:]) for i in range(len(parts))) if c in paths), ""
+            )
+    return (path, bare) if is_safe_path(path) else ("", "")
+
+
+def _strings(value):
+    """Все строки внутри JSON-значения (данные блока, вложенные списки, переводы)."""
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, dict):
+        for item in value.values():
+            yield from _strings(item)
+    elif isinstance(value, list):
+        for item in value:
+            yield from _strings(item)
+
+
+def _text_refs(texts):
+    """Ссылки на медиа в строках (адрес целиком или `<img src>` в HTML) — с пометкой
+    `TEXT_SOURCE`. В разбор идут только строки, похожие на ссылку; записи реестра читаются
+    одним запросом и только если адрес не под `MEDIA_URL`."""
+    from django.conf import settings
+
+    from apps.core.models import MediaAsset
+
+    prefix = settings.MEDIA_URL or "/media/"
+    cache = []
+
+    def assets():
+        if not cache:
+            by_url, paths = {}, set()
+            for url, path in MediaAsset.objects.exclude(path="").values_list("url", "path"):
+                paths.add(path)
+                if url:
+                    by_url[url.split("#", 1)[0].split("?", 1)[0]] = path
+            cache.append((by_url, paths))
+        return cache[0]
+
+    seen = set()
+    for text in texts:
+        if not text or text in seen:
+            continue
+        lower = text.lower()
+        if prefix not in text and not any(h in lower for h in _LINK_HINTS):
+            continue
+        seen.add(text)
+        candidates = _IMG_SRC_RE.findall(text) if "<img" in lower else [text]
+        for url in candidates:
+            path, bare = _url_to_path(url, assets, prefix)
+            if path:
+                yield {"path": path, "url": bare, "source": TEXT_SOURCE}
+
 
 def _html_image_refs():
     """M21.8: картинки ВНУТРИ текста — свои страницы (импорт CS-Cart и «🖼 Bild»
     редактора) и правовые тексты. Без этого медиатека считала их свободными и давала
-    удалить — страница «Versand» оставалась с битой картинкой."""
-    from django.conf import settings
-
+    удалить — страница «Versand» оставалась с битой картинкой. Только защита (`TEXT_SOURCE`)."""
     from apps.core.models import ContentPage, LegalDoc
 
-    prefix = settings.MEDIA_URL or "/media/"
+    def texts():
+        for page in ContentPage.objects.all():
+            yield page.body
+            for text in (page.body_i18n or {}).values():
+                if isinstance(text, str):
+                    yield text
+        for doc in LegalDoc.objects.all():
+            yield doc.text
 
-    def refs(html):
-        for src in _IMG_SRC_RE.findall(html or ""):
-            if src.startswith(prefix):
-                yield {"path": src[len(prefix) :], "url": src}
+    yield from _text_refs(texts())
 
-    for page in ContentPage.objects.all():
-        yield from refs(page.body)
-        for text in (page.body_i18n or {}).values():
-            yield from refs(text if isinstance(text, str) else "")
-    for doc in LegalDoc.objects.all():
-        yield from refs(doc.text)
+
+def _owner_url_refs(tenant=None):
+    """Ревью S3, круг 2: адрес-строка поля-владельца — лого бизнеса (`Tenant.logo_url`, папка
+    `logo`) и фото учителя (`Teacher.photo_url`, вводится адресом). Только защита
+    (`TEXT_SOURCE`): строку можно вписать руками, в реестр она не идёт."""
+    from apps.events.models import Teacher
+
+    def texts():
+        if tenant is not None:
+            yield getattr(tenant, "logo_url", "") or ""
+        yield from (
+            Teacher.objects.exclude(photo_url="").order_by().values_list("photo_url", flat=True)
+        )
+
+    yield from _text_refs(texts())
+
+
+def _structure_models():
+    """Модели со своей структурой — по одному разу (виды делят модель)."""
+    from apps.core import object_structure
+
+    seen = []
+    for kind in object_structure.KINDS:
+        model = object_structure.model_of(kind)
+        if model not in seen:
+            seen.append(model)
+    return seen
+
+
+def _block_image_refs(tenant=None):
+    """FB-33 S3: фото блоков — ВЕСЬ `site_config` (`page_blocks` с переводами, блоки главной
+    `sections`, черновик Студии `_draft`, снимки `history`, `hero_image`, фото команды) и вся
+    своя структура объектов (с корзиной: блоки удалённого в корзину объекта возвращаются вместе
+    с ним). Наследующие структуры (без `USER_KEYS`) не выбираются; строки — курсором."""
+    from apps.core import object_structure
+
+    def texts():
+        if tenant is not None:
+            yield from _strings(tenant.site_config or {})
+        keys = sorted(object_structure.USER_KEYS)
+        for model in _structure_models():
+            manager = getattr(model, "all_objects", model.objects)
+            rows = (
+                manager.filter(structure__has_any_keys=keys)
+                .order_by()
+                .values_list("structure", flat=True)
+            )
+            for value in rows.iterator(chunk_size=STRUCTURE_CHUNK):
+                yield from _strings(value)
+
+    yield from _text_refs(texts())
 
 
 def iter_all_refs(tenant=None):
@@ -94,20 +265,26 @@ def iter_all_refs(tenant=None):
 
     tenant нужен только для site_config-галерей (None → пропустить их)."""
     for qs, field in _iter_gallery_fields():
-        for obj in qs:
-            for ref in getattr(obj, field) or []:
+        for value in _field_values(qs, field):
+            for ref in value or []:
                 if isinstance(ref, dict):
                     yield ref
     for qs, field in _iter_single_fields():
-        for obj in qs:
-            ref = getattr(obj, field)
+        for ref in _field_values(qs, field):
             if isinstance(ref, dict) and ref:
                 yield ref
     for _svc, _field, refs in _service_images():
         yield from refs
     yield from _html_image_refs()
+    yield from _owner_url_refs(tenant)
+    yield from _block_image_refs(tenant)
     if tenant is not None:
         yield from _site_config_refs(tenant)
+
+
+def _field_values(qs, field):
+    """Значения одного поля курсором — без `structure`, описаний и прочих колонок строки."""
+    return qs.order_by().values_list(field, flat=True).iterator(chunk_size=ROWS_CHUNK)
 
 
 def used_paths(tenant=None) -> set:
@@ -124,8 +301,13 @@ def backfill(tenant=None) -> int:
     created = 0
     seen = set()
     for ref in iter_all_refs(tenant):
+        if ref.get("source") == TEXT_SOURCE:
+            continue  # ссылка из текста только защищает — в реестр не идёт
         path = ref.get("path")
         if not path or path in seen:
+            continue
+        if not is_safe_path(path):
+            logger.warning("media registry: backfill skips unsafe path %r", path)
             continue
         seen.add(path)
         _, was_created = MediaAsset.objects.get_or_create(
@@ -191,7 +373,11 @@ def _apply_alt(refs: list, path: str, alt: dict) -> bool:
 
 def delete_unused(asset, tenant=None) -> bool:
     """Удалить файл+запись, ТОЛЬКО если path нигде не используется (защита от
-    битых ссылок). True — удалено."""
+    битых ссылок). True — удалено. Небезопасный путь (`is_safe_path`) — отказ без исключения:
+    хранилище общее на всех бизнесов."""
+    if asset.path and not is_safe_path(asset.path):
+        logger.warning("media registry: refused to delete unsafe path %r", asset.path)
+        return False
     if asset.path in used_paths(tenant):
         return False
     if asset.path and default_storage.exists(asset.path):

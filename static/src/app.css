@@ -833,7 +833,10 @@ input[type="datetime-local"] {
    .sf-slider). Стрелки — только при наведении и только там, где есть hover (решение владельца);
    тач — нативный свайп + точки. Полоса прокрутки прячется у улучшенной ленты. */
 .sf-slider { position: relative; }
-.sf-slider-strip { scroll-behavior: smooth; scrollbar-width: none; outline: none; }
+.sf-slider-strip { scrollbar-width: none; outline: none; }
+/* 8.12 (WCAG 2.3.3): плавно — только без prefers-reduced-motion; scrollBy({behavior:"auto"}) в
+   _slider_script.html берёт этот CSS scroll-behavior (pitfalls). */
+@media (prefers-reduced-motion: no-preference) { .sf-slider-strip { scroll-behavior: smooth; } }
 /* LAY-3b (запрос владельца «сколько строк» у слайдера): лента в N строк — плитки
    укладываются колонками, а прокрутка остаётся горизонтальной. Без атрибута —
    прежняя одна строка, разметка не менялась. */

@@ -14,7 +14,7 @@ from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 from django.views.decorators.http import require_POST
 
-from apps.core import refunds
+from apps.core import object_structure, refunds
 from apps.core import transactions as core_transactions
 from apps.core.csv_safe import csv_safe
 from apps.core.richtext import clean_input
@@ -157,6 +157,15 @@ def _save_faq(request, obj, kind: str) -> None:
         messages.warning(request, note)
 
 
+#: Ревью E2: столбцы вне формы и вне отпечатков, которые `form.save()` (пишет все столбцы) вернул бы
+#: из устаревшего экземпляра — берутся у заблокированной строки (страница — окно «Seitenaufbau»,
+#: фото — свои действия формы после записи, переводы маршрута — окно переводов).
+_LOCKED_COLUMNS = {
+    "event": ("page_override", "images"),
+    "tour": ("page_override", "images", "itinerary_i18n"),
+}
+
+
 def _save_form_fresh(form, kind: str, post):
     """Запись формы события/тура: свои вопросы FAQ в экземпляре — свежие, под блокировкой
     строки (ревью M2b-2b: `save` пишет все столбцы — форма, открытая до чужой правки
@@ -165,7 +174,10 @@ def _save_form_fresh(form, kind: str, post):
     FB-33 стопка 14 E4: `details` форма собирает целиком (`landing.apply`), поэтому отпечаток
     `details_base` формы сверяется под ТОЙ ЖЕ блокировкой (ревью M7: одна `select_for_update`,
     строка уходит в `object_faq._sync`). Разошёлся — None ДО записи: не пишется ничего.
-    Поля в POST нет (форма открыта до деплоя) — проверки нет."""
+    FB-33 стопка 20 E2: поля нет в POST — тоже отказ (S14-E4-compat: выкат был).
+
+    Маршрут тура (S14-E4-route-fp) — своей сверкой `itinerary_base` под той же блокировкой и той
+    же записью формы; без сентинела `it_present` маршрут — как у заблокированной строки."""
     from django.db import connection
 
     from apps.core import object_faq
@@ -177,15 +189,31 @@ def _save_form_fresh(form, kind: str, post):
         locked = type(obj).objects.select_for_update().filter(pk=obj.pk).first()
         if locked is None:  # удалён параллельно — `save` воскресил бы объект (ревью диффа)
             raise Http404
-        if "details_base" in post and post.get("details_base") != landing.fingerprint(locked):
+        stale = None
+        if post.get("details_base") != landing.fingerprint(locked):
+            stale = "details"
+        elif (
+            kind == "tour"
+            and post.get("it_present")
+            and post.get("itinerary_base") != landing.route_fingerprint(locked)
+        ):
+            stale = "route"
+        if stale:
             logger.warning(
-                "events form refused: details changed elsewhere (schema=%s kind=%s pk=%s)",
+                "events form refused: %s changed elsewhere (schema=%s kind=%s pk=%s)",
+                stale,
                 getattr(connection, "schema_name", ""),
                 kind,
                 obj.pk,
             )
             return None
         object_faq.lock_fresh(obj, kind, locked=locked)
+        for name in _LOCKED_COLUMNS[kind]:
+            setattr(obj, name, getattr(locked, name))
+        if kind == "tour":
+            obj.itinerary = (
+                itinerary.from_post(post) if post.get("it_present") else locked.itinerary
+            )
         return form.save()
 
 
@@ -231,17 +259,10 @@ def event_edit(request, pk):
             "event": event,
             "nav": "events",
             "category_presets": taxonomy.CATEGORIES,
-            "page_row": _page_row(request, "event", event),
+            "page_row": object_structure.page_row(request, "event", event),
             **_faq_ctx(request, event, "event", conflict),
         },
     )
-
-
-def _page_row(request, kind, obj) -> dict:
-    """FB-33 M6c4 (§9.3), M6f1: строка «Seite im Shop» формы события, тура, блога, учителя."""
-    from apps.core import object_structure
-
-    return object_structure.page_row(request, kind, obj)
 
 
 @login_required
@@ -627,7 +648,7 @@ def tour_edit(request, pk):
     только когда редактор реально был на странице: сентинел `it_present`
     защищает наполнение от затирания частичной формой (инвариант W0).
     """
-    from apps.core import object_structure
+    from . import landing
 
     tour = get_object_or_404(Tour, pk=pk)
     if request.method == "POST" and request.POST.get("action") == "delete":
@@ -647,9 +668,7 @@ def tour_edit(request, pk):
         tour = get_object_or_404(Tour, pk=tour.pk)  # свежая строка: отпечаток, фото
     elif request.method == "POST" and form.is_valid():
         _save_faq(request, tour, "tour")  # FB-33 M2b-2b: свои вопросы FAQ (пары полей)
-        if request.POST.get("it_present"):
-            tour.itinerary = itinerary.from_post(request.POST)
-            tour.save(update_fields=["itinerary"])
+        # маршрут (сентинел `it_present`) записан формой под блокировкой — `_save_form_fresh`
         # FB-33 M6c4 (§9.3): структуру страницы тура форма не пишет — разделы, записанные
         # в окне «Seitenaufbau», пока форма открыта, остаются как есть
         _add_tour_photos(tour, request.FILES.getlist("photos"))
@@ -657,10 +676,16 @@ def tour_edit(request, pk):
             _delete_tour_photo(tour, request.POST["delete_image"])
         messages.success(request, _("Tour saved."))
         return redirect("events:tour-edit", pk=tour.pk)
-    if conflict and request.POST.get("it_present"):
-        stops = itinerary.from_post(request.POST)  # отказ: маршрут как набран (без записи)
+    if request.method == "POST" and request.POST.get("it_present"):
+        # отказ или невалидная форма (ревью E2): маршрут как набран (без записи)
+        stops = itinerary.from_post(request.POST)
     else:
         stops = itinerary.normalize(tour.itinerary)
+    # FB-33 стопка 20 E2: отпечаток маршрута — как `details_base` в `_faq_ctx`: после отказа
+    # свежий, при перерисовке невалидной формы — из POST (свежий узаконил бы чужую правку)
+    itinerary_base = landing.route_fingerprint(tour)
+    if request.method == "POST" and not conflict and "itinerary_base" in request.POST:
+        itinerary_base = request.POST["itinerary_base"]
     return render(
         request,
         "events/tour_form.html",
@@ -672,7 +697,8 @@ def tour_edit(request, pk):
             "stops": stops + [{}] * 3,
             "visibility_choices": itinerary.visibility_choices(),
             "departures": tour.departures.order_by("starts_at"),
-            "page_row": _page_row(request, "tour", tour),
+            "page_row": object_structure.page_row(request, "tour", tour),
+            "itinerary_base": itinerary_base,
             **_faq_ctx(request, tour, "tour", conflict),
         },
     )
@@ -891,7 +917,7 @@ def blog_edit(request, pk):
             "nav": "events",
             "post": post,
             # FB-33 M6f1: строка «Seite im Shop»
-            "page_row": _page_row(request, "blog_post", post),
+            "page_row": object_structure.page_row(request, "blog_post", post),
             "i18n_inputs": i18n_inputs_for(
                 post, getattr(request, "tenant", None), fields=_BLOG_I18N
             ),
@@ -1041,7 +1067,7 @@ def teacher_edit(request, pk):
             "teacher": teacher,
             "nav": "events",
             # FB-33 M6f1: строка «Seite im Shop»
-            "page_row": _page_row(request, "teacher", teacher),
+            "page_row": object_structure.page_row(request, "teacher", teacher),
         },
     )
 

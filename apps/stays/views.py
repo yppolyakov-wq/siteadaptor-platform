@@ -268,6 +268,8 @@ def _booking_panel_ctx(request, booking) -> dict:
         "desk": front_desk.state(booking, tenant=tenant),
         "can_front_desk": has_perm(request.user, "rezeption.edit"),
         "next_url": drawer_mod.drawer_next(request, f"{reverse('verkaeufe')}?tab=stay"),
+        # FB-33 D3 (ревью): «Rückerstattung offen» и в панели — как на странице брони
+        "deal_refund_open": deal_card.refund_open_flag("stay", booking, tenant),
     }
 
 

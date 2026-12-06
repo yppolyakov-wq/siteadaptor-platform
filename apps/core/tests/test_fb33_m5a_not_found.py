@@ -110,6 +110,66 @@ def test_unknown_address_gets_the_block_page(rf, method):
     assert 'href="/"' in html  # кнопка на главную
 
 
+@pytest.mark.parametrize(
+    "route", ["storefront-home", "storefront-products", "storefront-about", "storefront-cart"]
+)
+def test_page_type_survives_a_resolved_route(rf, route):
+    """R7, 8.4: `Http404` из вьюхи раздела оставляет настоящий `resolver_match` — страница 404
+    всё равно «not_found» для Студии (не тип раздела) и без обложки, меты и ссылок раздела."""
+    from django.urls import resolve
+
+    path = reverse(route)
+    tenant = _tenant()
+    req = _req(rf, tenant, path=path)
+    req.resolver_match = resolve(path)
+    resp = _views().storefront_404(req, Http404())
+    html = resp.content.decode()
+    _plain_resp, bare = _html(rf, tenant, path=path)  # без `resolver_match` — битый адрес
+    assert html == bare, "тело 404 одно и то же с `resolver_match` и без него"
+    assert resp.status_code == 404
+    assert 'data-stu-page="not_found"' in html and f'data-pb-host="{HOST}"' in html
+    assert "data-not-found" in html and 'rel="canonical"' not in html
+    assert html.count('<meta name="robots"') == 1, "второй robots от флага поиска раздела"
+
+
+@pytest.mark.parametrize(
+    ("case", "route", "args", "query"),
+    [
+        ("archetype_cover", "storefront-products", (), ""),
+        ("storefront_search_noindex", "storefront-products", (), "?q=brot"),
+        ("storefront_personal_noindex", "storefront-order", ("NF404ABC",), ""),
+    ],
+)
+def test_route_keys_do_not_leak_into_the_404_body(rf, case, route, args, query):
+    """8.4: каждый маршрутный ключ процессора контекста погашен `_page` — обложка лендинга
+    архетипа (`modules.archetype_by_landing` + `archetypes.<ключ>.intro`), флаг поиска
+    (маршрут из `SEARCH_NOINDEX_ROUTES` с `?q=`) и флаг личной страницы. Тело то же, что у
+    битого адреса без `resolver_match`."""
+    from django.urls import resolve
+
+    from apps.core import modules
+    from apps.core.context import SEARCH_NOINDEX_ROUTES
+    from apps.core.personal_pages import PERSONAL_ROUTES
+
+    tenant = _tenant()
+    path = reverse(route, args=args)
+    if case == "archetype_cover":
+        key = modules.archetype_by_landing(route)
+        assert key, "маршрут — лендинг архетипа"
+        tenant.site_config = {"archetypes": {key: {"intro": "Obloshka-NF404"}}}
+        tenant.save(update_fields=["site_config"])
+    elif case == "storefront_search_noindex":
+        assert route in SEARCH_NOINDEX_ROUTES
+    else:
+        assert route in PERSONAL_ROUTES
+    req = _req(rf, tenant, path=path + query)
+    req.resolver_match = resolve(path)
+    html = _views().storefront_404(req, Http404()).content.decode()
+    _plain_resp, bare = _html(rf, tenant, path=path + query)
+    assert html == bare, f"{case}: тело 404 зависит от маршрута"
+    assert "Obloshka-NF404" not in html
+
+
 def _plain(rf, req):
     return page_not_found(req, Http404()).content
 
@@ -584,20 +644,50 @@ def test_seitenaufbau_offers_the_page_and_opens_the_tiles_block():
     assert b.get(f"?seite={CODE}&block=nf-search")  # окно блока поиска открывается
 
 
-def _preview(rf, tenant, monkeypatch, allowed=True, query=""):
-    monkeypatch.setattr(page_settings, "_may_preview", lambda request: allowed)
+def _member(tenant):
+    """Настоящий член команды (владелец) — право `website.view` даёт `permissions.has_perm`,
+    без подмены `_may_preview` (roadmap «FB-33 — отложено», 8.3)."""
+    import uuid
+
+    from django.contrib.auth import get_user_model
+
+    from apps.core.models import Membership
+
+    user = get_user_model().objects.create_user(
+        username=f"nf-{uuid.uuid4().hex[:8]}", password="pw12345678"
+    )
+    Membership.objects.create(user=user, role=Membership.ROLE_OWNER)
+    return user
+
+
+def _preview(rf, tenant, user=None, query=""):
     req = _req(rf, tenant, path=reverse("storefront-404-vorschau") + query)
-    req.user = SimpleNamespace(is_authenticated=allowed)
+    req.user = user if user is not None else AnonymousUser()
     return _views().not_found_preview(req)
 
 
-def test_preview_is_only_for_the_team(rf, monkeypatch):
+def test_preview_is_only_for_the_team(rf):
+    tenant = _tenant()
     with pytest.raises(Http404):
-        _preview(rf, _tenant(), monkeypatch, allowed=False)
+        _preview(rf, tenant)  # аноним
+    stranger = _member(tenant)
+    stranger.membership.delete()
+    with pytest.raises(Http404):
+        _preview(rf, tenant, user=stranger)  # вошёл, но не в команде
+    staff = _member(tenant)  # в команде, но без права сайта
+    staff.membership.role = staff.membership.ROLE_STAFF
+    staff.membership.permissions = {"remove": ["website.view"]}
+    staff.membership.save(update_fields=["role", "permissions"])
+    from apps.core import permissions
+
+    assert permissions.is_member(staff) and not permissions.has_perm(staff, "website.view")
+    with pytest.raises(Http404):
+        _preview(rf, tenant, user=staff)
 
 
-def test_preview_answers_200_out_of_index_and_cache(rf, monkeypatch):
-    resp = _preview(rf, _tenant(), monkeypatch)
+def test_preview_answers_200_out_of_index_and_cache(rf):
+    tenant = _tenant()
+    resp = _preview(rf, tenant, user=_member(tenant))
     html = resp.content.decode()
     assert resp.status_code == 200
     assert resp["X-Robots-Tag"] == "noindex, nofollow" and "no-store" in resp["Cache-Control"]

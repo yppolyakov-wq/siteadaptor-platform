@@ -96,7 +96,7 @@
 | `structure`, массовая пометка переноса | `apps/core/object_structure.py::mark_inherit_batch`, `apps/core/object_structure.py::unmark_batch` | `apps/core/structure_migration.py::_mark_mass`, `apps/core/structure_migration.py::_write_one`, `apps/core/structure_migration.py::_undo_objects` |
 | `structure` клона ДО вставки | `apps/core/object_structure.py::prepare_clone` (присваивание на несохранённом экземпляре) | `apps/events/services.py::create_series` |
 | строка `PromoGroupPage` | `apps/core/object_structure.py::_lock_object` (`create=True`) | писатели выше; витрина строку не создаёт |
-| `page_override` (старое) | `apps/core/aufbau_draft.py::_commit_sections` ← `apps/core/aufbau_draft.py::_commit_object` | старый путь `apps/core/aufbau_draft.py::commit`; для кодов объектов недостижим (все они `is_own_code`) — мёртвая ветка до стопки 20 |
+| `page_override` (старое) | новым кодом не пишется: старый путь записи разделов (`_commit_object`/`_commit_sections`) снят стопкой 20 M7a — коды объектов идут своей структурой (`apps/core/aufbau_draft.py::is_own_code`) | — |
 | старые свои хосты в `page_blocks` | новым кодом не пишутся; Студия обязана сохранять их из БД — `apps/core/object_structure.py::keep_structure_hosts` ← `apps/core/views.py::_studio_keeps_structures` | Save, автосейв, превью, откат версии Студии |
 | `site_config` при «Speichern» своей страницы | `apps/core/aufbau_draft.py::_write_named_keys` — только пути `apps/core/aufbau_draft.py::OWN_CONFIG_KEYS` | `apps/core/aufbau_draft.py::_own_commit` |
 
@@ -237,20 +237,28 @@
 **Флаги команды:** `--schema S` (`public` — отказ); `--dry-run` (тот же отчёт без записи; сверка
 HTML всё равно пишет копию в откатываемой транзакции); `--verify-render N|all` (по умолчанию
 `VERIFY_RENDER_DEFAULT` 3 на вид); `--residue` (`apps/core/structure_migration.py::residue_schema`);
-`--undo` (`apps/core/structure_migration.py::undo_schema`). «Готово» и код 0 — только без
-пропусков, занятых строк, сбоев и остатка.
+`--undo` (`apps/core/structure_migration.py::undo_schema`); `--max-seconds N` (O2: после срока
+объекты и схемы не начинаются — начатый объект доигрывает, прочие объекты схемы — `left`, схемы —
+«не дошли», код ≠ 0; срок идёт в `migrate_schema(deadline=…)`). «Готово» и код 0 — только без
+пропусков, занятых строк, сбоев, остатка и заметки `version` (`FAILING_NOTES`; `overcap`/`ghost` —
+сведения, код не меняют).
 
 **Остаток (`--residue`):** объект `{}` со старыми данными (`legacy`) или с неразбираемыми
 (`invalid`); объект с `v`, у которого старые данные есть и отпечаток не равен `lh` (`lh` — правка
 старым web после переноса; `no_lh` — пометка без `lh`). Мёртвые хосты — только числом в заметках.
 
 **Откат (`--undo`)** — новым кодом ДО отката кода: `inherit` от переноса — пачками в `{}`; копии
-от переноса — по одной и только при совпавшем `lh`; сброшенные владельцем, правленные и клоны
-остаются с `v`. Памятка пропусков снимается до и после прохода.
+от переноса — по одной и только при совпавшем `lh` (системные страницы — `not_objects_q` — не
+трогаются, O2; их копии — заметкой-сведением `NOTE system`, код не меняют); сброшенные владельцем, правленные и клоны остаются с `v`. Памятка пропусков снимается до и после прохода.
 
 **`scripts/deploy.sh`:** функция `migrate_structures_step` — последним из переносов, после подъёма
-нового web: `run_locked migrate_object_structures`, затем `--residue`; сбой и пропуски деплой не
-останавливают (`warn_step`). Миграции схем идут под `PGOPTIONS=-clock_timeout=3000`.
+нового web: `run_locked migrate_object_structures --max-seconds $STRUCTURES_MAX_SECONDS` (600, не
+больше `OPS_LOCK_TIMEOUT`); остаток команда сверяет сама (по дошедшим схемам), `--residue` по всем
+— при любом коде ≠ 0, для сведения, без второго WARN (O2, 18d-5); сбой и пропуски деплой не
+останавливают (один `warn_step`). Сидер пишет структуры через `apps/tenants/demo_kits.py::_seed_write`
+— с `lock_timeout` переноса и возвратом прежнего значения (O2, 18d-7); занятая строка — хост в
+`busy` `apply_kit`, кит в сбоях без отпечатка; группы — строгим
+`apps/core/object_structure.py::live_groups` (сбой БД роняет кит; единственный вход, M7a). Миграции схем идут под `PGOPTIONS=-clock_timeout=3000`.
 
 **Флаги окружения.** Своего флага у M6 нет. `PAGE_LEGACY_READ` (настройка в
 `config/settings/base.py`, читает `apps/core/page_axes_migration.py`) — откат FB-31.7 (старые коды
@@ -266,7 +274,7 @@ HTML всё равно пишет копию в откатываемой тра�
 непустым хостом `seite:<slug>` (страница создана после стопки 18, но хост писал старый web) —
 `apps/core/structure_migration.py::_born`: копия хоста пишется `write_system(caller="migrate", lh=…)`,
 отметка — `{"v":1,"lh":H}` без `src` (два прохода `_step`). `lh` у `write_system` разрешён только
-для `caller="migrate"`, видов `BORN_KINDS` (`{"text"}`, `apps/core/object_structure.py`) и пустого
+для `caller="migrate"`, видов `BORN_KINDS` (`{"text"}`, признак `Kind.born_legacy` в `KINDS`) и пустого
 поля. Пользователь, записав структуру вида из `BORN_KINDS`, тоже ставит `lh` (`_user_lh`) —
 поэтому сброс владельцем не оживает при повторном переносе; `_marked_lh` считает `lh` без `src`.
 Хосты для сверки — `_scan_text_hosts` (минус `text_system_slugs()`); адрес сверки HTML —
@@ -315,7 +323,7 @@ HTML всё равно пишет копию в откатываемой тра�
 | `combo` | `Combo` | `apps/catalog/migrations/0049_fb33_m6_combo_structure.py` | `combo_detail` | `apps/orders/public_views.py::combo_detail_public` (поток разделов — `_combo_flow`, при сбое `_safe_combo_flow` → прежняя разметка) | `apps/catalog/views.py::combo_edit` |
 | `blog_post` | `BlogPost` | `apps/events/migrations/0042_fb33_m6_blogpost_structure.py` | `blog_post` | `apps/events/public_views.py::blog_detail` | `apps/events/views.py::blog_edit` |
 | `teacher` | `Teacher` | `apps/events/migrations/0043_fb33_m6_teacher_structure.py` | `teacher_detail` (новый хост и тип «Lehrerseite») | `apps/events/public_views.py::lehrer_detail` | `apps/events/views.py::teacher_edit` |
-| `text` | `ContentPage` (только свои страницы; системные слаги — не объекты, `text_host`, `not_objects_q`) | `apps/core/migrations/0022_fb33_m6_contentpage_structure.py` | `textseite` (новый хост и тип «Textseite») | `apps/core/content_page_views.py::storefront_page` (`_text_blocks`, `_text_flow`) | `apps/core/content_page_views.py::_page_row` |
+| `text` | `ContentPage` (только свои страницы; системные слаги — не объекты, `text_host`, `not_objects_q`) | `apps/core/migrations/0022_fb33_m6_contentpage_structure.py` | `textseite` (новый хост и тип «Textseite») | `apps/core/content_page_views.py::storefront_page` (`_text_blocks`, `apps/core/detail_parts.py::flow_ctx`) | `apps/core/content_page_views.py::_page_row` |
 
 Свойства вида задаёт `apps/core/object_structure.py::Kind`: `object_page` (хост `<kind>:<hex>`),
 `shares_sections`, `has_layout` (нет у акции, категории, группы), `orderable` (событие, тур,
@@ -338,8 +346,8 @@ HTML всё равно пишет копию в откатываемой тра�
 
 | Замок | Файл | Что держит |
 |---|---|---|
-| равенство шести списков видов выводу из `KINDS` | `apps/core/tests/test_fb33_m6a2_registry.py` | `site_schema.OBJECT_KINDS`, `_OBJECT_MODELS`, `aufbau_draft.OBJECT_EDIT_VIEWS` — литералы; новый вид с `object_page=True` требует правки каждого |
-| `SYSTEM_CALLER_FILES`, `WALKERS`, `test_m6_system_callers_cover_walkers` | тот же файл | кто вправе звать `write_system` и `patch_system`; обходчик обязан иметь строку `PATCH_CALLERS` |
+| равенство шести списков видов выводу из `KINDS` | `apps/core/tests/test_fb33_m6a2_registry.py` | `site_schema.OBJECT_KINDS`, `_OBJECT_MODELS` — литералы; новый вид с `object_page=True` требует правки каждого (`aufbau_draft.OBJECT_EDIT_VIEWS` снят ревью M7a №6; маршрут формы — `KINDS[...].edit_route`) |
+| `SYSTEM_CALLER_FILES`, `WALKERS`, `test_m6_system_callers_cover_walkers` | тот же файл | кто вправе звать `write_system` и `patch_system`; обходчик обязан иметь строку `PATCH_CALLERS`; лишних в перечне нет (M7a, 18d-9) |
 | AST «колонку пишет только писатель» | тот же файл | присваивание и `update(structure=…)` вне ядра |
 | `test_m6_do_update_signature_matches_django` | `apps/core/tests/test_fb33_m6a1_field.py` | закрытое API Django под охраной `save` |
 | `test_m6_legacy_flag_modules_only_shrink` | тот же файл | список модулей с `M6_LEGACY_OBJECTS` только сокращается (сейчас 80 модулей) |
@@ -372,7 +380,7 @@ HTML всё равно пишет копию в откатываемой тра�
 3. **Переименование или удаление `structure_born`** ломает двенадцать миграций, которые её
    импортируют.
 4. **Новый вид в `KINDS`** без правки литералов `site_schema.OBJECT_KINDS`,
-   `_OBJECT_MODELS`, `aufbau_draft.OBJECT_EDIT_VIEWS` — красный замок реестра (рядом ещё литералы
+   `_OBJECT_MODELS` — красный замок реестра (рядом ещё литералы
    без замка: `_OBJECT_EDIT_URLS`, `OBJECT_WORDS`, `_OBJECT_PREVIEW_ROUTES`);
    `siteconfig.OBJECT_HOST_KINDS` и регулярка хоста выводятся из `KINDS` при импорте, то есть
    меняется и `normalize` (какие хосты считаются объектными и попадают под потолок 120).
@@ -423,8 +431,19 @@ HTML всё равно пишет копию в откатываемой тра�
 19. **Черновик приходит от клиента.** Код страницы и копия в сессии не доверенные: права — до
     чтения черновика, превью применяет черновик только к объекту с тем же кодом и только при
     `may_view`. Новая точка входа черновика без `_require` — дыра (ревью M6c2b).
-20. **`has_legacy_data` и `_legacy_data` — два определения «старых данных»** (форма и счёт против
-    переноса); расходятся на `page_style` и `promo_groups[key].style` (отложено 18d).
+20. **«Старые данные» — одно определение `apps/core/object_structure.py::legacy_data`** (отпечаток
+    `lh` переноса; `has_legacy_data` — его `bool`, M7a 18d-2). **«Страница выглядит своей» —
+    `looks_own`** (строка «Seite im Shop», клон серии): то же сравнение, что у переноса
+    (`legacy_body` — его зовёт `structure_migration._prepare`): код шаблона и переводы без строк
+    своей не делают (ревью M7a №1). Счёт `counts`/`own_filter`/`counted_own` — запрос: хосты со
+    строками (`legacy_blocks` по нормализованному конфигу: пустой список и хост из одних
+    выброшенных `normalize` блоков — общая) и `page_override` (`legacy_q`); замок равенства с
+    `_prepare` — `apps/core/tests/test_fb33_s20_m7a.py::test_m7a_page_row_matches_own_filter`.
+    **Остаток расхождения (осознанно):** счёт запросом кандидата не собирает — объект `{}` с
+    no-op `page_override` (страница та же, что общая) и с хостом, равным копии общих блоков,
+    он считает «своими», а перенос, строка и клон — «наследует»; замок, фиксирующий это, —
+    `apps/core/tests/test_fb33_s20_m7a.py::test_m7a_noop_override_counted_own_but_inherits`.
+    `looks_own` без старых данных (`legacy_data` пуст) — сразу «наследует», как `_step`.
 
 ### Точки стопки 19, которых нет в разделах выше
 
@@ -458,6 +477,15 @@ HTML всё равно пишет копию в откатываемой тра�
 | M6g1 | перенос `seite:<slug>` → `ContentPage.structure`; импорт CS-Cart через писателя | §6: `apps/core/structure_migration.py` (`_legacy_data`, `TRASH_KINDS`, `CLAIM_KINDS`), команда (`_ROUTES`, `_object_path`), `scripts/deploy.sh`, `apps/imports/cscart.py::apply_pages`; §3 (`SYSTEM_CALLERS`: импорт идёт из веба — по плану нужен `write` с правами, а не `write_system`); ловушки 15, 17, 18 |
 | M6f1 | строка «Seite im Shop» в формах Kombi, блога, учителя, своей страницы | §5: `page_row`, `Kind.like_all`, `templates/tenant/_object_page_row.html`; формы `templates/catalog/combo_form.html`, `templates/events/blog_edit.html`, `templates/events/teacher_form.html`, `templates/tenant/content_page_form.html`; вьюхи `apps/catalog/views.py`, `apps/events/views.py`, `apps/core/content_page_views.py` |
 | M6g2 | сидеры и стенд стопки 19 | §6: `apps/tenants/demo_kits.py::_hosts_to_structures`, `SEEDER_VERSION` в `apps/tenants/demo_fingerprint.py`; новый стенд по образцу `scripts/fb33_m6_struktur_stand.py` |
+
+### Стопка 20 (FB-33): новые имена (map_drift при закрытии стопки)
+
+- `apps/core/object_structure.py::applies_draft` — черновик превью применится к странице этого объекта (код совпал и несёт сброс или копию-словарь); одно правило для `apps/core/object_structure.py::page` и `apps/core/detail_parts.py`. `apps/core/object_structure.py::skipped_key` — ключ объекта в памятке пропущенных (`<вид>:<pk>`, у группы акций — md5 старого хоста); зовёт `apps/core/structure_migration.py`. `apps/core/object_structure.py::LOCK_TIMEOUT_CALLERS` — вызовы (`migrate`, `undo`), берущие блокировку тенанта с `lock_timeout` (истечение — `OperationalError` 55P03, а не вечное ожидание); сидер ставит свой (стопка 20 M7a).
+- Снятие старых ключей шаблонов страниц (B4, команда `drop_legacy_page_keys`, ops владельца): `apps/core/page_axes_migration.py::drop_tenant` (расчёт `apps/core/page_axes_migration.py::drop_plan`, запись одной транзакцией со снимком; итог `apps/core/page_axes_migration.py::DropOutcome`; битые настройки — `apps/core/page_axes_migration.py::BrokenConfig`; запись не дошла до коммита — `apps/core/page_axes_migration.py::DropRolledBack`), откат `apps/core/page_axes_migration.py::drop_undo_tenant` (id снимка — `apps/core/page_axes_migration.py::drop_snapshot_id`). Адреса старых кодов — `apps/core/page_axes_migration.py::legacy_keys` (подпись `apps/core/page_axes_migration.py::key_label`), копия без ключа — `apps/core/page_axes_migration.py::without_legacy_key`, снятые, но не читавшиеся видом — `apps/core/page_axes_migration.py::unread_keys`, вложенные копии (черновик, история, переводы; не трогаются, только отчёт) — `apps/core/page_axes_migration.py::nested_legacy`, пометка битой копии `apps/core/page_axes_migration.py::NESTED_BROKEN`. Константы: `apps/core/page_axes_migration.py::SITE_KEYS` и `apps/core/page_axes_migration.py::SITE_DEFAULT_KEYS` (общие со сверкой остатка), `apps/core/page_axes_migration.py::DROP_TOUCHED` (тронутые ключи верхнего уровня), `apps/core/page_axes_migration.py::DROP_LABEL`, `apps/core/page_axes_migration.py::DROP_REASON`, `apps/core/page_axes_migration.py::DROP_AUDIT_ACTION` (`tenant.site_config_cleanup`), `apps/core/page_axes_migration.py::RACED` (настройки менялись все попытки). `apps/core/page_axes_residue.py::view_groups` — группы акций, чей вид сверяется (живые, со своей записью, без групп со своей структурой); зовут `drop_tenant` и сверка остатка.
+- `apps/promotions/tasks.py::live_offer_q` — описано в карте `docs/codemap-deals-money.md` (раздел «Стопка 20»).
+- `apps/tenants/management/commands/seed_demo_tenants.py::SeedIncomplete` — кит засеян не полностью (структура хоста не записана: строка занята, параллельный писатель, ошибка данных); `apps/tenants/management/commands/seed_demo_tenants.py::SEED_INCOMPLETE_NAMED` — сколько хостов назвать в строке «✗» (5).
+- `apps/core/pagecache.py::NOT_FOUND_LOCK_TTL` — описано в карте `docs/codemap-storefront.md` (раздел «Стопка 20»).
+- `apps/tenants/siteconfig.py::list_matches` — описано в карте `docs/codemap-i18n.md` (раздел «Стопка 20»).
 
 ## 12. Чего в карте нет и что не проверено
 

@@ -857,10 +857,11 @@ def site_schema_view(request):
     selected = next((b for b in blocks if b["ref"] == request.GET.get("block")), None)
     from apps.core import page_window
 
-    # FB-33 M3-6 / M5b-2: ★-строка страницы — тем же окном блока (вкладка «Seite»)
-    selected = selected or page_window.pseudo_row(
-        request.GET.get("block", ""), page_ref, host, config
-    )
+    # FB-33 M3-6 / M5b-2: ★-строка страницы — тем же окном блока (вкладка «Seite»); считается
+    # один раз: выбранной она становится копией (окно дополняет строку), подпись — из `star`
+    star = page_window.pseudo_row(page_ref, page_ref, host, config)
+    if selected is None and star is not None and request.GET.get("block") == site_schema.PAGE_REF:
+        selected = dict(star)
     page_window.list_links(selected, blocks, page_ref, host)
     if selected and selected.get("list_data") is not None:
         from apps.core import list_panel
@@ -995,7 +996,6 @@ def site_schema_view(request):
     # выше), у главной — на строке «Banner».
     page_row, settings, design_rows = None, [], []
     if page_ref == site_schema.PAGE_REF:
-        star = page_window.pseudo_row(page_ref, page_ref, host, config)
         page_row = {
             "ref": site_schema.PAGE_REF,
             "label": star["label"],

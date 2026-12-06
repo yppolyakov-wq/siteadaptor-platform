@@ -212,6 +212,19 @@
 останавливает деплой без секрета вебхука) и миграции схем; `finance/0018` (счёт от брутто) —
 в списке «к деплою» `CLAUDE.md` §3.
 
+### Стопка 20 (FB-33): новые имена (map_drift при закрытии стопки)
+
+- `apps/core/deal_card.py::refund_open_flag` — пометка «Rückerstattung offen» в карточке записи, номера, билета (сбой чтения книги карточку не роняет: пометки нет, ошибка в лог); зовут `apps/core/deal_card.py::card_context`, вьюхи `apps/booking/views.py` и `apps/stays/views.py`.
+- `apps/core/payment_holds.py::mark_deal_paid` — одно тело вебхука «оплачено» для записи, номера, билета (кросс-схемно, идемпотентно, под блокировкой строки; вызовы Stripe после неё); различия вида — параметрами; `apps/core/payment_holds.py::deposit_target` — состояние оплаты после платежа (Anzahlung меньше итога → «deposit», иначе «paid»); зовут `apps/booking/payments.py`, `apps/stays/payments.py`, `apps/events/payments.py`. `apps/core/payment_holds.py::refund_open` — пометка «Rückerstattung offen» у отменённой сделки без состоявшегося возврата (по образцу заказа).
+- `apps/core/refunds.py::refund_failure_open` — факт несостоявшегося возврата: письмо владельцу о сбое (`apps/core/refunds.py::FAILED_OPEN_REASONS` = cancel, partial) новее последнего возврата по книге; `apps/core/refunds.py::CANCEL_ONLY_FAILURE_KINDS` — виды, у которых фактом считается только письмо `cancel` (заказ). Читают `apps/orders/payments.py` и `apps/core/payment_holds.py::refund_open`.
+- `apps/billing/connect.py::PAYMENT_CONNECT_TIMEOUT`, `apps/billing/connect.py::PAYMENT_TIMEOUT`, `apps/billing/connect.py::PAYMENT_RETRIES` (FB-33 D1) — таймауты (5 + 15 с) и один сетевой повтор возврата и Checkout; повтор безопасен: ключ идемпотентности один на все попытки; худший случай ≈ 45 с, меньше таймаута gunicorn.
+- `apps/notifications/services.py::ENQUEUE_FAILED` — `last_error` строки, которую не удалось поставить в очередь; её подбирает обычный повтор. `apps/notifications/tasks.py::STUCK_AFTER` — pending дольше 15 мин считается недоставленным (старый сбой), подхватывается повтором (FB-33 D1).
+- `apps/orders/payments.py::expire_sessions_after_cancel` — отменённый неоплаченный заказ с запомненными сессиями Checkout: после коммита ставит `apps/orders/tasks.py::expire_cancelled_order_sessions`, которая закрывает сессии (внешний вызов не в транзакции перехода); зовут `apps/orders/state_machine.py` и `apps/core/status_effects.py` (FB-33 D2).
+- `apps/promotions/tasks.py::live_offer_q` — Q «предложение живое» (открыто и не истекло); одно правило для открытых сделок клиента (`open_deal_q`) и для предложений без FK при стирании по Art. 17 (`apps/crm/dsgvo.py`).
+- Стирание по Art. 17 для адреса без карточки клиента (`apps/crm/dsgvo.py`, CLI `apps/promotions/management/commands/dsgvo_customer.py`): `apps/crm/dsgvo.py::has_email_data` — есть ли за адресом данные без карточки; `apps/crm/dsgvo.py::email_linked_rows` — выгрузка копий по адресу; `apps/crm/dsgvo.py::unlinked_offer_rows` — выгрузка предложений без FK; `apps/crm/dsgvo.py::email_erasure_blockers` — блокер: живое предложение без FK (`apps/promotions/tasks.py::live_offer_q`); счётчики `apps/crm/dsgvo.py::OFFER_BY_EMAIL_STAT` и `apps/crm/dsgvo.py::OFFER_LINKED_STAT` (предложения по адресу и по другой карточке).
+- `apps/core/middleware.py::CSPNonce` и `apps/core/middleware.py::CSP_NONCE_IN_HEADER` (FB-33 E1) — описано в карте `docs/codemap-cabinet.md` (раздел «Стопка 20»).
+- `apps/tenants/siteconfig.py::list_matches` — описано в карте `docs/codemap-i18n.md` (раздел «Стопка 20»).
+
 ## 7. Замки и эталоны
 
 | Что стережёт | Файл |

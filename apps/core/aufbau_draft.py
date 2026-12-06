@@ -472,17 +472,8 @@ def overlay(config: dict, draft: dict, *, scope: bool = True) -> dict:
 
         if detail_parts.module_of(host):  # FB-31 P5: порядок/видимость разделов — на место
             items = detail_parts.lift(out, host, items)
-        elif detail_parts.object_kind(host):
-            # R8: разделы объекта — в служебный ключ превью (на сайт он не попадает)
-            items, state = detail_parts.object_lift(out, host, items)
-            if state is not None:
-                from apps.core import object_structure
-
-                obj = detail_parts.object_for_host(host)
-                module = detail_parts.module_of(detail_parts.shared_host(host))
-                drafts = dict(out.get(object_structure.DRAFT_KEY) or {})
-                drafts[obj.pk.hex] = object_structure.schema_value(obj, module, state)
-                out[object_structure.DRAFT_KEY] = drafts
+        # R8 (превью разделов объекта служебным ключом) снят, 20-m7a-r8: объект любого вида идёт
+        # своей структурой (`sv == OWN_FORM`), черновика старой формы у него нет (`_drop_old_form`)
         page_blocks = dict(out.get("page_blocks") or {})
         page_blocks[host] = items
         siteconfig.realign_block_overlays(out, new_page_blocks=page_blocks)  # FB-33 M3-5c
@@ -608,6 +599,20 @@ def faq_conflict(config: dict, draft: dict) -> bool:
     if "faq" not in draft:
         return False
     return draft.get("faq_base") != faq_content.fingerprint(faq_content.base_items(config))
+
+
+def ofaq_conflict(draft: dict, host: str, obj=None) -> bool:
+    """3.7: свои вопросы объекта, которые держит черновик, успели изменить в другом месте
+    (отпечаток `ofaq_base`; «Speichern» без `force` в этом случае отказывает). `obj` — объект
+    страницы, если вызывающий его уже нашёл (`_own_info`), иначе — поиск по хосту."""
+    from apps.core import detail_parts, object_faq
+
+    kind = detail_parts.object_kind(host)
+    if kind not in object_faq.KINDS or not isinstance(draft.get("ofaq"), dict):
+        return False
+    if obj is None:
+        obj = detail_parts.object_for_host(host)
+    return obj is not None and draft.get("ofaq_base") != object_faq.fingerprint(obj, kind)
 
 
 def title_conflict(config: dict, draft: dict) -> bool:
@@ -966,6 +971,9 @@ def info(request, config: dict, code: str) -> dict:
         or _keys_conflict(config, draft)
         or _scope_conflict(config, draft)  # FB-33 M4c
         or faq_conflict(config, draft)
+        # 3.7: свои вопросы объекта; сейчас недостижимо (объект любого вида идёт `_own_info`) —
+        # на случай заполнения `NOT_YET_EDITABLE`
+        or ofaq_conflict(draft, str(draft.get("host") or ""))
         or title_conflict(config, draft)  # FB-33 E5: экран конфликта с «Trotzdem speichern»
         or _block_i18n().conflict(config, draft)  # FB-33 M3-5c
         or bool(_home_texts().conflicts(config, draft)),  # стопка 15 M5e-1b
@@ -1086,8 +1094,16 @@ def _snapshot(tenant, code, host, draft, ref, token="", codes=(), source=None) -
         proto["seo"] = ["seo" in source, copy.deepcopy(source.get("seo"))]
         proto["seo_base"] = ["seo_base" in source, copy.deepcopy(source.get("seo_base"))]
     if at is not None and site_schema.banner_place(items[at]):  # M3-6: «Wo zeigen»
-        keys = dict(SIDE_PARTS)["show_on"]
-        proto["show_on"] = {k: copy.deepcopy(source[k]) for k in keys if k in source}
+        # 3.12: только баннеры ЭТОГО блока — «Abbrechen» не возвращает места другого блока
+        pks = _banner_pks(items[at])
+        proto["show_on"] = {
+            "pks": pks,
+            **{
+                k: {pk: copy.deepcopy(source[k][pk]) for pk in pks if pk in source[k]}
+                for k in dict(SIDE_PARTS)["show_on"]
+                if isinstance(source.get(k), dict)
+            },
+        }
 
     if site_schema.form_of(host) and ref == site_schema.FORM_REF:
         proto["form"] = {k: copy.deepcopy(source[k]) for k in FORM_KEYS if k in source}
@@ -1166,10 +1182,37 @@ def _place(items: list, proto: dict) -> int:
     return min(max(at if isinstance(at, int) else len(items), 0), len(items))
 
 
+def _banner_pks(item) -> list[str]:
+    """Баннеры выбора блока — чьи места «Wo zeigen» правит окно (`window_banner`); у блока-места
+    (`from_page`) своих баннеров нет, как у `window_banner._chosen`."""
+    from apps.tenants import siteconfig
+
+    data = item.get("data") if isinstance(item, dict) else None
+    choice = siteconfig.clean_banner_choice(data) if data else {}
+    return [] if choice.get("from_page") else list(choice.get("pick") or [])
+
+
+def _revert_show_on(draft: dict, snap: dict, pks) -> None:
+    """3.12: «Abbrechen» возвращает места только баннеров этого блока (в снимке и в выборе
+    блока сейчас); места баннеров других блоков черновика не трогаются."""
+    for key in dict(SIDE_PARTS)["show_on"]:
+        part = dict(draft.get(key) or {}) if isinstance(draft.get(key), dict) else {}
+        for pk in pks:
+            if pk in (snap.get(key) or {}):
+                part[pk] = copy.deepcopy(snap[key][pk])
+            else:
+                part.pop(pk, None)
+        if part:
+            draft[key] = part
+        else:
+            draft.pop(key, None)
+
+
 def _revert(draft: dict, ref: str, proto: dict) -> None:
     """«Abbrechen»: блок `ref` — как в снимке (строка на своём месте, тексты, настройки
     окна); прочие правки черновика (другие блоки, другие вкладки) не трогаются."""
     _drop_snapshot(draft, ref)
+    old_pks = _banner_pks(next((it for it in draft.get("items") or [] if _ident(it) == ref), None))
     items = [it for it in draft.get("items") or [] if _ident(it) != ref]
     if proto.get("item") is not None:
         items.insert(_place(items, proto), proto["item"])
@@ -1181,8 +1224,12 @@ def _revert(draft: dict, ref: str, proto: dict) -> None:
         # M3-6 (ревью): черновик, начатый до SEO в окне, — правка пересчитала отпечаток с SEO;
         # ключ снят — и отпечаток прежний
         draft["base"] = proto.get("base")
+    if isinstance(proto.get("show_on"), dict) and "pks" in proto["show_on"]:
+        _revert_show_on(draft, proto["show_on"], [*proto["show_on"]["pks"], *old_pks])
     for part, keys in SIDE_PARTS:
         # FB-33 M2i-5 «Felder», M3-5b вопросы FAQ — как при открытии окна
+        if part == "show_on" and "pks" in (proto.get("show_on") or {}):
+            continue  # 3.12: снимок по баннерам блока (выше); без `pks` — старый формат сессии
         if isinstance(proto.get(part), dict):
             for key in keys:
                 if key in proto[part]:
@@ -1647,9 +1694,6 @@ def commit(request, tenant, code: str, *, force: bool = False, notes: list | Non
             list_blocks.apply_type_scope(config, draft[SCOPE_KEY], _scope_rows(config, home, host))
         elif notes is not None:
             notes.append(list_panel.scope_rights_note())
-    _commit_object(
-        config, host, draft["items"], getattr(request, "user", None), draft, notes, force
-    )
     if "title" in draft:
         _put_title(config, host, draft["title"])
     if "next" in draft:
@@ -1732,21 +1776,6 @@ def commit(request, tenant, code: str, *, force: bool = False, notes: list | Non
     return True
 
 
-#: R8 (ревью безопасности): разделы страницы объекта — то же право, что у формы объекта
-OBJECT_EDIT_VIEWS = {
-    "product": "catalog:product-edit",
-    "service": "booking:service-edit",
-    "stay": "stays:unit-edit",
-    "event": "events:edit",
-    "tour": "events:tour-edit",
-    # FB-33 стопка 19 M6d1: виды из `object_structure.KINDS`
-    "combo": "catalog:combo-edit",
-    "blog_post": "blog-edit",
-    "teacher": "events:teacher-edit",
-    "text": "content-page-edit",
-}
-
-
 def _object_faq():
     """FB-33 M2b-2b: свои вопросы FAQ объекта (`apps.core.object_faq`, ленивый импорт)."""
     from apps.core import object_faq
@@ -1780,39 +1809,6 @@ def _block_i18n():
     return block_i18n
 
 
-def _commit_object(
-    config: dict,
-    host: str,
-    items: list[dict],
-    user=None,
-    draft: dict | None = None,
-    notes: list | None = None,
-    force: bool = False,
-) -> None:
-    """R8: разделы схемы объекта — в его `page_override`, FB-33 M2b-2b: свои вопросы FAQ
-    черновика — в сам объект (в транзакции `commit`, после блокировки строки бизнеса — тот же
-    порядок блокировок везде). Одна блокировка объекта, у каждой части своя проверка права и
-    свои поля записи."""
-    from apps.core import detail_parts
-
-    kind = detail_parts.object_kind(host)
-    if not kind:
-        return
-    locked = _lock_object(host)
-    if locked is None:
-        # объект удалили, пока шла правка — блоки сохранены, разделов и вопросов больше нет
-        if draft and "ofaq" in draft and notes is not None:
-            notes.append(_object_faq().gone_note())
-        return
-    fields = _commit_sections(config, host, items, user, locked, kind)
-    fields += _object_faq().commit(locked, kind, draft, user, notes, force)
-    if not fields:
-        return
-    if any(f.name == "updated_at" for f in locked._meta.concrete_fields):
-        fields.append("updated_at")  # как у формы объекта (sitemap, портал)
-    locked.save(update_fields=list(dict.fromkeys(fields)))
-
-
 def _lock_object(host: str):
     """Объект хоста своих блоков под `FOR NO KEY UPDATE` (None — его нет): тот же режим, что
     у писателя копии (`object_structure._lock_object`), — без апгрейда блокировки в одной
@@ -1823,25 +1819,6 @@ def _lock_object(host: str):
     if obj is None:
         return None
     return type(obj).objects.select_for_update(no_key=True).filter(pk=obj.pk).first()
-
-
-def _commit_sections(config: dict, host: str, items: list[dict], user, locked, kind: str) -> list:
-    """R8: разделы схемы объекта → `page_override` (состояние — по объекту, заблокированному
-    в `_lock_object`: вкладка карточки могла успеть записать). Возвращает поля записи."""
-    from apps.core import detail_parts, object_structure, view_perms
-
-    _rows, state = detail_parts.object_lift(config, host, copy.deepcopy(items), obj=locked)
-    if state is None:
-        return []
-    module = detail_parts.module_of(detail_parts.shared_host(host))
-    value = object_structure.schema_value(locked, module, state)
-    if value == object_structure._raw(locked):
-        return []
-    if user is not None and not view_perms.allowed(user, OBJECT_EDIT_VIEWS[kind], "POST"):
-        # сотрудник с правом на сайт, но без права на этот объект: разделы не меняет
-        raise site_schema.SchemaError("rights")
-    locked.page_override = value
-    return ["page_override"]
 
 
 def _room_after_purge(tenant, host) -> bool:
@@ -2591,7 +2568,7 @@ def _own_info(request, config: dict, code: str, draft: dict) -> dict:
     from apps.core import object_structure, window_banner
 
     try:
-        r, obj, _host = _own_target(request.tenant, code)
+        r, obj, host = _own_target(request.tenant, code)
     except site_schema.SchemaError:
         return {"count": 0, "conflict": False, "skipped": False}
     moved = draft.get("base") != object_structure.fingerprint(_stored(obj))
@@ -2603,6 +2580,7 @@ def _own_info(request, config: dict, code: str, draft: dict) -> dict:
         or window_banner.conflict(draft)
         or _scope_conflict(config, draft)
         or faq_conflict(config, draft)
+        or ofaq_conflict(draft, host, obj)  # 3.7: свои вопросы объекта (объект уже найден)
         or title_conflict(config, draft)
         or _block_i18n().conflict(config, draft),
         "skipped": bool(draft.get("skipped")) and draft.get("copy") is not None,
@@ -2705,6 +2683,10 @@ def _own_commit(request, tenant, code: str, force: bool, notes: list | None) -> 
         # стопка 19 M6e2 (К13): SEO своей страницы — писателем `put_page_seo` (только поля,
         # изменённые в окне, поверх сохранённого под блокировкой)
         _page_window().commit(config, host, draft)
+        # 19-seo-seite-tr: переводы SEO из окна ★ — после немецкого (снятие перевода изменённого
+        # поля) тем же путём, что у общих страниц; `apply` у страницы своей структуры пишет
+        # только вид `seo` (тексты блоков копии — `apply_own`), пути — `OWN_CONFIG_KEYS`
+        _block_i18n().apply(config, draft, False, host)
     _write_named_keys(locked, pristine, config, host)
     if not structure:
         # ревью db-1: «Speichern» только частей (свои вопросы, «Wo zeigen», охват) — витрина

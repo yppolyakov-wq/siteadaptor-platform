@@ -111,7 +111,7 @@ def test_type_scope_moves_the_view_to_the_type_and_clears_the_block():
         ],
         "promo_groups": {"Räumung": "countdown", "Andere": {"card": "ring"}},
     }
-    list_blocks.apply_type_scope(cfg)
+    list_blocks.apply_type_scope(cfg, ids=None, rows=cfg["sections"])
     block = cfg["sections"][0]["data"]
     # у блока остались только «ЧТО» и тексты — вид теперь у типа
     assert block == {"source": "promotions", "type": "Räumung", "title": "Restposten"}
@@ -140,7 +140,7 @@ def test_block_without_own_view_does_not_wipe_the_type():
         "page_blocks": {"info": [_block("b2", source="promotions", type="Räumung", scope="type")]},
         "promo_groups": {"Räumung": dict(entry)},
     }
-    list_blocks.apply_type_scope(cfg)
+    list_blocks.apply_type_scope(cfg, ids=None, rows=cfg["page_blocks"]["info"])
     assert cfg["promo_groups"]["Räumung"] == entry
     assert "scope" not in cfg["page_blocks"]["info"][0]["data"]
 
@@ -152,7 +152,7 @@ def test_scope_is_ignored_without_a_type_or_for_products():
             _block("p2", source="promotions", scope="type", cols="3"),
         ]
     }
-    list_blocks.apply_type_scope(cfg)
+    list_blocks.apply_type_scope(cfg, ids=None, rows=cfg["sections"])
     assert cfg["sections"][0]["data"]["cols"] == "3"
     assert cfg["sections"][1]["data"]["cols"] == "3"
     assert "promo_groups" not in siteconfig.normalize(cfg)
@@ -173,7 +173,7 @@ def test_type_layout_starts_from_the_page_layout():
         "promo_index_layout": {"preset": "cols4", "cols": 4},
         "sections": [_block("m1", source="promotions", type="Räumung", scope="type", out="slider")],
     }
-    list_blocks.apply_type_scope(cfg)
+    list_blocks.apply_type_scope(cfg, ids=None, rows=cfg["sections"])
     own = siteconfig.normalize(cfg)["promo_groups"]["Räumung"]
     assert own["layout"]["scroll"] is True
     assert own["layout"]["cols"] == 4  # колонки страницы, а не дефолтные 3
@@ -186,7 +186,7 @@ def test_raster_over_a_lane_page_is_expressible_for_the_type():
         "promo_layout": "slider",
         "sections": [_block("g1", source="promotions", type="Räumung", scope="type", out="grid")],
     }
-    list_blocks.apply_type_scope(cfg)
+    list_blocks.apply_type_scope(cfg, ids=None, rows=cfg["sections"])
     cfg = siteconfig.normalize(cfg)
     view = list_blocks.effective_view(cfg, {"source": "promotions", "type": "Räumung"})
     assert view["mode"] == "grid"

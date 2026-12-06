@@ -186,7 +186,7 @@ def test_m6_type_scope_preview_never_writes(site, django_assert_num_queries):
     cfg = {"page_blocks": {"promos": [row]}}
     with django_assert_num_queries(0):
         list_blocks.apply_type_scope(cfg, {"l1": "T"}, cfg["page_blocks"]["promos"])
-        list_blocks.apply_type_scope(cfg)
+        list_blocks.apply_type_scope(cfg, ids=None, rows=cfg["page_blocks"]["promos"])
     tree = ast.parse((ROOT / "apps/core/list_blocks.py").read_text())
     fn = next(
         n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "apply_type_scope"

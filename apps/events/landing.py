@@ -126,7 +126,17 @@ def fingerprint(obj) -> str:
     отпечаток `object_faq.fingerprint`). Форма несёт его скрытым `details_base`; запись формы
     сверяет его под блокировкой строки (`events/views.py::_save_form_fresh`). Не словарь — как `{}`."""
     raw = obj.details if isinstance(obj.details, dict) else {}
-    rest = {k: v for k, v in raw.items() if k != "faq"}
+    return _digest({k: v for k, v in raw.items() if k != "faq"})
+
+
+def route_fingerprint(obj) -> str:
+    """FB-33 стопка 20 E2: отпечаток маршрута тура (`itinerary` как хранится). Форма несёт его
+    скрытым `itinerary_base`; запись формы с маршрутом сверяет его под той же блокировкой, что
+    и `details_base` (`events/views.py::_save_form_fresh`)."""
+    return _digest(getattr(obj, "itinerary", None))
+
+
+def _digest(value) -> str:
     return hashlib.sha256(
-        json.dumps(rest, sort_keys=True, ensure_ascii=False, default=str).encode()
+        json.dumps(value, sort_keys=True, ensure_ascii=False, default=str).encode()
     ).hexdigest()

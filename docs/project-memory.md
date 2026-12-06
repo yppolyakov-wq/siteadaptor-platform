@@ -26,6 +26,12 @@
   запуска велит звать их с явным `model: "opus"`. До стопки 19 включительно (19a) все ревью шли на младшей модели.
   Замок `apps/core/tests/test_agent_models.py`. Прочие агенты (`tdd-guide`, `e2e-runner`, `seo-specialist`, …) — как были.
 
+### Решения владельца стопки 20 (2026-12-04, сессия 20a, в чате)
+- **S1:** старый тест `test_fb29_tour_blocks.py::test_studio_link_for_an_event_with_own_blocks` поправить (событие опубликовано, `status=Event.STATUS_PUBLISHED`), правило S1 «скрытый объект — только с правом вида» не ослаблять. Сделано коммитом свода S1.
+- **D3:** статус `returned` (встроенная роль `cancelled`) — как было: не отмена для поздней оплаты (`mark_order_paid`/`mark_order_processing`).
+- **D4:** открытое предложение без FK на клиента (по адресу или через тред) блокирует стирание по Art. 17 так же, как с FK (`live_offer_q` в `apps/promotions/tasks.py`).
+- **K:** заказ с оплатой «в пути» (SEPA/Klarna) остаётся на месте на доске KDS, в хвост — только без завершённого Checkout; «davon N neu» не считает брошенные Checkout.
+
 ### Решения владельца стопки 18 (2026-12-01, сессия 18d; план `fb33-m6-plan-2026-11-27.md` §1, решения 30–32; решения 1–29 — там же)
 - **Модель по виду среза (T-35, 2026-12-04, «запиши» после двух замеров).** Срез «по образцу» — можно `sonnet`
   (втрое дешевле при том же качестве); перенос данных, деньги, права — младшей модели не отдавать, ведёт модель
@@ -370,6 +376,16 @@ FB-33 M2i-3a (2026-11-19) — СНЯТО 2026-11-21 (M2i-7, стопка 6): о�
 `scripts/install-git-hooks.sh` на рабочей копии; при переезде Postgres — роль с правом
 `CREATE EXTENSION` (`pg_trgm`).
 
+FB-33 стопка 20 (после выката, 2026-12-05):
+- **Снятие старых ключей страниц (M7e, FB-31.7 B4):** бэкап → `materialize_page_axes --residue` = 0 →
+  `manage.py run_locked drop_legacy_page_keys` (отчёт) → `… --apply` (при «группа без акций» —
+  `--apply --drop-orphans`) → отдельным срезом снять `PAGE_LEGACY_READ`. После 18d-1 (стопка 23) — повтор.
+  Откат: сначала `drop_legacy_page_keys --undo` (окно — до первого сохранения сайта; иначе снимок
+  `SiteConfigSnapshot`/бэкап), затем `materialize_page_axes --undo` с `PAGE_LEGACY_READ=1`. Пересев демо
+  `clothing`/`outlet` возвращает `site_defaults.category_page_style` — повтор команды безопасен.
+- **Ручные миграции — только `run_locked`** (O1): `run_locked deploy_migrate` / `run_locked migrate_schemas …`;
+  репетиция O1 на копии БД — передача 20b, «Владельцу» п.2.
+
 Юридическая вычитка: Datenschutz бизнеса (§8/§8a боты, Mini App, ИИ, импорт с сайта, срок
 3 года заметок мастера, подписки и темы рассылки), Datenschutz портала (статистика поиска,
 «Folgen», Telegram-подписки, ИИ-поиск), уведомление «ИИ работает в США», правовые страницы
@@ -608,8 +624,8 @@ FB-33 M2i-3a (2026-11-19) — СНЯТО 2026-11-21 (M2i-7, стопка 6): о�
 - `apps/core/window_links.py` (FB-33 M4) — адреса окна блока из Студии: `block_window_url(code, ref, tab)`,
   `page_url(code)`, `studio_settings_url(request, path, ref, tab)` (путь канвы + ключ секции → окно; раздел детали
   `<страница>_<раздел>` → строка раздела; `pbhost:<хост>` → область своих блоков; иначе страница + messages.info).
-- `site_schema.code_for_path(tenant, path)` (FB-33 M4) — код строки схемы по пути витрины (вынесено из
-  `url_for_path`; «Aktionen» и группа акций — свои строки).
+- `site_schema.code_for_path(tenant, path)` (FB-33 M4) — код строки схемы по пути витрины (`url_for_path`
+  снят в M7d — адрес строит `window_links.page_url`; «Aktionen» и группа акций — свои строки).
 - `apps/core/window_link_views.site_schema_open` (FB-33 M4) — единственный переход «из Студии в окно»
   (GET `site-schema-open`, только 302, ничего не пишет).
 - `window_links.canvas_key(request, code, ref, host=)` + `whole_page(ref)` / `whole_page_refs()` (FB-33 M3-7) — ключ секции

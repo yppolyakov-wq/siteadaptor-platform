@@ -4,7 +4,7 @@ from io import StringIO
 from unittest import mock
 
 import pytest
-from django.core.management import call_command
+from django.core.management import CommandError, call_command
 
 from apps.core import ops_lock
 from apps.tenants import demo_kits
@@ -18,7 +18,7 @@ def _lock_held_by_parent(monkeypatch):
     monkeypatch.setenv(ops_lock.ENV_HELD, "1")
 
 
-def _run(*args):
+def _run(*args, failing=False):
     seen = []
     out, err = StringIO(), StringIO()
 
@@ -29,7 +29,11 @@ def _run(*args):
         return True
 
     with mock.patch.object(cmd.Command, "_seed_one", fake):
-        call_command("seed_demo_tenants", *args, stdout=out, stderr=err)
+        if failing:  # FB-33 O1 (7.5): упавший кит — код выхода ≠ 0
+            with pytest.raises(CommandError, match="hotel"):
+                call_command("seed_demo_tenants", *args, stdout=out, stderr=err)
+        else:
+            call_command("seed_demo_tenants", *args, stdout=out, stderr=err)
     return seen, out.getvalue(), err.getvalue()
 
 
@@ -45,14 +49,18 @@ def test_group_solingen_covers_all_solingen_kits():
 
 
 def test_groups_and_kits_combine_and_one_failure_does_not_stop_the_batch():
-    seen, out, err = _run("--group", "travel", "--kit", "cafe")
+    seen, out, err = _run("--group", "travel", "--kit", "cafe", failing=True)
     assert seen[0] == "cafe" and "hotel" in seen  # явные киты — первыми
     assert "✗ hotel: boom" in err and "ошибки: hotel" in out
 
 
 def test_unknown_group_is_reported_and_every_kit_belongs_to_all():
-    _seen, _out, err = _run("--group", "nope")
-    assert "неизвестная группа" in err
+    err = StringIO()
+    # ревью O1: неизвестная группа — сбой пересева (код ≠ 0), не тихий пропуск
+    with mock.patch.object(cmd.Command, "_seed_one", lambda self, k, o: True):
+        with pytest.raises(CommandError, match="nope"):
+            call_command("seed_demo_tenants", "--group", "nope", stdout=StringIO(), stderr=err)
+    assert "неизвестная группа" in err.getvalue()
     assert cmd.kits_for_group("all") == list(demo_kits.KITS)
 
 

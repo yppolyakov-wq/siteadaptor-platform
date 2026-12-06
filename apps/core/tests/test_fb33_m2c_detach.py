@@ -159,7 +159,7 @@ def test_deploy_runs_it_before_the_new_web_starts():
 
     sh = pathlib.Path("scripts/deploy.sh").read_text()
     step = sh.index("$COMPOSE run --rm web python manage.py detach_quick_links; then")
-    assert sh.index("migrate_schemas --tenant;") < step < sh.index('step "[7/8] Restart services"')
+    assert sh.index("run_locked deploy_migrate") < step < sh.index('step "[7/8] Restart services"')
     assert "$COMPOSE run --rm web python manage.py detach_quick_links --residue" in sh
     assert "exec -T web python manage.py detach_quick_links" not in sh
     assert "tiles are NOT shown until detach_quick_links runs" in sh

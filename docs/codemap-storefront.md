@@ -158,7 +158,7 @@
 - старый хост `seite:<slug>` читается только по одному правилу — `apps/core/object_structure.py::reads_old_host`;
 - поток разделов Kombi — `apps/orders/public_views.py::_combo_flow`; сбой построения — предупреждение в лог и
   прежняя разметка, а не 500 (`apps/orders/public_views.py::_safe_combo_flow`);
-- своя текстовая страница — `apps/core/content_page_views.py::storefront_page` (`_text_blocks`, `_text_flow`).
+- своя текстовая страница — `apps/core/content_page_views.py::storefront_page` (`_text_blocks`, поток — `apps/core/detail_parts.py::flow_ctx`).
 
 ### 4.3. Кэш страниц: ключи и сброс
 
@@ -244,6 +244,14 @@ CSRF-токен. Хост ключа — домен без порта (`apps/cor
 повтора. Автоправки конфига идут через `apps/core/config_migration.py::write_with_snapshot`.
 Своих Celery-задач у модулей области нет.
 
+### Стопка 20 (FB-33): новые имена (map_drift при закрытии стопки)
+
+- `apps/tenants/management/commands/seed_demo_tenants.py::SeedIncomplete` — описано в карте `docs/codemap-object-structure.md` (раздел «Стопка 20»).
+- `apps/core/middleware.py::CSPNonce` и `apps/core/middleware.py::CSP_NONCE_IN_HEADER` (FB-33 E1) — описано в карте `docs/codemap-cabinet.md` (раздел «Стопка 20»).
+- `apps/core/pagecache.py::NOT_FOUND_LOCK_TTL` — срок (10 с) замка прогрева записи 404 в кэше витрины; держатель упал — замок истечёт сам (FB-33 K 9.10).
+- `apps/core/object_structure.py::applies_draft` — описано в карте `docs/codemap-object-structure.md` (раздел «Стопка 20»).
+- `apps/tenants/siteconfig.py::list_matches` — описано в карте `docs/codemap-i18n.md` (раздел «Стопка 20»).
+
 ## 7. Замки, эталоны, стенды
 
 | Что стережёт | Тесты |
@@ -270,7 +278,7 @@ CSRF-токен. Хост ключа — домен без порта (`apps/cor
   наборы `golden_fb31p5`, `golden_fb3016`, `golden_fb32` и наборы редактора в `apps/core/tests`.
 - Стенды (Python-Playwright, 1440 и 390, de и ru, с JS и без): каркас `scripts/standlib.py`
   (`scripts/standlib.py::open_page` с `js=False`, матрица `scripts/standlib.py::matrix`); по витрине —
-  `scripts/fb33_m1_card_stand.py`, `scripts/fb33_m2i34_cart_stand.py`,
+  `scripts/fb33_m2i34_cart_stand.py`,
   `scripts/fb33_m5e1b_hometext_stand.py`, `scripts/fb33_m5e2b_seitenkopf_stand.py`,
   `scripts/fb33_m39c_targets_stand.py`; золотые пути — `scripts/golden_paths.py`.
 - Без JS: панель фильтров раскрыта правилом в `<noscript>` (`templates/storefront/_catalog_filters.html`),

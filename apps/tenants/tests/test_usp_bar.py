@@ -1,4 +1,4 @@
-"""Спринт A.3 (T-B): полоса доверия usp_bar — нормализация + парс + рендер."""
+"""Спринт A.3 (T-B): полоса доверия usp_bar — нормализация + рендер."""
 
 from django.template.loader import render_to_string
 
@@ -27,17 +27,6 @@ def test_clean_usp_caps():
     assert len(siteconfig.clean_usp(raw)) == siteconfig._MAX_USP
 
 
-def test_text_to_usp_roundtrip():
-    items = [{"icon": "returns", "label": "14 Tage Widerruf"}]
-    text = siteconfig.usp_to_text(items)
-    assert text == "returns | 14 Tage Widerruf"
-    assert siteconfig.text_to_usp(text) == items
-
-
-def test_text_to_usp_unknown_icon_falls_back():
-    assert siteconfig.text_to_usp("foo | Bar") == [{"icon": "check", "label": "Bar"}]
-
-
 def test_usp_icon_fallback():
     assert siteconfig.usp_icon("shipping") == "🚚"
     assert siteconfig.usp_icon("nope") == "✓"
@@ -46,12 +35,6 @@ def test_usp_icon_fallback():
 def test_normalize_includes_usp_bar():
     cfg = siteconfig.normalize({"usp_bar": [{"icon": "bio", "label": "Bio"}]})
     assert cfg["usp_bar"] == [{"icon": "bio", "label": "Bio"}]
-
-
-def test_parse_content_sections_reads_usp():
-    data = {"usp_text": "secure | SSL-verschlüsselt"}
-    frag = siteconfig.parse_content_sections(data.get)
-    assert frag["usp_bar"] == [{"icon": "secure", "label": "SSL-verschlüsselt"}]
 
 
 def test_usp_bar_in_registry_disabled_by_default():
@@ -88,16 +71,6 @@ def test_clean_usp_text_presence_minimal():
     )
     assert out[0] == {"icon": "bio", "label": "Bio", "text": "Zutaten vom Hof."}
     assert out[1] == {"icon": "local", "label": "Regional"}  # без text — ключа нет
-
-
-def test_usp_text_three_part_round_trip():
-    text = "bio | Bio | Zutaten vom Hof.\nlocal | Regional"
-    items = siteconfig.text_to_usp(text)
-    assert items == [
-        {"icon": "bio", "label": "Bio", "text": "Zutaten vom Hof."},
-        {"icon": "local", "label": "Regional"},
-    ]
-    assert siteconfig.usp_to_text(items) == text
 
 
 def test_usp_pillars_style_renders_text():

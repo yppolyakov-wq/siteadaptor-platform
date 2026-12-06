@@ -25,17 +25,34 @@ from apps.promotions.models import Customer, Reservation, WaitlistEntry
 def _customers(email: str, customer=None) -> list:
     """Клиенты по e-mail + (T-8.30l) клиент из сессии ЛК — у входа через Telegram
     e-mail может не быть, права Art. 15/17 у него те же."""
-    found = list(Customer.objects.filter(email__iexact=email)) if email else []
+    from apps.crm import dsgvo
+
+    match = dsgvo._email_q("email", email)
+    found = list(Customer.objects.filter(match)) if match is not None else []
     if customer is not None and all(c.pk != customer.pk for c in found):
         found.append(customer)
     return found
 
 
 def _export_payload(email: str, customer=None) -> dict:
+    from apps.crm import dsgvo
+
     customers = _customers(email, customer)
+    offers = dsgvo.unlinked_offer_rows(email)
+    # у двойников с одним адресом предложение без FK — в выгрузке один раз
+    seen = {row["id"] for row in offers}
+    full = []
+    for c in customers:
+        export = _full_export(c)
+        rows = export["data"].get("orders.Offer")
+        if rows:
+            kept = [row for row in rows if row["id"] not in seen]
+            seen.update(row["id"] for row in kept)
+            export["data"]["orders.Offer"] = kept
+        full.append(export)
     reservations = Reservation.objects.filter(customer__in=customers).select_related("promotion")
     waitlist = (
-        WaitlistEntry.objects.filter(email__iexact=email).select_related("promotion")
+        WaitlistEntry.objects.filter(dsgvo._email_q("email", email)).select_related("promotion")
         if email
         else WaitlistEntry.objects.none()
     )
@@ -43,7 +60,7 @@ def _export_payload(email: str, customer=None) -> dict:
     from apps.notifications.models import Notification
 
     notifications = (
-        Notification.objects.filter(recipient__iexact=email)
+        Notification.objects.filter(dsgvo._email_q("recipient", email))
         if email
         else Notification.objects.none()
     )
@@ -103,7 +120,18 @@ def _export_payload(email: str, customer=None) -> dict:
         ],
         # KA-12 E6.1: полная выгрузка по всем сделкам (заказы, брони, билеты, заявки,
         # предложения, счета, переписка) — та же, что у кнопки владельца.
-        "full": [_full_export(c) for c in customers],
+        "full": full,
+        # FB-33 D4: предложения без карточки по адресу — то, что стирает `--delete`
+        "offers": offers,
+        # копии по адресу без карточки (у карточки они — в `full`); лист ожидания акций и
+        # уведомления — уже в разделах выше
+        "email_linked": (
+            {}
+            if customers
+            else dsgvo.email_linked_rows(
+                email, skip=("promotions.WaitlistEntry", "notifications.Notification")
+            )
+        ),
     }
 
 
@@ -121,6 +149,11 @@ def _erase(email: str, customer=None, tenant=None) -> dict:
     customers = _customers(email, customer)
     for c in customers:
         blockers = dsgvo.erasure_blockers(c, tenant)
+        if blockers:
+            raise CommandError(" ".join(str(b) for b in blockers))
+    # FB-33 D4: адрес без карточки — живое предложение по адресу держит так же
+    if email and not customers:
+        blockers = dsgvo.email_erasure_blockers(email)
         if blockers:
             raise CommandError(" ".join(str(b) for b in blockers))
 
@@ -154,10 +187,13 @@ class Command(BaseCommand):
         if not get_tenant_model().objects.filter(schema_name=schema).exists():
             raise CommandError(f"Схема {schema!r} не найдена")
 
+        from apps.crm import dsgvo
+
         with schema_context(schema):
-            has_customer = Customer.objects.filter(email__iexact=email).exists()
-            has_waitlist = WaitlistEntry.objects.filter(email__iexact=email).exists()
-            if not (has_customer or has_waitlist):
+            has_customer = bool(_customers(email))
+            # FB-33 D4: копии по адресу и предложения без карточки — тоже данные клиента
+            has_email_data = dsgvo.has_email_data(email)
+            if not (has_customer or has_email_data):
                 raise CommandError(f"Данных по {email} в схеме {schema} не найдено")
 
             if options["delete"]:

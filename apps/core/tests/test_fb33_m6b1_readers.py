@@ -110,6 +110,10 @@ C = {
     "apps/promotions/models.py": "определение поля `page_override`",
     "apps/stays/models.py": "определение поля `page_override`",
     "apps/booking/views.py": "форма услуги: вкладка старого хранилища — снимает M6c4",
+    "apps/events/views.py": (
+        "форма события и тура: `page_override` — у заблокированной строки перед `form.save()` "
+        "(стопка 20 E2, ревью: устаревший экземпляр не затирает), не показ"
+    ),
     "apps/collections/public_views.py": "`raw_config`: лукбук и галерея — фикс-хосты",
     "templates/tenant/_board_columns_panel.html": "комментарий (порядок как в `page_blocks`)",
     "templates/tenant/_cb_row.html": "строка Студии: хост приходит готовым (Студия — M6c1)",
@@ -293,7 +297,7 @@ GUARD_MODULES = (
     "apps/promotions/tests/test_fb31p3_promo_golden.py",
 )
 #: отпечаток трёх каталогов на верхушке M6a2 (6647907) — эталоны не переснимаются (§12.2)
-GUARD_DIGEST = "b63ecd98fa4962a956b2f9b697dd6f9877933d1d6421466e9e3347e3034f5cc3"
+GUARD_DIGEST = "ffb740a0f1385f2b5444e07d80771fe629962a2f70455f22a4368fec50762472"  # стопка 20 E1: подписи и maxlength полей брони, maxlength промокода (решение владельца 2026-12-05)
 
 
 def _digest() -> str:

@@ -371,6 +371,18 @@ def _open_statuses(
     )
 
 
+def live_offer_q(now=None):
+    """Q «предложение живое» (для Offer): открыто и не истекло — с истёкшим сроком
+    (`is_expired`) клиента не держит. Одно правило для `open_deal_q` и предложений без FK
+    при стирании по Art. 17 (FB-33 D4)."""
+    from django.db.models import Q
+
+    now = now or timezone.now()
+    return Q(status="open") & (
+        Q(valid_until__isnull=True) | Q(valid_until__gte=timezone.localdate(now))
+    )
+
+
 def open_deal_q(tenant=None, now=None):
     """Q «у клиента есть живая сделка» (для Customer). Общая точка автоочистки и
     запроса владельца по Art. 17 (KA-12 E6.1): открытый заказ/запись/заявка/билет/
@@ -401,14 +413,7 @@ def open_deal_q(tenant=None, now=None):
                 )
             )
         )
-    # предложение с истёкшим сроком (`is_expired`) клиента не держит
-    open_deal |= Q(
-        Exists(
-            Offer.objects.filter(customer=OuterRef("pk"), status="open").filter(
-                Q(valid_until__isnull=True) | Q(valid_until__gte=timezone.localdate(now))
-            )
-        )
-    )
+    open_deal |= Q(Exists(Offer.objects.filter(live_offer_q(now), customer=OuterRef("pk"))))
     open_deal |= Q(
         Exists(
             Invoice.objects.filter(

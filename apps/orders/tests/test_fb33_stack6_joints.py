@@ -92,6 +92,16 @@ def test_email_off_in_window_then_online_order_gets_the_payer_email(shop, settin
     assert not _mails(order, "created").exists()
 
     # 4. вебхук paid с адресом плательщика: адрес — клиенту, письма — по разу (и при повторе)
+    # FB-33 D1: второй `_hook` несёт новый intent — это второй платёж, и его возврат раньше
+    # уходил в api.stripe.com с ключом-пустышкой фикстуры и получал 401. Тот же отказ, без сети.
+    import stripe
+
+    from apps.billing import connect
+
+    def refused(**kw):
+        raise stripe.error.AuthenticationError("Invalid API Key provided: sk_test_x")
+
+    monkeypatch.setattr(connect, "refund", refused)
     _hook(order)
     _hook(order)
     assert Customer.objects.get(pk=order.customer_id).email == PAYER

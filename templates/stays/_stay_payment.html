@@ -11,6 +11,8 @@
     {% elif b.payment_state == 'refunded' %}<span class="text-gray-500">{% trans "erstattet" %}</span>
     {% else %}<span class="text-gray-500">{% trans "vor Ort" %}</span>{% endif %}
   </p>
+  {# FB-33 D3: «Rückerstattung offen» — до кнопок; и на странице, и в панели ?box=1 #}
+  {% if deal_refund_open %}<p class="text-sm text-amber-700 mt-1" data-refund-open>{% trans "Rückerstattung offen — bitte in Stripe prüfen" %}</p>{% endif %}
   {# PMS-A3: оплата на стойке (наличные/EC) — тот же stay-action, что статусы. #}
   {% if b.payment_state != 'paid' and b.payment_state != 'refunded' and b.status != 'cancelled' %}
   <form method="post" action="{% url 'stays:stay-action' b.pk %}" data-drawer-form class="mt-2">

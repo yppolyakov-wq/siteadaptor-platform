@@ -5,6 +5,7 @@ from decimal import Decimal, InvalidOperation
 from django.utils import timezone
 
 from apps.catalog.models import Category, Product, ProductVariant
+from apps.core.csv_safe import csv_unsafe
 
 from .base import BaseProcessor
 
@@ -54,15 +55,10 @@ def _parse_vat(value):
 
 
 def _uncsv(value):
-    """Ревью WR-6: снять защитный апостроф выгрузки (`'=…`, `'-5 °C`), иначе CSV не ходит
-    туда-обратно — апостроф оседал бы в названии/артикуле навсегда."""
-    if (
-        isinstance(value, str)
-        and value[:1] == "'"
-        and value[1:2] in ("=", "+", "-", "@", "\t", "\r")
-    ):
-        return value[1:]
-    return value
+    """Ревью WR-6: снять защитный апостроф выгрузки (`'=…`, `'-5 °C`, `'|A1`), иначе CSV не
+    ходит туда-обратно — апостроф оседал бы в названии/артикуле навсегда. Префиксы — те же,
+    что экранирует выгрузка (`core.csv_safe`, одна точка истины)."""
+    return csv_unsafe(value)
 
 
 class ProductProcessor(BaseProcessor):

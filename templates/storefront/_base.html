@@ -7,7 +7,7 @@
   выбора пользователя (localStorage) или системной темы. Класс .dark включает
   централизованную карту цветов в app.css. (Многострочный {# #} утекает текстом —
   только {% comment %}.){% endcomment %}
-  <script>
+  <script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
     (function () {
       try {
         var t = localStorage.getItem("sf-theme");
@@ -123,7 +123,7 @@
     }
     {% if storefront_media_css %}{{ storefront_media_css|safe }}{% endif %}
   </style>
-  <script>
+  <script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
     // Ставим класс до отрисовки body → начальное скрытие без «мигания».
     if (window.matchMedia && matchMedia("(prefers-reduced-motion: no-preference)").matches) {
       document.documentElement.classList.add("js-reveal");
@@ -198,7 +198,7 @@
   </header>
   {% include "storefront/menu/_strip.html" %}
   {% endwith %}
-  <script>
+  <script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
   (function () {
     var btn = document.getElementById("sf-nav-toggle");
     var menu = document.getElementById("sf-nav-mobile");
@@ -327,11 +327,11 @@
   {% include "storefront/_demo_banner.html" %}
   {% holiday_banner %}
   <main class="flex-1 w-full {{ storefront_page_width|default:'max-w-none' }} mx-auto px-4 py-6 md:py-10">
-    {% if messages %}
+    {% block flash_messages %}{% if messages %}
       {% for m in messages %}
-        <div role="status" class="mb-4 rounded-xl px-4 py-3 text-sm {% if m.tags == 'error' %}bg-red-50 text-red-700{% else %}bg-green-50 text-green-800{% endif %}">{{ m }}</div>
+        <div role="{% if m.tags == 'error' %}alert{% else %}status{% endif %}" class="mb-4 rounded-xl px-4 py-3 text-sm {% if m.tags == 'error' %}bg-red-50 text-red-700{% else %}bg-green-50 text-green-800{% endif %}">{{ m }}</div>
       {% endfor %}
-    {% endif %}
+    {% endif %}{% endblock %}
     {% if archetype_cover %}{% include "storefront/_archetype_cover.html" %}{% endif %}
     {% block content %}{% endblock %}
   </main>
@@ -369,7 +369,7 @@
         </details>
         {% endif %}
       </nav>
-      <script>
+      <script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
         // FB-30.14: подвал-аккордеон только на телефоне; на ≥sm колонки всегда раскрыты.
         (function () {
           var narrow = window.matchMedia("(max-width: 639px)");
@@ -416,7 +416,7 @@
   {% comment %}SP-1 (ревью): реальные высоты нижних слоёв — подпись кнопки покупки может
   переноситься, шрифт увеличен, safe-area у iPhone. Без ResizeObserver работают
   фолбэк-значения из app.css.{% endcomment %}
-  <script>
+  <script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
     (function () {
       if (!window.ResizeObserver) return;
       function watch(sel, name) {
@@ -447,7 +447,7 @@
             class="absolute top-3 right-4 text-white/90 hover:text-white text-4xl leading-none">&times;</button>
     <img id="sf-lightbox-img" alt="" class="max-h-[90vh] max-w-[95vw] object-contain rounded-lg shadow-2xl">
   </div>
-  <script>
+  <script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
     (function () {
       var box = document.getElementById("sf-lightbox"), img = document.getElementById("sf-lightbox-img");
       if (!box || !img) return;
@@ -470,7 +470,7 @@
       document.addEventListener("keydown", function (e) { if (e.key === "Escape") close(); });
     })();
   </script>
-  <script>
+  <script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
     // M4-C: сердечко «отложить» без перехода — форма постится AJAX'ом, кнопка и
     // бейдж перекрашиваются на месте. Без JS форма работает обычным POST.
     (function () {
@@ -505,7 +505,7 @@
   </script>
   {# R1: тост подтверждения добавления в корзину. #}
   <div id="sf-toast" role="status" aria-live="polite"></div>
-  <script>
+  <script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
     // R1: добавление в корзину без перехода — перехватываем js-add-form, постим
     // AJAX'ом, обновляем бейдж корзины (анимация) + тост; модалку закрываем.
     (function () {
@@ -543,7 +543,7 @@
       });
     })();
   </script>
-  <script>
+  <script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
     // T2c: быстрый заказ — «+» на карточке грузит модалку-конфигуратор (fetch,
     // без HTMX ради CWV). Форма внутри постит в cart_add как со страницы товара.
     (function () {
@@ -562,7 +562,7 @@
         if (e.target.closest("[data-quick-close]")) { close(); }
         // MEN-17: миниатюры блюда с несколькими фото. Обработчик живёт ЗДЕСЬ, а
         // не в _dish_info.html: разметку попапа кладёт innerHTML, а он не
-        // исполняет вложенные <script>.
+        // исполняет вложенные скрипты.
         var thumb = e.target.closest("[data-dish-thumb]");
         if (thumb) {
           var photo = modal.querySelector("[data-dish-photo]");
@@ -573,7 +573,7 @@
     })();
   </script>
 
-  <script>
+  <script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
     // P2b: scroll-reveal через IntersectionObserver (только если движение разрешено).
     (function () {
       if (!document.documentElement.classList.contains("js-reveal")) return;
@@ -591,7 +591,7 @@
       els.forEach(function (e) { io.observe(e); });
     })();
   </script>
-  <script>
+  <script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
     // TG2: внутри Telegram витрина работает как Mini App (ready/expand + тема).
     // SF-1.6: SDK грузится с defer → читать Telegram.WebApp можно только после
     // DOMContentLoaded (deferred исполняются до него; голая IIFE видела бы undefined).
@@ -630,7 +630,7 @@
     });
   </script>
   <span id="tg-link-labels" hidden data-copy="{% trans 'Kopieren' %}"></span>
-  <script>
+  <script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
     // Обратный отсчёт: элементы с data-countdown="<ISO end>"
     (function () {
       function pad(n) { return String(n).padStart(2, "0"); }
@@ -704,7 +704,7 @@
      class="fixed left-4 bottom-5 z-40 flex items-center gap-2 bg-gray-900 text-white rounded-full shadow-lg px-4 py-3 hover:bg-gray-800">
     <span class="text-lg leading-none" aria-hidden="true">✏️</span><span class="text-sm font-medium">{% trans "Edit design" %}</span>
   </a>
-  <script>
+  <script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
     // T-6.1: внутри канвы редактора (iframe) кнопка — дубль уже открытого редактора
     // и источник путаницы; прячем. target="_top" выше остаётся страховкой (T-6).
     if (window.top !== window.self) {
@@ -735,7 +735,7 @@
   {% include "storefront/_slider_script.html" %}
 {% if request.GET.preview == '1' %}{% if request.GET.look or request.GET.bundle %}
 {% comment %}Предпросмотр готового дизайна (экран «Design»): ссылки внутри сайта несут выбранный дизайн дальше — иначе на второй странице он пропадал. Значения берутся из адреса в браузере, сервер их не печатает.{% endcomment %}
-<script data-design-preview-keep>
+<script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %} data-design-preview-keep>
 (function () {
   var here = new URLSearchParams(location.search);
   var keep = { preview: "1" };

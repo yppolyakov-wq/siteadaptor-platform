@@ -7,6 +7,7 @@ from django.http import HttpResponse, HttpResponseNotFound
 from django.test import RequestFactory
 
 from apps.core import legacy_redirects as lr
+from apps.core.csv_safe import csv_safe
 from apps.core.middleware import LegacyRedirectMiddleware
 from apps.core.models import LegacyRedirect
 
@@ -107,8 +108,8 @@ def test_csv_import_and_export_roundtrip():
 
 
 def test_csv_formula_cells_neutralized():
-    assert lr._safe_cell("=HYPERLINK()") == "'=HYPERLINK()"
-    assert lr._safe_cell("/ok/") == "/ok/"
+    assert csv_safe("=HYPERLINK()") == "'=HYPERLINK()"
+    assert csv_safe("/ok/") == "/ok/"
 
 
 def test_encoded_control_chars_and_long_paths_rejected():

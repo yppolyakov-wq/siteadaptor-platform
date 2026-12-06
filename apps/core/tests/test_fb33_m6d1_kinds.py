@@ -87,14 +87,13 @@ def obj_config():
 
 
 def test_m6d_new_kinds_in_registry():
-    """Четыре вида — в `KINDS`; литералы `site_schema`/`aufbau_draft` — выводы реестра (К4)."""
+    """Четыре вида — в `KINDS`; литералы `site_schema` — выводы реестра (К4)."""
     for kind, (shared, edit, listing) in NEW.items():
         spec = os_.KINDS[kind]
         assert spec.shared == shared, kind
         assert spec.edit_route == edit and spec.list_route == listing, kind
         assert not spec.has_layout, kind
         assert spec.like_all and spec.for_all and spec.objects, kind
-        assert aufbau_draft.OBJECT_EDIT_VIEWS[kind] == edit, kind
         assert os_.model_of(kind)._meta.get_field("structure"), kind
     # хост `<kind>:<hex>` — у Kombi, блога, учителя; своя страница адресуется слагом
     assert {"combo", "blog_post", "teacher"} <= set(os_.object_kinds())
@@ -352,49 +351,94 @@ def _saved_ids(tenant, host: str) -> list:
     return [b.get("id") for b in (cfg.get("page_blocks") or {}).get(host) or []]
 
 
-#: вызовы, которыми вьюха витрины читает свою структуру объекта: (имя модуля, функция)
-STRUCTURE_READS = {
-    ("detail_parts", "object_page"),
-    ("object_structure", "page"),
-    ("os_", "page"),
-}
+#: вызовы, которыми вьюха витрины читает свою структуру объекта — полные имена: читатель
+#: находится по тому, откуда он ввезён, а не по тому, как назван в модуле вьюхи (19-ast-readers).
+#: `object_order`/`object_edit_rows` — читатели `detail_parts` рядом с `object_page`.
+STRUCTURE_READS = frozenset(
+    {
+        "apps.core.detail_parts.object_page",
+        "apps.core.detail_parts.object_order",
+        "apps.core.detail_parts.object_edit_rows",
+        "apps.core.object_structure.page",
+    }
+)
 
 
 def _reads_structure(kind: str) -> bool:
     """R12: вьюха витрины вида (`STOREFRONT_VIEW`) зовёт читателя своей структуры
-    (`STRUCTURE_READS`) — по `ast` функции, комментарии и строки не считаются."""
+    (`STRUCTURE_READS`) — по `ast` функции, комментарии и строки не считаются; имена
+    разрешаются по импортам модуля (`from … import object_page`, `as dp`, `as os_`)."""
     import ast
     import importlib
     import inspect
     import textwrap
 
     module, name = STOREFRONT_VIEW[kind]
-    src = textwrap.dedent(inspect.getsource(getattr(importlib.import_module(module), name)))
-    return _calls_reader(ast.parse(src))
+    mod = importlib.import_module(module)
+    func = ast.parse(textwrap.dedent(inspect.getsource(getattr(mod, name))))
+    return _calls_reader(ast.parse(inspect.getsource(mod)), func)
 
 
-def _calls_reader(tree) -> bool:
+def _imports(module_tree) -> dict[str, str]:
+    """Локальное имя → полное имя ввезённого: модульные и вложенные в функции импорты."""
     import ast
 
-    return any(
-        isinstance(node, ast.Call)
-        and isinstance(node.func, ast.Attribute)
-        and isinstance(node.func.value, ast.Name)
-        and (node.func.value.id, node.func.attr) in STRUCTURE_READS
-        for node in ast.walk(tree)
-    )
+    out: dict[str, str] = {}
+    for node in ast.walk(module_tree):
+        if isinstance(node, ast.ImportFrom) and node.module and not node.level:
+            for alias in node.names:
+                out[alias.asname or alias.name] = f"{node.module}.{alias.name}"
+        elif isinstance(node, ast.Import):
+            for alias in node.names:
+                out[alias.asname or alias.name.split(".")[0]] = (
+                    alias.name if alias.asname else alias.name.split(".")[0]
+                )
+    return out
+
+
+def _dotted(node) -> str:
+    import ast
+
+    parts = []
+    while isinstance(node, ast.Attribute):
+        parts.append(node.attr)
+        node = node.value
+    if not isinstance(node, ast.Name):
+        return ""
+    return ".".join([node.id, *reversed(parts)])
+
+
+def _calls_reader(module_tree, func_tree) -> bool:
+    import ast
+
+    names = _imports(module_tree)
+    for node in ast.walk(func_tree):
+        if not isinstance(node, ast.Call):
+            continue
+        head, _dot, rest = _dotted(node.func).partition(".")
+        if head in names and f"{names[head]}{'.' + rest if rest else ''}" in STRUCTURE_READS:
+            return True
+    return False
 
 
 def test_m6d1_reads_structure_probe():
-    """R12: проба обратной проверки видит вызов и не видит комментарий."""
+    """R12: проба обратной проверки видит вызов в любой форме ввоза и не видит комментарий."""
     import ast
 
     def probe(src: str) -> bool:
-        return _calls_reader(ast.parse(src))
+        tree = ast.parse(src)
+        return _calls_reader(tree, tree)
 
-    assert probe("own = detail_parts.object_page(cfg, 'combo', obj)")
-    assert probe("own = os_.page(cfg, 'text', obj)")
-    assert not probe("# own_page = detail_parts.object_page(cfg)\nx = 'os_.page()'")
+    head = "from apps.core import detail_parts, object_structure as os_\n"
+    assert probe(head + "own = detail_parts.object_page(r, cfg, 'combo', obj)")
+    assert probe(head + "own = os_.page(cfg, 'text', obj)")
+    assert probe("from apps.core import detail_parts as dp\ndp.object_order(cfg, 'k', o)")
+    assert probe("from apps.core.detail_parts import object_page\nobject_page(r, c, 'k', o)")
+    assert probe("from apps.core.detail_parts import object_page as op\nop(r, c, 'k', o)")
+    assert probe("import apps.core.object_structure as m\nm.page(c, 'k', o)")
+    assert not probe(head + "# own_page = detail_parts.object_page(cfg)\nx = 'os_.page()'")
+    assert not probe("from other import object_page\nobject_page(r, c, 'k', o)")
+    assert not probe(head + "detail_parts.flow(rows, host)")
 
 
 @pytest.mark.parametrize("code, host", [("text", "info"), ("text@versand", "versand")])

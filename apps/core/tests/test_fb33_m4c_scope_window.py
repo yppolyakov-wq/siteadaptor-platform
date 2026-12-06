@@ -264,7 +264,7 @@ def test_block_without_own_view_cannot_wipe_the_type():
         "sections": [_promo_block("a1", scope="type")],
         "promo_groups": {TYPE: copy.deepcopy(entry)},
     }
-    list_blocks.apply_type_scope(cfg)
+    list_blocks.apply_type_scope(cfg, ids=None, rows=cfg["sections"])
     assert cfg["promo_groups"][TYPE] == entry and "scope" not in cfg["sections"][0]["data"]
     # охват выбран, потом свои оси сбросили («zurücksetzen») — отдавать нечего, выбор снят
     b2 = Browser(_shop(_promo_block("a1", out="slider"), promo_groups={TYPE: copy.deepcopy(entry)}))

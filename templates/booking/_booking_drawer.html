@@ -17,7 +17,7 @@ kassieren» уходят через fetch (data-drawer-form) и возвраща
     {% if b.party_size > 1 %}<dt class="text-gray-600">{% trans "Personen" %}</dt><dd>{{ b.party_size }}</dd>{% endif %}
     {% if b.note %}<dt class="text-gray-600">{% trans "Notiz" %}</dt><dd class="break-words">{{ b.note }}</dd>{% endif %}
     <dt class="text-gray-600">{% trans "Zahlung" %}</dt>
-    <dd>{% if b.payment_state == 'paid' %}{% trans "Paid" %}{% elif b.payment_state == 'deposit' %}{% blocktrans with eur=b.balance_eur|floatformat:2 %}Anzahlung bezahlt · Rest {{ eur }} € offen{% endblocktrans %}{% elif b.payment_state == 'pending' %}{% trans "Deposit pending" %}{% elif b.payment_state == 'refunded' %}{% trans "Refunded" %}{% else %}{% trans "Vor Ort zu zahlen" %}{% endif %}</dd>
+    <dd>{% if b.payment_state == 'paid' %}{% trans "Paid" %}{% elif b.payment_state == 'deposit' %}{% blocktrans with eur=b.balance_eur|floatformat:2 %}Anzahlung bezahlt · Rest {{ eur }} € offen{% endblocktrans %}{% elif b.payment_state == 'pending' %}{% trans "Deposit pending" %}{% elif b.payment_state == 'refunded' %}{% trans "Refunded" %}{% else %}{% trans "Vor Ort zu zahlen" %}{% endif %}{% if deal_refund_open %}<p class="text-sm text-amber-700 mt-1" data-refund-open>{% trans "Rückerstattung offen — bitte in Stripe prüfen" %}</p>{% endif %}</dd>
   </dl>
 
   {% if b.payment_state == 'deposit' and b.status != 'cancelled' %}

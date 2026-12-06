@@ -216,8 +216,7 @@ collect()/save работают без переименований. data-cb-id 
     </label>
   {% endif %}
   {% if b.type == "stats" %}
-    {% comment %}GK-4: полоса цифр — textarea «wert | label» построчно (паттерн
-       usp_text); парс в canonical rows — строковая ветка _clean_cblock_data.{% endcomment %}
+    {# GK-4: полоса цифр — textarea «wert | label» построчно (фильтр stats_text); парс в canonical rows — строковая ветка _clean_cblock_data #}
     <textarea aria-label="{% trans "Zeilen" %}" name="cb_{{ b.id }}_rows" rows="4" placeholder="12 | Jahre Erfahrung&#10;500+ | zufriedene Kunden&#10;4,9 ★ | Bewertung" class="w-full rounded border border-gray-300 px-3 py-2 text-sm">{{ b.data.rows|stats_text }}</textarea>
     <p class="text-[11px] text-gray-400">{% trans "One line per figure: value | caption (max 4)" %}</p>
   {% endif %}

@@ -100,6 +100,15 @@ OWNER_MAIL_EXEMPT = {
 OWNER_MAIL_SUFFIXES = (":owner", ":owner:tg")
 #: Сделки без FK на клиента — по адресу (как `_email_linked`): метка → (поле адреса, префикс).
 OWNER_MAIL_BY_EMAIL = {"orders.Offer": ("customer_email", "offer")}
+#: FB-33 D4 (S13-D5-offer): предложение без FK на клиента. Из анонимного треда `send_offer`
+#: создаёт его без имени и адреса (ПДн — в note), принятие пишет имя и адрес в заказ; с
+#: человеком его связывают `order.customer` и `conversation.customer` (пока тред жив).
+#: Старые данные могут нести снимок адреса — совпадение и по нему. Одно правило
+#: (`_unlinked_offers`) — для стирания, писем владельцу и выгрузки; поля — правило `clear`
+#: предложения в `ERASURE_POLICY`; суммы, позиции, статус и сроки остаются. Предложение
+#: с FK на ДРУГУЮ карточку с тем же адресом — её данные: их стирает запрос по ней.
+OFFER_BY_EMAIL_STAT = "orders.Offer.by_email"
+OFFER_LINKED_STAT = "orders.Offer.linked"
 #: Префиксов в одном OR — пачка; клиент с сотнями сделок даёт несколько UPDATE в той же atomic.
 OWNER_MAIL_BATCH = 200
 
@@ -214,9 +223,23 @@ def _related_specs():
         yield rel.related_model._meta.label, rel.related_model, rel.field.name
 
 
+def _email_q(field, email):
+    """Совпадение по адресу без учёта регистра и пробелов по краям — с обеих сторон
+    (копии пишутся адресом карточки, CLI и формы — обрезанным). Пустой адрес → None:
+    он не совпадает ни с чем."""
+    from django.db.models import Q
+    from django.db.models.functions import Trim
+    from django.db.models.lookups import IExact
+
+    stripped = (email or "").strip()
+    if not stripped:
+        return None
+    return Q(IExact(Trim(field), stripped))
+
+
 def _email_linked(email):
     """Копии по e-mail (без FK). Сопоставление ТОЛЬКО по e-mail, никогда по имени."""
-    if not email:
+    if _email_q("email", email) is None:
         return {}
     from django.apps import apps as django_apps
 
@@ -235,8 +258,42 @@ def _email_linked(email):
             model = django_apps.get_model(label)
         except LookupError:
             continue
-        out[label] = model.objects.filter(**{f"{field}__iexact": email})
+        out[label] = model.objects.filter(_email_q(field, email))
     return out
+
+
+def has_email_data(email) -> bool:
+    """Есть ли за адресом данные без карточки: копии по адресу или предложения без FK."""
+    return any(qs.exists() for qs in _email_linked(email).values()) or any(
+        _unlinked_offers(email).values()
+    )
+
+
+def email_linked_rows(email, skip=()) -> dict[str, list]:
+    """Выгрузка копий по адресу (`_email_linked`) — метка → строки `_row`, пустые не идут."""
+    out = {}
+    for label, qs in _email_linked(email).items():
+        if label in skip:
+            continue
+        rows = [_row(obj) for obj in qs]
+        if rows:
+            out[label] = rows
+    return out
+
+
+def unlinked_offer_rows(email, customer=None) -> list[dict]:
+    """Выгрузка предложений без FK (`_unlinked_offers`) — тем же `_row`/`_children`."""
+    from django.apps import apps as django_apps
+
+    Offer = django_apps.get_model("orders.Offer")  # без импорта apps.orders (взаимная зависимость)
+
+    ids = [pk for pks in _unlinked_offers(email, customer).values() for pk in pks]
+    rows = []
+    for obj in Offer.objects.filter(pk__in=ids).order_by("created_at"):
+        row = _row(obj)
+        row.update(_children(obj, "orders.Offer"))
+        rows.append(row)
+    return rows
 
 
 def export_customer(customer) -> dict:
@@ -250,10 +307,12 @@ def export_customer(customer) -> dict:
             rows.append(row)
         if rows:
             sections[label] = rows
-    for label, qs in _email_linked(customer.email).items():
-        rows = [_row(obj) for obj in qs]
-        if rows:
-            sections.setdefault(label, []).extend(rows)
+    for label, rows in email_linked_rows(customer.email).items():
+        sections.setdefault(label, []).extend(rows)
+    # FB-33 D4: предложения без FK — те же, что стирает Art. 17 (FK-строк среди них нет)
+    offers = unlinked_offer_rows(customer.email, customer)
+    if offers:
+        sections.setdefault("orders.Offer", []).extend(offers)
     return {
         "exported_at": timezone.now().isoformat(),
         "customer": _row(customer),
@@ -272,14 +331,36 @@ def erasure_blockers(customer, tenant=None) -> list:
     from apps.promotions.tasks import open_deal_q
 
     blocked = Customer.objects.filter(pk=customer.pk).filter(open_deal_q(tenant)).exists()
-    if not blocked:
+    # FB-33 D4 (владелец: «блокировать так же»): открытое предложение без FK, которое
+    # `_unlinked_offers` относит к клиенту, держит стирание, как предложение по FK
+    if not blocked and not _live_unlinked_offer(customer.email, customer):
         return []
-    return [
-        _(
-            "Der Kunde hat noch eine offene Bestellung, Buchung, ein offenes Angebot oder "
-            "eine unbezahlte Rechnung. Bitte zuerst abschließen oder stornieren."
-        )
-    ]
+    return list(_BLOCKED)
+
+
+def email_erasure_blockers(email) -> list:
+    """Блокер для адреса без карточки (CLI): живое предложение без FK по адресу."""
+    return list(_BLOCKED) if _live_unlinked_offer(email) else []
+
+
+def _live_unlinked_offer(email, customer=None) -> bool:
+    from django.apps import apps as django_apps
+
+    from apps.promotions.tasks import live_offer_q
+
+    ids = [pk for pks in _unlinked_offers(email, customer).values() for pk in pks]
+    if not ids:
+        return False
+    Offer = django_apps.get_model("orders.Offer")
+    return Offer.objects.filter(live_offer_q(), pk__in=ids).exists()
+
+
+_BLOCKED = [
+    _(
+        "Der Kunde hat noch eine offene Bestellung, Buchung, ein offenes Angebot oder "
+        "eine unbezahlte Rechnung. Bitte zuerst abschließen oder stornieren."
+    )
+]
 
 
 def _anonymize_customer(customer):
@@ -331,8 +412,12 @@ def erase_customer(customer, tenant=None) -> dict:
         if blockers:
             raise ErasureBlocked(blockers)
         email = customer.email
+        # FB-33 D4: предложения без FK — ДО стирания (связь через тред уходит с тредом)
+        offers = _unlinked_offers(email, customer)
+        # письма клиенту о предложениях карточки — по ключу (снимок адреса бывает старым)
+        own_offers = {"own": list(customer.offers.values_list("pk", flat=True))}
         # FB-33 D5: ключи писем владельцу — ДО стирания (тред удаляется с сообщениями)
-        owner_prefixes = _owner_mail_prefixes(customer)
+        owner_prefixes = _owner_mail_prefixes(customer, offers)
         for label, model, field in _related_specs():
             action, arg = ERASURE_POLICY[label]
             qs = model.objects.filter(**{field: customer})
@@ -374,7 +459,8 @@ def erase_customer(customer, tenant=None) -> dict:
         )
         if files:
             transaction.on_commit(lambda: _delete_files(files))
-        stats.update(_erase_email_linked(email, chats))
+        stats.update(_erase_email_linked(email, chats, offers))
+        stats["notifications.offer"] += _erase_offer_customer_mails(own_offers)
         stats["notifications.owner"] = _erase_owner_mails(owner_prefixes)
         _anonymize_customer(customer)
         if documents:
@@ -385,25 +471,23 @@ def erase_customer(customer, tenant=None) -> dict:
     return stats
 
 
-def _owner_mail_prefixes(customer) -> list[str]:
-    """Префиксы ключей писем владельцу о сделках клиента (`OWNER_MAIL_KEYS`, сделки по
-    адресу — `OWNER_MAIL_BY_EMAIL`): `"<префикс>:<pk>:"` — завершающий `:` не даёт совпасть
-    иному pk с тем же началом. pk — через `_related_specs()`, без импорта моделей сделок."""
-    from django.apps import apps as django_apps
-
+def _owner_mail_prefixes(customer, offers) -> list[str]:
+    """Префиксы ключей писем владельцу о сделках клиента (`OWNER_MAIL_KEYS`; предложения
+    без FK — `offers` из `_unlinked_offers`, то же правило, что у их стирания):
+    `"<префикс>:<pk>:"` — завершающий `:` не даёт совпасть иному pk с тем же началом.
+    pk — через `_related_specs()`, без импорта моделей сделок."""
     prefixes = []
     for label, model, field in _related_specs():
         for prefix, path in OWNER_MAIL_KEYS.get(label, ()):
             ids = model.objects.filter(**{field: customer}).values_list(path, flat=True)
             prefixes.extend(f"{prefix}:{pk}:" for pk in ids if pk is not None)
-    if customer.email:
-        for label, (email_field, prefix) in OWNER_MAIL_BY_EMAIL.items():
-            model = django_apps.get_model(label)
-            ids = model.objects.filter(**{f"{email_field}__iexact": customer.email}).values_list(
-                "pk", flat=True
-            )
-            prefixes.extend(f"{prefix}:{pk}:" for pk in ids)
+    prefixes.extend(_offer_mail_prefixes(offers))
     return sorted(set(prefixes))
+
+
+def _offer_mail_prefixes(offers) -> list[str]:
+    _email_field, prefix = OWNER_MAIL_BY_EMAIL["orders.Offer"]
+    return [f"{prefix}:{pk}:" for pks in offers.values() for pk in pks]
 
 
 def _erase_owner_mails(prefixes) -> int:
@@ -452,7 +536,75 @@ def _purge_documents(document_services, documents):
             logging.getLogger(__name__).exception("dsgvo: purge failed for %s", document.pk)
 
 
-def _erase_email_linked(email, chats) -> dict:
+def _unlinked_offers(email, customer=None) -> dict[str, list]:
+    """Предложения без FK на клиента, принадлежащие ему: метка счётчика → pk.
+
+    По адресу (снимок старых данных; пустой адрес не совпадает ни с чем — иначе стёрлись
+    бы все предложения без адреса) и, для карточки, по связи: заказ принятого предложения
+    или тред. Предложения с FK (своей или чужой карточки) сюда не входят никогда."""
+    from django.apps import apps as django_apps
+    from django.db.models import Q
+
+    Offer = django_apps.get_model("orders.Offer")  # без импорта apps.orders (взаимная зависимость)
+
+    unlinked = Offer.objects.filter(customer__isnull=True)
+    out = {}
+    by_email = []
+    email_field, _prefix = OWNER_MAIL_BY_EMAIL["orders.Offer"]
+    match = _email_q(email_field, email)
+    if match is not None:
+        by_email = list(unlinked.filter(match).values_list("pk", flat=True))
+        out[OFFER_BY_EMAIL_STAT] = by_email
+    if customer is not None and customer.pk:
+        linked = Q(order__customer=customer) | Q(conversation__customer=customer)
+        out[OFFER_LINKED_STAT] = list(
+            unlinked.filter(linked).exclude(pk__in=by_email).values_list("pk", flat=True)
+        )
+    return out
+
+
+def _erase_offers(offers) -> dict:
+    """Затереть поля правила `clear` предложения (`ERASURE_POLICY`) у `offers`."""
+    from django.apps import apps as django_apps
+
+    Offer = django_apps.get_model("orders.Offer")  # без импорта apps.orders (взаимная зависимость)
+
+    _action, names = ERASURE_POLICY["orders.Offer"]
+    fields = {name: _clear_value(Offer._meta.get_field(name)) for name in names}
+    return {
+        label: Offer.objects.filter(pk__in=pks).update(**fields) if pks else 0
+        for label, pks in offers.items()
+    }
+
+
+def _erase_offer_customer_mails(offers) -> int:
+    """Письма КЛИЕНТУ о стёртых предложениях (`offer:<pk>:…`, не владельцу) — по ключу, а не
+    по адресу: снимок адреса в предложении бывает старым. Адресат, тема, данные, ошибка."""
+    from django.db.models import Q
+
+    from apps.notifications.models import Notification
+
+    prefixes = _offer_mail_prefixes(offers)
+    owner = Q()
+    for suffix in OWNER_MAIL_SUFFIXES:
+        owner |= Q(dedupe_key__endswith=suffix)
+    count = 0
+    for start in range(0, len(prefixes), OWNER_MAIL_BATCH):
+        starts = Q()
+        for prefix in prefixes[start : start + OWNER_MAIL_BATCH]:
+            starts |= Q(dedupe_key__startswith=prefix)
+        count += (
+            Notification.objects.filter(starts)
+            .exclude(owner)
+            .update(recipient="", subject="", payload={}, last_error="")
+        )
+    return count
+
+
+def _erase_email_linked(email, chats, offers=None) -> dict:
+    """Копии по адресу. `offers` — предложения без FK, найденные `erase_customer` до
+    стирания треда; без них (CLI по адресу без карточки) — по адресу, вместе с письмами
+    владельцу о них."""
     stats = {}
     linked = _email_linked(email)
     for label, qs in linked.items():
@@ -465,6 +617,11 @@ def _erase_email_linked(email, chats) -> dict:
             stats[label] = qs.update(recipient="", subject="", payload={}, last_error="")
         else:
             stats[label], _detail = qs.delete()
+    if offers is None:
+        offers = _unlinked_offers(email)
+        stats["notifications.owner"] = _erase_owner_mails(_offer_mail_prefixes(offers))
+    stats.update(_erase_offers(offers))
+    stats["notifications.offer"] = _erase_offer_customer_mails(offers)
     if chats:
         from apps.notifications.models import Notification
 

@@ -1998,7 +1998,21 @@ def _page_block_hosts(raw: dict) -> list:
     # FB-27 R7: у категорий и своих страниц потолки РАЗДЕЛЬНЫЕ — раньше общий срез по
     # алфавиту первым выбрасывал блоки текстовых страниц («catalog:» раньше «seite:»).
     cats = [k for k in extra if k.startswith(CATEGORY_HOST_PREFIX)]
-    objects = [k for k in extra if is_object_host(k)]
+    # FB-33 S2 (19-cap-order): потолок объектных хостов общий — при переполнении режутся
+    # хосты видов, что в реестре дальше (новые виды), а не `product:` по алфавиту
+    objects = sorted(
+        (k for k in extra if is_object_host(k)),
+        key=lambda k: (OBJECT_HOST_KINDS.index(k.split(":", 1)[0]), k),
+    )
+    if len(objects) > _MAX_OBJECT_HOSTS:
+        # ревью S2: переполнение не молча — число и виды отрезанных (без хостов и текста)
+        cut = objects[_MAX_OBJECT_HOSTS:]
+        log.warning(
+            "siteconfig: object host cap %s reached, dropped %s hosts of kinds %s",
+            _MAX_OBJECT_HOSTS,
+            len(cut),
+            ",".join(sorted({k.split(":", 1)[0] for k in cut})),
+        )
     groups = [k for k in extra if is_promo_group_host(k)]
     pages = [
         k
@@ -4119,47 +4133,15 @@ def stats_to_text(rows) -> str:
     return "\n".join(f"{r.get('value', '')} | {r.get('label', '')}" for r in rows or [])
 
 
-def usp_to_text(items) -> str:
-    """Сериализация usp_bar в textarea кабинета: «icon | label[ | text]» по строке
-    (GK-5: третья часть — только при непустом описании; 2-частный round-trip
-    байт-в-байт — замок test_usp_bar)."""
-    lines = []
-    for i in items or []:
-        line = f"{i.get('icon', 'check')} | {i.get('label', '')}"
-        if i.get("text"):
-            line += f" | {i['text']}"
-        lines.append(line)
-    return "\n".join(lines)
-
-
-def text_to_usp(text: str) -> list[dict]:
-    """Парс textarea кабинета: строка «icon | label» → {icon, label} (валидация в clean_usp)."""
-    items = []
-    for line in (text or "").splitlines():
-        line = line.strip()
-        if not line:
-            continue
-        parts = [p.strip() for p in line.split("|", 2)]  # GK-5: 3-я часть = описание
-        items.append(
-            {
-                "icon": parts[0],
-                "label": parts[1] if len(parts) > 1 else "",
-                "text": parts[2] if len(parts) > 2 else "",
-            }
-        )
-    return clean_usp(items)
-
-
 # Поля контент-секций (CTA/FAQ/Testimonials/Process/Team/Trust), общие для формы
 # «Site» и конструктора главной (M20d). Имена полей едины во всех формах.
 # FB-33 стопка 15 M5e-1a (A14): источник имён — `home_texts.FIELDS`, здесь — производный
-# кортеж плюс поля, которые пишет не `home_texts` (FAQ — `faq_content`, полоса доверия).
+# кортеж плюс поля, которые пишет не `home_texts` (FAQ — `faq_content`).
 CONTENT_FIELDS = tuple(
     name for key in home_texts.CONTENT_KEYS for name in home_texts.names(key)
 ) + (
     "faq_text",
     "faq_present",  # LAY-1b: сентинел пар полей FAQ (см. _faq_from_form)
-    "usp_text",
 )
 
 
@@ -4220,15 +4202,11 @@ def parse_content_sections(get) -> dict:
     """M20d: разобрать контент-секции из формы в фрагмент site_config.
 
     `get(name, default="")` — request.POST.get / data.get. Возвращает {cta, faq, testimonials,
-    process, team, trust} (+ usp_bar). Секции главной пишет `home_texts.put` (FB-33 стопка 15
-    M5e-1a) тем же разбором `parse_content_section`; здесь — сборка из него."""
+    process, team, trust}. Секции главной пишет `home_texts.put` (FB-33 стопка 15
+    M5e-1a) тем же разбором `parse_content_section`; здесь — сборка из него. Пункты полосы
+    доверия (`usp_bar`) форма Студии не пишет — их правит «Seitenaufbau» (M7d)."""
     out = {key: parse_content_section(key, get) for key in home_texts.CONTENT_KEYS}
     out["faq"] = _faq_from_form(get)
-    # FB-32 S2: пункты полосы доверия правит «Seitenaufbau»; форма Студии их больше не
-    # шлёт — пишем, только если поле прислано (демо-киты, старый черновик), иначе Save
-    # Студии стёр бы пункты
-    if get("usp_text", None) is not None:
-        out["usp_bar"] = text_to_usp(get("usp_text", "") or "")
     return out
 
 
@@ -4698,6 +4676,23 @@ def is_translation_locale(tenant, locale: str) -> bool:
     )
 
 
+def _list_item_ident(item, field: str):
+    """Личность элемента списка для `realign_list_overlays` — значение ключевого поля
+    (пустое значение тоже ключ); не словарь — без личности (`None`)."""
+    return "v:" + str(item.get(field, "")) if isinstance(item, dict) else None
+
+
+def list_matches(old_items, new_items, field: str) -> list:
+    """Индекс старого пункта списка для каждого нового (`None` — новый) по значению ключевого
+    поля; одинаковые значения — k-й дубль ↔ k-й дубль (`_match_items`). Одно правило для
+    `realign_list_overlays` и сверки «изменено» `home_texts.drop_changed` (ревью S2)."""
+    old_items = old_items if isinstance(old_items, list) else []
+    return _match_items(
+        [_list_item_ident(it, field) for it in new_items or ()],
+        [[_list_item_ident(it, field)] if isinstance(it, dict) else [] for it in old_items],
+    )
+
+
 def realign_list_overlays(config: dict, new_lists: dict, key_fields: dict | None = None) -> dict:
     """Переставить переводы списков вслед за изменившейся базой.
 
@@ -4722,23 +4717,15 @@ def realign_list_overlays(config: dict, new_lists: dict, key_fields: dict | None
         old_items = config.get(list_key)
         if not isinstance(old_items, list):
             continue
-        # старое значение ключа → индекс в старой базе (первое вхождение)
-        index_of = {}
-        for i, item in enumerate(old_items):
-            if isinstance(item, dict):
-                index_of.setdefault(str(item.get(field, "")), i)
+        # индекс старого элемента для каждого нового по значению ключа; одинаковые
+        # значения — k-й дубль ↔ k-й дубль (FB-33 S2, S16-realign-dup: раньше `setdefault`
+        # сводил все дубли на первое вхождение и перевод второго терялся)
+        found = list_matches(old_items, new_items, field)
         for node in overlay.values():
             if not isinstance(node, dict) or not isinstance(node.get(list_key), list):
                 continue
             old_tr = node[list_key]
-            node[list_key] = [
-                old_tr[index_of[str((it or {}).get(field, ""))]]
-                if isinstance(it, dict)
-                and str(it.get(field, "")) in index_of
-                and index_of[str(it.get(field, ""))] < len(old_tr)
-                else {}
-                for it in new_items
-            ]
+            node[list_key] = [old_tr[i] if i is not None and i < len(old_tr) else {} for i in found]
     return config
 
 
@@ -4761,13 +4748,15 @@ def realign_block_overlays(
         return
 
     def remap(old_items, new_items, old_tr):
-        index_of: dict = {}
-        for i, item in enumerate(old_items if isinstance(old_items, list) else []):
-            index_of.setdefault(_item_identity(item, "title"), i)
-        moved = []
-        for item in new_items:
-            idx = index_of.get(_item_identity(item, "title"))
-            moved.append(old_tr[idx] if idx is not None and idx < len(old_tr) else {})
+        # одинаковые личности (два блока с одним id) — k-й ↔ k-й (FB-33 S2, S16-realign-dup)
+        found = _match_items(
+            [_item_identity(item, "title") for item in new_items],
+            [
+                [_item_identity(item, "title")]
+                for item in (old_items if isinstance(old_items, list) else [])
+            ],
+        )
+        moved = [old_tr[idx] if idx is not None and idx < len(old_tr) else {} for idx in found]
         while moved and not moved[-1]:
             moved.pop()  # хвост без переводов не храним — как и раньше
         return moved
