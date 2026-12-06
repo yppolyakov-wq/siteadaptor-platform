@@ -158,3 +158,26 @@ def test_ru_draft_after_photo_patch_not_restored_in_de_form(tmp_path, settings):
 def test_collect_sends_htx_base():
     src = open("templates/tenant/site_home.html", encoding="utf-8").read()
     assert re.search(r"htx_base", src[src.index("function collect()") :][:20000])
+
+
+@pytest.mark.xfail(strict=True, reason="S15-draft-fp ревью №2: частичный htx_base")
+def test_partial_htx_base_section_outside_body_is_stale():
+    t = _tenant("s15fp11")
+    old = _fps(t)
+    _autosave(t, {"about_title": "Entwurf", "htx_base": {"hero": old["hero"]}})
+    _window_writes_about(t)
+    body = _body(t)
+    cfg, _msgs = _save(t, _form(t, about_title="Entwurf", htx_base_about=_htx_base(body, "about")))
+    assert cfg["about_title"] == "Wer wir sind", "текст окна цел"
+
+
+@pytest.mark.xfail(strict=True, reason="S15-draft-fp ревью №2: старый отпечаток вне тела")
+def test_old_fingerprint_outside_body_does_not_survive_new_autosave():
+    t = _tenant("s15fp12")
+    old = _fps(t)
+    _autosave(t, {"hero_title": "Neu", "htx_base": old})
+    _window_writes_about(t)
+    new = _fps(t)
+    assert new["about"] != old["about"]
+    cfg = _autosave(t, {"hero_title": "Neuer", "htx_base": {"hero": old["hero"]}})
+    assert cfg["_draft_htx"] == {**new, "hero": old["hero"]}, "полная карта, без старого about"
