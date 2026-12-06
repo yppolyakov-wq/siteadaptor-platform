@@ -2589,6 +2589,14 @@ UC6-6g: внутренний скролл + кламп у нижнего кра�
       var el = form.querySelector("[name=" + name + "]");
       if (el) payload[name] = el.value;
     });
+    // FB-33 стопка 20d S15-draft-fp: отпечатки текстов секций, на которых стоит форма, — сервер
+    // кладёт их в `_draft_htx`; восстановленный черновик не вернёт тексты, записанные окном блока.
+    var htxBase = {};
+    form.querySelectorAll("input[name^='htx_base_']").forEach(function (el) {
+      var k = el.name.slice(9);
+      if (k && k !== "present") htxBase[k] = el.value;
+    });
+    if (Object.keys(htxBase).length) payload.htx_base = htxBase;
     return payload;
   }
 

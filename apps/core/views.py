@@ -2245,6 +2245,22 @@ def _structure_is_stale(request, posted_hash):
     return True
 
 
+_HTX_FP = re.compile(r"[0-9a-f]{16}")
+
+
+def _draft_htx(raw) -> dict:
+    """S15-draft-fp: `_draft_htx` из строки конфига (или тела автосохранения) — {секция: отпечаток};
+    чужие ключи и не-отпечатки отбрасываются, старый `_draft` без ключа даёт {} (Л4)."""
+    value = raw.get("_draft_htx") if isinstance(raw, dict) else None
+    if not isinstance(value, dict):
+        return {}
+    return {
+        k: v
+        for k, v in value.items()
+        if k in home_texts.FIELDS and isinstance(v, str) and _HTX_FP.fullmatch(v)
+    }
+
+
 def _studio_keeps_structures(config: dict, current) -> dict:
     """FB-33 M6c1 (решения 10, 19): Студия хостов своих структур (объект, категория, группа
     акций) не правит — их блоки и оверлеи переводов берутся из сохранённой строки бизнеса
@@ -3850,7 +3866,12 @@ def home_builder_view(request):
             # FB-33 стопка 15 M5e-1a (A3): отпечатки СОХРАНЁННЫХ текстов секций главной —
             # Save из устаревшей вкладки (или с восстановленного черновика) не вернёт тексты,
             # записанные тем временем окном блока или канвой
-            "htx_base": home_texts.fingerprints(siteconfig.normalize(request.tenant.site_config)),
+            # S15-draft-fp: форма на `_draft` несёт отпечатки, с которых набран он (`_draft_htx`),
+            # а не опубликованные — иначе Save её не заметил бы тексты окна после черновика
+            "htx_base": {
+                **home_texts.fingerprints(siteconfig.normalize(request.tenant.site_config)),
+                **(_draft_htx(raw_cfg) if from_draft else {}),
+            },
             "testimonials_text": siteconfig.testimonials_to_text(config["testimonials"]),
             "process_text": siteconfig.pairs_to_text(config["process"], "title", "text"),
             "team_text": "\n".join(
@@ -4242,6 +4263,21 @@ def site_preview_draft(request):
             "_draft_ts": timezone.now().isoformat(),
             "_draft_lang": siteconfig.content_locale(request, request.tenant),
         }
+        # S15-draft-fp: отпечатки секций формы автосохранения; тело без них ключ не трогает
+        # (старая вкладка: ложный STALE лучше тихой потери текста окна). Карта ПОЛНАЯ: секции
+        # вне тела — отпечаток опубликованного, из которого черновик берёт их тексты (не
+        # прошлый `_draft_htx`: тот дал бы ложный STALE, пропуск — тихую перезапись)
+        raw_htx = data.get("htx_base")
+        htx = _draft_htx({"_draft_htx": raw_htx})
+        if isinstance(raw_htx, dict) and len(htx) < len(raw_htx):
+            logging.getLogger(__name__).info(
+                "studio autosave: htx_base dropped %d of %d entries",
+                len(raw_htx) - len(htx),
+                len(raw_htx),
+            )
+        if htx:
+            base = home_texts.fingerprints(siteconfig.normalize(published))
+            new_cfg["_draft_htx"] = {**base, **htx}
         Tenant.objects.filter(pk=row.pk).update(site_config=new_cfg)
     request.session["site_preview_draft"] = draft
     return HttpResponse(status=204)
@@ -4332,6 +4368,12 @@ def site_cblock_photo_edit(request):
         draft = siteconfig.normalize(db_draft)
         _patch(draft)
         new_cfg = {**new_cfg, "_draft": draft, "_draft_ts": published.get("_draft_ts", "")}
+        if _draft_htx(published):  # S15-draft-fp: отпечатки черновика переживают патч фото
+            new_cfg["_draft_htx"] = _draft_htx(published)
+        # LAY-6b: метка языка черновика переживает патч фото — иначе ru-черновик откроется в
+        # немецкой форме, и Save запишет русские строки в базу (normalize метку сбрасывает)
+        if published.get("_draft_lang"):
+            new_cfg["_draft_lang"] = published["_draft_lang"]
     _studio_write(request, new_cfg, normalize=False)  # FB-33 M6c1: одна точка записи
     sess = request.session.get("site_preview_draft")
     if isinstance(sess, dict) and _patch(sess):
