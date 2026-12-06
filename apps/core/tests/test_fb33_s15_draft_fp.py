@@ -136,7 +136,6 @@ def test_photo_patch_keeps_draft_htx(tmp_path, settings):
     assert t.site_config.get("_draft_htx") == fps
 
 
-@pytest.mark.xfail(strict=True, reason="S15-draft-fp ревью №1: патч фото теряет _draft_lang")
 def test_photo_patch_keeps_draft_lang(tmp_path, settings):
     settings.MEDIA_ROOT = str(tmp_path)
     t = _photo_tenant("s15fp9")
@@ -146,7 +145,6 @@ def test_photo_patch_keeps_draft_lang(tmp_path, settings):
     assert t.site_config.get("_draft_lang") == "ru"
 
 
-@pytest.mark.xfail(strict=True, reason="S15-draft-fp ревью №1: ru-черновик в de-форме")
 def test_ru_draft_after_photo_patch_not_restored_in_de_form(tmp_path, settings):
     settings.MEDIA_ROOT = str(tmp_path)
     t = _photo_tenant("s15fp10")

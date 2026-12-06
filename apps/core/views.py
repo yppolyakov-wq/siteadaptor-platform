@@ -4360,6 +4360,10 @@ def site_cblock_photo_edit(request):
         new_cfg = {**new_cfg, "_draft": draft, "_draft_ts": published.get("_draft_ts", "")}
         if _draft_htx(published):  # S15-draft-fp: отпечатки черновика переживают патч фото
             new_cfg["_draft_htx"] = _draft_htx(published)
+        # LAY-6b: метка языка черновика переживает патч фото — иначе ru-черновик откроется в
+        # немецкой форме, и Save запишет русские строки в базу (normalize метку сбрасывает)
+        if published.get("_draft_lang"):
+            new_cfg["_draft_lang"] = published["_draft_lang"]
     _studio_write(request, new_cfg, normalize=False)  # FB-33 M6c1: одна точка записи
     sess = request.session.get("site_preview_draft")
     if isinstance(sess, dict) and _patch(sess):
