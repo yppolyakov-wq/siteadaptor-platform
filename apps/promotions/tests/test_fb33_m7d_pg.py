@@ -24,9 +24,6 @@ from apps.tenants.tests.factories import TenantFactory
 
 ROOT = Path(__file__).resolve().parents[3]
 
-# Снимается по мере коммитов среза (1 экран/права · 2 витрина · 3 Студия · 4 normalize/сиды).
-_XF = pytest.mark.xfail(strict=True, reason="M7d-pg: «Nach Zeit» ещё не снят")
-
 
 def _src(rel: str) -> str:
     return (ROOT / rel).read_text(encoding="utf-8")
@@ -100,13 +97,11 @@ def test_studio_registry_has_no_promo_grouping():
 # ───────── 4: normalize и сиды ─────────
 
 
-@_XF
 def test_normalize_drops_time_grouping():
     assert "promo_grouping" not in siteconfig.normalize({"promo_grouping": "time"})
     assert not hasattr(siteconfig, "normalize_promo_grouping")
 
 
-@_XF
 def test_seeds_carry_no_promo_grouping():
     from apps.tenants import demo_kits, sitetemplates
 

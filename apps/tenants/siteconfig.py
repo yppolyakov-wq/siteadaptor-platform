@@ -5298,16 +5298,8 @@ def _clean_finder_match(raw) -> dict:
     return out
 
 
-# DL-13 (C3): режим страницы /aktionen/ — "" (по группам владельца, как было)
-# или "time" (Prospekt по времени: Endet heute · Endet diese Woche · Länger
-# gültig · Dauerhaft). Presence-minimal: ключ пишется ТОЛЬКО при "time".
-PROMO_GROUPINGS = ("time",)
-
-
-def normalize_promo_grouping(raw) -> str:
-    return raw if raw in PROMO_GROUPINGS else ""
-
-
+# M7d-pg: режим «по времени» (DL-13 C3, ключ `promo_grouping`) снят — normalize ключ не выдаёт,
+# сохранённое «time» в данных остаётся, но не читается: /aktionen/ рисует вид групп.
 # DL-16.2 (A3): раскладка секций-групп на /aktionen/ — "" сетка (как было) или
 # "slider": каждая группа — горизонтальная лента со стрелками (S1) + «Alle anzeigen».
 PROMO_LAYOUTS = ("slider",)
@@ -5769,10 +5761,6 @@ def _normalize_impl(config) -> dict:
     presence = normalize_presence(config.get("presence"))
     if presence:
         normalized["presence"] = presence
-    # DL-13 (C3): страница акций «по времени»; ключ ТОЛЬКО при "time" (golden целы).
-    promo_grouping = normalize_promo_grouping(config.get("promo_grouping"))
-    if promo_grouping:
-        normalized["promo_grouping"] = promo_grouping
     promo_layout = normalize_promo_layout(config.get("promo_layout"))
     if promo_layout:
         normalized["promo_layout"] = promo_layout

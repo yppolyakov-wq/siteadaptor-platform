@@ -19,7 +19,7 @@ from django.utils import timezone
 from apps.catalog.tests.factories import ProductFactory
 from apps.promotions import public_views
 from apps.promotions.models import Promotion
-from apps.tenants import siteconfig, sitetemplates
+from apps.tenants import siteconfig
 from apps.tenants.tests.factories import TenantFactory
 
 pytestmark = pytest.mark.django_db
@@ -63,7 +63,8 @@ def test_promo_grouping_presence_minimal():
     assert "promo_grouping" not in siteconfig.normalize({})
     assert "promo_grouping" not in siteconfig.normalize({"promo_grouping": ""})
     assert "promo_grouping" not in siteconfig.normalize({"promo_grouping": "junk"})
-    assert siteconfig.normalize({"promo_grouping": "time"})["promo_grouping"] == "time"
+    # M7d-pg: «по времени» снят — сохранённое «time» normalize больше не выдаёт
+    assert "promo_grouping" not in siteconfig.normalize({"promo_grouping": "time"})
 
 
 def test_promotions_limit_default_nine_and_viewall():
@@ -163,17 +164,6 @@ def _aktionen(tenant, params=None):
     req = _req("/aktionen/", **(params or {}))
     req.tenant = tenant
     return public_views.promotion_list(req).content.decode()
-
-
-def test_bundle_axis_promo_grouping_sets_and_resets():
-    cfg = siteconfig.normalize({})
-    sitetemplates._apply_bundle_axes(cfg, {"promo_grouping": "time"})
-    assert cfg["promo_grouping"] == "time"
-    sitetemplates._apply_bundle_axes(cfg, {"promo_grouping": ""})
-    assert "promo_grouping" not in cfg
-    sitetemplates._apply_bundle_axes(cfg, {"hero_style": "split"})  # ось не упомянута → цел
-    assert "promo_grouping" not in cfg
-    assert sitetemplates._DEAL_BASE["promo_grouping"] == ""  # дил-сборки сбрасывают
 
 
 # ── C4 лимит 9 ──────────────────────────────────────────────────────────────

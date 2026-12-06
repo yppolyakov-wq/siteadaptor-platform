@@ -1180,9 +1180,6 @@ _DEAL_BASE = {
     "hero_widget": "none",
     # DL-16.4 (решение владельца): карточка акции «Preis zuerst» — дефолт всех дил-сборок.
     "promo_card": "preis",
-    # DL-13 C3: режим страницы акций — часть композиции; сброс, если сборка
-    # не задаёт «по времени» явно (иначе Retro «протёк» бы в следующую сборку).
-    "promo_grouping": "",
     "sections_off": (
         "archetypes",
         "team",
@@ -1807,15 +1804,13 @@ BUNDLES = [
         "description_de": _("Plakat der 70er: Ocker, Stempel-Badges, kräftige Slab-Schrift."),
         "recommended_for": (),
         "look": "retro",
-        # V8 / H2 Prospekt по времени: акцент-плита, spotlight-акции сразу, страница
-        # акций «Endet heute / diese Woche / …» (promo_grouping), категории компактно,
+        # V8 / H2 Prospekt: акцент-плита, spotlight-акции сразу, категории компактно,
         # «как это работает» строкой, преимущества.
         "config": _deal(
             {
                 "section_layouts": {"categories": {"preset": "cols3"}},
                 "hero_style": "accent",
                 "nav_style": "classic",
-                "promo_grouping": "time",
                 "media_shape": "wide",
                 "catalog_layout": {"preset": "preisliste_foto"},
                 "sections_on": ("hero", "promotions", "categories", "process", "usp_bar"),
@@ -2126,13 +2121,6 @@ def _apply_bundle_axes(config: dict, over: dict) -> None:
     """Оси сборки поверх конфига (общее тело apply_bundle/apply_bundle_config)."""
     if over.get("hero_style"):
         config["hero_style"] = over["hero_style"]
-    # DL-13 C3: страница /aktionen/ «по времени» (Retro = Prospekt по сроку);
-    # "" снимает ключ (presence-minimal). Ось только когда сборка её знает.
-    if "promo_grouping" in over:
-        if over["promo_grouping"]:
-            config["promo_grouping"] = over["promo_grouping"]
-        else:
-            config.pop("promo_grouping", None)
     if over.get("nav_cta"):
         nav = dict(config.get("nav") or {})
         nav["cta"] = True
