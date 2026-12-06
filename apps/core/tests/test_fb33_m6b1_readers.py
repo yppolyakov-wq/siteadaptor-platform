@@ -288,7 +288,7 @@ def test_m6b1a_readers_read_through_page(rel):
 GUARDS = {
     "apps/core/tests/golden_fb31p5": 94,
     "apps/catalog/tests/golden_fb3016": 79,
-    "apps/promotions/tests/golden_fb31p3": 49,
+    "apps/promotions/tests/golden_fb31p3": 44,
 }
 GUARD_MODULES = (
     "apps/core/tests/test_fb31p5_detail_golden.py",
@@ -297,7 +297,7 @@ GUARD_MODULES = (
     "apps/promotions/tests/test_fb31p3_promo_golden.py",
 )
 #: отпечаток трёх каталогов на верхушке M6a2 (6647907) — эталоны не переснимаются (§12.2)
-GUARD_DIGEST = "ffb740a0f1385f2b5444e07d80771fe629962a2f70455f22a4368fec50762472"  # стопка 20 E1: подписи и maxlength полей брони, maxlength промокода (решение владельца 2026-12-05)
+GUARD_DIGEST = "8a8f32658f9ee07f1a4ec350dbae55f54b2f79fa314795ddc72c07cc9409bcf0"  # стопка 20d M7d-pg: сняты 5 эталонов promos-*-time («Nach Zeit»), GUARDS fb31p3 49→44 (решение владельца 2026-12-06)
 
 
 def _digest() -> str:
