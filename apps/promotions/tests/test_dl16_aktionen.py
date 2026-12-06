@@ -137,37 +137,6 @@ def test_search_form_and_savings_and_group_chip_on_cards():
     assert "data-savings" in html
 
 
-def test_panel_saves_layout_presence_minimal(settings):
-    from types import SimpleNamespace
-
-    from django.contrib.messages.middleware import MessageMiddleware
-    from django.contrib.sessions.middleware import SessionMiddleware
-
-    from apps.promotions import views
-
-    settings.ROOT_URLCONF = "config.urls_tenant"
-    tenant = TenantFactory(
-        schema_name="public", slug="dl162e", name="E", site_config={"seo": {"x": 1}}
-    )
-    # LAY-7c (решение владельца 2026-09-10 «оставить ОДИН контрол»): селект
-    # «Darstellung» снят с панели, и приёмник ключ `promo_layout` больше НЕ ПИШЕТ —
-    # «сетка или лента» задаёт общая ось вывода в Студии. Замок переписан осознанно:
-    # проверяем, что чужое поле в POST ключ не создаёт И не сносит уже сохранённый
-    # выбор (инвариант W0), а targeted-write остальной части конфига цел.
-    tenant.site_config = {"seo": {"x": 1}, "promo_layout": "slider"}
-    tenant.save(update_fields=["site_config"])
-    for layout in ("slider", "", "zzz"):
-        req = RequestFactory().post("/promotions/page-mode/", {"mode": "", "layout": layout})
-        SessionMiddleware(lambda r: None).process_request(req)
-        MessageMiddleware(lambda r: None).process_request(req)
-        req.user = SimpleNamespace(is_authenticated=True)
-        req.tenant = tenant
-        assert views.promotion_page_mode(req).status_code == 302
-        tenant.refresh_from_db()
-        assert tenant.site_config.get("promo_layout") == "slider", (layout, tenant.site_config)
-        assert tenant.site_config.get("seo") == {"x": 1}  # targeted-write
-
-
 def test_sp8_filters_and_search_one_row_type_chips_scroll_on_phone():
     """SP-8 (аудит пространства 2026-11-02): фильтры и поиск — одной строкой на sm+,
     чипы типов на телефоне — лентой (было до 5 рядов)."""

@@ -42,13 +42,11 @@ def _get(tenant) -> str:
 # ───────── 1: экран акций, маршрут, права ─────────
 
 
-@_XF
 def test_page_mode_route_is_gone():
     with pytest.raises(NoReverseMatch):
         reverse("promotions:promotion-page-mode", urlconf="config.urls_tenant")
 
 
-@_XF
 def test_page_mode_view_and_permission_rule_are_gone():
     from apps.core import view_perms
     from apps.promotions import views
@@ -57,7 +55,6 @@ def test_page_mode_view_and_permission_rule_are_gone():
     assert "promotions:promotion-page-mode" not in view_perms.RULES
 
 
-@_XF
 def test_promotion_list_has_no_grouping_switch_but_keeps_look_link():
     src = _src("templates/promotions/promotion_list.html")
     assert "promotion-page-mode" not in src and "data-promo-page-mode" not in src

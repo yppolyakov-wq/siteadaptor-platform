@@ -361,7 +361,6 @@ RULES: dict[str, Rule] = {
     "promotions:promotion-image-primary": _r(M, ME),
     "promotions:promotion-inline-edit": _r(M, ME),
     "promotions:promotion-list": _r(M, ME),
-    "promotions:promotion-page-mode": _r(M, ME),
     "promotions:promotion-photo-edit": _r(M, ME),
     "promotions:promotion-preview": _r(M, ME),
     "promotions:promotion-quick": _r(M, ME),

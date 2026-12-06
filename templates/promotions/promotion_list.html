@@ -59,19 +59,6 @@
     </select>
   </form>
   {% if not lite %}
-  {% comment %}DL-13 C3: как гл. страница /aktionen/ группирует акции — тематические
-  группы владельца (как было) или Prospekt «по времени» (Endet heute/diese Woche…).
-  Targeted-write ключа promo_grouping; сборка Retro ставит «по времени» сама.{% endcomment %}
-  <form method="post" action="{% url 'promotions:promotion-page-mode' %}" class="flex flex-wrap items-center gap-2 text-sm" data-promo-page-mode>{% csrf_token %}
-    <label for="promo-page-mode" class="text-gray-500">{% trans "Aktionsseite gliedern:" %}</label>
-    <select id="promo-page-mode" name="mode" onchange="this.form.submit()" class="ui-input w-full sm:w-auto text-sm">
-      <option value="" {% if not promo_grouping %}selected{% endif %}>{% trans "nach Gruppen (Wochenangebote, Räumung …)" %}</option>
-      <option value="time" {% if promo_grouping == "time" %}selected{% endif %}>{% trans "nach Zeit (Endet heute, diese Woche …)" %}</option>
-    </select>
-    {% comment %}LAY-7c: селект «Darstellung» (сетка/лента) убран — решение владельца
-    2026-09-10 «оставить ОДИН контрол». «Сетка или лента» задаётся общей осью вывода
-    в Студии; дубль здесь означал бы, что мы его просто перенесли.{% endcomment %}
-  </form>
   {% comment %}FB-31 P3 R7: вид страницы акций (шапка, группы, вид списка) — блоки в «Seitenaufbau»;
   второй копии плиток шаблона здесь нет (одно место на настройку, прецедент LAY-7c).{% endcomment %}
   <p class="w-full mt-2 text-sm" data-promo-page-look>

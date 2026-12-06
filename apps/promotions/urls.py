@@ -11,7 +11,6 @@ urlpatterns = [
     # UE3-2: галерея акции на канве (replace/add/remove, multipart).
     path("photo-edit/", views.promotion_photo_edit, name="promotion-photo-edit"),
     # DL-13 C3: режим страницы /aktionen/ (по группам | по времени) — targeted-write.
-    path("aktionsseite/", views.promotion_page_mode, name="promotion-page-mode"),
     # PT-5: «Aktionstypen» — ось типов акции (свои рубрики + встроенные механики)
     # и их вывод: шаблон · раскладка · сетка/лента · форма карточки.
     path("typen/", views.promo_type_list, name="promo-type-list"),

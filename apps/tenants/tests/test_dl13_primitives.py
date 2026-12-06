@@ -212,38 +212,6 @@ def test_time_grouping_off_by_default_and_filters_flatten():
     assert "Dauerhaft" not in _aktionen(tenant, {"q": "A"})  # фильтр → плоская сетка
 
 
-def test_promo_page_mode_endpoint_targeted_write():
-    from django.contrib.auth import get_user_model
-    from django.contrib.messages.storage.fallback import FallbackStorage
-
-    from apps.promotions import views as cab_views
-
-    tenant = TenantFactory(
-        schema_name="public",
-        slug="pm1",
-        name="PM",
-        disabled_modules=[],
-        site_config={"notify": {"customer": {"email": True}}},
-    )
-    user = get_user_model().objects.create_user("pm1", "pm1@test.de", "pw12345678")
-
-    def post(mode):
-        req = RequestFactory().post("/promotions/aktionsseite/", {"mode": mode})
-        req.tenant = tenant
-        req.user = user
-        req.session = import_module(dj_settings.SESSION_ENGINE).SessionStore()
-        req._messages = FallbackStorage(req)
-        return cab_views.promotion_page_mode(req)
-
-    assert post("time").status_code == 302
-    tenant.refresh_from_db()
-    assert tenant.site_config["promo_grouping"] == "time"
-    assert tenant.site_config["notify"] == {"customer": {"email": True}}  # чужой ключ цел
-    post("")
-    tenant.refresh_from_db()
-    assert "promo_grouping" not in tenant.site_config
-
-
 def test_bundle_axis_promo_grouping_sets_and_resets():
     cfg = siteconfig.normalize({})
     sitetemplates._apply_bundle_axes(cfg, {"promo_grouping": "time"})

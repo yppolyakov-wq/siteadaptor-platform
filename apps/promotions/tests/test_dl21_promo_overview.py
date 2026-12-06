@@ -153,22 +153,3 @@ def test_list_view_still_silences_every_overview_layout():
 def test_every_overview_layout_survives_an_empty_page(style):
     body = _render(style)
     assert f'data-promo-page="{style}"' in body
-
-
-def test_cabinet_panel_no_longer_saves_the_overview_template():
-    """FB-31.7 B1b: шаблон обзора пишется строками «Seitenaufbau», не этой формой."""
-    from django.contrib.auth import get_user_model
-    from django.contrib.messages.middleware import MessageMiddleware
-    from django.contrib.sessions.middleware import SessionMiddleware
-
-    from apps.promotions import views
-
-    tenant = TenantFactory(schema_name="public", slug="dl21c", name="DL21C")
-    r = RequestFactory().post("/promotions/", {"page_style": "regale"})
-    SessionMiddleware(lambda x: None).process_request(r)
-    MessageMiddleware(lambda x: None).process_request(r)
-    r.user = get_user_model()(is_active=True)
-    r.tenant = tenant
-    assert views.promotion_page_mode(r).status_code == 302
-    tenant.refresh_from_db()
-    assert "promo_page_style" not in (tenant.site_config or {})
