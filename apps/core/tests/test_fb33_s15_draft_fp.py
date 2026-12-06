@@ -160,7 +160,6 @@ def test_collect_sends_htx_base():
     assert re.search(r"htx_base", src[src.index("function collect()") :][:20000])
 
 
-@pytest.mark.xfail(strict=True, reason="S15-draft-fp ревью №2: частичный htx_base")
 def test_partial_htx_base_section_outside_body_is_stale():
     t = _tenant("s15fp11")
     old = _fps(t)
@@ -171,7 +170,6 @@ def test_partial_htx_base_section_outside_body_is_stale():
     assert cfg["about_title"] == "Wer wir sind", "текст окна цел"
 
 
-@pytest.mark.xfail(strict=True, reason="S15-draft-fp ревью №2: старый отпечаток вне тела")
 def test_old_fingerprint_outside_body_does_not_survive_new_autosave():
     t = _tenant("s15fp12")
     old = _fps(t)

@@ -4264,10 +4264,20 @@ def site_preview_draft(request):
             "_draft_lang": siteconfig.content_locale(request, request.tenant),
         }
         # S15-draft-fp: отпечатки секций формы автосохранения; тело без них ключ не трогает
-        # (старая вкладка: ложный STALE лучше тихой потери текста окна)
-        htx = _draft_htx({"_draft_htx": data.get("htx_base")})
+        # (старая вкладка: ложный STALE лучше тихой потери текста окна). Карта ПОЛНАЯ: секции
+        # вне тела — отпечаток опубликованного, из которого черновик берёт их тексты (не
+        # прошлый `_draft_htx`: тот дал бы ложный STALE, пропуск — тихую перезапись)
+        raw_htx = data.get("htx_base")
+        htx = _draft_htx({"_draft_htx": raw_htx})
+        if isinstance(raw_htx, dict) and len(htx) < len(raw_htx):
+            logging.getLogger(__name__).info(
+                "studio autosave: htx_base dropped %d of %d entries",
+                len(raw_htx) - len(htx),
+                len(raw_htx),
+            )
         if htx:
-            new_cfg["_draft_htx"] = {**_draft_htx(published), **htx}
+            base = home_texts.fingerprints(siteconfig.normalize(published))
+            new_cfg["_draft_htx"] = {**base, **htx}
         Tenant.objects.filter(pk=row.pk).update(site_config=new_cfg)
     request.session["site_preview_draft"] = draft
     return HttpResponse(status=204)
