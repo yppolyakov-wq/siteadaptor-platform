@@ -179,3 +179,10 @@ def test_old_fingerprint_outside_body_does_not_survive_new_autosave():
     assert new["about"] != old["about"]
     cfg = _autosave(t, {"hero_title": "Neuer", "htx_base": {"hero": old["hero"]}})
     assert cfg["_draft_htx"] == {**new, "hero": old["hero"]}, "полная карта, без старого about"
+
+
+@pytest.mark.xfail(strict=True, reason="S15-draft-fp ревью №4: _draft_lang в снимках истории")
+def test_draft_lang_not_in_snapshot_and_history():
+    assert "_draft_lang" in siteconfig._SNAPSHOT_EXCLUDE
+    snap = siteconfig.push_history({"hero_title": "P", "_draft_lang": "ru"}, [], "ts")
+    assert "_draft_lang" not in snap[0]["config"]
