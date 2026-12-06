@@ -2175,7 +2175,7 @@ _MAX_HISTORY = 8
 
 # SE-5b/5b-2: служебные ключи, которые НЕ попадают в снимки истории (анти-рекурсия и
 # чтобы автосейв-черновик `_draft` не раздувал историю). normalize() их и так дропает.
-_SNAPSHOT_EXCLUDE = ("history", "_draft", "_draft_ts", "_draft_htx")
+_SNAPSHOT_EXCLUDE = ("history", "_draft", "_draft_ts", "_draft_htx", "_draft_lang")
 
 
 def normalize_history(raw) -> list:
