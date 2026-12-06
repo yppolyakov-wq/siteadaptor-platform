@@ -66,3 +66,19 @@ def test_report_flags_agents_over_the_cap_and_unmeasured_ones():
     assert "И3 переводы" in text and text.count("выше потолка") == 1
     assert "не измерен" in text
     assert "таблиц шагов не найдено" in m.report("# передача без таблиц\n")
+
+
+# --- T-40 (2026-12-06): потолок по роли — координатор 200 шагов, `sonnet` только по контексту -----
+
+
+def test_cap_depends_on_the_role_and_model():
+    m = _mod()
+    text = m.report(
+        "| Агент | Шагов | Контекст в конце |\n|---|---|---|\n"
+        "| Координатор 20c (opus) | 190 | 150 тыс |\n"
+        "| Executor slice M7d (sonnet) | 180 | 244 тыс |\n"
+        "| Executor slice X (sonnet) | 60 | 260 тыс |\n"
+        "| Executor slice Y (opus) | 160 | 120 тыс |\n"
+    )
+    flagged = [ln for ln in text.splitlines() if "выше потолка" in ln]
+    assert len(flagged) == 2 and "slice X" in " ".join(flagged) and "slice Y" in " ".join(flagged)

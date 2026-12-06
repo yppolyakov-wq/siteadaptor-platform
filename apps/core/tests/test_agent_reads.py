@@ -99,3 +99,33 @@ def test_table_lists_every_agent(tmp_path):
     text = ar.table(ar.collect(tmp_path))
     assert "| агент | модель | шагов | чтений до правки | карта | контекст в конце |" in text
     assert "один" in text and "два" in text
+
+
+# --- T-40 (2026-12-06): оценка расхода агента — чтобы следующая стопка показала цену каждого -------
+
+
+def test_cost_is_estimated_from_usage_once_per_message(tmp_path):
+    ar = _load()
+
+    def turn(mid, out):
+        usage = {
+            "input_tokens": 1_000,
+            "output_tokens": out,
+            "cache_read_input_tokens": 1_000_000,
+            "cache_creation_input_tokens": 0,
+        }
+        return {
+            "type": "assistant",
+            "message": {"id": mid, "content": [_tool("Grep")], "usage": usage},
+        }
+
+    turns = [turn("m1", 10_000), turn("m1", 10_000), turn("m2", 10_000)]  # m1 записан дважды
+    cheap = ar.stats(_write(tmp_path, "s", turns, {"description": "срез", "model": "sonnet"}))
+    dear = ar.stats(_write(tmp_path, "o", turns, {"description": "ревью", "model": "opus"}))
+    # sonnet: 2 × (1 млн × 0,10 + 1 тыс × 2 + 10 тыс × 10) / 1e6
+    assert round(cheap.cost, 3) == round(2 * (0.10 + 0.002 + 0.10), 3)
+    assert dear.cost > cheap.cost
+    unknown = ar.stats(_write(tmp_path, "u", turns, {"description": "x", "model": ""}))
+    assert unknown.cost is None
+    text = ar.table([cheap, dear, unknown])
+    assert "расход, $" in text and "0.40" in text and "итого" in text.lower()

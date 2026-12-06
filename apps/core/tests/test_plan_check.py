@@ -481,3 +481,36 @@ def test_branch_cell_with_arrow_names_the_branch_of_the_slice():
     assert mod.branch_ref("`claude/s-a` → `claude/stack-18`") == "claude/s-a"
     assert mod.branch_ref("claude/s-a -> claude/stack-18") == "claude/s-a"
     assert mod.branch_ref("`63421de..claude/s-a`") == "63421de..claude/s-a"
+
+
+# --- T-40 (2026-12-06): ложные находки сверки стопки 20 — roadmap и эталон, возвращённый обратно ---
+
+
+def test_verify_lets_a_slice_tick_its_items_in_the_roadmap():
+    # Правило владельца: пункт не краснеет — ✅ в roadmap. Шесть срезов 20c получили «вне плана».
+    slices = _plan("| A | — | `apps/core/a.py` | — | 0 | |")
+    touched = {"A": ["apps/core/a.py", "docs/roadmap-next-sprints.md"]}
+    assert not _mod().verify(slices, touched)
+    assert _mod().verify(slices, {"A": ["apps/core/a.py", "docs/pitfalls.md"]})
+
+
+def test_golden_changed_and_restored_is_not_counted(tmp_path):
+    # A1b стопки 20: правка сняла 25 эталонов и вернула обратно — сверка насчитала 25 при итоге 0.
+    root = tmp_path
+    _repo(root)
+    (root / "golden_x").mkdir()
+    (root / "golden_x" / "one.html").write_text("v1")
+    (root / "golden_x" / "two.html").write_text("v1")
+    _git(root, "add", "-A")
+    _git(root, "commit", "-q", "-m", "P0: эталоны")
+    _git(root, "tag", "-f", "P0")
+    _git(root, "checkout", "-q", "-b", "sl-a")
+    (root / "golden_x" / "one.html").write_text("v2")
+    (root / "golden_x" / "two.html").write_text("v2")
+    _git(root, "commit", "-q", "-am", "FB-33 A: правка")
+    (root / "golden_x" / "one.html").write_text("v1")
+    _git(root, "commit", "-q", "-am", "FB-33 A: правка снята")
+    m = _mod()
+    slices = _plan("| A | — | `a.py` | — | 1 | `sl-a` |")
+    touched, problems = m.touched_by_slice(slices, "P0", root=root)
+    assert problems == [] and touched["A"] == ["golden_x/two.html"], touched

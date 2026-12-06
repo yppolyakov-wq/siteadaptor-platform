@@ -238,3 +238,20 @@ def test_light_slice_gets_junior_executor_and_one_review_round():
     )  # колонка «Модель» пуста, срез не задевает деньги, данные, права
     assert 'model: "sonnet"' in light and "один круг ревью" in light
     assert "один круг ревью" not in sb.brief(PLAN_MODEL, "C2", **kw)
+
+
+# --- T-40 (2026-12-06): разбор сессии 20c — потолок, правки ревью, вопросы до кода ---------------
+
+
+def test_brief_carries_the_rules_from_the_review_of_session_20c():
+    sb = _mod()
+    kw = {"stack": "21", "plan_path": "docs/x.md", "stack_branch": "claude/s21"}
+    light = sb.brief(PLAN_MODEL, "C1", **kw)
+    # правки MEDIUM и LOW простого среза — младшей моделью с красным замком; HIGH — старшей
+    assert "правки MEDIUM и LOW" in light and "LOW можно в отложенное" in light
+    # у `sonnet` шаги дёшевы: потолок только по контексту
+    assert "только по контексту" in light
+    # вопросы владельцу — до кода, а не в конце сессии (в 20c — восемь, два пункта не сделаны)
+    assert "«не понял»" in light and "до кода" in light
+    # отпечаток сторожа пересчитывает только координатор
+    assert "GUARD_DIGEST" in light and "COORDINATOR_GUARD_OK" in light
