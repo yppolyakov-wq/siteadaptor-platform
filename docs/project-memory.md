@@ -378,6 +378,7 @@ FB-33 стопка 20 (после выката, 2026-12-05):
   Откат: сначала `drop_legacy_page_keys --undo` (окно — до первого сохранения сайта; иначе снимок
   `SiteConfigSnapshot`/бэкап), затем `materialize_page_axes --undo` с `PAGE_LEGACY_READ=1`. Пересев демо
   `clothing`/`outlet` возвращает `site_defaults.category_page_style` — повтор команды безопасен.
+- **M7e выполнено владельцем 2026-12-06** (после выката `d9fff76`): `--residue` 0; отчёт — 2 ключа (`mode`, `outlet`: `site_defaults.category_page_style`), прочие счётчики 0; `--apply` — снято 2, код 0; повторный отчёт — 0. Бэкап до снятия — `~/backups/siteadaptor/` пользователя `deploy` (`/var/backups/siteadaptor` — root, cron). Дальше: срез снятия `PAGE_LEGACY_READ`; после пересева демо `clothing`/`outlet` — повтор команды.
 - **Ручные миграции — только `run_locked`** (O1): `run_locked deploy_migrate` / `run_locked migrate_schemas …`;
   репетиция O1 на копии БД — передача 20b, «Владельцу» п.2.
 
