@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import pathlib
 import re
 from io import BytesIO
 
@@ -12,6 +13,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from PIL import Image
 
 from apps.core import home_texts, views
+from apps.core.tests.test_fb27_r2_draft import Browser
 from apps.core.tests.test_s15_m5e1a_home_texts import (
     _body,
     _form,
@@ -20,6 +22,9 @@ from apps.core.tests.test_s15_m5e1a_home_texts import (
     _save,
     _tenant,
 )
+from apps.core.tests.test_s15_m5e1b_home_window import _post as _window_post
+from apps.core.tests.test_s15_m5e1b_home_window import _save as _window_save
+from apps.core.tests.test_s15_m5e1b_home_window import _shop
 from apps.core.views import site_cblock_photo_edit
 from apps.tenants import siteconfig
 
@@ -155,9 +160,35 @@ def test_ru_draft_after_photo_patch_not_restored_in_de_form(tmp_path, settings):
     assert "О нас черновик" in _body(t, lang_cookie="ru"), "на своём языке — восстановлен"
 
 
+def _collect_body() -> str:
+    """Тело `collect()` шаблона Студии без комментариев шаблона (по балансу скобок)."""
+    src = pathlib.Path("templates/tenant/site_home.html").read_text(encoding="utf-8")
+    src = re.sub(r"\{%\s*comment\s*%\}.*?\{%\s*endcomment\s*%\}", "", src, flags=re.S)
+    src = re.sub(r"\{#.*?#\}", "", src, flags=re.S)
+    start = src.index("{", src.index("function collect()"))
+    depth = 0
+    for i in range(start, len(src)):
+        depth += {"{": 1, "}": -1}.get(src[i], 0)
+        if depth == 0:
+            return src[start : i + 1]
+    raise AssertionError("тело collect() не закрыто")
+
+
 def test_collect_sends_htx_base():
-    src = open("templates/tenant/site_home.html", encoding="utf-8").read()
-    assert re.search(r"htx_base", src[src.index("function collect()") :][:20000])
+    body = _collect_body()
+    loop = re.search(
+        r"querySelectorAll\(\s*\"input\[name\^='htx_base_'\]\"\s*\)\.forEach\(\s*function\s*"
+        r"\((\w+)\)\s*\{(?P<inner>.*?)\}\s*\);",
+        body,
+        flags=re.S,
+    )
+    assert loop, "отпечатки собираются из input[name^=htx_base_]"
+    inner = loop.group("inner")
+    assert re.search(r"\.name\.slice\(9\)", inner), "ключ — имя без префикса htx_base_"
+    assert re.search(r"!==\s*\"present\"", inner), "сентинел htx_base_present исключён"
+    assert re.search(r"(\w+)\[k\]\s*=\s*\w+\.value", inner)
+    assert re.search(r"payload\.htx_base\s*=\s*htxBase", body[loop.end() :]), "ключ htx_base"
+    assert re.search(r"return payload;\s*\}$", body), "отправляемый объект — payload"
 
 
 def test_partial_htx_base_section_outside_body_is_stale():
@@ -185,3 +216,23 @@ def test_draft_lang_not_in_snapshot_and_history():
     assert "_draft_lang" in siteconfig._SNAPSHOT_EXCLUDE
     snap = siteconfig.push_history({"hero_title": "P", "_draft_lang": "ru"}, [], "ts")
     assert "_draft_lang" not in snap[0]["config"]
+
+
+def test_real_window_write_then_stale_autosave_of_same_tab_is_stale():
+    """Ревью №5: настоящее окно (`aufbau_draft.commit`) стирает `_draft*`; та же вкладка
+    Студии шлёт новое автосохранение со СТАРЫМ `htx_base` — Save восстановленной формы STALE."""
+    t = _shop()
+    old = _fps(t)
+    _autosave(t, {"about_title": "Entwurf", "htx_base": old})
+    b = Browser(t)
+    _window_post(b, "about", f_about_title="Wer wir sind")
+    _window_save(b)
+    t.refresh_from_db()
+    assert not [k for k in t.site_config if k.startswith("_draft")], "окно стёрло черновик"
+    assert siteconfig.normalize(t.site_config)["about_title"] == "Wer wir sind"
+    cfg = _autosave(t, {"about_title": "Entwurf", "htx_base": old})
+    assert cfg["_draft_htx"]["about"] == old["about"]
+    body = _body(t)
+    assert _htx_base(body, "about") == old["about"]
+    cfg, _msgs = _save(t, _form(t, about_title="Entwurf", htx_base_about=_htx_base(body, "about")))
+    assert cfg["about_title"] == "Wer wir sind", "текст окна цел"
