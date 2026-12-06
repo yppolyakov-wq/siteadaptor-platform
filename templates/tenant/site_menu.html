@@ -33,6 +33,14 @@ FB-33 M5c-4m: открытую вкладку выбирает сервер (`?t
     <button type="button" class="ui-tab" role="tab" id="menu-tab-bottom" aria-controls="menu-pane-bottom" data-tab="bottom" aria-selected="{% if menu_tab == "bottom" %}true{% else %}false{% endif %}">{% trans "Untere Leiste (Handy)" %}</button>
     <button type="button" class="ui-tab" role="tab" id="menu-tab-footer" aria-controls="menu-pane-footer" data-tab="footer" aria-selected="{% if menu_tab == "footer" %}true{% else %}false{% endif %}">{% trans "Fußzeile" %}</button>
   </div>
+  {% comment %}A1 11.6: без JS кнопки вкладок мертвы — те же вкладки ссылками (сервер читает ?tab=).{% endcomment %}
+  <noscript>
+    <nav class="ui-tabs mb-4" aria-label="{% trans "Menü-Bereiche" %}">
+      <a class="ui-tab" href="?tab=top"{% if menu_tab == "top" %} aria-current="page"{% endif %}>{% trans "Kopfzeile" %}</a>
+      <a class="ui-tab" href="?tab=bottom"{% if menu_tab == "bottom" %} aria-current="page"{% endif %}>{% trans "Untere Leiste (Handy)" %}</a>
+      <a class="ui-tab" href="?tab=footer"{% if menu_tab == "footer" %} aria-current="page"{% endif %}>{% trans "Fußzeile" %}</a>
+    </nav>
+  </noscript>
 
   <form method="post" id="menu-form">
     {% csrf_token %}
