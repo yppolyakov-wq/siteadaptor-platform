@@ -491,22 +491,6 @@ def _detail_style(cfg, promo, site_default: str, own_page=None) -> str:
 MIN_GROUP_SECTION = 2
 
 
-def _promo_grouping_for(request) -> str:
-    """DL-13 C3: режим страницы акций — из сохранённого конфига, а в превью
-    сборки (?preview=1&bundle= / «Design testen») — из ОСИ сборки: стенд показал,
-    что Retro в превью рисовал тематические группы (ось читалась только из БД)."""
-    from apps.core.demo_switch import overlay_bundle_key
-    from apps.tenants import siteconfig, sitetemplates
-
-    key = overlay_bundle_key(request)
-    if key:
-        bundle = sitetemplates.get_bundle(key)
-        if bundle is not None:
-            return siteconfig.normalize_promo_grouping(bundle["config"].get("promo_grouping"))
-    raw = _promo_page_config(request)
-    return siteconfig.normalize_promo_grouping(raw.get("promo_grouping"))
-
-
 def _promo_output_ctx(cfg, promo_layout):
     """LAY-7c: контекст вывода списка акций — раскладка + режим «сетка/лента».
 
@@ -573,39 +557,6 @@ def _promo_page_config(request) -> dict:
     return page_settings.raw_config(request)
 
 
-def _time_groups(promotions, now):
-    """DL-13 C3 («Prospekt по времени», анализ DL-12 §2 — Lidl/ALDI/PENNY
-    группируют предложения по сроку, а не по теме): секции «Endet heute» ·
-    «Endet diese Woche» · «Länger gültig» · «Dauerhaft» (без ends_at) в порядке
-    срочности; внутри — ближайший конец первым. Пустые секции выпадают, порог
-    MIN_GROUP_SECTION здесь НЕ действует: одна акция «Endet heute» — важнее
-    полного ряда (ряд добивает плитка-подсказка DL-11). Будущие «Ab Montag»
-    (scheduled) — v2: их деталь наружу закрыта (SF-3), карточка вела бы в 404."""
-    from datetime import timedelta
-
-    end_today = now.replace(hour=23, minute=59, second=59, microsecond=999999)
-    end_week = end_today + timedelta(days=6 - now.weekday())
-    buckets = {"heute": [], "woche": [], "laenger": [], "dauerhaft": []}
-    for promo in promotions:
-        if promo.ends_at is None:
-            buckets["dauerhaft"].append(promo)
-        elif promo.ends_at <= end_today:
-            buckets["heute"].append(promo)
-        elif promo.ends_at <= end_week:
-            buckets["woche"].append(promo)
-        else:
-            buckets["laenger"].append(promo)
-    for key in ("heute", "woche", "laenger"):
-        buckets[key].sort(key=lambda p: p.ends_at)
-    labels = {
-        "heute": _("Endet heute"),
-        "woche": _("Endet diese Woche"),
-        "laenger": _("Länger gültig"),
-        "dauerhaft": _("Dauerhaft"),
-    }
-    return [(key, labels[key], items) for key, items in buckets.items() if items]
-
-
 def _upcoming_buckets(promos, now):
     """DL-17.4 (A1 «Vorschau»): будущие акции — по НАЧАЛУ: «Ab dieser Woche» ·
     «Ab nächster Woche» · «Demnächst». Prospekt-привычка DACH: покупатель видит,
@@ -633,16 +584,10 @@ def _upcoming_buckets(promos, now):
     return [(key, labels[key], items) for key, items in buckets.items() if items]
 
 
-_TIME_MORE = {"heute": "?endet=heute", "woche": "?endet=woche"}
-
-
-def _group_more_url(key: str, grouping: str) -> str:
-    """DL-16.2 (A3): ссылка «Alle anzeigen →» секции — тот же URL, что чип группы
-    (тема) или чип срока (время: heute/woche); у остальных секций пусто."""
+def _group_more_url(key: str) -> str:
+    """DL-16.2 (A3): ссылка «Alle anzeigen →» секции — тот же URL, что чип группы."""
     if not key:
         return ""
-    if grouping == "time":
-        return _TIME_MORE.get(key, "")
     from urllib.parse import urlencode
 
     return "?" + urlencode({"gruppe": key})
@@ -834,22 +779,7 @@ def promotion_list(request):
     # группы — в конец под «More offers». Выбран фильтр или групп нет →
     # прежняя плоская сетка.
     grouped = []
-    # DL-13 C3: владелец выбрал «по времени» (site_config.promo_grouping, панель
-    # в кабинете / ось сборки) — секции по сроку вместо тематических групп.
-    promo_grouping = _promo_grouping_for(request)
-    if not has_filters and promo_grouping == "time":
-        if block_mode and lb_plan["ends"]:
-            # LB-3 (ревью): при группировке по сроку блок «Endet …» и есть свой срок —
-            # его акции уходят из остатка. По ФИЛЬТРУ блока, а не по названию бакета:
-            # «7 дней» и «до конца недели» не совпадают (в выходные «через 2 дня» — уже
-            # следующая неделя), и убранный бакет оставлял бы дубли в соседнем — или
-            # пустой список, под которым плоская сетка показала бы те же акции ещё раз.
-            covered: set = set()
-            for ends in lb_plan["ends"]:
-                covered |= set(provider.apply(base, {"endet": ends}).values_list("pk", flat=True))
-            promotions = [p for p in promotions if p.pk not in covered]
-        grouped = _time_groups(promotions, timezone.localtime())
-    elif not has_filters and own_groups and not flat_overview:
+    if not has_filters and own_groups and not flat_overview:
         by_group: dict[str, list] = {}
         order: list[str] = []
         for promo in promotions:
@@ -874,7 +804,7 @@ def promotion_list(request):
             grouped = []  # группировать нечего → плоская сетка (ветка шаблона)
         else:
             grouped = sections + ([("", "", rest)] if rest else [])
-    # DL-16.2 (A3): «Alle anzeigen →» у секции = чип этой группы/времени (у «More
+    # DL-16.2 (A3): «Alle anzeigen →» у секции = чип этой группы (у «More
     # offers»/länger/dauerhaft ссылки нет); 4-й элемент кортежа читает шаблон.
     if list_view:
         grouped = []  # A4: таблица — плоская, без секций и полосы «Endet bald»
@@ -886,7 +816,7 @@ def promotion_list(request):
     # ⚠️ order_by() снят: у `base` есть сортировка, а values().annotate() тащит её
     # в GROUP BY и ломает агрегат (урок VS-2c).
     _group_totals: dict[str, int] = {}
-    if grouped and promo_grouping != "time":
+    if grouped:
         from django.db.models import Count as _Count
 
         _group_totals = {
@@ -906,10 +836,8 @@ def promotion_list(request):
             key,
             label,
             items,
-            _group_more_url(key, promo_grouping)
-            if _group_totals.get(key, len(items)) > len(items)
-            else "",
-            _type_output(cfg, key, _page_out) if promo_grouping != "time" else _page_out,
+            _group_more_url(key) if _group_totals.get(key, len(items)) > len(items) else "",
+            _type_output(cfg, key, _page_out),
         )
         for key, label, items in grouped
     ]
@@ -929,10 +857,7 @@ def promotion_list(request):
     if pparts.groups == "tabs" and groups:
         promo_tabs = [
             {"label": _("All"), "url": reverse("storefront-aktionen"), "active": True}
-        ] + [
-            {"label": group_labels[g], "url": _group_more_url(g, ""), "active": False}
-            for g in groups
-        ]
+        ] + [{"label": group_labels[g], "url": _group_more_url(g), "active": False} for g in groups]
     if pparts.view == "magazin":
         for promo in promotions:
             promo.conditions = rules_text.conditions_for(promo)
@@ -969,7 +894,7 @@ def promotion_list(request):
         # список. Акция, уже показанная в «Endet bald», не повторяется в общем
         # остатке «Weitere Angebote» (безгрупповая секция). Тематические секции
         # не трогаем — там акция стоит по смыслу своей рубрики.
-        if ending_soon and grouped and promo_grouping != "time":
+        if ending_soon and grouped:
             _shown = {p.pk for p in ending_soon}
             grouped = [
                 (k, lbl, [p for p in items if p.pk not in _shown] if not k else items, more, out)
@@ -2693,7 +2618,7 @@ def promotion_detail(request, pk):
     # DL-17.4 (A1 «Vorschau»): у будущей акции деталь ОТКРЫТА, но без покупки —
     # состав и условия видны заранее (Prospekt), кнопка появится на старте.
     # Раньше scheduled отдавал голый 404, из-за чего карточку «Ab Mo.» показать
-    # было нельзя (комментарий в _time_groups).
+    # было нельзя (DL-13 C3 «по времени» снят в M7d-pg).
     if promo.status == "scheduled" and promo.starts_at and promo.starts_at > timezone.now():
         form = PublicReservationForm(initial={"form_token": uuid.uuid4().hex})
         ctx = _detail_ctx(request, promo, form)

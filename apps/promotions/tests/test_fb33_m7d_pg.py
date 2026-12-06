@@ -64,7 +64,6 @@ def test_promotion_list_has_no_grouping_switch_but_keeps_look_link():
 # ───────── 2: витрина ─────────
 
 
-@_XF
 @pytest.mark.django_db
 def test_time_grouping_renders_like_no_key():
     tenant = TenantFactory(schema_name="public", slug="m7dpg", name="P", disabled_modules=[])
@@ -79,7 +78,6 @@ def test_time_grouping_renders_like_no_key():
     assert "Endet heute" not in with_time and "Dauerhaft" not in with_time
 
 
-@_XF
 def test_time_branch_is_gone_from_public_views():
     assert not hasattr(public_views, "_time_groups")
     assert not hasattr(public_views, "_promo_grouping_for")

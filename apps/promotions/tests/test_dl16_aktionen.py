@@ -8,7 +8,6 @@ from importlib import import_module
 import pytest
 from django.conf import settings as dj_settings
 from django.test import RequestFactory
-from django.utils import timezone
 
 from apps.promotions import public_views
 from apps.promotions.models import Promotion
@@ -78,27 +77,6 @@ def test_groups_default_grid_unchanged_and_slider_mode_strips():
     assert "?gruppe=Wochenangebote" in html and "?gruppe=R%C3%A4umung" in html
     # внутри секции чип группы на карточке не дублируется
     assert "data-promo-group" not in html
-
-
-def test_time_mode_slider_more_links_only_for_heute_and_woche():
-    tenant = TenantFactory(
-        schema_name="public",
-        slug="dl162b",
-        name="B",
-        disabled_modules=[],
-        site_config={"promo_grouping": "time", "promo_layout": "slider"},
-    )
-    # Бакет «Endet heute» считается по ЛОКАЛЬНОМУ концу суток: «now + 2 ч» поздним
-    # вечером уезжает в завтра, и тест падал по часам (CI 20:05 UTC = 22:05 Berlin).
-    today_end = timezone.localtime().replace(hour=23, minute=58, second=0, microsecond=0)
-    Promotion.objects.create(title={"de": "H"}, status="active", ends_at=today_end)
-    Promotion.objects.create(title={"de": "D"}, status="active")  # dauerhaft
-    html = _get(public_views.promotion_list, "/aktionen/", tenant)
-    # SF-5: бакет показан целиком → ссылка секции гасится; вход в тот же срез —
-    # системный чип «Endet heute» (он и остаётся единственным).
-    assert 'href="?endet=heute"' not in html
-    assert 'href="/aktionen/?endet=heute"' in html  # системный чип — единственный вход
-    assert "?endet=dauerhaft" not in html and "?endet=laenger" not in html
 
 
 def test_list_view_is_flat_table_and_toggle_carries_params():

@@ -151,15 +151,6 @@ def test_overview_looks_as_before(code, groups):
     _check(f"promos-{code or 'standard'}-{'groups' if groups else 'nogroups'}", html)
 
 
-@pytest.mark.parametrize("code", ["", "kompakt", "navigator", "regale", "magazin"])
-def test_overview_grouped_by_time_looks_as_before(code):
-    _seed(True)
-    cfg = {"promo_grouping": "time"}
-    if code:
-        cfg["promo_page_style"] = code
-    _check(f"promos-{code or 'standard'}-time", _overview(cfg))
-
-
 @pytest.mark.parametrize("code", ["", "kopfbild", "tabs", "schaufenster"])
 def test_overview_with_own_blocks_looks_as_before(code):
     _seed(True)
