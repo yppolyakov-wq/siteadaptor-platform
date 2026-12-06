@@ -35,6 +35,25 @@ class AgentStats:
     first_edit: int | None
     map_read: bool
     context_end: int
+    cost: float | None = None  # T-40: оценка, $
+
+
+#: T-40: $/млн токенов — вход, вывод, чтение кэша (цены на 2026-11-03; запись в кэш — 1,25 × входа).
+#: Оценка для сравнения агентов между собой, не счёт.
+PRICES = {"sonnet": (2.0, 10.0, 0.10), "opus": (4.0, 20.0, 0.20), "fable": (8.0, 40.0, 0.20)}
+
+
+def cost_of(model: str, usages) -> float | None:
+    price = next((p for key, p in PRICES.items() if key in (model or "").lower()), None)
+    if price is None:
+        return None
+    inp, out, cached = price
+    total = 0.0
+    for u in usages:
+        total += int(u.get("input_tokens") or 0) * inp + int(u.get("output_tokens") or 0) * out
+        total += int(u.get("cache_read_input_tokens") or 0) * cached
+        total += int(u.get("cache_creation_input_tokens") or 0) * inp * 1.25
+    return total / 1e6
 
 
 def _tools(entry: dict) -> list[dict]:
@@ -65,6 +84,7 @@ def stats(path: pathlib.Path) -> AgentStats:
     first_edit = None
     map_read = False
     context_end = 0
+    usages: dict[str, dict] = {}  # один ответ модели записан несколькими строками — считаем раз
     for line in path.read_text(encoding="utf-8").splitlines():
         try:
             entry = json.loads(line)
@@ -73,6 +93,8 @@ def stats(path: pathlib.Path) -> AgentStats:
         if entry.get("type") != "assistant":
             continue
         context_end = _context(entry) or context_end
+        message = entry.get("message") or {}
+        usages[message.get("id") or str(len(usages))] = message.get("usage") or {}
         tools = _tools(entry)
         if not tools:
             continue
@@ -92,6 +114,7 @@ def stats(path: pathlib.Path) -> AgentStats:
         first_edit=first_edit,
         map_read=map_read,
         context_end=context_end,
+        cost=cost_of(meta.get("model") or "", usages.values()),
     )
 
 
@@ -111,14 +134,19 @@ def _k(n: int) -> str:
 
 def table(rows: list[AgentStats]) -> str:
     out = [
-        "| агент | модель | шагов | чтений до правки | карта | контекст в конце |",
-        "|---|---|---|---|---|---|",
+        "| агент | модель | шагов | чтений до правки | карта | контекст в конце | расход, $ (оценка) |",
+        "|---|---|---|---|---|---|---|",
     ]
     for r in rows:
         reads = f"{r.reads_before_edit}" + ("" if r.first_edit else " (правок нет)")
         out.append(
             f"| {r.name} | {r.model or '—'} | {r.steps} | {reads} | {'да' if r.map_read else 'нет'} "
-            f"| {_k(r.context_end)} |"
+            f"| {_k(r.context_end)} | {'—' if r.cost is None else f'{r.cost:.2f}'} |"
+        )
+    known = [r.cost for r in rows if r.cost is not None]
+    if known:
+        out.append(
+            f"\nИтого по агентам с известной моделью: {sum(known):.2f} $ (оценка, без координатора)"
         )
     editors = [r for r in rows if r.first_edit]
     for label, group in (

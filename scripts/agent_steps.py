@@ -17,6 +17,18 @@ import sys
 
 MAX_STEPS = 150
 MAX_CONTEXT = 250_000
+#: T-40: координатору владелец дал 200 шагов; у `sonnet` шаги дёшевы — потолок только по контексту
+#: (сессия 20c: самый длинный прогон `sonnet`, 114 шагов, получил самое чистое ревью).
+COORDINATOR_STEPS = 200
+
+
+def step_cap(agent: str) -> int | None:
+    name = agent.lower()
+    if "координатор" in name or "coordinator" in name:
+        return COORDINATOR_STEPS
+    return None if "sonnet" in name else MAX_STEPS
+
+
 BASE_CONTEXT = 30_000  # с чем агент стартует: правила проекта, скиллы, бриф
 
 _SIZE = re.compile(r"(\d+(?:[.,]\d+)?)\s*(тыс|млн)")
@@ -76,14 +88,20 @@ def report(text: str) -> str:
     found = tables(text)
     if not found:
         return "таблиц шагов не найдено (заголовок «| Агент | Шагов | Контекст в конце |»)"
-    lines = [f"Потолок агента: {MAX_STEPS} шагов или {MAX_CONTEXT // 1000} тыс. токенов контекста."]
+    lines = [
+        f"Потолок агента: {MAX_STEPS} шагов или {MAX_CONTEXT // 1000} тыс. токенов контекста "
+        f"(координатор — {COORDINATOR_STEPS} шагов; `sonnet` — только контекст)."
+    ]
     for number, rows in enumerate(found, 1):
         lines += ["", f"Таблица {number}:"]
         for r in shares(rows):
             if r["read"] is None:
                 lines.append(f"- {r['agent']}: не измерен (нет числа шагов или контекста)")
                 continue
-            over = (r["steps"] or 0) > MAX_STEPS or (r["context"] or 0) > MAX_CONTEXT
+            cap = step_cap(r["agent"])
+            over = (cap is not None and (r["steps"] or 0) > cap) or (
+                r["context"] or 0
+            ) > MAX_CONTEXT
             mark = " — выше потолка: дальше должен был идти свежий агент по записке" if over else ""
             lines.append(
                 f"- {r['agent']}: {r['share']} % чтения (≈ {r['read'] / 1e6:.1f} млн; "

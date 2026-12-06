@@ -381,6 +381,14 @@ def _catalog(path: str) -> bool:
     return fnmatch.fnmatch(path, "locale/*/LC_MESSAGES/django.[pm]o")
 
 
+#: T-40: ✅ у своих пунктов срез ставит по правилу владельца («не краснеет — ✅ в roadmap») — не «вне плана».
+LEDGER = "docs/roadmap-next-sprints.md"
+
+
+def _is_golden(path: str) -> bool:
+    return "golden" in path.split("/")[-2:][0] or "/golden" in path
+
+
 def plan_path(plan: str) -> str:
     """Путь плана от корня репозитория, как его пишет git (для `verify`)."""
     path = pathlib.Path(plan).resolve()
@@ -404,9 +412,9 @@ def verify(slices: list[Slice], touched: dict[str, list[str]], plan: str = "") -
             continue
         if s.goldens is None:
             out.append(f"{s.name}: нет прогноза эталонов — сверить число изменённых не с чем")
-        goldens = [f for f in files if "golden" in f.split("/")[-2:][0] or "/golden" in f]
+        goldens = [f for f in files if _is_golden(f)]
         for f in files:
-            if f in goldens or _own_test(f) or _catalog(f) or f == plan:
+            if f in goldens or _own_test(f) or _catalog(f) or f in (plan, LEDGER):
                 continue
             if any(r.matches(f) for r in reserved) and not any(o.matches(f) for o in s.shared):
                 out.append(f"{s.name}: тронул общий файл {f} — его правит только координатор")
@@ -483,6 +491,21 @@ def _same_commit(a: str, b: str, root: pathlib.Path) -> bool:
     return out.returncode == 0 and len(revs) == 2 and revs[0] == revs[1]
 
 
+def _restored(goldens: set[str], first: str, end: str, root: pathlib.Path) -> set[str]:
+    """Эталоны, которые срез менял и вернул обратно (T-40: A1b стопки 20 — 25 «изменённых» при итоге 0).
+
+    Сравниваем состояние до первого коммита среза с верхом его ветки; сбой git — ничего не снимаем."""
+    if not goldens:
+        return set()
+    done = subprocess.run(
+        ["git", "diff", "--name-only", first + "^", end, "--", *sorted(goldens)],
+        cwd=root,
+        capture_output=True,
+        text=True,
+    )
+    return set() if done.returncode else goldens - set(done.stdout.split("\n"))
+
+
 def touched_by_slice(
     slices: list[Slice], base: str, root: pathlib.Path = ROOT, notes: list[str] | None = None
 ) -> tuple[dict[str, list[str]], list[str]]:
@@ -514,7 +537,11 @@ def touched_by_slice(
             continue
         own = [c for c in commits if names_slice(c[1], s.name)]
         other = [c[0] for c in commits if not names_slice(c[1], s.name)]
-        touched[s.name] = sorted({f for c in own for f in c[2]})
+        files = {f for c in own for f in c[2]}
+        if own:  # `git log` отдаёт новые первыми: последний в списке — первый коммит среза
+            end = log_args(base, ref, deps, exists)[0]
+            files -= _restored({f for f in files if _is_golden(f)}, own[-1][0], end, root)
+        touched[s.name] = sorted(files)
         if other:
             word = "коммит" if len(other) % 10 == 1 and len(other) % 100 != 11 else "коммита"
             word = (
