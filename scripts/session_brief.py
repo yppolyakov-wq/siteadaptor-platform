@@ -27,6 +27,7 @@ _REVIEWERS = (
     ("silent-failure-hunter", ("/management/commands/", "tasks.py", "webhook", "services.py")),
     ("a11y-architect", ("templates/", "static/js/", ".html")),
 )
+_UI_MARKS = ("templates/", "static/js/", ".html")
 _SKILLS = (
     ("sa-block-editor", ("aufbau", "site_schema", "_bw_", "block_", "object_structure", "studio")),
     ("sa-storefront", ("templates/storefront/", "siteui", "public_views", "siteconfig", "seo")),
@@ -219,6 +220,9 @@ def brief(plan_text: str, name: str, stack: str, plan_path: str, stack_branch: s
         "имя; в карту (какая чья — `docs/reading-map.md` §2) — за разделом «Ловушки» и строками своих файлов "
         "(`grep -n '<файл>' <карта>`), «За минуту» — если область незнакомая; целиком не читать; переименовал "
         "названное в карте — правь карту в том же коммите (замок `test_area_maps.py`);",
+        "- обход перехватчиков (`--no-verify`) и широкий pytest у исполнителя отклоняет перехватчик "
+        "`agent-guard` (T-42): исполнителю — `preflight.py --slice` и свои файлы тестов поимённо "
+        "(`-n 0 --reuse-db`), полный прогон — CI; перехватчик упал — чинить причину или стоп и вопрос;",
         "- `.mo` собирает сам `preflight` (T-28); стенд после сохранения, отказа, подмены панели зовёт "
         "`standlib.focus_kept`;",
         "- потолок исполнителя — 150 шагов или 250 тыс. токенов контекста: дальше свежий исполнитель по "
@@ -248,6 +252,16 @@ def brief(plan_text: str, name: str, stack: str, plan_path: str, stack_branch: s
         "модель — замер T-30) — туда же; `uv run python scripts/map_drift.py --base origin/main` — новые имена, которых "
         "нет в картах: допиши карту области в том же коммите (T-32). Напиши мне имя ветки. В `main` — только по моему «своди».",
     ]
+    if any(mark in f for f in files for mark in _UI_MARKS):
+        lines[2:2] = [
+            "Доступность — до кода (T-42: в сессии 21-1 четыре из пяти HIGH были про неё). В задании исполнителю "
+            "перечисли и закрой замками то, что применимо: контраст текста и подписей на цветном фоне ≥ 4,5:1 "
+            "(белый текст — на тоне не светлее `-700`); цель нажатия ≥ 44 px на ширине 390; у текущего пункта "
+            "набора ссылок или вкладок — `aria-current`; у кнопки-иконки и плитки-ссылки — подпись с именем "
+            "объекта (`aria-label`), без дублей `title`; состояние («распродано», «выбрано») — не только цветом; "
+            "фокус виден и не теряется после действия; без JS страница работает.",
+            "",
+        ]
     risk = heavy(files)
     # T-41: модель старше младшей в колонке «Модель» — решение плана, что срез не «по образцу»
     declared = bool(me.model) and me.model != JUNIOR
