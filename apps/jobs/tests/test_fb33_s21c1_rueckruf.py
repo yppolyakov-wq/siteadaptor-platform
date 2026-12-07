@@ -319,58 +319,57 @@ def test_failed_lead_frees_the_repeat_mark(monkeypatch):
     assert Job.objects.count() == 1
 
 
-_RACE = "21c2 HIGH: второй POST при незавершённой записи первого отвечает «Danke»"
+def _own_good() -> dict:
+    """Свой телефон на тест: отметка повтора живёт в общем кэше дольше прогона, а имена
+    схем `TenantFactory` в новом прогоне повторяются."""
+    return {"name": "Herr B", "phone": f"0151 {uuid.uuid4().int % 10**8}"}
 
 
-@pytest.mark.xfail(strict=True, reason=_RACE)
 def test_second_click_during_a_failing_write_is_not_thanked(monkeypatch):
     """Ревью 21c2 (HIGH): двойной клик — второй POST приходит, пока первый ещё внутри
     `create_job`; первый падает. Второй не отвечает «Danke» (лид потерян бы молча): честная
     ошибка формы с введённым."""
     monkeypatch.setattr(public_views, "RUECKRUF_PENDING_WAIT", 0.2)
-    ip, t = _ip(), _tenant()
+    ip, t, data = _ip(), _tenant(), _own_good()
     seen = {}
 
     def boom(**k):
-        seen["resp"] = public_views.rueckruf(_req(data=GOOD, ip=ip, tenant=t))
+        seen["resp"] = public_views.rueckruf(_req(data=data, ip=ip, tenant=t))
         raise RuntimeError("db down")
 
     monkeypatch.setattr(public_views.services, "create_job", boom)
     with pytest.raises(RuntimeError):
-        public_views.rueckruf(_req(data=GOOD, ip=ip, tenant=t))
+        public_views.rueckruf(_req(data=data, ip=ip, tenant=t))
     state = _state(seen["resp"])
     assert state["ok"] is False and state["failed"] is True
-    assert state["values"] == GOOD
+    assert state["values"] == data
     assert not Job.objects.exists()
 
 
-@pytest.mark.xfail(strict=True, reason=_RACE)
 def test_second_click_waits_for_the_first_and_thanks_once_it_is_done(monkeypatch):
     """Первый запрос дописал лид, пока второй ждал: второй — «Danke», второго лида нет."""
-    t = _tenant()
-    key = public_views._rueckruf_repeat_key(t, GOOD["name"], GOOD["phone"])
+    t, data = _tenant(), _own_good()
+    key = public_views._rueckruf_repeat_key(t, data["name"], data["phone"])
     cache.set(key, "pending", 30)
     monkeypatch.setattr(public_views.time, "sleep", lambda s: cache.set(key, "done", 30))
-    resp = public_views.rueckruf(_req(data=GOOD, tenant=t))
+    resp = public_views.rueckruf(_req(data=data, tenant=t))
     assert _state(resp)["ok"] is True
     assert not Job.objects.exists()
+    cache.delete(key)  # отметка живёт в общем кэше дольше прогона
 
 
-@pytest.mark.xfail(strict=True, reason=_RACE)
 def test_second_click_sees_the_mark_dropped_and_gets_an_honest_error(monkeypatch):
-    t = _tenant()
-    key = public_views._rueckruf_repeat_key(t, GOOD["name"], GOOD["phone"])
+    t, data = _tenant(), _own_good()
+    key = public_views._rueckruf_repeat_key(t, data["name"], data["phone"])
     cache.set(key, "pending", 30)
     monkeypatch.setattr(public_views.time, "sleep", lambda s: cache.delete(key))
-    resp = public_views.rueckruf(_req(data=GOOD, tenant=t))
-    state = _state(resp)
-    assert state["ok"] is False and state["failed"] is True and state["values"] == GOOD
-    html = _render(cookies=_flash(resp))
+    resp = public_views.rueckruf(_req(data=data, tenant=t))
+    html = _render(cookies=_flash(resp))  # кука итога одноразовая: читает её только показ
     assert "Etwas ist schiefgelaufen" in html or "Something went wrong" in html
-    assert 'value="Herr B"' in html
+    assert 'value="Herr B"' in html and f'value="{data["phone"]}"' in html
+    assert 'role="alert"' in html and "Thank you" not in html and "Danke" not in html
 
 
-@pytest.mark.xfail(strict=True, reason=_RACE)
 def test_pending_wait_is_short():
     assert 0 < public_views.RUECKRUF_PENDING_WAIT <= 2
 

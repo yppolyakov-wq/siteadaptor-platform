@@ -8,6 +8,7 @@
 import logging
 import re
 import secrets
+import time
 import zlib
 
 import stripe
@@ -242,10 +243,15 @@ RUECKRUF_NEXT_MAX = 200
 _RUECKRUF_NEXT_RE = re.compile(r"/(?!/)[\w\-./~]*")
 _RUECKRUF_BID_RE = re.compile(r"[A-Za-z0-9_-]{1,40}")
 _RUECKRUF_ANCHOR = "rueckruf"
-_RUECKRUF_CODES = ("ok", "limited", "invalid")
+_RUECKRUF_CODES = ("ok", "limited", "invalid", "failed")
 #: FB-33 21c2 (ответ владельца 25): то же имя и телефон на том же бизнесе в этом окне —
 #: один лид (двойной клик, повтор формы кнопкой «назад»); второй POST получает тот же «Danke»
 RUECKRUF_REPEAT_WINDOW = 30  # сек
+#: 21c2 (ревью): отметка повтора в два состояния — первый запрос ещё пишет лид / лид записан
+_RUECKRUF_PENDING, _RUECKRUF_DONE = "pending", "done"
+#: сколько повтор ждёт итога первого запроса, пока тот пишет лид (опрос кэша)
+RUECKRUF_PENDING_WAIT = 2.0  # сек
+_RUECKRUF_POLL = 0.1  # сек
 
 
 class RueckrufForm(forms.Form):
@@ -370,13 +376,42 @@ def _rueckruf_repeat_key(tenant, name: str, phone: str) -> str:
 
 
 def _rueckruf_is_first(key: str) -> bool:
-    """Поставить отметку повтора; False — такая отправка уже была в окне. Кэш недоступен —
-    считаем первой: лид важнее защиты от двойного клика."""
+    """Поставить отметку повтора «пишется»; False — такая отправка уже идёт или была в окне.
+    Кэш недоступен — считаем первой: лид важнее защиты от двойного клика."""
     try:
-        return bool(cache.add(key, 1, RUECKRUF_REPEAT_WINDOW))
+        return bool(cache.add(key, _RUECKRUF_PENDING, RUECKRUF_REPEAT_WINDOW))
     except Exception:  # noqa: BLE001 — сбой кэша не должен терять лид
         logger.warning("rueckruf: отметка повтора не записана", exc_info=True)
         return True
+
+
+def _rueckruf_done(key: str) -> None:
+    """Лид записан: повтор в окне получает «Danke» без второго лида."""
+    try:
+        cache.set(key, _RUECKRUF_DONE, RUECKRUF_REPEAT_WINDOW)
+    except Exception:  # noqa: BLE001 — лид уже записан; повтор подождёт и покажет ошибку
+        logger.warning("rueckruf: отметка «записан» не поставлена", exc_info=True)
+
+
+def _rueckruf_repeat_done(key: str) -> bool:
+    """Повтор той же отправки: дождаться итога первого запроса (не дольше
+    `RUECKRUF_PENDING_WAIT`). True — лид записан («Danke»); False — первый упал (отметка снята)
+    или итога нет: честная ошибка с введённым, а не «Danke» за потерянный лид."""
+    deadline = time.monotonic() + RUECKRUF_PENDING_WAIT
+    while True:
+        try:
+            mark = cache.get(key)
+        except Exception:  # noqa: BLE001 — итог неизвестен: не обещать «Danke»
+            logger.warning("rueckruf: отметка повтора не прочитана", exc_info=True)
+            return False
+        if mark is None:
+            return False
+        if mark != _RUECKRUF_PENDING:  # «done» (и прежняя отметка `1` до выката 21c2)
+            return True
+        if time.monotonic() >= deadline:
+            logger.warning("rueckruf: первый запрос не завершил запись лида за ожидание")
+            return False
+        time.sleep(_RUECKRUF_POLL)
 
 
 def _rueckruf_forget(key: str) -> None:
@@ -405,6 +440,7 @@ def rueckruf_state(request, block_id="", *, flash=True) -> dict:
         "limits": RUECKRUF_LIMITS,
         "ok": False,
         "limited": False,
+        "failed": False,
         "errors": {},
         "values": {},
     }
@@ -414,6 +450,7 @@ def rueckruf_state(request, block_id="", *, flash=True) -> dict:
     code = flash["code"]
     state["ok"] = code == "ok"
     state["limited"] = code == "limited"
+    state["failed"] = code == "failed"
     if code == "ok":
         return state
     values = flash.get("values")
@@ -473,11 +510,14 @@ def rueckruf(request):
     from apps.aggregator import conversions
     from apps.core import attribution
 
-    # 21c2 (ответ 25): повтор той же формы в окне — тот же «Danke», второго лида нет
+    found = attribution.resolve(request)  # до отметки повтора: её снимает только сбой записи
+    # 21c2 (ответ 25): повтор той же формы в окне — тот же «Danke», второго лида нет; пока
+    # первый запрос пишет лид, повтор ждёт его итога (ревью: не «Danke» за упавшую запись)
     repeat_key = _rueckruf_repeat_key(request.tenant, data["name"], data["phone"])
     if not _rueckruf_is_first(repeat_key):
-        return _rueckruf_back(back, bid, "ok")
-    found = attribution.resolve(request)
+        if _rueckruf_repeat_done(repeat_key):
+            return _rueckruf_back(back, bid, "ok")
+        return _rueckruf_back(back, bid, "failed", values=_rueckruf_values(request.POST))
     try:
         job = services.create_job(
             title=_("Rückrufbitte"),
@@ -489,6 +529,7 @@ def rueckruf(request):
     except Exception:
         _rueckruf_forget(repeat_key)  # лида нет — повторная отправка не должна стать «Danke»
         raise
+    _rueckruf_done(repeat_key)
     # В5 V5-5: «перезвоните» — обращение, а не заявка (план §2.4)
     conversions.count(request, "contact", "job", job, attribution=found)
     try:
