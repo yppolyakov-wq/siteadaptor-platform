@@ -209,7 +209,7 @@ def contact_address(tenant, style: str = "") -> bool:
 
 
 def contact_phone(tenant, style: str = "") -> bool:
-    """Проба M5e-2a: телефон — `public_phone` (свой или телефон владельца), все виды."""
+    """Проба M5e-2a: телефон — `public_phone` (только `contact_phone`, 21p), все виды."""
     return bool(tenant.public_phone)
 
 
