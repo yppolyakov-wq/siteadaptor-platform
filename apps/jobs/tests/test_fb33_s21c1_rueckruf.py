@@ -388,6 +388,35 @@ def test_repeat_mark_failure_still_makes_the_lead(monkeypatch, caplog):
     assert "rueckruf" in caplog.text
 
 
+@pytest.mark.xfail(strict=True, reason="21c2 ревью MEDIUM 2: best_time не входит в ключ повтора")
+def test_repeat_with_another_best_time_is_a_correction_and_makes_a_second_lead():
+    """Ревью 21c2 (MEDIUM): тот же человек поправил «удобное время» в 30 с — это уже другая
+    форма: второй лид, а не молчаливое «Danke» с потерянным исправлением."""
+    ip, t, data = _ip(), _tenant(), _own_good()
+    public_views.rueckruf(_req(data={**data, "best_time": "Mo 9 Uhr"}, ip=ip, tenant=t))
+    public_views.rueckruf(_req(data={**data, "best_time": "Di 14 Uhr"}, ip=ip, tenant=t))
+    assert Job.objects.count() == 2
+
+
+def test_repeat_with_the_same_best_time_makes_one_lead():
+    ip, t, data = _ip(), _tenant(), _own_good()
+    public_views.rueckruf(_req(data={**data, "best_time": "Mo 9 Uhr"}, ip=ip, tenant=t))
+    resp = public_views.rueckruf(_req(data={**data, "best_time": " mo  9 UHR "}, ip=ip, tenant=t))
+    assert Job.objects.count() == 1 and _state(resp)["ok"] is True
+
+
+@pytest.mark.xfail(strict=True, reason="21c2 ревью MEDIUM 2: поглощённый повтор не логируется")
+def test_absorbed_repeat_is_logged_without_personal_data(caplog):
+    ip, t, data = _ip(), _tenant(), _own_good()
+    public_views.rueckruf(_req(data=data, ip=ip, tenant=t))
+    with caplog.at_level("INFO", logger=public_views.logger.name):
+        public_views.rueckruf(_req(data=data, ip=ip, tenant=t))
+    records = [r for r in caplog.records if "поглощён" in r.getMessage()]
+    assert len(records) == 1
+    text = records[0].getMessage()
+    assert data["name"] not in text and data["phone"] not in text
+
+
 def test_same_block_twice_in_one_request_draws_one_form():
     """Хвост 1: блок без id (и любой повтор id) второй раз форму не рисует — id полей на
     странице не повторяются."""
