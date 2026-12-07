@@ -85,17 +85,20 @@ def test_team_gallery_faq_views_are_three_columns(query):
     assert GRID.search(_view_tiles(_panel(_get(_browser(), query)))).group(1) == THREE
 
 
-@pytest.mark.parametrize(
-    "query",
-    [
-        "?seite=home&block=l1&tab=wie",  # вид списка товаров
-        "?seite=home&block=l1&tab=karte",  # «Karte»
-    ],
-)
-def test_lists_and_karte_stay_two_columns(query):
-    html = _panel(_get(_browser(), query))
+def test_lists_and_karte_stay_two_columns():
+    """Блок l1: сетка вида списка + две группы «Karte» = ровно три, и каждая — две колонки
+    (пустой набор не должен проходить вхолостую)."""
+    grids = GRID.findall(_panel(_get(_browser(), "?seite=home&block=l1&tab=wie")))
+    assert grids == ["grid-cols-2"] * 3
+
+
+def test_family_switch_tiles_stay_two_columns():
+    """`_bw_switch.html`: плитки смены вида внутри семьи (Text / Foto+Text / Von einer Seite)."""
+    html = _panel(_get(_browser(), "?seite=home&block=t1&tab=wie"))
+    assert "data-schema-switch" in html
     grids = GRID.findall(html)
-    assert set(grids) <= {"grid-cols-2"}
+    assert grids
+    assert set(grids) == {"grid-cols-2"}
 
 
 def test_karte_names_its_columns_explicitly():
@@ -105,6 +108,7 @@ def test_karte_names_its_columns_explicitly():
 
 def test_three_column_tiles_keep_their_accessibility():
     html = _view_tiles(_panel(_get(_browser(), "?seite=home&block=team&tab=wie")))
+    assert GRID.search(html)
     labels = re.findall(r'<label class="([^"]*)" data-schema-view-tile=', html)
     assert labels and all("min-h-[44px]" in c for c in labels)
     assert html.count('type="radio"') == len(labels)
