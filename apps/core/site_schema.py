@@ -202,7 +202,7 @@ _STRUCT_FIELDS = ("key", "id", "enabled", "width", "pos", "newline")
 
 #: FB-27 R8d: блоки, чьи данные — выбор, а не текст (источник и фильтры «Liste», ручной
 #: состав, встроенная страница, вид карточки контактов). Их задаёт «Seitenaufbau».
-OWNED_DATA_KINDS = ("list", "textpage", "contact_card")
+OWNED_DATA_KINDS = ("list", "textpage", "contact_card", "visitenkarte")
 #: То же у встроенного списка главной: что, сколько и как он показывает, правит панель
 #: «Seitenaufbau» — эти поля строки входят в отпечаток и переживают устаревшую вкладку.
 BUILTIN_OWNED_FIELDS = ("data", "limit", "layout", "source", "style")

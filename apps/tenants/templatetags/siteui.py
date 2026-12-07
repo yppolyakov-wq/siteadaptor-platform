@@ -83,6 +83,7 @@ CBLOCK_TEMPLATES = {
     "newsletter": "storefront/sections/_block_newsletter.html",  # GK-8: подписка (DOI)
     "textpage": "storefront/sections/_block_textpage.html",  # FB-27 R6
     "contact_card": "storefront/sections/_block_contact.html",  # FB-27 R6
+    "visitenkarte": "storefront/sections/_block_visitenkarte.html",  # FB-33 стопка 21 (21b)
     "quick_links": "storefront/sections/_block_quick_links.html",  # FB-33 M2c
     "site_search": "storefront/sections/_block_site_search.html",  # FB-33 M5a
 }

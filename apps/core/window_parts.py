@@ -342,7 +342,11 @@ def content_part(
     причина `reason` (с `source` — ещё `screen`, чтобы причина читалась с контекстом). Записи
     нет, адрес не строится, объекта нет — ошибка в журнал, без ссылки и причины; сбой проверки
     доступа — `logger.exception`, окно без ссылки (экран не падает)."""
-    if not selected or selected.get("cblock"):
+    if selected and selected.get("cblock"):
+        if selected.get("key") == "visitenkarte":
+            _card_content(selected, request)  # FB-33 стопка 21 (21b, Л15)
+        return
+    if not selected:
         return
     from apps.core import detail_parts, detail_sections
 
@@ -396,6 +400,44 @@ def content_part(
         logger.exception("window_parts: content part of %s/%s failed - no part", host, key)
         return
     selected["content"] = content
+
+
+def _card_content(selected: dict, request) -> None:
+    """FB-33 стопка 21 (21b, Л15): «Inhalt» у блока «Visitenkarte» — своих полей у блока нет, поэтому
+    строка ведёт в настройки бизнеса (адрес, телефон, часы); нет ни адреса, ни телефона — в
+    `note` сказано, чего не хватает (на витрине такой блок не рисуется)."""
+    from django.urls import reverse
+    from django.utils.translation import gettext
+
+    from apps.core import business_card
+    from apps.tenants import siteconfig
+
+    missing = business_card.card_context(getattr(request, "tenant", None)) is None
+    selected["content"] = {
+        "summary": str(siteconfig.CBLOCK_LABELS["visitenkarte"]),
+        "note": gettext(
+            "Adresse oder Telefon fehlt — tragen Sie sie in den Einstellungen ein, "
+            "dann erscheint hier die Visitenkarte."
+        )
+        if missing
+        else "",
+        "woher": "",
+        "woher_list": {},
+        "filled": "",
+        "visibility": "",
+        "actions": "",
+        "fixed": False,
+        "link": {
+            "label": "",
+            "text": gettext("Adresse und Öffnungszeiten ändern"),
+            "url": reverse("settings"),
+            "only_here": False,
+        },
+        "more_links": [],
+        "reason": "",
+        "screen": "",
+        "sourced": False,
+    }
 
 
 def _list_section(section, host: str, request):

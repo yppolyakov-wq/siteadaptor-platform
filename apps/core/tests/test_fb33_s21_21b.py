@@ -21,7 +21,6 @@ from apps.tenants.tests.factories import TenantFactory
 
 pytestmark = pytest.mark.django_db
 
-_RED = pytest.mark.xfail(strict=True, reason="21b: красный до кода")
 
 KEY = "visitenkarte"
 PLACEHOLDER = (
@@ -56,7 +55,6 @@ _BLOCK = {"key": KEY, "id": "v1", "data": {}}
 # ───────────── Л12: реестры и сверка списков ─────────────
 
 
-@_RED
 def test_every_registry_knows_the_key():
     """Л12: девять реестров нового блока — ключ в каждом; шаблон блока существует."""
     assert KEY in siteconfig.REPEATABLE_BLOCKS
@@ -71,7 +69,6 @@ def test_every_registry_knows_the_key():
     assert KEY in site_schema.OWNED_DATA_KINDS
 
 
-@_RED
 def test_lists_of_blocks_agree_with_each_other():
     """Л12 (сверка списков): ключи реестров — один набор, ничего не забыто."""
     blocks = set(siteconfig.REPEATABLE_BLOCKS)
@@ -83,7 +80,6 @@ def test_lists_of_blocks_agree_with_each_other():
     assert blocks <= members
 
 
-@_RED
 def test_menu_label_shows_the_family_and_the_view():
     with translation.override("de"):
         labels = dict(site_schema.add_options("text"))
@@ -92,7 +88,6 @@ def test_menu_label_shows_the_family_and_the_view():
     assert titles == ["Von anderen Stellen"]
 
 
-@_RED
 def test_not_a_form_block_so_confirmation_and_404_keep_it():
     """Визитка без полей ввода — в `FORM_BLOCKS` подтверждения и 404 её нет."""
     from apps.core import confirmation_page, not_found_page
@@ -106,7 +101,6 @@ def test_not_a_form_block_so_confirmation_and_404_keep_it():
 # ───────────── ревью №19: на «Anfrage» блока нет ─────────────
 
 
-@_RED
 def test_anfrage_host_has_no_card_block_the_column_is_already_there():
     assert KEY in siteconfig.banned_blocks("anfrage")
     assert KEY not in siteconfig.banned_blocks("info")
@@ -121,7 +115,6 @@ def test_anfrage_host_has_no_card_block_the_column_is_already_there():
 # ───────────── Л16: вид семьи «Kontakt», общие поля ─────────────
 
 
-@_RED
 def test_switch_with_the_map_card_keeps_the_look_both_ways():
     assert block_catalog.can_switch("contact_card", KEY)
     assert {k for k, _ in block_catalog.switch_options("contact_card")} == {"contact_card", KEY}
@@ -134,7 +127,6 @@ def test_switch_with_the_map_card_keeps_the_look_both_ways():
     assert items[0]["key"] == "contact_card" and items[0]["data"] == {"style": "compact"}
 
 
-@_RED
 def test_rubbish_never_reaches_the_card_data():
     clean = siteconfig._clean_cblock_data
     assert clean(KEY, {"title": "x", "body": "y"}) == {}
@@ -143,14 +135,12 @@ def test_rubbish_never_reaches_the_card_data():
     assert clean(KEY, {"style": "split"}) == {"style": "split"}  # запомненное от «Karte»
 
 
-@_RED
 def test_the_card_never_switches_into_other_families():
     assert block_catalog.family_of(KEY) is not None
     for other in ("text", "image_text", "textpage", "button"):
         assert not block_catalog.can_switch(KEY, other)
 
 
-@_RED
 def test_studio_save_neither_reads_nor_wipes_the_card_data():
     post = QueryDict(mutable=True)
     post.update({"cb_x_style": "split", "cb_x_title": "T"})
@@ -164,7 +154,6 @@ def test_studio_save_neither_reads_nor_wipes_the_card_data():
 # ───────────── витрина: рисует карточку, пустую — нет ─────────────
 
 
-@_RED
 def test_block_draws_the_business_card():
     tenant = _tenant(address="Hauptstr. 1\n42651 Solingen", contact_phone="0212 123 45 67")
     html = _render(tenant, _BLOCK)
@@ -172,7 +161,6 @@ def test_block_draws_the_business_card():
     assert "Hauptstr. 1" in html and "tel:0212 123 45 67" in html
 
 
-@_RED
 def test_empty_card_draws_nothing_on_the_public_site():
     tenant = _tenant(address="", contact_phone="", owner_phone="")
     html = _render(tenant, _BLOCK)
@@ -180,7 +168,6 @@ def test_empty_card_draws_nothing_on_the_public_site():
     assert not html.strip()
 
 
-@_RED
 def test_empty_card_shows_the_placeholder_only_in_the_editor_preview():
     tenant = _tenant(address="", contact_phone="", owner_phone="")
     with translation.override("de"):
@@ -191,7 +178,6 @@ def test_empty_card_shows_the_placeholder_only_in_the_editor_preview():
 # ───────────── Л15: окно — строка «Inhalt» со ссылкой на настройки ─────────────
 
 
-@_RED
 def test_window_has_the_content_row_with_a_link_to_the_settings():
     tenant = _tenant(address="Hauptstr. 1", contact_phone="", owner_phone="")
     ref = site_schema.apply(tenant, "text", "add", block_type=KEY)
@@ -202,7 +188,6 @@ def test_window_has_the_content_row_with_a_link_to_the_settings():
     assert PLACEHOLDER not in html  # карточка есть — предупреждения нет
 
 
-@_RED
 def test_empty_card_window_says_what_is_missing_and_where_to_fix_it():
     tenant = _tenant(address="", contact_phone="", owner_phone="")
     ref = site_schema.apply(tenant, "text", "add", block_type=KEY)
@@ -211,7 +196,6 @@ def test_empty_card_window_says_what_is_missing_and_where_to_fix_it():
     assert PLACEHOLDER in html and "data-inhalt-link" in html
 
 
-@_RED
 def test_card_has_no_own_fields_so_no_felder_form():
     assert KEY in siteconfig.REPEATABLE_BLOCKS
     assert not site_schema.PANEL_FIELDS.get(KEY)

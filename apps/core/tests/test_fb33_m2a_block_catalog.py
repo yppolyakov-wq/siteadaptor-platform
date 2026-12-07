@@ -133,7 +133,7 @@ def test_studio_library_is_unchanged():
                     ],
                 ),
                 ("listen", ["promo", "list", "newsletter"]),
-                ("quellen", ["textpage", "contact_card"]),
+                ("quellen", ["textpage", "contact_card", "visitenkarte"]),
             ],
         ),
         (
@@ -158,6 +158,7 @@ def test_studio_library_is_unchanged():
                     [
                         "textpage",
                         "contact_card",
+                        "visitenkarte",
                         "faq_ref",
                         "team_ref",
                         "gallery_ref",
@@ -183,6 +184,7 @@ def test_library_invariants():
     assert {e.key for e in block_catalog.LIBRARY if not e.studio} == {
         "textpage",
         "contact_card",
+        "visitenkarte",  # FB-33 стопка 21 (21b)
         "quick_links",
         "site_search",  # FB-33 M5a: блок страницы 404, ставится в «Seitenaufbau»
     }
