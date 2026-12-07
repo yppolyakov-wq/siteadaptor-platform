@@ -518,3 +518,50 @@ def test_row_hidden_elsewhere_is_still_a_conflict_for_the_old_draft():
     hidden = {**siteconfig.rueckruf_default_row(), "enabled": False}
     config = siteconfig.normalize({**config, "page_blocks": {"anfrage": [hidden]}})
     assert aufbau_draft.info(req, config, "anfrage")["conflict"] is True
+
+
+# ───────────── итог без своей строки: не теряется (ревью 21c2, MEDIUM-1) ─────────────
+
+_HIDDEN = ({"key": KEY, "id": "r7", "enabled": False},)
+_SECRET_NAME = "Zora Geheimname"
+_SECRET_PHONE = "0171 5550199"
+_lost = pytest.mark.xfail(strict=True, reason="21c2 MEDIUM-1: итог без строки теряется")
+
+
+def _post_bad_next(data, caplog):
+    from apps.jobs import public_views
+    from apps.jobs.tests.test_fb33_s21c1_rueckruf import _req
+
+    request = _req(
+        data={**data, "next": "https://evil.example/x"}, tenant=_anfrage_tenant(*_HIDDEN)
+    )
+    with caplog.at_level("INFO"):
+        response = public_views.rueckruf(request)
+    return request, response
+
+
+def _shown(request) -> list[str]:
+    return [str(m) for m in request._messages]
+
+
+@_lost
+def test_ok_without_a_visible_row_is_shown_as_a_message(caplog):
+    request, response = _post_bad_next({"name": _SECRET_NAME, "phone": _SECRET_PHONE}, caplog)
+    assert response["Location"] == "/anfrage/"
+    assert "Thank you! We'll call you back shortly." in _shown(request)
+    assert not response.cookies.get("sa_rueckruf")
+
+
+@_lost
+def test_invalid_without_a_visible_row_shows_the_error_and_sets_no_dead_cookie(caplog):
+    request, response = _post_bad_next({"name": _SECRET_NAME, "phone": ""}, caplog)
+    assert response["Location"] == "/anfrage/"
+    assert len(_shown(request)) == 1
+    assert not response.cookies.get("sa_rueckruf")
+
+
+@_lost
+def test_outcome_without_a_visible_row_is_logged_without_personal_data(caplog):
+    _post_bad_next({"name": _SECRET_NAME, "phone": ""}, caplog)
+    assert "invalid" in caplog.text
+    assert _SECRET_NAME not in caplog.text and _SECRET_PHONE not in caplog.text
