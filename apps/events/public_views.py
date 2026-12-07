@@ -311,6 +311,16 @@ def lehrer_detail(request, pk):
     )
 
 
+def _event_dates(event, config):
+    """FB-33 21a: данные раздела «Weitere Termine» (`listing.event_dates`) или None, если у серии
+    нет других дат — ни будущих, ни прошедших (раздел не рисуется, как и раньше). Вид читается
+    из конфига страницы (`config` — после подмены копией своей структуры, `request_page_config`)."""
+    from . import listing
+
+    data = listing.event_dates(event, listing.dates_view(config))
+    return data if data["rows"] or data["past"] else None
+
+
 def _parse_agenda(program) -> list:
     """RV2: разобрать плоский `program` (список строк «<Tag/Zeit> — <Text>») в записи
     тайм-лайна {lead, body}. lead — ведущий маркер времени/дня до тире (если есть)."""
@@ -360,22 +370,12 @@ def veranstaltung_detail(request, pk):
         "review_summary": review_services.summary("event", event.pk),
         "review_form_token": uuid.uuid4().hex,
         "review_action": reverse("storefront-event-review", args=[event.pk]),
-        # MX-6: «одинаковые, разные даты — группируем» (владелец). series_id
-        # писался при клонировании (RT3) и не читался НИГДЕ — курс из 12 занятий
-        # выглядел 12 несвязанными карточками. Деталь показывает остальные даты.
-        # FB-33 M2g: раздел «Weitere Termine» скрыт — без запроса
-        "series_siblings": (
-            list(
-                Event.objects.filter(
-                    series_id=event.series_id,
-                    status=Event.STATUS_PUBLISHED,
-                    starts_at__gte=timezone.now(),
-                )
-                .exclude(pk=event.pk)
-                .order_by("starts_at")[:12]
-            )
-            if event.series_id and "more_dates" not in _hidden
-            else []
+        # MX-6: «одинаковые, разные даты — группируем» (владелец). series_id писался при
+        # клонировании (RT3) и не читался НИГДЕ — курс из 12 занятий выглядел 12 несвязанными
+        # карточками. FB-33 21a: вид (Zeilen/Kacheln/Kalender), остаток мест пачкой, прошедшие
+        # свёрнуты — `listing.event_dates`; раздел скрыт (M2g) — без запроса.
+        "event_dates": (
+            _event_dates(event, _raw) if event.series_id and "more_dates" not in _hidden else None
         ),
         "agenda": _parse_agenda(event.program_localized()),  # RV2: тайм-лайн программы (I18N-12)
         # #7 доп-услуги; MX-2 — scope-wide + адресные ЭТОГО события.

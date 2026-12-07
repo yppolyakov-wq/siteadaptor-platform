@@ -1,0 +1,1 @@
+{% load i18n %}{% if e.has_tiers %}{% blocktrans with p=e.from_price_eur|floatformat:2 %}from {{ p }} €{% endblocktrans %}{% elif e.price_cents %}{{ e.price_eur|floatformat:2 }} €{% else %}{% trans "Free" %}{% endif %}

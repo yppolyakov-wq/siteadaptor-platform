@@ -77,15 +77,16 @@ def _sell(event, quantity):
 
 
 def _dates_block(html):
-    """Только раздел «Weitere Termine» (между его заголовком и отзывами)."""
-    start = html.index("Weitere Termine")
-    return html[start:]
+    """Только раздел «Weitere Termine» (от тега секции до её конца)."""
+    if "data-dates-view=" not in html:
+        return ""
+    start = html.index("data-dates-view=")
+    return html[start : html.index("</section>", start)]
 
 
 # ───────────── вид хранится и читается ─────────────
 
 
-@RED
 def test_dates_view_is_read_from_event_detail():
     assert listing.dates_view({}) == ""
     assert listing.dates_view({"event_detail": {"dates_view": "kalender"}}) == "kalender"
@@ -93,7 +94,6 @@ def test_dates_view_is_read_from_event_detail():
     assert listing.dates_view({"event_detail": {"dates_view": "junk"}}) == ""
 
 
-@RED
 @pytest.mark.parametrize("view", ["", "kacheln", "kalender"])
 def test_three_render_branches(view):
     head, _rest = _series()
@@ -102,7 +102,6 @@ def test_three_render_branches(view):
     assert f'data-dates-view="{view or "zeilen"}"' in block
 
 
-@RED
 def test_event_date_tile_name_is_not_reused():
     """Л8: имя `data-event-date-tile` — шапки события (19 эталонов), раздел его не берёт."""
     from pathlib import Path
@@ -115,7 +114,6 @@ def test_event_date_tile_name_is_not_reused():
 # ───────────── «noch N Plätze» ─────────────
 
 
-@RED
 def test_low_seats_are_amber_and_many_are_gray():
     sid = uuid.uuid4()
     head = _event(days=3, series_id=sid)
@@ -128,7 +126,6 @@ def test_low_seats_are_amber_and_many_are_gray():
     assert many.pk  # 30 мест, ничего не продано — серый
 
 
-@RED
 def test_threshold_is_five_inclusive():
     sid = uuid.uuid4()
     head = _event(days=3, series_id=sid)
@@ -141,7 +138,6 @@ def test_threshold_is_five_inclusive():
     assert re.search(r"text-gray-500[^>]*>\s*noch 6 Plätze", block)
 
 
-@RED
 def test_one_seat_is_singular():
     sid = uuid.uuid4()
     head = _event(days=3, series_id=sid)
@@ -150,7 +146,6 @@ def test_one_seat_is_singular():
     assert "noch 1 Platz<" in _dates_block(_detail(head))
 
 
-@RED
 def test_sold_out_says_ausgebucht_with_waitlist_and_no_count():
     sid = uuid.uuid4()
     head = _event(days=3, series_id=sid)
@@ -172,7 +167,6 @@ def test_unlimited_capacity_shows_no_count():
 # ───────────── число запросов (Л4) ─────────────
 
 
-@RED
 def test_query_count_does_not_grow_with_dates():
     head, _rest = _series(count=2)
     with CaptureQueriesContext(connection) as small:
@@ -189,7 +183,6 @@ def test_query_count_does_not_grow_with_dates():
 # ───────────── прошедшие (Л2) ─────────────
 
 
-@RED
 def test_past_dates_are_collapsed_without_count_or_buttons():
     sid = uuid.uuid4()
     head = _event(days=3, series_id=sid)
@@ -203,7 +196,6 @@ def test_past_dates_are_collapsed_without_count_or_buttons():
     assert "noch " not in m.group(0) and "Tickets" not in m.group(0)
 
 
-@RED
 def test_past_cap_does_not_cut_future_dates():
     sid = uuid.uuid4()
     head = _event(days=3, series_id=sid)
@@ -216,7 +208,6 @@ def test_past_cap_does_not_cut_future_dates():
     assert len(data["past"]) == listing.DATES_PAST_LIMIT == 12
 
 
-@RED
 def test_all_dates_link_only_with_natural_target():
     head, _rest = _series(count=4)
     assert "Alle Termine" not in _dates_block(_detail(head))
@@ -252,7 +243,6 @@ def _calendar(html):
     return block[: block.index("data-dates-past")] if "data-dates-past" in block else block
 
 
-@RED
 def test_calendar_is_a_table_with_header_scope_links_and_aria_current():
     head, _rest = _series()
     html = _calendar(_detail(head, {"event_detail": {"dates_view": "kalender"}}))
@@ -263,19 +253,20 @@ def test_calendar_is_a_table_with_header_scope_links_and_aria_current():
     assert "<script" not in html and "onclick" not in html
 
 
-@RED
 def test_calendar_month_and_day_follow_berlin_not_utc():
     sid = uuid.uuid4()
     head = _event(days=3, series_id=sid)
-    # 31.12.2999 23:30 UTC — в Берлине уже 01.01.3000, но проверяем свежее: зима, UTC+1
-    late = datetime(2031, 12, 31, 23, 30, tzinfo=UTC)
+    # последний день месяца, 23:30 UTC: в Берлине (UTC+1/+2) это уже первое число следующего
+    base = (timezone.now() + timedelta(days=40)).date()
+    last = (base.replace(day=28) + timedelta(days=4)).replace(day=1) - timedelta(days=1)
+    nxt = last + timedelta(days=1)
+    late = datetime(last.year, last.month, last.day, 23, 30, tzinfo=UTC)
     _event(series_id=sid, starts_at=late)
     html = _detail(head, {"event_detail": {"dates_view": "kalender"}})
-    assert 'id="termine-d-2032-01-01"' in html
-    assert "termine-d-2031-12-31" not in html
+    assert f'id="termine-d-{nxt.isoformat()}"' in html
+    assert f'id="termine-d-{last.isoformat()}"' not in html
 
 
-@RED
 def test_day_panel_counts_times_with_plural():
     sid = uuid.uuid4()
     head = _event(days=3, series_id=sid)
