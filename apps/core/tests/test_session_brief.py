@@ -274,3 +274,25 @@ def test_slice_the_plan_gave_to_a_senior_model_gets_full_review():
     assert "краевые" in text
     # младшая модель в колонке — как раньше
     assert "один круг ревью" in sb.brief(PLAN_MODEL, "C1", **kw)
+
+
+# --- T-42 (2026-12-07): разбор сессии 21-1 — доступность до кода, заслоны вместо слов ------------
+
+
+def test_slice_with_templates_gets_accessibility_list_before_code():
+    # 21-1: четыре из пяти HIGH на трёх срезах — доступность (контраст, aria-current, подпись плитки).
+    sb = _mod()
+    kw = {"stack": "21", "plan_path": "docs/x.md", "stack_branch": "claude/s21"}
+    ui = PLAN_MODEL.replace(
+        "`apps/core/list_blocks.py`", "`templates/storefront/event_detail.html`"
+    )
+    text = sb.brief(ui, "C1", **kw)
+    assert "Доступность — до кода" in text
+    for word in ("контраст", "44", "aria-current", "подпись"):
+        assert word in text
+    assert "Доступность — до кода" not in sb.brief(PLAN_MODEL, "C1", **kw)
+
+
+def test_brief_names_the_guards_against_bypass_and_wide_pytest():
+    text = _brief("M6b")
+    assert "--no-verify" in text and "agent-guard" in text
