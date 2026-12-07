@@ -49,7 +49,7 @@
     {% elif just_paid %}
       <p class="text-sm text-amber-700 bg-amber-50 rounded-lg px-3 py-2">{% trans "Payment received — we'll confirm shortly." %}</p>
     {% elif ticket.status == 'pending' %}
-      <p class="text-sm text-amber-700 bg-amber-50 rounded-lg px-3 py-2">{% trans "We'll confirm your spot shortly." %}</p>
+      {% if not event_over %}<p class="text-sm text-amber-700 bg-amber-50 rounded-lg px-3 py-2">{% trans "We'll confirm your spot shortly." %}</p>{% endif %}
       {% if ticket.payment_state == 'pending' and ticket.total_cents and event_over %}{# FB-33 21i: событие прошло — оплату не начинаем, кнопки нет #}<p class="mt-2 text-sm font-medium text-gray-700" data-event-over>{% trans "Veranstaltung ist vorbei" %}</p>{% elif ticket.payment_state == 'pending' and ticket.total_cents %}
         {# B2: повторная оплата билета — Stripe Checkout на лету. #}
         <a href="{% url 'storefront-ticket-pay' ticket.reference_code %}" class="inline-block mt-2 text-white rounded-lg px-4 py-2.5 text-sm font-semibold shadow-sm" style="background: var(--accent);">{% trans "Jetzt bezahlen" %}</a>

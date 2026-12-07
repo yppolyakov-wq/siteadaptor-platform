@@ -364,6 +364,10 @@ def veranstaltung_detail(request, pk):
         "event": event,
         # FB-33 21i: событие прошло — форма брони и панель покупки скрыты
         "event_over": services.is_over(event),
+        # отказ «прошло» уже стоит сообщением — постоянную строку не дублируем (другие сообщения не в счёт)
+        "event_over_refused": any(
+            EVENT_OVER_TAG in (m.extra_tags or "") for m in messages.get_messages(request)
+        ),
         "own_page": own_page,
         # UA2-1 (U-A): единый контракт продаваемой сущности (шов UA3/UA4).
         "sellable": sellable_for("event", event),
@@ -659,12 +663,18 @@ def _refuse(request, event, message, errors=(), keep=True):
     return _event_anchor(event)
 
 
+EVENT_OVER_TAG = (
+    "event-over"  # тег сообщения-отказа «прошло»: страница прячет им свою постоянную строку
+)
+
+
 def _refuse_over(request, event):
     """FB-33 21i: событие прошло — отказ брони и листа ожидания. Введённое не храним (формы на
     странице прошедшего события нет), текст — обычным сообщением у якоря `#buchen`."""
     messages.error(
         request,
         _("Diese Veranstaltung hat bereits stattgefunden. Eine Buchung ist nicht mehr möglich."),
+        extra_tags=EVENT_OVER_TAG,
     )
     return _event_anchor(event)
 
@@ -830,7 +840,8 @@ def veranstaltung_book(request, pk):
                 )
             )
         except stripe.error.StripeError:
-            pass  # рассрочка недоступна — билет остаётся pending
+            logger.warning("ticket checkout failed %s", ticket.reference_code, exc_info=True)
+            # рассрочка недоступна — билет остаётся pending
     if (
         ticket.amount_due_now_cents > 0  # R4: депозит или вся payable (после скидки кода)
         and payments_ready
@@ -851,7 +862,8 @@ def veranstaltung_book(request, pk):
                 )
             )
         except stripe.error.StripeError:
-            pass  # оплата недоступна — билет остаётся (pending)
+            logger.warning("ticket checkout failed %s", ticket.reference_code, exc_info=True)
+            # оплата недоступна — билет остаётся (pending)
     return redirect("storefront-ticket-ok", code=ticket.reference_code)
 
 
@@ -937,6 +949,7 @@ def ticket_pay(request, code):
                 )
             )
         except stripe.error.StripeError:
+            logger.warning("ticket checkout failed %s", ticket.reference_code, exc_info=True)
             messages.error(
                 request, _("Payment is temporarily unavailable. Please try again later.")
             )

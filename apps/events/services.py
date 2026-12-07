@@ -493,6 +493,8 @@ def notify_event_waitlist(event) -> int:
     """
     if event.status != Event.STATUS_PUBLISHED:  # KA-H8: отменённое «место свободно» не шлёт
         return 0
+    if is_over(event):  # FB-33 21i: после события «Platz frei» не шлём — бронь уже закрыта
+        return 0
     left = event.seats_left  # None = безлимит
     if left is not None and left <= 0:
         return 0

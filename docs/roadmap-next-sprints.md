@@ -470,6 +470,7 @@ c) история броней (email-связка с Customer) → d) наст�
 
 ## Отложено / заметки на будущее
 
+- **21i-one-rule** (ревью 21i, MEDIUM): «событие прошло» решают двумя способами — `events.services.is_over` (бронь, лист ожидания, `ticket_pay`, `notify_event_waitlist`) и сравнение по `starts_at`: `apps/core/balance_pay.py:51-57` (`_not_past`), `apps/events/tasks.py:132`, `apps/events/participants.py:54`, `apps/events/services.py` (перенос, ~753), `apps/events/views.py:1245,1279`, `apps/events/listing.py:164-172`. Свести к одному правилу (по каждому месту решить: конец или начало); пока список — в `docs/codemap-deals-money.md` п.21.
 - **S18-M6b1b-banner-get** (ревью security M6b1b, LOW): экран удаления баннера (`apps/core/banner_views.py::banner_delete`, GET) — только `login_required`, а `banners.places()` теперь показывает и места своих структур; повесить на GET право `website.view`, как у формы.
 - **S18-M6b1b-lang-partial** (ревью a11y M6b1b, LOW; было с M6b1a): `siteui._untranslated_ids` считает блок копии переведённым, если переведено хоть одно поле — немецкие поля такого блока без `lang="de"`; сравнивать по полям.
 - **S18-M6b1b-listing-defer** (замер §6.4 M6b1b): листинг каталога без `defer("structure")` — пересмотреть замером на стенде 18c (риск `StructureDeferred` в общих путях карточек).
