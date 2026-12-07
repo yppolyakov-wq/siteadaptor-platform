@@ -381,7 +381,10 @@ class Tenant(TenantMixin):
 
     @property
     def public_phone(self) -> str:
-        return self.contact_phone or self.owner_phone
+        """Телефон для публики — только свой контактный (FB-33 21p). Телефон владельца —
+        данные учётной записи (ПДн, пишет оператор в admin) и наружу не подставляется: нет
+        контактного — телефона нет нигде (витрина, портал, JSON-LD, Impressum, Widerruf)."""
+        return self.contact_phone
 
     @property
     def pickup_points(self) -> list[dict]:

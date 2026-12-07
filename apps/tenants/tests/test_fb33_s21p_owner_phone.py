@@ -27,8 +27,6 @@ from apps.tenants.tests.factories import TenantFactory
 pytestmark = pytest.mark.django_db
 
 ROOT = Path(__file__).resolve().parents[3]
-#: замок до правки (первый коммит среза): поведения ещё нет
-RED = pytest.mark.xfail(strict=True, reason="21p: public_phone ещё подставляет owner_phone")
 OWNER = "+49 212 555 0199"
 CONTACT = "+49 212 777 0111"
 
@@ -169,7 +167,6 @@ def _tenant(**kw):
     return TenantFactory(**{**base, **kw})
 
 
-@RED
 @pytest.mark.parametrize("surface", sorted(SURFACES))
 def test_owner_phone_is_never_published(surface):
     """Ответы №3 и №21: при пустом `contact_phone` телефона владельца нет ни на одной
@@ -188,7 +185,6 @@ def test_contact_phone_is_published_as_before(surface):
     assert not _has(OWNER, out), surface
 
 
-@RED
 def test_public_phone_is_contact_phone_only():
     """Единая точка: свойство не подставляет телефон владельца; пробелы вокруг — не номер."""
     build = TenantFactory.build
@@ -198,7 +194,6 @@ def test_public_phone_is_contact_phone_only():
     assert build(contact_phone="", owner_phone="").public_phone == ""
 
 
-@RED
 def test_generated_legal_texts_keep_email_without_phone():
     """Ответ №21: в сгенерированных Impressum и Widerruf без `contact_phone` остаётся e-mail,
     строки «Telefon:» нет; свой текст владельца (свободный Impressum) не трогаем."""
@@ -227,7 +222,6 @@ def test_generated_legal_texts_keep_email_without_phone():
     assert OWNER in own.impressum_text(), "свободный текст владельца — его решение"
 
 
-@RED
 def test_onboarding_contact_step_follows_public_contacts():
     """Шаг «контакты» не «готов» по телефону, которого сайт не показывает (обе точки)."""
     only_owner = _tenant(contact_phone="", owner_phone=OWNER)
@@ -236,7 +230,6 @@ def test_onboarding_contact_step_follows_public_contacts():
     assert onboarding._check_company(with_contact) is True
 
 
-@RED
 def test_window_probe_follows_public_phone():
     """Проба окна «Telefon — ausgefüllt» = гейт витрины: телефон владельца — «leer»."""
     build = TenantFactory.build
@@ -244,7 +237,6 @@ def test_window_probe_follows_public_phone():
     assert window_parts.contact_phone(build(contact_phone=CONTACT, owner_phone="")) is True
 
 
-@RED
 def test_booking_info_contact_card_gate():
     """`has_contact_card` у инфо-блока записи не открывается телефоном владельца."""
     from apps.tenants.templatetags import siteui
@@ -282,7 +274,6 @@ def test_only_model_and_admin_name_owner_phone():
     assert "apps/tenants/models.py" in hits, "сканер ничего не нашёл — проверь корень"
 
 
-@RED
 def test_public_phone_property_does_not_read_owner_phone():
     """Свойство модели — единственное место, где телефон владельца мог утечь: в его теле
     колонки `owner_phone` нет."""

@@ -288,7 +288,6 @@ def test_filled_matches_storefront_gate(case, style):
     assert _window_word(tenant, item, style) == ("ausgefüllt" if shown else "leer"), (case, shown)
 
 
-@pytest.mark.xfail(strict=True, reason="21p: public_phone ещё подставляет owner_phone")
 @pytest.mark.parametrize("style", ["", "compact"])
 def test_owner_phone_is_not_a_filled_contact(style):
     """FB-33 21p (ответы владельца №3 и №21): один телефон владельца — пункт «Telefon» пуст и
