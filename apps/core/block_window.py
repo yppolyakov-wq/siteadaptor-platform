@@ -91,6 +91,8 @@ FIELD_TAB: dict[str, str] = {
     # FB-33 стопка 21 (M0-9): «Fotos zeigen» и «Abstand» галереи — под видами на «Wie anordnen»
     "photos": "wie",
     "gap": "wie",
+    # 21a2: вид раздела «Weitere Termine» (строка «на месте») — тоже «Wie anordnen»
+    "dates_view": "wie",
 }
 
 #: ключ строки схемы → часть панели, которую он наполняет (замок M3-0: каждый непустой

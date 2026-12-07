@@ -1769,7 +1769,9 @@ def blocks_for(
                 if cblock or (home_section(item) and not _detail_label(host, item))
                 else [],
                 "width_value": item.get("width") or "contained",
-                "fields": panel_fields(item) if cblock else section_style_fields(item),
+                "fields": panel_fields(item)
+                if cblock
+                else section_style_fields(item) or section_view_fields(config, host, item),
                 # FB-33 M2e: к какой семье блок относится и на какие виды его можно сменить
                 "family_label": _family_label(key),
                 "view_options": block_catalog.switch_options(key, _banned_host(code, host))
@@ -2497,6 +2499,52 @@ def _update_gallery_view(item: dict, fields: dict) -> None:
         item["layout"] = layout
 
 
+def _update_section_view(item: dict, fields: dict, config: dict | None, host: str) -> None:
+    """FB-33 стопка 21 (21a2): вид раздела «на месте» («Weitere Termine») из окна — в строку
+    черновика. То, что уже показано, — не правка; мусор — ошибка поля. На общей странице
+    строка несёт вид в том же виде, что сохранённая (`detail_parts.edit_rows`: «Zeilen» — без
+    поля), — возврат к сохранённому оставляет черновик пустым; у объекта выбор, отличный от
+    показанного, — явный ключ его копии (и «Zeilen»); возврат к тому, что объект показывает
+    без черновика, снимает ключ (`aufbau_draft._settle_view`: база копии здесь не видна)."""
+    from apps.core import detail_parts
+
+    name = detail_parts.view_field(host, item.get("key"))
+    value = detail_parts.clean_view(fields.get(name))
+    if not value:
+        raise SchemaError("fields")
+    saved = detail_parts.shared_view(config)
+    if value == (detail_parts.clean_view(item.get(name)) or saved):
+        return
+    if value == saved == detail_parts.VIEW_ROWS and not detail_parts.object_kind(host):
+        item.pop(name, None)  # сохранённая строка «Zeilen» — без поля (`edit_rows`)
+    else:
+        item[name] = value
+
+
+def section_view_fields(config: dict, host: str, item: dict) -> list[dict]:
+    """21a2: поле «Darstellung» строки раздела «на месте» со своим видом (иначе — пусто).
+    Значение — выбор в строке (черновик, копия объекта), без него — общий вид сайта."""
+    from apps.core import detail_parts
+
+    name = detail_parts.view_field(host or "", item.get("key")) if not item.get("id") else ""
+    if not name:
+        return []
+    value = detail_parts.clean_view(item.get(name)) or detail_parts.shared_view(config)
+    return [{"name": name, "label": str(_("Darstellung")), "kind": "select", "value": value}]
+
+
+def section_view_options() -> list[tuple[str, str]]:
+    """21a2: пункты «Darstellung» раздела «Weitere Termine» — подписи `siteconfig`."""
+    from apps.core import detail_parts
+    from apps.tenants import siteconfig
+
+    labels = siteconfig.EVENT_DATES_VIEW_LABELS
+    return [
+        (v, str(labels["" if v == detail_parts.VIEW_ROWS else v]))
+        for v in detail_parts.section_views()
+    ]
+
+
 def section_style_fields(item: dict) -> list[dict]:
     """Поле «Darstellung» встроенной секции главной из `STYLE_SECTIONS` (иначе — пусто)."""
     if not home_section(item) or item.get("key") not in STYLE_SECTIONS:
@@ -2585,6 +2633,10 @@ def fill_options(block: dict, host: str) -> None:
         options = {"style": _style_options(key, host)}
         if key == "gallery":
             options.update(gallery_view_options())
+        block["style_only"] = True
+    view_name = "" if block.get("cblock") else _sec_parts.view_field(host or "", key)
+    if view_name:  # 21a2: вид раздела «на месте» («Weitere Termine»)
+        options = {view_name: section_view_options()}
         block["style_only"] = True
     if key in ("faq", "faq_ref") and "style" in options:
         _keep_foreign_faq_view(block, options["style"])
@@ -4261,9 +4313,10 @@ def mutate(
         raise SchemaError("fixed")
     if anchor and detail_parts.fixed_order(rows_host) and op != "toggle":
         raise SchemaError("fixed")  # товар/номер: порядок разделов постоянный — только скрыть
-    # FB-33 M2g: раздел «на месте» только скрывается (не двигается, ширины и полей нет)
+    # FB-33 M2g: раздел «на месте» только скрывается (не двигается, ширины и полей нет);
+    # 21a2: у «Weitere Termine» ещё поле вида — правило одно, `detail_parts.in_place_op`
     in_place = not item.get("id") and item.get("key") in detail_parts.in_place_keys(rows_host)
-    if in_place and op != "toggle":
+    if in_place and not detail_parts.in_place_op(rows_host, item.get("key"), op, fields):
         raise SchemaError("fixed")
     if not item.get("id") and item.get("key") in detail_parts.pinned_keys(rows_host):
         raise SchemaError("fixed")  # FB-33 M2h: позиции, форма, итог корзины — неподвижны
@@ -4408,6 +4461,9 @@ def mutate(
     elif op == "update":
         # FB-27 R3b: короткое содержимое простого блока — прямо в панели. ПАТЧ: меняются
         # только присланные поля, остальное (стиль, фото, оформление) остаётся (W0).
+        if in_place:
+            _update_section_view(item, fields, config, rows_host)  # 21a2: вид раздела
+            return ref
         if not main and banner_place(item) and fields and set(fields) & set(PLACE_FIELDS):
             # FB-29.2: настройки слайдера места показа — патч; без правок ничего
             data = dict(item.get("data") or {})

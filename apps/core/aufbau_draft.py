@@ -118,7 +118,29 @@ def _base_fingerprint(saved: dict, config: dict, draft: dict) -> str:
     if "seo" not in draft:  # FB-33 M3-6: черновик, начатый до SEO в окне, — без него
         saved = {k: v for k, v in saved.items() if k != "seo"}
     saved = _without_default_rueckruf(saved, draft)  # 21c2: черновик до умолчания строки
+    saved = _without_unseen_view(saved, draft)  # 21a2: черновик до поля вида раздела
     return _fingerprint(saved)
+
+
+def _without_unseen_view(saved: dict, draft: dict) -> dict:
+    """FB-33 стопка 21 (21a2): черновик, начатый до среза, поля вида в строке «Weitere
+    Termine» не несёт (и вид не меняет, `detail_parts.lift`) — отпечаток сохранённого
+    считается без него, иначе чистый черновик выглядел бы конфликтом."""
+    from apps.core import detail_parts
+
+    host = str(draft.get("host") or "")
+    mine = detail_parts.view_row(draft.get("items"), host)
+    theirs = detail_parts.view_row(saved.get("items"), host)
+    if mine is None or theirs is None:
+        return saved
+    name = detail_parts.view_field(host, theirs["key"])
+    if name in mine or name not in theirs:
+        return saved
+    items = [
+        {k: v for k, v in row.items() if k != name} if row is theirs else row
+        for row in saved["items"]
+    ]
+    return {**saved, "items": items}
 
 
 def _fingerprint(state: dict) -> str:
@@ -2182,9 +2204,10 @@ def _body_items(config: dict, r, host: str, body: dict) -> list[dict]:
     if object_structure.section_module(r.kind):
         sec = body.get("sections") or {}
         order = list(sec.get("order") or []) or None
-        return copy.deepcopy(
-            detail_parts.edit_rows(config, host, rows, order, set(sec.get("hidden") or []))
-        )
+        items = detail_parts.edit_rows(config, host, rows, order, set(sec.get("hidden") or []))
+        # 21a2: явный вид раздела копии — в его строку (нет ключа — строка без поля)
+        detail_parts.put_row_view(items, host, sec.get(object_structure.SECTION_VIEW_KEY))
+        return copy.deepcopy(items)
     return copy.deepcopy(
         siteconfig.main_list_sequence(object_structure.shared_host(config, r.kind), rows)
     )
@@ -2212,6 +2235,12 @@ def _items_body(config: dict, r, host: str, items: list, template: dict) -> dict
                 hidden.append(key)
         out["rows"] = rows
         out["sections"] = {**(out.get("sections") or {}), "order": order, "hidden": hidden}
+        # 21a2: выбор вида в строке раздела — ключом копии; строки или поля нет (черновик
+        # начат до среза), мусор — вид шаблона как был
+        view_row = detail_parts.view_row(items, host)
+        view = detail_parts.clean_view((view_row or {}).get(object_structure.SECTION_VIEW_KEY))
+        if view and r.kind in object_structure.SECTION_VIEW_KINDS:
+            out["sections"][object_structure.SECTION_VIEW_KEY] = view
     else:
         shared = object_structure.shared_host(config, r.kind)
         out["rows"] = object_structure.canonical_rows(shared, items)
@@ -2281,6 +2310,7 @@ def _own_sync(
     base = _base_body(config, r, obj, draft)
     template = draft.get("copy") if isinstance(draft.get("copy"), dict) else base
     body = _items_body(config, r, host, draft["items"], template)
+    _settle_view(config, r, host, base, before, draft["items"], body)
     # §7.2a `btr` (замок 74): переводы текстов блоков — часть копии: то, что страница
     # показывает без черновика, и поверх — переводы окна (`block_i18n.apply_own`)
     shown = _items_body(config, r, host, draft["items"], {**template, "i18n": base.get("i18n")})
@@ -2300,6 +2330,53 @@ def _own_sync(
         if object_structure.was_skipped(r):
             draft["skipped"] = True
     draft["copy"] = body
+
+
+def _settle_view(
+    config: dict, r, host: str, base: dict, before: list, items: list, body: dict
+) -> None:
+    """21a2 (ревью HIGH-1): вид «Weitere Termine», равный тому, что страница показывает без
+    черновика (явный ключ базы, без него — общий вид сайта), при базе БЕЗ ключа — не выбор:
+    поле снимается со строки и ключ с копии (туда-обратно не оставляет невидимую копию и не
+    отвязывает объект). Явный ключ сохранённой копии остаётся как был. Ревью MEDIUM-1: только
+    когда вид меняет САМА операция (строки до `before` и после) — иначе выбор, совпавший с
+    общим видом, сменённым в другом месте, снимала бы любая правка черновика."""
+    from apps.core import detail_parts, object_structure
+
+    if r.kind not in object_structure.SECTION_VIEW_KINDS:
+        return
+    key = object_structure.SECTION_VIEW_KEY
+    if _row_view(before, host) == _row_view(items, host):
+        return
+    base_sec = base.get("sections") if isinstance(base.get("sections"), dict) else {}
+    base_view = detail_parts.clean_view(base_sec.get(key))
+    sec = body.get("sections")
+    if not _row_view(items, host):
+        # ревью HIGH-1 (круг 2): операция СНЯЛА выбор («Abbrechen» окна вернул строку без
+        # поля) — вид как без черновика: явный ключ базы, без него ключа нет. Черновик,
+        # начатый до среза, сюда не попадает: поля у него нет ни до, ни после
+        if isinstance(sec, dict):
+            if base_view:
+                sec[key] = base_view
+            else:
+                sec.pop(key, None)
+        return
+    if base_view:
+        return
+    if not isinstance(sec, dict) or sec.get(key) != detail_parts.shared_view(config):
+        return
+    sec.pop(key)
+    detail_parts.put_row_view(items, host, "")
+
+
+def _row_view(items, host: str) -> str:
+    """Выбранный в строке раздела вид ("" — поля или строки нет, мусор)."""
+    from apps.core import detail_parts
+
+    row = detail_parts.view_row(items, host)
+    if row is None:
+        return ""
+    return detail_parts.clean_view(row.get(detail_parts.view_field(host, row["key"])))
 
 
 def _own_settle(request, code: str, draft: dict, ref: str = "") -> str:
