@@ -41424,3 +41424,133 @@ msgstr "“⋯” ile taşıyın."
 #. FB-33 стопка 19 (M6e2, ревью a11y E-4): подсказка экрана в режиме «Nur ansehen»
 msgid "Tippen Sie links auf einen Block, um seine Einstellungen anzusehen."
 msgstr "Ayarlarını görmek için soldaki bir bloğa dokunun."
+
+#. FB-33 стопка 21, P0: msgid срезов 21a–21i (план docs/fb33-stack21-plan-2026-12-07.md §5a)
+msgid "fb33-stack-anchor-s21-p0"
+msgstr "fb33-stack-anchor-s21-p0"
+
+#. FB-33 стопка 21 — P0/21e: «Fotos zeigen» галереи (макет M0-9)
+msgid "Fotos zeigen"
+msgstr "Gösterilecek fotoğraf"
+
+#. FB-33 стопка 21 — P0/21e: «Abstand» — ось layout.gap
+msgid "Abstand"
+msgstr "Aralık"
+
+#. FB-33 стопка 21 — P0/21e: подписи «Abstand»
+msgid "klein"
+msgstr "küçük"
+
+msgid "mittel"
+msgstr "orta"
+
+msgid "groß"
+msgstr "büyük"
+
+#. FB-33 стопка 21 — 21a: свёрнутые прошедшие даты события
+msgid "Vergangene Termine (%(n)s)"
+msgstr "Geçmiş tarihler (%(n)s)"
+
+#. FB-33 стопка 21 — 21a
+msgid "Alle Termine (%(n)s)"
+msgstr "Tüm tarihler (%(n)s)"
+
+#. FB-33 стопка 21 — 21a: дата без мест
+msgid "ausgebucht"
+msgstr "tükendi"
+
+#. FB-33 стопка 21 — 21a: календарь дат
+msgid "Vorheriger Monat"
+msgstr "Önceki ay"
+
+#. FB-33 стопка 21 — 21b: вид блока «Kontakt & Öffnungszeiten»
+msgid "Visitenkarte"
+msgstr "Kartvizit"
+
+#. FB-33 стопка 21 — 21b: пустая визитка в окне
+msgid "Adresse oder Telefon fehlt — tragen Sie sie in den Einstellungen ein, dann erscheint hier die Visitenkarte."
+msgstr "Adres veya telefon eksik — ayarlara ekleyin, kartvizit burada görünür."
+
+#. FB-33 стопка 21 — 21c: блок «Rückruf»
+msgid "Rückruf"
+msgstr "Geri arama"
+
+#. FB-33 стопка 21 — 21c
+msgid "Rückruf-Formular direkt auf dieser Seite (Modul Aufträge)"
+msgstr "Bu sayfada geri arama formu (İşler modülü)"
+
+#. FB-33 стопка 21 — 21c
+msgid "Bitte geben Sie Ihre Telefonnummer an."
+msgstr "Lütfen telefon numaranızı girin."
+
+#. FB-33 стопка 21 — 21c
+msgid "Ihre Nummer nutzen wir nur für diesen Rückruf."
+msgstr "Numaranızı yalnızca bu geri arama için kullanırız."
+
+#. FB-33 стопка 21 — 21c
+msgid "Zu viele Anfragen. Bitte versuchen Sie es später noch einmal."
+msgstr "Çok fazla istek. Lütfen daha sonra tekrar deneyin."
+
+#. FB-33 стопка 21 — 21d1: галочка акции (не платный promotion_feature портала)
+msgid "Auf der Aktionsseite empfehlen"
+msgstr "Kampanya sayfasında öner"
+
+#. FB-33 стопка 21 — 21d1
+msgid "Die Aktion erscheint im Block „Empfohlen“ der Aktionsseite."
+msgstr "Kampanya, kampanya sayfasındaki „Önerilen“ bloğunda görünür."
+
+#. FB-33 стопка 21 — 21d2: блоки обзора акций
+msgid "Empfohlen"
+msgstr "Önerilen"
+
+#. FB-33 стопка 21 — 21d2
+msgid "Empfohlene Aktionen — von Ihnen markiert"
+msgstr "Önerilen kampanyalar — sizin işaretledikleriniz"
+
+#. FB-33 стопка 21 — 21d2
+msgid "Aktionen, die in den nächsten Tagen enden"
+msgstr "Önümüzdeki günlerde biten kampanyalar"
+
+#. FB-33 стопка 21 — 21d2
+msgid "Aktionen, die bald beginnen"
+msgstr "Yakında başlayan kampanyalar"
+
+#. FB-33 стопка 21 — 21g: подпись формы карточки compact (ключ не меняется)
+msgid "Zeile mit Foto"
+msgstr "Fotoğraflı satır"
+
+#. FB-33 стопка 21 — 21g: подпись вида акций rows (ключ не меняется)
+msgid "Rabatt-Zeilen"
+msgstr "İndirim satırları"
+
+#. FB-33 стопка 21 — 21h: предупреждение о смене типа своего вопроса
+msgid "Art der Antwort ändern?"
+msgstr "Cevap türü değiştirilsin mi?"
+
+#. FB-33 стопка 21 — 21h
+msgid "Bisherige Antworten auf diese Frage passen dann nicht mehr zur neuen Art der Antwort."
+msgstr "Bu soruya verilen önceki cevaplar yeni cevap türüne artık uymaz."
+
+#. FB-33 стопка 21 — 21h
+msgid "Trotzdem ändern"
+msgstr "Yine de değiştir"
+
+#. FB-33 стопка 21 — 21i: бронь прошедшего события
+msgid "Veranstaltung ist vorbei"
+msgstr "Etkinlik sona erdi"
+
+#. FB-33 стопка 21 — 21i
+msgid "Diese Veranstaltung hat bereits stattgefunden. Eine Buchung ist nicht mehr möglich."
+msgstr "Bu etkinlik zaten gerçekleşti. Artık rezervasyon yapılamaz."
+
+#. FB-33 стопка 21 — 21a: остаток мест (янтарным при N ≤ 5)
+msgid "noch %(n)s Platz"
+msgid_plural "noch %(n)s Plätze"
+msgstr[0] "%(n)s yer kaldı"
+msgstr[1] "%(n)s yer kaldı"
+
+#. FB-33 стопка 21 — 21a: календарь — время в выбранный день
+msgid "%(n)s Uhrzeit"
+msgid_plural "%(n)s Uhrzeiten"
+msgstr[0] "%(n)s saat"
+msgstr[1] "%(n)s saat"

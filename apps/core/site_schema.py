@@ -1996,6 +1996,27 @@ _WIDE_WIDTHS = ("contained", "w23", "w12")
 #: FB-27 R3b: поля содержимого, которые правятся в панели «Seitenaufbau»
 #: (тип блока → [(поле данных, подпись, вид)]). Остальное — стиль, фото, оформление —
 #: по-прежнему на странице («Auf der Seite bearbeiten»).
+#: FB-33 стопка 21 (M0-9, ответ 12): поля «Wie anordnen» галереи под видами — одни у ссылочного блока
+#: и у секции главной; пункты — `gallery_view_options`, запись — `siteconfig.gallery_view_settings`.
+GALLERY_VIEW_FIELDS = (
+    ("photos", gettext_lazy("Fotos zeigen"), "select"),
+    ("gap", gettext_lazy("Abstand"), "select"),
+)
+
+
+def gallery_view_options() -> dict:
+    """Пункты селектов «Fotos zeigen» и «Abstand» (пусто — все фото / отступ как на главной)."""
+    from apps.tenants import siteconfig
+
+    return {
+        "photos": [("", _("Alle")), *((str(n), str(n)) for n in siteconfig.GALLERY_PHOTO_COUNTS)],
+        "gap": [
+            ("", _("Standard")),
+            *((k, str(siteconfig.LAYOUT_GAP_LABELS[k])) for k in siteconfig.LAYOUT_GAPS),
+        ],
+    }
+
+
 PANEL_FIELDS = {
     "text": (
         ("title", gettext_lazy("Überschrift"), "line"),
@@ -2024,7 +2045,10 @@ PANEL_FIELDS = {
     # FB-33 M2b: блоки-ссылки на секции главной — свой вид (виды базовой секции)
     "faq_ref": (("style", gettext_lazy("Darstellung"), "select"),),
     "team_ref": (("style", gettext_lazy("Darstellung"), "select"),),
-    "gallery_ref": (("style", gettext_lazy("Darstellung"), "select"),),
+    "gallery_ref": (
+        ("style", gettext_lazy("Darstellung"), "select"),
+        *GALLERY_VIEW_FIELDS,  # FB-33 стопка 21 (M0-9): «Fotos zeigen», «Abstand»
+    ),
     "testimonials_ref": (("style", gettext_lazy("Darstellung"), "select"),),
 }
 
@@ -2445,11 +2469,37 @@ STYLE_SECTIONS = (
 )
 
 
+def _update_gallery_view(item: dict, fields: dict) -> None:
+    """FB-33 стопка 21 (M0-9): «Fotos zeigen» и «Abstand» секции «Galerie» главной из окна.
+    Пусто — снять выбор (все фото; отступ раскладки по умолчанию). Мусор — ошибка поля."""
+    from apps.tenants import siteconfig
+
+    picked = siteconfig.gallery_view_settings(fields)
+    for name in ("photos", "gap"):
+        if name not in fields:
+            continue
+        raw = str(fields[name] or "").strip()
+        if raw and name not in picked:
+            raise SchemaError("fields")
+    if "photos" in fields:
+        if "photos" in picked:
+            item["photos"] = picked["photos"]
+        else:
+            item.pop("photos", None)
+    if "gap" in fields:
+        layout = dict(item.get("layout") or {})
+        if "gap" in picked:
+            layout["gap"] = picked["gap"]
+        else:
+            layout.pop("gap", None)
+        item["layout"] = layout
+
+
 def section_style_fields(item: dict) -> list[dict]:
     """Поле «Darstellung» встроенной секции главной из `STYLE_SECTIONS` (иначе — пусто)."""
     if not home_section(item) or item.get("key") not in STYLE_SECTIONS:
         return []
-    return [
+    fields = [
         {
             "name": "style",
             "label": str(gettext_lazy("Darstellung")),
@@ -2457,6 +2507,17 @@ def section_style_fields(item: dict) -> list[dict]:
             "value": item.get("style") or "",
         }
     ]
+    if item.get("key") == "gallery":
+        # FB-33 стопка 21 (M0-9): «Fotos zeigen» — ключ секции, «Abstand» — её `layout.gap`
+        values = {
+            "photos": item.get("photos") or "",
+            "gap": (item.get("layout") or {}).get("gap") or "",
+        }
+        fields += [
+            {"name": name, "label": str(label), "kind": kind, "value": values[name]}
+            for name, label, kind in GALLERY_VIEW_FIELDS
+        ]
+    return fields
 
 
 def _style_options(base: str, host: str = "") -> list[tuple[str, str]]:
@@ -2515,9 +2576,13 @@ def fill_options(block: dict, host: str) -> None:
         block["style_only"] = True
     elif key in siteconfig.PAGE_REF_BLOCKS:
         options = {"style": _style_options(key[: -len("_ref")], host)}
+        if key == "gallery_ref":
+            options.update(gallery_view_options())
         block["style_only"] = True  # в панели только вид — подсказка про тексты не нужна
     elif key in STYLE_SECTIONS and not block.get("cblock"):
         options = {"style": _style_options(key, host)}
+        if key == "gallery":
+            options.update(gallery_view_options())
         block["style_only"] = True
     if key in ("faq", "faq_ref") and "style" in options:
         _keep_foreign_faq_view(block, options["style"])
@@ -4328,6 +4393,8 @@ def mutate(
                 item["style"] = style
             else:
                 raise SchemaError("fields")
+            if item.get("key") == "gallery":
+                _update_gallery_view(item, fields)
             return ref
         key = siteconfig.cblock_type(item.get("key")) or item.get("key") or ""
         if key == "list":

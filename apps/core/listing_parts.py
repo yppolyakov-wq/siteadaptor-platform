@@ -61,8 +61,10 @@ def _section_view(name: str, views: tuple[str, ...]) -> pp.Surface:
 
 
 LISTINGS = {s: _listing(s) for s in sorted(compositions.LISTING_SURFACES)}
-TEAM = _section_view("team", ("circles", "list", "compact", "duo"))
-GALLERY = _section_view("gallery", ("strip", "large", "polaroid", "soft"))
+#: FB-33 стопка 21 (Л22): те же виды, что `siteconfig.SECTION_STYLES["team"|"gallery"]` —
+#: замок синхронности `apps/core/tests/test_fb33_s21_p0.py`
+TEAM = _section_view("team", ("circles", "list", "compact", "duo", "karussell"))
+GALLERY = _section_view("gallery", ("strip", "large", "polaroid", "soft", "mosaik"))
 #: хост → поверхность (для `siteconfig.part_surface`)
 BY_HOST = {
     **{HOST_OF[s]: surface for s, surface in LISTINGS.items()},

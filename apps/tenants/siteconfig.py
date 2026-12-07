@@ -651,6 +651,26 @@ _INACTIVE_DONORS = {
 }
 
 
+#: FB-33 стопка 21 (M0-9, ответ 12): «Fotos zeigen» галереи — сколько фото показать (нет ключа — все).
+GALLERY_PHOTO_COUNTS = (3, 4, 6, 8, 9, 12)
+
+
+def gallery_view_settings(d: dict) -> dict:
+    """«Fotos zeigen» и «Abstand» галереи (ссылочный блок и секция главной): ключи только при
+    выборе владельца. `photos` — число из `GALLERY_PHOTO_COUNTS`; `gap` — ось `layout.gap`
+    (`LAYOUT_GAPS`), у блока без ключа — как у секции главной."""
+    out = {}
+    try:
+        photos = int(d.get("photos") or 0)
+    except (TypeError, ValueError):
+        photos = 0
+    if photos in GALLERY_PHOTO_COUNTS:
+        out["photos"] = photos
+    if d.get("gap") in _LAYOUT_GAPS:
+        out["gap"] = d["gap"]
+    return out
+
+
 def _clean_cblock_own(key: str, d: dict) -> dict:
     """Поля своего вида C-блока (без запомненных полей другого вида)."""
     # UC2-3(b): ссылочные секции-справочники — без собственных данных (контент
@@ -663,6 +683,10 @@ def _clean_cblock_own(key: str, d: dict) -> dict:
         out = {"style": style} if style and style in SECTION_STYLES.get(base, ()) else {}
         if key == "faq_ref" and d.get("source") == "object":
             out["source"] = "object"  # FB-33 M2b-2b: свои вопросы объекта (нет ключа — общие)
+        if key == "gallery_ref":
+            out.update(
+                gallery_view_settings(d)
+            )  # FB-33 стопка 21 (M0-9): «Fotos zeigen», «Abstand»
         return out
     if key == "quick_links":
         # FB-33 M3-5b: набор + скрытые плашки и свои подписи (только ключи набора)
@@ -2274,6 +2298,9 @@ _LAYOUT_WIDTHS = ("contained", "full")
 #: Ширины встроенной секции главной: вид контейнера + доли (FB-29.5).
 SECTION_WIDTHS = (*_LAYOUT_WIDTHS, "w23", "w12", "w13")
 _LAYOUT_GAPS = ("sm", "md", "lg")
+#: FB-33 стопка 21 (M0-9): «Abstand» в окне блока — та же ось `layout.gap`, подписи макета
+LAYOUT_GAPS = _LAYOUT_GAPS
+LAYOUT_GAP_LABELS = {"sm": _("klein"), "md": _("mittel"), "lg": _("groß")}
 
 # SE-3a: микрошаблоны «Quick styles» — готовые облики секции-сетки (комбинация
 # существующего layout-пресета + visual radius/shadow/padding). Применяются на
@@ -3007,6 +3034,17 @@ _PRESENCE_ORDER_MODULES = frozenset({"booking", "combo", "page"})  # M6d1: ре�
 UNPINNED_ORDER_MODULES = ("combo", "page")
 
 
+#: FB-33 стопка 21 (P2-4): виды раздела «Weitere Termine» детали события — ключ в
+#: `config["event_detail"]`; "" (без ключа) = «Zeilen», как сегодня. Подписи — `EVENT_DATES_VIEW_LABELS`.
+EVENT_DATES_VIEW_KEY = "dates_view"
+EVENT_DATES_VIEWS = ("kacheln", "kalender")
+EVENT_DATES_VIEW_LABELS = {
+    "": _("Zeilen"),
+    "kacheln": _("Kacheln"),
+    "kalender": _("Kalender"),
+}
+
+
 def normalize_detail_sections(raw, module: str) -> dict:
     """Привести `config['<module>_detail']` к нормальному виду по реестру:
     orderable-модуль (event) → {order:[known], hidden:[known]}; hide-only (product) →
@@ -3041,6 +3079,10 @@ def normalize_detail_sections(raw, module: str) -> dict:
         out = {"order": order, "hidden": hidden}
     if d.get("layout") in DETAIL_LAYOUTS:
         out["layout"] = d["layout"]
+    # FB-33 стопка 21 (P2-4, ответ 1): вид раздела «Weitere Termine» события — ключ только
+    # при выборе владельца (пусто — «Zeilen», как сегодня; эталоны нормализации живы)
+    if module == "events" and d.get(EVENT_DATES_VIEW_KEY) in EVENT_DATES_VIEWS:
+        out[EVENT_DATES_VIEW_KEY] = d[EVENT_DATES_VIEW_KEY]
     return out
 
 
@@ -4823,9 +4865,12 @@ SECTION_STYLES = {
     "testimonials": ("quotes", "list", "accent", "single"),  # "" = карточки-сетка
     "process": ("timeline", "row", "minimal", "twocol"),  # "" = карточки с кружками
     # UC6-6f: остальные секции по фидбэку владельца.
-    "gallery": ("strip", "large", "polaroid", "soft"),  # "" = квадратная сетка
+    # FB-33 стопка 21 (M0-9, ответ 11): + «Mosaik» (Galerie) и «Karussell» (Team); пустой ключ
+    # галереи остаётся сеткой с переключателем посетителя (Л24). Второй список тех же видов —
+    # `apps/core/listing_parts.py::TEAM, GALLERY` (замок синхронности, Л22).
+    "gallery": ("strip", "large", "polaroid", "soft", "mosaik"),  # "" = квадратная сетка
     # UC6-8: team/trust дотянуты до 5 видов (Standard + 4) — как faq/подобные.
-    "team": ("circles", "list", "compact", "duo"),  # "" = карточки-сетка
+    "team": ("circles", "list", "compact", "duo", "karussell"),  # "" = карточки-сетка
     "trust": ("left", "badges", "plain", "cards", "compact"),  # "" = карточка по центру;
     # DS-3b compact: рейтинг + 2 цитаты + marks одной полосой (вместо 4 секций)
     # ST-2: контакт-секция — 4 вида ("" = карточка 2 колонки + карта снизу).
@@ -4935,6 +4980,9 @@ SECTION_STYLE_LABELS = {
     "spotlight": _("Deal der Woche groß"),  # DL-3: акция-фичер + Endet-bald-чипы
     "rows": _("Kompakte Zeilen"),  # DL-3: строки «процент-первым» (Marktplatz)
     "banner": _("Breites Banner"),  # DL-7d: первая акция широкой картой
+    # FB-33 стопка 21 (M0-9): свои подписи новых видов (Л23 — не общий словарь чужих ключей)
+    "karussell": _("Karussell"),  # Team: карточки лентой, стрелки и свайп
+    "mosaik": _("Mosaik"),  # Galerie: фото разной высоты
 }
 
 # UC6-6f: подсказка стиля скидки у промо-БЛОКА (фидбэк владельца «пресеты промо-
@@ -5012,6 +5060,9 @@ def _section_entry(key, enabled, raw_item):
     # (старые конфиги байт-в-байт, golden живы).
     if raw_item.get("style") in SECTION_STYLES.get(key, ()):
         entry["style"] = raw_item["style"]
+    if key == "gallery" and "photos" in raw_item:
+        # FB-33 стопка 21 (M0-9): «Fotos zeigen» секции главной; «Abstand» — её `layout.gap`
+        entry.update({k: v for k, v in gallery_view_settings(raw_item).items() if k == "photos"})
     # LB-4: оси «ЧТО» встроенного списка (фильтр/сортировка/форма карточки) —
     # presence-minimal: без выбора владельца ключа нет, golden байт-в-байт.
     if key in BUILTIN_LIST_SOURCES:
