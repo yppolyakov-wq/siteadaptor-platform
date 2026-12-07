@@ -209,18 +209,12 @@ def test_card_has_no_own_fields_so_no_felder_form():
 CARD_HOSTS = ("anfrage", "message", "promo_detail")
 
 
-#: замки ревью — красные до правки (strict xfail снимается правкой)
-XF = pytest.mark.xfail(strict=True, reason="ревью 21b: красный замок до правки")
-
-
 def _full_tenant():
     """Бизнес со всеми страницами хостов `CARD_HOSTS` (заявка, сообщение, акция)."""
     return TenantFactory(business_type="handwerker", disabled_modules=[])
 
 
-@pytest.mark.parametrize(
-    "host", ["anfrage", pytest.param("message", marks=XF), pytest.param("promo_detail", marks=XF)]
-)
+@pytest.mark.parametrize("host", CARD_HOSTS)
 def test_card_column_hosts_ban_the_card_block_everywhere(host):
     """Запрет — на всех хостах с колонкой визитки: normalize, показ и «+ Block» (по коду страницы)."""
     assert KEY in siteconfig.banned_blocks(host)
@@ -231,7 +225,6 @@ def test_card_column_hosts_ban_the_card_block_everywhere(host):
     assert not [b for b in (cfg.get("page_blocks") or {}).get(host, []) if b.get("id")]
 
 
-@XF
 def test_templates_with_the_card_column_are_all_banned():
     """Сверка с шаблонами: хост, чей шаблон рисует `_business_card.html` рядом со своими
     блоками (`page_blocks "<host>"`), — в `CARD_COLUMN_HOSTS` (второго списка нет)."""
@@ -249,7 +242,6 @@ def test_templates_with_the_card_column_are_all_banned():
     assert set(CARD_HOSTS) <= set(siteconfig.CARD_COLUMN_HOSTS)
 
 
-@XF
 @pytest.mark.parametrize("host", CARD_HOSTS)
 def test_view_tiles_do_not_offer_the_banned_card(host):
     """HIGH 1 (ревью): плитки вида на запрещённом хосте не предлагают «Visitenkarte»."""
@@ -264,7 +256,6 @@ def test_view_tiles_do_not_offer_the_banned_card(host):
     assert KEY not in dict(row.get("view_options") or [])
 
 
-@XF
 @pytest.mark.parametrize("host", CARD_HOSTS)
 def test_switch_to_the_banned_card_is_refused_and_the_block_stays(host):
     """HIGH 1 (проба ревьюера): смена «Karte» → «Visitenkarte» на запрещённом хосте — отказ
@@ -279,7 +270,6 @@ def test_switch_to_the_banned_card_is_refused_and_the_block_stays(host):
     assert [b["key"] for b in rows if b.get("id")] == ["contact_card"]
 
 
-@XF
 @pytest.mark.parametrize("key", ["contact_card", KEY])
 def test_about_page_hides_the_builtin_contact_for_any_contact_family_block(key):
     """HIGH 2 (ревью): на «Über uns» любой блок семьи «Kontakt» прячет встроенную карточку
@@ -296,7 +286,6 @@ def test_about_page_hides_the_builtin_contact_for_any_contact_family_block(key):
     assert about.count('has_page_block:"info:@contact"') == 2
 
 
-@XF
 def test_about_page_with_the_card_block_draws_one_contact_card():
     """HIGH 2 рендером: «Über uns» с блоком «Visitenkarte» не рисует встроенный `_contact.html`
     (без блока — рисует)."""
@@ -316,7 +305,6 @@ def test_about_page_with_the_card_block_draws_one_contact_card():
     assert builtin not in html
 
 
-@XF
 def test_window_link_to_settings_respects_the_settings_right():
     """MEDIUM (ревью): сотрудник с правом на сайт, но без права на настройки — в «Inhalt» нет
     ссылки, есть причина; владелец — ссылка есть (контракт `content_part`)."""
@@ -346,11 +334,10 @@ def test_window_link_to_settings_respects_the_settings_right():
     assert "data-inhalt-link" in part and NO_RIGHT not in part
 
 
-@XF
 def test_card_block_wrapper_is_the_contained_box_of_the_neighbours():
     """MEDIUM (ревью): обёртка как у соседних C-блоков (`_block_text.html`) — контейнер ширины
     с полями, без вложенного безымянного `<section>`."""
     tenant = _tenant(address="Hauptstr. 1", contact_phone="0212 1")
     html = _render(tenant, _BLOCK)
     assert "max-w-3xl mx-auto px-4" in html
-    assert "<section" not in html.split("data-business-card")[0]
+    assert html.count("<section") == 1  # только сама карточка — без безымянной обёртки

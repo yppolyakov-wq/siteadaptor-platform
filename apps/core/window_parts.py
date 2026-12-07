@@ -409,10 +409,23 @@ def _card_content(selected: dict, request) -> None:
     from django.urls import reverse
     from django.utils.translation import gettext
 
-    from apps.core import business_card
+    from apps.core import business_card, nav_registry
     from apps.tenants import siteconfig
 
     missing = business_card.card_context(getattr(request, "tenant", None)) is None
+    # ревью 21b: ссылка — по тому же ответу, что у соседних частей (`content_part`): экран
+    # настроек закрыт этому пользователю — `link` None и видимая причина
+    link, reason = None, ""
+    closed = nav_registry.screen_closed(request, "settings")
+    if closed:
+        reason = _closed_reason(closed, "", "visitenkarte")
+    else:
+        link = {
+            "label": "",
+            "text": gettext("Adresse und Öffnungszeiten ändern"),
+            "url": reverse("settings"),
+            "only_here": False,
+        }
     selected["content"] = {
         "summary": str(siteconfig.CBLOCK_LABELS["visitenkarte"]),
         "note": gettext(
@@ -427,14 +440,9 @@ def _card_content(selected: dict, request) -> None:
         "visibility": "",
         "actions": "",
         "fixed": False,
-        "link": {
-            "label": "",
-            "text": gettext("Adresse und Öffnungszeiten ändern"),
-            "url": reverse("settings"),
-            "only_here": False,
-        },
+        "link": link,
         "more_links": [],
-        "reason": "",
+        "reason": reason,
         "screen": "",
         "sourced": False,
     }

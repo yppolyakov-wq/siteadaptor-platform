@@ -2089,9 +2089,10 @@ def _log_dropped(key: str, host: str) -> None:
 NOT_FOUND_ONLY_BLOCKS = frozenset({"site_search"})
 
 
-#: FB-33 стопка 21 (21b, ревью плана №19): страницы, где визитка уже стоит колонкой шаблона
-#: (`anfrage.html`) — блок «Visitenkarte» дублировал бы её
-CARD_COLUMN_HOSTS = ("anfrage",)
+#: FB-33 стопка 21 (21b, ревью плана №19 и ревью среза): страницы, где визитка уже стоит
+#: колонкой шаблона (`anfrage.html`, `message_contact.html`, `promotion_detail.html`) — блок
+#: «Visitenkarte» дублировал бы её (сверка с шаблонами — замок `test_fb33_s21_21b`)
+CARD_COLUMN_HOSTS = ("anfrage", "message", "promo_detail")
 
 
 def banned_blocks(host: str) -> frozenset:

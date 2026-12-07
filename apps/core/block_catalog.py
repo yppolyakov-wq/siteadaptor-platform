@@ -236,6 +236,18 @@ def family_of(key: str) -> Family | None:
     return _FAMILY_OF.get(key)
 
 
+def family_blocks(family_key: str) -> frozenset:
+    """Ключи повторяемых блоков семьи (`CBLOCK`-участники) — «стоит ли на странице блок этой
+    семьи» в любом её виде (ревью 21b: «Über uns» и смена «Karte» → «Visitenkarte»)."""
+    return frozenset(
+        k
+        for fam in FAMILIES
+        if fam.key == family_key
+        for k, where in fam.members
+        if where == CBLOCK
+    )
+
+
 def library_entry(key: str) -> LibraryEntry | None:
     return _BY_KEY.get(key)
 
@@ -299,14 +311,21 @@ def menu_label(key: str) -> str:
     return str(siteconfig.CBLOCK_LABELS.get(key, key))
 
 
-def switch_options(key: str) -> list[tuple[str, str]]:
-    """Виды, на которые блок можно сменить без потери данных (включая текущий)."""
+def switch_options(key: str, host: str | None = None) -> list[tuple[str, str]]:
+    """Виды, на которые блок можно сменить без потери данных (включая текущий). С `host` —
+    без видов, запрещённых на хосте (`siteconfig.banned_blocks`: смена на такой вид молча
+    удалила бы блок в normalize, ревью 21b)."""
     fam = family_of(key)
     if fam is None:
         return []
+    banned: frozenset = frozenset()
+    if host is not None:
+        from apps.tenants import siteconfig
+
+        banned = siteconfig.banned_blocks(host)
     out = [
         (k, str(_BY_KEY[k].view or k))
         for k, _where in fam.members
-        if k in _BY_KEY and can_switch(key, k)
+        if k in _BY_KEY and can_switch(key, k) and (k == key or k not in banned)
     ]
     return out if len(out) > 1 else []

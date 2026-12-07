@@ -1772,7 +1772,9 @@ def blocks_for(
                 "fields": panel_fields(item) if cblock else section_style_fields(item),
                 # FB-33 M2e: к какой семье блок относится и на какие виды его можно сменить
                 "family_label": _family_label(key),
-                "view_options": block_catalog.switch_options(key) if cblock else [],
+                "view_options": block_catalog.switch_options(key, _banned_host(code, host))
+                if cblock
+                else [],
                 # FB-27 R3b-2: данные блока «Liste» — вид строит панель (`list_panel`)
                 "list_data": dict(data)
                 if cblock and (siteconfig.cblock_type(key) or key) == "list"
@@ -2971,7 +2973,7 @@ def add_options(code: str) -> list[tuple[str, str]]:
         keys += list(siteconfig.PAGE_REF_BLOCKS)
     # FB-33 M2h-5 / M5a / стопка 14 E8: запреты хоста — тот же вопрос, что у normalize и показа
     # (на подтверждении и 404 — блоков с формами нет, «Suche» — только на 404)
-    banned = siteconfig.banned_blocks(code)
+    banned = siteconfig.banned_blocks(_banned_host(code))
     keys = [k for k in keys if k not in banned]
     # FB-33 M2e: подпись с семьёй («Text · Foto + Text»)
     return [(k, block_catalog.menu_label(k)) for k in keys]
@@ -3761,6 +3763,13 @@ def _promo_code(config: dict, host: str) -> str:
     return group_styles.promotion_detail_style("", read_old(sd.get("promo_detail_style", "")))
 
 
+def _banned_host(code: str, host: str | None = None) -> str:
+    """Хост для `siteconfig.banned_blocks` по коду страницы (`contact` → `message`, `promo` →
+    `promo_detail`), без запросов; у главной — `home`. Один ответ для «+ Block», плиток вида
+    и смены вида (ревью 21b: по коду `contact` запрет хоста `message` не находился)."""
+    return host or _rows_host(code) or code
+
+
 def _rows_host(code: str) -> str:
     """Хост строк схемы по коду строки (`catalog`, `promo` → `promo_detail`,
     `promo@promo:<hex>` → `promo:<hex>`) — без проверки объекта (её делает `host_for`)."""
@@ -4303,6 +4312,9 @@ def mutate(
         if item.get("id") and not main and old == value:
             return ref  # «сменить» на текущий вид — ничего не делать (не ошибка)
         if not item.get("id") or main or not block_catalog.can_switch(old, value):
+            raise SchemaError("op")
+        if value in siteconfig.banned_blocks(_banned_host(code)):
+            # ревью 21b: вид, запрещённый на хосте, normalize снял бы вместе с блоком
             raise SchemaError("op")
         item["key"] = value
         data = siteconfig._clean_cblock_data(value, dict(item.get("data") or {}))
