@@ -25,7 +25,6 @@ from django.utils.translation import gettext_lazy
 
 from apps.billing import connect
 from apps.core import ratelimit
-from apps.crm.models import Customer
 
 from . import payments, services, withdrawal
 from .models import Job
@@ -223,9 +222,10 @@ def anfrage(request):
 
 # --- A7 / FB-33 21c1: Rückruf-Anfrage (обратный звонок) ------------------------------
 #: потолки ввода = max_length модели клиента (длиннее — ошибка формы, а не DataError)
-RUECKRUF_NAME_MAX = Customer._meta.get_field("name").max_length
-RUECKRUF_PHONE_MAX = Customer._meta.get_field("phone").max_length
-RUECKRUF_EMAIL_MAX = Customer._meta.get_field("email").max_length
+_CUSTOMER = Job._meta.get_field("customer").related_model  # без импорта crm (взаимная связь)
+RUECKRUF_NAME_MAX = _CUSTOMER._meta.get_field("name").max_length
+RUECKRUF_PHONE_MAX = _CUSTOMER._meta.get_field("phone").max_length
+RUECKRUF_EMAIL_MAX = _CUSTOMER._meta.get_field("email").max_length
 RUECKRUF_TIME_MAX = 100
 RUECKRUF_LIMITS = {
     "name": RUECKRUF_NAME_MAX,

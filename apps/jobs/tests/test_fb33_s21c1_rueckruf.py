@@ -21,12 +21,13 @@ from django.http import Http404
 from django.template.loader import render_to_string
 from django.test import RequestFactory
 
-from apps.crm.models import Customer
 from apps.jobs import public_views
 from apps.jobs.models import Job
 from apps.tenants.tests.factories import TenantFactory
 
 pytestmark = pytest.mark.django_db
+
+Customer = Job._meta.get_field("customer").related_model
 
 ROOT = Path(__file__).resolve().parents[3]
 PARTIAL = "storefront/sections/_block_rueckruf.html"
