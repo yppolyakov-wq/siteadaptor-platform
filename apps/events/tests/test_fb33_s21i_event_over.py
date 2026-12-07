@@ -9,13 +9,16 @@
 доходит (вебхук Stripe не трогаем).
 """
 
+import logging
 import re
 import uuid
 from datetime import UTC, datetime, timedelta
 from unittest import mock
 
 import pytest
+import stripe
 from django.conf import settings
+from django.contrib import messages
 from django.contrib.messages import get_messages
 from django.utils import timezone, translation
 from django.utils.translation import gettext
@@ -444,3 +447,135 @@ def test_refusal_focus_is_restored_after_the_anchor_jump():
     script = _buchen(html).rsplit("<script", 1)[1]
     assert "data-buchen-msg" in script
     assert "location.hash" in script and "addEventListener('load'" in script
+
+
+# ── ревью 21i: правки MEDIUM/LOW ─────────────────────────────────────────────
+
+
+def test_refusal_script_refocuses_only_if_focus_is_still_free():
+    """Повтор `go()` после `load` не крадёт фокус у гостя, уже вставшего в поле."""
+    event = _past()
+    request, _resp = _book(event)
+    _resp, html = _detail(event, session_from=request)
+    script = _buchen(html).rsplit("<script", 1)[1]
+    after_load = script.split("addEventListener('load'", 1)[1]
+    assert "document.activeElement" in after_load
+    assert "document.body" in after_load
+
+
+def test_other_message_does_not_hide_the_permanent_over_line():
+    """Пояснение прячет только сам отказ «прошло» (тег `event-over`); любое другое сообщение
+    (429, лист ожидания) пояснение не убирает."""
+    event = _past()
+    request = _req("get")
+    messages.warning(request, "Zu viele Anfragen")
+    _resp, html = _detail(event, session_from=request)
+    section = _buchen(html)
+    assert "Zu viele Anfragen" in section
+    assert section.count(_de(TEXT)) == 1
+    assert "data-event-over" in section
+
+
+def test_over_refusal_carries_the_event_over_tag():
+    request, _resp = _book(_past())
+    assert [m.extra_tags for m in get_messages(request)] == ["event-over"]
+
+
+def test_pending_ticket_of_past_event_does_not_promise_a_confirmation():
+    event = _event(price_cents=2500)
+    ticket = _pending_paid_ticket(event)
+    assert _de("We'll confirm your spot shortly.") in _confirmation(ticket)
+    _move_to_past(event)
+    html = _confirmation(ticket)
+    assert _de("We'll confirm your spot shortly.") not in html
+    assert _de(TITLE) in html
+
+
+def test_free_pending_ticket_of_past_event_does_not_promise_a_confirmation():
+    event = _event()
+    ticket = services.book_ticket(event, name="Anna", email="anna@gast.de")
+    assert ticket.status == Ticket.STATUS_PENDING
+    _move_to_past(event)
+    assert _de("We'll confirm your spot shortly.") not in _confirmation(ticket)
+
+
+def _entry(event):
+    return EventWaitlistEntry.objects.create(event=event, email="warte@gast.de", name="Warte")
+
+
+def test_notify_waitlist_of_past_event_sends_nothing():
+    event = _past()
+    entry = _entry(event)
+    assert services.notify_event_waitlist(event) == 0
+    entry.refresh_from_db()
+    assert entry.notified is False
+    assert Notification.objects.count() == 0
+
+
+def test_notify_waitlist_of_future_event_still_sends():
+    event = _event()
+    _entry(event)
+    assert services.notify_event_waitlist(event) == 1
+
+
+def test_cabinet_waitlist_button_on_past_event_says_event_is_over():
+    event = _past()
+    _entry(event)
+    request = _cab("post")
+    views.waitlist_notify(request, pk=event.pk)
+    assert _messages(request) == [_de(TITLE)]
+
+
+def test_cabinet_waitlist_button_keeps_its_text_when_nobody_to_notify():
+    event = _event()
+    request = _cab("post")
+    views.waitlist_notify(request, pk=event.pk)
+    assert _messages(request) == [_de("No one to notify (no free spots or empty waitlist).")]
+
+
+def test_ticket_pay_stripe_failure_is_logged_without_personal_data(caplog):
+    event = _event(price_cents=2500)
+    ticket = _pending_paid_ticket(event)
+    request = _req("get")
+    request.tenant.payments_enabled = True
+    with (
+        caplog.at_level(logging.WARNING, logger=public_views.logger.name),
+        mock.patch.object(public_views.ratelimit, "hit", return_value=False),
+        mock.patch.object(public_views.connect, "is_connect_configured", return_value=True),
+        mock.patch.object(
+            public_views.payments, "ticket_checkout_url", side_effect=stripe.error.APIError("x")
+        ),
+    ):
+        public_views.ticket_pay(request, code=ticket.reference_code)
+    logged = [r for r in caplog.records if "ticket checkout failed" in r.getMessage()]
+    assert len(logged) == 1
+    assert ticket.reference_code in logged[0].getMessage()
+    assert "anna@gast.de" not in logged[0].getMessage()
+
+
+def test_book_stripe_failure_is_logged(caplog):
+    event = _event(price_cents=2500)
+    request = _req("post", dict(CONTACT))
+    request.tenant.payments_enabled = True
+    with (
+        caplog.at_level(logging.WARNING, logger=public_views.logger.name),
+        mock.patch.object(public_views.ratelimit, "hit", return_value=False),
+        mock.patch.object(public_views.connect, "is_connect_configured", return_value=True),
+        mock.patch.object(
+            public_views.payments, "ticket_checkout_url", side_effect=stripe.error.APIError("x")
+        ),
+    ):
+        resp = public_views.veranstaltung_book(request, pk=event.pk)
+    assert resp.status_code == 302
+    assert any("ticket checkout failed" in r.getMessage() for r in caplog.records)
+
+
+def test_book_ticket_checks_the_locked_row_not_the_stale_object():
+    """Объект события в памяти ещё «будущий», в БД событие уже прошло: решает строка под
+    блокировкой."""
+    event = _event()
+    _move_to_past(event)
+    assert not services.is_over(event)  # устаревший объект
+    with pytest.raises(services.EventOver):
+        services.book_ticket(event, name="Anna", email="anna@gast.de", channel="storefront")
+    assert Ticket.objects.count() == 0
