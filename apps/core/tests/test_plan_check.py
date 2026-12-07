@@ -514,3 +514,15 @@ def test_golden_changed_and_restored_is_not_counted(tmp_path):
     slices = _plan("| A | — | `a.py` | — | 1 | `sl-a` |")
     touched, problems = m.touched_by_slice(slices, "P0", root=root)
     assert problems == [] and touched["A"] == ["golden_x/two.html"], touched
+
+
+# --- T-43 (2026-12-07): прогноз эталонов — верхняя граница -------------------------------------
+
+
+def test_fewer_goldens_than_forecast_is_not_a_finding():
+    # Сессия 21-2: прогноз считали grep-ом с запасом (21f — 11 из 37) — сверка краснела без причины.
+    slices = _plan("| A | — | `x.py` | — | 5 | |")
+    fewer = {"A": ["x.py", "apps/core/tests/golden_x/a.html"]}
+    assert not any("прогноз" in p for p in _mod().verify(slices, fewer))
+    more = {"A": ["x.py"] + [f"apps/core/tests/golden_x/{i}.html" for i in range(6)]}
+    assert any("прогноз" in p for p in _mod().verify(slices, more))
