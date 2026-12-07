@@ -1222,9 +1222,11 @@ def _check_rows(kind: str, host: str, rows, order: list) -> list:
     return out
 
 
-def _section_view(kind: str, raw: dict, *, strict: bool) -> str:
+def _section_view(kind: str, raw: dict, *, strict: bool, key=None) -> str:
     """21a2: явный вид раздела копии либо "" (ключа нет). Строгая проверка (запись): ключ
-    не у события или мусор — отказ; мягкая (чтение) — отбрасывается, копия не «битая»."""
+    не у события или мусор — отказ; мягкая (чтение) — отбрасывается, копия не «битая»;
+    ревью MEDIUM-3: отброшенный ключ — предупреждение с адресом копии `key` (без значения,
+    раз на копию)."""
     from apps.core import detail_parts
 
     if SECTION_VIEW_KEY not in raw:
@@ -1232,14 +1234,16 @@ def _section_view(kind: str, raw: dict, *, strict: bool) -> str:
     value = detail_parts.clean_view(raw[SECTION_VIEW_KEY]) if kind in SECTION_VIEW_KINDS else ""
     if not value and strict:
         raise _error("sections")
+    if not value:
+        _warn_once(kind, f"{key}/{SECTION_VIEW_KEY}", "invalid section view dropped")
     return value
 
 
-def _check_sections(kind: str, raw, *, strict: bool = True) -> dict:
+def _check_sections(kind: str, raw, *, strict: bool = True, key=None) -> dict:
     spec = _kind(kind)
     if not isinstance(raw, dict) or set(raw) - {SECTION_VIEW_KEY} != set(SECTION_KEYS):
         raise _error("sections")
-    view = _section_view(kind, raw, strict=strict)
+    view = _section_view(kind, raw, strict=strict, key=key)
     keys, flow = _registry(kind)
     hidden, order, seen = (_str_list(raw.get(k)) for k in ("hidden", "order", "seen"))
     layout = raw.get("layout")
@@ -1389,7 +1393,7 @@ def _check(
         if "lh" in structure and not lh_ok:
             raise _error("keys")
     tenant = tenant if tenant is not None else _tenant()
-    sections = _check_sections(r.kind, structure["sections"], strict=strict)
+    sections = _check_sections(r.kind, structure["sections"], strict=strict, key=r.key)
     if config is None:
         config = getattr(tenant, "site_config", None) or {}
     host = shared_host(config, r.kind)
@@ -1926,7 +1930,7 @@ def _soft_view(r: Ref, sections):
     откатывал пачку обходчика)."""
     if not isinstance(sections, dict) or SECTION_VIEW_KEY not in sections:
         return sections
-    view = _section_view(r.kind, sections, strict=False)
+    view = _section_view(r.kind, sections, strict=False, key=r.key)
     out = {k: v for k, v in sections.items() if k != SECTION_VIEW_KEY}
     if view:
         out[SECTION_VIEW_KEY] = view
@@ -2685,15 +2689,15 @@ def _own_page(norm, kind, r, value) -> OwnPage:
         settings=MappingProxyType(settings),
         own_ids=frozenset(x["id"] for x in rows if x.get("id") and x["id"] not in shared_ids),
         i18n=MappingProxyType(_copy.deepcopy(value.get("i18n") or {})),
-        dates_view=_page_view(kind, sec),
+        dates_view=_page_view(kind, sec, r.key),
     )
 
 
-def _page_view(kind: str, sec: dict) -> str | None:
+def _page_view(kind: str, sec: dict, key=None) -> str | None:
     """21a2: вид раздела копии для витрины ("" — «Zeilen»); None — ключа нет."""
     from apps.core import detail_parts
 
-    view = _section_view(kind, sec, strict=False)
+    view = _section_view(kind, sec, strict=False, key=key)
     if not view:
         return None
     return "" if view == detail_parts.VIEW_ROWS else view
@@ -3006,7 +3010,7 @@ def losses(config, r: Ref, obj, copy) -> list:
             diffs.append(
                 gettext("„%(name)s“ als %(view)s") % {"name": _setting_label(code), "view": view}
             )
-    view = _section_view(r.kind, sec, strict=False) if isinstance(sec, dict) else ""
+    view = _section_view(r.kind, sec, strict=False, key=r.key) if isinstance(sec, dict) else ""
     if view and module:
         from apps.core import detail_parts, site_schema
 

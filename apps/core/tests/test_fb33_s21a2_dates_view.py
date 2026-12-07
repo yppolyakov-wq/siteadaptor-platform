@@ -605,7 +605,6 @@ def test_patch_of_a_tour_copy_with_the_key_does_not_roll_back(site):
     assert FIELD not in stored(tour)["sections"]
 
 
-@pytest.mark.xfail(strict=True, reason="21a2 ревью MEDIUM-3: мусор вида снимается без следа")
 def test_dropped_view_leaves_a_warning_with_the_address(site, caplog, monkeypatch):
     """Отброшенный при мягком чтении ключ вида — предупреждение в журнал с адресом копии (вид
     и ключ объекта), без значения; один раз на копию."""
