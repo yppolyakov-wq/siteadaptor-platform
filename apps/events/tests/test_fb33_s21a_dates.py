@@ -115,7 +115,6 @@ def test_event_date_tile_name_is_not_reused():
 # ───────────── «noch N Plätze» ─────────────
 
 
-@RED
 def test_low_seats_are_amber_and_many_are_gray():
     sid = uuid.uuid4()
     head = _event(days=3, series_id=sid)
@@ -129,7 +128,6 @@ def test_low_seats_are_amber_and_many_are_gray():
     assert many.pk  # 30 мест, ничего не продано — серый
 
 
-@RED
 def test_threshold_is_five_inclusive():
     sid = uuid.uuid4()
     head = _event(days=3, series_id=sid)
@@ -296,7 +294,6 @@ def test_tour_detail_has_no_dates_view_markup():
 _TPL = Path(__file__).resolve().parents[3] / "templates" / "storefront"
 
 
-@RED
 def test_waitlist_cta_has_aa_contrast():
     """HIGH: белый на `bg-amber-600` — 3,19:1; `bg-amber-700` — 5:1."""
     sid = uuid.uuid4()
@@ -313,7 +310,6 @@ def _tier_event(sid, **kw):
     return _event(days=10, series_id=sid, capacity=0, **kw)
 
 
-@RED
 def test_sold_out_follows_event_is_sold_out_for_tiers():
     """MEDIUM: дата решает «распродано» как страница события (`is_sold_out`): тир с лимитом
     распродан при capacity события 0 → «ausgebucht»/«Warteliste»."""
@@ -334,7 +330,6 @@ def test_sold_out_follows_event_is_sold_out_for_tiers():
     assert "ausgebucht" in block and "Warteliste" in block and "Tickets<" not in block
 
 
-@RED
 def test_sold_out_when_all_tiers_closed():
     sid = uuid.uuid4()
     head = _event(days=3, series_id=sid)
@@ -343,7 +338,6 @@ def test_sold_out_when_all_tiers_closed():
     assert row["sold_out"] is True
 
 
-@RED
 def test_dates_text_is_not_light_gray():
     """MEDIUM: серый текст раздела ≥ 4,5:1 на тёплых подложках — не `gray-400`/`gray-500`."""
     for name in ("_event_dates.html", "_event_dates_seats.html"):
@@ -362,7 +356,6 @@ def _current(months):
     return [c["iso"] for m in months for w in m["weeks"] for c in w if c and c["current"]]
 
 
-@RED
 def test_aria_current_is_today_in_berlin_not_first_date():
     from datetime import date
 
@@ -372,7 +365,6 @@ def test_aria_current_is_today_in_berlin_not_first_date():
     assert _current(listing.calendar_months(rows, today=date(2027, 2, 27))) == []
 
 
-@RED
 def test_aria_current_render_by_value():
     from zoneinfo import ZoneInfo
 
@@ -392,7 +384,6 @@ def test_aria_current_render_by_value():
     assert len(tags) == 1 and f'href="#termine-d-{today.date().isoformat()}"' in tags[0]
 
 
-@RED
 def test_calendar_anchor_targets_have_scroll_margin():
     head, _rest = _series()
     html = _calendar(_detail(head, {"event_detail": {"dates_view": "kalender"}}))
@@ -400,7 +391,6 @@ def test_calendar_anchor_targets_have_scroll_margin():
     assert tags and all("scroll-mt-24" in t for t in tags)
 
 
-@RED
 def test_calendar_day_link_name_has_month_and_times():
     head, rest = _series()
     html = _calendar(_detail(head, {"event_detail": {"dates_view": "kalender"}}))
@@ -417,7 +407,6 @@ def test_calendar_day_link_name_has_month_and_times():
     assert "1 Uhrzeit" in name
 
 
-@RED
 def test_past_summary_keeps_a_visible_marker():
     sid = uuid.uuid4()
     head = _event(days=3, series_id=sid)

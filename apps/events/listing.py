@@ -144,7 +144,9 @@ def _date_row(event) -> dict:
     return {
         "event": event,
         "left": left,
-        "sold_out": left is not None and left <= 0,
+        # как страница события решает «Warteliste» (тиры распроданы/закрыты); подсказка
+        # `_tier_sold_hint` той же пачки — без запроса
+        "sold_out": event.is_sold_out,
         "low": left is not None and 0 < left <= SEATS_LOW,
         "local": timezone.localtime(event.starts_at, _berlin()),
     }
@@ -181,14 +183,17 @@ def event_dates(event, view: str) -> dict:
     }
 
 
-def calendar_months(rows: list[dict]) -> list[dict]:
+def calendar_months(rows: list[dict], today=None) -> list[dict]:
     """Месяцы календаря от первой до последней даты (без пропусков — стрелкам есть куда вести):
-    недели Пн–Вс, день с датами — ссылка на свою панель, времена дня. Месяц и день — по Berlin."""
+    недели Пн–Вс, день с датами — ссылка на свою панель, времена дня. Месяц и день — по Berlin.
+    `current` (`aria-current="date"`) — сегодняшний день по Berlin, если он в календаре."""
     import calendar as pycal
     from datetime import date
 
     if not rows:
         return []
+    if today is None:
+        today = timezone.localtime(timezone.now(), _berlin()).date()
     by_day: dict = {}
     for row in rows:
         by_day.setdefault(row["local"].date(), []).append(row)
@@ -204,8 +209,10 @@ def calendar_months(rows: list[dict]) -> list[dict]:
                     {
                         "day": day,
                         "iso": key.isoformat(),
+                        "date": key,
                         "has": key in by_day,
-                        "current": key == first,
+                        "n": len(by_day.get(key, ())),
+                        "current": key == today,
                     }
                     if key
                     else None

@@ -8,7 +8,7 @@
 
   {% if d.view == "kalender" %}
     {% for m in d.calendar %}
-    <div id="termine-m-{{ m.id }}" class="mb-4" data-dates-month="{{ m.id }}">
+    <div id="termine-m-{{ m.id }}" class="mb-4 scroll-mt-24" data-dates-month="{{ m.id }}">
       <div class="flex items-center justify-between mb-1">
         {% if m.prev %}<a href="#termine-m-{{ m.prev }}" class="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-gray-200 hover:border-indigo-400" aria-label="{% trans 'Vorheriger Monat' %}"><span aria-hidden="true">‹</span></a>{% else %}<span class="min-w-[44px]"></span>{% endif %}
         <h3 class="text-sm font-semibold">{{ m.first|date:"F Y" }}</h3>
@@ -16,17 +16,17 @@
       </div>
       <table class="w-full text-center text-sm">
         <caption class="sr-only">{{ m.first|date:"F Y" }}</caption>
-        <thead><tr class="text-xs text-gray-500">
+        <thead><tr class="text-xs text-gray-600">
           <th scope="col">{% trans "Mo" %}</th><th scope="col">{% trans "Tu" %}</th><th scope="col">{% trans "We" %}</th><th scope="col">{% trans "Th" %}</th><th scope="col">{% trans "Fr" %}</th><th scope="col">{% trans "Sa" %}</th><th scope="col">{% trans "Su" %}</th>
         </tr></thead>
         <tbody>
         {% for week in m.weeks %}<tr>
-          {% for c in week %}<td class="p-0.5">{% if c %}{% if c.has %}<a href="#termine-d-{{ c.iso }}"{% if c.current %} aria-current="date"{% endif %} class="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg font-semibold {% if c.current %}bg-indigo-600 text-white{% else %}bg-indigo-50 text-indigo-700 hover:bg-indigo-100{% endif %}">{{ c.day }}</a>{% else %}<span class="inline-flex min-h-[44px] min-w-[44px] items-center justify-center text-gray-400">{{ c.day }}</span>{% endif %}{% endif %}</td>{% endfor %}
+          {% for c in week %}<td class="p-0.5">{% if c %}{% if c.has %}<a href="#termine-d-{{ c.iso }}"{% if c.current %} aria-current="date"{% endif %} class="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg font-semibold {% if c.current %}bg-indigo-600 text-white{% else %}bg-indigo-50 text-indigo-700 hover:bg-indigo-100{% endif %}">{{ c.day }}<span class="sr-only"> {{ c.date|date:"F Y" }} – {% blocktrans count n=c.n %}{{ n }} Uhrzeit{% plural %}{{ n }} Uhrzeiten{% endblocktrans %}</span></a>{% else %}<span{% if c.current %} aria-current="date"{% endif %} class="inline-flex min-h-[44px] min-w-[44px] items-center justify-center text-gray-600{% if c.current %} rounded-lg border border-indigo-600 font-semibold{% endif %}">{{ c.day }}</span>{% endif %}{% endif %}</td>{% endfor %}
         </tr>{% endfor %}
         </tbody>
       </table>
       {% for day in m.days %}
-      <div id="termine-d-{{ day.iso }}" class="mt-3 rounded-xl border border-gray-200 p-3" data-dates-day="{{ day.iso }}">
+      <div id="termine-d-{{ day.iso }}" class="mt-3 scroll-mt-24 rounded-xl border border-gray-200 p-3" data-dates-day="{{ day.iso }}">
         <h4 class="text-sm font-semibold mb-2">{{ day.date|date:"D d.m." }} – {% blocktrans count n=day.n %}{{ n }} Uhrzeit{% plural %}{{ n }} Uhrzeiten{% endblocktrans %}</h4>
         <ul class="divide-y divide-gray-100">
           {% for r in day.rows %}<li class="flex flex-wrap items-center justify-between gap-2 py-2" data-dates-item>
@@ -43,8 +43,8 @@
   {% elif d.view == "kacheln" %}
     <ul class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
       {% for r in d.rows %}<li class="rounded-xl border border-gray-200 p-3 flex flex-col gap-1" data-dates-item>
-        <span class="text-xs text-gray-500">{{ r.local|date:"D" }} · {{ r.local|date:"H:i" }}</span>
-        <span class="text-3xl font-bold leading-none">{{ r.local|date:"d" }}<span class="text-base font-medium text-gray-500">{{ r.local|date:".m" }}</span></span>
+        <span class="text-xs text-gray-600">{{ r.local|date:"D" }} · {{ r.local|date:"H:i" }}</span>
+        <span class="text-3xl font-bold leading-none">{{ r.local|date:"d" }}<span class="text-base font-medium text-gray-600">{{ r.local|date:".m" }}</span></span>
         {% include "storefront/_event_dates_seats.html" %}
         <span class="text-sm font-medium">{% include "storefront/_event_dates_price.html" with e=r.event %}</span>
         {% include "storefront/_event_dates_cta.html" %}
@@ -67,9 +67,9 @@
   {% if d.more %}<p class="mt-2 text-sm"><a href="{% url 'storefront-events-calendar' %}" class="text-indigo-700 underline inline-flex items-center min-h-[44px]">{% blocktrans with n=d.more %}Alle Termine ({{ n }}){% endblocktrans %}</a></p>{% endif %}
 
   {% if d.past %}
-  <details class="mt-3 text-sm" data-dates-past>
-    <summary class="cursor-pointer inline-flex items-center min-h-[44px] text-gray-600">{% blocktrans with n=d.past_count %}Vergangene Termine ({{ n }}){% endblocktrans %}</summary>
-    <ul class="mt-1 text-gray-500">
+  <details class="group mt-3 text-sm" data-dates-past>
+    <summary class="cursor-pointer list-none [&::-webkit-details-marker]:hidden inline-flex items-center gap-1 min-h-[44px] text-gray-600"><span aria-hidden="true" class="inline-block transition-transform group-open:rotate-90" data-dates-past-chevron>▸</span>{% blocktrans with n=d.past_count %}Vergangene Termine ({{ n }}){% endblocktrans %}</summary>
+    <ul class="mt-1 text-gray-600">
       {% for r in d.past %}<li class="py-1"><a href="{% url 'storefront-event' r.event.pk %}" class="hover:underline">{{ r.local|date:"D, d.m.Y H:i" }}</a></li>{% endfor %}
     </ul>
   </details>
