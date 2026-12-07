@@ -127,8 +127,27 @@ def _current(page) -> str:
     return page.locator(SELECT).evaluate("el => el.value")
 
 
-def _shown(page, js, rep, pk) -> str | None:
-    """`data-dates-view` раздела на витрине события (None — раздела нет)."""
+def _shown(page, js, rep, pk, tag, out=None, name=None) -> str | None:
+    """`data-dates-view` раздела на витрине события (None — раздела нет).
+
+    Каждый показ витрины мерится: гор. скролл и цели ≥ 24px в разделе; снимок (если задано
+    имя) — после прокрутки к разделу."""
+    page.goto(f"{sl.BASE_URL}/veranstaltung/{pk}/")
+    sl.settle(page, js, rep)
+    node = page.locator("[data-dates-view]")
+    if not node.count():
+        return None
+    node.first.scroll_into_view_if_needed()
+    over = sl.overflow(page)
+    rep.check(over <= 0, f"{tag}: витрина без гор. скролла ({over}px)", code="overflow")
+    sl.a11y_check(rep, page, f"{tag}: витрина", scope="[data-dates-view]", minimum=24)
+    if out and name:
+        sl.shot(page, out, _name(tag, name))
+    return node.first.get_attribute("data-dates-view")
+
+
+def _current_shared(page, js, rep, pk, tag) -> str | None:
+    """Общий вид сейчас — по витрине соседнего события (без снимка и замеров)."""
     page.goto(f"{sl.BASE_URL}/veranstaltung/{pk}/")
     sl.settle(page, js, rep)
     node = page.locator("[data-dates-view]")
@@ -139,15 +158,25 @@ def _pick(rep, page, tag, js, code, value) -> None:
     """Выбрать вид в окне строки и записать черновик («Speichern» схемы страницы)."""
     _open_window(page, js, rep, code)
     if js:
+        # владелец меняет значение у поля с фокусом (`select_option` сам фокус не ставит)
+        page.focus(SELECT)
         with page.expect_response(lambda r: AUFBAU in r.url and r.request.method == "POST"):
             page.select_option(SELECT, value)
         sl.settle(page, js, rep)
         page.wait_for_selector(SELECT)
         sl.focus_kept(rep, page, f"{tag}: выбор «{value}»")
+        active = page.evaluate("document.activeElement && document.activeElement.id")
+        rep.check(
+            active == SELECT[1:],
+            f"{tag}: после выбора «{value}» фокус на поле вида (сейчас «{active}»)",
+        )
     else:
         page.select_option(SELECT, value)
         with page.expect_navigation():
             page.click("#bw-form-fields button[name=op][value=update]:not(.sr-only)")
+        sl.focus_kept(rep, page, f"{tag}: «Übernehmen» без JS «{value}»")
+        active = page.evaluate("document.activeElement && document.activeElement.id")
+        rep.note(f"{tag}: без JS после «Übernehmen» фокус на «{active}»")
     rep.check(_current(page) == value, f"{tag}: окно показывает выбранное «{value}»")
     rep.check(not page.js_errors, f"{tag}: без ошибок JS ({page.js_errors[:2]})")
 
@@ -194,7 +223,7 @@ def walk(rep, page, tag, js, st, out) -> None:
     _window_checks(rep, page, tag, js, out, "event", "fenster_typ")
     before = _current(page)
     rep.check(
-        _shown(page, js, rep, other) == SHOWN[before],
+        _shown(page, js, rep, other, tag) == SHOWN[before],
         f"{tag}: витрина рисует сохранённый общий вид «{before}»",
     )
     _open_window(page, js, rep, "event", "groups")
@@ -202,40 +231,49 @@ def walk(rep, page, tag, js, st, out) -> None:
     shared = _other(before)
     _pick(rep, page, tag, js, "event", shared)
     rep.check(
-        _shown(page, js, rep, other) == SHOWN[before],
+        _shown(page, js, rep, other, tag) == SHOWN[before],
         f"{tag}: до «Speichern» витрина прежняя",
     )
     _save(rep, page, tag, js, "event")
     rep.check(
-        _shown(page, js, rep, other) == SHOWN[shared],
+        _shown(page, js, rep, other, tag, out, f"storefront_{shared}") == SHOWN[shared],
         f"{tag}: после «Speichern» общий вид — «{shared}»",
     )
-    over = sl.overflow(page)
-    rep.check(over <= 0, f"{tag}: витрина без гор. скролла ({over}px)", code="overflow")
-    sl.a11y_check(rep, page, f"{tag}: витрина", scope="[data-dates-view]", minimum=24)
-    sl.shot(page, out, _name(tag, f"storefront_{shared}"))
     # ── своя структура одного события ──
     _window_checks(rep, page, tag, js, out, code, "fenster_objekt")
     shows = _current(page)
     mine = _other(shows, shared)
     _pick(rep, page, tag, js, code, mine)
     _save(rep, page, tag, js, code)
-    rep.check(_shown(page, js, rep, own) == SHOWN[mine], f"{tag}: у события свой вид — «{mine}»")
-    sl.shot(page, out, _name(tag, f"storefront_own_{mine}"))
     rep.check(
-        _shown(page, js, rep, other) == SHOWN[shared],
+        _shown(page, js, rep, own, tag, out, f"storefront_own_{mine}") == SHOWN[mine],
+        f"{tag}: у события свой вид — «{mine}»",
+    )
+    rep.check(
+        _shown(page, js, rep, other, tag) == SHOWN[shared],
         f"{tag}: соседнее событие — общий вид «{shared}»",
     )
     # ── общий вид меняют ещё раз: событие со своим видом его не подхватывает ──
     again = _other(shared, mine)
     _pick(rep, page, tag, js, "event", again)
     _save(rep, page, tag, js, "event")
-    rep.check(_shown(page, js, rep, other) == SHOWN[again], f"{tag}: общий вид сменён на «{again}»")
     rep.check(
-        _shown(page, js, rep, own) == SHOWN[mine], f"{tag}: свой вид события остался «{mine}»"
+        _shown(page, js, rep, other, tag) == SHOWN[again], f"{tag}: общий вид сменён на «{again}»"
+    )
+    rep.check(
+        _shown(page, js, rep, own, tag) == SHOWN[mine], f"{tag}: свой вид события остался «{mine}»"
     )
     _open_window(page, js, rep, code)
     rep.check(_current(page) == mine, f"{tag}: окно события показывает свой вид «{mine}»")
+    # ── все три вида на витрине (Zeilen, Kacheln, Kalender): обзор общего вида кругом ──
+    for view in VIEWS:
+        if _current_shared(page, js, rep, other, tag) != view:
+            _pick(rep, page, tag, js, "event", view)
+            _save(rep, page, tag, js, "event")
+        rep.check(
+            _shown(page, js, rep, other, tag, out, f"storefront_all_{view}") == SHOWN[view],
+            f"{tag}: витрина — вид «{view}»",
+        )
 
 
 def main(out: str) -> None:
