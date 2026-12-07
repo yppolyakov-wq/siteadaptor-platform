@@ -89,6 +89,7 @@ FAMILIES: tuple[Family, ...] = (
     ),
     Family("anfrage", _("Anfrage-Formular"), (("anfrage", SECTION), ("anfrage_ref", REF))),
     Family("message", _("Kontaktformular"), (("message_ref", REF),)),
+    Family("rueckruf", _("Rückruf"), (("rueckruf", CBLOCK),)),  # FB-33 стопка 21 (21c2)
 )
 
 #: Смена вида внутри семьи без потерь данных (поля у членов общие). Фикс-секция ↔
@@ -208,6 +209,16 @@ LIBRARY: tuple[LibraryEntry, ...] = (
         "✉️",
         _("Frage-stellen-Formular direkt auf dieser Seite (Modul Nachrichten)"),
         "formulare",
+        page_only=True,
+    ),
+    # FB-33 стопка 21 (21c2, P2-5): форма «перезвоните мне» — на страницах (не на главной:
+    # `siteconfig.banned_blocks`); предлагается и рисуется только при модуле заявок
+    LibraryEntry(
+        "rueckruf",
+        "☎",
+        _("Rückruf-Formular direkt auf dieser Seite (Modul Aufträge)"),
+        "formulare",
+        studio=False,
         page_only=True,
     ),
     # FB-27 R6: только в «+ Block» Seitenaufbau (Студия правит лишь содержимое)

@@ -44,7 +44,10 @@ def test_library_covers_every_insertable_block_once():
     assert {e.group for e in block_catalog.LIBRARY} <= groups
     # ссылочные блоки — только на страницах
     for e in block_catalog.LIBRARY:
-        assert e.page_only == (e.key in siteconfig.PAGE_REF_BLOCKS), e.key
+        # FB-33 стопка 21 (21c2): «только на страницах» — ссылочные блоки и C-блоки, которых
+        # нет на главной (`HOME_BANNED_BLOCKS`: форма «Rückruf»)
+        on_pages = set(siteconfig.PAGE_REF_BLOCKS) | siteconfig.HOME_BANNED_BLOCKS
+        assert e.page_only == (e.key in on_pages), e.key
 
 
 def test_view_switch_never_crosses_section_and_block():
@@ -165,7 +168,8 @@ def test_studio_library_is_unchanged():
                         "testimonials_ref",
                     ],
                 ),
-                ("formulare", ["anfrage_ref", "message_ref"]),
+                # FB-33 стопка 21 (21c2): «Rückruf» — C-блок, поэтому перед ссылочными формами
+                ("formulare", ["rueckruf", "anfrage_ref", "message_ref"]),
             ],
         ),
     ),
@@ -185,6 +189,7 @@ def test_library_invariants():
         "textpage",
         "contact_card",
         "visitenkarte",  # FB-33 стопка 21 (21b)
+        "rueckruf",  # FB-33 стопка 21 (21c2): форма «Rückruf» — только «Seitenaufbau»
         "quick_links",
         "site_search",  # FB-33 M5a: блок страницы 404, ставится в «Seitenaufbau»
     }
@@ -194,7 +199,9 @@ def test_library_invariants():
 def test_unknown_block_type_lands_in_the_first_group(monkeypatch):
     """Тип вне каталога не пропадает из меню «+ Block» — он в первой группе."""
     real = site_schema.add_options
-    monkeypatch.setattr(site_schema, "add_options", lambda code: [*real(code), ("neu", "Neu")])
+    monkeypatch.setattr(
+        site_schema, "add_options", lambda code, **kw: [*real(code, **kw), ("neu", "Neu")]
+    )
     groups = site_schema.add_groups("home")
     assert groups[0]["key"] == "inhalt" and ("neu", "Neu") in groups[0]["options"]
 

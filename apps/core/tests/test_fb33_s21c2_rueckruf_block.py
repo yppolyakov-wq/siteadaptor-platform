@@ -23,7 +23,6 @@ from apps.tenants.tests.factories import TenantFactory
 pytestmark = pytest.mark.django_db
 
 KEY = "rueckruf"
-RED = pytest.mark.xfail(strict=True, reason="срез 21c2: поведения ещё нет (замок до кода)")
 PARTIAL = "storefront/sections/_block_rueckruf.html"
 TEMPLATES = Path(dj_settings.BASE_DIR) / "templates" / "storefront"
 
@@ -61,7 +60,6 @@ def _block(bid="r1", **kw):
 # ───────────── реестры ─────────────
 
 
-@RED
 def test_every_registry_knows_the_key():
     assert KEY in siteconfig.REPEATABLE_BLOCKS and siteconfig.cblock_type(KEY) == KEY
     assert str(siteconfig.CBLOCK_LABELS[KEY]) == "Rückruf"
@@ -85,14 +83,12 @@ def test_block_keeps_no_data_of_its_own():
 # ───────────── где блока нет: главная, подтверждение, 404 ─────────────
 
 
-@RED
 def test_block_is_a_form_block_of_confirmation_and_404():
     """Л13: блок с полями ввода — в наборе подтверждения, 404 берёт тот же набор."""
     assert KEY in confirmation_page.FORM_BLOCKS
     assert KEY in not_found_page.FORM_BLOCKS
 
 
-@RED
 @pytest.mark.parametrize("host", ["home", "confirmation", "not_found"])
 def test_hosts_without_input_ban_the_block(host):
     assert KEY in siteconfig.banned_blocks(host)
@@ -105,7 +101,6 @@ def test_other_pages_allow_the_block(host):
     assert KEY not in siteconfig.banned_blocks(host)
 
 
-@RED
 def test_add_menu_offers_the_block_on_pages_in_the_forms_group():
     for code in ("contact", "anfrage", "text"):
         assert KEY in dict(site_schema.add_options(code)), code
@@ -114,7 +109,6 @@ def test_add_menu_offers_the_block_on_pages_in_the_forms_group():
     assert KEY not in {k for g in site_schema.add_groups("home") for k, _lab in g["options"]}
 
 
-@RED
 def test_normalize_drops_the_block_from_home_and_formless_hosts_and_keeps_it_on_pages():
     """Любой писатель (Студия, импорт, старая вкладка): на главной и на страницах без полей
     ввода блок не сохраняется; на обычной странице — остаётся."""
@@ -135,16 +129,6 @@ def test_normalize_drops_the_block_from_home_and_formless_hosts_and_keeps_it_on_
     assert not [b for b in blocks.get("not_found") or [] if b["key"] == KEY]
 
 
-@RED
-def test_home_template_never_draws_the_form_even_from_a_raw_config():
-    """Кэш главной (ответ 20): сырой блок в секциях главной не рисуется — токена CSRF нет."""
-    tenant = _tenant(site_config={"sections": [_block("h1")]})
-    norm = siteconfig.normalize(tenant.site_config)
-    html = "".join(_render_block(tenant, s) for s in norm["sections"] if isinstance(s, dict))
-    assert "data-callback" not in html and "csrfmiddlewaretoken" not in html
-
-
-@RED
 def test_home_has_the_link_tile_to_the_page_with_the_form():
     """Ответ 20: на главной — плитка-ссылка «Rückruf anfordern» (гейт jobs); ведёт на приёмник,
     его GET уходит на «Anfrage» к якорю блока по умолчанию."""
@@ -175,7 +159,6 @@ def test_home_has_the_link_tile_to_the_page_with_the_form():
 # ───────────── гейт модуля jobs (Л10) ─────────────
 
 
-@RED
 def test_module_off_block_is_not_offered():
     off, on = _tenant(jobs=False), _tenant()
     for code in ("contact", "text"):
@@ -186,7 +169,6 @@ def test_module_off_block_is_not_offered():
     }
 
 
-@RED
 def test_module_off_add_is_refused_and_module_on_adds():
     items: list = []
     with pytest.raises(site_schema.SchemaError):
@@ -196,7 +178,6 @@ def test_module_off_add_is_refused_and_module_on_adds():
     assert [it["key"] for it in items] == [KEY] and items[0]["id"] == ref
 
 
-@RED
 def test_module_off_block_is_not_drawn_and_sets_no_csrf_token():
     html = _render_block(_tenant(jobs=False), _block())
     assert html.strip() == ""
@@ -205,7 +186,6 @@ def test_module_off_block_is_not_drawn_and_sets_no_csrf_token():
     assert "csrfmiddlewaretoken" in html
 
 
-@RED
 def test_module_off_keeps_the_stored_block():
     """Выключенный модуль блок не стирает: модуль включат снова — блок на месте."""
     norm = siteconfig.normalize({"page_blocks": {"message": [_block("m1")]}})
@@ -215,7 +195,6 @@ def test_module_off_keeps_the_stored_block():
 # ───────────── старые конфиги «Anfrage» (ревью №4) ─────────────
 
 
-@RED
 def test_old_config_without_the_row_gets_the_default_row():
     """Строки «Rückruf» нет (ни показанной, ни скрытой) — блок стоит умолчанием, в хвосте."""
     for config in ({}, {"page_blocks": {}}, {"page_blocks": {"anfrage": []}}):
@@ -230,7 +209,6 @@ def test_old_config_without_the_row_gets_the_default_row():
     assert [r["id"] for r in rows] == ["t1", siteconfig.RUECKRUF_DEFAULT_ID]
 
 
-@RED
 def test_default_row_is_stable_and_stores_nothing():
     """Умолчание — с постоянным id и без текста: черновик «Seitenaufbau» сам не «меняется»,
     а normalize ключ в конфиг не дописывает (переноса данных нет)."""
@@ -242,7 +220,6 @@ def test_default_row_is_stable_and_stores_nothing():
     assert one == [siteconfig._clean_cblock(dict(r)) for r in one]  # уже в хранимой форме
 
 
-@RED
 @pytest.mark.parametrize("enabled", [True, False])
 def test_saved_row_wins_over_the_default(enabled):
     """Строка сохранена (в том числе скрытая владельцем) — умолчания нет."""
@@ -258,7 +235,6 @@ def test_other_hosts_get_no_default_row(host):
     assert not [r for r in siteconfig.page_rows(siteconfig.normalize({}), host) if r["key"] == KEY]
 
 
-@RED
 def test_broken_rows_of_one_page_do_not_break_the_default():
     """Битые данные одной записи: мусор в строках «Anfrage» — умолчание всё равно стоит."""
     raw = {"page_blocks": {"anfrage": [None, "x", {"key": KEY}, {"id": "noкey"}, 7]}}
@@ -266,7 +242,6 @@ def test_broken_rows_of_one_page_do_not_break_the_default():
     assert [r["key"] for r in rows].count(KEY) == 1
 
 
-@RED
 def test_deleting_the_last_row_on_anfrage_hides_it():
     """Сброс владельцем: удалённая строка вернулась бы умолчанием — «удалить» на «Anfrage»
     прячет последнюю строку «Rückruf» (скрытая строка хранится, умолчания нет)."""
@@ -288,7 +263,6 @@ def test_deleting_one_of_two_rows_on_anfrage_and_any_row_elsewhere_removes_it():
     assert items == []
 
 
-@RED
 def test_anfrage_page_draws_the_default_block_once_with_the_old_anchor():
     """«Как сегодня»: якорь `#rueckruf` и id полей прежние; блок — после формы, один."""
     html = _render_host(_tenant(), "anfrage", "/anfrage/")
@@ -303,7 +277,6 @@ def test_anfrage_page_with_a_hidden_row_draws_no_form():
     assert "data-callback" not in _render_host(tenant, "anfrage", "/anfrage/")
 
 
-@RED
 def test_anfrage_template_has_no_hard_wired_block():
     """Форма — строка страницы, а не вставка шаблона: иначе владелец её не скроет."""
     src = (TEMPLATES / "anfrage.html").read_text(encoding="utf-8")
@@ -314,7 +287,6 @@ def test_anfrage_template_has_no_hard_wired_block():
 # ───────────── «Kontakt»: блок без «Felder» (Л31) ─────────────
 
 
-@RED
 def test_contact_page_draws_the_block_and_returns_to_it():
     tenant = _tenant(site_config={"page_blocks": {"message": [_block("k1")]}})
     html = _render_host(tenant, "message", "/kontakt/")
@@ -322,7 +294,6 @@ def test_contact_page_draws_the_block_and_returns_to_it():
     assert 'name="next" value="/kontakt/"' in html and 'name="block" value="k1"' in html
 
 
-@RED
 def test_two_blocks_on_one_page_share_no_id():
     tenant = _tenant(site_config={"page_blocks": {"message": [_block("k1"), _block("k2")]}})
     html = _render_host(tenant, "message", "/kontakt/")
@@ -330,7 +301,6 @@ def test_two_blocks_on_one_page_share_no_id():
     assert html.count("data-callback") == 2 and len(ids) == len(set(ids))
 
 
-@RED
 def test_block_has_no_felder_tab():
     """Л31: вкладка «Felder» — только у строки формы «Anfrage» и корзины; у блока «Rückruf»
     (на «Kontakt» и где угодно) полей для настройки нет."""

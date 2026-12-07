@@ -34,11 +34,8 @@ PLZ; показываем только если бизнес её задал (Ha
 {% include "storefront/_anfrage_form.html" %}
 </div>
 
-<aside class="mt-4 space-y-4{% if bc %} lg:mt-0 lg:sticky lg:top-24{% endif %}" data-anfrage-aside>
-{% if bc %}{% include "storefront/_business_card.html" with aside=1 %}{% endif %}
-{% comment %}A7 / FB-33 21c1: Rückruf-Anfrage — низкопороговая альтернатива «просто перезвоните мне»; форма и её сообщения — партиал блока.{% endcomment %}
-{% include "storefront/sections/_block_rueckruf.html" with aside=bc %}
-</aside>
+{% comment %}FB-33 21c2: в колонке — только визитка; «Rückruf» — блок страницы (строка «Seitenaufbau», умолчанием стоит после формы — `siteconfig.page_rows`).{% endcomment %}
+{% if bc %}<aside class="mt-4 lg:mt-0 lg:sticky lg:top-24" data-anfrage-aside>{% include "storefront/_business_card.html" with aside=1 %}</aside>{% endif %}
 </div>
 
 {% comment %}A9: schema.org AutoRepair — структурная разметка автосервиса (SEO/Map Pack).{% endcomment %}

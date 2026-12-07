@@ -2964,8 +2964,40 @@ def row_numbers(layout: dict) -> dict[str, int]:
     return out
 
 
-def add_options(code: str) -> list[tuple[str, str]]:
-    """Какие блоки можно добавить на этот тип страницы (повторяемые + ссылочные на страницах)."""
+#: FB-33 стопка 21 (21c2, Л10): блоки «+ Block», которым нужен модуль бизнеса — блок → модуль
+MODULE_BLOCKS = {"rueckruf": "jobs"}
+
+
+def _module_off_blocks(tenant=None) -> frozenset:
+    """Блоки, чей модуль у бизнеса выключен (`MODULE_BLOCKS`). Без `tenant` — бизнес
+    соединения (в кабинете его ставит django-tenants); бизнеса нет (реестры, команды, тесты
+    без запроса) — пусто: гейт показа всё равно стоит в шаблоне блока."""
+    from django.db import connection
+
+    from apps.core import modules
+    from apps.tenants.models import Tenant
+
+    tenant = tenant if tenant is not None else getattr(connection, "tenant", None)
+    if not isinstance(tenant, Tenant):
+        return frozenset()
+    return frozenset(
+        key for key, module in MODULE_BLOCKS.items() if not modules.is_module_active(tenant, module)
+    )
+
+
+def _is_last_default_block(items: list[dict], item: dict, rows_host: str) -> bool:
+    """Строка — единственная «Rückruf» страницы, где блок стоит умолчанием (21c2)."""
+    from apps.tenants import siteconfig
+
+    key = siteconfig.RUECKRUF_BLOCK
+    if rows_host != siteconfig.RUECKRUF_HOST or item.get("key") != key:
+        return False
+    return sum(1 for it in items if isinstance(it, dict) and it.get("key") == key) == 1
+
+
+def add_options(code: str, *, tenant=None) -> list[tuple[str, str]]:
+    """Какие блоки можно добавить на этот тип страницы (повторяемые + ссылочные на страницах);
+    блок выключенного модуля не предлагается (`_module_off_blocks`)."""
     from apps.tenants import siteconfig
 
     keys = list(siteconfig.REPEATABLE_BLOCKS)
@@ -2973,7 +3005,7 @@ def add_options(code: str) -> list[tuple[str, str]]:
         keys += list(siteconfig.PAGE_REF_BLOCKS)
     # FB-33 M2h-5 / M5a / стопка 14 E8: запреты хоста — тот же вопрос, что у normalize и показа
     # (на подтверждении и 404 — блоков с формами нет, «Suche» — только на 404)
-    banned = siteconfig.banned_blocks(_banned_host(code))
+    banned = siteconfig.banned_blocks(_banned_host(code)) | _module_off_blocks(tenant)
     keys = [k for k in keys if k not in banned]
     # FB-33 M2e: подпись с семьёй («Text · Foto + Text»)
     return [(k, block_catalog.menu_label(k)) for k in keys]
@@ -2983,14 +3015,14 @@ def add_options(code: str) -> list[tuple[str, str]]:
 TEMPLATE_PREFIX = "tpl:"
 
 
-def add_groups(code: str, config: dict | None = None) -> list[dict]:
+def add_groups(code: str, config: dict | None = None, *, tenant=None) -> list[dict]:
     """Пункты «+ Block» группами: [{key, title, options: [(тип, подпись)]}]. С `config` —
     ещё группа сохранённых шаблонов блоков (только типов, которые можно ставить сюда).
 
     FB-27 R6: группы — решение владельца; FB-33 M2a: группа каждого типа — в каталоге блоков
     (`block_catalog.LIBRARY`). Тип вне каталога попадает в первую группу: новый блок не
     должен пропасть из меню молча."""
-    options = add_options(code)
+    options = add_options(code, tenant=tenant)
     first = block_catalog.ADD_GROUPS[0][0]
     group_of = {k: block_catalog.library_entry(k) for k, _lab in options}
     out = []
@@ -4160,6 +4192,7 @@ def mutate(
     notes: list | None = None,
     after: str = "",
     config: dict | None = None,
+    tenant=None,
 ) -> str:
     """Одна правка списка блоков НА МЕСТЕ (без записи): общая для немедленной правки
     и черновика. Возвращает ref блока (у `add` — id нового).
@@ -4185,7 +4218,7 @@ def mutate(
             if not isinstance(template, dict):
                 raise SchemaError("type")
             block_type = siteconfig.cblock_type(template.get("key")) or ""
-        if block_type not in dict(add_options(code)):
+        if block_type not in dict(add_options(code, tenant=tenant)):
             raise SchemaError("type")
         if sum(1 for it in items if it.get("id")) >= siteconfig._MAX_CBLOCKS:
             # normalize молча отбросил бы лишний блок при сохранении
@@ -4359,7 +4392,12 @@ def mutate(
     elif op == "delete":
         if main or not item.get("id"):
             raise SchemaError("fixed")  # фикс-секции и основной список не удаляются
-        items.pop(idx)
+        if _is_last_default_block(items, item, rows_host):
+            # FB-33 стопка 21 (21c2): последняя строка «Rückruf» страницы «Anfrage» —
+            # удалённая вернулась бы умолчанием (`siteconfig.page_rows`), поэтому прячется
+            item["enabled"] = False
+        else:
+            items.pop(idx)
     elif op == "width":
         # FB-27 R3 / FB-29.5: ширина — у своих блоков и у встроенных секций главной;
         # узкие соседи встают в один ряд. У основного списка страницы ширины нет.

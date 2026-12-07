@@ -267,7 +267,9 @@ def test_switch_to_the_banned_card_is_refused_and_the_block_stays(host):
         site_schema.apply(tenant, code, "switch", ref=ref, value=KEY)
     tenant.refresh_from_db()
     rows = (siteconfig.normalize(tenant.site_config).get("page_blocks") or {}).get(host, [])
-    assert [b["key"] for b in rows if b.get("id")] == ["contact_card"]
+    # 21c2: первое сохранение «Anfrage» кладёт в конфиг и её строку «Rückruf» по умолчанию
+    keys = [b["key"] for b in rows if b.get("id") and b["key"] != siteconfig.RUECKRUF_BLOCK]
+    assert keys == ["contact_card"]
 
 
 @pytest.mark.parametrize("key", ["contact_card", KEY])
@@ -378,8 +380,11 @@ def test_object_hosts_keep_the_bans_of_their_type_and_old_bans_stay():
     """Объектный хост получает запреты хоста своего типа (одно правило в `banned_blocks`);
     прежние запреты 404, подтверждения и «Suche» без изменений."""
     hexed = "0" * 32
-    assert siteconfig.banned_blocks(f"product:{hexed}") == siteconfig.banned_blocks("home")
-    assert siteconfig.banned_blocks("home") == siteconfig.NOT_FOUND_ONLY_BLOCKS
+    assert siteconfig.banned_blocks(f"product:{hexed}") == siteconfig.NOT_FOUND_ONLY_BLOCKS
+    # 21c2: на главной нет и формы «Rückruf» (токен CSRF выключил бы её кэш)
+    assert siteconfig.banned_blocks("home") == (
+        siteconfig.NOT_FOUND_ONLY_BLOCKS | siteconfig.HOME_BANNED_BLOCKS
+    )
     from apps.core import not_found_page
     from apps.core.confirmation_page import FORM_BLOCKS
 

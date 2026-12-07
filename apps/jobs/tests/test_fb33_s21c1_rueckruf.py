@@ -266,10 +266,6 @@ def test_result_is_not_a_django_message():
         assert not list(get_messages(request))
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="закрывает срез 21c2 (ответ владельца 25): двойной клик — два лида",
-)
 def test_double_submit_makes_one_lead():
     """Ответ 25: то же имя и телефон на том же бизнесе в течение 30 с — один лид, второй
     POST получает тот же «Danke». (21c2: бизнес у обоих запросов один — как у двойного клика;
@@ -281,10 +277,6 @@ def test_double_submit_makes_one_lead():
     assert _state(resp)["ok"] is True
 
 
-S21C2 = pytest.mark.xfail(strict=True, reason="срез 21c2: хвосты ревью 21c1")
-
-
-@S21C2
 def test_double_submit_ignores_case_and_spaces_but_not_other_people():
     t = _tenant()
     public_views.rueckruf(_req(data=GOOD, tenant=t))
@@ -296,7 +288,6 @@ def test_double_submit_ignores_case_and_spaces_but_not_other_people():
     assert Job.objects.count() == 4
 
 
-@S21C2
 def test_double_submit_window_is_30_seconds_and_ends():
     assert public_views.RUECKRUF_REPEAT_WINDOW == 30
     t = _tenant()
@@ -306,7 +297,6 @@ def test_double_submit_window_is_30_seconds_and_ends():
     assert Job.objects.count() == 2
 
 
-@S21C2
 def test_double_submit_mark_keeps_no_personal_data():
     t = _tenant()
     key = public_views._rueckruf_repeat_key(t, GOOD["name"], GOOD["phone"])
@@ -329,7 +319,6 @@ def test_failed_lead_frees_the_repeat_mark(monkeypatch):
     assert Job.objects.count() == 1
 
 
-@S21C2
 def test_repeat_mark_failure_still_makes_the_lead(monkeypatch, caplog):
     """Кэш недоступен: лид важнее защиты от повтора."""
 
@@ -344,7 +333,6 @@ def test_repeat_mark_failure_still_makes_the_lead(monkeypatch, caplog):
     assert "rueckruf" in caplog.text
 
 
-@S21C2
 def test_same_block_twice_in_one_request_draws_one_form():
     """Хвост 1: блок без id (и любой повтор id) второй раз форму не рисует — id полей на
     странице не повторяются."""
@@ -361,7 +349,6 @@ def test_same_block_twice_in_one_request_draws_one_form():
     assert html.count("data-callback") == 3 and len(ids) == len(set(ids))
 
 
-@S21C2
 def test_title_and_message_ids_never_meet_a_block_anchor():
     """Хвост 2: id заголовка и сообщения не совпадают с якорем другого блока (блок с id
     `title` или `msg` рядом с блоком страницы «Anfrage»)."""
@@ -381,7 +368,6 @@ def test_title_and_message_ids_never_meet_a_block_anchor():
         assert ids.count(labelled) == 1
 
 
-@S21C2
 @pytest.mark.parametrize("how", ["query", "context"])
 def test_preview_neither_shows_nor_consumes_the_outcome(how):
     """Хвост 3: предпросмотр Студии и «Vorschau» окна итог не показывает и куку не тратит —
@@ -636,8 +622,8 @@ def test_partial_accessibility_contract():
     button = re.search(r"<button[^>]*>", form).group(0)
     assert "bg-gray-900" in button and "text-white" in button
     # заголовок блока — h2, блок — именованная область
-    assert re.search(r'<h2[^>]*id="rueckruf-b1-title"', html)
-    assert 'aria-labelledby="rueckruf-b1-title"' in html
+    assert re.search(r'<h2[^>]*id="rueckruf-b1\.title"', html)
+    assert 'aria-labelledby="rueckruf-b1.title"' in html
 
 
 def test_partial_works_without_js():

@@ -178,6 +178,10 @@ REPEATABLE_BLOCKS = (
     # FB-33 стопка 21 (21b, P2-5, ответ 6): «Visitenkarte» — вид семьи «Kontakt & Öffnungszeiten»:
     # карточка «So finden Sie uns» (та, что рядом с формой заявки) блоком на любой странице
     "visitenkarte",
+    # FB-33 стопка 21 (21c2, P2-5, ответы 7 и 20): «Rückruf» — форма «перезвоните мне» блоком
+    # на любой странице, кроме главной и страниц без полей ввода (`banned_blocks`); своих
+    # данных нет; рисуется только при включённом модуле заявок
+    "rueckruf",
     # FB-33 M2c: «Schnellzugriff» — плитки-входы (запись, звонок, маршрут…) отдельным
     # блоком, а не внутри баннера (решение владельца 2026-11-19)
     "quick_links",
@@ -185,6 +189,15 @@ REPEATABLE_BLOCKS = (
     # «+ Block» предлагается только на странице 404 (`block_catalog.LibraryEntry.only`)
     "site_search",
 )
+#: FB-33 стопка 21 (21c2): блок «Rückruf» и страница, где он стоит умолчанием (`page_rows`)
+RUECKRUF_BLOCK = "rueckruf"
+RUECKRUF_HOST = "anfrage"
+#: постоянный id строки по умолчанию: черновик «Seitenaufbau» сам не «меняется»; у блока с
+#: этим id якорь и id полей прежние (`#rueckruf`, `id_rc_name` — `apps/jobs/public_views.py`)
+RUECKRUF_DEFAULT_ID = "rr-anfrage"
+#: C-блоки с полями ввода, которых нет на главной: токен CSRF выключил бы кэш главной
+#: (ответ 20: на главной — плитка-ссылка «Rückruf anfordern» на страницу с формой)
+HOME_BANNED_BLOCKS = frozenset({RUECKRUF_BLOCK})
 #: FB-27 R6: варианты карточки контактов (пусто — карточка в две колонки).
 CONTACT_STYLES = ("split", "map_first", "compact")
 # LB-1: легаси-ключи C-блоков → канонический тип. Псевдоним принимается на ВСЕХ
@@ -753,6 +766,8 @@ def _clean_cblock_own(key: str, d: dict) -> dict:
         return _contact_style(d)
     if key == "visitenkarte":
         return {}  # своих данных нет: карточка из настроек бизнеса; вид «Karte» помнится (ниже)
+    if key == RUECKRUF_BLOCK:
+        return {}  # FB-33 21c2: своих данных нет — тексты формы общие, поля не настраиваются
     if key == "spacer":
         # ST-7a: высота отступа — только НЕ-дефолтные валидные значения
         # ("" = py-6 как раньше → ключа нет, старые конфиги байт-в-байт).
@@ -1413,6 +1428,7 @@ CBLOCK_LABELS = {
     "textpage": _("Textseite"),
     "contact_card": _("Kontakt & Öffnungszeiten"),
     "visitenkarte": _("Visitenkarte"),  # FB-33 стопка 21 (21b)
+    "rueckruf": _("Rückruf"),  # FB-33 стопка 21 (21c2)
     "quick_links": _("Schnellzugriff"),
     "site_search": _("Suche"),
     "faq_ref": _("FAQ anzeigen"),
@@ -1990,7 +2006,20 @@ def page_rows(config: dict, host: str) -> list:
         from apps.core import not_found_page
 
         return not_found_page.default_rows()
-    return list(blocks.get(host) or [])
+    rows = list(blocks.get(host) or [])
+    # FB-33 стопка 21 (21c2, ревью плана №4): «Anfrage» без строки «Rückruf» (старый конфиг,
+    # страницу не правили) — блок стоит умолчанием в хвосте, как раньше его ставил шаблон;
+    # строка сохранена, в том числе скрытая, — ровно она. Переноса данных нет.
+    if host == RUECKRUF_HOST and not any(
+        isinstance(b, dict) and b.get("key") == RUECKRUF_BLOCK for b in rows
+    ):
+        rows.append(rueckruf_default_row())
+    return rows
+
+
+def rueckruf_default_row() -> dict:
+    """Строка «Rückruf» страницы «Anfrage» по умолчанию — в хранимой форме (свежая копия)."""
+    return _clean_cblock({"key": RUECKRUF_BLOCK, "id": RUECKRUF_DEFAULT_ID, "enabled": True})
 
 
 def shared_category_host(config: dict) -> str:
@@ -2098,7 +2127,8 @@ CARD_COLUMN_HOSTS = ("anfrage", "message", "promo_detail")
 def banned_blocks(host: str) -> frozenset:
     """Блоки, которых на хосте нет: у подтверждения — блоки с полями ввода, у страницы 404 —
     они же и «Liste»; «Suche» (`NOT_FOUND_ONLY_BLOCKS`) — везде, кроме 404 (главная —
-    `"home"`); «Visitenkarte» — на хостах с колонкой визитки (`CARD_COLUMN_HOSTS`). Один
+    `"home"`); «Rückruf» — ещё и на главной (`HOME_BANNED_BLOCKS`: форма с токеном CSRF
+    выключила бы её кэш); «Visitenkarte» — на хостах с колонкой визитки (`CARD_COLUMN_HOSTS`). Один
     вопрос для normalize, показа и «+ Block». Хост своей структуры объекта (`promo:<hex>`)
     отвечает запретами хоста своего типа (`promo_detail`) — проверочный круг 21b."""
     if is_object_host(host):
@@ -2114,6 +2144,8 @@ def banned_blocks(host: str) -> frozenset:
         from apps.core.confirmation_page import FORM_BLOCKS
 
         return FORM_BLOCKS | NOT_FOUND_ONLY_BLOCKS
+    if host == "home":
+        return NOT_FOUND_ONLY_BLOCKS | HOME_BANNED_BLOCKS
     if host in CARD_COLUMN_HOSTS:
         return NOT_FOUND_ONLY_BLOCKS | {"visitenkarte"}
     return NOT_FOUND_ONLY_BLOCKS

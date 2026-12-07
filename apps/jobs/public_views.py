@@ -20,6 +20,7 @@ from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.crypto import salted_hmac
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
@@ -242,6 +243,9 @@ _RUECKRUF_NEXT_RE = re.compile(r"/(?!/)[\w\-./~]*")
 _RUECKRUF_BID_RE = re.compile(r"[A-Za-z0-9_-]{1,40}")
 _RUECKRUF_ANCHOR = "rueckruf"
 _RUECKRUF_CODES = ("ok", "limited", "invalid")
+#: FB-33 21c2 (ответ владельца 25): то же имя и телефон на том же бизнесе в этом окне —
+#: один лид (двойной клик, повтор формы кнопкой «назад»); второй POST получает тот же «Danke»
+RUECKRUF_REPEAT_WINDOW = 30  # сек
 
 
 class RueckrufForm(forms.Form):
@@ -260,8 +264,14 @@ class RueckrufForm(forms.Form):
 
 
 def _rueckruf_bid(raw) -> str:
-    """id блока из ввода или шаблона; всё, что не id, — пусто (блок страницы «Anfrage»)."""
+    """id блока из ввода или шаблона; всё, что не id, — пусто (блок страницы «Anfrage»).
+    Строка «Anfrage» по умолчанию (`siteconfig.RUECKRUF_DEFAULT_ID`, 21c2) — тоже пусто:
+    её якорь `#rueckruf` и id полей остаются прежними (на него ведут плитка главной и GET)."""
+    from apps.tenants import siteconfig
+
     raw = raw if isinstance(raw, str) else ""
+    if raw == siteconfig.RUECKRUF_DEFAULT_ID:
+        return ""
     return raw if _RUECKRUF_BID_RE.fullmatch(raw) else ""
 
 
@@ -350,14 +360,47 @@ def _rueckruf_flash(request, bid: str) -> dict | None:
     return payload if fresh else None
 
 
-def rueckruf_state(request, block_id="") -> dict:
+def _rueckruf_repeat_key(tenant, name: str, phone: str) -> str:
+    """Ключ отметки повтора: бизнес + имя и телефон без регистра, пробелов и знаков набора.
+    В ключе — HMAC на секрете сайта, а не сами имя и телефон."""
+    who = " ".join(name.casefold().split())
+    number = re.sub(r"\D", "", phone) or " ".join(phone.casefold().split())
+    digest = salted_hmac(RUECKRUF_SALT, f"{who}\x00{number}").hexdigest()[:40]
+    return f"rueckruf-repeat:{tenant.schema_name}:{digest}"
+
+
+def _rueckruf_is_first(key: str) -> bool:
+    """Поставить отметку повтора; False — такая отправка уже была в окне. Кэш недоступен —
+    считаем первой: лид важнее защиты от двойного клика."""
+    try:
+        return bool(cache.add(key, 1, RUECKRUF_REPEAT_WINDOW))
+    except Exception:  # noqa: BLE001 — сбой кэша не должен терять лид
+        logger.warning("rueckruf: отметка повтора не записана", exc_info=True)
+        return True
+
+
+def _rueckruf_forget(key: str) -> None:
+    """Снять отметку повтора: лид не записан — повторная отправка должна его создать."""
+    try:
+        cache.delete(key)
+    except Exception:  # noqa: BLE001 — исходная ошибка записи лида важнее
+        logger.warning("rueckruf: отметка повтора не снята", exc_info=True)
+
+
+def rueckruf_state(request, block_id="", *, flash=True) -> dict:
     """Модель блока «Rückruf» для шаблона (`{% rueckruf_state block_id as rr %}`):
     якорь и префикс id от id блока, потолки длины и итог прошлой отправки — успех,
-    лимит или ошибки с введённым. Сессию не читает и не пишет."""
+    лимит или ошибки с введённым. Сессию не читает и не пишет. `flash=False` (предпросмотр,
+    21c2) — куку итога не читать и не тратить."""
     bid = _rueckruf_bid(block_id)
+    anchor = _rueckruf_anchor(bid)
     state = {
         "bid": bid,
-        "anchor": _rueckruf_anchor(bid),
+        "anchor": anchor,
+        # точка в id: у якоря блока её не бывает (`_RUECKRUF_BID_RE`) — id заголовка и
+        # сообщения не совпадут с якорем другого блока (блок с id `title` рядом; 21c2)
+        "title_id": f"{anchor}.title",
+        "msg_id": f"{anchor}.msg",
         "prefix": f"id_rc_{bid}" if bid else "id_rc",
         "limits": RUECKRUF_LIMITS,
         "ok": False,
@@ -365,7 +408,7 @@ def rueckruf_state(request, block_id="") -> dict:
         "errors": {},
         "values": {},
     }
-    flash = _rueckruf_flash(request, bid)
+    flash = _rueckruf_flash(request, bid) if flash else None
     if flash is None:
         return state
     code = flash["code"]
@@ -430,14 +473,22 @@ def rueckruf(request):
     from apps.aggregator import conversions
     from apps.core import attribution
 
+    # 21c2 (ответ 25): повтор той же формы в окне — тот же «Danke», второго лида нет
+    repeat_key = _rueckruf_repeat_key(request.tenant, data["name"], data["phone"])
+    if not _rueckruf_is_first(repeat_key):
+        return _rueckruf_back(back, bid, "ok")
     found = attribution.resolve(request)
-    job = services.create_job(
-        title=_("Rückrufbitte"),
-        name=data["name"],
-        phone=data["phone"],
-        description=desc,
-        source_channel=found.channel[:50],  # В5 V5-5
-    )
+    try:
+        job = services.create_job(
+            title=_("Rückrufbitte"),
+            name=data["name"],
+            phone=data["phone"],
+            description=desc,
+            source_channel=found.channel[:50],  # В5 V5-5
+        )
+    except Exception:
+        _rueckruf_forget(repeat_key)  # лида нет — повторная отправка не должна стать «Danke»
+        raise
     # В5 V5-5: «перезвоните» — обращение, а не заявка (план §2.4)
     conversions.count(request, "contact", "job", job, attribution=found)
     try:
