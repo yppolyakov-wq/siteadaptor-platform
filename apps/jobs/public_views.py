@@ -366,12 +366,14 @@ def _rueckruf_flash(request, bid: str) -> dict | None:
     return payload if fresh else None
 
 
-def _rueckruf_repeat_key(tenant, name: str, phone: str) -> str:
-    """Ключ отметки повтора: бизнес + имя и телефон без регистра, пробелов и знаков набора.
-    В ключе — HMAC на секрете сайта, а не сами имя и телефон."""
+def _rueckruf_repeat_key(tenant, name: str, phone: str, best_time: str = "") -> str:
+    """Ключ отметки повтора: бизнес + имя, телефон и «удобное время» без регистра, пробелов и
+    знаков набора. Повтор = та же форма (ответ 25): поправленное время — другая отправка.
+    В ключе — HMAC на секрете сайта, а не сами имя, телефон и время."""
     who = " ".join(name.casefold().split())
     number = re.sub(r"\D", "", phone) or " ".join(phone.casefold().split())
-    digest = salted_hmac(RUECKRUF_SALT, f"{who}\x00{number}").hexdigest()[:40]
+    when = " ".join(best_time.casefold().split())
+    digest = salted_hmac(RUECKRUF_SALT, f"{who}\x00{number}\x00{when}").hexdigest()[:40]
     return f"rueckruf-repeat:{tenant.schema_name}:{digest}"
 
 
@@ -513,8 +515,13 @@ def rueckruf(request):
     found = attribution.resolve(request)  # до отметки повтора: её снимает только сбой записи
     # 21c2 (ответ 25): повтор той же формы в окне — тот же «Danke», второго лида нет; пока
     # первый запрос пишет лид, повтор ждёт его итога (ревью: не «Danke» за упавшую запись)
-    repeat_key = _rueckruf_repeat_key(request.tenant, data["name"], data["phone"])
+    repeat_key = _rueckruf_repeat_key(
+        request.tenant, data["name"], data["phone"], data["best_time"]
+    )
     if not _rueckruf_is_first(repeat_key):
+        logger.info(
+            "rueckruf: повтор той же отправки поглощён (бизнес %s)", request.tenant.schema_name
+        )
         if _rueckruf_repeat_done(repeat_key):
             return _rueckruf_back(back, bid, "ok")
         return _rueckruf_back(back, bid, "failed", values=_rueckruf_values(request.POST))

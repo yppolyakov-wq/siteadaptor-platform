@@ -77,6 +77,23 @@ def _render(block_id="", cookies=None, path="/anfrage/", **ctx) -> str:
 GOOD = {"name": "Herr B", "phone": "0151 222"}
 
 
+@pytest.fixture(autouse=True)
+def _forget_repeat_marks(monkeypatch):
+    """Отметки повтора живут в общем кэше (настоящий Redis) 30 с и пережили бы тест: повторный
+    прогон за это время падал бы. Ключи, которые тест строил, — снимаются по его концу."""
+    keys: list[str] = []
+    real = public_views._rueckruf_repeat_key
+
+    def spy(*args, **kwargs):
+        key = real(*args, **kwargs)
+        keys.append(key)
+        return key
+
+    monkeypatch.setattr(public_views, "_rueckruf_repeat_key", spy)
+    yield
+    cache.delete_many(keys)
+
+
 # ───────── потолки длины = max_length модели ─────────
 
 
@@ -288,11 +305,22 @@ def test_double_submit_ignores_case_and_spaces_but_not_other_people():
     assert Job.objects.count() == 4
 
 
-def test_double_submit_window_is_30_seconds_and_ends():
-    assert public_views.RUECKRUF_REPEAT_WINDOW == 30
+def test_double_submit_window_is_30_seconds_and_ends(monkeypatch):
+    """Окно — то, что реально передано кэшу (таймаут `cache.add`), а не константа в тесте."""
     t = _tenant()
+    key = public_views._rueckruf_repeat_key(t, GOOD["name"], GOOD["phone"])
+    timeouts = []
+    real = public_views.cache.add
+
+    def spy(k, value, timeout=None, *a, **kw):
+        if k == key:
+            timeouts.append(timeout)
+        return real(k, value, timeout, *a, **kw)
+
+    monkeypatch.setattr(public_views.cache, "add", spy)
     public_views.rueckruf(_req(data=GOOD, tenant=t))
-    cache.delete(public_views._rueckruf_repeat_key(t, GOOD["name"], GOOD["phone"]))  # окно вышло
+    assert timeouts == [30]
+    cache.delete(key)  # окно вышло
     public_views.rueckruf(_req(data=GOOD, tenant=t))
     assert Job.objects.count() == 2
 
@@ -388,7 +416,6 @@ def test_repeat_mark_failure_still_makes_the_lead(monkeypatch, caplog):
     assert "rueckruf" in caplog.text
 
 
-@pytest.mark.xfail(strict=True, reason="21c2 ревью MEDIUM 2: best_time не входит в ключ повтора")
 def test_repeat_with_another_best_time_is_a_correction_and_makes_a_second_lead():
     """Ревью 21c2 (MEDIUM): тот же человек поправил «удобное время» в 30 с — это уже другая
     форма: второй лид, а не молчаливое «Danke» с потерянным исправлением."""
@@ -405,7 +432,6 @@ def test_repeat_with_the_same_best_time_makes_one_lead():
     assert Job.objects.count() == 1 and _state(resp)["ok"] is True
 
 
-@pytest.mark.xfail(strict=True, reason="21c2 ревью MEDIUM 2: поглощённый повтор не логируется")
 def test_absorbed_repeat_is_logged_without_personal_data(caplog):
     ip, t, data = _ip(), _tenant(), _own_good()
     public_views.rueckruf(_req(data=data, ip=ip, tenant=t))
