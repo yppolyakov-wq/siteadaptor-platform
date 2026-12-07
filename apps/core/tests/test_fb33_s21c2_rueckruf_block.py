@@ -366,3 +366,47 @@ def test_block_has_no_felder_tab():
     felder = {part for part, tab in block_window.PART_TAB.items() if tab == "felder"}
     assert not felder & set(block_window.parts(row, {}))
     assert not row.get("fields")
+
+
+# ───────────── черновик «Anfrage», открытый до выката (ревью 21c2, MEDIUM) ─────────────
+
+
+def _old_anfrage_draft():
+    """Черновик «Anfrage», начатый до 21c2: в его строках и в отпечатке строки «Rückruf» нет
+    (умолчание `page_rows` появилось после открытия)."""
+    from apps.core import aufbau_draft
+    from apps.core.tests.test_fb27_r2_draft import Browser
+
+    b = Browser(_saved(jobs=True))
+    _pt, host, home = site_schema.resolve(b.tenant, "anfrage")
+    assert host == siteconfig.RUECKRUF_HOST
+    config = siteconfig.normalize(b.tenant.site_config)
+    saved = aufbau_draft._saved_state(config, home, host)
+    old = {**saved, "items": [it for it in saved["items"] if it.get("key") != KEY]}
+    assert len(old["items"]) == len(saved["items"]) - 1
+    req = b._request("get")
+    draft = {**old, "base": aufbau_draft._fingerprint(old), "home": home, "host": host}
+    aufbau_draft._put(req, "anfrage", draft)
+    return b, req, config
+
+
+@pytest.mark.xfail(strict=True, reason="21c2 MEDIUM: умолчание строки ломает отпечаток")
+def test_draft_opened_before_the_default_row_is_clean():
+    from apps.core import aufbau_draft
+
+    _b, req, config = _old_anfrage_draft()
+    state = aufbau_draft.info(req, config, "anfrage")
+    assert state["conflict"] is False and state["count"] == 0
+
+
+@pytest.mark.xfail(strict=True, reason="21c2 MEDIUM: умолчание строки ломает отпечаток")
+def test_draft_opened_before_the_default_row_saves_without_conflict():
+    b, _req, _config = _old_anfrage_draft()
+    b.post(seite="anfrage", op="add", type="text")
+    _resp, msgs = b.post(seite="anfrage", op="save")
+    assert any("Gespeichert" in m for m in msgs), msgs
+    from apps.tenants.models import Tenant
+
+    cfg = siteconfig.normalize(Tenant.objects.get(pk=b.tenant.pk).site_config)
+    rows = siteconfig.page_rows(cfg, "anfrage")
+    assert [r["key"] for r in rows].count(KEY) == 1 and "text" in [r["key"] for r in rows]
