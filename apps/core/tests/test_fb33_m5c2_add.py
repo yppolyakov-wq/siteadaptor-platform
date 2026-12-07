@@ -55,7 +55,9 @@ def test_add_panel_from_registry():
     (box,) = _adds(html)
     types = re.findall(r'<button\b[^>]*name="type" value="([^"]+)"', box)
     rows = re.findall(r'<button\b[^>]*name="value" value="([^"]+)"', box)
-    want = [k for g in site_schema.add_groups("text") for k, _lab in g["options"]]
+    # 21c2: меню — по бизнесу экрана (блок выключенного модуля не предлагается)
+    groups = site_schema.add_groups("text", tenant=b.tenant)
+    want = [k for g in groups for k, _lab in g["options"]]
     assert types == want
     assert rows == [k for k, _lab in site_schema.row_options()]
     assert "<select" not in box, "без выпадающего списка — кнопки (ответ владельца №2)"

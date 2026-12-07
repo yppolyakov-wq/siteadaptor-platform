@@ -84,6 +84,26 @@ def _has_section_rows(draft: dict) -> bool:
     )
 
 
+def _without_default_rueckruf(saved: dict, draft: dict) -> dict:
+    """21c2 (ревью): черновик «Anfrage», начатый до умолчания строки «Rückruf» (`page_rows`
+    дописывает её в хвост, в черновике строки нет), — сравнение без неё (приём «ключа нет в
+    черновике», как у `title`/`next`/`seo`). Снимается только неизменённое умолчание в хвосте:
+    скрытая или переставленная строка — настоящая правка в другом месте (конфликт)."""
+    from apps.tenants import siteconfig
+
+    if draft.get("host") != siteconfig.RUECKRUF_HOST:
+        return saved
+    if any(
+        isinstance(it, dict) and it.get("key") == siteconfig.RUECKRUF_BLOCK
+        for it in draft.get("items") or []
+    ):
+        return saved
+    items = list(saved.get("items") or [])
+    if not items or items[-1] != siteconfig.rueckruf_default_row():
+        return saved
+    return {**saved, "items": items[:-1]}
+
+
 def _base_fingerprint(saved: dict, config: dict, draft: dict) -> str:
     """Отпечаток сохранённого состояния в форме черновика: черновик «Über uns», начатый до
     строк разделов (FB-32 S6a), считал отпечаток с карточкой контактов отдельным ключом — иначе
@@ -97,6 +117,7 @@ def _base_fingerprint(saved: dict, config: dict, draft: dict) -> str:
         saved = {k: v for k, v in saved.items() if k != "next"}
     if "seo" not in draft:  # FB-33 M3-6: черновик, начатый до SEO в окне, — без него
         saved = {k: v for k, v in saved.items() if k != "seo"}
+    saved = _without_default_rueckruf(saved, draft)  # 21c2: черновик до умолчания строки
     return _fingerprint(saved)
 
 
@@ -887,6 +908,7 @@ def changes(saved: dict, draft: dict) -> int:
     def ident(item):
         return item.get("id") or item.get("key")
 
+    saved = _without_default_rueckruf(saved, draft)  # 21c2: черновик до умолчания строки
     old = {ident(i): i for i in saved["items"]}
     new = {ident(i): i for i in draft["items"]}
     common = [k for k in new if k in old]
@@ -1460,6 +1482,7 @@ def op(
             notes,
             after=after,
             config=config,  # стопка 15 M5e-3 (A8): сохранённый конфиг — для осей своей категории
+            tenant=tenant,  # 21c2 (ревью): гейт модуля блока (`MODULE_BLOCKS`) — на писателе
         )
     if wanted_scope is not None:
         _take_scope(request, draft, window_ref, wanted_scope)
@@ -1509,6 +1532,7 @@ def _settle(request, code: str, draft: dict, saved: dict, ref: str = "") -> str:
         saved = {k: v for k, v in saved.items() if k != "next"}
     if "seo" not in draft:  # FB-33 M3-6: черновик до SEO в окне — сравнение без него
         saved = {k: v for k, v in saved.items() if k != "seo"}
+    saved = _without_default_rueckruf(saved, draft)  # 21c2: черновик до умолчания строки
     current = {k: draft.get(k) for k in saved}
     # Вернулись к сохранённому (скрыл и снова показал) — черновика нет.
     clean = (
@@ -2431,6 +2455,7 @@ def _own_op(
             notes,
             after=after,
             config=config,
+            tenant=tenant,  # 21c2 (ревью): гейт модуля блока — и у своей структуры
         )
     if wanted_scope is not None:
         # решение владельца 2026-11-30: охват пишет `promo_groups` (ключ сайта) — только с

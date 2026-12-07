@@ -1205,7 +1205,7 @@ def site_schema_view(request):
             "skipped_note": aufbau_draft.skipped_note() if draft and draft_info["skipped"] else "",
             # R8: общие блоки в схеме объекта — правятся на общей схеме его типа страницы
             "shared_url": site_schema.shared_schema_url(code),
-            "add_groups": site_schema.add_groups(code, saved),
+            "add_groups": site_schema.add_groups(code, saved, tenant=tenant),
             "row_options": site_schema.row_options(),
             "studio_url": studio,
             "draft": draft_info if draft else None,

@@ -8,6 +8,7 @@
 import logging
 import re
 import secrets
+import time
 import zlib
 
 import stripe
@@ -20,6 +21,7 @@ from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.crypto import salted_hmac
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
@@ -241,7 +243,15 @@ RUECKRUF_NEXT_MAX = 200
 _RUECKRUF_NEXT_RE = re.compile(r"/(?!/)[\w\-./~]*")
 _RUECKRUF_BID_RE = re.compile(r"[A-Za-z0-9_-]{1,40}")
 _RUECKRUF_ANCHOR = "rueckruf"
-_RUECKRUF_CODES = ("ok", "limited", "invalid")
+_RUECKRUF_CODES = ("ok", "limited", "invalid", "failed")
+#: FB-33 21c2 (ответ владельца 25): то же имя и телефон на том же бизнесе в этом окне —
+#: один лид (двойной клик, повтор формы кнопкой «назад»); второй POST получает тот же «Danke»
+RUECKRUF_REPEAT_WINDOW = 30  # сек
+#: 21c2 (ревью): отметка повтора в два состояния — первый запрос ещё пишет лид / лид записан
+_RUECKRUF_PENDING, _RUECKRUF_DONE = "pending", "done"
+#: сколько повтор ждёт итога первого запроса, пока тот пишет лид (опрос кэша)
+RUECKRUF_PENDING_WAIT = 2.0  # сек
+_RUECKRUF_POLL = 0.1  # сек
 
 
 class RueckrufForm(forms.Form):
@@ -260,13 +270,32 @@ class RueckrufForm(forms.Form):
 
 
 def _rueckruf_bid(raw) -> str:
-    """id блока из ввода или шаблона; всё, что не id, — пусто (блок страницы «Anfrage»)."""
+    """id блока из ввода или шаблона; всё, что не id, — пусто (блок страницы «Anfrage»).
+    Строка «Anfrage» по умолчанию (`siteconfig.RUECKRUF_DEFAULT_ID`, 21c2) — тоже пусто:
+    её якорь `#rueckruf` и id полей остаются прежними (на него ведут плитка главной и GET)."""
+    from apps.tenants import siteconfig
+
     raw = raw if isinstance(raw, str) else ""
+    if raw == siteconfig.RUECKRUF_DEFAULT_ID:
+        return ""
     return raw if _RUECKRUF_BID_RE.fullmatch(raw) else ""
 
 
 def _rueckruf_anchor(bid: str) -> str:
     return f"{_RUECKRUF_ANCHOR}-{bid}" if bid else _RUECKRUF_ANCHOR
+
+
+def _rueckruf_target(tenant) -> tuple[str, str | None]:
+    """Куда вести без своей страницы: «Anfrage» и id блока первой видимой строки «Rückruf»
+    (`siteconfig.rueckruf_visible_row`); видимой строки нет — id `None`: без якоря."""
+    from apps.tenants import siteconfig
+
+    config = siteconfig.normalize(getattr(tenant, "site_config", None) or {})
+    row = siteconfig.rueckruf_visible_row(config)
+    path = reverse("storefront-anfrage")
+    if row is None:
+        return path, None
+    return path, _rueckruf_bid(row.get("id"))
 
 
 def _rueckruf_next(request) -> str | None:
@@ -292,8 +321,37 @@ def _rueckruf_values(post) -> dict:
     return out
 
 
-def _rueckruf_back(back: str, bid: str, code: str, *, values=None, errors=None):
-    """Редирект на страницу с блоком + подписанная кука с итогом (код, поля, коды ошибок)."""
+def _rueckruf_field_label(field: str) -> str:
+    return str(
+        {"name": _("Name"), "phone": _("Phone"), "best_time": _("Best time (optional)")}[field]
+    )
+
+
+def _rueckruf_flash_message(request, code: str, errors=None) -> None:
+    """Итог без блока на странице (нет видимой строки «Rückruf»): сообщение витрины —
+    «Anfrage» их показывает. Тексты — существующие строки блока."""
+    if code == "ok":
+        messages.success(request, _("Thank you! We'll call you back shortly."))
+    elif code == "limited":
+        messages.error(request, _("Zu viele Anfragen. Bitte versuchen Sie es später noch einmal."))
+    elif code == "invalid" and errors:
+        for field, (kind, shown) in errors.items():
+            text = _rueckruf_error_text(field, kind, shown)
+            messages.error(request, f"{_rueckruf_field_label(field)}: {text}")
+    else:
+        messages.error(request, _("Something went wrong. Please try again."))
+
+
+def _rueckruf_back(request, back: str, bid: str | None, code: str, *, values=None, errors=None):
+    """Редирект на страницу с блоком + подписанная кука с итогом (код, поля, коды ошибок).
+    `bid=None` — блока на странице нет: итог — сообщением витрины (кука его не покажет
+    никто), без якоря; в лог — только бизнес и исход."""
+    if bid is None:
+        logger.info(
+            "rueckruf: итог %s без видимой строки (бизнес %s)", code, request.tenant.schema_name
+        )
+        _rueckruf_flash_message(request, code, errors)
+        return redirect(back)
     payload = {"bid": bid, "nonce": secrets.token_urlsafe(12), "code": code}
     if values:
         payload["values"] = values
@@ -350,27 +408,93 @@ def _rueckruf_flash(request, bid: str) -> dict | None:
     return payload if fresh else None
 
 
-def rueckruf_state(request, block_id="") -> dict:
+def _rueckruf_repeat_key(tenant, name: str, phone: str, best_time: str = "") -> str:
+    """Ключ отметки повтора: бизнес + имя, телефон и «удобное время» без регистра, пробелов и
+    знаков набора. Повтор = та же форма (ответ 25): поправленное время — другая отправка.
+    В ключе — HMAC на секрете сайта, а не сами имя, телефон и время."""
+    who = " ".join(name.casefold().split())
+    number = re.sub(r"\D", "", phone) or " ".join(phone.casefold().split())
+    when = " ".join(best_time.casefold().split())
+    digest = salted_hmac(RUECKRUF_SALT, f"{who}\x00{number}\x00{when}").hexdigest()[:40]
+    return f"rueckruf-repeat:{tenant.schema_name}:{digest}"
+
+
+def _rueckruf_is_first(key: str) -> bool:
+    """Поставить отметку повтора «пишется»; False — такая отправка уже идёт или была в окне.
+    Кэш недоступен — считаем первой: лид важнее защиты от двойного клика."""
+    try:
+        return bool(cache.add(key, _RUECKRUF_PENDING, RUECKRUF_REPEAT_WINDOW))
+    except Exception:  # noqa: BLE001 — сбой кэша не должен терять лид
+        logger.warning("rueckruf: отметка повтора не записана", exc_info=True)
+        return True
+
+
+def _rueckruf_done(key: str) -> None:
+    """Лид записан: повтор в окне получает «Danke» без второго лида."""
+    try:
+        cache.set(key, _RUECKRUF_DONE, RUECKRUF_REPEAT_WINDOW)
+    except Exception:  # noqa: BLE001 — лид уже записан; повтор подождёт и покажет ошибку
+        logger.warning("rueckruf: отметка «записан» не поставлена", exc_info=True)
+
+
+def _rueckruf_repeat_done(key: str) -> bool:
+    """Повтор той же отправки: дождаться итога первого запроса (не дольше
+    `RUECKRUF_PENDING_WAIT`). True — лид записан («Danke»); False — первый упал (отметка снята)
+    или итога нет: честная ошибка с введённым, а не «Danke» за потерянный лид."""
+    deadline = time.monotonic() + RUECKRUF_PENDING_WAIT
+    while True:
+        try:
+            mark = cache.get(key)
+        except Exception:  # noqa: BLE001 — итог неизвестен: не обещать «Danke»
+            logger.warning("rueckruf: отметка повтора не прочитана", exc_info=True)
+            return False
+        if mark is None:
+            return False
+        if mark != _RUECKRUF_PENDING:  # «done» (и прежняя отметка `1` до выката 21c2)
+            return True
+        if time.monotonic() >= deadline:
+            logger.warning("rueckruf: первый запрос не завершил запись лида за ожидание")
+            return False
+        time.sleep(_RUECKRUF_POLL)
+
+
+def _rueckruf_forget(key: str) -> None:
+    """Снять отметку повтора: лид не записан — повторная отправка должна его создать."""
+    try:
+        cache.delete(key)
+    except Exception:  # noqa: BLE001 — исходная ошибка записи лида важнее
+        logger.warning("rueckruf: отметка повтора не снята", exc_info=True)
+
+
+def rueckruf_state(request, block_id="", *, flash=True) -> dict:
     """Модель блока «Rückruf» для шаблона (`{% rueckruf_state block_id as rr %}`):
     якорь и префикс id от id блока, потолки длины и итог прошлой отправки — успех,
-    лимит или ошибки с введённым. Сессию не читает и не пишет."""
+    лимит или ошибки с введённым. Сессию не читает и не пишет. `flash=False` (предпросмотр,
+    21c2) — куку итога не читать и не тратить."""
     bid = _rueckruf_bid(block_id)
+    anchor = _rueckruf_anchor(bid)
     state = {
         "bid": bid,
-        "anchor": _rueckruf_anchor(bid),
+        "anchor": anchor,
+        # точка в id: у якоря блока её не бывает (`_RUECKRUF_BID_RE`) — id заголовка и
+        # сообщения не совпадут с якорем другого блока (блок с id `title` рядом; 21c2)
+        "title_id": f"{anchor}.title",
+        "msg_id": f"{anchor}.msg",
         "prefix": f"id_rc_{bid}" if bid else "id_rc",
         "limits": RUECKRUF_LIMITS,
         "ok": False,
         "limited": False,
+        "failed": False,
         "errors": {},
         "values": {},
     }
-    flash = _rueckruf_flash(request, bid)
+    flash = _rueckruf_flash(request, bid) if flash else None
     if flash is None:
         return state
     code = flash["code"]
     state["ok"] = code == "ok"
     state["limited"] = code == "limited"
+    state["failed"] = code == "failed"
     if code == "ok":
         return state
     values = flash.get("values")
@@ -403,17 +527,18 @@ def rueckruf(request):
     `rueckruf_state`), введённое при ошибке и лимите не теряется."""
     _require_jobs_active(request)
     if request.method != "POST":
-        return redirect(reverse("storefront-anfrage") + f"#{_RUECKRUF_ANCHOR}")
+        path, bid = _rueckruf_target(request.tenant)
+        return redirect(path if bid is None else f"{path}#{_rueckruf_anchor(bid)}")
     back = _rueckruf_next(request)
     bid = _rueckruf_bid(request.POST.get("block"))
-    if back is None:  # чужой/кривой next: «Anfrage», её блок — без id
-        back, bid = reverse("storefront-anfrage"), ""
+    if back is None:  # чужой/кривой next: «Anfrage» и её первая видимая строка «Rückruf»
+        back, bid = _rueckruf_target(request.tenant)
     if request.POST.get("website"):  # honeypot
         return redirect(back)
     # ключ — бизнес + сеть (IPv6 по /64): счётчик не общий между бизнесами
     rl_key = f"{request.tenant.schema_name}:{ratelimit.client_net(request)}"
     if ratelimit.hit("rueckruf", rl_key, limit=RL_LIMIT, window=RL_WINDOW):
-        return _rueckruf_back(back, bid, "limited", values=_rueckruf_values(request.POST))
+        return _rueckruf_back(request, back, bid, "limited", values=_rueckruf_values(request.POST))
     form = RueckrufForm(request.POST)
     if not form.is_valid():
         errors = {
@@ -421,7 +546,7 @@ def rueckruf(request):
             for field, errs in form.errors.as_data().items()
         }
         return _rueckruf_back(
-            back, bid, "invalid", values=_rueckruf_values(request.POST), errors=errors
+            request, back, bid, "invalid", values=_rueckruf_values(request.POST), errors=errors
         )
     data = form.cleaned_data
     desc = _("Callback requested.")
@@ -430,21 +555,38 @@ def rueckruf(request):
     from apps.aggregator import conversions
     from apps.core import attribution
 
-    found = attribution.resolve(request)
-    job = services.create_job(
-        title=_("Rückrufbitte"),
-        name=data["name"],
-        phone=data["phone"],
-        description=desc,
-        source_channel=found.channel[:50],  # В5 V5-5
+    found = attribution.resolve(request)  # до отметки повтора: её снимает только сбой записи
+    # 21c2 (ответ 25): повтор той же формы в окне — тот же «Danke», второго лида нет; пока
+    # первый запрос пишет лид, повтор ждёт его итога (ревью: не «Danke» за упавшую запись)
+    repeat_key = _rueckruf_repeat_key(
+        request.tenant, data["name"], data["phone"], data["best_time"]
     )
+    if not _rueckruf_is_first(repeat_key):
+        logger.info(
+            "rueckruf: повтор той же отправки поглощён (бизнес %s)", request.tenant.schema_name
+        )
+        if _rueckruf_repeat_done(repeat_key):
+            return _rueckruf_back(request, back, bid, "ok")
+        return _rueckruf_back(request, back, bid, "failed", values=_rueckruf_values(request.POST))
+    try:
+        job = services.create_job(
+            title=_("Rückrufbitte"),
+            name=data["name"],
+            phone=data["phone"],
+            description=desc,
+            source_channel=found.channel[:50],  # В5 V5-5
+        )
+    except Exception:
+        _rueckruf_forget(repeat_key)  # лида нет — повторная отправка не должна стать «Danke»
+        raise
+    _rueckruf_done(repeat_key)
     # В5 V5-5: «перезвоните» — обращение, а не заявка (план §2.4)
     conversions.count(request, "contact", "job", job, attribution=found)
     try:
         enqueue_job_email(job, "new")  # владельцу — новый лид (как Anfrage)
     except Exception:  # noqa: BLE001 — лид уже записан: 500 дал бы повтор и дубль
         logger.exception("rueckruf: owner notify failed for job %s", job.pk)
-    return _rueckruf_back(back, bid, "ok")
+    return _rueckruf_back(request, back, bid, "ok")
 
 
 # A9: порядок «публичных» стадий ремонта для тайм-лайна (declined/cancelled — терминально).
