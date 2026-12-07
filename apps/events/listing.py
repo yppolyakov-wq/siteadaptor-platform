@@ -111,3 +111,127 @@ def attach_seat_counts(events) -> None:
         tiers = by_event.get(event.pk, {})
         event._tier_sold_hint = tiers
         event._seats_sold_hint = sum(tiers.values())
+
+
+# ───────────── FB-33 стопка 21, срез 21a: раздел «Weitere Termine» детали события ─────────────
+# Одна выдача для трёх видов (Zeilen · Kacheln · Kalender): будущие даты серии (потолок),
+# прошедшие отдельным запросом и свёрнутые внизу (потолок), остаток мест пачкой
+# (`attach_seat_counts`, без запроса на дату), календарь по Europe/Berlin. Только деталь
+# события: главная и листинг кэшируются, «noch N Plätze» там не показываем (Л6).
+
+DATES_FUTURE_LIMIT = 12  # было `[:12]` вида и до среза
+DATES_PAST_LIMIT = 12  # прошедшие свёрнуты внизу, их потолок не режет будущие (Л2)
+SEATS_LOW = 5  # «noch N Plätze» янтарным при N ≤ 5 (ответ 2), иначе серым
+BERLIN = "Europe/Berlin"
+
+
+def dates_view(config) -> str:
+    """Вид раздела «Weitere Termine» из `config["event_detail"]` ("" — «Zeilen», как до среза)."""
+    from apps.tenants import siteconfig
+
+    section = siteconfig.normalize_detail_sections((config or {}).get("event_detail"), "events")
+    return section.get(siteconfig.EVENT_DATES_VIEW_KEY, "")
+
+
+def _berlin():
+    from zoneinfo import ZoneInfo
+
+    return ZoneInfo(BERLIN)
+
+
+def _date_row(event) -> dict:
+    left = event.seats_left  # из пачки `attach_seat_counts`: без запроса на дату
+    return {
+        "event": event,
+        "left": left,
+        # как страница события решает «Warteliste» (тиры распроданы/закрыты); подсказка
+        # `_tier_sold_hint` той же пачки — без запроса
+        "sold_out": event.is_sold_out,
+        "low": left is not None and 0 < left <= SEATS_LOW,
+        "local": timezone.localtime(event.starts_at, _berlin()),
+    }
+
+
+def event_dates(event, view: str) -> dict:
+    """Данные раздела «Weitere Termine»: `rows` (будущие, ≤ потолка), `more` (будущих всего,
+    если их больше потолка, иначе 0), `past` и `past_count` (прошедшие), `calendar` («Kalender»)."""
+    from .models import Event
+
+    base = Event.objects.filter(series_id=event.series_id, status=Event.STATUS_PUBLISHED).exclude(
+        pk=event.pk
+    )
+    now = timezone.now()
+    future = list(base.filter(starts_at__gte=now).order_by("starts_at")[: DATES_FUTURE_LIMIT + 1])
+    more = 0
+    if len(future) > DATES_FUTURE_LIMIT:
+        more = base.filter(starts_at__gte=now).count()
+        future = future[:DATES_FUTURE_LIMIT]
+    past = list(base.filter(starts_at__lt=now).order_by("-starts_at")[:DATES_PAST_LIMIT])
+    past_count = len(past)
+    if past_count == DATES_PAST_LIMIT:
+        past_count = base.filter(starts_at__lt=now).count()
+    attach_seat_counts(future)  # прошедшим остаток не нужен — без него
+    rows = [_date_row(e) for e in future]
+    past_rows = [{"event": e, "local": timezone.localtime(e.starts_at, _berlin())} for e in past]
+    return {
+        "view": view or "zeilen",
+        "rows": rows,
+        "more": more,
+        "past": past_rows,
+        "past_count": past_count,
+        "calendar": calendar_months(rows) if view == "kalender" else [],
+    }
+
+
+def calendar_months(rows: list[dict], today=None) -> list[dict]:
+    """Месяцы календаря от первой до последней даты (без пропусков — стрелкам есть куда вести):
+    недели Пн–Вс, день с датами — ссылка на свою панель, времена дня. Месяц и день — по Berlin.
+    `current` (`aria-current="date"`) — сегодняшний день по Berlin, если он в календаре."""
+    import calendar as pycal
+    from datetime import date
+
+    if not rows:
+        return []
+    if today is None:
+        today = timezone.localtime(timezone.now(), _berlin()).date()
+    by_day: dict = {}
+    for row in rows:
+        by_day.setdefault(row["local"].date(), []).append(row)
+    first, last = min(by_day), max(by_day)
+    months, year, month = [], first.year, first.month
+    while (year, month) <= (last.year, last.month):
+        weeks = []
+        for week in pycal.Calendar(firstweekday=0).monthdayscalendar(year, month):
+            cells = []
+            for day in week:
+                key = date(year, month, day) if day else None
+                cells.append(
+                    {
+                        "day": day,
+                        "iso": key.isoformat(),
+                        "date": key,
+                        "has": key in by_day,
+                        "n": len(by_day.get(key, ())),
+                        "current": key == today,
+                    }
+                    if key
+                    else None
+                )
+            weeks.append(cells)
+        months.append(
+            {
+                "id": f"{year}-{month:02d}",
+                "first": date(year, month, 1),
+                "weeks": weeks,
+                "days": [
+                    {"iso": d.isoformat(), "date": d, "rows": by_day[d], "n": len(by_day[d])}
+                    for d in sorted(by_day)
+                    if (d.year, d.month) == (year, month)
+                ],
+            }
+        )
+        year, month = (year + 1, 1) if month == 12 else (year, month + 1)
+    for i, m in enumerate(months):
+        m["prev"] = months[i - 1]["id"] if i else ""
+        m["next"] = months[i + 1]["id"] if i + 1 < len(months) else ""
+    return months
