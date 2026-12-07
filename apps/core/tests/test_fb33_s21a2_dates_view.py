@@ -677,3 +677,61 @@ def test_patch_dropping_a_broken_view_logs_the_caller(site, caplog, monkeypatch)
     assert len(hits) == 1, caplog.messages
     assert "site_search" in hits[0] and str(sick.pk) in hits[0] and FIELD in hits[0]
     assert "geheim-wert" not in " ".join(caplog.messages)
+
+
+# ───────────── проверочный круг 2 ревью 21a2: HIGH-1 (Abbrechen окна) ─────────────
+
+
+def _cancel_round(o, code, view="kalender"):
+    token = aufbau_draft.new_token()
+    o.op(code, "update", ref=ROW, fields={FIELD: view}, token=token)
+    assert o.own(code)["copy"]["sections"][FIELD] == view
+    assert aufbau_draft.cancel(o.req({}), o.tenant, code, ROW, token) == aufbau_draft.CANCEL_DONE
+
+
+@pytest.mark.xfail(strict=True, reason="21a2 ревью HIGH-1: Abbrechen оставляет невидимый вид")
+def test_cancel_of_the_view_on_event_without_copy_leaves_nothing(site, monkeypatch):
+    """Событие без копии, общий Kacheln: окно → Kalender → «Abbrechen» — копии нет, Save
+    событие не отвязывает."""
+    user = full_rights(monkeypatch)
+    set_config(site, event_detail={"dates_view": "kacheln"})
+    obj = event()
+    code = _code("event", obj)
+    o = Owner(site, user)
+    _cancel_round(o, code)
+    assert (o.own(code) or {}).get("copy") is None
+    o.commit(code)
+    obj.refresh_from_db()
+    assert os_.state_of(obj) != os_.STATE_OWN
+
+
+@pytest.mark.xfail(strict=True, reason="21a2 ревью HIGH-1: Abbrechen оставляет невидимый вид")
+def test_cancel_of_the_view_on_own_copy_without_the_key_keeps_it_absent(site, monkeypatch):
+    """Своя копия без ключа: окно → Kalender → «Abbrechen» — ключа в копии нет."""
+    user = full_rights(monkeypatch)
+    set_config(site, event_detail={"dates_view": "kacheln"})
+    obj, _r = _own_event(site, user, hidden=["groups"])
+    code = _code("event", obj)
+    o = Owner(site, user)
+    _cancel_round(o, code)
+    assert FIELD not in ((o.own(code) or {}).get("copy") or {}).get("sections", {})
+    o.op(code, "toggle", ref="groups")
+    assert FIELD not in o.own(code)["copy"]["sections"]
+    assert o.commit(code)[0]
+    assert FIELD not in stored(obj)["sections"]
+
+
+def test_cancel_of_the_view_restores_the_explicit_key(site, monkeypatch):
+    """Своя копия с ключом `zeilen`: окно → Kalender → «Abbrechen» — ключ снова `zeilen`."""
+    user = full_rights(monkeypatch)
+    set_config(site, event_detail={"dates_view": "kacheln"})
+    obj, _r = _own_event(site, user, dates_view="zeilen")
+    code = _code("event", obj)
+    o = Owner(site, user)
+    _cancel_round(o, code)
+    copy_ = (o.own(code) or {}).get("copy")
+    assert copy_ is None or copy_["sections"][FIELD] == "zeilen"
+    o.op(code, "toggle", ref="groups")
+    assert o.own(code)["copy"]["sections"][FIELD] == "zeilen"
+    assert o.commit(code)[0]
+    assert stored(obj)["sections"][FIELD] == "zeilen"
