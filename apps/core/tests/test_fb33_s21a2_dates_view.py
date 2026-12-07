@@ -663,7 +663,6 @@ def test_reset_then_round_trip_leaves_no_copy(site, monkeypatch):
     assert os_.state_of(obj) != os_.STATE_OWN
 
 
-@pytest.mark.xfail(strict=True, reason="21a2 ревью LOW-1: вычищенный на записи ключ — без следа")
 def test_patch_dropping_a_broken_view_logs_the_caller(site, caplog, monkeypatch):
     """Обходчик пишет битую копию без ключа вида — в журнал отдельное предупреждение «dropped
     on write» с `caller` и адресом, без значения и без дедупа предупреждений чтения."""

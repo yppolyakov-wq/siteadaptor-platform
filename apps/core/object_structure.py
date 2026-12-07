@@ -2124,6 +2124,7 @@ def _patch_locked(batch: list, transform, caller: str, *, deploy: bool, with_ref
         if value != obj.structure:
             _store(r, value, touch=False)
             written.append(r)
+            _note_dropped_view(caller, r, new, value)
     busy: list = []
     if missing:
         alive = _alive(missing) if deploy else set()
@@ -2132,6 +2133,24 @@ def _patch_locked(batch: list, transform, caller: str, *, deploy: bool, with_ref
     if written:
         _bump_on_commit(locked.schema_name)
     return len(written), len(skipped), gone, busy, written, skipped
+
+
+def _note_dropped_view(caller: str, r: Ref, new, value: dict) -> None:
+    """21a2 (ревью LOW-1): ключ вида раздела, вычищенный при записи обходчиком (мусор или не
+    у события), — отдельное предупреждение с `caller` и адресом копии, без значения и без
+    дедупа предупреждений чтения (`_WARNED`): запись меняет данные, след нужен каждый раз."""
+    sections = new.get("sections") if isinstance(new, dict) else None
+    if not isinstance(sections, dict) or SECTION_VIEW_KEY not in sections:
+        return
+    if SECTION_VIEW_KEY in (value.get("sections") or {}):
+        return
+    logger.warning(
+        "object_structure: patch %s %s:%s — invalid %s dropped on write",
+        caller,
+        r.kind,
+        r.key,
+        SECTION_VIEW_KEY,
+    )
 
 
 def _alive(refs) -> set:
