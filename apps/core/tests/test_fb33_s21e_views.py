@@ -214,3 +214,47 @@ def test_lightbox_button_name_is_the_alt_when_set(rf, style):
     row = {"key": "gallery", "enabled": True, **({"style": style} if style else {})}
     tags = _lightbox_tags(_html(rf, site, row))
     assert len(tags) == 1 and 'aria-label="Theke"' in tags[0]
+
+
+# ── ревью 21e (MEDIUM): «Mosaik» без лишней колонки, «Abstand» во всех видах, «Karussell» с именем ──
+
+NARROW = {"layout": {"cols": 1, "tablet": 1, "mobile": 1}}
+
+
+def test_mosaik_big_tile_only_when_the_tablet_grid_has_two_columns(rf):
+    """Крупная плитка 2×2 при одной колонке дала бы неявную колонку — её нет."""
+    wide = _gallery(rf, {"style": "mosaik"})
+    assert "sm:col-span-2" in wide
+    narrow = _gallery(rf, {"style": "mosaik"}, site_row=NARROW)
+    assert "sm:col-span-2" not in narrow and "sm:row-span-2" not in narrow
+    assert _buttons(narrow) == 8
+
+
+@pytest.mark.parametrize("mode", ["scroll", "balance"])
+def test_mosaik_ignores_scroll_and_balance_of_the_section(rf, mode):
+    html = _gallery(rf, {"style": "mosaik"}, site_row={"layout": {mode: True}})
+    assert "sf-scroll-grid" not in html and "sf-balance-grid" not in html
+    assert 'class="grid ' in html and "sm:col-span-2" in html
+
+
+@pytest.mark.parametrize("style", ["strip", "large"])
+def test_gap_reaches_strip_and_large(rf, style):
+    assert GAP_CLASS["lg"] in _gallery(rf, ref={"style": style, "gap": "lg"})
+    assert GAP_CLASS["sm"] in _gallery(rf, {"style": style, "gap": "sm"})
+
+
+def test_gap_reaches_the_visitor_big_view(rf):
+    html = _gallery(rf, ref={"gap": "lg"})
+    assert f'data-cls-gross="grid {GAP_CLASS["lg"]} sm:grid-cols-2"' in html
+
+
+def test_strip_and_large_without_gap_keep_their_literals(rf):
+    assert 'class="flex gap-3 overflow-x-auto pb-2"' in _gallery(rf, {"style": "strip"})
+    assert 'class="grid gap-4 sm:grid-cols-2"' in _gallery(rf, {"style": "large"})
+
+
+def test_team_karussell_is_a_named_focusable_region(rf):
+    html = _team(rf, "karussell")
+    head = html[html.index("snap-x") - 120 : html.index("data-sf-slider")]
+    assert 'role="region"' in head and 'tabindex="0"' in head
+    assert 'aria-label="Team"' in head or 'aria-label="Unser Team"' in head or "aria-label=" in head

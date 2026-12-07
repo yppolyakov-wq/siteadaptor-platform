@@ -26,7 +26,7 @@
   {% comment %}UC6-6f: 5 видов по section_row.style — "" сетка | strip | large | polaroid | soft.{% endcomment %}
   {% if site.gallery %}{% with photos=section_row.photos|default:"" %}{% with gallery=site.gallery|photos_limit:photos %}
   {% if section_row.style == "strip" %}
-  <div class="flex gap-3 overflow-x-auto pb-2" data-sf-slider>
+  <div class="flex {% gap_class section_row.gap 'gap-3' %} overflow-x-auto pb-2" data-sf-slider>
     {% for img in gallery %}
       <button type="button" data-lightbox="{{ img.url }}" aria-label="{% if img.alt.de %}{{ img.alt.de }}{% else %}{% blocktrans with n=forloop.counter %}Foto {{ n }} vergrößern{% endblocktrans %}{% endif %}"
               class="h-40 w-56 shrink-0 rounded-xl overflow-hidden bg-gray-100 block cursor-zoom-in group">
@@ -38,17 +38,17 @@
   {% elif section_row.style == "mosaik" %}
   {% comment %}FB-33 стопка 21 (21e): «Mosaik» — первое фото крупно (2×2), остальные мелко. Хвостовое
   «полных рядов» не нужно (hard-сетка): без grid_attrs, как у «duo» команды.{% endcomment %}
-  <div class="{% grid_classes site 'gallery' gap=section_row.gap %} grid-flow-dense">
+  <div class="{% grid_classes site 'gallery' gap=section_row.gap plain=True %} grid-flow-dense">
     {% for img in gallery %}
       <button type="button" data-lightbox="{{ img.url }}" aria-label="{% if img.alt.de %}{{ img.alt.de }}{% else %}{% blocktrans with n=forloop.counter %}Foto {{ n }} vergrößern{% endblocktrans %}{% endif %}"
-              class="{% if forloop.first %}col-span-full sm:col-span-2 sm:row-span-2 {% endif %}aspect-square rounded-xl overflow-hidden bg-gray-100 block cursor-zoom-in group">
+              class="{% if forloop.first %}col-span-full {% mosaik_big site 'gallery' %} {% endif %}aspect-square rounded-xl overflow-hidden bg-gray-100 block cursor-zoom-in group">
         <img src="{{ img.url }}" alt="{{ img.alt.de|default:'' }}" loading="{% if forloop.first %}eager{% else %}lazy{% endif %}" decoding="async"
              class="w-full h-full object-cover group-hover:scale-[1.03] transition">
       </button>
     {% endfor %}
   </div>
   {% elif section_row.style == "large" %}
-  <div class="grid gap-4 sm:grid-cols-2">
+  <div class="grid {% gap_class section_row.gap 'gap-4' %} sm:grid-cols-2">
     {% for img in gallery %}
       <button type="button" data-lightbox="{{ img.url }}" aria-label="{% if img.alt.de %}{{ img.alt.de }}{% else %}{% blocktrans with n=forloop.counter %}Foto {{ n }} vergrößern{% endblocktrans %}{% endif %}"
               class="aspect-[3/2] rounded-2xl overflow-hidden bg-gray-100 block cursor-zoom-in group">
@@ -84,7 +84,7 @@
   class-swap, что у прайс-листа (обработчик в _grid_view_script.html); крупный
   вид = 2 колонки 3:2 (aspect правит CSS-правило [data-galv="gross"]).{% endcomment %}
   <div class="{% grid_classes site 'gallery' gap=section_row.gap %}" {% grid_attrs site 'gallery' count=gallery|length %} data-galv="raster"
-       data-cls-raster="{% grid_classes site 'gallery' gap=section_row.gap %}" data-cls-gross="grid gap-4 sm:grid-cols-2">
+       data-cls-raster="{% grid_classes site 'gallery' gap=section_row.gap %}" data-cls-gross="grid {% gap_class section_row.gap 'gap-4' %} sm:grid-cols-2">
     {% for img in gallery %}
       <button type="button" data-lightbox="{{ img.url }}" aria-label="{% if img.alt.de %}{{ img.alt.de }}{% else %}{% blocktrans with n=forloop.counter %}Foto {{ n }} vergrößern{% endblocktrans %}{% endif %}"
               class="aspect-square rounded-xl overflow-hidden bg-gray-100 block cursor-zoom-in group">
