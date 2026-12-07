@@ -34,19 +34,20 @@ PARTIAL_PATH = ROOT / "templates" / PARTIAL
 ANFRAGE_PATH = ROOT / "templates/storefront/anfrage.html"
 HOST = "testserver"
 
-#: поведения до кода нет — замок красный первым коммитом
-todo = pytest.mark.xfail(strict=True, reason="21c1: поведение появляется кодом среза")
-
 
 def _tenant(**kwargs):
     kwargs.setdefault("disabled_modules", [])  # jobs активен
     return TenantFactory.build(**kwargs)
 
 
+def _ip() -> str:
+    """Свой IP на запрос или тест: счётчик лимита живёт в общем кэше дольше прогона."""
+    return f"10.{uuid.uuid4().int % 250}.{uuid.uuid4().int % 250}.{uuid.uuid4().int % 250}"
+
+
 def _req(method="post", path="/rueckruf/", data=None, tenant=None, cookies=None, ip=None):
     request = getattr(RequestFactory(), method)(path, dict(data or {}))
-    # свой IP на запрос — общий счётчик лимита не должен связывать тесты
-    request.META["REMOTE_ADDR"] = ip or (f"10.{uuid.uuid4().int % 250}.{uuid.uuid4().int % 250}.21")
+    request.META["REMOTE_ADDR"] = ip or _ip()
     request.COOKIES.update(cookies or {})
     SessionMiddleware(lambda r: None).process_request(request)
     MessageMiddleware(lambda r: None).process_request(request)
@@ -77,7 +78,6 @@ GOOD = {"name": "Herr B", "phone": "0151 222"}
 # ───────── потолки длины = max_length модели ─────────
 
 
-@todo
 def test_ceilings_equal_model_max_length():
     assert public_views.RUECKRUF_NAME_MAX == Customer._meta.get_field("name").max_length
     assert public_views.RUECKRUF_PHONE_MAX == Customer._meta.get_field("phone").max_length
@@ -85,7 +85,6 @@ def test_ceilings_equal_model_max_length():
     assert public_views.RUECKRUF_TIME_MAX == 100
 
 
-@todo
 @pytest.mark.parametrize(
     ("field", "value"),
     [
@@ -111,14 +110,12 @@ def test_too_long_input_is_form_error_not_500(field, value):
     assert str(limit) in state["errors"][field]
 
 
-@todo
 def test_null_character_is_form_error_not_500():
     resp = public_views.rueckruf(_req(data={"name": "A\x00B", "phone": "0151"}))
     assert resp.status_code == 302 and not Job.objects.exists()
     assert "name" in _state(resp)["errors"]
 
 
-@todo
 def test_invalid_email_is_form_error():
     resp = public_views.rueckruf(_req(data={**GOOD, "email": "kein-email"}))
     assert not Job.objects.exists()
@@ -136,7 +133,6 @@ def test_empty_fields_make_no_lead(data):
     assert resp.status_code == 302 and not Job.objects.exists()
 
 
-@todo
 def test_empty_phone_returns_entered_name_and_phone_message():
     resp = public_views.rueckruf(_req(data={"name": "Nur Name"}))
     state = _state(resp)
@@ -172,20 +168,17 @@ def test_bad_next_falls_back_to_anfrage(nxt, data):
     assert resp["Location"].split("#")[0] == "/anfrage/"
 
 
-@todo
 @pytest.mark.parametrize("data", [GOOD, {"name": "ohne Telefon"}])
 def test_post_from_other_page_returns_to_it_with_block_anchor(data):
     resp = public_views.rueckruf(_req(data={**data, "next": "/kontakt/", "block": "b7"}))
     assert resp["Location"] == "/kontakt/#rueckruf-b7"
 
 
-@todo
 def test_default_return_carries_block_anchor():
     resp = public_views.rueckruf(_req(data=GOOD))
     assert resp["Location"] == "/anfrage/#rueckruf"
 
 
-@todo
 @pytest.mark.parametrize("bid", ["a b", "x" * 41, "<script>", "b7#x", "../x"])
 def test_garbage_block_id_is_dropped(bid):
     resp = public_views.rueckruf(_req(data={**GOOD, "block": bid}))
@@ -196,9 +189,8 @@ def test_garbage_block_id_is_dropped(bid):
 # ───────── лимит ─────────
 
 
-@todo
 def test_rate_limit_is_page_with_message_and_keeps_input():
-    ip = "10.9.9.99"
+    ip = _ip()
     for _ in range(public_views.RL_LIMIT):
         public_views.rueckruf(_req(data=GOOD, ip=ip))
     made = Job.objects.count()
@@ -209,8 +201,13 @@ def test_rate_limit_is_page_with_message_and_keeps_input():
     state = _state(resp, path="/kontakt/")
     assert state["limited"] and not state["ok"]
     assert state["values"] == {"name": "Frau Sechs", "phone": "0170 6", "best_time": "morgens"}
+    # кука одноразовая — страницу рисуем по ответу на следующую отправку
+    resp = public_views.rueckruf(_req(data=data, ip=ip))
     html = _render(cookies=_flash(resp), path="/kontakt/")
-    assert "Zu viele Anfragen. Bitte versuchen Sie es später noch einmal." in html
+    assert (
+        'role="alert"' in html
+        and "Zu viele Anfragen. Bitte versuchen Sie es später noch einmal." in html
+    )
     assert 'value="Frau Sechs"' in html and 'value="0170 6"' in html
 
 
@@ -239,7 +236,6 @@ def test_honeypot_makes_no_lead_and_no_state():
 # ───────── успех ─────────
 
 
-@todo
 def test_success_makes_one_lead_and_state_without_personal_data():
     data = {**GOOD, "best_time": "nach 17 Uhr", "next": "/kontakt/", "block": "b7"}
     resp = public_views.rueckruf(_req(data=data))
@@ -254,7 +250,6 @@ def test_success_makes_one_lead_and_state_without_personal_data():
     assert state["ok"] and not state["values"] and not state["errors"]
 
 
-@todo
 def test_result_is_not_a_django_message():
     """Сообщение живёт в блоке: общий список сообщений страницы его не дублирует."""
     for data in (GOOD, {"name": "ohne Telefon"}):
@@ -268,7 +263,7 @@ def test_result_is_not_a_django_message():
     reason="открытый дефект (не чинится срезом 21c1, передан координатору): двойной клик — два лида",
 )
 def test_double_submit_makes_one_lead():
-    ip = "10.9.8.77"
+    ip = _ip()
     public_views.rueckruf(_req(data=GOOD, ip=ip))
     public_views.rueckruf(_req(data=GOOD, ip=ip))
     assert Job.objects.count() == 1
@@ -277,7 +272,6 @@ def test_double_submit_makes_one_lead():
 # ───────── кука возврата ─────────
 
 
-@todo
 def test_state_cookie_attributes(settings):
     settings.SESSION_COOKIE_SECURE = True
     resp = public_views.rueckruf(_req(data={"name": "ohne Telefon"}))
@@ -290,7 +284,6 @@ def test_state_cookie_attributes(settings):
     assert not resp.cookies[public_views.RUECKRUF_COOKIE]["secure"]
 
 
-@todo
 def test_state_cookie_holds_only_fields_and_codes_under_ceiling():
     data = {"name": "Ж" * 500, "phone": "1" * 500, "email": "ж" * 500, "best_time": "ч" * 500}
     resp = public_views.rueckruf(_req(data=data))
@@ -309,7 +302,6 @@ def test_state_cookie_holds_only_fields_and_codes_under_ceiling():
         assert re.fullmatch(r"[a-z_]+", code) and isinstance(shown, int)
 
 
-@todo
 @pytest.mark.parametrize("kind", ["garbage", "tampered", "foreign_salt", "expired", "wrong_shape"])
 def test_broken_cookie_is_silently_empty(kind, monkeypatch):
     resp = public_views.rueckruf(_req(data={"name": "ohne Telefon"}))
@@ -334,7 +326,6 @@ def test_broken_cookie_is_silently_empty(kind, monkeypatch):
     assert "data-callback" in _render(cookies={public_views.RUECKRUF_COOKIE: value})
 
 
-@todo
 def test_state_is_one_time():
     resp = public_views.rueckruf(_req(data={"name": "Einmal"}))
     assert _state(resp)["values"]["name"] == "Einmal"
@@ -342,7 +333,6 @@ def test_state_is_one_time():
     assert not again["values"] and not again["errors"]
 
 
-@todo
 def test_one_time_mark_is_written_only_for_valid_cookie(monkeypatch):
     """Отметка «прочитано» в кэше — только по действительной куке своего блока,
     а не на каждого посетителя и не на битую или чужую подпись."""
@@ -366,7 +356,6 @@ def test_one_time_mark_is_written_only_for_valid_cookie(monkeypatch):
     assert len(added) == 1
 
 
-@todo
 def test_state_goes_only_to_its_block():
     resp = public_views.rueckruf(_req(data={"name": "Für b2", "block": "b2"}))
     assert not _state(resp, "b1")["errors"]  # чужой блок не видит и не гасит
@@ -374,7 +363,6 @@ def test_state_goes_only_to_its_block():
     assert _state(resp, "b2")["values"]["name"] == "Für b2"
 
 
-@todo
 def test_state_reader_does_not_touch_session():
     request = _req("get", "/anfrage/")
     public_views.rueckruf_state(request, "")
@@ -389,7 +377,6 @@ def test_state_reader_does_not_touch_session():
 # ───────── партиал: id, сообщения, доступность ─────────
 
 
-@todo
 def test_partial_ids_come_from_block_id():
     one, two = _render("b1"), _render("b2")
     ids1, ids2 = set(re.findall(r'\bid="([^"]+)"', one)), set(re.findall(r'\bid="([^"]+)"', two))
@@ -401,7 +388,6 @@ def test_partial_ids_come_from_block_id():
         assert len(re.findall(r'\bid="', html)) == len(ids)  # без дублей внутри блока
 
 
-@todo
 def test_partial_without_block_keeps_legacy_ids_and_posts_back_to_page():
     html = _render(path="/anfrage/")
     for legacy in ('id="id_rc_name"', 'id="id_rc_phone"', 'id="id_rc_time"', 'id="rueckruf"'):
@@ -415,7 +401,6 @@ def test_partial_without_block_keeps_legacy_ids_and_posts_back_to_page():
     assert '<input type="hidden" name="block" value="b7">' in html
 
 
-@todo
 def test_partial_maxlength_equals_ceilings():
     html = _render()
     assert f'name="name" type="text" required maxlength="{public_views.RUECKRUF_NAME_MAX}"' in html
@@ -423,7 +408,6 @@ def test_partial_maxlength_equals_ceilings():
     assert f'name="best_time" type="text" maxlength="{public_views.RUECKRUF_TIME_MAX}"' in html
 
 
-@todo
 def test_error_is_inside_block_as_alert_and_tied_to_field():
     resp = public_views.rueckruf(_req(data={"name": 'Nur "Name" <b>', "block": "b7"}))
     html = _render("b7", cookies=_flash(resp))
@@ -440,7 +424,6 @@ def test_error_is_inside_block_as_alert_and_tied_to_field():
     assert 'value="Nur &quot;Name&quot; &lt;b&gt;"' in name and "<b>" not in name
 
 
-@todo
 def test_success_is_inside_block_as_status():
     resp = public_views.rueckruf(_req(data={**GOOD, "block": "b7"}))
     html = _render("b7", cookies=_flash(resp))
@@ -449,14 +432,12 @@ def test_success_is_inside_block_as_status():
     assert "aria-invalid" not in html and 'value="Herr B"' not in html
 
 
-@todo
 def test_plain_partial_has_no_message_and_no_state_markup():
     html = _render()
     assert 'role="alert"' not in html and 'role="status"' not in html
     assert "aria-invalid" not in html and "aria-describedby" not in html
 
 
-@todo
 def test_partial_accessibility_contract():
     html = _render("b1")
     form = html[html.index("<form") : html.index("</form>")]
@@ -486,7 +467,6 @@ def test_partial_accessibility_contract():
     assert 'aria-labelledby="rueckruf-b1-title"' in html
 
 
-@todo
 def test_partial_works_without_js():
     """Форма — обычный POST: ни скрипта, ни обработчиков, кнопка `submit`."""
     src = PARTIAL_PATH.read_text(encoding="utf-8")
@@ -498,14 +478,12 @@ def test_partial_works_without_js():
 # ───────── «Anfrage» рисует партиал ─────────
 
 
-@todo
 def test_anfrage_template_includes_partial_and_has_no_own_form():
     src = ANFRAGE_PATH.read_text(encoding="utf-8")
-    assert f'{{% include "{PARTIAL}" %}}' in src
+    assert f'{{% include "{PARTIAL}" with aside=bc %}}' in src
     assert "storefront-rueckruf" not in src and "id_rc_" not in src
 
 
-@todo
 def test_anfrage_page_draws_the_block_once_with_state():
     resp = public_views.rueckruf(_req(data={"name": "Auf Anfrage"}))
     assert resp["Location"] == "/anfrage/#rueckruf"
@@ -519,7 +497,6 @@ def test_anfrage_page_draws_the_block_once_with_state():
 # ───────── кэш страниц ─────────
 
 
-@todo
 def test_page_with_block_is_never_cached(settings):
     """Ответ с формой несёт CSRF-токен — `pagecache` его не кладёт; значит, страницы
     с ПДн из куки в кэше быть не может, а кэшированной страницы с блоком не бывает."""
