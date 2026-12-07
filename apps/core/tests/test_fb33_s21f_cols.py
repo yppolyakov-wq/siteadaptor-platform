@@ -22,7 +22,11 @@ TILES = [
     {"value": "a", "label": "Aa", "hint": "", "checked": True},
     {"value": "b", "label": "Bb", "hint": "hint", "checked": False},
 ]
-GRID = re.compile(r'<div class="grid (grid-cols-\d) gap-2">')
+GRID = re.compile(r'<div class="grid (grid-cols-\S+) gap-2[^"]*">')
+#: 21f (a11y HIGH): «три там, где влезает» — колонки по ширине сетки, плитка не уже 6.5rem
+#: (схема w-20 + рамка и padding), потолок три; подписи переносятся внутри плитки
+THREE = "grid-cols-[repeat(auto-fill,minmax(max(6.5rem,calc((100%-1rem)/3)),1fr))]"
+THREE_DIV = f'<div class="grid {THREE} gap-2 [overflow-wrap:anywhere]">'
 
 
 def _tiles(**extra):
@@ -47,8 +51,24 @@ def test_other_cols_value_falls_back_to_two():
 
 def test_cols_three_gives_three_columns_and_nothing_else_changes():
     three = _tiles(cols=3)
-    assert GRID.search(three).group(1) == "grid-cols-3"
-    assert three.replace("grid grid-cols-3 gap-2", "grid grid-cols-2 gap-2") == _tiles()
+    assert GRID.search(three).group(1) == THREE
+    assert THREE_DIV in three
+    assert three.replace(THREE_DIV, '<div class="grid grid-cols-2 gap-2">') == _tiles()
+
+
+def test_three_columns_fit_the_width_and_never_exceed_three():
+    """Не жёсткие три колонки: auto-fill по ширине, минимум плитки ≥ схемы w-20 (5rem) + рамка
+    и padding, а доля — треть ширины без двух зазоров gap-2 (потолок три)."""
+    assert "grid-cols-3" not in GRID.search(_tiles(cols=3)).group(0)
+    assert "auto-fill" in THREE and "calc((100%-1rem)/3)" in THREE
+    rem = float(re.search(r"max\(([\d.]+)rem", THREE).group(1))
+    assert rem >= 5 + 2 * 0.5 + 2 * 0.125  # w-20 + p-2 × 2 + border-2 × 2 = 6.25rem
+
+
+def test_three_column_class_is_built_into_app_css():
+    css = (ROOT / "static/css/app.css").read_text()
+    assert "grid-template-columns:repeat(auto-fill,minmax(max(6.5rem," in css
+    assert ".\\[overflow-wrap\\:anywhere\\]{overflow-wrap:anywhere}" in css
 
 
 @pytest.mark.parametrize(
@@ -62,7 +82,7 @@ def test_cols_three_gives_three_columns_and_nothing_else_changes():
     ],
 )
 def test_team_gallery_faq_views_are_three_columns(query):
-    assert GRID.search(_view_tiles(_panel(_get(_browser(), query)))).group(1) == "grid-cols-3"
+    assert GRID.search(_view_tiles(_panel(_get(_browser(), query)))).group(1) == THREE
 
 
 @pytest.mark.parametrize(
