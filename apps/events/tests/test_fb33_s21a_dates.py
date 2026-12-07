@@ -14,6 +14,7 @@ from __future__ import annotations
 import re
 import uuid
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 import pytest
 from django.contrib.sessions.middleware import SessionMiddleware
@@ -114,6 +115,7 @@ def test_event_date_tile_name_is_not_reused():
 # ───────────── «noch N Plätze» ─────────────
 
 
+@RED
 def test_low_seats_are_amber_and_many_are_gray():
     sid = uuid.uuid4()
     head = _event(days=3, series_id=sid)
@@ -121,11 +123,13 @@ def test_low_seats_are_amber_and_many_are_gray():
     many = _event(days=17, series_id=sid, capacity=30)
     _sell(few, 7)  # 3 места — янтарный
     block = _dates_block(_detail(head))
-    assert re.search(r"text-amber-700[^>]*>\s*noch 3 Plätze", block)
-    assert re.search(r"text-gray-500[^>]*>\s*noch 30 Plätze", block)
+    # ревью 21a: ≥ 4,5:1 и на подложках Look'ов (#f6efe1, #f4f1ea)
+    assert re.search(r"text-amber-800[^>]*>\s*noch 3 Plätze", block)
+    assert re.search(r"text-gray-600[^>]*>\s*noch 30 Plätze", block)
     assert many.pk  # 30 мест, ничего не продано — серый
 
 
+@RED
 def test_threshold_is_five_inclusive():
     sid = uuid.uuid4()
     head = _event(days=3, series_id=sid)
@@ -134,8 +138,8 @@ def test_threshold_is_five_inclusive():
     _sell(five, 5)
     _sell(six, 4)
     block = _dates_block(_detail(head))
-    assert re.search(r"text-amber-700[^>]*>\s*noch 5 Plätze", block)
-    assert re.search(r"text-gray-500[^>]*>\s*noch 6 Plätze", block)
+    assert re.search(r"text-amber-800[^>]*>\s*noch 5 Plätze", block)
+    assert re.search(r"text-gray-600[^>]*>\s*noch 6 Plätze", block)
 
 
 def test_one_seat_is_singular():
@@ -248,7 +252,6 @@ def test_calendar_is_a_table_with_header_scope_links_and_aria_current():
     html = _calendar(_detail(head, {"event_detail": {"dates_view": "kalender"}}))
     assert "<table" in html and html.count('<th scope="col"') >= 7
     assert re.search(r'<a [^>]*href="#termine-d-\d{4}-\d{2}-\d{2}"', html)
-    assert 'aria-current="date"' in html
     assert "Vorheriger Monat" in html or "Nächster Monat" in html
     assert "<script" not in html and "onclick" not in html
 
@@ -286,3 +289,139 @@ def test_tour_detail_has_no_dates_view_markup():
     root = Path(__file__).resolve().parents[3] / "templates" / "storefront"
     tour = (root / "tour_detail.html").read_text(encoding="utf-8")
     assert "data-dates-view" not in tour and "_event_dates.html" not in tour
+
+
+# ───────────── ревью 21a (HIGH + MEDIUM) ─────────────
+
+_TPL = Path(__file__).resolve().parents[3] / "templates" / "storefront"
+
+
+@RED
+def test_waitlist_cta_has_aa_contrast():
+    """HIGH: белый на `bg-amber-600` — 3,19:1; `bg-amber-700` — 5:1."""
+    sid = uuid.uuid4()
+    head = _event(days=3, series_id=sid)
+    full = _event(days=10, series_id=sid, capacity=2)
+    _sell(full, 2)
+    block = _dates_block(_detail(head))
+    assert "Warteliste" in block
+    assert "bg-amber-600" not in block
+    assert re.search(r'class="[^"]*bg-amber-700 [^"]*hover:bg-amber-800[^"]*">Warteliste', block)
+
+
+def _tier_event(sid, **kw):
+    return _event(days=10, series_id=sid, capacity=0, **kw)
+
+
+@RED
+def test_sold_out_follows_event_is_sold_out_for_tiers():
+    """MEDIUM: дата решает «распродано» как страница события (`is_sold_out`): тир с лимитом
+    распродан при capacity события 0 → «ausgebucht»/«Warteliste»."""
+    sid = uuid.uuid4()
+    head = _event(days=3, series_id=sid)
+    tiered = _tier_event(sid, tiers=[{"label": "Std", "price_cents": 2400, "capacity": 2}])
+    customer, _created = Customer.objects.get_or_create(email="gast@example.com")
+    Ticket.objects.create(
+        event=tiered,
+        customer=customer,
+        reference_code=f"E-{uuid.uuid4().hex[:8].upper()}",
+        quantity=2,
+        tier_label="Std",
+        status=Ticket.STATUS_CONFIRMED,
+    )
+    assert tiered.is_sold_out
+    block = _dates_block(_detail(head))
+    assert "ausgebucht" in block and "Warteliste" in block and "Tickets<" not in block
+
+
+@RED
+def test_sold_out_when_all_tiers_closed():
+    sid = uuid.uuid4()
+    head = _event(days=3, series_id=sid)
+    _tier_event(sid, tiers=[{"label": "Early", "price_cents": 1900, "until": "2020-01-01"}])
+    row = listing.event_dates(head, "")["rows"][0]
+    assert row["sold_out"] is True
+
+
+@RED
+def test_dates_text_is_not_light_gray():
+    """MEDIUM: серый текст раздела ≥ 4,5:1 на тёплых подложках — не `gray-400`/`gray-500`."""
+    for name in ("_event_dates.html", "_event_dates_seats.html"):
+        text = (_TPL / name).read_text(encoding="utf-8")
+        assert "text-gray-400" not in text and "text-gray-500" not in text, name
+
+
+def _rows_on(*days):
+    from zoneinfo import ZoneInfo
+
+    tz = ZoneInfo("Europe/Berlin")
+    return [{"local": datetime(d.year, d.month, d.day, 19, 0, tzinfo=tz)} for d in days]
+
+
+def _current(months):
+    return [c["iso"] for m in months for w in m["weeks"] for c in w if c and c["current"]]
+
+
+@RED
+def test_aria_current_is_today_in_berlin_not_first_date():
+    from datetime import date
+
+    rows = _rows_on(date(2027, 3, 10), date(2027, 3, 24), date(2027, 4, 7))
+    assert _current(listing.calendar_months(rows, today=date(2027, 3, 4))) == ["2027-03-04"]
+    assert _current(listing.calendar_months(rows, today=date(2027, 3, 10))) == ["2027-03-10"]
+    assert _current(listing.calendar_months(rows, today=date(2027, 2, 27))) == []
+
+
+@RED
+def test_aria_current_render_by_value():
+    from zoneinfo import ZoneInfo
+
+    berlin = ZoneInfo("Europe/Berlin")
+    sid = uuid.uuid4()
+    head = _event(days=3, series_id=sid)
+    _event(days=45, series_id=sid)  # месяц без сегодняшнего дня
+    html = _calendar(_detail(head, {"event_detail": {"dates_view": "kalender"}}))
+    assert 'aria-current="date"' not in html
+    today = timezone.localtime(timezone.now(), berlin)
+    late = today.replace(hour=23, minute=59, second=0, microsecond=0)
+    if late <= timezone.now():
+        pytest.skip("последняя минута суток по Берлину")
+    _event(series_id=sid, starts_at=late)
+    html = _calendar(_detail(head, {"event_detail": {"dates_view": "kalender"}}))
+    tags = re.findall(r'<[a-z]+ [^>]*aria-current="date"[^>]*>', html)
+    assert len(tags) == 1 and f'href="#termine-d-{today.date().isoformat()}"' in tags[0]
+
+
+@RED
+def test_calendar_anchor_targets_have_scroll_margin():
+    head, _rest = _series()
+    html = _calendar(_detail(head, {"event_detail": {"dates_view": "kalender"}}))
+    tags = re.findall(r'<[a-z]+ [^>]*id="termine-[^>]*>', html)
+    assert tags and all("scroll-mt-24" in t for t in tags)
+
+
+@RED
+def test_calendar_day_link_name_has_month_and_times():
+    head, rest = _series()
+    html = _calendar(_detail(head, {"event_detail": {"dates_view": "kalender"}}))
+    from zoneinfo import ZoneInfo
+
+    first = timezone.localtime(rest[0].starts_at, ZoneInfo("Europe/Berlin"))
+    m = re.search(
+        rf'<a [^>]*href="#termine-d-{first.date().isoformat()}"[^>]*>(.*?)</a>', html, re.S
+    )
+    assert m
+    name = m.group(1)
+    assert name.lstrip().startswith(str(first.day))  # видимое число — первым (SC 2.5.3)
+    assert re.search(r'<span class="sr-only">[^<]*\d{4}', name)
+    assert "1 Uhrzeit" in name
+
+
+@RED
+def test_past_summary_keeps_a_visible_marker():
+    sid = uuid.uuid4()
+    head = _event(days=3, series_id=sid)
+    _event(days=-10, series_id=sid)
+    block = _dates_block(_detail(head))
+    m = re.search(r"<summary[^>]*>(.*?)</summary>", block, re.S)
+    assert m and re.search(r'<span aria-hidden="true"[^>]*data-dates-past-chevron', m.group(1))
