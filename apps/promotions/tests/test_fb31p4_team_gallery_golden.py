@@ -58,14 +58,14 @@ def _cfg(key, style, blocks):
 
 
 @pytest.mark.parametrize("blocks", [False, True], ids=["plain", "blocks"])
-@pytest.mark.parametrize("style", ["", "circles", "list", "compact", "duo"])
+@pytest.mark.parametrize("style", ["", "circles", "list", "compact", "duo", "karussell"])
 def test_team_page_looks_as_before(style, blocks):
     html = _render(public_views.team_page, _cfg("team", style, blocks))
     _check(f"team-{style or 'standard'}-{'blocks' if blocks else 'plain'}", html)
 
 
 @pytest.mark.parametrize("blocks", [False, True], ids=["plain", "blocks"])
-@pytest.mark.parametrize("style", ["", "strip", "large", "polaroid", "soft"])
+@pytest.mark.parametrize("style", ["", "strip", "large", "polaroid", "soft", "mosaik"])
 def test_gallery_page_looks_as_before(style, blocks):
     html = _render(public_views.gallery_page, _cfg("gallery", style, blocks))
     _check(f"gallery-{style or 'standard'}-{'blocks' if blocks else 'plain'}", html)

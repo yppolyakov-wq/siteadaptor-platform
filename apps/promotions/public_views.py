@@ -1269,11 +1269,15 @@ def gallery_page(request):
         # (заголовок уже на странице, ссылка вела бы сюда же).
         # DL-6: section_row — вид секции владельца (strip/large/…) действует
         # и на отдельной странице, а не только на главной.
+        # FB-33 21e (ревью HIGH): «Fotos zeigen» режет тизер главной, не саму страницу.
         {
             "site": site,
             "sections": [],
             "as_page": True,
-            "section_row": _page_section_row(site, "gallery"),
+            "section_row": {
+                **(_page_section_row(site, "gallery") or {"key": "gallery"}),
+                "photos": "",
+            },
         },
     )
 

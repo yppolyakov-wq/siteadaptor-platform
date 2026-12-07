@@ -10,8 +10,29 @@
   </div>
   {% endif %}
   {% comment %}UC6-6f/UC6-8: 5 видов по section_row.style — "" карточки | circles |
-     list | compact | duo (широкие карточки, фото сбоку).{% endcomment %}
-  {% if section_row.style == "duo" %}
+     list | compact | duo (широкие карточки, фото сбоку). FB-33 стопка 21 (21e): karussell —
+     карточки лентой в общем слайдере витрины (`data-sf-slider`, `_slider_script.html`):
+     стрелки и свайп, без автохода; без JS — горизонтальная прокрутка. Слайды не
+     интерактивны (ни ссылок, ни кнопок) — скрытые не попадают в порядок Tab.{% endcomment %}
+  {% if section_row.style == "karussell" %}
+  <div class="flex gap-4 overflow-x-auto snap-x snap-mandatory pb-2" role="region" aria-label="{% trans 'Our team' %}" tabindex="0" data-sf-slider>
+    {% for m in site.team %}
+      <figure class="snap-start shrink-0 w-40 sm:w-44 bg-white rounded-2xl shadow-sm overflow-hidden text-center">
+        <div class="aspect-square bg-gray-100">
+          {% if m.photo %}
+            <img src="{{ m.photo }}" alt="{{ m.name }}" loading="lazy" decoding="async" class="w-full h-full object-cover">
+          {% else %}
+            <div class="w-full h-full flex items-center justify-center text-3xl text-gray-300" aria-hidden="true">{{ m.name|first }}</div>
+          {% endif %}
+        </div>
+        <figcaption class="p-3">
+          <p class="font-semibold leading-tight">{{ m.name }}</p>
+          {% if m.role %}<p class="text-xs text-gray-500 mt-0.5"{% item_lang "team" forloop.counter0 "role" %}>{{ m.role }}</p>{% endif %}
+        </figcaption>
+      </figure>
+    {% endfor %}
+  </div>
+  {% elif section_row.style == "duo" %}
   <div class="grid md:grid-cols-2 gap-4">
     {% for m in site.team %}
       <figure class="flex items-center gap-4 bg-white rounded-2xl shadow-sm p-4">

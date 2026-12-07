@@ -41554,3 +41554,7 @@ msgid "%(n)s Uhrzeit"
 msgid_plural "%(n)s Uhrzeiten"
 msgstr[0] "%(n)s saat"
 msgstr[1] "%(n)s saat"
+
+#. FB-33 стопка 21 — 21e (ревью a11y HIGH): имя кнопки лайтбокса галереи при пустом alt
+msgid "Foto %(n)s vergrößern"
+msgstr "Fotoğraf %(n)s büyüt"

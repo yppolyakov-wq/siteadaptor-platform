@@ -1003,6 +1003,9 @@ def render_block(context, block):
         row = {"key": base}
         if isinstance(data, dict) and data.get("style"):
             row["style"] = data["style"]
+        if base == "gallery" and isinstance(data, dict):
+            # FB-33 стопка 21 (21e): «Fotos zeigen» и «Abstand» ссылочного блока галереи
+            row.update(siteconfig.gallery_view_settings(data))
         if base == "faq" and isinstance(data, dict) and data.get("source"):
             # FB-33 M2b-2b: свои вопросы объекта страницы — свой партиал (без data-edit канвы)
             from apps.core import object_faq
@@ -1092,13 +1095,48 @@ def text_width_class(context, default="narrow"):
 
 
 @register.simple_tag(name="grid_classes")
-def grid_classes(site, key):
+def grid_classes(site, key, gap="", plain=False):
     """M20R-1: purge-safe Tailwind-грид секции `key` из site_config.
 
     Использование: <div class="{% grid_classes site 'products' %}">. Раскладка —
     из layout секции (пресет+override) или её дефолта (без визуальной регрессии).
+    FB-33 стопка 21 (21e): `gap=` — свой «Abstand» ссылочного блока (ось `layout.gap`,
+    только значение из `LAYOUT_GAPS`; пусто — отступ секции). Ревью 21e: `plain=True` —
+    своя жёсткая сетка вида (Mosaik): scroll/balance секции игнорируются.
     """
-    return siteconfig.grid_class_string(siteconfig.section_layout(site, key))
+    layout = siteconfig.section_layout(site, key)
+    if plain:
+        layout = {k: v for k, v in layout.items() if k not in ("scroll", "balance")}
+    if gap in siteconfig.LAYOUT_GAPS:
+        layout = {**layout, "gap": gap}
+    return siteconfig.grid_class_string(layout)
+
+
+@register.simple_tag(name="gap_class")
+def gap_class(gap, default):
+    """Ревью 21e: класс «Abstand» вида из `siteconfig` (тот же источник, что у сетки);
+    нет/чужой ключ — прежний литерал вида `default`."""
+    return siteconfig._GRID_GAP.get(gap, default) if gap in siteconfig.LAYOUT_GAPS else default
+
+
+@register.simple_tag(name="mosaik_big")
+def mosaik_big(site, key):
+    """Ревью 21e: крупная плитка 2×2 «Mosaik» — только если на планшетном шаге ≥ 2 колонок
+    (иначе `col-span-2` дал бы неявную колонку); пусто — плитка как все."""
+    sm = siteconfig.grid_cols_triplet(siteconfig.section_layout(site, key))[1]
+    return "sm:col-span-2 sm:row-span-2" if sm >= 2 else ""
+
+
+@register.filter(name="photos_limit")
+def photos_limit(items, n):
+    """FB-33 стопка 21 (21e): «Fotos zeigen» — первые `n` фото; нет числа — все."""
+    try:
+        n = int(n)
+    except (TypeError, ValueError):
+        return items
+    if n <= 0 or not isinstance(items, (list, tuple)):
+        return items
+    return items[:n]
 
 
 @register.simple_tag(name="grid_attrs")
