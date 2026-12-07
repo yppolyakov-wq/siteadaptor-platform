@@ -176,6 +176,88 @@ def test_home_has_the_link_tile_to_the_page_with_the_form():
     assert state["anchor"] == "rueckruf"
 
 
+# ───────────── якорь плитки и перехода (ревью MEDIUM 3) ─────────────
+
+
+def _anfrage_tenant(*rows):
+    return _tenant(site_config={"page_blocks": {"anfrage": list(rows)}})
+
+
+def _tile_labels(tenant) -> list:
+    from apps.core import hero_tiles
+
+    return [str(t["label"]) for t in hero_tiles.tiles_for("handwerker", tenant)]
+
+
+def _get_target(tenant) -> str:
+    from apps.jobs import public_views
+
+    return public_views.rueckruf(_request(tenant, "/rueckruf/"))["Location"]
+
+
+def _post_fallback_target(tenant) -> str:
+    """POST с чужим `next` и пустым телефоном: лида нет, редирект — запасной переход."""
+    from apps.jobs import public_views
+    from apps.jobs.tests.test_fb33_s21c1_rueckruf import _req
+
+    data = {"name": "Herr B", "phone": "", "next": "https://evil.example/x"}
+    return public_views.rueckruf(_req(data=data, tenant=tenant))["Location"]
+
+
+_TILE = "Rückruf anfordern"
+_SCENES = {
+    "default": ((), "/anfrage/#rueckruf", True),
+    "own_id": (({"key": KEY, "id": "r7", "enabled": True},), "/anfrage/#rueckruf-r7", True),
+    "default_row_saved": (
+        ({"key": KEY, "id": siteconfig.RUECKRUF_DEFAULT_ID, "enabled": True},),
+        "/anfrage/#rueckruf",
+        True,
+    ),
+    "hidden": (({"key": KEY, "id": "r7", "enabled": False},), "/anfrage/", False),
+    "hidden_on_mobile": (
+        ({"key": KEY, "id": "r7", "enabled": True, "hidden_on": ["mobile"]},),
+        "/anfrage/",
+        False,
+    ),
+}
+
+
+def _scenes(*red):
+    """Сцены теста; красные до правки (`red`) — strict xfail с причиной."""
+    return [
+        pytest.param(
+            name,
+            marks=pytest.mark.xfail(strict=True, reason="21c2 ревью MEDIUM 3: якорь — константа"),
+        )
+        if name in red
+        else name
+        for name in sorted(_SCENES)
+    ]
+
+
+@pytest.mark.parametrize("scene", _scenes("own_id", "hidden", "hidden_on_mobile"))
+def test_get_goes_to_the_anchor_of_the_first_visible_row(scene):
+    rows, target, _tile = _SCENES[scene]
+    assert _get_target(_anfrage_tenant(*rows)) == target
+
+
+@pytest.mark.parametrize("scene", _scenes("own_id", "hidden", "hidden_on_mobile"))
+def test_fallback_after_a_bad_next_goes_to_the_same_anchor(scene):
+    rows, target, _tile = _SCENES[scene]
+    assert _post_fallback_target(_anfrage_tenant(*rows)) == target
+
+
+@pytest.mark.parametrize("scene", _scenes("hidden", "hidden_on_mobile"))
+def test_tile_shows_only_when_a_visible_row_exists(scene):
+    rows, _target, tile = _SCENES[scene]
+    assert (_TILE in _tile_labels(_anfrage_tenant(*rows))) is tile
+
+
+def test_tile_and_target_stay_off_when_the_module_is_off():
+    off = _tenant(jobs=False)
+    assert _TILE not in _tile_labels(off)
+
+
 # ───────────── гейт модуля jobs (Л10) ─────────────
 
 
