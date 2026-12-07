@@ -61,6 +61,8 @@ S21_MSGIDS = (
     "Art der Antwort ändern?",
     "Bisherige Antworten auf diese Frage passen dann nicht mehr zur neuen Art der Antwort.",
     "Trotzdem ändern",
+    # 21e (ревью a11y HIGH, коммит координатора)
+    "Foto %(n)s vergrößern",
     # 21i
     "Veranstaltung ist vorbei",
     "Diese Veranstaltung hat bereits stattgefunden. Eine Buchung ist nicht mehr möglich.",
