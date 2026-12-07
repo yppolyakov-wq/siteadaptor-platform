@@ -620,3 +620,47 @@ def test_dropped_view_leaves_a_warning_with_the_address(site, caplog, monkeypatc
     assert len(hits) == 1, caplog.messages
     assert str(obj.pk) in hits[0] and "event" in hits[0]
     assert "geheim-wert" not in " ".join(caplog.messages)
+
+
+# ───────────── проверочный круг ревью 21a2: MEDIUM-1, LOW-1 ─────────────
+
+_MEDIUM1 = "21a2 ревью MEDIUM-1: любая операция снимает выбранный вид, равный новому общему"
+
+
+@pytest.mark.xfail(strict=True, reason=_MEDIUM1)
+@pytest.mark.parametrize("own", [False, True])
+def test_chosen_view_survives_other_ops_after_the_shared_view_changed(site, monkeypatch, own):
+    """Общий Kacheln → у события выбран Kalender → общий сохранили как Kalender в другом
+    месте → тумблер в черновике события и Save: ключ `kalender` остаётся (снимает ключ только
+    операция, которая сама меняет вид)."""
+    user = full_rights(monkeypatch)
+    set_config(site, event_detail={"dates_view": "kacheln"})
+    obj = _own_event(site, user)[0] if own else event()
+    code = _code("event", obj)
+    o = Owner(site, user)
+    o.op(code, "update", ref=ROW, fields={FIELD: "kalender"})
+    assert o.own(code)["copy"]["sections"][FIELD] == "kalender"
+    set_config(site, event_detail={"dates_view": "kalender"})
+    o.op(code, "toggle", ref="groups")
+    assert o.own(code)["copy"]["sections"][FIELD] == "kalender"
+    assert _row(o.own(code)["items"])[FIELD] == "kalender"
+    assert o.commit(code, force=True)[0]
+    assert stored(obj)["sections"][FIELD] == "kalender"
+
+
+def test_reset_then_round_trip_leaves_no_copy(site, monkeypatch):
+    """«Zurücksetzen» своей копии с ключом и туда-обратно вида — копии в черновике нет, после
+    Save событие следует общей структуре."""
+    user = full_rights(monkeypatch)
+    set_config(site, event_detail={"dates_view": "kacheln"})
+    obj, _r = _own_event(site, user, dates_view="kalender")
+    code = _code("event", obj)
+    o = Owner(site, user)
+    o.op(code, "reset")
+    o.op(code, "update", ref=ROW, fields={FIELD: "zeilen"})
+    o.op(code, "update", ref=ROW, fields={FIELD: "kacheln"})
+    draft = o.own(code)
+    assert draft["reset"] is True and draft["copy"] is None
+    assert o.commit(code)[0]
+    obj.refresh_from_db()
+    assert os_.state_of(obj) != os_.STATE_OWN
