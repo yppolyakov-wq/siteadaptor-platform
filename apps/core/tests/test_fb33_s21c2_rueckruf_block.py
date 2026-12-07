@@ -390,7 +390,6 @@ def _old_anfrage_draft():
     return b, req, config
 
 
-@pytest.mark.xfail(strict=True, reason="21c2 MEDIUM: умолчание строки ломает отпечаток")
 def test_draft_opened_before_the_default_row_is_clean():
     from apps.core import aufbau_draft
 
@@ -399,7 +398,6 @@ def test_draft_opened_before_the_default_row_is_clean():
     assert state["conflict"] is False and state["count"] == 0
 
 
-@pytest.mark.xfail(strict=True, reason="21c2 MEDIUM: умолчание строки ломает отпечаток")
 def test_draft_opened_before_the_default_row_saves_without_conflict():
     b, _req, _config = _old_anfrage_draft()
     b.post(seite="anfrage", op="add", type="text")
@@ -410,3 +408,13 @@ def test_draft_opened_before_the_default_row_saves_without_conflict():
     cfg = siteconfig.normalize(Tenant.objects.get(pk=b.tenant.pk).site_config)
     rows = siteconfig.page_rows(cfg, "anfrage")
     assert [r["key"] for r in rows].count(KEY) == 1 and "text" in [r["key"] for r in rows]
+
+
+def test_row_hidden_elsewhere_is_still_a_conflict_for_the_old_draft():
+    """Снимается только неизменённое умолчание: строку скрыли в другом месте — конфликт."""
+    from apps.core import aufbau_draft
+
+    _b, req, config = _old_anfrage_draft()
+    hidden = {**siteconfig.rueckruf_default_row(), "enabled": False}
+    config = siteconfig.normalize({**config, "page_blocks": {"anfrage": [hidden]}})
+    assert aufbau_draft.info(req, config, "anfrage")["conflict"] is True
