@@ -445,7 +445,8 @@ def test_team_trust_five_styles_registry():
     """UC6-8: team/trust дотянуты до 5 видов (Standard + 4 в реестре)."""
     for key in ("team", "trust"):
         # DS-3b: trust получил шестой вид «compact» (рейтинг+цитаты+marks в полосе).
-        assert len(siteconfig.SECTION_STYLES[key]) == (5 if key == "trust" else 4), key
+        # FB-33 стопка 21 (M0-9): team — + «karussell»
+        assert len(siteconfig.SECTION_STYLES[key]) == 5, key
         for st in siteconfig.SECTION_STYLES[key]:
             assert st in siteconfig.SECTION_STYLE_LABELS, (key, st)
 

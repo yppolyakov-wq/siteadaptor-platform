@@ -86,7 +86,8 @@ def test_panel_writes_and_the_page_draws_the_style(settings):
 def test_home_sections_with_views_get_a_style_field(key):
     assert key in siteconfig.SECTION_STYLES
     fields = site_schema.section_style_fields({"key": key, "style": ""})
-    assert [f["name"] for f in fields] == ["style"]
+    extra = ["photos", "gap"] if key == "gallery" else []  # FB-33 стопка 21 (M0-9)
+    assert [f["name"] for f in fields] == ["style", *extra]
     assert site_schema.section_style_fields({"key": key, "id": "x"}) == []  # свой блок — нет
 
 

@@ -233,7 +233,9 @@ def test_window_writes_what_view_and_limit_of_a_builtin_list():
 
 @pytest.mark.parametrize("key", site_schema.STYLE_SECTIONS)
 def test_section_style_has_its_field_in_the_window(key):
-    assert [f["name"] for f in site_schema.section_style_fields({"key": key})] == ["style"]
+    # FB-33 стопка 21 (M0-9): у галереи под видом — «Fotos zeigen» и «Abstand»
+    extra = ["photos", "gap"] if key == "gallery" else []
+    assert [f["name"] for f in site_schema.section_style_fields({"key": key})] == ["style", *extra]
 
 
 def test_removed_liste_fields_are_window_fields():

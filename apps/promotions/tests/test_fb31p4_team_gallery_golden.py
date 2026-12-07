@@ -108,6 +108,7 @@ def test_panel_offers_the_section_views_and_saves_them():
         "list",
         "compact",
         "duo",
+        "karussell",  # FB-33 стопка 21 (M0-9)
     ]
     b = Browser(tenant)
     b.post(seite="team", op="mainview", ref="main", value="list")
