@@ -17,6 +17,7 @@ from django.contrib.messages import get_messages
 from django.contrib.messages.middleware import MessageMiddleware
 from django.contrib.sessions.middleware import SessionMiddleware
 from django.core import signing
+from django.core.cache import cache
 from django.http import Http404
 from django.template.loader import render_to_string
 from django.test import RequestFactory
@@ -270,10 +271,131 @@ def test_result_is_not_a_django_message():
     reason="закрывает срез 21c2 (ответ владельца 25): двойной клик — два лида",
 )
 def test_double_submit_makes_one_lead():
-    ip = _ip()
-    public_views.rueckruf(_req(data=GOOD, ip=ip))
-    public_views.rueckruf(_req(data=GOOD, ip=ip))
+    """Ответ 25: то же имя и телефон на том же бизнесе в течение 30 с — один лид, второй
+    POST получает тот же «Danke». (21c2: бизнес у обоих запросов один — как у двойного клика;
+    прежний текст замка брал по новому бизнесу на запрос.)"""
+    ip, t = _ip(), _tenant()
+    public_views.rueckruf(_req(data=GOOD, ip=ip, tenant=t))
+    resp = public_views.rueckruf(_req(data=GOOD, ip=ip, tenant=t))
     assert Job.objects.count() == 1
+    assert _state(resp)["ok"] is True
+
+
+S21C2 = pytest.mark.xfail(strict=True, reason="срез 21c2: хвосты ревью 21c1")
+
+
+@S21C2
+def test_double_submit_ignores_case_and_spaces_but_not_other_people():
+    t = _tenant()
+    public_views.rueckruf(_req(data=GOOD, tenant=t))
+    public_views.rueckruf(_req(data={"name": " herr b ", "phone": "0151222"}, tenant=t))
+    assert Job.objects.count() == 1
+    public_views.rueckruf(_req(data={**GOOD, "phone": "0151 333"}, tenant=t))
+    public_views.rueckruf(_req(data={**GOOD, "name": "Frau C"}, tenant=t))
+    public_views.rueckruf(_req(data=GOOD))  # другой бизнес
+    assert Job.objects.count() == 4
+
+
+@S21C2
+def test_double_submit_window_is_30_seconds_and_ends():
+    assert public_views.RUECKRUF_REPEAT_WINDOW == 30
+    t = _tenant()
+    public_views.rueckruf(_req(data=GOOD, tenant=t))
+    cache.delete(public_views._rueckruf_repeat_key(t, GOOD["name"], GOOD["phone"]))  # окно вышло
+    public_views.rueckruf(_req(data=GOOD, tenant=t))
+    assert Job.objects.count() == 2
+
+
+@S21C2
+def test_double_submit_mark_keeps_no_personal_data():
+    t = _tenant()
+    key = public_views._rueckruf_repeat_key(t, GOOD["name"], GOOD["phone"])
+    assert GOOD["name"] not in key and "0151" not in key and len(key) < 120
+
+
+def test_failed_lead_frees_the_repeat_mark(monkeypatch):
+    """Сбой записи лида: отметка повтора снята — повторная отправка создаёт лид."""
+    t = _tenant()
+    real = public_views.services.create_job
+
+    def boom(**k):
+        raise RuntimeError("db down")
+
+    monkeypatch.setattr(public_views.services, "create_job", boom)
+    with pytest.raises(RuntimeError):
+        public_views.rueckruf(_req(data=GOOD, tenant=t))
+    monkeypatch.setattr(public_views.services, "create_job", real)
+    public_views.rueckruf(_req(data=GOOD, tenant=t))
+    assert Job.objects.count() == 1
+
+
+@S21C2
+def test_repeat_mark_failure_still_makes_the_lead(monkeypatch, caplog):
+    """Кэш недоступен: лид важнее защиты от повтора."""
+
+    class Down:
+        def __getattr__(self, name):
+            raise ConnectionError("redis down")
+
+    monkeypatch.setattr(public_views, "cache", Down())
+    with caplog.at_level("WARNING"):
+        resp = public_views.rueckruf(_req(data=GOOD))
+    assert Job.objects.count() == 1 and resp.status_code == 302
+    assert "rueckruf" in caplog.text
+
+
+@S21C2
+def test_same_block_twice_in_one_request_draws_one_form():
+    """Хвост 1: блок без id (и любой повтор id) второй раз форму не рисует — id полей на
+    странице не повторяются."""
+    for bid in ("", "b1"):
+        request = _req("get", "/kontakt/")
+        first = render_to_string(PARTIAL, {"block_id": bid}, request=request)
+        second = render_to_string(PARTIAL, {"block_id": bid}, request=request)
+        assert "data-callback" in first and second.strip() == ""
+    request = _req("get", "/kontakt/")
+    html = "".join(
+        render_to_string(PARTIAL, {"block_id": bid}, request=request) for bid in ("", "b1", "b2")
+    )
+    ids = re.findall(r'\bid="([^"]+)"', html)
+    assert html.count("data-callback") == 3 and len(ids) == len(set(ids))
+
+
+@S21C2
+def test_title_and_message_ids_never_meet_a_block_anchor():
+    """Хвост 2: id заголовка и сообщения не совпадают с якорем другого блока (блок с id
+    `title` или `msg` рядом с блоком страницы «Anfrage»)."""
+    anchor = re.compile(r"rueckruf(-[A-Za-z0-9_-]{1,40})?")
+    for bid in ("", "title", "msg", "b1-title"):
+        state = public_views.rueckruf_state(_req("get", "/kontakt/"), bid)
+        for sub in (state["title_id"], state["msg_id"]):
+            assert sub.startswith(state["anchor"]) and not anchor.fullmatch(sub), sub
+    request = _req("get", "/kontakt/")
+    html = "".join(
+        render_to_string(PARTIAL, {"block_id": bid}, request=request)
+        for bid in ("", "title", "msg")
+    )
+    ids = re.findall(r'\bid="([^"]+)"', html)
+    assert len(ids) == len(set(ids))
+    for labelled in re.findall(r'aria-labelledby="([^"]+)"', html):
+        assert ids.count(labelled) == 1
+
+
+@S21C2
+@pytest.mark.parametrize("how", ["query", "context"])
+def test_preview_neither_shows_nor_consumes_the_outcome(how):
+    """Хвост 3: предпросмотр Студии и «Vorschau» окна итог не показывает и куку не тратит —
+    посетитель (или владелец на настоящей витрине) увидит его после."""
+    resp = public_views.rueckruf(_req(data={**GOOD, "block": "b1", "next": "/kontakt/"}))
+    cookies = _flash(resp)
+    if how == "query":
+        request = _req("get", "/kontakt/", data={"preview": "1"}, cookies=cookies)
+        html = render_to_string(PARTIAL, {"block_id": "b1"}, request=request)
+    else:
+        request = _req("get", "/kontakt/", cookies=cookies)
+        html = render_to_string(PARTIAL, {"block_id": "b1", "is_preview": True}, request=request)
+    assert "data-callback" in html and 'role="status"' not in html
+    assert _state(resp, "b1", "/kontakt/")["ok"] is True  # настоящая витрина — итог на месте
 
 
 # ───────── кука возврата ─────────
@@ -485,7 +607,8 @@ def test_outcome_is_described_by_section_in_focus(kind):
 def test_section_without_outcome_has_no_describedby(bid):
     html = _render(bid)
     section = re.search(r"<section[^>]*>", html).group(0)
-    assert "aria-describedby" not in section and "-msg" not in html
+    assert "aria-describedby" not in section
+    assert "-msg" not in html and ".msg" not in html
 
 
 def test_partial_accessibility_contract():
@@ -528,9 +651,9 @@ def test_partial_works_without_js():
 # ───────── «Anfrage» рисует партиал ─────────
 
 
-def test_anfrage_template_includes_partial_and_has_no_own_form():
+def test_anfrage_template_has_no_own_form():
+    """21c2: блок — строка страницы (`page_blocks`), шаблон сам его не вставляет."""
     src = ANFRAGE_PATH.read_text(encoding="utf-8")
-    assert f'{{% include "{PARTIAL}" with aside=bc %}}' in src
     assert "storefront-rueckruf" not in src and "id_rc_" not in src
 
 

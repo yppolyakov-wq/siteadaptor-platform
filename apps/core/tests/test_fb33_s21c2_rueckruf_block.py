@@ -1,0 +1,346 @@
+"""FB-33 стопка 21, срез 21c2 — блок «Rückruf» в реестрах.
+
+План — `docs/fb33-stack21-plan-2026-12-07.md` §5 «21c», §7, §11 ответы 5, 7, 20, §12 Л10/Л13/Л31,
+§13 ревью №4 и №13. Замки: ключ блока во всех реестрах; на главной, подтверждении и 404 блока
+нет (поля ввода: `FORM_BLOCKS`, кэш главной); модуль заявок выключен — блока нет ни в «+ Block»,
+ни на странице; старый конфиг «Anfrage» без строки «Rückruf» рисует блок умолчанием строк хоста
+(без переноса данных), удаление строки на «Anfrage» — скрытие; на «Kontakt» у блока нет «Felder».
+"""
+
+import re
+from pathlib import Path
+
+import pytest
+from django.conf import settings as dj_settings
+from django.template import Context, Template
+from django.test import RequestFactory
+
+from apps.core import block_catalog, block_window, confirmation_page, not_found_page, site_schema
+from apps.tenants import siteconfig
+from apps.tenants.templatetags import siteui
+from apps.tenants.tests.factories import TenantFactory
+
+pytestmark = pytest.mark.django_db
+
+KEY = "rueckruf"
+RED = pytest.mark.xfail(strict=True, reason="срез 21c2: поведения ещё нет (замок до кода)")
+PARTIAL = "storefront/sections/_block_rueckruf.html"
+TEMPLATES = Path(dj_settings.BASE_DIR) / "templates" / "storefront"
+
+
+@pytest.fixture(autouse=True)
+def _urlconf(settings):
+    settings.ROOT_URLCONF = "config.urls_tenant"
+
+
+def _tenant(jobs=True, **kw):
+    kw.setdefault("disabled_modules", [] if jobs else ["jobs"])
+    return TenantFactory.build(**kw)
+
+
+def _request(tenant, path="/kontakt/"):
+    request = RequestFactory().get(path)
+    request.tenant = tenant
+    return request
+
+
+def _render_block(tenant, block, path="/kontakt/"):
+    tpl = Template("{% load siteui %}{% render_block block %}")
+    return tpl.render(Context({"request": _request(tenant, path), "block": block}))
+
+
+def _render_host(tenant, host, path):
+    tpl = Template("{% load siteui %}{% page_blocks host %}")
+    return tpl.render(Context({"request": _request(tenant, path), "host": host}))
+
+
+def _block(bid="r1", **kw):
+    return {"key": KEY, "id": bid, "enabled": True, "data": {}, **kw}
+
+
+# ───────────── реестры ─────────────
+
+
+@RED
+def test_every_registry_knows_the_key():
+    assert KEY in siteconfig.REPEATABLE_BLOCKS and siteconfig.cblock_type(KEY) == KEY
+    assert str(siteconfig.CBLOCK_LABELS[KEY]) == "Rückruf"
+    assert siteui.CBLOCK_TEMPLATES[KEY] == PARTIAL
+    fam = block_catalog.family_of(KEY)
+    assert fam is not None and fam.members == ((KEY, block_catalog.CBLOCK),)
+    entry = block_catalog.library_entry(KEY)
+    assert entry is not None and entry.page_only and entry.group == "formulare"
+    assert block_catalog.menu_label(KEY) == "Rückruf"
+
+
+def test_block_keeps_no_data_of_its_own():
+    """Своих данных у блока нет: мусор и чужие поля до конфига не доходят."""
+    row = siteconfig._clean_cblock(
+        {"key": KEY, "id": "r1", "data": {"title": "x", "phone": "1", "style": "band"}}
+    )
+    assert row["data"] == {} and row["id"] == "r1" and row["enabled"] is True
+    assert block_catalog.switch_options(KEY) == []  # семья из одного блока — менять вид не на что
+
+
+# ───────────── где блока нет: главная, подтверждение, 404 ─────────────
+
+
+@RED
+def test_block_is_a_form_block_of_confirmation_and_404():
+    """Л13: блок с полями ввода — в наборе подтверждения, 404 берёт тот же набор."""
+    assert KEY in confirmation_page.FORM_BLOCKS
+    assert KEY in not_found_page.FORM_BLOCKS
+
+
+@RED
+@pytest.mark.parametrize("host", ["home", "confirmation", "not_found"])
+def test_hosts_without_input_ban_the_block(host):
+    assert KEY in siteconfig.banned_blocks(host)
+    code = {"home": "home"}.get(host, host)
+    assert KEY not in dict(site_schema.add_options(code))
+
+
+@pytest.mark.parametrize("host", ["message", "anfrage", "info", "catalog", "promo_detail"])
+def test_other_pages_allow_the_block(host):
+    assert KEY not in siteconfig.banned_blocks(host)
+
+
+@RED
+def test_add_menu_offers_the_block_on_pages_in_the_forms_group():
+    for code in ("contact", "anfrage", "text"):
+        assert KEY in dict(site_schema.add_options(code)), code
+    groups = {g["key"]: dict(g["options"]) for g in site_schema.add_groups("contact")}
+    assert groups["formulare"][KEY] == "Rückruf"
+    assert KEY not in {k for g in site_schema.add_groups("home") for k, _lab in g["options"]}
+
+
+@RED
+def test_normalize_drops_the_block_from_home_and_formless_hosts_and_keeps_it_on_pages():
+    """Любой писатель (Студия, импорт, старая вкладка): на главной и на страницах без полей
+    ввода блок не сохраняется; на обычной странице — остаётся."""
+    norm = siteconfig.normalize(
+        {
+            "sections": [_block("h1")],
+            "page_blocks": {
+                "message": [_block("m1")],
+                "confirmation": [_block("c1")],
+                "not_found": [_block("n1")],
+            },
+        }
+    )
+    assert not [s for s in norm["sections"] if s.get("key") == KEY]
+    blocks = norm["page_blocks"]
+    assert [b["id"] for b in blocks["message"] if b["key"] == KEY] == ["m1"]
+    assert not [b for b in blocks.get("confirmation") or [] if b["key"] == KEY]
+    assert not [b for b in blocks.get("not_found") or [] if b["key"] == KEY]
+
+
+@RED
+def test_home_template_never_draws_the_form_even_from_a_raw_config():
+    """Кэш главной (ответ 20): сырой блок в секциях главной не рисуется — токена CSRF нет."""
+    tenant = _tenant(site_config={"sections": [_block("h1")]})
+    norm = siteconfig.normalize(tenant.site_config)
+    html = "".join(_render_block(tenant, s) for s in norm["sections"] if isinstance(s, dict))
+    assert "data-callback" not in html and "csrfmiddlewaretoken" not in html
+
+
+@RED
+def test_home_has_the_link_tile_to_the_page_with_the_form():
+    """Ответ 20: на главной — плитка-ссылка «Rückruf anfordern» (гейт jobs); ведёт на приёмник,
+    его GET уходит на «Anfrage» к якорю блока по умолчанию."""
+    from apps.core import hero_tiles
+    from apps.jobs import public_views
+
+    tiles = [
+        t
+        for name in dir(hero_tiles)
+        if isinstance(getattr(hero_tiles, name), dict)
+        for group in getattr(hero_tiles, name).values()
+        if isinstance(group, list)
+        for t in group
+        if isinstance(t, dict) and t.get("key") == KEY
+    ]
+    assert tiles
+    for t in tiles:
+        assert str(t["label"]) == "Rückruf anfordern"
+        assert t["url"] == "storefront-rueckruf" and t["gate"] == "jobs"
+    resp = public_views.rueckruf(_request(_tenant(), "/rueckruf/"))
+    assert resp.status_code == 302 and resp["Location"] == "/anfrage/#rueckruf"
+    state = public_views.rueckruf_state(
+        _request(_tenant(), "/anfrage/"), siteconfig.RUECKRUF_DEFAULT_ID
+    )
+    assert state["anchor"] == "rueckruf"
+
+
+# ───────────── гейт модуля jobs (Л10) ─────────────
+
+
+@RED
+def test_module_off_block_is_not_offered():
+    off, on = _tenant(jobs=False), _tenant()
+    for code in ("contact", "text"):
+        assert KEY not in dict(site_schema.add_options(code, tenant=off)), code
+        assert KEY in dict(site_schema.add_options(code, tenant=on)), code
+    assert KEY not in {
+        k for g in site_schema.add_groups("contact", tenant=off) for k, _lab in g["options"]
+    }
+
+
+@RED
+def test_module_off_add_is_refused_and_module_on_adds():
+    items: list = []
+    with pytest.raises(site_schema.SchemaError):
+        site_schema.mutate(items, "contact", "add", block_type=KEY, tenant=_tenant(jobs=False))
+    assert items == []
+    ref = site_schema.mutate(items, "contact", "add", block_type=KEY, tenant=_tenant())
+    assert [it["key"] for it in items] == [KEY] and items[0]["id"] == ref
+
+
+@RED
+def test_module_off_block_is_not_drawn_and_sets_no_csrf_token():
+    html = _render_block(_tenant(jobs=False), _block())
+    assert html.strip() == ""
+    html = _render_block(_tenant(), _block())
+    assert "data-callback" in html and 'id="rueckruf-r1"' in html
+    assert "csrfmiddlewaretoken" in html
+
+
+@RED
+def test_module_off_keeps_the_stored_block():
+    """Выключенный модуль блок не стирает: модуль включат снова — блок на месте."""
+    norm = siteconfig.normalize({"page_blocks": {"message": [_block("m1")]}})
+    assert [b["key"] for b in norm["page_blocks"]["message"]] == [KEY]
+
+
+# ───────────── старые конфиги «Anfrage» (ревью №4) ─────────────
+
+
+@RED
+def test_old_config_without_the_row_gets_the_default_row():
+    """Строки «Rückruf» нет (ни показанной, ни скрытой) — блок стоит умолчанием, в хвосте."""
+    for config in ({}, {"page_blocks": {}}, {"page_blocks": {"anfrage": []}}):
+        rows = siteconfig.page_rows(siteconfig.normalize(config), "anfrage")
+        assert [(r["key"], r["id"], r["enabled"]) for r in rows] == [
+            (KEY, siteconfig.RUECKRUF_DEFAULT_ID, True)
+        ]
+    text = {"key": "text", "id": "t1", "enabled": True, "data": {"title": "Vorab"}}
+    rows = siteconfig.page_rows(
+        siteconfig.normalize({"page_blocks": {"anfrage": [text]}}), "anfrage"
+    )
+    assert [r["id"] for r in rows] == ["t1", siteconfig.RUECKRUF_DEFAULT_ID]
+
+
+@RED
+def test_default_row_is_stable_and_stores_nothing():
+    """Умолчание — с постоянным id и без текста: черновик «Seitenaufbau» сам не «меняется»,
+    а normalize ключ в конфиг не дописывает (переноса данных нет)."""
+    norm = siteconfig.normalize({})
+    assert "anfrage" not in (norm.get("page_blocks") or {})
+    one, two = siteconfig.page_rows(norm, "anfrage"), siteconfig.page_rows(norm, "anfrage")
+    assert one == two and one[0] is not two[0]
+    assert one[0]["data"] == {}
+    assert one == [siteconfig._clean_cblock(dict(r)) for r in one]  # уже в хранимой форме
+
+
+@RED
+@pytest.mark.parametrize("enabled", [True, False])
+def test_saved_row_wins_over_the_default(enabled):
+    """Строка сохранена (в том числе скрытая владельцем) — умолчания нет."""
+    saved = [_block("mine", enabled=enabled)]
+    rows = siteconfig.page_rows(
+        siteconfig.normalize({"page_blocks": {"anfrage": saved}}), "anfrage"
+    )
+    assert [(r["id"], r["enabled"]) for r in rows] == [("mine", enabled)]
+
+
+@pytest.mark.parametrize("host", ["message", "info", "catalog", "confirmation"])
+def test_other_hosts_get_no_default_row(host):
+    assert not [r for r in siteconfig.page_rows(siteconfig.normalize({}), host) if r["key"] == KEY]
+
+
+@RED
+def test_broken_rows_of_one_page_do_not_break_the_default():
+    """Битые данные одной записи: мусор в строках «Anfrage» — умолчание всё равно стоит."""
+    raw = {"page_blocks": {"anfrage": [None, "x", {"key": KEY}, {"id": "noкey"}, 7]}}
+    rows = siteconfig.page_rows(siteconfig.normalize(raw), "anfrage")
+    assert [r["key"] for r in rows].count(KEY) == 1
+
+
+@RED
+def test_deleting_the_last_row_on_anfrage_hides_it():
+    """Сброс владельцем: удалённая строка вернулась бы умолчанием — «удалить» на «Anfrage»
+    прячет последнюю строку «Rückruf» (скрытая строка хранится, умолчания нет)."""
+    items = siteconfig.page_rows(siteconfig.normalize({}), "anfrage")
+    ref = items[0]["id"]
+    site_schema.mutate(items, "anfrage", "delete", ref)
+    assert [(it["key"], it["enabled"]) for it in items] == [(KEY, False)]
+    norm = siteconfig.normalize({"page_blocks": {"anfrage": items}})
+    rows = siteconfig.page_rows(norm, "anfrage")
+    assert [(r["id"], r["enabled"]) for r in rows] == [(ref, False)]
+
+
+def test_deleting_one_of_two_rows_on_anfrage_and_any_row_elsewhere_removes_it():
+    items = [_block("a"), _block("b")]
+    site_schema.mutate(items, "anfrage", "delete", "a")
+    assert [it["id"] for it in items] == ["b"]
+    items = [_block("k")]
+    site_schema.mutate(items, "contact", "delete", "k")
+    assert items == []
+
+
+@RED
+def test_anfrage_page_draws_the_default_block_once_with_the_old_anchor():
+    """«Как сегодня»: якорь `#rueckruf` и id полей прежние; блок — после формы, один."""
+    html = _render_host(_tenant(), "anfrage", "/anfrage/")
+    assert html.count("data-callback") == 1 and html.count('id="rueckruf"') == 1
+    assert 'id="id_rc_name"' in html and 'name="next" value="/anfrage/"' in html
+    ids = re.findall(r'\bid="([^"]+)"', html)
+    assert len(ids) == len(set(ids))
+
+
+def test_anfrage_page_with_a_hidden_row_draws_no_form():
+    tenant = _tenant(site_config={"page_blocks": {"anfrage": [_block("mine", enabled=False)]}})
+    assert "data-callback" not in _render_host(tenant, "anfrage", "/anfrage/")
+
+
+@RED
+def test_anfrage_template_has_no_hard_wired_block():
+    """Форма — строка страницы, а не вставка шаблона: иначе владелец её не скроет."""
+    src = (TEMPLATES / "anfrage.html").read_text(encoding="utf-8")
+    assert "_block_rueckruf.html" not in src and "storefront-rueckruf" not in src
+    assert '{% page_blocks "anfrage"' in src
+
+
+# ───────────── «Kontakt»: блок без «Felder» (Л31) ─────────────
+
+
+@RED
+def test_contact_page_draws_the_block_and_returns_to_it():
+    tenant = _tenant(site_config={"page_blocks": {"message": [_block("k1")]}})
+    html = _render_host(tenant, "message", "/kontakt/")
+    assert html.count("data-callback") == 1 and 'id="rueckruf-k1"' in html
+    assert 'name="next" value="/kontakt/"' in html and 'name="block" value="k1"' in html
+
+
+@RED
+def test_two_blocks_on_one_page_share_no_id():
+    tenant = _tenant(site_config={"page_blocks": {"message": [_block("k1"), _block("k2")]}})
+    html = _render_host(tenant, "message", "/kontakt/")
+    ids = re.findall(r'\bid="([^"]+)"', html)
+    assert html.count("data-callback") == 2 and len(ids) == len(set(ids))
+
+
+@RED
+def test_block_has_no_felder_tab():
+    """Л31: вкладка «Felder» — только у строки формы «Anfrage» и корзины; у блока «Rückruf»
+    (на «Kontakt» и где угодно) полей для настройки нет."""
+    assert site_schema.form_of("message") == ""
+    tenant = TenantFactory(disabled_modules=[])
+    config = siteconfig.normalize({"page_blocks": {"message": [_block("k1")]}})
+    row = next(
+        b for b in site_schema.blocks_for(config, "contact", tenant=tenant) if b["key"] == KEY
+    )
+    assert row["cblock"] and row["label"] == "Rückruf"
+    felder = {part for part, tab in block_window.PART_TAB.items() if tab == "felder"}
+    assert not felder & set(block_window.parts(row, {}))
+    assert not row.get("fields")
