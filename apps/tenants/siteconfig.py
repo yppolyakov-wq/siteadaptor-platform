@@ -175,6 +175,9 @@ REPEATABLE_BLOCKS = (
     # так называется фикс-секция главной).
     "textpage",
     "contact_card",
+    # FB-33 стопка 21 (21b, P2-5, ответ 6): «Visitenkarte» — вид семьи «Kontakt & Öffnungszeiten»:
+    # карточка «So finden Sie uns» (та, что рядом с формой заявки) блоком на любой странице
+    "visitenkarte",
     # FB-33 M2c: «Schnellzugriff» — плитки-входы (запись, звонок, маршрут…) отдельным
     # блоком, а не внутри баннера (решение владельца 2026-11-19)
     "quick_links",
@@ -576,6 +579,12 @@ def _clean_textpage(d: dict) -> dict:
     }
 
 
+def _contact_style(d: dict) -> dict:
+    """Вид карточки контактов (`CONTACT_STYLES`); у «Visitenkarte» — запомненный от «Karte»
+    (FB-33 стопка 21, 21b): смена вида туда и обратно вид карты не теряет."""
+    return {"style": d["style"]} if d.get("style") in CONTACT_STYLES else {}
+
+
 def _photo_side(d: dict) -> dict:
     return {"side": d["side"]} if d.get("side") in ("left", "right") else {}
 
@@ -648,6 +657,7 @@ _INACTIVE_DONORS = {
     "text": _clean_textpage,
     "image_text": _clean_textpage,
     "textpage": _own_text_remembered,
+    "visitenkarte": _contact_style,  # FB-33 стопка 21 (21b)
 }
 
 
@@ -740,7 +750,9 @@ def _clean_cblock_own(key: str, d: dict) -> dict:
     if key == "textpage":
         return _clean_textpage(d)
     if key == "contact_card":
-        return {"style": d["style"]} if d.get("style") in CONTACT_STYLES else {}
+        return _contact_style(d)
+    if key == "visitenkarte":
+        return {}  # своих данных нет: карточка из настроек бизнеса; вид «Karte» помнится (ниже)
     if key == "spacer":
         # ST-7a: высота отступа — только НЕ-дефолтные валидные значения
         # ("" = py-6 как раньше → ключа нет, старые конфиги байт-в-байт).
@@ -1400,6 +1412,7 @@ CBLOCK_LABELS = {
     "banner": _("Banner"),
     "textpage": _("Textseite"),
     "contact_card": _("Kontakt & Öffnungszeiten"),
+    "visitenkarte": _("Visitenkarte"),  # FB-33 стопка 21 (21b)
     "quick_links": _("Schnellzugriff"),
     "site_search": _("Suche"),
     "faq_ref": _("FAQ anzeigen"),
@@ -2076,10 +2089,23 @@ def _log_dropped(key: str, host: str) -> None:
 NOT_FOUND_ONLY_BLOCKS = frozenset({"site_search"})
 
 
+#: FB-33 стопка 21 (21b, ревью плана №19 и ревью среза): страницы, где визитка уже стоит
+#: колонкой шаблона (`anfrage.html`, `message_contact.html`, `promotion_detail.html`) — блок
+#: «Visitenkarte» дублировал бы её (сверка с шаблонами — замок `test_fb33_s21_21b`)
+CARD_COLUMN_HOSTS = ("anfrage", "message", "promo_detail")
+
+
 def banned_blocks(host: str) -> frozenset:
     """Блоки, которых на хосте нет: у подтверждения — блоки с полями ввода, у страницы 404 —
     они же и «Liste»; «Suche» (`NOT_FOUND_ONLY_BLOCKS`) — везде, кроме 404 (главная —
-    `"home"`). Один вопрос для normalize, показа и «+ Block»."""
+    `"home"`); «Visitenkarte» — на хостах с колонкой визитки (`CARD_COLUMN_HOSTS`). Один
+    вопрос для normalize, показа и «+ Block». Хост своей структуры объекта (`promo:<hex>`)
+    отвечает запретами хоста своего типа (`promo_detail`) — проверочный круг 21b."""
+    if is_object_host(host):
+        from apps.core import object_structure
+
+        kind = object_structure.KINDS.get(host.split(":", 1)[0])
+        host = (kind.shared if kind is not None else "") or host
     if host == "not_found":
         from apps.core import not_found_page
 
@@ -2088,6 +2114,8 @@ def banned_blocks(host: str) -> frozenset:
         from apps.core.confirmation_page import FORM_BLOCKS
 
         return FORM_BLOCKS | NOT_FOUND_ONLY_BLOCKS
+    if host in CARD_COLUMN_HOSTS:
+        return NOT_FOUND_ONLY_BLOCKS | {"visitenkarte"}
     return NOT_FOUND_ONLY_BLOCKS
 
 

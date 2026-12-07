@@ -83,6 +83,7 @@ CBLOCK_TEMPLATES = {
     "newsletter": "storefront/sections/_block_newsletter.html",  # GK-8: подписка (DOI)
     "textpage": "storefront/sections/_block_textpage.html",  # FB-27 R6
     "contact_card": "storefront/sections/_block_contact.html",  # FB-27 R6
+    "visitenkarte": "storefront/sections/_block_visitenkarte.html",  # FB-33 стопка 21 (21b)
     "quick_links": "storefront/sections/_block_quick_links.html",  # FB-33 M2c
     "site_search": "storefront/sections/_block_site_search.html",  # FB-33 M5a
 }
@@ -905,11 +906,16 @@ def item_lang(context, section, index, field):
 @register.filter
 def has_page_block(site, spec) -> bool:
     """FB-27 R6: стоит ли на странице включённый блок типа (`"хост:тип"`). «Über uns» не
-    рисует свою фикс-карточку контактов, если владелец поставил блок «Kontakt» сам."""
+    рисует свою фикс-карточку контактов, если владелец поставил блок «Kontakt» сам.
+    `"хост:@семья"` — блок семьи в любом виде (`block_catalog.family_blocks`; ревью 21b:
+    после смены «Karte» → «Visitenkarte» встроенная карточка не возвращается дублем)."""
+    from apps.core import block_catalog
+
     host, _sep, key = str(spec).partition(":")
+    keys = block_catalog.family_blocks(key[1:]) if key.startswith("@") else frozenset({key})
     blocks = (site.get("page_blocks") or {}).get(host, []) if isinstance(site, dict) else []
     return any(
-        isinstance(b, dict) and b.get("key") == key and b.get("enabled", True) for b in blocks
+        isinstance(b, dict) and b.get("key") in keys and b.get("enabled", True) for b in blocks
     )
 
 

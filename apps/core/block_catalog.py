@@ -85,7 +85,7 @@ FAMILIES: tuple[Family, ...] = (
     Family(
         "contact",
         _("Kontakt & Öffnungszeiten"),
-        (("contact", SECTION), ("contact_card", CBLOCK)),
+        (("contact", SECTION), ("contact_card", CBLOCK), ("visitenkarte", CBLOCK)),
     ),
     Family("anfrage", _("Anfrage-Formular"), (("anfrage", SECTION), ("anfrage_ref", REF))),
     Family("message", _("Kontaktformular"), (("message_ref", REF),)),
@@ -100,6 +100,9 @@ VIEW_SWITCHES: frozenset[frozenset[str]] = frozenset(
         # оба источника помнятся (`INACTIVE_FIELDS`), на сайте — только активный
         frozenset({"text", "textpage"}),
         frozenset({"image_text", "textpage"}),
+        # FB-33 стопка 21 (21b, Л16): «Karte» ↔ «Visitenkarte» — общее поле только вид карточки
+        # (`INACTIVE_FIELDS`: «Visitenkarte» его помнит, на сайте он ей не нужен)
+        frozenset({"contact_card", "visitenkarte"}),
     }
 )
 
@@ -119,6 +122,8 @@ INACTIVE_FIELDS: dict[str, tuple[str, ...]] = {
     "image_text": ("page", "mode"),
     # свой текст «Eigener Text» / «Foto + Text»: тексты, стиль текста, фото
     "textpage": ("title", "body", "align", "size", "color", "url", "side", "rounded"),
+    # FB-33 стопка 21 (21b): «Visitenkarte» не рисует вид «Karte» — помнит его для обратной смены
+    "visitenkarte": ("style",),
 }
 
 
@@ -208,6 +213,8 @@ LIBRARY: tuple[LibraryEntry, ...] = (
     # FB-27 R6: только в «+ Block» Seitenaufbau (Студия правит лишь содержимое)
     LibraryEntry("textpage", "📄", "", "quellen", studio=False, view=_("Von einer Seite")),
     LibraryEntry("contact_card", "📍", "", "quellen", studio=False, view=_("Karte")),
+    # FB-33 стопка 21 (21b, P2-5): та же карточка «So finden Sie uns», что рядом с формой заявки
+    LibraryEntry("visitenkarte", "🪪", "", "quellen", studio=False, view=_("Visitenkarte")),
     # FB-33 M2c: ставится в «Seitenaufbau» (Студия правит только содержимое)
     LibraryEntry(
         "quick_links",
@@ -227,6 +234,18 @@ _FAMILY_OF = {key: fam for fam in FAMILIES for key, _where in fam.members}
 def family_of(key: str) -> Family | None:
     """Семья хранимого ключа блока (None — ключ не из каталога)."""
     return _FAMILY_OF.get(key)
+
+
+def family_blocks(family_key: str) -> frozenset:
+    """Ключи повторяемых блоков семьи (`CBLOCK`-участники) — «стоит ли на странице блок этой
+    семьи» в любом её виде (ревью 21b: «Über uns» и смена «Karte» → «Visitenkarte»)."""
+    return frozenset(
+        k
+        for fam in FAMILIES
+        if fam.key == family_key
+        for k, where in fam.members
+        if where == CBLOCK
+    )
 
 
 def library_entry(key: str) -> LibraryEntry | None:
@@ -292,14 +311,21 @@ def menu_label(key: str) -> str:
     return str(siteconfig.CBLOCK_LABELS.get(key, key))
 
 
-def switch_options(key: str) -> list[tuple[str, str]]:
-    """Виды, на которые блок можно сменить без потери данных (включая текущий)."""
+def switch_options(key: str, host: str | None = None) -> list[tuple[str, str]]:
+    """Виды, на которые блок можно сменить без потери данных (включая текущий). С `host` —
+    без видов, запрещённых на хосте (`siteconfig.banned_blocks`: смена на такой вид молча
+    удалила бы блок в normalize, ревью 21b)."""
     fam = family_of(key)
     if fam is None:
         return []
+    banned: frozenset = frozenset()
+    if host is not None:
+        from apps.tenants import siteconfig
+
+        banned = siteconfig.banned_blocks(host)
     out = [
         (k, str(_BY_KEY[k].view or k))
         for k, _where in fam.members
-        if k in _BY_KEY and can_switch(key, k)
+        if k in _BY_KEY and can_switch(key, k) and (k == key or k not in banned)
     ]
     return out if len(out) > 1 else []
