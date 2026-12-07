@@ -300,6 +300,89 @@ def anchor_keys(host: str) -> frozenset:
     )
 
 
+# ───────── FB-33 стопка 21 (21a2): вид раздела «на месте» («Weitere Termine») ─────────
+
+#: «Zeilen» явным значением: в строке черновика и в своей структуре события пусто значит «не
+#: выбирали» (прежний вид / общий вид сайта), поэтому вид по умолчанию там назван
+VIEW_ROWS = "zeilen"
+
+
+def section_views() -> tuple[str, ...]:
+    """Значения поля вида: «Zeilen» явно и виды `siteconfig.EVENT_DATES_VIEWS`."""
+    from apps.tenants import siteconfig
+
+    return (VIEW_ROWS, *siteconfig.EVENT_DATES_VIEWS)
+
+
+def clean_view(value) -> str:
+    """Значение поля вида либо "" (мусор, не строка, пусто — «не выбирали»)."""
+    return value if isinstance(value, str) and value in section_views() else ""
+
+
+def view_field(host: str, key) -> str:
+    """Имя поля вида строки «на месте» `key` страницы `host` ("" — вида нет; у тура, который
+    делит хост с событием, раздела «Weitere Termine» нет вовсе)."""
+    if not isinstance(key, str) or key not in in_place_keys(host or ""):
+        return ""
+    return detail_sections.view_field_of(module_of(shared_host(host or "")), key)
+
+
+def view_row(items, host: str) -> dict | None:
+    """Строка раздела с полем вида среди строк правки (её нет — None)."""
+    for row in items if isinstance(items, list) else []:
+        if isinstance(row, dict) and not row.get("id") and view_field(host, row.get("key")):
+            return row
+    return None
+
+
+def shared_view(config) -> str:
+    """Общий вид «Weitere Termine» сайта значением поля («Zeilen» — явно)."""
+    from apps.tenants import siteconfig
+
+    node = config.get("event_detail") if isinstance(config, dict) else None
+    value = node.get(siteconfig.EVENT_DATES_VIEW_KEY) if isinstance(node, dict) else None
+    return value if value in siteconfig.EVENT_DATES_VIEWS else VIEW_ROWS
+
+
+def in_place_op(host: str, key, op: str, fields) -> bool:
+    """Что можно строке «на месте» — ОДНО правило (`site_schema.mutate`): скрыть и показать;
+    у раздела со своим видом — ещё `update` ровно его поля. Остальное — «fixed»."""
+    if op == "toggle":
+        return True
+    name = view_field(host, key)
+    return bool(name) and op == "update" and isinstance(fields, dict) and set(fields) == {name}
+
+
+def put_row_view(rows: list, host: str, value: str) -> list:
+    """Поле вида на строке раздела (на месте `rows`): выбранное значение либо без ключа."""
+    row = view_row(rows, host)
+    if row is not None:
+        name = view_field(host, row["key"])
+        if clean_view(value):
+            row[name] = value
+        else:
+            row.pop(name, None)
+    return rows
+
+
+def _lift_view(detail: dict, host: str, items: list[dict]) -> bool:
+    """Вид из строки черновика — в `<module>_detail` (на месте `detail`); True — ключ изменён.
+    Строки или поля нет (черновик начат до 21a2), мусор — прежний вид."""
+    row = view_row(items, host)
+    if row is None:
+        return False
+    name = view_field(host, row["key"])
+    value = clean_view(row.get(name))
+    if not value:
+        return False
+    before = detail.get(name)
+    if value == VIEW_ROWS:
+        detail.pop(name, None)  # presence-minimal: «Zeilen» — без ключа
+    else:
+        detail[name] = value
+    return detail.get(name) != before
+
+
 def strip_in_place(host: str, rows) -> list:
     """FB-33 M2g: строки разделов «на месте» не хранятся в `page_blocks` (их место постоянно)."""
     keys = set(detail_sections.in_place_keys(module_of(shared_host(host or ""))))
@@ -466,6 +549,11 @@ def edit_rows(config, host: str, rows, order=None, hidden=None) -> list[dict]:
         seq += [by_id[i] for i in a["after"].get(key, []) if i in by_id]
     seq += places
     seq += [by_id[i] for i in a["tail"] if i in by_id]
+    if host == base:
+        # 21a2: сохранённый общий вид едет в строке раздела (без ключа — «Zeilen», и строка
+        # та же, что до среза); у объекта вид — из его копии (`aufbau_draft._body_items`)
+        value = shared_view(config)
+        put_row_view(seq, host, "" if value == VIEW_ROWS else value)
     return seq
 
 
@@ -593,7 +681,8 @@ def lift(config: dict, host: str, items: list[dict]) -> list[dict]:
     detail = dict(config.get(cfg_key) or {}) if isinstance(config.get(cfg_key), dict) else {}
     if order and order != full_order(config, module):
         detail["order"] = order
-    if hidden or detail.get("hidden") or cfg_key in config or "order" in detail:
+    viewed = _lift_view(detail, host, items)  # 21a2: до `strip_in_place` — строка не хранится
+    if hidden or detail.get("hidden") or cfg_key in config or "order" in detail or viewed:
         detail["hidden"] = hidden
         config[cfg_key] = detail
     rows = [{"key": r["key"]} if r.get("key") in keys and not r.get("id") else r for r in items]
@@ -944,6 +1033,15 @@ def page_config(config, own_page):
             node["layout"] = own_page.layout
         else:
             node.pop("layout", None)
+        out[key] = node
+    if own_page.dates_view is not None and module:
+        # 21a2: явный выбор копии события («Zeilen» — без ключа); None — общий вид сайта
+        key = siteconfig.detail_section_config_key(module)
+        node = dict(out[key]) if isinstance(out.get(key), dict) else {}
+        if own_page.dates_view:
+            node[siteconfig.EVENT_DATES_VIEW_KEY] = own_page.dates_view
+        else:
+            node.pop(siteconfig.EVENT_DATES_VIEW_KEY, None)
         out[key] = node
     for code, value in own_page.settings.items():
         name = object_structure.config_key(code)

@@ -37,8 +37,6 @@ from apps.tenants.models import Tenant
 
 pytestmark = pytest.mark.django_db
 
-#: замки первого коммита: поведения ещё нет (снимается кодом среза)
-RED = pytest.mark.xfail(strict=True, reason="FB-33 стопка 21, 21a2: код среза следом")
 
 PAGE = "event"  # код общей страницы событий и туров (хост `event_detail`)
 ROW = "more_dates"
@@ -113,7 +111,6 @@ def _page_view(site, obj, draft=None) -> str:
 # ───────────── окно: поле на «Wie anordnen» ─────────────
 
 
-@RED
 def test_more_dates_row_has_view_field_on_wie_tab(site):
     row = _selected(site, PAGE)
     assert [f["name"] for f in row["fields"]] == [FIELD]
@@ -125,7 +122,6 @@ def test_more_dates_row_has_view_field_on_wie_tab(site):
     assert block_window.FIELD_TAB[FIELD] == "wie"
 
 
-@RED
 def test_view_field_shows_the_saved_view(site):
     set_config(site, event_detail={"dates_view": "kalender"})
     field = _selected(site, PAGE)["fields"][0]
@@ -137,7 +133,6 @@ def test_other_in_place_rows_have_no_view_field(site):
         assert not _selected(site, PAGE, ref)["fields"], ref
 
 
-@RED
 def test_view_labels_come_from_the_catalog(site):
     """Перевод окна: подписи — уже существующие msgid (пара без msgctxt), в `.po` всех языков."""
     import polib
@@ -156,7 +151,6 @@ def test_view_labels_come_from_the_catalog(site):
 # ───────────── общий вид: строка черновика → `event_detail` ─────────────
 
 
-@RED
 def test_shared_view_travels_in_the_draft_row_and_is_saved(site, monkeypatch):
     o = Owner(site, full_rights(monkeypatch))
     o.op(PAGE, "update", ref=ROW, fields={FIELD: "kacheln"})
@@ -175,7 +169,6 @@ def test_shared_view_travels_in_the_draft_row_and_is_saved(site, monkeypatch):
     assert FIELD not in (_config(site).get("event_detail") or {})
 
 
-@RED
 def test_picking_the_saved_view_is_not_an_edit(site, monkeypatch):
     set_config(site, event_detail={"dates_view": "kalender"})
     o = Owner(site, full_rights(monkeypatch))
@@ -184,7 +177,6 @@ def test_picking_the_saved_view_is_not_an_edit(site, monkeypatch):
     assert aufbau_draft.get(o.req(), PAGE) is None, "вернулись к сохранённому — черновика нет"
 
 
-@RED
 def test_in_place_rule_has_one_exception(site, monkeypatch):
     """«На месте — только тумблер»: кроме поля вида `more_dates`, всё по-прежнему `fixed`."""
     o = Owner(site, full_rights(monkeypatch))
@@ -219,6 +211,9 @@ def test_draft_started_before_the_slice_keeps_the_view(site, monkeypatch):
     o.op(PAGE, "toggle", ref="groups")
     drafts = o.session[aufbau_draft.SESSION_KEY]
     _row(drafts[PAGE]["items"]).pop(FIELD, None)  # так выглядела строка до среза
+    saved = aufbau_draft._saved_state(siteconfig.normalize(_config(site)), False, "event_detail")
+    _row(saved["items"]).pop(FIELD, None)
+    drafts[PAGE]["base"] = aufbau_draft._fingerprint(saved)  # и отпечаток — без поля
     o.session[aufbau_draft.SESSION_KEY] = drafts
     o.session.save()
     draft = aufbau_draft.get(o.req(), PAGE)
@@ -259,7 +254,6 @@ def test_old_copy_without_the_key_is_valid_and_follows_shared(site, monkeypatch)
     assert _page_view(site, obj) == "kacheln", "без ключа — общий вид сайта"
 
 
-@RED
 def test_own_copy_stores_an_explicit_view_including_rows(site, monkeypatch):
     user = full_rights(monkeypatch)
     set_config(site, event_detail={"dates_view": "kacheln"})
@@ -307,7 +301,6 @@ def test_writer_refuses_a_garbage_view(site, monkeypatch):
         os_.validate(r, body, tenant=site)
 
 
-@RED
 def test_broken_view_of_one_record_is_dropped_on_read(site, monkeypatch):
     """Битые данные одной записи: мусор в ключе не делает копию «битой» — вид общий, остальное
     (скрытые разделы копии) читается; соседняя запись не задета."""
@@ -328,7 +321,6 @@ def test_broken_view_of_one_record_is_dropped_on_read(site, monkeypatch):
     assert FIELD not in os_.candidate(_config(site), os_.ref("event", obj), obj)["sections"]
 
 
-@RED
 def test_own_draft_carries_the_view_into_copy_and_preview(site, monkeypatch):
     user = full_rights(monkeypatch)
     obj = event()
@@ -353,7 +345,6 @@ def test_own_draft_carries_the_view_into_copy_and_preview(site, monkeypatch):
     assert stored(obj)["sections"][FIELD] == "zeilen"
 
 
-@RED
 def test_own_window_shows_the_shared_view_until_chosen(site, monkeypatch):
     user = full_rights(monkeypatch)
     set_config(site, event_detail={"dates_view": "kacheln"})
@@ -371,7 +362,6 @@ def test_own_window_shows_the_shared_view_until_chosen(site, monkeypatch):
     assert o.own(code)["copy"]["sections"][FIELD] == "zeilen"
 
 
-@RED
 def test_own_draft_started_before_the_slice_keeps_the_copy_view(site, monkeypatch):
     user = full_rights(monkeypatch)
     obj, _r = _own_event(site, user, dates_view="kalender")
@@ -388,7 +378,6 @@ def test_own_draft_started_before_the_slice_keeps_the_copy_view(site, monkeypatc
     assert stored(obj)["sections"][FIELD] == "kalender"
 
 
-@RED
 def test_reset_and_unlink_drop_the_view(site, monkeypatch):
     """Сброс владельцем: страница снова наследует — ключа нет, вид общий; повторная привязка
     (новая копия) начинается без ключа."""
@@ -406,7 +395,6 @@ def test_reset_and_unlink_drop_the_view(site, monkeypatch):
     assert FIELD not in o.own(code)["copy"]["sections"]
 
 
-@RED
 def test_system_patch_and_canon_keep_the_view(site, monkeypatch):
     """Обходчики (`patch_system`: `_canon` + `_narrows`) ключ сохраняют; смена вида обходчиком
     — не сужение (отказ)."""
@@ -436,7 +424,6 @@ def test_system_patch_and_canon_keep_the_view(site, monkeypatch):
         assert stored(obj)["sections"][FIELD] == "kalender", transform.__name__
 
 
-@RED
 def test_copy_differences_name_the_view(site, monkeypatch):
     user = full_rights(monkeypatch)
     obj, r = _own_event(site, user, dates_view="kacheln")
@@ -463,7 +450,6 @@ def test_view_edit_without_rights_is_refused(site, monkeypatch):
     assert stored(obj) == {"v": 1}
 
 
-@RED
 def test_unpublished_event_takes_the_view_too(site, monkeypatch):
     """Неопубликованное событие: выбор сохраняется так же (витрина его покажет после выхода)."""
     from apps.events.models import Event
@@ -480,3 +466,37 @@ def test_unpublished_event_takes_the_view_too(site, monkeypatch):
     # повторный запуск той же правки — не правка
     o.op(code, "update", ref=ROW, fields={FIELD: "kacheln"})
     assert not (o.own(code) or {}).get("copy")
+
+
+# ───────────── окно блока: разметка ─────────────
+
+
+def _window(site, query):
+    from apps.core.tests.test_fb27_r2_draft import Browser
+    from apps.core.tests.test_fb33_m3_window_before import _capture, _panel
+
+    html, _view, selected = _capture(Browser(site), query)
+    return _panel(html), selected
+
+
+def test_window_renders_the_view_select_on_wie(site):
+    set_config(site, event_detail={"dates_view": "kalender"})
+    panel, selected = _window(site, f"?seite={PAGE}&block={ROW}&tab=wie")
+    assert selected["key"] == ROW and "fields" in block_window.parts(selected, {})
+    assert 'name="f_dates_view"' in panel and 'for="schema-f-dates_view"' in panel
+    assert '<option value="kalender" selected>Kalender</option>' in panel
+    assert '<option value="zeilen">Zeilen</option>' in panel
+    assert '<option value="kacheln">Kacheln</option>' in panel
+    assert "Darstellung" in panel
+    # у соседних строк «на месте» формы полей нет
+    panel, selected = _window(site, f"?seite={PAGE}&block=groups")
+    assert "fields" not in block_window.parts(selected, {}) and 'name="f_dates_view"' not in panel
+
+
+def test_window_in_russian_uses_catalog_labels(site):
+    Tenant.objects.filter(pk=site.pk).update(enabled_locales=["de", "ru"])
+    with translation.override("ru"):
+        panel, _selected = _window(site, f"?seite={PAGE}&block={ROW}&tab=wie")
+    for german in (">Zeilen<", ">Kacheln<", ">Kalender<"):
+        assert german not in panel, german
+    assert ">Плитки<" in panel and ">Календарь<" in panel and ">Строки<" in panel

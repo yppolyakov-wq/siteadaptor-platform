@@ -118,7 +118,29 @@ def _base_fingerprint(saved: dict, config: dict, draft: dict) -> str:
     if "seo" not in draft:  # FB-33 M3-6: черновик, начатый до SEO в окне, — без него
         saved = {k: v for k, v in saved.items() if k != "seo"}
     saved = _without_default_rueckruf(saved, draft)  # 21c2: черновик до умолчания строки
+    saved = _without_unseen_view(saved, draft)  # 21a2: черновик до поля вида раздела
     return _fingerprint(saved)
+
+
+def _without_unseen_view(saved: dict, draft: dict) -> dict:
+    """FB-33 стопка 21 (21a2): черновик, начатый до среза, поля вида в строке «Weitere
+    Termine» не несёт (и вид не меняет, `detail_parts.lift`) — отпечаток сохранённого
+    считается без него, иначе чистый черновик выглядел бы конфликтом."""
+    from apps.core import detail_parts
+
+    host = str(draft.get("host") or "")
+    mine = detail_parts.view_row(draft.get("items"), host)
+    theirs = detail_parts.view_row(saved.get("items"), host)
+    if mine is None or theirs is None:
+        return saved
+    name = detail_parts.view_field(host, theirs["key"])
+    if name in mine or name not in theirs:
+        return saved
+    items = [
+        {k: v for k, v in row.items() if k != name} if row is theirs else row
+        for row in saved["items"]
+    ]
+    return {**saved, "items": items}
 
 
 def _fingerprint(state: dict) -> str:
@@ -2182,9 +2204,10 @@ def _body_items(config: dict, r, host: str, body: dict) -> list[dict]:
     if object_structure.section_module(r.kind):
         sec = body.get("sections") or {}
         order = list(sec.get("order") or []) or None
-        return copy.deepcopy(
-            detail_parts.edit_rows(config, host, rows, order, set(sec.get("hidden") or []))
-        )
+        items = detail_parts.edit_rows(config, host, rows, order, set(sec.get("hidden") or []))
+        # 21a2: явный вид раздела копии — в его строку (нет ключа — строка без поля)
+        detail_parts.put_row_view(items, host, sec.get(object_structure.SECTION_VIEW_KEY))
+        return copy.deepcopy(items)
     return copy.deepcopy(
         siteconfig.main_list_sequence(object_structure.shared_host(config, r.kind), rows)
     )
@@ -2212,6 +2235,12 @@ def _items_body(config: dict, r, host: str, items: list, template: dict) -> dict
                 hidden.append(key)
         out["rows"] = rows
         out["sections"] = {**(out.get("sections") or {}), "order": order, "hidden": hidden}
+        # 21a2: выбор вида в строке раздела — ключом копии; строки или поля нет (черновик
+        # начат до среза), мусор — вид шаблона как был
+        view_row = detail_parts.view_row(items, host)
+        view = detail_parts.clean_view((view_row or {}).get(object_structure.SECTION_VIEW_KEY))
+        if view and r.kind in object_structure.SECTION_VIEW_KINDS:
+            out["sections"][object_structure.SECTION_VIEW_KEY] = view
     else:
         shared = object_structure.shared_host(config, r.kind)
         out["rows"] = object_structure.canonical_rows(shared, items)

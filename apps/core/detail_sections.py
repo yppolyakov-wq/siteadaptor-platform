@@ -154,6 +154,9 @@ class DetailSection:
     #: порядок постоянный, своя копия получает его всегда (решение 25); скрывается ли —
     #: по-прежнему `hideable` («Versandkosten» — нет, § 6 PAngV)
     locked: bool = False
+    #: FB-33 стопка 21 (21a2): имя поля вида раздела «на месте» — единственное, что у такой
+    #: строки правится кроме тумблера (окно «Wie anordnen»); пусто — вида нет
+    view_field: str = ""
 
 
 #: FB-33 M5d-3: закреплённый текст текстовой страницы («Über uns», «Versand», своя «Seite») —
@@ -544,6 +547,7 @@ DETAIL_SECTIONS: dict[str, tuple[DetailSection, ...]] = {
             _("Weitere Termine"),
             in_place=True,
             only="event",
+            view_field="dates_view",  # 21a2: «Zeilen» / «Kacheln» / «Kalender»
             source=ContentSource(
                 "auto",
                 shows=_("die anderen Termine derselben Serie"),
@@ -1100,6 +1104,11 @@ def flow_keys(module: str) -> tuple[str, ...]:
 def in_place_keys(module: str) -> frozenset:
     """FB-33 M2g: разделы «на месте» (только скрываются)."""
     return frozenset(s.key for s in sections_for(module) if s.in_place)
+
+
+def view_field_of(module: str, key: str) -> str:
+    """FB-33 стопка 21 (21a2): поле вида раздела «на месте» ("" — у раздела вида нет)."""
+    return next((s.view_field for s in sections_for(module) if s.key == key and s.in_place), "")
 
 
 def only_of(module: str, key: str) -> str:
