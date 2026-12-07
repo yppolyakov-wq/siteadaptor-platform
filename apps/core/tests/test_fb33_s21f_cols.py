@@ -45,14 +45,12 @@ def test_other_cols_value_falls_back_to_two():
     assert GRID.search(_tiles(cols="x")).group(1) == "grid-cols-2"
 
 
-@pytest.mark.xfail(strict=True, reason="21f: параметр cols ещё не принят шаблоном")
 def test_cols_three_gives_three_columns_and_nothing_else_changes():
     three = _tiles(cols=3)
     assert GRID.search(three).group(1) == "grid-cols-3"
-    assert three.replace("grid-cols-3", "grid-cols-2") == _tiles()
+    assert three.replace("grid grid-cols-3 gap-2", "grid grid-cols-2 gap-2") == _tiles()
 
 
-@pytest.mark.xfail(strict=True, reason="21f: вызовы ещё не передают cols=3")
 @pytest.mark.parametrize(
     "query",
     [
@@ -80,7 +78,6 @@ def test_lists_and_karte_stay_two_columns(query):
     assert set(grids) <= {"grid-cols-2"}
 
 
-@pytest.mark.xfail(strict=True, reason="21f: «Karte» ещё не называет колонки явно")
 def test_karte_names_its_columns_explicitly():
     karte = (ROOT / "templates/tenant/_bw_karte.html").read_text()
     assert re.search(r'_view_tiles\.html" with [^%]*\bcols=2\b', karte)
