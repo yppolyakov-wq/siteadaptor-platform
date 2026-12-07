@@ -439,6 +439,46 @@ def test_plain_partial_has_no_message_and_no_state_markup():
     assert "aria-invalid" not in html and "aria-describedby" not in html
 
 
+def _outcome_html(kind: str, block_id: str) -> str:
+    """Блок после возврата приёмника с итогом `ok` / `invalid` / `limited`."""
+    data = {**GOOD, "block": block_id}
+    if kind == "invalid":
+        data = {"name": "ohne Telefon", "block": block_id}
+    ip = _ip()
+    if kind == "limited":
+        for _ in range(public_views.RL_LIMIT):
+            public_views.rueckruf(_req(data=GOOD, ip=ip))
+    resp = public_views.rueckruf(_req(data=data, ip=ip))
+    return _render(block_id, cookies=_flash(resp))
+
+
+@pytest.mark.xfail(strict=True, reason="21c1 HIGH a11y: итог не связан с секцией в фокусе")
+@pytest.mark.parametrize("kind", ["ok", "invalid", "limited"])
+def test_outcome_is_described_by_section_in_focus(kind):
+    """WCAG 4.1.3/3.3.1: после возврата к якорю фокус на секции — итог озвучивается её
+    описанием (`aria-describedby` на сообщение итога, id ровно один); два блока — id разные."""
+    msg_ids = []
+    for bid in ("b1", "b2"):
+        html = _outcome_html(kind, bid)
+        assert ('role="status"' if kind == "ok" else 'role="alert"') in html
+        section = re.search(rf'<section[^>]*\bid="rueckruf-{bid}"[^>]*>', html).group(0)
+        described = re.search(r'aria-describedby="([^"]+)"', section)
+        assert described, section
+        msg_id = described.group(1)
+        assert len(re.findall(rf'\bid="{re.escape(msg_id)}"', html)) == 1
+        msg = re.search(rf'<[^>]*\bid="{re.escape(msg_id)}"[^>]*>', html).group(0)
+        assert ('role="status"' if kind == "ok" else 'role="alert"') in msg
+        msg_ids.append(msg_id)
+    assert msg_ids[0] != msg_ids[1]
+
+
+@pytest.mark.parametrize("bid", ["", "b1"])
+def test_section_without_outcome_has_no_describedby(bid):
+    html = _render(bid)
+    section = re.search(r"<section[^>]*>", html).group(0)
+    assert "aria-describedby" not in section and "-msg" not in html
+
+
 def test_partial_accessibility_contract():
     html = _render("b1")
     form = html[html.index("<form") : html.index("</form>")]
