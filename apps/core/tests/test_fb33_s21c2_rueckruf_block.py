@@ -205,6 +205,17 @@ def test_module_on_add_through_the_aufbau_screen_adds(block_type):
     assert _saved_keys(b.tenant).count(KEY) == 1
 
 
+@pytest.mark.parametrize(("jobs", "offered"), [(True, True), (False, False)])
+def test_aufbau_screen_menu_offers_the_block_by_the_module(jobs, offered):
+    """Ревью 21c2 (MEDIUM): меню «+ Block» на экране «Seitenaufbau» — по бизнесу: кнопка
+    `type=rueckruf` есть при включённом модуле заявок и нет при выключенном (рендер)."""
+    from apps.core.tests.test_fb27_r2_draft import Browser
+
+    html = Browser(_saved(jobs=jobs)).get("?seite=contact")
+    buttons = re.findall(r'<button\b[^>]*name="type"[^>]*value="rueckruf"', html)
+    assert bool(buttons) is offered
+
+
 @pytest.mark.parametrize("block_type", [KEY, "tpl:tr1"])
 def test_module_off_apply_is_refused(block_type):
     """Немедленная правка (`site_schema.apply`) — тот же гейт модуля."""
