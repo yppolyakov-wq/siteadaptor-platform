@@ -661,3 +661,20 @@ def test_reset_then_round_trip_leaves_no_copy(site, monkeypatch):
     assert o.commit(code)[0]
     obj.refresh_from_db()
     assert os_.state_of(obj) != os_.STATE_OWN
+
+
+@pytest.mark.xfail(strict=True, reason="21a2 ревью LOW-1: вычищенный на записи ключ — без следа")
+def test_patch_dropping_a_broken_view_logs_the_caller(site, caplog, monkeypatch):
+    """Обходчик пишет битую копию без ключа вида — в журнал отдельное предупреждение «dropped
+    on write» с `caller` и адресом, без значения и без дедупа предупреждений чтения."""
+    monkeypatch.setattr(os_, "_WARNED", set())
+    sick = event()
+    r_sick = _raw_own("event", sick, "geheim-wert", text_block("b-1", "Weg"))
+    os_.page(siteconfig.normalize(_config(site)), "event", sick)  # чтение уже предупредило
+    with caplog.at_level("WARNING", logger=os_.logger.name):
+        got = os_.patch_system([r_sick], _drop_b, caller="site_search")
+    assert r_sick in got.written
+    hits = [m for m in caplog.messages if "dropped on write" in m]
+    assert len(hits) == 1, caplog.messages
+    assert "site_search" in hits[0] and str(sick.pk) in hits[0] and FIELD in hits[0]
+    assert "geheim-wert" not in " ".join(caplog.messages)
