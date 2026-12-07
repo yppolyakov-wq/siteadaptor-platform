@@ -452,7 +452,6 @@ def _outcome_html(kind: str, block_id: str) -> str:
     return _render(block_id, cookies=_flash(resp))
 
 
-@pytest.mark.xfail(strict=True, reason="21c1 HIGH a11y: итог не связан с секцией в фокусе")
 @pytest.mark.parametrize("kind", ["ok", "invalid", "limited"])
 def test_outcome_is_described_by_section_in_focus(kind):
     """WCAG 4.1.3/3.3.1: после возврата к якорю фокус на секции — итог озвучивается её

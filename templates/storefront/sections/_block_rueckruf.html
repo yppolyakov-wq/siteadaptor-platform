@@ -1,10 +1,10 @@
 {% load i18n attribution rueckruf %}{% comment %}FB-33 стопка 21 (21c1, P2-5): блок «Rückruf» — низкопороговая альтернатива заявке (имя + телефон + удобное время), POST на `storefront-rueckruf`. Параметры: `block_id` (id блока страницы; пусто — блок страницы «Anfrage») — от него якорь и id полей, два блока на странице не дают дублей; `aside` — узкая колонка рядом с формой заявки. Итог отправки (успех, лимит, ошибки с введённым) рисуется ЗДЕСЬ, а не общим списком сообщений: приёмник возвращает на эту страницу к якорю блока. Работает без скриптов.{% endcomment %}{% rueckruf_state block_id as rr %}
-<section id="{{ rr.anchor }}" tabindex="-1" aria-labelledby="{{ rr.anchor }}-title" class="scroll-mt-24 bg-white rounded-2xl shadow-sm p-6 max-w-2xl mx-auto{% if aside %} lg:max-w-none{% endif %}" data-callback>
+<section id="{{ rr.anchor }}" tabindex="-1" aria-labelledby="{{ rr.anchor }}-title"{% if rr.ok or rr.limited or rr.errors %} aria-describedby="{{ rr.anchor }}-msg"{% endif %} class="scroll-mt-24 bg-white rounded-2xl shadow-sm p-6 max-w-2xl mx-auto{% if aside %} lg:max-w-none{% endif %}" data-callback>
   <h2 id="{{ rr.anchor }}-title" class="font-semibold">{% trans "Prefer a callback?" %}</h2>
   <p class="text-sm text-gray-500 mb-3">{% trans "Leave your number — we'll call you back." %}</p>
-  {% if rr.ok %}<p role="status" class="mb-3 rounded-lg px-4 py-2 text-sm bg-green-50 text-green-800">{% trans "Thank you! We'll call you back shortly." %}</p>
-  {% elif rr.limited %}<p role="alert" class="mb-3 rounded-lg px-4 py-2 text-sm bg-red-50 text-red-700">{% trans "Zu viele Anfragen. Bitte versuchen Sie es später noch einmal." %}</p>
-  {% elif rr.errors %}<div role="alert" class="mb-3 rounded-lg px-4 py-2 text-sm bg-red-50 text-red-700">{% for field, text in rr.errors.items %}<p id="{{ rr.prefix }}_{{ field }}_err">{{ text }}</p>{% endfor %}</div>
+  {% if rr.ok %}<p id="{{ rr.anchor }}-msg" role="status" class="mb-3 rounded-lg px-4 py-2 text-sm bg-green-50 text-green-800">{% trans "Thank you! We'll call you back shortly." %}</p>
+  {% elif rr.limited %}<p id="{{ rr.anchor }}-msg" role="alert" class="mb-3 rounded-lg px-4 py-2 text-sm bg-red-50 text-red-700">{% trans "Zu viele Anfragen. Bitte versuchen Sie es später noch einmal." %}</p>
+  {% elif rr.errors %}<div id="{{ rr.anchor }}-msg" role="alert" class="mb-3 rounded-lg px-4 py-2 text-sm bg-red-50 text-red-700">{% for field, text in rr.errors.items %}<p id="{{ rr.prefix }}_{{ field }}_err">{{ text }}</p>{% endfor %}</div>
   {% endif %}<form method="post" action="{% url 'storefront-rueckruf' %}" class="grid sm:grid-cols-3{% if aside %} lg:grid-cols-1{% endif %} gap-3 items-end">
     {% csrf_token %}{% portal_attribution_fields %}
     <input type="hidden" name="next" value="{{ request.path }}">
