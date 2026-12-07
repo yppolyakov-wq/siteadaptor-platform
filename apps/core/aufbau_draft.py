@@ -2310,7 +2310,7 @@ def _own_sync(
     base = _base_body(config, r, obj, draft)
     template = draft.get("copy") if isinstance(draft.get("copy"), dict) else base
     body = _items_body(config, r, host, draft["items"], template)
-    _settle_view(config, r, host, base, draft["items"], body)
+    _settle_view(config, r, host, base, before, draft["items"], body)
     # §7.2a `btr` (замок 74): переводы текстов блоков — часть копии: то, что страница
     # показывает без черновика, и поверх — переводы окна (`block_i18n.apply_own`)
     shown = _items_body(config, r, host, draft["items"], {**template, "i18n": base.get("i18n")})
@@ -2332,16 +2332,22 @@ def _own_sync(
     draft["copy"] = body
 
 
-def _settle_view(config: dict, r, host: str, base: dict, items: list, body: dict) -> None:
+def _settle_view(
+    config: dict, r, host: str, base: dict, before: list, items: list, body: dict
+) -> None:
     """21a2 (ревью HIGH-1): вид «Weitere Termine», равный тому, что страница показывает без
     черновика (явный ключ базы, без него — общий вид сайта), при базе БЕЗ ключа — не выбор:
     поле снимается со строки и ключ с копии (туда-обратно не оставляет невидимую копию и не
-    отвязывает объект). Явный ключ сохранённой копии остаётся как был."""
+    отвязывает объект). Явный ключ сохранённой копии остаётся как был. Ревью MEDIUM-1: только
+    когда вид меняет САМА операция (строки до `before` и после) — иначе выбор, совпавший с
+    общим видом, сменённым в другом месте, снимала бы любая правка черновика."""
     from apps.core import detail_parts, object_structure
 
     if r.kind not in object_structure.SECTION_VIEW_KINDS:
         return
     key = object_structure.SECTION_VIEW_KEY
+    if _row_view(before, host) == _row_view(items, host):
+        return
     base_sec = base.get("sections") if isinstance(base.get("sections"), dict) else {}
     if detail_parts.clean_view(base_sec.get(key)):
         return
@@ -2350,6 +2356,16 @@ def _settle_view(config: dict, r, host: str, base: dict, items: list, body: dict
         return
     sec.pop(key)
     detail_parts.put_row_view(items, host, "")
+
+
+def _row_view(items, host: str) -> str:
+    """Выбранный в строке раздела вид ("" — поля или строки нет, мусор)."""
+    from apps.core import detail_parts
+
+    row = detail_parts.view_row(items, host)
+    if row is None:
+        return ""
+    return detail_parts.clean_view(row.get(detail_parts.view_field(host, row["key"])))
 
 
 def _own_settle(request, code: str, draft: dict, ref: str = "") -> str:

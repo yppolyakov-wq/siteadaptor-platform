@@ -624,10 +624,7 @@ def test_dropped_view_leaves_a_warning_with_the_address(site, caplog, monkeypatc
 
 # ───────────── проверочный круг ревью 21a2: MEDIUM-1, LOW-1 ─────────────
 
-_MEDIUM1 = "21a2 ревью MEDIUM-1: любая операция снимает выбранный вид, равный новому общему"
 
-
-@pytest.mark.xfail(strict=True, reason=_MEDIUM1)
 @pytest.mark.parametrize("own", [False, True])
 def test_chosen_view_survives_other_ops_after_the_shared_view_changed(site, monkeypatch, own):
     """Общий Kacheln → у события выбран Kalender → общий сохранили как Kalender в другом
