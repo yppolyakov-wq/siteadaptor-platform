@@ -8,6 +8,7 @@
 import logging
 import re
 import secrets
+import zlib
 
 import stripe
 from django import forms
@@ -225,12 +226,10 @@ def anfrage(request):
 _CUSTOMER = Job._meta.get_field("customer").related_model  # без импорта crm (взаимная связь)
 RUECKRUF_NAME_MAX = _CUSTOMER._meta.get_field("name").max_length
 RUECKRUF_PHONE_MAX = _CUSTOMER._meta.get_field("phone").max_length
-RUECKRUF_EMAIL_MAX = _CUSTOMER._meta.get_field("email").max_length
 RUECKRUF_TIME_MAX = 100
 RUECKRUF_LIMITS = {
     "name": RUECKRUF_NAME_MAX,
     "phone": RUECKRUF_PHONE_MAX,
-    "email": RUECKRUF_EMAIL_MAX,
     "best_time": RUECKRUF_TIME_MAX,
 }
 #: кука возврата: итог отправки едет на страницу с блоком без записи в сессию анонима
@@ -239,14 +238,15 @@ RUECKRUF_COOKIE_AGE = 120  # сек
 RUECKRUF_SALT = "fb33.s21c1.rueckruf"
 RUECKRUF_NEXT_MAX = 200
 #: свой чистый путь: без хоста, схемы, `\`, query, якоря, пробелов и управляющих знаков
-_RUECKRUF_NEXT_RE = re.compile(r"/(?!/)[\w\-./~%]*")
+_RUECKRUF_NEXT_RE = re.compile(r"/(?!/)[\w\-./~]*")
 _RUECKRUF_BID_RE = re.compile(r"[A-Za-z0-9_-]{1,40}")
 _RUECKRUF_ANCHOR = "rueckruf"
 _RUECKRUF_CODES = ("ok", "limited", "invalid")
 
 
 class RueckrufForm(forms.Form):
-    """Ввод «Rückruf»: потолки длины, NUL и формат e-mail проверяет форма."""
+    """Ввод «Rückruf»: потолки длины и NUL проверяет форма. E-mail нет: поля в партиале
+    нет, а принятый из подделанного POST привязал бы лид к чужому клиенту CRM."""
 
     name = forms.CharField(
         max_length=RUECKRUF_NAME_MAX,
@@ -256,7 +256,6 @@ class RueckrufForm(forms.Form):
         max_length=RUECKRUF_PHONE_MAX,
         error_messages={"required": gettext_lazy("Bitte geben Sie Ihre Telefonnummer an.")},
     )
-    email = forms.EmailField(required=False, max_length=RUECKRUF_EMAIL_MAX)
     best_time = forms.CharField(required=False, max_length=RUECKRUF_TIME_MAX)
 
 
@@ -270,16 +269,16 @@ def _rueckruf_anchor(bid: str) -> str:
     return f"{_RUECKRUF_ANCHOR}-{bid}" if bid else _RUECKRUF_ANCHOR
 
 
-def _rueckruf_next(request) -> str:
-    """Куда вернуть после отправки: путь страницы с блоком или «Anfrage» по умолчанию."""
-    default = reverse("storefront-anfrage")
+def _rueckruf_next(request) -> str | None:
+    """Куда вернуть после отправки: путь страницы с блоком; не наш путь — None
+    (вызывающий уходит на «Anfrage» и сбрасывает id блока)."""
     nxt = request.POST.get("next") or ""
     if len(nxt) > RUECKRUF_NEXT_MAX or not _RUECKRUF_NEXT_RE.fullmatch(nxt):
-        return default
+        return None
     if not url_has_allowed_host_and_scheme(
         nxt, allowed_hosts={request.get_host()}, require_https=request.is_secure()
     ):
-        return default
+        return None
     return nxt
 
 
@@ -320,8 +319,6 @@ def _rueckruf_error_text(field: str, code: str, shown: int) -> str:
         return str(validators.MaxLengthValidator.message % params)
     if code == "null_characters_not_allowed":
         return str(validators.ProhibitNullCharactersValidator.message)
-    if code == "invalid" and field == "email":
-        return str(validators.EmailValidator.message)
     required = RueckrufForm.base_fields[field].error_messages["required"]
     return str(required)
 
@@ -334,7 +331,9 @@ def _rueckruf_flash(request, bid: str) -> dict | None:
         return None
     try:
         payload = signing.loads(raw, salt=RUECKRUF_SALT, max_age=RUECKRUF_COOKIE_AGE)
-    except Exception:  # noqa: BLE001 — любая не наша кука: подпись, срок, кодировка, сжатие
+    except (signing.BadSignature, ValueError, TypeError, zlib.error) as exc:
+        # не наша кука: подпись и срок (BadSignature), base64/JSON/кодировка (ValueError), сжатие
+        logger.debug("rueckruf: кука возврата отброшена (%s)", type(exc).__name__)
         return None
     if not isinstance(payload, dict) or payload.get("bid") != bid:
         return None
@@ -404,12 +403,16 @@ def rueckruf(request):
     `rueckruf_state`), введённое при ошибке и лимите не теряется."""
     _require_jobs_active(request)
     if request.method != "POST":
-        return redirect("storefront-anfrage")
+        return redirect(reverse("storefront-anfrage") + f"#{_RUECKRUF_ANCHOR}")
     back = _rueckruf_next(request)
+    bid = _rueckruf_bid(request.POST.get("block"))
+    if back is None:  # чужой/кривой next: «Anfrage», её блок — без id
+        back, bid = reverse("storefront-anfrage"), ""
     if request.POST.get("website"):  # honeypot
         return redirect(back)
-    bid = _rueckruf_bid(request.POST.get("block"))
-    if ratelimit.hit("rueckruf", ratelimit.client_ip(request), limit=RL_LIMIT, window=RL_WINDOW):
+    # ключ — бизнес + сеть (IPv6 по /64): счётчик не общий между бизнесами
+    rl_key = f"{request.tenant.schema_name}:{ratelimit.client_net(request)}"
+    if ratelimit.hit("rueckruf", rl_key, limit=RL_LIMIT, window=RL_WINDOW):
         return _rueckruf_back(back, bid, "limited", values=_rueckruf_values(request.POST))
     form = RueckrufForm(request.POST)
     if not form.is_valid():
@@ -432,13 +435,15 @@ def rueckruf(request):
         title=_("Rückrufbitte"),
         name=data["name"],
         phone=data["phone"],
-        email=data["email"],
         description=desc,
         source_channel=found.channel[:50],  # В5 V5-5
     )
     # В5 V5-5: «перезвоните» — обращение, а не заявка (план §2.4)
     conversions.count(request, "contact", "job", job, attribution=found)
-    enqueue_job_email(job, "new")  # владельцу — новый лид (как Anfrage)
+    try:
+        enqueue_job_email(job, "new")  # владельцу — новый лид (как Anfrage)
+    except Exception:  # noqa: BLE001 — лид уже записан: 500 дал бы повтор и дубль
+        logger.exception("rueckruf: owner notify failed for job %s", job.pk)
     return _rueckruf_back(back, bid, "ok")
 
 

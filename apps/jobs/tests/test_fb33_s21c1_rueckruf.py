@@ -82,7 +82,6 @@ GOOD = {"name": "Herr B", "phone": "0151 222"}
 def test_ceilings_equal_model_max_length():
     assert public_views.RUECKRUF_NAME_MAX == Customer._meta.get_field("name").max_length
     assert public_views.RUECKRUF_PHONE_MAX == Customer._meta.get_field("phone").max_length
-    assert public_views.RUECKRUF_EMAIL_MAX == Customer._meta.get_field("email").max_length
     assert public_views.RUECKRUF_TIME_MAX == 100
 
 
@@ -91,12 +90,11 @@ def test_ceilings_equal_model_max_length():
     [
         ("name", "N" * 201),
         ("phone", "0" * 41),
-        ("email", "a" * 250 + "@test.de"),
         ("best_time", "t" * 101),
     ],
 )
 def test_too_long_input_is_form_error_not_500(field, value):
-    data = {**GOOD, "email": "k@test.de", "best_time": "abends", field: value}
+    data = {**GOOD, "best_time": "abends", field: value}
     resp = public_views.rueckruf(_req(data=data))
     assert resp.status_code == 302
     assert not Job.objects.exists() and not Customer.objects.exists()
@@ -107,7 +105,7 @@ def test_too_long_input_is_form_error_not_500(field, value):
     assert state["values"][other] == data[other]
     assert state["values"][field] and len(state["values"][field]) <= len(value)
     # текст ошибки называет потолок
-    limit = {"name": 200, "phone": 40, "email": 254, "best_time": 100}[field]
+    limit = {"name": 200, "phone": 40, "best_time": 100}[field]
     assert str(limit) in state["errors"][field]
 
 
@@ -117,10 +115,16 @@ def test_null_character_is_form_error_not_500():
     assert "name" in _state(resp)["errors"]
 
 
-def test_invalid_email_is_form_error():
-    resp = public_views.rueckruf(_req(data={**GOOD, "email": "kein-email"}))
-    assert not Job.objects.exists()
-    assert "email" in _state(resp)["errors"]
+def test_email_is_not_a_form_field_and_never_links_foreign_customer():
+    """Поля e-mail в партиале нет: подделанный POST не привязывает лид к чужому клиенту CRM."""
+    assert "email" not in public_views.RueckrufForm.base_fields
+    victim = Customer.objects.create(name="Opfer", email="opfer@test.de", phone="0")
+    resp = public_views.rueckruf(_req(data={**GOOD, "email": "opfer@test.de"}))
+    assert resp.status_code == 302
+    job = Job.objects.get()
+    assert job.customer_id != victim.pk
+    assert job.customer.email == ""
+    assert Customer.objects.get(pk=victim.pk).phone == "0"
 
 
 # ───────── пустые поля ─────────
@@ -158,6 +162,8 @@ BAD_NEXT = [
     "/kontakt/\r\nSet-Cookie: a=b",
     " /kontakt/ x",
     "/" + "a" * 300 + "/",
+    "/%2f%2fevil.example",
+    "/%5cevil",
 ]
 
 
@@ -191,19 +197,19 @@ def test_garbage_block_id_is_dropped(bid):
 
 
 def test_rate_limit_is_page_with_message_and_keeps_input():
-    ip = _ip()
+    ip, t = _ip(), _tenant()
     for _ in range(public_views.RL_LIMIT):
-        public_views.rueckruf(_req(data=GOOD, ip=ip))
+        public_views.rueckruf(_req(data=GOOD, ip=ip, tenant=t))
     made = Job.objects.count()
     data = {"name": "Frau Sechs", "phone": "0170 6", "best_time": "morgens", "next": "/kontakt/"}
-    resp = public_views.rueckruf(_req(data=data, ip=ip))
+    resp = public_views.rueckruf(_req(data=data, ip=ip, tenant=t))
     assert resp.status_code == 302 and resp["Location"] == "/kontakt/#rueckruf"
     assert Job.objects.count() == made
     state = _state(resp, path="/kontakt/")
     assert state["limited"] and not state["ok"]
     assert state["values"] == {"name": "Frau Sechs", "phone": "0170 6", "best_time": "morgens"}
     # кука одноразовая — страницу рисуем по ответу на следующую отправку
-    resp = public_views.rueckruf(_req(data=data, ip=ip))
+    resp = public_views.rueckruf(_req(data=data, ip=ip, tenant=t))
     html = _render(cookies=_flash(resp), path="/kontakt/")
     assert (
         'role="alert"' in html
@@ -225,7 +231,7 @@ def test_module_off_is_404(method):
 
 def test_get_redirects_to_anfrage_without_lead():
     resp = public_views.rueckruf(_req("get", data=GOOD))
-    assert resp.status_code == 302 and resp["Location"] == "/anfrage/"
+    assert resp.status_code == 302 and resp["Location"] == "/anfrage/#rueckruf"
     assert not Job.objects.exists() and not resp.cookies
 
 
@@ -261,7 +267,7 @@ def test_result_is_not_a_django_message():
 
 @pytest.mark.xfail(
     strict=True,
-    reason="открытый дефект (не чинится срезом 21c1, передан координатору): двойной клик — два лида",
+    reason="закрывает срез 21c2 (ответ владельца 25): двойной клик — два лида",
 )
 def test_double_submit_makes_one_lead():
     ip = _ip()
@@ -292,10 +298,10 @@ def test_state_cookie_holds_only_fields_and_codes_under_ceiling():
     assert len(raw) < 3800  # влезает в одну куку браузера
     payload = signing.loads(raw, salt=public_views.RUECKRUF_SALT)
     assert set(payload) <= {"bid", "nonce", "code", "values", "errors"}
-    assert set(payload["values"]) <= {"name", "phone", "email", "best_time"}
+    assert set(payload["values"]) <= {"name", "phone", "best_time"}
     assert len(payload["values"]["name"]) <= public_views.RUECKRUF_NAME_MAX
     assert len(payload["values"]["phone"]) <= public_views.RUECKRUF_PHONE_MAX
-    assert len(payload["values"]["email"]) <= public_views.RUECKRUF_EMAIL_MAX
+    assert "email" not in payload["values"]
     assert len(payload["values"]["best_time"]) <= public_views.RUECKRUF_TIME_MAX
     # ошибки — коды и числа, текста сообщений в куке нет
     for err in payload["errors"].values():
@@ -349,7 +355,9 @@ def test_one_time_mark_is_written_only_for_valid_cookie(monkeypatch):
     public_views.rueckruf_state(_req("get", "/anfrage/", cookies={name: "мусор"}), "")
     foreign = signing.dumps({"bid": "", "code": "ok", "nonce": "n"}, salt="чужая-соль")
     public_views.rueckruf_state(_req("get", "/anfrage/", cookies={name: foreign}), "")
-    resp = public_views.rueckruf(_req(data={"name": "ohne Telefon", "block": "b2"}))
+    resp = public_views.rueckruf(
+        _req(data={"name": "ohne Telefon", "block": "b2", "next": "/kontakt/"})
+    )
     added.clear()  # лимит приёмника тоже зовёт cache.add
     _state(resp, "b1")  # чужой блок
     assert not added
@@ -358,7 +366,7 @@ def test_one_time_mark_is_written_only_for_valid_cookie(monkeypatch):
 
 
 def test_state_goes_only_to_its_block():
-    resp = public_views.rueckruf(_req(data={"name": "Für b2", "block": "b2"}))
+    resp = public_views.rueckruf(_req(data={"name": "Für b2", "block": "b2", "next": "/kontakt/"}))
     assert not _state(resp, "b1")["errors"]  # чужой блок не видит и не гасит
     assert not _state(resp, "")["errors"]
     assert _state(resp, "b2")["values"]["name"] == "Für b2"
@@ -410,7 +418,9 @@ def test_partial_maxlength_equals_ceilings():
 
 
 def test_error_is_inside_block_as_alert_and_tied_to_field():
-    resp = public_views.rueckruf(_req(data={"name": 'Nur "Name" <b>', "block": "b7"}))
+    resp = public_views.rueckruf(
+        _req(data={"name": 'Nur "Name" <b>', "block": "b7", "next": "/kontakt/"})
+    )
     html = _render("b7", cookies=_flash(resp))
     block = html[html.index('id="rueckruf-b7"') :]
     assert 'role="alert"' in block and 'role="status"' not in block
@@ -426,7 +436,7 @@ def test_error_is_inside_block_as_alert_and_tied_to_field():
 
 
 def test_success_is_inside_block_as_status():
-    resp = public_views.rueckruf(_req(data={**GOOD, "block": "b7"}))
+    resp = public_views.rueckruf(_req(data={**GOOD, "block": "b7", "next": "/kontakt/"}))
     html = _render("b7", cookies=_flash(resp))
     assert 'role="status"' in html and 'role="alert"' not in html
     assert "Vielen Dank! Wir rufen Sie in Kürze zurück." in html
@@ -441,14 +451,14 @@ def test_plain_partial_has_no_message_and_no_state_markup():
 
 def _outcome_html(kind: str, block_id: str) -> str:
     """Блок после возврата приёмника с итогом `ok` / `invalid` / `limited`."""
-    data = {**GOOD, "block": block_id}
+    data = {**GOOD, "block": block_id, "next": "/kontakt/"}
     if kind == "invalid":
-        data = {"name": "ohne Telefon", "block": block_id}
-    ip = _ip()
+        data = {"name": "ohne Telefon", "block": block_id, "next": "/kontakt/"}
+    ip, t = _ip(), _tenant()
     if kind == "limited":
         for _ in range(public_views.RL_LIMIT):
-            public_views.rueckruf(_req(data=GOOD, ip=ip))
-    resp = public_views.rueckruf(_req(data=data, ip=ip))
+            public_views.rueckruf(_req(data=GOOD, ip=ip, tenant=t))
+    resp = public_views.rueckruf(_req(data=data, ip=ip, tenant=t))
     return _render(block_id, cookies=_flash(resp))
 
 
@@ -567,3 +577,71 @@ def test_page_with_block_is_never_cached(settings):
     second = page(get()).content.decode()
     assert len(calls) == 2  # второй запрос не взят из кэша
     assert "Geheim Name" not in second
+
+
+# ───────── ревью MEDIUM/LOW: сбой уведомления, лимит, next, кука ─────────
+
+
+def test_owner_notify_failure_keeps_lead_and_returns_ok(monkeypatch, caplog):
+    def boom(*a, **k):
+        raise RuntimeError("mail down")
+
+    monkeypatch.setattr(public_views, "enqueue_job_email", boom)
+    resp = public_views.rueckruf(_req(data=GOOD))
+    assert resp.status_code == 302
+    assert Job.objects.count() == 1
+    assert _state(resp)["ok"]
+    assert "owner notify failed for job" in caplog.text
+    assert "Herr B" not in caplog.text and "0151" not in caplog.text
+
+
+def test_create_job_failure_propagates_without_cookie(monkeypatch):
+    def boom(**k):
+        raise RuntimeError("db down")
+
+    monkeypatch.setattr(public_views.services, "create_job", boom)
+    with pytest.raises(RuntimeError):
+        public_views.rueckruf(_req(data=GOOD))
+    assert not Job.objects.exists()
+
+
+def _v6(n: int) -> str:
+    return f"2001:db8:{uuid.uuid4().hex[:4]}:{uuid.uuid4().hex[:4]}::{n}"
+
+
+def test_rate_limit_shared_inside_ipv6_64():
+    base = _v6(1).rsplit("::", 1)[0]
+    t = _tenant()
+    for i in range(public_views.RL_LIMIT):
+        public_views.rueckruf(_req(data=GOOD, ip=f"{base}::{i + 1}", tenant=t))
+    made = Job.objects.count()
+    resp = public_views.rueckruf(_req(data=GOOD, ip=f"{base}::ffff", tenant=t))
+    assert Job.objects.count() == made
+    assert _state(resp)["limited"]
+
+
+def test_rate_limit_is_per_business():
+    ip = _ip()
+    t1, t2 = _tenant(), _tenant()
+    t2.schema_name = t1.schema_name + "_other"
+    for _ in range(public_views.RL_LIMIT):
+        public_views.rueckruf(_req(data=GOOD, ip=ip, tenant=t1))
+    resp = public_views.rueckruf(_req(data=GOOD, ip=ip, tenant=t2))
+    assert _state(resp)["ok"]
+
+
+def test_fallback_next_resets_block_id_so_outcome_is_shown():
+    resp = public_views.rueckruf(_req(data={**GOOD, "next": "/x+y/", "block": "b7"}))
+    assert resp["Location"] == "/anfrage/#rueckruf"
+    assert _state(resp, "")["ok"]
+
+
+def test_cookie_loads_catches_only_expected_errors(monkeypatch):
+    def boom(*a, **k):
+        raise KeyError("bug")
+
+    monkeypatch.setattr(public_views.signing, "loads", boom)
+    with pytest.raises(KeyError):
+        public_views.rueckruf_state(
+            _req("get", "/anfrage/", cookies={public_views.RUECKRUF_COOKIE: "x"}), ""
+        )
