@@ -83,7 +83,15 @@ PART_ORDER = (
 
 #: роль формы «fields» по её полям: выбор источника или набора — «Was», вид — «Wie
 #: anordnen»; есть хоть одно текстовое поле — «Texte» (форма неделима)
-FIELD_TAB: dict[str, str] = {"style": "wie", "page": "was", "mode": "was", "set": "was"}
+FIELD_TAB: dict[str, str] = {
+    "style": "wie",
+    "page": "was",
+    "mode": "was",
+    "set": "was",
+    # FB-33 стопка 21 (M0-9): «Fotos zeigen» и «Abstand» галереи — под видами на «Wie anordnen»
+    "photos": "wie",
+    "gap": "wie",
+}
 
 #: ключ строки схемы → часть панели, которую он наполняет (замок M3-0: каждый непустой
 #: ключ выбранной строки — либо часть панели, либо в `ROW_KEYS`)

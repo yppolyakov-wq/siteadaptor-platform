@@ -143,6 +143,15 @@ def test_window_fields_of_ref_blocks(key):
     assert names == (["style", "photos", "gap"] if key == "gallery_ref" else ["style"])
 
 
+def test_gallery_view_fields_live_on_the_wie_tab():
+    """Макет M0-9: селекты под видами «Wie anordnen», а не отдельная вкладка «Texte»."""
+    from apps.core import block_window
+
+    assert {block_window.FIELD_TAB[n] for n, _label, _kind in site_schema.GALLERY_VIEW_FIELDS} == {
+        "wie"
+    }
+
+
 def test_window_options_and_home_gallery_write():
     opts = site_schema.gallery_view_options()
     assert [v for v, _ in opts["photos"]] == ["", "3", "4", "6", "8", "9", "12"]
