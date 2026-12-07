@@ -32,6 +32,26 @@ def _urlconf(settings):
     settings.ROOT_URLCONF = "config.urls_tenant"
 
 
+@pytest.fixture(autouse=True)
+def _forget_repeat_marks(monkeypatch):
+    """Отметки повтора приёмника живут в общем кэше 30 с и пережили бы тест — снимаются."""
+    from django.core.cache import cache
+
+    from apps.jobs import public_views
+
+    keys: list[str] = []
+    real = public_views._rueckruf_repeat_key
+
+    def spy(*args, **kwargs):
+        key = real(*args, **kwargs)
+        keys.append(key)
+        return key
+
+    monkeypatch.setattr(public_views, "_rueckruf_repeat_key", spy)
+    yield
+    cache.delete_many(keys)
+
+
 def _tenant(jobs=True, **kw):
     kw.setdefault("disabled_modules", [] if jobs else ["jobs"])
     return TenantFactory.build(**kw)
