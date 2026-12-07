@@ -5071,6 +5071,7 @@ def apply(
         fields,
         config.get("block_templates"),
         config=config,
+        tenant=locked,  # 21c2 (ревью): гейт модуля блока (`MODULE_BLOCKS`)
     )
     store_items(config, home, host, items)
     locked.site_config = siteconfig.normalize(config)

@@ -1460,6 +1460,7 @@ def op(
             notes,
             after=after,
             config=config,  # стопка 15 M5e-3 (A8): сохранённый конфиг — для осей своей категории
+            tenant=tenant,  # 21c2 (ревью): гейт модуля блока (`MODULE_BLOCKS`) — на писателе
         )
     if wanted_scope is not None:
         _take_scope(request, draft, window_ref, wanted_scope)
@@ -2431,6 +2432,7 @@ def _own_op(
             notes,
             after=after,
             config=config,
+            tenant=tenant,  # 21c2 (ревью): гейт модуля блока — и у своей структуры
         )
     if wanted_scope is not None:
         # решение владельца 2026-11-30: охват пишет `promo_groups` (ключ сайта) — только с

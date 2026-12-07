@@ -183,7 +183,6 @@ def _saved(jobs):
     return TenantFactory(disabled_modules=[] if jobs else ["jobs"], site_config=dict(_TPL))
 
 
-@pytest.mark.xfail(strict=True, reason="21c2 HIGH: писатели зовут mutate без tenant")
 @pytest.mark.parametrize("block_type", [KEY, "tpl:tr1"])
 def test_module_off_add_through_the_aufbau_screen_is_refused(block_type):
     """Ревью 21c2 (HIGH): поддельный POST «+ Block» мимо меню — писатель черновика сам
@@ -206,7 +205,6 @@ def test_module_on_add_through_the_aufbau_screen_adds(block_type):
     assert _saved_keys(b.tenant).count(KEY) == 1
 
 
-@pytest.mark.xfail(strict=True, reason="21c2 HIGH: писатели зовут mutate без tenant")
 @pytest.mark.parametrize("block_type", [KEY, "tpl:tr1"])
 def test_module_off_apply_is_refused(block_type):
     """Немедленная правка (`site_schema.apply`) — тот же гейт модуля."""
