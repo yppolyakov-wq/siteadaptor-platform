@@ -295,8 +295,14 @@
         // шаг 2 открывается только при годном шаге 1 (иначе `next` оставит фокус на шаге 1)
         if (step2 && step2.querySelector('[aria-invalid="true"]') && next && !next.hidden) next.click();
         var calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        box.focus({ preventScroll: true });
-        box.scrollIntoView({ block: 'center', behavior: calm ? 'auto' : 'smooth' });
+        var go = function () {
+          box.focus({ preventScroll: true });
+          box.scrollIntoView({ block: 'center', behavior: calm ? 'auto' : 'smooth' });
+        };
+        go();
+        // FB-33 21i: адрес отказа кончается на `#buchen` — переход к якорю после загрузки снимает
+        // фокус со страницы (раздел не фокусируется); возвращаем его на текст отказа
+        if (location.hash) window.addEventListener('load', function () { setTimeout(go, 0); });
       })();
       </script>{% endif %}
   </section>

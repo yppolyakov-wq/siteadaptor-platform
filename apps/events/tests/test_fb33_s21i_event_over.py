@@ -432,3 +432,15 @@ def test_past_event_texts_are_translated(lang):
     assert title in html and text in html
     if lang != "de":
         assert (title, text) != (TITLE, TEXT)
+
+
+def test_refusal_focus_is_restored_after_the_anchor_jump():
+    """Адрес отказа кончается на `#buchen`: переход к якорю после загрузки снимает фокус,
+    поставленный скриптом при разборе страницы (стенд 21i: фокус на `body`). Скрипт ставит
+    его ещё раз после `load` — на тот же текст отказа."""
+    event = _past()
+    request, _resp = _book(event)
+    _resp, html = _detail(event, session_from=request)
+    script = _buchen(html).rsplit("<script", 1)[1]
+    assert "data-buchen-msg" in script
+    assert "location.hash" in script and "addEventListener('load'" in script
