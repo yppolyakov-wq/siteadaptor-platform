@@ -290,6 +290,11 @@
 20. **Автоотмена заказа:** выборка `apps/orders/tasks.py::_abandoned_pks` и повторная проверка
     `apps/orders/tasks.py::_still_abandoned` зеркалят `apps/orders/payments.py::abandon_deadline` —
     менять все три вместе, иначе отменится оплачиваемый заказ.
+21. **«Событие прошло» — одно правило `apps/events/services.py::is_over`** (FB-33 21i): конец
+    (`ends_at`, без него `starts_at`) раньше «сейчас». Отказ `EventOver` — только при
+    `channel="storefront"` в `book_ticket`; кабинет, сидер и стенды бронируют задним числом. Вебхук
+    оплаты время события не смотрит: начатая до конца оплата доходит. Второе сравнение дат рядом
+    не заводить (замок `apps/events/tests/test_fb33_s21i_event_over.py`).
 
 Источники: `docs/pitfalls.md` §1, скилл области, записи «деньги» стопки 13 в `docs/skill-feedback.md`.
 

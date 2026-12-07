@@ -32,8 +32,6 @@ pytestmark = pytest.mark.django_db
 TITLE = "Veranstaltung ist vorbei"
 TEXT = "Diese Veranstaltung hat bereits stattgefunden. Eine Buchung ist nicht mehr möglich."
 CONTACT = {"name": "Anna Gast", "email": "anna@gast.de", "phone": "0170 123", "quantity": "2"}
-#: замки красным до кода (первый коммит среза): поведения ещё нет
-RED = pytest.mark.xfail(strict=True, reason="FB-33 21i: поведения ещё нет")
 BOOK_FORM = re.compile(r'<form method="post" action="[^"]*/buchen/"')
 WAIT_FORM = re.compile(r'<form method="post" action="[^"]*/warteliste/"')
 
@@ -141,7 +139,6 @@ NOW = datetime(2026, 12, 7, 12, 0, tzinfo=UTC)
 MICRO = timedelta(microseconds=1)
 
 
-@RED
 @pytest.mark.parametrize(
     ("starts", "ends", "over"),
     [
@@ -162,7 +159,6 @@ def test_is_over_rule(starts, ends, over):
     assert services.is_over(event, now=NOW) is over
 
 
-@RED
 def test_is_over_compares_instants_not_wall_clock_on_dst_switch():
     """25.10.2026 в Берлине час 02:00–03:00 идёт дважды. Конец — 02:30 первого прохода (CEST),
     «сейчас» — 02:10 второго (CET): по часам на стене «ещё не кончилось», по времени — прошло."""
@@ -179,7 +175,6 @@ def test_is_over_compares_instants_not_wall_clock_on_dst_switch():
     assert services.is_over(event, now=datetime(2026, 3, 29, 1, 31, tzinfo=UTC)) is True
 
 
-@RED
 def test_is_over_defaults_to_current_time():
     assert services.is_over(_past()) is True
     assert services.is_over(_running()) is False
@@ -189,7 +184,6 @@ def test_is_over_defaults_to_current_time():
 # ── сервис: только канал витрины ─────────────────────────────────────────────
 
 
-@RED
 def test_storefront_channel_refuses_past_event_without_any_write():
     event = _past()
     with pytest.raises(services.EventOver):
@@ -198,7 +192,6 @@ def test_storefront_channel_refuses_past_event_without_any_write():
     assert event.seats_sold == 0
 
 
-@RED
 def test_event_over_is_a_kind_of_not_bookable():
     """Кто ловит общее «недоступно» (кабинет, чужой код), не получит необработанное исключение."""
     assert issubclass(services.EventOver, services.EventNotBookable)
@@ -222,7 +215,6 @@ def test_storefront_channel_books_running_event():
     assert ticket.pk
 
 
-@RED
 def test_storefront_channel_past_event_without_end():
     event = _event(starts_at=timezone.now() - timedelta(minutes=1), ends_at=None)
     with pytest.raises(services.EventOver):
@@ -230,7 +222,6 @@ def test_storefront_channel_past_event_without_end():
     _nothing_written()
 
 
-@RED
 def test_series_only_the_passed_date_is_refused():
     series = uuid.uuid4()
     gone = _past(series_id=series)
@@ -241,7 +232,6 @@ def test_series_only_the_passed_date_is_refused():
     assert Ticket.objects.filter(event=gone).count() == 0
 
 
-@RED
 def test_unpublished_past_event_stays_plain_not_bookable():
     """Неопубликованное — прежний отказ, а не «прошло» (порядок проверок не раскрывает лишнего)."""
     event = _past(status=Event.STATUS_DRAFT)
@@ -253,7 +243,6 @@ def test_unpublished_past_event_stays_plain_not_bookable():
 # ── витрина: бронь ───────────────────────────────────────────────────────────
 
 
-@RED
 def test_direct_post_on_past_event_creates_nothing_and_says_why():
     event = _past()
     request, resp = _book(event)
@@ -263,7 +252,6 @@ def test_direct_post_on_past_event_creates_nothing_and_says_why():
     assert _messages(request) == [_de(TEXT)]
 
 
-@RED
 def test_repeated_post_on_past_event_stays_refused():
     event = _past(capacity=3)
     for _ in range(3):
@@ -273,7 +261,6 @@ def test_repeated_post_on_past_event_stays_refused():
     assert event.seats_left == 3
 
 
-@RED
 def test_post_on_past_event_with_empty_form_is_still_event_over():
     """Отказ «прошло» — раньше разбора ввода: гостю не предлагают «назвать имя»."""
     request, _resp = _book(_past(), data={})
@@ -286,7 +273,6 @@ def test_post_on_past_event_keeps_no_input_in_session():
     assert not [k for k in request.session.keys() if not k.startswith("_")]
 
 
-@RED
 def test_event_ending_between_page_and_service_gets_its_own_text():
     """Ветка `except`: событие кончилось между проверкой вьюхи и блокировкой строки в сервисе."""
     event = _event()
@@ -313,7 +299,6 @@ def test_post_on_future_event_books():
 # ── витрина: лист ожидания ───────────────────────────────────────────────────
 
 
-@RED
 def test_waitlist_post_on_past_event_writes_no_entry():
     event = _past(capacity=1)
     services.book_ticket(event, name="Voll", auto_confirm=True)  # распродано — форма была бы
@@ -351,7 +336,6 @@ def test_pay_before_event_goes_to_stripe():
     assert resp.url == "https://stripe.test/c"
 
 
-@RED
 def test_pay_during_running_event_goes_to_stripe():
     """Идёт сейчас — ещё не прошло: правило одно для брони и для оплаты."""
     event = _event(price_cents=2500)
@@ -364,7 +348,6 @@ def test_pay_during_running_event_goes_to_stripe():
     checkout.assert_called_once()
 
 
-@RED
 def test_confirmation_of_past_event_has_no_pay_button():
     event = _event(price_cents=2500)
     ticket = _pending_paid_ticket(event)
@@ -394,7 +377,6 @@ def _buchen(html):
     return found.group(0)
 
 
-@RED
 def test_detail_of_past_event_hides_form_and_buybar():
     _resp, html = _detail(_past(price_cents=2500))
     assert not BOOK_FORM.search(html)
@@ -406,7 +388,6 @@ def test_detail_of_past_event_hides_form_and_buybar():
     assert section.count(_de(TEXT)) == 1
 
 
-@RED
 def test_detail_of_past_sold_out_event_has_no_waitlist_form():
     event = _past(capacity=1)
     services.book_ticket(event, name="Voll", auto_confirm=True)
@@ -416,7 +397,6 @@ def test_detail_of_past_sold_out_event_has_no_waitlist_form():
     assert _de(TITLE) in html
 
 
-@RED
 def test_detail_of_past_event_without_end():
     _resp, html = _detail(_event(starts_at=timezone.now() - timedelta(minutes=5)))
     assert not BOOK_FORM.search(html)
@@ -431,7 +411,6 @@ def test_detail_of_bookable_event_keeps_form_and_buybar(make):
     assert "data-event-over" not in html
 
 
-@RED
 def test_refusal_text_is_shown_once_after_redirect():
     """После отказа POST текст — сообщением с `role="alert"` (фокус берёт скрипт страницы), и
     не дублируется постоянной строкой раздела."""
@@ -446,7 +425,6 @@ def test_refusal_text_is_shown_once_after_redirect():
 
 
 @pytest.mark.parametrize("lang", ["de", "en", "tr", "ru", "uk"])
-@RED
 def test_past_event_texts_are_translated(lang):
     _resp, html = _detail(_past(), lang=lang)
     with translation.override(lang):
