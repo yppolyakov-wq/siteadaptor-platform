@@ -580,10 +580,6 @@ def _drop_b(c):
     return None if len(rows) == len(c["rows"]) else {**c, "rows": rows}
 
 
-_HIGH2 = "21a2 ревью HIGH-2: битый ключ вида у обходчика откатывает пачку"
-
-
-@pytest.mark.xfail(strict=True, reason=_HIGH2)
 @pytest.mark.parametrize("junk", ["boom", None, ["kacheln"]])
 def test_patch_with_a_broken_view_does_not_roll_back_the_batch(site, junk):
     sick, well = event(), event()
@@ -594,10 +590,10 @@ def test_patch_with_a_broken_view_does_not_roll_back_the_batch(site, junk):
     assert r_well in got.written
     assert not [x for x in stored(well)["rows"] if x.get("id") == "b-1"]
     assert stored(well)["sections"][FIELD] == "kalender"
-    assert stored(sick) == before or FIELD not in stored(sick)["sections"]
+    assert r_sick in got.written and stored(sick) != before, "битый ключ вычищен за проход"
+    assert FIELD not in stored(sick)["sections"]
 
 
-@pytest.mark.xfail(strict=True, reason=_HIGH2)
 def test_patch_of_a_tour_copy_with_the_key_does_not_roll_back(site):
     tour, well = _tour(), event()
     r_tour = _raw_own("tour", tour, "kacheln", text_block("b-1", "Weg"))
@@ -605,4 +601,5 @@ def test_patch_of_a_tour_copy_with_the_key_does_not_roll_back(site):
     before = stored(tour)
     got = os_.patch_system([r_tour, r_well], _drop_b, caller="site_search")
     assert r_well in got.written
-    assert stored(tour) == before or FIELD not in stored(tour)["sections"]
+    assert r_tour in got.written and stored(tour) != before
+    assert FIELD not in stored(tour)["sections"]

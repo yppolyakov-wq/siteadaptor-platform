@@ -1911,12 +1911,26 @@ def _canon(r: Ref, value: dict, config) -> dict:
     которые реестр добавил после записи копии (`materialize` — явно разрешённое
     расширение, решение 25); настройки и переводы — как есть (проверка их только сужает)."""
     host = shared_host(config, r.kind)
+    sections = materialize(r.kind, {"sections": value["sections"]})["sections"]
     return {
         "rows": canonical_rows(host, _scrub(host, value["rows"])),
-        "sections": materialize(r.kind, {"sections": value["sections"]})["sections"],
+        "sections": _soft_view(r, sections),
         "settings": value["settings"],
         "i18n": value.get("i18n") or {},
     }
+
+
+def _soft_view(r: Ref, sections):
+    """21a2 (ревью HIGH-2): ключ вида раздела — в той же мягкой форме, что `_check(strict=
+    False)`: мусор и ключ не у события сняты (иначе битый ключ выглядел бы расширением и
+    откатывал пачку обходчика)."""
+    if not isinstance(sections, dict) or SECTION_VIEW_KEY not in sections:
+        return sections
+    view = _section_view(r.kind, sections, strict=False)
+    out = {k: v for k, v in sections.items() if k != SECTION_VIEW_KEY}
+    if view:
+        out[SECTION_VIEW_KEY] = view
+    return out
 
 
 def _data_errors() -> tuple:
