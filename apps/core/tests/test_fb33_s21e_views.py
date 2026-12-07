@@ -20,7 +20,6 @@ TEAM = [{"name": f"Person{i}", "role": f"Rolle{i}", "photo": ""} for i in range(
 GALLERY = [{"url": f"/media/g{i}.jpg"} for i in range(1, 9)]
 TPL = Template("{% load siteui %}{% render_block b %}")
 GAP_CLASS = {k: siteconfig._GRID_GAP[k] for k in siteconfig.LAYOUT_GAPS}
-RED = pytest.mark.xfail(strict=True, reason="21e: рендер новых видов ещё не написан")
 
 
 def _site(section, **row_extra):
@@ -53,7 +52,6 @@ def _buttons(html):
 # ── Team «Karussell» ──
 
 
-@RED
 def test_team_karussell_is_the_shared_slider_without_autoplay_and_focusables(rf):
     html = _team(rf, "karussell")
     assert "data-sf-slider" in html
@@ -79,7 +77,6 @@ def test_team_old_views_are_not_sliders(rf):
 # ── Galerie «Mosaik» ──
 
 
-@RED
 def test_gallery_mosaik_first_photo_is_big(rf):
     html = _gallery(rf, {"style": "mosaik"})
     assert _buttons(html) == 8
@@ -93,7 +90,6 @@ def test_gallery_mosaik_first_photo_is_big(rf):
 # ── «Fotos zeigen» ──
 
 
-@RED
 @pytest.mark.parametrize("style", ["", "mosaik", "strip", "large", "polaroid", "soft"])
 def test_photos_cut_the_count_in_every_view_on_the_home_section(rf, style):
     row = {"style": style} if style else {}
@@ -101,7 +97,6 @@ def test_photos_cut_the_count_in_every_view_on_the_home_section(rf, style):
     assert _buttons(_gallery(rf, {**row, "photos": 3})) == 3
 
 
-@RED
 @pytest.mark.parametrize("style", ["", "mosaik", "strip"])
 def test_photos_cut_the_count_in_the_ref_block(rf, style):
     data = {"style": style} if style else {}
@@ -120,7 +115,6 @@ def test_photos_keep_the_all_photos_link(rf):
 # ── «Abstand» ──
 
 
-@RED
 def test_gap_of_the_ref_block_sets_the_grid_gap_class(rf):
     for gap, css in GAP_CLASS.items():
         assert css in _gallery(rf, ref={"style": "polaroid", "gap": gap}), gap
@@ -128,7 +122,6 @@ def test_gap_of_the_ref_block_sets_the_grid_gap_class(rf):
     assert _gallery(rf, ref={"style": "polaroid", "gap": ""}) == plain
 
 
-@RED
 def test_ref_block_without_gap_follows_the_home_section_gap(rf):
     layout = {"layout": {"gap": "lg"}}
     html = _gallery(rf, ref={"style": "polaroid"}, site_row=layout)
@@ -142,7 +135,6 @@ def test_home_section_gap_is_the_layout_gap(rf):
     assert GAP_CLASS["sm"] in html
 
 
-@RED
 @pytest.mark.parametrize("style", ["", "mosaik", "soft"])
 def test_gap_reaches_every_grid_view(rf, style):
     data = {"style": style} if style else {}
