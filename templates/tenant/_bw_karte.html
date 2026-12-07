@@ -25,7 +25,7 @@
   <input type="hidden" name="panel_present" value="1">
   <fieldset class="space-y-4" aria-describedby="bw-card-inherit" data-schema-card-pick>
     <legend class="sr-only">{% trans "Kartenform" %} – {% trans "eine Auswahl für beide Gruppen" %}</legend>
-    {% for g in cp.groups %}<div data-schema-card-shape="{{ g.shape }}">{% include "tenant/_view_tiles.html" with tiles=g.tiles legend=g.legend src="card" name="card" %}</div>
+    {% for g in cp.groups %}<div data-schema-card-shape="{{ g.shape }}">{% include "tenant/_view_tiles.html" with tiles=g.tiles legend=g.legend src="card" name="card" cols=2 %}</div>
     {% endfor %}
   </fieldset>
   {% for text in cp.not_offered %}<p class="rounded-lg bg-gray-50 px-2 py-1.5 text-xs text-gray-700" data-schema-card-off>{{ text }}</p>{% endfor %}
