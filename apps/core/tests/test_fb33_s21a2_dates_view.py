@@ -641,7 +641,7 @@ def test_chosen_view_survives_other_ops_after_the_shared_view_changed(site, monk
     o.op(code, "toggle", ref="groups")
     assert o.own(code)["copy"]["sections"][FIELD] == "kalender"
     assert _row(o.own(code)["items"])[FIELD] == "kalender"
-    assert o.commit(code, force=True)[0]
+    assert o.commit(code)[0]
     assert stored(obj)["sections"][FIELD] == "kalender"
 
 
@@ -689,7 +689,6 @@ def _cancel_round(o, code, view="kalender"):
     assert aufbau_draft.cancel(o.req({}), o.tenant, code, ROW, token) == aufbau_draft.CANCEL_DONE
 
 
-@pytest.mark.xfail(strict=True, reason="21a2 ревью HIGH-1: Abbrechen оставляет невидимый вид")
 def test_cancel_of_the_view_on_event_without_copy_leaves_nothing(site, monkeypatch):
     """Событие без копии, общий Kacheln: окно → Kalender → «Abbrechen» — копии нет, Save
     событие не отвязывает."""
@@ -705,7 +704,6 @@ def test_cancel_of_the_view_on_event_without_copy_leaves_nothing(site, monkeypat
     assert os_.state_of(obj) != os_.STATE_OWN
 
 
-@pytest.mark.xfail(strict=True, reason="21a2 ревью HIGH-1: Abbrechen оставляет невидимый вид")
 def test_cancel_of_the_view_on_own_copy_without_the_key_keeps_it_absent(site, monkeypatch):
     """Своя копия без ключа: окно → Kalender → «Abbrechen» — ключа в копии нет."""
     user = full_rights(monkeypatch)

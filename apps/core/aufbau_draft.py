@@ -2349,9 +2349,20 @@ def _settle_view(
     if _row_view(before, host) == _row_view(items, host):
         return
     base_sec = base.get("sections") if isinstance(base.get("sections"), dict) else {}
-    if detail_parts.clean_view(base_sec.get(key)):
-        return
+    base_view = detail_parts.clean_view(base_sec.get(key))
     sec = body.get("sections")
+    if not _row_view(items, host):
+        # ревью HIGH-1 (круг 2): операция СНЯЛА выбор («Abbrechen» окна вернул строку без
+        # поля) — вид как без черновика: явный ключ базы, без него ключа нет. Черновик,
+        # начатый до среза, сюда не попадает: поля у него нет ни до, ни после
+        if isinstance(sec, dict):
+            if base_view:
+                sec[key] = base_view
+            else:
+                sec.pop(key, None)
+        return
+    if base_view:
+        return
     if not isinstance(sec, dict) or sec.get(key) != detail_parts.shared_view(config):
         return
     sec.pop(key)
