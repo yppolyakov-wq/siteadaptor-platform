@@ -603,3 +603,21 @@ def test_patch_of_a_tour_copy_with_the_key_does_not_roll_back(site):
     assert r_well in got.written
     assert r_tour in got.written and stored(tour) != before
     assert FIELD not in stored(tour)["sections"]
+
+
+@pytest.mark.xfail(strict=True, reason="21a2 ревью MEDIUM-3: мусор вида снимается без следа")
+def test_dropped_view_leaves_a_warning_with_the_address(site, caplog, monkeypatch):
+    """Отброшенный при мягком чтении ключ вида — предупреждение в журнал с адресом копии (вид
+    и ключ объекта), без значения; один раз на копию."""
+    monkeypatch.setattr(os_, "_WARNED", set())
+    obj = event()
+    _raw_own("event", obj, "geheim-wert")
+    config = siteconfig.normalize(_config(site))
+    with caplog.at_level("WARNING", logger=os_.logger.name):
+        own = os_.page(config, "event", obj)
+        os_.page(config, "event", obj)
+    assert own.state == os_.STATE_OWN and own.dates_view is None
+    hits = [m for m in caplog.messages if FIELD in m]
+    assert len(hits) == 1, caplog.messages
+    assert str(obj.pk) in hits[0] and "event" in hits[0]
+    assert "geheim-wert" not in " ".join(caplog.messages)
