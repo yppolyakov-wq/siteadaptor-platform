@@ -341,3 +341,51 @@ def test_card_block_wrapper_is_the_contained_box_of_the_neighbours():
     html = _render(tenant, _BLOCK)
     assert "max-w-3xl mx-auto px-4" in html
     assert html.count("<section") == 1  # только сама карточка — без безымянной обёртки
+
+
+# ───────────── проверочный круг 21b: своя структура акции ─────────────
+
+
+def _own_promo(tenant):
+    """Акция со своей структурой: код строки `promo@promo:<hex>`, хост блоков `promo:<hex>`."""
+    from apps.core import object_structure
+    from apps.promotions.tests.factories import PromotionFactory
+
+    promo = PromotionFactory()
+    return object_structure.schema_code("promo", promo), object_structure.object_host(
+        "promo", promo
+    )
+
+
+@pytest.mark.xfail(strict=True, reason="21b проверочный круг: объектный хост акции не сведён")
+def test_own_promo_structure_bans_the_card_like_the_promo_page():
+    """HIGH (проверочный круг): у своей структуры акции (`promo@promo:<hex>`) визитка
+    запрещена так же, как у `promo_detail` — «+ Block», плитки вида, смена вида и normalize;
+    витрина фильтрует тем же `banned_blocks`."""
+    tenant = _full_tenant()
+    code, host = _own_promo(tenant)
+    assert KEY in siteconfig.banned_blocks(host)
+    assert KEY not in dict(site_schema.add_options(code))
+    assert KEY not in dict(block_catalog.switch_options("contact_card", host))
+    ref = site_schema.apply(tenant, code, "add", block_type="contact_card")
+    with pytest.raises(site_schema.SchemaError):
+        site_schema.apply(tenant, code, "switch", ref=ref, value=KEY)
+    row = {"key": KEY, "id": "v1", "enabled": True, "data": {}}
+    cfg = siteconfig.normalize({"page_blocks": {host: [row]}})
+    assert not [b for b in (cfg.get("page_blocks") or {}).get(host, []) if b.get("key") == KEY]
+
+
+def test_object_hosts_keep_the_bans_of_their_type_and_old_bans_stay():
+    """Объектный хост получает запреты хоста своего типа (одно правило в `banned_blocks`);
+    прежние запреты 404, подтверждения и «Suche» без изменений."""
+    hexed = "0" * 32
+    assert siteconfig.banned_blocks(f"product:{hexed}") == siteconfig.banned_blocks("home")
+    assert siteconfig.banned_blocks("home") == siteconfig.NOT_FOUND_ONLY_BLOCKS
+    from apps.core import not_found_page
+    from apps.core.confirmation_page import FORM_BLOCKS
+
+    assert siteconfig.banned_blocks("not_found") == not_found_page.FORM_BLOCKS
+    for host in set(siteconfig.FORMLESS_HOSTS) - {"not_found"}:
+        assert siteconfig.banned_blocks(host) == FORM_BLOCKS | siteconfig.NOT_FOUND_ONLY_BLOCKS
+    for host in siteconfig.CARD_COLUMN_HOSTS:
+        assert siteconfig.banned_blocks(host) == siteconfig.NOT_FOUND_ONLY_BLOCKS | {KEY}
