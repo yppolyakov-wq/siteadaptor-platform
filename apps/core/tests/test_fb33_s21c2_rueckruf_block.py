@@ -525,7 +525,6 @@ def test_row_hidden_elsewhere_is_still_a_conflict_for_the_old_draft():
 _HIDDEN = ({"key": KEY, "id": "r7", "enabled": False},)
 _SECRET_NAME = "Zora Geheimname"
 _SECRET_PHONE = "0171 5550199"
-_lost = pytest.mark.xfail(strict=True, reason="21c2 MEDIUM-1: итог без строки теряется")
 
 
 def _post_bad_next(data, caplog):
@@ -544,15 +543,15 @@ def _shown(request) -> list[str]:
     return [str(m) for m in request._messages]
 
 
-@_lost
 def test_ok_without_a_visible_row_is_shown_as_a_message(caplog):
     request, response = _post_bad_next({"name": _SECRET_NAME, "phone": _SECRET_PHONE}, caplog)
     assert response["Location"] == "/anfrage/"
-    assert "Thank you! We'll call you back shortly." in _shown(request)
+    from django.utils.translation import gettext as _
+
+    assert _("Thank you! We'll call you back shortly.") in _shown(request)
     assert not response.cookies.get("sa_rueckruf")
 
 
-@_lost
 def test_invalid_without_a_visible_row_shows_the_error_and_sets_no_dead_cookie(caplog):
     request, response = _post_bad_next({"name": _SECRET_NAME, "phone": ""}, caplog)
     assert response["Location"] == "/anfrage/"
@@ -560,7 +559,6 @@ def test_invalid_without_a_visible_row_shows_the_error_and_sets_no_dead_cookie(c
     assert not response.cookies.get("sa_rueckruf")
 
 
-@_lost
 def test_outcome_without_a_visible_row_is_logged_without_personal_data(caplog):
     _post_bad_next({"name": _SECRET_NAME, "phone": ""}, caplog)
     assert "invalid" in caplog.text

@@ -321,15 +321,43 @@ def _rueckruf_values(post) -> dict:
     return out
 
 
-def _rueckruf_back(back: str, bid: str | None, code: str, *, values=None, errors=None):
+def _rueckruf_field_label(field: str) -> str:
+    return str(
+        {"name": _("Name"), "phone": _("Phone"), "best_time": _("Best time (optional)")}[field]
+    )
+
+
+def _rueckruf_flash_message(request, code: str, errors=None) -> None:
+    """Итог без блока на странице (нет видимой строки «Rückruf»): сообщение витрины —
+    «Anfrage» их показывает. Тексты — существующие строки блока."""
+    if code == "ok":
+        messages.success(request, _("Thank you! We'll call you back shortly."))
+    elif code == "limited":
+        messages.error(request, _("Zu viele Anfragen. Bitte versuchen Sie es später noch einmal."))
+    elif code == "invalid" and errors:
+        for field, (kind, shown) in errors.items():
+            text = _rueckruf_error_text(field, kind, shown)
+            messages.error(request, f"{_rueckruf_field_label(field)}: {text}")
+    else:
+        messages.error(request, _("Something went wrong. Please try again."))
+
+
+def _rueckruf_back(request, back: str, bid: str | None, code: str, *, values=None, errors=None):
     """Редирект на страницу с блоком + подписанная кука с итогом (код, поля, коды ошибок).
-    `bid=None` — блока на странице нет: без якоря, итог показывать некому."""
-    payload = {"bid": bid or "", "nonce": secrets.token_urlsafe(12), "code": code}
+    `bid=None` — блока на странице нет: итог — сообщением витрины (кука его не покажет
+    никто), без якоря; в лог — только бизнес и исход."""
+    if bid is None:
+        logger.info(
+            "rueckruf: итог %s без видимой строки (бизнес %s)", code, request.tenant.schema_name
+        )
+        _rueckruf_flash_message(request, code, errors)
+        return redirect(back)
+    payload = {"bid": bid, "nonce": secrets.token_urlsafe(12), "code": code}
     if values:
         payload["values"] = values
     if errors:
         payload["errors"] = errors
-    response = redirect(back if bid is None else f"{back}#{_rueckruf_anchor(bid)}")
+    response = redirect(f"{back}#{_rueckruf_anchor(bid)}")
     response.set_cookie(
         RUECKRUF_COOKIE,
         signing.dumps(payload, salt=RUECKRUF_SALT, compress=True),
@@ -510,7 +538,7 @@ def rueckruf(request):
     # ключ — бизнес + сеть (IPv6 по /64): счётчик не общий между бизнесами
     rl_key = f"{request.tenant.schema_name}:{ratelimit.client_net(request)}"
     if ratelimit.hit("rueckruf", rl_key, limit=RL_LIMIT, window=RL_WINDOW):
-        return _rueckruf_back(back, bid, "limited", values=_rueckruf_values(request.POST))
+        return _rueckruf_back(request, back, bid, "limited", values=_rueckruf_values(request.POST))
     form = RueckrufForm(request.POST)
     if not form.is_valid():
         errors = {
@@ -518,7 +546,7 @@ def rueckruf(request):
             for field, errs in form.errors.as_data().items()
         }
         return _rueckruf_back(
-            back, bid, "invalid", values=_rueckruf_values(request.POST), errors=errors
+            request, back, bid, "invalid", values=_rueckruf_values(request.POST), errors=errors
         )
     data = form.cleaned_data
     desc = _("Callback requested.")
@@ -538,8 +566,8 @@ def rueckruf(request):
             "rueckruf: повтор той же отправки поглощён (бизнес %s)", request.tenant.schema_name
         )
         if _rueckruf_repeat_done(repeat_key):
-            return _rueckruf_back(back, bid, "ok")
-        return _rueckruf_back(back, bid, "failed", values=_rueckruf_values(request.POST))
+            return _rueckruf_back(request, back, bid, "ok")
+        return _rueckruf_back(request, back, bid, "failed", values=_rueckruf_values(request.POST))
     try:
         job = services.create_job(
             title=_("Rückrufbitte"),
@@ -558,7 +586,7 @@ def rueckruf(request):
         enqueue_job_email(job, "new")  # владельцу — новый лид (как Anfrage)
     except Exception:  # noqa: BLE001 — лид уже записан: 500 дал бы повтор и дубль
         logger.exception("rueckruf: owner notify failed for job %s", job.pk)
-    return _rueckruf_back(back, bid, "ok")
+    return _rueckruf_back(request, back, bid, "ok")
 
 
 # A9: порядок «публичных» стадий ремонта для тайм-лайна (declined/cancelled — терминально).
