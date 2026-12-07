@@ -500,3 +500,63 @@ def test_window_in_russian_uses_catalog_labels(site):
     for german in (">Zeilen<", ">Kacheln<", ">Kalender<"):
         assert german not in panel, german
     assert ">Плитки<" in panel and ">Календарь<" in panel and ">Строки<" in panel
+
+
+# ───────────── ревью 21a2: туда-обратно, битый ключ у обходчика ─────────────
+
+_HIGH1 = "21a2 ревью HIGH-1: туда-обратно оставляет невидимую копию"
+
+
+@pytest.mark.xfail(strict=True, reason=_HIGH1)
+def test_round_trip_on_event_without_copy_leaves_nothing(site, monkeypatch):
+    """Событие без своей копии, общий вид Kacheln: Zeilen → Kacheln — черновик пуст, Save
+    ничего не пишет (событие не отвязано)."""
+    user = full_rights(monkeypatch)
+    set_config(site, event_detail={"dates_view": "kacheln"})
+    obj = event()
+    code = _code("event", obj)
+    o = Owner(site, user)
+    o.op(code, "update", ref=ROW, fields={FIELD: "zeilen"})
+    assert o.own(code)["copy"]["sections"][FIELD] == "zeilen"
+    o.op(code, "update", ref=ROW, fields={FIELD: "kacheln"})
+    assert o.own(code) is None
+    o.commit(code)
+    assert o.own(code) is None
+    assert stored(obj) == {"v": 1}
+    assert os_.state_of(obj) != os_.STATE_OWN
+
+
+@pytest.mark.xfail(strict=True, reason=_HIGH1)
+def test_round_trip_on_own_copy_without_the_key_keeps_it_absent(site, monkeypatch):
+    """Своя копия без ключа: туда-обратно (и рядом с другой правкой) — ключа в копии нет."""
+    user = full_rights(monkeypatch)
+    set_config(site, event_detail={"dates_view": "kacheln"})
+    obj, _r = _own_event(site, user, hidden=["groups"])
+    code = _code("event", obj)
+    o = Owner(site, user)
+    o.op(code, "update", ref=ROW, fields={FIELD: "zeilen"})
+    o.op(code, "update", ref=ROW, fields={FIELD: "kacheln"})
+    assert o.own(code) is None
+    o.op(code, "toggle", ref="groups")  # другая правка — копия есть
+    o.op(code, "update", ref=ROW, fields={FIELD: "kalender"})
+    o.op(code, "update", ref=ROW, fields={FIELD: "kacheln"})
+    assert FIELD not in o.own(code)["copy"]["sections"]
+    assert o.commit(code)[0]
+    assert FIELD not in stored(obj)["sections"]
+    assert "groups" not in stored(obj)["sections"]["hidden"]
+
+
+def test_round_trip_keeps_an_explicit_key_of_the_saved_copy(site, monkeypatch):
+    """Явный ключ, равный общему виду, остаётся, если он был в сохранённой копии."""
+    user = full_rights(monkeypatch)
+    set_config(site, event_detail={"dates_view": "kacheln"})
+    obj, _r = _own_event(site, user, dates_view="kacheln")
+    code = _code("event", obj)
+    o = Owner(site, user)
+    o.op(code, "update", ref=ROW, fields={FIELD: "zeilen"})
+    o.op(code, "update", ref=ROW, fields={FIELD: "kacheln"})
+    assert o.own(code) is None
+    o.op(code, "toggle", ref="groups")
+    assert o.own(code)["copy"]["sections"][FIELD] == "kacheln"
+    assert o.commit(code)[0]
+    assert stored(obj)["sections"][FIELD] == "kacheln"
