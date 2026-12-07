@@ -2969,16 +2969,12 @@ MODULE_BLOCKS = {"rueckruf": "jobs"}
 
 
 def _module_off_blocks(tenant=None) -> frozenset:
-    """Блоки, чей модуль у бизнеса выключен (`MODULE_BLOCKS`). Без `tenant` — бизнес
-    соединения (в кабинете его ставит django-tenants); бизнеса нет (реестры, команды, тесты
-    без запроса) — пусто: гейт показа всё равно стоит в шаблоне блока."""
-    from django.db import connection
-
+    """Блоки, чей модуль у бизнеса выключен (`MODULE_BLOCKS`). Бизнес передаётся явно (схема
+    не берёт его из соединения); без него (реестры, команды) — пусто: гейт показа всё равно
+    стоит в шаблоне блока."""
     from apps.core import modules
-    from apps.tenants.models import Tenant
 
-    tenant = tenant if tenant is not None else getattr(connection, "tenant", None)
-    if not isinstance(tenant, Tenant):
+    if tenant is None:
         return frozenset()
     return frozenset(
         key for key, module in MODULE_BLOCKS.items() if not modules.is_module_active(tenant, module)

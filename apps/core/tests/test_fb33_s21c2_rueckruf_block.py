@@ -169,6 +169,12 @@ def test_module_off_block_is_not_offered():
     }
 
 
+def test_aufbau_screen_passes_the_business_to_the_add_menu():
+    """Гейт меню работает только с бизнесом: экран «Seitenaufbau» передаёт его явно."""
+    src = (Path(dj_settings.BASE_DIR) / "apps/core/site_schema_views.py").read_text("utf-8")
+    assert "site_schema.add_groups(code, saved, tenant=tenant)" in src
+
+
 def test_module_off_add_is_refused_and_module_on_adds():
     items: list = []
     with pytest.raises(site_schema.SchemaError):
