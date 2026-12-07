@@ -156,3 +156,61 @@ def test_saved_old_views_render_as_before(rf):
     assert "data-sf-slider" in strip and "data-galv" not in strip
     assert _buttons(strip) == 8
     assert "aspect-[3/2]" in _gallery(rf, {"style": "large"})
+
+
+# ── ревью 21e (HIGH): своя страница /galerie/ и имя кнопки лайтбокса ──
+
+ALL_STYLES = ["", "mosaik", "strip", "large", "polaroid", "soft"]
+
+
+def _page_req(rf, config):
+    from django.contrib.messages.middleware import MessageMiddleware
+    from django.contrib.sessions.middleware import SessionMiddleware
+
+    from apps.tenants.tests.factories import TenantFactory
+
+    req = rf.get("/galerie/")
+    SessionMiddleware(lambda r: None).process_request(req)
+    MessageMiddleware(lambda r: None).process_request(req)
+    req.tenant = TenantFactory.build(name="Hofladen", address="Feldweg 1", site_config=config)
+    return req
+
+
+def test_photos_of_the_home_section_do_not_cut_the_gallery_page(rf, settings):
+    """«Fotos zeigen» секции главной режет тизер, а не саму страницу /galerie/ (ревью django HIGH)."""
+    from apps.promotions import public_views
+
+    settings.ROOT_URLCONF = "config.urls_tenant"
+    cfg = {"gallery": GALLERY, "sections": [{"key": "gallery", "enabled": True, "photos": 3}]}
+    page = public_views.gallery_page(_page_req(rf, cfg)).content.decode()
+    home = public_views.storefront_home(_page_req(rf, cfg)).content.decode()
+    assert _buttons(page) == 8
+    assert _buttons(home) == 3
+
+
+def _lightbox_tags(html):
+    return re.findall(r"<button[^>]*data-lightbox=[^>]*>", html)
+
+
+@pytest.mark.parametrize("style", ALL_STYLES)
+def test_every_lightbox_button_has_a_name_without_alt(rf, style):
+    """Пустой `alt` — кнопка всё равно названа («Foto N vergrößern»), во всех 6 видах (ревью a11y HIGH)."""
+    tags = _lightbox_tags(_gallery(rf, {"style": style} if style else {}))
+    assert len(tags) == 8
+    for i, tag in enumerate(tags, 1):
+        m = re.search(r'aria-label="([^"]*)"', tag)
+        assert m and m.group(1).strip(), tag
+        assert m.group(1) == f"Foto {i} vergrößern"
+
+
+@pytest.mark.parametrize("style", ALL_STYLES)
+def test_lightbox_button_name_is_the_alt_when_set(rf, style):
+    site = siteconfig.normalize(
+        {
+            "gallery": [{"url": "/media/a.jpg", "alt": {"de": "Theke"}}],
+            "sections": [{"key": "gallery", "enabled": True}],
+        }
+    )
+    row = {"key": "gallery", "enabled": True, **({"style": style} if style else {})}
+    tags = _lightbox_tags(_html(rf, site, row))
+    assert len(tags) == 1 and 'aria-label="Theke"' in tags[0]
