@@ -2504,7 +2504,8 @@ def _update_section_view(item: dict, fields: dict, config: dict | None, host: st
     черновика. То, что уже показано, — не правка; мусор — ошибка поля. На общей странице
     строка несёт вид в том же виде, что сохранённая (`detail_parts.edit_rows`: «Zeilen» — без
     поля), — возврат к сохранённому оставляет черновик пустым; у объекта выбор, отличный от
-    показанного, — явный ключ его копии (и «Zeilen»)."""
+    показанного, — явный ключ его копии (и «Zeilen»); возврат к тому, что объект показывает
+    без черновика, снимает ключ (`aufbau_draft._settle_view`: база копии здесь не видна)."""
     from apps.core import detail_parts
 
     name = detail_parts.view_field(host, item.get("key"))

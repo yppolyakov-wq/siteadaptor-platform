@@ -504,10 +504,7 @@ def test_window_in_russian_uses_catalog_labels(site):
 
 # ───────────── ревью 21a2: туда-обратно, битый ключ у обходчика ─────────────
 
-_HIGH1 = "21a2 ревью HIGH-1: туда-обратно оставляет невидимую копию"
 
-
-@pytest.mark.xfail(strict=True, reason=_HIGH1)
 def test_round_trip_on_event_without_copy_leaves_nothing(site, monkeypatch):
     """Событие без своей копии, общий вид Kacheln: Zeilen → Kacheln — черновик пуст, Save
     ничего не пишет (событие не отвязано)."""
@@ -526,7 +523,6 @@ def test_round_trip_on_event_without_copy_leaves_nothing(site, monkeypatch):
     assert os_.state_of(obj) != os_.STATE_OWN
 
 
-@pytest.mark.xfail(strict=True, reason=_HIGH1)
 def test_round_trip_on_own_copy_without_the_key_keeps_it_absent(site, monkeypatch):
     """Своя копия без ключа: туда-обратно (и рядом с другой правкой) — ключа в копии нет."""
     user = full_rights(monkeypatch)
