@@ -29,6 +29,7 @@ from apps.core.tests.test_fb33_m6a2_support import (
     make_tenant,
     set_config,
     stored,
+    text_block,
 )
 from apps.core.tests.test_fb33_m6c2_draft import Owner, _code
 from apps.events import listing
@@ -556,3 +557,52 @@ def test_round_trip_keeps_an_explicit_key_of_the_saved_copy(site, monkeypatch):
     assert o.own(code)["copy"]["sections"][FIELD] == "kacheln"
     assert o.commit(code)[0]
     assert stored(obj)["sections"][FIELD] == "kacheln"
+
+
+def _raw_own(kind, obj, view, *blocks):
+    """Своя копия мимо писателя (как её оставили бы старые данные) с ключом вида `view`."""
+    r = os_.ref(kind, obj)
+    value = os_.candidate(_config_of_current(), r, obj)
+    value["rows"] = [*value["rows"], *blocks]
+    value["sections"][FIELD] = view
+    full = {"v": 1, **value}
+    type(obj)._base_manager.filter(pk=obj.pk).update(structure=full)
+    obj.structure = full
+    return r
+
+
+def _config_of_current():
+    return getattr(connection.tenant, "site_config", None) or {}
+
+
+def _drop_b(c):
+    rows = [x for x in c["rows"] if x.get("id") != "b-1"]
+    return None if len(rows) == len(c["rows"]) else {**c, "rows": rows}
+
+
+_HIGH2 = "21a2 ревью HIGH-2: битый ключ вида у обходчика откатывает пачку"
+
+
+@pytest.mark.xfail(strict=True, reason=_HIGH2)
+@pytest.mark.parametrize("junk", ["boom", None, ["kacheln"]])
+def test_patch_with_a_broken_view_does_not_roll_back_the_batch(site, junk):
+    sick, well = event(), event()
+    r_sick = _raw_own("event", sick, junk, text_block("b-1", "Weg"))
+    r_well = _raw_own("event", well, "kalender", text_block("b-1", "Weg"))
+    before = stored(sick)
+    got = os_.patch_system([r_sick, r_well], _drop_b, caller="site_search")
+    assert r_well in got.written
+    assert not [x for x in stored(well)["rows"] if x.get("id") == "b-1"]
+    assert stored(well)["sections"][FIELD] == "kalender"
+    assert stored(sick) == before or FIELD not in stored(sick)["sections"]
+
+
+@pytest.mark.xfail(strict=True, reason=_HIGH2)
+def test_patch_of_a_tour_copy_with_the_key_does_not_roll_back(site):
+    tour, well = _tour(), event()
+    r_tour = _raw_own("tour", tour, "kacheln", text_block("b-1", "Weg"))
+    r_well = _raw_own("event", well, "kalender", text_block("b-1", "Weg"))
+    before = stored(tour)
+    got = os_.patch_system([r_tour, r_well], _drop_b, caller="site_search")
+    assert r_well in got.written
+    assert stored(tour) == before or FIELD not in stored(tour)["sections"]
