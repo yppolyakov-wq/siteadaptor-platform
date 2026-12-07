@@ -2017,6 +2017,21 @@ def page_rows(config: dict, host: str) -> list:
     return rows
 
 
+def rueckruf_visible_row(config: dict) -> dict | None:
+    """Первая ВИДИМАЯ строка «Rückruf» страницы «Anfrage» (с умолчанием строк хоста): включена
+    и не скрыта ни на одном устройстве. Её якорь — единственное место, куда можно вести
+    плитку «Rückruf anfordern», GET приёмника и его запасной переход; нет строки — `None`."""
+    for row in page_rows(config, RUECKRUF_HOST):
+        if (
+            isinstance(row, dict)
+            and row.get("key") == RUECKRUF_BLOCK
+            and row.get("enabled", True)
+            and not row.get("hidden_on")
+        ):
+            return row
+    return None
+
+
 def rueckruf_default_row() -> dict:
     """Строка «Rückruf» страницы «Anfrage» по умолчанию — в хранимой форме (свежая копия)."""
     return _clean_cblock({"key": RUECKRUF_BLOCK, "id": RUECKRUF_DEFAULT_ID, "enabled": True})

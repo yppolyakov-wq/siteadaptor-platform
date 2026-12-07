@@ -285,6 +285,19 @@ def _rueckruf_anchor(bid: str) -> str:
     return f"{_RUECKRUF_ANCHOR}-{bid}" if bid else _RUECKRUF_ANCHOR
 
 
+def _rueckruf_target(tenant) -> tuple[str, str | None]:
+    """Куда вести без своей страницы: «Anfrage» и id блока первой видимой строки «Rückruf»
+    (`siteconfig.rueckruf_visible_row`); видимой строки нет — id `None`: без якоря."""
+    from apps.tenants import siteconfig
+
+    config = siteconfig.normalize(getattr(tenant, "site_config", None) or {})
+    row = siteconfig.rueckruf_visible_row(config)
+    path = reverse("storefront-anfrage")
+    if row is None:
+        return path, None
+    return path, _rueckruf_bid(row.get("id"))
+
+
 def _rueckruf_next(request) -> str | None:
     """Куда вернуть после отправки: путь страницы с блоком; не наш путь — None
     (вызывающий уходит на «Anfrage» и сбрасывает id блока)."""
@@ -308,14 +321,15 @@ def _rueckruf_values(post) -> dict:
     return out
 
 
-def _rueckruf_back(back: str, bid: str, code: str, *, values=None, errors=None):
-    """Редирект на страницу с блоком + подписанная кука с итогом (код, поля, коды ошибок)."""
-    payload = {"bid": bid, "nonce": secrets.token_urlsafe(12), "code": code}
+def _rueckruf_back(back: str, bid: str | None, code: str, *, values=None, errors=None):
+    """Редирект на страницу с блоком + подписанная кука с итогом (код, поля, коды ошибок).
+    `bid=None` — блока на странице нет: без якоря, итог показывать некому."""
+    payload = {"bid": bid or "", "nonce": secrets.token_urlsafe(12), "code": code}
     if values:
         payload["values"] = values
     if errors:
         payload["errors"] = errors
-    response = redirect(f"{back}#{_rueckruf_anchor(bid)}")
+    response = redirect(back if bid is None else f"{back}#{_rueckruf_anchor(bid)}")
     response.set_cookie(
         RUECKRUF_COOKIE,
         signing.dumps(payload, salt=RUECKRUF_SALT, compress=True),
@@ -485,11 +499,12 @@ def rueckruf(request):
     `rueckruf_state`), введённое при ошибке и лимите не теряется."""
     _require_jobs_active(request)
     if request.method != "POST":
-        return redirect(reverse("storefront-anfrage") + f"#{_RUECKRUF_ANCHOR}")
+        path, bid = _rueckruf_target(request.tenant)
+        return redirect(path if bid is None else f"{path}#{_rueckruf_anchor(bid)}")
     back = _rueckruf_next(request)
     bid = _rueckruf_bid(request.POST.get("block"))
-    if back is None:  # чужой/кривой next: «Anfrage», её блок — без id
-        back, bid = reverse("storefront-anfrage"), ""
+    if back is None:  # чужой/кривой next: «Anfrage» и её первая видимая строка «Rückruf»
+        back, bid = _rueckruf_target(request.tenant)
     if request.POST.get("website"):  # honeypot
         return redirect(back)
     # ключ — бизнес + сеть (IPv6 по /64): счётчик не общий между бизнесами

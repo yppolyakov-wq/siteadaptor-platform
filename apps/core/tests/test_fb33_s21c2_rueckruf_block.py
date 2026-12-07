@@ -222,32 +222,19 @@ _SCENES = {
 }
 
 
-def _scenes(*red):
-    """Сцены теста; красные до правки (`red`) — strict xfail с причиной."""
-    return [
-        pytest.param(
-            name,
-            marks=pytest.mark.xfail(strict=True, reason="21c2 ревью MEDIUM 3: якорь — константа"),
-        )
-        if name in red
-        else name
-        for name in sorted(_SCENES)
-    ]
-
-
-@pytest.mark.parametrize("scene", _scenes("own_id", "hidden", "hidden_on_mobile"))
+@pytest.mark.parametrize("scene", sorted(_SCENES))
 def test_get_goes_to_the_anchor_of_the_first_visible_row(scene):
     rows, target, _tile = _SCENES[scene]
     assert _get_target(_anfrage_tenant(*rows)) == target
 
 
-@pytest.mark.parametrize("scene", _scenes("own_id", "hidden", "hidden_on_mobile"))
+@pytest.mark.parametrize("scene", sorted(_SCENES))
 def test_fallback_after_a_bad_next_goes_to_the_same_anchor(scene):
     rows, target, _tile = _SCENES[scene]
     assert _post_fallback_target(_anfrage_tenant(*rows)) == target
 
 
-@pytest.mark.parametrize("scene", _scenes("hidden", "hidden_on_mobile"))
+@pytest.mark.parametrize("scene", sorted(_SCENES))
 def test_tile_shows_only_when_a_visible_row_exists(scene):
     rows, _target, tile = _SCENES[scene]
     assert (_TILE in _tile_labels(_anfrage_tenant(*rows))) is tile
