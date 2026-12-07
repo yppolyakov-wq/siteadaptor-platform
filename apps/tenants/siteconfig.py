@@ -2099,7 +2099,13 @@ def banned_blocks(host: str) -> frozenset:
     """Блоки, которых на хосте нет: у подтверждения — блоки с полями ввода, у страницы 404 —
     они же и «Liste»; «Suche» (`NOT_FOUND_ONLY_BLOCKS`) — везде, кроме 404 (главная —
     `"home"`); «Visitenkarte» — на хостах с колонкой визитки (`CARD_COLUMN_HOSTS`). Один
-    вопрос для normalize, показа и «+ Block»."""
+    вопрос для normalize, показа и «+ Block». Хост своей структуры объекта (`promo:<hex>`)
+    отвечает запретами хоста своего типа (`promo_detail`) — проверочный круг 21b."""
+    if is_object_host(host):
+        from apps.core import object_structure
+
+        kind = object_structure.KINDS.get(host.split(":", 1)[0])
+        host = (kind.shared if kind is not None else "") or host
     if host == "not_found":
         from apps.core import not_found_page
 

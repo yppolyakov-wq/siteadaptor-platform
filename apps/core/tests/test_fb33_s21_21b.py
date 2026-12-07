@@ -357,7 +357,6 @@ def _own_promo(tenant):
     )
 
 
-@pytest.mark.xfail(strict=True, reason="21b проверочный круг: объектный хост акции не сведён")
 def test_own_promo_structure_bans_the_card_like_the_promo_page():
     """HIGH (проверочный круг): у своей структуры акции (`promo@promo:<hex>`) визитка
     запрещена так же, как у `promo_detail` — «+ Block», плитки вида, смена вида и normalize;
