@@ -2283,7 +2283,11 @@ def _own_working(request, code: str, config: dict, r, obj, host: str) -> tuple[d
 
     raw = _raw(request, code)
     if raw and not raw.get(IDLE_KEY):
-        return copy.deepcopy(raw), True
+        draft = copy.deepcopy(raw)
+        if not draft.get("reset"):
+            body = draft["copy"] if isinstance(draft.get("copy"), dict) else _stored(obj)
+            _heal_view(draft.get("items"), host, body)
+        return draft, True
     draft = {
         "sv": OWN_FORM,
         "copy": None,
@@ -2312,7 +2316,7 @@ def _own_sync(
     base = _base_body(config, r, obj, draft)
     template = draft.get("copy") if isinstance(draft.get("copy"), dict) else base
     body = _items_body(config, r, host, draft["items"], template)
-    _settle_view(config, r, host, base, before, draft["items"], body)
+    _settle_view(r, host, base, before, draft["items"], body)
     # §7.2a `btr` (замок 74): переводы текстов блоков — часть копии: то, что страница
     # показывает без черновика, и поверх — переводы окна (`block_i18n.apply_own`)
     shown = _items_body(config, r, host, draft["items"], {**template, "i18n": base.get("i18n")})
@@ -2334,19 +2338,17 @@ def _own_sync(
     draft["copy"] = body
 
 
-def _settle_view(
-    config: dict, r, host: str, base: dict, before: list, items: list, body: dict
-) -> None:
-    """21a2 (ревью HIGH-1): вид «Weitere Termine», равный тому, что страница показывает без
-    черновика (явный ключ базы, без него — общий вид сайта), при базе БЕЗ ключа — не выбор:
-    поле снимается со строки и ключ с копии (туда-обратно не оставляет невидимую копию и не
-    отвязывает объект). Явный ключ сохранённой копии остаётся как был. Ревью MEDIUM-1: только
-    когда вид меняет САМА операция (строки до `before` и после) — иначе выбор, совпавший с
-    общим видом, сменённым в другом месте, снимала бы любая правка черновика.
-    21a3: явное «wie die Website» в строке — ключа в копии нет (снял `_items_body`); при базе
-    БЕЗ ключа это то же, что «не выбирали», — поле со строки снимается (туда-обратно не
-    оставляет след); при базе с ключом поле остаётся: без него строка значила бы «вид как
-    был» (черновик до среза), и следующая операция вернула бы ключ."""
+def _settle_view(r, host: str, base: dict, before: list, items: list, body: dict) -> None:
+    """Вид «Weitere Termine» у объекта после операции окна. 21a3 (ответ владельца 23): ЛЮБОЙ
+    явный выбор (и «Zeilen», и равный общему виду сайта) — выбор: он остаётся в строке и ключом
+    копии; путь назад к общему виду — пункт «wie die Website» (прежнее правило «равен общему —
+    снять» снято: оно молча проглатывало закрепление). Меняет вид САМА операция (строки до
+    `before` и после) — иначе любая правка черновика трогала бы вид, сменённый в другом месте.
+    «wie die Website» — ключа в копии нет (снял `_items_body`); при базе БЕЗ ключа это то же, что
+    «не выбирали», — поле со строки снимается (туда-обратно не оставляет след); при базе с
+    ключом поле остаётся: без него строка значила бы «вид как был» (черновик до среза), и
+    следующая операция вернула бы ключ. Операция СНЯЛА выбор («Abbrechen» окна вернул строку без
+    поля) — вид как без черновика: явный ключ базы, без него ключа нет."""
     from apps.core import detail_parts, object_structure
 
     if r.kind not in object_structure.SECTION_VIEW_KINDS:
@@ -2372,12 +2374,6 @@ def _settle_view(
             else:
                 sec.pop(key, None)
         return
-    if base_view:
-        return
-    if not isinstance(sec, dict) or sec.get(key) != detail_parts.shared_view(config):
-        return
-    sec.pop(key)
-    detail_parts.put_row_view(items, host, "")
 
 
 def _row_view(items, host: str) -> str | None:
@@ -2698,11 +2694,29 @@ def _own_info(request, config: dict, code: str, draft: dict) -> dict:
     }
 
 
+def _heal_view(items, host: str, body) -> None:
+    """Строка раздела без поля вида (черновик до 21a2/21a3), а у копии (черновика или
+    сохранённой) явный ключ: поле строки — этот ключ. Окно показывает вид, который рисует
+    витрина, а «Übernehmen» без изменений ключ не снимает (ревью django-1)."""
+    from apps.core import detail_parts, object_structure
+
+    row = detail_parts.view_row(items, host)
+    if row is None or detail_parts.view_field(host, row["key"]) in row:
+        return
+    sec = body.get("sections") if isinstance(body, dict) else None
+    key = detail_parts.clean_view((sec or {}).get(object_structure.SECTION_VIEW_KEY))
+    if key and detail_parts.follows_site(host):
+        detail_parts.put_row_view(items, host, key)
+
+
 def _own_overlay(out: dict, draft: dict) -> None:
     """Показ черновика своей структуры (экран, окно): строки черновика — служебным ключом для
     `site_schema.load_items`; структура на витрине — `object_structure.page(draft=…)`."""
     pending = dict(out.get(site_schema.OWN_ITEMS_KEY) or {})
-    pending[str(draft.get("host") or "")] = copy.deepcopy(draft.get("items") or [])
+    host = str(draft.get("host") or "")
+    pending[host] = copy.deepcopy(draft.get("items") or [])
+    if not draft.get("reset") and isinstance(draft.get("copy"), dict):
+        _heal_view(pending[host], host, draft["copy"])
     out[site_schema.OWN_ITEMS_KEY] = pending
 
 

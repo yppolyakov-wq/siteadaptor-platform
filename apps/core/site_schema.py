@@ -2503,10 +2503,10 @@ def _update_section_view(item: dict, fields: dict, config: dict | None, host: st
     """FB-33 стопка 21 (21a2): вид раздела «на месте» («Weitere Termine») из окна — в строку
     черновика. То, что уже показано, — не правка; мусор — ошибка поля. На общей странице
     строка несёт вид в том же виде, что сохранённая (`detail_parts.edit_rows`: «Zeilen» — без
-    поля), — возврат к сохранённому оставляет черновик пустым; у объекта выбор, отличный от
-    показанного, — явный ключ его копии (и «Zeilen»); возврат к тому, что объект показывает
-    без черновика, снимает ключ (`aufbau_draft._settle_view`: база копии здесь не видна).
-    21a3: у объекта пустое значение — пункт «wie die Website»: в строку ложится явное «следует
+    поля), — возврат к сохранённому оставляет черновик пустым. 21a3 (ответ владельца 23): у
+    объекта ЛЮБОЙ явный вид (и «Zeilen», и равный общему виду сайта) — выбор, явный ключ его
+    копии; назад к общему виду — пункт ниже, а не повторный выбор. Не правка — только то же
+    значение, что уже стоит в строке. У объекта пустое значение — пункт «wie die Website»: в строку ложится явное «следует
     сайту» (ключ копии снимет `_settle_view`); выбор вида поверх него — снова явный ключ."""
     from apps.core import detail_parts
 
@@ -2524,7 +2524,9 @@ def _update_section_view(item: dict, fields: dict, config: dict | None, host: st
     if chosen == detail_parts.VIEW_SITE:
         item[name] = value  # поверх «wie die Website» любой вид — выбор (и равный общему)
         return
-    if value == (chosen or saved):
+    # у объекта выбор — явный ключ его копии, даже равный общему виду (ответ владельца 23);
+    # на общей странице «показанное» — сохранённый общий вид
+    if value == (chosen if detail_parts.follows_site(host) else (chosen or saved)):
         return
     if value == saved == detail_parts.VIEW_ROWS and not detail_parts.object_kind(host):
         item.pop(name, None)  # сохранённая строка «Zeilen» — без поля (`edit_rows`)

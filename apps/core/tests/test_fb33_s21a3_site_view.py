@@ -496,7 +496,9 @@ def test_explicit_view_equal_to_the_shared_one_is_pinned(site, monkeypatch, shar
     other = "kalender" if shared != "kalender" else "kacheln"
     set_config(site, event_detail={"dates_view": other})
     obj.refresh_from_db()
-    assert _page_view(site, obj) == shared, "общий вид сменился — закреплённое событие осталось"
+    assert _page_view(site, obj) == ("" if shared == "zeilen" else shared), (
+        "общий вид сменился — закреплённое событие осталось"
+    )
     assert _selected(site, code)["fields"][0]["value"] == shared
 
 
@@ -577,7 +579,12 @@ def test_draft_row_without_the_field_shows_the_base_key_and_keeps_it(site, monke
     _row(drafts[code]["items"]).pop(FIELD, None)  # строка без поля, как до среза
     o.session[aufbau_draft.OWN_KEY] = drafts
     o.session.save()
-    assert _shown(site, o, code)["value"] == "kalender"
+    # окно показывает то, что рисует витрина: ключ копии (строка черновика без поля — по ней)
+    config = aufbau_draft.overlay(siteconfig.normalize(_config(site)), o.own(code))
+    host = site_schema.host_for(code)
+    shown = _row(site_schema.load_items(config, False, host))
+    assert shown[FIELD] == "kalender"
+    assert site_schema.section_view_fields(config, host, shown)[0]["value"] == "kalender"
     o.op(code, "update", ref=ROW, fields={FIELD: "kalender"})  # «Übernehmen» без изменений
     assert o.own(code)["copy"]["sections"][FIELD] == "kalender"
     assert o.commit(code)[0]
