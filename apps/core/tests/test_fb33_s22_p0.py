@@ -338,7 +338,6 @@ def _amber_hits():
     return hits
 
 
-@pytest.mark.xfail(strict=True, reason="22c1…22c4: янтарь amber-700 (§11 №3)")
 def test_22c_no_low_contrast_amber_in_storefront():
     assert _amber_hits() == []
 
@@ -390,6 +389,23 @@ def test_22c3_rating_stars_in_slice_files_are_amber_700():
         for line in text.splitlines():
             if 'aria-label="{{ r.rating }}/5"' in line:
                 assert "text-amber-700" in line, f"{rel}: {line.strip()}"
+
+
+C4_FILES = (
+    "storefront/stay_detail.html",
+    "storefront/product_detail.html",
+    "storefront/category/_hero_product.html",
+    "storefront/_review_card.html",
+    "storefront/_product_reviews.html",
+)
+
+
+def test_22c4_rating_stars_in_slice_files_are_amber_700():
+    """22c4: звёзды рейтинга в детальных страницах — amber-700 (WCAG 1.4.11, §11 №3)."""
+    for rel in C4_FILES:
+        text = _read(rel)
+        assert not AMBER.search(text), rel
+        assert "text-amber-700" in text, rel
 
 
 def test_22c2_footer_has_no_gray_400():
