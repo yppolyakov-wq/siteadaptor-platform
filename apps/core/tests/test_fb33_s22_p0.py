@@ -384,14 +384,21 @@ def test_22c2_footer_has_no_gray_400():
 def test_22d_reduced_motion_block_and_finite_ping():
     css = (ROOT / "static/src/app.css").read_text(encoding="utf-8")
     m = re.search(r"@media \(prefers-reduced-motion: reduce\)\s*\{(.*?)\n\}", css, re.S)
-    assert m and "transition-duration" in m.group(1) and "scroll-behavior" in m.group(1)
+    block = m.group(1) if m else ""
+    assert "transition-duration" in block and "scroll-behavior" in block
+    # animate-spin не останавливаем (Л5): исключение после общего правила `*`
+    assert re.search(r"\.animate-spin\s*\{[^}]*animation-iteration-count:\s*infinite", block)
+    assert block.index(".animate-spin") > block.index("*, *::before")
     assert "animate-ping" not in _read("storefront/_presence_fab.html")
-    for p in _storefront_files():
-        for line in p.read_text(encoding="utf-8").splitlines():
-            if re.search(r"behavior:\s*['\"]smooth['\"]", line):
-                assert "matchMedia" in line or "motion" in line, (
-                    f"{p.relative_to(TPL)}: {line.strip()}"
-                )
+    call = re.compile(r"scroll(?:IntoView|To|By)\(")
+    calm = re.compile(r"matchMedia|prefers-reduced-motion|reduce|calm", re.I)
+    files = list(_storefront_files()) + sorted((ROOT / "static/js").rglob("*.js"))
+    for p in files:
+        lines = p.read_text(encoding="utf-8").splitlines()
+        for i, line in enumerate(lines):
+            if call.search(line) and "smooth" in line:
+                ctx = "\n".join(lines[max(0, i - 3) : i + 4])
+                assert calm.search(ctx), f"{p.relative_to(ROOT)}:{i + 1}: {line.strip()}"
 
 
 SMALL_LINKS = (
