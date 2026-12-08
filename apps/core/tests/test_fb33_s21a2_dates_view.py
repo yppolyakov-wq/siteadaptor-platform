@@ -346,7 +346,7 @@ def test_own_draft_carries_the_view_into_copy_and_preview(site, monkeypatch):
     assert stored(obj)["sections"][FIELD] == "zeilen"
 
 
-def test_own_window_shows_the_shared_view_until_chosen(site, monkeypatch):
+def test_own_window_follows_the_site_until_a_view_is_chosen(site, monkeypatch):
     user = full_rights(monkeypatch)
     set_config(site, event_detail={"dates_view": "kacheln"})
     obj = event()
@@ -355,8 +355,9 @@ def test_own_window_shows_the_shared_view_until_chosen(site, monkeypatch):
     # 21a3 (ответ владельца 32): без ключа у объекта выбран пункт «wie die Website»
     assert dict(field["options"])[field["value"]] == "wie die Website"
     o = Owner(site, user)
-    o.op(code, "update", ref=ROW, fields={FIELD: "kacheln"})  # общий вид — не правка
-    assert not (o.own(code) or {}).get("copy")
+    # 21a3 (ответ владельца 23): явный выбор хранится — и равный общему виду закрепляет ключ
+    o.op(code, "update", ref=ROW, fields={FIELD: "kacheln"})
+    assert o.own(code)["copy"]["sections"][FIELD] == "kacheln"
     assert stored(obj) == {"v": 1}
     with pytest.raises(site_schema.SchemaError, match="fields"):
         o.op(code, "update", ref=ROW, fields={FIELD: "boom"})

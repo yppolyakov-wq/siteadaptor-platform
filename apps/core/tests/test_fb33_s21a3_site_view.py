@@ -284,8 +284,7 @@ def test_cancel_of_the_item_restores_the_explicit_key(site, monkeypatch):
     token = _token_op(o, code, SITE)
     assert FIELD not in o.own(code)["copy"]["sections"]
     _cancel(o, code, token)
-    copy_ = (o.own(code) or {}).get("copy")
-    assert copy_ is None or copy_["sections"][FIELD] == "kalender"
+    assert o.own(code) is None, "«Abbrechen» вернул прежнее — черновика нет"
     o.op(code, "toggle", ref="groups")
     assert o.own(code)["copy"]["sections"][FIELD] == "kalender"
     assert o.commit(code)[0]
@@ -443,7 +442,8 @@ def test_writer_still_refuses_an_empty_key(site, monkeypatch):
     body["sections"][FIELD] = SITE
     with pytest.raises(site_schema.SchemaError, match="sections"):
         os_.write(r, body, user=user, base=os_.fingerprint(stored(obj)), tenant=site)
-    assert detail_parts.clean_view(SITE) == ""
+    assert FIELD not in stored(obj).get("sections", {}), "писатель ничего не записал"
+    assert "" not in detail_parts.section_views()
 
 
 # ───────────── окно блока: разметка ─────────────
@@ -473,4 +473,112 @@ def test_window_item_in_russian(site, monkeypatch):
     with translation.override("ru"):
         panel, _sel = _window(site, f"?seite={_code('event', obj)}&block={ROW}&tab=wie")
     assert f">{LABEL}<" not in panel
-    assert '<option value="" selected>' in panel
+    assert '<option value="" selected>как на сайте</option>' in panel
+
+
+# ───────────── явный выбор — закрепление (ответ владельца 23) ─────────────
+
+
+@pytest.mark.parametrize("shared", ["kacheln", "kalender", "zeilen"])
+def test_explicit_view_equal_to_the_shared_one_is_pinned(site, monkeypatch, shared):
+    """Событие без ключа: любой явный вид (и равный общему) — выбор: окно его показывает,
+    копия получает ключ, смена общего вида событие не двигает."""
+    user = full_rights(monkeypatch)
+    set_config(site, event_detail={"dates_view": shared} if shared != "zeilen" else {})
+    obj = event()
+    code = _code("event", obj)
+    o = Owner(site, user)
+    o.op(code, "update", ref=ROW, fields={FIELD: shared})
+    assert o.own(code)["copy"]["sections"][FIELD] == shared
+    assert _shown(site, o, code)["value"] == shared
+    assert o.commit(code)[0]
+    assert stored(obj)["sections"][FIELD] == shared
+    other = "kalender" if shared != "kalender" else "kacheln"
+    set_config(site, event_detail={"dates_view": other})
+    obj.refresh_from_db()
+    assert _page_view(site, obj) == shared, "общий вид сменился — закреплённое событие осталось"
+    assert _selected(site, code)["fields"][0]["value"] == shared
+
+
+def test_rows_then_the_shared_view_does_not_drop_the_key(site, monkeypatch):
+    user = full_rights(monkeypatch)
+    set_config(site, event_detail={"dates_view": "kacheln"})
+    obj = event()
+    code = _code("event", obj)
+    o = Owner(site, user)
+    o.op(code, "update", ref=ROW, fields={FIELD: "zeilen"})
+    o.op(code, "update", ref=ROW, fields={FIELD: "kacheln"})
+    assert o.own(code)["copy"]["sections"][FIELD] == "kacheln"
+    assert o.commit(code)[0]
+    assert stored(obj)["sections"][FIELD] == "kacheln"
+
+
+def test_pinned_view_and_back_to_the_site_leaves_no_trace(site, monkeypatch):
+    """«Kacheln» (= общему) → «wie die Website» при базе без ключа: снова без ключа и без
+    черновика (путь назад — пункт, не повторный выбор)."""
+    user = full_rights(monkeypatch)
+    set_config(site, event_detail={"dates_view": "kacheln"})
+    for obj in (event(), _own_event(site, user)[0]):
+        code = _code("event", obj)
+        before = stored(obj)
+        o = Owner(site, user)
+        o.op(code, "update", ref=ROW, fields={FIELD: "kacheln"})
+        o.op(code, "update", ref=ROW, fields={FIELD: SITE})
+        assert o.own(code) is None
+        o.commit(code)
+        assert stored(obj) == before
+
+
+def test_cancel_keeps_the_explicit_view_after_the_shared_one_was_changed(site, monkeypatch):
+    """Выбран «Kalender» (в черновике, базы без ключа), общий вид стал «Kalender»; новое окно
+    → «Zeilen» → «Abbrechen»: «Kalender» остаётся явным ключом, а не молча «как на сайте»."""
+    user = full_rights(monkeypatch)
+    set_config(site, event_detail={"dates_view": "kacheln"})
+    obj = event()
+    code = _code("event", obj)
+    o = Owner(site, user)
+    o.op(code, "update", ref=ROW, fields={FIELD: "kalender"})
+    set_config(site, event_detail={"dates_view": "kalender"})
+    token = _token_op(o, code, "zeilen")
+    assert o.own(code)["copy"]["sections"][FIELD] == "zeilen"
+    _cancel(o, code, token)
+    assert o.own(code)["copy"]["sections"][FIELD] == "kalender"
+    assert o.commit(code)[0]
+    assert stored(obj)["sections"][FIELD] == "kalender"
+
+
+def test_site_item_on_a_base_without_a_key_clears_the_row_field(site, monkeypatch):
+    """Ветка VIEW_SITE `_settle_view`: при базе без ключа поле строки снято (не «висит» пустым),
+    а правка рядом сохраняется."""
+    user = full_rights(monkeypatch)
+    set_config(site, event_detail={"dates_view": "kacheln"})
+    obj = event()
+    code = _code("event", obj)
+    o = Owner(site, user)
+    o.op(code, "toggle", ref="groups")
+    o.op(code, "update", ref=ROW, fields={FIELD: "kalender"})
+    assert _row(o.own(code)["items"])[FIELD] == "kalender"
+    o.op(code, "update", ref=ROW, fields={FIELD: SITE})
+    assert FIELD not in _row(o.own(code)["items"])
+    assert FIELD not in o.own(code)["copy"]["sections"]
+
+
+# ───────────── черновик без поля вида при ключе базы (django-1) ─────────────
+
+
+def test_draft_row_without_the_field_shows_the_base_key_and_keeps_it(site, monkeypatch):
+    user = full_rights(monkeypatch)
+    set_config(site, event_detail={"dates_view": "kacheln"})
+    obj, _r = _own_event(site, user, dates_view="kalender")
+    code = _code("event", obj)
+    o = Owner(site, user)
+    o.op(code, "toggle", ref="groups")
+    drafts = o.session[aufbau_draft.OWN_KEY]
+    _row(drafts[code]["items"]).pop(FIELD, None)  # строка без поля, как до среза
+    o.session[aufbau_draft.OWN_KEY] = drafts
+    o.session.save()
+    assert _shown(site, o, code)["value"] == "kalender"
+    o.op(code, "update", ref=ROW, fields={FIELD: "kalender"})  # «Übernehmen» без изменений
+    assert o.own(code)["copy"]["sections"][FIELD] == "kalender"
+    assert o.commit(code)[0]
+    assert stored(obj)["sections"][FIELD] == "kalender"
