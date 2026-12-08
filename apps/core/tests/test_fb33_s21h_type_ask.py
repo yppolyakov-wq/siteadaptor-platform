@@ -294,7 +294,6 @@ def test_review_a11y_m1_nojs_return_anchor_after_answer_is_the_type_select():
     assert block_window.felder_type_anchor({}) == ""
 
 
-@XF
 def test_review_v2_ask_anchor_only_for_felder_posts_without_notes():
     """Проверочный круг M-2: пока `form_ask` висит, POST другого блока (без полей типа вопросов)
     якорь вопроса не получает — блока на странице может не быть."""

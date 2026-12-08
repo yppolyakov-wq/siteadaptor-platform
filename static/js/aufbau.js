@@ -857,6 +857,9 @@ function aufbauSubmitCopy(form, submitter) {
     // правка поля уходит по change при уходе из него; отложенный переключатель — сейчас
     var at = document.activeElement;
     if (at && panel.contains(at) && typeof at.blur === "function") at.blur();
+    // ревью 21h (проверочный круг M-1): уход с поля «Art der Antwort» открыл вопрос о смене типа —
+    // окно не закрываем, пока владелец не ответил (иначе выбранный тип пропал бы молча)
+    if (document.querySelector("dialog[data-form-type-dialog-open][open]")) { closing = false; return; }
     if (radioTimer) { clearTimeout(radioTimer); if (radioFire) radioFire(); }
     if (navigating) { intend(); guard(); return; }
     if (pending) {

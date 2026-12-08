@@ -711,7 +711,13 @@ def site_schema_view(request):
                 said = block_window.felder_said(request.POST)
                 if said:
                     messages.success(request, said)
-        if applied and "#" in target and request.POST.get("panel_present"):
+        if (
+            applied
+            and not notes
+            and "#" in target
+            and request.POST.get("panel_present")
+            and block_window.felder_posted(request.POST)  # проверочный круг M-2: только «Felder»
+        ):
             # ревью 21h (a11y H3): смена типа своего вопроса ждёт подтверждения — без JS фокус
             # на блок вопроса (его `role="alert"` при загрузке диктор не читает)
             type_anchor = block_window.felder_type_anchor(request.POST)  # a11y M1: после ответа

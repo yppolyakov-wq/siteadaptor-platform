@@ -464,6 +464,13 @@ def felder_ask_anchor(asks) -> str:
     return ""
 
 
+def felder_posted(post) -> bool:
+    """POST вкладки «Felder»: в нём есть поле типа своего вопроса (`f_q_<id>_type`)."""
+    import re
+
+    return any(re.fullmatch(rf"f_q_{_FELDER_ID}_type", str(k)) for k in post)
+
+
 def felder_type_anchor(post) -> str:
     """Ревью 21h (a11y M1): якорь после ответа на вопрос о смене типа без JS (`f_type_ok` /
     `f_type_no`) — select «Art der Antwort» этого вопроса (`ff-q-<id>-type`): фокус читает
