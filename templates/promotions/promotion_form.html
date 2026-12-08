@@ -134,7 +134,9 @@
 
     {# Anzeige: перечёркнутая цена, обратный отсчёт, форма карточки (DL-19) #}
     <div data-pf-panel="anz" id="pf-panel-anz" role="tabpanel" aria-labelledby="pf-tab-anz" class="space-y-3 pt-2 hidden">
-      {% for field in form %}{% if field.name == 'card_style' %}{% if not page_row %}{% include "catalog/_pf_field.html" %}{% endif %}{% elif field.name == 'strikethrough_old_price' or field.name == 'show_countdown' or field.name == 'badge' %}{% include "catalog/_pf_field.html" %}{% endif %}{% endfor %}
+      {% for field in form %}{% if field.name == 'card_style' %}{% if not page_row %}{% include "catalog/_pf_field.html" %}{% endif %}{% elif field.name == 'strikethrough_old_price' or field.name == 'show_countdown' or field.name == 'badge' or field.name == 'empfohlen' %}{% include "catalog/_pf_field.html" %}{% endif %}{% endfor %}
+      {% comment %}FB-33 21d1: сентинел — снятый чекбокс «Empfohlen» браузер не шлёт.{% endcomment %}
+      <input type="hidden" name="empfohlen_present" value="1">
     </div>
 
   {% if page_row %}

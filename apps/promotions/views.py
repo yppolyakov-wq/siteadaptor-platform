@@ -1097,6 +1097,11 @@ def promotion_edit(request, pk):
         if form.is_valid():
             promo = form.save()
             _handle_promo_uploads(request, promo)
+            # FB-33 21d1: правка (в т. ч. отметка «Empfohlen») сразу видна на витрине —
+            # сброс кэша после фиксации, не раньше записи.
+            from django.db import transaction
+
+            transaction.on_commit(lambda: _bump_storefront(request))
             return redirect("promotions:promotion-edit", pk=promo.pk)
         # FB-18b: акция уже есть — выбранные фото сохраняем и при ошибке в полях. Браузер
         # не может вернуть файл в форму, и раньше фото молча пропадало вместе с ошибкой.

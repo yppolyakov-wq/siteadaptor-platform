@@ -14,7 +14,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AnonymousUser
 from django.contrib.messages.middleware import MessageMiddleware
 from django.contrib.sessions.middleware import SessionMiddleware
-from django.db import migrations, models
+from django.db import connection, migrations, models
 from django.test import RequestFactory
 from django.utils import timezone, translation
 
@@ -25,9 +25,6 @@ from apps.promotions.tests.factories import PromotionFactory
 from apps.tenants.tests.factories import TenantFactory
 
 pytestmark = [pytest.mark.django_db, pytest.mark.urls("config.urls_tenant")]
-
-# Замки первого коммита: поведения ещё нет.
-red = pytest.mark.xfail(strict=True, reason="21d1: поле «empfohlen» ещё не заведено")
 
 LABEL = "Auf der Aktionsseite empfehlen"
 HELP = "Die Aktion erscheint im Block „Empfohlen“ der Aktionsseite."
@@ -76,7 +73,6 @@ def _save(promo, tenant, **extra):
 # ── поле и миграция ────────────────────────────────────────────────────────────────
 
 
-@red
 def test_field_has_default_and_db_default():
     """Окно деплоя: старый код пишет строку без поля — её закрывает `db_default`."""
     field = Promotion._meta.get_field("empfohlen")
@@ -86,16 +82,18 @@ def test_field_has_default_and_db_default():
     assert PromotionFactory().empfohlen is False
 
 
-@red
-def test_row_written_without_the_field_reads_false():
-    """Строка, записанная мимо поля (старый контейнер во время деплоя), читается как False."""
-    promo = PromotionFactory()
-    Promotion.objects.filter(pk=promo.pk).update(empfohlen=models.DatabaseDefault())
-    promo.refresh_from_db()
-    assert promo.empfohlen is False
+def test_column_has_a_database_default():
+    """Строка, записанная мимо поля (старый контейнер во время деплоя), получает False от
+    самой базы: умолчание стоит в колонке, а не только в Python."""
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT column_default, is_nullable FROM information_schema.columns "
+            "WHERE table_schema = current_schema() AND table_name = %s AND column_name = %s",
+            [Promotion._meta.db_table, "empfohlen"],
+        )
+        assert cursor.fetchone() == ("false", "NO")
 
 
-@red
 def test_migration_is_one_add_field_without_data_step():
     module = importlib.import_module("apps.promotions.migrations.0040_promotion_empfohlen")
     ops = module.Migration.operations
@@ -108,7 +106,6 @@ def test_migration_is_one_add_field_without_data_step():
 # ── форма: чекбокс с сентинелом ────────────────────────────────────────────────────
 
 
-@red
 def test_form_field_texts_are_the_planned_ones(tenant):
     with translation.override("de"):
         field = PromotionForm(tenant=tenant).fields["empfohlen"]
@@ -117,26 +114,22 @@ def test_form_field_texts_are_the_planned_ones(tenant):
     assert field.required is False
 
 
-@red
 def test_checked_box_sets_the_flag(tenant):
     promo = _save(PromotionFactory(), tenant, **{SENTINEL: "1", "empfohlen": "on"})
     assert promo.empfohlen is True
 
 
-@red
 def test_unchecked_box_with_sentinel_clears_the_flag(tenant):
     promo = _save(PromotionFactory(empfohlen=True), tenant, **{SENTINEL: "1"})
     assert promo.empfohlen is False
 
 
-@red
 def test_post_without_sentinel_keeps_the_flag(tenant):
     """Чужой POST (форма без этого чекбокса) флаг не стирает и не ставит."""
     assert _save(PromotionFactory(empfohlen=True), tenant).empfohlen is True
     assert _save(PromotionFactory(), tenant, empfohlen="on").empfohlen is False
 
 
-@red
 def test_initial_follows_the_instance(tenant):
     marked = PromotionForm(instance=PromotionFactory(empfohlen=True), tenant=tenant)
     assert marked["empfohlen"].value()
@@ -144,7 +137,6 @@ def test_initial_follows_the_instance(tenant):
     assert not PromotionForm(tenant=tenant)["empfohlen"].value()
 
 
-@red
 def test_new_promotion_takes_the_flag(tenant):
     form = PromotionForm(_data(**{SENTINEL: "1", "empfohlen": "on"}), tenant=tenant)
     assert form.is_valid(), form.errors
@@ -160,7 +152,6 @@ def _around(html, needle='name="empfohlen"'):
     return html[html.rindex("<input", 0, at) : html.index(">", at) + 1]
 
 
-@red
 def test_edit_screen_draws_checkbox_with_sentinel_and_help(user, tenant):
     promo = PromotionFactory(empfohlen=True)
     request = _req("get", f"/promotions/{promo.pk}/edit/", user, tenant)
@@ -177,7 +168,6 @@ def test_edit_screen_draws_checkbox_with_sentinel_and_help(user, tenant):
     assert 'aria-describedby="id_empfohlen_helptext"' in box
 
 
-@red
 def test_create_screen_draws_checkbox_with_sentinel(user, tenant):
     request = _req("get", "/promotions/new/", user, tenant)
     with translation.override("de"):
@@ -204,7 +194,6 @@ def test_anonymous_post_changes_nothing(tenant):
     assert getattr(promo, "empfohlen", False) is False
 
 
-@red
 def test_edit_bumps_storefront_cache_on_commit(
     user, tenant, monkeypatch, django_capture_on_commit_callbacks
 ):
@@ -227,7 +216,6 @@ def test_edit_bumps_storefront_cache_on_commit(
     assert promo.empfohlen is True
 
 
-@red
 def test_invalid_edit_does_not_bump_cache(
     user, tenant, monkeypatch, django_capture_on_commit_callbacks
 ):
@@ -262,7 +250,6 @@ def _ended_recurring(**extra):
     )
 
 
-@red
 def test_recurring_heir_carries_the_flag():
     from apps.promotions.tasks import _RECUR_CLONE_FIELDS, roll_due_recurring
 
@@ -272,7 +259,6 @@ def test_recurring_heir_carries_the_flag():
     assert Promotion.objects.get(status="scheduled").empfohlen is True
 
 
-@red
 def test_recurring_heir_of_plain_promotion_stays_plain():
     from apps.promotions.tasks import roll_due_recurring
 
