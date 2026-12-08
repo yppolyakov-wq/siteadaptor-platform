@@ -206,12 +206,91 @@ def test_22a_review_focus_is_kept_and_visible():
     assert all(c in cat_dot for c in DOT_RING), cat_dot
 
 
-@pytest.mark.xfail(strict=True, reason="22b: фейды баннера под prefers-reduced-motion")
 def test_22b_banner_fades_respect_reduced_motion():
     for rel in ("storefront/sections/_hero_slider.html", "storefront/sections/_block_banner.html"):
         for m in re.finditer(r"transition-opacity duration-700", _read(rel)):
             line = _read(rel)[max(0, m.start() - 300) : m.end() + 80]
             assert "motion-reduce:transition-none" in line, rel
+
+
+BANNERS = ("storefront/sections/_hero_slider.html", "storefront/sections/_block_banner.html")
+
+
+def test_22b_inactive_slides_hidden_without_js():
+    """Ревью 22a: без скрипта слайды 2..n скрыты только `opacity-0` — их ссылки фокусируются и
+    читаются; на сервере `aria-hidden`+`inert`, `show()` переключает оба (как шапка категории)."""
+    for rel in BANNERS:
+        assert '{% if not forloop.first %} aria-hidden="true" inert{% endif %}' in _read(rel), rel
+    html = _render("hero-3-plain")
+    slides = re.findall(r"<div[^>]*data-hero-slide\b[^>]*>", html)
+    assert len(slides) == 3
+    assert "aria-hidden" not in slides[0] and " inert" not in slides[0]
+    assert all('aria-hidden="true"' in t and " inert" in t for t in slides[1:]), slides
+    script = _read("storefront/sections/_banner_slider_script.html")
+    show = script[script.index("function show(n)") : script.index("dots.forEach")]
+    assert "toggleAttribute('inert'" in show
+    assert (
+        "removeAttribute('aria-hidden')" in show and "setAttribute('aria-hidden', 'true')" in show
+    )
+
+
+#: §11 №11: белый текст без затемнения («kein») или на светлой вуали («hell») — полоса под текстом
+STRIP = (
+    "{% if h.tone != 'dark' and h.overlay == 'none' or h.tone != 'dark' and h.overlay == 'light' %}"
+    " rounded-2xl bg-black/55{% endif %}"
+)
+
+
+def test_22b_white_text_gets_a_dark_strip():
+    assert _read("storefront/sections/_hero_slider.html").count(STRIP) == 1
+    assert _read("storefront/sections/_block_banner.html").count(STRIP) == 2
+    html = _render("hero-3-plain")
+    boxes = re.findall(r'<div class="relative z-\[2\][^"]*"', html)
+    assert len(boxes) == 3
+    # «Herbst»: вуаль по умолчанию black/45; «Winter»: «kein» + белый текст; «Frühling»: «hell» + тёмный текст
+    assert ["bg-black/55" in b for b in boxes] == [False, True, False], boxes
+
+
+def _autoplay():
+    js = _read("storefront/_slider_script.html")
+    return js[js.index("function autoplay(") : js.index("function init()")]
+
+
+def test_22b_strip_pause_button_is_built_by_js_only_when_autoplay_runs():
+    """Лента: кнопку паузы создаёт JS в `autoplay()` после проверок `data-sf-speed` и `reduce`
+    (серверная разметка и эталоны `sf-slider` не меняются, Л9); видна без наведения
+    (не `sf-slider-arrow`), первой перед стрелками; ручная навигация ставит паузу (§11 №9),
+    `visibilitychange` паузу посетителя не снимает."""
+    js = _autoplay()
+    build = js.index('createElement("button")')
+    assert js.index("data-sf-speed") < build and js.index("prefers-reduced-motion") < build
+    assert "sf-slider-pause" in js and "sf-slider-arrow" not in js
+    assert "insertBefore(btn, prev)" in js
+    assert "Automatisches Blättern anhalten" in js and "Automatisches Blättern fortsetzen" in js
+    assert "aria-pressed" not in js  # имя меняется вместе с действием — без двойного состояния
+    for el in ("prev", "next", "dots"):
+        assert f'{el}.addEventListener("click", hold)' in js, el
+    vis = js[js.index('"visibilitychange"') :].split("\n", 1)[0]
+    assert "held" in vis
+    assert "next.click()" not in js  # шаг автохода не изображает клик посетителя
+
+
+def test_22b_strip_dots_and_pause_contrast():
+    css = (ROOT / "static" / "src" / "app.css").read_text(encoding="utf-8")
+    assert (
+        '.sf-slider-dot::before { content: ""; width: .5rem; height: .5rem; border-radius: 9999px;'
+        " background: #6b7280; }"
+    ) in css
+    # активная — пилюля (форма, не только цвет `--accent`)
+    assert (
+        ".sf-slider-dot.is-on::before { width: 1rem; background: var(--accent, #111827); }" in css
+    )
+    assert ".dark .sf-slider-dot:not(.is-on)::before { background: #9ca3af; }" in css
+    pause = re.search(r"\.sf-slider-pause \{[^}]*\}", css).group(0)
+    assert "width: 1.5rem" in pause and "height: 1.5rem" in pause
+    assert ".sf-slider-pause:focus-visible" in css
+    assert ".sf-slider-single .sf-slider-pause" in css
+    assert "[data-cover-dot]" not in css  # обложка с 22a — на общем слайдере
 
 
 AMBER = re.compile(r"\b(?:text|bg)-amber-(?:500|600)\b")

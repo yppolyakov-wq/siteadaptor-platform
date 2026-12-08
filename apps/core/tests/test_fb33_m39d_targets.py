@@ -109,10 +109,11 @@ def test_category_header_script_marks_the_dot_not_the_button():
 
 
 def test_dots_have_a_visible_focus_ring():
-    """Точка на фото: кольцо белое с тёмной обводкой — видно на светлом и тёмном снимке."""
+    """Точка на фото: кольцо белое с тёмной обводкой — видно на светлом и тёмном снимке.
+    FB-33 22b: селектор `[data-cover-dot]` снят — точки обложки с 22a общие (`data-hero-dot`)."""
     css = (ROOT / "static" / "src" / "app.css").read_text(encoding="utf-8")
     assert (
-        "[data-cover-dot]:focus-visible, [data-cat-dot]:focus-visible { outline: 2px solid #fff;"
+        "[data-cat-dot]:focus-visible { outline: 2px solid #fff;"
         " outline-offset: 0; box-shadow: 0 0 0 4px rgba(0,0,0,.55); }"
     ) in css
 
