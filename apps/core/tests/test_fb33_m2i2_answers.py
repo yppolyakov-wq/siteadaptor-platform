@@ -86,7 +86,7 @@ def test_required_question_and_choice_outside_options():
 def test_band_draws_required_text_questions_or_sends_to_the_full_form():
     with translation.override("de"):
         html = band_html(_cfg())
-    assert 'name="q2" required' in html and "Budget *" in html
+    assert 'name="q2" required' in html and 'Budget <span aria-hidden="true">*</span>' in html
     choice_req = [{"id": "q1", "type": "choice", "label": "A", "options": ["x"], "mode": "req"}]
     with translation.override("de"):
         html = band_html(_cfg(choice_req))

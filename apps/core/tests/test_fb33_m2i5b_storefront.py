@@ -54,7 +54,9 @@ def test_modal_and_band_in_ru():
         band = band_html(band_cfg(TR))
     assert ">Мобильный<" in modal and '<option value="Hochzeit">Свадьба</option>' in modal
     assert '<option value="Hochzeit">Свадьба</option>' in band
-    assert "Мобильный *" in band  # обязательный телефон полоса дорисовывает своей подписью
+    assert (
+        'Мобильный <span aria-hidden="true">*</span>' in band
+    )  # обязательный телефон полоса дорисовывает своей подписью
     assert "Бюджет" not in band  # необязательный свой вопрос полоса не рисует
 
 

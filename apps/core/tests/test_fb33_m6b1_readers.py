@@ -297,7 +297,7 @@ GUARD_MODULES = (
     "apps/promotions/tests/test_fb31p3_promo_golden.py",
 )
 #: отпечаток трёх каталогов на верхушке M6a2 (6647907) — эталоны не переснимаются (§12.2)
-GUARD_DIGEST = "332bbaa570b8f5a44de20d095fd2dd374d5fd0b68c9f54b2717323f0d7285b6c"  # стопка 20d: свод 20-a1b-scroll (scroll-mt-24 у #buchen, 29 эталонов) + M7d-pg (сняты 5 promos-*-time, GUARDS fb31p3 49→44) — решения владельца 2026-12-06
+GUARD_DIGEST = "ae68d3d292d51098b36492c7814a9820b1deea846e60a3c51b3f639a8032bd2b"  # стопка 22 22d: прокрутка к выбору номера по prefers-reduced-motion (18 эталонов fb31p5, только `calm`) — решение владельца 2026-12-08
 
 
 def _digest() -> str:
