@@ -4,7 +4,7 @@
   <button type="button" class="flex h-8 w-8 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white" data-hero-dot aria-label="Banner 1 von 3" aria-current="true"><span class="block h-2.5 rounded-full w-5 bg-white" data-hero-dot-mark></span></button><button type="button" class="flex h-8 w-8 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white" data-hero-dot aria-label="Banner 2 von 3"><span class="block h-2.5 rounded-full w-2.5 bg-white/60" data-hero-dot-mark></span></button><button type="button" class="flex h-8 w-8 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white" data-hero-dot aria-label="Banner 3 von 3"><span class="block h-2.5 rounded-full w-2.5 bg-white/60" data-hero-dot-mark></span></button>
 </div>
   <div class="relative min-h-[38vh] md:min-h-[46vh] bg-gray-800 overflow-hidden">
-    <div class="absolute inset-0 flex items-center justify-center text-center text-white bg-cover bg-center transition-opacity duration-700 "
+    <div class="absolute inset-0 flex items-center justify-center text-center text-white bg-cover bg-center transition-opacity duration-700 motion-reduce:transition-none "
          style="background-image:url('/media/hero/a.jpg');" data-hero-slide role="group" aria-label="Banner 1 von 3">
       <div class="absolute inset-0 bg-black/45"></div>
       <div class="relative z-[2] px-4 md:px-12 py-12 max-w-4xl">
@@ -13,14 +13,14 @@
         <a href="/p/1/" class="inline-block mt-5 bg-white text-gray-900 hover:bg-gray-100 rounded-lg px-6 py-2.5 font-medium">Ansehen</a>
       </div>
     </div>
-    <div class="absolute inset-0 flex items-center justify-start text-left text-white bg-cover bg-center transition-opacity duration-700 opacity-0 pointer-events-none"
-         style="background-image:url('/media/hero/b.jpg');" data-hero-slide role="group" aria-label="Banner 2 von 3">
-      <div class="relative z-[2] px-4 md:px-12 py-12 max-w-4xl">
+    <div class="absolute inset-0 flex items-center justify-start text-left text-white bg-cover bg-center transition-opacity duration-700 motion-reduce:transition-none opacity-0 pointer-events-none"
+         style="background-image:url('/media/hero/b.jpg');" data-hero-slide aria-hidden="true" inert role="group" aria-label="Banner 2 von 3">
+      <div class="relative z-[2] px-4 md:px-12 py-12 max-w-4xl rounded-2xl bg-black/55">
         <h2 class="text-4xl md:text-6xl font-bold drop-shadow-lg">Winter</h2>
       </div>
     </div>
-    <div class="absolute inset-0 flex items-center justify-end text-right text-gray-900 bg-cover bg-center transition-opacity duration-700 opacity-0 pointer-events-none"
-         style="background-image:url('/media/hero/c.jpg');" data-hero-slide role="group" aria-label="Banner 3 von 3">
+    <div class="absolute inset-0 flex items-center justify-end text-right text-gray-900 bg-cover bg-center transition-opacity duration-700 motion-reduce:transition-none opacity-0 pointer-events-none"
+         style="background-image:url('/media/hero/c.jpg');" data-hero-slide aria-hidden="true" inert role="group" aria-label="Banner 3 von 3">
       <div class="absolute inset-0 bg-white/50"></div>
       <a href="/x/" class="absolute inset-0 z-[1]" aria-label="Frühling"></a>
       <div class="relative z-[2] px-4 md:px-12 py-12 max-w-4xl">
@@ -54,6 +54,8 @@
         sl.classList.toggle('opacity-0', k !== n);
         sl.classList.toggle('pointer-events-none', k !== n);
         sl.toggleAttribute('inert', k !== n);
+        // FB-33 22b: скрытый слайд скрыт и от скринридера (на сервере — со 2-го слайда)
+        if (k === n) sl.removeAttribute('aria-hidden'); else sl.setAttribute('aria-hidden', 'true');
       });
       dots.forEach(function (d, k) {
         var mark = d.querySelector('[data-hero-dot-mark]') || d;

@@ -858,12 +858,20 @@ input[type="datetime-local"] {
 .sf-slider-dots { display: flex; justify-content: center; }
 .sf-slider-single .sf-slider-dots, .sf-slider-single .sf-slider-arrow { display: none; }
 .sf-slider-dot { width: 1.5rem; height: 1.5rem; display: inline-flex; align-items: center; justify-content: center; border-radius: 9999px; background: transparent; border: 0; padding: 0; cursor: pointer; }
-.sf-slider-dot::before { content: ""; width: .5rem; height: .5rem; border-radius: 9999px; background: #d1d5db; }
-.sf-slider-dot.is-on::before { background: var(--accent, #111827); }
-/* M3-9d: точки обложки раздела и шапки категории лежат на фото — кольцо белое с тёмной обводкой */
-[data-cover-dot]:focus-visible, [data-cat-dot]:focus-visible { outline: 2px solid #fff; outline-offset: 0; box-shadow: 0 0 0 4px rgba(0,0,0,.55); }
+/* FB-33 22b: неактивная точка #6b7280 (4,8:1 на белом), активная — пилюля: состояние формой, не только цветом. */
+.sf-slider-dot::before { content: ""; width: .5rem; height: .5rem; border-radius: 9999px; background: #6b7280; }
+.sf-slider-dot.is-on::before { width: 1rem; background: var(--accent, #111827); }
+.sf-slider-dot:focus-visible { outline: 2px solid var(--accent, #4f46e5); outline-offset: 0; }
+/* FB-33 22b (WCAG 2.2.2): пауза автохода ленты — создаёт JS, только при data-sf-speed и без reduce;
+   видна без наведения, 24×24 в ряду точек слева. */
+.sf-slider-pause { position: absolute; left: 0; bottom: 0; width: 1.5rem; height: 1.5rem; display: inline-flex; align-items: center; justify-content: center; border-radius: 9999px; background: #fff; color: #111827; border: 1px solid #6b7280; padding: 0; font-size: .625rem; line-height: 1; cursor: pointer; z-index: 2; }
+.sf-slider-pause:focus-visible { outline: 2px solid var(--accent, #4f46e5); outline-offset: 2px; }
+.sf-slider-single .sf-slider-pause { display: none; }
+/* M3-9d: точки шапки категории лежат на фото (обложка с FB-33 22a — на общем слайдере) — кольцо белое с тёмной обводкой */
+[data-cat-dot]:focus-visible { outline: 2px solid #fff; outline-offset: 0; box-shadow: 0 0 0 4px rgba(0,0,0,.55); }
 .dark .sf-slider-arrow { background: #1f2937; color: #f9fafb; border-color: #374151; }
-.dark .sf-slider-dot:not(.is-on)::before { background: #4b5563; }
+.dark .sf-slider-dot:not(.is-on)::before { background: #9ca3af; }
+.dark .sf-slider-pause { background: #1f2937; color: #f9fafb; border-color: #9ca3af; }
 /* DL-16.4 P2: листание фото на карточке товара ([data-card-imgs]) — стрелки при наведении,
    точки поверх фото, свайп нативный (JS). */
 [data-card-imgs] .sf-cimg-arrow { position: absolute; top: 50%; transform: translateY(-50%); width: 1.75rem; height: 1.75rem; border-radius: 9999px; background: rgba(255,255,255,.92); color: #111827; border: 0; box-shadow: 0 1px 4px rgba(0,0,0,.18); font-size: 1.1rem; line-height: 1; display: none; align-items: center; justify-content: center; cursor: pointer; opacity: 0; transition: opacity .15s; z-index: 20; }

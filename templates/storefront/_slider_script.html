@@ -67,35 +67,54 @@ window.__sfSliderInit — повторная инициализация посл
     strip.addEventListener("scroll", function () { if (t) return; t = setTimeout(function () { t = null; renderDots(); }, 80); }, { passive: true });
     if (window.ResizeObserver) new ResizeObserver(renderDots).observe(strip);
     renderDots();
-    autoplay(strip, next);
+    autoplay(strip, wrap, prev, next, dots);
   }
   // LAY-3b (запрос владельца «скорость переключения»): автопрокрутка по
   // data-sf-speed (секунды). По умолчанию её НЕТ — ключ пишется, только когда
   // владелец включил её сам (решение DL-16.1 остаётся дефолтом). Останавливаемся
   // при наведении, фокусе, свайпе и когда вкладка не видна; уважаем
   // prefers-reduced-motion — карусель, которую нельзя остановить, недоступна.
-  function autoplay(strip, next) {
+  // FB-33 22b (WCAG 2.2.2, §11 №9): кнопку паузы создаёт скрипт — только когда автоход
+  // реально идёт (серверная разметка ленты не меняется); видна без наведения, стоит
+  // первой перед стрелками; стрелка или точка ставит паузу посетителя (кнопка остаётся
+  // и показывает ▶ «fortsetzen»), возврат на вкладку её не снимает.
+  function autoplay(strip, wrap, prev, next, dots) {
     var sec = Number(strip.getAttribute("data-sf-speed") || 0);
     if (!sec) return;
     try {
       if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     } catch (e) {}
-    var timer = null, paused = false;
+    var L_PAUSE = "{% trans 'Automatisches Blättern anhalten' %}", L_PLAY = "{% trans 'Automatisches Blättern fortsetzen' %}";
+    var timer = null, paused = false, held = false;
+    var btn = document.createElement("button"), ico = document.createElement("span");
+    btn.type = "button"; btn.className = "sf-slider-pause";
+    ico.setAttribute("aria-hidden", "true"); btn.appendChild(ico);
+    wrap.insertBefore(btn, prev);
+    function label() {
+      btn.setAttribute("aria-label", held ? L_PLAY : L_PAUSE);
+      ico.textContent = held ? "\u25B6" : "\u275A\u275A";
+    }
     function step() {
-      if (paused || document.hidden) return;
+      if (paused || held || document.hidden) return;
       var max = strip.scrollWidth - strip.clientWidth - 1;
       if (strip.scrollLeft >= max) strip.scrollTo({ left: 0, behavior: motion() });
-      else next.click();
+      else strip.scrollBy({ left: strip.clientWidth * 0.9, behavior: motion() });
     }
-    function start() { if (!timer) timer = setInterval(step, sec * 1000); }
+    function start() { if (!timer && !held) timer = setInterval(step, sec * 1000); }
     function stop() { if (timer) { clearInterval(timer); timer = null; } }
+    function hold() { held = true; stop(); label(); }
+    btn.addEventListener("click", function () { held = !held; label(); if (held) stop(); else start(); });
+    prev.addEventListener("click", hold);
+    next.addEventListener("click", hold);
+    dots.addEventListener("click", hold);
     ["mouseenter", "focusin", "touchstart"].forEach(function (ev) {
       strip.addEventListener(ev, function () { paused = true; }, { passive: true });
     });
     ["mouseleave", "focusout"].forEach(function (ev) {
       strip.addEventListener(ev, function () { paused = false; });
     });
-    document.addEventListener("visibilitychange", function () { document.hidden ? stop() : start(); });
+    document.addEventListener("visibilitychange", function () { document.hidden || held ? stop() : start(); });
+    label();
     start();
   }
   function init() { document.querySelectorAll("[data-sf-slider]").forEach(build); }

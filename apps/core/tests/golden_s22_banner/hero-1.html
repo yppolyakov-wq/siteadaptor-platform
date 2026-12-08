@@ -1,6 +1,6 @@
 <section class="relative left-1/2 -translate-x-1/2 w-screen -mt-6 md:-mt-10 mb-10" data-hero-slider data-hero-auto="1" data-hero-interval="6" data-sf-media-slot="hero" aria-roledescription="Karussell" aria-label="Banner">
   <div class="relative min-h-[38vh] md:min-h-[46vh] bg-gray-800 overflow-hidden">
-    <div class="absolute inset-0 flex items-center justify-center text-center text-white bg-cover bg-center transition-opacity duration-700 "
+    <div class="absolute inset-0 flex items-center justify-center text-center text-white bg-cover bg-center transition-opacity duration-700 motion-reduce:transition-none "
          style="background-image:url('/media/hero/a.jpg');" data-hero-slide>
       <div class="absolute inset-0 bg-black/45"></div>
       <div class="relative z-[2] px-4 md:px-12 py-12 max-w-4xl">
@@ -34,6 +34,8 @@
         sl.classList.toggle('opacity-0', k !== n);
         sl.classList.toggle('pointer-events-none', k !== n);
         sl.toggleAttribute('inert', k !== n);
+        // FB-33 22b: скрытый слайд скрыт и от скринридера (на сервере — со 2-го слайда)
+        if (k === n) sl.removeAttribute('aria-hidden'); else sl.setAttribute('aria-hidden', 'true');
       });
       dots.forEach(function (d, k) {
         var mark = d.querySelector('[data-hero-dot-mark]') || d;
