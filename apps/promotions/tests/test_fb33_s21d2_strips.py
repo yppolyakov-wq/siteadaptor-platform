@@ -426,3 +426,19 @@ def test_strip_rows_have_no_gear_but_keep_more_menu():
     main = next(b for b in rows if b["main"])
     html = render_to_string("tenant/_schema_row.html", {"b": main, "code": "promos"})
     assert f'data-schema-gear="{main["ref"]}"' in html
+
+
+def test_every_schema_row_has_exactly_one_schema_block_attr():
+    """21d2 (обход витрины): стенд и aufbau.js ищут строку по `data-schema-block`; у строки без ⚙
+    (полосы) атрибут стоит на рамке, у остальных — на ⚙; по одному на строку."""
+    from django.template.loader import render_to_string
+
+    from apps.core import site_schema
+
+    t = _tenant()
+    cfg = siteconfig.normalize({})
+    rows = site_schema.blocks_for(cfg, "promos", summaries=False, tenant=t)
+    assert sum(1 for b in rows if b.get("no_gear")) == 3
+    for b in rows:
+        html = render_to_string("tenant/_schema_row.html", {"b": b, "code": "promos"})
+        assert html.count(f'data-schema-block="{b["ref"]}"') == 1, b["ref"]
