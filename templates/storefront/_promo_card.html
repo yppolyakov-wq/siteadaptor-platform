@@ -83,7 +83,7 @@ DL-19: `storefront_promo_card` ниже — ДЕЙСТВУЮЩАЯ форма э
 {% if storefront_promo_card == "nur_text" and not wide %}{% firstof "1" as promo_nur %}{% firstof "absolute top-2 right-2" as heart_pos %}{% firstof "w-11 h-11" as heart_size %}{% firstof "text-gray-600" as card_muted %}{% else %}{% firstof "" as promo_nur %}{% firstof "" as card_muted %}{% firstof "absolute bottom-2 right-2" as heart_pos %}{% firstof "w-8 h-8" as heart_size %}{% endif %}<div class="sf-card group relative bg-white rounded-2xl shadow-sm overflow-hidden hover:shadow-md transition{% if wide %} sf-wide{% endif %}"{% if p.discount_style == 'mystery' %} data-mystery-root="{{ p.pk }}"{% endif %}>
   {% comment %}Сердечко — на корне, НИЗ фото: верх занят discount-бейджем слева
   и контролами канвы справа.{% endcomment %}
-  {% include "storefront/_wish_heart.html" with kind="promotion" pos=heart_pos heart_size=heart_size %}
+  {% if not promo_nur %}{% include "storefront/_wish_heart.html" with kind="promotion" pos=heart_pos heart_size=heart_size %}{% endif %}
 <a href="{% url 'storefront-promotion' p.pk %}"
    class="block focus:outline-none focus:ring-2 focus:ring-inset focus:ring-indigo-500">
   {% if promo_nur %}<div class="px-3 pt-3 md:px-4{% if storefront_wishlist_enabled %} pr-14 md:pr-14{% endif %}" data-nur-text-chips>{% include "storefront/_discount_display.html" with promo=p part="badge" size="sm" badge_pos_class="!static !bg-red-700 inline-block" %}</div>{% else %}<div class="relative aspect-square bg-gray-100" data-sf-media-box data-sf-place="promo">
@@ -129,6 +129,6 @@ DL-19: `storefront_promo_card` ниже — ДЕЙСТВУЮЩАЯ форма э
       {% include "storefront/_discount_display.html" with promo=p part="countdown" size="sm" %}
     {% endif %}
   </div>
-</a>
+</a>{% if promo_nur %}{% include "storefront/_wish_heart.html" with kind="promotion" pos=heart_pos heart_size=heart_size wish_name=p.title_text heart_idle="text-gray-600" %}{% endif %}
 </div>
 {% endif %}

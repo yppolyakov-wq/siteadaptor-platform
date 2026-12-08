@@ -452,3 +452,64 @@ def test_other_forms_have_no_template_literal():
     for name, html in _render_base_scenarios().items():
         assert "{{" not in html and "{%" not in html, name
         assert "{{" not in (BASE_GOLDEN / f"{name}.html").read_text(), name
+
+
+# ── MEDIUM ревью 21g: описание, перенос имени, порядок и подпись сердечка, контраст ──
+
+
+def _heart_ctx(**kw):
+    kw.update(storefront_wishlist_enabled=True, storefront_wishlist_ids=[])
+    return kw
+
+
+def test_nur_text_description_is_plain_text_even_when_rich():
+    prod = _product(description={"de": "<p>Frisch <b>aus</b> dem Steinofen</p>"})
+    html = _product_html(prod)
+    assert "&lt;" not in html and "<b>" not in html
+    assert "Frisch aus dem Steinofen" in html
+
+
+def test_nur_text_name_wraps_by_words_and_padding_is_only_on_the_top_lines():
+    prod = _product()
+    html = _product_html(prod, **_heart_ctx())
+    h3 = re.search(r"<h3[^>]*>", html).group(0)
+    assert "break-words" in h3 and "hyphens-auto" in h3 and "pr-11" in h3, h3
+    block = re.search(r'<div class="(px-3 pt-3 md:px-4[^"]*)"', html).group(1)
+    assert "pr-" not in block, block  # отступ под сердечко не на всей колонке
+    desc = re.search(r'<p class="[^"]*line-clamp-3[^"]*"', html).group(0)
+    assert "pr-" not in desc
+
+
+def test_nur_text_heart_follows_the_link_in_dom_and_names_the_product():
+    prod = _product()
+    html = _product_html(prod, **_heart_ctx())
+    assert html.index("<a href=") < html.index("data-wish-form")
+    assert re.search(r'data-wish-btn[^>]*aria-label="[^"]*Roggenbrot', html)
+    assert html.count("data-wish-form") == 1
+
+
+def test_nur_text_heart_idle_colour_is_dark_enough():
+    html = _product_html(_product(), **_heart_ctx())
+    btn = re.search(r"<button[^>]*data-wish-btn[^>]*>", html).group(0)
+    assert "text-gray-600" in btn and "text-gray-400" not in btn
+    assert 'data-idle="text-gray-600"' in btn  # скрипт сердечка вернёт тот же цвет
+
+
+def test_promo_nur_text_heart_follows_link_names_promo_and_is_dark_enough():
+    html = _render(
+        PROMO_TPL,
+        {
+            "p": _promo(),
+            "storefront_promo_card": KEY,
+            "storefront_wishlist_enabled": True,
+            "storefront_wishlist_promo_ids": [],
+        },
+    )
+    assert html.index("<a href=") < html.index("data-wish-form")
+    btn = re.search(r"<button[^>]*data-wish-btn[^>]*>", html).group(0)
+    assert "Brotwoche" in btn and "text-gray-600" in btn and "text-gray-400" not in btn
+
+
+def test_wish_script_restores_the_idle_colour_of_the_button():
+    base = (ROOT / "templates/storefront/_base.html").read_text()
+    assert "dataset.idle" in base

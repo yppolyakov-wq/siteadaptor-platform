@@ -129,7 +129,7 @@ DL-19: `storefront_card_style` ниже — ДЕЙСТВУЮЩАЯ форма э
   {% if storefront_card_style != "nur_text" %}<button type="button" data-photo-edit data-edit-pk="{{ p.pk }}"
      class="sf-photo-edit hidden absolute top-2 right-11 z-10 w-7 h-7 rounded-full bg-white/95 shadow ring-1 ring-gray-200 flex items-center justify-center text-sm hover:text-indigo-600"
      title="{% trans 'Replace photo' %}" aria-label="{% trans 'Replace photo' %}">📷</button>{% endif %}
-  {% include "storefront/_wish_heart.html" with p=p pos=heart_pos heart_size=heart_size %}
+  {% if storefront_card_style != "nur_text" %}{% include "storefront/_wish_heart.html" with p=p pos=heart_pos heart_size=heart_size %}{% endif %}
   <a href="{{ p.get_absolute_url }}" class="block focus:outline-none focus:ring-2 focus:ring-inset focus:ring-indigo-500">
     {% if storefront_card_style == "nur_text" %}{% if p.promo_badge or p.badge_label or p.is_featured or not p.in_stock %}<div class="flex flex-wrap gap-1.5 px-3 pt-3 md:px-4{% if storefront_wishlist_enabled %} pr-14 md:pr-14{% endif %}" data-nur-text-chips>{% if p.promo_badge %}<span class="bg-rose-700 text-white text-xs font-bold px-2.5 py-1 rounded-full">{{ p.promo_badge }}</span>{% elif p.badge_label %}<span class="bg-amber-400 text-amber-950 text-xs font-bold px-2.5 py-1 rounded-full">{{ p.badge_label }}</span>{% elif p.is_featured %}<span class="bg-amber-400 text-amber-950 text-xs font-bold px-2.5 py-1 rounded-full">★</span>{% endif %}{% if not p.in_stock %}<span class="bg-gray-800 text-white text-xs font-bold px-2.5 py-1 rounded-full">{% trans "sold out" %}</span>{% endif %}</div>{% endif %}{% else %}<div class="relative aspect-square bg-gray-100" data-sf-media-box data-sf-place="product"{% if storefront_card_slider and p.images|length > 1 %} data-card-imgs="{% for im in p.images %}{{ im.url }}{% if not forloop.last %}|{% endif %}{% endfor %}"{% endif %}>
       {% with img=p.primary_image %}
@@ -166,9 +166,9 @@ DL-19: `storefront_card_style` ниже — ДЕЙСТВУЮЩАЯ форма э
       </span>
       {% endif %}
     </div>{% endif %}
-    <div class="px-3 pt-3 md:px-4{% if storefront_card_style == "nur_text" and storefront_wishlist_enabled and not p.promo_badge and not p.badge_label and not p.is_featured and p.in_stock %} pr-14 md:pr-14{% endif %}">
-      {% if p.category %}<p class="text-xs {{ muted }} mb-0.5 truncate">{{ p.category }}</p>{% endif %}
-      <h3 class="font-semibold leading-tight{% if storefront_card_style == "nur_text" %} line-clamp-2{% else %} truncate{% endif %}" data-edit-model="product" data-edit-pk="{{ p.pk }}" data-edit-field="name">{{ p }}</h3>
+    <div class="px-3 pt-3 md:px-4">{% if storefront_card_style == "nur_text" and storefront_wishlist_enabled and not p.promo_badge and not p.badge_label and not p.is_featured and p.in_stock %}{% firstof " pr-11 md:pr-10" as heart_gap %}{% else %}{% firstof "" as heart_gap %}{% endif %}
+      {% if p.category %}<p class="text-xs {{ muted }} mb-0.5 truncate{{ heart_gap }}">{{ p.category }}</p>{% endif %}
+      <h3 class="font-semibold leading-tight{% if storefront_card_style == "nur_text" %} line-clamp-2 break-words hyphens-auto{{ heart_gap }}{% else %} truncate{% endif %}" data-edit-model="product" data-edit-pk="{{ p.pk }}" data-edit-field="name">{{ p }}</h3>
       {% comment %}A1/A2: рейтинг товара на карточке каталога — ★ среднее + число отзывов;
       виден только при наличии опубликованных отзывов (атрибуты навешаны во вьюхе).{% endcomment %}
       {% if p.review_avg %}<p class="text-xs leading-none mt-0.5" title="{{ p.review_count }} {% trans 'reviews' %}"><span class="text-amber-500">★</span> <span class="text-gray-600 font-medium">{{ p.review_avg|floatformat:1 }}</span> <span class="{{ muted }}">({{ p.review_count }})</span></p>{% endif %}
@@ -176,9 +176,9 @@ DL-19: `storefront_card_style` ниже — ДЕЙСТВУЮЩАЯ форма э
       {% if p.diet_badges %}<p class="text-xs leading-none mt-0.5">{% for d in p.diet_badges %}<span title="{{ d.label }}">{{ d.icon }}</span>{% endfor %}</p>{% endif %}
       {% comment %}A4/LMIV: компактная строка аллергенов на карточке меню — видна только
       если у товара заданы аллергены (естественно — гастро); полный список на детальной.{% endcomment %}
-      {% if p.allergen_labels %}<p class="text-[11px] {{ muted }} leading-tight truncate mt-0.5" title="{% trans 'Allergens' %}: {{ p.allergen_labels|join:', ' }}">{% trans 'Allergens' %}: {{ p.allergen_labels|join:', ' }}</p>{% endif %}{% if storefront_card_style == "nur_text" and p.description_text %}<p class="text-sm text-gray-600 mt-1 line-clamp-3">{{ p.description_text }}</p>{% endif %}
+      {% if p.allergen_labels %}<p class="text-[11px] {{ muted }} leading-tight truncate mt-0.5" title="{% trans 'Allergens' %}: {{ p.allergen_labels|join:', ' }}">{% trans 'Allergens' %}: {{ p.allergen_labels|join:', ' }}</p>{% endif %}{% if storefront_card_style == "nur_text" and p.description_text %}<p class="text-sm text-gray-600 mt-1 line-clamp-3">{{ p.description_text|striptags|truncatewords:32 }}</p>{% endif %}
     </div>
-  </a>
+  </a>{% if storefront_card_style == "nur_text" %}{% include "storefront/_wish_heart.html" with p=p pos=heart_pos heart_size=heart_size wish_name=p heart_idle="text-gray-600" %}{% endif %}
   {# R5: цена + кнопка в одну линию (кнопка вне ссылки — валидная вёрстка). #}
   <div class="px-3 md:px-4 pb-3 pt-1.5 mt-auto flex items-center justify-between gap-2">
     <div class="min-w-0">
