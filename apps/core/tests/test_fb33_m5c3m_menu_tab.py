@@ -10,9 +10,11 @@
 
 import json
 import re
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from django.conf import settings
 from django.contrib.messages.middleware import MessageMiddleware
 from django.contrib.sessions.middleware import SessionMiddleware
 from django.test import RequestFactory
@@ -34,13 +36,31 @@ BEFORE_TABS = (
     'data-tab="bottom">Untere Leiste (Handy)</a>\n'
     '    <a class="ui-tab" href="?tab=footer" id="menu-tab-footer" data-tab="footer">Fußzeile</a>'
 )
+# Ст.22 22g (ревью): без JS панели — обычные блоки (`id` для `aria-controls`); `role=tabpanel`
+# и `aria-labelledby` ставит скрипт вместе с tablist.
 BEFORE_PANES = [
-    '<div data-pane="top" role="tabpanel" id="menu-pane-top" aria-labelledby="menu-tab-top">',
-    '<div data-pane="bottom" role="tabpanel" id="menu-pane-bottom" '
-    'aria-labelledby="menu-tab-bottom" hidden>',
-    '<div data-pane="footer" role="tabpanel" id="menu-pane-footer" '
-    'aria-labelledby="menu-tab-footer" hidden>',
+    '<div data-pane="top" id="menu-pane-top">',
+    '<div data-pane="bottom" id="menu-pane-bottom" hidden>',
+    '<div data-pane="footer" id="menu-pane-footer" hidden>',
 ]
+MENU_TPL = "templates/tenant/site_menu.html"
+
+
+def _src(rel=MENU_TPL):
+    return (Path(settings.BASE_DIR) / rel).read_text(encoding="utf-8")
+
+
+def _tabs_region(body):
+    """Участок «Menü» от полосы вкладок до формы: голый `<script>` каркаса кабинета стоит
+    раньше (`_base_dashboard.html`), разрез по первому `<script>` до «Menü» не доходит."""
+    start = body.index("data-menu-tabs")
+    return body[body.rindex("<", 0, start) : body.index('<form method="post" id="menu-form">')]
+
+
+def _nav_open(body):
+    m = re.search(r"<nav [^>]*data-menu-tabs[^>]*>", body)
+    assert m, "нет <nav data-menu-tabs>"
+    return m.group(0)
 
 
 @pytest.fixture(autouse=True)
@@ -167,9 +187,7 @@ def test_menu_post_top_redirect_as_before():
 def test_js_takes_initial_tab_from_dom_and_syncs_hidden_field():
     """Замок НАЛИЧИЯ строк в скрипте (не поведения): поведение — стенд
     `scripts/fb33_m5c3m_menu_tab_stand.py` (клик, «Save», адрес `?tab=`)."""
-    import pathlib
-
-    src = pathlib.Path("templates/tenant/site_menu.html").read_text()
+    src = _src()
     assert 'var tab = "top"' not in src
     assert '[data-tab][aria-selected="true"]' in src
     assert 'getElementById("menu-tab")' in src
@@ -180,37 +198,51 @@ def test_js_takes_initial_tab_from_dom_and_syncs_hidden_field():
 
 @pytest.mark.parametrize("key", TABS)
 def test_tabs_aria_linked_to_panes(key):
-    """Панель — `role=tabpanel` с именем вкладки (`aria-labelledby` на `id` ссылки). Ст.22 22g:
-    на сервере — `<nav>` ссылок без роли tablist; скрипт переносит ссылки в `div role=tablist`
-    (у `nav` роль снимала бы ориентир навигации) и ставит `aria-controls` на панель."""
+    """Ст.22 22g: на сервере — `<nav>` ссылок (`id`) и панели (`id`) без ролей вкладок; скрипт
+    переносит ссылки в `div role=tablist` (у `nav` роль снимала бы ориентир навигации), ставит
+    `aria-controls`, панели — `role=tabpanel`, `aria-labelledby` на `id` ссылки."""
     tenant = TenantFactory(schema_name="public", slug=f"m5c3maria{key}", name="M")
     body = _get(tenant, f"?tab={key}")
     btn, pane = _tab_button(body, key), _pane(body, key)
     assert f'id="menu-tab-{key}"' in btn
-    assert 'role="tabpanel"' in pane
     assert f'id="menu-pane-{key}"' in pane
-    assert f'aria-labelledby="menu-tab-{key}"' in pane
-    assert re.search(r"<nav [^>]*data-menu-tabs", body)
-    assert 'role="tablist"' not in body.split("<script>")[0]
-    import pathlib
-
-    src = pathlib.Path("templates/tenant/site_menu.html").read_text()
+    assert "role=" not in pane and "aria-labelledby" not in pane
+    assert "role=" not in _nav_open(body)
+    region = _tabs_region(body)
+    for bad in ('role="tablist"', 'role="tab"', "aria-selected", "<noscript>", "<button"):
+        assert bad not in region, bad
+    src = _src()
     assert 'document.createElement("div")' in src and 'setAttribute("role", "tablist")' in src
     assert '"menu-pane-" + a.dataset.tab' in src
+    assert 'setAttribute("role", "tabpanel")' in src
+    assert 'setAttribute("aria-labelledby", a.id)' in src
+
+
+def test_upgrade_runs_before_initial_tab_is_read():
+    """Порядок инициализации: tablist строится раньше, чем скрипт читает выбранную вкладку."""
+    src = _src()
+    assert src.index('setAttribute("role", "tablist")') < src.index(
+        '[data-tab][aria-selected="true"]'
+    )
+
+
+def test_tab_space_address_and_panel_focus():
+    """Ревью 22g (L): Space выбирает вкладку; выбор пишет `?tab=` в адрес (`replaceState`,
+    прочие параметры остаются); панель без фокусируемого начала — в порядке Tab."""
+    src = _src()
+    assert 'e.key === " "' in src
+    assert "history.replaceState" in src and 'searchParams.set("tab", tab)' in src
+    assert 'p.setAttribute("tabindex", "0")' in src
 
 
 def test_no_dead_menu_tabs_context():
-    import pathlib
-
-    src = pathlib.Path("apps/core/views.py").read_text()
+    src = _src("apps/core/views.py")
     assert '"menu_tabs"' not in src
 
 
 def test_hidden_flex_nodes_have_hidden_rule():
     """`data-fold-tools` и `#bottom-preview` несут `hidden` вместе с классом `flex` — утилита
     перебивает `[hidden]` Tailwind; правило `[hidden]` для них задаёт `static/src/app.css`."""
-    import pathlib
-
-    css = pathlib.Path("static/src/app.css").read_text()
+    css = _src("static/src/app.css")
     assert "[data-fold-tools][hidden]" in css
     assert "[data-bottom-preview][hidden]" in css

@@ -50,7 +50,7 @@ LAB = {
         "kind": "Einstellungen dieser Seitenart",
         "fixed": "feste Position",
         "main": "Hauptliste",
-        "main_note": "Die Hauptliste lässt sich nicht ausblenden oder entfernen.",
+        "main_note": "Lässt sich nicht ausblenden oder entfernen.",  # ст.22 22g
         "edit": "bearbeiten",
         "list_link": "Wie die Liste aussieht",
     },
@@ -61,7 +61,7 @@ LAB = {
         "kind": "Настройки этого типа страниц",
         "fixed": "закреплённое место",
         "main": "Основной список",
-        "main_note": "Основной список нельзя скрыть или удалить.",
+        "main_note": "Нельзя скрыть или удалить.",  # ст.22 22g
         "edit": "изменить",
         "list_link": "Как выглядит список",
     },

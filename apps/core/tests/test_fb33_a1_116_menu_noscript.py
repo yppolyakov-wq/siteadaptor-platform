@@ -9,7 +9,7 @@ import re
 
 import pytest
 
-from apps.core.tests.test_fb33_m5c3m_menu_tab import TABS, _get
+from apps.core.tests.test_fb33_m5c3m_menu_tab import TABS, _get, _nav_open, _tabs_region
 from apps.tenants.tests.factories import TenantFactory
 
 pytestmark = pytest.mark.django_db
@@ -26,7 +26,9 @@ def _nav(body):
 def test_tabs_are_links_per_tab_without_noscript():
     tenant = TenantFactory(schema_name="public", slug="a116ns", name="M")
     body = _get(tenant)
-    assert "<noscript>" not in body.split("<script>")[0]
+    region = _tabs_region(body)
+    assert "<noscript>" not in region
+    assert "role=" not in _nav_open(body)
     nav = _nav(body)
     for key in TABS:
         assert re.search(
