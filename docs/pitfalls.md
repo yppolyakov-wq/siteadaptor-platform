@@ -839,6 +839,10 @@
   `_buybox_stay_select.html` (прокрутка по `matchMedia`) попала в 18 снимков страницы номера; `preflight --slice`
   исполнителя охраняемые модули не гоняет. Прогноз эталонов — `grep` по фрагменту правки во всех `golden_*`, а
   координатор перед пушем волны гоняет `test_fb31p5_*`, `test_fb3016_*`, `test_fb31p3_*` и `test_fb33_m6b1_readers`.
+- **(2026-12-08, FB-33 ст.22 22s) forced-colors гасит точки слайдера** — метка (`::before`/`<span>` с `background`) и
+  подложка получают один системный цвет, точки пропадают (1:1), различие остаётся только шириной. Метки состояния без
+  текста — `forced-color-adjust: none` + `CanvasText`/`Highlight`; проверять стендом `standlib.open_page(…, forced_colors="active")`
+  (`scripts/fb33_s22_a11y_stand.py`), а не по CSS. Замок `test_22s_slider_dots_visible_in_forced_colors`.
 
 ## 6. Процесс и CI
 

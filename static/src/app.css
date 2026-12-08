@@ -874,6 +874,12 @@ input[type="datetime-local"] {
 .dark .sf-slider-arrow { background: #1f2937; color: #f9fafb; border-color: #374151; }
 .dark .sf-slider-dot:not(.is-on)::before { background: #9ca3af; }
 .dark .sf-slider-dot.is-on::before { box-shadow: 0 0 0 1px #f9fafb; }
+/* FB-33 22s (стенд, forced-colors): системная палитра красит метку точки и подложку одним цветом —
+   точки пропадали (1:1). Метка — CanvasText, активная — Highlight; форма (пилюля) остаётся. */
+@media (forced-colors: active) {
+  .sf-slider-dot::before, [data-hero-dot] > span, [data-cat-dot] > span { forced-color-adjust: none; background: CanvasText; box-shadow: none; }
+  .sf-slider-dot.is-on::before, [data-hero-dot][aria-current="true"] > span, [data-cat-dot][aria-current="true"] > span { background: Highlight; }
+}
 .dark .sf-slider-pause { background: #1f2937; color: #f9fafb; border-color: #9ca3af; }
 /* DL-16.4 P2: листание фото на карточке товара ([data-card-imgs]) — стрелки при наведении,
    точки поверх фото, свайп нативный (JS). */
@@ -2008,6 +2014,7 @@ html:has(dialog.ui-bwin[open]), html.ui-bwin-lock { overflow: hidden; }
 [data-wegweiser-dept] a:focus-visible,
 [data-wegweiser-focus] a:focus-visible,
 [data-demo-design] summary:focus-visible,
+[data-sf-section] summary:focus-visible,
 [data-chat-fab]:focus-visible {
   outline: 2px solid #111827;
   outline-offset: 2px;

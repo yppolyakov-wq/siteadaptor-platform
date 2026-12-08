@@ -727,3 +727,25 @@ def test_22f2_star_markup_lives_only_in_the_include():
         if 'aria-hidden="true">*<' in p.read_text(encoding="utf-8")
     ]
     assert owners == ["storefront/_required_mark.html"]
+
+
+def _css():
+    return (ROOT / "static" / "src" / "app.css").read_text(encoding="utf-8")
+
+
+def test_22s_storefront_summary_has_two_tone_focus_ring():
+    """22s (стенд): у <summary> шапки/подвала витрины — двухцветное кольцо, не только браузерное."""
+    css = _css()
+    i = css.index("[data-sf-section] summary:focus-visible")
+    rule = css[i : css.index("}", i)]
+    assert "outline: 2px solid #111827" in rule and "box-shadow: 0 0 0 4px #fff" in rule
+
+
+def test_22s_slider_dots_visible_in_forced_colors():
+    """22s (стенд): в forced-colors метки точек — CanvasText, активная — Highlight (было 1:1)."""
+    css = _css()
+    i = css.index("@media (forced-colors: active) {\n  .sf-slider-dot::before")
+    block = css[i : css.index("\n}\n", i)]
+    for sel in (".sf-slider-dot::before", "[data-hero-dot] > span", "[data-cat-dot] > span"):
+        assert sel in block, sel
+    assert "forced-color-adjust: none" in block and "CanvasText" in block and "Highlight" in block
