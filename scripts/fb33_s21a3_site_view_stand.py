@@ -7,7 +7,8 @@
 - у события выбирают свой вид и сохраняют: окно показывает его, витрина рисует его;
 - «wie die Website» → «Abbrechen» окна: свой вид остаётся (в окне и на витрине);
 - «wie die Website» → «Speichern»: окно показывает пункт, витрина события — общий вид;
-- общий вид меняют: событие идёт за ним, в окне по-прежнему выбран пункт.
+- общий вид меняют: событие идёт за ним, в окне по-прежнему выбран пункт;
+- явный выбор, равный общему виду, закрепляется (общий вид меняют — событие остаётся).
 
 Запуск (только стенд-БД, имя кончается на `_stand`; демо-кит `retreat`):
 
@@ -82,10 +83,9 @@ def walk(rep, page, tag, js, st, out, lang) -> None:
     rep.check(tuple(values) == base.VIEWS, f"{tag}: на общей странице пункта нет {values}")
     # ── событие без ключа: пункт выбран ──
     _window_checks(rep, page, tag, js, out, code, lang)
-    if base._current(page) != SITE:  # прошлый проход оставил свой вид — вернуть к сайту
-        base._pick(rep, page, tag, js, code, SITE)
-        base._save(rep, page, tag, js, code)
-        base._open_window(page, js, rep, code)
+    # исходное состояние — без ключа (setup / конец прошлого прохода): без «починки» — иначе
+    # регрессия «без ключа выбран не пункт» прошла бы зелёной
+    base._open_window(page, js, rep, code)
     rep.check(base._current(page) == SITE, f"{tag}: без ключа выбран «wie die Website»")
     rep.check(
         base._shown(page, js, rep, own, tag) == base._current_shared(page, js, rep, other, tag),
@@ -130,6 +130,25 @@ def walk(rep, page, tag, js, st, out, lang) -> None:
     )
     base._open_window(page, js, rep, code)
     rep.check(base._current(page) == SITE, f"{tag}: в окне по-прежнему «wie die Website»")
+    # ── явный выбор, равный общему виду, закрепляется (ответ владельца 23) ──
+    base._pick(rep, page, tag, js, code, again)
+    base._save(rep, page, tag, js, code)
+    base._open_window(page, js, rep, code)
+    rep.check(base._current(page) == again, f"{tag}: «{again}» (= общему) закреплён в окне")
+    moved = base._other(again, mine)
+    base._pick(rep, page, tag, js, "event", moved)
+    base._save(rep, page, tag, js, "event")
+    rep.check(
+        base._shown(page, js, rep, own, tag) == again,
+        f"{tag}: общий вид сменён на «{moved}», закреплённое событие осталось «{again}»",
+    )
+    base._pick(rep, page, tag, js, code, SITE)  # назад — только пунктом
+    base._save(rep, page, tag, js, code)
+    rep.check(
+        base._shown(page, js, rep, own, tag) == moved, f"{tag}: «wie die Website» — снова «{moved}»"
+    )
+    base._open_window(page, js, rep, code)
+    rep.check(base._current(page) == SITE, f"{tag}: после закрепления окно — «wie die Website»")
     rep.check(not page.js_errors, f"{tag}: без ошибок JS ({page.js_errors[:2]})")
 
 
