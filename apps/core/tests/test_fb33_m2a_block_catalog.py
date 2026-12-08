@@ -18,6 +18,10 @@ from apps.tenants import siteconfig
 SECTION_KEYS = [key for key, _label, _on in siteconfig.SECTIONS]
 
 
+#: FB-33 стопка 21 (21d2): полосы страницы акций в группе «Listen & Aktionen»
+STRIPS = ("promo_featured", "promo_ending", "promo_upcoming")
+
+
 def test_every_block_key_is_in_exactly_one_family():
     keys = [k for fam in block_catalog.FAMILIES for k, _where in fam.members]
     assert len(keys) == len(set(keys)), "ключ в двух семьях"
@@ -135,7 +139,7 @@ def test_studio_library_is_unchanged():
                         "quick_links",
                     ],
                 ),
-                ("listen", ["promo", "list", "newsletter"]),
+                ("listen", ["promo", "list", "newsletter", *STRIPS]),
                 ("quellen", ["textpage", "contact_card", "visitenkarte"]),
             ],
         ),
@@ -155,7 +159,7 @@ def test_studio_library_is_unchanged():
                         "quick_links",
                     ],
                 ),
-                ("listen", ["promo", "list", "newsletter"]),
+                ("listen", ["promo", "list", "newsletter", *STRIPS]),
                 (
                     "quellen",
                     [
@@ -192,6 +196,7 @@ def test_library_invariants():
         "rueckruf",  # FB-33 стопка 21 (21c2): форма «Rückruf» — только «Seitenaufbau»
         "quick_links",
         "site_search",  # FB-33 M5a: блок страницы 404, ставится в «Seitenaufbau»
+        *STRIPS,  # FB-33 стопка 21 (21d2): полосы страницы акций — только «Seitenaufbau»
     }
     assert all(str(e.hint) for e in block_catalog.LIBRARY if e.studio)
 

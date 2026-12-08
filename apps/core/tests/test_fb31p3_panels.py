@@ -60,8 +60,13 @@ def test_overview_rows_are_pinned_in_storefront_order():
         r for r in site_schema.blocks_for(cfg, "promos", tenant=None) if r["key"] != "page_title"
     ]
     keys = [r["key"] for r in rows]
-    assert keys[:3] == ["page_head", "groups", "main"], "шапка первой, группы над ★"
-    head, groups, main = rows[:3]
+    # 21d2: полосы-умолчания («Empfohlen», «Endet bald», «Demnächst») — вплотную над ★, под
+    # навигацией групп (так их рисует витрина)
+    assert keys[:6] == ["page_head", "groups", *siteconfig.PROMO_STRIP_KEYS, "main"], (
+        "шапка первой, группы над полосами, полосы вплотную над ★"
+    )
+    by_key = {r["key"]: r for r in rows}
+    head, groups, main = by_key["page_head"], by_key["groups"], by_key["main"]
     assert head["pinned"] and head["catview"]["value"] == "aus"
     assert groups["catview"]["value"] == "tabs", "вид из шаблона"
     assert main["mainview"]["value"] == "raster" and main["groupview"]["value"] == "auto"

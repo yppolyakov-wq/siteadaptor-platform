@@ -87,6 +87,10 @@ CBLOCK_TEMPLATES = {
     "rueckruf": "storefront/sections/_block_rueckruf.html",  # FB-33 стопка 21 (21c2)
     "quick_links": "storefront/sections/_block_quick_links.html",  # FB-33 M2c
     "site_search": "storefront/sections/_block_site_search.html",  # FB-33 M5a
+    # FB-33 стопка 21 (21d2): полосы страницы акций блоками
+    "promo_featured": "storefront/sections/_block_promo_featured.html",
+    "promo_ending": "storefront/sections/_block_promo_ending.html",
+    "promo_upcoming": "storefront/sections/_block_promo_upcoming.html",
 }
 
 

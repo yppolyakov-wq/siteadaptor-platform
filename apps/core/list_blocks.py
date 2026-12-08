@@ -1086,16 +1086,21 @@ def price_list_products(row):
     return products_queryset(data)
 
 
-def promotions_ending_soon(data: dict, days: int = 3, limit: int = 4) -> list:
+def promotions_ending_soon(data: dict, days: int | None = None, limit: int | None = None) -> list:
     """Чипы «Ending soon» стилей spotlight/banner: акции ТОГО ЖЕ фильтра строки,
-    заканчивающиеся в ближайшие `days` дней — из полной выборки, не из среза."""
+    заканчивающиеся в ближайшие `days` дней — из полной выборки, не из среза.
+    FB-33 21d2: окно и потолок по умолчанию — те же, что у полосы «Endet bald» страницы акций
+    (`promo_parts.ENDING_DAYS`/`ENDING_LIMIT`, ответ 10: чипы главной сводятся в тот же блок)."""
     from datetime import timedelta
 
     from django.utils import timezone
 
+    from apps.promotions import promo_parts
     from apps.promotions.facets import PromoFacets
     from apps.promotions.models import Promotion
 
+    days = promo_parts.ENDING_DAYS if days is None else days
+    limit = promo_parts.ENDING_LIMIT if limit is None else limit
     if data.get("phase") == "upcoming":
         return []  # у будущих акций срока «Endet …» нет
     items = PromoFacets().apply(

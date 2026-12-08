@@ -188,7 +188,15 @@ REPEATABLE_BLOCKS = (
     # FB-33 M5a: «Suche» — поле поиска по сайту (GET `?q=` на адрес поиска витрины); в
     # «+ Block» предлагается только на странице 404 (`block_catalog.LibraryEntry.only`)
     "site_search",
+    # FB-33 стопка 21 (21d2): полосы страницы акций — «Empfohlen», «Endet bald», «Demnächst» —
+    # блоками на других страницах; на самой странице акций это её строки (`PROMO_STRIP_KEYS`)
+    "promo_featured",
+    "promo_ending",
+    "promo_upcoming",
 )
+#: FB-33 стопка 21 (21d2): ключи полос; на хосте `promos` они — встроенные строки (одна на
+#: ключ, без id и данных), блоками там их не ставят (`banned_blocks`, ревью плана №11)
+PROMO_STRIP_KEYS = ("promo_featured", "promo_ending", "promo_upcoming")
 #: FB-33 стопка 21 (21c2): блок «Rückruf» и страница, где он стоит умолчанием (`page_rows`)
 RUECKRUF_BLOCK = "rueckruf"
 RUECKRUF_HOST = "anfrage"
@@ -766,6 +774,8 @@ def _clean_cblock_own(key: str, d: dict) -> dict:
         return _contact_style(d)
     if key == "visitenkarte":
         return {}  # своих данных нет: карточка из настроек бизнеса; вид «Karte» помнится (ниже)
+    if key in PROMO_STRIP_KEYS:
+        return {}  # FB-33 21d2: своих данных нет — выборка общая (`promo_parts.strip_data`)
     if key == RUECKRUF_BLOCK:
         return {}  # FB-33 21c2: своих данных нет — тексты формы общие, поля не настраиваются
     if key == "spacer":
@@ -1429,6 +1439,9 @@ CBLOCK_LABELS = {
     "contact_card": _("Kontakt & Öffnungszeiten"),
     "visitenkarte": _("Visitenkarte"),  # FB-33 стопка 21 (21b)
     "rueckruf": _("Rückruf"),  # FB-33 стопка 21 (21c2)
+    "promo_featured": _("Empfohlen"),  # FB-33 стопка 21 (21d2)
+    "promo_ending": _("Endet bald"),
+    "promo_upcoming": _("Demnächst"),
     "quick_links": _("Schnellzugriff"),
     "site_search": _("Suche"),
     "faq_ref": _("FAQ anzeigen"),
@@ -1838,7 +1851,8 @@ def page_builtin_keys(host) -> frozenset:
         # FB-32 S6f: и якоря разделов детали акции («Weitere Aktionen») — их рисует страница
         from apps.core import detail_parts
 
-        return frozenset(surface.keys()) | detail_parts.anchor_keys(host)
+        keys = frozenset(surface.keys()) | detail_parts.anchor_keys(host)
+        return keys | frozenset(PROMO_STRIP_KEYS) if host == "promos" else keys
     # FB-31 P5: строки-якоря разделов детали (порядок и видимость — в `<module>_detail`)
     from apps.core import detail_parts
 
@@ -1974,7 +1988,33 @@ def main_list_sequence(host, blocks) -> list:
             pinned[key] = row or {"key": key, "enabled": True}
         if CATALOG_HEAD_KEY in pinned:
             blocks.insert(0, pinned.pop(CATALOG_HEAD_KEY))
+        # FB-33 стопка 21 (21d2, проверочный круг M1): витрина рисует полосы вплотную к ★ —
+        # над списком после всех блоков над ним, под списком до всех блоков под ним; схема
+        # показывает их там же (шаг через C-блок на своей стороне ★ порядка не меняет)
+        star = next((i for i, b in enumerate(blocks) if is_main_marker(b)), None)
+        if host == "promos" and star is not None:
+
+            def _is_strip(b):
+                return not b.get("id") and b.get("key") in PROMO_STRIP_KEYS
+
+            top, bottom = blocks[:star], blocks[star + 1 :]
+            blocks = [
+                *[b for b in top if not _is_strip(b)],
+                *[b for b in top if _is_strip(b)],
+                blocks[star],
+                *[b for b in bottom if _is_strip(b)],
+                *[b for b in bottom if not _is_strip(b)],
+            ]
         at = next((i for i, b in enumerate(blocks) if is_main_marker(b)), None)
+        # FB-33 стопка 21 (21d2, ревью M4): полосы прямо над ★ витрина рисует под навигацией
+        # групп (в сетке списка) — навигация встаёт над ними
+        while (
+            host == "promos"
+            and at
+            and not blocks[at - 1].get("id")
+            and blocks[at - 1].get("key") in PROMO_STRIP_KEYS
+        ):
+            at -= 1
         for row in pinned.values():
             if at is None:
                 blocks.insert(0, row)
@@ -2014,7 +2054,31 @@ def page_rows(config: dict, host: str) -> list:
         isinstance(b, dict) and b.get("key") == RUECKRUF_BLOCK for b in rows
     ):
         rows.append(rueckruf_default_row())
+    # FB-33 стопка 21 (21d2, ревью плана №5; ревью среза H1/M4): «Promos» без строк полос
+    # (старый конфиг) — полосы стоят умолчанием сразу ПЕРЕД маркером списка: витрина рисует
+    # строки полос до ★ над списком (как их рисовал шаблон), после ★ — под ним. Маркера нет
+    # (неявный ★ стоит первым, блоки под списком) — полосы и ★ встают в начало. Строка
+    # сохранена, в том числе скрытая, — ровно она. Переноса данных нет (деплой-шаг
+    # `page_axes_migration.template_rows` умолчания не материализует).
+    if host == "promos" and not any(
+        isinstance(b, dict) and b.get("key") in PROMO_STRIP_KEYS for b in rows
+    ):
+        defaults = [promo_strip_row(key) for key in PROMO_STRIP_DEFAULT_ORDER]
+        at = next((i for i, b in enumerate(rows) if is_main_marker(b)), None)
+        if at is None:
+            rows[0:0] = [*defaults, {"key": MAIN_LIST_KEY}]
+        else:
+            rows[at:at] = defaults
     return rows
+
+
+#: порядок полос по умолчанию на странице акций: выделенное, срочное, будущее
+PROMO_STRIP_DEFAULT_ORDER = PROMO_STRIP_KEYS
+
+
+def promo_strip_row(key: str, enabled: bool = True) -> dict:
+    """Встроенная строка полосы страницы акций в хранимой форме (свежая копия)."""
+    return {"key": key, "enabled": bool(enabled)}
 
 
 def rueckruf_visible_row(config: dict) -> dict | None:
@@ -2159,6 +2223,12 @@ def banned_blocks(host: str) -> frozenset:
         from apps.core.confirmation_page import FORM_BLOCKS
 
         return FORM_BLOCKS | NOT_FOUND_ONLY_BLOCKS
+    if host == "promos":  # 21d2: на странице акций полосы — её строки, не C-блоки
+        return NOT_FOUND_ONLY_BLOCKS | frozenset(PROMO_STRIP_KEYS)
+    if host == "promo_group" or is_promo_group_host(host):
+        # 21d2 (ревью M3, LB-3): на странице группы акций полосы всего магазина дублировали бы
+        # выдачу — как блоки «Liste» с акциями, которые там прячет `pb_hide_promo_lists`
+        return NOT_FOUND_ONLY_BLOCKS | frozenset(PROMO_STRIP_KEYS)
     if host == "home":
         return NOT_FOUND_ONLY_BLOCKS | HOME_BANNED_BLOCKS
     if host in CARD_COLUMN_HOSTS:
@@ -2212,7 +2282,13 @@ def normalize_page_blocks(raw) -> dict:
             # FB-31 P0: встроенная строка-список (как на главной) — одна на ключ, чистится
             # тем же `_section_entry`, что секции главной.
             bkey = item.get("key") if isinstance(item, dict) else None
-            if bkey in builtin_ok:
+            # FB-33 стопка 21 (21d2): строка полосы акций — ключ и «включена»; скрытая хранится
+            if bkey in PROMO_STRIP_KEYS and key == "promos" and not item.get("id"):
+                if bkey not in builtin_seen:
+                    builtin_seen.add(bkey)
+                    blocks.append(promo_strip_row(bkey, item.get("enabled", True)))
+                continue
+            if bkey in builtin_ok and not (bkey in PROMO_STRIP_KEYS and item.get("id")):
                 if bkey not in builtin_seen:
                     builtin_seen.add(bkey)
                     if bkey == "categories":

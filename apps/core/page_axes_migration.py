@@ -278,6 +278,11 @@ def template_rows(norm: dict, key: str) -> list | None:
     host, _path = siteconfig.PAGE_TEMPLATE_HOSTS[key]
     code = _old_code(norm, key)
     rows = siteconfig.page_rows(norm, host)
+    if host == "promos":
+        # FB-33 стопка 21 (21d2, ревью M5): умолчание строк полос (и ★ при нём) считает
+        # `page_rows` на лету — это не перенос; шаг берёт только сохранённые строки, иначе
+        # каждый деплой переписывал бы конфиг акций у сайтов со старым `promo_page_style`
+        rows = list((norm.get("page_blocks") or {}).get(host) or [])
     if host in ("catalog", "category"):
         target = catalog_parts.effective(norm, host, code=code)
         cat = next((r for r in rows if r.get("key") == "categories" and not r.get("id")), None)

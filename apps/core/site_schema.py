@@ -1752,6 +1752,8 @@ def blocks_for(
                 "pinned": _fixed_section(host, item) and not _sec_parts.hideable(host or "", key),
                 # FB-33 M5c-2: «Ausblenden» в «⋯» строки — по правилу `mutate`
                 "can_hide": toggle_allowed(item, host or ""),
+                # FB-33 стопка 21 (21d2): у полосы акций своих настроек нет — только «⋯»
+                "no_gear": _is_promo_strip(item, host or ""),
                 # FB-33 стопка 21 (21c3): единственная «Rückruf» на «Anfrage» только скрывается
                 # — окно строки говорит об этом текстом (`_is_last_default_block`)
                 "only_hide": cblock and _is_last_default_block(items, item, host or ""),
@@ -1851,6 +1853,7 @@ def blocks_for(
         _textpage_summaries(out, items)
     for b in out:
         b.setdefault("only_hide", False)
+        b.setdefault("no_gear", False)
         b.setdefault("can_hide", False)  # «Buchung», общие строки объекта — не строки `items`
         b.setdefault("width", "")
         b.setdefault("thumb", "")
@@ -1879,7 +1882,35 @@ def blocks_for(
         # — только скрыть; 🔒 и «Reihenfolge fest» текстом строки, без ⠿ и «выше/ниже»
         if _order_fixed(host, b):
             b["can_up"] = b["can_down"] = False
+    if host == "promos" and not own_rows:
+        _promo_arrows_by_effect(out, items, code)
     return out
+
+
+def _promo_arrows_by_effect(out: list[dict], items: list[dict], code: str) -> None:
+    """FB-33 стопка 21 (21d2, проверочный круг M1/M2): страница акций держит полосы вплотную
+    к ★, а строки осей («groups», шапка) — на своих местах (`siteconfig.main_list_sequence`),
+    поэтому шаг, после которого строка вернулась бы на место, — пустое нажатие. Стрелка
+    активна, только когда ШАГ РЕАЛЬНО меняет порядок: пробуем его на копии и сверяем
+    последовательность после выравнивания."""
+    from apps.tenants import siteconfig
+
+    def _order(rows):
+        return [b.get("id") or b.get("key") for b in rows]
+
+    before = _order(items)
+    refs = {b["ref"]: b for b in out}
+    for ref, view in refs.items():
+        for op in ("up", "down"):
+            if not view[f"can_{op}"]:
+                continue
+            trial = copy.deepcopy(items)
+            try:
+                mutate(trial, code, op, ref=ref)
+            except SchemaError:
+                view[f"can_{op}"] = False
+                continue
+            view[f"can_{op}"] = _order(siteconfig.main_list_sequence("promos", trial)) != before
 
 
 def order_fixed_refs(host, blocks: list[dict]) -> frozenset:
@@ -4136,7 +4167,22 @@ def toggle_allowed(item, rows_host: str) -> bool:
     if key in detail_parts.pinned_keys(rows_host):
         return False
     in_place = key in detail_parts.in_place_keys(rows_host)
-    return anchor or in_place or key not in siteconfig.page_builtin_keys(rows_host)
+    # FB-33 стопка 21 (21d2): полосы страницы акций — встроенные строки, но скрываются
+    strip = _is_promo_strip(item, rows_host)
+    return anchor or in_place or strip or key not in siteconfig.page_builtin_keys(rows_host)
+
+
+def _is_promo_strip(item, rows_host: str) -> bool:
+    """FB-33 стопка 21 (21d2): встроенная строка полосы страницы акций («Empfohlen», «Endet
+    bald», «Demnächst») — двигается и скрывается, как раздел (`mutate`, `toggle_allowed`)."""
+    from apps.tenants import siteconfig
+
+    return (
+        rows_host == "promos"
+        and isinstance(item, dict)
+        and not item.get("id")
+        and item.get("key") in siteconfig.PROMO_STRIP_KEYS
+    )
 
 
 #: FB-33 M5c-1: потолок длины поля позиции `after` (id блока — 12 знаков, ключи короче)
@@ -4349,11 +4395,17 @@ def mutate(
     if not item.get("id") and item.get("key") in detail_parts.pinned_keys(rows_host):
         raise SchemaError("fixed")  # FB-33 M2h: позиции, форма, итог корзины — неподвижны
     before_move = list(items) if anchor and op in ("up", "down", "move") else None
+    # FB-33 стопка 21 (21d2, ревью H1): строка полосы страницы акций двигается (до ★ — над
+    # списком, после — под ним) и скрывается (`toggle_allowed`); прочее ей нельзя
+    strip = _is_promo_strip(item, rows_host)
+    if strip and op not in ("up", "down", "move", "toggle"):
+        raise SchemaError("fixed")
     pinned = (
         not item.get("id")
         and not main
         and not anchor
         and not in_place
+        and not strip
         and item.get("key") in siteconfig.page_builtin_keys(rows_host)
     )
     # FB-30.16 R4: блок «Kategorien» каталога прикреплён к ★ (стоит прямо над ним, как на
