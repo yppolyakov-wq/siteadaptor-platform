@@ -180,7 +180,8 @@ def check_strips(rep, pg, t, js, slug):
     st = pg.evaluate(
         "() => { const b = document.getElementById('menu-tab-footer');"
         "const p = document.getElementById('menu-pane-footer');"
-        "return {sel: b ? b.getAttribute('aria-selected') : null,"
+        "return {sel: b ? (b.getAttribute('aria-selected')"
+        " || (b.getAttribute('aria-current') === 'page' ? 'true' : null)) : null,"
         "shown: !!(p && !p.hidden && p.getClientRects().length)}; }"
     )
     rep.check(
