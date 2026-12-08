@@ -77,7 +77,7 @@
         <input type="hidden" name="fulfillment" value="pickup">
         <p class="text-sm text-gray-600">🪑 {% blocktrans with n=storefront_table %}Order for table {{ n }} — we'll bring it to you.{% endblocktrans %}</p>
         {% if checkout_ff %}{% comment %}FB-33 M2i-34: поля по настройке «Felder» (у столика — заметка и свои вопросы){% endcomment %}{% with f=checkout_ff.note %}{% if f.on %}<div>
-          <label class="block text-sm font-medium mb-1" for="id_note">{{ f.label }}{% if f.req %}<span aria-hidden="true"> *</span><span class="sr-only"> ({% trans "Pflichtfeld" %})</span>{% endif %}</label>
+          <label class="block text-sm font-medium mb-1" for="id_note">{{ f.label }}{% if f.req %} {% include "storefront/_required_mark.html" %}{% endif %}</label>
           <textarea id="id_note" name="note" rows="2"{% if f.req %} required{% endif %} class="w-full rounded-lg border border-gray-300 px-3 py-2" placeholder="{% trans 'e.g. allergies, extra wishes' %}">{{ checkout_input.note|default:'' }}</textarea>
         </div>{% endif %}{% endwith %}
         {% else %}
@@ -125,20 +125,21 @@
         {% include "storefront/_pickup_slot_choice.html" %}
 
         <div class="grid sm:grid-cols-2 gap-3 {% if delivery_enabled %}border-t border-gray-100 pt-4{% endif %}">
+          {% if checkout_ff.email.on and checkout_ff.email.req or checkout_ff.phone.on and checkout_ff.phone.req or checkout_ff.note.on and checkout_ff.note.req %}<div class="sm:col-span-2">{% include "storefront/_required_legend.html" %}</div>{% endif %}
           <div class="sm:col-span-2">
-            <label class="block text-sm font-medium mb-1" for="id_name">{% trans "Name" %}<span aria-hidden="true"> *</span><span class="sr-only"> ({% trans "Pflichtfeld" %})</span></label>
+            <label class="block text-sm font-medium mb-1" for="id_name">{% trans "Name" %} {% include "storefront/_required_mark.html" %}</label>
             <input id="id_name" name="name" type="text" required value="{% firstof checkout_input.name account_customer.name '' %}" class="w-full rounded-lg border border-gray-300 px-3 py-2">
           </div>
           {% if checkout_ff %}{% with f=checkout_ff.email %}{% if f.on %}<div>
-            <label class="block text-sm font-medium mb-1" for="id_email">{{ f.label }}{% if f.req %}<span aria-hidden="true"> *</span><span class="sr-only"> ({% trans "Pflichtfeld" %})</span>{% endif %}</label>
+            <label class="block text-sm font-medium mb-1" for="id_email">{{ f.label }}{% if f.req %} {% include "storefront/_required_mark.html" %}{% endif %}</label>
             <input autocomplete="email" id="id_email" name="email" type="email"{% if f.req %} required{% endif %} value="{% firstof checkout_input.email account_customer.email '' %}" class="w-full rounded-lg border border-gray-300 px-3 py-2">
           </div>{% endif %}{% endwith %}
           {% with f=checkout_ff.phone %}{% if f.on %}<div>
-            <label class="block text-sm font-medium mb-1" for="id_phone">{{ f.label }}{% if f.req %}<span aria-hidden="true"> *</span><span class="sr-only"> ({% trans "Pflichtfeld" %})</span>{% endif %}</label>
+            <label class="block text-sm font-medium mb-1" for="id_phone">{{ f.label }}{% if f.req %} {% include "storefront/_required_mark.html" %}{% endif %}</label>
             <input autocomplete="tel" id="id_phone" name="phone" type="tel"{% if f.req %} required{% endif %} value="{% firstof checkout_input.phone account_customer.phone '' %}" class="w-full rounded-lg border border-gray-300 px-3 py-2">
           </div>{% endif %}{% endwith %}
           {% with f=checkout_ff.note %}{% if f.on %}<div class="sm:col-span-2">
-            <label class="block text-sm font-medium mb-1" for="id_note">{{ f.label }}{% if f.req %}<span aria-hidden="true"> *</span><span class="sr-only"> ({% trans "Pflichtfeld" %})</span>{% endif %}</label>
+            <label class="block text-sm font-medium mb-1" for="id_note">{{ f.label }}{% if f.req %} {% include "storefront/_required_mark.html" %}{% endif %}</label>
             <textarea id="id_note" name="note" rows="2"{% if f.req %} required{% endif %} class="w-full rounded-lg border border-gray-300 px-3 py-2">{{ checkout_input.note|default:'' }}</textarea>
           </div>{% endif %}{% endwith %}
           {% else %}

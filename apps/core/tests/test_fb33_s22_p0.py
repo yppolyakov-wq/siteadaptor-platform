@@ -336,3 +336,25 @@ def test_22g_cabinet_hauptliste_and_menu_tabs():
     menu = _read("tenant/site_menu.html")
     assert "<noscript>" not in menu
     assert "ArrowRight" in menu and "Home" in menu and "End" in menu
+
+
+F1_FILES = (
+    "storefront/gift_voucher.html",
+    "storefront/sections/_block_rueckruf.html",
+    "storefront/stay_checkin.html",
+    "storefront/_booking_slots_box.html",
+    "storefront/cart.html",
+)
+
+
+def test_22f1_marks_go_through_include_and_legend_where_many():
+    """22f1 (§11 №10): «*» — только include, без дубля «(Pflichtfeld)» для диктора; легенда там, где полей > 1."""
+    mark = _read("storefront/_required_mark.html")
+    assert 'aria-hidden="true"' in mark and "sr-only" not in mark and "Pflichtfeld" not in mark
+    assert "Mit * markierte Felder sind Pflichtfelder." in _read("storefront/_required_legend.html")
+    for rel in F1_FILES:
+        text = _read(rel)
+        assert "_required_mark.html" in text, rel
+        assert "(Pflichtfeld)" not in text and 'trans "Pflichtfeld"' not in text, rel
+        assert not any(BARE_STAR.search(line) for line in text.splitlines()), rel
+        assert "_required_legend.html" in text, rel

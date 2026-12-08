@@ -30,13 +30,14 @@
       <p class="text-sm text-gray-500 mt-3">{% trans "Please complete your registration (Meldeschein) before arrival — it speeds up your check-in." %}</p>
       <form method="post" class="mt-5 space-y-4">
         {% csrf_token %}
+        {% include "storefront/_required_legend.html" %}
         <div class="grid sm:grid-cols-2 gap-4">
           <div>
-            <label class="block text-sm font-medium mb-1" for="id_first">{% trans "First name" %} *</label>
+            <label class="block text-sm font-medium mb-1" for="id_first">{% trans "First name" %} {% include "storefront/_required_mark.html" %}</label>
             <input id="id_first" name="first_name" type="text" required value="{{ prefill_first }}" class="w-full rounded-lg border border-gray-300 px-3 py-2">
           </div>
           <div>
-            <label class="block text-sm font-medium mb-1" for="id_last">{% trans "Last name" %} *</label>
+            <label class="block text-sm font-medium mb-1" for="id_last">{% trans "Last name" %} {% include "storefront/_required_mark.html" %}</label>
             <input id="id_last" name="last_name" type="text" required value="{{ prefill_last }}" class="w-full rounded-lg border border-gray-300 px-3 py-2">
           </div>
           <div>
@@ -81,7 +82,7 @@
           </div>
         </div>
         <div class="border-t border-gray-100 pt-4">
-          <label class="block text-sm font-medium mb-1" for="id_sign">{% trans "Signature (type your full name)" %} *</label>
+          <label class="block text-sm font-medium mb-1" for="id_sign">{% trans "Signature (type your full name)" %} {% include "storefront/_required_mark.html" %}</label>
           <input id="id_sign" name="signed_name" type="text" required placeholder="{{ prefill_first }} {{ prefill_last }}" class="w-full rounded-lg border border-gray-300 px-3 py-2">
           <label class="flex items-start gap-2 mt-3 text-sm text-gray-600">
             <input type="checkbox" name="confirm" required class="mt-0.5 rounded border-gray-300">
