@@ -411,6 +411,24 @@ def test_22c4_rating_stars_in_slice_files_are_amber_700():
         assert "text-amber-700" in text, rel
 
 
+STAR_LINE = re.compile(r">★<|\{\{ *[rt]\.stars *\}\}")
+TEXT_AMBER = re.compile(r"(?<![\w-])text-amber-(\d+)")
+
+
+def test_22c_every_star_line_on_storefront_is_amber_700():
+    """22c3/22c4 (ревью): построчно — каждая строка витрины со звездой рейтинга и янтарным
+    текстом несёт text-amber-700; бейджи `bg-amber-400 text-amber-950` (тёмный на светлом) — ок."""
+    bad = []
+    for path in sorted((TPL / "storefront").rglob("*.html")):
+        for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            if not STAR_LINE.search(line):
+                continue
+            shades = set(TEXT_AMBER.findall(line)) - {"950"}
+            if shades and shades != {"700"}:
+                bad.append(f"{path.relative_to(TPL)}:{n}")
+    assert not bad, bad
+
+
 def test_22c2_footer_has_no_gray_400():
     base = _read("storefront/_base.html")
     footer = base[
