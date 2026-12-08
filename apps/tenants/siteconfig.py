@@ -1988,6 +1988,23 @@ def main_list_sequence(host, blocks) -> list:
             pinned[key] = row or {"key": key, "enabled": True}
         if CATALOG_HEAD_KEY in pinned:
             blocks.insert(0, pinned.pop(CATALOG_HEAD_KEY))
+        # FB-33 стопка 21 (21d2, проверочный круг M1): витрина рисует полосы вплотную к ★ —
+        # над списком после всех блоков над ним, под списком до всех блоков под ним; схема
+        # показывает их там же (шаг через C-блок на своей стороне ★ порядка не меняет)
+        star = next((i for i, b in enumerate(blocks) if is_main_marker(b)), None)
+        if host == "promos" and star is not None:
+
+            def _is_strip(b):
+                return not b.get("id") and b.get("key") in PROMO_STRIP_KEYS
+
+            top, bottom = blocks[:star], blocks[star + 1 :]
+            blocks = [
+                *[b for b in top if not _is_strip(b)],
+                *[b for b in top if _is_strip(b)],
+                blocks[star],
+                *[b for b in bottom if _is_strip(b)],
+                *[b for b in bottom if not _is_strip(b)],
+            ]
         at = next((i for i, b in enumerate(blocks) if is_main_marker(b)), None)
         # FB-33 стопка 21 (21d2, ревью M4): полосы прямо над ★ витрина рисует под навигацией
         # групп (в сетке списка) — навигация встаёт над ними
@@ -2056,7 +2073,7 @@ def page_rows(config: dict, host: str) -> list:
 
 
 #: порядок полос по умолчанию на странице акций: выделенное, срочное, будущее
-PROMO_STRIP_DEFAULT_ORDER = ("promo_featured", "promo_ending", "promo_upcoming")
+PROMO_STRIP_DEFAULT_ORDER = PROMO_STRIP_KEYS
 
 
 def promo_strip_row(key: str, enabled: bool = True) -> dict:
@@ -2207,6 +2224,10 @@ def banned_blocks(host: str) -> frozenset:
 
         return FORM_BLOCKS | NOT_FOUND_ONLY_BLOCKS
     if host == "promos":  # 21d2: на странице акций полосы — её строки, не C-блоки
+        return NOT_FOUND_ONLY_BLOCKS | frozenset(PROMO_STRIP_KEYS)
+    if host == "promo_group" or is_promo_group_host(host):
+        # 21d2 (ревью M3, LB-3): на странице группы акций полосы всего магазина дублировали бы
+        # выдачу — как блоки «Liste» с акциями, которые там прячет `pb_hide_promo_lists`
         return NOT_FOUND_ONLY_BLOCKS | frozenset(PROMO_STRIP_KEYS)
     if host == "home":
         return NOT_FOUND_ONLY_BLOCKS | HOME_BANNED_BLOCKS

@@ -297,7 +297,7 @@ def test_far_bucket_is_called_spaeter():
     body = _page(t)
     assert 'data-upcoming="start_spaeter"' in body
     seg = body[body.index('data-upcoming="start_spaeter"') :]
-    assert "Später" in seg[: seg.index("</h2>")]
+    assert "Später" in seg[: seg.index("</h3>")]
 
 
 # ───────────────────────────── C-блок на другой странице ─────────────────────────────

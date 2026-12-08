@@ -23,22 +23,23 @@
     предложениями. Карточки помечены «ab <дата>» и без счётчика/остатка (preview).{% endcomment %}
     {% comment %}DL-23: при 2–3 бакетах по ≤2 карточки — блоки РЯДОМ колонками (владелец:
     «разделим блоками и сделаем их рядом»); иначе — прежние ленты по одной на ряд.{% endcomment %}
-    {% comment %}LB-3: якорь чипа «Demnächst» — на ряду колонок или на первой ленте.{% endcomment %}
-    {% if strip_columns %}<div class="grid gap-4 md:gap-6 mb-8 {% if strip_columns == 2 %}md:grid-cols-2{% else %}md:grid-cols-3{% endif %}{% if strip_jump %} scroll-mt-28{% endif %}" data-upcoming-row="{{ strip_columns }}"{% if strip_jump %} id="aktionen-vorschau"{% endif %}>{% endif %}
+    {% comment %}Ревью 21d2 (a11y M1): у полосы свой `<h2>` «Demnächst» — на нём якорь чипа LB-3; бакеты — `<h3>`, карточки — `<h4>`.{% endcomment %}
+    <h2 class="text-lg font-bold mb-3{% if strip_jump %} scroll-mt-28{% endif %}"{% if strip_jump %} id="aktionen-vorschau"{% endif %}><span aria-hidden="true">🗓</span> {% trans "Demnächst" %}</h2>
+    {% if strip_columns %}<div class="grid gap-4 md:gap-6 mb-8 {% if strip_columns == 2 %}md:grid-cols-2{% else %}md:grid-cols-3{% endif %}" data-upcoming-row="{{ strip_columns }}">{% endif %}
     {% for key, label, items in strip_items %}
-      <section class="{% if strip_columns %}rounded-2xl bg-white/60 ring-1 ring-gray-200 p-4{% else %}mb-8{% if strip_jump and forloop.first %} scroll-mt-28{% endif %}{% endif %}"{% if strip_jump and forloop.first and not strip_columns %} id="aktionen-vorschau"{% endif %} data-upcoming="{{ key }}">
-        <h2 class="text-lg font-bold mb-3">🗓 {{ label }}
-          <span class="text-sm font-normal text-gray-400">· {{ items|length }}</span></h2>
+      <section class="{% if strip_columns %}rounded-2xl bg-white/60 ring-1 ring-gray-200 p-4{% else %}mb-8{% endif %}" data-upcoming="{{ key }}">
+        <h3 class="text-base font-semibold mb-3">{{ label }}
+          <span class="text-sm font-normal text-gray-400">· {{ items|length }}</span></h3>
         {% if strip_columns %}
         <div class="flex flex-col gap-4" data-upcoming-strip>
           {% for p in items %}
-            <div class="flex [&>div]:w-full">{% include "storefront/_promo_card.html" with preview=True %}</div>
+            <div class="flex [&>div]:w-full">{% include "storefront/_promo_card.html" with preview=True card_hl="h4" %}</div>
           {% endfor %}
         </div>
         {% else %}
         <div class="flex gap-4 overflow-x-auto pb-2" data-upcoming-strip data-sf-slider>
           {% for p in items %}
-            <div class="w-64 sm:w-72 shrink-0 flex [&>div]:w-full">{% include "storefront/_promo_card.html" with preview=True %}</div>
+            <div class="w-64 sm:w-72 shrink-0 flex [&>div]:w-full">{% include "storefront/_promo_card.html" with preview=True card_hl="h4" %}</div>
           {% endfor %}
         </div>
         {% endif %}

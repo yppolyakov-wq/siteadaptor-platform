@@ -27,7 +27,6 @@ LEGACY_CODES = True
 
 pytestmark = pytest.mark.django_db
 
-RED = pytest.mark.xfail(strict=True, reason="21d2 ревью MEDIUM: замок до правки")
 ROOT = Path(__file__).resolve().parents[3]
 
 
@@ -40,7 +39,6 @@ def _grid(body):
 # ───────────── django M2 / a11y M5: одна акция — одна полоса, и не в сетке ─────────────
 
 
-@RED
 def test_featured_is_not_repeated_in_the_flat_grid():
     """Магазин без рубрик: отмеченная акция — в «Empfohlen», в плоской сетке её нет."""
     t = _tenant()
@@ -52,7 +50,6 @@ def test_featured_is_not_repeated_in_the_flat_grid():
     assert "S21-Andere" in grid and "S21-Empf" not in grid
 
 
-@RED
 def test_featured_promo_is_not_repeated_in_ending():
     """Акция с флагом и сроком ≤ 3 дней — в «Empfohlen», не в двух полосах подряд."""
     t = _tenant()
@@ -77,7 +74,6 @@ def test_featured_that_is_the_whole_list_still_shows():
     assert "data-promo-empty" not in body
 
 
-@RED
 def test_hero_is_not_repeated_in_featured():
     """«Schaufenster»: герой — первая акция выдачи, в «Empfohlen» её нет (герой главнее)."""
     t = _tenant(promo_page_style="schaufenster")
@@ -101,14 +97,12 @@ def test_ending_is_unchanged_when_nothing_is_featured():
 # ───────────── django M3: полосы-блоки не стоят на странице группы акций ─────────────
 
 
-@RED
 def test_strip_blocks_are_banned_on_promo_group_pages():
     for key in (FEATURED, ENDING, UPCOMING):
         assert key in siteconfig.banned_blocks("promo_group")
         assert key in siteconfig.banned_blocks(siteconfig.promo_group_host("Woche"))
 
 
-@RED
 def test_strip_block_is_not_drawn_on_a_group_page():
     """LB-3: на `/aktionen/?gruppe=X` композиция обзора дублировала бы выдачу."""
     block = {"key": ENDING, "id": "x1", "enabled": True}
@@ -143,7 +137,6 @@ def _upcoming_page(**cfg):
     return _page(t)
 
 
-@RED
 def test_upcoming_strip_has_its_own_h2_and_buckets_are_h3():
     body = _upcoming_page()
     h2 = re.search(r"<h2[^>]*>(?:(?!</h2>).)*Demnächst(?:(?!</h2>).)*</h2>", body, re.S)
@@ -153,7 +146,6 @@ def test_upcoming_strip_has_its_own_h2_and_buckets_are_h3():
     assert re.search(r"<h3[^>]*>(?:(?!</h3>).)*(Später|Ab )", first_bucket, re.S)
 
 
-@RED
 def test_upcoming_cards_are_one_level_below_the_buckets():
     body = _upcoming_page()
     seg = body[body.index("data-upcoming-strip") :]
@@ -161,7 +153,6 @@ def test_upcoming_cards_are_one_level_below_the_buckets():
     assert not re.search(r"<h3[^>]*>S21-Naechste</h3>", seg)
 
 
-@RED
 def test_jump_chip_demnaechst_leads_to_the_h2():
     lb = {
         "key": "list",
@@ -175,7 +166,6 @@ def test_jump_chip_demnaechst_leads_to_the_h2():
     assert body.count('id="aktionen-vorschau"') == 1
 
 
-@RED
 def test_c_block_upcoming_has_the_h2_and_no_anchor():
     from apps.promotions.tests.test_fb33_s21d2_strips import _render_block
 
@@ -198,3 +188,124 @@ def test_schema_add_buttons_are_at_least_44px_tall():
             r"\.schema-add-type\s*\{\s*min-height:\s*([\d.]+)rem", (ROOT / css).read_text()
         )
         assert m and float(m.group(1)) >= 2.75, css
+
+
+# ───────── проверочный круг: схема держит полосы вплотную к ★, стрелки по факту ─────────
+
+
+def _seq(cfg):
+    from apps.core import site_schema
+
+    return [i.get("id") or i["key"] for i in site_schema.load_items(cfg, False, "promos")]
+
+
+def _text(title="S21-Text"):
+    return {"key": "text", "id": "tx1", "enabled": True, "data": {"title": title, "body": "x"}}
+
+
+def test_schema_puts_strips_next_to_the_star_after_a_block():
+    """M1: «+ Block» после «Demnächst» — в схеме полосы там же, где на витрине (вплотную к ★):
+    текст над ними, навигация групп сразу над полосами."""
+    from apps.core import site_schema
+
+    cfg = siteconfig.normalize({})
+    items = site_schema.load_items(cfg, False, "promos")
+    new_id = site_schema.mutate(items, "promos", "add", block_type="text", after=UPCOMING)
+    site_schema.store_items(cfg, False, "promos", items)
+    seq = _seq(cfg)
+    assert seq.index(new_id) < seq.index(FEATURED) < seq.index(ENDING) < seq.index(UPCOMING)
+    assert seq.index(UPCOMING) + 1 == seq.index("main")
+    assert seq.index("groups") + 1 == seq.index(FEATURED)
+
+
+def test_storefront_draws_the_text_above_the_strips():
+    t = _tenant(page_blocks={"promos": [_row(FEATURED), _row(ENDING), _text(), MAIN]})
+    _promo("S21-Empf", empfohlen=True)
+    body = _page(t)
+    assert body.index("S21-Text") < body.index('data-promo-strip="featured"')
+
+
+def test_below_strips_stand_right_under_the_star():
+    cfg = siteconfig.normalize({"page_blocks": {"promos": [MAIN, _text(), _row(ENDING)]}})
+    seq = _seq(cfg)
+    assert seq.index("main") + 1 == seq.index(ENDING) and seq.index(ENDING) < seq.index("tx1")
+
+
+def _arrow_cases():
+    return {
+        "default": {},
+        "text_above": {"page_blocks": {"promos": [_row(FEATURED), _text(), MAIN]}},
+        "below": {"page_blocks": {"promos": [_row(FEATURED), MAIN, _text(), _row(ENDING)]}},
+        "hidden_strip": {
+            "page_blocks": {"promos": [_row(FEATURED), _row(ENDING, False), _row(UPCOMING), MAIN]}
+        },
+    }
+
+
+@pytest.mark.parametrize("case", sorted(_arrow_cases()))
+def test_schema_arrows_agree_with_mutate_and_reload(case):
+    """Стрелка активна ⇔ шаг после сохранения и повторной загрузки меняет порядок (django
+    MEDIUM-2: «Nach oben» у верхней полосы был пустым нажатием)."""
+    import copy
+
+    from apps.core import site_schema
+    from apps.core.site_schema import SchemaError
+
+    t = _tenant()
+    cfg = siteconfig.normalize(_arrow_cases()[case])
+    rows = site_schema.blocks_for(cfg, "promos", summaries=False, tenant=t)
+    base = _seq(cfg)
+    seen_active = 0
+    for b in rows:
+        if not b["enabled"]:
+            continue  # скрытая строка стрелок не несёт (общее правило схемы)
+        for op in ("up", "down"):
+            trial = copy.deepcopy(cfg)
+            items = site_schema.load_items(trial, False, "promos")
+            try:
+                site_schema.mutate(items, "promos", op, ref=b["ref"])
+                site_schema.store_items(trial, False, "promos", items)
+                changed = _seq(siteconfig.normalize(trial)) != base
+            except SchemaError:
+                changed = False
+            assert changed == bool(b[f"can_{op}"]), (case, b["ref"], op)
+            seen_active += changed
+    assert seen_active  # хотя бы одна стрелка работает
+
+
+def test_axis_rows_are_not_movable_around_strips():
+    from apps.core import site_schema
+
+    rows = site_schema.blocks_for(
+        siteconfig.normalize({}), "promos", summaries=False, tenant=_tenant()
+    )
+    first = next(b for b in rows if b["key"] == FEATURED)
+    assert not first["can_up"]
+    for b in rows:
+        if b["key"] in ("groups", "page_head"):
+            assert not b["can_up"] and not b["can_down"]
+
+
+# ───────── LOW-1: SP-15 — только полосы над списком ─────────
+
+
+def test_strip_under_the_list_subtracts_nothing_from_the_rest():
+    from apps.promotions.tests.test_fb33_s21d2_strips import _shop_groups
+
+    t = _tenant(page_blocks={"promos": [MAIN, _row(ENDING)]})
+    _shop_groups()
+    _promo("S21-Bald", ends_in=2)
+    body = _page(t)
+    at = body.index("data-ending-soon")
+    assert "S21-Bald" in body[:at]  # в остатке «Weitere Angebote» — над полосой
+    assert "S21-Bald" in _strip(body, "ending")
+
+
+def test_strip_above_the_list_still_subtracts_from_the_rest():
+    from apps.promotions.tests.test_fb33_s21d2_strips import _after, _shop_groups
+
+    t = _tenant()
+    _shop_groups()
+    _promo("S21-Bald", ends_in=2)
+    body = _page(t)
+    assert "S21-Bald" not in _after(body, "ending")

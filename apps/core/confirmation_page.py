@@ -16,6 +16,8 @@ from __future__ import annotations
 
 import logging
 
+from apps.tenants import siteconfig
+
 logger = logging.getLogger(__name__)
 
 HOST = "confirmation"
@@ -29,7 +31,7 @@ FORM_BLOCKS = frozenset({"newsletter", "anfrage_ref", "message_ref", "rueckruf"}
 #: блоки с POST-формой БЕЗ полей данных клиента — карточки «В корзину» (замок
 #: `test_every_block_with_a_post_form_is_kept_off_the_confirmation`)
 #: 21d2: и полосы акций (`siteconfig.PROMO_STRIP_KEYS`) — те же карточки акций
-SAFE_POST_BLOCKS = frozenset({"list", "promo_featured", "promo_ending", "promo_upcoming"})
+SAFE_POST_BLOCKS = frozenset({"list", *siteconfig.PROMO_STRIP_KEYS})
 
 
 def clean_next(value) -> str:

@@ -1879,7 +1879,35 @@ def blocks_for(
         # — только скрыть; 🔒 и «Reihenfolge fest» текстом строки, без ⠿ и «выше/ниже»
         if _order_fixed(host, b):
             b["can_up"] = b["can_down"] = False
+    if host == "promos" and not own_rows:
+        _promo_arrows_by_effect(out, items, code)
     return out
+
+
+def _promo_arrows_by_effect(out: list[dict], items: list[dict], code: str) -> None:
+    """FB-33 стопка 21 (21d2, проверочный круг M1/M2): страница акций держит полосы вплотную
+    к ★, а строки осей («groups», шапка) — на своих местах (`siteconfig.main_list_sequence`),
+    поэтому шаг, после которого строка вернулась бы на место, — пустое нажатие. Стрелка
+    активна, только когда ШАГ РЕАЛЬНО меняет порядок: пробуем его на копии и сверяем
+    последовательность после выравнивания."""
+    from apps.tenants import siteconfig
+
+    def _order(rows):
+        return [b.get("id") or b.get("key") for b in rows]
+
+    before = _order(items)
+    refs = {b["ref"]: b for b in out}
+    for ref, view in refs.items():
+        for op in ("up", "down"):
+            if not view[f"can_{op}"]:
+                continue
+            trial = copy.deepcopy(items)
+            try:
+                mutate(trial, code, op, ref=ref)
+            except SchemaError:
+                view[f"can_{op}"] = False
+                continue
+            view[f"can_{op}"] = _order(siteconfig.main_list_sequence("promos", trial)) != before
 
 
 def order_fixed_refs(host, blocks: list[dict]) -> frozenset:

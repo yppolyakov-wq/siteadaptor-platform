@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 from apps.core import page_parts as pp
+from apps.tenants import siteconfig
 
 HEAD_KEY = "page_head"
 GROUPS_KEY = "groups"
@@ -166,10 +167,9 @@ def group_parts(cfg, key: str, own_page=None) -> pp.Parts:
 
 # ───────── FB-33 стопка 21 (21d2): полосы «Empfohlen» · «Endet bald» · «Demnächst» ─────────
 #: Ключи строк страницы `/aktionen/` и одноимённых C-блоков других страниц (`siteconfig`).
-STRIP_FEATURED = "promo_featured"
-STRIP_ENDING = "promo_ending"
-STRIP_UPCOMING = "promo_upcoming"
-STRIP_KEYS = (STRIP_FEATURED, STRIP_ENDING, STRIP_UPCOMING)
+#: Источник ключей — `siteconfig.PROMO_STRIP_KEYS` (ревью 21d2 M6: один список)
+STRIP_KEYS = siteconfig.PROMO_STRIP_KEYS
+STRIP_FEATURED, STRIP_ENDING, STRIP_UPCOMING = STRIP_KEYS
 #: вид полосы по ключу (партиал `promo_page/_strip.html`, тег `promo_strip`)
 STRIP_KIND = {STRIP_FEATURED: "featured", STRIP_ENDING: "ending", STRIP_UPCOMING: "upcoming"}
 #: окна и потолки выборок — один источник для страницы, блока и «Liste» (`list_blocks`)

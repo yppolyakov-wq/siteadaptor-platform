@@ -890,6 +890,19 @@ def promotion_list(request):
     if show_strips and "featured" in plan_strips:
         # выбор владельца: подмножества-правила, как у «Endet bald», нет — акцию отметили сами
         featured = _promo_parts.strip_data("featured", now)
+        if promo_hero:
+            # ревью 21d2 M2: герой «Schaufenster» главнее — в «Empfohlen» его не повторяем
+            featured = [p for p in featured if p.pk != promo_hero.pk]
+    # ревью 21d2 M2 (решение координатора): одна акция — в одной полосе и не в сетке;
+    # «Empfohlen» в приоритете. Дальше «Endet bald» и остаток читают список без неё.
+    featured_pks = {p.pk for p in featured}
+    # ревью 21d2 LOW-1: из списка вычитается только полоса НАД ним; полоса под списком
+    # (после ★) — приложение к нему и ничего не вычитает (SP-15 — выделение на виду)
+    above_pks = featured_pks if "featured" in strips_above else set()
+    if above_pks:
+        promotions_left = [p for p in promotions if p.pk not in above_pks]
+    else:
+        promotions_left = promotions
     # SF-2: компактная полоса «⏳ Endet bald» над секциями — только на чистом
     # виде и только если есть чем наполнить (пустые секции не показываем).
     # LB-3: «Ending soon» гасит блок «Endet …» без типа — но только когда ему есть
@@ -899,14 +912,16 @@ def promotion_list(request):
         list_blocks.resolve_for(request, lb_cfg, b["data"])["items"] for b in lb_plan["ending"]
     )
     if show_strips and "ending" in plan_strips and not ending_replaced:
-        ending_soon = _promo_parts.strip_data("ending", now)
+        ending_soon = [
+            p for p in _promo_parts.strip_data("ending", now) if p.pk not in featured_pks
+        ]
         # Фидбэк 2026-10-10: полоса НЕ вычитается из списка ниже, поэтому у магазина
         # с 1–4 акциями она повторяла весь список — одна акция выглядела как две.
         # Полоса нужна, только когда под ней есть ЕЩЁ что-то.
         if (
             ending_soon
             and not block_mode
-            and {p.pk for p in promotions} <= {p.pk for p in ending_soon}
+            and {p.pk for p in promotions_left} <= {p.pk for p in ending_soon}
         ):
             ending_soon = []
     # SP-15 (решение владельца 2026-11-03, Л20): полоса — выделение, а не отдельный
@@ -914,13 +929,22 @@ def promotion_list(request):
     # остатке «Weitere Angebote» (безгрупповая секция). Тематические секции
     # не трогаем — там акция стоит по смыслу своей рубрики.
     if (ending_soon or featured) and grouped:
-        _shown = {p.pk for p in ending_soon} | {p.pk for p in featured}
+        _shown = set()
+        if "ending" in strips_above:
+            _shown |= {p.pk for p in ending_soon}
+        if "featured" in strips_above:
+            _shown |= featured_pks
         grouped = [
             (k, lbl, [p for p in items if p.pk not in _shown] if not k else items, more, out)
             for k, lbl, items, more, out in grouped
         ]
         grouped = [g for g in grouped if g[2]]
-
+    # ревью 21d2 M2: плоская сетка (магазин без рубрик, «ohne») — без акций «Empfohlen»
+    # (безгрупповой остаток вычтен выше); они же вернутся в счёт `promo_total`
+    featured_in_grid = 0
+    if above_pks and not grouped:
+        featured_in_grid = len(promotions) - len(promotions_left)
+        promotions = promotions_left
     # DL-17.4 (A1): «Vorschau» — акции в статусе `scheduled` с будущим стартом.
     # Отдельным запросом (не в `base`): активные и будущие нельзя мешать в одной
     # выдаче — у будущих нет ни countdown, ни покупки, а фасеты «Endet …» им чужие.
@@ -1121,7 +1145,9 @@ def promotion_list(request):
             # («N Angebote») считает ВСЕ акции, а не только оставшиеся в нём.
             "promo_total": promo_count_all
             if block_mode
-            else (promo_page.total if promo_page else len(promotions)) + (1 if promo_hero else 0),
+            else (promo_page.total if promo_page else len(promotions))
+            + (1 if promo_hero else 0)
+            + featured_in_grid,
             "promo_group_count": len(groups),
             "upcoming_columns": upcoming_columns,
             # DL-20: страница группы — заголовок и шаблон композиции.

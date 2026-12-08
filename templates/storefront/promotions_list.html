@@ -155,7 +155,7 @@ show_listing_toolbar). Строка остаётся только над тем,
   {% comment %}LB-3: в режиме блоков остаток бывает пуст, хотя блоки над ним показывают
   все акции, — «нет предложений» тогда был бы неправдой (полоса прыжков есть ⇒
   на странице что-то показано).{% endcomment %}
-  {% if not grouped_promotions and not promotions and not promo_jump %}
+  {% if not grouped_promotions and not promotions and not promo_jump and not strips and not strips_after %}
     {% if has_filters %}
       <p class="text-gray-400" data-promo-empty>{% trans "No offers match these filters." %}</p>
       <a href="{% url 'storefront-aktionen' %}" class="inline-block mt-2 text-sm text-indigo-600 hover:underline">{% trans "Filter zurücksetzen" %}</a>
