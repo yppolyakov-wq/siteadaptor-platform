@@ -50,6 +50,7 @@ def test_default_row_of_an_old_config_has_the_note():
 
 def test_second_row_removes_the_note():
     html = _window("anfrage", [_row("r1"), _row("r2")], "r1")
+    assert 'id="schema-panel-title"' in html and 'data-schema-block="r1"' in html
     assert MARK not in html and NOTE not in html
 
 
@@ -72,12 +73,45 @@ def test_flag_is_one_point_in_the_row_data():
     assert not any(b["only_hide"] for b in site_schema.blocks_for(cfg, "anfrage", tenant=None))
 
 
-def test_remove_item_of_the_window_menu_points_at_the_note():
+def test_hide_item_of_the_window_menu_points_at_the_note():
     html = _window("anfrage", [_row("r1")], "r1")
     assert 'id="schema-rueckruf-note"' in html
     assert re.search(
-        r'<a [^>]*aria-describedby="schema-rueckruf-note"[^>]*data-schema-remove', html
+        r'<button name="op" value="toggle"[^>]*aria-describedby="schema-rueckruf-note"', html
     )
+
+
+def test_only_hide_row_has_no_remove_item_in_menus():
+    html = _window("anfrage", [_row("r1")], "r1")
+    assert "data-schema-remove" not in html and "Entfernen …" not in html
+
+
+def test_remove_item_stays_for_a_second_row():
+    html = _window("anfrage", [_row("r1"), _row("r2")], "r1")
+    assert "data-schema-remove" in html
+
+
+def test_confirm_for_only_hide_row_shows_no_delete_text():
+    html = _window("anfrage", [_row("r1")], "r1&entfernen=1")
+    assert "data-schema-confirm" not in html and "Endgültig entfernen" not in html
+    assert "gelöscht" not in html and "data-schema-rueckruf-note" in html
+
+
+def test_note_hidden_in_read_only_mode(monkeypatch):
+    from apps.core import aufbau_draft
+
+    monkeypatch.setattr(aufbau_draft, "may_edit", lambda request, code: False)
+    html = _window("anfrage", [_row("r1")], "r1")
+    assert "data-schema-readonly-window" in html
+    assert MARK not in html and "schema-rueckruf-note" not in html
+
+
+def test_describedby_once_and_only_with_target():
+    html = _window("anfrage", [_row("r1")], "r1")
+    assert html.count('aria-describedby="schema-rueckruf-note"') == 1
+    assert html.count('id="schema-rueckruf-note"') == 1
+    other = _window("anfrage", [_row("r1"), _row("r2")], "r1")
+    assert "schema-rueckruf-note" not in other
 
 
 def test_note_is_translated_to_russian():
