@@ -25350,3 +25350,22 @@ security/silent-failure): тупик в двусторонних прятках,
   (строки полос без `data-schema-block`), правка с замком `6882ddb`/`05758a4`. Агенты ≈ 69 $ (без координатора).
   Roadmap: `21-contact-email-hint`, `21-hidden-device`, `21-rueckruf-input-back`, `21-safari-focus`, `21-module-off-note`, `21d1-low`,
   `21a3-low`, `21g-low`, `21h-low`, `21d2-low`, `21-save-focus`. Передача — `docs/fb33-handoff-2026-11-24.md` §16.
+
+## 2026-12-08 — FB-33 стопка 22, сессия 22-1: a11y и дизайн — код, волны 1–7 и закрытие (P0, 22a, 22g, 22c1–22c4, 22b, 22f1, 22f2, 22d, 22e1, 22e2, 22s; без миграций)
+- Ветка `claude/brave-wright-673hvx` (верхушка — см. передачу §17). **Без миграций.** Охраняемые эталоны: `golden_fb31p5` — 18 снимков
+  страницы номера (22d, прокрутка по `matchMedia`), `GUARD_DIGEST` пересчитан по решению владельца 2026-12-08. В `main` не сведено — ждёт «своди».
+- **22a** — обложка раздела на общем слайдере баннеров без автохода (ответ №4 C), точки-«таблетки» на `bg-black/70`, без JS точки/стрелки
+  скрыты и не в Tab, неактивные слайды `aria-hidden` + `inert`. **22b** — лента и баннер: пауза автохода ленты (WCAG 2.2.2, кнопка строит JS
+  только при `data-sf-speed` и без `reduce`), полоса под любым белым текстом баннера, `motion-reduce`. **22c1–22c4** — янтарь amber-700
+  (события, плитки, корзина, календарь — «noch N» amber-800), подвал gray-500, звёзды рейтинга amber-700 по всей витрине (построчный замок).
+  **22d** — общий блок `prefers-reduced-motion` (`.01ms`, `animate-spin` исключён), конечный пульс присутствия, прокрутка по `matchMedia`.
+  **22e1/22e2** — 11 отдельных ссылок до 24 px (`inline-flex min-h-[24px]`). **22f1/22f2** — «*» только через `_required_mark.html`
+  (`aria-hidden`, без скрытого текста), легенда «* Pflichtfeld» при 2+ обязательных (`_checkout_req_count`), `fieldset`/`legend` у групп
+  набора и модификаторов, «(mind. N)». **22g** — «Menü» серверной `<nav>`, JS строит APG-tablist (←/→/Home/End). **22s** — `standlib.open_page(…,
+  reduced_motion=, forced_colors=)`, стенд `scripts/fb33_s22_a11y_stand.py`; по стенду — точки слайдеров в forced-colors
+  (`forced-color-adjust:none` + CanvasText/Highlight) и двухцветное кольцо `<summary>` витрины. Стенд после правок: shop+ptx 1440 de 586 ✓ 0 ✗,
+  390 ru 583 ✓ 0 ✗; 2.8 — радио с одинаковыми `name` в разных группах нет (ответ №7).
+- Красные CI: P0 (замок msgid стопки 21 читал до конца файла — блок до следующего якоря), 22d (`test_m21_10…page_css` — блок reduce в конце файла,
+  перенесён выше M21.10). Roadmap: `22-countdown`, `22-cover-clamp`, `22-cal-9px`, `22-social-title`, `22-anfrage-star`, `22-arrow-names`,
+  `22-lightbox-kbd`, `22-menu-nojs`, `22-cal-dim`, `22-quote-nojs`, `22-banner-nonce`, `22-cabinet-smooth`, `22-portal-stars`, `22e-arrows`.
+  Передача — `docs/fb33-handoff-2026-11-24.md` §17.
