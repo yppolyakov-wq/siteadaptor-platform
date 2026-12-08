@@ -117,7 +117,7 @@ DL-19: `storefront_card_style` ниже — ДЕЙСТВУЮЩАЯ форма э
   {% endif %}
 </div>
 {% else %}
-{% if storefront_card_style == "nur_text" %}{% firstof "text-gray-600" as muted %}{% firstof "absolute top-2 right-2" as heart_pos %}{% firstof "w-11 h-11" as heart_size %}{% firstof "w-11 h-11" as btn_size %}{% else %}{% firstof "{{ muted }}" as muted %}{% firstof "absolute top-2 left-2" as heart_pos %}{% firstof "w-8 h-8" as heart_size %}{% firstof "w-10 h-10" as btn_size %}{% endif %}<div class="sf-card relative group flex flex-col bg-white rounded-2xl shadow-sm overflow-hidden hover:shadow-md transition motion-safe:hover:-translate-y-1">
+{% if storefront_card_style == "nur_text" %}{% firstof "text-gray-600" as muted %}{% firstof "absolute top-2 right-2" as heart_pos %}{% firstof "w-11 h-11" as heart_size %}{% firstof "w-11 h-11" as btn_size %}{% else %}{% firstof "text-gray-400" as muted %}{% firstof "absolute top-2 left-2" as heart_pos %}{% firstof "w-8 h-8" as heart_size %}{% firstof "w-10 h-10" as btn_size %}{% endif %}<div class="sf-card relative group flex flex-col bg-white rounded-2xl shadow-sm overflow-hidden hover:shadow-md transition motion-safe:hover:-translate-y-1">
   {% comment %}#7-A: ✎ к полной форме товара (цена/фото/варианты) — для владельца в превью
   редактора. На публичной витрине остаётся hidden (раскрывает только JS билдера). target=_blank —
   форма в новой вкладке, редактор остаётся открыт.{% endcomment %}
