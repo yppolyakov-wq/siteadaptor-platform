@@ -204,6 +204,10 @@ False) `apps/core/readiness.py::sell_allowed` всегда True.
 - `apps/core/middleware.py::CSPNonce` и `apps/core/middleware.py::CSP_NONCE_IN_HEADER` (FB-33 E1) — nonce инлайн-скриптов ответа (`request.csp_nonce`); в заголовок CSP попадает, только если шаблон его вывел и флаг включён (по умолчанию выключен, политика прежняя); создаёт его CSP-middleware того же файла.
 - `apps/tenants/siteconfig.py::list_matches` — описано в карте `docs/codemap-i18n.md` (раздел «Стопка 20»).
 
+### Стопка 21 (FB-33): новые имена (map_drift при закрытии стопки)
+
+- `apps/tenants/siteconfig.py::RUECKRUF_BLOCK` и `RUECKRUF_HOST`, `RUECKRUF_DEFAULT_ID`, `HOME_BANNED_BLOCKS`, `rueckruf_default_row`, `rueckruf_visible_row`, `PROMO_STRIP_KEYS`, `PROMO_STRIP_DEFAULT_ORDER`, `promo_strip_row`, `GALLERY_PHOTO_COUNTS`, `gallery_view_settings`, `LAYOUT_GAPS`, `LAYOUT_GAP_LABELS`, `CARD_COLUMN_HOSTS`, `EVENT_DATES_VIEW_KEY`, `EVENT_DATES_VIEWS`, `EVENT_DATES_VIEW_LABELS` — описано в карте `docs/codemap-storefront.md` (раздел «Стопка 21»).
+
 ## 7. Замки и эталоны
 
 | Что стережёт | Тест |

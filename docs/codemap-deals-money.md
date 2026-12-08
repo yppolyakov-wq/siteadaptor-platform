@@ -225,6 +225,12 @@
 - `apps/core/middleware.py::CSPNonce` и `apps/core/middleware.py::CSP_NONCE_IN_HEADER` (FB-33 E1) — описано в карте `docs/codemap-cabinet.md` (раздел «Стопка 20»).
 - `apps/tenants/siteconfig.py::list_matches` — описано в карте `docs/codemap-i18n.md` (раздел «Стопка 20»).
 
+### Стопка 21 (FB-33): новые имена (map_drift при закрытии стопки)
+
+- `apps/events/listing.py::event_dates` (21a): данные раздела «Weitere Termine» детали события — `rows` (будущие, ≤ `DATES_FUTURE_LIMIT`), `more`, `past`/`past_count` (≤ `DATES_PAST_LIMIT`), `calendar`; `dates_view(config)` — выбранный вид сайта; `calendar_months(rows, today)` — месяцы календаря «Kalender» (недели Пн–Вс, по `BERLIN`); `SEATS_LOW` — «noch N Plätze» янтарным при N ≤ 5. Только деталь события: главная и листинг кэшируются.
+- `apps/events/public_views.py::EVENT_OVER_TAG` (21a): тег сообщения-отказа «прошло» — страница прячет им свою постоянную строку.
+- `apps/tenants/siteconfig.py::RUECKRUF_BLOCK` и `RUECKRUF_HOST`, `RUECKRUF_DEFAULT_ID`, `HOME_BANNED_BLOCKS`, `rueckruf_default_row`, `rueckruf_visible_row`, `PROMO_STRIP_KEYS`, `PROMO_STRIP_DEFAULT_ORDER`, `promo_strip_row`, `GALLERY_PHOTO_COUNTS`, `gallery_view_settings`, `LAYOUT_GAPS`, `LAYOUT_GAP_LABELS`, `CARD_COLUMN_HOSTS`, `EVENT_DATES_VIEW_KEY`, `EVENT_DATES_VIEWS`, `EVENT_DATES_VIEW_LABELS` — описано в карте `docs/codemap-storefront.md` (раздел «Стопка 21»).
+
 ## 7. Замки и эталоны
 
 | Что стережёт | Файл |

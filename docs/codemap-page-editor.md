@@ -236,6 +236,14 @@ zeigen» и SEO → `store_items` → чистка подписей плашек
 - `scripts/fb33_m37_preview_stand.py::SETUP` и `scripts/fb33_m37_preview_stand.py::setup` — подготовка стенда превью окна блока: создаёт товар в тенанте `ptx` (`--setup`, печатает READY); сам стенд — после неё.
 - `apps/tenants/siteconfig.py::list_matches` — описано в карте `docs/codemap-i18n.md` (раздел «Стопка 20»).
 
+### Стопка 21 (FB-33): новые имена (map_drift при закрытии стопки)
+
+- `apps/core/aufbau_draft.py::FORM_ASK` (21h, Л30): часть черновика `form_ask` — {id вопроса: новый тип}, смена «Art der Antwort» ждёт подтверждения (без JS второй POST `f_type_ok`/`f_type_no`, с JS диалог `aufbau.js`); не данные сайта: «Speichern» не пишет, «Fertig»/«Abbrechen» снимают; `form_spec_key()` — ключ показа (`form_spec.ASK_KEY`). `apps/core/form_spec.py::split_type_changes` убирает неподтверждённую смену типа из полей вкладки ДО записи и возвращает {id: тип}; `ASK_KEY` — ключ вопросов в превью. Якоря возврата (a11y): `apps/core/block_window.py::felder_posted` (POST «Felder» с полем типа), `felder_ask_anchor` (блок вопроса), `felder_type_anchor` (select типа после ответа без JS).
+- `apps/core/block_catalog.py::family_blocks` (21b): ключи повторяемых блоков семьи — «стоит ли на странице блок семьи» в любом виде («Über uns» и смена «Karte» → «Visitenkarte»).
+- `apps/core/object_structure.py::SECTION_VIEW_KEY`, `SECTION_VIEW_KINDS`; `apps/core/detail_parts.py::VIEW_ROWS`, `VIEW_SITE`, `follows_site`, `section_views`, `clean_view`, `view_field`, `view_row`, `put_row_view`, `row_choice`, `shared_view`, `in_place_op`; `apps/core/detail_sections.py::view_field_of`; `apps/core/site_schema.py::section_view_fields`, `section_view_options`, `MODULE_BLOCKS`, `GALLERY_VIEW_FIELDS`, `gallery_view_options` — описано в карте `docs/codemap-object-structure.md` (раздел «Стопка 21»).
+- `apps/tenants/siteconfig.py::RUECKRUF_BLOCK` и `RUECKRUF_HOST`, `RUECKRUF_DEFAULT_ID`, `HOME_BANNED_BLOCKS`, `rueckruf_default_row`, `rueckruf_visible_row`, `PROMO_STRIP_KEYS`, `PROMO_STRIP_DEFAULT_ORDER`, `promo_strip_row`, `GALLERY_PHOTO_COUNTS`, `gallery_view_settings`, `LAYOUT_GAPS`, `LAYOUT_GAP_LABELS`, `CARD_COLUMN_HOSTS`, `EVENT_DATES_VIEW_KEY`, `EVENT_DATES_VIEWS`, `EVENT_DATES_VIEW_LABELS` — описано в карте `docs/codemap-storefront.md` (раздел «Стопка 21»).
+- `apps/tenants/templatetags/siteui.py::photos_limit` и `gap_class`, `mosaik_big` — описано в карте `docs/codemap-storefront.md` (раздел «Стопка 21»).
+
 ## 7. Замки, эталоны, стенды
 
 Тестов области — около 175 файлов с префиксом `test_fb33_` в `apps/core/tests/` плюс `test_fb27_`;
