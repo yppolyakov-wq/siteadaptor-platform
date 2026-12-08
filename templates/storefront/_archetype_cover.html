@@ -6,13 +6,16 @@
 (button_label/button_url) либо дефолтный якорь «вниз к содержимому».{% endcomment %}
 {% if archetype_cover.slides %}
 {# STU-12f: слот медиа обложки раздела; ключ архетипа даёт context.archetype_cover.key. #}
-<section data-reveal class="mb-6" data-cover-hero data-sf-media-slot="cover:{{ archetype_cover.key|default:'' }}">
+{% comment %}FB-33 22a: при 2+ фото — общий слайдер баннеров (_banner_slider_controls/_script, kind="cover"):
+без автохода (§11 №4 C), точки «Bild N von M», без скриптов точки скрыты и виден первый слайд.
+Затемнение под текстом — black/60 (белый текст ≥ 4,5:1 и на белом фото, WCAG 1.4.3).{% endcomment %}
+<section data-reveal class="mb-6" data-cover-hero data-sf-media-slot="cover:{{ archetype_cover.key|default:'' }}"{% if archetype_cover.slides|length > 1 %} data-hero-slider data-hero-auto="0"{% endif %}>
   <div class="relative h-56 md:h-64 rounded-2xl overflow-hidden bg-gray-800">
     {% for img in archetype_cover.slides %}
-      <div class="absolute inset-0 bg-cover bg-center transition-opacity duration-700 {% if not forloop.first %}opacity-0{% endif %}"
-           style="background-image:url('{{ img }}');" data-cover-slide></div>
+      <div class="absolute inset-0 bg-cover bg-center transition-opacity duration-700 motion-reduce:transition-none {% if not forloop.first %}opacity-0 pointer-events-none{% endif %}"
+           style="background-image:url('{{ img }}');" data-hero-slide></div>
     {% endfor %}
-    <div class="absolute inset-0 bg-black/40"></div>
+    <div class="absolute inset-0 bg-black/60"></div>
     <div class="relative h-full flex flex-col items-center justify-center text-center text-white px-6">
       {% if archetype_cover.intro %}
         <p class="max-w-2xl text-sm md:text-base leading-relaxed drop-shadow line-clamp-3 whitespace-pre-line">{{ archetype_cover.intro }}</p>
@@ -21,52 +24,11 @@
          class="inline-block mt-4 bg-white text-gray-900 rounded-lg px-5 py-2 text-sm font-medium hover:bg-gray-100">
         {% if archetype_cover.button_label %}{{ archetype_cover.button_label }}{% else %}{% trans "Discover" %}{% endif %}</a>
     </div>
-    {% if archetype_cover.slides|length > 1 %}
-      <div class="absolute inset-x-0 bottom-1 flex flex-wrap justify-center px-2 pointer-events-none">
-        {% for img in archetype_cover.slides %}<button type="button" class="inline-flex w-6 h-6 items-center justify-center rounded-full pointer-events-auto" data-cover-dot aria-label="{% trans 'Slide' %} {{ forloop.counter }}"{% if forloop.first %} aria-current="true"{% endif %}><span aria-hidden="true" class="w-2 h-2 rounded-full {% if forloop.first %}bg-white{% else %}bg-white/50{% endif %}"></span></button>{% endfor %}
-      </div>
-    {% endif %}
+    {% if archetype_cover.slides|length > 1 %}{% include "storefront/sections/_banner_slider_controls.html" with slides=archetype_cover.slides arrows=False kind="cover" %}{% endif %}
   </div>
 </section>
 <div id="cover-ende"></div>
-{% if archetype_cover.slides|length > 1 %}
-<script>
-(function () {
-  document.querySelectorAll("[data-cover-hero]").forEach(function (s) {
-    if (s.dataset.init) return;
-    s.dataset.init = "1";
-    var slides = [].slice.call(s.querySelectorAll("[data-cover-slide]"));
-    var dots = [].slice.call(s.querySelectorAll("[data-cover-dot]"));
-    if (slides.length < 2) return;
-    var i = 0, timer = null;
-    // DL-16.1 S4 (зеркало hero, DL-13 C6): без автопрокрутки на узком экране и при
-    // prefers-reduced-motion; пауза при наведении/фокусе; клик по точке останавливает совсем.
-    var auto = !(window.matchMedia && (window.matchMedia("(max-width: 767px)").matches ||
-                 window.matchMedia("(prefers-reduced-motion: reduce)").matches));
-    function show(n) {
-      slides.forEach(function (sl, k) { sl.classList.toggle("opacity-0", k !== n); });
-      dots.forEach(function (d, k) {
-        var m = d.firstElementChild || d;
-        m.classList.toggle("bg-white", k === n);
-        m.classList.toggle("bg-white/50", k !== n);
-        if (k === n) d.setAttribute("aria-current", "true"); else d.removeAttribute("aria-current");
-      });
-      i = n;
-    }
-    function stop() { if (timer) { clearInterval(timer); timer = null; } }
-    function start() { if (auto && !timer) timer = setInterval(function () { show((i + 1) % slides.length); }, 6000); }
-    dots.forEach(function (d, k) {
-      d.addEventListener("click", function () { stop(); auto = false; show(k); });
-    });
-    s.addEventListener("mouseenter", stop);
-    s.addEventListener("mouseleave", start);
-    s.addEventListener("focusin", stop);
-    s.addEventListener("focusout", start);
-    start();
-  });
-})();
-</script>
-{% endif %}
+{% if archetype_cover.slides|length > 1 %}{% include "storefront/sections/_banner_slider_script.html" %}{% endif %}
 {% elif archetype_cover.intro %}
 <section data-reveal class="mb-6">
   <p class="text-gray-600 max-w-2xl leading-relaxed whitespace-pre-line">{{ archetype_cover.intro }}</p>

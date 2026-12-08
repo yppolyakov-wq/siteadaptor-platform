@@ -86,9 +86,14 @@ def test_slider_css_arrows_only_on_hover_devices():
 
 
 def test_archetype_cover_has_mobile_and_hover_guards():
+    """FB-33 22a: обложка — на общем слайдере баннеров (свой скрипт снят), автохода нет."""
     src = (ROOT / "templates/storefront/_archetype_cover.html").read_text(encoding="utf-8")
-    assert "(max-width: 767px)" in src and "prefers-reduced-motion" in src
-    assert 'addEventListener("mouseenter", stop)' in src
+    assert "_banner_slider_script.html" in src and 'data-hero-auto="0"' in src
+    js = (ROOT / "templates/storefront/sections/_banner_slider_script.html").read_text(
+        encoding="utf-8"
+    )
+    assert "(max-width: 767px)" in js and "prefers-reduced-motion" in js
+    assert "addEventListener('mouseenter', stop)" in js
 
 
 def test_category_header_photos_open_lightbox():
