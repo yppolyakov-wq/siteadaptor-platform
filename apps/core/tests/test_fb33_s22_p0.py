@@ -470,6 +470,7 @@ SMALL_LINKS = (
     ("storefront/termin_manage.html", 32),
     ("storefront/booking_index.html", 39),
     ("storefront/sections/_cta.html", 19),
+    ("storefront/menu/_panel_mega.html", 35),
 )
 
 
