@@ -1,11 +1,11 @@
 <section class="relative left-1/2 -translate-x-1/2 w-screen -mt-6 md:-mt-10 mb-10" data-hero-slider data-hero-auto="1" data-hero-interval="6" data-sf-media-slot="hero" aria-roledescription="Karussell" aria-label="Banner">
   <div class="relative min-h-[38vh] md:min-h-[46vh] bg-gray-800 overflow-hidden">
-    <div class="absolute inset-0 flex items-center justify-center text-center text-white bg-cover bg-center transition-opacity duration-700 "
+    <div class="absolute inset-0 flex items-center justify-center text-center text-white bg-cover bg-center transition-opacity duration-700 motion-reduce:transition-none "
          style="background-image:url('/media/hero/a.jpg');" data-hero-slide>
       <div class="absolute inset-0 bg-black/45"></div>
-      <div class="relative z-[2] px-4 md:px-12 py-12 max-w-4xl">
+      <div class="relative z-[2] px-4 md:px-12 py-12 max-w-4xl rounded-2xl bg-black/60">
         <h1 class="text-4xl md:text-6xl font-bold drop-shadow-lg">Herbst</h1>
-        <p class="mt-4 text-lg md:text-xl text-white/90 drop-shadow max-w-2xl mx-auto">Neue Ernte</p>
+        <p class="mt-4 text-lg md:text-xl text-white drop-shadow max-w-2xl mx-auto">Neue Ernte</p>
         <a href="/p/1/" class="inline-block mt-5 bg-white text-gray-900 hover:bg-gray-100 rounded-lg px-6 py-2.5 font-medium">Ansehen</a>
       </div>
     </div>
@@ -34,6 +34,8 @@
         sl.classList.toggle('opacity-0', k !== n);
         sl.classList.toggle('pointer-events-none', k !== n);
         sl.toggleAttribute('inert', k !== n);
+        // FB-33 22b: скрытый слайд скрыт и от скринридера (на сервере — со 2-го слайда)
+        if (k === n) sl.removeAttribute('aria-hidden'); else sl.setAttribute('aria-hidden', 'true');
       });
       dots.forEach(function (d, k) {
         var mark = d.querySelector('[data-hero-dot-mark]') || d;
@@ -51,7 +53,7 @@
     function label() {
       if (!toggle) return;
       toggle.setAttribute('aria-label', paused ? toggle.dataset.labelPlay : toggle.dataset.labelPause);
-      if (icon) icon.textContent = paused ? '\u25B6' : '\u275A\u275A';
+      if (icon) icon.textContent = paused ? '\u25B6\uFE0E' : '\u275A\uFE0E\u275A\uFE0E';
     }
     function manual(n) {
       stop(); paused = true; label(); show((n + slides.length) % slides.length);
