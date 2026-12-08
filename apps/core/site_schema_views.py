@@ -1116,7 +1116,9 @@ def site_schema_view(request):
     # стопка 19 M6e2 (решение 30, 18c-1): страница объекта без права на объект — только чтение
     # целиком: без «⋯», «＋ Block», перетаскивания, «Speichern»; окно блока — без правки
     read_only = not aufbau_draft.may_edit(request, code)
-    if read_only:
+    if read_only or (selected and selected.get("only_hide")):
+        # 21c3 (ответ 28): единственную «Rückruf» «Entfernen» только скрывает — окна
+        # подтверждения удаления у неё нет (сервер правило не меняет)
         confirm_remove = False
         add_at = None
     # FB-33 M5d-2: объект строки «Nur diese Seite» ищем один раз — он же в ссылке «назад»
