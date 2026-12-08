@@ -346,16 +346,18 @@ def test_own_draft_carries_the_view_into_copy_and_preview(site, monkeypatch):
     assert stored(obj)["sections"][FIELD] == "zeilen"
 
 
-def test_own_window_shows_the_shared_view_until_chosen(site, monkeypatch):
+def test_own_window_follows_the_site_until_a_view_is_chosen(site, monkeypatch):
     user = full_rights(monkeypatch)
     set_config(site, event_detail={"dates_view": "kacheln"})
     obj = event()
     code = _code("event", obj)
     field = _selected(site, code)["fields"][0]
-    assert dict(field["options"])[field["value"]] == "Kacheln"
+    # 21a3 (ответ владельца 32): без ключа у объекта выбран пункт «wie die Website»
+    assert dict(field["options"])[field["value"]] == "wie die Website"
     o = Owner(site, user)
-    o.op(code, "update", ref=ROW, fields={FIELD: "kacheln"})  # то же, что видно, — не правка
-    assert not (o.own(code) or {}).get("copy")
+    # 21a3 (ответ владельца 23): явный выбор хранится — и равный общему виду закрепляет ключ
+    o.op(code, "update", ref=ROW, fields={FIELD: "kacheln"})
+    assert o.own(code)["copy"]["sections"][FIELD] == "kacheln"
     assert stored(obj) == {"v": 1}
     with pytest.raises(site_schema.SchemaError, match="fields"):
         o.op(code, "update", ref=ROW, fields={FIELD: "boom"})
@@ -506,9 +508,10 @@ def test_window_in_russian_uses_catalog_labels(site):
 # ───────────── ревью 21a2: туда-обратно, битый ключ у обходчика ─────────────
 
 
-def test_round_trip_on_event_without_copy_leaves_nothing(site, monkeypatch):
-    """Событие без своей копии, общий вид Kacheln: Zeilen → Kacheln — черновик пуст, Save
-    ничего не пишет (событие не отвязано)."""
+def test_round_trip_through_the_site_item_on_event_without_copy_leaves_nothing(site, monkeypatch):
+    """Событие без своей копии, общий вид Kacheln: Zeilen → «wie die Website» — черновик пуст,
+    Save ничего не пишет (событие не отвязано). 21a3 (ответ владельца 23): повторный выбор
+    «Kacheln» (= общему) вид закрепляет, назад ведёт только пункт «wie die Website»."""
     user = full_rights(monkeypatch)
     set_config(site, event_detail={"dates_view": "kacheln"})
     obj = event()
@@ -516,7 +519,7 @@ def test_round_trip_on_event_without_copy_leaves_nothing(site, monkeypatch):
     o = Owner(site, user)
     o.op(code, "update", ref=ROW, fields={FIELD: "zeilen"})
     assert o.own(code)["copy"]["sections"][FIELD] == "zeilen"
-    o.op(code, "update", ref=ROW, fields={FIELD: "kacheln"})
+    o.op(code, "update", ref=ROW, fields={FIELD: ""})
     assert o.own(code) is None
     o.commit(code)
     assert o.own(code) is None
@@ -525,18 +528,19 @@ def test_round_trip_on_event_without_copy_leaves_nothing(site, monkeypatch):
 
 
 def test_round_trip_on_own_copy_without_the_key_keeps_it_absent(site, monkeypatch):
-    """Своя копия без ключа: туда-обратно (и рядом с другой правкой) — ключа в копии нет."""
+    """Своя копия без ключа: туда и обратно через «wie die Website» (и рядом с другой правкой)
+    — ключа в копии нет."""
     user = full_rights(monkeypatch)
     set_config(site, event_detail={"dates_view": "kacheln"})
     obj, _r = _own_event(site, user, hidden=["groups"])
     code = _code("event", obj)
     o = Owner(site, user)
     o.op(code, "update", ref=ROW, fields={FIELD: "zeilen"})
-    o.op(code, "update", ref=ROW, fields={FIELD: "kacheln"})
+    o.op(code, "update", ref=ROW, fields={FIELD: ""})
     assert o.own(code) is None
     o.op(code, "toggle", ref="groups")  # другая правка — копия есть
     o.op(code, "update", ref=ROW, fields={FIELD: "kalender"})
-    o.op(code, "update", ref=ROW, fields={FIELD: "kacheln"})
+    o.op(code, "update", ref=ROW, fields={FIELD: ""})
     assert FIELD not in o.own(code)["copy"]["sections"]
     assert o.commit(code)[0]
     assert FIELD not in stored(obj)["sections"]
@@ -655,7 +659,7 @@ def test_reset_then_round_trip_leaves_no_copy(site, monkeypatch):
     o = Owner(site, user)
     o.op(code, "reset")
     o.op(code, "update", ref=ROW, fields={FIELD: "zeilen"})
-    o.op(code, "update", ref=ROW, fields={FIELD: "kacheln"})
+    o.op(code, "update", ref=ROW, fields={FIELD: ""})
     draft = o.own(code)
     assert draft["reset"] is True and draft["copy"] is None
     assert o.commit(code)[0]
