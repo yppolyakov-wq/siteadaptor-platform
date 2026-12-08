@@ -70,7 +70,10 @@ metadata:
 - Версия Chromium в `/opt/pw-browsers` не совпадает с пакетом — путь задаёт `launch`, пакет
   ставит `uv run --no-project --with playwright`; хост демо — по `Domain` тенанта
   (`restaurant-demo.…`) · посл. 2026-10-26.
-- `pkill -f "<строка>"` убивает свою же оболочку (exit 144) · посл. 2026-10-26.
+- `pkill -f "<строка>"` убивает свою же оболочку (exit 144) · посл. 2026-12-08.
+- Стенд обхода владельца (`fb33_m3_9_owner_stand.py --setup`) сам не создаёт БД и не сеет киты:
+  `CREATE DATABASE platform_m39_stand` → `migrate_schemas --shared` → `seed_demo_tenants --kit …
+  --jobs 3` → `--setup` · посл. 2026-12-08.
 - 500 «relation … does not exist» — стенд-БД отстала от миграций ветки
   (`migrate_schemas`), не дефект кода · посл. 2026-10-26.
 - Django кэширует шаблоны и в DEBUG (и при `--noreload`) — после правки шаблона рестарт
