@@ -240,9 +240,9 @@ LIBRARY: tuple[LibraryEntry, ...] = (
     ),
     # FB-33 стопка 21 (21d2): полосы страницы акций блоками на других страницах (на самой
     # странице акций они — её строки: `siteconfig.banned_blocks`); модуль акций выключен — пусто
-    LibraryEntry("promo_featured", "⭐", "", "listen", studio=False, page_only=True),
-    LibraryEntry("promo_ending", "⏳", "", "listen", studio=False, page_only=True),
-    LibraryEntry("promo_upcoming", "🗓", "", "listen", studio=False, page_only=True),
+    LibraryEntry("promo_featured", "⭐", "", "listen", studio=False),
+    LibraryEntry("promo_ending", "⏳", "", "listen", studio=False),
+    LibraryEntry("promo_upcoming", "🗓", "", "listen", studio=False),
     # FB-33 M5a: поле поиска — блок страницы 404 (где он есть — `siteconfig.banned_blocks`)
     LibraryEntry("site_search", "🔎", "", "inhalt", studio=False),
 )

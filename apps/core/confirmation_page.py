@@ -28,7 +28,8 @@ RECOMMEND_MAX = 4
 FORM_BLOCKS = frozenset({"newsletter", "anfrage_ref", "message_ref", "rueckruf"})
 #: блоки с POST-формой БЕЗ полей данных клиента — карточки «В корзину» (замок
 #: `test_every_block_with_a_post_form_is_kept_off_the_confirmation`)
-SAFE_POST_BLOCKS = frozenset({"list"})
+#: 21d2: и полосы акций (`siteconfig.PROMO_STRIP_KEYS`) — те же карточки акций
+SAFE_POST_BLOCKS = frozenset({"list", "promo_featured", "promo_ending", "promo_upcoming"})
 
 
 def clean_next(value) -> str:
