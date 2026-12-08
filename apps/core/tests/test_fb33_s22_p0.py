@@ -592,3 +592,73 @@ def test_22f2_files_use_include_and_pickup_is_aria_required():
     assert not re.search(r"<select[^>]*\srequired\b", pickup)  # X6-6: required не добавлять
     assert "_required_legend.html" in _read("storefront/withdrawal_form.html")
     assert "_required_legend.html" in _read("storefront/_buybox_contact_fields.html")
+
+
+# --- 22f2, ревью: fieldset/legend у групп, «*» в полосе, Abholzeit без слотов, единственный «*» ---
+def test_22f2_group_is_fieldset_with_legend_and_min_hint():
+    def group(**kw):
+        base = dict(
+            pk=1, name_localized="Sauce", label_localized="Sauce", included=False, max_select=1
+        )
+        return SimpleNamespace(**{**base, "active_options": [], "options_active": [], **kw})
+
+    cases = {
+        "single": dict(is_required=True, is_multi=False, min_select=1),
+        "multi": dict(is_required=True, is_multi=True, min_select=2, max_select=3),
+    }
+    for key, kw in cases.items():
+        mod = render_to_string(
+            "storefront/_modifier_group.html",
+            {"g": group(display_style="", **kw), "product": SimpleNamespace(currency="EUR")},
+        )
+        assert "<fieldset" in mod and "<legend" in mod, key
+        combo = render_to_string(
+            "storefront/_combo_groups.html",
+            {
+                "combo": SimpleNamespace(groups_active=[group(**kw)], currency="EUR"),
+                "show_inputs": True,
+            },
+        )
+        assert "<fieldset" in combo and "<legend" in combo, key
+        assert ('role="radiogroup"' in combo and 'aria-required="true"' in combo) == (
+            key == "single"
+        ), key
+        assert ("mind. 2" in mod and "mind. 2" in combo) == (key == "multi"), key
+    browse = render_to_string(
+        "storefront/_combo_groups.html",
+        {
+            "combo": SimpleNamespace(
+                groups_active=[group(is_required=True, is_multi=False, min_select=1)],
+                currency="EUR",
+            ),
+            "show_inputs": False,
+        },
+    )
+    assert "<fieldset" not in browse
+
+
+def test_22f2_band_marks_all_required_fields_and_legend_is_recolorable():
+    band = _read("storefront/sections/_anfrage.html")
+    assert band.count("_required_mark.html") >= 7  # name, email, phone-extra, custom, event-поля
+    assert "_required_legend.html" in band and "legend_cls" in band
+    assert "legend_cls" in _read("storefront/_required_legend.html")
+
+
+def test_22f2_pickup_without_days_has_no_star_and_no_count():
+    html = render_to_string(
+        "storefront/_pickup_slot_choice.html", {"pickup_slot_enabled": True, "pickup_slot_days": []}
+    )
+    assert not STAR.search(html) and "aria-required" not in html
+    src = (Path(__file__).resolve().parents[2] / "orders" / "public_views.py").read_text(
+        encoding="utf-8"
+    )
+    assert 'ctx.get("pickup_slot_days")' in src
+
+
+def test_22f2_star_markup_lives_only_in_the_include():
+    owners = [
+        str(p.relative_to(TPL))
+        for p in _storefront_files()
+        if 'aria-hidden="true">*<' in p.read_text(encoding="utf-8")
+    ]
+    assert owners == ["storefront/_required_mark.html"]
