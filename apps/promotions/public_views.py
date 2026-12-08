@@ -889,10 +889,11 @@ def promotion_list(request):
     featured, ending_soon, upcoming_groups = [], [], []
     if show_strips and "featured" in plan_strips:
         # выбор владельца: подмножества-правила, как у «Endet bald», нет — акцию отметили сами
-        featured = _promo_parts.strip_data("featured", now)
-        if promo_hero:
-            # ревью 21d2 M2: герой «Schaufenster» главнее — в «Empfohlen» его не повторяем
-            featured = [p for p in featured if p.pk != promo_hero.pk]
+        # ревью 21d2 M2: герой «Schaufenster» главнее — в «Empfohlen» его не повторяем;
+        # ревью БД M1: вычитается в SQL до LIMIT, чтобы полоса добирала 4 карточки
+        featured = _promo_parts.strip_data(
+            "featured", now, exclude=[promo_hero.pk] if promo_hero else ()
+        )
     # ревью 21d2 M2 (решение координатора): одна акция — в одной полосе и не в сетке;
     # «Empfohlen» в приоритете. Дальше «Endet bald» и остаток читают список без неё.
     featured_pks = {p.pk for p in featured}
@@ -912,9 +913,8 @@ def promotion_list(request):
         list_blocks.resolve_for(request, lb_cfg, b["data"])["items"] for b in lb_plan["ending"]
     )
     if show_strips and "ending" in plan_strips and not ending_replaced:
-        ending_soon = [
-            p for p in _promo_parts.strip_data("ending", now) if p.pk not in featured_pks
-        ]
+        # ревью БД M1: «Empfohlen» вычитается в SQL до LIMIT — полоса добирает 4 карточки
+        ending_soon = _promo_parts.strip_data("ending", now, exclude=featured_pks)
         # Фидбэк 2026-10-10: полоса НЕ вычитается из списка ниже, поэтому у магазина
         # с 1–4 акциями она повторяла весь список — одна акция выглядела как две.
         # Полоса нужна, только когда под ней есть ЕЩЁ что-то.

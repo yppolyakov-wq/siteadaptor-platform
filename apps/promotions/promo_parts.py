@@ -207,12 +207,15 @@ def strip_sides(rows) -> tuple[list[str], list[str]]:
     return strip_plan(above), strip_plan(below)
 
 
-def strip_data(kind: str, now=None):
+def strip_data(kind: str, now=None, exclude=()):
     """Данные полосы — ОДНА функция для страницы акций и C-блока (Л18): та же выборка,
     цена и «низшая цена 30 дней» — карточкой (`price_layer`), mystery не раскрыт.
 
     featured/ending — список акций; upcoming — бакеты `[(ключ, подпись, акции)]`.
-    Пусто — полосы нет (пустой «Empfohlen» не рисуется)."""
+    Пусто — полосы нет (пустой «Empfohlen» не рисуется).
+
+    `exclude` — pk акций, уже показанных выше (герой, «Empfohlen»): вычитаются в SQL ДО LIMIT
+    (ревью БД 21d2 M1), иначе полоса недобирает карточки. Срезы добиты по pk (L1)."""
     from datetime import timedelta
 
     from django.utils import timezone
@@ -222,16 +225,21 @@ def strip_data(kind: str, now=None):
 
     now = now or timezone.now()
     live = Promotion.objects.filter(Promotion.on_sale_q()).select_related("product")
+    exclude = list(exclude)
+    if exclude:
+        live = live.exclude(pk__in=exclude)
     if kind == "featured":
-        qs = live.filter(empfohlen=True).order_by("-created_at")[:FEATURED_LIMIT]
+        qs = live.filter(empfohlen=True).order_by("-created_at", "pk")[:FEATURED_LIMIT]
         return public_views._attach_lowest_30d(qs)
     if kind == "ending":
         qs = live.filter(ends_at__gt=now, ends_at__lte=now + timedelta(days=ENDING_DAYS))
-        return public_views._attach_lowest_30d(qs.order_by("ends_at")[:ENDING_LIMIT])
+        return public_views._attach_lowest_30d(qs.order_by("ends_at", "pk")[:ENDING_LIMIT])
     if kind == "upcoming":
         qs = Promotion.objects.filter(status="scheduled", starts_at__gt=now)
+        if exclude:
+            qs = qs.exclude(pk__in=exclude)
         upcoming = public_views._attach_lowest_30d(
-            qs.select_related("product").order_by("starts_at")[:UPCOMING_LIMIT]
+            qs.select_related("product").order_by("starts_at", "pk")[:UPCOMING_LIMIT]
         )
         return public_views._upcoming_buckets(upcoming, now) if upcoming else []
     raise ValueError(kind)

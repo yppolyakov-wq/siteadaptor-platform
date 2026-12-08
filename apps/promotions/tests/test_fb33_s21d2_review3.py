@@ -16,6 +16,9 @@ from apps.promotions.tests.test_fb33_s21d2_strips import (
     _tenant,
 )
 
+# «Schaufenster» (герой) — старый код шаблона страницы, см. conftest
+LEGACY_CODES = True
+
 pytestmark = pytest.mark.django_db
 
 
@@ -23,7 +26,6 @@ def _titles(strip):
     return [t for t in ("S21-E1", "S21-E2", "S21-E3", "S21-E4", "S21-E5", "S21-Rest") if t in strip]
 
 
-@pytest.mark.xfail(strict=True, reason="21d2 ревью БД M1: «Empfohlen» вычитается после LIMIT")
 def test_ending_takes_the_fifth_when_the_first_four_are_featured():
     t = _tenant()
     for i, title in enumerate(("S21-E1", "S21-E2", "S21-E3", "S21-E4"), start=1):
@@ -34,9 +36,6 @@ def test_ending_takes_the_fifth_when_the_first_four_are_featured():
     assert _titles(_strip(body, "ending")) == ["S21-E5"]
 
 
-@pytest.mark.xfail(
-    strict=True, reason="21d2 ревью БД M1: герой вычитается из «Empfohlen» после LIMIT"
-)
 def test_featured_stays_four_cards_after_the_hero_is_taken_out():
     t = _tenant(promo_page_style="schaufenster")
     for title in ("S21-E1", "S21-E2", "S21-E3", "S21-E4", "S21-E5"):
@@ -46,7 +45,6 @@ def test_featured_stays_four_cards_after_the_hero_is_taken_out():
     assert len(_titles(_strip(body, "featured"))) == 4
 
 
-@pytest.mark.xfail(strict=True, reason="21d2 ревью БД L1: у среза с LIMIT нет добивки по pk")
 @pytest.mark.parametrize("kind", ["featured", "ending", "upcoming"])
 def test_strip_slices_are_tie_broken_by_pk(kind):
     _promo(
