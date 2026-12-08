@@ -1043,7 +1043,8 @@ def cart_view(request):
     ctx["checkout_req_count"] = _checkout_req_count(
         ctx["checkout_ff"],
         table=bool(request.session.get("table")),
-        abholzeit=bool(ctx.get("pickup_slot_enabled")) and not ctx["quote_cart"],
+        abholzeit=bool(ctx.get("pickup_slot_enabled") and ctx.get("pickup_slot_days"))
+        and not ctx["quote_cart"],
     )
     return render(request, "storefront/cart.html", ctx)
 

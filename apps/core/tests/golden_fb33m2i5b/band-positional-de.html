@@ -4,16 +4,17 @@
   <form method="post" action="/anfrage/" class="flex flex-wrap items-end gap-3">
     <input type="hidden" name="title" value="Event-Anfrage">
     <input type="text" name="website" tabindex="-1" autocomplete="off" class="hidden" aria-hidden="true">
+    <p class="basis-full text-[11px] text-white/80 m-0" data-required-legend>Mit * markierte Felder sind Pflichtfelder.</p>
     <label class="block grow basis-32"><span class="block text-[10px] tracking-wider uppercase text-white/70 mb-1">Wunschdatum</span>
       <input type="date" name="event_date" class="w-full rounded-lg border-0 px-3 py-2 text-gray-900"></label>
-    <label class="block grow basis-24"><span class="block text-[10px] tracking-wider uppercase text-white/70 mb-1">Anzahl Personen</span>
+    <label class="block grow basis-24"><span class="block text-[10px] tracking-wider uppercase text-white/70 mb-1">Anzahl Personen <span aria-hidden="true">*</span></span>
       <input type="number" name="guest_count" min="1" required class="w-full rounded-lg border-0 px-3 py-2 text-gray-900"></label>
     <label class="block grow basis-32"><span class="block text-[10px] tracking-wider uppercase text-white/70 mb-1">Art der Veranstaltung</span>
       <select name="event_type" class="w-full rounded-lg border-0 px-3 py-2 text-gray-900">
         <option value="">—</option>
         <option value="Hochzeit">Hochzeit</option><option value="Firmenfeier">Firmenfeier</option>
       </select></label>
-    <label class="block grow basis-32"><span class="block text-[10px] tracking-wider uppercase text-white/70 mb-1">Name</span>
+    <label class="block grow basis-32"><span class="block text-[10px] tracking-wider uppercase text-white/70 mb-1">Name <span aria-hidden="true">*</span></span>
       <input type="text" name="name" required class="w-full rounded-lg border-0 px-3 py-2 text-gray-900"></label>
     <label class="block grow basis-40"><span class="block text-[10px] tracking-wider uppercase text-white/70 mb-1">E-Mail</span>
       <input autocomplete="email" type="email" name="email" class="w-full rounded-lg border-0 px-3 py-2 text-gray-900"></label>

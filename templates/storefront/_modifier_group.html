@@ -9,8 +9,8 @@
 
 Контекст: g (ModifierGroup), product.{% endcomment %}
 {% with style=g.display_style %}
-<div>
-  <p class="text-sm font-medium text-gray-700">{{ g.name_localized }}{% if g.is_required %} {% include "storefront/_required_mark.html" %}{% endif %}</p>
+<fieldset class="mx-0 mb-0 mt-0 border-0 p-0 min-w-0">
+  <legend class="text-sm font-medium text-gray-700 p-0">{{ g.name_localized }}{% if g.is_required %} {% include "storefront/_required_mark.html" %}{% if g.is_multi %} <span class="text-xs text-gray-500">{% blocktrans with n=g.min_select %}(mind. {{ n }}){% endblocktrans %}</span>{% endif %}{% endif %}</legend>
   {% if g.is_multi %}
     {% if style == "tiles" %}
       <div class="mt-1 grid grid-cols-3 sm:grid-cols-4 gap-2">
@@ -63,5 +63,5 @@
       {% endfor %}
     </select>
   {% endif %}
-</div>
+</fieldset>
 {% endwith %}

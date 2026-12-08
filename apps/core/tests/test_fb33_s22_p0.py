@@ -38,6 +38,7 @@ S22_MSGIDS = (
     "Automatisches Blättern fortsetzen",  # 22b
     "Mit * markierte Felder sind Pflichtfelder.",  # 22f, ответ №10
     "Lässt sich nicht ausblenden oder entfernen.",  # 22g, ответ №5
+    "(mind. %(n)s)",  # 22f2, ревью: минимум обязательной группы
 )
 
 
@@ -476,33 +477,22 @@ FIELD_TAG = re.compile(r"<(?:input|select|textarea)\b[^>]*>")
 
 
 def _marked(form_html):
-    """(отмеченных «*», полей с required, Abholzeit с голой «*»: отмеченное поле без required — 22f2)."""
+    """(отмеченных «*», полей с required/aria-required)."""
     stars = len(STAR.findall(form_html))
     required = sum(
         1
         for tag in FIELD_TAG.findall(form_html)
         if re.search(r'\srequired\b|aria-required="true"', tag) and 'type="hidden"' not in tag
     )
-    bare_abholzeit = (
-        1 if re.search(r'for="id_pickup_slot">[^<]*\*', form_html) else 0
-    )  # после 22f2 всегда 0
-    return stars, required, bare_abholzeit
+    return stars, required
 
 
 def _check_marks(form_html):
-    stars, required, abholzeit = _marked(form_html)
+    stars, required = _marked(form_html)
     assert stars == required, (stars, required)
-    assert ("data-required-legend" in form_html) == (stars + abholzeit > 1), (stars, abholzeit)
+    assert ("data-required-legend" in form_html) == (stars > 1), stars
     if "data-required-legend" in form_html:
-        firsts = [
-            i
-            for i in (
-                form_html.find('aria-hidden="true">*<'),
-                form_html.find('for="id_pickup_slot"'),
-            )
-            if i != -1
-        ]
-        assert form_html.index("data-required-legend") < min(firsts)
+        assert form_html.index("data-required-legend") < form_html.index('aria-hidden="true">*<')
 
 
 @pytest.mark.parametrize("terms", [True, False])
