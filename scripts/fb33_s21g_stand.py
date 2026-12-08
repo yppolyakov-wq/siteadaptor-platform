@@ -44,6 +44,10 @@ with schema_context({SLUG!r}):
     for i in range(3):
         PromotionFactory(title={{"de": f"M21G Aktion {{i}}", "ru": f"M21G Акция {{i}}"}},
                          discount_percent=20)
+    # длинное слово без пробелов — проверка «cutWord»/переполнения на 390 (круг 2, MEDIUM-2)
+    PromotionFactory(title={{"de": "M21G Sommerschlussverkaufswochenende Spezialangebot",
+                            "ru": "M21G Сверхдлиннаяраспродажавыходногодня"}},
+                     discount_percent=20)
     PromotionFactory(title={{"de": "M21G Brotaktion", "ru": "M21G Акция на хлеб"}},
                      product=Product.objects.get(sku="M21G-0"), discount_percent=20)
 cfg = dict(tenant.site_config or {{}})

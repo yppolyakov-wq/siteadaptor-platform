@@ -106,13 +106,13 @@ DL-19: `storefront_promo_card` ниже — ДЕЙСТВУЮЩАЯ форма э
     {# UE2-1: вывод скидки — единый компонент (одна точка правды условий). #}
     {% include "storefront/_discount_display.html" with promo=p part="badge" size="sm" %}
   </div>{% endif %}
-  <div class="p-3 md:p-4{% if promo_nur %} pt-1.5 md:pt-1.5{% if storefront_wishlist_enabled %} pr-14 md:pr-14{% endif %}{% endif %}">
+  <div class="p-3 md:p-4{% if promo_nur %} pt-1.5 md:pt-1.5{% endif %}">
     {% include "storefront/_discount_display.html" with promo=p part="surprise" size="sm" %}
     {% comment %}DL-16.2 (A5): группа на карточке — вне секций своей группы (главная,
     плоская выдача, полоса «Endet bald»); внутри секции заголовок уже называет её.{% endcomment %}
     {% if p.group and not in_group %}<p class="text-[10px] font-semibold uppercase tracking-wide {{ card_muted|default:'text-gray-400' }} mb-0.5" data-promo-group>{{ p.group_localized }}</p>{% endif %}
     {% include "storefront/_entity_label.html" with label=p.badge_label cls="inline-block mb-1" %}
-    <h3 class="font-semibold leading-tight line-clamp-2" data-edit-model="promotion" data-edit-field="title" data-edit-pk="{{ p.pk }}">{{ p.title_text }}</h3>
+    <h3 class="font-semibold leading-tight line-clamp-2{% if promo_nur %} break-words hyphens-auto{% if storefront_wishlist_enabled %} pr-11 md:pr-10{% endif %}{% endif %}" data-edit-model="promotion" data-edit-field="title" data-edit-pk="{{ p.pk }}">{{ p.title_text }}</h3>
     <div class="mt-2">{% include "storefront/_discount_display.html" with promo=p part="price" %}</div>
     {# DL-16.2 (A5): «Sie sparen» и на карточке (дискаунтер-конвенция); mystery — молчит #}
     {% if p.discount_style != 'mystery' %}{% include "storefront/_discount_display.html" with promo=p part="savings" size="sm" %}{% endif %}

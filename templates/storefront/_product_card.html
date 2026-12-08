@@ -1,4 +1,4 @@
-{% load i18n attribution %}{% load siteui %}{# Карточка товара витрины (Track C1): ожидает p (Product). T2c/R5: цена+кнопка в одну линию. #}
+{% load i18n attribution %}{% load siteui richtext %}{# Карточка товара витрины (Track C1): ожидает p (Product). T2c/R5: цена+кнопка в одну линию. #}
 {% comment %}ST-7c: глобальная ФОРМА карточки storefront_card_style — "" прежняя
 вертикальная | compact — строка-прайс (фото слева) | overlay — текст поверх фото.
 "" обязана рендерить прежнюю разметку байт-в-байт (замки test_card_style).
@@ -176,7 +176,7 @@ DL-19: `storefront_card_style` ниже — ДЕЙСТВУЮЩАЯ форма э
       {% if p.diet_badges %}<p class="text-xs leading-none mt-0.5">{% for d in p.diet_badges %}<span title="{{ d.label }}">{{ d.icon }}</span>{% endfor %}</p>{% endif %}
       {% comment %}A4/LMIV: компактная строка аллергенов на карточке меню — видна только
       если у товара заданы аллергены (естественно — гастро); полный список на детальной.{% endcomment %}
-      {% if p.allergen_labels %}<p class="text-[11px] {{ muted }} leading-tight truncate mt-0.5" title="{% trans 'Allergens' %}: {{ p.allergen_labels|join:', ' }}">{% trans 'Allergens' %}: {{ p.allergen_labels|join:', ' }}</p>{% endif %}{% if storefront_card_style == "nur_text" and p.description_text %}<p class="text-sm text-gray-600 mt-1 line-clamp-3">{{ p.description_text|striptags|truncatewords:32 }}</p>{% endif %}
+      {% if p.allergen_labels %}<p class="text-[11px] {{ muted }} leading-tight truncate mt-0.5" title="{% trans 'Allergens' %}: {{ p.allergen_labels|join:', ' }}">{% trans 'Allergens' %}: {{ p.allergen_labels|join:', ' }}</p>{% endif %}{% if storefront_card_style == "nur_text" and p.description_text %}<p class="text-sm text-gray-600 mt-1 line-clamp-3">{{ p.description_text|plain_text|truncatewords:32 }}</p>{% endif %}
     </div>
   </a>{% if storefront_card_style == "nur_text" %}{% include "storefront/_wish_heart.html" with p=p pos=heart_pos heart_size=heart_size wish_name=p heart_idle="text-gray-600" %}{% endif %}
   {# R5: цена + кнопка в одну линию (кнопка вне ссылки — валидная вёрстка). #}
