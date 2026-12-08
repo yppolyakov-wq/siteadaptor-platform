@@ -4136,7 +4136,9 @@ def toggle_allowed(item, rows_host: str) -> bool:
     if key in detail_parts.pinned_keys(rows_host):
         return False
     in_place = key in detail_parts.in_place_keys(rows_host)
-    return anchor or in_place or key not in siteconfig.page_builtin_keys(rows_host)
+    # FB-33 стопка 21 (21d2): полосы страницы акций — встроенные строки, но скрываются
+    strip = rows_host == "promos" and key in siteconfig.PROMO_STRIP_KEYS
+    return anchor or in_place or strip or key not in siteconfig.page_builtin_keys(rows_host)
 
 
 #: FB-33 M5c-1: потолок длины поля позиции `after` (id блока — 12 знаков, ключи короче)

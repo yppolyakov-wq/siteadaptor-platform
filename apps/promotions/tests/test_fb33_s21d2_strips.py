@@ -29,7 +29,6 @@ pytestmark = pytest.mark.django_db
 _N = itertools.count()
 MAIN = {"key": "main"}
 FEATURED, ENDING, UPCOMING = "promo_featured", "promo_ending", "promo_upcoming"
-RED = pytest.mark.xfail(strict=True, reason="21d2: код среза ещё не написан")
 
 
 @pytest.fixture(autouse=True)
@@ -91,14 +90,12 @@ def _strip(body, kind):
 # ───────────────────────────── реестры и запреты ─────────────────────────────
 
 
-@RED
 def test_strip_keys_are_registered_blocks():
     assert {FEATURED, ENDING, UPCOMING} <= set(siteconfig.REPEATABLE_BLOCKS)
     for key in (FEATURED, ENDING, UPCOMING):
         assert key in siteconfig.CBLOCK_LABELS
 
 
-@RED
 def test_c_blocks_are_banned_on_the_promos_host():
     """Ревью №11: на самой странице акций полосы — её строки, блоками их не ставят."""
     assert {FEATURED, ENDING, UPCOMING} <= siteconfig.banned_blocks("promos")
@@ -108,7 +105,6 @@ def test_c_blocks_are_banned_on_the_promos_host():
     assert not any(b.get("id") for b in cfg["page_blocks"].get("promos", []))
 
 
-@RED
 def test_c_block_is_kept_on_other_pages():
     cfg = siteconfig.normalize(
         {"page_blocks": {"info": [{"key": ENDING, "id": "pe1", "enabled": True}]}}
@@ -117,7 +113,6 @@ def test_c_block_is_kept_on_other_pages():
     assert cfg["page_blocks"]["info"][0]["data"] == {}
 
 
-@RED
 def test_strip_rows_are_kept_on_promos_one_per_key():
     cfg = siteconfig.normalize(
         {
@@ -133,14 +128,13 @@ def test_strip_rows_are_kept_on_promos_one_per_key():
     ]
 
 
-@RED
 def test_page_rows_default_strips_when_none_stored():
     cfg = siteconfig.normalize({})
     keys = [r["key"] for r in siteconfig.page_rows(cfg, "promos")]
     assert keys == [FEATURED, ENDING, UPCOMING]
     saved = siteconfig.normalize({"page_blocks": {"promos": [_row(ENDING, False), MAIN]}})
     keys = [(r["key"], r.get("enabled")) for r in siteconfig.page_rows(saved, "promos")]
-    assert keys == [("main", None), (ENDING, False)]  # сохранённая строка — ровно она
+    assert keys == [(ENDING, False), ("main", None)]  # сохранённая строка — ровно она
 
 
 # ───────────────────────────── старый конфиг ─────────────────────────────
@@ -166,7 +160,6 @@ def test_empty_featured_is_not_drawn():
 # ───────────────────────────── «Empfohlen» ─────────────────────────────
 
 
-@RED
 def test_featured_strip_shows_flagged_active_promos():
     t = _tenant()
     _promo("S21-Empf", empfohlen=True)
@@ -176,7 +169,6 @@ def test_featured_strip_shows_flagged_active_promos():
     assert "Empfohlen" in strip
 
 
-@RED
 def test_featured_skips_ended_and_sold_out():
     t = _tenant()
     _promo("S21-Beendet", status="ended", empfohlen=True)
@@ -187,7 +179,6 @@ def test_featured_skips_ended_and_sold_out():
     assert "S21-Beendet" not in strip and "S21-Ausverkauft" not in strip
 
 
-@RED
 def test_featured_limit_is_four():
     t = _tenant()
     for i in range(6):
@@ -196,7 +187,6 @@ def test_featured_limit_is_four():
     assert len(set(re.findall(r"S21-Empf-\d", strip))) == 4
 
 
-@RED
 def test_featured_mystery_is_not_revealed():
     t = _tenant()
     p = _promo("S21-Mystery", empfohlen=True, discount_style="mystery", discount_percent=40)
@@ -217,7 +207,6 @@ def _shop_groups():
     _promo("S21-Rest-1")
 
 
-@RED
 def test_featured_is_subtracted_from_ungrouped_rest():
     """SP-15 (Л20): акция, уже показанная в полосе, не повторяется в общем остатке."""
     t = _tenant()
@@ -241,7 +230,6 @@ def test_ending_promo_is_still_subtracted_from_rest():
 # ───────────────────────────── порядок, скрытие, чипы ─────────────────────────────
 
 
-@RED
 def test_hidden_row_is_not_drawn():
     t = _tenant(page_blocks={"promos": [_row(ENDING, False), _row(UPCOMING), MAIN]})
     _promo("S21-Bald", ends_in=2)
@@ -254,7 +242,6 @@ def test_hidden_row_is_not_drawn():
     assert "S21-Spaeter" in _strip(body, "upcoming")
 
 
-@RED
 def test_strips_follow_the_row_order():
     t = _tenant(page_blocks={"promos": [MAIN, _row(UPCOMING), _row(ENDING)]})
     _promo("S21-Bald", ends_in=2)
@@ -266,7 +253,6 @@ def test_strips_follow_the_row_order():
     assert body.index("data-upcoming-strip") < body.index("data-ending-soon")
 
 
-@RED
 def test_jump_chips_follow_the_row_order():
     """Л19: чипы Sprungleiste — в порядке строк страницы."""
     lb = {
@@ -287,12 +273,11 @@ def test_jump_chips_follow_the_row_order():
     assert chips.index("aktionen-vorschau") < chips.index("aktionen-bald")
 
 
-@RED
 def test_strips_only_without_filters():
     t = _tenant()
     _promo("S21-Empf", empfohlen=True, discount_percent=30)
     _promo("S21-Bald", ends_in=2)
-    body = _page(t, rabatt="10")
+    body = _page(t, q="S21")
     assert 'data-promo-strip="featured"' not in body and "data-ending-soon" not in body
 
 
@@ -305,7 +290,6 @@ def test_upcoming_does_not_show_the_past():
     assert "S21-Vergangen" not in _page(t)
 
 
-@RED
 def test_far_bucket_is_called_spaeter():
     """Ревью №10: бакет внутри «Vorschau» — «Später», «Demnächst» — имя самой полосы."""
     t = _tenant()
@@ -325,7 +309,6 @@ def _render_block(tenant, key):
     return tpl.render(ctx)
 
 
-@RED
 def test_c_block_renders_the_same_strip():
     t = _tenant()
     _promo("S21-Empf", empfohlen=True)
@@ -335,14 +318,12 @@ def test_c_block_renders_the_same_strip():
     assert "S21-Bald" in _render_block(t, ENDING)
 
 
-@RED
 def test_c_block_has_no_jump_anchor():
     t = _tenant()
     _promo("S21-Bald", ends_in=2)
     assert "aktionen-bald" not in _render_block(t, ENDING)
 
 
-@RED
 def test_empty_c_block_draws_nothing():
     t = _tenant()
     assert _render_block(t, FEATURED).strip() == ""

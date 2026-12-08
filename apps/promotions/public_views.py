@@ -559,12 +559,16 @@ def _promo_page_config(request) -> dict:
 
 def _upcoming_buckets(promos, now):
     """DL-17.4 (A1 «Vorschau»): будущие акции — по НАЧАЛУ: «Ab dieser Woche» ·
-    «Ab nächster Woche» · «Demnächst». Prospekt-привычка DACH: покупатель видит,
+    «Ab nächster Woche» · «Später». Prospekt-привычка DACH: покупатель видит,
     что будет дёшево со следующего понедельника, и планирует поход.
 
-    Порог MIN_GROUP_SECTION тут не действует — одна будущая акция тоже новость."""
+    Порог MIN_GROUP_SECTION тут не действует — одна будущая акция тоже новость.
+    FB-33 21d2 (ревью плана №10): дальний бакет — «Später» («Demnächst» — имя самой полосы);
+    конец дня и недели — по Europe/Berlin, а не по поясу переданного времени."""
     from datetime import timedelta
+    from zoneinfo import ZoneInfo
 
+    now = now.astimezone(ZoneInfo("Europe/Berlin"))
     end_today = now.replace(hour=23, minute=59, second=59, microsecond=999999)
     end_week = end_today + timedelta(days=6 - now.weekday())
     end_next = end_week + timedelta(days=7)
@@ -579,7 +583,7 @@ def _upcoming_buckets(promos, now):
     labels = {
         "start_woche": _("Ab dieser Woche"),
         "start_naechste": _("Ab nächster Woche"),
-        "start_spaeter": _("Demnächst"),
+        "start_spaeter": _("Später"),
     }
     return [(key, labels[key], items) for key, items in buckets.items() if items]
 
@@ -613,13 +617,13 @@ def _page_carry(request) -> str:
     return f"{encoded}&" if encoded else ""
 
 
-def _jump_chips(request, cfg, plan, ending_soon, upcoming_groups, grouped, rest_count):
+def _jump_chips(request, cfg, plan, strips, grouped, rest_count):
     """LB-3 (план §12.5): чипы Sprungleiste — разделы страницы в порядке показа.
 
-    Блоки над основным списком → «Ending soon» → «Vorschau» → секции остатка (или весь
-    остаток одним чипом, если секций нет) → блоки под списком. Блок, которому нечего
-    показать, на странице не рисуется — и чипа у него нет. Счётчик — сколько карточек
-    увидит посетитель, перейдя к разделу.
+    Блоки над основным списком → полосы («Empfohlen», «Ending soon», «Demnächst») в порядке
+    строк страницы (21d2, Л19) → секции остатка (или весь остаток одним чипом, если секций
+    нет) → блоки под списком. Блок, которому нечего показать, на странице не рисуется — и
+    чипа у него нет. Счётчик — сколько карточек увидит посетитель, перейдя к разделу.
     """
     from apps.core import list_blocks
 
@@ -636,18 +640,24 @@ def _jump_chips(request, cfg, plan, ending_soon, upcoming_groups, grouped, rest_
                 )
 
     _blocks(plan["above"])
-    if ending_soon:
-        chips.append(
-            {"anchor": "aktionen-bald", "label": _("Ending soon"), "count": len(ending_soon)}
-        )
-    if upcoming_groups:
-        chips.append(
-            {
-                "anchor": "aktionen-vorschau",
-                "label": _("Demnächst"),
-                "count": sum(len(items) for _key, _label, items in upcoming_groups),
-            }
-        )
+    for strip in strips:
+        kind, items = strip["kind"], strip["items"]
+        if kind == "featured":
+            chips.append(
+                {"anchor": "aktionen-empfohlen", "label": _("Empfohlen"), "count": len(items)}
+            )
+        elif kind == "ending":
+            chips.append(
+                {"anchor": "aktionen-bald", "label": _("Ending soon"), "count": len(items)}
+            )
+        else:
+            chips.append(
+                {
+                    "anchor": "aktionen-vorschau",
+                    "label": _("Demnächst"),
+                    "count": sum(len(group) for _key, _label, group in items),
+                }
+            )
     if grouped:
         for i, (_key, label, items, _more, _out) in enumerate(grouped, start=1):
             chips.append(
@@ -667,7 +677,6 @@ def promotion_list(request):
     сортировка → плоская сетка (прежнее поведение ?gruppe=). Системные
     фильтры (Endet heute/Diese Woche, −N %+, Reservierbar), ?q= и сорт —
     PromoFacets (SF-2), состояние живёт в URL (чипы = обычные ссылки)."""
-    from datetime import timedelta
 
     from django.utils import timezone
     from django.utils.translation import get_language
@@ -865,22 +874,27 @@ def promotion_list(request):
 
     promo_head_photo = cfg.get("hero_image") or _banners.first_image(cfg)
 
+    # FB-33 21d2: полосы «Empfohlen» · «Endet bald» · «Demnächst» — строки страницы (порядок и
+    # скрытие — `promo_parts.strip_plan`); нет сохранённой строки — как раньше (умолчание
+    # `siteconfig.page_rows`). Данные — одна функция `promo_parts.strip_data` (её же зовёт
+    # C-блок). Только без фильтров и не в виде «Liste».
+    plan_strips = _promo_parts.strip_plan(siteconfig.page_rows(cfg, "promos"))
+    show_strips = not has_filters and not list_view
+    now = timezone.now()
+    featured, ending_soon, upcoming_groups = [], [], []
+    if show_strips and "featured" in plan_strips:
+        # выбор владельца: подмножества-правила, как у «Endet bald», нет — акцию отметили сами
+        featured = _promo_parts.strip_data("featured", now)
     # SF-2: компактная полоса «⏳ Endet bald» над секциями — только на чистом
     # виде и только если есть чем наполнить (пустые секции не показываем).
-    ending_soon = []
     # LB-3: «Ending soon» гасит блок «Endet …» без типа — но только когда ему есть
     # что показать. Иначе в день без сегодняшних концов страница теряла бы выделение
     # «скоро закончатся» целиком (у полосы окно шире — 3 дня).
     ending_replaced = block_mode and any(
         list_blocks.resolve_for(request, lb_cfg, b["data"])["items"] for b in lb_plan["ending"]
     )
-    if not has_filters and not list_view and not ending_replaced:
-        now = timezone.now()
-        ending_soon = _attach_lowest_30d(
-            base.filter(ends_at__gt=now, ends_at__lte=now + timedelta(days=3)).order_by("ends_at")[
-                :4
-            ]
-        )
+    if show_strips and "ending" in plan_strips and not ending_replaced:
+        ending_soon = _promo_parts.strip_data("ending", now)
         # Фидбэк 2026-10-10: полоса НЕ вычитается из списка ниже, поэтому у магазина
         # с 1–4 акциями она повторяла весь список — одна акция выглядела как две.
         # Полоса нужна, только когда под ней есть ЕЩЁ что-то.
@@ -890,39 +904,29 @@ def promotion_list(request):
             and {p.pk for p in promotions} <= {p.pk for p in ending_soon}
         ):
             ending_soon = []
-        # SP-15 (решение владельца 2026-11-03): полоса — выделение, а не отдельный
-        # список. Акция, уже показанная в «Endet bald», не повторяется в общем
-        # остатке «Weitere Angebote» (безгрупповая секция). Тематические секции
-        # не трогаем — там акция стоит по смыслу своей рубрики.
-        if ending_soon and grouped:
-            _shown = {p.pk for p in ending_soon}
-            grouped = [
-                (k, lbl, [p for p in items if p.pk not in _shown] if not k else items, more, out)
-                for k, lbl, items, more, out in grouped
-            ]
-            grouped = [g for g in grouped if g[2]]
+    # SP-15 (решение владельца 2026-11-03, Л20): полоса — выделение, а не отдельный
+    # список. Акция, уже показанная в «Empfohlen»/«Endet bald», не повторяется в общем
+    # остатке «Weitere Angebote» (безгрупповая секция). Тематические секции
+    # не трогаем — там акция стоит по смыслу своей рубрики.
+    if (ending_soon or featured) and grouped:
+        _shown = {p.pk for p in ending_soon} | {p.pk for p in featured}
+        grouped = [
+            (k, lbl, [p for p in items if p.pk not in _shown] if not k else items, more, out)
+            for k, lbl, items, more, out in grouped
+        ]
+        grouped = [g for g in grouped if g[2]]
 
     # DL-17.4 (A1): «Vorschau» — акции в статусе `scheduled` с будущим стартом.
     # Отдельным запросом (не в `base`): активные и будущие нельзя мешать в одной
     # выдаче — у будущих нет ни countdown, ни покупки, а фасеты «Endet …» им чужие.
-    upcoming_groups = []
     # LB-3: «Vorschau» заменяет блок «Demnächst» без типа (та же выборка).
-    if not has_filters and not list_view and not (block_mode and lb_plan["upcoming"]):
-        _now = timezone.now()
-        upcoming = _attach_lowest_30d(
-            Promotion.objects.filter(status="scheduled", starts_at__gt=_now)
-            .select_related("product")
-            .order_by("starts_at")[:8]
-        )
-        if upcoming:
-            upcoming_groups = _upcoming_buckets(upcoming, timezone.localtime())
+    if show_strips and "upcoming" in plan_strips and not (block_mode and lb_plan["upcoming"]):
+        upcoming_groups = _promo_parts.strip_data("upcoming", now)
     # DL-23 (фидбэк «разделим блоками и сделаем их рядом»): бакетов ≥ 2 и в каждом ≤ 2
     # карточек → блоки колонками в одном ряду (иначе три почти пустых ряда по карточке).
-    upcoming_columns = (
-        len(upcoming_groups)
-        if len(upcoming_groups) >= 2 and all(len(items) <= 2 for _k, _l, items in upcoming_groups)
-        else 0
-    )
+    upcoming_columns = _promo_parts.upcoming_columns(upcoming_groups)
+    by_kind = {"featured": featured, "ending": ending_soon, "upcoming": upcoming_groups}
+    strips = [{"kind": kind, "items": by_kind[kind]} for kind in plan_strips if by_kind[kind]]
 
     def _chip(label, param, value):
         """Чип-ссылка: тумблер своего параметра с carry остальных (состояние в URL)."""
@@ -1041,9 +1045,7 @@ def promotion_list(request):
     # показывать (ни блоков с акциями, ни остатка) → полосы нет, страница прежняя.
     rest_count = promo_page.total if promo_page else len(promotions)
     promo_jump = (
-        _jump_chips(request, lb_cfg, lb_plan, ending_soon, upcoming_groups, grouped, rest_count)
-        if block_mode
-        else []
+        _jump_chips(request, lb_cfg, lb_plan, strips, grouped, rest_count) if block_mode else []
     ) or None
     toolbar_hidden = [
         (k, v)
@@ -1066,6 +1068,7 @@ def promotion_list(request):
             "grouped_promotions": grouped,
             "ending_soon": ending_soon,
             "upcoming_groups": upcoming_groups,
+            "strips": strips,
             "system_chips": system_chips,
             "has_filters": has_filters,
             # STU-18f: счётчик — про ВСЮ выдачу, а не про текущую страницу. Стенд

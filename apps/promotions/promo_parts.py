@@ -162,3 +162,70 @@ def group_parts(cfg, key: str, own_page=None) -> pp.Parts:
             PROMO_GROUP, blocks[host], code=pp.legacy_code(PROMO_GROUP, parts)
         )
     return parts
+
+
+# ───────── FB-33 стопка 21 (21d2): полосы «Empfohlen» · «Endet bald» · «Demnächst» ─────────
+#: Ключи строк страницы `/aktionen/` и одноимённых C-блоков других страниц (`siteconfig`).
+STRIP_FEATURED = "promo_featured"
+STRIP_ENDING = "promo_ending"
+STRIP_UPCOMING = "promo_upcoming"
+STRIP_KEYS = (STRIP_FEATURED, STRIP_ENDING, STRIP_UPCOMING)
+#: вид полосы по ключу (партиал `promo_page/_strip.html`, тег `promo_strip`)
+STRIP_KIND = {STRIP_FEATURED: "featured", STRIP_ENDING: "ending", STRIP_UPCOMING: "upcoming"}
+#: окна и потолки выборок — один источник для страницы, блока и «Liste» (`list_blocks`)
+FEATURED_LIMIT = 4
+ENDING_DAYS = 3
+ENDING_LIMIT = 4
+UPCOMING_LIMIT = 8
+
+
+def strip_plan(rows) -> list[str]:
+    """Полосы страницы акций по порядку её строк: только ВКЛЮЧЁННЫЕ, по одной на ключ
+    (скрытая строка не рисуется). `rows` — `siteconfig.page_rows(cfg, "promos")` (умолчание
+    старого конфига — там же). Порядок строк = порядок полос на странице и чипов
+    Sprungleiste (Л19)."""
+    seen: set[str] = set()
+    plan: list[str] = []
+    for row in rows if isinstance(rows, list) else []:
+        key = row.get("key") if isinstance(row, dict) else None
+        if key in STRIP_KEYS and not row.get("id") and key not in seen:
+            seen.add(key)
+            if row.get("enabled", True):
+                plan.append(STRIP_KIND[key])
+    return plan
+
+
+def strip_data(kind: str, now=None):
+    """Данные полосы — ОДНА функция для страницы акций и C-блока (Л18): та же выборка,
+    цена и «низшая цена 30 дней» — карточкой (`price_layer`), mystery не раскрыт.
+
+    featured/ending — список акций; upcoming — бакеты `[(ключ, подпись, акции)]`.
+    Пусто — полосы нет (пустой «Empfohlen» не рисуется)."""
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from . import public_views
+    from .models import Promotion
+
+    now = now or timezone.now()
+    live = Promotion.objects.filter(Promotion.on_sale_q()).select_related("product")
+    if kind == "featured":
+        qs = live.filter(empfohlen=True).order_by("-created_at")[:FEATURED_LIMIT]
+        return public_views._attach_lowest_30d(qs)
+    if kind == "ending":
+        qs = live.filter(ends_at__gt=now, ends_at__lte=now + timedelta(days=ENDING_DAYS))
+        return public_views._attach_lowest_30d(qs.order_by("ends_at")[:ENDING_LIMIT])
+    if kind == "upcoming":
+        qs = Promotion.objects.filter(status="scheduled", starts_at__gt=now)
+        upcoming = public_views._attach_lowest_30d(
+            qs.select_related("product").order_by("starts_at")[:UPCOMING_LIMIT]
+        )
+        return public_views._upcoming_buckets(upcoming, now) if upcoming else []
+    raise ValueError(kind)
+
+
+def upcoming_columns(groups) -> int:
+    """DL-23: бакетов ≥ 2 и в каждом ≤ 2 карточек → блоки колонками в одном ряду (число
+    колонок), иначе 0 — прежние ленты по одной на ряд."""
+    return len(groups) if len(groups) >= 2 and all(len(g[2]) <= 2 for g in groups) else 0

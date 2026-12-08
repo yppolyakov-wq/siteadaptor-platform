@@ -90,6 +90,10 @@ FAMILIES: tuple[Family, ...] = (
     Family("anfrage", _("Anfrage-Formular"), (("anfrage", SECTION), ("anfrage_ref", REF))),
     Family("message", _("Kontaktformular"), (("message_ref", REF),)),
     Family("rueckruf", _("Rückruf"), (("rueckruf", CBLOCK),)),  # FB-33 стопка 21 (21c2)
+    # FB-33 стопка 21 (21d2): полосы страницы акций — у каждой своя семья из одного члена
+    Family("promo_featured", _("Empfohlen"), (("promo_featured", CBLOCK),)),
+    Family("promo_ending", _("Endet bald"), (("promo_ending", CBLOCK),)),
+    Family("promo_upcoming", _("Demnächst"), (("promo_upcoming", CBLOCK),)),
 )
 
 #: Смена вида внутри семьи без потерь данных (поля у членов общие). Фикс-секция ↔
@@ -234,6 +238,11 @@ LIBRARY: tuple[LibraryEntry, ...] = (
         "inhalt",
         studio=False,
     ),
+    # FB-33 стопка 21 (21d2): полосы страницы акций блоками на других страницах (на самой
+    # странице акций они — её строки: `siteconfig.banned_blocks`); модуль акций выключен — пусто
+    LibraryEntry("promo_featured", "⭐", "", "listen", studio=False, page_only=True),
+    LibraryEntry("promo_ending", "⏳", "", "listen", studio=False, page_only=True),
+    LibraryEntry("promo_upcoming", "🗓", "", "listen", studio=False, page_only=True),
     # FB-33 M5a: поле поиска — блок страницы 404 (где он есть — `siteconfig.banned_blocks`)
     LibraryEntry("site_search", "🔎", "", "inhalt", studio=False),
 )
