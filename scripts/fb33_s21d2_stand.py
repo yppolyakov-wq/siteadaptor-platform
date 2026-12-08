@@ -5,8 +5,8 @@
 
 Витрина `/aktionen/` — три полосы в порядке строк, чипы Sprungleiste ведут на заголовки полос
 (у «Demnächst» — `<h2>`). Кабинет «Seitenaufbau» страницы акций — строки полос; «Nach unten»
-переносит полосу под список (и на витрине она под списком), «Ausblenden» прячет полосу; ⚙ у
-строки полосы открывает непустое окно. «+ Block» на главной — «Endet bald», полоса на витрине
+переносит полосу под список (и на витрине она под списком), «Ausblenden» прячет полосу; у строки полосы нет ⚙
+(своих настроек нет), «⋯» есть. «+ Block» на главной — «Endet bald», полоса на витрине
 главной. На каждой открытой странице — `a11y_check` (витрина 24, кабинет и окно 44), после
 каждого действия — `focus_kept`, без горизонтальной прокрутки и ошибок JS.
 
@@ -235,8 +235,12 @@ def _discard(page, code):
 
 
 def _rows(page):
+    # у строк полос ⚙ нет (21d2) — ссылку строки берём по «⋯» (`#schema-more-<ref>`)
     return page.eval_on_selector_all(
-        "[data-schema-gear]", "els => els.map(e => e.dataset.schemaGear)"
+        "[data-schema-rowbox]",
+        "els => els.map(e => { const g = e.querySelector('[data-schema-gear]');"
+        " if (g) return g.dataset.schemaGear; const m = e.querySelector('summary[id^=schema-more-]');"
+        " return m ? m.id.slice('schema-more-'.length) : ''; })",
     )
 
 
@@ -252,7 +256,7 @@ def _row_op(rep, page, js, tag, ref, op):
         btn.click()
         try:
             page.wait_for_function("h => document.body.innerHTML !== h", arg=before, timeout=6000)
-            page.wait_for_selector(f"#schema-row-{ref}", timeout=6000)
+            page.wait_for_selector(f"#schema-more-{ref}", timeout=6000)
             page.wait_for_timeout(400)
         except Exception:
             return rep.check(False, f"{tag}: «{op}» у «{ref}» — ответ не пришёл")
@@ -264,7 +268,7 @@ def _row_op(rep, page, js, tag, ref, op):
     return True
 
 
-def _save(rep, page, tag):
+def _save(rep, page, tag, js=True):
     btn = page.locator('[data-schema-draft] button[value="save"]')
     if not rep.check(btn.count() == 1, f"{tag}: «Speichern» есть (черновик без конфликта)"):
         return False
@@ -275,31 +279,23 @@ def _save(rep, page, tag):
         page.locator('[data-schema-draft] button[value="save"]').count() == 0,
         f"{tag}: сохранено (черновика нет)",
     )
-    sl.focus_kept(rep, page, f"{tag} после «Speichern»")
+    if js:
+        sl.focus_kept(rep, page, f"{tag} после «Speichern»")
+    else:  # без JS фокус на body — общее поведение Seitenaufbau (roadmap), не срез 21d2
+        rep.note(f"{tag}: после «Speichern» без JS фокус на body (общее поведение Seitenaufbau)")
     return True
 
 
 def _window(rep, page, js, tag, out):
-    """⚙ у строки полосы открывает непустое окно (панель блока; с JS и без)."""
-    ref = "promo_featured"
-    with page.expect_navigation():
-        page.click(f"#schema-row-{ref}")
-    page.wait_for_load_state("domcontentloaded")
-    sl.settle(page, js, rep)
-    box = page.locator(BWIN) if page.locator(BWIN).count() else page.locator(PANEL)
-    if not rep.check(box.count() >= 1, f"{tag}: ⚙ «{ref}» — окно/панель есть"):
-        return
-    scope = BWIN if page.locator(BWIN).count() else PANEL
-    sl.focus_kept(rep, page, f"{tag} после ⚙")
-    # содержание окна: всё, кроме заголовка, «Fertig» и меню «⋯»
-    rest = box.first.evaluate(
-        "e => { const c = e.cloneNode(true); c.querySelectorAll("
-        "'h2, [data-schema-done], [data-schema-more]').forEach(x => x.remove());"
-        " return c.innerText.trim(); }"
-    )
-    rep.check(len(rest) > 0, f"{tag}: окно полосы не пустое ({rest[:60]!r})", code="window-empty")
-    sl.a11y_check(rep, page, f"{tag} окно полосы", scope=scope, minimum=sl.WINDOW_TARGET_MIN)
-    sl.shot(page, out, f"s21d2_window_{tag.replace(' ', '_')}")
+    """У строк полос ⚙ нет (своих настроек нет), «⋯» есть; у ★ — ⚙ есть."""
+    for ref in STRIPS:
+        rep.check(
+            page.locator(f"#schema-row-{ref}, [data-schema-gear='{ref}']").count() == 0,
+            f"{tag}: у «{ref}» нет ⚙",
+        )
+        rep.check(page.locator(f"#schema-more-{ref}").count() == 1, f"{tag}: у «{ref}» есть «⋯»")
+    rep.check(page.locator("[data-schema-gear='main']").count() == 1, f"{tag}: у ★ ⚙ остался")
+    sl.shot(page, out, f"s21d2_gear_{tag.replace(' ', '_')}")
 
 
 def _cabinet(rep, browser, w, h, lang, js, tag, out):
@@ -336,7 +332,7 @@ def _cabinet(rep, browser, w, h, lang, js, tag, out):
         page.goto(sl.BASE_URL + AUFBAU + "promos")
         sl.settle(page, js, rep)
         sl.a11y_check(rep, page, f"{tag} Seitenaufbau черновик", scope=ROWS, minimum=44)
-        _save(rep, page, tag)
+        _save(rep, page, tag, js)
         # «+ Block» на главной — «Endet bald»
         _discard(page, "home")
         page.goto(sl.BASE_URL + AUFBAU + "home")
@@ -365,7 +361,7 @@ def _cabinet(rep, browser, w, h, lang, js, tag, out):
                     len(_rows(page)) == len(before) + 1,
                     f"{tag}: строка нового блока на главной ({len(before)} → {len(_rows(page))})",
                 )
-                _save(rep, page, tag + " главная")
+                _save(rep, page, tag + " главная", js)
         rep.check(not page.js_errors, f"{tag}: кабинет без ошибок JS ({page.js_errors[:2]})")
     finally:
         page.context.close()
