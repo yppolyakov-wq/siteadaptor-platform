@@ -139,7 +139,6 @@ def _storefront_files():
     return sorted(p for p in SF.rglob("*.html"))
 
 
-@pytest.mark.xfail(strict=True, reason="22a: обложка на общем слайдере, без автохода (§11 №4)")
 def test_22a_cover_uses_the_shared_slider_without_autoplay():
     cover = _read("storefront/_archetype_cover.html")
     assert "<script" not in cover and "data-cover-dot" not in cover
@@ -153,13 +152,27 @@ def test_22a_cover_uses_the_shared_slider_without_autoplay():
     assert "toggle.classList.add('hidden')" not in script  # §11 №9: клик — пауза, кнопка остаётся
 
 
-@pytest.mark.xfail(strict=True, reason="22a: шапка категории — точки и стрелки скрыты без JS")
 def test_22a_category_header_hides_controls_without_js():
+    """Стрелки и ряд точек скрыты классом до скрипта; CTA «Request a quote» (попап MEN-11) —
+    не элемент слайдера, замок его не касается (отчёт 22a)."""
     head = _read("storefront/_category_header.html")
-    for tag in re.findall(r"<button[^>]*>", head):
-        assert re.search(r'class="[^"]*\bhidden\b', tag), tag
-    assert 'aria-hidden="true"' in head and "inert" in head
+    arrows = re.findall(r"<button[^>]*data-cat-(?:prev|next)[^>]*>", head)
+    assert len(arrows) == 2
+    for (
+        tag
+    ) in arrows:  # `.sf-slider-arrow` вне слоя utilities — только `!hidden` бьёт его display:flex
+        assert re.search(r'class="[^"]*!hidden\b', tag), tag
+    row = re.search(r"<div[^>]*data-cat-dots[^>]*>", head)
+    assert row and re.search(r'class="[^"]*\bhidden\b', row.group(0)), row
     assert "trans 'Foto' %} {{ forloop.counter" not in head
+    html = render_to_string(
+        "storefront/_category_header.html",
+        {"category_photos": ["/a.jpg", "/b.jpg", "/c.jpg"], "current_category": "Brot"},
+    )
+    imgs = re.findall(r"<img[^>]*data-cat-slide[^>]*>", html)
+    assert len(imgs) == 3
+    assert "aria-hidden" not in imgs[0] and " inert" not in imgs[0]
+    assert all('aria-hidden="true"' in t and " inert" in t for t in imgs[1:]), imgs
 
 
 @pytest.mark.xfail(strict=True, reason="22b: фейды баннера под prefers-reduced-motion")
