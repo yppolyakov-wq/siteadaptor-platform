@@ -200,3 +200,78 @@ def test_no_warning_below_the_mark_or_twice_in_the_same_band_or_for_the_coordina
         m.decision({"transcript_path": low["transcript_path"], "tool_input": {"command": "ls"}})
         is None
     )
+
+
+# --- T-44: разбор сессии 21-3 -------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        # 21d2: список файлов эталонов собран подстановкой — это файлы поимённо, а не каталог
+        "uv run pytest $(grep -rl golden_ apps/catalog/tests/) -n 0 --reuse-db",
+        "uv run pytest `git diff --name-only origin/main -- '*test_*.py'` -q",
+    ],
+)
+def test_file_list_from_a_substitution_is_not_a_wide_run(command):
+    assert not _mod().wide_run(command)
+
+
+def test_reviewer_may_run_a_test_directory_but_not_everything():
+    # 21g: ревьюеру отказали в прогоне эталонов карточек — HIGH `{{ muted }}` показал только CI (167 ✗)
+    m = _mod()
+    for kind in ("django-reviewer", "a11y-architect", "silent-failure-hunter"):
+        who = {"agent_id": "r1", "agent_type": kind}
+        run = {"tool_input": {"command": "uv run pytest apps/catalog/tests -k golden -n 0 -q"}}
+        assert m.decision({**who, **run}) is None, kind
+        for wide in ("uv run pytest -q", "uv run python scripts/preflight.py"):
+            found = m.decision({**who, "tool_input": {"command": wide}})
+            assert found["hookSpecificOutput"]["permissionDecision"] == "deny", (kind, wide)
+    executor = {"agent_id": "e1", "agent_type": "general-purpose"}
+    found = m.decision({**executor, "tool_input": {"command": "uv run pytest apps/catalog/tests"}})
+    assert found["hookSpecificOutput"]["permissionDecision"] == "deny"
+
+
+def test_refusals_and_warnings_are_journalled_and_reported_by_role(tmp_path):
+    # §16 передачи 21-3 насчитал один широкий прогон, в ленте их два: счёт вёлся по памяти
+    m = _mod()
+    base = _transcript(tmp_path, "e1", 190_000, 203_000)
+    session = base["transcript_path"]
+    m.decision({**base, "agent_type": "general-purpose", "tool_input": {"command": "ls"}})
+    m.decision(
+        {
+            "transcript_path": session,
+            "agent_id": "e2",
+            "agent_type": "general-purpose",
+            "tool_input": {"command": "uv run pytest apps/core -q"},
+        }
+    )
+    m.decision(
+        {
+            "transcript_path": session,
+            "agent_id": "r1",
+            "agent_type": "django-reviewer",
+            "tool_input": {"command": "uv run pytest -q"},
+        }
+    )
+    m.decision({"transcript_path": session, "tool_input": {"command": "git commit --no-verify"}})
+    m.decision({"transcript_path": session, "tool_input": {"command": "ls"}})  # не событие
+    rows = m.journal(session)
+    assert [r["kind"] for r in rows] == ["near", "wide", "wide", "no_verify"]
+    assert rows[1]["command"].startswith("uv run pytest apps/core")
+    text = m.report(session)
+    assert "исполнители" in text and "ревьюеры" in text and "координатор" in text
+    line = next(ln for ln in text.splitlines() if "Широкий прогон" in ln)
+    assert "исполнители 1" in line and "ревьюеры 1" in line
+
+
+def test_journal_failure_does_not_block_the_decision(tmp_path):
+    m = _mod()
+    found = m.decision(
+        {
+            "transcript_path": str(tmp_path / "нет" / "s.jsonl"),
+            "agent_id": "e1",
+            "tool_input": {"command": "uv run pytest -q"},
+        }
+    )
+    assert found["hookSpecificOutput"]["permissionDecision"] == "deny"

@@ -303,3 +303,12 @@ def test_brief_carries_the_rules_from_the_review_of_session_21_2():
     text = _brief("M6b")
     assert "с 250 тыс. агенту остаётся только git" in text
     assert "прогон ветки СРЕЗА" in text and "верхняя граница" in text
+
+
+def test_brief_carries_the_rules_from_the_review_of_session_21_3():
+    # T-44: счёт отказов — из журнала перехватчика, а не по памяти; ревьюеру — эталоны по каталогу;
+    # замок до правки и «ложная находка» только после запуска.
+    text = _brief("M6b")
+    assert "agent-guard.py --report" in text
+    assert "ревьюеру" in text and "каталог" in text
+    assert "ложной" in text and "запуск" in text
