@@ -479,11 +479,22 @@ def test_small_link_lines_still_point_at_links():
         assert "<a " in _read(rel).splitlines()[n - 1], (rel, n)
 
 
-@pytest.mark.xfail(strict=True, reason="22e1/22e2: цели 24 px (§11 №8)")
-def test_22e_standalone_links_are_24px():
-    for rel, n in SMALL_LINKS:
+def _assert_24px(links):
+    for rel, n in links:
         line = _read(rel).splitlines()[n - 1]
         assert "min-h-[24px]" in line and re.search(r"\binline-(?:flex|block)\b", line), (rel, n)
+
+
+def test_22e1_standalone_links_are_24px():
+    _assert_24px(SMALL_LINKS[:6])
+
+
+def test_22e2_standalone_links_are_24px():
+    _assert_24px(SMALL_LINKS[6:])
+
+
+def test_22e_standalone_links_are_24px():
+    _assert_24px(SMALL_LINKS)
 
 
 #: вне стопки, roadmap 22-anfrage-star (пара «*» + sr-only в анкете верна)

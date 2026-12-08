@@ -69,7 +69,7 @@ Sperrgut) — честный текст, а не обещание самовыв
       <div class="sm:col-span-2">
         <label class="block text-sm font-medium mb-1" for="ff-pref-{{ forloop.counter }}">{% trans "Nummer der Abholstelle" %}</label>
         <input id="ff-pref-{{ forloop.counter }}" name="point_ref" type="text" class="w-full rounded-lg border border-gray-300 px-3 py-2"{% if shipping_options|length != 1 %} disabled{% endif %}>
-        {% if o.finder %}<a href="{{ o.finder }}" target="_blank" rel="noopener" class="text-xs text-indigo-700 underline mt-1 inline-block">{% trans "Abholstelle finden" %} ↗</a>{% endif %}
+        {% if o.finder %}<a href="{{ o.finder }}" target="_blank" rel="noopener" class="text-xs text-indigo-700 underline mt-1 inline-flex min-h-[24px] items-center">{% trans "Abholstelle finden" %} ↗</a>{% endif %}
       </div>
       {% if o.needs_postnummer %}
         <div class="sm:col-span-2">
