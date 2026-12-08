@@ -1,8 +1,9 @@
 """FB-33 M5c-4m (C3m): экран «Menü» открывается на вкладке из адреса `?tab=`.
 
 План `docs/fb33-stack11-plan-2026-11-23.md` §2 C3m, §4 C3m, §8.1 L4. Вкладку выбирает
-сервер (белый список `top`/`bottom`/`footer`, иначе `top`): `aria-selected` кнопок и
+сервер (белый список `top`/`bottom`/`footer`, иначе `top`): `aria-current` ссылки вкладки и
 `hidden` панелей — в разметке, без display-класса на панели (иначе `hidden` перебит).
+Ст.22 22g: вкладки — ссылки `?tab=` в `<nav>`; tablist (`aria-selected`) строит скрипт.
 Форма несёт `tab`, POST возвращает на ту же вкладку. Без параметра разметка вкладок —
 как до правки (байт в байт).
 """
@@ -23,16 +24,15 @@ pytestmark = pytest.mark.django_db
 
 TABS = ("top", "bottom", "footer")
 
-# Разметка вкладок и открывающие теги панелей без параметра (de): как до C3m, плюс связка
-# вкладка ↔ панель по ревью a11y (`id`, `aria-controls`, `role=tabpanel`, `aria-labelledby`).
+# Разметка вкладок и открывающие теги панелей без параметра (de). Ст.22 22g: ссылки `?tab=`
+# в `<nav>` (`aria-current` у текущей); связка вкладка ↔ панель — `id` ссылки и
+# `aria-labelledby` панели, `role=tab`/`aria-controls`/`aria-selected` ставит скрипт.
 BEFORE_TABS = (
-    '<button type="button" class="ui-tab" role="tab" id="menu-tab-top" '
-    'aria-controls="menu-pane-top" data-tab="top" aria-selected="true">Kopfzeile</button>\n'
-    '    <button type="button" class="ui-tab" role="tab" id="menu-tab-bottom" '
-    'aria-controls="menu-pane-bottom" data-tab="bottom" '
-    'aria-selected="false">Untere Leiste (Handy)</button>\n'
-    '    <button type="button" class="ui-tab" role="tab" id="menu-tab-footer" '
-    'aria-controls="menu-pane-footer" data-tab="footer" aria-selected="false">Fußzeile</button>'
+    '<a class="ui-tab" href="?tab=top" id="menu-tab-top" data-tab="top" '
+    'aria-current="page">Kopfzeile</a>\n'
+    '    <a class="ui-tab" href="?tab=bottom" id="menu-tab-bottom" '
+    'data-tab="bottom">Untere Leiste (Handy)</a>\n'
+    '    <a class="ui-tab" href="?tab=footer" id="menu-tab-footer" data-tab="footer">Fußzeile</a>'
 )
 BEFORE_PANES = [
     '<div data-pane="top" role="tabpanel" id="menu-pane-top" aria-labelledby="menu-tab-top">',
@@ -77,7 +77,7 @@ def _post(tenant, data):
 
 
 def _tab_button(body, key):
-    m = re.search(rf'<button[^>]*data-tab="{key}"[^>]*>', body)
+    m = re.search(rf'<a [^>]*data-tab="{key}"[^>]*>', body)
     assert m, key
     return m.group(0)
 
@@ -89,7 +89,7 @@ def _pane(body, key):
 
 
 def _selected(body):
-    return [k for k in TABS if 'aria-selected="true"' in _tab_button(body, k)]
+    return [k for k in TABS if 'aria-current="page"' in _tab_button(body, k)]
 
 
 def _open_panes(body):
@@ -122,9 +122,10 @@ def test_menu_tab_whitelist(junk):
 def test_menu_footer_tab_nojs():
     tenant = TenantFactory(schema_name="public", slug="m5c3mfoot", name="M")
     body = _get(tenant, "?tab=footer")
-    assert 'aria-selected="true"' in _tab_button(body, "footer")
+    assert 'aria-current="page"' in _tab_button(body, "footer")
     for k in ("top", "bottom"):
-        assert 'aria-selected="false"' in _tab_button(body, k)
+        assert "aria-current" not in _tab_button(body, k)
+        assert f'href="?tab={k}"' in _tab_button(body, k)
         assert re.search(r"\shidden(\s|>)", _pane(body, k))
     footer = _pane(body, "footer")
     assert "hidden" not in footer
@@ -179,19 +180,23 @@ def test_js_takes_initial_tab_from_dom_and_syncs_hidden_field():
 
 @pytest.mark.parametrize("key", TABS)
 def test_tabs_aria_linked_to_panes(key):
-    """Вкладка знает свою панель (`aria-controls`), панель — `role=tabpanel` с именем
-    вкладки (`aria-labelledby`); список вкладок — `div role=tablist`, не `nav`
-    (роль снимала бы ориентир навигации)."""
+    """Панель — `role=tabpanel` с именем вкладки (`aria-labelledby` на `id` ссылки). Ст.22 22g:
+    на сервере — `<nav>` ссылок без роли tablist; скрипт переносит ссылки в `div role=tablist`
+    (у `nav` роль снимала бы ориентир навигации) и ставит `aria-controls` на панель."""
     tenant = TenantFactory(schema_name="public", slug=f"m5c3maria{key}", name="M")
     body = _get(tenant, f"?tab={key}")
     btn, pane = _tab_button(body, key), _pane(body, key)
     assert f'id="menu-tab-{key}"' in btn
-    assert f'aria-controls="menu-pane-{key}"' in btn
     assert 'role="tabpanel"' in pane
     assert f'id="menu-pane-{key}"' in pane
     assert f'aria-labelledby="menu-tab-{key}"' in pane
-    assert re.search(r'<div[^>]*role="tablist"', body)
-    assert not re.search(r'<nav[^>]*role="tablist"', body)
+    assert re.search(r"<nav [^>]*data-menu-tabs", body)
+    assert 'role="tablist"' not in body.split("<script>")[0]
+    import pathlib
+
+    src = pathlib.Path("templates/tenant/site_menu.html").read_text()
+    assert 'document.createElement("div")' in src and 'setAttribute("role", "tablist")' in src
+    assert '"menu-pane-" + a.dataset.tab' in src
 
 
 def test_no_dead_menu_tabs_context():

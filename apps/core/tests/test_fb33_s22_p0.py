@@ -256,7 +256,6 @@ def test_22f_required_marks_go_through_one_include():
     assert (SF / "_required_mark.html").exists()
 
 
-@pytest.mark.xfail(strict=True, reason="22g: «Hauptliste» без повтора, «Menü» без <noscript>-дубля")
 def test_22g_cabinet_hauptliste_and_menu_tabs():
     schema = _read("tenant/site_schema.html")
     assert "Die Hauptliste lässt sich nicht ausblenden oder entfernen." not in schema
