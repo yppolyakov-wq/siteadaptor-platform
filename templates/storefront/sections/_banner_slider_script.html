@@ -40,7 +40,7 @@
     function label() {
       if (!toggle) return;
       toggle.setAttribute('aria-label', paused ? toggle.dataset.labelPlay : toggle.dataset.labelPause);
-      if (icon) icon.textContent = paused ? '\u25B6' : '\u275A\u275A';
+      if (icon) icon.textContent = paused ? '\u25B6\uFE0E' : '\u275A\uFE0E\u275A\uFE0E';
     }
     function manual(n) {
       stop(); paused = true; label(); show((n + slides.length) % slides.length);

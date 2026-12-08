@@ -860,17 +860,20 @@ input[type="datetime-local"] {
 .sf-slider-dot { width: 1.5rem; height: 1.5rem; display: inline-flex; align-items: center; justify-content: center; border-radius: 9999px; background: transparent; border: 0; padding: 0; cursor: pointer; }
 /* FB-33 22b: неактивная точка #6b7280 (4,8:1 на белом), активная — пилюля: состояние формой, не только цветом. */
 .sf-slider-dot::before { content: ""; width: .5rem; height: .5rem; border-radius: 9999px; background: #6b7280; }
-.sf-slider-dot.is-on::before { width: 1rem; background: var(--accent, #111827); }
-.sf-slider-dot:focus-visible { outline: 2px solid var(--accent, #4f46e5); outline-offset: 0; }
+.sf-slider-dot.is-on::before { width: 1rem; background: var(--accent, #111827); box-shadow: 0 0 0 1px #111827; }
+/* ревью 22b M3: фокус — двойное кольцо (белое + тёмное), как у [data-cat-dot], не акцентом */
+.sf-slider-dot:focus-visible, .sf-slider-pause:focus-visible { outline: 2px solid #fff; outline-offset: 0; box-shadow: 0 0 0 4px rgba(0,0,0,.55); }
 /* FB-33 22b (WCAG 2.2.2): пауза автохода ленты — создаёт JS, только при data-sf-speed и без reduce;
    видна без наведения, 24×24 в ряду точек слева. */
 .sf-slider-pause { position: absolute; left: 0; bottom: 0; width: 1.5rem; height: 1.5rem; display: inline-flex; align-items: center; justify-content: center; border-radius: 9999px; background: #fff; color: #111827; border: 1px solid #6b7280; padding: 0; font-size: .625rem; line-height: 1; cursor: pointer; z-index: 2; }
-.sf-slider-pause:focus-visible { outline: 2px solid var(--accent, #4f46e5); outline-offset: 2px; }
 .sf-slider-single .sf-slider-pause { display: none; }
+/* ревью 22b M2: кнопка не наезжает на первую точку на 320 px */
+.sf-slider-has-pause .sf-slider-dots { padding-inline: 2rem; }
 /* M3-9d: точки шапки категории лежат на фото (обложка с FB-33 22a — на общем слайдере) — кольцо белое с тёмной обводкой */
 [data-cat-dot]:focus-visible { outline: 2px solid #fff; outline-offset: 0; box-shadow: 0 0 0 4px rgba(0,0,0,.55); }
 .dark .sf-slider-arrow { background: #1f2937; color: #f9fafb; border-color: #374151; }
 .dark .sf-slider-dot:not(.is-on)::before { background: #9ca3af; }
+.dark .sf-slider-dot.is-on::before { box-shadow: 0 0 0 1px #f9fafb; }
 .dark .sf-slider-pause { background: #1f2937; color: #f9fafb; border-color: #9ca3af; }
 /* DL-16.4 P2: листание фото на карточке товара ([data-card-imgs]) — стрелки при наведении,
    точки поверх фото, свайп нативный (JS). */

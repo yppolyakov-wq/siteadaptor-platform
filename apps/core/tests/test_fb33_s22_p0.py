@@ -287,7 +287,8 @@ def test_22b_strip_pause_button_is_built_by_js_only_when_autoplay_runs():
     assert "Math.min(12, Math.max(4," in js  # интервал зажат, как у баннера (ревью L3)
     step = js[js.index("function step()") : js.index("function start()")]
     assert "!strip.isConnected" in step and 'removeEventListener("visibilitychange", onVis)' in step
-    vis = js[js.index('"visibilitychange"') :].split("\n", 1)[0]
+    assert 'document.addEventListener("visibilitychange", onVis)' in js
+    vis = js[js.index("function onVis()") :].split("\n", 1)[0]
     assert "held" in vis
     assert "next.click()" not in js  # шаг автохода не изображает клик посетителя
 
