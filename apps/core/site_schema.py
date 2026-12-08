@@ -4137,8 +4137,21 @@ def toggle_allowed(item, rows_host: str) -> bool:
         return False
     in_place = key in detail_parts.in_place_keys(rows_host)
     # FB-33 стопка 21 (21d2): полосы страницы акций — встроенные строки, но скрываются
-    strip = rows_host == "promos" and key in siteconfig.PROMO_STRIP_KEYS
+    strip = _is_promo_strip(item, rows_host)
     return anchor or in_place or strip or key not in siteconfig.page_builtin_keys(rows_host)
+
+
+def _is_promo_strip(item, rows_host: str) -> bool:
+    """FB-33 стопка 21 (21d2): встроенная строка полосы страницы акций («Empfohlen», «Endet
+    bald», «Demnächst») — двигается и скрывается, как раздел (`mutate`, `toggle_allowed`)."""
+    from apps.tenants import siteconfig
+
+    return (
+        rows_host == "promos"
+        and isinstance(item, dict)
+        and not item.get("id")
+        and item.get("key") in siteconfig.PROMO_STRIP_KEYS
+    )
 
 
 #: FB-33 M5c-1: потолок длины поля позиции `after` (id блока — 12 знаков, ключи короче)
@@ -4351,11 +4364,17 @@ def mutate(
     if not item.get("id") and item.get("key") in detail_parts.pinned_keys(rows_host):
         raise SchemaError("fixed")  # FB-33 M2h: позиции, форма, итог корзины — неподвижны
     before_move = list(items) if anchor and op in ("up", "down", "move") else None
+    # FB-33 стопка 21 (21d2, ревью H1): строка полосы страницы акций двигается (до ★ — над
+    # списком, после — под ним) и скрывается (`toggle_allowed`); прочее ей нельзя
+    strip = _is_promo_strip(item, rows_host)
+    if strip and op not in ("up", "down", "move", "toggle"):
+        raise SchemaError("fixed")
     pinned = (
         not item.get("id")
         and not main
         and not anchor
         and not in_place
+        and not strip
         and item.get("key") in siteconfig.page_builtin_keys(rows_host)
     )
     # FB-30.16 R4: блок «Kategorien» каталога прикреплён к ★ (стоит прямо над ним, как на

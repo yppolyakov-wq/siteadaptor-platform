@@ -1989,6 +1989,15 @@ def main_list_sequence(host, blocks) -> list:
         if CATALOG_HEAD_KEY in pinned:
             blocks.insert(0, pinned.pop(CATALOG_HEAD_KEY))
         at = next((i for i, b in enumerate(blocks) if is_main_marker(b)), None)
+        # FB-33 стопка 21 (21d2, ревью M4): полосы прямо над ★ витрина рисует под навигацией
+        # групп (в сетке списка) — навигация встаёт над ними
+        while (
+            host == "promos"
+            and at
+            and not blocks[at - 1].get("id")
+            and blocks[at - 1].get("key") in PROMO_STRIP_KEYS
+        ):
+            at -= 1
         for row in pinned.values():
             if at is None:
                 blocks.insert(0, row)
@@ -2028,14 +2037,21 @@ def page_rows(config: dict, host: str) -> list:
         isinstance(b, dict) and b.get("key") == RUECKRUF_BLOCK for b in rows
     ):
         rows.append(rueckruf_default_row())
-    # FB-33 стопка 21 (21d2, ревью плана №5): «Promos» без строк полос (старый конфиг) —
-    # полосы стоят умолчанием сразу после маркера списка (нет маркера — в начале): так их
-    # рисовал шаблон. Строка сохранена, в том числе скрытая, — ровно она.
+    # FB-33 стопка 21 (21d2, ревью плана №5; ревью среза H1/M4): «Promos» без строк полос
+    # (старый конфиг) — полосы стоят умолчанием сразу ПЕРЕД маркером списка: витрина рисует
+    # строки полос до ★ над списком (как их рисовал шаблон), после ★ — под ним. Маркера нет
+    # (неявный ★ стоит первым, блоки под списком) — полосы и ★ встают в начало. Строка
+    # сохранена, в том числе скрытая, — ровно она. Переноса данных нет (деплой-шаг
+    # `page_axes_migration.template_rows` умолчания не материализует).
     if host == "promos" and not any(
         isinstance(b, dict) and b.get("key") in PROMO_STRIP_KEYS for b in rows
     ):
-        at = next((i + 1 for i, b in enumerate(rows) if is_main_marker(b)), 0)
-        rows[at:at] = [promo_strip_row(key) for key in PROMO_STRIP_DEFAULT_ORDER]
+        defaults = [promo_strip_row(key) for key in PROMO_STRIP_DEFAULT_ORDER]
+        at = next((i for i, b in enumerate(rows) if is_main_marker(b)), None)
+        if at is None:
+            rows[0:0] = [*defaults, {"key": MAIN_LIST_KEY}]
+        else:
+            rows[at:at] = defaults
     return rows
 
 

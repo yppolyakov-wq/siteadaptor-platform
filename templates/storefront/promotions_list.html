@@ -186,4 +186,7 @@ show_listing_toolbar). Строка остаётся только над тем,
 {% endblock %}
 
 {% block listing_before %}{% promo_blocks promo_group_key part="before" %}{% endblock %}
-{% block listing_after %}{% promo_blocks promo_group_key %}{% endblock %}
+{# FB-33 21d2 (ревью H1/M4): строки полос после ★ — под списком, перед блоками под ним #}
+{% block listing_after %}{% for strip in strips_after %}
+    {% include "storefront/promo_page/_strip.html" with strip_kind=strip.kind strip_items=strip.items strip_columns=upcoming_columns strip_jump=promo_jump %}
+  {% endfor %}{% promo_blocks promo_group_key %}{% endblock %}

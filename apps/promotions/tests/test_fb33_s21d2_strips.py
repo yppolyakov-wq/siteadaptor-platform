@@ -131,7 +131,7 @@ def test_strip_rows_are_kept_on_promos_one_per_key():
 def test_page_rows_default_strips_when_none_stored():
     cfg = siteconfig.normalize({})
     keys = [r["key"] for r in siteconfig.page_rows(cfg, "promos")]
-    assert keys == [FEATURED, ENDING, UPCOMING]
+    assert keys == [FEATURED, ENDING, UPCOMING, "main"]  # ревью M4: над списком
     saved = siteconfig.normalize({"page_blocks": {"promos": [_row(ENDING, False), MAIN]}})
     keys = [(r["key"], r.get("enabled")) for r in siteconfig.page_rows(saved, "promos")]
     assert keys == [(ENDING, False), ("main", None)]  # сохранённая строка — ровно она
@@ -330,15 +330,12 @@ def test_empty_c_block_draws_nothing():
 
 
 # ──────────────── ревью 21d2: порядок строк полос (django H1/M4, a11y M2) ────────────────
-#: красные замки до правки (strict xfail снимается тем же коммитом, что и правка)
-_RED_ORDER = pytest.mark.xfail(strict=True, reason="ревью 21d2 H1/M4: полосы не двигаются")
 
 
 def _strip_keys(rows):
     return [r.get("key") for r in rows if r.get("key") in (FEATURED, ENDING, UPCOMING, "main")]
 
 
-@_RED_ORDER
 def test_strip_row_moves_in_the_schema():
     """H1: «nach unten» у «Empfohlen» в «Seitenaufbau» меняет порядок строк."""
     from apps.core import site_schema
@@ -348,7 +345,6 @@ def test_strip_row_moves_in_the_schema():
     assert [k for k in _strip_keys(items) if k != "main"] == [ENDING, FEATURED, UPCOMING]
 
 
-@_RED_ORDER
 def test_schema_arrows_agree_with_mutate():
     """H1: строка полосы с активной стрелкой — `mutate` с этим шагом не отказывает."""
     from apps.core import site_schema
@@ -365,7 +361,6 @@ def test_schema_arrows_agree_with_mutate():
                 site_schema.mutate(items, "promos", op, ref=b["ref"])
 
 
-@_RED_ORDER
 def test_default_strips_stand_before_the_main_marker():
     """M4: умолчание старого конфига — над списком (так полосы рисует витрина)."""
     keys = _strip_keys(siteconfig.page_rows(siteconfig.normalize({}), "promos"))
@@ -384,7 +379,6 @@ def test_strip_row_before_marker_is_drawn_above_the_list():
     assert body.index("data-ending-soon") < body.index('data-grid="promo_list"')
 
 
-@_RED_ORDER
 def test_strip_row_after_marker_is_drawn_under_the_list():
     """a11y M2: строка полосы под ★ — полоса под основным списком."""
     t = _tenant(page_blocks={"promos": [MAIN, _row(ENDING)]})
@@ -397,7 +391,6 @@ def test_strip_row_after_marker_is_drawn_under_the_list():
 # ──────────────── ревью 21d2 M5: деплой-шаг `materialize_page_axes` ────────────────
 
 
-@pytest.mark.xfail(strict=True, reason="ревью 21d2 M5: шаг материализует умолчания полос")
 def test_materialize_step_keeps_already_moved_promo_template():
     """Сайт со старым `promo_page_style`, строки которого шаг уже перенёс до 21d2: повторный
     прогон — SAME, конфиг не меняется (умолчания полос — не перенос)."""

@@ -195,6 +195,18 @@ def strip_plan(rows) -> list[str]:
     return plan
 
 
+def strip_sides(rows) -> tuple[list[str], list[str]]:
+    """Полосы над основным списком и под ним (ревью 21d2 H1/M4): строки полос до маркера ★ —
+    над списком, после — под ним (без маркера всё под списком, как у блоков,
+    `siteconfig.split_at_main`); внутри каждой части — порядок строк (`strip_plan`)."""
+    from apps.tenants import siteconfig
+
+    above, below = siteconfig.split_at_main(rows if isinstance(rows, list) else [])
+    seen = {row.get("key") for row in above if isinstance(row, dict) and not row.get("id")}
+    below = [r for r in below if not (isinstance(r, dict) and r.get("key") in seen)]
+    return strip_plan(above), strip_plan(below)
+
+
 def strip_data(kind: str, now=None):
     """Данные полосы — ОДНА функция для страницы акций и C-блока (Л18): та же выборка,
     цена и «низшая цена 30 дней» — карточкой (`price_layer`), mystery не раскрыт.

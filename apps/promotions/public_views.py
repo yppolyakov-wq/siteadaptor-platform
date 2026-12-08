@@ -617,12 +617,12 @@ def _page_carry(request) -> str:
     return f"{encoded}&" if encoded else ""
 
 
-def _jump_chips(request, cfg, plan, strips, grouped, rest_count):
+def _jump_chips(request, cfg, plan, strips, grouped, rest_count, strips_after):
     """LB-3 (план §12.5): чипы Sprungleiste — разделы страницы в порядке показа.
 
-    Блоки над основным списком → полосы («Empfohlen», «Ending soon», «Demnächst») в порядке
-    строк страницы (21d2, Л19) → секции остатка (или весь остаток одним чипом, если секций
-    нет) → блоки под списком. Блок, которому нечего показать, на странице не рисуется — и
+    Блоки над основным списком → полосы над ним («Empfohlen», «Ending soon», «Demnächst») в
+    порядке строк страницы (21d2, Л19) → секции остатка (или весь остаток одним чипом, если
+    секций нет) → полосы под списком (строки после ★) → блоки под списком. Блок, которому нечего показать, на странице не рисуется — и
     чипа у него нет. Счётчик — сколько карточек увидит посетитель, перейдя к разделу.
     """
     from apps.core import list_blocks
@@ -639,25 +639,28 @@ def _jump_chips(request, cfg, plan, strips, grouped, rest_count):
                     {"anchor": f"lb-{block['id']}", "label": lb["label"], "count": len(lb["items"])}
                 )
 
+    def _strips(rows):
+        for strip in rows:
+            kind, items = strip["kind"], strip["items"]
+            if kind == "featured":
+                chips.append(
+                    {"anchor": "aktionen-empfohlen", "label": _("Empfohlen"), "count": len(items)}
+                )
+            elif kind == "ending":
+                chips.append(
+                    {"anchor": "aktionen-bald", "label": _("Ending soon"), "count": len(items)}
+                )
+            else:
+                chips.append(
+                    {
+                        "anchor": "aktionen-vorschau",
+                        "label": _("Demnächst"),
+                        "count": sum(len(group) for _key, _label, group in items),
+                    }
+                )
+
     _blocks(plan["above"])
-    for strip in strips:
-        kind, items = strip["kind"], strip["items"]
-        if kind == "featured":
-            chips.append(
-                {"anchor": "aktionen-empfohlen", "label": _("Empfohlen"), "count": len(items)}
-            )
-        elif kind == "ending":
-            chips.append(
-                {"anchor": "aktionen-bald", "label": _("Ending soon"), "count": len(items)}
-            )
-        else:
-            chips.append(
-                {
-                    "anchor": "aktionen-vorschau",
-                    "label": _("Demnächst"),
-                    "count": sum(len(group) for _key, _label, group in items),
-                }
-            )
+    _strips(strips)
     if grouped:
         for i, (_key, label, items, _more, _out) in enumerate(grouped, start=1):
             chips.append(
@@ -665,6 +668,7 @@ def _jump_chips(request, cfg, plan, strips, grouped, rest_count):
             )
     elif rest_count:
         chips.append({"anchor": "aktionen-rest", "label": _("More offers"), "count": rest_count})
+    _strips(strips_after)
     _blocks(plan["below"])
     return chips
 
@@ -878,7 +882,8 @@ def promotion_list(request):
     # скрытие — `promo_parts.strip_plan`); нет сохранённой строки — как раньше (умолчание
     # `siteconfig.page_rows`). Данные — одна функция `promo_parts.strip_data` (её же зовёт
     # C-блок). Только без фильтров и не в виде «Liste».
-    plan_strips = _promo_parts.strip_plan(siteconfig.page_rows(cfg, "promos"))
+    strips_above, strips_below = _promo_parts.strip_sides(siteconfig.page_rows(cfg, "promos"))
+    plan_strips = strips_above + strips_below
     show_strips = not has_filters and not list_view
     now = timezone.now()
     featured, ending_soon, upcoming_groups = [], [], []
@@ -926,7 +931,9 @@ def promotion_list(request):
     # карточек → блоки колонками в одном ряду (иначе три почти пустых ряда по карточке).
     upcoming_columns = _promo_parts.upcoming_columns(upcoming_groups)
     by_kind = {"featured": featured, "ending": ending_soon, "upcoming": upcoming_groups}
-    strips = [{"kind": kind, "items": by_kind[kind]} for kind in plan_strips if by_kind[kind]]
+    # ревью 21d2 H1/M4: строки полос до ★ — над списком, после ★ — под ним
+    strips = [{"kind": k, "items": by_kind[k]} for k in strips_above if by_kind[k]]
+    strips_after = [{"kind": k, "items": by_kind[k]} for k in strips_below if by_kind[k]]
 
     def _chip(label, param, value):
         """Чип-ссылка: тумблер своего параметра с carry остальных (состояние в URL)."""
@@ -1045,7 +1052,9 @@ def promotion_list(request):
     # показывать (ни блоков с акциями, ни остатка) → полосы нет, страница прежняя.
     rest_count = promo_page.total if promo_page else len(promotions)
     promo_jump = (
-        _jump_chips(request, lb_cfg, lb_plan, strips, grouped, rest_count) if block_mode else []
+        _jump_chips(request, lb_cfg, lb_plan, strips, grouped, rest_count, strips_after)
+        if block_mode
+        else []
     ) or None
     toolbar_hidden = [
         (k, v)
@@ -1069,6 +1078,7 @@ def promotion_list(request):
             "ending_soon": ending_soon,
             "upcoming_groups": upcoming_groups,
             "strips": strips,
+            "strips_after": strips_after,
             "system_chips": system_chips,
             "has_filters": has_filters,
             # STU-18f: счётчик — про ВСЮ выдачу, а не про текущую страницу. Стенд
