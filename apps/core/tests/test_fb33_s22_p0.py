@@ -187,6 +187,28 @@ def test_22c_no_low_contrast_amber_in_storefront():
     assert _amber_hits() == []
 
 
+C1_FILES = (
+    "storefront/event_detail.html",
+    "storefront/_detail_buybar.html",
+    "storefront/_event_card.html",
+    "storefront/sections/_hero_tiles.html",
+    "storefront/sections/_hero_widget.html",
+    "storefront/cart.html",
+    "storefront/_stay_calendar.html",
+)
+
+
+def test_22c1_amber_in_slice_files_is_700():
+    """22c1: файлы среза без amber-500/600; белый текст на янтаре — только на amber-700."""
+    for rel in C1_FILES:
+        text = _read(rel)
+        assert not AMBER.search(text), rel
+        for line in text.splitlines():
+            if re.search(r"\bbg-amber-\d+\b", line) and "text-white" in line:
+                assert re.search(r"\bbg-amber-700\b", line), f"{rel}: {line.strip()}"
+            assert "hover:bg-amber-700" not in line, f"{rel}: hover должен быть amber-800"
+
+
 @pytest.mark.xfail(
     strict=True, reason="22c2: строка права, часы, шевроны подвала — gray-500 (§11 №2)"
 )
