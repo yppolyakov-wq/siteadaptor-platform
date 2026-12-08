@@ -292,3 +292,24 @@ def test_review_a11y_m1_nojs_return_anchor_after_answer_is_the_type_select():
     assert block_window.felder_type_anchor({"f_type_no": "q1"}) == "ff-q-q1-type"
     assert block_window.felder_type_anchor({"f_type_ok": "q1;x"}) == ""
     assert block_window.felder_type_anchor({}) == ""
+
+
+@XF
+def test_review_v2_ask_anchor_only_for_felder_posts_without_notes():
+    """Проверочный круг M-2: пока `form_ask` висит, POST другого блока (без полей типа вопросов)
+    якорь вопроса не получает — блока на странице может не быть."""
+    b = _browser()
+    _edit(b, q_q1_type="textarea")
+    other = next(it["id"] for it in _draft(b)["items"] if it.get("id") and it["id"] != "form")
+    resp, msgs = b.post(
+        seite="anfrage",
+        ref=other,
+        op="toggle",
+        panel_present="1",
+        wopen="openOther",
+    )
+    assert "form_ask" in _draft(b), msgs
+    assert not resp["Location"].endswith("-ask")
+    # а сам POST «Felder» с вопросом — по-прежнему на блок
+    resp, _ = _edit(b, q_q1_type="textarea", mode_description="req")
+    assert resp["Location"].endswith("#ff-q-q1-ask")

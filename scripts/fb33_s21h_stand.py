@@ -179,6 +179,30 @@ def _keyboard(rep, page, tag):
         )
 
 
+def _esc_after_arrows(rep, page, tag):
+    """Проверочный круг M-1: стрелки, затем Esc окна — владелец не теряет выбранный тип:
+    открыт диалог, окно блока осталось."""
+    _fresh(page, True)
+    page.focus(SEL)
+    page.keyboard.press("ArrowDown")
+    page.wait_for_timeout(300)
+    page.keyboard.press("Escape")
+    try:
+        page.wait_for_selector(DLG, timeout=3000)
+        opened = True
+    except Exception:
+        opened = False
+    rep.check(opened, f"{tag}: стрелки + Esc — диалог открыт")
+    page.wait_for_timeout(500)
+    rep.check(
+        page.locator(BWIN).count() == 1 and SEL.lstrip("#") in page.content(),
+        f"{tag}: стрелки + Esc — окно блока осталось",
+    )
+    if opened:
+        page.click(f"{DLG} [data-type-no]")
+        page.wait_for_timeout(300)
+
+
 def _swapped(rep, page, tag):
     """H1: панель подменили при открытом диалоге — ответ не теряется, смена не глохнет."""
     _fresh(page, True)
@@ -285,6 +309,7 @@ def main() -> None:
                     if js:
                         _with_js(rep, page, tag, lang, out)
                         _keyboard(rep, page, tag)
+                        _esc_after_arrows(rep, page, tag)
                         _swapped(rep, page, tag)
                     else:
                         _without_js(rep, page, tag, out)
