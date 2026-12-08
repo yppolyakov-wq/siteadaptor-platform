@@ -381,7 +381,6 @@ def test_22c2_footer_has_no_gray_400():
     assert "text-gray-400" not in _read("storefront/_social_icons.html")
 
 
-@pytest.mark.xfail(strict=True, reason="22d: блок prefers-reduced-motion в app.css, конечный ping")
 def test_22d_reduced_motion_block_and_finite_ping():
     css = (ROOT / "static/src/app.css").read_text(encoding="utf-8")
     m = re.search(r"@media \(prefers-reduced-motion: reduce\)\s*\{(.*?)\n\}", css, re.S)

@@ -2123,3 +2123,17 @@ html:has(dialog.ui-bwin[open]), html.ui-bwin-lock { overflow: hidden; }
 .dark .sf-page-body .sf-lead, .dark .rich-text .sf-lead { color: #f3f4f6; }
 .dark .sf-page-body .sf-small, .dark .rich-text .sf-small { color: #9ca3af; }
 .dark .sf-page-body .sf-note, .dark .rich-text .sf-note { background: #1f2937; }
+
+/* FB-33 ст.22 22d (WCAG 2.3.3, 8.12): общий блок reduce. Не `none` — transitionend приходит, элементы не застревают
+   в opacity:0 (Л5); outline, конечный rotate шевронов и animate-spin не трогаем. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+/* 22d (WCAG 2.2.2): пульс бейджа присутствия — конечный, 5 циклов по 1 с (не бесконечный animate-ping). */
+@keyframes sf-presence-ping { 75%, 100% { transform: scale(2); opacity: 0; } }
+.sf-presence-ping { animation: sf-presence-ping 1s cubic-bezier(0, 0, .2, 1) 5; }
