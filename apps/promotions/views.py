@@ -11,7 +11,7 @@ from django.conf import settings as dj_settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
-from django.db import connection
+from django.db import connection, transaction
 from django.db.models import Count, Q
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -598,6 +598,8 @@ def promotion_create(request):
     if request.method == "POST" and form.is_valid():
         promo = form.save()
         _handle_promo_uploads(request, promo)
+        # FB-33 21d1: как при правке — новая акция (в т. ч. с «Empfohlen») сразу на витрине.
+        transaction.on_commit(lambda: _bump_storefront(request))
         return redirect("promotions:promotion-edit", pk=promo.pk)
     return render(
         request,
@@ -1099,8 +1101,6 @@ def promotion_edit(request, pk):
             _handle_promo_uploads(request, promo)
             # FB-33 21d1: правка (в т. ч. отметка «Empfohlen») сразу видна на витрине —
             # сброс кэша после фиксации, не раньше записи.
-            from django.db import transaction
-
             transaction.on_commit(lambda: _bump_storefront(request))
             return redirect("promotions:promotion-edit", pk=promo.pk)
         # FB-18b: акция уже есть — выбранные фото сохраняем и при ошибке в полях. Браузер
