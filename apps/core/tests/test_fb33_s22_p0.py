@@ -234,21 +234,27 @@ def test_22b_inactive_slides_hidden_without_js():
     )
 
 
-#: §11 №11: белый текст без затемнения («kein») или на светлой вуали («hell») — полоса под текстом
+#: §11 №11 + ревью 22b (H1, H2, M4): полоса под ЛЮБЫМ белым текстом (вуаль black/45 на светлом
+#: фото — ~3,4:1), black/60; под тёмным текстом — white/75, кроме вуали «hell» (там уже светло)
 STRIP = (
-    "{% if h.tone != 'dark' and h.overlay == 'none' or h.tone != 'dark' and h.overlay == 'light' %}"
-    " rounded-2xl bg-black/55{% endif %}"
+    "{% if h.tone != 'dark' %} rounded-2xl bg-black/60"
+    "{% elif h.overlay != 'light' %} rounded-2xl bg-white/75{% endif %}"
 )
+PARA = "{% if h.tone == 'dark' %}text-gray-900{% else %}text-white drop-shadow{% endif %}"
 
 
-def test_22b_white_text_gets_a_dark_strip():
-    assert _read("storefront/sections/_hero_slider.html").count(STRIP) == 1
-    assert _read("storefront/sections/_block_banner.html").count(STRIP) == 2
+def test_22b_banner_text_gets_a_contrast_strip():
+    for rel, n in (("_hero_slider.html", 1), ("_block_banner.html", 2)):
+        src = _read(f"storefront/sections/{rel}")
+        assert src.count(STRIP) == n and src.count(PARA) == n, rel
+        assert "text-white/90" not in src and "bg-black/55" not in src, rel
     html = _render("hero-3-plain")
     boxes = re.findall(r'<div class="relative z-\[2\][^"]*"', html)
     assert len(boxes) == 3
-    # «Herbst»: вуаль по умолчанию black/45; «Winter»: «kein» + белый текст; «Frühling»: «hell» + тёмный текст
-    assert ["bg-black/55" in b for b in boxes] == [False, True, False], boxes
+    # «Herbst»: вуаль по умолчанию + белый; «Winter»: «kein» + белый; «Frühling»: «hell» + тёмный
+    assert ["bg-black/60" in b for b in boxes] == [True, True, False], boxes
+    assert not any("bg-white/75" in b for b in boxes), boxes
+    assert "text-white drop-shadow" in html and "text-gray-900" in html
 
 
 def _autoplay():
@@ -259,20 +265,39 @@ def _autoplay():
 def test_22b_strip_pause_button_is_built_by_js_only_when_autoplay_runs():
     """Лента: кнопку паузы создаёт JS в `autoplay()` после проверок `data-sf-speed` и `reduce`
     (серверная разметка и эталоны `sf-slider` не меняются, Л9); видна без наведения
-    (не `sf-slider-arrow`), первой перед стрелками; ручная навигация ставит паузу (§11 №9),
+    (не `sf-slider-arrow`), первой в порядке фокуса (ревью M1: перед лентой); ручная навигация —
+    стрелки, точка, ←/→, касание — ставит паузу (§11 №9), «fortsetzen» снимает обе паузы,
     `visibilitychange` паузу посетителя не снимает."""
     js = _autoplay()
     build = js.index('createElement("button")')
     assert js.index("data-sf-speed") < build and js.index("prefers-reduced-motion") < build
     assert "sf-slider-pause" in js and "sf-slider-arrow" not in js
-    assert "insertBefore(btn, prev)" in js
+    assert "wrap.insertBefore(btn, strip)" in js
+    assert 'wrap.classList.add("sf-slider-has-pause")' in js
     assert "Automatisches Blättern anhalten" in js and "Automatisches Blättern fortsetzen" in js
     assert "aria-pressed" not in js  # имя меняется вместе с действием — без двойного состояния
-    for el in ("prev", "next", "dots"):
+    for el in ("prev", "next"):
         assert f'{el}.addEventListener("click", hold)' in js, el
+    # точка — только по кнопке точки, не по пустому месту ряда (ревью L)
+    assert 'if (e.target.closest(".sf-slider-dot")) hold();' in js
+    assert 'e.key === "ArrowRight" || e.key === "ArrowLeft"' in js  # ←/→ — ручная навигация
+    assert 'strip.addEventListener("touchstart", hold' in js
+    assert '"touchstart"].forEach' not in js  # касание больше не «вечная» скрытая пауза
+    assert "held = false; paused = false;" in js  # «fortsetzen» действительно возобновляет
+    assert "Math.min(12, Math.max(4," in js  # интервал зажат, как у баннера (ревью L3)
+    step = js[js.index("function step()") : js.index("function start()")]
+    assert "!strip.isConnected" in step and 'removeEventListener("visibilitychange", onVis)' in step
     vis = js[js.index('"visibilitychange"') :].split("\n", 1)[0]
     assert "held" in vis
     assert "next.click()" not in js  # шаг автохода не изображает клик посетителя
+
+
+def test_22b_play_pause_glyphs_use_text_presentation():
+    """Ревью L1: ▶ без U+FE0E на части систем рисуется цветным эмодзи — в обоих скриптах."""
+    for rel in ("storefront/_slider_script.html", "storefront/sections/_banner_slider_script.html"):
+        src = _read(rel)
+        assert "\\u25B6\\uFE0E" in src and "\\u275A\\uFE0E\\u275A\\uFE0E" in src, rel
+        assert not re.search(r"\\u25B6(?!\\uFE0E)", src), rel
 
 
 def test_22b_strip_dots_and_pause_contrast():
@@ -281,14 +306,20 @@ def test_22b_strip_dots_and_pause_contrast():
         '.sf-slider-dot::before { content: ""; width: .5rem; height: .5rem; border-radius: 9999px;'
         " background: #6b7280; }"
     ) in css
-    # активная — пилюля (форма, не только цвет `--accent`)
+    # активная — пилюля с тёмным контуром (форма и контур, не только цвет `--accent`, ревью M3)
     assert (
-        ".sf-slider-dot.is-on::before { width: 1rem; background: var(--accent, #111827); }" in css
-    )
+        ".sf-slider-dot.is-on::before { width: 1rem; background: var(--accent, #111827);"
+        " box-shadow: 0 0 0 1px #111827; }"
+    ) in css
+    assert ".dark .sf-slider-dot.is-on::before { box-shadow: 0 0 0 1px #f9fafb; }" in css
+    # фокус — двойное кольцо (белое + тёмное), как у `[data-cat-dot]`, не акцентом
+    ring = "outline: 2px solid #fff; outline-offset: 0; box-shadow: 0 0 0 4px rgba(0,0,0,.55); }"
+    assert f".sf-slider-dot:focus-visible, .sf-slider-pause:focus-visible {{ {ring}" in css
+    # кнопка паузы не наезжает на первую точку на 320 px (ревью M2)
+    assert ".sf-slider-has-pause .sf-slider-dots { padding-inline: 2rem; }" in css
     assert ".dark .sf-slider-dot:not(.is-on)::before { background: #9ca3af; }" in css
     pause = re.search(r"\.sf-slider-pause \{[^}]*\}", css).group(0)
     assert "width: 1.5rem" in pause and "height: 1.5rem" in pause
-    assert ".sf-slider-pause:focus-visible" in css
     assert ".sf-slider-single .sf-slider-pause" in css
     assert "[data-cover-dot]" not in css  # обложка с 22a — на общем слайдере
 
