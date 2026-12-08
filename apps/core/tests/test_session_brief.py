@@ -296,3 +296,10 @@ def test_slice_with_templates_gets_accessibility_list_before_code():
 def test_brief_names_the_guards_against_bypass_and_wide_pytest():
     text = _brief("M6b")
     assert "--no-verify" in text and "agent-guard" in text
+
+
+def test_brief_carries_the_rules_from_the_review_of_session_21_2():
+    # T-43: потолок контекста — перехватчиком; отмена прогона — только ветка среза с новым коммитом.
+    text = _brief("M6b")
+    assert "с 250 тыс. агенту остаётся только git" in text
+    assert "прогон ветки СРЕЗА" in text and "верхняя граница" in text
