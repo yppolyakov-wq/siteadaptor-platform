@@ -15,12 +15,13 @@
     <form method="post" class="space-y-4">
       {% csrf_token %}
       <input type="text" name="website" class="hidden" tabindex="-1" autocomplete="off" aria-hidden="true">
+      {% include "storefront/_required_legend.html" %}
       <div>
-        <label class="block text-sm font-medium mb-1" for="id_name">{% trans "Name" %} *</label>
+        <label class="block text-sm font-medium mb-1" for="id_name">{% trans "Name" %} {% include "storefront/_required_mark.html" %}</label>
         <input id="id_name" name="name" type="text" required value="{{ data.name }}" class="w-full rounded-lg border border-gray-300 px-3 py-2">
       </div>
       <div>
-        <label class="block text-sm font-medium mb-1" for="id_goods">{% trans "Welche Ware widerrufen Sie?" %} *</label>
+        <label class="block text-sm font-medium mb-1" for="id_goods">{% trans "Welche Ware widerrufen Sie?" %} {% include "storefront/_required_mark.html" %}</label>
         <textarea id="id_goods" name="goods" rows="2" required class="w-full rounded-lg border border-gray-300 px-3 py-2">{{ data.goods }}</textarea>
       </div>
       <div class="grid sm:grid-cols-2 gap-4">

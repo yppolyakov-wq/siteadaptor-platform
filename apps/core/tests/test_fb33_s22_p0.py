@@ -38,6 +38,7 @@ S22_MSGIDS = (
     "Automatisches Blättern fortsetzen",  # 22b
     "Mit * markierte Felder sind Pflichtfelder.",  # 22f, ответ №10
     "Lässt sich nicht ausblenden oder entfernen.",  # 22g, ответ №5
+    "(mind. %(n)s)",  # 22f2, ревью: минимум обязательной группы
 )
 
 
@@ -453,7 +454,6 @@ OUT_OF_STACK_STAR = ("storefront/_anfrage_form.html",)
 BARE_STAR = re.compile(r" \*(?:\{% endif %\})?</(?:label|span)>|text-red-500\">\*</span>")
 
 
-@pytest.mark.xfail(strict=True, reason="22f1/22f2: «*» только через _required_mark.html (§11 №10)")
 def test_22f_required_marks_go_through_one_include():
     bare = [
         f"{p.relative_to(TPL)}:{n}"
@@ -503,31 +503,22 @@ FIELD_TAG = re.compile(r"<(?:input|select|textarea)\b[^>]*>")
 
 
 def _marked(form_html):
-    """(отмеченных «*», полей с required, Abholzeit с голой «*»: отмеченное поле без required — 22f2)."""
+    """(отмеченных «*», полей с required/aria-required)."""
     stars = len(STAR.findall(form_html))
     required = sum(
         1
         for tag in FIELD_TAG.findall(form_html)
-        if re.search(r"\srequired\b", tag) and 'type="hidden"' not in tag
+        if re.search(r'\srequired\b|aria-required="true"', tag) and 'type="hidden"' not in tag
     )
-    bare_abholzeit = 1 if re.search(r'for="id_pickup_slot">[^<]*\*', form_html) else 0
-    return stars, required, bare_abholzeit
+    return stars, required
 
 
 def _check_marks(form_html):
-    stars, required, abholzeit = _marked(form_html)
+    stars, required = _marked(form_html)
     assert stars == required, (stars, required)
-    assert ("data-required-legend" in form_html) == (stars + abholzeit > 1), (stars, abholzeit)
+    assert ("data-required-legend" in form_html) == (stars > 1), stars
     if "data-required-legend" in form_html:
-        firsts = [
-            i
-            for i in (
-                form_html.find('aria-hidden="true">*<'),
-                form_html.find('for="id_pickup_slot"'),
-            )
-            if i != -1
-        ]
-        assert form_html.index("data-required-legend") < min(firsts)
+        assert form_html.index("data-required-legend") < form_html.index('aria-hidden="true">*<')
 
 
 @pytest.mark.parametrize("terms", [True, False])
@@ -593,3 +584,97 @@ def test_22f1_amount_and_checkin_confirm_are_marked():
     checkin = _read("storefront/stay_checkin.html")
     confirm = checkin[checkin.index('name="confirm"') :]
     assert "_required_mark.html" in confirm[: confirm.index("</label>")]
+
+
+F2_FILES = (
+    "storefront/_message_form.html",
+    "storefront/withdrawal_form.html",
+    "storefront/newsletter.html",
+    "storefront/_buybox_contact_fields.html",
+    "storefront/_pickup_slot_choice.html",
+    "storefront/sections/_anfrage.html",
+    "storefront/_combo_groups.html",
+    "storefront/_modifier_group.html",
+)
+
+
+def test_22f2_files_use_include_and_pickup_is_aria_required():
+    for rel in F2_FILES:
+        text = _read(rel)
+        assert "_required_mark.html" in text, rel
+        assert not any(BARE_STAR.search(line) for line in text.splitlines()), rel
+    pickup = _read("storefront/_pickup_slot_choice.html")
+    assert 'aria-required="true"' in pickup
+    assert not re.search(r"<select[^>]*\srequired\b", pickup)  # X6-6: required не добавлять
+    assert "_required_legend.html" in _read("storefront/withdrawal_form.html")
+    assert "_required_legend.html" in _read("storefront/_buybox_contact_fields.html")
+
+
+# --- 22f2, ревью: fieldset/legend у групп, «*» в полосе, Abholzeit без слотов, единственный «*» ---
+def test_22f2_group_is_fieldset_with_legend_and_min_hint():
+    def group(**kw):
+        base = dict(
+            pk=1, name_localized="Sauce", label_localized="Sauce", included=False, max_select=1
+        )
+        return SimpleNamespace(**{**base, "active_options": [], "options_active": [], **kw})
+
+    cases = {
+        "single": dict(is_required=True, is_multi=False, min_select=1),
+        "multi": dict(is_required=True, is_multi=True, min_select=2, max_select=3),
+    }
+    for key, kw in cases.items():
+        mod = render_to_string(
+            "storefront/_modifier_group.html",
+            {"g": group(display_style="", **kw), "product": SimpleNamespace(currency="EUR")},
+        )
+        assert "<fieldset" in mod and "<legend" in mod, key
+        combo = render_to_string(
+            "storefront/_combo_groups.html",
+            {
+                "combo": SimpleNamespace(groups_active=[group(**kw)], currency="EUR"),
+                "show_inputs": True,
+            },
+        )
+        assert "<fieldset" in combo and "<legend" in combo, key
+        assert ('role="radiogroup"' in combo and 'aria-required="true"' in combo) == (
+            key == "single"
+        ), key
+        assert ("mind. 2" in mod and "mind. 2" in combo) == (key == "multi"), key
+    browse = render_to_string(
+        "storefront/_combo_groups.html",
+        {
+            "combo": SimpleNamespace(
+                groups_active=[group(is_required=True, is_multi=False, min_select=1)],
+                currency="EUR",
+            ),
+            "show_inputs": False,
+        },
+    )
+    assert "<fieldset" not in browse
+
+
+def test_22f2_band_marks_all_required_fields_and_legend_is_recolorable():
+    band = _read("storefront/sections/_anfrage.html")
+    assert band.count("_required_mark.html") >= 7  # name, email, phone-extra, custom, event-поля
+    assert "_required_legend.html" in band and "legend_cls" in band
+    assert "legend_cls" in _read("storefront/_required_legend.html")
+
+
+def test_22f2_pickup_without_days_has_no_star_and_no_count():
+    html = render_to_string(
+        "storefront/_pickup_slot_choice.html", {"pickup_slot_enabled": True, "pickup_slot_days": []}
+    )
+    assert not STAR.search(html) and "aria-required" not in html
+    src = (Path(__file__).resolve().parents[2] / "orders" / "public_views.py").read_text(
+        encoding="utf-8"
+    )
+    assert 'ctx.get("pickup_slot_days")' in src
+
+
+def test_22f2_star_markup_lives_only_in_the_include():
+    owners = [
+        str(p.relative_to(TPL))
+        for p in _storefront_files()
+        if 'aria-hidden="true">*<' in p.read_text(encoding="utf-8")
+    ]
+    assert owners == ["storefront/_required_mark.html"]

@@ -8,11 +8,18 @@ MEN-17: блюдо рисует общий `_dish_chip.html` (компактна
 плитки), хвост длинной группы уезжает в <details> — при 30+ блюдах страница
 перестала быть портянкой.{% endcomment %}
 {% for g in combo.groups_active %}
+  {% comment %}22f2: группа с полями — fieldset/legend (диктор читает имя группы у каждого блюда);
+  обязательная с одним выбором — radiogroup, с несколькими — «(mind. n)» в legend.{% endcomment %}
+  {% if not g.included and show_inputs %}
+  <fieldset class="mt-5 mx-0 mb-0 border-0 p-0 min-w-0"{% if g.is_required and not g.is_multi %} role="radiogroup" aria-required="true"{% endif %}>
+    <legend class="font-medium text-gray-800 p-0">{{ g.label_localized }}
+      {% if g.is_required %}{% include "storefront/_required_mark.html" %}{% if g.is_multi %} <span class="text-xs text-gray-500">{% blocktrans with n=g.min_select %}(mind. {{ n }}){% endblocktrans %}</span>{% endif %}{% endif %}
+      {% if g.max_select > 1 %}<span class="text-xs text-gray-400">({% blocktrans with n=g.max_select %}up to {{ n }}{% endblocktrans %})</span>{% endif %}
+    </legend>
+  {% else %}
   <div class="mt-5">
-    <p class="font-medium text-gray-800">{{ g.label_localized }}
-      {% if not g.included and show_inputs %}{% if g.is_required %}<span class="text-red-500">*</span>{% endif %}
-      {% if g.max_select > 1 %}<span class="text-xs text-gray-400">({% blocktrans with n=g.max_select %}up to {{ n }}{% endblocktrans %})</span>{% endif %}{% endif %}
-    </p>
+    <p class="font-medium text-gray-800">{{ g.label_localized }}</p>
+  {% endif %}
     {% with opts=g.options_active %}
     <div class="mt-2 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
       {% for o in opts|slice:":12" %}
@@ -30,5 +37,5 @@ MEN-17: блюдо рисует общий `_dish_chip.html` (компактна
       </details>
     {% endif %}
     {% endwith %}
-  </div>
+  {% if not g.included and show_inputs %}</fieldset>{% else %}</div>{% endif %}
 {% endfor %}

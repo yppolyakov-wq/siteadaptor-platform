@@ -16,7 +16,7 @@ prefill_subject опциональны (пусто во встроенном к�
       <input id="id_subject" name="subject" type="text" value="{{ prefill_subject }}{% if not prefill_subject and ref_label %}{{ ref_label }}{% endif %}" class="w-full rounded-lg border border-gray-300 px-3 py-2">
     </div>
     <div>
-      <label class="block text-sm font-medium mb-1" for="id_body">{% trans "Message" %} *</label>
+      <label class="block text-sm font-medium mb-1" for="id_body">{% trans "Message" %} {% include "storefront/_required_mark.html" %}</label>
       <textarea id="id_body" name="body" rows="4" required class="w-full rounded-lg border border-gray-300 px-3 py-2"></textarea>
     </div>
     {% comment %}Чат-фикс 2026-10-23: почту, которую клиент уже называл (аккаунт или
