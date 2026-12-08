@@ -209,6 +209,13 @@ def test_22c1_amber_in_slice_files_is_700():
             assert "hover:bg-amber-700" not in line, f"{rel}: hover должен быть amber-800"
 
 
+def test_22c1_stay_calendar_scarcity_label_is_amber_800():
+    """Ревью 22c1 M1: «noch N» (9px) лежит и на выбранном диапазоне bg-emerald-100 —
+    amber-700 там 4,43:1, нужен amber-800 (≥ 4,5:1, WCAG 1.4.3)."""
+    text = _read("storefront/_stay_calendar.html")
+    assert "text-[9px] text-amber-800" in text
+
+
 @pytest.mark.xfail(
     strict=True, reason="22c2: строка права, часы, шевроны подвала — gray-500 (§11 №2)"
 )
