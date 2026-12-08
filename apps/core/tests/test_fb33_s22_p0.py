@@ -260,9 +260,6 @@ def test_22c1_stay_calendar_scarcity_label_is_amber_800():
     assert "text-[9px] text-amber-800" in text
 
 
-@pytest.mark.xfail(
-    strict=True, reason="22c2: строка права, часы, шевроны подвала — gray-500 (§11 №2)"
-)
 def test_22c2_footer_has_no_gray_400():
     base = _read("storefront/_base.html")
     footer = base[

@@ -350,7 +350,7 @@
         только на узком экране, без JS всё раскрыто). На ≥sm — обычные колонки.{% endcomment %}
         {% for col in storefront_footer_menu %}
         <details class="min-w-0 col-span-2 sm:col-span-1 border-b border-gray-100 sm:border-0 group" data-footer-acc open>
-          <summary class="flex items-center justify-between gap-2 cursor-pointer list-none py-2 sm:py-0 sm:mb-2 sm:cursor-default text-base font-semibold text-gray-800 [&::-webkit-details-marker]:hidden">{% if col.label %}{{ col.label }}{% else %}{% trans "Links" %}{% endif %}<span class="sm:hidden text-gray-400 transition-transform group-open:rotate-180" aria-hidden="true">▾</span></summary>
+          <summary class="flex items-center justify-between gap-2 cursor-pointer list-none py-2 sm:py-0 sm:mb-2 sm:cursor-default text-base font-semibold text-gray-800 [&::-webkit-details-marker]:hidden">{% if col.label %}{{ col.label }}{% else %}{% trans "Links" %}{% endif %}<span class="sm:hidden text-gray-500 transition-transform group-open:rotate-180" aria-hidden="true">▾</span></summary>
           <ul class="space-y-0.5 pb-3 sm:pb-0">
             {% for link in col.items %}<li><a href="{{ link.url }}" class="text-gray-600 hover:text-gray-900 hover:underline inline-flex min-h-[24px] items-center gap-1.5">{% include "storefront/menu/_icon.html" with node=link %}{{ link.label }}</a></li>{% endfor %}
           </ul>
@@ -358,7 +358,7 @@
         {% endfor %}
         {% if request.tenant.address or request.tenant.public_phone or request.tenant.public_email or request.tenant.opening_hours or request.tenant.opening_hours_structured %}
         <details class="min-w-0 col-span-2 sm:col-span-1 text-gray-600 border-b border-gray-100 sm:border-0 group" data-footer-contact data-footer-acc open>
-          <summary class="flex items-center justify-between gap-2 cursor-pointer list-none py-2 sm:py-0 sm:mb-2 sm:cursor-default text-base font-semibold text-gray-800 [&::-webkit-details-marker]:hidden">{% trans "Kontakt" %}<span class="sm:hidden text-gray-400 transition-transform group-open:rotate-180" aria-hidden="true">▾</span></summary>
+          <summary class="flex items-center justify-between gap-2 cursor-pointer list-none py-2 sm:py-0 sm:mb-2 sm:cursor-default text-base font-semibold text-gray-800 [&::-webkit-details-marker]:hidden">{% trans "Kontakt" %}<span class="sm:hidden text-gray-500 transition-transform group-open:rotate-180" aria-hidden="true">▾</span></summary>
           <div class="space-y-1.5 pb-3 sm:pb-0">
           {% if request.tenant.address %}<p>{{ request.tenant.address }}</p>{% endif %}
           {% if request.tenant.public_phone %}<p><a href="tel:{{ request.tenant.public_phone }}" class="inline-flex min-h-[24px] items-center hover:underline">{{ request.tenant.public_phone }}</a></p>{% endif %}
@@ -392,12 +392,12 @@
           {% if request.tenant.public_phone %}<a href="tel:{{ request.tenant.public_phone }}" class="inline-flex min-h-[24px] items-center hover:underline">📞 {{ request.tenant.public_phone }}</a>{% endif %}
           {% if request.tenant.map_url %}<a href="{{ request.tenant.map_url }}" target="_blank" rel="noopener" class="inline-flex min-h-[24px] items-center hover:underline">🗺 {% trans "Map" %}</a>{% endif %}
         </div>
-        {% if request.tenant.opening_hours %}<div class="whitespace-pre-line text-gray-400">🕒 {{ request.tenant.opening_hours_localized }}</div>{% endif %}
+        {% if request.tenant.opening_hours %}<div class="whitespace-pre-line text-gray-500">🕒 {{ request.tenant.opening_hours_localized }}</div>{% endif %}
         {% endif %}
         {# GK-9: соцпрофили бизнеса — иконки-ряд (пусто → ничего) #}
         {% include "storefront/_social_icons.html" with links=request.tenant.social_links %}
       {% endif %}
-      <div class="flex flex-wrap items-center gap-x-4 gap-y-0 text-gray-400 pt-1 border-t border-gray-100">
+      <div class="flex flex-wrap items-center gap-x-4 gap-y-0 text-gray-500 pt-1 border-t border-gray-100">
         <span>© {% now "Y" %} {{ request.tenant.name|default:"" }}</span>
         <a href="{% url 'storefront-impressum' %}" class="inline-flex min-h-[24px] items-center hover:underline">{% trans "Imprint" %}</a>
         <a href="{% url 'storefront-privacy' %}" class="inline-flex min-h-[24px] items-center hover:underline">{% trans "Privacy" %}</a>
