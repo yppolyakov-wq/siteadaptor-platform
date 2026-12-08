@@ -1,0 +1,266 @@
+"""FB-33 стопка 22, P0 — строки стопки, снимок баннера до правок и замки срезов.
+
+План — `docs/fb33-stack22-plan-2026-12-08.md` §5a (P0), §6, §7. Замки срезов — strict xfail:
+исполнитель среза снимает свою пометку в первом коммите (красный тест) и делает его зелёным.
+* все msgid стопки — во всех пяти `.po`, дублей пар (msgctxt, msgid) нет (Л7);
+* снимок `golden_s22_banner` — рендер слайдера баннеров до правок (Л10, чеклист №40): после 22a/22b
+  расходиться может только оговорённое (классы точек §11 №1, полоса под текстом §11 №11);
+  пересъёмка — `S22BANNER_GOLDEN=update`;
+* замки 22a…22g — сканы шаблонов по §7 (поведение — стенд 22s).
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+from pathlib import Path
+from types import SimpleNamespace
+
+import polib
+import pytest
+from django.template.loader import render_to_string
+from django.test import RequestFactory
+
+ROOT = Path(__file__).resolve().parents[3]
+TPL = ROOT / "templates"
+SF = TPL / "storefront"
+GOLDEN = Path(__file__).with_name("golden_s22_banner")
+UPDATE = os.environ.get("S22BANNER_GOLDEN") == "update"
+ANCHOR = "fb33-stack-anchor-s22-p0"
+LANGS = ("de", "en", "tr", "ru", "uk")
+
+#: msgid срезов стопки 22, которых до стопки не было в `.po` (§5a P0); исполнитель берёт их дословно.
+S22_MSGIDS = (
+    "Bild %(n)s von %(total)s",  # 22a, ответ №4
+    "Bild wählen",  # 22a
+    "Automatisches Blättern anhalten",  # 22b
+    "Automatisches Blättern fortsetzen",  # 22b
+    "Mit * markierte Felder sind Pflichtfelder.",  # 22f, ответ №10
+    "Lässt sich nicht ausblenden oder entfernen.",  # 22g, ответ №5
+)
+
+
+def _po(lang):
+    return ROOT / f"locale/{lang}/LC_MESSAGES/django.po"
+
+
+def test_every_stack_msgid_is_in_all_five_catalogs():
+    for lang in LANGS:
+        entries = [e for e in polib.pofile(str(_po(lang))) if not e.obsolete]
+        pairs = [(e.msgctxt, e.msgid) for e in entries]
+        assert len(pairs) == len(set(pairs)), lang
+        have = {e.msgid: e for e in entries if e.msgctxt is None}
+        for msgid in S22_MSGIDS:
+            assert msgid in have, (lang, msgid)
+            if lang != "de":
+                assert have[msgid].msgstr and have[msgid].msgstr != msgid, (lang, msgid)
+        assert "python-format" in have["Bild %(n)s von %(total)s"].flags
+        text = _po(lang).read_text(encoding="utf-8")
+        block = text[text.index(f'msgid "{ANCHOR}"') :]
+        own = set(re.findall(r'^msgid "(.+)"$', block, re.M))
+        assert own == {*S22_MSGIDS, ANCHOR}, lang
+
+
+# ───────── снимок слайдера баннеров (Л10) ─────────
+
+SLIDES = [
+    {
+        "title": "Herbst",
+        "text": "Neue Ernte",
+        "image": "/media/hero/a.jpg",
+        "overlay": "",
+        "tone": "",
+        "align": "",
+        "button_label": "Ansehen",
+        "href": "/p/1/",
+    },
+    {
+        "title": "Winter",
+        "text": "",
+        "image": "/media/hero/b.jpg",
+        "overlay": "none",
+        "tone": "",
+        "align": "left",
+        "button_label": "",
+        "href": "",
+    },
+    {
+        "title": "Frühling",
+        "text": "Hell",
+        "image": "/media/hero/c.jpg",
+        "overlay": "light",
+        "tone": "dark",
+        "align": "right",
+        "button_label": "Los",
+        "href": "/x/",
+        "click_all": True,
+    },
+]
+CASES = {
+    "hero-3-arrows": {"slides": SLIDES, "site": {"hero_banners": {"arrows": True, "interval": 8}}},
+    "hero-3-plain": {"slides": SLIDES, "site": {"hero_banners": {"auto": False}}},
+    "hero-1": {"slides": SLIDES[:1], "site": {"hero_banners": {}}},
+}
+
+
+def _render(case):
+    request = RequestFactory().get("/")
+    request.tenant = SimpleNamespace(name="Bäckerei Test")
+    ctx = dict(CASES[case], request=request)
+    html = render_to_string("storefront/sections/_hero_slider.html", ctx)
+    return re.sub(r"\n\s*\n+", "\n", html).strip() + "\n"
+
+
+def test_registry_lists_the_cases():
+    registry = json.loads((GOLDEN / "registry.json").read_text(encoding="utf-8"))
+    assert registry == sorted(CASES)
+
+
+@pytest.mark.parametrize("case", sorted(CASES))
+def test_banner_slider_snapshot(case):
+    path = GOLDEN / f"{case}.html"
+    html = _render(case)
+    if UPDATE:
+        GOLDEN.mkdir(exist_ok=True)
+        path.write_text(html, encoding="utf-8")
+        (GOLDEN / "registry.json").write_text(json.dumps(sorted(CASES)) + "\n", encoding="utf-8")
+    assert html == path.read_text(encoding="utf-8"), f"{case}: пересъёмка — S22BANNER_GOLDEN=update"
+
+
+# ───────── замки срезов (§7), strict xfail до среза ─────────
+
+
+def _read(rel):
+    return (TPL / rel).read_text(encoding="utf-8")
+
+
+def _storefront_files():
+    return sorted(p for p in SF.rglob("*.html"))
+
+
+@pytest.mark.xfail(strict=True, reason="22a: обложка на общем слайдере, без автохода (§11 №4)")
+def test_22a_cover_uses_the_shared_slider_without_autoplay():
+    cover = _read("storefront/_archetype_cover.html")
+    assert "<script" not in cover and "data-cover-dot" not in cover
+    assert "data-hero-slider" in cover and "_banner_slider_controls.html" in cover
+    assert 'data-hero-auto="0"' in cover
+    assert "trans 'Slide'" not in cover and 'trans "Slide"' not in cover
+    assert "bg-black/40" not in cover  # затемнение под текстом ≥ black/55 (1.4.3)
+    controls = _read("storefront/sections/_banner_slider_controls.html")
+    assert "Bild {{ n }} von {{ total }}" in controls and "Bild wählen" in controls
+    script = _read("storefront/sections/_banner_slider_script.html")
+    assert "toggle.classList.add('hidden')" not in script  # §11 №9: клик — пауза, кнопка остаётся
+
+
+@pytest.mark.xfail(strict=True, reason="22a: шапка категории — точки и стрелки скрыты без JS")
+def test_22a_category_header_hides_controls_without_js():
+    head = _read("storefront/_category_header.html")
+    for tag in re.findall(r"<button[^>]*>", head):
+        assert re.search(r'class="[^"]*\bhidden\b', tag), tag
+    assert 'aria-hidden="true"' in head and "inert" in head
+    assert "trans 'Foto' %} {{ forloop.counter" not in head
+
+
+@pytest.mark.xfail(strict=True, reason="22b: фейды баннера под prefers-reduced-motion")
+def test_22b_banner_fades_respect_reduced_motion():
+    for rel in ("storefront/sections/_hero_slider.html", "storefront/sections/_block_banner.html"):
+        for m in re.finditer(r"transition-opacity duration-700", _read(rel)):
+            line = _read(rel)[max(0, m.start() - 300) : m.end() + 80]
+            assert "motion-reduce:transition-none" in line, rel
+
+
+AMBER = re.compile(r"\b(?:text|bg)-amber-(?:500|600)\b")
+
+
+def _amber_hits():
+    hits = []
+    for p in _storefront_files():
+        for n, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1):
+            if AMBER.search(line):
+                hits.append(f"{p.relative_to(TPL)}:{n}")
+    return hits
+
+
+@pytest.mark.xfail(strict=True, reason="22c1…22c4: янтарь amber-700 (§11 №3)")
+def test_22c_no_low_contrast_amber_in_storefront():
+    assert _amber_hits() == []
+
+
+@pytest.mark.xfail(
+    strict=True, reason="22c2: строка права, часы, шевроны подвала — gray-500 (§11 №2)"
+)
+def test_22c2_footer_has_no_gray_400():
+    base = _read("storefront/_base.html")
+    footer = base[
+        base.index("data-footer-inner") if "data-footer-inner" in base else base.index("<footer") :
+    ]
+    footer = footer[: footer.index("</footer>")] if "</footer>" in footer else footer[:6000]
+    assert "text-gray-400" not in footer
+    assert "text-gray-400" not in _read("storefront/_social_icons.html")
+
+
+@pytest.mark.xfail(strict=True, reason="22d: блок prefers-reduced-motion в app.css, конечный ping")
+def test_22d_reduced_motion_block_and_finite_ping():
+    css = (ROOT / "static/src/app.css").read_text(encoding="utf-8")
+    m = re.search(r"@media \(prefers-reduced-motion: reduce\)\s*\{(.*?)\n\}", css, re.S)
+    assert m and "transition-duration" in m.group(1) and "scroll-behavior" in m.group(1)
+    assert "animate-ping" not in _read("storefront/_presence_fab.html")
+    for p in _storefront_files():
+        for line in p.read_text(encoding="utf-8").splitlines():
+            if re.search(r"behavior:\s*['\"]smooth['\"]", line):
+                assert "matchMedia" in line or "motion" in line, (
+                    f"{p.relative_to(TPL)}: {line.strip()}"
+                )
+
+
+SMALL_LINKS = (
+    ("storefront/_fulfillment_choice.html", 72),
+    ("storefront/lookbook.html", 34),
+    ("storefront/wishlist.html", 30),
+    ("storefront/wishlist.html", 76),
+    ("storefront/menu/_panel_columns.html", 15),
+    ("storefront/products.html", 145),
+    ("storefront/finder.html", 43),
+    ("storefront/termin_manage.html", 32),
+    ("storefront/booking_index.html", 39),
+    ("storefront/sections/_cta.html", 19),
+)
+
+
+def test_small_link_lines_still_point_at_links():
+    """Сверка до среза: строки §3 — ссылки (сдвиг строк срезом ловит замок 22e)."""
+    for rel, n in SMALL_LINKS:
+        assert "<a " in _read(rel).splitlines()[n - 1], (rel, n)
+
+
+@pytest.mark.xfail(strict=True, reason="22e1/22e2: цели 24 px (§11 №8)")
+def test_22e_standalone_links_are_24px():
+    for rel, n in SMALL_LINKS:
+        line = _read(rel).splitlines()[n - 1]
+        assert "min-h-[24px]" in line and re.search(r"\binline-(?:flex|block)\b", line), (rel, n)
+
+
+BARE_STAR = re.compile(r" \*(?:\{% endif %\})?</(?:label|span)>|text-red-500\">\*</span>")
+
+
+@pytest.mark.xfail(strict=True, reason="22f1/22f2: «*» только через _required_mark.html (§11 №10)")
+def test_22f_required_marks_go_through_one_include():
+    bare = [
+        f"{p.relative_to(TPL)}:{n}"
+        for p in _storefront_files()
+        for n, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1)
+        if BARE_STAR.search(line)
+    ]
+    assert bare == []
+    assert (SF / "_required_mark.html").exists()
+
+
+@pytest.mark.xfail(strict=True, reason="22g: «Hauptliste» без повтора, «Menü» без <noscript>-дубля")
+def test_22g_cabinet_hauptliste_and_menu_tabs():
+    schema = _read("tenant/site_schema.html")
+    assert "Die Hauptliste lässt sich nicht ausblenden oder entfernen." not in schema
+    assert "Lässt sich nicht ausblenden oder entfernen." in schema
+    menu = _read("tenant/site_menu.html")
+    assert "<noscript>" not in menu
+    assert "ArrowRight" in menu and "Home" in menu and "End" in menu

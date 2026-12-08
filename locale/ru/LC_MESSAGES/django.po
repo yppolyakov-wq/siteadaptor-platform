@@ -41836,3 +41836,32 @@ msgstr "На этой странице блок можно только скры
 #. FB-33 стопка 21 — 21h (ревью M2): «Speichern» при неподтверждённой смене типа вопроса «Felder»
 msgid "Die neue Antwortart wurde nicht bestätigt und nicht gespeichert."
 msgstr "Новый тип ответа не подтверждён и не сохранён."
+
+#. FB-33 стопка 22 — якорь строк P0 (план docs/fb33-stack22-plan-2026-12-08.md §5a)
+msgid "fb33-stack-anchor-s22-p0"
+msgstr "fb33-stack-anchor-s22-p0"
+
+#. FB-33 стопка 22 — 22a: подпись точки обложки (ответ владельца №4, вместо «Slide»)
+#, python-format
+msgid "Bild %(n)s von %(total)s"
+msgstr "Фото %(n)s из %(total)s"
+
+#. FB-33 стопка 22 — 22a: группа точек обложки
+msgid "Bild wählen"
+msgstr "Выбрать фото"
+
+#. FB-33 стопка 22 — 22b: кнопка паузы автохода ленты (WCAG 2.2.2)
+msgid "Automatisches Blättern anhalten"
+msgstr "Остановить автопрокрутку"
+
+#. FB-33 стопка 22 — 22b: кнопка паузы ленты в состоянии паузы
+msgid "Automatisches Blättern fortsetzen"
+msgstr "Продолжить автопрокрутку"
+
+#. FB-33 стопка 22 — 22f: видимая строка над формой с 2+ обязательными полями (ответ владельца №10, WCAG 3.3.2)
+msgid "Mit * markierte Felder sind Pflichtfelder."
+msgstr "Поля, отмеченные *, обязательны."
+
+#. FB-33 стопка 22 — 22g: строка главного списка в «Seitenaufbau» рядом с плашкой «Hauptliste» (ответ владельца №5)
+msgid "Lässt sich nicht ausblenden oder entfernen."
+msgstr "Нельзя скрыть или удалить."
