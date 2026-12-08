@@ -228,3 +228,72 @@ def test_nojs_return_anchor_is_the_ask_block():
     assert block_window.felder_ask_anchor({"q4": "text", "q1": "x"}) == "ff-q-q4-ask"
     assert block_window.felder_ask_anchor({"q1;x": "text"}) == ""
     assert block_window.felder_ask_anchor(None) == ""
+
+
+# ───────────── ревью 21h (MEDIUM): M1, M2, M3 (django), M1 (a11y) ─────────────
+NOT_CONFIRMED = "Die neue Antwortart wurde nicht bestätigt und nicht gespeichert."
+
+
+@XF
+def test_review_m1_ask_only_draft_is_not_an_empty_dirty_draft():
+    """django M1: черновик с одним `form_ask` — не «грязный с 0 изменений»: если экран его
+    показывает (кнопки Speichern/Verwerfen), в нём честно ≥ 1 изменение."""
+    from apps.tenants import siteconfig
+
+    b = _browser()
+    _edit(b, q_q1_type="textarea")
+    req = b._request("get")
+    cfg = siteconfig.normalize(b.tenant.site_config)
+    if aufbau_draft.get(req, "anfrage") is not None:
+        assert aufbau_draft.info(req, cfg, "anfrage")["count"] >= 1
+
+
+@XF
+def test_review_m2_save_with_unanswered_type_question_says_so():
+    """django M2: «Speichern» при неотвеченном вопросе о типе не глотает смену молча."""
+    b = _browser()
+    _edit(b, q_q1_type="textarea", mode_description="req")
+    _resp, msgs = b.post(seite="anfrage", op="save")
+    assert any("Gespeichert" in m for m in msgs)
+    assert NOT_CONFIRMED in msgs
+
+
+def test_review_m2_save_without_ask_has_no_such_note():
+    b = _browser()
+    _edit(b, mode_description="req")
+    _resp, msgs = b.post(seite="anfrage", op="save")
+    assert NOT_CONFIRMED not in msgs
+
+
+@XF
+def test_review_m3_deleting_the_asked_question_drops_the_ask():
+    """django M3: смена типа и удаление этого вопроса в одном POST — вопроса о типе нет."""
+    b = _browser()
+    _edit(b, q_q1_type="textarea", do="del:q1")
+    assert "form_ask" not in _draft(b)
+
+
+@XF
+def test_review_m3_ask_keeps_only_existing_ids():
+    """django M3: у вопроса, что остался, ask сохраняется; у удалённого — нет."""
+    b = _browser()
+    _edit(b, q_q1_type="textarea", q_q4_type="text", do="del:q1")
+    assert _draft(b).get("form_ask") == {"q4": "text"}
+
+
+@XF
+def test_review_a11y_m1_nojs_return_anchor_after_answer_is_the_type_select():
+    """a11y M1: без JS после «Trotzdem ändern»/«Abbrechen» фокус — на select типа вопроса."""
+    from apps.core import block_window
+
+    b = _browser()
+    _edit(b, q_q1_label="Budget", q_q1_type="textarea")
+    resp, _ = _edit(b, q_q1_label="Budget", q_q1_type="textarea", type_ok="q1")
+    assert resp["Location"].endswith("#ff-q-q1-type")
+    _edit(b, q_q1_label="Budget", q_q1_type="bool")
+    resp, _ = _edit(b, q_q1_label="Budget", q_q1_type="bool", type_no="q1")
+    assert resp["Location"].endswith("#ff-q-q1-type")
+    assert block_window.felder_type_anchor({"f_type_ok": "q4"}) == "ff-q-q4-type"
+    assert block_window.felder_type_anchor({"f_type_no": "q1"}) == "ff-q-q1-type"
+    assert block_window.felder_type_anchor({"f_type_ok": "q1;x"}) == ""
+    assert block_window.felder_type_anchor({}) == ""
