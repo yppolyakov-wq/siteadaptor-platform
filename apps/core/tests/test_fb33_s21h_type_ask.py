@@ -213,3 +213,19 @@ def test_js_dialog_outside_the_panel_and_asks_on_apply():
     assert "document.body.appendChild(dlg)" in part
     assert '(sel.closest("[data-schema-panel]") || document.body).appendChild' not in part
     assert '"focusout"' in part and '"keydown"' in part and '"pointerdown"' in part
+
+
+@pytest.mark.xfail(strict=True, reason="21h ревью H3: правки ещё нет")
+def test_nojs_return_anchor_is_the_ask_block():
+    """Ревью 21h (a11y H3): без JS после POST, создавшего вопрос о типе, фокус — на блок вопроса
+    (`#ff-q-<id>-ask`, `tabindex="-1"`): `role="alert"` при загрузке диктор не читает."""
+    from apps.core import block_window
+
+    b = _browser()
+    resp, _ = _edit(b, q_q1_label="Budget", q_q1_type="textarea")
+    assert resp["Location"].endswith("#ff-q-q1-ask")
+    resp, _ = _edit(b, q_q1_label="Budget", q_q1_type="textarea", type_ok="q1")
+    assert not resp["Location"].endswith("-ask")
+    assert block_window.felder_ask_anchor({"q4": "text", "q1": "x"}) == "ff-q-q4-ask"
+    assert block_window.felder_ask_anchor({"q1;x": "text"}) == ""
+    assert block_window.felder_ask_anchor(None) == ""
