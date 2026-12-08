@@ -47,7 +47,7 @@
     }
     function reveal(el) { if (el) { el.classList.remove('hidden'); el.classList.add('flex'); } }
     function stop() { if (timer) { clearInterval(timer); timer = null; } }
-    function start() { if (auto && !paused && !timer) timer = setInterval(function () { show((i + 1) % slides.length); }, seconds * 1000); }
+    function start() { if (auto && !paused && !timer && !s.contains(document.activeElement)) timer = setInterval(function () { show((i + 1) % slides.length); }, seconds * 1000); }
     function label() {
       if (!toggle) return;
       toggle.setAttribute('aria-label', paused ? toggle.dataset.labelPlay : toggle.dataset.labelPause);
@@ -69,6 +69,8 @@
     s.addEventListener('mouseenter', stop);
     s.addEventListener('mouseleave', start);
     s.addEventListener('focusin', stop);
+    // FB-33 22a (ревью): фокус внутри — не листать (слайд с фокусом стал бы inert); ушёл наружу — снова.
+    s.addEventListener('focusout', function (e) { if (!s.contains(e.relatedTarget)) start(); });
     reveal(prev); reveal(next); reveal(s.querySelector('[data-hero-dots]'));
     if (auto) reveal(toggle);
     show(0);
