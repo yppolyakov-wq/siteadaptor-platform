@@ -66,10 +66,10 @@ def test_other_blocks_have_no_note():
 
 def test_flag_is_one_point_in_the_row_data():
     cfg = siteconfig.normalize({"page_blocks": {"anfrage": [_row("r1")]}})
-    rows = {b["ref"]: b for b in site_schema.blocks_for(cfg, "anfrage")}
+    rows = {b["ref"]: b for b in site_schema.blocks_for(cfg, "anfrage", tenant=None)}
     assert rows["r1"]["only_hide"] is True
     cfg = siteconfig.normalize({"page_blocks": {"anfrage": [_row("r1"), _row("r2")]}})
-    assert not any(b["only_hide"] for b in site_schema.blocks_for(cfg, "anfrage"))
+    assert not any(b["only_hide"] for b in site_schema.blocks_for(cfg, "anfrage", tenant=None))
 
 
 def test_remove_item_of_the_window_menu_points_at_the_note():
