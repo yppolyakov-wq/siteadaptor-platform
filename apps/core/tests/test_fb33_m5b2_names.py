@@ -9,8 +9,8 @@
   только у Team, Galerie, Merkzettel, Lookbook; «Menü-Pakete» у гастро — через тенант;
 - строка главного списка — обычная (без ★ и покраски индиго); сводка «Hauptliste · <вид>»
   (разделитель — в сводке, не в имени); признак `main` и запреты (скрыть, удалить) остаются;
-- в окне главного списка — плашка «Hauptliste» текстом и фраза «Die Hauptliste lässt sich
-  nicht ausblenden oder entfernen.»;
+- в окне главного списка — плашка «Hauptliste» текстом и фраза «Lässt sich nicht ausblenden
+  oder entfernen.» (ст.22 22g: без повтора слова, ответ №5 A);
 - мёртвое: `title_row`, подпись «Darstellung, Kartenform, Textbreite»; `TITLE_REF` — только в
   псевдониме (`site_schema.page_ref`, переименование старой сессии) и `whole_page_refs`.
 """
@@ -53,7 +53,7 @@ SOURCE_OF = {
 #: у этих списков источника «Liste» нет — своё имя (решение владельца)
 OWN_NAMES = {"team": "Team", "gallery": "Fotos", "wishlist": "Merkzettel", "lookbook": "Looks"}
 NEW_MSGIDS = (
-    "Die Hauptliste lässt sich nicht ausblenden oder entfernen.",
+    "Lässt sich nicht ausblenden oder entfernen.",  # ст.22 22g (было «Die Hauptliste …»)
     "Blöcke davor stehen über der Liste, danach unter ihr.",  # W3: строка Студии
 )
 DEAD_MSGIDS = (
@@ -202,11 +202,12 @@ def test_main_row_badge_text(bt, code):
     panel = _panel(b.get(f"?seite={code}&block={MAIN}"))
     m = re.search(r'<span class="ui-badge ui-tone-run"[^>]*>(.*?)</span>', panel)
     assert m and m.group(1) == "Hauptliste", panel[:600]
-    assert "Die Hauptliste lässt sich nicht ausblenden oder entfernen." in panel
+    assert "Lässt sich nicht ausblenden oder entfernen." in panel
+    assert "Die Hauptliste" not in panel  # ст.22 22g: слово не повторяется рядом с плашкой
     head = panel[: panel.index("</h2>")]
     assert "★" not in head or '<span aria-hidden="true">★</span>' in head
     page = _panel(b.get(f"?seite={code}&block={site_schema.PAGE_REF}"))
-    assert "Die Hauptliste lässt sich" not in page
+    assert "Lässt sich nicht ausblenden oder entfernen." not in page
 
 
 def test_star_row_labels_ru():
@@ -221,7 +222,7 @@ def test_star_row_labels_ru():
         main = next(b for b in services if b.get("main"))
         assert main["label"] == "Услуги" and main["summary"] == "Основной список"
         panel = _panel(Browser(tenant).get(f"?seite=services&block={MAIN}"))
-    assert "Основной список нельзя скрыть или удалить." in panel
+    assert "Нельзя скрыть или удалить." in panel
 
 
 # ───────────── переводы и мёртвый код ─────────────

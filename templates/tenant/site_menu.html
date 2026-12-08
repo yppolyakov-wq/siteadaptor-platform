@@ -28,19 +28,14 @@ FB-33 M5c-4m: открытую вкладку выбирает сервер (`?t
 
   {{ builder|json_script:"builder-data" }}
 
-  <div class="ui-tabs mb-4" aria-label="{% trans "Menü-Bereiche" %}" role="tablist">
-    <button type="button" class="ui-tab" role="tab" id="menu-tab-top" aria-controls="menu-pane-top" data-tab="top" aria-selected="{% if menu_tab == "top" %}true{% else %}false{% endif %}">{% trans "Kopfzeile" %}</button>
-    <button type="button" class="ui-tab" role="tab" id="menu-tab-bottom" aria-controls="menu-pane-bottom" data-tab="bottom" aria-selected="{% if menu_tab == "bottom" %}true{% else %}false{% endif %}">{% trans "Untere Leiste (Handy)" %}</button>
-    <button type="button" class="ui-tab" role="tab" id="menu-tab-footer" aria-controls="menu-pane-footer" data-tab="footer" aria-selected="{% if menu_tab == "footer" %}true{% else %}false{% endif %}">{% trans "Fußzeile" %}</button>
-  </div>
-  {% comment %}A1 11.6: без JS кнопки вкладок мертвы — те же вкладки ссылками (сервер читает ?tab=).{% endcomment %}
-  <noscript>
-    <nav class="ui-tabs mb-4" aria-label="{% trans "Menü-Bereiche" %}">
-      <a class="ui-tab" href="?tab=top"{% if menu_tab == "top" %} aria-current="page"{% endif %}>{% trans "Kopfzeile" %}</a>
-      <a class="ui-tab" href="?tab=bottom"{% if menu_tab == "bottom" %} aria-current="page"{% endif %}>{% trans "Untere Leiste (Handy)" %}</a>
-      <a class="ui-tab" href="?tab=footer"{% if menu_tab == "footer" %} aria-current="page"{% endif %}>{% trans "Fußzeile" %}</a>
-    </nav>
-  </noscript>
+  {% comment %}FB-33 ст.22 22g (11.5/11.7, 20d-menu-tablist-nojs): вкладки — ссылки `?tab=` в `<nav>`
+     (без JS сервер открывает панель по адресу, текущая — `aria-current`); скрипт ниже превращает
+     полосу в tablist по APG (role=tab, aria-selected, roving tabindex, ←/→/Home/End).{% endcomment %}
+  <nav class="ui-tabs mb-4" aria-label="{% trans "Menü-Bereiche" %}" data-menu-tabs>
+    <a class="ui-tab" href="?tab=top" id="menu-tab-top" data-tab="top"{% if menu_tab == "top" %} aria-current="page"{% endif %}>{% trans "Kopfzeile" %}</a>
+    <a class="ui-tab" href="?tab=bottom" id="menu-tab-bottom" data-tab="bottom"{% if menu_tab == "bottom" %} aria-current="page"{% endif %}>{% trans "Untere Leiste (Handy)" %}</a>
+    <a class="ui-tab" href="?tab=footer" id="menu-tab-footer" data-tab="footer"{% if menu_tab == "footer" %} aria-current="page"{% endif %}>{% trans "Fußzeile" %}</a>
+  </nav>
 
   <form method="post" id="menu-form">
     {% csrf_token %}
@@ -48,7 +43,7 @@ FB-33 M5c-4m: открытую вкладку выбирает сервер (`?t
     <input type="hidden" name="tab" value="{{ menu_tab }}" id="menu-tab">
     <div class="grid lg:grid-cols-[minmax(0,1fr)_380px] gap-4 items-start">
       <section class="ui-card p-5 min-w-0" aria-label="{% trans "Menüpunkte" %}">
-        <div data-pane="top" role="tabpanel" id="menu-pane-top" aria-labelledby="menu-tab-top"{% if menu_tab != "top" %} hidden{% endif %}>
+        <div data-pane="top" id="menu-pane-top"{% if menu_tab != "top" %} hidden{% endif %}>
           <div class="flex flex-wrap items-center gap-4 mb-4 text-sm">
             <label class="flex items-center gap-2">{% trans "Kopfzeile" %}
               <select id="top-style" class="ui-input !w-auto">
@@ -71,7 +66,7 @@ FB-33 M5c-4m: открытую вкладку выбирает сервер (`?t
             <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" id="from-categories">＋ {% trans "Menü aus Kategorien" %}</button>
           </div>
         </div>
-        <div data-pane="bottom" role="tabpanel" id="menu-pane-bottom" aria-labelledby="menu-tab-bottom"{% if menu_tab != "bottom" %} hidden{% endif %}>
+        <div data-pane="bottom" id="menu-pane-bottom"{% if menu_tab != "bottom" %} hidden{% endif %}>
           <label class="flex items-center gap-2 text-sm mb-3"><input type="checkbox" id="bottom-enabled"> {% trans "Eigene untere Leiste verwenden (sonst automatisch)" %}</label>
           <ul id="tree-bottom" class="space-y-1.5" data-tree="bottom"></ul>
           <button type="button" class="mt-3 ui-btn ui-btn-secondary ui-btn-sm" data-add="bottom">＋ {% trans "Punkt" %}</button>
@@ -79,7 +74,7 @@ FB-33 M5c-4m: открытую вкладку выбирает сервер (`?t
           <p class="text-xs ui-muted mt-3 mb-1">{% trans "So sieht die Leiste auf dem Handy aus:" %}</p>
           <div id="bottom-preview" class="ui-card flex max-w-sm gap-1 px-2 py-2" data-bottom-preview hidden></div>
         </div>
-        <div data-pane="footer" role="tabpanel" id="menu-pane-footer" aria-labelledby="menu-tab-footer"{% if menu_tab != "footer" %} hidden{% endif %}>
+        <div data-pane="footer" id="menu-pane-footer"{% if menu_tab != "footer" %} hidden{% endif %}>
           <p class="text-sm ui-muted mb-3">{% trans "Spalten mit Links unter der Website. Ohne Spalten bleibt die Fußzeile wie bisher (Adresse, Öffnungszeiten, Rechtliches)." %}</p>
           <div id="footer-cols" class="grid sm:grid-cols-2 gap-3" data-footer-builder></div>
           <button type="button" class="mt-3 ui-btn ui-btn-secondary ui-btn-sm" id="add-column">＋ {% trans "Spalte" %}</button>
@@ -155,6 +150,35 @@ FB-33 M5c-4m: открытую вкладку выбирает сервер (`?t
     { k: "strip", label: "{% trans "Symbolleiste" %}", hint: "{% trans "Runde Bilder unter der Kopfzeile" %}" }
   ];
   var ICONS = ["", "🛍", "🍞", "☕", "🍰", "🥗", "🧀", "🎁", "⭐", "🔥", "🏷", "📅", "🏨", "✂️", "🚲", "📞", "ℹ️", "❤️"];
+  // FB-33 ст.22 22g: полоса ссылок `?tab=` → tablist по APG. До чтения начальной вкладки ниже:
+  // текущая ссылка (`aria-current`) становится выбранной вкладкой (`aria-selected`, Tab на ней).
+  (function () {
+    var nav = document.querySelector("[data-menu-tabs]");
+    if (!nav) return;
+    var list = document.createElement("div");
+    list.className = nav.className;
+    list.setAttribute("role", "tablist");
+    list.setAttribute("aria-label", nav.getAttribute("aria-label"));
+    list.setAttribute("data-menu-tabs", "");
+    while (nav.firstChild) list.appendChild(nav.firstChild);
+    nav.replaceWith(list);
+    var links = list.querySelectorAll("[data-tab]");
+    var cur = list.querySelector('[aria-current="page"]') || links[0];
+    links.forEach(function (a) {
+      a.removeAttribute("aria-current");
+      a.setAttribute("role", "tab");
+      a.setAttribute("aria-controls", "menu-pane-" + a.dataset.tab);
+      a.setAttribute("aria-selected", a === cur ? "true" : "false");
+      a.tabIndex = a === cur ? 0 : -1;
+      // панель становится tabpanel только вместе с tablist (без JS — обычный блок)
+      var p = document.getElementById("menu-pane-" + a.dataset.tab);
+      if (!p) return;
+      p.setAttribute("role", "tabpanel");
+      p.setAttribute("aria-labelledby", a.id);
+      // «Fußzeile» начинается с текста, не с поля — сама панель в порядке Tab (APG)
+      if (a.dataset.tab === "footer") p.setAttribute("tabindex", "0");
+    });
+  })();
   // FB-33 M5c-4m: начальную вкладку выбрал сервер (`?tab=`) — берём её из разметки.
   var tabBtn = document.querySelector('[data-tab][aria-selected="true"]');
   var tab = tabBtn ? tabBtn.dataset.tab : "top", sel = null, dirty = false;
@@ -656,14 +680,35 @@ FB-33 M5c-4m: открытую вкладку выбирает сервер (`?t
   }
   function render() { renderTrees(); renderPanel(); }
 
-  // вкладки
-  document.querySelectorAll("[data-tab]").forEach(function (b) {
-    b.addEventListener("click", function () {
-      tab = b.dataset.tab; sel = null;
-      document.getElementById("menu-tab").value = tab;  // «Speichern» вернёт на эту вкладку
-      document.querySelectorAll("[data-tab]").forEach(function (x) { x.setAttribute("aria-selected", x === b ? "true" : "false"); });
-      document.querySelectorAll("[data-pane]").forEach(function (p) { p.hidden = p.dataset.pane !== tab; });
-      render();
+  // вкладки (APG: выбор следует за фокусом; Tab ведёт к выбранной, стрелки — по кругу)
+  var tabs = Array.prototype.slice.call(document.querySelectorAll("[data-tab]"));
+  function selectTab(b) {
+    tab = b.dataset.tab; sel = null;
+    document.getElementById("menu-tab").value = tab;  // «Speichern» вернёт на эту вкладку
+    tabs.forEach(function (x) { x.setAttribute("aria-selected", x === b ? "true" : "false"); x.tabIndex = x === b ? 0 : -1; });
+    document.querySelectorAll("[data-pane]").forEach(function (p) { p.hidden = p.dataset.pane !== tab; });
+    if (window.history && history.replaceState) {
+      var u = new URL(location.href);
+      u.searchParams.set("tab", tab);  // прочие параметры адреса остаются
+      try {
+        history.replaceState(history.state, "", u.pathname + u.search + u.hash);
+      } catch (err) { /* адрес не обновился — вкладка всё равно выбрана */ }
+    }
+    render();
+  }
+  var TAB_KEYS = { ArrowRight: 1, ArrowLeft: -1, Home: "first", End: "last" };
+  tabs.forEach(function (b, i) {
+    b.addEventListener("click", function (e) {
+      if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.button) return;  // ссылка в новой вкладке — как у ссылки
+      e.preventDefault(); selectTab(b);
+    });
+    b.addEventListener("keydown", function (e) {
+      if (e.key === " " && !e.altKey && !e.ctrlKey && !e.metaKey) { e.preventDefault(); selectTab(b); return; }
+      var k = TAB_KEYS[e.key];
+      if (!k || e.altKey || e.ctrlKey || e.metaKey) return;
+      e.preventDefault();
+      var j = k === "first" ? 0 : k === "last" ? tabs.length - 1 : (i + k + tabs.length) % tabs.length;
+      tabs[j].focus(); selectTab(tabs[j]);
     });
   });
   document.querySelectorAll("[data-add]").forEach(function (b) {

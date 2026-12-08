@@ -40,8 +40,14 @@ STATE_JS = """() => {
   const vis = el => !!el && !el.hidden && getComputedStyle(el).display !== 'none'
     && el.getBoundingClientRect().height > 0;
   const out = {sel: [], open: [], field: null};
+  // ст.22 22g: без JS текущая — ссылка с aria-current, со скриптом — вкладка с aria-selected
   document.querySelectorAll('[data-tab]').forEach(b => {
-    if (b.getAttribute('aria-selected') === 'true') out.sel.push(b.dataset.tab); });
+    if (b.getAttribute('aria-selected') === 'true' || b.getAttribute('aria-current') === 'page')
+      out.sel.push(b.dataset.tab); });
+  out.tablist = !!document.querySelector('[role=tablist] [role=tab][data-tab]');
+  out.nav = !!document.querySelector('nav[data-menu-tabs]');
+  out.tabstops = [...document.querySelectorAll('[data-tab]')].filter(b => b.tabIndex >= 0)
+    .map(b => b.dataset.tab);
   document.querySelectorAll('[data-pane]').forEach(p => { if (vis(p)) out.open.push(p.dataset.pane); });
   const f = document.querySelector('#menu-form input[name=tab]');
   out.field = f ? f.value : null;
@@ -59,6 +65,10 @@ def base_of(slug):
 
 def state(page):
     return page.evaluate(STATE_JS)
+
+
+def focused_tab(page):
+    return page.evaluate("() => document.activeElement && document.activeElement.dataset.tab")
 
 
 def check_open(rep, page, tag, key):
@@ -88,6 +98,17 @@ def run():
                 rep.check(resp.status == 200, f"{tag}: ответ {resp.status}", code="status")
                 st = check_open(rep, page, f"{tag} ?tab=footer", "footer")
                 rep.check(st["introVisible"], f"{tag}: видна вводная подвала", code="intro")
+                # ст.22 22g: без JS — <nav> ссылок, со скриптом — tablist с одной точкой Tab
+                if js:
+                    rep.check(
+                        st["tablist"] and not st["nav"] and st["tabstops"] == ["footer"],
+                        f"{tag}: tablist, Tab только на выбранной ({st['tabstops']})",
+                        code="apg",
+                    )
+                else:
+                    rep.check(
+                        st["nav"] and not st["tablist"], f"{tag}: без JS — <nav> ссылок", code="nav"
+                    )
                 if lang == "ru":
                     rep.check(
                         st["footerLabel"] and st["footerLabel"] != "Fußzeile",
@@ -130,21 +151,28 @@ def run():
                     )
                     check_open(rep, page, f"{tag} после сохранения top", "top")
 
-                    # клавиатура как раньше: Tab между кнопками, Enter открывает
+                    # ст.22 22g, APG: ←/→ по кругу и Home/End переводят фокус и выбор;
+                    # Tab уходит из полосы вкладок (roving tabindex)
                     page.focus("[data-tab=top]")
+                    for key, want in (
+                        ("ArrowRight", "bottom"),
+                        ("End", "footer"),
+                        ("ArrowRight", "top"),
+                        ("ArrowLeft", "footer"),
+                        ("Home", "top"),
+                    ):
+                        page.keyboard.press(key)
+                        got = focused_tab(page)
+                        rep.check(got == want, f"{tag}: {key} → {want} ({got})", code="kbd")
+                        check_open(rep, page, f"{tag} {key}", want)
                     page.keyboard.press("Tab")
-                    focused = page.evaluate(
-                        "() => document.activeElement && document.activeElement.dataset.tab"
-                    )
                     rep.check(
-                        focused == "bottom", f"{tag}: Tab → вкладка bottom ({focused})", code="kbd"
+                        focused_tab(page) is None, f"{tag}: Tab уходит из вкладок", code="kbd-tab"
                     )
-                    page.keyboard.press("Tab")
-                    page.keyboard.press("Enter")
-                    check_open(rep, page, f"{tag} Enter на footer", "footer")
                     page.keyboard.press("Shift+Tab")
-                    page.keyboard.press("Space")
-                    check_open(rep, page, f"{tag} Space на bottom", "bottom")
+                    rep.check(
+                        focused_tab(page) == "top", f"{tag}: Shift+Tab → выбранная", code="kbd-back"
+                    )
                 rep.check(
                     not page.js_errors, f"{tag}: без ошибок JS ({page.js_errors[:2]})", code="js"
                 )
