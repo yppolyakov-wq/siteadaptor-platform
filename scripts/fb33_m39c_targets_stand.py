@@ -202,8 +202,10 @@ with schema_context("shop"):
 shop = Tenant.objects.get(schema_name="shop")
 scfg = dict(shop.site_config or {})
 own = siteconfig.category_host(cat.slug)  # своя схема категории: шапка «Titelbild»
-scfg["page_blocks"] = {**(scfg.get("page_blocks") or {}),
-    own: [{"key": "page_head", "style": "titelbild"}, {"key": "main"}]}
+# своя схема и общий хост «category»: засеянная категория наследует структуру (M6b1b) —
+# её строки `catalog:<slug>` тогда не читаются (ст.22: шапка не выводилась)
+_head = [{"key": "page_head", "style": "titelbild"}, {"key": "main"}]
+scfg["page_blocks"] = {**(scfg.get("page_blocks") or {}), own: _head, "category": _head}
 shop.site_config = siteconfig.normalize(scfg)
 shop.save(update_fields=["site_config"])
 bump_storefront_cache("shop")
@@ -472,7 +474,8 @@ def storefront_part(rep, table, browser, out, w, h, lang, js, kits=None):
         pg.context.close()
     # каждая цель списка встретилась хоть на одной странице (точки слайдера строит скрипт)
     for name in TARGETS:
-        if name == "точка слайдера" and not js:
+        # точки строит или показывает скрипт: без JS их нет (точки шапки категории — ст.22 22a)
+        if name in ("точка слайдера", CATEGORY_DOTS) and not js:
             continue
         # часть китов (`--kits`) — не все цели обязаны встретиться; точки шапки категории
         # обязательны всегда, когда в обходе магазин
