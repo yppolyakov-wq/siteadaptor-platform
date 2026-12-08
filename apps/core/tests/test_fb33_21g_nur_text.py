@@ -14,6 +14,7 @@
 
 import ast
 import re
+from decimal import Decimal
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -345,3 +346,109 @@ def test_promo_wish_heart_is_44px_in_nur_text():
         },
     )
     assert re.search(r'<button[^>]*data-wish-btn[^>]*class="w-11 h-11 ', html)
+
+
+# ── замок HIGH ревью 21g: не-nur_text разметка байт-в-байт как до среза ─────────
+# Образцы `golden_fb33_21g_base/` сняты рендером ШАБЛОНОВ базы среза (7a41988) на тех
+# же объектах; пересъёмка запрещена — отличие от них и есть регресс формы «Nur Text»
+# (литерал `{{ muted }}` в классе обычной карточки — находка ревью 21g).
+
+BASE_GOLDEN = Path(__file__).resolve().parent / "golden_fb33_21g_base"
+OTHER_PRODUCT_FORMS = ("", "etikett", "overlay", "regal", "compact", "deal", "lookbook")
+OTHER_PROMO_FORMS = ("", "preis", "regal", "deal", "ring", "lookbook", "coupon")
+_PK_PRODUCT = "5f0c8c2e-0000-4000-8000-000000021001"
+_PK_VARIANTS = "5f0c8c2e-0000-4000-8000-000000021002"
+_PK_PROMO = "5f0c8c2e-0000-4000-8000-000000021003"
+
+
+def _rich_product():
+    """Товар со всем «приглушённым»: категория, промо-цены, Grundpreis, отзывы,
+    аллергены и PAngV-референс."""
+    from apps.catalog.tests.factories import CategoryFactory
+
+    cat = CategoryFactory(name={"de": "Brote"}, slug="brote-21g")
+    prod = _product(
+        id=_PK_PRODUCT,
+        sku="ROG-21G",
+        category=cat,
+        allergens=["gluten", "eier"],
+        unit="kg",
+        content_amount=Decimal("0.500"),
+    )
+    prod.__dict__["_pf_active_variants"] = []
+    prod.promo_price = Decimal("3.36")
+    prod.promo_old = Decimal("4.20")
+    prod.promo_badge = "−20 %"
+    prod.promo_lowest = "3,90"
+    prod.promo_savings = Decimal("0.84")
+    prod.review_avg = 4.5
+    prod.review_count = 12
+    return prod
+
+
+def _variant_product():
+    prod = _product(id=_PK_VARIANTS, sku="ROG-21G-V", name={"de": "Brötchen"})
+    prod.__dict__["_pf_active_variants"] = [
+        SimpleNamespace(price_value=Decimal("0.60")),
+        SimpleNamespace(price_value=Decimal("0.80")),
+    ]
+    return prod
+
+
+def _base_scenarios():
+    """(имя, шаблон, контекст) — все не-nur_text формы пяти карточек."""
+    rich, variants, promo = _rich_product(), _variant_product(), _promo(id=_PK_PROMO)
+    wish = {
+        "storefront_wishlist_enabled": True,
+        "storefront_wishlist_ids": [],
+        "storefront_wishlist_promo_ids": [],
+    }
+    for style in OTHER_PRODUCT_FORMS:
+        tag = style or "default"
+        for pname, prod in (("rich", rich), ("variants", variants)):
+            ctx = {"p": prod, "storefront_card_style": style, "storefront_quick_add": True}
+            yield f"product_{tag}_{pname}", PRODUCT_TPL, {**ctx, **wish}
+        yield (
+            f"sellable_{tag}",
+            "{% load sellable_ui %}{% sellable_card 'product' obj edit=False %}",
+            {"obj": rich, "storefront_card_style": style},
+        )
+        yield (
+            f"combo_{tag}",
+            '{% include "storefront/_combo_card.html" %}',
+            {"c": _combo(), "storefront_card_style": style, "storefront_orders_active": True},
+        )
+        yield (
+            f"tour_{tag}",
+            '{% include "storefront/_tour_card.html" %}',
+            {"tour": _tour(), "storefront_card_style": style},
+        )
+    for style in OTHER_PROMO_FORMS:
+        yield (
+            f"promo_{style or 'default'}",
+            PROMO_TPL,
+            {"p": promo, "storefront_promo_card": style, **wish},
+        )
+    yield (
+        "promo_nur_text_wide",
+        PROMO_TPL,
+        {"p": promo, "storefront_promo_card": KEY, "wide": True, **wish},
+    )
+
+
+def _render_base_scenarios() -> dict[str, str]:
+    with translation.override("de"):
+        return {name: _render(tpl, ctx) for name, tpl, ctx in _base_scenarios()}
+
+
+def test_other_forms_render_byte_for_byte_as_before_the_slice():
+    out = _render_base_scenarios()
+    assert len(out) == 5 * len(OTHER_PRODUCT_FORMS) + len(OTHER_PROMO_FORMS) + 1
+    drift = [n for n, html in out.items() if html != (BASE_GOLDEN / f"{n}.html").read_text()]
+    assert drift == [], drift
+
+
+def test_other_forms_have_no_template_literal():
+    for name, html in _render_base_scenarios().items():
+        assert "{{" not in html and "{%" not in html, name
+        assert "{{" not in (BASE_GOLDEN / f"{name}.html").read_text(), name
