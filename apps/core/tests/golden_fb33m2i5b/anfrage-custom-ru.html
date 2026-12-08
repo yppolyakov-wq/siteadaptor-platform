@@ -38,7 +38,7 @@
     <input id="id_q1" name="q1" type="text" maxlength="240" class="w-full rounded-lg border border-gray-300 px-3 py-2">
   </div>
   <div>
-    <label class="block text-sm font-medium mb-1" for="id_q2">Raum<span aria-hidden="true"> *</span><span class="sr-only"> (Обязательное поле)</span></label>
+    <label class="block text-sm font-medium mb-1" for="id_q2">Raum <span aria-hidden="true">*</span></label>
     <select id="id_q2" name="q2" required class="w-full rounded-lg border border-gray-300 px-3 py-2 bg-white"><option value="">Выберите</option><option value="Saal" lang="de">Saal</option><option value="Garten" lang="de">Garten</option></select>
   </div>
   <div>
@@ -80,12 +80,13 @@
     <input type="hidden" name="next" value="/anfrage/">
     <input type="hidden" name="block" value="">
     <input type="text" name="website" tabindex="-1" autocomplete="off" class="hidden" aria-hidden="true">
+    <div class="sm:col-span-3"><p class="text-sm text-gray-700 mb-3" data-required-legend>Поля, отмеченные *, обязательны.</p></div>
     <div>
-      <label class="block text-sm font-medium mb-1" for="id_rc_name">Имя *</label>
+      <label class="block text-sm font-medium mb-1" for="id_rc_name">Имя <span aria-hidden="true">*</span></label>
       <input autocomplete="name" id="id_rc_name" name="name" type="text" required maxlength="200" class="w-full min-h-[44px] rounded-lg border border-gray-300 px-3 py-2">
     </div>
     <div>
-      <label class="block text-sm font-medium mb-1" for="id_rc_phone">Телефон *</label>
+      <label class="block text-sm font-medium mb-1" for="id_rc_phone">Телефон <span aria-hidden="true">*</span></label>
       <input autocomplete="tel" id="id_rc_phone" name="phone" type="tel" required maxlength="40" class="w-full min-h-[44px] rounded-lg border border-gray-300 px-3 py-2">
     </div>
     <div>

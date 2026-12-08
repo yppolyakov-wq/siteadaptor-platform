@@ -11,12 +11,13 @@
     <input type="hidden" name="next" value="{{ request.path }}">
     <input type="hidden" name="block" value="{{ rr.bid }}">
     <input type="text" name="website" tabindex="-1" autocomplete="off" class="hidden" aria-hidden="true">
+    <div class="sm:col-span-3">{% include "storefront/_required_legend.html" %}</div>
     <div>
-      <label class="block text-sm font-medium mb-1" for="{{ rr.prefix }}_name">{% trans "Name" %} *</label>
+      <label class="block text-sm font-medium mb-1" for="{{ rr.prefix }}_name">{% trans "Name" %} {% include "storefront/_required_mark.html" %}</label>
       <input autocomplete="name" id="{{ rr.prefix }}_name" name="name" type="text" required maxlength="{{ rr.limits.name }}"{% if rr.values.name %} value="{{ rr.values.name }}"{% endif %}{% if rr.errors.name %} aria-invalid="true" aria-describedby="{{ rr.prefix }}_name_err"{% endif %} class="w-full min-h-[44px] rounded-lg border {% if rr.errors.name %}border-red-600{% else %}border-gray-300{% endif %} px-3 py-2">
     </div>
     <div>
-      <label class="block text-sm font-medium mb-1" for="{{ rr.prefix }}_phone">{% trans "Phone" %} *</label>
+      <label class="block text-sm font-medium mb-1" for="{{ rr.prefix }}_phone">{% trans "Phone" %} {% include "storefront/_required_mark.html" %}</label>
       <input autocomplete="tel" id="{{ rr.prefix }}_phone" name="phone" type="tel" required maxlength="{{ rr.limits.phone }}"{% if rr.values.phone %} value="{{ rr.values.phone }}"{% endif %}{% if rr.errors.phone %} aria-invalid="true" aria-describedby="{{ rr.prefix }}_phone_err"{% endif %} class="w-full min-h-[44px] rounded-lg border {% if rr.errors.phone %}border-red-600{% else %}border-gray-300{% endif %} px-3 py-2">
     </div>
     <div>

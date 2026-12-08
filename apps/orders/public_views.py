@@ -1039,6 +1039,12 @@ def cart_view(request):
         ctx["checkout_input"] = kept
     # FB-33 M2i-34: поля оформления по настройке «Felder» (без настройки — прежняя форма)
     ctx["checkout_ff"] = _checkout_fields(_cfg, table=bool(request.session.get("table")), kept=kept)
+    # FB-33 ст.22 22f1: сколько полей формы помечено «*» — легенда «Mit * markierte Felder…» при > 1
+    ctx["checkout_req_count"] = _checkout_req_count(
+        ctx["checkout_ff"],
+        table=bool(request.session.get("table")),
+        abholzeit=bool(ctx.get("pickup_slot_enabled")) and not ctx["quote_cart"],
+    )
     return render(request, "storefront/cart.html", ctx)
 
 
@@ -1055,6 +1061,19 @@ def _checkout_fields(site, *, table: bool, kept=None):
     answers = answers if isinstance(answers, dict) else {}
     shown["custom"] = [{**q, "value": answers.get(q["id"], "")} for q in shown["custom"]]
     return shown
+
+
+def _checkout_req_count(ff, *, table: bool, abholzeit: bool) -> int:
+    """Число полей корзины с «*»: имя (не за столиком) + встроенные поля с `req` + свои вопросы
+    с `req` + «Abholzeit» (`_pickup_slot_choice.html`, сервер проверяет сам). Одно значение для
+    легенды `_required_legend.html` в обеих ветках формы."""
+    count = 0 if table else 1
+    for key in ("email", "phone", "note"):
+        field = (ff or {}).get(key)
+        if field is not None and field.on and field.req and not (table and key != "note"):
+            count += 1
+    count += sum(1 for q in (ff or {}).get("custom", ()) if q.get("req"))
+    return count + (1 if abholzeit else 0)
 
 
 def _payment_due(tenant, method):
