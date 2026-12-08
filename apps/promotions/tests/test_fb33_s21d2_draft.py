@@ -63,7 +63,6 @@ def _old_draft(rows=None):
     [None, [{"key": siteconfig.MAIN_LIST_KEY}, {"key": "text", "id": "t1", "enabled": True}]],
     ids=["no-marker", "marker"],
 )
-@pytest.mark.xfail(strict=True, reason="21d2 M1: умолчания полос в отпечатке черновика")
 def test_draft_opened_before_the_strip_defaults_is_clean(rows):
     from apps.core import aufbau_draft
 
@@ -72,7 +71,6 @@ def test_draft_opened_before_the_strip_defaults_is_clean(rows):
     assert state["conflict"] is False and state["count"] == 0
 
 
-@pytest.mark.xfail(strict=True, reason="21d2 M1: умолчания полос в отпечатке черновика")
 def test_draft_opened_before_the_strip_defaults_saves_without_conflict():
     b, _req, _config = _old_draft()
     b.post(seite=_CODE, op="add", type="text")

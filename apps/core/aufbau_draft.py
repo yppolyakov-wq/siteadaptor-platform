@@ -84,24 +84,48 @@ def _has_section_rows(draft: dict) -> bool:
     )
 
 
-def _without_default_rueckruf(saved: dict, draft: dict) -> dict:
-    """21c2 (ревью): черновик «Anfrage», начатый до умолчания строки «Rückruf» (`page_rows`
-    дописывает её в хвост, в черновике строки нет), — сравнение без неё (приём «ключа нет в
-    черновике», как у `title`/`next`/`seo`). Снимается только неизменённое умолчание в хвосте:
-    скрытая или переставленная строка — настоящая правка в другом месте (конфликт)."""
+def _default_rows(host: str) -> tuple[list, str]:
+    """Строки-умолчания, которые `siteconfig.page_rows` дописывает хосту, пока они не
+    сохранены, и их место: «tail» — в хвосте, «star» — вплотную перед ★."""
     from apps.tenants import siteconfig
 
-    if draft.get("host") != siteconfig.RUECKRUF_HOST:
+    if host == siteconfig.RUECKRUF_HOST:  # 21c2: «Rückruf» страницы «Anfrage»
+        return [siteconfig.rueckruf_default_row()], "tail"
+    if host == "promos":  # 21d2: полосы страницы акций
+        return [siteconfig.promo_strip_row(k) for k in siteconfig.PROMO_STRIP_DEFAULT_ORDER], "star"
+    return [], ""
+
+
+def _without_default_rows(saved: dict, draft: dict) -> dict:
+    """21c2/21d2 (ревью): черновик, начатый до строк-умолчаний `page_rows` («Rückruf» у
+    «Anfrage», полосы у «Aktionen»; в черновике их нет), — сравнение без них (приём «ключа
+    нет в черновике», как у `title`/`next`/`seo`). Снимаются только неизменённые умолчания
+    на своём месте: скрытая, переставленная или перенесённая строка — настоящая правка в
+    другом месте (конфликт)."""
+    from apps.tenants import siteconfig
+
+    defaults, place = _default_rows(str(draft.get("host") or ""))
+    if not defaults:
         return saved
-    if any(
-        isinstance(it, dict) and it.get("key") == siteconfig.RUECKRUF_BLOCK
-        for it in draft.get("items") or []
-    ):
+    keys = {row["key"] for row in defaults}
+    if any(isinstance(it, dict) and it.get("key") in keys for it in draft.get("items") or []):
         return saved
     items = list(saved.get("items") or [])
-    if not items or items[-1] != siteconfig.rueckruf_default_row():
+    if place == "tail":
+        at = len(items) - len(defaults)
+    else:
+        star = next(
+            (
+                i
+                for i, b in enumerate(items)
+                if isinstance(b, dict) and siteconfig.is_main_marker(b)
+            ),
+            None,
+        )
+        at = -1 if star is None else star - len(defaults)
+    if at < 0 or items[at : at + len(defaults)] != defaults:
         return saved
-    return {**saved, "items": items[:-1]}
+    return {**saved, "items": items[:at] + items[at + len(defaults) :]}
 
 
 def _base_fingerprint(saved: dict, config: dict, draft: dict) -> str:
@@ -117,7 +141,7 @@ def _base_fingerprint(saved: dict, config: dict, draft: dict) -> str:
         saved = {k: v for k, v in saved.items() if k != "next"}
     if "seo" not in draft:  # FB-33 M3-6: черновик, начатый до SEO в окне, — без него
         saved = {k: v for k, v in saved.items() if k != "seo"}
-    saved = _without_default_rueckruf(saved, draft)  # 21c2: черновик до умолчания строки
+    saved = _without_default_rows(saved, draft)  # 21c2/21d2: черновик до умолчаний строк
     saved = _without_unseen_view(saved, draft)  # 21a2: черновик до поля вида раздела
     return _fingerprint(saved)
 
@@ -969,7 +993,7 @@ def changes(saved: dict, draft: dict) -> int:
     def ident(item):
         return item.get("id") or item.get("key")
 
-    saved = _without_default_rueckruf(saved, draft)  # 21c2: черновик до умолчания строки
+    saved = _without_default_rows(saved, draft)  # 21c2/21d2: черновик до умолчаний строк
     old = {ident(i): i for i in saved["items"]}
     new = {ident(i): i for i in draft["items"]}
     common = [k for k in new if k in old]
@@ -1597,7 +1621,7 @@ def _settle(request, code: str, draft: dict, saved: dict, ref: str = "") -> str:
         saved = {k: v for k, v in saved.items() if k != "next"}
     if "seo" not in draft:  # FB-33 M3-6: черновик до SEO в окне — сравнение без него
         saved = {k: v for k, v in saved.items() if k != "seo"}
-    saved = _without_default_rueckruf(saved, draft)  # 21c2: черновик до умолчания строки
+    saved = _without_default_rows(saved, draft)  # 21c2/21d2: черновик до умолчаний строк
     current = {k: draft.get(k) for k in saved}
     # Вернулись к сохранённому (скрыл и снова показал) — черновика нет.
     clean = (
