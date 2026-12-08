@@ -110,7 +110,7 @@ def test_own_german_label_without_translation_stays_german_in_ru():
     with translation.override("ru"):
         html = anfrage_html(CUSTOM)
     assert ">Handy<" in html and ">Wann?<" in html  # свои подписи владельца
-    assert ">Budget<" in html and ">Raum<" in html  # свои вопросы
+    assert ">Budget" in html and ">Raum" in html  # свои вопросы (у обязательных за подписью — «*»)
 
 
 def _window_part(cfg):

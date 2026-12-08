@@ -71,6 +71,7 @@
       {% csrf_token %}{% portal_attribution_fields %}
       {% if promo_seen %}<input type="hidden" name="promo_seen" value="{{ promo_seen }}">{% endif %}
       <input type="text" name="website" tabindex="-1" autocomplete="off" class="hidden" aria-hidden="true">
+      {% if checkout_req_count > 1 %}{% include "storefront/_required_legend.html" %}{% endif %}
 
       {% if storefront_table %}
         {# Заказ в зале (QR-стол): свёрнутая корзина — без самовывоза/доставки/адреса. #}
@@ -125,7 +126,6 @@
         {% include "storefront/_pickup_slot_choice.html" %}
 
         <div class="grid sm:grid-cols-2 gap-3 {% if delivery_enabled %}border-t border-gray-100 pt-4{% endif %}">
-          {% if checkout_ff.email.on and checkout_ff.email.req or checkout_ff.phone.on and checkout_ff.phone.req or checkout_ff.note.on and checkout_ff.note.req %}<div class="sm:col-span-2">{% include "storefront/_required_legend.html" %}</div>{% endif %}
           <div class="sm:col-span-2">
             <label class="block text-sm font-medium mb-1" for="id_name">{% trans "Name" %} {% include "storefront/_required_mark.html" %}</label>
             <input id="id_name" name="name" type="text" required value="{% firstof checkout_input.name account_customer.name '' %}" class="w-full rounded-lg border border-gray-300 px-3 py-2">

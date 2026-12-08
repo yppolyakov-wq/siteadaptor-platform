@@ -86,7 +86,7 @@
           <input id="id_sign" name="signed_name" type="text" required placeholder="{{ prefill_first }} {{ prefill_last }}" class="w-full rounded-lg border border-gray-300 px-3 py-2">
           <label class="flex items-start gap-2 mt-3 text-sm text-gray-600">
             <input type="checkbox" name="confirm" required class="mt-0.5 rounded border-gray-300">
-            <span>{% trans "I confirm that the information above is correct (registration form / Meldeschein under the German Federal Registration Act)." %}</span>
+            <span>{% trans "I confirm that the information above is correct (registration form / Meldeschein under the German Federal Registration Act)." %} {% include "storefront/_required_mark.html" %}</span>
           </label>
         </div>
         <button type="submit" class="w-full bg-indigo-600 text-white rounded-lg px-4 py-3 font-medium hover:bg-indigo-700">{% trans "Complete check-in" %}</button>
