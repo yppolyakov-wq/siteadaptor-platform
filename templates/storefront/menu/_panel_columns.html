@@ -12,7 +12,7 @@
         {% for g in c.children|slice:":8" %}
         <li><a href="{{ g.url }}" class="text-sm text-gray-600 hover:text-gray-900 hover:underline break-words">{{ g.label }}</a></li>
         {% endfor %}
-        {% if c.children|length > 8 and c.url %}<li><a href="{{ c.url }}" class="text-sm font-medium hover:underline" style="color: var(--accent)">{% trans "Alle anzeigen" %} →</a></li>{% endif %}
+        {% if c.children|length > 8 and c.url %}<li><a href="{{ c.url }}" class="inline-flex min-h-[24px] items-center text-sm font-medium hover:underline" style="color: var(--accent)">{% trans "Alle anzeigen" %} →</a></li>{% endif %}
       </ul>
       {% endif %}
     </div>
