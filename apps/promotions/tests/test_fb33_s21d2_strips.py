@@ -428,7 +428,6 @@ def test_strip_rows_have_no_gear_but_keep_more_menu():
     assert f'data-schema-gear="{main["ref"]}"' in html
 
 
-@pytest.mark.xfail(strict=True, reason="21d2 обход: строка без ⚙ не несёт data-schema-block")
 def test_every_schema_row_has_exactly_one_schema_block_attr():
     """21d2 (обход витрины): стенд и aufbau.js ищут строку по `data-schema-block`; у строки без ⚙
     (полосы) атрибут стоит на рамке, у остальных — на ⚙; по одному на строку."""
