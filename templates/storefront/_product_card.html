@@ -28,7 +28,7 @@ DL-19: `storefront_card_style` ниже — ДЕЙСТВУЮЩАЯ форма э
     <div class="min-w-0 flex-1">
       {% if p.category %}<p class="text-xs text-gray-400 truncate">{{ p.category }}</p>{% endif %}
       <h3 class="font-semibold leading-tight truncate" data-edit-model="product" data-edit-pk="{{ p.pk }}" data-edit-field="name">{{ p }}</h3>
-      {% if p.review_avg %}<p class="text-xs leading-none mt-0.5"><span class="text-amber-500">★</span> <span class="text-gray-600 font-medium">{{ p.review_avg|floatformat:1 }}</span> <span class="text-gray-400">({{ p.review_count }})</span></p>{% endif %}
+      {% if p.review_avg %}<p class="text-xs leading-none mt-0.5"><span class="text-amber-700">★</span> <span class="text-gray-600 font-medium">{{ p.review_avg|floatformat:1 }}</span> <span class="text-gray-400">({{ p.review_count }})</span></p>{% endif %}
       <div class="font-bold leading-tight mt-0.5">{% if p.price_on_request %}{% include "storefront/_price_request.html" %}{% else %}{% if p.has_variants %}<span class="text-xs font-normal text-gray-400">{% trans "from" %}</span> {{ p.price_from|default:p.base_price }}{% else %}{% if p.promo_price %}<span class="text-rose-600">{{ p.promo_price }}</span>{% if p.promo_old %} <span class="text-xs font-normal text-gray-400 line-through" data-price-edit data-edit-pk="{{ p.pk }}" data-price="{{ p.base_price }}">{{ p.promo_old }}</span>{% endif %}{% else %}<span data-price-edit data-edit-pk="{{ p.pk }}" data-price="{{ p.base_price }}">{{ p.base_price }}</span>{% endif %}{% endif %} {{ p.currency|cursym }} {% if not p.promo_price %}{% include "storefront/_price_uvp.html" %}{% endif %}{% endif %}</div>
       {% if p.promo_price and p.promo_lowest is not None %}
         {# SF-4b (§11 PAngV): карточка с промо-ценой анонсирует снижение — референс рядом. #}
@@ -171,7 +171,7 @@ DL-19: `storefront_card_style` ниже — ДЕЙСТВУЮЩАЯ форма э
       <h3 class="font-semibold leading-tight{% if storefront_card_style == "nur_text" %} line-clamp-2 break-words hyphens-auto{{ heart_gap }}{% else %} truncate{% endif %}" data-edit-model="product" data-edit-pk="{{ p.pk }}" data-edit-field="name">{{ p }}</h3>
       {% comment %}A1/A2: рейтинг товара на карточке каталога — ★ среднее + число отзывов;
       виден только при наличии опубликованных отзывов (атрибуты навешаны во вьюхе).{% endcomment %}
-      {% if p.review_avg %}<p class="text-xs leading-none mt-0.5" title="{{ p.review_count }} {% trans 'reviews' %}"><span class="text-amber-500">★</span> <span class="text-gray-600 font-medium">{{ p.review_avg|floatformat:1 }}</span> <span class="{{ muted }}">({{ p.review_count }})</span></p>{% endif %}
+      {% if p.review_avg %}<p class="text-xs leading-none mt-0.5" title="{{ p.review_count }} {% trans 'reviews' %}"><span class="text-amber-700">★</span> <span class="text-gray-600 font-medium">{{ p.review_avg|floatformat:1 }}</span> <span class="{{ muted }}">({{ p.review_count }})</span></p>{% endif %}
       {% comment %}A4: диет-иконки (vegan/vegetarisch/glutenfrei/…) — видны при наличии.{% endcomment %}
       {% if p.diet_badges %}<p class="text-xs leading-none mt-0.5">{% for d in p.diet_badges %}<span title="{{ d.label }}">{{ d.icon }}</span>{% endfor %}</p>{% endif %}
       {% comment %}A4/LMIV: компактная строка аллергенов на карточке меню — видна только

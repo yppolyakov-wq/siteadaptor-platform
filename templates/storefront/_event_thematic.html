@@ -147,7 +147,7 @@ M20U-4: одна тематическая секция детальной соб
     <div class="grid sm:grid-cols-2 gap-4">
       {% for t in event.landing_testimonials %}
         <blockquote class="bg-white rounded-xl shadow-sm p-4">
-          {% if t.rating %}<p class="text-amber-500 text-sm mb-1" aria-label="{{ t.rating }}/5">{{ t.stars }}</p>{% endif %}
+          {% if t.rating %}<p class="text-amber-700 text-sm mb-1" aria-label="{{ t.rating }}/5">{{ t.stars }}</p>{% endif %}
           <p class="text-gray-700 italic">“{{ t.text }}”</p>
           <footer class="flex items-center gap-2 text-sm text-gray-500 mt-2">
             {% if t.photo %}<img src="{{ t.photo }}" alt="{{ t.name }}" class="w-9 h-9 rounded-full object-cover" loading="lazy">{% endif %}

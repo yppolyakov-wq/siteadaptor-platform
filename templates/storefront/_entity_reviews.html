@@ -10,7 +10,7 @@
   <h2 class="text-xl font-bold mb-4">{% trans "Customer reviews" %}</h2>
   {% if review_summary.count %}
     <div class="flex items-center gap-2 mb-5">
-      <span class="text-amber-500 text-lg" aria-hidden="true">★</span>
+      <span class="text-amber-700 text-lg" aria-hidden="true">★</span>
       <span class="text-lg font-semibold">{{ review_summary.avg }}</span>
       <span class="text-gray-400 text-sm">{% blocktrans count n=review_summary.count %}{{ n }} review{% plural %}{{ n }} reviews{% endblocktrans %}</span>
     </div>
@@ -19,7 +19,7 @@
         <li class="bg-white rounded-xl border border-gray-100 p-4">
           <div class="flex items-center justify-between">
             <span class="font-medium text-gray-800">{{ r.author_name }}</span>
-            <span class="text-amber-500 text-sm" aria-label="{{ r.rating }}/5">{{ r.stars }}</span>
+            <span class="text-amber-700 text-sm" aria-label="{{ r.rating }}/5">{{ r.stars }}</span>
           </div>
           {% if r.comment %}<p class="mt-2 text-sm text-gray-600 whitespace-pre-line">{{ r.comment_localized }}</p>{% endif %}
           {% if r.reply_text %}
