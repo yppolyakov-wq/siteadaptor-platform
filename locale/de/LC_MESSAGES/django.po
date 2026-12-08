@@ -41498,3 +41498,7 @@ msgstr[1] "%(n)s Uhrzeiten"
 #. FB-33 стопка 21 — 21e (ревью a11y HIGH): имя кнопки лайтбокса галереи при пустом alt
 msgid "Foto %(n)s vergrößern"
 msgstr "Foto %(n)s vergrößern"
+
+#. FB-33 стопка 21 — 21c3 (ответ владельца 28): пояснение в окне последней строки «Rückruf» на «Anfrage»
+msgid "Auf dieser Seite lässt sich dieser Block nur ausblenden."
+msgstr "Auf dieser Seite lässt sich dieser Block nur ausblenden."

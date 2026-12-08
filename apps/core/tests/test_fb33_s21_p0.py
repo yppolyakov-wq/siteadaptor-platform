@@ -66,6 +66,8 @@ S21_MSGIDS = (
     # 21i
     "Veranstaltung ist vorbei",
     "Diese Veranstaltung hat bereits stattgefunden. Eine Buchung ist nicht mehr möglich.",
+    # 21c3 (сессия 21-3, ответ владельца 28; коммит координатора)
+    "Auf dieser Seite lässt sich dieser Block nur ausblenden.",
 )
 #: плюральные msgid (msgid, msgid_plural) — 21a «noch N Plätze»
 S21_PLURALS = (
