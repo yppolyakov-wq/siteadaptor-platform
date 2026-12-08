@@ -248,7 +248,8 @@ def test_slider_can_be_paused_and_is_described_for_screen_readers():
     script = pathlib.Path("templates/storefront/sections/_banner_slider_script.html").read_text()
     assert "inert" in script, "скрытые слайды вне порядка табуляции"
     assert "aria-current" in script
-    assert "focusout" not in script, "уход фокуса не запускает прокрутку заново"
+    # FB-33 22a (ревью): уход фокуса ВНУТРИ слайдера прокрутку не запускает, наружу — запускает
+    assert "addEventListener('focusout'" in script and "s.contains(e.relatedTarget)" in script
 
 
 def test_slider_controls_are_hidden_until_the_script_runs():

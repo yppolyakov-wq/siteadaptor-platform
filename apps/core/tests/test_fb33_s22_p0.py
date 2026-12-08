@@ -158,9 +158,8 @@ def test_22a_category_header_hides_controls_without_js():
     head = _read("storefront/_category_header.html")
     arrows = re.findall(r"<button[^>]*data-cat-(?:prev|next)[^>]*>", head)
     assert len(arrows) == 2
-    for (
-        tag
-    ) in arrows:  # `.sf-slider-arrow` вне слоя utilities — только `!hidden` бьёт его display:flex
+    # `.sf-slider-arrow` вне слоя utilities — только `!hidden` бьёт его display:flex
+    for tag in arrows:
         assert re.search(r'class="[^"]*!hidden\b', tag), tag
     row = re.search(r"<div[^>]*data-cat-dots[^>]*>", head)
     assert row and re.search(r'class="[^"]*\bhidden\b', row.group(0)), row
@@ -173,6 +172,35 @@ def test_22a_category_header_hides_controls_without_js():
     assert len(imgs) == 3
     assert "aria-hidden" not in imgs[0] and " inert" not in imgs[0]
     assert all('aria-hidden="true"' in t and " inert" in t for t in imgs[1:]), imgs
+
+
+#: кольцо фокуса точки — внутри кнопки (не выходит за «таблетку», видно на светлом фото)
+DOT_RING = (
+    "focus-visible:outline-none",
+    "focus-visible:ring-2",
+    "focus-visible:ring-inset",
+    "focus-visible:ring-white",
+)
+
+
+def test_22a_review_focus_is_kept_and_visible():
+    """Ревью 22a: уход мыши не листает слайд с фокусом внутри (фокус не уходит в `inert`);
+    фокус ушёл наружу — автоход снова (пауза посетителя держится); кольца фокуса видны."""
+    script = _read("storefront/sections/_banner_slider_script.html")
+    start = script[script.index("function start()") :].split("\n", 1)[0]
+    assert "s.contains(document.activeElement)" in start and "!paused" in start
+    assert "addEventListener('focusout'" in script and "s.contains(e.relatedTarget)" in script
+    controls = _read("storefront/sections/_banner_slider_controls.html")
+    dot = re.search(r"<button[^>]*data-hero-dot\b[^>]*>", controls).group(0)
+    assert all(c in dot for c in DOT_RING) and "outline-offset" not in dot, dot
+    for attr in ("data-hero-toggle", "data-hero-prev", "data-hero-next"):
+        tag = re.search(rf"<button[^>]*{attr}\b[^>]*>", controls).group(0)
+        # белая обводка снаружи + тёмное кольцо вплотную — видно на любом фоне
+        assert "focus-visible:outline-white" in tag and "focus-visible:ring-black/70" in tag, attr
+        assert "outline-indigo-600" not in tag, attr
+    head = _read("storefront/_category_header.html")
+    cat_dot = re.search(r"<button[^>]*data-cat-dot[^>]*>", head).group(0)
+    assert all(c in cat_dot for c in DOT_RING), cat_dot
 
 
 @pytest.mark.xfail(strict=True, reason="22b: фейды баннера под prefers-reduced-motion")
