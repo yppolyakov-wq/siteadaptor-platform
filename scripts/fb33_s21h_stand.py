@@ -6,6 +6,11 @@
 блок `data-form-type-ask` с кнопками `f_type_ok` / `f_type_no`. В каждом состоянии —
 `a11y_check` (цели ≥ 44), без горизонтальной прокрутки, без ошибок JS.
 
+Правки ревью 21h: с клавиатуры (стрелки) диалога нет, спрашивает Enter — подтверждается
+итоговый тип (H2); диалог вне подменяемой панели — подмена при открытом диалоге не теряет
+ответ и не глушит следующую смену (H1); Esc во вложенном диалоге окно блока не закрывает (M4);
+имя вопроса в заголовке диалога (M2).
+
     uv run python scripts/text_pages_stand.py --setup        # один раз (тенант ptx)
     uv run python scripts/text_pages_stand.py --jobs         # модуль заявок
     uv run python scripts/fb33_s21h_stand.py --setup         # свой вопрос «Budget» (q1, текст)
@@ -25,6 +30,7 @@ URL = "/dashboard/site/aufbau/?seite=anfrage&block=form&tab=felder"
 SEL = "#ff-q-q1-type"
 ASK = "[data-form-type-ask]"
 DLG = "dialog[data-form-type-dialog-open][open]"
+BWIN = "dialog.ui-bwin[open]"
 TITLE = {"de": "Art der Antwort ändern?"}
 
 SETUP = """
@@ -76,6 +82,8 @@ def _with_js(rep, page, tag, lang, out):
         "() => document.activeElement && document.activeElement.id === 'ff-type-dlg-title'"
     )
     rep.check(in_dialog, f"{tag}: фокус — в диалоге")
+    title = page.eval_on_selector(f"{DLG} #ff-type-dlg-title", "e => e.textContent")
+    rep.check("Budget" in title, f"{tag}: в заголовке диалога — имя вопроса ({title!r})")
     if lang in TITLE:
         rep.check(TITLE[lang] in page.inner_text(DLG), f"{tag}: текст предупреждения")
     sl.a11y_check(rep, page, f"{tag} диалог", scope=DLG, minimum=MIN_TARGET)
@@ -93,6 +101,7 @@ def _with_js(rep, page, tag, lang, out):
     rep.check(
         _value(page) == "text" and _on_select(page), f"{tag}: Esc — тип прежний, фокус на поле"
     )
+    rep.check(page.locator(BWIN).count() == 1, f"{tag}: Esc — окно блока осталось открытым")
     page.select_option(SEL, "textarea")
     page.wait_for_selector(DLG, timeout=3000)
     page.click(f"{DLG} [data-type-go]")
@@ -107,6 +116,94 @@ def _with_js(rep, page, tag, lang, out):
     sl.focus_kept(rep, page, f"{tag} после «Trotzdem ändern»")
 
 
+def _fresh(page, js):
+    _discard(page)
+    page.goto(sl.BASE_URL + URL)
+    sl.settle(page, js)
+
+
+def _saved_as(page, value, timeout=6000):
+    """Тип записан в черновик: панель пришла с `data-type-was` = выбранному."""
+    try:
+        page.wait_for_function(
+            "([s, v]) => { const e = document.querySelector(s); return e && e.value === v "
+            "&& e.getAttribute('data-type-was') === v; }",
+            arg=[SEL, value],
+            timeout=timeout,
+        )
+        return True
+    except Exception:
+        return False
+
+
+def _keyboard(rep, page, tag):
+    """H2 (WCAG 3.2.2): стрелки листают без диалога, спрашивает Enter — про итоговый тип."""
+    _fresh(page, True)
+    page.focus(SEL)
+    page.keyboard.press("ArrowDown")
+    page.wait_for_timeout(300)
+    rep.check(page.locator(DLG).count() == 0, f"{tag}: клавиатура — 1-я стрелка без диалога")
+    page.keyboard.press("ArrowDown")
+    page.wait_for_timeout(300)
+    rep.check(page.locator(DLG).count() == 0, f"{tag}: клавиатура — 2-я стрелка без диалога")
+    picked = _value(page)
+    rep.check(picked not in ("text", "textarea"), f"{tag}: клавиатура — дошли до 3-го ({picked})")
+    page.keyboard.press("Enter")
+    try:
+        page.wait_for_selector(DLG, timeout=3000)
+        opened = True
+    except Exception:
+        opened = False
+    if not rep.check(opened, f"{tag}: клавиатура — Enter открыл диалог"):
+        return
+    page.click(f"{DLG} [data-type-go]")
+    rep.check(_saved_as(page, picked), f"{tag}: клавиатура — записан итоговый тип {picked}")
+    sl.focus_kept(rep, page, f"{tag} клавиатура после «Trotzdem ändern»")
+
+
+def _swapped(rep, page, tag):
+    """H1: панель подменили при открытом диалоге — ответ не теряется, смена не глохнет."""
+    _fresh(page, True)
+    page.select_option(SEL, "textarea")
+    page.wait_for_selector(DLG, timeout=3000)
+    page.evaluate(
+        "() => { document.querySelector('[data-schema-panel]').setAttribute('data-old', '');"
+        " const r = document.querySelector('[data-schema-panel] input[type=radio]"
+        "[name^=f_mode_]:not(:checked)'); r.checked = true;"
+        " r.dispatchEvent(new Event('change', {bubbles: true})); }"
+    )
+    try:
+        page.wait_for_function(
+            "() => { const p = document.querySelector('[data-schema-panel]');"
+            " return p && !p.hasAttribute('data-old'); }",
+            timeout=6000,
+        )
+        swapped = True
+    except Exception:
+        swapped = False
+    if not rep.check(swapped, f"{tag}: подмена — панель подменена"):
+        return
+    alive = page.locator(DLG).count() == 1
+    rep.check(alive, f"{tag}: подмена — диалог пережил подмену панели")
+    if alive:
+        page.click(f"{DLG} [data-type-go]")
+        rep.check(_saved_as(page, "textarea"), f"{tag}: подмена — «Trotzdem ändern» записан")
+        sl.focus_kept(rep, page, f"{tag} подмена после «Trotzdem ändern»")
+    page.select_option(SEL, "bool")
+    try:
+        page.wait_for_selector(DLG, timeout=3000)
+        again = True
+    except Exception:
+        again = False
+    rep.check(again, f"{tag}: подмена — следующая смена типа снова спрашивает")
+    rep.check(
+        page.locator("#ff-type-dlg-title").count() <= 1, f"{tag}: подмена — без дублей id диалога"
+    )
+    if again:
+        page.click(f"{DLG} [data-type-no]")
+        page.wait_for_timeout(300)
+
+
 def _without_js(rep, page, tag, out):
     apply = "#bw-form-formfields button[data-schema-apply]"
     page.select_option(SEL, "textarea")
@@ -118,6 +215,9 @@ def _without_js(rep, page, tag, out):
     )
     sl.a11y_check(rep, page, f"{tag} вопрос", scope=ASK, minimum=MIN_TARGET)
     sl.shot(page, out, f"s21h_ask_{tag.replace(' ', '_')}")
+    active = page.evaluate("() => document.activeElement && document.activeElement.id")
+    if active != "ff-q-q1-ask":
+        rep.note(f"H3 (вне среза, site_schema_views.py): без JS фокус после вопроса — {active!r}")
     page.click("button[name=f_type_no]")
     page.wait_for_load_state("domcontentloaded")
     rep.check(
@@ -158,6 +258,8 @@ def main() -> None:
                     rep.check(over <= 0, f"{tag}: без гор. прокрутки ({over}px)", code="overflow")
                     if js:
                         _with_js(rep, page, tag, lang, out)
+                        _keyboard(rep, page, tag)
+                        _swapped(rep, page, tag)
                     else:
                         _without_js(rep, page, tag, out)
                     rep.check(not page.js_errors, f"{tag}: без ошибок JS ({page.js_errors[:2]})")

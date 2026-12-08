@@ -202,3 +202,15 @@ def test_form_spec_helper_is_pure():
     assert asks == {} and clean["q_q1_type"] == "textarea"
     clean, asks = form_spec.split_type_changes({"q_q1_type": "bogus"}, current)
     assert asks == {}
+
+
+@pytest.mark.xfail(strict=True, reason="21h ревью H1/H2: правки ещё нет")
+def test_js_dialog_outside_the_panel_and_asks_on_apply():
+    """Ревью 21h H1: диалог — вне подменяемой панели (в `document.body`, как сброс), иначе
+    подмена панели оставляет вопрос висеть; H2: с клавиатуры спрашивает применение (Enter,
+    уход фокуса), а не каждая стрелка. Поведение — стенд `scripts/fb33_s21h_stand.py`."""
+    js = JS.read_text()
+    part = js[js.index("21h (Л30") :]
+    assert "document.body.appendChild(dlg)" in part
+    assert '(sel.closest("[data-schema-panel]") || document.body).appendChild' not in part
+    assert '"focusout"' in part and '"keydown"' in part and '"pointerdown"' in part
