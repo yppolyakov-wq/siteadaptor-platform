@@ -314,6 +314,8 @@ def test_22e_standalone_links_are_24px():
         assert "min-h-[24px]" in line and re.search(r"\binline-(?:flex|block)\b", line), (rel, n)
 
 
+#: вне стопки, roadmap 22-anfrage-star (пара «*» + sr-only в анкете верна)
+OUT_OF_STACK_STAR = ("storefront/_anfrage_form.html",)
 BARE_STAR = re.compile(r" \*(?:\{% endif %\})?</(?:label|span)>|text-red-500\">\*</span>")
 
 
@@ -322,6 +324,7 @@ def test_22f_required_marks_go_through_one_include():
     bare = [
         f"{p.relative_to(TPL)}:{n}"
         for p in _storefront_files()
+        if str(p.relative_to(TPL)) not in OUT_OF_STACK_STAR
         for n, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1)
         if BARE_STAR.search(line)
     ]
@@ -358,3 +361,101 @@ def test_22f1_marks_go_through_include_and_legend_where_many():
         assert "(Pflichtfeld)" not in text and 'trans "Pflichtfeld"' not in text, rel
         assert not any(BARE_STAR.search(line) for line in text.splitlines()), rel
         assert "_required_legend.html" in text, rel
+
+
+# --- 22f1, ревью: рендерный замок «число звёздочек == число обязательных полей» ---------------
+STAR = re.compile(r'aria-hidden="true">\*<')
+FIELD_TAG = re.compile(r"<(?:input|select|textarea)\b[^>]*>")
+
+
+def _marked(form_html):
+    """(отмеченных «*», полей с required, Abholzeit с голой «*»: отмеченное поле без required — 22f2)."""
+    stars = len(STAR.findall(form_html))
+    required = sum(
+        1
+        for tag in FIELD_TAG.findall(form_html)
+        if re.search(r"\srequired\b", tag) and 'type="hidden"' not in tag
+    )
+    bare_abholzeit = 1 if re.search(r'for="id_pickup_slot">[^<]*\*', form_html) else 0
+    return stars, required, bare_abholzeit
+
+
+def _check_marks(form_html):
+    stars, required, abholzeit = _marked(form_html)
+    assert stars == required, (stars, required)
+    assert ("data-required-legend" in form_html) == (stars + abholzeit > 1), (stars, abholzeit)
+    if "data-required-legend" in form_html:
+        firsts = [
+            i
+            for i in (
+                form_html.find('aria-hidden="true">*<'),
+                form_html.find('for="id_pickup_slot"'),
+            )
+            if i != -1
+        ]
+        assert form_html.index("data-required-legend") < min(firsts)
+
+
+@pytest.mark.parametrize("terms", [True, False])
+def test_22f1_slots_box_marks_match_required_fields(terms):
+    html = render_to_string(
+        "storefront/_booking_slots_box.html",
+        {
+            "selected": ("2026-12-10T10:00:00", "2026-12-10T11:00:00"),
+            "resource": SimpleNamespace(pk=1),
+            "book_url": "/x/",
+            "no_show_terms": terms,
+            "day": "2026-12-10",
+            "party": 2,
+        },
+    )
+    start = html.index("<form")
+    _check_marks(html[start : html.index("</form>", start)])
+
+
+CART_CASES = {
+    "plain": {},
+    "email-req": {"mode": {"email": "req"}},
+    "all-optional": {"mode": {"email": "opt", "phone": "opt", "note": "opt"}, "custom": []},
+    "custom-req": {"mode": {"email": "opt", "phone": "opt", "note": "opt"}},
+    "table-note-and-custom": {"mode": {"note": "req"}, "table": "7"},
+    "table-custom-only": {"table": "7", "mode": {"note": "opt"}},
+}
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("case", sorted(CART_CASES))
+def test_22f1_cart_marks_match_required_fields(case, settings):
+    from apps.orders.tests import test_fb33_m2i34_checkout as m
+
+    settings.ROOT_URLCONF = "config.urls_tenant"
+    spec = dict(CART_CASES[case])
+    table = spec.pop("table", "")
+    cfg = {} if case == "plain" else m._ff(spec.get("mode"), custom=spec.get("custom", m.QUESTIONS))
+    html = m._cart(m._tenant(cfg), {"table": table} if table else None)
+    _check_marks(m._checkout_form(html))
+
+
+@pytest.mark.django_db
+def test_22f1_cart_abholzeit_counts_toward_legend(settings):
+    from apps.orders.tests import test_fb33_m2i34_checkout as m
+    from apps.orders.tests.test_pickup_slots import _tenant as pickup_tenant
+
+    settings.ROOT_URLCONF = "config.urls_tenant"
+    form = m._checkout_form(m._cart(pickup_tenant()))
+    assert 'for="id_pickup_slot"' in form
+    _check_marks(form)
+    assert form.index("data-required-legend") < form.index('id="pickup-slot"')
+
+
+def test_22f1_anfrage_form_is_outside_the_stack_scan():
+    assert "storefront/_anfrage_form.html" in OUT_OF_STACK_STAR  # roadmap 22-anfrage-star
+
+
+def test_22f1_amount_and_checkin_confirm_are_marked():
+    voucher = _read("storefront/gift_voucher.html")
+    label = voucher[voucher.index('for="id_amount"') :]
+    assert "_required_mark.html" in label[: label.index("</label>")]
+    checkin = _read("storefront/stay_checkin.html")
+    confirm = checkin[checkin.index('name="confirm"') :]
+    assert "_required_mark.html" in confirm[: confirm.index("</label>")]
