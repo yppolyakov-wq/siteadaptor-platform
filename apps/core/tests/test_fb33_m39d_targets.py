@@ -1,10 +1,11 @@
 """FB-33 M3-9d: остаток мелких целей касания витрины (≥ 24×24 px, WCAG 2.2 2.5.8 AA) и кнопки
 ручного состава «Liste» в окне блока (≥ 44 px, контракт окна M3-2).
 
-- точки обложки раздела (`_archetype_cover.html`) и шапки категории (`_category_header.html`):
-  кнопка 24×24 с видимой точкой 8 px внутри (`<span aria-hidden>` без data-атрибута — селектор
-  `[data-cover-dot]` / `[data-cat-dot]` берёт только кнопку), активная — `aria-current`;
-  скрипт красит внутреннюю точку, а не кнопку;
+- точки шапки категории (`_category_header.html`): кнопка 24×24 с видимой точкой 8 px внутри
+  (`<span aria-hidden>` без data-атрибута — селектор `[data-cat-dot]` берёт только кнопку),
+  активная — `aria-current` и пилюля 16 px (FB-33 22a, §11 №1 B: «таблетка» black/70);
+  скрипт красит внутреннюю точку, а не кнопку. Точки обложки раздела с 22a — общего слайдера
+  баннеров (`sections/_banner_slider_controls.html`, кнопка 32 px; замки — `test_fb33_s22_p0`);
 - ссылки блока «Kontakt» (`sections/_contact.html`, оба вида), «Alle Fotos →» у примеров работ,
   «Route planen →» у события, «✎» в превью категорий — `min-h-[24px]`;
 - ручной состав «Liste» (`templates/tenant/_schema_pick.html`) — 44 px, как у баннеров.
@@ -31,8 +32,8 @@ STAND = ROOT / "scripts" / "fb33_m39c_targets_stand.py"
 
 #: кнопка-цель точки: 24×24, точка по центру
 DOT_BUTTON = {"inline-flex", "w-6", "h-6", "items-center", "justify-center", "rounded-full"}
-#: видимая точка внутри кнопки — 8 px
-DOT_MARK = {"w-2", "h-2", "rounded-full"}
+#: видимая точка внутри кнопки — высота 8 px; ширина: неактивная `w-2`, активная пилюля `w-4`
+DOT_MARK = {"h-2", "rounded-full"}
 _BUTTON = re.compile(r"<button\b([^>]*)>(.*?)</button>", re.S)
 _SPAN = re.compile(r'<span aria-hidden="true" class="([^"]*)"></span>')
 
@@ -53,7 +54,7 @@ def _assert_dots(dots, *, active: str):
         assert DOT_BUTTON <= _classes(attrs), attrs
         assert "pointer-events-auto" in _classes(attrs), attrs  # ряд щелчки пропускает
         # цвет — у точки, не у кнопки (кнопка прозрачная)
-        assert not {"bg-white", "bg-white/50", "w-2", "h-2", "shadow"} & _classes(attrs), attrs
+        assert not {"bg-white", "bg-white/60", "w-2", "w-4", "h-2"} & _classes(attrs), attrs
         assert "aria-hidden" not in attrs  # фокусируемое не прячем от чтеца
         label = re.search(r'aria-label="([^"]*)"', attrs).group(1)
         assert label.strip() and not label.strip().isdigit()  # не голое «N»
@@ -63,23 +64,8 @@ def _assert_dots(dots, *, active: str):
         assert DOT_MARK <= mark
         assert "data-" not in body  # селектор стенда и скрипта не попадает во внутреннюю точку
         assert (active in mark) is (k == 0)
+        assert ("w-4" if k == 0 else "w-2") in mark  # активная — пилюля, не только цвет
         assert ('aria-current="true"' in attrs) is (k == 0)
-
-
-def test_cover_dots_are_24px_targets_with_an_8px_mark():
-    html = render_to_string(
-        "storefront/_archetype_cover.html",
-        {"archetype_cover": {"intro": "X", "slides": ["/a.svg", "/b.svg", "/c.svg"]}},
-    )
-    _assert_dots(_dots(html, "data-cover-dot"), active="bg-white")
-    row = re.search(r'<div class="([^"]*)">\s*<button', html).group(1).split()
-    # шаг точек = ширина кнопки (24 px): без gap, с переносом на узком экране
-    assert "flex-wrap" in row and not [c for c in row if c.startswith("gap")]
-    assert "bottom-1" in row  # центр точки — 16 px от низа, как раньше (bottom-3 + 4)
-    # ряд во всю ширину: absolute + left:50% ужимал ряд до половины (перенос на 390)
-    assert "inset-x-0" in row and "left-1/2" not in row and "-translate-x-1/2" not in row
-    # ряд во всю ширину не перехватывает щелчок по низу фото (ревью M3-9d)
-    assert "pointer-events-none" in row
 
 
 def _script(path: str, start: str) -> str:
@@ -97,11 +83,6 @@ def _assert_show(show: str):
     assert 'd.removeAttribute("aria-current")' in show
 
 
-def test_cover_script_marks_the_dot_not_the_button():
-    body = _script("_archetype_cover.html", "function show(n)")
-    _assert_show(body[: body.index("function stop()")])
-
-
 def test_category_header_dots_are_24px_targets():
     html = render_to_string(
         "storefront/_category_header.html",
@@ -109,9 +90,14 @@ def test_category_header_dots_are_24px_targets():
     )
     dots = _dots(html, "data-cat-dot")
     _assert_dots(dots, active="bg-white")
-    assert all("shadow" in _SPAN.findall(body)[0].split() for _a, body in dots)
-    row = re.search(r'<div class="([^"]*)">\s*<button[^>]*data-cat-dot', html).group(1).split()
-    assert "flex-wrap" in row and not [c for c in row if c.startswith("gap")]
+    group = re.search(r'<div class="([^"]*)"[^>]*data-cat-dots[^>]*>\s*<button', html)
+    group = group.group(1).split()
+    # шаг точек = ширина кнопки (24 px): без gap, с переносом на узком экране; «таблетка»
+    # black/70 (§11 №1 B); без скриптов скрыта (22a), сама щелчки не ловит — только кнопки
+    assert "flex-wrap" in group and not [c for c in group if c.startswith("gap")]
+    assert {"hidden", "bg-black/70", "rounded-full"} <= set(group)
+    assert "pointer-events-auto" not in group
+    row = re.search(r'<div class="([^"]*)"><div[^>]*data-cat-dots', html).group(1).split()
     assert "inset-x-0" in row and "bottom-1" in row
     # щелчок по низу фото вне точек открывает лайтбокс (`data-lightbox`) — ряд его не ловит
     assert "pointer-events-none" in row
@@ -237,12 +223,12 @@ def test_m39c_stand_targets_cover_m39d():
     finally:
         sys.path.remove(str(STAND.parent))
     sels = {sel: pat for sel, pat in mod.TARGETS.values()}
-    assert "[data-cover-dot]" in sels and "[data-cat-dot]" in sels
+    assert "[data-cover-hero] [data-hero-dot]" in sels and "[data-cat-dot]" in sels
     assert sels.get("main a[href*='kind=callback']") == "^📞"
     # обложка раздела есть не на каждом ките — необязательна; точки шапки категории даёт
     # `--setup` магазину — обязательны (ревью: иначе стенд молча их пропускал)
     optional = {mod.TARGETS[name][0] for name in mod.OPTIONAL_TARGETS}
-    assert optional == {"[data-cover-dot]"}
+    assert optional == {"[data-cover-hero] [data-hero-dot]"}
     assert "if cat is None:" in mod.SETUP
     assert "/ueber-uns/" in mod.KIT_PAGES["shop"]
     assert ("/sortiment/", r"^/sortiment/[a-z0-9-]+/$") in mod.KIT_PAGES["shop"]

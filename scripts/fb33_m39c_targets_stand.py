@@ -100,7 +100,7 @@ TARGETS = {
     "«💬 …»": ["main a[href]:not([class*='bg-'])", "^💬"],
     "точка слайдера": [".sf-slider-dot", None],
     # M3-9d
-    "точка обложки раздела": ["[data-cover-dot]", None],
+    "точка обложки раздела": ["[data-cover-hero] [data-hero-dot]", None],
     "точка шапки категории": ["[data-cat-dot]", None],
     # только ссылка блока «Kontakt»: плитка quick_links «Rückruf anfordern» ведёт туда же, без «📞»
     "«📞 Rückruf»": ["main a[href*='kind=callback']", "^📞"],
@@ -111,7 +111,7 @@ TARGETS = {
 OPTIONAL_TARGETS = ("точка обложки раздела",)
 CATEGORY_DOTS = "точка шапки категории"
 #: точки со своим скриптом (не `.sf-slider-dot`): селектор → кнопка-CTA над ними (или None)
-OWN_DOTS = {"[data-cover-dot]": "[data-cover-hero] a", "[data-cat-dot]": None}
+OWN_DOTS = {"[data-cover-hero] [data-hero-dot]": "[data-cover-hero] a", "[data-cat-dot]": None}
 #: точки на фото с лайтбоксом: щелчок по низу фото вне точек должен до него доходить
 LIGHTBOX_DOTS = ("[data-cat-dot]",)
 
@@ -356,7 +356,8 @@ _DOTS_STATE_JS = """(sel) => [...document.querySelectorAll(sel)].map(d => ({
 
 #: щелчок по низу фото вне точек: x — 12 px от левого края, y — середина ряда точек
 _PHOTO_CLICK_JS = """(sel) => {
-  const d = document.querySelector(sel), row = d && d.parentElement;
+  const d = document.querySelector(sel);
+  const row = d && (d.closest('[data-cat-dots]') || d).parentElement;
   if (!row) return null;
   const r = row.getBoundingClientRect();
   return {x: r.left + 12, y: r.top + r.height / 2};

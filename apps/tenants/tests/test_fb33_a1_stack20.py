@@ -108,5 +108,5 @@ def test_category_header_dot_label_is_photo_not_banner_slide():
         {"category_photos": ["/a.jpg", "/b.jpg", "/c.jpg"], "current_category": "Brot"},
     )
     labels = [n.attrs.get("aria-label") for n in parse(html).find_all("button", data_cat_dot=True)]
-    assert labels == ["Foto 1", "Foto 2", "Foto 3"]
+    assert labels == ["Bild 1 von 3", "Bild 2 von 3", "Bild 3 von 3"]  # FB-33 22a, §11 №4
     assert "Slide" not in html

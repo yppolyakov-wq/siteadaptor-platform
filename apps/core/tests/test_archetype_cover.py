@@ -20,8 +20,10 @@ def test_cover_is_single_slider_with_text_button_and_dots():
     )
     assert out.count("<section") == 1  # один блок, не баннер+текст+галерея
     # атрибуты считаем по закрывающей скобке/пробелу — JS-селекторы не мешают
-    assert "data-cover-hero" in out and out.count("data-cover-slide>") == 3
-    assert out.count("data-cover-dot ") == 3  # пагинация
+    # FB-33 22a: слайды и точки — общего слайдера баннеров (kind="cover", без автохода)
+    assert "data-cover-hero" in out and out.count("data-hero-slide>") == 3
+    assert out.count("data-hero-dot ") == 3  # пагинация
+    assert 'aria-label="Bild 2 von 3"' in out and "data-hero-toggle " not in out  # без паузы
     assert "Unsere Retreats" in out  # текст НА слайдере
     assert 'href="#cover-ende"' in out  # дефолтная кнопка — якорь вниз
     assert "snap-x" not in out  # старой отдельной галереи больше нет
@@ -37,7 +39,7 @@ def test_cover_custom_button_and_single_slide_without_dots():
         }
     )
     assert 'href="/unterkunft/"' in out and "Zimmer ansehen" in out
-    assert "data-cover-dot" not in out  # один слайд — без пагинации/JS
+    assert "data-hero-dot" not in out  # один слайд — без пагинации/JS
     assert "<script" not in out
 
 

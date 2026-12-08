@@ -1,7 +1,7 @@
 <section class="relative left-1/2 -translate-x-1/2 w-screen -mt-6 md:-mt-10 mb-10" data-hero-slider data-hero-auto="0" data-hero-interval="6" data-sf-media-slot="hero" aria-roledescription="Karussell" aria-label="Banner">
 <button type="button" class="hidden absolute right-3 top-3 z-10 h-11 w-11 items-center justify-center rounded-full bg-white/85 text-gray-900 ring-1 ring-black/40 hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600" data-hero-toggle data-label-pause="Bannerwechsel anhalten" data-label-play="Bannerwechsel fortsetzen" aria-label="Bannerwechsel anhalten"><span aria-hidden="true" data-hero-toggle-icon>❚❚</span></button>
-<div class="hidden absolute bottom-2 left-1/2 z-10 -translate-x-1/2 gap-1" role="group" aria-label="Banner wählen" data-hero-dots>
-  <button type="button" class="flex h-8 w-8 items-center justify-center rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white" data-hero-dot aria-label="Banner 1 von 3" aria-current="true"><span class="block h-2.5 w-2.5 rounded-full ring-1 ring-black/40 bg-white" data-hero-dot-mark></span></button><button type="button" class="flex h-8 w-8 items-center justify-center rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white" data-hero-dot aria-label="Banner 2 von 3"><span class="block h-2.5 w-2.5 rounded-full ring-1 ring-black/40 bg-white/50" data-hero-dot-mark></span></button><button type="button" class="flex h-8 w-8 items-center justify-center rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white" data-hero-dot aria-label="Banner 3 von 3"><span class="block h-2.5 w-2.5 rounded-full ring-1 ring-black/40 bg-white/50" data-hero-dot-mark></span></button>
+<div class="hidden absolute inset-x-2 bottom-2 z-10 mx-auto w-fit flex-wrap justify-center rounded-full bg-black/70 px-1" role="group" aria-label="Banner wählen" data-hero-dots>
+  <button type="button" class="flex h-8 w-8 items-center justify-center rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white" data-hero-dot aria-label="Banner 1 von 3" aria-current="true"><span class="block h-2.5 rounded-full w-5 bg-white" data-hero-dot-mark></span></button><button type="button" class="flex h-8 w-8 items-center justify-center rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white" data-hero-dot aria-label="Banner 2 von 3"><span class="block h-2.5 rounded-full w-2.5 bg-white/60" data-hero-dot-mark></span></button><button type="button" class="flex h-8 w-8 items-center justify-center rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white" data-hero-dot aria-label="Banner 3 von 3"><span class="block h-2.5 rounded-full w-2.5 bg-white/60" data-hero-dot-mark></span></button>
 </div>
   <div class="relative min-h-[38vh] md:min-h-[46vh] bg-gray-800 overflow-hidden">
     <div class="absolute inset-0 flex items-center justify-center text-center text-white bg-cover bg-center transition-opacity duration-700 "
@@ -43,8 +43,8 @@
     var seconds = Math.min(12, Math.max(4, parseInt(s.dataset.heroInterval, 10) || 6));
     // DL-13 C6 (NN/g, Baymard: авто-карусель без паузы и на телефоне — потери
     // кликов): без автопрокрутки на узком экране и при prefers-reduced-motion;
-    // пауза при наведении и фокусе, кнопка паузы (WCAG 2.2.2); точка или стрелка
-    // останавливает ротацию совсем.
+    // пауза при наведении и фокусе, кнопка паузы (WCAG 2.2.2). FB-33 22a (§11 №9): точка
+    // или стрелка ставит паузу — кнопка остаётся и показывает «fortsetzen».
     var auto = s.dataset.heroAuto !== '0' && !(window.matchMedia && (window.matchMedia('(max-width: 767px)').matches ||
                  window.matchMedia('(prefers-reduced-motion: reduce)').matches));
     var toggle = s.querySelector('[data-hero-toggle]');
@@ -58,7 +58,9 @@
       dots.forEach(function (d, k) {
         var mark = d.querySelector('[data-hero-dot-mark]') || d;
         mark.classList.toggle('bg-white', k === n);
-        mark.classList.toggle('bg-white/50', k !== n);
+        mark.classList.toggle('w-5', k === n);
+        mark.classList.toggle('bg-white/60', k !== n);
+        mark.classList.toggle('w-2.5', k !== n);
         if (k === n) d.setAttribute('aria-current', 'true'); else d.removeAttribute('aria-current');
       });
       i = n;
@@ -72,8 +74,7 @@
       if (icon) icon.textContent = paused ? '\u25B6' : '\u275A\u275A';
     }
     function manual(n) {
-      stop(); auto = false; show((n + slides.length) % slides.length);
-      if (toggle) toggle.classList.add('hidden');
+      stop(); paused = true; label(); show((n + slides.length) % slides.length);
     }
     dots.forEach(function (d, k) {
       d.addEventListener('click', function () { manual(k); });
