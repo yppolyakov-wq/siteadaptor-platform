@@ -338,10 +338,6 @@ def _amber_hits():
     return hits
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="22c: остаток вне срезов 22c1…22c4 — _entity_reviews, _event_thematic, _product_card",
-)
 def test_22c_no_low_contrast_amber_in_storefront():
     assert _amber_hits() == []
 
@@ -401,6 +397,9 @@ C4_FILES = (
     "storefront/category/_hero_product.html",
     "storefront/_review_card.html",
     "storefront/_product_reviews.html",
+    "storefront/_entity_reviews.html",
+    "storefront/_event_thematic.html",
+    "storefront/_product_card.html",
 )
 
 
