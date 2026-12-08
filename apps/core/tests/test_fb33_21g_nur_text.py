@@ -524,3 +524,44 @@ def test_promo_nur_text_old_price_and_notes_use_the_dark_tone():
     html = _render(PROMO_TPL, {"p": promo, "storefront_promo_card": KEY})
     assert "line-through" in html, html  # без старой цены замок ничего бы не проверял
     assert "text-gray-400" not in html, re.findall(r"<[^>]*text-gray-400[^>]*>", html)
+
+
+def test_nur_text_description_decodes_entities_and_separates_paragraphs():
+    """Круг 2 (MEDIUM-1): `&amp;` — один раз, абзацы — через пробел, не слитно."""
+    prod = _product(description={"de": "<p>Kaffee &amp; Kuchen</p><p>Aus dem Ofen</p>"})
+    html = _product_html(prod)
+    assert "Kaffee &amp; Kuchen Aus dem Ofen" in html, html
+    assert "&amp;amp;" not in html and "KuchenAus" not in html
+
+
+def test_promo_nur_text_long_title_wraps_and_padding_is_only_on_the_top_row():
+    """Круг 2 (MEDIUM-2): как у товара — отступ под сердечко не на всей колонке."""
+    promo = Promotion.objects.create(
+        title={"de": "Sommerschlussverkaufswochenende Spezialangebot"},
+        status="active",
+        discount_percent=20,
+    )
+    html = _render(
+        PROMO_TPL,
+        {
+            "p": promo,
+            "storefront_promo_card": KEY,
+            "storefront_wishlist_enabled": True,
+            "storefront_wishlist_promo_ids": [],
+        },
+    )
+    h3 = re.search(r"<h3[^>]*>", html).group(0)
+    assert "break-words" in h3 and "hyphens-auto" in h3, h3
+    col = re.search(r'<div class="(p-3 md:p-4[^"]*)"', html).group(1)
+    assert "pr-14" not in col, col
+
+
+def test_heart_idle_is_a_single_class_token():
+    """Круг 2 (LOW-2): `classList.toggle(dataset.idle)` бросает на значении с пробелом."""
+    found = 0
+    for name in ("_product_card.html", "_promo_card.html"):
+        text = (ROOT / "templates/storefront" / name).read_text()
+        for idle in re.findall(r'heart_idle="([^"]*)"', text):
+            found += 1
+            assert idle and not re.search(r"\s", idle), idle
+    assert found == 2
