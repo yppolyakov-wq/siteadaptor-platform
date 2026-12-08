@@ -5,7 +5,7 @@ list_blocks._attach_review_entities одним запросом на вид). Т
 (`comment_localized`; у живого тенанта оверлей пуст — подлинный текст гостя, I18N-12).
 Ссылка — только на живую сущность включённого модуля, иначе подпись без ссылки.{% endcomment %}
 <figure class="sf-card bg-white rounded-2xl shadow-sm p-5 flex flex-col gap-2 h-full" data-review-card>
-  <p class="text-amber-500 tracking-wide" aria-label="{% blocktrans with n=r.rating %}{{ n }} von 5 Sternen{% endblocktrans %}">{{ r.stars }}</p>
+  <p class="text-amber-700 tracking-wide" aria-label="{% blocktrans with n=r.rating %}{{ n }} von 5 Sternen{% endblocktrans %}">{{ r.stars }}</p>
   {% with text=r.comment_localized %}{% if text %}<blockquote class="text-gray-700 whitespace-pre-line line-clamp-6">{{ text }}</blockquote>{% endif %}{% endwith %}
   <figcaption class="mt-auto pt-2 text-sm text-gray-500">
     <span class="font-medium text-gray-800">{{ r.author_name }}</span> · {{ r.created_at|date:"d.m.Y" }}

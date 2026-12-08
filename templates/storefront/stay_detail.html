@@ -36,7 +36,7 @@
     среднее + число отзывов; только если отзывы есть.{% endcomment %}
     {% business_rating as br %}
     {% if br %}
-      <p class="text-sm mt-1"><span class="text-amber-500">★</span>
+      <p class="text-sm mt-1"><span class="text-amber-700">★</span>
         <span class="font-semibold text-gray-700">{{ br.0|floatformat:1 }}</span>
         <span class="text-gray-400">{% blocktrans count c=br.1 %}{{ c }} review{% plural %}{{ c }} reviews{% endblocktrans %}</span></p>
     {% endif %}

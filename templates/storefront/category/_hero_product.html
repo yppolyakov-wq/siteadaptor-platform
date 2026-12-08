@@ -13,7 +13,7 @@
       {% elif p.is_featured %}<span class="bg-amber-400 text-amber-950 text-xs font-bold px-2.5 py-0.5 rounded-full shadow">{% trans "Recommended" %}</span>{% endif %}
     </div>
     <h2 class="mt-1 text-xl md:text-2xl font-bold leading-tight" data-edit-model="product" data-edit-pk="{{ p.pk }}" data-edit-field="name"><a href="{{ p.get_absolute_url }}" class="hover:underline">{{ p }}</a></h2>
-    {% if p.review_avg %}<p class="text-sm mt-1"><span class="text-amber-500">★</span> <span class="font-medium">{{ p.review_avg|floatformat:1 }}</span> <span class="text-gray-400">({{ p.review_count }})</span></p>{% endif %}
+    {% if p.review_avg %}<p class="text-sm mt-1"><span class="text-amber-700">★</span> <span class="font-medium">{{ p.review_avg|floatformat:1 }}</span> <span class="text-gray-400">({{ p.review_count }})</span></p>{% endif %}
     {% with teaser=p.description_text|default:"" %}{% if teaser %}
     <p class="mt-2 text-sm text-gray-600 dark:text-gray-300 leading-relaxed line-clamp-3">{{ teaser|striptags|truncatewords:32 }}</p>
     {% endif %}{% endwith %}
