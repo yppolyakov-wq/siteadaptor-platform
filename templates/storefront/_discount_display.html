@@ -48,14 +48,14 @@ UE1: badge_pos_class — переопределение позиции бейд�
   {% elif eff_style == "festpreis" and promo.new_price is not None %}
     <span class="text-xl font-extrabold" data-price-edit data-edit-model="promotion" data-price-field="price_override" data-edit-pk="{{ promo.pk }}" data-price="{{ promo.new_price }}">{{ promo.new_price }} {% if promo.currency == 'EUR' %}€{% else %}{{ promo.currency|cursym }}{% endif %}</span>
   {% elif eff_style == "ab" and promo.new_price is not None %}
-    <span class="text-sm font-normal text-gray-400">{% trans "from" %}</span> <span class="text-xl font-extrabold text-red-600" data-price-edit data-edit-model="promotion" data-price-field="price_override" data-edit-pk="{{ promo.pk }}" data-price="{{ promo.new_price }}">{{ promo.new_price }} {% if promo.currency == 'EUR' %}€{% else %}{{ promo.currency|cursym }}{% endif %}</span>
+    <span class="text-sm font-normal {{ card_muted|default:'text-gray-400' }}">{% trans "from" %}</span> <span class="text-xl font-extrabold text-red-600" data-price-edit data-edit-model="promotion" data-price-field="price_override" data-edit-pk="{{ promo.pk }}" data-price="{{ promo.new_price }}">{{ promo.new_price }} {% if promo.currency == 'EUR' %}€{% else %}{{ promo.currency|cursym }}{% endif %}</span>
   {% else %}
     {% include "storefront/_price.html" with promo=promo %}
   {% endif %}
   {% comment %}DL-13 C5 (PAngV): Grundpreis по промо-цене рядом с ценой — как у
   карточки товара; mystery прячет цену, а из Grundpreis она восстанавливается
   арифметикой → у mystery строки нет.{% endcomment %}
-  {% if eff_style != "mystery" %}{% with gp=promo.grundpreis %}{% if gp %}<span class="block text-[11px] text-gray-400 leading-tight" data-grundpreis>{{ gp.0 }} {% if promo.currency == 'EUR' %}€{% else %}{{ promo.currency|cursym }}{% endif %} / {{ gp.1 }}</span>{% endif %}{% endwith %}{% endif %}
+  {% if eff_style != "mystery" %}{% with gp=promo.grundpreis %}{% if gp %}<span class="block text-[11px] {{ card_muted|default:'text-gray-400' }} leading-tight" data-grundpreis>{{ gp.0 }} {% if promo.currency == 'EUR' %}€{% else %}{{ promo.currency|cursym }}{% endif %} / {{ gp.1 }}</span>{% endif %}{% endwith %}{% endif %}
 {% elif part == "price_line" %}
   {% comment %}DL-17.1 (макет AK1): строка цены формы «Preis zuerst» — НОВАЯ цена крупно,
   за ней «statt <старая>», рядом бейдж (его ставит вызывающий шаблон). Отдельная часть, а
@@ -66,10 +66,10 @@ UE1: badge_pos_class — переопределение позиции бейд�
     <span data-mystery-price hidden>{% include "storefront/_price.html" with promo=promo %}</span>
     <button type="button" data-mystery-reveal class="inline-flex items-center gap-1 text-sm font-medium text-indigo-600 hover:text-indigo-800 underline decoration-dashed">🎁 {% trans "Reveal the deal" %}</button>
   {% elif promo.new_price is not None %}
-    {% if eff_style == "ab" %}<span class="text-sm font-normal text-gray-400">{% trans "from" %}</span> {% endif %}
+    {% if eff_style == "ab" %}<span class="text-sm font-normal {{ card_muted|default:'text-gray-400' }}">{% trans "from" %}</span> {% endif %}
     <span class="text-xl md:text-2xl font-extrabold {% if promo.has_discount and eff_style != 'festpreis' %}text-red-600{% endif %}" data-price-edit data-edit-model="promotion" data-price-field="price_override" data-edit-pk="{{ promo.pk }}" data-price="{{ promo.new_price }}">{{ promo.new_price }} {% if promo.currency == 'EUR' %}€{% else %}{{ promo.currency|cursym }}{% endif %}</span>
     {% if promo.strikethrough_old_price and promo.has_discount and eff_style != "festpreis" and eff_style != "ab" %}
-      <span class="text-sm text-gray-400" data-price-edit data-edit-model="promotion" data-price-field="compare_at_price" data-edit-pk="{{ promo.pk }}" data-price="{{ promo.regular_price }}">{% blocktrans with p=promo.old_price %}statt {{ p }} €{% endblocktrans %}</span>
+      <span class="text-sm {{ card_muted|default:'text-gray-400' }}" data-price-edit data-edit-model="promotion" data-price-field="compare_at_price" data-edit-pk="{{ promo.pk }}" data-price="{{ promo.regular_price }}">{% blocktrans with p=promo.old_price %}statt {{ p }} €{% endblocktrans %}</span>
     {% endif %}
   {% elif promo.discount_percent_display %}
     {# Процент-акция без цен (цель — категория/свободная): крупным остаётся сам процент. #}

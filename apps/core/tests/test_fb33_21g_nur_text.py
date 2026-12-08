@@ -513,3 +513,14 @@ def test_promo_nur_text_heart_follows_link_names_promo_and_is_dark_enough():
 def test_wish_script_restores_the_idle_colour_of_the_button():
     base = (ROOT / "templates/storefront/_base.html").read_text()
     assert "dataset.idle" in base
+
+
+def test_promo_nur_text_old_price_and_notes_use_the_dark_tone():
+    """Стенд 21g: зачёркнутая «старая» цена акции (`_price.html`) была gray-400 (2,5:1)."""
+    prod = _product(base_price="4.20")
+    promo = Promotion.objects.create(
+        title={"de": "Brotwoche"}, status="active", discount_percent=20, product=prod
+    )
+    html = _render(PROMO_TPL, {"p": promo, "storefront_promo_card": KEY})
+    assert "line-through" in html, html  # без старой цены замок ничего бы не проверял
+    assert "text-gray-400" not in html, re.findall(r"<[^>]*text-gray-400[^>]*>", html)

@@ -40,11 +40,20 @@ with schema_context({SLUG!r}):
             images=[{{"url": "/static/img/og-default.png"}}], badge="neu" if i == 0 else "")
     ProductFactory(category=cat, sku="M21G-OUT", base_price="3.10", stock_quantity=0,
         name={{"de": "M21G Ausverkauft", "ru": "M21G Нет в наличии"}})
+    # со скидкой — чтобы «!bg-red-700» (акция) и «bg-rose-700» (товар с promo_badge) отрисовались
     for i in range(3):
-        PromotionFactory(title={{"de": f"M21G Aktion {{i}}", "ru": f"M21G Акция {{i}}"}})
+        PromotionFactory(title={{"de": f"M21G Aktion {{i}}", "ru": f"M21G Акция {{i}}"}},
+                         discount_percent=20)
+    PromotionFactory(title={{"de": "M21G Brotaktion", "ru": "M21G Акция на хлеб"}},
+                     product=Product.objects.get(sku="M21G-0"), discount_percent=20)
 cfg = dict(tenant.site_config or {{}})
 cfg["_s21g_backup"] = {{"site_defaults": cfg.get("site_defaults", {{}}),
-                        "sections": cfg.get("sections", [])}}
+                        "sections": cfg.get("sections", []),
+                        "wishlist": cfg.get("wishlist", "__none__"),
+                        "locales": list(tenant.enabled_locales or [])}}
+cfg["wishlist"] = True  # сердечко «Merkzettel» — проверяем его место, подпись и цвет
+if "ru" not in (tenant.enabled_locales or []):  # без этого проход «ru» шёл бы по-немецки
+    tenant.enabled_locales = [*(tenant.enabled_locales or ["de"]), "ru"]
 sd = dict(cfg.get("site_defaults") or {{}})
 sd["card_style"] = "nur_text"
 sd["promo_card"] = "nur_text"
@@ -55,7 +64,7 @@ cfg["sections"] = keep + [
     {{"key": "list", "id": "m21ga", "enabled": True, "data": {{"source": "promotions"}}}},
 ]
 tenant.site_config = cfg
-tenant.save(update_fields=["site_config"])
+tenant.save(update_fields=["site_config", "enabled_locales"])
 with schema_context({SLUG!r}):
     from apps.catalog.models import Product
     print("SETUP" + json.dumps({{"photos": Product.objects.filter(sku__startswith="M21G-")
@@ -88,6 +97,19 @@ MEASURE = """() => {
     btns: btn.length,
     unnamed: btn.filter(b => !/M21G/.test(b.getAttribute('aria-label') || '')).length,
     titled: btn.filter(b => b.hasAttribute('title')).length,
+    hearts: cards.filter(c => c.querySelector('[data-wish-btn]')).length,
+    heartAfterLink: cards.filter(c => { const f = c.querySelector('[data-wish-form]');
+      const a = c.querySelector('a[href]');
+      return f && a && (a.compareDocumentPosition(f) & Node.DOCUMENT_POSITION_FOLLOWING); }).length,
+    heartNamed: cards.filter(c => { const b = c.querySelector('[data-wish-btn]');
+      return b && /M21G/.test(b.getAttribute('aria-label') || ''); }).length,
+    heartDark: cards.filter(c => { const b = c.querySelector('[data-wish-btn][data-on="0"]');
+      return b && b.classList.contains('text-gray-600'); }).length,
+    cutWord: [...document.querySelectorAll('.sf-card h3')].filter(h => h.offsetHeight > 0
+      && h.textContent.includes('M21G') && h.scrollWidth > h.clientWidth + 1).length,
+    chipBg: [...document.querySelectorAll('[data-nur-text-chips] *')]
+      .map(e => getComputedStyle(e).backgroundColor).filter(c => c !== 'rgba(0, 0, 0, 0)'),
+    pricedPromo: cards.filter(c => c.querySelector('[data-nur-text-chips]')).length,
   };
 }"""
 
@@ -133,6 +155,11 @@ with sl.launch() as browser:
             resp = page.goto(f"{sl.BASE_URL}/{path}")
             sl.settle(page, js, rep)
             rep.check(resp.status < 400, f"{tag}: ответ {resp.status}", code="status")
+            if lang == "ru":
+                sw = page.evaluate("() => document.documentElement.lang")
+                rep.check(sw == "ru", f"{tag}: html lang={sw}")
+                body = page.inner_text("main")
+                rep.check("Хлеб" in body or "Акци" in body, f"{tag}: витрина по-русски")
             m = page.evaluate(MEASURE)
             rep.check(m["cards"] > 0, f"{tag}: карточки «Nur Text» на месте ({m['cards']})")
             rep.check(m["withImg"] == 0, f"{tag}: у карточек нет фото ({m['withImg']})")
@@ -143,6 +170,16 @@ with sl.launch() as browser:
                 )
                 rep.check(m["unnamed"] == 0, f"{tag}: имя товара в подписи кнопки ({m['unnamed']})")
                 rep.check(m["titled"] == 0, f"{tag}: без дубля title у кнопки ({m['titled']})")
+            rep.check(m["hearts"] > 0, f"{tag}: сердечки на месте ({m['hearts']})")
+            rep.check(m["heartAfterLink"] == m["hearts"], f"{tag}: сердечко в DOM после ссылки")
+            rep.check(m["heartNamed"] == m["hearts"], f"{tag}: подпись сердечка с именем")
+            rep.check(m["heartDark"] == m["hearts"], f"{tag}: пустое сердечко text-gray-600")
+            rep.check(m["cutWord"] == 0, f"{tag}: имя не вылезает за колонку ({m['cutWord']})")
+            rep.check(m["pricedPromo"] > 0, f"{tag}: чип акции/метки есть ({m['pricedPromo']})")
+            rep.check(
+                not any(c in ("rgb(255, 255, 255)", "rgb(255, 228, 230)") for c in m["chipBg"]),
+                f"{tag}: чип не белый на белом ({set(m['chipBg'])})",
+            )
             rep.check(sl.overflow(page) <= 0, f"{tag}: без гор. скролла")
             rep.check(not page.js_errors, f"{tag}: без ошибок JS")
             sl.a11y_check(rep, page, tag, scope="main", minimum=24)
