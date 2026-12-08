@@ -449,6 +449,41 @@ def felder_anchor(post, form_state: dict | None) -> str:
     return ""
 
 
+def felder_ask_anchor(asks) -> str:
+    """Ревью 21h (a11y H3): якорь после POST, оставившего вопрос о смене типа (`form_ask`
+    черновика, {id: тип}) — блок вопроса первого спрошенного (`ff-q-<id>-ask`, фокусируемый):
+    без JS `role="alert"` при загрузке не звучит, фокус на блок его читает. Пусто — нет вопроса
+    или id не наш."""
+    import re
+
+    if not isinstance(asks, dict):
+        return ""
+    for qid in asks:
+        if re.fullmatch(_FELDER_ID, str(qid)):
+            return f"ff-q-{qid}-ask"
+    return ""
+
+
+def felder_posted(post) -> bool:
+    """POST вкладки «Felder»: в нём есть поле типа своего вопроса (`f_q_<id>_type`)."""
+    import re
+
+    return any(re.fullmatch(rf"f_q_{_FELDER_ID}_type", str(k)) for k in post)
+
+
+def felder_type_anchor(post) -> str:
+    """Ревью 21h (a11y M1): якорь после ответа на вопрос о смене типа без JS (`f_type_ok` /
+    `f_type_no`) — select «Art der Antwort» этого вопроса (`ff-q-<id>-type`): фокус читает
+    итог (новое или прежнее значение). Пусто — ответа нет или id не наш."""
+    import re
+
+    for key in ("f_type_ok", "f_type_no"):
+        qid = str(post.get(key, ""))
+        if re.fullmatch(_FELDER_ID, qid):
+            return f"ff-q-{qid}-type"
+    return ""
+
+
 def felder_said(post) -> str:
     """Что сделала кнопка вопроса во «Felder» — для живой области (a11y ревью M3-5a)."""
     from django.utils.translation import gettext

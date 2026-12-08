@@ -420,6 +420,8 @@ def sync_legacy_panel(config: dict, checked) -> None:
 EDIT_KEY = "_form_edit"
 #: служебный ключ превью: черновик вкладки нельзя показать (номера вопросов кончились)
 FORM_ERROR_KEY = "_form_error"
+#: 21h: вопросы, чью смену типа ждёт подтверждения владельца, {id: новый тип} (показ, не данные)
+ASK_KEY = "_form_ask"
 #: ключ строки схемы, которую наполняет вкладка (часть окна `formfields`)
 PANEL_KEY = "form_spec"
 #: вариантов «Art der Veranstaltung» и строк ввода — режем ДО циклов
@@ -552,6 +554,28 @@ def _temp_id(custom: list[dict]) -> str:
 
 
 _DO = re.compile(r"^(up|down|del):(q[1-9][0-9]{0,3}|n[0-9]{1,3})$")
+
+
+def split_type_changes(fields, current) -> tuple[dict, dict]:
+    """21h (Л30): смена «Art der Antwort» своего вопроса — ДО записи. Из полей вкладки (без
+    префикса `f_`) убирает тип вопросов, чью смену владелец ещё не подтвердил, и возвращает
+    (поля без них, {id вопроса: новый тип}). Подтверждение — `type_ok=<id>`, отказ — `type_no=<id>`
+    (тип остаётся). Сохранённый вопрос — только из `current`; новый, ещё не записанный (временный
+    id), ответов не имеет — не спрашиваем. Сделки не читаются: ответы не проверяются (ответ 16)."""
+    ok, no = fields.get("type_ok"), fields.get("type_no")
+    clean = dict(fields)
+    asks: dict = {}
+    for q in (current or {}).get("custom") or []:
+        key = f"q_{q['id']}_type"
+        kind = fields.get(key)
+        if kind is None or _is_temp(q.get("id")):
+            continue
+        if kind not in form_answers.TYPES or kind == q.get("type") or q["id"] == ok:
+            continue
+        del clean[key]
+        if q["id"] != no:
+            asks[q["id"]] = kind
+    return clean, asks
 
 
 def parse_post(post, current, form: str = "anfrage", preset: dict | None = None):
@@ -938,6 +962,8 @@ def panel(site, form: str = "anfrage", state=None, preset: bool = False) -> dict
             }
         )
     event_on = state["mode"].get("event_type", OFF) != OFF
+    ask = site.get(ASK_KEY) if isinstance(site, dict) else None
+    ask = ask if isinstance(ask, dict) else {}
     return {
         "form": form,
         "fields": rows,
@@ -951,6 +977,8 @@ def panel(site, form: str = "anfrage", state=None, preset: bool = False) -> dict
                 "first": i == 0,
                 "last": i == len(custom) - 1,
                 "new": _is_temp(q.get("id")),
+                "ask": q.get("id") in ask and ask[q["id"]] in form_answers.TYPES,
+                "type_shown": ask.get(q.get("id")) or q.get("type"),
             }
             for i, q in enumerate(custom)
         ],

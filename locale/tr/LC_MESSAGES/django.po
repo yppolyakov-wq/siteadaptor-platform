@@ -41562,3 +41562,7 @@ msgstr "Fotoğraf %(n)s büyüt"
 #. FB-33 стопка 21 — 21c3 (ответ владельца 28): пояснение в окне последней строки «Rückruf» на «Anfrage»
 msgid "Auf dieser Seite lässt sich dieser Block nur ausblenden."
 msgstr "Bu sayfada bu blok yalnızca gizlenebilir."
+
+#. FB-33 стопка 21 — 21h (ревью M2): «Speichern» при неподтверждённой смене типа вопроса «Felder»
+msgid "Die neue Antwortart wurde nicht bestätigt und nicht gespeichert."
+msgstr "Yeni yanıt türü onaylanmadı ve kaydedilmedi."

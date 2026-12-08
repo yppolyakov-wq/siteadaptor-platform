@@ -537,6 +537,8 @@ def overlay(config: dict, draft: dict, *, scope: bool = True) -> dict:
         page_window.put_shown(out, host, draft)
     if "form" in draft and site_schema.form_of(host):
         out = _put_form(out, draft, site_schema.form_of(host))
+    if draft.get(FORM_ASK) and site_schema.form_of(host):
+        out[form_spec_key()] = copy.deepcopy(draft[FORM_ASK])  # 21h: ждёт подтверждения типа
     if "faq" in draft:
         _put_faq_shown(out, draft)
     if "faq_title" in draft:  # FB-33 E5: общий заголовок FAQ — в окне и «Vorschau»
@@ -734,6 +736,10 @@ def _put_faq_shown(config: dict, draft: dict) -> None:
 # (`form_base`) — вне `_saved_state`/отпечатка: правка старой панели «Anfrage-Formular» между
 # ними не конфликт, запись сливает трёхсторонне (`form_spec.merge`, ревью H2).
 FORM_KEYS = ("form", "form_base")
+#: 21h (Л30): {id вопроса: новый тип} — смена «Art der Antwort» ждёт подтверждения (`form_op`
+#: ниже): без JS второй POST (`f_type_ok`/`f_type_no`), с JS — диалог `aufbau.js`. Не данные
+#: сайта: «Speichern» не пишет, «Fertig»/«Abbrechen» снимают; показ — `form_spec.ASK_KEY`.
+FORM_ASK = "form_ask"
 
 # FB-33 стопка 3: части черновика ВНЕ `_saved_state`/отпечатка — одна таблица для `_settle`
 # (черновик только с такой частью не «чистый») и `_revert` («Abbrechen» окна). Новый срез
@@ -748,6 +754,7 @@ SIDE_PARTS = (
     ("btr", ("btr", "btr_base")),  # FB-33 M3-5c переводы текстов блока (`block_i18n`)
     ("scope", ("scope", "scope_base")),  # FB-33 M4c охват вида «Liste» (снимок — по блоку)
     ("htx", ("htx", "htx_base")),  # FB-33 стопка 15 M5e-1b тексты секций главной (`home_texts`)
+    ("form_ask", ("form_ask",)),  # 21h (Л30): смена типа своего вопроса ждёт подтверждения
 )
 
 # ───────────── FB-33 M4c: «Ansicht gilt für» блока «Liste» в окне блока ─────────────
@@ -882,6 +889,38 @@ def _put_form(config: dict, draft: dict, form: str = "anfrage") -> dict:
     return out
 
 
+def form_spec_key() -> str:
+    from apps.core import form_spec
+
+    return form_spec.ASK_KEY
+
+
+def _form_op_asking(tenant, config, draft, fields, notes, host):
+    """21h (Л30): вкладка «Felder» — смена типа своего вопроса не пишется, пока владелец не
+    подтвердил (`form_spec.split_type_changes`); остальные правки того же POST идут как обычно,
+    вопрос о типе — в черновик (`form_ask`), его покажет окно (без JS — кнопки второго POST).
+    Новый POST без смены типа снимает прежний вопрос."""
+    from apps.core import form_spec
+
+    asks: dict = {}
+    if isinstance(fields, dict):
+        current = form_state(config, draft, form=site_schema.form_of(host))
+        fields, asks = form_spec.split_type_changes(fields, current)
+    ref = site_schema.form_op(tenant, config, draft, fields, notes, host)
+    if asks:  # ревью M3: вопрос, удалённый тем же POST, о типе уже не спрашиваем
+        left = {
+            q.get("id")
+            for q in form_state(config, draft, form=site_schema.form_of(host)).get("custom") or ()
+            if isinstance(q, dict)
+        }
+        asks = {qid: kind for qid, kind in asks.items() if qid in left}
+    if asks:
+        draft[FORM_ASK] = asks
+    else:
+        draft.pop(FORM_ASK, None)
+    return ref
+
+
 def _seed_legacy_title(config: dict, draft: dict, saved: dict, host: str) -> None:
     """Ревью 1 (M5e-2b): черновик, начатый до шапки в черновике (у каталога — до среза), без
     `title`. Правка шапки идёт от сохранённой (иначе правка только заголовка стёрла бы
@@ -980,6 +1019,8 @@ def changes(saved: dict, draft: dict) -> int:
     # FB-33 M2i-5: вкладка «Felder» — одно изменение; «равно сохранённому» черновик не держит
     # (`site_schema.form_op` снимает ключи), поэтому сравнение с сохранённым не нужно
     if "form" in draft:
+        count += 1
+    if draft.get(FORM_ASK):  # ревью 21h M1: неотвеченный вопрос о типе — одно изменение
         count += 1
     if "faq" in draft:  # FB-33 M3-5b: вопросы FAQ — одно изменение
         count += 1
@@ -1151,6 +1192,7 @@ def _snapshot(tenant, code, host, draft, ref, token="", codes=(), source=None) -
 
     if site_schema.form_of(host) and ref == site_schema.FORM_REF:
         proto["form"] = {k: copy.deepcopy(source[k]) for k in FORM_KEYS if k in source}
+        proto["form_ask"] = {}  # 21h: «Abbrechen» снимает вопрос о типе (ключа в снимке нет)
     if at is not None and _is_faq_row(source, items[at]):  # FB-33 M3-5b: вопросы FAQ
         proto["faq"] = {k: copy.deepcopy(source[k]) for k in FAQ_KEYS if k in source}
         # FB-33 E5: общий заголовок FAQ — «Abbrechen» по той же таблице `SIDE_PARTS`
@@ -1417,6 +1459,7 @@ def op(
         # FB-33 M3-1b: «Fertig» — снимок больше не нужен. Без черновика — писать нечего.
         if not existed:
             return ref
+        draft.pop(FORM_ASK, None)  # 21h: окно закрыто — вопрос о типе снят
         _drop_snapshot(draft, ref)
         return _settle(request, code, draft, saved, ref)
     token = clean_token(token)
@@ -1480,7 +1523,7 @@ def op(
         ref = site_schema.next_op(host, draft, op_name, fields)
     elif site_schema.is_form_edit(host, ref, op_name):
         # FB-33 M2i-5: вкладка «Felder» — поля формы заявки в черновике, строка на месте
-        ref = site_schema.form_op(tenant, config, draft, fields, notes, host)
+        ref = _form_op_asking(tenant, config, draft, fields, notes, host)
     elif _is_tiles_edit(draft, ref, op_name, fields):
         # FB-33 M3-5b: плашки Schnellzugriff и набор — одной формой окна
         _tiles_op(draft, ref, fields, notes)
@@ -1818,6 +1861,11 @@ def commit(request, tenant, code: str, *, force: bool = False, notes: list | Non
     locked.site_config = siteconfig.normalize(config)
     locked.save(update_fields=["site_config", "updated_at"])
     tenant.site_config = locked.site_config
+    if draft.get(FORM_ASK) and notes is not None and site_schema.form_of(host):
+        from django.utils.translation import gettext
+
+        # ревью 21h M2: смена типа без ответа не пишется — но и не молча
+        notes.append(gettext("Die neue Antwortart wurde nicht bestätigt und nicht gespeichert."))
     _put(request, code, None)
     return True
 
@@ -1911,6 +1959,7 @@ OWN_SIDE_PARTS = {
     "btr": (True, True, True),
     "scope": (True, True, True),
     "htx": (False, False, False),  # тексты секций — только главная
+    "form_ask": (False, False, False),  # 21h: подтверждение типа ответа — только «Felder»
     "seo": (False, False, False),  # стопка 19 M6e2: SEO — только своя страница `seite:`
 }
 
