@@ -107,6 +107,15 @@
   <button name="f_commit_new" value="1" class="ui-btn ui-btn-primary w-full" data-schema-apply>Übernehmen</button>
 </form>
 
+<template data-form-type-dialog data-dialog-class="w-full max-w-sm rounded-lg border border-gray-300 bg-white p-4 text-gray-900 shadow-xl">
+  <h3 id="ff-type-dlg-title" tabindex="-1" class="text-base font-semibold">Art der Antwort ändern?</h3>
+  <p id="ff-type-dlg-body" class="mt-2 text-sm text-gray-800">Bisherige Antworten auf diese Frage passen dann nicht mehr zur neuen Art der Antwort.</p>
+  <div class="mt-4 flex flex-wrap gap-2">
+    <button type="button" class="ui-btn ui-btn-primary min-h-[44px]" data-type-go>Trotzdem ändern</button>
+    <button type="button" class="ui-btn ui-btn-secondary min-h-[44px]" data-type-no>Abbrechen</button>
+  </div>
+</template>
+
 </div>
 </section>
 
