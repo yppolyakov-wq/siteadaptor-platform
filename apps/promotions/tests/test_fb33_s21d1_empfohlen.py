@@ -22,6 +22,7 @@ from apps.promotions import views
 from apps.promotions.forms import PromotionForm
 from apps.promotions.models import Promotion
 from apps.promotions.tests.factories import PromotionFactory
+from apps.promotions.tests.test_telegram_promo import tg  # noqa: F401
 from apps.tenants.tests.factories import TenantFactory
 
 pytestmark = [pytest.mark.django_db, pytest.mark.urls("config.urls_tenant")]
@@ -191,7 +192,7 @@ def test_anonymous_post_changes_nothing(tenant):
     )
     assert views.promotion_edit(request, promo.pk).status_code == 302
     promo.refresh_from_db()
-    assert getattr(promo, "empfohlen", False) is False
+    assert promo.empfohlen is False
 
 
 def test_edit_bumps_storefront_cache_on_commit(
@@ -265,3 +266,102 @@ def test_recurring_heir_of_plain_promotion_stays_plain():
     _ended_recurring()
     roll_due_recurring()
     assert Promotion.objects.get(status="scheduled").empfohlen is False
+
+
+# ── ручной повтор «↻ Wiederholen» (веб и Telegram) ─────────────────────────────────
+
+
+def _quick_post(promo, tenant, user):
+    """Веб: GET «?von=» рисует скрытое поле; POST с его значением → копия."""
+    from apps.promotions import quick
+
+    request = _req("get", f"/promotions/schnell/?von={promo.pk}", user, tenant)
+    body = views.promotion_quick(request).content.decode()
+    assert 'name="empfohlen"' in body
+    data = {"title": "Brot des Tages", "new_price": "2.50", "term": "week"}
+    data["customer_response"] = "show"
+    data.update({k: str(v) for k, v in quick.initial_from(promo).items() if k == "empfohlen"})
+    views.promotion_quick(_req("post", "/promotions/schnell/", user, tenant, data))
+    return Promotion.objects.exclude(pk=promo.pk).get()
+
+
+def test_manual_repeat_initial_carries_the_flag():
+    from apps.promotions import quick
+
+    assert quick.initial_from(PromotionFactory(empfohlen=True))["empfohlen"] is True
+    assert "empfohlen" not in quick.initial_from(PromotionFactory())
+
+
+def test_web_repeat_copy_keeps_the_flag(user, tenant):
+    old = PromotionFactory(status="ended", empfohlen=True, price_override="2.50")
+    assert _quick_post(old, tenant, user).empfohlen is True
+
+
+def test_web_repeat_copy_of_plain_promotion_stays_plain(user, tenant):
+    old = PromotionFactory(status="ended", price_override="2.50")
+    assert _quick_post(old, tenant, user).empfohlen is False
+
+
+def test_quick_form_without_flag_builds_plain_promotion(tenant):
+    from apps.promotions import quick
+
+    form = quick.QuickPromotionForm(
+        data={"title": "X", "new_price": "1", "term": "week", "customer_response": "show"},
+        tenant=tenant,
+    )
+    form.is_valid()
+    assert form.build().empfohlen is False
+
+
+def _tg_repeat(tg, old):  # noqa: F811
+    from apps.promotions.tests.test_telegram_promo import _cb
+
+    assert _cb(tg, f"tp:rp:{old.pk}") == "preview"
+    preview = tg["sent"][-1]
+    ok = next(
+        b
+        for b in preview["markup"]["inline_keyboard"][0]
+        if b.get("callback_data", "")[:6] == "tp:ok:"
+    )
+    assert _cb(tg, ok["callback_data"]) == "published"
+    return Promotion.objects.exclude(pk=old.pk).get()
+
+
+def test_telegram_repeat_copy_keeps_the_flag(tg):  # noqa: F811
+    old = PromotionFactory(status="ended", empfohlen=True, price_override="2.50")
+    assert _tg_repeat(tg, old).empfohlen is True
+
+
+def test_telegram_repeat_copy_of_plain_promotion_stays_plain(tg):  # noqa: F811
+    old = PromotionFactory(status="ended", price_override="2.50")
+    assert _tg_repeat(tg, old).empfohlen is False
+
+
+# ── создание: кэш витрины ──────────────────────────────────────────────────────────
+
+
+def test_create_bumps_storefront_cache_on_commit(
+    user, tenant, monkeypatch, django_capture_on_commit_callbacks
+):
+    bumped = []
+    monkeypatch.setattr("apps.core.pagecache.bump_storefront_cache", bumped.append)
+    request = _req(
+        "post", "/promotions/new/", user, tenant, _data(**{SENTINEL: "1", "empfohlen": "on"})
+    )
+    with django_capture_on_commit_callbacks(execute=True) as callbacks:
+        assert views.promotion_create(request).status_code == 302
+        assert bumped == []
+    assert callbacks
+    assert bumped == [tenant.schema_name]
+    assert Promotion.objects.get().empfohlen is True
+
+
+def test_invalid_create_does_not_bump_cache(
+    user, tenant, monkeypatch, django_capture_on_commit_callbacks
+):
+    bumped = []
+    monkeypatch.setattr("apps.core.pagecache.bump_storefront_cache", bumped.append)
+    request = _req("post", "/promotions/new/", user, tenant, _data(title_de=""))
+    with django_capture_on_commit_callbacks(execute=True):
+        assert views.promotion_create(request).status_code == 200
+    assert bumped == []
