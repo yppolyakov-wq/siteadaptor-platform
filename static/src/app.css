@@ -2028,6 +2028,22 @@ html:has(dialog.ui-bwin[open]), html.ui-bwin-lock { overflow: hidden; }
 .rich-text blockquote { border-left: 4px solid var(--accent, #6366f1); padding-left: 1rem; }
 .rich-text img { display: inline-block; max-width: 100%; height: auto; vertical-align: top; }
 
+/* FB-33 ст.22 22d (WCAG 2.3.3, 8.12): общий блок reduce. Не `none` — transitionend приходит, элементы не застревают
+   в opacity:0 (Л5); outline и конечный rotate шевронов не трогаем, animate-spin — исключение после правила `*`. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+    scroll-behavior: auto !important;
+  }
+  /* индикатор загрузки — не декоративная анимация: крутится как обычно */
+  .animate-spin { animation-duration: 1s !important; animation-iteration-count: infinite !important; }
+}
+/* 22d (WCAG 2.2.2): пульс бейджа присутствия — конечный, 5 циклов по 1 с (не бесконечный animate-ping). */
+@keyframes sf-presence-ping { 75%, 100% { transform: scale(2); opacity: 0; } }
+.sf-presence-ping { animation: sf-presence-ping 1s cubic-bezier(0, 0, .2, 1) 5; }
+
 /* M21.10: разметка страниц сайта и правовых текстов (редактор «Seiten»). Только классы
    белого списка richtext.PAGE_CLASS_SOURCE; без position/vw — пользовательский HTML не
    выходит за свою колонку. На узком экране фото не обтекается (float снят). */
@@ -2123,19 +2139,3 @@ html:has(dialog.ui-bwin[open]), html.ui-bwin-lock { overflow: hidden; }
 .dark .sf-page-body .sf-lead, .dark .rich-text .sf-lead { color: #f3f4f6; }
 .dark .sf-page-body .sf-small, .dark .rich-text .sf-small { color: #9ca3af; }
 .dark .sf-page-body .sf-note, .dark .rich-text .sf-note { background: #1f2937; }
-
-/* FB-33 ст.22 22d (WCAG 2.3.3, 8.12): общий блок reduce. Не `none` — transitionend приходит, элементы не застревают
-   в opacity:0 (Л5); outline и конечный rotate шевронов не трогаем, animate-spin — исключение после правила `*`. */
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration: .01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: .01ms !important;
-    scroll-behavior: auto !important;
-  }
-  /* индикатор загрузки — не декоративная анимация: крутится как обычно */
-  .animate-spin { animation-duration: 1s !important; animation-iteration-count: infinite !important; }
-}
-/* 22d (WCAG 2.2.2): пульс бейджа присутствия — конечный, 5 циклов по 1 с (не бесконечный animate-ping). */
-@keyframes sf-presence-ping { 75%, 100% { transform: scale(2); opacity: 0; } }
-.sf-presence-ping { animation: sf-presence-ping 1s cubic-bezier(0, 0, .2, 1) 5; }
