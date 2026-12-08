@@ -14,9 +14,16 @@ PreToolUse-перехватчик на Bash. Два правила, которы
    сдать), с 250 тыс. разрешён только git: сохранить сделанное и сдать срез запиской. В 20d, 21-1 и
    21-2 исполнители проходили потолок без записки.
 
-Остальные команды проходят без ответа; сбой разбора работу не блокирует.
+4. T-44: ревьюеру (`agent_type` из `REVIEWERS`) pytest по каталогу разрешён — эталоны среза он обязан
+   прогнать сам (21g: HIGH показал только CI); pytest без путей и полный preflight — отказ и ему.
+   Список файлов подстановкой (`pytest $(grep -rl …)`) — файлы поимённо, не широкий прогон.
+5. T-44: каждый отказ и предупреждение пишется в журнал рядом с журналом сессии
+   (`<сессия>/agent-guard.jsonl`); `agent-guard.py --report` — счёт по видам и ролям для передачи.
+
+Остальные команды проходят без ответа; сбой разбора или журнала работу не блокирует.
 """
 
+import datetime
 import json
 import pathlib
 import re
@@ -40,6 +47,11 @@ WIDE = (
     "(`pytest путь/test_x.py -n 0 --reuse-db`); полный прогон — CI ветки среза. В 20d и 21-1 широкий "
     "прогон съел 254 и 325 тыс. контекста (T-42)."
 )
+WIDE_REVIEWER = (
+    "Отказ: pytest без путей или полный preflight у ревьюера. Ревьюеру разрешён прогон по каталогу и по "
+    "файлам — эталоны и тесты ТРОНУТОГО срезом (`pytest apps/<приложение>/tests -k golden -n 0 --reuse-db -q`); "
+    "весь набор — CI ветки среза (T-44)."
+)
 
 
 _HEREDOC = re.compile(r"<<-?\s*['\"]?\w+['\"]?")
@@ -47,11 +59,23 @@ _HEREDOC = re.compile(r"<<-?\s*['\"]?\w+['\"]?")
 _REDIRECT = re.compile(r"\d*>&\d+|&>>?\s*\S+|\d*>>?\s*\S+|<\s*\S+")
 
 
-def _segments(command: str):
+# подстановка команды: `$(…)` без вложенных скобок и обратные кавычки
+_SUBST = re.compile(r"\$\([^()]*\)|`[^`]*`")
+REVIEWERS = {"a11y-architect", "silent-failure-hunter"}
+
+
+def is_reviewer(payload: dict) -> bool:
+    kind = str(payload.get("agent_type") or "")
+    return kind.endswith("-reviewer") or kind in REVIEWERS
+
+
+def _segments(command: str, subst: bool = False):
     # тело heredoc — данные, а не команды; перенаправления — не аргументы
     found = _HEREDOC.search(command)
     if found:
         command = command[: found.start()]
+    if subst:  # результат подстановки — список путей, разобрать его нельзя: как путь в переменной
+        command = _SUBST.sub(" $SUBST ", command)
     command = _REDIRECT.sub(" ", command)
     for part in _SPLIT.split(command):
         try:
@@ -108,8 +132,8 @@ def _script(tokens: list[str]) -> str:
     return ""
 
 
-def wide_run(command: str) -> bool:
-    for tokens in _segments(command):
+def wide_run(command: str, dirs_ok: bool = False) -> bool:
+    for tokens in _segments(command, subst=True):
         if _script(tokens).endswith("preflight.py"):
             if not any(t in _NARROW_PREFLIGHT for t in tokens):
                 return True
@@ -129,7 +153,9 @@ def wide_run(command: str) -> bool:
                 continue
             paths.append(tok)
         # путь в переменной (`$T`) не разобрать — не отказывать
-        if not paths or any(".py" not in p and "$" not in p for p in paths):
+        if not paths:
+            return True
+        if not dirs_ok and any(".py" not in p and "$" not in p for p in paths):
             return True
     return False
 
@@ -152,7 +178,9 @@ NEAR = (
 
 def contexts(payload: dict) -> list[int]:
     """Размер контекста агента на последних двух ответах — из его журнала рядом с журналом сессии."""
-    session = pathlib.Path(str(payload.get("transcript_path") or ""))
+    if not payload.get("transcript_path"):
+        return []
+    session = pathlib.Path(str(payload["transcript_path"]))
     log = session.with_suffix("") / "subagents" / f"agent-{payload.get('agent_id')}.jsonl"
     if not log.is_file():
         return []
@@ -195,26 +223,122 @@ def _deny(reason: str) -> dict:
     }
 
 
+def _journal_path(transcript: str) -> pathlib.Path:
+    return pathlib.Path(transcript).with_suffix("") / "agent-guard.jsonl"
+
+
+def _note(payload: dict, kind: str, command: str) -> None:
+    transcript = str(payload.get("transcript_path") or "")
+    if not transcript:
+        return
+    try:
+        path = _journal_path(transcript)
+        if not path.parent.is_dir():
+            return
+        row = {
+            "at": datetime.datetime.now(datetime.UTC).isoformat(timespec="seconds"),
+            "kind": kind,
+            "agent_id": payload.get("agent_id") or "",
+            "agent_type": payload.get("agent_type") or "",
+            "command": command[:300],
+        }
+        with path.open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+    except (OSError, ValueError):
+        pass
+
+
+def journal(transcript: str) -> list[dict]:
+    path = _journal_path(transcript)
+    if not path.is_file():
+        return []
+    rows = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        try:
+            rows.append(json.loads(line))
+        except ValueError:
+            continue
+    return rows
+
+
+_KINDS = (
+    ("no_verify", "`--no-verify`"),
+    ("wide", "Широкий прогон"),
+    ("over", f"Потолок {STOP_AT // 1000} тыс."),
+    ("near", f"Предупреждение {WARN_AT // 1000} тыс."),
+)
+
+
+def _role(row: dict) -> str:
+    if not row.get("agent_id"):
+        return "координатор"
+    return "ревьюеры" if is_reviewer(row) else "исполнители"
+
+
+def report(transcript: str) -> str:
+    """Счёт отказов и предупреждений по видам и ролям — абзац для передачи (T-44)."""
+    rows = journal(transcript)
+    out = [
+        f"Перехватчик `agent-guard`: событий {len(rows)} (журнал `{_journal_path(transcript)}`)."
+    ]
+    for kind, label in _KINDS:
+        mine = [r for r in rows if r.get("kind") == kind]
+        parts = [
+            f"{role} {sum(1 for r in mine if _role(r) == role)}"
+            for role in ("исполнители", "ревьюеры", "координатор")
+        ]
+        out.append(f"- {label} — {len(mine)}: " + ", ".join(parts) + ".")
+    for r in rows:
+        if r.get("kind") in ("no_verify", "wide"):
+            who = r.get("agent_type") or "координатор"
+            out.append(f"  · {r.get('at')} {who}: `{r.get('command')}`")
+    return "\n".join(out)
+
+
 def decision(payload: dict):
+    found = _decide(payload)
+    if found:
+        _note(payload, found[0], str((payload.get("tool_input") or {}).get("command") or ""))
+        return found[1]
+    return None
+
+
+def _decide(payload: dict):
     command = str((payload.get("tool_input") or {}).get("command") or "")
     if skips_hooks(command):
-        return _deny(NO_VERIFY)
+        return "no_verify", _deny(NO_VERIFY)
     if not payload.get("agent_id"):
         return None
-    if wide_run(command):
-        return _deny(WIDE)
+    reviewer = is_reviewer(payload)
+    if wide_run(command, dirs_ok=reviewer):
+        return "wide", _deny(WIDE_REVIEWER if reviewer else WIDE)
     sizes = contexts(payload)
     if not sizes:
         return None
     now, before = sizes[-1], (sizes[-2] if len(sizes) > 1 else 0)
     if now >= STOP_AT:
-        return None if git_only(command) else _deny(OVER)
+        return None if git_only(command) else ("over", _deny(OVER))
     if now >= WARN_AT and (before < WARN_AT or before // BAND != now // BAND):
-        return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext": NEAR}}
+        return "near", {
+            "hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext": NEAR}
+        }
     return None
 
 
+def _latest_session() -> str:
+    """Журнал сессии с самым свежим журналом перехватчика — для `--report` без аргумента."""
+    found = sorted(
+        (pathlib.Path.home() / ".claude" / "projects").glob("*/*/agent-guard.jsonl"),
+        key=lambda p: p.stat().st_mtime,
+    )
+    return str(found[-1].parent) + ".jsonl" if found else ""
+
+
 def main() -> int:
+    if "--report" in sys.argv[1:]:
+        rest = [a for a in sys.argv[1:] if a != "--report"]
+        print(report(rest[0] if rest else _latest_session()))
+        return 0
     try:
         found = decision(json.load(sys.stdin))
     except Exception:  # noqa: BLE001 — сбой перехватчика не должен останавливать работу
