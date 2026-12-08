@@ -27,7 +27,7 @@
       </p>
       {% if event_over %}{# FB-33 21i: событие прошло — без кнопки брони #}<p class="font-medium text-gray-700" data-event-over>{% trans "Veranstaltung ist vorbei" %}</p>{% elif event.is_sold_out %}
         <p class="text-red-600 font-medium">{% trans "Sold out" %}</p>
-        <a href="#buchen" class="block text-center bg-amber-600 text-white rounded-lg px-5 py-3 font-medium hover:bg-amber-700">{% trans "Join waitlist" %}</a>
+        <a href="#buchen" class="block text-center bg-amber-700 text-white rounded-lg px-5 py-3 font-medium hover:bg-amber-800">{% trans "Join waitlist" %}</a>
       {% else %}
         {% if event.seats_left %}<p class="text-sm text-amber-700">{% blocktrans with n=event.seats_left %}Only {{ n }} spots left{% endblocktrans %}</p>{% endif %}
         {% if event.min_participants %}<p class="text-sm text-gray-600">{% blocktrans with n=event.min_participants %}Findet ab {{ n }} Teilnehmenden statt.{% endblocktrans %}</p>{% endif %}
@@ -99,7 +99,7 @@
             <input name="quantity" type="number" min="1" value="1" class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2.5">
           </label>
         </div>
-        <button type="submit" class="w-full bg-amber-600 text-white rounded-lg px-4 py-3 font-medium hover:bg-amber-700">{% trans "Join waitlist" %}</button>
+        <button type="submit" class="w-full bg-amber-700 text-white rounded-lg px-4 py-3 font-medium hover:bg-amber-800">{% trans "Join waitlist" %}</button>
         {% include "storefront/_privacy_note.html" %}
       </form>
     {% else %}

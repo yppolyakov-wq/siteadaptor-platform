@@ -13,7 +13,7 @@
     </div>
     <div class="absolute top-2 right-2 flex flex-col items-end gap-1">
       {% if e.is_sold_out %}<span class="text-xs bg-red-600 text-white rounded-full px-2 py-0.5 shadow-sm">{% trans "Sold out" %}</span>
-      {% elif e.starts_soon %}<span class="text-xs bg-amber-500 text-white rounded-full px-2 py-0.5 shadow-sm">⏳ {{ e.countdown_label }}</span>{% endif %}
+      {% elif e.starts_soon %}<span class="text-xs bg-amber-700 text-white rounded-full px-2 py-0.5 shadow-sm">⏳ {{ e.countdown_label }}</span>{% endif %}
       {% if e.more_dates %}<span class="text-xs bg-gray-100 text-gray-600 rounded-full px-2 py-0.5">🗓 {% blocktrans with n=e.more_dates %}+{{ n }} Termine{% endblocktrans %}</span>{% endif %}
     </div>
   </div>
