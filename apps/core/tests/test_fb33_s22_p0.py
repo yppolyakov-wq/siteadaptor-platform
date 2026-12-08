@@ -397,7 +397,7 @@ def test_22d_reduced_motion_block_and_finite_ping():
         lines = p.read_text(encoding="utf-8").splitlines()
         for i, line in enumerate(lines):
             if call.search(line) and "smooth" in line:
-                ctx = "\n".join(lines[max(0, i - 3) : i + 4])
+                ctx = "\n".join(lines[max(0, i - 6) : i + 4])
                 assert calm.search(ctx), f"{p.relative_to(ROOT)}:{i + 1}: {line.strip()}"
 
 

@@ -2125,7 +2125,7 @@ html:has(dialog.ui-bwin[open]), html.ui-bwin-lock { overflow: hidden; }
 .dark .sf-page-body .sf-note, .dark .rich-text .sf-note { background: #1f2937; }
 
 /* FB-33 ст.22 22d (WCAG 2.3.3, 8.12): общий блок reduce. Не `none` — transitionend приходит, элементы не застревают
-   в opacity:0 (Л5); outline, конечный rotate шевронов и animate-spin не трогаем. */
+   в opacity:0 (Л5); outline и конечный rotate шевронов не трогаем, animate-spin — исключение после правила `*`. */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: .01ms !important;
@@ -2133,6 +2133,8 @@ html:has(dialog.ui-bwin[open]), html.ui-bwin-lock { overflow: hidden; }
     transition-duration: .01ms !important;
     scroll-behavior: auto !important;
   }
+  /* индикатор загрузки — не декоративная анимация: крутится как обычно */
+  .animate-spin { animation-duration: 1s !important; animation-iteration-count: infinite !important; }
 }
 /* 22d (WCAG 2.2.2): пульс бейджа присутствия — конечный, 5 циклов по 1 с (не бесконечный animate-ping). */
 @keyframes sf-presence-ping { 75%, 100% { transform: scale(2); opacity: 0; } }
