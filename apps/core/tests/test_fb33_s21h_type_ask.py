@@ -188,8 +188,8 @@ def test_template_has_dialog_and_ask_markup_accessible():
 
 def test_js_handles_the_dialog_and_returns_focus():
     js = JS.read_text()
-    at = js.index("data-form-type-dialog")
-    part = js[max(0, at - 2000) : at + 4000]
+    part = js[js.index("21h (Л30") :]  # блок 21h целиком (вырос с правками ревью)
+    assert "data-form-type-dialog" in part
     assert "showModal" in part and "focus(" in part and "stopImmediatePropagation" in part
     assert "type_ok" in js
 
@@ -204,7 +204,6 @@ def test_form_spec_helper_is_pure():
     assert asks == {}
 
 
-@pytest.mark.xfail(strict=True, reason="21h ревью H1/H2: правки ещё нет")
 def test_js_dialog_outside_the_panel_and_asks_on_apply():
     """Ревью 21h H1: диалог — вне подменяемой панели (в `document.body`, как сброс), иначе
     подмена панели оставляет вопрос висеть; H2: с клавиатуры спрашивает применение (Enter,

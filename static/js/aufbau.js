@@ -1621,87 +1621,168 @@ document.addEventListener("click", function (e) {
 })();
 
 /* 21h (Л30, ревью плана №16): смена «Art der Antwort» своего вопроса вкладки «Felder» —
-   предупреждение ДО записи. Правка поля уходила бы сама (change → черновик), поэтому change
-   выбора перехватывается ещё в фазе захвата: диалог `[data-form-type-dialog]` (рядом с формой),
-   фокус — в диалог, после ответа — обратно на поле. «Trotzdem ändern» — выбор остаётся, в форму
-   добавляется `f_type_ok=<id вопроса>` и правка уходит обычным путём; «Abbrechen», Esc —
-   прежний тип. Без диалога (старый браузер, сбой) сервер спросит сам — вторым POST. Ответы в
-   сделках не проверяются. */
+   предупреждение ДО записи. Правка поля уходила бы сама (change → черновик), поэтому
+   применение выбора перехватывается ещё в фазе захвата: диалог из
+   `<template data-form-type-dialog>`, фокус — в диалог, после ответа — обратно на поле.
+   «Trotzdem ändern» — выбор остаётся, правка уходит обычным путём с `f_type_ok=<id вопроса>`;
+   «Abbrechen», Esc — прежний тип. Без диалога (старый браузер, сбой) правка уходит как есть —
+   сервер спросит сам вторым POST. Ответы в сделках не проверяются.
+   Ревью 21h: H1 — диалог в `document.body`, вне подменяемой панели (как сброс): подмена
+   панели под диалогом не теряет ответ, select ищется заново по id; H2 (WCAG 3.2.2) — с
+   клавиатуры спрашивает не стрелка, а применение (Enter, уход фокуса), как `byKeys` выше. */
 (function () {
   "use strict";
   if (typeof HTMLDialogElement !== "function" || !HTMLDialogElement.prototype.showModal) return;
   var SEL = "select[data-form-type-select][data-type-saved]";
-  var asking = null;  // выбор, чью смену сейчас спрашивает диалог
-  var passed = null;  // выбор с подтверждённой сменой — его change идёт дальше как обычно
+  var asking = null;  // открытый вопрос: {sel, dlg, value, keys}
+  var letGo = false;  // подтверждённая смена идёт дальше обычным путём (синхронно)
+  // как `byKeys`/`waiting` основного обработчика: список листают с клавиатуры — спросим,
+  // когда его применят (Enter или уход фокуса), а не на каждой стрелке
+  var keyed = new WeakSet();
+  var held = new WeakSet();
+
+  function isType(el) { return !!(el && el.matches && el.matches(SEL)); }
+  function changed(sel) { return sel.value !== sel.getAttribute("data-type-was"); }
+
+  // открытый вопрос; диалог пропал (закрыт не нами, удалён) — вопроса нет
+  function live() {
+    if (asking && !(asking.dlg.isConnected && asking.dlg.open)) {
+      asking.dlg.remove();
+      asking = null;
+    }
+    return asking;
+  }
 
   // <dialog> строится из <template data-form-type-dialog> (сервер диалога не рисует)
   function dialogOf(sel) {
     var root = sel.closest("[data-schema-panel]") || document;
     var tpl = root.querySelector("template[data-form-type-dialog]");
     if (!tpl || !tpl.content) return null;
+    document.querySelectorAll("dialog[data-form-type-dialog-open]").forEach(function (old) { old.remove(); });
     var dlg = document.createElement("dialog");
     dlg.setAttribute("data-form-type-dialog-open", "");
     dlg.setAttribute("aria-labelledby", "ff-type-dlg-title");
     dlg.setAttribute("aria-describedby", "ff-type-dlg-body");
     dlg.className = tpl.getAttribute("data-dialog-class") || "";  // классы — в шаблоне (Tailwind JS не читает)
     dlg.appendChild(tpl.content.cloneNode(true));
-    (sel.closest("[data-schema-panel]") || document.body).appendChild(dlg);
+    // ревью 21h (a11y M2): о каком вопросе речь — его подпись в имени диалога (текстом)
+    var label = document.getElementById(sel.id.replace(/-type$/, "-label"));
+    var name = label && label.value ? label.value.trim() : "";
+    var title = dlg.querySelector("#ff-type-dlg-title");
+    if (title && name) {
+      var span = document.createElement("span");
+      span.className = "sr-only";
+      span.textContent = " – " + name;
+      title.appendChild(span);
+    }
+    document.body.appendChild(dlg);
     return dlg;
   }
 
-  function finish(sel, dlg, ok) {
-    if (asking !== sel) return;
-    asking = null;
-    if (!ok) sel.value = sel.getAttribute("data-type-was");
-    if (dlg.open) dlg.close();
-    dlg.remove();
-    if (!sel.isConnected) return;
-    sel.focus({ preventScroll: true });  // фокус не теряется: обратно на поле
-    if (!ok) return;
-    var form = sel.form;
-    var mark = form && form.querySelector('input[name="f_type_ok"]');
-    if (form && !mark) {
-      mark = document.createElement("input");
-      mark.type = "hidden";
-      mark.name = "f_type_ok";
-      form.appendChild(mark);
-    }
-    if (mark) mark.value = sel.name.replace(/^f_q_/, "").replace(/_type$/, "");
-    passed = sel;
-    sel.dispatchEvent(new Event("change", { bubbles: true }));
-  }
-
-  document.addEventListener("change", function (e) {
-    var sel = e.target;
-    if (!sel || !sel.matches || !sel.matches(SEL)) return;
-    if (sel === passed) { passed = null; return; }
-    if (sel.value === sel.getAttribute("data-type-was")) return;  // вернули прежний — спрашивать нечего
+  // спросить; false — диалога нет или он не открылся: правка уходит как есть, спросит сервер
+  function ask(sel, keys) {
     var dlg = dialogOf(sel);
-    if (!dlg) return;  // диалога нет — спросит сервер (второй POST)
-    e.stopImmediatePropagation();
-    if (asking) return;
-    asking = sel;
+    if (!dlg) return false;
+    var me = { sel: sel, dlg: dlg, value: sel.value, keys: keys };
     var go = dlg.querySelector("[data-type-go]");
     var no = dlg.querySelector("[data-type-no]");
-    var onGo = function () { finish(sel, dlg, true); };
-    var onNo = function () { finish(sel, dlg, false); };
-    var onClose = function () {  // Esc
-      dlg.removeEventListener("close", onClose);
-      if (go) go.removeEventListener("click", onGo);
-      if (no) no.removeEventListener("click", onNo);
-      finish(sel, dlg, false);
-    };
-    if (go) go.addEventListener("click", onGo);
-    if (no) no.addEventListener("click", onNo);
-    dlg.addEventListener("close", onClose);
+    if (go) go.addEventListener("click", function () { finish(me, true); });
+    if (no) no.addEventListener("click", function () { finish(me, false); });
+    // Esc закрывает только вопрос (окно блока остаётся), как у сброса
+    dlg.addEventListener("cancel", function (e) { e.preventDefault(); finish(me, false); });
+    dlg.addEventListener("close", function () { finish(me, false); });
+    asking = me;  // до showModal/focus: уход фокуса с поля в диалог — не «применение»
     try {
       dlg.showModal();
     } catch (err) {
+      // ревью 21h (a11y M3): не откатывать молча — правка уйдёт, сервер спросит сам
       if (window.console) console.error("aufbau: Art der Antwort", err);
-      onClose();
-      return;
+      asking = null;
+      dlg.remove();
+      return false;
     }
     var title = dlg.querySelector("#ff-type-dlg-title");
     if (title) title.focus({ preventScroll: true });  // фокус — в диалог
+    return true;
+  }
+
+  function finish(me, ok) {
+    if (asking !== me) return;
+    asking = null;
+    if (me.dlg.open) me.dlg.close();
+    me.dlg.remove();
+    // панель подменили, пока диалог был открыт, — тот же вопрос в новой панели
+    var sel = me.sel.isConnected ? me.sel : document.getElementById(me.sel.id);
+    if (!sel) {
+      if (ok && window.console) console.error("aufbau: Art der Antwort — Frage nicht mehr da");
+      return;
+    }
+    if (!ok) {
+      sel.value = sel.getAttribute("data-type-was");
+      sel.focus({ preventScroll: true });  // фокус не теряется: обратно на поле
+      return;
+    }
+    sel.value = me.value;
+    sel.focus({ preventScroll: true });
+    var form = sel.form;
+    if (!form) return;
+    // метка — только на время отправки: FormData снимается синхронно, запасная обычная
+    // отправка без неё спросит снова (не подтверждает чужую будущую смену)
+    var mark = document.createElement("input");
+    mark.type = "hidden";
+    mark.name = "f_type_ok";
+    mark.value = sel.name.replace(/^f_q_/, "").replace(/_type$/, "");
+    form.appendChild(mark);
+    letGo = true;
+    try {
+      sel.dispatchEvent(new Event("change", { bubbles: true }));
+      // выбор с клавиатуры основной обработчик придержал до Enter — применяем сейчас
+      if (me.keys && sel === me.sel) {
+        sel.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+      }
+    } finally {
+      letGo = false;
+      mark.remove();
+    }
+  }
+
+  document.addEventListener("keydown", function (e) {
+    var sel = e.target;
+    if (letGo || !isType(sel)) return;
+    if (e.key !== "Enter") { keyed.add(sel); return; }
+    if (!held.has(sel)) return;
+    held.delete(sel);
+    if (!changed(sel) || live()) return;
+    if (ask(sel, true)) { e.preventDefault(); e.stopImmediatePropagation(); }
+  }, true);
+
+  document.addEventListener("pointerdown", function (e) {
+    if (e.target) keyed.delete(e.target);
+  }, true);
+
+  document.addEventListener("focusout", function (e) {
+    var sel = e.target;
+    if (letGo || !isType(sel)) return;
+    var now = live();
+    // фокус ушёл с поля в его диалог — применит ответ, не уход
+    if (now && now.sel === sel) { e.stopImmediatePropagation(); return; }
+    if (!held.has(sel)) return;
+    held.delete(sel);
+    if (!changed(sel) || now) return;
+    if (ask(sel, true)) e.stopImmediatePropagation();
+  }, true);
+
+  document.addEventListener("change", function (e) {
+    var sel = e.target;
+    if (letGo || !isType(sel)) return;
+    if (keyed.has(sel)) {
+      // с клавиатуры основной обработчик придержит выбор до Enter или ухода — спросим тогда
+      if (changed(sel)) held.add(sel);
+      else held.delete(sel);
+      return;
+    }
+    // вернули прежний — спрашивать нечего; вопрос уже открыт — правка уходит, спросит сервер
+    if (!changed(sel) || live()) return;
+    if (ask(sel, false)) e.stopImmediatePropagation();
   }, true);
 })();

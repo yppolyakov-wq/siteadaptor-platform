@@ -137,17 +137,17 @@ def _saved_as(page, value, timeout=6000):
 
 
 def _keyboard(rep, page, tag):
-    """H2 (WCAG 3.2.2): стрелки листают без диалога, спрашивает Enter — про итоговый тип."""
+    """H2 (WCAG 3.2.2): стрелки листают без диалога, спрашивает Enter или уход фокуса — про
+    итоговый тип."""
     _fresh(page, True)
     page.focus(SEL)
-    page.keyboard.press("ArrowDown")
-    page.wait_for_timeout(300)
-    rep.check(page.locator(DLG).count() == 0, f"{tag}: клавиатура — 1-я стрелка без диалога")
-    page.keyboard.press("ArrowDown")
-    page.wait_for_timeout(300)
-    rep.check(page.locator(DLG).count() == 0, f"{tag}: клавиатура — 2-я стрелка без диалога")
+    # три стрелки (text → textarea → choice → bool): «Auswahl» без вариантов сервер не примет
+    for step in (1, 2, 3):
+        page.keyboard.press("ArrowDown")
+        page.wait_for_timeout(300)
+        rep.check(page.locator(DLG).count() == 0, f"{tag}: клавиатура — стрелка {step} без диалога")
     picked = _value(page)
-    rep.check(picked not in ("text", "textarea"), f"{tag}: клавиатура — дошли до 3-го ({picked})")
+    rep.check(picked == "bool", f"{tag}: клавиатура — дошли до 4-го ({picked})")
     page.keyboard.press("Enter")
     try:
         page.wait_for_selector(DLG, timeout=3000)
@@ -159,6 +159,24 @@ def _keyboard(rep, page, tag):
     page.click(f"{DLG} [data-type-go]")
     rep.check(_saved_as(page, picked), f"{tag}: клавиатура — записан итоговый тип {picked}")
     sl.focus_kept(rep, page, f"{tag} клавиатура после «Trotzdem ändern»")
+    # уход фокуса (Tab) — тоже применение: спрашивает, «Abbrechen» возвращает тип
+    page.focus(SEL)
+    page.keyboard.press("ArrowUp")
+    page.wait_for_timeout(300)
+    rep.check(page.locator(DLG).count() == 0, f"{tag}: клавиатура — стрелка вверх без диалога")
+    page.keyboard.press("Tab")
+    try:
+        page.wait_for_selector(DLG, timeout=3000)
+        opened = True
+    except Exception:
+        opened = False
+    if rep.check(opened, f"{tag}: клавиатура — уход фокуса открыл диалог"):
+        page.click(f"{DLG} [data-type-no]")
+        page.wait_for_timeout(300)
+        rep.check(
+            _value(page) == picked and _on_select(page),
+            f"{tag}: клавиатура — «Abbrechen» вернул {picked}, фокус на поле",
+        )
 
 
 def _swapped(rep, page, tag):
