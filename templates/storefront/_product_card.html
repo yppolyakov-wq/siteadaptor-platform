@@ -1,4 +1,4 @@
-{% load i18n attribution %}{% load siteui %}{# Карточка товара витрины (Track C1): ожидает p (Product). T2c/R5: цена+кнопка в одну линию. #}
+{% load i18n attribution %}{% load siteui richtext %}{# Карточка товара витрины (Track C1): ожидает p (Product). T2c/R5: цена+кнопка в одну линию. #}
 {% comment %}ST-7c: глобальная ФОРМА карточки storefront_card_style — "" прежняя
 вертикальная | compact — строка-прайс (фото слева) | overlay — текст поверх фото.
 "" обязана рендерить прежнюю разметку байт-в-байт (замки test_card_style).
@@ -117,7 +117,7 @@ DL-19: `storefront_card_style` ниже — ДЕЙСТВУЮЩАЯ форма э
   {% endif %}
 </div>
 {% else %}
-<div class="sf-card relative group flex flex-col bg-white rounded-2xl shadow-sm overflow-hidden hover:shadow-md transition motion-safe:hover:-translate-y-1">
+{% if storefront_card_style == "nur_text" %}{% firstof "text-gray-600" as muted %}{% firstof "absolute top-2 right-2" as heart_pos %}{% firstof "w-11 h-11" as heart_size %}{% firstof "w-11 h-11" as btn_size %}{% else %}{% firstof "text-gray-400" as muted %}{% firstof "absolute top-2 left-2" as heart_pos %}{% firstof "w-8 h-8" as heart_size %}{% firstof "w-10 h-10" as btn_size %}{% endif %}<div class="sf-card relative group flex flex-col bg-white rounded-2xl shadow-sm overflow-hidden hover:shadow-md transition motion-safe:hover:-translate-y-1">
   {% comment %}#7-A: ✎ к полной форме товара (цена/фото/варианты) — для владельца в превью
   редактора. На публичной витрине остаётся hidden (раскрывает только JS билдера). target=_blank —
   форма в новой вкладке, редактор остаётся открыт.{% endcomment %}
@@ -126,12 +126,12 @@ DL-19: `storefront_card_style` ниже — ДЕЙСТВУЮЩАЯ форма э
      title="{% trans 'Edit product' %}" aria-label="{% trans 'Edit product' %}">✎</a>
   {% comment %}M4: замена главного фото товара на канве (в режиме правки билдера). Hidden по
   умолчанию; раскрывает только JS билдера при editOn. Клик → файловый диалог → загрузка.{% endcomment %}
-  <button type="button" data-photo-edit data-edit-pk="{{ p.pk }}"
+  {% if storefront_card_style != "nur_text" %}<button type="button" data-photo-edit data-edit-pk="{{ p.pk }}"
      class="sf-photo-edit hidden absolute top-2 right-11 z-10 w-7 h-7 rounded-full bg-white/95 shadow ring-1 ring-gray-200 flex items-center justify-center text-sm hover:text-indigo-600"
-     title="{% trans 'Replace photo' %}" aria-label="{% trans 'Replace photo' %}">📷</button>
-  {% include "storefront/_wish_heart.html" with p=p pos="absolute top-2 left-2" %}
+     title="{% trans 'Replace photo' %}" aria-label="{% trans 'Replace photo' %}">📷</button>{% endif %}
+  {% if storefront_card_style != "nur_text" %}{% include "storefront/_wish_heart.html" with p=p pos=heart_pos heart_size=heart_size %}{% endif %}
   <a href="{{ p.get_absolute_url }}" class="block focus:outline-none focus:ring-2 focus:ring-inset focus:ring-indigo-500">
-    <div class="relative aspect-square bg-gray-100" data-sf-media-box data-sf-place="product"{% if storefront_card_slider and p.images|length > 1 %} data-card-imgs="{% for im in p.images %}{{ im.url }}{% if not forloop.last %}|{% endif %}{% endfor %}"{% endif %}>
+    {% if storefront_card_style == "nur_text" %}{% if p.promo_badge or p.badge_label or p.is_featured or not p.in_stock %}<div class="flex flex-wrap gap-1.5 px-3 pt-3 md:px-4{% if storefront_wishlist_enabled %} pr-14 md:pr-14{% endif %}" data-nur-text-chips>{% if p.promo_badge %}<span class="bg-rose-700 text-white text-xs font-bold px-2.5 py-1 rounded-full">{{ p.promo_badge }}</span>{% elif p.badge_label %}<span class="bg-amber-400 text-amber-950 text-xs font-bold px-2.5 py-1 rounded-full">{{ p.badge_label }}</span>{% elif p.is_featured %}<span class="bg-amber-400 text-amber-950 text-xs font-bold px-2.5 py-1 rounded-full">★</span>{% endif %}{% if not p.in_stock %}<span class="bg-gray-800 text-white text-xs font-bold px-2.5 py-1 rounded-full">{% trans "sold out" %}</span>{% endif %}</div>{% endif %}{% else %}<div class="relative aspect-square bg-gray-100" data-sf-media-box data-sf-place="product"{% if storefront_card_slider and p.images|length > 1 %} data-card-imgs="{% for im in p.images %}{{ im.url }}{% if not forloop.last %}|{% endif %}{% endfor %}"{% endif %}>
       {% with img=p.primary_image %}
         {% if img %}
           <img src="{{ img.url }}" alt="{{ p }}" loading="lazy" decoding="async"
@@ -161,41 +161,41 @@ DL-19: `storefront_card_style` ниже — ДЕЙСТВУЮЩАЯ форма э
       ней Grundpreis; строка цены внизу карточки в этой форме не дублируется.{% endcomment %}
       <span class="absolute top-2 right-2 rounded-lg bg-white/95 text-gray-900 ring-1 ring-gray-900/80 px-2 py-1 text-right shadow-sm" data-price-plate>
         <span class="block text-base font-extrabold leading-tight{% if p.promo_price %} text-rose-600{% endif %}">{% if p.price_on_request %}{% include "storefront/_price_request.html" %}{% else %}{% if p.has_variants %}<span class="text-[10px] font-normal text-gray-500">{% trans "from" %}</span> {{ p.price_from|default:p.base_price }}{% elif p.promo_price %}{{ p.promo_price }}{% else %}{{ p.base_price }}{% endif %} {{ p.currency|cursym }}{% endif %}</span>
-        {% if p.promo_old and not p.has_variants %}<span class="block text-[10px] text-gray-400 line-through">{{ p.promo_old }} {{ p.currency|cursym }}</span>{% else %}{% if not p.promo_price %}{% include "storefront/_price_uvp.html" %}{% endif %}{% endif %}
+        {% if p.promo_old and not p.has_variants %}<span class="block text-[10px] {{ muted }} line-through">{{ p.promo_old }} {{ p.currency|cursym }}</span>{% else %}{% if not p.promo_price %}{% include "storefront/_price_uvp.html" %}{% endif %}{% endif %}
         {% if not p.has_variants and not p.price_on_request %}{% with gp=p.grundpreis %}{% if gp %}<span class="block text-[10px] text-gray-500">{{ gp.0 }} {{ p.currency|cursym }} / {{ gp.1 }}</span>{% endif %}{% endwith %}{% endif %}{% include "storefront/_menu_days_badge.html" %}
       </span>
       {% endif %}
-    </div>
-    <div class="px-3 pt-3 md:px-4">
-      {% if p.category %}<p class="text-xs text-gray-400 mb-0.5 truncate">{{ p.category }}</p>{% endif %}
-      <h3 class="font-semibold leading-tight truncate" data-edit-model="product" data-edit-pk="{{ p.pk }}" data-edit-field="name">{{ p }}</h3>
+    </div>{% endif %}
+    <div class="px-3 pt-3 md:px-4">{% if storefront_card_style == "nur_text" and storefront_wishlist_enabled and not p.promo_badge and not p.badge_label and not p.is_featured and p.in_stock %}{% firstof " pr-11 md:pr-10" as heart_gap %}{% else %}{% firstof "" as heart_gap %}{% endif %}
+      {% if p.category %}<p class="text-xs {{ muted }} mb-0.5 truncate{{ heart_gap }}">{{ p.category }}</p>{% endif %}
+      <h3 class="font-semibold leading-tight{% if storefront_card_style == "nur_text" %} line-clamp-2 break-words hyphens-auto{{ heart_gap }}{% else %} truncate{% endif %}" data-edit-model="product" data-edit-pk="{{ p.pk }}" data-edit-field="name">{{ p }}</h3>
       {% comment %}A1/A2: рейтинг товара на карточке каталога — ★ среднее + число отзывов;
       виден только при наличии опубликованных отзывов (атрибуты навешаны во вьюхе).{% endcomment %}
-      {% if p.review_avg %}<p class="text-xs leading-none mt-0.5" title="{{ p.review_count }} {% trans 'reviews' %}"><span class="text-amber-500">★</span> <span class="text-gray-600 font-medium">{{ p.review_avg|floatformat:1 }}</span> <span class="text-gray-400">({{ p.review_count }})</span></p>{% endif %}
+      {% if p.review_avg %}<p class="text-xs leading-none mt-0.5" title="{{ p.review_count }} {% trans 'reviews' %}"><span class="text-amber-500">★</span> <span class="text-gray-600 font-medium">{{ p.review_avg|floatformat:1 }}</span> <span class="{{ muted }}">({{ p.review_count }})</span></p>{% endif %}
       {% comment %}A4: диет-иконки (vegan/vegetarisch/glutenfrei/…) — видны при наличии.{% endcomment %}
       {% if p.diet_badges %}<p class="text-xs leading-none mt-0.5">{% for d in p.diet_badges %}<span title="{{ d.label }}">{{ d.icon }}</span>{% endfor %}</p>{% endif %}
       {% comment %}A4/LMIV: компактная строка аллергенов на карточке меню — видна только
       если у товара заданы аллергены (естественно — гастро); полный список на детальной.{% endcomment %}
-      {% if p.allergen_labels %}<p class="text-[11px] text-gray-400 leading-tight truncate mt-0.5" title="{% trans 'Allergens' %}: {{ p.allergen_labels|join:', ' }}">{% trans 'Allergens' %}: {{ p.allergen_labels|join:', ' }}</p>{% endif %}
+      {% if p.allergen_labels %}<p class="text-[11px] {{ muted }} leading-tight truncate mt-0.5" title="{% trans 'Allergens' %}: {{ p.allergen_labels|join:', ' }}">{% trans 'Allergens' %}: {{ p.allergen_labels|join:', ' }}</p>{% endif %}{% if storefront_card_style == "nur_text" and p.description_text %}<p class="text-sm text-gray-600 mt-1 line-clamp-3">{{ p.description_text|plain_text|truncatewords:32 }}</p>{% endif %}
     </div>
-  </a>
+  </a>{% if storefront_card_style == "nur_text" %}{% include "storefront/_wish_heart.html" with p=p pos=heart_pos heart_size=heart_size wish_name=p heart_idle="text-gray-600" %}{% endif %}
   {# R5: цена + кнопка в одну линию (кнопка вне ссылки — валидная вёрстка). #}
   <div class="px-3 md:px-4 pb-3 pt-1.5 mt-auto flex items-center justify-between gap-2">
     <div class="min-w-0">
       {% comment %}#7-B: цена товара БЕЗ вариантов размечена для инлайн-правки (поповер-инпут в
       режиме правки билдера). У товаров с вариантами цена «от …» пер-вариант → правится в форме.{% endcomment %}
-      {% if storefront_card_style != "etikett" %}<div class="font-bold leading-tight">{% if p.price_on_request %}{% include "storefront/_price_request.html" %}{% else %}{% if p.has_variants %}<span class="text-xs font-normal text-gray-400">{% trans "from" %}</span> {{ p.price_from|default:p.base_price }}{% else %}{% if p.promo_price %}<span class="text-rose-600">{{ p.promo_price }}</span>{% if p.promo_old %} <span class="text-xs font-normal text-gray-400 line-through" data-price-edit data-edit-pk="{{ p.pk }}" data-price="{{ p.base_price }}">{{ p.promo_old }}</span>{% endif %}{% else %}<span data-price-edit data-edit-pk="{{ p.pk }}" data-price="{{ p.base_price }}">{{ p.base_price }}</span>{% endif %}{% endif %} {{ p.currency|cursym }} {% if not p.promo_price %}{% include "storefront/_price_uvp.html" %}{% endif %}{% endif %}</div>
-      {% if not p.has_variants and not p.price_on_request %}{% with gp=p.grundpreis %}{% if gp %}<p class="text-[11px] text-gray-400 leading-tight">{{ gp.0 }} {{ p.currency|cursym }} / {{ gp.1 }}</p>{% endif %}{% endwith %}{% endif %}{% endif %}{% include "storefront/_menu_days_badge.html" %}
+      {% if storefront_card_style != "etikett" %}<div class="font-bold leading-tight">{% if p.price_on_request %}{% include "storefront/_price_request.html" %}{% else %}{% if p.has_variants %}<span class="text-xs font-normal {{ muted }}">{% trans "from" %}</span> {{ p.price_from|default:p.base_price }}{% else %}{% if p.promo_price %}<span class="text-rose-600">{{ p.promo_price }}</span>{% if p.promo_old %} <span class="text-xs font-normal {{ muted }} line-through" data-price-edit data-edit-pk="{{ p.pk }}" data-price="{{ p.base_price }}">{{ p.promo_old }}</span>{% endif %}{% else %}<span data-price-edit data-edit-pk="{{ p.pk }}" data-price="{{ p.base_price }}">{{ p.base_price }}</span>{% endif %}{% endif %} {{ p.currency|cursym }} {% if not p.promo_price %}{% include "storefront/_price_uvp.html" %}{% endif %}{% endif %}</div>
+      {% if not p.has_variants and not p.price_on_request %}{% with gp=p.grundpreis %}{% if gp %}<p class="text-[11px] {{ muted }} leading-tight">{{ gp.0 }} {{ p.currency|cursym }} / {{ gp.1 }}</p>{% endif %}{% endwith %}{% endif %}{% endif %}{% include "storefront/_menu_days_badge.html" %}
       {% if p.promo_price and p.promo_lowest is not None %}
         {# SF-4b (§11 PAngV): карточка с промо-ценой анонсирует снижение — референс рядом. #}
-        <p class="mt-0.5 text-[10px] leading-tight {{ pangv_cls|default:'text-gray-400' }}">{% blocktrans with p=p.promo_lowest %}Lowest price in the last 30 days: {{ p }} €{% endblocktrans %}</p>
+        <p class="mt-0.5 text-[10px] leading-tight {{ pangv_cls|default:muted }}">{% blocktrans with p=p.promo_lowest %}Lowest price in the last 30 days: {{ p }} €{% endblocktrans %}</p>
       {% endif %}
     </div>
     {% if storefront_quick_add and p.in_stock and p.primary_action != "request" %}
       {% if p.has_variants or p.has_modifiers %}
         <button type="button" data-quick-url="{% url 'storefront-quick-add' p.pk %}"
-                class="js-add-btn shrink-0 w-10 h-10 rounded-full bg-white ring-1 ring-gray-200 shadow hover:bg-gray-50 active:scale-90 transition flex items-center justify-center"
-                style="color: var(--accent);" aria-label="{% trans 'Choose options' %}" title="{% trans 'Choose options' %}">
+                class="js-add-btn shrink-0 {{ btn_size }} rounded-full bg-white ring-1 ring-gray-200 shadow hover:bg-gray-50 active:scale-90 transition flex items-center justify-center"
+                style="color: var(--accent);" {% if storefront_card_style == "nur_text" %}aria-label="{% trans 'Choose options' %}: {{ p }}"{% else %}aria-label="{% trans 'Choose options' %}" title="{% trans 'Choose options' %}"{% endif %}>
           <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="8" x2="20" y2="8"/><circle cx="9" cy="8" r="2.4" fill="white"/><line x1="4" y1="16" x2="20" y2="16"/><circle cx="15" cy="16" r="2.4" fill="white"/></svg>
         </button>
       {% else %}
@@ -204,8 +204,8 @@ DL-19: `storefront_card_style` ниже — ДЕЙСТВУЮЩАЯ форма э
           <input type="hidden" name="product" value="{{ p.pk }}">
           <input type="hidden" name="qty" value="1">
           <button type="submit"
-                  class="js-add-btn w-10 h-10 rounded-full text-white shadow active:scale-90 transition flex items-center justify-center"
-                  style="background: var(--accent);" aria-label="{% trans 'Add to cart' %}" title="{% trans 'Add to cart' %}">
+                  class="js-add-btn {{ btn_size }} rounded-full text-white shadow active:scale-90 transition flex items-center justify-center"
+                  style="background: var(--accent);" {% if storefront_card_style == "nur_text" %}aria-label="{% trans 'Add to cart' %}: {{ p }}"{% else %}aria-label="{% trans 'Add to cart' %}" title="{% trans 'Add to cart' %}"{% endif %}>
             <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2 3h2l2.4 12.5a1.6 1.6 0 0 0 1.6 1.3h8.6a1.6 1.6 0 0 0 1.6-1.3L21 7H6"/></svg>
           </button>
         </form>

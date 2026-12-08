@@ -32,7 +32,12 @@ CARD_FORMS: list[tuple[str, object, object, tuple[str, ...]]] = [
         _("Name and price over the photo — for strong images."),
         (PRODUCT,),
     ),
-    ("compact", _("Compact with photo"), _("Row with a small photo — for long menus."), (PRODUCT,)),
+    # 21g (ответ 18): подпись «Zeile mit Foto» — ключ `compact` не меняется (он сохранён в конфигах).
+    ("compact", _("Zeile mit Foto"), _("Row with a small photo — for long menus."), (PRODUCT,)),
+    # 21g (ответ 17, артборд S21NurText, вариант A): карточка без фото в той же сетке — имя,
+    # текст, цена, кнопка; фото у объекта остаётся. Ключ ≤ 16 знаков (`card_style` — char(16)).
+    # Подсказки нет: новый msgid подсказки — в `.po` на верхушке (общий файл), подпись уже в каталогах.
+    ("nur_text", _("Nur Text"), "", (PRODUCT, PROMO)),
     ("etikett", _("Price tag"), _("Price on a plate in the corner of the photo."), (PRODUCT,)),
     ("preis", _("Price first"), _("Price block above the photo — discounter style."), (PROMO,)),
     # DL-19 (макеты канваса «Kartenformen» 2026-09-02)

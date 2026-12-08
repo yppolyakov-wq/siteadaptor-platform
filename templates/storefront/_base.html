@@ -492,7 +492,7 @@
               btn.setAttribute("aria-pressed", d.on ? "true" : "false");
               btn.textContent = d.on ? "\u2665" : "\u2661";
               btn.classList.toggle("text-rose-600", !!d.on);
-              btn.classList.toggle("text-gray-400", !d.on);
+              btn.classList.toggle(btn.dataset.idle || "text-gray-400", !d.on);
             }
             document.querySelectorAll("[data-wish-badge]").forEach(function (b) {
               b.textContent = d.count;

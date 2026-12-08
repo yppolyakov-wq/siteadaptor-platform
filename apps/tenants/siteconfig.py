@@ -5053,7 +5053,7 @@ SECTION_STYLE_LABELS = {
     "preisliste_buch": _("Speisekarte zum Blättern"),  # MEN-16: книга-разворот
     "band": _("Farbband"),  # DS-4b: anfrage — слим-форма на акцент-полосе
     "spotlight": _("Deal der Woche groß"),  # DL-3: акция-фичер + Endet-bald-чипы
-    "rows": _("Kompakte Zeilen"),  # DL-3: строки «процент-первым» (Marktplatz)
+    "rows": _("Rabatt-Zeilen"),  # DL-3: строки «процент-первым»; 21g — подпись (ключ rows прежний)
     "banner": _("Breites Banner"),  # DL-7d: первая акция широкой картой
     # FB-33 стопка 21 (M0-9): свои подписи новых видов (Л23 — не общий словарь чужих ключей)
     "karussell": _("Karussell"),  # Team: карточки лентой, стрелки и свайп
