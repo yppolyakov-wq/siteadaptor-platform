@@ -215,7 +215,6 @@ def test_js_dialog_outside_the_panel_and_asks_on_apply():
     assert '"focusout"' in part and '"keydown"' in part and '"pointerdown"' in part
 
 
-@pytest.mark.xfail(strict=True, reason="21h ревью H3: правки ещё нет")
 def test_nojs_return_anchor_is_the_ask_block():
     """Ревью 21h (a11y H3): без JS после POST, создавшего вопрос о типе, фокус — на блок вопроса
     (`#ff-q-<id>-ask`, `tabindex="-1"`): `role="alert"` при загрузке диктор не читает."""

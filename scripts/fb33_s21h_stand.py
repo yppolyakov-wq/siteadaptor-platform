@@ -8,7 +8,7 @@
 
 Правки ревью 21h: с клавиатуры (стрелки) диалога нет, спрашивает Enter — подтверждается
 итоговый тип (H2); диалог вне подменяемой панели — подмена при открытом диалоге не теряет
-ответ и не глушит следующую смену (H1); Esc во вложенном диалоге окно блока не закрывает (M4);
+ответ и не глушит следующую смену (H1); без JS фокус после вопроса — на его блоке (H3); Esc во вложенном диалоге окно блока не закрывает (M4);
 имя вопроса в заголовке диалога (M2).
 
     uv run python scripts/text_pages_stand.py --setup        # один раз (тенант ptx)
@@ -234,8 +234,7 @@ def _without_js(rep, page, tag, out):
     sl.a11y_check(rep, page, f"{tag} вопрос", scope=ASK, minimum=MIN_TARGET)
     sl.shot(page, out, f"s21h_ask_{tag.replace(' ', '_')}")
     active = page.evaluate("() => document.activeElement && document.activeElement.id")
-    if active != "ff-q-q1-ask":
-        rep.note(f"H3 (вне среза, site_schema_views.py): без JS фокус после вопроса — {active!r}")
+    rep.check(active == "ff-q-q1-ask", f"{tag}: фокус — на блоке вопроса ({active!r})")
     page.click("button[name=f_type_no]")
     page.wait_for_load_state("domcontentloaded")
     rep.check(

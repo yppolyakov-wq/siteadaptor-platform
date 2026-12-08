@@ -711,6 +711,13 @@ def site_schema_view(request):
                 said = block_window.felder_said(request.POST)
                 if said:
                     messages.success(request, said)
+        if applied and "#" in target and request.POST.get("panel_present"):
+            # ревью 21h (a11y H3): смена типа своего вопроса ждёт подтверждения — без JS фокус
+            # на блок вопроса (его `role="alert"` при загрузке диктор не читает)
+            asks = (aufbau_draft.get(request, code) or {}).get(aufbau_draft.FORM_ASK)
+            ask_anchor = block_window.felder_ask_anchor(asks)
+            if ask_anchor:
+                target = f"{target.split('#', 1)[0]}#{ask_anchor}"
         if applied and not notes and "#" in target and request.POST.get("faq_present") == "1":
             # стопка 2 (a11y M3-5b): после ↑/↓/Entfernen/нового вопроса FAQ — фокус на вопрос
             from apps.core import faq_content, window_parts
