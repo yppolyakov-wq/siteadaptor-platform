@@ -354,3 +354,38 @@ def test_focus_kept_waits_for_late_focus_and_fails_on_body(capsys):
     assert lost.waited == 300 and rep.codes == ["a11y-focus"]
     assert "на body (потерян)" in capsys.readouterr().out
     assert "focus_kept" in sl.__doc__
+
+
+def test_open_page_takes_reduced_motion_and_forced_colors():
+    """Ст.22 22s: `open_page` принимает настройки системы и передаёт их в `new_context`
+    (поведение в Chromium — `standlib.py --selftest`)."""
+    import inspect
+
+    sl = _mod()
+    params = inspect.signature(sl.open_page).parameters
+    assert params["reduced_motion"].default is None
+    assert params["forced_colors"].default is None
+
+    seen = {}
+
+    class Ctx:
+        def add_cookies(self, _):
+            pass
+
+        def new_page(self):
+            class P:
+                def on(self, *a):
+                    pass
+
+            return P()
+
+    class Browser:
+        def new_context(self, **kw):
+            seen.update(kw)
+            return Ctx()
+
+    sl.open_page(Browser(), 390, 844, reduced_motion="reduce", forced_colors="active")
+    assert seen["reduced_motion"] == "reduce" and seen["forced_colors"] == "active"
+    seen.clear()
+    sl.open_page(Browser(), 390, 844)
+    assert "reduced_motion" not in seen and "forced_colors" not in seen

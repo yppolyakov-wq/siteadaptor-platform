@@ -167,15 +167,24 @@ def launch(**kwargs):
             browser.close()
 
 
-def open_page(browser, width, height, *, js=True, lang="de", url=None):
-    """Страница в своём контексте: размер, JS вкл/выкл, язык. Язык — и `locale`, и кука
+def open_page(
+    browser, width, height, *, js=True, lang="de", url=None, reduced_motion=None, forced_colors=None
+):
+    """Страница в своём контексте: размер, JS вкл/выкл, язык; `reduced_motion="reduce"` и
+    `forced_colors="active"` — настройки системы (ст.22 22s; `None` — не задавать). Язык — и `locale`, и кука
     `django_language` (кабинет на стенде иначе открывается по-английски). Ошибки страницы
     копятся в `page.js_errors`. Закрывать — `page.context.close()`."""
+    opts = {}
+    if reduced_motion is not None:
+        opts["reduced_motion"] = reduced_motion
+    if forced_colors is not None:
+        opts["forced_colors"] = forced_colors
     ctx = browser.new_context(
         viewport={"width": width, "height": height},
         locale=f"{lang}-DE",
         java_script_enabled=js,
         device_scale_factor=1,
+        **opts,
     )
     ctx.add_cookies([{"name": LANGUAGE_COOKIE, "value": lang, "url": url or BASE_URL}])
     page = ctx.new_page()
@@ -971,6 +980,23 @@ def selftest() -> None:
                 over == want if want > 0 else over <= 0,
                 f"overflow: полоса 800px при {w} → {over}px ({'ловится' if want > 0 else 'нет'})",
             )
+            page.context.close()
+
+        print("— reduced-motion и forced-colors")
+        for kw, probe, want in (
+            ({}, "matchMedia('(prefers-reduced-motion: reduce)').matches", False),
+            (
+                {"reduced_motion": "reduce"},
+                "matchMedia('(prefers-reduced-motion: reduce)').matches",
+                True,
+            ),
+            ({}, "matchMedia('(forced-colors: active)').matches", False),
+            ({"forced_colors": "active"}, "matchMedia('(forced-colors: active)').matches", True),
+        ):
+            page = open_page(browser, 1440, 900, url=_SELF_URL, **kw)
+            page.set_content(_GOOD)
+            got = page.evaluate(probe)
+            lock.check(got is want, f"open_page{kw or '()'}: {probe} → {got}")
             page.context.close()
 
         print("— без JS")
