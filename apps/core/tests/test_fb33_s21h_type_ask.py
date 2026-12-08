@@ -65,7 +65,6 @@ def test_msgids_are_the_planned_ones():
     assert {TITLE, BODY, GO} <= set(S21_MSGIDS)
 
 
-@XF
 def test_unconfirmed_change_is_not_written_and_asks():
     b = _browser()
     _edit(b, q_q1_label="Budget", q_q1_type="textarea")
@@ -77,7 +76,6 @@ def test_unconfirmed_change_is_not_written_and_asks():
     assert Tenant.objects.get(pk=b.tenant.pk).site_config == CUSTOM  # на сайте ничего
 
 
-@XF
 def test_other_edits_of_the_same_post_are_kept():
     b = _browser()
     _edit(b, q_q1_label="Budget", q_q1_type="textarea", mode_description="req")
@@ -95,7 +93,6 @@ def test_confirm_writes_the_type_and_clears_the_ask():
     assert "data-form-type-ask" not in _window(b)
 
 
-@XF
 def test_cancel_keeps_the_type_and_clears_the_ask():
     b = _browser()
     _edit(b, q_q1_label="Budget", q_q1_type="textarea")
@@ -104,10 +101,16 @@ def test_cancel_keeps_the_type_and_clears_the_ask():
     assert "form_ask" not in _draft(b)
 
 
-@XF
 def test_confirm_of_one_question_does_not_confirm_another():
     b = _browser()
-    _edit(b, q_q1_type="textarea", q_q4_type="text", type_ok="q1")
+    _edit(
+        b,
+        q_q1_label="Budget",
+        q_q1_type="textarea",
+        q_q4_label="Vegan?",
+        q_q4_type="text",
+        type_ok="q1",
+    )
     assert _draft(b)["form_ask"] == {"q4": "text"}
     assert _types(b)["q1"] == "textarea" and _types(b)["q4"] == "bool"
 
@@ -124,7 +127,6 @@ def test_same_type_and_new_question_do_not_ask():
     assert _types(b)[temp] == "text"
 
 
-@XF
 def test_next_post_without_the_type_drops_the_old_ask():
     b = _browser()
     _edit(b, q_q1_type="textarea")
@@ -133,7 +135,6 @@ def test_next_post_without_the_type_drops_the_old_ask():
     assert "form_ask" not in _draft(b)
 
 
-@XF
 def test_done_and_cancel_of_the_window_drop_the_ask():
     b = _browser()
     _edit(b, q_q1_type="textarea")
@@ -148,7 +149,6 @@ def test_done_and_cancel_of_the_window_drop_the_ask():
     assert "form_ask" not in _draft(b)
 
 
-@XF
 def test_save_does_not_write_the_ask():
     b = _browser()
     _edit(b, q_q1_type="textarea", mode_description="req")
@@ -159,34 +159,33 @@ def test_save_does_not_write_the_ask():
     assert stored["form_fields"]["anfrage"]["custom"][0]["type"] == "text"
 
 
-@XF
 def test_no_queries_to_deals():
     b = _browser()
     with CaptureQueriesContext(connection) as ctx:
         _edit(b, q_q1_type="textarea")
     sql = " ".join(q["sql"] for q in ctx.captured_queries)
-    assert not re.search(r'"(orders|booking|stays|events|jobs)_\w+"', sql)
+    assert not re.search(r'(FROM|JOIN|INTO|UPDATE) "(orders|booking|stays|events|jobs)_\w+"', sql)
     src = (ROOT / "apps/core/form_spec.py").read_text()
     at = src.index("def split_type_changes")
     assert "objects." not in src[at : src.index("\ndef ", at + 10)]
 
 
-@XF
 def test_template_has_dialog_and_ask_markup_accessible():
     html = TEMPLATE.read_text()
     assert "data-form-type-dialog" in html and "data-form-type-ask" in html
     for text in (TITLE, BODY, GO):
         assert html.count(text) >= 2  # диалог (JS) и блок без JS
-    dlg = html[html.index("data-form-type-dialog") :]
-    dlg = dlg[: dlg.index("</dialog>")]
-    assert "aria-labelledby=" in dlg and "min-h-[44px]" in dlg and "title=" not in dlg
+    dlg = html[html.index("<template data-form-type-dialog") :]
+    dlg = dlg[: dlg.index("</template>")]
+    assert "<dialog" not in html  # сервер диалога не рисует: без JS страница прежняя
+    assert 'id="ff-type-dlg-title"' in dlg and 'id="ff-type-dlg-body"' in dlg
+    assert "aria-labelledby" in JS.read_text() and "min-h-[44px]" in dlg and "title=" not in dlg
     at = html.index("data-form-type-ask")
     assert 'role="alert"' in html[at - 200 : at + 200]
     ask = html[at:]
     assert "f_type_ok" in ask and "f_type_no" in ask
 
 
-@XF
 def test_js_handles_the_dialog_and_returns_focus():
     js = JS.read_text()
     at = js.index("data-form-type-dialog")
@@ -195,7 +194,6 @@ def test_js_handles_the_dialog_and_returns_focus():
     assert "type_ok" in js
 
 
-@XF
 def test_form_spec_helper_is_pure():
     current = form_spec.edit_state(copy.deepcopy(CUSTOM), "anfrage")
     clean, asks = form_spec.split_type_changes({"q_q1_type": "textarea", "x": "1"}, current)

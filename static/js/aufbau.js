@@ -1619,3 +1619,89 @@ document.addEventListener("click", function (e) {
   new MutationObserver(arm).observe(document.body, { childList: true, subtree: true });
   arm();
 })();
+
+/* 21h (Л30, ревью плана №16): смена «Art der Antwort» своего вопроса вкладки «Felder» —
+   предупреждение ДО записи. Правка поля уходила бы сама (change → черновик), поэтому change
+   выбора перехватывается ещё в фазе захвата: диалог `[data-form-type-dialog]` (рядом с формой),
+   фокус — в диалог, после ответа — обратно на поле. «Trotzdem ändern» — выбор остаётся, в форму
+   добавляется `f_type_ok=<id вопроса>` и правка уходит обычным путём; «Abbrechen», Esc —
+   прежний тип. Без диалога (старый браузер, сбой) сервер спросит сам — вторым POST. Ответы в
+   сделках не проверяются. */
+(function () {
+  "use strict";
+  if (typeof HTMLDialogElement !== "function" || !HTMLDialogElement.prototype.showModal) return;
+  var SEL = "select[data-form-type-select][data-type-saved]";
+  var asking = null;  // выбор, чью смену сейчас спрашивает диалог
+  var passed = null;  // выбор с подтверждённой сменой — его change идёт дальше как обычно
+
+  // <dialog> строится из <template data-form-type-dialog> (сервер диалога не рисует)
+  function dialogOf(sel) {
+    var root = sel.closest("[data-schema-panel]") || document;
+    var tpl = root.querySelector("template[data-form-type-dialog]");
+    if (!tpl || !tpl.content) return null;
+    var dlg = document.createElement("dialog");
+    dlg.setAttribute("data-form-type-dialog-open", "");
+    dlg.setAttribute("aria-labelledby", "ff-type-dlg-title");
+    dlg.setAttribute("aria-describedby", "ff-type-dlg-body");
+    dlg.className = tpl.getAttribute("data-dialog-class") || "";  // классы — в шаблоне (Tailwind JS не читает)
+    dlg.appendChild(tpl.content.cloneNode(true));
+    (sel.closest("[data-schema-panel]") || document.body).appendChild(dlg);
+    return dlg;
+  }
+
+  function finish(sel, dlg, ok) {
+    if (asking !== sel) return;
+    asking = null;
+    if (!ok) sel.value = sel.getAttribute("data-type-was");
+    if (dlg.open) dlg.close();
+    dlg.remove();
+    if (!sel.isConnected) return;
+    sel.focus({ preventScroll: true });  // фокус не теряется: обратно на поле
+    if (!ok) return;
+    var form = sel.form;
+    var mark = form && form.querySelector('input[name="f_type_ok"]');
+    if (form && !mark) {
+      mark = document.createElement("input");
+      mark.type = "hidden";
+      mark.name = "f_type_ok";
+      form.appendChild(mark);
+    }
+    if (mark) mark.value = sel.name.replace(/^f_q_/, "").replace(/_type$/, "");
+    passed = sel;
+    sel.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+
+  document.addEventListener("change", function (e) {
+    var sel = e.target;
+    if (!sel || !sel.matches || !sel.matches(SEL)) return;
+    if (sel === passed) { passed = null; return; }
+    if (sel.value === sel.getAttribute("data-type-was")) return;  // вернули прежний — спрашивать нечего
+    var dlg = dialogOf(sel);
+    if (!dlg) return;  // диалога нет — спросит сервер (второй POST)
+    e.stopImmediatePropagation();
+    if (asking) return;
+    asking = sel;
+    var go = dlg.querySelector("[data-type-go]");
+    var no = dlg.querySelector("[data-type-no]");
+    var onGo = function () { finish(sel, dlg, true); };
+    var onNo = function () { finish(sel, dlg, false); };
+    var onClose = function () {  // Esc
+      dlg.removeEventListener("close", onClose);
+      if (go) go.removeEventListener("click", onGo);
+      if (no) no.removeEventListener("click", onNo);
+      finish(sel, dlg, false);
+    };
+    if (go) go.addEventListener("click", onGo);
+    if (no) no.addEventListener("click", onNo);
+    dlg.addEventListener("close", onClose);
+    try {
+      dlg.showModal();
+    } catch (err) {
+      if (window.console) console.error("aufbau: Art der Antwort", err);
+      onClose();
+      return;
+    }
+    var title = dlg.querySelector("#ff-type-dlg-title");
+    if (title) title.focus({ preventScroll: true });  // фокус — в диалог
+  }, true);
+})();

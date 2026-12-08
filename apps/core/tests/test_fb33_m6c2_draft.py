@@ -819,6 +819,7 @@ CLASSIFIED = {
     "scope": (True, True, True),
     "form": (False, False, False),
     "htx": (False, False, False),
+    "form_ask": (False, False, False),  # 21h: подтверждение типа ответа — только «Felder»
     "seo": (False, False, False),  # стопка 19 M6e2: только своя страница `seite:`
 }
 PAGE_KINDS = ("product", "category", "promo_group")
