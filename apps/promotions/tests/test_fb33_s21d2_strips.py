@@ -405,3 +405,25 @@ def test_materialize_step_keeps_already_moved_promo_template():
     fresh, _rep = pam.migrate_templates({"promo_page_style": "regale"})
     stored = (fresh.get("page_blocks") or {}).get("promos") or []
     assert not any(r.get("key") in (FEATURED, ENDING, UPCOMING) for r in stored)
+
+
+@pytest.mark.xfail(strict=True, reason="21d2: ⚙ у строк полос ещё рисуется")
+def test_strip_rows_have_no_gear_but_keep_more_menu():
+    """21d2 (решение координатора): у строк полос нет своих настроек — ссылки ⚙ нет, «⋯» есть;
+    у главного списка ★ ⚙ остаётся."""
+    from django.template.loader import render_to_string
+
+    from apps.core import site_schema
+
+    t = _tenant()
+    cfg = siteconfig.normalize({})
+    rows = site_schema.blocks_for(cfg, "promos", summaries=False, tenant=t)
+    strips = [b for b in rows if b["key"] in (FEATURED, ENDING, UPCOMING)]
+    assert len(strips) == 3
+    for b in strips:
+        html = render_to_string("tenant/_schema_row.html", {"b": b, "code": "promos"})
+        assert "data-schema-gear" not in html and f'id="schema-row-{b["ref"]}"' not in html
+        assert f'id="schema-more-{b["ref"]}"' in html
+    main = next(b for b in rows if b["main"])
+    html = render_to_string("tenant/_schema_row.html", {"b": main, "code": "promos"})
+    assert f'data-schema-gear="{main["ref"]}"' in html
