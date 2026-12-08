@@ -30,7 +30,6 @@ pytestmark = pytest.mark.django_db
 ROOT = Path(__file__).resolve().parents[3]
 KEY = "nur_text"
 PHOTO = "/media/demo-photo.jpg"
-RED = pytest.mark.xfail(strict=True, reason="21g: красный замок до кода")
 
 
 def _render(tpl, ctx):
@@ -55,7 +54,7 @@ def _white_on_light(html: str) -> list[str]:
     """Элементы с `text-white` на фоне `bg-<цвет>-<оттенок>` светлее `-700`."""
     bad = []
     for tag in re.findall(r"<[a-z][^>]*>", html):
-        if "text-white" not in tag:
+        if "text-white" not in tag or re.search(r"!bg-[a-z]+-(7|8|9)\d\d", tag):
             continue
         for color, shade in re.findall(r"(?<![:\w-])bg-([a-z]+)-(\d{2,3})(?![\d/])", tag):
             if color not in {"white", "black"} and int(shade) < 700:
@@ -66,7 +65,6 @@ def _white_on_light(html: str) -> list[str]:
 # ── реестр: форма, геометрия, ключ ───────────────────────────────────────────
 
 
-@RED
 def test_form_is_registered_for_product_and_promo():
     assert KEY in card_forms.keys_for(card_forms.PRODUCT)
     assert KEY in card_forms.keys_for(card_forms.PROMO)
@@ -87,7 +85,6 @@ def test_form_is_a_tile_not_a_row():
     assert card_forms.shape_of(KEY) == card_forms.SHAPE_TILE
 
 
-@RED
 @pytest.mark.parametrize("style", ["", "banner", "spotlight"])
 def test_tile_views_keep_the_form(style):
     assert card_forms.normalize_for_view(style, card_forms.PRODUCT, KEY) == KEY
@@ -99,7 +96,6 @@ def test_rows_view_has_no_card_so_no_form():
     assert not card_forms.forms_for_view("rows", card_forms.PRODUCT)
 
 
-@RED
 def test_labels_de_and_unique():
     with translation.override("de"):
         for kind in (card_forms.PRODUCT, card_forms.PROMO):
@@ -108,21 +104,24 @@ def test_labels_de_and_unique():
             assert len(labels) == len(set(labels)), labels
 
 
-HINT = "Name, Text, Preis und Button — ohne Foto."
-
-
-@RED
-def test_hint_is_translated_in_every_language():
+def test_every_label_and_hint_of_the_registry_is_translated():
+    """Подпись и (если есть) подсказка каждой формы — msgid с переводом во всех пяти `.po`."""
     import polib
 
-    hints = [h for k, _l, h, _kinds in card_forms.CARD_FORMS if k == KEY]
-    assert len(hints) == 1
-    with translation.override("de"):
-        assert str(hints[0]) == HINT
-    for lang in ("de", "en", "ru", "tr", "uk"):
-        po = polib.pofile(str(ROOT / "locale" / lang / "LC_MESSAGES" / "django.po"))
-        entry = po.find(HINT)
-        assert entry is not None and entry.msgstr, (lang, HINT)
+    pos = {
+        lang: polib.pofile(str(ROOT / "locale" / lang / "LC_MESSAGES" / "django.po"))
+        for lang in ("de", "en", "ru", "tr", "uk")
+    }
+    for key, label, hint, _kinds in card_forms.CARD_FORMS:
+        for text in (label, hint):
+            if not str(text):
+                continue
+            msgid = text._args[0]
+            for lang, po in pos.items():
+                entry = po.find(msgid)
+                assert entry is not None, (lang, key, msgid)
+                if lang != "de":
+                    assert entry.msgstr, (lang, key, msgid)
 
 
 def test_card_forms_does_not_import_siteconfig():
@@ -137,7 +136,6 @@ def test_card_forms_does_not_import_siteconfig():
 # ── подписи без смены ключей (Л28, ответ 18) ──────────────────────────────────
 
 
-@RED
 def test_compact_label_renamed_key_kept():
     assert "compact" in card_forms.ROW_FORMS
     with translation.override("de"):
@@ -150,7 +148,6 @@ def test_compact_label_renamed_key_kept():
         }
 
 
-@RED
 def test_rows_view_label_renamed_key_kept():
     from apps.tenants import siteconfig
 
@@ -162,7 +159,6 @@ def test_rows_view_label_renamed_key_kept():
         assert str(siteconfig.SECTION_STYLE_LABELS["rows"]) == "Строки со скидкой"
 
 
-@RED
 def test_saved_keys_still_valid():
     from apps.tenants import siteconfig
 
@@ -183,7 +179,6 @@ def _product_html(prod, **ctx):
     return _render(PRODUCT_TPL, base)
 
 
-@RED
 def test_product_card_has_no_photo_but_keeps_the_photo_data():
     prod = _product()
     html = _product_html(prod)
@@ -200,7 +195,6 @@ def test_product_card_default_unchanged_by_the_new_form():
     assert "<img" in html and "data-sf-media-box" in html
 
 
-@RED
 def test_product_card_button_is_44px_named_and_without_title_duplicate():
     prod = _product()
     html = _product_html(prod)
@@ -215,15 +209,15 @@ def test_product_card_button_is_44px_named_and_without_title_duplicate():
 def test_product_card_sold_out_is_text_not_only_colour():
     prod = _product(stock_quantity=0)
     assert not prod.in_stock
-    html = _product_html(prod)
+    with translation.override("en"):
+        html = _product_html(prod)
     assert "sold out" in html
     assert "js-add-btn" not in html  # нет кнопки заказа у распроданного
     assert _white_on_light(html) == []
 
 
-@RED
 def test_product_card_no_white_text_on_light_tone():
-    prod = _product(badge_label={"de": "Neu"}, is_featured=True)
+    prod = _product(badge="neu", is_featured=True)
     assert _white_on_light(_product_html(prod)) == []
 
 
@@ -238,7 +232,6 @@ def test_product_card_without_js_is_a_plain_form_and_link():
 PROMO_TPL = '{% include "storefront/_promo_card.html" %}'
 
 
-@RED
 def test_promo_card_has_no_photo_but_keeps_name_and_badge():
     promo = _promo()
     html = _render(PROMO_TPL, {"p": promo, "storefront_promo_card": KEY})
@@ -255,9 +248,8 @@ def test_promo_card_wide_keeps_the_standard_form():
 # ── витрина: услуги/номера, наборы, туры ─────────────────────────────────────
 
 
-@RED
 def test_sellable_card_without_photo_keeps_label_inside():
-    prod = _product(badge_label={"de": "Neu"})
+    prod = _product(badge="neu")
     html = _render(
         "{% load sellable_ui %}{% sellable_card 'product' obj edit=False %}",
         {"obj": prod, "storefront_card_style": KEY},
@@ -268,7 +260,7 @@ def test_sellable_card_without_photo_keeps_label_inside():
 
 def _combo(**kw):
     base = {
-        "pk": 7,
+        "pk": "0b9ab43e-1c2a-4d5e-8f60-1234567890ab",
         "name_localized": "Frühstücksset",
         "description_localized": "Brot, Butter, Marmelade",
         "primary_image_url": PHOTO,
@@ -282,7 +274,6 @@ def _combo(**kw):
     return SimpleNamespace(**base)
 
 
-@RED
 def test_combo_card_without_photo():
     html = _render(
         '{% include "storefront/_combo_card.html" %}',
@@ -311,7 +302,6 @@ def _tour(**kw):
     return SimpleNamespace(**base)
 
 
-@RED
 def test_tour_card_without_photo():
     html = _render(
         '{% include "storefront/_tour_card.html" %}',
@@ -324,10 +314,34 @@ def test_tour_card_without_photo():
 # ── кабинет: мини-макет плитки выбора ────────────────────────────────────────
 
 
-@RED
 def test_thumb_has_its_own_minilayout_and_is_decorative():
     plain = _render('{% include "tenant/_cardform_thumb.html" with key="" %}', {})
     nur = _render(f'{{% include "tenant/_cardform_thumb.html" with key="{KEY}" %}}', {})
     assert nur.strip() and nur.strip() != plain.strip()
     assert 'aria-hidden="true"' in nur
     assert "<img" not in nur
+
+
+def test_wish_heart_is_44px_in_nur_text_and_unchanged_elsewhere():
+    prod = _product()
+    for style, size in ((KEY, "w-11 h-11"), ("", "w-8 h-8")):
+        html = _product_html(
+            prod,
+            storefront_card_style=style,
+            storefront_wishlist_enabled=True,
+            storefront_wishlist_ids=[],
+        )
+        assert re.search(rf'<button[^>]*data-wish-btn[^>]*class="{size} ', html), (style, size)
+
+
+def test_promo_wish_heart_is_44px_in_nur_text():
+    html = _render(
+        PROMO_TPL,
+        {
+            "p": _promo(),
+            "storefront_promo_card": KEY,
+            "storefront_wishlist_enabled": True,
+            "storefront_wishlist_promo_ids": [],
+        },
+    )
+    assert re.search(r'<button[^>]*data-wish-btn[^>]*class="w-11 h-11 ', html)

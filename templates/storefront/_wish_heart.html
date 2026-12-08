@@ -12,11 +12,11 @@ SF-4a: партиал стал generic — `kind="promotion"` переключа
   {% if kind == 'promotion' and p.pk|stringformat:'s' in storefront_wishlist_promo_ids or kind != 'promotion' and p.pk|stringformat:'s' in storefront_wishlist_ids %}
     <button type="submit" data-wish-btn data-on="1" aria-pressed="true"
             title="{% trans 'Vom Merkzettel entfernen' %}" aria-label="{% trans 'Vom Merkzettel entfernen' %}"
-            class="w-8 h-8 rounded-full bg-white/90 shadow flex items-center justify-center text-rose-600 hover:bg-white">♥</button>
+            class="{{ heart_size|default:'w-8 h-8' }} rounded-full bg-white/90 shadow flex items-center justify-center text-rose-600 hover:bg-white">♥</button>
   {% else %}
     <button type="submit" data-wish-btn data-on="0" aria-pressed="false"
             title="{% trans 'Auf den Merkzettel' %}" aria-label="{% trans 'Auf den Merkzettel' %}"
-            class="w-8 h-8 rounded-full bg-white/90 shadow flex items-center justify-center text-gray-400 hover:text-rose-600 hover:bg-white">♡</button>
+            class="{{ heart_size|default:'w-8 h-8' }} rounded-full bg-white/90 shadow flex items-center justify-center text-gray-400 hover:text-rose-600 hover:bg-white">♡</button>
   {% endif %}
 </form>
 {% endif %}
