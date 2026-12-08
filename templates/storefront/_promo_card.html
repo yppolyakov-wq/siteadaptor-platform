@@ -80,7 +80,7 @@ DL-19: `storefront_promo_card` ниже — ДЕЙСТВУЮЩАЯ форма э
 </a>
 </div>
 {% else %}
-{% if storefront_promo_card == "nur_text" and not wide %}{% firstof "1" as promo_nur %}{% firstof "absolute top-2 right-2" as heart_pos %}{% firstof "w-11 h-11" as heart_size %}{% else %}{% firstof "" as promo_nur %}{% firstof "absolute bottom-2 right-2" as heart_pos %}{% firstof "w-8 h-8" as heart_size %}{% endif %}<div class="sf-card group relative bg-white rounded-2xl shadow-sm overflow-hidden hover:shadow-md transition{% if wide %} sf-wide{% endif %}"{% if p.discount_style == 'mystery' %} data-mystery-root="{{ p.pk }}"{% endif %}>
+{% if storefront_promo_card == "nur_text" and not wide %}{% firstof "1" as promo_nur %}{% firstof "absolute top-2 right-2" as heart_pos %}{% firstof "w-11 h-11" as heart_size %}{% firstof "text-gray-600" as card_muted %}{% else %}{% firstof "" as promo_nur %}{% firstof "" as card_muted %}{% firstof "absolute bottom-2 right-2" as heart_pos %}{% firstof "w-8 h-8" as heart_size %}{% endif %}<div class="sf-card group relative bg-white rounded-2xl shadow-sm overflow-hidden hover:shadow-md transition{% if wide %} sf-wide{% endif %}"{% if p.discount_style == 'mystery' %} data-mystery-root="{{ p.pk }}"{% endif %}>
   {% comment %}Сердечко — на корне, НИЗ фото: верх занят discount-бейджем слева
   и контролами канвы справа.{% endcomment %}
   {% include "storefront/_wish_heart.html" with kind="promotion" pos=heart_pos heart_size=heart_size %}
@@ -110,7 +110,7 @@ DL-19: `storefront_promo_card` ниже — ДЕЙСТВУЮЩАЯ форма э
     {% include "storefront/_discount_display.html" with promo=p part="surprise" size="sm" %}
     {% comment %}DL-16.2 (A5): группа на карточке — вне секций своей группы (главная,
     плоская выдача, полоса «Endet bald»); внутри секции заголовок уже называет её.{% endcomment %}
-    {% if p.group and not in_group %}<p class="text-[10px] font-semibold uppercase tracking-wide text-gray-400 mb-0.5" data-promo-group>{{ p.group_localized }}</p>{% endif %}
+    {% if p.group and not in_group %}<p class="text-[10px] font-semibold uppercase tracking-wide {{ card_muted|default:'text-gray-400' }} mb-0.5" data-promo-group>{{ p.group_localized }}</p>{% endif %}
     {% include "storefront/_entity_label.html" with label=p.badge_label cls="inline-block mb-1" %}
     <h3 class="font-semibold leading-tight line-clamp-2" data-edit-model="promotion" data-edit-field="title" data-edit-pk="{{ p.pk }}">{{ p.title_text }}</h3>
     <div class="mt-2">{% include "storefront/_discount_display.html" with promo=p part="price" %}</div>
@@ -119,7 +119,7 @@ DL-19: `storefront_promo_card` ниже — ДЕЙСТВУЮЩАЯ форма э
     {% comment %}SF-3 (§11 PAngV): карточка тоже анонсирует снижение цены — референс
     обязан стоять рядом; у mystery цена скрыта до reveal — строка молчит.{% endcomment %}
     {% if p.lowest_30d is not None and p.discount_style != 'mystery' %}
-      <p class="mt-0.5 text-[10px] leading-tight text-gray-400">{% blocktrans with p=p.lowest_30d %}Lowest price in the last 30 days: {{ p }} €{% endblocktrans %}</p>
+      <p class="mt-0.5 text-[10px] leading-tight {{ card_muted|default:'text-gray-400' }}">{% blocktrans with p=p.lowest_30d %}Lowest price in the last 30 days: {{ p }} €{% endblocktrans %}</p>
     {% endif %}
     {% if preview %}
       <div class="mt-1.5">{% include "storefront/_discount_display.html" with promo=p part="starts" %}</div>

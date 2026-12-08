@@ -92,7 +92,7 @@ UE1: badge_pos_class — переопределение позиции бейд�
         {% blocktrans count n=promo.available_quantity %}Only {{ n }} left{% plural %}Only {{ n }} left{% endblocktrans %}
       </p>
     {% else %}
-      <p class="mt-1 text-xs {% if promo.available_quantity <= 3 %}text-red-600 font-medium{% else %}text-gray-400{% endif %}">
+      <p class="mt-1 text-xs {% if promo.available_quantity <= 3 %}text-red-600 font-medium{% else %}{{ card_muted|default:'text-gray-400' }}{% endif %}">
         {% blocktrans count n=promo.available_quantity %}Only {{ n }} left{% plural %}Only {{ n }} left{% endblocktrans %}
       </p>
     {% endif %}
