@@ -1752,6 +1752,8 @@ def blocks_for(
                 "pinned": _fixed_section(host, item) and not _sec_parts.hideable(host or "", key),
                 # FB-33 M5c-2: «Ausblenden» в «⋯» строки — по правилу `mutate`
                 "can_hide": toggle_allowed(item, host or ""),
+                # FB-33 стопка 21 (21d2): у полосы акций своих настроек нет — только «⋯»
+                "no_gear": _is_promo_strip(item, host or ""),
                 # FB-33 стопка 21 (21c3): единственная «Rückruf» на «Anfrage» только скрывается
                 # — окно строки говорит об этом текстом (`_is_last_default_block`)
                 "only_hide": cblock and _is_last_default_block(items, item, host or ""),
@@ -1851,6 +1853,7 @@ def blocks_for(
         _textpage_summaries(out, items)
     for b in out:
         b.setdefault("only_hide", False)
+        b.setdefault("no_gear", False)
         b.setdefault("can_hide", False)  # «Buchung», общие строки объекта — не строки `items`
         b.setdefault("width", "")
         b.setdefault("thumb", "")

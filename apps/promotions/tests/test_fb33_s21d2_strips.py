@@ -407,7 +407,6 @@ def test_materialize_step_keeps_already_moved_promo_template():
     assert not any(r.get("key") in (FEATURED, ENDING, UPCOMING) for r in stored)
 
 
-@pytest.mark.xfail(strict=True, reason="21d2: ⚙ у строк полос ещё рисуется")
 def test_strip_rows_have_no_gear_but_keep_more_menu():
     """21d2 (решение координатора): у строк полос нет своих настроек — ссылки ⚙ нет, «⋯» есть;
     у главного списка ★ ⚙ остаётся."""
