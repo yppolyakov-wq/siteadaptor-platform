@@ -8,7 +8,7 @@
 
 Правки ревью 21h: с клавиатуры (стрелки) диалога нет, спрашивает Enter — подтверждается
 итоговый тип (H2); диалог вне подменяемой панели — подмена при открытом диалоге не теряет
-ответ и не глушит следующую смену (H1); без JS фокус после вопроса — на его блоке (H3); Esc во вложенном диалоге окно блока не закрывает (M4);
+ответ и не глушит следующую смену (H1); без JS фокус после вопроса — на его блоке (H3) и после ответа — на select типа (M1); Esc во вложенном диалоге окно блока не закрывает (M4);
 имя вопроса в заголовке диалога (M2).
 
     uv run python scripts/text_pages_stand.py --setup        # один раз (тенант ptx)
@@ -242,6 +242,10 @@ def _without_js(rep, page, tag, out):
         f"{tag}: «Abbrechen» — тип прежний",
     )
     sl.focus_kept(rep, page, f"{tag} после «Abbrechen»")
+    active = page.evaluate("() => document.activeElement && document.activeElement.id")
+    rep.check(
+        active == "ff-q-q1-type", f"{tag}: после «Abbrechen» фокус — на select типа ({active!r})"
+    )
     page.select_option(SEL, "textarea")
     page.click(apply)
     page.wait_for_selector(ASK, timeout=5000)
@@ -252,6 +256,11 @@ def _without_js(rep, page, tag, out):
         f"{tag}: «Trotzdem ändern» — тип сменён",
     )
     sl.focus_kept(rep, page, f"{tag} после «Trotzdem ändern»")
+    active = page.evaluate("() => document.activeElement && document.activeElement.id")
+    rep.check(
+        active == "ff-q-q1-type",
+        f"{tag}: после «Trotzdem ändern» фокус — на select типа ({active!r})",
+    )
 
 
 def main() -> None:

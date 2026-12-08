@@ -464,6 +464,19 @@ def felder_ask_anchor(asks) -> str:
     return ""
 
 
+def felder_type_anchor(post) -> str:
+    """Ревью 21h (a11y M1): якорь после ответа на вопрос о смене типа без JS (`f_type_ok` /
+    `f_type_no`) — select «Art der Antwort» этого вопроса (`ff-q-<id>-type`): фокус читает
+    итог (новое или прежнее значение). Пусто — ответа нет или id не наш."""
+    import re
+
+    for key in ("f_type_ok", "f_type_no"):
+        qid = str(post.get(key, ""))
+        if re.fullmatch(_FELDER_ID, qid):
+            return f"ff-q-{qid}-type"
+    return ""
+
+
 def felder_said(post) -> str:
     """Что сделала кнопка вопроса во «Felder» — для живой области (a11y ревью M3-5a)."""
     from django.utils.translation import gettext

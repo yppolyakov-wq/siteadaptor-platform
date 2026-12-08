@@ -714,8 +714,11 @@ def site_schema_view(request):
         if applied and "#" in target and request.POST.get("panel_present"):
             # ревью 21h (a11y H3): смена типа своего вопроса ждёт подтверждения — без JS фокус
             # на блок вопроса (его `role="alert"` при загрузке диктор не читает)
+            type_anchor = block_window.felder_type_anchor(request.POST)  # a11y M1: после ответа
+            if type_anchor:
+                target = f"{target.split('#', 1)[0]}#{type_anchor}"
             asks = (aufbau_draft.get(request, code) or {}).get(aufbau_draft.FORM_ASK)
-            ask_anchor = block_window.felder_ask_anchor(asks)
+            ask_anchor = block_window.felder_ask_anchor(asks)  # остался вопрос — он главнее
             if ask_anchor:
                 target = f"{target.split('#', 1)[0]}#{ask_anchor}"
         if applied and not notes and "#" in target and request.POST.get("faq_present") == "1":

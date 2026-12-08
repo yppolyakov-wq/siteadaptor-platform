@@ -907,6 +907,13 @@ def _form_op_asking(tenant, config, draft, fields, notes, host):
         current = form_state(config, draft, form=site_schema.form_of(host))
         fields, asks = form_spec.split_type_changes(fields, current)
     ref = site_schema.form_op(tenant, config, draft, fields, notes, host)
+    if asks:  # ревью M3: вопрос, удалённый тем же POST, о типе уже не спрашиваем
+        left = {
+            q.get("id")
+            for q in form_state(config, draft, form=site_schema.form_of(host)).get("custom") or ()
+            if isinstance(q, dict)
+        }
+        asks = {qid: kind for qid, kind in asks.items() if qid in left}
     if asks:
         draft[FORM_ASK] = asks
     else:
@@ -1012,6 +1019,8 @@ def changes(saved: dict, draft: dict) -> int:
     # FB-33 M2i-5: вкладка «Felder» — одно изменение; «равно сохранённому» черновик не держит
     # (`site_schema.form_op` снимает ключи), поэтому сравнение с сохранённым не нужно
     if "form" in draft:
+        count += 1
+    if draft.get(FORM_ASK):  # ревью 21h M1: неотвеченный вопрос о типе — одно изменение
         count += 1
     if "faq" in draft:  # FB-33 M3-5b: вопросы FAQ — одно изменение
         count += 1
@@ -1852,6 +1861,11 @@ def commit(request, tenant, code: str, *, force: bool = False, notes: list | Non
     locked.site_config = siteconfig.normalize(config)
     locked.save(update_fields=["site_config", "updated_at"])
     tenant.site_config = locked.site_config
+    if draft.get(FORM_ASK) and notes is not None and site_schema.form_of(host):
+        from django.utils.translation import gettext
+
+        # ревью 21h M2: смена типа без ответа не пишется — но и не молча
+        notes.append(gettext("Die neue Antwortart wurde nicht bestätigt und nicht gespeichert."))
     _put(request, code, None)
     return True
 

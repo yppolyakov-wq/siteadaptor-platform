@@ -234,7 +234,6 @@ def test_nojs_return_anchor_is_the_ask_block():
 NOT_CONFIRMED = "Die neue Antwortart wurde nicht bestätigt und nicht gespeichert."
 
 
-@XF
 def test_review_m1_ask_only_draft_is_not_an_empty_dirty_draft():
     """django M1: черновик с одним `form_ask` — не «грязный с 0 изменений»: если экран его
     показывает (кнопки Speichern/Verwerfen), в нём честно ≥ 1 изменение."""
@@ -248,7 +247,6 @@ def test_review_m1_ask_only_draft_is_not_an_empty_dirty_draft():
         assert aufbau_draft.info(req, cfg, "anfrage")["count"] >= 1
 
 
-@XF
 def test_review_m2_save_with_unanswered_type_question_says_so():
     """django M2: «Speichern» при неотвеченном вопросе о типе не глотает смену молча."""
     b = _browser()
@@ -265,7 +263,6 @@ def test_review_m2_save_without_ask_has_no_such_note():
     assert NOT_CONFIRMED not in msgs
 
 
-@XF
 def test_review_m3_deleting_the_asked_question_drops_the_ask():
     """django M3: смена типа и удаление этого вопроса в одном POST — вопроса о типе нет."""
     b = _browser()
@@ -273,7 +270,6 @@ def test_review_m3_deleting_the_asked_question_drops_the_ask():
     assert "form_ask" not in _draft(b)
 
 
-@XF
 def test_review_m3_ask_keeps_only_existing_ids():
     """django M3: у вопроса, что остался, ask сохраняется; у удалённого — нет."""
     b = _browser()
@@ -281,7 +277,6 @@ def test_review_m3_ask_keeps_only_existing_ids():
     assert _draft(b).get("form_ask") == {"q4": "text"}
 
 
-@XF
 def test_review_a11y_m1_nojs_return_anchor_after_answer_is_the_type_select():
     """a11y M1: без JS после «Trotzdem ändern»/«Abbrechen» фокус — на select типа вопроса."""
     from apps.core import block_window
