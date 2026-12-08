@@ -352,9 +352,10 @@ def test_own_window_shows_the_shared_view_until_chosen(site, monkeypatch):
     obj = event()
     code = _code("event", obj)
     field = _selected(site, code)["fields"][0]
-    assert dict(field["options"])[field["value"]] == "Kacheln"
+    # 21a3 (ответ владельца 32): без ключа у объекта выбран пункт «wie die Website»
+    assert dict(field["options"])[field["value"]] == "wie die Website"
     o = Owner(site, user)
-    o.op(code, "update", ref=ROW, fields={FIELD: "kacheln"})  # то же, что видно, — не правка
+    o.op(code, "update", ref=ROW, fields={FIELD: "kacheln"})  # общий вид — не правка
     assert not (o.own(code) or {}).get("copy")
     assert stored(obj) == {"v": 1}
     with pytest.raises(site_schema.SchemaError, match="fields"):

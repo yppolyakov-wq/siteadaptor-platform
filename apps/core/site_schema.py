@@ -2505,15 +2505,26 @@ def _update_section_view(item: dict, fields: dict, config: dict | None, host: st
     строка несёт вид в том же виде, что сохранённая (`detail_parts.edit_rows`: «Zeilen» — без
     поля), — возврат к сохранённому оставляет черновик пустым; у объекта выбор, отличный от
     показанного, — явный ключ его копии (и «Zeilen»); возврат к тому, что объект показывает
-    без черновика, снимает ключ (`aufbau_draft._settle_view`: база копии здесь не видна)."""
+    без черновика, снимает ключ (`aufbau_draft._settle_view`: база копии здесь не видна).
+    21a3: у объекта пустое значение — пункт «wie die Website»: в строку ложится явное «следует
+    сайту» (ключ копии снимет `_settle_view`); выбор вида поверх него — снова явный ключ."""
     from apps.core import detail_parts
 
     name = detail_parts.view_field(host, item.get("key"))
-    value = detail_parts.clean_view(fields.get(name))
+    raw = fields.get(name)
+    chosen = detail_parts.row_choice(item, host)
+    if detail_parts.follows_site(host) and isinstance(raw, str) and raw == detail_parts.VIEW_SITE:
+        if chosen != detail_parts.VIEW_SITE:
+            item[name] = detail_parts.VIEW_SITE
+        return
+    value = detail_parts.clean_view(raw)
     if not value:
         raise SchemaError("fields")
     saved = detail_parts.shared_view(config)
-    if value == (detail_parts.clean_view(item.get(name)) or saved):
+    if chosen == detail_parts.VIEW_SITE:
+        item[name] = value  # поверх «wie die Website» любой вид — выбор (и равный общему)
+        return
+    if value == (chosen or saved):
         return
     if value == saved == detail_parts.VIEW_ROWS and not detail_parts.object_kind(host):
         item.pop(name, None)  # сохранённая строка «Zeilen» — без поля (`edit_rows`)
@@ -2523,26 +2534,37 @@ def _update_section_view(item: dict, fields: dict, config: dict | None, host: st
 
 def section_view_fields(config: dict, host: str, item: dict) -> list[dict]:
     """21a2: поле «Darstellung» строки раздела «на месте» со своим видом (иначе — пусто).
-    Значение — выбор в строке (черновик, копия объекта), без него — общий вид сайта."""
+    Значение — выбор в строке (черновик, копия объекта), без него — общий вид сайта; у
+    объекта (21a3) без выбора — пункт «wie die Website»."""
     from apps.core import detail_parts
 
     name = detail_parts.view_field(host or "", item.get("key")) if not item.get("id") else ""
     if not name:
         return []
-    value = detail_parts.clean_view(item.get(name)) or detail_parts.shared_view(config)
+    value = detail_parts.row_choice(item, host or "")
+    if not value:
+        value = (
+            detail_parts.VIEW_SITE
+            if detail_parts.follows_site(host or "")
+            else detail_parts.shared_view(config)
+        )
     return [{"name": name, "label": str(_("Darstellung")), "kind": "select", "value": value}]
 
 
-def section_view_options() -> list[tuple[str, str]]:
-    """21a2: пункты «Darstellung» раздела «Weitere Termine» — подписи `siteconfig`."""
+def section_view_options(host: str = "") -> list[tuple[str, str]]:
+    """21a2: пункты «Darstellung» раздела «Weitere Termine» — подписи `siteconfig`. 21a3: у
+    объекта (`host` — хост его своих блоков) первым идёт «wie die Website» — пустое значение."""
     from apps.core import detail_parts
     from apps.tenants import siteconfig
 
     labels = siteconfig.EVENT_DATES_VIEW_LABELS
-    return [
+    views = [
         (v, str(labels["" if v == detail_parts.VIEW_ROWS else v]))
         for v in detail_parts.section_views()
     ]
+    if detail_parts.follows_site(host):
+        return [(detail_parts.VIEW_SITE, str(_("wie die Website"))), *views]
+    return views
 
 
 def section_style_fields(item: dict) -> list[dict]:
@@ -2636,7 +2658,7 @@ def fill_options(block: dict, host: str) -> None:
         block["style_only"] = True
     view_name = "" if block.get("cblock") else _sec_parts.view_field(host or "", key)
     if view_name:  # 21a2: вид раздела «на месте» («Weitere Termine»)
-        options = {view_name: section_view_options()}
+        options = {view_name: section_view_options(host or "")}
         block["style_only"] = True
     if key in ("faq", "faq_ref") and "style" in options:
         _keep_foreign_faq_view(block, options["style"])

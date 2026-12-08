@@ -2236,11 +2236,13 @@ def _items_body(config: dict, r, host: str, items: list, template: dict) -> dict
         out["rows"] = rows
         out["sections"] = {**(out.get("sections") or {}), "order": order, "hidden": hidden}
         # 21a2: выбор вида в строке раздела — ключом копии; строки или поля нет (черновик
-        # начат до среза), мусор — вид шаблона как был
-        view_row = detail_parts.view_row(items, host)
-        view = detail_parts.clean_view((view_row or {}).get(object_structure.SECTION_VIEW_KEY))
-        if view and r.kind in object_structure.SECTION_VIEW_KINDS:
-            out["sections"][object_structure.SECTION_VIEW_KEY] = view
+        # начат до среза), мусор — вид шаблона как был; 21a3: «wie die Website» — без ключа
+        view = detail_parts.row_choice(detail_parts.view_row(items, host), host)
+        if r.kind in object_structure.SECTION_VIEW_KINDS:
+            if view:
+                out["sections"][object_structure.SECTION_VIEW_KEY] = view
+            elif view == detail_parts.VIEW_SITE:
+                out["sections"].pop(object_structure.SECTION_VIEW_KEY, None)
     else:
         shared = object_structure.shared_host(config, r.kind)
         out["rows"] = object_structure.canonical_rows(shared, items)
@@ -2340,18 +2342,27 @@ def _settle_view(
     поле снимается со строки и ключ с копии (туда-обратно не оставляет невидимую копию и не
     отвязывает объект). Явный ключ сохранённой копии остаётся как был. Ревью MEDIUM-1: только
     когда вид меняет САМА операция (строки до `before` и после) — иначе выбор, совпавший с
-    общим видом, сменённым в другом месте, снимала бы любая правка черновика."""
+    общим видом, сменённым в другом месте, снимала бы любая правка черновика.
+    21a3: явное «wie die Website» в строке — ключа в копии нет (снял `_items_body`); при базе
+    БЕЗ ключа это то же, что «не выбирали», — поле со строки снимается (туда-обратно не
+    оставляет след); при базе с ключом поле остаётся: без него строка значила бы «вид как
+    был» (черновик до среза), и следующая операция вернула бы ключ."""
     from apps.core import detail_parts, object_structure
 
     if r.kind not in object_structure.SECTION_VIEW_KINDS:
         return
     key = object_structure.SECTION_VIEW_KEY
-    if _row_view(before, host) == _row_view(items, host):
+    now = _row_view(items, host)
+    if _row_view(before, host) == now:
         return
     base_sec = base.get("sections") if isinstance(base.get("sections"), dict) else {}
     base_view = detail_parts.clean_view(base_sec.get(key))
     sec = body.get("sections")
-    if not _row_view(items, host):
+    if now == detail_parts.VIEW_SITE:
+        if not base_view:
+            detail_parts.put_row_view(items, host, "")
+        return
+    if now is None:
         # ревью HIGH-1 (круг 2): операция СНЯЛА выбор («Abbrechen» окна вернул строку без
         # поля) — вид как без черновика: явный ключ базы, без него ключа нет. Черновик,
         # начатый до среза, сюда не попадает: поля у него нет ни до, ни после
@@ -2369,14 +2380,12 @@ def _settle_view(
     detail_parts.put_row_view(items, host, "")
 
 
-def _row_view(items, host: str) -> str:
-    """Выбранный в строке раздела вид ("" — поля или строки нет, мусор)."""
+def _row_view(items, host: str) -> str | None:
+    """Выбор в строке раздела: вид, `VIEW_SITE` — «wie die Website»; None — поля или строки
+    нет, мусор (`detail_parts.row_choice`)."""
     from apps.core import detail_parts
 
-    row = detail_parts.view_row(items, host)
-    if row is None:
-        return ""
-    return detail_parts.clean_view(row.get(detail_parts.view_field(host, row["key"])))
+    return detail_parts.row_choice(detail_parts.view_row(items, host), host)
 
 
 def _own_settle(request, code: str, draft: dict, ref: str = "") -> str:

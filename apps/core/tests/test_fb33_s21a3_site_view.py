@@ -47,7 +47,6 @@ pytestmark = pytest.mark.django_db
 
 SITE = ""  # значение пункта «wie die Website»
 LABEL = "wie die Website"
-RED = pytest.mark.xfail(strict=True, reason="21a3: пункта «wie die Website» ещё нет")
 
 
 @pytest.fixture(autouse=True)
@@ -99,7 +98,6 @@ def _cancel(o, code, token):
 # ───────────── пункт: где он есть ─────────────
 
 
-@RED
 def test_item_is_offered_on_the_event_and_selected_without_a_key(site, monkeypatch):
     user = full_rights(monkeypatch)
     set_config(site, event_detail={"dates_view": "kacheln"})
@@ -110,7 +108,6 @@ def test_item_is_offered_on_the_event_and_selected_without_a_key(site, monkeypat
         assert field["value"] == SITE, "без ключа выбран «wie die Website», а не общий вид"
 
 
-@RED
 def test_item_is_not_selected_when_the_copy_has_a_key(site, monkeypatch):
     user = full_rights(monkeypatch)
     set_config(site, event_detail={"dates_view": "kacheln"})
@@ -134,7 +131,6 @@ def test_shared_page_and_tour_have_no_item(site, monkeypatch):
     assert ROW not in [b["ref"] for b in site_schema.blocks_for(config, code, tenant=site)]
 
 
-@RED
 def test_item_label_is_an_existing_msgid(site, monkeypatch):
     import polib
 
@@ -152,7 +148,6 @@ def test_item_label_is_an_existing_msgid(site, monkeypatch):
 # ───────────── выбор пункта снимает ключ ─────────────
 
 
-@RED
 @pytest.mark.parametrize("key", ["kalender", "kacheln", "zeilen"])
 def test_picking_the_item_drops_the_explicit_key(site, monkeypatch, key):
     """Копия с явным ключом (в том числе равным общему виду) → «wie die Website» → Speichern:
@@ -182,7 +177,6 @@ def test_picking_the_item_drops_the_explicit_key(site, monkeypatch, key):
     assert _saved_view(site) == "kalender", "общий вид правка объекта не трогала"
 
 
-@RED
 def test_picking_the_item_without_a_key_is_not_an_edit(site, monkeypatch):
     """Копия без ключа и событие без копии: пункт уже выбран — повторный выбор не правка."""
     user = full_rights(monkeypatch)
@@ -198,7 +192,6 @@ def test_picking_the_item_without_a_key_is_not_an_edit(site, monkeypatch):
         assert stored(obj) == before
 
 
-@RED
 def test_item_twice_on_a_copy_with_a_key_is_stable(site, monkeypatch):
     user = full_rights(monkeypatch)
     obj, _r = _own_event(site, user, dates_view="kalender")
@@ -211,7 +204,6 @@ def test_item_twice_on_a_copy_with_a_key_is_stable(site, monkeypatch):
     assert FIELD not in first["copy"]["sections"]
 
 
-@RED
 @pytest.mark.parametrize("shared", ["kacheln", "kalender", ""])
 def test_item_and_back_in_one_draft_restores_the_key(site, monkeypatch, shared):
     """Копия с ключом `kalender`: «wie die Website» и обратно «Kalender» в одном черновике —
@@ -231,7 +223,6 @@ def test_item_and_back_in_one_draft_restores_the_key(site, monkeypatch, shared):
     assert stored(obj)["sections"][FIELD] == "kalender"
 
 
-@RED
 def test_view_then_item_on_event_without_copy_leaves_nothing(site, monkeypatch):
     """Событие без копии: «Zeilen» → «wie die Website» — черновика нет, событие не отвязано."""
     user = full_rights(monkeypatch)
@@ -247,7 +238,6 @@ def test_view_then_item_on_event_without_copy_leaves_nothing(site, monkeypatch):
     assert stored(obj) == {"v": 1} and os_.state_of(obj) != os_.STATE_OWN
 
 
-@RED
 def test_view_then_item_next_to_another_edit_keeps_the_key_absent(site, monkeypatch):
     user = full_rights(monkeypatch)
     set_config(site, event_detail={"dates_view": "kacheln"})
@@ -265,7 +255,6 @@ def test_view_then_item_next_to_another_edit_keeps_the_key_absent(site, monkeypa
     assert "groups" in stored(obj)["sections"]["hidden"]
 
 
-@RED
 def test_reset_then_item_leaves_no_copy(site, monkeypatch):
     """Сброс владельцем и выбор пункта: копии в черновике нет, после Save событие наследует."""
     user = full_rights(monkeypatch)
@@ -286,7 +275,6 @@ def test_reset_then_item_leaves_no_copy(site, monkeypatch):
 # ───────────── «Abbrechen» окна ─────────────
 
 
-@RED
 def test_cancel_of_the_item_restores_the_explicit_key(site, monkeypatch):
     user = full_rights(monkeypatch)
     set_config(site, event_detail={"dates_view": "kacheln"})
@@ -304,7 +292,6 @@ def test_cancel_of_the_item_restores_the_explicit_key(site, monkeypatch):
     assert stored(obj)["sections"][FIELD] == "kalender"
 
 
-@RED
 def test_cancel_of_the_item_restores_a_view_chosen_in_the_draft(site, monkeypatch):
     """Копия без ключа, в черновике уже выбран «Kalender» (другим окном): окно → «wie die
     Website» → «Abbrechen» — в черновике снова «Kalender»."""
@@ -322,7 +309,6 @@ def test_cancel_of_the_item_restores_a_view_chosen_in_the_draft(site, monkeypatc
     assert stored(obj)["sections"][FIELD] == "kalender"
 
 
-@RED
 def test_cancel_after_the_item_was_already_chosen_keeps_it(site, monkeypatch):
     """Пункт выбран раньше (ключ копии снят в черновике); окно → «Kacheln» → «Abbrechen» —
     ключ не возвращается: прежнее состояние черновика — «wie die Website»."""
@@ -344,7 +330,6 @@ def test_cancel_after_the_item_was_already_chosen_keeps_it(site, monkeypatch):
 # ───────────── старый черновик, смена общего вида, другие правки ─────────────
 
 
-@RED
 def test_draft_started_before_the_slice_can_pick_the_item(site, monkeypatch):
     """Черновик, начатый до среза (строка без поля, копия с ключом): сам вид не меняет; выбор
     пункта снимает ключ."""
@@ -366,7 +351,6 @@ def test_draft_started_before_the_slice_can_pick_the_item(site, monkeypatch):
     assert FIELD not in stored(obj)["sections"]
 
 
-@RED
 @pytest.mark.parametrize("then", ["kalender", "zeilen", ""])
 def test_item_survives_a_changed_shared_view_and_other_ops(site, monkeypatch, then):
     """Пункт выбран в черновике, общий вид сменили в другом месте, в черновике ещё правка:
@@ -389,7 +373,6 @@ def test_item_survives_a_changed_shared_view_and_other_ops(site, monkeypatch, th
     assert _page_view(site, obj) == want
 
 
-@RED
 def test_unpublished_event_takes_the_item_too(site, monkeypatch):
     from apps.events.models import Event
 
@@ -466,7 +449,6 @@ def test_writer_still_refuses_an_empty_key(site, monkeypatch):
 # ───────────── окно блока: разметка ─────────────
 
 
-@RED
 def test_window_renders_the_item_on_the_event_only(site, monkeypatch):
     user = full_rights(monkeypatch)
     set_config(site, event_detail={"dates_view": "kacheln"})
@@ -484,7 +466,6 @@ def test_window_renders_the_item_on_the_event_only(site, monkeypatch):
     assert '<option value="kacheln" selected>Kacheln</option>' in panel
 
 
-@RED
 def test_window_item_in_russian(site, monkeypatch):
     user = full_rights(monkeypatch)
     Tenant.objects.filter(pk=site.pk).update(enabled_locales=["de", "ru"])

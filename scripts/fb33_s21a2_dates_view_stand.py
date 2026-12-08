@@ -200,7 +200,8 @@ def _window_checks(rep, page, tag, js, out, code, what) -> None:
     if not rep.check(select.count() == 1, f"{tag}: {what} — поле «Darstellung» в окне"):
         return
     rep.check(select.is_visible(), f"{tag}: {what} — поле видно на «Wie anordnen»")
-    values = select.locator("option").evaluate_all("els => els.map(o => o.value)")
+    # 21a3: у события первым идёт «wie die Website» (пустое значение) — его стенд 21a3
+    values = select.locator("option").evaluate_all("els => els.map(o => o.value).filter(Boolean)")
     rep.check(tuple(values) == VIEWS, f"{tag}: {what} — три пункта {values}")
     label = page.locator(f"label[for={SELECT[1:]}]")
     rep.check(
@@ -241,7 +242,7 @@ def walk(rep, page, tag, js, st, out) -> None:
     )
     # ── своя структура одного события ──
     _window_checks(rep, page, tag, js, out, code, "fenster_objekt")
-    shows = _current(page)
+    shows = _current(page)  # 21a3: без ключа — "" («wie die Website»)
     mine = _other(shows, shared)
     _pick(rep, page, tag, js, code, mine)
     _save(rep, page, tag, js, code)

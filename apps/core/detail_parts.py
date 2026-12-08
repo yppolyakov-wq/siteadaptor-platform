@@ -327,6 +327,31 @@ def view_field(host: str, key) -> str:
     return detail_sections.view_field_of(module_of(shared_host(host or "")), key)
 
 
+#: 21a3: значение пункта «wie die Website» — пусто. Пункт есть только у объекта (своя
+#: структура события): выбор снимает ключ вида его копии, объект снова следует общему виду
+VIEW_SITE = ""
+
+
+def follows_site(host: str) -> bool:
+    """21a3: у строки вида этой страницы есть пункт «wie die Website» — только у объекта; на
+    общей странице типа следовать нечему."""
+    return bool(object_kind(host or ""))
+
+
+def row_choice(row, host: str) -> str | None:
+    """Что выбрано в строке раздела со своим видом: вид; `VIEW_SITE` — явно «wie die
+    Website» (поле с пустой строкой); None — поля нет (не выбирали) или в нём мусор."""
+    if not isinstance(row, dict):
+        return None
+    name = view_field(host, row.get("key"))
+    if not name or name not in row:
+        return None
+    value = row[name]
+    if isinstance(value, str) and value == VIEW_SITE and follows_site(host):
+        return VIEW_SITE
+    return clean_view(value) or None
+
+
 def view_row(items, host: str) -> dict | None:
     """Строка раздела с полем вида среди строк правки (её нет — None)."""
     for row in items if isinstance(items, list) else []:
@@ -354,7 +379,8 @@ def in_place_op(host: str, key, op: str, fields) -> bool:
 
 
 def put_row_view(rows: list, host: str, value: str) -> list:
-    """Поле вида на строке раздела (на месте `rows`): выбранное значение либо без ключа."""
+    """Поле вида на строке раздела (на месте `rows`): выбранное значение либо без ключа
+    (явный выбор «wie die Website» кладёт только окно — `site_schema._update_section_view`)."""
     row = view_row(rows, host)
     if row is not None:
         name = view_field(host, row["key"])
