@@ -342,6 +342,11 @@ class Promotion(SoftDeleteMixin, I18nMixin, OwnStructureMixin):
     # Поверх обычной брони — отдельная механика не нужна, только пресет + бейдж.
     is_surprise = models.BooleanField(default=False)
 
+    # FB-33 21d1: владелец отметил акцию для блока «Empfohlen» страницы акций. Не платное
+    # продвижение портала (`promotion_feature`). `db_default`: во время деплоя старые
+    # контейнеры ещё пишут строки без этого поля.
+    empfohlen = models.BooleanField(default=False, db_default=False)
+
     # UE2-2: стиль вывода скидки на витрине (ветвление в _discount_display.html).
     # "" = автоматически (легаси-вид: %-бейдж, иначе −€; цена по флагам) — default
     # сохраняет вид существующих акций. Только презентация: свойства цены/

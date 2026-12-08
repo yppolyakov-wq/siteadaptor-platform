@@ -152,6 +152,7 @@ _RECUR_CLONE_FIELDS = (
     "show_countdown",
     "strikethrough_old_price",
     "is_surprise",
+    "empfohlen",  # FB-33 21d1: наследник остаётся в блоке «Empfohlen»
     "metadata",
     # KA-12 GA-8: цели ценового слоя и окно действия — без них наследник Happy Hour на
     # услугу становился акцией «ни на что», а Mittagstisch Mo–Fr терял дни и часы.
