@@ -371,6 +371,26 @@ def test_22c1_stay_calendar_scarcity_label_is_amber_800():
     assert "text-[9px] text-amber-800" in text
 
 
+C3_FILES = (
+    "storefront/reviews.html",
+    "storefront/sections/_trust.html",
+    "storefront/sections/_reviews.html",
+    "storefront/sections/_testimonials.html",
+)
+
+
+def test_22c3_rating_stars_in_slice_files_are_amber_700():
+    """22c3: звёзды рейтинга — графика с информацией (WCAG 1.4.11, >= 3:1): amber-700
+    (5,0:1 на белом, 3,5:1 на тёмной карточке; в тёмной теме .text-amber-700 -> #fcd34d)."""
+    for rel in C3_FILES:
+        text = _read(rel)
+        assert not AMBER.search(text), rel
+        assert "text-amber-700" in text, rel
+        for line in text.splitlines():
+            if 'aria-label="{{ r.rating }}/5"' in line:
+                assert "text-amber-700" in line, f"{rel}: {line.strip()}"
+
+
 def test_22c2_footer_has_no_gray_400():
     base = _read("storefront/_base.html")
     footer = base[

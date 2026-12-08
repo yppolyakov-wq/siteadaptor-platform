@@ -9,7 +9,7 @@
 <section data-reveal class="sf-card mb-10 bg-white rounded-2xl shadow-sm p-6 md:p-8">
   <div class="grid md:grid-cols-3 gap-6 items-start">
     <div>
-      {% if rating %}<div class="text-3xl font-extrabold leading-none">{{ rating.0 }}<span class="text-amber-500">★</span></div>
+      {% if rating %}<div class="text-3xl font-extrabold leading-none">{{ rating.0 }}<span class="text-amber-700">★</span></div>
       <p class="text-xs text-gray-500 mt-1">{% blocktrans count n=rating.1 %}{{ n }} review{% plural %}{{ n }} reviews{% endblocktrans %}</p>{% endif %}
       {% if request.tenant.google_rating %}<p class="text-sm text-gray-600 mt-2"><b>★ {{ request.tenant.google_rating|floatformat:1 }}</b> · {% blocktrans count n=request.tenant.google_rating_count %}{{ n }} Google-Bewertung{% plural %}{{ n }} Google-Bewertungen{% endblocktrans %}</p>{% endif %}
       {% if site.trust.since %}<p class="text-sm text-gray-500 mt-1">{% blocktrans with y=site.trust.since %}Since {{ y }}{% endblocktrans %}</p>{% endif %}
@@ -32,7 +32,7 @@
   <div class="flex flex-wrap items-center {% if section_row.style == "cards" %}gap-4{% else %}gap-x-8 gap-y-4{% endif %} {% if section_row.style == "left" %}justify-start text-left{% else %}justify-center text-center{% endif %}">
     {% if rating %}
       <div{% if section_row.style == "cards" %} class="border border-gray-200 rounded-xl px-5 py-3"{% endif %}>
-        <div class="text-amber-500 text-2xl leading-none">★ {{ rating.0 }}</div>
+        <div class="text-amber-700 text-2xl leading-none">★ {{ rating.0 }}</div>
         <p class="text-xs text-gray-500 mt-1">{% blocktrans count n=rating.1 %}{{ n }} review{% plural %}{{ n }} reviews{% endblocktrans %}</p>
       </div>
     {% endif %}
@@ -40,7 +40,7 @@
       {% comment %}GK-11: кэш Google-рейтинга (beat, Places API) — источник назван
       честно; в JSON-LD НЕ кладём (политика Google: разметка только своих отзывов).{% endcomment %}
       <div{% if section_row.style == "cards" %} class="border border-gray-200 rounded-xl px-5 py-3"{% endif %}>
-        <div class="text-amber-500 text-2xl leading-none">★ {{ request.tenant.google_rating }}</div>
+        <div class="text-amber-700 text-2xl leading-none">★ {{ request.tenant.google_rating }}</div>
         <p class="text-xs text-gray-500 mt-1">{% blocktrans count n=request.tenant.google_rating_count %}{{ n }} Google-Bewertung{% plural %}{{ n }} Google-Bewertungen{% endblocktrans %}</p>
       </div>
     {% endif %}
