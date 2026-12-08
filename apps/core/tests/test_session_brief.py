@@ -312,3 +312,63 @@ def test_brief_carries_the_rules_from_the_review_of_session_21_3():
     assert "agent-guard.py --report" in text
     assert "ревьюеру" in text and "каталог" in text
     assert "ложной" in text and "запуск" in text
+
+
+# --- T-45: простой режим — одна сессия на opus сама пишет код ------------------------------------
+
+
+def _simple(name, plan=PLAN, **kw):
+    kw.setdefault("stack", "22")
+    kw.setdefault("plan_path", "docs/x-plan.md")
+    kw.setdefault("stack_branch", "claude/stack-22")
+    return _mod().brief(plan, name, mode="simple", **kw)
+
+
+def test_simple_mode_has_no_executors_and_one_review_round():
+    # 21-3: 73 из 105 $ ушло на координатора; правила словами не срабатывали 2–3 сессии подряд
+    text = _simple("M6c")
+    assert "Простой режим" in text and "сама пишет код" in text
+    assert "агента-исполнителя" not in text and 'model: "sonnet"' not in text
+    assert "один круг ревью" in text and 'model: "opus"' in text
+    assert "`a11y-architect`" in text  # ревьюеры — по файлам среза, как в полном режиме
+    assert "Красные замки первым коммитом" in text and "preflight.py --slice" in text
+    assert len(text) < len(_brief("M6c")) * 0.7  # короче полного задания
+
+
+def test_simple_mode_keeps_only_the_mechanical_reminders():
+    text = _simple("M6c")
+    for kept in ("PREFLIGHT_BASE=origin/claude/stack-22", "ID среза", "GUARD_DIGEST", "своди"):
+        assert kept in text, kept
+    for dropped in ("agent_reads.py", "agent_steps.py", "150 шагов", "map_drift.py"):
+        assert dropped not in text, dropped
+    assert "Доступность — до кода" in text  # срез с вёрсткой
+    assert "Доступность — до кода" not in _simple("M6d", plan=PLAN.replace("M6d | M6b", "M6d | —"))
+
+
+def test_simple_mode_limits_the_session_and_asks_for_comparable_numbers():
+    text = _simple("M6c")
+    assert "2–3 среза" in text and "200 тыс." in text
+    for word in ("режим", "$", "красных CI", "HIGH"):
+        assert word in text, word
+    assert "agent-guard.py --report" in text
+
+
+def test_simple_mode_hands_a_heavy_slice_back_to_the_full_mode():
+    # деньги, перенос данных, права — только полным режимом: исполнитель старшей модели, полное ревью
+    text = _simple("M6a")
+    assert text.startswith("Срез M6a — не для простого режима")
+    assert "младшей модели не отдавать" in text and "Этому срезу — полное ревью" in text
+
+
+def test_mode_is_a_command_line_option_and_full_is_the_default():
+    sb = _mod()
+    assert sb.brief(PLAN, "M6c", "22", "docs/x-plan.md", "claude/stack-22") == _brief(
+        "M6c", stack="22", stack_branch="claude/stack-22"
+    )
+    src = (ROOT / "scripts" / "session_brief.py").read_text(encoding="utf-8")
+    assert '"--mode"' in src and '"simple"' in src
+
+
+def test_skill_names_the_two_modes():
+    skill = (ROOT / ".claude" / "skills" / "sa-increment" / "SKILL.md").read_text(encoding="utf-8")
+    assert "--mode simple" in skill and "T-45" in skill
