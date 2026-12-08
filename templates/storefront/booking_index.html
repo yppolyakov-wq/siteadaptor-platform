@@ -36,7 +36,7 @@
 {% if request.tenant.public_phone %}
   <a href="tel:{{ request.tenant.public_phone }}" class="inline-block text-white rounded-lg px-5 py-2.5 font-medium" style="background: var(--accent);">📞 {{ request.tenant.public_phone }}</a>
 {% endif %}
-{% if storefront_inbox_enabled %}<a href="{% url 'storefront-message' %}"{% if embed %} target="_top" rel="noopener"{% endif %} class="inline-block ml-3 text-indigo-600 hover:underline">{% trans "Contact" %} →</a>{% endif %}
+{% if storefront_inbox_enabled %}<a href="{% url 'storefront-message' %}"{% if embed %} target="_top" rel="noopener"{% endif %} class="inline-flex min-h-[24px] items-center ml-3 text-indigo-600 hover:underline">{% trans "Contact" %} →</a>{% endif %}
 {% endif %}
 {% comment %}FB-29 T4: примеры в предпросмотре дизайна, пока своих записей нет.{% endcomment %}
 {% if sample_sections %}{% include "storefront/sections/_services.html" %}{% endif %}

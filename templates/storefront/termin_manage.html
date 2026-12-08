@@ -29,7 +29,7 @@
         <div class="flex items-center justify-between mb-2 text-sm">
           <a href="?tag={{ prev_day|date:'Y-m-d' }}" class="text-indigo-600 hover:underline">← {{ prev_day|date:"D d.m." }}</a>
           <span class="font-medium">{{ day|date:"l, d.m." }}</span>
-          <a href="?tag={{ next_day|date:'Y-m-d' }}" class="text-indigo-600 hover:underline">{{ next_day|date:"D d.m." }} →</a>
+          <a href="?tag={{ next_day|date:'Y-m-d' }}" class="inline-flex min-h-[24px] items-center text-indigo-600 hover:underline">{{ next_day|date:"D d.m." }} →</a>
         </div>
         {% if slots %}
           <div class="flex flex-wrap gap-2" role="group" aria-label="{% trans 'Freie Zeiten' %}">

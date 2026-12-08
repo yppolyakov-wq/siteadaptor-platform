@@ -16,7 +16,7 @@ ST-7b: стили по section_row.style — "" акцент-band по цент�
   {% if site.cta.title %}<h2 class="text-xl md:text-2xl font-bold mb-2" data-edit="cta.title">{{ site.cta.title }}</h2>{% endif %}
   {% if site.cta.text %}<p class="text-gray-600 mb-4 whitespace-pre-line" data-edit="cta.text">{{ site.cta.text }}</p>{% endif %}
   {% if site.cta.button_label and site.cta.button_url %}
-    <a href="{{ site.cta.button_url }}" class="font-semibold hover:underline" style="color: var(--accent);">{{ site.cta.button_label }} →</a>
+    <a href="{{ site.cta.button_url }}" class="inline-flex min-h-[24px] items-center font-semibold hover:underline" style="color: var(--accent);">{{ site.cta.button_label }} →</a>
   {% endif %}
 </section>
 {% else %}

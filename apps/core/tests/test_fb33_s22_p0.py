@@ -452,12 +452,10 @@ def test_22e1_standalone_links_are_24px():
     _assert_24px(SMALL_LINKS[:6])
 
 
-@pytest.mark.xfail(strict=True, reason="22e2: цели 24 px (§11 №8)")
 def test_22e2_standalone_links_are_24px():
     _assert_24px(SMALL_LINKS[6:])
 
 
-@pytest.mark.xfail(strict=True, reason="22e1/22e2: цели 24 px (§11 №8)")
 def test_22e_standalone_links_are_24px():
     _assert_24px(SMALL_LINKS)
 
