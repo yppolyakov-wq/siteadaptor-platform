@@ -57,7 +57,10 @@ def test_every_stack_msgid_is_in_all_five_catalogs():
                 assert have[msgid].msgstr and have[msgid].msgstr != msgid, (lang, msgid)
         assert "python-format" in have["Bild %(n)s von %(total)s"].flags
         text = _po(lang).read_text(encoding="utf-8")
-        block = text[text.index(f'msgid "{ANCHOR}"') :]
+        start = text.index(f'msgid "{ANCHOR}"')
+        # блок стопки — до якоря следующей стопки (она дописывается ниже), иначе до конца
+        nxt = text.find('msgid "fb33-stack-anchor-', start + 1)
+        block = text[start : nxt if nxt != -1 else len(text)]
         own = set(re.findall(r'^msgid "(.+)"$', block, re.M))
         assert own == {*S22_MSGIDS, ANCHOR}, lang
 
