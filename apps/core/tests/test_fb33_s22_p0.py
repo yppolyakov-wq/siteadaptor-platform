@@ -427,7 +427,6 @@ OUT_OF_STACK_STAR = ("storefront/_anfrage_form.html",)
 BARE_STAR = re.compile(r" \*(?:\{% endif %\})?</(?:label|span)>|text-red-500\">\*</span>")
 
 
-@pytest.mark.xfail(strict=True, reason="22f1/22f2: «*» только через _required_mark.html (§11 №10)")
 def test_22f_required_marks_go_through_one_include():
     bare = [
         f"{p.relative_to(TPL)}:{n}"
@@ -482,9 +481,11 @@ def _marked(form_html):
     required = sum(
         1
         for tag in FIELD_TAG.findall(form_html)
-        if re.search(r"\srequired\b", tag) and 'type="hidden"' not in tag
+        if re.search(r'\srequired\b|aria-required="true"', tag) and 'type="hidden"' not in tag
     )
-    bare_abholzeit = 1 if re.search(r'for="id_pickup_slot">[^<]*\*', form_html) else 0
+    bare_abholzeit = (
+        1 if re.search(r'for="id_pickup_slot">[^<]*\*', form_html) else 0
+    )  # после 22f2 всегда 0
     return stars, required, bare_abholzeit
 
 
@@ -567,3 +568,27 @@ def test_22f1_amount_and_checkin_confirm_are_marked():
     checkin = _read("storefront/stay_checkin.html")
     confirm = checkin[checkin.index('name="confirm"') :]
     assert "_required_mark.html" in confirm[: confirm.index("</label>")]
+
+
+F2_FILES = (
+    "storefront/_message_form.html",
+    "storefront/withdrawal_form.html",
+    "storefront/newsletter.html",
+    "storefront/_buybox_contact_fields.html",
+    "storefront/_pickup_slot_choice.html",
+    "storefront/sections/_anfrage.html",
+    "storefront/_combo_groups.html",
+    "storefront/_modifier_group.html",
+)
+
+
+def test_22f2_files_use_include_and_pickup_is_aria_required():
+    for rel in F2_FILES:
+        text = _read(rel)
+        assert "_required_mark.html" in text, rel
+        assert not any(BARE_STAR.search(line) for line in text.splitlines()), rel
+    pickup = _read("storefront/_pickup_slot_choice.html")
+    assert 'aria-required="true"' in pickup
+    assert not re.search(r"<select[^>]*\srequired\b", pickup)  # X6-6: required не добавлять
+    assert "_required_legend.html" in _read("storefront/withdrawal_form.html")
+    assert "_required_legend.html" in _read("storefront/_buybox_contact_fields.html")

@@ -10,7 +10,7 @@
 Контекст: g (ModifierGroup), product.{% endcomment %}
 {% with style=g.display_style %}
 <div>
-  <p class="text-sm font-medium text-gray-700">{{ g.name_localized }}{% if g.is_required %} <span class="text-red-500">*</span>{% endif %}</p>
+  <p class="text-sm font-medium text-gray-700">{{ g.name_localized }}{% if g.is_required %} {% include "storefront/_required_mark.html" %}{% endif %}</p>
   {% if g.is_multi %}
     {% if style == "tiles" %}
       <div class="mt-1 grid grid-cols-3 sm:grid-cols-4 gap-2">

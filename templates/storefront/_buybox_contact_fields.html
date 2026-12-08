@@ -7,13 +7,14 @@
 (sticky-колонка создаёт stacking-контекст и накрывает его шапкой), то есть поля
 физически покидают <form> — атрибут сохраняет их привязку к ней.{% endcomment %}
 <input type="text" name="website" tabindex="-1" autocomplete="off" class="hidden" aria-hidden="true" form="buybox-form">
+{% if no_show_terms %}{% include "storefront/_required_legend.html" %}{% endif %}
 <div class="grid sm:grid-cols-2 gap-4">
   <div>
-    <label class="block text-sm font-medium mb-1" for="id_name">{% trans "Name" %} *</label>
+    <label class="block text-sm font-medium mb-1" for="id_name">{% trans "Name" %} {% include "storefront/_required_mark.html" %}</label>
     <input id="id_name" name="name" type="text" required class="w-full rounded-lg border border-gray-300 px-3 py-2" form="buybox-form">
   </div>
   <div>
-    <label class="block text-sm font-medium mb-1" for="id_email">{% trans "Email" %}{% if no_show_terms %} *{% endif %}</label>
+    <label class="block text-sm font-medium mb-1" for="id_email">{% trans "Email" %}{% if no_show_terms %} {% include "storefront/_required_mark.html" %}{% endif %}</label>
     <input autocomplete="email" id="id_email" name="email" type="email"{% if no_show_terms %} required{% endif %} class="w-full rounded-lg border border-gray-300 px-3 py-2" form="buybox-form">
   </div>
 </div>
