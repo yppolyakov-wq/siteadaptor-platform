@@ -361,6 +361,10 @@ def _hero_checks(cx, pg, combo, where, w, js, rm):
     for h in heroes:
         kind, tag = h["kind"], f"{combo} {where} {h['kind']}"
         if h["n"] < 2:
+            if kind != "cover":  # баннер главной и блок «Banner» --setup даёт с 3 слайдами
+                cx.nodata[f"{where}-{kind}-slides"] = (
+                    f"у слайдера {kind} {h['n']} слайд(ов) — --setup не применился?"
+                )
             continue
         rep.check(h["firstShown"], f"{tag}: первый слайд виден", code="first")
         if kind == "cover":  # слайды обложки — фоны без содержимого: aria-hidden им не нужен
@@ -830,6 +834,10 @@ def _radio_report(cx):
     )
 
 
+# пропуск без ✗: прокрутка ленты зависит от числа карточек и ширины окна, не от --setup
+OPTIONAL_NODATA = frozenset({"strip-move"})
+
+
 def _tables(cx):
     print("\nнаименьший контраст по замерам (точки/рамки/кольцо ≥ 3:1):")
     for name, by in sorted(cx.ratios.items()):
@@ -877,6 +885,11 @@ def main():
                 _menu_part(cx, browser, w, h, lang, js, rm, fc)
     _radio_report(cx)
     _tables(cx)
+    # ревью 22s M2: «нет данных» по тому, что обязаны дать --setup и init-скрипт, — ✗, не зелёный итог
+    for k, v in sorted(cx.nodata.items()):
+        if k in OPTIONAL_NODATA:
+            continue
+        rep.check(False, f"нет данных [{k}]: {v}", code="nodata")
     rep.finish("FB-33 22s доступность")
 
 

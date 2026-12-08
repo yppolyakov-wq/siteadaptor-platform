@@ -877,7 +877,8 @@ input[type="datetime-local"] {
 /* FB-33 22s (стенд, forced-colors): системная палитра красит метку точки и подложку одним цветом —
    точки пропадали (1:1). Метка — CanvasText, активная — Highlight; форма (пилюля) остаётся. */
 @media (forced-colors: active) {
-  .sf-slider-dot::before, [data-hero-dot] > span, [data-cat-dot] > span { forced-color-adjust: none; background: CanvasText; box-shadow: none; }
+  .sf-slider-dot::before, .dark .sf-slider-dot:not(.is-on)::before, [data-hero-dot] > span, [data-cat-dot] > span { forced-color-adjust: none; background: CanvasText; box-shadow: none; }
+  .dark .sf-slider-dot.is-on::before { box-shadow: none; }
   .sf-slider-dot.is-on::before, [data-hero-dot][aria-current="true"] > span, [data-cat-dot][aria-current="true"] > span { background: Highlight; }
 }
 .dark .sf-slider-pause { background: #1f2937; color: #f9fafb; border-color: #9ca3af; }

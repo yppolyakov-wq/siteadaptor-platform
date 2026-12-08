@@ -746,6 +746,11 @@ def test_22s_slider_dots_visible_in_forced_colors():
     css = _css()
     i = css.index("@media (forced-colors: active) {\n  .sf-slider-dot::before")
     block = css[i : css.index("\n}\n", i)]
-    for sel in (".sf-slider-dot::before", "[data-hero-dot] > span", "[data-cat-dot] > span"):
+    for sel in (
+        ".sf-slider-dot::before",
+        ".dark .sf-slider-dot:not(.is-on)::before",  # ревью 22s M1: тёмная тема (0,3,1) перебивала
+        "[data-hero-dot] > span",
+        "[data-cat-dot] > span",
+    ):
         assert sel in block, sel
     assert "forced-color-adjust: none" in block and "CanvasText" in block and "Highlight" in block
