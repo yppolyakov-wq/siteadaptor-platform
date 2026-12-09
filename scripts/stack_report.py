@@ -1,0 +1,193 @@
+#!/usr/bin/env python
+"""Отчёт закрытия стопки — из фактов, а не по памяти; состав передачи — проверкой (T-46).
+
+    uv run python scripts/stack_report.py --stack 23 --branch claude/fb33-stack23   # заготовка абзацев
+    uv run python scripts/stack_report.py --check                                    # состав передачи
+
+Список «что не забыть при закрытии» — `scripts/stack_close.py` (T-14.4); он зовёт отсюда `gaps`.
+
+Стопка 22 закрыта передачей без расхода, красных прогонов CI, таблицы находок ревью и отчёта
+перехватчика: требования жили только в тексте задания, а сессию запустили без него. Заготовка печатает
+то, что берётся из git, CI и журнала перехватчика; расход и причины красных прогонов дописывает сессия.
+Замок `test_stack_report.py` падает в CI, если в разделе закрытия стопки (с 23-й) нет обязательной части.
+"""
+
+from __future__ import annotations
+
+import argparse
+import collections
+import json
+import pathlib
+import re
+import subprocess
+import sys
+import typing
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+HANDOFF = ROOT / "docs" / "fb33-handoff-2026-11-24.md"
+JOURNAL = ROOT / "docs" / "skill-feedback.md"
+REPO = "yppolyakov-wq/siteadaptor-platform"
+#: с какой стопки состав передачи обязателен (22-я закрыта до правила)
+FIRST_ENFORCED = 23
+
+REQUIRED = (
+    ("расход", r"расход"),
+    ("красные прогоны CI", r"красны\w+ прогон\w* CI|красных CI"),
+    ("находки ревью", r"находк\w+ ревью"),
+    ("отчёт перехватчика", r"agent-guard"),
+    ("отступления от плана", r"отступлени\w+|отклонени\w+"),
+)
+
+_HEAD = re.compile(r"^## (\d+)\. Стопка (\d+)\b([^\n]*)$", re.M)
+
+
+class Section(typing.NamedTuple):
+    number: int
+    stack: int
+    title: str
+    body: str
+
+    @property
+    def closing(self) -> bool:
+        return "закрыти" in self.title.lower()
+
+
+def sections(text: str) -> list[Section]:
+    out = []
+    for m in _HEAD.finditer(text):
+        end = text.find("\n## ", m.end())
+        body = text[m.end() : end if end != -1 else len(text)]
+        out.append(Section(int(m.group(1)), int(m.group(2)), m.group(3), body))
+    return out
+
+
+def missing(body: str) -> list[str]:
+    return [name for name, pattern in REQUIRED if not re.search(pattern, body, re.I)]
+
+
+def check(text: str) -> list[str]:
+    return [
+        f"§{s.number} (стопка {s.stack}): нет части «{name}»"
+        for s in sections(text)
+        if s.closing and s.stack >= FIRST_ENFORCED
+        for name in missing(s.body)
+    ]
+
+
+def gaps(text: str, stack: int) -> list[str]:
+    """Чего не хватает в разделе закрытия этой стопки — для `stack_close.py` (любая стопка)."""
+    closing = [s for s in sections(text) if s.stack == stack and s.closing]
+    if not closing:
+        return [f"в передаче нет раздела закрытия стопки {stack}"]
+    return [f"§{closing[-1].number}: нет части «{name}»" for name in missing(closing[-1].body)]
+
+
+def _slice(subject: str, stack: int) -> str | None:
+    found = re.search(rf"ст\.\s*{stack}\s+([0-9A-Za-zА-Яа-я]+)\s*:", subject)
+    return found.group(1) if found else None
+
+
+def review_commits(subjects: list[str], stack: int) -> dict[str, int]:
+    """Сколько коммитов «правки ревью» у каждого среза стопки — по темам коммитов."""
+    out: collections.Counter = collections.Counter()
+    for subject in subjects:
+        name = _slice(subject, stack)
+        if name and re.search(r"ревью", subject, re.I):
+            out[name] += 1
+    return dict(out)
+
+
+def journal_rows(journal: str, stack: int) -> dict[str, int]:
+    out: collections.Counter = collections.Counter()
+    for name in re.findall(rf"^\|[^|]*\|\s*FB-33 стопка {stack} \(([^)]+)\)", journal, re.M):
+        out[name] += 1
+    return dict(out)
+
+
+def unjournalled(subjects: list[str], journal: str, stack: int) -> list[str]:
+    """Срезы, у которых правки ревью были, а строк в журнале находок нет."""
+    rows = journal_rows(journal, stack)
+    return sorted(name for name in review_commits(subjects, stack) if name not in rows)
+
+
+def red_runs(runs: list[dict]) -> tuple[list[dict], int]:
+    red = [
+        {"sha": r["head_sha"][:9], "title": r.get("display_title", ""), "id": r.get("id")}
+        for r in runs
+        if r.get("conclusion") == "failure"
+    ]
+    return red, sum(1 for r in runs if r.get("conclusion") == "cancelled")
+
+
+def _out(*cmd: str) -> str:
+    done = subprocess.run(cmd, capture_output=True, text=True, timeout=60, check=False, cwd=ROOT)
+    return done.stdout
+
+
+def draft(stack: int, branch: str, base: str) -> str:
+    subjects = _out("git", "log", "--format=%s", f"{base}..origin/{branch}").splitlines()
+    # журнал находок — из ветки стопки, а не из рабочего дерева
+    journal = _out("git", "show", f"origin/{branch}:docs/skill-feedback.md") or JOURNAL.read_text(
+        encoding="utf-8"
+    )
+    try:
+        runs = json.loads(
+            _out("gh", "api", f"repos/{REPO}/actions/runs?branch={branch}&per_page=100") or "{}"
+        ).get("workflow_runs", [])
+    except ValueError:
+        runs = []
+    red, cancelled = red_runs(runs)
+    reviews = review_commits(subjects, stack)
+    rows = journal_rows(journal, stack)
+    lines = [
+        f"Заготовка закрытия стопки {stack} (ветка `{branch}`, {len(subjects)} коммитов от `{base}`).",
+        "",
+        "- **Расход.** <впиши: всего $ и по моделям — `get_session` своей сессии, `usage.cost_usd`>",
+        f"- **Красные прогоны CI.** {len(red)}"
+        + (f", отменённых {cancelled}" if cancelled else "")
+        + (":" if red else " — нет." if runs else " — CI не ответил, проверь вручную."),
+    ]
+    lines += [f"  - `{r['sha']}` {r['title'][:70]} — <причина: тест и чем закрыто>" for r in red]
+    lines.append(
+        "- **Находки ревью.** Таблица «срез · ревьюеры · CRITICAL/HIGH/MEDIUM/LOW · суть HIGH · "
+        "коммиты правок» — по отчётам ревьюеров. Коммитов правок ревью: "
+        + (", ".join(f"{k} — {v}" for k, v in sorted(reviews.items())) or "нет")
+        + "; строк журнала: "
+        + (", ".join(f"{k} — {v}" for k, v in sorted(rows.items())) or "нет")
+        + "."
+    )
+    gap = unjournalled(subjects, journal, stack)
+    if gap:
+        lines.append(
+            "  ✗ правки ревью без строки в `docs/skill-feedback.md`: "
+            + ", ".join(gap)
+            + " — допиши."
+        )
+    guard = _out(sys.executable, str(ROOT / ".claude" / "hooks" / "agent-guard.py"), "--report")
+    lines.append("- **Перехватчик `agent-guard`.** " + (guard.strip() or "журнала нет."))
+    lines.append(
+        "- **Отступления от плана.** <впиши каждое: что, почему, чьё решение и где оно в ленте; "
+        "изменение охраняемых эталонов и `GUARD_DIGEST` — только после сообщения владельца>"
+    )
+    return "\n".join(lines)
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description="Отчёт закрытия стопки (T-46)")
+    ap.add_argument("--stack", type=int)
+    ap.add_argument("--branch")
+    ap.add_argument("--base", default="origin/main")
+    ap.add_argument("--check", action="store_true", help="проверить состав передачи")
+    args = ap.parse_args()
+    if args.check:
+        found = check(HANDOFF.read_text(encoding="utf-8"))
+        print("\n".join(found) or "передача: состав разделов закрытия в порядке")
+        return 1 if found else 0
+    if not (args.stack and args.branch):
+        ap.error("нужны --stack и --branch (или --check)")
+    print(draft(args.stack, args.branch, args.base))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

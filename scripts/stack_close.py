@@ -83,6 +83,13 @@ def checks(label: str, stack: str, state: dict) -> list[tuple[bool | None, str, 
             "; ".join((state.get("unmerged") or ["план не задан (--plan) — не проверено"])[:6]),
         ),
         (
+            # T-46: стопка 22 закрыта передачей без расхода, красных CI, находок ревью и отчёта перехватчика.
+            None if state.get("handoff_gaps", []) is None else not state.get("handoff_gaps", []),
+            "состав передачи",
+            "; ".join((state.get("handoff_gaps", []) or ["не проверено"])[:6])
+            + f" — заготовка: uv run python scripts/stack_report.py --stack {stack} --branch <ветка>",
+        ),
+        (
             state["merged"],
             "ветка в main",
             "git не ответил (нет origin/main или клон обрезан) — проверить вручную: git fetch origin main"
@@ -177,6 +184,11 @@ def read_state(
         if wip_dir.exists()
         else [],
         "merged": merged,
+        "handoff_gaps": _load("stack_report").gaps(
+            (ROOT / "docs" / "fb33-handoff-2026-11-24.md").read_text(encoding="utf-8"), int(stack)
+        )
+        if stack.isdigit() and int(stack) >= _load("stack_report").FIRST_ENFORCED
+        else [],
         "map_status": rows[stack].status if stack in rows else None,
         "plan_problems": plan_problems,
         "unmerged": unmerged_slices(_load("plan_check").parse(_text(plan)), ref) if plan else None,

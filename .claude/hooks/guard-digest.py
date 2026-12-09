@@ -5,13 +5,18 @@ PreToolUse-перехватчик на Bash. `git commit`, в который и�
 получает отказ: сторож красный — стоп и вопрос координатору (сессия 20c, срез A1b: исполнитель
 пересчитал отпечаток сам, чтобы пройти проверку). Отказ снимается отметкой в самой команде —
 `COORDINATOR_GUARD_OK=1 git commit …`: это заявление координатора, что пересчёт согласован с
-владельцем. Остальные команды проходят без ответа; сбой разбора работу не блокирует.
+владельцем. T-46: заявления мало — последнее сообщение владельца в ленте сессии должно содержать
+«эталоны меняй» (`owner_word.py`); агенту-исполнителю отказ всегда. Остальные команды проходят без ответа; сбой разбора работу не блокирует.
 """
 
 import json
+import os
 import re
 import subprocess
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import owner_word  # noqa: E402
 
 MARK = "COORDINATOR_GUARD_OK=1"
 _COMMIT = re.compile(r"(?:^|[\s;&|(])git\s+(?:-C\s+\S+\s+|-c\s+\S+\s+)*commit\b")
@@ -31,16 +36,39 @@ def changes_guard(diff: str) -> bool:
     return bool(_LINE.search(diff))
 
 
-def decision(command: str, diff: str):
-    if not is_commit(command) or MARK in command or not changes_guard(diff):
-        return None
+NO_WORD = (
+    "Отказ: коммит меняет GUARD_DIGEST с отметкой, но в последнем сообщении владельца разрешения нет (T-46: "
+    "перехватчик читает ленту сессии; стопка 22 — отпечаток пересчитан «по решению владельца», которого не "
+    "было). Покажите владельцу, какие охраняемые эталоны и почему меняются, и ждите его сообщения "
+    "«эталоны меняй»."
+)
+AGENT = (
+    "Отказ: коммит меняет GUARD_DIGEST у агента-исполнителя. Отпечаток пересчитывает только координатор "
+    "после слова владельца (T-40, T-46): остановись и сообщи координатору."
+)
+
+
+def _deny(reason: str) -> dict:
     return {
         "hookSpecificOutput": {
             "hookEventName": "PreToolUse",
             "permissionDecision": "deny",
-            "permissionDecisionReason": REASON,
+            "permissionDecisionReason": reason,
         }
     }
+
+
+def decision(command: str, diff: str, payload: dict | None = None):
+    if not is_commit(command) or not changes_guard(diff):
+        return None
+    payload = payload or {}
+    if payload.get("agent_id"):
+        return _deny(AGENT)
+    if MARK not in command:
+        return _deny(REASON)
+    if owner_word.said(str(payload.get("transcript_path") or ""), "etalon") is False:
+        return _deny(NO_WORD)
+    return None
 
 
 def _merge_head() -> str:
@@ -76,9 +104,9 @@ def main() -> int:
     try:
         payload = json.load(sys.stdin)
         command = str((payload.get("tool_input") or {}).get("command") or "")
-        if not is_commit(command) or MARK in command:
+        if not is_commit(command):
             return 0
-        found = decision(command, _diff())
+        found = decision(command, _diff(), payload)
     except Exception:  # noqa: BLE001 — сбой перехватчика не должен останавливать работу
         return 0
     if found:

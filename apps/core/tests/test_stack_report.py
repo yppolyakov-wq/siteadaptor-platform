@@ -1,0 +1,106 @@
+"""T-46: отчёт закрытия стопки собирается скриптом, а его состав держит замок.
+
+Стопка 22 закрыта передачей без расхода, красных прогонов CI, таблицы находок ревью и отчёта перехватчика:
+требования были только в тексте задания `session_brief`, а сессия запускалась без него.
+"""
+
+import importlib.util
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[3]
+
+
+def _mod():
+    spec = importlib.util.spec_from_file_location(
+        "stack_report", ROOT / "scripts" / "stack_report.py"
+    )
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+FULL = (
+    "- **Расход.** 40 $.\n- **Красные прогоны CI.** нет.\n- **Находки ревью.** таблица.\n"
+    "- **Перехватчик `agent-guard`.** событий 0.\n- **Отступления от плана.** нет.\n"
+)
+HANDOFF = (
+    "## 17. Стопка 22, сессия 22-1 — код и закрытие: P0 (2026-12-08)\n\n- **Ветка.** x\n\n"
+    "## 18. Стопка 23, сессия 23-0 — проектирование без кода (2026-12-10)\n\n- план\n\n"
+    "## 19. Стопка 23, сессия 23-1 — код, волны 1–3 и закрытие (2026-12-11)\n\n" + FULL
+)
+
+
+def test_sections_are_read_with_stack_number_and_closing_flag():
+    sc = _mod()
+    found = sc.sections(HANDOFF)
+    assert [(s.stack, s.closing) for s in found] == [(22, True), (23, False), (23, True)]
+
+
+def test_closing_section_names_every_required_part():
+    sc = _mod()
+    assert sc.missing(FULL) == []
+    assert sc.missing("- **Ветка.** x\n") == [
+        "расход",
+        "красные прогоны CI",
+        "находки ревью",
+        "отчёт перехватчика",
+        "отступления от плана",
+    ]
+    assert sc.missing(FULL.replace("Красные прогоны CI", "CI")) == ["красные прогоны CI"]
+
+
+def test_check_reports_only_stacks_closed_after_the_rule():
+    sc = _mod()
+    assert sc.check(HANDOFF) == []  # 22 закрыта до правила, 23-0 — не закрытие
+    broken = HANDOFF.replace("- **Расход.** 40 $.\n", "")
+    assert sc.check(broken) == ["§19 (стопка 23): нет части «расход»"]
+
+
+def test_review_commits_are_counted_per_slice_and_compared_with_the_journal():
+    sc = _mod()
+    log = [
+        "FB-33 ст.22 22a: правки ревью — фокус не теряется в слайдере",
+        "FB-33 ст.22 22a: замки правок ревью — красные",
+        "FB-33 ст.22 22b: правки ревью — контраст текста баннера",
+        "FB-33 ст.22 22c1: янтарь amber-700",
+        "FB-33 ст.21 21h: правки ревью",
+    ]
+    assert sc.review_commits(log, 22) == {"22a": 2, "22b": 1}
+    journal = "| 2026-12-08 | FB-33 стопка 22 (22a) | дифф | x |\n| 2026-12-08 | FB-33 стопка 21 (21h) | дифф | x |\n"
+    assert sc.journal_rows(journal, 22) == {"22a": 1}
+    assert sc.unjournalled(log, journal, 22) == ["22b"]
+
+
+def test_red_runs_are_listed_from_the_ci_answer():
+    sc = _mod()
+    runs = [
+        {"head_sha": "aaaaaaaaa1", "conclusion": "failure", "display_title": "ст.22 22d", "id": 1},
+        {"head_sha": "bbbbbbbbb2", "conclusion": "success", "display_title": "ok", "id": 2},
+        {"head_sha": "ccccccccc3", "conclusion": "cancelled", "display_title": "x", "id": 3},
+    ]
+    red, cancelled = sc.red_runs(runs)
+    assert [r["sha"] for r in red] == ["aaaaaaaaa"] and cancelled == 1
+
+
+def test_real_handoff_passes_the_check():
+    text = (ROOT / "docs" / "fb33-handoff-2026-11-24.md").read_text(encoding="utf-8")
+    assert _mod().check(text) == []
+
+
+def test_brief_and_project_rules_name_the_closing_script_and_the_owner_words():
+    brief = (ROOT / "scripts" / "session_brief.py").read_text(encoding="utf-8")
+    assert "stack_report.py" in brief and "эталоны меняй" in brief
+    claude = (ROOT / "CLAUDE.md").read_text(encoding="utf-8")
+    assert "stack_report.py" in claude and "эталоны меняй" in claude
+
+
+def test_gaps_name_what_the_closing_section_of_a_stack_lacks():
+    sc = _mod()
+    assert sc.gaps(HANDOFF, 23) == []
+    assert sc.gaps(HANDOFF, 22)[0] == "§17: нет части «расход»" and len(sc.gaps(HANDOFF, 22)) == 5
+    assert sc.gaps(HANDOFF, 24) == ["в передаче нет раздела закрытия стопки 24"]
+
+
+def test_stack_close_checklist_includes_the_handoff_contents():
+    src = (ROOT / "scripts" / "stack_close.py").read_text(encoding="utf-8")
+    assert "состав передачи" in src and "stack_report" in src
