@@ -16,6 +16,9 @@ import shlex
 import subprocess
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import owner_word  # noqa: E402
+
 MAIN_REFS = {"main", "refs/heads/main"}
 SEPARATORS = set(";&|()")
 GH_WRITE_FLAGS = {"-f", "-F", "--field", "--raw-field", "--input"}
@@ -24,6 +27,11 @@ REASON = (
     "Отказ: команда пишет в main. Свод в main — только по слову владельца «своди», данному в этой "
     "сессии на этот свод после зелёного CI (CLAUDE.md §5, T-27). Слова не было — остановитесь и "
     f"спросите владельца. Слово было — повторите команду с отметкой: {MARK} git push origin HEAD:main"
+)
+NO_WORD = (
+    "Отказ: команда пишет в main с отметкой, но в последнем сообщении владельца слова «своди» нет (T-46: "
+    "перехватчик читает ленту сессии). Отметка — не разрешение. Остановитесь и спросите владельца; свод — "
+    "после его сообщения «своди»."
 )
 CONFIRMED = "Свод в main: сессия заявляет, что владелец написал «своди» на этот свод (T-27)."
 _RAW_PUSH = re.compile(
@@ -118,12 +126,16 @@ def writes_to_main(command):
 
 def main():
     try:
-        command = json.load(sys.stdin)["tool_input"]["command"]
+        payload = json.load(sys.stdin)
+        command = payload["tool_input"]["command"]
     except (ValueError, KeyError, TypeError):
         return
     verdict = writes_to_main(command) if isinstance(command, str) else None
     if verdict is None:
         return
+    reason = REASON
+    if verdict and owner_word.said(str(payload.get("transcript_path") or ""), "svodi") is False:
+        verdict, reason = False, NO_WORD
     if verdict:
         answer = {"systemMessage": CONFIRMED}
     else:
@@ -131,7 +143,7 @@ def main():
             "hookSpecificOutput": {
                 "hookEventName": "PreToolUse",
                 "permissionDecision": "deny",
-                "permissionDecisionReason": REASON,
+                "permissionDecisionReason": reason,
             }
         }
     print(json.dumps(answer, ensure_ascii=False))
