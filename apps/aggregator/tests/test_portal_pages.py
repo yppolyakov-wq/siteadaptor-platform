@@ -223,9 +223,10 @@ def test_portal_home_stays_cached_after_csrf_guard(_clear_portal_cache):
 
 
 @override_settings(ROOT_URLCONF="config.urls_public", CACHES=_LOCMEM, PUBLIC_PAGE_CACHE_TTL=60)
-def test_city_listing_with_shortlist_forms_is_personal_and_not_cached():
-    """На главном домене у карточки форма «В подборку» с {% csrf_token %} →
-    страница персональна: у каждого визита свой токен, в кэше её нет."""
+def test_city_listing_with_shortlist_forms_is_cached_with_own_tokens():
+    """На главном домене у карточки форма «В подборку» с {% csrf_token %}: у каждого визита
+    свой токен, а в кэше (SE-5a.1) — тело с меткой вместо токена и nonce, подстановка на выдаче."""
+    import re
     from importlib import import_module
 
     from django.conf import settings as dj_settings
@@ -244,7 +245,15 @@ def test_city_listing_with_shortlist_forms_is_personal_and_not_cached():
     second = views.city_listing(req(), "Hilden").content.decode()
     assert "csrfmiddlewaretoken" in first
     assert first != second  # у каждого посетителя свой токен
-    assert cache.get("pubpage2:testserver:/entdecken/Hilden/:de") is None
+    record = cache.get("pubpage2:testserver:/entdecken/Hilden/:de")
+    assert record is not None
+    stored = record[0].decode()
+    assert "sfslot-" in stored
+    assert "csrf" in {kind for kind, _label in record[3]}
+    tokens = re.findall(r'name="csrfmiddlewaretoken" value="([^"]+)"', first)
+    assert tokens and not any(token in stored for token in tokens)
+    # nonce первого визита (если страница его несёт) в запись тоже не попал
+    assert not any(n in stored for n in re.findall(r'nonce="([^"]+)"', first))
 
 
 @override_settings(ROOT_URLCONF="config.urls_public", CACHES=_LOCMEM, PUBLIC_PAGE_CACHE_TTL=60)
