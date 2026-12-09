@@ -2,6 +2,7 @@
 """Отчёт закрытия стопки — из фактов, а не по памяти; состав передачи — проверкой (T-46).
 
     uv run python scripts/stack_report.py --stack 23 --branch claude/fb33-stack23   # заготовка абзацев
+    uv run python scripts/stack_report.py --stack SE-5a.1 --branch claude/se5a1-csrf-cache   # задача с ID (T-46.2)
     uv run python scripts/stack_report.py --check                                    # состав передачи
 
 Список «что не забыть при закрытии» — `scripts/stack_close.py` (T-14.4); он зовёт отсюда `gaps`.
@@ -38,12 +39,31 @@ REQUIRED = (
     ("отступления от плана", r"отступлени\w+|отклонени\w+"),
 )
 
-_HEAD = re.compile(r"^## (\d+)\. Стопка (\d+)\b([^\n]*)$", re.M)
+#: раздел передачи: «## 18. Стопка 23, …» или задача с ID — «## 20. SE-5a.1, …» (T-46.2)
+_HEAD = re.compile(r"^## (\d+)\. (?:Стопка (\d+)\b|([A-Z][A-Za-z]*-\d[\w.]*\w))([^\n]*)$", re.M)
+
+
+def stack_arg(value: str) -> int | str:
+    """Номер стопки FB-33 или ID задачи (`SE-5a.1`)."""
+    return int(value) if value.isdigit() else value
+
+
+def label(stack: int | str) -> str:
+    """Как стопка или задача названа в документах, журнале и темах коммитов."""
+    return f"FB-33 стопка {stack}" if isinstance(stack, int) else stack
+
+
+def _name(stack: int | str) -> str:
+    return f"стопка {stack}" if isinstance(stack, int) else stack
+
+
+def _enforced(stack: int | str) -> bool:
+    return not isinstance(stack, int) or stack >= FIRST_ENFORCED
 
 
 class Section(typing.NamedTuple):
     number: int
-    stack: int
+    stack: int | str
     title: str
     body: str
 
@@ -57,7 +77,8 @@ def sections(text: str) -> list[Section]:
     for m in _HEAD.finditer(text):
         end = text.find("\n## ", m.end())
         body = text[m.end() : end if end != -1 else len(text)]
-        out.append(Section(int(m.group(1)), int(m.group(2)), m.group(3), body))
+        stack = int(m.group(2)) if m.group(2) else m.group(3)
+        out.append(Section(int(m.group(1)), stack, m.group(4), body))
     return out
 
 
@@ -67,27 +88,29 @@ def missing(body: str) -> list[str]:
 
 def check(text: str) -> list[str]:
     return [
-        f"§{s.number} (стопка {s.stack}): нет части «{name}»"
+        f"§{s.number} ({_name(s.stack)}): нет части «{name}»"
         for s in sections(text)
-        if s.closing and s.stack >= FIRST_ENFORCED
+        if s.closing and _enforced(s.stack)
         for name in missing(s.body)
     ]
 
 
-def gaps(text: str, stack: int) -> list[str]:
+def gaps(text: str, stack: int | str) -> list[str]:
     """Чего не хватает в разделе закрытия этой стопки — для `stack_close.py` (любая стопка)."""
     closing = [s for s in sections(text) if s.stack == stack and s.closing]
     if not closing:
-        return [f"в передаче нет раздела закрытия стопки {stack}"]
+        return [f"в передаче нет раздела закрытия {_name(stack).replace('стопка', 'стопки')}"]
     return [f"§{closing[-1].number}: нет части «{name}»" for name in missing(closing[-1].body)]
 
 
-def _slice(subject: str, stack: int) -> str | None:
-    found = re.search(rf"ст\.\s*{stack}\s+([0-9A-Za-zА-Яа-я]+)\s*:", subject)
+def _slice(subject: str, stack: int | str) -> str | None:
+    # стопка: «FB-33 ст.22 22a: …»; задача с ID: «SE-5a.1 A: …»
+    head = rf"ст\.\s*{stack}" if isinstance(stack, int) else rf"(?<![\w.-]){re.escape(stack)}"
+    found = re.search(rf"{head}\s+([0-9A-Za-zА-Яа-я]+)\s*:", subject)
     return found.group(1) if found else None
 
 
-def review_commits(subjects: list[str], stack: int) -> dict[str, int]:
+def review_commits(subjects: list[str], stack: int | str) -> dict[str, int]:
     """Сколько коммитов «правки ревью» у каждого среза стопки — по темам коммитов."""
     out: collections.Counter = collections.Counter()
     for subject in subjects:
@@ -97,14 +120,14 @@ def review_commits(subjects: list[str], stack: int) -> dict[str, int]:
     return dict(out)
 
 
-def journal_rows(journal: str, stack: int) -> dict[str, int]:
+def journal_rows(journal: str, stack: int | str) -> dict[str, int]:
     out: collections.Counter = collections.Counter()
-    for name in re.findall(rf"^\|[^|]*\|\s*FB-33 стопка {stack} \(([^)]+)\)", journal, re.M):
+    for name in re.findall(rf"^\|[^|]*\|\s*{re.escape(label(stack))} \(([^)]+)\)", journal, re.M):
         out[name] += 1
     return dict(out)
 
 
-def unjournalled(subjects: list[str], journal: str, stack: int) -> list[str]:
+def unjournalled(subjects: list[str], journal: str, stack: int | str) -> list[str]:
     """Срезы, у которых правки ревью были, а строк в журнале находок нет."""
     rows = journal_rows(journal, stack)
     return sorted(name for name in review_commits(subjects, stack) if name not in rows)
@@ -124,7 +147,7 @@ def _out(*cmd: str) -> str:
     return done.stdout
 
 
-def draft(stack: int, branch: str, base: str) -> str:
+def draft(stack: int | str, branch: str, base: str) -> str:
     subjects = _out("git", "log", "--format=%s", f"{base}..origin/{branch}").splitlines()
     # журнал находок — из ветки стопки, а не из рабочего дерева
     journal = _out("git", "show", f"origin/{branch}:docs/skill-feedback.md") or JOURNAL.read_text(
@@ -140,7 +163,7 @@ def draft(stack: int, branch: str, base: str) -> str:
     reviews = review_commits(subjects, stack)
     rows = journal_rows(journal, stack)
     lines = [
-        f"Заготовка закрытия стопки {stack} (ветка `{branch}`, {len(subjects)} коммитов от `{base}`).",
+        f"Заготовка закрытия «{label(stack)}» (ветка `{branch}`, {len(subjects)} коммитов от `{base}`).",
         "",
         "- **Расход.** <впиши: всего $ и по моделям — `get_session` своей сессии, `usage.cost_usd`>",
         f"- **Красные прогоны CI.** {len(red)}"
@@ -174,7 +197,7 @@ def draft(stack: int, branch: str, base: str) -> str:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description="Отчёт закрытия стопки (T-46)")
-    ap.add_argument("--stack", type=int)
+    ap.add_argument("--stack", type=stack_arg, help="номер стопки или ID задачи (SE-5a.1)")
     ap.add_argument("--branch")
     ap.add_argument("--base", default="origin/main")
     ap.add_argument("--check", action="store_true", help="проверить состав передачи")

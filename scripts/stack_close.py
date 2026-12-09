@@ -184,15 +184,28 @@ def read_state(
         if wip_dir.exists()
         else [],
         "merged": merged,
-        "handoff_gaps": _load("stack_report").gaps(
-            (ROOT / "docs" / "fb33-handoff-2026-11-24.md").read_text(encoding="utf-8"), int(stack)
-        )
-        if stack.isdigit() and int(stack) >= _load("stack_report").FIRST_ENFORCED
-        else [],
+        "handoff_gaps": handoff_gaps(
+            (ROOT / "docs" / "fb33-handoff-2026-11-24.md").read_text(encoding="utf-8"), stack
+        ),
         "map_status": rows[stack].status if stack in rows else None,
         "plan_problems": plan_problems,
         "unmerged": unmerged_slices(_load("plan_check").parse(_text(plan)), ref) if plan else None,
     }
+
+
+def default_label(stack: str) -> str:
+    """«FB-33 стопка N» у стопки с номером, сам ID — у задачи (`SE-5a.1`, T-46.2)."""
+    report = _load("stack_report")
+    return report.label(report.stack_arg(stack))
+
+
+def handoff_gaps(handoff: str, stack: str) -> list[str]:
+    """Состав передачи: стопки с 23-й и любая задача с ID; закрытые до правила — не проверяются."""
+    report = _load("stack_report")
+    key = report.stack_arg(stack)
+    if isinstance(key, int) and key < report.FIRST_ENFORCED:
+        return []
+    return report.gaps(handoff, key)
 
 
 def _text(path: str) -> str:
@@ -201,7 +214,7 @@ def _text(path: str) -> str:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description="Закрытие стопки (T-14.4)")
-    ap.add_argument("--stack", required=True, help="номер стопки, как в карте")
+    ap.add_argument("--stack", required=True, help="номер стопки или ID задачи, как в карте")
     ap.add_argument("--label", help="метка стопки в документах; по умолчанию «FB-33 стопка N»")
     ap.add_argument("--plan", default="", help="план стопки — для сверки факта с планом")
     ap.add_argument("--base", default="origin/main", help="коммит P0 для сверки плана")
@@ -212,7 +225,7 @@ def main() -> int:
         help="у стопки нет проверяемого плана (до T-14) — не считать ошибкой",
     )
     args = ap.parse_args()
-    label = args.label or f"FB-33 стопка {args.stack}"
+    label = args.label or default_label(args.stack)
     subprocess.run(["git", "fetch", "-q", "origin", "main"], cwd=ROOT)
     state = read_state(label, args.stack, _merged(args.ref), args.plan, args.base, args.ref)
     results = checks(label, args.stack, state)
