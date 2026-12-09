@@ -11,15 +11,22 @@ from functools import wraps
 
 from django.conf import settings
 from django.middleware.http import ConditionalGetMiddleware
-from django.utils.cache import patch_cache_control
+from django.utils.cache import cc_delim_re, patch_cache_control
 from django.utils.decorators import decorator_from_middleware
+
+
+def _is_private(response) -> bool:
+    directives = cc_delim_re.split(response.get("Cache-Control", ""))
+    return any(part.strip().lower().split("=", 1)[0] == "private" for part in directives)
 
 
 def machine_resource(view):
     @wraps(view)
     def with_cache_control(request, *args, **kwargs):
         response = view(request, *args, **kwargs)
-        if response.status_code == 200:
+        # SE-5a.1: ответ с подстановкой токена или nonce уже `private` — `public` поверх него
+        # (`patch_cache_control` снял бы `private`) отдал бы личное тело общему кэшу
+        if response.status_code == 200 and not _is_private(response):
             patch_cache_control(
                 response, public=True, max_age=getattr(settings, "PUBLIC_PAGE_CACHE_TTL", 0)
             )

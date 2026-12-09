@@ -203,8 +203,10 @@ RUECKRUF_HOST = "anfrage"
 #: постоянный id строки по умолчанию: черновик «Seitenaufbau» сам не «меняется»; у блока с
 #: этим id якорь и id полей прежние (`#rueckruf`, `id_rc_name` — `apps/jobs/public_views.py`)
 RUECKRUF_DEFAULT_ID = "rr-anfrage"
-#: C-блоки с полями ввода, которых нет на главной: токен CSRF выключил бы кэш главной
-#: (ответ 20: на главной — плитка-ссылка «Rückruf anfordern» на страницу с формой)
+#: C-блоки с полями ввода, которых нет на главной (ответ 20: на главной — плитка-ссылка
+#: «Rückruf anfordern» на страницу с формой). Причина после SE-5a.1 — не токен CSRF (он в кэше
+#: меткой), а подписанная кука «Rückruf»: ответ с ней идёт мимо кэша главной. Снятие запрета —
+#: задача `se5a1-rueckruf-home`
 HOME_BANNED_BLOCKS = frozenset({RUECKRUF_BLOCK})
 #: FB-27 R6: варианты карточки контактов (пусто — карточка в две колонки).
 CONTACT_STYLES = ("split", "map_first", "compact")
@@ -2206,8 +2208,8 @@ CARD_COLUMN_HOSTS = ("anfrage", "message", "promo_detail")
 def banned_blocks(host: str) -> frozenset:
     """Блоки, которых на хосте нет: у подтверждения — блоки с полями ввода, у страницы 404 —
     они же и «Liste»; «Suche» (`NOT_FOUND_ONLY_BLOCKS`) — везде, кроме 404 (главная —
-    `"home"`); «Rückruf» — ещё и на главной (`HOME_BANNED_BLOCKS`: форма с токеном CSRF
-    выключила бы её кэш); «Visitenkarte» — на хостах с колонкой визитки (`CARD_COLUMN_HOSTS`). Один
+    `"home"`); «Rückruf» — ещё и на главной (`HOME_BANNED_BLOCKS`: кука «Rückruf» уводит
+    ответ мимо её кэша; снятие запрета — задача `se5a1-rueckruf-home`); «Visitenkarte» — на хостах с колонкой визитки (`CARD_COLUMN_HOSTS`). Один
     вопрос для normalize, показа и «+ Block». Хост своей структуры объекта (`promo:<hex>`)
     отвечает запретами хоста своего типа (`promo_detail`) — проверочный круг 21b."""
     if is_object_host(host):

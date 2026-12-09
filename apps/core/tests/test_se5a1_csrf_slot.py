@@ -435,7 +435,6 @@ def test_not_found_mode_has_no_csrf_slot():
     """Л9: на 404 метки токена нет — `{% csrf_token %}` там дал бы настоящий токен и не кэш."""
     cache.clear()
     calls = []
-    view = _nf(_nf_page(calls))
 
     def with_form(request):
         calls.append(1)
@@ -444,8 +443,9 @@ def test_not_found_mode_has_no_csrf_slot():
     for _ in range(2):
         response = _send(_nf(with_form))
         assert not SLOT.search(response.content)
+        assert _post_ok(_tokens(response)[0], _csrf_cookie(response)), "токен на 404 не настоящий"
     assert len(calls) == 2, "404 с токеном попала в кэш"
-    assert view is not None
+    assert not [k for k in cache._cache if "sf404:" in k and not k.endswith(":lock")]
 
 
 # ── 8, 10. Nonce и Cache-Control ───────────────────────────────────────────────────
@@ -554,27 +554,135 @@ def test_slots_are_distinct_unguessable_and_same_length():
 
 @pytest.mark.parametrize("decorator", _DECORATORS)
 @pytest.mark.parametrize(
-    "slots",
+    ("stray", "slots"),
     [
-        (),  # метка в теле есть, а в записи её нет
-        (("nonce", "sfslot-" + "c" * 32),),  # записана не та метка
+        ("csrf", ()),  # метка процесса в теле есть, а в записи её нет
+        ("nonce", (("csrf", "sfslot-" + "c" * 32),)),  # записана не та метка
+        ("csrf", (("nonce", "sfslot-" + "c" * 32),)),
     ],
 )
 @override_settings(**ON)
-def test_leftover_slot_logs_error_drops_record_and_renders_fresh(decorator, slots, caplog):
-    """§6.1 п.12: остаток полной метки после подстановки — ERROR, запись удалена, рендер заново."""
+def test_leftover_slot_logs_error_drops_record_and_renders_fresh(decorator, stray, slots, caplog):
+    """§6.1 п.12–13: остаток СВОЕЙ метки после подстановки — ERROR, запись удалена, рендер заново
+    без режима метки. Своя — метка процесса (`CSRF_SLOT`/`NONCE_SLOT`) или метка из записи."""
     cache.clear()
     pagecache._page_warned_at.clear()
-    stray = "sfslot-" + "d" * 32
-    record = (f'<input value="{stray}">'.encode(), "text/html", "", slots)
+    label = {"csrf": pagecache.CSRF_SLOT, "nonce": pagecache.NONCE_SLOT}[stray]
+    record = (f'<input value="{label}">'.encode(), "text/html", "", slots)
     key = _key(decorator)
     cache.set(key, record, 60)
     calls = []
+    seen = {}
     caplog.set_level(logging.ERROR, logger="apps.core.pagecache")
-    response = _send(decorator(_page_view(calls, source="<p>fresh</p>")))
-    assert calls == [1] and response.content == b"<p>fresh</p>"
-    assert [r for r in caplog.records if r.levelno == logging.ERROR and "'/'" in r.getMessage()]
+    response = _send(decorator(_page_view(calls, source=PAGE)), seen=seen)
+    assert calls == [1] and not SLOT.search(response.content)
+    assert _post_ok(_tokens(response)[0], _csrf_cookie(response)), (
+        "повторный рендер — в режиме метки"
+    )
+    assert not hasattr(seen["req"], "_pagecache_slots")
+    errors = [r for r in caplog.records if r.levelno == logging.ERROR]
+    assert len(errors) == 1 and "'/'" in errors[0].getMessage()
     assert cache.get(key) is None, "битая запись осталась — ERROR повторялся бы до TTL"
+
+
+@pytest.mark.parametrize("decorator", _DECORATORS)
+@override_settings(**ON)
+def test_leftover_error_names_the_record_key(decorator, caplog):
+    """Ревью A (silent M2): путь главной у всех тенантов `/` — в ERROR идёт ключ записи
+    (хост и схема), иначе виновника не найти."""
+    cache.clear()
+    pagecache._page_warned_at.clear()
+    key = _key(decorator)
+    cache.set(key, (pagecache.CSRF_SLOT.encode(), "text/html", "", ()), 60)
+    caplog.set_level(logging.ERROR, logger="apps.core.pagecache")
+    _send(decorator(_page_view()))
+    (error,) = [r for r in caplog.records if r.levelno == logging.ERROR]
+    message = error.getMessage()
+    assert key in message and "testserver" in message
+    if decorator is pagecache.cache_storefront_page:
+        assert "se5a1" in message
+    assert error.exc_info is None, "остаток метки — не исключение, трейсбек тут шум"
+
+
+@pytest.mark.parametrize("decorator", _DECORATORS)
+@override_settings(**ON)
+def test_foreign_full_pattern_in_record_is_text(decorator, caplog):
+    """§6.1 п.13: чужой `sfslot-<hex32>` в записи (не метка записи и не метка процесса) — текст:
+    хит отдаётся как есть, без ERROR и без удаления записи."""
+    cache.clear()
+    pagecache._page_warned_at.clear()
+    stray = "sfslot-" + "d" * 32
+    key = _key(decorator)
+    for slots in ((), (("nonce", "sfslot-" + "c" * 32),)):
+        cache.set(key, (f"<p>{stray}</p>".encode(), "text/html", "", slots), 60)
+        calls = []
+        caplog.set_level(logging.ERROR, logger="apps.core.pagecache")
+        response = _send(decorator(_page_view(calls)))
+        assert not calls and stray.encode() in response.content
+        assert not caplog.records and cache.get(key) is not None
+
+
+def _nf_cache_key():
+    request = RequestFactory().get("/")
+    return pagecache._nf_key("se5a1", "de", pagecache._cache_host(request))
+
+
+@pytest.mark.parametrize("decorator", _DECORATORS)
+@override_settings(**ON)
+def test_error_windows_are_split_by_reason_and_layer(decorator, caplog):
+    """Ревью A (silent M1): остаток метки на 404 не глушит ни остаток на странице, ни исключение
+    подстановки на странице; у исключения свой текст и трейсбек."""
+    cache.clear()
+    pagecache._page_warned_at.clear()
+    pagecache._nf_warned_at.clear()
+    caplog.set_level(logging.ERROR, logger="apps.core.pagecache")
+    leftover = (pagecache.NONCE_SLOT.encode(), "text/html", "", ())
+    cache.set(_nf_cache_key(), leftover, 60)
+    _send(_nf(_nf_page([])), path="/kaputt/")
+    cache.set(_key(decorator), leftover, 60)
+    _send(decorator(_page_view()))
+    good = (pagecache.CSRF_SLOT.encode(), "text/html", "", (("csrf", pagecache.CSRF_SLOT),))
+    cache.set(_key(decorator), good, 60)
+    calls = []
+    with mock.patch.object(pagecache, "get_token", side_effect=[RuntimeError("csrf down"), "tok"]):
+        response = _send(decorator(_page_view(calls, source="<p>fresh</p>")))
+    assert calls == [1] and response.content == b"<p>fresh</p>"
+    errors = [r for r in caplog.records if r.levelno == logging.ERROR]
+    assert len(errors) == 3, [r.getMessage() for r in errors]
+    assert [bool(r.exc_info) for r in errors] == [False, False, True]
+    assert errors[2].exc_info[0] is RuntimeError
+    assert errors[2].msg != errors[1].msg, "у исключения подстановки — свой текст"
+    assert errors[0].msg != errors[1].msg or "sf404:" in errors[0].getMessage()
+    # в своём окне повтор молчит
+    cache.set(_key(decorator), leftover, 60)
+    _send(decorator(_page_view()))
+    assert len([r for r in caplog.records if r.levelno == logging.ERROR]) == 3
+
+
+@override_settings(**ON)
+def test_render_marked_is_reentrant():
+    """Ревью A (silent L1): вложенный рендер в режиме метки возвращает режим и nonce внешнего,
+    а не падает на `del` в `finally`."""
+    request = RequestFactory().get("/")
+    outer_nonce = object()
+    request.csp_nonce = outer_nonce
+    during = {}
+
+    def inner():
+        during["inner"] = request._pagecache_slots
+        return HttpResponse("in")
+
+    def outer():
+        pagecache._render_marked(request, pagecache._NOT_FOUND_SLOTS, inner)
+        during["after_inner"] = request._pagecache_slots
+        during["nonce"] = request.csp_nonce
+        return HttpResponse("out")
+
+    pagecache._render_marked(request, pagecache._PAGE_SLOTS, outer)
+    assert during["inner"] == pagecache._NOT_FOUND_SLOTS
+    assert during["after_inner"] == pagecache._PAGE_SLOTS
+    assert str(during["nonce"]) == pagecache.NONCE_SLOT, "внешний режим ещё идёт — nonce меткой"
+    assert not hasattr(request, "_pagecache_slots") and request.csp_nonce is outer_nonce
 
 
 @pytest.mark.parametrize("decorator", _DECORATORS)
@@ -602,15 +710,22 @@ def test_record_with_broken_slots_is_a_miss(decorator, slots):
 @pytest.mark.parametrize("decorator", _DECORATORS)
 @override_settings(**ON)
 def test_plain_prefix_in_business_text_is_not_a_failure(decorator, caplog):
-    """§6.1 п.12: остаток ищем полным шаблоном — слово `sfslot-` в тексте бизнеса кэшу не мешает."""
+    """§6.1 п.13: остаток ищем ТОЧНЫМИ метками — ни слово `sfslot-`, ни полный `sfslot-<hex32>`
+    в тексте бизнеса кэшу не мешают (иначе текст бизнеса выключал бы кэш общей страницы)."""
     cache.clear()
     pagecache._page_warned_at.clear()
     calls = []
-    view = decorator(_page_view(calls, source="<p>sfslot-angebot</p>" + NONCE_ONLY))
+    full = "sfslot-" + "e" * 32
+    assert pagecache.SLOT_RE.fullmatch(full.encode())
+    view = decorator(_page_view(calls, source=f"<p>sfslot-angebot {full}</p>" + PAGE))
     caplog.set_level(logging.ERROR, logger="apps.core.pagecache")
     _send(view)
-    assert b"sfslot-angebot" in _send(view).content
+    for _ in range(2):
+        response = _send(view)
+        assert b"sfslot-angebot" in response.content and full.encode() in response.content
+        assert _post_ok(_tokens(response)[0], _csrf_cookie(response))
     assert len(calls) == 1 and not caplog.records
+    assert full.encode() in _only_record()[0]
 
 
 @pytest.mark.parametrize("decorator", _DECORATORS)
@@ -747,3 +862,115 @@ def test_design_preview_keeps_its_own_cache_control():
     assert response["Cache-Control"] == "private, no-store"
     assert not SLOT.search(response.content)
     assert not [k for k in cache._cache if "page2:" in k]
+
+
+# ── Ревью A: сканер шаблонов и машинные ресурсы ────────────────────────────────────
+
+
+def test_templates_do_not_filter_token_or_nonce():
+    """Ревью A (security): в режиме метки токен и nonce — МЕТКИ; фильтр после них (`|slice`,
+    `|upper`, `|urlencode`…) испортил бы метку в записи — подстановка её не нашла бы, а
+    посетитель получил бы обрезок вместо токена. Фильтров после них в шаблонах нет."""
+    from pathlib import Path
+
+    pattern = re.compile(r"\{\{\s*(?:csrf_token|request\.csp_nonce|csp_nonce)\s*\|")
+    root = Path(settings.BASE_DIR) / "templates"
+    files = list(root.rglob("*.html")) + list(root.rglob("*.txt")) + list(root.rglob("*.xml"))
+    assert len(files) > 100, "сканер не нашёл шаблоны"
+    found = [
+        f"{path.relative_to(root)}:{number}"
+        for path in files
+        for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1)
+        if pattern.search(line)
+    ]
+    assert not found, found
+    assert pattern.search("{{ csrf_token|slice:':8' }}") and pattern.search(
+        "{{request.csp_nonce|upper}}"
+    )
+    assert not pattern.search("{{ csrf_token }}") and not pattern.search("{{ request.csp_nonce }}")
+
+
+@override_settings(**ON)
+def test_machine_resource_does_not_put_public_over_private():
+    """Ревью A: ответ с подстановкой (`private`) под `machine_resource` не становится `public` —
+    общий кэш раздал бы чужой токен. Без `private` — как раньше: `public, max-age`."""
+    from apps.core.machine_http import machine_resource
+
+    def personal(request):
+        response = HttpResponse("x")
+        response["Cache-Control"] = "private"
+        return response
+
+    header = machine_resource(personal)(RequestFactory().get("/feed/"))["Cache-Control"]
+    assert "private" in header and "public" not in header
+    plain = machine_resource(lambda r: HttpResponse("x"))(RequestFactory().get("/feed/"))
+    assert "public" in plain["Cache-Control"] and "max-age=60" in plain["Cache-Control"]
+
+
+# ── Полный стек middleware (ревью A, django M2) ────────────────────────────────────
+
+
+@pytest.mark.django_db
+def test_full_stack_home_hit_tokens_pass_real_receivers(settings):
+    """`django.test.Client` на хосте тенанта, настоящий стек middleware и настоящие приёмники:
+    промах и хит двумя клиентами; токен из тела с кукой ответа проходит `CsrfViewMiddleware`
+    (`enforce_csrf_checks`) на подписке и на сердечке; без токена — 403; `Content-Length`
+    посчитан после подстановки; меток в теле нет."""
+    import uuid
+
+    from django.db import connections
+    from django.test import Client
+
+    from apps.catalog.models import Product
+    from apps.tenants import siteconfig
+    from apps.tenants.tests.factories import DomainFactory, TenantFactory
+
+    settings.PUBLIC_PAGE_CACHE_TTL = 60
+    # слаг — свой на прогон: хост входит в ключ, а Redis переживает прогон
+    tenant = TenantFactory(
+        disabled_modules=[],
+        slug=f"se5a1-{uuid.uuid4().hex[:10]}",
+        site_config={
+            "wishlist": True,
+            "sections": [{"key": "newsletter", "id": "se5news", "enabled": True}],
+        },
+    )
+    domain = DomainFactory(tenant=tenant, domain=f"{tenant.slug}.siteadaptor.de")
+    product = Product.objects.create(
+        name={"de": "Brot"}, base_price="2.00", is_active=True, is_featured=True, stock_quantity=5
+    )
+    first, second = (Client(HTTP_HOST=domain.domain, enforce_csrf_checks=True) for _ in range(2))
+    posts = {}
+    # браузер на https шлёт Referer — без него строгая проверка отказала бы раньше токена
+    extra = {"secure": True, "HTTP_REFERER": f"https://{domain.domain}/"}
+    try:
+        miss = first.get("/", secure=True)
+        with mock.patch.object(siteconfig, "normalize", side_effect=AssertionError("не хит")):
+            hit = second.get("/", secure=True)
+        for name, client, page in (("miss", first, miss), ("hit", second, hit)):
+            token = _tokens(page)[0]
+            posts[name] = (
+                client.post(
+                    "/newsletter/",
+                    {"csrfmiddlewaretoken": token, "email": f"{name}@se5a1.example"},
+                    **extra,
+                ),
+                client.post(f"/merkzettel/{product.pk}/", {"csrfmiddlewaretoken": token}, **extra),
+                client.post("/newsletter/", {"email": "x@se5a1.example"}, **extra),
+            )
+    finally:
+        # TenantMainMiddleware оставляет соединение на схеме тенанта
+        connections["default"].set_schema_to_public()
+    for page in (miss, hit):
+        assert page.status_code == 200 and not SLOT.search(page.content)
+        assert int(page["Content-Length"]) == len(page.content)
+        assert "private" in page["Cache-Control"]
+        assert settings.CSRF_COOKIE_NAME in page.cookies
+        assert _header_nonce(page) and _header_nonce(page) in page.content.decode()
+        assert f"/merkzettel/{product.pk}/" in page.content.decode(), "сердечка на главной нет"
+    assert _tokens(miss)[0] != _tokens(hit)[0] and _header_nonce(miss) != _header_nonce(hit)
+    assert _csrf_cookie(miss) != _csrf_cookie(hit)
+    for name, (signup, heart, bare) in posts.items():
+        assert signup.status_code == 200, (name, signup.status_code)
+        assert heart.status_code == 302, (name, heart.status_code)
+        assert bare.status_code == 403, (name, bare.status_code)

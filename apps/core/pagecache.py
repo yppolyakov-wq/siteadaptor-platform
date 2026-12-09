@@ -50,12 +50,16 @@ NOT_FOUND_WARN_EVERY = 300
 _nf_warned_at: dict[str, float] = {}
 #: SE-5a.1: не чаще одной записи журнала о сбое кэша страниц за столько секунд на процесс
 PAGE_WARN_EVERY = 300
-#: окна журнала страничного кэша по операциям (`get`, `set`, `delete`, `fill`) — отдельно от 404:
-#: сбой на битых адресах не глушит сбой главной
+#: окна журнала страничного кэша по операциям (`get`, `set`, `delete`) и по сбоям подстановки —
+#: отдельно причина и слой (`fill-left:page`, `fill-exc:page`, `fill-left:404`, `fill-exc:404`):
+#: остаток метки не глушит исключение, сбой на битых адресах не глушит сбой главной
 _page_warned_at: dict[str, float] = {}
+#: сколько символов ключа записи идёт в журнал (в ключе — путь запроса, он чужой)
+_LOG_KEY_MAX = 300
 
-#: SE-5a.1: полная метка в теле — по ней ищем остаток после подстановки и проверяем метки записи
-#: (слово `sfslot-` в тексте бизнеса меткой не считается)
+#: SE-5a.1: вид полной метки — по нему проверяем метки ЗАПИСИ (`_valid_slots`). Остаток в теле
+#: ищем НЕ им, а точными метками (`_left_over`): текст вида `sfslot-<hex32>` бизнес может написать
+#: сам, и поиск шаблоном выключал бы кэш общей страницы (план §6.1 п.13)
 SLOT_RE = re.compile(rb"sfslot-[0-9a-f]{32}")
 #: метки процесса: случайные (их нельзя угадать и вписать в текст бизнеса), одной длины, разные.
 #: У другого воркера они другие — поэтому подстановка идёт по меткам ИЗ ЗАПИСИ, а не отсюда.
@@ -127,7 +131,9 @@ def _render_marked(request, kinds: tuple, render):
     """Промах: `render()` в режиме метки. Возвращает ответ и использованные метки.
 
     Режим и подмена nonce снимаются в `finally` — и при `Http404` из вьюхи; ленивый
-    `TemplateResponse` рисуется позже, уже вне режима, настоящим токеном (и не кэшируется)."""
+    `TemplateResponse` рисуется позже, уже вне режима, настоящим токеном (и не кэшируется).
+    Вложенный вызов (кэшированная вьюха зовёт кэшированную) возвращает режим внешнего."""
+    previous = getattr(request, "_pagecache_slots", _MISSING)
     request._pagecache_slots = kinds
     original = getattr(request, "csp_nonce", _MISSING)
     swap = "nonce" in kinds and original is not _MISSING
@@ -136,7 +142,10 @@ def _render_marked(request, kinds: tuple, render):
     try:
         response = render()
     finally:
-        del request._pagecache_slots
+        if previous is _MISSING:
+            del request._pagecache_slots
+        else:
+            request._pagecache_slots = previous
         if swap:
             request.csp_nonce = original
     return response, _used_slots(response, kinds)
@@ -165,6 +174,13 @@ def _valid_slots(slots) -> bool:
     )
 
 
+def _left_over(content: bytes, slots: tuple) -> bool:
+    """Осталась ли в теле СВОЯ метка: метка записи или метка этого процесса (план §6.1 п.13).
+    Прочий `sfslot-<hex32>` — текст бизнеса, не сбой."""
+    labels = {label for _kind, label in slots} | set(_SLOT_LABELS.values())
+    return any(label.encode() in content for label in labels)
+
+
 def _fill(request, response, slots: tuple) -> bool:
     """SE-5a.1: подстановка личного в тело — одна на хит и на все пути промаха.
 
@@ -172,7 +188,7 @@ def _fill(request, response, slots: tuple) -> bool:
     флаг, по которому `CsrfViewMiddleware` выдаст куку); nonce — `str()` ИСХОДНОГО объекта
     запроса (так middleware CSP узнаёт, что nonce выведен), нет его — пустая строка. Ответ с
     подстановкой — `Cache-Control: private`, чужой `Content-Length` снят (длина изменилась,
-    `CommonMiddleware` посчитает заново). False — в теле осталась метка."""
+    `CommonMiddleware` посчитает заново). False — в теле осталась своя метка (`_left_over`)."""
     content = response.content
     if slots:
         values: dict[str, bytes] = {}
@@ -188,32 +204,45 @@ def _fill(request, response, slots: tuple) -> bool:
         if "Content-Length" in response:
             del response["Content-Length"]
         patch_cache_control(response, private=True)
-    return SLOT_RE.search(content) is None
+    return not _left_over(content, slots)
 
 
-def _deliver(request, response, slots: tuple, key: str, render, *, hit: bool):
+def _deliver(
+    request, response, slots: tuple, key: str, render, *, hit: bool, not_found: bool = False
+):
     """Ответ посетителю: подстановка по меткам и проверка, что метки в теле не осталось.
 
     Промах без меток не проверяется (свои метки он нести не может, а ленивый или потоковый
-    ответ тела ещё не имеет); хит проверяется всегда. Остаток метки или сбой подстановки —
-    ERROR (окно на процесс), запись удаляется, страница рисуется заново БЕЗ режима метки:
-    посетитель не должен получить метку вместо токена."""
+    ответ тела ещё не имеет); хит проверяется всегда. Остаток своей метки или исключение в
+    подстановке — ERROR, запись удаляется, страница рисуется заново БЕЗ режима метки: посетитель
+    не должен получить метку вместо токена. Окно ERROR на процесс — своё у причины и у слоя
+    (страницы / 404); в сообщении — ключ записи (хост и схема: путь главной у всех `/`)."""
+    layer = "404" if not_found else "page"
+    where = (key[:_LOG_KEY_MAX], (getattr(request, "path", "") or "")[:200])
     try:
         if (not slots and not hit) or _fill(request, response, slots):
             return response
-        exc = None
-    except Exception as failure:  # noqa: BLE001 — сбой слоя не роняет страницу
-        exc = failure
-    if _page_log_due("fill"):
-        logger.error(
-            "page cache slot left in body of %r, record dropped, page rendered uncached",
-            (getattr(request, "path", "") or "")[:200],
-            exc_info=exc,
-        )
+    except Exception:  # noqa: BLE001 — сбой слоя не роняет страницу
+        if _page_log_due(f"fill-exc:{layer}"):
+            logger.exception(
+                "page cache slot fill raised for record %r (path %r), "
+                "record dropped, page rendered uncached",
+                *where,
+            )
+    else:
+        if _page_log_due(f"fill-left:{layer}"):
+            logger.error(
+                "page cache slot left in body of record %r (path %r), "
+                "record dropped, page rendered uncached",
+                *where,
+            )
     try:
         cache.delete(key)
     except Exception as failure:  # noqa: BLE001
-        _warn_page_cache("delete", failure)
+        if not_found:
+            _warn_not_found_cache("delete", failure)
+        else:
+            _warn_page_cache("delete", failure)
     return render()
 
 
@@ -319,7 +348,7 @@ def cached_not_found(request, render):
         return render()
     cached = _read_not_found(key)
     if cached is not None:
-        return _deliver(request, *cached, key, render, hit=True)
+        return _deliver(request, *cached, key, render, hit=True, not_found=True)
     if request.method != "GET":
         return render()
     lock = f"{key}:lock"
@@ -329,7 +358,7 @@ def cached_not_found(request, render):
     try:
         cached = _read_not_found(key)
         if cached is not None:
-            return _deliver(request, *cached, key, render, hit=True)
+            return _deliver(request, *cached, key, render, hit=True, not_found=True)
         # SE-5a.1: режим метки — только вокруг рендера, который пишет запись; на 404 метка
         # одна — nonce (форм и CSRF-куки здесь нет: `{% csrf_token %}` дал бы настоящий токен
         # и запись не легла бы)
@@ -341,7 +370,7 @@ def cached_not_found(request, render):
             _warn_not_found_cache("set", exc)
     finally:
         _release_not_found_lock(lock)
-    return _deliver(request, response, slots, key, render, hit=False)
+    return _deliver(request, response, slots, key, render, hit=False, not_found=True)
 
 
 def _take_not_found_lock(lock: str) -> bool:

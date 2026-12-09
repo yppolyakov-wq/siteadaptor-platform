@@ -252,8 +252,9 @@ def test_city_listing_with_shortlist_forms_is_cached_with_own_tokens():
     assert "csrf" in {kind for kind, _label in record[3]}
     tokens = re.findall(r'name="csrfmiddlewaretoken" value="([^"]+)"', first)
     assert tokens and not any(token in stored for token in tokens)
-    # nonce первого визита (если страница его несёт) в запись тоже не попал
-    assert not any(n in stored for n in re.findall(r'nonce="([^"]+)"', first))
+    # nonce здесь не проверяем: вьюха зовётся без middleware CSP, `request.csp_nonce` нет и
+    # в теле его нет — проверка была бы холостой (ревью A). Nonce в записи меткой держат замки
+    # `apps/core/tests/test_se5a1_csrf_slot.py` (ручной стек и полный стек на хосте тенанта).
 
 
 @override_settings(ROOT_URLCONF="config.urls_public", CACHES=_LOCMEM, PUBLIC_PAGE_CACHE_TTL=60)
