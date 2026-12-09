@@ -27,6 +27,20 @@ def _log(tmp_path, *messages):
     """Журнал сессии: (kind, текст); kind — human, peer, task-notification или tool."""
     lines = []
     for kind, text in messages:
+        if kind == "dialog":  # ответ владельца в диалоге вопроса (AskUserQuestion)
+            question, answer = text
+            lines.append(
+                {
+                    "type": "user",
+                    "isSidechain": False,
+                    "message": {"content": [{"type": "tool_result", "content": "answered"}]},
+                    "toolUseResult": {
+                        "questions": [{"question": question}],
+                        "answers": {question: answer},
+                    },
+                }
+            )
+            continue
         if kind == "tool":
             content = [{"type": "tool_result", "content": text}]
             lines.append({"type": "user", "message": {"content": content}})
@@ -126,3 +140,28 @@ def test_digest_change_needs_the_owner_word_and_is_never_for_an_agent(tmp_path):
     # без изменения отпечатка и без журнала — как раньше
     assert gd.decision(marked, "+x = 1\n", {"transcript_path": no_word}) is None
     assert gd.decision(marked, diff, {}) is None
+
+
+def test_answer_in_a_question_dialog_is_the_owner_word(tmp_path):
+    # T-46.1: в стопке 22 владелец разрешил пересчёт отпечатка выбором «Да, пересчитать» в диалоге вопроса —
+    # первая редакция T-46 такого ответа не видела и сочла бы разрешённый пересчёт самовольным.
+    ow = _mod("owner_word")
+    q = "Пересчитать отпечаток охраняемых эталонов (GUARD_DIGEST) под эту правку?"
+    yes = _log(tmp_path, ("human", "делай"), ("dialog", (q, "Да, пересчитать (Recommended)")))
+    assert ow.said(yes, "etalon") is True and ow.said(yes, "svodi") is False
+    no = _log(tmp_path, ("human", "делай"), ("dialog", (q, "Нет, откатить правку")))
+    assert ow.said(no, "etalon") is False
+    # ответ на другой вопрос — не разрешение
+    other = _log(tmp_path, ("dialog", ("Какой тон плашки?", "Да, серый (Recommended)")))
+    assert ow.said(other, "etalon") is False
+    # после ответа владелец написал другое — ответ относился к прежнему шагу
+    stale = _log(tmp_path, ("dialog", (q, "Да, пересчитать")), ("human", "Проверь 22"))
+    assert ow.said(stale, "etalon") is False
+    svod = _log(tmp_path, ("dialog", ("Свести стопку 22 в main?", "Да, своди (Recommended)")))
+    assert ow.said(svod, "svodi") is True
+    gd = _mod("guard-digest")
+    diff = '-GUARD_DIGEST = "aaa"\n+GUARD_DIGEST = "bbb"\n'
+    assert (
+        gd.decision("COORDINATOR_GUARD_OK=1 git commit -m x", diff, {"transcript_path": yes})
+        is None
+    )
