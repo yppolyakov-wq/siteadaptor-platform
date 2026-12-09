@@ -6,6 +6,7 @@
 
 import importlib.util
 import pathlib
+import re
 
 ROOT = pathlib.Path(__file__).resolve().parents[3]
 
@@ -83,11 +84,16 @@ def test_a_closed_stack_passes_the_real_check():
     # §3 ещё называет: строки «Ранее» будут уходить в архив и дальше.
     mod = _mod()
     claude = (ROOT / "CLAUDE.md").read_text(encoding="utf-8")
-    number = next(n for n in ("16", "15", "17", "18", "19", "20") if f"стопка {n} " in claude)
-    label = f"FB-33 стопка {number}"
-    state = mod.read_state(label, number, merged=True, plan="")
-    failed = [name for ok, name, _ in mod.checks(label, number, state) if ok is False]
-    assert failed == [], (label, failed)
+    # T-46.3: номера — из самого §3, а не жёстким списком: SE-5a.1 унесла строку стопки 20 в архив,
+    # в списке (15…20) не осталось ни одной названной стопки, и тест упал со StopIteration.
+    numbers = sorted(set(re.findall(r"стопка (\d+) ", claude)), key=int)
+    assert numbers, "CLAUDE.md §3 не называет ни одной стопки"
+    failed = {}
+    for number in numbers:
+        label = f"FB-33 стопка {number}"
+        state = mod.read_state(label, number, merged=True, plan="")
+        failed[label] = [name for ok, name, _ in mod.checks(label, number, state) if ok is False]
+    assert any(not names for names in failed.values()), failed
 
 
 # --- ревью silent-failure-hunter (2026-11-24) ---------------------------------------------------

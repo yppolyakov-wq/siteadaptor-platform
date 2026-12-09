@@ -20,15 +20,24 @@ PreToolUse-перехватчик на Bash. Два правила, которы
 5. T-44: каждый отказ и предупреждение пишется в журнал рядом с журналом сессии
    (`<сессия>/agent-guard.jsonl`); `agent-guard.py --report` — счёт по видам и ролям для передачи.
 
+6. T-47: координатору (главная сессия) — то же, что было строкой задания и не сработало в SE-5a.1
+   (330 тыс. при правиле 250): с 200 тыс. напоминание на каждые 10 тыс., с 250 тыс. отказ на запуск
+   новых агентов, пока владелец не написал «продолжай». Ревьюер на младшей модели — отказ. Перед
+   запуском ревьюера и исполнителя — напоминание вставкой (правило рядом с действием, а не в начале ТЗ).
+
 Остальные команды проходят без ответа; сбой разбора или журнала работу не блокирует.
 """
 
 import datetime
 import json
+import os
 import pathlib
 import re
 import shlex
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import owner_word  # noqa: E402
 
 _SPLIT = re.compile(r"\|\||&&|[;|&\n]")
 _GIT = re.compile(r"^git(?:\s+-[Cc]\s+\S+)*\s+(commit|push)\b")
@@ -176,12 +185,42 @@ NEAR = (
 )
 
 
-def contexts(payload: dict) -> list[int]:
-    """Размер контекста агента на последних двух ответах — из его журнала рядом с журналом сессии."""
-    if not payload.get("transcript_path"):
-        return []
-    session = pathlib.Path(str(payload["transcript_path"]))
-    log = session.with_suffix("") / "subagents" / f"agent-{payload.get('agent_id')}.jsonl"
+COORD_NEAR = (
+    "Контекст координатора — {now} тыс. токенов; потолок {stop} тыс. (T-47). Каждый шаг оплачивает весь "
+    "контекст заново. Доведи текущий срез до пуша и ревью, новых срезов не начинай; логи и длинные "
+    "отчёты читает агент. С {stop} тыс. запуск новых агентов закрыт: запиши передачу (сделано / осталось / "
+    "где остановился / что не проверено) и остановись — остаток доделает новая сессия."
+)
+COORD_OVER = (
+    "Отказ: контекст координатора {now} тыс. токенов — выше потолка {stop} тыс. (T-47; в SE-5a.1 "
+    "координатор дошёл до 330 тыс. и не довёл закрытие). Новых агентов не запускать: закоммить и запушь "
+    "сделанное, запиши передачу (сделано / осталось / где остановился / что не проверено) и напиши "
+    "владельцу, что остаток — новой сессии. Продолжить здесь можно только после сообщения владельца "
+    "«продолжай»."
+)
+JUNIOR = {"sonnet", "haiku"}
+JUNIOR_REVIEW = (
+    "Отказ: ревьюер на младшей модели. Ревью — суждение: зови с `model: 'opus'` (или без `model`, "
+    "если координатор на старшей модели). В стопках до 19 ревью на младшей модели пропускало HIGH (T-31, T-47)."
+)
+REVIEW_HINT = (
+    "Перед запуском ревьюера (T-47) — в его задании должно быть: «пройди свои разделы "
+    "`docs/review-checklist.md` по каждому вопросу, на каждый — „чисто“ или находка с file:line»; "
+    "«прогони тесты и эталоны тронутого: `pytest <файлы или каталог> -n 0 --reuse-db -q`»; код и вопрос, "
+    "а не готовый вывод. Нет этого в задании — допиши ревьюеру следующим сообщением."
+)
+EXEC_HINT = (
+    "Перед запуском исполнителя (T-47) — в его задании должно быть: красные замки первым коммитом; "
+    "`preflight.py --slice` и свои файлы тестов поимённо, полный прогон — CI; ID среза в теме каждого "
+    "коммита; к 200 тыс. контекста — коммит, пуш и записка «сделано / осталось / где остановился»; "
+    "вопросы — первым сообщением. Нет этого в задании — допиши исполнителю следующим сообщением."
+)
+#: кому напоминание исполнителя: агенты, которые пишут код
+EXECUTORS = {"", "general-purpose", "claude", "fork", "tdd-guide", "django-build-resolver"}
+
+
+def _sizes(log: pathlib.Path) -> list[int]:
+    """Размеры контекста на последних двух ответах из журнала (хвост файла)."""
     if not log.is_file():
         return []
     with log.open("rb") as fh:
@@ -191,9 +230,12 @@ def contexts(payload: dict) -> list[int]:
     sizes = []
     for line in tail:
         try:
-            usage = (json.loads(line).get("message") or {}).get("usage") or {}
+            row = json.loads(line)
         except ValueError:
             continue
+        if not isinstance(row, dict) or row.get("isSidechain"):
+            continue
+        usage = (row.get("message") or {}).get("usage") or {}
         size = sum(
             int(usage.get(k) or 0)
             for k in ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")
@@ -201,6 +243,50 @@ def contexts(payload: dict) -> list[int]:
         if size:
             sizes.append(size)
     return sizes[-2:]
+
+
+def contexts(payload: dict) -> list[int]:
+    """Размер контекста агента на последних двух ответах — из его журнала рядом с журналом сессии."""
+    if not payload.get("transcript_path"):
+        return []
+    session = pathlib.Path(str(payload["transcript_path"]))
+    return _sizes(session.with_suffix("") / "subagents" / f"agent-{payload.get('agent_id')}.jsonl")
+
+
+def main_contexts(payload: dict) -> list[int]:
+    """То же для главной сессии (координатора) — из её журнала."""
+    if not payload.get("transcript_path"):
+        return []
+    return _sizes(pathlib.Path(str(payload["transcript_path"])))
+
+
+def _hint(text: str) -> dict:
+    return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext": text}}
+
+
+def _crossed(sizes: list[int]) -> bool:
+    now, before = sizes[-1], (sizes[-2] if len(sizes) > 1 else 0)
+    return now >= WARN_AT and (before < WARN_AT or before // BAND != now // BAND)
+
+
+def _launch(payload: dict):
+    """Запуск агента координатором: модель ревьюера, потолок контекста, напоминание к заданию."""
+    args = payload.get("tool_input") or {}
+    kind, model = str(args.get("subagent_type") or ""), str(args.get("model") or "").lower()
+    reviewer = is_reviewer({"agent_type": kind})
+    if reviewer and model in JUNIOR:
+        return "junior", _deny(JUNIOR_REVIEW)
+    sizes = main_contexts(payload)
+    if sizes and sizes[-1] >= STOP_AT:
+        if not owner_word.said(str(payload.get("transcript_path") or ""), "dalshe"):
+            return "coord_over", _deny(
+                COORD_OVER.format(now=sizes[-1] // 1000, stop=STOP_AT // 1000)
+            )
+    prompt = str(args.get("prompt") or "")
+    if reviewer:
+        ready = "review-checklist" in prompt and "pytest" in prompt
+        return None if ready else ("", _hint(REVIEW_HINT))
+    return ("", _hint(EXEC_HINT)) if kind in EXECUTORS else None
 
 
 _FILTERS = {"head", "tail", "grep", "cut", "wc", "cat", "echo", "cd"}
@@ -249,6 +335,8 @@ def _note(payload: dict, kind: str, command: str) -> None:
 
 
 def journal(transcript: str) -> list[dict]:
+    if not transcript:  # T-46.3: `--report` без журналов падал на пустом пути
+        return []
     path = _journal_path(transcript)
     if not path.is_file():
         return []
@@ -266,6 +354,9 @@ _KINDS = (
     ("wide", "Широкий прогон"),
     ("over", f"Потолок {STOP_AT // 1000} тыс."),
     ("near", f"Предупреждение {WARN_AT // 1000} тыс."),
+    ("coord_near", f"Координатор: напоминание с {WARN_AT // 1000} тыс."),
+    ("coord_over", "Координатор: отказ на запуск агентов"),
+    ("junior", "Ревьюер на младшей модели"),
 )
 
 
@@ -278,9 +369,8 @@ def _role(row: dict) -> str:
 def report(transcript: str) -> str:
     """Счёт отказов и предупреждений по видам и ролям — абзац для передачи (T-44)."""
     rows = journal(transcript)
-    out = [
-        f"Перехватчик `agent-guard`: событий {len(rows)} (журнал `{_journal_path(transcript)}`)."
-    ]
+    where = _journal_path(transcript) if transcript else "не найден"
+    out = [f"Перехватчик `agent-guard`: событий {len(rows)} (журнал `{where}`)."]
     for kind, label in _KINDS:
         mine = [r for r in rows if r.get("kind") == kind]
         parts = [
@@ -297,17 +387,26 @@ def report(transcript: str) -> str:
 
 def decision(payload: dict):
     found = _decide(payload)
-    if found:
-        _note(payload, found[0], str((payload.get("tool_input") or {}).get("command") or ""))
-        return found[1]
-    return None
+    if not found:
+        return None
+    if found[0]:  # напоминание к заданию агента в журнал не пишем — это не событие
+        args = payload.get("tool_input") or {}
+        what = args.get("command") or f"Agent {args.get('subagent_type')} {args.get('model') or ''}"
+        _note(payload, found[0], str(what))
+    return found[1]
 
 
 def _decide(payload: dict):
+    if payload.get("tool_name") in ("Agent", "Task"):
+        return None if payload.get("agent_id") else _launch(payload)
     command = str((payload.get("tool_input") or {}).get("command") or "")
     if skips_hooks(command):
         return "no_verify", _deny(NO_VERIFY)
     if not payload.get("agent_id"):
+        sizes = main_contexts(payload)
+        if sizes and _crossed(sizes):
+            text = COORD_NEAR.format(now=sizes[-1] // 1000, stop=STOP_AT // 1000)
+            return "coord_near", _hint(text)
         return None
     reviewer = is_reviewer(payload)
     if wide_run(command, dirs_ok=reviewer):
