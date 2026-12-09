@@ -662,7 +662,8 @@ def page_calls(monkeypatch):
 def test_full_stack_two_broken_addresses_render_once(cached, page_calls):
     """`django.test.Client` на хосте тенанта: настоящий стек middleware (сессия, язык, CSRF,
     переезд адресов). Два анонимных GET на разные битые пути и `Http404` из вьюхи категории —
-    404, без Set-Cookie, один рендер, одно тело, одинаковые `Vary` и `Content-Language`."""
+    404, без Set-Cookie, один рендер, одно тело, одинаковые `Vary` и `Content-Language`.
+    SE-5a.1: nonce CSP подставляется на каждой выдаче — тела сравниваются без него."""
     from django.test import Client
 
     from apps.tenants.tests.factories import DomainFactory
@@ -690,9 +691,18 @@ def test_full_stack_two_broken_addresses_render_once(cached, page_calls):
         # для кэшей значим набор, не порядок
         return {v.strip() for v in resp["Vary"].split(",")}
 
+    def body(resp):
+        found = re.search(r"'nonce-([^']+)'", resp["Content-Security-Policy-Report-Only"])
+        assert found, resp["Content-Security-Policy-Report-Only"]
+        nonce = found.group(1).encode()
+        in_body = set(re.findall(rb'nonce="([^"]*)"', resp.content))
+        assert in_body == {nonce}, "nonce тела расходится с заголовком"
+        return resp.content.replace(nonce, b"X")
+
     assert vary(first) == {"Accept-Language", "Cookie"}
+    assert len({re.search(rb'nonce="([^"]*)"', r.content).group(1) for r in responses}) == 3
     for resp in responses[1:]:
-        assert resp.content == first.content
+        assert body(resp) == body(first)
         assert vary(resp) == vary(first)
         assert resp["Content-Language"] == first["Content-Language"]
 

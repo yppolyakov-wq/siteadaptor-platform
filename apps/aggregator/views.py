@@ -458,8 +458,9 @@ def _beacon_ids(request) -> list[int]:
 @require_POST
 def impression_beacon(request):
     """В5 V5-4: показ карточки в списке (JS-маячок: ≥ 50 % карточки ≥ 1 с). Всегда 204,
-    без cookie и сессии. csrf_exempt — sendBeacon не несёт токен (страницы кэшируются
-    без CSRF, P0-1); вместо токена — same-origin, лимит до БД и белый список pk."""
+    без cookie и сессии. csrf_exempt — sendBeacon не несёт токен: маячок шлёт только номера
+    карточек, без формы (с SE-5a.1 токен в формах кэшированных страниц есть — подставляется на
+    выдаче, но исключение остаётся); вместо токена — same-origin, лимит до БД и белый список pk."""
     resp = HttpResponse(status=204)
     resp["Cache-Control"] = "no-store"
     try:

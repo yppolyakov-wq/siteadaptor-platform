@@ -37,3 +37,17 @@ def seo(request):
     page_type, heading = entry
     ctx = {"heading": str(heading)} if heading else None
     return {"seo_meta": seo_meta.resolve(tenant, page_type, ctx)}
+
+
+def csrf_slot(request):
+    """SE-5a.1: в режиме метки страничного кэша (`pagecache._render_marked`) `{% csrf_token %}`
+    выводит метку вместо токена — токен посетителя подставит `pagecache._fill` на выдаче.
+
+    Стоит ПОСЛЕДНИМ в `TEMPLATES`: перекрывает ключ `csrf_token` встроенного процессора Django
+    (тот подключается всегда и снять его нельзя). Вне режима — и на 404, где метки токена нет, —
+    возвращает `{}`: токен настоящий."""
+    if "csrf" not in getattr(request, "_pagecache_slots", ()):
+        return {}
+    from apps.core import pagecache
+
+    return {"csrf_token": pagecache.CSRF_SLOT}

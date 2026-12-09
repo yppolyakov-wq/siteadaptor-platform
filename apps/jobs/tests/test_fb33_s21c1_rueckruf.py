@@ -767,8 +767,10 @@ def test_anfrage_page_draws_the_block_once_with_state():
 
 
 def test_page_with_block_is_never_cached(settings):
-    """Ответ с формой несёт CSRF-токен — `pagecache` его не кладёт; значит, страницы
-    с ПДн из куки в кэше быть не может, а кэшированной страницы с блоком не бывает."""
+    """Страницы с ПДн из куки `rueckruf` в кэше быть не может. SE-5a.1: держит это уже не токен
+    формы (он теперь метка и кэшу не мешает), а белый список кук `pagecache`: запрос с любой
+    кукой, кроме CSRF и языка, кэш не читает и не пишет. Страница с блоком без куки —
+    общая, она кэшируется (на главной блок запрещён, `HOME_BANNED_BLOCKS`)."""
     from django.core.cache import cache
     from django.http import HttpResponse
 
@@ -796,6 +798,13 @@ def test_page_with_block_is_never_cached(settings):
     second = page(get()).content.decode()
     assert len(calls) == 2  # второй запрос не взят из кэша
     assert "Geheim Name" not in second
+    # SE-5a.1, прямая проверка: общая страница (без куки) в кэше есть, запрос с кукой её не
+    # читает и своим телом не затирает
+    third = page(get()).content.decode()
+    assert len(calls) == 2 and "Geheim Name" not in third and "sfslot-" not in third
+    page(get(_flash(resp)))
+    assert len(calls) == 3, "запрос с кукой взят из кэша"
+    assert "Geheim Name" not in page(get()).content.decode() and len(calls) == 3
 
 
 # ───────── ревью MEDIUM/LOW: сбой уведомления, лимит, next, кука ─────────

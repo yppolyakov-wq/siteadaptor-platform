@@ -103,7 +103,10 @@ friseur — 4, retreat — 3; эти главные сейчас не кэшир
   метки = не кэшировать». **Переписать по решению владельца 2026-12-08** — только `:492` (главная с формой теперь кэшируется,
   токены у двух посетителей разные).
 - 404: `apps/core/tests/test_fb33_m5a_not_found.py:545,570` — на 404 нет форм и CSRF-куки анониму (намеренно) — не трогать (Л9).
-  Остальные файлы с `pagecache` — 17 (справка `codemap`), поведение в них не меняется.
+  Остальные файлы с `pagecache` — 17 (справка `codemap`); смысл меняется (зелёные по другой причине — поправить докстринг/добавить
+  прямую проверку) у `apps/jobs/tests/test_fb33_s21c1_rueckruf.py:769` (мимо кэша из-за куки `rueckruf`), `test_storefront_cache.py:446`,
+  `:351` (ветку `used` через куку больше не достать — прямой `_cacheable` с `used=True`, как `:324`). Читатели `_pack` в тестах —
+  `test_fb33_m5a2_cache_search.py:127`, `test_fb33_k_404_lock.py:104,129` (умолчание `slots=()`).
 - Эталоны: в тестах `PUBLIC_PAGE_CACHE_TTL = 0` (`config/settings/test.py:28`) → декораторы обходят кэш целиком, режим метки
   не включается, а новый процессор вне режима возвращает `{}`. grep по 25 каталогам `golden_*`: 298 файлов с
   `csrfmiddlewaretoken`, все — рендер мимо кэша. Единственный тест с TTL > 0 рядом с эталонами
@@ -118,7 +121,7 @@ friseur — 4, retreat — 3; эти главные сейчас не кэшир
 | Л3 | ответ промаха, НЕ попавший в кэш (кука, `session.modified`, flash, `no_store`, не 200), тоже несёт метку — подставлять на всех путях промаха | `apps/core/pagecache.py:325-330` | вывод | §4 шаг 5; замок «метки нет ни в одном ответе» |
 | Л4 | исключение вьюхи (`Http404`) и ленивый `TemplateResponse`: режим метки и подмена nonce снимаются в `finally`; ленивый рендер идёт уже вне режима | `apps/core/pagecache.py:233-235` | проверено | §4 шаг 2; замок на `Http404` и `TemplateResponse` |
 | Л5 | блок «Rückruf» читает подписанную куку `rueckruf` с именем и телефоном и рисует их в теле; кэш витрины куки не смотрит — сегодня спасает только токен формы | `apps/jobs/public_views.py:387` | проверено | §4 шаг 1: белый список кук (CSRF, язык), иначе мимо кэша; замок с кукой `rueckruf` |
-| Л6 | `session.is_empty()` = True у НЕзагруженной сессии даже с кукой; кэш цел только потому, что `SessionSchemaGuardMiddleware` грузит сессию через `request.user` | `django/contrib/sessions/backends/base.py:185-190` | проверено | белый список кук: кука сессии → мимо кэша; замок через полный стек (`Client`) с корзиной в сессии |
+| Л6 | (исправлено ревью плана) `session.is_empty()` = False при куке сессии валидного формата и без загрузки — такие запросы мимо кэша уже сегодня; пустая сессия снимает свою куку за один запрос | `django/contrib/sessions/backends/base.py:185-190`, `sessions/middleware.py:31-37` | проверено | белый список кук закрывает Л5 (`rueckruf`), купон (`apps/promotions/public_views.py:2889`), переписку (`apps/inbox/public_views.py:70`) и будущие куки; замок через `Client` с корзиной в сессии |
 | Л7 | nonce первого посетителя кэшируется в теле главной и 404; на хите заголовок без nonce | `apps/core/middleware.py:671` | проверено | §3.3: метка nonce во всех трёх декораторах; замок «nonce тела == nonce заголовка на хите» |
 | Л8 | `CSPReportOnlyMiddleware` держит локальный объект `nonce`, а не `request.csp_nonce`: подставлять `str()` исходного объекта (ставит `used`), подмену вернуть | `apps/core/middleware.py:663` | проверено | §4 шаг 2, 5 |
 | Л9 | 404 намеренно без форм и CSRF-куки (боты на битых адресах) | `apps/core/tests/test_fb33_m5a_not_found.py:545` | проверено | в `cached_not_found` — только метка nonce, метки токена нет; старые замки 404 не трогаем |
@@ -187,6 +190,45 @@ friseur — 4, retreat — 3; эти главные сейчас не кэшир
 (`apps/core/tests/test_storefront_cache.py:492`) → «главная с формой кэшируется, токены посетителей разные». Остальные
 замки P0-1 не ослаблять.
 
+### 6.1 Правки ревью плана (`planner`, 2026-12-09; отчёт `scratchpad/review-se5a1/plan.md`) — сильнее текста §4 и §6 выше
+1. **Порядок промаха:** режим метки → `view()` → `finally` (снять режим, вернуть исходный `request.csp_nonce`) → `_cacheable` →
+   `_pack` → `cache.set` → `_fill`. `_fill` до `_pack` кладёт в кэш токен первого посетителя; до `finally` — подставляет метку в
+   себя. Замок: запись в кэше содержит метки и не содержит ни токена, ни nonce первого ответа.
+2. **Метки:** обычные строки `sfslot-<token_hex(16)>`, отдельные для токена и nonce, одной длины, ни одна не префикс другой
+   (замок). Использованные — по `label in response.content` после рендера, не флагами. Объект-метка nonce не вызываемый, без
+   ложных `__len__`/`__bool__`; замок: `{% if request.csp_nonce %}nonce="{{ request.csp_nonce }}"{% endif %}` в режиме рисует метку.
+3. **Белый список кук** — одна функция в `pagecache.py` на оба страничных декоратора, имена из `settings.CSRF_COOKIE_NAME` и
+   `settings.LANGUAGE_COOKIE_NAME` в момент вызова; замок с `override_settings(CSRF_COOKIE_NAME="__Host-csrftoken")`. Старая
+   кука `csrftoken` у браузеров в проде — мимо кэша (цена). Пустое имя куки — чужая.
+4. **404:** режим метки nonce — только вокруг `render()` промаха (`pagecache.py:154`); подстановка — во всех трёх точках
+   возврата (хит `:141-143`, повторное чтение под замком `:151-153`, промах `:162`), `_read_not_found` отдаёт ответ и метки;
+   пути без записи (`:140,145,149`) — без режима. Замки на каждую ветку, включая HEAD-хит и исключение `render()` (уход в `_plain`).
+5. **`Cache-Control: private`** — у любого ответа с подстановкой (токен или nonce). Машинные ресурсы (`machine_resource` ставит
+   `public` и ETag по телу, `apps/core/machine_http.py:23-30`): тело без меток, `get_token` не зван, `private` не появился — замок.
+6. **Формат:** `_pack(response, slots=())` — умолчание сохраняет вызовы в тестах; запись из трёх — хит без меток; старый код
+   запись из четырёх считает промахом (откат безопасен); старые записи после выката несут nonce первого посетителя до TTL —
+   допустимо в режиме отчёта.
+7. **Сбои:** молчаливые `except: pass` вокруг `cache.get`/`cache.set` (`pagecache.py:319-320,329-330,351-352,361-362`) →
+   WARNING с окном на процесс (как `_warn_not_found_cache`); метка, оставшаяся после `_fill`, — ERROR с путём и повторный рендер
+   без режима метки.
+8. **xfail:** strict xfail — только замки, красные до кода (1, 2, 3 в формулировке «запись с меткой есть И ответ без метки», 8,
+   положительная половина 10). Замки 5, 11, отрицательные половины 7 и 10 — обычные сторожевые тесты (до кода зелёные, strict
+   xfail дал бы XPASS).
+9. **Условия замков:** nonce — с явным `override_settings(CSP_REPORT_ONLY="default-src 'self'; script-src 'self' 'unsafe-inline'")`;
+   замки nonce и куки — через `Client` (у `RequestFactory` нет `csp_nonce` и Csrf-middleware); замок 8 — на хите и на промахе.
+10. **Кука CSRF неверного формата** ставит флаг в `process_request` (`django/middleware/csrf.py:401-405`) — промах не кэшируется
+   (безопасно, ожидаемо).
+11. **Нормализаторы эталонов** (`_HEX32`, `_CSRF`, `_NONCE`) скрыли бы утёкшую метку — от утечки держат замок 3 и стенд B
+   (поиск `sfslot-` в сыром теле).
+12. **Ответы владельца 2026-12-09 (вопросы исполнителя A, до кода):** остаток метки после `_fill` ищется полным шаблоном
+   `sfslot-[0-9a-f]{32}` (буквальное «sfslot-» в тексте бизнеса кэшу не мешает); найден — ERROR с окном на процесс, рендер
+   вьюхи заново без режима метки, битая запись удаляется (`cache.delete`). `Cache-Control: private` — у любого ответа с
+   подстановкой, то есть у каждой главной и каждой 404 (nonce есть всегда); предпросмотр дизайна (`private, no-store`) не трогаем.
+13. **Ответ владельца 2026-12-09 после ревью A** (находка трёх ревьюеров: полный шаблон по всему телу даёт атаку текстом
+   бизнеса — кэш общей страницы выключен, двойной рендер, двойной счёт `featured_impressions`): остаток метки ищется только
+   ТОЧНЫМИ метками — метки записи и `CSRF_SLOT`/`NONCE_SLOT` процесса; прочий текст вида `sfslot-<hex32>` — текст. Остальное
+   п.12 (ERROR с окном, рендер без режима, `cache.delete`) — как было. Отменяет «полный шаблон» п.12.
+
 ## 7. Срезы
 
 Волны (по `plan_check`): 1 — P0; 2 — A; 3 — B. Срез A трогает безопасность (CSRF, куки, кэш) → `fable` и полное ревью (T-41).
@@ -196,8 +238,8 @@ friseur — 4, retreat — 3; эти главные сейчас не кэшир
 | Срез | Зависит от | Свои файлы | Общие файлы | Эталоны | Ветка | Модель |
 |---|---|---|---|---|---|---|
 | P0 | — | `docs/se5a1-csrf-cache-plan-2026-12-08.md`, `docs/task-catalog.md`, `docs/roadmap-next-sprints.md` | — | 0 | `claude/fb33-stack21-session21-3-v4lpu4` | opus |
-| A | P0 | `apps/core/pagecache.py:118-365`, `apps/core/context_processors.py`, `config/settings/base.py:235-251`, `apps/aggregator/views.py:457-462`, `apps/core/tests/test_storefront_cache.py:492-523` | `docs/build-log.md`, `docs/project-memory.md`, `docs/pitfalls.md` | 0 | | fable |
-| B | A | `+scripts/se5a1_cache_stand.py` | — | 0 | | sonnet |
+| A | P0 | `apps/core/pagecache.py:118-365`, `apps/core/context_processors.py`, `config/settings/base.py:235-251`, `apps/aggregator/views.py:457-462`, `apps/core/tests/test_storefront_cache.py:492-523`, `+apps/core/tests/test_se5a1_csrf_slot.py`, `apps/jobs/tests/test_fb33_s21c1_rueckruf.py`, `apps/core/tests/test_fb33_m5a2_cache_search.py`, `apps/aggregator/tests/test_portal_pages.py`, `apps/core/machine_http.py`, `apps/tenants/siteconfig.py` | `docs/build-log.md`, `docs/project-memory.md`, `docs/pitfalls.md`, `docs/skill-feedback.md` | 0 | `claude/se5a1-csrf-cache` | fable |
+| B | A | `+scripts/se5a1_cache_stand.py` | — | 0 | `claude/se5a1-csrf-cache` | sonnet |
 
 - **A** — механизм §4, замки §6 первым коммитом (strict xfail), затем код и снятие xfail; докстринги `_cacheable`,
   `cache_storefront_page`, модуля (Л21); комментарий `impression_beacon` (Л20). Гейт — `preflight.py --slice`; ядро → CI.

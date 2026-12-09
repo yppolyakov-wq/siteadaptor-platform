@@ -25378,3 +25378,9 @@ security/silent-failure): тупик в двусторонних прятках,
   перенесён выше M21.10). Roadmap: `22-countdown`, `22-cover-clamp`, `22-cal-9px`, `22-social-title`, `22-anfrage-star`, `22-arrow-names`,
   `22-lightbox-kbd`, `22-menu-nojs`, `22-cal-dim`, `22-quote-nojs`, `22-banner-nonce`, `22-cabinet-smooth`, `22-portal-stars`, `22e-arrows`.
   Передача — `docs/fb33-handoff-2026-11-24.md` §17.
+
+## 2026-12-09 — SE-5a.1: кэш главной витрины и портала — CSRF-токен и nonce CSP вне кэшированного тела (срезы A, B; без миграций)
+- Ветка `claude/se5a1-csrf-cache` от `main` `8211a12`; план `docs/se5a1-csrf-cache-plan-2026-12-08.md` (§6.1 — правки ревью плана и ответы владельца 2026-12-09).
+- A (`apps/core/pagecache.py`, `apps/core/context_processors.py::csrf_slot`, `config/settings/base.py`, `apps/core/machine_http.py`): на промахе тело рисуется с метками `sfslot-<hex32>` вместо токена и nonce, метки хранятся в записи (кортеж из четырёх, старый из трёх — хит без меток); на каждой выдаче `_fill` — свежий `get_token` (маска на ответ) и nonce запроса, `Cache-Control: private`; вход в кэш — только без кук, кроме CSRF и языковой; остаток ищется точными метками (решение владельца) → ERROR с окном, `cache.delete`, рендер без режима; 404 — только метка nonce. Замки — `apps/core/tests/test_se5a1_csrf_slot.py`; по решению переписаны 4 старых теста (передача §18 п.9).
+- B: стенд `scripts/se5a1_cache_stand.py` (standlib, без JS, сторож хита, покрытие приёмников): shop, friseur, retreat, hotel, restaurant, портал Solingen и `/entdecken/Solingen/` — 104 ✓, 0 ✗ дважды подряд; на `origin/main` — 8 ✗ (чувствителен).
+- Ревью: A — `security-reviewer`, `django-reviewer`, `silent-failure-hunter` (opus), второй круг чистый; B — `django-reviewer`, `e2e-runner`, проверка HIGH. Эталоны 0, миграций нет. Передача — `docs/fb33-handoff-2026-11-24.md` §18.
