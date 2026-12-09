@@ -1,0 +1,102 @@
+<section class="my-8 relative" data-hero-slider data-hero-auto="0" data-hero-interval="6" data-banner-block aria-roledescription="Karussell" aria-label="Banner">
+  <div class="cb-box relative overflow-hidden rounded-2xl bg-gray-800 min-h-[34vh]">
+<button type="button" class="hidden absolute right-3 top-3 z-10 h-11 w-11 items-center justify-center rounded-full bg-white/85 text-gray-900 ring-1 ring-black/40 hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white focus-visible:ring-4 focus-visible:ring-black/70" data-hero-toggle data-label-pause="Bannerwechsel anhalten" data-label-play="Bannerwechsel fortsetzen" aria-label="Bannerwechsel anhalten"><span aria-hidden="true" data-hero-toggle-icon>❚❚</span></button>
+<div class="hidden absolute inset-x-2 bottom-2 z-10 mx-auto w-fit flex-wrap justify-center rounded-full bg-black/70 px-1" role="group" aria-label="Banner wählen" data-hero-dots>
+  <button type="button" class="flex h-8 w-8 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white" data-hero-dot aria-label="Banner 1 von 3" aria-current="true"><span class="block h-2.5 rounded-full w-5 bg-white" data-hero-dot-mark></span></button><button type="button" class="flex h-8 w-8 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white" data-hero-dot aria-label="Banner 2 von 3"><span class="block h-2.5 rounded-full w-2.5 bg-white/60" data-hero-dot-mark></span></button><button type="button" class="flex h-8 w-8 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white" data-hero-dot aria-label="Banner 3 von 3"><span class="block h-2.5 rounded-full w-2.5 bg-white/60" data-hero-dot-mark></span></button>
+</div>
+    <div class="absolute inset-0 flex items-center bg-cover bg-center transition-opacity duration-700 motion-reduce:transition-none justify-center text-center text-white "
+         style="background-image:url('/media/hero/a.jpg');" data-hero-slide role="group" aria-label="Banner 1 von 3">
+      <div class="absolute inset-0 bg-black/45"></div>
+      <div class="relative z-[2] px-6 md:px-12 py-10 max-w-3xl rounded-2xl bg-black/60">
+        <h2 class="text-2xl md:text-4xl font-bold drop-shadow-lg">Herbst</h2>
+        <p class="mt-3 md:text-lg whitespace-pre-line text-white drop-shadow">Neue Ernte</p>
+        <a href="/p/1/" class="relative z-[2] inline-block mt-5 rounded-lg px-6 py-2.5 font-medium bg-white text-gray-900 hover:bg-gray-100">Ansehen</a>
+      </div>
+    </div>
+    <div class="absolute inset-0 flex items-center bg-cover bg-center transition-opacity duration-700 motion-reduce:transition-none justify-start text-left text-white opacity-0 pointer-events-none"
+         style="background-image:url('/media/hero/b.jpg');" data-hero-slide aria-hidden="true" inert role="group" aria-label="Banner 2 von 3">
+      <div class="relative z-[2] px-6 md:px-12 py-10 max-w-3xl rounded-2xl bg-black/60">
+        <h2 class="text-2xl md:text-4xl font-bold drop-shadow-lg">Winter</h2>
+      </div>
+    </div>
+    <div class="absolute inset-0 flex items-center bg-cover bg-center transition-opacity duration-700 motion-reduce:transition-none justify-end text-right text-gray-900 opacity-0 pointer-events-none"
+         style="background-image:url('/media/hero/c.jpg');" data-hero-slide aria-hidden="true" inert role="group" aria-label="Banner 3 von 3">
+      <div class="absolute inset-0 bg-white/50"></div>
+      <a href="/x/" class="absolute inset-0 z-[1]" aria-label="Frühling"></a>
+      <div class="relative z-[2] px-6 md:px-12 py-10 max-w-3xl">
+        <h2 class="text-2xl md:text-4xl font-bold ">Frühling</h2>
+        <p class="mt-3 md:text-lg whitespace-pre-line text-gray-900">Hell</p>
+        <a href="/x/" class="relative z-[2] inline-block mt-5 rounded-lg px-6 py-2.5 font-medium bg-gray-900 text-white hover:bg-gray-800">Los</a>
+      </div>
+    </div>
+  </div>
+</section>
+<script>
+(function () {
+  document.querySelectorAll('[data-hero-slider]').forEach(function (s) {
+    if (s.dataset.init) return;
+    s.dataset.init = '1';
+    var slides = [].slice.call(s.querySelectorAll('[data-hero-slide]'));
+    var dots = [].slice.call(s.querySelectorAll('[data-hero-dot]'));
+    if (slides.length < 2) return;
+    var i = 0, timer = null, paused = false;
+    var seconds = Math.min(12, Math.max(4, parseInt(s.dataset.heroInterval, 10) || 6));
+    // DL-13 C6 (NN/g, Baymard: авто-карусель без паузы и на телефоне — потери
+    // кликов): без автопрокрутки на узком экране и при prefers-reduced-motion;
+    // пауза при наведении и фокусе, кнопка паузы (WCAG 2.2.2). FB-33 22a (§11 №9): точка
+    // или стрелка ставит паузу — кнопка остаётся и показывает «fortsetzen».
+    var auto = s.dataset.heroAuto !== '0' && !(window.matchMedia && (window.matchMedia('(max-width: 767px)').matches ||
+                 window.matchMedia('(prefers-reduced-motion: reduce)').matches));
+    var toggle = s.querySelector('[data-hero-toggle]');
+    var icon = s.querySelector('[data-hero-toggle-icon]');
+    function show(n) {
+      slides.forEach(function (sl, k) {
+        sl.classList.toggle('opacity-0', k !== n);
+        sl.classList.toggle('pointer-events-none', k !== n);
+        sl.toggleAttribute('inert', k !== n);
+        // FB-33 22b: скрытый слайд скрыт и от скринридера (на сервере — со 2-го слайда)
+        if (k === n) sl.removeAttribute('aria-hidden'); else sl.setAttribute('aria-hidden', 'true');
+      });
+      dots.forEach(function (d, k) {
+        var mark = d.querySelector('[data-hero-dot-mark]') || d;
+        mark.classList.toggle('bg-white', k === n);
+        mark.classList.toggle('w-5', k === n);
+        mark.classList.toggle('bg-white/60', k !== n);
+        mark.classList.toggle('w-2.5', k !== n);
+        if (k === n) d.setAttribute('aria-current', 'true'); else d.removeAttribute('aria-current');
+      });
+      i = n;
+    }
+    function reveal(el) { if (el) { el.classList.remove('hidden'); el.classList.add('flex'); } }
+    function stop() { if (timer) { clearInterval(timer); timer = null; } }
+    function start() { if (auto && !paused && !timer && !s.contains(document.activeElement)) timer = setInterval(function () { show((i + 1) % slides.length); }, seconds * 1000); }
+    function label() {
+      if (!toggle) return;
+      toggle.setAttribute('aria-label', paused ? toggle.dataset.labelPlay : toggle.dataset.labelPause);
+      if (icon) icon.textContent = paused ? '\u25B6\uFE0E' : '\u275A\uFE0E\u275A\uFE0E';
+    }
+    function manual(n) {
+      stop(); paused = true; label(); show((n + slides.length) % slides.length);
+    }
+    dots.forEach(function (d, k) {
+      d.addEventListener('click', function () { manual(k); });
+    });
+    var prev = s.querySelector('[data-hero-prev]'), next = s.querySelector('[data-hero-next]');
+    if (prev) prev.addEventListener('click', function () { manual(i - 1); });
+    if (next) next.addEventListener('click', function () { manual(i + 1); });
+    if (toggle) toggle.addEventListener('click', function () {
+      paused = !paused; label();
+      if (paused) stop(); else start();
+    });
+    s.addEventListener('mouseenter', stop);
+    s.addEventListener('mouseleave', start);
+    s.addEventListener('focusin', stop);
+    // FB-33 22a (ревью): фокус внутри — не листать (слайд с фокусом стал бы inert); ушёл наружу — снова.
+    s.addEventListener('focusout', function (e) { if (!s.contains(e.relatedTarget)) start(); });
+    reveal(prev); reveal(next); reveal(s.querySelector('[data-hero-dots]'));
+    if (auto) reveal(toggle);
+    show(0);
+    start();
+  });
+})();
+</script>
