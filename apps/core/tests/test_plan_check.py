@@ -576,6 +576,19 @@ def test_slice_without_dependencies_that_is_already_in_the_base_is_a_note(tmp_pa
     # срез С зависимостями, целиком лежащий в базе, — по-прежнему «сверка не выполнена»
     _git(root, "checkout", "-q", "main")
     _git(root, "merge", "-q", "--no-edit", "task")
+    _commit(root, "after.py", "ещё работа в main")
     _git(root, "tag", "-f", "BASE")
     touched, _ = m.touched_by_slice(slices, "BASE", root=root)
     assert m.verify(slices, touched) == ["A: ветка не отличается от базы — сверка не выполнена"]
+
+
+def test_findings_journal_is_not_a_shared_file_of_another_slice():
+    # SE-5a.1: журнал находок записан общим файлом среза A, а строку находки ревью срез B по правилу
+    # цикла кладёт в коммит правки — сверка называла это «тронул общий файл».
+    m = _mod()
+    slices = _plan(
+        "| A | P0 | `a.py` | `docs/skill-feedback.md` | 0 | `task` |",
+        "| B | A | `b.py` | — | 0 | `task` |",
+    )
+    touched = {"A": ["a.py"], "B": ["b.py", "docs/skill-feedback.md"]}
+    assert m.verify(slices, touched) == []

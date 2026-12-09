@@ -383,6 +383,8 @@ def _catalog(path: str) -> bool:
 
 #: T-40: ✅ у своих пунктов срез ставит по правилу владельца («не краснеет — ✅ в roadmap») — не «вне плана».
 LEDGER = "docs/roadmap-next-sprints.md"
+#: журнал находок: строку на находку срез кладёт в коммит правки (правило цикла) — не «общий файл» (T-46.4)
+JOURNAL = "docs/skill-feedback.md"
 
 
 def _is_golden(path: str) -> bool:
@@ -414,7 +416,7 @@ def verify(slices: list[Slice], touched: dict[str, list[str]], plan: str = "") -
             out.append(f"{s.name}: нет прогноза эталонов — сверить число изменённых не с чем")
         goldens = [f for f in files if _is_golden(f)]
         for f in files:
-            if f in goldens or _own_test(f) or _catalog(f) or f in (plan, LEDGER):
+            if f in goldens or _own_test(f) or _catalog(f) or f in (plan, LEDGER, JOURNAL):
                 continue
             if any(r.matches(f) for r in reserved) and not any(o.matches(f) for o in s.shared):
                 out.append(f"{s.name}: тронул общий файл {f} — его правит только координатор")
@@ -492,6 +494,13 @@ def _same_commit(a: str, b: str, root: pathlib.Path) -> bool:
     return out.returncode == 0 and len(revs) == 2 and revs[0] == revs[1]
 
 
+def _in_base(ref: str, base: str, root: pathlib.Path) -> bool:
+    done = subprocess.run(
+        ["git", "merge-base", "--is-ancestor", ref, base], cwd=root, capture_output=True
+    )
+    return done.returncode == 0
+
+
 def _restored(goldens: set[str], first: str, end: str, root: pathlib.Path) -> set[str]:
     """Эталоны, которые срез менял и вернул обратно (T-40: A1b стопки 20 — 25 «изменённых» при итоге 0).
 
@@ -526,7 +535,13 @@ def touched_by_slice(
         if ".." not in ref and _same_commit(_resolve(ref, exists), base, root):
             notes.append(f"{s.name}: совпадает с базой — сверять нечего")
             continue
-        deps = [branches[d] for d in s.deps if branches.get(d)]
+        # T-46.4: зависимость на ТОЙ ЖЕ ветке (срезы задачи идут друг за другом в одной ветке) не
+        # вычитается — иначе у среза не остаётся коммитов; срезы различает ID в теме коммита.
+        deps = [branches[d] for d in s.deps if branches.get(d) and branches[d] != ref]
+        if not s.deps and ".." not in ref and _in_base(_resolve(ref, exists), base, root):
+            # срез без зависимостей (план, P0), сведённый в базу до кода: сверять нечего
+            notes.append(f"{s.name}: уже в базе — сверять нечего")
+            continue
         try:
             commits = _commits(log_args(base, ref, deps, exists), root)
         except subprocess.CalledProcessError as err:
