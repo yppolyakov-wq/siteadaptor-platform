@@ -25,14 +25,19 @@ WORDS = {
         and bool(re.search(r"\b(меняй|пересчитай|принимаю)\b", t))
         and not re.search(r"\bне\s+(меняй|пересчитывай|пересчитай|принимаю)\b", t)
     ),
+    # «продолжай» — снять потолок контекста координатора до следующего сообщения (T-47)
+    "dalshe": lambda t: (
+        bool(re.search(r"\bпродолжай\b", t)) and not re.search(r"\bне\s+продолжай\b", t)
+    ),
 }
 _YES = r"^\s*да\b"
 # Ответ в диалоге вопроса (AskUserQuestion): (о чём вопрос, какой ответ — согласие)
 DIALOG = {
     "svodi": (r"свести|свод|своди", r"\bmain\b", _YES + r"|\bсводи\b"),
     "etalon": (r"эталон|guard_digest", r"", _YES + r"|пересчита|меняй|принима"),
+    "dalshe": (r"контекст|потолок", r"", _YES + r"|продолжай"),
 }
-HINT = {"svodi": "своди", "etalon": "эталоны меняй"}
+HINT = {"svodi": "своди", "etalon": "эталоны меняй", "dalshe": "продолжай"}
 
 
 def _text(row: dict) -> str:
