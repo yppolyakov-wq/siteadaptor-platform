@@ -234,7 +234,7 @@ friseur — 4, retreat — 3; эти главные сейчас не кэшир
 | Срез | Зависит от | Свои файлы | Общие файлы | Эталоны | Ветка | Модель |
 |---|---|---|---|---|---|---|
 | P0 | — | `docs/se5a1-csrf-cache-plan-2026-12-08.md`, `docs/task-catalog.md`, `docs/roadmap-next-sprints.md` | — | 0 | `claude/fb33-stack21-session21-3-v4lpu4` | opus |
-| A | P0 | `apps/core/pagecache.py:118-365`, `apps/core/context_processors.py`, `config/settings/base.py:235-251`, `apps/aggregator/views.py:457-462`, `apps/core/tests/test_storefront_cache.py:492-523` | `docs/build-log.md`, `docs/project-memory.md`, `docs/pitfalls.md` | 0 | `claude/se5a1-csrf-cache` | fable |
+| A | P0 | `apps/core/pagecache.py:118-365`, `apps/core/context_processors.py`, `config/settings/base.py:235-251`, `apps/aggregator/views.py:457-462`, `apps/core/tests/test_storefront_cache.py:492-523`, `+apps/core/tests/test_se5a1_csrf_slot.py`, `apps/jobs/tests/test_fb33_s21c1_rueckruf.py` | `docs/build-log.md`, `docs/project-memory.md`, `docs/pitfalls.md` | 0 | `claude/se5a1-csrf-cache` | fable |
 | B | A | `+scripts/se5a1_cache_stand.py` | — | 0 | `claude/se5a1-csrf-cache` | sonnet |
 
 - **A** — механизм §4, замки §6 первым коммитом (strict xfail), затем код и снятие xfail; докстринги `_cacheable`,

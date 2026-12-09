@@ -248,6 +248,9 @@ TEMPLATES = [
                 "apps.aggregator.context.platform_legal",  # T-8.8: Impressum/Datenschutz
                 # SEO-1: title/description витрины из движка мета-заготовок.
                 "apps.core.context_processors.seo",
+                # SE-5a.1: метка вместо CSRF-токена на промахе кэша страниц. ПОСЛЕДНИМ:
+                # перекрывает `csrf_token` встроенного процессора (замок test_se5a1_csrf_slot).
+                "apps.core.context_processors.csrf_slot",
             ],
         },
     },

@@ -36,7 +36,6 @@ SLOT = re.compile(rb"sfslot-")
 _TOKEN = re.compile(r'name="csrfmiddlewaretoken" value="([^"]+)"')
 _NONCE = re.compile(r'nonce="([^"]*)"')
 _DECORATORS = [pagecache.cache_storefront_page, pagecache.cache_public_page]
-red = pytest.mark.xfail(strict=True, reason="SE-5a.1 A: поведения ещё нет")
 
 
 def _render(source, request):
@@ -109,7 +108,6 @@ def _only_record():
 # ── 1–2. Страница с формой кэшируется, токен у каждого свой ─────────────────────────
 
 
-@red
 @pytest.mark.parametrize("decorator", _DECORATORS)
 @override_settings(**ON)
 def test_page_with_form_is_cached_and_record_holds_slots_not_secrets(decorator):
@@ -130,7 +128,6 @@ def test_page_with_form_is_cached_and_record_holds_slots_not_secrets(decorator):
         assert len(_tokens(response)) == 2 and len(set(_tokens(response))) == 1
 
 
-@red
 @pytest.mark.parametrize("decorator", _DECORATORS)
 @override_settings(**ON)
 def test_two_visitors_get_own_tokens_cookies_and_can_post(decorator):
@@ -151,7 +148,6 @@ def test_two_visitors_get_own_tokens_cookies_and_can_post(decorator):
     assert _post_ok(_tokens(again)[0], _csrf_cookie(a))
 
 
-@red
 @pytest.mark.parametrize("decorator", _DECORATORS)
 @override_settings(**ON)
 def test_get_token_is_called_once_per_response(decorator):
@@ -196,7 +192,6 @@ def _uncached_status(request):
     return HttpResponse(_render(PAGE, request), status=410)
 
 
-@red
 @pytest.mark.parametrize("decorator", _DECORATORS)
 @pytest.mark.parametrize(
     "inner",
@@ -247,7 +242,6 @@ def test_http404_and_lazy_response_leave_no_mode_behind(decorator):
     assert not [k for k in cache._cache if "page2:" in k]
 
 
-@red
 @pytest.mark.parametrize("decorator", _DECORATORS)
 @override_settings(**ON)
 def test_nonce_is_swapped_only_while_the_view_runs(decorator):
@@ -273,11 +267,7 @@ def test_nonce_is_swapped_only_while_the_view_runs(decorator):
 @pytest.mark.parametrize("decorator", _DECORATORS)
 @pytest.mark.parametrize(
     "name",
-    # кука сессии уводит мимо кэша и сегодня (`is_empty()` ложно при ключе) — сторож
-    [
-        "sessionid",
-        *(pytest.param(n, marks=red) for n in ("rueckruf", "messages", "coupon", "", "csrftoken2")),
-    ],
+    ["sessionid", "rueckruf", "messages", "coupon", "", "csrftoken2"],
 )
 @override_settings(**ON)
 def test_foreign_cookie_neither_reads_nor_writes_cache(decorator, name):
@@ -292,7 +282,6 @@ def test_foreign_cookie_neither_reads_nor_writes_cache(decorator, name):
     assert len(calls) == 3, "запрос с чужой кукой прочитал кэш"
 
 
-@red
 @pytest.mark.parametrize("decorator", _DECORATORS)
 @override_settings(**ON)
 def test_csrf_and_language_cookies_keep_the_cache(decorator):
@@ -305,7 +294,6 @@ def test_csrf_and_language_cookies_keep_the_cache(decorator):
     assert len(calls) == 1
 
 
-@red
 @pytest.mark.parametrize("decorator", _DECORATORS)
 @override_settings(**ON, CSRF_COOKIE_NAME="__Host-csrftoken")
 def test_cookie_names_come_from_settings_at_call_time(decorator):
@@ -349,7 +337,7 @@ def test_machine_resource_is_byte_identical_and_untouched():
         return JsonResponse({"items": [1, 2], "note": "sfslot"})
 
     view = machine_resource(pagecache.cache_public_page(feed))
-    with mock.patch("django.middleware.csrf.get_token") as spy:
+    with mock.patch.object(pagecache, "get_token") as spy:
         first, second = _send(view), _send(view)
     assert len(calls) == 1 and not spy.called
     assert first.content == second.content == b'{"items": [1, 2], "note": "sfslot"}'
@@ -373,7 +361,6 @@ def _nf_page(calls):
     return render
 
 
-@red
 @override_settings(**ON)
 def test_not_found_hit_carries_own_nonce_and_no_csrf():
     cache.clear()
@@ -395,7 +382,6 @@ def test_not_found_hit_carries_own_nonce_and_no_csrf():
     assert len(nonces) == 4
 
 
-@red
 @override_settings(**ON)
 def test_not_found_reread_under_lock_is_filled():
     """§6.1 п.4: запись появилась между промахом и замком — вторая точка возврата."""
@@ -465,7 +451,6 @@ def test_not_found_mode_has_no_csrf_slot():
 # ── 8, 10. Nonce и Cache-Control ───────────────────────────────────────────────────
 
 
-@red
 @pytest.mark.parametrize("decorator", _DECORATORS)
 @override_settings(**ON)
 def test_nonce_in_body_equals_header_on_miss_and_hit(decorator):
@@ -483,7 +468,6 @@ def test_nonce_in_body_equals_header_on_miss_and_hit(decorator):
     assert len(set(bodies)) == 3
 
 
-@red
 @pytest.mark.parametrize("decorator", _DECORATORS)
 @override_settings(**ON)
 def test_filled_response_is_private_and_length_is_right(decorator):
@@ -543,7 +527,6 @@ def test_pack_default_keeps_callers_working():
     assert pagecache._pack(response)[:3] == (b"x", "text/html; charset=utf-8", "")
 
 
-@red
 @pytest.mark.parametrize("decorator", _DECORATORS)
 @override_settings(**ON)
 def test_record_of_another_process_is_filled_by_its_own_slots(decorator):
@@ -561,7 +544,6 @@ def test_record_of_another_process_is_filled_by_its_own_slots(decorator):
     assert _NONCE.findall(response.content.decode())[0] == _header_nonce(response)
 
 
-@red
 def test_slots_are_distinct_unguessable_and_same_length():
     """§6.1 п.2: две строки `sfslot-<hex32>`, одной длины, ни одна не префикс другой."""
     csrf, nonce = pagecache.CSRF_SLOT, pagecache.NONCE_SLOT
@@ -570,7 +552,6 @@ def test_slots_are_distinct_unguessable_and_same_length():
         assert isinstance(label, str) and pagecache.SLOT_RE.fullmatch(label.encode())
 
 
-@red
 @pytest.mark.parametrize("decorator", _DECORATORS)
 @pytest.mark.parametrize(
     "slots",
@@ -618,7 +599,6 @@ def test_record_with_broken_slots_is_a_miss(decorator, slots):
     assert calls == [1] and response.content == b"<p>fresh</p>"
 
 
-@red
 @pytest.mark.parametrize("decorator", _DECORATORS)
 @override_settings(**ON)
 def test_plain_prefix_in_business_text_is_not_a_failure(decorator, caplog):
@@ -633,7 +613,6 @@ def test_plain_prefix_in_business_text_is_not_a_failure(decorator, caplog):
     assert len(calls) == 1 and not caplog.records
 
 
-@red
 @pytest.mark.parametrize("decorator", _DECORATORS)
 @override_settings(**ON)
 def test_cache_backend_failure_warns_and_page_still_renders(decorator, caplog):
@@ -652,7 +631,6 @@ def test_cache_backend_failure_warns_and_page_still_renders(decorator, caplog):
     assert len(caplog.records) == 2, "по одной записи на операцию (get, set) за окно"
 
 
-@red
 @override_settings(**ON)
 def test_hit_without_csp_nonce_fills_empty_string():
     """§6.1 п.12: у запроса нет `csp_nonce` (RequestFactory) — пустая строка, без ERROR."""
@@ -667,7 +645,6 @@ def test_hit_without_csp_nonce_fills_empty_string():
 # ── Процессор ──────────────────────────────────────────────────────────────────────
 
 
-@red
 def test_csrf_slot_processor_is_last_and_silent_outside_the_mode():
     """Л1: свой процессор стоит последним и вне режима метки ключ `csrf_token` не трогает."""
     from apps.core import context_processors
@@ -741,7 +718,6 @@ def test_two_misses_of_real_home_are_equal_after_normalization():
     assert _normalized(first) == _normalized(second)
 
 
-@red
 @pytest.mark.django_db
 @override_settings(**ON, ROOT_URLCONF="config.urls_tenant")
 def test_real_home_hit_serves_own_token_and_nonce():

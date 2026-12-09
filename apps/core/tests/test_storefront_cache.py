@@ -379,6 +379,13 @@ def test_flash_message_from_cookie_rendered_in_body_is_not_cached(decorator):
     second = view(plain)
     assert calls["n"] == 2
     assert b"4711" not in second.content
+    # SE-5a.1: запрос с кукой `messages` теперь идёт мимо кэша уже на входе (белый список кук),
+    # до `_cacheable` он не доходит — признак `used` проверяем напрямую, чтобы замок не стал
+    # зелёным по другой причине
+    shown = req_with_flash()
+    body = HttpResponse(", ".join(m.message for m in shown._messages))
+    assert shown._messages.used and not shown._messages.added_new
+    assert pagecache._cacheable(shown, body) is False
 
 
 @pytest.mark.parametrize("decorator", _DECORATORS)
@@ -451,6 +458,10 @@ def test_real_storefront_home_is_still_cached_by_default():
     `HttpResponse("x")`). Замер: дефолтный конфиг + активный orders + товар в
     наличии → токена в теле НЕТ, страница кэшируется. Замок фиксирует именно это:
     если главная начнёт рендерить форму, тест покраснеет и цена станет видимой.
+
+    SE-5a.1: форма кэшу больше не мешает (метка вместо токена — см. следующий тест), так что
+    «токена в теле нет» здесь — замер разметки по умолчанию, а не условие кэша: ответ без
+    токена не зовёт `get_token` и не выдаёт анониму CSRF-куку.
     """
     from django.contrib.sessions.middleware import SessionMiddleware
     from django.test import RequestFactory
@@ -489,14 +500,17 @@ def test_real_storefront_home_is_still_cached_by_default():
 
 @pytest.mark.django_db
 @override_settings(CACHES=LOCMEM, PUBLIC_PAGE_CACHE_TTL=60, ROOT_URLCONF="config.urls_tenant")
-def test_real_storefront_home_with_a_form_is_not_cached():
-    """Обратная сторона того же замка на живой странице: как только на главной
-    появляется форма с токеном (C-блок подписки), страница становится
-    персональной и в общий кэш не попадает."""
+def test_real_storefront_home_with_a_form_is_cached_with_own_tokens():
+    """SE-5a.1 (решение владельца 2026-12-08; раньше — «с формой не кэшируется»): главная с
+    формой (C-блок подписки) кэшируется, а токен у каждого посетителя свой — в записи вместо
+    него метка, токен подставляется на выдаче. Подробные замки — `test_se5a1_csrf_slot.py`."""
+    from unittest.mock import patch
+
     from django.contrib.sessions.middleware import SessionMiddleware
     from django.test import RequestFactory
 
     from apps.promotions import public_views
+    from apps.tenants import siteconfig
     from apps.tenants.tests.factories import TenantFactory
 
     cache.clear()
@@ -516,9 +530,25 @@ def test_real_storefront_home_with_a_form_is_not_cached():
         request.tenant = tenant
         return request
 
-    body = public_views.storefront_home(req()).content.decode()
-    assert "csrfmiddlewaretoken" in body, "секция заявки не отрисовала форму — замок бессмыслен"
-    assert cache.get("sfpage2:testserver:public:/:de:v0") is None
+    token = re.compile(r'name="csrfmiddlewaretoken" value="([^"]+)"')
+    first_req = req()
+    first = public_views.storefront_home(first_req).content.decode()
+    assert token.search(first), "секция заявки не отрисовала форму — замок бессмыслен"
+    record = cache.get("sfpage2:testserver:public:/:de:v0")
+    assert record is not None, "главная с формой не легла в кэш"
+    assert token.search(first).group(1).encode() not in record[0], "в записи — токен посетителя"
+    assert ("csrf", pagecache.CSRF_SLOT) in record[3] and pagecache.CSRF_SLOT not in first
+
+    with patch.object(siteconfig, "normalize", side_effect=AssertionError("вьюха вызвана")):
+        second_req = req()
+        second = public_views.storefront_home(second_req).content.decode()
+    assert pagecache.CSRF_SLOT not in second
+    assert token.search(second).group(1) != token.search(first).group(1)
+    # секрет у каждого свой, и куку ему выдаст CsrfViewMiddleware (флаг стоит)
+    assert first_req.META["CSRF_COOKIE"] != second_req.META["CSRF_COOKIE"]
+    assert (
+        first_req.META["CSRF_COOKIE_NEEDS_UPDATE"] and second_req.META["CSRF_COOKIE_NEEDS_UPDATE"]
+    )
 
 
 @pytest.mark.parametrize("decorator", _DECORATORS)
