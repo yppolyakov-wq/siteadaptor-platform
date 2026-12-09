@@ -175,13 +175,37 @@ REPEATABLE_BLOCKS = (
     # так называется фикс-секция главной).
     "textpage",
     "contact_card",
+    # FB-33 стопка 21 (21b, P2-5, ответ 6): «Visitenkarte» — вид семьи «Kontakt & Öffnungszeiten»:
+    # карточка «So finden Sie uns» (та, что рядом с формой заявки) блоком на любой странице
+    "visitenkarte",
+    # FB-33 стопка 21 (21c2, P2-5, ответы 7 и 20): «Rückruf» — форма «перезвоните мне» блоком
+    # на любой странице, кроме главной и страниц без полей ввода (`banned_blocks`); своих
+    # данных нет; рисуется только при включённом модуле заявок
+    "rueckruf",
     # FB-33 M2c: «Schnellzugriff» — плитки-входы (запись, звонок, маршрут…) отдельным
     # блоком, а не внутри баннера (решение владельца 2026-11-19)
     "quick_links",
     # FB-33 M5a: «Suche» — поле поиска по сайту (GET `?q=` на адрес поиска витрины); в
     # «+ Block» предлагается только на странице 404 (`block_catalog.LibraryEntry.only`)
     "site_search",
+    # FB-33 стопка 21 (21d2): полосы страницы акций — «Empfohlen», «Endet bald», «Demnächst» —
+    # блоками на других страницах; на самой странице акций это её строки (`PROMO_STRIP_KEYS`)
+    "promo_featured",
+    "promo_ending",
+    "promo_upcoming",
 )
+#: FB-33 стопка 21 (21d2): ключи полос; на хосте `promos` они — встроенные строки (одна на
+#: ключ, без id и данных), блоками там их не ставят (`banned_blocks`, ревью плана №11)
+PROMO_STRIP_KEYS = ("promo_featured", "promo_ending", "promo_upcoming")
+#: FB-33 стопка 21 (21c2): блок «Rückruf» и страница, где он стоит умолчанием (`page_rows`)
+RUECKRUF_BLOCK = "rueckruf"
+RUECKRUF_HOST = "anfrage"
+#: постоянный id строки по умолчанию: черновик «Seitenaufbau» сам не «меняется»; у блока с
+#: этим id якорь и id полей прежние (`#rueckruf`, `id_rc_name` — `apps/jobs/public_views.py`)
+RUECKRUF_DEFAULT_ID = "rr-anfrage"
+#: C-блоки с полями ввода, которых нет на главной: токен CSRF выключил бы кэш главной
+#: (ответ 20: на главной — плитка-ссылка «Rückruf anfordern» на страницу с формой)
+HOME_BANNED_BLOCKS = frozenset({RUECKRUF_BLOCK})
 #: FB-27 R6: варианты карточки контактов (пусто — карточка в две колонки).
 CONTACT_STYLES = ("split", "map_first", "compact")
 # LB-1: легаси-ключи C-блоков → канонический тип. Псевдоним принимается на ВСЕХ
@@ -576,6 +600,12 @@ def _clean_textpage(d: dict) -> dict:
     }
 
 
+def _contact_style(d: dict) -> dict:
+    """Вид карточки контактов (`CONTACT_STYLES`); у «Visitenkarte» — запомненный от «Karte»
+    (FB-33 стопка 21, 21b): смена вида туда и обратно вид карты не теряет."""
+    return {"style": d["style"]} if d.get("style") in CONTACT_STYLES else {}
+
+
 def _photo_side(d: dict) -> dict:
     return {"side": d["side"]} if d.get("side") in ("left", "right") else {}
 
@@ -648,7 +678,28 @@ _INACTIVE_DONORS = {
     "text": _clean_textpage,
     "image_text": _clean_textpage,
     "textpage": _own_text_remembered,
+    "visitenkarte": _contact_style,  # FB-33 стопка 21 (21b)
 }
+
+
+#: FB-33 стопка 21 (M0-9, ответ 12): «Fotos zeigen» галереи — сколько фото показать (нет ключа — все).
+GALLERY_PHOTO_COUNTS = (3, 4, 6, 8, 9, 12)
+
+
+def gallery_view_settings(d: dict) -> dict:
+    """«Fotos zeigen» и «Abstand» галереи (ссылочный блок и секция главной): ключи только при
+    выборе владельца. `photos` — число из `GALLERY_PHOTO_COUNTS`; `gap` — ось `layout.gap`
+    (`LAYOUT_GAPS`), у блока без ключа — как у секции главной."""
+    out = {}
+    try:
+        photos = int(d.get("photos") or 0)
+    except (TypeError, ValueError):
+        photos = 0
+    if photos in GALLERY_PHOTO_COUNTS:
+        out["photos"] = photos
+    if d.get("gap") in _LAYOUT_GAPS:
+        out["gap"] = d["gap"]
+    return out
 
 
 def _clean_cblock_own(key: str, d: dict) -> dict:
@@ -663,6 +714,10 @@ def _clean_cblock_own(key: str, d: dict) -> dict:
         out = {"style": style} if style and style in SECTION_STYLES.get(base, ()) else {}
         if key == "faq_ref" and d.get("source") == "object":
             out["source"] = "object"  # FB-33 M2b-2b: свои вопросы объекта (нет ключа — общие)
+        if key == "gallery_ref":
+            out.update(
+                gallery_view_settings(d)
+            )  # FB-33 стопка 21 (M0-9): «Fotos zeigen», «Abstand»
         return out
     if key == "quick_links":
         # FB-33 M3-5b: набор + скрытые плашки и свои подписи (только ключи набора)
@@ -716,7 +771,13 @@ def _clean_cblock_own(key: str, d: dict) -> dict:
     if key == "textpage":
         return _clean_textpage(d)
     if key == "contact_card":
-        return {"style": d["style"]} if d.get("style") in CONTACT_STYLES else {}
+        return _contact_style(d)
+    if key == "visitenkarte":
+        return {}  # своих данных нет: карточка из настроек бизнеса; вид «Karte» помнится (ниже)
+    if key in PROMO_STRIP_KEYS:
+        return {}  # FB-33 21d2: своих данных нет — выборка общая (`promo_parts.strip_data`)
+    if key == RUECKRUF_BLOCK:
+        return {}  # FB-33 21c2: своих данных нет — тексты формы общие, поля не настраиваются
     if key == "spacer":
         # ST-7a: высота отступа — только НЕ-дефолтные валидные значения
         # ("" = py-6 как раньше → ключа нет, старые конфиги байт-в-байт).
@@ -1376,6 +1437,11 @@ CBLOCK_LABELS = {
     "banner": _("Banner"),
     "textpage": _("Textseite"),
     "contact_card": _("Kontakt & Öffnungszeiten"),
+    "visitenkarte": _("Visitenkarte"),  # FB-33 стопка 21 (21b)
+    "rueckruf": _("Rückruf"),  # FB-33 стопка 21 (21c2)
+    "promo_featured": _("Empfohlen"),  # FB-33 стопка 21 (21d2)
+    "promo_ending": _("Endet bald"),
+    "promo_upcoming": _("Demnächst"),
     "quick_links": _("Schnellzugriff"),
     "site_search": _("Suche"),
     "faq_ref": _("FAQ anzeigen"),
@@ -1785,7 +1851,8 @@ def page_builtin_keys(host) -> frozenset:
         # FB-32 S6f: и якоря разделов детали акции («Weitere Aktionen») — их рисует страница
         from apps.core import detail_parts
 
-        return frozenset(surface.keys()) | detail_parts.anchor_keys(host)
+        keys = frozenset(surface.keys()) | detail_parts.anchor_keys(host)
+        return keys | frozenset(PROMO_STRIP_KEYS) if host == "promos" else keys
     # FB-31 P5: строки-якоря разделов детали (порядок и видимость — в `<module>_detail`)
     from apps.core import detail_parts
 
@@ -1921,7 +1988,33 @@ def main_list_sequence(host, blocks) -> list:
             pinned[key] = row or {"key": key, "enabled": True}
         if CATALOG_HEAD_KEY in pinned:
             blocks.insert(0, pinned.pop(CATALOG_HEAD_KEY))
+        # FB-33 стопка 21 (21d2, проверочный круг M1): витрина рисует полосы вплотную к ★ —
+        # над списком после всех блоков над ним, под списком до всех блоков под ним; схема
+        # показывает их там же (шаг через C-блок на своей стороне ★ порядка не меняет)
+        star = next((i for i, b in enumerate(blocks) if is_main_marker(b)), None)
+        if host == "promos" and star is not None:
+
+            def _is_strip(b):
+                return not b.get("id") and b.get("key") in PROMO_STRIP_KEYS
+
+            top, bottom = blocks[:star], blocks[star + 1 :]
+            blocks = [
+                *[b for b in top if not _is_strip(b)],
+                *[b for b in top if _is_strip(b)],
+                blocks[star],
+                *[b for b in bottom if _is_strip(b)],
+                *[b for b in bottom if not _is_strip(b)],
+            ]
         at = next((i for i, b in enumerate(blocks) if is_main_marker(b)), None)
+        # FB-33 стопка 21 (21d2, ревью M4): полосы прямо над ★ витрина рисует под навигацией
+        # групп (в сетке списка) — навигация встаёт над ними
+        while (
+            host == "promos"
+            and at
+            and not blocks[at - 1].get("id")
+            and blocks[at - 1].get("key") in PROMO_STRIP_KEYS
+        ):
+            at -= 1
         for row in pinned.values():
             if at is None:
                 blocks.insert(0, row)
@@ -1953,7 +2046,59 @@ def page_rows(config: dict, host: str) -> list:
         from apps.core import not_found_page
 
         return not_found_page.default_rows()
-    return list(blocks.get(host) or [])
+    rows = list(blocks.get(host) or [])
+    # FB-33 стопка 21 (21c2, ревью плана №4): «Anfrage» без строки «Rückruf» (старый конфиг,
+    # страницу не правили) — блок стоит умолчанием в хвосте, как раньше его ставил шаблон;
+    # строка сохранена, в том числе скрытая, — ровно она. Переноса данных нет.
+    if host == RUECKRUF_HOST and not any(
+        isinstance(b, dict) and b.get("key") == RUECKRUF_BLOCK for b in rows
+    ):
+        rows.append(rueckruf_default_row())
+    # FB-33 стопка 21 (21d2, ревью плана №5; ревью среза H1/M4): «Promos» без строк полос
+    # (старый конфиг) — полосы стоят умолчанием сразу ПЕРЕД маркером списка: витрина рисует
+    # строки полос до ★ над списком (как их рисовал шаблон), после ★ — под ним. Маркера нет
+    # (неявный ★ стоит первым, блоки под списком) — полосы и ★ встают в начало. Строка
+    # сохранена, в том числе скрытая, — ровно она. Переноса данных нет (деплой-шаг
+    # `page_axes_migration.template_rows` умолчания не материализует).
+    if host == "promos" and not any(
+        isinstance(b, dict) and b.get("key") in PROMO_STRIP_KEYS for b in rows
+    ):
+        defaults = [promo_strip_row(key) for key in PROMO_STRIP_DEFAULT_ORDER]
+        at = next((i for i, b in enumerate(rows) if is_main_marker(b)), None)
+        if at is None:
+            rows[0:0] = [*defaults, {"key": MAIN_LIST_KEY}]
+        else:
+            rows[at:at] = defaults
+    return rows
+
+
+#: порядок полос по умолчанию на странице акций: выделенное, срочное, будущее
+PROMO_STRIP_DEFAULT_ORDER = PROMO_STRIP_KEYS
+
+
+def promo_strip_row(key: str, enabled: bool = True) -> dict:
+    """Встроенная строка полосы страницы акций в хранимой форме (свежая копия)."""
+    return {"key": key, "enabled": bool(enabled)}
+
+
+def rueckruf_visible_row(config: dict) -> dict | None:
+    """Первая ВИДИМАЯ строка «Rückruf» страницы «Anfrage» (с умолчанием строк хоста): включена
+    и не скрыта ни на одном устройстве. Её якорь — единственное место, куда можно вести
+    плитку «Rückruf anfordern», GET приёмника и его запасной переход; нет строки — `None`."""
+    for row in page_rows(config, RUECKRUF_HOST):
+        if (
+            isinstance(row, dict)
+            and row.get("key") == RUECKRUF_BLOCK
+            and row.get("enabled", True)
+            and not row.get("hidden_on")
+        ):
+            return row
+    return None
+
+
+def rueckruf_default_row() -> dict:
+    """Строка «Rückruf» страницы «Anfrage» по умолчанию — в хранимой форме (свежая копия)."""
+    return _clean_cblock({"key": RUECKRUF_BLOCK, "id": RUECKRUF_DEFAULT_ID, "enabled": True})
 
 
 def shared_category_host(config: dict) -> str:
@@ -2052,10 +2197,24 @@ def _log_dropped(key: str, host: str) -> None:
 NOT_FOUND_ONLY_BLOCKS = frozenset({"site_search"})
 
 
+#: FB-33 стопка 21 (21b, ревью плана №19 и ревью среза): страницы, где визитка уже стоит
+#: колонкой шаблона (`anfrage.html`, `message_contact.html`, `promotion_detail.html`) — блок
+#: «Visitenkarte» дублировал бы её (сверка с шаблонами — замок `test_fb33_s21_21b`)
+CARD_COLUMN_HOSTS = ("anfrage", "message", "promo_detail")
+
+
 def banned_blocks(host: str) -> frozenset:
     """Блоки, которых на хосте нет: у подтверждения — блоки с полями ввода, у страницы 404 —
     они же и «Liste»; «Suche» (`NOT_FOUND_ONLY_BLOCKS`) — везде, кроме 404 (главная —
-    `"home"`). Один вопрос для normalize, показа и «+ Block»."""
+    `"home"`); «Rückruf» — ещё и на главной (`HOME_BANNED_BLOCKS`: форма с токеном CSRF
+    выключила бы её кэш); «Visitenkarte» — на хостах с колонкой визитки (`CARD_COLUMN_HOSTS`). Один
+    вопрос для normalize, показа и «+ Block». Хост своей структуры объекта (`promo:<hex>`)
+    отвечает запретами хоста своего типа (`promo_detail`) — проверочный круг 21b."""
+    if is_object_host(host):
+        from apps.core import object_structure
+
+        kind = object_structure.KINDS.get(host.split(":", 1)[0])
+        host = (kind.shared if kind is not None else "") or host
     if host == "not_found":
         from apps.core import not_found_page
 
@@ -2064,6 +2223,16 @@ def banned_blocks(host: str) -> frozenset:
         from apps.core.confirmation_page import FORM_BLOCKS
 
         return FORM_BLOCKS | NOT_FOUND_ONLY_BLOCKS
+    if host == "promos":  # 21d2: на странице акций полосы — её строки, не C-блоки
+        return NOT_FOUND_ONLY_BLOCKS | frozenset(PROMO_STRIP_KEYS)
+    if host == "promo_group" or is_promo_group_host(host):
+        # 21d2 (ревью M3, LB-3): на странице группы акций полосы всего магазина дублировали бы
+        # выдачу — как блоки «Liste» с акциями, которые там прячет `pb_hide_promo_lists`
+        return NOT_FOUND_ONLY_BLOCKS | frozenset(PROMO_STRIP_KEYS)
+    if host == "home":
+        return NOT_FOUND_ONLY_BLOCKS | HOME_BANNED_BLOCKS
+    if host in CARD_COLUMN_HOSTS:
+        return NOT_FOUND_ONLY_BLOCKS | {"visitenkarte"}
     return NOT_FOUND_ONLY_BLOCKS
 
 
@@ -2113,7 +2282,13 @@ def normalize_page_blocks(raw) -> dict:
             # FB-31 P0: встроенная строка-список (как на главной) — одна на ключ, чистится
             # тем же `_section_entry`, что секции главной.
             bkey = item.get("key") if isinstance(item, dict) else None
-            if bkey in builtin_ok:
+            # FB-33 стопка 21 (21d2): строка полосы акций — ключ и «включена»; скрытая хранится
+            if bkey in PROMO_STRIP_KEYS and key == "promos" and not item.get("id"):
+                if bkey not in builtin_seen:
+                    builtin_seen.add(bkey)
+                    blocks.append(promo_strip_row(bkey, item.get("enabled", True)))
+                continue
+            if bkey in builtin_ok and not (bkey in PROMO_STRIP_KEYS and item.get("id")):
                 if bkey not in builtin_seen:
                     builtin_seen.add(bkey)
                     if bkey == "categories":
@@ -2274,6 +2449,9 @@ _LAYOUT_WIDTHS = ("contained", "full")
 #: Ширины встроенной секции главной: вид контейнера + доли (FB-29.5).
 SECTION_WIDTHS = (*_LAYOUT_WIDTHS, "w23", "w12", "w13")
 _LAYOUT_GAPS = ("sm", "md", "lg")
+#: FB-33 стопка 21 (M0-9): «Abstand» в окне блока — та же ось `layout.gap`, подписи макета
+LAYOUT_GAPS = _LAYOUT_GAPS
+LAYOUT_GAP_LABELS = {"sm": _("klein"), "md": _("mittel"), "lg": _("groß")}
 
 # SE-3a: микрошаблоны «Quick styles» — готовые облики секции-сетки (комбинация
 # существующего layout-пресета + visual radius/shadow/padding). Применяются на
@@ -3007,6 +3185,17 @@ _PRESENCE_ORDER_MODULES = frozenset({"booking", "combo", "page"})  # M6d1: ре�
 UNPINNED_ORDER_MODULES = ("combo", "page")
 
 
+#: FB-33 стопка 21 (P2-4): виды раздела «Weitere Termine» детали события — ключ в
+#: `config["event_detail"]`; "" (без ключа) = «Zeilen», как сегодня. Подписи — `EVENT_DATES_VIEW_LABELS`.
+EVENT_DATES_VIEW_KEY = "dates_view"
+EVENT_DATES_VIEWS = ("kacheln", "kalender")
+EVENT_DATES_VIEW_LABELS = {
+    "": _("Zeilen"),
+    "kacheln": _("Kacheln"),
+    "kalender": _("Kalender"),
+}
+
+
 def normalize_detail_sections(raw, module: str) -> dict:
     """Привести `config['<module>_detail']` к нормальному виду по реестру:
     orderable-модуль (event) → {order:[known], hidden:[known]}; hide-only (product) →
@@ -3041,6 +3230,10 @@ def normalize_detail_sections(raw, module: str) -> dict:
         out = {"order": order, "hidden": hidden}
     if d.get("layout") in DETAIL_LAYOUTS:
         out["layout"] = d["layout"]
+    # FB-33 стопка 21 (P2-4, ответ 1): вид раздела «Weitere Termine» события — ключ только
+    # при выборе владельца (пусто — «Zeilen», как сегодня; эталоны нормализации живы)
+    if module == "events" and d.get(EVENT_DATES_VIEW_KEY) in EVENT_DATES_VIEWS:
+        out[EVENT_DATES_VIEW_KEY] = d[EVENT_DATES_VIEW_KEY]
     return out
 
 
@@ -4823,9 +5016,12 @@ SECTION_STYLES = {
     "testimonials": ("quotes", "list", "accent", "single"),  # "" = карточки-сетка
     "process": ("timeline", "row", "minimal", "twocol"),  # "" = карточки с кружками
     # UC6-6f: остальные секции по фидбэку владельца.
-    "gallery": ("strip", "large", "polaroid", "soft"),  # "" = квадратная сетка
+    # FB-33 стопка 21 (M0-9, ответ 11): + «Mosaik» (Galerie) и «Karussell» (Team); пустой ключ
+    # галереи остаётся сеткой с переключателем посетителя (Л24). Второй список тех же видов —
+    # `apps/core/listing_parts.py::TEAM, GALLERY` (замок синхронности, Л22).
+    "gallery": ("strip", "large", "polaroid", "soft", "mosaik"),  # "" = квадратная сетка
     # UC6-8: team/trust дотянуты до 5 видов (Standard + 4) — как faq/подобные.
-    "team": ("circles", "list", "compact", "duo"),  # "" = карточки-сетка
+    "team": ("circles", "list", "compact", "duo", "karussell"),  # "" = карточки-сетка
     "trust": ("left", "badges", "plain", "cards", "compact"),  # "" = карточка по центру;
     # DS-3b compact: рейтинг + 2 цитаты + marks одной полосой (вместо 4 секций)
     # ST-2: контакт-секция — 4 вида ("" = карточка 2 колонки + карта снизу).
@@ -4933,8 +5129,11 @@ SECTION_STYLE_LABELS = {
     "preisliste_buch": _("Speisekarte zum Blättern"),  # MEN-16: книга-разворот
     "band": _("Farbband"),  # DS-4b: anfrage — слим-форма на акцент-полосе
     "spotlight": _("Deal der Woche groß"),  # DL-3: акция-фичер + Endet-bald-чипы
-    "rows": _("Kompakte Zeilen"),  # DL-3: строки «процент-первым» (Marktplatz)
+    "rows": _("Rabatt-Zeilen"),  # DL-3: строки «процент-первым»; 21g — подпись (ключ rows прежний)
     "banner": _("Breites Banner"),  # DL-7d: первая акция широкой картой
+    # FB-33 стопка 21 (M0-9): свои подписи новых видов (Л23 — не общий словарь чужих ключей)
+    "karussell": _("Karussell"),  # Team: карточки лентой, стрелки и свайп
+    "mosaik": _("Mosaik"),  # Galerie: фото разной высоты
 }
 
 # UC6-6f: подсказка стиля скидки у промо-БЛОКА (фидбэк владельца «пресеты промо-
@@ -5012,6 +5211,9 @@ def _section_entry(key, enabled, raw_item):
     # (старые конфиги байт-в-байт, golden живы).
     if raw_item.get("style") in SECTION_STYLES.get(key, ()):
         entry["style"] = raw_item["style"]
+    if key == "gallery" and "photos" in raw_item:
+        # FB-33 стопка 21 (M0-9): «Fotos zeigen» секции главной; «Abstand» — её `layout.gap`
+        entry.update({k: v for k, v in gallery_view_settings(raw_item).items() if k == "photos"})
     # LB-4: оси «ЧТО» встроенного списка (фильтр/сортировка/форма карточки) —
     # presence-minimal: без выбора владельца ключа нет, golden байт-в-байт.
     if key in BUILTIN_LIST_SOURCES:

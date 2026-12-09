@@ -627,6 +627,11 @@ SYSTEM_KEYS = frozenset({"v", "src", "lh"})
 #: Пользовательская запись такого вида хранит `lh` старых данных (перенос её не отменяет)
 BORN_KINDS = frozenset(c for c, k in KINDS.items() if k.born_legacy)  # признак — в `KINDS`
 SECTION_KEYS = ("hidden", "order", "seen", "layout")
+#: FB-33 стопка 21 (21a2): НЕОБЯЗАТЕЛЬНЫЙ ключ раздела — явный вид «Weitere Termine» копии
+#: события (`detail_parts.section_views()`: и «Zeilen»); нет ключа — общий вид сайта. В
+#: `SECTION_KEYS` не входит: точный набор ключей сделал бы копии без него битыми (формат v1)
+SECTION_VIEW_KEY = "dates_view"
+SECTION_VIEW_KINDS = frozenset({"event"})  # тур делит хост события, но раздела у него нет
 LAYOUTS = (LAYOUT_STANDARD, "tabs", "breit")
 GROUP_KEY_MAX = 64
 _SCALARS = (str, int, float, bool, type(None))
@@ -1217,10 +1222,28 @@ def _check_rows(kind: str, host: str, rows, order: list) -> list:
     return out
 
 
-def _check_sections(kind: str, raw) -> dict:
-    spec = _kind(kind)
-    if not isinstance(raw, dict) or set(raw) != set(SECTION_KEYS):
+def _section_view(kind: str, raw: dict, *, strict: bool, key=None) -> str:
+    """21a2: явный вид раздела копии либо "" (ключа нет). Строгая проверка (запись): ключ
+    не у события или мусор — отказ; мягкая (чтение) — отбрасывается, копия не «битая»;
+    ревью MEDIUM-3: отброшенный ключ — предупреждение с адресом копии `key` (без значения,
+    раз на копию)."""
+    from apps.core import detail_parts
+
+    if SECTION_VIEW_KEY not in raw:
+        return ""
+    value = detail_parts.clean_view(raw[SECTION_VIEW_KEY]) if kind in SECTION_VIEW_KINDS else ""
+    if not value and strict:
         raise _error("sections")
+    if not value:
+        _warn_once(kind, f"{key}/{SECTION_VIEW_KEY}", "invalid section view dropped")
+    return value
+
+
+def _check_sections(kind: str, raw, *, strict: bool = True, key=None) -> dict:
+    spec = _kind(kind)
+    if not isinstance(raw, dict) or set(raw) - {SECTION_VIEW_KEY} != set(SECTION_KEYS):
+        raise _error("sections")
+    view = _section_view(kind, raw, strict=strict, key=key)
     keys, flow = _registry(kind)
     hidden, order, seen = (_str_list(raw.get(k)) for k in ("hidden", "order", "seen"))
     layout = raw.get("layout")
@@ -1235,7 +1258,10 @@ def _check_sections(kind: str, raw) -> dict:
         raise _error("fixed_order")
     if set(hidden) & mandatory_sections(kind):
         raise _error("locked")
-    return {"hidden": list(hidden), "order": list(order), "seen": list(seen), "layout": layout}
+    out = {"hidden": list(hidden), "order": list(order), "seen": list(seen), "layout": layout}
+    if view:
+        out[SECTION_VIEW_KEY] = view
+    return out
 
 
 def _check_settings(kind: str, raw, tenant, *, strict: bool) -> dict:
@@ -1367,7 +1393,7 @@ def _check(
         if "lh" in structure and not lh_ok:
             raise _error("keys")
     tenant = tenant if tenant is not None else _tenant()
-    sections = _check_sections(r.kind, structure["sections"])
+    sections = _check_sections(r.kind, structure["sections"], strict=strict, key=r.key)
     if config is None:
         config = getattr(tenant, "site_config", None) or {}
     host = shared_host(config, r.kind)
@@ -1889,12 +1915,26 @@ def _canon(r: Ref, value: dict, config) -> dict:
     которые реестр добавил после записи копии (`materialize` — явно разрешённое
     расширение, решение 25); настройки и переводы — как есть (проверка их только сужает)."""
     host = shared_host(config, r.kind)
+    sections = materialize(r.kind, {"sections": value["sections"]})["sections"]
     return {
         "rows": canonical_rows(host, _scrub(host, value["rows"])),
-        "sections": materialize(r.kind, {"sections": value["sections"]})["sections"],
+        "sections": _soft_view(r, sections),
         "settings": value["settings"],
         "i18n": value.get("i18n") or {},
     }
+
+
+def _soft_view(r: Ref, sections):
+    """21a2 (ревью HIGH-2): ключ вида раздела — в той же мягкой форме, что `_check(strict=
+    False)`: мусор и ключ не у события сняты (иначе битый ключ выглядел бы расширением и
+    откатывал пачку обходчика)."""
+    if not isinstance(sections, dict) or SECTION_VIEW_KEY not in sections:
+        return sections
+    view = _section_view(r.kind, sections, strict=False, key=r.key)
+    out = {k: v for k, v in sections.items() if k != SECTION_VIEW_KEY}
+    if view:
+        out[SECTION_VIEW_KEY] = view
+    return out
 
 
 def _data_errors() -> tuple:
@@ -2084,6 +2124,7 @@ def _patch_locked(batch: list, transform, caller: str, *, deploy: bool, with_ref
         if value != obj.structure:
             _store(r, value, touch=False)
             written.append(r)
+            _note_dropped_view(caller, r, new, value)
     busy: list = []
     if missing:
         alive = _alive(missing) if deploy else set()
@@ -2092,6 +2133,24 @@ def _patch_locked(batch: list, transform, caller: str, *, deploy: bool, with_ref
     if written:
         _bump_on_commit(locked.schema_name)
     return len(written), len(skipped), gone, busy, written, skipped
+
+
+def _note_dropped_view(caller: str, r: Ref, new, value: dict) -> None:
+    """21a2 (ревью LOW-1): ключ вида раздела, вычищенный при записи обходчиком (мусор или не
+    у события), — отдельное предупреждение с `caller` и адресом копии, без значения и без
+    дедупа предупреждений чтения (`_WARNED`): запись меняет данные, след нужен каждый раз."""
+    sections = new.get("sections") if isinstance(new, dict) else None
+    if not isinstance(sections, dict) or SECTION_VIEW_KEY not in sections:
+        return
+    if SECTION_VIEW_KEY in (value.get("sections") or {}):
+        return
+    logger.warning(
+        "object_structure: patch %s %s:%s — invalid %s dropped on write",
+        caller,
+        r.kind,
+        r.key,
+        SECTION_VIEW_KEY,
+    )
 
 
 def _alive(refs) -> set:
@@ -2547,6 +2606,9 @@ class OwnPage:
     own_ids: frozenset
     legacy_host: str = ""
     i18n: MappingProxyType = field(default_factory=lambda: MappingProxyType({}))
+    #: 21a2: явный вид «Weitere Termine» копии события — "" («Zeilen»), "kacheln", "kalender";
+    #: None — не выбирали: общий вид сайта (`detail_parts.page_config`)
+    dates_view: str | None = None
 
     def overlay(self, locale) -> list:
         """Позиционный оверлей переводов строк страницы (для `siteconfig.localize`)."""
@@ -2646,7 +2708,18 @@ def _own_page(norm, kind, r, value) -> OwnPage:
         settings=MappingProxyType(settings),
         own_ids=frozenset(x["id"] for x in rows if x.get("id") and x["id"] not in shared_ids),
         i18n=MappingProxyType(_copy.deepcopy(value.get("i18n") or {})),
+        dates_view=_page_view(kind, sec, r.key),
     )
+
+
+def _page_view(kind: str, sec: dict, key=None) -> str | None:
+    """21a2: вид раздела копии для витрины ("" — «Zeilen»); None — ключа нет."""
+    from apps.core import detail_parts
+
+    view = _section_view(kind, sec, strict=False, key=key)
+    if not view:
+        return None
+    return "" if view == detail_parts.VIEW_ROWS else view
 
 
 def applies_draft(draft, r: Ref, obj) -> bool:
@@ -2955,6 +3028,23 @@ def losses(config, r: Ref, obj, copy) -> list:
             view = value.get("preset", "") if isinstance(value, dict) else value
             diffs.append(
                 gettext("„%(name)s“ als %(view)s") % {"name": _setting_label(code), "view": view}
+            )
+    view = _section_view(r.kind, sec, strict=False, key=r.key) if isinstance(sec, dict) else ""
+    if view and module:
+        from apps.core import detail_parts, site_schema
+
+        if view != detail_parts.shared_view(norm):  # 21a2: свой вид «Weitere Termine»
+            name = next(
+                (
+                    labels.get(s.key, s.key)
+                    for s in detail_sections.sections_for(module)
+                    if s.view_field == SECTION_VIEW_KEY
+                ),
+                SECTION_VIEW_KEY,
+            )
+            diffs.append(
+                gettext("„%(name)s“ als %(view)s")
+                % {"name": name, "view": dict(site_schema.section_view_options())[view]}
             )
     if sec.get("layout") and sec.get("layout") != shared_sec["layout"]:
         diffs.append(

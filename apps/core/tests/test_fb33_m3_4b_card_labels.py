@@ -4,7 +4,7 @@
 английские, немецкий — msgstr de). Экраны (Design, товар, категория, услуга, акция,
 панель списка, окно блока) берут её через `forms_for` / `label_for` / `CARD_FORMS`,
 второго списка нет. Макет M0-2 переименовал четыре формы: Preisschild, Regal,
-Kompakt mit Foto, Deal-Zeile — у товара и у акции одинаково.
+Zeile mit Foto (21g), Deal-Zeile — у товара и у акции одинаково.
 """
 
 import re
@@ -22,7 +22,8 @@ LANGS = ("de", "en", "ru", "tr", "uk")
 DE_PRODUCT = {
     "": "Standard",
     "overlay": "Text auf Foto",
-    "compact": "Kompakt mit Foto",
+    "compact": "Zeile mit Foto",
+    "nur_text": "Nur Text",
     "etikett": "Preisschild",
     "regal": "Regal",
     "lookbook": "Lookbook",
@@ -31,6 +32,7 @@ DE_PRODUCT = {
 DE_PROMO = {
     "": "Standard",
     "preis": "Preis zuerst",
+    "nur_text": "Nur Text",
     "regal": "Regal",
     "lookbook": "Lookbook",
     "deal": "Deal-Zeile",
@@ -40,12 +42,13 @@ DE_PROMO = {
 
 NEW_MSGIDS = {
     "Shelf": {"de": "Regal", "en": "Shelf", "ru": "Полка", "uk": "Полиця", "tr": "Raf"},
-    "Compact with photo": {
-        "de": "Kompakt mit Foto",
-        "en": "Compact with photo",
-        "ru": "Компактно с фото",
-        "uk": "Компактно з фото",
-        "tr": "Fotoğraflı kompakt",
+    # 21g (ответ 18): подпись «Kompakt mit Foto» → «Zeile mit Foto»; ключ `compact` прежний
+    "Zeile mit Foto": {
+        "de": "Zeile mit Foto",
+        "en": "Row with photo",
+        "ru": "Строка с фото",
+        "uk": "Рядок із фото",
+        "tr": "Fotoğraflı satır",
     },
     "Deal row": {
         "de": "Deal-Zeile",
@@ -100,7 +103,7 @@ def test_page_settings_and_list_panel_take_labels_from_registry():
             got = {c.value: str(c.label) for c in page_settings.choices(setting)}
             assert got == {k: str(lab) for k, lab, _h in card_forms.forms_for(kind)}
         opts = {key: label for key, label, _srcs in list_blocks.card_options()}
-    assert opts["deal"] == "Deal-Zeile" and opts["compact"] == "Kompakt mit Foto"
+    assert opts["deal"] == "Deal-Zeile" and opts["compact"] == "Zeile mit Foto"
 
 
 #: Экраны, показывающие подпись формы, — каждый зовёт реестр.
@@ -148,7 +151,7 @@ def test_no_old_german_names_in_translatable_strings():
     for msgid in OLD_MSGIDS:
         assert f'_("{msgid}")' not in src
     block = src.split("CARD_FORMS:", 1)[1].split("\n]\n", 1)[0]
-    registry_ids = set(re.findall(r'\(\s*"[a-z]*",\s*_\("([^"]+)"\)', block))
+    registry_ids = set(re.findall(r'\(\s*"[a-z_]*",\s*_\("([^"]+)"\)', block))
     assert len(registry_ids) == len(card_forms.CARD_FORMS)
     de = _po("de")
     for entry in de:

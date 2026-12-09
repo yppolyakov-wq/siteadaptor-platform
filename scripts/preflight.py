@@ -273,6 +273,8 @@ SOURCE_SCANNERS = (
     "apps/tenants/tests/test_demo_emails.py::test_no_address_with_domain_from_a_variable",
     "apps/tenants/tests/test_demo_emails.py::test_scan_actually_sees_addresses",
     "apps/tenants/tests/test_demo_phones.py::test_every_phone_in_demo_sources_is_a_drama_number",
+    # FB-33 21p (ПДн): `owner_phone` называют только модель и admin
+    "apps/tenants/tests/test_fb33_s21p_owner_phone.py::test_only_model_and_admin_name_owner_phone",
     "apps/tenants/tests/test_s16_d9_studio_overlay_base.py::test_every_overlay_key_has_a_case",
 )
 # Перечисляют и читают `*.py`, но не сканеры исходников `apps/` — замок полноты их пропускает.

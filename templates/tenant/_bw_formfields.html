@@ -47,9 +47,18 @@
       <input type="text" id="ff-q-{{ q.id }}-label" name="f_q_{{ q.id }}_label" value="{{ q.label }}" maxlength="120" class="ui-input w-full">
       {% for t in q.translations %}{% include "tenant/_bw_formfields_tr.html" with t=t what=q.label limit=120 %}{% endfor %}
       <label for="ff-q-{{ q.id }}-type" class="block text-xs text-gray-700">{% trans "Art der Antwort" %}</label>
-      <select id="ff-q-{{ q.id }}-type" name="f_q_{{ q.id }}_type" class="ui-input w-full">
-        {% for t, tlabel in fs.types %}<option value="{{ t }}"{% if t == q.type %} selected{% endif %}>{{ tlabel }}</option>{% endfor %}
+      <select id="ff-q-{{ q.id }}-type" name="f_q_{{ q.id }}_type" class="ui-input w-full" data-form-type-select data-type-was="{{ q.type }}"{% if not q.new %} data-type-saved{% endif %}{% if q.ask %} aria-describedby="ff-q-{{ q.id }}-ask"{% endif %}>
+        {% for t, tlabel in fs.types %}<option value="{{ t }}"{% if t == q.type_shown %} selected{% endif %}>{{ tlabel }}</option>{% endfor %}
       </select>
+      {% if q.ask %}{% comment %}21h (Л30): смена типа ждёт подтверждения — без JS второй POST (f_type_ok / f_type_no), с JS то же говорит диалог ниже. Текст и состояние — не только цветом.{% endcomment %}
+      <div id="ff-q-{{ q.id }}-ask" role="alert" tabindex="-1" class="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-3" data-form-type-ask="{{ q.id }}">
+        <p class="text-sm font-semibold text-amber-900"><span aria-hidden="true">⚠</span> {% trans "Art der Antwort ändern?" %}</p>
+        <p class="text-sm text-amber-900">{% trans "Bisherige Antworten auf diese Frage passen dann nicht mehr zur neuen Art der Antwort." %}</p>
+        <div class="flex flex-wrap gap-2">
+          <button name="f_type_ok" value="{{ q.id }}" class="ui-btn ui-btn-primary min-h-[44px]">{% trans "Trotzdem ändern" %}<span class="sr-only"> – {{ q.label|default:qn }}</span></button>
+          <button name="f_type_no" value="{{ q.id }}" class="ui-btn ui-btn-secondary min-h-[44px]">{% trans "Abbrechen" %}<span class="sr-only"> – {{ q.label|default:qn }}</span></button>
+        </div>
+      </div>{% endif %}
       <label for="ff-q-{{ q.id }}-options" class="block text-xs text-gray-700">{% trans "Optionen für „Auswahl“ (eine pro Zeile)" %}</label>
       <textarea id="ff-q-{{ q.id }}-options" name="f_q_{{ q.id }}_options" rows="3" class="ui-input w-full" aria-describedby="ff-q-{{ q.id }}-options-hint">{{ q.options_text }}</textarea>
       <p id="ff-q-{{ q.id }}-options-hint" class="text-xs text-gray-700">{% trans "Nur bei Art „Auswahl“, eine Option pro Zeile." %}</p>
@@ -90,4 +99,13 @@
   {% endif %}
   <button name="f_commit_new" value="1" class="ui-btn ui-btn-primary w-full" data-schema-apply>{% trans "Übernehmen" %}</button>
 </form>
+{% comment %}21h: текст диалога подтверждения смены типа — для aufbau.js: он строит из него окно-диалог (сервер диалог не рисует, без скриптов страница прежняя; вместо диалога — блок data-form-type-ask после первой отправки). Кнопки не отправляют форму.{% endcomment %}
+<template data-form-type-dialog data-dialog-class="w-full max-w-sm rounded-lg border border-gray-300 bg-white p-4 text-gray-900 shadow-xl">
+  <h3 id="ff-type-dlg-title" tabindex="-1" class="text-base font-semibold">{% trans "Art der Antwort ändern?" %}</h3>
+  <p id="ff-type-dlg-body" class="mt-2 text-sm text-gray-800">{% trans "Bisherige Antworten auf diese Frage passen dann nicht mehr zur neuen Art der Antwort." %}</p>
+  <div class="mt-4 flex flex-wrap gap-2">
+    <button type="button" class="ui-btn ui-btn-primary min-h-[44px]" data-type-go>{% trans "Trotzdem ändern" %}</button>
+    <button type="button" class="ui-btn ui-btn-secondary min-h-[44px]" data-type-no>{% trans "Abbrechen" %}</button>
+  </div>
+</template>
 {% endwith %}

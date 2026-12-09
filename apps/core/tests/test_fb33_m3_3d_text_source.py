@@ -102,6 +102,7 @@ def test_one_list_of_inactive_fields():
         "text": _clean("text", TEXT),
         "image_text": _clean("image_text", TEXT),
         "textpage": _clean("textpage", {"page": PAGE, "mode": "teaser"}),
+        "contact_card": _clean("contact_card", {"style": "split"}),  # 21b: пара «Visitenkarte»
     }
     for key, names in fields.items():
         partners = set().union(
@@ -438,11 +439,12 @@ def test_studio_form_caps_texts_with_a_note():
 def test_inactive_fields_match_what_the_cleaner_keeps():
     """Один источник: ключи `INACTIVE_FIELDS[k]` — ровно то, что чистильщик `k` хранит
     сверх своих полей (дрейф трёх мест ловит этот тест)."""
-    full = {**TEXT, "page": PAGE, "mode": "teaser"}
+    full = {**TEXT, "page": PAGE, "mode": "teaser", "style": "split"}
     own = {
         "text": {"title", "body", "align", "size", "color"},
         "image_text": {"url", "title", "body", "side", "align", "size", "color", "rounded"},
         "textpage": {"page", "mode"},
+        "visitenkarte": set(),  # FB-33 стопка 21 (21b): своих полей нет, помнит вид «Karte»
     }
     for key, names in block_catalog.INACTIVE_FIELDS.items():
         assert set(_clean(key, full)) - own[key] == set(names), key

@@ -24,7 +24,7 @@ from apps.core.view_perms import perm_required
 from . import itinerary, registration
 from .forms import EventForm, TeacherForm, TourForm, unique_tour_slug
 from .models import Event, Teacher, Ticket, Tour
-from .services import book_ticket, notify_event_waitlist
+from .services import book_ticket, is_over, notify_event_waitlist
 from .state_machine import EventSM
 
 logger = logging.getLogger(__name__)
@@ -299,6 +299,8 @@ def waitlist_notify(request, pk):
     sent = notify_event_waitlist(event)
     if sent:
         messages.success(request, _("Notified %(n)s people from the waitlist.") % {"n": sent})
+    elif is_over(event):  # FB-33 21i: прошедшему событию писем нет — причина другая, чем «нет мест»
+        messages.info(request, _("Veranstaltung ist vorbei"))
     else:
         messages.info(request, _("No one to notify (no free spots or empty waitlist)."))
     return redirect("events:detail", pk=pk)

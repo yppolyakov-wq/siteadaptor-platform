@@ -187,6 +187,8 @@ class QuickPromotionForm(forms.Form):
     perishable = forms.BooleanField(
         label=_("Schnell verderblich / kurze Haltbarkeit"), required=False
     )
+    # FB-33 21d1: «Wiederholen» переносит отметку «Empfohlen» (служебное поле, без UI-текста).
+    empfohlen = forms.BooleanField(required=False, widget=forms.HiddenInput)
     customer_response = forms.ChoiceField(label=_("Was tun Kund:innen?"), widget=forms.RadioSelect)
     group = forms.CharField(required=False, max_length=50, widget=forms.HiddenInput)
     # T-8.23d: товар — основа акции. Пусто = новый товар из этих же данных.
@@ -319,6 +321,7 @@ class QuickPromotionForm(forms.Form):
             city_category=city_category,
             city_tags=city_tags,
             metadata=meta,
+            empfohlen=bool(data.get("empfohlen")),
         )
 
 
@@ -433,6 +436,8 @@ def initial_from(promo) -> dict:
         # SF-8b: «Wiederholen» переносит выбор владельца как есть (действует он только
         # у товара — `is_perishable`; у свободной акции флаг хранится, но инертен).
         initial["perishable"] = True
+    if promo.empfohlen:
+        initial["empfohlen"] = True  # FB-33 21d1: отметка «Empfohlen» едет в копию
     chosen = resp.chosen(promo)
     if chosen:
         initial["customer_response"] = chosen

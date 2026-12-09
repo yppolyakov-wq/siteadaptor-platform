@@ -711,6 +711,22 @@ def site_schema_view(request):
                 said = block_window.felder_said(request.POST)
                 if said:
                     messages.success(request, said)
+        if (
+            applied
+            and not notes
+            and "#" in target
+            and request.POST.get("panel_present")
+            and block_window.felder_posted(request.POST)  # проверочный круг M-2: только «Felder»
+        ):
+            # ревью 21h (a11y H3): смена типа своего вопроса ждёт подтверждения — без JS фокус
+            # на блок вопроса (его `role="alert"` при загрузке диктор не читает)
+            type_anchor = block_window.felder_type_anchor(request.POST)  # a11y M1: после ответа
+            if type_anchor:
+                target = f"{target.split('#', 1)[0]}#{type_anchor}"
+            asks = (aufbau_draft.get(request, code) or {}).get(aufbau_draft.FORM_ASK)
+            ask_anchor = block_window.felder_ask_anchor(asks)  # остался вопрос — он главнее
+            if ask_anchor:
+                target = f"{target.split('#', 1)[0]}#{ask_anchor}"
         if applied and not notes and "#" in target and request.POST.get("faq_present") == "1":
             # стопка 2 (a11y M3-5b): после ↑/↓/Entfernen/нового вопроса FAQ — фокус на вопрос
             from apps.core import faq_content, window_parts
@@ -1116,7 +1132,9 @@ def site_schema_view(request):
     # стопка 19 M6e2 (решение 30, 18c-1): страница объекта без права на объект — только чтение
     # целиком: без «⋯», «＋ Block», перетаскивания, «Speichern»; окно блока — без правки
     read_only = not aufbau_draft.may_edit(request, code)
-    if read_only:
+    if read_only or (selected and selected.get("only_hide")):
+        # 21c3 (ответ 28): единственную «Rückruf» «Entfernen» только скрывает — окна
+        # подтверждения удаления у неё нет (сервер правило не меняет)
         confirm_remove = False
         add_at = None
     # FB-33 M5d-2: объект строки «Nur diese Seite» ищем один раз — он же в ссылке «назад»
@@ -1205,7 +1223,7 @@ def site_schema_view(request):
             "skipped_note": aufbau_draft.skipped_note() if draft and draft_info["skipped"] else "",
             # R8: общие блоки в схеме объекта — правятся на общей схеме его типа страницы
             "shared_url": site_schema.shared_schema_url(code),
-            "add_groups": site_schema.add_groups(code, saved),
+            "add_groups": site_schema.add_groups(code, saved, tenant=tenant),
             "row_options": site_schema.row_options(),
             "studio_url": studio,
             "draft": draft_info if draft else None,

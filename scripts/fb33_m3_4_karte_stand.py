@@ -191,7 +191,8 @@ def products_grid(pg, w, lang):
     check(legends == [t["tile"], t["row"]], f"{w}/{lang}: две группы ({legends})")
     tiles, rows = radios(pg, "tile"), radios(pg, "row")
     check(
-        tiles == ["", "overlay", "etikett", "regal", "lookbook"] and rows == ["compact", "deal"],
+        tiles == ["", "overlay", "nur_text", "etikett", "regal", "lookbook"]
+        and rows == ["compact", "deal"],
         f"{w}/{lang}: плитки и строки по геометрии ({tiles} · {rows})",
     )
     first = pg.locator(f"{FORM} label:has(input[value='']) .font-semibold").inner_text()

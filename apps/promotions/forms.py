@@ -244,6 +244,15 @@ class PromotionForm(DynamicI18nFormMixin, forms.ModelForm):
                 "so holt sich niemand alle Coupons mit erfundenen Adressen."
             ),
         )
+        # FB-33 21d1: отметка для блока «Empfohlen» страницы акций. Не в `Meta.fields`:
+        # пишется только с сентинелом `empfohlen_present` (см. save) — чужой POST без
+        # чекбокса флаг не снимает.
+        self.fields["empfohlen"] = forms.BooleanField(
+            label=_("Auf der Aktionsseite empfehlen"),
+            required=False,
+            initial=bool(self.instance.empfohlen),
+            help_text=_("Die Aktion erscheint im Block „Empfohlen“ der Aktionsseite."),
+        )
         # SF-8b: исключение § 11 Abs. 4 PAngV — флаг владельца в metadata (без миграции);
         # при выключенном исключении (settings) поля в форме нет вовсе.
         from . import reference_price
@@ -615,6 +624,9 @@ class PromotionForm(DynamicI18nFormMixin, forms.ModelForm):
             else:
                 meta.pop("price_condition", None)
             promo.metadata = meta
+        # FB-33 21d1: сентинел `empfohlen_present` — снятый чекбокс браузер не шлёт (W0).
+        if "empfohlen_present" in self.data:
+            promo.empfohlen = bool(self.cleaned_data.get("empfohlen"))
         # SF-8b: сентинел `perishable_present` — снятый чекбокс браузер не шлёт (W0),
         # поэтому чужой POST без него флаг не стирает.
         if "perishable_present" in self.data and "perishable" in self.fields:

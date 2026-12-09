@@ -84,6 +84,50 @@ def _has_section_rows(draft: dict) -> bool:
     )
 
 
+def _default_rows(host: str) -> tuple[list, str]:
+    """Строки-умолчания, которые `siteconfig.page_rows` дописывает хосту, пока они не
+    сохранены, и их место: «tail» — в хвосте, «star» — вплотную перед ★."""
+    from apps.tenants import siteconfig
+
+    if host == siteconfig.RUECKRUF_HOST:  # 21c2: «Rückruf» страницы «Anfrage»
+        return [siteconfig.rueckruf_default_row()], "tail"
+    if host == "promos":  # 21d2: полосы страницы акций
+        return [siteconfig.promo_strip_row(k) for k in siteconfig.PROMO_STRIP_DEFAULT_ORDER], "star"
+    return [], ""
+
+
+def _without_default_rows(saved: dict, draft: dict) -> dict:
+    """21c2/21d2 (ревью): черновик, начатый до строк-умолчаний `page_rows` («Rückruf» у
+    «Anfrage», полосы у «Aktionen»; в черновике их нет), — сравнение без них (приём «ключа
+    нет в черновике», как у `title`/`next`/`seo`). Снимаются только неизменённые умолчания
+    на своём месте: скрытая, переставленная или перенесённая строка — настоящая правка в
+    другом месте (конфликт)."""
+    from apps.tenants import siteconfig
+
+    defaults, place = _default_rows(str(draft.get("host") or ""))
+    if not defaults:
+        return saved
+    keys = {row["key"] for row in defaults}
+    if any(isinstance(it, dict) and it.get("key") in keys for it in draft.get("items") or []):
+        return saved
+    items = list(saved.get("items") or [])
+    if place == "tail":
+        at = len(items) - len(defaults)
+    else:
+        star = next(
+            (
+                i
+                for i, b in enumerate(items)
+                if isinstance(b, dict) and siteconfig.is_main_marker(b)
+            ),
+            None,
+        )
+        at = -1 if star is None else star - len(defaults)
+    if at < 0 or items[at : at + len(defaults)] != defaults:
+        return saved
+    return {**saved, "items": items[:at] + items[at + len(defaults) :]}
+
+
 def _base_fingerprint(saved: dict, config: dict, draft: dict) -> str:
     """Отпечаток сохранённого состояния в форме черновика: черновик «Über uns», начатый до
     строк разделов (FB-32 S6a), считал отпечаток с карточкой контактов отдельным ключом — иначе
@@ -97,7 +141,30 @@ def _base_fingerprint(saved: dict, config: dict, draft: dict) -> str:
         saved = {k: v for k, v in saved.items() if k != "next"}
     if "seo" not in draft:  # FB-33 M3-6: черновик, начатый до SEO в окне, — без него
         saved = {k: v for k, v in saved.items() if k != "seo"}
+    saved = _without_default_rows(saved, draft)  # 21c2/21d2: черновик до умолчаний строк
+    saved = _without_unseen_view(saved, draft)  # 21a2: черновик до поля вида раздела
     return _fingerprint(saved)
+
+
+def _without_unseen_view(saved: dict, draft: dict) -> dict:
+    """FB-33 стопка 21 (21a2): черновик, начатый до среза, поля вида в строке «Weitere
+    Termine» не несёт (и вид не меняет, `detail_parts.lift`) — отпечаток сохранённого
+    считается без него, иначе чистый черновик выглядел бы конфликтом."""
+    from apps.core import detail_parts
+
+    host = str(draft.get("host") or "")
+    mine = detail_parts.view_row(draft.get("items"), host)
+    theirs = detail_parts.view_row(saved.get("items"), host)
+    if mine is None or theirs is None:
+        return saved
+    name = detail_parts.view_field(host, theirs["key"])
+    if name in mine or name not in theirs:
+        return saved
+    items = [
+        {k: v for k, v in row.items() if k != name} if row is theirs else row
+        for row in saved["items"]
+    ]
+    return {**saved, "items": items}
 
 
 def _fingerprint(state: dict) -> str:
@@ -494,6 +561,8 @@ def overlay(config: dict, draft: dict, *, scope: bool = True) -> dict:
         page_window.put_shown(out, host, draft)
     if "form" in draft and site_schema.form_of(host):
         out = _put_form(out, draft, site_schema.form_of(host))
+    if draft.get(FORM_ASK) and site_schema.form_of(host):
+        out[form_spec_key()] = copy.deepcopy(draft[FORM_ASK])  # 21h: ждёт подтверждения типа
     if "faq" in draft:
         _put_faq_shown(out, draft)
     if "faq_title" in draft:  # FB-33 E5: общий заголовок FAQ — в окне и «Vorschau»
@@ -691,6 +760,10 @@ def _put_faq_shown(config: dict, draft: dict) -> None:
 # (`form_base`) — вне `_saved_state`/отпечатка: правка старой панели «Anfrage-Formular» между
 # ними не конфликт, запись сливает трёхсторонне (`form_spec.merge`, ревью H2).
 FORM_KEYS = ("form", "form_base")
+#: 21h (Л30): {id вопроса: новый тип} — смена «Art der Antwort» ждёт подтверждения (`form_op`
+#: ниже): без JS второй POST (`f_type_ok`/`f_type_no`), с JS — диалог `aufbau.js`. Не данные
+#: сайта: «Speichern» не пишет, «Fertig»/«Abbrechen» снимают; показ — `form_spec.ASK_KEY`.
+FORM_ASK = "form_ask"
 
 # FB-33 стопка 3: части черновика ВНЕ `_saved_state`/отпечатка — одна таблица для `_settle`
 # (черновик только с такой частью не «чистый») и `_revert` («Abbrechen» окна). Новый срез
@@ -705,6 +778,7 @@ SIDE_PARTS = (
     ("btr", ("btr", "btr_base")),  # FB-33 M3-5c переводы текстов блока (`block_i18n`)
     ("scope", ("scope", "scope_base")),  # FB-33 M4c охват вида «Liste» (снимок — по блоку)
     ("htx", ("htx", "htx_base")),  # FB-33 стопка 15 M5e-1b тексты секций главной (`home_texts`)
+    ("form_ask", ("form_ask",)),  # 21h (Л30): смена типа своего вопроса ждёт подтверждения
 )
 
 # ───────────── FB-33 M4c: «Ansicht gilt für» блока «Liste» в окне блока ─────────────
@@ -839,6 +913,38 @@ def _put_form(config: dict, draft: dict, form: str = "anfrage") -> dict:
     return out
 
 
+def form_spec_key() -> str:
+    from apps.core import form_spec
+
+    return form_spec.ASK_KEY
+
+
+def _form_op_asking(tenant, config, draft, fields, notes, host):
+    """21h (Л30): вкладка «Felder» — смена типа своего вопроса не пишется, пока владелец не
+    подтвердил (`form_spec.split_type_changes`); остальные правки того же POST идут как обычно,
+    вопрос о типе — в черновик (`form_ask`), его покажет окно (без JS — кнопки второго POST).
+    Новый POST без смены типа снимает прежний вопрос."""
+    from apps.core import form_spec
+
+    asks: dict = {}
+    if isinstance(fields, dict):
+        current = form_state(config, draft, form=site_schema.form_of(host))
+        fields, asks = form_spec.split_type_changes(fields, current)
+    ref = site_schema.form_op(tenant, config, draft, fields, notes, host)
+    if asks:  # ревью M3: вопрос, удалённый тем же POST, о типе уже не спрашиваем
+        left = {
+            q.get("id")
+            for q in form_state(config, draft, form=site_schema.form_of(host)).get("custom") or ()
+            if isinstance(q, dict)
+        }
+        asks = {qid: kind for qid, kind in asks.items() if qid in left}
+    if asks:
+        draft[FORM_ASK] = asks
+    else:
+        draft.pop(FORM_ASK, None)
+    return ref
+
+
 def _seed_legacy_title(config: dict, draft: dict, saved: dict, host: str) -> None:
     """Ревью 1 (M5e-2b): черновик, начатый до шапки в черновике (у каталога — до среза), без
     `title`. Правка шапки идёт от сохранённой (иначе правка только заголовка стёрла бы
@@ -887,6 +993,7 @@ def changes(saved: dict, draft: dict) -> int:
     def ident(item):
         return item.get("id") or item.get("key")
 
+    saved = _without_default_rows(saved, draft)  # 21c2/21d2: черновик до умолчаний строк
     old = {ident(i): i for i in saved["items"]}
     new = {ident(i): i for i in draft["items"]}
     common = [k for k in new if k in old]
@@ -936,6 +1043,8 @@ def changes(saved: dict, draft: dict) -> int:
     # FB-33 M2i-5: вкладка «Felder» — одно изменение; «равно сохранённому» черновик не держит
     # (`site_schema.form_op` снимает ключи), поэтому сравнение с сохранённым не нужно
     if "form" in draft:
+        count += 1
+    if draft.get(FORM_ASK):  # ревью 21h M1: неотвеченный вопрос о типе — одно изменение
         count += 1
     if "faq" in draft:  # FB-33 M3-5b: вопросы FAQ — одно изменение
         count += 1
@@ -1107,6 +1216,7 @@ def _snapshot(tenant, code, host, draft, ref, token="", codes=(), source=None) -
 
     if site_schema.form_of(host) and ref == site_schema.FORM_REF:
         proto["form"] = {k: copy.deepcopy(source[k]) for k in FORM_KEYS if k in source}
+        proto["form_ask"] = {}  # 21h: «Abbrechen» снимает вопрос о типе (ключа в снимке нет)
     if at is not None and _is_faq_row(source, items[at]):  # FB-33 M3-5b: вопросы FAQ
         proto["faq"] = {k: copy.deepcopy(source[k]) for k in FAQ_KEYS if k in source}
         # FB-33 E5: общий заголовок FAQ — «Abbrechen» по той же таблице `SIDE_PARTS`
@@ -1373,6 +1483,7 @@ def op(
         # FB-33 M3-1b: «Fertig» — снимок больше не нужен. Без черновика — писать нечего.
         if not existed:
             return ref
+        draft.pop(FORM_ASK, None)  # 21h: окно закрыто — вопрос о типе снят
         _drop_snapshot(draft, ref)
         return _settle(request, code, draft, saved, ref)
     token = clean_token(token)
@@ -1436,7 +1547,7 @@ def op(
         ref = site_schema.next_op(host, draft, op_name, fields)
     elif site_schema.is_form_edit(host, ref, op_name):
         # FB-33 M2i-5: вкладка «Felder» — поля формы заявки в черновике, строка на месте
-        ref = site_schema.form_op(tenant, config, draft, fields, notes, host)
+        ref = _form_op_asking(tenant, config, draft, fields, notes, host)
     elif _is_tiles_edit(draft, ref, op_name, fields):
         # FB-33 M3-5b: плашки Schnellzugriff и набор — одной формой окна
         _tiles_op(draft, ref, fields, notes)
@@ -1460,6 +1571,7 @@ def op(
             notes,
             after=after,
             config=config,  # стопка 15 M5e-3 (A8): сохранённый конфиг — для осей своей категории
+            tenant=tenant,  # 21c2 (ревью): гейт модуля блока (`MODULE_BLOCKS`) — на писателе
         )
     if wanted_scope is not None:
         _take_scope(request, draft, window_ref, wanted_scope)
@@ -1509,6 +1621,7 @@ def _settle(request, code: str, draft: dict, saved: dict, ref: str = "") -> str:
         saved = {k: v for k, v in saved.items() if k != "next"}
     if "seo" not in draft:  # FB-33 M3-6: черновик до SEO в окне — сравнение без него
         saved = {k: v for k, v in saved.items() if k != "seo"}
+    saved = _without_default_rows(saved, draft)  # 21c2/21d2: черновик до умолчаний строк
     current = {k: draft.get(k) for k in saved}
     # Вернулись к сохранённому (скрыл и снова показал) — черновика нет.
     clean = (
@@ -1772,6 +1885,11 @@ def commit(request, tenant, code: str, *, force: bool = False, notes: list | Non
     locked.site_config = siteconfig.normalize(config)
     locked.save(update_fields=["site_config", "updated_at"])
     tenant.site_config = locked.site_config
+    if draft.get(FORM_ASK) and notes is not None and site_schema.form_of(host):
+        from django.utils.translation import gettext
+
+        # ревью 21h M2: смена типа без ответа не пишется — но и не молча
+        notes.append(gettext("Die neue Antwortart wurde nicht bestätigt und nicht gespeichert."))
     _put(request, code, None)
     return True
 
@@ -1865,6 +1983,7 @@ OWN_SIDE_PARTS = {
     "btr": (True, True, True),
     "scope": (True, True, True),
     "htx": (False, False, False),  # тексты секций — только главная
+    "form_ask": (False, False, False),  # 21h: подтверждение типа ответа — только «Felder»
     "seo": (False, False, False),  # стопка 19 M6e2: SEO — только своя страница `seite:`
 }
 
@@ -2158,9 +2277,10 @@ def _body_items(config: dict, r, host: str, body: dict) -> list[dict]:
     if object_structure.section_module(r.kind):
         sec = body.get("sections") or {}
         order = list(sec.get("order") or []) or None
-        return copy.deepcopy(
-            detail_parts.edit_rows(config, host, rows, order, set(sec.get("hidden") or []))
-        )
+        items = detail_parts.edit_rows(config, host, rows, order, set(sec.get("hidden") or []))
+        # 21a2: явный вид раздела копии — в его строку (нет ключа — строка без поля)
+        detail_parts.put_row_view(items, host, sec.get(object_structure.SECTION_VIEW_KEY))
+        return copy.deepcopy(items)
     return copy.deepcopy(
         siteconfig.main_list_sequence(object_structure.shared_host(config, r.kind), rows)
     )
@@ -2188,6 +2308,14 @@ def _items_body(config: dict, r, host: str, items: list, template: dict) -> dict
                 hidden.append(key)
         out["rows"] = rows
         out["sections"] = {**(out.get("sections") or {}), "order": order, "hidden": hidden}
+        # 21a2: выбор вида в строке раздела — ключом копии; строки или поля нет (черновик
+        # начат до среза), мусор — вид шаблона как был; 21a3: «wie die Website» — без ключа
+        view = detail_parts.row_choice(detail_parts.view_row(items, host), host)
+        if r.kind in object_structure.SECTION_VIEW_KINDS:
+            if view:
+                out["sections"][object_structure.SECTION_VIEW_KEY] = view
+            elif view == detail_parts.VIEW_SITE:
+                out["sections"].pop(object_structure.SECTION_VIEW_KEY, None)
     else:
         shared = object_structure.shared_host(config, r.kind)
         out["rows"] = object_structure.canonical_rows(shared, items)
@@ -2228,7 +2356,11 @@ def _own_working(request, code: str, config: dict, r, obj, host: str) -> tuple[d
 
     raw = _raw(request, code)
     if raw and not raw.get(IDLE_KEY):
-        return copy.deepcopy(raw), True
+        draft = copy.deepcopy(raw)
+        if not draft.get("reset"):
+            body = draft["copy"] if isinstance(draft.get("copy"), dict) else _stored(obj)
+            _heal_view(draft.get("items"), host, body)
+        return draft, True
     draft = {
         "sv": OWN_FORM,
         "copy": None,
@@ -2257,6 +2389,7 @@ def _own_sync(
     base = _base_body(config, r, obj, draft)
     template = draft.get("copy") if isinstance(draft.get("copy"), dict) else base
     body = _items_body(config, r, host, draft["items"], template)
+    _settle_view(r, host, base, before, draft["items"], body)
     # §7.2a `btr` (замок 74): переводы текстов блоков — часть копии: то, что страница
     # показывает без черновика, и поверх — переводы окна (`block_i18n.apply_own`)
     shown = _items_body(config, r, host, draft["items"], {**template, "i18n": base.get("i18n")})
@@ -2276,6 +2409,52 @@ def _own_sync(
         if object_structure.was_skipped(r):
             draft["skipped"] = True
     draft["copy"] = body
+
+
+def _settle_view(r, host: str, base: dict, before: list, items: list, body: dict) -> None:
+    """Вид «Weitere Termine» у объекта после операции окна. 21a3 (ответ владельца 23): ЛЮБОЙ
+    явный выбор (и «Zeilen», и равный общему виду сайта) — выбор: он остаётся в строке и ключом
+    копии; путь назад к общему виду — пункт «wie die Website» (прежнее правило «равен общему —
+    снять» снято: оно молча проглатывало закрепление). Меняет вид САМА операция (строки до
+    `before` и после) — иначе любая правка черновика трогала бы вид, сменённый в другом месте.
+    «wie die Website» — ключа в копии нет (снял `_items_body`); при базе БЕЗ ключа это то же, что
+    «не выбирали», — поле со строки снимается (туда-обратно не оставляет след); при базе с
+    ключом поле остаётся: без него строка значила бы «вид как был» (черновик до среза), и
+    следующая операция вернула бы ключ. Операция СНЯЛА выбор («Abbrechen» окна вернул строку без
+    поля) — вид как без черновика: явный ключ базы, без него ключа нет."""
+    from apps.core import detail_parts, object_structure
+
+    if r.kind not in object_structure.SECTION_VIEW_KINDS:
+        return
+    key = object_structure.SECTION_VIEW_KEY
+    now = _row_view(items, host)
+    if _row_view(before, host) == now:
+        return
+    base_sec = base.get("sections") if isinstance(base.get("sections"), dict) else {}
+    base_view = detail_parts.clean_view(base_sec.get(key))
+    sec = body.get("sections")
+    if now == detail_parts.VIEW_SITE:
+        if not base_view:
+            detail_parts.put_row_view(items, host, "")
+        return
+    if now is None:
+        # ревью HIGH-1 (круг 2): операция СНЯЛА выбор («Abbrechen» окна вернул строку без
+        # поля) — вид как без черновика: явный ключ базы, без него ключа нет. Черновик,
+        # начатый до среза, сюда не попадает: поля у него нет ни до, ни после
+        if isinstance(sec, dict):
+            if base_view:
+                sec[key] = base_view
+            else:
+                sec.pop(key, None)
+        return
+
+
+def _row_view(items, host: str) -> str | None:
+    """Выбор в строке раздела: вид, `VIEW_SITE` — «wie die Website»; None — поля или строки
+    нет, мусор (`detail_parts.row_choice`)."""
+    from apps.core import detail_parts
+
+    return detail_parts.row_choice(detail_parts.view_row(items, host), host)
 
 
 def _own_settle(request, code: str, draft: dict, ref: str = "") -> str:
@@ -2431,6 +2610,7 @@ def _own_op(
             notes,
             after=after,
             config=config,
+            tenant=tenant,  # 21c2 (ревью): гейт модуля блока — и у своей структуры
         )
     if wanted_scope is not None:
         # решение владельца 2026-11-30: охват пишет `promo_groups` (ключ сайта) — только с
@@ -2587,11 +2767,29 @@ def _own_info(request, config: dict, code: str, draft: dict) -> dict:
     }
 
 
+def _heal_view(items, host: str, body) -> None:
+    """Строка раздела без поля вида (черновик до 21a2/21a3), а у копии (черновика или
+    сохранённой) явный ключ: поле строки — этот ключ. Окно показывает вид, который рисует
+    витрина, а «Übernehmen» без изменений ключ не снимает (ревью django-1)."""
+    from apps.core import detail_parts, object_structure
+
+    row = detail_parts.view_row(items, host)
+    if row is None or detail_parts.view_field(host, row["key"]) in row:
+        return
+    sec = body.get("sections") if isinstance(body, dict) else None
+    key = detail_parts.clean_view((sec or {}).get(object_structure.SECTION_VIEW_KEY))
+    if key and detail_parts.follows_site(host):
+        detail_parts.put_row_view(items, host, key)
+
+
 def _own_overlay(out: dict, draft: dict) -> None:
     """Показ черновика своей структуры (экран, окно): строки черновика — служебным ключом для
     `site_schema.load_items`; структура на витрине — `object_structure.page(draft=…)`."""
     pending = dict(out.get(site_schema.OWN_ITEMS_KEY) or {})
-    pending[str(draft.get("host") or "")] = copy.deepcopy(draft.get("items") or [])
+    host = str(draft.get("host") or "")
+    pending[host] = copy.deepcopy(draft.get("items") or [])
+    if not draft.get("reset") and isinstance(draft.get("copy"), dict):
+        _heal_view(pending[host], host, draft["copy"])
     out[site_schema.OWN_ITEMS_KEY] = pending
 
 

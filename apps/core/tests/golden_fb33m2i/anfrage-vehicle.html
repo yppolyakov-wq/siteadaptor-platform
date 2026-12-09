@@ -65,30 +65,35 @@
 <p class="basis-full sm:col-span-full mt-2 text-xs text-gray-500" data-privacy-note>Wir verwenden Ihre Angaben nur, um Ihr Anliegen zu bearbeiten. Fotos nutzen wir nur für Ihr Angebot. <a href="/datenschutz/" class="underline" target="_top">Datenschutzerklärung</a></p>
 </form>
 </div>
-<aside class="mt-4 space-y-4" data-anfrage-aside>
-<div class="bg-white rounded-2xl shadow-sm p-6 max-w-2xl mx-auto" data-callback>
-  <h2 class="font-semibold">Möchten Sie lieber zurückgerufen werden?</h2>
+</div>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"AutoRepair","name":"Laden X","url":"http://testserver/anfrage/","address":{"@type":"PostalAddress","addressLocality":"Hilden","addressCountry":"DE"}}</script>
+  <div class="mt-8" data-pb-host="anfrage">
+<div data-sf-section="rr-anfrage"
+     class="contents"
+     style="">
+<section id="rueckruf" tabindex="-1" aria-labelledby="rueckruf.title" class="scroll-mt-24 bg-white rounded-2xl shadow-sm p-6 max-w-2xl mx-auto" data-callback>
+  <h2 id="rueckruf.title" class="font-semibold">Möchten Sie lieber zurückgerufen werden?</h2>
   <p class="text-sm text-gray-500 mb-3">Hinterlassen Sie Ihre Telefonnummer – wir rufen Sie zurück.</p>
   <form method="post" action="/rueckruf/" class="grid sm:grid-cols-3 gap-3 items-end">
     <input type="hidden" name="csrfmiddlewaretoken" value="X">
+    <input type="hidden" name="next" value="/anfrage/">
+    <input type="hidden" name="block" value="">
     <input type="text" name="website" tabindex="-1" autocomplete="off" class="hidden" aria-hidden="true">
     <div>
       <label class="block text-sm font-medium mb-1" for="id_rc_name">Name *</label>
-      <input id="id_rc_name" name="name" type="text" required class="w-full rounded-lg border border-gray-300 px-3 py-2">
+      <input autocomplete="name" id="id_rc_name" name="name" type="text" required maxlength="200" class="w-full min-h-[44px] rounded-lg border border-gray-300 px-3 py-2">
     </div>
     <div>
       <label class="block text-sm font-medium mb-1" for="id_rc_phone">Telefon *</label>
-      <input autocomplete="tel" id="id_rc_phone" name="phone" type="tel" required class="w-full rounded-lg border border-gray-300 px-3 py-2">
+      <input autocomplete="tel" id="id_rc_phone" name="phone" type="tel" required maxlength="40" class="w-full min-h-[44px] rounded-lg border border-gray-300 px-3 py-2">
     </div>
     <div>
       <label class="block text-sm font-medium mb-1" for="id_rc_time">Beste Zeit (optional)</label>
-      <input id="id_rc_time" name="best_time" type="text" placeholder="z. B. nach TIME Uhr" class="w-full rounded-lg border border-gray-300 px-3 py-2">
+      <input id="id_rc_time" name="best_time" type="text" maxlength="100" placeholder="z. B. nach TIME Uhr" class="w-full min-h-[44px] rounded-lg border border-gray-300 px-3 py-2">
     </div>
-    <button type="submit" class="sm:col-span-3 w-full bg-gray-900 text-white rounded-lg px-4 py-2.5 font-medium hover:bg-gray-700">Rückruf anfordern</button>
+    <button type="submit" class="sm:col-span-3 w-full min-h-[44px] bg-gray-900 text-white rounded-lg px-4 py-2.5 font-medium hover:bg-gray-700">Rückruf anfordern</button>
 <p class="basis-full sm:col-span-full mt-2 text-xs text-gray-500" data-privacy-note>Wir verwenden Ihre Angaben nur, um Ihr Anliegen zu bearbeiten. <a href="/datenschutz/" class="underline" target="_top">Datenschutzerklärung</a></p>
   </form>
-</div>
-</aside>
-</div>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"AutoRepair","name":"Laden X","url":"http://testserver/anfrage/","address":{"@type":"PostalAddress","addressLocality":"Hilden","addressCountry":"DE"}}</script>
+</section></div>
+  </div>
   </main>

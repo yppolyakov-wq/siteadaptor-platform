@@ -64,7 +64,7 @@ DL-19: `storefront_promo_card` ниже — ДЕЙСТВУЮЩАЯ форма э
     {% include "storefront/_discount_display.html" with promo=p part="surprise" size="sm" %}
     {% if p.group and not in_group %}<p class="text-[10px] font-semibold uppercase tracking-wide text-gray-400 mb-0.5" data-promo-group>{{ p.group_localized }}</p>{% endif %}
     {% include "storefront/_entity_label.html" with label=p.badge_label cls="inline-block mb-1" %}
-    <h3 class="font-semibold leading-tight line-clamp-2" data-edit-model="promotion" data-edit-field="title" data-edit-pk="{{ p.pk }}">{{ p.title_text }}</h3>
+    <{{ card_hl|default:"h3" }} class="font-semibold leading-tight line-clamp-2" data-edit-model="promotion" data-edit-field="title" data-edit-pk="{{ p.pk }}">{{ p.title_text }}</{{ card_hl|default:"h3" }}>
     {% if p.lowest_30d is not None and p.discount_style != 'mystery' %}
       <p class="mt-0.5 text-[10px] leading-tight text-gray-400">{% blocktrans with p=p.lowest_30d %}Lowest price in the last 30 days: {{ p }} €{% endblocktrans %}</p>
     {% endif %}
@@ -80,13 +80,13 @@ DL-19: `storefront_promo_card` ниже — ДЕЙСТВУЮЩАЯ форма э
 </a>
 </div>
 {% else %}
-<div class="sf-card group relative bg-white rounded-2xl shadow-sm overflow-hidden hover:shadow-md transition{% if wide %} sf-wide{% endif %}"{% if p.discount_style == 'mystery' %} data-mystery-root="{{ p.pk }}"{% endif %}>
+{% if storefront_promo_card == "nur_text" and not wide %}{% firstof "1" as promo_nur %}{% firstof "absolute top-2 right-2" as heart_pos %}{% firstof "w-11 h-11" as heart_size %}{% firstof "text-gray-600" as card_muted %}{% else %}{% firstof "" as promo_nur %}{% firstof "" as card_muted %}{% firstof "absolute bottom-2 right-2" as heart_pos %}{% firstof "w-8 h-8" as heart_size %}{% endif %}<div class="sf-card group relative bg-white rounded-2xl shadow-sm overflow-hidden hover:shadow-md transition{% if wide %} sf-wide{% endif %}"{% if p.discount_style == 'mystery' %} data-mystery-root="{{ p.pk }}"{% endif %}>
   {% comment %}Сердечко — на корне, НИЗ фото: верх занят discount-бейджем слева
   и контролами канвы справа.{% endcomment %}
-  {% include "storefront/_wish_heart.html" with kind="promotion" pos="absolute bottom-2 right-2" %}
+  {% if not promo_nur %}{% include "storefront/_wish_heart.html" with kind="promotion" pos=heart_pos heart_size=heart_size %}{% endif %}
 <a href="{% url 'storefront-promotion' p.pk %}"
    class="block focus:outline-none focus:ring-2 focus:ring-inset focus:ring-indigo-500">
-  <div class="relative aspect-square bg-gray-100" data-sf-media-box data-sf-place="promo">
+  {% if promo_nur %}<div class="px-3 pt-3 md:px-4{% if storefront_wishlist_enabled %} pr-14 md:pr-14{% endif %}" data-nur-text-chips>{% include "storefront/_discount_display.html" with promo=p part="badge" size="sm" badge_pos_class="!static !bg-red-700 inline-block" %}</div>{% else %}<div class="relative aspect-square bg-gray-100" data-sf-media-box data-sf-place="promo">
     {% comment %}UE3-2: замена главного фото акции на канве (режим правки билдера).
     Hidden по умолчанию; раскрывает JS билдера при editOn. Пустая галерея акции →
     replace добавляет главное (фолбэк на фото товара цел).{% endcomment %}
@@ -105,21 +105,21 @@ DL-19: `storefront_promo_card` ниже — ДЕЙСТВУЮЩАЯ форма э
     {% endwith %}
     {# UE2-1: вывод скидки — единый компонент (одна точка правды условий). #}
     {% include "storefront/_discount_display.html" with promo=p part="badge" size="sm" %}
-  </div>
-  <div class="p-3 md:p-4">
+  </div>{% endif %}
+  <div class="p-3 md:p-4{% if promo_nur %} pt-1.5 md:pt-1.5{% endif %}">
     {% include "storefront/_discount_display.html" with promo=p part="surprise" size="sm" %}
     {% comment %}DL-16.2 (A5): группа на карточке — вне секций своей группы (главная,
     плоская выдача, полоса «Endet bald»); внутри секции заголовок уже называет её.{% endcomment %}
-    {% if p.group and not in_group %}<p class="text-[10px] font-semibold uppercase tracking-wide text-gray-400 mb-0.5" data-promo-group>{{ p.group_localized }}</p>{% endif %}
+    {% if p.group and not in_group %}<p class="text-[10px] font-semibold uppercase tracking-wide {{ card_muted|default:'text-gray-400' }} mb-0.5" data-promo-group>{{ p.group_localized }}</p>{% endif %}
     {% include "storefront/_entity_label.html" with label=p.badge_label cls="inline-block mb-1" %}
-    <h3 class="font-semibold leading-tight line-clamp-2" data-edit-model="promotion" data-edit-field="title" data-edit-pk="{{ p.pk }}">{{ p.title_text }}</h3>
+    <{{ card_hl|default:"h3" }} class="font-semibold leading-tight line-clamp-2{% if promo_nur %} break-words hyphens-auto{% if storefront_wishlist_enabled %} pr-11 md:pr-10{% endif %}{% endif %}" data-edit-model="promotion" data-edit-field="title" data-edit-pk="{{ p.pk }}">{{ p.title_text }}</{{ card_hl|default:"h3" }}>
     <div class="mt-2">{% include "storefront/_discount_display.html" with promo=p part="price" %}</div>
     {# DL-16.2 (A5): «Sie sparen» и на карточке (дискаунтер-конвенция); mystery — молчит #}
     {% if p.discount_style != 'mystery' %}{% include "storefront/_discount_display.html" with promo=p part="savings" size="sm" %}{% endif %}
     {% comment %}SF-3 (§11 PAngV): карточка тоже анонсирует снижение цены — референс
     обязан стоять рядом; у mystery цена скрыта до reveal — строка молчит.{% endcomment %}
     {% if p.lowest_30d is not None and p.discount_style != 'mystery' %}
-      <p class="mt-0.5 text-[10px] leading-tight text-gray-400">{% blocktrans with p=p.lowest_30d %}Lowest price in the last 30 days: {{ p }} €{% endblocktrans %}</p>
+      <p class="mt-0.5 text-[10px] leading-tight {{ card_muted|default:'text-gray-400' }}">{% blocktrans with p=p.lowest_30d %}Lowest price in the last 30 days: {{ p }} €{% endblocktrans %}</p>
     {% endif %}
     {% if preview %}
       <div class="mt-1.5">{% include "storefront/_discount_display.html" with promo=p part="starts" %}</div>
@@ -129,6 +129,6 @@ DL-19: `storefront_promo_card` ниже — ДЕЙСТВУЮЩАЯ форма э
       {% include "storefront/_discount_display.html" with promo=p part="countdown" size="sm" %}
     {% endif %}
   </div>
-</a>
+</a>{% if promo_nur %}{% include "storefront/_wish_heart.html" with kind="promotion" pos=heart_pos heart_size=heart_size wish_name=p.title_text heart_idle="text-gray-600" %}{% endif %}
 </div>
 {% endif %}

@@ -41690,3 +41690,149 @@ msgstr "Переместить — через «⋯»."
 #. FB-33 стопка 19 (M6e2, ревью a11y E-4): подсказка экрана в режиме «Nur ansehen»
 msgid "Tippen Sie links auf einen Block, um seine Einstellungen anzusehen."
 msgstr "Нажмите на блок слева, чтобы посмотреть его настройки."
+
+#. FB-33 стопка 21, P0: msgid срезов 21a–21i (план docs/fb33-stack21-plan-2026-12-07.md §5a)
+msgid "fb33-stack-anchor-s21-p0"
+msgstr "fb33-stack-anchor-s21-p0"
+
+#. FB-33 стопка 21 — P0/21e: «Fotos zeigen» галереи (макет M0-9)
+msgid "Fotos zeigen"
+msgstr "Показывать фото"
+
+#. FB-33 стопка 21 — P0/21e: «Abstand» — ось layout.gap
+msgid "Abstand"
+msgstr "Отступ"
+
+#. FB-33 стопка 21 — P0/21e: подписи «Abstand»
+msgid "klein"
+msgstr "маленький"
+
+msgid "mittel"
+msgstr "средний"
+
+msgid "groß"
+msgstr "большой"
+
+#. FB-33 стопка 21 — 21a: свёрнутые прошедшие даты события
+msgid "Vergangene Termine (%(n)s)"
+msgstr "Прошедшие даты (%(n)s)"
+
+#. FB-33 стопка 21 — 21a
+msgid "Alle Termine (%(n)s)"
+msgstr "Все даты (%(n)s)"
+
+#. FB-33 стопка 21 — 21a: дата без мест
+msgid "ausgebucht"
+msgstr "мест нет"
+
+#. FB-33 стопка 21 — 21a: календарь дат
+msgid "Vorheriger Monat"
+msgstr "Предыдущий месяц"
+
+#. FB-33 стопка 21 — 21b: вид блока «Kontakt & Öffnungszeiten»
+msgid "Visitenkarte"
+msgstr "Визитка"
+
+#. FB-33 стопка 21 — 21b: пустая визитка в окне
+msgid "Adresse oder Telefon fehlt — tragen Sie sie in den Einstellungen ein, dann erscheint hier die Visitenkarte."
+msgstr "Нет адреса или телефона — укажите их в настройках, и здесь появится визитка."
+
+#. FB-33 стопка 21 — 21c: блок «Rückruf»
+msgid "Rückruf"
+msgstr "Обратный звонок"
+
+#. FB-33 стопка 21 — 21c
+msgid "Rückruf-Formular direkt auf dieser Seite (Modul Aufträge)"
+msgstr "Форма обратного звонка прямо на этой странице (модуль «Заказы»)"
+
+#. FB-33 стопка 21 — 21c
+msgid "Bitte geben Sie Ihre Telefonnummer an."
+msgstr "Пожалуйста, укажите номер телефона."
+
+#. FB-33 стопка 21 — 21c
+msgid "Ihre Nummer nutzen wir nur für diesen Rückruf."
+msgstr "Ваш номер мы используем только для этого звонка."
+
+#. FB-33 стопка 21 — 21c
+msgid "Zu viele Anfragen. Bitte versuchen Sie es später noch einmal."
+msgstr "Слишком много запросов. Попробуйте позже."
+
+#. FB-33 стопка 21 — 21d1: галочка акции (не платный promotion_feature портала)
+msgid "Auf der Aktionsseite empfehlen"
+msgstr "Рекомендовать на странице акций"
+
+#. FB-33 стопка 21 — 21d1
+msgid "Die Aktion erscheint im Block „Empfohlen“ der Aktionsseite."
+msgstr "Акция появится в блоке «Рекомендуем» на странице акций."
+
+#. FB-33 стопка 21 — 21d2: блоки обзора акций
+msgid "Empfohlen"
+msgstr "Рекомендуем"
+
+#. FB-33 стопка 21 — 21d2
+msgid "Empfohlene Aktionen — von Ihnen markiert"
+msgstr "Рекомендуемые акции — отмеченные вами"
+
+#. FB-33 стопка 21 — 21d2
+msgid "Aktionen, die in den nächsten Tagen enden"
+msgstr "Акции, которые заканчиваются в ближайшие дни"
+
+#. FB-33 стопка 21 — 21d2
+msgid "Aktionen, die bald beginnen"
+msgstr "Акции, которые скоро начнутся"
+
+#. FB-33 стопка 21 — 21g: подпись формы карточки compact (ключ не меняется)
+msgid "Zeile mit Foto"
+msgstr "Строка с фото"
+
+#. FB-33 стопка 21 — 21g: подпись вида акций rows (ключ не меняется)
+msgid "Rabatt-Zeilen"
+msgstr "Строки со скидкой"
+
+#. FB-33 стопка 21 — 21h: предупреждение о смене типа своего вопроса
+msgid "Art der Antwort ändern?"
+msgstr "Изменить вид ответа?"
+
+#. FB-33 стопка 21 — 21h
+msgid "Bisherige Antworten auf diese Frage passen dann nicht mehr zur neuen Art der Antwort."
+msgstr "Прежние ответы на этот вопрос перестанут соответствовать новому виду ответа."
+
+#. FB-33 стопка 21 — 21h
+msgid "Trotzdem ändern"
+msgstr "Всё равно изменить"
+
+#. FB-33 стопка 21 — 21i: бронь прошедшего события
+msgid "Veranstaltung ist vorbei"
+msgstr "Мероприятие уже прошло"
+
+#. FB-33 стопка 21 — 21i
+msgid "Diese Veranstaltung hat bereits stattgefunden. Eine Buchung ist nicht mehr möglich."
+msgstr "Это мероприятие уже состоялось. Бронирование больше невозможно."
+
+#. FB-33 стопка 21 — 21a: остаток мест (янтарным при N ≤ 5)
+msgid "noch %(n)s Platz"
+msgid_plural "noch %(n)s Plätze"
+msgstr[0] "ещё %(n)s место"
+msgstr[1] "ещё %(n)s места"
+msgstr[2] "ещё %(n)s мест"
+msgstr[3] "ещё %(n)s места"
+
+#. FB-33 стопка 21 — 21a: календарь — время в выбранный день
+msgid "%(n)s Uhrzeit"
+msgid_plural "%(n)s Uhrzeiten"
+msgstr[0] "%(n)s сеанс"
+msgstr[1] "%(n)s сеанса"
+msgstr[2] "%(n)s сеансов"
+msgstr[3] "%(n)s сеанса"
+
+#. FB-33 стопка 21 — 21e (ревью a11y HIGH): имя кнопки лайтбокса галереи при пустом alt
+msgid "Foto %(n)s vergrößern"
+msgstr "Увеличить фото %(n)s"
+
+#. FB-33 стопка 21 — 21c3 (ответ владельца 28): пояснение в окне последней строки «Rückruf» на «Anfrage»
+msgid "Auf dieser Seite lässt sich dieser Block nur ausblenden."
+msgstr "На этой странице блок можно только скрыть."
+
+#. FB-33 стопка 21 — 21h (ревью M2): «Speichern» при неподтверждённой смене типа вопроса «Felder»
+msgid "Die neue Antwortart wurde nicht bestätigt und nicht gespeichert."
+msgstr "Новый тип ответа не подтверждён и не сохранён."

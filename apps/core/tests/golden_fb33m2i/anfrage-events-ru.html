@@ -60,29 +60,34 @@
 <p class="basis-full sm:col-span-full mt-2 text-xs text-gray-500" data-privacy-note>Мы используем ваши данные только для обработки вашего обращения. Фотографии мы используем только для вашего предложения. <a href="/datenschutz/" class="underline" target="_top">Политика конфиденциальности</a></p>
 </form>
 </div>
-<aside class="mt-4 space-y-4" data-anfrage-aside>
-<div class="bg-white rounded-2xl shadow-sm p-6 max-w-2xl mx-auto" data-callback>
-  <h2 class="font-semibold">Предпочитаете, чтобы вам перезвонили?</h2>
+</div>
+  <div class="mt-8" data-pb-host="anfrage">
+<div data-sf-section="rr-anfrage"
+     class="contents"
+     style="">
+<section id="rueckruf" tabindex="-1" aria-labelledby="rueckruf.title" class="scroll-mt-24 bg-white rounded-2xl shadow-sm p-6 max-w-2xl mx-auto" data-callback>
+  <h2 id="rueckruf.title" class="font-semibold">Предпочитаете, чтобы вам перезвонили?</h2>
   <p class="text-sm text-gray-500 mb-3">Оставьте свой номер — мы вам перезвоним.</p>
   <form method="post" action="/rueckruf/" class="grid sm:grid-cols-3 gap-3 items-end">
     <input type="hidden" name="csrfmiddlewaretoken" value="X">
+    <input type="hidden" name="next" value="/anfrage/">
+    <input type="hidden" name="block" value="">
     <input type="text" name="website" tabindex="-1" autocomplete="off" class="hidden" aria-hidden="true">
     <div>
       <label class="block text-sm font-medium mb-1" for="id_rc_name">Имя *</label>
-      <input id="id_rc_name" name="name" type="text" required class="w-full rounded-lg border border-gray-300 px-3 py-2">
+      <input autocomplete="name" id="id_rc_name" name="name" type="text" required maxlength="200" class="w-full min-h-[44px] rounded-lg border border-gray-300 px-3 py-2">
     </div>
     <div>
       <label class="block text-sm font-medium mb-1" for="id_rc_phone">Телефон *</label>
-      <input autocomplete="tel" id="id_rc_phone" name="phone" type="tel" required class="w-full rounded-lg border border-gray-300 px-3 py-2">
+      <input autocomplete="tel" id="id_rc_phone" name="phone" type="tel" required maxlength="40" class="w-full min-h-[44px] rounded-lg border border-gray-300 px-3 py-2">
     </div>
     <div>
       <label class="block text-sm font-medium mb-1" for="id_rc_time">Лучшее время (необязательно)</label>
-      <input id="id_rc_time" name="best_time" type="text" placeholder="например, после TIME" class="w-full rounded-lg border border-gray-300 px-3 py-2">
+      <input id="id_rc_time" name="best_time" type="text" maxlength="100" placeholder="например, после TIME" class="w-full min-h-[44px] rounded-lg border border-gray-300 px-3 py-2">
     </div>
-    <button type="submit" class="sm:col-span-3 w-full bg-gray-900 text-white rounded-lg px-4 py-2.5 font-medium hover:bg-gray-700">Запросить обратный звонок</button>
+    <button type="submit" class="sm:col-span-3 w-full min-h-[44px] bg-gray-900 text-white rounded-lg px-4 py-2.5 font-medium hover:bg-gray-700">Запросить обратный звонок</button>
 <p class="basis-full sm:col-span-full mt-2 text-xs text-gray-500" data-privacy-note>Мы используем ваши данные только для обработки вашего обращения. <a href="/datenschutz/" class="underline" target="_top">Политика конфиденциальности</a></p>
   </form>
-</div>
-</aside>
-</div>
+</section></div>
+  </div>
   </main>

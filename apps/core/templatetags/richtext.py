@@ -19,6 +19,13 @@ def rich_text(value):
     return mark_safe(richtext.sanitize(value))  # noqa: S308 — санитайз строкой выше
 
 
+@register.filter(name="plain_text")
+def plain_text(value):
+    """Rich-text → обычный текст (сущности раскрыты, абзацы через пробел); авто-экранирование
+    шаблона само экранирует результат один раз."""
+    return " ".join(richtext.to_plain(value).split())
+
+
 @register.filter(name="is_rich")
 def is_rich(value):
     return richtext.is_rich(value)

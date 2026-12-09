@@ -96,47 +96,9 @@ show_listing_toolbar). Строка остаётся только над тем,
   {% if promo_hero %}
     {% with p=promo_hero %}{% include "storefront/_promo_featured.html" %}{% endwith %}
   {% endif %}
-  {% if ending_soon %}
-    {% comment %}Компактная полоса «скоро закончатся»: максимум 4, горизонтальный
-    скролл на мобильном; при пустом наборе секции нет вовсе (вьюха).{% endcomment %}
-    <section class="mb-8{% if promo_jump %} scroll-mt-28{% endif %}"{% if promo_jump %} id="aktionen-bald"{% endif %} data-ending-soon>
-      <h2 class="text-lg font-bold mb-3">⏳ {% trans "Ending soon" %}</h2>
-      {% comment %}Фидбэк 2026-09-02 «карточки поплыли по высоте»: обёртка — flex, карточка
-      растягивается на высоту ряда (без flex обёртка тянулась, карточка внутри — нет).{% endcomment %}
-      {# DL-14: на десктопе 4 карточки фикс-ширины распределяются по ширине #}
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4" data-ending-grid data-count="{{ ending_soon|length }}">
-        {% for p in ending_soon %}{% include "storefront/_promo_card.html" with wide=True %}{% endfor %}
-      </div>
-    </section>
-  {% endif %}
-  {% if upcoming_groups %}
-    {% comment %}DL-17.4 (A1 «Vorschau»): что начнётся — лентой над действующими
-    предложениями. Карточки помечены «ab <дата>» и без счётчика/остатка (preview).{% endcomment %}
-    {% comment %}DL-23: при 2–3 бакетах по ≤2 карточки — блоки РЯДОМ колонками (владелец:
-    «разделим блоками и сделаем их рядом»); иначе — прежние ленты по одной на ряд.{% endcomment %}
-    {% comment %}LB-3: якорь чипа «Demnächst» — на ряду колонок или на первой ленте.{% endcomment %}
-    {% if upcoming_columns %}<div class="grid gap-4 md:gap-6 mb-8 {% if upcoming_columns == 2 %}md:grid-cols-2{% else %}md:grid-cols-3{% endif %}{% if promo_jump %} scroll-mt-28{% endif %}" data-upcoming-row="{{ upcoming_columns }}"{% if promo_jump %} id="aktionen-vorschau"{% endif %}>{% endif %}
-    {% for key, label, items in upcoming_groups %}
-      <section class="{% if upcoming_columns %}rounded-2xl bg-white/60 ring-1 ring-gray-200 p-4{% else %}mb-8{% if promo_jump and forloop.first %} scroll-mt-28{% endif %}{% endif %}"{% if promo_jump and forloop.first and not upcoming_columns %} id="aktionen-vorschau"{% endif %} data-upcoming="{{ key }}">
-        <h2 class="text-lg font-bold mb-3">🗓 {{ label }}
-          <span class="text-sm font-normal text-gray-400">· {{ items|length }}</span></h2>
-        {% if upcoming_columns %}
-        <div class="flex flex-col gap-4" data-upcoming-strip>
-          {% for p in items %}
-            <div class="flex [&>div]:w-full">{% include "storefront/_promo_card.html" with preview=True %}</div>
-          {% endfor %}
-        </div>
-        {% else %}
-        <div class="flex gap-4 overflow-x-auto pb-2" data-upcoming-strip data-sf-slider>
-          {% for p in items %}
-            <div class="w-64 sm:w-72 shrink-0 flex [&>div]:w-full">{% include "storefront/_promo_card.html" with preview=True %}</div>
-          {% endfor %}
-        </div>
-        {% endif %}
-      </section>
-    {% endfor %}
-    {% if upcoming_columns %}</div>{% endif %}
-  {% endif %}
+  {% for strip in strips %}
+    {% include "storefront/promo_page/_strip.html" with strip_kind=strip.kind strip_items=strip.items strip_columns=upcoming_columns strip_jump=promo_jump %}
+  {% endfor %}
   {% if grouped_promotions %}
     {% comment %}Фидбэк 2026-07-29: группы акций — секциями с заголовками (Prospekt-
     логика: Wochenangebote / Räumung / Anti-Food-Waste читаются с первого взгляда).{% endcomment %}
@@ -193,7 +155,7 @@ show_listing_toolbar). Строка остаётся только над тем,
   {% comment %}LB-3: в режиме блоков остаток бывает пуст, хотя блоки над ним показывают
   все акции, — «нет предложений» тогда был бы неправдой (полоса прыжков есть ⇒
   на странице что-то показано).{% endcomment %}
-  {% if not grouped_promotions and not promotions and not promo_jump %}
+  {% if not grouped_promotions and not promotions and not promo_jump and not strips and not strips_after %}
     {% if has_filters %}
       <p class="text-gray-400" data-promo-empty>{% trans "No offers match these filters." %}</p>
       <a href="{% url 'storefront-aktionen' %}" class="inline-block mt-2 text-sm text-indigo-600 hover:underline">{% trans "Filter zurücksetzen" %}</a>
@@ -224,4 +186,7 @@ show_listing_toolbar). Строка остаётся только над тем,
 {% endblock %}
 
 {% block listing_before %}{% promo_blocks promo_group_key part="before" %}{% endblock %}
-{% block listing_after %}{% promo_blocks promo_group_key %}{% endblock %}
+{# FB-33 21d2 (ревью H1/M4): строки полос после ★ — под списком, перед блоками под ним #}
+{% block listing_after %}{% for strip in strips_after %}
+    {% include "storefront/promo_page/_strip.html" with strip_kind=strip.kind strip_items=strip.items strip_columns=upcoming_columns strip_jump=promo_jump %}
+  {% endfor %}{% promo_blocks promo_group_key %}{% endblock %}

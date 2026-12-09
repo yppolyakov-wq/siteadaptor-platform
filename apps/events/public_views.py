@@ -311,6 +311,16 @@ def lehrer_detail(request, pk):
     )
 
 
+def _event_dates(event, config):
+    """FB-33 21a: данные раздела «Weitere Termine» (`listing.event_dates`) или None, если у серии
+    нет других дат — ни будущих, ни прошедших (раздел не рисуется, как и раньше). Вид читается
+    из конфига страницы (`config` — после подмены копией своей структуры, `request_page_config`)."""
+    from . import listing
+
+    data = listing.event_dates(event, listing.dates_view(config))
+    return data if data["rows"] or data["past"] else None
+
+
 def _parse_agenda(program) -> list:
     """RV2: разобрать плоский `program` (список строк «<Tag/Zeit> — <Text>») в записи
     тайм-лайна {lead, body}. lead — ведущий маркер времени/дня до тире (если есть)."""
@@ -352,6 +362,12 @@ def veranstaltung_detail(request, pk):
 
     ctx = {
         "event": event,
+        # FB-33 21i: событие прошло — форма брони и панель покупки скрыты
+        "event_over": services.is_over(event),
+        # отказ «прошло» уже стоит сообщением — постоянную строку не дублируем (другие сообщения не в счёт)
+        "event_over_refused": any(
+            EVENT_OVER_TAG in (m.extra_tags or "") for m in messages.get_messages(request)
+        ),
         "own_page": own_page,
         # UA2-1 (U-A): единый контракт продаваемой сущности (шов UA3/UA4).
         "sellable": sellable_for("event", event),
@@ -360,22 +376,12 @@ def veranstaltung_detail(request, pk):
         "review_summary": review_services.summary("event", event.pk),
         "review_form_token": uuid.uuid4().hex,
         "review_action": reverse("storefront-event-review", args=[event.pk]),
-        # MX-6: «одинаковые, разные даты — группируем» (владелец). series_id
-        # писался при клонировании (RT3) и не читался НИГДЕ — курс из 12 занятий
-        # выглядел 12 несвязанными карточками. Деталь показывает остальные даты.
-        # FB-33 M2g: раздел «Weitere Termine» скрыт — без запроса
-        "series_siblings": (
-            list(
-                Event.objects.filter(
-                    series_id=event.series_id,
-                    status=Event.STATUS_PUBLISHED,
-                    starts_at__gte=timezone.now(),
-                )
-                .exclude(pk=event.pk)
-                .order_by("starts_at")[:12]
-            )
-            if event.series_id and "more_dates" not in _hidden
-            else []
+        # MX-6: «одинаковые, разные даты — группируем» (владелец). series_id писался при
+        # клонировании (RT3) и не читался НИГДЕ — курс из 12 занятий выглядел 12 несвязанными
+        # карточками. FB-33 21a: вид (Zeilen/Kacheln/Kalender), остаток мест пачкой, прошедшие
+        # свёрнуты — `listing.event_dates`; раздел скрыт (M2g) — без запроса.
+        "event_dates": (
+            _event_dates(event, _raw) if event.series_id and "more_dates" not in _hidden else None
         ),
         "agenda": _parse_agenda(event.program_localized()),  # RV2: тайм-лайн программы (I18N-12)
         # #7 доп-услуги; MX-2 — scope-wide + адресные ЭТОГО события.
@@ -657,6 +663,22 @@ def _refuse(request, event, message, errors=(), keep=True):
     return _event_anchor(event)
 
 
+EVENT_OVER_TAG = (
+    "event-over"  # тег сообщения-отказа «прошло»: страница прячет им свою постоянную строку
+)
+
+
+def _refuse_over(request, event):
+    """FB-33 21i: событие прошло — отказ брони и листа ожидания. Введённое не храним (формы на
+    странице прошедшего события нет), текст — обычным сообщением у якоря `#buchen`."""
+    messages.error(
+        request,
+        _("Diese Veranstaltung hat bereits stattgefunden. Eine Buchung ist nicht mehr möglich."),
+        extra_tags=EVENT_OVER_TAG,
+    )
+    return _event_anchor(event)
+
+
 def _overlong_contact(post):
     """E1: имя, телефон, e-mail длиннее полей покупателя — поле-причина (иначе 500 в сервисе)."""
     from apps.promotions.models import Customer
@@ -684,6 +706,10 @@ def veranstaltung_book(request, pk):
             _("Zu viele Versuche. Bitte später erneut."),
             keep=_live_session(request),
         )
+    if services.is_over(event):
+        # FB-33 21i: POST напрямую (форма на странице скрыта) — отказ до разбора ввода;
+        # решающая проверка — в `book_ticket` под блокировкой строки события
+        return _refuse_over(request, event)
 
     name = request.POST.get("name", "").strip()
     if not name:
@@ -756,6 +782,8 @@ def veranstaltung_book(request, pk):
         )
     except readiness.SellBlocked:
         return _refuse(request, event, readiness.NEUTRAL_MESSAGE)
+    except services.EventOver:  # FB-33 21i: раньше общего `EventNotBookable` — свой текст
+        return _refuse_over(request, event)
     except services.TierClosed:
         return _refuse(request, event, _("Dieser Frühbucherpreis ist abgelaufen."))
     except services.SoldOut as exc:
@@ -812,7 +840,8 @@ def veranstaltung_book(request, pk):
                 )
             )
         except stripe.error.StripeError:
-            pass  # рассрочка недоступна — билет остаётся pending
+            logger.warning("ticket checkout failed %s", ticket.reference_code, exc_info=True)
+            # рассрочка недоступна — билет остаётся pending
     if (
         ticket.amount_due_now_cents > 0  # R4: депозит или вся payable (после скидки кода)
         and payments_ready
@@ -833,7 +862,8 @@ def veranstaltung_book(request, pk):
                 )
             )
         except stripe.error.StripeError:
-            pass  # оплата недоступна — билет остаётся (pending)
+            logger.warning("ticket checkout failed %s", ticket.reference_code, exc_info=True)
+            # оплата недоступна — билет остаётся (pending)
     return redirect("storefront-ticket-ok", code=ticket.reference_code)
 
 
@@ -852,6 +882,8 @@ def veranstaltung_waitlist(request, pk):
         # E1: как у брони — к форме с сообщением (сообщение — cookie, сессию не пишем)
         messages.error(request, _("Zu viele Versuche. Bitte später erneut."))
         return _event_anchor(event)
+    if services.is_over(event):  # FB-33 21i: в лист ожидания прошедшего события не пишем
+        return _refuse_over(request, event)
     email = (request.POST.get("email") or "").strip()
     if not email:
         messages.error(request, _("Please enter a valid email."))
@@ -877,7 +909,8 @@ def veranstaltung_waitlist(request, pk):
 
 def ticket_pay(request, code):
     """B2.3: «Jetzt bezahlen» — перегенерация Stripe Checkout для неоплаченного
-    билета. Не pending/событие прошло → назад на подтверждение."""
+    билета. Не pending/событие прошло → назад на подтверждение (FB-33 21i: «прошло» —
+    `services.is_over`; страница подтверждения тогда без кнопки оплаты, Stripe не зовётся)."""
     _require_events_active(request)
     # SEC-E1: подбор кода + Stripe-сессия на каждый GET — лимит на IP.
     if ratelimit.hit("ticket_pay", ratelimit.client_ip(request), limit=20, window=RL_WINDOW):
@@ -893,7 +926,7 @@ def ticket_pay(request, code):
         ticket.status == Ticket.STATUS_PENDING
         and ticket.payment_state == Ticket.PAYMENT_PENDING
         and ticket.total_cents > 0
-        and ticket.event.starts_at > timezone.now()
+        and not services.is_over(ticket.event)
         # SEC-D3/D6 (ревью волны 1): не отменена и SEPA-оплата не в пути.
         and payment_holds.payable("ticket", ticket, tenant)
         and getattr(tenant, "payments_enabled", False)
@@ -916,6 +949,7 @@ def ticket_pay(request, code):
                 )
             )
         except stripe.error.StripeError:
+            logger.warning("ticket checkout failed %s", ticket.reference_code, exc_info=True)
             messages.error(
                 request, _("Payment is temporarily unavailable. Please try again later.")
             )
@@ -947,6 +981,8 @@ def veranstaltung_confirmation(request, code):
             "just_paid": request.GET.get("paid") == "1",
             "telegram_link": deep_link_for_page(request, ticket.customer),
             "cancel_state": services.cancellation_state(ticket),
+            # FB-33 21i: событие прошло — вместо «Jetzt bezahlen» строка «Veranstaltung ist vorbei»
+            "event_over": services.is_over(ticket.event),
             "cancel_url": cancel_url(ticket),
             # KA-12 T-5: ссылка на данные участников группы / анкету.
             "participants_url": _participants_url(ticket),

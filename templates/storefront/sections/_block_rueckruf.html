@@ -1,0 +1,29 @@
+{% load i18n attribution rueckruf %}{% comment %}FB-33 стопка 21 (21c1, P2-5): блок «Rückruf» — низкопороговая альтернатива заявке (имя + телефон + удобное время), POST на `storefront-rueckruf`. Параметры: `block_id` (id блока страницы; пусто — блок страницы «Anfrage») — от него якорь и id полей, два блока на странице не дают дублей. Итог отправки (успех, лимит, сбой записи, ошибки с введённым) рисуется ЗДЕСЬ, а не общим списком сообщений: приёмник возвращает на эту страницу к якорю блока. Работает без скриптов. 21c2: `rr.show` — модуль заявок включён и этот блок в ответе ещё не рисовался (без повтора id).{% endcomment %}{% rueckruf_state block_id as rr %}{% if rr.show %}
+<section id="{{ rr.anchor }}" tabindex="-1" aria-labelledby="{{ rr.title_id }}"{% if rr.ok or rr.limited or rr.failed or rr.errors %} aria-describedby="{{ rr.msg_id }}"{% endif %} class="scroll-mt-24 bg-white rounded-2xl shadow-sm p-6 max-w-2xl mx-auto" data-callback>
+  <h2 id="{{ rr.title_id }}" class="font-semibold">{% trans "Prefer a callback?" %}</h2>
+  <p class="text-sm text-gray-500 mb-3">{% trans "Leave your number — we'll call you back." %}</p>
+  {% if rr.ok %}<p id="{{ rr.msg_id }}" role="status" class="mb-3 rounded-lg px-4 py-2 text-sm bg-green-50 text-green-800">{% trans "Thank you! We'll call you back shortly." %}</p>
+  {% elif rr.limited %}<p id="{{ rr.msg_id }}" role="alert" class="mb-3 rounded-lg px-4 py-2 text-sm bg-red-50 text-red-700">{% trans "Zu viele Anfragen. Bitte versuchen Sie es später noch einmal." %}</p>
+  {% elif rr.failed %}<p id="{{ rr.msg_id }}" role="alert" class="mb-3 rounded-lg px-4 py-2 text-sm bg-red-50 text-red-700">{% trans "Something went wrong. Please try again." %}</p>
+  {% elif rr.errors %}<div id="{{ rr.msg_id }}" role="alert" class="mb-3 rounded-lg px-4 py-2 text-sm bg-red-50 text-red-700">{% for field, text in rr.errors.items %}<p id="{{ rr.prefix }}_{{ field }}_err">{{ text }}</p>{% endfor %}</div>
+  {% endif %}<form method="post" action="{% url 'storefront-rueckruf' %}" class="grid sm:grid-cols-3 gap-3 items-end">
+    {% csrf_token %}{% portal_attribution_fields %}
+    <input type="hidden" name="next" value="{{ request.path }}">
+    <input type="hidden" name="block" value="{{ rr.bid }}">
+    <input type="text" name="website" tabindex="-1" autocomplete="off" class="hidden" aria-hidden="true">
+    <div>
+      <label class="block text-sm font-medium mb-1" for="{{ rr.prefix }}_name">{% trans "Name" %} *</label>
+      <input autocomplete="name" id="{{ rr.prefix }}_name" name="name" type="text" required maxlength="{{ rr.limits.name }}"{% if rr.values.name %} value="{{ rr.values.name }}"{% endif %}{% if rr.errors.name %} aria-invalid="true" aria-describedby="{{ rr.prefix }}_name_err"{% endif %} class="w-full min-h-[44px] rounded-lg border {% if rr.errors.name %}border-red-600{% else %}border-gray-300{% endif %} px-3 py-2">
+    </div>
+    <div>
+      <label class="block text-sm font-medium mb-1" for="{{ rr.prefix }}_phone">{% trans "Phone" %} *</label>
+      <input autocomplete="tel" id="{{ rr.prefix }}_phone" name="phone" type="tel" required maxlength="{{ rr.limits.phone }}"{% if rr.values.phone %} value="{{ rr.values.phone }}"{% endif %}{% if rr.errors.phone %} aria-invalid="true" aria-describedby="{{ rr.prefix }}_phone_err"{% endif %} class="w-full min-h-[44px] rounded-lg border {% if rr.errors.phone %}border-red-600{% else %}border-gray-300{% endif %} px-3 py-2">
+    </div>
+    <div>
+      <label class="block text-sm font-medium mb-1" for="{{ rr.prefix }}_time">{% trans "Best time (optional)" %}</label>
+      <input id="{{ rr.prefix }}_time" name="best_time" type="text" maxlength="{{ rr.limits.best_time }}"{% if rr.values.best_time %} value="{{ rr.values.best_time }}"{% endif %}{% if rr.errors.best_time %} aria-invalid="true" aria-describedby="{{ rr.prefix }}_best_time_err"{% endif %} placeholder="{% trans 'e.g. after 17:00' %}" class="w-full min-h-[44px] rounded-lg border {% if rr.errors.best_time %}border-red-600{% else %}border-gray-300{% endif %} px-3 py-2">
+    </div>
+    <button type="submit" class="sm:col-span-3 w-full min-h-[44px] bg-gray-900 text-white rounded-lg px-4 py-2.5 font-medium hover:bg-gray-700">{% trans "Request callback" %}</button>
+    {% include "storefront/_privacy_note.html" %}
+  </form>
+</section>{% endif %}

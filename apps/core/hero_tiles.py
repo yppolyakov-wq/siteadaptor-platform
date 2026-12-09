@@ -345,6 +345,15 @@ def _gift_reachable(tenant) -> bool:
         return False
 
 
+def _rueckruf_reachable(tenant) -> bool:
+    """Плитка «Rückruf anfordern» ведёт к блоку на «Anfrage»: нет видимой строки «Rückruf»
+    (скрыта, убрана, скрыта на устройстве) — плитка вела бы в пустоту (21c2, ревью)."""
+    from apps.tenants import siteconfig
+
+    config = siteconfig.normalize(getattr(tenant, "site_config", None) or {})
+    return siteconfig.rueckruf_visible_row(config) is not None
+
+
 # Гейты, которым мало «модуль активен»: страница за плиткой ставит доп. условие.
 _EXTRA_GATES = {"gift": _gift_reachable}
 
@@ -377,6 +386,8 @@ def tiles_for(widget: str, tenant, deal=None, hidden=(), labels=None) -> list[di
         elif gate and not modules.is_module_active(tenant, gate):
             continue
         elif gate and gate in _EXTRA_GATES and not _EXTRA_GATES[gate](tenant):
+            continue
+        if tile.get("key") == "rueckruf" and not _rueckruf_reachable(tenant):
             continue
         href = _href(tile)
         if not href:

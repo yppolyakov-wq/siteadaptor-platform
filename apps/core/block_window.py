@@ -83,7 +83,17 @@ PART_ORDER = (
 
 #: роль формы «fields» по её полям: выбор источника или набора — «Was», вид — «Wie
 #: anordnen»; есть хоть одно текстовое поле — «Texte» (форма неделима)
-FIELD_TAB: dict[str, str] = {"style": "wie", "page": "was", "mode": "was", "set": "was"}
+FIELD_TAB: dict[str, str] = {
+    "style": "wie",
+    "page": "was",
+    "mode": "was",
+    "set": "was",
+    # FB-33 стопка 21 (M0-9): «Fotos zeigen» и «Abstand» галереи — под видами на «Wie anordnen»
+    "photos": "wie",
+    "gap": "wie",
+    # 21a2: вид раздела «Weitere Termine» (строка «на месте») — тоже «Wie anordnen»
+    "dates_view": "wie",
+}
 
 #: ключ строки схемы → часть панели, которую он наполняет (замок M3-0: каждый непустой
 #: ключ выбранной строки — либо часть панели, либо в `ROW_KEYS`)
@@ -158,6 +168,7 @@ ROW_KEYS = frozenset(
         "can_down",
         "can_hide",  # FB-33 M5c-2: «Ausblenden» в «⋯» — по правилу `mutate`
         "num",  # FB-33 M5c-2: номер строки схемы (только показ)
+        "no_gear",  # FB-33 ст.21 (21d2): у строк полос акций нет ⚙ (своих настроек нет)
     }
 )
 
@@ -436,6 +447,41 @@ def felder_anchor(post, form_state: dict | None) -> str:
         if last and re.fullmatch(_FELDER_ID, str(last)):
             return f"schema-tab-q-{last}"
         return "schema-tab-questions"
+    return ""
+
+
+def felder_ask_anchor(asks) -> str:
+    """Ревью 21h (a11y H3): якорь после POST, оставившего вопрос о смене типа (`form_ask`
+    черновика, {id: тип}) — блок вопроса первого спрошенного (`ff-q-<id>-ask`, фокусируемый):
+    без JS `role="alert"` при загрузке не звучит, фокус на блок его читает. Пусто — нет вопроса
+    или id не наш."""
+    import re
+
+    if not isinstance(asks, dict):
+        return ""
+    for qid in asks:
+        if re.fullmatch(_FELDER_ID, str(qid)):
+            return f"ff-q-{qid}-ask"
+    return ""
+
+
+def felder_posted(post) -> bool:
+    """POST вкладки «Felder»: в нём есть поле типа своего вопроса (`f_q_<id>_type`)."""
+    import re
+
+    return any(re.fullmatch(rf"f_q_{_FELDER_ID}_type", str(k)) for k in post)
+
+
+def felder_type_anchor(post) -> str:
+    """Ревью 21h (a11y M1): якорь после ответа на вопрос о смене типа без JS (`f_type_ok` /
+    `f_type_no`) — select «Art der Antwort» этого вопроса (`ff-q-<id>-type`): фокус читает
+    итог (новое или прежнее значение). Пусто — ответа нет или id не наш."""
+    import re
+
+    for key in ("f_type_ok", "f_type_no"):
+        qid = str(post.get(key, ""))
+        if re.fullmatch(_FELDER_ID, qid):
+            return f"ff-q-{qid}-type"
     return ""
 
 

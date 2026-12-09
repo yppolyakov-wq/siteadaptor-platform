@@ -1,0 +1,60 @@
+
+
+
+<div class="sf-card relative group flex items-center gap-3 bg-white rounded-2xl shadow-sm p-3 hover:shadow-md transition">
+  <a href="/catalog/products/5f0c8c2e-0000-4000-8000-000000021001/edit/" target="_blank" rel="noopener"
+     class="sf-edit-link hidden absolute top-2 right-2 z-10 w-7 h-7 rounded-full bg-white/95 shadow ring-1 ring-gray-200 flex items-center justify-center text-sm text-gray-600 hover:text-indigo-600"
+     title="Produkt bearbeiten" aria-label="Produkt bearbeiten">✎</a>
+  <button type="button" data-photo-edit data-edit-pk="5f0c8c2e-0000-4000-8000-000000021001"
+     class="sf-photo-edit hidden absolute top-2 right-11 z-10 w-7 h-7 rounded-full bg-white/95 shadow ring-1 ring-gray-200 flex items-center justify-center text-sm hover:text-indigo-600"
+     title="Foto ersetzen" aria-label="Foto ersetzen">📷</button>
+  
+
+<form method="post" action="/merkzettel/5f0c8c2e-0000-4000-8000-000000021001/" data-wish-form
+      class="absolute bottom-2 right-2 z-10">
+  
+  <input type="hidden" name="next" value="">
+  
+    <button type="submit" data-wish-btn data-on="0" aria-pressed="false"
+            title="Auf den Merkzettel" aria-label="Auf den Merkzettel"
+            class="w-8 h-8 rounded-full bg-white/90 shadow flex items-center justify-center text-gray-400 hover:text-rose-600 hover:bg-white">♡</button>
+  
+</form>
+
+
+  <a href="/sortiment/brote-21g/roggenbrot/" class="flex items-center gap-3 flex-1 min-w-0 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-indigo-500 rounded-xl">
+    <div class="relative w-16 h-16 sm:w-20 sm:h-20 rounded-xl overflow-hidden bg-gray-100 shrink-0">
+      
+        <img src="/media/demo-photo.jpg" alt="Roggenbrot" loading="lazy" decoding="async" class="w-full h-full object-cover">
+        
+      
+      
+    </div>
+    <div class="min-w-0 flex-1">
+      <p class="text-xs text-gray-400 truncate">Brote</p>
+      <h3 class="font-semibold leading-tight truncate" data-edit-model="product" data-edit-pk="5f0c8c2e-0000-4000-8000-000000021001" data-edit-field="name">Roggenbrot</h3>
+      <p class="text-xs leading-none mt-0.5"><span class="text-amber-500">★</span> <span class="text-gray-600 font-medium">4,5</span> <span class="text-gray-400">(12)</span></p>
+      <div class="font-bold leading-tight mt-0.5"><span class="text-rose-600">3,36</span> <span class="text-xs font-normal text-gray-400 line-through" data-price-edit data-edit-pk="5f0c8c2e-0000-4000-8000-000000021001" data-price="4.20">4,20</span> € </div>
+      
+        
+        <p class="mt-0.5 text-[10px] leading-tight text-gray-400">Niedrigster Preis der letzten 30 Tage: 3,90 €</p>
+      
+      <p class="text-[11px] text-gray-400 leading-tight">8,40 € / kg</p>
+    </div>
+  </a>
+  
+    
+      <form method="post" action="/warenkorb/add/" class="js-add-form shrink-0">
+        
+        <input type="hidden" name="product" value="5f0c8c2e-0000-4000-8000-000000021001">
+        <input type="hidden" name="qty" value="1">
+        <button type="submit"
+                class="js-add-btn w-10 h-10 rounded-full text-white shadow active:scale-90 transition flex items-center justify-center"
+                style="background: var(--accent);" aria-label="In den Warenkorb legen" title="In den Warenkorb legen">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2 3h2l2.4 12.5a1.6 1.6 0 0 0 1.6 1.3h8.6a1.6 1.6 0 0 0 1.6-1.3L21 7H6"/></svg>
+        </button>
+      </form>
+    
+  
+</div>
+

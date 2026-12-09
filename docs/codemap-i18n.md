@@ -181,6 +181,13 @@
 - `apps/tenants/siteconfig.py::list_matches` — индекс старого пункта списка для каждого нового по значению ключевого поля (k-й дубль ↔ k-й дубль); одно правило для `apps/tenants/siteconfig.py::realign_list_overlays` и сверки «изменено» в `apps/core/home_texts.py`.
 - `apps/notifications/services.py::ENQUEUE_FAILED` — описано в карте `docs/codemap-deals-money.md` (раздел «Стопка 20»).
 
+### Стопка 21 (FB-33): новые имена (map_drift при закрытии стопки)
+
+- `apps/core/aufbau_draft.py::FORM_ASK` и `form_spec_key` — описано в карте `docs/codemap-page-editor.md` (раздел «Стопка 21»); `apps/core/form_spec.py::ASK_KEY`, `split_type_changes`; `apps/core/block_window.py::felder_posted`, `felder_ask_anchor`, `felder_type_anchor` — описано в карте `docs/codemap-page-editor.md` (раздел «Стопка 21»).
+- `apps/core/object_structure.py::SECTION_VIEW_KEY`, `SECTION_VIEW_KINDS`; `apps/core/detail_parts.py::VIEW_ROWS`, `VIEW_SITE`, `follows_site`, `section_views`, `clean_view`, `view_field`, `view_row`, `put_row_view`, `row_choice`, `shared_view`, `in_place_op`; `apps/core/detail_sections.py::view_field_of`; `apps/core/site_schema.py::section_view_fields`, `section_view_options`, `MODULE_BLOCKS`, `GALLERY_VIEW_FIELDS`, `gallery_view_options` — описано в карте `docs/codemap-object-structure.md` (раздел «Стопка 21»).
+- `apps/tenants/siteconfig.py::RUECKRUF_BLOCK` и `RUECKRUF_HOST`, `RUECKRUF_DEFAULT_ID`, `HOME_BANNED_BLOCKS`, `rueckruf_default_row`, `rueckruf_visible_row`, `PROMO_STRIP_KEYS`, `PROMO_STRIP_DEFAULT_ORDER`, `promo_strip_row`, `GALLERY_PHOTO_COUNTS`, `gallery_view_settings`, `LAYOUT_GAPS`, `LAYOUT_GAP_LABELS`, `CARD_COLUMN_HOSTS`, `EVENT_DATES_VIEW_KEY`, `EVENT_DATES_VIEWS`, `EVENT_DATES_VIEW_LABELS` — описано в карте `docs/codemap-storefront.md` (раздел «Стопка 21»).
+- `apps/tenants/templatetags/siteui.py::photos_limit` и `gap_class`, `mosaik_big` — описано в карте `docs/codemap-storefront.md` (раздел «Стопка 21»).
+
 ## 7. Замки, эталоны, стенды
 
 **Гейты (порядок от быстрого к строгому):**

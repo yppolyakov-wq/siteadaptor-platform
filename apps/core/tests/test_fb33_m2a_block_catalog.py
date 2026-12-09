@@ -18,6 +18,10 @@ from apps.tenants import siteconfig
 SECTION_KEYS = [key for key, _label, _on in siteconfig.SECTIONS]
 
 
+#: FB-33 стопка 21 (21d2): полосы страницы акций в группе «Listen & Aktionen»
+STRIPS = ("promo_featured", "promo_ending", "promo_upcoming")
+
+
 def test_every_block_key_is_in_exactly_one_family():
     keys = [k for fam in block_catalog.FAMILIES for k, _where in fam.members]
     assert len(keys) == len(set(keys)), "ключ в двух семьях"
@@ -44,7 +48,10 @@ def test_library_covers_every_insertable_block_once():
     assert {e.group for e in block_catalog.LIBRARY} <= groups
     # ссылочные блоки — только на страницах
     for e in block_catalog.LIBRARY:
-        assert e.page_only == (e.key in siteconfig.PAGE_REF_BLOCKS), e.key
+        # FB-33 стопка 21 (21c2): «только на страницах» — ссылочные блоки и C-блоки, которых
+        # нет на главной (`HOME_BANNED_BLOCKS`: форма «Rückruf»)
+        on_pages = set(siteconfig.PAGE_REF_BLOCKS) | siteconfig.HOME_BANNED_BLOCKS
+        assert e.page_only == (e.key in on_pages), e.key
 
 
 def test_view_switch_never_crosses_section_and_block():
@@ -132,8 +139,8 @@ def test_studio_library_is_unchanged():
                         "quick_links",
                     ],
                 ),
-                ("listen", ["promo", "list", "newsletter"]),
-                ("quellen", ["textpage", "contact_card"]),
+                ("listen", ["promo", "list", "newsletter", *STRIPS]),
+                ("quellen", ["textpage", "contact_card", "visitenkarte"]),
             ],
         ),
         (
@@ -152,19 +159,21 @@ def test_studio_library_is_unchanged():
                         "quick_links",
                     ],
                 ),
-                ("listen", ["promo", "list", "newsletter"]),
+                ("listen", ["promo", "list", "newsletter", *STRIPS]),
                 (
                     "quellen",
                     [
                         "textpage",
                         "contact_card",
+                        "visitenkarte",
                         "faq_ref",
                         "team_ref",
                         "gallery_ref",
                         "testimonials_ref",
                     ],
                 ),
-                ("formulare", ["anfrage_ref", "message_ref"]),
+                # FB-33 стопка 21 (21c2): «Rückruf» — C-блок, поэтому перед ссылочными формами
+                ("formulare", ["rueckruf", "anfrage_ref", "message_ref"]),
             ],
         ),
     ),
@@ -183,8 +192,11 @@ def test_library_invariants():
     assert {e.key for e in block_catalog.LIBRARY if not e.studio} == {
         "textpage",
         "contact_card",
+        "visitenkarte",  # FB-33 стопка 21 (21b)
+        "rueckruf",  # FB-33 стопка 21 (21c2): форма «Rückruf» — только «Seitenaufbau»
         "quick_links",
         "site_search",  # FB-33 M5a: блок страницы 404, ставится в «Seitenaufbau»
+        *STRIPS,  # FB-33 стопка 21 (21d2): полосы страницы акций — только «Seitenaufbau»
     }
     assert all(str(e.hint) for e in block_catalog.LIBRARY if e.studio)
 
@@ -192,7 +204,9 @@ def test_library_invariants():
 def test_unknown_block_type_lands_in_the_first_group(monkeypatch):
     """Тип вне каталога не пропадает из меню «+ Block» — он в первой группе."""
     real = site_schema.add_options
-    monkeypatch.setattr(site_schema, "add_options", lambda code: [*real(code), ("neu", "Neu")])
+    monkeypatch.setattr(
+        site_schema, "add_options", lambda code, **kw: [*real(code, **kw), ("neu", "Neu")]
+    )
     groups = site_schema.add_groups("home")
     assert groups[0]["key"] == "inhalt" and ("neu", "Neu") in groups[0]["options"]
 

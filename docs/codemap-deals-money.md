@@ -225,6 +225,12 @@
 - `apps/core/middleware.py::CSPNonce` и `apps/core/middleware.py::CSP_NONCE_IN_HEADER` (FB-33 E1) — описано в карте `docs/codemap-cabinet.md` (раздел «Стопка 20»).
 - `apps/tenants/siteconfig.py::list_matches` — описано в карте `docs/codemap-i18n.md` (раздел «Стопка 20»).
 
+### Стопка 21 (FB-33): новые имена (map_drift при закрытии стопки)
+
+- `apps/events/listing.py::event_dates` (21a): данные раздела «Weitere Termine» детали события — `rows` (будущие, ≤ `DATES_FUTURE_LIMIT`), `more`, `past`/`past_count` (≤ `DATES_PAST_LIMIT`), `calendar`; `dates_view(config)` — выбранный вид сайта; `calendar_months(rows, today)` — месяцы календаря «Kalender» (недели Пн–Вс, по `BERLIN`); `SEATS_LOW` — «noch N Plätze» янтарным при N ≤ 5. Только деталь события: главная и листинг кэшируются.
+- `apps/events/public_views.py::EVENT_OVER_TAG` (21a): тег сообщения-отказа «прошло» — страница прячет им свою постоянную строку.
+- `apps/tenants/siteconfig.py::RUECKRUF_BLOCK` и `RUECKRUF_HOST`, `RUECKRUF_DEFAULT_ID`, `HOME_BANNED_BLOCKS`, `rueckruf_default_row`, `rueckruf_visible_row`, `PROMO_STRIP_KEYS`, `PROMO_STRIP_DEFAULT_ORDER`, `promo_strip_row`, `GALLERY_PHOTO_COUNTS`, `gallery_view_settings`, `LAYOUT_GAPS`, `LAYOUT_GAP_LABELS`, `CARD_COLUMN_HOSTS`, `EVENT_DATES_VIEW_KEY`, `EVENT_DATES_VIEWS`, `EVENT_DATES_VIEW_LABELS` — описано в карте `docs/codemap-storefront.md` (раздел «Стопка 21»).
+
 ## 7. Замки и эталоны
 
 | Что стережёт | Файл |
@@ -290,6 +296,17 @@
 20. **Автоотмена заказа:** выборка `apps/orders/tasks.py::_abandoned_pks` и повторная проверка
     `apps/orders/tasks.py::_still_abandoned` зеркалят `apps/orders/payments.py::abandon_deadline` —
     менять все три вместе, иначе отменится оплачиваемый заказ.
+21. **«Событие прошло» — правило брони `apps/events/services.py::is_over`** (FB-33 21i): конец
+    (`ends_at`, без него `starts_at`) раньше «сейчас». По нему решают бронь витрины, лист
+    ожидания, `ticket_pay` и `notify_event_waitlist` (после события письма «Platz frei» не уходят).
+    Отказ `EventOver` — только при `channel="storefront"` в `book_ticket`; кабинет, сидер и стенды
+    бронируют задним числом. Вебхук оплаты время события не смотрит: начатая до конца оплата
+    доходит. **Это не единственное сравнение дат:** по `starts_at` пока остаются
+    `apps/core/balance_pay.py:51-57` (`_not_past`), `apps/events/tasks.py:132`,
+    `apps/events/participants.py:54`, `apps/events/services.py` (перенос, ~753),
+    `apps/events/views.py:1245,1279`, `apps/events/listing.py:164-172`; сведение к одному правилу
+    отложено (roadmap `21i-one-rule`). Нового сравнения рядом не заводить — звать `is_over`
+    (замок `apps/events/tests/test_fb33_s21i_event_over.py`).
 
 Источники: `docs/pitfalls.md` §1, скилл области, записи «деньги» стопки 13 в `docs/skill-feedback.md`.
 

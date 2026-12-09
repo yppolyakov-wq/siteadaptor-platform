@@ -202,7 +202,7 @@ _STRUCT_FIELDS = ("key", "id", "enabled", "width", "pos", "newline")
 
 #: FB-27 R8d: блоки, чьи данные — выбор, а не текст (источник и фильтры «Liste», ручной
 #: состав, встроенная страница, вид карточки контактов). Их задаёт «Seitenaufbau».
-OWNED_DATA_KINDS = ("list", "textpage", "contact_card")
+OWNED_DATA_KINDS = ("list", "textpage", "contact_card", "visitenkarte")
 #: То же у встроенного списка главной: что, сколько и как он показывает, правит панель
 #: «Seitenaufbau» — эти поля строки входят в отпечаток и переживают устаревшую вкладку.
 BUILTIN_OWNED_FIELDS = ("data", "limit", "layout", "source", "style")
@@ -1752,6 +1752,11 @@ def blocks_for(
                 "pinned": _fixed_section(host, item) and not _sec_parts.hideable(host or "", key),
                 # FB-33 M5c-2: «Ausblenden» в «⋯» строки — по правилу `mutate`
                 "can_hide": toggle_allowed(item, host or ""),
+                # FB-33 стопка 21 (21d2): у полосы акций своих настроек нет — только «⋯»
+                "no_gear": _is_promo_strip(item, host or ""),
+                # FB-33 стопка 21 (21c3): единственная «Rückruf» на «Anfrage» только скрывается
+                # — окно строки говорит об этом текстом (`_is_last_default_block`)
+                "only_hide": cblock and _is_last_default_block(items, item, host or ""),
                 "width": item.get("width") or "",
                 "newline": bool(item.get("newline")),
                 "width_label": WIDTH_LABELS.get(item.get("width") or "", ""),
@@ -1769,10 +1774,14 @@ def blocks_for(
                 if cblock or (home_section(item) and not _detail_label(host, item))
                 else [],
                 "width_value": item.get("width") or "contained",
-                "fields": panel_fields(item) if cblock else section_style_fields(item),
+                "fields": panel_fields(item)
+                if cblock
+                else section_style_fields(item) or section_view_fields(config, host, item),
                 # FB-33 M2e: к какой семье блок относится и на какие виды его можно сменить
                 "family_label": _family_label(key),
-                "view_options": block_catalog.switch_options(key) if cblock else [],
+                "view_options": block_catalog.switch_options(key, _banned_host(code, host))
+                if cblock
+                else [],
                 # FB-27 R3b-2: данные блока «Liste» — вид строит панель (`list_panel`)
                 "list_data": dict(data)
                 if cblock and (siteconfig.cblock_type(key) or key) == "list"
@@ -1843,6 +1852,8 @@ def blocks_for(
     if summaries:  # строке списка страниц нужен только счёт блоков — без запроса
         _textpage_summaries(out, items)
     for b in out:
+        b.setdefault("only_hide", False)
+        b.setdefault("no_gear", False)
         b.setdefault("can_hide", False)  # «Buchung», общие строки объекта — не строки `items`
         b.setdefault("width", "")
         b.setdefault("thumb", "")
@@ -1871,7 +1882,35 @@ def blocks_for(
         # — только скрыть; 🔒 и «Reihenfolge fest» текстом строки, без ⠿ и «выше/ниже»
         if _order_fixed(host, b):
             b["can_up"] = b["can_down"] = False
+    if host == "promos" and not own_rows:
+        _promo_arrows_by_effect(out, items, code)
     return out
+
+
+def _promo_arrows_by_effect(out: list[dict], items: list[dict], code: str) -> None:
+    """FB-33 стопка 21 (21d2, проверочный круг M1/M2): страница акций держит полосы вплотную
+    к ★, а строки осей («groups», шапка) — на своих местах (`siteconfig.main_list_sequence`),
+    поэтому шаг, после которого строка вернулась бы на место, — пустое нажатие. Стрелка
+    активна, только когда ШАГ РЕАЛЬНО меняет порядок: пробуем его на копии и сверяем
+    последовательность после выравнивания."""
+    from apps.tenants import siteconfig
+
+    def _order(rows):
+        return [b.get("id") or b.get("key") for b in rows]
+
+    before = _order(items)
+    refs = {b["ref"]: b for b in out}
+    for ref, view in refs.items():
+        for op in ("up", "down"):
+            if not view[f"can_{op}"]:
+                continue
+            trial = copy.deepcopy(items)
+            try:
+                mutate(trial, code, op, ref=ref)
+            except SchemaError:
+                view[f"can_{op}"] = False
+                continue
+            view[f"can_{op}"] = _order(siteconfig.main_list_sequence("promos", trial)) != before
 
 
 def order_fixed_refs(host, blocks: list[dict]) -> frozenset:
@@ -1996,6 +2035,27 @@ _WIDE_WIDTHS = ("contained", "w23", "w12")
 #: FB-27 R3b: поля содержимого, которые правятся в панели «Seitenaufbau»
 #: (тип блока → [(поле данных, подпись, вид)]). Остальное — стиль, фото, оформление —
 #: по-прежнему на странице («Auf der Seite bearbeiten»).
+#: FB-33 стопка 21 (M0-9, ответ 12): поля «Wie anordnen» галереи под видами — одни у ссылочного блока
+#: и у секции главной; пункты — `gallery_view_options`, запись — `siteconfig.gallery_view_settings`.
+GALLERY_VIEW_FIELDS = (
+    ("photos", gettext_lazy("Fotos zeigen"), "select"),
+    ("gap", gettext_lazy("Abstand"), "select"),
+)
+
+
+def gallery_view_options() -> dict:
+    """Пункты селектов «Fotos zeigen» и «Abstand» (пусто — все фото / отступ как на главной)."""
+    from apps.tenants import siteconfig
+
+    return {
+        "photos": [("", _("Alle")), *((str(n), str(n)) for n in siteconfig.GALLERY_PHOTO_COUNTS)],
+        "gap": [
+            ("", _("Standard")),
+            *((k, str(siteconfig.LAYOUT_GAP_LABELS[k])) for k in siteconfig.LAYOUT_GAPS),
+        ],
+    }
+
+
 PANEL_FIELDS = {
     "text": (
         ("title", gettext_lazy("Überschrift"), "line"),
@@ -2024,7 +2084,10 @@ PANEL_FIELDS = {
     # FB-33 M2b: блоки-ссылки на секции главной — свой вид (виды базовой секции)
     "faq_ref": (("style", gettext_lazy("Darstellung"), "select"),),
     "team_ref": (("style", gettext_lazy("Darstellung"), "select"),),
-    "gallery_ref": (("style", gettext_lazy("Darstellung"), "select"),),
+    "gallery_ref": (
+        ("style", gettext_lazy("Darstellung"), "select"),
+        *GALLERY_VIEW_FIELDS,  # FB-33 стопка 21 (M0-9): «Fotos zeigen», «Abstand»
+    ),
     "testimonials_ref": (("style", gettext_lazy("Darstellung"), "select"),),
 }
 
@@ -2445,11 +2508,107 @@ STYLE_SECTIONS = (
 )
 
 
+def _update_gallery_view(item: dict, fields: dict) -> None:
+    """FB-33 стопка 21 (M0-9): «Fotos zeigen» и «Abstand» секции «Galerie» главной из окна.
+    Пусто — снять выбор (все фото; отступ раскладки по умолчанию). Мусор — ошибка поля."""
+    from apps.tenants import siteconfig
+
+    picked = siteconfig.gallery_view_settings(fields)
+    for name in ("photos", "gap"):
+        if name not in fields:
+            continue
+        raw = str(fields[name] or "").strip()
+        if raw and name not in picked:
+            raise SchemaError("fields")
+    if "photos" in fields:
+        if "photos" in picked:
+            item["photos"] = picked["photos"]
+        else:
+            item.pop("photos", None)
+    if "gap" in fields:
+        layout = dict(item.get("layout") or {})
+        if "gap" in picked:
+            layout["gap"] = picked["gap"]
+        else:
+            layout.pop("gap", None)
+        item["layout"] = layout
+
+
+def _update_section_view(item: dict, fields: dict, config: dict | None, host: str) -> None:
+    """FB-33 стопка 21 (21a2): вид раздела «на месте» («Weitere Termine») из окна — в строку
+    черновика. То, что уже показано, — не правка; мусор — ошибка поля. На общей странице
+    строка несёт вид в том же виде, что сохранённая (`detail_parts.edit_rows`: «Zeilen» — без
+    поля), — возврат к сохранённому оставляет черновик пустым. 21a3 (ответ владельца 23): у
+    объекта ЛЮБОЙ явный вид (и «Zeilen», и равный общему виду сайта) — выбор, явный ключ его
+    копии; назад к общему виду — пункт ниже, а не повторный выбор. Не правка — только то же
+    значение, что уже стоит в строке. У объекта пустое значение — пункт «wie die Website»: в строку ложится явное «следует
+    сайту» (ключ копии снимет `_settle_view`); выбор вида поверх него — снова явный ключ."""
+    from apps.core import detail_parts
+
+    name = detail_parts.view_field(host, item.get("key"))
+    raw = fields.get(name)
+    chosen = detail_parts.row_choice(item, host)
+    if detail_parts.follows_site(host) and isinstance(raw, str) and raw == detail_parts.VIEW_SITE:
+        if chosen != detail_parts.VIEW_SITE:
+            item[name] = detail_parts.VIEW_SITE
+        return
+    value = detail_parts.clean_view(raw)
+    if not value:
+        raise SchemaError("fields")
+    saved = detail_parts.shared_view(config)
+    if chosen == detail_parts.VIEW_SITE:
+        item[name] = value  # поверх «wie die Website» любой вид — выбор (и равный общему)
+        return
+    # у объекта выбор — явный ключ его копии, даже равный общему виду (ответ владельца 23);
+    # на общей странице «показанное» — сохранённый общий вид
+    if value == (chosen if detail_parts.follows_site(host) else (chosen or saved)):
+        return
+    if value == saved == detail_parts.VIEW_ROWS and not detail_parts.object_kind(host):
+        item.pop(name, None)  # сохранённая строка «Zeilen» — без поля (`edit_rows`)
+    else:
+        item[name] = value
+
+
+def section_view_fields(config: dict, host: str, item: dict) -> list[dict]:
+    """21a2: поле «Darstellung» строки раздела «на месте» со своим видом (иначе — пусто).
+    Значение — выбор в строке (черновик, копия объекта), без него — общий вид сайта; у
+    объекта (21a3) без выбора — пункт «wie die Website»."""
+    from apps.core import detail_parts
+
+    name = detail_parts.view_field(host or "", item.get("key")) if not item.get("id") else ""
+    if not name:
+        return []
+    value = detail_parts.row_choice(item, host or "")
+    if not value:
+        value = (
+            detail_parts.VIEW_SITE
+            if detail_parts.follows_site(host or "")
+            else detail_parts.shared_view(config)
+        )
+    return [{"name": name, "label": str(_("Darstellung")), "kind": "select", "value": value}]
+
+
+def section_view_options(host: str = "") -> list[tuple[str, str]]:
+    """21a2: пункты «Darstellung» раздела «Weitere Termine» — подписи `siteconfig`. 21a3: у
+    объекта (`host` — хост его своих блоков) первым идёт «wie die Website» — пустое значение."""
+    from apps.core import detail_parts
+    from apps.tenants import siteconfig
+
+    labels = siteconfig.EVENT_DATES_VIEW_LABELS
+    views = [
+        (v, str(labels["" if v == detail_parts.VIEW_ROWS else v]))
+        for v in detail_parts.section_views()
+    ]
+    if detail_parts.follows_site(host):
+        return [(detail_parts.VIEW_SITE, str(_("wie die Website"))), *views]
+    return views
+
+
 def section_style_fields(item: dict) -> list[dict]:
     """Поле «Darstellung» встроенной секции главной из `STYLE_SECTIONS` (иначе — пусто)."""
     if not home_section(item) or item.get("key") not in STYLE_SECTIONS:
         return []
-    return [
+    fields = [
         {
             "name": "style",
             "label": str(gettext_lazy("Darstellung")),
@@ -2457,6 +2616,17 @@ def section_style_fields(item: dict) -> list[dict]:
             "value": item.get("style") or "",
         }
     ]
+    if item.get("key") == "gallery":
+        # FB-33 стопка 21 (M0-9): «Fotos zeigen» — ключ секции, «Abstand» — её `layout.gap`
+        values = {
+            "photos": item.get("photos") or "",
+            "gap": (item.get("layout") or {}).get("gap") or "",
+        }
+        fields += [
+            {"name": name, "label": str(label), "kind": kind, "value": values[name]}
+            for name, label, kind in GALLERY_VIEW_FIELDS
+        ]
+    return fields
 
 
 def _style_options(base: str, host: str = "") -> list[tuple[str, str]]:
@@ -2515,9 +2685,17 @@ def fill_options(block: dict, host: str) -> None:
         block["style_only"] = True
     elif key in siteconfig.PAGE_REF_BLOCKS:
         options = {"style": _style_options(key[: -len("_ref")], host)}
+        if key == "gallery_ref":
+            options.update(gallery_view_options())
         block["style_only"] = True  # в панели только вид — подсказка про тексты не нужна
     elif key in STYLE_SECTIONS and not block.get("cblock"):
         options = {"style": _style_options(key, host)}
+        if key == "gallery":
+            options.update(gallery_view_options())
+        block["style_only"] = True
+    view_name = "" if block.get("cblock") else _sec_parts.view_field(host or "", key)
+    if view_name:  # 21a2: вид раздела «на месте» («Weitere Termine»)
+        options = {view_name: section_view_options(host or "")}
         block["style_only"] = True
     if key in ("faq", "faq_ref") and "style" in options:
         _keep_foreign_faq_view(block, options["style"])
@@ -2897,8 +3075,36 @@ def row_numbers(layout: dict) -> dict[str, int]:
     return out
 
 
-def add_options(code: str) -> list[tuple[str, str]]:
-    """Какие блоки можно добавить на этот тип страницы (повторяемые + ссылочные на страницах)."""
+#: FB-33 стопка 21 (21c2, Л10): блоки «+ Block», которым нужен модуль бизнеса — блок → модуль
+MODULE_BLOCKS = {"rueckruf": "jobs"}
+
+
+def _module_off_blocks(tenant=None) -> frozenset:
+    """Блоки, чей модуль у бизнеса выключен (`MODULE_BLOCKS`). Бизнес передаётся явно (схема
+    не берёт его из соединения); без него (реестры, команды) — пусто: гейт показа всё равно
+    стоит в шаблоне блока."""
+    from apps.core import modules
+
+    if tenant is None:
+        return frozenset()
+    return frozenset(
+        key for key, module in MODULE_BLOCKS.items() if not modules.is_module_active(tenant, module)
+    )
+
+
+def _is_last_default_block(items: list[dict], item: dict, rows_host: str) -> bool:
+    """Строка — единственная «Rückruf» страницы, где блок стоит умолчанием (21c2)."""
+    from apps.tenants import siteconfig
+
+    key = siteconfig.RUECKRUF_BLOCK
+    if rows_host != siteconfig.RUECKRUF_HOST or item.get("key") != key:
+        return False
+    return sum(1 for it in items if isinstance(it, dict) and it.get("key") == key) == 1
+
+
+def add_options(code: str, *, tenant=None) -> list[tuple[str, str]]:
+    """Какие блоки можно добавить на этот тип страницы (повторяемые + ссылочные на страницах);
+    блок выключенного модуля не предлагается (`_module_off_blocks`)."""
     from apps.tenants import siteconfig
 
     keys = list(siteconfig.REPEATABLE_BLOCKS)
@@ -2906,7 +3112,7 @@ def add_options(code: str) -> list[tuple[str, str]]:
         keys += list(siteconfig.PAGE_REF_BLOCKS)
     # FB-33 M2h-5 / M5a / стопка 14 E8: запреты хоста — тот же вопрос, что у normalize и показа
     # (на подтверждении и 404 — блоков с формами нет, «Suche» — только на 404)
-    banned = siteconfig.banned_blocks(code)
+    banned = siteconfig.banned_blocks(_banned_host(code)) | _module_off_blocks(tenant)
     keys = [k for k in keys if k not in banned]
     # FB-33 M2e: подпись с семьёй («Text · Foto + Text»)
     return [(k, block_catalog.menu_label(k)) for k in keys]
@@ -2916,14 +3122,14 @@ def add_options(code: str) -> list[tuple[str, str]]:
 TEMPLATE_PREFIX = "tpl:"
 
 
-def add_groups(code: str, config: dict | None = None) -> list[dict]:
+def add_groups(code: str, config: dict | None = None, *, tenant=None) -> list[dict]:
     """Пункты «+ Block» группами: [{key, title, options: [(тип, подпись)]}]. С `config` —
     ещё группа сохранённых шаблонов блоков (только типов, которые можно ставить сюда).
 
     FB-27 R6: группы — решение владельца; FB-33 M2a: группа каждого типа — в каталоге блоков
     (`block_catalog.LIBRARY`). Тип вне каталога попадает в первую группу: новый блок не
     должен пропасть из меню молча."""
-    options = add_options(code)
+    options = add_options(code, tenant=tenant)
     first = block_catalog.ADD_GROUPS[0][0]
     group_of = {k: block_catalog.library_entry(k) for k, _lab in options}
     out = []
@@ -3696,6 +3902,13 @@ def _promo_code(config: dict, host: str) -> str:
     return group_styles.promotion_detail_style("", read_old(sd.get("promo_detail_style", "")))
 
 
+def _banned_host(code: str, host: str | None = None) -> str:
+    """Хост для `siteconfig.banned_blocks` по коду страницы (`contact` → `message`, `promo` →
+    `promo_detail`), без запросов; у главной — `home`. Один ответ для «+ Block», плиток вида
+    и смены вида (ревью 21b: по коду `contact` запрет хоста `message` не находился)."""
+    return host or _rows_host(code) or code
+
+
 def _rows_host(code: str) -> str:
     """Хост строк схемы по коду строки (`catalog`, `promo` → `promo_detail`,
     `promo@promo:<hex>` → `promo:<hex>`) — без проверки объекта (её делает `host_for`)."""
@@ -3954,7 +4167,22 @@ def toggle_allowed(item, rows_host: str) -> bool:
     if key in detail_parts.pinned_keys(rows_host):
         return False
     in_place = key in detail_parts.in_place_keys(rows_host)
-    return anchor or in_place or key not in siteconfig.page_builtin_keys(rows_host)
+    # FB-33 стопка 21 (21d2): полосы страницы акций — встроенные строки, но скрываются
+    strip = _is_promo_strip(item, rows_host)
+    return anchor or in_place or strip or key not in siteconfig.page_builtin_keys(rows_host)
+
+
+def _is_promo_strip(item, rows_host: str) -> bool:
+    """FB-33 стопка 21 (21d2): встроенная строка полосы страницы акций («Empfohlen», «Endet
+    bald», «Demnächst») — двигается и скрывается, как раздел (`mutate`, `toggle_allowed`)."""
+    from apps.tenants import siteconfig
+
+    return (
+        rows_host == "promos"
+        and isinstance(item, dict)
+        and not item.get("id")
+        and item.get("key") in siteconfig.PROMO_STRIP_KEYS
+    )
 
 
 #: FB-33 M5c-1: потолок длины поля позиции `after` (id блока — 12 знаков, ключи короче)
@@ -4086,6 +4314,7 @@ def mutate(
     notes: list | None = None,
     after: str = "",
     config: dict | None = None,
+    tenant=None,
 ) -> str:
     """Одна правка списка блоков НА МЕСТЕ (без записи): общая для немедленной правки
     и черновика. Возвращает ref блока (у `add` — id нового).
@@ -4111,7 +4340,7 @@ def mutate(
             if not isinstance(template, dict):
                 raise SchemaError("type")
             block_type = siteconfig.cblock_type(template.get("key")) or ""
-        if block_type not in dict(add_options(code)):
+        if block_type not in dict(add_options(code, tenant=tenant)):
             raise SchemaError("type")
         if sum(1 for it in items if it.get("id")) >= siteconfig._MAX_CBLOCKS:
             # normalize молча отбросил бы лишний блок при сохранении
@@ -4158,18 +4387,25 @@ def mutate(
         raise SchemaError("fixed")
     if anchor and detail_parts.fixed_order(rows_host) and op != "toggle":
         raise SchemaError("fixed")  # товар/номер: порядок разделов постоянный — только скрыть
-    # FB-33 M2g: раздел «на месте» только скрывается (не двигается, ширины и полей нет)
+    # FB-33 M2g: раздел «на месте» только скрывается (не двигается, ширины и полей нет);
+    # 21a2: у «Weitere Termine» ещё поле вида — правило одно, `detail_parts.in_place_op`
     in_place = not item.get("id") and item.get("key") in detail_parts.in_place_keys(rows_host)
-    if in_place and op != "toggle":
+    if in_place and not detail_parts.in_place_op(rows_host, item.get("key"), op, fields):
         raise SchemaError("fixed")
     if not item.get("id") and item.get("key") in detail_parts.pinned_keys(rows_host):
         raise SchemaError("fixed")  # FB-33 M2h: позиции, форма, итог корзины — неподвижны
     before_move = list(items) if anchor and op in ("up", "down", "move") else None
+    # FB-33 стопка 21 (21d2, ревью H1): строка полосы страницы акций двигается (до ★ — над
+    # списком, после — под ним) и скрывается (`toggle_allowed`); прочее ей нельзя
+    strip = _is_promo_strip(item, rows_host)
+    if strip and op not in ("up", "down", "move", "toggle"):
+        raise SchemaError("fixed")
     pinned = (
         not item.get("id")
         and not main
         and not anchor
         and not in_place
+        and not strip
         and item.get("key") in siteconfig.page_builtin_keys(rows_host)
     )
     # FB-30.16 R4: блок «Kategorien» каталога прикреплён к ★ (стоит прямо над ним, как на
@@ -4239,6 +4475,9 @@ def mutate(
             return ref  # «сменить» на текущий вид — ничего не делать (не ошибка)
         if not item.get("id") or main or not block_catalog.can_switch(old, value):
             raise SchemaError("op")
+        if value in siteconfig.banned_blocks(_banned_host(code)):
+            # ревью 21b: вид, запрещённый на хосте, normalize снял бы вместе с блоком
+            raise SchemaError("op")
         item["key"] = value
         data = siteconfig._clean_cblock_data(value, dict(item.get("data") or {}))
         if value == "textpage":
@@ -4282,7 +4521,12 @@ def mutate(
     elif op == "delete":
         if main or not item.get("id"):
             raise SchemaError("fixed")  # фикс-секции и основной список не удаляются
-        items.pop(idx)
+        if _is_last_default_block(items, item, rows_host):
+            # FB-33 стопка 21 (21c2): последняя строка «Rückruf» страницы «Anfrage» —
+            # удалённая вернулась бы умолчанием (`siteconfig.page_rows`), поэтому прячется
+            item["enabled"] = False
+        else:
+            items.pop(idx)
     elif op == "width":
         # FB-27 R3 / FB-29.5: ширина — у своих блоков и у встроенных секций главной;
         # узкие соседи встают в один ряд. У основного списка страницы ширины нет.
@@ -4297,6 +4541,9 @@ def mutate(
     elif op == "update":
         # FB-27 R3b: короткое содержимое простого блока — прямо в панели. ПАТЧ: меняются
         # только присланные поля, остальное (стиль, фото, оформление) остаётся (W0).
+        if in_place:
+            _update_section_view(item, fields, config, rows_host)  # 21a2: вид раздела
+            return ref
         if not main and banner_place(item) and fields and set(fields) & set(PLACE_FIELDS):
             # FB-29.2: настройки слайдера места показа — патч; без правок ничего
             data = dict(item.get("data") or {})
@@ -4328,6 +4575,8 @@ def mutate(
                 item["style"] = style
             else:
                 raise SchemaError("fields")
+            if item.get("key") == "gallery":
+                _update_gallery_view(item, fields)
             return ref
         key = siteconfig.cblock_type(item.get("key")) or item.get("key") or ""
         if key == "list":
@@ -4958,6 +5207,7 @@ def apply(
         fields,
         config.get("block_templates"),
         config=config,
+        tenant=locked,  # 21c2 (ревью): гейт модуля блока (`MODULE_BLOCKS`)
     )
     store_items(config, home, host, items)
     locked.site_config = siteconfig.normalize(config)

@@ -34,6 +34,22 @@ class EventNotBookable(Exception):
     """Событие не опубликовано / отменено."""
 
 
+class EventOver(EventNotBookable):
+    """FB-33 21i: событие прошло — витрина больше не бронирует, не пишет в лист ожидания и не
+    начинает оплату. Наследник `EventNotBookable`: кто ловит общее «недоступно», ловит и это."""
+
+
+def is_over(event, now=None) -> bool:
+    """FB-33 21i: «событие прошло» — его конец (`ends_at`, без него — `starts_at`) раньше
+    «сейчас». Сравниваются моменты времени (aware), поэтому пояс и переход на летнее время
+    на ответ не влияют; идущее событие (начато, не кончилось) и граница «ровно сейчас» —
+    ещё не прошло. Единственное правило для брони, листа ожидания, оплаты и формы детали."""
+    from django.utils import timezone
+
+    end = event.ends_at or event.starts_at
+    return end is not None and end < (now or timezone.now())
+
+
 class PromoInvalid(Exception):
     """Подарочный/промо-код указан, но не применим (нет/просрочен/исчерпан/мин)."""
 
@@ -125,7 +141,8 @@ def book_ticket(
     channel="",
 ):
     """Создать билет, атомарно проверив наличие мест. Бросает ValueError,
-    EventNotBookable, SoldOut, PromoInvalid. tier_label (A6) — выбранный ценовой
+    EventNotBookable, EventOver (21i: прошло — только `channel="storefront"`), SoldOut,
+    PromoInvalid. tier_label (A6) — выбранный ценовой
     тир: цена билета берётся из него (иначе event.price_cents). extras (#7) — доп-услуги.
     stay_unit_id (R5) — выбранный тип номера: создаётся привязанная StayBooking на
     даты ретрита (анти-овербукинг stays), цена входит в total_cents (одна оплата);
@@ -147,6 +164,10 @@ def book_ticket(
     event = Event.objects.select_for_update().get(id=event_id)
     if not event.is_published:
         raise EventNotBookable()
+    if channel == "storefront" and is_over(event):
+        # FB-33 21i: только витрина — ручная запись в кабинете (касса на входе), сидер демо и
+        # стенды бронируют и задним числом. Под блокировкой строки события, до любых записей.
+        raise EventOver()
 
     # SM-3: занятость через реестр (built-in ∪ кастом-active тенанта) — билет в
     # кастом-статусе владельца продолжает держать место (иначе двойная продажа).
@@ -471,6 +492,8 @@ def notify_event_waitlist(event) -> int:
     получают, пока хватает свободных мест.
     """
     if event.status != Event.STATUS_PUBLISHED:  # KA-H8: отменённое «место свободно» не шлёт
+        return 0
+    if is_over(event):  # FB-33 21i: после события «Platz frei» не шлём — бронь уже закрыта
         return 0
     left = event.seats_left  # None = безлимит
     if left is not None and left <= 0:

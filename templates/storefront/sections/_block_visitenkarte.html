@@ -1,0 +1,4 @@
+{% load i18n siteui %}{% comment %}FB-33 стопка 21 (21b, P2-5, ответ 6): блок «Visitenkarte» — вид семьи «Kontakt & Öffnungszeiten»: та же карточка «So finden Sie uns», что рядом с формой заявки (`_business_card.html`, данные — `business_card.card_context`). Своих данных нет. Нет ни адреса, ни телефона — на витрине блок не рисуется (Л15, ревью №19); в превью редактора — placeholder, чтобы блок можно было найти и открыть. Обёртка — как у соседних C-блоков (`_block_text.html`): контейнер ширины с полями (ревью среза).{% endcomment %}
+{% business_card_data as bc %}
+{% if bc %}<div class="my-8 cb-box max-w-3xl mx-auto px-4">{% include "storefront/_business_card.html" with flush=1 %}</div>
+{% elif is_preview %}{% include "storefront/sections/_block_placeholder.html" with label=_("Adresse oder Telefon fehlt — tragen Sie sie in den Einstellungen ein, dann erscheint hier die Visitenkarte.") %}{% endif %}

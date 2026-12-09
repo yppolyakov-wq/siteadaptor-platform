@@ -16,6 +16,8 @@ from __future__ import annotations
 
 import logging
 
+from apps.tenants import siteconfig
+
 logger = logging.getLogger(__name__)
 
 HOST = "confirmation"
@@ -24,10 +26,12 @@ NEXT_MAX = 1200
 RECOMMEND_FLAG = "confirm_show_recommend"
 RECOMMEND_MAX = 4
 #: блоки с полями ввода — на подтверждении не рисуются (данные сделки рядом, ПДн)
-FORM_BLOCKS = frozenset({"newsletter", "anfrage_ref", "message_ref"})
+#: FB-33 стопка 21 (21c2, Л13): и «Rückruf» — имя и телефон посетителя
+FORM_BLOCKS = frozenset({"newsletter", "anfrage_ref", "message_ref", "rueckruf"})
 #: блоки с POST-формой БЕЗ полей данных клиента — карточки «В корзину» (замок
 #: `test_every_block_with_a_post_form_is_kept_off_the_confirmation`)
-SAFE_POST_BLOCKS = frozenset({"list"})
+#: 21d2: и полосы акций (`siteconfig.PROMO_STRIP_KEYS`) — те же карточки акций
+SAFE_POST_BLOCKS = frozenset({"list", *siteconfig.PROMO_STRIP_KEYS})
 
 
 def clean_next(value) -> str:

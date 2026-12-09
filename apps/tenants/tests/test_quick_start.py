@@ -599,6 +599,7 @@ CABINET_ONLY = {
     "ai_draft",
     "vorschlag",
     "group",
+    "empfohlen",  # FB-33 21d1: только повтор «Wiederholen» (у новой регистрации нет прошлой акции)
     "photo",
 }
 

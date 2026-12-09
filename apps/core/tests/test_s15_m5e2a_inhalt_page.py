@@ -238,7 +238,8 @@ def _map_shown(html, _style):
 GATES = {
     "address": ("Adresse", {"address": "Hauptstr. 1, Solingen"}, lambda h, s: "Hauptstr. 1" in h),
     "phone": ("Telefon", {"contact_phone": "+49 212 1"}, lambda h, s: 'href="tel:' in h),
-    # телефон владельца, когда своего нет (`public_phone`)
+    # 21p: телефон владельца — данные учётной записи, не публикуется (`public_phone` — только
+    # `contact_phone`): витрина пункт не рисует, окно говорит «leer»
     "owner-phone": ("Telefon", {"owner_phone": "+49 212 2"}, lambda h, s: 'href="tel:' in h),
     "email": ("E-Mail", {"contact_email": "a@b.de"}, lambda h, s: 'href="mailto:' in h),
     # структурные часы без текста: витрина рисует по `open_status`
@@ -285,6 +286,17 @@ def test_filled_matches_storefront_gate(case, style):
     tenant = _tenant(**{**EMPTY, **fields})
     shown = shown_by(_storefront(tenant, style), style)
     assert _window_word(tenant, item, style) == ("ausgefüllt" if shown else "leer"), (case, shown)
+
+
+@pytest.mark.parametrize("style", ["", "compact"])
+def test_owner_phone_is_not_a_filled_contact(style):
+    """FB-33 21p (ответы владельца №3 и №21): один телефон владельца — пункт «Telefon» пуст и
+    на витрине, и в окне. Общий замок выше сверяет окно с витриной и сам этого не скажет: он
+    зелёный и когда оба показывают телефон владельца."""
+    tenant = _tenant(**{**EMPTY, "owner_phone": "+49 212 2"})
+    html = _storefront(tenant, style)
+    assert 'href="tel:' not in html and "+49 212 2" not in html
+    assert _window_word(tenant, "Telefon", style) == "leer"
 
 
 def test_holiday_hours_match_storefront(monkeypatch):

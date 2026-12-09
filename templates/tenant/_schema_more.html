@@ -1,7 +1,7 @@
 {% load i18n %}{% comment %}FB-33 M5c-2: меню «⋯» строки схемы — один список действий у строки и в шапке окна блока.
 `<details>` работает без скриптов (POST-кнопки), без `aria-haspopup`/`role=menu` (a11y B1); имя —
 sr-only в `summary`, глиф скрыт. Кнопки — по флагам строки `can_up`, `can_down`, `can_hide`
-(правило `site_schema.toggle_allowed`), «Entfernen …» — у своих блоков. Параметры: b (строка),
+(правило `site_schema.toggle_allowed`), «Entfernen …» — у своих блоков, кроме `only_hide` (единственная «Rückruf» на «Anfrage» только скрывается; пояснение — `schema-rueckruf-note` в окне, на него `aria-describedby` у «Ausblenden»). Параметры: b (строка),
 row — у строки схемы: `id` на `summary` (цель фрагмента после перестановки) и `zeile=1`
 (окно не открывается, токен окна не уходит); в шапке окна — без `id` и без `zeile`.{% endcomment %}
 <details class="relative z-10 shrink-0" data-schema-more>
@@ -13,8 +13,8 @@ row — у строки схемы: `id` на `summary` (цель фрагмен
       <input type="hidden" name="ref" value="{{ b.ref }}">
       {% if b.can_up %}<button name="op" value="up" class="flex w-full items-center min-h-[44px] rounded-md px-3 text-left hover:bg-gray-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-600">{% trans "Nach oben" %}</button>{% endif %}
       {% if b.can_down %}<button name="op" value="down" class="flex w-full items-center min-h-[44px] rounded-md px-3 text-left hover:bg-gray-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-600">{% trans "Nach unten" %}</button>{% endif %}
-      {% if b.can_hide %}<button name="op" value="toggle" class="flex w-full items-center min-h-[44px] rounded-md px-3 text-left hover:bg-gray-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-600">{% if b.enabled %}{% trans "Ausblenden" %}{% else %}{% trans "Einblenden" %}{% endif %}</button>{% endif %}
+      {% if b.can_hide %}<button name="op" value="toggle"{% if b.only_hide and note_id and not row and not read_only %} aria-describedby="{{ note_id }}"{% endif %} class="flex w-full items-center min-h-[44px] rounded-md px-3 text-left hover:bg-gray-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-600">{% if b.enabled %}{% trans "Ausblenden" %}{% else %}{% trans "Einblenden" %}{% endif %}</button>{% endif %}
     </form>{% endif %}
-    {% if b.cblock %}<a href="?seite={{ code|urlencode }}&amp;block={{ b.ref|urlencode }}&amp;entfernen=1{% if row %}{% if wopen_link %}&amp;wopen={{ wopen_link }}{% endif %}{% elif wopen %}&amp;wopen={{ wopen }}{% endif %}{{ keep_q }}#schema-panel" class="flex items-center min-h-[44px] rounded-md px-3 hover:bg-gray-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-600" data-schema-remove>{% trans "Entfernen …" %}</a>{% endif %}
+    {% if b.cblock and not b.only_hide %}<a href="?seite={{ code|urlencode }}&amp;block={{ b.ref|urlencode }}&amp;entfernen=1{% if row %}{% if wopen_link %}&amp;wopen={{ wopen_link }}{% endif %}{% elif wopen %}&amp;wopen={{ wopen }}{% endif %}{{ keep_q }}#schema-panel" class="flex items-center min-h-[44px] rounded-md px-3 hover:bg-gray-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-600" data-schema-remove>{% trans "Entfernen …" %}</a>{% endif %}
   </div>
 </details>
