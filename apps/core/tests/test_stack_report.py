@@ -104,3 +104,52 @@ def test_gaps_name_what_the_closing_section_of_a_stack_lacks():
 def test_stack_close_checklist_includes_the_handoff_contents():
     src = (ROOT / "scripts" / "stack_close.py").read_text(encoding="utf-8")
     assert "состав передачи" in src and "stack_report" in src
+
+
+# --- T-46.2: задача с ID вместо номера стопки (SE-5a.1) ---
+
+NAMED = (
+    HANDOFF
+    + "\n## 20. SE-5a.1, сессия — координатор, срезы A, B и закрытие (2026-12-12)\n\n"
+    + FULL.replace("- **Расход.** 40 $.\n", "")
+)
+
+
+def test_task_with_an_id_instead_of_a_stack_number_is_read_and_always_checked():
+    sc = _mod()
+    last = sc.sections(NAMED)[-1]
+    assert (last.stack, last.closing) == ("SE-5a.1", True)
+    assert sc.check(NAMED) == ["§20 (SE-5a.1): нет части «расход»"]
+    assert sc.gaps(NAMED, "SE-5a.1") == ["§20: нет части «расход»"]
+    assert sc.gaps(HANDOFF, "SE-5a.1") == ["в передаче нет раздела закрытия SE-5a.1"]
+
+
+def test_review_commits_and_journal_rows_of_a_task_with_an_id():
+    sc = _mod()
+    log = [
+        "SE-5a.1 A: правки ревью — метка не уходит в ответ 404",
+        "SE-5a.1 B: стенд без JS",
+        "SE-5ab1 A: правки ревью",  # точка в ID — не «любой символ»
+    ]
+    assert sc.review_commits(log, "SE-5a.1") == {"A": 1}
+    journal = "| 2026-12-12 | SE-5a.1 (A) | дифф | x |\n| 2026-12-12 | FB-33 стопка 23 (23a) | дифф | x |\n"
+    assert sc.journal_rows(journal, "SE-5a.1") == {"A": 1}
+    assert sc.unjournalled(log, "", "SE-5a.1") == ["A"]
+
+
+def test_stack_argument_takes_a_number_or_a_task_id():
+    sc = _mod()
+    assert sc.stack_arg("23") == 23 and sc.stack_arg("SE-5a.1") == "SE-5a.1"
+    assert sc.label(23) == "FB-33 стопка 23" and sc.label("SE-5a.1") == "SE-5a.1"
+
+
+def test_stack_close_uses_the_task_id_as_the_label_and_checks_its_handoff():
+    spec = importlib.util.spec_from_file_location(
+        "stack_close", ROOT / "scripts" / "stack_close.py"
+    )
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    assert mod.default_label("SE-5a.1") == "SE-5a.1"
+    assert mod.default_label("23") == "FB-33 стопка 23"
+    assert mod.handoff_gaps(NAMED, "SE-5a.1") == ["§20: нет части «расход»"]
+    assert mod.handoff_gaps(HANDOFF, "22") == []  # закрыта до правила

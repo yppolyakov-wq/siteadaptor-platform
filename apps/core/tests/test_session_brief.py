@@ -372,3 +372,13 @@ def test_mode_is_a_command_line_option_and_full_is_the_default():
 def test_skill_names_the_two_modes():
     skill = (ROOT / ".claude" / "skills" / "sa-increment" / "SKILL.md").read_text(encoding="utf-8")
     assert "--mode simple" in skill and "T-45" in skill
+
+
+def test_task_with_an_id_is_not_called_a_stack():
+    # T-46.2: SE-5a.1 — не стопка FB-33; задание печатало «FB-33 стопка SE-5a.1» и команду
+    # `stack_report.py --stack SE-5a.1`, которая падала на разборе аргумента
+    for mode in ("full", "simple"):
+        text = _brief("M6c", stack="SE-5a.1", mode=mode)
+        assert text.startswith("SE-5a.1, срез M6c") and "FB-33 стопка SE-5a.1" not in text
+        assert "шаг «SE-5a.1»" in text and "--stack SE-5a.1" in text
+    assert _brief("M6c").startswith("FB-33 стопка 18, срез M6c")
