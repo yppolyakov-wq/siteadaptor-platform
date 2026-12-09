@@ -1,13 +1,13 @@
-"""Замок закрытия стопки `scripts/stack_close.py` (T-14.4, 2026-11-24).
+"""T-46: отчёт закрытия стопки собирается скриптом, а его состав держит замок.
 
-«Закрыть стопку 12» стояло шагом 0 следующей стопки: снимок статистики, тренд журнала, build-log,
-`docs/wip/`, свод в main держались на памяти сессии. Теперь это одна команда со списком ✓/✗.
+Стопка 22 закрыта передачей без расхода, красных прогонов CI, таблицы находок ревью и отчёта перехватчика:
+требования были только в тексте задания `session_brief`, а сессия запускалась без него.
 """
 
 import importlib.util
-import pathlib
+from pathlib import Path
 
-ROOT = pathlib.Path(__file__).resolve().parents[3]
+ROOT = Path(__file__).resolve().parents[3]
 
 
 def _mod():
@@ -19,92 +19,76 @@ def _mod():
     return mod
 
 
-def _state(**over):
-    state = {
-        "history": "| 2026-11-24 | FB-33 стопка 13 | 40 | 6 | 15 % | 2 | 9 | 5 | 0 | 0 |\n",
-        "journal": "## Тренд\n| FB-33 стопка 13 (2026-11-25) | 40 | 6 |\n## Находки\n",
-        "build_log": "## 2026-11-25 — FB-33 стопка 13: учёт, данные и деньги\n",
-        "claude": "- **Сейчас** (2026-11-25): FB-33 стопка 13 сделана\n",
-        "wip": [],
-        "merged": True,
-        "map_status": "в работе",
-        "plan_problems": [],
-    }
-    state.update(over)
-    return state
+FULL = (
+    "- **Расход.** 40 $.\n- **Красные прогоны CI.** нет.\n- **Находки ревью.** таблица.\n"
+    "- **Перехватчик `agent-guard`.** событий 0.\n- **Отступления от плана.** нет.\n"
+)
+HANDOFF = (
+    "## 17. Стопка 22, сессия 22-1 — код и закрытие: P0 (2026-12-08)\n\n- **Ветка.** x\n\n"
+    "## 18. Стопка 23, сессия 23-0 — проектирование без кода (2026-12-10)\n\n- план\n\n"
+    "## 19. Стопка 23, сессия 23-1 — код, волны 1–3 и закрытие (2026-12-11)\n\n" + FULL
+)
 
 
-def _failed(**over):
-    return [
-        name for ok, name, _ in _mod().checks("FB-33 стопка 13", "13", _state(**over)) if not ok
+def test_sections_are_read_with_stack_number_and_closing_flag():
+    sc = _mod()
+    found = sc.sections(HANDOFF)
+    assert [(s.stack, s.closing) for s in found] == [(22, True), (23, False), (23, True)]
+
+
+def test_closing_section_names_every_required_part():
+    sc = _mod()
+    assert sc.missing(FULL) == []
+    assert sc.missing("- **Ветка.** x\n") == [
+        "расход",
+        "красные прогоны CI",
+        "находки ревью",
+        "отчёт перехватчика",
+        "отступления от плана",
     ]
+    assert sc.missing(FULL.replace("Красные прогоны CI", "CI")) == ["красные прогоны CI"]
 
 
-def test_a_finished_stack_passes_every_check():
-    assert _failed() == []
+def test_check_reports_only_stacks_closed_after_the_rule():
+    sc = _mod()
+    assert sc.check(HANDOFF) == []  # 22 закрыта до правила, 23-0 — не закрытие
+    broken = HANDOFF.replace("- **Расход.** 40 $.\n", "")
+    assert sc.check(broken) == ["§19 (стопка 23): нет части «расход»"]
 
 
-def test_each_forgotten_step_is_named():
-    assert _failed(history="") == ["снимок статистики"]
-    assert _failed(journal="## Тренд\n## Находки\n") == ["тренд журнала"]
-    assert _failed(build_log="## 2026-11-25 — что-то другое\n") == ["build-log"]
-    assert _failed(claude="- **Сейчас**: стопка 12\n") == ["CLAUDE.md §3"]
-    assert _failed(wip=["docs/wip/fb33-stack13-d1-wip.patch"]) == ["docs/wip пуст"]
-    assert _failed(merged=False) == ["ветка в main"]
-    assert _failed(plan_problems=["G1: тронул x.py вне плана"]) == ["план сверен с фактом"]
-
-
-def test_plan_that_was_not_compared_is_not_reported_as_passed():
-    # Сверка без плана — «не проверено», а не ✓: молчаливое прохождение хуже отсутствия проверки.
-    results = _mod().checks("FB-33 стопка 13", "13", _state(plan_problems=None))
-    assert [ok for ok, name, _ in results if name == "план сверен с фактом"] == [None]
-
-
-def test_label_of_another_stack_does_not_count():
-    # «стопка 13» не должна находиться в строке «стопка 130» или «стопки 13–14 (план)».
-    assert _failed(history="| 2026-11-24 | FB-33 стопка 130 | 1 | 0 | 0 % |\n") == [
-        "снимок статистики"
+def test_review_commits_are_counted_per_slice_and_compared_with_the_journal():
+    sc = _mod()
+    log = [
+        "FB-33 ст.22 22a: правки ревью — фокус не теряется в слайдере",
+        "FB-33 ст.22 22a: замки правок ревью — красные",
+        "FB-33 ст.22 22b: правки ревью — контраст текста баннера",
+        "FB-33 ст.22 22c1: янтарь amber-700",
+        "FB-33 ст.21 21h: правки ревью",
     ]
+    assert sc.review_commits(log, 22) == {"22a": 2, "22b": 1}
+    journal = "| 2026-12-08 | FB-33 стопка 22 (22a) | дифф | x |\n| 2026-12-08 | FB-33 стопка 21 (21h) | дифф | x |\n"
+    assert sc.journal_rows(journal, 22) == {"22a": 1}
+    assert sc.unjournalled(log, journal, 22) == ["22b"]
 
 
-def test_map_status_is_checked():
-    assert _failed(map_status="дальше") == ["статус в карте"]
-    assert _failed(map_status=None) == ["статус в карте"]
-    assert _failed(map_status="в main") == []
+def test_red_runs_are_listed_from_the_ci_answer():
+    sc = _mod()
+    runs = [
+        {"head_sha": "aaaaaaaaa1", "conclusion": "failure", "display_title": "ст.22 22d", "id": 1},
+        {"head_sha": "bbbbbbbbb2", "conclusion": "success", "display_title": "ok", "id": 2},
+        {"head_sha": "ccccccccc3", "conclusion": "cancelled", "display_title": "x", "id": 3},
+    ]
+    red, cancelled = sc.red_runs(runs)
+    assert [r["sha"] for r in red] == ["aaaaaaaaa"] and cancelled == 1
 
 
-def test_wip_of_other_stacks_does_not_block():
-    assert _failed(wip=["docs/wip/fb33-stack14-e1-wip.patch"]) == []
+def test_real_handoff_passes_the_check():
+    text = (ROOT / "docs" / "fb33-handoff-2026-11-24.md").read_text(encoding="utf-8")
+    assert _mod().check(text) == []
 
 
-def test_a_closed_stack_passes_the_real_check():
-    # Скрипт проверяется вхолостую на закрытой стопке. Раньше — на стопке 12; её строка «Ранее»
-    # ушла из CLAUDE.md §3 в архив (T-23.3), поэтому берём самую свежую закрытую стопку, которую
-    # §3 ещё называет: строки «Ранее» будут уходить в архив и дальше.
-    mod = _mod()
+def test_brief_and_project_rules_name_the_closing_script_and_the_owner_words():
+    brief = (ROOT / "scripts" / "session_brief.py").read_text(encoding="utf-8")
+    assert "stack_close.py" in brief and "эталоны меняй" in brief
     claude = (ROOT / "CLAUDE.md").read_text(encoding="utf-8")
-    number = next(n for n in ("16", "15", "17", "18", "19", "20") if f"стопка {n} " in claude)
-    label = f"FB-33 стопка {number}"
-    state = mod.read_state(label, number, merged=True, plan="")
-    failed = [name for ok, name, _ in mod.checks(label, number, state) if ok is False]
-    assert failed == [], (label, failed)
-
-
-# --- ревью silent-failure-hunter (2026-11-24) ---------------------------------------------------
-
-
-def test_label_does_not_match_a_sub_stack():
-    for other in ("FB-33 стопка 13a", "FB-33 стопка 13б", "FB-33 стопка 13.1"):
-        row = f"| 2026-11-24 | {other} | 1 | 0 | 0 % |\n"
-        assert _failed(history=row) == ["снимок статистики"], other
-    assert _failed(history="| 2026-11-24 | FB-33 стопка 13 | 1 |\n") == []
-    assert _failed(build_log="## 2026-11-25 — FB-33 стопка 13.\n") == [], (
-        "точка в конце фразы — та же стопка"
-    )
-
-
-def test_git_failure_is_not_reported_as_not_merged():
-    # Обрезанный клон или недоступный origin: «не знаю» — не то же, что «не сведено».
-    results = _mod().checks("FB-33 стопка 13", "13", _state(merged=None))
-    hit = [(ok, todo) for ok, name, todo in results if name == "ветка в main"]
-    assert hit[0][0] is None and "git" in hit[0][1]
+    assert "stack_close.py" in claude and "эталоны меняй" in claude
