@@ -169,6 +169,16 @@ query-параметр, непустая сессия (владелец, кор�
 CSRF-токен. Хост ключа — домен без порта (`apps/core/pagecache.py::_cache_host`), ключ собирает
 `apps/core/pagecache.py::_sf_key`. Страница 404 строже: мимо кэша ещё и при ЛЮБОЙ cookie.
 
+SE-5a.1 (2026-12-09): вход в кэш главной и портала — только без кук, кроме CSRF и языковой
+(`apps/core/pagecache.py::_shared_cookies_only`). На промахе процессор
+`apps/core/context_processors.py::csrf_slot` (последним в `TEMPLATES`) отдаёт метку
+`apps/core/pagecache.py::CSRF_SLOT` вместо токена, `request.csp_nonce` подменён меткой
+`apps/core/pagecache.py::NONCE_SLOT`; запись — кортеж из четырёх (метки в записи). На каждой выдаче
+`apps/core/pagecache.py::_fill` подставляет свежий `get_token` и nonce, ставит `Cache-Control: private`.
+Остаток метки — только точными метками (`apps/core/pagecache.py::SLOT_RE` лишь проверяет формат
+меток записи); сбой — ERROR с окном `apps/core/pagecache.py::PAGE_WARN_EVERY`, удаление записи,
+рендер без режима. Ловушка: прямой `get_token` во вьюхе по-прежнему уводит ответ мимо кэша.
+
 Сброс — только инкремент версии; старые записи умирают по TTL. Кто зовёт
 `apps/core/pagecache.py::bump_storefront_cache`:
 

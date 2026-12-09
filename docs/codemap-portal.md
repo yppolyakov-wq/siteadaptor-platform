@@ -240,6 +240,7 @@ Redis (не база): карта хостов порталов, счётчик�
 ### Стопка 20 (FB-33): новые имена (map_drift при закрытии стопки)
 
 - `apps/core/pagecache.py::NOT_FOUND_LOCK_TTL` — описано в карте `docs/codemap-storefront.md` (раздел «Стопка 20»).
+- `apps/core/pagecache.py::CSRF_SLOT`, `NONCE_SLOT`, `SLOT_RE`, `PAGE_WARN_EVERY` — метки CSRF-токена и nonce в кэше портала и витрины (SE-5a.1); описано в карте `docs/codemap-storefront.md` (§4.3).
 
 ## 7. Замки и эталоны
 
