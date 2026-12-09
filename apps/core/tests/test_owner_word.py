@@ -149,6 +149,12 @@ def test_answer_in_a_question_dialog_is_the_owner_word(tmp_path):
     q = "Пересчитать отпечаток охраняемых эталонов (GUARD_DIGEST) под эту правку?"
     yes = _log(tmp_path, ("human", "делай"), ("dialog", (q, "Да, пересчитать (Recommended)")))
     assert ow.said(yes, "etalon") is True and ow.said(yes, "svodi") is False
+    gd = _mod("guard-digest")
+    diff = '-GUARD_DIGEST = "aaa"\n+GUARD_DIGEST = "bbb"\n'
+    assert (
+        gd.decision("COORDINATOR_GUARD_OK=1 git commit -m x", diff, {"transcript_path": yes})
+        is None
+    )
     no = _log(tmp_path, ("human", "делай"), ("dialog", (q, "Нет, откатить правку")))
     assert ow.said(no, "etalon") is False
     # ответ на другой вопрос — не разрешение
@@ -159,9 +165,3 @@ def test_answer_in_a_question_dialog_is_the_owner_word(tmp_path):
     assert ow.said(stale, "etalon") is False
     svod = _log(tmp_path, ("dialog", ("Свести стопку 22 в main?", "Да, своди (Recommended)")))
     assert ow.said(svod, "svodi") is True
-    gd = _mod("guard-digest")
-    diff = '-GUARD_DIGEST = "aaa"\n+GUARD_DIGEST = "bbb"\n'
-    assert (
-        gd.decision("COORDINATOR_GUARD_OK=1 git commit -m x", diff, {"transcript_path": yes})
-        is None
-    )
