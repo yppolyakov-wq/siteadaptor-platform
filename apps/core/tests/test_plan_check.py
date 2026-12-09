@@ -526,3 +526,56 @@ def test_fewer_goldens_than_forecast_is_not_a_finding():
     assert not any("прогноз" in p for p in _mod().verify(slices, fewer))
     more = {"A": ["x.py"] + [f"apps/core/tests/golden_x/{i}.html" for i in range(6)]}
     assert any("прогноз" in p for p in _mod().verify(slices, more))
+
+
+# --- T-46.4 (2026-12-09): срезы одной задачи в одной ветке ------------------------------------
+# SE-5a.1: срезы A и B шли друг за другом в ветке задачи, P0 (план) уже лежал в `main`. Сверка
+# вычитала из ветки B ветку зависимости A — ту же самую — и получала пусто: «ветка не отличается
+# от базы — сверка не выполнена» у P0 и B, красный пункт списка закрытия при готовой задаче.
+
+
+def test_slices_that_share_one_branch_are_told_apart_by_the_commit_subject(tmp_path):
+    root = tmp_path
+    _repo(root)
+    _git(root, "checkout", "-q", "-b", "task")
+    _commit(root, "a.py", "SE-5a.1 A: механизм")
+    _commit(root, "b.py", "SE-5a.1 B: стенд")
+    _commit(root, "stray.py", "SE-5a.1 B: лишнее")
+    _commit(root, "doc.md", "SE-5a.1: документы")
+    m = _mod()
+    slices = _plan(
+        "| A | P0 | `a.py` | — | 0 | `task` |",
+        "| B | A | `b.py` | — | 0 | `task` |",
+    )
+    notes = []
+    touched, problems = m.touched_by_slice(slices, "P0", root=root, notes=notes)
+    assert problems == [], problems
+    assert touched["A"] == ["a.py"] and touched["B"] == ["b.py", "stray.py"]
+    found = m.verify(slices, touched)
+    assert found == ["B: тронул stray.py вне плана — дописать в план или вернуть"], found
+
+
+def test_slice_without_dependencies_that_is_already_in_the_base_is_a_note(tmp_path):
+    root = tmp_path
+    _repo(root)
+    _git(root, "branch", "plan-branch")  # P0 сведён в базу до начала кода
+    _commit(root, "later.py", "другая работа в main")
+    _git(root, "tag", "-f", "BASE")
+    _git(root, "checkout", "-q", "-b", "task")
+    _commit(root, "a.py", "SE-5a.1 A: механизм")
+    m = _mod()
+    slices = _plan(
+        "| P0 | — | `p0.py` | — | 0 | `plan-branch` |",
+        "| A | P0 | `a.py` | — | 0 | `task` |",
+    )
+    notes = []
+    touched, problems = m.touched_by_slice(slices, "BASE", root=root, notes=notes)
+    assert problems == [] and "P0" not in touched
+    assert any(n.startswith("P0: уже в базе") for n in notes), notes
+    assert m.verify(slices, touched) == []
+    # срез С зависимостями, целиком лежащий в базе, — по-прежнему «сверка не выполнена»
+    _git(root, "checkout", "-q", "main")
+    _git(root, "merge", "-q", "--no-edit", "task")
+    _git(root, "tag", "-f", "BASE")
+    touched, _ = m.touched_by_slice(slices, "BASE", root=root)
+    assert m.verify(slices, touched) == ["A: ветка не отличается от базы — сверка не выполнена"]
