@@ -16,11 +16,13 @@ import os
 import re
 from pathlib import Path
 from types import SimpleNamespace
+from unittest import mock
 
 import polib
 import pytest
 from django.template.loader import render_to_string
 from django.test import RequestFactory
+from django.utils import translation
 
 ROOT = Path(__file__).resolve().parents[3]
 TPL = ROOT / "templates"
@@ -105,14 +107,25 @@ CASES = {
     "hero-3-arrows": {"slides": SLIDES, "site": {"hero_banners": {"arrows": True, "interval": 8}}},
     "hero-3-plain": {"slides": SLIDES, "site": {"hero_banners": {"auto": False}}},
     "hero-1": {"slides": SLIDES[:1], "site": {"hero_banners": {}}},
+    # ревью P0 (HIGH, 2026-12-09): план §5a и чеклист №40 требуют и блок «Banner» — слайды
+    # из библиотеки подставляются вместо `hero_slides` (без БД, детерминированно)
+    "block-3-arrows": {"block": {"pick": ["a", "b", "c"], "arrows": True, "interval": 8}},
+    "block-3-plain": {"block": {"pick": ["a", "b", "c"], "auto": False}},
 }
+BLOCK_TEMPLATE = "storefront/sections/_block_banner.html"
 
 
 def _render(case):
     request = RequestFactory().get("/")
     request.tenant = SimpleNamespace(name="Bäckerei Test")
     ctx = dict(CASES[case], request=request)
-    html = render_to_string("storefront/sections/_hero_slider.html", ctx)
+    # ревью P0 (MEDIUM): снимок не зависит от языка, оставленного соседним тестом
+    with translation.override("de"):
+        if case.startswith("block-"):
+            with mock.patch("apps.tenants.templatetags.siteui.hero_slides", return_value=SLIDES):
+                html = render_to_string(BLOCK_TEMPLATE, ctx)
+        else:
+            html = render_to_string("storefront/sections/_hero_slider.html", ctx)
     return re.sub(r"\n\s*\n+", "\n", html).strip() + "\n"
 
 
@@ -209,7 +222,9 @@ def test_22a_review_focus_is_kept_and_visible():
 
 def test_22b_banner_fades_respect_reduced_motion():
     for rel in ("storefront/sections/_hero_slider.html", "storefront/sections/_block_banner.html"):
-        for m in re.finditer(r"transition-opacity duration-700", _read(rel)):
+        matches = list(re.finditer(r"transition-opacity", _read(rel)))
+        assert matches, f"{rel}: фейда нет — замок не холостой (ревью P0, MEDIUM)"
+        for m in matches:
             line = _read(rel)[max(0, m.start() - 300) : m.end() + 80]
             assert "motion-reduce:transition-none" in line, rel
 
@@ -411,8 +426,10 @@ def test_22c4_rating_stars_in_slice_files_are_amber_700():
         assert "text-amber-700" in text, rel
 
 
-STAR_LINE = re.compile(r">★<|\{\{ *[rt]\.stars *\}\}")
-TEXT_AMBER = re.compile(r"(?<![\w-])text-amber-(\d+)")
+# ревью 22c3 (MEDIUM): строка со звездой — любой «★» или `.stars` (в т.ч. `{{ t.stars|stars }}`,
+# `★ {{ rating.0 }}`); жёлтый оттенок — и amber, и yellow
+STAR_LINE = re.compile(r"★|\.stars\b")
+TEXT_AMBER = re.compile(r"(?<![\w-])text-(?:amber|yellow)-(\d+)")
 
 
 def test_22c_every_star_line_on_storefront_is_amber_700():
@@ -430,13 +447,12 @@ def test_22c_every_star_line_on_storefront_is_amber_700():
 
 
 def test_22c2_footer_has_no_gray_400():
+    """Ревью 22c2 (LOW): весь `<footer>` целиком; бледнее gray-500 — и 300, и 400."""
     base = _read("storefront/_base.html")
-    footer = base[
-        base.index("data-footer-inner") if "data-footer-inner" in base else base.index("<footer") :
-    ]
-    footer = footer[: footer.index("</footer>")] if "</footer>" in footer else footer[:6000]
-    assert "text-gray-400" not in footer
-    assert "text-gray-400" not in _read("storefront/_social_icons.html")
+    footer = base[base.index("<footer") : base.index("</footer>")]
+    pale = re.compile(r"(?<![\w-])text-gray-[34]00")
+    assert not pale.search(footer)
+    assert not pale.search(_read("storefront/_social_icons.html"))
 
 
 def test_22d_reduced_motion_block_and_finite_ping():
