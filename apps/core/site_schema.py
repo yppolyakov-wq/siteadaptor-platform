@@ -4894,10 +4894,12 @@ def settings_carrier(code: str) -> str:
     return SETTINGS_CARRIERS.get(str(code).split("@", 1)[0], "")
 
 
-def settings_url(type_code: str, setting: str = "") -> str:
+def settings_url(type_code: str, setting: str = "", von: str = "") -> str:
     """Адрес строки «Seitenaufbau», где правятся настройки типа `type_code` (замена
     экрана «Seitenvorlagen»). Тип без своей строки ведёт на строку-хозяина; неизвестный
-    — просто на экран. `setting` — какую настройку раскрыть."""
+    — просто на экран. `setting` — какую настройку раскрыть. `von` (23s, S14-E1-L6) —
+    путь страницы витрины, с которой пришли (как у `window_links.page_url`); экран
+    сверяет его сам (`site_schema_views._page_path`)."""
     from urllib.parse import urlencode
 
     owner = next((row for row, more in SETTINGS_FOLLOWERS.items() if type_code in more), "")
@@ -4911,6 +4913,8 @@ def settings_url(type_code: str, setting: str = "") -> str:
     query = {"seite": pt.code, "block": block}
     if setting:
         query["offen"] = setting
+    if von:
+        query["von"] = von
     return f"{url}?{urlencode(query)}#schema-panel"
 
 

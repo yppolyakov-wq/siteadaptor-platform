@@ -301,8 +301,9 @@ def studio_settings_url(request, path: str, ref: str = "", tab: str = "") -> str
         if block:
             return block_window_url(code, block, tab, von)
         if _is_page_key(code, host, ref):
-            # E1 (ревью L6): окно «Seite» правит настройки ТИПА — `von` не нужен
-            return site_schema.settings_url(_type_code(code))
+            # 23s (S14-E1-L6): окно «Seite» правит настройки ТИПА, но канва «Vorschau»
+            # и «Auf der Seite bearbeiten» — та страница, с которой пришли (`von`)
+            return site_schema.settings_url(_type_code(code), von=von)
         if site_schema.is_object_code(code):
             # T2: общий блок типа на странице объекта правится на общей схеме типа
             shared = site_schema.OBJECT_PAGE_TYPES.get(_type_code(code), _type_code(code))
