@@ -167,11 +167,16 @@ def family_tiles(view_options, current: str) -> list[dict]:
 
 def regale_link(blocks: list[dict], selected: dict) -> str | None:
     """M0-3: у вида «Regale» своих карточек нет — товары в полках выглядят как в блоке
-    «Produkte». Ссылка на тот блок этой страницы ("" — блока нет, None — подсказка не нужна)."""
+    «Produkte». Ссылка на тот блок этой страницы ("" — блока нет, None — подсказка не нужна).
+    Стопка 23 (23r, 1.10): то же у блока «Liste» с источником «Kategorien» и видом «Regale»."""
     view = selected.get("catview") or {}
     style = (selected.get("builtin_data") or {}).get("style")
-    if view.get("value") != "regale" and not (
-        selected.get("key") == "categories" and style == "regale"
+    data = selected.get("list_data") or {}
+    liste = data.get("source") == "categories" and data.get("style") == "regale"
+    if (
+        view.get("value") != "regale"
+        and not (selected.get("key") == "categories" and style == "regale")
+        and not liste
     ):
         return None
     if view:  # каталог и категории: товары — ★-строка
