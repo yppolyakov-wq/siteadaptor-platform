@@ -9,6 +9,7 @@
 он написал другое, относилось к прежнему шагу.
 
 `said()` → True / False, либо None, когда журнал не прочитать (тогда перехватчик решает по отметке).
+Журнал без единого сообщения человека (сессию создала другая сессия) — False, не None (T-48).
 """
 
 import json
@@ -64,8 +65,26 @@ def _dialog(row: dict) -> list[tuple[str, str]] | None:
     return [(str(q), str(a)) for q, a in answers.items()]
 
 
+def _owner_row(line: str):
+    if '"human"' not in line and '"answers"' not in line:
+        return None
+    try:
+        row = json.loads(line)
+    except ValueError:
+        return None
+    if not isinstance(row, dict):
+        return None
+    if row.get("type") == "user" and (row.get("origin") or {}).get("kind") == "human":
+        return "text", _text(row)
+    pairs = _dialog(row)
+    return ("dialog", pairs) if pairs is not None else None
+
+
 def last_owner(transcript: str):
-    """Последнее слово владельца: ("text", сообщение) или ("dialog", пары вопрос-ответ); None — нет."""
+    """Последнее слово владельца: ("text", сообщение) или ("dialog", пары вопрос-ответ).
+
+    None — журнал не прочитать. Журнал читается, а человека в нём нет (сессию создала другая сессия,
+    задание и письма приходят с origin «task-notification») — ("text", ""): слова нет (T-48)."""
     if not transcript:
         return None
     path = pathlib.Path(transcript)
@@ -74,23 +93,23 @@ def last_owner(transcript: str):
             return None
         with path.open("rb") as fh:
             fh.seek(0, 2)
-            fh.seek(max(0, fh.tell() - _TAIL))
+            size = fh.tell()
+            fh.seek(max(0, size - _TAIL))
             lines = fh.read().decode("utf-8", "replace").splitlines()
+        for line in reversed(lines):
+            found = _owner_row(line)
+            if found:
+                return found
+        if size > _TAIL:  # слово старше хвоста — читаем журнал целиком, потоком
+            last = None
+            with path.open(encoding="utf-8", errors="replace") as fh:
+                for line in fh:
+                    last = _owner_row(line) or last
+            if last:
+                return last
     except OSError:
         return None
-    for line in reversed(lines):
-        if '"human"' not in line and '"answers"' not in line:
-            continue
-        try:
-            row = json.loads(line)
-        except ValueError:
-            continue
-        if row.get("type") == "user" and (row.get("origin") or {}).get("kind") == "human":
-            return "text", _text(row)
-        pairs = _dialog(row)
-        if pairs is not None:
-            return "dialog", pairs
-    return None
+    return "text", ""
 
 
 def last_human(transcript: str) -> str | None:
