@@ -17,7 +17,7 @@ from django.contrib.messages.middleware import MessageMiddleware
 from django.contrib.sessions.middleware import SessionMiddleware
 from django.http import HttpResponse
 from django.template.loader import render_to_string
-from django.test import RequestFactory
+from django.test import RequestFactory, override_settings
 from django.urls import URLPattern, URLResolver, get_resolver, resolve, reverse
 
 from apps.tenants.tests.factories import TenantFactory
@@ -367,3 +367,77 @@ def test_real_personal_templates_have_one_robots_meta(client_for):
         assert len(ROBOTS.findall(html)) == 1 and META in html, kind
         assert LD not in html, kind
         assert resp["X-Robots-Tag"] == "noindex, nofollow", kind
+
+
+# ── стопка 23, срез 23m (roadmap S13-d8-meta): мета `robots` на личных страницах портала ────────
+#: личные маршруты платформы и портала, которые рисуют `aggregator/_base.html` или
+#: `aggregator/portal_base.html` (подписка и ЛК портала); `business-signup-confirm` —
+#: на `base.html` платформы, вне среза (заголовок `X-Robots-Tag` у него есть)
+PORTAL_PERSONAL = sorted(
+    {
+        name
+        for uc in ("config.urls_public", "config.urls_portal")
+        for name, _p in _routes(uc)
+        if name in _pp().PERSONAL_ROUTES and name != "business-signup-confirm"
+    }
+)
+PORTAL_BASES = ("aggregator/_base.html", "aggregator/portal_base.html")
+#: urlconf, на котором живёт база (теги `{% url %}` шаблона)
+URLCONF_OF = {
+    "aggregator/_base.html": "config.urls_public",
+    "aggregator/portal_base.html": "config.urls_portal",
+}
+
+
+def _public_req(url_name):
+    req = rf.get("/")
+    SessionMiddleware(lambda r: None).process_request(req)
+    MessageMiddleware(lambda r: None).process_request(req)
+    req.user = AnonymousUser()
+    req.tenant = SimpleNamespace(schema_name="public")
+    req.resolver_match = SimpleNamespace(url_name=url_name)
+    return req
+
+
+def _render_base(base, url_name, **ctx):
+    from apps.aggregator.models import AggregatorPortal
+
+    portal = AggregatorPortal.objects.create(
+        host=f"p{uuid.uuid4().hex[:8]}.siteadaptor.de",
+        kind="city",
+        city="Solingen",
+        title={"de": "Angebote in Solingen"},
+        is_active=True,
+    )
+    with override_settings(ROOT_URLCONF=URLCONF_OF[base]):
+        return render_to_string(
+            "aggregator/follow_invalid.html",
+            {"base_template": base, "portal": portal, "home_url": "/", **ctx},
+            request=_public_req(url_name),
+        )
+
+
+def test_portal_personal_routes_are_known():
+    assert {"portal-account", "portal-login-verify", "aggregator-follow-manage"} <= set(
+        PORTAL_PERSONAL
+    )
+
+
+@pytest.mark.parametrize("base", PORTAL_BASES)
+@pytest.mark.parametrize("name", PORTAL_PERSONAL)
+def test_portal_personal_page_has_noindex_nofollow_meta(base, name):
+    html = _render_base(base, name)
+    assert html.count(META) == 1, (base, name)
+    assert len(ROBOTS.findall(html)) == 1, "одна мета robots — личная сильнее демо"
+
+
+@pytest.mark.parametrize("base", PORTAL_BASES)
+def test_personal_meta_wins_over_demo_noindex(base):
+    html = _render_base(base, "aggregator-follow-manage", robots_noindex=True)
+    assert html.count(META) == 1 and "noindex,follow" not in html
+
+
+@pytest.mark.parametrize("base", PORTAL_BASES)
+def test_ordinary_portal_page_has_no_personal_meta(base):
+    assert ROBOTS.search(_render_base(base, "portal-home")) is None
+    assert META not in _render_base(base, "portal-home", robots_noindex=True)
