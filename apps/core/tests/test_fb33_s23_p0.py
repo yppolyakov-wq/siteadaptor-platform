@@ -3,7 +3,8 @@
 План — `docs/fb33-stack23-plan-2026-12-09.md` §5a (P0), §7, §11 (ответы владельца сильнее текста плана).
 * все новые msgid стопки — во всех пяти `.po`, дублей пар (msgctxt, msgid) нет; подписи устройств —
   НОВЫЕ записи с `msgctxt "device"` («Telefon» без контекста — поле телефона, ревью плана §13, Л75);
-* «Darstellung», «Standard», «Übernehmen», «Ansicht», «Karte» уже есть — срезы берут их, новых не заводят;
+* «Darstellung», «Standard», «Übernehmen», «Ansicht» уже есть — срезы берут их, новых не заводят; legend «Karte»
+  (23w) — только `pgettext("block window tab", "Karte")`: «Karte» без контекста — меню («Меню»), ревью P0 MEDIUM;
 * пункты, сделанные в `main` раньше (§1: 18c-1, 12.1, 12.6, 3.6, 5.3), отмечены ✅ в roadmap (Л1, Л31).
 
 Замки срезов (§7) — первым коммитом каждого среза, а не здесь (порядок задания сессии 23-1).
@@ -33,8 +34,8 @@ S23_MSGIDS = (
     (None, "Mindestens ein Gerät muss ausgewählt bleiben – nichts geändert"),  # 23h: отказ
     (None, "Erst mit „Übernehmen“ gespeichert"),  # 23h: подсказка (ревью §13, HIGH)
     (None, "auf %(devices)s ausgeblendet"),  # 23h: метка строки схемы
-    (None, "aktiviert"),  # 23e, ответ №12
-    (None, "nicht aktiviert"),  # 23e
+    ("checkbox", "aktiviert"),  # 23e, ответ №12; контекст — ревью P0 (LOW, омоним)
+    ("checkbox", "nicht aktiviert"),  # 23e
     (
         None,
         "Hier steht der Text der Hauptsprache. Felder für Übersetzungen erscheinen nach „Speichern“.",
@@ -48,8 +49,10 @@ S23_MSGIDS = (
 PY_FORMAT = ("auf %(devices)s ausgeblendet", "Alle %(n)s zeigen")
 #: уже в каталогах — срезы переиспользуют (§5a P0: «Darstellung», «Standard», кнопка «Übernehmen»)
 REUSED = ("Darstellung", "Standard", "Übernehmen", "Ansicht", "Überschrift", "Hinweis")
+#: legend «Karte» 23w — запись вкладки окна, не меню (ревью P0 MEDIUM)
+CARD_LEGEND = ("block window tab", "Karte")
 #: пункты roadmap, сделанные в `main` до стопки (план §1)
-DONE_ROADMAP = ("18c-1", "12.1", "12.6", "3.6", "5.3")
+DONE_ROADMAP = ("18c-1", "12.1", "12.6", "3.6", "5.3", "6.17a")
 
 
 def _po(lang):
@@ -69,6 +72,7 @@ def test_every_stack_msgid_is_in_all_five_catalogs():
             assert "python-format" in have[(None, msgid)].flags, (lang, msgid)
         for msgid in REUSED:
             assert (None, msgid) in have, (lang, msgid)
+        assert have[CARD_LEGEND].msgstr, lang
         text = _po(lang).read_text(encoding="utf-8")
         start = text.index(f'msgid "{ANCHOR}"')
         nxt = text.find('msgid "fb33-stack-anchor-', start + 1)
@@ -77,11 +81,14 @@ def test_every_stack_msgid_is_in_all_five_catalogs():
         assert own == {m for _, m in S23_MSGIDS} | {ANCHOR}, lang
 
 
-def test_device_labels_are_not_the_phone_field():
-    """Л75: «Telefon» без контекста — поле телефона; у флажка «Zeigen auf» — своя запись."""
+def test_device_labels_have_own_entries():
+    """Л75: у флажков «Zeigen auf» — свои записи `device` (наличие; что шаблон 23h берёт именно их —
+    замок первого коммита 23h). uk «Tablet» без контекста — «Таблетка», у `device` — «Планшет»."""
     ru = {(e.msgctxt, e.msgid): e.msgstr for e in polib.pofile(str(_po("ru")))}
     assert ru[("device", "Telefon")] == "Телефон"
     assert ru[("device", "Tablet")] == "Планшет"
+    uk = {(e.msgctxt, e.msgid): e.msgstr for e in polib.pofile(str(_po("uk")))}
+    assert uk[("device", "Tablet")] == "Планшет"
 
 
 def test_done_items_are_ticked_in_roadmap():
