@@ -461,7 +461,7 @@ FB-33 стопка 20 (после выката, 2026-12-05):
   `emits_ld(host)`. `siteconfig.SECTION_STYLES["faq"] is faq_views.STYLE_KEYS`; модуль не импортирует
   siteconfig (ast-замок). Плитки окна берут подписи и пояснения отсюда.
 - `apps/core/block_views.py` (FB-33 M3-3) — плитки вкладки «Wie anordnen»: `decorate(selected, blocks,
-  config, host)` — одна точка после `fill_options`; `TILE_SECTIONS` (team, gallery, faq), `FAMILY_TILES`
+  config, host)` — одна точка после `fill_options`; `TILE_SECTIONS` (= `site_schema.STYLE_SECTIONS`: секции, чей вид выбирается в панели, — плитки со схемой `_style_thumb.html`, стопка 23, 23t), `FAMILY_TILES`
   (подписи видов семьи на плитке), `BIG_WIDTHS`/`width_tiles`, `list_view` (строка наследования),
   `VIEW_RESET_FIELDS`/`BUILTIN_RESET_FIELDS` (что сбрасывает «zurücksetzen»), `CATALOG_ONLY_PRODUCT_VIEWS`.
   Плитки строятся из УЖЕ заполненных пунктов (`fill_options`, `switch_options`, `width_choices`) —

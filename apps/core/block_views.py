@@ -86,24 +86,19 @@ def unavailable(where: str) -> list[dict]:
 # добавляет только то, что нужно картинке: схему (`_style_thumb.html` по ключу и секции) и
 # подпись вида семьи на плитке.
 
-#: секции (и их ссылочные блоки `<секция>_ref`), вид которых окно показывает картинками —
-#: у них есть схемы в `_style_thumb.html` (решение владельца: Team/Galerie — существующие виды;
-#: стопка 23, 23t — ответ №4: A, макет `S23Plitki`: семь простых секций, «Standard» — пустой ключ).
-#: Замок «вид ↔ схема» — `tests/test_fb33_s23t_tiles.py`
-TILE_SECTIONS = frozenset(
-    {
-        "team",
-        "gallery",
-        "faq",
-        "about",
-        "process",
-        "cta",
-        "testimonials",
-        "trust",
-        "reviews",
-        "contact",
-    }
-)
+
+def _tile_sections() -> frozenset[str]:
+    from apps.core import site_schema
+
+    return frozenset(site_schema.STYLE_SECTIONS)
+
+
+#: секции (и их ссылочные блоки `<секция>_ref`), вид которых окно показывает картинками, —
+#: все секции, чей вид выбирается в панели (`site_schema.STYLE_SECTIONS`, второго списка нет;
+#: ревью 23t). Схемы — `_style_thumb.html` (решение владельца: Team/Galerie — существующие виды;
+#: стопка 23, 23t — ответ №4: A, макет `S23Plitki`: семь простых секций, «Standard» — пустой
+#: ключ). Замок «вид ↔ схема» — `tests/test_fb33_s23t_tiles.py`
+TILE_SECTIONS = _tile_sections()
 
 #: подпись и пояснение вида семьи на плитке (M0-9). «Text» на плитке, «Nur Text» — в «+ Block»
 #: (решение владельца); чего здесь нет — подпись `switch_options`
