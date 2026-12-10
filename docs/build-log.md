@@ -25392,3 +25392,7 @@ security/silent-failure): тупик в двусторонних прятках,
 ## 2026-12-10 — FB-33 стопка 23, сессия 23-1: P0
 - FB-33 стопка 23 P0: 20 новых msgid стопки во всех пяти `.po` (устройства — `msgctxt "device"`, «aktiviert» — `checkbox`), замок `apps/core/tests/test_fb33_s23_p0.py`; ✅ roadmap 3.6/12.1/12.6/5.3; перепрогон инвентаря 6.17a — 3 вида без окна / 86 с окном (пункт закрыт); ревью `django-reviewer` (MEDIUM 1, LOW 8 — исправлено или в roadmap). Без миграций. Ветка `claude/fb33-stack23`; передача `docs/fb33-handoff-2026-11-24.md` §20; 23s/23m — следующей сессией.
 
+## 2026-12-10 — FB-33 стопка 23, сессия 23-2: 23s, 23m
+- FB-33 стопка 23 23s (S14-E1-L6): `site_schema.settings_url(type, setting, von=)`; ⚙ Студии на ключ самой страницы (`window_links.studio_settings_url`, ветка `_is_page_key`) несёт путь страницы, если это не образец типа; экран сверяет его `_page_path`. Замок `apps/core/tests/test_fb33_s23s_von.py` (ревью: устойчивость к выбору образца).
+- FB-33 стопка 23 23m (S13-d8-meta): `apps/core/context.py::modules_nav` на public отдаёт флаг `storefront_personal_noindex`; `templates/aggregator/_base.html` и `portal_base.html` — мета `noindex,nofollow` на личных маршрутах (подписка, ЛК портала), сильнее демо-меты. Замок — хвост `apps/core/tests/test_fb33_d8_personal_pages.py`. Без миграций; ветка `claude/fb33-stack23`, передача §21.
+

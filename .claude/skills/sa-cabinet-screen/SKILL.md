@@ -120,7 +120,7 @@ metadata:
 - Подмена `roles.is_owner` в тесте молчит после перехода на `has_perm`: реальная Membership
   или подмена `apps.core.permissions.effective` · посл. 2026-10-25.
 - Запертое право держит свои requires; новый ключ пресета ломает тесты отзыва · посл. 2026-10-25.
-- Проверка хрома в контекст-процессоре — в try/except, fail-closed; `modules_nav` отдаёт `{}`
+- Проверка хрома в контекст-процессоре — в try/except, fail-closed; `modules_nav` отдаёт без навигации (на public — только флаг `storefront_personal_noindex`)
   на схеме `public` · посл. 2026-10-25.
 - Membership-middleware анонима не трогает: без `@login_required` — 200 · посл. 2026-08-03.
 - Хелпер, вставленный между декоратором и вьюхой, «съедает» `@login_required` и
