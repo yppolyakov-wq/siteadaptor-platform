@@ -96,13 +96,15 @@
 
 ## Группы плана M5d
 
+**Перепрогон 2026-12-10 (FB-33 стопка 23, P0; 5 китов на стенд-БД, `main` 293f284):** 3 вида без окна / 86 с окном; строк без окна 15, с окном 910; пропущено 0. Без окна остались только блоки акций стопки 21 `promo_ending` / `promo_featured` / `promo_upcoming` (по 5 строк, вне M5d) — строка в roadmap. Пункт 6.17a закрыт этим числом. Ниже — таблица перепрогона; таблица снимка 2026-11-23 (242 строки без окна) — в истории git.
+
 | группа | строк без окна | строк с окном | виды без окна | виды с окном |
 |---|---:|---:|---|---|
-| G1 (детали объектов) | 198 | 109 | accommodation, amenities, anprobe, article, attributes, before_after, bring, card, certifications, config, description, examples, food, for_whom, groups, hosts, idea, includes, info, instore, more, more_dates, price, private_tour, program, question, recent, related, share, similar, sizes, upsell, venue, video, waitlist | __page, cta, faq, faq_ref, kauf, offer, related, reviews, team, testimonials, trust |
-| G2 (страницы-формы одной строкой) | 17 | 17 | calendar, form, plans, programs, slots, teacherlist, wizard | __page, form |
-| G3 (текстовые страницы) | 13 | 16 | costs, pagetext | __page, contact, image_text, list |
-| G4 (корзина и подтверждение) | 14 | 23 | items, recommend, summary | __page, form, next, summary, text, upsell |
-| — (главная, листинги, категории (вне M5d)) | 0 | 463 |  | __page, about, anfrage, archetypes, before_after, blog, categories, combos, contact, cta, events, faq, finder, gallery, groups, hero, list, main, offer, page_head, process, products, promotions, quick_links, reviews, services, site_search, spacer, stay_rooms, stay_search, team, testimonials, tours, trust, usp_bar |
+| G1 (детали объектов) | 0 | 318 |  | __page, accommodation, amenities, anprobe, article, attributes, before_after, bring, card, certifications, config, cta, description, examples, faq, faq_ref, food, for_whom, groups, hosts, idea, includes, info, instore, kauf, more, more_dates, offer, price, private_tour, program, question, recent, related, reviews, share, similar, sizes, team, testimonials, trust, upsell, venue, video, waitlist |
+| G2 (страницы-формы одной строкой) | 0 | 41 |  | __page, calendar, form, pagetext, plans, programs, rueckruf, slots, teacherlist, wizard |
+| G3 (текстовые страницы) | 0 | 29 |  | __page, contact, costs, image_text, list, pagetext |
+| G4 (корзина и подтверждение) | 0 | 37 |  | __page, form, items, next, recommend, summary, text, upsell |
+| — (главная, листинги, категории (вне M5d)) | 15 | 485 | promo_ending, promo_featured, promo_upcoming | __page, about, anfrage, archetypes, before_after, blog, categories, combos, contact, cta, events, faq, finder, gallery, groups, hero, list, main, offer, page_head, process, products, promotions, quick_links, reviews, services, site_search, spacer, stay_rooms, stay_search, team, testimonials, tours, trust, usp_bar |
 
 ## Пропущено
 
