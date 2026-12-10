@@ -777,7 +777,8 @@ def site_schema_view(request):
     # FB-33 M6c3 (§9.2, Y-19): страницы со своей структурой — пунктами «<имя> — eigene
     # Struktur» после группы своего типа (при праве просмотра вида)
     groups = site_schema.own_picker_groups(groups, request.user, saved)
-    own_row = site_schema.object_row(saved, code)
+    type_on: dict = {}  # стопка 23 (23y): `type_active` — один раз на тип за запрос
+    own_row = site_schema.object_row(saved, code, tenant=tenant, active=type_on)
     if own_row is not None:
         # пункт «<имя> — eigene Struktur» уже в выборе — второй группы не нужно; заголовок и
         # превью страницы — у строки объекта (`current` ниже)
@@ -1057,7 +1058,7 @@ def site_schema_view(request):
     # «weitere Entwürfe» — строки объектов в общий выбор не входят.
     for other in aufbau_draft.dirty_codes(request):
         if other not in labels and site_schema.is_object_code(other):
-            row = site_schema.object_row(saved, other)
+            row = site_schema.object_row(saved, other, tenant=tenant, active=type_on)
             if row is not None:
                 labels[other] = row.label
         elif other not in labels and aufbau_draft.is_own_code(other):

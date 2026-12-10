@@ -842,13 +842,26 @@ def _object_label(obj) -> str:
     return str(obj)
 
 
-def object_row(config: dict, code: str):
-    """Строка экрана для своих блоков объекта (подпись — его название) либо None."""
+def object_row(config: dict, code: str, tenant=None, *, active: dict | None = None):
+    """Строка экрана для своих блоков объекта (подпись — его название) либо None.
+    С арендатором — и None при выключенном типе (стопка 23, 23y: то же правило, что у выбора
+    типов и `resolve`, иначе экран открывал страницу, которую нельзя сохранить). `active` —
+    память «тип → включён» на запрос экрана: `type_active` один раз на тип."""
     if not is_object_code(code):
         return None
-    obj = _object_for(code)
     pt = _page_type(code)
-    if obj is None or pt is None:
+    if pt is None:
+        return None
+    if tenant is not None:
+        from apps.core import page_settings
+
+        memo = {} if active is None else active
+        if pt.code not in memo:
+            memo[pt.code] = page_settings.type_active(tenant, pt.code)
+        if not memo[pt.code]:
+            return None
+    obj = _object_for(code)
+    if obj is None:
         return None
     preview = ""
     try:
