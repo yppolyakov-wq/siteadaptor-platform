@@ -136,9 +136,11 @@ def test_nav_hides_disabled_modules():
 def test_nav_empty_on_public_schema():
     public = _tenant()
     public.schema_name = "public"
-    assert modules_nav(_request(public)) == {}
+    # 23m: на платформе и портале — только флаг личной страницы (мета robots), навигации нет
+    no_nav = {"storefront_personal_noindex": False}
+    assert modules_nav(_request(public)) == no_nav
     request = RequestFactory().get("/")
-    assert modules_nav(request) == {}  # без tenant вовсе
+    assert modules_nav(request) == no_nav  # без tenant вовсе
 
 
 # --- middleware --------------------------------------------------------------

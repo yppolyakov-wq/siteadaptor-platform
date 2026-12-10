@@ -300,7 +300,9 @@ def _lite_cabinet_tg(request) -> bool:
 def modules_nav(request):
     tenant = getattr(request, "tenant", None)
     if tenant is None or getattr(tenant, "schema_name", "public") == "public":
-        return {}
+        # 23m (S13-d8-meta): личные страницы платформы и портала (подписка, ЛК портала) —
+        # мета `noindex,nofollow` в `aggregator/_base.html` и `portal_base.html`
+        return {"storefront_personal_noindex": personal_pages.is_personal(request)}
     from apps.tenants import menu as menu_mod
 
     nav_items, _legacy_style, _legacy_sticky = _storefront_nav(tenant)
