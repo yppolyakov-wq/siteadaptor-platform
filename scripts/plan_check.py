@@ -385,6 +385,13 @@ def _catalog(path: str) -> bool:
 LEDGER = "docs/roadmap-next-sprints.md"
 #: журнал находок: строку на находку срез кладёт в коммит правки (правило цикла) — не «общий файл» (T-46.4)
 JOURNAL = "docs/skill-feedback.md"
+#: документы закрытия сессии (передача, хронология, каталог, строка «Сейчас») обязательны по циклу и
+#: уходят в коммит с ID последнего среза в теме — срезу не в счёт (T-46.5, стопка 23, сессия 23-1)
+CLOSING = ("CLAUDE.md", "docs/build-log.md", "docs/task-catalog.md")
+
+
+def _closing(path: str) -> bool:
+    return path in CLOSING or fnmatch.fnmatch(path, "docs/*handoff*.md")
 
 
 def _is_golden(path: str) -> bool:
@@ -416,7 +423,13 @@ def verify(slices: list[Slice], touched: dict[str, list[str]], plan: str = "") -
             out.append(f"{s.name}: нет прогноза эталонов — сверить число изменённых не с чем")
         goldens = [f for f in files if _is_golden(f)]
         for f in files:
-            if f in goldens or _own_test(f) or _catalog(f) or f in (plan, LEDGER, JOURNAL):
+            if (
+                f in goldens
+                or _own_test(f)
+                or _catalog(f)
+                or _closing(f)
+                or f in (plan, LEDGER, JOURNAL)
+            ):
                 continue
             if any(r.matches(f) for r in reserved) and not any(o.matches(f) for o in s.shared):
                 out.append(f"{s.name}: тронул общий файл {f} — его правит только координатор")
