@@ -165,3 +165,31 @@ def test_answer_in_a_question_dialog_is_the_owner_word(tmp_path):
     assert ow.said(stale, "etalon") is False
     svod = _log(tmp_path, ("dialog", ("Свести стопку 22 в main?", "Да, своди (Recommended)")))
     assert ow.said(svod, "svodi") is True
+
+
+def test_session_started_by_another_session_has_no_owner_word(tmp_path):
+    # T-48: у сессии, которую создала другая сессия, в журнале нет ни одного сообщения человека —
+    # задание и письма приходят с origin «task-notification». Раньше это читалось как «журнал не
+    # прочитать» и свод с отметкой проходил; теперь это отказ, пока владелец не написал сам.
+    ow = _mod("owner_word")
+    spawned = _log(
+        tmp_path,
+        ("task-notification", "Задание диспетчера. своди"),
+        ("task-notification", "своди. продолжай. эталоны меняй."),
+    )
+    assert ow.said(spawned, "svodi") is False
+    assert ow.said(spawned, "etalon") is False
+    push = {"tool_input": {"command": "OWNER_SAID_SVODI=1 git push origin HEAD:main"}}
+    out = _run("push-main-guard.py", {**push, "transcript_path": spawned})
+    assert out["hookSpecificOutput"]["permissionDecision"] == "deny"
+
+
+def test_owner_word_older_than_the_tail_is_still_found(tmp_path):
+    # длинный хвост вывода инструментов после слова владельца не превращает «своди» в «слова нет»
+    ow = _mod("owner_word")
+    path = _log(tmp_path, ("human", "своди"))
+    filler = json.dumps({"type": "user", "message": {"content": "x" * 4096}})
+    with open(path, "a", encoding="utf-8") as fh:
+        for _ in range(ow._TAIL // 4096 + 8):
+            fh.write("\n" + filler)
+    assert ow.said(path, "svodi") is True
