@@ -56,3 +56,38 @@ def test_window_shows_tiles_with_standard_first(base):
     assert radios == ["", *siteconfig.SECTION_STYLES[base]]
     assert tiles.count(f'data-style-thumb="{base}-') == len(radios)
     assert "<select" not in tiles
+
+
+def test_tile_sections_come_from_the_style_registry():
+    """Ревью 23t (MEDIUM, А2): плитки вида — у тех же секций, что выбирают вид в панели
+    (`site_schema.STYLE_SECTIONS`), без второго списка: новая секция там — сразу плитки здесь,
+    а замок «вид ↔ схема» выше потребует её схему."""
+    import ast
+    import inspect
+
+    from apps.core import site_schema
+
+    assert block_views.TILE_SECTIONS == frozenset(site_schema.STYLE_SECTIONS)
+    tree = ast.parse(inspect.getsource(block_views))
+    literal = [
+        n
+        for n in ast.walk(tree)
+        if isinstance(n, ast.Assign)
+        and any(getattr(t, "id", "") == "TILE_SECTIONS" for t in n.targets)
+        and any(isinstance(c, (ast.Set, ast.Tuple, ast.List)) for c in ast.walk(n.value))
+    ]
+    assert not literal, "TILE_SECTIONS — второй список рядом со STYLE_SECTIONS"
+
+
+def test_ref_block_on_a_text_page_gets_tiles_too():
+    """Ревью 23t (LOW): ссылочный `testimonials_ref` на странице — те же плитки, что у секции."""
+    cfg = {
+        "sections": [{"key": "hero"}],
+        "page_blocks": {"info": [{"key": "testimonials_ref", "id": "tm1", "enabled": True}]},
+    }
+    html = _panel(_get(_browser(cfg), "?seite=text&block=tm1"))
+    tiles = html[html.index('data-schema-view-tiles="style"') :]
+    tiles = tiles[: tiles.index("</fieldset>")]
+    radios = re.findall(r'<input type="radio" name="f_style" value="([^"]*)"', tiles)
+    assert radios == ["", *siteconfig.SECTION_STYLES["testimonials"]]
+    assert tiles.count('data-style-thumb="testimonials-') == len(radios)
