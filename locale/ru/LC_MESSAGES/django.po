@@ -41870,3 +41870,88 @@ msgstr "Нельзя скрыть или удалить."
 #, python-format
 msgid "(mind. %(n)s)"
 msgstr "(не меньше %(n)s)"
+
+#. FB-33 стопка 23 — якорь строк P0 (план docs/fb33-stack23-plan-2026-12-09.md §5a)
+msgid "fb33-stack-anchor-s23-p0"
+msgstr "fb33-stack-anchor-s23-p0"
+
+#. FB-33 стопка 23 — 23h: флажок «Zeigen auf» (ответ владельца №1; не поле телефона — Л75)
+msgctxt "device"
+msgid "Telefon"
+msgstr "Телефон"
+
+#. FB-33 стопка 23 — 23h: флажок «Zeigen auf»
+msgctxt "device"
+msgid "Tablet"
+msgstr "Планшет"
+
+#. FB-33 стопка 23 — 23h: флажок «Zeigen auf»
+msgctxt "device"
+msgid "Computer"
+msgstr "Компьютер"
+
+#. FB-33 стопка 23 — 23h: legend части «Geräte» (ответ владельца №1)
+msgid "Zeigen auf"
+msgstr "Показывать на"
+
+#. FB-33 стопка 23 — 23h: диапазон «Telefon»
+msgid "bis 639 px"
+msgstr "до 639 px"
+
+#. FB-33 стопка 23 — 23h: диапазон «Tablet»
+msgid "640–1023 px"
+msgstr "640–1023 px"
+
+#. FB-33 стопка 23 — 23h: диапазон «Computer»
+msgid "ab 1024 px"
+msgstr "от 1024 px"
+
+#. FB-33 стопка 23 — 23h: aria-label кнопки части «Geräte» (на «wie» две видимые «Übernehmen»)
+msgid "Übernehmen: Zeigen auf"
+msgstr "Применить: Показывать на"
+
+#. FB-33 стопка 23 — 23h: отказ SchemaError("devices") — последний флажок снять нельзя
+msgid "Mindestens ein Gerät muss ausgewählt bleiben – nichts geändert"
+msgstr "Хотя бы одно устройство должно остаться выбранным — ничего не изменено"
+
+#. FB-33 стопка 23 — 23h: подсказка schema-geraete-hint (ревью плана §13, HIGH)
+msgid "Erst mit „Übernehmen“ gespeichert"
+msgstr "Сохраняется только кнопкой «Применить»"
+
+#. FB-33 стопка 23 — 23h: метка строки схемы внутри schema-desc-{ref}
+#, python-format
+msgid "auf %(devices)s ausgeblendet"
+msgstr "скрыт на: %(devices)s"
+
+#. FB-33 стопка 23 — 23e: слово для включённой галочки (ответ владельца №12)
+msgid "aktiviert"
+msgstr "включено"
+
+#. FB-33 стопка 23 — 23e: слово для выключенной галочки (ответ владельца №12)
+msgid "nicht aktiviert"
+msgstr "не включено"
+
+#. FB-33 стопка 23 — 23e: подсказка _bw_faq.html:47 вместо «im Formular des Angebots» (Л18, 3.6)
+msgid "Hier steht der Text der Hauptsprache. Felder für Übersetzungen erscheinen nach „Speichern“."
+msgstr "Здесь текст основного языка. Поля для переводов появятся после «Сохранить»."
+
+#. FB-33 стопка 23 — 23l: <summary> ссылок на формы сверх 8 (ответ владельца №5)
+#, python-format
+msgid "Alle %(n)s zeigen"
+msgstr "Показать все (%(n)s)"
+
+#. FB-33 стопка 23 — 23k: подсказка поля «Hinweis» итога корзины (ответ владельца №6)
+msgid "erscheint unter dem Betrag"
+msgstr "показывается под суммой"
+
+#. FB-33 стопка 23 — 23k: группа закреплённых строк итога корзины
+msgid "Fest – nicht änderbar"
+msgstr "Закреплено — не изменяется"
+
+#. FB-33 стопка 23 — 23k: пояснение у «inkl. MwSt.» и «Versandkosten» в окне
+msgid "Pflichtangabe (PAngV)"
+msgstr "Обязательное указание (PAngV)"
+
+#. FB-33 стопка 23 — 23k: закреплённая строка-ссылка в окне итога
+msgid "Versandkosten (Link)"
+msgstr "Стоимость доставки (ссылка)"

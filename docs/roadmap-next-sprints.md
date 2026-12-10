@@ -527,7 +527,7 @@ c) история броней (email-связка с Customer) → d) наст�
     - ⏳ ст.6 · 6.17a — ~80 видов блоков без окна: остаток вне M5d — главная, листинги, категории (`scripts/fb33_m5d_inventory.py`).
     - ✅ ст.3 · 3.4 — M2b-2b: форма события/тура перезаписывает прочие ключи `details` (сверка отпечатка `details` целиком). — сделано: Форма события/тура перезаписывает прочие ключи details — apps/events/views.py::_save_form_fresh (details_base, E4); apps/events/landing.py::fingerprint.
     - ✅ ст.3 · 3.5 (🔁 2.13, 1.6b) — «Überschrift» блока FAQ в окне (`_bw_faq.html`; `section_titles.faq` черновик не держит). — сделано: «Überschrift» блока FAQ в окне, черновик её не держал — templates/tenant/_bw_faq.html (faq_title); apps/core/aufbau_draft.py (FAQ_TITLE_KEYS, E5).
-    - ⏳ ст.3 · 3.6 — переводы своих вопросов объекта в окне (`_bw_faq.html:45`).
+    - ✅ (ст.23 P0, 2026-12-10) ст.3 · 3.6 — переводы своих вопросов объекта в окне (`_bw_faq.html:45`). — сделано: `apps/core/block_i18n.py` (`ofaq.<i>.q/a`), тест `test_fb33_m35c_review.py`; остаток — текст подсказки `_bw_faq.html` — срез 23e.
     - ✅ (ст.20, ED) ст.3 · 3.7 — `aufbau_draft.info` не показывал конфликт своих вопросов. — сделано: `aufbau_draft.ofaq_conflict` (отпечаток `ofaq_base`) в `info` и `_own_info`; замок `test_fb33_s20_ed.py::test_s20_ed_37_info_shows_own_questions_conflict`.
     - ⏳ ст.3 · 3.8 — ссылки на формы на общем хосте — первые 8 без поиска (`object_faq.py:645` `LINKS_MAX`).
     - ❓ ст.3 · 3.9 — общий хост: «Eigene Fragen jeder Seite» без правки списка (`object_faq.py:1023`).
@@ -556,7 +556,7 @@ c) история броней (email-связка с Customer) → d) наст�
     - ⏳ ст.10 · 10.4 — класс `ui-tone-run` («запущено») у плашки «Hauptliste» (`site_schema.html:201`, `_cb_row.html:17`).
     - ✅ ст.10 · 10.5 — имя главного списка в `blocks_for` без тенанта («Sets & Pakete» у гастро; `site_schema.py:1380`). — сделано: Имя главного списка в blocks_for без тенанта («Sets & Pakete» у гастро) — apps/core/site_schema.py::main_list_name(host, tenant); blocks_for передаёт tenant.
     - ❓ ст.11 · 11.4 — сводки «тип · параметры» не у всех строк схемы (`_schema_row.html:13`; прогон `fb33_m5d_inventory.py`).
-    - ⏳ ст.12 · 12.1 — M5d-4e: «Beispiele unserer Arbeit» без ссылки — нет записи `nav_registry` галереи (`detail_sections.py:755-757`; M5d-6).
+    - ✅ (ст.23 P0, 2026-12-10; сделано стопкой 14 E6 — `detail_sections.py` «Beispiele unserer Arbeit», `nav_registry` `site-home`) ст.12 · 12.1 — M5d-4e: «Beispiele unserer Arbeit» без ссылки — нет записи `nav_registry` галереи (`detail_sections.py:755-757`; M5d-6).
     - ✅ ст.12 · 12.3 — M5d-4a: «Woher» — одна подпись вкладки, не из нескольких полей (`detail_sections.py:143-145`; M5d-8). — сделано: «Woher» — одна подпись вкладки, не из нескольких полей — apps/core/detail_sections.py (M5d-8, E7).
     - ⏳ ст.12 · 12.4 — M5d-4b: «— ausgefüllt. / — leer.» для галочки «Video-Beratung» (`window_parts.py:145-146`).
     - ⏳ ст.12 · 12.5 — M5d-3: фраза про «Versandarten…» в `note` до «Er gehört fest…» (`_bw_inhalt.html:2-3`).
@@ -585,7 +585,7 @@ c) история броней (email-связка с Customer) → d) наст�
     - ⏳ ст.14 · S14-E1-L6 — ⚙ на ключ страницы (`window_links.py::settings_url`) `von` не несёт: окно «Seite» правит настройки типа (решение исполнителя E1 по плану L6).
     - ⏳ ст.13 · S13-d8-meta — страницы платформы и портала по токену получают только заголовок `X-Robots-Tag` (их шаблоны не на `storefront/_base`).
     - ⏳ ст.5 · 5.1a, 5.1b, 5.1c (🔁 F30) — M3-7: якоря `data-sf-section` у разделов детали товара (`product_detail.html:21,175`), корзины, подтверждения.
-    - ⏳ ст.5 · 5.3 (🔁 F25) — M2i-34: ответы на вопросы, удалённые до POST, теряются молча (`form_answers.py:161-168`) → ст.13 D1.
+    - ✅ (ст.23 P0, 2026-12-10; сделано D1 стопки 20 — `form_answers.py` пометка `stale`, вызовы в `orders`/`jobs` `public_views.py`) ст.5 · 5.3 (🔁 F25) — M2i-34: ответы на вопросы, удалённые до POST, теряются молча (`form_answers.py:161-168`) → ст.13 D1.
     - ⏳ ст.5 · 5.4 (🔁 F24) — KDS: расшифровка `custom_answers` на каждый поллинг, без лимита (`orders/views.py:132-149`) → ст.13 D2.
     - ❓ ст.6 · 6.8a (🔁 7.16) — ratelimit писем и страниц (отложено координатором стопки 7).
     - ✅ ст.1 · 1.3a — перевод закреплённых подписей заявки («What do you need?», «Name» — хардкод `_anfrage_form.html:10`). — сделано: Перевод закреплённых подписей заявки («What do you need?») — templates/storefront/_anfrage_form.html ({% trans %}); msgid в 5 .po (ru «Что вам нужно?»).
@@ -641,7 +641,7 @@ c) история броней (email-связка с Customer) → d) наст�
     - ✅ ст.11 · 11.6 (стопка 20d, 2026-12-06) — `<noscript>` у вкладок экрана «Menü»: три ссылки `?tab=top|bottom|footer` существующими msgid; ветка `claude/fb33-stack20d-A1-11.6`.
     - ⏳ ст.11 · 11.7 — стрелки между вкладками «Menü» (APG).
     - ❓ ст.11 · 11.10 (🔁 H4) — горизонтальная прокрутка 104 px шапки кабинета на 320×568 при 200 %.
-    - ⏳ ст.12 · 12.6 — M5d-2b: без JS после «Abbrechen» скрытой строки нет якоря `#schema-row-…` (`site_schema_views.py:430-434`).
+    - ✅ (ст.23 P0, 2026-12-10; сделано стопкой 14 E9 — `site_schema_views.py`, тест `test_fb33_e9_cancel_anchor.py`) ст.12 · 12.6 — M5d-2b: без JS после «Abbrechen» скрытой строки нет якоря `#schema-row-…` (`site_schema_views.py:430-434`).
   - **Стенды и процесс:**
     - ❓ ст.5 · 5.1d — у подтверждения адрес «Vorschau» есть (`urls_tenant.py:985`) — проверить стендом, не хватает ли только якорей.
     - ❓ ст.5 · 5.7 (🔁 F14) — ЛК клиента (konto) с ответами стендом не гонялся — нужен вход magic-link.
