@@ -592,3 +592,21 @@ def test_findings_journal_is_not_a_shared_file_of_another_slice():
     )
     touched = {"A": ["a.py"], "B": ["b.py", "docs/skill-feedback.md"]}
     assert m.verify(slices, touched) == []
+
+
+def test_session_closing_documents_are_not_counted_to_a_slice():
+    # Стопка 23, сессия 23-1: передача, build-log, каталог и строка CLAUDE.md §3 ушли в коммит с ID среза
+    # в теме — сверка называла четыре обязательных документа закрытия «тронул вне плана» (T-46.5).
+    m = _mod()
+    slices = _plan("| P0 | — | `a.py` | — | 0 | `task` |")
+    closing = [
+        "CLAUDE.md",
+        "docs/build-log.md",
+        "docs/task-catalog.md",
+        "docs/fb33-handoff-2026-11-24.md",
+    ]
+    assert m.verify(slices, {"P0": ["a.py", *closing]}) == []
+    # чужой документ по-прежнему находка
+    assert m.verify(slices, {"P0": ["a.py", "docs/pitfalls.md"]}) == [
+        "P0: тронул docs/pitfalls.md вне плана — дописать в план или вернуть"
+    ]
