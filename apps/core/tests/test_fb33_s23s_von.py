@@ -14,15 +14,16 @@ pytestmark = pytest.mark.django_db
 
 
 def _second_product_path(tenant) -> str:
-    """Путь детали второго товара — существующая страница, но не образец типа «product»."""
+    """Путь детали товара, который не образец типа «product», — существующая страница.
+    Образец считается при двух товарах (ревью 23s: выбор образца не по порядку создания)."""
     from apps.catalog.models import Product
     from apps.catalog.tests.factories import ProductFactory
 
+    ProductFactory()
     sample = _path(tenant, "product")
-    first = Product.objects.order_by("pk").first()
-    other = ProductFactory()
-    assert first.slug in sample, "образец типа — деталь первого товара"
-    return sample.replace(first.slug, other.slug)
+    urls = [p.get_absolute_url() for p in Product.objects.all()]
+    assert sample in urls, (sample, urls)
+    return next(u for u in urls if u != sample)
 
 
 def test_settings_url_carries_von():
