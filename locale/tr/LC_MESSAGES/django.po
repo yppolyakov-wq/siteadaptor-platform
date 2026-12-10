@@ -41622,7 +41622,7 @@ msgstr "Bilgisayar"
 
 #. FB-33 стопка 23 — 23h: legend части «Geräte» (ответ владельца №1)
 msgid "Zeigen auf"
-msgstr "Şurada göster"
+msgstr "Şu cihazlarda göster"
 
 #. FB-33 стопка 23 — 23h: диапазон «Telefon»
 msgid "bis 639 px"
@@ -41638,7 +41638,7 @@ msgstr "1024 px ve üzeri"
 
 #. FB-33 стопка 23 — 23h: aria-label кнопки части «Geräte» (на «wie» две видимые «Übernehmen»)
 msgid "Übernehmen: Zeigen auf"
-msgstr "Uygula: Şurada göster"
+msgstr "Uygula: Şu cihazlarda göster"
 
 #. FB-33 стопка 23 — 23h: отказ SchemaError("devices") — последний флажок снять нельзя
 msgid "Mindestens ein Gerät muss ausgewählt bleiben – nichts geändert"
@@ -41646,7 +41646,7 @@ msgstr "En az bir cihaz seçili kalmalı – hiçbir şey değiştirilmedi"
 
 #. FB-33 стопка 23 — 23h: подсказка schema-geraete-hint (ревью плана §13, HIGH)
 msgid "Erst mit „Übernehmen“ gespeichert"
-msgstr "Yalnızca „Uygula“ ile kaydedilir"
+msgstr "Yalnızca “Uygula” ile kaydedilir"
 
 #. FB-33 стопка 23 — 23h: метка строки схемы внутри schema-desc-{ref}
 #, python-format
@@ -41654,16 +41654,18 @@ msgid "auf %(devices)s ausgeblendet"
 msgstr "%(devices)s üzerinde gizli"
 
 #. FB-33 стопка 23 — 23e: слово для включённой галочки (ответ владельца №12)
+msgctxt "checkbox"
 msgid "aktiviert"
 msgstr "etkin"
 
 #. FB-33 стопка 23 — 23e: слово для выключенной галочки (ответ владельца №12)
+msgctxt "checkbox"
 msgid "nicht aktiviert"
 msgstr "etkin değil"
 
 #. FB-33 стопка 23 — 23e: подсказка _bw_faq.html:47 вместо «im Formular des Angebots» (Л18, 3.6)
 msgid "Hier steht der Text der Hauptsprache. Felder für Übersetzungen erscheinen nach „Speichern“."
-msgstr "Burada ana dildeki metin yer alır. Çeviri alanları „Kaydet“ten sonra görünür."
+msgstr "Burada ana dildeki metin yer alır. Çeviri alanları “Kaydet”ten sonra görünür."
 
 #. FB-33 стопка 23 — 23l: <summary> ссылок на формы сверх 8 (ответ владельца №5)
 #, python-format

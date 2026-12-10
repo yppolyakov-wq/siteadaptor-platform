@@ -41924,10 +41924,12 @@ msgid "auf %(devices)s ausgeblendet"
 msgstr "скрыт на: %(devices)s"
 
 #. FB-33 стопка 23 — 23e: слово для включённой галочки (ответ владельца №12)
+msgctxt "checkbox"
 msgid "aktiviert"
 msgstr "включено"
 
 #. FB-33 стопка 23 — 23e: слово для выключенной галочки (ответ владельца №12)
+msgctxt "checkbox"
 msgid "nicht aktiviert"
 msgstr "не включено"
 

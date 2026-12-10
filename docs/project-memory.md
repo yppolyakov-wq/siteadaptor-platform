@@ -400,7 +400,7 @@ FB-33 стопка 20 (после выката, 2026-12-05):
   `SiteConfigSnapshot`/бэкап), затем `materialize_page_axes --undo` с `PAGE_LEGACY_READ=1`. Пересев демо
   `clothing`/`outlet` возвращает `site_defaults.category_page_style` — повтор команды безопасен.
 - **18d-1 (стопка 23, ответ №13):** после выката стопки 23 — репетиция на копии БД, затем
-  `manage.py run_locked drop_legacy_page_keys --apply` (перенос шаблона группы акций в строки сделан срезом 23d) и лишь
+  `manage.py run_locked drop_legacy_page_keys --apply` (после среза 23d — перенос шаблона группы акций в строки) и лишь
   затем отдельным срезом снять `PAGE_LEGACY_READ`.
 - **Ручные миграции — только `run_locked`** (O1): `run_locked deploy_migrate` / `run_locked migrate_schemas …`;
   репетиция O1 на копии БД — передача 20b, «Владельцу» п.2.

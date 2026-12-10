@@ -41911,12 +41911,14 @@ msgid "auf %(devices)s ausgeblendet"
 msgstr "прихований на: %(devices)s"
 
 #. FB-33 стопка 23 — 23e: слово для включённой галочки (ответ владельца №12)
+msgctxt "checkbox"
 msgid "aktiviert"
 msgstr "увімкнено"
 
 #. FB-33 стопка 23 — 23e: слово для выключенной галочки (ответ владельца №12)
+msgctxt "checkbox"
 msgid "nicht aktiviert"
-msgstr "не ввімкнено"
+msgstr "вимкнено"
 
 #. FB-33 стопка 23 — 23e: подсказка _bw_faq.html:47 вместо «im Formular des Angebots» (Л18, 3.6)
 msgid "Hier steht der Text der Hauptsprache. Felder für Übersetzungen erscheinen nach „Speichern“."

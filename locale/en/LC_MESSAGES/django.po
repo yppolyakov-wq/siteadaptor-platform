@@ -41507,10 +41507,12 @@ msgid "auf %(devices)s ausgeblendet"
 msgstr "hidden on %(devices)s"
 
 #. FB-33 стопка 23 — 23e: слово для включённой галочки (ответ владельца №12)
+msgctxt "checkbox"
 msgid "aktiviert"
 msgstr "enabled"
 
 #. FB-33 стопка 23 — 23e: слово для выключенной галочки (ответ владельца №12)
+msgctxt "checkbox"
 msgid "nicht aktiviert"
 msgstr "not enabled"
 
