@@ -610,3 +610,56 @@ def test_session_closing_documents_are_not_counted_to_a_slice():
     assert m.verify(slices, {"P0": ["a.py", "docs/pitfalls.md"]}) == [
         "P0: тронул docs/pitfalls.md вне плана — дописать в план или вернуть"
     ]
+
+
+# --- T-50: заготовка следующего среза в коммите предыдущего (одна ветка) -------------------------
+
+
+def _one_branch_plan(b_own: str, b_branch: str = "claude/x"):
+    return _plan(
+        "| A | — | `apps/core/a.py` | — | 0 | `claude/x` |",
+        f"| B | A | {b_own} | `static/css/app.css` | 0 | `{b_branch}` |",
+    )
+
+
+def test_verify_new_file_of_a_later_slice_on_the_same_branch_is_not_outside_the_plan():
+    """FB-33 стопка 23: стенд среза 23u (`+scripts/fb33_s23_usp_stand.py` в его строке) лёг в коммит
+    с темой 23e — «✗ 23e: тронул … вне плана» не уходило и после `--add 23u <файл>`: файл уже чей-то."""
+    m = _mod()
+    slices = _one_branch_plan("`+scripts/b_stand.py`")
+    notes: list[str] = []
+    found = m.verify(slices, {"A": ["apps/core/a.py", "scripts/b_stand.py"]}, notes=notes)
+    assert found == []
+    assert any("A" in n and "scripts/b_stand.py" in n and "B" in n for n in notes), (
+        "не находка, но и не молча: сверка называет, чей это файл"
+    )
+
+
+def test_verify_still_reports_a_file_nobody_declared():
+    m = _mod()
+    slices = _one_branch_plan("`+scripts/b_stand.py`")
+    found = m.verify(slices, {"A": ["apps/core/a.py", "scripts/stray.py"]}, notes=[])
+    assert len(found) == 1 and "scripts/stray.py" in found[0] and "вне плана" in found[0]
+
+
+def test_verify_still_reports_an_existing_file_of_another_slice_on_the_same_branch():
+    """Послабление — только заготовке (файл, который другой срез СОЗДАЁТ): правка существующего
+    чужого файла остаётся находкой и в одной ветке."""
+    m = _mod()
+    slices = _one_branch_plan("`apps/core/b.py:10-20`")
+    found = m.verify(slices, {"A": ["apps/core/a.py", "apps/core/b.py"]}, notes=[])
+    assert len(found) == 1 and "apps/core/b.py" in found[0] and "вне плана" in found[0]
+
+
+def test_verify_still_reports_a_new_file_of_a_slice_on_another_branch():
+    m = _mod()
+    slices = _one_branch_plan("`+scripts/b_stand.py`", b_branch="claude/y")
+    found = m.verify(slices, {"A": ["apps/core/a.py", "scripts/b_stand.py"]}, notes=[])
+    assert len(found) == 1 and "scripts/b_stand.py" in found[0] and "вне плана" in found[0]
+
+
+def test_verify_still_reports_a_shared_file_on_the_same_branch():
+    m = _mod()
+    slices = _one_branch_plan("`+scripts/b_stand.py`")
+    found = m.verify(slices, {"A": ["apps/core/a.py", "static/css/app.css"]}, notes=[])
+    assert len(found) == 1 and "общий файл" in found[0]
