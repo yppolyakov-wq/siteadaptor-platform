@@ -39813,10 +39813,6 @@ msgid "Diese Fragen stehen auf der Seite auch im Abschnitt „Häufige Fragen“
 msgstr "Ці запитання є на сторінці й у розділі «Часті запитання» — сховайте один із двох, інакше вони з’являться двічі."
 
 #. FB-33 M2b-2b: свои вопросы FAQ объекта
-msgid "Hier steht der Text der Hauptsprache. Übersetzungen ändern Sie im Formular des Angebots."
-msgstr "Тут — текст основної мови. Переклади змінюються у формі пропозиції."
-
-#. FB-33 M2b-2b: свои вопросы FAQ объекта
 msgid "Welche Fragen"
 msgstr "Які запитання"
 

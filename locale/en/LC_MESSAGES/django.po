@@ -39479,10 +39479,6 @@ msgid "Diese Fragen stehen auf der Seite auch im Abschnitt „Häufige Fragen“
 msgstr "These questions also appear in the “Frequently asked questions” section of this page – hide one of the two, otherwise they appear twice."
 
 #. FB-33 M2b-2b: свои вопросы FAQ объекта
-msgid "Hier steht der Text der Hauptsprache. Übersetzungen ändern Sie im Formular des Angebots."
-msgstr "This is the text in the main language. Change translations in the offer's form."
-
-#. FB-33 M2b-2b: свои вопросы FAQ объекта
 msgid "Welche Fragen"
 msgstr "Which questions"
 

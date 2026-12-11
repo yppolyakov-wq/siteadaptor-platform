@@ -565,7 +565,7 @@ c) история броней (email-связка с Customer) → d) наст�
     - ✅ ст.12 · 12.3 — M5d-4a: «Woher» — одна подпись вкладки, не из нескольких полей (`detail_sections.py:143-145`; M5d-8). — сделано: «Woher» — одна подпись вкладки, не из нескольких полей — apps/core/detail_sections.py (M5d-8, E7).
     - ✅ (ст.23 23e, 2026-12-11) ст.12 · 12.4 — M5d-4b: «— ausgefüllt. / — leer.» для галочки «Video-Beratung» (`window_parts.py:145-146`).
     - ✅ (ст.23 23e, 2026-12-11) ст.12 · 12.5 — M5d-3: фраза про «Versandarten…» в `note` до «Er gehört fest…» (`_bw_inhalt.html:2-3`).
-    - ⏳ ст.23 · 23e-po — мёртвый msgid «Hier steht der Text der Hauptsprache. Übersetzungen ändern Sie im Formular des Angebots.» во всех пяти `.po` (ревью 23e django-reviewer MEDIUM, a11y LOW): `.po` — общий файл координатора; владелец 2026-12-11: убрать на верхушке стопки (координатором при закрытии).
+    - ✅ (ст.23 23e-po, 2026-12-11, слово владельца «убрать сейчас») ст.23 · 23e-po — мёртвый msgid «Hier steht der Text der Hauptsprache. Übersetzungen ändern Sie im Formular des Angebots.» во всех пяти `.po` (ревью 23e django-reviewer MEDIUM, a11y LOW): `.po` — общий файл координатора; владелец 2026-12-11: убрать на верхушке стопки (координатором при закрытии).
     - ⏳ ст.23 · 23e-uk — uk «nicht aktiviert» = «вимкнено», в ru/en/tr «не включено» — по желанию «не увімкнено» (ревью 23e a11y LOW).
     - ⏳ ст.7 · 7.1 (🔁 F16) — M4c: блок только с `card` при охвате «Den ganzen Typ» снимает `layout` типа; раздельного охвата по осям нет.
     - ⏳ передача · G10 — `page_row_ref(None, code)` отвечает `__page` для любого типа (`site_schema.py:4152-4166`).
