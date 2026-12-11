@@ -13,6 +13,7 @@ import pathlib
 import re
 from types import SimpleNamespace
 
+import pytest
 from django.template.loader import render_to_string
 from django.utils import translation
 
@@ -173,3 +174,44 @@ def test_list_line_comes_first_inside_details():
     details = re.search(r"<details[^>]*>(.*?)</details>", _render(12, full), re.S).group(1)
     after_summary = details.split("</summary>", 1)[1]
     assert after_summary.index("data-faq-links-list") < after_summary.index("<ul")
+
+
+# --- решение владельца 2026-12-11 (вопрос сессии 23-9, вариант B): «+» скринридер может не прочитать ---
+
+HIDDEN_NOT_ALL = "(nicht alle)"
+
+
+def _summary(html):
+    return re.search(r"<summary[^>]*>(.*?)</summary>", html, re.S).group(1)
+
+
+@pytest.mark.xfail(strict=True, reason="23l: «(nicht alle)» для программ чтения — ещё нет")
+def test_overflow_summary_says_not_all_to_screen_readers():
+    full = [{"label": "Veranstaltungen", "url": "/dashboard/events/"}]
+    summary = _summary(_render(12, full))
+    hidden = re.search(r'<span class="sr-only">\s*(.*?)</span>', summary, re.S)
+    assert hidden, summary
+    assert hidden.group(1).strip() == HIDDEN_NOT_ALL
+    # видимый текст не меняется: «Alle 12+ zeigen» остаётся как был
+    assert "Alle 12+ zeigen" in summary
+    # без переполнения «все» — правда, скрытой приписки нет
+    assert "sr-only" not in _summary(_render(12))
+
+
+@pytest.mark.xfail(strict=True, reason="23l: «(nicht alle)» для программ чтения — ещё нет")
+def test_not_all_is_translated():
+    full = [{"label": "Veranstaltungen", "url": "/dashboard/events/"}]
+    seen = set()
+    for lang in ("de", "en", "tr", "ru", "uk"):
+        summary = _summary(_render(12, full, lang))
+        hidden = re.search(r'<span class="sr-only">\s*(.*?)</span>', summary, re.S).group(1).strip()
+        assert hidden, lang
+        seen.add(hidden)
+    assert len(seen) == 5, seen
+
+
+@pytest.mark.xfail(strict=True, reason="23l: строка «(nicht alle)» — ещё не в реестре стопки")
+def test_not_all_is_in_stack_registry():
+    from apps.core.tests import test_fb33_s23_p0 as p0
+
+    assert (None, HIDDEN_NOT_ALL) in p0.S23_MSGIDS
