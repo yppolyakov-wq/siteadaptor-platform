@@ -173,7 +173,8 @@ def _linked_refs(request, tenant, code: str) -> set[str]:
 #: стопка 15 M5e-1b: ошибка поля окна «Texte» в сессии
 _HTX_ERROR = home_texts.ERROR_KEY
 #: FB-33 ст.23 23h (ревью плана §13, a11y HIGH): итог и отказ «Zeigen auf» — внутри части окна
-#: (`role="status"`/`role="alert"`), один раз: {"ref", "said"|"error"}; не в messages страницы
+#: (`role="status"`/`role="alert"`), один раз: {"code", "ref", "said"|"error"}; не в messages
+#: страницы. Ревью 23h L1: сверка по странице И ref (у встроенных секций ref на разных страницах один)
 _GERAETE_SAID = "aufbau_geraete_said"
 
 
@@ -530,7 +531,11 @@ def site_schema_view(request):
                     row_edit=row_form,
                 )
                 if op == "hidden_on":  # FB-33 ст.23 23h: итог — живой областью части окна
-                    request.session[_GERAETE_SAID] = {"ref": ref, "said": _("Übernommen.")}
+                    request.session[_GERAETE_SAID] = {
+                        "code": code,
+                        "ref": ref,
+                        "said": _("Übernommen."),
+                    }
                 # стопка 15 M5e-1b (a11y A2): отказ поля окна — `role="alert"` с именем поля
                 field_error = (request.session.get(_HTX_ERROR) or {}).get("msg")
                 for note in notes:
@@ -580,6 +585,7 @@ def site_schema_view(request):
             elif exc.args and exc.args[0] == "devices":
                 # FB-33 ст.23 23h (Л73): последний флажок «Zeigen auf» — внутри части окна
                 request.session[_GERAETE_SAID] = {
+                    "code": code,
                     "ref": ref,
                     "error": _("Mindestens ein Gerät muss ausgewählt bleiben – nichts geändert"),
                 }
@@ -951,7 +957,7 @@ def site_schema_view(request):
     window_banner.decorate(selected, config, draft, request)
     geraete = request.session.pop(_GERAETE_SAID, None)  # FB-33 ст.23 23h: один раз
     if selected and selected.get("devices") and isinstance(geraete, dict):
-        if geraete.get("ref") == selected.get("ref"):
+        if geraete.get("code") == code and geraete.get("ref") == selected.get("ref"):
             selected["devices"] = {
                 **selected["devices"],
                 "said": str(geraete.get("said") or ""),

@@ -4153,6 +4153,8 @@ def _with_shared_rows(
                 "newline": bool(by_id[i].get("newline")),
                 "width_label": WIDTH_LABELS.get(by_id[i].get("width") or "", ""),
                 "flex": WIDTH_FLEX.get(by_id[i].get("width") or "", 12),
+                # ревью 23h L3: «скрыт на …» — и у общих строк (правда о витрине)
+                "hidden_label": hidden_label(by_id[i]),
             }
             for i in ids
             # скрытый на общей схеме блок на витрине не виден — и здесь его нет (ревью:

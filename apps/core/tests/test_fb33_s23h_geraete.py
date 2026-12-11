@@ -597,10 +597,10 @@ def test_shared_rows_of_an_object_page_carry_the_hidden_label(monkeypatch):
 
 def test_row_label_has_a_space_before_it_in_the_description():
     """L4 (a11y): описание ⚙ (aria-describedby) читается словами — «½ auf Telefon …», не «½auf»."""
-    b = Browser(_shop(_with(bt1={"hidden_on": ["mobile"], "width": "half"})))
+    b = Browser(_shop(_with(t1={"hidden_on": ["mobile"], "width": "w12"})))
     html = b.get("?seite=home")
     desc = re.search(
-        r'<span id="schema-desc-bt1">(.*?)</span>\s*<span class="block font-semibold">', html, re.S
+        r'<span id="schema-desc-t1">(.*?)</span>\s*<span class="block font-semibold">', html, re.S
     ).group(1)
     assert "ui-badge" in desc  # перед меткой — ширина
     text = re.sub(r"<[^>]+>", "", desc)

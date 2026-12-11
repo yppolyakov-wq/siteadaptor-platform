@@ -181,6 +181,31 @@ function aufbauSubmitCopy(form, submitter) {
     if (now && next) now.replaceWith(document.importNode(next, true));
   }
 
+  // Ревью 23h M1 (a11y): «Zeigen auf» — своя форма с «Übernehmen» (не применяется по change).
+  // Подмена панели целиком не сбрасывает неприменённые флажки: если владелец их менял
+  // (отличие от серверного `checked`), состояние переносится в новую панель того же блока.
+  var GERAETE = "[data-schema-panel] [data-schema-geraete]";
+  function geraeteState() {
+    var form = document.querySelector(GERAETE);
+    if (!form) return null;
+    var state = {};
+    var changed = false;
+    form.querySelectorAll('input[name="zeigen"]').forEach(function (box) {
+      state[box.value] = box.checked;
+      if (box.checked !== box.defaultChecked) changed = true;
+    });
+    var ref = form.querySelector('input[name="ref"]');
+    return changed ? { ref: ref ? ref.value : "", state: state } : null;
+  }
+  function geraeteRestore(saved) {
+    var form = saved && document.querySelector(GERAETE);
+    var ref = form && form.querySelector('input[name="ref"]');
+    if (!form || (ref ? ref.value : "") !== saved.ref) return;
+    form.querySelectorAll('input[name="zeigen"]').forEach(function (box) {
+      if (Object.prototype.hasOwnProperty.call(saved.state, box.value)) box.checked = saved.state[box.value];
+    });
+  }
+
   function refocus(target) {
     var el = null;
     if (target.id) el = document.getElementById(target.id);
@@ -297,7 +322,9 @@ function aufbauSubmitCopy(form, submitter) {
           var FOCUSABLE = "a,button,summary,input,select,textarea";
           var index = at ? Array.prototype.indexOf.call(panel.querySelectorAll(FOCUSABLE), at) : -1;
           var typed = at && (at.tagName === "TEXTAREA" || at.type === "text") ? at.value : null;
+          var geraete = geraeteState();
           swap(doc, "[data-schema-panel]");
+          geraeteRestore(geraete);
           hideApply();
           dress();
           var el = at ? refocus(at) : null;
