@@ -110,3 +110,11 @@ def test_object_faq_hint_text():
     assert f'{{% trans "{NEW_HINT}" %}}' in src
     # общий FAQ — прежняя подсказка
     assert "Übersetzungen ändern Sie direkt auf der Seite." in src
+
+
+def test_old_object_faq_hint_gone_from_catalogs():
+    """23e-po: мёртвый msgid прежней подсказки убран из всех пяти каталогов."""
+    old = f"Hier steht der Text der Hauptsprache. {OLD_HINT}"
+    for loc in ("de", "en", "tr", "ru", "uk"):
+        po = pathlib.Path(dj_settings.BASE_DIR) / "locale" / loc / "LC_MESSAGES" / "django.po"
+        assert f'msgid "{old}"' not in po.read_text(), loc
