@@ -155,7 +155,7 @@ def test_cart_summary_form_untouched():
         assert "inhalt" not in [p for t in ctx["window"] for p in t["parts"]], ref
     ctx = _view_ctx(b, "?seite=cart&block=summary")
     assert [(t["key"], t["parts"]) for t in ctx["window"]] == [
-        ("texte", ["pinned"]),
+        ("texte", ["fields", "pinned"]),  # FB-33 ст.23 23k: «Überschrift»/«Hinweis» итога
         ("felder", ["noinput"]),
     ]
     assert ctx["bw_preview"] is not None
