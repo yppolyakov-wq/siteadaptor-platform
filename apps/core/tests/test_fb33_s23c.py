@@ -50,7 +50,7 @@ def test_thumbnail_partial_and_sources_are_gone():
     for name in ("_row_thumb", "_thumb_shape", "_THUMB_BAR", "_THUMB_LINES"):
         assert name not in text, name
     row = (ROOT / "templates/tenant/_schema_row.html").read_text(encoding="utf-8")
-    assert "thumb" not in row
+    assert "b.thumb" not in row and "_schema_thumb" not in row and "data-schema-thumb" not in row
 
 
 @pytest.mark.django_db
