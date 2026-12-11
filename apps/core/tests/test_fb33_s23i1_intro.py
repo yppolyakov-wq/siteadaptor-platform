@@ -59,3 +59,58 @@ def test_every_intro_paragraph_keeps_line_breaks(name):
     for attrs, body in found:
         assert "whitespace-pre-line" in attrs, f"{name}: <p{attrs}> без whitespace-pre-line"
         assert body == body.strip() and "\n" not in body, name
+
+
+# ── ответ владельца №15 (сессия 23-7): переносы хранятся у всех хостов шапки ──
+
+#: страницы среза 23i1 — их шаблоны рисуют интро `whitespace-pre-line`
+SLICE_HOSTS = ("services", "gallery", "events", "team", "stay_rooms", "tours", "blog")
+
+
+def test_keeps_breaks_is_every_head_host():
+    from apps.core import page_title
+
+    assert page_title.KEEPS_BREAKS == frozenset({page_title.CATALOG, *page_title.HEAD_HOSTS})
+
+
+@pytest.mark.parametrize("host", SLICE_HOSTS)
+def test_intro_keeps_newlines_in_data(host):
+    """Писатель (`clean_head`) и читатель (`clean_one`/`get`) держат `\\n` у intro:
+    CRLF → LF, пробелы схлопываются только внутри строки; заголовок — одной строкой."""
+    from apps.core import page_title
+
+    raw = {"title": "A\nB", "intro": "  Zeile  1 \r\n\r\nZeile\t2  "}
+    assert page_title.clean_head(host, raw) == {"title": "A B", "intro": "Zeile 1\n\nZeile 2"}
+    saved = {"page_titles": {host: {"intro": "Zeile 1\r\nZeile   2"}}}
+    assert page_title.head(saved, host)["intro"] == "Zeile 1\nZeile 2"
+    got = page_title.get(saved, host)
+    assert got["intro"] == "Zeile 1\nZeile 2"
+    assert got["seo_desc"] == "Zeile 1 Zeile 2", "meta description — одной строкой"
+    assert page_title.normalize({host: {"intro": "a\nb"}}) == {host: {"intro": "a\nb"}}
+
+
+def test_seo_desc_collapses_before_clamp():
+    """`seo_desc` схлопывается ДО `clamp`: перенос не съедает место обрезки по слову."""
+    from apps.core import page_title
+    from apps.core.seo_meta import DESC_MAX
+
+    intro = ("Wort " * 20 + "\n") * 5
+    desc = page_title.get({"page_titles": {"team": {"intro": intro}}}, "team")["seo_desc"]
+    assert "\n" not in desc and "  " not in desc and len(desc) <= DESC_MAX + 1
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("host", SLICE_HOSTS)
+def test_intro_newline_reaches_the_page(host, settings, monkeypatch):
+    """Рендер: перенос из данных доходит до `<p class="… whitespace-pre-line">` страницы,
+    а в `<meta name="description">` — одной строкой."""
+    from apps.core.tests.test_fb33_m2d_page_title_before import _render
+
+    settings.ROOT_URLCONF = "config.urls_tenant"
+    cfg = {"page_titles": {host: {"intro": "Zeile eins\nZeile zwei"}}}
+    html = _render(host, cfg, monkeypatch=monkeypatch)
+    assert html, host
+    p = re.search(r'<p class="[^"]*whitespace-pre-line[^"]*"[^>]*>([^<]*)</p>', html)
+    assert p and p.group(1) == "Zeile eins\nZeile zwei", host
+    desc = re.search(r'<meta name="description" content="([^"]*)"', html).group(1)
+    assert desc == "Zeile eins Zeile zwei", host

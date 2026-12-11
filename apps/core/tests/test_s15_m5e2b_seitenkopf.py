@@ -540,13 +540,13 @@ def test_head_cap_reports_cut():
 
 
 def test_intro_newlines_rule_one_place():
-    """Одно правило переносов строк вступления (`page_title.KEEPS_BREAKS`): каталог рисует
-    вступление `whitespace-pre-line` и хранит переносы; списки рисуют его в однострочном
-    абзаце (шаблоны M2d байт-в-байт) — переносы схлопываются там же, в `clean_head`."""
-    assert page_title.KEEPS_BREAKS == frozenset({page_title.CATALOG})
+    """Одно правило переносов строк вступления (`page_title.KEEPS_BREAKS`, ответ владельца
+    №15, стопка 23): вступление хранит переносы у каталога и у всех `HEAD_HOSTS` — витрина
+    рисует его `whitespace-pre-line`; CRLF → LF, пробелы схлопываются только внутри строки."""
+    assert page_title.KEEPS_BREAKS == frozenset({page_title.CATALOG, *page_title.HEAD_HOSTS})
     raw = {"intro": "a\r\nb"}
     assert page_title.clean_head("catalog", raw)["intro"] == "a\nb"
-    assert page_title.clean_head("services", raw)["intro"] == "a b"
+    assert page_title.clean_head("services", raw)["intro"] == "a\nb"
     for name in ("products.html", "category/_root_header.html"):
         src = Path(f"templates/storefront/{name}").read_text(encoding="utf-8")
         assert re.search(r'whitespace-pre-line[^>]*data-edit="catalog_intro"', src), name
