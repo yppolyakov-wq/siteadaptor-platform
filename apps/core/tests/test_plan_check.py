@@ -663,3 +663,25 @@ def test_verify_still_reports_a_shared_file_on_the_same_branch():
     slices = _one_branch_plan("`+scripts/b_stand.py`")
     found = m.verify(slices, {"A": ["apps/core/a.py", "static/css/app.css"]}, notes=[])
     assert len(found) == 1 and "общий файл" in found[0]
+
+
+# --- T-52: «не засчитано срезу» — счёт, а не список ----------------------------------------------
+
+
+def test_uncounted_note_names_the_count_and_only_a_few_commits():
+    """Стопка 23 в одной ветке: десять строк по 40–50 коммитов — около 6 КБ на каждый `--verify`."""
+    m = _mod()
+    shas = [f"{i:07x}" for i in range(47)]
+    note = m.uncounted_note("23e", shas)
+    assert note.startswith("23e: не засчитано срезу: 47 коммитов (")
+    assert shas[0] in note and shas[m.UNCOUNTED_SHOWN - 1] in note
+    assert shas[m.UNCOUNTED_SHOWN] not in note and f"ещё {47 - m.UNCOUNTED_SHOWN}" in note
+    assert len(note) < 200
+
+
+def test_uncounted_note_lists_a_short_set_whole():
+    m = _mod()
+    note = m.uncounted_note("M6b1a", ["aaaaaaa", "bbbbbbb"])
+    assert note.startswith("M6b1a: не засчитано срезу: 2 коммита (aaaaaaa, bbbbbbb)")
+    assert "ещё" not in note
+    assert m.uncounted_note("A", ["aaaaaaa"]).startswith("A: не засчитано срезу: 1 коммит (")
