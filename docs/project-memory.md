@@ -478,11 +478,15 @@ FB-33 стопка 20 (после выката, 2026-12-05):
   `form_spec.event_type_choices`; писатель — `form_spec.put` (+ `absorb_legacy_event_i18n`,
   `set_event_translations` для демо). `localize()` не накладывает `i18n.<яз>.anfrage` — значения
   вариантов всегда на основном языке. Позиционное чтение `form_spec.legacy_event_i18n` — временное.
-- `apps/core/block_card.py` (FB-33 M3-4) — вкладка «Karte» окна блока: `decorate(selected, config)`
+- `apps/core/block_card.py` (FB-33 M3-4; ст.23 23w) — группа «Karte» формы «Darstellung» на «Wie anordnen» (вкладки «Karte» у списков нет, `?tab=karte` → «wie»): `decorate(selected, config)`
   после `block_views.decorate`, до `block_window.tabs` — перекладывает поле «Kartenform» из группы «wie»
   (`list_panel.groups`) в `selected["card_pick"]`; второго списка форм нет (пункты поля →
   `card_forms.shape_of`). `CARD_RESET_FIELDS = ("card",)`. Плашка своих форм — `list_panel.own_forms`
   (`OWN_FORM_SCREENS` — куда ведёт «anzeigen»), своя форма объекта — `card_forms.own_form` без запросов.
+- `apps/core/card_forms.py` `STANDARD` / `resolve` (FB-33 ст.23 23w, решение владельца 2026-12-11) — сентинел «Standard»: базовая
+  форма карточки платформы мимо Design и типа акции (плитка «Wie im Design (X)» — пустой ключ, наследование). Читатели витрины —
+  `list_blocks.effective_view`, `siteui.row_card`, `siteui.row_own_card` (встроенные списки со своей прежней карточкой, `_events.html`);
+  в `keys_for` и реестр форм не входит — Design и формы объектов его не принимают.
 - `card_forms.card_applies(kind, style)` (FB-33 M3-4) — ЕДИНСТВЕННЫЙ предикат «форма карточки у списка
   действует»: запись, поле панели, вкладка. Аргумент — `kind` источника, не `source` (card_forms не
   импортирует siteconfig — замок).

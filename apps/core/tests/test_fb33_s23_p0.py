@@ -48,6 +48,7 @@ S23_MSGIDS = (
     (None, "Fest – nicht änderbar"),  # 23k
     (None, "Pflichtangabe (PAngV)"),  # 23k
     (None, "Versandkosten (Link)"),  # 23k
+    ("block window form", "Darstellung"),  # 23w, ревью a11y M1: заголовок формы ≠ legend «Ansicht»
 )
 PY_FORMAT = ("auf %(devices)s ausgeblendet", "Alle %(n)s zeigen", "Alle %(n)s+ zeigen")
 #: уже в каталогах — срезы переиспользуют (§5a P0: «Darstellung», «Standard», кнопка «Übernehmen»)

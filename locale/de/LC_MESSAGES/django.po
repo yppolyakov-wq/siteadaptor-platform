@@ -41636,3 +41636,8 @@ msgstr "Hier nicht alle – vollständig in der Liste:"
 #. FB-33 стопка 23 — 23l (решение владельца 2026-12-11, B): скрыто для глаз, для программ чтения после «Alle N+ zeigen»
 msgid "(nicht alle)"
 msgstr "(nicht alle)"
+
+#. FB-33 стопка 23 — 23w (ревью a11y M1): заголовок формы «Darstellung», не legend «Ansicht»
+msgctxt "block window form"
+msgid "Darstellung"
+msgstr "Darstellung"
