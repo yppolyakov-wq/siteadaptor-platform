@@ -114,3 +114,13 @@ def test_intro_newline_reaches_the_page(host, settings, monkeypatch):
     assert p and p.group(1) == "Zeile eins\nZeile zwei", host
     desc = re.search(r'<meta name="description" content="([^"]*)"', html).group(1)
     assert desc == "Zeile eins Zeile zwei", host
+
+
+def test_blank_lines_capped_at_one():
+    """Ревью 23i1 (a11y MEDIUM, django/security LOW): подряд не больше одной пустой строки —
+    иначе `whitespace-pre-line` рисует дыру между H1 и списком, а `\\n` съедают `INTRO_MAX`."""
+    from apps.core import page_title
+
+    raw = {"intro": "a\n\n\n\n  \n\nb" + "\n" * 500 + "c"}
+    assert page_title.clean_one(raw)["intro"] == "a\n\nb\n\nc"
+    assert page_title.clean_head("team", raw)["intro"] == "a\n\nb\n\nc"
