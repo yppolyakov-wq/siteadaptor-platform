@@ -43,6 +43,7 @@ S23_MSGIDS = (
     (None, "Alle %(n)s zeigen"),  # 23l, ответ №5
     (None, "Alle %(n)s+ zeigen"),  # 23l, ответ №16: вид больше потолка
     (None, "Hier nicht alle – vollständig in der Liste:"),  # 23l, ответ №16
+    (None, "(nicht alle)"),  # 23l, решение владельца 2026-12-11 (B): sr-only за «Alle N+ zeigen»
     (None, "erscheint unter dem Betrag"),  # 23k, ответ №6
     (None, "Fest – nicht änderbar"),  # 23k
     (None, "Pflichtangabe (PAngV)"),  # 23k

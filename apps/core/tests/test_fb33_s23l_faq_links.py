@@ -13,7 +13,6 @@ import pathlib
 import re
 from types import SimpleNamespace
 
-import pytest
 from django.template.loader import render_to_string
 from django.utils import translation
 
@@ -185,7 +184,6 @@ def _summary(html):
     return re.search(r"<summary[^>]*>(.*?)</summary>", html, re.S).group(1)
 
 
-@pytest.mark.xfail(strict=True, reason="23l: «(nicht alle)» для программ чтения — ещё нет")
 def test_overflow_summary_says_not_all_to_screen_readers():
     full = [{"label": "Veranstaltungen", "url": "/dashboard/events/"}]
     summary = _summary(_render(12, full))
@@ -198,7 +196,6 @@ def test_overflow_summary_says_not_all_to_screen_readers():
     assert "sr-only" not in _summary(_render(12))
 
 
-@pytest.mark.xfail(strict=True, reason="23l: «(nicht alle)» для программ чтения — ещё нет")
 def test_not_all_is_translated():
     full = [{"label": "Veranstaltungen", "url": "/dashboard/events/"}]
     seen = set()
@@ -210,7 +207,6 @@ def test_not_all_is_translated():
     assert len(seen) == 5, seen
 
 
-@pytest.mark.xfail(strict=True, reason="23l: строка «(nicht alle)» — ещё не в реестре стопки")
 def test_not_all_is_in_stack_registry():
     from apps.core.tests import test_fb33_s23_p0 as p0
 
