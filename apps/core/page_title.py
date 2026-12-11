@@ -70,12 +70,21 @@ def _s(value, limit: int) -> str:
     return re.sub(r"\s+", " ", value).strip()[:limit] if isinstance(value, str) else ""
 
 
+def _lines(value) -> str:
+    """Вступление с переносами строк (ответ владельца №15, стопка 23): CRLF → LF, пробелы
+    схлопываются только внутри строки, края — без пустых строк."""
+    if not isinstance(value, str):
+        return ""
+    lines = value.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    return "\n".join(" ".join(line.split()) for line in lines).strip()
+
+
 def clean_one(raw) -> dict:
     """Одна страница: только непустые поля (пусто — прежний текст шаблона)."""
     raw = raw if isinstance(raw, dict) else {}
     out = {}
     title = _s(raw.get("title"), TITLE_MAX)
-    intro = _s(raw.get("intro"), INTRO_MAX)
+    intro = _lines(raw.get("intro"))[:INTRO_MAX].strip()
     if title:
         out["title"] = title
     if intro:
@@ -110,7 +119,8 @@ def get(site, host: str) -> dict:
         # SEO-ревью M2d: свой заголовок — и в <title>, вступление — в meta description
         # (длины, которые показывает поисковик)
         "seo_title": clamp(entry.get("title", ""), TITLE_MAX),
-        "seo_desc": clamp(entry.get("intro", ""), DESC_MAX),
+        # переносы вступления — одной строкой ДО обрезки по слову (ответ №15)
+        "seo_desc": clamp(" ".join(entry.get("intro", "").split()), DESC_MAX),
     }
 
 
@@ -122,20 +132,22 @@ def has_head(host) -> bool:
     return host in HEAD_HOSTS or host == CATALOG
 
 
-#: вступление с переносами строк — только там, где витрина рисует его `whitespace-pre-line`
-#: (каталог: `products.html`, `category/_root_header.html`, A9). Списки и формы рисуют
-#: вступление однострочным абзацем — шаблоны M2d держит замок байт-в-байт, поэтому у них
-#: переносы схлопываются (`clean_one`). Правило одно и живёт здесь (`_text`).
-KEEPS_BREAKS = frozenset({CATALOG})
+#: вступление с переносами строк — у каталога (`products.html`, `category/_root_header.html`,
+#: A9) и у всех `HEAD_HOSTS` (ответ владельца №15, стопка 23: шаблоны рисуют интро
+#: `whitespace-pre-line`, срезы 23i1–23i3). Правило одно и живёт здесь (`_text`, `_lines`).
+KEEPS_BREAKS = frozenset({CATALOG, *HEAD_HOSTS})
 
 
 def _text(host: str, name: str, value) -> str:
     """Текст поля шапки из формы: заголовок — одной строкой; вступление хранит переносы
-    строк только у `KEEPS_BREAKS`, иначе схлопывает пробелы (как `clean_one`)."""
+    строк у `KEEPS_BREAKS` (`_lines`, как `clean_one`), иначе схлопывает пробелы."""
     if not isinstance(value, str):
         return ""
-    if name == "intro" and host in KEEPS_BREAKS:
+    if name == "intro" and host == CATALOG:
+        # каталог — как до №15 (A9): пробелы внутри строки не трогаются
         return value.replace("\r\n", "\n").replace("\r", "\n").strip()
+    if name == "intro" and host in KEEPS_BREAKS:
+        return _lines(value)
     return " ".join(value.split())
 
 
