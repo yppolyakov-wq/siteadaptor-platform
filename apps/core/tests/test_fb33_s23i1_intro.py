@@ -175,12 +175,18 @@ I3_HOSTS = ("passes", "message", "teachers")
 #: `<p …>` целиком: атрибуты читаются до `>`, стоящего вне тегов шаблона `{% … %}`
 P_TAG = re.compile(r"<p\b((?:\{%.*?%\}|[^>])*)>(.*?)</p>", re.S)
 INTRO_EDIT = re.compile(r'data-edit="page_titles\.\w+\.intro"')
+#: вывод вступления в теле — и с фильтром, и без пробелов (ревью 23i3 LOW-2)
+PT_INTRO = re.compile(r"\{\{\s*pt\.intro\b")
+CLASS_ATTR = re.compile(r'class="((?:\{%.*?%\}|[^"])*)"')
+PRE_LINE = re.compile(r"(^|\s)whitespace-pre-line(\s|\{|$)")
+#: абзацев вступления в `templates/storefront/**`: 20 шаблонов, у `booking_index` — два
+INTRO_PARAGRAPHS = 21
 
 
 def _intro_paragraphs(source):
     """Каждый `<p>` вступления: с якорем канвы или с выводом `pt.intro`."""
     for attrs, body in P_TAG.findall(source):
-        if INTRO_EDIT.search(attrs) or "{{ pt.intro }}" in body:
+        if INTRO_EDIT.search(attrs) or PT_INTRO.search(body):
             yield attrs, body
 
 
@@ -201,9 +207,10 @@ def test_every_storefront_intro_keeps_line_breaks():
     for path in sorted(ROOT.rglob("*.html")):
         for attrs, body in _intro_paragraphs(path.read_text(encoding="utf-8")):
             seen += 1
-            assert "whitespace-pre-line" in attrs, path.relative_to(ROOT)
+            cls = CLASS_ATTR.search(attrs)
+            assert cls and PRE_LINE.search(cls.group(1)), path.relative_to(ROOT)
             assert "\n" not in body and body == body.strip(), path.relative_to(ROOT)
-    assert seen >= len(TEMPLATES) + len(TEMPLATES_I2) + len(TEMPLATES_I3)
+    assert seen == INTRO_PARAGRAPHS
 
 
 def test_attrs_scan_survives_class_order():
