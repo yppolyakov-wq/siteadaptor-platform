@@ -284,17 +284,24 @@ def clean_cart_summary(field: str, value) -> str:
     return text[: CART_SUMMARY_MAX[field]].strip()
 
 
-def cart_summary_texts(config, locale: str = "") -> dict:
-    """{поле окна: текст} — сохранённые тексты итога корзины ("" — своего нет). С `locale` —
-    перевод этого языка поверх (`i18n.<язык>.<ключ>`, как `siteconfig.localize`, без копии
-    всего конфига); перевода нет — основной текст, основного нет — текста нет и на языке."""
+def cart_summary_texts(config) -> dict:
+    """{поле окна: текст} — тексты итога корзины в `config` ("" — своего нет). Для витрины
+    `config` — уже свёрнутый `siteconfig.localize` (единая точка оверлея `i18n`)."""
     config = config if isinstance(config, dict) else {}
-    i18n = config.get("i18n") if isinstance(config.get("i18n"), dict) else {}
-    node = i18n.get(locale) if locale and isinstance(i18n.get(locale), dict) else {}
-    out = {}
-    for field, key in CART_SUMMARY_KEYS.items():
-        base = clean_cart_summary(field, config.get(key))
-        out[field] = (clean_cart_summary(field, node.get(key)) or base) if base else ""
+    return {f: clean_cart_summary(f, config.get(k)) for f, k in CART_SUMMARY_KEYS.items()}
+
+
+def cart_summary_shown(config, locale: str) -> dict:
+    """Итог корзины на витрине: тексты на языке `locale` (`siteconfig.localize`) и `lang` у
+    поля, где показан немецкий текст на витрине другого языка (WCAG 3.1.2; "" — язык страницы)."""
+    from apps.tenants import siteconfig
+
+    base = cart_summary_texts(config)
+    shown = cart_summary_texts(siteconfig.localize(config, locale))
+    foreign = bool(locale) and not locale.startswith("de")
+    out = dict(shown)
+    for field, text in shown.items():
+        out[f"{field}_lang"] = "de" if foreign and text and text == base[field] else ""
     return out
 
 

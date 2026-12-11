@@ -1003,8 +1003,8 @@ def cart_view(request):
 
     from apps.core import detail_parts
 
-    # FB-33 ст.23 23k: свои «Überschrift»/«Hinweis» итога — на языке витрины (оверлей `i18n`)
-    ctx["cart_summary"] = detail_parts.cart_summary_texts(_cfg, get_language())
+    # FB-33 ст.23 23k: свои «Überschrift»/«Hinweis» итога — на языке витрины (`localize`)
+    ctx["cart_summary"] = detail_parts.cart_summary_shown(_cfg, get_language() or "")
     # FB-33 M2h: и над корзиной, и «Hinweise» над формой (у итога и кнопки — нет, § 312j)
     ctx["cart_parts"] = detail_parts.cart_parts(_cfg, normalized=True)
     ctx["is_preview"] = is_preview

@@ -1508,6 +1508,10 @@ def op(
         return _settle(request, code, draft, saved, ref)
     token = clean_token(token)
     window_ref = ref
+    if op_name == "update" and detail_parts.is_cart_summary(host, ref) and "csum" not in draft:
+        # 23k (ревью MEDIUM-2): старый черновик корзины — тексты итога от сохранённого ДО
+        # снимка переводов, иначе «немецкий изменился» с пустого и перевод снимается
+        draft["csum"] = detail_parts.cart_summary_texts(config)
     # FB-33 M3-5c: переводы окна — немецкие тексты и номера вопросов ДО правки
     tr_prior = (
         _block_i18n().before(config, draft, ref)
@@ -1557,9 +1561,7 @@ def op(
         ref = site_schema.title_op(host, draft, op_name, fields, notes)
     elif site_schema.is_cart_summary_edit(host, ref, op_name, fields):
         # FB-33 ст.23 23k: свои тексты итога корзины — в черновике (до `_m36_edit`: прочие
-        # правки правовой строки по-прежнему отказ); старый черновик — от сохранённого
-        if "csum" not in draft:
-            draft["csum"] = detail_parts.cart_summary_texts(config)
+        # правки правовой строки по-прежнему отказ); старый черновик засеян выше
         ref = site_schema.cart_summary_op(host, draft, op_name, fields)
     elif _m36_edit(host, ref, op_name, fields):
         # FB-33 M3-6: SEO страницы, вид категории, «Wo zeigen», закреплённые правовые строки

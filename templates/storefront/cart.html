@@ -199,7 +199,7 @@
            data-grand-cents="{{ grand_cents }}" data-fee-cents="{{ delivery_fee_cents|default:0 }}"
            data-free-cents="{{ delivery_free_cents|default:0 }}" data-sym="{{ currency|cursym }}">
         {# FB-33 ст.23 23k (ответ №6: A): свой заголовок итога — только при своём тексте (окно «Zusammenfassung») #}
-        {% if cart_summary.title %}<h2 class="text-base font-bold text-gray-900" data-cart-summary-title>{{ cart_summary.title }}</h2>{% endif %}
+        {% if cart_summary.title %}<h2 class="text-base font-bold text-gray-900" data-cart-summary-title{% if cart_summary.title_lang %} lang="{{ cart_summary.title_lang }}"{% endif %}>{{ cart_summary.title }}</h2>{% endif %}
         <div class="flex items-center justify-between text-gray-600"><span>{% trans "Subtotal" %}</span><span>{{ total }} {{ currency|cursym }}</span></div>
         {% if discount %}<div class="flex items-center justify-between text-green-700"><span>{% trans "Discount" %}</span><span>−{{ discount }} {{ currency|cursym }}</span></div>{% endif %}
         {% if gift %}<div class="flex items-center justify-between text-rose-700" data-cart-gift><span><span aria-hidden="true">🎁</span> {% blocktrans with name=gift.product %}Gratis dazu: {{ name }}{% endblocktrans %}</span><span>0,00 {{ currency|cursym }}</span></div>{% endif %}
@@ -209,7 +209,7 @@
         <div class="flex items-center justify-between font-bold text-base pt-1" aria-live="polite" aria-atomic="true"><span>{% trans "Total" %}</span><span data-grand-total>{{ grand_total|default:total }} {{ currency|cursym }}</span></div>
         {# E-2/PAngV: MwSt.-Hinweis у Total (Versand — отдельной строкой выше при выборе доставки). #}
         <p class="text-[11px] text-gray-500">{% trans "inkl. MwSt." %}{% if delivery_enabled %} · <a href="{% url 'storefront-shipping' %}" class="underline" data-shipping-note>{% trans "Versandkosten" %}</a>{% endif %}</p>
-        {% if cart_summary.note %}<p class="text-sm text-gray-700 whitespace-pre-line" data-cart-summary-note>{{ cart_summary.note }}</p>{% endif %}
+        {% if cart_summary.note %}<p class="text-sm text-gray-700 whitespace-pre-line" data-cart-summary-note{% if cart_summary.note_lang %} lang="{{ cart_summary.note_lang }}"{% endif %}>{{ cart_summary.note }}</p>{% endif %}
       </div>
 
       {% if quote_cart %}

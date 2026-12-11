@@ -2311,6 +2311,10 @@ def _cart_summary_row(config: dict, out: list[dict], host: str) -> None:
         ]  # fmt: skip
 
 
+#: поля формы окна, которые не данные строки: язык вкладки переводов (`f_sprache`)
+WINDOW_SERVICE_FIELDS = frozenset({"sprache"})
+
+
 def cart_summary_op(host: str, draft: dict, op: str, fields: dict | None) -> str:
     """Правка текстов итога корзины в черновике (`draft["csum"]`): только `update` своих полей;
     подпись кнопки и прочие операции правовой строки — отказ (§ 312j BGB, `legal_buttons`)."""
@@ -2318,7 +2322,7 @@ def cart_summary_op(host: str, draft: dict, op: str, fields: dict | None) -> str
 
     if not is_cart_summary_edit(host, detail_parts.CART_SUMMARY_REF, op, fields):
         raise SchemaError("fixed")
-    texts = dict(draft.get("csum") or {})
+    texts = dict(draft["csum"]) if isinstance(draft.get("csum"), dict) else {}
     for field in detail_parts.CART_SUMMARY_KEYS:
         if field in fields:
             texts[field] = detail_parts.clean_cart_summary(field, str(fields[field]))
@@ -2339,7 +2343,8 @@ def is_cart_summary_edit(host: str, ref: str, op: str, fields) -> bool:
     ):
         return False
     own = set(detail_parts.CART_SUMMARY_KEYS)
-    sent = {k for k in fields if not k.startswith("tr_")}  # переводы — `block_i18n.take`
+    # переводы — `block_i18n.take`; кнопка языка окна — служебное поле (ревью 23k HIGH-1)
+    sent = {k for k in fields if not k.startswith("tr_") and k not in WINDOW_SERVICE_FIELDS}
     return bool(own & sent) and sent <= own
 
 
