@@ -266,7 +266,8 @@ def test_slice_takes_tests_of_changed_files_from_the_code_map():
 
 def test_slice_without_the_code_map_keeps_the_old_set():
     mod = _mod()
-    assert mod.slice_plan(["apps/core/form_spec.py"]).pytest_targets == sorted(mod.SOURCE_SCANNERS)
+    # T-49: `form_spec.py` — источник окна блока и тянет эталоны окна; здесь файл не из окна.
+    assert mod.slice_plan(["apps/core/money.py"]).pytest_targets == sorted(mod.SOURCE_SCANNERS)
 
 
 def test_related_tests_follow_a_template_to_the_tests_of_code_that_names_it():
