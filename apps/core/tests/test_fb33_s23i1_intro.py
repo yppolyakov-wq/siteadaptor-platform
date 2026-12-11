@@ -160,3 +160,78 @@ def test_i2_intro_keeps_line_breaks(name):
 @pytest.mark.parametrize("host", I2_HOSTS)
 def test_i2_intro_newline_reaches_the_page(host, settings, monkeypatch):
     test_intro_newline_reaches_the_page(host, settings, monkeypatch)
+
+
+# ── срез 23i3: последние четыре места и общий скан (ревью 23i2: a11y LOW-40, security LOW-2) ──
+
+TEMPLATES_I3 = (
+    "passes.html",
+    "message_contact.html",
+    "lehrer_index.html",
+    "promo_page/_head.html",
+)
+I3_HOSTS = ("passes", "message", "teachers")
+_I3_TODO = pytest.mark.xfail(strict=True, reason="23i3: интро без whitespace-pre-line")
+
+#: `<p …>` целиком: атрибуты читаются до `>`, стоящего вне тегов шаблона `{% … %}`
+P_TAG = re.compile(r"<p\b((?:\{%.*?%\}|[^>])*)>(.*?)</p>", re.S)
+INTRO_EDIT = re.compile(r'data-edit="page_titles\.\w+\.intro"')
+
+
+def _intro_paragraphs(source):
+    """Каждый `<p>` вступления: с якорем канвы или с выводом `pt.intro`."""
+    for attrs, body in P_TAG.findall(source):
+        if INTRO_EDIT.search(attrs) or "{{ pt.intro }}" in body:
+            yield attrs, body
+
+
+@_I3_TODO
+@pytest.mark.parametrize("name", TEMPLATES_I3)
+def test_i3_intro_keeps_line_breaks(name):
+    found = list(_intro_paragraphs((ROOT / name).read_text(encoding="utf-8")))
+    assert found, name
+    for attrs, body in found:
+        cls = re.search(r'class="((?:\{%.*?%\}|[^"])*)"', attrs).group(1)
+        assert re.search(r"(^|\s)whitespace-pre-line(\s|\{|$)", cls), (name, attrs)
+        assert "\n" not in body and body == body.strip(), name
+
+
+@_I3_TODO
+def test_every_storefront_intro_keeps_line_breaks():
+    """Общий скан `templates/storefront/**`: новое место вступления без класса — красное,
+    порядок классов и `{% if %}` внутри `class` не важны."""
+    seen = 0
+    for path in sorted(ROOT.rglob("*.html")):
+        for attrs, body in _intro_paragraphs(path.read_text(encoding="utf-8")):
+            seen += 1
+            assert "whitespace-pre-line" in attrs, path.relative_to(ROOT)
+            assert "\n" not in body and body == body.strip(), path.relative_to(ROOT)
+    assert seen >= len(TEMPLATES) + len(TEMPLATES_I2) + len(TEMPLATES_I3)
+
+
+def test_attrs_scan_survives_class_order():
+    """LOW-2 ревью 23i2: класс после `{% endif %}` внутри `class` всё равно найден."""
+    src = '<p class="a{% if x %} b{% endif %} whitespace-pre-line" data-edit="page_titles.t.intro">{{ pt.intro }}</p>'
+    ((attrs, _body),) = _intro_paragraphs(src)
+    assert "whitespace-pre-line" in attrs
+
+
+@_I3_TODO
+@pytest.mark.django_db
+@pytest.mark.parametrize("host", I3_HOSTS)
+def test_i3_intro_newline_reaches_the_page(host, settings, monkeypatch):
+    test_intro_newline_reaches_the_page(host, settings, monkeypatch)
+
+
+@_I3_TODO
+def test_i3_promo_head_keeps_line_breaks():
+    """Шапка «Titelbild» страницы акций (`promo_page/_head.html`) — то же вступление `promos`."""
+    from django.template.loader import render_to_string
+
+    titles = {"promos": {"intro": "Zeile eins\nZeile zwei"}}
+    html = render_to_string(
+        "storefront/promo_page/_head.html",
+        {"storefront_page_titles": titles, "promo_total": 2, "promo_group_count": 0},
+    )
+    p = re.search(r'<p class="[^"]*whitespace-pre-line[^"]*"[^>]*>([^<]*)</p>', html)
+    assert p and p.group(1) == "Zeile eins\nZeile zwei", html
