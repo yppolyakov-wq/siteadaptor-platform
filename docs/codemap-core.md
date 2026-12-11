@@ -37,7 +37,7 @@
 | `bank_notify.py` | KA-H2: письмо владельцу о смене банковских реквизитов Vorkasse. | 1 | 1 | orders |
 | `banner_views.py` | FB-29.2 S2: кабинет «Website › Banner» — библиотека баннеров. | 1 | 1 | config |
 | `banners.py` | FB-29.2: библиотека баннеров — единственный писатель и читатель модели `Banner`. | 13 | 4 | catalog, imports, promotions, tenants |
-| `block_card.py` | FB-33 M3-4: вкладка «Karte» окна блока (макет M0-2). | 1 | 0 |  |
+| `block_card.py` | FB-33 M3-4 → ст.23 23w: группа «Karte» формы «Darstellung» на вкладке «Wie anordnen». | 1 | 0 |  |
 | `block_catalog.py` | FB-33 M2a: каталог блоков — какие блоки одна СЕМЬЯ и как они выглядят в библиотеке. | 6 | 1 | tenants |
 | `block_i18n.py` | FB-33 M3-5c: переводы текстов блока в окне «Seitenaufbau» — единственный писатель. | 7 | 0 |  |
 | `block_views.py` | FB-32 S5a: один реестр видов блока «Kategorien» для главной и каталога (решение владельца | 3 | 0 |  |

@@ -61,8 +61,10 @@ def _keep(source, von: str = "") -> dict:
     if source.get("ansicht") == "telefon":
         keep["ansicht"] = "telefon"
     # FB-33 M3-1: открытая вкладка окна блока (только из белого списка)
-    if source.get("tab") in block_window.TAB_KEYS:
-        keep["tab"] = source.get("tab")
+    # (23w, ревью LOW-4: старые ключи — через псевдоним, `?tab=karte` помнится как «wie»)
+    tab = block_window._tab_key(str(source.get("tab", "")))
+    if tab in block_window.TAB_KEYS:
+        keep["tab"] = tab
     # FB-33 M3-1b: токен открытия окна блока — действие окна не начинает «новое открытие»
     from apps.core import aufbau_draft
 
@@ -401,7 +403,8 @@ def site_schema_view(request):
         # FB-33 M3-5a: кнопка вкладки окна (без скриптов) применяет форму открытой вкладки —
         # операция формы (`op_default`, белый список), затем открывается выбранная вкладка
         goto = block_window.goto_tab(request.POST)
-        if not op and request.POST.get("zu_tab") in block_window.TAB_KEYS:
+        zu_tab = block_window._tab_key(str(request.POST.get("zu_tab", "")))
+        if not op and zu_tab in block_window.TAB_KEYS:
             # кнопка вкладки — правка формы и тогда, когда вкладки у блока уже нет
             op = block_window.default_op(request.POST)
         applied, notes = False, []

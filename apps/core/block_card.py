@@ -1,4 +1,4 @@
-"""FB-33 M3-4: вкладка «Karte» окна блока (макет M0-2).
+"""FB-33 M3-4 → ст.23 23w: группа «Karte» формы «Darstellung» на вкладке «Wie anordnen».
 
 План — `docs/fb33-editor-model-2026-11-19.md` §«План M3», срез M3-4. Модуль только
 ПЕРЕКЛАДЫВАЕТ готовое поле «Kartenform» панели списка (`list_panel.groups`: его пункты уже
@@ -138,13 +138,14 @@ def pick(config: dict, selected: dict, field: dict, data: dict, source: str, sty
     inherit = _inherit(config, data, source, builtin)
     raw = field.get("value")
     offered = {str(v) for v, _label in field.get("options") or ()}
-    known = (card_forms.keys_for(kind) & offered) | {card_forms.STANDARD}
+    registry = card_forms.keys_for(kind)
+    known = (registry & offered) | {card_forms.STANDARD}
     value = raw if isinstance(raw, str) and raw in known else ""
     shapes = card_forms.view_shapes(style)
     order = [s for s in (card_forms.SHAPE_TILE, card_forms.SHAPE_ROW) if s in shapes]
     tiles: dict[str, list[dict]] = {s: [] for s in order}
     for v, label in field.get("options") or ():
-        if v not in card_forms.keys_for(kind):
+        if v not in registry:
             continue  # пустой ключ и сентинел — свои плитки ниже; «nicht verfügbar» — нет
         shape = card_forms.shape_of(v)
         tiles.setdefault(shape, []).append(
@@ -153,7 +154,8 @@ def pick(config: dict, selected: dict, field: dict, data: dict, source: str, sty
     standard = {
         "value": card_forms.STANDARD,
         "label": str(_("Standard")),
-        "hint": "",
+        # 23w (a11y L5): пояснение базовой формы — из реестра (ключ "" реестра)
+        "hint": str(next(h for k, _l, h, _kinds in card_forms.CARD_FORMS if k == "")),
         "checked": value == card_forms.STANDARD,
     }
     # базовая форма — плитка; у вида без плиток — в первой его группе (как «Wie im Design»)

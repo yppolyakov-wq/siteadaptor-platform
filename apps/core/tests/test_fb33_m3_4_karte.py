@@ -192,7 +192,7 @@ def test_empty_is_standard_when_the_design_is_standard():
     karte = _tab(_get(_browser(), "?seite=home&block=l1&tab=karte"))
     _thumb, label = _first_tile(karte)
     assert label == "Wie im Design (Standard)"  # ст.23 23w: «Standard» — своя плитка
-    assert re.search(r'name="f_card" value="" class="sr-only" checked', karte)
+    assert re.search(r'name="f_card" value="" class="sr-only scroll-mb-28" checked', karte)
     line = re.search(r"data-schema-card-inherit>([^<]+)<", karte).group(1)
     assert line == "Wie im Design: Standard"
     link = re.search(r'<a href="([^"]+)"[^>]*data-schema-card-inherit-link', karte).group(1)
@@ -282,7 +282,7 @@ def test_builtin_list_card_from_karte_and_its_reset():
     _post(b, seite="home", ref="products", op="update", panel_present="1", f_card="lookbook")
     assert _home_item(b, "products")["data"]["card"] == "lookbook"
     karte = _tab(_get(b, "?seite=home&block=products&tab=karte"))
-    assert re.search(r'value="lookbook" class="sr-only" checked', karte)
+    assert re.search(r'value="lookbook" class="sr-only scroll-mb-28" checked', karte)
     _post(b, seite="home", ref="products", op="update", panel_present="1",
           **{f"f_{k}": "" for k in block_views.BUILTIN_RESET_FIELDS})  # fmt: skip
     assert _home_item(b, "products")["data"]["card"] == "lookbook"
@@ -451,7 +451,7 @@ def test_apply_without_changes_keeps_the_card_inherited():
         b = _browser(cfg)
         html = _get(b, "?seite=home&block=l1&tab=karte")
         form = _karte_form(html)
-        on = re.findall(r'name="f_card" value="([^"]*)" class="sr-only" checked', form)
+        on = re.findall(r'name="f_card" value="([^"]*)" class="sr-only scroll-mb-28" checked', form)
         assert on == [""], on
         sent = dict(re.findall(r'name="(f_[a-z]+)" value="([^"]*)"[^>]*checked', form))
         _post(b, seite="home", ref="l1", op="update", panel_present="1", **sent)

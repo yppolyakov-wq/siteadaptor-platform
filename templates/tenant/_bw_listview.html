@@ -1,12 +1,13 @@
-{% load i18n %}{% comment %}FB-33 M3-3c (макет M0-1) → ст.23 23w (макет S23Wie, решение владельца 2026-12-11): часть «Wie anordnen» — одна форма «Darstellung»: группа «Ansicht» (поля «Wie … aussehen» прежней панели, вид — плитками) и группа «Karte» (_bw_karte.html), охват «Gilt für» после обеих, одна кнопка; пишет только свои поля (запись — патч); строка наследования говорит, откуда вид, и сбрасывает ровно его (вид, вывод, колонки, ряды).{% endcomment %}
+{% load i18n %}{% comment %}FB-33 M3-3c (макет M0-1) → ст.23 23w (макет S23Wie, решение владельца 2026-12-11): часть «Wie anordnen» — одна форма «Darstellung»: заголовок с подписью источника «Wie … aussehen» (g.title, описание формы; CI g1), группа «Ansicht» (поля «Wie … aussehen» прежней панели, вид — плитками; описание — строка наследования вида bw-view-inherit) и группа «Karte» (_bw_karte.html), охват «Gilt für» после обеих, одна кнопка; пишет только свои поля (запись — патч); строка наследования говорит, откуда вид, и сбрасывает ровно его (вид, вывод, колонки, ряды).{% endcomment %}
 {% for g in selected.groups %}{% if g.key == "wie" and g.fields or g.key == "wie" and selected.card_pick %}
-<form method="post" id="bw-form-listview" class="mt-4 space-y-4" aria-labelledby="bw-darstellung" data-schema-list data-schema-listview>
+<form method="post" id="bw-form-listview" class="mt-4 space-y-4" aria-labelledby="bw-darstellung" aria-describedby="bw-darstellung-src" data-schema-list data-schema-listview>
   {% csrf_token %}
   {% include "tenant/_schema_keep.html" %}
   <input type="hidden" name="ref" value="{{ selected.ref }}">
   <input type="hidden" name="panel_present" value="1">
-  <h4 id="bw-darstellung" class="text-base font-bold text-gray-900">{% trans "Darstellung" %}</h4>
-  {% if g.view_fields %}<fieldset class="space-y-3" data-schema-group="wie">
+  <h4 id="bw-darstellung" class="text-base font-bold text-gray-900">{% trans "Darstellung" context "block window form" %}</h4>
+  <p id="bw-darstellung-src" class="text-sm text-gray-700" data-schema-darstellung-src>{{ g.title }}</p>
+  {% if g.view_fields %}<fieldset class="space-y-3"{% if selected.list_view %} aria-describedby="bw-view-inherit"{% endif %} data-schema-group="wie">
     <legend class="text-sm font-bold text-gray-900">{% trans "Ansicht" %}</legend>
     {% for f in g.view_fields %}{% if f.tiles %}
     <div>
@@ -16,7 +17,7 @@
     </div>
     {% else %}{% include "tenant/_schema_list_field.html" %}{% endif %}{% endfor %}
   </fieldset>{% endif %}
-  {% if selected.card_pick %}{% include "tenant/_bw_karte.html" %}{% endif %}
+  {% if selected.card_pick %}{% include "tenant/_bw_karte.html" with describedby="bw-card-inherit" %}{% endif %}
   {% for f in g.scope_fields %}
   {% comment %}FB-33 M4c: охват вида — нативный селект с подписью, подсказкой и (при «Den ganzen Typ») видимым предупреждением в том же aria-describedby. 23w: после обеих групп — охват отдаёт типу и вид, и карточку.{% endcomment %}
   <div data-schema-scope>
@@ -33,9 +34,9 @@
 {% with lv=selected.list_view %}{% if lv %}
 {% comment %}Строка наследования — после формы вида (кнопка сброса не должна попасть под «Übernehmen» формы, которую скрипт прячет): откуда вид, что у блока своё; действия — отдельной строкой.{% endcomment %}
 <div class="mt-2 rounded-lg bg-gray-50 px-2 py-1.5 text-xs text-gray-700" data-schema-inherit-row>
-  <p data-schema-inherit>{{ lv.source }}: {{ lv.summary }}{% if lv.own %}<br>{% trans "Eigene Einstellung für diesen Block" %}: {{ lv.own|join:", " }}{% if lv.inherits and not selected.scope_type %} — {% trans "hier geändert gilt nur für diesen Block" %}{% endif %}{% endif %}</p>
+  <p id="bw-view-inherit" data-schema-inherit>{{ lv.source }}: {{ lv.summary }}{% if lv.own %}<br>{% trans "Eigene Einstellung für diesen Block" %}: {{ lv.own|join:", " }}{% if lv.inherits and not selected.scope_type %} — {% trans "hier geändert gilt nur für diesen Block" %}{% endif %}{% endif %}</p>
   {% if lv.link or lv.own %}<div class="flex flex-wrap items-center gap-3">
-    {% if lv.link %}<a href="{{ lv.link }}" class="inline-flex items-center min-h-[44px] font-semibold text-indigo-700 underline underline-offset-2" data-schema-inherit-link>{% trans "ändern" %}<span class="sr-only"> – {{ lv.source }}</span></a>{% endif %}
+    {% if lv.link %}<a href="{{ lv.link }}" class="inline-flex items-center min-h-[44px] min-w-[44px] font-semibold text-indigo-700 underline underline-offset-2" data-schema-inherit-link>{% trans "ändern" %}<span class="sr-only"> – {{ lv.source }}</span></a>{% endif %}
     {% if lv.link and lv.own %}<span aria-hidden="true">·</span>{% endif %}
     {% if lv.own %}<form method="post" data-schema-reset-form>
       {% csrf_token %}
@@ -54,7 +55,7 @@
 <div class="mt-2 rounded-lg bg-gray-50 px-2 py-1.5 text-xs text-gray-700" data-schema-card-inherit-row>
   <p id="bw-card-inherit" data-schema-card-inherit>{{ inh.source }}: {{ inh.label }}{% if cp.own %}<br>{% trans "Eigene Einstellung für diesen Block" %}: {{ cp.own_label }}{% endif %}</p>
   <div class="flex flex-wrap items-center gap-3">
-    {% if inh.link %}<a href="{{ inh.link }}" class="inline-flex items-center min-h-[44px] font-semibold text-indigo-700 underline underline-offset-2" data-schema-card-inherit-link>{% trans "ändern" %}<span class="sr-only"> – {{ inh.source }}</span></a>{% endif %}
+    {% if inh.link %}<a href="{{ inh.link }}" class="inline-flex items-center min-h-[44px] min-w-[44px] font-semibold text-indigo-700 underline underline-offset-2" data-schema-card-inherit-link>{% trans "ändern" %}<span class="sr-only"> – {{ inh.source }}</span></a>{% endif %}
     {% if inh.link and cp.own %}<span aria-hidden="true">·</span>{% endif %}
     {% if cp.own %}<form method="post" data-schema-card-reset-form>
       {% csrf_token %}

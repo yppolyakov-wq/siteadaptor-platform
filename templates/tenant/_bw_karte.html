@@ -1,6 +1,6 @@
-{% load i18n %}{% comment %}FB-33 M3-4 (макет M0-2) → ст.23 23w (макет S23Wie, решение владельца 2026-12-11): группа «Karte» формы «Darstellung» (вкладка «Wie anordnen») — форма карточки списка, только подходящие виду (block_card.decorate). Первые плитки — «Wie im Design (X)» (пустой ключ, наследование) и «Standard» (базовая форма платформы); плитки и строки — две радиогруппы одного поля f_card с видимыми подписями (вложенных legend нет). Описание группы — строка наследования после формы (bw-card-inherit).{% endcomment %}
+{% load i18n %}{% comment %}FB-33 M3-4 (макет M0-2) → ст.23 23w (макет S23Wie, решение владельца 2026-12-11): группа «Karte» формы «Darstellung» (вкладка «Wie anordnen») — форма карточки списка, только подходящие виду (block_card.decorate). Первые плитки — «Wie im Design (X)» (пустой ключ, наследование) и «Standard» (базовая форма платформы); плитки и строки — две радиогруппы одного поля f_card с видимыми подписями (вложенных legend нет). Описание группы — строка наследования после формы: её id передаёт включающий шаблон параметром `describedby` (сама строка — в _bw_listview.html, вне формы; замок test_form_a11y).{% endcomment %}
 {% with cp=selected.card_pick %}
-  <fieldset class="space-y-4" aria-describedby="bw-card-inherit" data-schema-card-pick>
+  <fieldset class="space-y-4"{% if describedby %} aria-describedby="{{ describedby }}"{% endif %} data-schema-card-pick>
     <legend class="text-sm font-bold text-gray-900">{% trans "Karte" context "block window tab" %}</legend>
     {% for g in cp.groups %}<div data-schema-card-shape="{{ g.shape }}">{% include "tenant/_view_tiles.html" with tiles=g.tiles legend=g.legend src="card" name="card" cols=2 rg=1 uid="bw-card-"|add:g.shape %}</div>
     {% endfor %}

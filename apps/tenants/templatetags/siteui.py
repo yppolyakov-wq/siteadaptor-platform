@@ -1332,6 +1332,17 @@ def row_card(context, row, kind=card_forms.PRODUCT):
     return card_forms.resolve(own or context.get(key, "") or "")
 
 
+@register.filter(name="row_own_card")
+def row_own_card(row):
+    """FB-33 ст.23 23w (ревью MEDIUM-1): своя форма карточки строки без дефолта сайта —
+    для встроенных списков со своей прежней карточкой (`_events.html`): «Standard» — ""
+    (базовая форма = прежняя карточка, как без своей формы)."""
+    own = ""
+    if isinstance(row, dict) and isinstance(row.get("data"), dict):
+        own = row["data"].get("card", "") or ""
+    return card_forms.resolve(own) if isinstance(own, str) else ""
+
+
 @register.simple_tag(name="builtin_all_url")
 def builtin_all_url(row, fallback=""):
     """LB-4: адрес «View all» встроенного списка главной — листинг с ТЕМ ЖЕ фильтром

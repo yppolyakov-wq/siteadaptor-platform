@@ -20,7 +20,7 @@ CASES = (  # (запрос, ожидаемое число колонок, под
     ("seite=home&block=gallery&tab=wie", 3, "Galerie"),
     ("seite=home&block=faq&tab=wie", 3, "FAQ"),
     ("seite=text&block=tr1&tab=wie", 3, "Team (Ref)"),
-    ("seite=home&block=l1&tab=karte", 2, "Karte"),
+    ("seite=home&block=l1&tab=wie", 2, "Karte"),  # 23w: группа «Karte» формы «Darstellung»
 )
 GRID = "[data-schema-view-tiles] > div.grid"
 #: 21f (a11y HIGH): ширина колонки, ниже которой третьей колонке не место — 6.5rem плитки, gap 0.5rem

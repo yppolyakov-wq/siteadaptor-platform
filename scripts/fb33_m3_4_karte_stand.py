@@ -1,4 +1,5 @@
-"""FB-33 M3-4: стенд вкладки «Karte» окна блока (макет M0-2), 1440 и 390, de и ru, со скриптами
+"""FB-33 M3-4: стенд вкладки «Karte» окна блока (макет M0-2; ст.23 23w — группа «Karte» формы
+«Darstellung» на вкладке «Wie anordnen», вкладки «Karte» нет), 1440 и 390, de и ru, со скриптами
 и без: товары и акции на сетке, ленте и прайс-листе (у прайс-листа вкладки нет), две группы
 «Wie eine Kachel / Zeile aussieht», «Wie im Design: X · ändern», «zurücksetzen», плашка
 «N … haben eine eigene Kartenform» с «anzeigen», «Abbrechen» возвращает форму.
@@ -80,8 +81,9 @@ OUT = sys.argv[1]
 U = os.environ.get("STAND_URL", "http://ptx.siteadaptor.de:8000")
 ok, fail = 0, []
 DLG = "dialog.ui-bwin"
-KARTE = f"{DLG} [data-window-tab=karte]"
-FORM = f"{DLG} #bw-form-card_pick"
+#: FB-33 ст.23 23w: вкладки «Karte» нет — карточка в группе «Karte» формы «Darstellung» на «wie»
+KARTE = f"{DLG} [data-window-tab=wie]"
+FORM = f"{DLG} #bw-form-listview"
 
 #: подписи по языку кабинета
 TEXT = {
@@ -169,7 +171,7 @@ def small_targets(pg, scope):
 
 
 def open_karte(pg, ref):
-    pg.goto(U + f"/dashboard/site/aufbau/?seite=home&block={ref}&tab=karte")
+    pg.goto(U + f"/dashboard/site/aufbau/?seite=home&block={ref}&tab=wie")
     settle(pg)
 
 
@@ -186,12 +188,13 @@ def radios(pg, shape):
 def products_grid(pg, w, lang):
     t = TEXT[lang]
     open_karte(pg, "m34g")
-    check(pg.locator(KARTE).is_visible(), f"{w}/{lang}: вкладка «Karte» открыта")
-    legends = pg.locator(f"{FORM} [data-schema-card-shape] legend").all_inner_texts()
+    check(pg.locator(KARTE).is_visible(), f"{w}/{lang}: вкладка «Wie anordnen» открыта")
+    # 23w: подписи групп — видимые подписи радиогрупп (вложенных legend нет)
+    legends = pg.locator(f"{FORM} [data-schema-card-shape] [role=radiogroup] > p").all_inner_texts()
     check(legends == [t["tile"], t["row"]], f"{w}/{lang}: две группы ({legends})")
     tiles, rows = radios(pg, "tile"), radios(pg, "row")
     check(
-        tiles == ["", "overlay", "nur_text", "etikett", "regal", "lookbook"]
+        tiles == ["", "standard", "overlay", "nur_text", "etikett", "regal", "lookbook"]
         and rows == ["compact", "deal"],
         f"{w}/{lang}: плитки и строки по геометрии ({tiles} · {rows})",
     )
@@ -231,10 +234,10 @@ def products_grid(pg, w, lang):
     )
     win = pg.evaluate(
         """(sel) => { const d = document.querySelector(sel);
-        return !!(d && d.open && d.querySelector('[data-window-tab=karte]:not([hidden])')) }""",
+        return !!(d && d.open && d.querySelector('[data-window-tab=wie]:not([hidden])')) }""",
         DLG,
     )
-    check(win, f"{w}/{lang}: после сброса окно открыто на «Karte»")
+    check(win, f"{w}/{lang}: после сброса окно открыто на «Wie anordnen»")
     # «Abbrechen» возвращает форму на момент открытия
     open_karte(pg, "m34g")
     pg.click(f"{FORM} label:has(input[value=overlay])")
@@ -256,7 +259,7 @@ def products_grid(pg, w, lang):
     busy_done(pg)
     with pg.expect_navigation():
         pg.click(f"{DLG} [data-window-actions] button[value=revert]")
-    pg.goto(U + "/dashboard/site/aufbau/?seite=home&block=m34g&tab=karte")
+    pg.goto(U + "/dashboard/site/aufbau/?seite=home&block=m34g&tab=wie")
     settle(pg)
     pg.click(f"{DLG} [data-schema-card-own] summary")
     turned = pg.locator(f"{DLG} [data-schema-card-own] summary [aria-hidden]").evaluate(
@@ -271,14 +274,14 @@ def others(pg, w, lang):
     open_karte(pg, "m34s")
     check(
         pg.locator(KARTE).is_visible() and radios(pg, "row") == ["compact", "deal"],
-        f"{w}/{lang}: лента — вкладка с плитками и строками",
+        f"{w}/{lang}: лента — группа «Karte» с плитками и строками",
     )
     pg.screenshot(path=f"{OUT}/m34_slider_{w}_{lang}.png")
     open_karte(pg, "m34p")
     check(
         pg.locator(f"{DLG} [data-window-tab=karte]").count() == 0
         and pg.locator(f"{DLG} input[name=f_card]").count() == 0,
-        f"{w}/{lang}: у прайс-листа вкладки «Karte» нет",
+        f"{w}/{lang}: у прайс-листа группы «Karte» нет",
     )
     open_karte(pg, "m34a")
     tiles = radios(pg, "tile")
@@ -289,9 +292,14 @@ def others(pg, w, lang):
     check("#dd-promo_card_form" in (link or ""), f"{w}/{lang}: акции — Design акций")
     pg.screenshot(path=f"{OUT}/m34_promos_{w}_{lang}.png")
     open_karte(pg, "products")
-    check(pg.locator(KARTE).is_visible(), f"{w}/{lang}: встроенный список — вкладка «Karte»")
+    check(pg.locator(KARTE).is_visible(), f"{w}/{lang}: встроенный список — «Wie anordnen»")
+    # 23w (решение владельца №2): карточка — в форме «Darstellung», вкладки «Karte» нет
     look = pg.locator(f"{DLG} [data-schema-listview] input[name=f_card]").count()
-    check(look == 0, f"{w}/{lang}: в «Wie anordnen» карточки больше нет")
+    check(look > 0, f"{w}/{lang}: карточка в «Wie anordnen»")
+    check(
+        pg.locator(f"{DLG} [data-window-tab=karte]").count() == 0,
+        f"{w}/{lang}: вкладки «Karte» нет",
+    )
 
 
 def nojs(b):
@@ -299,11 +307,11 @@ def nojs(b):
         ctx = b.new_context(viewport={"width": w, "height": h}, java_script_enabled=False)
         pg = ctx.new_page()
         login(pg)
-        url = U + "/dashboard/site/aufbau/?seite=home&block=m34g&tab=karte"
+        url = U + "/dashboard/site/aufbau/?seite=home&block=m34g&tab=wie"
         pg.goto(url)
-        scope = "#bw-form-card_pick"
+        scope = "#bw-form-listview"
         apply = pg.locator(f"{scope} button[value=update]")
-        check(apply.is_visible(), f"{w}: без JS — «Übernehmen» во вкладке «Karte»")
+        check(apply.is_visible(), f"{w}: без JS — «Übernehmen» формы «Darstellung»")
         pg.click(f"{scope} label:has(input[value=lookbook])")
         with pg.expect_navigation():
             apply.click()

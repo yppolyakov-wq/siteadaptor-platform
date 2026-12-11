@@ -15,8 +15,8 @@
   <div data-grid="events" class="{% grid_classes site 'events' %}" {% grid_attrs site 'events' count=events_preview|length more=True %}>
     {% for e in events_preview %}
       {% comment %}LB-4: своя форма карточки у строки → общая карточка (как у блока
-      «Liste» и /veranstaltung/); без неё — прежняя карточка с правкой на канве.{% endcomment %}
-      {% if section_row.data.card %}{% with storefront_card_style=section_row.data.card %}{% sellable_card 'event' e %}{% endwith %}{% else %}
+      «Liste» и /veranstaltung/); без неё и со «Standard» (23w) — прежняя карточка с правкой на канве.{% endcomment %}
+      {% with own_card=section_row|row_own_card %}{% if own_card %}{% with storefront_card_style=own_card %}{% sellable_card 'event' e %}{% endwith %}{% else %}
       <a href="{% url 'storefront-event' e.pk %}" class="sf-card relative bg-white rounded-2xl shadow-sm overflow-hidden hover:shadow-md transition flex flex-col">
         <span data-photo-edit data-edit-model="event" data-edit-pk="{{ e.pk }}" role="button" tabindex="-1" class="sf-photo-edit hidden absolute top-2 right-2 z-20 w-8 h-8 rounded-full bg-white/95 shadow ring-1 ring-gray-200 flex items-center justify-center hover:text-indigo-600" title="{% trans 'Replace photo' %}" aria-label="{% trans 'Replace photo' %}">📷</span>
         {% if e.image_url %}<img src="{{ e.image_url }}" alt="" loading="lazy" decoding="async" class="w-full h-40 object-cover">{% endif %}
@@ -28,7 +28,7 @@
           <span class="mt-2 inline-flex items-center gap-1 text-sm font-medium" style="color: var(--accent, #4f46e5);" data-purchase-action>{% purchase_label 'events' %} →</span>
         </div>
       </a>
-      {% endif %}
+      {% endif %}{% endwith %}
     {% endfor %}
     {% include "storefront/_grid_more.html" %}
   </div>
