@@ -1510,8 +1510,12 @@ def op(
     window_ref = ref
     if op_name == "update" and detail_parts.is_cart_summary(host, ref) and "csum" not in draft:
         # 23k (ревью MEDIUM-2): старый черновик корзины — тексты итога от сохранённого ДО
-        # снимка переводов, иначе «немецкий изменился» с пустого и перевод снимается
+        # снимка переводов, иначе «немецкий изменился» с пустого и перевод снимается; отпечаток
+        # основы переносится, только если в остальном совпадает (как `_seed_legacy_title`)
+        fresh = _base_fingerprint(saved, config, draft) == draft.get("base")
         draft["csum"] = detail_parts.cart_summary_texts(config)
+        if fresh:
+            draft["base"] = _base_fingerprint(saved, config, draft)
     # FB-33 M3-5c: переводы окна — немецкие тексты и номера вопросов ДО правки
     tr_prior = (
         _block_i18n().before(config, draft, ref)

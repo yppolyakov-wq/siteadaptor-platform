@@ -240,10 +240,18 @@ def test_old_draft_keeps_the_translation_of_an_unchanged_heading():
     draft = session[aufbau_draft.SESSION_KEY]["cart"]
     for key in ("csum", "btr", "btr_base"):
         draft.pop(key, None)
+    # отпечаток основы — как у настоящего черновика до 23k (без `csum`; перепроверка M-1)
+    config = _saved(tenant)
+    draft["base"] = aufbau_draft._base_fingerprint(
+        aufbau_draft._saved_state(config, False, draft["host"]), config, draft
+    )
     session.save()
     b.post(seite="cart", ref="summary", op="update", panel_present="1", f_note="y")
-    b.post(seite="cart", op="save")
-    assert _saved(tenant)["i18n"]["ru"][TITLE_KEY] == "Ваш заказ"
+    _resp, msgs = b.post(seite="cart", op="save")
+    assert not any("inzwischen an anderer Stelle" in m for m in msgs), msgs
+    saved = _saved(tenant)
+    assert saved[NOTE_KEY] == "y", "старый черновик сохраняется без ложного конфликта"
+    assert saved["i18n"]["ru"][TITLE_KEY] == "Ваш заказ"
 
 
 def test_storefront_reads_the_overlay_through_localize(settings):
