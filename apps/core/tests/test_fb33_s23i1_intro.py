@@ -44,3 +44,18 @@ def test_intro_keeps_line_breaks(name):
     )
     assert body == body.strip(), f"{name}: пробелы шаблона внутри <p> интро станут видимыми"
     assert "\n" not in body, f"{name}: перенос строки шаблона внутри <p> интро"
+
+
+ANY_INTRO_P = re.compile(r"<p\b([^>]*)>([^<]*\{\{ pt\.intro \}\}[^<]*)</p>")
+
+
+@pytest.mark.parametrize("name", TEMPLATES)
+def test_every_intro_paragraph_keeps_line_breaks(name):
+    """Ревью 23i1 (MEDIUM): запасное интро без `data-edit` (`booking_index` без ресурсов)
+    тоже держит переносы — на одной странице интро не бывает то многострочным, то нет."""
+    source = (ROOT / name).read_text(encoding="utf-8")
+    found = ANY_INTRO_P.findall(source)
+    assert found, f"{name}: нет <p> с pt.intro"
+    for attrs, body in found:
+        assert "whitespace-pre-line" in attrs, f"{name}: <p{attrs}> без whitespace-pre-line"
+        assert body == body.strip() and "\n" not in body, name
