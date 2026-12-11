@@ -513,3 +513,19 @@ def test_object_page_without_object_right_is_refused(monkeypatch):
         assert (session.get("aufbau_own") or {}) == draft
     finally:
         connection.tenant = before
+
+
+def test_pinned_catalog_row_has_no_part_and_refuses_the_op():
+    """Ревью эталонов 23h: «Kategorien» каталога — секция главной по ключу, но прикреплена к ★
+    (ширин нет) — «Zeigen auf» нет и POST'ом в обход."""
+    cfg = siteconfig.normalize({})
+    rows = {b["ref"]: b for b in site_schema.blocks_for(cfg, "catalog", tenant=None)}
+    assert not rows["categories"]["widths"] and not rows["categories"]["devices"]
+    host = site_schema.host_for("catalog")
+    items = [copy.deepcopy(r) for r in siteconfig.page_rows(cfg, host)] or [{"key": "categories"}]
+    if not any(r.get("key") == "categories" for r in items):
+        items.insert(0, {"key": "categories", "enabled": True})
+    before = copy.deepcopy(items)
+    with pytest.raises(site_schema.SchemaError):
+        site_schema.mutate(items, "catalog", "hidden_on", ref="categories", value="mobile")
+    assert items == before

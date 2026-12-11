@@ -1839,6 +1839,10 @@ def blocks_for(
             out[-1].update(_part_view_panel(config, host, item, main))
         if main:
             out[-1]["summary"] = main_list_summary(out[-1])
+        if not out[-1]["widths"]:
+            # FB-33 ст.23 23h (Л69): «Zeigen auf» — ровно там, где «Platz» (панели вида
+            # каталога и акций снимают ширины у закреплённых строк)
+            out[-1]["devices"] = {}
     from apps.core import detail_parts as _dp
 
     if _dp.has_kauf(host or ""):  # FB-32 S4/S6a: у корзины и текстовых страниц покупки нет
@@ -4495,6 +4499,7 @@ def mutate(
     # витрине) — его нельзя двигать, скрывать, менять ширину; меняется только вид.
     if pinned and op in (
         "width",
+        "hidden_on",
         "beside",
         "own_row",
         "newline",

@@ -144,6 +144,41 @@
 <p id="schema-width-hint" class="mt-2 text-xs text-gray-600">Auf dem Telefon stehen alle Blöcke untereinander, immer volle Breite. Auf der Website sichtbar nach «Speichern».</p>
 </div>
 
+</div><div data-window-part="geraete">
+
+<form method="post" class="mt-5 border-t border-gray-200 pt-3" data-schema-geraete>
+  <input type="hidden" name="csrfmiddlewaretoken" value="X">
+  <input type="hidden" name="seite" value="text"><input type="hidden" name="tab" value="wie"><input type="hidden" name="wopen" value="W">
+
+  <input type="hidden" name="ref" value="tr1">
+  <input type="hidden" name="op" value="hidden_on">
+  <fieldset id="schema-tab-geraete" tabindex="-1" class="scroll-mt-20 focus:outline-none" aria-describedby="schema-geraete-hint">
+    <legend class="text-sm font-bold text-gray-900">Zeigen auf</legend>
+    <p id="schema-geraete-hint" class="mt-1 text-xs text-gray-700">Erst mit „Übernehmen“ gespeichert</p>
+    
+    <p role="status" class="text-sm font-semibold text-green-800" data-schema-geraete-said></p>
+    <div class="mt-2 grid grid-cols-1 sm:grid-cols-3 gap-1.5">
+      
+      <label class="flex min-h-[44px] items-center gap-2 rounded-lg border border-gray-500 bg-white px-2 py-1.5 text-xs text-gray-800 hover:bg-gray-50" data-schema-geraet="mobile">
+        <input type="checkbox" name="zeigen" value="mobile" checked class="h-4 w-4 shrink-0 rounded border-gray-500 text-indigo-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600">
+        <span class="min-w-0 break-words"><span class="font-semibold">Telefon</span> (bis 639 px)</span>
+      </label>
+      
+      <label class="flex min-h-[44px] items-center gap-2 rounded-lg border border-gray-500 bg-white px-2 py-1.5 text-xs text-gray-800 hover:bg-gray-50" data-schema-geraet="tablet">
+        <input type="checkbox" name="zeigen" value="tablet" checked class="h-4 w-4 shrink-0 rounded border-gray-500 text-indigo-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600">
+        <span class="min-w-0 break-words"><span class="font-semibold">Tablet</span> (640–1023 px)</span>
+      </label>
+      
+      <label class="flex min-h-[44px] items-center gap-2 rounded-lg border border-gray-500 bg-white px-2 py-1.5 text-xs text-gray-800 hover:bg-gray-50" data-schema-geraet="desktop">
+        <input type="checkbox" name="zeigen" value="desktop" checked class="h-4 w-4 shrink-0 rounded border-gray-500 text-indigo-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600">
+        <span class="min-w-0 break-words"><span class="font-semibold">Computer</span> (ab 1024 px)</span>
+      </label>
+      
+    </div>
+  </fieldset>
+  <button type="submit" class="ui-btn ui-btn-secondary mt-2 min-h-[44px]" aria-label="Übernehmen: Zeigen auf" data-schema-geraete-apply>Übernehmen</button>
+</form>
+
 </div>
 </section>
 
