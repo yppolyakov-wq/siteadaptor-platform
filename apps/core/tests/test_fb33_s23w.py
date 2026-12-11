@@ -103,16 +103,86 @@ def test_standard_is_no_form_of_the_registry():
 
 
 def test_scope_type_keeps_the_standard_choice():
-    """«Den ganzen Typ» (`_scope_items`) не теряет «Standard» молча (Л8)."""
-    cfg = {"sections": []}
+    """Решение владельца 2026-12-11 (ревью MEDIUM-2): «Den ganzen Typ» переносит «Standard»
+    на тип акции — у типа `card: standard`, у блока своей формы нет, раскладка типа цела (Л8)."""
+    layout = {"preset": "cols3", "cols": 3, "scroll": True}
+    cfg = {"sections": [], "promo_groups": {"woche": {"card": "ring", "layout": layout}}}
     items = [{"key": "list", "id": "a1", "data": {"source": "promotions", "type": "woche", "card": STANDARD,
                                    "scope": "type"}}]  # fmt: skip
     types = list_blocks._scope_items(cfg, items, {}, None)
-    kept = (
-        items[0]["data"].get("card") == STANDARD
-        or (types or {}).get("woche", {}).get("card") == STANDARD
-    )
-    assert kept
+    assert types["woche"]["card"] == STANDARD
+    assert types["woche"]["layout"] == layout
+    assert "card" not in items[0]["data"] and "scope" not in items[0]["data"]
+
+
+def test_scope_type_standard_survives_normalize_and_is_idempotent():
+    """Полный путь `apply_type_scope` → `normalize`; повтор ничего не меняет."""
+    layout = {"preset": "cols3", "cols": 3}
+    cfg = {"promo_groups": {"woche": {"layout": layout}}, "sections": [
+        {"key": "list", "id": "a1", "enabled": True,
+         "data": {"source": "promotions", "type": "woche", "card": STANDARD, "scope": "type"}}]}  # fmt: skip
+    list_blocks.apply_type_scope(cfg)
+    norm = siteconfig.normalize(cfg)
+    entry = norm["promo_groups"]["woche"]
+    assert entry["card"] == STANDARD and entry["layout"]["cols"] == 3
+    block = next(s for s in norm["sections"] if s.get("id") == "a1")
+    assert "card" not in block["data"]
+    # повтор: блок уже без своей формы, охват ещё раз — тип прежний
+    again = siteconfig.normalize({**norm, "sections": [
+        dict(block, data={**block["data"], "scope": "type"})]})  # fmt: skip
+    list_blocks.apply_type_scope(again)
+    assert siteconfig.normalize(again)["promo_groups"] == norm["promo_groups"]
+
+
+@pytest.mark.parametrize(
+    "value, kept",
+    [(STANDARD, STANDARD), (" standard ", STANDARD), ("ring", "ring"), ("", None),
+     ("Standard", None), ("unbekannt", None), (["x"], None), (7, None)],
+)  # fmt: skip
+def test_normalize_promo_groups_keeps_standard_and_drops_garbage(value, kept):
+    out = siteconfig.normalize_promo_groups({"woche": {"card": value, "style": "magazin"}})
+    assert out["woche"] == ({"style": "magazin", "card": kept} if kept else "magazin")
+
+
+def test_type_readers_resolve_standard_past_the_design():
+    """Читатели типа: блок типа (`effective_view`), подпись «Wie bei diesem Aktionstyp (X)»
+    (`view_hint`, окно `block_card._inherit`) и страница типа (`_type_output`) — «Standard»
+    = базовая форма, а не Design; сентинел не уходит в шаблон."""
+    from apps.core import block_card
+    from apps.promotions import public_views
+
+    cfg = {"site_defaults": {"promo_card": "coupon"}, "promo_groups": {"woche": {"card": STANDARD}}}
+    data = {"source": "promotions", "type": "woche"}
+    assert list_blocks.effective_view(cfg, data)["card"] == ""
+    with translation.override("de"):
+        hint = list_blocks.view_hint(cfg, data)
+        assert hint["card"] == "Standard"
+        inherit = block_card._inherit(cfg, data, "promotions", False)
+    assert (inherit["key"], inherit["from"]) == ("", "type")
+    assert public_views._type_output(cfg, "woche", {})["card"] == ""
+    # без сентинела у типа — Design, как было
+    assert public_views._type_output({**cfg, "promo_groups": {}}, "woche", {})["card"] == "coupon"
+
+
+def test_type_screen_save_keeps_standard_and_reset_drops_it():
+    """Экран «Aktionstypen»: пикер шлёт сохранённое значение скрытым полем — «Standard»
+    переживает сохранение; плитка «» (наследование) снимает ключ."""
+    from apps.promotions import views
+    from apps.promotions.tests.test_promo_types import _cabinet_request
+
+    tenant = _tenant()
+    tenant.site_config = {
+        "promo_groups": {"woche": {"card": STANDARD, "layout": {"preset": "cols3", "cols": 3}}}
+    }
+    tenant.save()
+    path = "/promotions/typen/speichern/"
+    views.promo_type_save(_cabinet_request("post", path, {"card:woche": STANDARD, "mode:woche": "grid",
+                                                          "cols:woche": "3"}, tenant=tenant))  # fmt: skip
+    tenant.refresh_from_db()
+    assert siteconfig.normalize(tenant.site_config)["promo_groups"]["woche"]["card"] == STANDARD
+    views.promo_type_save(_cabinet_request("post", path, {"card:woche": ""}, tenant=tenant))
+    tenant.refresh_from_db()
+    assert "card" not in siteconfig.normalize(tenant.site_config)["promo_groups"]["woche"]
 
 
 def test_structure_hash_sees_the_standard_choice():
@@ -377,3 +447,49 @@ def test_standard_tile_explains_itself():
     form = _darstellung(_tab(_get(_browser(), "?seite=home&block=l1"), "wie"))
     tile = re.search(rf'<label[^>]*data-schema-view-tile="{STANDARD}".*?</label>', form, re.S)
     assert tile and "Foto, Name, Preis — die übliche Karte." in tile.group(0)
+
+
+def _promo_page(tenant, **params):
+    from apps.promotions import public_views
+
+    req = RequestFactory().get("/aktionen/", params)
+    SessionMiddleware(lambda r: None).process_request(req)
+    req.session["s23w"] = 1  # непустая сессия — мимо кэша страниц
+    req.tenant = tenant
+    body = public_views.promotion_list(req).content.decode()
+    return re.sub(r'(csrfmiddlewaretoken" value=|nonce=)"[^"]*"', r"\1", body)
+
+
+def test_storefront_type_with_standard_equals_the_platform_form(settings):
+    """Страница типа и блок типа с «Standard» у типа при Design «Coupon» — байт-в-байт как
+    без формы у типа и без Design (ревью MEDIUM-2)."""
+    from datetime import timedelta
+    from decimal import Decimal
+
+    from django.utils import timezone
+
+    from apps.promotions.models import Promotion
+
+    settings.ROOT_URLCONF = "config.urls_tenant"
+    Promotion.objects.create(
+        title={"de": "Brot"}, status="active", promo_type="discount", group="woche",
+        price_override=Decimal("2.49"), compare_at_price=Decimal("3.49"),
+        ends_at=timezone.now() + timedelta(days=3),
+    )  # fmt: skip
+    tenant = _tenant()
+    sections = [{"key": "hero", "enabled": False},
+                {"key": "list", "id": "a1", "enabled": True, "data": {"source": "promotions", "type": "woche"}}]  # fmt: skip
+
+    def render(type_card, design):
+        cfg = {"sections": [dict(s, data=dict(s.get("data") or {})) for s in sections]}
+        if design:
+            cfg["site_defaults"] = {"promo_card": design}
+        if type_card:
+            cfg["promo_groups"] = {"woche": {"card": type_card}}
+        tenant.site_config = cfg
+        tenant.save()
+        return _home(tenant), _promo_page(tenant, gruppe="woche")
+
+    plain = render("", "")
+    assert render(STANDARD, "coupon") == plain
+    assert render("", "coupon") != plain  # наследование Design по-прежнему действует
