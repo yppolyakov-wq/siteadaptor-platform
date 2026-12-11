@@ -148,17 +148,14 @@ I2_HOSTS = (
     "anfrage",
     "wishlist",
 )
-_I2_TODO = pytest.mark.xfail(strict=True, reason="23i2: интро без whitespace-pre-line")
 
 
-@_I2_TODO
 @pytest.mark.parametrize("name", TEMPLATES_I2)
 def test_i2_intro_keeps_line_breaks(name):
     test_intro_keeps_line_breaks(name)
     test_every_intro_paragraph_keeps_line_breaks(name)
 
 
-@_I2_TODO
 @pytest.mark.django_db
 @pytest.mark.parametrize("host", I2_HOSTS)
 def test_i2_intro_newline_reaches_the_page(host, settings, monkeypatch):
