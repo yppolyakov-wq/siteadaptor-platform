@@ -563,8 +563,10 @@ c) история броней (email-связка с Customer) → d) наст�
     - ❓ ст.11 · 11.4 — сводки «тип · параметры» не у всех строк схемы (`_schema_row.html:13`; прогон `fb33_m5d_inventory.py`).
     - ✅ (ст.23 P0, 2026-12-10; сделано стопкой 14 E6 — `detail_sections.py` «Beispiele unserer Arbeit», `nav_registry` `site-home`) ст.12 · 12.1 — M5d-4e: «Beispiele unserer Arbeit» без ссылки — нет записи `nav_registry` галереи (`detail_sections.py:755-757`; M5d-6).
     - ✅ ст.12 · 12.3 — M5d-4a: «Woher» — одна подпись вкладки, не из нескольких полей (`detail_sections.py:143-145`; M5d-8). — сделано: «Woher» — одна подпись вкладки, не из нескольких полей — apps/core/detail_sections.py (M5d-8, E7).
-    - ⏳ ст.12 · 12.4 — M5d-4b: «— ausgefüllt. / — leer.» для галочки «Video-Beratung» (`window_parts.py:145-146`).
-    - ⏳ ст.12 · 12.5 — M5d-3: фраза про «Versandarten…» в `note` до «Er gehört fest…» (`_bw_inhalt.html:2-3`).
+    - ✅ (ст.23 23e, 2026-12-11) ст.12 · 12.4 — M5d-4b: «— ausgefüllt. / — leer.» для галочки «Video-Beratung» (`window_parts.py:145-146`).
+    - ✅ (ст.23 23e, 2026-12-11) ст.12 · 12.5 — M5d-3: фраза про «Versandarten…» в `note` до «Er gehört fest…» (`_bw_inhalt.html:2-3`).
+    - ⏳ ст.23 · 23e-po — мёртвый msgid «Hier steht der Text der Hauptsprache. Übersetzungen ändern Sie im Formular des Angebots.» во всех пяти `.po` (ревью 23e django-reviewer MEDIUM, a11y LOW): `.po` — общий файл координатора; убрать на верхушке стопки (вопрос владельцу в передаче 23-6).
+    - ⏳ ст.23 · 23e-uk — uk «nicht aktiviert» = «вимкнено», в ru/en/tr «не включено» — по желанию «не увімкнено» (ревью 23e a11y LOW).
     - ⏳ ст.7 · 7.1 (🔁 F16) — M4c: блок только с `card` при охвате «Den ganzen Typ» снимает `layout` типа; раздельного охвата по осям нет.
     - ⏳ передача · G10 — `page_row_ref(None, code)` отвечает `__page` для любого типа (`site_schema.py:4152-4166`).
     - ✅ ст.15 · S15-draft-fp (стопка 20d, 2026-12-06) — восстановленный черновик Студии теперь несёт отпечаток текстов секций главной: автосохранение пишет `_draft_htx` из `htx_base_*` формы, восстановленная вкладка сверяется с окном (STALE); старый `_draft` без ключа принимается как раньше; ветка `claude/fb33-stack20d-S15-draft-fp`.
