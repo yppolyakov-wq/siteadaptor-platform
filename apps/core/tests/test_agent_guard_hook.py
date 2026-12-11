@@ -8,6 +8,7 @@ pytest вопреки заданию и вышли на 249 и 325 тыс. ко�
 
 import importlib.util
 import json
+import os
 from pathlib import Path
 
 import pytest
@@ -275,3 +276,75 @@ def test_journal_failure_does_not_block_the_decision(tmp_path):
         }
     )
     assert found["hookSpecificOutput"]["permissionDecision"] == "deny"
+
+
+# --- T-51: `--report` в сессии без событий и без папки сессии -----------------------------------
+
+
+def _home(tmp_path, monkeypatch, current: str = ""):
+    """Домашняя папка с двумя сессиями: у `old` журнал перехватчика есть, у `new` — нет ничего."""
+    project = tmp_path / ".claude" / "projects" / "-home-user-x"
+    (project / "old").mkdir(parents=True)
+    (project / "old.jsonl").write_text("{}\n", encoding="utf-8")
+    (project / "old" / "agent-guard.jsonl").write_text(
+        json.dumps({"at": "2026-12-10T10:00:00+00:00", "kind": "wide", "command": "pytest"}) + "\n",
+        encoding="utf-8",
+    )
+    (project / "new.jsonl").write_text("{}\n", encoding="utf-8")
+    os.utime(project / "old.jsonl", (1_000, 1_000))
+    os.utime(project / "old" / "agent-guard.jsonl", (1_000, 1_000))
+    monkeypatch.setenv("HOME", str(tmp_path))
+    if current:
+        monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", current)
+    else:
+        monkeypatch.delenv("CLAUDE_CODE_SESSION_ID", raising=False)
+    return project
+
+
+def test_report_takes_the_current_session_not_the_one_with_the_freshest_journal(
+    tmp_path, monkeypatch
+):
+    """Сессии 23-3 и 23-5 стопки 23: «событий 0 (журнал не найден)». Отчёт без аргумента искал
+    не сессию, а файл журнала — а его нет, пока не случилось первое событие."""
+    m = _mod()
+    project = _home(tmp_path, monkeypatch, current="new")
+    assert m._latest_session() == str(project / "new.jsonl")
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "old")
+    assert m._latest_session() == str(project / "old.jsonl")
+
+
+def test_report_without_session_id_takes_the_freshest_transcript(tmp_path, monkeypatch):
+    m = _mod()
+    project = _home(tmp_path, monkeypatch)
+    assert m._latest_session() == str(project / "new.jsonl")
+
+
+def test_report_of_a_session_without_events_says_so_and_names_the_session(tmp_path, monkeypatch):
+    m = _mod()
+    project = _home(tmp_path, monkeypatch, current="new")
+    text = m.report(m._latest_session())
+    first = text.splitlines()[0]
+    assert "событий 0" in first and "не найден" not in first
+    assert str(project / "new.jsonl") in first and "событий не было" in first
+
+
+def test_report_says_not_found_only_when_there_is_no_session_at_all(tmp_path, monkeypatch):
+    m = _mod()
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.delenv("CLAUDE_CODE_SESSION_ID", raising=False)
+    assert m._latest_session() == ""
+    assert "не найден" in m.report("").splitlines()[0]
+
+
+def test_event_is_recorded_when_the_session_folder_does_not_exist_yet(tmp_path):
+    """Папку `<сессия>/` создаёт первый субагент или большой вывод; у рабочей сессии простого режима её
+    может не быть — событие терялось молча."""
+    m = _mod()
+    session = tmp_path / "s.jsonl"
+    session.write_text("{}\n", encoding="utf-8")
+    assert not (tmp_path / "s").exists()
+    found = m.decision(
+        {"transcript_path": str(session), "tool_input": {"command": "git commit --no-verify -m x"}}
+    )
+    assert found is not None
+    assert [r["kind"] for r in m.journal(str(session))] == ["no_verify"]
