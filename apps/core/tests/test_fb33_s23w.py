@@ -290,3 +290,90 @@ def test_translations_of_the_two_legends(lang, words):
     form = _darstellung(_tab(_get(_browser(), "?seite=home&block=l1", lang=lang), "wie"))
     legends = re.findall(r"<legend[^>]*>(.*?)</legend>", form, flags=re.S)
     assert [x.strip() for x in legends] == list(words)
+
+
+# ─────────────────────────────── находки ревью и CI 23w ───────────────────────────────
+
+
+def test_builtin_events_with_standard_equal_events_without_card(settings, monkeypatch):
+    """MEDIUM-1 (django): встроенная «Veranstaltungen» со «Standard» — байт-в-байт как без
+    своей формы (сырой `section_row.data.card` в `_events.html` рисовал общую карточку)."""
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from apps.core import modules
+    from apps.events.models import Event
+
+    monkeypatch.setattr(modules, "is_module_active", lambda tenant, key, **kw: True)
+    settings.ROOT_URLCONF = "config.urls_tenant"
+    Event.objects.create(title="Konzert", starts_at=timezone.now() + timedelta(days=20),
+                         status=Event.STATUS_PUBLISHED, price_cents=0, capacity=20)  # fmt: skip
+    tenant = _tenant()
+
+    def render(card):
+        data = {"card": card} if card else {}
+        tenant.site_config = {"sections": [{"key": "hero", "enabled": False},
+                                           {"key": "events", "enabled": True, "data": data}],
+                              "site_defaults": {"card_style": "overlay"}}  # fmt: skip
+        tenant.save()
+        return _home(tenant)
+
+    plain = render("")
+    assert 'data-grid="events"' in plain and "Konzert" in plain
+    assert render(STANDARD) == plain
+
+
+def test_darstellung_heading_differs_from_the_view_legend_in_every_language():
+    """MEDIUM a11y M1: заголовок формы «Darstellung» и legend «Ansicht» не звучат одним словом
+    (ru/tr/uk переводили обоих «Вид»/«Görünüm»/«Вигляд») — заголовок с контекстом формы."""
+    want = {"de": "Darstellung", "en": "Display", "ru": "Оформление", "uk": "Оформлення",
+            "tr": "Sunum"}  # fmt: skip
+    for lang, heading in want.items():
+        form = _darstellung(_tab(_get(_browser(), "?seite=home&block=l1", lang=lang), "wie"))
+        h4 = re.search(r"<h4[^>]*>(.*?)</h4>", form, flags=re.S).group(1).strip()
+        legend = re.search(r"<legend[^>]*>(.*?)</legend>", form, flags=re.S).group(1).strip()
+        assert h4 == heading and legend and h4 != legend, (lang, h4, legend)
+
+
+def test_old_karte_tab_button_applies_the_form_and_returns_to_wie():
+    """LOW-4 (security): кнопка вкладки старой страницы `zu_tab=karte` без `op` применяет
+    форму (как любая кнопка вкладки) и возвращает на «wie»; `tab=karte` помнится как «wie»."""
+    b = _browser()
+    b.get("?seite=home&block=l1&tab=wie")
+    resp, _msgs = _post(b, seite="home", ref="l1", panel_present="1", tab="karte",
+                        zu_tab="karte", bw_tabs="was wie", f_card=STANDARD)  # fmt: skip
+    assert _home_item(b, "l1")["data"].get("card") == STANDARD
+    assert resp.status_code == 302 and "tab=wie" in resp["Location"], resp["Location"]
+    assert "tab=karte" not in resp["Location"]
+
+
+def test_view_group_is_described_by_its_inherit_row():
+    """L1 (a11y): группа «Ansicht» описана своей строкой наследования — как «Karte»."""
+    wie = _tab(_get(_browser(), "?seite=home&block=l1"), "wie")
+    form = _darstellung(wie)
+    fs = re.search(r'<fieldset[^>]*data-schema-group="wie"[^>]*>', form).group(0)
+    m = re.search(r'aria-describedby="([^"]+)"', fs)
+    assert m and f'id="{m.group(1)}"' in wie
+    assert re.search(rf'<p id="{m.group(1)}"[^>]*data-schema-inherit>', wie)
+
+
+def test_tile_radios_scroll_clear_and_change_links_are_wide():
+    """L4: радио плиток — `scroll-mb-28` (под липкой кнопкой); L6: «ändern» — цель ≥ 44 px."""
+    tenant = _tenant()
+    tenant.site_config = {**CFG, "site_defaults": {"card_style": "overlay"}}
+    tenant.save()
+    wie = _tab(_get(Browser(tenant), "?seite=home&block=l1"), "wie")
+    radios = re.findall(
+        r'data-schema-view-tile="[^"]*"><input type="radio"[^>]*>', _darstellung(wie)
+    )
+    assert radios and all("scroll-mb-28" in r for r in radios)
+    links = re.findall(r"<a [^>]*data-schema-(?:card-)?inherit-link[^>]*>", wie)
+    assert links and all("min-w-[44px]" in a for a in links)
+
+
+def test_standard_tile_explains_itself():
+    """L5 (a11y): плитка «Standard» с пояснением из реестра (`card_forms.CARD_FORMS`)."""
+    form = _darstellung(_tab(_get(_browser(), "?seite=home&block=l1"), "wie"))
+    tile = re.search(rf'<label[^>]*data-schema-view-tile="{STANDARD}".*?</label>', form, re.S)
+    assert tile and "Foto, Name, Preis — die übliche Karte." in tile.group(0)
