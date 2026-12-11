@@ -1,8 +1,8 @@
 """FB-33 M3-1: окно блока — вкладки панели «Seitenaufbau».
 
 План — `docs/fb33-editor-model-2026-11-19.md` §«План M3» (решения владельца, правки architect).
-Модуль только РАСКЛАДЫВАЕТ готовые части панели по вкладкам Was · Wie anordnen · Karte ·
-Texte · Seite · Felder. Поля, их значения и операции — прежние (`site_schema.PANEL_FIELDS`,
+Модуль только РАСКЛАДЫВАЕТ готовые части панели по вкладкам Was · Wie anordnen · Texte ·
+Seite · Felder (FB-33 ст.23 23w: «Karte» списков — группа формы «Darstellung» на «Wie anordnen»). Поля, их значения и операции — прежние (`site_schema.PANEL_FIELDS`,
 `row_settings`, `_catalog_view_panel`/`_part_view_panel`, `width_choices`, `usp_panel`,
 `_banner_choice`, `block_catalog.switch_options`): второго списка полей здесь нет.
 
@@ -19,12 +19,19 @@ from django.utils.translation import pgettext_lazy
 TABS: tuple[tuple[str, object], ...] = (
     ("was", pgettext_lazy("block window tab", "Was")),
     ("wie", pgettext_lazy("block window tab", "Wie anordnen")),
-    ("karte", pgettext_lazy("block window tab", "Karte")),
     ("texte", pgettext_lazy("block window tab", "Texte")),
     ("seite", pgettext_lazy("block window tab", "Seite")),
     ("felder", pgettext_lazy("block window tab", "Felder")),
 )
 TAB_KEYS = tuple(key for key, _label in TABS)
+#: FB-33 ст.23 23w (решение владельца №2): прежние вкладки → нынешние. Старые ссылки и закладки
+#: `?tab=karte` (стенды, письма, другие экраны) открывают «Wie anordnen», где теперь карточка
+TAB_ALIASES: dict[str, str] = {"karte": "wie"}
+
+
+def _tab_key(wanted: str) -> str:
+    return TAB_ALIASES.get(wanted, wanted)
+
 
 #: часть панели → вкладка; порядок — порядок частей внутри вкладки
 PART_TAB: dict[str, str] = {
@@ -40,7 +47,6 @@ PART_TAB: dict[str, str] = {
     "listview": "wie",  # FB-33 M3-3c: как выглядит список (группа «Wie … aussehen» своей формой)
     "inherit": "wie",  # FB-33 M5b-2 (A-H2): у ★ категории — откуда вид товаров, «zurücksetzen»
     "pagelink": "wie",  # FB-33 M5b-2 (A-H1): у списка без своего вида — ссылка на ★-строку
-    "card_pick": "karte",  # FB-33 M3-4 (M0-2): форма карточки — только подходящие виду
     "platz": "wie",  # ширина и ряд — секция «Platz» (решение владельца)
     # FB-33 ст.23 23h (ответ владельца №1): «Zeigen auf» — под «Platz» своей формой-операцией
     # `op=hidden_on` (не применяемая форма вкладки, не в `APPLY_FORM_PARTS`)
@@ -68,7 +74,6 @@ PART_ORDER = (
     "listview",
     "inherit",
     "pagelink",
-    "card_pick",
     "fields",
     "formfields",
     "formlink",
@@ -109,7 +114,8 @@ PANEL_KEYS: dict[str, str] = {
     "view_tiles": "switch",  # FB-33 M3-3a: те же виды семьи плитками
     "view_keeps_both": "switch",  # стопка: плашка M0-9 «оба источника текста помнятся» (M3-3d)
     "list_view": "listview",  # FB-33 M3-3c: строка наследования вида списка
-    "card_pick": "card_pick",  # FB-33 M3-4: вкладка «Karte» (`block_card.decorate`)
+    # FB-33 M3-4 → ст.23 23w: группа «Karte» формы «Darstellung» (`block_card.decorate`)
+    "card_pick": "listview",
     "regale_link": "views",  # FB-33 M3-3a (M0-3): у «Regale» — где меняется вид товаров
     "fields": "fields",
     "source_url": "fields",
@@ -200,10 +206,9 @@ def parts(selected: dict | None, ctx: dict) -> list[str]:
             selected.get("catview") or selected.get("mainview") or selected.get("groupview")
         ),
         "switch": bool(selected.get("view_options")),
-        "listview": any(
-            g.get("key") == "wie" and g.get("fields") for g in selected.get("groups") or ()
-        ),
-        "card_pick": bool(selected.get("card_pick")),
+        # 23w: одна форма «Darstellung» — вид списка и/или карточка (`card_pick`)
+        "listview": bool(selected.get("card_pick"))
+        or any(g.get("key") == "wie" and g.get("fields") for g in selected.get("groups") or ()),
         "inherit": bool(selected.get("page_inherit")),
         "pagelink": bool(selected.get("page_link")),
         "listlink": bool(selected.get("list_link")),
@@ -243,6 +248,7 @@ def tabs(selected: dict | None, ctx: dict, wanted: str = "") -> list[dict]:
     from apps.core import site_schema
 
     found = parts(selected, ctx)
+    wanted = _tab_key(wanted)
     out = []
     for key, label in TABS:
         mine = [p for p in found if tab_of(p, selected or {}) == key]
@@ -273,6 +279,7 @@ def has_preview(window: list[dict]) -> bool:
 def explicit_tab(window: list[dict], wanted: str) -> str:
     """Вкладка, которую надо помнить после действия: только явно запрошенная и
     существующая у блока (без запроса формы остаются прежними байт-в-байт)."""
+    wanted = _tab_key(wanted)
     return wanted if wanted in TAB_KEYS and any(t["key"] == wanted for t in window) else ""
 
 
@@ -343,11 +350,11 @@ def field_meta(selected: dict | None, field: dict) -> dict:
 #: части-формы окна, которые без скриптов применяет кнопка вкладки (решение M3-2 п.3): у
 #: открытой вкладки с ровно одной такой ЧАСТЬЮ прочие вкладки — кнопки её формы
 #: (`form="bw-form-<часть>"`, `name="zu_tab"`): набранное уходит в черновик, затем
-#: открывается выбранная вкладка. Считаются части, не `<form>`: у «Karte» вторая форма —
-#: «zurücksetzen». `card_pick` (вкладка `karte`, M3-4) и `faq` (во «Texte», M3-5b) — формы
-#: `bw-form-card_pick`/`bw-form-faq`.
+#: открывается выбранная вкладка. Считаются части, не `<form>`: у «Wie anordnen» соседние
+#: формы — «zurücksetzen», «Platz», «Zeigen auf». `faq` (во «Texte», M3-5b) — форма
+#: `bw-form-faq`; карточка (M3-4) с 23w — в форме `bw-form-listview`.
 #: Замок: у каждой живой применяющей части окна есть форма с её `form_id`.
-APPLY_FORM_PARTS = ("fields", "usp", "formfields", "card_pick", "faq", "seo", "hometext")
+APPLY_FORM_PARTS = ("fields", "usp", "formfields", "faq", "seo", "hometext")
 #: вкладка → её применяющие части. FB-33 стопка 14 E3 (решение владельца 2026-11-24): на «Wie
 #: anordnen» применяет вид списка (`bw-form-listview`; «Platz» и «zurücksetzen» — свои формы, не
 #: части); стопка 15 S14-E3-wie — и форма вида `fields` (FAQ, CTA, …): `tab_of` кладёт её на
@@ -355,7 +362,6 @@ APPLY_FORM_PARTS = ("fields", "usp", "formfields", "card_pick", "faq", "seo", "h
 APPLY_TAB_PARTS: dict[str, tuple[str, ...]] = {
     "texte": APPLY_FORM_PARTS,
     "felder": APPLY_FORM_PARTS,
-    "karte": APPLY_FORM_PARTS,
     "wie": ("listview", "fields"),
 }
 #: вкладки, переход с которых применяет форму — ключи `APPLY_TAB_PARTS` (второго списка нет)
@@ -404,7 +410,7 @@ def goto_tab(post) -> str:
     """Вкладка, на которую ушла кнопка вкладки (`zu_tab`): из белого списка и среди вкладок
     окна этого блока (`bw_tabs` — их рисует сервер рядом с кнопками; подделка влияет только
     на свой адрес возврата). Иначе — нет."""
-    wanted = post.get("zu_tab", "")
+    wanted = _tab_key(post.get("zu_tab", ""))
     offered = str(post.get("bw_tabs", "")).split()
     return wanted if wanted in TAB_KEYS and wanted in offered else ""
 

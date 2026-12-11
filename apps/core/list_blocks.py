@@ -191,7 +191,8 @@ def effective_view(cfg: dict, data: dict) -> dict:
     for axis in ("cols", "rows", "speed"):
         if data.get(axis):
             layout[axis] = data[axis]
-    card = data.get("card") or base["card"]
+    # FB-33 ст.23 23w: «Standard» блока — базовая форма платформы, мимо Design и типа (Л14)
+    card = card_forms.resolve(data.get("card") or base["card"])
     # FB-33 M1: у вида без карточки (прайс-лист, строки акций) формы нет — и
     # унаследованная с сайта «Deal» не ужимает его колонки (вид побеждает)
     style = data.get("style", "") if data.get("style") in siteconfig.list_styles(source) else ""
@@ -1403,14 +1404,19 @@ def _scope_items(cfg: dict, items, ids: dict, types):
             entry["layout"] = layout
         else:
             entry.pop("layout", None)
-        card = str(data.get("card") or "").strip()
+        card = data.get("card")
+        card = card.strip() if isinstance(card, str) else ""
+        # FB-33 ст.23 23w: «Standard» — выбор блока, не форма типа (`promo_groups` его не
+        # хранит): остаётся у блока, форму типа не трогает (Л8)
+        keep = card == card_forms.STANDARD
         if card and card in card_forms.keys_for(card_forms.PROMO):
             entry["card"] = card
-        else:
+        elif not keep:
             entry.pop("card", None)
         types[kind] = entry
         for axis in _VIEW_AXES:
-            data.pop(axis, None)
+            if not (keep and axis == "card"):
+                data.pop(axis, None)
     return types
 
 

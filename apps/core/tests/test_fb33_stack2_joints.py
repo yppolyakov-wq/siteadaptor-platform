@@ -40,17 +40,19 @@ def _tabs_value(panel, form):
 
 
 def test_karte_tab_turns_other_tabs_into_buttons_of_its_form():
+    """ст.23 23w (решение владельца №2): карточка — в форме «Darstellung» на «Wie anordnen»;
+    старая ссылка `?tab=karte` открывает «wie», вкладки — кнопки этой формы."""
     b = _browser()
     with translation.override("de"):
         panel = _panel(b.get("?seite=home&block=l1&tab=karte"))
     nav = _nav(panel)
     assert re.search(
-        r'<button type="submit" form="bw-form-card_pick" name="zu_tab" value="wie"', nav
+        r'<button type="submit" form="bw-form-listview" name="zu_tab" value="was"', nav
     )
     default = re.search(r"<button[^>]*data-window-default[^>]*>", nav).group(0)
-    assert 'form="bw-form-card_pick" name="op" value="update"' in default
-    assert 'id="bw-form-card_pick"' in panel
-    assert "karte" in _tabs_value(panel, "bw-form-card_pick").split()
+    assert 'form="bw-form-listview" name="op" value="update"' in default
+    assert 'id="bw-form-card_pick"' not in panel
+    assert "wie" in _tabs_value(panel, "bw-form-listview").split()
 
 
 def test_karte_reset_form_keeps_one_applying_part():
@@ -58,11 +60,11 @@ def test_karte_reset_form_keeps_one_applying_part():
     b.get("?seite=home&block=l1")
     b.post(seite="home", ref="l1", op="update", panel_present="1", f_card="deal")
     with translation.override("de"):
-        panel = _panel(b.get("?seite=home&block=l1&tab=karte"))
+        panel = _panel(b.get("?seite=home&block=l1&tab=wie"))
     assert "data-schema-card-reset-form" in panel  # своя форма — есть «zurücksetzen»
-    assert 'form="bw-form-card_pick" name="zu_tab"' in panel
-    # кнопки вкладок — только формы «Karte», не формы сброса
-    assert re.findall(r'form="([^"]+)" name="zu_tab"', panel) == ["bw-form-card_pick"] * len(
+    assert 'form="bw-form-listview" name="zu_tab"' in panel
+    # кнопки вкладок — только формы «Darstellung», не формы сброса
+    assert re.findall(r'form="([^"]+)" name="zu_tab"', panel) == ["bw-form-listview"] * len(
         re.findall(r'name="zu_tab"', panel)
     )
 
@@ -70,20 +72,20 @@ def test_karte_reset_form_keeps_one_applying_part():
 def test_karte_tab_button_applies_the_card_and_opens_the_tab():
     b = _browser()
     with translation.override("de"):
-        panel = _panel(b.get("?seite=home&block=l1&tab=karte"))
-    tabs = _tabs_value(panel, "bw-form-card_pick")
+        panel = _panel(b.get("?seite=home&block=l1&tab=wie"))
+    tabs = _tabs_value(panel, "bw-form-listview")
     resp, msgs = b.post(
         seite="home",
         ref="l1",
         panel_present="1",
-        tab="karte",
+        tab="wie",
         bw_tabs=tabs,
         f_card="deal",
-        zu_tab="wie",
+        zu_tab="was",
     )
     assert msgs == []
     assert _home_item(b, "l1")["data"]["card"] == "deal"
-    assert "tab=wie" in resp["Location"] and resp["Location"].endswith("#schema-tab-wie")
+    assert "tab=was" in resp["Location"] and resp["Location"].endswith("#schema-tab-was")
 
 
 # --- b) FAQ во «Texte», плашки во «Was» ---------------------------------------------------------

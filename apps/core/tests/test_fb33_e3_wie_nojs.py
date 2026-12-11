@@ -117,7 +117,7 @@ def test_wie_tab_buttons_apply_listview():
     panel = _get(b, LIST_QUERY)
     nav = _nav(panel)
     assert f'<form method="post" id="{LIST_FORM}"' in panel
-    for other in ("was", "karte"):
+    for other in ("was",):  # ст.23 23w: вкладки «Karte» у списка нет — карточка в этой форме
         assert re.search(
             rf'<button type="submit" form="{LIST_FORM}" name="zu_tab" value="{other}"[^>]*>', nav
         ), other

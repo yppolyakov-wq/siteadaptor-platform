@@ -46,6 +46,12 @@ def _get(b, query):
 
 
 def _tab(html, key="karte"):
+    """ст.23 23w (решение владельца №2): своей вкладки «Karte» нет — карточка живёт группой
+    формы «Darstellung» на «Wie anordnen»; «вкладка Karte» здесь — вкладка «wie», если в ней
+    есть группа «Karte»."""
+    if key == "karte":
+        wie = _tab(html, "wie")
+        return wie if "data-schema-card-pick" in wie else ""
     at = html.find(f'data-window-tab="{key}"')
     if at < 0:
         return ""
@@ -53,12 +59,17 @@ def _tab(html, key="karte"):
 
 
 def _karte_form(html):
-    m = re.search(r'<form[^>]*id="bw-form-card_pick".*?</form>', html, flags=re.S)
+    m = re.search(r'<form[^>]*id="bw-form-listview".*?</form>', html, flags=re.S)
     return m.group(0) if m else ""
 
 
 def _fieldset(html, shape):
-    m = re.search(rf'data-schema-card-shape="{shape}">.*?</fieldset>', html, flags=re.S)
+    """Радиогруппа одной геометрии группы «Karte» (ст.23 23w: без своей legend)."""
+    m = re.search(
+        rf'data-schema-card-shape="{shape}">.*?(?=data-schema-card-shape=|</fieldset>)',
+        html,
+        flags=re.S,
+    )
     return m.group(0) if m else ""
 
 
@@ -76,10 +87,11 @@ def _list_cfg(source, style="", **extra):
 
 
 def test_karte_part_is_registered_in_the_window():
-    assert block_window.PART_TAB["card_pick"] == "karte"
-    assert block_window.PANEL_KEYS["card_pick"] == "card_pick"
-    assert "card_pick" in block_window.PART_ORDER
-    assert block_window.tabs({"card_pick": {"groups": [1]}}, {})[0]["key"] == "karte"
+    """ст.23 23w (решение владельца №2): карточка — группа части `listview` на «Wie anordnen»."""
+    assert "card_pick" not in block_window.PART_TAB
+    assert block_window.PANEL_KEYS["card_pick"] == "listview"
+    assert "card_pick" not in block_window.PART_ORDER
+    assert block_window.tabs({"card_pick": {"groups": [1]}}, {})[0]["key"] == "wie"
 
 
 def test_one_predicate_decides_storage_panel_and_tab(monkeypatch):
@@ -112,23 +124,26 @@ def test_karte_tab_only_where_the_card_applies_and_only_fitting_forms(source, st
         assert 'name="f_card"' not in html
         return
     want = {k for k, _lab, _h in card_forms.forms_for_view(style, kind)} | {""}
+    want |= {card_forms.STANDARD}  # ст.23 23w: плитка «Standard»
     assert set(_radios(karte)) == want, (source, style)
     assert len(_radios(karte)) == len(want)  # каждая форма — один раз
     for shape in (card_forms.SHAPE_TILE, card_forms.SHAPE_ROW):
-        values = [v for v in _radios(_fieldset(karte, shape)) if v]
+        values = [v for v in _radios(_fieldset(karte, shape)) if v and v != card_forms.STANDARD]
         assert all(card_forms.shape_of(v) == shape for v in values), (source, style, shape)
     # карточка — ровно в одной форме окна (и в её сбросе)
     assert _radios(html) == _radios(_karte_form(html))
-    assert "data-schema-listview" not in karte
 
 
 def test_grid_and_slider_offer_both_groups_with_the_mockup_headings():
     html = _get(_browser(), "?seite=home&block=l1&tab=karte")
     karte = _tab(html)
-    assert "<legend" in _fieldset(karte, "tile") and "Wie eine Kachel aussieht" in karte
+    # ст.23 23w: подписи групп — видимые подписи радиогрупп, без вложенной legend
+    tile = _fieldset(karte, "tile")
+    assert "<legend" not in tile and 'role="radiogroup"' in tile
+    assert "Wie eine Kachel aussieht" in karte
     assert "Wie eine Zeile aussieht" in _fieldset(karte, "row")
     assert _radios(_fieldset(karte, "row")) == ["compact", "deal"]
-    assert 'data-window-tab="karte" tabindex="-1"' in html
+    assert 'data-window-tab="wie" tabindex="-1"' in html  # старая ?tab=karte — «wie»
     assert "data-schema-card-off" not in karte  # у сетки отказанных форм нет
 
 
@@ -139,7 +154,7 @@ def test_view_with_rows_only_says_which_tiles_do_not_fit(monkeypatch):
     monkeypatch.setattr(card_forms, "VIEW_SHAPES", shapes)
     karte = _tab(_get(_browser(), "?seite=home&block=l1&tab=karte"))
     assert not _fieldset(karte, "tile")
-    assert _radios(_fieldset(karte, "row")) == ["", "compact", "deal"]
+    assert _radios(_fieldset(karte, "row")) == ["", card_forms.STANDARD, "compact", "deal"]
     off = re.search(r"data-schema-card-off>([^<]+)<", karte).group(1)
     assert off == (
         "Kacheln (Standard, Text auf Foto …) passen nicht zu „Raster“ und werden hier "
@@ -148,8 +163,8 @@ def test_view_with_rows_only_says_which_tiles_do_not_fit(monkeypatch):
 
 
 def test_wie_tab_disappears_when_the_card_was_its_only_field():
-    """Матрица замков: если во «Wie … aussehen» было только поле карточки, вкладка «Wie»
-    у блока пропадает — «Karte» остаётся."""
+    """Матрица замков: если во «Wie … aussehen» было только поле карточки — ст.23 23w: форма
+    «Darstellung» на «Wie» остаётся с одной группой «Karte»."""
     field = {"name": "card", "label": "Kartenform", "value": "", "options": [("", "x"),
              ("deal", "Deal")]}  # fmt: skip
     selected = {
@@ -159,8 +174,8 @@ def test_wie_tab_disappears_when_the_card_was_its_only_field():
     }
     block_card.decorate(selected, {})
     found = block_window.parts(selected, {})
-    assert "listview" not in found and found == ["list", "card_pick"]
-    assert [t["key"] for t in block_window.tabs(selected, {})] == ["was", "karte"]
+    assert found == ["list", "listview"]
+    assert [t["key"] for t in block_window.tabs(selected, {})] == ["was", "wie"]
 
 
 # ─────────────────────────────── наследование ───────────────────────────────
@@ -176,7 +191,7 @@ def _first_tile(karte):
 def test_empty_is_standard_when_the_design_is_standard():
     karte = _tab(_get(_browser(), "?seite=home&block=l1&tab=karte"))
     _thumb, label = _first_tile(karte)
-    assert label == "Standard"
+    assert label == "Wie im Design (Standard)"  # ст.23 23w: «Standard» — своя плитка
     assert re.search(r'name="f_card" value="" class="sr-only" checked', karte)
     line = re.search(r"data-schema-card-inherit>([^<]+)<", karte).group(1)
     assert line == "Wie im Design: Standard"
@@ -226,8 +241,10 @@ def test_karte_writes_card_and_wie_form_leaves_it_alone():
     assert _home_item(b, "l1")["data"]["card"] == "deal"
     html = _get(b, "?seite=home&block=l1")
     look = re.search(r"<form[^>]*data-schema-listview.*?</form>", html, flags=re.S).group(0)
-    assert 'name="f_card"' not in look
+    # ст.23 23w: одна форма «Darstellung» шлёт и вид, и карточку — набранное не теряется
+    assert 'name="f_card"' in look
     sent = dict(re.findall(r'name="(f_[a-z]+)" value="([^"]*)"[^>]*checked', look))
+    assert sent["f_card"] == "deal"
     _post(b, seite="home", ref="l1", op="update", panel_present="1", **sent, f_cols="2")
     data = _home_item(b, "l1")["data"]
     assert data["card"] == "deal" and data["cols"] == 2
@@ -418,7 +435,7 @@ def test_failed_selection_is_logged_not_swallowed(monkeypatch, caplog):
 def test_window_lands_karte_after_wie_and_selected_keys_are_known():
     b = _browser()
     html, view, selected = _capture(b, "?seite=home&block=l1")
-    assert [t["key"] for t in block_window.tabs(selected, view)] == ["was", "wie", "karte"]
+    assert [t["key"] for t in block_window.tabs(selected, view)] == ["was", "wie"]
     known = set(block_window.PANEL_KEYS) | block_window.ROW_KEYS
     assert {k for k, v in selected.items() if v} <= known
 
@@ -478,25 +495,29 @@ def test_missing_edit_url_is_logged(monkeypatch, caplog):
     assert own[0]["url"] == "" and any("no edit url" in r.getMessage() for r in caplog.records)
 
 
-def test_stale_own_value_is_named_not_blank():
+def test_stale_own_value_shows_as_wie_im_design():
+    """ст.23 23w (бриф координатора): старое/неизвестное значение — как «Wie im Design»,
+    сырой ключ за выбор не выдаём."""
     field = {"name": "card", "value": "ghost", "options": [("", "x"), ("deal", "Deal")]}
     selected = {"ref": "x1", "list_data": {"source": "products", "card": "ghost"}}
     cp = block_card.pick({}, selected, field, selected["list_data"], "products", "")
-    assert cp["own"] and cp["own_label"] == "ghost"
+    assert not cp["own"] and cp["own_label"] == "" and cp["value"] == ""
+    first = cp["groups"][0]["tiles"][0]
+    assert first["value"] == "" and first["checked"]
 
 
 def test_two_groups_are_one_choice_described_by_the_inheritance_line():
-    """Ревью a11y 5/6: обе группы — один общий fieldset (одна радиогруппа для браузера, легенда
-    говорит об этом); строка «Wie im Design» — перед группами и описывает их; «anzeigen» при
-    открытии — «ausblenden», без «·»."""
+    """Ревью a11y 5/6: обе группы — один общий fieldset; ст.23 23w — его legend «Karte», группы
+    формы — радиогруппы с видимой подписью; строка «Wie im Design» описывает группу (после формы:
+    её «zurücksetzen» — своя форма); «anzeigen» при открытии — «ausblenden», без «·»."""
     b = _browser()
     _products(n_own=1, total=1)
     html = _tab(_get(b, "?seite=home&block=l1&tab=karte"))
     form = _karte_form(html)
     outer = re.search(r"<fieldset[^>]*data-schema-card-pick>\s*<legend[^>]*>([^<]+)<", form)
-    assert outer and "eine Auswahl für beide Gruppen" in outer.group(1)
+    assert outer and outer.group(1) == "Karte"
     assert 'aria-describedby="bw-card-inherit"' in form
-    assert html.index('id="bw-card-inherit"') < html.index('id="bw-form-card_pick"')
+    assert 'id="bw-card-inherit"' in html
     summary = re.search(r"<summary.*?</summary>", html, flags=re.S).group(0)
     # «ausblenden» при открытии требует новых классов Tailwind (стопка app.css не коммитит) —
     # пока стрелка поворачивается; закрытие — тот же summary (aria-expanded у <details>)

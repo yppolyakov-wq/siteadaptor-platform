@@ -30,8 +30,6 @@ from apps.tenants import siteconfig
 pytestmark = pytest.mark.django_db
 
 STANDARD = "standard"
-#: замки до кода (strict xfail) — снимаются кодом среза
-XF = pytest.mark.xfail(strict=True, reason="23w: ещё не сделано")
 
 CFG = {
     "sections": [
@@ -79,7 +77,6 @@ def _active(html):
 # ─────────────────────────────── хранение сентинела (Л8) ───────────────────────────────
 
 
-@XF
 def test_standard_survives_normalize_of_a_list_block_and_a_builtin_list():
     assert card_forms.STANDARD == STANDARD
     assert (
@@ -96,7 +93,6 @@ def test_standard_survives_normalize_of_a_list_block_and_a_builtin_list():
     assert "card" not in siteconfig._clean_list_block({"source": "categories", "card": STANDARD})
 
 
-@XF
 def test_standard_is_no_form_of_the_registry():
     """Сентинел — не форма реестра: опции, `keys_for` и формы объекта его не знают."""
     for kind in (card_forms.PRODUCT, card_forms.PROMO):
@@ -106,7 +102,6 @@ def test_standard_is_no_form_of_the_registry():
     assert card_forms.normalize_for_view("preisliste", card_forms.PRODUCT, STANDARD) == ""
 
 
-@XF
 def test_scope_type_keeps_the_standard_choice():
     """«Den ganzen Typ» (`_scope_items`) не теряет «Standard» молча (Л8)."""
     cfg = {"sections": []}
@@ -120,7 +115,6 @@ def test_scope_type_keeps_the_standard_choice():
     assert kept
 
 
-@XF
 def test_structure_hash_sees_the_standard_choice():
     import copy
 
@@ -133,7 +127,6 @@ def test_structure_hash_sees_the_standard_choice():
 # ─────────────────────────────── витрина (Л14) ───────────────────────────────
 
 
-@XF
 def test_effective_view_resolves_standard_to_the_platform_form():
     cfg = {"site_defaults": {"card_style": "overlay", "promo_card": "coupon"}}
     assert list_blocks.effective_view(cfg, {"source": "products", "card": STANDARD})["card"] == ""
@@ -144,7 +137,6 @@ def test_effective_view_resolves_standard_to_the_platform_form():
     assert list_blocks.effective_view(cfg, {"source": "products"})["card"] == "overlay"
 
 
-@XF
 def test_builtin_row_card_resolves_standard():
     from apps.tenants.templatetags import siteui
 
@@ -166,13 +158,12 @@ def _home(tenant):
     return re.sub(r'(csrfmiddlewaretoken" value=|nonce=)"[^"]*"', r"\1", body)
 
 
-@XF
 @pytest.mark.parametrize("ref", ["l1", "products"])
 def test_storefront_with_standard_equals_the_platform_form(settings, ref):
     """Решение 1: блок со «Standard» при Design «Text auf Foto» — байт-в-байт как блок с
     базовой формой (Design «Standard», своей нет)."""
     settings.ROOT_URLCONF = "config.urls_tenant"
-    ProductFactory(name={"de": "Brot"}, price="3.50")
+    ProductFactory(name={"de": "Brot"})
     tenant = _tenant()
     base = {"sections": [{"key": "hero", "enabled": False},
                          {"key": "products", "enabled": ref == "products"},
@@ -197,7 +188,6 @@ def test_storefront_with_standard_equals_the_platform_form(settings, ref):
 # ─────────────────────────────── окно: одна форма (Л6, Л17) ───────────────────────────────
 
 
-@XF
 def test_wie_tab_has_one_form_with_both_axes_and_no_karte_tab():
     b = _browser()
     html = _get(b, "?seite=home&block=l1&tab=wie")
@@ -228,7 +218,6 @@ def test_geraete_is_a_neighbour_not_inside_darstellung():
     assert 'value="hidden_on"' not in form and "Zeigen auf" not in form
 
 
-@XF
 def test_standard_and_wie_im_design_are_two_tiles():
     tenant = _tenant()
     tenant.site_config = {**CFG, "site_defaults": {"card_style": "overlay"}}
@@ -241,7 +230,6 @@ def test_standard_and_wie_im_design_are_two_tiles():
     assert re.search(r'value=""[^>]*checked', form)
 
 
-@XF
 def test_old_karte_link_opens_wie():
     b = _browser()
     html = _get(b, "?seite=home&block=l1&tab=karte")
@@ -250,7 +238,6 @@ def test_old_karte_link_opens_wie():
                                                         "ref": "l1"}, {}), "karte") == "wie"  # fmt: skip
 
 
-@XF
 def test_one_post_saves_both_axes_and_repeat_is_idempotent():
     b = _browser()
     b.get("?seite=home&block=l1&tab=wie")
@@ -280,7 +267,6 @@ def test_zu_tab_from_wie_applies_the_darstellung_form():
     assert 'data-window-tab-link="was"' in html and 'form="bw-form-listview"' in html
 
 
-@XF
 @pytest.mark.parametrize("bad", [["x"], {"a": 1}, 7, "unbekannt"])
 def test_broken_card_value_shows_as_wie_im_design(bad):
     cfg = {"sections": [{"key": "hero"},
@@ -291,7 +277,6 @@ def test_broken_card_value_shows_as_wie_im_design(bad):
     assert re.search(r'name="f_card" value=""[^>]*checked', form)
 
 
-@XF
 @pytest.mark.parametrize(
     "lang, words",
     [

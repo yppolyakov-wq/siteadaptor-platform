@@ -71,7 +71,8 @@ def test_list_fields_never_render_card_tiles(settings):
     ref = site_schema.apply(b.tenant, "text", "add", block_type="list")
     site_schema.apply(b.tenant, "text", "update", ref=ref, fields={"source": "products"})
     html = b.get(f"?seite=text&block={ref}")
-    assert "data-schema-karte" in html and "data-schema-cards" not in html
+    # ст.23 23w: группа «Karte» — в форме «Darstellung»
+    assert "data-schema-card-pick" in html and "data-schema-cards" not in html
 
 
 # ───────── 8.9: extra_locales — лог вместо молчания ─────────

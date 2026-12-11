@@ -102,6 +102,24 @@ def card_form(entity, site_default: str = "", kind: str = PRODUCT) -> str:
     return site_default if site_default in allowed else ""
 
 
+# ─────────────── FB-33 ст.23 23w: явная «Standard» у блока ───────────────
+#
+# Решение владельца 2026-12-11 (артборд S23Wie): у блока две разные плитки — «Wie im
+# Design (X)» (пустой ключ: наследование из Design или типа акции) и «Standard» — базовая
+# форма платформы ("" реестра), которая от Design НЕ зависит. Пустой ключ занят
+# наследованием, поэтому «Standard» хранится сентинелом. Это не форма реестра: его нет в
+# `CARD_FORMS`/`keys_for` (объекты и Design его не получают); принимают его только запись
+# блока (`normalize_for_view`) и охват типа, а витрина сводит его к "" (`resolve`).
+
+STANDARD = "standard"
+
+
+def resolve(card) -> str:
+    """Ключ формы блока для витрины: сентинел «Standard» — базовая форма (""), прочее как
+    есть (неизвестное отсекают читатели формы — `card_form`, `effective_view`)."""
+    return "" if card == STANDARD else card
+
+
 # ─────────────── FB-33 M1: какие формы карточки допустимы у вида списка ───────────────
 #
 # План — `docs/fb33-editor-model-2026-11-19.md` §«План M1». Вид списка решает, какие
@@ -163,10 +181,13 @@ def normalize_for_view(style: str | None, kind: str, card: str) -> str:
     """Форма, которую вид примет: подходящая остаётся, иначе — обычная ("").
 
     Вид побеждает: у вида без карточки формы нет, а форма чужой геометрии
-    сбрасывается на обычную (у всех видов с карточкой есть плитки).
+    сбрасывается на обычную (у всех видов с карточкой есть плитки). Сентинел
+    `STANDARD` — плитка, его принимает любой вид с карточкой.
     """
     card = (card or "").strip()
     shapes = view_shapes(style)
+    if card == STANDARD:
+        return STANDARD if shapes else ""
     if not shapes or card not in keys_for(kind) or shape_of(card) not in shapes:
         return ""
     return card

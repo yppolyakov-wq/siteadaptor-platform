@@ -129,14 +129,9 @@ def test_apply_form_counts_parts_not_forms():
     assert style["form"] == "bw-form-fields"
     assert block_window.apply_form(win("wie", ("wie", ["listview", "fields"]), texte)) is None
     assert block_window.apply_form(win("was", ("was", ["fields"]), texte)) is None
-    # «Karte»: вторая форма «zurücksetzen» — не часть, применяет одна card_pick
-    karte = block_window.apply_form(win("karte", ("karte", ["card_pick"]), texte))
-    assert karte == {
-        "part": "card_pick",
-        "form": "bw-form-card_pick",
-        "name": "op",
-        "value": "update",
-    }
+    # ст.23 23w: вкладки «Karte» нет — карточку применяет форма вида `bw-form-listview` (выше)
+    assert "karte" not in block_window.APPLY_TAB_PARTS
+    assert "card_pick" not in block_window.APPLY_FORM_PARTS
     felder = block_window.apply_form(win("felder", ("felder", ["formfields", "formlink"]), texte))
     assert (felder["name"], felder["value"]) == ("f_commit_new", "1")
     faq = block_window.apply_form(win("texte", ("wie", ["platz"]), ("texte", ["faq"])))
@@ -457,9 +452,9 @@ def test_studio_keeps_unchanged_long_texts():
 def test_tab_missing_on_the_block_is_not_kept():
     """П.4: zu_tab из белого списка, но вкладки у блока нет — без перехода и якоря."""
     b = Browser(_shop())
-    resp, _msgs = b.post(**_texte_post(b, title="Neu"), zu_tab="karte")
+    resp, _msgs = b.post(**_texte_post(b, title="Neu"), zu_tab="felder")
     loc = resp["Location"]
-    assert "tab=karte" not in loc and "schema-tab-karte" not in loc and "tab=texte" in loc
+    assert "tab=felder" not in loc and "schema-tab-felder" not in loc and "tab=texte" in loc
     assert _row(b, "t1")["data"]["title"] == "Neu"  # правка при этом применена
     assert block_window.goto_tab(QueryDict("zu_tab=wie&bw_tabs=wie+texte")) == "wie"
     assert block_window.goto_tab(QueryDict("zu_tab=wie")) == ""

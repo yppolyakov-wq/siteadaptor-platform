@@ -95,7 +95,7 @@ def test_asked_tab_is_open_and_its_forms_remember_it():
 
 def test_unknown_or_missing_tab_falls_back_without_a_hidden_field():
     b = Browser(_shop())
-    for tab in ("zzz", "karte"):  # мусор и вкладка, которой у блока нет
+    for tab in ("zzz", "felder"):  # мусор и вкладка, которой у блока нет
         html = b.get(f"?seite=home&block=t1&tab={tab}")
         assert _tabs_of(html) == [("wie", ""), ("texte", " hidden")]
         assert 'name="tab"' not in _panel(html)
@@ -119,8 +119,9 @@ def test_one_tab_needs_no_tab_bar_and_banner_shows_choice_and_page():
     assert [t for t, _h in _tabs_of(b.get("?seite=catalog&block=main"))] == ["was", "wie"]
     # стопка 15 M5e-2b: H1 и вступление каталога — на «Texte» ★-строки
     assert [t for t, _h in _tabs_of(b.get("?seite=catalog&block=__page"))] == ["texte", "seite"]
-    # FB-33 M3-4: «Kartenform» — своей вкладкой «Karte»
-    assert [t for t, _h in _tabs_of(b.get("?seite=home&block=l1"))] == ["was", "wie", "karte"]
+    # FB-33 M3-4: «Kartenform» — своей вкладкой «Karte»; ст.23 23w (решение владельца №2) —
+    # группой формы «Darstellung» на «Wie anordnen», вкладки «Karte» нет
+    assert [t for t, _h in _tabs_of(b.get("?seite=home&block=l1"))] == ["was", "wie"]
     # FB-33 M2h-5: «Was passiert jetzt» — свой текст, одна вкладка «Texte»
     assert _tabs_of(b.get("?seite=confirmation&block=next")) == [("texte", "")]
     # FB-33 M5d-5 (план стопки 12 §4 «G4»): у «Bestätigung» — окно из одной части «Inhalt»
@@ -148,9 +149,15 @@ def test_panel_anchor_stays_on_the_wrapper_not_on_a_tab():
 def test_tab_labels_are_translated_with_a_context():
     src = Path("apps/core/block_window.py").read_text()
     assert src.count('pgettext_lazy("block window tab"') == len(block_window.TABS)
-    msgids = ("Was", "Wie anordnen", "Karte", "Texte", "Seite", "Felder")
+    msgids = ("Was", "Wie anordnen", "Texte", "Seite", "Felder")
     for msgid in msgids:
         assert f'pgettext_lazy("block window tab", "{msgid}")' in src
+    # ст.23 23w: «Karte» — legend группы формы «Darstellung» (та же запись каталога)
+    assert (
+        '{% trans "Karte" context "block window tab" %}'
+        in Path("templates/tenant/_bw_karte.html").read_text()
+    )
+    msgids = (*msgids, "Karte")
     for lang in ("de", "en", "ru", "tr", "uk"):
         po = Path(f"locale/{lang}/LC_MESSAGES/django.po").read_text()
         for msgid in msgids:

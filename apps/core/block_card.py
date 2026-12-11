@@ -6,10 +6,13 @@
 часть окна и раскладывает пункты по геометрии: плитки — «Wie eine Kachel aussieht», строки —
 «Wie eine Zeile aussieht» (`card_forms.shape_of`). Второго списка форм здесь нет.
 
-Поле переезжает целиком: запись — тем же писателем (`op=update`, `f_card`, патч), форма
-вкладки «Wie anordnen» карточку больше не присылает и её не трогает. Пустое значение —
-«как в Design» (или как у типа акции): строка наследования называет, что действует, и ведёт
-туда, где это меняется; своя форма блока сбрасывается отдельной формой «zurücksetzen».
+Поле переезжает целиком: запись — тем же писателем (`op=update`, `f_card`, патч). FB-33 ст.23
+23w (решение владельца 2026-12-11): своей вкладки «Karte» у списков больше нет — группа
+«Karte» живёт в той же форме «Darstellung» на «Wie anordnen», что и вид («Ansicht»): одна
+кнопка сохраняет обе оси, без скриптов набранное не теряется. Пустое значение — «как в
+Design» (или как у типа акции): плитка «Wie im Design (X)» и строка наследования; «Standard» —
+базовая форма платформы (`card_forms.STANDARD`); своя форма блока сбрасывается и отдельной
+формой «zurücksetzen».
 """
 
 from __future__ import annotations
@@ -122,30 +125,45 @@ def _view_label(style: str) -> str:
 
 
 def pick(config: dict, selected: dict, field: dict, data: dict, source: str, style: str) -> dict:
-    """Содержимое вкладки «Karte» из пунктов поля «Kartenform» (их отобрал вид)."""
+    """Группа «Karte» формы «Darstellung» из пунктов поля «Kartenform» (их отобрал вид).
+
+    FB-33 ст.23 23w (решение владельца 2026-12-11): первые плитки — «Wie im Design (X)»
+    (пустой ключ, наследование) и «Standard» (сентинел `card_forms.STANDARD`, базовая форма
+    платформы). Значение не из пунктов (старое, битое, не строка) показывается как «Wie im
+    Design» — окно не падает и не выдаёт мусор за выбор."""
     from apps.tenants import siteconfig
 
     kind = siteconfig.LIST_SOURCES[source]["card"]
     builtin = selected.get("list_data") is None
     inherit = _inherit(config, data, source, builtin)
-    value = field.get("value") or ""
+    raw = field.get("value")
+    offered = {str(v) for v, _label in field.get("options") or ()}
+    known = (card_forms.keys_for(kind) & offered) | {card_forms.STANDARD}
+    value = raw if isinstance(raw, str) and raw in known else ""
     shapes = card_forms.view_shapes(style)
     order = [s for s in (card_forms.SHAPE_TILE, card_forms.SHAPE_ROW) if s in shapes]
     tiles: dict[str, list[dict]] = {s: [] for s in order}
     for v, label in field.get("options") or ():
-        if not v:
-            continue
+        if v not in card_forms.keys_for(kind):
+            continue  # пустой ключ и сентинел — свои плитки ниже; «nicht verfügbar» — нет
         shape = card_forms.shape_of(v)
         tiles.setdefault(shape, []).append(
             {"value": v, "label": str(label), "hint": "", "checked": v == value}
         )
-    # первая плитка — «как в Design»: «Standard», если там Standard, иначе с его картинкой
-    first = _("Standard") if not inherit["key"] else f"{inherit['source']} ({inherit['label']})"
+    standard = {
+        "value": card_forms.STANDARD,
+        "label": str(_("Standard")),
+        "hint": "",
+        "checked": value == card_forms.STANDARD,
+    }
+    # базовая форма — плитка; у вида без плиток — в первой его группе (как «Wie im Design»)
+    tiles.setdefault(card_forms.SHAPE_TILE if card_forms.SHAPE_TILE in tiles or not order
+                     else order[0], []).insert(0, standard)  # fmt: skip
+    # «как в Design» — первой, с картинкой действующей формы (в её геометрии)
+    first = f"{inherit['source']} ({inherit['label']})"
     home = card_forms.shape_of(inherit["key"])
     home = home if home in tiles else (order or [card_forms.SHAPE_TILE])[0]
-    tiles.setdefault(home, []).insert(
-        0, {"value": "", "label": str(first), "hint": "", "checked": not value}
-    )
+    tiles[home].insert(0, {"value": "", "label": first, "hint": "", "checked": not value})
     groups = [
         {"shape": s, "legend": _legend(s), "tiles": tiles[s]}
         for s in (card_forms.SHAPE_TILE, card_forms.SHAPE_ROW)
@@ -175,8 +193,7 @@ def pick(config: dict, selected: dict, field: dict, data: dict, source: str, sty
         "base": inherit["key"],
         "inherit": inherit,
         "own": bool(value),
-        # устаревшее значение вне пунктов — сырым ключом, а не пустотой
-        "own_label": (own_label or value) if value else "",
+        "own_label": own_label if value else "",
         "reset": CARD_RESET_FIELDS,
         "not_offered": not_offered,
         "own_forms": {"n": len(mine), "text": _own_text(source, len(mine)), "items": mine}
@@ -185,13 +202,31 @@ def pick(config: dict, selected: dict, field: dict, data: dict, source: str, sty
     }
 
 
-def decorate(selected: dict | None, config: dict | None = None) -> None:
-    """Вкладка «Karte» открытого списка (на месте, после `block_views.decorate` и до
-    `block_window.tabs`): поле «Kartenform» уходит из «Wie … aussehen» в `card_pick`."""
-    from apps.tenants import siteconfig
+def _split_view(selected: dict) -> None:
+    """FB-33 ст.23 23w: поля группы «Wie … aussehen» для формы «Darstellung» — вид списка
+    (группа «Ansicht») и охват «Gilt für» (после обеих групп: он отдаёт типу и вид, и
+    карточку). Только раскладка: значения и порядок полей прежние."""
+    for g in selected.get("groups") or ():
+        if g.get("key") != "wie":
+            continue
+        fields = g.get("fields") or []
+        g["view_fields"] = [f for f in fields if f.get("name") != "scope"]
+        g["scope_fields"] = [f for f in fields if f.get("name") == "scope"]
 
+
+def decorate(selected: dict | None, config: dict | None = None) -> None:
+    """Группа «Karte» открытого списка (на месте, после `block_views.decorate` и до
+    `block_window.tabs`): поле «Kartenform» уходит из «Wie … aussehen» в `card_pick`, его
+    рисует та же форма «Darstellung» (часть `listview`, 23w)."""
     if not selected:
         return
+    _decorate(selected, config)
+    _split_view(selected)
+
+
+def _decorate(selected: dict, config: dict | None) -> None:
+    from apps.tenants import siteconfig
+
     data = selected.get("list_data")
     if data is not None:
         source = data.get("source")

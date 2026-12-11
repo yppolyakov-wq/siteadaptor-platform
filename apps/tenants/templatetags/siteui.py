@@ -1328,7 +1328,8 @@ def row_card(context, row, kind=card_forms.PRODUCT):
     if isinstance(row, dict) and isinstance(row.get("data"), dict):
         own = row["data"].get("card", "") or ""
     key = "storefront_promo_card" if kind == card_forms.PROMO else "storefront_card_style"
-    return own or context.get(key, "") or ""
+    # FB-33 ст.23 23w: «Standard» строки — базовая форма, мимо дефолта сайта (Л14)
+    return card_forms.resolve(own or context.get(key, "") or "")
 
 
 @register.simple_tag(name="builtin_all_url")
