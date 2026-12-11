@@ -90,7 +90,7 @@ def panel(host: str, ref: str, config: dict | None = None) -> dict | None:
             "einen festen Platz: Er lässt sich nicht verschieben, ausblenden oder in der Breite "
             "ändern."
         )
-    return {
+    out = {
         "title": _("Dieser Block ist fest."),
         "text": text,
         "label": label(host, ref, config),
@@ -102,14 +102,14 @@ def panel(host: str, ref: str, config: dict | None = None) -> dict | None:
         "free": _("Bei kostenlosen Angeboten: „%(label)s“.") % {"label": _("Book now")}
         if kind == "booking"
         else "",
+    }
+    if _module(host) == "cart":
         # FB-33 ст.23 23k (ответ №6: A): у итога корзины — закрытые строки PAngV рядом со
         # своими текстами (те же msgid, что рисует `cart.html`), только показ
-        "fixed_lines": [_("inkl. MwSt."), _("Versandkosten (Link)")]
-        if _module(host) == "cart"
-        else [],
-        "fixed_lines_title": _("Fest – nicht änderbar"),
-        "fixed_lines_note": _("Pflichtangabe (PAngV)"),
-    }
+        out["fixed_lines"] = [_("inkl. MwSt."), _("Versandkosten (Link)")]
+        out["fixed_lines_title"] = _("Fest – nicht änderbar")
+        out["fixed_lines_note"] = _("Pflichtangabe (PAngV)")
+    return out
 
 
 #: строки без полей ввода: вкладка «Felder» говорит это прямо (макет M0-10, «Bestellübersicht»)

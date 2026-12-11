@@ -1123,13 +1123,15 @@ def check(config: dict, draft: dict, force: bool) -> None:
 # ───────────── окно: модель полей перевода ─────────────
 
 
-def _empty_text(key: str, german_text: str) -> tuple[str, bool]:
+def _empty_text(key: str, german_text: str, found=()) -> tuple[str, bool]:
     """Что покажет сайт без перевода и служебная ли это строка интерфейса (`empty_ui`: без
     `lang` бизнеса, a11y №10) — немецкий текст бизнеса служебным не бывает."""
     from django.utils.translation import gettext
 
     if german_text:
         return german_text, False
+    if "csum" in found:  # 23k: у итога корзины своего текста по умолчанию нет — строки нет
+        return "—", False
     if key in _SEO_TR:  # стопка 16 T1b: пустое немецкое SEO — «Leer = automatisch»
         return gettext("automatisch"), True
     if key in _TITLE_FIELDS or key == _NEXT_FIELD:
@@ -1187,7 +1189,7 @@ def decorate(
 
     def inputs(key: str, name, ident: str, area: bool = False, hint: str = HINT_ID) -> list[dict]:
         cap = _caps(page, ref, key)
-        empty, empty_ui = _empty_text(key, texts.get(key, ""))
+        empty, empty_ui = _empty_text(key, texts.get(key, ""), found)
         return [
             {
                 "loc": loc,

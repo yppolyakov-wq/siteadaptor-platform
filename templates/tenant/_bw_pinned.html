@@ -11,8 +11,7 @@
     <li class="flex min-h-[44px] items-center gap-2 rounded-lg border border-gray-300 bg-gray-50 px-3 text-sm text-gray-900"><span aria-hidden="true">🔒</span><span class="flex-1">{{ line }}</span><span class="text-xs text-gray-700">{{ lg.fixed_lines_note }}</span></li>{% endfor %}
   </ul>
 </div>
-{% endif %}
-{% if lg.label %}
+{% endif %}{% if lg.label %}
 <div class="mt-4" data-schema-legal-label>
   <label for="schema-legal-label" class="block text-sm font-semibold text-gray-700 mb-1">{{ lg.field_label }}</label>
   <div class="relative">

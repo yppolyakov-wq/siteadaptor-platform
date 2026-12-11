@@ -84,6 +84,8 @@ CASES = {
     ),
     "page_titles": ({"services": {"title": "Leistungen"}}, {"services": {"title": "Услуги"}}),
     "confirmation_next": ("Wir melden uns", "Мы свяжемся"),
+    "cart_summary_title": ("Ihre Bestellung", "Ваш заказ"),  # FB-33 ст.23 23k
+    "cart_summary_note": ("Abholung ab 7 Uhr", "Самовывоз с 7 утра"),
     "catalog_title": ("Sortiment", "Ассортимент"),
     "catalog_intro": ("Alles frisch", "Всё свежее"),
     "sections": (

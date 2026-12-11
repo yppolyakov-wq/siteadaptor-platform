@@ -419,7 +419,8 @@ def test_cart_pinned_rows_unchanged():
         assert "inhalt" not in [p for t in ctx["window"] for p in t["parts"]], ref
     ctx = _view_ctx(b, "?seite=cart&block=summary")
     assert [(t["key"], t["parts"]) for t in ctx["window"]] == [
-        ("texte", ["pinned"]),
+        # FB-33 ст.23 23k (ответ №6: A): «Überschrift»/«Hinweis» итога — над плашкой § 312j
+        ("texte", ["fields", "pinned"]),
         ("felder", ["noinput"]),
     ]
     assert ctx["bw_preview"] is not None

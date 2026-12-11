@@ -94,12 +94,12 @@
            data-grand-cents="990" data-fee-cents="0"
            data-free-cents="0" data-sym="€">
         <div class="flex items-center justify-between text-gray-600"><span>Промежуточный итог</span><span>9,90 €</span></div>
-        <div id="summary-delivery" class="hidden items-center justify-between text-gray-600"><span>🚚 Доставка</span><span data-delivery-fee></span></div>
-        <div class="flex items-center justify-between font-bold text-base pt-1"><span>Итого</span><span data-grand-total>9,90 €</span></div>
+        <div id="summary-delivery" class="hidden items-center justify-between text-gray-600"><span><span aria-hidden="true">🚚</span> Доставка</span><span data-delivery-fee></span></div>
+        <div class="flex items-center justify-between font-bold text-base pt-1" aria-live="polite" aria-atomic="true"><span>Итого</span><span data-grand-total>9,90 €</span></div>
         <p class="text-[11px] text-gray-500">с НДС</p>
       </div>
       <button type="submit" form="checkout-form" class="w-full text-white rounded-lg px-4 py-3 font-semibold shadow-sm" style="background: var(--accent);">Оформить заказ с обязательством оплаты</button>
-      <p class="text-xs text-gray-400 text-center">🔒 Безопасный заказ — ваши данные останутся конфиденциальными.</p>
+      <p class="text-xs text-gray-600 text-center"><span aria-hidden="true">🔒</span> Безопасный заказ — ваши данные останутся конфиденциальными.</p>
     </div>
   </aside>
 </div>
