@@ -685,3 +685,25 @@ def test_uncounted_note_lists_a_short_set_whole():
     assert note.startswith("M6b1a: не засчитано срезу: 2 коммита (aaaaaaa, bbbbbbb)")
     assert "ещё" not in note
     assert m.uncounted_note("A", ["aaaaaaa"]).startswith("A: не засчитано срезу: 1 коммит (")
+
+
+# --- T-54: колонка «Ветка» с пояснением -----------------------------------------------------------
+
+
+def test_branch_ref_ignores_a_note_after_the_value():
+    """Стопка 23, срез 23w: «`7a0cd50..a2324c8` (ветка среза `claude/fb33-stack23-23w`)» — вся ячейка
+    шла в git как имя ветки: «ветка не читается — сверка не выполнена»."""
+    m = _mod()
+    cell = "`7a0cd50..a2324c8` (ветка среза `claude/fb33-stack23-23w`)"
+    assert m.branch_ref(cell) == "7a0cd50..a2324c8"
+    assert m.branch_ref("claude/x (влит 2026-12-11)") == "claude/x"
+    assert m.branch_ref("`claude/x`, влит") == "claude/x"
+    assert m.branch_ref("`claude/s-a` (срез) → `claude/stack-18`") == "claude/s-a"
+
+
+def test_branch_ref_keeps_the_plain_forms():
+    m = _mod()
+    assert m.branch_ref(" `claude/m6-m6a1` ") == "claude/m6-m6a1"
+    assert m.branch_ref("claude/s-a -> claude/stack-18") == "claude/s-a"
+    assert m.branch_ref("`63421de..claude/s-a`") == "63421de..claude/s-a"
+    assert m.branch_ref("") == "" and m.branch_ref("—") == "—"
