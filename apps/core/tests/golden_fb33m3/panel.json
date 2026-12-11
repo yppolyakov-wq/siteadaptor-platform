@@ -16,7 +16,6 @@
    "num",
    "pinned",
    "ref",
-   "shape",
    "width_value"
   ],
   "view": [
@@ -37,7 +36,6 @@
    "num",
    "pinned",
    "ref",
-   "shape",
    "width_value"
   ],
   "view": [
@@ -64,9 +62,7 @@
    "num",
    "pinned",
    "ref",
-   "shape",
    "summary",
-   "thumb",
    "width_value"
   ],
   "view": [
@@ -93,9 +89,7 @@
    "mainview",
    "num",
    "ref",
-   "shape",
    "summary",
-   "thumb",
    "width_value"
   ],
   "view": [
@@ -120,7 +114,6 @@
    "num",
    "pinned",
    "ref",
-   "shape",
    "summary",
    "width_value"
   ],
@@ -141,7 +134,6 @@
    "key",
    "label",
    "ref",
-   "shape",
    "width_value"
   ],
   "view": []
@@ -159,7 +151,6 @@
    "num",
    "pinned",
    "ref",
-   "shape",
    "width_value"
   ],
   "view": []
@@ -194,7 +185,6 @@
    "label",
    "num",
    "ref",
-   "shape",
    "summary",
    "width",
    "width_tiles",
@@ -233,9 +223,7 @@
    "label",
    "num",
    "ref",
-   "shape",
    "style_only",
-   "thumb",
    "width",
    "width_tiles",
    "width_value",
@@ -267,8 +255,6 @@
    "key",
    "label",
    "ref",
-   "shape",
-   "thumb",
    "width",
    "width_value"
   ],
@@ -313,11 +299,9 @@
    "pick",
    "ref",
    "result",
-   "shape",
    "source_label",
    "source_url",
    "summary",
-   "thumb",
    "which",
    "width",
    "width_tiles",
@@ -359,11 +343,9 @@
    "num",
    "ref",
    "result",
-   "shape",
    "source_label",
    "source_url",
    "summary",
-   "thumb",
    "which",
    "width",
    "width_tiles",
@@ -399,7 +381,6 @@
    "label",
    "num",
    "ref",
-   "shape",
    "style_only",
    "tiles",
    "width",
@@ -441,9 +422,7 @@
    "label",
    "num",
    "ref",
-   "shape",
    "summary",
-   "thumb",
    "view_keeps_both",
    "view_options",
    "view_tiles",
@@ -476,9 +455,7 @@
    "label",
    "num",
    "ref",
-   "shape",
    "summary",
-   "thumb",
    "view_keeps_both",
    "view_options",
    "view_tiles",
@@ -515,8 +492,6 @@
    "label",
    "num",
    "ref",
-   "shape",
-   "thumb",
    "usp",
    "width",
    "width_tiles",
@@ -550,7 +525,6 @@
    "label",
    "num",
    "ref",
-   "shape",
    "style_only",
    "tiles",
    "width",
@@ -598,7 +572,6 @@
    "num",
    "ref",
    "setting_row",
-   "shape",
    "width_value"
   ],
   "view": [
@@ -653,7 +626,6 @@
    "num",
    "pinned",
    "ref",
-   "shape",
    "summary",
    "width_value"
   ],
@@ -712,8 +684,6 @@
    "label",
    "num",
    "ref",
-   "shape",
-   "thumb",
    "width",
    "width_tiles",
    "width_value",
@@ -754,9 +724,7 @@
    "label",
    "num",
    "ref",
-   "shape",
    "style_only",
-   "thumb",
    "width",
    "width_tiles",
    "width_value",
@@ -779,7 +747,6 @@
    "num",
    "pinned",
    "ref",
-   "shape",
    "width_value"
   ],
   "view": [
@@ -817,10 +784,8 @@
    "label",
    "num",
    "ref",
-   "shape",
    "source_label",
    "source_url",
-   "thumb",
    "view_keeps_both",
    "view_options",
    "view_tiles",

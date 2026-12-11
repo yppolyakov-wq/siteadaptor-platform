@@ -765,7 +765,7 @@ c) история броней (email-связка с Customer) → d) наст�
     - ⏳ ст.9 · 9.1 — общий JS «точка + `aria-current`» в трёх шаблонах (`_archetype_cover.html:51`, `_category_header.html:43`, `sections/_banner_slider_script.html:28`).
     - ✅ ст.9 · 9.13 — `site_schema._default_rows` кэширует dict (`lru_cache`; в тестах — `cache_clear`). — сделано: _default_rows кэширует dict — apps/core/site_schema.py::_default_rows (lru_cache, возвращает tuple).
     - ⏳ ст.10 · 10.6 — двойной расчёт `page_row_ref`/`pseudo_row` во вьюхе (`site_schema_views.py:530,538,665`).
-    - ⏳ ст.11 · 11.8 — миниатюры строк схемы (`_schema_thumb.html`) — снос отдельной уборкой (оставлены по ответу владельца).
+    - ✅ ст.11 · 11.8 — миниатюры строк схемы (`_schema_thumb.html`) сняты: стопка 23, срез 23c (ответ владельца №10).
     - ⏳ ст.7 · 7.2 — вызовы `list_blocks.apply_type_scope` в Студии (`views.py`: Save и `site_preview_draft`) только чистят случайный ключ — снять.
     - ✅ ст.7 · 7.3 (🔁 F27) — msgid «Den ganzen Typ» (без имени) снят из пяти `.po` (M7c стопки 20; «Den ganzen Typ: %(typ)s» живой — `list_panel.py`).
     - ⏳ ст.20 · 20-m7c-rest — выписка M7c (эвристика по литералам): ≈498 msgid без использований в коде и тестах (старый хвост: «Homepage builder», «Simple mode», «Merkzettel / Stadtkatalog», группы «Aktionen: Raster…» и др.), 59 — только в тестах; однословные («Board», «Einfach», «Style»…) — сомнительны. Снимать отдельным срезом i18n с ручной сверкой, не пачкой.

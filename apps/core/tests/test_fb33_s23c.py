@@ -12,8 +12,6 @@ from apps.core.tests.test_fb27_r2_draft import Browser
 from apps.tenants import siteconfig
 from apps.tenants.tests.factories import TenantFactory
 
-pytestmark = pytest.mark.xfail(strict=True, reason="23c: миниатюры ещё не сняты")
-
 ROOT = Path(__file__).resolve().parents[3]
 
 

@@ -1450,52 +1450,6 @@ def host_for(
     return ""
 
 
-#: FB-27 V1 (макет Main): схематичная миниатюра строки — «bar» (баннер, фото), «cards»
-#: (список карточек), «lines» (текст); прочие блоки — без миниатюры.
-_THUMB_BAR = frozenset({"hero", "banner", "image", "image_text", "gallery", "gallery_ref"})
-_THUMB_LINES = frozenset({"text", "about", "textpage", "faq", "faq_ref", "usp_bar"})
-
-
-def _row_thumb(key: str) -> str:
-    from apps.tenants import siteconfig
-
-    kind = siteconfig.cblock_type(key) or key
-    if kind == "list" or kind in siteconfig.BUILTIN_LIST_SOURCES:
-        return "cards"
-    if kind in _THUMB_BAR:
-        return "bar"
-    return "lines" if kind in _THUMB_LINES else ""
-
-
-def _thumb_shape(config: dict, item: dict) -> dict:
-    """FB-29.3: форма миниатюры списка — {cols, cells, out}: столько колонок и рядов,
-    сколько задано блоку (у своего блока «Liste» без своих осей — вид, который он
-    наследует). Без запросов в БД."""
-    from apps.core import list_blocks
-    from apps.tenants import siteconfig
-
-    key = item.get("key") or ""
-    kind = siteconfig.cblock_type(key) or key
-    data = block_catalog.active_data(kind, item.get("data"))  # M3-3d: только активный вид
-    cols, rows, slider = 4, 1, False
-    try:
-        if kind == "list" and item.get("id"):
-            layout = list_blocks.base_view(config, data)["layout"]
-            cols = int(data.get("cols") or layout.get("cols") or 4)
-            rows = int(data.get("rows") or 1)
-            slider = (data.get("out") or siteconfig.output_mode(layout)) == "slider"
-        elif kind in siteconfig.BUILTIN_LIST_SOURCES and not item.get("id"):
-            layout = item.get("layout") if isinstance(item.get("layout"), dict) else {}
-            cols = int(layout.get("cols") or 4)
-            rows = int(layout.get("rows") or 1)
-            slider = bool(layout.get("scroll"))
-    except (TypeError, ValueError):
-        pass
-    cols = max(1, min(6, cols))
-    rows = 1 if slider else max(1, min(3, rows))
-    return {"cols": cols, "cells": range(cols * rows), "out": "slider" if slider else "grid"}
-
-
 def _row_summary(config: dict, item: dict) -> str:
     """FB-27 V1: строка-сводка блока в схеме — что он показывает, без запросов в БД
     («3 Folien · Slider», «Produkte · höchstens 8 · Slider», «„Tee aus kleinen Gärten …“»)."""
@@ -1767,8 +1721,6 @@ def blocks_for(
                 "main": main,
                 "cblock": cblock,
                 "summary": "" if main else _row_summary(config, item),
-                "thumb": "cards" if main else _row_thumb(key),
-                "shape": _thumb_shape(config, item),
                 # FB-32 S6a: разделы текстовых страниц стоят на месте (только скрыть), текст
                 # своей страницы не скрывается вовсе
                 "fixed": _fixed_section(host, item),
@@ -1887,7 +1839,6 @@ def blocks_for(
         b.setdefault("no_gear", False)
         b.setdefault("can_hide", False)  # «Buchung», общие строки объекта — не строки `items`
         b.setdefault("width", "")
-        b.setdefault("thumb", "")
         b.setdefault("newline", False)
         b.setdefault("width_label", "")
         b.setdefault("flex", 12)

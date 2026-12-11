@@ -101,23 +101,6 @@ def test_panel_names_the_neighbours():
     assert "data-schema-width-mates" in html
 
 
-# ───────── FB-29.3: наглядная панель — миниатюра следует за настройками ─────────
-
-
-def test_row_thumbnail_follows_columns_and_output():
-    b = Browser(_tenant())
-    b.post(seite="home", op="update", ref="products", panel_present="1", f_cols="2", f_out="grid")
-    html = b.get("?seite=home&block=products")
-    # FB-33 M5c-2: миниатюра — в строке (`data-schema-rowbox`), ссылка строки — только ⚙
-    at = html.index('data-schema-gear="products"')
-    row = html[html.rindex("data-schema-rowbox", 0, at) : at]
-    assert 'data-schema-thumb="cards"' in row and 'data-thumb-cols="2"' in row
-    b.post(seite="home", op="update", ref="products", panel_present="1", f_out="slider")
-    html = b.get("?seite=home&block=products")
-    at = html.index('data-schema-gear="products"')
-    assert 'data-thumb-out="slider"' in html[html.rindex("data-schema-rowbox", 0, at) : at]
-
-
 def test_panel_has_no_separate_preview_of_the_block():
     """FB-30 (владелец 2026-11-15, осознанная переписка): превью в панели снято — вид блока
     виден в списке слева, колонки правятся в группе «как выглядят»."""

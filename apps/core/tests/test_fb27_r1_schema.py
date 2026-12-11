@@ -243,7 +243,8 @@ def test_page_type_changes_by_button_not_on_change():
 # ───────────── FB-27 V1: вид по согласованному макету (шапка и строки) ─────────────
 
 
-def test_v1_rows_carry_summary_and_thumbnail_like_the_mockup():
+def test_v1_rows_carry_summary_like_the_mockup():
+    """23c (ответ №10): миниатюры строк сняты — сводка осталась."""
     from apps.core import site_schema
     from apps.tenants import siteconfig
 
@@ -262,10 +263,9 @@ def test_v1_rows_carry_summary_and_thumbnail_like_the_mockup():
         }
     )
     rows = {b["ref"]: b for b in site_schema.blocks_for(cfg, "home", tenant=None)}
-    assert rows["t"]["summary"] == "«Tee aus Gärten»" and rows["t"]["thumb"] == "lines"
+    assert rows["t"]["summary"] == "«Tee aus Gärten»"
     assert "8" in rows["l"]["summary"] and "Slider" in rows["l"]["summary"]
-    assert rows["l"]["thumb"] == "cards" and rows["products"]["thumb"] == "cards"
-    assert rows["hero"]["thumb"] == "bar" and "3" in rows["hero"]["summary"]
+    assert "3" in rows["hero"]["summary"]
 
 
 def test_v1_head_holds_the_draft_buttons_and_the_page_choice_has_no_counter():
