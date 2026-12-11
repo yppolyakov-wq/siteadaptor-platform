@@ -39,6 +39,8 @@ def test_intro_keeps_line_breaks(name):
     found = INTRO_P.findall(source)
     assert len(found) == 1, f"{name}: интро страницы не найдено одним <p>"
     classes, body = found[0]
-    assert "whitespace-pre-line" in classes.split(), f"{name}: интро без whitespace-pre-line"
+    assert re.search(r"(^|\s)whitespace-pre-line(\s|\{|$)", classes), (
+        f"{name}: интро без whitespace-pre-line"
+    )
     assert body == body.strip(), f"{name}: пробелы шаблона внутри <p> интро станут видимыми"
     assert "\n" not in body, f"{name}: перенос строки шаблона внутри <p> интро"
