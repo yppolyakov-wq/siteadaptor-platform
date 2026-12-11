@@ -34,10 +34,6 @@ FIXED = "Er gehört fest zur Seite und lässt sich nicht ausblenden oder verschi
 NOTE = "Hierhin führt „zzgl. Versandkosten“ bei jedem Preis."
 
 
-#: замки первого коммита (снимаются кодом среза)
-XFAIL = pytest.mark.xfail(strict=True, reason="23e: до кода")
-
-
 class _Field:
     is_relation = False
 
@@ -57,7 +53,6 @@ def _obj(**values):
 # --- 12.4: слово для галочки -------------------------------------------------------------------
 
 
-@XFAIL
 @pytest.mark.parametrize("value, word", [(True, ON), (False, OFF)])
 def test_checkbox_field_says_aktiviert(value, word):
     with translation.override("de"):
@@ -74,7 +69,6 @@ def test_other_fields_keep_their_words(value, word):
         assert window_parts._filled(_obj(f=value), ("f",), "h", "k") == word
 
 
-@XFAIL
 def test_checkbox_words_translated():
     with translation.override("ru"):
         on = window_parts._filled(_obj(v=True), ("v",), "h", "k")
@@ -93,7 +87,6 @@ def _inhalt(fixed: bool) -> str:
         return render_to_string("tenant/_bw_inhalt.html", {"selected": {"content": content}})
 
 
-@XFAIL
 def test_fixed_row_note_after_fest_sentence():
     html = _inhalt(fixed=True)
     assert html.count(NOTE) == 1
@@ -111,7 +104,6 @@ def test_unfixed_row_note_stays_in_summary():
 # --- 3.6: подсказка окна FAQ своих вопросов -------------------------------------------------------
 
 
-@XFAIL
 def test_object_faq_hint_text():
     src = (pathlib.Path(dj_settings.BASE_DIR) / "templates/tenant/_bw_faq.html").read_text()
     assert OLD_HINT not in src
