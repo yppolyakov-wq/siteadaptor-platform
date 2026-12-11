@@ -1331,9 +1331,16 @@ def test_home_builder_get_renders_block_template_library():
     assert "use_block_template:tplA" in body and "Greeting" in body
 
 
-def test_home_builder_saves_hidden_on_per_device():
-    """SE-3c-mid: чекбоксы 📱/▭/🖥 сохраняют список устройств скрытия секции."""
-    tenant = TenantFactory(schema_name="public", slug="hbho", name="HBHO", site_config={})
+@pytest.mark.xfail(strict=True, reason="23h: hide_* старой вкладки ещё пишут hidden_on (Л71)")
+def test_home_builder_ignores_old_hide_fields_and_keeps_hidden_on():
+    """FB-33 ст.23 23h (Л71, осознанная переписка SE-3c-mid): «скрыть на…» правит только окно
+    блока («Zeigen auf»); чекбоксы 📱/▭/🖥 старой вкладки Студии игнорируются, сохранённое живо."""
+    tenant = TenantFactory(
+        schema_name="public",
+        slug="hbho",
+        name="HBHO",
+        site_config={"sections": [{"key": "products", "enabled": True, "hidden_on": ["tablet"]}]},
+    )
     data = {
         "order_products": "1",
         "enabled_products": "on",
@@ -1344,7 +1351,7 @@ def test_home_builder_saves_hidden_on_per_device():
     assert resp.status_code == 302
     cfg = siteconfig.normalize(tenant.site_config)
     products = next(s for s in cfg["sections"] if s["key"] == "products")
-    assert products["hidden_on"] == ["mobile", "desktop"]
+    assert products["hidden_on"] == ["tablet"]
 
 
 def test_home_builder_get_renders_hidden_on_checkboxes():

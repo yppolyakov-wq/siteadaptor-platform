@@ -143,6 +143,7 @@ def _row(cfg, key, ident="key"):
 # ───────────── CH: характеристика — Студия по-прежнему пишет своё ─────────────
 
 
+@pytest.mark.xfail(strict=True, reason="23h: hide_* старой вкладки ещё пишут hidden_on (Л71)")
 def test_studio_still_writes_texts_and_old_tab_fine_tuning():
     """FB-33 M7d-fs (осознанная переписка): тексты — из формы; форма старой вкладки с
     «Feinschliff» пишется как раньше, а «Tempo» блока «Liste» Студия больше не пишет."""
@@ -172,7 +173,9 @@ def test_studio_still_writes_texts_and_old_tab_fine_tuning():
     assert lay.get("tail") == "show" and lay.get("balance") is True
     assert lay["mobile"] == 2 and lay["tablet"] == 3
     assert row["font"] == font and row["visual"]["radius"] == 8 and row["visual"]["shadow"]
-    assert row["hidden_on"] == ["mobile"] and row["rows"] == 4
+    # FB-33 ст.23 23h (Л71, осознанная переписка): «скрыть на…» правит только окно блока
+    # («Zeigen auf»); `hide_*` старой вкладки игнорируются — сохранённое (пусто) живо
+    assert row["hidden_on"] == [] and row["rows"] == 4
     liste = _row(cfg, "l1", "id")["data"]
     assert (liste["title"], liste["intro"], liste["speed"]) == (
         "Neu",
