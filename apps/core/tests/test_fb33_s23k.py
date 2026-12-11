@@ -201,3 +201,66 @@ def test_editing_only_the_heading_keeps_the_saved_note_and_counts_one_change():
     b.post(seite="cart", op="save")
     out = _saved(tenant)
     assert out[TITLE_KEY] == "Ihre Bestellung" and out[NOTE_KEY] == "Abholung ab 7 Uhr."
+
+
+# ───────────── ревью 23k (сессия 23-14) ─────────────
+
+
+def test_language_button_does_not_refuse_the_texts():
+    """Ревью HIGH-1: кнопка языка окна (`f_sprache`) — служебное поле, не чужая правка."""
+    tenant = _shop(locales=("de", "ru", "en"))
+    b = Browser(tenant)
+    _resp, msgs = b.post(
+        seite="cart",
+        ref="summary",
+        op="update",
+        panel_present="1",
+        f_title="Ihre Bestellung",
+        f_note="",
+        f_tr_title_ru="",
+        f_sprache="en",
+    )
+    assert "Diese Änderung ist hier nicht möglich." not in msgs
+    from apps.core import aufbau_draft
+
+    draft = (b.session.get(aufbau_draft.SESSION_KEY) or {})["cart"]
+    assert draft["csum"]["title"] == "Ihre Bestellung"
+
+
+def test_old_draft_keeps_the_translation_of_an_unchanged_heading():
+    """Ревью MEDIUM-2: черновик без `csum` (открыт до 23k) — перевод неизменённого
+    заголовка не снимается правкой подсказки."""
+    cfg = {**CFG, TITLE_KEY: "Ihre Bestellung", "i18n": {"ru": {TITLE_KEY: "Ваш заказ"}}}
+    tenant = _shop(cfg)
+    b = Browser(tenant)
+    b.post(seite="cart", ref="summary", op="update", panel_present="1", f_note="x")
+    from apps.core import aufbau_draft
+
+    session = b.session
+    draft = session[aufbau_draft.SESSION_KEY]["cart"]
+    for key in ("csum", "btr", "btr_base"):
+        draft.pop(key, None)
+    session.save()
+    b.post(seite="cart", ref="summary", op="update", panel_present="1", f_note="y")
+    b.post(seite="cart", op="save")
+    assert _saved(tenant)["i18n"]["ru"][TITLE_KEY] == "Ваш заказ"
+
+
+def test_storefront_reads_the_overlay_through_localize(settings):
+    """Ревью MEDIUM-1: перевод — одной точкой `siteconfig.localize` (без второго разбора
+    `i18n`): перевод без немецкого текста показывается, как у прочих ключей."""
+    cfg = {"i18n": {"ru": {NOTE_KEY: "Самовывоз с 7 утра."}}}
+    summary = _summary(_cart(cfg, settings, lang="ru"))
+    assert "Самовывоз с 7 утра." in summary
+    assert "locale" not in detail_parts.cart_summary_texts.__code__.co_varnames
+
+
+def test_german_fallback_on_another_language_is_marked(settings):
+    """Ревью a11y MEDIUM (3.1.2): немецкий текст на витрине другого языка — с `lang="de"`."""
+    cfg = {TITLE_KEY: "Ihre Bestellung", NOTE_KEY: "Abholung ab 7 Uhr."}
+    summary = _summary(_cart(cfg, settings, lang="ru"))
+    head = re.search(r"<h2[^>]*data-cart-summary-title[^>]*>", summary).group(0)
+    note = re.search(r"<p[^>]*data-cart-summary-note[^>]*>", summary).group(0)
+    assert 'lang="de"' in head and 'lang="de"' in note
+    de = _summary(_cart(cfg, settings))
+    assert 'lang="de"' not in re.search(r"<h2[^>]*data-cart-summary-title[^>]*>", de).group(0)
