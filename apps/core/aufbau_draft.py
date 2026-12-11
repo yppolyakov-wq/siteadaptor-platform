@@ -1008,6 +1008,15 @@ def changes(saved: dict, draft: dict) -> int:
         if (old[k].get("width") or "contained", bool(old[k].get("newline")))
         != (new[k].get("width") or "contained", bool(new[k].get("newline")))
     )
+    # FB-33 ст.23 23h (Л62): «Zeigen auf» — одно изменение на блок
+    from apps.tenants import siteconfig
+
+    count += sum(
+        1
+        for k in common
+        if siteconfig._clean_hidden_on(old[k].get("hidden_on"))
+        != siteconfig._clean_hidden_on(new[k].get("hidden_on"))
+    )
     # FB-27 R3b: содержимое блока (текст, подпись, ссылка) — одно изменение на блок;
     # FB-33 M2e: смена вида (ключ блока при том же id) — тоже
     count += sum(

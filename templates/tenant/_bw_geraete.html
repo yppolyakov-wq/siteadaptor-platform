@@ -1,0 +1,24 @@
+{% load i18n %}{% comment %}FB-33 стопка 23, 23h (ответ владельца №1): «Zeigen auf» — на каких устройствах блок виден (флажок отмечен = показан; `hidden_on` = неотмеченные). Своя форма-операция `op=hidden_on` обычной отправкой, без скриптов то же: вне `FORMS` aufbau.js (нет data-schema-fields/list/setting — иначе `apply()` подменил бы op на update) и вне `APPLY_FORM_PARTS`. Последний флажок снять нельзя — держит сервер (отказ «devices»). Итог и отказ — здесь (`role="status"`/`role="alert"`), не в сообщениях страницы; после действия фокус на fieldset (`#schema-tab-geraete`).{% endcomment %}
+{% with dv=selected.devices %}
+<form method="post" class="mt-5 border-t border-gray-200 pt-3" data-schema-geraete>
+  {% csrf_token %}
+  {% include "tenant/_schema_keep.html" %}
+  <input type="hidden" name="ref" value="{{ selected.ref }}">
+  <input type="hidden" name="op" value="hidden_on">
+  <fieldset id="schema-tab-geraete" tabindex="-1" class="scroll-mt-20 focus:outline-none" aria-describedby="schema-geraete-hint{% if dv.error %} schema-geraete-error{% endif %}">
+    <legend class="text-sm font-bold text-gray-900">{% trans "Zeigen auf" %}</legend>
+    <p id="schema-geraete-hint" class="mt-1 text-xs text-gray-700">{% trans "Erst mit „Übernehmen“ gespeichert" %}</p>
+    {% if dv.error %}<p id="schema-geraete-error" role="alert" class="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900" data-schema-geraete-error>{{ dv.error }}</p>{% endif %}
+    <p role="status" class="text-sm font-semibold text-green-800" data-schema-geraete-said>{{ dv.said }}</p>
+    <div class="mt-2 grid grid-cols-1 sm:grid-cols-3 gap-1.5">
+      {% for d in dv.items %}
+      <label class="flex min-h-[44px] items-center gap-2 rounded-lg border border-gray-500 bg-white px-2 py-1.5 text-xs text-gray-800 hover:bg-gray-50" data-schema-geraet="{{ d.value }}">
+        <input type="checkbox" name="zeigen" value="{{ d.value }}"{% if d.shown %} checked{% endif %} class="h-4 w-4 shrink-0 rounded border-gray-500 text-indigo-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600">
+        <span class="min-w-0 break-words"><span class="font-semibold">{{ d.label }}</span> ({{ d.range }})</span>
+      </label>
+      {% endfor %}
+    </div>
+  </fieldset>
+  <button type="submit" class="ui-btn ui-btn-secondary mt-2 min-h-[44px]" aria-label="{% trans 'Übernehmen: Zeigen auf' %}" data-schema-geraete-apply>{% trans "Übernehmen" %}</button>
+</form>
+{% endwith %}

@@ -835,19 +835,28 @@ def _read_cblock_fields(post, bid: str, btype: str) -> dict:
     return {}
 
 
-def _stored_cblock_data(config: dict, bid: str) -> dict:
-    """FB-33 M3-5a (ревью): сохранённые данные C-блока `bid` (главная или страницы) — для
-    потолков ввода: присланное без изменений не режется. Нет блока — {}."""
+def _stored_cblock_row(config: dict, bid: str) -> dict:
+    """Сохранённая строка C-блока `bid` (главная или страницы); нет блока — {}."""
     rows = list(config.get("sections") or [])
     for blocks in (config.get("page_blocks") or {}).values():
         rows.extend(blocks or [])
-    row = next((r for r in rows if isinstance(r, dict) and r.get("id") == bid), None)
-    data = (row or {}).get("data")
+    return next((r for r in rows if isinstance(r, dict) and r.get("id") == bid), None) or {}
+
+
+def _stored_cblock_data(config: dict, bid: str) -> dict:
+    """FB-33 M3-5a (ревью): сохранённые данные C-блока `bid` (главная или страницы) — для
+    потолков ввода: присланное без изменений не режется. Нет блока — {}."""
+    data = _stored_cblock_row(config, bid).get("data")
     return data if isinstance(data, dict) else {}
 
 
 def _cblock_entry_from_post(
-    post, bid: str, btype: str, notes: list | None = None, stored: dict | None = None
+    post,
+    bid: str,
+    btype: str,
+    notes: list | None = None,
+    stored: dict | None = None,
+    hidden_on=None,
 ) -> dict:
     """UC6-7b: полный entry C-блока из POST-строки формы (data + width/pos/newline/
     visual) — общий для блоков главной (cb_id) и блоков страниц (pb_id); normalize
@@ -865,6 +874,9 @@ def _cblock_entry_from_post(
         "pos": post.get(f"pos_cb_{bid}", ""),
         # UC6-3a: принудительный перенос ряда узких блоков.
         "newline": post.get(f"newline_cb_{bid}") == "on",
+        # FB-33 ст.23 23h (Л60): «Zeigen auf» правит только окно блока — из СОХРАНЁННОЙ строки,
+        # не из формы (иначе сверка `structure_attempted` видела бы «попытку структуры»)
+        "hidden_on": list(hidden_on) if isinstance(hidden_on, list) else [],
         # UC6-6b: visual блока (normalize._clean_visual клампит;
         # фон — только при включённом тоггле, color-input шлёт всегда).
         "visual": {
@@ -2085,7 +2097,8 @@ _STUDIO_VIEW_CATEGORY_FIELDS = (
 def _studio_view_from_post(post, key: str, stored: dict) -> dict:
     """FB-33 M7d-fs: вид встроенной секции из формы Студии. Группы «Feinschliff» в форме нет:
     ни одного её поля в POST — вид «как сохранено» (грабля W0: «поля нет» не значит «сбросить»).
-    Поля прислала форма старой вкладки (до деплоя) — разбор прежний: что не отмечено, то снято."""
+    Поля прислала форма старой вкладки (до деплоя) — разбор прежний: что не отмечено, то снято
+    (кроме «скрыть на…» — стопка 23, 23h)."""
     from apps.tenants import siteconfig
 
     out = {k: copy.deepcopy(stored[k]) for k in _STUDIO_VIEW_KEYS if k in stored}
@@ -2096,9 +2109,11 @@ def _studio_view_from_post(post, key: str, stored: dict) -> dict:
         return out
     for k in _STUDIO_VIEW_KEYS:
         out.pop(k, None)
-    out["hidden_on"] = [
-        d for d in ("mobile", "tablet", "desktop") if post.get(f"hide_{d}_{key}") == "on"
-    ]
+    # FB-33 ст.23 23h (Л71): «скрыть на…» правит только окно блока («Zeigen auf») — `hide_*`
+    # старой вкладки не читаются, сохранённое остаётся (и слияние берёт его из сохранённой
+    # строки, `site_schema._OWNED_FIELDS`)
+    if "hidden_on" in stored:
+        out["hidden_on"] = copy.deepcopy(stored["hidden_on"])
     out["style"] = post.get(f"style_{key}", "")
     out["font"] = post.get(f"font_{key}", "")
     if key in siteconfig.GRID_SECTION_DEFAULTS:
@@ -2790,8 +2805,12 @@ def home_builder_view(request):
             except (TypeError, ValueError):
                 order = 999
             stored = _stored_cblock_data(config, bid)  # M3-5a: неизменённое не режется
+            hidden = _stored_cblock_row(config, bid).get("hidden_on")  # 23h: окно блока
             items.append(
-                (order, _cblock_entry_from_post(request.POST, bid, btype, save_notes, stored))
+                (
+                    order,
+                    _cblock_entry_from_post(request.POST, bid, btype, save_notes, stored, hidden),
+                )
             )
         items.sort(key=lambda row: row[0])
         # FB-27 R8: структура главной (порядок, состав, видимость, ширина) — как
@@ -2858,8 +2877,14 @@ def home_builder_view(request):
                 except (TypeError, ValueError):
                     order = 999
                 stored = _stored_cblock_data(config, bid)  # M3-5a: неизменённое не режется
+                hidden = _stored_cblock_row(config, bid).get("hidden_on")  # 23h: окно блока
                 pb_items.setdefault(host, []).append(
-                    (order, _cblock_entry_from_post(request.POST, bid, btype, save_notes, stored))
+                    (
+                        order,
+                        _cblock_entry_from_post(
+                            request.POST, bid, btype, save_notes, stored, hidden
+                        ),
+                    )
                 )
             # FB-27 R8: хосты, состав и порядок блоков страниц — как сохранено.
             posted_pages = {

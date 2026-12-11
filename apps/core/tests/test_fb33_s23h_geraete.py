@@ -92,7 +92,6 @@ def _post(b, *shown, ref="t1", **extra):
 # ───────── Л67: пять мест одной части (замок M3-0) ─────────
 
 
-@pytest.mark.xfail(strict=True, reason="23h: части «geraete» ещё нет")
 def test_part_lives_in_all_five_places():
     assert block_window.PANEL_KEYS["devices"] == "geraete"
     assert block_window.PART_TAB["geraete"] == "wie"
@@ -109,7 +108,6 @@ def test_part_lives_in_all_five_places():
 # ───────── окно без JS: форма, флажки, a11y ─────────
 
 
-@pytest.mark.xfail(strict=True, reason="23h: части «geraete» ещё нет")
 def test_window_part_is_a_fieldset_with_three_checkboxes():
     b = Browser(_shop())
     with translation.override("de"):
@@ -146,7 +144,6 @@ def test_window_part_is_a_fieldset_with_three_checkboxes():
     assert "focus-visible:outline-indigo-600" in part
 
 
-@pytest.mark.xfail(strict=True, reason="23h: части «geraete» ещё нет")
 def test_checkbox_checked_iff_device_not_hidden():
     b = Browser(_shop(_with(t1={"hidden_on": ["tablet"]})))
     part = _part(b.get("?seite=home&block=t1&tab=wie"))
@@ -155,7 +152,6 @@ def test_checkbox_checked_iff_device_not_hidden():
     assert "checked" not in boxes["tablet"]
 
 
-@pytest.mark.xfail(strict=True, reason="23h: части «geraete» ещё нет")
 def test_part_only_where_widths_are():
     cfg = siteconfig.normalize(CFG)
     rows = {b["ref"]: b for b in site_schema.blocks_for(cfg, "home", tenant=None)}
@@ -167,7 +163,6 @@ def test_part_only_where_widths_are():
 # ───────── операция `op=hidden_on` ─────────
 
 
-@pytest.mark.xfail(strict=True, reason="23h: операции hidden_on ещё нет")
 def test_op_writes_unchecked_devices_to_the_draft_then_the_site():
     b = Browser(_shop())
     resp, msgs = _post(b, "mobile", "desktop")
@@ -183,7 +178,6 @@ def test_op_writes_unchecked_devices_to_the_draft_then_the_site():
     assert "Übernommen." not in _part(b.get("?seite=home&block=t1&tab=wie"))
 
 
-@pytest.mark.xfail(strict=True, reason="23h: операции hidden_on ещё нет")
 def test_home_section_gets_the_same_op():
     b = Browser(_shop())
     _post(b, "mobile", ref="faq")
@@ -191,7 +185,6 @@ def test_home_section_gets_the_same_op():
     assert _saved(b.tenant, "faq")["hidden_on"] == ["tablet", "desktop"]
 
 
-@pytest.mark.xfail(strict=True, reason="23h: отказ devices ещё внутри части не говорится")
 def test_empty_set_is_refused_inside_the_part():
     b = Browser(_shop(_with(t1={"hidden_on": ["tablet"]})))
     resp, msgs = _post(b)
@@ -220,7 +213,6 @@ def test_foreign_token_is_refused_and_nothing_changes():
     assert row is None or row["hidden_on"] == []
 
 
-@pytest.mark.xfail(strict=True, reason="23h: операции hidden_on ещё нет")
 def test_repeat_with_the_same_set_changes_nothing():
     b = Browser(_shop())
     _post(b, "mobile", "tablet")
@@ -237,7 +229,6 @@ def _items():
     return [copy.deepcopy(r) for r in siteconfig.normalize(CFG)["sections"]]
 
 
-@pytest.mark.xfail(strict=True, reason="23h: операции hidden_on ещё нет")
 def test_mutate_writes_only_known_devices():
     items = _items()
     site_schema.mutate(items, "home", "hidden_on", ref="t1", value="desktop")
@@ -277,7 +268,6 @@ def test_rueckruf_only_hide_has_no_part():
     assert rows["r1"]["only_hide"] and not rows["r1"].get("devices")
 
 
-@pytest.mark.xfail(strict=True, reason="23h: части «geraete» ещё нет")
 def test_second_rueckruf_gets_the_part():
     rows = [{"key": "rueckruf", "id": "r1"}, {"key": "rueckruf", "id": "r2"}]
     cfg = siteconfig.normalize({"page_blocks": {"anfrage": rows}})
@@ -288,7 +278,6 @@ def test_second_rueckruf_gets_the_part():
 # ───────── отмена, сброс ─────────
 
 
-@pytest.mark.xfail(strict=True, reason="23h: операции hidden_on ещё нет")
 def test_cancel_of_the_window_reverts_hidden_on():
     b = Browser(_shop())
     token = _token(b.get("?seite=home&block=t1&tab=wie"))
@@ -299,7 +288,6 @@ def test_cancel_of_the_window_reverts_hidden_on():
     assert row is None or row["hidden_on"] == []
 
 
-@pytest.mark.xfail(strict=True, reason="23h: операции hidden_on ещё нет")
 def test_discarded_draft_keeps_the_site():
     b = Browser(_shop(_with(t1={"hidden_on": ["mobile"]})))
     _post(b, "mobile", "tablet", "desktop")
@@ -309,7 +297,6 @@ def test_discarded_draft_keeps_the_site():
     assert _saved(b.tenant, "t1")["hidden_on"] == ["mobile"]
 
 
-@pytest.mark.xfail(strict=True, reason="23h: операции hidden_on ещё нет")
 def test_draft_preview_shows_the_draft_value():
     b = Browser(_shop())
     _post(b, "desktop")
@@ -332,7 +319,6 @@ def test_hash_without_hidden_on_is_unchanged():
     assert site_schema.structure_hash(CFG) == HASH_BEFORE
 
 
-@pytest.mark.xfail(strict=True, reason="23h: отпечаток ещё не видит hidden_on")
 def test_hash_sees_hidden_on():
     for ref in ("t1", "faq"):
         assert site_schema.structure_hash(_with(**{ref: {"hidden_on": ["mobile"]}})) != HASH_BEFORE
@@ -374,7 +360,6 @@ STUDIO_HOME = {
 }
 
 
-@pytest.mark.xfail(strict=True, reason="23h: Студия стирает hidden_on C-блока (Л60)")
 @pytest.mark.usefixtures("_urlconf")
 def test_studio_save_keeps_hidden_on_of_a_block_without_structure_note():
     tenant = _shop(_with(t1={"hidden_on": ["mobile"]}))
@@ -383,7 +368,6 @@ def test_studio_save_keeps_hidden_on_of_a_block_without_structure_note():
     assert not any(STRUCTURE_NOTE in m for m in msgs), msgs
 
 
-@pytest.mark.xfail(strict=True, reason="23h: Студия стирает hidden_on C-блока страницы (Л60)")
 @pytest.mark.usefixtures("_urlconf")
 def test_studio_save_keeps_hidden_on_of_a_page_block_without_structure_note():
     cfg = copy.deepcopy(CFG)
@@ -405,7 +389,6 @@ def test_studio_save_keeps_hidden_on_of_a_page_block_without_structure_note():
     assert not any(STRUCTURE_NOTE in m for m in msgs), msgs
 
 
-@pytest.mark.xfail(strict=True, reason="23h: старые hide_* Студии ещё пишут hidden_on (Л71)")
 @pytest.mark.usefixtures("_urlconf")
 def test_old_studio_tab_hide_fields_are_ignored():
     tenant = _shop(_with(faq={"hidden_on": ["mobile"]}))
@@ -423,7 +406,6 @@ def test_studio_save_without_hidden_on_has_no_structure_note():
 # ───────── Л66: метка «скрыт на …» в строке схемы ─────────
 
 
-@pytest.mark.xfail(strict=True, reason="23h: метки ещё нет")
 def test_row_label_inside_the_description_span():
     b = Browser(_shop(_with(bt1={"hidden_on": ["mobile", "desktop"]})))
     html = b.get("?seite=home")
@@ -440,7 +422,6 @@ def test_row_label_inside_the_description_span():
     ).group(1)
 
 
-@pytest.mark.xfail(strict=True, reason="23h: метки ещё нет")
 def test_row_without_widths_shows_the_label_but_no_part():
     """Решение координатора №6: метка — правда о витрине; снять негде (roadmap 23h-label-no-widths)."""
     cfg = siteconfig.normalize(_with(hero={"hidden_on": ["mobile"]}))
@@ -450,7 +431,6 @@ def test_row_without_widths_shows_the_label_but_no_part():
     assert not rows["hero"]["devices"]
 
 
-@pytest.mark.xfail(strict=True, reason="23h: части «geraete» ещё нет")
 def test_broken_value_of_one_record():
     cfg = _with(t1={"hidden_on": "mobile"}, bt1={"hidden_on": ["main", "tablet", 3]})
     cfg["sections"][1]["hidden_on"] = None  # faq
@@ -458,10 +438,9 @@ def test_broken_value_of_one_record():
     part = _part(b.get("?seite=home&block=t1&tab=wie"))
     assert part.count(" checked") == 3
     html = b.get("?seite=home")
-    assert "auf Tablet ausgeblendet" in html and html.count("ausgeblendet</span>") == 1
+    assert "auf Tablet ausgeblendet" in html and html.count("data-schema-hidden-on") == 1
 
 
-@pytest.mark.xfail(strict=True, reason="23h: части «geraete» ещё нет")
 @pytest.mark.parametrize(
     ("lang", "words"),
     [
@@ -506,7 +485,6 @@ def test_staff_without_website_key_gets_403(monkeypatch):
     assert resp.status_code == 403
 
 
-@pytest.mark.xfail(strict=True, reason="23h: операции hidden_on ещё нет")
 def test_object_page_without_object_right_is_refused(monkeypatch):
     from django.db import connection
 

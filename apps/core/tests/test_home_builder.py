@@ -1331,7 +1331,6 @@ def test_home_builder_get_renders_block_template_library():
     assert "use_block_template:tplA" in body and "Greeting" in body
 
 
-@pytest.mark.xfail(strict=True, reason="23h: hide_* старой вкладки ещё пишут hidden_on (Л71)")
 def test_home_builder_ignores_old_hide_fields_and_keeps_hidden_on():
     """FB-33 ст.23 23h (Л71, осознанная переписка SE-3c-mid): «скрыть на…» правит только окно
     блока («Zeigen auf»); чекбоксы 📱/▭/🖥 старой вкладки Студии игнорируются, сохранённое живо."""

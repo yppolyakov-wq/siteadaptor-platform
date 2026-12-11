@@ -42,6 +42,9 @@ PART_TAB: dict[str, str] = {
     "pagelink": "wie",  # FB-33 M5b-2 (A-H1): у списка без своего вида — ссылка на ★-строку
     "card_pick": "karte",  # FB-33 M3-4 (M0-2): форма карточки — только подходящие виду
     "platz": "wie",  # ширина и ряд — секция «Platz» (решение владельца)
+    # FB-33 ст.23 23h (ответ владельца №1): «Zeigen auf» — под «Platz» своей формой-операцией
+    # `op=hidden_on` (не применяемая форма вкладки, не в `APPLY_FORM_PARTS`)
+    "geraete": "wie",
     "hometext": "texte",  # FB-33 стопка 15 M5e-1b: тексты секции главной (те же, что в Студии)
     "usp": "texte",  # пункты полосы доверия
     "faq": "texte",  # FB-33 M3-5b: вопросы FAQ (общие для всех страниц)
@@ -70,6 +73,7 @@ PART_ORDER = (
     "formfields",
     "formlink",
     "platz",
+    "geraete",
     "hometext",
     "usp",
     "faq",
@@ -129,6 +133,7 @@ PANEL_KEYS: dict[str, str] = {
     "noinput": "noinput",
     "widths": "platz",
     "width_tiles": "platz",  # FB-33 M3-3b: те же ширины плитками (M0-8)
+    "devices": "geraete",  # FB-33 ст.23 23h: флажки «Zeigen auf» (`site_schema.devices_part`)
     "carrier": "settings",
     "setting_row": "settings",
     "form_spec": "formfields",  # FB-33 M2i-5 (`fields` занято формой блока)
@@ -169,6 +174,7 @@ ROW_KEYS = frozenset(
         "can_hide",  # FB-33 M5c-2: «Ausblenden» в «⋯» — по правилу `mutate`
         "num",  # FB-33 M5c-2: номер строки схемы (только показ)
         "no_gear",  # FB-33 ст.21 (21d2): у строк полос акций нет ⚙ (своих настроек нет)
+        "hidden_label",  # FB-33 ст.23 23h: метка «скрыт на …» в строке схемы (Л66)
     }
 )
 
@@ -203,6 +209,7 @@ def parts(selected: dict | None, ctx: dict) -> list[str]:
         "listlink": bool(selected.get("list_link")),
         "fields": bool(selected.get("fields")),
         "platz": bool(selected.get("widths")),
+        "geraete": bool(selected.get("devices")),
         "hometext": bool(selected.get("home_texts")),
         "usp": bool(selected.get("usp")),
         "faq": bool(selected.get("faq_items")),

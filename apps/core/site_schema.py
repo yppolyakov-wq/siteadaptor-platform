@@ -24,7 +24,7 @@ from fractions import Fraction
 from django.db import DatabaseError, transaction
 from django.urls import NoReverseMatch, reverse
 from django.utils.translation import gettext as _
-from django.utils.translation import gettext_lazy
+from django.utils.translation import gettext_lazy, pgettext_lazy
 
 from apps.core import block_catalog, studio_pages
 from apps.core import detail_parts as _sec_parts
@@ -251,6 +251,9 @@ def structure_hash(config) -> str:
             [s.get(f) for f in _STRUCT_FIELDS]
             + ([s.get("data")] if s.get("key") in OWNED_DATA_KINDS else [])
             + ([s.get(f) for f in BUILTIN_OWNED_FIELDS] if _is_builtin_list(s) else [])
+            # FB-33 ст.23 23h (Л61): «Zeigen auf» — только непустым: у сайтов без него
+            # отпечаток прежний, открытые вкладки Студии после выката не получают отказ
+            + ([{"hidden_on": s["hidden_on"]}] if s.get("hidden_on") else [])
             for s in (items or [])
             if isinstance(s, dict)
         ]
@@ -274,7 +277,9 @@ def structure_hash(config) -> str:
 #: что видит отпечаток структуры, кроме состава и порядка — их задаёт сам список).
 #: Положение узкого блока (`pos`: слева/по центру/справа) остаётся виду Студии: в
 #: «Seitenaufbau» для него контрола нет.
-_OWNED_FIELDS = ("enabled", "width", "newline")
+#: FB-33 ст.23 23h (Л60, Л71): и «Zeigen auf» (`hidden_on`) — его правит только окно блока; форма
+#: Студии (в том числе старая вкладка с `hide_*`) его не пишет и не стирает.
+_OWNED_FIELDS = ("enabled", "width", "newline", "hidden_on")
 
 
 def page_embeddable(page, host: str) -> bool:
@@ -475,6 +480,8 @@ def merge_structure(
 
 
 def _structure_signature(items: list, only: set | None = None) -> list:
+    from apps.tenants import siteconfig
+
     out = []
     for item in items or []:
         if not isinstance(item, dict) or item.get("key") == "main":
@@ -488,6 +495,9 @@ def _structure_signature(items: list, only: set | None = None) -> list:
             item.get("width") or "contained",
             bool(item.get("newline")),
         ]
+        hidden = siteconfig._clean_hidden_on(item.get("hidden_on"))
+        if hidden:  # FB-33 ст.23 23h: только непустым, как в `structure_hash`
+            row.append(hidden)
         out.append(row)
     return out
 
@@ -1787,6 +1797,10 @@ def blocks_for(
                 if cblock or (home_section(item) and not _detail_label(host, item))
                 else [],
                 "width_value": item.get("width") or "contained",
+                # FB-33 ст.23 23h: «Zeigen auf» — часть окна (условие `widths`, Л69) и метка
+                # «скрыт на …» в строке (Л66; и у строки без ширин — правда о витрине)
+                "devices": devices_part(items, item, host),
+                "hidden_label": "" if main else hidden_label(item),
                 "fields": panel_fields(item)
                 if cblock
                 else section_style_fields(item) or section_view_fields(config, host, item),
@@ -1875,6 +1889,8 @@ def blocks_for(
         b.setdefault("flex", 12)
         b.setdefault("widths", [])
         b.setdefault("width_value", "contained")
+        b.setdefault("devices", {})
+        b.setdefault("hidden_label", "")
         b.setdefault("fields", [])
         b.setdefault("list_data", None)
         b.setdefault("narrow", False)
@@ -2932,6 +2948,60 @@ def width_choices(item: dict) -> list[tuple[str, str]]:
         allowed.append(current)
     labels = {"contained": str(_("Ganz")), "full": str(_("Randlos")), **WIDTH_LABELS}
     return [(v, labels.get(v, v)) for v in allowed]
+
+
+#: FB-33 ст.23 23h (ответ владельца №1): устройства «Zeigen auf» в порядке
+#: `siteconfig._DEVICES` — подпись и ширины экрана (границы классов `_section_block.html`)
+DEVICE_LABELS = {
+    "mobile": (pgettext_lazy("device", "Telefon"), gettext_lazy("bis 639 px")),
+    "tablet": (pgettext_lazy("device", "Tablet"), gettext_lazy("640–1023 px")),
+    "desktop": (pgettext_lazy("device", "Computer"), gettext_lazy("ab 1024 px")),
+}
+
+
+def devices_allowed(items: list, item: dict, host: str) -> bool:
+    """FB-33 ст.23 23h: у строки есть «Zeigen auf» — то же условие, что у ширин строки (Л69:
+    свой блок или секция главной, ширину можно выбрать), кроме единственной «Rückruf» на
+    «Anfrage» (Л63: её только скрывают, `rueckruf_visible_row` ищет её видимой везде)."""
+    from apps.tenants import siteconfig
+
+    if not isinstance(item, dict) or siteconfig.is_main_marker(item):
+        return False
+    if not (item.get("id") or (home_section(item) and not _detail_label(host, item))):
+        return False
+    return bool(width_choices(item)) and not _is_last_default_block(items, item, host or "")
+
+
+def devices_part(items: list, item: dict, host: str) -> dict:
+    """Модель части «Zeigen auf»: {items: [{value, label, range, shown}]}; {} — части нет.
+    Флажок отмечен ⇔ устройства нет в `hidden_on`."""
+    from apps.tenants import siteconfig
+
+    if not devices_allowed(items, item, host):
+        return {}
+    hidden = siteconfig._clean_hidden_on(item.get("hidden_on"))
+    return {
+        "items": [
+            {
+                "value": d,
+                "label": str(DEVICE_LABELS[d][0]),
+                "range": str(DEVICE_LABELS[d][1]),
+                "shown": d not in hidden,
+            }
+            for d in siteconfig._DEVICES
+        ]
+    }
+
+
+def hidden_label(item: dict) -> str:
+    """Метка строки схемы «auf Telefon, Computer ausgeblendet»; "" — блок виден везде."""
+    from apps.tenants import siteconfig
+
+    hidden = siteconfig._clean_hidden_on(item.get("hidden_on"))
+    if not hidden:
+        return ""
+    names = ", ".join(str(DEVICE_LABELS[d][0]) for d in hidden)
+    return _("auf %(devices)s ausgeblendet") % {"devices": names}
 
 
 def width_names() -> dict[str, str]:
@@ -4728,6 +4798,18 @@ def mutate(
         _beside(items, idx, value)
     elif op == "own_row":
         _own_row(items, idx)
+    elif op == "hidden_on":
+        # FB-33 ст.23 23h (ответ владельца №1, Л73): «Zeigen auf» — `value` — отмеченные
+        # устройства через пробел; скрыты — неотмеченные. Чужое значение — отказ, ни одного —
+        # отказ «devices» (последний флажок снять нельзя; значение не меняется)
+        if not devices_allowed(items, item, rows_host):
+            raise SchemaError("fixed")
+        shown = value.split()
+        if any(d not in siteconfig._DEVICES for d in shown):
+            raise SchemaError("op")
+        if not shown:
+            raise SchemaError("devices")
+        item["hidden_on"] = [d for d in siteconfig._DEVICES if d not in shown]
     elif op == "newline":
         if (
             main

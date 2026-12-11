@@ -172,6 +172,9 @@ def _linked_refs(request, tenant, code: str) -> set[str]:
 
 #: стопка 15 M5e-1b: ошибка поля окна «Texte» в сессии
 _HTX_ERROR = home_texts.ERROR_KEY
+#: FB-33 ст.23 23h (ревью плана §13, a11y HIGH): итог и отказ «Zeigen auf» — внутри части окна
+#: (`role="status"`/`role="alert"`), один раз: {"ref", "said"|"error"}; не в messages страницы
+_GERAETE_SAID = "aufbau_geraete_said"
 
 
 def _url(code: str, block: str = "", keep: dict | None = None) -> str:
@@ -512,7 +515,10 @@ def site_schema_view(request):
                     op,
                     ref=ref,
                     block_type=request.POST.get("type", ""),
-                    value=pick_value or request.POST.get("value", ""),
+                    # FB-33 ст.23 23h: «Zeigen auf» — отмеченные флажки одним значением
+                    value=" ".join(request.POST.getlist("zeigen"))
+                    if op == "hidden_on"
+                    else pick_value or request.POST.get("value", ""),
                     # Сентинел панели: без него поля не читаются (кнопки «выше/ниже»
                     # той же страницы не должны стирать текст блока).
                     fields=_panel_fields(request.POST),
@@ -523,6 +529,8 @@ def site_schema_view(request):
                     # ревью L3: правка строкой — окно этого блока «Abbrechen» её не откатит
                     row_edit=row_form,
                 )
+                if op == "hidden_on":  # FB-33 ст.23 23h: итог — живой областью части окна
+                    request.session[_GERAETE_SAID] = {"ref": ref, "said": _("Übernommen.")}
                 # стопка 15 M5e-1b (a11y A2): отказ поля окна — `role="alert"` с именем поля
                 field_error = (request.session.get(_HTX_ERROR) or {}).get("msg")
                 for note in notes:
@@ -569,6 +577,12 @@ def site_schema_view(request):
                 )
             elif exc.args and exc.args[0] == "rights":
                 messages.error(request, _rights_note(code))
+            elif exc.args and exc.args[0] == "devices":
+                # FB-33 ст.23 23h (Л73): последний флажок «Zeigen auf» — внутри части окна
+                request.session[_GERAETE_SAID] = {
+                    "ref": ref,
+                    "error": _("Mindestens ein Gerät muss ausgewählt bleiben – nichts geändert"),
+                }
             elif exc.args and exc.args[0] == "page":
                 # ревью a11y M2: объект или группу удалили, пока страница была открыта
                 messages.error(
@@ -745,6 +759,9 @@ def site_schema_view(request):
         if op == "places" and applied and "#" in target:
             # FB-33 M3-6 (a11y ревью): после кнопки «Wo zeigen» фокус — на её заголовок
             target = f"{target.split('#', 1)[0]}#schema-tab-places"
+        if op == "hidden_on" and ref and not closed:
+            # FB-33 ст.23 23h: после «Übernehmen» (и отказа) фокус — на «Zeigen auf» части
+            target = f"{target.split('#', 1)[0]}#schema-tab-geraete"
         if op == "setting" and "#" in target:
             # Настройка, которую только что меняли, остаётся раскрытой.
             base, anchor = target.split("#", 1)
@@ -932,6 +949,14 @@ def site_schema_view(request):
     from apps.core import legal_buttons, window_banner
 
     window_banner.decorate(selected, config, draft, request)
+    geraete = request.session.pop(_GERAETE_SAID, None)  # FB-33 ст.23 23h: один раз
+    if selected and selected.get("devices") and isinstance(geraete, dict):
+        if geraete.get("ref") == selected.get("ref"):
+            selected["devices"] = {
+                **selected["devices"],
+                "said": str(geraete.get("said") or ""),
+                "error": str(geraete.get("error") or ""),
+            }
     page_window.decorate(selected, config, current.host if current else "", code)
     legal_buttons.decorate(selected, current.host if current else "", config)
     for view_key in ("catview", "mainview", "groupview"):

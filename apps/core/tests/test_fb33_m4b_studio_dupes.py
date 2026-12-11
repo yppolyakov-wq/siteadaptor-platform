@@ -143,7 +143,6 @@ def _row(cfg, key, ident="key"):
 # ───────────── CH: характеристика — Студия по-прежнему пишет своё ─────────────
 
 
-@pytest.mark.xfail(strict=True, reason="23h: hide_* старой вкладки ещё пишут hidden_on (Л71)")
 def test_studio_still_writes_texts_and_old_tab_fine_tuning():
     """FB-33 M7d-fs (осознанная переписка): тексты — из формы; форма старой вкладки с
     «Feinschliff» пишется как раньше, а «Tempo» блока «Liste» Студия больше не пишет."""
