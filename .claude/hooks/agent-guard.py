@@ -319,8 +319,12 @@ def _note(payload: dict, kind: str, command: str) -> None:
         return
     try:
         path = _journal_path(transcript)
+        # T-51: папку `<сессия>/` создаёт первый субагент или большой вывод; у сессии без них её нет —
+        # событие терялось молча. Создаём сами, но только рядом с настоящим файлом сессии.
         if not path.parent.is_dir():
-            return
+            if not pathlib.Path(transcript).is_file():
+                return
+            path.parent.mkdir(exist_ok=True)
         row = {
             "at": datetime.datetime.now(datetime.UTC).isoformat(timespec="seconds"),
             "kind": kind,
@@ -369,8 +373,13 @@ def _role(row: dict) -> str:
 def report(transcript: str) -> str:
     """Счёт отказов и предупреждений по видам и ролям — абзац для передачи (T-44)."""
     rows = journal(transcript)
-    where = _journal_path(transcript) if transcript else "не найден"
-    out = [f"Перехватчик `agent-guard`: событий {len(rows)} (журнал `{where}`)."]
+    if not transcript:
+        where = "журнал сессии не найден"
+    elif _journal_path(transcript).is_file():
+        where = f"журнал `{_journal_path(transcript)}`"
+    else:  # T-51: файл журнала появляется с первым событием — его отсутствие не сбой
+        where = f"сессия `{transcript}`: файла журнала нет — событий не было"
+    out = [f"Перехватчик `agent-guard`: событий {len(rows)} ({where})."]
     for kind, label in _KINDS:
         mine = [r for r in rows if r.get("kind") == kind]
         parts = [
@@ -425,12 +434,20 @@ def _decide(payload: dict):
 
 
 def _latest_session() -> str:
-    """Журнал сессии с самым свежим журналом перехватчика — для `--report` без аргумента."""
-    found = sorted(
-        (pathlib.Path.home() / ".claude" / "projects").glob("*/*/agent-guard.jsonl"),
-        key=lambda p: p.stat().st_mtime,
-    )
-    return str(found[-1].parent) + ".jsonl" if found else ""
+    """Файл текущей сессии — для `--report` без аргумента.
+
+    T-51: раньше искался самый свежий ФАЙЛ ЖУРНАЛА; его нет, пока не случилось первое событие, — отчёт
+    отвечал «журнал не найден» (сессии 23-3 и 23-5 стопки 23), а при чужом журнале в том же доме показал
+    бы чужой счёт. Теперь: сессия из `CLAUDE_CODE_SESSION_ID`, иначе самый свежий файл сессии.
+    """
+    projects = pathlib.Path.home() / ".claude" / "projects"
+    current = os.environ.get("CLAUDE_CODE_SESSION_ID", "")
+    if current and "/" not in current:
+        named = sorted(projects.glob(f"*/{current}.jsonl"))
+        if named:
+            return str(named[0])
+    found = sorted(projects.glob("*/*.jsonl"), key=lambda p: p.stat().st_mtime)
+    return str(found[-1]) if found else ""
 
 
 def main() -> int:

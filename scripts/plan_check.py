@@ -404,13 +404,35 @@ def plan_path(plan: str) -> str:
     return str(path.relative_to(ROOT)) if path.is_relative_to(ROOT) else ""
 
 
-def verify(slices: list[Slice], touched: dict[str, list[str]], plan: str = "") -> list[str]:
+def verify(
+    slices: list[Slice],
+    touched: dict[str, list[str]],
+    plan: str = "",
+    notes: list[str] | None = None,
+) -> list[str]:
     """Что срез тронул сверх заявленного и где прогноз эталонов не сошёлся (ПОСЛЕ кода).
 
     Сам план (`plan`) срез правит по `--add` — дописывает файлы в свою строку (T-19.2); вписать план
     в строки параллельных срезов нельзя — это «делят файл» у `check`. Поэтому файл плана не в счёт."""
     out = []
+    notes = [] if notes is None else notes
     reserved = [f for s in slices for f in s.shared]
+
+    def prepared_for(s: Slice, f: str) -> str:
+        """Срез той же ветки, который этот файл СОЗДАЁТ (`+файл` в его строке), или пусто (T-50).
+
+        Срезы одной ветки идут друг за другом, и заготовка следующего (стенд, замок) попадает в коммит
+        с темой предыдущего. Файл уже чей-то: дописать его в план нельзя (`--add` — «делят файл»),
+        вернуть — тоже. Правка СУЩЕСТВУЮЩЕГО чужого файла и файл среза другой ветки — по-прежнему находка.
+        """
+        ref = branch_ref(s.branch)
+        for o in slices:
+            if o is s or not ref or branch_ref(o.branch) != ref:
+                continue
+            if any(x.new and x.matches(f) for x in o.own):
+                return o.name
+        return ""
+
     for s in slices:
         files = touched.get(s.name)
         if files is None:
@@ -434,6 +456,13 @@ def verify(slices: list[Slice], touched: dict[str, list[str]], plan: str = "") -
             if any(r.matches(f) for r in reserved) and not any(o.matches(f) for o in s.shared):
                 out.append(f"{s.name}: тронул общий файл {f} — его правит только координатор")
             elif not any(o.matches(f) for o in s.own + s.shared):
+                owner = prepared_for(s, f)
+                if owner:
+                    notes.append(
+                        f"{s.name}: тронул {f} — новый файл среза {owner} той же ветки "
+                        "(заготовка, не находка)"
+                    )
+                    continue
                 out.append(f"{s.name}: тронул {f} вне плана — дописать в план или вернуть")
         # T-43: прогноз — верхняя граница (его считают grep-ом с запасом); находка — только «больше»
         if s.goldens is not None and len(goldens) > s.goldens:
@@ -629,7 +658,7 @@ def main() -> int:
         skipped = [s.name for s in slices if not s.branch]
         notes: list[str] = []
         touched, unreadable = touched_by_slice(slices, args.base, notes=notes)
-        found += unreadable + verify(slices, touched, plan_path(args.plan))
+        found += unreadable + verify(slices, touched, plan_path(args.plan), notes=notes)
         for note in notes:
             print("· " + note)
         if skipped:

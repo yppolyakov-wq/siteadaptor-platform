@@ -7,6 +7,7 @@
     uv run python scripts/preflight.py --fast     # без pytest (ruff, i18n, CSS)
     uv run python scripts/preflight.py --slice    # исполнитель среза: быстрое и свои тесты (T-16)
     uv run python scripts/preflight.py --plan     # только показать, что будет запущено
+    uv run python scripts/preflight.py --slice --verbose  # срез с полным выводом, как раньше
     uv run python scripts/preflight.py --jobs 0   # pytest в один процесс (по умолчанию 4)
     uv run python scripts/preflight.py --base origin/claude/x
 
@@ -16,6 +17,9 @@
 
 Таблица «путь → проверки» — чистая функция `plan()`, замок
 `apps/core/tests/test_preflight_plan.py`.
+
+`--slice` молчит (T-49): итог в несколько строк, у упавшего шага — только упавшее, с обрезкой;
+полный вывод команд — в файле, путь печатается последней строкой.
 """
 
 import argparse
@@ -27,6 +31,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 
@@ -290,6 +295,33 @@ SLICE_NOTE = (
 )
 
 
+# Эталоны окна блока (T-49). FB-33 стопка 23, сессия 23-6: срез 23e правил `window_parts.py` и
+# `_bw_*.html`, набор среза эталоны окна не взял — два красных CI подряд. Набор окна — 12 файлов,
+# 434 теста, 65 с в 4 процесса (замер 2026-12-11): в пятиминутное окно исполнителя помещается, так что
+# при правке источника окна срез гоняет их сам. Остальные эталоны по-прежнему гоняет CI.
+# Источники — префиксы путей: разметка окна и код, который её собирает. Новый модуль окна — строкой сюда.
+WINDOW_SOURCES = (
+    "templates/tenant/_bw_",
+    "templates/tenant/_block_window",
+    "templates/tenant/_schema_",
+    "templates/tenant/site_schema",
+    "apps/core/block_window.py",
+    "apps/core/window_parts.py",
+    "apps/core/checkout_window.py",
+    "apps/core/block_i18n.py",
+    "apps/core/form_spec.py",
+    "apps/core/site_schema_views.py",
+)
+# Случаи окна (страница, блок, вкладка) заданы здесь; тест с эталонами, который их берёт, — эталон окна.
+WINDOW_CASES = "apps/core/tests/test_fb33_m3_window_before.py"
+
+
+def window_goldens() -> set[str]:
+    """Тесты эталонов окна: модуль случаев окна и тесты с эталонами, которые берут случаи из него."""
+    name = pathlib.PurePosixPath(WINDOW_CASES).stem
+    return {WINDOW_CASES} | (_tests_mentioning(name) & _tests_mentioning("golden"))
+
+
 # Тесты изменённого файла по справке `codemap` (T-19). Файл, у которого их больше потолка
 # (`apps/core/views.py` — 191), срез не гоняет: это уже не «свои тесты», их проверит CI.
 # T-38: потолок был 40 — срез S1 стопки 20 не гонял 140 тестов `site_schema.py`, два красных CI на
@@ -376,6 +408,7 @@ def slice_plan(
     exists=lambda path: (ROOT / path).is_file(),
     related=None,
     importing_tests=importing_tests,
+    window_goldens=window_goldens,
 ) -> Plan:
     """Набор исполнителя среза (T-16): линт, переводы, изменённые тесты и статические замки шаблонов.
 
@@ -410,6 +443,8 @@ def slice_plan(
     if any(f.startswith("apps/") and f.endswith(".py") for f in files):
         targets.update(SOURCE_SCANNERS)
     targets.update(importing_tests([f for f in files if _is_test_file(f) and exists(f)]))
+    if any(f.startswith(WINDOW_SOURCES) for f in files):
+        targets.update(window_goldens())
     for f, tests in sorted((related(files) if related else {}).items()):
         if len(tests) <= SLICE_FILE_CAP:
             targets.update(tests)
@@ -512,6 +547,80 @@ def _run(cmd: list[str]) -> bool:
     return subprocess.run(cmd, cwd=ROOT).returncode == 0
 
 
+# Тихий вывод среза (T-49). Замер 2026-12-11 на срезе 23e: один запуск `--slice` — 21,7 КБ при успехе
+# и 24,3 КБ при падении (список сотни целей дважды, точки, предупреждения) — и так каждый запуск.
+LINE_MAX = 200
+FAIL_LINES_MAX = 30
+TAIL_LINES = 15
+
+
+def _run_quiet(cmd: list[str], log: pathlib.Path) -> tuple[bool, str]:
+    """Команда без вывода в ленту: всё, что она напечатала, — в файл `log` и в ответ."""
+    done = subprocess.run(
+        cmd, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace"
+    )
+    with log.open("a", encoding="utf-8") as fh:
+        fh.write("$ " + " ".join(cmd) + "\n" + done.stdout + f"[код выхода {done.returncode}]\n\n")
+    return done.returncode == 0, done.stdout
+
+
+def _clip(line: str) -> str:
+    return line if len(line) <= LINE_MAX else line[: LINE_MAX - 1] + "…"
+
+
+def pytest_summary(out: str) -> str:
+    """Последняя строка pytest со счётом («2 failed, 668 passed … in 97s») без рамки из `=`."""
+    for line in reversed(out.splitlines()):
+        text = line.strip("= \t")
+        if re.match(
+            r"\d+ (passed|failed|errors?|skipped|xfailed|xpassed|deselected|warnings?)\b", text
+        ):
+            return text
+    return ""
+
+
+def failure_excerpt(name: str, out: str) -> list[str]:
+    """Что показать от упавшего шага: у pytest — строки FAILED/ERROR, у остальных — хвост вывода.
+
+    Строки режутся до `LINE_MAX`, число строк — до потолка; сколько не показано — сказано числом.
+    """
+    lines = [line for line in out.splitlines() if line.strip() and "UV_NATIVE_TLS" not in line]
+    if name == "pytest":
+        bad = [line for line in lines if line.startswith(("FAILED ", "ERROR "))]
+        if bad:
+            rest = len(bad) - FAIL_LINES_MAX
+            return [_clip(line) for line in bad[:FAIL_LINES_MAX]] + (
+                [f"… ещё {rest} — в полном выводе"] if rest > 0 else []
+            )
+    return [_clip(line) for line in lines[-TAIL_LINES:]]
+
+
+def header_lines(n_files: int, base: str, p: Plan, brief: bool, listing: bool) -> list[str]:
+    """Шапка запуска. `brief` (срез) — сканеры исходников одним числом; без `listing` — только счёт."""
+    out = [
+        f"preflight: {n_files} изменённых путей относительно {base}",
+        "  шаги: " + ", ".join(p.steps),
+    ]
+    if p.pytest_targets:
+        flag = "  [--create-db]" if p.create_db else ""
+        scanners = [t for t in p.pytest_targets if t in SOURCE_SCANNERS]
+        rest = [t for t in p.pytest_targets if t not in SOURCE_SCANNERS]
+        if not brief:
+            out.append("  pytest: " + " ".join(p.pytest_targets) + flag)
+        elif listing:
+            out.append(
+                f"  pytest: {len(p.pytest_targets)} целей — {len(scanners)} сканеров исходников "
+                f"(`SOURCE_SCANNERS`) и: " + " ".join(rest) + flag
+            )
+        else:
+            out.append(
+                f"  pytest: {len(p.pytest_targets)} целей ({len(scanners)} сканеров исходников, "
+                f"{len(rest)} своих и связанных; список — `--plan`)" + flag
+            )
+    # Замечания тихого запуска печатает итог — один раз, а не дважды.
+    return out + ([f"  ! {note}" for note in p.notes] if listing or not brief else [])
+
+
 def _css() -> tuple[bool, str]:
     if not shutil.which("npm"):
         return False, "npm не найден — свежесть app.css не проверена"
@@ -540,6 +649,9 @@ def main() -> int:
         help="исполнитель среза: быстрые проверки и свои тесты; полный прогон — CI на ветке среза",
     )
     ap.add_argument("--plan", action="store_true", help="только показать набор проверок")
+    ap.add_argument(
+        "--verbose", action="store_true", help="срез с полным выводом команд в ленту (как до T-49)"
+    )
     # Ядро с импортёрами в один процесс идёт больше 20 минут (замер 2026-11-21) — по умолчанию
     # как в рабочей практике срезов: 4 процесса, у каждого своя тест-БД. `--jobs 0` — в один.
     ap.add_argument("--jobs", type=int, default=4, help="pytest -n N (0 — в один процесс)")
@@ -547,54 +659,71 @@ def main() -> int:
 
     files = changed_files(args.base)
     p = slice_plan(files, related=related_tests) if args.slice else plan(files)
-    print(f"preflight: {len(files)} изменённых путей относительно {args.base}")
-    print("  шаги: " + ", ".join(p.steps))
-    if p.pytest_targets:
-        print(
-            "  pytest: " + " ".join(p.pytest_targets) + ("  [--create-db]" if p.create_db else "")
-        )
-    for note in p.notes:
-        print(f"  ! {note}")
+    quiet = args.slice and not args.verbose
+    for line in header_lines(len(files), args.base, p, brief=quiet, listing=args.plan):
+        print(line)
     if args.plan:
         return 0
 
+    log = pathlib.Path(tempfile.gettempdir()) / f"preflight-{os.getpid()}.log"
+    captured: list[str] = []
+
+    def run(cmd: list[str]) -> bool:
+        if not quiet:
+            return _run(cmd)
+        ok, out = _run_quiet(cmd, log)
+        captured.append(out)
+        return ok
+
     runners = {
-        "ruff_check": lambda: (_run(["uv", "run", "ruff", "check", "."]), ""),
-        "ruff_format": lambda: (_run(["uv", "run", "ruff", "format", "--check", "."]), ""),
+        "ruff_check": lambda: (run(["uv", "run", "ruff", "check", "."]), ""),
+        "ruff_format": lambda: (run(["uv", "run", "ruff", "format", "--check", "."]), ""),
         "i18n": lambda: (
-            _run(["uv", "run", "python", "scripts/i18n_quickcheck.py"])
-            and _run(["uv", "run", "python", "scripts/i18n_untranslated.py", "--check"]),
+            run(["uv", "run", "python", "scripts/i18n_quickcheck.py"])
+            and run(["uv", "run", "python", "scripts/i18n_untranslated.py", "--check"]),
             "",
         ),
-        "lock": lambda: (_run(["uv", "lock", "--check"]), ""),
+        "lock": lambda: (run(["uv", "lock", "--check"]), ""),
         "css": _css,
         "pytest": lambda: (
             (False, f"уже идёт другой pytest ({other_pytest()}) — на общей тест-БД не запускаю")
             if other_pytest()
             else (
-                _run(pytest_command(p, slice_jobs(p, args.jobs) if args.slice else args.jobs)),
+                run(pytest_command(p, slice_jobs(p, args.jobs) if args.slice else args.jobs)),
                 "",
             )
         ),
     }
     results: list[tuple[str, str, str]] = []
+    excerpts: dict[str, list[str]] = {}
     for name in p.steps:
         if name == "pytest" and args.fast:
             results.append((name, "–", "пропущен по --fast (не проверено)"))
             continue
-        print(f"\n== {name}", flush=True)
+        if not quiet:
+            print(f"\n== {name}", flush=True)
         if name == "pytest":
             built = compile_catalogs(stale_catalogs())
-            if built:
+            if built and not quiet:
                 print("  собраны .mo (не было или старше .po): " + ", ".join(built), flush=True)
+        captured.clear()
         ok, why = runners[name]()
+        out = "".join(captured)
+        if quiet and name == "pytest" and not why:
+            why = pytest_summary(out)
+        if quiet and not ok and out:
+            excerpts[name] = failure_excerpt(name, out)
         results.append((name, "✓" if ok else "✗", why))
 
     print("\npreflight — итог:")
     for name, mark, why in results:
         print(f"  {mark} {name}" + (f" — {why}" if why else ""))
+        for line in excerpts.get(name, ()):
+            print("      " + line)
     for note in p.notes:
         print(f"  ! {note}")
+    if quiet and log.is_file():
+        print(f"  полный вывод команд: {log}")
     failed = [n for n, mark, _ in results if mark == "✗"]
     if failed:
         print("НЕ пушить: " + ", ".join(failed))

@@ -266,7 +266,8 @@ def test_slice_takes_tests_of_changed_files_from_the_code_map():
 
 def test_slice_without_the_code_map_keeps_the_old_set():
     mod = _mod()
-    assert mod.slice_plan(["apps/core/form_spec.py"]).pytest_targets == sorted(mod.SOURCE_SCANNERS)
+    # T-49: `form_spec.py` — источник окна блока и тянет эталоны окна; здесь файл не из окна.
+    assert mod.slice_plan(["apps/core/money.py"]).pytest_targets == sorted(mod.SOURCE_SCANNERS)
 
 
 def test_related_tests_follow_a_template_to_the_tests_of_code_that_names_it():
@@ -435,3 +436,116 @@ def test_slice_runs_tests_of_a_hot_core_module():
     p = mod.slice_plan(["apps/core/site_schema.py"], related=lambda files: {files[0]: hot})
     assert hot <= set(p.pytest_targets)
     assert not any("не гонялось" in n for n in p.notes), p.notes
+
+
+# --- T-49: тихий вывод `--slice` и эталоны окон в наборе среза ---------------------------------
+
+WINDOW_FAILED_IN_23_6 = {
+    "apps/core/tests/test_fb33_m35c_before.py",
+    "apps/core/tests/test_fb33_m3_2_nojs.py",
+}
+
+
+def test_slice_takes_window_goldens_when_a_window_source_is_changed():
+    """FB-33 стопка 23, сессия 23-6: срез 23e правил `window_parts.py` и `_bw_*.html`, `--slice`
+    эталоны окна не взял — два красных CI подряд на `confirmation|summary`."""
+    mod = _mod()
+    goldens = {"apps/core/tests/test_window_golden_zz.py"}
+    for source in ("apps/core/window_parts.py", "templates/tenant/_bw_faq.html"):
+        p = mod.slice_plan([source], window_goldens=lambda: goldens)
+        assert goldens <= set(p.pytest_targets), source
+        assert "pytest" in p.steps
+
+
+def test_slice_leaves_window_goldens_to_ci_when_window_is_untouched():
+    mod = _mod()
+    goldens = {"apps/core/tests/test_window_golden_zz.py"}
+    for source in ("apps/core/money.py", "templates/storefront/home.html", "docs/build-log.md"):
+        p = mod.slice_plan([source], window_goldens=lambda: goldens)
+        assert not goldens & set(p.pytest_targets), source
+
+
+def test_window_goldens_cover_the_tests_that_failed_in_session_23_6():
+    found = _mod().window_goldens()
+    assert WINDOW_FAILED_IN_23_6 <= found
+    assert "apps/core/tests/test_fb33_m3_window_before.py" in found
+    assert all((ROOT / t).is_file() for t in found)
+
+
+def test_window_sources_exist():
+    """Имя в списке источников окна, которого нет в дереве, — список отстал от кода."""
+    mod = _mod()
+    for source in mod.WINDOW_SOURCES:
+        hits = list(ROOT.glob(source + "*"))
+        assert hits, source
+
+
+PYTEST_FAIL_OUTPUT = (
+    "bringing up nodes...\n"
+    + "." * 72
+    + " [ 10%]\n"
+    + "=========================== short test summary info ============================\n"
+    + "".join(
+        f"FAILED apps/core/tests/test_x.py::test_{i} - " + "y" * 900 + "\n" for i in range(50)
+    )
+    + "ERROR apps/core/tests/test_y.py::test_setup - boom\n"
+    + "======= 50 failed, 618 passed, 30 warnings, 1 error in 97.17s (0:01:37) =======\n"
+)
+
+
+def test_failure_excerpt_keeps_only_failed_lines_and_clips_them():
+    mod = _mod()
+    lines = mod.failure_excerpt("pytest", PYTEST_FAIL_OUTPUT)
+    assert lines[0].startswith("FAILED apps/core/tests/test_x.py::test_0")
+    assert len(lines) <= mod.FAIL_LINES_MAX + 1
+    assert all(len(line) <= mod.LINE_MAX for line in lines)
+    assert "ещё 21" in lines[-1]  # 51 строка, показано 30 — остаток назван числом, не молча
+    assert not any("bringing up" in line or "....." in line for line in lines)
+    assert sum(len(line) for line in lines) < 7000
+
+
+def test_failure_excerpt_of_a_non_pytest_step_is_a_short_tail():
+    mod = _mod()
+    out = "\n".join(f"apps/x.py:{i}:1: E501 line too long " + "z" * 500 for i in range(400))
+    lines = mod.failure_excerpt("ruff_check", out)
+    assert 0 < len(lines) <= mod.TAIL_LINES
+    assert lines[-1].startswith("apps/x.py:399:")
+    assert all(len(line) <= mod.LINE_MAX for line in lines)
+
+
+def test_pytest_summary_is_the_last_counts_line():
+    mod = _mod()
+    assert mod.pytest_summary(PYTEST_FAIL_OUTPUT) == (
+        "50 failed, 618 passed, 30 warnings, 1 error in 97.17s (0:01:37)"
+    )
+    assert mod.pytest_summary("ничего похожего\n") == ""
+
+
+def test_quiet_run_prints_nothing_and_writes_the_whole_output_to_the_log(tmp_path, capfd):
+    mod = _mod()
+    log = tmp_path / "preflight.log"
+    cmd = [mod.sys.executable, "-c", "import sys; print('x' * 5000); sys.exit(3)"]
+    ok, out = mod._run_quiet(cmd, log)
+    shown = capfd.readouterr()
+    assert ok is False and "x" * 5000 in out
+    assert shown.out == "" and shown.err == ""
+    assert "x" * 5000 in log.read_text() and "-c" in log.read_text()
+
+
+def test_slice_header_does_not_list_every_target():
+    """Набор среза — сотня целей, из них 78 сканеров: 8,5 КБ на каждый запуск (замер 2026-12-11)."""
+    mod = _mod()
+    p = mod.Plan(
+        ["ruff_check", "ruff_format", "pytest"],
+        sorted({*mod.SOURCE_SCANNERS, *(f"apps/core/tests/test_own_{i}.py" for i in range(25))}),
+        False,
+        [],
+    )
+    run = "\n".join(mod.header_lines(9, "origin/main", p, brief=True, listing=False))
+    assert len(run) < 400 and "test_own_3.py" not in run
+    assert str(len(p.pytest_targets)) in run
+    listing = "\n".join(mod.header_lines(9, "origin/main", p, brief=True, listing=True))
+    assert "test_own_3.py" in listing and len(mod.SOURCE_SCANNERS) > 50
+    assert mod.SOURCE_SCANNERS[0] not in listing and str(len(mod.SOURCE_SCANNERS)) in listing
+    full = "\n".join(mod.header_lines(9, "origin/main", p, brief=False, listing=True))
+    assert mod.SOURCE_SCANNERS[0] in full  # полный гейт и `--verbose` — как раньше
