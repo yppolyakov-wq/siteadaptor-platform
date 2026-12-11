@@ -164,3 +164,12 @@ def test_overflow_strings_are_translated():
         de_line = re.search(r"<p[^>]*data-faq-links-list[^>]*>(.*?)<a", de, re.S).group(1)
         line = re.search(r"<p[^>]*data-faq-links-list[^>]*>(.*?)<a", html, re.S).group(1)
         assert line.strip() and line != de_line, lang
+
+
+def test_list_line_comes_first_inside_details():
+    """Ревью 23l №16 (a11y MEDIUM): «здесь не все» — сразу за `<summary>`, до ~100 ссылок,
+    а не последней строкой после них."""
+    full = [{"label": "Veranstaltungen", "url": "/dashboard/events/"}]
+    details = re.search(r"<details[^>]*>(.*?)</details>", _render(12, full), re.S).group(1)
+    after_summary = details.split("</summary>", 1)[1]
+    assert after_summary.index("data-faq-links-list") < after_summary.index("<ul")
