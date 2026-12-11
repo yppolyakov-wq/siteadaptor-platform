@@ -6,7 +6,9 @@
   операцию на `update`); без JS — то же;
 - после «Übernehmen» и после отказа фокус на `#schema-tab-geraete` (не на body), итог «Übernommen.»
   в `role="status"`, отказ «последний флажок» — в `role="alert"` внутри части, флажки — сохранённое;
-- флажки-подписи ≥ 44 px, на 390 — одна колонка; a11y окна; без горизонтальной прокрутки.
+- флажки-подписи ≥ 44 px, на 390 — одна колонка; a11y окна; без горизонтальной прокрутки;
+- ревью 23h M1: со скриптами смена «Darstellung» (радио формы полей, окно секции `faq`) подменяет
+  панель целиком — неприменённый снятый флажок «Zeigen auf» переживает подмену.
 
 Обход: 390/768/1440 × de/ru и uk на 390 × без JS/с JS; скриншоты.
 
@@ -33,6 +35,8 @@ cfg = dict(t.site_config or {})
 secs = [s for s in (cfg.get("sections") or []) if s.get("id") != "s23h1"]
 secs.append({"key": "text", "id": "s23h1", "enabled": True,
              "data": {"title": "Stand 23h", "body": "Zeigen auf"}})
+if not any(s.get("key") == "faq" for s in secs):  # ревью 23h M1: радио «Darstellung»
+    secs.append({"key": "faq", "enabled": True})
 cfg["sections"] = secs
 t.site_config = cfg
 t.save(update_fields=["site_config"])
@@ -90,6 +94,29 @@ def _submit(sl, page, js, rep, tag):
     page.wait_for_load_state("load")
     sl.settle(page, js)
     page.wait_for_selector(f"{PANEL} {PART}", state="attached", timeout=15000)
+
+
+def _kept_on_swap(sl, page, rep, tag):
+    """Ревью 23h M1: снятый, но не применённый флажок переживает подмену панели (радио
+    «Darstellung» окна секции `faq` — `apply()` с `whole`)."""
+    page.goto(f"{sl.BASE_URL}/dashboard/site/aufbau/?seite=home&block=faq&tab=wie")
+    sl.settle(page, True)
+    page.wait_for_selector(f"{PANEL} {PART} [data-schema-geraete]", state="attached", timeout=15000)
+    page.locator(f'{PANEL} {PART} label[data-schema-geraet="tablet"]').click()
+    old = page.query_selector(f"{PANEL} {PART} [data-schema-geraete]")
+    page.locator(f'{PANEL} label:has(input[name="f_style"]:not(:checked))').first.click()
+    try:
+        page.wait_for_function("el => !el.isConnected", arg=old, timeout=15000)
+        swapped = True
+    except Exception:  # noqa: BLE001 — стенд: нет подмены — это ✗ ниже, не падение
+        swapped = False
+    rep.check(swapped, f"{tag}: «Darstellung» подменила панель")
+    page.wait_for_selector(f"{PANEL} {PART} [data-schema-geraete]", state="attached", timeout=15000)
+    rep.check(
+        _boxes(page) == {"mobile": True, "tablet": False, "desktop": True},
+        f"{tag}: снятый флажок пережил подмену панели ({_boxes(page)})",
+        code="m1-geraete-kept",
+    )
 
 
 def _focus_on_part(page) -> str:
@@ -157,6 +184,8 @@ def main() -> None:  # noqa: PLR0915 — один линейный сценар�
             )
             rep.check(sl.overflow(page) <= 0, f"{tag}: отказ без гор. скролла", code="overflow")
             sl.shot(page, out, f"geraete_refused_{w}_{lang}_{mode}")
+            if js:
+                _kept_on_swap(sl, page, rep, tag)
             rep.check(not page.js_errors, f"{tag}: без ошибок JS ({page.js_errors[:2]})")
             page.context.close()
     rep.finish("fb33_s23h_geraete_stand")

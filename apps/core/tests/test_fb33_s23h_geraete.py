@@ -175,7 +175,14 @@ def test_op_writes_unchecked_devices_to_the_draft_then_the_site():
     # итог — живой областью части, один раз
     html = b.get("?seite=home&block=t1&tab=wie")
     assert re.search(r'role="status"[^>]*>\s*Übernommen\.', _part(html))
-    assert "Übernommen." not in _part(b.get("?seite=home&block=t1&tab=wie"))
+    # ревью 23h M2 (a11y): после PRG фокус на fieldset — итог в его описании (как отказ)
+    part = _part(html)
+    assert re.search(r'<p id="schema-geraete-said" role="status"[^>]*>\s*Übernommen\.', part)
+    fieldset = re.search(r"<fieldset[^>]*>", part).group(0)
+    assert 'aria-describedby="schema-geraete-hint schema-geraete-said"' in fieldset
+    again = _part(b.get("?seite=home&block=t1&tab=wie"))
+    assert "Übernommen." not in again
+    assert "schema-geraete-said" not in re.search(r"<fieldset[^>]*>", again).group(0)
 
 
 def test_home_section_gets_the_same_op():
@@ -529,3 +536,89 @@ def test_pinned_catalog_row_has_no_part_and_refuses_the_op():
     with pytest.raises(site_schema.SchemaError):
         site_schema.mutate(items, "catalog", "hidden_on", ref="categories", value="mobile")
     assert items == before
+
+
+# ───────── ревью диффа 23h: L1–L5 ─────────
+
+
+def test_said_of_another_page_with_the_same_ref_is_not_shown():
+    """L1 (security/django): одноразовый итог сверяется по странице И ref — у встроенных
+    секций ref одинаков на разных страницах."""
+    from apps.core import site_schema_views
+
+    b = Browser(_shop())
+    b.get("?seite=home")
+    b.session[site_schema_views._GERAETE_SAID] = {
+        "code": "info",
+        "ref": "t1",
+        "said": "Übernommen.",
+    }
+    part = _part(b.get("?seite=home&block=t1&tab=wie"))
+    assert "Übernommen." not in part
+    # своя страница — итог есть (замок не пустой)
+    _post(b, "mobile", "tablet")
+    assert b.session[site_schema_views._GERAETE_SAID]["code"] == "home"
+    assert "Übernommen." in _part(b.get("?seite=home&block=t1&tab=wie"))
+
+
+def test_device_labels_match_siteconfig_devices():
+    """L2 (security): подписи «Zeigen auf» — ровно устройства `siteconfig._DEVICES`."""
+    assert set(site_schema.DEVICE_LABELS) == set(siteconfig._DEVICES)
+    assert tuple(site_schema.DEVICE_LABELS) == tuple(siteconfig._DEVICES)
+
+
+def test_shared_rows_of_an_object_page_carry_the_hidden_label(monkeypatch):
+    """L3 (silent-failure): общие строки `shared:*` страницы объекта — с меткой «скрыт на …»."""
+    from django.db import connection
+
+    from apps.core.tests.test_fb33_m6a2_support import set_config, site_ctx, text_block
+    from apps.core.tests.test_fb33_m6d1_kinds import make
+    from apps.core.tests.test_fb33_m6e2_screen import _code
+
+    before = getattr(connection, "tenant", None)
+    try:
+        for site in site_ctx():
+            site.disabled_modules = []
+            site.save(update_fields=["disabled_modules"])
+            block = {**text_block("pb-a", "Gemeinsam"), "hidden_on": ["mobile"]}
+            set_config(site, page_blocks={"teacher_detail": [block]})
+            obj = make("teacher")
+            code = _code("teacher", obj)
+            host = code.split("@", 1)[1]
+            with translation.override("de"):
+                rows = {
+                    b["ref"]: b
+                    for b in site_schema.blocks_for(site.site_config, code, host=host, tenant=site)
+                }
+            assert rows["shared:pb-a"].get("hidden_label") == "auf Telefon ausgeblendet"
+    finally:
+        connection.tenant = before
+
+
+def test_row_label_has_a_space_before_it_in_the_description():
+    """L4 (a11y): описание ⚙ (aria-describedby) читается словами — «½ auf Telefon …», не «½auf»."""
+    b = Browser(_shop(_with(bt1={"hidden_on": ["mobile"], "width": "half"})))
+    html = b.get("?seite=home")
+    desc = re.search(
+        r'<span id="schema-desc-bt1">(.*?)</span>\s*<span class="block font-semibold">', html, re.S
+    ).group(1)
+    assert "ui-badge" in desc  # перед меткой — ширина
+    text = re.sub(r"<[^>]+>", "", desc)
+    assert re.search(r"\sauf Telefon ausgeblendet", text), text
+
+
+def test_read_only_window_disables_the_part(monkeypatch):
+    """L5 (a11y, Л77): «Nur ansehen» — часть «Zeigen auf» внутри выключенного fieldset окна."""
+    monkeypatch.setattr(aufbau_draft, "may_edit", lambda request, code: False)
+    b = Browser(_shop())
+    html = b.get("?seite=home&block=t1&tab=wie")
+    start = re.search(r"<fieldset disabled[^>]*data-schema-readonly-window[^>]*>", html)
+    assert start, "окно только для просмотра"
+    depth, end = 0, None
+    for m in re.finditer(r"<fieldset\b|</fieldset>", html[start.start() :]):
+        depth += 1 if m.group(0) != "</fieldset>" else -1
+        if depth == 0:
+            end = start.start() + m.end()
+            break
+    assert end and start.start() < html.index(PART) < end
+    assert "data-schema-geraete-apply" in html[start.start() : end]
