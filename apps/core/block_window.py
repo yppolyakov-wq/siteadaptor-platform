@@ -306,6 +306,12 @@ def field_caps(selected: dict | None) -> dict[str, int]:
         from apps.core import confirmation_page
 
         return {"text": confirmation_page.NEXT_MAX}
+    if key == "summary" and selected.get("pinned") and not selected.get("cblock"):
+        from apps.core import detail_parts
+
+        names = {f.get("name") for f in selected.get("fields") or ()}
+        if names and names <= set(detail_parts.CART_SUMMARY_MAX):
+            return dict(detail_parts.CART_SUMMARY_MAX)  # 23k: тексты итога корзины
     if not selected.get("cblock"):
         return {}
     return dict(siteconfig.CBLOCK_INPUT_CAPS.get(siteconfig.cblock_type(key) or key, {}))

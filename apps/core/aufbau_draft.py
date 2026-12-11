@@ -25,7 +25,7 @@ import time
 
 from django.db import transaction
 
-from apps.core import site_schema
+from apps.core import detail_parts, site_schema
 
 logger = logging.getLogger(__name__)
 
@@ -58,6 +58,9 @@ def _saved_state(config: dict, home: bool, host: str) -> dict:
     if host == confirmation_page.HOST:
         # FB-33 M2h-5: «Was passiert jetzt» — часть страницы в черновике (как «Seitentitel»)
         state["next"] = confirmation_page.clean_next(config.get(confirmation_page.NEXT_KEY))
+    if detail_parts.is_cart_summary(host, detail_parts.CART_SUMMARY_REF):
+        # FB-33 ст.23 23k: «Überschrift»/«Hinweis» итога корзины — часть страницы в черновике
+        state["csum"] = detail_parts.cart_summary_texts(config)
     if detail_parts.object_kind(host):
         # R8: разделы объекта живут в нём самом — их правка в другом месте (вкладка
         # карточки, другая вкладка браузера) тоже конфликт черновика
@@ -139,6 +142,8 @@ def _base_fingerprint(saved: dict, config: dict, draft: dict) -> str:
         saved = {k: v for k, v in saved.items() if k != "title"}
     if "next" not in draft:  # FB-33 M2h-5: то же у «Was passiert jetzt»
         saved = {k: v for k, v in saved.items() if k != "next"}
+    if "csum" not in draft:  # 23k: черновик корзины, начатый до текстов итога, — без них
+        saved = {k: v for k, v in saved.items() if k != "csum"}
     if "seo" not in draft:  # FB-33 M3-6: черновик, начатый до SEO в окне, — без него
         saved = {k: v for k, v in saved.items() if k != "seo"}
     saved = _without_default_rows(saved, draft)  # 21c2/21d2: черновик до умолчаний строк
@@ -555,6 +560,8 @@ def overlay(config: dict, draft: dict, *, scope: bool = True) -> dict:
         _put_title(out, host, draft["title"])
     if "next" in draft:
         _put_next(out, draft["next"])
+    if "csum" in draft:  # 23k: тексты итога корзины
+        detail_parts.put_cart_summary(out, draft["csum"])
     if "seo" in draft:  # FB-33 M3-6: SEO страницы из окна «Einstellungen der Seite»
         from apps.core import page_window
 
@@ -1049,6 +1056,8 @@ def changes(saved: dict, draft: dict) -> int:
         count += 1
     if "next" in draft and draft["next"] != saved.get("next", ""):
         count += 1  # FB-33 M2h-5
+    if "csum" in draft and draft["csum"] != saved.get("csum", draft["csum"]):
+        count += 1  # 23k: тексты итога корзины — одно изменение
     # FB-33 M2i-5: вкладка «Felder» — одно изменение; «равно сохранённому» черновик не держит
     # (`site_schema.form_op` снимает ключи), поэтому сравнение с сохранённым не нужно
     if "form" in draft:
@@ -1208,6 +1217,8 @@ def _snapshot(tenant, code, host, draft, ref, token="", codes=(), source=None) -
         proto["title"] = ["title" in source, copy.deepcopy(source.get("title"))]
     if host == confirmation_page.HOST and ref == site_schema.NEXT_REF:
         proto["next"] = ["next" in source, source.get("next")]
+    if detail_parts.is_cart_summary(host, ref):  # 23k: «Abbrechen» возвращает тексты итога
+        proto["csum"] = ["csum" in source, copy.deepcopy(source.get("csum"))]
     if ref == site_schema.PAGE_REF:  # FB-33 M3-6: SEO страницы — в окне «Einstellungen»
         proto["seo"] = ["seo" in source, copy.deepcopy(source.get("seo"))]
         proto["seo_base"] = ["seo_base" in source, copy.deepcopy(source.get("seo_base"))]
@@ -1336,7 +1347,7 @@ def _revert(draft: dict, ref: str, proto: dict) -> None:
     if proto.get("item") is not None:
         items.insert(_place(items, proto), proto["item"])
     draft["items"] = items
-    for key in ("title", "next", "seo", "seo_base"):  # FB-33 M3-6: SEO страницы
+    for key in ("title", "next", "csum", "seo", "seo_base"):  # M3-6: SEO; 23k: итог корзины
         if key in proto:
             _restore_key(draft, key, proto[key])
     if isinstance(proto.get("seo"), list) and not proto["seo"][0]:
@@ -1544,6 +1555,12 @@ def op(
         # (раньше `_m36_edit`: SEO окна — поля `seo_*`, не заголовка)
         _seed_legacy_title(config, draft, saved, host)
         ref = site_schema.title_op(host, draft, op_name, fields, notes)
+    elif site_schema.is_cart_summary_edit(host, ref, op_name, fields):
+        # FB-33 ст.23 23k: свои тексты итога корзины — в черновике (до `_m36_edit`: прочие
+        # правки правовой строки по-прежнему отказ); старый черновик — от сохранённого
+        if "csum" not in draft:
+            draft["csum"] = detail_parts.cart_summary_texts(config)
+        ref = site_schema.cart_summary_op(host, draft, op_name, fields)
     elif _m36_edit(host, ref, op_name, fields):
         # FB-33 M3-6: SEO страницы, вид категории, «Wo zeigen», закреплённые правовые строки
         ref = _m36_op(request, config, draft, code, host, saved, op_name, ref, fields, notes)
@@ -1628,6 +1645,8 @@ def _settle(request, code: str, draft: dict, saved: dict, ref: str = "") -> str:
         saved = {k: v for k, v in saved.items() if k != "title"}
     if "next" not in draft:
         saved = {k: v for k, v in saved.items() if k != "next"}
+    if "csum" not in draft:  # 23k
+        saved = {k: v for k, v in saved.items() if k != "csum"}
     if "seo" not in draft:  # FB-33 M3-6: черновик до SEO в окне — сравнение без него
         saved = {k: v for k, v in saved.items() if k != "seo"}
     saved = _without_default_rows(saved, draft)  # 21c2/21d2: черновик до умолчаний строк
@@ -1820,6 +1839,8 @@ def commit(request, tenant, code: str, *, force: bool = False, notes: list | Non
         _put_title(config, host, draft["title"])
     if "next" in draft:
         _put_next(config, draft["next"])
+    if "csum" in draft:  # 23k: тексты итога корзины — единственным писателем ключей
+        detail_parts.put_cart_summary(config, draft["csum"])
     if "faq" in draft:
         # FB-33 M3-5b: вопросы — под блокировкой строки, единственным писателем; запись
         # поверх (force) при изменённом сохранённом — по тексту и в лог (`faq_content.put`)
@@ -2495,6 +2516,7 @@ def _own_refused(request, draft, host, ref, op_name, fields, config, kind="") ->
         or site_schema.is_page_title_edit(ref, fields)
         or site_schema.is_title_alias(ref)
         or site_schema.is_next_edit(host, ref, op_name)
+        or site_schema.is_cart_summary_edit(host, ref, op_name, fields)
         or site_schema.is_form_edit(host, ref, op_name)
         or legal_buttons.is_legal(host, ref)
         or (

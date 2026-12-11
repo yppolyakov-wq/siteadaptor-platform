@@ -65,7 +65,6 @@ def _summary(body):
 # ───────────── хранение: ключ, потолок, presence-minimal ─────────────
 
 
-@pytest.mark.xfail(strict=True, reason="23k: поведения ещё нет")
 def test_normalize_keeps_trimmed_capped_texts_and_drops_empty():
     caps = detail_parts.CART_SUMMARY_MAX
     out = siteconfig.normalize(
@@ -87,7 +86,6 @@ def test_storefront_without_own_texts_has_no_heading_or_note(settings):
     assert "data-cart-summary-title" not in summary and "data-cart-summary-note" not in summary
 
 
-@pytest.mark.xfail(strict=True, reason="23k: поведения ещё нет")
 def test_storefront_shows_own_heading_and_note_under_the_amount(settings):
     body = _cart({TITLE_KEY: "Ihre Bestellung", NOTE_KEY: "Abholung ab 7 Uhr."}, settings)
     summary = _summary(body)
@@ -101,7 +99,6 @@ def test_storefront_shows_own_heading_and_note_under_the_amount(settings):
     assert summary.index("data-cart-summary-note") > summary.index("inkl. MwSt.")
 
 
-@pytest.mark.xfail(strict=True, reason="23k: поведения ещё нет")
 def test_storefront_translates_own_texts(settings):
     cfg = {
         TITLE_KEY: "Ihre Bestellung",
@@ -119,7 +116,6 @@ def test_js_hooks_and_vat_note_stay(settings):
     assert "inkl. MwSt." in summary
 
 
-@pytest.mark.xfail(strict=True, reason="23k: поведения ещё нет")
 def test_grand_total_sits_in_a_permanent_polite_live_region(settings):
     summary = _summary(_cart({}, settings))
     total = summary.index("data-grand-total")
@@ -129,7 +125,6 @@ def test_grand_total_sits_in_a_permanent_polite_live_region(settings):
     assert "hidden" not in tag.split('class="', 1)[-1].split('"', 1)[0].split()
 
 
-@pytest.mark.xfail(strict=True, reason="23k: поведения ещё нет")
 def test_emoji_are_hidden_and_no_faint_grey_in_the_summary_card(settings):
     aside = _aside(_cart({}, settings))
     assert "text-gray-400" not in aside
@@ -142,7 +137,6 @@ def test_emoji_are_hidden_and_no_faint_grey_in_the_summary_card(settings):
 # ───────────── окно «Zusammenfassung» ─────────────
 
 
-@pytest.mark.xfail(strict=True, reason="23k: поведения ещё нет")
 def test_window_has_heading_and_note_fields_with_maxlength_and_locked_lines():
     html = _panel(Browser(_shop()).get("?seite=cart&block=summary&tab=texte"))
     caps = detail_parts.CART_SUMMARY_MAX
@@ -152,7 +146,7 @@ def test_window_has_heading_and_note_fields_with_maxlength_and_locked_lines():
     assert note and f'maxlength="{caps["note"]}"' in note.group(0)
     assert "Überschrift" in html and "Hinweis" in html
     assert "erscheint unter dem Betrag" in html
-    locked = re.search(r"<div[^>]*data-schema-legal-fixed.*?</div>\s*</div>", html, re.S)
+    locked = re.search(r"<div[^>]*data-schema-legal-fixed.*?</ul>\s*</div>", html, re.S)
     assert locked, "закрытые строки итога видны в окне"
     assert "Fest – nicht änderbar" in html
     assert "inkl. MwSt." in locked.group(0) and "Versandkosten (Link)" in locked.group(0)
@@ -160,7 +154,6 @@ def test_window_has_heading_and_note_fields_with_maxlength_and_locked_lines():
     assert 'id="schema-legal-label"' in html, "подпись кнопки — прежнее поле только для чтения"
 
 
-@pytest.mark.xfail(strict=True, reason="23k: поведения ещё нет")
 def test_texts_go_to_the_draft_and_save_writes_site_config():
     tenant = _shop()
     b = Browser(tenant)
@@ -193,3 +186,18 @@ def test_button_label_and_other_ops_stay_refused():
         assert msgs == ["Diese Änderung ist hier nicht möglich."], data
     b.post(seite="cart", op="save")
     assert "Jetzt kaufen" not in json.dumps(Tenant.objects.get(pk=tenant.pk).site_config)
+
+
+def test_editing_only_the_heading_keeps_the_saved_note_and_counts_one_change():
+    tenant = _shop({**CFG, NOTE_KEY: "Abholung ab 7 Uhr."})
+    b = Browser(tenant)
+    b.post(seite="cart", ref="summary", op="update", panel_present="1", f_title="Ihre Bestellung")
+    from apps.core import aufbau_draft
+
+    draft = (b.session.get(aufbau_draft.SESSION_KEY) or {})["cart"]
+    assert draft["csum"] == {"title": "Ihre Bestellung", "note": "Abholung ab 7 Uhr."}
+    saved = aufbau_draft._saved_state(_saved(tenant), False, "cart")
+    assert aufbau_draft.changes(saved, draft) == 1
+    b.post(seite="cart", op="save")
+    out = _saved(tenant)
+    assert out[TITLE_KEY] == "Ihre Bestellung" and out[NOTE_KEY] == "Abholung ab 7 Uhr."

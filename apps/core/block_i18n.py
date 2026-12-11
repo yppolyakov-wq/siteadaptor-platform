@@ -124,6 +124,8 @@ def kinds(page: dict, ref: str) -> tuple[str, ...]:
         return ("seo",) if _seo_host(host) else ()
     if ref == site_schema.NEXT_REF:
         return ("next",) if host == confirmation_page.HOST else ()
+    if _detail_parts().is_cart_summary(host, ref):
+        return ("csum",)  # FB-33 ст.23 23k: «Überschrift»/«Hinweis» итога корзины
     row = _row(page, ref)
     if not isinstance(row, dict):
         return ()
@@ -200,6 +202,10 @@ def german(config: dict, page: dict, ref: str) -> dict:
             out[field] = _s(entry.get(field))
     if "next" in found:
         out[_NEXT_FIELD] = _s(page.get("next"))
+    if "csum" in found:
+        texts = page.get("csum") if isinstance(page.get("csum"), dict) else {}
+        for field in _detail_parts().CART_SUMMARY_KEYS:
+            out[field] = _s(texts.get(field))
     if "seo" in found:
         entry = _seo_german(config, page)
         for name, field in _SEO_TR.items():
@@ -345,6 +351,10 @@ def saved_for(config: dict, page: dict, ref: str) -> dict:
                     mine[name] = text
         if "next" in found and _s(node.get("confirmation_next")):
             mine[_NEXT_FIELD] = _s(node["confirmation_next"])
+        if "csum" in found:
+            for field, key in _detail_parts().CART_SUMMARY_KEYS.items():
+                if _s(node.get(key)):
+                    mine[field] = _s(node[key])
         lists = {"faq": node.get("faq"), "ofaq": obj_tr.get(loc)}
         for kind in ("faq", "ofaq"):
             if kind not in found or not isinstance(lists[kind], list):
@@ -457,6 +467,8 @@ def _caps(page: dict, ref: str, key: str) -> int:
         return page_title.TITLE_MAX if key == "title" else page_title.INTRO_MAX
     if "next" in found:
         return confirmation_page.NEXT_MAX
+    if "csum" in found:  # 23k: те же потолки, что у немецких полей итога
+        return _detail_parts().CART_SUMMARY_MAX.get(key, 200)
     if key == "rows":
         return _ROWS_MAX
     return siteconfig.CBLOCK_INPUT_CAPS.get(_type(_row(page, ref)), {}).get(key, 200)
@@ -821,6 +833,8 @@ def apply(config: dict, draft: dict, home: bool, host: str) -> None:
                     _set_path(config, loc, _page_title().tr_path(host, key), text)
                 elif "next" in found and key == _NEXT_FIELD:
                     _set_path(config, loc, ("confirmation_next",), text)
+                elif "csum" in found and key in _detail_parts().CART_SUMMARY_KEYS:
+                    _set_path(config, loc, (_detail_parts().CART_SUMMARY_KEYS[key],), text)
                 elif "seo" in found and key in _SEO_TR:
                     # стопка 16 T1b: после `page_window.commit` (немецкое и снятие перевода
                     # изменённого поля) — перевод, введённый в той же форме, остаётся
@@ -1407,6 +1421,12 @@ def _at(node, path: tuple) -> str:
     for step in path:
         node = node.get(step) if isinstance(node, dict) else None
     return _s(node)
+
+
+def _detail_parts():
+    from apps.core import detail_parts
+
+    return detail_parts
 
 
 def _page_title():

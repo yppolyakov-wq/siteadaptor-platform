@@ -999,8 +999,12 @@ def cart_view(request):
     ctx["cart_upsell_title"] = _cfg.get("cart_upsell_title", "")
     ctx["cart_show_upsell"] = _cfg.get("cart_show_upsell", True)
     # FB-32 S4: свои блоки выше/ниже «Passt gut dazu» (пусто — прежняя разметка)
+    from django.utils.translation import get_language
+
     from apps.core import detail_parts
 
+    # FB-33 ст.23 23k: свои «Überschrift»/«Hinweis» итога — на языке витрины (оверлей `i18n`)
+    ctx["cart_summary"] = detail_parts.cart_summary_texts(_cfg, get_language())
     # FB-33 M2h: и над корзиной, и «Hinweise» над формой (у итога и кнопки — нет, § 312j)
     ctx["cart_parts"] = detail_parts.cart_parts(_cfg, normalized=True)
     ctx["is_preview"] = is_preview

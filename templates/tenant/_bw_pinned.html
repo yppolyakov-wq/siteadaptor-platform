@@ -4,6 +4,14 @@
   <p class="font-semibold"><span aria-hidden="true">🔒 </span>{{ lg.title }}</p>
   <p class="mt-1">{{ lg.text }}</p>
 </div>
+{% if lg.fixed_lines %}{% comment %}FB-33 ст.23 23k (артборд S23Kasse, A): закрытые строки итога корзины (PAngV) — только показ, без полей; 🔒 — aria-hidden, состояние сказано словами.{% endcomment %}
+<div class="mt-4" data-schema-legal-fixed>
+  <p class="text-sm font-semibold text-gray-700">{{ lg.fixed_lines_title }}</p>
+  <ul class="mt-1 space-y-1">{% for line in lg.fixed_lines %}
+    <li class="flex min-h-[44px] items-center gap-2 rounded-lg border border-gray-300 bg-gray-50 px-3 text-sm text-gray-900"><span aria-hidden="true">🔒</span><span class="flex-1">{{ line }}</span><span class="text-xs text-gray-700">{{ lg.fixed_lines_note }}</span></li>{% endfor %}
+  </ul>
+</div>
+{% endif %}
 {% if lg.label %}
 <div class="mt-4" data-schema-legal-label>
   <label for="schema-legal-label" class="block text-sm font-semibold text-gray-700 mb-1">{{ lg.field_label }}</label>

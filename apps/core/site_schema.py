@@ -1825,6 +1825,7 @@ def blocks_for(
     # место заголовка на экране — серая метка (`title_hint_at`, вне строк схемы)
     if host == _CONFIRM_HOST:
         _confirm_next_row(config, out)
+    _cart_summary_row(config, out, host)
     if form_of(host):
         _form_row(config, out, host)
     if _shared_rows_kind(host) and not own_rows:
@@ -2291,6 +2292,55 @@ def _confirm_next_row(config: dict, out: list[dict]) -> None:
                  "value": text,
                  "hint": str(_("Leer lassen — der Abschnitt erscheint nicht."))},
             ]  # fmt: skip
+
+
+def _cart_summary_row(config: dict, out: list[dict], host: str) -> None:
+    """FB-33 ст.23 23k (ответ владельца №6: A): «Überschrift» и «Hinweis» у закреплённой строки
+    итога корзины — на вкладке «Texte» над плашкой § 312j (подпись кнопки не правится)."""
+    from apps.core import detail_parts
+
+    texts = None
+    for b in out:
+        if b["cblock"] or not detail_parts.is_cart_summary(host, b["key"]):
+            continue
+        texts = texts or detail_parts.cart_summary_texts(config)
+        b["fields"] = [
+            {"name": "title", "label": str(_("Überschrift")), "value": texts["title"]},
+            {"name": "note", "label": str(_("Hinweis")), "kind": "area", "value": texts["note"],
+             "hint": str(_("erscheint unter dem Betrag"))},
+        ]  # fmt: skip
+
+
+def cart_summary_op(host: str, draft: dict, op: str, fields: dict | None) -> str:
+    """Правка текстов итога корзины в черновике (`draft["csum"]`): только `update` своих полей;
+    подпись кнопки и прочие операции правовой строки — отказ (§ 312j BGB, `legal_buttons`)."""
+    from apps.core import detail_parts
+
+    if not is_cart_summary_edit(host, detail_parts.CART_SUMMARY_REF, op, fields):
+        raise SchemaError("fixed")
+    texts = dict(draft.get("csum") or {})
+    for field in detail_parts.CART_SUMMARY_KEYS:
+        if field in fields:
+            texts[field] = detail_parts.clean_cart_summary(field, str(fields[field]))
+    draft["csum"] = {f: texts.get(f, "") for f in detail_parts.CART_SUMMARY_KEYS}
+    return detail_parts.CART_SUMMARY_REF
+
+
+def is_cart_summary_edit(host: str, ref: str, op: str, fields) -> bool:
+    """Правка своих текстов итога корзины: `update` только полей «Überschrift»/«Hinweis» (хоть
+    одно — есть, поля переводов `tr_*` не в счёт); чужое поле в той же форме (подпись кнопки) —
+    вся правка не наша."""
+    from apps.core import detail_parts
+
+    if (
+        op != "update"
+        or not isinstance(fields, dict)
+        or not detail_parts.is_cart_summary(host, ref)
+    ):
+        return False
+    own = set(detail_parts.CART_SUMMARY_KEYS)
+    sent = {k for k in fields if not k.startswith("tr_")}  # переводы — `block_i18n.take`
+    return bool(own & sent) and sent <= own
 
 
 def next_op(host: str, draft: dict, op: str, fields: dict | None) -> str:

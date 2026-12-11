@@ -260,6 +260,55 @@ PINNED = {"cart": ("items", "form", "summary")}
 SLIDE = {"cart": ("form", "summary")}
 
 
+#: FB-33 ст.23 23k (3.14, ответ владельца №6: A): свои тексты итога корзины — «Überschrift» и
+#: «Hinweis» закреплённой строки «summary» (окно, вкладка «Texte»). Поле окна → ключ `site_config`
+#: (presence-minimal: без своего текста ключа нет, витрина прежняя); потолки длины — запись
+#: (`clean_cart_summary` в `normalize` и черновике) и `maxlength` формы окна
+CART_SUMMARY_REF = "summary"
+CART_SUMMARY_KEYS = {"title": "cart_summary_title", "note": "cart_summary_note"}
+CART_SUMMARY_MAX = {"title": 80, "note": 300}
+
+
+def is_cart_summary(host: str, ref: str) -> bool:
+    """Строка итога корзины, у которой правятся свои тексты (23k)."""
+    return ref == CART_SUMMARY_REF and module_of(shared_host(host or "")) == "cart"
+
+
+def clean_cart_summary(field: str, value) -> str:
+    """Свой текст итога: без пробелов по краям, заголовок — одной строкой, не длиннее потолка."""
+    if not isinstance(value, str) or field not in CART_SUMMARY_MAX:
+        return ""
+    text = value.replace("\r\n", "\n").replace("\r", "\n").strip()
+    if field == "title":
+        text = " ".join(text.split())
+    return text[: CART_SUMMARY_MAX[field]].strip()
+
+
+def cart_summary_texts(config, locale: str = "") -> dict:
+    """{поле окна: текст} — сохранённые тексты итога корзины ("" — своего нет). С `locale` —
+    перевод этого языка поверх (`i18n.<язык>.<ключ>`, как `siteconfig.localize`, без копии
+    всего конфига); перевода нет — основной текст, основного нет — текста нет и на языке."""
+    config = config if isinstance(config, dict) else {}
+    i18n = config.get("i18n") if isinstance(config.get("i18n"), dict) else {}
+    node = i18n.get(locale) if locale and isinstance(i18n.get(locale), dict) else {}
+    out = {}
+    for field, key in CART_SUMMARY_KEYS.items():
+        base = clean_cart_summary(field, config.get(key))
+        out[field] = (clean_cart_summary(field, node.get(key)) or base) if base else ""
+    return out
+
+
+def put_cart_summary(config: dict, texts) -> None:
+    """Запись текстов итога в `config` (пусто — ключа нет); единственный писатель ключей."""
+    texts = texts if isinstance(texts, dict) else {}
+    for field, key in CART_SUMMARY_KEYS.items():
+        value = clean_cart_summary(field, texts.get(field))
+        if value:
+            config[key] = value
+        else:
+            config.pop(key, None)
+
+
 def pinned_keys(host: str) -> tuple[str, ...]:
     return PINNED.get(module_of(shared_host(host or "")), ())
 

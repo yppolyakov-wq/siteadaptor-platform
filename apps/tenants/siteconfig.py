@@ -4566,6 +4566,9 @@ TRANSLATABLE_KEYS = (
     "before_after",
     "page_titles",  # FB-33 M2d
     "confirmation_next",  # FB-33 M2h
+    # FB-33 ст.23 23k: тексты итога корзины — перевод в окне строки «Zusammenfassung»
+    "cart_summary_title",
+    "cart_summary_note",
     # FB-33 стопка 15 M5e-2b (A4): шапка каталога — перевод в окне ★-строки, как у блоков
     "catalog_title",
     "catalog_intro",
@@ -6280,6 +6283,14 @@ def _normalize_impl(config) -> dict:
     _next = _cp.clean_next(config.get(_cp.NEXT_KEY))
     if _next:
         normalized[_cp.NEXT_KEY] = _next
+    # FB-33 ст.23 23k: свои «Überschrift»/«Hinweis» итога корзины (presence-minimal, потолки —
+    # `detail_parts.CART_SUMMARY_MAX`)
+    from apps.core import detail_parts as _dp
+
+    for _field, _key in _dp.CART_SUMMARY_KEYS.items():
+        _text = _dp.clean_cart_summary(_field, config.get(_key))
+        if _text:
+            normalized[_key] = _text
     # FB-33 M2h: «Empfehlungen» на подтверждении — по умолчанию выключены (хранится только True)
     if config.get("confirm_show_recommend") is True:
         normalized["confirm_show_recommend"] = True

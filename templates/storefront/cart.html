@@ -170,8 +170,8 @@
       {% if promo_code and discount %}
         <form method="post" action="{% url 'storefront-cart-code-remove' %}" class="flex items-center justify-between gap-3 text-sm">
           {% csrf_token %}
-          <span>🏷 <span class="font-mono font-medium">{{ promo_code }}</span></span>
-          <button class="text-gray-400 hover:text-red-500">{% trans "Remove" %}</button>
+          <span><span aria-hidden="true">🏷</span> <span class="font-mono font-medium">{{ promo_code }}</span></span>
+          <button class="text-gray-600 hover:text-red-700">{% trans "Remove" %}</button>
         </form>
       {% else %}
         <form method="post" action="{% url 'storefront-cart-code' %}" class="flex items-center gap-2">
@@ -187,8 +187,8 @@
         выбранной доставке (JS ниже) — при самовывозе строка вводила бы в
         заблуждение; при PLZ-зонах порог может отличаться → оговорка.{% endcomment %}
         <div id="free-shipping-hint" class="hidden rounded-xl bg-emerald-50 border border-emerald-100 px-3 py-2" data-free-cents="{{ delivery_free_cents|default:0 }}">
-          <p class="text-sm text-emerald-800">🚚 {% blocktrans with amount=delivery_free_gap_eur %}Nur noch {{ amount }} € bis zum kostenlosen Versand{% endblocktrans %}
-            <span class="text-emerald-600/70 text-xs">({% trans "Standardversand" %})</span></p>
+          <p class="text-sm text-emerald-800"><span aria-hidden="true">🚚</span> {% blocktrans with amount=delivery_free_gap_eur %}Nur noch {{ amount }} € bis zum kostenlosen Versand{% endblocktrans %}
+            <span class="text-emerald-800 text-xs">({% trans "Standardversand" %})</span></p>
           <div class="mt-1.5 h-1.5 rounded-full bg-emerald-100 overflow-hidden">
             <div class="h-full rounded-full bg-emerald-500" style="width: {{ delivery_free_progress }}%"></div>
           </div>
@@ -198,14 +198,18 @@
       <div id="order-summary" class="space-y-1.5 border-t border-gray-100 pt-4 text-sm"
            data-grand-cents="{{ grand_cents }}" data-fee-cents="{{ delivery_fee_cents|default:0 }}"
            data-free-cents="{{ delivery_free_cents|default:0 }}" data-sym="{{ currency|cursym }}">
+        {# FB-33 ст.23 23k (ответ №6: A): свой заголовок итога — только при своём тексте (окно «Zusammenfassung») #}
+        {% if cart_summary.title %}<h2 class="text-base font-bold text-gray-900" data-cart-summary-title>{{ cart_summary.title }}</h2>{% endif %}
         <div class="flex items-center justify-between text-gray-600"><span>{% trans "Subtotal" %}</span><span>{{ total }} {{ currency|cursym }}</span></div>
         {% if discount %}<div class="flex items-center justify-between text-green-700"><span>{% trans "Discount" %}</span><span>−{{ discount }} {{ currency|cursym }}</span></div>{% endif %}
-        {% if gift %}<div class="flex items-center justify-between text-rose-700" data-cart-gift><span>🎁 {% blocktrans with name=gift.product %}Gratis dazu: {{ name }}{% endblocktrans %}</span><span>0,00 {{ currency|cursym }}</span></div>{% endif %}
+        {% if gift %}<div class="flex items-center justify-between text-rose-700" data-cart-gift><span><span aria-hidden="true">🎁</span> {% blocktrans with name=gift.product %}Gratis dazu: {{ name }}{% endblocktrans %}</span><span>0,00 {{ currency|cursym }}</span></div>{% endif %}
         {% if gift_next %}<p class="text-xs text-gray-500" data-cart-gift-next>{% blocktrans with eur=gift_missing|floatformat:2 c=currency|cursym name=gift_next.product %}Noch {{ eur }} {{ c }} bis zum Geschenk: {{ name }}{% endblocktrans %}</p>{% endif %}
-        <div id="summary-delivery" class="hidden items-center justify-between text-gray-600"><span>🚚 {% trans "Delivery" %}</span><span data-delivery-fee></span></div>
-        <div class="flex items-center justify-between font-bold text-base pt-1"><span>{% trans "Total" %}</span><span data-grand-total>{{ grand_total|default:total }} {{ currency|cursym }}</span></div>
+        <div id="summary-delivery" class="hidden items-center justify-between text-gray-600"><span><span aria-hidden="true">🚚</span> {% trans "Delivery" %}</span><span data-delivery-fee></span></div>
+        {# 23k: итог — постоянная живая область (JS меняет сумму при выборе доставки) #}
+        <div class="flex items-center justify-between font-bold text-base pt-1" aria-live="polite" aria-atomic="true"><span>{% trans "Total" %}</span><span data-grand-total>{{ grand_total|default:total }} {{ currency|cursym }}</span></div>
         {# E-2/PAngV: MwSt.-Hinweis у Total (Versand — отдельной строкой выше при выборе доставки). #}
         <p class="text-[11px] text-gray-500">{% trans "inkl. MwSt." %}{% if delivery_enabled %} · <a href="{% url 'storefront-shipping' %}" class="underline" data-shipping-note>{% trans "Versandkosten" %}</a>{% endif %}</p>
+        {% if cart_summary.note %}<p class="text-sm text-gray-700 whitespace-pre-line" data-cart-summary-note>{{ cart_summary.note }}</p>{% endif %}
       </div>
 
       {% if quote_cart %}
@@ -213,11 +217,11 @@
       не применяется и «Zahlungspflichtig bestellen» было бы ЛОЖЬЮ: гость отправляет
       необязывающий запрос, владелец отвечает предложением.{% endcomment %}
       <button type="submit" form="checkout-form" class="w-full text-white rounded-lg px-4 py-3 font-semibold shadow-sm" style="background: var(--accent);">{% trans "Unverbindlich anfragen" %}</button>
-      <p class="text-xs text-gray-400 text-center">{% trans "Unverbindlich — keine Zahlungspflicht. Wir melden uns mit einem Angebot." %}</p>
+      <p class="text-xs text-gray-600 text-center">{% trans "Unverbindlich — keine Zahlungspflicht. Wir melden uns mit einem Angebot." %}</p>
       {% else %}
       {# E-2/§312j BGB: кнопка заказа обязана явно называть платёжную обязанность. #}
       <button type="submit" form="checkout-form" class="w-full text-white rounded-lg px-4 py-3 font-semibold shadow-sm" style="background: var(--accent);">{% trans "Zahlungspflichtig bestellen" %}</button>
-      <p class="text-xs text-gray-400 text-center">🔒 {% trans "Secure order — your data stays private." %}</p>
+      <p class="text-xs text-gray-600 text-center"><span aria-hidden="true">🔒</span> {% trans "Secure order — your data stays private." %}</p>
       {% endif %}
       {% if delivery_enabled and not storefront_table %}
         <script>
