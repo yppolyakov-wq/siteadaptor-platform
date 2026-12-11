@@ -171,7 +171,6 @@ TEMPLATES_I3 = (
     "promo_page/_head.html",
 )
 I3_HOSTS = ("passes", "message", "teachers")
-_I3_TODO = pytest.mark.xfail(strict=True, reason="23i3: интро без whitespace-pre-line")
 
 #: `<p …>` целиком: атрибуты читаются до `>`, стоящего вне тегов шаблона `{% … %}`
 P_TAG = re.compile(r"<p\b((?:\{%.*?%\}|[^>])*)>(.*?)</p>", re.S)
@@ -185,7 +184,6 @@ def _intro_paragraphs(source):
             yield attrs, body
 
 
-@_I3_TODO
 @pytest.mark.parametrize("name", TEMPLATES_I3)
 def test_i3_intro_keeps_line_breaks(name):
     found = list(_intro_paragraphs((ROOT / name).read_text(encoding="utf-8")))
@@ -196,7 +194,6 @@ def test_i3_intro_keeps_line_breaks(name):
         assert "\n" not in body and body == body.strip(), name
 
 
-@_I3_TODO
 def test_every_storefront_intro_keeps_line_breaks():
     """Общий скан `templates/storefront/**`: новое место вступления без класса — красное,
     порядок классов и `{% if %}` внутри `class` не важны."""
@@ -216,14 +213,12 @@ def test_attrs_scan_survives_class_order():
     assert "whitespace-pre-line" in attrs
 
 
-@_I3_TODO
 @pytest.mark.django_db
 @pytest.mark.parametrize("host", I3_HOSTS)
 def test_i3_intro_newline_reaches_the_page(host, settings, monkeypatch):
     test_intro_newline_reaches_the_page(host, settings, monkeypatch)
 
 
-@_I3_TODO
 def test_i3_promo_head_keeps_line_breaks():
     """Шапка «Titelbild» страницы акций (`promo_page/_head.html`) — то же вступление `promos`."""
     from django.template.loader import render_to_string
