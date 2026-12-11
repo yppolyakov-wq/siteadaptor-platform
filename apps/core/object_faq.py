@@ -662,8 +662,11 @@ def drop_empty(blocks: list, context, page_key: str, raw=None) -> list:
 # Черновик держит состояние правки (`ofaq` = {items, src, obj}) и отпечаток сохранённых
 # вопросов объекта на первой правке (`ofaq_base`) — вне `_saved_state` (строка `SIDE_PARTS`).
 DRAFT_KEYS = ("ofaq", "ofaq_base")
-#: сколько ссылок на формы объектов показывает подсказка общего хоста
-LINKS_MAX = 8
+#: сколько ссылок на формы объектов подсказка общего хоста показывает сразу; остальные —
+#: под «Alle N zeigen» (23l, ответ владельца №5: B)
+LINKS_SHOWN = 8
+#: потолок выборки объектов одного вида для этих ссылок (23l: выборка ограничена, Л3)
+LINKS_PER_KIND = 100
 
 
 def _host_kind(host: str) -> str:
@@ -978,28 +981,42 @@ def display_name(obj) -> str:
 
 def _links(host: str, user=None) -> list[dict]:
     """На общем хосте детали — ссылки на формы объектов (свои вопросы правятся там). Виды,
-    чьи формы пользователю закрыты, ссылок не дают (ревью M2b-2b, security LOW)."""
+    чьи формы пользователю закрыты, ссылок не дают (ревью M2b-2b, security LOW).
+
+    23l (Л3): у каждого вида — до `LINKS_PER_KIND` объектов; первые `LINKS_SHOWN` ссылок
+    берутся по видам поровну (на `event_detail` события не вытесняют туры), остальные идут
+    следом — шаблон прячет их под «Alle N zeigen»."""
     from django.db import DatabaseError
     from django.urls import NoReverseMatch, reverse
 
-    out = []
+    by_kind: list[list[dict]] = []
     for kind, k in KINDS.items():
         if k.shared_host != host or not _allowed(user, kind):
             continue
         try:
             qs = model(kind).objects.all()
-            for obj in qs.order_by(*_order(kind))[:LINKS_MAX]:
-                out.append(
+            by_kind.append(
+                [
                     {
                         "label": display_name(obj),
                         "url": reverse(k.edit_url, args=[obj.pk]),
                         "count": len(items(obj, kind)),
                     }
-                )
+                    for obj in qs.order_by(*_order(kind))[:LINKS_PER_KIND]
+                ]
+            )
         except (LookupError, NoReverseMatch, DatabaseError):
             # ревью M2b-2b: окно без ссылок лучше упавшего экрана — видно в логе
             logger.warning("object_faq: links of %s unavailable", kind, exc_info=True)
-    return out[:LINKS_MAX]
+    shown: list[dict] = []
+    depth = 0
+    while len(shown) < LINKS_SHOWN and any(depth < len(group) for group in by_kind):
+        for group in by_kind:
+            if depth < len(group) and len(shown) < LINKS_SHOWN:
+                shown.append(group[depth])
+        depth += 1
+    taken = {id(link) for link in shown}
+    return shown + [link for group in by_kind for link in group if id(link) not in taken]
 
 
 def _order(kind: str) -> tuple[str, ...]:

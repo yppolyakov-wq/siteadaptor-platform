@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import logging
 
-from django.utils.translation import gettext_lazy
+from django.utils.translation import gettext_lazy, pgettext_lazy
 
 logger = logging.getLogger(__name__)
 
@@ -153,6 +153,10 @@ _HIDDEN = gettext_lazy("ausgeblendet.")
 _VISIBLE_LMIV = gettext_lazy("sichtbar — bei Lebensmitteln Pflicht (LMIV).")
 _FILLED = gettext_lazy("— ausgefüllt.")
 _EMPTY = gettext_lazy("— leer.")
+#: стопка 23 — 23e (12.4, ответ владельца №12): галочка — своё слово, не «ausgefüllt/leer» (Л9);
+#: общие `_FILLED/_EMPTY` не меняются (Л10)
+_CHECKED = pgettext_lazy("checkbox", "aktiviert")
+_UNCHECKED = pgettext_lazy("checkbox", "nicht aktiviert")
 _FIELD_EVERY = gettext_lazy("Feld „%(field)s“ %(every)s.")
 _FIELD_THIS = gettext_lazy("Feld „%(field)s“ %(this)s")
 #: FB-33 M5d-2b: раздел рисуется не у этого вида объекта (`ContentSource.kinds`) — вместо
@@ -902,19 +906,22 @@ def _filled(obj, fields, host: str, key: str) -> str:
     """«— ausgefüllt.» / «— leer.» по полям объекта (`ContentSource.fields`: поле МОДЕЛИ и ключи
     его словаря через точку; хватает одного заполненного). Читаем только данные: методы и
     свойства не вызываем, по связям не ходим (запросов нет). Пусто — пустая строка, пустые
-    список и словарь, None, False и 0 («0 = leer»: числовое поле с нулём — незаполненное).
+    список и словарь, None и 0 («0 = leer»: числовое поле с нулём — незаполненное).
+    Галочка (все значения — `bool`) — «— aktiviert.» / «— nicht aktiviert.» (23e, ответ №12).
 
     "" — сказать нечего: полей нет, объекта нет; путь — не поле модели (метод, свойство, связь)
     или ключ ждёт словарь, а там другое значение — ошибка конфигурации, в журнал."""
     if obj is None or not fields:
         return ""
+    values = []
     for path in fields:
         ok, value = _path_value(obj, str(path), host, key)
         if not ok:
             return ""
-        if _has_content(value):
-            return str(_FILLED)
-    return str(_EMPTY)
+        values.append(value)
+    if all(isinstance(v, bool) for v in values):
+        return f"— {_CHECKED if any(values) else _UNCHECKED}."
+    return str(_FILLED if any(_has_content(v) for v in values) else _EMPTY)
 
 
 def _content_visibility(

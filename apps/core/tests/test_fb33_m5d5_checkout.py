@@ -212,7 +212,8 @@ def test_summary_window_of_the_confirmation():
     tenant, _product = _shop()
     part, _panel_html, selected, _view = _inhalt(tenant, "?seite=confirmation&block=summary")
     text = _text(part)
-    assert f"Dieser Block zeigt: {SHOWS_SUMMARY}. {NOTE_SUMMARY}" in text
+    # стопка 23 — 23e (12.5): у закреплённой строки фраза `note` — после «Er gehört fest…»
+    assert f"Dieser Block zeigt: {SHOWS_SUMMARY}. 🔒 fest {FIXED} {NOTE_SUMMARY}" in text
     assert text.count(FIXED) == 1
     assert _dd(part, "woher") == WOHER_SUMMARY
     assert "data-inhalt-visibility" not in part

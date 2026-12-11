@@ -182,7 +182,8 @@ def test_costs_window_of_the_versand_page():
     tenant, _product = _shop()
     part, _panel_html, selected, _view = _inhalt(tenant, "?seite=text@versand&block=costs")
     text = _text(part)
-    assert f"Dieser Block zeigt: {SHOWS_COSTS}. {NOTE_COSTS}" in text
+    # стопка 23 — 23e (12.5): у закреплённой строки фраза `note` — после «Er gehört fest…»
+    assert f"Dieser Block zeigt: {SHOWS_COSTS}. 🔒 fest {FIXED} {NOTE_COSTS}" in text
     assert "aktiv" not in text
     assert text.count(FIXED) == 1 and "<dl" not in part and HINT in part
     a = re.search(r"<a\b([^>]*)>(.*?)</a>", part, re.S)
