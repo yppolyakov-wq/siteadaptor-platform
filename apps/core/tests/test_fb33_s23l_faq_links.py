@@ -9,6 +9,7 @@
 
 from __future__ import annotations
 
+import pathlib
 import re
 from types import SimpleNamespace
 
@@ -46,7 +47,10 @@ def _fake(monkeypatch, counts):
     monkeypatch.setattr(object_faq, "_allowed", lambda user, kind: True)
     monkeypatch.setattr(object_faq, "items", lambda obj, kind: [])
     monkeypatch.setattr(object_faq, "display_name", lambda obj: obj.name)
-    monkeypatch.setattr("django.urls.reverse", lambda name, args=(): f"/edit/{name}/{args[0]}/")
+    monkeypatch.setattr(
+        "django.urls.reverse",
+        lambda name, args=(): f"/edit/{name}/{args[0]}/" if args else f"/list/{name}/",
+    )
 
 
 def test_second_kind_is_not_crowded_out(monkeypatch):
@@ -62,14 +66,16 @@ def test_fetch_per_kind_is_capped_by_a_named_constant(monkeypatch):
     big = object_faq.LINKS_PER_KIND + 5
     _fake(monkeypatch, {"event": big, "tour": 1})
     links = object_faq._links("event_detail", user=object())
-    assert _Rows.sliced and max(_Rows.sliced) == object_faq.LINKS_PER_KIND
+    # №16: на один объект больше потолка — узнать, что вид переполнен; в ссылки он не идёт
+    assert _Rows.sliced and max(_Rows.sliced) == object_faq.LINKS_PER_KIND + 1
     assert len(links) == object_faq.LINKS_PER_KIND + 1
 
 
-def _render(n):
+def _render(n, full=(), lang="de"):
     links = [{"label": f"Objekt {i}", "url": f"/e/{i}/", "count": 0} for i in range(n)]
-    with translation.override("de"):
-        return render_to_string("tenant/_bw_faq_links.html", {"faq": {"links": links}})
+    faq = {"links": links, "links_full": list(full)}
+    with translation.override(lang):
+        return render_to_string("tenant/_bw_faq_links.html", {"faq": faq})
 
 
 def test_more_than_eight_links_fold_into_details():
@@ -103,3 +109,58 @@ def test_open_state_is_visible_not_only_announced():
     assert re.search(
         r'<span aria-hidden="true" class="[^"]*group-open:rotate-90[^"]*">▸</span>', summary
     )
+
+
+# --- №16 (ответ владельца, MEDIUM ревью 23l): вид больше потолка — «Alle N+» и ссылка на список ---
+
+
+def test_overflowing_kind_gets_its_cabinet_list(monkeypatch):
+    big = object_faq.LINKS_PER_KIND + 5
+    _fake(monkeypatch, {"event": big, "tour": 3})
+    links, full = object_faq._links_and_full("event_detail", user=object())
+    assert len(links) == object_faq.LINKS_PER_KIND + 3
+    # только переполненный вид; адрес — экран списка вида, подпись — его имя в навигации
+    assert [f["url"] for f in full] == ["/list/events:list/"]
+    assert str(full[0]["label"]) == "Veranstaltungen"
+
+
+def test_no_overflow_no_list_line(monkeypatch):
+    _fake(monkeypatch, {"event": object_faq.LINKS_PER_KIND, "tour": 2})
+    assert object_faq._links_and_full("event_detail", user=object())[1] == []
+
+
+def test_every_kind_has_a_cabinet_list_screen():
+    from apps.core import nav_registry
+
+    for kind, k in object_faq.KINDS.items():
+        assert nav_registry.entry_by_url(k.list_url), kind
+
+
+def test_panel_passes_the_list_line():
+    src = (pathlib.Path(object_faq.__file__)).read_text()
+    assert '"links_full": full' in src
+
+
+def test_overflow_summary_and_list_link():
+    full = [{"label": "Veranstaltungen", "url": "/dashboard/events/"}]
+    html = _render(12, full)
+    summary = re.search(r"<summary[^>]*>(.*?)</summary>", html, re.S).group(1)
+    assert "Alle 12+ zeigen" in summary
+    line = re.search(r"<p[^>]*data-faq-links-list[^>]*>(.*?)</p>", html, re.S)
+    assert line, html
+    assert '<a href="/dashboard/events/"' in line.group(1) and "Veranstaltungen</a>" in line.group(
+        1
+    )
+    # без переполнения — прежняя подпись, строки нет
+    plain = _render(12)
+    assert "Alle 12 zeigen" in plain and "data-faq-links-list" not in plain
+
+
+def test_overflow_strings_are_translated():
+    full = [{"label": "Veranstaltungen", "url": "/dashboard/events/"}]
+    de = _render(12, full)
+    for lang in ("en", "tr", "ru", "uk"):
+        html = _render(12, full, lang)
+        de_line = re.search(r"<p[^>]*data-faq-links-list[^>]*>(.*?)<a", de, re.S).group(1)
+        line = re.search(r"<p[^>]*data-faq-links-list[^>]*>(.*?)<a", html, re.S).group(1)
+        assert line.strip() and line != de_line, lang
