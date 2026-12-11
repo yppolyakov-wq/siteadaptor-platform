@@ -44,7 +44,7 @@
   {% else %}
   <p class="text-sm text-gray-700" data-faq-full>{% blocktrans with n=faq.max %}Höchstens {{ n }} Fragen.{% endblocktrans %}</p>
   {% endif %}
-  {% if selected.field_langs.part == "faq" %}{% elif multi_lang %}<p class="text-xs text-gray-600">{% if faq.scope == "object" %}{% trans "Hier steht der Text der Hauptsprache. Übersetzungen ändern Sie im Formular des Angebots." %}{% else %}{% trans "Hier steht der Text der Hauptsprache. Übersetzungen ändern Sie direkt auf der Seite." %}{% endif %}</p>{% endif %}{% endif %}
+  {% if selected.field_langs.part == "faq" %}{% elif multi_lang %}<p class="text-xs text-gray-600">{% if faq.scope == "object" %}{% trans "Hier steht der Text der Hauptsprache. Felder für Übersetzungen erscheinen nach „Speichern“." %}{% else %}{% trans "Hier steht der Text der Hauptsprache. Übersetzungen ändern Sie direkt auf der Seite." %}{% endif %}</p>{% endif %}{% endif %}
   <button name="faq_add" value="1" class="ui-btn ui-btn-primary w-full" data-schema-apply>{% trans "Übernehmen" %}</button>
 </form>
 {% endwith %}

@@ -211,8 +211,9 @@ def test_rows_with_own_window_untouched(key):
         ("description", {"description": "Waschen"}, FILLED),
         ("description", {"description": "  "}, EMPTY),
         ("description", {"description": ""}, EMPTY),
-        ("video", {"is_video": True}, FILLED),
-        ("video", {"is_video": False}, EMPTY),
+        # стопка 23 — 23e (ответ владельца №12): галочка — «aktiviert / nicht aktiviert»
+        ("video", {"is_video": True}, "— aktiviert."),
+        ("video", {"is_video": False}, "— nicht aktiviert."),
         ("attributes", {"attributes": ["Handtuch inklusive"]}, FILLED),
         ("attributes", {"attributes": []}, EMPTY),
         ("attributes", {"attributes": ["", "  "]}, EMPTY),

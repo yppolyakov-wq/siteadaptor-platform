@@ -423,13 +423,14 @@ def test_storefront_default_title_bytes(settings):
 @pytest.mark.parametrize("scope", ["object", "each", "noaccess"])
 def test_ofaq_translations_by_scope(scope, monkeypatch, settings):
     """№6: переводы своих вопросов в окне — поля у `object`; у `each`/`noaccess` ни полей,
-    ни подписи. Подпись «Übersetzungen ändern Sie im Formular des Angebots» — у `object`,
-    когда полей перевода нет (вопросов ещё нет)."""
+    ни подписи. Подпись о переводах — у `object`, когда полей перевода нет (вопросов ещё нет);
+    стопка 23 — 23e (Л18): «Felder für Übersetzungen erscheinen nach „Speichern“» вместо
+    неверного «im Formular des Angebots»."""
     settings.ROOT_URLCONF = "config.urls_tenant"
     monkeypatch.setattr("apps.core.view_perms.allowed", lambda *a, **k: True)
     tenant, svc, code = _object_html(scope, monkeypatch)
     form = _form(Browser(tenant).get(f"?seite={code}&block=faqown01&tab=texte"))
-    note = "Übersetzungen ändern Sie im Formular des Angebots"
+    note = "Felder für Übersetzungen erscheinen nach „Speichern“"
     if scope == "object":
         assert 'name="faq_0_q_ru"' in form and 'lang="ru"' in form and note not in form
         svc.faq, svc.faq_i18n = [], {}
