@@ -531,6 +531,10 @@ def _type_output(cfg, key: str, page_ctx: dict) -> dict:
     # переменную context-processor'а внутри фильтра (`|default:storefront_promo_card`)
     # молча стирала бы ВЕСЬ контент страницы вместо понятной ошибки.
     card = settings.get("card") or (cfg.get("site_defaults") or {}).get("promo_card", "")
+    # FB-33 ст.23 23w (ревью MEDIUM-2): «Standard» типа — базовая форма, мимо Design
+    from apps.core import card_forms
+
+    card = card_forms.resolve(card)
     layout = settings.get("layout")
     if layout:
         layout = siteconfig.normalize_layout(

@@ -121,7 +121,7 @@ def test_scope_type_standard_survives_normalize_and_is_idempotent():
     cfg = {"promo_groups": {"woche": {"layout": layout}}, "sections": [
         {"key": "list", "id": "a1", "enabled": True,
          "data": {"source": "promotions", "type": "woche", "card": STANDARD, "scope": "type"}}]}  # fmt: skip
-    list_blocks.apply_type_scope(cfg)
+    list_blocks.apply_type_scope(cfg, {"a1": "woche"}, cfg["sections"])
     norm = siteconfig.normalize(cfg)
     entry = norm["promo_groups"]["woche"]
     assert entry["card"] == STANDARD and entry["layout"]["cols"] == 3
@@ -130,7 +130,7 @@ def test_scope_type_standard_survives_normalize_and_is_idempotent():
     # повтор: блок уже без своей формы, охват ещё раз — тип прежний
     again = siteconfig.normalize({**norm, "sections": [
         dict(block, data={**block["data"], "scope": "type"})]})  # fmt: skip
-    list_blocks.apply_type_scope(again)
+    list_blocks.apply_type_scope(again, {"a1": "woche"}, again["sections"])
     assert siteconfig.normalize(again)["promo_groups"] == norm["promo_groups"]
 
 
@@ -477,7 +477,7 @@ def test_storefront_type_with_standard_equals_the_platform_form(settings):
         ends_at=timezone.now() + timedelta(days=3),
     )  # fmt: skip
     tenant = _tenant()
-    sections = [{"key": "hero", "enabled": False},
+    sections = [{"key": "hero", "enabled": False}, {"key": "promotions", "enabled": False},
                 {"key": "list", "id": "a1", "enabled": True, "data": {"source": "promotions", "type": "woche"}}]  # fmt: skip
 
     def render(type_card, design):
@@ -491,5 +491,6 @@ def test_storefront_type_with_standard_equals_the_platform_form(settings):
         return _home(tenant), _promo_page(tenant, gruppe="woche")
 
     plain = render("", "")
-    assert render(STANDARD, "coupon") == plain
+    standard = render(STANDARD, "coupon")
+    assert standard == plain
     assert render("", "coupon") != plain  # наследование Design по-прежнему действует

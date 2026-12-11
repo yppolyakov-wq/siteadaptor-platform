@@ -5610,7 +5610,10 @@ def normalize_promo_groups(raw) -> dict:
                     layout, PAGE_LAYOUT_DEFAULTS["promo_index_layout"]
                 )
             card = str(value.get("card") or "").strip()
-            if card in card_keys:
+            # FB-33 ст.23 23w (решение владельца 2026-12-11, ревью MEDIUM-2): тип хранит и
+            # сентинел «Standard» (`card_forms.STANDARD`, перенос охватом «Den ganzen Typ»);
+            # у страницы и блоков типа карточка есть всегда — читатели сводят его к ""
+            if card in card_keys or card == card_forms.STANDARD:
                 entry["card"] = card
             if not entry:
                 continue

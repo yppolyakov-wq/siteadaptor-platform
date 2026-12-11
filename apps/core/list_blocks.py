@@ -1399,24 +1399,23 @@ def _scope_items(cfg: dict, items, ids: dict, types):
             raw = cfg.get("promo_groups")
             types = dict(raw) if isinstance(raw, dict) else {}
         entry = dict(promo_types.settings_for(types, kind))
+        card = data.get("card")
+        card = card.strip() if isinstance(card, str) else ""
+        standard = card == card_forms.STANDARD
         layout = _type_layout(cfg, data)
         if layout:
             entry["layout"] = layout
-        else:
+        elif not standard:
             entry.pop("layout", None)
-        card = data.get("card")
-        card = card.strip() if isinstance(card, str) else ""
-        # FB-33 ст.23 23w: «Standard» — выбор блока, не форма типа (`promo_groups` его не
-        # хранит): остаётся у блока, форму типа не трогает (Л8)
-        keep = card == card_forms.STANDARD
-        if card and card in card_forms.keys_for(card_forms.PROMO):
+        # FB-33 ст.23 23w (решение владельца 2026-12-11, ревью MEDIUM-2): «Standard» уходит
+        # типу, как любая форма; раскладку типа он не стирает (у блока своей оси нет, Л8)
+        if card and (standard or card in card_forms.keys_for(card_forms.PROMO)):
             entry["card"] = card
-        elif not keep:
+        else:
             entry.pop("card", None)
         types[kind] = entry
         for axis in _VIEW_AXES:
-            if not (keep and axis == "card"):
-                data.pop(axis, None)
+            data.pop(axis, None)
     return types
 
 
