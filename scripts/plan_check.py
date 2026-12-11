@@ -558,6 +558,20 @@ def _restored(goldens: set[str], first: str, end: str, root: pathlib.Path) -> se
     return set() if done.returncode else goldens - set(done.stdout.split("\n"))
 
 
+# T-52: у стопки в одной ветке «не засчитано» — почти все её коммиты (40–50 на срез, около 6 КБ на запуск).
+UNCOUNTED_SHOWN = 5
+
+
+def uncounted_note(name: str, shas: list[str]) -> str:
+    """Строка «не засчитано срезу»: счёт и первые коммиты; остаток — числом (весь список — `git log`)."""
+    n = len(shas)
+    word = "коммит" if n % 10 == 1 and n % 100 != 11 else "коммита"
+    word = "коммитов" if not 1 <= n % 10 <= 4 or 11 <= n % 100 <= 14 else word
+    shown = ", ".join(shas[:UNCOUNTED_SHOWN])
+    rest = f", … ещё {n - UNCOUNTED_SHOWN}" if n > UNCOUNTED_SHOWN else ""
+    return f"{name}: не засчитано срезу: {n} {word} ({shown}{rest}) — в теме нет ID среза"
+
+
 def touched_by_slice(
     slices: list[Slice], base: str, root: pathlib.Path = ROOT, notes: list[str] | None = None
 ) -> tuple[dict[str, list[str]], list[str]]:
@@ -601,16 +615,7 @@ def touched_by_slice(
             files -= _restored({f for f in files if _is_golden(f)}, own[-1][0], end, root)
         touched[s.name] = sorted(files)
         if other:
-            word = "коммит" if len(other) % 10 == 1 and len(other) % 100 != 11 else "коммита"
-            word = (
-                "коммитов"
-                if not 1 <= len(other) % 10 <= 4 or 11 <= len(other) % 100 <= 14
-                else word
-            )
-            notes.append(
-                f"{s.name}: не засчитано срезу: {len(other)} {word} ({', '.join(reversed(other))}) — "
-                "в теме нет ID среза"
-            )
+            notes.append(uncounted_note(s.name, list(reversed(other))))
     return touched, problems
 
 
