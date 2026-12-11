@@ -324,6 +324,11 @@ def test_builtin_events_with_standard_equal_events_without_card(settings, monkey
     assert render(STANDARD) == plain
 
 
+@pytest.mark.xfail(
+    strict=True,
+    reason="23w M1: запись (msgctxt «block window form», «Darstellung») в пяти .po и в S23_MSGIDS — "
+    "общий файл, вносит координатор на верхушке стопки; после неё снять xfail",
+)
 def test_darstellung_heading_differs_from_the_view_legend_in_every_language():
     """MEDIUM a11y M1: заголовок формы «Darstellung» и legend «Ansicht» не звучат одним словом
     (ru/tr/uk переводили обоих «Вид»/«Görünüm»/«Вигляд») — заголовок с контекстом формы."""
