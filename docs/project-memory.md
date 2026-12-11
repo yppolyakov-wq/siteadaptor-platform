@@ -485,7 +485,8 @@ FB-33 стопка 20 (после выката, 2026-12-05):
   (`OWN_FORM_SCREENS` — куда ведёт «anzeigen»), своя форма объекта — `card_forms.own_form` без запросов.
 - `apps/core/card_forms.py` `STANDARD` / `resolve` (FB-33 ст.23 23w, решение владельца 2026-12-11) — сентинел «Standard»: базовая
   форма карточки платформы мимо Design и типа акции (плитка «Wie im Design (X)» — пустой ключ, наследование). Читатели витрины —
-  `list_blocks.effective_view`, `siteui.row_card`, `siteui.row_own_card` (встроенные списки со своей прежней карточкой, `_events.html`);
+  `list_blocks.effective_view`, `siteui.row_card`, `siteui.row_own_card` (встроенные списки со своей прежней карточкой, `_events.html`), `promotions/public_views._type_output`;
+  тип акции хранит сентинел (`siteconfig.normalize_promo_groups`, решение №19);
   в `keys_for` и реестр форм не входит — Design и формы объектов его не принимают.
 - `card_forms.card_applies(kind, style)` (FB-33 M3-4) — ЕДИНСТВЕННЫЙ предикат «форма карточки у списка
   действует»: запись, поле панели, вкладка. Аргумент — `kind` источника, не `source` (card_forms не
