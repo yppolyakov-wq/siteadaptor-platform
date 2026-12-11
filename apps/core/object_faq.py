@@ -45,6 +45,7 @@ class Kind(NamedTuple):
     own_hint: object  # «eigene Liste dieser …» (макет M0-12)
     each_hint: object  # на общем хосте: «Jede … zeigt ihre eigenen Fragen»
     edit_url: str  # форма объекта в кабинете
+    list_url: str  # экран списка вида в кабинете (запись `nav_registry`; 23l, ответ №16)
 
 
 KINDS: dict[str, Kind] = {
@@ -60,6 +61,7 @@ KINDS: dict[str, Kind] = {
         _("eigene Liste dieser Leistung"),
         _("Jede Leistung zeigt ihre eigenen Fragen."),
         "booking:service-edit",
+        "booking:services",
     ),
     "product": Kind(
         "product",
@@ -73,6 +75,7 @@ KINDS: dict[str, Kind] = {
         _("eigene Liste dieses Produkts"),
         _("Jedes Produkt zeigt seine eigenen Fragen."),
         "catalog:product-edit",
+        "sellable-manage",
     ),
     "stay": Kind(
         "stay",
@@ -86,6 +89,7 @@ KINDS: dict[str, Kind] = {
         _("eigene Liste dieser Unterkunft"),
         _("Jede Unterkunft zeigt ihre eigenen Fragen."),
         "stays:unit-edit",
+        "stays:units",
     ),
     "event": Kind(
         "event",
@@ -99,6 +103,7 @@ KINDS: dict[str, Kind] = {
         _("eigene Liste dieser Veranstaltung"),
         _("Jede Veranstaltung zeigt ihre eigenen Fragen."),
         "events:edit",
+        "events:list",
     ),
     "tour": Kind(
         "tour",
@@ -112,6 +117,7 @@ KINDS: dict[str, Kind] = {
         _("eigene Liste dieser Tour"),
         _("Jede Tour zeigt ihre eigenen Fragen."),
         "events:tour-edit",
+        "events:tour-list",
     ),
 }
 #: значение `data.source` блока `faq_ref`: свои вопросы объекта страницы (нет ключа — общие)
@@ -980,21 +986,34 @@ def display_name(obj) -> str:
 
 
 def _links(host: str, user=None) -> list[dict]:
+    return _links_and_full(host, user)[0]
+
+
+def _links_and_full(host: str, user=None) -> tuple[list[dict], list[dict]]:
     """На общем хосте детали — ссылки на формы объектов (свои вопросы правятся там). Виды,
     чьи формы пользователю закрыты, ссылок не дают (ревью M2b-2b, security LOW).
 
     23l (Л3): у каждого вида — до `LINKS_PER_KIND` объектов; первые `LINKS_SHOWN` ссылок
     берутся по видам поровну (на `event_detail` события не вытесняют туры), остальные идут
-    следом — шаблон прячет их под «Alle N zeigen»."""
+    следом — шаблон прячет их под «Alle N zeigen».
+
+    №16 (ответ владельца): вид, у которого объектов больше потолка, попадает во второй список —
+    ссылка на экран списка вида в кабинете (подпись — имя записи `nav_registry`), а подпись
+    шаблона становится «Alle N+ zeigen»."""
     from django.db import DatabaseError
     from django.urls import NoReverseMatch, reverse
 
+    from apps.core import nav_registry
+
     by_kind: list[list[dict]] = []
+    full: list[dict] = []
     for kind, k in KINDS.items():
         if k.shared_host != host or not _allowed(user, kind):
             continue
         try:
             qs = model(kind).objects.all()
+            # на один больше потолка: так видно, что вид переполнен (№16), без `count()`
+            rows = list(qs.order_by(*_order(kind))[: LINKS_PER_KIND + 1])
             by_kind.append(
                 [
                     {
@@ -1002,9 +1021,12 @@ def _links(host: str, user=None) -> list[dict]:
                         "url": reverse(k.edit_url, args=[obj.pk]),
                         "count": len(items(obj, kind)),
                     }
-                    for obj in qs.order_by(*_order(kind))[:LINKS_PER_KIND]
+                    for obj in rows[:LINKS_PER_KIND]
                 ]
             )
+            if len(rows) > LINKS_PER_KIND:
+                entry = nav_registry.entry_by_url(k.list_url)
+                full.append({"label": entry.label if entry else kind, "url": reverse(k.list_url)})
         except (LookupError, NoReverseMatch, DatabaseError):
             # ревью M2b-2b: окно без ссылок лучше упавшего экрана — видно в логе
             logger.warning("object_faq: links of %s unavailable", kind, exc_info=True)
@@ -1016,7 +1038,8 @@ def _links(host: str, user=None) -> list[dict]:
                 shown.append(group[depth])
         depth += 1
     taken = {id(link) for link in shown}
-    return shown + [link for group in by_kind for link in group if id(link) not in taken]
+    links = shown + [link for group in by_kind for link in group if id(link) not in taken]
+    return links, full
 
 
 def _order(kind: str) -> tuple[str, ...]:
@@ -1055,11 +1078,13 @@ def panel(draft: dict, host: str, item, opened=None, saved_config=None, user=Non
             }
         )
     elif own:
+        links, full = _links_and_full(host, user)
         out.update(
             {
                 "scope": "each",
                 "hint": KINDS[hk].each_hint if hk else "",
-                "links": _links(host, user),
+                "links": links,
+                "links_full": full,
             }
         )
     if ref and hk:

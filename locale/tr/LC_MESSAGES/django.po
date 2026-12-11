@@ -41683,3 +41683,12 @@ msgstr "Zorunlu bilgi (PAngV)"
 #. FB-33 стопка 23 — 23k: закреплённая строка-ссылка в окне итога
 msgid "Versandkosten (Link)"
 msgstr "Kargo ücreti (bağlantı)"
+
+#. FB-33 стопка 23 — 23l (ответ №16): вид больше потолка ссылок
+#, python-format
+msgid "Alle %(n)s+ zeigen"
+msgstr "Tümünü göster (%(n)s+)"
+
+#. FB-33 стопка 23 — 23l (ответ №16): строка со ссылкой на список вида в кабинете
+msgid "Hier nicht alle – vollständig in der Liste:"
+msgstr "Burada hepsi yok – tam liste:"

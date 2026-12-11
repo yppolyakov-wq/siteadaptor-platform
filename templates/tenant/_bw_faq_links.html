@@ -1,4 +1,4 @@
-{% load i18n %}{% comment %}FB-33 M2b-2b: общий хост детали — свои вопросы правятся у каждого объекта (в его окне «Seitenaufbau» или в его форме), здесь — ссылки на формы. 23l (ответ владельца №5: B): первые восемь ссылок — сразу (по видам поровну, `object_faq._links`), остальные — под «Alle N zeigen» без JS; `<summary>` вне списка; восемь — `object_faq.LINKS_SHOWN` (замок `test_fb33_s23l_faq_links`).{% endcomment %}
+{% load i18n %}{% comment %}FB-33 M2b-2b: общий хост детали — свои вопросы правятся у каждого объекта (в его окне «Seitenaufbau» или в его форме), здесь — ссылки на формы. 23l (ответ владельца №5: B): первые восемь ссылок — сразу (по видам поровну, `object_faq._links`), остальные — под «Alle N zeigen» без JS; `<summary>` вне списка; восемь — `object_faq.LINKS_SHOWN` (замок `test_fb33_s23l_faq_links`). Ответ №16: вид больше `LINKS_PER_KIND` (`faq.links_full`) — «Alle N+ zeigen» и строка со ссылкой на его список в кабинете.{% endcomment %}
   {% if faq.links %}
   <ul class="space-y-1 text-sm" data-faq-links>
     {% for link in faq.links|slice:":8" %}
@@ -7,12 +7,15 @@
   </ul>
   {% if faq.links|length > 8 %}
   <details class="group rounded-xl border border-indigo-200 bg-slate-50" data-faq-links-more>
-  <summary class="flex items-center gap-2 min-h-[44px] cursor-pointer px-3 text-sm font-semibold text-indigo-800 rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"><span aria-hidden="true" class="transition-transform group-open:rotate-90 motion-reduce:transition-none">▸</span>{% blocktrans with n=faq.links|length %}Alle {{ n }} zeigen{% endblocktrans %}</summary>
+  <summary class="flex items-center gap-2 min-h-[44px] cursor-pointer px-3 text-sm font-semibold text-indigo-800 rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"><span aria-hidden="true" class="transition-transform group-open:rotate-90 motion-reduce:transition-none">▸</span>{% if faq.links_full %}{% blocktrans with n=faq.links|length %}Alle {{ n }}+ zeigen{% endblocktrans %}{% else %}{% blocktrans with n=faq.links|length %}Alle {{ n }} zeigen{% endblocktrans %}{% endif %}</summary>
     <ul class="space-y-1 border-t border-indigo-100 px-3 py-2 text-sm">
       {% for link in faq.links|slice:"8:" %}
       <li><a href="{{ link.url }}" class="inline-flex min-h-[44px] items-center gap-2 text-indigo-700 underline">{{ link.label }} <span class="text-xs text-gray-600">({% blocktrans with n=link.count %}Fragen: {{ n }}{% endblocktrans %})</span></a></li>
       {% endfor %}
     </ul>
+    {% if faq.links_full %}
+    <p class="border-t border-indigo-100 px-3 py-2 text-sm text-gray-700" data-faq-links-list>{% trans "Hier nicht alle – vollständig in der Liste:" %} {% for full in faq.links_full %}<a href="{{ full.url }}" class="inline-flex min-h-[44px] items-center text-indigo-700 underline">{{ full.label }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}</p>
+    {% endif %}
   </details>
   {% endif %}
   {% endif %}

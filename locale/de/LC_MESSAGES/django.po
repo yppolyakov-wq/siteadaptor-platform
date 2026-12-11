@@ -41623,3 +41623,12 @@ msgstr "Pflichtangabe (PAngV)"
 #. FB-33 стопка 23 — 23k: закреплённая строка-ссылка в окне итога
 msgid "Versandkosten (Link)"
 msgstr "Versandkosten (Link)"
+
+#. FB-33 стопка 23 — 23l (ответ №16): вид больше потолка ссылок
+#, python-format
+msgid "Alle %(n)s+ zeigen"
+msgstr "Alle %(n)s+ zeigen"
+
+#. FB-33 стопка 23 — 23l (ответ №16): строка со ссылкой на список вида в кабинете
+msgid "Hier nicht alle – vollständig in der Liste:"
+msgstr "Hier nicht alle – vollständig in der Liste:"
