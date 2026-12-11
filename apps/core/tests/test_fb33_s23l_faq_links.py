@@ -91,3 +91,15 @@ def test_more_than_eight_links_fold_into_details():
 def test_eight_links_have_no_details():
     html = _render(8)
     assert "<details" not in html and html.count("<li") == 8
+
+
+def test_open_state_is_visible_not_only_announced():
+    """Ревью 23l (a11y MEDIUM): `<summary>` с `display:flex` теряет треугольник браузера —
+    своё «▸» (`aria-hidden`) поворачивается у открытого `<details class="group">`."""
+    html = _render(11)
+    details = re.search(r"<details([^>]*)>", html).group(1)
+    assert re.search(r'class="[^"]*\bgroup\b', details), details
+    summary = re.search(r"<summary[^>]*>(.*?)</summary>", html, re.S).group(1)
+    assert re.search(
+        r'<span aria-hidden="true" class="[^"]*group-open:rotate-90[^"]*">▸</span>', summary
+    )

@@ -6,8 +6,8 @@
     {% endfor %}
   </ul>
   {% if faq.links|length > 8 %}
-  <details class="rounded-xl border border-indigo-200 bg-slate-50" data-faq-links-more>
-<summary class="flex items-center min-h-[44px] cursor-pointer px-3 text-sm font-semibold text-indigo-800 rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600">{% blocktrans with n=faq.links|length %}Alle {{ n }} zeigen{% endblocktrans %}</summary>
+  <details class="group rounded-xl border border-indigo-200 bg-slate-50" data-faq-links-more>
+  <summary class="flex items-center gap-2 min-h-[44px] cursor-pointer px-3 text-sm font-semibold text-indigo-800 rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"><span aria-hidden="true" class="transition-transform group-open:rotate-90 motion-reduce:transition-none">▸</span>{% blocktrans with n=faq.links|length %}Alle {{ n }} zeigen{% endblocktrans %}</summary>
     <ul class="space-y-1 border-t border-indigo-100 px-3 py-2 text-sm">
       {% for link in faq.links|slice:"8:" %}
       <li><a href="{{ link.url }}" class="inline-flex min-h-[44px] items-center gap-2 text-indigo-700 underline">{{ link.label }} <span class="text-xs text-gray-600">({% blocktrans with n=link.count %}Fragen: {{ n }}{% endblocktrans %})</span></a></li>
