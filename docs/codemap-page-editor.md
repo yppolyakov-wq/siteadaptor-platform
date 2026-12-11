@@ -97,6 +97,7 @@
 | переводы текстов блока из окна | `apps/core/block_i18n.py::take` (в черновик), `apps/core/block_i18n.py::apply` (в конфиг), `apps/core/block_i18n.py::drop` (блок удалён), `apps/core/block_i18n.py::check` (конфликт до записи) | `aufbau_draft.op`, `commit` |
 | шапка страницы | `apps/core/page_title.py::put_head` | `apps/core/aufbau_draft.py::_put_title` |
 | SEO страницы | `apps/core/content_pages.py::put_page_seo` | `apps/core/page_window.py::commit` (черновик), вкладка «Suchmaschinen» экрана «Seiten» |
+| `hidden_on` строки («Zeigen auf», 23h) | `apps/core/site_schema.py::mutate` `op=hidden_on` (условие — `apps/core/site_schema.py::devices_allowed`; часть окна — `apps/core/site_schema.py::devices_part`, подписи — `apps/core/site_schema.py::DEVICE_LABELS`, метка строки — `apps/core/site_schema.py::hidden_label`) | `aufbau_draft.op`; Студия `hidden_on` не пишет (`_OWNED_FIELDS`, старые `hide_*` игнорируются) |
 | «Wo zeigen» баннера | `apps/core/window_banner.py::commit` | `commit` |
 | настройки типа страницы | `apps/core/page_settings.py::apply_many` | `commit` (в той же транзакции, что блоки) |
 | вид блока «Liste» → тип акций | `apps/core/list_blocks.py::apply_type_scope` | `overlay`, `commit`, страховка Студии |
