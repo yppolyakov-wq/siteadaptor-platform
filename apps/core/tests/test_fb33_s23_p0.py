@@ -41,12 +41,14 @@ S23_MSGIDS = (
         "Hier steht der Text der Hauptsprache. Felder für Übersetzungen erscheinen nach „Speichern“.",
     ),  # 23e: подсказка `_bw_faq.html` (Л18)
     (None, "Alle %(n)s zeigen"),  # 23l, ответ №5
+    (None, "Alle %(n)s+ zeigen"),  # 23l, ответ №16: вид больше потолка
+    (None, "Hier nicht alle – vollständig in der Liste:"),  # 23l, ответ №16
     (None, "erscheint unter dem Betrag"),  # 23k, ответ №6
     (None, "Fest – nicht änderbar"),  # 23k
     (None, "Pflichtangabe (PAngV)"),  # 23k
     (None, "Versandkosten (Link)"),  # 23k
 )
-PY_FORMAT = ("auf %(devices)s ausgeblendet", "Alle %(n)s zeigen")
+PY_FORMAT = ("auf %(devices)s ausgeblendet", "Alle %(n)s zeigen", "Alle %(n)s+ zeigen")
 #: уже в каталогах — срезы переиспользуют (§5a P0: «Darstellung», «Standard», кнопка «Übernehmen»)
 REUSED = ("Darstellung", "Standard", "Übernehmen", "Ansicht", "Überschrift", "Hinweis")
 #: legend «Karte» 23w — запись вкладки окна, не меню (ревью P0 MEDIUM)
