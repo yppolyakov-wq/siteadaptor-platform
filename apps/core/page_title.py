@@ -72,11 +72,13 @@ def _s(value, limit: int) -> str:
 
 def _lines(value) -> str:
     """Вступление с переносами строк (ответ владельца №15, стопка 23): CRLF → LF, пробелы
-    схлопываются только внутри строки, края — без пустых строк."""
+    схлопываются только внутри строки, подряд не больше одной пустой строки, края — без них."""
     if not isinstance(value, str):
         return ""
     lines = value.replace("\r\n", "\n").replace("\r", "\n").split("\n")
-    return "\n".join(" ".join(line.split()) for line in lines).strip()
+    text = "\n".join(" ".join(line.split()) for line in lines).strip()
+    # не больше одной пустой строки подряд (ревью 23i1: дыра под H1, `\n` съедают потолок)
+    return re.sub(r"\n{3,}", "\n\n", text)
 
 
 def clean_one(raw) -> dict:
