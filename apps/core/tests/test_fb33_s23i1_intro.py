@@ -124,3 +124,42 @@ def test_blank_lines_capped_at_one():
     raw = {"intro": "a\n\n\n\n  \n\nb" + "\n" * 500 + "c"}
     assert page_title.clean_one(raw)["intro"] == "a\n\nb\n\nc"
     assert page_title.clean_head("team", raw)["intro"] == "a\n\nb\n\nc"
+
+
+# ── срез 23i2: те же правила у восьми страниц второй пачки ──
+
+TEMPLATES_I2 = (
+    "promotions_list.html",
+    "gift_voucher.html",
+    "reviews.html",
+    "combos.html",
+    "loyalty.html",
+    "event_calendar.html",
+    "anfrage.html",
+    "wishlist.html",
+)
+I2_HOSTS = (
+    "promos",
+    "gift",
+    "reviews",
+    "combos",
+    "loyalty",
+    "event_calendar",
+    "anfrage",
+    "wishlist",
+)
+_I2_TODO = pytest.mark.xfail(strict=True, reason="23i2: интро без whitespace-pre-line")
+
+
+@_I2_TODO
+@pytest.mark.parametrize("name", TEMPLATES_I2)
+def test_i2_intro_keeps_line_breaks(name):
+    test_intro_keeps_line_breaks(name)
+    test_every_intro_paragraph_keeps_line_breaks(name)
+
+
+@_I2_TODO
+@pytest.mark.django_db
+@pytest.mark.parametrize("host", I2_HOSTS)
+def test_i2_intro_newline_reaches_the_page(host, settings, monkeypatch):
+    test_intro_newline_reaches_the_page(host, settings, monkeypatch)
