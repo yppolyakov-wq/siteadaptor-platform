@@ -116,3 +116,17 @@ def test_hint_msgid_is_in_every_catalog(lang):
     entry = po.find(HINT)
     assert entry and entry.msgstr.strip(), lang
     assert po.find("erscheint unter dem Betrag") is None, lang
+
+
+def test_promo_head_intro_is_full_white():
+    """Ревью a11y 23v (MEDIUM): мелкое вступление шапки при длинном тексте уходит в светлую
+    часть градиента — полностью белое (не `text-white/85`), ≥ 4,5:1."""
+    from django.template.loader import render_to_string
+
+    html = render_to_string(
+        "storefront/promo_page/_head.html",
+        {"storefront_page_titles": {"promos": {"intro": "Lang\nlang"}}, "promo_head_photo": "/h.jpg",
+         "promo_total": 1, "promo_group_count": 0},
+    )  # fmt: skip
+    p = re.search(r'<p class="([^"]*whitespace-pre-line[^"]*)"', html)
+    assert p and re.search(r"(^|\s)text-white(\s|$)", p.group(1)), html

@@ -44,7 +44,10 @@ S23_MSGIDS = (
     (None, "Alle %(n)s+ zeigen"),  # 23l, ответ №16: вид больше потолка
     (None, "Hier nicht alle – vollständig in der Liste:"),  # 23l, ответ №16
     (None, "(nicht alle)"),  # 23l, решение владельца 2026-12-11 (B): sr-only за «Alle N+ zeigen»
-    (None, "erscheint unter dem Betrag"),  # 23k, ответ №6
+    (
+        None,
+        "erscheint über der Zwischensumme – keine Preis- oder Pflichtangaben",
+    ),  # 23k, ответ №6; 23v — новый текст подсказки
     (None, "Fest – nicht änderbar"),  # 23k
     (None, "Pflichtangabe (PAngV)"),  # 23k
     (None, "Versandkosten (Link)"),  # 23k
