@@ -29,6 +29,8 @@ pytestmark = pytest.mark.django_db
 NOTE = "Auf allen Seiten dieser Art"
 #: запросов на категорию в `type_groups` до среза (eb54aa9) — замер ревью 23o3
 PER_CATEGORY_BEFORE = 1
+#: запросов экрана A «не тронутого» товара/события (замер ревью 23o3)
+LEGACY_BUDGET = 2  # замер: 1 (объект по хосту)
 
 
 @pytest.fixture(autouse=True)
@@ -63,7 +65,17 @@ def _group():
     return PromoGroupPage.objects.create(key="Wochenangebote")
 
 
+def _tour():
+    import uuid
+
+    from apps.events.models import Tour
+
+    tag = uuid.uuid4().hex[:6]
+    return Tour.objects.create(title=f"Tour {tag}", slug=f"tour-{tag}", is_published=True)
+
+
 MAKERS = {
+    "tour": _tour,
     "product": sup.product,
     "service": sup.service,
     "event": sup.event,
@@ -111,7 +123,7 @@ def _first_draft_refs(site, kind, obj):
     return [b.get("id") or b.get("key") for b in items if b.get("key") != "combos"]
 
 
-A_KINDS = ["product", "service", "event", "blog_post", "teacher", "text"]
+A_KINDS = ["product", "service", "event", "tour", "blog_post", "teacher", "text"]
 
 
 # ───────── строки A = строки кандидата ─────────
@@ -427,6 +439,34 @@ def test_screen_rows_query_budget(site):
     assert len(big) <= 4, [q["sql"] for q in big.captured_queries]
 
 
+@pytest.mark.parametrize("kind", ["product", "event"])
+def test_legacy_screen_rows_query_budget(site, kind):
+    """Ревью 23o3 LOW-5: «не тронута» товар/событие со своим блоком на старом хосте — строки
+    экрана A без запроса на блок (десять общих и свой стоят как один и свой)."""
+    obj = sup.legacy(MAKERS[kind]())
+    shared = os_.shared_host(site.site_config or {}, kind)
+    old = os_.legacy_host(os_.ref(kind, obj), obj)
+    code = _code(kind, obj)
+
+    def count(n):
+        sup.set_config(
+            site,
+            page_blocks={
+                shared: [sup.text_block(f"pb-{i}", "x") for i in range(n)],
+                old: [sup.text_block("own-1", "Eigen")],
+            },
+        )
+        _screen(site, code)
+        with CaptureQueriesContext(connection) as ctx:
+            rows = _screen(site, code)
+        assert "own-1" in [b["ref"] for b in rows]
+        return ctx
+
+    small, big = count(1), count(10)
+    assert len(big) == len(small), [q["sql"] for q in big.captured_queries]
+    assert len(big) <= LEGACY_BUDGET, [q["sql"] for q in big.captured_queries]
+
+
 def test_screen_view_renders_for_a(site, monkeypatch):
     """Экран A открывается: общий блок виден строкой, без пунктира-подписи."""
     _with_shared(site, "teacher")
@@ -522,3 +562,38 @@ def test_text_old_host_rule_is_one_helper_with_tenant(site, monkeypatch):
     aufbau_draft.own_saved(site.site_config, host, tenant=site)
     site_schema._with_shared_rows(site.site_config, host, [], obj=page, tenant=site)
     assert seen == [(host, site), (host, site)], seen
+
+
+def test_new_page_with_stray_old_host_blocks_screen_matches_storefront(site):
+    """Ревью 23o3 LOW-2: новая своя страница (`structure_born` — наследует) не читает старый
+    хост `seite:<slug>`. Блоки там у новой страницы бывают только «осиротевшими» (удаление
+    страницы их снимает — `move_page_blocks(slug, None)`; смена адреса переносит): их не
+    рисует и витрина (`_text_blocks` — общий хост), так что экран A ничего не теряет против
+    витрины — строки кандидата (общие «Textseite»)."""
+    from django.contrib.auth.models import AnonymousUser
+    from django.test import RequestFactory
+
+    from apps.core import content_page_views, content_pages, detail_parts
+    from apps.core.models import ContentPage
+
+    page = ContentPage.objects.create(slug="neu-x", title="Neu", is_published=True)
+    assert os_.state_of(page) == os_.STATE_INHERIT
+    host = f"seite:{page.slug}"
+    sup.set_config(
+        site,
+        page_blocks={
+            "textseite": [sup.text_block("pb-a", "Gemeinsam")],
+            host: [sup.text_block("pb-old", "Alt")],
+        },
+    )
+    req = RequestFactory().get(f"/{page.slug}/")
+    req.tenant, req.user, req.session = site, AnonymousUser(), {}
+    own_page = detail_parts.object_page(req, site.site_config, "text", page)
+    shown = content_page_views._text_blocks(req, site.site_config, page, own_page)
+    assert shown["pb_shared"] is True and shown["pb_host"] != host
+    refs = _refs(site, _code("text", page))
+    assert "pb-a" in refs and "pb-old" not in refs, refs
+    assert refs == _first_draft_refs(site, "text", page)
+    # удаление страницы снимает её старый хост — новая с тем же слагом начинает чисто
+    assert content_pages.move_page_blocks(page.slug, None)
+    assert host not in (site.site_config.get("page_blocks") or {})
