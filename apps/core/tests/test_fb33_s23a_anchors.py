@@ -48,8 +48,13 @@ def _urlconf(settings, frozen_now):
     settings.ROOT_URLCONF = "config.urls_tenant"
 
 
+#: комментарии шаблона: ключ в них якорем не считается (вопрос 14 чеклиста)
+COMMENT_RE = re.compile(r"{% comment %}.*?{% endcomment %}|{#.*?#}", re.S)
+
+
 def _templates(code: str) -> str:
-    return "".join((SF / name).read_text(encoding="utf-8") for name in PAGES[code][1])
+    text = "".join((SF / name).read_text(encoding="utf-8") for name in PAGES[code][1])
+    return COMMENT_RE.sub("", text)
 
 
 def _keys(html: str) -> list[str]:
@@ -142,3 +147,26 @@ def test_order_confirmation_rows_have_anchors():
     keys = _keys(html)
     assert {"summary", "next"} <= set(keys), keys
     assert len(keys) == len(set(keys)), keys
+
+
+# ───────── правки ревью 23a ─────────
+
+
+@pytest.mark.xfail(strict=True, reason="23a ревью: правка ниже")
+def test_tab_panel_summaries_keep_the_strong_focus_ring():
+    """a11y MEDIUM: ключ снят с обёртки вкладок — кольцо `[data-sf-section] summary` больше не
+    достаёт «Customer reviews»; кольцо даёт сама панель вкладок."""
+    src = (ROOT / "static" / "src" / "app.css").read_text(encoding="utf-8")
+    built = (ROOT / "static" / "css" / "app.css").read_text(encoding="utf-8")
+    assert "[data-pd-panel] > summary:focus-visible" in src
+    assert "[data-pd-panel]>summary:focus-visible" in built
+
+
+@pytest.mark.xfail(strict=True, reason="23a ревью: правка ниже")
+def test_studio_click_selects_the_innermost_section_only():
+    """django MEDIUM: якоря разделов buy-box вложены в `product_detail` — клик Студии берёт
+    самый внутренний `[data-sf-section]`, внешние обработчики того же клика молчат."""
+    js = (ROOT / "templates" / "tenant" / "site_home.html").read_text(encoding="utf-8")
+    start = js.index('doc.querySelectorAll("[data-sf-section]").forEach(function (sec) {')
+    body = js[start : js.index("openMediaSlot(e)", start)]
+    assert "if (e.sfSectionSeen) return;" in body and "e.sfSectionSeen = true;" in body
