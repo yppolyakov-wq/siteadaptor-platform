@@ -79,10 +79,7 @@
   "23b",
   "23st"
  ],
- "current": {
-  "session": "session_01L61ZS2XDdPvC4H2AyL6ouL",
-  "slice": "23x"
- },
+ "current": {},
  "decisions": [
   {
    "date": "2026-12-12",
@@ -153,5 +150,5 @@
    "text": "Экран «Aktionstypen» вне 27 срезов: решение владельца только в ленте 23-11 session_01L61ZS668sZzF6Ddjcwt7FG — сверить перед запуском; сначала канвас"
   }
  ],
- "updated": "2026-12-12 23:24 UTC"
+ "updated": "2026-12-12 23:33 UTC"
 }
