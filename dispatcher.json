@@ -2,7 +2,7 @@
  "stack": "23",
  "branch": "claude/fb33-stack23",
  "plan": "docs/fb33-stack23-plan-2026-12-09.md",
- "head": "369a19e40",
+ "head": "4d7adbdee",
  "dispatcher": "session_01L61ZS4XkBfxoH3nSos9eHR",
  "tools": "session_01L61ZS5vvE9cTP9H95bUH9P",
  "slices": {
@@ -76,11 +76,7 @@
   "23b",
   "23st"
  ],
- "current": {
-  "session": "session_01L61ZS1jmuTbfBk8phMyYmx",
-  "slice": "23a",
-  "waits": "«эталоны меняй» в её ленте (18 golden_fb31p5 товара), затем свод 23a в ветку стопки"
- },
+ "current": {},
  "decisions": [
   {
    "date": "2026-12-12",
@@ -147,5 +143,5 @@
    "text": "23-15 просит «своди» в main при 9 оставшихся срезах — решает владелец"
   }
  ],
- "updated": "2026-12-12 21:27 UTC"
+ "updated": "2026-12-12 22:28 UTC"
 }
