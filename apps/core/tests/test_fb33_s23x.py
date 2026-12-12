@@ -81,10 +81,6 @@ def test_full_path_through_normalize_and_repeat(data):
     assert cfg["promo_groups"]["woche"] == before
 
 
-_RED = pytest.mark.xfail(strict=True, reason="23x ревью HIGH: раскладка собирается от страницы")
-
-
-@_RED
 def test_one_layout_axis_keeps_the_other_axes_of_the_type():
     """Ревью HIGH: редактор показывает раскладку типа (`layout_from="type"`) — ось, не
     заданная в блоке, остаётся типовой, а не страничной."""
@@ -95,7 +91,6 @@ def test_one_layout_axis_keeps_the_other_axes_of_the_type():
     assert got["scroll"] is True and got["speed"] == 6
 
 
-@_RED
 @pytest.mark.parametrize("data", [{"cols": "99"}, {"speed": "1"}, {"out": "kaputt"}])
 def test_broken_layout_axis_leaves_the_type_layout(data):
     cfg = _cfg({"card": "ring", "layout": dict(LAYOUT)})

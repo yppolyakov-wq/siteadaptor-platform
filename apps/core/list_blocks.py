@@ -1312,29 +1312,37 @@ def _axis_int(raw, low: int, high: int) -> int:
     return value if low <= value <= high else 0
 
 
-def _type_layout(cfg: dict, data: dict) -> dict:
-    """Раскладка типа из осей блока; {} — у типа своей раскладки нет.
+def _type_layout(cfg: dict, data: dict, kind: str = "") -> dict:
+    """Раскладка типа из осей блока; {} — у блока нет ни одной годной оси раскладки
+    (настройку типа не трогаем, FB-33 ст.23 23x).
 
     Слой раскладки у типа «всё или ничего»: `base_view` берёт раскладку типа ЦЕЛИКОМ
-    и страницу уже не читает. Поэтому основа — действующая раскладка СТРАНИЦЫ, а оси
+    и страницу уже не читает. Поэтому основа — та раскладка, которую блок показывает
+    наследованной (`base_view` с типом: своя раскладка типа, иначе СТРАНИЦЫ), а оси
     блока ложатся поверх: пустое «Spalten» с подписью «wie die Seite: 4» обязано дать
-    4, а не дефолт нормализации, и «Raster» поверх ленты страницы — сетку.
+    4, а не дефолт нормализации, «Raster» поверх ленты страницы — сетку, а одна ось
+    «Reihen» не сбрасывает колонки и ленту типа (23x, ревью HIGH).
     """
-    if not any(data.get(axis) for axis in _LAYOUT_AXES):
+    out = data.get("out") if data.get("out") in siteconfig.LIST_OUTPUTS else ""
+    cols = _axis_int(data.get("cols"), 1, 6)
+    ints = {
+        axis: _axis_int(data.get(axis), low, high)
+        for axis, low, high in (("rows", 1, 6), ("speed", 3, 15))
+    }
+    if not (out or cols or any(ints.values())):
         return {}
-    layout = dict(base_view(cfg, {"source": "promotions"})["layout"])
-    if data.get("out") == "slider":
+    view = {"source": "promotions", "type": kind} if kind else {"source": "promotions"}
+    layout = dict(base_view(cfg, view)["layout"])
+    if out == "slider":
         layout["scroll"] = True
-    elif data.get("out") == "grid":
+    elif out == "grid":
         layout.pop("scroll", None)
         layout.pop("balance", None)
-    cols = _axis_int(data.get("cols"), 1, 6)
     if cols:
         # как экран «Aktionstypen» (`promo_type_save`) — одно хранение, одна форма
         layout["preset"] = f"cols{cols}"
         layout["cols"] = cols
-    for axis, low, high in (("rows", 1, 6), ("speed", 3, 15)):
-        value = _axis_int(data.get(axis), low, high)
+    for axis, value in ints.items():
         if value:
             layout[axis] = value
     return layout
@@ -1403,11 +1411,12 @@ def _scope_items(cfg: dict, items, ids: dict, types):
         card = card.strip() if isinstance(card, str) else ""
         # FB-33 ст.23 23x (7.1, решение владельца №3: A): ось, не заданная в блоке, тип не
         # трогает (Л8) — блок только с карточкой не стирает раскладку типа, блок только с
-        # раскладкой — его карточку; битая карточка блока своей осью не считается.
-        # 23w: «Standard» уходит типу, как любая форма.
-        layout = _type_layout(cfg, data)
+        # раскладкой — его карточку, одна ось раскладки — прочие оси раскладки типа; битая
+        # ось блока своей не считается.
+        layout = _type_layout(cfg, data, kind)
         if layout:
             entry["layout"] = layout
+        # 23w: «Standard» уходит типу, как любая форма
         if card == card_forms.STANDARD or card in card_forms.keys_for(card_forms.PROMO):
             entry["card"] = card
         types[kind] = entry
