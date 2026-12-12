@@ -1689,7 +1689,7 @@ def blocks_for(
     elif not host:
         return []
     elif (own := _own_rows(config, host, obj))[0] is not None:
-        items, own_rows = own[0], True
+        items, own_rows, found = own[0], True, own[1]  # объект — и частям каталога (ревью 23o3)
     else:
         found = own[1]
         if detail_parts.module_of(host):  # FB-31 P5: разделы детали среди блоков

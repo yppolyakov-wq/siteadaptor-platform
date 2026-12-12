@@ -27,6 +27,8 @@ from apps.core.tests.test_fb33_m6e2_screen import _code, _get
 pytestmark = pytest.mark.django_db
 
 NOTE = "Auf allen Seiten dieser Art"
+#: запросов на категорию в `type_groups` до среза (eb54aa9) — замер ревью 23o3
+PER_CATEGORY_BEFORE = 1
 
 
 @pytest.fixture(autouse=True)
@@ -383,3 +385,42 @@ def test_screen_view_renders_for_a(site, monkeypatch):
     resp = _get(site, SimpleNamespace(is_authenticated=True), {"seite": _code("teacher", obj)})
     assert resp.status_code == 200
     assert "Gemeinsam" in resp.content.decode()
+
+
+# ───────── ревью 23o3 ─────────
+
+
+def test_category_screen_in_a_two_queries(site):
+    """Ревью 23o3 HIGH (database): экран категории в A — объект `own_saved` идёт и в части
+    каталога (`catalog_seen_parts(category=found)`), без второго чтения Category: 2 запроса."""
+    _with_shared(site, "category")
+    cat = sup.category()
+    code = _code("category", cat)
+    _screen(site, code)  # прогрев кэшей процесса
+    with CaptureQueriesContext(connection) as ctx:
+        _screen(site, code)
+    assert len(ctx) == 2, [q["sql"] for q in ctx.captured_queries]
+
+
+def test_type_groups_no_query_per_category(site):
+    """Ревью 23o3 HIGH (database): список типов страниц с N и 2N категориями — экран A
+    категории не добавляет запроса на категорию (давний N+1 `category_pages` — отдельно,
+    roadmap): прирост на категорию не больше, чем до среза (eb54aa9)."""
+    from apps.tenants import siteconfig
+
+    _with_shared(site, "category")
+
+    def count():
+        cfg = siteconfig.normalize(site.site_config)
+        site_schema.type_groups(site, cfg)
+        with CaptureQueriesContext(connection) as ctx:
+            site_schema.type_groups(site, cfg)
+        return len(ctx)
+
+    for _ in range(3):
+        sup.category()
+    n = count()
+    for _ in range(3):
+        sup.category()
+    n2 = count()
+    assert n2 - n <= 3 * PER_CATEGORY_BEFORE, (n, n2)
