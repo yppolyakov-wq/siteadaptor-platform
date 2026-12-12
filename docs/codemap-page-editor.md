@@ -245,6 +245,10 @@ zeigen» и SEO → `store_items` → чистка подписей плашек
 - `apps/tenants/siteconfig.py::RUECKRUF_BLOCK` и `RUECKRUF_HOST`, `RUECKRUF_DEFAULT_ID`, `HOME_BANNED_BLOCKS`, `rueckruf_default_row`, `rueckruf_visible_row`, `PROMO_STRIP_KEYS`, `PROMO_STRIP_DEFAULT_ORDER`, `promo_strip_row`, `GALLERY_PHOTO_COUNTS`, `gallery_view_settings`, `LAYOUT_GAPS`, `LAYOUT_GAP_LABELS`, `CARD_COLUMN_HOSTS`, `EVENT_DATES_VIEW_KEY`, `EVENT_DATES_VIEWS`, `EVENT_DATES_VIEW_LABELS` — описано в карте `docs/codemap-storefront.md` (раздел «Стопка 21»).
 - `apps/tenants/templatetags/siteui.py::photos_limit` и `gap_class`, `mosaik_big` — описано в карте `docs/codemap-storefront.md` (раздел «Стопка 21»).
 
+### Стопка 23 (FB-33): новые имена (map_drift)
+
+- `apps/core/object_structure.py::text_reads_old_host` (23o3) — одно правило «своя страница `seite:<slug>` читает старый хост» с явным `tenant`: экран без черновика (`aufbau_draft.own_saved`, состояние A — иначе строки кандидата `object_structure.candidate` → `aufbau_draft._body_items`) и общие строки R8 (`site_schema._with_shared_rows`). Замки — `apps/core/tests/test_fb33_s23o3_candidate.py`.
+
 ## 7. Замки, эталоны, стенды
 
 Тестов области — около 175 файлов с префиксом `test_fb33_` в `apps/core/tests/` плюс `test_fb27_`;
