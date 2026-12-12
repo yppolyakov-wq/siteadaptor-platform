@@ -238,31 +238,81 @@ def test_no_layout_star_in_stored_settings():
         assert not (set(codes) & os_._TEMPLATE_CODES), kind
 
 
-def test_broken_candidate_of_one_object_falls_back(site, monkeypatch):
-    """Кандидат одного объекта падает — экран не падает (прежний путь), соседний — кандидат."""
-    _with_shared(site, "teacher")
-    bad, good = make("teacher"), make("teacher")
+def _flaky_candidate(monkeypatch, bad, exc=ValueError):
     real = os_.candidate
 
     def flaky(config, r, obj, **kw):
         if obj.pk == bad.pk:
-            raise ValueError("broken")
+            raise exc("broken")
         return real(config, r, obj, **kw)
 
     monkeypatch.setattr(os_, "candidate", flaky)
-    assert _refs(site, _code("teacher", bad))  # не падает
+
+
+def test_broken_candidate_of_one_object_falls_back(site, monkeypatch, caplog):
+    """Кандидат одного объекта падает — экран не падает: прежний путь R8 (общий блок
+    пунктиром `shared:`), ошибка в журнал уровнем ERROR (видна Sentry) один раз на объект;
+    соседний — кандидат (ревью 23o3 MEDIUM-2, LOW-1)."""
+    import logging
+
+    _with_shared(site, "teacher")
+    bad, good = make("teacher"), make("teacher")
+    _flaky_candidate(monkeypatch, bad)
+    with caplog.at_level(logging.WARNING):
+        refs = _refs(site, _code("teacher", bad))
+        assert _refs(site, _code("teacher", bad)) == refs
+    assert refs == ["shared:pb-a"], refs
+    said = [r for r in caplog.records if "candidate" in r.getMessage()]
+    assert len(said) == 1, [r.getMessage() for r in caplog.records]
+    assert said[0].levelno == logging.ERROR and str(bad.pk) in said[0].getMessage()
     good_refs = _refs(site, _code("teacher", good))
-    assert "pb-a" in good_refs
+    assert good_refs == ["pb-a"]
+
+
+def test_broken_candidate_first_edit_is_refused_not_500(site, monkeypatch, can_edit):
+    """Ревью 23o3 MEDIUM-2: первая правка у объекта с битым кандидатом — отказ «Diese
+    Änderung ist hier nicht möglich.» (SchemaError), а не 500; черновика нет."""
+    from apps.core.tests.test_fb27_r2_draft import Browser
+
+    _with_shared(site, "teacher")
+    bad = make("teacher")
+    _flaky_candidate(monkeypatch, bad)
+    b = Browser(site)
+    _resp, said = b.post(seite=_code("teacher", bad), op="toggle", ref="pb-a")
+    assert said == ["Diese Änderung ist hier nicht möglich."], said
+    assert not (b.session.get(aufbau_draft.OWN_KEY) or {})
+
+
+def test_programming_error_in_candidate_is_not_hidden(site, monkeypatch):
+    """Ревью 23o3 LOW-1: AttributeError/TypeError — ошибка кода, не битые данные: не прячется
+    откатом на R8."""
+    _with_shared(site, "teacher")
+    bad = make("teacher")
+    _flaky_candidate(monkeypatch, bad, exc=AttributeError)
+    with pytest.raises(AttributeError):
+        _screen(site, _code("teacher", bad))
+
+
+def test_own_copy_screen_is_not_caught(site, monkeypatch):
+    """Ревью 23o3 MEDIUM-2: у своей копии кандидат сам мягко читает битую запись — отката
+    на R8 для неё нет (ловля только для A)."""
+    _with_shared(site, "teacher")
+    own = make("teacher")
+    _seed_copy("teacher", own, [sup.text_block("o", "Hier")])
+    _flaky_candidate(monkeypatch, own)
+    with pytest.raises(ValueError):
+        _screen(site, _code("teacher", own))
 
 
 def test_broken_stored_structure_screen_does_not_fail(site):
-    """Битая копия (`rows` не список) — экран строится (кандидат из общего)."""
+    """Битая копия (`rows` не список) — экран строится: кандидат из общего (ревью 23o3
+    LOW-5 — строки, а не только «не упало»)."""
     _with_shared(site, "teacher")
     bad, good = make("teacher"), make("teacher")
     type(bad)._base_manager.filter(pk=bad.pk).update(structure={"v": 1, "rows": "x"})
     bad.refresh_from_db()
-    assert _refs(site, _code("teacher", bad)) is not None
-    assert "pb-a" in _refs(site, _code("teacher", good))
+    assert _refs(site, _code("teacher", bad)) == ["pb-a"]
+    assert _refs(site, _code("teacher", good)) == ["pb-a"]
 
 
 def test_unpublished_object_is_candidate_too(site):
@@ -453,3 +503,22 @@ def test_colliding_own_id_is_stable_between_screen_and_draft(site, can_edit):
     assert [i.get("id") or i.get("key") for i in items] == refs
     off = next(i for i in items if i.get("id") == mine[0])
     assert off.get("enabled") is False
+
+
+def test_text_old_host_rule_is_one_helper_with_tenant(site, monkeypatch):
+    """Ревью 23o3 LOW-4: правило «своя страница читает старый хост `seite:<slug>`» — один
+    помощник `object_structure.text_reads_old_host` с явным `tenant`; его зовут и экран без
+    черновика (`own_saved`), и общие строки R8 (`_with_shared_rows`)."""
+    page = make("text")
+    host = f"seite:{page.slug}"
+    seen = []
+    real = os_.text_reads_old_host
+
+    def spy(config, host_, obj, tenant):
+        seen.append((host_, tenant))
+        return real(config, host_, obj, tenant)
+
+    monkeypatch.setattr(os_, "text_reads_old_host", spy)
+    aufbau_draft.own_saved(site.site_config, host, tenant=site)
+    site_schema._with_shared_rows(site.site_config, host, [], obj=page, tenant=site)
+    assert seen == [(host, site), (host, site)], seen

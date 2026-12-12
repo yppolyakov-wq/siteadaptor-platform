@@ -686,12 +686,17 @@ def _schema() -> str:
     return str(getattr(_tenant(), "schema_name", "") or "")
 
 
-def _warn_once(kind: str, key, message: str) -> None:
+def _warn_once(
+    kind: str, key, message: str, *, level: int = logging.WARNING, exc_info: bool = False
+) -> None:
+    """Запись в журнал один раз на объект (схема, вид, ключ); `level` ERROR — событие Sentry."""
     mark = (_schema(), kind, str(key))
     if mark in _WARNED:
         return
     _WARNED.add(mark)
-    logger.warning("object_structure: %s (%s %s %s)", message, mark[0], kind, key)
+    logger.log(
+        level, "object_structure: %s (%s %s %s)", message, mark[0], kind, key, exc_info=exc_info
+    )
 
 
 # ───────── адрес страницы ─────────
@@ -884,6 +889,14 @@ def reads_old_host(config, host: str, state: str | None) -> bool:
     if state is None:
         return True
     return state == STATE_LEGACY and bool(((config or {}).get("page_blocks") or {}).get(host))
+
+
+def text_reads_old_host(config, host: str, obj, tenant) -> bool:
+    """`reads_old_host` для своей страницы `seite:<slug>` (`obj` — её объект): системный слаг
+    сайта `tenant` — не объект своей структуры. Одно место для экрана без черновика
+    (`aufbau_draft.own_saved`) и общих строк R8 (`site_schema._with_shared_rows`), ревью 23o3."""
+    own = text_host(host[len(KINDS["text"].prefix) :], tenant)
+    return reads_old_host(config, host, state_of(obj) if own else None)
 
 
 def states(kind: str, pks) -> dict:

@@ -2252,7 +2252,7 @@ def _is_host_object(kind: str, host: str, obj) -> bool:
 _R8_SCREEN_KINDS: frozenset[str] = frozenset({"combo"})
 
 
-def own_saved(config: dict, host: str, obj=None) -> tuple[list[dict] | None, object]:
+def own_saved(config: dict, host: str, obj=None, tenant=None) -> tuple[list[dict] | None, object]:
     """FB-33 M6c2b (ревью django-1): строки экрана страницы своей структуры БЕЗ черновика и её
     объект (одним запросом; его берут и прежние читатели экрана — без второго поиска). У
     сохранённой копии (`state_of` — own) строки те же, с которых начнётся черновик
@@ -2261,7 +2261,8 @@ def own_saved(config: dict, host: str, obj=None) -> tuple[list[dict] | None, obj
     нет (None) — прежний путь: объекта нет, своя страница читает старый хост `seite:<slug>`.
     `obj` — объект страницы, уже прочитанный списком страниц (стык стопки 19: своя `ContentPage`
     хоста `seite:<slug>`; берётся, только если это объект этого хоста), — без запроса на строку
-    списка; None — найти по хосту."""
+    списка; None — найти по хосту. `tenant` — сайт (системные слаги своей страницы); None —
+    сайт соединения."""
     from apps.core import detail_parts, object_structure
 
     kind = _host_kind(host)
@@ -2277,21 +2278,34 @@ def own_saved(config: dict, host: str, obj=None) -> tuple[list[dict] | None, obj
     state = object_structure.state_of(obj)
     if kind in _R8_SCREEN_KINDS and state != object_structure.STATE_OWN:
         return None, obj
-    if kind == "text" and state != object_structure.STATE_OWN:
+    r = object_structure.ref(kind, obj)
+    if state == object_structure.STATE_OWN:  # битую копию кандидат читает мягко сам
+        return _body_items(config, r, host, object_structure.candidate(config, r, obj)), obj
+    if kind == "text" and object_structure.text_reads_old_host(config, host, obj, tenant):
         # 23o3 (решение 2А): страница, которая читает старый хост `seite:<slug>` (системный
         # слаг или «не тронута» со своими блоками там) — прежний путь, как витрина (M6g2 H1)
-        own = object_structure.text_host(host[len(object_structure.KINDS[kind].prefix) :])
-        if object_structure.reads_old_host(config, host, state if own else None):
-            return None, obj
+        return None, obj
     # 23o3 (решение 1А): и без копии (наследует, «не тронута») — строки кандидата, с которых
     # начнётся черновик (`_own_working`): экран A и первая правка не расходятся (18c-3)
-    r = object_structure.ref(kind, obj)
     try:
         return _body_items(config, r, host, object_structure.candidate(config, r, obj)), obj
-    except (ValueError, TypeError, KeyError, AttributeError):
-        # битая запись одного объекта экран не роняет — прежний путь (R8)
-        logger.warning("aufbau: candidate rows failed for %s", host, exc_info=True)
+    except (ValueError, KeyError):  # и SchemaError (подкласс ValueError); не ошибки кода
+        # битые данные одного объекта экран не роняют — прежний путь (R8); первая правка
+        # получит отказ (`_own_working`), не 500. В журнал — раз на объект, событием Sentry
+        _candidate_failed(r, host)
         return None, obj
+
+
+def _candidate_failed(r, host: str) -> None:
+    from apps.core import object_structure
+
+    object_structure._warn_once(
+        f"{r.kind}/candidate",  # своя отметка: не гасится предупреждением чтения копии
+        r.key,
+        f"aufbau: candidate rows failed for {host}",
+        level=logging.ERROR,
+        exc_info=True,
+    )
 
 
 def _stored(obj) -> dict:
@@ -2427,11 +2441,24 @@ def _own_working(request, code: str, config: dict, r, obj, host: str) -> tuple[d
         "shared_base": object_structure.shared_fingerprint(config, r.kind),
         "home": False,
         "host": host,
-        "items": _body_items(config, r, host, _base_body(config, r, obj, None)),
+        "items": _start_items(config, r, obj, host),
     }
     if raw and raw.get(WINDOW_KEY):
         draft[WINDOW_KEY] = copy.deepcopy(raw[WINDOW_KEY])
     return draft, raw is not None
+
+
+def _start_items(config: dict, r, obj, host: str) -> list[dict]:
+    """Строки нового черновика — те же, что экран без него (`own_saved`). Битые данные
+    кандидата — отказ операции (`SchemaError`: «Diese Änderung ist hier nicht möglich.»), а
+    не 500 (ревью 23o3 MEDIUM-2)."""
+    try:
+        return _body_items(config, r, host, _base_body(config, r, obj, None))
+    except site_schema.SchemaError:
+        raise
+    except (ValueError, KeyError) as exc:
+        _candidate_failed(r, host)
+        raise site_schema.SchemaError("candidate") from exc
 
 
 def _own_sync(

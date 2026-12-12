@@ -1688,7 +1688,7 @@ def blocks_for(
         items = config.get("sections") or []
     elif not host:
         return []
-    elif (own := _own_rows(config, host, obj))[0] is not None:
+    elif (own := _own_rows(config, host, obj, tenant=tenant))[0] is not None:
         items, own_rows, found = own[0], True, own[1]  # объект — и частям каталога (ревью 23o3)
     else:
         found = own[1]
@@ -4017,7 +4017,7 @@ def _rows_host(code: str) -> str:
 OWN_ITEMS_KEY = "_own_items"
 
 
-def _own_rows(config: dict, host: str, obj=None) -> tuple[list[dict] | None, object]:
+def _own_rows(config: dict, host: str, obj=None, tenant=None) -> tuple[list[dict] | None, object]:
     """FB-33 M6c2b: строки страницы своей структуры — черновика (`aufbau_draft.overlay`) или,
     без него, сохранённой копии (`aufbau_draft.own_saved`, ревью django-1), и найденный при
     этом объект (`detail_parts.MISSING` — не искали); строк нет (None) — прежний путь (не
@@ -4035,7 +4035,7 @@ def _own_rows(config: dict, host: str, obj=None) -> tuple[list[dict] | None, obj
         return None, detail_parts.MISSING
     from apps.core import aufbau_draft
 
-    return aufbau_draft.own_saved(config or {}, host, obj=obj)
+    return aufbau_draft.own_saved(config or {}, host, obj=obj, tenant=tenant)
 
 
 def load_items(config: dict, home: bool, host: str) -> list[dict]:
@@ -4121,13 +4121,8 @@ def _with_shared_rows(
         obj = aufbau_draft._host_object(kind, host) if kind else None
     if obj is None:
         return out
-    if kind == "text":
-        slug = host[len(object_structure.KINDS[kind].prefix) :]
-        own = object_structure.text_host(slug, tenant)
-        if object_structure.reads_old_host(
-            config, host, object_structure.state_of(obj) if own else None
-        ):
-            return out
+    if kind == "text" and object_structure.text_reads_old_host(config, host, obj, tenant):
+        return out
     shared = detail_parts.OBJECT_SHARED[kind]
     rows = siteconfig.page_rows(config, shared)
     a = detail_parts.anchors(rows, shared, detail_parts.object_order(config, kind, obj))

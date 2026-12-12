@@ -144,7 +144,10 @@ def test_m6g2_reads_old_host_single_point():
     assert callable(getattr(os_, "reads_old_host", None))
     views = inspect.getsource(content_page_views)
     assert "STATE_LEGACY" not in views and "def _reads_old_host" not in views
-    assert "object_structure.reads_old_host(" in inspect.getsource(site_schema._with_shared_rows)
+    # ревью 23o3 LOW-4: у своей страницы — через `text_reads_old_host` (то же правило с tenant)
+    shared_rows = inspect.getsource(site_schema._with_shared_rows)
+    assert "object_structure.text_reads_old_host(" in shared_rows
+    assert "reads_old_host(" in inspect.getsource(os_.text_reads_old_host)
 
 
 def _list_row(site, page):
