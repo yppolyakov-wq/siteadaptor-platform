@@ -41608,9 +41608,9 @@ msgstr "Hier steht der Text der Hauptsprache. Felder für Übersetzungen erschei
 msgid "Alle %(n)s zeigen"
 msgstr "Alle %(n)s zeigen"
 
-#. FB-33 стопка 23 — 23k: подсказка поля «Hinweis» итога корзины (ответ владельца №6)
-msgid "erscheint unter dem Betrag"
-msgstr "erscheint unter dem Betrag"
+#. FB-33 стопка 23 — 23v: подсказка поля «Hinweis» итога корзины (решение владельца 2026-12-12)
+msgid "erscheint über der Zwischensumme – keine Preis- oder Pflichtangaben"
+msgstr "erscheint über der Zwischensumme – keine Preis- oder Pflichtangaben"
 
 #. FB-33 стопка 23 — 23k: группа закреплённых строк итога корзины
 msgid "Fest – nicht änderbar"

@@ -86,7 +86,7 @@ def test_storefront_without_own_texts_has_no_heading_or_note(settings):
     assert "data-cart-summary-title" not in summary and "data-cart-summary-note" not in summary
 
 
-def test_storefront_shows_own_heading_and_note_under_the_amount(settings):
+def test_storefront_shows_own_heading_and_note_above_the_amounts(settings):
     body = _cart({TITLE_KEY: "Ihre Bestellung", NOTE_KEY: "Abholung ab 7 Uhr."}, settings)
     summary = _summary(body)
     head = re.search(r"<h2[^>]*data-cart-summary-title[^>]*>([^<]*)</h2>", summary)
@@ -96,7 +96,8 @@ def test_storefront_shows_own_heading_and_note_under_the_amount(settings):
     assert "whitespace-pre-line" in note.group(0)
     at_total = summary.index("data-grand-total")
     assert summary.index("inkl. MwSt.") > at_total
-    assert summary.index("data-cart-summary-note") > summary.index("inkl. MwSt.")
+    # 23v (S23k-legal-note, решение владельца 2026-12-12): «Hinweis» — над суммами, не у кнопки § 312j
+    assert summary.index("data-cart-summary-note") < at_total
 
 
 def test_storefront_translates_own_texts(settings):
@@ -145,7 +146,7 @@ def test_window_has_heading_and_note_fields_with_maxlength_and_locked_lines():
     note = re.search(r'<textarea[^>]*name="f_note"[^>]*>', html)
     assert note and f'maxlength="{caps["note"]}"' in note.group(0)
     assert "Überschrift" in html and "Hinweis" in html
-    assert "erscheint unter dem Betrag" in html
+    assert "keine Preis- oder Pflichtangaben" in html  # 23v
     locked = re.search(r"<div[^>]*data-schema-legal-fixed.*?</ul>\s*</div>", html, re.S)
     assert locked, "закрытые строки итога видны в окне"
     assert "Fest – nicht änderbar" in html

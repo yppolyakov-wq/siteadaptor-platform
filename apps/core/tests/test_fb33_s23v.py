@@ -33,7 +33,6 @@ def _intro_classes():
             yield str(path.relative_to(ROOT)), CLASS_ATTR.search(attrs).group(1)
 
 
-@pytest.mark.xfail(strict=True, reason="23v: до кода")
 def test_no_intro_is_faint_grey():
     faint = [
         name for name, cls in _intro_classes() if re.search(r"(^|\s)text-gray-500(\s|\{|$)", cls)
@@ -41,7 +40,6 @@ def test_no_intro_is_faint_grey():
     assert not faint, faint
 
 
-@pytest.mark.xfail(strict=True, reason="23v: до кода")
 def test_light_intros_are_gray_600():
     """Все вступления на фоне страницы — `text-gray-600`; шапка акций (белый на фото) — своя."""
     light = [(n, c) for n, c in _intro_classes() if n != "promo_page/_head.html"]
@@ -62,7 +60,6 @@ def _head(photo):
     )
 
 
-@pytest.mark.xfail(strict=True, reason="23v: до кода")
 def test_promo_head_photo_has_dark_gradient_between_photo_and_text():
     html = _head("/media/hero.jpg")
     img = html.index("<img")
@@ -81,22 +78,25 @@ def test_promo_head_without_photo_has_no_gradient():
 # ───────────── S23k-legal-note ─────────────
 
 
-@pytest.mark.xfail(strict=True, reason="23v: до кода")
 @pytest.mark.django_db
 def test_cart_note_sits_above_subtotal_not_between_vat_and_button(settings):
+    from django.utils import translation
+
     from apps.core.tests.test_fb33_s23k import NOTE_KEY, TITLE_KEY, _cart
 
     body = _cart({TITLE_KEY: "Ihre Bestellung", NOTE_KEY: "Abholung ab 7 Uhr."}, settings)
+    with translation.override("de"):  # подписи — как их видит сайт (с `.mo` и без)
+        words = [
+            translation.gettext(w)
+            for w in ("Subtotal", "inkl. MwSt.", "Zahlungspflichtig bestellen")
+        ]
     summary_start = body.index('<div id="order-summary"')
     note = body.index("data-cart-summary-note", summary_start)
-    subtotal = body.index("Subtotal", summary_start)
-    vat = body.index("inkl. MwSt.", summary_start)
-    button = body.index("Zahlungspflichtig bestellen", summary_start)
+    subtotal, vat, button = (body.index(w, summary_start) for w in words)
     assert body.index("data-cart-summary-title", summary_start) < note < subtotal
     assert "Abholung ab 7 Uhr." not in body[vat:button]
 
 
-@pytest.mark.xfail(strict=True, reason="23v: до кода")
 @pytest.mark.django_db
 def test_window_hint_says_no_price_or_mandatory_info():
     from apps.core.tests.test_fb27_r2_draft import Browser
@@ -108,7 +108,6 @@ def test_window_hint_says_no_price_or_mandatory_info():
     assert "erscheint unter dem Betrag" not in html
 
 
-@pytest.mark.xfail(strict=True, reason="23v: до кода")
 @pytest.mark.parametrize("lang", LOCALES)
 def test_hint_msgid_is_in_every_catalog(lang):
     import polib

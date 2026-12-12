@@ -2307,7 +2307,7 @@ def _cart_summary_row(config: dict, out: list[dict], host: str) -> None:
         b["fields"] = [
             {"name": "title", "label": str(_("Überschrift")), "value": texts["title"]},
             {"name": "note", "label": str(_("Hinweis")), "kind": "area", "value": texts["note"],
-             "hint": str(_("erscheint unter dem Betrag"))},
+             "hint": str(_("erscheint über der Zwischensumme – keine Preis- oder Pflichtangaben"))},
         ]  # fmt: skip
 
 
