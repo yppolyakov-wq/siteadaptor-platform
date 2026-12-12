@@ -63,6 +63,10 @@
    "status": "готов",
    "session": "session_01L61ZS1jmuTbfBk8phMyYmx",
    "note": "сведён, верх 4d7adbd, передача §34; CI верхушки ждём; plan_check: app.css, src/app.css, site_home.html вне строки плана (в передаче названы)"
+  },
+  "23x": {
+   "status": "в работе",
+   "session": "session_01L61ZS2XDdPvC4H2AyL6ouL"
   }
  },
  "queue": [
@@ -143,5 +147,5 @@
    "text": "23-15 просит «своди» в main при 9 оставшихся срезах — решает владелец"
   }
  ],
- "updated": "2026-12-12 22:28 UTC"
+ "updated": "2026-12-12 22:55 UTC"
 }
