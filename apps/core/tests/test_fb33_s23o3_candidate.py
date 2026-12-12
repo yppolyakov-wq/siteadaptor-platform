@@ -6,7 +6,7 @@
 Решения владельца (2026-12-12): 1А — строки кандидата без подписи, пунктира «Auf allen Seiten
 dieser Art · dort bearbeiten» в A нет, новых строк интерфейса нет; 2А — все виды своей
 структуры, кроме своей страницы `seite:<slug>`, которая читает старый хост (`reads_old_host`,
-M6g2 H1), и Kombi (как есть); №7 B — ★ layout не предлагается (`stored_setting_codes` прежний).
+M6g2 H1); Kombi — тоже вид своей структуры (2026-12-12, «По рекомендации»); №7 B — ★ layout не предлагается (`stored_setting_codes` прежний).
 """
 
 from __future__ import annotations
@@ -31,6 +31,10 @@ NOTE = "Auf allen Seiten dieser Art"
 PER_CATEGORY_BEFORE = 1
 #: запросов экрана A «не тронутого» товара/события (замер ревью 23o3)
 LEGACY_BUDGET = 2  # замер: 1 (объект по хосту)
+#: запросов экрана A Kombi (замер до снятия исключения Kombi, c13c8ca)
+COMBO_BUDGET = 1  # объект по хосту
+#: запросов на набор в `type_groups` до снятия исключения Kombi (c13c8ca)
+PER_COMBO_BEFORE = 0
 
 
 @pytest.fixture(autouse=True)
@@ -377,11 +381,80 @@ def test_legacy_text_page_with_old_blocks_keeps_old_host(site):
     assert "pb-old" in refs and "pb-a" not in refs
 
 
-def test_combo_inherit_keeps_shared_rows(site):
-    """Kombi — как есть (ответ владельца по 2А): наследующая — общий блок пунктиром."""
+@pytest.mark.xfail(strict=True, reason="23o3: Kombi в A — ещё путь R8")
+@pytest.mark.parametrize("state", ["inherit", "legacy"])
+def test_combo_screen_is_candidate(site, state):
+    """Kombi — вид своей структуры (решение владельца 2026-12-12, «По рекомендации»): в A
+    экран — строки кандидата, как первый черновик (`_own_working`), без `shared:*`."""
     _with_shared(site, "combo")
-    refs = _refs(site, _code("combo", make("combo")))
-    assert "shared:pb-a" in refs
+    obj = make("combo")
+    if state == "legacy":
+        obj = sup.legacy(obj)
+    assert os_.state_of(obj) != os_.STATE_OWN
+    code = _code("combo", obj)
+    refs = _refs(site, code)
+    assert not [r for r in refs if str(r).startswith("shared:")], refs
+    assert "pb-a" in refs, refs
+    assert refs == _first_draft_refs(site, "combo", obj)
+
+
+@pytest.mark.xfail(strict=True, reason="23o3: Kombi в A — ещё путь R8")
+def test_combo_screen_equals_rows_after_first_edit(site, can_edit):
+    """Kombi: экран A == строки черновика после первой операции (18c-3 закрыт и у Kombi)."""
+    from apps.core.tests.test_fb27_r2_draft import Browser
+
+    _with_shared(site, "combo")
+    obj = make("combo")
+    code = _code("combo", obj)
+    before = _refs(site, code)
+    assert not [r for r in before if str(r).startswith("shared:")], before
+    b = Browser(site)
+    b.post(seite=code, op="toggle", ref="pb-a")
+    pending = b.session[aufbau_draft.OWN_KEY]
+    items = next(iter(pending.values()))["items"]
+    assert [i.get("id") or i.get("key") for i in items] == before
+
+
+def test_combo_screen_query_budget(site):
+    """Kombi в A — без запроса на блок: десять общих блоков стоят как один."""
+    obj = make("combo")
+    code = _code("combo", obj)
+
+    def count(n):
+        sup.set_config(
+            site, page_blocks={"combo_detail": [sup.text_block(f"pb-{i}", "x") for i in range(n)]}
+        )
+        _screen(site, code)
+        with CaptureQueriesContext(connection) as ctx:
+            _screen(site, code)
+        return ctx
+
+    small, big = count(1), count(10)
+    assert len(big) == len(small), [q["sql"] for q in big.captured_queries]
+    assert len(big) <= COMBO_BUDGET, [q["sql"] for q in big.captured_queries]
+
+
+def test_type_groups_no_query_per_combo(site):
+    """Kombi в A: список типов страниц с N и 2N наборами — прирост на набор не больше, чем
+    до снятия исключения Kombi (c13c8ca)."""
+    from apps.tenants import siteconfig
+
+    _with_shared(site, "combo")
+
+    def count():
+        cfg = siteconfig.normalize(site.site_config)
+        site_schema.type_groups(site, cfg)
+        with CaptureQueriesContext(connection) as ctx:
+            site_schema.type_groups(site, cfg)
+        return len(ctx)
+
+    for _ in range(3):
+        make("combo")
+    n = count()
+    for _ in range(3):
+        make("combo")
+    n2 = count()
+    assert n2 - n <= 3 * PER_COMBO_BEFORE, (n, n2)
 
 
 # ───────── переводы ─────────
