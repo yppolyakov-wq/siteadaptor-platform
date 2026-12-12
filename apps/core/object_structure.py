@@ -2249,7 +2249,10 @@ def _legacy_object_rows(norm: dict, r: Ref, obj, shared: list) -> tuple[list, li
     renamed = {}
     for row in own_rows:
         if row.get("id") in shared_ids:  # Л9: коллизия id своего и общего блока
-            new_id = f"own-{uuid.uuid4().hex[:10]}"
+            # стабильный id от исходного (ревью 23o3): экран A и черновик первой правки читают
+            # кандидат по отдельности — случайный id давал разные строки и промах операции
+            seed = f"{host}\x00{row['id']}".encode()
+            new_id = f"own-{hashlib.sha1(seed, usedforsecurity=False).hexdigest()[:10]}"
             renamed[row["id"]] = new_id
             row["id"] = new_id
     for lang in tr_own:

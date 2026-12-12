@@ -424,3 +424,32 @@ def test_type_groups_no_query_per_category(site):
         sup.category()
     n2 = count()
     assert n2 - n <= 3 * PER_CATEGORY_BEFORE, (n, n2)
+
+
+def test_colliding_own_id_is_stable_between_screen_and_draft(site, can_edit):
+    """Ревью 23o3 MEDIUM (database): «не тронута» со своим блоком того же id, что общий (Л9),
+    — новый id своего блока стабилен: строки экрана A == строки черновика после первой
+    правки, и первая операция по этому ref проходит."""
+    from apps.core.tests.test_fb27_r2_draft import Browser
+
+    obj = sup.legacy(sup.product())
+    shared = os_.shared_host(site.site_config or {}, "product")
+    old = os_.legacy_host(os_.ref("product", obj), obj)
+    sup.set_config(
+        site,
+        page_blocks={
+            shared: [sup.text_block("pb-a", "Gemeinsam")],
+            old: [sup.text_block("pb-a", "Eigen")],
+        },
+    )
+    code = _code("product", obj)
+    refs = _refs(site, code)
+    assert refs == _refs(site, code)  # повторное чтение — те же id
+    mine = [r for r in refs if str(r).startswith("own-")]
+    assert len(mine) == 1 and "pb-a" in refs, refs
+    b = Browser(site)
+    b.post(seite=code, op="toggle", ref=mine[0])
+    items = next(iter(b.session[aufbau_draft.OWN_KEY].values()))["items"]
+    assert [i.get("id") or i.get("key") for i in items] == refs
+    off = next(i for i in items if i.get("id") == mine[0])
+    assert off.get("enabled") is False
