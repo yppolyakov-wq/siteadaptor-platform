@@ -106,8 +106,8 @@ realign_list_overlays, LIST_OVERLAY_KEYS, _match_items`; сопоставлен�
   печатает «%%» — брать через `{% trans … as var %}` · посл. 2026-11-03.
 
 Гейты и сторожа:
-- `i18n_quickcheck.py` без аргументов видит только незакоммиченное: перед пушем стопки гнать
-  по `git diff --name-only origin/main...HEAD` · посл. 2026-11-06.
+- `i18n_quickcheck.py` без аргументов видит только незакоммиченное — `preflight` сам даёт ему файлы ветки
+  (T-53); строка с `context`/`pgettext` — отдельная запись `msgctxt` в `.po` · посл. 2026-12-11.
 - Он же не видит untracked-файлы и `.txt`-шаблоны писем (`git add` до проверки); по
   `test_fb33_m3_window.py` даёт ложное «нет в .po» (f-строка) · посл. 2026-11-20.
 - `i18n_gap` в CI строже: видит `_()` в шаблонах и в `{% include … with %}` — такие msgid
@@ -161,8 +161,8 @@ realign_list_overlays, LIST_OVERLAY_KEYS, _match_items`; сопоставлен�
 
 ## Что гейтить
 - `uv run python scripts/preflight.py` (шаг i18n = quickcheck + `i18n_untranslated.py --check`).
-- Перед пушем стопки: `uv run python scripts/i18n_quickcheck.py $(git diff --name-only
-  origin/main...HEAD | grep -E '\.(py|html)$')`.
+- Вручную по ветке (то же делает `preflight`): `uv run python scripts/i18n_quickcheck.py $(git diff
+  --name-only origin/main...HEAD | grep -E '\.(py|html)$')`.
 - Только CI: `msgfmt --check-format` по всем `.po`, `scripts/i18n_gap.py`,
   `scripts/i18n_untranslated.py --check` — локально первые два не запускаются.
 - Замки: `apps/core/tests/test_lang_switch.py`, `apps/tenants/tests/test_demo_kits.py`

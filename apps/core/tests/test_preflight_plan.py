@@ -549,3 +549,26 @@ def test_slice_header_does_not_list_every_target():
     assert mod.SOURCE_SCANNERS[0] not in listing and str(len(mod.SOURCE_SCANNERS)) in listing
     full = "\n".join(mod.header_lines(9, "origin/main", p, brief=False, listing=True))
     assert mod.SOURCE_SCANNERS[0] in full  # полный гейт и `--verbose` — как раньше
+
+
+# --- T-53: сверка переводов получает файлы ветки, а не только незакоммиченные ----------------------
+
+
+def test_i18n_sources_are_the_changed_code_and_templates_of_the_branch():
+    """`i18n_quickcheck.py` без аргументов смотрит `git diff HEAD`: после коммита — «изменённых
+    исходников нет», и гейт перед пушем сверял пустоту."""
+    mod = _mod()
+    files = [
+        "apps/core/window_parts.py",
+        "templates/tenant/_bw_list.html",
+        "apps/core/tests/test_x.py",
+        "apps/core/migrations/0001_initial.py",
+        "apps/core/gone.py",
+        "docs/build-log.md",
+        "locale/de/LC_MESSAGES/django.po",
+        "static/js/aufbau.js",
+    ]
+    assert mod.i18n_sources(files, exists=lambda path: path != "apps/core/gone.py") == [
+        "apps/core/window_parts.py",
+        "templates/tenant/_bw_list.html",
+    ]

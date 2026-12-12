@@ -489,8 +489,13 @@ def _resolve(ref: str, exists) -> str:
 def branch_ref(cell: str) -> str:
     """Колонка «Ветка»: имя ветки или коммит; обратные кавычки снимаем (T-14.3.1)."""
     # T-37: «ветка → ветка стопки» — ветка среза слева от стрелки (стопка 18 так писала, сверка не читала)
-    own = re.split(r"\s*(?:→|->)\s*", cell.strip(), maxsplit=1)[0]
-    return own.strip().strip("`").strip()
+    own = re.split(r"\s*(?:→|->)\s*", cell.strip(), maxsplit=1)[0].strip()
+    # T-54: пояснение после значения («`a..b` (ветка среза `…`)», «claude/x (влит)») — не часть ссылки:
+    # берём первое значение в обратных кавычках, без них — первое слово.
+    quoted = re.search(r"`([^`]+)`", own)
+    if quoted:
+        return quoted.group(1).strip()
+    return own.split()[0].rstrip(",;") if own else ""
 
 
 def log_args(base: str, ref: str, dep_refs: list[str], exists=_ref_exists) -> list[str]:

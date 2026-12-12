@@ -477,6 +477,20 @@ def pytest_command(p: Plan, jobs: int = 0) -> list[str]:
     return cmd
 
 
+def i18n_sources(files: list[str], exists=lambda path: (ROOT / path).is_file()) -> list[str]:
+    """Что отдать сверке переводов (T-53): код и шаблоны ветки. Без списка `i18n_quickcheck.py` смотрит
+    `git diff HEAD` — после коммита там пусто, и гейт перед пушем сверял пустоту."""
+    return [
+        f
+        for f in files
+        if f.split("/")[0] in ("apps", "templates", "config")
+        and f.endswith((".py", ".html"))
+        and "/migrations/" not in f
+        and "/tests/" not in f
+        and exists(f)
+    ]
+
+
 def changed_files(base: str) -> list[str]:
     def git(*args: str) -> list[str]:
         out = subprocess.run(
@@ -679,7 +693,7 @@ def main() -> int:
         "ruff_check": lambda: (run(["uv", "run", "ruff", "check", "."]), ""),
         "ruff_format": lambda: (run(["uv", "run", "ruff", "format", "--check", "."]), ""),
         "i18n": lambda: (
-            run(["uv", "run", "python", "scripts/i18n_quickcheck.py"])
+            run(["uv", "run", "python", "scripts/i18n_quickcheck.py", *i18n_sources(files)])
             and run(["uv", "run", "python", "scripts/i18n_untranslated.py", "--check"]),
             "",
         ),

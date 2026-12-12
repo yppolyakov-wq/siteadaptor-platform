@@ -1,0 +1,149 @@
+"""Замок счёта контекста по журналу сессии `scripts/context_spend.py` (T-56, 2026-12-12).
+
+Простая рабочая сессия тянет один срез и кончает на 240–270 тыс. токенов. На что уходит контекст,
+видно только из её журнала; читать чужую ленту целиком дороже самой сессии. Сессия считает себя сама
+и кладёт два десятка строк в передачу.
+"""
+
+import importlib.util
+import json
+import pathlib
+
+ROOT = pathlib.Path(__file__).resolve().parents[3]
+
+
+def _mod():
+    spec = importlib.util.spec_from_file_location(
+        "context_spend", ROOT / "scripts" / "context_spend.py"
+    )
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _assistant(blocks, *, read=0, write=0):
+    usage = {
+        "input_tokens": 2,
+        "cache_read_input_tokens": read,
+        "cache_creation_input_tokens": write,
+    }
+    return {"type": "assistant", "message": {"content": blocks, "usage": usage}}
+
+
+def _use(uid, name, **inp):
+    return {"type": "tool_use", "id": uid, "name": name, "input": inp}
+
+
+def _result(uid, text):
+    block = {"type": "tool_result", "tool_use_id": uid, "content": text}
+    return {"type": "user", "message": {"content": [block]}}
+
+
+def _journal(tmp_path, rows):
+    path = tmp_path / "s.jsonl"
+    path.write_text("\n".join(json.dumps(r, ensure_ascii=False) for r in rows), encoding="utf-8")
+    return path
+
+
+ROWS = [
+    {"type": "user", "message": {"content": "срез 23a, делай"}},
+    _assistant(
+        [
+            _use(
+                "t1",
+                "Bash",
+                command="cd /x && uv run python scripts/preflight.py --slice | tail -5",
+            ),
+            _use(
+                "t2", "Read", file_path="/home/user/siteadaptor-platform/apps/core/site_schema.py"
+            ),
+        ],
+        read=40_000,
+        write=1_000,
+    ),
+    _result("t1", "p" * 3000),
+    _result("t2", "r" * 6000),
+    _assistant([_use("t3", "Skill", skill="sa-increment")], read=44_000),
+    {
+        "type": "user",
+        "message": {
+            "content": [
+                {
+                    "type": "tool_result",
+                    "tool_use_id": "t3",
+                    "content": [{"type": "text", "text": "s" * 500}],
+                },
+                {"type": "text", "text": "k" * 2500},
+            ]
+        },
+    },
+    _assistant(
+        [
+            {"type": "thinking", "thinking": "m" * 400},
+            {"type": "text", "text": "готово"},
+            _use("t4", "Bash", command="git status -sb; gh api repos/x/y/actions/runs"),
+            _use("t5", "mcp__claude-code-remote__list_events", session_id="s"),
+        ],
+        read=60_000,
+        write=2_000,
+    ),
+    _result("t4", "g" * 100),
+    _result("t5", "e" * 9000),
+    {"type": "attachment", "x": 1},
+]
+
+
+def test_category_names_the_script_file_skill_or_tool():
+    mod = _mod()
+    assert mod.category(
+        "Bash", {"command": "cd /x && uv run python scripts/preflight.py --slice"}
+    ) == ("scripts/preflight.py")
+    assert mod.category("Bash", {"command": "uv run pytest apps/core -q"}) == "pytest"
+    assert mod.category("Bash", {"command": "git status -sb; gh api x"}) == "git"
+    assert mod.category("Read", {"file_path": "/home/user/siteadaptor-platform/docs/plan.md"}) == (
+        "чтение docs/plan.md"
+    )
+    assert mod.category("Skill", {"skill": "sa-increment"}) == "скилл sa-increment"
+    assert mod.category("Agent", {"subagent_type": "django-reviewer"}) == "агент django-reviewer"
+    assert mod.category("mcp__claude-code-remote__list_events", {}) == "list_events"
+
+
+def test_summary_counts_steps_base_and_final_context(tmp_path):
+    mod = _mod()
+    summary = mod.summarize(mod.read(_journal(tmp_path, ROWS)))
+    assert summary.steps == 3
+    assert summary.base == 41_002  # вход на первом шаге: правила, инструменты, задание
+    assert summary.final == 62_002
+    spent = dict(summary.spent)
+    assert spent["list_events"] == 9000
+    assert spent["чтение apps/core/site_schema.py"] == 6000
+    assert spent["scripts/preflight.py"] == 3000
+    assert spent["скилл sa-increment"] == 3000  # ответ вызова и текст скилла следом
+    assert spent["git"] == 100
+    assert spent["свои рассуждения и ответы"] == 400 + len("готово")
+    assert summary.spent[0][0] == "list_events"  # по убыванию
+
+
+def test_report_is_short_and_gives_shares(tmp_path):
+    mod = _mod()
+    text = mod.report(mod.summarize(mod.read(_journal(tmp_path, ROWS))), top=3)
+    assert "шагов 3" in text and "41 тыс." in text and "62 тыс." in text
+    lines = text.splitlines()
+    assert len(lines) <= 3 + 3 + 2  # шапка, три статьи, остаток
+    assert "list_events" in lines[3] and "%" in lines[3]
+    assert "остальное" in text
+    assert "git" not in text  # мелочь свёрнута в остаток
+
+
+def test_broken_lines_and_empty_journal_do_not_crash(tmp_path):
+    mod = _mod()
+    path = tmp_path / "s.jsonl"
+    path.write_text('{"type": "assistant"}\nне json\n\n', encoding="utf-8")
+    assert "шагов 0" in mod.report(mod.summarize(mod.read(path)))
+    assert "журнал сессии не найден" in mod.report(mod.summarize(mod.read(tmp_path / "нет.jsonl")))
+
+
+def test_brief_asks_the_simple_session_to_put_the_count_into_the_handoff():
+    """Иначе замер остаётся в сессии, которую никто не читает."""
+    brief = (ROOT / "scripts" / "session_brief.py").read_text(encoding="utf-8")
+    assert brief.count("scripts/context_spend.py") >= 1
