@@ -1,0 +1,15 @@
+{
+ "stack": "23",
+ "branch": "claude/fb33-stack23",
+ "plan": "docs/fb33-stack23-plan-2026-12-09.md",
+ "head": "369a19e40",
+ "dispatcher": "",
+ "tools": "",
+ "slices": {},
+ "queue": [],
+ "current": {},
+ "decisions": [],
+ "lessons": [],
+ "questions": [],
+ "updated": "2026-12-12 21:08 UTC"
+}
