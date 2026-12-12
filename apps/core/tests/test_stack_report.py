@@ -153,3 +153,18 @@ def test_stack_close_uses_the_task_id_as_the_label_and_checks_its_handoff():
     assert mod.default_label("23") == "FB-33 стопка 23"
     assert mod.handoff_gaps(NAMED, "SE-5a.1") == ["§20: нет части «расход»"]
     assert mod.handoff_gaps(HANDOFF, "22") == []  # закрыта до правила
+
+
+def test_draft_line_about_area_maps_names_missing_names_or_says_clean():
+    """T-57: `map_drift` в простом режиме никто не гонял — карты отставали всю стопку 23."""
+    sc = _mod()
+    clean = sc.maps_line("карты не отстали: новых имён в файлах карт нет")
+    assert clean.startswith("- **Карты областей.** ✓")
+    behind = sc.maps_line("docs/codemap-storefront.md:\n  `apps/core/card_forms.py`: `STANDARD`")
+    assert "✗" in behind and "`STANDARD`" in behind and "допиши карту" in behind
+    assert "не проверено" in sc.maps_line("")  # скрипт не отработал — не «чисто»
+
+
+def test_draft_runs_map_drift_from_the_stack_base():
+    src = (ROOT / "scripts" / "stack_report.py").read_text(encoding="utf-8")
+    assert '"map_drift.py"), "--base", base' in src
