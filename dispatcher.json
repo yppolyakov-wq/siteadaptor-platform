@@ -2,7 +2,7 @@
  "stack": "23",
  "branch": "claude/fb33-stack23",
  "plan": "docs/fb33-stack23-plan-2026-12-09.md",
- "head": "4d7adbdee",
+ "head": "e7ebd3c8c",
  "dispatcher": "session_01L61ZS4XkBfxoH3nSos9eHR",
  "tools": "session_01L61ZS5vvE9cTP9H95bUH9P",
  "slices": {
@@ -103,6 +103,10 @@
   {
    "date": "2026-12-12",
    "text": "Диспетчер ведёт состояние через dispatch_state с пушем в state/dispatcher (владелец, 2026-12-12)"
+  },
+  {
+   "date": "2026-12-12",
+   "text": "23i2-contrast: да, вступления 20 шаблонов на text-gray-600 (лента диспетчера, 2026-12-12); «эталоны меняй» для охраняемых — в ленте рабочей сессии; в какой срез — не назначено"
   }
  ],
  "lessons": [
@@ -149,5 +153,5 @@
    "text": "23-15 просит «своди» в main при 9 оставшихся срезах — решает владелец"
   }
  ],
- "updated": "2026-12-12 22:55 UTC"
+ "updated": "2026-12-12 23:23 UTC"
 }
