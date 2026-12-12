@@ -147,6 +147,19 @@ def _out(*cmd: str) -> str:
     return done.stdout
 
 
+def maps_line(drift: str) -> str:
+    """Строка заготовки о картах областей по выводу `map_drift.py` (T-57)."""
+    drift = drift.strip()
+    if not drift:
+        return "- **Карты областей.** не проверено: `scripts/map_drift.py` ничего не вывел — прогони сам."
+    if drift.startswith("карты не отстали"):
+        return "- **Карты областей.** ✓ " + drift + "."
+    return (
+        "- **Карты областей.** ✗ новых имён нет в картах — допиши карту области тем же коммитом (T-32):\n"
+        + "\n".join("  " + line for line in drift.splitlines())
+    )
+
+
 def draft(stack: int | str, branch: str, base: str) -> str:
     subjects = _out("git", "log", "--format=%s", f"{base}..origin/{branch}").splitlines()
     # журнал находок — из ветки стопки, а не из рабочего дерева
@@ -188,6 +201,8 @@ def draft(stack: int | str, branch: str, base: str) -> str:
         )
     guard = _out(sys.executable, str(ROOT / ".claude" / "hooks" / "agent-guard.py"), "--report")
     lines.append("- **Перехватчик `agent-guard`.** " + (guard.strip() or "журнала нет."))
+    drift = _out(sys.executable, str(ROOT / "scripts" / "map_drift.py"), "--base", base)
+    lines.append(maps_line(drift))
     lines.append(
         "- **Отступления от плана.** <впиши каждое: что, почему, чьё решение и где оно в ленте; "
         "изменение охраняемых эталонов и `GUARD_DIGEST` — только после сообщения владельца>"
