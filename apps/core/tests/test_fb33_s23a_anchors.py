@@ -152,7 +152,6 @@ def test_order_confirmation_rows_have_anchors():
 # ───────── правки ревью 23a ─────────
 
 
-@pytest.mark.xfail(strict=True, reason="23a ревью: правка ниже")
 def test_tab_panel_summaries_keep_the_strong_focus_ring():
     """a11y MEDIUM: ключ снят с обёртки вкладок — кольцо `[data-sf-section] summary` больше не
     достаёт «Customer reviews»; кольцо даёт сама панель вкладок."""
@@ -162,7 +161,6 @@ def test_tab_panel_summaries_keep_the_strong_focus_ring():
     assert "[data-pd-panel]>summary:focus-visible" in built
 
 
-@pytest.mark.xfail(strict=True, reason="23a ревью: правка ниже")
 def test_studio_click_selects_the_innermost_section_only():
     """django MEDIUM: якоря разделов buy-box вложены в `product_detail` — клик Студии берёт
     самый внутренний `[data-sf-section]`, внешние обработчики того же клика молчат."""

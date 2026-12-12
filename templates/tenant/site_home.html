@@ -3737,6 +3737,10 @@ UC6-6g: внутренний скролл + кламп у нижнего кра�
     doc.querySelectorAll("[data-sf-section]").forEach(function (sec) {
       sec.style.cursor = "pointer";
       sec.addEventListener("click", function (e) {
+        // 23a: якоря разделов вложены (buy-box товара) — клик берёт самый внутренний,
+        // внешние обработчики того же клика молчат
+        if (e.sfSectionSeen) return;
+        e.sfSectionSeen = true;
         // STU-12f: слот медиа (галерея/лого/баннер/обложка) ведёт в колонку «Медиа».
         // Проверяем ДО отсечки ссылок и до ветки шапки: логотип — это <a> ВНУТРИ
         // <header>, иначе клик по нему либо гасился, либо открывал меню.
