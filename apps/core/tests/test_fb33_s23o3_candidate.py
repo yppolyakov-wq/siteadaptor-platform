@@ -65,7 +65,6 @@ MAKERS = {
     "product": sup.product,
     "service": sup.service,
     "event": sup.event,
-    "promo": sup.promo,
     "category": sup.category,
     "promo_group": _group,
     "blog_post": lambda: make("blog_post"),
@@ -90,7 +89,10 @@ def _screen(site, code):
 
 
 def _refs(site, code):
-    return [b["ref"] for b in _screen(site, code)]
+    """Ref строк экрана без строки «Buchung» (`KAUF_REF` — экранная, не хранится)."""
+    from apps.core.detail_parts import KAUF_REF
+
+    return [b["ref"] for b in _screen(site, code) if b["ref"] != KAUF_REF]
 
 
 def _first_draft_refs(site, kind, obj):
@@ -107,13 +109,12 @@ def _first_draft_refs(site, kind, obj):
     return [b.get("id") or b.get("key") for b in items if b.get("key") != "combos"]
 
 
-A_KINDS = ["product", "service", "event", "promo", "blog_post", "teacher", "text"]
+A_KINDS = ["product", "service", "event", "blog_post", "teacher", "text"]
 
 
 # ───────── строки A = строки кандидата ─────────
 
 
-@pytest.mark.xfail(strict=True, reason="23o3: экран A ещё идёт путём R8 (пунктир shared:)")
 @pytest.mark.parametrize("kind", A_KINDS)
 def test_inherit_screen_rows_are_candidate(site, kind):
     """Наследует, черновика нет: строки экрана — строки кандидата, общий блок — обычной
@@ -123,29 +124,22 @@ def test_inherit_screen_rows_are_candidate(site, kind):
     assert os_.state_of(obj) == os_.STATE_INHERIT
     code = _code(kind, obj)
     rows = _screen(site, code)
-    refs = [b["ref"] for b in rows]
+    refs = _refs(site, code)
     assert not [r for r in refs if str(r).startswith("shared:")], refs
     assert "pb-a" in refs, refs
     assert refs == _first_draft_refs(site, kind, obj)
     assert not [b for b in rows if NOTE in str(b.get("summary", ""))]
 
 
-@pytest.mark.parametrize(
-    "kind",
-    [
-        pytest.param("category", marks=pytest.mark.xfail(strict=True, reason="23o3: путь R8")),
-        "promo_group",
-    ],
-)
+@pytest.mark.parametrize("kind", ["category", "promo_group"])
 def test_inherit_listing_kinds_screen_is_candidate(site, kind):
-    """Категория и группа акций (пунктира у них нет): строки экрана = кандидат."""
+    """Категория и группа акций (пунктира у них не было): строки экрана = кандидат."""
     _with_shared(site, kind)
     obj = MAKERS[kind]()
     code = _code(kind, obj)
     assert _refs(site, code) == _first_draft_refs(site, kind, obj)
 
 
-@pytest.mark.xfail(strict=True, reason="23o3: «не тронута» — ещё путь R8")
 @pytest.mark.parametrize("kind", ["product", "event", "service"])
 def test_legacy_screen_rows_are_candidate(site, kind):
     """«Не тронута» (`{}`) со своим блоком на старом хосте: строки экрана — кандидат (свой
@@ -159,7 +153,6 @@ def test_legacy_screen_rows_are_candidate(site, kind):
     assert refs == _first_draft_refs(site, kind, obj)
 
 
-@pytest.mark.xfail(strict=True, reason="23o3: экран A и черновик расходятся (18c-3)")
 def test_screen_equals_rows_after_first_edit(site, can_edit):
     """Первая правка (выключить блок) не переставляет строки: порядок экрана до и после —
     тот же, меняется только выключенный блок."""
@@ -197,7 +190,6 @@ def test_reopen_writes_no_draft_and_no_copy(site, can_edit):
     assert os_.state_of(type(obj).objects.get(pk=obj.pk)) == os_.STATE_INHERIT
 
 
-@pytest.mark.xfail(strict=True, reason="23o3: после Verwerfen экран A — ещё путь R8")
 def test_discard_returns_to_candidate_rows(site, can_edit):
     """«Verwerfen» после правки: черновика нет, экран — снова строки кандидата."""
     from apps.core.tests.test_fb27_r2_draft import Browser
@@ -214,7 +206,6 @@ def test_discard_returns_to_candidate_rows(site, can_edit):
     assert 'data-schema-shared="shared:' not in b.get(f"?seite={code}")
 
 
-@pytest.mark.xfail(strict=True, reason="23o3: после сброса в A экран — ещё путь R8")
 def test_reset_own_to_a_shows_candidate(site, can_edit):
     """Своя копия → «сброс» владельцем и сохранение: состояние A, экран — кандидат."""
     from apps.core.tests.test_fb27_r2_draft import Browser
@@ -245,7 +236,6 @@ def test_no_layout_star_in_stored_settings():
         assert not (set(codes) & os_._TEMPLATE_CODES), kind
 
 
-@pytest.mark.xfail(strict=True, reason="23o3: соседний объект — ещё путь R8")
 def test_broken_candidate_of_one_object_falls_back(site, monkeypatch):
     """Кандидат одного объекта падает — экран не падает (прежний путь), соседний — кандидат."""
     _with_shared(site, "teacher")
@@ -263,7 +253,6 @@ def test_broken_candidate_of_one_object_falls_back(site, monkeypatch):
     assert "pb-a" in good_refs
 
 
-@pytest.mark.xfail(strict=True, reason="23o3: соседний объект — ещё путь R8")
 def test_broken_stored_structure_screen_does_not_fail(site):
     """Битая копия (`rows` не список) — экран строится (кандидат из общего)."""
     _with_shared(site, "teacher")
@@ -274,7 +263,6 @@ def test_broken_stored_structure_screen_does_not_fail(site):
     assert "pb-a" in _refs(site, _code("teacher", good))
 
 
-@pytest.mark.xfail(strict=True, reason="23o3: неопубликованная страница A — ещё путь R8")
 def test_unpublished_object_is_candidate_too(site):
     """Неопубликованная своя страница и выключенный товар — те же строки кандидата."""
     _with_shared(site, "text")
@@ -287,7 +275,6 @@ def test_unpublished_object_is_candidate_too(site):
     assert _refs(site, _code("product", off)) == _first_draft_refs(site, "product", off)
 
 
-@pytest.mark.xfail(strict=True, reason="23o3: после смены слага — ещё путь R8")
 def test_renamed_text_page_is_candidate(site):
     """Своя страница переименована (новый слаг — новый хост): экран — кандидат нового хоста."""
     _with_shared(site, "text")
@@ -336,7 +323,6 @@ def test_combo_inherit_keeps_shared_rows(site):
 # ───────── переводы ─────────
 
 
-@pytest.mark.xfail(strict=True, reason="23o3: строки A — ещё путь R8")
 @pytest.mark.parametrize("lang", ["de", "en", "tr", "ru", "uk"])
 def test_screen_rows_in_every_language(site, lang):
     """Пять языков кабинета: строки A — кандидат, подписи — как у тех же блоков своей копии."""

@@ -2247,12 +2247,18 @@ def _is_host_object(kind: str, host: str, obj) -> bool:
     return isinstance(obj, model) and getattr(obj, "slug", None) == slug
 
 
+#: 23o3 (ответ владельца по 2А): виды, чей экран без копии — прежний путь R8 (общие строки
+#: пунктиром), а не строки кандидата: Kombi — как есть
+_R8_SCREEN_KINDS: frozenset[str] = frozenset({"combo"})
+
+
 def own_saved(config: dict, host: str, obj=None) -> tuple[list[dict] | None, object]:
     """FB-33 M6c2b (ревью django-1): строки экрана страницы своей структуры БЕЗ черновика и её
     объект (одним запросом; его берут и прежние читатели экрана — без второго поиска). У
     сохранённой копии (`state_of` — own) строки те же, с которых начнётся черновик
     (`_body_items` по `object_structure.candidate`): блоки копии, а не старый хост
-    `<вид>:<hex>`. Иначе строк нет (None) — прежний путь (наследование и старые данные `{}`).
+    `<вид>:<hex>`; 23o3 — и без копии (наследует, старые данные `{}`): строки кандидата. Строк
+    нет (None) — прежний путь: объекта нет, своя страница читает старый хост `seite:<slug>`.
     `obj` — объект страницы, уже прочитанный списком страниц (стык стопки 19: своя `ContentPage`
     хоста `seite:<slug>`; берётся, только если это объект этого хоста), — без запроса на строку
     списка; None — найти по хосту."""
@@ -2266,10 +2272,26 @@ def own_saved(config: dict, host: str, obj=None) -> tuple[list[dict] | None, obj
         obj = _host_object(kind, host) if kind else None
     if kind in NOT_YET_EDITABLE:  # M6d1 R2: экран — прежний путь, как правка (`is_own_code`)
         return None, obj
-    if obj is None or object_structure.state_of(obj) != object_structure.STATE_OWN:
+    if obj is None:
         return None, obj
+    state = object_structure.state_of(obj)
+    if kind in _R8_SCREEN_KINDS and state != object_structure.STATE_OWN:
+        return None, obj
+    if kind == "text" and state != object_structure.STATE_OWN:
+        # 23o3 (решение 2А): страница, которая читает старый хост `seite:<slug>` (системный
+        # слаг или «не тронута» со своими блоками там) — прежний путь, как витрина (M6g2 H1)
+        own = object_structure.text_host(host[len(object_structure.KINDS[kind].prefix) :])
+        if object_structure.reads_old_host(config, host, state if own else None):
+            return None, obj
+    # 23o3 (решение 1А): и без копии (наследует, «не тронута») — строки кандидата, с которых
+    # начнётся черновик (`_own_working`): экран A и первая правка не расходятся (18c-3)
     r = object_structure.ref(kind, obj)
-    return _body_items(config, r, host, object_structure.candidate(config, r, obj)), obj
+    try:
+        return _body_items(config, r, host, object_structure.candidate(config, r, obj)), obj
+    except (ValueError, TypeError, KeyError, AttributeError):
+        # битая запись одного объекта экран не роняет — прежний путь (R8)
+        logger.warning("aufbau: candidate rows failed for %s", host, exc_info=True)
+        return None, obj
 
 
 def _stored(obj) -> dict:

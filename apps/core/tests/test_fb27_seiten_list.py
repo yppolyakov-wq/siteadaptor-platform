@@ -91,7 +91,10 @@ def test_blocks_column_names_what_stands_on_the_page_without_a_query_per_row():
     }
     for i in range(6):
         ContentPage.objects.create(slug=f"s{i}", title=f"S{i}", is_published=True)
-    ContentPage.objects.create(slug="zahlung", title="Zahlung", is_published=True)
+    zahlung = ContentPage.objects.create(slug="zahlung", title="Zahlung", is_published=True)
+    # 23o3: свои блоки старого хоста `seite:zahlung` рисует только «не тронутая» страница
+    # (`reads_old_host`, как витрина); наследующая — строки кандидата (общие «Textseite»)
+    ContentPage.objects.filter(pk=zahlung.pk).update(structure={})
     with CaptureQueriesContext(connection) as few:
         rows = content_pages.all_rows(tenant)
     row = next(r for r in rows if r.key == "page:zahlung")

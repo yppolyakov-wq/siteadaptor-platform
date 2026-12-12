@@ -254,7 +254,9 @@ def test_event_object_order_is_saved_only_here(can_edit):
     assert saved == siteconfig.normalize({})["event_detail"], "общий порядок не тронут"
 
 
-def test_shared_blocks_are_read_only_rows_in_the_object_schema():
+def test_shared_blocks_are_candidate_rows_in_the_object_schema():
+    """23o3 (решение 1А): без своей копии общий блок — обычная строка кандидата на своём
+    месте (после своего раздела), не пунктир `shared:`; правка — в черновик страницы."""
     from apps.core import site_schema
     from apps.core.tests.test_fb27_r2_draft import Browser
 
@@ -263,17 +265,14 @@ def test_shared_blocks_are_read_only_rows_in_the_object_schema():
         "events", page_blocks={"event_detail": [{"key": "idea"}, SHARED, {"key": "faq"}]}
     )
     html = Browser(tenant).get(f"?seite={_code('event', ev)}")
-    assert 'data-schema-shared="shared:t-sh"' in html
+    assert 'data-schema-shared="shared:' not in html
+    assert 'data-schema-block="t-sh"' in html
     rows = site_schema.blocks_for(
         siteconfig.normalize(tenant.site_config), _code("event", ev), tenant=None
     )
     refs = [r["ref"] for r in rows]
-    assert refs.index("idea") + 1 == refs.index("shared:t-sh")
-    with pytest.raises(site_schema.SchemaError):
-        items = site_schema.load_items(
-            siteconfig.normalize(tenant.site_config), False, f"event:{ev.pk.hex}"
-        )
-        site_schema.mutate(items, _code("event", ev), "toggle", "shared:t-sh")
+    assert refs.index("idea") + 1 == refs.index("t-sh")
+    assert "shared:t-sh" not in refs
 
 
 def test_own_block_between_sections_from_the_schema(can_edit):
@@ -311,15 +310,24 @@ def test_object_edited_elsewhere_is_a_draft_conflict():
     assert ev.page_override == {"layout": "tabs"}, "чужая правка не перезаписана молча"
 
 
-def test_object_schema_marks_what_differs_from_all_pages():
-    from apps.core.tests.test_fb27_r2_draft import Browser
+def test_object_schema_shows_what_differs_from_all_pages():
+    """23o3 (решение 1А): «не тронутое» событие со своим порядком и скрытым разделом — экран
+    показывает это строками кандидата (раздел выключен, порядок свой), без подписей R8
+    («nur hier ausgeblendet», «Eigene Reihenfolge der Abschnitte»)."""
+    from apps.core import site_schema
 
     ev = og._event()
     ev.page_override = {"hidden": ["faq"], "order": ["idea", "for_whom"]}
     ev.save(update_fields=["page_override"])
-    html = Browser(_tenant("events")).get(f"?seite={_code('event', ev)}")
-    assert "nur hier ausgeblendet" in html and "Eigene Reihenfolge der Abschnitte" in html
-    assert "Standard: sichtbar" in html
+    tenant = _tenant("events")
+    rows = site_schema.blocks_for(
+        siteconfig.normalize(tenant.site_config), _code("event", ev), tenant=None
+    )
+    by_ref = {r["ref"]: r for r in rows}
+    assert by_ref["faq"]["enabled"] is False
+    refs = [r["ref"] for r in rows]
+    assert refs.index("idea") < refs.index("for_whom")
+    assert not [r for r in rows if "nur hier ausgeblendet" in str(r.get("summary", ""))]
 
 
 def test_review_website_editor_without_catalog_rights_cannot_change_object_sections(monkeypatch):

@@ -568,7 +568,8 @@ def test_device_labels_match_siteconfig_devices():
 
 
 def test_shared_rows_of_an_object_page_carry_the_hidden_label(monkeypatch):
-    """L3 (silent-failure): общие строки `shared:*` страницы объекта — с меткой «скрыт на …»."""
+    """L3 (silent-failure): общий блок страницы объекта — с меткой «скрыт на …». 23o3: без
+    копии это строка кандидата своего id (не `shared:*`) — метка на ней."""
     from django.db import connection
 
     from apps.core.tests.test_fb33_m6a2_support import set_config, site_ctx, text_block
@@ -590,7 +591,8 @@ def test_shared_rows_of_an_object_page_carry_the_hidden_label(monkeypatch):
                     b["ref"]: b
                     for b in site_schema.blocks_for(site.site_config, code, host=host, tenant=site)
                 }
-            assert rows["shared:pb-a"].get("hidden_label") == "auf Telefon ausgeblendet"
+            assert "shared:pb-a" not in rows
+            assert rows["pb-a"].get("hidden_label") == "auf Telefon ausgeblendet"
     finally:
         connection.tenant = before
 

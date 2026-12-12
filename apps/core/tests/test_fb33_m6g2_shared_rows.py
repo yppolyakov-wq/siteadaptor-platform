@@ -59,15 +59,17 @@ def _refs(site, code):
 
 @pytest.mark.parametrize("kind", ["teacher", "text"])
 def test_m6g2_inherit_screen_shows_shared_rows(site, monkeypatch, kind):
-    """Наследует, черновика нет: блок общего типа — строкой пунктиром на экране (как у Kombi)."""
+    """Наследует, черновика нет: блок общего типа — на экране. 23o3 (решение 1А): обычной
+    строкой кандидата своего id (без пунктира `shared:` и подписи «dort bearbeiten»)."""
     set_config(site, page_blocks={SHARED[kind]: [text_block("pb-a", "Gemeinsam")]})
     obj = make(kind)
     assert os_.state_of(obj) == os_.STATE_INHERIT
     code = _code(kind, obj)
-    assert "shared:pb-a" in _refs(site, code)
+    refs = _refs(site, code)
+    assert "pb-a" in refs and "shared:pb-a" not in refs, refs
     full_rights(monkeypatch)
     html = _get(site, SimpleNamespace(is_authenticated=True), {"seite": code}).content.decode()
-    assert "Gemeinsam" in html
+    assert "Gemeinsam" in html and 'data-schema-shared="shared:' not in html
 
 
 @pytest.mark.parametrize("kind", ["teacher", "text"])
