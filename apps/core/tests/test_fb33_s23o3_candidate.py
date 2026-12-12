@@ -381,7 +381,6 @@ def test_legacy_text_page_with_old_blocks_keeps_old_host(site):
     assert "pb-old" in refs and "pb-a" not in refs
 
 
-@pytest.mark.xfail(strict=True, reason="23o3: Kombi в A — ещё путь R8")
 @pytest.mark.parametrize("state", ["inherit", "legacy"])
 def test_combo_screen_is_candidate(site, state):
     """Kombi — вид своей структуры (решение владельца 2026-12-12, «По рекомендации»): в A
@@ -398,7 +397,16 @@ def test_combo_screen_is_candidate(site, state):
     assert refs == _first_draft_refs(site, "combo", obj)
 
 
-@pytest.mark.xfail(strict=True, reason="23o3: Kombi в A — ещё путь R8")
+def test_combo_broken_candidate_falls_back_to_sections(site, monkeypatch):
+    """Kombi с битым кандидатом — откат на прежний путь R8 (разделы `object_edit_rows` и общий
+    блок пунктиром) работает: экран не падает."""
+    _with_shared(site, "combo")
+    bad = make("combo")
+    _flaky_candidate(monkeypatch, bad)
+    refs = _refs(site, _code("combo", bad))
+    assert refs[-1] == "shared:pb-a" and "config" in refs, refs
+
+
 def test_combo_screen_equals_rows_after_first_edit(site, can_edit):
     """Kombi: экран A == строки черновика после первой операции (18c-3 закрыт и у Kombi)."""
     from apps.core.tests.test_fb27_r2_draft import Browser

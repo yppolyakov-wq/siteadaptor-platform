@@ -88,11 +88,13 @@ def test_m6g2_own_copy_screen_shows_own_rows(site, monkeypatch, kind):
     assert 'data-schema-block="pb-own"' in html
 
 
-def test_m6g2_combo_inherit_rows_unchanged(site):
-    """Прежние виды с разделами — без изменений: общий блок пунктиром после разделов."""
+def test_m6g2_combo_inherit_rows_are_candidate(site):
+    """23o3 (решение владельца 2026-12-12): Kombi — вид своей структуры; в A общий блок —
+    обычной строкой кандидата после разделов, один раз и без `shared:*`."""
     set_config(site, page_blocks={"combo_detail": [text_block("pb-a", "Gemeinsam")]})
     refs = _refs(site, _code("combo", make("combo")))
-    assert refs[-1] == "shared:pb-a" and refs.count("shared:pb-a") == 1, refs
+    assert refs[-1] == "pb-a" and refs.count("pb-a") == 1, refs
+    assert not [r for r in refs if r.startswith("shared:")], refs
 
 
 # ревью M6g2 (план §4.9 H1, H5) ─────────────────────────────────────────────────────────────

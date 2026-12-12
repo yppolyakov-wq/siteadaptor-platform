@@ -369,7 +369,8 @@ def test_related_part_only_on_the_object_row():
     assert f"Dieser Block zeigt: {RELATED[0]}." in _text(part)
     assert dd(part, "woher") == RELATED[1]
     assert link_of(part) is None and "data-inhalt-reason" not in part
-    assert dd(part, "visibility").startswith("Standard: sichtbar.")
+    # 23o3 (решение владельца 2026-12-12): в A строка — строка кандидата, статус как у копии
+    assert dd(part, "visibility").startswith("sichtbar.")
 
 
 # --- №6, №12: строка одного товара -----------------------------------------------------------------
@@ -392,7 +393,8 @@ def test_object_filled_state(fields, filled):
     part, _panel_html, selected, _view = _inhalt(tenant, f"?seite={code}&block=description")
     assert dd(part, "woher") == f"Feld „Beschreibung“ dieses Produkts {filled}"
     assert ONLY_IF_FILLED not in part
-    assert dd(part, "visibility").startswith("Standard: sichtbar.")
+    # 23o3 (решение владельца 2026-12-12): в A строка — строка кандидата, статус как у копии
+    assert dd(part, "visibility").startswith("sichtbar.")
     href, name = link_of(part)
     assert href == reverse("catalog:product-edit", args=[product.pk])
     assert name == "Inhalt bearbeiten: Darjeeling"

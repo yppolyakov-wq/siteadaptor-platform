@@ -2247,11 +2247,6 @@ def _is_host_object(kind: str, host: str, obj) -> bool:
     return isinstance(obj, model) and getattr(obj, "slug", None) == slug
 
 
-#: 23o3 (ответ владельца по 2А): виды, чей экран без копии — прежний путь R8 (общие строки
-#: пунктиром), а не строки кандидата: Kombi — как есть
-_R8_SCREEN_KINDS: frozenset[str] = frozenset({"combo"})
-
-
 def own_saved(config: dict, host: str, obj=None, tenant=None) -> tuple[list[dict] | None, object]:
     """FB-33 M6c2b (ревью django-1): строки экрана страницы своей структуры БЕЗ черновика и её
     объект (одним запросом; его берут и прежние читатели экрана — без второго поиска). У
@@ -2276,8 +2271,6 @@ def own_saved(config: dict, host: str, obj=None, tenant=None) -> tuple[list[dict
     if obj is None:
         return None, obj
     state = object_structure.state_of(obj)
-    if kind in _R8_SCREEN_KINDS and state != object_structure.STATE_OWN:
-        return None, obj
     r = object_structure.ref(kind, obj)
     if state == object_structure.STATE_OWN:  # битую копию кандидат читает мягко сам
         return _body_items(config, r, host, object_structure.candidate(config, r, obj)), obj

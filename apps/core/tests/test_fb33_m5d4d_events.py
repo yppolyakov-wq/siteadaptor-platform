@@ -357,7 +357,8 @@ def test_object_filled_state(details, filled):
     part, ct = _inhalt(tenant, f"?seite={code}&block=idea")
     assert ct["woher"] == f"Feld „{label}“ dieser Veranstaltung {filled}"
     assert ct["filled"] == filled and ONLY_IF_FILLED not in ct["woher"]
-    assert ct["visibility"] == "Standard: sichtbar."
+    # 23o3 (решение владельца 2026-12-12): в A строка — строка кандидата, статус как у копии
+    assert ct["visibility"] == "sichtbar."
     link = ct["link"]
     assert link["url"] == reverse("events:edit", args=[event.pk]) and link["only_here"] is True
     # правки ревью P0 (a11y M2): `lang` — только когда язык имени не совпадает с языком окна
