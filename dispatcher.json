@@ -65,8 +65,9 @@
    "note": "сведён, верх 4d7adbd, передача §34; CI верхушки ждём; plan_check: app.css, src/app.css, site_home.html вне строки плана (в передаче названы)"
   },
   "23x": {
-   "status": "в работе",
-   "session": "session_01L61ZS2XDdPvC4H2AyL6ouL"
+   "status": "готов",
+   "session": "session_01L61ZS2XDdPvC4H2AyL6ouL",
+   "note": "принят, верх e7ebd3c, CI зелёный, передача §35, 4,2 $"
   }
  },
  "queue": [
