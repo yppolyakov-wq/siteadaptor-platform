@@ -79,7 +79,12 @@
   "session": "session_01L61ZS1jmuTbfBk8phMyYmx",
   "slice": "23a"
  },
- "decisions": [],
+ "decisions": [
+  {
+   "date": "2026-12-12",
+   "text": "Срезы full запускать без вопроса, по одному на сессию"
+  }
+ ],
  "lessons": [],
  "questions": [],
  "updated": "2026-12-12 21:09 UTC"
