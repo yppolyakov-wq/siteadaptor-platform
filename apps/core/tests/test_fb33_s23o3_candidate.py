@@ -678,3 +678,26 @@ def test_new_page_with_stray_old_host_blocks_screen_matches_storefront(site):
     # удаление страницы снимает её старый хост — новая с тем же слагом начинает чисто
     assert content_pages.move_page_blocks(page.slug, None)
     assert host not in (site.site_config.get("page_blocks") or {})
+
+
+@pytest.mark.xfail(strict=True, reason="ревью 23o3 круг 2 LOW: одинаковый own-id у двух своих")
+def test_two_colliding_own_blocks_get_distinct_stable_ids(site):
+    """Ревью 23o3 круг 2 LOW: два своих блока с одним id, совпадающим с общим (Л9), получают
+    разные own-id (раньше uuid4 — разные, но нестабильные), и они стабильны между чтениями —
+    экран A и черновик первой правки видят одни и те же id."""
+    obj = sup.legacy(sup.product())
+    shared = os_.shared_host(site.site_config or {}, "product")
+    old = os_.legacy_host(os_.ref("product", obj), obj)
+    sup.set_config(
+        site,
+        page_blocks={
+            shared: [sup.text_block("pb-a", "Gemeinsam")],
+            old: [sup.text_block("pb-a", "Eigen 1"), sup.text_block("pb-a", "Eigen 2")],
+        },
+    )
+    code = _code("product", obj)
+    refs = _refs(site, code)
+    assert refs == _refs(site, code)  # повторное чтение — те же id
+    mine = [r for r in refs if str(r).startswith("own-")]
+    assert len(mine) == 2 and len(set(mine)) == 2, refs
+    assert "pb-a" in refs
