@@ -5,7 +5,11 @@
  "head": "369a19e40",
  "dispatcher": "session_01L61ZS4XkBfxoH3nSos9eHR",
  "tools": "session_01L61ZS5vvE9cTP9H95bUH9P",
- "slices": {},
+ "slices": {
+  "P0": {
+   "status": "готов"
+  }
+ },
  "queue": [],
  "current": {},
  "decisions": [],
