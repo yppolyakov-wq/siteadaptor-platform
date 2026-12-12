@@ -29,6 +29,9 @@
   },
   "23l": {
    "status": "готов"
+  },
+  "23e": {
+   "status": "готов"
   }
  },
  "queue": [],
@@ -36,5 +39,5 @@
  "decisions": [],
  "lessons": [],
  "questions": [],
- "updated": "2026-12-12 21:08 UTC"
+ "updated": "2026-12-12 21:09 UTC"
 }
