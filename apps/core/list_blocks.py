@@ -1401,18 +1401,15 @@ def _scope_items(cfg: dict, items, ids: dict, types):
         entry = dict(promo_types.settings_for(types, kind))
         card = data.get("card")
         card = card.strip() if isinstance(card, str) else ""
-        standard = card == card_forms.STANDARD
+        # FB-33 ст.23 23x (7.1, решение владельца №3: A): ось, не заданная в блоке, тип не
+        # трогает (Л8) — блок только с карточкой не стирает раскладку типа, блок только с
+        # раскладкой — его карточку; битая карточка блока своей осью не считается.
+        # 23w: «Standard» уходит типу, как любая форма.
         layout = _type_layout(cfg, data)
         if layout:
             entry["layout"] = layout
-        elif not standard:
-            entry.pop("layout", None)
-        # FB-33 ст.23 23w (решение владельца 2026-12-11, ревью MEDIUM-2): «Standard» уходит
-        # типу, как любая форма; раскладку типа он не стирает (у блока своей оси нет, Л8)
-        if card and (standard or card in card_forms.keys_for(card_forms.PROMO)):
+        if card == card_forms.STANDARD or card in card_forms.keys_for(card_forms.PROMO):
             entry["card"] = card
-        else:
-            entry.pop("card", None)
         types[kind] = entry
         for axis in _VIEW_AXES:
             data.pop(axis, None)

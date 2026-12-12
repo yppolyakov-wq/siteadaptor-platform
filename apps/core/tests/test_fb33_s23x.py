@@ -10,11 +10,6 @@ import pytest
 from apps.core import card_forms, list_blocks
 from apps.tenants import siteconfig
 
-_RED = pytest.mark.xfail(
-    strict=True, reason="23x: поведения ещё нет — ось блока не задана, тип стирается"
-)
-
-
 LAYOUT = {"preset": "cols4", "cols": 4, "scroll": True, "speed": 6}
 
 
@@ -31,7 +26,6 @@ def _promo_form():
     return next(k for k in card_forms.keys_for(card_forms.PROMO) if k != "ring")
 
 
-@_RED
 def test_card_only_block_keeps_the_type_layout():
     form = _promo_form()
     cfg = _cfg({"card": "ring", "layout": dict(LAYOUT)})
@@ -42,7 +36,6 @@ def test_card_only_block_keeps_the_type_layout():
     assert "card" not in items[0]["data"] and "scope" not in items[0]["data"]
 
 
-@_RED
 def test_layout_only_block_keeps_the_type_card():
     cfg = _cfg({"card": "ring", "layout": dict(LAYOUT)})
     items = [_item(cols="3")]
@@ -52,7 +45,6 @@ def test_layout_only_block_keeps_the_type_card():
     assert "cols" not in items[0]["data"]
 
 
-@_RED
 def test_broken_card_is_no_own_axis():
     cfg = _cfg({"card": "ring", "layout": dict(LAYOUT)})
     items = [_item(card="kaputt", rows="2")]
@@ -69,7 +61,6 @@ def test_type_without_settings_gets_only_the_given_axis():
     assert types["woche"] == {"card": form}
 
 
-@_RED
 @pytest.mark.parametrize("data", [{"card": "__form__"}, {"cols": "2"}])
 def test_full_path_through_normalize_and_repeat(data):
     data = {k: (_promo_form() if v == "__form__" else v) for k, v in data.items()}
