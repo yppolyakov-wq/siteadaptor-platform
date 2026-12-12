@@ -32,6 +32,9 @@ def _tenant(**kw):
 
 
 def _page(slug="zahlung", title="Zahlung", body="<p>Wir nehmen Karte und bar.</p>", **kw):
+    # 23o3: свои блоки старого хоста `seite:<slug>` рисует только страница старых данных
+    # («не тронута», `{}` — `reads_old_host`, как витрина); новая (наследует) — общие «Textseite»
+    kw.setdefault("structure", {})
     return ContentPage.objects.create(
         slug=slug, title=title, body=body, is_published=kw.pop("is_published", True), **kw
     )

@@ -42,7 +42,11 @@ def _shop(blocks: dict, *slugs: str, orders: bool = True):
     tenant.save()
     assert tenant.is_module_active("orders") is orders
     for slug in slugs:
-        ContentPage.objects.create(slug=slug, title=slug, body="<p>x</p>", is_published=True)
+        # 23o3: блоки `seite:<slug>` рисует только страница старых данных («не тронута», `{}` —
+        # `reads_old_host`, как витрина); новая (наследует) — общие «Textseite»
+        ContentPage.objects.create(
+            slug=slug, title=slug, body="<p>x</p>", is_published=True, structure={}
+        )
     return tenant
 
 
