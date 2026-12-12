@@ -143,6 +143,10 @@
   {
    "date": "2026-12-12",
    "text": "map_drift в простом режиме не гонится: в картах не хватает ~15 имён — учесть при закрытии; не прогнаны agent_steps, agent_reads, map_drift за 23-11"
+  },
+  {
+   "date": "2026-12-12",
+   "text": "23-18 (session_01L61ZS4TPVWbVopwuLFhsri) — срез вне 27: 23i2-contrast + 23i3-promo-head + S23k-legal-note, запущена от e7ebd3c; ID среза берёт сама"
   }
  ],
  "questions": [
