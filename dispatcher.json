@@ -58,6 +58,10 @@
    "status": "готов",
    "session": "session_01L61ZS4XczTWPvPqW2bh3BG",
    "note": "принят 2026-12-12, верх 369a19e, передача §33"
+  },
+  "23a": {
+   "status": "в работе",
+   "session": "session_01L61ZS1jmuTbfBk8phMyYmx"
   }
  },
  "queue": [],
