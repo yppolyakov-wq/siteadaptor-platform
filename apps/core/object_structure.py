@@ -2260,13 +2260,25 @@ def _legacy_object_rows(norm: dict, r: Ref, obj, shared: list) -> tuple[list, li
     shared_ids = {x["id"] for x in shared if x.get("id")}
     tr_own = _overlay_by_id(norm, host, own_rows)
     renamed = {}
+    issued = shared_ids | {x["id"] for x in own_rows if x.get("id")}
+    seen: dict[str, int] = {}
     for row in own_rows:
         if row.get("id") in shared_ids:  # Л9: коллизия id своего и общего блока
             # стабильный id от исходного (ревью 23o3): экран A и черновик первой правки читают
-            # кандидат по отдельности — случайный id давал разные строки и промах операции
-            seed = f"{host}\x00{row['id']}".encode()
-            new_id = f"own-{hashlib.sha1(seed, usedforsecurity=False).hexdigest()[:10]}"
-            renamed[row["id"]] = new_id
+            # кандидат по отдельности — случайный id давал разные строки и промах операции.
+            # Порядковый номер коллизии (круг 2): два своих с одним id — разные id
+            old_id = row["id"]
+            n = seen.get(old_id, 0)
+            while True:
+                seed = f"{host}\x00{old_id}" + (f"\x00{n}" if n else "")
+                digest = hashlib.sha1(seed.encode(), usedforsecurity=False).hexdigest()
+                new_id = f"own-{digest[:10]}"
+                if new_id not in issued:
+                    break
+                n += 1
+            seen[old_id] = n + 1
+            issued.add(new_id)
+            renamed.setdefault(old_id, new_id)
             row["id"] = new_id
     for lang in tr_own:
         tr_own[lang] = {renamed.get(k, k): v for k, v in tr_own[lang].items()}

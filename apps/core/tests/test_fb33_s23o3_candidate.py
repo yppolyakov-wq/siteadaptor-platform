@@ -680,7 +680,6 @@ def test_new_page_with_stray_old_host_blocks_screen_matches_storefront(site):
     assert host not in (site.site_config.get("page_blocks") or {})
 
 
-@pytest.mark.xfail(strict=True, reason="ревью 23o3 круг 2 LOW: одинаковый own-id у двух своих")
 def test_two_colliding_own_blocks_get_distinct_stable_ids(site):
     """Ревью 23o3 круг 2 LOW: два своих блока с одним id, совпадающим с общим (Л9), получают
     разные own-id (раньше uuid4 — разные, но нестабильные), и они стабильны между чтениями —
