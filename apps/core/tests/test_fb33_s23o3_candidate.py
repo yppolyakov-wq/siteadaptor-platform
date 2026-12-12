@@ -1,0 +1,399 @@
+"""FB-33 стопка 23, срез 23o3: экран «Seitenaufbau» страницы своей структуры БЕЗ копии
+(состояние A — наследует или «не тронута») показывает строки кандидата — те же, с которых
+начнётся черновик (`aufbau_draft._own_working`), а не путь R8 (`object_edit_rows` + общие
+строки пунктиром `shared:<id>`). Экран A и первая правка не расходятся (18c-3, M6-план §7.2).
+
+Решения владельца (2026-12-12): 1А — строки кандидата без подписи, пунктира «Auf allen Seiten
+dieser Art · dort bearbeiten» в A нет, новых строк интерфейса нет; 2А — все виды своей
+структуры, кроме своей страницы `seite:<slug>`, которая читает старый хост (`reads_old_host`,
+M6g2 H1), и Kombi (как есть); №7 B — ★ layout не предлагается (`stored_setting_codes` прежний).
+"""
+
+from __future__ import annotations
+
+from types import SimpleNamespace
+
+import pytest
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
+from django.utils import translation
+
+from apps.core import aufbau_draft, site_schema
+from apps.core import object_structure as os_
+from apps.core.tests import test_fb33_m6a2_support as sup
+from apps.core.tests.test_fb33_m6d1_kinds import _seed_copy, make
+from apps.core.tests.test_fb33_m6e2_screen import _code, _get
+
+pytestmark = pytest.mark.django_db
+
+NOTE = "Auf allen Seiten dieser Art"
+
+
+@pytest.fixture(autouse=True)
+def _urlconf(settings):
+    settings.ROOT_URLCONF = "config.urls_tenant"
+
+
+@pytest.fixture(autouse=True)
+def _german():
+    with translation.override("de"):
+        yield
+
+
+@pytest.fixture
+def site():
+    for tenant in sup.site_ctx():
+        tenant.disabled_modules = []
+        tenant.save(update_fields=["disabled_modules"])
+        yield tenant
+
+
+@pytest.fixture
+def can_edit(monkeypatch):
+    from apps.core import view_perms
+
+    monkeypatch.setattr(view_perms, "allowed", lambda user, name, method: True)
+
+
+def _group():
+    from apps.promotions.models import PromoGroupPage
+
+    return PromoGroupPage.objects.create(key="Wochenangebote")
+
+
+MAKERS = {
+    "product": sup.product,
+    "service": sup.service,
+    "event": sup.event,
+    "promo": sup.promo,
+    "category": sup.category,
+    "promo_group": _group,
+    "blog_post": lambda: make("blog_post"),
+    "teacher": lambda: make("teacher"),
+    "text": lambda: make("text"),
+}
+
+
+def _with_shared(site, kind, *extra_hosts):
+    """Общий блок `pb-a` на общем хосте вида (у категории и группы — их общий хост)."""
+    host = os_.shared_host(site.site_config or {}, kind)
+    sup.set_config(site, page_blocks={host: [sup.text_block("pb-a", "Gemeinsam")]})
+    return host
+
+
+def _host(code):
+    return code.split("@", 1)[1]
+
+
+def _screen(site, code):
+    return site_schema.blocks_for(site.site_config, code, host=_host(code), tenant=site)
+
+
+def _refs(site, code):
+    return [b["ref"] for b in _screen(site, code)]
+
+
+def _first_draft_refs(site, kind, obj):
+    """Строки, с которых начнётся черновик (`_own_working`: `_body_items` по `_base_body`)."""
+    from apps.tenants import siteconfig
+
+    cfg = siteconfig.normalize(site.site_config)
+    r = os_.ref(kind, obj)
+    code = _code(kind, obj)
+    items = aufbau_draft._body_items(
+        cfg, r, _host(code), aufbau_draft._base_body(cfg, r, obj, None)
+    )
+    # «Sets & Menüs» — строка экрана только при наборах (M3-9a), у сайта замков наборов нет
+    return [b.get("id") or b.get("key") for b in items if b.get("key") != "combos"]
+
+
+A_KINDS = ["product", "service", "event", "promo", "blog_post", "teacher", "text"]
+
+
+# ───────── строки A = строки кандидата ─────────
+
+
+@pytest.mark.xfail(strict=True, reason="23o3: экран A ещё идёт путём R8 (пунктир shared:)")
+@pytest.mark.parametrize("kind", A_KINDS)
+def test_inherit_screen_rows_are_candidate(site, kind):
+    """Наследует, черновика нет: строки экрана — строки кандидата, общий блок — обычной
+    строкой своего id (без `shared:` и без подписи «Auf allen Seiten dieser Art»)."""
+    _with_shared(site, kind)
+    obj = MAKERS[kind]()
+    assert os_.state_of(obj) == os_.STATE_INHERIT
+    code = _code(kind, obj)
+    rows = _screen(site, code)
+    refs = [b["ref"] for b in rows]
+    assert not [r for r in refs if str(r).startswith("shared:")], refs
+    assert "pb-a" in refs, refs
+    assert refs == _first_draft_refs(site, kind, obj)
+    assert not [b for b in rows if NOTE in str(b.get("summary", ""))]
+
+
+@pytest.mark.parametrize(
+    "kind",
+    [
+        pytest.param("category", marks=pytest.mark.xfail(strict=True, reason="23o3: путь R8")),
+        "promo_group",
+    ],
+)
+def test_inherit_listing_kinds_screen_is_candidate(site, kind):
+    """Категория и группа акций (пунктира у них нет): строки экрана = кандидат."""
+    _with_shared(site, kind)
+    obj = MAKERS[kind]()
+    code = _code(kind, obj)
+    assert _refs(site, code) == _first_draft_refs(site, kind, obj)
+
+
+@pytest.mark.xfail(strict=True, reason="23o3: «не тронута» — ещё путь R8")
+@pytest.mark.parametrize("kind", ["product", "event", "service"])
+def test_legacy_screen_rows_are_candidate(site, kind):
+    """«Не тронута» (`{}`) со своим блоком на старом хосте: строки экрана — кандидат (свой
+    блок старого хоста и общий блок — обычными строками)."""
+    _with_shared(site, kind)
+    obj = sup.legacy(MAKERS[kind]())
+    assert os_.state_of(obj) == os_.STATE_LEGACY
+    code = _code(kind, obj)
+    refs = _refs(site, code)
+    assert not [r for r in refs if str(r).startswith("shared:")], refs
+    assert refs == _first_draft_refs(site, kind, obj)
+
+
+@pytest.mark.xfail(strict=True, reason="23o3: экран A и черновик расходятся (18c-3)")
+def test_screen_equals_rows_after_first_edit(site, can_edit):
+    """Первая правка (выключить блок) не переставляет строки: порядок экрана до и после —
+    тот же, меняется только выключенный блок."""
+    from apps.core.tests.test_fb27_r2_draft import Browser
+
+    _with_shared(site, "teacher")
+    obj = make("teacher")
+    code = _code("teacher", obj)
+    before = _refs(site, code)
+    b = Browser(site)
+    b.post(seite=code, op="toggle", ref="pb-a")
+    html = b.get(f"?seite={code}")
+    assert "data-schema-draft" in html
+    pending = b.session[aufbau_draft.OWN_KEY]
+    items = next(iter(pending.values()))["items"]
+    assert [i.get("id") or i.get("key") for i in items] == before
+
+
+# ───────── повторное открытие, отмена, сброс ─────────
+
+
+def test_reopen_writes_no_draft_and_no_copy(site, can_edit):
+    """Открыть экран A дважды — ни черновика в сессии, ни копии в базе."""
+    from apps.core.tests.test_fb27_r2_draft import Browser
+
+    _with_shared(site, "teacher")
+    obj = make("teacher")
+    before = sup.stored(obj)
+    code = _code("teacher", obj)
+    b = Browser(site)
+    b.get(f"?seite={code}")
+    b.get(f"?seite={code}")
+    assert not (b.session.get(aufbau_draft.OWN_KEY) or {})
+    assert sup.stored(obj) == before
+    assert os_.state_of(type(obj).objects.get(pk=obj.pk)) == os_.STATE_INHERIT
+
+
+@pytest.mark.xfail(strict=True, reason="23o3: после Verwerfen экран A — ещё путь R8")
+def test_discard_returns_to_candidate_rows(site, can_edit):
+    """«Verwerfen» после правки: черновика нет, экран — снова строки кандидата."""
+    from apps.core.tests.test_fb27_r2_draft import Browser
+
+    _with_shared(site, "teacher")
+    obj = make("teacher")
+    code = _code("teacher", obj)
+    want = _first_draft_refs(site, "teacher", obj)
+    b = Browser(site)
+    b.post(seite=code, op="toggle", ref="pb-a")
+    b.post(seite=code, op="discard")
+    assert not (b.session.get(aufbau_draft.OWN_KEY) or {})
+    assert _refs(site, code) == want
+    assert 'data-schema-shared="shared:' not in b.get(f"?seite={code}")
+
+
+@pytest.mark.xfail(strict=True, reason="23o3: после сброса в A экран — ещё путь R8")
+def test_reset_own_to_a_shows_candidate(site, can_edit):
+    """Своя копия → «сброс» владельцем и сохранение: состояние A, экран — кандидат."""
+    from apps.core.tests.test_fb27_r2_draft import Browser
+
+    _with_shared(site, "teacher")
+    obj = make("teacher")
+    _seed_copy("teacher", obj, [sup.text_block("pb-a", "Gemeinsam"), sup.text_block("o", "Hier")])
+    code = _code("teacher", obj)
+    b = Browser(site)
+    b.post(seite=code, op="reset", confirm="1")
+    b.post(seite=code, op="save")
+    obj.refresh_from_db()
+    assert os_.state_of(obj) != os_.STATE_OWN
+    refs = _refs(site, code)
+    assert refs == _first_draft_refs(site, "teacher", obj)
+    assert "pb-a" in refs and not [r for r in refs if str(r).startswith("shared:")]
+
+
+# ───────── ★ layout, битые данные, края ─────────
+
+
+def test_no_layout_star_in_stored_settings():
+    """№7 B: шаблон страницы (`sections.layout`) в настройки копии не попадает — ★ layout
+    экран A не предлагает; `stored_setting_codes` прежний."""
+    for kind in os_.KINDS:
+        codes = os_.stored_setting_codes(kind)
+        assert os_._layout_code(kind) not in codes, kind
+        assert not (set(codes) & os_._TEMPLATE_CODES), kind
+
+
+@pytest.mark.xfail(strict=True, reason="23o3: соседний объект — ещё путь R8")
+def test_broken_candidate_of_one_object_falls_back(site, monkeypatch):
+    """Кандидат одного объекта падает — экран не падает (прежний путь), соседний — кандидат."""
+    _with_shared(site, "teacher")
+    bad, good = make("teacher"), make("teacher")
+    real = os_.candidate
+
+    def flaky(config, r, obj, **kw):
+        if obj.pk == bad.pk:
+            raise ValueError("broken")
+        return real(config, r, obj, **kw)
+
+    monkeypatch.setattr(os_, "candidate", flaky)
+    assert _refs(site, _code("teacher", bad))  # не падает
+    good_refs = _refs(site, _code("teacher", good))
+    assert "pb-a" in good_refs
+
+
+@pytest.mark.xfail(strict=True, reason="23o3: соседний объект — ещё путь R8")
+def test_broken_stored_structure_screen_does_not_fail(site):
+    """Битая копия (`rows` не список) — экран строится (кандидат из общего)."""
+    _with_shared(site, "teacher")
+    bad, good = make("teacher"), make("teacher")
+    type(bad)._base_manager.filter(pk=bad.pk).update(structure={"v": 1, "rows": "x"})
+    bad.refresh_from_db()
+    assert _refs(site, _code("teacher", bad)) is not None
+    assert "pb-a" in _refs(site, _code("teacher", good))
+
+
+@pytest.mark.xfail(strict=True, reason="23o3: неопубликованная страница A — ещё путь R8")
+def test_unpublished_object_is_candidate_too(site):
+    """Неопубликованная своя страница и выключенный товар — те же строки кандидата."""
+    _with_shared(site, "text")
+    page = make("text")
+    page.is_published = False
+    page.save(update_fields=["is_published"])
+    assert _refs(site, _code("text", page)) == _first_draft_refs(site, "text", page)
+    _with_shared(site, "product")
+    off = sup.product(is_active=False)
+    assert _refs(site, _code("product", off)) == _first_draft_refs(site, "product", off)
+
+
+@pytest.mark.xfail(strict=True, reason="23o3: после смены слага — ещё путь R8")
+def test_renamed_text_page_is_candidate(site):
+    """Своя страница переименована (новый слаг — новый хост): экран — кандидат нового хоста."""
+    _with_shared(site, "text")
+    page = make("text")
+    page.slug = f"{page.slug}-neu"
+    page.title = "Neu"
+    page.save(update_fields=["slug", "title"])
+    refs = _refs(site, _code("text", page))
+    assert refs == _first_draft_refs(site, "text", page)
+    assert "pb-a" in refs
+
+
+def test_missing_object_or_unknown_kind_gives_no_rows(site):
+    """Объекта нет / хост не своей структуры — строк нет (прежний путь)."""
+    assert aufbau_draft.own_saved({}, "teacher:" + "0" * 32)[0] is None
+    assert aufbau_draft.own_saved({}, "seite:gibt-es-nicht")[0] is None
+    assert aufbau_draft.own_saved({}, "nope:abc")[0] is None
+
+
+def test_legacy_text_page_with_old_blocks_keeps_old_host(site):
+    """H1 M6g2: «не тронута» со своими блоками на `seite:<slug>` — прежний путь (None)."""
+    from apps.core.models import ContentPage
+
+    page = make("text")
+    ContentPage.objects.filter(pk=page.pk).update(structure={})
+    page.refresh_from_db()
+    sup.set_config(
+        site,
+        page_blocks={
+            "textseite": [sup.text_block("pb-a", "Gemeinsam")],
+            f"seite:{page.slug}": [sup.text_block("pb-old", "Alt")],
+        },
+    )
+    assert aufbau_draft.own_saved(site.site_config, f"seite:{page.slug}")[0] is None
+    refs = _refs(site, _code("text", page))
+    assert "pb-old" in refs and "pb-a" not in refs
+
+
+def test_combo_inherit_keeps_shared_rows(site):
+    """Kombi — как есть (ответ владельца по 2А): наследующая — общий блок пунктиром."""
+    _with_shared(site, "combo")
+    refs = _refs(site, _code("combo", make("combo")))
+    assert "shared:pb-a" in refs
+
+
+# ───────── переводы ─────────
+
+
+@pytest.mark.xfail(strict=True, reason="23o3: строки A — ещё путь R8")
+@pytest.mark.parametrize("lang", ["de", "en", "tr", "ru", "uk"])
+def test_screen_rows_in_every_language(site, lang):
+    """Пять языков кабинета: строки A — кандидат, подписи — как у тех же блоков своей копии."""
+    _with_shared(site, "teacher")
+    obj, own = make("teacher"), make("teacher")
+    _seed_copy("teacher", own, [sup.text_block("pb-a", "Gemeinsam")])
+    with translation.override(lang):
+        rows = _screen(site, _code("teacher", obj))
+        own_rows = _screen(site, _code("teacher", own))
+    assert [b["ref"] for b in rows] == ["pb-a"]
+    assert [b["label"] for b in rows] == [b["label"] for b in own_rows]
+
+
+def test_first_copy_keeps_shared_overlay_by_id(site, can_edit):
+    """Оверлей переводов общего блока (по позиции общего хоста) переходит в копию по id —
+    строки A и копия первой правки говорят об одном блоке."""
+    from apps.core.tests.test_fb27_r2_draft import Browser
+
+    sup.set_config(
+        site,
+        page_blocks={"teacher_detail": [sup.text_block("pb-a", "Gemeinsam")]},
+        i18n={"en": {"page_blocks": {"teacher_detail": [{"data": {"title": "Shared"}}]}}},
+    )
+    obj = make("teacher")
+    code = _code("teacher", obj)
+    b = Browser(site)
+    b.post(seite=code, op="toggle", ref="pb-a")
+    b.post(seite=code, op="save")
+    obj.refresh_from_db()
+    assert os_.state_of(obj) == os_.STATE_OWN
+    assert obj.structure["i18n"]["en"]["pb-a"]["data"]["title"] == "Shared"
+
+
+# ───────── бюджет запросов ─────────
+
+
+def test_screen_rows_query_budget(site):
+    """Строки экрана A — без запроса на блок: десять общих блоков стоят как один."""
+    one = make("teacher")
+    sup.set_config(site, page_blocks={"teacher_detail": [sup.text_block("pb-0", "x")]})
+    with CaptureQueriesContext(connection) as small:
+        _screen(site, _code("teacher", one))
+    sup.set_config(
+        site,
+        page_blocks={"teacher_detail": [sup.text_block(f"pb-{i}", "x") for i in range(10)]},
+    )
+    with CaptureQueriesContext(connection) as big:
+        _screen(site, _code("teacher", one))
+    assert len(big) == len(small), [q["sql"] for q in big.captured_queries]
+    assert len(big) <= 4, [q["sql"] for q in big.captured_queries]
+
+
+def test_screen_view_renders_for_a(site, monkeypatch):
+    """Экран A открывается: общий блок виден строкой, без пунктира-подписи."""
+    _with_shared(site, "teacher")
+    obj = make("teacher")
+    sup.full_rights(monkeypatch)
+    resp = _get(site, SimpleNamespace(is_authenticated=True), {"seite": _code("teacher", obj)})
+    assert resp.status_code == 200
+    assert "Gemeinsam" in resp.content.decode()
