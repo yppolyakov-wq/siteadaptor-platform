@@ -37,7 +37,7 @@
 </nav>
 <div class="lg:grid lg:grid-cols-3 lg:gap-6 lg:items-start">
   <div class="lg:col-span-2 space-y-4">
-    <div class="sf-card bg-white rounded-2xl shadow-sm divide-y divide-gray-100">
+    <div class="sf-card bg-white rounded-2xl shadow-sm divide-y divide-gray-100" data-sf-section="items">
         <div class="flex items-center justify-between gap-3 px-4 py-2.5">
           <div class="min-w-0">
             <p class="font-medium truncate">Bauernbrot</p>
@@ -52,7 +52,7 @@
           </div>
         </div>
     </div>
-    <form id="checkout-form" method="post" action="/warenkorb/bestellen/" class="sf-card bg-white rounded-2xl shadow-sm p-5 space-y-4">
+    <form id="checkout-form" data-sf-section="form" method="post" action="/warenkorb/bestellen/" class="sf-card bg-white rounded-2xl shadow-sm p-5 space-y-4">
       <input type="hidden" name="csrfmiddlewaretoken" value="X">
       <input type="text" name="website" tabindex="-1" autocomplete="off" class="hidden" aria-hidden="true">
         <input type="hidden" name="fulfillment" value="pickup">
@@ -64,7 +64,7 @@
 <p class="basis-full sm:col-span-full mt-2 text-xs text-gray-500" data-privacy-note>Wir verwenden Ihre Angaben nur, um Ihr Anliegen zu bearbeiten. <a href="/datenschutz/" class="underline" target="_top">Datenschutzerklärung</a></p>
     </form>
   </div>
-  <aside class="mt-4 lg:mt-0 lg:sticky lg:top-24">
+  <aside class="mt-4 lg:mt-0 lg:sticky lg:top-24" data-sf-section="summary">
     <div class="sf-card bg-white rounded-2xl shadow-sm p-5 space-y-4">
         <form method="post" action="/warenkorb/code/" class="flex items-center gap-2">
           <input type="hidden" name="csrfmiddlewaretoken" value="X">
@@ -84,7 +84,7 @@
     </div>
   </aside>
 </div>
-  <section class="mt-10">
+  <section class="mt-10" data-sf-section="upsell">
     <h2 class="text-lg font-bold mb-4"><span data-edit="cart_upsell_title">Passt gut dazu</span></h2>
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
 <div class="sf-card relative group flex flex-col bg-white rounded-2xl shadow-sm overflow-hidden hover:shadow-md transition motion-safe:hover:-translate-y-1">

@@ -2,7 +2,7 @@
 покупатель (сервер проверяет заказ с этим товаром по e-mail). Список — опубликованные отзывы.
 DL-16.6: вынесено партиалом — тело детали (раскладка «Untereinander») и панель «Bewertungen»
 (раскладка «Tabs», in_tabs=True — без верхнего отступа секции) рендерят одно и то же.{% endcomment %}
-<section id="bewertungen" class="{% if in_tabs %}mt-2{% else %}mt-12{% endif %} scroll-mt-24" data-sf-section="product_detail">
+<section id="bewertungen" class="{% if in_tabs %}mt-2{% else %}mt-12{% endif %} scroll-mt-24" data-sf-section="product_reviews">
   <h2 class="text-xl font-bold mb-4">{% trans "Customer reviews" %}</h2>
   {% if review_summary.count %}
     <div class="flex items-center gap-2 mb-5">

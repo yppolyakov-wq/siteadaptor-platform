@@ -85,14 +85,14 @@
   {% endif %}
   {% comment %}DL-16.6 (D2): описание и Kennzeichnung — партиалы; в раскладке «Tabs» они
   уезжают из правой колонки в панели тела (см. detail_body), здесь — «Untereinander».{% endcomment %}
-  {% if 'description' not in product_detail_hidden and product_detail_layout != 'tabs' %}{% include "storefront/_product_description.html" %}{% endif %}
+  {% if 'description' not in product_detail_hidden and product_detail_layout != 'tabs' %}<div data-sf-section="product_description">{% include "storefront/_product_description.html" %}</div>{% endif %}
 
-  {% if 'info' not in product_detail_hidden and product_detail_layout != 'tabs' and product_has_info %}{% include "storefront/_product_info.html" %}{% endif %}
+  {% if 'info' not in product_detail_hidden and product_detail_layout != 'tabs' and product_has_info %}<div data-sf-section="product_info">{% include "storefront/_product_info.html" %}</div>{% endif %}
 
   {% if 'sizes' not in product_detail_hidden %}{% if product.category.size_table %}
     {% comment %}M2 Boutique: Größentabelle категории — details-модалка без JS
     (строки «S | 86–90 | …», первая строка = заголовки).{% endcomment %}
-    <details class="mt-4">
+    <details class="mt-4" data-sf-section="product_sizes">
       <summary class="text-sm text-indigo-600 cursor-pointer select-none">📏 {% trans "Größentabelle" %}</summary>
       <div class="mt-2 overflow-x-auto rounded-xl border border-gray-200">
         <table class="min-w-full text-sm">
@@ -110,7 +110,7 @@
   {% sold_badge sellable.kind sellable.pk %}
   {% include "storefront/_buybox.html" %}
   {# DL-16.6 (D3): полоса доверия под buy-box — Abholung/Lieferung/часы сегодня из данных #}
-  {% if 'trust' not in product_detail_hidden %}{% include "storefront/_trust_strip.html" %}{% endif %}
+  {% if 'trust' not in product_detail_hidden %}<div data-sf-section="product_trust">{% include "storefront/_trust_strip.html" %}</div>{% endif %}
   {% comment %}M4-C: «отложить» на детали — под кнопкой покупки, статичной
   строкой (не абсолютным сердечком, как на карточке).{% endcomment %}
   {% include "storefront/_wish_heart.html" with p=product pos="mt-3 inline-flex" %}
@@ -118,7 +118,7 @@
     {% comment %}M3 Boutique (Click&Reserve): «In der Anprobe zurücklegen» — резерв
     48 ч БЕЗ оплаты (unverbindlich, kein Kaufvertrag); вторая форма с другим
     action — замки buybox целы (образец M2-Warteliste).{% endcomment %}
-    <details class="mt-3">
+    <details class="mt-3" data-sf-section="product_anprobe">
       <summary class="text-sm text-indigo-600 cursor-pointer select-none">🛍 {% trans "In der Anprobe zurücklegen" %}</summary>
       <p class="mt-1 text-xs text-gray-500">{% trans "Unverbindlich reservieren — wir legen es 48 Stunden für Sie zurück. Kauf und Bezahlung erst im Geschäft." %}</p>
       <form method="post" action="{% url 'storefront-product-anprobe' product.pk %}" class="mt-2 flex flex-wrap items-end gap-2">
@@ -139,7 +139,7 @@
   {% if 'waitlist' not in product_detail_hidden %}{% if waitlist_variants or not product.in_stock %}
     {% comment %}M2 Boutique: Warteliste по размеру — распроданные размеры (или весь
     товар) → email-подписка; письмо уходит при приёмке склада.{% endcomment %}
-    <details class="mt-3"{% if not product.in_stock %} open{% endif %}>
+    <details class="mt-3"{% if not product.in_stock %} open{% endif %} data-sf-section="product_waitlist">
       <summary class="text-sm text-indigo-600 cursor-pointer select-none">🔔 {% trans "Ausverkauft? Benachrichtigen lassen" %}</summary>
       <form method="post" action="{% url 'storefront-product-waitlist' product.pk %}" class="mt-2 flex flex-wrap items-end gap-2">
         {% csrf_token %}
@@ -155,13 +155,13 @@
       </form>
     </details>
   {% endif %}{% endif %}
-  {% if 'instore' not in product_detail_hidden %}<p class="mt-6 text-sm text-gray-500">
+  {% if 'instore' not in product_detail_hidden %}<div data-sf-section="product_instore"><p class="mt-6 text-sm text-gray-500">
     {% trans "Available in store." %}
     {% if request.tenant.opening_hours %}<br>{{ request.tenant.opening_hours|linebreaksbr }}{% endif %}
   </p>
-  {% if request.tenant.address %}<p class="mt-2 text-sm text-gray-500">{{ request.tenant.address }}</p>{% endif %}{% endif %}
+  {% if request.tenant.address %}<p class="mt-2 text-sm text-gray-500">{{ request.tenant.address }}</p>{% endif %}</div>{% endif %}
   {% if 'question' not in product_detail_hidden and storefront_inbox_enabled %}
-    <p class="mt-3"><a href="{% url 'storefront-message' %}?kind=product&id={{ product.pk }}&label={{ product|urlencode }}" class="inline-flex min-h-[24px] items-center text-sm text-indigo-600 hover:underline">💬 {% trans "Ask a question about this product" %}</a></p>
+    <p class="mt-3" data-sf-section="product_question"><a href="{% url 'storefront-message' %}?kind=product&id={{ product.pk }}&label={{ product|urlencode }}" class="inline-flex min-h-[24px] items-center text-sm text-indigo-600 hover:underline">💬 {% trans "Ask a question about this product" %}</a></p>
   {% endif %}
 </div>
 {% endblock %}
@@ -172,16 +172,16 @@
 аккордеон на телефоне, на md+ JS строит табы поверх ТЕХ ЖЕ панелей (без JS — аккордеон
 везде; ссылка #bewertungen из рейтинга открывает панель отзывов). Скрытые в билдере секции
 панелями не становятся — тот же реестр product_detail_hidden.{% endcomment %}
-<div class="mt-10" data-pd-tabs data-sf-section="product_detail">
+<div class="mt-10" data-pd-tabs>
   <div class="hidden gap-1 border-b border-gray-200 mb-4" data-pd-tablist role="tablist"></div>
   {% if 'description' not in product_detail_hidden %}{% if product.description_text or is_preview %}
-  <details class="rounded-xl border border-gray-200 px-4 py-3 mb-2" data-pd-panel="description" open>
+  <details class="rounded-xl border border-gray-200 px-4 py-3 mb-2" data-pd-panel="description" data-sf-section="product_description" open>
     <summary class="cursor-pointer font-semibold select-none">{% trans "Beschreibung" %}</summary>
     {% include "storefront/_product_description.html" %}
   </details>
   {% endif %}{% endif %}
   {% if 'info' not in product_detail_hidden and product_has_info %}
-  <details class="rounded-xl border border-gray-200 px-4 py-3 mb-2" data-pd-panel="info">
+  <details class="rounded-xl border border-gray-200 px-4 py-3 mb-2" data-pd-panel="info" data-sf-section="product_info">
     <summary class="cursor-pointer font-semibold select-none">{% trans "Details" %}</summary>
     {% include "storefront/_product_info.html" %}
   </details>
@@ -204,7 +204,7 @@
 
 {% block detail_wide %}
 {% if 'related' not in product_detail_hidden and related %}
-<div class="mt-12">
+<div class="mt-12" data-sf-section="product_related">
   <h2 class="text-xl font-bold mb-4">{% trans "More from this category" %}</h2>
   {% if related_strip %}
   {% comment %}DL-16.6 (D4): похожих больше, чем колонок ряда → горизонтальная лента со
@@ -227,7 +227,7 @@
 (не в сессии: cache-сессия на КАЖДЫЙ анонимный просмотр — Redis-ключ на каждого бота — и
 лишняя кука на витрине против UX-принципа владельца); JS дотягивает карточки фрагментом
 /sortiment/zuletzt/ и раскрывает блок только при непустом ответе.{% endcomment %}
-{% if detail_block_parts.wide %}{% page_blocks "product_detail" part=detail_block_parts.wide %}{% endif %}{% if detail_block_parts.wide_own %}{% page_blocks detail_block_parts.own_host part=detail_block_parts.wide_own %}{% endif %}{% if 'recent' not in product_detail_hidden %}<div class="mt-12" data-recent-strip data-current="{{ product.pk }}" data-url="{% url 'storefront-products-recent' %}" hidden>
+{% if detail_block_parts.wide %}{% page_blocks "product_detail" part=detail_block_parts.wide %}{% endif %}{% if detail_block_parts.wide_own %}{% page_blocks detail_block_parts.own_host part=detail_block_parts.wide_own %}{% endif %}{% if 'recent' not in product_detail_hidden %}<div class="mt-12" data-sf-section="product_recent" data-recent-strip data-current="{{ product.pk }}" data-url="{% url 'storefront-products-recent' %}" hidden>
   <h2 class="text-xl font-bold mb-4">{% trans "Zuletzt angesehen" %}</h2>
   <div class="flex gap-4 overflow-x-auto pb-2" data-recent-items data-sf-slider></div>
 </div>

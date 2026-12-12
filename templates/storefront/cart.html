@@ -27,7 +27,7 @@
 <div class="lg:grid lg:grid-cols-3 lg:gap-6 lg:items-start">
   {# Левая колонка: позиции + форма оформления #}
   <div class="lg:col-span-2 space-y-4">
-    <div class="sf-card bg-white rounded-2xl shadow-sm divide-y divide-gray-100">
+    <div class="sf-card bg-white rounded-2xl shadow-sm divide-y divide-gray-100" data-sf-section="items">
       {% for r in rows %}
         <div class="flex items-center justify-between gap-3 px-4 py-2.5">
           <div class="min-w-0">
@@ -67,7 +67,7 @@
     {% if cart_parts.hint %}{% page_blocks "cart" cart_parts.hint %}{% endif %}
     {% sell_closed "goods" as closed_sale %}
     {% if closed_sale and not quote_cart %}{% include "storefront/_sell_closed.html" %}{% endif %}
-    <form id="checkout-form" method="post" action="{% url 'storefront-checkout' %}" class="sf-card bg-white rounded-2xl shadow-sm p-5 space-y-4">
+    <form id="checkout-form" data-sf-section="form" method="post" action="{% url 'storefront-checkout' %}" class="sf-card bg-white rounded-2xl shadow-sm p-5 space-y-4">
       {% csrf_token %}{% portal_attribution_fields %}
       {% if promo_seen %}<input type="hidden" name="promo_seen" value="{{ promo_seen }}">{% endif %}
       <input type="text" name="website" tabindex="-1" autocomplete="off" class="hidden" aria-hidden="true">
@@ -164,7 +164,7 @@
   </div>
 
   {# Правая колонка: липкая сводка заказа + промокод + CTA #}
-  <aside class="mt-4 lg:mt-0 lg:sticky lg:top-24">
+  <aside class="mt-4 lg:mt-0 lg:sticky lg:top-24" data-sf-section="summary">
     <div class="sf-card bg-white rounded-2xl shadow-sm p-5 space-y-4">
       {# промокод #}
       {% if promo_code and discount %}

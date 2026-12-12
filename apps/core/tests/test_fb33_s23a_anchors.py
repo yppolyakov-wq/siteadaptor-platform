@@ -60,7 +60,6 @@ def test_cases_cover_every_row_of_the_three_pages():
     assert len(CASES) == 11 + 4 + 3, CASES
 
 
-@pytest.mark.xfail(strict=True, reason="23a: якорей строк ещё нет")
 @pytest.mark.parametrize("case", CASES, ids=["|".join(c) for c in CASES])
 def test_every_row_has_its_canvas_key_in_the_page_templates(case):
     """Л40: ключ, который даёт `canvas_key`, есть в шаблонах страницы и ведёт обратно в строку."""
@@ -80,7 +79,6 @@ def _product(layout=""):
         return _p5._html("product", layout=layout)
 
 
-@pytest.mark.xfail(strict=True, reason="23a: `product_detail` ещё на трёх обёртках")
 @pytest.mark.parametrize("layout", ["", "tabs", "breit"])
 def test_product_page_key_is_one_wrapper_and_keys_do_not_repeat(layout):
     html = _product(layout)
@@ -91,7 +89,6 @@ def test_product_page_key_is_one_wrapper_and_keys_do_not_repeat(layout):
     assert {"product_description", "product_reviews"} <= set(keys), keys
 
 
-@pytest.mark.xfail(strict=True, reason="23a: у вкладок ещё нет якорей разделов")
 def test_tabs_panels_carry_their_section_keys():
     html = _product("tabs")
     assert 'data-pd-panel="description" data-sf-section="product_description"' in html
@@ -105,7 +102,6 @@ def _cart(cfg=None):
         return cart_html(cfg or {})
 
 
-@pytest.mark.xfail(strict=True, reason="23a: у корзины ещё нет якорей")
 def test_cart_rows_have_anchors_and_summary_hooks_stay():
     html = _cart()
     keys = _keys(html)
@@ -141,7 +137,6 @@ def _order_confirmation(site_config):
         return public_views.order_confirmation(req, code=order.reference_code).content.decode()
 
 
-@pytest.mark.xfail(strict=True, reason="23a: у подтверждения ещё нет якорей")
 def test_order_confirmation_rows_have_anchors():
     html = _order_confirmation({"confirmation_next": "Wir melden uns morgen."})
     keys = _keys(html)
