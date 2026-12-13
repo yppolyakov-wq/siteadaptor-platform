@@ -90,8 +90,9 @@
    "note": "принят, верх e6f68b7, CI зелёный, передача §39; снят AST-замок 23y test_every_screen_caller_passes_the_tenant — доложено владельцу"
   },
   "23d": {
-   "status": "в работе",
-   "session": "session_01L61ZS1TEyqP7s6SgscHoW8"
+   "status": "готов",
+   "session": "session_01L61ZS1TEyqP7s6SgscHoW8",
+   "note": "принят, верх bae2e51, CI зелёный, передача §40, ~22 $"
   }
  },
  "queue": [
@@ -183,5 +184,5 @@
    "text": "23x (лента 23-17 session_01L61ZS2XDdPvC4H2AyL6ouL): правило №3 «ось не задана — тип не трогаем» распространено на отдельные оси раскладки (Reihen/Spalten/Ausgabe/Tempo) — подтвердить; откат — 1 коммит"
   }
  ],
- "updated": "2026-12-13 05:14 UTC"
+ "updated": "2026-12-13 05:15 UTC"
 }
