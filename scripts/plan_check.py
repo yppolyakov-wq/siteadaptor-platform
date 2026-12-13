@@ -25,8 +25,10 @@
 
 import argparse
 import dataclasses
+import difflib
 import fnmatch
 import glob
+import os
 import pathlib
 import re
 import subprocess
@@ -292,7 +294,51 @@ def check(slices: list[Slice], exists=on_disk) -> list[str]:
     return out
 
 
-def would_add(slices: list[Slice], name: str, paths: list[str], exists=on_disk) -> list[str]:
+def _typo(path: str, root: pathlib.Path) -> str:
+    """T-66: файла `path` нет — новый он или опечатка. Пусто — новый; иначе — текст находки.
+
+    «+путь» — новый, как в строке плана. Без «+» новый — если каталог есть и похожего имени в нём нет
+    (или имя продолжает соседа: `s23b` при `s23`); каталога нет, рядом почти то же имя, шаблон —
+    опечатка (проверка существующих не слабеет).
+    """
+    if path.startswith("+"):
+        return ""
+    rel = path
+    if any(c in rel for c in "*?["):
+        return f"{rel} — такого файла нет: шаблон не совпал ни с одним (новый файл — с «+», без шаблона)"
+    folder = (root / rel).parent
+    if not folder.is_dir():
+        return f"{rel} — такого файла нет (и каталога `{os.path.relpath(folder, root)}` нет)"
+    name = pathlib.Path(rel).name
+    close = difflib.get_close_matches(name, [c.name for c in folder.iterdir()], 1, 0.8)
+    if close and not _grown_from(name, close[0]):
+        return f"{rel} — такого файла нет; может, `{close[0]}`? (новый файл — с «+»)"
+    return ""
+
+
+def _grown_from(name: str, near: str) -> bool:
+    """Новое имя рядом с похожим: `test_s23b.py` при `test_s23.py` — да; `fsmm.py` при `fsm.py` — нет.
+
+    Новое — то, что продолжает основу соседа не повтором её последней буквы.
+    """
+    stem, base = pathlib.Path(name).stem, pathlib.Path(near).stem
+    if not stem.startswith(base) or len(stem) == len(base):
+        return False
+    return stem[len(base)] != base[-1:]
+
+
+def add_notes(paths: list[str], exists=on_disk, root: pathlib.Path = ROOT) -> list[str]:
+    """T-66: предупреждения `--add` — новые файлы, которых пока нет (не находки)."""
+    return [
+        f"{p.lstrip('+')} — файла пока нет: впиши его в строку среза с «+»"
+        for p in paths
+        if not exists(p.lstrip("+")) and not _typo(p, root)
+    ]
+
+
+def would_add(
+    slices: list[Slice], name: str, paths: list[str], exists=on_disk, root: pathlib.Path = ROOT
+) -> list[str]:
     """Что сломает в плане пачка правок, если срез `name` получит ещё и `paths` (T-19).
 
     Стопка 15: ревью добавило срезу файл, который правил параллельный срез; таблицу не трогали,
@@ -301,20 +347,20 @@ def would_add(slices: list[Slice], name: str, paths: list[str], exists=on_disk) 
     """
     if name not in [s.name for s in slices]:
         return [f"{name}: такого среза в плане нет"]
+    # T-66: «+путь» и путь, которого нет в существующем каталоге без похожего имени, — новый файл;
+    # путь с опечаткой — находка с подсказкой
+    typos = {p: why for p in paths if not exists(p.lstrip("+")) and (why := _typo(p, root))}
+    plain = [p.lstrip("+") for p in paths]
+    own = [f.path for s in slices if s.name == name for f in s.own]
+    added = [File(p, [], new=not exists(p)) for p in dict.fromkeys(plain) if p not in own]
+    added = [f for f in added if f.path not in [t.lstrip("+") for t in typos]]
     before = set(check(slices, exists))
-    grown = [
-        dataclasses.replace(
-            s, own=s.own + [File(p, []) for p in paths if p not in [f.path for f in s.own]]
-        )
-        if s.name == name
-        else s
-        for s in slices
-    ]
+    grown = [dataclasses.replace(s, own=s.own + added) if s.name == name else s for s in slices]
     # Расхождение, которое в плане уже записано, для этих файлов — всё равно расхождение.
-    return [
+    return [f"{name}: {why}" for why in typos.values()] + [
         found
         for found in check(grown, exists)
-        if found not in before or (name in found and any(p in found for p in paths))
+        if found not in before or (name in found and any(p in found for p in plain))
     ]
 
 
@@ -660,6 +706,8 @@ def main() -> int:
     if args.add:
         name, paths = args.add[0], args.add[1:]
         clash = would_add(slices, name, paths)
+        for note in add_notes(paths):
+            print("⚠ " + note)
         for p in clash:
             print("✗ " + p)
         print(

@@ -348,3 +348,40 @@ def test_event_is_recorded_when_the_session_folder_does_not_exist_yet(tmp_path):
     )
     assert found is not None
     assert [r["kind"] for r in m.journal(str(session))] == ["no_verify"]
+
+
+# --- T-66 (2026-12-13): полный preflight исполнителю разрешён, широкий pytest — нет ----------------
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "uv run python scripts/preflight.py",
+        "uv run python scripts/preflight.py --base origin/main",
+        "PREFLIGHT_BASE=origin/x uv run python scripts/preflight.py 2>&1 | tail",
+    ],
+)
+def test_full_preflight_is_allowed_to_the_executor_but_not_to_a_reviewer(command):
+    # 23b: бриф и скиллы велят полный `preflight` (с i18n) до первого пуша, а перехватчик его отклонял
+    m = _mod()
+    executor = {"agent_id": "e1", "agent_type": "general-purpose"}
+    assert m.decision({**executor, "tool_input": {"command": command}}) is None
+    reviewer = {"agent_id": "r1", "agent_type": "django-reviewer"}
+    found = m.decision({**reviewer, "tool_input": {"command": command}})
+    assert found["hookSpecificOutput"]["permissionDecision"] == "deny"
+    # широкий pytest вне preflight исполнителю по-прежнему — отказ
+    wide = m.decision({**executor, "tool_input": {"command": "uv run pytest apps/core -q"}})
+    assert wide["hookSpecificOutput"]["permissionDecision"] == "deny"
+    assert "полный" in wide["hookSpecificOutput"]["permissionDecisionReason"]
+
+
+def test_brief_takes_the_executor_run_rule_from_the_hook():
+    # одно место правды: строка брифа о прогонах исполнителя — из перехватчика
+    spec = importlib.util.spec_from_file_location(
+        "session_brief", ROOT / "scripts" / "session_brief.py"
+    )
+    brief = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(brief)
+    rule = _mod().EXECUTOR_RUNS
+    assert "полный" in rule and "preflight.py" in rule
+    assert brief.EXECUTOR_RUNS == rule

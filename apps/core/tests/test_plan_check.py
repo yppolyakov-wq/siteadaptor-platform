@@ -765,3 +765,49 @@ def test_cli_prints_every_line_once(tmp_path, monkeypatch, capsys):
     assert m.main() == 1
     lines = capsys.readouterr().out.splitlines()
     assert len(lines) == len(set(lines)), lines
+
+
+# --- T-66 (2026-12-13): `--add` принимает новый файл, опечатку в существующем — нет --------------
+
+
+def test_add_accepts_a_new_file_with_a_warning_and_still_catches_typos(tmp_path):
+    # 23b: `plan_check.py --add 23b <новый файл тестов>` (и с «+») отвечал «такого файла нет» —
+    # исполнитель вписал файл в строку плана руками, мимо проверки пересечений.
+    m = _mod()
+    (tmp_path / "apps" / "core" / "tests").mkdir(parents=True)
+    (tmp_path / "apps" / "core" / "tests" / "test_fb33_s23.py").write_text("")
+    slices = _plan("| 23b | — | `apps/core/banners.py` | — | 0 | — |")
+    exists = lambda path: (tmp_path / path.lstrip("+")).exists()  # noqa: E731
+    new = "apps/core/tests/test_fb33_s23b.py"
+    for given in (new, "+" + new):
+        assert m.would_add(slices, "23b", [given], exists=exists, root=tmp_path) == [], given
+        notes = m.add_notes([given], exists=exists, root=tmp_path)
+        assert len(notes) == 1 and new in notes[0] and "пока нет" in notes[0], given
+    # опечатка в имени существующего файла — по-прежнему «такого файла нет» с подсказкой
+    typo = m.would_add(
+        slices, "23b", ["apps/core/tests/test_fb33_s32.py"], exists=exists, root=tmp_path
+    )
+    assert len(typo) == 1 and "такого файла нет" in typo[0] and "test_fb33_s23.py" in typo[0]
+    # каталога нет — тоже опечатка, а не новый файл
+    gone = m.would_add(slices, "23b", ["apps/kore/tests/test_x.py"], exists=exists, root=tmp_path)
+    assert len(gone) == 1 and "такого файла нет" in gone[0]
+    # существующий файл — без предупреждения
+    assert m.add_notes(["apps/core/tests/test_fb33_s23.py"], exists=exists, root=tmp_path) == []
+
+
+def test_add_catches_an_extra_letter_globs_and_outside_paths(tmp_path):
+    # ревью T-66: лишняя буква (`fsmm.py` при `fsm.py`) проходила как новый файл; шаблон без
+    # совпадений — тоже; абсолютный путь вне репозитория ронял `--add` трассировкой
+    m = _mod()
+    (tmp_path / "apps" / "core").mkdir(parents=True)
+    (tmp_path / "apps" / "core" / "fsm.py").write_text("")
+    (tmp_path / "apps" / "core" / "test_s23.py").write_text("")
+    for bad in (
+        "apps/core/fsmm.py",
+        "apps/core/fasm.py",
+        "apps/core/test_*_nothing.py",
+        "/nope/x.py",
+    ):
+        assert "такого файла нет" in m._typo(bad, tmp_path), bad
+    assert m._typo("apps/core/test_s23b.py", tmp_path) == ""
+    assert m._typo("apps/core/brand_new.py", tmp_path) == ""

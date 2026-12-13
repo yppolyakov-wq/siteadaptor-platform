@@ -81,6 +81,18 @@ def _plan_check():
     return mod
 
 
+def _executor_runs() -> str:
+    """T-66: правило прогонов исполнителя — из перехватчика `agent-guard`, одно место правды."""
+    path = ROOT / ".claude" / "hooks" / "agent-guard.py"
+    spec = importlib.util.spec_from_file_location("agent_guard", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod.EXECUTOR_RUNS
+
+
+EXECUTOR_RUNS = _executor_runs()
+
+
 def _pick(table, files: list[str]) -> list[str]:
     return [name for name, marks in table if any(m in f for f in files for m in marks)]
 
@@ -355,9 +367,9 @@ def brief(
         "уже лежит более новый коммит: его координатор может отменить; на ветке стопки и в `main` — нельзя; "
         "пуш одних документов отдельным прогоном не гонять — класть вместе с кодом;",
         "- прогноз эталонов в плане — верхняя граница (T-43): сверка краснеет только на «больше прогноза»;",
-        "- обход перехватчиков (`--no-verify`) и широкий pytest у исполнителя отклоняет перехватчик "
-        "`agent-guard` (T-42): исполнителю — `preflight.py --slice` и свои файлы тестов поимённо "
-        "(`-n 0 --reuse-db`), полный прогон — CI; перехватчик упал — чинить причину или стоп и вопрос;",
+        "- обход перехватчиков (`--no-verify`) отклоняет перехватчик `agent-guard` (T-42); прогоны: "
+        + EXECUTOR_RUNS
+        + "; перехватчик упал — чинить причину или стоп и вопрос;",
         "- ревьюеру перехватчик разрешает pytest по каталогу (T-44): в задании ревьюеру напиши прогнать эталоны и "
         "тесты тронутого срезом (`pytest apps/<приложение>/tests -k golden -n 0 --reuse-db -q`) — в 21g HIGH в "
         "167 эталонах показал только CI; исполнителю правки: замок красным ДО правки, а объявить находку ревью "

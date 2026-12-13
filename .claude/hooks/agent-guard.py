@@ -7,8 +7,8 @@ PreToolUse-перехватчик на Bash. Два правила, которы
 1. `git commit` / `git push` с `--no-verify` (у коммита и `-n`) — отказ всем: перехватчик упал —
    чинить причину, а не обходить.
 2. Агенту (в данных перехватчика есть `agent_id`) — отказ на pytest без файлов тестов или по
-   каталогу и на полный `preflight.py`: исполнителю — `preflight.py --slice` и свои файлы тестов,
-   полный прогон — CI ветки среза. Координатора правило не касается.
+   каталогу: исполнителю — `preflight.py --slice` или полный `preflight.py` (T-66: бриф и скиллы
+   велят полный гейт с i18n до первого пуша) и свои файлы тестов. Координатора правило не касается.
 
 3. Агенту — потолок контекста (T-43): с 200 тыс. токенов — предупреждение (закоммитить, записка,
    сдать), с 250 тыс. разрешён только git: сохранить сделанное и сдать срез запиской. В 20d, 21-1 и
@@ -50,11 +50,16 @@ NO_VERIFY = (
     "Отказ: коммит или пуш в обход перехватчиков (--no-verify / -n). Перехватчик упал — чини причину "
     "или остановись и сообщи координатору (T-42)."
 )
+#: T-66: правило прогонов исполнителя — одно место правды; бриф (`scripts/session_brief.py`) берёт отсюда
+EXECUTOR_RUNS = (
+    "исполнителю — `preflight.py --slice` или полный `uv run python scripts/preflight.py` (гейт с i18n — "
+    "до первого пуша) и свои файлы тестов поимённо (`pytest путь/test_x.py -n 0 --reuse-db`); pytest без "
+    "файлов тестов или по каталогу вне `preflight` — отказ перехватчика `agent-guard` (T-42, T-66)"
+)
 WIDE = (
-    "Отказ: широкий прогон у исполнителя (pytest без файлов тестов или по каталогу, полный preflight). "
-    "Исполнителю — `uv run python scripts/preflight.py --slice` и свои файлы тестов поимённо "
-    "(`pytest путь/test_x.py -n 0 --reuse-db`); полный прогон — CI ветки среза. В 20d и 21-1 широкий "
-    "прогон съел 254 и 325 тыс. контекста (T-42)."
+    "Отказ: широкий pytest у исполнителя (без файлов тестов или по каталогу). Правило: "
+    + EXECUTOR_RUNS
+    + ". В 20d и 21-1 широкий прогон съел 254 и 325 тыс. контекста (T-42)."
 )
 WIDE_REVIEWER = (
     "Отказ: pytest без путей или полный preflight у ревьюера. Ревьюеру разрешён прогон по каталогу и по "
@@ -141,10 +146,11 @@ def _script(tokens: list[str]) -> str:
     return ""
 
 
-def wide_run(command: str, dirs_ok: bool = False) -> bool:
+def wide_run(command: str, dirs_ok: bool = False, preflight_ok: bool = False) -> bool:
+    """Широкий ли прогон. `preflight_ok` — полный `preflight.py` не широкий (исполнителю, T-66)."""
     for tokens in _segments(command, subst=True):
         if _script(tokens).endswith("preflight.py"):
-            if not any(t in _NARROW_PREFLIGHT for t in tokens):
+            if not preflight_ok and not any(t in _NARROW_PREFLIGHT for t in tokens):
                 return True
             continue
         args = _pytest_args(tokens)
@@ -211,7 +217,7 @@ REVIEW_HINT = (
 )
 EXEC_HINT = (
     "Перед запуском исполнителя (T-47) — в его задании должно быть: красные замки первым коммитом; "
-    "`preflight.py --slice` и свои файлы тестов поимённо, полный прогон — CI; ID среза в теме каждого "
+    "`preflight.py --slice` или полный `preflight.py` и свои файлы тестов поимённо; ID среза в теме каждого "
     "коммита; к 200 тыс. контекста — коммит, пуш и записка «сделано / осталось / где остановился»; "
     "вопросы — первым сообщением. Нет этого в задании — допиши исполнителю следующим сообщением."
 )
@@ -418,7 +424,7 @@ def _decide(payload: dict):
             return "coord_near", _hint(text)
         return None
     reviewer = is_reviewer(payload)
-    if wide_run(command, dirs_ok=reviewer):
+    if wide_run(command, dirs_ok=reviewer, preflight_ok=not reviewer):
         return "wide", _deny(WIDE_REVIEWER if reviewer else WIDE)
     sizes = contexts(payload)
     if not sizes:
