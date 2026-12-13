@@ -50,7 +50,7 @@ competitive-report-structure (цепочка конкурентного анал
 | `common/patterns.md`, `python/patterns.md` | Repository-паттерн, API-конверты — не переписываем под них |
 | `common/performance.md` | выбор модели и эффорта — не меняем без просьбы владельца |
 | `common/hooks.md`, `python/hooks.md` | TodoWrite, black/mypy-хуки — у нас ruff и свои хуки |
-| `common/development-workflow.md` | `gh search`, PRD-доки, conventional commits — цикл задаёт `CLAUDE.md` §5 |
+| `common/development-workflow.md` | `gh search`, PRD-доки, conventional commits — цикл задаёт `CLAUDE.md` §5 и `sa-increment` |
 | `python/fastapi.md` | проект на Django |
 | `python/coding-style.md`, `python/security.md` | black/isort, dotenv, bandit — у нас ruff и django-environ |
 | `common/agents.md`, `code-review.md`, `security.md`, `coding-style.md` | полезное сжато в `.claude/rules/review-and-agents.md` |
@@ -58,3 +58,20 @@ competitive-report-structure (цепочка конкурентного анал
 Сохранённое из снятых файлов: контракт завершения делегирования, уровни серьёзности ревью и
 условие мержа, триггеры `security-reviewer`, чеклист безопасности перед коммитом, «чинить
 реализацию, а не тест», запрет `dangerously-skip-permissions`.
+
+## Сняты нерелевантные скиллы (T-63, 2026-12-13)
+
+Описание каждого скилла из `.claude/skills/` грузится в каждую сессию и каждому субагенту (≈ 3,4 тыс.
+знаков на девять ниже ≈ 1 тыс. токенов на каждый вход, T-58 §4 п. 4). Снято по решению владельца:
+
+| Скилл | Почему снят |
+|---|---|
+| `marketing-campaign`, `market-research` | маркетинг и рынок — разовые задачи вне цикла разработки; агент `marketing-agent` остаётся |
+| `competitive-platform-analysis`, `benchmark-methodology`, `competitive-report-structure` | цепочка конкурентного анализа — не применялась в работе по коду |
+| `product-lens` | PRODUCT-BRIEF и ICE — решения продукта за владельцем |
+| `seo` | SEO витрины держат `apps/core/seo.py` и скилл `sa-storefront`; агент `seo-specialist` остаётся |
+| `mcp-server-patterns` | Node/TypeScript SDK, у нас Python |
+| `docker-patterns` | деплой — только `./scripts/deploy.sh` и `docker-compose.prod.yml`; справка — `deployment-patterns` |
+
+Осталось 15 скиллов ECC и 8 проектных `sa-*` (`sa-stack` выделен из `sa-increment`). Вернуть — заново
+скопировать из ECC; ссылки агентов `marketing-agent`/`seo-specialist` на снятые скиллы — справочные.

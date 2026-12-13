@@ -68,4 +68,4 @@ Fix: Exact change to make
 
 ## Reference
 
-Use `skills/seo` for the canonical ECC SEO workflow and implementation guidance.
+The ECC `seo` skill is not copied into this repo (removed T-63): for the storefront use `apps/core/seo.py` and the `sa-storefront` skill.

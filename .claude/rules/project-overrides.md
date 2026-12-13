@@ -17,7 +17,7 @@
   `.claude/agents/` копией, плагина нет.
 - **Когда звать агентов ECC:** по просьбе владельца или для нетривиальной работы (план, ревью
   ветки перед мержем, разбор миграций). Пометки «MUST BE USED / PROACTIVELY» в их описаниях
-  не означают «на каждую правку» — рабочий цикл задаёт `CLAUDE.md` §5.
+  не означают «на каждую правку» — рабочий цикл задаёт `CLAUDE.md` §5 и скилл `sa-increment`.
 - **Зависимости:** только `uv` и `uv.lock` (`uv add`/`uv lock` осознанно, в коммите) —
   не `pip install`, не `requirements.txt`, не Poetry.
 - **Миграции (django-tenants):** `migrate_schemas`/`./scripts/deploy.sh`; без согласия владельца
@@ -29,13 +29,10 @@
   `e2e-testing` — Playwright, но у нас Python-Playwright стендами (Chromium в `/opt/pw-browsers`,
   `playwright install` НЕ запускать, `agent-browser`/npm-пакеты не ставить). `doc-updater` —
   без npx-codemap-утилит: обновляет `docs/build-log.md`, `docs/task-catalog.md` и §3 `CLAUDE.md`
-  по конвенции памяти. `docker-patterns`/`deployment-patterns` — справка; деплой только
+  по конвенции памяти. `deployment-patterns` — справка; деплой только
   `./scripts/deploy.sh`. `database-migrations` — поверх правила миграций django-tenants выше.
   `api-design` — для открытых API (фид T-8.8, будущий MCP/JSON-слой); существующие эндпоинты
   под «конверты» не переписываем.
-- **Маркетинг/рынок (ECC, 2026-10-16):** `market-research`/`competitive-*`/`benchmark-methodology`/
-  `product-lens` — результаты пишем в `docs/` (как прежние `market-gap-*`/`archetype-market-analysis`),
-  с источниками; рынок по умолчанию — DACH, тексты витрин — на немецком с учётом UWG/PAngV.
-  `marketing-campaign`/`marketing-agent` — копирайт и планы, без отправки писем/постов наружу.
-  `product-lens` пишет PRODUCT-BRIEF.md — у нас в `docs/` с датой в имени.
-  `mcp-server-patterns` — принципы (tools/resources/валидация/транспорт); реализация на Python SDK.
+- **Маркетинг/рынок:** скиллы рынка, конкурентов, продукта, SEO, MCP и Docker сняты (T-63, причина —
+  `docs/ecc/README.md`). Агент `marketing-agent` — копирайт и планы в `docs/` (рынок DACH, тексты витрин —
+  на немецком с учётом UWG/PAngV), без отправки писем/постов наружу.
