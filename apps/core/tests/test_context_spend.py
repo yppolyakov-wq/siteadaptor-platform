@@ -202,3 +202,47 @@ def test_input_flag_prints_the_split(tmp_path, capsys):
     path = _journal(tmp_path, [_att("instructions", files=[{"path": "CLAUDE.md", "content": "x"}])])
     _mod().main([str(path), "--input"])
     assert "Вход первого шага" in capsys.readouterr().out
+
+
+# T-64 (T-58 §4 п. 7): статьи sed/grep/cat — с разбивкой по целевому файлу, чтобы передача показывала,
+# ЧТО читали кусками (раньше — одна строка «sed 120 тыс.» без имени файла).
+FILE_ROWS = [
+    _assistant(
+        [
+            _use("f1", "Bash", command="sed -n 1,200p docs/handoff.md"),
+            _use("f2", "Bash", command="cd /x && sed -n 200,400p docs/handoff.md"),
+            _use("f3", "Bash", command="grep -n def apps/core/site_schema.py"),
+            _use("f4", "Bash", command="cat a.py b.py"),
+            _use("f5", "Bash", command="git log -3"),
+        ],
+        read=10_000,
+    ),
+    _result("f1", "h" * 5000),
+    _result("f2", "h" * 4000),
+    _result("f3", "s" * 700),
+    _result("f4", "c" * 600),
+    _result("f5", "g" * 50),
+]
+
+
+def test_reading_commands_are_split_by_target_file(tmp_path):
+    mod = _mod()
+    summary = mod.summarize(mod.read(_journal(tmp_path, FILE_ROWS)))
+    files = dict(summary.files)
+    assert files["docs/handoff.md"] == (9000, 2)  # знаков и кусков
+    assert files["apps/core/site_schema.py"] == (700, 1)
+    assert files["a.py"] == (300, 1) and files["b.py"] == (300, 1)  # вывод делится поровну
+    assert summary.files[0][0] == "docs/handoff.md"
+    assert dict(summary.spent)["sed"] == 9000  # статья по команде осталась
+
+
+def test_report_lists_top_five_files_read_in_chunks(tmp_path):
+    mod = _mod()
+    rows = list(FILE_ROWS)
+    for i in range(7):
+        rows += [_assistant([_use(f"z{i}", "Bash", command=f"cat f{i}.py")]), _result(f"z{i}", "z")]
+    text = mod.report(mod.summarize(mod.read(_journal(tmp_path, rows))))
+    assert "Читали файлы" in text
+    block = text.split("Читали файлы", 1)[1].splitlines()
+    assert any("docs/handoff.md" in line and "2" in line for line in block)
+    assert len([line for line in block if line.startswith("| ") and "кусков" not in line]) <= 5
