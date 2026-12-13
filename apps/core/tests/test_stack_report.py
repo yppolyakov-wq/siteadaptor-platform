@@ -192,3 +192,19 @@ def test_area_maps_line_is_not_required_in_sections_closed_before_the_rule():
     ]
     assert sc.section_date("## 16. Стопка 21, … (2026-12-07…08)") == "2026-12-07"
     assert sc.section_date("без даты") == ""
+
+
+def test_journal_rows_read_both_slice_formats():
+    # T-67: журнал стопки 23 пишет «FB-33 стопка 23 · 23b», прежние — «FB-33 стопка 22 (22a)»
+    sc = _mod()
+    journal = (
+        "| 2026-12-13 | FB-33 стопка 23 · 23b | дифф | x |\n"
+        "| 2026-12-13 | FB-33 стопка 23 · 23st | дифф | x |\n"
+        "| 2026-12-13 | FB-33 стопка 23 (23b) | дифф | x |\n"
+        "| 2026-12-13 | FB-33 стопка 230 · 230a | дифф | x |\n"
+        "| 2026-12-12 | SE-5a.1 · A | дифф | x |\n"
+    )
+    assert sc.journal_rows(journal, 23) == {"23b": 2, "23st": 1}
+    assert sc.journal_rows(journal, "SE-5a.1") == {"A": 1}
+    log = ["FB-33 ст.23 23b: правки ревью", "FB-33 ст.23 23k: правки ревью"]
+    assert sc.unjournalled(log, journal, 23) == ["23k"]
