@@ -41,7 +41,7 @@
             <span class="text-sm font-semibold">{{ r.line_total }} {{ currency|cursym }}</span>
             <form method="post" action="{% url 'storefront-cart-remove' %}">
               {% csrf_token %}<input type="hidden" name="item" value="{{ r.key }}">
-              <button type="submit" class="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-gray-500 hover:text-red-700" aria-label="{% trans 'Remove' %}"><span aria-hidden="true">✕</span></button>
+              <button type="submit" class="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-gray-500 hover:text-red-700" aria-label="{% blocktrans with name=r.product %}Entfernen: {{ name }}{% endblocktrans %}"><span aria-hidden="true">✕</span></button>
             </form>
           </div>
         </div>
@@ -57,7 +57,7 @@
             <span class="text-sm font-semibold">{{ cr.line_total }} {{ currency|cursym }}</span>
             <form method="post" action="{% url 'storefront-combo-remove' %}">
               {% csrf_token %}<input type="hidden" name="item" value="{{ cr.key }}">
-              <button type="submit" class="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-gray-500 hover:text-red-700" aria-label="{% trans 'Remove' %}"><span aria-hidden="true">✕</span></button>
+              <button type="submit" class="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-gray-500 hover:text-red-700" aria-label="{% blocktrans with name=cr.combo.name_localized %}Entfernen: {{ name }}{% endblocktrans %}"><span aria-hidden="true">✕</span></button>
             </form>
           </div>
         </div>

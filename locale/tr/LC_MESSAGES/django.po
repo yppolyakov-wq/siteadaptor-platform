@@ -41709,3 +41709,8 @@ msgstr "Sunum"
 #: apps/core/content_page_views.py
 msgid "Die Seite konnte gerade nicht gelöscht werden. Bitte später erneut versuchen."
 msgstr "Sayfa şu anda silinemedi. Lütfen daha sonra tekrar deneyin."
+
+#: templates/storefront/cart.html
+#, python-format
+msgid "Entfernen: %(name)s"
+msgstr "Kaldır: %(name)s"

@@ -41562,3 +41562,8 @@ msgstr "Display"
 #: apps/core/content_page_views.py
 msgid "Die Seite konnte gerade nicht gelöscht werden. Bitte später erneut versuchen."
 msgstr "The page could not be deleted right now. Please try again later."
+
+#: templates/storefront/cart.html
+#, python-format
+msgid "Entfernen: %(name)s"
+msgstr "Remove: %(name)s"

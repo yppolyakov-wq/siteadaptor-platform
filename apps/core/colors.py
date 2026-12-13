@@ -10,6 +10,8 @@ import re
 
 INK_DARK = "#111827"
 INK_LIGHT = "#ffffff"
+#: 24A-ink-mid: на «средних» акцентах (#208890) ни белый, ни INK_DARK не дают 4,5:1 — тогда чёрный
+INK_BLACK = "#000000"
 AA = 4.5
 _HEX = re.compile(r"#[0-9a-fA-F]{6}")
 
@@ -36,13 +38,16 @@ def contrast(a: str, b: str) -> float:
 
 
 def ink_on(background: str) -> str:
-    """DL-5/SP-17: цвет текста поверх фона — тот, что даёт БОЛЬШИЙ контраст (без порогов).
+    """DL-5/SP-17: цвет текста поверх фона — тот, что даёт БОЛЬШИЙ контраст; оба < 4,5:1 — чёрный (24A-ink-mid).
     Не-hex/битое значение → белый (fail-safe, как раньше у витрины)."""
     background = (background or "").strip()
     if not _HEX.fullmatch(background):
         return INK_LIGHT
     on_white = contrast(INK_LIGHT, background)
     on_dark = contrast(INK_DARK, background)
+    if max(on_white, on_dark) < AA:
+        # 24A-ink-mid: белый < 4,5 ⇒ чёрный ≥ 21/4,5 > 4,5 — чёрный проходит всегда
+        return INK_BLACK
     return INK_DARK if on_dark > on_white else INK_LIGHT
 
 

@@ -73,7 +73,8 @@ def anchors(rep, page, tag, js):
     ):
         resp = page.goto(base + path)
         sl.settle(page, js, rep)
-        rep.check(resp.status < 400, f"{tag} {path}: ответ {resp.status}", code="status")
+        status = resp.status if resp is not None else 0  # 24A-stand-dark L2: goto без ответа → None
+        rep.check(0 < status < 400, f"{tag} {path}: ответ {status}", code="status")
         el = page.query_selector(sel)
         if not rep.check(el is not None, f"{tag} {path}: якорь {sel}", code="24a"):
             continue
@@ -86,11 +87,17 @@ def anchors(rep, page, tag, js):
             "['sticky','fixed'].includes(getComputedStyle(e).position) && e.getBoundingClientRect().top <= 0.5); "
             "return h ? h.getBoundingClientRect().bottom : 0; }"
         )
-        rep.check(
-            top >= head - 0.5,
-            f"{tag} {path}: верх якоря {top:.0f} ≥ низ шапки {head:.0f}",
-            code="24a",
-        )
+        if not head:
+            # 24A-stand-dark M2: без липкой шапки сравнение холостое — отметка, а не ✓
+            rep.note(f"{tag} {path}: липкой шапки нет — проверка «якорь под шапкой» не применима")
+        else:
+            rep.check(
+                top >= head - 0.5,
+                f"{tag} {path}: верх якоря {top:.0f} ≥ низ шапки {head:.0f}",
+                code="24a",
+            )
+            pad = page.evaluate("() => getComputedStyle(document.documentElement).scrollPaddingTop")
+            rep.check(pad == "96px", f"{tag} {path}: scroll-padding-top {pad}", code="24A-scroll")
         rep.check(sl.overflow(page) <= 0, f"{tag} {path}: без гор. скролла", code="overflow")
         sl.a11y_check(rep, page, f"{tag} {path}")
 
@@ -134,11 +141,15 @@ def anfrage_band(rep, page, tag, js, out):
     for el in band.query_selector_all("p, label > span"):
         r = sl.contrast_ratio(_rgb(page, el, "color"), bg)
         rep.check(r >= 4.5, f"{tag}: подпись полосы {r:.2f}:1", code="24c", quiet=True)
-    for el in band.query_selector_all("button[type=submit], a.bg-white"):
-        w, h = _box(el)
-        rep.check(h >= 44, f"{tag}: цель полосы {w:.0f}×{h:.0f}", code="24c")
-        r = sl.contrast_ratio(_rgb(page, el, "color"), (255, 255, 255))
-        rep.check(r >= 4.5, f"{tag}: текст кнопки на белом {r:.2f}:1", code="24c")
+    # 24A-stand-dark: текст кнопок — против их СОБСТВЕННОГО фона, в светлой и тёмной теме
+    for theme in ("light", "dark"):
+        page.evaluate("d => document.documentElement.classList.toggle('dark', d)", theme == "dark")
+        for el in band.query_selector_all("button[type=submit], a.bg-white"):
+            w, h = _box(el)
+            rep.check(h >= 44, f"{tag} {theme}: цель полосы {w:.0f}×{h:.0f}", code="24c")
+            r = sl.contrast_ratio(_rgb(page, el, "color"), _rgb(page, el, "backgroundColor"))
+            rep.check(r >= 4.5, f"{tag} {theme}: текст кнопки на её фоне {r:.2f}:1", code="24c")
+    page.evaluate("() => document.documentElement.classList.remove('dark')")
     rep.check(sl.overflow(page) <= 0, f"{tag} catering /: без гор. скролла", code="overflow")
     sl.shot(page, out, f"band_{tag.replace(' ', '_')}")
     sl.a11y_check(rep, page, f"{tag} catering /")
@@ -168,6 +179,9 @@ def cart(rep, page, tag, js, out):
             continue
         w, h = _box(el)
         rep.check(h >= 44, f"{tag} корзина: {name} {w:.0f}×{h:.0f}", code="24e")
+        if name == "✕":  # 24A-cart-names: у ✕ — имя позиции («Entfernen: <товар>»)
+            label = el.get_attribute("aria-label") or ""
+            rep.check(": " in label, f"{tag} корзина: имя ✕ «{label}»", code="24A-cart")
     hidden = page.evaluate(
         "() => [...document.querySelectorAll('main *')].filter(e => /[🪑🍔📍]/u.test("
         "[...e.childNodes].filter(n => n.nodeType === 3).map(n => n.data).join(''))"

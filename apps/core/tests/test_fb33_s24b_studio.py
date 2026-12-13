@@ -32,7 +32,6 @@ def _css(path: Path) -> str:
 # ───────── 24A-ink-mid: чернила на «средних» акцентах ≥ 4,5:1 ─────────
 
 
-@pytest.mark.xfail(strict=True, reason="24A-ink-mid: до кода")
 def test_24A_ink_mid_accent_reaches_aa():
     """Акцент средней яркости (#208890): ни белый, ни #111827 не дают 4,5:1 — чернила чёрные."""
     assert colors.contrast(colors.ink_on("#208890"), "#208890") >= colors.AA
@@ -75,7 +74,6 @@ def test_24A_cart_remove_buttons_named_per_row():
 # ───────── 24A-scroll-padding: Tab-фокус не уходит под липкую шапку (2.4.11) ─────────
 
 
-@pytest.mark.xfail(strict=True, reason="24A-scroll-padding: до кода")
 def test_24A_scroll_padding_under_sticky_header():
     for path in (CSS_SRC, CSS_OUT):
         css = _css(path)
