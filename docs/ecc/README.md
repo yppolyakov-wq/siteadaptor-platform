@@ -30,6 +30,9 @@ i18n-sync (JSON-локали, у нас gettext `.po`), mcp-server-patterns (Nod
 market-research, marketing-campaign, competitive-platform-analysis → benchmark-methodology →
 competitive-report-structure (цепочка конкурентного анализа), product-lens, mcp-server-patterns
 (к MCP-приложению каталога T-8.10f; SDK в нём Node — у нас Python, см. project-overrides).
+T-58 (2026-12-13): marketing-agent и шесть скиллов рынка (market-research, marketing-campaign,
+competitive-* ×2, benchmark-methodology, product-lens) перенесены в `docs/ecc/parked/` — их описания
+шли во вход каждой сессии и субагента; вернуть — `git mv docs/ecc/parked/<…> .claude/<…>`.
 
 Имена агентов БЕЗ префикса `ecc:` (в правилах ECC упоминается `ecc:planner` — у нас `planner`).
 Хуки ECC не перенесены. Обновление: склонировать ECC и заново скопировать эти файлы.
