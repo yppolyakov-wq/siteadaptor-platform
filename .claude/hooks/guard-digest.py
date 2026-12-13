@@ -93,14 +93,18 @@ def diff_bases(merge_head: str) -> list[str]:
 
 
 def _diff(base: str) -> str:
-    done = subprocess.run(
-        ["git", "diff", base, "-U0", "--", "*.py"],
-        capture_output=True,
-        text=True,
-        timeout=10,
-        check=False,
-    )
-    return done.stdout
+    """Индекс против base (что возьмёт `git commit`) и рабочее дерево против base (`git commit -a`)."""
+    out = []
+    for extra in (["--cached"], []):
+        done = subprocess.run(
+            ["git", "diff", *extra, base, "-U0", "--", "*.py"],
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=False,
+        )
+        out.append(done.stdout)
+    return "".join(out)
 
 
 def guard_changed() -> bool:
