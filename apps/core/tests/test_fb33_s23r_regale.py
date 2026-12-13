@@ -90,3 +90,21 @@ def test_regale_hint_in_the_window_of_a_liste_block():
     html = _panel(_get(b, "?seite=home&block=l2"))
     assert "data-schema-regale-hint" in html and NEW_TEXT in html
     assert "#dd-product_card_form" in html and "block=products&amp;tab=wie" not in html
+
+
+@pytest.mark.xfail(strict=True, reason="23r2 HIGH ревью: правка — следующим коммитом")
+def test_promo_groups_in_shelves_point_to_the_promo_card_form():
+    """HIGH ревью 23r2: строка «Angebotsgruppen» страницы акций с видом «Regale» — полки
+    акций рисует `_promo_card.html` формой `promo_card_form`, не формой товаров."""
+    promo = page_settings.design_url("promo_card_form")
+    selected = {"key": "groups", "catview": {"value": "regale", "tiles": []}}
+    assert block_views.regale_link(selected) == promo
+    block_views.decorate(selected, [])
+    assert selected["regale_link"] == promo and selected["regale_promo"] is True
+    with translation.override("de"):
+        html = render_to_string(
+            "tenant/_schema_regale_hint.html", {"link": promo, "selected": selected}
+        )
+    assert "Die Aktionen in den Regalen haben die Kartenform aus dem Design." in html
+    assert "Kartenform der Angebote" in html and "Produkte" not in html
+    assert block_views.regale_link({**selected, "catview": {"value": "auto"}}) is None
