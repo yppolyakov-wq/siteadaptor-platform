@@ -72,7 +72,6 @@ def test_23dr_combo_scope_covers_group_forms(user, site):  # noqa: F811
 RTE_TPL = ROW_TPL.parents[1] / "catalog" / "_richtext_editor.html"
 
 
-@pytest.mark.xfail(strict=True, reason="23dr ревью: до правки")
 def test_23dr_rte_keeps_img_size_on_load():
     """Ревью 23dr (HIGH, потеря данных): белый список редактора при загрузке (`safeCopy`) — зеркало
     `richtext.sanitize_page`: `width`/`height` у `img` (до 4 цифр) сохраняются. Иначе пиксельная

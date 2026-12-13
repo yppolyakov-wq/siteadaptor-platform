@@ -43,7 +43,7 @@
     return out.join("\n");
   }
   var start = null;
-  // раньше редактора текста (он стартует на DOMContentLoaded позже по документу): восстановленный черновик — тоже правка
+  // снимок после разбора документа: формы групп Kombi ниже строки; редактор текста при старте textarea не трогает
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", function () { start = snapshot(); });
   else start = snapshot();
   Array.prototype.forEach.call(links, function (link) {

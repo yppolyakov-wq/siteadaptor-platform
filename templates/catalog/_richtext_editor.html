@@ -246,6 +246,11 @@ Esc — обратно), выравнивание текста, H4, цитата
         if (!/^\/media\//.test(src) || /\.\.|\\|%2f|%5c/i.test(src)) return;
         el.setAttribute("src", src);
         el.setAttribute("alt", (ch.getAttribute("alt") || "").slice(0, RULES.altMax));
+        // 23dr (ревью): как richtext._local_image_only — иначе пиксельная ширина фото (sf-w-px) терялась при следующем Save
+        ["width", "height"].forEach(function (a) {
+          var v = ch.getAttribute(a) || "";
+          if (/^\d{1,4}$/.test(v)) el.setAttribute(a, v);
+        });
       }
       if (page && CLASS_TAGS[tag]) {
         var cls = (ch.getAttribute("class") || "").split(/\s+/).filter(function (c) { return CLS_RE.test(c); });
