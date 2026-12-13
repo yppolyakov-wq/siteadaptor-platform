@@ -99,3 +99,19 @@ def test_band_link_is_44px_target_with_visible_focus(cfg):
     link = link[: link.index(">")]
     for cls in ("min-h-[44px]", "inline-flex", "items-center", "focus-visible:outline"):
         assert cls in link, cls
+
+
+@pytest.mark.xfail(strict=True, reason="23n ревью a11y MEDIUM: фокус виден на светлом акценте")
+def test_band_link_focus_is_double_ring():
+    """Белый контур на светлом акценте (лайм, янтарь) не виден: тёмный контур поверх белого
+    кольца — контраст на любом акценте (приём `app.css` .sf-slider-dot)."""
+    html = band_html(_cfg(custom=[LONG_REQ]))
+    link = html[html.index('<a href="/anfrage/"') :]
+    link = link[: link.index(">")]
+    for cls in (
+        "focus-visible:ring-4",
+        "focus-visible:ring-white",
+        "focus-visible:outline-gray-900",
+    ):
+        assert cls in link, cls
+    assert "focus-visible:outline-white" not in link
