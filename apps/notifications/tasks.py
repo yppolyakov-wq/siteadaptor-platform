@@ -168,8 +168,11 @@ def _fail_orphans(now) -> None:
                 )
                 if row is not None:
                     NotificationSM().apply(row, FAILED)
-        except Exception:  # noqa: BLE001 — одна строка не роняет проход
-            logger.exception("orphan notification %s not moved to failed", pk)
+        except Exception as exc:  # noqa: BLE001 — одна строка не роняет проход
+            # без трейсбэка: в модуле не пишем текст исключений (токен бота, SEC-A)
+            logger.warning(
+                "orphan notification %s not moved to failed (%s)", pk, type(exc).__name__
+            )
 
 
 #: FB-33 25b: сирот «pending + enqueue-failed» за один проход.
