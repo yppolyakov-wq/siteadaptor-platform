@@ -26,8 +26,6 @@ from apps.tenants.tests.factories import TenantFactory
 pytestmark = pytest.mark.django_db
 
 EDIT = "website.edit"
-#: замок до кода: поведения ещё нет (снимается коммитом реализации)
-NEW = pytest.mark.xfail(strict=True, reason="23p: черновик владельцу ещё не показан")
 
 
 @pytest.fixture(autouse=True)
@@ -124,7 +122,6 @@ def _private(response) -> bool:
 # ── 1. кто видит черновик ───────────────────────────────────────────────────────────
 
 
-@NEW
 def test_draft_is_shown_to_member_with_website_edit(tenant):
     _draft()
     _req, resp = _serve(tenant, "entwurf", _owner())
@@ -177,7 +174,6 @@ def test_draft_is_404_when_rights_check_fails(tenant, monkeypatch):
     assert resp.status_code == 404
 
 
-@NEW
 def test_right_taken_away_hides_the_draft_on_the_next_request(tenant):
     _draft()
     user = _user(Membership.ROLE_STAFF, {"add": ["website.view", EDIT]})
@@ -191,7 +187,6 @@ def test_right_taken_away_hides_the_draft_on_the_next_request(tenant):
 # ── 2. ответ на черновик: вне индекса и вне кэша ────────────────────────────────────
 
 
-@NEW
 def test_draft_response_is_noindex_private_and_never_cached(tenant, settings):
     settings.PUBLIC_PAGE_CACHE_TTL = 60  # в тестах TTL 0 — кэш выключен, замок не упал бы
     _draft()
@@ -213,7 +208,6 @@ def test_draft_response_is_noindex_private_and_never_cached(tenant, settings):
     assert again["X-Robots-Tag"].startswith("noindex")
 
 
-@NEW
 def test_draft_under_page_cache_decorator_is_not_stored(tenant, settings):
     """Вьюха под `cache_storefront_page` (как главная): запрос без сессии, которому черновик
     всё же показан, в кэш не кладётся — следующий получает свежий ответ вьюхи."""
@@ -237,7 +231,6 @@ def test_draft_under_page_cache_decorator_is_not_stored(tenant, settings):
 # ── 3. запись `sf404` анонима не подменяет черновик владельцу ───────────────────────
 
 
-@NEW
 def test_cached_anonymous_404_does_not_replace_the_draft_for_the_owner(tenant, settings):
     settings.PUBLIC_PAGE_CACHE_TTL = 60
     _draft()
@@ -267,7 +260,6 @@ def test_published_post_keeps_its_headers_for_everyone(tenant, settings):
         assert getattr(resp, "no_store", False) is False
 
 
-@NEW
 def test_unpublishing_hides_the_post_from_anonymous(tenant, settings):
     """Отмена публикации: страницы записи в кэше страниц нет (вьюха без декоратора кэша) —
     аноним получает 404 сразу, владелец продолжает видеть запись как черновик."""
@@ -284,7 +276,6 @@ def test_unpublishing_hides_the_post_from_anonymous(tenant, settings):
 # ── краевые случаи ──────────────────────────────────────────────────────────────────
 
 
-@NEW
 def test_renamed_draft_slug_old_address_is_404_for_the_owner(tenant):
     post = _draft()
     owner = _owner()
@@ -295,7 +286,6 @@ def test_renamed_draft_slug_old_address_is_404_for_the_owner(tenant):
 
 
 @pytest.mark.parametrize("lang", ["de", "en", "ru"])
-@NEW
 def test_draft_renders_in_any_storefront_language(tenant, lang):
     _draft()
     with translation.override(lang):
@@ -306,7 +296,6 @@ def test_draft_renders_in_any_storefront_language(tenant, lang):
     assert "Geheimer Entwurf" in resp.content.decode()
 
 
-@NEW
 def test_draft_with_broken_data_still_renders(tenant):
     """Пустой текст, нет обложки, нет анонса и даты публикации — страница рисуется."""
     BlogPost.objects.create(title="Leer", slug="leer", body="", excerpt="", is_published=False)
@@ -314,7 +303,6 @@ def test_draft_with_broken_data_still_renders(tenant):
     assert resp.status_code == 200 and "Leer" in resp.content.decode()
 
 
-@NEW
 def test_draft_stays_out_of_lists_even_for_the_owner(tenant):
     """Черновик открывается только по своему адресу: в списке блога, в «More posts» и в
     sitemap его нет и у владельца."""
@@ -348,7 +336,6 @@ def _blog_type():
     return next(p for p in site_schema.studio_pages.PAGE_TYPES if p.code == "blog_post")
 
 
-@NEW
 def test_type_sample_falls_back_to_a_draft_when_nothing_is_published(tenant):
     """Блог из одних черновиков: превью общего типа «Beitrag» — черновик (раньше превью не
     было вовсе), и по этому адресу владелец получает страницу."""
@@ -383,7 +370,6 @@ def test_type_sample_among_published_still_prefers_an_inheriting_post(tenant):
         assert site_schema._preview_url(_blog_type()) == "/blog/erbt/"
 
 
-@NEW
 def test_type_sample_costs_one_query(tenant, django_assert_num_queries):
     """Запасной образец-черновик — тем же запросом (экран считает запросы)."""
     with django_assert_num_queries(1):
@@ -403,7 +389,6 @@ def test_other_type_samples_keep_their_filter(tenant):
     assert site_schema._preview_url(pt) == ""
 
 
-@NEW
 def test_own_page_row_of_a_draft_previews_the_draft(tenant):
     """Строка своей страницы записи-черновика: адрес превью — её адрес по слагу
     (`_OBJECT_PREVIEW_ROUTES`), и кадр «Vorschau» по нему открывается владельцу."""

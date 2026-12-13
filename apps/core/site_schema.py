@@ -43,13 +43,19 @@ _SAMPLES = {
     "service": ("apps.booking.models", "Service", {"is_active": True}),
     "stay": ("apps.stays.models", "StayUnit", {"is_active": True}),
     "combo": ("apps.catalog.models", "Combo", {"is_active": True}),  # FB-32 S6g-3
-    # стопка 19 M6e2: запись блога — по слагу (`_OBJECT_PREVIEW_ROUTES`)
-    "blog_post": ("apps.events.models", "BlogPost", {"is_published": True}),
+    # стопка 19 M6e2: запись блога — по слагу (`_OBJECT_PREVIEW_ROUTES`); стопка 23, 23p:
+    # черновик тоже годится (`_SAMPLE_PREFER`) — его страницу видит вошедший с `website.edit`
+    "blog_post": ("apps.events.models", "BlogPost", {}),
     # R6: «Lehrerseite» — первый активный учитель (`/lehrer/<pk>/`). У «Textseite» образца
     # нет: превью — у своей страницы (`text@seite:<slug>`), запрос на каждый показ выбора
     # страниц не тратим (замки числа запросов экрана)
     "teacher": ("apps.events.models", "Teacher", {"is_active": True}),
 }
+
+#: Стопка 23, 23p (Л42): у какого образца показанное посетителю идёт первым — булево поле
+#: модели. Опубликованная запись блога — образец всегда; черновик — только когда
+#: опубликованных нет (иначе у блога из одних черновиков превью типа не было бы вовсе).
+_SAMPLE_PREFER = {"blog_post": "is_published"}
 
 
 @dataclass
@@ -117,7 +123,9 @@ def _preview_url(pt) -> str:
 
         module, model_name, flt = sample
         model = getattr(importlib.import_module(module), model_name)
-        obj = _inheriting_first(model.objects.filter(**flt).order_by("pk"))
+        obj = _inheriting_first(
+            model.objects.filter(**flt).order_by("pk"), prefer=_SAMPLE_PREFER.get(pt.code, "")
+        )
         if obj is not None and hasattr(obj, "get_absolute_url"):
             try:
                 return obj.get_absolute_url()
@@ -157,14 +165,20 @@ def text_type_preview_url() -> str:
     return content_pages.content_url(page.slug) if page is not None else ""
 
 
-def _inheriting_first(queryset):
+def _inheriting_first(queryset, prefer: str = ""):
     """FB-33 M6c2b (§7.2): превью ОБЩЕГО типа — первый по `pk` объект, который его наследует
     (у своей копии превью показало бы не общую страницу), среди первых `PREVIEW_SCAN`; нет
     такого — первый по `pk`. Ревью db-3: один запрос по индексу `pk` с LIMIT, без сортировки
-    по выражению над JSONB; состояние — `object_structure.state_of` загруженной строки."""
+    по выражению над JSONB; состояние — `object_structure.state_of` загруженной строки.
+
+    `prefer` (стопка 23, 23p) — булево поле «показан посетителю»: строки с ним идут первыми
+    тем же запросом, и выбор — только среди них; без них — среди остальных (черновиков)."""
     from apps.core import object_structure
 
-    rows = list(queryset.order_by("pk")[:PREVIEW_SCAN])
+    order = (f"-{prefer}", "pk") if prefer else ("pk",)
+    rows = list(queryset.order_by(*order)[:PREVIEW_SCAN])
+    if prefer and rows:
+        rows = [r for r in rows if getattr(r, prefer) == getattr(rows[0], prefer)]
     if not any(f.name == "structure" for f in queryset.model._meta.concrete_fields):
         return rows[0] if rows else None
     inheriting = (r for r in rows if object_structure.state_of(r) != object_structure.STATE_OWN)

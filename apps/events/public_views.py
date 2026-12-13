@@ -1232,7 +1232,12 @@ def blog_detail(request, slug):
     """RT4: публичная детальная страница записи блога."""
     from .models import BlogPost
 
-    post = get_object_or_404(BlogPost, slug=slug, is_published=True)
+    post = get_object_or_404(BlogPost, slug=slug)
+    # стопка 23, 23p (решение №11): черновик — только вошедшему с `website.edit`; остальным
+    # тот же 404, что у несуществующего адреса
+    draft = not post.is_published
+    if draft and not _may_see_blog_draft(request):
+        raise Http404("No BlogPost matches the given query.")
     raw = page_settings.raw_config(request)
     # FB-33 M6d2: эффективная страница записи (своя копия — её строки и видимость разделов)
     own_page = detail_parts.object_page(request, raw, "blog_post", post)
@@ -1241,11 +1246,32 @@ def blog_detail(request, slug):
     # FB-32 S6e: «More posts» скрыт строкой «Seitenaufbau» — без запроса
     if raw.get("blog_show_more") is not False:
         recent = BlogPost.objects.filter(is_published=True).exclude(pk=post.pk)[:4]
-    return render(
-        request,
-        "storefront/blog_detail.html",
-        {"post": post, "recent": recent, "own_page": own_page},
-    )
+    ctx = {"post": post, "recent": recent, "own_page": own_page}
+    if not draft:
+        return render(request, "storefront/blog_detail.html", ctx)
+    # черновик: вне индекса (мета `robots` базового шаблона и заголовок) и вне любого кэша —
+    # как превью страницы 404 (`not_found_views.not_found_preview`)
+    ctx["storefront_personal_noindex"] = True
+    response = render(request, "storefront/blog_detail.html", ctx)
+    response["X-Robots-Tag"] = "noindex, nofollow"
+    response["Cache-Control"] = "private, no-store"
+    response.no_store = True  # `pagecache._cacheable`: в общий кэш страниц не идёт
+    return response
+
+
+def _may_see_blog_draft(request) -> bool:
+    """Черновик записи блога на витрине — вошедшему члену команды с правом `website.edit`
+    (решение владельца №11). Сбой проверки — отказ (как `page_settings._may_preview`)."""
+    user = getattr(request, "user", None)
+    if not getattr(user, "is_authenticated", False):
+        return False
+    from apps.core import permissions
+
+    try:
+        return permissions.has_perm(user, "website.edit")
+    except Exception:  # noqa: BLE001 — fail closed (нет членства, публичная схема)
+        logger.warning("blog draft: rights check failed", exc_info=True)
+        return False
 
 
 def ticket_qr(request, code):
