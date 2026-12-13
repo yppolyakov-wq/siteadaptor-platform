@@ -40,13 +40,13 @@
         <div class="flex items-center justify-between gap-3 px-4 py-2.5">
           <div class="min-w-0">
             <p class="font-medium truncate">Bauernbrot</p>
-            <p class="text-xs text-gray-400">1× 9,90 €</p>
+            <p class="text-xs text-gray-500">1× 9,90 €</p>
           </div>
           <div class="flex items-center gap-3 shrink-0">
             <span class="text-sm font-semibold">9,90 €</span>
             <form method="post" action="/warenkorb/remove/">
               <input type="hidden" name="csrfmiddlewaretoken" value="X"><input type="hidden" name="item" value="UUID:">
-              <button type="submit" class="text-gray-300 hover:text-red-500" aria-label="Удалить">✕</button>
+              <button type="submit" class="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-gray-500 hover:text-red-700" aria-label="Удалить"><span aria-hidden="true">✕</span></button>
             </form>
           </div>
         </div>
@@ -87,8 +87,8 @@
     <div class="sf-card bg-white rounded-2xl shadow-sm p-5 space-y-4">
         <form method="post" action="/warenkorb/code/" class="flex items-center gap-2">
           <input type="hidden" name="csrfmiddlewaretoken" value="X">
-          <input name="code" placeholder="Код купона" class="flex-1 min-w-0 rounded-lg border border-gray-300 px-3 py-2 text-sm uppercase">
-          <button class="shrink-0 rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium hover:bg-gray-50">Применить</button>
+          <input name="code" placeholder="Код купона" aria-label="Код купона" class="flex-1 min-w-0 rounded-lg border border-gray-300 px-3 py-2 text-sm uppercase">
+          <button class="shrink-0 inline-flex min-h-[44px] items-center rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium hover:bg-gray-50">Применить</button>
         </form>
       <div id="order-summary" class="space-y-1.5 border-t border-gray-100 pt-4 text-sm"
            data-grand-cents="990" data-fee-cents="0"

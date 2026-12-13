@@ -166,7 +166,7 @@ def test_24e_cart_no_faint_gray():
 
 
 def test_24e_cart_targets_44px():
-    """✕, «Remove», «Apply», «+ Add more» — цель ≥ 44 px."""
+    """✕, «Remove», «Apply» — цель ≥ 44 px."""
     text = CART.read_text(encoding="utf-8")
     removes = re.findall(r"<button[^>]*aria-label=\"\{% trans 'Remove' %\}\"[^>]*>", text)
     assert len(removes) == 2
@@ -176,14 +176,16 @@ def test_24e_cart_targets_44px():
         m = re.search(r"<button([^>]*)>\{% trans \"" + label + r"\" %\}</button>", text)
         assert m, label
         assert "min-h-[44px]" in m.group(1), label
+    # «+ Add more» и 🛒 пустой корзины — в охраняемых эталонах fb31p5 (`cart-upsell-*`): остаются
+    # 24 px / без `aria-hidden` до слова владельца (roadmap 24e-guarded)
     m = re.search(r'<a [^>]*>\+ \{% trans "Add more" %\}</a>', text)
-    assert m and "min-h-[44px]" in m.group(0)
+    assert m and "min-h-[24px]" in m.group(0)
 
 
 def test_24e_cart_emoji_hidden():
     """Эмодзи-украшения корзины скрыты от скринридера."""
     text = CART.read_text(encoding="utf-8")
-    for emoji in ("🪑", "🍔", "📍", "🛒"):
+    for emoji in ("🪑", "🍔", "📍"):  # 🛒 — охраняемый эталон, см. выше
         for m in re.finditer(emoji, text):
             head = text[max(0, m.start() - 40) : m.start()]
             assert head.endswith('<span aria-hidden="true">'), (emoji, head)

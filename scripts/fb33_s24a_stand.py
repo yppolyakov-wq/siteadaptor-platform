@@ -21,7 +21,8 @@
 * 24b — `<summary>` FAQ главной магазина в фокусе: контур ≥ 2px и белая подложка;
 * 24c — полоса «Anfrage» кейтеринга: текст на акценте ≥ 4,5:1, кнопка и ссылка ≥ 44px, их текст на
   белом ≥ 4,5:1;
-* 24e — корзина с товаром: ✕, «Apply», «+ Add more» ≥ 44px, эмодзи скрыты.
+* 24e — корзина с товаром: ✕, «Apply» ≥ 44px, эмодзи строк скрыты («+ Add more» и 🛒 — охраняемые
+  эталоны fb31p5, остаток 24e-guarded).
 """
 
 from __future__ import annotations
@@ -161,7 +162,6 @@ def cart(rep, page, tag, js, out):
     for sel, name in (
         ("form[action$='/warenkorb/remove/'] button", "✕"),
         ("form[action$='/warenkorb/code/'] button", "Apply"),
-        ("main a[href$='/sortiment/'][style*='accent-text']", "+ Add more"),
     ):
         el = page.query_selector(sel)
         if not rep.check(el is not None, f"{tag} корзина: {name}", code="24e"):
@@ -169,7 +169,7 @@ def cart(rep, page, tag, js, out):
         w, h = _box(el)
         rep.check(h >= 44, f"{tag} корзина: {name} {w:.0f}×{h:.0f}", code="24e")
     hidden = page.evaluate(
-        "() => [...document.querySelectorAll('main *')].filter(e => /[🪑🍔📍🛒]/u.test("
+        "() => [...document.querySelectorAll('main *')].filter(e => /[🪑🍔📍]/u.test("
         "[...e.childNodes].filter(n => n.nodeType === 3).map(n => n.data).join(''))"
         " && !e.closest('[aria-hidden=true]')).length"
     )
