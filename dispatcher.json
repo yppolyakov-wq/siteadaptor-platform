@@ -95,8 +95,9 @@
    "note": "принят, верх bae2e51, CI зелёный, передача §40, ~22 $"
   },
   "23p": {
-   "status": "в работе",
-   "session": "session_01L61ZS5bKmiCNwpCSH7CD34"
+   "status": "готов",
+   "session": "session_01L61ZS5bKmiCNwpCSH7CD34",
+   "note": "принят, верх 01e665d, CI зелёный, передача §41"
   }
  },
  "queue": [
@@ -195,5 +196,5 @@
    "text": "23r2 снял замок 23y test_every_screen_caller_passes_the_tenant (AST-сверка) — вернуть отдельной правкой или оставить"
   }
  ],
- "updated": "2026-12-13 06:24 UTC"
+ "updated": "2026-12-13 06:25 UTC"
 }
