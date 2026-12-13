@@ -94,7 +94,6 @@ def _flash_block() -> str:
     return src[start : src.index("{% endif %}", src.index("</script>", start))]
 
 
-@pytest.mark.xfail(strict=True, reason="24f: до кода")
 def test_24f_warning_toast_has_close_and_does_not_autohide():
     block = _flash_block()
     assert "data-flash-sticky" in block  # предупреждение помечено
@@ -104,7 +103,6 @@ def test_24f_warning_toast_has_close_and_does_not_autohide():
     assert ":not([data-flash-sticky])" in block
 
 
-@pytest.mark.xfail(strict=True, reason="24f: до кода")
 def test_24f_live_region_announces_after_load():
     """Текст, стоящий в live-области с загрузки, читалки не объявляют: скрипт вставляет его заново."""
     block = _flash_block()
