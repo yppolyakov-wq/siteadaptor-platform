@@ -9,7 +9,7 @@
    только на вводном блоке, а контакты и блоки страницы (пресеты «Über uns», AB6.10 —
    штатный способ её собрать) стояли снаружи: «Volle Breite» двигала заголовок и абзац,
    а тело оставалось прежним.{% endcomment %}
-<div class="{% text_width_class %}">{% place_banners "seite" "ueber-uns" %}
+<div class="{% text_width_class %}">{% if seite_page %}{% place_banners "seite" "ueber-uns" %}{% endif %}
   {% if page_flow %}{% comment %}FB-32 S6a: текст, контакты и свои блоки между ними — строки «Seitenaufbau».{% endcomment %}
 {% for it in page_flow %}{% if it.section == "pagetext" %}{% include "storefront/_about_text.html" %}{% elif it.section == "contact" %}{% if not site|has_page_block:"info:@contact" %}{% include "storefront/sections/_contact.html" %}{% endif %}{% else %}{% page_blocks "info" it.part %}{% endif %}{% endfor %}
   {% page_blocks "info" tail_part %}

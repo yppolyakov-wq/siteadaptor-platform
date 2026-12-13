@@ -272,7 +272,7 @@ def test_window_kind_tiles_are_links_with_current():
         r"<a [^>]*data-schema-place-kind=\"(\w+)\"[^>]*aria-current=\"true\"", html
     )
     assert current == ["seite"]
-    assert re.search(r'href="\?[^"]*wo_art=katalog[^"]*#schema-tab-places"', html)
+    assert re.search(r'href="\?[^"]*wo_art=katalog[^"]*#schema-tab-places-results"', html)
     # выбранный вид — список его страниц без поиска; группа — fieldset с legend
     assert re.search(r"<fieldset[^>]*>\s*<legend[^>]*>Seite</legend>", html)
     assert 'value="seite:ueber-uns"' in html
@@ -282,10 +282,10 @@ def test_window_unknown_kind_is_ignored():
     a = _banner("A")
     b = Browser(_shop(a.pk))
     html = _panel(b.get("?seite=text&block=bn1&wo_art=zzz"))
-    assert (
-        'aria-current="true"'
-        not in html.split("data-schema-places-kinds", 1)[-1].split("</ul>", 1)[0]
+    current = re.findall(
+        r"<a [^>]*data-schema-place-kind=\"(\w*)\"[^>]*aria-current=\"true\"", html
     )
+    assert current == [""], "неизвестный вид — выбран «Alle»"
     assert 'name="wo_add"' not in html
 
 
@@ -324,7 +324,9 @@ def test_window_single_listing_is_one_post_tile():
     assert form, "одна плитка «Katalog» — POST-кнопка без второго шага"
     assert 'name="wo_add" value="katalog:products"' in form.group(0)
     assert re.search(
-        r'<button[^>]*name="value" value="add"[^>]*>\s*Katalog\s*</button>', form.group(0)
+        r'<button[^>]*name="value" value="add"[^>]*>'
+        r'<span aria-hidden="true">＋</span>\s*Katalog\s*</button>',
+        form.group(0),
     )
     b.post(seite="text", op="places", ref="bn1", value="add", wo_add="katalog:products")
     assert _raw(b)["show_on"] == {str(a.pk): ["katalog:products"]}
@@ -378,10 +380,7 @@ def test_window_save_writes_new_places():
 
 # ───────────── ревью 23b ─────────────
 
-_REVIEW = pytest.mark.xfail(strict=True, reason="ревью 23b — правка следующим коммитом")
 
-
-@_REVIEW
 def test_rename_place_locks_banner_rows():
     """DB MEDIUM: чтение-правка-запись `show_on` — под `select_for_update`."""
     from django.db import connection
@@ -393,7 +392,6 @@ def test_rename_place_locks_banner_rows():
     assert any("FOR UPDATE" in q["sql"] for q in ctx.captured_queries)
 
 
-@_REVIEW
 def test_page_rename_rolls_back_when_the_banner_step_fails():
     """Сбой шага баннеров не оставляет `seite:<старый>` молча: адрес страницы не меняется,
     владелец видит ошибку."""
@@ -415,7 +413,6 @@ def test_page_rename_rolls_back_when_the_banner_step_fails():
     assert b.show_on == ["seite:liefer"]
 
 
-@_REVIEW
 def test_page_delete_keeps_the_page_when_the_banner_step_fails():
     from unittest import mock
 
@@ -435,7 +432,6 @@ def test_page_delete_keeps_the_page_when_the_banner_step_fails():
     assert levels == ["error"]
 
 
-@_REVIEW
 def test_unpublished_about_page_shows_no_page_banner():
     """django MEDIUM: витрина — то же правило, что `place_labels` (только опубликованная)."""
     from apps.promotions import public_views
@@ -447,7 +443,6 @@ def test_unpublished_about_page_shows_no_page_banner():
     assert "Wir-Banner" not in about
 
 
-@_REVIEW
 def test_shipping_page_banner_needs_a_published_page():
     import pathlib
 
@@ -455,7 +450,6 @@ def test_shipping_page_banner_needs_a_published_page():
     assert '{% if seite_page %}{% place_banners "seite" "versand" %}{% endif %}' in text
 
 
-@_REVIEW
 def test_window_alle_tile_undoes_the_kind():
     a = _banner("A")
     _page()
@@ -470,7 +464,6 @@ def test_window_alle_tile_undoes_the_kind():
     assert re.search(r'<span aria-hidden="true">＋</span>\s*Ort hinzufügen', html)
 
 
-@_REVIEW
 def test_window_single_listing_tile_reads_as_add():
     a = _banner("A")
     b = Browser(_shop(a.pk, extra_off=("promotions",)))
@@ -482,7 +475,6 @@ def test_window_single_listing_tile_reads_as_add():
     )
 
 
-@_REVIEW
 def test_window_results_get_the_focus_anchor():
     a = _banner("A")
     _page()
@@ -493,7 +485,6 @@ def test_window_results_get_the_focus_anchor():
     assert 'action="#schema-tab-places-results"' in html
 
 
-@_REVIEW
 def test_places_panel_reads_listings_once_and_no_kinds_when_full():
     from unittest import mock
 

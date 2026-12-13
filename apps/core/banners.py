@@ -987,10 +987,11 @@ def _targets(kind: str, values) -> list:
     return out
 
 
-def place_labels(values, strict: bool = False, tenant=None) -> dict:
+def place_labels(values, strict: bool = False, tenant=None, listings=None) -> dict:
     """Ключ места → «Группа: название» для существующих страниц (по запросу на вид).
     `strict` (FB-33 M3-6): ошибка базы — исключение, а не «такой страницы нет».
-    `tenant` (23b) — чьи модули решают про «Katalog» (по умолчанию тенант соединения)."""
+    `tenant` (23b) — чьи модули решают про «Katalog» (по умолчанию тенант соединения);
+    `listings` — уже прочитанные `_listings` (ревью 23b: окно читает их один раз)."""
     from django.db import DatabaseError
 
     by_kind: dict = {}
@@ -1003,15 +1004,15 @@ def place_labels(values, strict: bool = False, tenant=None) -> dict:
     for kind, targets in by_kind.items():
         if kind == "katalog":
             try:
-                listings = _listings(tenant)
+                found = _listings(tenant) if listings is None else listings
             except DatabaseError:
                 logging.getLogger(__name__).exception("banner places: listings failed")
                 if strict:
                     raise
                 continue
             for code in targets:
-                if code in listings:
-                    out[f"katalog:{code}"] = _listing_label(listings, code)
+                if code in found:
+                    out[f"katalog:{code}"] = _listing_label(found, code)
             continue
         base, field, group = sources[kind]
         try:
@@ -1031,12 +1032,12 @@ def place_exists(value) -> bool:
     return _place_ok(value) and value in place_labels([value])
 
 
-def _katalog_kind(tenant=None) -> list[dict]:
+def _katalog_kind(tenant=None, listings=None) -> list[dict]:
     from django.db import DatabaseError
     from django.utils.translation import gettext as _
 
     try:
-        listings = _listings(tenant)
+        listings = _listings(tenant) if listings is None else listings
     except DatabaseError:
         logging.getLogger(__name__).exception("banner places: listings failed")
         return []
@@ -1048,7 +1049,7 @@ def _katalog_kind(tenant=None) -> list[dict]:
     return [kind]
 
 
-def place_kinds(tenant=None) -> list[dict]:
+def place_kinds(tenant=None, listings=None) -> list[dict]:
     """FB-30.7: шаг 1 «＋ Ort hinzufügen» — виды страниц, у которых есть что выбрать.
     23b: «Katalog» с одним листингом несёт `only` — ключ места (добавляется сразу)."""
     from django.db import DatabaseError
@@ -1056,7 +1057,7 @@ def place_kinds(tenant=None) -> list[dict]:
     out = []
     for kind, (base, _field, group) in _place_sources().items():
         if kind == "seite":
-            out += _katalog_kind(tenant)  # «Katalog» — перед своими страницами
+            out += _katalog_kind(tenant, listings)  # «Katalog» — перед своими страницами
         try:
             if not base.exists():
                 continue
@@ -1067,12 +1068,12 @@ def place_kinds(tenant=None) -> list[dict]:
     return out
 
 
-def _katalog_group(query: str, skip: set, tenant=None) -> list[dict]:
+def _katalog_group(query: str, skip: set, tenant=None, listings=None) -> list[dict]:
     from django.db import DatabaseError
     from django.utils.translation import gettext as _
 
     try:
-        listings = _listings(tenant)
+        listings = _listings(tenant) if listings is None else listings
     except DatabaseError:
         logging.getLogger(__name__).exception("banner places: listings failed")
         return []
@@ -1086,7 +1087,9 @@ def _katalog_group(query: str, skip: set, tenant=None) -> list[dict]:
     return [{"label": group, "items": items}] if items else []
 
 
-def place_search(query: str = "", exclude=(), kind: str = "", tenant=None) -> list[dict]:
+def place_search(
+    query: str = "", exclude=(), kind: str = "", tenant=None, listings=None
+) -> list[dict]:
     """Страницы для «Seite hinzufügen»: [{label, items: [{value, label}]}]. С запросом —
     поиск по названию во всех записях вида; без запроса — начало списка. `kind` —
     только этот вид (FB-30.7: сначала выбирают вид страницы)."""
@@ -1097,7 +1100,7 @@ def place_search(query: str = "", exclude=(), kind: str = "", tenant=None) -> li
     groups = []
     for name, (base, field, group) in _place_sources().items():
         if name == "seite" and kind in ("", "katalog"):
-            groups += _katalog_group(query, skip, tenant)  # «Katalog» — перед страницами
+            groups += _katalog_group(query, skip, tenant, listings)  # «Katalog» — первым
         if kind and name != kind:
             continue
         items = []
@@ -1138,15 +1141,20 @@ def show_on_rows(tenant, banner) -> list[dict]:
 
 def rename_place(old: str, new: str) -> int:
     """Адрес страницы сменился (категория, своя страница) — место переезжает; пустой `new` —
-    убрать."""
+    убрать. Строки баннеров — под блокировкой (ревью 23b: параллельная правка «Wo zeigen»
+    не теряется); вызывающий держит блокировку тенанта раньше (порядок: Tenant → Banner)."""
+    from django.db import transaction
+
     from apps.core.models import Banner
 
     changed = 0
-    for banner in Banner.objects.filter(show_on__contains=[old]):
-        places = [new if v == old else v for v in banner.show_on]
-        banner.show_on = [v for i, v in enumerate(places) if v and v not in places[:i]]
-        banner.save(update_fields=["show_on", "updated_at"])
-        changed += 1
+    with transaction.atomic():
+        rows = Banner.objects.select_for_update().filter(show_on__contains=[old]).order_by("pk")
+        for banner in rows:
+            places = [new if v == old else v for v in banner.show_on]
+            banner.show_on = [v for i, v in enumerate(places) if v and v not in places[:i]]
+            banner.save(update_fields=["show_on", "updated_at"])
+            changed += 1
     return changed
 
 

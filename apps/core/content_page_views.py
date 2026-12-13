@@ -3,10 +3,12 @@
 Права кабинета — ``view_perms`` (чтение W, запись WE), правила — ``content_pages``.
 """
 
+import logging
 from types import SimpleNamespace
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.db import DatabaseError, transaction
 from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -18,6 +20,8 @@ from apps.core import content_pages, page_starters
 from apps.core.models import ContentPage
 from apps.core.richtext import sanitize_page
 from apps.core.view_perms import perm_required
+
+logger = logging.getLogger(__name__)
 
 
 def _can_preview(request) -> bool:
@@ -338,11 +342,23 @@ def page_delete(request, pk):
     if page is not None:
         refs = content_pages.menu_references(page.slug, getattr(request, "tenant", None))
         slug = page.slug
-        page.delete()
-        content_pages.move_page_blocks(slug, None)
         from apps.core import banners
 
-        banners.rename_place(f"seite:{slug}", "")  # 23b: место «Seite» уходит со страницей
+        # ревью 23b: страница, её блоки и места баннеров — одной транзакцией (Tenant →
+        # Banner): иначе `seite:<slug>` остался бы у баннеров и новая страница с тем же
+        # адресом показала бы их
+        try:
+            with transaction.atomic():
+                page.delete()
+                content_pages.move_page_blocks(slug, None)
+                banners.rename_place(f"seite:{slug}", "")  # 23b: место «Seite» уходит
+        except DatabaseError:
+            logger.exception("content page: delete of %s failed", slug)
+            messages.error(
+                request,
+                _("Die Seite konnte gerade nicht gelöscht werden. Bitte später erneut versuchen."),
+            )
+            return redirect("content-pages")
         messages.success(request, _("Seite gelöscht."))
         if refs:
             messages.warning(
