@@ -139,3 +139,45 @@ def test_design_screen_picker_keeps_its_standard_tile():
         )
     tile = html.split('data-cf-key=""', 1)[1].split("</button>", 1)[0]
     assert ">Standard<" in tile and "Wie im Design" not in html
+
+
+def test_inherit_comes_from_the_block_window_source():
+    """Ревью django MEDIUM-1: наследование экрана типов — та же точка, что окно блока
+    (`block_card.design_inherit`), а не вторая копия правил ключа/подписи/ссылки."""
+    from apps.core import block_card
+    from apps.promotions import views
+
+    cfg = {"site_defaults": {"promo_card": "coupon"}}
+    inherit = block_card.design_inherit(cfg, "promotions")
+    with translation.override("de"):
+        items, mine = views._type_card_items(cfg)
+    assert mine["link"] == inherit["link"] and mine["label"] == inherit["label"] == "Coupon"
+    assert items[0] == ("", f"{inherit['source']} ({inherit['label']})", "")
+
+
+def test_inherit_line_describes_the_card_group():
+    """Ревью a11y MEDIUM-1: плитки — группа «Kartenform: <тип>», строка наследования — её
+    описание (id уникален по типу), ссылка не голая для списка ссылок."""
+    t = _types(site_defaults={"promo_card": "coupon"})
+    body = _screen(t)
+    ids = []
+    for key in ("A", "B"):
+        card = _card(body, key)
+        group = card.split('role="group"', 1)[1].split(">", 1)[0]
+        assert f'aria-label="Kartenform: {key}"' in group
+        ref = re.search(r'aria-describedby="([^"]+)"', group).group(1)
+        assert (
+            f'id="{ref}"' in card and "data-type-card-inherit" in card.split(f'id="{ref}"')[1][:80]
+        )
+        ids.append(ref)
+        link = card.split("data-type-card-inherit", 1)[1].split("</a>", 1)[0]
+        assert 'class="sr-only"' in link
+    assert len(set(ids)) == 2
+
+
+def test_muted_texts_are_readable():
+    """Ревью a11y MEDIUM-2: подсказка под Save и счётчик акций — не `text-gray-400`."""
+    body = _screen(_types())
+    hint = body.split("Leer = wie im Design", 1)[0].rsplit("<span", 1)[1]
+    assert "text-gray-400" not in hint
+    assert "text-gray-400" not in _card(body, "A").split("data-type-summary", 1)[0]
