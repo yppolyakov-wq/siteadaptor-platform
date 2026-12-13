@@ -95,8 +95,10 @@ def oauth_authorize_url(*, state: str, redirect_uri: str) -> str:
 
 
 def complete_oauth(code: str) -> str:
-    """Обменять OAuth-код на id connected-аккаунта (stripe_user_id)."""
-    resp = _client().OAuth.token(grant_type="authorization_code", code=code)
+    """Обменять OAuth-код на id connected-аккаунта (stripe_user_id).
+
+    FB-33 25a: клиентом платформы с таймаутом (`_platform_client`), не общим `stripe.*`."""
+    resp = _platform_client().oauth.token(params={"grant_type": "authorization_code", "code": code})
     return resp["stripe_user_id"]
 
 
@@ -178,6 +180,26 @@ def _payment_client(connect_id: str):
         max_network_retries=PAYMENT_RETRIES,
         http_client=stripe.RequestsClient(timeout=(PAYMENT_CONNECT_TIMEOUT, PAYMENT_TIMEOUT)),
     )
+
+
+def _platform_client():
+    """FB-33 25a: клиент платформы (обмен OAuth-кода) — те же таймаут и число повторов, что у
+    `_payment_client`, без connected account."""
+    return stripe.StripeClient(
+        _secret() or None,
+        max_network_retries=PAYMENT_RETRIES,
+        http_client=stripe.RequestsClient(timeout=(PAYMENT_CONNECT_TIMEOUT, PAYMENT_TIMEOUT)),
+    )
+
+
+def _require_account(connect_id: str) -> None:
+    """FB-33 25a: вызов денег без connected account — явный отказ Stripe-исключением без
+    запроса в сеть (раньше — `ValueError` библиотеки мимо `except StripeError`), а не платёж
+    на аккаунт платформы."""
+    if not (connect_id or "").strip():
+        raise stripe.error.InvalidRequestError(
+            "no connected Stripe account for this business", param="stripe_account"
+        )
 
 
 def expire_session(*, connect_id: str, session_id: str) -> str:
@@ -352,8 +374,9 @@ def mandate_from_payment_intent(*, connect_id: str, payment_intent: str) -> tupl
     """(customer_id, payment_method_id) сохранённого мандата из PaymentIntent (R10b).
 
     Нужны для off-session списаний последующих долей. Пустые строки, если Stripe
-    не вернул (карта без сохранения)."""
-    pi = _client().PaymentIntent.retrieve(payment_intent, stripe_account=connect_id)
+    не вернул (карта без сохранения). FB-33 25a: своим клиентом с таймаутом."""
+    _require_account(connect_id)
+    pi = _payment_client(connect_id).v1.payment_intents.retrieve(payment_intent)
     return (pi.get("customer") or "", pi.get("payment_method") or "")
 
 
@@ -373,7 +396,12 @@ def charge_off_session(
     Создаёт и подтверждает PaymentIntent сразу (`off_session=True, confirm=True`).
     Возвращает id PaymentIntent при успехе. Бросает stripe.error.CardError при
     отказе / необходимости аутентификации (SCA) — обрабатывает вызывающий (ретрай+
-    письмо). Деньги идут бизнесу (на connected account)."""
+    письмо). Деньги идут бизнесу (на connected account).
+
+    FB-33 25a: своим клиентом с таймаутом и одним повтором — повтор POST безопасен, ключ
+    идемпотентности один на все попытки. «Не ответил» (`APIConnectionError`,
+    `IdempotencyError`) доходит до вызывающего исключением — это не отказ карты."""
+    _require_account(connect_id)
     intent_data: dict = {
         "amount": amount_cents,
         "currency": currency,
@@ -386,6 +414,6 @@ def charge_off_session(
     fee = application_fee_cents(amount_cents, business_type)
     if fee > 0:
         intent_data["application_fee_amount"] = fee
-    extra = {"idempotency_key": idempotency_key} if idempotency_key else {}
-    pi = _client().PaymentIntent.create(stripe_account=connect_id, **intent_data, **extra)
+    options = {"idempotency_key": idempotency_key} if idempotency_key else None
+    pi = _payment_client(connect_id).v1.payment_intents.create(params=intent_data, options=options)
     return pi["id"]

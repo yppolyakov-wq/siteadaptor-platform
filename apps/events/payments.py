@@ -5,10 +5,14 @@ Checkout на connected account бизнеса (деньги ему; вариа�
 кросс-схемно. Зеркало apps.stays.payments / booking.payments.
 """
 
+import logging
+
 import stripe
 
 from apps.billing import connect
 from apps.core.payment_holds import start_online_hold
+
+logger = logging.getLogger(__name__)
 
 
 def ticket_checkout_url(ticket, tenant, *, success_url: str, cancel_url: str) -> str:
@@ -78,7 +82,13 @@ def create_installment_plan(
                 connect_id=connect_id, payment_intent=payment_intent
             )
         except Exception:  # noqa: BLE001 — мандат можно дозаполнить позже; план создаём
-            pass
+            # FB-33 25a: не молча — без мандата доли не спишутся сами (владелец — вручную)
+            logger.warning(
+                "ticket %s: installment mandate not read from Stripe (schema %s)",
+                ticket_id,
+                tenant_schema,
+                exc_info=True,
+            )
     with schema_context(tenant_schema):
         ticket = Ticket.objects.filter(id=ticket_id).select_related("event").first()
         if ticket is None:
@@ -178,6 +188,16 @@ def _charge_one(charge_pk, connect_id: str, max_attempts: int) -> str:
             )
             installments.mark_charge_paid(charge, payment_intent=pi)
             return "charged"
+        except (stripe.error.APIConnectionError, stripe.error.IdempotencyError):
+            # FB-33 25a: «не ответил» ≠ «отказал» — списание могло пройти. Попытку не
+            # считаем и клиенту не пишем: следующий проход повторит долю тем же ключом
+            # идемпотентности, и Stripe вернёт исход первой попытки.
+            logger.warning(
+                "installment charge %s: Stripe did not answer — kept scheduled for the next run",
+                charge.pk,
+                exc_info=True,
+            )
+            return "offline"
         except stripe.error.StripeError as exc:
             charge.attempts += 1
             charge.last_error = str(getattr(exc, "user_message", "") or exc)[:300]

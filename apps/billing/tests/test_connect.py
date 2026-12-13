@@ -3,7 +3,6 @@
 from decimal import Decimal
 
 import pytest
-import stripe
 
 from apps.billing import connect
 
@@ -80,7 +79,14 @@ def test_oauth_authorize_url(settings):
 
 
 def test_complete_oauth_returns_account_id(monkeypatch):
-    monkeypatch.setattr(stripe.OAuth, "token", lambda **kw: {"stripe_user_id": "acct_123"})
+    """FB-33 25a: обмен кода — клиентом платформы с таймаутом (`_platform_client`)."""
+
+    class _OAuth:
+        @staticmethod
+        def token(params=None, options=None):
+            return {"stripe_user_id": "acct_123"}
+
+    monkeypatch.setattr(connect, "_platform_client", lambda: type("C", (), {"oauth": _OAuth}))
     assert connect.complete_oauth("code_abc") == "acct_123"
 
 
