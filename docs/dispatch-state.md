@@ -101,3 +101,4 @@
 - Следующее: CI стопки зелёный → 23st (`session_brief ... 23st --mode simple` + пункты из передачи №4).
 - CI стопки `98c92143` — КРАСНЫЙ (run 49105227111, g1): `test_fb33_s23_p0.py::test_every_stack_msgid_is_in_all_five_catalogs` — лишний msgid 23b «Die Seite konnte gerade nicht gelöscht werden…» в блоке стопки .po. Починка — пункт 0 у 23st. 23b принят с этой оговоркой.
 - 23st ЗАПУЩЕН: 23-27 `session_01L61ZS5Udw59cVgEKKAym5Z`, ветка среза `claude/fb33-stack23-23st`; пункты 0–6 (красный P0, plan_check записью, флак 21c1, dev-stats-history с раздельным расходом, хвосты закрытия, stack_report §45, CLAUDE.md §3). Дальше — CI верхушки, затем просьба слова свода владельцу.
+- T-66 ГОТОВ: `claude/t66-guard-plancheck` @ `63d4e85`, CI success (проверено), FF от main ок, 3,03 $. Roadmap `T-66-preflight-base` (решение владельца). Пачка 2 = T-66 + T-60.1 `2082e4c` — по слову свода, после стопки 23.
