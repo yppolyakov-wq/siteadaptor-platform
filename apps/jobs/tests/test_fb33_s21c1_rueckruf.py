@@ -820,7 +820,11 @@ def test_owner_notify_failure_keeps_lead_and_returns_ok(monkeypatch, caplog):
     assert Job.objects.count() == 1
     assert _state(resp)["ok"]
     assert "owner notify failed for job" in caplog.text
-    assert "Herr B" not in caplog.text and "0151" not in caplog.text
+    # 23st: id заявки (UUID) в логе случайно содержал «0151» — флак; UUID вырезаем до проверки
+    log = re.sub(
+        r"[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}", "<id>", caplog.text
+    )
+    assert "Herr B" not in log and "0151" not in log
 
 
 def test_create_job_failure_propagates_without_cookie(monkeypatch):
