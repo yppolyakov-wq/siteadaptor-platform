@@ -184,10 +184,8 @@ def input_parts(rows) -> tuple:
         elif kind == "instructions":
             for item in att.get("files") or ():
                 path = item.get("path", "?")
-                mark = f"/{ROOT.name}/"
-                parts[path.split(mark, 1)[1] if mark in path else path] += len(
-                    item.get("content", "")
-                )
+                # в CI имя папки встречается в пути дважды — режем по корню, а не по имени
+                parts[path.removeprefix(f"{ROOT}/")] += len(item.get("content", ""))
         elif kind == "skill_listing":
             for name, size in _skill_listing_parts(att.get("content") or ""):
                 parts[name] += size

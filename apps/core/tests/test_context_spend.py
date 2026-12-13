@@ -181,6 +181,14 @@ def test_input_parts_split_tools_rules_and_skill_listing(tmp_path):
     assert not any("task_reminder" in name for name in parts)
 
 
+def test_input_parts_strip_the_root_even_if_its_name_repeats(tmp_path, monkeypatch):
+    mod = _mod()
+    root = tmp_path / "siteadaptor-platform" / "siteadaptor-platform"  # как в CI
+    monkeypatch.setattr(mod, "ROOT", root)
+    rows = [_att("instructions", files=[{"path": f"{root}/CLAUDE.md", "content": "x"}])]
+    assert dict(mod.input_parts(rows)) == {"CLAUDE.md": 1}
+
+
 def test_input_report_is_a_short_table_and_handles_no_journal():
     mod = _mod()
     assert "нет" in mod.input_report(None)
