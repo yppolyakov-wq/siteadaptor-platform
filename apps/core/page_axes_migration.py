@@ -864,6 +864,9 @@ class DropOutcome:
     #: запись внутри чужой внешней транзакции: коммит решает она, сброс кэша отложен до него
     #: (пустой `cache` при `DROPPED` тогда — не сбой)
     deferred: bool = False
+    #: ключи групп со своей структурой, чей код шаблона в строки страницы не записан (отметка
+    #: старше 18d-1): вид страницы не тот, что показывал код, — ключ цел, решает владелец
+    not_in_rows: list[str] = field(default_factory=list)
 
 
 def _drop_objects(tenant):
@@ -883,6 +886,51 @@ def _drop_objects(tenant):
             .values_list("pk", "page_style")
         ]
     return idx, promos
+
+
+def _group_pages(tenant, keys) -> list:
+    """Строки `PromoGroupPage` групп `keys` — одним запросом на схему (без ключей — без
+    запроса)."""
+    keys = sorted(keys)
+    if not keys:
+        return []
+    from django_tenants.utils import schema_context
+
+    with schema_context(tenant.schema_name):
+        from apps.promotions.models import PromoGroupPage
+
+        return list(PromoGroupPage.objects.filter(key__in=keys).order_by("key"))
+
+
+def _page_marks(pages) -> list:
+    """Что сверяет охрана записи: структуры страниц групп, по которым считался вид."""
+    return [(page.key, page.structure) for page in pages]
+
+
+def _groups_not_in_rows(before: dict, new: dict, pages) -> set:
+    """Ревью 23d HIGH-1: группы со своей структурой, у которых вид страницы без ключа
+    (`new`, текущий режим чтения) не тот, что показывал старый путь с кодом шаблона
+    (`before` при чтении кодов, без отметки). Группа с отметкой свой код не читает
+    (`promo_parts.group_parts`), поэтому общая сверка `drop_plan` о ней ничего не говорит:
+    отметку мог поставить перенос до 18d-1, который код в строки не записывал."""
+    from apps.core import detail_parts, object_structure
+    from apps.promotions import promo_parts
+    from apps.tenants import siteconfig
+
+    if not pages:
+        return set()
+    old_cfg, new_cfg = siteconfig.normalize(before), siteconfig.normalize(new)
+    out = set()
+    for page in pages:
+        with legacy_view(True):
+            old = promo_parts.group_parts(old_cfg, page.key)
+        own_page = object_structure.page(new_cfg, "promo_group", page)
+        shown = promo_parts.group_parts(
+            detail_parts.page_config(new_cfg, own_page), page.key, own_page
+        )
+        if shown != old:
+            out.add(page.key)
+    return out
 
 
 def _live_builtins(tenant) -> frozenset:
@@ -913,9 +961,12 @@ def drop_tenant(tenant, *, apply: bool = False, drop_orphans: bool = False) -> D
     сайта под блокировкой, сверка «настройки и объекты не менялись» (иначе — заново), снимок
     тронутых ключей (`drop_undo_tenant`), событие аудита — обязательное (сбой — откат всей
     схемы, а не тихий ROLLBACK). Без `apply` — только отчёт. Битые настройки —
-    `BrokenConfig` (сайт не тронут). Ключ группы со своей структурой снимается обычной сверкой
-    (18d-1, стопка 23): группа с отметкой свой код не читает (`promo_parts.group_parts`), вид
-    держат строки её копии — с ключом и без него он один. Ключи групп без акций (как у
+    `BrokenConfig` (сайт не тронут). Ключ группы со своей структурой (18d-1, стопка 23)
+    снимается, если вид её страницы уже совпадает со старым — тем, что показывал код шаблона
+    (`_groups_not_in_rows`: группа с отметкой свой код не читает, общая сверка о ней молчит);
+    иначе ключ цел — `not_in_rows` (отметка старше 18d-1, код в строки не записан; строка
+    отчёта, код ≠ 0, решает владелец). Структуры этих страниц входят в сверку под
+    блокировкой. Ключи групп без акций (как у
     переноса — `orphan:`, в т.ч. встроенный тип без своих акций) не снимаются (решает
     владелец), а с `drop_orphans` снимаются вместе с перенесёнными под тем же
     снимком (экран типов акций такие группы не показывает, при `PAGE_LEGACY_READ=0` их стиль
@@ -925,6 +976,7 @@ def drop_tenant(tenant, *, apply: bool = False, drop_orphans: bool = False) -> D
     Внутри чужой внешней транзакции (`atomic` вокруг вызова) итог — DROPPED до её коммита:
     коммит и откат решает она, сброс кэша отложен (`deferred`, `cache` пуст)."""
     from django.db import OperationalError, transaction
+    from django_tenants.utils import schema_context
 
     from apps.audit.services import audit_event
     from apps.core import page_axes_residue
@@ -947,6 +999,19 @@ def drop_tenant(tenant, *, apply: bool = False, drop_orphans: bool = False) -> D
             before,
             lambda cfg, i=idx, p=promos, g=groups: page_axes_residue.views(cfg, i, p, g),
         )
+        # ревью 23d HIGH-1: ключ группы с отметкой — только когда вид кода уже в строках
+        marked = [p for p in dropped if p[0] == "promo_groups" and p[1] in idx.marked_groups]
+        pages = _group_pages(tenant, {p[1] for p in marked})
+        if marked:
+            with schema_context(tenant.schema_name):
+                missing = _groups_not_in_rows(before, new, pages)
+            not_in_rows = [p for p in marked if p[1] in missing]
+            if not_in_rows:
+                dropped = [p for p in dropped if p not in not_in_rows]
+                new = copy.deepcopy(before)
+                for path in dropped:
+                    new = without_legacy_key(new, path)
+                outcome.not_in_rows = [key_label(p) for p in not_in_rows]
         # ревью-3 №2: «сирота» — как у переноса (`orphan:`): группа не из `Promotion.group`, в
         # т.ч. встроенный тип без своих акций; встроенный тип с акциями — отдельная строка
         builtins = _live_builtins(tenant)
@@ -971,6 +1036,7 @@ def drop_tenant(tenant, *, apply: bool = False, drop_orphans: bool = False) -> D
         if not apply:
             return outcome
         committed: list[bool] = []
+        marks = _page_marks(pages)  # структуры страниц групп читались вне блокировки
         try:
             with transaction.atomic():
                 written = _cm.write_with_snapshot(
@@ -980,8 +1046,10 @@ def drop_tenant(tenant, *, apply: bool = False, drop_orphans: bool = False) -> D
                     reason=DROP_REASON,
                     touched=DROP_TOUCHED,
                     lock_row=lambda model, pk: _lock(model, pk),
-                    guard=lambda t=tenant, o=objects, b=builtins: (
-                        _drop_objects(t) == o and _live_builtins(t) == b
+                    guard=lambda t=tenant, o=objects, b=builtins, m=marks: (
+                        _drop_objects(t) == o
+                        and _live_builtins(t) == b
+                        and _page_marks(_group_pages(t, [key for key, _s in m])) == m
                     ),
                     # мимо save(): кэш сбрасываем сами после коммита, событие аудита — своё
                     send_signals=False,

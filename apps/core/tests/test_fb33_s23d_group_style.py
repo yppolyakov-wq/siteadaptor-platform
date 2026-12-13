@@ -362,12 +362,22 @@ def test_site_draft_is_not_touched(site, sm):
 
 
 def _own_group(site, key: str = KEY, style: str = "magazin") -> dict:
-    """Группа со своей структурой, у которой в настройках остался её старый код шаблона."""
+    """Группа со своей структурой, у которой в настройках остался её старый код шаблона, а
+    вид кода уже держат строки её страницы (ревью 23d HIGH-1: иначе ключ не снимается) —
+    здесь «наследует», общие строки групп записаны по коду."""
+    from apps.promotions import promo_parts
     from apps.promotions.models import PromoGroupPage
 
-    before = {"promo_groups": {key: {"style": style, "layout": {"preset": "cols3"}}}}
-    set_config(site, **before)
+    surface = promo_parts.PROMO_GROUP
+    rows = pp.rows_with(surface, [], pp.from_code(surface, style), explicit=True)
+    set_config(
+        site,
+        page_blocks={"promo_group": rows},
+        promo_groups={key: {"style": style, "layout": {"preset": "cols3"}}},
+    )
     PromoGroupPage.objects.create(key=key, host=_host(key), structure={"v": 1})
+    before = _cfg(site)
+    assert _shown(before, key) == _old_view(before, key)
     return before
 
 
@@ -379,7 +389,7 @@ def test_drop_takes_the_key_of_a_group_with_own_structure(site):
     assert _cfg(site) == before
     out, error = _run("--apply")
     assert error is None, out
-    assert _cfg(site) == {"promo_groups": {KEY: {"layout": {"preset": "cols3"}}}}
+    assert _cfg(site) == {**before, "promo_groups": {KEY: {"layout": {"preset": "cols3"}}}}
     assert "снято 1: promo_groups.Sommer.style" in out
     assert "ждёт 18d-1" not in out and "ждут 18d-1" not in out
     assert out.rstrip().endswith("Готово")
@@ -453,7 +463,6 @@ def _pre_23d_marks() -> list:
     ]
 
 
-@pytest.mark.xfail(strict=True, reason="ревью 23d HIGH-1: правка следующим коммитом")
 @pytest.mark.parametrize("mark", range(4))
 def test_drop_keeps_the_key_of_a_marked_group_whose_rows_lack_the_code(site, mark):
     """(а) Код шаблона в строки страницы не записан — ключ цел, строка отчёта, код ≠ 0;
@@ -493,7 +502,6 @@ def test_drop_takes_the_key_of_a_marked_group_whose_shared_rows_show_the_code(si
     assert "снято ключей 0" in out and _cfg(site) == after
 
 
-@pytest.mark.xfail(strict=True, reason="ревью 23d HIGH-1: правка следующим коммитом")
 def test_drop_recomputes_when_the_group_structure_changes_under_it(site, monkeypatch):
     """Структуры групп читаются вне блокировки — входят в сверку под блокировкой: копию
     сменили во время прогона (вид кода из строк ушёл) — расчёт заново, ключ цел."""

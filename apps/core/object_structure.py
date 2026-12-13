@@ -2487,6 +2487,10 @@ def candidate(config, r: Ref, obj, *, legacy: bool = False) -> dict:
     }
 
 
+class GroupCodeUnfit(ValueError):
+    """Код шаблона группы акций строками страницы не записать (`_with_group_code`)."""
+
+
 def _with_group_code(norm: dict, r: Ref, rows: list, legacy: bool) -> list:
     """18d-1 (стопка 23, решение №13 A): строки копии группы акций несут её вид. Свой код
     шаблона группы (`promo_groups[key].style`) у страницы с отметкой не читается
@@ -2516,8 +2520,12 @@ def _with_group_code(norm: dict, r: Ref, rows: list, legacy: bool) -> list:
             out = None  # каноническая форма сняла строку оси — вид не тот
     if out is None:
         if legacy:
-            raise ValueError("promo_group: group template code does not fit into rows")
-        _warn_once(r.kind, r.key, "group template code does not fit into rows — copy without it")
+            raise GroupCodeUnfit("promo_group: group template code does not fit into rows")
+        _warn_once(
+            f"{r.kind}/group-code",  # своя отметка: не гасится другими предупреждениями группы
+            repr(r.key),
+            "group template code does not fit into rows — copy without it",
+        )
         return rows
     return out
 
@@ -2626,8 +2634,11 @@ def looks_own(config, r: Ref, obj) -> bool:
     """Страница объекта выглядит своей (строка «Seite im Shop», клон серии) — одно правило с
     переносом (`legacy_body`, ревью M7a №1): своя копия; у `{}` — если перенос запишет ей
     копию, а не «наследует». Код шаблона и переводы без строк страницу своей не делают
-    (витрина их не читает, B3b). Битые старые данные (перенос их пропустит) — по строкам
-    хоста и `page_override`, как счёт `counts`."""
+    (витрина их не читает, B3b) — кроме группы акций (18d-1, стопка 23): её действующий код
+    шаблона (`promo_groups[key].style`, при чтении старых кодов) перенос записывает строками
+    копии, поэтому группа `{}` с таким кодом выглядит своей и без своего хоста. Битые старые
+    данные (перенос их пропустит), в т.ч. код группы, который строками не записать, — по
+    строкам хоста и `page_override`, как счёт `counts`."""
     state = state_of(obj) if obj is not None else STATE_LEGACY
     if state != STATE_LEGACY:
         return state == STATE_OWN
@@ -2637,8 +2648,15 @@ def looks_own(config, r: Ref, obj) -> bool:
         return False
     try:
         return legacy_body(config, r, obj) is not None
-    except (ValueError, TypeError, KeyError, AttributeError):
-        _warn_once(r.kind, r.key, "broken legacy data — looks_own by host rows")
+    except (ValueError, TypeError, KeyError, AttributeError) as exc:
+        if isinstance(exc, GroupCodeUnfit):
+            _warn_once(
+                f"{r.kind}/group-code",
+                repr(r.key),
+                "group template code does not fit into rows — looks_own by host rows",
+            )
+        else:
+            _warn_once(r.kind, r.key, "broken legacy data — looks_own by host rows")
         data = legacy_data(config, r, obj)
         return bool(data.get("override") or data.get("host"))
 
