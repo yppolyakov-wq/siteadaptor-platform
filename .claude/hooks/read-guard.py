@@ -10,6 +10,7 @@ PreToolUse-перехватчик на Bash и Read. Считает куски �
 записи — молча пропуск: работу перехватчик не останавливает.
 """
 
+import itertools
 import json
 import os
 import pathlib
@@ -24,10 +25,25 @@ CHUNKERS = ("sed", "cat", "head", "tail")  # grep по файлу — поиск
 _SPLIT = re.compile(r"&&|\|\||[;|\n]")
 # опции со значением отдельным словом
 _VALUE_OPTS = {
-    "head": {"-n", "-c"},
-    "tail": {"-n", "-c"},
-    "sed": {"-e", "-f", "-l"},
-    "grep": {"-e", "-f", "-m", "-A", "-B", "-C", "--include", "--exclude", "--color"},
+    "head": {"-n", "-c", "--lines", "--bytes"},
+    "tail": {"-n", "-c", "--lines", "--bytes"},
+    "sed": {"-e", "-f", "-l", "--expression", "--file"},
+    "grep": {
+        "-e",
+        "-f",
+        "-m",
+        "-A",
+        "-B",
+        "-C",
+        "--regexp",
+        "--file",
+        "--max-count",
+        "--after-context",
+        "--before-context",
+        "--context",
+        "--include",
+        "--exclude",
+    },
     "cat": set(),
 }
 
@@ -51,7 +67,9 @@ def _words(segment: str) -> list[str]:
             continue
         if ">" in word or "<" in word:
             continue
-        words.append(word)
+        word = word.strip("()")  # подоболочка `(cd x && cat a.py)`
+        if word:
+            words.append(word)
     while words and ("=" in words[0] and not words[0].startswith("-")):
         words.pop(0)  # VAR=x перед командой
     return words
@@ -75,7 +93,13 @@ def _files(tool: str, args: list[str]) -> list[str]:
     while i < len(args):
         arg = args[i]
         if arg in values:
-            script = script and arg not in ("-e", "-f")  # шаблон задан опцией
+            script = script and arg not in (
+                "-e",
+                "-f",
+                "--expression",
+                "--file",
+                "--regexp",
+            )  # шаблон задан опцией
             i += 2
             continue
         i += 1
@@ -116,9 +140,12 @@ def _cds(command: str, cwd: str) -> str:
 
 
 def _lines(path: pathlib.Path) -> int:
+    """Строки файла — только до порога `BIG + 1`; не обычный файл (устройство, FIFO) — 0."""
     try:
+        if not path.is_file():
+            return 0
         with path.open("rb") as handle:
-            return sum(1 for _ in handle)
+            return sum(1 for _ in itertools.islice(handle, BIG + 1))
     except OSError:
         return 0
 
@@ -169,10 +196,12 @@ def decision(payload: dict, state: pathlib.Path):
                 shown = key if shown.startswith("..") else shown
                 hint = HINT.format(path=shown, lines=lines)
     try:
-        state.write_text(
+        fresh = state.with_name(f"{state.name}.{os.getpid()}.tmp")
+        fresh.write_text(
             json.dumps({"counts": counts, "hinted": sorted(hinted)}, ensure_ascii=False),
             encoding="utf-8",
         )
+        os.replace(fresh, state)  # параллельные перехватчики не читают недописанное
     except OSError:
         pass
     if hint is None:

@@ -36,7 +36,7 @@ _SKIP_WORDS = {"cd", "uv", "run", "python", "python3", "bash", "sh", "env", "tim
 def category(tool: str, tool_input: dict) -> str:
     """Статья расхода по вызову: скрипт, команда, файл, скилл, агент, внешний инструмент."""
     if tool == "Bash":
-        command = tool_input.get("command", "")
+        command = str(tool_input.get("command") or "")
         script = _SCRIPT.search(command)
         if script:
             return script.group(0)
@@ -129,7 +129,7 @@ def summarize(rows) -> Summary:
                     name = category(block.get("name", "?"), block.get("input") or {})
                     calls[block.get("id")] = name
                     if block.get("name") == "Bash":  # и `cat scripts/x.py` (статья — скрипт)
-                        command = (block.get("input") or {}).get("command", "")
+                        command = str((block.get("input") or {}).get("command") or "")
                         reads[block.get("id")] = [_short(f) for f in _guard().targets(command)]
                     if name.startswith("правка "):  # тело правки — тоже текст в контексте
                         spent[name] += len(json.dumps(block.get("input"), ensure_ascii=False))
