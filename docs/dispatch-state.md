@@ -123,3 +123,4 @@
 - Ответы владельца (AskUserQuestion, ~14:50): Aktionstypen — канвас сейчас; стопка 24 — один координатор на волну (диспетчер запускает и сводит); хвосты инструментов — делать одной сессией.
 - Запущено: Aktionstypen-канвас `session_01L61ZS5gEByxdXmog72FcL5` (ветка `claude/aktionstypen-canvas`, только docs/макеты, roadmap S23w-type-screen-standard/word); T-67 хвосты `session_01L61ZS3UJXwnpspv9BJu8Bk` (ветка `claude/t67-tools-tails`: journal_rows, agent_steps, cost-analysis в main). Обе отчитаются №6.
 - Стопка 24: состава/плана пока нет — спросить владельца, что в неё входит.
+- Aktionstypen-канвас ГОТОВ: ID PT-5.1, `claude/aktionstypen-canvas` @ `f498663` (план `docs/pt-5.1-aktionstypen-plan-2026-12-13.md`). HTML канваса в .gitignore (`docs/design/*/*.html`) — попросил сессию опубликовать Artifact (разовое пробуждение, дешевле новой). Варианты A/B/C, рекомендация B; вопросы 1–4 владельцу.
