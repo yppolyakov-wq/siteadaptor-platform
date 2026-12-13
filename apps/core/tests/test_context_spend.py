@@ -202,3 +202,17 @@ def test_input_flag_prints_the_split(tmp_path, capsys):
     path = _journal(tmp_path, [_att("instructions", files=[{"path": "CLAUDE.md", "content": "x"}])])
     _mod().main([str(path), "--input"])
     assert "Вход первого шага" in capsys.readouterr().out
+
+
+def test_piecewise_reads_name_the_file_they_read():
+    # T-58: «sed» без файла не говорит, ЧТО читали кусками
+    cat = _mod().category
+    assert cat("Bash", {"command": "sed -n 18,40p docs/fb33-handoff-2026-11-24.md"}) == (
+        "sed docs/fb33-handoff-2026-11-24.md"
+    )
+    assert (
+        cat("Bash", {"command": "grep -n 'def x' apps/core/fsm.py | head"})
+        == "grep apps/core/fsm.py"
+    )
+    assert cat("Bash", {"command": "grep -rn foo apps/"}) == "grep"  # каталог — без файла
+    assert cat("Bash", {"command": "git log --oneline -1"}) == "git"

@@ -31,6 +31,16 @@ _SCRIPT = re.compile(r"\bscripts/[\w./-]+\.(?:py|sh)\b")
 _SKIP_WORDS = {"cd", "uv", "run", "python", "python3", "bash", "sh", "env", "timeout"}
 
 
+_READERS = {"sed", "grep", "cat", "head", "tail", "rg", "awk"}  # T-58: что читали кусками
+_PATHLIKE = re.compile(r"^[\w./-]*[/.][\w./-]*\.(?:py|md|html|js|json|po|txt|yml|toml|css)$")
+
+
+def _target(words: list[str]) -> str:
+    """Файл, который команда чтения читает: последний аргумент, похожий на путь."""
+    paths = [w.strip("'\"") for w in words[1:] if _PATHLIKE.match(w.strip("'\""))]
+    return paths[-1].removeprefix(f"{ROOT}/") if paths else ""
+
+
 def category(tool: str, tool_input: dict) -> str:
     """Статья расхода по вызову: скрипт, команда, файл, скилл, агент, внешний инструмент."""
     if tool == "Bash":
@@ -46,7 +56,9 @@ def category(tool: str, tool_input: dict) -> str:
                 continue
             for word in words:
                 if word not in _SKIP_WORDS and not word.startswith("-"):
-                    return word.lstrip("(").rsplit("/", 1)[-1]
+                    name = word.lstrip("(").rsplit("/", 1)[-1]
+                    target = _target(words) if name in _READERS else ""
+                    return f"{name} {target}" if target else name
         return "команда"
     if tool in ("Read", "Edit", "Write"):
         path = tool_input.get("file_path", "")
