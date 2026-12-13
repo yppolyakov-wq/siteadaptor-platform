@@ -69,6 +69,6 @@
 - T-58 §4: делать 1, 2, 3–5, 6:
   - №1 → T-62 `session_01L61ZS21cA63u4gGSr1et44`, ветка `claude/t62-deny-tools` (проба deny);
   - №3–5 → T-63 `session_01L61ZS4ZXLLXNEaBqmWuUHJ`, ветка `claude/t63-slim-context` (CLAUDE.md кроме §3, скиллы ECC, sa-increment/sa-stack);
-  - №6–7 → T-64 `session_01L61ZS2AkZyJr756kcCe4XC`, ветка `claude/t64-read-guard`;
+  - №6–7 → T-64 `session_01L61ZS2AkZyJr756kcCe4XC`, ветка `claude/t64-read-guard` — ГОТОВ `f50f0b4`, CI success (проверено); read-guard.py (подсказка на 3-м куске файла >300 строк), context_spend «Читали файлы»;
   - №2 (архив передачи, ID T-65) — ОТЛОЖЕН до свода стопки 23 (ветка стопки пишет в передачу — конфликты).
 - Свод инструментов: T-58, T-59, T-60(+.1), T-61 одной пачкой, по слову владельца. T-62…T-64 (ветки от t58) — второй пачкой, когда готовы.
