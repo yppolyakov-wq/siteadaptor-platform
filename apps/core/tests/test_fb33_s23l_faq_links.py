@@ -73,7 +73,13 @@ def test_fetch_per_kind_is_capped_by_a_named_constant(monkeypatch):
 
 def _render(n, full=(), lang="de"):
     links = [{"label": f"Objekt {i}", "url": f"/e/{i}/", "count": 0} for i in range(n)]
-    faq = {"links": links, "links_full": list(full)}
+    shown = object_faq.LINKS_SHOWN  # 24q: деление отдаёт модуль, как `object_faq` в окне блока
+    faq = {
+        "links": links,
+        "links_first": links[:shown],
+        "links_more": links[shown:],
+        "links_full": list(full),
+    }
     with translation.override(lang):
         return render_to_string("tenant/_bw_faq_links.html", {"faq": faq})
 

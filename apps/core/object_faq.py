@@ -1084,6 +1084,9 @@ def panel(draft: dict, host: str, item, opened=None, saved_config=None, user=Non
                 "scope": "each",
                 "hint": KINDS[hk].each_hint if hk else "",
                 "links": links,
+                # 24q (23l-low): деление «сразу / под „Alle N zeigen“» — здесь, не литералом в шаблоне
+                "links_first": links[:LINKS_SHOWN],
+                "links_more": links[LINKS_SHOWN:],
                 "links_full": full,
             }
         )

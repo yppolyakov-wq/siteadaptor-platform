@@ -185,7 +185,7 @@ def test_the_note_follows_switch_keeps_both_not_a_second_list():
     assert KEEPS_BOTH not in html
     # семья без смены источника — без плашки
     selected = {"key": "text", "view_options": [("text", "T"), ("image_text", "F")]}
-    block_views.decorate(selected, [])
+    block_views.decorate(selected)
     assert selected["view_keeps_both"] is False
 
 
@@ -199,7 +199,7 @@ def _faq_tiles(host, value=""):
     block = {"key": "faq_ref", "cblock": True, "fields": site_schema.panel_fields({"key": "faq_ref", "data": data})}  # fmt: skip
     with translation.override("de"):
         site_schema.fill_options(block, host)
-        block_views.decorate(block, [], {}, host)
+        block_views.decorate(block, {}, host)
     field = block["fields"][0]
     assert [t["value"] for t in field["tiles"]] == [str(v) for v, _lab in field["options"]]
     assert field["thumb_src"] == "faq"
@@ -262,7 +262,7 @@ def test_regale_says_where_the_product_look_is_changed():
     regale = {"key": "categories", "catview": {"value": "regale", "tiles": []}}
     assert block_views.regale_link(regale) == design
     assert block_views.regale_link({**regale, "catview": {"value": "auto"}}) is None
-    block_views.decorate(regale, [])
+    block_views.decorate(regale)
     with translation.override("de"):
         html = render_to_string(
             "tenant/_bw_views.html",

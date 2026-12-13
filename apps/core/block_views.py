@@ -201,11 +201,9 @@ def regale_link(selected: dict, host: str = "") -> str | None:
     return page_settings.design_url(code)
 
 
-def decorate(
-    selected: dict | None, blocks: list[dict], config: dict | None = None, host: str = ""
-) -> None:
+def decorate(selected: dict | None, config: dict | None = None, host: str = "") -> None:
     """Плитки вкладки «Wie anordnen» открытого блока (на месте, после `fill_options`).
-    `blocks` с 23r2 не читается (подсказка «Regale» ведёт в Design) — вход оставлен вызовам."""
+    Блоков страницы не берёт (с 23r2 подсказка «Regale» ведёт в Design; вход снят в 24q)."""
     if not selected:
         return
     section_tiles(selected, host)

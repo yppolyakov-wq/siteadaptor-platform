@@ -43,10 +43,12 @@ def test_typed_point_survives_the_tab_button():
     panel = _get(b, TEXTE)
     data, _parser = form_post(panel, FORM)
     tabs = re.search(rf'<input type="hidden" form="{FORM}" name="bw_tabs" value="([^"]*)">', panel)
-    if tabs:
-        data["bw_tabs"] = [tabs.group(1)]
+    assert tabs, "bw_tabs формы окна"  # 24q (23u-low): без поля замок молча проверял меньше
+    data["bw_tabs"] = [tabs.group(1)]
     data["f_usp_0_label"] = ["Stand 23u"]
-    data["zu_tab"] = ["wie"]
+    # 24q (23u-low): значение `zu_tab` — у самой кнопки вкладки «Wie»
+    button = re.search(r'name="zu_tab" value="([^"]+)"', _tab(panel, "wie").group(0))
+    data["zu_tab"] = [button.group(1)]
     resp, msgs = b.post(**data)
     assert msgs == [] and "tab=wie" in resp["Location"]
     again = _get(b, TEXTE)

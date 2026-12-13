@@ -5,7 +5,11 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from apps.core import card_forms, list_blocks
+
+ROOT = Path(__file__).resolve().parents[3]
 
 # ───────── 24n: LOW 23w/23x/M7d-pg ─────────
 
@@ -87,3 +91,24 @@ def test_24p_regen_with_stale_mo_stops_the_run(monkeypatch):
     for name in [n for n in conftest.regen_vars(__import__("os").environ)]:
         monkeypatch.delenv(name)
     conftest.pytest_configure(None)  # без пересъёмки — устаревший .mo не мешает
+
+
+# ───────── 24q: условные замки и литералы ─────────
+
+
+def test_24q_faq_links_template_has_no_literal_count():
+    """23l-low: восемь — `object_faq.LINKS_SHOWN`, делит модуль; литерала в шаблоне нет."""
+    import re
+
+    text = (ROOT / "templates" / "tenant" / "_bw_faq_links.html").read_text(encoding="utf-8")
+    assert not re.search(r'slice:"[:\d]+"|length > \d', text)
+    assert "faq.links_first" in text and "faq.links_more" in text
+
+
+def test_24q_block_views_decorate_takes_no_blocks():
+    """23r2-low: `blocks` у `block_views.decorate` не читался — вход снят."""
+    import inspect
+
+    from apps.core import block_views
+
+    assert "blocks" not in inspect.signature(block_views.decorate).parameters

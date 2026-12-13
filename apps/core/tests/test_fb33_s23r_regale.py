@@ -45,7 +45,7 @@ def _liste(data):
 def test_regale_hint_points_to_the_card_form_in_design(selected):
     assert _design().endswith("?tab=karten#dd-product_card_form")
     assert block_views.regale_link(selected) == _design()
-    block_views.decorate(selected, [])  # блоков страницы нет — ссылка всё равно есть
+    block_views.decorate(selected)  # блоков страницы нет — ссылка всё равно есть
     assert selected["regale_link"] == _design()
 
 
@@ -100,7 +100,7 @@ def test_promo_groups_in_shelves_point_to_the_promo_card_form():
     assert block_views.regale_link(selected, "promos") == promo
     # «Gruppen» листинга услуг — полки карточками товаров (`sellable_card`), форма товаров
     assert block_views.regale_link(selected, "services") == _design()
-    block_views.decorate(selected, [], None, "promos")
+    block_views.decorate(selected, None, "promos")
     assert selected["regale_link"] == promo and selected["regale_promo"] is True
     with translation.override("de"):
         html = render_to_string(
