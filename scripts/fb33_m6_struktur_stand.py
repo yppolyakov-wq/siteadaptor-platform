@@ -5,14 +5,21 @@
 фокус, Esc, отказ в окне, липкий подвал при 844 × 390 и 400 % = 360 × 225), страница сброса без
 скриптов, вопрос `data-ps-leave` у «Gemeinsame Struktur bearbeiten» (решение 31), честная 403
 сотруднику без права на вид. План `docs/fb33-m6-plan-2026-11-27.md` §12, §15 (замки 90–99).
+Ст.23 23st (18d-4): `gilt` (имена в закрытом списке, без права — без имён), `picker` (свои с
+пометкой, осиротевшая группа, выбор без скриптов), `names` («Verwerfen» ≠ «Eigene Struktur
+verwerfen»), `caps` (сайт у потолка хостов), `parts` (вопросы FAQ объекта — плашка A, без A2,
+«Vorschau» с частью), `newsec` (раздел после копии — в «Ausgeblendet», «Einblenden»).
 
     uv run python scripts/text_pages_stand.py --setup            # тенант ptx, один раз
     uv run python scripts/fb33_m6_struktur_stand.py --setup      # объекты стенда (идемпотентно)
+    uv run python scripts/fb33_m6_struktur_stand.py --cleanup    # снять хосты `caps` после прогона
     DB_CONN_MAX_AGE=0 python manage.py runserver 0.0.0.0:8000 --settings=config.settings.stand --noreload
     uv run --no-project --with playwright python scripts/fb33_m6_struktur_stand.py <папка>
 
 Установщик пишет свою структуру только писателем `apps/core/object_structure.py::write` (права
-владельца); коды страниц и адреса форм — в `fb33_m6_stand.json` во временной папке (стенд читает
+владельца); исключения 23st — имитация данных, которых владелец сам не создаёт: «старая» копия
+без раздела (`newsec`), хосты у потолка (`caps`), блок FAQ объекта у общей страницы (`parts`),
+осиротевшая группа (`picker`); коды страниц и адреса форм — в `fb33_m6_stand.json` во временной папке (стенд читает
 его без Django). Не входит в CI (там нет браузера).
 """
 
@@ -23,6 +30,7 @@ import os
 import subprocess
 import sys
 import tempfile
+from urllib.parse import unquote
 
 import standlib as sl
 
@@ -117,14 +125,72 @@ out["new"] = {{
     "tour": reverse("events:tour-list"),
     "promo": reverse("promotions:promotion-create"),
 }}
+# 23st (18d-4) `picker`: осиротевшая страница группы акций (группы нет — своя структура есть)
+from apps.tenants import siteconfig
+from apps.promotions.models import PromoGroupPage
+r = os_.Ref("promo_group", "Verwaist M6")
+row = PromoGroupPage.objects.filter(key="Verwaist M6").first()
+if row is None:
+    t.refresh_from_db()
+    body = os_.candidate(t.site_config, r, None)
+    body = {{k: v for k, v in body.items() if k in os_.USER_KEYS}}
+    body["rows"] = [*(body.get("rows") or []), {{"key": "text", "id": "m6-orphan",
+                    "enabled": True, "data": {{"title": "Nur hier Gruppe"}}}}]
+    row = PromoGroupPage.objects.create(key="Verwaist M6", host=siteconfig.promo_group_host(
+        "Verwaist M6"), structure={{"v": 1, **body}})
+out["orphan"] = os_.code_of(r, row)
+# `newsec`: раздел, появившийся после копии, — копия «не видела» его (как старая копия до раздела;
+# прямой `update` — имитация старых данных, не путь владельца)
+P = objs["product"]
+value = Product._base_manager.filter(pk=P.pk).values_list("structure", flat=True).get()
+sec = dict(value.get("sections") or {{}})
+seen = list(sec.get("seen") or [])
+gone = "reviews" if "reviews" in seen else (seen[-1] if seen else "")
+if gone:
+    sec["seen"] = [k for k in seen if k != gone]
+    value["sections"] = sec
+    Product._base_manager.filter(pk=P.pk).update(structure=value)
+out["newsec"] = gone
+# `parts`: у общей страницы товара — блок FAQ «вопросы объекта» (часть, не копия)
+t.refresh_from_db()
+cfg = dict(t.site_config or {{}})
+pb = dict(cfg.get("page_blocks") or {{}})
+rows = list(pb.get("product_detail") or siteconfig.normalize(cfg).get("page_blocks", {{}}).get(
+    "product_detail") or [])
+faq = next((x for x in rows if x.get("key") == "faq_ref"
+            and (x.get("data") or {{}}).get("source") == "object"), None)
+if faq is None:
+    faq = {{"key": "faq_ref", "id": "m6-ofaq", "enabled": True, "data": {{"source": "object"}}}}
+    rows.append(faq)
+pb["product_detail"] = rows
+# `caps`: сайт у потолка хостов (120 товаров, 120 категорий, 40 групп; ключи детерминированы —
+# `--cleanup` снимает их)
+def cap_hosts():
+    for i in range(120):
+        yield "product:" + uuid.uuid5(uuid.NAMESPACE_URL, f"m6cap-p{{i}}").hex, f"m6cap-p{{i}}"
+        yield siteconfig.category_host(f"m6cap-{{i}}"), f"m6cap-c{{i}}"
+    for i in range(40):
+        yield siteconfig.promo_group_host(f"M6cap {{i}}"), f"m6cap-g{{i}}"
+CLEAN = __M6_CLEAN__
+for host, rid in cap_hosts():
+    if CLEAN:
+        pb.pop(host, None)
+    else:
+        pb.setdefault(host, [{{"key": "text", "id": rid, "enabled": True, "data": {{"title": rid}}}}])
+cfg["page_blocks"] = pb
+Tenant.objects.filter(pk=t.pk).update(site_config=cfg)
+out["faq_ref"] = faq["id"]
+out["caps"] = not CLEAN
 print("M6DATA " + json.dumps(out))
 """
 
 
-def setup() -> None:
-    """Объекты стенда (идемпотентно); вызывать проектным Python (`uv run python …`)."""
+def setup(cleanup: bool = False) -> None:
+    """Объекты стенда (идемпотентно); вызывать проектным Python (`uv run python …`).
+    `cleanup` — снять хосты сценария `caps` (остальные объекты стенда остаются)."""
+    code = SETUP.replace("__M6_CLEAN__", repr(cleanup))
     res = subprocess.run(
-        [sys.executable, "manage.py", "shell", "--settings=config.settings.stand", "-c", SETUP],
+        [sys.executable, "manage.py", "shell", "--settings=config.settings.stand", "-c", code],
         capture_output=True,
         text=True,
         check=False,
@@ -549,9 +615,292 @@ def phone(rep, browser, d, out) -> None:
         page.context.close()
 
 
+# ───────── 23st (18d-4): gilt, picker, names, caps, parts, newsec ─────────
+
+
+def _owner(browser, lang="de", js=True, w=1440, h=900):
+    page = sl.open_page(browser, w, h, js=js, lang=lang)
+    return page if sl.login(page, sl.BASE_URL, sl.EMAIL, sl.PASSWORD) else None
+
+
+def _staff(browser):
+    page = sl.open_page(browser, 1440, 900, js=True, lang="de")
+    return page if sl.login(page, sl.BASE_URL, STAFF, sl.PASSWORD) else None
+
+
+def gilt(rep, browser, d, out) -> None:
+    """`gilt`: общая страница товара — «Gilt für N von M …», имена своих — в закрытом `<details>`
+    ссылками на их страницы. Негативный контроль — сотрудник без права на товары: счёт без имён."""
+    shared = screen("product")
+    for js in (True, False):
+        tag = f"gilt {'js' if js else 'nojs'}"
+        page = _owner(browser, js=js)
+        if not rep.check(page is not None, f"{tag}: вход", code="gilt"):
+            continue
+        page.goto(shared)
+        box = page.locator("[data-schema-gilt]")
+        if rep.check(box.count() == 1, f"{tag}: блок «Gilt für»", code="gilt"):
+            text = box.inner_text()
+            rep.check(
+                "Gilt für" in text and " von " in text, f"{tag}: счёт ({text[:80]!r})", code="gilt"
+            )
+            det = box.locator("details")
+            rep.check(
+                det.count() == 1 and det.get_attribute("open") is None,
+                f"{tag}: имена в закрытом <details>",
+                code="gilt",
+            )
+            link = det.locator("a", has_text="Roggenbrot M6")
+            rep.check(link.count() == 1, f"{tag}: имя своего товара ссылкой", code="gilt")
+            if link.count():
+                href = link.get_attribute("href") or ""
+                rep.check(
+                    "seite=" in href, f"{tag}: ссылка ведёт на его страницу ({href})", code="gilt"
+                )
+            rep.check(
+                "Dinkelbrot M6" not in text, f"{tag}: наследующий не в списке своих", code="gilt"
+            )
+        # имена — строчные ссылки списка: цель 24 px (WCAG 2.5.8; §9.4 «крошки 24 px», Y-22)
+        sl.a11y_check(rep, page, tag, scope="main", minimum=24)
+        sl.shot(page, out, f"struktur_gilt_{'js' if js else 'nojs'}")
+        page.context.close()
+    page = _staff(browser)
+    if rep.check(page is not None, "gilt staff: вход", code="gilt"):
+        resp = page.goto(shared)
+        body = page.content()
+        rep.check(
+            "Roggenbrot M6" not in body and page.locator("[data-schema-gilt] details").count() == 0,
+            f"gilt staff ({resp.status}): без имён объектов",
+            code="gilt",
+        )
+        page.context.close()
+
+
+def picker(rep, browser, d) -> None:
+    """`picker`: в выборе страницы общий пункт «Produktseite» прежний, свои — группой «… mit eigener
+    Struktur» с пометкой в тексте; осиротевшая страница группы акций — тоже в списке.
+    Негативный контроль — у сотрудника без права на товары своих имён в выборе нет."""
+    page = _owner(browser)
+    if not rep.check(page is not None, "picker: вход", code="picker"):
+        return
+    page.goto(screen("home"))
+    sel = page.locator("#schema-seite")
+    values = sel.locator("option").evaluate_all(
+        "os => os.map(o => [o.value, o.textContent.trim()])"
+    )
+    by = dict(values)
+    rep.check(
+        by.get("product") == "Produktseite",
+        f"picker: общий пункт ({by.get('product')!r})",
+        code="picker",
+    )
+    own = by.get(d["codes"]["product"], "")
+    rep.check(
+        own.startswith("Roggenbrot M6") and "eigene Struktur" in own,
+        f"picker: свой товар помечен текстом ({own!r})",
+        code="picker",
+    )
+    rep.check(
+        d["codes"]["product_inherit"] not in by,
+        "picker: наследующий — не отдельным пунктом",
+        code="picker",
+    )
+    rep.check(d["orphan"] in by, f"picker: осиротевшая группа ({d['orphan']})", code="picker")
+    labels = sel.locator("optgroup").evaluate_all("gs => gs.map(g => g.label)")
+    rep.check(
+        any("mit eigener Struktur" in x for x in labels),
+        f"picker: группа своих ({labels[-3:]})",
+        code="picker",
+    )
+    # выбор без скриптов — кнопка «Öffnen» ведёт на выбранную страницу
+    page.context.close()
+    page = _owner(browser, js=False)
+    page.goto(screen("home"))
+    page.select_option("#schema-seite", d["orphan"])
+    with page.expect_navigation():
+        page.locator("[data-schema-open]").click()
+    rep.check(
+        d["orphan"] in unquote(page.url),
+        f"picker nojs: открыта ({page.url[-60:]})",
+        code="picker",
+    )
+    rep.check(own_state(page) == "b", "picker nojs: осиротевшая — своя (B)", code="picker")
+    page.context.close()
+    page = _staff(browser)
+    if page is not None:
+        page.goto(screen("home"))
+        body = page.content()
+        rep.check(
+            "Roggenbrot M6" not in body and "mit eigener Struktur" not in body,
+            "picker staff: без имён своих",
+            code="picker",
+        )
+        page.context.close()
+
+
+def names(rep, browser, d, out) -> None:
+    """`names` (Р1-44, Y-22): «Verwerfen» черновика и «Eigene Struktur verwerfen» сброса — разные
+    кнопки с разными текстами; в окне сброса «Abbrechen» раньше «Eigene Struktur verwerfen»."""
+    code = d["codes"]["product"]
+    page = _owner(browser)
+    if not rep.check(page is not None, "names: вход", code="names"):
+        return
+    discard(page, code)
+    make_draft(page, code)
+    bar = page.locator('[data-schema-draftbar] button[value="discard"]')
+    rep.check(
+        bar.count() >= 1 and bar.first.inner_text().strip() == "Verwerfen",
+        f"names: черновик — «Verwerfen» ({bar.first.inner_text().strip() if bar.count() else ''!r})",
+        code="names",
+    )
+    discard(page, code)
+    page.goto(screen(code))
+    page.locator("[data-schema-reset]").click()
+    dlg = page.locator("dialog[open]")
+    page.wait_for_timeout(400)
+    if rep.check(dlg.count() == 1, "names: окно сброса открыто", code="names"):
+        btns = [x.strip() for x in dlg.locator("button").all_inner_texts() if x.strip()]
+        rep.check(
+            "Eigene Struktur verwerfen" in btns, f"names: кнопка сброса ({btns})", code="names"
+        )
+        rep.check("Verwerfen" not in btns, "names: в окне нет голого «Verwerfen»", code="names")
+        if "Abbrechen" in btns and "Eigene Struktur verwerfen" in btns:
+            rep.check(
+                btns.index("Abbrechen") < btns.index("Eigene Struktur verwerfen"),
+                "names: «Abbrechen» первым",
+                code="names",
+            )
+        sl.shot(page, out, "struktur_names_reset")
+        page.keyboard.press("Escape")
+    page.context.close()
+
+
+def caps(rep, browser, d) -> None:
+    """`caps` (A-1, решение 70): у сайта у потолка хостов первая правка наследующей страницы
+    даёт B и «Speichern», страница отвечает 200. Негативный контроль — без установщика `caps`
+    сценарий красный (данные `--cleanup`)."""
+    if not rep.check(d.get("caps"), "caps: хосты у потолка (запустите --setup)", code="caps"):
+        return
+    code = d["codes"]["product_inherit"]
+    page = _owner(browser)
+    if not rep.check(page is not None, "caps: вход", code="caps"):
+        return
+    discard(page, code)
+    rep.check(own_state(page) == "a", "caps: до правки — A", code="caps")
+    rep.check(make_draft(page, code), "caps: правка «⋯» → «Ausblenden»", code="caps")
+    rep.check(own_state(page) == "b", "caps: после правки — B", code="caps")
+    rep.check(
+        page.locator('[data-schema-draftbar] button[value="save"]').count() == 1,
+        "caps: «Speichern» доступно",
+        code="caps",
+    )
+    rep.check(not page.js_errors, f"caps: без ошибок JS ({page.js_errors[:2]})", code="caps")
+    discard(page, code)
+    rep.check(own_state(page) == "a", "caps: «Verwerfen» — снова A", code="caps")
+    page.context.close()
+
+
+def parts(rep, browser, d, out) -> None:
+    """`parts` (§12.3): правка своих вопросов FAQ наследующей страницы — часть, не копия: плашка
+    остаётся A, объявления A2 нет, «Speichern» есть; «Vorschau» показывает новый вопрос.
+    Негативный контроль — правка строки (`make_draft`) той же страницы даёт B."""
+    code = d["codes"]["product_inherit"]
+    page = _owner(browser, js=False)  # окно блока без скриптов — обычная форма, вкладки открыты
+    if not rep.check(page is not None, "parts: вход", code="parts"):
+        return
+    discard(page, code)
+    page.goto(screen(code) + f"&block={d['faq_ref']}&tab=texte#schema-panel")
+    q = page.locator('input[name="faq_new_q"]')
+    if not rep.check(q.count() == 1, "parts: форма вопросов объекта в окне", code="parts"):
+        page.context.close()
+        return
+    closed = page.locator("[data-faq-new]:not([open]) > summary")
+    if closed.count():
+        closed.first.click()
+    q.fill("Frage M6 Teil?")
+    page.locator('textarea[name="faq_new_a"], input[name="faq_new_a"]').first.fill("Antwort M6.")
+    with page.expect_navigation():
+        page.locator('button[name="faq_add"]:not(.sr-only)').first.click()
+    said = page.locator("[data-schema-messages]").all_inner_texts()
+    said = " ".join(said)
+    page.goto(screen(code))
+    rep.check(own_state(page) == "a", f"parts: плашка осталась A ({own_state(page)})", code="parts")
+    rep.check(A2 not in said, f"parts: без A2 ({said!r})", code="parts")
+    rep.check(
+        page.locator('[data-schema-draftbar] button[value="save"]').count() == 1,
+        "parts: «Speichern» пишет часть",
+        code="parts",
+    )
+    prev = page.locator('a[target="_blank"]', has_text="Vorschau")
+    if rep.check(prev.count() >= 1, "parts: ссылка «Vorschau»", code="parts"):
+        href = prev.first.get_attribute("href")
+        view = page.context.new_page()
+        view.goto(href if href.startswith("http") else sl.BASE_URL + href)
+        rep.check(
+            "Frage M6 Teil?" in view.content(), "parts: «Vorschau» показывает часть", code="parts"
+        )
+        view.close()
+    sl.shot(page, out, "struktur_parts")
+    discard(page, code)
+    # негативный контроль: правка строки — копия
+    make_draft(page, code)
+    rep.check(own_state(page) == "b", "parts: правка строки — B (контроль)", code="parts")
+    discard(page, code)
+    page.context.close()
+
+
+def newsec(rep, browser, d, out) -> None:
+    """`newsec`: раздел, появившийся после копии, у своей страницы — в «Ausgeblendet» с
+    «Einblenden»; «Einblenden» возвращает его в видимые строки (черновик), «Verwerfen» — назад.
+    Негативный контроль — у наследующей страницы того же раздела в «Ausgeblendet» нет."""
+    gone = d.get("newsec") or ""
+    if not rep.check(bool(gone), "newsec: у копии есть «невиданный» раздел", code="newsec"):
+        return
+    code = d["codes"]["product"]
+    sel = f'[data-schema-hidden] [data-schema-block="{gone}"]'
+    for js in (True, False):
+        tag = f"newsec {'js' if js else 'nojs'}"
+        page = _owner(browser, js=js)
+        if not rep.check(page is not None, f"{tag}: вход", code="newsec"):
+            continue
+        discard(page, code)
+        page.goto(screen(code))
+        rep.check(
+            page.locator(sel).count() == 1, f"{tag}: «{gone}» в «Ausgeblendet»", code="newsec"
+        )
+        btn = page.locator(
+            "[data-schema-hidden] li", has=page.locator(f'[data-schema-block="{gone}"]')
+        )
+        btn = btn.locator('button[value="toggle"]')
+        if rep.check(btn.count() >= 1, f"{tag}: кнопка «Einblenden»", code="newsec"):
+            closed = page.locator("[data-schema-hidden]:not([open]) > summary")
+            if closed.count():
+                closed.first.click()
+            with page.expect_navigation():
+                btn.first.click()
+            page.goto(screen(code))
+            rep.check(
+                page.locator(sel).count() == 0,
+                f"{tag}: после «Einblenden» — в видимых",
+                code="newsec",
+            )
+            rep.check(
+                page.locator(f'[data-schema-lines] [data-schema-block="{gone}"]').count() >= 1,
+                f"{tag}: строка «{gone}» в схеме",
+                code="newsec",
+            )
+        sl.shot(page, out, f"struktur_newsec_{'js' if js else 'nojs'}")
+        discard(page, code)
+        page.goto(screen(d["codes"]["product_inherit"]))
+        rep.check(
+            page.locator(sel).count() == 0, f"{tag}: у наследующей раздел не скрыт", code="newsec"
+        )
+        page.context.close()
+
+
 def main() -> None:
-    if "--setup" in sys.argv:
-        setup()
+    if "--setup" in sys.argv or "--cleanup" in sys.argv:
+        setup(cleanup="--cleanup" in sys.argv)
         return
     out = sys.argv[1] if len(sys.argv) > 1 else tempfile.mkdtemp(prefix="m6struktur-")
     os.makedirs(out, exist_ok=True)
@@ -565,6 +914,12 @@ def main() -> None:
         reset_window(rep, browser, d, out)
         reset_nojs(rep, browser, d)
         phone(rep, browser, d, out)
+        gilt(rep, browser, d, out)
+        picker(rep, browser, d)
+        names(rep, browser, d, out)
+        caps(rep, browser, d)
+        parts(rep, browser, d, out)
+        newsec(rep, browser, d, out)
     print("скриншоты:", out)
     rep.finish("fb33_m6_struktur_stand")
 
