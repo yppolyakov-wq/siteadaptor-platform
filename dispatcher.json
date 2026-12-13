@@ -96,7 +96,10 @@
   "23b",
   "23st"
  ],
- "current": {},
+ "current": {
+  "session": "session_01L61ZS2nD2hHYiqwEm2vtxj",
+  "slice": "23r2"
+ },
  "decisions": [
   {
    "date": "2026-12-12",
