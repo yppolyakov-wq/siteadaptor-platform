@@ -274,7 +274,6 @@ def test_24j_photo_patch_writes_only_config_and_busts_cache(tmp_path, settings, 
 # ───────── 24k: пресет страницы выравнивает переводы блоков (realign_block_overlays) ─────────
 
 
-@pytest.mark.xfail(strict=True, reason="24k: до кода")
 def test_24k_preset_keeps_owner_translation_on_owner_block():
     from apps.core import page_presets
     from apps.tenants import siteconfig
@@ -307,7 +306,6 @@ def test_24k_preset_keeps_owner_translation_on_owner_block():
 # ───────── 24l: доска KDS — контраст и цели 44 px ─────────
 
 
-@pytest.mark.xfail(strict=True, reason="24l: до кода")
 def test_24l_kds_contrast_and_targets():
     board = (TPL / "orders" / "_kitchen_board.html").read_text(encoding="utf-8")
     page = (TPL / "orders" / "kitchen.html").read_text(encoding="utf-8")

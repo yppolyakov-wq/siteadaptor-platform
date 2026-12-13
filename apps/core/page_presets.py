@@ -395,6 +395,11 @@ def apply_page_preset(cfg, host, preset_id, tenant=None):
         pb[host] = rows
     else:
         pb.pop(host, None)
+    from apps.tenants import siteconfig
+
+    # FB-33 24k (LB-2 §11.7): блоки пресета заменены, блоки владельца сдвинулись — переводы едут за
+    # своим блоком, а не за позицией (до замены списка: `cfg` ещё со старыми блоками хоста)
+    siteconfig.realign_block_overlays(cfg, new_page_blocks=pb)
     cfg["page_blocks"] = pb
     for key, value in (preset.get("flat") or {}).items():
         cfg[key] = value
