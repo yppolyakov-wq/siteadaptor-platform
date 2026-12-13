@@ -61,14 +61,12 @@ def band_html(cfg):
         return tpl.render(ctx)
 
 
-@pytest.mark.xfail(strict=True, reason="23n: код ещё не написан")
 def test_required_textarea_question_sends_band_to_full_form():
     out = _view(_cfg(custom=[LONG_REQ]))
     assert out["band_full"] is True
     assert out["band_custom"] == []
 
 
-@pytest.mark.xfail(strict=True, reason="23n: код ещё не написан")
 def test_required_details_field_sends_band_to_full_form():
     """«Details» — абзац полной формы: обязательный не сжимается в однострочное поле полосы."""
     out = _view(_cfg(mode={"description": "req"}))
@@ -82,7 +80,6 @@ def test_optional_textarea_keeps_slim_band():
     assert [q["id"] for q in out["band_custom"]] == ["q3"]
 
 
-@pytest.mark.xfail(strict=True, reason="23n: код ещё не написан")
 def test_band_with_required_textarea_renders_link_not_field():
     html = band_html(_cfg(custom=[LONG_REQ]))
     assert "<textarea" not in html
@@ -91,7 +88,6 @@ def test_band_with_required_textarea_renders_link_not_field():
     assert 'href="/anfrage/"' in html
 
 
-@pytest.mark.xfail(strict=True, reason="23n: код ещё не написан")
 @pytest.mark.parametrize(
     "cfg",
     [_cfg(custom=[LONG_REQ]), _cfg(mode={"photos": "req"})],

@@ -12,7 +12,7 @@ PAGE_BLOCK_HOSTS-страниц. Гейт по модулю jobs: выключе
 <section class="mb-10 rounded-2xl p-6 md:p-8 text-white" style="background: var(--accent, #4f46e5);" data-anfrage-band>
   <h2 class="text-xl md:text-2xl font-bold">{% trans "Planen Sie Ihr nächstes Event?" %}</h2>
   <p class="text-white/80 text-sm mb-4">{% trans "Tell us what you need — we'll send you a quote." %}</p>
-  {% if ff.band_full %}<a href="{% url 'storefront-anfrage' %}" class="inline-block rounded-lg bg-white px-5 py-2 font-semibold" style="color: var(--accent, #4f46e5);">{% trans "Request a quote" %}</a>{% else %}<form method="post" action="{% url 'storefront-anfrage' %}" class="flex flex-wrap items-end gap-3">
+  {% if ff.band_full %}<a href="{% url 'storefront-anfrage' %}" class="inline-flex min-h-[44px] items-center rounded-lg bg-white px-5 py-2 font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white" style="color: var(--accent, #4f46e5);">{% trans "Request a quote" %}</a>{% else %}<form method="post" action="{% url 'storefront-anfrage' %}" class="flex flex-wrap items-end gap-3">
     {% csrf_token %}{% portal_attribution_fields %}
     <input type="hidden" name="title" value="{% trans 'Event-Anfrage' %}">
     <input type="text" name="website" tabindex="-1" autocomplete="off" class="hidden" aria-hidden="true">
