@@ -780,18 +780,16 @@ def without_legacy_key(cfg: dict, path: tuple[str, ...]) -> dict:
 
 
 @with_legacy
-def drop_plan(raw: dict, views, skip=frozenset()) -> tuple[dict, list[tuple], list[tuple]]:
+def drop_plan(raw: dict, views) -> tuple[dict, list[tuple], list[tuple]]:
     """Какие старые коды можно снять: по одному, и только если вид всех поверхностей
     (`views(cfg)` — оси при ЧТЕНИИ старых кодов, как при откате `PAGE_LEGACY_READ=1`) без
     ключа тот же, что с ним, — значит, вид уже держат строки (данные перенесены). Иначе ключ
-    остаётся («не перенесено»). Адреса из `skip` не трогаются и не считаются ни там, ни там.
+    остаётся («не перенесено»).
     → (новые настройки, снятые адреса, оставленные адреса)."""
     out = copy.deepcopy(raw)
     want = views(out)
     dropped, kept = [], []
     for path in legacy_keys(raw):
-        if path in skip:
-            continue
         candidate = without_legacy_key(out, path)
         if views(candidate) == want:
             out = candidate
@@ -854,11 +852,10 @@ class DropOutcome:
     nested: list[str] = field(default_factory=list)
     #: итоги сброса кэша витрины после коммита (`False` — не сброшен)
     cache: list[bool] = field(default_factory=list)
-    #: ключи групп со своей структурой — ждут 18d-1 (шаблон группы без хоста не перенесён)
-    waiting: list[str] = field(default_factory=list)
     #: ключи групп без акций — перенос их не переносит (`orphan:`), решает владелец
     orphans: list[str] = field(default_factory=list)
-    #: ключи встроенных типов с акциями — перенос их не поддерживает (18d-1/B3), ключ цел
+    #: ключи встроенных типов с акциями — перенос их не поддерживает (B3, roadmap
+    #: `20-m7e-sys-style`), ключ цел
     builtin: list[str] = field(default_factory=list)
     #: снятые с `drop_orphans` ключи групп без акций («снято (группа без акций)»)
     dropped_orphans: list[str] = field(default_factory=list)
@@ -891,7 +888,7 @@ def _drop_objects(tenant):
 def _live_builtins(tenant) -> frozenset:
     """Встроенные типы (`sys:*`), у которых есть акции (любого статуса). Перенос встроенные типы
     не переносит (`migrate_groups` берёт группы из `Promotion.group`): стиль типа без своих акций
-    у него — `orphan:`, с акциями — «перенос не поддерживает» (18d-1/B3, ревью-3 №2)."""
+    у него — `orphan:`, с акциями — «перенос не поддерживает» (B3, `20-m7e-sys-style`, ревью-3 №2)."""
     from django_tenants.utils import schema_context
 
     from apps.promotions import promo_types
@@ -916,12 +913,14 @@ def drop_tenant(tenant, *, apply: bool = False, drop_orphans: bool = False) -> D
     сайта под блокировкой, сверка «настройки и объекты не менялись» (иначе — заново), снимок
     тронутых ключей (`drop_undo_tenant`), событие аудита — обязательное (сбой — откат всей
     схемы, а не тихий ROLLBACK). Без `apply` — только отчёт. Битые настройки —
-    `BrokenConfig` (сайт не тронут). Ключи групп со своей структурой не снимаются (ждут 18d-1),
-    ключи групп без акций (как у переноса — `orphan:`, в т.ч. встроенный тип без своих акций) —
-    тоже (решает владелец), а с `drop_orphans` снимаются вместе с перенесёнными под тем же
+    `BrokenConfig` (сайт не тронут). Ключ группы со своей структурой снимается обычной сверкой
+    (18d-1, стопка 23): группа с отметкой свой код не читает (`promo_parts.group_parts`), вид
+    держат строки её копии — с ключом и без него он один. Ключи групп без акций (как у
+    переноса — `orphan:`, в т.ч. встроенный тип без своих акций) не снимаются (решает
+    владелец), а с `drop_orphans` снимаются вместе с перенесёнными под тем же
     снимком (экран типов акций такие группы не показывает, при `PAGE_LEGACY_READ=0` их стиль
     посетитель уже не видит). Встроенный тип с акциями перенос не поддерживает — ключ цел
-    (`builtin`, 18d-1/B3).
+    (`builtin`, B3, roadmap `20-m7e-sys-style`).
 
     Внутри чужой внешней транзакции (`atomic` вокруг вызова) итог — DROPPED до её коммита:
     коммит и откат решает она, сброс кэша отложен (`deferred`, `cache` пуст)."""
@@ -943,12 +942,10 @@ def drop_tenant(tenant, *, apply: bool = False, drop_orphans: bool = False) -> D
             return outcome
         objects = _drop_objects(tenant)
         idx, promos = objects
-        waiting = {p for p in paths if p[0] == "promo_groups" and p[1] in idx.marked_groups}
         groups = page_axes_residue.view_groups(before, idx)  # набор — по исходным настройкам
         new, dropped, kept = drop_plan(
             before,
             lambda cfg, i=idx, p=promos, g=groups: page_axes_residue.views(cfg, i, p, g),
-            skip=waiting,
         )
         # ревью-3 №2: «сирота» — как у переноса (`orphan:`): группа не из `Promotion.group`, в
         # т.ч. встроенный тип без своих акций; встроенный тип с акциями — отдельная строка
@@ -957,7 +954,6 @@ def drop_tenant(tenant, *, apply: bool = False, drop_orphans: bool = False) -> D
         groups_kept = [p for p in kept if p[0] == "promo_groups"]
         orphans = [p for p in groups_kept if p[1] not in live]
         builtin = [p for p in groups_kept if p[1] in builtins and p[1] not in idx.groups]
-        outcome.waiting = [key_label(p) for p in sorted(waiting)]
         outcome.kept = [key_label(p) for p in kept if p not in orphans and p not in builtin]
         outcome.builtin = [key_label(p) for p in builtin]
         if drop_orphans:  # ревью-2 №3: решение владельца — снять вместе с перенесённым

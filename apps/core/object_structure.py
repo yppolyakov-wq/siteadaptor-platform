@@ -2471,6 +2471,8 @@ def candidate(config, r: Ref, obj, *, legacy: bool = False) -> dict:
         i18n = _merge_i18n(i18n, tr)
         host_key = shared_host(norm, r.kind) if r.kind != "promo_group" else "promo_group"
         rows = canonical_rows(host_key, rows)
+        if r.kind == "promo_group":
+            rows = _with_group_code(norm, r, rows, legacy)
         ids = {x["id"] for x in rows if x.get("id")}
         i18n = {
             lang: {k: v for k, v in per.items() if k in ids}
@@ -2483,6 +2485,41 @@ def candidate(config, r: Ref, obj, *, legacy: bool = False) -> dict:
         "settings": _shared_settings(norm, r.kind),
         "i18n": i18n,
     }
+
+
+def _with_group_code(norm: dict, r: Ref, rows: list, legacy: bool) -> list:
+    """18d-1 (стопка 23, решение №13 A): строки копии группы акций несут её вид. Свой код
+    шаблона группы (`promo_groups[key].style`) у страницы с отметкой не читается
+    (`promo_parts.group_parts`), поэтому кандидат записывает оси строками — каждую
+    (`explicit`: копия лежит вместо общих строк, образец — `page_axes_objects.migrate_groups`).
+    `legacy=True` — вид старого пути (код читается, даже когда витрина его уже не читает);
+    иначе — текущий режим чтения (`PAGE_LEGACY_READ=0`: кода страница не показывает, строки
+    прежние). Без своего действующего кода строки не меняются. Вид строками не записать:
+    переносу — `ValueError` (объект пропускается как `invalid`), «своей копии» — строки без
+    кода и запись в журнал."""
+    import contextlib
+
+    from apps.core import page_axes_migration as pam
+    from apps.core import page_parts as pp
+    from apps.promotions import group_styles, promo_parts
+
+    with pam.legacy_view(True) if legacy else contextlib.nullcontext():
+        if pam.is_objects_blind():
+            return rows
+        if not group_styles.group_style(r.key, norm.get("promo_groups"), ""):
+            return rows
+        target = promo_parts.group_parts(norm, r.key)
+    out = pp.rows_with(promo_parts.PROMO_GROUP, rows, target, explicit=True)
+    if out is not None:
+        out = canonical_rows("promo_group", out)
+        if pp.effective_rows(promo_parts.PROMO_GROUP, out) != target:
+            out = None  # каноническая форма сняла строку оси — вид не тот
+    if out is None:
+        if legacy:
+            raise ValueError("promo_group: group template code does not fit into rows")
+        _warn_once(r.kind, r.key, "group template code does not fit into rows — copy without it")
+        return rows
+    return out
 
 
 def inherit_body(config, r: Ref) -> dict:

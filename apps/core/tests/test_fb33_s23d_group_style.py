@@ -125,7 +125,6 @@ def _styled(site, **extra):
 # ───────── кандидат ─────────
 
 
-@pytest.mark.xfail(strict=True, reason="23d: поведения ещё нет — замок до кода")
 def test_legacy_candidate_carries_group_code_into_rows(site):
     config = _styled(site)
     want = _old_view(config)
@@ -137,7 +136,6 @@ def test_legacy_candidate_carries_group_code_into_rows(site):
     assert [x["id"] for x in got["rows"] if x.get("id")] == ["pb-s"]
 
 
-@pytest.mark.xfail(strict=True, reason="23d: поведения ещё нет — замок до кода")
 def test_legacy_candidate_keeps_host_blocks_and_adds_the_code(site):
     promo(group=KEY)
     host = _host(KEY)
@@ -214,7 +212,6 @@ def test_own_copy_without_legacy_read_has_no_code(site, settings):
     assert _row_view(got["rows"]) == _shown(config)
 
 
-@pytest.mark.xfail(strict=True, reason="23d: поведения ещё нет — замок до кода")
 def test_own_copy_with_legacy_read_carries_the_code(site, settings):
     """A2 при `PAGE_LEGACY_READ=1`: страница показывает код — копия его несёт."""
     settings.PAGE_LEGACY_READ = True
@@ -238,14 +235,17 @@ def test_page_reset_to_shared_does_not_resurface_the_template(site, settings, fl
     assert _shown(config).view == ""
 
 
-@pytest.mark.xfail(strict=True, reason="23d: поведения ещё нет — замок до кода")
 def test_block_translations_survive_by_id(site):
     promo(group=KEY)
     host = _host(KEY)
     config = {
         "page_blocks": {host: [text_block("pb-g", "Gruppe"), text_block("pb-h", "Zwei")]},
         "promo_groups": {KEY: "magazin"},
-        "i18n": {"en": {"page_blocks": {host: [{"title": "Group"}, {"title": "Two"}]}}},
+        "i18n": {
+            "en": {
+                "page_blocks": {host: [{"data": {"title": "Group"}}, {"data": {"title": "Two"}}]}
+            }
+        },
     }
     set_config(site, **config)
     plain = {k: v for k, v in config.items() if k != "promo_groups"}
@@ -258,7 +258,6 @@ def test_block_translations_survive_by_id(site):
     assert _row_view(got["rows"]).view == "magazin"
 
 
-@pytest.mark.xfail(strict=True, reason="23d: поведения ещё нет — замок до кода")
 def test_untransferable_code_raises_for_the_migration_and_is_dropped_for_the_copy(
     site, settings, monkeypatch, caplog
 ):
@@ -279,7 +278,6 @@ def test_untransferable_code_raises_for_the_migration_and_is_dropped_for_the_cop
 # ───────── перенос M6 ─────────
 
 
-@pytest.mark.xfail(strict=True, reason="23d: поведения ещё нет — замок до кода")
 def test_migration_writes_the_group_view_and_the_page_shows_it(site, sm):
     config = _styled(site)
     want = _old_view(config)
@@ -295,7 +293,6 @@ def test_migration_writes_the_group_view_and_the_page_shows_it(site, sm):
     assert not sm.residue_schema(site).residue
 
 
-@pytest.mark.xfail(strict=True, reason="23d: поведения ещё нет — замок до кода")
 def test_migration_rerun_changes_nothing(site, sm):
     config = _styled(site)
     sm.migrate_schema(site)
@@ -307,7 +304,6 @@ def test_migration_rerun_changes_nothing(site, sm):
     assert _cfg(site) == config
 
 
-@pytest.mark.xfail(strict=True, reason="23d: поведения ещё нет — замок до кода")
 def test_one_broken_group_is_skipped_and_the_other_is_migrated(site, sm, monkeypatch):
     """Одна битая страница — `skipped` в отчёте, остальные перенесены; повтор — то же."""
     promo(group=KEY)
@@ -336,7 +332,6 @@ def test_one_broken_group_is_skipped_and_the_other_is_migrated(site, sm, monkeyp
     assert not again.own and not again.failed
 
 
-@pytest.mark.xfail(strict=True, reason="23d: поведения ещё нет — замок до кода")
 def test_group_with_only_draft_promotions_is_migrated_like_any_live_group(site, sm):
     """Правило `live_groups` не меняется: группа — любая непустая `Promotion.group`, статус
     акций не важен (черновики и завершённые тоже)."""
@@ -350,7 +345,6 @@ def test_group_with_only_draft_promotions_is_migrated_like_any_live_group(site, 
     assert _shown(config) == want
 
 
-@pytest.mark.xfail(strict=True, reason="23d: поведения ещё нет — замок до кода")
 def test_site_draft_is_not_touched(site, sm):
     """Неопубликованное: черновик сайта `_draft` ни перенос, ни снятие не трогают."""
     draft = {"promo_groups": {KEY: {"style": "countdown"}}}
@@ -376,7 +370,6 @@ def _own_group(site, key: str = KEY, style: str = "magazin") -> dict:
     return before
 
 
-@pytest.mark.xfail(strict=True, reason="23d: поведения ещё нет — замок до кода")
 def test_drop_takes_the_key_of_a_group_with_own_structure(site):
     before = _own_group(site)
     out, error = _run()
@@ -391,7 +384,6 @@ def test_drop_takes_the_key_of_a_group_with_own_structure(site):
     assert out.rstrip().endswith("Готово")
 
 
-@pytest.mark.xfail(strict=True, reason="23d: поведения ещё нет — замок до кода")
 def test_drop_rerun_is_a_noop(site):
     _own_group(site)
     _run("--apply")
@@ -403,7 +395,6 @@ def test_drop_rerun_is_a_noop(site):
     assert _cfg(site) == after
 
 
-@pytest.mark.xfail(strict=True, reason="23d: поведения ещё нет — замок до кода")
 def test_drop_undo_returns_the_group_key(site):
     before = _own_group(site)
     _run("--apply")
@@ -413,7 +404,6 @@ def test_drop_undo_returns_the_group_key(site):
     assert _cfg(site) == before
 
 
-@pytest.mark.xfail(strict=True, reason="23d: поведения ещё нет — замок до кода")
 def test_migrate_then_drop_keeps_the_view_and_both_reruns_are_noops(site, sm):
     """Порядок выката: перенос M6 → снятие ключей; вид группы тот же, повторы ничего не меняют."""
     config = _styled(site)

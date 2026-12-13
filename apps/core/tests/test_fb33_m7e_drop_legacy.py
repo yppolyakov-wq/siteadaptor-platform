@@ -385,17 +385,23 @@ def test_materialize_audit_failure_is_not_silent():
     assert _cfg(tenant) == raw
 
 
-def test_group_with_own_structure_keeps_its_key_waiting_for_18d1():
-    """№2: группа со своей структурой — шаблон группы без хоста перенос M6 не перевёл (18d-1,
-    стопка 23): ключ не снимается, строка «ждёт 18d-1», итог «Готово, ждут 18d-1: N»."""
+def test_group_with_own_structure_drops_its_key_after_18d1():
+    """№2, после 18d-1 (стопка 23, срез 23d; прежде — `…keeps_its_key_waiting_for_18d1`): группа
+    со своей структурой свой код не читает — ключ снимается обычной сверкой, строки «ждёт
+    18d-1» и итога «Готово, ждут 18d-1: N» больше нет; вид типа (`layout`) цел; `--undo`
+    возвращает ключ."""
     before = {"promo_groups": {"Sale": {"style": "magazin", "layout": {"preset": "cols3"}}}}
     tenant = TenantFactory(site_config=copy.deepcopy(before))
     _group_page("Sale")
     out, error = _run("--apply")
     assert error is None, out
+    assert _cfg(tenant) == {"promo_groups": {"Sale": {"layout": {"preset": "cols3"}}}}
+    assert "снято 1: promo_groups.Sale.style" in out
+    assert "18d-1" not in out
+    assert out.rstrip().endswith("Готово")
+    out, error = _run("--undo")
+    assert error is None, out
     assert _cfg(tenant) == before
-    assert "ждёт 18d-1" in out and "promo_groups.Sale.style" in out
-    assert "ждут 18d-1: 1" in out
 
 
 def test_group_without_promotions_is_a_manual_decision_not_untransferred():
@@ -435,8 +441,9 @@ def _promo(**kw):
 def test_drop_orphans_takes_only_orphans_not_live_groups_or_live_builtin_types():
     """Ревью-3 №1: охват `--drop-orphans` — только сироты. Живая группа с непереносимым стилем —
     «НЕ ПЕРЕНЕСЕНО»; встроенный тип с живой акцией (`sys:reservation`) перенос не поддерживает —
-    своя строка без подсказки про `materialize_page_axes`; группа со своей структурой — «ждёт
-    18d-1»; снимается только группа без акций; код ≠ 0."""
+    своя строка без подсказки про `materialize_page_axes`; группа со своей структурой свой код
+    не читает — её ключ снят обычной сверкой (18d-1, срез 23d; прежде — «ждёт 18d-1»); из
+    остальных снимается только группа без акций; код ≠ 0."""
     before = {
         "promo_groups": {
             "Live": {"style": "magazin"},
@@ -450,14 +457,16 @@ def test_drop_orphans_takes_only_orphans_not_live_groups_or_live_builtin_types()
     _group_page("Sale")
     out, error = _run("--apply", "--drop-orphans")
     groups = _cfg(tenant)["promo_groups"]
-    assert set(groups) == {"Live", "sys:reservation", "Sale"}, out
-    assert groups["Live"] == groups["sys:reservation"] == groups["Sale"] == {"style": "magazin"}
+    assert set(groups) == {"Live", "sys:reservation"}, out
+    assert groups["Live"] == groups["sys:reservation"] == {"style": "magazin"}
     kept = next(r for r in out.splitlines() if "НЕ ПЕРЕНЕСЕНО" in r)
     assert "promo_groups.Live.style" in kept and "sys:reservation" not in kept
     builtin = next(r for r in out.splitlines() if "встроенный тип" in r)
     assert "promo_groups.sys:reservation.style" in builtin
     assert "materialize_page_axes" not in builtin
-    assert "ждёт 18d-1" in out and "promo_groups.Sale.style" in out
+    assert "18d-1" not in out
+    dropped = next(r for r in out.splitlines() if ": снято 2:" in r)
+    assert "promo_groups.Sale.style" in dropped and "promo_groups.Weg.style" in dropped
     assert "снято (группа без акций) 1: promo_groups.Weg.style" in out
     assert error is not None and "встроенный тип" in str(error)
 
