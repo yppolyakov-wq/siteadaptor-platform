@@ -4,10 +4,10 @@
 Предыдущее состояние №3 — `scripts/dispatch_state.py show` на ветке `state/dispatcher` (уроки, решения).
 
 ## Стопка 23 (план `docs/fb33-stack23-plan-2026-12-09.md`, 28 срезов)
-- Ветка `claude/fb33-stack23`, верх `95be4d3` (23dr, §42), CI success (проверено №3).
-- `origin/main` = `ec418b4` (T-57) в ветку стопки не влит — вливает 23-25 первым пунктом.
+- Ветка `claude/fb33-stack23`, верх `f4a2db0` (23q, §43), CI success run 49087909239 (проверено №4).
+- `origin/main` = `ec418b4` (T-57) в ветку стопки НЕ влит: guard-digest.py отказал коммиту слияния (сравнивает с MERGE_HEAD, у стопки свой GUARD_DIGEST из 23a). Вопрос владельцу.
 - Принято 26: P0, 23s, 23m, 23r, 23y, 23t, 23i1, 23l, 23e, 23h, 23u, 23i2, 23i3, 23w, 23c, 23k (со слов №2), 23o3, 23a, 23x, 23v, 23o4, 23n, 23r2, 23d, 23p, 23dr (№3).
-- В работе: 23-25 `session_01L61ZS65kohQdEM6hQu8PNX`, ветка `claude/fb33-stack23-23q` (ID 23q): 23p-perm (website.edit ИЛИ marketing.edit), 23d-marked (б) флаг «решено, снять», возврат замка 23y `test_every_screen_caller_passes_the_tenant`; передача §43. Отчёт придёт №3 → перешлёт мне; приёмка за мной. На 07:45 — $4.55, 186 тыс.
+- ПРИНЯТ 23q (23-25, 7,54 $, 230 тыс.; тесты: +test_fb33_s23q.py, +замок 23y, test_fb33_s23p.py — 2 случая теперь без обоих прав). Было: 23-25 `session_01L61ZS65kohQdEM6hQu8PNX`, ветка `claude/fb33-stack23-23q` (ID 23q): 23p-perm (website.edit ИЛИ marketing.edit), 23d-marked (б) флаг «решено, снять», возврат замка 23y `test_every_screen_caller_passes_the_tenant`; передача §43. Отчёт придёт №3 → перешлёт мне; приёмка за мной. На 07:45 — $4.55, 186 тыс.
 - Осталось: 23b (full) → 23st и закрытие (`stack_report.py --stack 23 --branch claude/fb33-stack23`, `stack_close.py`) → «своди» владельца здесь.
 - Вне плана: экран «Aktionstypen» (вопрос 1).
 
