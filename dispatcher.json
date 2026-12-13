@@ -2,7 +2,7 @@
  "stack": "23",
  "branch": "claude/fb33-stack23",
  "plan": "docs/fb33-stack23-plan-2026-12-09.md",
- "head": "bae2e510a",
+ "head": "01e665d32",
  "dispatcher": "session_01L61ZS4XkBfxoH3nSos9eHR",
  "tools": "session_01L61ZS5vvE9cTP9H95bUH9P",
  "slices": {
@@ -104,10 +104,7 @@
   "23b",
   "23st"
  ],
- "current": {
-  "session": "session_01L61ZS5bKmiCNwpCSH7CD34",
-  "slice": "23p"
- },
+ "current": {},
  "decisions": [
   {
    "date": "2026-12-12",
@@ -198,5 +195,5 @@
    "text": "23r2 снял замок 23y test_every_screen_caller_passes_the_tenant (AST-сверка) — вернуть отдельной правкой или оставить"
   }
  ],
- "updated": "2026-12-13 05:15 UTC"
+ "updated": "2026-12-13 06:24 UTC"
 }
