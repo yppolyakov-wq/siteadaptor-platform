@@ -161,8 +161,8 @@ django-storages (S3/Hetzner), Caddy 2 (on-demand TLS). Python 3.12, менедж
   состав якорей сайдбара ЗАМОРОЖЕН замком (мораторий владельца).
 - Замечания «на будущее»/отложенные решения — сразу в `docs/roadmap-next-sprints.md`
   §«Отложено / заметки на будущее» (чтобы не терять между сессиями).
-- **Everything Claude Code (ECC)** — копией в репозитории: 15 агентов в `.claude/agents/`, 24
-  скилла в `.claude/skills/` (плагины облачные сессии не загружают). Общие правила ECC сняты
+- **Everything Claude Code (ECC)** — копией в репозитории: 14 агентов в `.claude/agents/`, 18
+  скиллов в `.claude/skills/` (маркетинговые — в `docs/ecc/parked/`, T-58) (плагины облачные сессии не загружают). Общие правила ECC сняты
   (T-13.0) — действуют `.claude/rules/` и этот файл; состав и причины — `docs/ecc/README.md`.
 - **Проектные скиллы `sa-*` (T-13.2)** — `.claude/skills/sa-*` (increment, block-editor,
   storefront, cabinet-screen, i18n, deals-money, stand): выжимка «что звать, чего не делать, топ граблей». Грузить В
@@ -198,45 +198,14 @@ django-storages (S3/Hetzner), Caddy 2 (on-demand TLS). Python 3.12, менедж
   писать, какие проверки не доиграли.
 
 ## 6. Документация (docs/)
-- **`task-catalog.md`** — 🗂 ЕДИНАЯ КАРТА ID задач (создана 2026-07-03 по фидбэку
-  владельца). Правила: новая работа берёт ID из каталога ДО план-дока;
-  расширяется → углубляется (B1 → B1.1, не новая буква); семейства не плодить;
-  коллидирующие коды называть с семейством («идея B1», «архетип A4»).
-  Обновлять в том же коммите, что и build-log-строку.
-- **`build-log.md`** — 📜 хронология ВСЕХ завершённых задач (извлечена из §3
-  2026-06-22). Source of truth по сделанному; новые инкременты дописываем сюда.
-- **`audit-2026-06-22.md`** — срез состояния + оценка готовности (Stage 0/1/2/3,
-  архетипы A1–A9, модули M1–M23, риски). Периодически обновляем.
-- **`master-plan.md`** — 🧭 КАНОНИЧЕСКИЙ мастер-план (сводит vision+roadmap+verticals;
-  стадии: архетипы→100% + Phase 2 → глобальные функции; модули M1–M23; архитектурные
-  швы под миграции). Создан 2026-06-14. Верхний уровень планирования.
-- **`roadmap-next-sprints.md`** — операционный план (Sprint 5/4/6, Hardening, Phase 2 P2.x).
-- **`platform-core-architecture.md`** — архитектура ядра; `full-platform-vision.md`
-  (северная звезда, модули M1–M21, Phase 1–4+).
-- `references/patterns/` — state-machine, anti-oversell, notification-dedupe,
-  audit-log, soft-delete, cursor-pagination, webhook-hmac-signing,
-  csv-import-wizard, magic-link-auth.
-- `DEVELOPMENT-GUIDE.md`, `phase1-*.md`, `monetization-unit-economics.md`,
-  `hetzner-claude-code-setup.md`.
-- `billing-stripe-setup.md` — настройка Stripe (ключи, Price 39 €, webhook, §4
-  featured, §5 Connect/оплата клиента) в `.env.prod`.
-- **`external-integrations-backlog.md`** — 🔌 пункты бэклога, требующие ВНЕШНИХ
-  провайдеров (Stripe live, Resend, SMS, OTA-API, метапоиск, Shopify/Woo импорт, Ads,
-  Push/Wallet). «Внутреннее» делаем сначала; эти — на этапе внедрения (что подключить +
-  блокер владельца). Создан 2026-06-30.
-- **`micro-business-verticals.md`** — карта вертикалей DACH (потребности → полнота,
-  бэклог G1–G9, порядок retail-пакета и P2.5).
-- **`archetype-ux-execution-plan.md`** — 🧭 ПОШАГОВЫЙ план текущего этапа (витрина/UX +
-  «анти-Битрикс», Спринты A–F, по файлам/критериям/статусам). Идём строго по нему.
-- **`archetype-market-analysis.md`** — сводный рыночный анализ по архетипам A1–A9 +
-  «анти-Битрикс»-блюпринт; детальные отчёты — `market-analysis/*`.
-- **`project-memory.md`** — 🧠 решения владельца, единые точки истины в коде, открытое,
-  ops владельцу (собрано 2026-11-13 из истории этого файла).
-- **`pitfalls.md`** — грабли по темам + таблица «какой скилл/агент ECC брать» (§0).
-- **`claude-md-archive-2026-11-11.md`** — дословный срез §3 и §7 этого файла до сокращения.
-- `cabinet-glossary.md`, `cabinet-screen-dod.md`, `references/patterns/drawer.md` — термины
-  кабинета, чеклист нового экрана, контракт шторки.
-- `security-audit-report-2026-11-01.md` — отчёт SEC (§6–7 — актуальный ops-список).
+Что, где и кому читать — `docs/reading-map.md` (по ролям, областям и вопросам). Ключевые:
+`task-catalog.md` (единая карта ID: ID — до план-дока, подзадачи через точку, семейства не плодить;
+правится в коммите со строкой `build-log.md`), `build-log.md` (хронология сделанного),
+`project-memory.md` (решения владельца, единые точки, открытое, ops), `pitfalls.md` (грабли + §0
+«какой скилл/агент ECC»), `master-plan.md` и `roadmap-next-sprints.md` (планы, «Отложено»),
+`platform-core-architecture.md`, `external-integrations-backlog.md`, `billing-stripe-setup.md`,
+`cabinet-glossary.md` / `cabinet-screen-dod.md`, `references/patterns/`; архивы `CLAUDE.md` —
+`claude-md-archive-*.md`. Список сжат в T-58 (полный прежний — `claude-md-archive-2026-12-13.md`).
 
 ## 7. Дальше
 Очередь — `docs/task-catalog.md`; открытое и чьё решение нужно — `docs/project-memory.md` §1.

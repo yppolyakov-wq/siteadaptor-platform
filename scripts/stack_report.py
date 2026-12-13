@@ -37,7 +37,19 @@ REQUIRED = (
     ("находки ревью", r"находк\w+ ревью"),
     ("отчёт перехватчика", r"agent-guard"),
     ("отступления от плана", r"отступлени\w+|отклонени\w+"),
+    ("карты областей", r"Карты областей"),
 )
+#: часть, обязательная только в разделах от даты (T-59): закрытые раньше не правим задним числом.
+#: «Карты областей» заготовка ставит с T-57 (2026-12-12); требование — с первого дня после T-59.
+SINCE = {"карты областей": "2026-12-14"}
+_DATE = re.compile(r"\((\d{4}-\d{2}-\d{2})")
+
+
+def section_date(title: str) -> str:
+    """Дата раздела из шапки «… (2026-12-07…08)» — первая; без даты — пусто (раздел до правила)."""
+    m = _DATE.search(title)
+    return m.group(1) if m else ""
+
 
 #: раздел передачи: «## 18. Стопка 23, …» или задача с ID — «## 20. SE-5a.1, …» (T-46.2)
 _HEAD = re.compile(r"^## (\d+)\. (?:Стопка (\d+)\b|([A-Z][A-Za-z]*-\d[\w.]*\w))([^\n]*)$", re.M)
@@ -82,8 +94,12 @@ def sections(text: str) -> list[Section]:
     return out
 
 
-def missing(body: str) -> list[str]:
-    return [name for name, pattern in REQUIRED if not re.search(pattern, body, re.I)]
+def missing(body: str, date: str = "") -> list[str]:
+    return [
+        name
+        for name, pattern in REQUIRED
+        if (name not in SINCE or date >= SINCE[name]) and not re.search(pattern, body, re.I)
+    ]
 
 
 def check(text: str) -> list[str]:
@@ -91,7 +107,7 @@ def check(text: str) -> list[str]:
         f"§{s.number} ({_name(s.stack)}): нет части «{name}»"
         for s in sections(text)
         if s.closing and _enforced(s.stack)
-        for name in missing(s.body)
+        for name in missing(s.body, section_date(s.title))
     ]
 
 
@@ -100,7 +116,10 @@ def gaps(text: str, stack: int | str) -> list[str]:
     closing = [s for s in sections(text) if s.stack == stack and s.closing]
     if not closing:
         return [f"в передаче нет раздела закрытия {_name(stack).replace('стопка', 'стопки')}"]
-    return [f"§{closing[-1].number}: нет части «{name}»" for name in missing(closing[-1].body)]
+    return [
+        f"§{closing[-1].number}: нет части «{name}»"
+        for name in missing(closing[-1].body, section_date(closing[-1].title))
+    ]
 
 
 def _slice(subject: str, stack: int | str) -> str | None:
@@ -147,6 +166,19 @@ def _out(*cmd: str) -> str:
     return done.stdout
 
 
+def maps_line(drift: str) -> str:
+    """Строка заготовки о картах областей по выводу `map_drift.py` (T-57)."""
+    drift = drift.strip()
+    if not drift:
+        return "- **Карты областей.** не проверено: `scripts/map_drift.py` ничего не вывел — прогони сам."
+    if drift.startswith("карты не отстали"):
+        return "- **Карты областей.** ✓ " + drift + "."
+    return (
+        "- **Карты областей.** ✗ новых имён нет в картах — допиши карту области тем же коммитом (T-32):\n"
+        + "\n".join("  " + line for line in drift.splitlines())
+    )
+
+
 def draft(stack: int | str, branch: str, base: str) -> str:
     subjects = _out("git", "log", "--format=%s", f"{base}..origin/{branch}").splitlines()
     # журнал находок — из ветки стопки, а не из рабочего дерева
@@ -188,6 +220,8 @@ def draft(stack: int | str, branch: str, base: str) -> str:
         )
     guard = _out(sys.executable, str(ROOT / ".claude" / "hooks" / "agent-guard.py"), "--report")
     lines.append("- **Перехватчик `agent-guard`.** " + (guard.strip() or "журнала нет."))
+    drift = _out(sys.executable, str(ROOT / "scripts" / "map_drift.py"), "--base", base)
+    lines.append(maps_line(drift))
     lines.append(
         "- **Отступления от плана.** <впиши каждое: что, почему, чьё решение и где оно в ленте; "
         "изменение охраняемых эталонов и `GUARD_DIGEST` — только после сообщения владельца>"

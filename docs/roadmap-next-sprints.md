@@ -469,6 +469,7 @@ c) история броней (email-связка с Customer) → d) наст�
    (Places API) · B5/E-8 SMS · LLM-ключ для CM-5/A2 · A5/C3/AB-план — уже в anti-bitrix-плане.
 
 ## Отложено / заметки на будущее
+- **T-61-guard-rest** (ревью T-61, MEDIUM/LOW, было до T-61): перехватчик `.claude/hooks/guard-digest.py` — сбой `git diff` (нет HEAD, вне репозитория) даёт пустой дифф и пропуск (задумано «сбой не блокирует»; решить, отказывать ли); pathspec `*.py` и репозиторий берутся от cwd перехватчика, а не от `git -C X`/`cd X &&` команды; `git merge` с автокоммитом, `cherry-pick`, `rebase`, `commit-tree` мимо `_COMMIT`; два файла с отпечатком, взятым с разных сторон слияния, — ложный отказ. Предохранитель для честного исполнителя, не защита от злоумышленника.
 
 - **S23w-type-screen-standard** (ревью 23w MEDIUM-2, решение владельца 2026-12-11 «тип хранит Standard»): экран «Aktionstypen» (`promotions/views.py::_promo_type_rows`, пикер `tenant/_cardform_picker.html`) у типа с `card: standard` не отмечает ни одной плитки и не подписывает сводку — значение переживает сохранение (скрытое поле шлёт его как есть, замок `test_type_screen_save_keeps_standard_and_reset_drops_it`); своя плитка «Standard» рядом с «как на сайте» — на утверждение владельцу (канвас).
 - **S23w-type-screen-word** (ревью 23w, database MEDIUM-1): на экране «Aktionstypen» плитка «Standard» = `""` (как в Design), в окне блока «Standard» = базовая форма — одно слово, два смысла; разделить как в окне («Wie im Design (X)» + «Standard»), канвас владельцу.

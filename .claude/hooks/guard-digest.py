@@ -6,7 +6,7 @@ PreToolUse-перехватчик на Bash. `git commit`, в который и�
 пересчитал отпечаток сам, чтобы пройти проверку). Отказ снимается отметкой в самой команде —
 `COORDINATOR_GUARD_OK=1 git commit …`: это заявление координатора, что пересчёт согласован с
 владельцем. T-46: заявления мало — последнее сообщение владельца в ленте сессии должно содержать
-«эталоны меняй» (`owner_word.py`); агенту-исполнителю отказ всегда. Остальные команды проходят без ответа; сбой разбора работу не блокирует.
+«эталоны меняй» (`owner_word.py`); агенту-исполнителю отказ всегда. T-61: коммит слияния сравнивается с обеими сторонами — отпечаток, равный HEAD или MERGE_HEAD, не пересчёт. Остальные команды проходят без ответа; сбой разбора работу не блокирует.
 """
 
 import json
@@ -58,8 +58,10 @@ def _deny(reason: str) -> dict:
     }
 
 
-def decision(command: str, diff: str, payload: dict | None = None):
-    if not is_commit(command) or not changes_guard(diff):
+def decision(command: str, diff: str, payload: dict | None = None, changed: bool | None = None):
+    if not is_commit(command):
+        return None
+    if not (changes_guard(diff) if changed is None else changed):
         return None
     payload = payload or {}
     if payload.get("agent_id"):
@@ -82,22 +84,32 @@ def _merge_head() -> str:
     return done.stdout.strip() if done.returncode == 0 else ""
 
 
-def diff_base(merge_head: str) -> str:
-    """С чем сравнивать: при слиянии — с приходящей веткой (её отпечаток уже согласован там, где его
-    меняли; своя правка поверх неё останется видна), иначе — с HEAD (`git commit -a` берёт и
-    неиндексированное)."""
-    return merge_head or "HEAD"
+def diff_bases(merge_head: str) -> list[str]:
+    """С чем сравнивать. Обычный коммит — с HEAD (`git commit -a` берёт и неиндексированное). Слияние —
+    со своей стороной (HEAD) и с приходящей (MERGE_HEAD): отпечаток, равный любой из них, согласован там,
+    где его меняли (T-61: `main` в стопку со своим отпечатком; свод стопки 20 в `main` — приходящая).
+    Значение, которого нет ни у одной стороны, — пересчёт, прежнее требование слова владельца."""
+    return ["HEAD", merge_head] if merge_head else ["HEAD"]
 
 
-def _diff() -> str:
-    done = subprocess.run(
-        ["git", "diff", diff_base(_merge_head()), "-U0", "--", "*.py"],
-        capture_output=True,
-        text=True,
-        timeout=10,
-        check=False,
-    )
-    return done.stdout
+def _diff(base: str) -> str:
+    """Индекс против base (что возьмёт `git commit`) и рабочее дерево против base (`git commit -a`)."""
+    out = []
+    for extra in (["--cached"], []):
+        done = subprocess.run(
+            ["git", "diff", *extra, base, "-U0", "--", "*.py"],
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=False,
+        )
+        out.append(done.stdout)
+    return "".join(out)
+
+
+def guard_changed() -> bool:
+    """Строка отпечатка изменена против каждой стороны коммита."""
+    return all(changes_guard(_diff(base)) for base in diff_bases(_merge_head()))
 
 
 def main() -> int:
@@ -106,7 +118,7 @@ def main() -> int:
         command = str((payload.get("tool_input") or {}).get("command") or "")
         if not is_commit(command):
             return 0
-        found = decision(command, _diff(), payload)
+        found = decision(command, "", payload, changed=guard_changed())
     except Exception:  # noqa: BLE001 — сбой перехватчика не должен останавливать работу
         return 0
     if found:

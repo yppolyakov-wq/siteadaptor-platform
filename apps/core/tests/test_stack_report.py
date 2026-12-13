@@ -153,3 +153,42 @@ def test_stack_close_uses_the_task_id_as_the_label_and_checks_its_handoff():
     assert mod.default_label("23") == "FB-33 стопка 23"
     assert mod.handoff_gaps(NAMED, "SE-5a.1") == ["§20: нет части «расход»"]
     assert mod.handoff_gaps(HANDOFF, "22") == []  # закрыта до правила
+
+
+def test_draft_line_about_area_maps_names_missing_names_or_says_clean():
+    """T-57: `map_drift` в простом режиме никто не гонял — карты отставали всю стопку 23."""
+    sc = _mod()
+    clean = sc.maps_line("карты не отстали: новых имён в файлах карт нет")
+    assert clean.startswith("- **Карты областей.** ✓")
+    behind = sc.maps_line("docs/codemap-storefront.md:\n  `apps/core/card_forms.py`: `STANDARD`")
+    assert "✗" in behind and "`STANDARD`" in behind and "допиши карту" in behind
+    assert "не проверено" in sc.maps_line("")  # скрипт не отработал — не «чисто»
+
+
+def test_draft_runs_map_drift_from_the_stack_base():
+    src = (ROOT / "scripts" / "stack_report.py").read_text(encoding="utf-8")
+    assert '"map_drift.py"), "--base", base' in src
+
+
+# --- T-59: «Карты областей» — обязательная часть закрытия, с разделов после правила ----------
+
+MAPS = "- **Карты областей.** ✓ карты не отстали.\n"
+
+
+def test_area_maps_line_is_required_in_closing_sections_after_the_rule():
+    sc = _mod()
+    assert "карты областей" in [name for name, _ in sc.REQUIRED]
+    new = "## 20. Стопка 24, сессия 24-1 — код и закрытие (2026-12-14)\n\n" + FULL
+    assert sc.check(HANDOFF + "\n" + new) == ["§20 (стопка 24): нет части «карты областей»"]
+    assert sc.check(HANDOFF + "\n" + new + MAPS) == []
+    assert sc.gaps(HANDOFF + "\n" + new, 24) == ["§20: нет части «карты областей»"]
+
+
+def test_area_maps_line_is_not_required_in_sections_closed_before_the_rule():
+    sc = _mod()
+    assert sc.check(HANDOFF) == []  # §19 от 2026-12-11 — до правила
+    assert sc.check(NAMED.replace("2026-12-12", "2026-12-13")) == [
+        "§20 (SE-5a.1): нет части «расход»"
+    ]
+    assert sc.section_date("## 16. Стопка 21, … (2026-12-07…08)") == "2026-12-07"
+    assert sc.section_date("без даты") == ""

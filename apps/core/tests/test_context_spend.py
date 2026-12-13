@@ -147,3 +147,72 @@ def test_brief_asks_the_simple_session_to_put_the_count_into_the_handoff():
     """Иначе замер остаётся в сессии, которую никто не читает."""
     brief = (ROOT / "scripts" / "session_brief.py").read_text(encoding="utf-8")
     assert brief.count("scripts/context_spend.py") >= 1
+
+
+# --- T-58 (2026-12-13): из чего вход первого шага ------------------------------------------------
+
+
+def _att(kind, **kw):
+    return {"type": "attachment", "attachment": {"type": kind, **kw}}
+
+
+def test_input_parts_split_tools_rules_and_skill_listing(tmp_path):
+    mod = _mod()
+    root = mod.ROOT
+    rows = [
+        _att(
+            "prompt_snapshot",
+            systemPrompt="s" * 100,
+            tools=[{"name": "Bash", "d": "x" * 50}, {"name": "mcp__remote__send", "d": "y" * 70}],
+        ),
+        _att("instructions", files=[{"path": f"{root}/CLAUDE.md", "content": "к" * 300}]),
+        _att("skill_listing", content="- sa-increment: цикл\n- anthropic-skills:pdf: PDF files\n"),
+        _att("agent_listing_delta", addedLines=["- planner: план"]),
+        _assistant([{"type": "text", "text": "ok"}], read=10),
+        _att("task_reminder", text="z" * 999),  # после первого ответа — не вход
+    ]
+    parts = dict(mod.input_parts(rows))
+    assert parts["CLAUDE.md"] == 300
+    assert parts["системный промпт среды"] > 100
+    assert "схемы инструментов: встроенные" in parts and "схемы инструментов: remote" in parts
+    assert parts["описания скиллов репозитория (.claude/skills)"] == len("- sa-increment: цикл\n")
+    assert parts["описания скиллов среды"] == len("- anthropic-skills:pdf: PDF files\n")
+    assert "описания агентов" in parts
+    assert not any("task_reminder" in name for name in parts)
+
+
+def test_input_parts_strip_the_root_even_if_its_name_repeats(tmp_path, monkeypatch):
+    mod = _mod()
+    root = tmp_path / "siteadaptor-platform" / "siteadaptor-platform"  # как в CI
+    monkeypatch.setattr(mod, "ROOT", root)
+    rows = [_att("instructions", files=[{"path": f"{root}/CLAUDE.md", "content": "x"}])]
+    assert dict(mod.input_parts(rows)) == {"CLAUDE.md": 1}
+
+
+def test_input_report_is_a_short_table_and_handles_no_journal():
+    mod = _mod()
+    assert "нет" in mod.input_report(None)
+    text = mod.input_report(
+        [_att("instructions", files=[{"path": "CLAUDE.md", "content": "x"}])], 100_000
+    )
+    assert text.startswith("Вход первого шага: 100 тыс.") and "| CLAUDE.md |" in text
+
+
+def test_input_flag_prints_the_split(tmp_path, capsys):
+    path = _journal(tmp_path, [_att("instructions", files=[{"path": "CLAUDE.md", "content": "x"}])])
+    _mod().main([str(path), "--input"])
+    assert "Вход первого шага" in capsys.readouterr().out
+
+
+def test_piecewise_reads_name_the_file_they_read():
+    # T-58: «sed» без файла не говорит, ЧТО читали кусками
+    cat = _mod().category
+    assert cat("Bash", {"command": "sed -n 18,40p docs/fb33-handoff-2026-11-24.md"}) == (
+        "sed docs/fb33-handoff-2026-11-24.md"
+    )
+    assert (
+        cat("Bash", {"command": "grep -n 'def x' apps/core/fsm.py | head"})
+        == "grep apps/core/fsm.py"
+    )
+    assert cat("Bash", {"command": "grep -rn foo apps/"}) == "grep"  # каталог — без файла
+    assert cat("Bash", {"command": "git log --oneline -1"}) == "git"

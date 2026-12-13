@@ -268,7 +268,7 @@ def check(slices: list[Slice], exists=on_disk) -> list[str]:
                 out.append(
                     f"{s.name}: файлы записаны без бэктиков («{s.own_text[:40]}») — программа их не видит"
                 )
-        for f in s.own:
+        for f in {f.path: f for f in s.own}.values():  # файл с двумя диапазонами — одна строка
             if any(r.matches(f.path) or f.matches(r.path) for r, _ in reserved):
                 out.append(
                     f"{s.name}: {f.path} — общий файл, его правит только координатор на верхушке"
@@ -513,6 +513,15 @@ def names_slice(subject: str, name: str) -> bool:
     return re.search(rf"(?<![\w-]){re.escape(name)}(?![\w-])", subject) is not None
 
 
+def credited(subject: str, names: list[str]) -> list[str]:
+    """Каким срезам засчитать коммит. Срез, названный в теме ДО первого двоеточия, — владелец; ID
+    после двоеточия — пояснение («23v: … в замке P0», «23r2: … снята сверка 23y»), не приписка
+    (T-59: стопка 23 так получила «вне плана» у P0 и 23y). До двоеточия срезов нет — вся тема."""
+    head = subject.partition(":")[0]
+    owners = [n for n in names if names_slice(head, n)]
+    return owners or [n for n in names if names_slice(subject, n)]
+
+
 def _commits(args: list[str], root: pathlib.Path = ROOT) -> list[tuple[str, str, list[str]]]:
     """(sha7, тема, файлы) коммитов ветки среза. `--first-parent`: коммиты, пришедшие слиянием
     (зависимость вторым родителем), — не срезу."""
@@ -612,8 +621,9 @@ def touched_by_slice(
                 "подтянуть: git fetch origin 'refs/heads/claude/*:refs/remotes/origin/claude/*'"
             )
             continue
-        own = [c for c in commits if names_slice(c[1], s.name)]
-        other = [c[0] for c in commits if not names_slice(c[1], s.name)]
+        names = [x.name for x in slices]
+        own = [c for c in commits if s.name in credited(c[1], names)]
+        other = [c[0] for c in commits if s.name not in credited(c[1], names)]
         files = {f for c in own for f in c[2]}
         if own:  # `git log` отдаёт новые первыми: последний в списке — первый коммит среза
             end = log_args(base, ref, deps, exists)[0]
@@ -669,11 +679,12 @@ def main() -> int:
         notes: list[str] = []
         touched, unreadable = touched_by_slice(slices, args.base, notes=notes)
         found += unreadable + verify(slices, touched, plan_path(args.plan), notes=notes)
-        for note in notes:
+        for note in dict.fromkeys(notes):
             print("· " + note)
         if skipped:
             # Срез без ветки сверить нечем — это не «чисто», а «не проверено».
             found.append("нет ветки для сверки (не проверено): " + ", ".join(skipped))
+    found = list(dict.fromkeys(found))  # T-59: одна находка — одной строкой
     for note in width_notes(slices):
         print("⚠ " + note)
     for p in found:
