@@ -203,8 +203,9 @@ def test_journal_rows_read_both_slice_formats():
         "| 2026-12-13 | FB-33 стопка 23 (23b) | дифф | x |\n"
         "| 2026-12-13 | FB-33 стопка 230 · 230a | дифф | x |\n"
         "| 2026-12-12 | SE-5a.1 · A | дифф | x |\n"
+        "| 2026-12-13 | FB-33 стопка 23 · 23c, 23d | дифф | x |\n"
     )
-    assert sc.journal_rows(journal, 23) == {"23b": 2, "23st": 1}
+    assert sc.journal_rows(journal, 23) == {"23b": 2, "23st": 1, "23c": 1}
     assert sc.journal_rows(journal, "SE-5a.1") == {"A": 1}
     log = ["FB-33 ст.23 23b: правки ревью", "FB-33 ст.23 23k: правки ревью"]
     assert sc.unjournalled(log, journal, 23) == ["23k"]
