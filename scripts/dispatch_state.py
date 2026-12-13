@@ -6,6 +6,7 @@
     uv run python scripts/dispatch_state.py slice 23k готов --session <id> --note "eb54aa9, CI зелёный"
     uv run python scripts/dispatch_state.py queue 23a 23d 23p         # порядок оставшихся срезов
     uv run python scripts/dispatch_state.py current <id сессии> 23o3 --waits "2 ответа владельца"
+    uv run python scripts/dispatch_state.py current <id сессии> --note "разведка, ID — после плана"  # без ID среза
     uv run python scripts/dispatch_state.py current --clear
     uv run python scripts/dispatch_state.py note решение|урок|вопрос "<текст>"
     uv run python scripts/dispatch_state.py close вопрос 1            # номер — из `show`
@@ -81,10 +82,14 @@ def set_queue(state, slice_ids):
     state["queue"] = list(dict.fromkeys(slice_ids))
 
 
-def set_current(state, *, session, slice_id, waits=None):
+def set_current(state, *, session, slice_id="", waits=None, note=None):
+    """Идущая сессия. Без ID среза (сессию запустили раньше, чем дали ID, T-59) — с заметкой, что она
+    делает; `problems` такую запись не считает противоречием, а запись со срезом заменяет её целиком."""
     state["current"] = {"session": session, "slice": slice_id}
     if waits:
         state["current"]["waits"] = waits
+    if note:
+        state["current"]["note"] = note
 
 
 def clear_current(state):
@@ -117,7 +122,7 @@ def problems(state):
         if state["slices"].get(slice_id, {}).get("status") == "готов":
             found.append(f"срез {slice_id} готов, но стоит в очереди")
     current = state["current"]
-    if current:
+    if current.get("slice"):
         status = state["slices"].get(current["slice"], {}).get("status")
         if status not in ("в работе", "ждёт владельца"):
             found.append(
@@ -172,7 +177,9 @@ def render(state, *, head=""):
     lines.append("")
     if current:
         waits = f" — ждёт: {current['waits']}" if current.get("waits") else ""
-        lines.append(f"идёт сессия {current['session']}, срез {current['slice']}{waits}")
+        what = f"срез {current['slice']}" if current.get("slice") else "ID среза ещё нет"
+        note = f" ({current['note']})" if current.get("note") else ""
+        lines.append(f"идёт сессия {current['session']}, {what}{note}{waits}")
     else:
         lines.append("идущей рабочей сессии нет")
     for title, key, numbered in (
@@ -271,6 +278,7 @@ def _parser():
     p.add_argument("session", nargs="?")
     p.add_argument("slice_id", nargs="?")
     p.add_argument("--waits")
+    p.add_argument("--note", help="что делает сессия без ID среза (T-59)")
     p.add_argument("--clear", action="store_true")
     p = sub.add_parser("note")
     p.add_argument("kind", choices=tuple(NOTE_KINDS))
@@ -304,13 +312,20 @@ def _change(args):
     if args.command == "current":
         if args.clear:
             return clear_current, "идущей сессии нет"
-        if not (args.session and args.slice_id):
-            raise SystemExit("current: нужны <id сессии> <срез> или --clear")
+        if not args.session or not (args.slice_id or args.note):
+            raise SystemExit(
+                "current: нужны <id сессии> <срез>, <id сессии> --note «что делает» "
+                "(ID среза ещё нет) или --clear"
+            )
         return (
             lambda s: set_current(
-                s, session=args.session, slice_id=args.slice_id, waits=args.waits
+                s,
+                session=args.session,
+                slice_id=args.slice_id or "",
+                waits=args.waits,
+                note=args.note,
             ),
-            f"идёт {args.slice_id}",
+            f"идёт {args.slice_id or args.session + ' (без ID среза)'}",
         )
     if args.command == "note":
         return (
