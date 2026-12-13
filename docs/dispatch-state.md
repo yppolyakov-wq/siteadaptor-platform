@@ -29,7 +29,7 @@
 
 ## Рабочие сессии (запущены №4)
 - cost-analysis `session_01L61ZS4hDSbCTvfjNcz9W8o` → `docs/cost-analysis-2026-12-13.md` (ветка dispatch-state).
-- T-59 `session_01L61ZS5uCJiQehg4UDgkrp2`, ветка `claude/t59-dispatch-tools` (пункты очереди 2, 3, 5).
+- T-59 `session_01L61ZS5uCJiQehg4UDgkrp2`, ветка `claude/t59-dispatch-tools` — ГОТОВ: `7a3afe5`, CI success (проверено), FF от main ок, 2,94 $. Ждёт «своди» владельца. Итог plan_check на ветке 23 после фикса: настоящие находки только 23a (app.css, site_home.html) и 23i2 (31 vs 18).
 - T-60 `session_01L61ZS2u4n5JYJdByuFYnVW`, ветка `claude/t60-push-guard` (пункт 4, сначала замер).
 - T-58 `session_01L61ZS43kSudkBVqxWSQmYt`, ветка `claude/t58-read-cost` (пункт 1).
 - cost-analysis — готово (`af1d2d8`, ≈1–2 $, со слов сессии).
