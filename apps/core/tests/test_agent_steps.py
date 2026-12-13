@@ -82,3 +82,19 @@ def test_cap_depends_on_the_role_and_model():
     )
     flagged = [ln for ln in text.splitlines() if "выше потолка" in ln]
     assert len(flagged) == 2 and "slice X" in " ".join(flagged) and "slice Y" in " ".join(flagged)
+
+
+# --- T-67 (2026-12-13): заголовок в нижнем регистре (§44) читается; таблица agent_reads — нет ------
+
+
+def test_lowercase_header_is_read_and_agent_reads_table_is_not():
+    m = _mod()
+    found = m.tables(
+        "| агент | шагов | контекст в конце |\n|---|---|---|\n"
+        "| исполнитель 23b | 120 | 200 тыс |\n"
+        "\n"
+        "| агент | модель | шагов | чтений до правки | карта | контекст в конце |\n|---|---|---|---|---|---|\n"
+        "| ревьюер | sonnet | 40 | 12 | да | 90 тыс |\n"
+    )
+    assert found == [[{"agent": "исполнитель 23b", "steps": 120, "context": 200_000}]]
+    assert m.tables(HANDOFF)[0][0]["steps"] == 157 + 117 + 127  # прежний заголовок с заглавной

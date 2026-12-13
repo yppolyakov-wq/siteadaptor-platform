@@ -141,8 +141,11 @@ def review_commits(subjects: list[str], stack: int | str) -> dict[str, int]:
 
 def journal_rows(journal: str, stack: int | str) -> dict[str, int]:
     out: collections.Counter = collections.Counter()
-    for name in re.findall(rf"^\|[^|]*\|\s*{re.escape(label(stack))} \(([^)]+)\)", journal, re.M):
-        out[name] += 1
+    # T-67: строка журнала пишет срез в скобках «… (23b)» или через точку «… · 23b»;
+    # после точки — те же символы, что в имени среза темы коммита (`_slice`)
+    pattern = rf"^\|[^|]*\|\s*{re.escape(label(stack))}(?: \(([^)]+)\)| · ([0-9A-Za-zА-Яа-я]+))"
+    for paren, dot in re.findall(pattern, journal, re.M):
+        out[paren or dot] += 1
     return dict(out)
 
 

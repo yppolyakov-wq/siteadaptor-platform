@@ -51,13 +51,19 @@ def _context(cell: str) -> int | None:
     return int(value * (1_000 if found.group(2) == "тыс" else 1_000_000))
 
 
+def _is_header(cells: list[str]) -> bool:
+    # T-67: регистр заголовка не важен (§44 передачи стопки 23 писал строчными), важен порядок столбцов —
+    # таблица `agent_reads.py` («агент | модель | шагов») сюда не попадает
+    return len(cells) >= 3 and cells[0].lower() == "агент" and cells[1].lower().startswith("шагов")
+
+
 def tables(text: str) -> list[list[dict]]:
     """Все таблицы шагов файла; каждая — список строк `agent`, `steps`, `context`."""
     out: list[list[dict]] = []
     current: list[dict] | None = None
     for line in text.splitlines():
         stripped = line.strip()
-        if stripped.startswith("|") and "Агент" in stripped and "Шагов" in stripped:
+        if stripped.startswith("|") and _is_header(_cells(stripped)):
             current = []
             out.append(current)
         elif current is not None and stripped.startswith("|"):
