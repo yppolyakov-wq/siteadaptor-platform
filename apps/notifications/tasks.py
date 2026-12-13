@@ -83,9 +83,11 @@ def retry_failed(*, now=None, limit=200) -> int:
     from django.db.models import Q
 
     from .models import Notification
+    from .services import ENQUEUE_FAILED
 
     now = now or timezone.now()
     requeued = 0
+    _fail_orphans(now)
     # Ревью волны 2: только свежие сбои (сутки) — после деплоя не рассылаем старые
     # напоминания/подтверждения; постоянные ошибки и пауза — в запросе, чтобы они не
     # занимали лимит выборки.
@@ -100,6 +102,9 @@ def retry_failed(*, now=None, limit=200) -> int:
             updated_at__lte=now - timedelta(minutes=10),
         )
         .exclude(permanent)
+        # FB-33 25b: строку, чью доставку не удалось поставить, повторяем только в окне от
+        # СОЗДАНИЯ — пометка свежая (сирота, повторный notify), а письмо давнее.
+        .exclude(last_error=ENQUEUE_FAILED, created_at__lt=now - RETRY_WINDOW)
         .order_by("updated_at")[:limit]
     )
     for n in rows:
@@ -129,10 +134,46 @@ def _requeue_row(n) -> bool:
         NotificationSM().apply(row, PENDING)
         nid, attempt, schema = str(row.id), row.attempts, connection.schema_name
         # Брокер снова недоступен — строка возвращается в FAILED (а не остаётся pending
-        # навсегда), проход идёт дальше (`services._enqueue`).
-        transaction.on_commit(lambda: services._enqueue(nid, schema, f"send:{nid}:retry{attempt}"))
-    return True
+        # навсегда), проход идёт дальше (`services._enqueue`). FB-33 25b: исход постановки —
+        # в счётчик прохода (в beat колбэк выполняется сразу на выходе из `atomic`; внутри
+        # чужой транзакции исхода ещё нет — считаем поставленной).
+        outcome = {}
+        transaction.on_commit(
+            lambda: outcome.setdefault(
+                "ok", services._enqueue(nid, schema, f"send:{nid}:retry{attempt}")
+            )
+        )
+    return outcome.get("ok", True)
 
+
+def _fail_orphans(now) -> None:
+    """FB-33 25b: сироты «pending + enqueue-failed» (пометка записана, статус — нет: строки
+    до D1, где это шло двумя шагами) → FAILED штатным переходом. Дальше их ведёт обычный
+    повтор с окном от создания строки; давние не досылаются."""
+    from django.db import transaction
+
+    from .models import Notification
+    from .services import ENQUEUE_FAILED
+
+    orphans = Notification.objects.filter(status=PENDING, last_error=ENQUEUE_FAILED).values_list(
+        "pk", flat=True
+    )[:ORPHAN_BATCH]
+    for pk in list(orphans):
+        try:
+            with transaction.atomic():
+                row = (
+                    Notification.objects.select_for_update()
+                    .filter(pk=pk, status=PENDING, last_error=ENQUEUE_FAILED)
+                    .first()
+                )
+                if row is not None:
+                    NotificationSM().apply(row, FAILED)
+        except Exception:  # noqa: BLE001 — одна строка не роняет проход
+            logger.exception("orphan notification %s not moved to failed", pk)
+
+
+#: FB-33 25b: сирот «pending + enqueue-failed» за один проход.
+ORPHAN_BATCH = 200
 
 #: FB-33 D1: pending дольше этого срока — доставка не была поставлена (старый сбой).
 STUCK_AFTER = __import__("datetime").timedelta(minutes=15)
@@ -154,6 +195,20 @@ def _report_stuck(now) -> None:
             "%s notification(s) stuck in pending for over %s min in schema %s (not re-sent)",
             stuck,
             int(STUCK_AFTER.total_seconds() // 60),
+            connection.schema_name,
+        )
+    # FB-33 25b: старые pending за окном повтора (доставка так и не поставлена — строки до
+    # D1) — тоже счётчиком, без досылки; до срока хранения содержимого (`purge_payloads`).
+    old = Notification.objects.filter(
+        status=PENDING,
+        updated_at__lt=now - RETRY_WINDOW,
+        created_at__gte=now - PAYLOAD_RETENTION,
+    ).count()
+    if old:
+        logger.warning(
+            "%s old pending notification(s) older than %s h in schema %s (never sent, not re-sent)",
+            old,
+            int(RETRY_WINDOW.total_seconds() // 3600),
             connection.schema_name,
         )
 

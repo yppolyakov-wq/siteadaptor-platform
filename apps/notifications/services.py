@@ -26,10 +26,11 @@ logger = logging.getLogger(__name__)
 ENQUEUE_FAILED = "enqueue-failed"
 
 
-def _enqueue(nid: str, schema: str, dedupe_key: str = "") -> None:
+def _enqueue(nid: str, schema: str, dedupe_key: str = "") -> bool:
     """Поставить доставку (зовётся после коммита). Сбой брокера — в лог и пометкой на
     строке, наружу не уходит: событие уже записано, вызывающий (сделка, вебхук, проход
-    повтора) не падает. `dedupe_key` — ключ задачи повтора (`tasks.retry_failed`)."""
+    повтора) не падает. `dedupe_key` — ключ задачи повтора (`tasks.retry_failed`).
+    → поставлена ли доставка (FB-33 25b: честный счётчик прохода повтора)."""
     try:
         send_notification.delay(
             dedupe_key=dedupe_key or f"send:{nid}", tenant_schema=schema, notification_id=nid
@@ -37,6 +38,8 @@ def _enqueue(nid: str, schema: str, dedupe_key: str = "") -> None:
     except Exception:  # noqa: BLE001 — любой отказ брокера; письмо не теряем молча
         logger.exception("notification %s not enqueued (schema %s)", nid, schema)
         _mark_enqueue_failed(nid, schema)
+        return False
+    return True
 
 
 def _mark_enqueue_failed(nid: str, schema: str) -> None:
