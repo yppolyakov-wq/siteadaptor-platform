@@ -4,7 +4,7 @@
 (`GUARD_DIGEST`: `golden_fb31p5`/`fb3016`/`fb31p3`) волна не переснимает, поэтому деталь тура и
 секции FAQ получают своё правилом `static/src/app.css` по уже существующей разметке; замок держит
 и исходник, и собранный `static/css/app.css`. Поведение (прокрутка к якорю, видимость кольца,
-размеры целей) — стенд `scripts/s24a_stand.py`.
+размеры целей) — стенд `scripts/fb33_s24a_stand.py`.
 """
 
 from __future__ import annotations
