@@ -214,6 +214,7 @@ FILE_ROWS = [
             _use("f3", "Bash", command="grep -n def apps/core/site_schema.py"),
             _use("f4", "Bash", command="cat a.py b.py"),
             _use("f5", "Bash", command="git log -3"),
+            _use("f6", "Bash", command="cat scripts/preflight.py"),
         ],
         read=10_000,
     ),
@@ -222,6 +223,7 @@ FILE_ROWS = [
     _result("f3", "s" * 700),
     _result("f4", "c" * 600),
     _result("f5", "g" * 50),
+    _result("f6", "p" * 800),
 ]
 
 
@@ -232,6 +234,7 @@ def test_reading_commands_are_split_by_target_file(tmp_path):
     assert files["docs/handoff.md"] == (9000, 2)  # знаков и кусков
     assert files["apps/core/site_schema.py"] == (700, 1)
     assert files["a.py"] == (300, 1) and files["b.py"] == (300, 1)  # вывод делится поровну
+    assert files["scripts/preflight.py"] == (800, 1)  # статья — скрипт, но файл читали cat
     assert summary.files[0][0] == "docs/handoff.md"
     assert dict(summary.spent)["sed"] == 9000  # статья по команде осталась
 

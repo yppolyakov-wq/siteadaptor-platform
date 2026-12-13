@@ -25,6 +25,8 @@ import typing
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 TOP = 15
+TOP_FILES = 5
+_GUARD = None
 OWN = "свои рассуждения и ответы"
 INBOX = "сообщения владельца и системы"
 _SCRIPT = re.compile(r"\bscripts/[\w./-]+\.(?:py|sh)\b")
@@ -66,6 +68,7 @@ class Summary(typing.NamedTuple):
     base: int = 0
     final: int = 0
     spent: tuple = ()
+    files: tuple = ()  # T-64: (файл, (знаков, кусков)) для sed/grep/cat/head/tail, по убыванию
 
 
 def read(path) -> list | None:
@@ -105,6 +108,8 @@ def summarize(rows) -> Summary:
     steps = base = final = 0
     spent = collections.Counter()
     calls = {}  # id вызова → статья
+    reads = {}  # id вызова → файлы, которые читала команда (T-64)
+    files = collections.defaultdict(lambda: [0, 0])
     seen = set()
     skill = ""  # текст скилла приходит сообщением следом за ответом вызова
     for row in rows:
@@ -123,6 +128,9 @@ def summarize(rows) -> Summary:
                 if block.get("type") == "tool_use":
                     name = category(block.get("name", "?"), block.get("input") or {})
                     calls[block.get("id")] = name
+                    if block.get("name") == "Bash":  # и `cat scripts/x.py` (статья — скрипт)
+                        command = (block.get("input") or {}).get("command", "")
+                        reads[block.get("id")] = [_short(f) for f in _guard().targets(command)]
                     if name.startswith("правка "):  # тело правки — тоже текст в контексте
                         spent[name] += len(json.dumps(block.get("input"), ensure_ascii=False))
                 else:
@@ -132,12 +140,36 @@ def summarize(rows) -> Summary:
             for block in blocks:
                 if block.get("type") == "tool_result":
                     name = calls.get(block.get("tool_use_id"), "ответ без вызова")
-                    spent[name] += _size(block.get("content"))
+                    size = _size(block.get("content"))
+                    spent[name] += size
+                    targets = reads.get(block.get("tool_use_id")) or ()
+                    for path in targets:  # вывод нескольких файлов делится поровну
+                        files[path][0] += size // len(targets)
+                        files[path][1] += 1
                     skill = name if name.startswith("скилл ") else skill
                 else:
                     spent[skill or INBOX] += _size(block.get("text") or "")
     ranked = tuple((name, size) for name, size in spent.most_common() if size)
-    return Summary(found=True, steps=steps, base=base, final=final, spent=ranked)
+    by_file = tuple(
+        (path, tuple(pair)) for path, pair in sorted(files.items(), key=lambda kv: -kv[1][0])
+    )
+    return Summary(found=True, steps=steps, base=base, final=final, spent=ranked, files=by_file)
+
+
+def _guard():
+    """Разбор «какой файл читает команда» — общий со сторожем чтения (`read-guard.py`, T-64)."""
+    global _GUARD
+    if _GUARD is None:
+        spec = importlib.util.spec_from_file_location(
+            "read_guard", ROOT / ".claude" / "hooks" / "read-guard.py"
+        )
+        _GUARD = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(_GUARD)
+    return _GUARD
+
+
+def _short(path: str) -> str:
+    return path.removeprefix(f"{ROOT}/")
 
 
 # T-58: вход первого шага по частям — из вложений журнала. Схемы инструментов и системный промпт среда
@@ -233,6 +265,14 @@ def report(summary: Summary, *, top: int = TOP) -> str:
         lines.append(
             f"| остальное ({len(rest)}) | {size / 1000:.1f} | {100 * size / total:.0f} % |"
         )
+    if summary.files:
+        lines += [
+            f"Читали файлы командами sed/grep/cat/head/tail (топ-{TOP_FILES}; много кусков — "
+            "звать `impact.py`/`codemap.py`, T-64):",
+            "| файл | тыс. знаков | кусков |",
+        ]
+        for path, (size, chunks) in summary.files[:TOP_FILES]:
+            lines.append(f"| {path} | {size / 1000:.1f} | {chunks} |")
     return "\n".join(lines)
 
 
