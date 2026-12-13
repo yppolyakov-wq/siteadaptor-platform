@@ -37,7 +37,19 @@ REQUIRED = (
     ("находки ревью", r"находк\w+ ревью"),
     ("отчёт перехватчика", r"agent-guard"),
     ("отступления от плана", r"отступлени\w+|отклонени\w+"),
+    ("карты областей", r"Карты областей"),
 )
+#: часть, обязательная только в разделах от даты (T-59): закрытые раньше не правим задним числом.
+#: «Карты областей» заготовка ставит с T-57 (2026-12-12); требование — с первого дня после T-59.
+SINCE = {"карты областей": "2026-12-14"}
+_DATE = re.compile(r"\((\d{4}-\d{2}-\d{2})")
+
+
+def section_date(title: str) -> str:
+    """Дата раздела из шапки «… (2026-12-07…08)» — первая; без даты — пусто (раздел до правила)."""
+    m = _DATE.search(title)
+    return m.group(1) if m else ""
+
 
 #: раздел передачи: «## 18. Стопка 23, …» или задача с ID — «## 20. SE-5a.1, …» (T-46.2)
 _HEAD = re.compile(r"^## (\d+)\. (?:Стопка (\d+)\b|([A-Z][A-Za-z]*-\d[\w.]*\w))([^\n]*)$", re.M)
@@ -82,8 +94,12 @@ def sections(text: str) -> list[Section]:
     return out
 
 
-def missing(body: str) -> list[str]:
-    return [name for name, pattern in REQUIRED if not re.search(pattern, body, re.I)]
+def missing(body: str, date: str = "") -> list[str]:
+    return [
+        name
+        for name, pattern in REQUIRED
+        if (name not in SINCE or date >= SINCE[name]) and not re.search(pattern, body, re.I)
+    ]
 
 
 def check(text: str) -> list[str]:
@@ -91,7 +107,7 @@ def check(text: str) -> list[str]:
         f"§{s.number} ({_name(s.stack)}): нет части «{name}»"
         for s in sections(text)
         if s.closing and _enforced(s.stack)
-        for name in missing(s.body)
+        for name in missing(s.body, section_date(s.title))
     ]
 
 
@@ -100,7 +116,10 @@ def gaps(text: str, stack: int | str) -> list[str]:
     closing = [s for s in sections(text) if s.stack == stack and s.closing]
     if not closing:
         return [f"в передаче нет раздела закрытия {_name(stack).replace('стопка', 'стопки')}"]
-    return [f"§{closing[-1].number}: нет части «{name}»" for name in missing(closing[-1].body)]
+    return [
+        f"§{closing[-1].number}: нет части «{name}»"
+        for name in missing(closing[-1].body, section_date(closing[-1].title))
+    ]
 
 
 def _slice(subject: str, stack: int | str) -> str | None:
