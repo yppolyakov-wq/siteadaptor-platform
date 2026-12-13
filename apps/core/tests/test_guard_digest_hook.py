@@ -165,3 +165,30 @@ def test_recalculation_staged_only_in_the_index_is_seen(tmp_path, monkeypatch):
     guard.write_text('GUARD_DIGEST = "aaa"\n', encoding="utf-8")
     monkeypatch.chdir(tmp_path)
     assert _mod().guard_changed()
+
+
+# --- 24o (T-61-guard-rest): сбой `git diff` — не пропуск ---------------------------------------------
+
+
+def _run_hook(cwd, command):
+    payload = json.dumps({"tool_input": {"command": command}, "transcript_path": ""})
+    done = subprocess.run(
+        ["python3", str(HOOK)], input=payload, cwd=cwd, capture_output=True, text=True, check=True
+    )
+    return json.loads(done.stdout) if done.stdout.strip() else None
+
+
+def test_failed_git_diff_is_denied_not_passed(tmp_path):
+    # вне репозитория (или без HEAD) `git diff` падает, пустой вывод раньше читался «отпечаток не менялся»
+    found = _run_hook(tmp_path, "git commit -m x")
+    assert found["hookSpecificOutput"]["permissionDecision"] == "deny"
+    assert "git diff" in found["hookSpecificOutput"]["permissionDecisionReason"]
+    # не коммит — без ответа
+    assert _run_hook(tmp_path, "git status") is None
+
+
+def test_failed_git_diff_raises_in_guard_changed(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    m = _mod()
+    with pytest.raises(m.DiffFailed):
+        m.guard_changed()

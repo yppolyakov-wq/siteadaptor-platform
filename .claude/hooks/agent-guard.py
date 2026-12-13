@@ -45,6 +45,7 @@ _SHORT_N = re.compile(r"^-[A-Za-z]*n[A-Za-z]*$")
 # опции pytest, у которых следующий аргумент — значение, а не путь
 _VALUE_OPTS = {"-k", "-m", "-p", "-n", "-o", "-c", "-W", "--deselect", "--ignore", "--rootdir"}
 _NARROW_PREFLIGHT = ("--slice", "--fast", "--plan")
+_ENV_BASE = re.compile(r"PREFLIGHT_BASE=['\"]?([^\s'\";&|]*)")
 
 NO_VERIFY = (
     "Отказ: коммит или пуш в обход перехватчиков (--no-verify / -n). Перехватчик упал — чини причину "
@@ -53,7 +54,7 @@ NO_VERIFY = (
 #: T-66: правило прогонов исполнителя — одно место правды; бриф (`scripts/session_brief.py`) берёт отсюда
 EXECUTOR_RUNS = (
     "исполнителю — `preflight.py --slice` или полный `uv run python scripts/preflight.py` (гейт с i18n — "
-    "до первого пуша) и свои файлы тестов поимённо (`pytest путь/test_x.py -n 0 --reuse-db`); pytest без "
+    "до первого пуша; база — только `origin/main` или ветка `origin/claude/…`, 24o) и свои файлы тестов поимённо (`pytest путь/test_x.py -n 0 --reuse-db`); pytest без "
     "файлов тестов или по каталогу вне `preflight` — отказ перехватчика `agent-guard` (T-42, T-66)"
 )
 WIDE = (
@@ -146,11 +147,32 @@ def _script(tokens: list[str]) -> str:
     return ""
 
 
+def _preflight_bases(tokens: list[str]) -> list[str]:
+    """Базы полного `preflight.py` в аргументах: `--base X`, `--base=X` (`PREFLIGHT_BASE=X` перед
+    командой `_segments` снимает — его ищет `_ENV_BASE` по всей строке)."""
+    out = []
+    for i, tok in enumerate(tokens):
+        if tok == "--base":
+            out.append(tokens[i + 1] if i + 1 < len(tokens) else "")
+        elif tok.startswith("--base="):
+            out.append(tok.split("=", 1)[1])
+    return out
+
+
+def _base_ok(base: str) -> bool:
+    """24o (T-66-preflight-base, решение владельца): полный preflight исполнителю — только с базой
+    `origin/main` или веткой (`origin/claude/…`); старый коммит раздувает набор почти до всех приложений."""
+    return base == "origin/main" or base.startswith("origin/claude/")
+
+
 def wide_run(command: str, dirs_ok: bool = False, preflight_ok: bool = False) -> bool:
     """Широкий ли прогон. `preflight_ok` — полный `preflight.py` не широкий (исполнителю, T-66)."""
     for tokens in _segments(command, subst=True):
         if _script(tokens).endswith("preflight.py"):
-            if not preflight_ok and not any(t in _NARROW_PREFLIGHT for t in tokens):
+            if any(t in _NARROW_PREFLIGHT for t in tokens):
+                continue
+            bases = _preflight_bases(tokens) + _ENV_BASE.findall(command)
+            if not preflight_ok or not all(_base_ok(b) for b in bases):
                 return True
             continue
         args = _pytest_args(tokens)

@@ -358,7 +358,7 @@ def test_event_is_recorded_when_the_session_folder_does_not_exist_yet(tmp_path):
     [
         "uv run python scripts/preflight.py",
         "uv run python scripts/preflight.py --base origin/main",
-        "PREFLIGHT_BASE=origin/x uv run python scripts/preflight.py 2>&1 | tail",
+        "PREFLIGHT_BASE=origin/claude/fb33-stack24 uv run python scripts/preflight.py 2>&1 | tail",
     ],
 )
 def test_full_preflight_is_allowed_to_the_executor_but_not_to_a_reviewer(command):
@@ -385,3 +385,27 @@ def test_brief_takes_the_executor_run_rule_from_the_hook():
     rule = _mod().EXECUTOR_RUNS
     assert "полный" in rule and "preflight.py" in rule
     assert brief.EXECUTOR_RUNS == rule
+
+
+# --- 24o (T-66-preflight-base): полный preflight со старой базой — широкий прогон --------------------
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "uv run python scripts/preflight.py --base 9fc9571",
+        "uv run python scripts/preflight.py --base=HEAD~40",
+        "PREFLIGHT_BASE=abc123 uv run python scripts/preflight.py",
+        "uv run python scripts/preflight.py --base",
+    ],
+)
+def test_full_preflight_with_a_foreign_base_is_denied_to_the_executor(command):
+    # ревью T-66: `--base <старый коммит>` раздувает набор почти до всех приложений (254/325 тыс. в 20d, 21-1)
+    m = _mod()
+    executor = {"agent_id": "e1", "agent_type": "general-purpose"}
+    found = m.decision({**executor, "tool_input": {"command": command}})
+    assert found["hookSpecificOutput"]["permissionDecision"] == "deny"
+    assert "origin/main" in found["hookSpecificOutput"]["permissionDecisionReason"]
+    # с `--slice` база любая — набор узкий
+    narrow = command.replace("preflight.py", "preflight.py --slice")
+    assert m.decision({**executor, "tool_input": {"command": narrow}}) is None

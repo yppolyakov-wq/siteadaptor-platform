@@ -6,7 +6,7 @@ PreToolUse-перехватчик на Bash. `git commit`, в который и�
 пересчитал отпечаток сам, чтобы пройти проверку). Отказ снимается отметкой в самой команде —
 `COORDINATOR_GUARD_OK=1 git commit …`: это заявление координатора, что пересчёт согласован с
 владельцем. T-46: заявления мало — последнее сообщение владельца в ленте сессии должно содержать
-«эталоны меняй» (`owner_word.py`); агенту-исполнителю отказ всегда. T-61: коммит слияния сравнивается с обеими сторонами — отпечаток, равный HEAD или MERGE_HEAD, не пересчёт. Остальные команды проходят без ответа; сбой разбора работу не блокирует.
+«эталоны меняй» (`owner_word.py`); агенту-исполнителю отказ всегда. T-61: коммит слияния сравнивается с обеими сторонами — отпечаток, равный HEAD или MERGE_HEAD, не пересчёт. Остальные команды проходят без ответа; сбой разбора работу не блокирует, а сбой `git diff` — отказ (24o).
 """
 
 import json
@@ -92,6 +92,18 @@ def diff_bases(merge_head: str) -> list[str]:
     return ["HEAD", merge_head] if merge_head else ["HEAD"]
 
 
+class DiffFailed(Exception):
+    """`git diff` не отработал (нет HEAD, вне репозитория): пустой дифф — не «отпечаток не менялся»."""
+
+
+DIFF_FAILED = (
+    "Отказ: перехватчик не смог сравнить коммит с HEAD (git diff: {err}), а без сравнения не видно, "
+    "меняется ли GUARD_DIGEST (24o, T-61-guard-rest: раньше сбой давал пропуск). Повторите коммит из "
+    "корня репозитория с готовым HEAD; если отпечаток правда меняется — с отметкой "
+    f"{MARK} после слова владельца «эталоны меняй»."
+)
+
+
 def _diff(base: str) -> str:
     """Индекс против base (что возьмёт `git commit`) и рабочее дерево против base (`git commit -a`)."""
     out = []
@@ -103,6 +115,8 @@ def _diff(base: str) -> str:
             timeout=10,
             check=False,
         )
+        if done.returncode != 0:
+            raise DiffFailed((done.stderr or "").strip()[:200] or f"код {done.returncode}")
         out.append(done.stdout)
     return "".join(out)
 
@@ -118,7 +132,13 @@ def main() -> int:
         command = str((payload.get("tool_input") or {}).get("command") or "")
         if not is_commit(command):
             return 0
-        found = decision(command, "", payload, changed=guard_changed())
+        try:
+            found = decision(command, "", payload, changed=guard_changed())
+        except (DiffFailed, OSError, subprocess.SubprocessError) as err:
+            # сбой сравнения — как изменённый отпечаток: отметка и слово владельца пропускают
+            found = decision(command, "", payload, changed=True)
+            if found and MARK not in command:
+                found = _deny(DIFF_FAILED.format(err=err))
     except Exception:  # noqa: BLE001 — сбой перехватчика не должен останавливать работу
         return 0
     if found:
