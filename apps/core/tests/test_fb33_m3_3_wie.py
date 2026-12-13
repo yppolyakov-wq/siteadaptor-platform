@@ -253,32 +253,36 @@ def test_faq_tiles_of_the_home_window_show_the_registry_hints():
     assert "Antwort beim Antippen" in tiles and "Fragen mit Nummern" in tiles
 
 
+@pytest.mark.xfail(strict=True, reason="23r2: код — следующим коммитом")
 def test_regale_says_where_the_product_look_is_changed():
-    """M0-3: «Regale» без своих карточек — ссылка на ★-строку товаров (в каталоге «Regale»
-    доступны только при подкатегориях — проверяем построитель и разметку напрямую)."""
-    blocks = [{"ref": "categories", "key": "categories", "cblock": False, "main": False},
-              {"ref": "main", "key": "main", "cblock": False, "main": True}]  # fmt: skip
+    """M0-3: «Regale» без своих карточек — ссылка на форму карточки в Design (23r2, вариант б;
+    в каталоге «Regale» доступны только при подкатегориях — построитель и разметка напрямую)."""
+    from apps.core import page_settings
+
+    design = page_settings.design_url("product_card_form")
     regale = {"key": "categories", "catview": {"value": "regale", "tiles": []}}
-    assert block_views.regale_link(blocks, regale) == "main"
-    assert block_views.regale_link(blocks, {**regale, "catview": {"value": "auto"}}) is None
-    block_views.decorate(regale, blocks)
+    assert block_views.regale_link(regale) == design
+    assert block_views.regale_link({**regale, "catview": {"value": "auto"}}) is None
+    block_views.decorate(regale, [])
     with translation.override("de"):
         html = render_to_string(
             "tenant/_bw_views.html",
             {"selected": {**regale, "ref": "categories"}, "code": "catalog"},
         )
     assert "data-schema-regale-hint" in html and "Regale hat keine eigenen Karten" in html
-    assert "block=main&amp;tab=wie" in html
+    assert "#dd-product_card_form" in html and "tab=wie" not in html
     other = _panel(_get(_browser(), "?seite=catalog&block=categories"))
     assert "data-schema-regale-hint" not in other
 
 
-def test_regale_on_the_home_page_points_to_the_products_block():
+@pytest.mark.xfail(strict=True, reason="23r2: код — следующим коммитом")
+def test_regale_on_the_home_page_points_to_the_card_form_in_design():
     b = _browser()
     b.get("?seite=home&block=categories")
     _post(b, seite="home", ref="categories", op="update", panel_present="1", f_style="regale")
     html = _panel(_get(b, "?seite=home&block=categories"))
-    assert "data-schema-regale-hint" in html and "block=products&amp;tab=wie" in html
+    assert "data-schema-regale-hint" in html and "#dd-product_card_form" in html
+    assert "block=products&amp;tab=wie" not in html
     assert _drafts(b)["home"]
 
 

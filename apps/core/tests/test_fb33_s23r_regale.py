@@ -1,50 +1,82 @@
-"""FB-33 стопка 23, срез 23r (замечание 1.10, ловушка Л16): подсказка «Regale» у блока «Liste».
+"""FB-33 стопка 23, срезы 23r и 23r2: подсказка «Regale» ведёт к форме карточки в Design.
 
-Блок «Liste» с источником «Kategorien» и видом «Regale» показывает товары в полках так же, как
-секция «Kategorien» с этим видом, — своих карточек у полок нет. Подсказка «Regale hat keine
-eigenen Karten …» и ссылка на блок «Produkte» этой страницы приходят и к нему: `regale_link`
-смотрит и `list_data` открытого блока, а не только вид каталога и данные встроенной секции.
+23r (замечание 1.10, ловушка Л16): блок «Liste» с источником «Kategorien» и видом «Regale»
+показывает товары в полках так же, как секция «Kategorien» с этим видом, — своих карточек у
+полок нет; подсказка приходит и к нему (`regale_link` смотрит и `list_data`).
+
+23r2 (решение владельца 2026-12-11, вариант б): полки рисуют товары формой карточки сайта
+(`site_defaults.card_style` — настройка «Design» `product_card_form`), а не формой строки
+«Produkte». Подсказка говорит об этом и ведёт в Design — на любой странице, есть ли на ней
+блок «Produkte» или нет; ссылки на блок «Produkte» больше нет.
 """
 
 import pytest
+from django.template.loader import render_to_string
+from django.utils import translation
 
-from apps.core import block_views
+from apps.core import block_views, page_settings
 from apps.core.tests.test_fb33_m3_1b_window_cancel import _post
 from apps.core.tests.test_fb33_m3_3_wie import CFG, _browser, _get
 from apps.core.tests.test_fb33_m3_window_before import _panel
 
-pytestmark = pytest.mark.django_db
-
-BLOCKS = [
-    {"ref": "l2", "key": "list", "cblock": True, "main": False},
-    {"ref": "products", "key": "products", "cblock": False, "main": False},
+pytestmark = [
+    pytest.mark.django_db,
+    pytest.mark.xfail(strict=True, reason="23r2: код — следующим коммитом"),
 ]
+
+NEW_TEXT = "Die Produkte in den Regalen haben die Kartenform aus dem Design."
+OLD_TEXT = "sehen aus wie im Block"
+
+
+def _design():
+    return page_settings.design_url("product_card_form")
 
 
 def _liste(data):
     return {"key": "list", "ref": "l2", "list_data": data}
 
 
-def test_liste_with_categories_in_shelves_points_to_the_products_block():
-    selected = _liste({"source": "categories", "style": "regale"})
-    assert block_views.regale_link(BLOCKS, selected) == "products"
-    # блока «Produkte» на странице нет — подсказка есть, ссылки нет
-    assert block_views.regale_link(BLOCKS[:1], selected) == ""
-    block_views.decorate(selected, BLOCKS)
-    assert selected["regale_link"] == "products"
+@pytest.mark.parametrize(
+    "selected",
+    [
+        _liste({"source": "categories", "style": "regale"}),
+        {"key": "categories", "builtin_data": {"style": "regale"}},
+        {"key": "categories", "catview": {"value": "regale", "tiles": []}},
+    ],
+    ids=["liste", "home-categories", "catalog-view"],
+)
+def test_regale_hint_points_to_the_card_form_in_design(selected):
+    assert _design().endswith("?tab=karten#dd-product_card_form")
+    assert block_views.regale_link(selected) == _design()
+    block_views.decorate(selected, [])  # блоков страницы нет — ссылка всё равно есть
+    assert selected["regale_link"] == _design()
 
 
 @pytest.mark.parametrize(
-    "data",
+    "selected",
     [
-        {"source": "categories"},  # вид «Standard»
-        {"source": "categories", "style": "index"},
-        {"source": "products", "style": "regale"},  # «Regale» — только вид каталога
-        {},
+        _liste({"source": "categories"}),  # вид «Standard»
+        _liste({"source": "categories", "style": "index"}),
+        _liste({"source": "products", "style": "regale"}),  # «Regale» — только у категорий
+        _liste({}),
+        {"key": "categories", "catview": {"value": "auto"}},
+        {"key": "categories", "builtin_data": {"style": "index"}},
     ],
 )
-def test_other_lists_get_no_regale_hint(data):
-    assert block_views.regale_link(BLOCKS, _liste(data)) is None
+def test_other_blocks_get_no_regale_hint(selected):
+    assert block_views.regale_link(selected) is None
+
+
+def test_hint_partial_says_design_and_links_there():
+    with translation.override("de"):
+        html = render_to_string(
+            "tenant/_schema_regale_hint.html", {"link": _design(), "code": "home"}
+        )
+    assert NEW_TEXT in html and OLD_TEXT not in html
+    assert f'href="{_design()}"' in html
+    assert "tab=wie" not in html and "Block „Produkte“" not in html
+    # подпись ссылки называет цель для читалки экрана; цель нажатия ≥ 44 px
+    assert "Kartenform der Produkte und Leistungen" in html and "min-h-[44px]" in html
 
 
 def test_regale_hint_in_the_window_of_a_liste_block():
@@ -59,5 +91,5 @@ def test_regale_hint_in_the_window_of_a_liste_block():
     assert "data-schema-regale-hint" not in _panel(_get(b, "?seite=home&block=l2"))
     _post(b, seite="home", ref="l2", op="update", panel_present="1", f_style="regale")
     html = _panel(_get(b, "?seite=home&block=l2"))
-    assert "data-schema-regale-hint" in html and "Regale hat keine eigenen Karten" in html
-    assert "block=products&amp;tab=wie" in html
+    assert "data-schema-regale-hint" in html and NEW_TEXT in html
+    assert "#dd-product_card_form" in html and "block=products&amp;tab=wie" not in html
