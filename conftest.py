@@ -12,11 +12,12 @@ ROOT = Path(__file__).resolve().parent
 
 
 def regen_vars(environ) -> list[str]:
-    """Переменные пересъёмки эталонов в окружении: `*_REGEN` (любое непустое, кроме "0") и
+    """Переменные пересъёмки эталонов в окружении: `*_REGEN` (любое непустое) и
     `*_GOLDEN=update`, `LB4C_WRITE=1`."""
     out = []
     for name, value in environ.items():
-        if name.endswith("_REGEN") and value not in ("", "0"):
+        # любое непустое: часть тестов читает `bool(environ.get(...))`, для них и "0" — пересъёмка
+        if name.endswith("_REGEN") and value:
             out.append(name)
         elif (name.endswith("_GOLDEN") and value == "update") or (
             name == "LB4C_WRITE" and value == "1"

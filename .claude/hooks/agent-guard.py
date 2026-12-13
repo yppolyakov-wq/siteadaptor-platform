@@ -45,7 +45,8 @@ _SHORT_N = re.compile(r"^-[A-Za-z]*n[A-Za-z]*$")
 # опции pytest, у которых следующий аргумент — значение, а не путь
 _VALUE_OPTS = {"-k", "-m", "-p", "-n", "-o", "-c", "-W", "--deselect", "--ignore", "--rootdir"}
 _NARROW_PREFLIGHT = ("--slice", "--fast", "--plan")
-_ENV_BASE = re.compile(r"PREFLIGHT_BASE=['\"]?([^\s'\";&|]*)")
+_ENV_BASE = re.compile(r"(?<![A-Za-z0-9_])PREFLIGHT_BASE=['\"]?([^\s'\";&|]*)")
+_BASE_OK = re.compile(r"origin/(?:main|claude/[A-Za-z0-9_./-]+)")
 
 NO_VERIFY = (
     "Отказ: коммит или пуш в обход перехватчиков (--no-verify / -n). Перехватчик упал — чини причину "
@@ -152,17 +153,19 @@ def _preflight_bases(tokens: list[str]) -> list[str]:
     командой `_segments` снимает — его ищет `_ENV_BASE` по всей строке)."""
     out = []
     for i, tok in enumerate(tokens):
-        if tok == "--base":
-            out.append(tokens[i + 1] if i + 1 < len(tokens) else "")
-        elif tok.startswith("--base="):
-            out.append(tok.split("=", 1)[1])
+        name, eq, value = tok.partition("=")
+        # argparse принимает сокращения (`--bas`, `--ba`, `--b`) — ревью 24o HIGH
+        if len(name) < 3 or not "--base".startswith(name):
+            continue
+        out.append(value if eq else (tokens[i + 1] if i + 1 < len(tokens) else ""))
     return out
 
 
 def _base_ok(base: str) -> bool:
     """24o (T-66-preflight-base, решение владельца): полный preflight исполнителю — только с базой
     `origin/main` или веткой (`origin/claude/…`); старый коммит раздувает набор почти до всех приложений."""
-    return base == "origin/main" or base.startswith("origin/claude/")
+    # суффикс ревизии (`~40`, `^`, `@{…}`, `..`) снова даёт старую базу — ревью 24o HIGH
+    return bool(_BASE_OK.fullmatch(base)) and ".." not in base
 
 
 def wide_run(command: str, dirs_ok: bool = False, preflight_ok: bool = False) -> bool:

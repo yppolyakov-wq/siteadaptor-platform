@@ -397,6 +397,11 @@ def test_brief_takes_the_executor_run_rule_from_the_hook():
         "uv run python scripts/preflight.py --base=HEAD~40",
         "PREFLIGHT_BASE=abc123 uv run python scripts/preflight.py",
         "uv run python scripts/preflight.py --base",
+        "uv run python scripts/preflight.py --bas 9fc9571",
+        "uv run python scripts/preflight.py --ba=HEAD~40",
+        "uv run python scripts/preflight.py --base origin/claude/x~40",
+        "uv run python scripts/preflight.py --base origin/main^",
+        "uv run python scripts/preflight.py --base origin/claude/a..b",
     ],
 )
 def test_full_preflight_with_a_foreign_base_is_denied_to_the_executor(command):

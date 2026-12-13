@@ -26,6 +26,11 @@ def test_24n_broken_card_is_not_a_type_axis():
     assert list_blocks.type_scope_kind(_promo_list(type="brot", card="preis")) == "brot"
     assert list_blocks.type_scope_kind(_promo_list(type="brot", cols=3)) == "brot"
     assert list_blocks.type_scope_kind(_promo_list(card="preis")) == ""  # без типа
+    # ревью 24n HIGH: ref не нашёлся (None), блок без `data` — не падать
+    assert list_blocks.type_scope_kind(None) == ""
+    assert list_blocks.type_scope_kind({"key": "text"}) == ""
+    # битая ось раскладки — своя: `_scope_items` снимает её с блока (замок 23x), тип не трогает
+    assert list_blocks.type_scope_kind(_promo_list(type="brot", cols="kaputt")) == "brot"
 
 
 def test_24n_overview_has_no_dead_ends_key():
@@ -52,6 +57,7 @@ def test_24p_regen_vars_are_recognised():
     }
     assert conftest.regen_vars(env) == [
         "FB33M2H_GOLDEN",
+        "FB33_E3_REGEN",  # "0" — тоже пересъёмка: часть тестов читает истинность строки
         "FB33_M3_REGEN",
         "LB4C_WRITE",
         "S15_M5E1A_REGEN",
@@ -78,6 +84,8 @@ def test_24p_stale_mo_is_found(tmp_path):
 
 
 def test_24p_regen_with_stale_mo_stops_the_run(monkeypatch):
+    import os
+
     import pytest
 
     import conftest
@@ -87,8 +95,7 @@ def test_24p_regen_with_stale_mo_stops_the_run(monkeypatch):
     with pytest.raises(pytest.exit.Exception) as err:
         conftest.pytest_configure(None)
     assert "locale/ru" in str(err.value) and "FB33_M3_REGEN" in str(err.value)
-    monkeypatch.delenv("FB33_M3_REGEN")
-    for name in [n for n in conftest.regen_vars(__import__("os").environ)]:
+    for name in conftest.regen_vars(dict(os.environ)):
         monkeypatch.delenv(name)
     conftest.pytest_configure(None)  # без пересъёмки — устаревший .mo не мешает
 

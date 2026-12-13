@@ -137,7 +137,7 @@ def main() -> int:
         except (DiffFailed, OSError, subprocess.SubprocessError) as err:
             # сбой сравнения — как изменённый отпечаток: отметка и слово владельца пропускают
             found = decision(command, "", payload, changed=True)
-            if found and MARK not in command:
+            if found and (MARK not in command or payload.get("agent_id")):
                 found = _deny(DIFF_FAILED.format(err=err))
     except Exception:  # noqa: BLE001 — сбой перехватчика не должен останавливать работу
         return 0

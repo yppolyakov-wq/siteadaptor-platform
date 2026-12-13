@@ -1364,9 +1364,12 @@ def type_scope_kind(item) -> str:
     нет ни одной своей оси вида — отдавать нечего, а пустой вид стёр бы настройки типа.
     Одно условие для поля окна блока, черновика и `apply_type_scope`."""
     kind = type_kind(item)
+    if not kind:  # и None (ref не нашёлся), и блок без `data` — ревью 24n HIGH
+        return ""
     data = item["data"]
+    # ось раскладки — любая непустая: битую `_scope_items` снимает с блока (замок 23x)
     own = any(data.get(axis) for axis in _LAYOUT_AXES) or _good_card(data.get("card"))
-    return kind if kind and own else ""
+    return kind if own else ""
 
 
 def _good_card(card) -> bool:

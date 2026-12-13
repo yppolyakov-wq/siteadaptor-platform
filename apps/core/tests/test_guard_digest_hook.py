@@ -9,6 +9,7 @@
 
 import importlib.util
 import json
+import os
 import subprocess
 from pathlib import Path
 
@@ -172,8 +173,17 @@ def test_recalculation_staged_only_in_the_index_is_seen(tmp_path, monkeypatch):
 
 def _run_hook(cwd, command):
     payload = json.dumps({"tool_input": {"command": command}, "transcript_path": ""})
+    # ревью 24o: без унаследованных GIT_* и не выше tmp — иначе git найдёт чужой репозиторий
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    env["GIT_CEILING_DIRECTORIES"] = str(Path(cwd).parent)
     done = subprocess.run(
-        ["python3", str(HOOK)], input=payload, cwd=cwd, capture_output=True, text=True, check=True
+        ["python3", str(HOOK)],
+        input=payload,
+        cwd=cwd,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=True,
     )
     return json.loads(done.stdout) if done.stdout.strip() else None
 
@@ -188,6 +198,7 @@ def test_failed_git_diff_is_denied_not_passed(tmp_path):
 
 
 def test_failed_git_diff_raises_in_guard_changed(tmp_path, monkeypatch):
+    monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path.parent))
     monkeypatch.chdir(tmp_path)
     m = _mod()
     with pytest.raises(m.DiffFailed):
