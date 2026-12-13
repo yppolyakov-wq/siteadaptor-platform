@@ -67,3 +67,19 @@ def test_23dr_combo_scope_covers_group_forms(user, site):  # noqa: F811
     assert any(re.search(r"/groups/[0-9a-f-]+/", a) for a in actions), "форма группы в области"
     # галерея (рейл) — вне области: её формы — мгновенные действия, не несохранённые правки
     assert not any("/images/" in a for a in actions)
+
+
+RTE_TPL = ROW_TPL.parents[1] / "catalog" / "_richtext_editor.html"
+
+
+@pytest.mark.xfail(strict=True, reason="23dr ревью: до правки")
+def test_23dr_rte_keeps_img_size_on_load():
+    """Ревью 23dr (HIGH, потеря данных): белый список редактора при загрузке (`safeCopy`) — зеркало
+    `richtext.sanitize_page`: `width`/`height` у `img` (до 4 цифр) сохраняются. Иначе пиксельная
+    ширина фото (FB-29.6, `sf-w-px`) пропадала при следующем «Speichern», а клик по фото (`sync()`)
+    давал ложный вопрос об уходе."""
+    src = RTE_TPL.read_text(encoding="utf-8")
+    body = src[src.index("function safeCopy(") : src.index("function cleanClone(")]
+    img = body[body.index('tag === "IMG"') :]
+    assert '["width", "height"]' in img
+    assert "/^\\d{1,4}$/" in img
