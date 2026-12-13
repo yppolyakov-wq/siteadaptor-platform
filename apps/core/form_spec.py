@@ -87,7 +87,8 @@ FORMS: dict[str, tuple[Field, ...]] = {
 #: оба «нет» можно (обязательно только имя), у заказа за столиком их не спрашивают вовсе
 CONTACT = ("email", "phone")
 #: полоса заявки на главной сама рисует событийные поля, имя и e-mail; остальные обязательные
-#: она дорисовывает — до `BAND_EXTRA_MAX`, больше (или фото) — кнопка на /anfrage/ (решение)
+#: она дорисовывает — до `BAND_EXTRA_MAX`, больше (или поле из `BAND_FULL_FIELDS`) — кнопка
+#: на /anfrage/ (решение)
 BAND_NATIVE = frozenset({"title", "event_date", "guest_count", "event_type", "name", "email"})
 BAND_EXTRA_MAX = 3
 
@@ -233,8 +234,9 @@ def next_id(site, form: str) -> int:
 #: свои вопросы, которые полоса заявки может нарисовать одной строкой (выбор, «да/нет» и
 #: абзац — только на полной форме: 23n, ответ владельца №9 B)
 BAND_QUESTION_TYPES = frozenset({"text", "number", "date"})
-#: поля формы-абзацы (textarea на /anfrage/): обязательное уводит полосу на полную форму
-BAND_LONG_FIELDS = frozenset({"description"})
+#: поля, которые полоса не рисует: фото и абзац «Details» (textarea, 23n) — обязательное
+#: уводит полосу на полную форму /anfrage/
+BAND_FULL_FIELDS = frozenset({"photos", "description"})
 
 
 def shown_locale(locale=None) -> str:
@@ -301,8 +303,7 @@ def view(site, form: str, locale=None, *, table: bool = False) -> dict:
         out["band_email_req"] = out["email"].on and (out["email"].req or "phone" not in extra)
         custom_req = [q for q in out["custom"] if q["req"]]
         out["band_full"] = (
-            "photos" in extra
-            or any(k in BAND_LONG_FIELDS for k in extra)
+            any(k in BAND_FULL_FIELDS for k in extra)
             or any(q["type"] not in BAND_QUESTION_TYPES for q in custom_req)
             or len(extra) + len(custom_req) > BAND_EXTRA_MAX
         )
