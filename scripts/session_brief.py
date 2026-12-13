@@ -39,6 +39,40 @@ _SKILLS = (
 )
 
 
+HANDOFF = "docs/fb33-handoff-2026-11-24.md"
+_SECTION = re.compile(r"^## (\d+)\. ")
+
+
+def handoff_pointer(root: pathlib.Path = ROOT) -> str:
+    """Последний раздел передачи с номерами строк (T-58).
+
+    Ссылка «§1» вела в раздел на 72 тыс. знаков (≈ 25 тыс. токенов) состояния на 2026-12-02 — сессии
+    читали его кусками `sed`. Передача прошлой сессии — последний раздел файла, он короче в десятки раз.
+    """
+    path = root / HANDOFF
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return f"`{HANDOFF}` — последний раздел"
+    starts = [(i + 1, m.group(1)) for i, line in enumerate(lines) if (m := _SECTION.match(line))]
+    if not starts:
+        return f"`{HANDOFF}` — последний раздел"
+    first, number = starts[-1]
+    return (
+        f"`{HANDOFF}` §{number} — только он, строки {first}–{len(lines)} "
+        f"(`sed -n {first},{len(lines)}p`); §1 — история до 2026-12-02, не читать"
+    )
+
+
+READING = (
+    "Чтение (T-58: sed и grep — треть прироста контекста). Кто зовёт функцию, что заденет правка и какие "
+    "тесты с эталонами — `uv run python scripts/impact.py <файл>::<имя>`; связи файла — `codemap.py <файл>`; "
+    "где что в области — её карта (`docs/reading-map.md` §2), раздел «Ловушки». Файл длиннее 300 строк "
+    "целиком и подряд кусками `sed` не читать: раздел — по `grep -n '^## '`, функцию — по строке из "
+    "`impact.py`; длинный вывод команды — `| tail -20`."
+)
+
+
 def _plan_check():
     spec = importlib.util.spec_from_file_location("plan_check", ROOT / "scripts" / "plan_check.py")
     mod = importlib.util.module_from_spec(spec)
@@ -188,13 +222,15 @@ def simple_brief(me, files, stack, plan_path, start, note) -> str:
         "Не сходится — остановись и скажи мне.",
         "",
         f"Что читать. План `{plan_path}` — строку среза {me.name}, его замки первого коммита и разделы, на "
-        "которые строка ссылается. Передача прошлой сессии — `docs/fb33-handoff-2026-11-24.md` §1. Решения "
-        "владельца сильнее текста плана. Перед правкой файла — `uv run python scripts/codemap.py <файл>`.",
+        "которые строка ссылается. Передача прошлой сессии — " + handoff_pointer() + ". Решения "
+        "владельца сильнее текста плана.",
+        "",
+        READING,
         "",
         "Скиллы в начале: " + ", ".join(f"`{s}`" for s in skills(files)) + ".",
         "",
         "Файлы среза: " + ", ".join(f"`{f}`" for f in files) + ".",
-        f"Прогноз эталонов: {me.goldens if me.goldens is not None else 'не задан — выясни grep-ом'}"
+        f"Прогноз эталонов: {me.goldens if me.goldens is not None else 'не задан — выясни `impact.py <файл>`'}"
         " (верхняя граница).",
         "",
         "Порядок. Вопросы владельцу — до кода, одной пачкой. Красные замки первым коммитом (strict xfail, где "
@@ -273,7 +309,7 @@ def brief(
         "",
         f"Что читать. План `{plan_path}` — только строку среза {name} в таблице срезов, его замки "
         "первого коммита и разделы, на которые строка ссылается; целиком не читать. Передача прошлой "
-        "сессии — `docs/fb33-handoff-2026-11-24.md` §1. Решения владельца сильнее текста плана.",
+        "сессии — " + handoff_pointer() + ". Решения владельца сильнее текста плана.",
         "",
         "Скиллы в начале: " + ", ".join(f"`{s}`" for s in skills(files)) + ".",
         "",

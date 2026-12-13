@@ -382,3 +382,35 @@ def test_task_with_an_id_is_not_called_a_stack():
         assert text.startswith("SE-5a.1, срез M6c") and "FB-33 стопка SE-5a.1" not in text
         assert "шаг «SE-5a.1»" in text and "--stack SE-5a.1" in text
     assert _brief("M6c").startswith("FB-33 стопка 18, срез M6c")
+
+
+# --- T-58 (2026-12-13): вход сессии и чтение кусками ---------------------------------------------
+
+
+def test_handoff_pointer_names_the_last_section_with_its_lines(tmp_path):
+    # «§1» вёл в 72 тыс. знаков состояния на 2026-12-02 — сессии читали его кусками `sed`
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "docs" / "fb33-handoff-2026-11-24.md").write_text(
+        "# H\n\n## 1. Старое\nа\nб\n## 2. Новое\nв\nг\n", encoding="utf-8"
+    )
+    text = _mod().handoff_pointer(tmp_path)
+    assert "§2" in text and "строки 6–8" in text and "sed -n 6,8p" in text
+    assert "§1" in text and "не читать" in text
+
+
+def test_handoff_pointer_survives_a_missing_file(tmp_path):
+    assert "последний раздел" in _mod().handoff_pointer(tmp_path)
+
+
+def test_both_modes_send_to_the_last_handoff_section_not_to_section_one():
+    for text in (_brief("M6b"), _simple("M6c")):
+        assert "§1." not in text and "§1 —" in text and "не читать" in text
+
+
+def test_simple_mode_says_how_to_read_without_sed_and_grep():
+    text = _simple("M6c")
+    for needle in ("impact.py", "codemap.py", "docs/reading-map.md", "300 строк", "tail -20"):
+        assert needle in text, needle
+    # прогноз эталонов — по `impact.py`, а не grep-ом по всем `golden_*`
+    plan = PLAN.replace("| 6 |", "| |")
+    assert "выясни `impact.py" in _simple("M6c", plan=plan)
