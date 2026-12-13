@@ -169,6 +169,15 @@
 | памятка «сохранённых» переводов (`_SAVED_I18N` в `apps/core/aufbau_draft.py`) | поток, один слот | новый конфиг, хост, флаг сброса |
 | предупреждения чтения (`_WARNED`) | процесс | перезапуск |
 
+### Ст.23 — новые имена (`map_drift`, закрытие 23st, 2026-12-13)
+
+- `apps/core/banners.py::LISTING_PLACES` — места баннеров «Katalog» (`katalog:<код>` → url-name листинга и модуль; 23b), `OBJECT_PLACE_TYPES` — виды мест-страниц объектов.
+- `apps/core/detail_parts.py::is_cart_summary, cart_summary_texts, cart_summary_shown, clean_cart_summary, put_cart_summary` + `CART_SUMMARY_REF`, `CART_SUMMARY_KEYS`, `CART_SUMMARY_MAX` — свои тексты итога корзины (23k): единственный писатель `put_cart_summary`, чистка в `normalize` и черновике, витрина — `cart_summary_shown`.
+- `apps/core/site_schema.py::cart_summary_op, is_cart_summary_edit` — правка текстов итога в черновике (только `update` «Überschrift»/«Hinweis», прочее — отказ, § 312j BGB); `WINDOW_SERVICE_FIELDS` — служебные поля формы окна (`sprache`).
+- `apps/core/object_structure.py::GroupCodeUnfit` — код шаблона группы акций строками не записать (23d, перенос `drop_legacy_page_keys`); `NAMES_INLINE_MAX` — до 3 имён строкой, длиннее — `<li>` (23o4, Y-8).
+- `apps/core/object_faq.py::LINKS_SHOWN, LINKS_PER_KIND` — ссылки на формы объектов в подсказке общего FAQ: 8 сразу, остальное под «Alle N zeigen»; выборка вида ограничена 100 (23l).
+- стенд `scripts/fb33_m6_struktur_stand.py` — сценарии 23st `gilt`, `picker`, `names`, `caps`, `parts`, `newsec` (18d-4).
+
 ## 5. Редактор
 
 - **URL и вьюха.** `dashboard/site/aufbau/` (имя `site-schema`, `config/urls_tenant.py`) →

@@ -180,6 +180,19 @@ zeigen» и SEO → `store_items` → чистка подписей плашек
 - В процессе: подписи полей формы объекта (`apps/core/site_schema.py::object_field_label` — кэш на
   процесс), мемо запроса `request._aufbau_cfg`.
 
+### Ст.23 — новые имена (`map_drift`, закрытие 23st, 2026-12-13)
+
+- `apps/core/detail_parts.py::is_cart_summary, cart_summary_texts, cart_summary_shown, clean_cart_summary, put_cart_summary` + `CART_SUMMARY_REF`, `CART_SUMMARY_KEYS`, `CART_SUMMARY_MAX` — свои тексты итога корзины (23k): единственный писатель `put_cart_summary`, чистка в `normalize` и черновике, витрина — `cart_summary_shown`.
+- `apps/core/site_schema.py::cart_summary_op, is_cart_summary_edit` — правка текстов итога в черновике (только `update` «Überschrift»/«Hinweis», прочее — отказ, § 312j BGB); `WINDOW_SERVICE_FIELDS` — служебные поля формы окна (`sprache`).
+- `apps/core/object_structure.py::GroupCodeUnfit` — код шаблона группы акций строками не записать (23d, перенос `drop_legacy_page_keys`); `NAMES_INLINE_MAX` — до 3 имён строкой, длиннее — `<li>` (23o4, Y-8).
+- `apps/core/object_faq.py::LINKS_SHOWN, LINKS_PER_KIND` — ссылки на формы объектов в подсказке общего FAQ: 8 сразу, остальное под «Alle N zeigen»; выборка вида ограничена 100 (23l).
+- `apps/core/block_views.py::SHELF_VIEW, PROMO_SHELF_HOST` — вид «Regale» и хост полок групп акций (23r).
+- `apps/core/block_window.py::TAB_ALIASES` — старая вкладка `?tab=karte` → «Wie anordnen» (23w).
+- `apps/core/form_spec.py::BAND_FULL_FIELDS` — обязательные поля, уводящие полосу формы на полную `/anfrage/` (23n).
+- `apps/core/card_forms.py::STANDARD` — значение «Standard» формы карточки (витрина сводит к "").
+- `apps/core/window_banner.py::KIND_PARAM` — `?wo_art=` шага «＋ Ort hinzufügen» (23b).
+- `apps/tenants/templatetags/siteui.py::row_own_card` — своя форма карточки строки без дефолта сайта (23w).
+
 ## 5. Вход пользователя
 
 | URL (имя) | Вьюха | Что принимает |

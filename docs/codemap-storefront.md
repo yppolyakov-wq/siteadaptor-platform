@@ -205,6 +205,16 @@ SE-5a.1 (2026-12-09): вход в кэш главной и портала — т
 плоское поле `Tenant` → генерируемый текст. Виды — `apps/core/legal.py::legal_kinds`. Шаблон —
 `templates/storefront/legal.html`.
 
+### Ст.23 — новые имена (`map_drift`, закрытие 23st, 2026-12-13)
+
+- `apps/core/banners.py::LISTING_PLACES` — места баннеров «Katalog» (`katalog:<код>` → url-name листинга и модуль; 23b), `OBJECT_PLACE_TYPES` — виды мест-страниц объектов.
+- `apps/core/detail_parts.py::is_cart_summary, cart_summary_texts, cart_summary_shown, clean_cart_summary, put_cart_summary` + `CART_SUMMARY_REF`, `CART_SUMMARY_KEYS`, `CART_SUMMARY_MAX` — свои тексты итога корзины (23k): единственный писатель `put_cart_summary`, чистка в `normalize` и черновике, витрина — `cart_summary_shown`.
+- `apps/core/site_schema.py::cart_summary_op, is_cart_summary_edit` — правка текстов итога в черновике (только `update` «Überschrift»/«Hinweis», прочее — отказ, § 312j BGB); `WINDOW_SERVICE_FIELDS` — служебные поля формы окна (`sprache`).
+- `apps/core/object_structure.py::GroupCodeUnfit` — код шаблона группы акций строками не записать (23d, перенос `drop_legacy_page_keys`); `NAMES_INLINE_MAX` — до 3 имён строкой, длиннее — `<li>` (23o4, Y-8).
+- `apps/core/card_forms.py::STANDARD` — значение «Standard» формы карточки (витрина сводит к "").
+- `apps/core/window_banner.py::KIND_PARAM` — `?wo_art=` шага «＋ Ort hinzufügen» (23b).
+- `apps/tenants/templatetags/siteui.py::row_own_card` — своя форма карточки строки без дефолта сайта (23w).
+
 ## 5. Вход пользователя
 
 **Посетитель.** Маршруты — `config/urls_tenant.py` (список путей — `CLAUDE.md` §4). Основные вьюхи
