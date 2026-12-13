@@ -511,8 +511,9 @@ def _source_content(
         if obj is None:
             logger.error("window_parts: no object for the content of %s/%s - no link", host, key)
     words = site_schema.object_words(host, section.only, source.kinds)
-    # ревью M5d-2: сводка строки (`selected["summary"]`) здесь не годится — у строки объекта
-    # это её статус («Standard: sichtbar», «nur hier ausgeblendet»)
+    # ревью M5d-2: сводка строки (`selected["summary"]`) здесь не годится — у строки раздела
+    # объекта без своей структуры (откат битого кандидата, legacy `seite:`) это статус R8
+    # («Standard: sichtbar», «nur hier ausgeblendet» — `site_schema._mark_sections`)
     shows = str(source.shows or "")
     if shows:
         content["summary"] = shows % {"page": page_label} if "%(page)s" in shows else shows
@@ -950,7 +951,9 @@ def _content_visibility(
     if key in detail_parts.food_locked(module, getattr(tenant, "business_type", None)):
         return str(_VISIBLE_LMIV), actions  # A7a: раньше сводки объекта
     if is_object and selected.get("summary"):
-        return f"{selected['summary']}.", actions  # «nur hier ausgeblendet», «Standard: …»
+        # статус R8 строки раздела (`site_schema._mark_sections`) — только у страницы объекта
+        # без своей структуры; у своей структуры (M6c2b) сводки разделов нет
+        return f"{selected['summary']}.", actions
     if not enabled:
         return str(_HIDDEN), actions
     if source.kind == "field" and "all" in words and not is_object:
