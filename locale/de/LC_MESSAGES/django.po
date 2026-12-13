@@ -22498,8 +22498,12 @@ msgstr ""
 "eigenem Raster und eigener Kartenform."
 
 #: templates/promotions/promo_type_list.html
-msgid "Leer = wie auf der Aktionsseite insgesamt."
-msgstr "Leer = wie auf der Aktionsseite insgesamt."
+msgid "Leer = wie im Design (Kartenform) bzw. wie auf der Aktionsseite (Raster)."
+msgstr "Leer = wie im Design (Kartenform) bzw. wie auf der Aktionsseite (Raster)."
+
+#: templates/promotions/promo_type_list.html
+msgid "im Design ändern"
+msgstr "im Design ändern"
 
 #: templates/promotions/promo_type_list.html
 msgid ""

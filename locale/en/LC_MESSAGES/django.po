@@ -22460,8 +22460,12 @@ msgstr ""
 " card form."
 
 #: templates/promotions/promo_type_list.html
-msgid "Leer = wie auf der Aktionsseite insgesamt."
-msgstr "Empty = same as the offers page overall."
+msgid "Leer = wie im Design (Kartenform) bzw. wie auf der Aktionsseite (Raster)."
+msgstr "Empty = as in Design (card form) or as on the offers page (grid)."
+
+#: templates/promotions/promo_type_list.html
+msgid "im Design ändern"
+msgstr "change in Design"
 
 #: templates/promotions/promo_type_list.html
 msgid ""

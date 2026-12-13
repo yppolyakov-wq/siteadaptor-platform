@@ -33,7 +33,7 @@
         <span class="min-w-0">
           <span class="text-base font-semibold">{{ row.label }}</span>
           {% if row.builtin %}<span class="ml-1 rounded-full bg-gray-100 px-2 py-0.5 text-[11px] text-gray-600">{% trans "automatisch" %}</span>{% endif %}
-          <span class="text-sm text-gray-400">· {% blocktrans count n=row.count %}{{ n }} Aktion{% plural %}{{ n }} Aktionen{% endblocktrans %}</span>
+          <span class="text-sm ui-muted">· {% blocktrans count n=row.count %}{{ n }} Aktion{% plural %}{{ n }} Aktionen{% endblocktrans %}</span>
           <span class="block text-xs ui-muted mt-0.5" data-type-summary>{% trans "Vorlage der Seite" %}: {{ row.style_label|default:"—" }} · {% trans "Kartenform" %}: {{ row.card_label|default:"—" }}</span>
         </span>
         <span class="shrink-0 text-gray-400 transition-transform group-open:rotate-180" aria-hidden="true">▾</span>
@@ -50,7 +50,12 @@
           <p class="text-sm font-medium" id="pt-tpl-{{ forloop.counter }}">{% trans "Vorlage der Seite" %}</p>
           {% if row.schema_url %}<a href="{{ row.schema_url }}" aria-label="{% trans "Im Seitenaufbau bearbeiten" %}: {{ row.label }}" aria-describedby="pt-tpl-{{ forloop.counter }}" class="mt-1 inline-flex min-h-[44px] items-center font-semibold text-indigo-700 hover:underline">{% trans "Im Seitenaufbau bearbeiten" %} <span aria-hidden="true">→</span></a>{% endif %}
         </div>
-        {% include "tenant/_cardform_picker.html" with name="card:"|add:row.key value=row.card items=card_forms title=_("Kartenform") span="one" %}
+        <div role="group" aria-label="{% trans "Kartenform" %}: {{ row.label }}" aria-describedby="pt-card-inh-{{ forloop.counter }}">
+        {% comment %}PT-5.1 (вариант B): плитки словами окна блока — «Wie im Design (X)» ·
+        «Standard» · формы; под пикером — откуда наследуется форма и куда идти её менять.{% endcomment %}
+        {% include "tenant/_cardform_picker.html" with name="card:"|add:row.key value=row.card items=card_forms title=_("Kartenform") span="one" thumb="promotions/_type_cardform_thumb.html" %}
+        <p class="mt-2 text-xs ui-muted" id="pt-card-inh-{{ forloop.counter }}" data-type-card-inherit>{% trans "Wie im Design" %}: {{ card_inherit.label }} · <a href="{{ card_inherit.link }}" class="inline-flex items-center min-h-[44px] font-semibold text-indigo-700 underline underline-offset-2">{% trans "im Design ändern" %}<span class="sr-only"> – {% trans "Kartenform" %}</span> <span aria-hidden="true">→</span></a></p>
+        </div>
       </div>
 
       {% comment %}Ось вывода: «сетка или лента» + сколько колонок и рядов. Пусто =
@@ -79,7 +84,7 @@
     {% endfor %}
     <div class="flex items-center gap-3">
       <button type="submit" class="ui-btn ui-btn-primary">{% trans "Save" %}</button>
-      <span class="text-xs text-gray-400">{% trans "Leer = wie auf der Aktionsseite insgesamt." %}</span>
+      <span class="text-xs ui-muted">{% trans "Leer = wie im Design (Kartenform) bzw. wie auf der Aktionsseite (Raster)." %}</span>
     </div>
   </form>
   <script>

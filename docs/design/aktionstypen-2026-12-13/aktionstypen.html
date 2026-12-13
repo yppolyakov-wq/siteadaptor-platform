@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PT-5.1 · Aktionstypen — Varianten (Canvas 2026-12-13)</title>
+<!-- PT-5.1 (план docs/pt-5.1-aktionstypen-plan-2026-12-13.md): статичный канвас на утверждение.
+     Только рендер экрана /promotions/typen/; хранение, вьюхи-маршруты, FSM и nav_registry не меняются.
+     Пример: в Design стоит форма «Coupon»; тип «Wochenangebote» — без своей формы,
+     тип «Räumung» — «Standard» (перенесён из окна блока охватом «Den ganzen Typ»). -->
+<style>
+  :root{--ind:#4f46e5;--ind2:#c7d2fe;--g1:#f3f4f6;--g2:#e5e7eb;--g4:#9ca3af;--g5:#6b7280;--g7:#374151;--g9:#111827;--acc:#e11d48}
+  *{box-sizing:border-box} body{margin:0;font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--g9);background:#eef0f4}
+  .page{max-width:1500px;margin:0 auto;padding:24px}
+  h1.c{font-size:22px;margin:0 0 4px} .lead{color:var(--g5);margin:0 0 18px;max-width:900px}
+  .variant{background:#fff;border:1px solid var(--g2);border-radius:16px;margin:0 0 28px;overflow:hidden}
+  .vhead{padding:14px 20px;border-bottom:1px solid var(--g2);display:flex;gap:12px;align-items:baseline;flex-wrap:wrap}
+  .vhead h2{margin:0;font-size:18px} .rec{background:#dcfce7;color:#166534;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:600}
+  .frames{display:flex;gap:24px;padding:20px;align-items:flex-start;overflow-x:auto;background:#f8fafc}
+  .frame{flex:none;background:#fff;border:1px solid var(--g2);border-radius:12px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+  .frame .cap{font-size:11px;color:var(--g4);padding:6px 12px;border-bottom:1px solid var(--g1)}
+  .f1440{width:940px} .f390{width:390px}
+  .cab{display:flex} .side{width:190px;flex:none;border-right:1px solid var(--g2);padding:14px 10px;font-size:13px;color:var(--g7)}
+  .side div{padding:6px 8px;border-radius:8px} .side .on{background:#eef2ff;color:var(--ind);font-weight:600}
+  .main{flex:1;padding:18px 22px;min-width:0}
+  .f390 .side{display:none} .f390 .main{padding:14px}
+  .ttl{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+  .ttl h3{font-size:22px;margin:0} .lnk{color:var(--g5);font-size:13px}
+  .sub{color:var(--g5);font-size:13px;margin:4px 0 14px}
+  .card{border:1px solid var(--g2);border-radius:14px;margin-bottom:12px}
+  .sum{display:flex;justify-content:space-between;gap:10px;padding:12px 16px}
+  .sum b{font-size:15px} .cnt{color:var(--g4)} .muted{display:block;font-size:12px;color:var(--g5);margin-top:2px}
+  .body{border-top:1px solid var(--g1);padding:12px 16px 16px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px} .f390 .grid2{grid-template-columns:1fr}
+  .lbl{font-weight:600;font-size:13px;margin:0 0 6px}
+  .edit{color:#4338ca;font-weight:600;display:inline-flex;min-height:44px;align-items:center}
+  .tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .tile{border:1px solid var(--g2);border-radius:8px;padding:6px;font-size:10.5px;color:var(--g7);background:#fff;text-align:left;line-height:1.25}
+  .tile.on{border-color:var(--ind);box-shadow:0 0 0 2px var(--ind2)}
+  .tile.inh{border-style:dashed}
+  .th{height:44px;border-radius:5px;background:var(--g1);margin-bottom:4px;position:relative;overflow:hidden}
+  .th i{position:absolute;left:4px;right:4px;height:5px;border-radius:2px;background:#d1d5db}
+  .th .p{top:4px;height:20px;background:#cbd5e1}.th .a{top:28px;width:60%}.th .b{top:36px;width:35%;background:var(--acc)}
+  .th.coupon{background:#fff;border:1.5px dashed var(--acc)} .th.coupon .p{background:#fde2e8}
+  .th.ring .p{border-radius:50%;width:20px;left:auto;right:4px;background:none;border:3px solid var(--acc)}
+  .th.price .b{top:4px;width:50%;height:9px}.th.price .p{top:16px;height:14px}
+  .th.text .p{display:none}.th.text .a{top:8px}.th.text .b{top:18px}
+  .hint{font-size:12px;color:var(--g5);margin-top:6px}
+  .inhline{font-size:12px;color:var(--g7);margin-top:8px;padding:6px 8px;background:#f9fafb;border-radius:8px}
+  .inhline a{color:#4338ca;font-weight:600}
+  .seg{display:inline-flex;border:1px solid var(--g2);border-radius:999px;padding:2px;margin-bottom:8px;font-size:12px}
+  .seg span{padding:5px 12px;border-radius:999px;color:var(--g7)} .seg .on{background:var(--ind);color:#fff}
+  .row3{display:flex;flex-wrap:wrap;gap:12px;margin-top:12px;font-size:12px;color:var(--g5)}
+  .inp{height:34px;border:1px solid #d1d5db;border-radius:8px;padding:0 8px;display:flex;align-items:center;min-width:110px;color:var(--g4)}
+  .save{display:flex;gap:10px;align-items:center;font-size:12px;color:var(--g4)}
+  .btn{background:var(--ind);color:#fff;border-radius:10px;padding:8px 16px;font-weight:600}
+  .chip{display:inline-block;border-radius:999px;background:var(--g1);color:var(--g7);padding:1px 8px;font-size:11px}
+  .pc{display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:16px 20px;border-top:1px solid var(--g2)}
+  .pc h4{margin:0 0 6px;font-size:13px} .pc ul{margin:0;padding-left:18px} .pc li{margin:2px 0}
+  .verdict{padding:0 20px 16px;font-size:13px}
+  .now{background:#fff7ed;border:1px solid #fed7aa}
+</style>
+</head>
+<body><div class="page">
+<h1 class="c">PT-5.1 · Aktionstypen — «Standard» und «Wie im Design»</h1>
+<p class="lead">Beispiel: im Design ist die Kartenform <b>Coupon</b> gewählt. Typ «Wochenangebote» hat keine eigene Form, Typ «Räumung» trägt <b>Standard</b> (aus dem Block-Fenster mit «Den ganzen Typ» übernommen). Nur Darstellung — Speicherung, Adressen und Menü bleiben gleich. Links jeweils 1440 (Ausschnitt Kabinett), rechts 390.</p>
+
+<!-- ============ IST ============ -->
+<section class="variant now">
+  <div class="vhead"><h2>Ist-Zustand</h2><span class="lnk">zum Vergleich</span></div>
+  <div class="frames"><div class="frame f390"><div class="cap">390 · heute</div><div class="main">
+    <div class="card"><div class="sum"><span><b>Räumung</b> <span class="cnt">· 3 Aktionen</span><span class="muted">Vorlage der Seite: Raster · Kartenform: —</span></span><span>▴</span></div>
+    <div class="body"><p class="lbl">Kartenform</p><div class="tiles">
+      <div class="tile"><div class="th"><i class="p"></i><i class="a"></i><i class="b"></i></div>Standard</div>
+      <div class="tile"><div class="th text"><i class="p"></i><i class="a"></i><i class="b"></i></div>Nur Text</div>
+      <div class="tile"><div class="th price"><i class="p"></i><i class="a"></i><i class="b"></i></div>Preis zuerst</div>
+      <div class="tile"><div class="th coupon"><i class="p"></i><i class="a"></i><i class="b"></i></div>Coupon</div>
+      <div class="tile"><div class="th ring"><i class="p"></i><i class="a"></i><i class="b"></i></div>Countdown-Ring</div>
+      <div class="tile"><div class="th"><i class="p"></i><i class="a"></i></div>…</div>
+    </div><p class="hint">① Gespeichert ist «Standard» — keine Kachel markiert, Zusammenfassung «—».<br>② Die Kachel «Standard» bedeutet hier «wie im Design» = Coupon; im Block-Fenster heißt «Standard» die Grundform.</p></div></div>
+  </div></div></div>
+</section>
+
+<!-- Шаблон варианта: два кадра (1440 + 390) с двумя типами -->
+<!-- ============ A ============ -->
+<section class="variant">
+  <div class="vhead"><h2>A · Wie im Block-Fenster</h2><span class="lnk">«Wie im Design (Coupon)» · «Standard» · Formen</span></div>
+  <div class="frames">
+    <div class="frame f1440"><div class="cap">1440</div><div class="cab">
+      <div class="side"><div>Übersicht</div><div>Verkäufe</div><div>Sortiment</div><div class="on">Marketing</div><div>Website</div><div>Einstellungen</div></div>
+      <div class="main">
+        <div class="ttl"><h3>Aktionstypen</h3><span class="lnk">Zu den Aktionen →</span></div>
+        <p class="sub">Jeder Typ bekommt eine eigene Seite auf der Website — mit eigener Vorlage, eigenem Raster und eigener Kartenform.</p>
+        <div class="card"><div class="sum"><span><b>Wochenangebote</b> <span class="cnt">· 12 Aktionen</span><span class="muted">Vorlage der Seite: Raster · Kartenform: Wie im Design (Coupon)</span></span><span>▴</span></div>
+          <div class="body"><div class="grid2">
+            <div><p class="lbl">Vorlage der Seite</p><span class="edit">Im Seitenaufbau bearbeiten →</span></div>
+            <div><p class="lbl">Kartenform</p><div class="tiles">
+              <div class="tile on inh"><div class="th coupon"><i class="p"></i><i class="a"></i><i class="b"></i></div>Wie im Design (Coupon)</div>
+              <div class="tile"><div class="th"><i class="p"></i><i class="a"></i><i class="b"></i></div>Standard</div>
+              <div class="tile"><div class="th text"><i class="p"></i><i class="a"></i><i class="b"></i></div>Nur Text</div>
+              <div class="tile"><div class="th price"><i class="p"></i><i class="a"></i><i class="b"></i></div>Preis zuerst</div>
+              <div class="tile"><div class="th coupon"><i class="p"></i><i class="a"></i><i class="b"></i></div>Coupon</div>
+              <div class="tile"><div class="th ring"><i class="p"></i><i class="a"></i><i class="b"></i></div>Countdown-Ring</div>
+            </div></div>
+          </div>
+          <div class="row3"><span>Ausgabe<div class="inp">Raster ▾</div></span><span>Spalten<div class="inp">wie die Seite</div></span><span>Reihen<div class="inp">alle</div></span></div></div></div>
+        <div class="card"><div class="sum"><span><b>Räumung</b> <span class="cnt">· 3 Aktionen</span><span class="muted">Vorlage der Seite: Raster · Kartenform: Standard</span></span><span>▾</span></div></div>
+        <div class="save"><span class="btn">Speichern</span>Leer = wie auf der Aktionsseite insgesamt.</div>
+      </div></div></div>
+    <div class="frame f390"><div class="cap">390 · Typ «Räumung» offen</div><div class="main">
+      <div class="ttl"><h3>Aktionstypen</h3></div>
+      <div class="card"><div class="sum"><span><b>Räumung</b> <span class="cnt">· 3</span><span class="muted">Kartenform: Standard</span></span><span>▴</span></div>
+        <div class="body"><p class="lbl">Kartenform</p><div class="tiles">
+          <div class="tile inh"><div class="th coupon"><i class="p"></i><i class="a"></i><i class="b"></i></div>Wie im Design (Coupon)</div>
+          <div class="tile on"><div class="th"><i class="p"></i><i class="a"></i><i class="b"></i></div>Standard</div>
+          <div class="tile"><div class="th text"><i class="p"></i><i class="a"></i><i class="b"></i></div>Nur Text</div>
+          <div class="tile"><div class="th price"><i class="p"></i><i class="a"></i><i class="b"></i></div>Preis zuerst</div>
+          <div class="tile"><div class="th coupon"><i class="p"></i><i class="a"></i><i class="b"></i></div>Coupon</div>
+          <div class="tile"><div class="th ring"><i class="p"></i><i class="a"></i><i class="b"></i></div>Countdown-Ring</div>
+        </div></div></div>
+      <div class="card"><div class="sum"><span><b>Wochenangebote</b> <span class="cnt">· 12</span><span class="muted">Kartenform: Wie im Design (Coupon)</span></span><span>▾</span></div></div>
+    </div></div>
+  </div>
+  <div class="pc"><div><h4>Plus</h4><ul><li>Gleiche Wörter und Reihenfolge wie im Block-Fenster (23w) — ein Wort, eine Bedeutung.</li><li>«Standard» ist markiert, Zusammenfassung zeigt es.</li><li>Kleinste Änderung: Liste der Kacheln in der View, gemeinsamer Picker bleibt.</li></ul></div>
+  <div><h4>Minus</h4><ul><li>Woher «Coupon» kommt und wo man es ändert, sagt der Bildschirm nicht.</li><li>Hinweis unter «Speichern» erklärt die Kartenform weiterhin nicht.</li></ul></div></div>
+</section>
+
+<!-- ============ B ============ -->
+<section class="variant">
+  <div class="vhead"><h2>B · Wie im Block-Fenster + Herkunftszeile</h2><span class="rec">Empfehlung</span><span class="lnk">A + «Wie im Design: Coupon · im Design ändern →»</span></div>
+  <div class="frames">
+    <div class="frame f1440"><div class="cap">1440</div><div class="cab">
+      <div class="side"><div>Übersicht</div><div>Verkäufe</div><div>Sortiment</div><div class="on">Marketing</div><div>Website</div><div>Einstellungen</div></div>
+      <div class="main">
+        <div class="ttl"><h3>Aktionstypen</h3><span class="lnk">Zu den Aktionen →</span></div>
+        <p class="sub">Jeder Typ bekommt eine eigene Seite auf der Website — mit eigener Vorlage, eigenem Raster und eigener Kartenform.</p>
+        <div class="card"><div class="sum"><span><b>Wochenangebote</b> <span class="cnt">· 12 Aktionen</span><span class="muted">Vorlage der Seite: Raster · Kartenform: Wie im Design (Coupon)</span></span><span>▴</span></div>
+          <div class="body"><div class="grid2">
+            <div><p class="lbl">Vorlage der Seite</p><span class="edit">Im Seitenaufbau bearbeiten →</span></div>
+            <div><p class="lbl">Kartenform</p><div class="tiles">
+              <div class="tile on inh"><div class="th coupon"><i class="p"></i><i class="a"></i><i class="b"></i></div>Wie im Design (Coupon)</div>
+              <div class="tile"><div class="th"><i class="p"></i><i class="a"></i><i class="b"></i></div>Standard</div>
+              <div class="tile"><div class="th text"><i class="p"></i><i class="a"></i><i class="b"></i></div>Nur Text</div>
+              <div class="tile"><div class="th price"><i class="p"></i><i class="a"></i><i class="b"></i></div>Preis zuerst</div>
+              <div class="tile"><div class="th coupon"><i class="p"></i><i class="a"></i><i class="b"></i></div>Coupon</div>
+              <div class="tile"><div class="th ring"><i class="p"></i><i class="a"></i><i class="b"></i></div>Countdown-Ring</div>
+            </div>
+            <div class="inhline">Wie im Design: Coupon · <a>im Design ändern →</a></div></div>
+          </div>
+          <div class="row3"><span>Ausgabe<div class="inp">Raster ▾</div></span><span>Spalten<div class="inp">wie die Seite</div></span><span>Reihen<div class="inp">alle</div></span></div></div></div>
+        <div class="card"><div class="sum"><span><b>Räumung</b> <span class="cnt">· 3 Aktionen</span><span class="muted">Vorlage der Seite: Raster · Kartenform: Standard</span></span><span>▾</span></div></div>
+        <div class="save"><span class="btn">Speichern</span>Leer = wie im Design (Kartenform) bzw. wie auf der Aktionsseite (Raster).</div>
+      </div></div></div>
+    <div class="frame f390"><div class="cap">390 · Typ «Räumung» offen</div><div class="main">
+      <div class="ttl"><h3>Aktionstypen</h3></div>
+      <div class="card"><div class="sum"><span><b>Räumung</b> <span class="cnt">· 3</span><span class="muted">Kartenform: Standard</span></span><span>▴</span></div>
+        <div class="body"><p class="lbl">Kartenform</p><div class="tiles">
+          <div class="tile inh"><div class="th coupon"><i class="p"></i><i class="a"></i><i class="b"></i></div>Wie im Design (Coupon)</div>
+          <div class="tile on"><div class="th"><i class="p"></i><i class="a"></i><i class="b"></i></div>Standard</div>
+          <div class="tile"><div class="th text"><i class="p"></i><i class="a"></i><i class="b"></i></div>Nur Text</div>
+          <div class="tile"><div class="th price"><i class="p"></i><i class="a"></i><i class="b"></i></div>Preis zuerst</div>
+          <div class="tile"><div class="th coupon"><i class="p"></i><i class="a"></i><i class="b"></i></div>Coupon</div>
+          <div class="tile"><div class="th ring"><i class="p"></i><i class="a"></i><i class="b"></i></div>Countdown-Ring</div>
+        </div>
+        <div class="inhline">Wie im Design: Coupon · <a>im Design ändern →</a></div></div></div>
+      <div class="card"><div class="sum"><span><b>Wochenangebote</b> <span class="cnt">· 12</span><span class="muted">Kartenform: Wie im Design (Coupon)</span></span><span>▾</span></div></div>
+    </div></div>
+  </div>
+  <div class="pc"><div><h4>Plus</h4><ul><li>Alles aus A.</li><li>Die Zeile nennt die Quelle und führt direkt ins Design (wie die Herkunftszeile im Block-Fenster).</li><li>Hinweis unter «Speichern» trennt Kartenform und Raster.</li></ul></div>
+  <div><h4>Minus</h4><ul><li>Eine Zeile mehr pro Typ; 1–2 neue Texte in 5 Sprachen.</li></ul></div></div>
+  <p class="verdict"><b>Empfehlung:</b> B — gleiche Sprache wie das Block-Fenster, und der Besitzer sieht, warum «Wie im Design» gerade Coupon ist.</p>
+</section>
+
+<!-- ============ C ============ -->
+<section class="variant">
+  <div class="vhead"><h2>C · Umschalter «Wie im Design / Eigene Form»</h2><span class="lnk">Kacheln nur bei «Eigene Form»</span></div>
+  <div class="frames">
+    <div class="frame f1440"><div class="cap">1440</div><div class="cab">
+      <div class="side"><div>Übersicht</div><div>Verkäufe</div><div>Sortiment</div><div class="on">Marketing</div><div>Website</div><div>Einstellungen</div></div>
+      <div class="main">
+        <div class="ttl"><h3>Aktionstypen</h3><span class="lnk">Zu den Aktionen →</span></div>
+        <p class="sub">Jeder Typ bekommt eine eigene Seite auf der Website — mit eigener Vorlage, eigenem Raster und eigener Kartenform.</p>
+        <div class="card"><div class="sum"><span><b>Wochenangebote</b> <span class="cnt">· 12 Aktionen</span><span class="muted">Vorlage der Seite: Raster · Kartenform: Wie im Design (Coupon)</span></span><span>▴</span></div>
+          <div class="body"><div class="grid2">
+            <div><p class="lbl">Vorlage der Seite</p><span class="edit">Im Seitenaufbau bearbeiten →</span></div>
+            <div><p class="lbl">Kartenform</p><div class="seg"><span class="on">Wie im Design (Coupon)</span><span>Eigene Form</span></div>
+            <p class="hint">Ändert sich mit dem Design. <a style="color:#4338ca;font-weight:600">im Design ändern →</a></p></div>
+          </div>
+          <div class="row3"><span>Ausgabe<div class="inp">Raster ▾</div></span><span>Spalten<div class="inp">wie die Seite</div></span><span>Reihen<div class="inp">alle</div></span></div></div></div>
+        <div class="card"><div class="sum"><span><b>Räumung</b> <span class="cnt">· 3 Aktionen</span><span class="muted">Vorlage der Seite: Raster · Kartenform: Standard</span></span><span>▾</span></div></div>
+        <div class="save"><span class="btn">Speichern</span>Leer = wie auf der Aktionsseite insgesamt.</div>
+      </div></div></div>
+    <div class="frame f390"><div class="cap">390 · Typ «Räumung» offen</div><div class="main">
+      <div class="ttl"><h3>Aktionstypen</h3></div>
+      <div class="card"><div class="sum"><span><b>Räumung</b> <span class="cnt">· 3</span><span class="muted">Kartenform: Standard</span></span><span>▴</span></div>
+        <div class="body"><p class="lbl">Kartenform</p><div class="seg"><span>Wie im Design (Coupon)</span><span class="on">Eigene Form</span></div><div class="tiles">
+          <div class="tile on"><div class="th"><i class="p"></i><i class="a"></i><i class="b"></i></div>Standard</div>
+          <div class="tile"><div class="th text"><i class="p"></i><i class="a"></i><i class="b"></i></div>Nur Text</div>
+          <div class="tile"><div class="th price"><i class="p"></i><i class="a"></i><i class="b"></i></div>Preis zuerst</div>
+          <div class="tile"><div class="th coupon"><i class="p"></i><i class="a"></i><i class="b"></i></div>Coupon</div>
+          <div class="tile"><div class="th ring"><i class="p"></i><i class="a"></i><i class="b"></i></div>Countdown-Ring</div>
+          <div class="tile"><div class="th"><i class="p"></i><i class="a"></i></div>…</div>
+        </div></div></div>
+      <div class="card"><div class="sum"><span><b>Wochenangebote</b> <span class="cnt">· 12</span><span class="muted">Kartenform: Wie im Design (Coupon)</span></span><span>▾</span></div></div>
+    </div></div>
+  </div>
+  <div class="pc"><div><h4>Plus</h4><ul><li>Für Neulinge am klarsten: zuerst «erben oder eigene», dann erst Formen.</li><li>Weniger Kacheln, wenn der Typ erbt.</li></ul></div>
+  <div><h4>Minus</h4><ul><li>Anderes Bedienmuster als im Block-Fenster — zwei Oberflächen für dieselbe Achse.</li><li>Ein- und Ausblenden braucht JS und eine Ohne-JS-Variante; mehr Schlösser, neues Steuerelement (a11y).</li><li>Beim Wechsel auf «Eigene Form» muss eine Kachel vorgewählt werden (welche?).</li></ul></div></div>
+</section>
+</div></body></html>

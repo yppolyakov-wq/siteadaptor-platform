@@ -22686,8 +22686,12 @@ msgstr ""
 "карточки."
 
 #: templates/promotions/promo_type_list.html
-msgid "Leer = wie auf der Aktionsseite insgesamt."
-msgstr "Пусто = как на странице акций в целом."
+msgid "Leer = wie im Design (Kartenform) bzw. wie auf der Aktionsseite (Raster)."
+msgstr "Пусто = как в дизайне (форма карточки) или как на странице акций (сетка)."
+
+#: templates/promotions/promo_type_list.html
+msgid "im Design ändern"
+msgstr "изменить в дизайне"
 
 #: templates/promotions/promo_type_list.html
 msgid ""

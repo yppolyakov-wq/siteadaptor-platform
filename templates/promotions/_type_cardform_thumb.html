@@ -1,0 +1,4 @@
+{% comment %}PT-5.1: мини-макет плитки экрана «Aktionstypen». Плитка «Wie im Design (X)»
+(пустой ключ) рисует действующую форму X — как в окне блока; «Standard» и формы реестра —
+свои макеты. Общий `tenant/_cardform_thumb.html` не меняется (экран Design не задет).
+Вход: key, card_inherit.{% endcomment %}{% if key == "" %}{% include "tenant/_cardform_thumb.html" with key=card_inherit.key %}{% else %}{% include "tenant/_cardform_thumb.html" with key=key %}{% endif %}
