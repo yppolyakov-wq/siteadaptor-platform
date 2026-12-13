@@ -395,7 +395,7 @@ def test_handoff_pointer_names_the_last_section_with_its_lines(tmp_path):
     )
     text = _mod().handoff_pointer(tmp_path)
     assert "§2" in text and "строки 6–8" in text and "sed -n 6,8p" in text
-    assert "§1" in text and "не читать" in text
+    assert "в архиве" in text and "не читать" in text
 
 
 def test_handoff_pointer_survives_a_missing_file(tmp_path):
@@ -404,7 +404,7 @@ def test_handoff_pointer_survives_a_missing_file(tmp_path):
 
 def test_both_modes_send_to_the_last_handoff_section_not_to_section_one():
     for text in (_brief("M6b"), _simple("M6c")):
-        assert "§1." not in text and "§1 —" in text and "не читать" in text
+        assert "§1." not in text and "в архиве" in text and "не читать" in text
 
 
 def test_simple_mode_says_how_to_read_without_sed_and_grep():

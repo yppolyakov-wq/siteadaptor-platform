@@ -68,6 +68,7 @@ django-storages (S3/Hetzner), Caddy 2 (on-demand TLS). Python 3.12, менедж
   портала); ИИ-слой и помощник A-0…A-6; мастер v4; аудит безопасности SEC (волны 1–4).
 - **Сейчас** (2026-12-09): SE-5a.1 — кэш главной витрины и портала с формами: CSRF-токен и nonce CSP в общем теле только меткой `sfslot-`, свежие значения на каждой выдаче (`pagecache._fill`), куки кроме CSRF и языка — мимо кэша; без миграций; ветка `claude/se5a1-csrf-cache`, в `main` 2026-12-09 (`4bc2b8e`) по слову владельца; к деплою без миграций (`git pull origin main && ./scripts/deploy.sh single`; сброс кэша, `sync_aggregator`, `rebuild_search_index`, пересев демо не нужны — старые записи кэша читаются); стенд `scripts/se5a1_cache_stand.py`; передача — `docs/fb33-handoff-2026-11-24.md`. Порядок задач — `docs/fb33-map.md`.
 - **Ранее** (2026-12-08): FB-33 стопка 22 «a11y и дизайн» (сессия 22-1) — в `main` 2026-12-09 (ветка `claude/brave-wright-673hvx`), без миграций; передача §17.
+- **Ранее** (2026-12-08): FB-33 стопка 21 (сессии 21-1…21-3) — в `main` (`3663fd8`), миграция `apps/promotions/migrations/0040_promotion_empfohlen.py`; к деплою; передача §16.
 - Стопки 4–16 и FB-27…FB-31 (2026-11-13…27) — дословно в `docs/claude-md-archive-2026-11-30.md`; хронология — `docs/build-log.md`.
 - **Открытое, ops и решения владельца** — `docs/project-memory.md` §1, §2, §5.
 - **Миграции к деплою (гипотеза до сверки; истина — `python manage.py migration_state`,

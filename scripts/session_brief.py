@@ -60,7 +60,7 @@ def handoff_pointer(root: pathlib.Path = ROOT) -> str:
     first, number = starts[-1]
     return (
         f"`{HANDOFF}` §{number} — только он, строки {first}–{len(lines)} "
-        f"(`sed -n {first},{len(lines)}p`); §1 — история до 2026-12-02, не читать"
+        f"(`sed -n {first},{len(lines)}p`); прошлые передачи — в архиве `docs/fb33-handoff-archive-2026-12-13.md`, не читать"
     )
 
 
