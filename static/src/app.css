@@ -2008,6 +2008,10 @@ html:has(dialog.ui-bwin[open]), html.ui-bwin-lock { overflow: hidden; }
 [data-bar-pk] > a[data-drawer]:focus-visible { outline: none; }
 [data-bar-pk]:has(> a[data-drawer]:focus-visible) { outline: 2px solid var(--ui-focus); outline-offset: -2px; }
 
+/* FB-33 24c (ревью HIGH): кнопка и ссылка полосы «Anfrage» белые и в тёмной теме — текст на них
+   `--accent-text`, затемнённый до 4,5:1 к БЕЛОМУ; `.dark .bg-white` (#111827) давал < 3:1. Как `.sf-qr`. */
+.dark [data-anfrage-band] .bg-white { background-color: #fff; }
+
 /* FB-33 24a (WCAG 2.4.11): якоря тура не уходят под липкую шапку — отступ как у `#buchen`
    события (`scroll-mt-24`). Правилом, а не классом: деталь тура — в охраняемых эталонах fb31p5. */
 section#termine, section[id^="land-"] { scroll-margin-top: 6rem; }

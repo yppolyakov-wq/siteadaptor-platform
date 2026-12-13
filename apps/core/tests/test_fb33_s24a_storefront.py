@@ -106,7 +106,7 @@ def test_24c_band_background_caught_by_ink_rule():
 def test_24c_band_link_and_submit_readable_and_44px():
     """Ссылка и кнопка полосы: текст — `--accent-text` (≥ 4,5:1 на белом), цель ≥ 44 px, кольцо фокуса."""
     band = _band()
-    assert "color: var(--accent-text);" in band
+    assert "color: var(--accent-text, var(--accent));" in band
     assert "color: var(--accent" + ", #" not in band
     m = re.search(r'<button type="submit"[^>]*>', band)
     assert m, "кнопка полосы"
@@ -205,3 +205,21 @@ def test_24e_cart_summary_cut_is_reported():
     notes = []
     site_schema.cart_summary_op("cart", draft, "update", {"title": "  Kurz  "}, notes)
     assert notes == []
+
+
+def test_24c_band_buttons_stay_white_in_dark_theme():
+    """Ревью 24-A HIGH: `.dark .bg-white` красит кнопку полосы в #111827 — затемнённый акцент на нём
+    < 3:1. Кнопка и ссылка полосы остаются белыми и в тёмной теме."""
+    for path in (CSS_SRC, CSS_OUT):
+        bodies = _rule_bodies(_css(path), ".dark[data-anfrage-band].bg-white")
+        assert any("background-color:#fff" in b for b in bodies), path.name
+
+
+def test_24c_accent_text_is_wired_to_readable_on_white():
+    """Ревью 24-A M1: значение контекста — `readable_on_white(акцент)`, а не другой цвет."""
+    from apps.core import colors, context
+
+    for accent in ("#a3e635", "#fbbf24", "#4f46e5"):
+        assert context._accent_text(accent) == colors.readable_on_white(accent)
+    src = (ROOT / "apps" / "core" / "context.py").read_text(encoding="utf-8")
+    assert '"storefront_accent_text": _accent_text(storefront_accent or "#4f46e5")' in src

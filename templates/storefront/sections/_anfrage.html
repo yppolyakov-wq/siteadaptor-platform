@@ -12,7 +12,7 @@ PAGE_BLOCK_HOSTS-страниц. Гейт по модулю jobs: выключе
 <section class="mb-10 rounded-2xl p-6 md:p-8 text-white" style="background: var(--accent);" data-anfrage-band>
   <h2 class="text-xl md:text-2xl font-bold">{% trans "Planen Sie Ihr nächstes Event?" %}</h2>
   <p class="text-sm mb-4">{% trans "Tell us what you need — we'll send you a quote." %}</p>
-  {% if ff.band_full %}<a href="{% url 'storefront-anfrage' %}" class="inline-flex min-h-[44px] items-center rounded-lg bg-white px-5 py-2 font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-900 focus-visible:ring-4 focus-visible:ring-white" style="color: var(--accent-text);">{% trans "Request a quote" %}</a>{% else %}<form method="post" action="{% url 'storefront-anfrage' %}" class="flex flex-wrap items-end gap-3">
+  {% if ff.band_full %}<a href="{% url 'storefront-anfrage' %}" class="inline-flex min-h-[44px] items-center rounded-lg bg-white px-5 py-2 font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-900 focus-visible:ring-4 focus-visible:ring-white" style="color: var(--accent-text, var(--accent));">{% trans "Request a quote" %}</a>{% else %}<form method="post" action="{% url 'storefront-anfrage' %}" class="flex flex-wrap items-end gap-3">
     {% csrf_token %}{% portal_attribution_fields %}
     <input type="hidden" name="title" value="{% trans 'Event-Anfrage' %}">
     <input type="text" name="website" tabindex="-1" autocomplete="off" class="hidden" aria-hidden="true">
@@ -41,7 +41,7 @@ PAGE_BLOCK_HOSTS-страниц. Гейт по модулю jobs: выключе
       <input type="{% if key == 'phone' %}tel{% else %}text{% endif %}" name="{{ key }}" required class="w-full rounded-lg border-0 px-3 py-2 text-gray-900"></label>
     {% endfor %}{% for q in ff.band_custom %}<label class="block grow basis-32"><span class="block text-[10px] tracking-wider uppercase mb-1">{{ q.label }} {% include "storefront/_required_mark.html" %}</span>
       <input type="{% if q.type == 'number' %}number{% elif q.type == 'date' %}date{% else %}text{% endif %}"{% if q.type == 'number' %} step="any"{% endif %} name="{{ q.id }}" required class="w-full rounded-lg border-0 px-3 py-2 text-gray-900"></label>
-    {% endfor %}<button type="submit" class="inline-flex min-h-[44px] items-center rounded-lg bg-white px-5 py-2 font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-900 focus-visible:ring-4 focus-visible:ring-white" style="color: var(--accent-text);">{% trans "Request a quote" %}</button>
+    {% endfor %}<button type="submit" class="inline-flex min-h-[44px] items-center rounded-lg bg-white px-5 py-2 font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-900 focus-visible:ring-4 focus-visible:ring-white" style="color: var(--accent-text, var(--accent));">{% trans "Request a quote" %}</button>
     <p class="basis-full text-[11px] m-0">{% trans "Unverbindlich — wir melden uns mit einem Angebot." %}</p>
     {% include "storefront/_privacy_note.html" with privacy_cls="m-0" %}
   </form>{% endif %}
