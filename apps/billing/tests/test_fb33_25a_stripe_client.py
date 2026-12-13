@@ -197,3 +197,134 @@ def test_mandate_failure_is_logged_not_swallowed(monkeypatch, caplog):
             tenant_schema=connection.schema_name, ticket_id=str(ticket.pk), payment_intent="pi_1"
         )
     assert "mandate" in caplog.text
+
+
+# --- ревью 25a (HIGH): ключ идемпотентности Stripe живёт ~24 ч, проход рассрочки — раз в
+# сутки. Доля, на которой Stripe «не ответил», перед повтором сверяется со Stripe по
+# `metadata.charge`: списание уже прошло — отмечаем оплаченной без нового списания.
+
+
+def _offline_then(plan, found, monkeypatch):
+    from apps.events import payments
+
+    with (
+        mock.patch.object(
+            payments.connect,
+            "charge_off_session",
+            side_effect=stripe.error.APIConnectionError("timeout"),
+        ),
+        mock.patch("apps.events.notifications.enqueue_installment_failed"),
+    ):
+        payments.charge_due_installments("acct_1", today=timezone.localdate())
+    seen = []
+    monkeypatch.setattr(
+        payments.connect,
+        "find_charge_intent",
+        lambda **kw: seen.append(kw) or found,
+    )
+    return payments, seen
+
+
+@pytest.mark.django_db
+def test_offline_charge_already_succeeded_is_reconciled_not_charged_again(monkeypatch):
+    plan = _due_plan()
+    payments, seen = _offline_then(plan, ("succeeded", "pi_done"), monkeypatch)
+    with mock.patch.object(payments.connect, "charge_off_session") as charge:
+        res = payments.charge_due_installments("acct_1", today=timezone.localdate())
+    charge.assert_not_called()
+    assert res["charged"] == 2
+    c2 = plan.charges.get(sequence=2)
+    assert (c2.status, c2.stripe_payment_intent) == ("paid", "pi_done")
+    assert seen and seen[0]["charge_id"] == str(c2.id)
+
+
+@pytest.mark.django_db
+def test_offline_charge_not_found_in_stripe_is_charged_with_same_key(monkeypatch):
+    plan = _due_plan()
+    payments, _seen = _offline_then(plan, None, monkeypatch)
+    with mock.patch.object(payments.connect, "charge_off_session", return_value="pi_new") as charge:
+        payments.charge_due_installments("acct_1", today=timezone.localdate())
+    c2 = plan.charges.get(sequence=2)
+    keys = [c.kwargs["idempotency_key"] for c in charge.call_args_list]
+    assert f"installment:{c2.id}:0" in keys
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "err",
+    [stripe.error.APIError("500"), stripe.error.RateLimitError("429")],
+    ids=["5xx", "429"],
+)
+def test_server_error_and_rate_limit_are_no_answer(err):
+    from apps.events import payments
+
+    plan = _due_plan()
+    with (
+        mock.patch.object(payments.connect, "charge_off_session", side_effect=err),
+        mock.patch("apps.events.notifications.enqueue_installment_failed") as mail,
+    ):
+        payments.charge_due_installments("acct_1", today=timezone.localdate())
+    assert not mail.called
+    assert plan.charges.get(sequence=2).attempts == 0
+
+
+def test_find_charge_intent_searches_by_metadata(monkeypatch):
+    _Res = {"data": [{"id": "pi_x", "status": "succeeded"}]}
+
+    seen = {}
+
+    class _Intents:
+        @staticmethod
+        def search(params=None, options=None):
+            seen.update(params)
+            return _Res
+
+    monkeypatch.setattr(
+        connect,
+        "_payment_client",
+        lambda cid: type("C", (), {"v1": type("V", (), {"payment_intents": _Intents})}),
+    )
+    assert connect.find_charge_intent(connect_id="acct_1", charge_id="c1") == ("succeeded", "pi_x")
+    assert seen["query"] == "metadata['charge']:'c1'"
+
+
+# --- ревью 25a (HIGH): у `StripeObject` (stripe ≥ 15) нет `.get` — замки на настоящих
+# объектах библиотеки, не на dict.
+
+
+def test_mandate_reads_real_stripe_object(monkeypatch):
+    pi = stripe.PaymentIntent.construct_from(
+        {"id": "pi_1", "customer": "cus_9", "payment_method": "pm_9"}, "sk_test"
+    )
+    rec = _Rec(pi)
+    monkeypatch.setattr(connect, "_payment_client", rec.client)
+    assert connect.mandate_from_payment_intent(connect_id="acct_1", payment_intent="pi_1") == (
+        "cus_9",
+        "pm_9",
+    )
+
+
+def test_find_charge_intent_reads_real_stripe_objects(monkeypatch):
+    found = stripe.StripeObject.construct_from(
+        {"object": "search_result", "data": [{"id": "pi_x", "status": "succeeded"}]}, "sk_test"
+    )
+
+    class _Intents:
+        @staticmethod
+        def search(params=None, options=None):
+            return found
+
+    monkeypatch.setattr(
+        connect,
+        "_payment_client",
+        lambda cid: type("C", (), {"v1": type("V", (), {"payment_intents": _Intents})}),
+    )
+    assert connect.find_charge_intent(connect_id="acct_1", charge_id="c1") == ("succeeded", "pi_x")
+
+
+def test_connected_checkout_reads_real_session_object(monkeypatch):
+    session = stripe.checkout.Session.construct_from(
+        {"id": "cs_1", "url": "https://pay"}, "sk_test"
+    )
+    monkeypatch.setattr(connect, "_create_connected_session", lambda **kw: session)
+    assert connect.connected_checkout() == ("https://pay", "cs_1")

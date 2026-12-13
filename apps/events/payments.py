@@ -150,6 +150,20 @@ def charge_due_installments(connect_id: str, today=None) -> dict:
     return {"charged": charged, "failed": failed}
 
 
+#: FB-33 25a: «Stripe не ответил» — списание могло пройти (обрыв, таймаут, 409 повтора,
+#: 5xx, 429). Попытку не считаем, клиенту не пишем, долю помечаем `NO_ANSWER` и перед
+#: следующим списанием сверяемся со Stripe (`connect.find_charge_intent`).
+NO_ANSWER_ERRORS = (
+    stripe.error.APIConnectionError,
+    stripe.error.IdempotencyError,
+    stripe.error.APIError,
+    stripe.error.RateLimitError,
+)
+NO_ANSWER = "stripe-no-answer"
+#: Статусы PaymentIntent, при которых исход ещё не известен — повторно не списываем.
+IN_FLIGHT = ("processing", "requires_capture", "requires_confirmation")
+
+
 def _charge_one(charge_pk, connect_id: str, max_attempts: int) -> str:
     """KA-H8: одна доля — под блокировкой плана и доли (ручное «bezahlt» владельца
     ждёт её, а не проскакивает между проверкой и списанием); ключ идемпотентности
@@ -173,6 +187,15 @@ def _charge_one(charge_pk, connect_id: str, max_attempts: int) -> str:
             return "skipped"
         charge.plan = plan
         try:
+            if charge.last_error == NO_ANSWER:
+                # прошлый проход: Stripe не ответил — списание могло пройти; ключ
+                # идемпотентности за сутки мог истечь — сначала сверка по `metadata.charge`
+                found = connect.find_charge_intent(connect_id=connect_id, charge_id=str(charge.id))
+                if found and found[0] == "succeeded":
+                    installments.mark_charge_paid(charge, payment_intent=found[1])
+                    return "charged"
+                if found and found[0] in IN_FLIGHT:
+                    return "offline"  # исход ещё не известен — ждём следующего прохода
             pi = connect.charge_off_session(
                 connect_id=connect_id,
                 customer_id=plan.stripe_customer_id,
@@ -188,7 +211,7 @@ def _charge_one(charge_pk, connect_id: str, max_attempts: int) -> str:
             )
             installments.mark_charge_paid(charge, payment_intent=pi)
             return "charged"
-        except (stripe.error.APIConnectionError, stripe.error.IdempotencyError):
+        except NO_ANSWER_ERRORS:
             # FB-33 25a: «не ответил» ≠ «отказал» — списание могло пройти. Попытку не
             # считаем и клиенту не пишем: следующий проход повторит долю тем же ключом
             # идемпотентности, и Stripe вернёт исход первой попытки.
@@ -197,6 +220,8 @@ def _charge_one(charge_pk, connect_id: str, max_attempts: int) -> str:
                 charge.pk,
                 exc_info=True,
             )
+            charge.last_error = NO_ANSWER
+            charge.save(update_fields=["last_error", "updated_at"])
             return "offline"
         except stripe.error.StripeError as exc:
             charge.attempts += 1

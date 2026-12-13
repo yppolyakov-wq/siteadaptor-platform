@@ -240,6 +240,14 @@ def notify_owner_order(order, reason: str, tenant=None) -> None:
     поздней оплаты отменённого заказа (transactional, без канала-переключателя: о деньгах
     владелец знать должен). В теме и теле — только код заказа. Нет адреса владельца — лог;
     сбой постановки — лог, наружу не уходит (проход и вебхук не падают)."""
+    try:
+        _notify_owner_order(order, reason, tenant)
+    except Exception:  # noqa: BLE001 — письмо не роняет проход автоотмены и вебхук
+        logger.exception("order %s: owner notice %s not queued", order.pk, reason)
+
+
+def _notify_owner_order(order, reason: str, tenant) -> None:
+    from django.db import transaction
     from django.utils import translation
     from django.utils.translation import gettext as _
 
@@ -247,10 +255,13 @@ def notify_owner_order(order, reason: str, tenant=None) -> None:
 
     if tenant is None:
         tenant = _tenant(connection.schema_name)
+    if tenant is None:
+        logger.warning("order %s: owner notice %s not sent — tenant not found", order.pk, reason)
+        return
     owner = _owner_email(tenant)
     code = order.reference_code
     if not owner:
-        logger.info("order %s: owner notice %s not sent — owner has no email", order.pk, reason)
+        logger.warning("order %s: owner notice %s not sent — owner has no email", order.pk, reason)
         return
     with translation.override(email_locale()):
         if reason == "auto_cancelled":
@@ -267,16 +278,11 @@ def notify_owner_order(order, reason: str, tenant=None) -> None:
                 "eingegangen. Sie wurde automatisch an den Kunden erstattet — Sie müssen "
                 "nichts tun."
             ) % {"code": code}
-    from django.db import transaction
-
-    try:
-        with transaction.atomic():  # точка сохранения: сбой записи не ломает чужую транзакцию
-            notify(
-                dedupe_key=f"order:{order.id}:{reason}:owner",
-                type=OWNER_ORDER_NOTICES[reason],
-                recipient=owner,
-                subject=subject,
-                body=body,
-            )
-    except Exception:  # noqa: BLE001 — письмо не роняет проход автоотмены и вебхук
-        logger.warning("order %s: owner notice %s not queued", order.pk, reason, exc_info=True)
+    with transaction.atomic():  # точка сохранения: сбой записи не ломает чужую транзакцию
+        notify(
+            dedupe_key=f"order:{order.id}:{reason}:owner",
+            type=OWNER_ORDER_NOTICES[reason],
+            recipient=owner,
+            subject=subject,
+            body=body,
+        )

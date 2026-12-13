@@ -74,8 +74,15 @@ def _requeue_unsent(notification) -> None:
         row = Notification.objects.select_for_update().filter(pk=notification.pk).first()
         if row is None or row.status != FAILED or row.last_error != ENQUEUE_FAILED:
             return
-        if row.updated_at < timezone.now() - RETRY_WINDOW:
+        horizon = timezone.now() - RETRY_WINDOW
+        # FB-33 25b (ревью): окно — и от создания строки, как у `tasks.retry_failed`: свежая
+        # пометка не делает давнее письмо свежим
+        if row.updated_at < horizon or row.created_at < horizon:
             return
+        # FB-33 25b (ревью): поставленная строка — без пометки, иначе проход повтора принял
+        # бы её за сироту (`tasks._fail_orphans`); новый сбой постановки пометит снова
+        row.last_error = ""
+        row.save(update_fields=["last_error", "updated_at"])
         NotificationSM().apply(row, PENDING)
         schema, nid = connection.schema_name, str(row.id)
         transaction.on_commit(lambda: _enqueue(nid, schema))

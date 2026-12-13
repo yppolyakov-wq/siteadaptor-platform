@@ -63,7 +63,7 @@ def _row(*, status=PENDING, last_error="", created_ago=timedelta(0), updated_ago
 
 
 def test_orphan_pending_enqueue_failed_goes_to_failed_and_is_retried(broker, commit_now):
-    n = _row(last_error=services.ENQUEUE_FAILED, updated_ago=timedelta(minutes=30))
+    n = _row(last_error=services.ENQUEUE_FAILED, updated_ago=timedelta(minutes=30))  # > STUCK_AFTER
     ntasks.retry_failed()
     n.refresh_from_db()
     assert n.status == FAILED and broker.sent == []  # сирота — в FAILED, ставит обычный повтор
@@ -98,3 +98,27 @@ def test_requeued_count_is_honest_when_broker_is_down(broker, commit_now):
     assert ntasks.retry_failed() == 0
     n.refresh_from_db()
     assert n.status == FAILED and n.last_error == services.ENQUEUE_FAILED
+
+
+def test_freshly_requeued_row_waiting_for_worker_is_not_an_orphan(broker, commit_now):
+    """Ревью: строку вернули в очередь, воркер её ещё не взял — не сирота."""
+    n = _row(status=FAILED, last_error=services.ENQUEUE_FAILED, updated_ago=timedelta(minutes=30))
+    assert ntasks.retry_failed() == 1
+    n.refresh_from_db()
+    assert n.status == PENDING and n.last_error == ""  # поставлена — без пометки
+    ntasks.retry_failed(now=timezone.now() + timedelta(minutes=11))
+    n.refresh_from_db()
+    assert n.status == PENDING
+
+
+def test_repeat_notify_does_not_requeue_old_event_after_fresh_mark(broker, commit_now):
+    """Ревью: окно `_requeue_unsent` — тоже от создания строки."""
+    n = _row(
+        status=FAILED,
+        last_error=services.ENQUEUE_FAILED,
+        created_ago=timedelta(days=3),
+        updated_ago=timedelta(minutes=1),
+    )
+    services.notify(dedupe_key=n.dedupe_key, type=n.type, recipient=n.recipient, subject="x")
+    n.refresh_from_db()
+    assert n.status == FAILED and broker.sent == []

@@ -778,9 +778,13 @@ def mark_order_paid(
         order.refresh_from_db(fields=["payment_state"])
         if newly_paid and _late_refund_open(order):
             logger.error("order %s: late payment on a cancelled order is not refunded", order.pk)
-        elif newly_paid and order.payment_state == Order.PAYMENT_REFUNDED:
-            # FB-33 25d: поздняя оплата этого вебхука вернулась клиенту — владельцу письмо
-            # (одно на заказ); повтор вебхука `newly_paid` не даёт
+        elif (
+            newly_paid and order.payment_state == Order.PAYMENT_REFUNDED and not refund_open(order)
+        ):
+            # FB-33 25d: поздняя оплата этого вебхука вернулась клиенту целиком — владельцу
+            # письмо (одно на заказ); повтор вебхука `newly_paid` не даёт. Вторая строка не
+            # подтверждена (Stripe не ответил) — «Rückerstattung offen», письмо «нечего
+            # делать» не шлём (ревью)
             from .notifications import notify_owner_order
 
             notify_owner_order(order, "late_refunded")

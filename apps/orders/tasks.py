@@ -262,10 +262,12 @@ def _mail_owner_cancelled(schema: str, pks) -> None:
 
     try:
         tenant = _schema_tenant()
-        for order in Order.objects.filter(pk__in=list(pks)):
-            notify_owner_order(order, "auto_cancelled", tenant)
+        orders = list(Order.objects.filter(pk__in=list(pks)))
     except Exception:  # noqa: BLE001
         logger.exception("abandoned-online %s: owner notices not queued", schema)
+        return
+    for order in orders:
+        notify_owner_order(order, "auto_cancelled", tenant)  # сбой — в лог внутри
 
 
 def _expire_sessions(schema: str, pks, run=None) -> None:

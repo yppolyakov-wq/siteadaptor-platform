@@ -72,3 +72,12 @@ def test_failed_late_refund_is_not_reported_as_refunded(biz, monkeypatch):
     base._hook(order, intent="pi_late")
     assert order.payment_state == Order.PAYMENT_PAID
     assert _mails("order_late_refunded_owner") == []
+
+
+def test_no_refunded_mail_while_refund_still_open(biz, refunds, monkeypatch):
+    """Ревью: «вернули, делать нечего» — только если пометки «Rückerstattung offen» нет."""
+    monkeypatch.setattr("apps.orders.payments.refund_open", lambda order: True)
+    order = base._order()
+    tasks.expire_abandoned_online()
+    base._hook(order, intent="pi_late")
+    assert _mails("order_late_refunded_owner") == []

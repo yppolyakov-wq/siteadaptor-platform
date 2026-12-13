@@ -67,6 +67,17 @@ def _secret() -> str:
     )
 
 
+def _val(obj, key: str):
+    """FB-33 25a (ревью): поле ответа Stripe. У `StripeObject` (stripe ≥ 15) нет `.get` —
+    `obj.get(...)` падает `AttributeError`; тесты на `dict` этого не видели."""
+    if obj is None:
+        return None
+    try:
+        return obj[key]
+    except (KeyError, TypeError):
+        return None
+
+
 def _client():
     stripe.api_key = _secret()
     return stripe
@@ -132,7 +143,7 @@ def connected_checkout(**kwargs) -> tuple[str, str]:
     """FB-33 D4a: то же, что `connected_checkout_session`, плюс id сессии — чтобы закрыть
     её (`expire_session`), когда заказ отменили раньше её срока."""
     session = _create_connected_session(**kwargs)
-    return session["url"], str(session.get("id") or "")
+    return session["url"], str(_val(session, "id") or "")
 
 
 #: FB-33 D4a: исходы `expire_session`.
@@ -221,7 +232,7 @@ def expire_session(*, connect_id: str, session_id: str) -> str:
             log.info("checkout session %s already gone", session_id)
             return CLOSED
         try:
-            status = (client.v1.checkout.sessions.retrieve(session_id) or {}).get("status")
+            status = _val(client.v1.checkout.sessions.retrieve(session_id), "status")
         except Exception as again:  # noqa: BLE001 — нет ответа: исход неизвестен
             log.warning(
                 "checkout session %s not expired (%s; retrieve %s)",
@@ -377,7 +388,23 @@ def mandate_from_payment_intent(*, connect_id: str, payment_intent: str) -> tupl
     не вернул (карта без сохранения). FB-33 25a: своим клиентом с таймаутом."""
     _require_account(connect_id)
     pi = _payment_client(connect_id).v1.payment_intents.retrieve(payment_intent)
-    return (pi.get("customer") or "", pi.get("payment_method") or "")
+    return (str(_val(pi, "customer") or ""), str(_val(pi, "payment_method") or ""))
+
+
+def find_charge_intent(*, connect_id: str, charge_id: str) -> tuple[str, str] | None:
+    """FB-33 25a (ревью, HIGH): PaymentIntent доли рассрочки по `metadata.charge` на
+    connected account → (status, id) или None. Сверка перед повтором доли, на которой Stripe
+    «не ответил»: ключ идемпотентности живёт ~24 ч, а проход — раз в сутки, без сверки повтор
+    мог списать второй раз. Ошибки Stripe — наружу (вызывающий оставляет долю в графике)."""
+    _require_account(connect_id)
+    found = _payment_client(connect_id).v1.payment_intents.search(
+        params={"query": f"metadata['charge']:'{charge_id}'", "limit": 10}
+    )
+    rows = list(_val(found, "data") or [])
+    if not rows:
+        return None
+    best = next((r for r in rows if _val(r, "status") == "succeeded"), rows[0])
+    return str(_val(best, "status") or ""), str(_val(best, "id") or "")
 
 
 def charge_off_session(

@@ -126,11 +126,17 @@ def _requeue_row(n) -> bool:
 
     from . import services
     from .models import Notification
+    from .services import ENQUEUE_FAILED
 
     with transaction.atomic():
         row = Notification.objects.select_for_update().filter(pk=n.pk).first()
         if row is None or row.status != FAILED:
             return False
+        if row.last_error == ENQUEUE_FAILED:
+            # FB-33 25b (ревью): поставленная строка — без пометки (иначе «сирота» для
+            # `_fail_orphans`); новый сбой постановки пометит её снова
+            row.last_error = ""
+            row.save(update_fields=["last_error", "updated_at"])
         NotificationSM().apply(row, PENDING)
         nid, attempt, schema = str(row.id), row.attempts, connection.schema_name
         # Брокер снова недоступен — строка возвращается в FAILED (а не остаётся pending
@@ -155,15 +161,21 @@ def _fail_orphans(now) -> None:
     from .models import Notification
     from .services import ENQUEUE_FAILED
 
-    orphans = Notification.objects.filter(status=PENDING, last_error=ENQUEUE_FAILED).values_list(
-        "pk", flat=True
-    )[:ORPHAN_BATCH]
+    # Ревью: только давно не тронутые — свежая строка может ждать воркер в очереди
+    orphans = Notification.objects.filter(
+        status=PENDING, last_error=ENQUEUE_FAILED, updated_at__lt=now - STUCK_AFTER
+    ).values_list("pk", flat=True)[:ORPHAN_BATCH]
     for pk in list(orphans):
         try:
             with transaction.atomic():
                 row = (
                     Notification.objects.select_for_update()
-                    .filter(pk=pk, status=PENDING, last_error=ENQUEUE_FAILED)
+                    .filter(
+                        pk=pk,
+                        status=PENDING,
+                        last_error=ENQUEUE_FAILED,
+                        updated_at__lt=now - STUCK_AFTER,
+                    )
                     .first()
                 )
                 if row is not None:

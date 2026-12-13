@@ -768,10 +768,15 @@ def _mail_not_refundable(kind: str, obj, tenant) -> None:
         return  # вернуть нечего (уже возвращено, не оплачено) — письма нет
     intent = (getattr(obj, "stripe_payment_intent", "") or "").strip()
     logger.warning("%s %s: late payment kept — no automatic refund possible", kind, obj.pk)
-    refunds._notify_owner_failed(
+    queued = refunds._notify_owner_failed(
         kind,
         obj,
         tenant,
         reason="manual",
         once="late-" + refunds.duplicate_key(kind, obj.pk, intent or "bank"),
     )
+    if not queued:
+        # ревью: без письма нет и пометки «Rückerstattung offen» — громко в лог
+        logger.error(
+            "%s %s: late payment kept and owner mail NOT queued — refund manually", kind, obj.pk
+        )
