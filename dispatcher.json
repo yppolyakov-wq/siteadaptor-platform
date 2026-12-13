@@ -2,7 +2,7 @@
  "stack": "23",
  "branch": "claude/fb33-stack23",
  "plan": "docs/fb33-stack23-plan-2026-12-09.md",
- "head": "6c787a1ca",
+ "head": "e6f68b7b2",
  "dispatcher": "session_01L61ZS4XkBfxoH3nSos9eHR",
  "tools": "session_01L61ZS5vvE9cTP9H95bUH9P",
  "slices": {
@@ -96,10 +96,7 @@
   "23b",
   "23st"
  ],
- "current": {
-  "session": "session_01L61ZS2nD2hHYiqwEm2vtxj",
-  "slice": "23r2"
- },
+ "current": {},
  "decisions": [
   {
    "date": "2026-12-12",
@@ -182,5 +179,5 @@
    "text": "23x (лента 23-17 session_01L61ZS2XDdPvC4H2AyL6ouL): правило №3 «ось не задана — тип не трогаем» распространено на отдельные оси раскладки (Reihen/Spalten/Ausgabe/Tempo) — подтвердить; откат — 1 коммит"
   }
  ],
- "updated": "2026-12-13 02:51 UTC"
+ "updated": "2026-12-13 03:28 UTC"
 }
