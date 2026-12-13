@@ -116,6 +116,13 @@ def _inherit(config: dict, data: dict, source: str, builtin: bool) -> dict:
     return {"key": key, "label": label, "source": str(where), "link": link, "from": frm}
 
 
+def design_inherit(config: dict, source: str) -> dict:
+    """Наследование формы карточки из Design для источника `source` (без блока): то же, что
+    у встроенного списка окна блока. PT-5.1: экран «Aktionstypen» берёт подпись плитки
+    «Wie im Design (X)» и ссылку отсюда — одна точка с окном, не вторая копия правил."""
+    return _inherit(config, {}, source, True)
+
+
 def _view_label(style: str) -> str:
     from apps.tenants import siteconfig
 

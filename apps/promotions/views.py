@@ -305,7 +305,7 @@ def _promo_layout(request) -> str:
     return siteconfig.normalize_promo_layout(raw.get("promo_layout"))
 
 
-def _promo_type_rows(request):
+def _promo_type_rows(request, card_items=None):
     """PT-5: строки экрана «Aktionstypen» — свои рубрики + встроенные механики.
 
     Обе половины оси в ОДНОМ списке (решение владельца Р-1). Свои строятся по
@@ -345,7 +345,8 @@ def _promo_type_rows(request):
 
     style_labels = {key: label for key, label, _hint in GROUP_PAGE_STYLES}
     _norm = siteconfig.normalize(raw)
-    card_items, _inherit = _type_card_items(_norm)
+    if card_items is None:
+        card_items, _card_inherit = _type_card_items(_norm)
     card_labels = {key: label for key, label, _hint in card_items}
     from apps.core import detail_parts, object_structure
 
@@ -400,22 +401,19 @@ def _type_card_items(cfg: dict) -> tuple[list[tuple[str, str, str]], dict]:
     """PT-5.1 (вариант B, решение владельца 2026-12-13): плитки «Kartenform» экрана типов —
     словами окна блока (23w). Пустой ключ — наследование «Wie im Design (X)», X — действующая
     форма Design; `card_forms.STANDARD` — базовая форма платформы мимо Design; дальше реестр.
+    Наследование (ключ, подпись, ссылка) — из `block_card.design_inherit`, одной точки с окном.
     Реестр и общий пикер не меняются: на экране Design пустой ключ и есть «Standard».
-    `cfg` — нормализованный site_config; возвращает (плитки, {key, label, link})."""
-    from apps.core import card_forms, page_settings
+    `cfg` — нормализованный site_config; возвращает (плитки, {key, label, source, link})."""
+    from apps.core import block_card, card_forms
 
-    defaults = cfg.get("site_defaults") or {}
-    key = defaults.get("promo_card", "")
-    key = key if key in card_forms.keys_for(card_forms.PROMO) else ""
-    label = str(card_forms.label_for(key, card_forms.PROMO) or _("Standard"))
+    inherit = block_card.design_inherit(cfg, "promotions")
     registry = card_forms.forms_for(card_forms.PROMO)
     base_hint = next((str(h) for k, _l, h in registry if k == ""), "")
     items = [
-        ("", f"{_('Wie im Design')} ({label})", ""),
+        ("", f"{inherit['source']} ({inherit['label']})", ""),
         (card_forms.STANDARD, str(_("Standard")), base_hint),
         *((k, str(lab), str(h)) for k, lab, h in registry if k),
     ]
-    inherit = {"key": key, "label": label, "link": page_settings.design_url("promo_card_form")}
     return items, inherit
 
 
@@ -439,7 +437,7 @@ def promo_type_list(request):
         "promotions/promo_type_list.html",
         {
             "nav": "promo-types",
-            "rows": _promo_type_rows(request),
+            "rows": _promo_type_rows(request, card_items=card_items),
             "card_forms": card_items,
             "card_inherit": card_inherit,
         },
