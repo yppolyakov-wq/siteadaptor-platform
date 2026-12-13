@@ -28,6 +28,7 @@ from apps.tenants.tests.factories import TenantFactory
 pytestmark = pytest.mark.django_db
 
 EDIT = "website.edit"
+MARKETING = "marketing.edit"  # 23q: второе право черновика
 
 
 @pytest.fixture(autouse=True)
@@ -71,10 +72,12 @@ def _owner():
 
 
 def _staff_without_edit():
-    """Сотрудник команды: сайт видит (`website.view`), править не может."""
-    user = _user(Membership.ROLE_STAFF, {"add": ["website.view"], "remove": [EDIT]})
+    """Сотрудник команды: сайт видит (`website.view`), править не может. 23q (решение
+    2026-12-13): черновик открывает и `marketing.edit` — у сотрудника снято и оно."""
+    user = _user(Membership.ROLE_STAFF, {"add": ["website.view"], "remove": [EDIT, MARKETING]})
     assert permissions.has_perm(user, "website.view")
     assert not permissions.has_perm(user, EDIT)
+    assert not permissions.has_perm(user, MARKETING)
     return user
 
 
@@ -181,7 +184,7 @@ def test_right_taken_away_hides_the_draft_on_the_next_request(tenant):
     user = _user(Membership.ROLE_STAFF, {"add": ["website.view", EDIT]})
     assert permissions.has_perm(user, EDIT)
     assert _serve(tenant, "entwurf", user)[1].status_code == 200
-    Membership.objects.filter(user=user).update(permissions={"remove": [EDIT]})
+    Membership.objects.filter(user=user).update(permissions={"remove": [EDIT, MARKETING]})
     fresh = get_user_model().objects.get(pk=user.pk)  # новый запрос — новый объект пользователя
     assert _serve(tenant, "entwurf", fresh)[1].status_code == 404
 

@@ -72,3 +72,23 @@ def test_type_active_once_per_type_however_many_object_rows(site, monkeypatch): 
     one = blog_checks(codes[:1])
     assert one >= 1
     assert blog_checks(codes) == one
+
+
+def test_every_screen_caller_passes_the_tenant():
+    """Без арендатора `object_row` тип не проверяет (вызовы тестов и справок) — экран
+    обязан передать его в каждом вызове."""
+    import ast
+    import inspect
+
+    from apps.core import site_schema_views
+
+    calls = [
+        node
+        for node in ast.walk(ast.parse(inspect.getsource(site_schema_views)))
+        if isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Attribute)
+        and node.func.attr == "object_row"
+    ]
+    assert calls
+    for call in calls:
+        assert {"tenant", "active"} <= {k.arg for k in call.keywords}, ast.dump(call)
