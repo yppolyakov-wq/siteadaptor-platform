@@ -9,7 +9,9 @@
 import pathlib
 
 ROOT = pathlib.Path(__file__).resolve().parents[3]
-BUDGET_BYTES = 45_000
+# T-63 (2026-12-13): §5 «Конвенции» — в скилл `sa-increment`, §6 «Документация» — в
+# `docs/reading-map.md` §7; файл 31 КБ → 19 КБ, бюджет ужат с 45 КБ.
+BUDGET_BYTES = 23_000
 
 
 def test_claude_md_stays_within_budget():
@@ -37,3 +39,15 @@ def test_status_section_keeps_only_recent_history():
         "в CLAUDE.md §3 больше трёх строк «Ранее»: самую старую перенеси дословно в "
         "docs/claude-md-archive-2026-11-30.md"
     )
+
+
+def test_moved_sections_point_to_their_new_homes():
+    # T-63: снятое из §5 и §6 живёт в скиллах и указателе чтения; ссылки на них не терять.
+    text = (ROOT / "CLAUDE.md").read_text(encoding="utf-8")
+    for needle in ("sa-increment", "sa-stack", "docs/reading-map.md", "preflight.py"):
+        assert needle in text, needle
+    skill = (ROOT / ".claude/skills/sa-increment/SKILL.md").read_text(encoding="utf-8")
+    for needle in ("Батч-режим", "--reuse-db", "ECC-прогоны", "owner_word.py", "codemap.py"):
+        assert needle in skill, needle
+    reading = (ROOT / "docs" / "reading-map.md").read_text(encoding="utf-8")
+    assert "Документы проекта" in reading and "docs/master-plan.md" in reading
