@@ -155,7 +155,7 @@ def _stack(root):
         "c": _commit(root, "c.py", "FB-33 24c: полоса"),
         "d": _commit(root, "d.py", "FB-33 24d: форма"),
         "e": _commit(root, "e.py", "FB-33 24e: корзина"),
-        "x": _commit(root, "handoff.md", "FB-33 24-C: передача"),
+        "x": _commit(root, "handoff.md", "FB-33 24-C: передача, 24e сделан"),
     }
     _git(root, "checkout", "-q", "main")
     _commit(root, "main_later.py", "T-99: параллельно в main")
@@ -193,6 +193,13 @@ def test_stack_branch_mode_credits_each_slice_by_its_commits(tmp_path):
     assert m.verify(slices, touched, one_branch=True) == []
     assert any("24h" in n and "22g" in n for n in notes), notes
     assert any("не засчитано" in n for n in notes), "коммит координатора — заметкой"
+
+
+def test_stack_branch_mode_credits_only_the_head_of_the_subject():
+    # «24-C: передача, 24e сделан» — коммит координатора, не 24e (стопка 24: daaff48, f22cd8f)
+    m = _plan_check()
+    assert m.owners("FB-33 24-C: передача, 24e сделан", ["24e"]) == []
+    assert m.owners("FB-33 24d/24e: охраняемые эталоны", ["24d", "24e"]) == ["24d", "24e"]
 
 
 def test_stack_branch_mode_reports_a_slice_without_commits(tmp_path):
@@ -234,3 +241,88 @@ def test_stack_close_takes_the_one_branch_mode():
     text = (ROOT / "scripts" / "stack_close.py").read_text(encoding="utf-8")
     assert "--one-branch" in text and "touched_by_stack" in text
     assert "--branch" in (ROOT / "scripts" / "plan_check.py").read_text(encoding="utf-8")
+
+
+# --- правки ревью T-68 (python-reviewer) ---------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "cat > apps/core/x.py <<EOF\nx = 1\nEOF",
+        "echo 'x=1' > apps/core/fsm.py",
+        "git show HEAD:a.py > apps/b.py",
+        "git log >> apps/b.py",
+        "git diff --output=apps/core/fsm.py",
+        "git status $(touch /tmp/pwn)",
+        "git status `touch /tmp/pwn`",
+        "git -c alias.status='!sh -c id' status",
+    ],
+)
+def test_git_only_does_not_let_a_file_be_written(command):
+    assert not _guard().git_only(command)
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "git status --short 2>&1 | head -3",
+        "git commit -q -m 'T-68: a -> b, `код` $(не подстановка)'",
+        "git commit -q -F - <<'EOF'\nT-68: передача > всё\nEOF",
+        "git push -u origin claude/t68 2>&1 | tail -2",
+    ],
+)
+def test_git_only_still_lets_save_and_push(command):
+    assert _guard().git_only(command)
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "/home/user/siteadaptor-platform/docs/../apps/core/fsm.py",
+        "docs/../config/settings/base.py",
+        "/tmp/docs/x.md",
+        "apps/core/docs/x.py",
+    ],
+)
+def test_docs_path_is_only_the_docs_of_the_project(path):
+    assert not _guard()._docs_path(path)
+
+
+def test_docs_path_accepts_the_handoff(monkeypatch):
+    monkeypatch.setenv("CLAUDE_PROJECT_DIR", "/repo")
+    m = _guard()
+    assert m._docs_path("/repo/docs/fb33-handoff-2026-11-24.md")
+    assert m._docs_path("docs/build-log.md")
+
+
+def test_stack_already_in_the_base_is_one_finding(tmp_path):
+    m = _plan_check()
+    shas = _stack(tmp_path)
+    touched, problems = m.touched_by_stack(_plan(shas), "stack", "stack", root=tmp_path)
+    assert touched == {} and len(problems) == 1 and "--base" in problems[0], problems
+
+
+def test_golden_restored_by_a_later_slice_stays_with_the_slice(tmp_path):
+    m = _plan_check()
+    _git_init = _stack(tmp_path)
+    _git(tmp_path, "checkout", "-q", "stack")
+    (tmp_path / "golden").mkdir()
+    _commit(tmp_path, "golden/g.html", "FB-33 24c: эталон")
+    (tmp_path / "golden" / "g.html").unlink()
+    _git(tmp_path, "add", "-A")
+    _git(tmp_path, "commit", "-q", "-m", "FB-33 24d: эталон снят")
+    slices = _plan(_git_init)
+    touched, _ = m.touched_by_stack(slices, "stack", "main", root=tmp_path)
+    assert "golden/g.html" in touched["24c"], touched
+
+
+def test_done_elsewhere_needs_the_brackets():
+    m = _plan_check()
+    assert m.done_elsewhere("`abc` — сделано в 3 коммита") == ""
+
+
+def test_stack_close_skips_a_slice_done_elsewhere():
+    sc = _load(ROOT / "scripts" / "stack_close.py", "stack_close")
+    slices = _plan_check().parse(HEAD + "| 24h | — | `h.py` | — | 0 | `bc8d8bd` (сделан в 22g) |\n")
+    assert sc.unmerged_slices(slices, "HEAD", ahead=lambda ref, b: None) == []
