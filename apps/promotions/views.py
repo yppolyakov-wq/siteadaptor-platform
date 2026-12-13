@@ -341,13 +341,12 @@ def _promo_type_rows(request):
                 "builtin": True,
             }
         )
-    from apps.core import card_forms
-
     from .group_styles import GROUP_PAGE_STYLES
 
     style_labels = {key: label for key, label, _hint in GROUP_PAGE_STYLES}
     _norm = siteconfig.normalize(raw)
-    card_labels = {key: label for key, label, _hint in card_forms.forms_for(card_forms.PROMO)}
+    card_items, _inherit = _type_card_items(_norm)
+    card_labels = {key: label for key, label, _hint in card_items}
     from apps.core import detail_parts, object_structure
 
     from .models import PromoGroupPage
@@ -393,8 +392,31 @@ def _promo_type_rows(request):
             ),
         )
         row["style_label"] = style_labels.get(_view, "")
-        row["card_label"] = card_labels.get(row["card"], "")
+        row["card_label"] = str(card_labels.get(row["card"], ""))
     return rows
+
+
+def _type_card_items(cfg: dict) -> tuple[list[tuple[str, str, str]], dict]:
+    """PT-5.1 (вариант B, решение владельца 2026-12-13): плитки «Kartenform» экрана типов —
+    словами окна блока (23w). Пустой ключ — наследование «Wie im Design (X)», X — действующая
+    форма Design; `card_forms.STANDARD` — базовая форма платформы мимо Design; дальше реестр.
+    Реестр и общий пикер не меняются: на экране Design пустой ключ и есть «Standard».
+    `cfg` — нормализованный site_config; возвращает (плитки, {key, label, link})."""
+    from apps.core import card_forms, page_settings
+
+    defaults = cfg.get("site_defaults") or {}
+    key = defaults.get("promo_card", "")
+    key = key if key in card_forms.keys_for(card_forms.PROMO) else ""
+    label = str(card_forms.label_for(key, card_forms.PROMO) or _("Standard"))
+    registry = card_forms.forms_for(card_forms.PROMO)
+    base_hint = next((str(h) for k, _l, h in registry if k == ""), "")
+    items = [
+        ("", f"{_('Wie im Design')} ({label})", ""),
+        (card_forms.STANDARD, str(_("Standard")), base_hint),
+        *((k, str(lab), str(h)) for k, lab, h in registry if k),
+    ]
+    inherit = {"key": key, "label": label, "link": page_settings.design_url("promo_card_form")}
+    return items, inherit
 
 
 @login_required
@@ -406,15 +428,20 @@ def promo_type_list(request):
     режим «сетка/лента» и форму карточки — четыре оси уже не строка в ящике,
     поэтому у них свой экран.
     """
-    from apps.core import card_forms
+    from apps.tenants import siteconfig
 
+    raw = getattr(getattr(request, "tenant", None), "site_config", None)
+    card_items, card_inherit = _type_card_items(
+        siteconfig.normalize(raw if isinstance(raw, dict) else {})
+    )
     return render(
         request,
         "promotions/promo_type_list.html",
         {
             "nav": "promo-types",
             "rows": _promo_type_rows(request),
-            "card_forms": card_forms.forms_for(card_forms.PROMO),
+            "card_forms": card_items,
+            "card_inherit": card_inherit,
         },
     )
 

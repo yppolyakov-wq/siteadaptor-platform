@@ -22673,8 +22673,12 @@ msgstr ""
 " картки."
 
 #: templates/promotions/promo_type_list.html
-msgid "Leer = wie auf der Aktionsseite insgesamt."
-msgstr "Порожньо = як на сторінці акцій загалом."
+msgid "Leer = wie im Design (Kartenform) bzw. wie auf der Aktionsseite (Raster)."
+msgstr "Порожньо = як у дизайні (форма картки) або як на сторінці акцій (сітка)."
+
+#: templates/promotions/promo_type_list.html
+msgid "im Design ändern"
+msgstr "змінити в дизайні"
 
 #: templates/promotions/promo_type_list.html
 msgid ""

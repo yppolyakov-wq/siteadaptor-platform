@@ -22587,8 +22587,12 @@ msgstr ""
 " biçimiyle."
 
 #: templates/promotions/promo_type_list.html
-msgid "Leer = wie auf der Aktionsseite insgesamt."
-msgstr "Boş = kampanya sayfasının genelindeki gibi."
+msgid "Leer = wie im Design (Kartenform) bzw. wie auf der Aktionsseite (Raster)."
+msgstr "Boş = Tasarımdaki gibi (kart biçimi) veya kampanya sayfasındaki gibi (ızgara)."
+
+#: templates/promotions/promo_type_list.html
+msgid "im Design ändern"
+msgstr "Tasarımda değiştir"
 
 #: templates/promotions/promo_type_list.html
 msgid ""
