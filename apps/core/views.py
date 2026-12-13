@@ -4315,25 +4315,33 @@ def site_cblock_photo_edit(request):
                 hit = True
         return hit
 
-    published = request.tenant.site_config if isinstance(request.tenant.site_config, dict) else {}
-    cfg = siteconfig.normalize(published)
-    if not _patch(cfg):
-        return JsonResponse({"error": "block not found"}, status=404)
-    new_cfg = siteconfig.normalize(cfg)
-    # SE-5b-2: `_draft` живёт вне normalize — патчим и его, чтобы восстановление
-    # черновика не вернуло старое фото.
-    db_draft = published.get("_draft")
-    if isinstance(db_draft, dict):
-        draft = siteconfig.normalize(db_draft)
-        _patch(draft)
-        new_cfg = {**new_cfg, "_draft": draft, "_draft_ts": published.get("_draft_ts", "")}
-        if _draft_htx(published):  # S15-draft-fp: отпечатки черновика переживают патч фото
-            new_cfg["_draft_htx"] = _draft_htx(published)
-        # LAY-6b: метка языка черновика переживает патч фото — иначе ru-черновик откроется в
-        # немецкой форме, и Save запишет русские строки в базу (normalize метку сбрасывает)
-        if published.get("_draft_lang"):
-            new_cfg["_draft_lang"] = published["_draft_lang"]
-    _studio_write(request, new_cfg, normalize=False)  # FB-33 M6c1: одна точка записи
+    from apps.tenants.models import Tenant
+
+    # FB-33 24j (Л50): опубликованное и `_draft*` читаем СВЕЖЕЙ строкой под той же блокировкой, что
+    # пишем, — `request.tenant` загружен в начале запроса, и автосохранение/Save другой вкладки,
+    # успевшее тем временем, иначе откатилось бы (`_draft`/`_draft_ts`/`_draft_htx`, тексты).
+    # Запись — `_studio_store` (save только site_config/updated_at: сброс кэша витрины SE-5a).
+    with transaction.atomic():
+        row = Tenant.objects.select_for_update().only("site_config").get(pk=request.tenant.pk)
+        published = row.site_config if isinstance(row.site_config, dict) else {}
+        cfg = siteconfig.normalize(published)
+        if not _patch(cfg):
+            return JsonResponse({"error": "block not found"}, status=404)
+        new_cfg = siteconfig.normalize(cfg)
+        # SE-5b-2: `_draft` живёт вне normalize — патчим и его, чтобы восстановление
+        # черновика не вернуло старое фото.
+        db_draft = published.get("_draft")
+        if isinstance(db_draft, dict):
+            draft = siteconfig.normalize(db_draft)
+            _patch(draft)
+            new_cfg = {**new_cfg, "_draft": draft, "_draft_ts": published.get("_draft_ts", "")}
+            if _draft_htx(published):  # S15-draft-fp: отпечатки черновика переживают патч фото
+                new_cfg["_draft_htx"] = _draft_htx(published)
+            # LAY-6b: метка языка черновика переживает патч фото — иначе ru-черновик откроется в
+            # немецкой форме, и Save запишет русские строки в базу (normalize метку сбрасывает)
+            if published.get("_draft_lang"):
+                new_cfg["_draft_lang"] = published["_draft_lang"]
+        _studio_store(request.tenant, new_cfg, row.site_config)  # FB-33 M6c1: одна точка записи
     sess = request.session.get("site_preview_draft")
     if isinstance(sess, dict) and _patch(sess):
         request.session["site_preview_draft"] = sess

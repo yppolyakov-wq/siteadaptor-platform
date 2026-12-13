@@ -186,7 +186,6 @@ def _photo_req(tenant, bid):
     return req
 
 
-@pytest.mark.xfail(strict=True, reason="24j: до кода")
 @pytest.mark.django_db
 def test_24j_concurrent_autosave_survives_photo_patch(tmp_path, settings, monkeypatch):
     """Вторая транзакция (автосохранение черновика в другой вкладке) пишет `_draft`/`_draft_ts`/`_draft_htx`
@@ -214,7 +213,13 @@ def test_24j_concurrent_autosave_survives_photo_patch(tmp_path, settings, monkey
         with views.transaction.atomic():  # чужая транзакция успела раньше блокировки патча
             row = Tenant.objects.select_for_update().get(pk=tenant.pk)
             cfg = dict(row.site_config)
-            cfg.update({"_draft": fresh_draft, "_draft_ts": "t-new", "_draft_htx": {"hero": "abc"}})
+            cfg.update(
+                {
+                    "_draft": fresh_draft,
+                    "_draft_ts": "t-new",
+                    "_draft_htx": {"hero": "0123456789abcdef"},
+                }
+            )
             cfg["hero_title"] = "Neu veröffentlicht"
             Tenant.objects.filter(pk=row.pk).update(site_config=cfg)
         return ref
@@ -226,7 +231,7 @@ def test_24j_concurrent_autosave_survives_photo_patch(tmp_path, settings, monkey
     url = json.loads(resp.content)["url"]
     stored = Tenant.objects.get(pk=tenant.pk).site_config
     assert stored["_draft_ts"] == "t-new"
-    assert stored["_draft_htx"] == {"hero": "abc"}
+    assert stored["_draft_htx"] == {"hero": "0123456789abcdef"}
     assert stored["hero_title"] == "Neu veröffentlicht"
     draft_block = next(s for s in stored["_draft"]["sections"] if s.get("id") == "ph1")
     assert draft_block["data"] == {**draft_block["data"], "url": url, "caption": "neu"}
@@ -234,11 +239,13 @@ def test_24j_concurrent_autosave_survives_photo_patch(tmp_path, settings, monkey
     assert pub_block["data"]["url"] == url
 
 
-@pytest.mark.xfail(strict=True, reason="24j: до кода")
 @pytest.mark.django_db
-def test_24j_photo_patch_writes_with_update_not_save(tmp_path, settings, monkeypatch):
-    """Запись — `update` по строке под блокировкой: `Tenant.save` (сигналы, весь объект) не зовётся."""
-    from apps.core import views
+def test_24j_photo_patch_writes_only_config_and_busts_cache(tmp_path, settings, monkeypatch):
+    """Запись — единственный писатель Студии `_studio_store` (замок AST M6c1): только `site_config` и
+    `updated_at` (чужой столбец, изменённый другой транзакцией, цел) и сброс кэша витрины (SE-5a).
+    Отступление от «update, не save» плана: `update` обошёл бы сигнал сброса кэша — витрина
+    показывала бы старое фото."""
+    from apps.core import pagecache, views
     from apps.tenants import siteconfig
     from apps.tenants.models import Tenant
     from apps.tenants.tests.factories import TenantFactory
@@ -247,18 +254,21 @@ def test_24j_photo_patch_writes_with_update_not_save(tmp_path, settings, monkeyp
     cfg = siteconfig.normalize(
         {"sections": [{"key": "image", "id": "ph2", "data": {"url": "/a.jpg"}}]}
     )
-    tenant = TenantFactory(slug="s24j2", name="P", site_config=cfg)
-
-    def boom(self, *a, **kw):
-        raise AssertionError("Tenant.save в патче фото")
-
-    monkeypatch.setattr(Tenant, "save", boom)
-    resp = views.site_cblock_photo_edit(_photo_req(tenant, "ph2"))
+    tenant = TenantFactory(slug="s24j2", name="Alt", site_config=cfg)
+    stale = Tenant.objects.get(pk=tenant.pk)
+    Tenant.objects.filter(pk=tenant.pk).update(name="Neu")  # другая транзакция, другой столбец
+    bumped = []
+    monkeypatch.setattr(pagecache, "bump_storefront_cache", lambda schema: bumped.append(schema))
+    resp = views.site_cblock_photo_edit(_photo_req(stale, "ph2"))
     assert resp.status_code == 200
     url = json.loads(resp.content)["url"]
-    assert tenant.site_config["sections"][0]["data"]["url"] == url  # объект запроса — свежий
-    stored = Tenant.objects.get(pk=tenant.pk).site_config
-    assert next(s for s in stored["sections"] if s.get("id") == "ph2")["data"]["url"] == url
+    fresh = Tenant.objects.get(pk=tenant.pk)
+    assert fresh.name == "Neu"
+    assert (
+        next(s for s in fresh.site_config["sections"] if s.get("id") == "ph2")["data"]["url"] == url
+    )
+    assert stale.site_config["sections"][0]["data"]["url"] == url  # объект запроса — свежий
+    assert bumped == [tenant.schema_name]
 
 
 # ───────── 24k: пресет страницы выравнивает переводы блоков (realign_block_overlays) ─────────
