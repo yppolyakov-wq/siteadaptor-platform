@@ -165,7 +165,7 @@ for slug in SLUGS:
             obj = None
         if obj is None:
             continue
-        row = site_schema.object_row(saved, f"{kind}@{kind}:{obj.pk.hex}")
+        row = site_schema.object_row(saved, f"{kind}@{kind}:{obj.pk.hex}", tenant=t)
         if row is not None and row.code not in seen and site_schema.host_for(row.code):
             try:
                 site_schema.resolve(t, row.code)

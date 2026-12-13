@@ -253,7 +253,6 @@ def test_faq_tiles_of_the_home_window_show_the_registry_hints():
     assert "Antwort beim Antippen" in tiles and "Fragen mit Nummern" in tiles
 
 
-@pytest.mark.xfail(strict=True, reason="23r2: код — следующим коммитом")
 def test_regale_says_where_the_product_look_is_changed():
     """M0-3: «Regale» без своих карточек — ссылка на форму карточки в Design (23r2, вариант б;
     в каталоге «Regale» доступны только при подкатегориях — построитель и разметка напрямую)."""
@@ -275,7 +274,6 @@ def test_regale_says_where_the_product_look_is_changed():
     assert "data-schema-regale-hint" not in other
 
 
-@pytest.mark.xfail(strict=True, reason="23r2: код — следующим коммитом")
 def test_regale_on_the_home_page_points_to_the_card_form_in_design():
     b = _browser()
     b.get("?seite=home&block=categories")

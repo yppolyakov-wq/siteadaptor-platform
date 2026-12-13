@@ -39316,9 +39316,9 @@ msgstr "Başlık + paragraflar"
 msgid "Foto links oder rechts"
 msgstr "Fotoğraf solda veya sağda"
 
-#. FB-33 M3-3a: виды картинками во вкладке «Wie anordnen»
-msgid "Regale hat keine eigenen Karten. Die Produkte in den Regalen sehen aus wie im Block „Produkte“."
-msgstr "Raflar görünümünün kendi kartları yoktur. Raflardaki ürünler „Ürünler“ bloğundaki gibi görünür."
+#. FB-33 M3-3a, 23r2: подсказка «Regale» — форма карточки из Design
+msgid "Regale hat keine eigenen Karten. Die Produkte in den Regalen haben die Kartenform aus dem Design."
+msgstr "Raflar görünümünün kendi kartları yoktur. Raflardaki ürünler Tasarım'daki kart biçimini kullanır."
 
 #. FB-33 M3-3a: виды картинками во вкладке «Wie anordnen»
 msgid "dort ändern"

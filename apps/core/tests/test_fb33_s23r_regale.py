@@ -19,10 +19,7 @@ from apps.core.tests.test_fb33_m3_1b_window_cancel import _post
 from apps.core.tests.test_fb33_m3_3_wie import CFG, _browser, _get
 from apps.core.tests.test_fb33_m3_window_before import _panel
 
-pytestmark = [
-    pytest.mark.django_db,
-    pytest.mark.xfail(strict=True, reason="23r2: код — следующим коммитом"),
-]
+pytestmark = pytest.mark.django_db
 
 NEW_TEXT = "Die Produkte in den Regalen haben die Kartenform aus dem Design."
 OLD_TEXT = "sehen aus wie im Block"

@@ -39257,9 +39257,9 @@ msgstr "Überschrift + Absätze"
 msgid "Foto links oder rechts"
 msgstr "Foto links oder rechts"
 
-#. FB-33 M3-3a: виды картинками во вкладке «Wie anordnen»
-msgid "Regale hat keine eigenen Karten. Die Produkte in den Regalen sehen aus wie im Block „Produkte“."
-msgstr "Regale hat keine eigenen Karten. Die Produkte in den Regalen sehen aus wie im Block „Produkte“."
+#. FB-33 M3-3a, 23r2: подсказка «Regale» — форма карточки из Design
+msgid "Regale hat keine eigenen Karten. Die Produkte in den Regalen haben die Kartenform aus dem Design."
+msgstr "Regale hat keine eigenen Karten. Die Produkte in den Regalen haben die Kartenform aus dem Design."
 
 #. FB-33 M3-3a: виды картинками во вкладке «Wie anordnen»
 msgid "dort ändern"

@@ -175,29 +175,35 @@ def family_tiles(view_options, current: str) -> list[dict]:
     return out
 
 
-def regale_link(blocks: list[dict], selected: dict) -> str | None:
-    """M0-3: у вида «Regale» своих карточек нет — товары в полках выглядят как в блоке
-    «Produkte». Ссылка на тот блок этой страницы ("" — блока нет, None — подсказка не нужна).
-    Стопка 23 (23r, 1.10): то же у блока «Liste» с источником «Kategorien» и видом «Regale»."""
+# 23r-low: вид «Regale» (полки по категориям) — одно имя на три входа подсказки ниже
+SHELF_VIEW = "regale"
+
+
+def regale_link(selected: dict) -> str | None:
+    """M0-3: у вида «Regale» своих карточек нет. Адрес формы карточки в «Design» или None —
+    подсказка не нужна. 23r (1.10): то же у «Liste» с источником «Kategorien» и видом
+    «Regale». 23r2 (решение владельца 2026-12-11, вариант б): полки рисуют товары формой
+    карточки сайта (`site_defaults.card_style`, настройка `product_card_form`), а не строки
+    «Produkte», — подсказка ведёт в Design на любой странице."""
+    from apps.core import page_settings
+
     view = selected.get("catview") or {}
     style = (selected.get("builtin_data") or {}).get("style")
     data = selected.get("list_data") or {}
-    liste = data.get("source") == "categories" and data.get("style") == "regale"
-    if (
-        view.get("value") != "regale"
-        and not (selected.get("key") == "categories" and style == "regale")
-        and not liste
+    if not (
+        view.get("value") == SHELF_VIEW
+        or (selected.get("key") == "categories" and style == SHELF_VIEW)
+        or (data.get("source") == "categories" and data.get("style") == SHELF_VIEW)
     ):
         return None
-    if view:  # каталог и категории: товары — ★-строка
-        return next((b["ref"] for b in blocks if b.get("main")), "")
-    return next((b["ref"] for b in blocks if b["key"] == "products" and not b["cblock"]), "")
+    return page_settings.design_url("product_card_form")
 
 
 def decorate(
     selected: dict | None, blocks: list[dict], config: dict | None = None, host: str = ""
 ) -> None:
-    """Плитки вкладки «Wie anordnen» открытого блока (на месте, после `fill_options`)."""
+    """Плитки вкладки «Wie anordnen» открытого блока (на месте, после `fill_options`).
+    `blocks` с 23r2 не читается (подсказка «Regale» ведёт в Design) — вход оставлен вызовам."""
     if not selected:
         return
     section_tiles(selected, host)
@@ -211,7 +217,7 @@ def decorate(
         selected["view_keeps_both"] = any(t["keeps_both"] for t in selected["view_tiles"])
     if selected.get("widths"):  # FB-33 M3-3b
         selected["width_tiles"] = width_tiles(selected["widths"], selected.get("width_value", ""))
-    link = regale_link(blocks, selected)
+    link = regale_link(selected)
     if link is not None:
         selected["regale_link"] = link
 

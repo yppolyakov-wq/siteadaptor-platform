@@ -145,7 +145,7 @@ def schema_pages(tenant, saved) -> list:
             obj = None
         if obj is None:
             continue
-        row = site_schema.object_row(saved, f"{kind}@{kind}:{obj.pk.hex}")
+        row = site_schema.object_row(saved, f"{kind}@{kind}:{obj.pk.hex}", tenant=tenant)
         if row is not None and row.code not in seen and site_schema.host_for(row.code):
             try:
                 site_schema.resolve(tenant, row.code)
