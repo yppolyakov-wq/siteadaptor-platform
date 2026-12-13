@@ -120,3 +120,6 @@
 - Пачка 2 ГОТОВА: `claude/tools-bundle-2` @ `cae08f9`, CI success run 49116493940 (проверено №6), FF от main `e0d95b1` (проверено), 0,84 $. Ждёт слова владельца в ленте №6.
 
 ## СВОД ПАЧКИ 2 (2026-12-13): `main` = `cae08f9` (T-66 + T-60.1; слово владельца «Своди» в ленте №6). Без миграций.
+- Ответы владельца (AskUserQuestion, ~14:50): Aktionstypen — канвас сейчас; стопка 24 — один координатор на волну (диспетчер запускает и сводит); хвосты инструментов — делать одной сессией.
+- Запущено: Aktionstypen-канвас `session_01L61ZS5gEByxdXmog72FcL5` (ветка `claude/aktionstypen-canvas`, только docs/макеты, roadmap S23w-type-screen-standard/word); T-67 хвосты `session_01L61ZS3UJXwnpspv9BJu8Bk` (ветка `claude/t67-tools-tails`: journal_rows, agent_steps, cost-analysis в main). Обе отчитаются №6.
+- Стопка 24: состава/плана пока нет — спросить владельца, что в неё входит.
