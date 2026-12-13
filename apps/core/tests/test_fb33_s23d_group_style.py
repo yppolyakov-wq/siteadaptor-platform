@@ -330,6 +330,7 @@ def test_one_broken_group_is_skipped_and_the_other_is_migrated(site, sm, monkeyp
     assert _shown(config, OTHER) == want
     again = sm.migrate_schema(site)
     assert not again.own and not again.failed
+    assert [k for k, _ident in again.skipped[sm.SKIP_INVALID]] == ["promo_group"]
 
 
 def test_group_with_only_draft_promotions_is_migrated_like_any_live_group(site, sm):
@@ -422,3 +423,97 @@ def test_migrate_then_drop_keeps_the_view_and_both_reruns_are_noops(site, sm):
     out, error = _run("--apply")
     assert error is None, out
     assert _cfg(site) == cfg and _page().structure == structure
+
+
+# ───────── ревью 23d HIGH-1: снятие ключа помеченной группы — только если вид уже в строках ─────────
+
+NOT_IN_ROWS = "шаблон группы не в строках её страницы"
+
+
+def _marked_group(site, structure: dict, key: str = KEY, **extra) -> dict:
+    """Группа, помеченная ДО 23d (перенос стопки 18 со старым кандидатом): отметка есть, код
+    шаблона остался только в ключе `style`."""
+    from apps.promotions.models import PromoGroupPage
+
+    promo(group=key)
+    before = {"promo_groups": {key: {"style": "magazin"}}, **extra}
+    set_config(site, **before)
+    PromoGroupPage.objects.create(key=key, host=_host(key), structure=structure)
+    return before
+
+
+def _pre_23d_marks() -> list:
+    from apps.core import structure_migration as sm
+
+    return [
+        {"v": 1},
+        {"v": 1, "src": "migrate", "lh": "0" * 40},
+        {"v": 1, "src": "migrate", "lh": sm.EMPTY_LH},  # прод, стопка 18: «наследует»
+        {"v": 1, "lh": sm.EMPTY_LH},
+    ]
+
+
+@pytest.mark.xfail(strict=True, reason="ревью 23d HIGH-1: правка следующим коммитом")
+@pytest.mark.parametrize("mark", range(4))
+def test_drop_keeps_the_key_of_a_marked_group_whose_rows_lack_the_code(site, mark):
+    """(а) Код шаблона в строки страницы не записан — ключ цел, строка отчёта, код ≠ 0;
+    (в) повтор — то же."""
+    before = _marked_group(site, _pre_23d_marks()[mark])
+    assert _shown(before) != _old_view(before)
+    for args in ((), ("--apply",), ("--apply",)):
+        out, error = _run(*args)
+        assert _cfg(site) == before, out
+        row = next((r for r in out.splitlines() if NOT_IN_ROWS in r), "")
+        assert "promo_groups.Sommer.style" in row and "ключ цел" in row, out
+        assert "Seitenaufbau" in row and row.startswith("✗ ")
+        assert "снято 1" not in out and "сняло бы 1" not in out
+        assert error is not None and NOT_IN_ROWS in str(error)
+        assert "materialize_page_axes" not in str(error)
+        assert "шаблон группы не в строках 1" in out
+
+
+def test_drop_takes_the_key_of_a_marked_group_whose_shared_rows_show_the_code(site):
+    """(б) «Наследует», а общие строки групп уже дают вид кода — ключ снят; (в) повтор — 0."""
+    from apps.promotions import promo_parts
+
+    rows = pp.rows_with(
+        promo_parts.PROMO_GROUP, [], pp.from_code(promo_parts.PROMO_GROUP, "magazin"), explicit=True
+    )
+    before = _marked_group(site, {"v": 1}, page_blocks={"promo_group": rows})
+    before = _cfg(site)
+    want = _old_view(before)
+    assert _shown(before) == want
+    out, error = _run("--apply")
+    assert error is None, out
+    assert "снято 1: promo_groups.Sommer.style" in out and NOT_IN_ROWS not in out
+    after = _cfg(site)
+    assert pam.legacy_keys(after) == [] and _shown(after) == want
+    out, error = _run("--apply")
+    assert error is None, out
+    assert "снято ключей 0" in out and _cfg(site) == after
+
+
+@pytest.mark.xfail(strict=True, reason="ревью 23d HIGH-1: правка следующим коммитом")
+def test_drop_recomputes_when_the_group_structure_changes_under_it(site, monkeypatch):
+    """Структуры групп читаются вне блокировки — входят в сверку под блокировкой: копию
+    сменили во время прогона (вид кода из строк ушёл) — расчёт заново, ключ цел."""
+    from apps.promotions.models import PromoGroupPage
+
+    config = _styled(site)
+    from apps.core import structure_migration as sm
+
+    sm.migrate_schema(site)
+    assert "rows" in _page().structure
+    real = pam._cm.write_with_snapshot
+    calls = []
+
+    def racing(*args, **kwargs):
+        if not calls:
+            PromoGroupPage.objects.filter(key=KEY).update(structure={"v": 1})
+        calls.append(1)
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(pam._cm, "write_with_snapshot", racing)
+    out, error = _run("--apply")
+    assert _cfg(site) == config, out
+    assert error is not None and NOT_IN_ROWS in out
