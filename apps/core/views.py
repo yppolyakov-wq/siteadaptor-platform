@@ -3548,6 +3548,8 @@ def home_builder_view(request):
         "tenant/site_home.html",
         {
             "nav": "site",
+            # FB-33 24g: подписи плашки действий — из «+ Block» (`block_catalog.bar_labels`)
+            "bar_block_labels": block_catalog.bar_labels(),
             # LAY-6a: язык контента (= язык канвы) и выбор из включённых локалей.
             "content_loc": content_loc,
             # FB-27 R0: отпечаток СОХРАНЁННОЙ структуры (не черновика) — см. Save.

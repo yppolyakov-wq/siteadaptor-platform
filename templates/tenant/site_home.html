@@ -992,7 +992,8 @@
          width_) на время открытия — контрол не покидает #home-form, значит сабмит и
          live-черновик работают как обычно (W0). Сами кнопки без name= — ничего не шлют.
          Позиционирование — fixed по координатам элемента в кадре (см. placeAnchored).{% endcomment %}
-      <div id="bld-action-bar" aria-label="{% trans 'Block' %}">
+      {{ bar_block_labels|json_script:"bld-block-labels" }}
+      <div id="bld-action-bar" aria-label="{% trans 'Block' %}" data-ab-fallback="{% trans 'Block' %}">
         {# STU-13 (макет P3): слева ИМЯ выбранного блока — плашка должна сама говорить, чем правит. #}
         <span data-ab="name"></span>
         <span class="bld-ab-sep"></span>
@@ -4244,6 +4245,11 @@ UC6-6g: внутренний скролл + кламп у нижнего кра�
     }
     if (act === "settings") { closeQuickPop(); openWindowFor(abKey); }  // FB-33 M4: окно блока
   }
+  var barLabels = {};
+  try {
+    var barLabelsEl = document.getElementById("bld-block-labels");
+    if (barLabelsEl) barLabels = JSON.parse(barLabelsEl.textContent) || {};
+  } catch (e) { barLabels = {}; }
   function syncBar() {
     if (!actionBar || !abKey) return;
     var canOrder = !!(form.querySelector('[name="order_' + abKey + '"]')
@@ -4262,12 +4268,13 @@ UC6-6g: внутренний скролл + кламп у нижнего кра�
     });
     if (box) { var vb = barBtn("vis"); if (vb) vb.textContent = box.checked ? "👁" : "🙈"; }
     // STU-13: имя блока на плашке — берём подпись из строки блока (там она уже переведена
-    // и учитывает CBLOCK_LABELS), фолбэк — ключ секции.
+    // и учитывает CBLOCK_LABELS); FB-33 24g: иначе подпись «+ Block», иначе «Block» — не техключ.
     var nameEl = actionBar.querySelector('[data-ab="name"]');
     if (nameEl) {
       var lbl = form.querySelector('.blk-edit.flex-1[data-key="' + abKey + '"]')
         || form.querySelector('[data-cb-title][data-key="' + abKey + '"]');
-      nameEl.textContent = (lbl ? lbl.textContent : "").trim() || abKey;
+      nameEl.textContent = (lbl ? lbl.textContent : "").trim()
+        || barLabels[abKey] || actionBar.getAttribute("data-ab-fallback") || "";
     }
     // FB-33 M4b: контрол, снятый из строки (его правит окно блока), — кнопка ведёт в окно
     // на вкладку «Wie anordnen» (`data-win-quick` строки секции).

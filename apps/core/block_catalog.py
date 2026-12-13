@@ -331,6 +331,14 @@ def menu_label(key: str) -> str:
     return str(siteconfig.CBLOCK_LABELS.get(key, key))
 
 
+def bar_labels() -> dict[str, str]:
+    """FB-33 24g (решение владельца 4): подписи плашки действий Студии — те же, что в «+ Block»
+    (`menu_label`); блок без подписи плашка зовёт «Block», а не техключом (`product_reviews`)."""
+    from apps.tenants import siteconfig
+
+    return {key: menu_label(key) for key in siteconfig.CBLOCK_LABELS}
+
+
 def switch_options(key: str, host: str | None = None) -> list[tuple[str, str]]:
     """Виды, на которые блок можно сменить без потери данных (включая текущий). С `host` —
     без видов, запрещённых на хосте (`siteconfig.banned_blocks`: смена на такой вид молча

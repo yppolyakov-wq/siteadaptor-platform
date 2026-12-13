@@ -113,7 +113,6 @@ def test_24f_live_region_announces_after_load():
 # ───────── 24g: подпись плашки — из «+ Block», иначе «Block» (решение владельца 4) ─────────
 
 
-@pytest.mark.xfail(strict=True, reason="24g: до кода")
 def test_24g_bar_labels_from_block_menu():
     from apps.core import block_catalog
     from apps.tenants import siteconfig
@@ -123,7 +122,6 @@ def test_24g_bar_labels_from_block_menu():
     assert set(labels) == set(siteconfig.CBLOCK_LABELS)
 
 
-@pytest.mark.xfail(strict=True, reason="24g: до кода")
 def test_24g_bar_never_shows_technical_key():
     src = SITE_HOME.read_text(encoding="utf-8")
     assert 'json_script:"bld-block-labels"' in src
