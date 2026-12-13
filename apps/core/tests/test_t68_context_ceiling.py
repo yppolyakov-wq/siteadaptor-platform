@@ -74,7 +74,8 @@ def test_ceiling_is_a_named_constant_below_the_coordinator_cap():
     assert m.EXEC_SESSION_STOP == 180_000 < m.STOP_AT
 
 
-def test_worker_session_over_the_ceiling_may_only_save_and_hand_over(tmp_path, child):
+def test_worker_session_over_the_ceiling_may_only_save_and_hand_over(tmp_path, child, monkeypatch):
+    monkeypatch.setenv("CLAUDE_PROJECT_DIR", "/repo")
     m = _guard()
     over = _session(tmp_path, 170_000, 182_000)
     reason = _deny(m.decision({**over, **_bash("uv run python scripts/preflight.py --slice")}))

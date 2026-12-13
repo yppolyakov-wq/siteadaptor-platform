@@ -133,6 +133,8 @@ def unmerged_slices(slices, ref: str, ahead=_ahead) -> list[str]:
     """Срезы плана, чья ветка не дошла до верхушки стопки (T-26). Срез без ветки — не сюда."""
     out = []
     for s in slices:
+        if getattr(s, "elsewhere", ""):  # T-68: «(сделан в <ID>)» — влит в другой стопке
+            continue
         branch = s.branch.split("..")[-1].strip("` .")
         if not branch:
             continue
@@ -151,6 +153,7 @@ def read_state(
     plan: str,
     base: str = "origin/main",
     ref: str = "HEAD",
+    one_branch: bool = False,
 ) -> dict:
     docs = ROOT / "docs"
     work_map = _load("work_map")
@@ -163,15 +166,22 @@ def read_state(
             plan_problems = ["в плане нет проверяемой таблицы срезов (docs/stack-plan-template.md)"]
         else:
             text = pathlib.Path(plan).read_text(encoding="utf-8")
-            touched, unreadable = plan_check.touched_by_slice(slices, base)
+            if one_branch:  # T-68: одна ветка на стопку — срезы по коммитам `<ID>: …` на `ref`
+                touched, unreadable = plan_check.touched_by_stack(slices, ref, base)
+            else:
+                touched, unreadable = plan_check.touched_by_slice(slices, base)
             # И проверка «до кода» тоже: таблица могла измениться после раздачи срезов.
             plan_problems = (
                 plan_check.table_errors(text)
                 + plan_check.check(slices)
                 + unreadable
-                + plan_check.verify(slices, touched, plan_check.plan_path(plan))
+                + plan_check.verify(
+                    slices, touched, plan_check.plan_path(plan), one_branch=one_branch
+                )
             )
-            missing = [s.name for s in slices if not s.branch]
+            missing = (
+                [] if one_branch else [s.name for s in slices if not s.branch and not s.elsewhere]
+            )
             if missing:
                 plan_problems.append("нет ветки для сверки: " + ", ".join(missing))
     wip_dir = docs / "wip"
@@ -189,7 +199,10 @@ def read_state(
         ),
         "map_status": rows[stack].status if stack in rows else None,
         "plan_problems": plan_problems,
-        "unmerged": unmerged_slices(_load("plan_check").parse(_text(plan)), ref) if plan else None,
+        # T-68: у одной ветки на стопку срезы — коммиты на `ref`, «влить» нечего
+        "unmerged": []
+        if plan and one_branch
+        else (unmerged_slices(_load("plan_check").parse(_text(plan)), ref) if plan else None),
     }
 
 
@@ -220,6 +233,11 @@ def main() -> int:
     ap.add_argument("--base", default="origin/main", help="коммит P0 для сверки плана")
     ap.add_argument("--ref", default="HEAD", help="верхушка стопки")
     ap.add_argument(
+        "--one-branch",
+        action="store_true",
+        help="T-68: стопка шла одной веткой (`--ref`) — сверять срезы по коммитам `<ID>: …` на ней",
+    )
+    ap.add_argument(
         "--no-plan",
         action="store_true",
         help="у стопки нет проверяемого плана (до T-14) — не считать ошибкой",
@@ -227,7 +245,9 @@ def main() -> int:
     args = ap.parse_args()
     label = args.label or default_label(args.stack)
     subprocess.run(["git", "fetch", "-q", "origin", "main"], cwd=ROOT)
-    state = read_state(label, args.stack, _merged(args.ref), args.plan, args.base, args.ref)
+    state = read_state(
+        label, args.stack, _merged(args.ref), args.plan, args.base, args.ref, args.one_branch
+    )
     results = checks(label, args.stack, state)
     print(f"закрытие «{label}»:")
     for ok, name, todo in results:

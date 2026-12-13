@@ -11,8 +11,17 @@ import importlib.util
 import json
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[3]
 HOOKS = ROOT / ".claude" / "hooks"
+
+
+@pytest.fixture(autouse=True)
+def _top_level_session(monkeypatch):
+    """T-68: правила координатора — для сессии верхнего уровня; облачная рабочая сессия несёт
+    `CLAUDE_CODE_CHILD_SESSION=1`, и её потолок проверяет `test_t68_context_ceiling.py`."""
+    monkeypatch.delenv("CLAUDE_CODE_CHILD_SESSION", raising=False)
 
 
 def _mod(name):
