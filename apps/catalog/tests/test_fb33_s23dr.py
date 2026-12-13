@@ -34,7 +34,6 @@ def _script() -> str:
     return m.group(1)
 
 
-@pytest.mark.xfail(strict=True, reason="23dr: до кода")
 def test_23dr_row_script_snapshots_fields():
     """19-dirty-rte: снимок полей при загрузке и сверка при клике — правка без `input`/`change`
     (фото, выравнивание в редакторе текста) тоже «грязная»."""
@@ -46,7 +45,6 @@ def test_23dr_row_script_snapshots_fields():
     assert "snapshot" in click
 
 
-@pytest.mark.xfail(strict=True, reason="23dr: до кода")
 def test_23dr_row_script_watches_scope():
     """19-dirty-combo: область — ближайший `[data-ps-scope]`, иначе форма строки."""
     js = _script()
@@ -54,7 +52,6 @@ def test_23dr_row_script_watches_scope():
     assert 'querySelectorAll("form")' in js
 
 
-@pytest.mark.xfail(strict=True, reason="23dr: до кода")
 @pytest.mark.django_db
 def test_23dr_combo_scope_covers_group_forms(user, site):  # noqa: F811
     """Общая колонка Kombi с `data-ps-scope` содержит и главную форму со строкой, и формы групп."""

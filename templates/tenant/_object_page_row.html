@@ -18,19 +18,38 @@
     <select name="card_style" class="ui-input">{% for value, label in card_choices %}<option value="{{ value }}"{% if value == card_value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
   {% endif %}
 </fieldset>
-{% comment %}FB-31 P6 A5: переход в «Seitenaufbau» из формы объекта — предупреждение, если в форме есть несохранённые правки (без JS — обычная ссылка).{% endcomment %}
+{% comment %}FB-31 P6 A5: переход в «Seitenaufbau» из формы объекта — предупреждение, если в форме есть несохранённые правки (без JS — обычная ссылка). 23dr: правки без событий (редактор текста) — сверкой снимка; область — `[data-ps-scope]` над формой (Kombi), иначе сама форма.{% endcomment %}
 <script>
 (function () {
   var box = document.currentScript && document.currentScript.previousElementSibling;
   var links = box ? box.querySelectorAll("[data-ps-leave]") : [];
   var form = links.length && links[0].closest("form");
   if (!form) return;
+  // 23dr (19-dirty-combo): область — общая колонка [data-ps-scope] (Kombi: главная форма, группы и опции), иначе форма строки.
+  var scope = box.closest("[data-ps-scope]") || form;
   var dirty = box.hasAttribute("data-ps-dirty");  // ревью M6f1: перерисовка с ошибкой POST
-  form.addEventListener("input", function () { dirty = true; });
-  form.addEventListener("change", function () { dirty = true; });
+  scope.addEventListener("input", function () { dirty = true; });
+  scope.addEventListener("change", function () { dirty = true; });
+  // 23dr (19-dirty-rte): правки редактора текста не набором (фото, выравнивание) событий не шлют —
+  // снимок полей всех форм области при загрузке и сверка при клике.
+  function snapshot() {
+    var forms = scope.tagName === "FORM" ? [scope] : scope.querySelectorAll("form");
+    var out = [];
+    Array.prototype.forEach.call(forms, function (f, i) {
+      new FormData(f).forEach(function (v, k) {
+        out.push(i + ":" + k + "=" + (typeof v === "string" ? v : v.name + ":" + v.size));
+      });
+    });
+    return out.join("\n");
+  }
+  var start = null;
+  // раньше редактора текста (он стартует на DOMContentLoaded позже по документу): восстановленный черновик — тоже правка
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", function () { start = snapshot(); });
+  else start = snapshot();
   Array.prototype.forEach.call(links, function (link) {
     link.addEventListener("click", function (e) {
       if (e.ctrlKey || e.metaKey || e.shiftKey) return;  // новая вкладка — правки не теряются
+      if (!dirty && start !== null && snapshot() !== start) dirty = true;
       if (dirty && !window.confirm(link.getAttribute("data-ps-leave"))) e.preventDefault();
     });
   });

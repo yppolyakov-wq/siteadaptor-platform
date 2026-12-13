@@ -16,7 +16,8 @@
   классы грида, что у товара). Формы/эндпоинты не тронуты; файлы фото
   по-прежнему уходят с multipart-Save главной формы.{% endcomment %}
   <div class="lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-5 lg:items-start mt-4">
-  <div class="min-w-0 space-y-6">
+  {# 23dr (19-dirty-combo): data-ps-scope — вопрос об уходе строки «Seite im Shop» следит за главной формой и формами групп и опций; галерея (рейл) — вне области. #}
+  <div class="min-w-0 space-y-6" data-ps-scope>
   {# Основные поля комбо. MEN-2: multipart — фото уходят при Save (плитка «＋ Foto»). #}
   <form method="post" enctype="multipart/form-data" class="ui-card p-6 space-y-4">
     {% csrf_token %}
