@@ -793,3 +793,21 @@ def test_add_accepts_a_new_file_with_a_warning_and_still_catches_typos(tmp_path)
     assert len(gone) == 1 and "такого файла нет" in gone[0]
     # существующий файл — без предупреждения
     assert m.add_notes(["apps/core/tests/test_fb33_s23.py"], exists=exists, root=tmp_path) == []
+
+
+def test_add_catches_an_extra_letter_globs_and_outside_paths(tmp_path):
+    # ревью T-66: лишняя буква (`fsmm.py` при `fsm.py`) проходила как новый файл; шаблон без
+    # совпадений — тоже; абсолютный путь вне репозитория ронял `--add` трассировкой
+    m = _mod()
+    (tmp_path / "apps" / "core").mkdir(parents=True)
+    (tmp_path / "apps" / "core" / "fsm.py").write_text("")
+    (tmp_path / "apps" / "core" / "test_s23.py").write_text("")
+    for bad in (
+        "apps/core/fsmm.py",
+        "apps/core/fasm.py",
+        "apps/core/test_*_nothing.py",
+        "/nope/x.py",
+    ):
+        assert "такого файла нет" in m._typo(bad, tmp_path), bad
+    assert m._typo("apps/core/test_s23b.py", tmp_path) == ""
+    assert m._typo("apps/core/brand_new.py", tmp_path) == ""

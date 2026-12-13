@@ -28,6 +28,7 @@ import dataclasses
 import difflib
 import fnmatch
 import glob
+import os
 import pathlib
 import re
 import subprocess
@@ -296,22 +297,34 @@ def check(slices: list[Slice], exists=on_disk) -> list[str]:
 def _typo(path: str, root: pathlib.Path) -> str:
     """T-66: файла `path` нет — новый он или опечатка. Пусто — новый; иначе — текст находки.
 
-    «+путь» — новый, как в строке плана. Без «+» новый — если каталог есть и похожего имени в нём
-    нет; каталога нет или рядом почти то же имя не короче — опечатка (проверка существующих не слабеет).
+    «+путь» — новый, как в строке плана. Без «+» новый — если каталог есть и похожего имени в нём нет
+    (или имя продолжает соседа: `s23b` при `s23`); каталога нет, рядом почти то же имя, шаблон —
+    опечатка (проверка существующих не слабеет).
     """
     if path.startswith("+"):
         return ""
     rel = path
+    if any(c in rel for c in "*?["):
+        return f"{rel} — такого файла нет: шаблон не совпал ни с одним (новый файл — с «+», без шаблона)"
     folder = (root / rel).parent
     if not folder.is_dir():
-        return f"{rel} — такого файла нет (и каталога `{folder.relative_to(root)}` нет)"
+        return f"{rel} — такого файла нет (и каталога `{os.path.relpath(folder, root)}` нет)"
     name = pathlib.Path(rel).name
-    # имя не длиннее похожего — опечатка (`s32` вместо `s23`); длиннее — новый рядом (`s23b` при `s23`)
-    near = [c.name for c in folder.iterdir() if len(c.name) >= len(name)]
-    close = difflib.get_close_matches(name, near, 1, 0.8)
-    if close:
+    close = difflib.get_close_matches(name, [c.name for c in folder.iterdir()], 1, 0.8)
+    if close and not _grown_from(name, close[0]):
         return f"{rel} — такого файла нет; может, `{close[0]}`? (новый файл — с «+»)"
     return ""
+
+
+def _grown_from(name: str, near: str) -> bool:
+    """Новое имя рядом с похожим: `test_s23b.py` при `test_s23.py` — да; `fsmm.py` при `fsm.py` — нет.
+
+    Новое — то, что продолжает основу соседа не повтором её последней буквы.
+    """
+    stem, base = pathlib.Path(name).stem, pathlib.Path(near).stem
+    if not stem.startswith(base) or len(stem) == len(base):
+        return False
+    return stem[len(base)] != base[-1:]
 
 
 def add_notes(paths: list[str], exists=on_disk, root: pathlib.Path = ROOT) -> list[str]:
