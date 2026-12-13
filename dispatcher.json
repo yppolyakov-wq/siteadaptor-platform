@@ -200,6 +200,10 @@
   {
    "date": "2026-12-13",
    "text": "23r2 снял замок 23y test_every_screen_caller_passes_the_tenant (AST-сверка) — вернуть отдельной правкой или оставить"
+  },
+  {
+   "date": "2026-12-13",
+   "text": "23p-perm (лента 23-23 session_01L61ZS5bKmiCNwpCSH7CD34): черновик блога открывает website.edit (ответ №11), а блог в кабинете — право marketing; оставить или открывать и marketing.edit"
   }
  ],
  "updated": "2026-12-13 06:25 UTC"
