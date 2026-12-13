@@ -81,6 +81,15 @@
 | приёмка | стенд на `scripts/standlib.py`: 1440/390 × de/ru × JS/без JS — экран типов с типом `standard`, без карточки и с своей формой |
 | не нужны | `security-reviewer` (ввода и прав не добавляется), `database-reviewer` (миграций нет), `silent-failure-hunter` |
 
-## 7. Вопросы владельцу
+## 7. Решения владельца (2026-12-13)
 
-См. сообщение диспетчеру; ответы вписать сюда до кода.
+1. **Вариант B.** Плитки «Wie im Design (X)» · «Standard» · формы реестра + строка под пикером
+   «Wie im Design: X · im Design ändern →»; ссылка — `page_settings.design_url("promo_card_form")`.
+2. Сводка свёрнутого типа при наследовании — «Kartenform: Wie im Design (Coupon)».
+3. Подсказка под «Speichern» — «Leer = wie im Design (Kartenform) bzw. wie auf der Aktionsseite (Raster).»
+4. Вариант C не выбран.
+
+Рамка: только рендер — хранение, `promo_type_save`, URL, FSM, `nav_registry` не трогаются; общий
+`_cardform_picker.html` не меняется (экран Design не задет); миграций нет. Мини-макет плитки «Wie im
+Design (X)» — макет действующей формы X (обёртка `thumb` экрана типов, как в окне блока; общий
+`_cardform_thumb.html` не меняется).
