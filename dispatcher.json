@@ -75,8 +75,9 @@
    "note": "вне 27: контраст, шапка акций, Hinweis; верх 9d41953, CI зелёный, передача §36"
   },
   "23o4": {
-   "status": "в работе",
-   "session": "session_01L61ZS2QUZcqMy46LEhmYqe"
+   "status": "готов",
+   "session": "session_01L61ZS2QUZcqMy46LEhmYqe",
+   "note": "принят, верх 03b24d8, CI зелёный после перезапуска g3 (флак rueckruf), передача §37, 4,8 $"
   }
  },
  "queue": [
