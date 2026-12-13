@@ -3,8 +3,10 @@
 Черновик записи блога (`is_published=False`) на витрине видит вошедший с правом `website.edit`;
 аноним и сотрудник без права получают тот же 404, что у несуществующего адреса. Ответ на черновик
 — вне индекса и вне кэша (`X-Robots-Tag`, `Cache-Control: private, no-store`,
-`response.no_store`). Вторая точка 404 (ловушка Л42) — образец типа «Beitrag» в «Seitenaufbau»
-(`site_schema._SAMPLES`): без опубликованных записей образцом служит черновик."""
+`response.no_store`). Вторая точка 404 (ловушка Л42) — адрес превью в «Seitenaufbau»: строка СВОЕЙ страницы
+записи-черновика ведёт на её адрес, а образец общего типа «Beitrag» (`site_schema._SAMPLES`)
+черновиком не бывает — экран открыт правом `website.view`, черновик — только `website.edit`
+(ревью MEDIUM: сотрудник видел бы 404 в кадре и слаг черновика в адресе)."""
 
 import uuid
 
@@ -336,14 +338,26 @@ def _blog_type():
     return next(p for p in site_schema.studio_pages.PAGE_TYPES if p.code == "blog_post")
 
 
-def test_type_sample_falls_back_to_a_draft_when_nothing_is_published(tenant):
-    """Блог из одних черновиков: превью общего типа «Beitrag» — черновик (раньше превью не
-    было вовсе), и по этому адресу владелец получает страницу."""
+def test_type_sample_never_takes_a_draft(tenant):
+    """Блог из одних черновиков: у общего типа «Beitrag» превью нет. Экран «Seitenaufbau»
+    открыт правом `website.view`, а черновик на витрине — только `website.edit`: адрес
+    черновика не попадает ни в `_preview_url`, ни в строки экрана (`page_rows`)."""
     _draft()
+    assert site_schema._preview_url(_blog_type()) == ""
+    row = next(r for r in site_schema.page_rows({}) if r.code == "blog_post")
+    assert row.preview_url == ""
+    assert not any("entwurf" in r.preview_url for r in site_schema.page_rows({}))
+
+
+def test_type_sample_is_only_what_the_visitor_sees(tenant):
+    """Образец типа — из того же множества, что видит аноним: по адресу образца сотрудник
+    без `website.edit` получает страницу, а не 404."""
+    _draft()
+    _live()
     url = site_schema._preview_url(_blog_type())
-    assert url == "/blog/entwurf/"
-    _req, resp = _serve(tenant, "entwurf", _owner(), query={"preview": "1", "aufbau": "blog_post"})
-    assert resp.status_code == 200 and _private(resp)
+    assert url == "/blog/offen/"
+    _req, resp = _serve(tenant, "offen", _staff_without_edit())
+    assert resp.status_code == 200
 
 
 def test_type_sample_prefers_a_published_post(tenant):
@@ -357,31 +371,17 @@ def test_type_sample_prefers_a_published_post(tenant):
     assert site_schema._preview_url(_blog_type()) == "/blog/live/"
 
 
-def test_type_sample_among_published_still_prefers_an_inheriting_post(tenant):
-    """Прежнее правило образца (§7.2) цело: среди опубликованных — первая наследующая тип."""
-    from apps.core import object_structure
-
-    own = BlogPost.objects.create(
-        pk=uuid.UUID(int=1), title="Eigen", slug="eigen", is_published=True
-    )
-    BlogPost.objects.create(pk=uuid.UUID(int=2), title="Erbt", slug="erbt", is_published=True)
-    assert site_schema._preview_url(_blog_type()) in ("/blog/eigen/", "/blog/erbt/")
-    if object_structure.state_of(own) == object_structure.STATE_OWN:
-        assert site_schema._preview_url(_blog_type()) == "/blog/erbt/"
-
-
 def test_type_sample_costs_one_query(tenant, django_assert_num_queries):
-    """Запасной образец-черновик — тем же запросом (экран считает запросы)."""
+    """Образец типа — один запрос и с черновиками в таблице (экран считает запросы)."""
     with django_assert_num_queries(1):
         assert site_schema._preview_url(_blog_type()) == ""
     _draft()
     with django_assert_num_queries(1):
-        assert site_schema._preview_url(_blog_type()) == "/blog/entwurf/"
+        assert site_schema._preview_url(_blog_type()) == ""
 
 
 def test_other_type_samples_keep_their_filter(tenant):
-    """Запасной образец — только у записи блога: выключенный товар образцом не становится
-    (его страница — 404 для всех)."""
+    """Выключенный товар образцом не становится (его страница — 404 для всех)."""
     from apps.catalog.tests.factories import ProductFactory
 
     ProductFactory(sku=f"sku-{uuid.uuid4().hex[:8]}", is_active=False)
