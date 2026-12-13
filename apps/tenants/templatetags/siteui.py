@@ -778,7 +778,8 @@ def _place_rows(context, request, kind, obj) -> list:
 @register.simple_tag(takes_context=True)
 def place_banners(context, kind, obj):
     """FB-29.2c: баннеры, которым эта страница задана в «Wo zeigen» (категория, товар,
-    услуга, акция). Рисует тот же блок, что «Banner» в схеме: один баннер — баннер,
+    услуга, акция; 23b — листинг `"katalog" "<код>"` и своя страница `"seite" page|"<slug>"`).
+    Рисует тот же блок, что «Banner» в схеме: один баннер — баннер,
     несколько — слайдер. Баннеров нет — пусто."""
     from apps.core import banners
 
@@ -792,7 +793,9 @@ def place_banners(context, kind, obj):
     # S6: место баннеров задаёт структура — блок «Banner» с источником «баннеры этой
     # страницы». Стоит такой блок — это место по умолчанию молчит. Структуру читаем,
     # только когда баннеры для страницы есть (обычная страница — один запрос, без разбора).
-    if kind in banners.SHOW_ON_TYPES:
+    # 23b: у «Katalog»/«Seite» блока-места нет (`site_schema.place_capable` их хосты не
+    # предлагает) — баннер стоит на месте по умолчанию
+    if kind in banners.OBJECT_PLACE_TYPES:
         if banners.place_block_present(_place_rows(context, request, kind, obj)):
             return ""
     # `auto_place`: баннер стоит здесь сам, блока в схеме нет — без меток правки Студии

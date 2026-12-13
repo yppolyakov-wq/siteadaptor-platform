@@ -11,14 +11,17 @@
 from __future__ import annotations
 
 import copy
+import logging
 import re
 
-from django.db import IntegrityError, connection, transaction
+from django.db import DatabaseError, IntegrityError, connection, transaction
 from django.urls import NoReverseMatch, reverse
 from django.utils.text import slugify
 from django.utils.translation import gettext_lazy as _
 
 from apps.core.richtext import sanitize_page
+
+logger = logging.getLogger(__name__)
 
 #: slug → url-name системной страницы, на которой выводится текст этой страницы.
 SYSTEM_PAGES = {
@@ -101,14 +104,28 @@ def save_page(
     page.is_published = bool(is_published)
     if show_shipping_methods is not None:  # None — поля в форме не было (не трогаем)
         page.show_shipping_methods = bool(show_shipping_methods)
+    # ревью 23b: страница, меню, блоки и места баннеров — одной транзакцией: сбой любого
+    # шага не оставляет `seite:<старый>` у баннеров (новая страница со старым адресом
+    # показала бы чужие баннеры). Порядок блокировок: Tenant (меню, блоки) → Banner.
     try:
         with transaction.atomic():
-            page.save()
-    except IntegrityError as exc:  # тот же адрес сохранили параллельно
-        raise PageError(_("Diese Adresse ist schon vergeben.")) from exc
-    if old_slug and old_slug != new_slug:
-        retarget_menus(old_slug, new_slug)
-        move_page_blocks(old_slug, new_slug)
+            try:
+                with transaction.atomic():
+                    page.save()
+            except IntegrityError as exc:  # тот же адрес сохранили параллельно
+                raise PageError(_("Diese Adresse ist schon vergeben.")) from exc
+            if old_slug and old_slug != new_slug:
+                retarget_menus(old_slug, new_slug)
+                move_page_blocks(old_slug, new_slug)
+                from apps.core import banners
+
+                # FB-33 23b: место «Seite» в «Wo zeigen» баннеров переезжает вместе с адресом
+                banners.rename_place(f"seite:{old_slug}", f"seite:{new_slug}")
+    except DatabaseError as exc:
+        logger.exception("content page: save of %s failed", old_slug or new_slug)
+        if old_slug:
+            page.slug = old_slug  # в базе остался прежний адрес
+        raise PageError(_("Konnte nicht gespeichert werden.")) from exc
     return page
 
 
@@ -481,22 +498,27 @@ def published_urls(tenant=None) -> dict:
     return out
 
 
-def system_body(slug: str) -> str:
-    """Текст своей страницы для системной (уже санитайзнутый), «» — нет такой."""
-    page = published(slug)
+#: «страницу не передали» (None — передали: опубликованной нет)
+_UNSET = object()
+
+
+def system_body(slug: str, page=_UNSET) -> str:
+    """Текст своей страницы для системной (уже санитайзнутый), «» — нет такой.
+    `page` — уже прочитанная `published(slug)` (ревью 23b: без второго запроса)."""
+    page = published(slug) if page is _UNSET else page
     return sanitize_page(page.body_localized()) if page else ""
 
 
-def system_title(slug: str) -> str:
+def system_title(slug: str, page=_UNSET) -> str:
     """Заголовок своей страницы для системной («» — нет такой)."""
-    page = published(slug)
+    page = published(slug) if page is _UNSET else page
     return page.title_localized() if page else ""
 
 
-def system_shows_shipping_methods(slug: str = "versand") -> bool:
+def system_shows_shipping_methods(slug: str = "versand", page=_UNSET) -> bool:
     """M21.9: показывать ли под текстом «Versand» способы доставки (без своей
     страницы — показываем всегда: это единственная информация о доставке)."""
-    page = published(slug)
+    page = published(slug) if page is _UNSET else page
     return page.show_shipping_methods if page else True
 
 

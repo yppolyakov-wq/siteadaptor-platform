@@ -1775,15 +1775,18 @@ def shipping_info(request):
         )
     from apps.core import content_pages
 
+    page = content_pages.published("versand")
     # M21.6: свой текст владельца «Versand» (страница slug=versand) — над способами.
     return render(
         request,
         "storefront/shipping_info.html",
         {
             "shipping_rows": rows,
-            "page_body": content_pages.system_body("versand"),
-            "page_title": content_pages.system_title("versand"),
-            "show_methods": content_pages.system_shows_shipping_methods("versand"),
+            "page_body": content_pages.system_body("versand", page),
+            "page_title": content_pages.system_title("versand", page),
+            "show_methods": content_pages.system_shows_shipping_methods("versand", page),
+            # ревью 23b: место «Seite» — только у опубликованной страницы (как `place_labels`)
+            "seite_page": page,
             # FB-32 S6b: свои блоки между текстом и Versandkosten; пусто — прежняя разметка
             **_versand_flow(request),
         },

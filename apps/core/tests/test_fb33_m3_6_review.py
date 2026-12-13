@@ -98,7 +98,7 @@ def test_place_check_failing_in_the_database_has_its_own_message(monkeypatch):
     _cat("brot")
     b = Browser(_banner_shop([str(a.pk)]))
 
-    def broken(values, strict=False):
+    def broken(values, strict=False, tenant=None, listings=None):  # 23b: тенант, листинги
         if strict:
             raise DatabaseError("down")
         return {}

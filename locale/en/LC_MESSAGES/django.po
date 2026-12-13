@@ -41554,3 +41554,7 @@ msgstr "(not all)"
 msgctxt "block window form"
 msgid "Darstellung"
 msgstr "Display"
+
+#: apps/core/content_page_views.py
+msgid "Die Seite konnte gerade nicht gelöscht werden. Bitte später erneut versuchen."
+msgstr "The page could not be deleted right now. Please try again later."

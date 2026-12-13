@@ -28,16 +28,26 @@
   <p class="text-sm text-gray-700" data-schema-places-none>{% trans "Noch auf keiner weiteren Seite." %}</p>
   {% endif %}
   {% if pl.allowed and not pl.full %}
-  <form method="get" action="#schema-tab-places" class="flex gap-2" role="search" data-schema-places-search>
+  {% if pl.kinds %}{% comment %}23b: шаг «＋ Ort hinzufügen» — вид страниц ссылкой (?wo_art=, без JS), выбранный — aria-current, «Alle» снимает выбор; единственный листинг «Katalog» — сразу кнопка добавления.{% endcomment %}
+  <div class="space-y-2" data-schema-places-kinds>
+    <p id="schema-places-kinds" class="text-sm font-semibold text-indigo-800"><span aria-hidden="true">＋</span> {% trans "Ort hinzufügen" %}</p>
+    <ul class="flex flex-wrap gap-2" aria-labelledby="schema-places-kinds">
+      {% for k in pl.kinds %}<li>{% if k.only %}<form method="post" data-schema-place-only>{% csrf_token %}{% include "tenant/_schema_keep.html" %}<input type="hidden" name="ref" value="{{ selected.ref }}"><input type="hidden" name="op" value="places"><input type="hidden" name="wo_add" value="{{ k.only }}"><button type="submit" name="value" value="add" aria-describedby="schema-places-kinds" class="inline-flex min-h-[44px] items-center rounded-lg border border-gray-400 px-3 text-sm font-semibold text-gray-800 hover:bg-gray-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-600" data-schema-place-kind-add="{{ k.key }}"><span aria-hidden="true">＋</span> {{ k.label }}</button></form>{% else %}<a href="?{{ k.qs }}{% if k.key %}#schema-tab-places-results{% else %}#schema-tab-places{% endif %}" data-schema-place-kind="{{ k.key }}" class="inline-flex min-h-[44px] items-center rounded-lg border px-3 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-600 {% if k.current %}border-2 border-indigo-700 bg-indigo-50 text-indigo-900{% else %}border-gray-400 text-gray-800 hover:bg-gray-50{% endif %}"{% if k.current %} aria-current="true"{% endif %}>{% if k.key %}{{ k.label }}{% else %}{% trans "Alle" %}{% endif %}</a>{% endif %}</li>{% endfor %}
+    </ul>
+  </div>
+  {% endif %}
+  <form method="get" action="#schema-tab-places-results" class="flex gap-2" role="search" data-schema-places-search>
     {% include "tenant/_schema_keep.html" %}
-    <input type="hidden" name="block" value="{{ selected.ref }}">
+    <input type="hidden" name="block" value="{{ selected.ref }}">{% if pl.kind %}<input type="hidden" name="wo_art" value="{{ pl.kind }}">{% endif %}
     <label class="flex-1 min-w-0"><span class="sr-only">{% trans "Seiten suchen" %}</span>
       <input type="search" name="wo" value="{{ pl.query }}" maxlength="80" placeholder="{% trans 'Seite, Kategorie oder Produkt suchen' %}" class="ui-input w-full"></label>
     <button type="submit" class="ui-btn ui-btn-secondary min-h-[44px]">{% trans "Suchen" %}</button>
   </form>
+  {% if pl.short or pl.query or pl.listed %}{% comment %}ревью 23b (a11y): после вида или поиска фокус — на результаты (aufbau.js ставит фокус по якорю #schema-tab-…).{% endcomment %}
+  <div id="schema-tab-places-results" tabindex="-1" class="scroll-mt-20 focus:outline-none" data-schema-places-results>
   {% if pl.short %}
   <p class="text-sm text-gray-700" role="status">{% trans "Bitte mindestens 3 Zeichen eingeben." %}</p>
-  {% elif pl.query %}
+  {% elif pl.query or pl.listed %}
   {% if pl.results %}
   <form method="post" class="space-y-2" data-schema-places-add>
     {% csrf_token %}
@@ -57,6 +67,8 @@
   {% else %}
   <p class="text-sm text-gray-700" role="status">{% trans "Nichts gefunden." %}</p>
   {% endif %}
+  {% endif %}
+  </div>
   {% endif %}
   {% elif pl.full %}
   <p class="text-xs text-gray-700">{% trans "Mehr Seiten sind für einen Banner nicht möglich." %}</p>

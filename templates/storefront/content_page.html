@@ -8,7 +8,7 @@
 {% comment %}M21.6: своя страница сайта. Ширина — настройка «Textbreite» (text_width).{% endcomment %}
 {% comment %}FB-33 стопка 19 M6e1: блоки — общего типа «Textseite» (наследует или своя копия, `own_page`), у старой страницы со своими блоками — её хост `seite:<slug>`.{% endcomment %}
 {% if page_flow %}{% for it in page_flow %}{% if it.part %}<div class="{% text_width_class %}">{% if pb_shared %}{% page_blocks "textseite" it.part %}{% else %}{% page_blocks pb_host it.part %}{% endif %}</div>
-{% endif %}{% endfor %}{% endif %}<article class="sf-card bg-white rounded-2xl shadow-sm p-6 md:p-8 {% text_width_class %}" data-content-page="{{ page.slug }}">
+{% endif %}{% endfor %}{% endif %}{% place_banners "seite" page %}<article class="sf-card bg-white rounded-2xl shadow-sm p-6 md:p-8 {% text_width_class %}" data-content-page="{{ page.slug }}">
   {% if is_draft %}
     <p class="mb-4 rounded-lg bg-amber-50 text-amber-900 text-sm px-3 py-2" role="status">{% trans "Entwurf — nur für Ihr Team sichtbar." %}</p>
   {% endif %}

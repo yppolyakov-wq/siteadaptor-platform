@@ -41971,3 +41971,7 @@ msgstr "(не все)"
 msgctxt "block window form"
 msgid "Darstellung"
 msgstr "Оформление"
+
+#: apps/core/content_page_views.py
+msgid "Die Seite konnte gerade nicht gelöscht werden. Bitte später erneut versuchen."
+msgstr "Сейчас не удалось удалить страницу. Попробуйте позже."
