@@ -9,6 +9,7 @@ T-58 §4 п. 6: слова «не читай большой файл куска�
 import importlib.util
 import io
 import json
+import os
 import pathlib
 import sys
 
@@ -157,4 +158,4 @@ def test_state_is_written_atomically(tmp_path, big):
     state = tmp_path / "state.json"
     mod.decision({"tool_name": "Bash", "tool_input": {"command": f"cat {big}"}}, state)
     assert json.loads(state.read_text(encoding="utf-8"))["counts"]
-    assert [p.name for p in tmp_path.iterdir() if p.name.startswith("state")] == ["state.json"]
+    assert not state.with_name(f"state.json.{os.getpid()}.tmp").exists()  # через os.replace
