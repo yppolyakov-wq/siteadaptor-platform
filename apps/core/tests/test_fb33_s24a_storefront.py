@@ -154,6 +154,18 @@ def test_24d_event_contact_fields_labelled_and_capped():
         assert before.rfind("<label") > before.rfind("</label>"), "поле вне <label>"
 
 
+def test_24d_required_contact_field_is_marked():
+    """24d-required-mark: обязательные имя брони и e-mail листа ожидания несут «*» (правило 22f,
+    одно обязательное поле в форме — без строки-легенды)."""
+    text = (SF / "event_detail.html").read_text(encoding="utf-8")
+    mark = '{% include "storefront/_required_mark.html" %}'
+    for label in re.findall(r"<label[^>]*>(.*?)</label>", text, re.S):
+        tag = re.search(r'<input autocomplete="(?:name|email)"[^>]*>', label)
+        if tag and " required" in tag.group(0):
+            assert mark in label, tag.group(0)
+    assert text.count(mark) >= 2
+
+
 # ───────── 24e: корзина ─────────
 
 CART = SF / "cart.html"
@@ -177,19 +189,21 @@ def test_24e_cart_targets_44px():
         m = re.search(r"<button([^>]*)>\{% trans \"" + label + r"\" %\}</button>", text)
         assert m, label
         assert "min-h-[44px]" in m.group(1), label
-    # «+ Add more» и 🛒 пустой корзины — в охраняемых эталонах fb31p5 (`cart-upsell-*`): остаются
-    # 24 px / без `aria-hidden` до слова владельца (roadmap 24e-guarded)
+    # 24e-guarded (сессия 24-C, слово владельца): «+ Add more» — 44 px и чернила `--accent-text`
     m = re.search(r'<a [^>]*>\+ \{% trans "Add more" %\}</a>', text)
-    assert m and "min-h-[24px]" in m.group(0)
+    assert m and "min-h-[44px]" in m.group(0)
+    assert "color: var(--accent-text, var(--accent))" in m.group(0)
 
 
 def test_24e_cart_emoji_hidden():
     """Эмодзи-украшения корзины скрыты от скринридера."""
     text = CART.read_text(encoding="utf-8")
-    for emoji in ("🪑", "🍔", "📍"):  # 🛒 — охраняемый эталон, см. выше
+    for emoji in ("🪑", "🍔", "📍"):
         for m in re.finditer(emoji, text):
             head = text[max(0, m.start() - 40) : m.start()]
             assert head.endswith('<span aria-hidden="true">'), (emoji, head)
+    # 24e-guarded: 🛒 пустой корзины
+    assert '<div class="text-5xl mb-3" aria-hidden="true">🛒</div>' in text
 
 
 def test_24e_cart_summary_cut_is_reported():

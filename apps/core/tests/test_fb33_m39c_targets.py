@@ -34,6 +34,7 @@ TEMPLATES = ROOT / "templates" / "storefront"
 
 #: класс минимальной цели витрины (WCAG 2.2 2.5.8 AA)
 TARGET = "min-h-[24px]"
+BIG = "min-h-[44px]"
 #: цели окна блока — одни и те же элементы в окне со скриптами и в панели без них
 WINDOW_TARGETS = (
     r':is\(button, summary, select, \[role="tab"\], a\.ui-btn\) \{ min-height: 2\.75rem; \}'
@@ -284,5 +285,6 @@ def test_storefront_link_is_a_24px_target(template, marker):
     src = (TEMPLATES / template).read_text(encoding="utf-8")
     found = [attrs for attrs, body in _ANCHOR.findall(src) if marker in body]
     assert found, f"{template}: ссылка «{marker}» не найдена"
-    small = [attrs.strip()[:80] for attrs in found if TARGET not in attrs]
+    # 44 px (24e-guarded, «+ Add more») — тоже не меньше 24
+    small = [attrs.strip()[:80] for attrs in found if TARGET not in attrs and BIG not in attrs]
     assert small == []

@@ -89,7 +89,7 @@
           <label class="block text-sm text-gray-600">{% trans "Name" %}
             <input autocomplete="name" name="name" maxlength="200"{% if event_input.name %} value="{{ event_input.name }}"{% endif %} class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2.5">
           </label>
-          <label class="block text-sm text-gray-600">{% trans "Email" %}
+          <label class="block text-sm text-gray-600">{% trans "Email" %} {% include "storefront/_required_mark.html" %}
             <input autocomplete="email" name="email" type="email" required maxlength="254"{% if event_input.email %} value="{{ event_input.email }}"{% endif %} class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2.5">
           </label>
           <label class="block text-sm text-gray-600">{% trans "Phone (optional)" %}
@@ -162,7 +162,7 @@
           {# Обзор выбора (заполняется JS из Schritt 1). #}
           <div data-rv1-summary hidden class="rounded-lg bg-gray-50 border border-gray-100 px-3 py-2 text-sm text-gray-600"></div>
           <div class="grid sm:grid-cols-2 gap-3">
-            <label class="block text-sm text-gray-600">{% trans "Name" %}
+            <label class="block text-sm text-gray-600">{% trans "Name" %} {% include "storefront/_required_mark.html" %}
               <input autocomplete="name" name="name" required maxlength="200"{% if event_input.name %} value="{{ event_input.name }}"{% endif %}{% if 'name' in event_input.invalid %} aria-invalid="true" aria-describedby="buchen-error"{% endif %} class="mt-1 w-full rounded-lg border {% if 'name' in event_input.invalid %}border-red-600{% else %}border-gray-300{% endif %} px-3 py-2.5">
             </label>
             <label class="block text-sm text-gray-600">{% trans "Email" %}
