@@ -177,3 +177,54 @@ def test_undo_does_not_combine_with_drop_marked(site):
     _out, error = _run("--undo", "--drop-marked")
     assert error is not None and "--undo не сочетается" in str(error)
     assert "--drop-marked" in str(error)
+
+
+# ── ревью 23q (LOW): сочетания флагов, встроенный тип с отметкой, итоговая строка ──────
+
+
+def test_drop_marked_with_drop_orphans_takes_each_key_once_and_undo_returns_both(site):
+    from apps.core.tests.test_fb33_m6a2_support import set_config
+    from apps.core.tests.test_fb33_s23d_group_style import OTHER, _host
+    from apps.promotions.models import PromoGroupPage
+
+    _marked_group(site, _pre_23d_marks()[2])
+    before = {"promo_groups": {KEY: {"style": "magazin"}, OTHER: {"style": "magazin"}}}
+    set_config(site, **before)
+    PromoGroupPage.objects.create(key=OTHER, host=_host(OTHER), structure={"v": 1})
+    out, error = _run("--apply", "--drop-marked", "--drop-orphans")
+    assert error is None, out
+    assert f"снято ({DECIDED}) 1: promo_groups.{KEY}.style" in out
+    assert f"снято (группа без акций) 1: promo_groups.{OTHER}.style" in out
+    assert "снято ключей 2" in out
+    assert pam.legacy_keys(_cfg(site)) == []
+    out, error = _run("--undo")
+    assert error is None, out
+    assert _cfg(site) == before
+
+
+def test_drop_marked_on_a_site_without_marked_groups_changes_nothing(site):
+    out, error = _run("--apply", "--drop-marked")
+    assert error is None, out
+    assert "снято ключей 0" in out and out.rstrip().endswith("Готово")
+
+
+def test_drop_marked_takes_a_marked_builtin_type_with_promotions(site):
+    """Встроенный тип с отметкой свой `style` не читает (правило B3 «ключ цел» — про группы без
+    отметки): «решено» снимает и его ключ, страница — как в строках, `--undo` возвращает."""
+    from apps.core.tests.test_fb33_s23d_group_style import promo
+
+    key = "sys:reservation"
+    promo(group="", promo_type="reservation")
+    before = _marked_without_promos(site, key)
+    out, error = _run("--apply", "--drop-marked")
+    assert error is None, out
+    assert f"снято ({DECIDED}) 1: promo_groups.{key}.style" in out
+    out, error = _run("--undo")
+    assert error is None and _cfg(site) == before, out
+
+
+@pytest.mark.xfail(strict=True, reason="23q ревью: итог ещё не считает снятые по решению")
+def test_summary_counts_keys_taken_by_decision(site):
+    _marked_group(site, _pre_23d_marks()[2])
+    out, _error = _run("--drop-marked")
+    assert "по решению 1" in out
