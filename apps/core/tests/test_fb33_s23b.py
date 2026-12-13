@@ -374,3 +374,145 @@ def test_window_save_writes_new_places():
     assert msgs == ["Gespeichert."]
     a.refresh_from_db()
     assert a.show_on == ["seite:ueber-uns", "katalog:products"]
+
+
+# ───────────── ревью 23b ─────────────
+
+_REVIEW = pytest.mark.xfail(strict=True, reason="ревью 23b — правка следующим коммитом")
+
+
+@_REVIEW
+def test_rename_place_locks_banner_rows():
+    """DB MEDIUM: чтение-правка-запись `show_on` — под `select_for_update`."""
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+
+    _banner(show_on=["seite:alt"])
+    with CaptureQueriesContext(connection) as ctx:
+        assert banners.rename_place("seite:alt", "seite:neu") == 1
+    assert any("FOR UPDATE" in q["sql"] for q in ctx.captured_queries)
+
+
+@_REVIEW
+def test_page_rename_rolls_back_when_the_banner_step_fails():
+    """Сбой шага баннеров не оставляет `seite:<старый>` молча: адрес страницы не меняется,
+    владелец видит ошибку."""
+    from unittest import mock
+
+    from django.db import DatabaseError
+
+    page = _page("liefer", "Lieferung")
+    b = _banner(show_on=["seite:liefer"])
+    with (
+        mock.patch.object(banners, "rename_place", side_effect=DatabaseError("x")),
+        pytest.raises(content_pages.PageError),
+    ):
+        content_pages.save_page(
+            page, title="Lieferung", slug="lieferung", body="", is_published=True
+        )
+    assert ContentPage.objects.get(pk=page.pk).slug == "liefer"
+    b.refresh_from_db()
+    assert b.show_on == ["seite:liefer"]
+
+
+@_REVIEW
+def test_page_delete_keeps_the_page_when_the_banner_step_fails():
+    from unittest import mock
+
+    from django.contrib.messages import get_messages
+    from django.db import DatabaseError
+
+    from apps.core import content_page_views
+
+    tenant = _shop_tenant()
+    page = _page("liefer", "Lieferung")
+    _banner(show_on=["seite:liefer"])
+    req = _req(method="post", user=owner_user(), tenant=tenant)
+    with mock.patch.object(banners, "rename_place", side_effect=DatabaseError("x")):
+        content_page_views.page_delete(req, pk=page.pk)
+    assert ContentPage.objects.filter(pk=page.pk).exists()
+    levels = [m.level_tag for m in get_messages(req)]
+    assert levels == ["error"]
+
+
+@_REVIEW
+def test_unpublished_about_page_shows_no_page_banner():
+    """django MEDIUM: витрина — то же правило, что `place_labels` (только опубликованная)."""
+    from apps.promotions import public_views
+
+    tenant = TenantFactory.build(name="Laden")
+    _page("ueber-uns", "Über uns", published=False)
+    _banner("Wir-Banner", show_on=["seite:ueber-uns"])
+    about = public_views.about_page(_storefront_req("/ueber-uns/", tenant)).content.decode()
+    assert "Wir-Banner" not in about
+
+
+@_REVIEW
+def test_shipping_page_banner_needs_a_published_page():
+    import pathlib
+
+    text = pathlib.Path("templates/storefront/shipping_info.html").read_text()
+    assert '{% if seite_page %}{% place_banners "seite" "versand" %}{% endif %}' in text
+
+
+@_REVIEW
+def test_window_alle_tile_undoes_the_kind():
+    a = _banner("A")
+    _page()
+    b = Browser(_shop(a.pk))
+    html = _panel(b.get("?seite=text&block=bn1"))
+    alle = re.search(r"<a [^>]*data-schema-place-kind=\"\"[^>]*>\s*Alle\s*</a>", html)
+    assert alle and 'aria-current="true"' in alle.group(0)
+    assert "wo_art" not in alle.group(0)
+    html = _panel(b.get("?seite=text&block=bn1&wo_art=seite"))
+    alle = re.search(r"<a [^>]*data-schema-place-kind=\"\"[^>]*>", html)
+    assert alle and "aria-current" not in alle.group(0)
+    assert re.search(r'<span aria-hidden="true">＋</span>\s*Ort hinzufügen', html)
+
+
+@_REVIEW
+def test_window_single_listing_tile_reads_as_add():
+    a = _banner("A")
+    b = Browser(_shop(a.pk, extra_off=("promotions",)))
+    html = _panel(b.get("?seite=text&block=bn1"))
+    assert re.search(
+        r'<button[^>]*data-schema-place-kind-add[^>]*><span aria-hidden="true">＋</span>'
+        r"\s*Katalog</button>",
+        html,
+    )
+
+
+@_REVIEW
+def test_window_results_get_the_focus_anchor():
+    a = _banner("A")
+    _page()
+    b = Browser(_shop(a.pk))
+    html = _panel(b.get("?seite=text&block=bn1&wo_art=seite"))
+    assert re.search(r'id="schema-tab-places-results"[^>]*tabindex="-1"', html)
+    assert re.search(r'href="\?[^"]*wo_art=katalog[^"]*#schema-tab-places-results"', html)
+    assert 'action="#schema-tab-places-results"' in html
+
+
+@_REVIEW
+def test_places_panel_reads_listings_once_and_no_kinds_when_full():
+    from unittest import mock
+
+    a = _banner("A", show_on=["katalog:products"])
+    b = Browser(_shop(a.pk))
+    with mock.patch.object(banners, "_listings", wraps=banners._listings) as spy:
+        b.get("?seite=text&block=bn1&wo_art=katalog&wo=kat")
+    # окно (подписи библиотеки) + панель «Wo zeigen» — по разу
+    assert spy.call_count <= 2
+    full = [f"category:x{i}" for i in range(banners.SHOW_ON_MAX)]
+    Banner.objects.filter(pk=a.pk).update(show_on=full)
+    with mock.patch.object(banners, "place_kinds", wraps=banners.place_kinds) as kinds:
+        b.get("?seite=text&block=bn1")
+    assert not kinds.called
+
+
+def test_listing_places_url_names_resolve():
+    """LOW: url-name `LISTING_PLACES` — живые маршруты витрины (замок от опечатки)."""
+    from django.urls import reverse
+
+    for code, (url_name, _module) in banners.LISTING_PLACES.items():
+        assert reverse(url_name), code
