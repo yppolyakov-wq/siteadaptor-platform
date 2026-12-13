@@ -137,7 +137,8 @@ def run():
             )
             href = line.locator("a").get_attribute("href") or ""
             rep.check("tab=karten#dd-promo_card_form" in href, f"{tag}: ссылка в Design ({href})")
-            rep.check(t["hint"] in norm(page.inner_text("form")), f"{tag}: подсказка под Save")
+            hint = norm(page.locator("form[action$='/typen/speichern/']").inner_text())
+            rep.check(t["hint"] in hint, f"{tag}: подсказка под Save")
             rep.check(standlib.overflow(page) <= 0, f"{tag}: без горизонтального скролла")
             standlib.a11y_check(rep, page, tag, scope=f'details[data-promo-type="{erbt}"]')
             if js:
