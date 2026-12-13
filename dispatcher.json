@@ -98,6 +98,10 @@
    "status": "готов",
    "session": "session_01L61ZS5bKmiCNwpCSH7CD34",
    "note": "принят, верх 01e665d, CI зелёный, передача §41"
+  },
+  "23dr": {
+   "status": "в работе",
+   "session": "session_01L61ZS4znNZhhg2Bha328Rj"
   }
  },
  "queue": [
