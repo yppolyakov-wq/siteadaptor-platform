@@ -9,7 +9,10 @@
 
 import importlib.util
 import json
+import subprocess
 from pathlib import Path
+
+import pytest
 
 ROOT = Path(__file__).resolve().parents[3]
 HOOK = ROOT / ".claude" / "hooks" / "guard-digest.py"
@@ -72,11 +75,19 @@ def test_merge_is_compared_with_both_sides():
     assert m.diff_bases("d9fff7670") == ["HEAD", "d9fff7670"]
 
 
-def _git(cwd, *args):
-    import subprocess
+@pytest.fixture(autouse=True)
+def _hermetic_git(monkeypatch):
+    # Временные репозитории не берут глобальную настройку (подпись коммитов, hooksPath) и не уходят в
+    # настоящий репозиторий через унаследованные GIT_DIR/GIT_INDEX_FILE (pytest из git-хука).
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", "/dev/null")
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+    for name in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"):
+        monkeypatch.delenv(name, raising=False)
 
+
+def _git(cwd, *args):
     subprocess.run(
-        ["git", "-c", "user.name=t", "-c", "user.email=t@t", *args],
+        ["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", *args],
         cwd=cwd,
         check=True,
         capture_output=True,
@@ -127,20 +138,30 @@ def test_merge_with_a_new_digest_on_neither_side_is_denied(tmp_path, monkeypatch
     # Отпечаток, которого нет ни у одной стороны (конфликт решён пересчётом), — прежнее требование.
     guard = _repo_with_branches(tmp_path, "bbb", "ccc")
     _git(tmp_path, "checkout", "-q", "stack")
-    try:
-        _git(tmp_path, "merge", "-q", "--no-commit", "main")
-    except Exception:  # noqa: BLE001 — конфликт ожидаем
-        pass
+    with pytest.raises(subprocess.CalledProcessError):
+        _git(tmp_path, "merge", "-q", "--no-commit", "main")  # конфликт отпечатка
+    assert (tmp_path / ".git" / "MERGE_HEAD").exists()
     guard.write_text('GUARD_DIGEST = "ddd"\n', encoding="utf-8")
     monkeypatch.chdir(tmp_path)
     m = _mod()
     assert m.guard_changed()
-    found = m.decision("git commit -m merge", "", changed=True)
+    found = m.decision("git commit -m merge", "", changed=m.guard_changed())
     assert found["hookSpecificOutput"]["permissionDecision"] == "deny"
 
 
 def test_plain_commit_still_compares_with_head(tmp_path, monkeypatch):
     guard = _repo_with_branches(tmp_path, "bbb", None)
     guard.write_text('GUARD_DIGEST = "zzz"\n', encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    assert _mod().guard_changed()
+
+
+def test_recalculation_staged_only_in_the_index_is_seen(tmp_path, monkeypatch):
+    # Ревью T-61 (HIGH): `git diff <base>` сравнивает рабочее дерево — пересчёт в индексе при откаченном
+    # рабочем дереве проходил мимо проверки, а `git commit` берёт индекс.
+    guard = _repo_with_branches(tmp_path, "bbb", None)
+    guard.write_text('GUARD_DIGEST = "zzz"\n', encoding="utf-8")
+    _git(tmp_path, "add", "test_guard.py")
+    guard.write_text('GUARD_DIGEST = "aaa"\n', encoding="utf-8")
     monkeypatch.chdir(tmp_path)
     assert _mod().guard_changed()
