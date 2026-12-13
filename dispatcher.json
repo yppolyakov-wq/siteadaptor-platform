@@ -78,6 +78,10 @@
    "status": "готов",
    "session": "session_01L61ZS2QUZcqMy46LEhmYqe",
    "note": "принят, верх 03b24d8, CI зелёный после перезапуска g3 (флак rueckruf), передача §37, 4,8 $"
+  },
+  "23n": {
+   "status": "в работе",
+   "session": "session_01L61ZS4yheLiz7yW7KsokDk"
   }
  },
  "queue": [
