@@ -41731,3 +41731,27 @@ msgstr "Önizleme kaydedilmedi — lütfen tekrar deneyin."
 #: templates/tenant/site_home.html
 msgid "Hinweis schließen"
 msgstr "Bildirimi kapat"
+
+#, python-format
+msgid "Bestellung automatisch storniert: %(code)s"
+msgstr "Sipariş otomatik olarak iptal edildi: %(code)s"
+
+#, python-format
+msgid "Die Bestellung %(code)s wurde automatisch storniert: Die Online-Zahlung wurde nicht abgeschlossen, und für eine Zahlungserinnerung fehlt die E-Mail-Adresse. Reservierte Ware und Aktionskontingent sind wieder frei."
+msgstr "%(code)s numaralı sipariş otomatik olarak iptal edildi: Çevrimiçi ödeme tamamlanmadı ve ödeme hatırlatması için e-posta adresi yok. Ayrılan ürünler ve kampanya kotası yeniden serbest."
+
+#, python-format
+msgid "Verspätete Zahlung erstattet: %(code)s"
+msgstr "Geç ödeme iade edildi: %(code)s"
+
+#, python-format
+msgid "Zur bereits stornierten Bestellung %(code)s ist eine Online-Zahlung eingegangen. Sie wurde automatisch an den Kunden erstattet — Sie müssen nichts tun."
+msgstr "Zaten iptal edilmiş %(code)s numaralı siparişe çevrimiçi bir ödeme geldi. Ödeme müşteriye otomatik olarak iade edildi — bir şey yapmanız gerekmiyor."
+
+#, python-format
+msgid "Zahlung nicht erstattet: %(code)s"
+msgstr "Ödeme iade edilmedi: %(code)s"
+
+#, python-format
+msgid "Zu %(code)s ist eine Zahlung eingegangen, obwohl der Vorgang bereits storniert ist. Automatisch erstatten lässt sie sich nicht (keine Stripe-Zahlung über Ihr verbundenes Konto) — bitte erstatten Sie den Betrag manuell an den Kunden."
+msgstr "%(code)s iptal edilmiş olmasına rağmen bir ödeme geldi. Otomatik olarak iade edilemiyor (bağlı hesabınız üzerinden Stripe ödemesi yok) — lütfen tutarı müşteriye manuel olarak iade edin."

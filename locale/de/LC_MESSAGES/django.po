@@ -41671,3 +41671,27 @@ msgstr "Vorschau nicht gespeichert — bitte erneut versuchen."
 #: templates/tenant/site_home.html
 msgid "Hinweis schließen"
 msgstr "Hinweis schließen"
+
+#, python-format
+msgid "Bestellung automatisch storniert: %(code)s"
+msgstr "Bestellung automatisch storniert: %(code)s"
+
+#, python-format
+msgid "Die Bestellung %(code)s wurde automatisch storniert: Die Online-Zahlung wurde nicht abgeschlossen, und für eine Zahlungserinnerung fehlt die E-Mail-Adresse. Reservierte Ware und Aktionskontingent sind wieder frei."
+msgstr "Die Bestellung %(code)s wurde automatisch storniert: Die Online-Zahlung wurde nicht abgeschlossen, und für eine Zahlungserinnerung fehlt die E-Mail-Adresse. Reservierte Ware und Aktionskontingent sind wieder frei."
+
+#, python-format
+msgid "Verspätete Zahlung erstattet: %(code)s"
+msgstr "Verspätete Zahlung erstattet: %(code)s"
+
+#, python-format
+msgid "Zur bereits stornierten Bestellung %(code)s ist eine Online-Zahlung eingegangen. Sie wurde automatisch an den Kunden erstattet — Sie müssen nichts tun."
+msgstr "Zur bereits stornierten Bestellung %(code)s ist eine Online-Zahlung eingegangen. Sie wurde automatisch an den Kunden erstattet — Sie müssen nichts tun."
+
+#, python-format
+msgid "Zahlung nicht erstattet: %(code)s"
+msgstr "Zahlung nicht erstattet: %(code)s"
+
+#, python-format
+msgid "Zu %(code)s ist eine Zahlung eingegangen, obwohl der Vorgang bereits storniert ist. Automatisch erstatten lässt sie sich nicht (keine Stripe-Zahlung über Ihr verbundenes Konto) — bitte erstatten Sie den Betrag manuell an den Kunden."
+msgstr "Zu %(code)s ist eine Zahlung eingegangen, obwohl der Vorgang bereits storniert ist. Automatisch erstatten lässt sie sich nicht (keine Stripe-Zahlung über Ihr verbundenes Konto) — bitte erstatten Sie den Betrag manuell an den Kunden."

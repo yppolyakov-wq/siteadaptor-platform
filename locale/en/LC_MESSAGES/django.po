@@ -41584,3 +41584,27 @@ msgstr "Preview not saved — please try again."
 #: templates/tenant/site_home.html
 msgid "Hinweis schließen"
 msgstr "Close notice"
+
+#, python-format
+msgid "Bestellung automatisch storniert: %(code)s"
+msgstr "Order cancelled automatically: %(code)s"
+
+#, python-format
+msgid "Die Bestellung %(code)s wurde automatisch storniert: Die Online-Zahlung wurde nicht abgeschlossen, und für eine Zahlungserinnerung fehlt die E-Mail-Adresse. Reservierte Ware und Aktionskontingent sind wieder frei."
+msgstr "Order %(code)s was cancelled automatically: the online payment was not completed and there is no email address for a payment reminder. Reserved goods and promotion quantities are available again."
+
+#, python-format
+msgid "Verspätete Zahlung erstattet: %(code)s"
+msgstr "Late payment refunded: %(code)s"
+
+#, python-format
+msgid "Zur bereits stornierten Bestellung %(code)s ist eine Online-Zahlung eingegangen. Sie wurde automatisch an den Kunden erstattet — Sie müssen nichts tun."
+msgstr "An online payment was received for the already cancelled order %(code)s. It was refunded to the customer automatically — no action is needed."
+
+#, python-format
+msgid "Zahlung nicht erstattet: %(code)s"
+msgstr "Payment not refunded: %(code)s"
+
+#, python-format
+msgid "Zu %(code)s ist eine Zahlung eingegangen, obwohl der Vorgang bereits storniert ist. Automatisch erstatten lässt sie sich nicht (keine Stripe-Zahlung über Ihr verbundenes Konto) — bitte erstatten Sie den Betrag manuell an den Kunden."
+msgstr "A payment was received for %(code)s although it has already been cancelled. It cannot be refunded automatically (no Stripe payment via your connected account) — please refund the amount to the customer manually."

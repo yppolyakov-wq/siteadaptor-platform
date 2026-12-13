@@ -659,13 +659,13 @@ c) история броней (email-связка с Customer) → d) наст�
     - ✅ ст.7 · 7.14 (🔁 F19) — M2i-7.1: «Jetzt bezahlen» видна за минуты до отмены / при оплате «в пути» (`order_confirmation.html:69-71`) → ст.13 D4a. — сделано: «Jetzt bezahlen» видна за минуты до отмены / при оплате «в пути» — apps/orders/payments.py::pay_window_closed / payment_processing; templates/storefront/order_confirmation.html (D4a).
     - ⏳ S13-§9.9 — D7: настоящие подтверждения `/bestellung/<code>/` несут LocalBusiness и без `noindex` — после мнения `seo-specialist`.
     - ⏳ S13-§10.2-L7 — D7: FAQPage на выдаче `?q=` — вопрос `seo-specialist`.
-    - ⏳ S13-§10.2-L6 — D2: неоплаченные `new` (онлайн-оплата не дошла) стоят в голове доски KDS.
+    - ✅ (сверено 25-A, 2026-12-13: закрыт K — `orders/views.py:132 _kds_unpaid_online_q`, хвост доски) S13-§10.2-L6 — D2: неоплаченные `new` (онлайн-оплата не дошла) стоят в голове доски KDS.
     - ⏳ ст.15 · S15-intro-nl — вступления листингов схлопывают переносы строк; сохраняет их только каталог (`whitespace-pre-line`); голден M2d.
   - **Деньги:**
-    - ⏳ ст.13 · S13-advance — `finance/advance.py:254` зовёт `settle_late_payment` без защиты (`settle_late_safely`).
+    - ✅ (сверено 25-A, 2026-12-13: закрыт D1 — `finance/advance.py:255` → `settle_late_safely`, замок `test_fb33_d1_advance_late.py`) ст.13 · S13-advance — `finance/advance.py:254` зовёт `settle_late_payment` без защиты (`settle_late_safely`).
     - ⏳ ст.13 · S13-notify-pending — `notify` при сбое постановки в очередь оставляет строку с `dedupe_key`: повтор письма не создаётся; проверить подбор pending.
-    - ⏳ ст.13 · S13-replay — повторённые Stripe СТАРЫЕ события второго платежа после деплоя D4 станут «новым вторым платежом» (граница по дате).
-    - ⏳ ст.13 · S13-refund-open — пометка «Rückerstattung offen» в карточках записи, номера, билета (сейчас — письмо и повтор).
+    - ✅ (закрыт как неактуальный по слову владельца 2026-12-13, план стопки 25 §3.1 п.6: Stripe повторяет событие не дольше 3 суток, выкат с D4b — 2026-12-02 `e1bba30`) ст.13 · S13-replay — повторённые Stripe СТАРЫЕ события второго платежа после деплоя D4 станут «новым вторым платежом» (граница по дате).
+    - ✅ (сверено 25-A, 2026-12-13: закрыт D3 — `payment_holds.refund_open`, `deal_card.refund_open_flag`) ст.13 · S13-refund-open — пометка «Rückerstattung offen» в карточках записи, номера, билета (сейчас — письмо и повтор).
     - ⏳ ст.13 · S13-timeouts — таймаут и `max_network_retries` у `connect.refund` и создания Checkout (сейчас только у `expire`/`retrieve`).
     - ✅ ст.6 · 6.8b — M2i-7: `mark_order_paid` → False = 200 без заказа молча (`billing/webhooks.py:217-219`) → ст.13 D3. — сделано: mark_order_paid → False = 200 без заказа молча — apps/billing/webhooks.py::_money_not_booked (D3).
     - ✅ ст.6 · 6.18c (🔁 F22) — лишний лог и запрос на повтор вебхука («`catch_up` при «same»») → ст.13 D3. — сделано: Лишний лог/запрос на повтор вебхука (catch_up при «same») — apps/orders/payments.py::mark_order_paid (missing_customer_mails, D3).
@@ -674,7 +674,7 @@ c) история броней (email-связка с Customer) → d) наст�
     - ⏳ ст.7 · 7.13 — M2i-7.1: писем владельцу «заказ отменён автоматически» и «поздняя оплата возвращена» нет (карточка и лог).
     - ✅ передача · F21 — два платежа на НЕотменённом заказе (решение владельца: вернуть второй сразу) → ст.13 D4a. — сделано: Два платежа на неотменённом заказе (вернуть второй сразу) — apps/core/payment_holds.py::is_extra_payment; apps/orders/payments.py::_is_late_new_payment (D4a/D4b).
     - ⏳ S13-§9.12 — D3: автовозврат оплаты без сделки (Connect, аккаунт сверен); сейчас письмо владельцу «Zahlung nicht verbucht» (сделку могли удалить намеренно).
-    - ⏳ S13-§9.5 — D4a: `Session.expire` и при ручной отмене заказа владельцем (сейчас — только автоотмена; поздняя оплата и так возвращается).
+    - ✅ (сверено 25-A, 2026-12-13: закрыт D2 — `orders/payments.py expire_sessions_after_cancel`, замок `test_fb33_d2_cancel_expire.py`) S13-§9.5 — D4a: `Session.expire` и при ручной отмене заказа владельцем (сейчас — только автоотмена; поздняя оплата и так возвращается).
   - **ПДн:**
     - ✅ ст.5 · 5.5 (🔁 F23) — `Notification.payload` с ответами владельцу — в DSGVO-карту (ретеншн 30 дней есть, `notifications/tasks.py:136-151`; `dsgvo-review.md:13` — только `recipient`) → ст.13 D5. — сделано: Notification.payload с ответами владельцу — в DSGVO-карту — docs/dsgvo-review.md:14 (payload, срок 30 дней); apps/notifications/tasks.py::purge_payloads.
     - ✅ ст.12 · 12.11 — K: `registration.collect` не сверяет select со списком (формула `=…` в CSV; `registration.py:101`) → ст.13 D6. — сделано: registration.collect не сверяет select со списком (формула в CSV) — apps/events/registration.py::invalid_selects (D6).
@@ -789,7 +789,7 @@ c) история броней (email-связка с Customer) → d) наст�
     - ⏳ ст.19 · 19-blog-draft-preview — превью черновика неопубликованной записи блога в «Seitenaufbau» даёт 404: `events/public_views.blog_detail` показывает только опубликованные (превью по слагу опубликованной — починено в M6e2).
     - ✅ (ст.20, ED) ст.19 · 19-seo-seite-tr — переводы SEO своей `seite:` страницы (btr `SEO_NS`) путь своей структуры не сохранял. — сделано: `_own_commit` зовёт `block_i18n.apply` после `page_window.commit`; замок `test_s20_ed_19_seo_translation_of_own_page_is_saved`.
     - ⏳ ст.19 · 19-ro-fields — экран «Nur ansehen»: текстовые поля окна блока `readonly` вместо `fieldset disabled` (фокус и выделение длинного значения с клавиатуры; ревью a11y M6e2 E-2).
-    - ⏳ ст.13 · S13-mark-paid — тело `mark_*_paid` трижды (`booking`, `stays`, `events/payments.py`) и второй платёж заказа inline в `orders/payments.py:592-633` рядом с `payment_holds.is_extra_payment/record_extra_payment` — свести в один помощник (итоговое ревью стопки 13).
+    - ✅ (сверено 25-A, 2026-12-13: закрыт D3 — `payment_holds.mark_deal_paid`) ст.13 · S13-mark-paid — тело `mark_*_paid` трижды (`booking`, `stays`, `events/payments.py`) и второй платёж заказа inline в `orders/payments.py:592-633` рядом с `payment_holds.is_extra_payment/record_extra_payment` — свести в один помощник (итоговое ревью стопки 13).
     - ⏳ ст.1 · 1.6a — старый конструктор (`site_home.html`) подписывает виды FAQ по `SECTION_STYLE_LABELS`, не по `faq_views` (`siteconfig.py:4766`).
     - ⏳ ст.1 · 1.12 — `media_registry` не учитывает фото блоков (при сборке мусора медиа — `INACTIVE_FIELDS`).
     - ⏳ ст.4 · 4.10 — `aufbau_url` в контексте Студии шаблоном не читается (`core/views.py:3540`).
