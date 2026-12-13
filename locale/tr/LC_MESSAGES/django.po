@@ -41601,6 +41601,24 @@ msgstr "Gizlenemez veya kaldırılamaz."
 msgid "(mind. %(n)s)"
 msgstr "(en az %(n)s)"
 
+#: templates/storefront/cart.html
+#, python-format
+msgid "Entfernen: %(name)s"
+msgstr "Kaldır: %(name)s"
+
+#: templates/storefront/cart.html
+#, python-format
+msgid "Entfernen: %(name)s · %(v)s"
+msgstr "Kaldır: %(name)s · %(v)s"
+
+#: templates/tenant/site_home.html
+msgid "Vorschau nicht gespeichert — bitte erneut versuchen."
+msgstr "Önizleme kaydedilmedi — lütfen tekrar deneyin."
+
+#: templates/tenant/site_home.html
+msgid "Hinweis schließen"
+msgstr "Bildirimi kapat"
+
 #. FB-33 стопка 23 — якорь строк P0 (план docs/fb33-stack23-plan-2026-12-09.md §5a)
 msgid "fb33-stack-anchor-s23-p0"
 msgstr "fb33-stack-anchor-s23-p0"
@@ -41709,21 +41727,3 @@ msgstr "Sunum"
 #: apps/core/content_page_views.py
 msgid "Die Seite konnte gerade nicht gelöscht werden. Bitte später erneut versuchen."
 msgstr "Sayfa şu anda silinemedi. Lütfen daha sonra tekrar deneyin."
-
-#: templates/storefront/cart.html
-#, python-format
-msgid "Entfernen: %(name)s"
-msgstr "Kaldır: %(name)s"
-
-#: templates/storefront/cart.html
-#, python-format
-msgid "Entfernen: %(name)s · %(v)s"
-msgstr "Kaldır: %(name)s · %(v)s"
-
-#: templates/tenant/site_home.html
-msgid "Vorschau nicht gespeichert — bitte erneut versuchen."
-msgstr "Önizleme kaydedilmedi — lütfen tekrar deneyin."
-
-#: templates/tenant/site_home.html
-msgid "Hinweis schließen"
-msgstr "Bildirimi kapat"
