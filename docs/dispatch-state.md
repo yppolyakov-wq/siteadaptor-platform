@@ -129,3 +129,5 @@
 - Ответы владельца по PT-5.1 (AskUserQuestion, ~16:10): вариант B; сводка «Kartenform: Wie im Design (Coupon)»; новая подсказка под Speichern; C не выбран.
 - PT-5.1 код ЗАПУЩЕН: `session_01L61ZS1sp6AjyK9HxnYHyj2`, ветка `claude/pt51-aktionstypen` от `claude/aktionstypen-canvas` (f9d438f). Отчёт — №6.
 - T-67 ждёт слова свода владельца.
+
+## СВОД T-67 (2026-12-13): `main` = `59fcb3b` (слово владельца в ленте №6). Без миграций. cost-analysis теперь в main.
