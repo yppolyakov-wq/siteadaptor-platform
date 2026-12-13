@@ -85,8 +85,9 @@
    "note": "принят, верх 6c787a1, CI зелёный, передача §38, 4,8 $"
   },
   "23r2": {
-   "status": "в работе",
-   "session": "session_01L61ZS2nD2hHYiqwEm2vtxj"
+   "status": "готов",
+   "session": "session_01L61ZS2nD2hHYiqwEm2vtxj",
+   "note": "принят, верх e6f68b7, CI зелёный, передача §39; снят AST-замок 23y test_every_screen_caller_passes_the_tenant — доложено владельцу"
   }
  },
  "queue": [
