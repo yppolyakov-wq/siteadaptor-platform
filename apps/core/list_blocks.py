@@ -1029,6 +1029,8 @@ def resolve_section(cfg: dict, row: dict) -> dict:
         "items": items,
         "total": total,
         "url": _all_url(data),
+        # сентинел «Standard» — сырым (S23w-low, сверено в 24n): читатели формы карточки не знают
+        # его ключа и рисуют базовую форму; "" здесь значило бы «как на сайте» — не то же самое
         "card": data.get("card", ""),
         "data": data,
     }
@@ -1140,8 +1142,6 @@ def overview_blocks(cfg: dict) -> dict:
       рубрики, и секций по ним нет;
     * `ending` — блоки «Endet …» без типа и без «−N %»: кандидаты погасить полосу
       «Ending soon» (гасят, только если им есть что показать — решает вьюха по выдаче);
-    * `ends` — их значения (`heute`/`woche`): при группировке «по времени» акции этих
-      сроков уходят из остатка — по фильтру, а не по названию бакета;
     * `upcoming` — есть блок «Demnächst» без типа: «Vorschau» не нужна.
     """
     from apps.promotions import promo_types
@@ -1180,7 +1180,6 @@ def overview_blocks(cfg: dict) -> dict:
         "below": below,
         "types": types,
         "ending": ending,
-        "ends": {b["data"]["endet"] for b in ending},
         "upcoming": upcoming,
     }
 
@@ -1365,7 +1364,17 @@ def type_scope_kind(item) -> str:
     нет ни одной своей оси вида — отдавать нечего, а пустой вид стёр бы настройки типа.
     Одно условие для поля окна блока, черновика и `apply_type_scope`."""
     kind = type_kind(item)
-    return kind if kind and any(item["data"].get(axis) for axis in _VIEW_AXES) else ""
+    data = item["data"]
+    own = any(data.get(axis) for axis in _LAYOUT_AXES) or _good_card(data.get("card"))
+    return kind if kind and own else ""
+
+
+def _good_card(card) -> bool:
+    """Годная ось карточки блока акций: «Standard» или форма реестра акций; битая (неизвестный
+    ключ) своей осью не считается — окно не предлагает «Den ganzen Typ», которому нечего
+    отдать (24n, S23x-broken-card-scope)."""
+    card = card.strip() if isinstance(card, str) else ""
+    return card == card_forms.STANDARD or card in card_forms.keys_for(card_forms.PROMO)
 
 
 def apply_type_scope(cfg: dict, ids, rows) -> None:
@@ -1417,7 +1426,7 @@ def _scope_items(cfg: dict, items, ids: dict, types):
         if layout:
             entry["layout"] = layout
         # 23w: «Standard» уходит типу, как любая форма
-        if card == card_forms.STANDARD or card in card_forms.keys_for(card_forms.PROMO):
+        if _good_card(card):
             entry["card"] = card
         types[kind] = entry
         for axis in _VIEW_AXES:

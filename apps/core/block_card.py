@@ -162,7 +162,7 @@ def pick(config: dict, selected: dict, field: dict, data: dict, source: str, sty
         "value": card_forms.STANDARD,
         "label": str(_("Standard")),
         # 23w (a11y L5): пояснение базовой формы — из реестра (ключ "" реестра)
-        "hint": str(next(h for k, _l, h, _kinds in card_forms.CARD_FORMS if k == "")),
+        "hint": str(next((h for k, _l, h, _kinds in card_forms.CARD_FORMS if k == ""), "")),
         "checked": value == card_forms.STANDARD,
     }
     # базовая форма — плитка; у вида без плиток — в первой его группе (как «Wie im Design»)
