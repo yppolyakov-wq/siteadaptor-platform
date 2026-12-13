@@ -11,31 +11,31 @@
           {% if o.status == 'new' %}{% trans "New" %}{% else %}{% trans "In preparation" %}{% endif %}
         </span>
       </div>
-      <p class="text-xs text-gray-400 mb-1">
+      <p class="text-xs text-gray-600 mb-1">
         {{ o.created_at|date:"H:i" }}
-        {% if o.table_number %}· 🪑 {% trans "Table" %} {{ o.table_number }}{% elif o.is_delivery %}· 🚚 {% trans "Delivery" %}{% else %}· 🛍 {% trans "Pickup" %}{% endif %}
+        {% if o.table_number %}· <span aria-hidden="true">🪑</span> {% trans "Table" %} {{ o.table_number }}{% elif o.is_delivery %}· <span aria-hidden="true">🚚</span> {% trans "Delivery" %}{% else %}· <span aria-hidden="true">🛍</span> {% trans "Pickup" %}{% endif %}
         {% if o.customer %}· {% if o.customer.name or not hide_contacts %}{{ o.customer.name|default:o.customer.email }}{% else %}{{ o.customer.email|mask_email }}{% endif %}{% endif %}
       </p>
       <ul class="text-sm space-y-1 mb-3 flex-1">
         {% for it in o.items.all %}
           <li>
-            <span class="font-semibold">{{ it.qty }}×</span> {{ it.title_snapshot }}{% if it.variant_label %} ({{ it.variant_label }}){% endif %}{% if it.sku %} <span class="text-xs text-gray-400">[{{ it.sku }}]</span>{% endif %}
+            <span class="font-semibold">{{ it.qty }}×</span> {{ it.title_snapshot }}{% if it.variant_label %} ({{ it.variant_label }}){% endif %}{% if it.sku %} <span class="text-xs text-gray-600">[{{ it.sku }}]</span>{% endif %}
             {% if it.modifiers_label %}<span class="block text-xs text-gray-500 pl-5">+ {{ it.modifiers_label }}</span>{% endif %}
           </li>
         {% endfor %}
       </ul>
-      {% if o.note %}<p class="text-sm bg-amber-50 text-amber-900 rounded-lg px-2 py-1 mb-3 whitespace-pre-line">📝 {{ o.note }}</p>{% endif %}
+      {% if o.note %}<p class="text-sm bg-amber-50 text-amber-900 rounded-lg px-2 py-1 mb-3 whitespace-pre-line"><span aria-hidden="true">📝</span> {{ o.note }}</p>{% endif %}
       {% if o.kds_answers %}<dl class="text-sm bg-amber-50 text-amber-900 rounded-lg px-2 py-1 mb-3" data-kds-answers>{% for label, value in o.kds_answers %}<div><dt class="inline font-medium">{{ label }}:</dt> <dd class="inline whitespace-pre-line">{{ value }}</dd></div>{% endfor %}</dl>{% endif %}
       <form hx-post="{% url 'orders:kitchen-action' o.pk %}" hx-target="#kds-board" hx-swap="outerHTML">
         {% csrf_token %}
         {% if o.status == 'new' %}
-          <button id="kds-act-{{ o.pk }}" name="action" value="confirmed" class="w-full rounded-lg bg-sky-600 text-white px-3 py-2 text-sm font-medium hover:bg-sky-700">{% trans "Accept" %}</button>
+          <button id="kds-act-{{ o.pk }}" name="action" value="confirmed" class="w-full min-h-[44px] rounded-lg bg-sky-600 text-white px-3 py-2 text-sm font-medium hover:bg-sky-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-900">{% trans "Accept" %}</button>
         {% else %}
-          <button id="kds-act-{{ o.pk }}" name="action" value="ready" class="w-full rounded-lg bg-green-600 text-white px-3 py-2 text-sm font-medium hover:bg-green-700">{% trans "Ready" %}</button>
+          <button id="kds-act-{{ o.pk }}" name="action" value="ready" class="w-full min-h-[44px] rounded-lg bg-green-600 text-white px-3 py-2 text-sm font-medium hover:bg-green-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-900">{% trans "Ready" %}</button>
         {% endif %}
       </form>
     </div>
   {% empty %}
-    <p class="text-gray-400 col-span-full text-center py-12">{% trans "No open orders." %}</p>
+    <p class="text-gray-600 col-span-full text-center py-12">{% trans "No open orders." %}</p>
   {% endfor %}
 </div>
