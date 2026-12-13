@@ -21,7 +21,8 @@ CSS_OUT = ROOT / "static" / "css" / "app.css"
 
 
 def _css(path: Path) -> str:
-    return re.sub(r"\s+", "", path.read_text(encoding="utf-8"))
+    text = re.sub(r"/\*.*?\*/", "", path.read_text(encoding="utf-8"), flags=re.S)
+    return re.sub(r"\s+", "", text)
 
 
 def _rule_bodies(css: str, selector: str) -> list[str]:
@@ -36,7 +37,6 @@ def _rule_bodies(css: str, selector: str) -> list[str]:
 # ───────── 24a: якоря тура не уходят под липкую шапку (WCAG 2.4.11) ─────────
 
 
-@pytest.mark.xfail(strict=True, reason="24a: замок до кода")
 def test_24a_tour_anchors_have_scroll_margin():
     """`#termine` детали тура и `land-*` листинга туров — отступ прокрутки как у `#buchen` (6rem)."""
     for path in (CSS_SRC, CSS_OUT):
@@ -58,7 +58,6 @@ FAQ_TEMPLATES = (
 )
 
 
-@pytest.mark.xfail(strict=True, reason="24b: замок до кода")
 def test_24b_faq_summary_focus_ring():
     """Двухцветное кольцо (тёмный контур + белая подложка, как у Wegweiser) — прямо по списку FAQ,
     а не только через обёртку секции: FAQ без `data-sf-section` (превью, вставка) тоже с кольцом."""

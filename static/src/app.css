@@ -2008,6 +2008,10 @@ html:has(dialog.ui-bwin[open]), html.ui-bwin-lock { overflow: hidden; }
 [data-bar-pk] > a[data-drawer]:focus-visible { outline: none; }
 [data-bar-pk]:has(> a[data-drawer]:focus-visible) { outline: 2px solid var(--ui-focus); outline-offset: -2px; }
 
+/* FB-33 24a (WCAG 2.4.11): якоря тура не уходят под липкую шапку — отступ как у `#buchen`
+   события (`scroll-mt-24`). Правилом, а не классом: деталь тура — в охраняемых эталонах fb31p5. */
+section#termine, section[id^="land-"] { scroll-margin-top: 6rem; }
+
 /* Wegweiser (a11y-ревью 2026-11-08): явное фокус-кольцо — тёмный контур с белой
    подложкой виден и на акцентной заливке вкладки, и на светлых чипах. */
 [data-focus-tab]:focus-visible,
@@ -2016,6 +2020,7 @@ html:has(dialog.ui-bwin[open]), html.ui-bwin-lock { overflow: hidden; }
 [data-wegweiser-focus] a:focus-visible,
 [data-demo-design] summary:focus-visible,
 [data-sf-section] summary:focus-visible,
+[data-faq-list] summary:focus-visible,
 [data-pd-panel] > summary:focus-visible,
 [data-chat-fab]:focus-visible {
   outline: 2px solid #111827;
