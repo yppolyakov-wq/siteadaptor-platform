@@ -36,12 +36,12 @@ def _git(cwd, *args):
     return done.stdout
 
 
-def _commit(repo, path, text="x"):
+def _commit(repo, path, text="x", message=None):
     target = repo / path
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(text + str(time.time()))
     _git(repo, "add", path)
-    _git(repo, "commit", "-q", "-m", f"T-60: {path}")
+    _git(repo, "commit", "-q", "-m", message or f"T-60: {path}")
 
 
 @pytest.fixture
@@ -113,6 +113,20 @@ def test_code_push_inside_window_only_warns(repo):
     out = _decision(f"git push origin {BRANCH}", repo)
     assert not _denied(out)
     assert "T-60" in out["hookSpecificOutput"]["additionalContext"]
+
+
+@pytest.mark.parametrize("path", ["docs/handoff.md", "apps/b.py"])
+def test_all_skip_ci_commits_pass(repo, path):
+    # T-60.1: пуш, где каждый коммит несёт `[skip ci]`, прогона CI не запускает — нечего замещать.
+    _commit(repo, path, message="T-60: передача\n\n[skip ci]")
+    _commit(repo, "CLAUDE.md", message="T-60: [skip ci] §3")
+    assert _decision(f"git push origin {BRANCH}", repo) is None
+
+
+def test_skip_ci_in_only_some_commits_still_denied(repo):
+    _commit(repo, "docs/handoff.md", message="T-60: передача [skip ci]")
+    _commit(repo, "CLAUDE.md")
+    assert _denied(_decision(f"git push origin {BRANCH}", repo))
 
 
 def test_docs_push_after_window_passes(repo):

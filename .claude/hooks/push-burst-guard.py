@@ -11,7 +11,9 @@ PreToolUse-перехватчик на Bash. CI ветки идёт по оче�
 Пуш одних документов (`docs/**`, `*.md`) меньше чем через `WINDOW_MIN` минут после своего пуша
 в ту же ветку — отказ; обход — отметка `PUSH_BURST_OK=1` в команде (закрытие сессии, перезапуск
 контейнера близко). Пуш кода в том же окне — только подсказка: нужный ли он, здесь не отличить.
-Пуш в `main` — дело `push-main-guard.py`. Любой сбой разбора — молча пропустить.
+Пуш, где каждый отправляемый коммит (`origin/<ветка>..<источник>`) несёт `[skip ci]`, прогона
+не запускает — проходит молча (T-60.1). Пуш в `main` — дело `push-main-guard.py`. Любой сбой
+разбора — молча пропустить.
 """
 
 import importlib.util
@@ -25,6 +27,7 @@ import time
 WINDOW_MIN = 20  # средний прогон CI стопки 23 — 22 минуты
 MARK = "PUSH_BURST_OK=1"
 MAIN_REFS = {"main", "refs/heads/main"}
+SKIP_CI = "[skip ci]"
 DENY = (
     "Отказ (T-60): пуш одних документов в {branch} через {age} мин после прошлого пуша — прогон CI "
     "по прошлому пушу ещё идёт или ждёт, этот пуш встанет в очередь и заместит ждущий. Документы "
@@ -60,6 +63,13 @@ def _git(cwd, *args):
 
 def _is_doc(path):
     return path.startswith("docs/") or path.endswith(".md")
+
+
+def _all_skip_ci(cwd, branch, src):
+    """Каждый отправляемый коммит несёт `[skip ci]` — такой пуш CI не запускает."""
+    log = _git(cwd, "log", "--format=%B%x00", f"refs/remotes/origin/{branch}..{src}")
+    bodies = [b for b in (log or "").split("\0") if b.strip()]
+    return bool(bodies) and all(SKIP_CI in b for b in bodies)
 
 
 def _push_target(segment, cwd):
@@ -122,7 +132,7 @@ def verdict(command, cwd, now):
         if age is None or age >= WINDOW_MIN:
             continue
         files = _git(where, "diff", "--name-only", f"refs/remotes/origin/{branch}...{src}")
-        if not files:
+        if not files or _all_skip_ci(where, branch, src):
             continue
         if all(_is_doc(f) for f in files.splitlines()):
             return ("marked" if marked else "deny"), branch, round(age)
