@@ -513,7 +513,7 @@ def _source_content(
     words = site_schema.object_words(host, section.only, source.kinds)
     # ревью M5d-2: сводка строки (`selected["summary"]`) здесь не годится — у строки раздела
     # объекта без своей структуры (откат битого кандидата, legacy `seite:`) это статус R8
-    # («Standard: sichtbar», «nur hier ausgeblendet» — `site_schema._mark_sections`)
+    # («Standard: sichtbar», «nur hier ausgeblendet» — пишет `_mark_sections` в site_schema)
     shows = str(source.shows or "")
     if shows:
         content["summary"] = shows % {"page": page_label} if "%(page)s" in shows else shows
@@ -951,7 +951,7 @@ def _content_visibility(
     if key in detail_parts.food_locked(module, getattr(tenant, "business_type", None)):
         return str(_VISIBLE_LMIV), actions  # A7a: раньше сводки объекта
     if is_object and selected.get("summary"):
-        # статус R8 строки раздела (`site_schema._mark_sections`) — только у страницы объекта
+        # статус R8 строки раздела (`_mark_sections` в site_schema) — только у страницы объекта
         # без своей структуры; у своей структуры (M6c2b) сводки разделов нет
         return f"{selected['summary']}.", actions
     if not enabled:
