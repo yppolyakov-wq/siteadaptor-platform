@@ -909,7 +909,8 @@ def _page_marks(pages) -> list:
 
 def _groups_not_in_rows(before: dict, new: dict, pages) -> set:
     """Ревью 23d HIGH-1: группы со своей структурой, у которых вид страницы без ключа
-    (`new`, текущий режим чтения) не тот, что показывал старый путь с кодом шаблона
+    (`new`, только из строк — `legacy_view(False)`: исход не зависит от `PAGE_LEGACY_READ`,
+    ревью-2 MEDIUM-1) не тот, что показывал старый путь с кодом шаблона
     (`before` при чтении кодов, без отметки). Группа с отметкой свой код не читает
     (`promo_parts.group_parts`), поэтому общая сверка `drop_plan` о ней ничего не говорит:
     отметку мог поставить перенос до 18d-1, который код в строки не записывал."""
@@ -924,13 +925,31 @@ def _groups_not_in_rows(before: dict, new: dict, pages) -> set:
     for page in pages:
         with legacy_view(True):
             old = promo_parts.group_parts(old_cfg, page.key)
-        own_page = object_structure.page(new_cfg, "promo_group", page)
-        shown = promo_parts.group_parts(
-            detail_parts.page_config(new_cfg, own_page), page.key, own_page
-        )
+        with legacy_view(False):
+            own_page = object_structure.page(new_cfg, "promo_group", page)
+            shown = promo_parts.group_parts(
+                detail_parts.page_config(new_cfg, own_page), page.key, own_page
+            )
         if shown != old:
             out.add(page.key)
     return out
+
+
+def _groups_with_promos(tenant, keys) -> frozenset:
+    """Какие из групп `keys` несут акции (любого статуса, как `ObjectIndex.groups`) — одним
+    запросом на схему (без ключей — без запроса). Индекс объектов помеченные группы в
+    `groups` не включает, поэтому у них акции спрашиваются отдельно (ревью-2 23d MEDIUM-2)."""
+    keys = sorted(keys)
+    if not keys:
+        return frozenset()
+    from django_tenants.utils import schema_context
+
+    with schema_context(tenant.schema_name):
+        from apps.promotions.models import Promotion
+
+        return frozenset(
+            Promotion.objects.filter(group__in=keys).values_list("group", flat=True).distinct()
+        )
 
 
 def _live_builtins(tenant) -> frozenset:
@@ -965,8 +984,10 @@ def drop_tenant(tenant, *, apply: bool = False, drop_orphans: bool = False) -> D
     снимается, если вид её страницы уже совпадает со старым — тем, что показывал код шаблона
     (`_groups_not_in_rows`: группа с отметкой свой код не читает, общая сверка о ней молчит);
     иначе ключ цел — `not_in_rows` (отметка старше 18d-1, код в строки не записан; строка
-    отчёта, код ≠ 0, решает владелец). Структуры этих страниц входят в сверку под
-    блокировкой. Ключи групп без акций (как у
+    отчёта, код ≠ 0, решает владелец), а у такой группы без акций — `orphans` (ревью-2
+    MEDIUM-2). Вид страницы без ключа считается только из строк — исход не зависит от
+    `PAGE_LEGACY_READ`. Структуры этих страниц и наличие акций у групп «не в строках» входят в
+    сверку под блокировкой. Ключи групп без акций (как у
     переноса — `orphan:`, в т.ч. встроенный тип без своих акций) не снимаются (решает
     владелец), а с `drop_orphans` снимаются вместе с перенесёнными под тем же
     снимком (экран типов акций такие группы не показывает, при `PAGE_LEGACY_READ=0` их стиль
@@ -1002,6 +1023,7 @@ def drop_tenant(tenant, *, apply: bool = False, drop_orphans: bool = False) -> D
         # ревью 23d HIGH-1: ключ группы с отметкой — только когда вид кода уже в строках
         marked = [p for p in dropped if p[0] == "promo_groups" and p[1] in idx.marked_groups]
         pages = _group_pages(tenant, {p[1] for p in marked})
+        not_in_rows = []
         if marked:
             with schema_context(tenant.schema_name):
                 missing = _groups_not_in_rows(before, new, pages)
@@ -1011,13 +1033,19 @@ def drop_tenant(tenant, *, apply: bool = False, drop_orphans: bool = False) -> D
                 new = copy.deepcopy(before)
                 for path in dropped:
                     new = without_legacy_key(new, path)
-                outcome.not_in_rows = [key_label(p) for p in not_in_rows]
         # ревью-3 №2: «сирота» — как у переноса (`orphan:`): группа не из `Promotion.group`, в
         # т.ч. встроенный тип без своих акций; встроенный тип с акциями — отдельная строка
         builtins = _live_builtins(tenant)
+        # ревью-2 23d MEDIUM-2: помеченная группа «не в строках» без акций — тоже сирота (экран
+        # типов её не показывает, «перенести в Seitenaufbau» нечем); её акции индекс не несёт
+        row_keys = sorted({p[1] for p in not_in_rows})
+        row_live = _groups_with_promos(tenant, row_keys)
+        row_orphans = [p for p in not_in_rows if p[1] not in row_live and p[1] not in builtins]
+        not_in_rows = [p for p in not_in_rows if p not in row_orphans]
+        outcome.not_in_rows = [key_label(p) for p in not_in_rows]
         live = {*idx.groups, *builtins}
         groups_kept = [p for p in kept if p[0] == "promo_groups"]
-        orphans = [p for p in groups_kept if p[1] not in live]
+        orphans = [*(p for p in groups_kept if p[1] not in live), *row_orphans]
         builtin = [p for p in groups_kept if p[1] in builtins and p[1] not in idx.groups]
         outcome.kept = [key_label(p) for p in kept if p not in orphans and p not in builtin]
         outcome.builtin = [key_label(p) for p in builtin]
@@ -1046,10 +1074,11 @@ def drop_tenant(tenant, *, apply: bool = False, drop_orphans: bool = False) -> D
                     reason=DROP_REASON,
                     touched=DROP_TOUCHED,
                     lock_row=lambda model, pk: _lock(model, pk),
-                    guard=lambda t=tenant, o=objects, b=builtins, m=marks: (
+                    guard=lambda t=tenant, o=objects, b=builtins, m=marks, rk=row_keys, rl=row_live: (
                         _drop_objects(t) == o
                         and _live_builtins(t) == b
                         and _page_marks(_group_pages(t, [key for key, _s in m])) == m
+                        and _groups_with_promos(t, rk) == rl
                     ),
                     # мимо save(): кэш сбрасываем сами после коммита, событие аудита — своё
                     send_signals=False,

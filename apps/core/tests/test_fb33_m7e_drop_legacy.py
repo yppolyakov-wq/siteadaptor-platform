@@ -399,15 +399,18 @@ def test_group_with_own_structure_drops_its_key_after_18d1():
     «ждёт 18d-1» и итога «Готово, ждут 18d-1: N» больше нет. Ревью 23d HIGH-1: ключ группы со
     своей структурой снимается, только если вид её страницы уже совпадает со старым (здесь —
     «наследует», общие строки групп записаны по коду); вид типа (`layout`) цел; `--undo`
-    возвращает ключ. Кода в строках нет — ключ цел, своя строка отчёта, код ≠ 0."""
+    возвращает ключ. Кода в строках нет — ключ цел, своя строка отчёта, код ≠ 0 (у группы с
+    акциями; без акций — «группа без акций», ревью-2 23d MEDIUM-2)."""
     groups = {"Sale": {"style": "magazin", "layout": {"preset": "cols3"}}}
     bare = TenantFactory(site_config={"promo_groups": copy.deepcopy(groups)})
     _group_page("Sale")
+    sale = _promo(group="Sale")
     out, error = _run("--apply", "--schema", bare.schema_name)
     assert _cfg(bare) == {"promo_groups": groups}, out
     row = next(r for r in out.splitlines() if "шаблон группы не в строках её страницы" in r)
     assert "promo_groups.Sale.style" in row and "ключ цел" in row
     assert error is not None and "18d-1" not in out
+    sale.delete()
     bare.delete()
 
     before = {"page_blocks": {"promo_group": _code_rows("magazin")}, "promo_groups": groups}
@@ -463,33 +466,40 @@ def test_drop_orphans_takes_only_orphans_not_live_groups_or_live_builtin_types()
     «НЕ ПЕРЕНЕСЕНО»; встроенный тип с живой акцией (`sys:reservation`) перенос не поддерживает —
     своя строка без подсказки про `materialize_page_axes`; группа со своей структурой, чей код
     в строки страницы не записан, — ключ цел, строка «шаблон группы не в строках её страницы»
-    (ревью 23d HIGH-1; прежде — «ждёт 18d-1»); снимается только группа без акций; код ≠ 0."""
+    (ревью 23d HIGH-1; прежде — «ждёт 18d-1»); снимается только группа без акций — в том числе
+    со своей структурой без кода в строках («Leer», ревью-2 23d MEDIUM-2); код ≠ 0."""
     before = {
         "promo_groups": {
             "Live": {"style": "magazin"},
             "sys:reservation": {"style": "magazin"},
             "Sale": {"style": "magazin"},
+            "Leer": {"style": "magazin"},
             "Weg": {"style": "magazin"},
         }
     }
     tenant = TenantFactory(site_config=copy.deepcopy(before))
     _promo(group="Live", promo_type="reservation")
+    _promo(group="Sale", promo_type="reservation")
     _group_page("Sale")
+    _group_page("Leer")
     out, error = _run("--apply", "--drop-orphans")
     groups = _cfg(tenant)["promo_groups"]
     assert set(groups) == {"Live", "sys:reservation", "Sale"}, out
     assert groups["Live"] == groups["sys:reservation"] == groups["Sale"] == {"style": "magazin"}
     rows = next(r for r in out.splitlines() if "шаблон группы не в строках её страницы" in r)
     assert "promo_groups.Sale.style" in rows and "Weg" not in rows and "Live" not in rows
+    assert "Leer" not in rows
     kept = next(r for r in out.splitlines() if "НЕ ПЕРЕНЕСЕНО" in r)
     assert "promo_groups.Live.style" in kept and "sys:reservation" not in kept
     builtin = next(r for r in out.splitlines() if "встроенный тип" in r)
     assert "promo_groups.sys:reservation.style" in builtin
     assert "materialize_page_axes" not in builtin
     assert "18d-1" not in out
-    dropped = next(r for r in out.splitlines() if ": снято 1:" in r)
+    dropped = next(r for r in out.splitlines() if ": снято 2:" in r)
     assert "promo_groups.Sale.style" not in dropped and "promo_groups.Weg.style" in dropped
-    assert "снято (группа без акций) 1: promo_groups.Weg.style" in out
+    assert "promo_groups.Leer.style" in dropped
+    orphans = next(r for r in out.splitlines() if "снято (группа без акций) 2:" in r)
+    assert "promo_groups.Weg.style" in orphans and "promo_groups.Leer.style" in orphans
     assert error is not None and "встроенный тип" in str(error)
 
 

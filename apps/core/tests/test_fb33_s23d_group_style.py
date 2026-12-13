@@ -534,15 +534,7 @@ def test_drop_recomputes_when_the_group_structure_changes_under_it(site, monkeyp
 ORPHAN = "группа без акций"
 
 
-@pytest.mark.parametrize(
-    "flag",
-    [
-        False,
-        pytest.param(
-            True, marks=pytest.mark.xfail(strict=True, reason="ревью-2 MEDIUM-1: до правки")
-        ),
-    ],
-)
+@pytest.mark.parametrize("flag", [False, True])
 def test_drop_outcome_for_a_marked_group_does_not_depend_on_legacy_read(site, settings, flag):
     """MEDIUM-1: вид страницы без ключа считается только из строк (`legacy_view(False)`), а не
     в текущем режиме `PAGE_LEGACY_READ`. Код сайта не перенесён и совпадает со стилем группы,
@@ -567,7 +559,6 @@ def _marked_without_promos(site, key: str = KEY) -> dict:
     return before
 
 
-@pytest.mark.xfail(strict=True, reason="ревью-2 MEDIUM-2: до правки")
 def test_marked_group_without_promotions_is_an_orphan_not_a_rows_case(site):
     """MEDIUM-2: помеченная группа без акций экран типов не показывает — совет «перенести в
     Seitenaufbau» неисполним. Она — «группа без акций»: без флага ключ цел, код ≠ 0, подсказка
@@ -607,7 +598,6 @@ def test_marked_builtin_type_with_promotions_is_not_an_orphan(site):
     assert error is not None
 
 
-@pytest.mark.xfail(strict=True, reason="ревью-2 MEDIUM-2: до правки")
 def test_drop_orphans_recomputes_when_a_promotion_joins_the_marked_group(site, monkeypatch):
     """MEDIUM-2: акции помеченной группы читаются вне блокировки — входят в сверку под ней:
     акция появилась во время прогона — расчёт заново, группа живая, ключ цел."""
