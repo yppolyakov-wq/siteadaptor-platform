@@ -218,3 +218,38 @@ def test_ci_does_not_run_on_the_state_branch():
     ci = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
     assert not mod.BRANCH.startswith("claude/") and mod.BRANCH != "main"
     assert 'branches: [main, "claude/**"]' in ci
+
+
+# --- T-59: идущая сессия, у которой ещё нет ID среза ---------------------------------------
+
+
+def test_current_session_without_slice_id_is_not_a_problem():
+    """Сессию запустили до того, как ей дали ID среза: записать её заметкой, а не ждать."""
+    mod = _mod()
+    state = _started(mod)
+    mod.set_current(state, session="session_z", note="разведка хвоста 23, ID — после плана")
+    assert state["current"]["slice"] == ""
+    assert mod.problems(state) == []
+    text = mod.render(state)
+    assert "session_z" in text and "ID среза ещё нет" in text
+    assert "разведка хвоста 23" in text
+    # ID получен — та же команда со срезом заменяет временную запись целиком.
+    mod.set_slice(state, "23v", "в работе", session="session_z")
+    mod.set_current(state, session="session_z", slice_id="23v")
+    assert state["current"] == {"session": "session_z", "slice": "23v"}
+    assert mod.problems(state) == []
+
+
+def test_cli_current_without_slice_needs_a_note(clones, capsys):
+    mod = _mod()
+    a, _ = clones
+    mod.update(
+        lambda s: mod.init(s, stack="23", branch="claude/stack", plan="p.md"), "начало", repo=a
+    )
+    with pytest.raises(SystemExit, match="--note"):
+        mod.main(["--repo", str(a), "current", "session_z"])
+    assert mod.main(["--repo", str(a), "current", "session_z", "--note", "разведка"]) == 0
+    capsys.readouterr()
+    assert mod.main(["--repo", str(a), "show"]) == 0
+    out = capsys.readouterr().out
+    assert "session_z" in out and "ID среза ещё нет" in out and "разведка" in out

@@ -707,3 +707,61 @@ def test_branch_ref_keeps_the_plain_forms():
     assert m.branch_ref("claude/s-a -> claude/stack-18") == "claude/s-a"
     assert m.branch_ref("`63421de..claude/s-a`") == "63421de..claude/s-a"
     assert m.branch_ref("") == "" and m.branch_ref("—") == "—"
+
+
+# --- T-59: ID другого среза в пояснении темы коммита — не приписка ему ------------------------
+# Стопка 23: коммит «23v: правки ревью — … в замке P0» засчитался и срезу P0 (`_head.html` P0 «вне
+# плана»), «23r2: … снята AST-сверка 23y» — срезу 23y. Срез, названный ДО двоеточия, — владелец.
+
+
+def test_slice_named_only_after_the_colon_is_not_credited_with_the_commit(tmp_path):
+    root = tmp_path
+    _repo(root)
+    _git(root, "checkout", "-q", "-b", "task")
+    _commit(root, "p0_lock.py", "ст.23 P0: замок")
+    _commit(root, "head.html", "ст.23 23v: правки ревью — новый msgid в замке P0")
+    _commit(root, "old.py", "ст.23 23r2: подсказка, снята AST-сверка 23y")
+    m = _mod()
+    slices = _plan(
+        "| P0 | — | `p0_lock.py` | — | 0 | `task` |",
+        "| 23y | P0 | `y.py` | — | 0 | `task` |",
+        "| 23v | P0 | `head.html` | — | 0 | `task` |",
+        "| 23r2 | P0 | `old.py` | — | 0 | `task` |",
+    )
+    touched, problems = m.touched_by_slice(slices, "P0", root=root)
+    assert problems == [], problems
+    assert touched["P0"] == ["p0_lock.py"]
+    assert touched["23v"] == ["head.html"] and touched["23r2"] == ["old.py"]
+    assert touched["23y"] == []
+    assert not any("вне плана" in p for p in m.verify(slices, touched))
+
+
+def test_subject_without_a_slice_before_the_colon_is_read_whole():
+    m = _mod()
+    names = ["A", "B"]
+    assert m.credited("SE-5a.1 A: механизм для B", names) == ["A"]
+    assert m.credited("SE-5a.1 A+B: стык", names) == ["A", "B"]
+    assert m.credited("SE-5a.1: документы среза B", names) == ["B"]  # до двоеточия срезов нет
+    assert m.credited("правка B без двоеточия", names) == ["B"]
+
+
+# --- T-59: одна и та же находка — одной строкой ------------------------------------------------
+
+
+def test_file_named_twice_in_a_row_is_reported_once():
+    slices = _plan("| A | — | `apps/core/gone.py:10-20`, `apps/core/gone.py:90` | — | 0 | |")
+    found = _mod().check(slices, _exists())
+    assert sum("gone.py" in p for p in found) == 1, found
+
+
+def test_cli_prints_every_line_once(tmp_path, monkeypatch, capsys):
+    plan = tmp_path / "plan.md"
+    plan.write_text(
+        HEAD + "| A | — | `apps/core/gone.py:1`, `apps/core/gone.py:2` | — | 0 | |\n",
+        encoding="utf-8",
+    )
+    m = _mod()
+    monkeypatch.setattr("sys.argv", ["plan_check.py", str(plan)])
+    assert m.main() == 1
+    lines = capsys.readouterr().out.splitlines()
+    assert len(lines) == len(set(lines)), lines
