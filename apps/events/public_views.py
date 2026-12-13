@@ -1233,8 +1233,9 @@ def blog_detail(request, slug):
     from .models import BlogPost
 
     post = get_object_or_404(BlogPost, slug=slug)
-    # стопка 23, 23p (решение №11): черновик — только вошедшему с `website.edit`; остальным
-    # тот же 404, что у несуществующего адреса
+    # стопка 23, 23p (решение №11): черновик — только вошедшему с `website.edit` или
+    # `marketing.edit` (решение владельца 2026-12-13, 23q); остальным тот же 404, что у
+    # несуществующего адреса
     draft = not post.is_published
     if draft and not _may_see_blog_draft(request):
         raise Http404("No BlogPost matches the given query.")
@@ -1259,16 +1260,21 @@ def blog_detail(request, slug):
     return response
 
 
+#: права, любое из которых открывает черновик записи блога на витрине (23p, 23q)
+_BLOG_DRAFT_PERMS = ("website.edit", "marketing.edit")
+
+
 def _may_see_blog_draft(request) -> bool:
     """Черновик записи блога на витрине — вошедшему члену команды с правом `website.edit`
-    (решение владельца №11). Сбой проверки — отказ (как `page_settings._may_preview`)."""
+    или `marketing.edit` (решение владельца №11; 2026-12-13, 23q). Сбой проверки — отказ (как
+    `page_settings._may_preview`)."""
     user = getattr(request, "user", None)
     if not getattr(user, "is_authenticated", False):
         return False
     from apps.core import permissions
 
     try:
-        return permissions.has_perm(user, "website.edit")
+        return any(permissions.has_perm(user, perm) for perm in _BLOG_DRAFT_PERMS)
     except Exception:  # noqa: BLE001 — fail closed (нет членства, публичная схема)
         logger.warning("blog draft: rights check failed", exc_info=True)
         return False

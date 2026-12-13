@@ -867,6 +867,8 @@ class DropOutcome:
     #: ключи групп со своей структурой, чей код шаблона в строки страницы не записан (отметка
     #: старше 18d-1): вид страницы не тот, что показывал код, — ключ цел, решает владелец
     not_in_rows: list[str] = field(default_factory=list)
+    #: снятые с `drop_marked` ключи таких групп («снято (шаблон группы не в строках — решено)»)
+    dropped_marked: list[str] = field(default_factory=list)
 
 
 def _drop_objects(tenant):
@@ -974,7 +976,9 @@ def _committed(flag: list) -> bool:
     return bool(flag) or connection.in_atomic_block
 
 
-def drop_tenant(tenant, *, apply: bool = False, drop_orphans: bool = False) -> DropOutcome:
+def drop_tenant(
+    tenant, *, apply: bool = False, drop_orphans: bool = False, drop_marked: bool = False
+) -> DropOutcome:
     """B4: снять перенесённые старые коды одного сайта. Расчёт — без блокировки; запись —
     одна транзакция общим писателем переносов (`config_migration.write_with_snapshot`): строка
     сайта под блокировкой, сверка «настройки и объекты не менялись» (иначе — заново), снимок
@@ -985,7 +989,10 @@ def drop_tenant(tenant, *, apply: bool = False, drop_orphans: bool = False) -> D
     (`_groups_not_in_rows`: группа с отметкой свой код не читает, общая сверка о ней молчит);
     иначе ключ цел — `not_in_rows` (отметка старше 18d-1, код в строки не записан; строка
     отчёта, код ≠ 0, решает владелец), а у такой группы без акций — `orphans` (ревью-2
-    MEDIUM-2). Вид страницы без ключа считается только из строк — исход не зависит от
+    MEDIUM-2). С `drop_marked` (23q, решение владельца: страница — как в строках) ключи
+    `not_in_rows` снимаются вместе с перенесёнными под тем же снимком (`dropped_marked`); группа
+    «не в строках» без акций этим флагом не снимается — она сирота (`drop_orphans`). Вид
+    страницы без ключа считается только из строк — исход не зависит от
     `PAGE_LEGACY_READ`. Структуры этих страниц и наличие акций у групп «не в строках» входят в
     сверку под блокировкой. Ключи групп без акций (как у
     переноса — `orphan:`, в т.ч. встроенный тип без своих акций) не снимаются (решает
@@ -1042,6 +1049,12 @@ def drop_tenant(tenant, *, apply: bool = False, drop_orphans: bool = False) -> D
         row_live = _groups_with_promos(tenant, row_keys)
         row_orphans = [p for p in not_in_rows if p[1] not in row_live and p[1] not in builtins]
         not_in_rows = [p for p in not_in_rows if p not in row_orphans]
+        if drop_marked:  # 23q: решено владельцем — страница остаётся такой, как в строках
+            for path in not_in_rows:
+                new = without_legacy_key(new, path)
+            dropped = [*dropped, *not_in_rows]
+            outcome.dropped_marked = [key_label(p) for p in not_in_rows]
+            not_in_rows = []
         outcome.not_in_rows = [key_label(p) for p in not_in_rows]
         live = {*idx.groups, *builtins}
         groups_kept = [p for p in kept if p[0] == "promo_groups"]

@@ -44,7 +44,8 @@ _SAMPLES = {
     "stay": ("apps.stays.models", "StayUnit", {"is_active": True}),
     "combo": ("apps.catalog.models", "Combo", {"is_active": True}),  # FB-32 S6g-3
     # стопка 19 M6e2: запись блога — по слагу (`_OBJECT_PREVIEW_ROUTES`). Только опубликованная
-    # (стопка 23, 23p, ревью): экран открыт правом `website.view`, черновик — `website.edit`
+    # (стопка 23, 23p, ревью): экран открыт правом `website.view`, черновик — `website.edit` или
+    # `marketing.edit`
     "blog_post": ("apps.events.models", "BlogPost", {"is_published": True}),
     # R6: «Lehrerseite» — первый активный учитель (`/lehrer/<pk>/`). У «Textseite» образца
     # нет: превью — у своей страницы (`text@seite:<slug>`), запрос на каждый показ выбора

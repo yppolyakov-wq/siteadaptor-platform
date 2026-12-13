@@ -16,7 +16,11 @@
   страницы уже совпадает со старым — тем, что показывал её шаблон (перенос M6 с 18d-1 пишет
   шаблон группы в строки копии). Иначе (отметка старше 18d-1: код в строки не записан) —
   строка «шаблон группы не в строках её страницы», ключ цел, код ≠ 0: перенести вручную в
-  «Seitenaufbau» или решить владельцу. Группа с отметкой свой `style` не читает, поэтому
+  «Seitenaufbau» или решить владельцу. Решено («страница — как в строках») — `--drop-marked`
+  снимает такие ключи вместе с перенесёнными под тем же снимком (в отчёте — «снято (шаблон
+  группы не в строках — решено)», `--undo` их возвращает, сухой прогон — «сняло бы (…)»);
+  страница группы не меняется. Без флага — как было. Группу без акций флаг не снимает
+  (`--drop-orphans`). Группа с отметкой свой `style` не читает, поэтому
   общая сверка о ней молчит — её вид сверяется отдельно, только по строкам (старые коды сайта
   не читаются, какой бы ни была настройка `PAGE_LEGACY_READ`: исход один и тот же);
 * ключ группы **без акций** (как у переноса — `orphan:`, в т.ч. встроенный тип `sys:*` без
@@ -94,14 +98,29 @@ class Command(BaseCommand):
             action="store_true",
             help="снять и шаблоны групп без акций (их не видно в кабинете)",
         )
+        parser.add_argument(
+            "--drop-marked",
+            action="store_true",
+            help=(
+                "снять и шаблоны помеченных групп, чей код не в строках её страницы "
+                "(решено владельцем: страница — как в строках)"
+            ),
+        )
 
     def handle(self, *args, **options):
         if options["schema"] == "public":
             raise CommandError("public — платформа, а не сайт бизнеса")
         if options["apply"] and options["dry_run"]:
             raise CommandError("--apply и --dry-run вместе не задаются")
-        if options["undo"] and (options["apply"] or options["dry_run"] or options["drop_orphans"]):
-            raise CommandError("--undo не сочетается с --apply, --dry-run и --drop-orphans")
+        if options["undo"] and (
+            options["apply"]
+            or options["dry_run"]
+            or options["drop_orphans"]
+            or options["drop_marked"]
+        ):
+            raise CommandError(
+                "--undo не сочетается с --apply, --dry-run, --drop-orphans и --drop-marked"
+            )
         tenants = Tenant.objects.exclude(schema_name="public").order_by("schema_name")
         if options["schema"]:
             tenants = tenants.filter(schema_name=options["schema"])
@@ -110,9 +129,14 @@ class Command(BaseCommand):
         tenants = tenants.only("pk", "schema_name")
         if options["undo"]:
             return self._undo(tenants, one=bool(options["schema"]))
-        return self._drop(tenants, apply=options["apply"], drop_orphans=options["drop_orphans"])
+        return self._drop(
+            tenants,
+            apply=options["apply"],
+            drop_orphans=options["drop_orphans"],
+            drop_marked=options["drop_marked"],
+        )
 
-    def _drop(self, tenants, *, apply: bool, drop_orphans: bool):
+    def _drop(self, tenants, *, apply: bool, drop_orphans: bool, drop_marked: bool = False):
         schemas = keys = kept_keys = busy = raced = gone = stale_cache = 0
         orphan_keys = builtin_keys = nested_broken = row_keys = 0
         kept_sites: list[str] = []
@@ -124,7 +148,9 @@ class Command(BaseCommand):
             schemas += 1
             name = tenant.schema_name
             try:
-                got = pam.drop_tenant(tenant, apply=apply, drop_orphans=drop_orphans)
+                got = pam.drop_tenant(
+                    tenant, apply=apply, drop_orphans=drop_orphans, drop_marked=drop_marked
+                )
             except pam.BrokenConfig as exc:  # ожидаемая форма отказа — без трассы
                 logger.warning("drop_legacy_page_keys: %s broken config: %s", name, exc)
                 failed.append(name)
@@ -161,6 +187,11 @@ class Command(BaseCommand):
                     self.stdout.write(
                         f"{name}: {verb} (группа без акций) {len(got.dropped_orphans)}: "
                         f"{', '.join(got.dropped_orphans)}"
+                    )
+                if got.dropped_marked:
+                    self.stdout.write(
+                        f"{name}: {verb} (шаблон группы не в строках — решено) "
+                        f"{len(got.dropped_marked)}: {', '.join(got.dropped_marked)}"
                     )
                 if got.unread:
                     self.stdout.write(
@@ -235,7 +266,8 @@ class Command(BaseCommand):
             problems.append(
                 f"шаблон группы не в строках её страницы, ключей {row_keys} у сайтов: "
                 f"{', '.join(row_sites)} — ключ цел; перенести вручную в «Seitenaufbau» или "
-                "решить владельцу"
+                "решить владельцу; решено — повторите с --drop-marked (страница останется "
+                "такой, как в строках)"
             )
         if busy:
             problems.append(f"занято сайтов: {busy} — повторите команду")

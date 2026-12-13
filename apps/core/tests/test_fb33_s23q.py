@@ -45,7 +45,6 @@ pytestmark = pytest.mark.django_db
 WEB, MARKETING = "website.edit", "marketing.edit"
 #: строка отчёта о ключах, снятых флагом `--drop-marked`
 DECIDED = "шаблон группы не в строках — решено"
-_NEW = "23q: поведения ещё нет"
 
 
 @pytest.fixture
@@ -76,7 +75,6 @@ def _without_both():
     return user
 
 
-@pytest.mark.xfail(strict=True, reason=_NEW)
 def test_draft_is_shown_to_member_with_marketing_edit_only(tenant, settings):
     settings.PUBLIC_PAGE_CACHE_TTL = 60
     _draft()
@@ -106,7 +104,6 @@ def test_marketing_view_alone_does_not_open_the_draft(tenant):
     assert _serve(tenant, "entwurf", user)[1].status_code == 404
 
 
-@pytest.mark.xfail(strict=True, reason=_NEW)
 def test_marketing_right_taken_away_hides_the_draft_on_the_next_request(tenant):
     _draft()
     user = _marketer()
@@ -124,7 +121,6 @@ def test_signed_in_user_without_membership_still_gets_404(tenant):
 # ── 2. drop_legacy_page_keys --drop-marked ─────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason=_NEW)
 @pytest.mark.parametrize("mark", range(5))
 def test_drop_marked_dry_run_names_the_key_and_writes_nothing(site, mark):
     before = _marked_group(site, _pre_23d_marks()[mark])
@@ -136,7 +132,6 @@ def test_drop_marked_dry_run_names_the_key_and_writes_nothing(site, mark):
         assert _cfg(site) == before
 
 
-@pytest.mark.xfail(strict=True, reason=_NEW)
 @pytest.mark.parametrize("mark", range(5))
 def test_drop_marked_takes_the_key_keeps_the_page_and_undo_returns_it(site, mark):
     from apps.promotions.models import PromoGroupPage
@@ -163,14 +158,12 @@ def test_without_the_flag_the_marked_key_stays(site):
     assert NOT_IN_ROWS in out and error is not None
 
 
-@pytest.mark.xfail(strict=True, reason=_NEW)
 def test_error_for_kept_marked_groups_names_the_flag(site):
     _marked_group(site, _pre_23d_marks()[2])
     _out, error = _run("--apply")
     assert error is not None and "--drop-marked" in str(error)
 
 
-@pytest.mark.xfail(strict=True, reason=_NEW)
 def test_drop_marked_does_not_take_a_marked_group_without_promotions(site):
     """Помеченная группа без акций — «группа без акций» (`--drop-orphans`), не `--drop-marked`."""
     before = _marked_without_promos(site)
@@ -180,7 +173,6 @@ def test_drop_marked_does_not_take_a_marked_group_without_promotions(site):
     assert DECIDED not in out
 
 
-@pytest.mark.xfail(strict=True, reason=_NEW)
 def test_undo_does_not_combine_with_drop_marked(site):
     _out, error = _run("--undo", "--drop-marked")
     assert error is not None and "--undo не сочетается" in str(error)
