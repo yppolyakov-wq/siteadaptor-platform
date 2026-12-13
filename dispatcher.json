@@ -2,7 +2,7 @@
  "stack": "23",
  "branch": "claude/fb33-stack23",
  "plan": "docs/fb33-stack23-plan-2026-12-09.md",
- "head": "e7ebd3c8c",
+ "head": "9d41953ec",
  "dispatcher": "session_01L61ZS4XkBfxoH3nSos9eHR",
  "tools": "session_01L61ZS5vvE9cTP9H95bUH9P",
  "slices": {
@@ -68,6 +68,11 @@
    "status": "готов",
    "session": "session_01L61ZS2XDdPvC4H2AyL6ouL",
    "note": "принят, верх e7ebd3c, CI зелёный, передача §35, 4,2 $"
+  },
+  "23v": {
+   "status": "готов",
+   "session": "session_01L61ZS4TPVWbVopwuLFhsri",
+   "note": "вне 27: контраст, шапка акций, Hinweis; верх 9d41953, CI зелёный, передача §36"
   }
  },
  "queue": [
@@ -159,5 +164,5 @@
    "text": "23x (лента 23-17 session_01L61ZS2XDdPvC4H2AyL6ouL): правило №3 «ось не задана — тип не трогаем» распространено на отдельные оси раскладки (Reihen/Spalten/Ausgabe/Tempo) — подтвердить; откат — 1 коммит"
   }
  ],
- "updated": "2026-12-12 23:33 UTC"
+ "updated": "2026-12-13 00:14 UTC"
 }
