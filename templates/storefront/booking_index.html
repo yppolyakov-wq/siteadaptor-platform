@@ -11,7 +11,7 @@
 {% if not resources and not table_booking and pt.intro %}<p class="text-gray-600 mb-6 whitespace-pre-line{% if pt.center %} text-center{% endif %}">{{ pt.intro }}</p>{% endif %}{% if resources or table_booking %}
 <p class="text-gray-600 mb-6 whitespace-pre-line{% if pt.center %} text-center{% endif %}"{% if is_preview %} data-edit="page_titles.services.intro"{% endif %}>{% if pt.intro %}{{ pt.intro }}{% else %}{% trans "Pick a free time — we will confirm by email." %}{% endif %}</p>
 {% comment %}FB-32 S6g-2: свои блоки страницы «Termine» (хост `services`) — и у бизнеса без прайс-листа услуг (раньше «Seitenaufbau» их предлагал, а страница не выводила): «над списком» — здесь, остальные — под ним; в виджете (?embed=1) — без блоков. Метка основного списка — только в превью (цель перетаскивания), витрина прежняя.{% endcomment %}
-{% if not embed %}{% page_blocks "services" part="before" %}{% endif %}
+{% if not embed %}{% place_banners "katalog" "services" %}{% page_blocks "services" part="before" %}{% endif %}
 <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4"{% if is_preview %} data-pb-main{% endif %}>
   {% if table_booking %}
     <a href="{% url 'storefront-tisch' %}{% if embed %}?embed=1{% endif %}" data-table-booking
@@ -31,7 +31,7 @@
   {% endfor %}
 </div>
 {% else %}
-{% if not embed %}{% page_blocks "services" part="before" %}{% endif %}
+{% if not embed %}{% place_banners "katalog" "services" %}{% page_blocks "services" part="before" %}{% endif %}
 <p class="text-gray-500 mb-6">{% trans "Online booking is not set up yet — please call us." %}</p>
 {% if request.tenant.public_phone %}
   <a href="tel:{{ request.tenant.public_phone }}" class="inline-block text-white rounded-lg px-5 py-2.5 font-medium" style="background: var(--accent);">📞 {{ request.tenant.public_phone }}</a>

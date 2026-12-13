@@ -787,22 +787,51 @@ def _pick_state(request, choice: dict, place_capable: bool) -> dict:
 
 # ───────── FB-29.2c: «Wo zeigen» — баннер сам показывается на выбранных страницах ─────────
 
-SHOW_ON_TYPES = ("category", "product", "service", "promotion", "stay", "event", "tour")
+#: виды мест — страницы объектов (у них свои блоки и блок-место «Banner dieser Seite»)
+OBJECT_PLACE_TYPES = ("category", "product", "service", "promotion", "stay", "event", "tour")
+#: FB-33 23b (ответ №8 = A): + «Katalog» (листинг витрины целиком, `katalog:<код>`) и
+#: «Seite» (своя опубликованная страница `ContentPage`, `seite:<slug>`)
+SHOW_ON_TYPES = (*OBJECT_PLACE_TYPES, "katalog", "seite")
 SHOW_ON_MAX = 50
+#: FB-33 23b: листинги витрины для места «Katalog» — код места → (url-name, модуль).
+#: Код стабилен (хранится в `Banner.show_on`); листинг есть, пока модуль активен (у туров —
+#: и пока есть опубликованный тур: страница /touren/ — часть модуля «Veranstaltungen»).
+LISTING_PLACES = {
+    "products": ("storefront-products", "catalog"),
+    "services": ("storefront-termin", "booking"),
+    "stays": ("storefront-unterkunft", "stays"),
+    "events": ("storefront-events", "events"),
+    "tours": ("storefront-tours", "events"),
+    "promos": ("storefront-aktionen", "promotions"),
+}
+#: виды, у которых цель — слаг (строкой), а не pk
+_SLUG_KINDS = ("category", "seite")
+_SEITE_SLUG = re.compile(r"^[-a-zA-Z0-9_]{1,80}\Z")
 
 
 def place_key(kind: str, obj) -> str:
-    """Ключ места показа страницы объекта — то же значение, что у цели ссылки меню."""
+    """Ключ места показа страницы — то же значение, что у цели ссылки меню. У «Katalog» —
+    код листинга строкой, у «Seite» — страница либо её слаг строкой (системные страницы)."""
     if kind not in SHOW_ON_TYPES or obj is None:
         return ""
-    target = getattr(obj, "slug", "") if kind == "category" else getattr(obj, "pk", "")
-    return f"{kind}:{target}" if target else ""
+    if isinstance(obj, str):
+        target = obj if kind in (*_SLUG_KINDS, "katalog") else ""
+    elif kind in _SLUG_KINDS:
+        target = getattr(obj, "slug", "")
+    else:
+        target = getattr(obj, "pk", "")
+    key = f"{kind}:{target}" if target else ""
+    return key if _place_ok(key) else ""
 
 
 def _place_ok(value) -> bool:
     if not isinstance(value, str) or len(value) > 120 or ":" not in value:
         return False
     kind, target = value.split(":", 1)
+    if kind == "katalog":
+        return target in LISTING_PLACES
+    if kind == "seite":
+        return bool(_SEITE_SLUG.match(target))
     return kind in SHOW_ON_TYPES and bool(target.strip())
 
 
@@ -856,11 +885,13 @@ def _name_filter(base, query: str):
 
 
 def _place_sources() -> dict:
-    """Вид места → (записи, которые сайт показывает, поле цели, подпись группы)."""
+    """Вид места → (записи, которые сайт показывает, поле цели, подпись группы).
+    «Katalog» — не записи, а листинги (`_listings`)."""
     from django.utils.translation import gettext_lazy as _
 
     from apps.booking.models import Service
     from apps.catalog.models import Category, Product
+    from apps.core.models import ContentPage
     from apps.events.models import Event, Tour
     from apps.promotions.models import Promotion
     from apps.stays.models import StayUnit
@@ -878,7 +909,54 @@ def _place_sources() -> dict:
             _("Veranstaltungen"),
         ),
         "tour": (Tour.objects.filter(is_published=True), "pk", _("Reisen")),
+        # FB-33 23b: свои страницы (и системные «Über uns»/«Versand») — только опубликованные
+        "seite": (ContentPage.objects.filter(is_published=True), "slug", _("Seite")),
     }
+
+
+def _site_tenant(tenant=None):
+    """Бизнес, чьи модули решают про листинги: явный либо тенант соединения (витрина и
+    кабинет под django-tenants); вне бизнеса (public, заглушка) — нет."""
+    from django.db import connection
+
+    from apps.tenants.models import Tenant
+
+    tenant = tenant if tenant is not None else getattr(connection, "tenant", None)
+    return tenant if isinstance(tenant, Tenant) else None
+
+
+def _listings(tenant=None) -> dict:
+    """FB-33 23b: листинги витрины, которые сайт сейчас открывает: код → название
+    («Sortiment», «Aktionen»…), по порядку `LISTING_PLACES`."""
+    from django.utils.translation import gettext as _
+
+    from apps.core import modules
+
+    tenant = _site_tenant(tenant)
+    if tenant is None:
+        return {}
+    out: dict = {}
+    for code, (_url, key) in LISTING_PLACES.items():
+        if not modules.is_module_active(tenant, key):
+            continue
+        if code == "tours":
+            from apps.events.models import Tour
+
+            if not Tour.objects.filter(is_published=True).exists():
+                continue
+            out[code] = _("Touren")
+            continue
+        spec = modules.get_module(key)
+        out[code] = str(spec.storefront_label or spec.label_de)
+    return out
+
+
+def _listing_label(listings: dict, code: str) -> str:
+    """Подпись места «Katalog»: один листинг на сайте — просто «Katalog»."""
+    from django.utils.translation import gettext as _
+
+    group = _("Katalog")
+    return group if len(listings) == 1 else f"{group}: {listings[code]}"
 
 
 def _place_label(obj) -> str:
@@ -898,7 +976,7 @@ def _place_label(obj) -> str:
 
 def _targets(kind: str, values) -> list:
     """Цели вида в форме, пригодной для запроса (UUID либо слаг); мусор отбрасывается."""
-    if kind == "category":
+    if kind in _SLUG_KINDS:
         return [v for v in values if v]
     out = []
     for value in values:
@@ -909,9 +987,10 @@ def _targets(kind: str, values) -> list:
     return out
 
 
-def place_labels(values, strict: bool = False) -> dict:
+def place_labels(values, strict: bool = False, tenant=None) -> dict:
     """Ключ места → «Группа: название» для существующих страниц (по запросу на вид).
-    `strict` (FB-33 M3-6): ошибка базы — исключение, а не «такой страницы нет»."""
+    `strict` (FB-33 M3-6): ошибка базы — исключение, а не «такой страницы нет».
+    `tenant` (23b) — чьи модули решают про «Katalog» (по умолчанию тенант соединения)."""
     from django.db import DatabaseError
 
     by_kind: dict = {}
@@ -922,6 +1001,18 @@ def place_labels(values, strict: bool = False) -> dict:
     out: dict = {}
     sources = _place_sources()
     for kind, targets in by_kind.items():
+        if kind == "katalog":
+            try:
+                listings = _listings(tenant)
+            except DatabaseError:
+                logging.getLogger(__name__).exception("banner places: listings failed")
+                if strict:
+                    raise
+                continue
+            for code in targets:
+                if code in listings:
+                    out[f"katalog:{code}"] = _listing_label(listings, code)
+            continue
         base, field, group = sources[kind]
         try:
             rows = base.filter(**{f"{field}__in": _targets(kind, targets)})
@@ -940,12 +1031,32 @@ def place_exists(value) -> bool:
     return _place_ok(value) and value in place_labels([value])
 
 
-def place_kinds() -> list[dict]:
-    """FB-30.7: шаг 1 «＋ Ort hinzufügen» — виды страниц, у которых есть что выбрать."""
+def _katalog_kind(tenant=None) -> list[dict]:
+    from django.db import DatabaseError
+    from django.utils.translation import gettext as _
+
+    try:
+        listings = _listings(tenant)
+    except DatabaseError:
+        logging.getLogger(__name__).exception("banner places: listings failed")
+        return []
+    if not listings:
+        return []
+    kind = {"key": "katalog", "label": _("Katalog")}
+    if len(listings) == 1:
+        kind["only"] = f"katalog:{next(iter(listings))}"  # одна плитка, без второго шага
+    return [kind]
+
+
+def place_kinds(tenant=None) -> list[dict]:
+    """FB-30.7: шаг 1 «＋ Ort hinzufügen» — виды страниц, у которых есть что выбрать.
+    23b: «Katalog» с одним листингом несёт `only` — ключ места (добавляется сразу)."""
     from django.db import DatabaseError
 
     out = []
     for kind, (base, _field, group) in _place_sources().items():
+        if kind == "seite":
+            out += _katalog_kind(tenant)  # «Katalog» — перед своими страницами
         try:
             if not base.exists():
                 continue
@@ -956,7 +1067,26 @@ def place_kinds() -> list[dict]:
     return out
 
 
-def place_search(query: str = "", exclude=(), kind: str = "") -> list[dict]:
+def _katalog_group(query: str, skip: set, tenant=None) -> list[dict]:
+    from django.db import DatabaseError
+    from django.utils.translation import gettext as _
+
+    try:
+        listings = _listings(tenant)
+    except DatabaseError:
+        logging.getLogger(__name__).exception("banner places: listings failed")
+        return []
+    group = _("Katalog")
+    items = [
+        {"value": f"katalog:{code}", "label": group if len(listings) == 1 else name}
+        for code, name in listings.items()
+        if f"katalog:{code}" not in skip
+        and (not query or query in name.lower() or query in group.lower())
+    ]
+    return [{"label": group, "items": items}] if items else []
+
+
+def place_search(query: str = "", exclude=(), kind: str = "", tenant=None) -> list[dict]:
     """Страницы для «Seite hinzufügen»: [{label, items: [{value, label}]}]. С запросом —
     поиск по названию во всех записях вида; без запроса — начало списка. `kind` —
     только этот вид (FB-30.7: сначала выбирают вид страницы)."""
@@ -966,6 +1096,8 @@ def place_search(query: str = "", exclude=(), kind: str = "") -> list[dict]:
     skip = set(exclude or ())
     groups = []
     for name, (base, field, group) in _place_sources().items():
+        if name == "seite" and kind in ("", "katalog"):
+            groups += _katalog_group(query, skip, tenant)  # «Katalog» — перед страницами
         if kind and name != kind:
             continue
         items = []
@@ -1000,12 +1132,13 @@ def show_on_rows(tenant, banner) -> list[dict]:
     """Сохранённые места с названиями (место, которого сайт сейчас не открывает, —
     с пометкой: запись выключена или удалена)."""
     values = [v for v in (banner.show_on or []) if _place_ok(v)]
-    labels = place_labels(values)
+    labels = place_labels(values, tenant=tenant)
     return [{"value": v, "label": labels.get(v, ""), "missing": v not in labels} for v in values]
 
 
 def rename_place(old: str, new: str) -> int:
-    """Адрес страницы сменился (категория) — место переезжает; пустой `new` — убрать."""
+    """Адрес страницы сменился (категория, своя страница) — место переезжает; пустой `new` —
+    убрать."""
     from apps.core.models import Banner
 
     changed = 0

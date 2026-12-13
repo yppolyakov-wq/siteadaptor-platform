@@ -26,9 +26,6 @@ from apps.tenants.tests.factories import TenantFactory
 
 pytestmark = pytest.mark.django_db
 
-#: замок до кода (23b): поведения ещё нет
-_NEW = pytest.mark.xfail(strict=True, reason="23b: Katalog/Seite в «Wo zeigen» ещё нет")
-
 
 @pytest.fixture(autouse=True)
 def _urlconf(settings):
@@ -64,7 +61,6 @@ def _banner(title="Herbst", show_on=()):
 # ───────────── данные: виды, подписи, поиск ─────────────
 
 
-@_NEW
 def test_both_new_kinds_are_offered():
     tenant = _shop_tenant()
     _page()
@@ -74,7 +70,6 @@ def test_both_new_kinds_are_offered():
     assert "katalog" in banners.SHOW_ON_TYPES and "seite" in banners.SHOW_ON_TYPES
 
 
-@_NEW
 def test_labels_name_the_listing_and_the_page():
     tenant = _shop_tenant()
     _page()
@@ -88,7 +83,6 @@ def test_labels_name_the_listing_and_the_page():
     }
 
 
-@_NEW
 def test_single_listing_is_just_katalog_and_one_step():
     tenant = _one_listing_tenant()
     assert banners.place_labels(["katalog:products"], tenant=tenant) == {
@@ -100,7 +94,6 @@ def test_single_listing_is_just_katalog_and_one_step():
     assert not several.get("only")
 
 
-@_NEW
 def test_inactive_module_and_unpublished_page_silently_disappear():
     tenant = _shop_tenant()
     _page("entwurf", "Entwurf", published=False)
@@ -111,7 +104,6 @@ def test_inactive_module_and_unpublished_page_silently_disappear():
     assert not banners.place_search("", kind="seite", tenant=tenant)
 
 
-@_NEW
 @pytest.mark.parametrize(
     "value",
     ["katalog:", "katalog:unknown", "seite:", "seite:../x", "seite:a/b", "seite:" + "a" * 200],
@@ -122,7 +114,6 @@ def test_garbage_keys_are_rejected(value):
     assert banners.place_labels([value], tenant=tenant) == {}
 
 
-@_NEW
 def test_search_lists_pages_and_listings_by_kind():
     tenant = _shop_tenant()
     _page()
@@ -136,7 +127,6 @@ def test_search_lists_pages_and_listings_by_kind():
     assert katalog[0]["items"] == [{"value": "katalog:products", "label": "Sortiment"}]
 
 
-@_NEW
 def test_place_key_of_the_new_kinds():
     page = _page()
     assert banners.place_key("seite", page) == "seite:ueber-uns"
@@ -148,7 +138,6 @@ def test_place_key_of_the_new_kinds():
 # ───────────── адрес страницы сменился / страницу удалили ─────────────
 
 
-@_NEW
 def test_page_slug_rename_moves_the_place():
     page = _page("liefer", "Lieferung")
     b = _banner(show_on=["seite:liefer", "category:x"])
@@ -157,7 +146,6 @@ def test_page_slug_rename_moves_the_place():
     assert b.show_on == ["seite:lieferung", "category:x"]
 
 
-@_NEW
 def test_deleting_a_page_frees_its_place():
     from apps.core import content_page_views
 
@@ -181,7 +169,6 @@ def _tag(kind, obj, tenant=None):
     return tpl.render(Context({"request": request, "kind": kind, "obj": obj}))
 
 
-@_NEW
 def test_tag_shows_listing_and_page_banners_only_there():
     page = _page()
     _banner("Im Katalog", show_on=["katalog:products"])
@@ -204,7 +191,6 @@ def _storefront_req(path, tenant):
     return request
 
 
-@_NEW
 def test_catalog_banner_on_the_listing_root_not_on_a_category():
     from apps.catalog.tests.factories import CategoryFactory
     from apps.promotions import public_views
@@ -220,7 +206,6 @@ def test_catalog_banner_on_the_listing_root_not_on_a_category():
     assert "Katalog-Banner" not in promos
 
 
-@_NEW
 def test_page_banner_on_its_content_page_and_on_about():
     from apps.core import content_page_views
     from apps.promotions import public_views
@@ -237,7 +222,6 @@ def test_page_banner_on_its_content_page_and_on_about():
     assert "Wir-Banner" in about and "Seiten-Banner" not in about
 
 
-@_NEW
 def test_listing_templates_place_the_catalog_banner():
     import pathlib
 
@@ -277,7 +261,6 @@ def _raw(b, code="text"):
     return (b.session.get(aufbau_draft.SESSION_KEY) or {}).get(code)
 
 
-@_NEW
 def test_window_kind_tiles_are_links_with_current():
     a = _banner("A")
     _page()
@@ -306,7 +289,6 @@ def test_window_unknown_kind_is_ignored():
     assert 'name="wo_add"' not in html
 
 
-@_NEW
 def test_window_adds_a_page_and_chip_names_it():
     a = _banner("A")
     _page()
@@ -321,7 +303,6 @@ def test_window_adds_a_page_and_chip_names_it():
     assert _raw(b)["show_on"] == {str(a.pk): ["seite:ueber-uns"]}
 
 
-@_NEW
 def test_window_adds_a_listing_by_kind():
     a = _banner("A")
     b = Browser(_shop(a.pk))
@@ -333,7 +314,6 @@ def test_window_adds_a_listing_by_kind():
     assert "Katalog: Aktionen" in html
 
 
-@_NEW
 def test_window_single_listing_is_one_post_tile():
     a = _banner("A")
     b = Browser(_shop(a.pk, extra_off=("promotions",)))
@@ -362,7 +342,6 @@ def test_window_refuses_unpublished_page_and_inactive_listing():
     assert _raw(b) is None
 
 
-@_NEW
 def test_window_chip_of_a_gone_page_says_not_available():
     a = _banner("A", show_on=["seite:weg", "katalog:services"])
     b = Browser(_shop(a.pk))
@@ -370,7 +349,6 @@ def test_window_chip_of_a_gone_page_says_not_available():
     assert html.count("Nicht mehr verfügbar") >= 2
 
 
-@_NEW
 def test_window_remove_then_abbrechen_restores():
     a = _banner("A", show_on=["seite:ueber-uns"])
     _page()
@@ -386,7 +364,6 @@ def test_window_remove_then_abbrechen_restores():
     assert "Seite: Über uns" in _panel(b.get("?seite=text&block=bn1"))
 
 
-@_NEW
 def test_window_save_writes_new_places():
     a = _banner("A")
     _page()

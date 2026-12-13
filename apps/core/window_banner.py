@@ -42,6 +42,8 @@ PLACES_OP = "places"
 #: `place_search` читал бы до 2000 записей каждого вида)
 QUERY_MAX = 80
 QUERY_MIN = 3
+#: 23b: шаг «＋ Ort hinzufügen» — вид страниц (`?wo_art=`, проверка по `place_kinds`)
+KIND_PARAM = "wo_art"
 #: сессия: что сделала последняя кнопка «Wo zeigen» (живая область окна, один раз)
 SAID_KEY = "aufbau_places_said"
 
@@ -152,12 +154,13 @@ def _library(pks) -> dict[str, dict] | None:
         return None
 
 
-def _labels(values) -> dict | None:
-    """Подписи существующих мест; None — проверить нельзя (ошибка базы)."""
+def _labels(values, tenant=None) -> dict | None:
+    """Подписи существующих мест; None — проверить нельзя (ошибка базы). `tenant` — чьи
+    модули решают про листинги «Katalog» (23b)."""
     from apps.core import banners
 
     try:
-        return banners.place_labels(values, strict=True)
+        return banners.place_labels(values, strict=True, tenant=tenant)
     except DatabaseError:
         logger.exception("banner window: place labels unavailable (schema %s)", _schema())
         return None
@@ -186,7 +189,7 @@ def decorate(selected, config: dict, draft: dict | None, request) -> None:
     home, hosts = _place_map(config)
     # места «Wo zeigen» — только существующие (один запрос на вид на всё окно)
     wanted = {v for r in library.values() for v in _clean(r.get("show_on"))}
-    known = _labels(sorted(wanted)) if wanted else {}
+    known = _labels(sorted(wanted), getattr(request, "tenant", None)) if wanted else {}
     today = timezone.localdate()
     for row in rows:
         found = library.get(row["pk"])
@@ -210,16 +213,48 @@ def decorate(selected, config: dict, draft: dict | None, request) -> None:
             selected["places"]["said"] = session.pop(SAID_KEY, "")
 
 
+def _kinds(request, allowed: bool, current) -> tuple[list[dict], str]:
+    """23b: плитки вида страниц (ссылки GET, выбранная — `current`) и выбранный вид.
+    Единственный листинг «Katalog» (`only`) — кнопка добавления; уже стоит — плитки нет."""
+    from apps.core import banners
+
+    if not allowed:
+        return [], ""
+    kinds = [
+        k
+        for k in banners.place_kinds(tenant=getattr(request, "tenant", None))
+        if k.get("only") not in current
+    ]
+    chosen = request.GET.get(KIND_PARAM) or ""
+    if chosen not in {k["key"] for k in kinds if not k.get("only")}:
+        chosen = ""
+    params = request.GET.copy()
+    params.pop("wo", None)
+    for kind in kinds:
+        params[KIND_PARAM] = kind["key"]
+        kind["qs"] = params.urlencode()
+        kind["current"] = kind["key"] == chosen
+    return kinds, chosen
+
+
 def places_panel(request, draft, pk: str, row: dict, on_home: bool) -> dict:
     from apps.core import banners
 
+    tenant = getattr(request, "tenant", None)
     current = state(draft, pk, row.get("show_on"))
-    labels = _labels(current) if current else {}
+    labels = _labels(current, tenant) if current else {}
     if labels is None:
         return {"unavailable": True}
     query = (request.GET.get("wo") or "").strip()[:QUERY_MAX]
     allowed = bool(_edit_url(request, pk))
     searchable = len(query) >= QUERY_MIN
+    kinds, kind = _kinds(request, allowed, current)
+    results = []
+    if allowed and (searchable or (kind and not query)):
+        # вид без запроса — его страницы (потолок `PLACE_SEARCH_LIMIT`); запрос — поиск
+        # в выбранном виде либо во всех
+        q = query if searchable else ""
+        results = banners.place_search(q, exclude=current, kind=kind, tenant=tenant)
     return {
         "pk": pk,
         "chips": [
@@ -227,7 +262,10 @@ def places_panel(request, draft, pk: str, row: dict, on_home: bool) -> dict:
         ],
         "home": on_home,
         "query": query,
-        "results": banners.place_search(query, exclude=current) if searchable and allowed else [],
+        "kinds": kinds,
+        "kind": kind,
+        "results": results,
+        "listed": bool(kind) and not query,
         "short": bool(query) and not searchable,
         "full": len(current) >= banners.SHOW_ON_MAX,
         "allowed": allowed,
@@ -290,12 +328,14 @@ def places_op(request, config: dict, draft: dict, code: str, host: str, ref: str
         if gone not in current:
             return ref  # уже убрано (вторая вкладка) — не ошибка
         current = [v for v in current if v != gone]
-        said = _("„%(name)s“ entfernt.") % {"name": _labels_quiet([gone]).get(gone, gone)}
+        said = _("„%(name)s“ entfernt.") % {
+            "name": _labels_quiet([gone], getattr(request, "tenant", None)).get(gone, gone)
+        }
     elif value == "add":
         wanted = [v for v in post.getlist("wo_add") if v not in current][: banners.SHOW_ON_MAX]
         if not wanted:
             return ref
-        known = _labels(wanted)
+        known = _labels(wanted, getattr(request, "tenant", None))
         if known is None:
             raise site_schema.SchemaError("banner_unavailable")
         if any(v not in known for v in wanted):
@@ -328,8 +368,8 @@ def places_op(request, config: dict, draft: dict, code: str, host: str, ref: str
     return ref
 
 
-def _labels_quiet(values) -> dict:
-    return _labels(values) or {}
+def _labels_quiet(values, tenant=None) -> dict:
+    return _labels(values, tenant) or {}
 
 
 def conflict(draft: dict) -> bool:
@@ -418,7 +458,7 @@ def commit(config: dict, draft: dict, code: str, host: str, *, force, notes, req
                 raise site_schema.SchemaError("show_on_conflict")
             result = merge(was, result, current)
         added = [v for v in result if v not in current]
-        known = _labels(added) if added else {}
+        known = _labels(added, getattr(request, "tenant", None)) if added else {}
         if known is None:
             raise site_schema.SchemaError("banner_unavailable")  # черновик остаётся
         if any(v not in known for v in added):

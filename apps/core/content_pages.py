@@ -109,6 +109,10 @@ def save_page(
     if old_slug and old_slug != new_slug:
         retarget_menus(old_slug, new_slug)
         move_page_blocks(old_slug, new_slug)
+        from apps.core import banners
+
+        # FB-33 23b: место «Seite» в «Wo zeigen» баннеров переезжает вместе с адресом
+        banners.rename_place(f"seite:{old_slug}", f"seite:{new_slug}")
     return page
 
 

@@ -340,6 +340,9 @@ def page_delete(request, pk):
         slug = page.slug
         page.delete()
         content_pages.move_page_blocks(slug, None)
+        from apps.core import banners
+
+        banners.rename_place(f"seite:{slug}", "")  # 23b: место «Seite» уходит со страницей
         messages.success(request, _("Seite gelöscht."))
         if refs:
             messages.warning(
