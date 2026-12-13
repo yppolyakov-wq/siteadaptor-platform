@@ -249,3 +249,9 @@ def test_report_lists_top_five_files_read_in_chunks(tmp_path):
     block = text.split("Читали файлы", 1)[1].splitlines()
     assert any("docs/handoff.md" in line and "2" in line for line in block)
     assert len([line for line in block if line.startswith("| ") and "кусков" not in line]) <= 5
+
+
+def test_command_none_does_not_break_the_report(tmp_path):
+    mod = _mod()
+    rows = [_assistant([_use("n1", "Bash", command=None)]), _result("n1", "x")]
+    assert mod.summarize(mod.read(_journal(tmp_path, rows))).found

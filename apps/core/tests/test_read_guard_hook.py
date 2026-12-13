@@ -126,3 +126,35 @@ def test_hook_is_wired_on_bash_and_read():
         if "read-guard.py" in hook["command"]
     }
     assert any("Bash" in m for m in wired) and any("Read" in m for m in wired)
+
+
+# Ревью T-64: не файл (устройство, FIFO) — не читать; большой файл — считать строки только до порога.
+def test_devices_are_not_read_and_line_count_stops_at_the_threshold(tmp_path, monkeypatch):
+    mod = _mod()
+    state = tmp_path / "state.json"
+    cmd = {"tool_name": "Bash", "tool_input": {"command": "head -c 8 /dev/zero"}}
+    for _ in range(4):
+        assert mod.decision(cmd, state) is None
+    huge = tmp_path / "huge.log"
+    huge.write_text("x\n" * 100_000, encoding="utf-8")
+    assert mod._lines(huge) == mod.BIG + 1
+
+
+@pytest.mark.parametrize(
+    "command,expected",
+    [
+        ("head --lines 20 a.py", ["a.py"]),
+        ("grep --max-count 3 foo a.py", ["a.py"]),
+        ("(cd x && cat a.py)", ["a.py"]),
+    ],
+)
+def test_long_options_and_subshells_are_not_taken_for_files(command, expected):
+    assert _mod().targets(command) == expected
+
+
+def test_state_is_written_atomically(tmp_path, big):
+    mod = _mod()
+    state = tmp_path / "state.json"
+    mod.decision({"tool_name": "Bash", "tool_input": {"command": f"cat {big}"}}, state)
+    assert json.loads(state.read_text(encoding="utf-8"))["counts"]
+    assert [p.name for p in tmp_path.iterdir() if p.name.startswith("state")] == ["state.json"]
