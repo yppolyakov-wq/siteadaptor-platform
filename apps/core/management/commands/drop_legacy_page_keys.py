@@ -138,7 +138,7 @@ class Command(BaseCommand):
 
     def _drop(self, tenants, *, apply: bool, drop_orphans: bool, drop_marked: bool = False):
         schemas = keys = kept_keys = busy = raced = gone = stale_cache = 0
-        orphan_keys = builtin_keys = nested_broken = row_keys = 0
+        orphan_keys = builtin_keys = nested_broken = row_keys = decided_keys = 0
         kept_sites: list[str] = []
         orphan_sites: list[str] = []
         builtin_sites: list[str] = []
@@ -189,6 +189,7 @@ class Command(BaseCommand):
                         f"{', '.join(got.dropped_orphans)}"
                     )
                 if got.dropped_marked:
+                    decided_keys += len(got.dropped_marked)
                     self.stdout.write(
                         f"{name}: {verb} (шаблон группы не в строках — решено) "
                         f"{len(got.dropped_marked)}: {', '.join(got.dropped_marked)}"
@@ -237,7 +238,7 @@ class Command(BaseCommand):
                 self.stderr.write(f"✗ {name}: кэш витрины не сброшен (ключи сняты)")
         label, verb = ("Снятие", "снято ключей") if apply else ("Проверка", "сняло бы ключей")
         self.stdout.write(
-            f"{label}: схем {schemas}, {verb} {keys}, не перенесено {kept_keys} "
+            f"{label}: схем {schemas}, {verb} {keys} (по решению {decided_keys}), не перенесено {kept_keys} "
             f"(сайтов {len(kept_sites)}), групп без акций {orphan_keys}, встроенных типов "
             f"{builtin_keys}, шаблон группы не в строках {row_keys}, "
             f"занято {busy}, менялись во время прогона {raced}, исчезли {gone}, "

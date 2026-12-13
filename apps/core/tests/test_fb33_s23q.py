@@ -223,7 +223,6 @@ def test_drop_marked_takes_a_marked_builtin_type_with_promotions(site):
     assert error is None and _cfg(site) == before, out
 
 
-@pytest.mark.xfail(strict=True, reason="23q ревью: итог ещё не считает снятые по решению")
 def test_summary_counts_keys_taken_by_decision(site):
     _marked_group(site, _pre_23d_marks()[2])
     out, _error = _run("--drop-marked")
