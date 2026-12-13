@@ -39174,6 +39174,10 @@ msgstr "Photo on the left or right"
 msgid "Regale hat keine eigenen Karten. Die Produkte in den Regalen haben die Kartenform aus dem Design."
 msgstr "Shelves have no cards of their own. The products on the shelves use the card shape from Design."
 
+#. FB-33 23r2: подсказка «Regale» у групп акций — форма карточки акций из Design
+msgid "Regale hat keine eigenen Karten. Die Aktionen in den Regalen haben die Kartenform aus dem Design."
+msgstr "Shelves have no cards of their own. The offers on the shelves use the card shape from Design."
+
 #. FB-33 M3-3a: виды картинками во вкладке «Wie anordnen»
 msgid "dort ändern"
 msgstr "change there"
@@ -39248,10 +39252,6 @@ msgstr "reset"
 #. FB-33 M3-3: ревью — контекст ссылок для читалок
 msgid "Ansicht dieses Blocks"
 msgstr "view of this block"
-
-#. FB-33 M3-3: ревью — контекст ссылок для читалок
-msgid "Block „Produkte“"
-msgstr "“Products” block"
 
 msgid "Die gemerkte Seite gibt es hier nicht (mehr) — Seite bitte neu wählen."
 msgstr "The remembered page is not available here (any more) — please choose a page again."

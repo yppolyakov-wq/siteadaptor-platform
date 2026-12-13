@@ -177,9 +177,10 @@ def family_tiles(view_options, current: str) -> list[dict]:
 
 # 23r-low: вид «Regale» (полки по категориям) — одно имя на три входа подсказки ниже
 SHELF_VIEW = "regale"
+PROMO_SHELF_HOST = "promos"  # полки групп акций — форма карточки акций, не товаров
 
 
-def regale_link(selected: dict) -> str | None:
+def regale_link(selected: dict, host: str = "") -> str | None:
     """M0-3: у вида «Regale» своих карточек нет. Адрес формы карточки в «Design» или None —
     подсказка не нужна. 23r (1.10): то же у «Liste» с источником «Kategorien» и видом
     «Regale». 23r2 (решение владельца 2026-12-11, вариант б): полки рисуют товары формой
@@ -196,7 +197,8 @@ def regale_link(selected: dict) -> str | None:
         or (data.get("source") == "categories" and data.get("style") == SHELF_VIEW)
     ):
         return None
-    return page_settings.design_url("product_card_form")
+    code = "promo_card_form" if host == PROMO_SHELF_HOST else "product_card_form"
+    return page_settings.design_url(code)
 
 
 def decorate(
@@ -217,9 +219,10 @@ def decorate(
         selected["view_keeps_both"] = any(t["keeps_both"] for t in selected["view_tiles"])
     if selected.get("widths"):  # FB-33 M3-3b
         selected["width_tiles"] = width_tiles(selected["widths"], selected.get("width_value", ""))
-    link = regale_link(selected)
+    link = regale_link(selected, host)
     if link is not None:
         selected["regale_link"] = link
+        selected["regale_promo"] = host == PROMO_SHELF_HOST
 
 
 # ───────────────────────── FB-33 M3-3b: секция «Platz» (макет M0-8) ─────────────────────────
