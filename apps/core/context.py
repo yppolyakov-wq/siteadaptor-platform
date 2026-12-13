@@ -153,6 +153,13 @@ def _accent_ink(accent: str) -> str:
     return colors.ink_on(accent)
 
 
+def _accent_text(accent: str) -> str:
+    """FB-33 24c: акцент как текст на белом фоне (≥ 4,5:1) — `apps.core.colors.readable_on_white`."""
+    from apps.core import colors
+
+    return colors.readable_on_white(accent)
+
+
 def _storefront_bottom_nav(request, tenant):
     """Мобильный нижний таб-бар витрины (T2b, развивает P1 action-bar).
 
@@ -659,6 +666,9 @@ def modules_nav(request):
         # DL-5 (стенд): «чернила» поверх акцент-фона — светлый акцент (лайм
         # neon, янтарь warm) с жёстким text-white был нечитаем на 36 CTA.
         "storefront_accent_ink": _accent_ink(storefront_accent or "#4f46e5"),
+        # FB-33 24c: акцент как текст на белом (ссылка и кнопка полосы «Anfrage») — ≥ 4,5:1;
+        # светлый акцент (лайм, янтарь) затемняется `colors.readable_on_white`.
+        "storefront_accent_text": _accent_text(storefront_accent or "#4f46e5"),
         # ST-1: тёмный Look — дефолт темы сайта (посетительский тумблер сильнее).
         "storefront_theme_default": storefront_theme_default,
         # SE-2d/SE-3d: глобальный стиль карточек («весь сайт»; draft-aware). Пустые

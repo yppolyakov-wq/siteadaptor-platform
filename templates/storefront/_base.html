@@ -40,6 +40,8 @@
       --sf-primary: var(--accent);
       {# DL-5: «чернила» поверх акцент-фона — по яркости акцента (лайм/янтарь → тёмные). #}
       --accent-ink: {{ storefront_accent_ink|default:"#ffffff" }};
+      {# FB-33 24c: акцент как текст на белом (≥ 4,5:1) — светлый акцент затемнён сервером. #}
+      --accent-text: {{ storefront_accent_text|default:"#4f46e5" }};
       --font-body: {{ storefront_font_body|default:"ui-sans-serif, system-ui, sans-serif"|safe }};
       --font-head: {{ storefront_font_head|default:"ui-sans-serif, system-ui, sans-serif"|safe }};
       {# SE-3b: типографика — переменные только когда заданы (var-fallback = текущий вид). #}
