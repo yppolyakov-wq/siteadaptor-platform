@@ -2,9 +2,51 @@
 
 import contextlib
 import logging
+import os
 import re
+from pathlib import Path
 
 import pytest
+
+ROOT = Path(__file__).resolve().parent
+
+
+def regen_vars(environ) -> list[str]:
+    """Переменные пересъёмки эталонов в окружении: `*_REGEN` (любое непустое, кроме "0") и
+    `*_GOLDEN=update`, `LB4C_WRITE=1`."""
+    out = []
+    for name, value in environ.items():
+        if name.endswith("_REGEN") and value not in ("", "0"):
+            out.append(name)
+        elif (name.endswith("_GOLDEN") and value == "update") or (
+            name == "LB4C_WRITE" and value == "1"
+        ):
+            out.append(name)
+    return sorted(out)
+
+
+def stale_mo(root: Path = ROOT) -> list[str]:
+    """Каталоги, у которых `.mo` нет или он старше `.po` (как `preflight.stale_catalogs`)."""
+    stale = []
+    for po in sorted(root.glob("locale/*/LC_MESSAGES/*.po")):
+        mo = po.with_suffix(".mo")
+        if not mo.is_file() or mo.stat().st_mtime < po.stat().st_mtime:
+            stale.append(po.relative_to(root).as_posix())
+    return stale
+
+
+def pytest_configure(config):
+    """24p (S23c-regen-mo): пересъёмка эталонов при устаревшем `.mo` молча пишет в эталоны de/ru
+    английские msgid — остановить прогон до первого теста."""
+    names = regen_vars(os.environ)
+    stale = stale_mo() if names else []
+    if stale:
+        pytest.exit(
+            f"Пересъёмка эталонов ({', '.join(names)}) при устаревшем .mo: {', '.join(stale)}. "
+            "Соберите .mo: `uv run python scripts/preflight.py --fast` (или polib save_as_mofile) "
+            "и повторите.",
+            returncode=4,
+        )
 
 
 @pytest.fixture(autouse=True)
