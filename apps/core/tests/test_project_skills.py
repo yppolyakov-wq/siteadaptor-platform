@@ -30,7 +30,21 @@ def _id(path: pathlib.Path) -> str:
 
 def test_first_project_skills_exist():
     names = {_id(p) for p in SKILLS}
-    assert {"sa-increment", "sa-block-editor"} <= names, names
+    assert {"sa-increment", "sa-stack", "sa-block-editor"} <= names, names
+
+
+#: T-63: `sa-increment` грузит каждая сессия — грабли в `docs/pitfalls.md` §6, полный режим в `sa-stack`.
+INCREMENT_MAX_BYTES = 24_000
+
+
+def test_increment_skill_stays_lean_and_points_to_the_split():
+    text = (ROOT / ".claude/skills/sa-increment/SKILL.md").read_text(encoding="utf-8")
+    assert len(text.encode()) <= INCREMENT_MAX_BYTES, (
+        "полный режим — в sa-stack, грабли — в pitfalls.md"
+    )
+    assert "sa-stack" in text and "Из скилла sa-increment" in text
+    pitfalls = (ROOT / "docs" / "pitfalls.md").read_text(encoding="utf-8")
+    assert "### Из скилла sa-increment" in pitfalls
 
 
 @pytest.mark.parametrize("skill", SKILLS, ids=_id)

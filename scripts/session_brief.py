@@ -89,8 +89,10 @@ def reviewers(files: list[str]) -> list[str]:
     return ["django-reviewer", *_pick(_REVIEWERS, files)]
 
 
-def skills(files: list[str]) -> list[str]:
-    return ["sa-increment", *_pick(_SKILLS, files)]
+def skills(files: list[str], mode: str = "full") -> list[str]:
+    """Скиллы в начале сессии; полный режим стопки — ещё `sa-stack` (T-63: выделен из `sa-increment`)."""
+    base = ["sa-increment"] if mode == "simple" else ["sa-increment", "sa-stack"]
+    return [*base, *_pick(_SKILLS, files)]
 
 
 # Ревью по частям (T-25.3): каждый ревьюер шёл по всем вопросам и всему диффу — в M6c2b до 284 тыс.
@@ -227,7 +229,7 @@ def simple_brief(me, files, stack, plan_path, start, note) -> str:
         "",
         READING,
         "",
-        "Скиллы в начале: " + ", ".join(f"`{s}`" for s in skills(files)) + ".",
+        "Скиллы в начале: " + ", ".join(f"`{s}`" for s in skills(files, "simple")) + ".",
         "",
         "Файлы среза: " + ", ".join(f"`{f}`" for f in files) + ".",
         f"Прогноз эталонов: {me.goldens if me.goldens is not None else 'не задан — выясни `impact.py <файл>`'}"

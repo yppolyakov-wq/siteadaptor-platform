@@ -35,7 +35,7 @@ import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 
-# Локально виснет (среда), на CI зелёный — CLAUDE.md §5.
+# Локально виснет (среда), на CI зелёный — скилл sa-increment, «Правила цикла».
 HANGING = "apps/billing/tests/test_tasks.py"
 
 LOCKS = {

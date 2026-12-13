@@ -14,7 +14,7 @@
 | Роль | В начале (обязательно) | По делу | Не читать |
 |---|---|---|---|
 | **Исполнитель среза** | текст запуска (собран `scripts/session_brief.py`), строка своего среза в плане, **в своих картах — разделы «За минуту», «Ловушки» и строки своих файлов** (какие карты твои, называет текст запуска; T-30), проектный скилл своей области | `scripts/codemap.py` по файлу, полю или ключу — вместо серии поисков; раздел темы в `docs/pitfalls.md` | весь план целиком, карту целиком, `docs/build-log.md`, передачи других сессий, чужие карты |
-| **Координатор стопки** | план стопки (§ решений владельца, таблица срезов, замки), последняя передача в `docs/fb33-handoff-2026-11-24.md`, `docs/fb33-map.md`, скилл `sa-increment` | `docs/project-memory.md` §1 (решения владельца своей области), `docs/stack-plan-template.md`, отчёты агентов | логи CI и эталоны сам — их читает агент на младшей модели и возвращает выписку; код срезов — его читают исполнители |
+| **Координатор стопки** | план стопки (§ решений владельца, таблица срезов, замки), последняя передача в `docs/fb33-handoff-2026-11-24.md`, `docs/fb33-map.md`, скиллы `sa-increment` и `sa-stack` | `docs/project-memory.md` §1 (решения владельца своей области), `docs/stack-plan-template.md`, отчёты агентов | логи CI и эталоны сам — их читает агент на младшей модели и возвращает выписку; код срезов — его читают исполнители |
 | **Разведка и план (стопка-проектирование)** | `docs/recon-template.md`, `docs/stack-plan-template.md`, **карты затронутых областей** (§2), `docs/project-memory.md` §1 и §3 своей области | `scripts/codemap.py --field` / `--key`; `docs/roadmap-next-sprints.md` — отложенное, которое задевает тема | код области подряд: сначала карта, поиск — только того, чего в ней нет |
 | **Ревьюер** | `docs/review-checklist.md` — свои разделы (кому какие — `scripts/session_brief.py`), дифф среза, **раздел «Ловушки» карты области** | раздел темы в `docs/pitfalls.md` | план, историю, чужие срезы |
 | **Закрытие стопки** | `scripts/stack_close.py` (что не сделано — называет сам), таблица срезов плана | `docs/skill-feedback.md` (только строки своей стопки), `docs/dev-stats-history.md` | — |
@@ -101,3 +101,42 @@
 шаги, чтений и поисков до первой правки, читал ли карту, контекст в конце. Сравнение «с картой / без карты» —
 по исполнителям стопки 19 против стопки 18 (у неё карт не было; шаги и контекст — из таблиц передачи 18a–18d).
 Итог — строкой в `docs/dev-stats-history.md`. Карты не помогают — урезать до «Ловушек» и писателей.
+
+## 7. Документы проекта (перенесено из `CLAUDE.md` §6, T-63)
+
+- `docs/task-catalog.md` — единая карта ID задач (2026-07-03, по фидбэку владельца). Правила: новая работа
+  берёт ID из каталога ДО план-дока; расширяется → углубляется (B1 → B1.1, не новая буква); семейства не
+  плодить; коллидирующие коды называть с семейством («идея B1», «архетип A4»). Обновлять в том же коммите,
+  что и строку `docs/build-log.md`.
+- `docs/build-log.md` — хронология ВСЕХ завершённых задач (извлечена из §3 `CLAUDE.md` 2026-06-22); source of
+  truth по сделанному, новые инкременты дописываются сюда.
+- `docs/audit-2026-06-22.md` — срез состояния и оценка готовности (Stage 0/1/2/3, архетипы A1–A9, модули
+  M1–M23, риски); периодически обновляется.
+- `docs/master-plan.md` — канонический мастер-план (сводит vision + roadmap + verticals; стадии: архетипы →
+  100 % + Phase 2 → глобальные функции; модули M1–M23; архитектурные швы под миграции), 2026-06-14; верхний
+  уровень планирования.
+- `docs/roadmap-next-sprints.md` — операционный план (Sprint 5/4/6, Hardening, Phase 2 P2.x) и «Отложено».
+- `docs/platform-core-architecture.md` — архитектура ядра; `docs/full-platform-vision.md` — северная звезда
+  (модули M1–M21, Phase 1–4+).
+- `docs/references/patterns/` — state-machine, anti-oversell, notification-dedupe, audit-log, soft-delete,
+  cursor-pagination, webhook-hmac-signing, csv-import-wizard, magic-link-auth; `docs/references/patterns/drawer.md`
+  — контракт шторки.
+- `docs/DEVELOPMENT-GUIDE.md`, `docs/phase1-implementation-guide.md`, `docs/phase1-plan-additions.md`,
+  `docs/monetization-unit-economics.md`, `docs/hetzner-claude-code-setup.md`.
+- `docs/billing-stripe-setup.md` — настройка Stripe (ключи, Price 39 €, webhook, §4 featured, §5 Connect/оплата
+  клиента) в `.env.prod`.
+- `docs/external-integrations-backlog.md` — пункты, требующие ВНЕШНИХ провайдеров (Stripe live, Resend, SMS,
+  OTA-API, метапоиск, Shopify/Woo импорт, Ads, Push/Wallet); «внутреннее» делаем сначала, эти — на этапе
+  внедрения (что подключить + блокер владельца), 2026-06-30.
+- `docs/micro-business-verticals.md` — карта вертикалей DACH (потребности → полнота, бэклог G1–G9, порядок
+  retail-пакета и P2.5).
+- `docs/archetype-ux-execution-plan.md` — пошаговый план этапа «витрина/UX + анти-Битрикс» (Спринты A–F, по
+  файлам/критериям/статусам).
+- `docs/archetype-market-analysis.md` — рыночный анализ по архетипам A1–A9 и «анти-Битрикс»-блюпринт;
+  детальные отчёты — `docs/market-analysis/`.
+- `docs/project-memory.md` — решения владельца, единые точки истины в коде, открытое, ops владельцу
+  (2026-11-13).
+- `docs/pitfalls.md` — грабли по темам и таблица «какой скилл/агент ECC брать» (§0).
+- `docs/claude-md-archive-2026-11-11.md` — дословный срез §3 и §7 `CLAUDE.md` до сокращения.
+- `docs/cabinet-glossary.md`, `docs/cabinet-screen-dod.md` — термины кабинета, чеклист нового экрана.
+- `docs/security-audit-report-2026-11-01.md` — отчёт SEC (§6–7 — актуальный ops-список).

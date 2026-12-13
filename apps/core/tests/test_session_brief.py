@@ -61,10 +61,13 @@ def test_brief_picks_reviewers_and_skills_by_the_files_of_the_slice():
     assert "security-reviewer" in m.reviewers(["apps/core/view_perms.py"])
     assert "a11y-architect" in m.reviewers(["templates/tenant/_bw_tr.html"])
     assert "silent-failure-hunter" in m.reviewers(["apps/core/management/commands/move_x.py"])
-    assert m.skills(["templates/tenant/_bw_tr.html", "static/js/aufbau.js"])[:2] == [
+    assert m.skills(["templates/tenant/_bw_tr.html", "static/js/aufbau.js"])[:3] == [
         "sa-increment",
+        "sa-stack",
         "sa-block-editor",
     ]
+    # T-63: простой бриф — без `sa-stack` (полный режим стопки ему не нужен)
+    assert m.skills(["static/js/aufbau.js"], "simple")[:2] == ["sa-increment", "sa-block-editor"]
     assert "sa-stand" in m.skills(["static/js/aufbau.js"])
     text = _brief("M6c")
     assert "a11y-architect" in text and "sa-block-editor" in text and "Прогноз эталонов: 6" in text
@@ -211,7 +214,7 @@ def test_map_is_reference_after_impact_not_required_reading():
 
 
 def test_skill_names_the_model_rule():
-    text = (ROOT / ".claude/skills/sa-increment/SKILL.md").read_text(encoding="utf-8")
+    text = (ROOT / ".claude/skills/sa-stack/SKILL.md").read_text(encoding="utf-8")
     assert "T-35" in text and "младшей модели не отдавать" in text
 
 
