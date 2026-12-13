@@ -83,6 +83,10 @@
    "status": "готов",
    "session": "session_01L61ZS4yheLiz7yW7KsokDk",
    "note": "принят, верх 6c787a1, CI зелёный, передача §38, 4,8 $"
+  },
+  "23r2": {
+   "status": "в работе",
+   "session": "session_01L61ZS2nD2hHYiqwEm2vtxj"
   }
  },
  "queue": [
