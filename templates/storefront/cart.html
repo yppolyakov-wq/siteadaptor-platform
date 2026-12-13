@@ -5,12 +5,12 @@
 {% block content %}
 <div class="flex items-center justify-between mb-4">
   <h1 class="text-2xl md:text-3xl font-bold"><span data-edit="cart_title">{% if cart_title %}{{ cart_title }}{% else %}{% trans "Your order" %}{% endif %}</span></h1>
-  <a href="{% url 'storefront-products' %}" class="inline-flex min-h-[24px] items-center text-sm font-medium" style="color: var(--accent);">+ {% trans "Add more" %}</a>
+  <a href="{% url 'storefront-products' %}" class="inline-flex min-h-[44px] items-center text-sm font-medium" style="color: var(--accent-text);">+ {% trans "Add more" %}</a>
 </div>
 {% if cart_note or is_preview %}<p class="-mt-2 mb-4 text-gray-600 whitespace-pre-line max-w-2xl" data-edit="cart_note">{{ cart_note }}</p>{% endif %}
 
 {% if storefront_table %}
-  <div class="mb-4 rounded-lg bg-amber-50 text-amber-900 px-4 py-2 text-sm font-medium">🪑 {% trans "Order for table" %} {{ storefront_table }}</div>
+  <div class="mb-4 rounded-lg bg-amber-50 text-amber-900 px-4 py-2 text-sm font-medium"><span aria-hidden="true">🪑</span> {% trans "Order for table" %} {{ storefront_table }}</div>
 {% endif %}
 
 {% if messages %}
@@ -32,16 +32,16 @@
         <div class="flex items-center justify-between gap-3 px-4 py-2.5">
           <div class="min-w-0">
             <p class="font-medium truncate">{{ r.product }}{% if r.variant %} · {{ r.variant.label_localized }}{% endif %}</p>
-            {% firstof r.variant.sku r.product.sku as artno %}{% if artno %}<p class="text-[11px] text-gray-400" data-artno>{% trans "Art.-Nr." %}: {{ artno }}</p>{% endif %}{% include "storefront/_menu_days_badge.html" with p=r.product %}
+            {% firstof r.variant.sku r.product.sku as artno %}{% if artno %}<p class="text-[11px] text-gray-500" data-artno>{% trans "Art.-Nr." %}: {{ artno }}</p>{% endif %}{% include "storefront/_menu_days_badge.html" with p=r.product %}
             {% if r.options %}<p class="text-xs text-gray-500">{% for o in r.options %}{{ o.label_localized }}{% if not forloop.last %}, {% endif %}{% endfor %}</p>{% endif %}
-            <p class="text-xs text-gray-400">{{ r.qty }}× {{ r.unit_price }} {{ currency|cursym }}{% if r.is_promo %} <span class="line-through">{{ r.base_unit_price }} {{ currency|cursym }}</span> <span class="text-rose-600 font-medium">{% trans "Aktion" %}</span>{% endif %}</p>
+            <p class="text-xs text-gray-500">{{ r.qty }}× {{ r.unit_price }} {{ currency|cursym }}{% if r.is_promo %} <span class="line-through">{{ r.base_unit_price }} {{ currency|cursym }}</span> <span class="text-rose-600 font-medium">{% trans "Aktion" %}</span>{% endif %}</p>
             {% if r.deal_promo %}<p class="text-xs text-rose-600 font-medium" data-quantity-deal>{% blocktrans with label=r.deal_promo.price_condition_label s=r.deal_savings|floatformat:2 c=currency|cursym %}Aktion {{ label }}: −{{ s }} {{ c }}{% endblocktrans %}</p>{% endif %}
           </div>
           <div class="flex items-center gap-3 shrink-0">
             <span class="text-sm font-semibold">{{ r.line_total }} {{ currency|cursym }}</span>
             <form method="post" action="{% url 'storefront-cart-remove' %}">
               {% csrf_token %}<input type="hidden" name="item" value="{{ r.key }}">
-              <button type="submit" class="text-gray-300 hover:text-red-500" aria-label="{% trans 'Remove' %}">✕</button>
+              <button type="submit" class="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-gray-500 hover:text-red-700" aria-label="{% trans 'Remove' %}"><span aria-hidden="true">✕</span></button>
             </form>
           </div>
         </div>
@@ -49,15 +49,15 @@
       {% for cr in combo_rows %}
         <div class="flex items-center justify-between gap-3 px-4 py-2.5">
           <div class="min-w-0">
-            <p class="font-medium truncate">🍔 {{ cr.combo.name_localized }}</p>
+            <p class="font-medium truncate"><span aria-hidden="true">🍔</span> {{ cr.combo.name_localized }}</p>
             {% if cr.labels %}<p class="text-xs text-gray-500">{{ cr.labels|join:", " }}</p>{% endif %}
-            <p class="text-xs text-gray-400">{{ cr.qty }}× {{ cr.unit_price }} {{ currency|cursym }}</p>
+            <p class="text-xs text-gray-500">{{ cr.qty }}× {{ cr.unit_price }} {{ currency|cursym }}</p>
           </div>
           <div class="flex items-center gap-3 shrink-0">
             <span class="text-sm font-semibold">{{ cr.line_total }} {{ currency|cursym }}</span>
             <form method="post" action="{% url 'storefront-combo-remove' %}">
               {% csrf_token %}<input type="hidden" name="item" value="{{ cr.key }}">
-              <button type="submit" class="text-gray-300 hover:text-red-500" aria-label="{% trans 'Remove' %}">✕</button>
+              <button type="submit" class="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-gray-500 hover:text-red-700" aria-label="{% trans 'Remove' %}"><span aria-hidden="true">✕</span></button>
             </form>
           </div>
         </div>
@@ -76,7 +76,7 @@
       {% if storefront_table %}
         {# Заказ в зале (QR-стол): свёрнутая корзина — без самовывоза/доставки/адреса. #}
         <input type="hidden" name="fulfillment" value="pickup">
-        <p class="text-sm text-gray-600">🪑 {% blocktrans with n=storefront_table %}Order for table {{ n }} — we'll bring it to you.{% endblocktrans %}</p>
+        <p class="text-sm text-gray-600"><span aria-hidden="true">🪑</span> {% blocktrans with n=storefront_table %}Order for table {{ n }} — we'll bring it to you.{% endblocktrans %}</p>
         {% if checkout_ff %}{% comment %}FB-33 M2i-34: поля по настройке «Felder» (у столика — заметка и свои вопросы){% endcomment %}{% with f=checkout_ff.note %}{% if f.on %}<div>
           <label class="block text-sm font-medium mb-1" for="id_note">{{ f.label }}{% if f.req %} {% include "storefront/_required_mark.html" %}{% endif %}</label>
           <textarea id="id_note" name="note" rows="2"{% if f.req %} required{% endif %} class="w-full rounded-lg border border-gray-300 px-3 py-2" placeholder="{% trans 'e.g. allergies, extra wishes' %}">{{ checkout_input.note|default:'' }}</textarea>
@@ -116,7 +116,7 @@
         {% if pickup_points|length > 1 %}
           {# Несколько точек самовывоза — выбор «откуда забрать» (скрыт при доставке). #}
           <div id="pickup-select" class="{% if delivery_enabled %}border-t border-gray-100 pt-4{% endif %}">
-            <label class="block text-sm font-medium mb-1" for="id_pickup">📍 {% trans "Pick up at" %}</label>
+            <label class="block text-sm font-medium mb-1" for="id_pickup"><span aria-hidden="true">📍</span> {% trans "Pick up at" %}</label>
             <select id="id_pickup" name="pickup_location" class="w-full rounded-lg border border-gray-300 px-3 py-2">
               {% for p in pickup_points %}<option value="{{ p.name }}">{{ p.name }}{% if p.address %} — {{ p.address }}{% endif %}</option>{% endfor %}
             </select>
@@ -171,13 +171,13 @@
         <form method="post" action="{% url 'storefront-cart-code-remove' %}" class="flex items-center justify-between gap-3 text-sm">
           {% csrf_token %}
           <span><span aria-hidden="true">🏷</span> <span class="font-mono font-medium">{{ promo_code }}</span></span>
-          <button class="text-gray-600 hover:text-red-700">{% trans "Remove" %}</button>
+          <button class="inline-flex min-h-[44px] items-center px-2 text-gray-600 hover:text-red-700">{% trans "Remove" %}</button>
         </form>
       {% else %}
         <form method="post" action="{% url 'storefront-cart-code' %}" class="flex items-center gap-2">
           {% csrf_token %}
-          <input name="code" placeholder="{% trans 'Voucher code' %}" class="flex-1 min-w-0 rounded-lg border border-gray-300 px-3 py-2 text-sm uppercase">
-          <button class="shrink-0 rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium hover:bg-gray-50">{% trans "Apply" %}</button>
+          <input name="code" placeholder="{% trans 'Voucher code' %}" aria-label="{% trans 'Voucher code' %}" class="flex-1 min-w-0 rounded-lg border border-gray-300 px-3 py-2 text-sm uppercase">
+          <button class="shrink-0 inline-flex min-h-[44px] items-center rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium hover:bg-gray-50">{% trans "Apply" %}</button>
         </form>
         {% if promo_not_combinable %}<p class="text-xs text-amber-700">{% trans "This code does not apply to items that are already discounted." %}</p>{% elif promo_min_not_met %}<p class="text-xs text-amber-700">{% trans "This code needs a higher order total." %}</p>{% endif %}
       {% endif %}
@@ -275,7 +275,7 @@
 {% else %}
 {% if cart_parts.top %}{% page_blocks "cart" cart_parts.top %}{% endif %}
 <div class="text-center py-16">
-  <div class="text-5xl mb-3">🛒</div>
+  <div class="text-5xl mb-3"><span aria-hidden="true">🛒</span></div>
   <p class="text-gray-500 mb-4">{% trans "Your order is empty." %}</p>
   {% comment %}O-7: «Das Menü durchblättern» — язык общепита; в магазине техники
   пустая корзина звала «полистать меню».{% endcomment %}

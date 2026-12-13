@@ -2317,18 +2317,26 @@ def _cart_summary_row(config: dict, out: list[dict], host: str) -> None:
 WINDOW_SERVICE_FIELDS = frozenset({"sprache"})
 
 
-def cart_summary_op(host: str, draft: dict, op: str, fields: dict | None) -> str:
+def cart_summary_op(
+    host: str, draft: dict, op: str, fields: dict | None, notes: list | None = None
+) -> str:
     """Правка текстов итога корзины в черновике (`draft["csum"]`): только `update` своих полей;
-    подпись кнопки и прочие операции правовой строки — отказ (§ 312j BGB, `legal_buttons`)."""
+    подпись кнопки и прочие операции правовой строки — отказ (§ 312j BGB, `legal_buttons`).
+    Обрезанное потолком — пометкой `cap_note` в `notes`, как у `title_op` (FB-33 24e)."""
     from apps.core import detail_parts
 
     if not is_cart_summary_edit(host, detail_parts.CART_SUMMARY_REF, op, fields):
         raise SchemaError("fixed")
     texts = dict(draft["csum"]) if isinstance(draft.get("csum"), dict) else {}
+    cut: list = []
     for field in detail_parts.CART_SUMMARY_KEYS:
         if field in fields:
-            texts[field] = detail_parts.clean_cart_summary(field, str(fields[field]))
+            texts[field] = detail_parts.clean_cart_summary(field, str(fields[field]), cut)
     draft["csum"] = {f: texts.get(f, "") for f in detail_parts.CART_SUMMARY_KEYS}
+    if cut and notes is not None:
+        from apps.tenants import siteconfig
+
+        notes.append(siteconfig.cap_note())
     return detail_parts.CART_SUMMARY_REF
 
 

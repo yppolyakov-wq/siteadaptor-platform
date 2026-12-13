@@ -274,13 +274,16 @@ def is_cart_summary(host: str, ref: str) -> bool:
     return ref == CART_SUMMARY_REF and module_of(shared_host(host or "")) == "cart"
 
 
-def clean_cart_summary(field: str, value) -> str:
-    """Свой текст итога: без пробелов по краям, заголовок — одной строкой, не длиннее потолка."""
+def clean_cart_summary(field: str, value, cut: list | None = None) -> str:
+    """Свой текст итога: без пробелов по краям, заголовок — одной строкой, не длиннее потолка.
+    `cut` — список, куда кладётся имя поля, если текст обрезан потолком (FB-33 24e: не молча)."""
     if not isinstance(value, str) or field not in CART_SUMMARY_MAX:
         return ""
     text = value.replace("\r\n", "\n").replace("\r", "\n").strip()
     if field == "title":
         text = " ".join(text.split())
+    if cut is not None and len(text) > CART_SUMMARY_MAX[field]:
+        cut.append(field)
     return text[: CART_SUMMARY_MAX[field]].strip()
 
 

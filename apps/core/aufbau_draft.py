@@ -1566,7 +1566,7 @@ def op(
     elif site_schema.is_cart_summary_edit(host, ref, op_name, fields):
         # FB-33 ст.23 23k: свои тексты итога корзины — в черновике (до `_m36_edit`: прочие
         # правки правовой строки по-прежнему отказ); старый черновик засеян выше
-        ref = site_schema.cart_summary_op(host, draft, op_name, fields)
+        ref = site_schema.cart_summary_op(host, draft, op_name, fields, notes)
     elif _m36_edit(host, ref, op_name, fields):
         # FB-33 M3-6: SEO страницы, вид категории, «Wo zeigen», закреплённые правовые строки
         ref = _m36_op(request, config, draft, code, host, saved, op_name, ref, fields, notes)

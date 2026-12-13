@@ -12,8 +12,6 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-import pytest
-
 ROOT = Path(__file__).resolve().parents[3]
 SF = ROOT / "templates" / "storefront"
 CSS_SRC = ROOT / "static" / "src" / "app.css"
@@ -94,7 +92,6 @@ def _band() -> str:
     return text[text.rfind("<section", 0, start) : text.index("</section>", start)]
 
 
-@pytest.mark.xfail(strict=True, reason="24c: замок до кода")
 def test_24c_band_background_caught_by_ink_rule():
     """Фон полосы без запасного цвета — его ловит правило DL-5 `_base.html` (`--accent-ink`);
     подписи наследуют чернила, а не жёсткий белый."""
@@ -106,7 +103,6 @@ def test_24c_band_background_caught_by_ink_rule():
     assert '[style*="background: var(--accent)"]' in base
 
 
-@pytest.mark.xfail(strict=True, reason="24c: замок до кода")
 def test_24c_band_link_and_submit_readable_and_44px():
     """Ссылка и кнопка полосы: текст — `--accent-text` (≥ 4,5:1 на белом), цель ≥ 44 px, кольцо фокуса."""
     band = _band()
@@ -119,7 +115,6 @@ def test_24c_band_link_and_submit_readable_and_44px():
         assert cls in btn, cls
 
 
-@pytest.mark.xfail(strict=True, reason="24c: замок до кода")
 def test_24c_accent_text_variable(rf):
     """`--accent-text` — `colors.readable_on_white(акцент)` из контекста витрины."""
     from apps.core import colors
@@ -133,7 +128,6 @@ def test_24c_accent_text_variable(rf):
     assert '"storefront_accent_text": ' in ctx
 
 
-@pytest.mark.xfail(strict=True, reason="24c: замок до кода")
 def test_24c_section_intro_contrast():
     """Вступление секции «Anfrage» — `text-gray-600` (на кремовом фоне Look gray-500 ≈ 4,2:1)."""
     text = ANFRAGE.read_text(encoding="utf-8")
@@ -165,14 +159,12 @@ def test_24d_event_contact_fields_labelled_and_capped():
 CART = SF / "cart.html"
 
 
-@pytest.mark.xfail(strict=True, reason="24e: замок до кода")
 def test_24e_cart_no_faint_gray():
     """Серые `text-gray-400/300` корзины — токены DL стопки 22 (`text-gray-600`/`500`)."""
     text = CART.read_text(encoding="utf-8")
     assert not re.search(r"text-gray-(300|400)\b", text)
 
 
-@pytest.mark.xfail(strict=True, reason="24e: замок до кода")
 def test_24e_cart_targets_44px():
     """✕, «Remove», «Apply», «+ Add more» — цель ≥ 44 px."""
     text = CART.read_text(encoding="utf-8")
@@ -188,7 +180,6 @@ def test_24e_cart_targets_44px():
     assert m and "min-h-[44px]" in m.group(0)
 
 
-@pytest.mark.xfail(strict=True, reason="24e: замок до кода")
 def test_24e_cart_emoji_hidden():
     """Эмодзи-украшения корзины скрыты от скринридера."""
     text = CART.read_text(encoding="utf-8")
@@ -198,7 +189,6 @@ def test_24e_cart_emoji_hidden():
             assert head.endswith('<span aria-hidden="true">'), (emoji, head)
 
 
-@pytest.mark.xfail(strict=True, reason="24e: замок до кода")
 def test_24e_cart_summary_cut_is_reported():
     """Обрезанный по потолку текст итога корзины — с пометкой `cap_note`, не молча (как `title_op`)."""
     from apps.core import detail_parts, site_schema
