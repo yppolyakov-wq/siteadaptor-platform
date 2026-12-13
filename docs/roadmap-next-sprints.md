@@ -469,6 +469,7 @@ c) история броней (email-связка с Customer) → d) наст�
    (Places API) · B5/E-8 SMS · LLM-ключ для CM-5/A2 · A5/C3/AB-план — уже в anti-bitrix-плане.
 
 ## Отложено / заметки на будущее
+- **T-61-guard-rest** (ревью T-61, MEDIUM/LOW, было до T-61): перехватчик `.claude/hooks/guard-digest.py` — сбой `git diff` (нет HEAD, вне репозитория) даёт пустой дифф и пропуск (задумано «сбой не блокирует»; решить, отказывать ли); pathspec `*.py` и репозиторий берутся от cwd перехватчика, а не от `git -C X`/`cd X &&` команды; `git merge` с автокоммитом, `cherry-pick`, `rebase`, `commit-tree` мимо `_COMMIT`; два файла с отпечатком, взятым с разных сторон слияния, — ложный отказ. Предохранитель для честного исполнителя, не защита от злоумышленника.
 
 - **21i-one-rule** (ревью 21i, MEDIUM): «событие прошло» решают двумя способами — `events.services.is_over` (бронь, лист ожидания, `ticket_pay`, `notify_event_waitlist`) и сравнение по `starts_at`: `apps/core/balance_pay.py:51-57` (`_not_past`), `apps/events/tasks.py:132`, `apps/events/participants.py:54`, `apps/events/services.py` (перенос, ~753), `apps/events/views.py:1245,1279`, `apps/events/listing.py:164-172`. Свести к одному правилу (по каждому месту решить: конец или начало); пока список — в `docs/codemap-deals-money.md` п.21.
 - **S18-M6b1b-banner-get** (ревью security M6b1b, LOW): экран удаления баннера (`apps/core/banner_views.py::banner_delete`, GET) — только `login_required`, а `banners.places()` теперь показывает и места своих структур; повесить на GET право `website.view`, как у формы.
