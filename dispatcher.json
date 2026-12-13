@@ -88,6 +88,10 @@
    "status": "готов",
    "session": "session_01L61ZS2nD2hHYiqwEm2vtxj",
    "note": "принят, верх e6f68b7, CI зелёный, передача §39; снят AST-замок 23y test_every_screen_caller_passes_the_tenant — доложено владельцу"
+  },
+  "23d": {
+   "status": "в работе",
+   "session": "session_01L61ZS1TEyqP7s6SgscHoW8"
   }
  },
  "queue": [
