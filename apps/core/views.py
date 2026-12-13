@@ -3943,11 +3943,13 @@ def site_preview_draft(request):
     # и не молчаливое «пустое» превью
     try:
         data = json.loads(request.body or b"{}")
-    except (ValueError, TypeError):
+    except (ValueError, TypeError, RecursionError):  # RecursionError — глубокая вложенность
         data = None
     if not isinstance(data, dict):
         logging.getLogger(__name__).warning(
-            "studio preview draft: body is not a JSON object (%d bytes)", len(request.body or b"")
+            "studio preview draft: body is not a JSON object (%s, %d bytes)",
+            request.tenant.schema_name,
+            len(request.body or b""),
         )
         return HttpResponse(status=400)
     cfg = siteconfig.normalize(request.tenant.site_config)
@@ -4289,7 +4291,7 @@ def site_cblock_photo_edit(request):
     from django.core.exceptions import ValidationError
     from django.http import JsonResponse
 
-    from apps.catalog.images import save_product_image
+    from apps.catalog.images import delete_stored_image, save_product_image
     from apps.tenants import siteconfig
 
     bid = (request.POST.get("pk") or "").strip()
@@ -4325,23 +4327,30 @@ def site_cblock_photo_edit(request):
         row = Tenant.objects.select_for_update().only("site_config").get(pk=request.tenant.pk)
         published = row.site_config if isinstance(row.site_config, dict) else {}
         cfg = siteconfig.normalize(published)
-        if not _patch(cfg):
-            return JsonResponse({"error": "block not found"}, status=404)
-        new_cfg = siteconfig.normalize(cfg)
-        # SE-5b-2: `_draft` живёт вне normalize — патчим и его, чтобы восстановление
-        # черновика не вернуло старое фото.
-        db_draft = published.get("_draft")
-        if isinstance(db_draft, dict):
-            draft = siteconfig.normalize(db_draft)
-            _patch(draft)
-            new_cfg = {**new_cfg, "_draft": draft, "_draft_ts": published.get("_draft_ts", "")}
-            if _draft_htx(published):  # S15-draft-fp: отпечатки черновика переживают патч фото
-                new_cfg["_draft_htx"] = _draft_htx(published)
-            # LAY-6b: метка языка черновика переживает патч фото — иначе ru-черновик откроется в
-            # немецкой форме, и Save запишет русские строки в базу (normalize метку сбрасывает)
-            if published.get("_draft_lang"):
-                new_cfg["_draft_lang"] = published["_draft_lang"]
-        _studio_store(request.tenant, new_cfg, row.site_config)  # FB-33 M6c1: одна точка записи
+        found = _patch(cfg)
+        if found:
+            new_cfg = siteconfig.normalize(cfg)
+            # SE-5b-2: `_draft` живёт вне normalize — патчим и его, чтобы восстановление
+            # черновика не вернуло старое фото.
+            db_draft = published.get("_draft")
+            if isinstance(db_draft, dict):
+                draft = siteconfig.normalize(db_draft)
+                _patch(draft)
+                new_cfg = {**new_cfg, "_draft": draft, "_draft_ts": published.get("_draft_ts", "")}
+                if _draft_htx(published):  # S15-draft-fp: отпечатки черновика переживают патч фото
+                    new_cfg["_draft_htx"] = _draft_htx(published)
+                # LAY-6b: метка языка черновика переживает патч фото — иначе ru-черновик откроется в
+                # немецкой форме, и Save запишет русские строки в базу (normalize метку сбрасывает)
+                if published.get("_draft_lang"):
+                    new_cfg["_draft_lang"] = published["_draft_lang"]
+            _studio_store(request.tenant, new_cfg, row.site_config)  # FB-33 M6c1: одна точка записи
+    if not found:
+        # блока нет (удалён другой вкладкой / только в черновике) — файл не оставляем сиротой
+        logging.getLogger(__name__).warning(
+            "studio photo patch: block %s not found (%s)", bid[:64], request.tenant.schema_name
+        )
+        delete_stored_image(ref)
+        return JsonResponse({"error": "block not found"}, status=404)
     sess = request.session.get("site_preview_draft")
     if isinstance(sess, dict) and _patch(sess):
         request.session["site_preview_draft"] = sess

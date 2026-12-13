@@ -41971,3 +41971,16 @@ msgstr "Зараз не вдалося видалити сторінку. Спр
 #, python-format
 msgid "Entfernen: %(name)s"
 msgstr "Видалити: %(name)s"
+
+#: templates/storefront/cart.html
+#, python-format
+msgid "Entfernen: %(name)s · %(v)s"
+msgstr "Видалити: %(name)s · %(v)s"
+
+#: templates/tenant/site_home.html
+msgid "Vorschau nicht gespeichert — bitte erneut versuchen."
+msgstr "Попередній перегляд не збережено — спробуйте ще раз."
+
+#: templates/tenant/site_home.html
+msgid "Hinweis schließen"
+msgstr "Закрити сповіщення"

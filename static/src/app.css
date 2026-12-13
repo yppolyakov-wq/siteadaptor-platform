@@ -2019,6 +2019,8 @@ section#termine, section[id^="land-"] { scroll-margin-top: 6rem; }
 /* 24A-scroll-padding (WCAG 2.4.11): Tab-фокус и переход по якорю не уходят под липкую шапку витрины —
    запас сверху по её высоте (как `scroll-margin-top` якорей тура 24a). Без липкой шапки — как раньше. */
 :root:has(header[data-sf-section="header"].sticky) { scroll-padding-top: 6rem; }
+/* …а свой `scroll-margin-top` якорей под ней снимаем: отступы складываются (≈ 12rem, ревью a11y L4) */
+:root:has(header[data-sf-section="header"].sticky) :is(.scroll-mt-24, .scroll-mt-28, section#termine, section[id^="land-"]) { scroll-margin-top: 0; }
 
 /* Wegweiser (a11y-ревью 2026-11-08): явное фокус-кольцо — тёмный контур с белой
    подложкой виден и на акцентной заливке вкладки, и на светлых чипах. */

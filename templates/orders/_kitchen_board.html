@@ -29,9 +29,9 @@
       <form hx-post="{% url 'orders:kitchen-action' o.pk %}" hx-target="#kds-board" hx-swap="outerHTML">
         {% csrf_token %}
         {% if o.status == 'new' %}
-          <button id="kds-act-{{ o.pk }}" name="action" value="confirmed" class="w-full min-h-[44px] rounded-lg bg-sky-600 text-white px-3 py-2 text-sm font-medium hover:bg-sky-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-900">{% trans "Accept" %}</button>
+          <button id="kds-act-{{ o.pk }}" name="action" value="confirmed" class="w-full min-h-[44px] rounded-lg bg-sky-700 text-white px-3 py-2 text-sm font-medium hover:bg-sky-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-900">{% trans "Accept" %}</button>
         {% else %}
-          <button id="kds-act-{{ o.pk }}" name="action" value="ready" class="w-full min-h-[44px] rounded-lg bg-green-600 text-white px-3 py-2 text-sm font-medium hover:bg-green-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-900">{% trans "Ready" %}</button>
+          <button id="kds-act-{{ o.pk }}" name="action" value="ready" class="w-full min-h-[44px] rounded-lg bg-green-700 text-white px-3 py-2 text-sm font-medium hover:bg-green-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-900">{% trans "Ready" %}</button>
         {% endif %}
       </form>
     </div>

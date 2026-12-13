@@ -78,8 +78,13 @@ def anchors(rep, page, tag, js):
         el = page.query_selector(sel)
         if not rep.check(el is not None, f"{tag} {path}: якорь {sel}", code="24a"):
             continue
-        margin = page.evaluate("el => getComputedStyle(el).scrollMarginTop", el)
-        rep.check(margin == "96px", f"{tag} {path}: scroll-margin-top {margin}", code="24a")
+        # отступ якоря = scroll-margin якоря + scroll-padding корня (под липкой шапкой margin снят — 24-B L4)
+        gap = page.evaluate(
+            "el => parseFloat(getComputedStyle(el).scrollMarginTop)"
+            " + parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop || 0)",
+            el,
+        )
+        rep.check(gap == 96, f"{tag} {path}: отступ якоря {gap}px", code="24a")
         page.evaluate("el => el.scrollIntoView()", el)
         top = page.evaluate("el => el.getBoundingClientRect().top", el)
         head = page.evaluate(

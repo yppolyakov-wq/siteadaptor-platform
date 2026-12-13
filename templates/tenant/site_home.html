@@ -127,11 +127,11 @@
     {% comment %}FB-33 24f (WCAG 2.2.1, решение владельца 3): предупреждение (STALE) не гаснет само —
        висит до ✕; «Gespeichert» и ошибки гаснут как раньше. Текст, стоящий в live-области с загрузки,
        читалки не объявляют — скрипт вставляет его заново через тик (без JS текст просто виден).{% endcomment %}
-    <div id="bld-flash" role="status" class="fixed top-12 left-1/2 -translate-x-1/2 z-[70] space-y-1 pointer-events-none max-w-[90vw]">
+    <div id="bld-flash" class="fixed top-12 left-1/2 -translate-x-1/2 z-[70] space-y-1 pointer-events-none max-w-[90vw]">
     {% for m in messages %}
       {% comment %}Ошибки: pointer-events-auto — текст можно выделить/скопировать до автоскрытия.{% endcomment %}
-      {% if m.tags == 'warning' %}
-      <div role="status" class="flex items-center gap-1 rounded-full pl-4 pr-1 text-sm shadow-lg bg-amber-100 text-amber-900 pointer-events-auto" data-flash-sticky><span class="py-2" data-flash-text>{{ m }}</span><button type="button" class="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full hover:bg-amber-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-900" aria-label="{% trans 'Schließen' %}" data-flash-close><span aria-hidden="true">✕</span></button></div>
+      {% if 'warning' in m.tags %}
+      <div role="status" class="flex items-center gap-1 rounded-full pl-4 pr-1 text-sm shadow-lg bg-amber-100 text-amber-900 pointer-events-auto" data-flash-sticky><span class="py-2" data-flash-text>{{ m }}</span><button type="button" class="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full hover:bg-amber-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-900" aria-label="{% trans 'Hinweis schließen' %}" data-flash-close><span aria-hidden="true">✕</span></button></div>
       {% else %}
       <div role="{% if m.tags == 'error' %}alert{% else %}status{% endif %}" class="rounded-full px-4 py-2 text-sm shadow-lg text-center {% if m.tags == 'error' %}bg-red-600 text-white pointer-events-auto{% else %}bg-gray-900/90 text-white{% endif %}"{% if m.tags == 'error' %} data-flash-error{% endif %}><span data-flash-text>{{ m }}</span></div>
       {% endif %}
@@ -141,18 +141,36 @@
     (function () {
       var el = document.getElementById("bld-flash");
       if (!el) return;
-      // 24f: заново вставленный текст live-область объявляет (стоявший с загрузки — нет)
+      // 24f: заново вставленный текст live-область объявляет (стоявший с загрузки — нет); вставляем
+      // после `load` тяжёлой страницы Студии — пока читалка разбирает страницу, события глушатся
       el.querySelectorAll("[data-flash-text]").forEach(function (t) {
         var text = t.textContent;
         t.textContent = "";
-        setTimeout(function () { t.textContent = text; }, 100);
+        window.addEventListener("load", function () {
+          setTimeout(function () { t.textContent = text; }, 400);
+        });
       });
+      function closeSticky(toast) {
+        // фокус был на ✕ — не теряем его на <body>: переводим на «Speichern» формы
+        var hadFocus = toast.contains(document.activeElement);
+        toast.remove();
+        if (!el.children.length) el.remove();
+        if (hadFocus) {
+          var save = document.querySelector('button[type="submit"][form="home-form"], #home-form button[type="submit"]');
+          if (save) save.focus();
+        }
+      }
       el.querySelectorAll("[data-flash-close]").forEach(function (b) {
         b.addEventListener("click", function () {
           var toast = b.closest("[data-flash-sticky]");
-          if (toast) toast.remove();
-          if (!el.children.length) el.remove();
+          if (toast) closeSticky(toast);
         });
+      });
+      // Esc закрывает предупреждение, не уводя фокус (WCAG 2.4.11: тост может лечь поверх фокуса)
+      document.addEventListener("keydown", function (e) {
+        if (e.key !== "Escape" || !document.body.contains(el)) return;
+        var toast = el.querySelector("[data-flash-sticky]");
+        if (toast) closeSticky(toast);
       });
       var delay = el.querySelector("[data-flash-error]") ? 6000 : 2500;
       setTimeout(function () {
@@ -993,9 +1011,9 @@
          live-черновик работают как обычно (W0). Сами кнопки без name= — ничего не шлют.
          Позиционирование — fixed по координатам элемента в кадре (см. placeAnchored).{% endcomment %}
       {{ bar_block_labels|json_script:"bld-block-labels" }}
-      <div id="bld-action-bar" aria-label="{% trans 'Block' %}" data-ab-fallback="{% trans 'Block' %}">
+      <div id="bld-action-bar" role="group" aria-labelledby="bld-ab-name" data-ab-fallback="{% trans 'Block' %}">
         {# STU-13 (макет P3): слева ИМЯ выбранного блока — плашка должна сама говорить, чем правит. #}
-        <span data-ab="name"></span>
+        <span id="bld-ab-name" data-ab="name"></span>
         <span class="bld-ab-sep"></span>
         <button type="button" data-ab="up" class="stu-struct" title="{% trans 'Move up' %}" aria-label="{% trans 'Move up' %}">▲</button>
         <button type="button" data-ab="down" class="stu-struct" title="{% trans 'Move down' %}" aria-label="{% trans 'Move down' %}">▼</button>
@@ -3110,7 +3128,12 @@ UC6-6g: внутренний скролл + кламп у нижнего кра�
       method: "POST",
       headers: { "Content-Type": "application/json", "X-CSRFToken": token, "X-Requested-With": "fetch" },
       body: JSON.stringify(collect()),
-    }).then(function () {
+    }).then(function (r) {
+      // FB-33 24i (ревью): 400/403/500 — черновик не записан; превью не подменяем и говорим об этом
+      if (!r.ok) {
+        if (status) status.textContent = "{% trans 'Vorschau nicht gespeichert — bitte erneut versuchen.' %}";
+        return;
+      }
       swapPreview();
       if (status) status.textContent = "{% trans 'Unsaved preview' %}";
     }).catch(function () { if (status) status.textContent = ""; });

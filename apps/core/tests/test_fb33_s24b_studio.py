@@ -314,3 +314,120 @@ def test_24l_kds_contrast_and_targets():
     assert buttons and all("min-h-[44px]" in b for b in buttons)
     links = re.findall(r'<a href="\{% url \'orders:[^>]*>', page)
     assert links and all("min-h-[44px]" in a for a in links)
+
+
+# ───────── правки ревью 24-B (один круг: django, a11y, security, silent-failure) ─────────
+
+
+@pytest.mark.django_db
+def test_24i_review_deep_nesting_and_log_has_tenant_not_body(caplog):
+    """security LOW-1: глубокая вложенность (RecursionError) — тоже 400; лог — схема и длина, без тела."""
+    from apps.core import views
+    from apps.tenants.tests.factories import TenantFactory
+
+    tenant = TenantFactory(slug="s24ir", name="P")
+    for body in (b"[" * 100_000 + b"]" * 100_000, b"geheim-text"):
+        caplog.clear()
+        with caplog.at_level(logging.WARNING, logger="apps.core.views"):
+            assert views.site_preview_draft(_draft_req(tenant, body)).status_code == 400
+        msg = " ".join(r.getMessage() for r in caplog.records)
+        assert tenant.schema_name in msg and "geheim" not in msg
+
+
+def test_24i_review_client_checks_response_ok():
+    """silent-failure HIGH: автосохранение превью не пишет «Unsaved preview» поверх 400/403/500."""
+    src = SITE_HOME.read_text(encoding="utf-8")
+    start = src.index("  function push() {")
+    push = src[start : src.index("\n  }\n", start)]
+    assert "if (!r.ok)" in push
+    assert "Vorschau nicht gespeichert" in push
+
+
+def test_24j_review_row_read_and_store_in_one_locked_atomic():
+    """django/security MEDIUM: чтение строки под `select_for_update` и запись — в ОДНОМ `with atomic()`,
+    `request.tenant.site_config` в функции не читается (замок гонки сам этого не ловит)."""
+    import ast
+    import inspect
+
+    from apps.core import views
+
+    fn = ast.parse(inspect.getsource(views.site_cblock_photo_edit)).body[0]
+    src = ast.unparse(fn)
+    assert "request.tenant.site_config" not in src
+    withs = [
+        ast.unparse(n)
+        for n in ast.walk(fn)
+        if isinstance(n, ast.With) and "transaction.atomic" in ast.unparse(n.items[0].context_expr)
+    ]
+    assert any("select_for_update" in w and "_studio_store" in w for w in withs)
+
+
+@pytest.mark.django_db
+def test_24j_review_block_not_found_logs_and_drops_upload(tmp_path, settings, caplog):
+    """silent-failure MEDIUM: 404 «block not found» — запись в лог и загруженный файл удалён (не сирота)."""
+    from apps.core import views
+    from apps.tenants import siteconfig
+    from apps.tenants.tests.factories import TenantFactory
+
+    settings.MEDIA_ROOT = str(tmp_path)
+    cfg = siteconfig.normalize(
+        {"sections": [{"key": "image", "id": "ph3", "data": {"url": "/a.jpg"}}]}
+    )
+    tenant = TenantFactory(slug="s24j3", name="P", site_config=cfg)
+    with caplog.at_level(logging.WARNING, logger="apps.core.views"):
+        resp = views.site_cblock_photo_edit(_photo_req(tenant, "weg"))
+    assert resp.status_code == 404
+    assert any("weg" in r.getMessage() for r in caplog.records)
+    assert not [p for p in tmp_path.rglob("*") if p.is_file()]
+
+
+def test_24f_review_live_regions_escape_and_focus():
+    """a11y M1–M4 и django LOW: одна live-область на тост (у контейнера роли нет), объявление после `load`,
+    Esc закрывает предупреждение, фокус после ✕ не теряется, липкость — по `'warning' in m.tags`."""
+    block = _flash_block()
+    head = block[: block.index(">")]
+    assert "role=" not in head
+    assert "'warning' in m.tags" in block
+    assert 'addEventListener("load"' in block
+    assert '"Escape"' in block
+    assert ".focus(" in block
+    assert "{% trans 'Hinweis schließen' %}" in block
+
+
+def test_24g_review_bar_is_named_group():
+    """a11y M5: у плашки — `role="group"` с именем от подписи блока (кнопки знают, к чему относятся)."""
+    src = SITE_HOME.read_text(encoding="utf-8")
+    bar = src[src.index('<div id="bld-action-bar"') :]
+    bar = bar[: bar.index(">")]
+    assert 'role="group"' in bar and 'aria-labelledby="bld-ab-name"' in bar
+    assert '<span id="bld-ab-name" data-ab="name">' in src
+
+
+def test_24l_review_kds_buttons_contrast():
+    """a11y HIGH: белый на sky-600 — 4,1:1, на green-600 — 3,3:1; кнопки — 700 (≥ 4,5:1)."""
+    board = (TPL / "orders" / "_kitchen_board.html").read_text(encoding="utf-8")
+    assert "bg-sky-600" not in board and "bg-green-600" not in board
+    assert "bg-sky-700" in board and "bg-green-700" in board
+
+
+def test_24A_review_cart_remove_name_has_variant():
+    """django MEDIUM / a11y L3: две строки одного товара с разными вариантами — разные имена ✕."""
+    src = (TPL / "storefront" / "cart.html").read_text(encoding="utf-8")
+    assert (
+        "{% blocktrans with name=r.product v=r.variant.label_localized %}Entfernen: {{ name }} · {{ v }}{% endblocktrans %}"
+        in src
+    )
+    for lang in LANGS:
+        po = (ROOT / "locale" / lang / "LC_MESSAGES" / "django.po").read_text(encoding="utf-8")
+        assert '\nmsgid "Entfernen: %(name)s · %(v)s"\n' in po, lang
+
+
+def test_24A_review_scroll_margin_not_doubled_under_sticky_header():
+    """a11y L4: `scroll-padding-top` корня складывается со `scroll-margin-top` якоря — под липкой шапкой
+    отступ якорей снимается (иначе ≈ 12rem)."""
+    for path in (CSS_SRC, CSS_OUT):
+        css = _css(path)
+        assert re.search(
+            r':root:has\(header\[data-sf-section="?header"?\]\.sticky\):is\([^)]*\.scroll-mt-24[^)]*\)\{scroll-margin-top:0',
+            css,
+        ), path.name

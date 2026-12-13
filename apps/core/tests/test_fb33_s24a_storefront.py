@@ -168,7 +168,8 @@ def test_24e_cart_no_faint_gray():
 def test_24e_cart_targets_44px():
     """✕, «Remove», «Apply» — цель ≥ 44 px."""
     text = CART.read_text(encoding="utf-8")
-    removes = re.findall(r"<button[^>]*aria-label=\"\{% trans 'Remove' %\}\"[^>]*>", text)
+    # 24A-cart-names: у ✕ — имя позиции («Entfernen: …»), а не общее «Remove»
+    removes = re.findall(r"<button[^>]*aria-label=\"[^\"]*Entfernen: [^>]*>", text)
     assert len(removes) == 2
     for tag in removes:
         assert "min-h-[44px]" in tag and "min-w-[44px]" in tag, tag
