@@ -125,62 +125,60 @@ out["new"] = {{
     "tour": reverse("events:tour-list"),
     "promo": reverse("promotions:promotion-create"),
 }}
-# 23st (18d-4) `picker`: осиротевшая страница группы акций (группы нет — своя структура есть)
+# 23st (18d-4). Под `--cleanup` — только снять хосты `caps`, остального не трогать.
 from apps.tenants import siteconfig
 from apps.promotions.models import PromoGroupPage
-r = os_.Ref("promo_group", "Verwaist M6")
-row = PromoGroupPage.objects.filter(key="Verwaist M6").first()
-if row is None:
-    t.refresh_from_db()
-    body = os_.candidate(t.site_config, r, None)
-    body = {{k: v for k, v in body.items() if k in os_.USER_KEYS}}
-    body["rows"] = [*(body.get("rows") or []), {{"key": "text", "id": "m6-orphan",
-                    "enabled": True, "data": {{"title": "Nur hier Gruppe"}}}}]
-    row = PromoGroupPage.objects.create(key="Verwaist M6", host=siteconfig.promo_group_host(
-        "Verwaist M6"), structure={{"v": 1, **body}})
-out["orphan"] = os_.code_of(r, row)
-# `newsec`: раздел, появившийся после копии, — копия «не видела» его (как старая копия до раздела;
-# прямой `update` — имитация старых данных, не путь владельца)
-P = objs["product"]
-value = Product._base_manager.filter(pk=P.pk).values_list("structure", flat=True).get()
-sec = dict(value.get("sections") or {{}})
-seen = list(sec.get("seen") or [])
-gone = "reviews" if "reviews" in seen else (seen[-1] if seen else "")
-if gone:
-    sec["seen"] = [k for k in seen if k != gone]
-    value["sections"] = sec
-    Product._base_manager.filter(pk=P.pk).update(structure=value)
-out["newsec"] = gone
-# `parts`: у общей страницы товара — блок FAQ «вопросы объекта» (часть, не копия)
+CLEAN = __M6_CLEAN__
 t.refresh_from_db()
 cfg = dict(t.site_config or {{}})
 pb = dict(cfg.get("page_blocks") or {{}})
-rows = list(pb.get("product_detail") or siteconfig.normalize(cfg).get("page_blocks", {{}}).get(
-    "product_detail") or [])
-faq = next((x for x in rows if x.get("key") == "faq_ref"
-            and (x.get("data") or {{}}).get("source") == "object"), None)
-if faq is None:
-    faq = {{"key": "faq_ref", "id": "m6-ofaq", "enabled": True, "data": {{"source": "object"}}}}
-    rows.append(faq)
-pb["product_detail"] = rows
-# `caps`: сайт у потолка хостов (120 товаров, 120 категорий, 40 групп; ключи детерминированы —
-# `--cleanup` снимает их)
-def cap_hosts():
-    for i in range(120):
-        yield "product:" + uuid.uuid5(uuid.NAMESPACE_URL, f"m6cap-p{{i}}").hex, f"m6cap-p{{i}}"
-        yield siteconfig.category_host(f"m6cap-{{i}}"), f"m6cap-c{{i}}"
-    for i in range(40):
-        yield siteconfig.promo_group_host(f"M6cap {{i}}"), f"m6cap-g{{i}}"
-CLEAN = __M6_CLEAN__
-for host, rid in cap_hosts():
-    if CLEAN:
-        pb.pop(host, None)
-    else:
-        pb.setdefault(host, [{{"key": "text", "id": rid, "enabled": True, "data": {{"title": rid}}}}])
+CAP_IDS = [uuid.uuid5(uuid.NAMESPACE_URL, f"m6cap-p{{i}}").hex for i in range(120)]
+for hx in CAP_IDS:
+    pb.pop("product:" + hx, None)
+if not CLEAN:
+    # `picker`: осиротевшая страница группы акций (группы нет — своя структура есть)
+    r = os_.Ref("promo_group", "Verwaist M6")
+    row = PromoGroupPage.objects.filter(key="Verwaist M6").first()
+    if row is None:
+        body = os_.candidate(t.site_config, r, None)
+        body = {{k: v for k, v in body.items() if k in os_.USER_KEYS}}
+        body["rows"] = [*(body.get("rows") or []), {{"key": "text", "id": "m6-orphan",
+                        "enabled": True, "data": {{"title": "Nur hier Gruppe"}}}}]
+        row = PromoGroupPage.objects.create(key="Verwaist M6", host=siteconfig.promo_group_host(
+            "Verwaist M6"), structure={{"v": 1, **body}})
+    out["orphan"] = os_.code_of(r, row)
+    # `newsec`: раздел «reviews» появился после копии — копия его «не видела» (имитация старых
+    # данных прямым `update`, не путь владельца); повтор ничего больше не снимает
+    P = objs["product"]
+    value = Product._base_manager.filter(pk=P.pk).values_list("structure", flat=True).get()
+    sec = dict(value.get("sections") or {{}})
+    if "reviews" in (sec.get("seen") or []):
+        sec["seen"] = [k for k in sec["seen"] if k != "reviews"]
+        value["sections"] = sec
+        Product._base_manager.filter(pk=P.pk).update(structure=value)
+    out["newsec"] = "reviews"
+    # `parts`: у общей страницы товара — блок FAQ «вопросы объекта» (часть, не копия)
+    rows = list(pb.get("product_detail") or siteconfig.normalize(cfg).get("page_blocks", {{}}).get(
+        "product_detail") or [])
+    faq = next((x for x in rows if x.get("key") == "faq_ref"
+                and (x.get("data") or {{}}).get("source") == "object"), None)
+    if faq is None:
+        faq = {{"key": "faq_ref", "id": "m6-ofaq", "enabled": True, "data": {{"source": "object"}}}}
+        rows.append(faq)
+    pb["product_detail"] = rows
+    out["faq_ref"] = faq["id"]
+    # `caps`: хосты объектов — до потолка (добираем «120 − уже есть», чужие хосты не режутся;
+    # хосты-призраки: `purge_ghost_hosts` снесёт их при «＋ Block» у полного потолка — сценарий
+    # правит строку, поэтому перед прогоном стенда — свежий `--setup`)
+    have = sum(1 for k in pb if siteconfig.is_object_host(k))
+    for i, hx in enumerate(CAP_IDS[: max(0, 120 - have)]):
+        pb["product:" + hx] = [{{"key": "text", "id": f"m6cap-p{{i}}", "enabled": True,
+                                 "data": {{"title": f"m6cap-p{{i}}"}}}}]
 cfg["page_blocks"] = pb
 Tenant.objects.filter(pk=t.pk).update(site_config=cfg)
-out["faq_ref"] = faq["id"]
-out["caps"] = not CLEAN
+t.refresh_from_db()
+# замер, не флаг: у потолка ли хосты объектов после `normalize`
+out["caps"] = siteconfig.object_hosts_full(siteconfig.normalize(t.site_config), "product:new")
 print("M6DATA " + json.dumps(out))
 """
 
@@ -199,6 +197,13 @@ def setup(cleanup: bool = False) -> None:
     if not line:
         print(res.stdout[-1500:], res.stderr[-3000:])
         sys.exit(1)
+    if cleanup:  # данные стенда прежние, кроме `caps` — сценарий без потолка красный
+        try:
+            prev = data()
+        except (OSError, ValueError):
+            prev = {}
+        prev["caps"] = False
+        line = "M6DATA " + json.dumps(prev)
     with open(DATA, "w", encoding="utf-8") as fh:
         fh.write(line[len("M6DATA ") :])
     print("READY", DATA, line[:400])
@@ -657,8 +662,11 @@ def gilt(rep, browser, d, out) -> None:
                 rep.check(
                     "seite=" in href, f"{tag}: ссылка ведёт на его страницу ({href})", code="gilt"
                 )
+            listed = det.locator("ul").text_content() if det.count() else ""
             rep.check(
-                "Dinkelbrot M6" not in text, f"{tag}: наследующий не в списке своих", code="gilt"
+                "Roggenbrot M6" in listed and "Dinkelbrot M6" not in listed,
+                f"{tag}: наследующий не в списке своих ({listed[:60]!r})",
+                code="gilt",
             )
         # имена — строчные ссылки списка: цель 24 px (WCAG 2.5.8; §9.4 «крошки 24 px», Y-22)
         sl.a11y_check(rep, page, tag, scope="main", minimum=24)
@@ -668,8 +676,14 @@ def gilt(rep, browser, d, out) -> None:
     if rep.check(page is not None, "gilt staff: вход", code="gilt"):
         resp = page.goto(shared)
         body = page.content()
+        # сотрудник без права на товары видит общую страницу (право сайта) — счёт есть, имён нет
         rep.check(
-            "Roggenbrot M6" not in body and page.locator("[data-schema-gilt] details").count() == 0,
+            resp.status == 200, f"gilt staff: общая страница открыта ({resp.status})", code="gilt"
+        )
+        rep.check(
+            page.locator("[data-schema-gilt]").count() == 1
+            and "Roggenbrot M6" not in body
+            and page.locator("[data-schema-gilt] details").count() == 0,
             f"gilt staff ({resp.status}): без имён объектов",
             code="gilt",
         )
@@ -727,8 +741,9 @@ def picker(rep, browser, d) -> None:
     rep.check(own_state(page) == "b", "picker nojs: осиротевшая — своя (B)", code="picker")
     page.context.close()
     page = _staff(browser)
-    if page is not None:
-        page.goto(screen("home"))
+    if rep.check(page is not None, "picker staff: вход", code="picker"):
+        resp = page.goto(screen("home"))
+        rep.check(resp.status == 200, f"picker staff: ответ {resp.status}", code="picker")
         body = page.content()
         rep.check(
             "Roggenbrot M6" not in body and "mit eigener Struktur" not in body,
@@ -753,18 +768,26 @@ def names(rep, browser, d, out) -> None:
         f"names: черновик — «Verwerfen» ({bar.first.inner_text().strip() if bar.count() else ''!r})",
         code="names",
     )
+    bar_all = " ".join(page.locator("[data-schema-draftbar]").all_inner_texts())
+    rep.check(
+        "Eigene Struktur verwerfen" not in bar_all,
+        "names: у черновика нет текста сброса (контроль)",
+        code="names",
+    )
     discard(page, code)
     page.goto(screen(code))
     page.locator("[data-schema-reset]").click()
     dlg = page.locator("dialog[open]")
     page.wait_for_timeout(400)
     if rep.check(dlg.count() == 1, "names: окно сброса открыто", code="names"):
-        btns = [x.strip() for x in dlg.locator("button").all_inner_texts() if x.strip()]
+        # «Abbrechen» — ссылка `<a>` (schema_reset.html), сброс — `<button>`
+        btns = [x.strip() for x in dlg.locator("a, button").all_inner_texts() if x.strip()]
         rep.check(
             "Eigene Struktur verwerfen" in btns, f"names: кнопка сброса ({btns})", code="names"
         )
         rep.check("Verwerfen" not in btns, "names: в окне нет голого «Verwerfen»", code="names")
-        if "Abbrechen" in btns and "Eigene Struktur verwerfen" in btns:
+        both = "Abbrechen" in btns and "Eigene Struktur verwerfen" in btns
+        if rep.check(both, f"names: «Abbrechen» и сброс в окне ({btns})", code="names"):
             rep.check(
                 btns.index("Abbrechen") < btns.index("Eigene Struktur verwerfen"),
                 "names: «Abbrechen» первым",
@@ -821,11 +844,10 @@ def parts(rep, browser, d, out) -> None:
     page.locator('textarea[name="faq_new_a"], input[name="faq_new_a"]').first.fill("Antwort M6.")
     with page.expect_navigation():
         page.locator('button[name="faq_add"]:not(.sr-only)').first.click()
-    said = page.locator("[data-schema-messages]").all_inner_texts()
-    said = " ".join(said)
+    said = page.content()  # вся страница после правки: A2 нет ни в плашке, ни в области
     page.goto(screen(code))
     rep.check(own_state(page) == "a", f"parts: плашка осталась A ({own_state(page)})", code="parts")
-    rep.check(A2 not in said, f"parts: без A2 ({said!r})", code="parts")
+    rep.check(A2 not in said, "parts: без A2 на странице", code="parts")
     rep.check(
         page.locator('[data-schema-draftbar] button[value="save"]').count() == 1,
         "parts: «Speichern» пишет часть",
