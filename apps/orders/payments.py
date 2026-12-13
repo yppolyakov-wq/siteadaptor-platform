@@ -98,6 +98,21 @@ def pay_window_closed(order, *, now=None) -> bool:
     )
 
 
+def awaiting_online_payment_q():
+    """FB-33 25c: онлайн-заказ ждёт оплату, Checkout не завершён (Stripe · не оплачен · нет
+    `stripe_payment_intent`) — одно условие для доски KDS и напоминания об оплате.
+    Оплата «в пути» (`payment_processing`) — то же, но с привязанным платежом."""
+    from django.db.models import Q
+
+    from .models import Order
+
+    return Q(
+        payment_method=Order.METHOD_STRIPE,
+        payment_state=Order.PAYMENT_UNPAID,
+        stripe_payment_intent="",
+    )
+
+
 def payment_processing(order) -> bool:
     """Оплата «в пути» (SEPA/Klarna): Checkout завершён, деньги ещё не зачислены —
     платёж привязан (`mark_order_processing`), а заказ ещё «не оплачен»."""

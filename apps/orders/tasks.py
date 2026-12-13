@@ -63,11 +63,11 @@ def send_due_payment_reminders(now=None) -> int:
     hours = getattr(settings, "ORDERS_PAYREMIND_HOURS", 24)
     upper = now - timezone.timedelta(hours=hours)
     lower = upper - timezone.timedelta(days=7)  # окно подхвата пропусков
+    from .payments import awaiting_online_payment_q
+
     due = Order.objects.filter(
-        payment_method=Order.METHOD_STRIPE,
-        payment_state=Order.PAYMENT_UNPAID,
+        awaiting_online_payment_q(),  # M2i-7.1: оплата «в пути» (SEPA) — не напоминаем
         status=Order.STATUS_NEW,
-        stripe_payment_intent="",  # M2i-7.1: оплата «в пути» (SEPA) — не напоминаем
         payment_reminder_sent_at__isnull=True,
         created_at__gte=lower,
         created_at__lte=upper,

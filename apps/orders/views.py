@@ -134,12 +134,9 @@ def _kds_unpaid_online_q():
     `stripe_payment_intent`) — на доске в хвосте и не в «davon N neu». Оплата «в пути» — нет."""
     from django.db.models import Q
 
-    return Q(
-        status=Order.STATUS_NEW,
-        payment_method=Order.METHOD_STRIPE,
-        payment_state=Order.PAYMENT_UNPAID,
-        stripe_payment_intent="",
-    )
+    from .payments import awaiting_online_payment_q
+
+    return Q(status=Order.STATUS_NEW) & awaiting_online_payment_q()
 
 
 def _active_kitchen_orders():
