@@ -1,0 +1,181 @@
+"""T-60: один пуш на срез — документы не отдельным пушем поверх идущего прогона.
+
+Замер стопки 23 (`docs/t60-push-count-2026-12-13.md`): 116 прогонов CI на 29 срезов, 36 из них
+отменены — пуш вставал в очередь и замещался следующим через 0–8 минут, чаще всего пушем одних
+документов (передача, build-log, каталог) сразу после кода. Перехватчик
+`.claude/hooks/push-burst-guard.py` смотрит только на локальный git (журнал ссылки
+`origin/<ветка>`, записи «update by push»): пуш одних документов в ветку, куда эта сессия
+пушила меньше `WINDOW_MIN` минут назад, — отказ с отметкой обхода; пуш кода в том же окне —
+предупреждение (отличить нужный пуш от лишнего здесь нельзя). Остальное проходит молча.
+"""
+
+import json
+import os
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[3]
+HOOK = ROOT / ".claude" / "hooks" / "push-burst-guard.py"
+SETTINGS = ROOT / ".claude" / "settings.json"
+BRANCH = "claude/x"
+
+
+def _git(cwd, *args):
+    done = subprocess.run(
+        ["git", "-c", "user.name=t", "-c", "user.email=t@t", *args],
+        cwd=cwd,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert done.returncode == 0, done.stderr
+    return done.stdout
+
+
+def _commit(repo, path, text="x", message=None):
+    target = repo / path
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(text + str(time.time()))
+    _git(repo, "add", path)
+    _git(repo, "commit", "-q", "-m", message or f"T-60: {path}")
+
+
+@pytest.fixture
+def repo(tmp_path):
+    remote = tmp_path / "remote.git"
+    _git(tmp_path, "init", "-q", "--bare", str(remote))
+    work = tmp_path / "work"
+    _git(tmp_path, "init", "-q", "-b", BRANCH, str(work))
+    _git(work, "config", "core.logAllRefUpdates", "true")
+    _git(work, "remote", "add", "origin", str(remote))
+    _commit(work, "apps/a.py")
+    _git(work, "push", "-q", "-u", "origin", BRANCH)
+    return work
+
+
+def _decision(command, cwd, now_shift_min=0):
+    payload = {"tool_name": "Bash", "tool_input": {"command": command}, "cwd": str(cwd)}
+    env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin")}
+    if now_shift_min:
+        env["PUSH_BURST_GUARD_NOW"] = str(time.time() + now_shift_min * 60)
+    done = subprocess.run(
+        [sys.executable, str(HOOK)],
+        input=json.dumps(payload),
+        capture_output=True,
+        text=True,
+        env=env,
+        cwd=str(cwd),
+        timeout=20,
+        check=False,
+    )
+    assert done.returncode == 0, done.stderr
+    if not done.stdout.strip():
+        return None
+    return json.loads(done.stdout)
+
+
+def _denied(out):
+    return bool(out) and out.get("hookSpecificOutput", {}).get("permissionDecision") == "deny"
+
+
+PUSHES = [
+    "git push",
+    f"git push -u origin {BRANCH}",
+    f"git push origin HEAD:{BRANCH}",
+    f"git push origin HEAD:refs/heads/{BRANCH}",
+    f"git add -A && git commit -qm x; git push -u origin {BRANCH} 2>&1 | tail -2",
+]
+
+
+@pytest.mark.parametrize("command", PUSHES)
+def test_docs_only_push_inside_window_denied(repo, command):
+    _commit(repo, "docs/handoff.md")
+    _commit(repo, "CLAUDE.md")
+    out = _decision(command, repo)
+    assert _denied(out), out
+    assert "PUSH_BURST_OK=1" in out["hookSpecificOutput"]["permissionDecisionReason"]
+
+
+def test_mark_lets_docs_push_through_and_is_shown(repo):
+    _commit(repo, "docs/handoff.md")
+    out = _decision(f"PUSH_BURST_OK=1 git push origin {BRANCH}", repo)
+    assert not _denied(out)
+    assert "T-60" in out["systemMessage"]
+
+
+def test_code_push_inside_window_only_warns(repo):
+    _commit(repo, "docs/handoff.md")
+    _commit(repo, "apps/b.py")
+    out = _decision(f"git push origin {BRANCH}", repo)
+    assert not _denied(out)
+    assert "T-60" in out["hookSpecificOutput"]["additionalContext"]
+
+
+@pytest.mark.parametrize("path", ["docs/handoff.md", "apps/b.py"])
+def test_all_skip_ci_commits_pass(repo, path):
+    # T-60.1: пуш, где каждый коммит несёт `[skip ci]`, прогона CI не запускает — нечего замещать.
+    _commit(repo, path, message="T-60: передача\n\n[skip ci]")
+    _commit(repo, "CLAUDE.md", message="T-60: [skip ci] §3")
+    assert _decision(f"git push origin {BRANCH}", repo) is None
+
+
+def test_skip_ci_in_only_some_commits_still_denied(repo):
+    _commit(repo, "docs/handoff.md", message="T-60: передача [skip ci]")
+    _commit(repo, "CLAUDE.md")
+    assert _denied(_decision(f"git push origin {BRANCH}", repo))
+
+
+def test_docs_push_after_window_passes(repo):
+    _commit(repo, "docs/handoff.md")
+    assert _decision(f"git push origin {BRANCH}", repo, now_shift_min=60) is None
+
+
+def test_first_push_of_new_branch_passes(repo):
+    _git(repo, "checkout", "-q", "-b", "claude/y")
+    _commit(repo, "docs/plan.md")
+    assert _decision("git push -u origin claude/y", repo) is None
+
+
+def test_fetch_updates_do_not_count_as_push(repo):
+    _git(repo, "checkout", "-q", "-b", "claude/z")
+    _commit(repo, "apps/c.py")
+    sha = _git(repo, "rev-parse", "HEAD").strip()
+    _git(repo, "update-ref", "-m", "fetch: storing head", "refs/remotes/origin/claude/z", sha)
+    _commit(repo, "docs/plan.md")
+    assert _decision("git push origin claude/z", repo) is None
+
+
+def test_nothing_new_to_push_passes(repo):
+    assert _decision(f"git push origin {BRANCH}", repo) is None
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "git push origin HEAD:main",
+        "git status",
+        f"git log origin/{BRANCH}..HEAD",
+        "echo 'git push' > /dev/null",
+        "ls",
+    ],
+)
+def test_other_commands_pass(repo, command):
+    _commit(repo, "docs/handoff.md")
+    assert _decision(command, repo) is None
+
+
+def test_broken_payload_does_not_block(tmp_path):
+    done = subprocess.run(
+        [sys.executable, str(HOOK)], input="{", capture_output=True, text=True, timeout=20
+    )
+    assert done.returncode == 0 and not done.stdout.strip()
+
+
+def test_hook_registered_on_bash():
+    hooks = json.loads(SETTINGS.read_text())["hooks"]["PreToolUse"]
+    commands = [h["command"] for e in hooks if e["matcher"] == "Bash" for h in e["hooks"]]
+    assert any("push-burst-guard.py" in c for c in commands)
