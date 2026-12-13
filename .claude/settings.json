@@ -16,7 +16,24 @@
       "mcp__claude-code-remote__list_computer_folders",
       "mcp__claude-code-remote__request_computer_folder",
       "mcp__claude-code-remote__watch_url",
-      "mcp__claude-code-remote__unwatch_url"
+      "mcp__claude-code-remote__unwatch_url",
+      "mcp__1a59c906-04da-521d-bda7-7f71b9f9e01c",
+      "mcp__claude-code-remote__create_trigger",
+      "mcp__claude-code-remote__update_trigger",
+      "mcp__claude-code-remote__delete_trigger",
+      "mcp__claude-code-remote__fire_trigger",
+      "mcp__claude-code-remote__get_trigger",
+      "mcp__claude-code-remote__list_triggers",
+      "mcp__claude-code-remote__list_environments",
+      "mcp__claude-code-remote__get_environment",
+      "mcp__claude-code-remote__request_credential",
+      "mcp__claude-code-remote__subscribe_pr_activity",
+      "mcp__claude-code-remote__unsubscribe_pr_activity",
+      "DesignSync",
+      "PushNotification",
+      "SuggestConnectors",
+      "SearchMcpRegistry",
+      "ListConnectors"
     ]
   },
   "hooks": {
