@@ -145,7 +145,6 @@ def _draft_req(tenant, body: bytes):
     return req
 
 
-@pytest.mark.xfail(strict=True, reason="24i: до кода")
 @pytest.mark.django_db
 @pytest.mark.parametrize("body", [b"[1, 2]", b"not json", b'"text"'])
 def test_24i_preview_draft_bad_body_is_400_and_logged(body, caplog):

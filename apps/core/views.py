@@ -3939,10 +3939,17 @@ def site_preview_draft(request):
 
     from apps.tenants import siteconfig
 
+    # FB-33 24i: мусор, JSON-массив или строка в теле — 400 с записью в лог, не 500 (`data.get`)
+    # и не молчаливое «пустое» превью
     try:
         data = json.loads(request.body or b"{}")
     except (ValueError, TypeError):
-        data = {}
+        data = None
+    if not isinstance(data, dict):
+        logging.getLogger(__name__).warning(
+            "studio preview draft: body is not a JSON object (%d bytes)", len(request.body or b"")
+        )
+        return HttpResponse(status=400)
     cfg = siteconfig.normalize(request.tenant.site_config)
     if isinstance(data.get("sections"), list):
         known = {k for k, _l, _d in siteconfig.SECTIONS}
