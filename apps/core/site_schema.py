@@ -5768,6 +5768,8 @@ def reset_confirm(config: dict, plate: dict | None, draft) -> dict | None:
         "losses": [x for x in lines if x.get("kind") != "nothing"],
         "nothing": next((x["text"] for x in lines if x.get("kind") == "nothing"), ""),
         "skipped": object_structure.was_skipped(r),
+        # 23o4 (Y-8, Р1-36): `lang` имён-текстов бизнеса в списке потерь — тот же, что у плашки
+        "lang": plate.get("lang") or "",
     }
 
 

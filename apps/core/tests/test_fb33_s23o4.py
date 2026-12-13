@@ -23,10 +23,7 @@ from apps.core.tests.test_fb33_m6a2_support import (
     text_block,
 )
 
-pytestmark = [
-    pytest.mark.django_db,
-    pytest.mark.xfail(strict=True, reason="23o4: структурный список потерь ещё не сделан"),
-]
+pytestmark = pytest.mark.django_db
 
 
 @pytest.fixture

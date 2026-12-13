@@ -2961,12 +2961,48 @@ def counts(config, kind: str, user, *, delta: int = 0) -> dict:
 
 
 def _block_name(row: dict) -> str:
+    return _block_title(row)[0]
+
+
+def _block_title(row: dict) -> tuple[str, bool]:
+    """Имя блока в потерях и признак «текст бизнеса» (заголовок; название вида — текст кабинета,
+    `lang` имён ему не положен — 23o4)."""
     from apps.core import block_catalog
 
     title = (row.get("data") or {}).get("title")
     if isinstance(title, str) and title.strip():
-        return title.strip()
-    return str(block_catalog.menu_label(row.get("key") or "") or row.get("key") or "")
+        return title.strip(), True
+    return str(block_catalog.menu_label(row.get("key") or "") or row.get("key") or ""), False
+
+
+# 23o4 (Y-8): перечень длиннее — `<li>` на имя
+NAMES_INLINE_MAX = 3
+_NAMES_SLOT = "\x00names\x00"
+
+
+def _names_line(kind: str, rows: list, template) -> dict:
+    """Строка потерь блоков: готовый `text` (прежний) и структура для шаблона (23o4, Y-8) —
+    начало и хвост фразы из того же перевода (`template(names)` — ngettext с подстановкой),
+    имена с признаком «текст бизнеса», хвост «und %(n)s weitere», `list` при перечне длиннее
+    `NAMES_INLINE_MAX`. Перевод без `%(names)s` — только `text`."""
+    from django.utils.translation import gettext
+
+    pairs = [_block_title(x) for x in rows]
+    names = [n for n, _ in pairs]
+    out = {"kind": kind, "n": len(rows), "text": template(names_text(names))}
+    parts = template(_NAMES_SLOT).split(_NAMES_SLOT)
+    if len(parts) != 2:
+        return out
+    shown = pairs[:OWN_NAMES_MAX]
+    rest = len(pairs) - len(shown)
+    out.update(
+        head=parts[0],
+        tail=parts[1],
+        names=[{"text": n, "own": own} for n, own in shown],
+        rest_text=gettext("und %(n)s weitere") % {"n": rest} if rest > 0 else "",
+        list=len(pairs) > NAMES_INLINE_MAX,
+    )
+    return out
 
 
 def names_text(names: list) -> str:
@@ -3005,32 +3041,34 @@ def losses(config, r: Ref, obj, copy) -> list:
             edited.append(x)
     out = []
     if own:
-        names = [_block_name(x) for x in own]
         out.append(
-            {
-                "kind": "own_blocks",
-                "n": len(own),
-                "text": ngettext(
-                    "%(n)s Block nur für diese Seite: %(names)s – mit Texten und Übersetzungen",
-                    "%(n)s Blöcke nur für diese Seite: %(names)s – mit Texten und Übersetzungen",
-                    len(own),
-                )
-                % {"n": len(own), "names": names_text(names)},
-            }
+            _names_line(
+                "own_blocks",
+                own,
+                lambda names: (
+                    ngettext(
+                        "%(n)s Block nur für diese Seite: %(names)s – mit Texten und Übersetzungen",
+                        "%(n)s Blöcke nur für diese Seite: %(names)s – mit Texten und Übersetzungen",
+                        len(own),
+                    )
+                    % {"n": len(own), "names": names}
+                ),
+            )
         )
     if edited:
-        names = [_block_name(x) for x in edited]
         out.append(
-            {
-                "kind": "edited_blocks",
-                "n": len(edited),
-                "text": ngettext(
-                    "%(n)s geänderter Block: %(names)s – mit Texten und Übersetzungen",
-                    "%(n)s geänderte Blöcke: %(names)s – mit Texten und Übersetzungen",
-                    len(edited),
-                )
-                % {"n": len(edited), "names": names_text(names)},
-            }
+            _names_line(
+                "edited_blocks",
+                edited,
+                lambda names: (
+                    ngettext(
+                        "%(n)s geänderter Block: %(names)s – mit Texten und Übersetzungen",
+                        "%(n)s geänderte Blöcke: %(names)s – mit Texten und Übersetzungen",
+                        len(edited),
+                    )
+                    % {"n": len(edited), "names": names}
+                ),
+            )
         )
     sec = copy.get("sections") or {}
     shared_sec = _shared_sections(norm, r.kind)
