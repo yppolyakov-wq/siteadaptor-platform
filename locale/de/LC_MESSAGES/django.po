@@ -41541,24 +41541,6 @@ msgstr "Lässt sich nicht ausblenden oder entfernen."
 msgid "(mind. %(n)s)"
 msgstr "(mind. %(n)s)"
 
-#: templates/storefront/cart.html
-#, python-format
-msgid "Entfernen: %(name)s"
-msgstr "Entfernen: %(name)s"
-
-#: templates/storefront/cart.html
-#, python-format
-msgid "Entfernen: %(name)s · %(v)s"
-msgstr "Entfernen: %(name)s · %(v)s"
-
-#: templates/tenant/site_home.html
-msgid "Vorschau nicht gespeichert — bitte erneut versuchen."
-msgstr "Vorschau nicht gespeichert — bitte erneut versuchen."
-
-#: templates/tenant/site_home.html
-msgid "Hinweis schließen"
-msgstr "Hinweis schließen"
-
 #. FB-33 стопка 23 — якорь строк P0 (план docs/fb33-stack23-plan-2026-12-09.md §5a)
 msgid "fb33-stack-anchor-s23-p0"
 msgstr "fb33-stack-anchor-s23-p0"
@@ -41667,3 +41649,25 @@ msgstr "Darstellung"
 #: apps/core/content_page_views.py
 msgid "Die Seite konnte gerade nicht gelöscht werden. Bitte später erneut versuchen."
 msgstr "Die Seite konnte gerade nicht gelöscht werden. Bitte später erneut versuchen."
+
+#. FB-33 стопка 24 — якорь строк волн B/C (план docs/fb33-stack24-plan-2026-12-13.md §4)
+msgid "fb33-stack-anchor-s24"
+msgstr "fb33-stack-anchor-s24"
+
+#: templates/storefront/cart.html
+#, python-format
+msgid "Entfernen: %(name)s"
+msgstr "Entfernen: %(name)s"
+
+#: templates/storefront/cart.html
+#, python-format
+msgid "Entfernen: %(name)s · %(v)s"
+msgstr "Entfernen: %(name)s · %(v)s"
+
+#: templates/tenant/site_home.html
+msgid "Vorschau nicht gespeichert — bitte erneut versuchen."
+msgstr "Vorschau nicht gespeichert — bitte erneut versuchen."
+
+#: templates/tenant/site_home.html
+msgid "Hinweis schließen"
+msgstr "Hinweis schließen"
