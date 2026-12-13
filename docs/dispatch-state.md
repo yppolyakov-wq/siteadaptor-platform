@@ -125,3 +125,4 @@
 - Стопка 24: состава/плана пока нет — спросить владельца, что в неё входит.
 - Aktionstypen-канвас ГОТОВ: ID PT-5.1, `claude/aktionstypen-canvas` @ `f498663` (план `docs/pt-5.1-aktionstypen-plan-2026-12-13.md`). HTML канваса в .gitignore (`docs/design/*/*.html`) — попросил сессию опубликовать Artifact (разовое пробуждение, дешевле новой). Варианты A/B/C, рекомендация B; вопросы 1–4 владельцу.
 - Канвас PT-5.1 закоммичен `git add -f` → `f9d438f` [skip ci]; опубликован Artifact https://claude.ai/artifact/WjZvmzGGiKsXNWM7jWFwBb. Ждём ответы владельца на вопросы 1–4.
+- T-67 ГОТОВ: `claude/t67-tools-tails` @ `59fcb3b`, CI success run 49128103718 (проверено №6), FF от main `cae08f9` (проверено), 1,41 $. Ждёт слова свода владельца. После свода `docs/cost-analysis-2026-12-13.md` будет в main.
