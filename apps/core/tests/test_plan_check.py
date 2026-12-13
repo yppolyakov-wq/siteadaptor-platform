@@ -10,8 +10,6 @@
 import importlib.util
 import pathlib
 
-import pytest
-
 ROOT = pathlib.Path(__file__).resolve().parents[3]
 
 
@@ -772,7 +770,6 @@ def test_cli_prints_every_line_once(tmp_path, monkeypatch, capsys):
 # --- T-66 (2026-12-13): `--add` принимает новый файл, опечатку в существующем — нет --------------
 
 
-@pytest.mark.xfail(strict=True, reason="T-66: правка следующим коммитом")
 def test_add_accepts_a_new_file_with_a_warning_and_still_catches_typos(tmp_path):
     # 23b: `plan_check.py --add 23b <новый файл тестов>` (и с «+») отвечал «такого файла нет» —
     # исполнитель вписал файл в строку плана руками, мимо проверки пересечений.

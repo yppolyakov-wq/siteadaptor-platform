@@ -352,10 +352,7 @@ def test_event_is_recorded_when_the_session_folder_does_not_exist_yet(tmp_path):
 
 # --- T-66 (2026-12-13): полный preflight исполнителю разрешён, широкий pytest — нет ----------------
 
-_T66 = pytest.mark.xfail(strict=True, reason="T-66: правка следующим коммитом")
 
-
-@_T66
 @pytest.mark.parametrize(
     "command",
     [
@@ -378,7 +375,6 @@ def test_full_preflight_is_allowed_to_the_executor_but_not_to_a_reviewer(command
     assert "полный" in wide["hookSpecificOutput"]["permissionDecisionReason"]
 
 
-@_T66
 def test_brief_takes_the_executor_run_rule_from_the_hook():
     # одно место правды: строка брифа о прогонах исполнителя — из перехватчика
     spec = importlib.util.spec_from_file_location(
