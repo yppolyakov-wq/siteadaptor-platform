@@ -460,10 +460,12 @@ def _pre_23d_marks() -> list:
         {"v": 1, "src": "migrate", "lh": "0" * 40},
         {"v": 1, "src": "migrate", "lh": sm.EMPTY_LH},  # прод, стопка 18: «наследует»
         {"v": 1, "lh": sm.EMPTY_LH},
+        # ревью-2 LOW-4: своя копия с `rows` до 23d — строки хоста без кода шаблона
+        {"v": 1, "src": "migrate", "lh": "0" * 40, "rows": [text_block("pb-own", "Nur diese")]},
     ]
 
 
-@pytest.mark.parametrize("mark", range(4))
+@pytest.mark.parametrize("mark", range(5))
 def test_drop_keeps_the_key_of_a_marked_group_whose_rows_lack_the_code(site, mark):
     """(а) Код шаблона в строки страницы не записан — ключ цел, строка отчёта, код ≠ 0;
     (в) повтор — то же."""
@@ -524,4 +526,103 @@ def test_drop_recomputes_when_the_group_structure_changes_under_it(site, monkeyp
     monkeypatch.setattr(pam._cm, "write_with_snapshot", racing)
     out, error = _run("--apply")
     assert _cfg(site) == config, out
+    assert error is not None and NOT_IN_ROWS in out
+
+
+# ───────── ревью-2 23d: режим чтения не меняет исход; помеченная группа без акций — сирота ─────────
+
+ORPHAN = "группа без акций"
+
+
+@pytest.mark.parametrize(
+    "flag",
+    [
+        False,
+        pytest.param(
+            True, marks=pytest.mark.xfail(strict=True, reason="ревью-2 MEDIUM-1: до правки")
+        ),
+    ],
+)
+def test_drop_outcome_for_a_marked_group_does_not_depend_on_legacy_read(site, settings, flag):
+    """MEDIUM-1: вид страницы без ключа считается только из строк (`legacy_view(False)`), а не
+    в текущем режиме `PAGE_LEGACY_READ`. Код сайта не перенесён и совпадает со стилем группы,
+    группа «наследует» без строк: при обоих режимах ключ цел."""
+    settings.PAGE_LEGACY_READ = flag
+    before = _marked_group(site, {"v": 1}, site_defaults={"promo_group_style": "magazin"})
+    for args in ((), ("--apply",)):
+        out, error = _run(*args)
+        assert _cfg(site) == before, out
+        row = next((r for r in out.splitlines() if NOT_IN_ROWS in r), "")
+        assert "promo_groups.Sommer.style" in row and "ключ цел" in row, out
+        assert error is not None and NOT_IN_ROWS in str(error)
+
+
+def _marked_without_promos(site, key: str = KEY) -> dict:
+    from apps.promotions.models import PromoGroupPage
+
+    before = {"promo_groups": {key: {"style": "magazin"}}}
+    set_config(site, **before)
+    PromoGroupPage.objects.create(key=key, host=_host(key), structure={"v": 1})
+    assert _shown(before, key) != _old_view(before, key)
+    return before
+
+
+@pytest.mark.xfail(strict=True, reason="ревью-2 MEDIUM-2: до правки")
+def test_marked_group_without_promotions_is_an_orphan_not_a_rows_case(site):
+    """MEDIUM-2: помеченная группа без акций экран типов не показывает — совет «перенести в
+    Seitenaufbau» неисполним. Она — «группа без акций»: без флага ключ цел, код ≠ 0, подсказка
+    `--drop-orphans`; с флагом снята под тем же снимком, `--undo` возвращает."""
+    before = _marked_without_promos(site)
+    out, error = _run("--apply")
+    assert _cfg(site) == before, out
+    row = next((r for r in out.splitlines() if ORPHAN in r), "")
+    assert "promo_groups.Sommer.style" in row and "ключ цел" in row, out
+    assert NOT_IN_ROWS not in out and "шаблон группы не в строках 0" in out
+    assert error is not None and "--drop-orphans" in str(error)
+
+    out, error = _run("--drop-orphans")
+    assert error is None, out
+    assert "сняло бы (группа без акций) 1: promo_groups.Sommer.style" in out
+    assert _cfg(site) == before
+
+    out, error = _run("--apply", "--drop-orphans")
+    assert error is None, out
+    assert "снято (группа без акций) 1: promo_groups.Sommer.style" in out
+    assert pam.legacy_keys(_cfg(site)) == []
+    out, error = _run("--undo")
+    assert error is None, out
+    assert _cfg(site) == before
+
+
+def test_marked_builtin_type_with_promotions_is_not_an_orphan(site):
+    """MEDIUM-2, правило сирот как у остальных групп: встроенный тип (`sys:*`) с акциями этого
+    типа живой — `--drop-orphans` его ключ не снимает, строка «не в строках»."""
+    key = "sys:reservation"
+    promo(group="", promo_type="reservation")
+    before = _marked_without_promos(site, key)
+    out, error = _run("--apply", "--drop-orphans")
+    assert _cfg(site) == before, out
+    row = next((r for r in out.splitlines() if NOT_IN_ROWS in r), "")
+    assert f"promo_groups.{key}.style" in row, out
+    assert error is not None
+
+
+@pytest.mark.xfail(strict=True, reason="ревью-2 MEDIUM-2: до правки")
+def test_drop_orphans_recomputes_when_a_promotion_joins_the_marked_group(site, monkeypatch):
+    """MEDIUM-2: акции помеченной группы читаются вне блокировки — входят в сверку под ней:
+    акция появилась во время прогона — расчёт заново, группа живая, ключ цел."""
+    before = _marked_without_promos(site)
+    real = pam._cm.write_with_snapshot
+    calls = []
+
+    def racing(*args, **kwargs):
+        if not calls:
+            promo(group=KEY)
+        calls.append(1)
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(pam._cm, "write_with_snapshot", racing)
+    out, error = _run("--apply", "--drop-orphans")
+    assert calls, "запись не начиналась — сирота не распознана"
+    assert _cfg(site) == before, out
     assert error is not None and NOT_IN_ROWS in out
