@@ -905,9 +905,10 @@ def _failed_key_prefix(kind: str, pk, reason: str) -> str:
 
 
 #: FB-33 D3 (ревью): причины письма о сбое, при которых деньги клиента должны были уйти
-#: назад и не ушли (отмена, частичный возврат Stornogebühr). `price` (вернули, цену не
+#: назад и не ушли (отмена, частичный возврат Stornogebühr; FB-33 25h — `manual`: вернуть
+#: автоматически нельзя, нет Connect или платёж банком). `price` (вернули, цену не
 #: снизили) и `duplicate` (второй платёж — своя строка `extra`) — не сюда.
-FAILED_OPEN_REASONS = ("cancel", "partial")
+FAILED_OPEN_REASONS = ("cancel", "partial", "manual")
 #: Ревью D3, круг 3: виды, у которых фактом сбоя считается только письмо `cancel`. У заказа
 #: нет записи «{id}:retained» (`money_contract.RETAIN_KINDS`) — письмо `partial`
 #: (Preisminderung, поштучный возврат) до отмены «ohne Erstattung», смены роли своего
@@ -972,8 +973,8 @@ def _notify_owner_failed(
 ) -> bool:
     """Письмо владельцу о сбое возврата. `reason`: cancel (отмена) · partial (частичный
     возврат) · price (деньги вернули, цену не снизили) · duplicate (второй платёж не
-    вернули, FB-33 D4a). Ключ — на причину и сумму: второй сбой по той же сделке тоже
-    доходит (ревью silent-failure). `once` — ключ без минуты: письмо одно на платёж.
+    вернули, FB-33 D4a) · manual (вернуть автоматически нельзя, FB-33 25h). Ключ — на
+    причину и сумму: второй сбой по той же сделке тоже доходит (ревью silent-failure). `once` — ключ без минуты: письмо одно на платёж.
     `uncertain` — Stripe не ответил (FB-33 §10.8): фраза «возможно, уже возвращено».
     → письмо поставлено (или уже было); False — постановка упала (повторить позже)."""
     from django.db import connection
@@ -992,7 +993,15 @@ def _notify_owner_failed(
     amount = f"{Decimal(int(cents or 0)) / 100:.2f}".replace(".", ",")
     with translation.override(email_locale()):
         subject = _("Erstattung nicht bestätigt: %(code)s") % {"code": code}
-        if reason == "duplicate":
+        if reason == "manual":
+            subject = _("Zahlung nicht erstattet: %(code)s") % {"code": code}
+            body = _(
+                "Zu %(code)s ist eine Zahlung eingegangen, obwohl der Vorgang bereits "
+                "storniert ist. Automatisch erstatten lässt sie sich nicht (keine "
+                "Stripe-Zahlung über Ihr verbundenes Konto) — bitte erstatten Sie den Betrag "
+                "manuell an den Kunden."
+            ) % {"code": code}
+        elif reason == "duplicate":
             subject = _("Doppelte Zahlung nicht erstattet: %(code)s") % {"code": code}
             body = _(
                 "Zu %(code)s ist eine zweite Zahlung eingegangen. Die automatische "

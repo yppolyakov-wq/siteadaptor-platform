@@ -441,19 +441,23 @@ def refund_open(kind: str, obj, tenant=None) -> bool:
     from apps.core import folio, refunds
 
     main = (getattr(obj, "stripe_payment_intent", "") or "").strip()
-    if not main:
-        return False
-    other_rows = folio.open_card_rows(kind, obj, exclude_intent=main)
     status = getattr(obj, "status", "")
-    if (
-        status in status_registry.cancelled_statuses_for(kind, tenant)
-        and not getattr(status_registry.resolve(kind, status, tenant), "no_refund", False)
-        and (
-            getattr(obj, "payment_state", "") in refunds._refundable_states(type(obj))
-            or other_rows.exists()
+    paid = getattr(obj, "payment_state", "") in refunds._refundable_states(type(obj))
+
+    def cancelled_unrefunded(money_open) -> bool:
+        return (
+            status in status_registry.cancelled_statuses_for(kind, tenant)
+            and not getattr(status_registry.resolve(kind, status, tenant), "no_refund", False)
+            and money_open()
+            and refunds.refund_failure_open(kind, obj)
         )
-        and refunds.refund_failure_open(kind, obj)
-    ):
+
+    if not main:
+        # FB-33 25h: банковский аванс отменённой сделки — платежа Stripe нет, факт — письмо
+        # владельцу «bitte manuell» (`_mail_not_refundable`)
+        return paid and cancelled_unrefunded(lambda: True)
+    other_rows = folio.open_card_rows(kind, obj, exclude_intent=main)
+    if cancelled_unrefunded(lambda: paid or other_rows.exists()):
         return True
     return other_rows.filter(source=EXTRA_SOURCE).exists()
 
@@ -747,3 +751,27 @@ def settle_late_payment(kind: str, obj, *, newly_paid: bool) -> None:
         return
     result = refunds.refund_payment(kind, obj, tenant)
     logger.warning("late payment on cancelled %s %s → %s", kind, obj.pk, result)
+    if result == refunds.RefundResult.NONE:
+        _mail_not_refundable(kind, obj, tenant)
+
+
+def _mail_not_refundable(kind: str, obj, tenant) -> None:
+    """FB-33 25h (решение владельца 2026-12-13): поздняя оплата отменённой сделки, которую
+    вернуть автоматически нельзя (нет Stripe Connect; банковский аванс — платежа Stripe нет),
+    а деньги у бизнеса (состояние «оплачено»/«депозит»), — письмо владельцу «bitte manuell»,
+    одно на платёж (`reason="manual"`); оно же — факт для пометки «Rückerstattung offen»
+    (`refund_open`, `refunds.FAILED_OPEN_REASONS`)."""
+    from apps.core import refunds
+
+    obj.refresh_from_db(fields=["payment_state"])
+    if obj.payment_state not in refunds._refundable_states(type(obj)):
+        return  # вернуть нечего (уже возвращено, не оплачено) — письма нет
+    intent = (getattr(obj, "stripe_payment_intent", "") or "").strip()
+    logger.warning("%s %s: late payment kept — no automatic refund possible", kind, obj.pk)
+    refunds._notify_owner_failed(
+        kind,
+        obj,
+        tenant,
+        reason="manual",
+        once="late-" + refunds.duplicate_key(kind, obj.pk, intent or "bank"),
+    )
