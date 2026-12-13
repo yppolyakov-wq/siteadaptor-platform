@@ -162,6 +162,10 @@
   {
    "date": "2026-12-12",
    "text": "23-18 (session_01L61ZS4TPVWbVopwuLFhsri) — срез вне 27: 23i2-contrast + 23i3-promo-head + S23k-legal-note, запущена от e7ebd3c; ID среза берёт сама"
+  },
+  {
+   "date": "2026-12-13",
+   "text": "Флак CI: apps/jobs/tests/test_fb33_s21c1_rueckruf.py:823 (UUID с цифрами телефона) — перезапуск упавшего задания; передано сессии инструментов 2026-12-13"
   }
  ],
  "questions": [
