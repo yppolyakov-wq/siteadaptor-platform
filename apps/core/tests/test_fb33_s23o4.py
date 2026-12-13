@@ -132,9 +132,6 @@ def test_s23o4_template_li_per_name_when_long(site, monkeypatch):
     assert "„M0“, „M1“, „M2“" in html and html.count("<ul") == 1
 
 
-@pytest.mark.xfail(
-    strict=True, reason="ревью a11y 23o4 MEDIUM: хвост фразы после вложенного списка"
-)
 def test_s23o4_long_list_phrase_before_list_and_lang(site, monkeypatch):
     """Ревью a11y 23o4 (MEDIUM): при перечне вся фраза — до вложенного `<ul>`, после него только
     «und N weitere» вне пунктов (счёт пунктов = имена); `<span lang>` и во вложенных `<li>`."""
@@ -152,3 +149,21 @@ def test_s23o4_long_list_phrase_before_list_and_lang(site, monkeypatch):
     assert len(_li_items(inner)) == os_.OWN_NAMES_MAX and "weitere" not in inner
     assert after.strip() == "und 2 weitere"
     assert inner.count('<span lang="en">') == os_.OWN_NAMES_MAX
+
+
+def test_s23o4_escaped_and_fallback_without_slot(site, monkeypatch):
+    """Ревью django 23o4 (LOW-4): имя бизнеса экранируется; перевод без `%(names)s` — готовый `text`."""
+    user = full_rights(monkeypatch)
+    p = product()
+    r = _own(site, user, p, [text_block("pb-a", "Ofen <frisch>")])
+    reset = site_schema.reset_confirm(
+        site.site_config, _plate(r, p, "en"), {"copy": body(stored(p))}
+    )
+    html = _render(reset)
+    assert "Ofen &lt;frisch&gt;" in html and "<frisch>" not in html
+    monkeypatch.setattr(
+        "django.utils.translation.ngettext", lambda s, pl, n: "%(n)s Block weg" if n == 1 else pl
+    )
+    line = next(x for x in os_.losses(site.site_config, r, p, body(stored(p))) if x["n"])
+    assert line["text"] == "1 Block weg" and "names" not in line
+    assert "<li>1 Block weg</li>" in _render({"losses": [line], "lang": "en"})

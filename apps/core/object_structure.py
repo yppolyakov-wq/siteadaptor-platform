@@ -2960,10 +2960,6 @@ def counts(config, kind: str, user, *, delta: int = 0) -> dict:
 # ───────── список потерь сброса (§7.3) ─────────
 
 
-def _block_name(row: dict) -> str:
-    return _block_title(row)[0]
-
-
 def _block_title(row: dict) -> tuple[str, bool]:
     """Имя блока в потерях и признак «текст бизнеса» (заголовок; название вида — текст кабинета,
     `lang` имён ему не положен — 23o4)."""
@@ -2984,7 +2980,7 @@ def _names_line(kind: str, rows: list, template) -> dict:
     """Строка потерь блоков: готовый `text` (прежний) и структура для шаблона (23o4, Y-8) —
     начало и хвост фразы из того же перевода (`template(names)` — ngettext с подстановкой),
     имена с признаком «текст бизнеса», хвост «und %(n)s weitere», `list` при перечне длиннее
-    `NAMES_INLINE_MAX`. Перевод без `%(names)s` — только `text`."""
+    `NAMES_INLINE_MAX` (тогда шаблон пишет `lead` — начало и хвост — до списка имён). Перевод без `%(names)s` — только `text`."""
     from django.utils.translation import gettext
 
     pairs = [_block_title(x) for x in rows]
@@ -2995,9 +2991,12 @@ def _names_line(kind: str, rows: list, template) -> dict:
         return out
     shown = pairs[:OWN_NAMES_MAX]
     rest = len(pairs) - len(shown)
+    # ревью a11y 23o4 (MEDIUM): при перечне вся фраза — до вложенного списка, без «:» перед хвостом
+    lead = " ".join(x for x in (parts[0].strip().rstrip(":").rstrip(), parts[1].strip()) if x)
     out.update(
         head=parts[0],
         tail=parts[1],
+        lead=lead,
         names=[{"text": n, "own": own} for n, own in shown],
         rest_text=gettext("und %(n)s weitere") % {"n": rest} if rest > 0 else "",
         list=len(pairs) > NAMES_INLINE_MAX,
