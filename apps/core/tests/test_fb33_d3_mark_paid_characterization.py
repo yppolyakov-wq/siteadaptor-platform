@@ -447,7 +447,7 @@ EXPECTED = {
         "intent": "pi_late",
         "due_cleared": True,
         "rows": [("pi_late", 1000, 1000, "webhook", "full", "stripe")],
-        "mails": [],
+        "mails": [("order:<pk>:late_refunded:owner", "order_late_refunded_owner")],  # 25d
         "revenue": [],
         "refunds": [("pi_late", None, "refund:<key:pi_late>")],
         "advance_sync": [],
@@ -577,7 +577,7 @@ EXPECTED = {
             ("pi_late", 1000, 1000, "webhook", "full", "stripe"),
             ("pi_main", 1000, 1000, "webhook", "full", "stripe"),
         ],
-        "mails": [],
+        "mails": [("order:<pk>:late_refunded:owner", "order_late_refunded_owner")],  # 25d
         "revenue": [],
         "refunds": [("pi_late", None, "refund:<key:pi_late>")],
         "advance_sync": [],

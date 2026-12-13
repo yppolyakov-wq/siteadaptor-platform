@@ -225,3 +225,58 @@ def enqueue_order_email(order, event, dedupe_suffix=""):
                 dedupe_key=f"order:{order.id}:created:owner:tg",
                 text=subj_o or body_o,
             )
+
+
+#: FB-33 25d (7.13, решение владельца 2026-12-13): письма владельцу о деньгах заказа,
+#: случившихся без него, — причина → тип уведомления. Одно письмо на заказ и причину.
+OWNER_ORDER_NOTICES = {
+    "auto_cancelled": "order_auto_cancelled_owner",
+    "late_refunded": "order_late_refunded_owner",
+}
+
+
+def notify_owner_order(order, reason: str, tenant=None) -> None:
+    """FB-33 25d: письмо владельцу об автоотмене брошенного онлайн-заказа или о возврате
+    поздней оплаты отменённого заказа (transactional, без канала-переключателя: о деньгах
+    владелец знать должен). В теме и теле — только код заказа. Нет адреса владельца — лог;
+    сбой постановки — лог, наружу не уходит (проход и вебхук не падают)."""
+    from django.utils import translation
+    from django.utils.translation import gettext as _
+
+    from apps.notifications.services import email_locale
+
+    if tenant is None:
+        tenant = _tenant(connection.schema_name)
+    owner = _owner_email(tenant)
+    code = order.reference_code
+    if not owner:
+        logger.info("order %s: owner notice %s not sent — owner has no email", order.pk, reason)
+        return
+    with translation.override(email_locale()):
+        if reason == "auto_cancelled":
+            subject = _("Bestellung automatisch storniert: %(code)s") % {"code": code}
+            body = _(
+                "Die Bestellung %(code)s wurde automatisch storniert: Die Online-Zahlung wurde "
+                "nicht abgeschlossen, und für eine Zahlungserinnerung fehlt die E-Mail-Adresse. "
+                "Reservierte Ware und Aktionskontingent sind wieder frei."
+            ) % {"code": code}
+        else:
+            subject = _("Verspätete Zahlung erstattet: %(code)s") % {"code": code}
+            body = _(
+                "Zur bereits stornierten Bestellung %(code)s ist eine Online-Zahlung "
+                "eingegangen. Sie wurde automatisch an den Kunden erstattet — Sie müssen "
+                "nichts tun."
+            ) % {"code": code}
+    from django.db import transaction
+
+    try:
+        with transaction.atomic():  # точка сохранения: сбой записи не ломает чужую транзакцию
+            notify(
+                dedupe_key=f"order:{order.id}:{reason}:owner",
+                type=OWNER_ORDER_NOTICES[reason],
+                recipient=owner,
+                subject=subject,
+                body=body,
+            )
+    except Exception:  # noqa: BLE001 — письмо не роняет проход автоотмены и вебхук
+        logger.warning("order %s: owner notice %s not queued", order.pk, reason, exc_info=True)

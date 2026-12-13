@@ -778,6 +778,12 @@ def mark_order_paid(
         order.refresh_from_db(fields=["payment_state"])
         if newly_paid and _late_refund_open(order):
             logger.error("order %s: late payment on a cancelled order is not refunded", order.pk)
+        elif newly_paid and order.payment_state == Order.PAYMENT_REFUNDED:
+            # FB-33 25d: поздняя оплата этого вебхука вернулась клиенту — владельцу письмо
+            # (одно на заказ); повтор вебхука `newly_paid` не даёт
+            from .notifications import notify_owner_order
+
+            notify_owner_order(order, "late_refunded")
         # FB-33 M2i-7: письма, не ушедшие без адреса, — после записи адреса И на повторе
         # вебхука (ревью п.1: сбой постановки после записи иначе терял их навсегда).
         # «created» — до авто-confirm (порядок писем); затем письмо текущего статуса

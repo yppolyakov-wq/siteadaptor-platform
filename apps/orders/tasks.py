@@ -248,8 +248,24 @@ def expire_abandoned_online(now=None, *, expire_run=None) -> int:
     if full:
         logger.warning("abandoned-online %s: batch full — остаток уйдёт в следующий проход", schema)
     if cancelled_pks:
+        _mail_owner_cancelled(schema, cancelled_pks)
         _expire_sessions(schema, cancelled_pks, expire_run)
     return cancelled
+
+
+def _mail_owner_cancelled(schema: str, pks) -> None:
+    """FB-33 25d: владельцу — письмо об автоотмене каждого заказа (одно на заказ, ключ
+    `order:{id}:auto_cancelled:owner`) ПОСЛЕ транзакций отмены: сбой письма не откатывает
+    отмену и не роняет проход."""
+    from .notifications import notify_owner_order
+    from .payments import _schema_tenant
+
+    try:
+        tenant = _schema_tenant()
+        for order in Order.objects.filter(pk__in=list(pks)):
+            notify_owner_order(order, "auto_cancelled", tenant)
+    except Exception:  # noqa: BLE001
+        logger.exception("abandoned-online %s: owner notices not queued", schema)
 
 
 def _expire_sessions(schema: str, pks, run=None) -> None:
