@@ -44,10 +44,22 @@ def test_status_section_keeps_only_recent_history():
 def test_moved_sections_point_to_their_new_homes():
     # T-63: снятое из §5 и §6 живёт в скиллах и указателе чтения; ссылки на них не терять.
     text = (ROOT / "CLAUDE.md").read_text(encoding="utf-8")
-    for needle in ("sa-increment", "sa-stack", "docs/reading-map.md", "preflight.py"):
+    for needle in (
+        "sa-increment",
+        "sa-stack",
+        "docs/reading-map.md",
+        "preflight.py",
+        "stack_report.py",
+    ):
         assert needle in text, needle
     skill = (ROOT / ".claude/skills/sa-increment/SKILL.md").read_text(encoding="utf-8")
     for needle in ("Батч-режим", "--reuse-db", "ECC-прогоны", "owner_word.py", "codemap.py"):
         assert needle in skill, needle
     reading = (ROOT / "docs" / "reading-map.md").read_text(encoding="utf-8")
     assert "Документы проекта" in reading and "docs/master-plan.md" in reading
+
+
+def test_header_names_the_same_budget_as_the_lock():
+    # T-63 (ревью): шапка обещала 45 КБ при замке 23 КБ — сессии ориентируются на шапку.
+    text = (ROOT / "CLAUDE.md").read_text(encoding="utf-8")
+    assert f"Бюджет файла — {BUDGET_BYTES // 1000} КБ" in text
