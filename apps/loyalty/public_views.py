@@ -88,6 +88,7 @@ def gutschein_buy(request):
             },
             success_url=ok_url,
             cancel_url=cancel_url,
+            customer_email=gv.buyer_email,  # FB-33 25g: квитанция Stripe на адрес письма с кодом
             business_type=getattr(tenant, "business_type", ""),
             payment_method_types=getattr(tenant, "stripe_payment_methods", None),
         )

@@ -59,7 +59,11 @@ def test_pass_checkout_passes_the_form_email(monkeypatch):
     from apps.booking import pass_payments
 
     seen = {}
-    monkeypatch.setattr(connect, "connected_checkout_session", lambda **kw: seen.update(kw) or "u")
+    monkeypatch.setattr(
+        connect,
+        "connected_checkout_session",
+        lambda **kw: seen.update(kw) or "https://stripe.test/s",
+    )
     plan = SimpleNamespace(id=1, price_cents=9000, label="10er Karte")
     tenant = SimpleNamespace(stripe_connect_id="acct_1", schema_name="t1")
     pass_payments.pass_checkout_url(
@@ -80,7 +84,11 @@ def test_gift_checkout_passes_the_buyer_email(monkeypatch, settings):
     settings.ROOT_URLCONF = "config.urls_tenant"
     seen = {}
     monkeypatch.setattr(connect, "is_connect_configured", lambda: True)
-    monkeypatch.setattr(connect, "connected_checkout_session", lambda **kw: seen.update(kw) or "u")
+    monkeypatch.setattr(
+        connect,
+        "connected_checkout_session",
+        lambda **kw: seen.update(kw) or "https://stripe.test/s",
+    )
     data = {"name": "Kim", "email": "kim@test.de", "amount_eur": "75"}
     request = RequestFactory().post("/gutschein/", data)
     request.META["REMOTE_ADDR"] = "10.78.25.7"

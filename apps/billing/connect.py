@@ -273,6 +273,7 @@ def _create_connected_session(
     currency: str = "eur",
     payment_method_types: list | None = None,
     expires_at: int | None = None,
+    customer_email: str | None = None,
 ):
     """Checkout (mode=payment) НА connected account бизнеса — деньги идут ему.
 
@@ -284,7 +285,13 @@ def _create_connected_session(
     из `Tenant.stripe_payment_methods`; пусто/None → параметр НЕ передаём
     (дефолт Stripe Dashboard подключённого аккаунта — прежнее поведение).
     Неактивированный в Stripe способ даст StripeError — у вызывающих флоу
-    есть фолбэки."""
+    есть фолбэки.
+
+    FB-33 25g: `customer_email` — адрес из формы покупки (предзаполнение и квитанция Stripe на тот
+    же адрес, что и письмо с кодом); передаём, только если он проходит `clean_payer_email` —
+    иначе Stripe отклонил бы сессию и покупка встала бы."""
+    from apps.core.payment_holds import clean_payer_email
+
     intent_data: dict = {"metadata": dict(metadata)}
     fee = application_fee_cents(amount_cents, business_type)
     if fee > 0:
@@ -294,6 +301,9 @@ def _create_connected_session(
         extra["payment_method_types"] = list(payment_method_types)
     if expires_at:  # KA-P6: сессия живёт не дольше удержания сделки
         extra["expires_at"] = int(expires_at)
+    email = clean_payer_email(customer_email)
+    if email:
+        extra["customer_email"] = email
     params = dict(
         mode="payment",
         **extra,
