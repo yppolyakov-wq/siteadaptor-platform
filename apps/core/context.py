@@ -134,10 +134,6 @@ def _demo_design_ctx(request, tenant):
     }
 
 
-_INK_DARK = "#111827"
-_INK_LIGHT = "#ffffff"
-
-
 def _rel_luminance(hex_color: str) -> float:
     """Относительная яркость WCAG 2.x — общая функция `apps.core.colors` (PH-12b)."""
     from apps.core import colors
