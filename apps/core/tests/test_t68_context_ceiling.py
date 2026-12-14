@@ -357,6 +357,13 @@ def test_worker_ceiling_lets_the_usual_commit_forms_through(command):
         "git commit -F - <<'EOF' > /tmp/x\nmsg\nEOF",
         "git commit -F - <<EOF\n$(touch /tmp/x)\nEOF",
         "git commit -F - <<-'EOF'\nmsg\n\tEOF\ntouch /tmp/x",
+        # ревью 25-B2 HIGH-2/3: тело `$(cat <<'EOF' …)` до первого разделителя; `-c` после `-C`
+        "git commit -m \"$(cat <<'EOF'\nx\nEOF\ntouch apps/pwn.py\nEOF\n)\"",
+        "git commit -m \"$(cat <<-'EOF'\nx\n\tEOF\ntouch apps/pwn.py\nEOF\n)\"",
+        "git commit -F - <<'EOF' && python3 -c \"open('apps/x.py','w').write('1')\"\nmsg\nEOF",
+        "git -C . -c 'core.fsmonitor=touch${IFS}pwn5' status",
+        "git -C . --config-env=core.fsmonitor=X status",
+        "git stash pop",
         # heredoc не у коммита
         "git add -A && cat > apps/core/x.py <<'EOF'\nx\nEOF",
         # подстановка не `cat` своего heredoc с кавычками — исполняет код

@@ -420,7 +420,9 @@ def _writes(command: str) -> bool:
 
 #: T-68.1: тело heredoc с кавычками у разделителя — текст без подстановок (`-m "$(cat <<'EOF' … EOF)"`)
 _HEREDOC_DOC = re.compile(r"<<-?\s*(['\"])(\w+)\1")
-_MSG_SUBST = re.compile(r"\$\(cat\s+<<-?\s*(['\"])(\w+)\1\n.*?\n\2\n\s*\)", re.S)
+_MSG_SUBST = re.compile(  # тело — до ПЕРВОЙ строки-разделителя (как bash; ревью 25-B2 HIGH-2)
+    r"\$\(cat\s+<<-?\s*(['\"])(\w+)\1\n(?:(?!\t*\2\n)[^\n]*\n)*?\t*\2\n\s*\)"
+)
 
 
 def _commit_heredoc(command: str):
@@ -442,6 +444,18 @@ def _commit_heredoc(command: str):
     return head + " " + line, not rest.strip() or git_only(rest)
 
 
+def _git_config(tokens: list[str]) -> bool:
+    """Глобальная опция конфига git до подкоманды (`git -C . -c core.fsmonitor=… status` исполняет
+    команду; ревью 25-B2 HIGH-3): `-c`, `--config-env`, `--exec-path`."""
+    i = 1
+    while i < len(tokens) and tokens[i].startswith("-"):
+        tok = tokens[i]
+        if tok.startswith(("-c", "--config-env", "--exec-path")):
+            return True
+        i += 2 if tok == "-C" else 1
+    return False
+
+
 def git_only(command: str) -> bool:
     """Только git (сохранить и посмотреть состояние) и безвредные фильтры его вывода; запись файла,
     `git -c` и `--output` — нет (иначе потолок обходится `cat > файл`, ревью T-68 HIGH).
@@ -452,9 +466,11 @@ def git_only(command: str) -> bool:
         return False
     for tokens in _segments(command):
         if tokens[0] == "git" and (
-            "-c" in tokens[1:3] or any(t.startswith("--output") for t in tokens)
+            _git_config(tokens) or any(t.startswith("--output") for t in tokens)
         ):
             return False
+        if tokens[:3] == ["git", "stash", "pop"] or tokens[:3] == ["git", "stash", "apply"]:
+            return False  # переписывает рабочие файлы вне `docs/` (ревью 25-B2 LOW)
         if not (_GIT_ONLY.match(" ".join(tokens)) or tokens[0] in _FILTERS):
             return False
     return True
