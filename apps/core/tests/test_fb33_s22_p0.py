@@ -394,16 +394,33 @@ C3_FILES = (
 )
 
 
+# 26j (стопка 26): отзывы стоят на кремовом фоне Look (`#f6f2e7`), там amber-700 — 4,49:1;
+# звёзды и средняя в файлах отзывов подняты до amber-800 (в тёмной теме .text-amber-800 -> #fde68a)
+STARS_800 = {
+    "storefront/reviews.html",
+    "storefront/sections/_reviews.html",
+    "storefront/_review_card.html",
+}
+
+
+def _star_shade(rel):
+    return "text-amber-800" if rel in STARS_800 else "text-amber-700"
+
+
 def test_22c3_rating_stars_in_slice_files_are_amber_700():
     """22c3: звёзды рейтинга — графика с информацией (WCAG 1.4.11, >= 3:1): amber-700
-    (5,0:1 на белом, 3,5:1 на тёмной карточке; в тёмной теме .text-amber-700 -> #fcd34d)."""
+    (5,0:1 на белом, 3,5:1 на тёмной карточке; в тёмной теме .text-amber-700 -> #fcd34d);
+    26j: файлы отзывов (STARS_800) — amber-800, amber-700 там больше нет."""
     for rel in C3_FILES:
         text = _read(rel)
+        shade = _star_shade(rel)
         assert not AMBER.search(text), rel
-        assert "text-amber-700" in text, rel
+        assert shade in text, rel
+        if rel in STARS_800:
+            assert "text-amber-700" not in text, rel
         for line in text.splitlines():
             if 'aria-label="{{ r.rating }}/5"' in line:
-                assert "text-amber-700" in line, f"{rel}: {line.strip()}"
+                assert shade in line, f"{rel}: {line.strip()}"
 
 
 C4_FILES = (
@@ -419,11 +436,12 @@ C4_FILES = (
 
 
 def test_22c4_rating_stars_in_slice_files_are_amber_700():
-    """22c4: звёзды рейтинга в детальных страницах — amber-700 (WCAG 1.4.11, §11 №3)."""
+    """22c4: звёзды рейтинга в детальных страницах — amber-700 (WCAG 1.4.11, §11 №3);
+    26j: карточка отзыва — amber-800."""
     for rel in C4_FILES:
         text = _read(rel)
         assert not AMBER.search(text), rel
-        assert "text-amber-700" in text, rel
+        assert _star_shade(rel) in text, rel
 
 
 # ревью 22c3 (MEDIUM): строка со звездой — любой «★» или `.stars` (в т.ч. `{{ t.stars|stars }}`,
@@ -434,14 +452,17 @@ TEXT_AMBER = re.compile(r"(?<![\w-])text-(?:amber|yellow)-(\d+)")
 
 def test_22c_every_star_line_on_storefront_is_amber_700():
     """22c3/22c4 (ревью): построчно — каждая строка витрины со звездой рейтинга и янтарным
-    текстом несёт text-amber-700; бейджи `bg-amber-400 text-amber-950` (тёмный на светлом) — ок."""
+    текстом несёт text-amber-700; бейджи `bg-amber-400 text-amber-950` (тёмный на светлом) — ок.
+    26j: в файлах отзывов (STARS_800) — только amber-800."""
     bad = []
     for path in sorted((TPL / "storefront").rglob("*.html")):
+        rel = f"storefront/{path.relative_to(TPL / 'storefront').as_posix()}"
+        want = {"800"} if rel in STARS_800 else {"700"}
         for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
             if not STAR_LINE.search(line):
                 continue
             shades = set(TEXT_AMBER.findall(line)) - {"950"}
-            if shades and shades != {"700"}:
+            if shades and shades != want:
                 bad.append(f"{path.relative_to(TPL)}:{n}")
     assert not bad, bad
 
