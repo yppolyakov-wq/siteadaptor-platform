@@ -218,7 +218,6 @@ def test_mail_failure_after_adopting_is_healed_by_the_webhook_retry(kind, monkey
     _hook(kind, deal)
     assert _email_of(deal) == PAYER
     assert any(r.levelname == "ERROR" for r in caplog.records)
-    assert not _customer_mails(kind, deal).exists()
     monkeypatch.setattr(payment_holds, "_enqueue_customer_mail", real)
     _hook(kind, deal)
     assert _customer_mails(kind, deal).exists()

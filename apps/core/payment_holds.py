@@ -564,8 +564,14 @@ def customer_mailed(kind: str, obj) -> bool:
 
 
 def catch_up_customer_mails(kind: str, obj, event: str) -> None:
-    """FB-33 25f: письмо, не ушедшее без адреса, — после записи адреса из Stripe."""
-    _enqueue_customer_mail(kind, obj, event)
+    """FB-33 25f: письмо, не ушедшее без адреса, — после записи адреса из Stripe.
+
+    Ревью 25-B2: сбой письма не держит авто-confirm, синк предоплаты и книгу доплаты (иначе 500
+    вебхука до отказа Stripe) — ERROR в лог; следующий вебхук сделки догонит письмо."""
+    try:
+        _enqueue_customer_mail(kind, obj, event)
+    except Exception:
+        logger.exception("payer mail catch-up failed: %s %s %s", kind, obj.pk, event)
 
 
 def should_catch_up(kind: str, obj, adopt: str) -> bool:
@@ -656,7 +662,7 @@ def mark_deal_paid(
         # прежний dedupe_key; письмо «confirmed» при авто-confirm шлёт и сама машина).
         adopt = adopt_payer_email(obj, payer_email)
         catch_up = should_catch_up(kind, obj, adopt)
-        if catch_up:
+        if catch_up and obj.status == model.STATUS_PENDING:  # «по состоянию» (ревью 25-B2)
             catch_up_customer_mails(kind, obj, "created")
         # Авто-подтверждение, если вид не требует ручной проверки (анти-фрод).
         if not manual_confirm(obj) and obj.status == model.STATUS_PENDING:

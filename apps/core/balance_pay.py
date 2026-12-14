@@ -246,15 +246,22 @@ def _adopt_after_balance(schema: str, kind: str, deal_id, payer_email) -> None:
 
     from apps.core import payment_holds, transactions
 
-    with schema_context(schema):
-        obj = transactions.model_for(kind).objects.filter(pk=deal_id).first()
-        if obj is None:
-            return
-        adopt = payment_holds.adopt_payer_email(obj, payer_email)
-        if payment_holds.should_catch_up(kind, obj, adopt):
-            payment_holds.catch_up_customer_mails(kind, obj, "created")
-            if obj.status == "confirmed":
+    # Ревью 25-B2 HIGH: шаг до книги — сбой адреса или письма не держит запись платежа.
+    try:
+        with schema_context(schema):
+            obj = transactions.model_for(kind).objects.filter(pk=deal_id).first()
+            if obj is None:
+                return
+            adopt = payment_holds.adopt_payer_email(obj, payer_email)
+            if not payment_holds.should_catch_up(kind, obj, adopt):
+                return
+            # «по состоянию»: «created» — только ожидающей; подтверждённой — её письмо
+            if obj.status == "pending":
+                payment_holds.catch_up_customer_mails(kind, obj, "created")
+            elif obj.status == "confirmed":
                 payment_holds.catch_up_customer_mails(kind, obj, "confirmed")
+    except Exception:
+        logger.exception("deal_balance: payer email/mails failed %s %s", kind, deal_id)
 
 
 def _notify_owner(
