@@ -233,3 +233,4 @@
 ## Диспетчер №9 `session_01L61ZS58Wy8fbYEQ3pi6YXb` (с 2026-12-14 ~09:35)
 - T-70 извещена: отчёт — №9. Ждём отчёт T-70 → CI верхушки → слово свода владельца → свод.
 - T-70 ПУШНУТА (со слов): `claude/t70-guard-rules` @ `571df77` (содержит 70042de, ddbcb29; проверено). fail-closed agent-guard над потолком + фильтры не читают пути вне проекта; модель угроз в project-memory §1; правило «второй HIGH подряд — смена подхода» (sa-increment, review-checklist в.57); plan_check якорь .po. Ревью: 0 CRIT/HIGH, MEDIUM исправлены, LOW → roadmap `T-70-low`. 3,71 $. CI run 49257202549 — ждём.
+- CI 571df77 run 49257202549 SUCCESS (проверено №9), FF от main ок. Ждёт слова свода владельца.
