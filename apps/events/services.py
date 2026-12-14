@@ -742,15 +742,30 @@ def cancel_event_tickets_pass(
                 summary["rest"],
                 exc_info=True,
             )
+    return finish_with_rest(event, tenant, failed=summary["failed"], carry=summary)
+
+
+def finish_with_rest(event, tenant, *, failed=(), carry=None) -> dict:
+    """FB-33 27d: цепочка проходов остановлена (потолок, сбой постановки, падение прохода) —
+    сводка владельцу с тем, что есть; неотменённые билеты — в «manuell prüfen»."""
     from apps.core import status_registry
 
+    carry = carry or {}
+    failed = [_json_pk(pk) for pk in failed]
     active = set(status_registry.active_statuses_for("ticket", tenant)) - {Ticket.STATUS_ATTENDED}
-    summary["manual"] = summary["manual"] + list(
-        event.tickets.filter(status__in=active)
-        .exclude(pk__in=summary["failed"])
-        .order_by("pk")
-        .values_list("reference_code", flat=True)
-    )
+    summary = {
+        "cancelled": int(carry.get("cancelled") or 0),
+        "refunded": int(carry.get("refunded") or 0),
+        "manual": list(carry.get("manual") or [])
+        + list(
+            event.tickets.filter(status__in=active)
+            .exclude(pk__in=failed)
+            .order_by("pk")
+            .values_list("reference_code", flat=True)
+        ),
+        "failed": failed,
+        "rest": 0,
+    }
     _notify_owner_event_cancelled(event, summary, tenant)
     return summary
 
@@ -764,8 +779,16 @@ def _notify_owner_event_cancelled(event, summary, tenant) -> None:
 
     from apps.notifications.services import email_locale, notify
 
+    log = logging.getLogger(__name__)
     recipient = (getattr(tenant, "owner_email", "") or "").strip()
     if not recipient:
+        # ревью 27-A2: сводка — единственный список ручных возвратов; без адреса — громко
+        if summary["manual"]:
+            log.error(
+                "event cancel summary: no owner email event=%s manual=%s",
+                event.pk,
+                len(summary["manual"]),
+            )
         return
     with translation.override(email_locale()):
         subject = _("Veranstaltung abgesagt: %(title)s") % {"title": event.title}
@@ -791,7 +814,12 @@ def _notify_owner_event_cancelled(event, summary, tenant) -> None:
             body=body,
         )
     except Exception:  # noqa: BLE001 — сводка не валит отмену
-        logging.getLogger(__name__).warning("event cancel summary not sent", exc_info=True)
+        log.error(
+            "event cancel summary not sent event=%s manual=%s",
+            event.pk,
+            len(summary["manual"]),
+            exc_info=True,
+        )
 
 
 # --- KA-12 T-4b: перенос билета на другую дату той же серии/тура -----------------

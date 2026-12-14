@@ -88,6 +88,17 @@ def create_installment_plan(
                 tenant_schema=tenant_schema,
             )
             answered_without_mandate = not (customer_id and payment_method_id)
+        except connect.MandateMismatch as exc:
+            # ревью 27-A2: чужой билет/схема/вид — ответ окончательный, отметка сразу (как
+            # в проходе); ещё не `succeeded` — дочитает проход.
+            answered_without_mandate = exc.final
+            logger.log(
+                logging.ERROR if exc.final else logging.WARNING,
+                "event installment: mandate mismatch (schema=%s ticket=%s): %s",
+                tenant_schema,
+                ticket_id,
+                exc,
+            )
         except stripe.error.InvalidRequestError as exc:
             answered_without_mandate = (getattr(exc, "code", "") or "") == "resource_missing"
             logger.warning(

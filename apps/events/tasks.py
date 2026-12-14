@@ -4,6 +4,8 @@
 БД-дедуп Notification). Дата-гранулярность → ежедневный прогон по всем схемам.
 """
 
+import logging
+
 from celery import shared_task
 from django.conf import settings
 from django.db.models.functions import Coalesce
@@ -14,6 +16,8 @@ from apps.core import tenant_iter
 
 from .models import Event, Ticket
 from .notifications import enqueue_ticket_email
+
+logger = logging.getLogger(__name__)
 
 
 def _iter_tenant_schemas():
@@ -192,15 +196,30 @@ def cancel_event_tickets(
         if event is None or event.status != Event.STATUS_CANCELLED:
             return {"skipped": True}
         actor = get_user_model().objects.filter(pk=actor_id).first() if actor_id else None
-        return services.cancel_event_tickets_pass(
-            event,
-            actor=actor,
-            tenant=tenant,
-            pass_no=pass_no,
-            failed=list(failed or ()),
-            carry=carry,
-            schedule=schedule,
-        )
+        try:
+            return services.cancel_event_tickets_pass(
+                event,
+                actor=actor,
+                tenant=tenant,
+                pass_no=pass_no,
+                failed=list(failed or ()),
+                carry=carry,
+                schedule=schedule,
+            )
+        except Exception:  # noqa: BLE001 — ревью 27-A2: цепочка не обрывается молча
+            # Проход упал вне перехвата по билету (БД, реестр статусов): повтор безопасен —
+            # билет перечитывается под блокировкой, возврат захватывается условным UPDATE.
+            # Номер прохода растёт — потолок держит; на потолке — сводка с остатком.
+            logger.error("event cancel: pass %s crashed event=%s", pass_no, event_id, exc_info=True)
+            next_kw = {"pass_no": pass_no + 1, "failed": list(failed or ()), "carry": carry}
+            if pass_no < services.CANCEL_PASSES_MAX:
+                try:
+                    schedule(next_kw)
+                    return {"requeued": True}
+                except Exception:  # noqa: BLE001 — брокер недоступен
+                    logger.error("event cancel: retry not queued event=%s", event_id, exc_info=True)
+            services.finish_with_rest(event, tenant, failed=failed, carry=carry)
+            return {"crashed": True}
 
 
 def check_due_min_participants(now=None) -> int:
