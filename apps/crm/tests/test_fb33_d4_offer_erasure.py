@@ -225,7 +225,7 @@ def test_open_unlinked_offer_blocks_erasure(link):
     assert dsgvo.erasure_blockers(customer)
     with pytest.raises(dsgvo.ErasureBlocked) as exc:
         dsgvo.erase_customer(customer)
-    assert "offenes Angebot" in str(exc.value)
+    assert "offenes angebot" in str(exc.value).lower()
     customer.refresh_from_db()
     offer.refresh_from_db()
     assert customer.name == "Erika Muster" and customer.email == "erika@example.com"
@@ -248,7 +248,7 @@ def test_cli_email_without_card_open_offer_blocks():
     from django.core.management.base import CommandError
 
     offer = _offer(status="open")
-    with pytest.raises(CommandError, match="offenes Angebot"):
+    with pytest.raises(CommandError, match="(?i)offenes Angebot"):
         _cli("--email", "erika@example.com", "--delete")
     offer.refresh_from_db()
     assert offer.customer_name == "Erika Muster" and offer.note

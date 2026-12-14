@@ -276,6 +276,20 @@ def note_add(request, pk):
 # --- KA-12 E6.1: запрос клиента по DSGVO (только владелец) ------------------------
 
 
+def _visible_blockers(user, blockers) -> list:
+    """FB-33 27g: ссылка причины (тред предложения) — только при праве на её экран."""
+    from apps.core import view_perms
+
+    from .dsgvo import Blocker
+
+    return [
+        Blocker(str(b))
+        if getattr(b, "url", "") and not view_perms.allowed_quiet(user, b.view_name)
+        else b
+        for b in blockers
+    ]
+
+
 @login_required
 @perm_required("kunden.dsgvo")
 def customer_dsgvo(request, pk):
@@ -290,7 +304,7 @@ def customer_dsgvo(request, pk):
         {
             "nav": "crm",
             "customer": customer,
-            "blockers": dsgvo.erasure_blockers(customer, tenant),
+            "blockers": _visible_blockers(request.user, dsgvo.erasure_blockers(customer, tenant)),
             "kept": list(dsgvo.KEPT_REASONS.values()),
             "anonymized": customer.name == dsgvo.ANONYMIZED_NAME and not customer.email,
         },

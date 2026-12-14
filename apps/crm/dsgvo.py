@@ -336,27 +336,78 @@ def erasure_blockers(customer, tenant=None) -> list:
 
     blocked = Customer.objects.filter(pk=customer.pk).filter(open_deal_q(tenant)).exists()
     # FB-33 D4 (владелец: «блокировать так же»): открытое предложение без FK, которое
-    # `_unlinked_offers` относит к клиенту, держит стирание, как предложение по FK
-    if not blocked and not _live_unlinked_offer(customer.email, customer):
-        return []
-    return list(_BLOCKED)
+    # `_unlinked_offers` относит к клиенту, держит стирание, как предложение по FK.
+    # 27g: такое предложение не видно в карточке клиента — причина называет его сама.
+    offers = _offer_blockers(_live_unlinked_offers(customer.email, customer))
+    return (list(_BLOCKED) if blocked else []) + offers
 
 
 def email_erasure_blockers(email) -> list:
     """Блокер для адреса без карточки (CLI): живое предложение без FK по адресу."""
-    return list(_BLOCKED) if _live_unlinked_offer(email) else []
+    return _offer_blockers(_live_unlinked_offers(email))
 
 
-def _live_unlinked_offer(email, customer=None) -> bool:
+def _live_unlinked_offers(email, customer=None):
     from django.apps import apps as django_apps
 
     from apps.promotions.tasks import live_offer_q
 
     ids = [pk for pks in _unlinked_offers(email, customer).values() for pk in pks]
     if not ids:
-        return False
+        return []
     Offer = django_apps.get_model("orders.Offer")
-    return Offer.objects.filter(live_offer_q(), pk__in=ids).exists()
+    return list(
+        Offer.objects.filter(live_offer_q(), pk__in=ids)
+        .prefetch_related("lines")
+        .order_by("created_at")
+    )
+
+
+class Blocker(str):
+    """Причина блокера (строка — для CLI и `ErasureBlocked`) и, если есть, ссылка в кабинет.
+
+    FB-33 27g: ссылку экран DSGVO показывает только сотруднику с правом на её экран."""
+
+    url = ""
+    view_name = ""
+
+    def __new__(cls, text, url="", view_name=""):
+        obj = super().__new__(cls, text)
+        obj.url, obj.view_name = url, view_name
+        return obj
+
+
+def _offer_blockers(offers) -> list:
+    """FB-33 27g (ответ владельца 5 — A): у предложения нет номера и страницы кабинета —
+    причина называет дату и сумму, ведёт в переписку (тред жив), а без срока — подсказка.
+    Публичный `token` (ссылка клиента) в причину не идёт никогда."""
+    from django.urls import NoReverseMatch, reverse
+    from django.utils import formats
+    from django.utils.translation import gettext
+
+    from apps.core.form_fields import format_money
+
+    out = []
+    for offer in offers:
+        text = gettext(
+            "Offenes Angebot vom %(date)s über %(amount)s ohne Kundenkarte — bitte zuerst "
+            "zurückziehen oder abschließen."
+        ) % {
+            "date": formats.date_format(timezone.localtime(offer.created_at), "SHORT_DATE_FORMAT"),
+            "amount": f"{format_money(offer.total)} {offer.currency}",
+        }
+        if offer.valid_until is None:
+            text += " " + gettext(
+                "Das Angebot hat kein Ablaufdatum — bitte im Gespräch zurückziehen."
+            )
+        url = ""
+        if offer.conversation_id:
+            try:
+                url = reverse("inbox:thread", args=[offer.conversation_id])
+            except NoReverseMatch:  # CLI без urlconf бизнеса — причина без ссылки
+                url = ""
+        out.append(Blocker(text, url=url, view_name="inbox:thread" if url else ""))
+    return out
 
 
 _BLOCKED = [

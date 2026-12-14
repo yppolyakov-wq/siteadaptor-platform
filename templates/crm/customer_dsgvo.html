@@ -24,7 +24,7 @@
     {% if anonymized %}
       <p class="text-sm text-green-700">{% trans "Die personenbezogenen Daten des Kunden wurden gelöscht." %}</p>
     {% elif blockers %}
-      {% for reason in blockers %}<p class="text-sm text-amber-700" data-dsgvo-blocked>{{ reason }}</p>{% endfor %}
+      {% for reason in blockers %}<p class="text-sm text-amber-700" data-dsgvo-blocked>{% if reason.url %}<a href="{{ reason.url }}" class="underline">{{ reason }}</a>{% else %}{{ reason }}{% endif %}</p>{% endfor %}
     {% else %}
       <p class="text-sm text-gray-600">{% trans "Name, E-Mail, Telefon, Notizen, Nachrichten und Adressen werden entfernt. Das kann nicht rückgängig gemacht werden." %}</p>
       <form method="post" action="{% url 'crm:customer-dsgvo-erase' customer.pk %}" class="space-y-2">
