@@ -698,6 +698,10 @@ def test_t70_filters_do_not_read_outside_the_project(command):
         "grep -n T-70 docs/task-catalog.md",
         "git diff --stat origin/main | tail -1",
         "echo /etc/passwd",
+        # ревью T-70 MEDIUM: шаблон grep и разделитель cut со `/` — не путь
+        "git log --oneline -3 | cut -d/ -f2",
+        "git diff --stat | grep /tests/",
+        "grep -rn /api/ apps",
     ],
 )
 def test_t70_filters_still_read_the_project(command):

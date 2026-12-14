@@ -766,14 +766,16 @@ _ARG_PATH = re.compile(r"^(?:--[A-Za-z-]+=|-[A-Za-z]+(?=/))?(.*)$")
 
 
 def _filter_reads_project(args: list[str], here: bool) -> bool:
-    """T-70 (ревью T-68.3 LOW-1): фильтр читает только файлы проекта — абсолютный путь вне проекта и
-    `..` — отказ; папка оболочки вне проекта — без аргументов-не-опций (относительный путь — от неё)."""
+    """T-70 (ревью T-68.3 LOW-1): фильтр читает только файлы проекта — существующий абсолютный путь вне
+    проекта и `..` — отказ; папка оболочки вне проекта — без аргументов-не-опций (относительный путь — от неё)."""
     for arg in args:
         path = _ARG_PATH.match(arg).group(1)
         if ".." in re.split(r"[/=]", arg):
             return False
-        if path.startswith("/") and not _inside_project(path):
-            return False
+        # существующий путь вне проекта; `/api/` у grep и `-d/` у cut — шаблон, а не путь (ревью T-70 MEDIUM)
+        if path.startswith("/") and path != "/" and os.path.lexists(path):
+            if not _inside_project(path):
+                return False
         if not here and not arg.startswith("-"):
             return False
     return True
