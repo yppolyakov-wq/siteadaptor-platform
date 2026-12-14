@@ -35,6 +35,23 @@ def _epoch_to_dt(epoch):
     return datetime.fromtimestamp(int(epoch), tz=UTC)
 
 
+def _period_end(obj: dict):
+    """FB-33 26a: конец оплаченного периода подписки. До API `2025-03-31.basil` — верхний
+    уровень `current_period_end`; с basil — у позиций `items.data[]` (берём самый поздний).
+    Версию задаёт эндпоинт вебхука в Dashboard, код читает оба формата."""
+    top = obj.get("current_period_end")
+    if top:
+        return top
+    items = obj.get("items")
+    rows = (items.get("data") if isinstance(items, dict) else None) or []
+    ends = [
+        int(row["current_period_end"])
+        for row in rows
+        if isinstance(row, dict) and row.get("current_period_end")
+    ]
+    return max(ends) if ends else None
+
+
 def _tenant_from_object(obj: dict) -> Tenant | None:
     customer_id = obj.get("customer")
     if not customer_id and obj.get("object") == "customer":
@@ -409,7 +426,7 @@ def handle_event(event_type: str, obj: dict, account: str = "", event_id: str = 
         services.mark_past_due(tenant)
     elif event_type in ("customer.subscription.updated", "customer.subscription.deleted"):
         status = obj.get("status")
-        ends_at = _epoch_to_dt(obj.get("current_period_end"))
+        ends_at = _epoch_to_dt(_period_end(obj))
         if event_type.endswith("deleted") or status in (
             "past_due",
             "unpaid",
@@ -418,6 +435,15 @@ def handle_event(event_type: str, obj: dict, account: str = "", event_id: str = 
         ):
             services.mark_past_due(tenant)
         elif status in ("active", "trialing"):
+            if ends_at is None:
+                # FB-33 26a: дату конца не нашли ни в одном формате — прежнюю не трогаем
+                logger.warning(
+                    "stripe webhook %s: subscription %s without current_period_end — "
+                    "subscription_ends_at of tenant %s unchanged",
+                    event_type,
+                    obj.get("id") or "?",
+                    tenant.pk,
+                )
             services.activate_subscription(tenant, ends_at=ends_at)
 
 

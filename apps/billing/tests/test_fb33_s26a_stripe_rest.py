@@ -23,8 +23,6 @@ from apps.tenants.tests.factories import TenantFactory
 CONNECT = Path(__file__).resolve().parents[1] / "connect.py"
 #: имена своих словарей, на которых `.get(` законен (не ответы SDK)
 OWN_DICTS = {"table"}
-#: замок до кода (снимается срезом 26a)
-TODO_26A = pytest.mark.xfail(strict=True, reason="26a — до кода")
 
 
 def test_connect_reads_sdk_responses_without_dot_get():
@@ -42,7 +40,6 @@ def test_connect_reads_sdk_responses_without_dot_get():
     assert not bad, f"`.get(` на ответе Stripe SDK — читать через `_val`: {bad}"
 
 
-@TODO_26A
 def test_order_checkout_without_session_id_warns(caplog):
     from apps.orders import payments
 
@@ -53,7 +50,6 @@ def test_order_checkout_without_session_id_warns(caplog):
     assert "shop9" in text and "7" in text and "session" in text
 
 
-@TODO_26A
 @pytest.mark.django_db
 def test_subscription_updated_basil_period_end_in_items():
     tenant = TenantFactory(subscription_status=PAST_DUE, stripe_customer_id="cus_b")
@@ -91,7 +87,6 @@ def test_subscription_updated_top_level_period_end_wins():
     assert tenant.subscription_ends_at == datetime.fromtimestamp(1893456000, tz=UTC)
 
 
-@TODO_26A
 @pytest.mark.django_db
 def test_subscription_updated_active_without_date_warns_and_keeps_date(caplog):
     old = datetime(2030, 1, 1, tzinfo=UTC)

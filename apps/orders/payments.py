@@ -316,9 +316,17 @@ def _remember_session(order, session_id: str, connect_id: str, *, schema: str = 
     from django.core.cache import cache
     from django.db import connection
 
+    schema = schema or connection.schema_name
     if not session_id:
+        # FB-33 26a: Stripe вернул сессию без id — закрыть её при отмене заказа нельзя
+        logger.warning(
+            "order %s (schema=%s): checkout session without id — not remembered, "
+            "it closes by its own expiry",
+            order.pk,
+            schema,
+        )
         return
-    key = _sessions_key(schema or connection.schema_name, order.pk)
+    key = _sessions_key(schema, order.pk)
     ttl = _sessions_ttl()
     try:
         cache.add(f"{key}:n", 0, ttl)
