@@ -433,6 +433,13 @@ def test_worker_session_over_the_ceiling_may_commit_the_handover(tmp_path, child
         "cat <>/tmp/newfile",
         "git diff --ext-diff",
         "git log -p --textconv",
+        # повтор ревью T-68.2 (HIGH-1): `<<`/`$(cat <<` внутри кавычек — для bash не heredoc, «тело» исполняется
+        "git log --grep '$(cat <<'EOF'\n' ; touch /tmp/pwn #\nEOF\n)'",
+        "git commit -F - -m '<<'EOF''\ntouch /tmp/pwn\nEOF",
+        # повтор ревью T-68.2 (HIGH-2): `cd` вне проекта — чужой `.git/config`
+        "cd /tmp/x && git status",
+        "cd .. && git diff",
+        "cd /home/user/siteadaptor-platform && git -C ../x status",
     ],
 )
 def test_t68_2_ceiling_whitelist_refuses(command):
