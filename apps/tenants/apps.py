@@ -30,7 +30,15 @@ class TenantsConfig(AppConfig):
 
 def _bump_storefront_cache_on_config_save(sender, instance, update_fields, **kwargs):
     """SE-5a: сброс кэша витрины при сохранении site_config (см. ready())."""
-    if update_fields and "site_config" in update_fields:
-        from apps.core.pagecache import bump_storefront_cache
+    if not (update_fields and "site_config" in update_fields):
+        return
+    from django.db import transaction
 
-        bump_storefront_cache(instance.schema_name)
+    from apps.core import pagecache
+
+    schema = instance.schema_name
+    # FB-33 26f (24B-3): сброс СРАЗУ (читатели вне транзакции и тесты в ней видят новое) и ЕЩЁ РАЗ после
+    # коммита — внутри `atomic` чужой запрос мог успеть закэшировать СТАРЫЙ конфиг до записи. Сбой Redis
+    # 500 не даёт: `bump_storefront_cache` fail-open (лог), `robust` — страховка после коммита.
+    pagecache.bump_storefront_cache(schema)
+    transaction.on_commit(lambda: pagecache.bump_storefront_cache(schema), robust=True)

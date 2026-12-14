@@ -159,14 +159,15 @@ def test_26f_cache_bust_runs_on_commit_and_survives_redis_failure(
     monkeypatch.setattr(pagecache, "bump_storefront_cache", lambda schema: bumped.append(schema))
     with django_capture_on_commit_callbacks(execute=True) as callbacks:
         tenant.save(update_fields=["site_config", "updated_at"])
-        assert bumped == []  # внутри транзакции — ещё нет (окно старого кэша)
+        assert bumped == [tenant.schema_name]  # сразу — читатели вне транзакции
     assert len(callbacks) == 1
-    assert bumped == [tenant.schema_name]
+    assert bumped == [tenant.schema_name] * 2  # и после коммита — закрывает окно старого кэша
 
-    def boom(schema):
+    def boom(*args, **kwargs):
         raise ConnectionError("redis down")
 
-    monkeypatch.setattr(pagecache, "bump_storefront_cache", boom)
+    monkeypatch.undo()  # настоящий `bump_storefront_cache` (fail-open), падает сам Redis
+    monkeypatch.setattr(pagecache.cache, "set", boom)
     with django_capture_on_commit_callbacks(execute=True):
         tenant.save(update_fields=["site_config", "updated_at"])  # без 500 при записанном конфиге
     with django_capture_on_commit_callbacks(execute=True) as callbacks:
