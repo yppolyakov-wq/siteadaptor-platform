@@ -209,7 +209,7 @@ def wide_run(command: str, dirs_ok: bool = False, preflight_ok: bool = False) ->
 
 WARN_AT, STOP_AT, BAND = 200_000, 250_000, 10_000
 _GIT_ONLY = re.compile(
-    r"^git(?:\s+-[Cc]\s+\S+)*\s+(add|commit|push|status|diff|log|stash|show|branch)\b"
+    r"^git(?:\s+-[Cc]\s+\S+)*\s+(add|commit|push|status|diff|log|stash|show|branch|rev-parse|merge-base)\b"
 )
 OVER = (
     f"Отказ: контекст исполнителя выше {STOP_AT // 1000} тыс. токенов — потолок (T-43). Разрешён только git: "
@@ -418,10 +418,34 @@ def _writes(command: str) -> bool:
     return False
 
 
+#: T-68.1: тело heredoc с кавычками у разделителя — текст без подстановок (`-m "$(cat <<'EOF' … EOF)"`)
+_HEREDOC_DOC = re.compile(r"<<-?\s*(['\"]?)(\w+)\1")
+_MSG_SUBST = re.compile(r"\$\(cat\s+<<-?\s*(['\"])(\w+)\1\n.*?\n\2\n\s*\)", re.S)
+
+
+def _commit_heredoc(command: str):
+    """T-68.1: (команда без тела heredoc, ok). Тело — только у `git commit -F -` последним звеном перед
+    `<<` (`cd … && git add … && git commit -F - <<'EOF'`); то, что после разделителя, проверяется
+    отдельно (раньше хвост за heredoc не смотрели вовсе)."""
+    found = _HEREDOC_DOC.search(command)
+    if not found:
+        return command, True
+    head = command[: found.start()]
+    if not _COMMIT_FROM_STDIN.match(_SPLIT.split(head)[-1].strip()):
+        return head, False
+    tail = command[found.end() :]
+    end = re.search(rf"^\s*{re.escape(found.group(2))}\s*$", tail, re.M)
+    rest = tail[end.end() :] if end else ""
+    return head, not rest.strip() or git_only(rest)
+
+
 def git_only(command: str) -> bool:
     """Только git (сохранить и посмотреть состояние) и безвредные фильтры его вывода; запись файла,
-    `git -c` и `--output` — нет (иначе потолок обходится `cat > файл`, ревью T-68 HIGH)."""
-    if _writes(command):
+    `git -c` и `--output` — нет (иначе потолок обходится `cat > файл`, ревью T-68 HIGH).
+    T-68.1: обычные формы коммита (`cd … && git add … && git commit -F - <<'EOF'`,
+    `git commit -m "$(cat <<'EOF' … EOF)"`) — проходят: сессия 25-B не смогла закоммитить передачу."""
+    command, ok = _commit_heredoc(_MSG_SUBST.sub("MSG", command))
+    if not ok or _writes(command):
         return False
     for tokens in _segments(command):
         if tokens[0] == "git" and (

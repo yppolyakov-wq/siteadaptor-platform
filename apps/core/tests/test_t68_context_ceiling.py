@@ -327,3 +327,48 @@ def test_stack_close_skips_a_slice_done_elsewhere():
     sc = _load(ROOT / "scripts" / "stack_close.py", "stack_close")
     slices = _plan_check().parse(HEAD + "| 24h | — | `h.py` | — | 0 | `bc8d8bd` (сделан в 22g) |\n")
     assert sc.unmerged_slices(slices, "HEAD", ahead=lambda ref, b: None) == []
+
+
+# --- T-68.1: коммит передачи над потолком (сессия 25-B не смогла закоммитить) -------------------
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "cd /home/user/siteadaptor-platform && git add -A && git commit -q -F - <<'EOF'\nT-68.1: x\nEOF",
+        "git add docs/build-log.md && git commit -F - <<'EOF'\nT: передача > всё\nEOF",
+        "git commit -q -m \"$(cat <<'EOF'\nFB-33 25-B: передача §50\n\n`код` > x\nEOF\n)\"",
+        "cd /home/user/siteadaptor-platform && git commit -m \"$(cat <<'EOF'\nT\nEOF\n)\" && git push -u origin claude/x",
+        "git rev-parse HEAD",
+    ],
+)
+def test_worker_ceiling_lets_the_usual_commit_forms_through(command):
+    assert _guard().git_only(command)
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        # после тела heredoc — запись файла: не git
+        "git commit -q -F - <<'EOF'\nx\nEOF\ncat > apps/core/x.py <<'E2'\ny\nE2",
+        "git commit -F - <<'EOF'\nx\nEOF\necho 1 > apps/core/fsm.py",
+        # heredoc не у коммита
+        "git add -A && cat > apps/core/x.py <<'EOF'\nx\nEOF",
+        # подстановка не `cat` своего heredoc с кавычками — исполняет код
+        'git commit -m "$(cat <<EOF\n$(touch /tmp/pwn)\nEOF\n)"',
+        'git commit -m "$(sh -c id)"',
+    ],
+)
+def test_worker_ceiling_commit_forms_do_not_open_a_write(command):
+    assert not _guard().git_only(command)
+
+
+def test_worker_session_over_the_ceiling_may_commit_the_handover(tmp_path, child):
+    payload = {
+        **_session(tmp_path, 150_000, 190_000),
+        **_bash(
+            "cd /home/user/siteadaptor-platform && git add docs/ && git commit -q -F - <<'EOF'\n"
+            "FB-33 25-B: передача §50\nEOF"
+        ),
+    }
+    assert not _deny(_guard().decision(payload))
