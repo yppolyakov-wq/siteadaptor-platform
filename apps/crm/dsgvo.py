@@ -88,7 +88,11 @@ OWNER_MAIL_KEYS = {
     "jobs.Job": (("job", "pk"),),
     "booking.Booking": (("booking", "pk"),),
     "stays.StayBooking": (("stay", "pk"),),
-    "events.Ticket": (("ticket", "pk"), ("installment", "installment_plan__charges__id")),
+    "events.Ticket": (
+        ("ticket", "pk"),
+        ("installment", "installment_plan__charges__id"),
+        ("installment-plan", "installment_plan__id"),  # FB-33 26b: «нет мандата»
+    ),
     "promotions.Reservation": (("resv", "pk"),),
     "inbox.Conversation": (("inbox:conv", "pk"), ("inbox:msg", "messages__id")),
 }

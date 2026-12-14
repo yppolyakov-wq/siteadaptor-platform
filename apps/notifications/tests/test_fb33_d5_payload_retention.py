@@ -203,7 +203,8 @@ def _keys_installment(c):
     charge = InstallmentCharge.objects.create(
         plan=plan, sequence=2, due_date=timezone.localdate(), amount_cents=5000
     )
-    return [f"installment:{charge.id}:failed:owner"]
+    # FB-33 26b: письмо «нет мандата» — ключ на план
+    return [f"installment:{charge.id}:failed:owner", f"installment-plan:{plan.id}:no-mandate:owner"]
 
 
 def _keys_reservation(c):
