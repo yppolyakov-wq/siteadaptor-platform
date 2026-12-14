@@ -677,8 +677,8 @@
           if (isNaN(end)) { return; }
           el.setAttribute("data-cd-done", "");
           var lead = el.parentNode && el.parentNode.querySelector("[data-cd-js]");
-          if (lead) lead.hidden = false;
           var diff = Math.floor((end - Date.now()) / 1000);
+          if (lead) lead.hidden = diff <= 0;  // «Ends in» у истёкшего не показываем
           if (diff <= 0) { el.textContent = el.getAttribute("data-expired") || "—"; return; }
           var d = Math.floor(diff / 86400), h = Math.floor((diff % 86400) / 3600),
               m = Math.floor((diff % 3600) / 60), s = diff % 60;
