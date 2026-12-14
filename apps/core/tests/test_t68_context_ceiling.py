@@ -713,3 +713,100 @@ def test_t70_filter_with_a_file_needs_the_shell_inside_the_project():
     assert not m.git_only("cat passwd", cwd="/etc")
     assert m.git_only("echo ok", cwd="/etc")
     assert m.git_only(f"cd {ROOT} && cat docs/build-log.md", cwd="/etc")
+
+
+# --- T-68.4: рабочая сессия над потолком не могла сохранить сделанное ----------------------------
+
+_T684_MSG = "FB-33 26-B: «срез» `x` $y (26d)\n\nCo-Authored-By: Claude <noreply@anthropic.com>"
+_T684_PASS = [
+    "git status",
+    "git log --oneline -3",
+    "git push -u origin claude/fb33-stack26",
+    "git push -u origin claude/fb33-stack26 2>&1 | tail -5",
+    "cd {root} && git add docs/a.md apps/x.py && git commit -m \"$(cat <<'EOF'\n"
+    + _T684_MSG
+    + '\nEOF\n)" && git push -u origin claude/t68-4 2>&1 | tail -3',
+    "cd {root} && git add docs/a.md && git commit -F - <<'EOF'\n" + _T684_MSG + "\nEOF",
+    "cd {root}/ && git status",
+    # безвредные формы, на которых сессия 26-B получала отказ и решала, что закрыто всё
+    "git status 2>/dev/null",
+    "git push -u origin claude/x 2>/dev/null | tail -3",
+    "git commit -a -m 'T-68.4: x'",
+    "git commit -am 'T-68.4: x'",
+    "git commit --all -q -m x",
+    "git branch --show-current",
+]
+
+
+@pytest.mark.parametrize("command", _T684_PASS)
+@pytest.mark.parametrize("cwd", [None, "{root}", "{root}/docs"])
+def test_t684_save_forms_pass_the_ceiling(child, tmp_path, command, cwd):
+    root = str(ROOT)
+    m = _guard()
+    payload = _session(tmp_path, 181_000, 184_000) | _bash(command.format(root=root))
+    payload["cwd"] = cwd.format(root=root) if cwd else None
+    assert not _deny(m.decision(payload)), command
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "git status > apps/core/x.py",
+        "git status 2>apps/core/x.py",
+        "git status >/dev/null.py",
+        "git status >/dev/nullx",
+        "git status 2>/dev/null/../../apps/x.py",
+        "git commit -am",
+        "git commit -amx",
+        "git commit -aF /etc/passwd",
+        "git commit -a --no-verify -m x",
+        "git -c core.hooksPath=/tmp commit -am x",
+        "git branch -D main",
+        "git branch --show-current x",
+        "git branch --show-current > apps/x.py",
+        "cd /tmp && git status",
+        "git -C /tmp status",
+        "uv run pytest apps/core",
+    ],
+)
+def test_t684_bypasses_stay_closed(child, tmp_path, command):
+    payload = _session(tmp_path, 181_000, 184_000) | _bash(command)
+    payload["cwd"] = str(ROOT)
+    assert _deny(_guard().decision(payload)), command
+
+
+@pytest.mark.parametrize(
+    "command", ['git log --oneline -3 | grep "a\nb"', 'git log | tail " EOF\n)"']
+)
+def test_t684_newline_in_filter_argument_is_parsed_not_a_crash(child, tmp_path, command):
+    """Перевод строки в аргументе фильтра ронял `_filter_reads_project` (AttributeError) — над потолком
+    сбой давал отказ CRASH_OVER. В проекте — пропуск; папка оболочки вне проекта — отказ, не сбой."""
+    m = _guard()
+    assert m.git_only(command, str(ROOT)) is True
+    assert m.git_only(command, "/etc") is False
+    payload = _session(tmp_path, 181_000, 184_000) | _bash(command)
+    payload["cwd"] = str(ROOT)
+    assert not _deny(m.decision(payload))
+
+
+#: формы, которые текст отказа называет проходящими, — каждая обязана пройти (ревью T-68.4 MEDIUM-2)
+_T684_PROMISED = {
+    "cd <абсолютный путь проекта> && …": "cd {root} && git status",
+    "git status|diff|log|show|branch": "git status && git diff && git log && git show",
+    "branch --show-current": "git branch --show-current",
+    "git add <пути без * и ?>": "git add docs/a.md",
+    "git commit [-a] -m '…'": "git commit -a -m 'x'",
+    "git commit -m \\\"$(cat <<'EOF'": "git commit -m \"$(cat <<'EOF'\nx\nEOF\n)\"",
+    "git commit -F - <<'EOF'": "git commit -F - <<'EOF'\nx\nEOF",
+    "git push -u origin <ветка>": "git push -u origin claude/x",
+    "2>&1": "git status 2>&1",
+    "2>/dev/null": "git status 2>/dev/null",
+    "| tail|head|grep|wc|cut": "git log | tail -1 | head -1 | grep x | wc -l | cut -c1",
+}
+
+
+@pytest.mark.parametrize("form", sorted(_T684_PROMISED))
+def test_t684_refusal_names_forms_that_really_pass(form):
+    m = _guard()
+    assert form.replace('\\"', '"') in m.WORKER_OVER, form
+    assert m.git_only(_T684_PROMISED[form].format(root=ROOT), str(ROOT)) is True, form
