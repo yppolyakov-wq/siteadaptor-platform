@@ -197,19 +197,21 @@ def parse_rate_optional(raw):
     сметы и у доп-услуги пустое значение — законное состояние, оно означает
     наследование ставки, а не «19 %».
     """
-    if raw in (None, ""):
-        return None
-    try:
-        value = Decimal(str(raw).replace(",", ".").strip())
-    except Exception:  # noqa: BLE001 — мусор из формы (как в parse_rate ниже)
-        return None
+    value = _rate(raw)
     return value if value in RATE_CHOICES else None
 
 
 def parse_rate(raw, default: Decimal) -> Decimal:
     """Ставка из формы кабинета. Чужое значение → прежнее (защита от подмены)."""
-    try:
-        value = Decimal(str(raw).replace(",", ".").strip())
-    except Exception:  # noqa: BLE001 — пустое/мусор
-        return default
+    value = _rate(raw)
     return value if value in RATE_CHOICES else default
+
+
+def _rate(raw):
+    """Число ставки одним разбором `money.parse_money` (FB-33 27f); пусто/мусор → None."""
+    from apps.core.money import parse_money
+
+    try:
+        return parse_money(raw)
+    except ValueError:
+        return None

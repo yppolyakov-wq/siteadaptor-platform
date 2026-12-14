@@ -16,12 +16,14 @@ URL-имена/протокол не менялись, семантика КАЖ
 
 import json
 from dataclasses import dataclass
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal
 
 from django.core.exceptions import ValidationError
 from django.http import HttpResponse, HttpResponseBadRequest
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
+
+from apps.core.money import parse_amount, parse_money
 
 _MAX_MONEY = Decimal("1000000")
 
@@ -107,15 +109,12 @@ def _bump_storefront(request):
 
 
 def _parse_decimal(value):
-    """Число канвы: запятая→точка, границы 0..1e6; None = невалид."""
-    raw = str(value).strip().replace(",", ".")
+    """Цена канвы: `money.parse_amount` («1.234,50» — тысячи), границы 0..1e6; None = невалид
+    (пусто, мусор, лишние знаки — FB-33 27f, ответ владельца 11: «12,345» не округляем)."""
     try:
-        num = Decimal(raw)
-    except (InvalidOperation, ValueError):
+        return parse_amount(value, max_value=_MAX_MONEY)
+    except ValueError:
         return None
-    if num < 0 or num > _MAX_MONEY:
-        return None
-    return num
 
 
 def dispatch(request, model_key: str):
@@ -166,12 +165,11 @@ def dispatch(request, model_key: str):
             return HttpResponseBadRequest()
         setattr(obj, spec.attr, int((num * 100).quantize(Decimal("1"))))
     elif spec.kind == "percent":
-        raw = str(value).strip().replace(",", ".")
         try:
-            pct = Decimal(raw)
-        except (InvalidOperation, ValueError):
+            pct = parse_money(value)
+        except ValueError:
             return HttpResponseBadRequest()
-        if pct != pct.to_integral_value() or not (0 <= pct <= 100):
+        if pct is None or pct != pct.to_integral_value() or not (0 <= pct <= 100):
             return HttpResponseBadRequest()
         setattr(obj, spec.attr, int(pct) or None)  # 0 → очистить
     elif spec.kind == "datetime":

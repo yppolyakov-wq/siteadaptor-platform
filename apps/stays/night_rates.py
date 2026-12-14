@@ -22,6 +22,8 @@ from django.db import transaction
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
+from apps.core.money import parse_amount
+
 from . import pricing
 
 MAX_HORIZON_DAYS = 732  # 2 × 366, считая от сегодня
@@ -257,13 +259,14 @@ def parse_action(data) -> tuple[Action | None, list[str]]:
         except ValueError as exc:
             errors.append(str(exc))
     elif mode == "percent":
-        raw = str(data.get("percent") or "").strip().replace("+", "").replace(",", ".")
+        # FB-33 27f: знаковый процент — `parse_amount(allow_negative=True)` («15,00» — 15,
+        # «1.000» и мусор — ошибка); целое и потолок — `PERCENT_MIN/MAX` ниже, не денежный.
+        raw = str(data.get("percent") or "").strip().lstrip("+")
         try:
-            percent = int(Decimal(raw)) if raw else None
-            if percent is not None and Decimal(raw) != percent:
-                percent = None
-        except (ArithmeticError, ValueError, OverflowError):
-            percent = None
+            value = parse_amount(raw, allow_negative=True)
+        except ValueError:
+            value = None
+        percent = int(value) if value is not None and value == int(value) else None
         if percent is None or percent == 0 or not PERCENT_MIN <= percent <= PERCENT_MAX:
             errors.append(
                 _("Bitte eine Änderung zwischen %(lo)s und +%(hi)s %% angeben.")
