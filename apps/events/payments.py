@@ -45,7 +45,7 @@ def installment_checkout_url(ticket, tenant, *, success_url: str, cancel_url: st
         amount_cents=first_cents,
         product_name=f"{ticket.event.title} ×{ticket.quantity} (Rate 1)",
         metadata={
-            "kind": "event_installment",
+            "kind": connect.INSTALLMENT_KIND,
             "tenant_schema": tenant.schema_name,
             "ticket_id": str(ticket.id),
         },
@@ -76,10 +76,26 @@ def create_installment_plan(
     tenant = Tenant.objects.filter(schema_name=tenant_schema).first()
     connect_id = getattr(tenant, "stripe_connect_id", "") if tenant else ""
     customer_id = payment_method_id = ""
+    # FB-33 27a п.3: Stripe ответил, а мандата нет — решаем сразу (отметка и письмо владельцу);
+    # не ответил или отказал иначе — как раньше, дочитает суточный проход.
+    answered_without_mandate = False
     if connect_id and payment_intent:
         try:
             customer_id, payment_method_id = connect.mandate_from_payment_intent(
-                connect_id=connect_id, payment_intent=payment_intent, ticket_id=str(ticket_id)
+                connect_id=connect_id,
+                payment_intent=payment_intent,
+                ticket_id=str(ticket_id),
+                tenant_schema=tenant_schema,
+            )
+            answered_without_mandate = not (customer_id and payment_method_id)
+        except stripe.error.InvalidRequestError as exc:
+            answered_without_mandate = (getattr(exc, "code", "") or "") == "resource_missing"
+            logger.warning(
+                "event installment: mandate not read (schema=%s ticket=%s): %s code=%s",
+                tenant_schema,
+                ticket_id,
+                type(exc).__name__,
+                getattr(exc, "code", "") or "",
             )
         except Exception as exc:  # noqa: BLE001 — план создаём, но без мандата — громко
             # 25a-stripe-get (ревью silent-failure): без мандата `charge_installment`
@@ -97,12 +113,14 @@ def create_installment_plan(
         from .models import InstallmentPlan
 
         existed = InstallmentPlan.objects.filter(ticket=ticket).exists()
-        installments.create_plan(
+        plan = installments.create_plan(
             ticket,
             payment_intent=payment_intent,
             customer_id=customer_id,
             payment_method_id=payment_method_id,
         )
+        if answered_without_mandate and plan is not None and not installments.has_mandate(plan):
+            _mark_no_mandate_safely(plan, tenant_schema)
         # SEC (ревью волны 1): первая доля пришла на уже отменённый билет (отменили, пока
         # была открыта вкладка оплаты) — возвращаем, как у депозитов броней.
         from apps.core import payment_holds
@@ -141,6 +159,9 @@ def charge_due_installments(connect_id: str, today=None) -> dict:
         .exclude(plan__ticket__status__in=status_registry.cancelled_statuses_for("ticket"))
         .exclude(plan__ticket__event__status=Event.STATUS_CANCELLED)
         .select_related("plan", "plan__ticket", "plan__ticket__event", "plan__ticket__customer")
+        # FB-33 27a п.5 (ответ владельца 2): планы по давности последней попытки — план, у
+        # которого чтение мандата падает каждый день, уходит в конец и не съедает потолок.
+        .order_by("plan__updated_at", "plan_id", "sequence")
     )
     charged = failed = 0
     calls = [0]  # FB-33 26b: чтения мандата за проход (потолок `MANDATE_CALLS_MAX`)
@@ -166,15 +187,24 @@ def charge_due_installments(connect_id: str, today=None) -> dict:
 MANDATE_CALLS_MAX = 20
 
 
+def _touch(plan) -> None:
+    """FB-33 27a п.5: неудачная попытка чтения мандата — план в конец очереди прохода."""
+    from django.utils import timezone
+
+    from .models import InstallmentPlan
+
+    InstallmentPlan.objects.filter(pk=plan.pk).update(updated_at=timezone.now())
+
+
 def _recover_mandate(plan, connect_id: str, calls: list) -> bool:
     """FB-33 26b: план без мандата (вебхук его не прочитал) — один раз дочитать мандат из
     PaymentIntent первой доли. True — мандат есть (записан `installments.adopt_mandate`).
     Мандата нет (PaymentIntent без него, нет id или его нет в Stripe) — отметка на плане и одно
     письмо владельцу; Stripe не ответил или отказал иначе — ни отметки, ни письма: повтор в
     следующем проходе."""
-    from django.db import connection, transaction
+    from django.db import connection
 
-    from . import installments, notifications
+    from . import installments
     from .models import InstallmentCharge
 
     first = (
@@ -199,7 +229,10 @@ def _recover_mandate(plan, connect_id: str, calls: list) -> bool:
         calls[0] += 1
         try:
             customer_id, payment_method_id = connect.mandate_from_payment_intent(
-                connect_id=connect_id, payment_intent=intent, ticket_id=str(plan.ticket_id)
+                connect_id=connect_id,
+                payment_intent=intent,
+                ticket_id=str(plan.ticket_id),
+                tenant_schema=schema,
             )
         except connect.MandateMismatch as exc:
             if not exc.final:
@@ -210,6 +243,7 @@ def _recover_mandate(plan, connect_id: str, calls: list) -> bool:
                     schema,
                     exc,
                 )
+                _touch(plan)
                 return False
             # ревью 26-A (MEDIUM): чужой билет сам не исправится — отметка и письмо владельцу
             logger.error(
@@ -235,24 +269,35 @@ def _recover_mandate(plan, connect_id: str, calls: list) -> bool:
                     type(exc).__name__,
                     code,
                 )
+                _touch(plan)
                 return False
             # PaymentIntent на аккаунте нет — мандата не будет
     if customer_id and payment_method_id:
         installments.adopt_mandate(plan, customer_id, payment_method_id)
         return True
-    # Ревью 26-A: отметка и письмо — одной транзакцией; сбой письма снимает отметку (повтор в
-    # следующем проходе) и не роняет проход схемы. Владелец без адреса — отметка остаётся.
+    _mark_no_mandate_safely(plan, schema)
+    return False
+
+
+def _mark_no_mandate_safely(plan, schema: str) -> None:
+    """FB-33 26b/27a: отметка «мандата нет» и письмо владельцу — одной транзакцией; сбой письма
+    снимает отметку (повтор — в суточном проходе) и не роняет ни проход схемы, ни вебхук.
+    Владелец без адреса — отметка остаётся. Общая обёртка прохода и вебхука первой доли."""
+    from django.db import transaction
+
+    from . import installments, notifications
+
     try:
         with transaction.atomic():
             marked = installments.mark_no_mandate(plan)
             notified = notifications.enqueue_installment_no_mandate(plan) if marked else None
-    except Exception:  # noqa: BLE001 — проход по схеме идёт дальше, повтор — следующим днём
+    except Exception:  # noqa: BLE001 — проход/вебхук идут дальше, повтор — следующим днём
         logger.exception(
             "event installment plan %s (schema=%s): no-mandate mail failed, retry next pass",
             plan.pk,
             schema,
         )
-        return False
+        return
     logger.warning(
         "event installment plan %s (schema=%s): no mandate — marked=%s, owner notified=%s, "
         "manual collection",
@@ -261,7 +306,6 @@ def _recover_mandate(plan, connect_id: str, calls: list) -> bool:
         marked,
         notified,
     )
-    return False
 
 
 #: FB-33 25a: «Stripe не ответил» — списание могло пройти (обрыв, таймаут, 409 повтора,

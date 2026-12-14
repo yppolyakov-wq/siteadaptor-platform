@@ -15,11 +15,14 @@ application_fee_* переиспользуются для расчёта это�
 резерв под маркетплейс. Онбординг (OAuth) и платежи — P2.5a/b/c.
 """
 
+import logging
 from decimal import ROUND_DOWN, Decimal
 from urllib.parse import urlencode
 
 import stripe
 from django.conf import settings
+
+logger = logging.getLogger("billing")
 
 # Дефолтная комиссия по типу бизнеса — пусто = 0 % для всех. Оверрайд через
 # settings.BILLING_APPLICATION_FEE_PERCENT (env), ключ "" — дефолт для всех типов.
@@ -400,8 +403,12 @@ class MandateMismatch(ValueError):
         self.final = final
 
 
+#: FB-33 27a: `metadata.kind` PaymentIntent первой доли рассрочки (`events.payments`).
+INSTALLMENT_KIND = "event_installment"
+
+
 def mandate_from_payment_intent(
-    *, connect_id: str, payment_intent: str, ticket_id: str = ""
+    *, connect_id: str, payment_intent: str, ticket_id: str = "", tenant_schema: str = ""
 ) -> tuple[str, str]:
     """(customer_id, payment_method_id) сохранённого мандата из PaymentIntent (R10b).
 
@@ -420,9 +427,34 @@ def mandate_from_payment_intent(
         status = _val(pi, "status")
         if got != str(ticket_id):
             raise MandateMismatch(f"ticket={got!r} status={status!r}", final=True)
+        if tenant_schema:
+            _check_installment_meta(meta, tenant_schema, payment_intent)
         if status != "succeeded":
             raise MandateMismatch(f"ticket={got!r} status={status!r}")
     return (str(_val(pi, "customer") or ""), str(_val(pi, "payment_method") or ""))
+
+
+def _meta_str(meta, key: str) -> str:
+    try:
+        return str(meta[key] or "")
+    except (KeyError, TypeError):
+        return ""
+
+
+def _check_installment_meta(meta, tenant_schema: str, payment_intent: str) -> None:
+    """FB-33 27a (ответ владельца 10): `tenant_schema`/`kind` PaymentIntent — свои, иначе
+    `MandateMismatch(final)`. Ключей нет (планы до 25a) — допуск с WARNING."""
+    schema = _meta_str(meta, "tenant_schema")
+    kind = _meta_str(meta, "kind")
+    if not schema or not kind:
+        logger.warning(
+            "installment mandate: payment intent %s without tenant_schema/kind in metadata "
+            "(schema=%s) — legacy plan, accepted",
+            payment_intent,
+            tenant_schema,
+        )
+    if (schema and schema != tenant_schema) or (kind and kind != INSTALLMENT_KIND):
+        raise MandateMismatch(f"tenant_schema={schema!r} kind={kind!r}", final=True)
 
 
 def find_charge_intent(*, connect_id: str, charge_id: str) -> tuple[str, str] | None:

@@ -13,6 +13,7 @@ from unittest import mock
 
 import pytest
 import stripe
+from django.db import connection
 from django.utils import timezone
 
 from apps.events import installments, payments
@@ -62,6 +63,7 @@ def test_mandate_read_once_per_plan_then_charges():
         "connect_id": "acct_1",
         "payment_intent": "pi_first",
         "ticket_id": str(plan.ticket_id),
+        "tenant_schema": connection.schema_name,  # FB-33 27a п.6
     }
     plan.refresh_from_db()
     assert (plan.stripe_customer_id, plan.stripe_payment_method_id) == ("cus_9", "pm_9")

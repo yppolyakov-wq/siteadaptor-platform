@@ -30,24 +30,33 @@ _EVENT_TTL = 60 * 60 * 24 * 3
 
 
 def _epoch_to_dt(epoch):
+    """FB-33 27a: мусор от Stripe (строка, вне диапазона, не число) — WARNING и `None`, а не 500
+    вебхука (Stripe повторял бы событие трое суток)."""
     if not epoch:
         return None
-    return datetime.fromtimestamp(int(epoch), tz=UTC)
+    try:
+        return datetime.fromtimestamp(int(epoch), tz=UTC)
+    except (ValueError, TypeError, OverflowError, OSError):
+        logger.warning("stripe webhook: unusable current_period_end %r — ignored", epoch)
+        return None
 
 
 def _period_end(obj: dict):
     """FB-33 26a: конец оплаченного периода подписки. До API `2025-03-31.basil` — верхний
     уровень `current_period_end`; с basil — у позиций `items.data[]` (берём самый поздний).
-    Версию задаёт эндпоинт вебхука в Dashboard, код читает оба формата."""
-    top = obj.get("current_period_end")
-    if top:
+    Версию задаёт эндпоинт вебхука в Dashboard, код читает оба формата. FB-33 27a: отдаёт
+    `datetime` или `None` (мусорные значения пропущены с WARNING)."""
+    top = _epoch_to_dt(obj.get("current_period_end"))
+    if top is not None:
         return top
     items = obj.get("items")
     rows = (items.get("data") if isinstance(items, dict) else None) or []
     ends = [
-        int(row["current_period_end"])
+        dt
         for row in rows
         if isinstance(row, dict) and row.get("current_period_end")
+        for dt in [_epoch_to_dt(row["current_period_end"])]
+        if dt is not None
     ]
     return max(ends) if ends else None
 
@@ -426,13 +435,24 @@ def handle_event(event_type: str, obj: dict, account: str = "", event_id: str = 
         services.mark_past_due(tenant)
     elif event_type in ("customer.subscription.updated", "customer.subscription.deleted"):
         status = obj.get("status")
-        ends_at = _epoch_to_dt(_period_end(obj))
+        ends_at = _period_end(obj)
         if event_type.endswith("deleted") or status in (
             "past_due",
             "unpaid",
             "canceled",
             "incomplete_expired",
         ):
+            if status in ("past_due", "unpaid") and tenant.subscription_ends_at is None:
+                # FB-33 27a (ответ владельца 3): грейс считается от даты конца — без неё
+                # приостановка по beat не сработает; статус ставим, оператору — WARNING.
+                logger.warning(
+                    "stripe webhook %s: subscription %s is %s but tenant %s has no "
+                    "subscription_ends_at — grace period cannot start",
+                    event_type,
+                    obj.get("id") or "?",
+                    status,
+                    tenant.pk,
+                )
             services.mark_past_due(tenant)
         elif status in ("active", "trialing"):
             if ends_at is None:
