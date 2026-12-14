@@ -386,6 +386,33 @@ _COMMIT_FROM_STDIN = re.compile(
 )
 
 
+def _executes(text: str) -> bool:
+    """Подстановка, которую исполнит bash: `$(…)` и обратные кавычки вне `'…'` (и внутри `"…"`),
+    `<(…)`/`>(…)` вне кавычек. Разбор слева направо с состоянием кавычек и `\\` — регулярка
+    принимала апостроф внутри `"…"` за одинарную кавычку (ревью T-68.2 security HIGH-1)."""
+    state, i = "out", 0
+    while i < len(text):
+        ch, nxt = text[i], text[i + 1 : i + 2]
+        if state == "single":
+            if ch == "'":
+                state = "out"
+        elif ch == "\\":
+            i += 1
+        elif ch == "`" or (ch == "$" and nxt == "("):
+            return True
+        elif state == "double":
+            if ch == '"':
+                state = "out"
+        elif ch == "'":
+            state = "single"
+        elif ch == '"':
+            state = "double"
+        elif ch in "<>" and nxt == "(":
+            return True
+        i += 1
+    return state != "out"  # незакрытая кавычка — сомнительный разбор, отказ
+
+
 def _writes(command: str) -> bool:
     """Команда пишет файл или исполняет вложенное (ревью T-68 HIGH): перенаправление в файл, heredoc
     не в `git commit -F -`, подстановка `$(…)` или обратные кавычки вне одинарных кавычек."""
@@ -395,9 +422,8 @@ def _writes(command: str) -> bool:
         head = command[: found.start()]
         if not _COMMIT_FROM_STDIN.match(head.strip()):
             return True
-    bare = re.sub(r"'[^']*'", "''", head)
-    if "$(" in bare or "`" in bare or "<(" in bare or ">(" in bare:
-        return True  # T-68.2 HIGH-1: подстановка процесса исполняет код
+    if _executes(head):
+        return True
     try:
         lex = shlex.shlex(head, posix=True, punctuation_chars=True)
         lex.whitespace_split = True
@@ -405,6 +431,8 @@ def _writes(command: str) -> bool:
     except ValueError:
         return True
     for i, tok in enumerate(tokens):
+        if tok.startswith("<>"):
+            return True  # `<>` создаёт файл (ревью T-68.2 MEDIUM)
         if tok in (">&", "&>", "&>>") or (tok.startswith(">") and tok != ">&"):
             follow = tokens[i + 1] if i + 1 < len(tokens) else ""
             if tok == ">&" and follow.isdigit():
@@ -453,16 +481,29 @@ _BRANCH = re.compile(
 )  # без `:` и ведущего `-`; свод в main держит owner_word
 
 
+def _inside_project(path: str) -> bool:
+    if not path:
+        return False
+    root = _project().resolve()
+    target = pathlib.Path(path)
+    target = (target if target.is_absolute() else pathlib.Path.cwd() / target).resolve()
+    return target == root or root in target.parents
+
+
 def _git_allowed(tokens: list[str]) -> bool:
     """`git [-C путь] <подкоманда> …` из белого списка: чтение состояния, `add <пути>`, `commit -m/-F -`,
     `push [-u] origin <ветка>`. Прочие глобальные опции (`-c`, `--git-dir`, `--exec-path`) — нет."""
     i = 1
     while i < len(tokens) and tokens[i] == "-C":
+        if not _inside_project(tokens[i + 1] if i + 1 < len(tokens) else ""):
+            return (
+                False  # чужой `.git/config` исполняет fsmonitor/pager/diff.external (ревью T-68.2)
+            )
         i += 2
     if i >= len(tokens):
         return False
     sub, args = tokens[i], tokens[i + 1 :]
-    if any(a.startswith("--output") for a in args):
+    if any(a.startswith(("--output", "--ext-diff", "--textconv")) for a in args):
         return False
     if sub in _READ_ONLY:
         return True
@@ -493,7 +534,8 @@ def git_only(command: str) -> bool:
     `git -c` и `--output` — нет (иначе потолок обходится `cat > файл`, ревью T-68 HIGH).
     T-68.1: обычные формы коммита (`cd … && git add … && git commit -F - <<'EOF'`,
     `git commit -m "$(cat <<'EOF' … EOF)"`) — проходят: сессия 25-B не смогла закоммитить передачу.
-    T-68.2: белый список подкоманд и флагов (`_git_allowed`); присваивание перед командой — отказ."""
+    T-68.2: белый список подкоманд и флагов (`_git_allowed`); присваивание перед командой — отказ.
+    Фильтры (`_FILTERS`) идут с любыми аргументами: допущение — у них нет опций записи/исполнения."""
     command, ok = _commit_heredoc(_MSG_SUBST.sub("MSG", command))
     if not ok or _writes(command):
         return False
