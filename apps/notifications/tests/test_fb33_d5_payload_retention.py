@@ -79,6 +79,56 @@ def test_fresh_pending_notification_kept():
     assert Notification.objects.get(dedupe_key="order:q:created:owner").payload == OWNER_BODY
 
 
+# ── FB-33 27i (T-8.10h H-6): адресат стирается вместе с содержимым, пачками ─────────────────
+
+
+def test_purge_wipes_recipient_too():
+    """Ответ владельца 6: срок адресата — тот же `PAYLOAD_RETENTION`; строка (dedupe) остаётся."""
+    old = PAYLOAD_RETENTION.days + 1
+    _note("order:r1:created:customer", recipient="erika@example.com", age_days=old)
+    _note("order:r2:created:customer", recipient="erika@example.com", age_days=1)
+    assert purge_payloads() == 1
+    assert Notification.objects.get(dedupe_key="order:r1:created:customer").recipient == ""
+    assert Notification.objects.get(dedupe_key="order:r2:created:customer").recipient
+
+
+def test_purge_wipes_recipient_of_already_purged_rows():
+    """Строки, очищенные до 27i (тело пусто, адрес остался), тоже теряют адрес."""
+    _note(
+        "order:r3:created:customer",
+        recipient="erika@example.com",
+        subject="",
+        payload={},
+        age_days=PAYLOAD_RETENTION.days + 1,
+    )
+    assert purge_payloads() == 1
+    assert Notification.objects.get(dedupe_key="order:r3:created:customer").recipient == ""
+    assert purge_payloads() == 0  # повтор — ни одной строки
+
+
+def test_purge_in_batches(monkeypatch):
+    from apps.notifications import tasks
+
+    monkeypatch.setattr(tasks, "PURGE_BATCH", 2)
+    for i in range(5):
+        _note(f"order:b{i}:created:owner", age_days=PAYLOAD_RETENTION.days + 1)
+    assert purge_payloads() == 5
+    assert not Notification.objects.exclude(recipient="").exists()
+
+
+def test_dedupe_survives_recipient_purge():
+    """`recipient=""` не ломает дедуп: повтор с тем же ключом — дубль, письма нет."""
+    from apps.notifications.services import notify
+
+    _note("order:d1:created:customer", recipient="erika@example.com", age_days=40)
+    purge_payloads()
+    assert (
+        notify(dedupe_key="order:d1:created:customer", type="x", recipient="erika@example.com")
+        is None
+    )
+    assert Notification.objects.filter(dedupe_key="order:d1:created:customer").count() == 1
+
+
 # ── Art. 17: письма владельцу о сделках клиента ──────────────────────────────────────────────
 
 
