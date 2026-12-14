@@ -212,6 +212,17 @@
 останавливает деплой без секрета вебхука) и миграции схем; `finance/0018` (счёт от брутто) —
 в списке «к деплою» `CLAUDE.md` §3.
 
+### Стопка 27 (FB-33): новые имена (map_drift при закрытии стопки)
+
+- `apps/core/money.py::FORM_ERROR` — текст ошибки формы для мусорной суммы или лишних знаков (ответ владельца 11): запись не меняется, пустое — как было (FB-33 27e–27f; сторож `replace(",", ".")` — `apps/core/tests/test_fb33_s27_money_guard.py`).
+- `apps/billing/connect.py::log_checkout_error` — единая точка лога сбоя Stripe при запуске оплаты на витрине (схема, вид, pk, класс, `code`, `request_id`; без текста ошибки и без `exc_info` — ПДн); постоянные сбои — ERROR, временные — WARNING (FB-33 27k; сторож `apps/core/tests/test_fb33_s27k_checkout_log.py`).
+- `apps/billing/connect.py::INSTALLMENT_KIND` — вид оплаты «рассрочка события» в метаданных Stripe (FB-33 27a).
+- `apps/crm/dsgvo.py::Blocker` — причина блокера стирания (строка для CLI и `ErasureBlocked`) со ссылкой `url`/`view_name`; экран DSGVO снимает ссылку без права (`view_perms.allowed_quiet`) (FB-33 27g).
+- `apps/events/payments.py::OFFLINE_OWNER_DAYS`, `OFFLINE_EVENT_DAYS` — сроки письма владельцу о неоплаченном офлайн-билете (FB-33 27b).
+- `apps/events/services.py::cancel_event_tickets_pass`, `finish_with_rest`, `REFUND_CALLS_MAX`, `CANCEL_PASSES_MAX`, `CANCEL_PASS_COUNTDOWN` — массовая отмена билетов события проходами с потолком возвратов; остановка цепочки — сводка владельцу с остатком в «manuell prüfen» (FB-33 27c–27d).
+- `apps/events/services.py::code_prefix`, `CODE_PREFIX_LEN`, `CODE_ELLIPSIS` — префикс кода билета в сводке владельцу (ответ 7 — A); pk-фолбэк — целиком (FB-33 27j).
+- `apps/notifications/tasks.py::PURGE_BATCH` — пачка `purge_payloads` (стирает и адресат после `PAYLOAD_RETENTION`, курсор по pk) (FB-33 27i).
+
 ### Стопка 26 (FB-33): новые имена (map_drift при закрытии стопки)
 
 - `apps/events/installments.py::has_mandate` — одно правило «у плана рассрочки есть мандат» (проход списаний, `apps/events/installments.py::adopt_mandate`, `_charge_one`, вебхук); `apps/events/installments.py::adopt_mandate` — запись customer/payment_method плана; `apps/events/installments.py::mark_no_mandate` и `apps/events/installments.py::NO_MANDATE` — отметка «мандата нет» на первой доле (по ней плашка «Raten: kein Mandat» и письмо владельцу; FB-33 26b).

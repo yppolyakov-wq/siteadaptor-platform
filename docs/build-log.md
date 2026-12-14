@@ -25576,3 +25576,19 @@ EK с потолком поля (8,2)), книга поставщиков соб
 `replace(",", ".")` в `apps/` — белый список с числом вызовов (вес, фасовка, импорт, банк — `MC-rest`). Ревью
 django/security/silent-failure — 1 HIGH (минус-строка сметы) + 4 MEDIUM, закрыты замками; LOW — roadmap `27e/27f-low`,
 `27e-job-total-cap`.
+
+## 2026-12-14 — FB-33 стопка 27, волна C (сессия 27-C): 27g–27k
+Ветка `claude/fb33-stack27`, без миграций, эталоны не тронуты. 27g — причина блокера стирания DSGVO для живого предложения
+без FK называет дату и сумму и ведёт в тред (`dsgvo.Blocker`, ссылка по праву на экран треда; ответ 5 — A). 27h — у
+`inbox` поля адреса нет: строка в карте DSGVO и сторож. 27i — `purge_payloads` стирает и `recipient` после
+`PAYLOAD_RETENTION`, пачками `PURGE_BATCH` курсором по pk (ответ 6). 27j — сводка владельцу об отмене события — только
+префиксы кодов билетов (`events.services.code_prefix`; ответ 7 — A). 27k — сбой Stripe при запуске оплаты на витрине —
+`connect.log_checkout_error` (без текста ошибки и `exc_info` — ПДн; отступ от плана), 16 мест вместо 7 (booking, events,
+orders, stays, jobs, loyalty, `balance_pay`), AST-сторож. Ревью django/security/silent-failure — 0/0/6 MEDIUM, закрыты
+замками; LOW — roadmap `27g/27k-low`.
+
+## 2026-12-14 — FB-33 стопка 27 «деньги и ПДн», закрытие (сессия 27-Z)
+12 срезов (P0, 27a–27k) в ветке `claude/fb33-stack27`, к своду в `main` по слову владельца; без миграций. Сверка плана
+(`plan_check --verify --branch`) чистая; карты областей дописаны (`codemap-deals-money` «Стопка 27», cabinet, inventory,
+object-structure); память §3 — `dsgvo.Blocker`, `connect.log_checkout_error`. Красных прогонов CI нет. Передача §54
+`docs/fb33-handoff-2026-11-24.md`; остатки на следующую стопку — там же.

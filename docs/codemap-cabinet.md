@@ -317,3 +317,4 @@ False) `apps/core/readiness.py::sell_allowed` всегда True.
   UX-D, могли жить под другими именами или быть удалены.
 - `deal_card.py` и `transactions.py` отданы карте deals-money; `perm_ui.py` (подписи и формы
   прав) упомянут косвенно.
+- Стопка 27 (FB-33): `apps/core/money.py::FORM_ERROR` — ошибка формы кабинета для мусорной суммы или лишних знаков (разбор — `parse_amount`/`parse_money`; карта deals-money).

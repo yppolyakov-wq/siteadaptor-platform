@@ -530,3 +530,4 @@ HTML всё равно пишет копию в откатываемой тра�
 - Раздел 11 — срезы стопки 19 по её плану и передаче; таблица «Точки стопки 19» перед ним сверена с кодом
   2026-12-04 по именам и докстрингам, поведение прогоном не проверялось. Импорт CS-Cart структуру не пишет
   (вывод плана стопки 19 §2а).
+- Стопка 27 (FB-33): `apps/events/services.py::cancel_event_tickets_pass`, `finish_with_rest`, `code_prefix`, `REFUND_CALLS_MAX`, `CANCEL_PASSES_MAX`, `CANCEL_PASS_COUNTDOWN`, `CODE_PREFIX_LEN`, `CODE_ELLIPSIS` — массовая отмена события и сводка владельцу (подробно — карта deals-money «Стопка 27»).
