@@ -73,7 +73,7 @@ def test_cap_per_pass_rest_in_next_passes_one_summary(monkeypatch):
 def test_always_failing_ticket_excluded_no_loop(monkeypatch):
     monkeypatch.setattr(services, "REFUND_CALLS_MAX", 2)
     event, tickets = _cancelled_event(4)
-    bad = tickets[0]
+    bad = min(tickets, key=lambda t: t.pk)  # первым в порядке pk — упадёт в проходе 1
     from apps.core import transactions
 
     real = transactions.apply_action
@@ -161,3 +161,72 @@ def test_task_requeues_itself_with_countdown(monkeypatch):
         "failed": [7],
         "carry": {"cancelled": 1},
     }
+
+
+def test_pass_crash_logged_and_requeued(monkeypatch, caplog):
+    """Ревью 27d (MEDIUM): падение прохода вне цикла по билетам (обрыв БД) не обрывает цепочку
+    молча — ERROR и повтор прохода через ту же самопостановку (номер прохода растёт — потолок)."""
+    from contextlib import nullcontext
+
+    from apps.events import tasks
+
+    event, _tickets = _cancelled_event(1)
+
+    def crash(ev, **kw):
+        raise RuntimeError("db gone")
+
+    monkeypatch.setattr(services, "cancel_event_tickets_pass", crash)
+    monkeypatch.setattr("django_tenants.utils.tenant_context", lambda t: nullcontext())
+    qs = mock.Mock()
+    qs.filter.return_value.first.return_value = SimpleNamespace(schema_name="x")
+    monkeypatch.setattr(tasks, "get_tenant_model", lambda: mock.Mock(objects=qs))
+    with (
+        mock.patch.object(tasks.cancel_event_tickets, "apply_async") as apply_async,
+        caplog.at_level(logging.ERROR, logger="apps.events.tasks"),
+    ):
+        tasks.cancel_event_tickets(
+            tenant_schema="x", event_id=str(event.id), pass_no=2, failed=[5], carry={"cancelled": 3}
+        )
+    assert any(r.levelno == logging.ERROR and r.exc_info for r in caplog.records)
+    kw = apply_async.call_args.kwargs["kwargs"]
+    assert kw["pass_no"] == 3 and kw["failed"] == [5] and kw["carry"] == {"cancelled": 3}
+
+
+def test_pass_crash_at_ceiling_not_requeued(monkeypatch, caplog):
+    from contextlib import nullcontext
+
+    from apps.events import tasks
+
+    event, _tickets = _cancelled_event(1)
+    monkeypatch.setattr(
+        services, "cancel_event_tickets_pass", mock.Mock(side_effect=RuntimeError("x"))
+    )
+    monkeypatch.setattr("django_tenants.utils.tenant_context", lambda t: nullcontext())
+    qs = mock.Mock()
+    qs.filter.return_value.first.return_value = SimpleNamespace(schema_name="x")
+    monkeypatch.setattr(tasks, "get_tenant_model", lambda: mock.Mock(objects=qs))
+    with mock.patch.object(tasks.cancel_event_tickets, "apply_async") as apply_async:
+        tasks.cancel_event_tickets(
+            tenant_schema="x", event_id=str(event.id), pass_no=services.CANCEL_PASSES_MAX
+        )
+    apply_async.assert_not_called()
+
+
+def test_summary_lost_without_owner_email_is_error(caplog):
+    """Ревью 27-A2 (silent-failure): сводка с «manuell prüfen» — единственный список ручных
+    возвратов; адреса нет или `notify` упал — ERROR с числом, а не молча/WARNING."""
+    event, _tickets = _cancelled_event(1)
+    with caplog.at_level(logging.ERROR, logger="apps.events.services"):
+        services._notify_owner_event_cancelled(
+            event,
+            {"cancelled": 1, "refunded": 0, "manual": ["E-1"]},
+            SimpleNamespace(owner_email=""),
+        )
+        with mock.patch("apps.notifications.services.notify", side_effect=RuntimeError("x")):
+            services._notify_owner_event_cancelled(
+                event,
+                {"cancelled": 1, "refunded": 0, "manual": ["E-1"]},
+                SimpleNamespace(owner_email="o@t.de"),
+            )
+    errors = [r for r in caplog.records if r.levelno == logging.ERROR]
+    assert len(errors) == 2

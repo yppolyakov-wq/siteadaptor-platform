@@ -145,6 +145,8 @@ def _webhook(read=None, side_effect=None, mail_effect=None):
                 "No such payment_intent", param="id", code="resource_missing"
             )
         },
+        # ревью 27-A2 (silent-failure): чужой билет/схема — ответ окончательный, сразу
+        {"side_effect": connect.MandateMismatch("foreign tenant_schema", final=True)},
     ],
 )
 def test_webhook_answered_without_mandate_marks_and_mails(kw):
