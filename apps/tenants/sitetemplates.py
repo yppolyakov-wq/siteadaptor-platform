@@ -1998,6 +1998,11 @@ def apply_preview_bundle(cfg, key):
         return cfg
     cfg = dict(cfg)
     cfg["sections"] = [dict(r) for r in cfg["sections"]]
+    # ревью 26e (HIGH, проверочный MEDIUM): `realign_block_overlays` правит оверлей на месте — и при
+    # сортировке секций, и в `apply_page_preset`; превью на GET отвязывает `i18n` целиком, иначе
+    # переписались бы переводы тенанта/сессии
+    if isinstance(cfg.get("i18n"), dict):
+        cfg["i18n"] = copy.deepcopy(cfg["i18n"])
     _apply_bundle_axes(cfg, bundle["config"])
     # FB-33 M2c-3/M2c-4: превью = применение — плитки сборки блоком под баннером
     return siteconfig.normalize(_bundle_tiles(cfg, bundle["config"]))
@@ -2190,10 +2195,6 @@ def _apply_bundle_axes(config: dict, over: dict) -> None:
         # FB-33 26e (24B-2): сортировка КОПИЕЙ и выравнивание переводов C-блоков ДО замены
         # списка (контракт `realign_block_overlays`) — иначе оверлей, позиционный, садится на чужие
         ordered = sorted(config["sections"], key=lambda row: rank.get(row["key"], len(rank)))
-        # ревью 26e (HIGH): `realign` правит оверлей на месте, а превью (`apply_preview_bundle`, GET)
-        # копирует конфиг поверхностно — без отвязки переписались бы переводы тенанта/сессии
-        if isinstance(config.get("i18n"), dict):
-            config["i18n"] = copy.deepcopy(config["i18n"])
         siteconfig.realign_block_overlays(config, new_sections=ordered)
         config["sections"] = ordered
     # DL-3: страничные пресеты ST-2 — сборка красит и «О нас»/корзину, не только
