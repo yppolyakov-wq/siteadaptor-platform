@@ -193,7 +193,9 @@ def test_cancel_event_owner_summary_lists_manual_installment():
             event, tenant=SimpleNamespace(owner_email="o@t.de", stripe_connect_id="")
         )
     assert ticket.reference_code in summary["manual"]
-    assert ticket.reference_code in notify.call_args.kwargs["body"]
+    from apps.events.services import code_prefix  # FB-33 27j: в сводке — начало кода
+
+    assert code_prefix(ticket.reference_code) in notify.call_args.kwargs["body"]
 
 
 def test_event_sm_cancel_enqueues_fanout_on_commit(django_capture_on_commit_callbacks):

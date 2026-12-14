@@ -770,6 +770,17 @@ def finish_with_rest(event, tenant, *, failed=(), carry=None) -> dict:
     return summary
 
 
+#: FB-33 27j (ответ владельца 7 — A): в сводке владельцу об отмене — только начало кода
+#: билета («E-ABC…»); полный код — в карточке, поиск «Verkäufe» находит по началу.
+CODE_PREFIX_LEN = 5
+CODE_ELLIPSIS = "…"
+
+
+def code_prefix(code) -> str:
+    code = str(code or "")
+    return code[:CODE_PREFIX_LEN] + CODE_ELLIPSIS if len(code) > CODE_PREFIX_LEN else code
+
+
 def _notify_owner_event_cancelled(event, summary, tenant) -> None:
     import logging
 
@@ -804,7 +815,7 @@ def _notify_owner_event_cancelled(event, summary, tenant) -> None:
                 "Bitte prüfen Sie diese Anmeldungen manuell (Ratenzahlung, Vorkasse oder "
                 "Fehler bei Stripe):"
             )
-            body += "\n" + "\n".join(f"- {code}" for code in summary["manual"])
+            body += "\n" + "\n".join(f"- {code_prefix(code)}" for code in summary["manual"])
     try:
         notify(
             dedupe_key=f"event-cancel:{connection.schema_name}:{event.id}:owner",

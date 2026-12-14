@@ -89,7 +89,7 @@ def test_always_failing_ticket_excluded_no_loop(monkeypatch):
     assert len(passes) == 2, passes
     assert str(bad.pk) in [str(p) for p in passes[-1]["failed"]]
     owner = [c for c in notify.call_args_list if c.kwargs.get("recipient") == "o@t.de"]
-    assert len(owner) == 1 and bad.reference_code in owner[0].kwargs["body"]
+    assert len(owner) == 1 and services.code_prefix(bad.reference_code) in owner[0].kwargs["body"]
     bad.refresh_from_db()
     assert bad.status != Ticket.STATUS_CANCELLED
 
@@ -109,7 +109,7 @@ def test_pass_ceiling_error_and_summary_with_rest(monkeypatch, caplog):
     assert len(owner) == 1
     body = owner[0].kwargs["body"]
     left = [t for t in tickets if Ticket.objects.get(pk=t.pk).status != Ticket.STATUS_CANCELLED]
-    assert len(left) == 2 and all(t.reference_code in body for t in left)
+    assert len(left) == 2 and all(services.code_prefix(t.reference_code) in body for t in left)
 
 
 def test_schedule_failure_error_and_summary(monkeypatch, caplog):
