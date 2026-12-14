@@ -9,11 +9,10 @@ import logging
 import time
 
 from apps.billing import connect
+from apps.core import payment_holds
+from apps.core.payment_holds import PAYER_EMAIL_MAX  # noqa: F401 — прежнее имя
 
 logger = logging.getLogger(__name__)
-
-#: RFC 5321: адрес длиннее 254 знаков не доставляется (и не влезает в EmailField).
-PAYER_EMAIL_MAX = 254
 
 
 def available_methods(tenant, *, customer_type=None, shipping=None) -> list[str]:
@@ -525,66 +524,13 @@ def order_checkout_url(order, tenant, *, success_url: str, cancel_url: str) -> s
     return url
 
 
-def _clean_payer_email(raw) -> str:
-    """FB-33 M2i-7: адрес плательщика из Stripe — строка, без управляющих знаков, ≤ 254,
-    валидный по `validate_email`; иначе пусто. Адрес пишет отправитель — не верим."""
-    from django.core.exceptions import ValidationError
-    from django.core.validators import validate_email
-
-    if not isinstance(raw, str):
-        return ""
-    email = raw.strip()
-    if not email or len(email) > PAYER_EMAIL_MAX or any(ord(ch) < 32 for ch in email):
-        return ""
-    try:
-        validate_email(email)
-    except ValidationError:
-        return ""
-    return email
+# FB-33 25e: правило M2i-7 — в ядре (`payment_holds`), заказ зовёт его (поведение прежнее).
+_clean_payer_email = payment_holds.clean_payer_email
+_adopt_payer_email = payment_holds.adopt_payer_email
 
 
 #: Статусы, в которых письма заказа уже не догоняют (отменён / возвращён).
 _CLOSED = ("cancelled", "returned")
-
-
-def _adopt_payer_email(order, raw) -> str:
-    """FB-33 M2i-7 (решение владельца): заказ оформлен без e-mail — адрес плательщика из
-    оплаченной сессии Stripe пишется клиенту заказа, только если у того адреса нет. Клиента
-    не меняем и не ищем по адресу (заказ не перепривязывается), аккаунт не заводим.
-
-    Возвращает причину для лога: "adopted" — записан сейчас; "same" — у клиента уже этот
-    адрес (повтор вебхука после сбоя писем — письма догоняем снова, дедуп защищает);
-    "own" — у клиента свой адрес; "no_payer_email" / "rejected" — адреса нет / негоден.
-    Ревью (п.5): адрес отписан у другого клиента — отписка от адреса, переносим флаг."""
-    from django.db import transaction
-
-    from apps.promotions.models import Customer
-
-    email = _clean_payer_email(raw)
-    if not email:
-        return "rejected" if isinstance(raw, str) and raw.strip() else "no_payer_email"
-    if not order.customer_id:
-        return "no_customer"
-    with transaction.atomic():
-        customer = Customer.objects.select_for_update().filter(pk=order.customer_id).first()
-        if customer is None:
-            return "no_customer"
-        if customer.email:
-            order.customer = customer
-            return "same" if customer.email.lower() == email.lower() else "own"
-        customer.email = email
-        fields = ["email", "updated_at"]
-        if (
-            not customer.unsubscribed
-            and Customer.objects.filter(email__iexact=email, unsubscribed=True)
-            .exclude(pk=customer.pk)
-            .exists()
-        ):
-            customer.unsubscribed = True
-            fields.append("unsubscribed")
-        customer.save(update_fields=fields)
-    order.customer = customer
-    return "adopted"
 
 
 def _is_late_new_payment(order, payment_intent: str, cancelled) -> bool:

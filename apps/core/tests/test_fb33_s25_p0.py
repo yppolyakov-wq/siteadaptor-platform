@@ -29,6 +29,8 @@ S25_MSGIDS = (
     "Zu %(code)s ist eine Zahlung eingegangen, obwohl der Vorgang bereits storniert ist. "
     "Automatisch erstatten lässt sie sich nicht (keine Stripe-Zahlung über Ihr verbundenes "
     "Konto) — bitte erstatten Sie den Betrag manuell an den Kunden.",
+    # 25e: рассрочка билета без e-mail (§3.1 п.8)
+    "Für die Ratenzahlung brauchen wir Ihre E-Mail-Adresse.",
 )
 PY_FORMAT = tuple(m for m in S25_MSGIDS if "%(" in m)
 

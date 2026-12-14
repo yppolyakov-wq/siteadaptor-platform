@@ -138,6 +138,7 @@ def mark_balance_paid(
     amount_cents: int,
     account: str = "",
     payment_status: str = "paid",
+    payer_email=None,
 ) -> bool:
     """Вебхук `deal_balance`: записать оплату остатка. Кросс-схемно, идемпотентно.
 
@@ -187,6 +188,8 @@ def mark_balance_paid(
         )
         _notify_unbooked(tenant, tenant_schema, deal_kind, deal_id, payment_intent, amount)
         return False
+    # До книги: повтор вебхука (платёж уже в книге) тоже догоняет письма после сбоя.
+    _adopt_after_balance(tenant_schema, deal_kind, deal_id, payer_email)
     with schema_context(tenant_schema), transaction.atomic():
         model = transactions.model_for(deal_kind)
         obj = model.objects.select_for_update().get(pk=deal_id)
@@ -234,6 +237,24 @@ def mark_balance_paid(
             intent=payment_intent,
         )
     return True
+
+
+def _adopt_after_balance(schema: str, kind: str, deal_id, payer_email) -> None:
+    """FB-33 25e/25f (M2i-7b): доплата остатка — адрес плательщика в пустой адрес клиента
+    (аккаунт и `payment_status` сверены выше) и письма, не ушедшие без адреса."""
+    from django_tenants.utils import schema_context
+
+    from apps.core import payment_holds, transactions
+
+    with schema_context(schema):
+        obj = transactions.model_for(kind).objects.filter(pk=deal_id).first()
+        if obj is None:
+            return
+        adopt = payment_holds.adopt_payer_email(obj, payer_email)
+        if payment_holds.should_catch_up(kind, obj, adopt):
+            payment_holds.catch_up_customer_mails(kind, obj, "created")
+            if obj.status == "confirmed":
+                payment_holds.catch_up_customer_mails(kind, obj, "confirmed")
 
 
 def _notify_owner(

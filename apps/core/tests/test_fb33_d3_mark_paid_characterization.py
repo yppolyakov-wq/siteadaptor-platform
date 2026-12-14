@@ -111,9 +111,9 @@ def _call(kind, deal_id, intent, *, amount=None, payer_email=None, schema=None):
     kw["payment_intent"] = intent
     if amount is not None:
         kw["amount_cents"] = amount
+    if payer_email is not None:  # FB-33 25e: адрес плательщика — у всех четырёх видов
+        kw["payer_email"] = payer_email
     if kind == "order":
-        if payer_email is not None:
-            kw["payer_email"] = payer_email
         return mark_order_paid(order_id=deal_id, **kw)
     if kind == "booking":
         return mark_deposit_paid(booking_id=deal_id, **kw)

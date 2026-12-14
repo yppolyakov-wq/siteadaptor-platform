@@ -471,6 +471,114 @@ def deposit_target(obj) -> str:
     return model.PAYMENT_PAID
 
 
+#: FB-33 M2i-7: предел адреса плательщика из Stripe (RFC 5321).
+PAYER_EMAIL_MAX = 254
+
+
+def clean_payer_email(raw) -> str:
+    """FB-33 M2i-7: адрес плательщика из Stripe — строка, без управляющих знаков, ≤ 254,
+    валидный по `validate_email`; иначе пусто. Адрес пишет отправитель — не верим."""
+    from django.core.exceptions import ValidationError
+    from django.core.validators import validate_email
+
+    if not isinstance(raw, str):
+        return ""
+    email = raw.strip()
+    if not email or len(email) > PAYER_EMAIL_MAX or any(ord(ch) < 32 for ch in email):
+        return ""
+    try:
+        validate_email(email)
+    except ValidationError:
+        return ""
+    return email
+
+
+def adopt_payer_email(deal, raw) -> str:
+    """FB-33 M2i-7 (заказ), 25e (запись, номер, билет, доплата) — решение владельца: сделка
+    оформлена без e-mail — адрес плательщика из оплаченной сессии Stripe пишется её клиенту,
+    только если у того адреса нет. Клиента не меняем и не ищем по адресу (сделка не
+    перепривязывается), аккаунт не заводим. Зовёт только вебхук после сверки аккаунта и
+    `payment_status`.
+
+    Возвращает причину для лога: "adopted" — записан сейчас; "same" — у клиента уже этот
+    адрес (повтор вебхука после сбоя писем — письма догоняем снова, дедуп защищает);
+    "own" — у клиента свой адрес; "no_payer_email" / "rejected" — адреса нет / негоден.
+    Адрес отписан у другого клиента — отписка от адреса, переносим флаг."""
+    from apps.promotions.models import Customer
+
+    email = clean_payer_email(raw)
+    if not email:
+        return "rejected" if isinstance(raw, str) and raw.strip() else "no_payer_email"
+    if not deal.customer_id:
+        return "no_customer"
+    with transaction.atomic():
+        customer = Customer.objects.select_for_update().filter(pk=deal.customer_id).first()
+        if customer is None:
+            return "no_customer"
+        if customer.email:
+            deal.customer = customer
+            return "same" if customer.email.lower() == email.lower() else "own"
+        customer.email = email
+        fields = ["email", "updated_at"]
+        if (
+            not customer.unsubscribed
+            and Customer.objects.filter(email__iexact=email, unsubscribed=True)
+            .exclude(pk=customer.pk)
+            .exists()
+        ):
+            customer.unsubscribed = True
+            fields.append("unsubscribed")
+        customer.save(update_fields=fields)
+    deal.customer = customer
+    return "adopted"
+
+
+#: FB-33 25f: вид → префикс `dedupe_key` писем сделки (`booking:{id}:{событие}:customer`).
+MAIL_PREFIX = {"booking": "booking", "stay": "stay", "ticket": "ticket"}
+
+
+def _enqueue_customer_mail(kind: str, obj, event: str) -> None:
+    """Письмо события сделки — прежним путём вида (ключи дедупа прежние)."""
+    if kind == "booking":
+        from apps.booking.notifications import enqueue_booking_email
+
+        enqueue_booking_email(obj, event)
+    elif kind == "stay":
+        from apps.stays.notifications import enqueue_stay_email
+
+        enqueue_stay_email(obj, event)
+    elif kind == "ticket":
+        from apps.events.notifications import enqueue_ticket_email
+
+        enqueue_ticket_email(obj, event)
+
+
+def customer_mailed(kind: str, obj) -> bool:
+    """Клиенту по сделке уже ушло хоть одно письмо (один запрос к `Notification`)."""
+    from apps.notifications.models import Notification
+
+    prefix = f"{MAIL_PREFIX[kind]}:{obj.pk}:"
+    return Notification.objects.filter(
+        dedupe_key__startswith=prefix, dedupe_key__endswith=":customer"
+    ).exists()
+
+
+def catch_up_customer_mails(kind: str, obj, event: str) -> None:
+    """FB-33 25f: письмо, не ушедшее без адреса, — после записи адреса из Stripe."""
+    _enqueue_customer_mail(kind, obj, event)
+
+
+def should_catch_up(kind: str, obj, adopt: str) -> bool:
+    """FB-33 25f — письма «по разу и по состоянию»: адрес записан сейчас, или он тот же, а
+    клиенту по сделке ещё ничего не ушло (сбой писем после записи — лечит повтор вебхука;
+    гость ввёл адрес в форме — письма уже идут, повторно не рендерим). Отменённой — нет."""
+    if kind not in MAIL_PREFIX or adopt not in ("adopted", "same"):
+        return False
+    if obj.status in status_registry.cancelled_statuses_for(kind):
+        return False
+    return adopt == "adopted" or not customer_mailed(kind, obj)
+
+
 def mark_deal_paid(
     kind: str,
     *,
@@ -481,6 +589,7 @@ def mark_deal_paid(
     target,
     manual_confirm,
     after_paid=None,
+    payer_email=None,
 ) -> bool:
     """FB-33 D3 (S13-mark-paid): одно тело вебхука «оплачено» записи, номера, билета.
     Кросс-схемно, идемпотентно. Различия вида — параметрами: `target(obj)` — состояние
@@ -542,15 +651,47 @@ def mark_deal_paid(
         settle_late_safely(kind, obj, newly_paid="payment_state" in fields)
         if extra:
             settle_extra_safely(kind, obj, intent=payment_intent)
+        # FB-33 25e/25f: адрес плательщика — в пустой адрес клиента; письма, не ушедшие без
+        # адреса, — «created» ДО авто-confirm, затем письмо текущего статуса (дубли гасит
+        # прежний dedupe_key; письмо «confirmed» при авто-confirm шлёт и сама машина).
+        adopt = adopt_payer_email(obj, payer_email)
+        catch_up = should_catch_up(kind, obj, adopt)
+        if catch_up:
+            catch_up_customer_mails(kind, obj, "created")
         # Авто-подтверждение, если вид не требует ручной проверки (анти-фрод).
         if not manual_confirm(obj) and obj.status == model.STATUS_PENDING:
             try:
                 transactions.sm_for(kind).apply(obj, model.STATUS_CONFIRMED)
             except IllegalTransition:
                 pass
+        if catch_up and obj.status == model.STATUS_CONFIRMED:
+            catch_up_customer_mails(kind, obj, "confirmed")
+        warn_paid_without_contact(kind, obj, adopt)
         if after_paid is not None:
             after_paid(obj)
     return True
+
+
+def paid_without_contact(kind: str, obj) -> bool:
+    """FB-33 25f: оплачено онлайн (вся сумма или Anzahlung), а адреса у клиента нет — письмо
+    с подтверждением не ушло. Пометка в карточках записи, номера, билета (как у заказа)."""
+    return (
+        kind in MAIL_PREFIX
+        and obj.payment_state in ("paid", "deposit")
+        and bool(obj.stripe_payment_intent)
+        and not getattr(obj.customer, "email", "")
+    )
+
+
+def warn_paid_without_contact(kind: str, obj, adopt: str) -> None:
+    """Деньги есть, писать некуда — лог (без адреса); владелец видит пометку в карточке."""
+    if paid_without_contact(kind, obj):
+        logger.warning(
+            "%s %s: paid online without a contact email (%s) — confirmation not sent",
+            kind,
+            obj.pk,
+            adopt,
+        )
 
 
 #: Виды, чей второй платёж повторяет beat (`retry_extra_refunds` из

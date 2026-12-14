@@ -756,6 +756,20 @@ def veranstaltung_book(request, pk):
     # itog к оплате = брутто − скидка → auto-confirm при нулевом итоге.
     order_total = max(0, gross - discount_quote)
 
+    if (
+        pay_mode == "installments"
+        and event.allow_installments
+        and not request.POST.get("email", "").strip()
+    ):
+        # FB-33 25e (решение владельца, план стопки 25 §3.1 п.8): письма о сбое списания
+        # доли идут только на e-mail — без адреса рассрочку не начинаем.
+        return _refuse(
+            request,
+            event,
+            _("Für die Ratenzahlung brauchen wir Ihre E-Mail-Adresse."),
+            ("email",),
+        )
+
     from apps.aggregator import conversions
     from apps.core import attribution
 

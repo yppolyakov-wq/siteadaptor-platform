@@ -36,6 +36,7 @@ def mark_deposit_paid(
     booking_id: str,
     payment_intent: str = "",
     amount_cents: int | None = None,
+    payer_email=None,
 ) -> bool:
     """Вебхук: депозит оплачен → payment_state=paid + авто-confirm (если ресурс
     не требует ручного подтверждения). Кросс-схемно, идемпотентно.
@@ -53,6 +54,7 @@ def mark_deposit_paid(
         deal_id=booking_id,
         payment_intent=payment_intent,
         amount_cents=amount_cents,
+        payer_email=payer_email,  # FB-33 25e: адрес плательщика (M2i-7)
         target=payment_holds.deposit_target,
         manual_confirm=needs_manual_confirm,
         after_paid=_sync_advance,

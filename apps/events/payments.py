@@ -244,6 +244,7 @@ def mark_ticket_paid(
     ticket_id: str,
     payment_intent: str = "",
     amount_cents: int | None = None,
+    payer_email=None,
 ) -> bool:
     """Вебхук: билет оплачен → payment_state=paid + авто-confirm (если событие не
     требует ручного подтверждения). Кросс-схемно, идемпотентно.
@@ -258,6 +259,7 @@ def mark_ticket_paid(
         deal_id=ticket_id,
         payment_intent=payment_intent,
         amount_cents=amount_cents,
+        payer_email=payer_email,  # FB-33 25e: адрес плательщика (M2i-7)
         target=_ticket_target,
         manual_confirm=_manual_confirm,
     )

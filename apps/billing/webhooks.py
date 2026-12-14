@@ -128,6 +128,14 @@ def _money_not_booked(
     _notify_unbooked(tenant, schema, kind, meta.get(id_key), ref, int(obj.get("amount_total") or 0))
 
 
+def _payer_email(obj: dict):
+    """FB-33 M2i-7/25e: `customer_details.email` сессии — сырым; проверка и запись — в ядре
+    (`payment_holds.adopt_payer_email`), только в пустой адрес. Сюда доходит только событие
+    своего аккаунта (SEC-D1) и, кроме `deal_balance`, только оплаченное (SEC-D3)."""
+    details = obj.get("customer_details")
+    return details.get("email") if isinstance(details, dict) else None
+
+
 def handle_event(event_type: str, obj: dict, account: str = "", event_id: str = "") -> None:
     """Применить эффект события к арендатору (идемпотентно через SM).
 
@@ -248,6 +256,7 @@ def handle_event(event_type: str, obj: dict, account: str = "", event_id: str = 
             booking_id=meta.get("booking_id", ""),
             payment_intent=obj.get("payment_intent", ""),
             amount_cents=int(obj.get("amount_total") or 0),
+            payer_email=_payer_email(obj),  # FB-33 25e (M2i-7b)
         )
         if not ok:
             _money_not_booked("booking_deposit", meta, obj, id_key="booking_id", event_id=event_id)
@@ -259,12 +268,11 @@ def handle_event(event_type: str, obj: dict, account: str = "", event_id: str = 
 
         # FB-33 M2i-7: адрес плательщика — для заказа, оформленного без e-mail в форме
         # (сюда доходит только оплаченная сессия своего бизнеса; проверка адреса — там).
-        details = obj.get("customer_details")
         ok = mark_order_paid(
             tenant_schema=meta.get("tenant_schema", ""),
             order_id=meta.get("order_id", ""),
             payment_intent=obj.get("payment_intent", ""),
-            payer_email=details.get("email") if isinstance(details, dict) else None,
+            payer_email=_payer_email(obj),
             amount_cents=int(obj.get("amount_total") or 0),
         )
         if not ok:
@@ -281,6 +289,7 @@ def handle_event(event_type: str, obj: dict, account: str = "", event_id: str = 
             booking_id=meta.get("booking_id", ""),
             payment_intent=obj.get("payment_intent", ""),
             amount_cents=int(obj.get("amount_total") or 0),
+            payer_email=_payer_email(obj),  # FB-33 25e (M2i-7b)
         )
         if not ok:
             _money_not_booked("stay_deposit", meta, obj, id_key="booking_id", event_id=event_id)
@@ -303,6 +312,7 @@ def handle_event(event_type: str, obj: dict, account: str = "", event_id: str = 
             amount_cents=int(obj.get("amount_total") or 0),
             account=account or "",
             payment_status=obj.get("payment_status") or "",
+            payer_email=_payer_email(obj),  # FB-33 25e (M2i-7b)
         )
         if not ok:
             _money_not_booked("deal_balance", meta, obj, id_key="deal_id", event_id=event_id)
@@ -358,6 +368,7 @@ def handle_event(event_type: str, obj: dict, account: str = "", event_id: str = 
             ticket_id=meta.get("ticket_id", ""),
             payment_intent=obj.get("payment_intent", ""),
             amount_cents=int(obj.get("amount_total") or 0),
+            payer_email=_payer_email(obj),  # FB-33 25e (M2i-7b)
         )
         if not ok:
             _money_not_booked("event_ticket", meta, obj, id_key="ticket_id", event_id=event_id)

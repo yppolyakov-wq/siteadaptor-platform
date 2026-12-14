@@ -42029,3 +42029,6 @@ msgstr "Оплата не возвращена: %(code)s"
 #, python-format
 msgid "Zu %(code)s ist eine Zahlung eingegangen, obwohl der Vorgang bereits storniert ist. Automatisch erstatten lässt sie sich nicht (keine Stripe-Zahlung über Ihr verbundenes Konto) — bitte erstatten Sie den Betrag manuell an den Kunden."
 msgstr "По %(code)s пришла оплата, хотя сделка уже отменена. Вернуть её автоматически нельзя (нет платежа Stripe через ваш подключённый аккаунт) — пожалуйста, верните сумму клиенту вручную."
+
+msgid "Für die Ratenzahlung brauchen wir Ihre E-Mail-Adresse."
+msgstr "Для оплаты в рассрочку нужен ваш адрес e-mail."
