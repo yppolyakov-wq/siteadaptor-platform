@@ -68,3 +68,30 @@ def test_stay_flag_is_in_the_shared_payment_piece():
     root = Path(__file__).resolve().parents[3]
     piece = (root / "templates/stays/_stay_payment.html").read_text(encoding="utf-8")
     assert FLAG in piece and "deal_paid_no_email" in piece
+
+
+@pytest.mark.parametrize(
+    "view, needle",
+    [
+        (
+            "apps/stays/views.py",
+            '"deal_paid_no_email": deal_card.paid_no_email_flag("stay", booking)',
+        ),
+        ("apps/booking/views.py", '"deal_paid_no_email": _deal_card.paid_no_email_flag('),
+    ],
+)
+def test_drawers_pass_the_flag(view, needle):
+    """Ревью 25-B2 (django MEDIUM): шторки (`?box=1` номера и запись из Tagesplan) — та же пометка,
+    что в карточке: панель номера рендерит общий кусок, но флаг в её контекст не передавался."""
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[3]
+    assert needle in (root / view).read_text(encoding="utf-8")
+
+
+def test_booking_drawer_shows_the_flag():
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[3]
+    drawer = (root / "templates/booking/_booking_drawer.html").read_text(encoding="utf-8")
+    assert FLAG in drawer and "deal_paid_no_email" in drawer

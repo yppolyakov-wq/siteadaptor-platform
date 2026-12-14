@@ -270,6 +270,8 @@ def _booking_panel_ctx(request, booking) -> dict:
         "next_url": drawer_mod.drawer_next(request, f"{reverse('verkaeufe')}?tab=stay"),
         # FB-33 D3 (ревью): «Rückerstattung offen» и в панели — как на странице брони
         "deal_refund_open": deal_card.refund_open_flag("stay", booking, tenant),
+        # FB-33 25f (ревью 25-B2): «Bezahlt — keine E-Mail-Adresse» и в панели
+        "deal_paid_no_email": deal_card.paid_no_email_flag("stay", booking),
     }
 
 

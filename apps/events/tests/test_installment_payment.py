@@ -201,3 +201,4 @@ def test_webhook_plan_without_mandate_is_logged(caplog):
         )
     assert ok is True
     assert "mandate not read" in caplog.text and "AttributeError" in caplog.text
+    assert "schema=" in caplog.text  # ревью 25-B2: схема в логе

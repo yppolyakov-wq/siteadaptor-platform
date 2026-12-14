@@ -85,7 +85,8 @@ def create_installment_plan(
             # 25a-stripe-get (ревью silent-failure): без мандата `charge_installment`
             # пропускает каждую долю — молчать нельзя.
             logger.warning(
-                "event installment: mandate not read (ticket=%s): %s",
+                "event installment: mandate not read (schema=%s ticket=%s): %s",
+                tenant_schema,  # ревью 25-B2: id билета без схемы неоднозначен
                 ticket_id,
                 type(exc).__name__,
             )

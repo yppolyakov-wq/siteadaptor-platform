@@ -238,6 +238,8 @@ def booking_detail(request, pk):
                     "deal_refund_open": _deal_card.refund_open_flag(
                         "booking", booking, getattr(request, "tenant", None)
                     ),
+                    # FB-33 25f (ревью 25-B2): та же пометка, что в карточке записи
+                    "deal_paid_no_email": _deal_card.paid_no_email_flag("booking", booking),
                     "resources": list(
                         Resource.objects.filter(is_active=True).order_by("type", "name")
                     ),
