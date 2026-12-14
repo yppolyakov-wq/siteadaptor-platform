@@ -306,3 +306,4 @@
 - CI be360ee run 49368227211 SUCCESS (проверено №10) — волна B принята. Запущена волна C `session_01L61ZS3pMYNvcntFT1an62n` (27g–27k). Отчёт №10.
 - 27-C ОТЧЁТ: `88e4d8b` (27g–27k; ревью 0 CRIT/HIGH, 6 MEDIUM закрыты; не доиграло: preflight после правки карты 27h, plan_check --verify, build-log/catalog → закрытию). 27-C ≈4,32 $. CI 88e4d8b — фоновый цикл; затем 27-Z закрытие.
 - CI 88e4d8b run 49375986637 SUCCESS (проверено №10) — волна C принята. Запущена 27-Z закрытие `session_01L61ZS49Sztd2gJNCjWfMhV`. Отчёт №10.
+- 27-Z ОТЧЁТ: `f8f43a7` (§54 передачи; --check чисто; stack_close ✓ кроме «в main»; CLAUDE.md §3 обновлён). CI run 49382235392 — фоновый цикл. Далее: слово свода.
