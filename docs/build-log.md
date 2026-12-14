@@ -25461,3 +25461,14 @@ security/silent-failure): тупик в двусторонних прятках,
 - 25e (`8e1cda9`): `clean_payer_email`/`adopt_payer_email` в `core/payment_holds`, `mark_deal_paid(payer_email=)`, вебхук передаёт `customer_details.email` для записи, номера, билета и доплаты; письма по разу и по состоянию; рассрочка билета без e-mail — отказ. 25f (`0b8280a`, ревью — шторки): «Bezahlt — keine E-Mail-Adresse» в карточках и шторках. 25g: `connect._create_connected_session(customer_email=)` через `clean_payer_email` из Mehrfachkarte и сертификата.
 - T-68.1: `agent-guard.git_only` пропускает обычные формы коммита над потолком рабочей сессии (25-B не смогла закоммитить передачу) и закрывает обходы, найденные ревью (остаток строки после `<<'EOF'`, heredoc без кавычек, `$(cat <<'EOF')` до первого разделителя, `-c` после `-C`, `stash pop/apply`).
 - Ревью 25-B2 (django, security, silent-failure, a11y; повтор — security): HIGH — 3 у перехватчика, 1 у доплаты (сбой письма до книги давал 500 вебхука и потерю платежа из книги) — исправлены с замками; MEDIUM — «created» у подтверждённых, пометка в шторках, схема в логе мандата — исправлены; остальное — roadmap. Без миграций; эталоны не тронуты. Передача §50.
+
+## 2026-12-14 — хвосты стопки 25 (сессия s25-tails, ветка `claude/s25-tails`)
+- `docs: fb33-map` — стопки 24 и 25 «в main» (`work_map --set`).
+- T-68.2: `agent-guard.git_only` над потолком — белый список вместо чёрного (`_git_allowed`): чтение
+  `status/diff/log/show/rev-parse/merge-base`, `add <пути>`, `commit -q -m/-F -`, `push [-u] origin <ветка>`; глобальные
+  опции git — только `-C`; присваивание перед командой, `<(…)`/`>(…)`, строка тела `$(cat <<'EOF' …)` с разделителем в
+  начале — отказ. Закрыты HIGH-1…3, MEDIUM, LOW повторного ревью §50. Замок — `test_t68_context_ceiling.py` (T-68.2).
+- Деньги §50 (2 MEDIUM): `mark_deal_paid` — сбой `adopt_payer_email` не держит авто-confirm и `after_paid` (ERROR в лог);
+  сбой письма-догонялки виден владельцу пометкой «по состоянию» «Bezahlt — Bestätigung nicht gesendet»
+  (`payment_holds.paid_not_mailed`, `data-paid-not-mailed`, карточки и шторки записи/номера/билета; msgid в пяти `.po`
+  блока s25). Замок — `test_s25_tails_money.py`. Без миграций; эталоны не тронуты.
