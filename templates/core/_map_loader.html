@@ -2,8 +2,9 @@
 window.sfMap один раз на страницу (повторный include — пустой no-op, без дублей id);
 скрипты карты грузит только по вызову (лениво). Подложка — векторный стиль MapLibre
 поверх Leaflet: маркеры/попапы/линии остаются на API Leaflet. Отказ подложки даёт
-честную надпись из data-down-text; там, где уже есть маркеры, надпись не закрывает их.{% endcomment %}
-<script data-sf-map-config="{{ sf_map_config_json }}">
+честную надпись из data-down-text; там, где уже есть маркеры, надпись не закрывает их.
+FB-33 28a: nonce — только у витрины (`storefront=True`); портал без nonce в заголовке.{% endcomment %}
+<script{% if csp_nonce %} nonce="{{ csp_nonce }}"{% endif %} data-sf-map-config="{{ sf_map_config_json }}">
 (function () {
   if (window.sfMap) return;
   var cfg = {};

@@ -4,7 +4,9 @@
 такой input); выбранные файлы уходят при Save — бейдж показывает число выбранных.
 Делегирование на document (партиал парсится раньше input — урок Ф1).
 E9.9: параметр `target` — имя file-input (дефолт images; у номеров/событий photos, у услуги
-image, у статьи cover). Поиск — в СВОЕЙ форме (на странице бывает несколько форм).{% endcomment %}
+image, у статьи cover). Поиск — в СВОЕЙ форме (на странице бывает несколько форм).
+FB-33 28a: nonce CSP — только с `sf_nonce=1` (витрина, `community/space.html`): вывод nonce метит ответ,
+и кабинет без параметра получил бы nonce в заголовке — `'unsafe-inline'` перестал бы действовать.{% endcomment %}
 <button type="button" data-photo-add-proxy="{{ target|default:'images' }}"
         class="{% if small %}w-16 h-16{% else %}w-24 h-24{% endif %} shrink-0 rounded-lg border-2 border-dashed border-gray-500 text-gray-600 flex flex-col items-center justify-center hover:border-indigo-400 hover:text-indigo-600 cursor-pointer"
         title="{% trans 'Add photo' %}" aria-label="{% trans 'Add photo' %}">
@@ -12,7 +14,7 @@ image, у статьи cover). Поиск — в СВОЕЙ форме (на с�
   <span class="text-xs mt-0.5">{% trans "Foto" %}</span>
   <span class="text-xs text-indigo-600 hidden" data-photo-add-count></span>
 </button>
-<script>
+<script{% if sf_nonce and request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
 (function () {
   "use strict";
   if (window.__photoAddBound) return;

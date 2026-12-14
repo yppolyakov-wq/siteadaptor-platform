@@ -18,7 +18,7 @@
 {% page_blocks "combo_detail" %}
 {% endif %}{% endwith %}
 
-<script>
+<script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
 (function () {
   // MEN-1/MEN-7: живой итог для ПОКАЗА (истина цены серверная — combo_price в
   // combo_add/cart/checkout, клиент цен не шлёт) + у browse-only витрины состав

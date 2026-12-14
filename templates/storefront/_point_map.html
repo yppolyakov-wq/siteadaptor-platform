@@ -6,7 +6,7 @@
      data-sf-point-map="{{ map_id }}"
      data-lat="{{ lat|stringformat:'s' }}" data-lng="{{ lng|stringformat:'s' }}"
      data-down-text="{% trans "Karte nicht verfügbar" %}"></div>
-{% sf_map_loader %}
+{% sf_map_loader storefront=True %}
 <script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
 (function () {
   if (!window.sfMap) return;

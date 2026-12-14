@@ -65,7 +65,7 @@
       </label>
     </div>
   </div>
-  <script>
+  <script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
     (function () {
       if (window.__billingPartyBound) return;
       window.__billingPartyBound = true;

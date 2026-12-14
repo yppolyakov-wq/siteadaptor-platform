@@ -274,7 +274,7 @@
   </div>
 </div>
 {% endif %}
-<script>
+<script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
 (function () {
   // Фидбэк 2026-07-29: попап формы брони. Делегирование на document (урок Ф1).
   document.addEventListener("click", function (e) {

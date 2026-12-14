@@ -20,8 +20,8 @@ route_km, route_hidden. Список УЖЕ отфильтрован под ау
   {% if route_points %}
     <div id="tour-route-map" data-sf-map class="w-full h-72 rounded-2xl overflow-hidden mb-5 relative z-0" data-down-text="{% trans "Karte nicht verfügbar" %}"></div>
     {{ route_points|json_script:"tour-route-data" }}
-    {% sf_map_loader %}
-    <script>
+    {% sf_map_loader storefront=True %}
+    <script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
     (function () {
       var el = document.getElementById("tour-route-data");
       var box = document.getElementById("tour-route-map");

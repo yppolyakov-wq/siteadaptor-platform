@@ -1,4 +1,4 @@
-{% comment %}Слайдер баннеров (главная и блок «Banner»): автопрокрутка с кнопкой паузы, точки, стрелки; скрытые слайды — inert. Настройки — в data-атрибутах секции (`data-hero-auto`, `data-hero-interval` в секундах). Без скриптов виден первый слайд. Гвард: партиал может включаться несколько раз.{% endcomment %}<script>
+{% comment %}Слайдер баннеров (главная и блок «Banner»): автопрокрутка с кнопкой паузы, точки, стрелки; скрытые слайды — inert. Настройки — в data-атрибутах секции (`data-hero-auto`, `data-hero-interval` в секундах). Без скриптов виден первый слайд. Гвард: партиал может включаться несколько раз.{% endcomment %}<script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
 (function () {
   document.querySelectorAll('[data-hero-slider]').forEach(function (s) {
     if (s.dataset.init) return;

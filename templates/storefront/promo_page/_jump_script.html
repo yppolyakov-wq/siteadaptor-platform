@@ -15,7 +15,7 @@ KAT-5 подменяет эту зону fetch'ем, и инлайн-скрип�
   видимый раздел, а после клика выбранный чип держится, пока идёт прокрутка к нему
   (плавная прокрутка шлёт десятки событий; без фиксации подсветка «пробегала» бы по
   всем разделам по пути и оставалась на соседнем).{% endcomment %}
-<script>
+<script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
 (function () {
   if (window.__sfJumpBound) return;
   window.__sfJumpBound = true;

@@ -5,7 +5,7 @@
 Фолбэк при любой ошибке — обычная навигация. Общий для service_slots (услуги)
 и booking_slots (ресурсы: столики/курсы).{% endcomment %}
 <div id="svc-box-live" class="sr-only" role="status" aria-live="polite"></div>
-<script>
+<script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
 (function () {
   if (window.__svcBoxBound) return;
   window.__svcBoxBound = true;

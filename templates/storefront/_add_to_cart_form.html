@@ -35,7 +35,7 @@
 
 {% comment %}M4-A: подмена главного фото при выборе варианта с собственным фото
 (галерея товара не трогается — её правит канва). Без JS ничего не меняется.{% endcomment %}
-<script>
+<script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
 (function () {
   document.querySelectorAll("[data-variant-select]").forEach(function (sel) {
     if (sel.dataset.vinit) return;

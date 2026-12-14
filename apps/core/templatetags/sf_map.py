@@ -80,9 +80,12 @@ def _attribution() -> str:
 
 
 @register.inclusion_tag("core/_map_loader.html", takes_context=True)
-def sf_map_loader(context):
+def sf_map_loader(context, storefront=False):
     """Конфиг — атрибутом скрипта (экранируется шаблоном), а не json_script с id: на
-    странице может быть несколько карт, и второй include не должен плодить дубли id."""
+    странице может быть несколько карт, и второй include не должен плодить дубли id.
+
+    FB-33 28a: `storefront=True` — витрина бизнеса, скрипт несёт nonce CSP запроса. Портал зовёт
+    без флага: вывод nonce метит ответ (`CSPNonce.used`), и `'unsafe-inline'` там перестал бы действовать."""
     import json
 
     config = {
@@ -90,4 +93,9 @@ def sf_map_loader(context):
         "attribution": _attribution(),
         "assets": _assets(),
     }
-    return {"sf_map_config": config, "sf_map_config_json": json.dumps(config)}
+    request = context.get("request") if storefront else None
+    return {
+        "sf_map_config": config,
+        "sf_map_config_json": json.dumps(config),
+        "csp_nonce": getattr(request, "csp_nonce", None),
+    }

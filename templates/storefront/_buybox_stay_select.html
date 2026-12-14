@@ -60,7 +60,7 @@ unterkunft_unit (von/bis/adults/children/rooms/room_choices/embed/…).{% endcom
   </form>
 </div>
 
-<script>
+<script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
 (function () {
   {% comment %}Батч B: выбор диапазона на календаре — 1-й клик = заезд (подсветка),
   дальше hover красит диапазон-кандидат, min-nights гасит слишком близкие дни,

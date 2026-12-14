@@ -5,7 +5,7 @@ preisliste_buch). Подключается ТОЛЬКО этим видом — 
 
 Прогрессивное улучшение: без JS видны все страницы подряд и навигация скрыта
 атрибутом hidden — меню читается всегда.{% endcomment %}
-<script>
+<script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
 (function () {
   if (window.__sfPriceBookBound) return;
   window.__sfPriceBookBound = true;

@@ -28,7 +28,7 @@
     {% endfor %}
   </div>
 </section>
-<script>
+<script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
 (function () {
   document.querySelectorAll('[data-ba]').forEach(function (box) {
     if (box.dataset.init) return;

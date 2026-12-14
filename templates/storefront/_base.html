@@ -631,6 +631,14 @@
       }
     });
   </script>
+  <script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
+    // FB-33 28a: подтверждение формы без обработчика-атрибута (`onsubmit` в блокирующем CSP не исполнится):
+    // <form data-confirm="Текст?"> — отмена в confirm() не отправляет форму.
+    document.addEventListener("submit", function (e) {
+      var form = e.target.closest && e.target.closest("form[data-confirm]");
+      if (form && !window.confirm(form.getAttribute("data-confirm"))) e.preventDefault();
+    });
+  </script>
   <span id="tg-link-labels" hidden data-copy="{% trans 'Kopieren' %}"></span>
   <script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
     // Обратный отсчёт: элементы с data-countdown="<ISO end>"

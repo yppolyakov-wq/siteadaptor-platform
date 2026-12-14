@@ -14,7 +14,7 @@ LB-3: вынесены из promotions_list.html — тот же ряд стои
 загрузки лента прокручивается к нему (горизонтально, страница не двигается). Скрипт
 один на страницу: ряд бывает дважды (над списком и в панели прыжков). Селектор
 собран по частям: замки страницы считают маркер ряда в HTML (прецедент MA-L).{% endcomment %}
-<script>
+<script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
 (function () {
   if (window.__sfTypeChipsBound) return;
   window.__sfTypeChipsBound = true;

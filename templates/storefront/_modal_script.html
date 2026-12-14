@@ -10,7 +10,7 @@
 диалог (проверено elementFromPoint на стенде). Портированные копии протухают
 после fetch-свопа селектора, поэтому перед открытием выбрасываем их и берём
 диалог, который сейчас в потоке страницы.{% endcomment %}
-<script>
+<script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
 (function () {
   if (window.__buyModalBound) return;
   window.__buyModalBound = true;

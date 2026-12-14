@@ -231,7 +231,7 @@
   <h2 class="text-xl font-bold mb-4">{% trans "Zuletzt angesehen" %}</h2>
   <div class="flex gap-4 overflow-x-auto pb-2" data-recent-items data-sf-slider></div>
 </div>
-<script>
+<script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
 (function () {
   var box = document.querySelector('[data-recent-strip]');
   if (!box) return;

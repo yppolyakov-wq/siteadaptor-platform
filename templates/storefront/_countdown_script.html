@@ -4,7 +4,7 @@
 и уже запущенный интервал подхватывает новую шапку без повторного исполнения скрипта
 (инлайн-скрипт после innerHTML не исполняется — урок HF). Гвард — на странице может
 быть два включения.{% endcomment %}
-<script>
+<script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
 (function () {
   if (window.__sfCountdownInit) return;
   window.__sfCountdownInit = true;

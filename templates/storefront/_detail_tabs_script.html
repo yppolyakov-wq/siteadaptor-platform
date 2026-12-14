@@ -3,7 +3,7 @@
 поэтому он вынесен в общий партиал (прецедент _countdown_script/_slider_script).
 Контракт разметки: контейнер [data-pd-tabs], полоса [data-pd-tablist], панели
 <details data-pd-panel="<ключ>"> с <summary>-заголовком. Без JS — аккордеон.{% endcomment %}
-<script>
+<script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
 (function () {
   var root = document.querySelector('[data-pd-tabs]');
   if (!root) return;

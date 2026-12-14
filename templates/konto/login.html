@@ -22,7 +22,7 @@
     <button type="submit" class="w-full text-white rounded-lg px-4 py-3 font-medium" style="background: var(--accent);">{% trans "Send login link" %}</button>
   </form>
 </div>
-<script>
+<script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
   document.addEventListener("DOMContentLoaded", function () {
     var tg = window.Telegram && window.Telegram.WebApp;
     var form = document.querySelector("[data-tg-login]");

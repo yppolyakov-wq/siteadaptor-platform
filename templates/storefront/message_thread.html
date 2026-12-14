@@ -53,7 +53,7 @@
   <p id="typing-ind" class="hidden text-sm text-gray-400 italic mb-3">{% trans "Typing…" %}</p>
 
   {# M22b realtime: ответы бизнеса без перезагрузки + индикатор «печатает». #}
-  <script>
+  <script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
   (function () {
     var list = document.getElementById("msg-list");
     if (!list) return;

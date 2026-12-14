@@ -225,7 +225,7 @@
       <p class="text-xs text-gray-600 text-center"><span aria-hidden="true">🔒</span> {% trans "Secure order — your data stays private." %}</p>
       {% endif %}
       {% if delivery_enabled and not storefront_table %}
-        <script>
+        <script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
           // R5: переключение Abholung/Lieferung — адрес и стоимость доставки в итоге.
           (function () {
             var sum = document.getElementById("order-summary");

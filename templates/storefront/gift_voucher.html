@@ -51,7 +51,7 @@
     {% include "storefront/_privacy_note.html" %}
   </form>
 </div>
-<script>
+<script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
   document.querySelectorAll(".gift-preset").forEach(function (b) {
     b.addEventListener("click", function () {
       document.getElementById("id_amount").value = b.dataset.eur;

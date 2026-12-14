@@ -63,7 +63,7 @@
 </div>
 {% comment %}Делегированный обработчик перелистывания (vanilla, привязывается один
 раз; переживает свап фрагмента). Свап через replaceWith нового #stay-cal.{% endcomment %}
-<script>
+<script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
 (function () {
   if (window.__stayCalBound) return;
   window.__stayCalBound = true;

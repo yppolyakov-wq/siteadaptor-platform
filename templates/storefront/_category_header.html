@@ -29,7 +29,7 @@
   </div>
 </section>
 {% if category_photos|length > 1 %}
-<script>
+<script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
 (function () {
   document.querySelectorAll("[data-cat-hero]").forEach(function (s) {
     if (s.dataset.init) return;

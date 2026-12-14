@@ -34,7 +34,7 @@
                 {% endif %}
                 {% if it.cancel %}
                   <form method="post" action="{% url 'account-cancel-booking' it.cancel %}"
-                        onsubmit="return confirm('{% trans "Cancel this booking?" %}');">{% csrf_token %}
+                        data-confirm="{% trans "Cancel this booking?" %}">{% csrf_token %}
                     <button class="text-xs rounded-lg border border-red-200 text-red-600 px-2.5 py-1 hover:bg-red-50">{% trans "Cancel" %}</button>
                   </form>
                 {% endif %}

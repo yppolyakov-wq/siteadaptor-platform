@@ -40,8 +40,6 @@ INCLUDE_RE = re.compile(r"""\{%\s*(?:include|extends)\s+["']([^"']+)["']""")
 SCRIPT_RE = re.compile(r"<script\b[^>]*>", re.S)
 HANDLER_RE = re.compile(r"""<[a-zA-Z][^<>]*?\son[a-z]+\s*=\s*["']""", re.S)
 NONCE_FORM = 'nonce="{{'
-#: Замок до кода (снимается коммитом 28a).
-TODO_28A = pytest.mark.xfail(strict=True, reason="28a: код ещё не написан")
 
 
 def _closure() -> set[Path]:
@@ -84,7 +82,6 @@ def test_closure_covers_known_partials():
         assert must in names, must
 
 
-@TODO_28A
 def test_every_storefront_inline_script_carries_nonce_form():
     bare = []
     for path in sorted(_closure()):
@@ -94,7 +91,6 @@ def test_every_storefront_inline_script_carries_nonce_form():
     assert not bare, "инлайн-скрипт без nonce:\n" + "\n".join(bare)
 
 
-@TODO_28A
 def test_no_inline_event_handler_attributes_on_storefront():
     found = []
     for path in sorted(_closure()):
@@ -131,14 +127,12 @@ def test_photo_tile_in_cabinet_does_not_mark_nonce(_nonce_header):
     assert "nonce=" not in resp.content.decode()
 
 
-@TODO_28A
 def test_photo_tile_on_storefront_carries_header_nonce(_nonce_header):
     resp = _render_through_csp('{% include "catalog/_photo_add_tile.html" with sf_nonce=1 %}')
     nonce = _header_nonce(resp)
     assert nonce and f'<script nonce="{nonce}">' in resp.content.decode()
 
 
-@TODO_28A
 def test_community_space_passes_storefront_flag_to_photo_tile():
     text = (TPL / "community" / "space.html").read_text(encoding="utf-8")
     assert re.search(r'include "catalog/_photo_add_tile.html"[^%]*sf_nonce=1', text)
@@ -150,14 +144,12 @@ def test_map_loader_without_storefront_flag_does_not_mark_nonce(_nonce_header):
     assert "nonce=" not in resp.content.decode()
 
 
-@TODO_28A
 def test_map_loader_with_storefront_flag_carries_header_nonce(_nonce_header):
     resp = _render_through_csp("{% load sf_map %}{% sf_map_loader storefront=True %}")
     nonce = _header_nonce(resp)
     assert nonce and f'nonce="{nonce}"' in resp.content.decode()
 
 
-@TODO_28A
 def test_storefront_maps_pass_flag_portal_does_not():
     for name in ("storefront/_point_map.html", "storefront/_route.html"):
         assert "{% sf_map_loader storefront=True %}" in (TPL / name).read_text(encoding="utf-8")
@@ -166,7 +158,6 @@ def test_storefront_maps_pass_flag_portal_does_not():
 
 
 # --- konto: подтверждение без onsubmit ---------------------------------------------------
-@TODO_28A
 @pytest.mark.parametrize(
     "name,msgid",
     [
@@ -180,7 +171,6 @@ def test_konto_confirm_is_data_attribute(name, msgid):
     assert f'data-confirm="{{% trans "{msgid}" %}}"' in text
 
 
-@TODO_28A
 def test_base_binds_data_confirm_handler_in_nonce_script():
     text = (TPL / "storefront" / "_base.html").read_text(encoding="utf-8")
     scripts = re.findall(r"(<script\b[^>]*>)(.*?)</script>", text, re.S)

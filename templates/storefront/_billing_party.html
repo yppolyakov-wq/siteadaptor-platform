@@ -28,7 +28,7 @@
       </div>
     </div>
   </div>
-  <script>
+  <script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
     // Делегирование на document (урок HF: инлайн-биндинг в свапаемой зоне умирает).
     (function () {
       if (window.__billingPartyBound) return;

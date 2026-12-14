@@ -119,7 +119,7 @@
     {% endif %}
   {% endwith %}
 </section>
-<script>
+<script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
 (function () {
   document.querySelectorAll(".js-video-embed").forEach(function (el) {
     function load() {
