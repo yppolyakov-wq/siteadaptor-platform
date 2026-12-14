@@ -212,6 +212,12 @@
 останавливает деплой без секрета вебхука) и миграции схем; `finance/0018` (счёт от брутто) —
 в списке «к деплою» `CLAUDE.md` §3.
 
+### Стопка 26 (FB-33): новые имена (map_drift при закрытии стопки)
+
+- `apps/events/installments.py::has_mandate` — одно правило «у плана рассрочки есть мандат» (проход списаний, `apps/events/installments.py::adopt_mandate`, `_charge_one`, вебхук); `apps/events/installments.py::adopt_mandate` — запись customer/payment_method плана; `apps/events/installments.py::mark_no_mandate` и `apps/events/installments.py::NO_MANDATE` — отметка «мандата нет» на первой доле (по ней плашка «Raten: kein Mandat» и письмо владельцу; FB-33 26b).
+- `apps/events/payments.py::MANDATE_CALLS_MAX` — потолок обращений к Stripe за мандатом на проход (20); окончательно «мандата нет» — только `InvalidRequestError` с `code=resource_missing`.
+- `apps/billing/connect.py::MandateMismatch` — PaymentIntent мандата не того билета (`metadata.ticket_id`) или не `succeeded`; `final` — отметка, письмо, ERROR, без повтора (FB-33 26b).
+
 ### Стопка 20 (FB-33): новые имена (map_drift при закрытии стопки)
 
 - `apps/core/deal_card.py::refund_open_flag` — пометка «Rückerstattung offen» в карточке записи, номера, билета (сбой чтения книги карточку не роняет: пометки нет, ошибка в лог); зовут `apps/core/deal_card.py::card_context`, вьюхи `apps/booking/views.py` и `apps/stays/views.py`.
