@@ -386,6 +386,50 @@ _COMMIT_FROM_STDIN = re.compile(
 )
 
 
+def _quote_state(text: str) -> str:
+    """Состояние кавычек bash в конце `text`: "out" / "single" / "double"."""
+    state, i = "out", 0
+    while i < len(text):
+        ch = text[i]
+        if state == "single":
+            if ch == "'":
+                state = "out"
+        elif ch == "\\":
+            i += 1
+        elif state == "double":
+            if ch == '"':
+                state = "out"
+        elif ch == "'":
+            state = "single"
+        elif ch == '"':
+            state = "double"
+        i += 1
+    return state
+
+
+def _msg_subst(command: str) -> str:
+    """`-m "$(cat <<'EOF' … EOF)"` → `-m "MSG"` — только когда подстановка стоит в двойных кавычках
+    сразу после `-m "`/`--message="` и за `)` идёт `"` (повтор ревью T-68.2 HIGH-1: регулярка по
+    сырому тексту принимала кусок в одинарных кавычках за heredoc)."""
+
+    def repl(m):
+        head, after = command[: m.start()], command[m.end() : m.end() + 1]
+        if (
+            head.endswith(('-m "', '--message="'))
+            and _quote_state(head) == "double"
+            and after == '"'
+        ):
+            return "MSG"
+        return m.group(0)
+
+    return _MSG_SUBST.sub(repl, command)
+
+
+def _quoted_heredoc(command: str) -> bool:
+    """`<<` внутри кавычек — для bash не heredoc: «тело» исполнилось бы командами (отказ)."""
+    return any(_quote_state(command[: m.start()]) != "out" for m in re.finditer("<<", command))
+
+
 def _executes(text: str) -> bool:
     """Подстановка, которую исполнит bash: `$(…)` и обратные кавычки вне `'…'` (и внутри `"…"`),
     `<(…)`/`>(…)` вне кавычек. Разбор слева направо с состоянием кавычек и `\\` — регулярка
@@ -536,7 +580,10 @@ def git_only(command: str) -> bool:
     `git commit -m "$(cat <<'EOF' … EOF)"`) — проходят: сессия 25-B не смогла закоммитить передачу.
     T-68.2: белый список подкоманд и флагов (`_git_allowed`); присваивание перед командой — отказ.
     Фильтры (`_FILTERS`) идут с любыми аргументами: допущение — у них нет опций записи/исполнения."""
-    command, ok = _commit_heredoc(_MSG_SUBST.sub("MSG", command))
+    command = _msg_subst(command)
+    if _quoted_heredoc(command):
+        return False
+    command, ok = _commit_heredoc(command)
     if not ok or _writes(command):
         return False
     for tokens in _segments(command, env=True):
@@ -545,8 +592,8 @@ def git_only(command: str) -> bool:
         if tokens[0] == "git":
             if not _git_allowed(tokens):
                 return False
-        elif tokens[0] == "cd":
-            if len(tokens) > 2:
+        elif tokens[0] == "cd":  # чужой `.git/config` после `cd` (повтор ревью T-68.2 HIGH-2)
+            if len(tokens) != 2 or not os.path.isabs(tokens[1]) or not _inside_project(tokens[1]):
                 return False
         elif tokens[0] not in _FILTERS:
             return False
