@@ -155,13 +155,18 @@ def send_ticket_payment_reminders():
 
 
 @shared_task(name="apps.events.tasks.cancel_event_tickets")
-def cancel_event_tickets(*, tenant_schema, event_id, actor_id=None):
+def cancel_event_tickets(
+    *, tenant_schema, event_id, actor_id=None, pass_no=1, failed=(), carry=None
+):
     """KA-H8: отмена события → отмена его активных билетов (возврат, письмо, стоп
     рассрочки) по одному через `apply_action`. Повтор безопасен: билет перечитывается
-    под блокировкой, возврат захватывается условным UPDATE (refunds.py)."""
+    под блокировкой, возврат захватывается условным UPDATE (refunds.py).
+
+    FB-33 27d: проход — не больше `REFUND_CALLS_MAX` билетов; остаток — эта же задача через
+    `CANCEL_PASS_COUNTDOWN` с номером прохода, упавшими и накопленной сводкой."""
     from django.contrib.auth import get_user_model
 
-    from .services import cancel_event_tickets_now
+    from . import services
 
     with schema_context("public"):
         tenant = get_tenant_model().objects.filter(schema_name=tenant_schema).first()
@@ -171,12 +176,31 @@ def cancel_event_tickets(*, tenant_schema, event_id, actor_id=None):
     # возвраты молча не прошли бы.
     from django_tenants.utils import tenant_context
 
+    def schedule(next_kw):
+        cancel_event_tickets.apply_async(
+            kwargs={
+                "tenant_schema": tenant_schema,
+                "event_id": event_id,
+                "actor_id": actor_id,
+                **next_kw,
+            },
+            countdown=services.CANCEL_PASS_COUNTDOWN,
+        )
+
     with tenant_context(tenant):
         event = Event.objects.filter(pk=event_id).first()
         if event is None or event.status != Event.STATUS_CANCELLED:
             return {"skipped": True}
         actor = get_user_model().objects.filter(pk=actor_id).first() if actor_id else None
-        return cancel_event_tickets_now(event, actor=actor, tenant=tenant)
+        return services.cancel_event_tickets_pass(
+            event,
+            actor=actor,
+            tenant=tenant,
+            pass_no=pass_no,
+            failed=list(failed or ()),
+            carry=carry,
+            schedule=schedule,
+        )
 
 
 def check_due_min_participants(now=None) -> int:

@@ -622,23 +622,50 @@ def create_series(source, *, interval, count):
     return created
 
 
-def cancel_event_tickets_now(event, actor=None, tenant=None) -> dict:
+# FB-33 27d (ответ владельца 4): не больше 25 билетов (вызовов возврата) за проход задачи —
+# остаток следующей задачей через минуту; потолок проходов — против бесконечной цепочки.
+REFUND_CALLS_MAX = 25
+CANCEL_PASSES_MAX = 40
+CANCEL_PASS_COUNTDOWN = 60
+
+
+def _json_pk(pk):
+    return pk if isinstance(pk, int) else str(pk)
+
+
+def cancel_event_tickets_now(
+    event, actor=None, tenant=None, *, limit=None, exclude=(), carry=None
+) -> dict:
     """KA-H8: отменить активные билеты отменённого события (синхронное ядро задачи).
 
     Каждый билет — своей транзакцией через `transactions.apply_action` (тот же путь,
     что кнопка ✕: письмо клиенту, возврат карты, стоп рассрочки, сторно выручки).
     Пришедшие (attended) не трогаем. Что вернуть автоматически нельзя (рассрочка,
     Vorkasse/на месте, отказ Stripe, свой статус без ребра в отмену) — в сводку
-    владельцу «bitte manuell prüfen». Повтор — без двойных возвратов и писем."""
+    владельцу «bitte manuell prüfen». Повтор — без двойных возвратов и писем.
+
+    FB-33 27d: `limit` — сколько билетов взять за проход (`None` — все), `exclude` — pk,
+    упавших в прошлых проходах (не берём снова — иначе цикл), `carry` — сводка прошлых
+    проходов. `rest` в ответе — сколько осталось; сводка владельцу — только без остатка."""
     import logging
 
     from apps.core import refunds, status_registry, transactions
 
     log = logging.getLogger(__name__)
+    carry = carry or {}
     active = set(status_registry.active_statuses_for("ticket", tenant)) - {Ticket.STATUS_ATTENDED}
-    cancelled = refunded = 0
-    manual: list[str] = []
-    for pk in list(event.tickets.filter(status__in=active).values_list("pk", flat=True)):
+    cancelled = int(carry.get("cancelled") or 0)
+    refunded = int(carry.get("refunded") or 0)
+    manual: list[str] = list(carry.get("manual") or [])
+    failed = [_json_pk(pk) for pk in exclude]
+    pending = list(
+        event.tickets.filter(status__in=active)
+        .exclude(pk__in=failed)
+        .order_by("pk")
+        .values_list("pk", flat=True)
+    )
+    batch = pending if limit is None else pending[:limit]
+    for pk in batch:
         try:
             with transaction.atomic():
                 ticket = Ticket.objects.select_for_update().filter(pk=pk).first()
@@ -650,6 +677,7 @@ def cancel_event_tickets_now(event, actor=None, tenant=None) -> dict:
                 )
         except Exception:  # noqa: BLE001 — один билет не валит отмену остальных
             log.warning("event cancel: ticket %s not cancelled", pk, exc_info=True)
+            failed.append(_json_pk(pk))
             manual.append(
                 Ticket.objects.filter(pk=pk).values_list("reference_code", flat=True).first()
                 or str(pk)
@@ -662,9 +690,68 @@ def cancel_event_tickets_now(event, actor=None, tenant=None) -> dict:
             paid_before not in ("none", "pending", "refunded", "")
         ):
             manual.append(ticket.reference_code)
-    summary = {"cancelled": cancelled, "refunded": refunded, "manual": manual}
-    if cancelled or manual:
+    summary = {
+        "cancelled": cancelled,
+        "refunded": refunded,
+        "manual": manual,
+        "failed": failed,
+        "rest": len(pending) - len(batch),
+    }
+    if not summary["rest"] and (cancelled or manual):
         _notify_owner_event_cancelled(event, summary, tenant)
+    return summary
+
+
+def cancel_event_tickets_pass(
+    event, *, actor=None, tenant=None, pass_no=1, failed=(), carry=None, schedule
+) -> dict:
+    """FB-33 27d: один проход массовой отмены (задача `cancel_event_tickets`).
+
+    Не больше `REFUND_CALLS_MAX` билетов; остаток — `schedule(аргументы следующего прохода)`
+    (задача ставит себя с `CANCEL_PASS_COUNTDOWN`). Потолок проходов или сбой постановки —
+    ERROR и сводка владельцу с тем, что есть, а неотменённые билеты — в «manuell prüfen»."""
+    import logging
+
+    log = logging.getLogger(__name__)
+    summary = cancel_event_tickets_now(
+        event, actor=actor, tenant=tenant, limit=REFUND_CALLS_MAX, exclude=failed, carry=carry
+    )
+    if not summary["rest"]:
+        return summary
+    if pass_no >= CANCEL_PASSES_MAX:
+        log.error(
+            "event cancel: pass ceiling %s reached event=%s rest=%s",
+            CANCEL_PASSES_MAX,
+            event.pk,
+            summary["rest"],
+        )
+    else:
+        try:
+            schedule(
+                {
+                    "pass_no": pass_no + 1,
+                    "failed": summary["failed"],
+                    "carry": {k: summary[k] for k in ("cancelled", "refunded", "manual")},
+                }
+            )
+            return summary
+        except Exception:  # noqa: BLE001 — брокер недоступен: сводка с тем, что есть
+            log.error(
+                "event cancel: next pass not queued event=%s rest=%s",
+                event.pk,
+                summary["rest"],
+                exc_info=True,
+            )
+    from apps.core import status_registry
+
+    active = set(status_registry.active_statuses_for("ticket", tenant)) - {Ticket.STATUS_ATTENDED}
+    summary["manual"] = summary["manual"] + list(
+        event.tickets.filter(status__in=active)
+        .exclude(pk__in=summary["failed"])
+        .order_by("pk")
+        .values_list("reference_code", flat=True)
+    )
+    _notify_owner_event_cancelled(event, summary, tenant)
     return summary
 
 
