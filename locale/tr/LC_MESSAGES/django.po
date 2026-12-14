@@ -41765,3 +41765,27 @@ msgstr "Taksitli ödeme için e-posta adresinize ihtiyacımız var."
 
 msgid "Bezahlt — Bestätigung nicht gesendet"
 msgstr "Ödendi — onay gönderilmedi"
+
+#. FB-33 стопка 26 — якорь блока строк стопки (T-70)
+msgid "fb33-stack-anchor-s26"
+msgstr "fb33-stack-anchor-s26"
+
+#. FB-33 стопка 26 — 26b: тема письма владельцу «рассрочка без мандата»
+msgid "Ratenzahlung ohne Lastschriftmandat"
+msgstr "Otomatik ödeme talimatı olmadan taksitli ödeme"
+
+#. FB-33 стопка 26 — 26b: строка рассрочки в списке билетов события
+msgid "Raten: kein Mandat — bitte manuell kassieren"
+msgstr "Taksitler: talimat yok — lütfen elle tahsil edin"
+
+#. FB-33 стопка 26 — 26b: тело письма владельцу «рассрочка без мандата»
+#, python-format
+msgid "Für das Ticket %(ticket)s liegt kein Lastschriftmandat vor. Folgeraten werden nicht automatisch eingezogen — bitte manuell kassieren."
+msgstr "%(ticket)s numaralı bilet için otomatik ödeme talimatı yok. Sonraki taksitler otomatik olarak tahsil edilmeyecek — lütfen elle tahsil edin."
+
+#. FB-33 стопка 26 — 26g: KDS, объявление новых заказов читалке
+#, python-format
+msgid "%(counter)s neue Bestellung"
+msgid_plural "%(counter)s neue Bestellungen"
+msgstr[0] "%(counter)s yeni sipariş"
+msgstr[1] "%(counter)s yeni sipariş"

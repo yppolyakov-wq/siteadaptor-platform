@@ -42022,3 +42022,29 @@ msgstr "Для оплати частинами потрібна ваша адр�
 
 msgid "Bezahlt — Bestätigung nicht gesendet"
 msgstr "Оплачено — підтвердження не надіслано"
+
+#. FB-33 стопка 26 — якорь блока строк стопки (T-70)
+msgid "fb33-stack-anchor-s26"
+msgstr "fb33-stack-anchor-s26"
+
+#. FB-33 стопка 26 — 26b: тема письма владельцу «рассрочка без мандата»
+msgid "Ratenzahlung ohne Lastschriftmandat"
+msgstr "Розстрочка без мандата на списання"
+
+#. FB-33 стопка 26 — 26b: строка рассрочки в списке билетов события
+msgid "Raten: kein Mandat — bitte manuell kassieren"
+msgstr "Розстрочка: немає мандата — отримайте оплату вручну"
+
+#. FB-33 стопка 26 — 26b: тело письма владельцу «рассрочка без мандата»
+#, python-format
+msgid "Für das Ticket %(ticket)s liegt kein Lastschriftmandat vor. Folgeraten werden nicht automatisch eingezogen — bitte manuell kassieren."
+msgstr "Для квитка %(ticket)s немає мандата на списання. Наступні платежі розстрочки не буде списано автоматично — отримайте їх вручну."
+
+#. FB-33 стопка 26 — 26g: KDS, объявление новых заказов читалке
+#, python-format
+msgid "%(counter)s neue Bestellung"
+msgid_plural "%(counter)s neue Bestellungen"
+msgstr[0] "%(counter)s нове замовлення"
+msgstr[1] "%(counter)s нові замовлення"
+msgstr[2] "%(counter)s нових замовлень"
+msgstr[3] "%(counter)s нового замовлення"
