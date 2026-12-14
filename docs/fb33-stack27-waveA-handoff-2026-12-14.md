@@ -189,3 +189,28 @@ def test_featured_checkout_through_platform_client(monkeypatch, no_global_stripe
     assert url == "https://co"
     assert log[0][0] == "checkout" and log[0][1]["mode"] == "payment"
 ```
+
+## Итог сессии 27-A2 (доделка волны A, 2026-12-14)
+- **27c** — замки `apps/billing/tests/test_fb33_s27c_platform_client.py` (+ лог отказа обмена OAuth) → код: `billing/services.py`
+  зовёт `connect._platform_client()` (`v1.customers/checkout.sessions/billing_portal.sessions/invoice_items.create(params=…)`,
+  ключ usage-fee — в `options`), ответы через `connect._val`, ответ без `id`/`url` — `stripe.error.APIError`; глобальный
+  `stripe.api_key` и мёртвый `connect._client` сняты; `billing/views.py::payments_callback` — WARNING с `exc_info`. Старые тесты
+  переведены на подмену `apps/billing/tests/platform_fake.py::patch_platform`; фикстура D4a больше не подменяет `_client`.
+- **27d** — замки `apps/events/tests/test_fb33_s27d_mass_cancel.py` → код: `services.cancel_event_tickets_pass`,
+  `finish_with_rest`, константы `REFUND_CALLS_MAX=25`, `CANCEL_PASSES_MAX=40`, `CANCEL_PASS_COUNTDOWN=60`;
+  `cancel_event_tickets_now(limit, exclude, carry)` — сводка только без остатка; задача `cancel_event_tickets(pass_no, failed,
+  carry)` ставит себя `apply_async(countdown=60)`; падение прохода — ERROR и повтор (номер прохода растёт) или сводка с остатком.
+- **Гейт:** `preflight --slice` — 3983 passed (до правок ревью); `plan_check --verify` P0, 27a–27d — чисто.
+- **Ревью одним кругом** (django-reviewer, security-reviewer, silent-failure-hunter): 0 CRITICAL / 0 HIGH / 6 MEDIUM.
+  Исправлено замками: обрыв цепочки 27d при падении прохода (все трое), потерянная сводка без адреса/при сбое `notify` → ERROR,
+  окончательный `MandateMismatch` в вебхуке первой доли → отметка сразу и ERROR. В roadmap: `27c-checkout-500` (кабинет не
+  ловит `StripeError` подписки — 500, было и до 27c), `27d-dup-chain` (повторная доставка задачи — две цепочки, сводка одна;
+  вместе с beat-страховкой), `27a–27d-low`.
+- `test_fb33_e1_review_fixes::test_waitlist_success_*` — в `--slice` не входит; сверка по CI 49356793496 (на момент пуша
+  ещё шёл) — за диспетчером.
+
+## Что знать волне B (дополнение 27-A2)
+- `apps/events/services.py`: новые `cancel_event_tickets_pass`, `finish_with_rest`, `_json_pk`; `_notify_owner_event_cancelled`
+  пишет ERROR при потере сводки. `apps/events/tasks.py` получил модульный `logger`.
+- Подмена Stripe для подписки платформы в тестах — только `platform_fake.patch_platform` (не `stripe.X.create`).
+- Скиллы `django-celery` и `error-handling` в 27-A2 не грузились (экономия контекста); правила взяты из `sa-deals-money`.
