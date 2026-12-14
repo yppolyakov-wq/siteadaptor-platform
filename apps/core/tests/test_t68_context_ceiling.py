@@ -335,10 +335,10 @@ def test_stack_close_skips_a_slice_done_elsewhere():
 @pytest.mark.parametrize(
     "command",
     [
-        "cd /home/user/siteadaptor-platform && git add -A && git commit -q -F - <<'EOF'\nT-68.1: x\nEOF",
+        f"cd {ROOT} && git add -A && git commit -q -F - <<'EOF'\nT-68.1: x\nEOF",
         "git add docs/build-log.md && git commit -F - <<'EOF'\nT: передача > всё\nEOF",
         "git commit -q -m \"$(cat <<'EOF'\nFB-33 25-B: передача §50\n\n`код` > x\nEOF\n)\"",
-        "cd /home/user/siteadaptor-platform && git commit -m \"$(cat <<'EOF'\nT\nEOF\n)\" && git push -u origin claude/x",
+        f"cd {ROOT} && git commit -m \"$(cat <<'EOF'\nT\nEOF\n)\" && git push -u origin claude/x",
         "git rev-parse HEAD",
     ],
 )
@@ -379,7 +379,7 @@ def test_worker_session_over_the_ceiling_may_commit_the_handover(tmp_path, child
     payload = {
         **_session(tmp_path, 150_000, 190_000),
         **_bash(
-            "cd /home/user/siteadaptor-platform && git add docs/ && git commit -q -F - <<'EOF'\n"
+            f"cd {ROOT} && git add docs/ && git commit -q -F - <<'EOF'\n"
             "FB-33 25-B: передача §50\nEOF"
         ),
     }
@@ -440,6 +440,21 @@ def test_worker_session_over_the_ceiling_may_commit_the_handover(tmp_path, child
         "cd /tmp/x && git status",
         "cd .. && git diff",
         "cd /home/user/siteadaptor-platform && git -C ../x status",
+        # ревью §51 (CRITICAL-1, HIGH-1): `$'…'` рассинхронизирует разбор кавычек; `$'--output=…'`
+        "echo $'\\'' $(touch /tmp/pwn) \\'",
+        "git status $'\\'' $(touch /tmp/pwn) \\'",
+        "git log -1 --format=%B $'--output=.git/config'",
+        "git add $'--chmod=+x' x",
+        'git log $"x"',
+        "git log --{output=.git/config,}",
+        # ревью §51 (CRITICAL-2): путь `-C`/`cd` раскрывает bash — проверка по сырому тексту врёт
+        "git -C ~ status",
+        "git -C $HOME status",
+        'git -C "$TMPDIR" status',
+        "git -C {/tmp/evil,status} status",
+        f"cd {ROOT}/${{HOME:+..}}/${{HOME:+..}}/${{HOME:+..}}/tmp/evil && git status",
+        f"cd {ROOT}/* && git status",
+        f"git -C {ROOT}/docs/../.. status",
     ],
 )
 def test_t68_2_ceiling_whitelist_refuses(command):
@@ -450,7 +465,7 @@ def test_t68_2_ceiling_whitelist_refuses(command):
     "command",
     [
         "git status --short",
-        "git -C /home/user/siteadaptor-platform log --oneline -3",
+        f"git -C {ROOT} log --oneline -3",
         "git diff --stat origin/main",
         "git show HEAD --stat",
         "git add docs/build-log.md apps/core/x.py",
