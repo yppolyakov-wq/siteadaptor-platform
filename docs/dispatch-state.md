@@ -303,3 +303,4 @@
 - 27-A2 ОТЧЁТ: `c7da4fa` (27c 9a8a60e/4395fa7/b1a34b2; 27d e4369d2/2e75a05; ревью 0 CRIT/HIGH, 6 MEDIUM → 5cde8a6/0c3ecd4; roadmap 27c-checkout-500, 27d-dup-chain). CI b5af5cb run 49356793496 success. 27-A2 ≈4,54 $. CI c7da4fa run 49360689563 — фоновый цикл.
 - CI c7da4fa run 49360689563 SUCCESS (проверено №10) — волна A принята. Запущена волна B `session_01L61ZS37ZbzeyU8pnmr8vyx` (27e, 27f). Отчёт №10.
 - 27-B ОТЧЁТ: `be360ee` (27e, 27f; ревью 1 HIGH смета с минус-строкой + 4 MEDIUM исправлены; roadmap 27e/27f-low, 27e-job-total-cap). 27-B 5,48 $. CI be360ee — фоновый цикл.
+- CI be360ee run 49368227211 SUCCESS (проверено №10) — волна B принята. Запущена волна C `session_01L61ZS3pMYNvcntFT1an62n` (27g–27k). Отчёт №10.
