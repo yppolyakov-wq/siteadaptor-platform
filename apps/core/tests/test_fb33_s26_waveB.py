@@ -195,6 +195,40 @@ def test_26e_review_preview_bundle_leaves_caller_i18n_untouched():
         sitetemplates._BUNDLE_BY_KEY.pop(key, None)
 
 
+def test_26e_review_preset_only_bundle_preview_leaves_caller_i18n_untouched():
+    """Проверочный круг django MEDIUM: сборка только со страничными пресетами (без `sections_order`) —
+    `apply_page_preset` тоже выравнивает оверлей на месте; превью не правит `i18n` вызывающего."""
+    import copy
+
+    from apps.tenants import siteconfig, sitetemplates
+
+    cfg = siteconfig.normalize(
+        {
+            "page_blocks": {
+                "info": [
+                    {"key": "text", "id": "pb-about-text-1", "data": {"title": "Preset"}},
+                    {"key": "text", "id": "own1", "data": {"title": "Mein Block"}},
+                ]
+            }
+        }
+    )
+    cfg["i18n"] = {
+        "en": {
+            "page_blocks": {
+                "info": [{"data": {"title": "EN preset"}}, {"data": {"title": "EN mine"}}]
+            }
+        }
+    }
+    key = "s26e-review-preset"
+    sitetemplates._BUNDLE_BY_KEY[key] = {"key": key, "config": {"page_presets": {"info": "bild"}}}
+    try:
+        before = copy.deepcopy(cfg)
+        sitetemplates.apply_preview_bundle(cfg, key)
+        assert cfg == before
+    finally:
+        sitetemplates._BUNDLE_BY_KEY.pop(key, None)
+
+
 # ───────── 26f: сброс кэша витрины — после коммита ─────────
 
 
