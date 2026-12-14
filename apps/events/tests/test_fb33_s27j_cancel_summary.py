@@ -28,3 +28,10 @@ def test_owner_summary_carries_code_prefixes_only(monkeypatch):
 
 def test_exempt_reason_names_prefixes():
     assert "префикс" in dsgvo.OWNER_MAIL_EXEMPT["event-cancel"]
+
+
+def test_pk_fallback_is_not_truncated():
+    """Ревью 27-C (MEDIUM): без кода в «manuell prüfen» идёт pk — его не режем, иначе не найти."""
+    pk = "3f2b9c1e-0000-4000-8000-000000000001"
+    assert services.code_prefix(pk) == pk
+    assert services.code_prefix("E-ABCDEF") == f"E-ABC{services.CODE_ELLIPSIS}"

@@ -777,8 +777,11 @@ CODE_ELLIPSIS = "…"
 
 
 def code_prefix(code) -> str:
+    """Начало кода билета («E-…»); иное (pk, когда кода нет) — целиком: обрезок не найти."""
     code = str(code or "")
-    return code[:CODE_PREFIX_LEN] + CODE_ELLIPSIS if len(code) > CODE_PREFIX_LEN else code
+    if not code.startswith("E-") or len(code) <= CODE_PREFIX_LEN:
+        return code
+    return code[:CODE_PREFIX_LEN] + CODE_ELLIPSIS
 
 
 def _notify_owner_event_cancelled(event, summary, tenant) -> None:
