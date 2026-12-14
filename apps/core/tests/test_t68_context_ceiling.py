@@ -597,3 +597,115 @@ def test_t68_3_shell_dir_outside_the_project_needs_a_cd_first():
     assert m.git_only(f"cd {ROOT} && git status", cwd="/tmp/x")
     assert m.git_only(f"git -C {ROOT} status", cwd="/tmp/x")
     assert m.git_only("git status", cwd=str(ROOT / "docs"))
+
+
+# --- T-70: fail-closed `main()` над потолком; фильтры не читают файлы вне проекта ----------------
+
+
+def _run_main(m, monkeypatch, capsys, payload):
+    import io
+    import sys
+
+    def boom(_payload):
+        raise RuntimeError("Symlink loop")  # петля симлинков в `resolve()` (ревью T-68.3 LOW-2)
+
+    monkeypatch.setattr(m, "decision", boom)
+    monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps(payload)))
+    monkeypatch.setattr(sys, "argv", ["agent-guard.py"])
+    assert m.main() == 0
+    out = capsys.readouterr().out.strip()
+    return _deny(json.loads(out)) if out else ""
+
+
+def test_t70_crash_over_the_worker_ceiling_refuses(tmp_path, child, monkeypatch, capsys):
+    m = _guard()
+    over = _session(tmp_path, 170_000, 182_000)
+    reason = _run_main(m, monkeypatch, capsys, {**over, **_bash("git status")})
+    assert "agent-guard" in reason and "RuntimeError" in reason
+    for word in ("коммит", "пуш", "передач"):
+        assert word in reason, word
+
+
+def test_t70_crash_over_the_agent_ceiling_refuses(tmp_path, top, monkeypatch, capsys):
+    m = _guard()
+    session = _session(tmp_path)
+    log = tmp_path / "s1" / "subagents" / "agent-a1.jsonl"
+    log.parent.mkdir(parents=True)
+    log.write_text(
+        json.dumps({"type": "assistant", "message": {"usage": {"input_tokens": m.STOP_AT + 1}}}),
+        encoding="utf-8",
+    )
+    payload = {**session, "agent_id": "a1", **_bash("git status")}
+    assert m.contexts(payload), "журнал агента не найден — замок проверял бы не то"
+    assert _run_main(m, monkeypatch, capsys, payload)
+
+
+def test_t70_crash_below_the_ceiling_still_lets_through(tmp_path, child, monkeypatch, capsys):
+    m = _guard()
+    below = _session(tmp_path, 100_000, 120_000)
+    assert not _run_main(m, monkeypatch, capsys, {**below, **_bash("git status")})
+
+
+def test_t70_crash_in_a_top_session_still_lets_through(tmp_path, top, monkeypatch, capsys):
+    m = _guard()
+    big = _session(tmp_path, 170_000, 400_000)
+    assert not _run_main(m, monkeypatch, capsys, {**big, **_bash("git status")})
+
+
+def test_t70_crash_over_the_ceiling_yields_to_the_owner_word(tmp_path, child, monkeypatch, capsys):
+    m = _guard()
+    over = _session(tmp_path, 170_000, 182_000, owner="продолжай")
+    assert m.owner_word.said(over["transcript_path"], "dalshe"), "слово владельца не распознано"
+    assert not _run_main(m, monkeypatch, capsys, {**over, **_bash("git status")})
+
+
+def test_t70_unreadable_payload_still_lets_through(monkeypatch, capsys, child):
+    import io
+    import sys
+
+    m = _guard()
+    monkeypatch.setattr(sys, "stdin", io.StringIO("не json"))
+    monkeypatch.setattr(sys, "argv", ["agent-guard.py"])
+    assert m.main() == 0
+    assert capsys.readouterr().out.strip() == ""
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        # ревью T-68.3 LOW-1: фильтры и `diff --no-index` читали любой файл
+        "cat /etc/passwd",
+        "head -5 /etc/passwd",
+        "grep -r token /root",
+        "grep --file=/etc/passwd x",
+        "grep -f/etc/passwd x",
+        "cat docs/../../../etc/passwd",
+        "tail ../other/.git/config",
+        "git diff --no-index /etc/passwd docs/x.md",
+        "git diff --no-i /etc/passwd docs/x.md",
+    ],
+)
+def test_t70_filters_do_not_read_outside_the_project(command):
+    assert not _guard().git_only(command)
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "git status --short | head -3",
+        "git log --oneline -5 | grep T-70",
+        f"cat {ROOT}/docs/build-log.md | tail -5",
+        "grep -n T-70 docs/task-catalog.md",
+        "git diff --stat origin/main | tail -1",
+        "echo /etc/passwd",
+    ],
+)
+def test_t70_filters_still_read_the_project(command):
+    assert _guard().git_only(command), command
+
+
+def test_t70_filter_with_a_file_needs_the_shell_inside_the_project():
+    m = _guard()
+    assert not m.git_only("cat passwd", cwd="/etc")
+    assert m.git_only("echo ok", cwd="/etc")
+    assert m.git_only(f"cd {ROOT} && cat docs/build-log.md", cwd="/etc")

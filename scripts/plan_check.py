@@ -26,6 +26,8 @@ T-68: стопка одной веткой — `--verify --branch <ветка с
 диапазоне merge-base(`--base`, ветка)..верх, колонка «Ветка» не читается. Срез, сделанный в другой
 стопке, помечается в колонке «Ветка» словами «сделан в <ID>» (`(сделан в 22g)`) — заметка, не находка.
 Замок — `apps/core/tests/test_t68_context_ceiling.py`.
+T-70: план, где срез правит `.po`, называет якорь своей стопки `fb33-stack-anchor-sNN` и замок
+`test_fb33_sNN_p0` (пункт P0) — иначе находка. Замок — `apps/core/tests/test_plan_check.py`.
 """
 
 import argparse
@@ -769,6 +771,23 @@ def touched_by_stack(
     return touched, problems
 
 
+#: T-70: якорь `.po` своей стопки и его замок (`sa-i18n`; 3 красных CI стопки 25 — правка `.po` красила чужой замок)
+_PO_ANCHOR = re.compile(r"fb33-stack-anchor-s\w+")
+_PO_LOCK = re.compile(r"test_fb33_s\w+_p0")
+
+
+def po_anchor_errors(text: str, slices: list[Slice]) -> list[str]:
+    """План, где срез правит `.po` (свои или общие файлы), называет якорь `fb33-stack-anchor-sNN` и замок
+    `test_fb33_sNN_p0` — пунктом P0 (ставятся первым коммитом стопки, до строк срезов)."""
+    po = any(f.path.endswith(".po") for s in slices for f in s.own + s.shared)
+    if not po or (_PO_ANCHOR.search(text) and _PO_LOCK.search(text)):
+        return []
+    return [
+        "план правит `.po`, но не называет якорь своей стопки: пункт P0 — `fb33-stack-anchor-sNN` в конце "
+        "пяти `.po` и замок `test_fb33_sNN_p0` первым коммитом (T-70; иначе строки ложатся в чужой блок)"
+    ]
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="Проверяемый план стопки (T-14.2 / T-14.3)")
     ap.add_argument("plan")
@@ -810,7 +829,7 @@ def main() -> int:
             else f"{name}: {', '.join(paths)} — можно отдавать; впиши файлы в строку среза в плане"
         )
         return 1 if clash else 0
-    found = broken + check(slices)
+    found = broken + check(slices) + po_anchor_errors(text, slices)
     if args.recon:
         recon = pathlib.Path(args.recon).read_text(encoding="utf-8")
         found += recon_errors(recon) + traps_unanswered(recon, text)

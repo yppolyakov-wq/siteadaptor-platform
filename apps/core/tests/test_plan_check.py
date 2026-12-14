@@ -811,3 +811,57 @@ def test_add_catches_an_extra_letter_globs_and_outside_paths(tmp_path):
         assert "такого файла нет" in m._typo(bad, tmp_path), bad
     assert m._typo("apps/core/test_s23b.py", tmp_path) == ""
     assert m._typo("apps/core/brand_new.py", tmp_path) == ""
+
+
+# --- T-70: план стопки с `.po` называет якорь своей стопки в P0 (3 красных CI в стопке 25) ----------
+
+_PO_HEAD = "| Срез | Зависит от | Свои файлы | Общие файлы | Эталоны | Ветка |\n|---|---|---|---|---|---|\n"
+
+
+def _po_plan(p0_shared: str, extra: str = "") -> str:
+    return (
+        extra
+        + "\n\n"
+        + _PO_HEAD
+        + f"| P0 | — | `apps/core/a.py` | {p0_shared} | 0 | |\n"
+        + "| A | P0 | `apps/core/b.py` | — | 0 | |\n"
+    )
+
+
+def test_t70_po_plan_without_the_anchor_is_a_finding():
+    text = _po_plan("`locale/*/LC_MESSAGES/django.po`")
+    found = _mod().po_anchor_errors(text, _mod().parse(text))
+    assert len(found) == 1 and "fb33-stack-anchor-s" in found[0] and "_p0" in found[0], found
+
+
+def test_t70_po_plan_with_the_anchor_and_its_lock_passes():
+    extra = "P0: якорь `fb33-stack-anchor-s26` в конце пяти `.po` и замок `test_fb33_s26_p0` первым коммитом."
+    text = _po_plan("`locale/*/LC_MESSAGES/django.po`", extra)
+    assert _mod().po_anchor_errors(text, _mod().parse(text)) == []
+
+
+def test_t70_po_plan_with_only_the_anchor_but_no_lock_is_a_finding():
+    text = _po_plan("`locale/*/LC_MESSAGES/django.po`", "якорь `fb33-stack-anchor-s26`")
+    assert _mod().po_anchor_errors(text, _mod().parse(text))
+
+
+def test_t70_plan_without_po_needs_no_anchor():
+    text = _po_plan("`static/css/app.css`")
+    assert _mod().po_anchor_errors(text, _mod().parse(text)) == []
+
+
+def test_t70_template_names_the_anchor_in_p0():
+    text = (ROOT / "docs" / "stack-plan-template.md").read_text(encoding="utf-8")
+    assert _mod().po_anchor_errors(text, _mod().parse(text)) == []
+
+
+def test_t70_main_reports_the_missing_anchor(tmp_path, capsys, monkeypatch):
+    import sys
+
+    plan = tmp_path / "plan.md"
+    plan.write_text(_po_plan("`locale/*/LC_MESSAGES/django.po`"), encoding="utf-8")
+    monkeypatch.setattr(sys, "argv", ["plan_check.py", str(plan)])
+    mod = _mod()
+    monkeypatch.setattr(mod, "check", lambda slices, exists=None: [])
+    assert mod.main() == 1
+    assert "fb33-stack-anchor-s" in capsys.readouterr().out

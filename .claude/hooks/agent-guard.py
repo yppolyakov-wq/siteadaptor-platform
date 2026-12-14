@@ -639,6 +639,7 @@ _DANGER = (
     "--receive-pack",
     "--upload-pack",
     "--open-files-in-pager",
+    "--no-index",  # `diff --no-index /etc/passwd …` читает любой файл (ревью T-68.3 LOW-1, T-70)
 )
 
 
@@ -754,6 +755,26 @@ def git_only(command: str, cwd: str | None = None) -> bool:
                 return False
             here = True
         elif head not in _FILTERS:
+            return False
+        elif head != "echo" and not _filter_reads_project([w.value for w in words[1:]], here):
+            return False
+    return True
+
+
+#: путь в аргументе фильтра: целиком, после `--опция=` или после склеенной короткой опции (`-f/…`)
+_ARG_PATH = re.compile(r"^(?:--[A-Za-z-]+=|-[A-Za-z]+(?=/))?(.*)$")
+
+
+def _filter_reads_project(args: list[str], here: bool) -> bool:
+    """T-70 (ревью T-68.3 LOW-1): фильтр читает только файлы проекта — абсолютный путь вне проекта и
+    `..` — отказ; папка оболочки вне проекта — без аргументов-не-опций (относительный путь — от неё)."""
+    for arg in args:
+        path = _ARG_PATH.match(arg).group(1)
+        if ".." in re.split(r"[/=]", arg):
+            return False
+        if path.startswith("/") and not _inside_project(path):
+            return False
+        if not here and not arg.startswith("-"):
             return False
     return True
 
@@ -920,15 +941,50 @@ def _latest_session() -> str:
     return str(found[-1]) if found else ""
 
 
+CRASH_OVER = (
+    "Отказ: перехватчик agent-guard упал ({error}) выше потолка контекста — команду проверить не смог "
+    "(T-70, fail-closed). Ниже потолка сбой пропускает. Осталось: коммит и пуш сделанного простой формой "
+    "(`git add …`, `git commit -m …`, `git push -u origin <ветка>`), передача в `docs/`, сообщение "
+    "диспетчеру — и стоп; повторяется — «продолжай» владельца снимает потолок."
+)
+
+
+def _over_ceiling(payload: dict) -> bool:
+    """Над потолком: рабочая сессия — `EXEC_SESSION_STOP`, агент — `STOP_AT`; «продолжай» снимает."""
+    if payload.get("agent_id"):
+        sizes = contexts(payload)
+        over = bool(sizes) and sizes[-1] >= STOP_AT
+    else:
+        sizes = main_contexts(payload) if worker_session() else []
+        over = bool(sizes) and sizes[-1] >= EXEC_SESSION_STOP
+        if over and owner_word.said(str(payload.get("transcript_path") or ""), "dalshe"):
+            return False
+    return over
+
+
+def _crash_over_ceiling(payload, exc: Exception):
+    """T-70 (ревью T-68.3 LOW-2): сбой `decision` над потолком — отказ; ниже, без payload или при сбое
+    самой проверки потолка — пропуск, как раньше (поведение ниже потолка не меняется)."""
+    try:
+        if not isinstance(payload, dict) or not _over_ceiling(payload):
+            return None
+    except Exception:  # noqa: BLE001 — потолок не определить: прежнее поведение (пропуск)
+        return None
+    print(f"agent-guard: сбой над потолком — отказ: {exc!r}", file=sys.stderr)
+    return _deny(CRASH_OVER.format(error=type(exc).__name__))
+
+
 def main() -> int:
     if "--report" in sys.argv[1:]:
         rest = [a for a in sys.argv[1:] if a != "--report"]
         print(report(rest[0] if rest else _latest_session()))
         return 0
+    payload = None
     try:
-        found = decision(json.load(sys.stdin))
-    except Exception:  # noqa: BLE001 — сбой перехватчика не должен останавливать работу
-        return 0
+        payload = json.load(sys.stdin)
+        found = decision(payload)
+    except Exception as exc:  # noqa: BLE001 — ниже потолка сбой перехватчика работу не останавливает
+        found = _crash_over_ceiling(payload, exc)  # над потолком — отказ (T-70, fail-closed)
     if found:
         print(json.dumps(found, ensure_ascii=False))
     return 0
