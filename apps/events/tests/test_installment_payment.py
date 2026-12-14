@@ -174,3 +174,30 @@ def test_cancel_ticket_stops_installment_plan():
     TicketSM().apply(ticket, Ticket.STATUS_CANCELLED)
     plan.refresh_from_db()
     assert plan.status == "cancelled"
+
+
+def test_webhook_plan_without_mandate_is_logged(caplog):
+    """25a-stripe-get (ревью silent-failure): мандат не прочитан — план есть, но лог громкий."""
+    from django.db import connection
+
+    from apps.events import payments
+
+    event = _event()
+    ticket = book_ticket(event, name="D", email="d@test.de")
+    fake_tenant = mock.Mock(stripe_connect_id="acct_9")
+
+    with (
+        mock.patch.object(
+            payments.connect, "mandate_from_payment_intent", side_effect=AttributeError("get")
+        ),
+        mock.patch("apps.tenants.models.Tenant.objects") as objs,
+        caplog.at_level("WARNING", logger="apps.events.payments"),
+    ):
+        objs.filter.return_value.first.return_value = fake_tenant
+        ok = payments.create_installment_plan(
+            tenant_schema=connection.schema_name,
+            ticket_id=str(ticket.id),
+            payment_intent="pi_x",
+        )
+    assert ok is True
+    assert "mandate not read" in caplog.text and "AttributeError" in caplog.text

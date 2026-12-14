@@ -157,3 +157,18 @@ def test_construct_event_result_is_never_read():
             ):
                 offenders.append(f"{path.relative_to(ROOT)}:{node.lineno}")
     assert offenders == [], offenders
+
+
+def test_signed_malformed_body_is_400(settings):
+    """Битое тело с верной подписью — 400 (JSONDecodeError — ValueError), не 500."""
+    settings.STRIPE_WEBHOOK_SECRET = SECRET
+    payload = b'{"id": "evt_bad", '
+    ts = int(time.time())
+    sig = hmac.new(SECRET.encode(), f"{ts}.".encode() + payload, hashlib.sha256).hexdigest()
+    request = RequestFactory().post(
+        "/stripe/webhook/",
+        data=payload,
+        content_type="application/json",
+        HTTP_STRIPE_SIGNATURE=f"t={ts},v1={sig}",
+    )
+    assert webhooks.stripe_webhook(request).status_code == 400

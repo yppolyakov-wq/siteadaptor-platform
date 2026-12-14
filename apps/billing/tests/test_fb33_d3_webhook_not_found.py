@@ -9,6 +9,7 @@
   один запрос к `Notification`, без рендера, если всё уже ушло.
 """
 
+import json
 import logging
 import uuid
 from decimal import Decimal
@@ -161,7 +162,7 @@ def test_not_found_still_200_and_dedupe_kept(biz, monkeypatch, settings):
     resp = webhooks.stripe_webhook(
         rf.post(
             "/stripe/webhook/",
-            data=b"{}",
+            data=json.dumps(event).encode(),
             content_type="application/json",
             HTTP_STRIPE_SIGNATURE="x",
         )

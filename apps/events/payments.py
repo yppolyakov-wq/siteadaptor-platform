@@ -5,10 +5,14 @@ Checkout на connected account бизнеса (деньги ему; вариа�
 кросс-схемно. Зеркало apps.stays.payments / booking.payments.
 """
 
+import logging
+
 import stripe
 
 from apps.billing import connect
 from apps.core.payment_holds import start_online_hold
+
+logger = logging.getLogger(__name__)
 
 
 def ticket_checkout_url(ticket, tenant, *, success_url: str, cancel_url: str) -> str:
@@ -77,8 +81,14 @@ def create_installment_plan(
             customer_id, payment_method_id = connect.mandate_from_payment_intent(
                 connect_id=connect_id, payment_intent=payment_intent
             )
-        except Exception:  # noqa: BLE001 — мандат можно дозаполнить позже; план создаём
-            pass
+        except Exception as exc:  # noqa: BLE001 — план создаём, но без мандата — громко
+            # 25a-stripe-get (ревью silent-failure): без мандата `charge_installment`
+            # пропускает каждую долю — молчать нельзя.
+            logger.warning(
+                "event installment: mandate not read (ticket=%s): %s",
+                ticket_id,
+                type(exc).__name__,
+            )
     with schema_context(tenant_schema):
         ticket = Ticket.objects.filter(id=ticket_id).select_related("event").first()
         if ticket is None:
