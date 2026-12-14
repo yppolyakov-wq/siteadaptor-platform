@@ -38,7 +38,8 @@ INCLUSION_TAGS = {"sf_map_loader": "core/_map_loader.html"}
 
 INCLUDE_RE = re.compile(r"""\{%\s*(?:include|extends)\s+["']([^"']+)["']""")
 SCRIPT_RE = re.compile(r"<script\b[^>]*>", re.S)
-HANDLER_RE = re.compile(r"""<[a-zA-Z][^<>]*?\son[a-z]+\s*=\s*["']""", re.S)
+HANDLER_RE = re.compile(r"""<[a-zA-Z][^<>]*?\son[a-z]+\s*=""", re.S)
+JS_URL_RE = re.compile(r"""\b(?:href|src|action|formaction)\s*=\s*["']?\s*javascript:""", re.I)
 NONCE_FORM = 'nonce="{{'
 
 
@@ -97,6 +98,74 @@ def test_no_inline_event_handler_attributes_on_storefront():
         text = re.sub(r"<script\b.*?</script>", "", _source(path), flags=re.S)
         found += [f"{path.relative_to(TPL)}: {m.group(0)[-40:]}" for m in HANDLER_RE.finditer(text)]
     assert not found, "обработчик-атрибут на витрине:\n" + "\n".join(found)
+
+
+def test_no_javascript_urls_on_storefront():
+    """28-A2 (ревью security 28-A LOW-1): `javascript:` в ссылке/форме — тот же инлайн-код без nonce."""
+    found = []
+    for path in sorted(_closure()):
+        found += [
+            f"{path.relative_to(TPL)}: {m.group(0)}" for m in JS_URL_RE.finditer(_source(path))
+        ]
+    assert not found, "javascript: на витрине:\n" + "\n".join(found)
+
+
+# --- теги-включения: шаблон со скриптом виден сторожу, nonce — из словаря тега ---------------
+INCL_RE = re.compile(r"""@register\.inclusion_tag\(\s*["']([^"']+)["'][^)]*\)\s*\ndef\s+(\w+)""")
+
+
+def _inclusion_tags_with_script() -> dict[str, str]:
+    tags = {}
+    for py in sorted((ROOT / "apps").glob("*/templatetags/*.py")):
+        for name, func in INCL_RE.findall(py.read_text(encoding="utf-8")):
+            path = TPL / name
+            if path.exists() and any(_inline(tag) for tag in SCRIPT_RE.findall(_source(path))):
+                tags[func] = name
+    return tags
+
+
+def test_storefront_inclusion_tags_with_script_are_guarded():
+    """28-A2 (ревью django/security 28-A): тег-включение со скриптом, который зовёт шаблон витрины, — в
+    `INCLUSION_TAGS` (иначе сторож не видит его шаблон); в шаблоне тега нет `request` (контекст тега — его
+    словарь), значит nonce — переменной, которую тег отдаёт сам, а не `request.csp_nonce`."""
+    tags = _inclusion_tags_with_script()
+    assert "sf_map_loader" in tags  # сторож сам находит теги
+    called = set()
+    for path in _closure():
+        text = _source(path)
+        called |= {f for f in tags if re.search(r"\{%\s*" + f + r"\b", text)}
+    assert called <= set(INCLUSION_TAGS), sorted(called - set(INCLUSION_TAGS))
+    for func in called:
+        src = _source(TPL / tags[func])
+        assert "request.csp_nonce" not in src, tags[func]
+
+
+# --- рендер целой страницы через middleware -----------------------------------------------
+@pytest.mark.django_db
+def test_promotion_page_every_inline_script_carries_header_nonce(_nonce_header):
+    """Обещанный в шапке замок рендера: деталь акции с отсчётом — каждый инлайн-скрипт несёт nonce заголовка."""
+    from datetime import timedelta
+
+    from django.contrib.messages.middleware import MessageMiddleware
+    from django.contrib.sessions.middleware import SessionMiddleware
+    from django.utils import timezone
+
+    from apps.promotions import public_views
+    from apps.promotions.tests.factories import PromotionFactory
+
+    promo = PromotionFactory(
+        status="active", show_countdown=True, ends_at=timezone.now() + timedelta(days=2)
+    )
+    request = RequestFactory().get(f"/p/{promo.pk}/")
+    SessionMiddleware(lambda r: None).process_request(request)
+    MessageMiddleware(lambda r: None).process_request(request)
+    resp = CSPReportOnlyMiddleware(lambda r: public_views.promotion_detail(r, pk=promo.pk))(request)
+    nonce = _header_nonce(resp)
+    assert nonce, "в заголовке CSP нет nonce"
+    html = resp.content.decode()
+    inline = [tag for tag in SCRIPT_RE.findall(html) if _inline(tag)]
+    assert "data-cd=" in html and len(inline) >= 2
+    assert all(f'nonce="{nonce}"' in tag for tag in inline), [t for t in inline if nonce not in t]
 
 
 # --- общие партиалы: nonce только с параметром витрины ---------------------------------------

@@ -6240,7 +6240,7 @@ msgstr "Meine Daten exportieren"
 
 #: templates/konto/profile.html:46
 msgid "Delete all your data? This cannot be undone."
-msgstr ""
+msgstr "Alle Ihre Daten löschen? Das kann nicht rückgängig gemacht werden."
 "Alle Ihre Daten löschen? Dieser Vorgang kann nicht rückgängig gemacht "
 "werden."
 
