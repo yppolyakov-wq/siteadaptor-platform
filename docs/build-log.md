@@ -25563,3 +25563,16 @@ security/silent-failure): тупик в двусторонних прятках,
 27d — `cancel_event_tickets_pass`: 25 билетов за проход (`REFUND_CALLS_MAX`), остаток — та же задача через 60 с с номером
 прохода, упавшими (исключаются) и накопленной сводкой; потолок 40 проходов и сбой постановки — ERROR и сводка с остатком в
 «manuell prüfen»; сводка владельцу одна. Гейт `preflight --slice` — 3983 passed; `plan_check --verify` P0, 27a–27d — чисто.
+
+## 2026-12-14 — FB-33 стопка 27, волна B (сессия 27-B): 27e–27f
+Ветка `claude/fb33-stack27`, без миграций. Суммы и ставки форм кабинета — одним разбором `apps/core/money.py`
+(`parse_amount`/`parse_money`) вместо `Decimal(raw.replace(",", "."))`; ответ владельца 11: мусор, `NaN`, лишние знаки —
+ошибка формы `money.FORM_ERROR` («Bitte einen gültigen Betrag angeben (z. B. 25,00, höchstens 2 Nachkommastellen).», пять
+`.po`), запись не меняется; пустое — как было. 27e — смета Handwerker (кол-во `parse_money`, цена с минусом «Rabatt»,
+EK с потолком поля (8,2)), книга поставщиков события (`_cents` бросает `ValueError`, `_add_supplier_booking` возвращает
+текст ошибки, сумма в валюте — потолок (12,2)), скидка рекламации закупки (только при решении «Nachlass»). 27f — быстрая
+правка цены `inline_edit` (лишние знаки — 400, не округление), знаковый процент ночей `parse_amount(allow_negative)`, ставка
+НДС через `parse_money` (мусор — прежние `None`/default). AST-сторож `apps/core/tests/test_fb33_s27_money_guard.py`:
+`replace(",", ".")` в `apps/` — белый список с числом вызовов (вес, фасовка, импорт, банк — `MC-rest`). Ревью
+django/security/silent-failure — 1 HIGH (минус-строка сметы) + 4 MEDIUM, закрыты замками; LOW — roadmap `27e/27f-low`,
+`27e-job-total-cap`.
