@@ -50,6 +50,8 @@
                 class="px-2 py-1 border-l border-gray-300 text-gray-400 cursor-not-allowed" disabled>↷</button>
       </span>
       <span id="home-prev-status" class="hidden md:inline text-xs text-gray-400 truncate"></span>
+      {# FB-33 26d (ревью a11y): отказ записи — живая область, всегда в DOM; на узком экране видна (статус там скрыт) #}
+      <span id="home-prev-alert" role="status" class="text-xs text-red-700 md:sr-only"></span>
       <span id="bld-edit-hint" class="hidden xl:inline text-[11px] text-indigo-600 truncate">✍️ {% trans "Click text on the page to edit" %}</span>
       {% comment %}STU-12b: контекст выбранного блока (UC6-10: имя + Простой/Эксперт + ▾/✕)
          из верхней строки ушёл в шапку КОЛОНКИ (#bld-block-head) — блок правится там же,
@@ -1743,6 +1745,16 @@ UC6-6g: внутренний скролл + кламп у нижнего кра�
   var frame = document.getElementById("home-prev-frame");
   if (!form || !frame) return;
   var status = document.getElementById("home-prev-status");
+  var prevAlert = document.getElementById("home-prev-alert");
+  // FB-33 26d (ревью): отказ записи — в строку статуса и в живую область (очистка и запись с паузой:
+  // повтор той же ошибки озвучивается снова); `clearPrevError` — в начале новой записи
+  function sayPrevError(text) {
+    if (status) status.textContent = text;
+    if (!prevAlert) return;
+    prevAlert.textContent = "";
+    setTimeout(function () { prevAlert.textContent = text; }, 50);
+  }
+  function clearPrevError() { if (prevAlert) prevAlert.textContent = ""; }
 
   // SE-9d: режим прямой правки на канве (текст/раскладка). По умолчанию ВКЛ (без регресса);
   // выкл → чистое превью (как видит посетитель). Запоминается в localStorage. Механика
@@ -3123,6 +3135,7 @@ UC6-6g: внутренний скролл + кламп у нижнего кра�
     // (present уже выставлен), только обновляем превью.
     if (restoring) restoring = false; else record();
     if (status) status.textContent = "…";
+    clearPrevError();
     try { pendingScrollY = frame.contentWindow.scrollY; } catch (e) { pendingScrollY = null; }
     fetch(url, {
       method: "POST",
@@ -3131,12 +3144,14 @@ UC6-6g: внутренний скролл + кламп у нижнего кра�
     }).then(function (r) {
       // FB-33 24i (ревью): 400/403/500 — черновик не записан; превью не подменяем и говорим об этом
       if (!r.ok) {
-        if (status) status.textContent = "{% trans 'Vorschau nicht gespeichert — bitte erneut versuchen.' %}";
+        sayPrevError("{% trans 'Vorschau nicht gespeichert — bitte erneut versuchen.' %}");
         return;
       }
       swapPreview();
       if (status) status.textContent = "{% trans 'Unsaved preview' %}";
-    }).catch(function () { if (status) status.textContent = ""; });
+    }).catch(function () {
+      sayPrevError("{% trans 'Vorschau nicht gespeichert — bitte erneut versuchen.' %}");
+    });
   }
 
   // SE-2a-1: переключатель страницы превью — грузит выбранный URL с черновиком.
@@ -3621,31 +3636,33 @@ UC6-6g: внутренний скролл + кламп у нижнего кра�
           var op = btn.getAttribute("data-photo-op") || "replace";
           var imageId = btn.getAttribute("data-img-id") || "";
           function postPhoto(fd) {
+            // FB-33 26d (24B-1, ревью): отказ — не молчание: сеть, редирект на вход, не-JSON и 4xx/5xx
+            // дают текст в строке статуса и в живой области (`sayPrevError`)
+            var fallback = "{% trans 'Vorschau nicht gespeichert — bitte erneut versuchen.' %}";
             if (status) status.textContent = "…";
+            clearPrevError();
             fetch(phUrl, { method: "POST", headers: { "X-CSRFToken": token, "X-Requested-With": "fetch" }, body: fd })
               .then(function (r) {
-                // FB-33 26d (24B-1): отказ — не молчание; 400 несёт причину (формат/размер файла)
+                var json = r.json().catch(function () { return null; });
+                if (r.redirected) { sayPrevError(fallback); return; }  // сессия истекла — страница входа
                 if (!r.ok) {
-                  var fallback = "{% trans 'Vorschau nicht gespeichert — bitte erneut versuchen.' %}";
-                  if (r.status === 400) {
-                    return r.json().catch(function () { return {}; }).then(function (d) {
-                      if (status) status.textContent = (d && d.error) || fallback;
-                    });
-                  }
-                  if (status) status.textContent = fallback;
-                  return;
+                  // 400 несёт причину (формат/размер файла); остальное — общий текст
+                  return json.then(function (d) {
+                    sayPrevError((r.status === 400 && d && d.error) || fallback);
+                  });
                 }
-                return r.json().catch(function () { return {}; }).then(function (d) {
+                return json.then(function (d) {
+                  if (!d) { sayPrevError(fallback); return; }
                   // UC6-4: url фото C-блока живёт и в форме билдера — синхронизируем
                   // ДО пере-рендера черновика (иначе push() откатит фото на старое).
-                  if (phModel === "cblock" && d && d.url) {
+                  if (phModel === "cblock" && d.url) {
                     var uInp = form.querySelector("[name='cb_" + pk + "_url']");
                     if (uInp) uInp.value = d.url;
                   }
                   markSaved(); schedule();
                 });
               })
-              .catch(function () { if (status) status.textContent = ""; });
+              .catch(function () { sayPrevError(fallback); });
           }
           if (op === "remove") {
             // Подтверждение перед удалением — защита от случайного клика по 🗑.
