@@ -34,3 +34,25 @@
    не разобраны — повторить круг, находки пачкой: замок → правка → строка `docs/skill-feedback.md`.
 3. Ops-строка в `docs/billing-stripe-setup.md`: владелец сверяет версию API эндпоинта вебхука в Dashboard (вопрос 3).
 4. Доки стопки (`build-log.md`, `task-catalog.md`, §3 `CLAUDE.md`) — на закрытии стопки.
+
+## Итог сессии 26-A2 (2026-12-14) — хвосты волны A закрыты; волне B
+- **CI `b9adaa4`:** g2 зелёный, g3 красный — `test_owner_mail_keys_registry_covers_code` (новый ключ письма
+  `installment-plan:…:no-mandate:owner` не в реестре DSGVO) → `385f050`: `apps/crm/dsgvo.py::OWNER_MAIL_KEYS`
+  (`events.Ticket` → `installment-plan`, `installment_plan__id`) и параметр в `test_fb33_d5_payload_retention.py`.
+- **preflight `--slice`** (база `b8c4b82`): ruff, i18n ✓; pytest 7240 ✓, 1 ✗ — замки 26c не в `SOURCE_SCANNERS` →
+  `ec896fd` (`scripts/preflight.py`). Заметка: без `origin/main` в клоне нужен `--base b8c4b82`.
+- **Ревью:** первый круг (django+security+silent по `b8c4b82..c8b4353`) прислала сессия 26-A — CRITICAL/HIGH нет,
+  MEDIUM ×4 закрыты (`6cc3a20` замки → `3381cca`): одно правило мандата `installments.has_mandate` (проход,
+  `adopt_mandate`, `_charge_one`, вебхук); плашка «kein Mandat» — только по отметке `plan.no_mandate` (риск двойного
+  списания); окончательно «мандата нет» — только `InvalidRequestError` с `code=resource_missing`;
+  `connect.mandate_from_payment_intent(..., ticket_id=)` сверяет `metadata.ticket_id` и `succeeded` →
+  `MandateMismatch`; отметка+письмо в одном `atomic`, сбой — `logger.exception`, повтор. Список билетов —
+  `prefetch_related("installment_plan__charges")`.
+  Проверочный круг (security+silent по `1813cf9..3381cca`): HIGH нет; MEDIUM ×2 (вечный повтор без сигнала) →
+  `1f26e3f`: чужой билет — `MandateMismatch.final` (отметка, письмо, ERROR), Authentication/Permission — ERROR.
+  LOW — `docs/roadmap-next-sprints.md` «26b-mandate-tails», «26c-portal-rule». Журнал — `docs/skill-feedback.md`
+  (2 строки), грабля — `sa-deals-money`.
+- **Ops:** `docs/billing-stripe-setup.md` «Заметки» — версия API эндпоинтов вебхука (владелец вписывает).
+- **plan_check `--verify`** по 26a/26b/26c — без ✗ (строки срезов дополнены фактическими файлами; ⚠ ширины 26b/26c —
+  справочно). Повторный круг ревью не нужен (HIGH не было).
+- Волна B стартует от верхушки ветки после зелёного CI на ней.
