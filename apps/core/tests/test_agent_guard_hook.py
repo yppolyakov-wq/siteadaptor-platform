@@ -179,7 +179,7 @@ def test_agent_over_the_context_cap_may_only_save_and_hand_over(tmp_path):
         "git add -A && git commit -m 'x'",
         "git push origin HEAD",
         "git status --short | head -3",
-        "cd /repo && git log --oneline -3",
+        f"cd {ROOT} && git log --oneline -3",
     ):
         assert m.decision({**base, "tool_input": {"command": ok}}) is None
 
