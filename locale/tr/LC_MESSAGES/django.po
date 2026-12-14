@@ -41762,3 +41762,6 @@ msgstr "%(code)s iptal edilmiş olmasına rağmen bir ödeme geldi. Otomatik ola
 
 msgid "Für die Ratenzahlung brauchen wir Ihre E-Mail-Adresse."
 msgstr "Taksitli ödeme için e-posta adresinize ihtiyacımız var."
+
+msgid "Bezahlt — Bestätigung nicht gesendet"
+msgstr "Ödendi — onay gönderilmedi"

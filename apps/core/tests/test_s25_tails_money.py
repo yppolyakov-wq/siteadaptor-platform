@@ -11,6 +11,7 @@ import pytest
 
 from apps.core.tests import test_fb33_d3_mark_paid_characterization as char
 from apps.core.tests.test_fb33_d3_refund_open import _card
+from apps.notifications.models import Notification
 from apps.promotions.models import Customer
 
 pytestmark = pytest.mark.django_db
@@ -64,6 +65,8 @@ def test_flag_when_the_catch_up_mail_failed(kind, fake_stripe, biz, monkeypatch)
     obj = _no_email(kind)
     monkeypatch.setattr(payment_holds, "_enqueue_customer_mail", _boom)
     char._call(kind, str(obj.pk), "pi_main", payer_email=PAYER)
+    # письмо «confirmed» шлёт и сама машина при авто-confirm; сбой всех писем — ни одного в журнале
+    Notification.objects.all().delete()
     body = _card(kind, obj, biz)
     assert FLAG in body and TEXT in body
     assert "data-paid-no-email" not in body
@@ -89,6 +92,7 @@ def test_no_flag_for_an_unsubscribed_customer(kind, fake_stripe, biz, monkeypatc
     obj = _no_email(kind)
     monkeypatch.setattr(payment_holds, "_enqueue_customer_mail", _boom)
     char._call(kind, str(obj.pk), "pi_main", payer_email=PAYER)
+    Notification.objects.all().delete()
     Customer.objects.filter(pk=obj.customer_id).update(unsubscribed=True)
     assert FLAG not in _card(kind, obj, biz)
 

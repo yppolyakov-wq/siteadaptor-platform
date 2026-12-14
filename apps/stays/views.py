@@ -272,6 +272,7 @@ def _booking_panel_ctx(request, booking) -> dict:
         "deal_refund_open": deal_card.refund_open_flag("stay", booking, tenant),
         # FB-33 25f (ревью 25-B2): «Bezahlt — keine E-Mail-Adresse» и в панели
         "deal_paid_no_email": deal_card.paid_no_email_flag("stay", booking),
+        "deal_paid_not_mailed": deal_card.paid_not_mailed_flag("stay", booking),
     }
 
 

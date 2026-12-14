@@ -41615,3 +41615,6 @@ msgstr "A payment was received for %(code)s although it has already been cancell
 
 msgid "Für die Ratenzahlung brauchen wir Ihre E-Mail-Adresse."
 msgstr "For payment in instalments we need your email address."
+
+msgid "Bezahlt — Bestätigung nicht gesendet"
+msgstr "Paid — confirmation not sent"

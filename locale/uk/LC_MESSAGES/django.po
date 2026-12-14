@@ -42019,3 +42019,6 @@ msgstr "За %(code)s надійшла оплата, хоча угоду вже 
 
 msgid "Für die Ratenzahlung brauchen wir Ihre E-Mail-Adresse."
 msgstr "Для оплати частинами потрібна ваша адреса e-mail."
+
+msgid "Bezahlt — Bestätigung nicht gesendet"
+msgstr "Оплачено — підтвердження не надіслано"

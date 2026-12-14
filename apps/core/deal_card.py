@@ -240,6 +240,13 @@ def paid_no_email_flag(kind: str, obj) -> bool:
     return payment_holds.paid_without_contact(kind, obj)
 
 
+def paid_not_mailed_flag(kind: str, obj) -> bool:
+    """§50: «Bezahlt — Bestätigung nicht gesendet» — адрес есть, писем клиенту по сделке нет."""
+    from apps.core import payment_holds
+
+    return payment_holds.paid_not_mailed(kind, obj)
+
+
 def refund_open_flag(kind: str, obj, tenant) -> bool:
     """Пометка «Rückerstattung offen» записи, номера, билета; сбой чтения книги не роняет
     карточку сделки (ревью D3) — пометки нет, ошибка в лог."""
@@ -342,6 +349,7 @@ def card_context(request, kind: str, obj, *, sections=(), links=None, hide_targe
         "deal_refund_open": refund_open_flag(kind, obj, tenant),
         # FB-33 25f: «Bezahlt — keine E-Mail-Adresse» — как у заказа (`order_detail.html`).
         "deal_paid_no_email": paid_no_email_flag(kind, obj),
+        "deal_paid_not_mailed": paid_not_mailed_flag(kind, obj),
         "deal": deal,
         "deal_obj": obj,
         "deal_kind": kind,

@@ -660,7 +660,11 @@ def mark_deal_paid(
         # FB-33 25e/25f: адрес плательщика — в пустой адрес клиента; письма, не ушедшие без
         # адреса, — «created» ДО авто-confirm, затем письмо текущего статуса (дубли гасит
         # прежний dedupe_key; письмо «confirmed» при авто-confirm шлёт и сама машина).
-        adopt = adopt_payer_email(obj, payer_email)
+        try:  # §50 MEDIUM: сбой записи адреса не держит авто-confirm и `after_paid` (500 → повтор с newly=False)
+            adopt = adopt_payer_email(obj, payer_email)
+        except Exception:
+            logger.exception("payer email adopt failed: %s %s", kind, obj.pk)
+            adopt = "error"
         catch_up = should_catch_up(kind, obj, adopt)
         if catch_up and obj.status == model.STATUS_PENDING:  # «по состоянию» (ревью 25-B2)
             catch_up_customer_mails(kind, obj, "created")
@@ -686,6 +690,22 @@ def paid_without_contact(kind: str, obj) -> bool:
         and obj.payment_state in ("paid", "deposit")
         and bool(obj.stripe_payment_intent)
         and not getattr(obj.customer, "email", "")
+    )
+
+
+def paid_not_mailed(kind: str, obj) -> bool:
+    """§50 MEDIUM (письма «по состоянию»): оплачено онлайн, адрес у клиента есть и он не отписан, а
+    клиенту по сделке не ушло ни одного письма — догонялка упала (вебхук ответил 200, ERROR в лог)
+    или каналы писем выключены. Пометка «Bezahlt — Bestätigung nicht gesendet» в карточке; повтор
+    вебхука догоняет письмо (`should_catch_up`), пометка снимается сама."""
+    customer = obj.customer
+    return (
+        kind in MAIL_PREFIX
+        and obj.payment_state in ("paid", "deposit")
+        and bool(obj.stripe_payment_intent)
+        and bool(getattr(customer, "email", ""))
+        and not getattr(customer, "unsubscribed", False)
+        and not customer_mailed(kind, obj)
     )
 
 

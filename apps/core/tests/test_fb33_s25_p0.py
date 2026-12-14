@@ -31,6 +31,8 @@ S25_MSGIDS = (
     "Konto) — bitte erstatten Sie den Betrag manuell an den Kunden.",
     # 25e: рассрочка билета без e-mail (§3.1 п.8)
     "Für die Ratenzahlung brauchen wir Ihre E-Mail-Adresse.",
+    # хвосты стопки (§50): письмо-догонялка не ушло, адрес есть
+    "Bezahlt — Bestätigung nicht gesendet",
 )
 PY_FORMAT = tuple(m for m in S25_MSGIDS if "%(" in m)
 

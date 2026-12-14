@@ -240,6 +240,7 @@ def booking_detail(request, pk):
                     ),
                     # FB-33 25f (ревью 25-B2): та же пометка, что в карточке записи
                     "deal_paid_no_email": _deal_card.paid_no_email_flag("booking", booking),
+                    "deal_paid_not_mailed": _deal_card.paid_not_mailed_flag("booking", booking),
                     "resources": list(
                         Resource.objects.filter(is_active=True).order_by("type", "name")
                     ),

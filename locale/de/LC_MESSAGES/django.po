@@ -41702,3 +41702,6 @@ msgstr "Zu %(code)s ist eine Zahlung eingegangen, obwohl der Vorgang bereits sto
 
 msgid "Für die Ratenzahlung brauchen wir Ihre E-Mail-Adresse."
 msgstr "Für die Ratenzahlung brauchen wir Ihre E-Mail-Adresse."
+
+msgid "Bezahlt — Bestätigung nicht gesendet"
+msgstr "Bezahlt — Bestätigung nicht gesendet"

@@ -42032,3 +42032,6 @@ msgstr "По %(code)s пришла оплата, хотя сделка уже о
 
 msgid "Für die Ratenzahlung brauchen wir Ihre E-Mail-Adresse."
 msgstr "Для оплаты в рассрочку нужен ваш адрес e-mail."
+
+msgid "Bezahlt — Bestätigung nicht gesendet"
+msgstr "Оплачено — подтверждение не отправлено"
