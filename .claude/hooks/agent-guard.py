@@ -525,13 +525,36 @@ _BRANCH = re.compile(
 )  # без `:` и ведущего `-`; свод в main держит owner_word
 
 
+# путь `-C`/`cd` — только простые символы: `~`, `$VAR`, `{a,b}`, `*` раскрывает bash уже после
+# проверки, и сырой текст «внутри проекта» уводит в чужой `.git/config` (ревью §51 CRITICAL-2)
+_PLAIN_PATH = re.compile(r"^[A-Za-z0-9_./-]+$")
+
+
 def _inside_project(path: str) -> bool:
-    if not path:
+    if not path or not _PLAIN_PATH.match(path) or ".." in path.split("/"):
         return False
     root = _project().resolve()
     target = pathlib.Path(path)
     target = (target if target.is_absolute() else pathlib.Path.cwd() / target).resolve()
     return target == root or root in target.parents
+
+
+def _expands(token: str) -> bool:
+    """Аргумент, который bash раскроет: скобки, `$`, `~` в начале слова (`HEAD~1` — нет)."""
+    return bool(set(token) & set("{}$")) or token.startswith("~")
+
+
+def _non_message(args: list[str]) -> list[str]:
+    """Аргументы без текста сообщения (`-m <текст>`, `--message=<текст>`): текст — данные."""
+    out, skip = [], False
+    for a in args:
+        if skip:
+            skip = False
+        elif a in ("-m", "--message"):
+            skip = True
+        elif not a.startswith("--message="):
+            out.append(a)
+    return out
 
 
 def _git_allowed(tokens: list[str]) -> bool:
@@ -549,6 +572,8 @@ def _git_allowed(tokens: list[str]) -> bool:
     sub, args = tokens[i], tokens[i + 1 :]
     if any(a.startswith(("--output", "--ext-diff", "--textconv")) for a in args):
         return False
+    if any(_expands(a) for a in _non_message(args)):
+        return False  # `--{output=…,}`, `~`, `$VAR` bash раскроет после проверки (ревью §51)
     if sub in _READ_ONLY:
         return True
     if sub == "add":
@@ -580,6 +605,8 @@ def git_only(command: str) -> bool:
     `git commit -m "$(cat <<'EOF' … EOF)"`) — проходят: сессия 25-B не смогла закоммитить передачу.
     T-68.2: белый список подкоманд и флагов (`_git_allowed`); присваивание перед командой — отказ.
     Фильтры (`_FILTERS`) идут с любыми аргументами: допущение — у них нет опций записи/исполнения."""
+    if "$'" in command or '$"' in command:
+        return False  # `$'…'` разбор кавычек не знает — рассинхрон с bash (ревью §51 CRITICAL-1)
     command = _msg_subst(command)
     if _quoted_heredoc(command):
         return False
