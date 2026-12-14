@@ -341,9 +341,9 @@ def _forced_deposit(request, tenant, bookings, *, base_deposit, payable, ok_url,
         url = payments.deposit_checkout_url(
             booking, tenant, success_url=ok_url, cancel_url=cancel_url
         )
-    except (stripe.error.StripeError, ValueError, OSError):
+    except (stripe.error.StripeError, ValueError, OSError) as exc:
         # Сеть/Stripe/пустой connect_id. Ошибки БД сюда не ловим — они не «нет оплаты».
-        logger.exception("no-show deposit checkout failed for booking %s", booking.pk)
+        connect.log_checkout_error("booking-no-show", booking.pk, exc)
         _rule_cancel(bookings)
         messages.error(request, no_show_rule.call_message(tenant))
         return "back"
@@ -1877,9 +1877,9 @@ def _termin_book_core(request, candidates, *, back, cancel_url, embed):
                     booking, tenant, success_url=ok_url, cancel_url=cancel_url
                 )
             )
-        except stripe.error.StripeError:
+        except stripe.error.StripeError as exc:
             # оплата временно недоступна — бронь остаётся (pending), не теряем её
-            logger.exception("deposit checkout failed for booking %s", booking.pk)
+            connect.log_checkout_error("booking", booking.pk, exc)
     return _embed_redirect(
         "storefront-termin-ok", embed, request=request, code=booking.reference_code
     )

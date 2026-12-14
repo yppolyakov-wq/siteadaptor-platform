@@ -507,15 +507,26 @@ def charge_off_session(
     return pi["id"]
 
 
+_TRANSIENT_STRIPE = (
+    stripe.error.APIConnectionError,
+    stripe.error.RateLimitError,
+    stripe.error.APIError,
+)
+
+
 def log_checkout_error(kind: str, pk, exc) -> None:
-    """FB-33 27k (`25B2-checkout-log`): сбой Stripe при запуске оплаты на витрине — WARNING.
+    """FB-33 27k (`25B2-checkout-log`): сбой Stripe при запуске оплаты на витрине — в лог.
 
     Схема, вид, pk, класс ошибки, `code` и `request_id` (по нему — подробности в
     Stripe-дашборде). Текст ошибки и `exc_info` не пишем: Stripe кладёт в сообщение
     введённые клиентом данные (адрес e-mail) — это ПДн в логе."""
     from django.db import connection
 
-    logger.warning(
+    # ревью 27-C: временный сбой (сеть, лимит, 5xx Stripe) — WARNING; постоянный (ключ, права
+    # Connect, пустой connect_id, неверный запрос) — ERROR: WARNING не даёт алерта Sentry.
+    level = logging.WARNING if isinstance(exc, _TRANSIENT_STRIPE) else logging.ERROR
+    logger.log(
+        level,
         "checkout failed schema=%s kind=%s pk=%s error=%s code=%s request_id=%s",
         getattr(connection, "schema_name", ""),
         kind,

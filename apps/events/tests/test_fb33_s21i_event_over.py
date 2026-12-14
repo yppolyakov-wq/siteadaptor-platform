@@ -539,7 +539,7 @@ def test_ticket_pay_stripe_failure_is_logged_without_personal_data(caplog):
     request = _req("get")
     request.tenant.payments_enabled = True
     with (
-        caplog.at_level(logging.WARNING, logger=public_views.logger.name),
+        caplog.at_level(logging.WARNING),  # 27k: общий лог connect.log_checkout_error
         mock.patch.object(public_views.ratelimit, "hit", return_value=False),
         mock.patch.object(public_views.connect, "is_connect_configured", return_value=True),
         mock.patch.object(
@@ -547,9 +547,9 @@ def test_ticket_pay_stripe_failure_is_logged_without_personal_data(caplog):
         ),
     ):
         public_views.ticket_pay(request, code=ticket.reference_code)
-    logged = [r for r in caplog.records if "ticket checkout failed" in r.getMessage()]
+    logged = [r for r in caplog.records if "kind=ticket" in r.getMessage()]
     assert len(logged) == 1
-    assert ticket.reference_code in logged[0].getMessage()
+    assert str(ticket.pk) in logged[0].getMessage()
     assert "anna@gast.de" not in logged[0].getMessage()
 
 
@@ -558,7 +558,7 @@ def test_book_stripe_failure_is_logged(caplog):
     request = _req("post", dict(CONTACT))
     request.tenant.payments_enabled = True
     with (
-        caplog.at_level(logging.WARNING, logger=public_views.logger.name),
+        caplog.at_level(logging.WARNING),  # 27k: общий лог connect.log_checkout_error
         mock.patch.object(public_views.ratelimit, "hit", return_value=False),
         mock.patch.object(public_views.connect, "is_connect_configured", return_value=True),
         mock.patch.object(
@@ -567,7 +567,7 @@ def test_book_stripe_failure_is_logged(caplog):
     ):
         resp = public_views.veranstaltung_book(request, pk=event.pk)
     assert resp.status_code == 302
-    assert any("ticket checkout failed" in r.getMessage() for r in caplog.records)
+    assert any("kind=ticket" in r.getMessage() for r in caplog.records)
 
 
 def test_book_ticket_checks_the_locked_row_not_the_stale_object():

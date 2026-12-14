@@ -1506,7 +1506,7 @@ def checkout(request):
         except stripe.error.StripeError as exc:
             # SEC (аудит 2026-11-01): Stripe временно недоступен — заказ остаётся ОНЛАЙН-
             # оплатой (кнопка «Jetzt bezahlen» на подтверждении), а не молча «на месте».
-            logger.warning("order %s: stripe checkout failed: %s", order.pk, type(exc).__name__)
+            _log_checkout_error("order", order.pk, exc)
             messages.error(request, _("Payment could not be started — please try again."))
     elif chosen_method == Order.METHOD_STRIPE:  # total == 0 — платить нечего
         order.payment_method = Order.METHOD_ON_SITE

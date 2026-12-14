@@ -853,8 +853,8 @@ def veranstaltung_book(request, pk):
                     ticket, tenant, success_url=ok_url, cancel_url=cancel_url
                 )
             )
-        except stripe.error.StripeError:
-            logger.warning("ticket checkout failed %s", ticket.reference_code, exc_info=True)
+        except stripe.error.StripeError as exc:
+            connect.log_checkout_error("ticket", ticket.pk, exc)
             # рассрочка недоступна — билет остаётся pending
     if (
         ticket.amount_due_now_cents > 0  # R4: депозит или вся payable (после скидки кода)
@@ -875,8 +875,8 @@ def veranstaltung_book(request, pk):
                     ticket, tenant, success_url=ok_url, cancel_url=cancel_url
                 )
             )
-        except stripe.error.StripeError:
-            logger.warning("ticket checkout failed %s", ticket.reference_code, exc_info=True)
+        except stripe.error.StripeError as exc:
+            connect.log_checkout_error("ticket", ticket.pk, exc)
             # оплата недоступна — билет остаётся (pending)
     return redirect("storefront-ticket-ok", code=ticket.reference_code)
 
@@ -962,8 +962,8 @@ def ticket_pay(request, code):
                     ticket, tenant, success_url=ok_url, cancel_url=cancel_url
                 )
             )
-        except stripe.error.StripeError:
-            logger.warning("ticket checkout failed %s", ticket.reference_code, exc_info=True)
+        except stripe.error.StripeError as exc:
+            connect.log_checkout_error("ticket", ticket.pk, exc)
             messages.error(
                 request, _("Payment is temporarily unavailable. Please try again later.")
             )
