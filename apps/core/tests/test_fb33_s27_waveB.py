@@ -50,7 +50,7 @@ def _save_lines(**fields):
     ],
 )
 def test_27e_job_line_garbage_is_form_error_not_saved(field, raw):
-    job, req = _save_lines(line_qty_1="1", line_price_1="55", **{field: raw})
+    job, req = _save_lines(**{"line_qty_1": "1", "line_price_1": "55", field: raw})
     assert _errors(req), raw
     assert not job.lines.exists()
 

@@ -15,6 +15,8 @@ from __future__ import annotations
 import re
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
+from django.utils.translation import gettext_lazy
+
 _THOUSANDS = re.compile(r"-?\d{1,3}(?:[ .]\d{3})+(?:,\d+)?")
 _PLAIN = re.compile(r"-?\d+(?:\.\d+)?")
 
@@ -60,6 +62,12 @@ def parse_money(raw) -> Decimal | None:
 # UX-D D6.0: верхняя граница суммы формы кабинета (цена допа, проводка журнала, строка
 # счёта). Больше — почти наверняка ошибка ввода («123450» вместо «1234,50»).
 MAX_FORM_AMOUNT = Decimal("1000000")
+
+# FB-33 27e/27f (ответ владельца 11): общий текст ошибки формы на `ValueError` из
+# `parse_amount` — мусор, `NaN`, лишние знаки («12,345») не округляются и не становятся 0 €.
+FORM_ERROR = gettext_lazy(
+    "Bitte einen Betrag mit höchstens 2 Nachkommastellen angeben (z. B. 25,00)."
+)
 
 
 def parse_amount(raw, *, max_value=MAX_FORM_AMOUNT, allow_negative=False) -> Decimal | None:

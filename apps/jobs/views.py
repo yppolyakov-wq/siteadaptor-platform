@@ -6,7 +6,7 @@ erledigt / Rechnung erstellen / ablehnen / stornieren). Гейтинг — мо�
 """
 
 from datetime import date
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -26,6 +26,7 @@ from apps.catalog.picker import (  # SH-B: пикер позиций общий 
 )
 from apps.core import deal_card, deal_links, vat
 from apps.core.fsm import IllegalTransition
+from apps.core.money import FORM_ERROR, parse_amount, parse_money
 from apps.finance.models import RevenueEntry
 
 from . import services
@@ -867,33 +868,28 @@ def _save_lines(request, job):
             if price_raw:
                 dropped.append(index)
             continue
+        # FB-33 27e: суммы — `money.parse_amount` («1.234,50» — тысячи); мусор и лишние знаки
+        # — ошибка формы, смета не пишется (раньше «12,345» округлялось, мусор EK — молча None).
+        cost_raw = str(request.POST.get(f"line_cost_{index}", "")).strip()
         try:
             # A7a: дробное кол-во (часы/единицы). Ограничиваем 0,01..9999.
-            qty_raw = str(request.POST.get(f"line_qty_{index}", "1") or "1").replace(",", ".")
-            qty = min(max(Decimal(qty_raw), Decimal("0.01")), Decimal("9999")).quantize(
-                Decimal("0.01")
-            )
+            qty = parse_money(request.POST.get(f"line_qty_{index}", "")) or Decimal("1")
+            qty = min(max(qty, Decimal("0.01")), Decimal("9999")).quantize(Decimal("0.01"))
             # Цена пуста + выбран расходник/услуга → снимок цены из каталога.
             if product and not price_raw:
                 unit_price = variant.price_value if variant else product.base_price
             elif svc_price is not None and not price_raw:
                 unit_price = svc_price
             else:
-                unit_price = Decimal(price_raw.replace(",", ".") or "0")
-        except (InvalidOperation, ValueError):
-            messages.error(request, _("Invalid amount."))
+                unit_price = parse_amount(price_raw) or Decimal("0")
+            # ERP-6: плановый EK/ставка строки. Пусто + выбран расходник → снимок EK
+            # детали (философия снимков ERP-1: смета помнит EK на момент составления);
+            # пусто без расходника → None (ставка неизвестна, в калькуляцию не входит).
+            cost_rate = parse_amount(cost_raw)
+        except ValueError:
+            messages.error(request, FORM_ERROR)
             return redirect("jobs:detail", pk=job.pk)
-        # ERP-6: плановый EK/ставка строки. Пусто + выбран расходник → снимок EK
-        # детали (философия снимков ERP-1: смета помнит EK на момент составления);
-        # пусто без расходника → None (ставка неизвестна, в калькуляцию не входит).
-        cost_raw = str(request.POST.get(f"line_cost_{index}", "")).strip()
-        cost_rate = None
-        if cost_raw:
-            try:
-                cost_rate = Decimal(cost_raw.replace(",", "."))
-            except InvalidOperation:
-                cost_rate = None
-        elif product is not None:
+        if cost_rate is None and product is not None:
             cost_rate = variant.cost_value if variant else product.cost_price
         # VAT-1: ставка позиции. Пусто → подтянется из товара (в set_lines) или
         # останется ставкой документа; у услуги/набора берём снимок из карточки.

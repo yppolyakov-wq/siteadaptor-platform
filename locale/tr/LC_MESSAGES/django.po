@@ -41811,3 +41811,7 @@ msgstr "%(date)s tarihli %(amount)s tutarındaki açık teklif müşteri kartı 
 #. FB-33 стопка 27 — 27g: подсказка блокера стирания — предложение без срока действия
 msgid "Das Angebot hat kein Ablaufdatum — bitte im Gespräch zurückziehen."
 msgstr "Teklifin son geçerlilik tarihi yok — lütfen görüşmede geri çekin."
+
+#. FB-33 стопка 27 — 27e/27f: ошибка формы суммы (мусор, лишние знаки), apps/core/money.py::FORM_ERROR
+msgid "Bitte einen Betrag mit höchstens 2 Nachkommastellen angeben (z. B. 25,00)."
+msgstr "Lütfen en fazla 2 ondalık basamaklı bir tutar girin (ör. 25,00)."

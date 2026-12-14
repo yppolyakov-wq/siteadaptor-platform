@@ -90,7 +90,6 @@ def test_garbage_fields_do_not_500():
         {
             "action": "add_booking",
             "date": "kaputt",
-            "amount_original": "1e99",
             "supplier": "abc",
             "kind": "unbekannt",
         },
@@ -98,6 +97,9 @@ def test_garbage_fields_do_not_500():
     assert resp.status_code == 302
     b = SupplierBooking.objects.get(event=event)
     assert b.date is None and b.amount_original is None and b.kind == "other"
+    # FB-33 27e: мусорная сумма в валюте — ошибка формы без записи (раньше — молча None).
+    _post(event, {"action": "add_booking", "amount_original": "1e99"})
+    assert SupplierBooking.objects.filter(event=event).count() == 1
     resp = _post(event, {"action": "add_task", "title": "X", "due_date": "31.02."})
     assert resp.status_code == 302 and TourTask.objects.get(event=event).due_date is None
 
@@ -160,10 +162,11 @@ def test_garbage_id_is_404_not_500(action):
 
 def test_absurd_numbers_are_clamped_not_500():
     event = _event()
-    _post(event, {"action": "add_booking", "cost_eur": "Infinity", "qty": "999999", "day": "99999"})
+    # FB-33 27e: мусорная цена — ошибка формы без записи (раньше — молча 0 € / кламп).
+    _post(event, {"action": "add_booking", "cost_eur": "Infinity"})
     _post(event, {"action": "add_booking", "cost_eur": "1e30"})
-    costs = sorted(SupplierBooking.objects.filter(event=event).values_list("cost_cents", flat=True))
-    assert costs == [0, 2_147_483_647]
+    assert not SupplierBooking.objects.filter(event=event).exists()
+    _post(event, {"action": "add_booking", "cost_eur": "10", "qty": "999999", "day": "99999"})
     assert SupplierBooking.objects.filter(event=event, qty=32767, day=32767).exists()
 
 

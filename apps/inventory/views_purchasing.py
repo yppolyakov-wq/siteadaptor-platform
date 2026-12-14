@@ -11,6 +11,8 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
+from apps.core.money import FORM_ERROR, parse_amount
+
 from . import maengel, purchasing, services
 from .models import BestellPosition, Bestellung, Lieferant, Maengelanzeige, Mangel, StockLocation
 from .views import _int, _parse_date, _resolve_entity, _resolve_location, _threshold
@@ -183,11 +185,19 @@ def _handle_post(request):
         if mangel is None:
             messages.error(request, _("Position nicht gefunden."))
             return _redirect(po)
-        raw = (request.POST.get("discount") or "").strip().replace(",", ".")
+        # FB-33 27e: «1.234,50» — тысячи; мусор и лишние знаки — ошибка формы, а не «скидки нет».
+        decision = request.POST.get("decision", "")
+        discount = None
+        if decision == maengel.DECISION_DISCOUNT:
+            try:
+                discount = parse_amount(request.POST.get("discount"))
+            except ValueError:
+                messages.error(request, FORM_ERROR)
+                return _redirect(po)
         done = maengel.resolve(
             mangel,
-            request.POST.get("decision", ""),
-            discount=raw or None,
+            decision,
+            discount=discount,
             actor=actor,
             tenant=request.tenant,
         )
@@ -218,7 +228,6 @@ def _handle_post(request):
         if product is None:
             messages.error(request, _("Bitte einen Artikel wählen."))
             return _redirect(po)
-        from apps.core.money import parse_amount
 
         try:  # UX-D D6.0b: общий разбор; NaN/∞/мусор → без EK (как раньше мусор)
             unit_cost = parse_amount(request.POST.get("unit_cost"))

@@ -42070,3 +42070,7 @@ msgstr "Відкрита пропозиція від %(date)s на %(amount)s б
 #. FB-33 стопка 27 — 27g: подсказка блокера стирания — предложение без срока действия
 msgid "Das Angebot hat kein Ablaufdatum — bitte im Gespräch zurückziehen."
 msgstr "Пропозиція не має терміну дії — відкличте її в листуванні."
+
+#. FB-33 стопка 27 — 27e/27f: ошибка формы суммы (мусор, лишние знаки), apps/core/money.py::FORM_ERROR
+msgid "Bitte einen Betrag mit höchstens 2 Nachkommastellen angeben (z. B. 25,00)."
+msgstr "Вкажіть суму не більше ніж з 2 знаками після коми (наприклад, 25,00)."

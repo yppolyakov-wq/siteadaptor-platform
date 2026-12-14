@@ -2,6 +2,7 @@
 
 import csv
 import logging
+from decimal import Decimal
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -1344,15 +1345,13 @@ def _logistics_post(request, event, SupplierBooking, TourTask, sync_expense):  #
         )
 
     if action == "add_booking":
-        _add_supplier_booking(request, event)
+        return _add_supplier_booking(request, event)
     elif action == "edit_booking":
         # KA-12 T-2: поставщика можно поправить (опечатка, новая цена/дата).
         booking = _booking()
-        if booking.status == SupplierBooking.STATUS_PAID and not _cents(
-            request.POST.get("cost_eur")
-        ):
-            return _("Eine bezahlte Buchung braucht einen Betrag.")
-        _add_supplier_booking(request, event, booking=booking)
+        error = _add_supplier_booking(request, event, booking=booking)
+        if error:
+            return error
         sync_expense(booking)  # оплаченная запись: расход идёт за новой суммой
     elif action == "delete_booking":
         booking = _booking()
@@ -1411,16 +1410,12 @@ _MAX_SMALL = 32_767  # PositiveSmallIntegerField
 
 
 def _cents(raw) -> int:
-    """Евро из формы → центы; мусор/бесконечность → 0, сверх поля — кламп (не 500)."""
-    from decimal import Decimal, InvalidOperation
+    """Евро из формы → центы. Пусто → 0; мусор, лишние знаки, минус, сверх
+    `MAX_FORM_AMOUNT` → `ValueError` (FB-33 27e: ошибка формы, раньше — молча 0 €)."""
+    from apps.core.money import parse_amount, to_cents
 
-    try:
-        value = Decimal(str(raw or "0").replace(",", "."))
-        if not value.is_finite():
-            return 0
-        return min(max(0, int(value * 100)), _MAX_INT)
-    except (InvalidOperation, TypeError, ValueError, OverflowError):
-        return 0
+    value = parse_amount(raw)
+    return 0 if value is None else to_cents(value)
 
 
 def _parse_date(raw):
@@ -1462,22 +1457,25 @@ def _copy_tasks(source, event) -> int:
     return created
 
 
-def _add_supplier_booking(request, event, booking=None) -> None:
+_MAX_ORIGINAL = Decimal("9999999999.99")  # поле 12,2 суммы в валюте поставщика
+
+
+def _add_supplier_booking(request, event, booking=None) -> str:
     """Новая строка книги логистики (цена — в евро, оригинал опционально).
 
-    KA-12 T-2: с `booking` — правка существующей строки теми же полями."""
-    from decimal import Decimal, InvalidOperation
+    KA-12 T-2: с `booking` — правка существующей строки теми же полями. FB-33 27e: мусор или
+    лишние знаки в цене/сумме в валюте — текст ошибки формы и запись не пишется ("" — успех)."""
+    from apps.core.money import FORM_ERROR, parse_amount
 
     from .logistics import SupplierBooking
 
-    def _decimal(raw):
-        try:
-            value = Decimal(str(raw).replace(",", ".")) if raw not in (None, "") else None
-        except (InvalidOperation, TypeError, ValueError):
-            return None
-        if value is None or not value.is_finite() or abs(value) >= 10**10:
-            return None  # поле 12,2: сверх — None, а не DataError
-        return value.quantize(Decimal("0.01"))
+    try:
+        cost_cents = _cents(request.POST.get("cost_eur"))
+        amount_original = parse_amount(request.POST.get("amount_original"), max_value=_MAX_ORIGINAL)
+    except ValueError:
+        return str(FORM_ERROR)
+    if booking is not None and booking.status == SupplierBooking.STATUS_PAID and not cost_cents:
+        return _("Eine bezahlte Buchung braucht einen Betrag.")
 
     supplier_id = _uuid_or_none(request.POST.get("supplier"))  # Lieferant.pk — UUID
     keep = getattr(booking, "supplier_id", None)
@@ -1495,19 +1493,20 @@ def _add_supplier_booking(request, event, booking=None) -> None:
         date=_parse_date(request.POST.get("date")),
         stop=(request.POST.get("stop") or "").strip()[:200],
         qty=min(max(1, _int_or_zero(request.POST.get("qty")) or 1), _MAX_SMALL),
-        cost_cents=_cents(request.POST.get("cost_eur")),
+        cost_cents=cost_cents,
         currency=(request.POST.get("currency") or "").strip()[:3].upper(),
-        amount_original=_decimal(request.POST.get("amount_original")),
+        amount_original=amount_original,
         note=(request.POST.get("note") or "").strip()[:300],
     )
     if fields["kind"] not in dict(SupplierBooking.KINDS):
         fields["kind"] = SupplierBooking.KIND_OTHER
     if booking is None:
         SupplierBooking.objects.create(event=event, **fields)
-        return
+        return ""
     for name, value in fields.items():
         setattr(booking, name, value)
     booking.save(update_fields=[*fields, "updated_at"])  # статус/видимость не трогаем
+    return ""
 
 
 def _int_or_zero(raw) -> int:

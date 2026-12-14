@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[3]
 ANCHOR = "fb33-stack-anchor-s27"
 LANGS = ("de", "en", "tr", "ru", "uk")
 
-#: msgid стопки 27 (волна A: 27b — письмо «Stripe не отвечает»; волна C: 27g — блокер стирания).
+#: msgid стопки 27 (волна A: 27b — письмо «Stripe не отвечает»; волна B: 27e/27f — ошибка формы суммы; волна C: 27g — блокер стирания).
 S27_MSGIDS = (
     "Ratenzahlung: Stripe antwortet nicht",
     "Die Rate %(amount)s für das Ticket %(ticket)s konnte seit %(days)s Tagen nicht eingezogen "
@@ -23,6 +23,8 @@ S27_MSGIDS = (
     "Offenes Angebot vom %(date)s über %(amount)s ohne Kundenkarte — bitte zuerst zurückziehen "
     "oder abschließen.",
     "Das Angebot hat kein Ablaufdatum — bitte im Gespräch zurückziehen.",
+    # волна B: 27e/27f — ошибка формы суммы (`money.FORM_ERROR`, ответ владельца 11)
+    "Bitte einen Betrag mit höchstens 2 Nachkommastellen angeben (z. B. 25,00).",
 )
 #: msgid → msgid_plural (`blocktrans count`).
 PLURALS: dict[str, str] = {}
