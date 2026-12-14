@@ -282,6 +282,9 @@ SOURCE_SCANNERS = (
     # FB-33 21p (ПДн): `owner_phone` называют только модель и admin
     "apps/tenants/tests/test_fb33_s21p_owner_phone.py::test_only_model_and_admin_name_owner_phone",
     "apps/tenants/tests/test_s16_d9_studio_overlay_base.py::test_every_overlay_key_has_a_case",
+    # FB-33 26c: одно правило «началось/прошло» — своих сравнений вне белого списка окон нет
+    "apps/events/tests/test_fb33_s26c_one_rule.py::test_no_own_started_or_over_comparisons_outside_windows",
+    "apps/events/tests/test_fb33_s26c_one_rule.py::test_windows_whitelist_is_not_stale",
 )
 # Перечисляют и читают `*.py`, но не сканеры исходников `apps/` — замок полноты их пропускает.
 NOT_SCANNERS = {
