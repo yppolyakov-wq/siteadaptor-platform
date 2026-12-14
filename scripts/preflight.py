@@ -207,6 +207,7 @@ SOURCE_SCANNERS = (
     "apps/aggregator/tests/test_stock_sync.py::test_every_promotion_limit_update_touches_listing",
     "apps/aggregator/tests/test_theme_portal.py::test_portal_scope_single_entry",
     "apps/ai/tests/test_registered_at_startup.py::test_every_ai_task_module_is_imported_at_startup",
+    "apps/billing/tests/test_25a_stripe_event_dict.py::test_construct_event_result_is_never_read",
     "apps/booking/tests/test_ga1_table_rules.py::test_manual_confirm_flag_read_only_in_table_rules",
     "apps/core/tests/test_cabinet_review_fixes.py::test_no_gettext_aliases_in_sources",
     "apps/core/tests/test_codemap.py::test_core_index_lists_every_core_module",

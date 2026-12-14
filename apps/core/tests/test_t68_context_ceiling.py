@@ -1,0 +1,329 @@
+"""T-68: потолок контекста рабочей сессии держит перехватчик; сверка плана для одной ветки на стопку.
+
+1. Волны стопки 24 дошли до 245–276 тыс. контекста при строке задания «180 тыс. — передача». Рабочая
+   сессия (создана диспетчером: `CLAUDE_CODE_CHILD_SESSION=1`) с `EXEC_SESSION_STOP` получает отказ на
+   правку кода, запуск агентов и прогоны; разрешены git, правка `docs/` (передача) и сообщение диспетчеру.
+2. Стопка 24 шла одной веткой: в колонке «Ветка» — коммиты, и `plan_check --verify` давал 24e и 24h
+   «ветка не отличается от базы». Режим `--branch`: срезы сверяются по коммитам `<ID>: …` в диапазоне
+   merge-base..верх ветки стопки; срез, сделанный в другой стопке («сделан в 22g»), — заметка, не находка.
+"""
+
+import importlib.util
+import json
+import subprocess
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[3]
+
+
+def _load(path: Path, name: str):
+    spec = importlib.util.spec_from_file_location(name, path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _guard():
+    return _load(ROOT / ".claude" / "hooks" / "agent-guard.py", "agent_guard")
+
+
+def _plan_check():
+    return _load(ROOT / "scripts" / "plan_check.py", "plan_check")
+
+
+def _session(tmp_path, *contexts, owner="сделай срез"):
+    rows = [{"type": "user", "origin": {"kind": "human"}, "message": {"content": owner}}]
+    rows += [{"type": "assistant", "message": {"usage": {"input_tokens": c}}} for c in contexts]
+    path = tmp_path / "s1.jsonl"
+    path.write_text("\n".join(json.dumps(r, ensure_ascii=False) for r in rows), encoding="utf-8")
+    return {"transcript_path": str(path)}
+
+
+def _deny(found):
+    out = (found or {}).get("hookSpecificOutput", {})
+    return (
+        out.get("permissionDecisionReason", "") if out.get("permissionDecision") == "deny" else ""
+    )
+
+
+def _bash(command):
+    return {"tool_name": "Bash", "tool_input": {"command": command}}
+
+
+def _edit(path):
+    return {"tool_name": "Edit", "tool_input": {"file_path": path}}
+
+
+@pytest.fixture
+def child(monkeypatch):
+    monkeypatch.setenv("CLAUDE_CODE_CHILD_SESSION", "1")
+
+
+@pytest.fixture
+def top(monkeypatch):
+    monkeypatch.delenv("CLAUDE_CODE_CHILD_SESSION", raising=False)
+
+
+# --- 1. потолок рабочей сессии -------------------------------------------------------------------
+
+
+def test_ceiling_is_a_named_constant_below_the_coordinator_cap():
+    m = _guard()
+    assert m.EXEC_SESSION_STOP == 180_000 < m.STOP_AT
+
+
+def test_worker_session_over_the_ceiling_may_only_save_and_hand_over(tmp_path, child, monkeypatch):
+    monkeypatch.setenv("CLAUDE_PROJECT_DIR", "/repo")
+    m = _guard()
+    over = _session(tmp_path, 170_000, 182_000)
+    reason = _deny(m.decision({**over, **_bash("uv run python scripts/preflight.py --slice")}))
+    for word in ("коммит", "пуш", "передач", "диспетчер", "стоп"):
+        assert word in reason, word
+    assert _deny(m.decision({**over, **_edit("/repo/scripts/plan_check.py")}))
+    assert _deny(m.decision({**over, **_edit("/repo/apps/core/views.py")}))
+    agent = {
+        "tool_name": "Agent",
+        "tool_input": {"subagent_type": "python-reviewer", "prompt": "x"},
+    }
+    assert _deny(m.decision({**over, **agent}))
+    for ok in (
+        "git add -A && git commit -m 'T-68: передача'",
+        "git push -u origin claude/t68",
+        "git status --short | head -3",
+    ):
+        assert not _deny(m.decision({**over, **_bash(ok)})), ok
+    for doc in ("/repo/docs/fb33-handoff-2026-11-24.md", "docs/build-log.md"):
+        assert not _deny(m.decision({**over, **_edit(doc)})), doc
+
+
+def test_worker_session_below_the_ceiling_is_not_held(tmp_path, child):
+    m = _guard()
+    below = _session(tmp_path, 160_000, 175_000)
+    assert not _deny(m.decision({**below, **_edit("/repo/scripts/plan_check.py")}))
+    assert not _deny(m.decision({**below, **_bash("uv run pytest apps/core/tests/test_a.py")}))
+
+
+def test_top_level_session_keeps_the_coordinator_cap(tmp_path, top):
+    m = _guard()
+    over = _session(tmp_path, 170_000, 190_000)
+    assert not _deny(m.decision({**over, **_edit("/repo/scripts/plan_check.py")}))
+    assert not _deny(m.decision({**over, **_bash("uv run python scripts/preflight.py --slice")}))
+
+
+def test_owner_word_lifts_the_worker_ceiling(tmp_path, child):
+    m = _guard()
+    allowed = _session(tmp_path, 170_000, 190_000, owner="продолжай")
+    assert not _deny(m.decision({**allowed, **_edit("/repo/scripts/plan_check.py")}))
+
+
+def test_guard_is_registered_for_edits():
+    settings = json.loads((ROOT / ".claude" / "settings.json").read_text(encoding="utf-8"))
+    pre = [
+        (entry.get("matcher", ""), h["command"])
+        for entry in settings["hooks"]["PreToolUse"]
+        for h in entry["hooks"]
+    ]
+    assert any("Edit" in mt and "Write" in mt and "agent-guard.py" in c for mt, c in pre)
+
+
+# --- 2. сверка плана по ветке стопки ------------------------------------------------------------
+
+HEAD = "| Срез | Зависит от | Свои файлы | Общие файлы | Эталоны | Ветка |\n|---|---|---|---|---|---|\n"
+
+
+def _git(root, *args):
+    return subprocess.run(
+        ["git", *args], cwd=root, check=True, capture_output=True, text=True
+    ).stdout
+
+
+def _commit(root, name, subject):
+    (root / name).write_text(subject)
+    _git(root, "add", name)
+    _git(root, "commit", "-q", "-m", subject)
+    return _git(root, "rev-parse", "--short", "HEAD").strip()
+
+
+def _stack(root):
+    _git(root, "init", "-q", "-b", "main")
+    for key, value in (("user.email", "t@t"), ("user.name", "t"), ("commit.gpgsign", "false")):
+        _git(root, "config", key, value)
+    _commit(root, "p0.py", "P0: план")
+    _git(root, "checkout", "-q", "-b", "stack")
+    shas = {
+        "c": _commit(root, "c.py", "FB-33 24c: полоса"),
+        "d": _commit(root, "d.py", "FB-33 24d: форма"),
+        "e": _commit(root, "e.py", "FB-33 24e: корзина"),
+        "x": _commit(root, "handoff.md", "FB-33 24-C: передача, 24e сделан"),
+    }
+    _git(root, "checkout", "-q", "main")
+    _commit(root, "main_later.py", "T-99: параллельно в main")
+    return shas
+
+
+def _plan(shas):
+    return _plan_check().parse(
+        HEAD
+        + f"| 24c | — | `c.py` | — | 0 | `{shas['c']}` |\n"
+        + f"| 24d | 24c | `d.py` | — | 0 | `{shas['d']}` |\n"
+        + f"| 24e | 24c, 24d | `e.py` | — | 0 | `{shas['e']}` |\n"
+        + f"| 24h | 24e | `h.py` | — | 0 | `{shas['e']}` (сделан в 22g) |\n"
+    )
+
+
+def test_old_mode_reproduces_the_stack_24_red(tmp_path):
+    # замок причины: коммиты в колонке «Ветка» + вычитание зависимостей съедают срез
+    m = _plan_check()
+    shas = _stack(tmp_path)
+    # у 24d в колонке — верх волны (позже коммита 24e), как `2becfc0` в плане стопки 24
+    slices = [s for s in _plan({**shas, "d": shas["x"]}) if s.name != "24h"]
+    touched, _ = m.touched_by_slice(slices, "main", root=tmp_path)
+    assert any("24e" in f and "не отличается" in f for f in m.verify(slices, touched))
+
+
+def test_stack_branch_mode_credits_each_slice_by_its_commits(tmp_path):
+    m = _plan_check()
+    shas = _stack(tmp_path)
+    slices = _plan(shas)
+    notes: list[str] = []
+    touched, problems = m.touched_by_stack(slices, "stack", "main", root=tmp_path, notes=notes)
+    assert problems == [], problems
+    assert touched == {"24c": ["c.py"], "24d": ["d.py"], "24e": ["e.py"]}
+    assert m.verify(slices, touched, one_branch=True) == []
+    assert any("24h" in n and "22g" in n for n in notes), notes
+    assert any("не засчитано" in n for n in notes), "коммит координатора — заметкой"
+
+
+def test_stack_branch_mode_credits_only_the_head_of_the_subject():
+    # «24-C: передача, 24e сделан» — коммит координатора, не 24e (стопка 24: daaff48, f22cd8f)
+    m = _plan_check()
+    assert m.owners("FB-33 24-C: передача, 24e сделан", ["24e"]) == []
+    assert m.owners("FB-33 24d/24e: охраняемые эталоны", ["24d", "24e"]) == ["24d", "24e"]
+
+
+def test_stack_branch_mode_reports_a_slice_without_commits(tmp_path):
+    m = _plan_check()
+    shas = _stack(tmp_path)
+    slices = _plan_check().parse(
+        HEAD + f"| 24c | — | `c.py` | — | 0 | `{shas['c']}` |\n| 24z | 24c | `z.py` | — | 0 | — |\n"
+    )
+    touched, problems = m.touched_by_stack(slices, "stack", "main", root=tmp_path)
+    assert any("24z" in p and "нет коммитов" in p for p in problems), problems
+    assert "24z" not in touched
+
+
+def test_stack_branch_mode_unreadable_branch_is_a_finding(tmp_path):
+    m = _plan_check()
+    shas = _stack(tmp_path)
+    touched, problems = m.touched_by_stack(_plan(shas), "nope", "main", root=tmp_path)
+    assert touched == {} and any("не читается" in p for p in problems), problems
+
+
+def test_done_elsewhere_is_read_from_the_branch_cell():
+    m = _plan_check()
+    assert m.done_elsewhere("`bc8d8bd` (сделан в 22g)") == "22g"
+    assert m.done_elsewhere("Сделано в стопке 22: 22g") == ""
+    assert m.done_elsewhere("`claude/x`") == ""
+
+
+def test_done_elsewhere_slice_is_not_red_in_the_old_mode_either(tmp_path):
+    m = _plan_check()
+    shas = _stack(tmp_path)
+    slices = [s for s in _plan(shas) if s.name in ("24c", "24h")]
+    notes: list[str] = []
+    touched, problems = m.touched_by_slice(slices, "main", root=tmp_path, notes=notes)
+    assert "24h" not in touched and problems == []
+    assert any("24h" in n and "22g" in n for n in notes), notes
+
+
+def test_stack_close_takes_the_one_branch_mode():
+    text = (ROOT / "scripts" / "stack_close.py").read_text(encoding="utf-8")
+    assert "--one-branch" in text and "touched_by_stack" in text
+    assert "--branch" in (ROOT / "scripts" / "plan_check.py").read_text(encoding="utf-8")
+
+
+# --- правки ревью T-68 (python-reviewer) ---------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "cat > apps/core/x.py <<EOF\nx = 1\nEOF",
+        "echo 'x=1' > apps/core/fsm.py",
+        "git show HEAD:a.py > apps/b.py",
+        "git log >> apps/b.py",
+        "git diff --output=apps/core/fsm.py",
+        "git status $(touch /tmp/pwn)",
+        "git status `touch /tmp/pwn`",
+        "git -c alias.status='!sh -c id' status",
+    ],
+)
+def test_git_only_does_not_let_a_file_be_written(command):
+    assert not _guard().git_only(command)
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "git status --short 2>&1 | head -3",
+        "git commit -q -m 'T-68: a -> b, `код` $(не подстановка)'",
+        "git commit -q -F - <<'EOF'\nT-68: передача > всё\nEOF",
+        "git push -u origin claude/t68 2>&1 | tail -2",
+    ],
+)
+def test_git_only_still_lets_save_and_push(command):
+    assert _guard().git_only(command)
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "/home/user/siteadaptor-platform/docs/../apps/core/fsm.py",
+        "docs/../config/settings/base.py",
+        "/tmp/docs/x.md",
+        "apps/core/docs/x.py",
+    ],
+)
+def test_docs_path_is_only_the_docs_of_the_project(path):
+    assert not _guard()._docs_path(path)
+
+
+def test_docs_path_accepts_the_handoff(monkeypatch):
+    monkeypatch.setenv("CLAUDE_PROJECT_DIR", "/repo")
+    m = _guard()
+    assert m._docs_path("/repo/docs/fb33-handoff-2026-11-24.md")
+    assert m._docs_path("docs/build-log.md")
+
+
+def test_stack_already_in_the_base_is_one_finding(tmp_path):
+    m = _plan_check()
+    shas = _stack(tmp_path)
+    touched, problems = m.touched_by_stack(_plan(shas), "stack", "stack", root=tmp_path)
+    assert touched == {} and len(problems) == 1 and "--base" in problems[0], problems
+
+
+def test_golden_restored_by_a_later_slice_stays_with_the_slice(tmp_path):
+    m = _plan_check()
+    _git_init = _stack(tmp_path)
+    _git(tmp_path, "checkout", "-q", "stack")
+    (tmp_path / "golden").mkdir()
+    _commit(tmp_path, "golden/g.html", "FB-33 24c: эталон")
+    (tmp_path / "golden" / "g.html").unlink()
+    _git(tmp_path, "add", "-A")
+    _git(tmp_path, "commit", "-q", "-m", "FB-33 24d: эталон снят")
+    slices = _plan(_git_init)
+    touched, _ = m.touched_by_stack(slices, "stack", "main", root=tmp_path)
+    assert "golden/g.html" in touched["24c"], touched
+
+
+def test_done_elsewhere_needs_the_brackets():
+    m = _plan_check()
+    assert m.done_elsewhere("`abc` — сделано в 3 коммита") == ""
+
+
+def test_stack_close_skips_a_slice_done_elsewhere():
+    sc = _load(ROOT / "scripts" / "stack_close.py", "stack_close")
+    slices = _plan_check().parse(HEAD + "| 24h | — | `h.py` | — | 0 | `bc8d8bd` (сделан в 22g) |\n")
+    assert sc.unmerged_slices(slices, "HEAD", ahead=lambda ref, b: None) == []

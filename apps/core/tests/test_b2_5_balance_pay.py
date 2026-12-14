@@ -3,6 +3,7 @@
 До этого «Jetzt bezahlen» существовал только для неоплаченного депозита: после
 Anzahlung остаток можно было заплатить лишь на месте."""
 
+import json
 import uuid
 from datetime import timedelta
 from types import SimpleNamespace
@@ -316,7 +317,9 @@ def test_failed_webhook_is_retryable(monkeypatch):
 
     monkeypatch.setattr(webhooks, "handle_event", boom)
     with pytest.raises(RuntimeError):
-        webhooks.stripe_webhook(RF().post("/x/", data=b"{}", content_type="application/json"))
+        webhooks.stripe_webhook(
+            RF().post("/x/", data=json.dumps(event).encode(), content_type="application/json")
+        )
     assert cache.get(f"stripe_evt:{event['id']}") is None
 
 

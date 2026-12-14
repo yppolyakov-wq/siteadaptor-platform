@@ -1,3 +1,4 @@
+import json
 import uuid
 
 import pytest
@@ -185,7 +186,10 @@ def test_webhook_view_verifies_dispatches_and_dedupes(monkeypatch, settings):
 
     rf = RequestFactory()
     request = rf.post(
-        "/stripe/webhook/", data=b"{}", content_type="application/json", HTTP_STRIPE_SIGNATURE="x"
+        "/stripe/webhook/",
+        data=json.dumps(event).encode(),
+        content_type="application/json",
+        HTTP_STRIPE_SIGNATURE="x",
     )
     resp = webhooks.stripe_webhook(request)
     assert resp.status_code == 200
@@ -196,7 +200,7 @@ def test_webhook_view_verifies_dispatches_and_dedupes(monkeypatch, settings):
     resp2 = webhooks.stripe_webhook(
         rf.post(
             "/stripe/webhook/",
-            data=b"{}",
+            data=json.dumps(event).encode(),
             content_type="application/json",
             HTTP_STRIPE_SIGNATURE="x",
         )

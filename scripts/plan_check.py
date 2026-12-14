@@ -21,6 +21,11 @@
 иначе это «предпосылка без проверки по коду». После кода (`verify`): что срез тронул сверх заявленного
 и сколько эталонов изменилось против прогноза. Свои тесты (`*/tests/test_*.py`) срез пишет без записи.
 Замок — `apps/core/tests/test_plan_check.py`.
+
+T-68: стопка одной веткой — `--verify --branch <ветка стопки>`: срез сверяется по коммитам `<ID>: …` в
+диапазоне merge-base(`--base`, ветка)..верх, колонка «Ветка» не читается. Срез, сделанный в другой
+стопке, помечается в колонке «Ветка» словами «сделан в <ID>» (`(сделан в 22g)`) — заметка, не находка.
+Замок — `apps/core/tests/test_t68_context_ceiling.py`.
 """
 
 import argparse
@@ -59,11 +64,25 @@ class Slice:
     branch: str
     own_text: str = ""  # ячейка как написана: текст без бэктиков — не «нет файлов», а ошибка записи
     model: str = ""  # T-29: исполнитель среза; пусто — модель координатора
+    elsewhere: str = ""  # T-68: «сделан в 22g» в колонке «Ветка» — срез сделан в другой стопке
 
 
 #: T-29: необязательная 7-я колонка «Модель» — механические срезы на младшей модели.
 MODELS = ("sonnet", "haiku", "opus", "fable")
 _HEAD = ["Срез", "Зависит от", "Свои файлы"]
+
+
+_ELSEWHERE = re.compile(r"\(\s*сделан[оа]?\s+в\s+([A-Za-z]*\d+[\w.-]*)", re.IGNORECASE)
+
+
+def done_elsewhere(cell: str) -> str:
+    """T-68: ID среза другой стопки из пометки «(сделан в <ID>)» (в скобках) в колонке «Ветка», иначе пусто."""
+    found = _ELSEWHERE.search(cell)
+    return found.group(1) if found else ""
+
+
+def elsewhere_note(s: "Slice") -> str:
+    return f"{s.name}: сделан в {s.elsewhere} (другая стопка) — сверять нечего"
 
 
 def _files(cell: str) -> list[File]:
@@ -103,6 +122,7 @@ def parse(text: str) -> list[Slice]:
                 cells[5],
                 cells[2],
                 model,
+                done_elsewhere(cells[5]),
             )
         )
     return slices
@@ -455,6 +475,7 @@ def verify(
     touched: dict[str, list[str]],
     plan: str = "",
     notes: list[str] | None = None,
+    one_branch: bool = False,
 ) -> list[str]:
     """Что срез тронул сверх заявленного и где прогноз эталонов не сошёлся (ПОСЛЕ кода).
 
@@ -473,7 +494,8 @@ def verify(
         """
         ref = branch_ref(s.branch)
         for o in slices:
-            if o is s or not ref or branch_ref(o.branch) != ref:
+            same = one_branch or (ref and branch_ref(o.branch) == ref)
+            if o is s or not same:
                 continue
             if any(x.new and x.matches(f) for x in o.own):
                 return o.name
@@ -568,6 +590,13 @@ def credited(subject: str, names: list[str]) -> list[str]:
     return owners or [n for n in names if names_slice(subject, n)]
 
 
+def owners(subject: str, names: list[str]) -> list[str]:
+    """T-68: срезы, названные в теме ДО первого двоеточия. На одной ветке стопки коммиты координатора
+    («24-B: правки ревью … 24e …») идут вперемешку со срезами — упоминание после двоеточия не приписка."""
+    head = subject.partition(":")[0]
+    return [n for n in names if names_slice(head, n)]
+
+
 def _commits(args: list[str], root: pathlib.Path = ROOT) -> list[tuple[str, str, list[str]]]:
     """(sha7, тема, файлы) коммитов ветки среза. `--first-parent`: коммиты, пришедшие слиянием
     (зависимость вторым родителем), — не срезу."""
@@ -646,6 +675,9 @@ def touched_by_slice(
     problems: list[str] = []
     for s in slices:
         ref = branches[s.name]
+        if s.elsewhere:
+            notes.append(elsewhere_note(s))
+            continue
         if not ref:
             continue
         if ".." not in ref and _same_commit(_resolve(ref, exists), base, root):
@@ -680,11 +712,73 @@ def touched_by_slice(
     return touched, problems
 
 
+def touched_by_stack(
+    slices: list[Slice],
+    branch: str,
+    base: str,
+    root: pathlib.Path = ROOT,
+    notes: list[str] | None = None,
+) -> tuple[dict[str, list[str]], list[str]]:
+    """T-68: одна ветка на стопку. Коммиты merge-base(`base`, ветка)..ветка; срезу — коммиты, чья тема
+    называет его ID до двоеточия (`owners`; правки ревью «24-B: … 24e» срезу не засчитываются и сверку
+    «сверх плана» не проходят); колонка «Ветка» не читается. Эталоны, возвращённые срезом, — по
+    последнему коммиту среза, а не по верху стопки. Срез без своих коммитов — находка
+    (не «ветка не отличается от базы», как у сверки по веткам срезов: стопка 24, 24e и 24h)."""
+    notes = [] if notes is None else notes
+    exists = lambda ref: _ref_exists(ref, root)  # noqa: E731
+    end = _resolve(branch, exists)
+    fork = subprocess.run(
+        ["git", "merge-base", base, end], cwd=root, capture_output=True, text=True
+    )
+    if fork.returncode:
+        why = (fork.stderr or "").strip().splitlines()[-1:] or ["merge-base не выполнился"]
+        return {}, [f"ветка стопки «{branch}» не читается ({why[0][:90]}) — сверка не выполнена"]
+    tip = subprocess.run(
+        ["git", "rev-parse", end + "^{commit}"], cwd=root, capture_output=True, text=True
+    )
+    if tip.stdout.strip() == fork.stdout.strip():
+        return {}, [
+            f"ветка стопки «{branch}» уже в базе «{base}» — сверять нечего; "
+            "укажи `--base <P0>` (коммит до первого коммита стопки)"
+        ]
+    try:
+        commits = _commits([end, "--not", fork.stdout.strip()], root)
+    except subprocess.CalledProcessError as err:
+        why = (err.stderr or "").strip().splitlines()[-1:] or ["git log не выполнился"]
+        return {}, [f"ветка стопки «{branch}» не читается ({why[0][:90]}) — сверка не выполнена"]
+    names = [s.name for s in slices]
+    touched: dict[str, list[str]] = {}
+    problems: list[str] = []
+    for s in slices:
+        if s.elsewhere:
+            notes.append(elsewhere_note(s))
+            continue
+        own = [c for c in commits if s.name in owners(c[1], names)]
+        if not own:
+            problems.append(
+                f"{s.name}: на ветке стопки нет коммитов «{s.name}: …» — сверка не выполнена; "
+                "сделан в другой стопке — пометить в колонке «Ветка»: (сделан в <ID>)"
+            )
+            continue
+        files = {f for c in own for f in c[2]}
+        files -= _restored({f for f in files if _is_golden(f)}, own[-1][0], own[0][0], root)
+        touched[s.name] = sorted(files)
+    other = [c[0] for c in commits if not owners(c[1], names)]
+    if other:
+        notes.append(uncounted_note("ветка стопки", list(reversed(other))))
+    return touched, problems
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="Проверяемый план стопки (T-14.2 / T-14.3)")
     ap.add_argument("plan")
     ap.add_argument("--verify", action="store_true", help="сверить факт с планом (после кода)")
     ap.add_argument("--base", default="origin/main", help="коммит P0 или база стопки для --verify")
+    ap.add_argument(
+        "--branch",
+        default="",
+        help="T-68: ветка стопки — сверять срезы по коммитам `<ID>: …` на ней (одна ветка на стопку)",
+    )
     ap.add_argument(
         "--recon", metavar="ИНВЕНТАРЬ", help="план отвечает на каждую ловушку инвентаря"
     )
@@ -723,10 +817,16 @@ def main() -> int:
     for n, wave in enumerate(waves(slices), 1):
         print(f"волна {n}: " + ", ".join(wave))
     if args.verify:
-        skipped = [s.name for s in slices if not s.branch]
         notes: list[str] = []
-        touched, unreadable = touched_by_slice(slices, args.base, notes=notes)
-        found += unreadable + verify(slices, touched, plan_path(args.plan), notes=notes)
+        if args.branch:
+            skipped = []
+            touched, unreadable = touched_by_stack(slices, args.branch, args.base, notes=notes)
+        else:
+            skipped = [s.name for s in slices if not s.branch and not s.elsewhere]
+            touched, unreadable = touched_by_slice(slices, args.base, notes=notes)
+        found += unreadable + verify(
+            slices, touched, plan_path(args.plan), notes=notes, one_branch=bool(args.branch)
+        )
         for note in dict.fromkeys(notes):
             print("· " + note)
         if skipped:

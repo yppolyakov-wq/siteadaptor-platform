@@ -25,6 +25,13 @@ PreToolUse-перехватчик на Bash. Два правила, которы
    новых агентов, пока владелец не написал «продолжай». Ревьюер на младшей модели — отказ. Перед
    запуском ревьюера и исполнителя — напоминание вставкой (правило рядом с действием, а не в начале ТЗ).
 
+7. T-68: рабочей сессии (создана диспетчером через `create_session`: `CLAUDE_CODE_CHILD_SESSION=1`) —
+   потолок `EXEC_SESSION_STOP` (180 тыс.; волны стопки 24 доходили до 245–276 тыс. при строке задания).
+   С потолка — отказ на правку кода, запуск агентов и всё, кроме git; разрешены git, правка `docs/`
+   (передача) и `send_message` (MCP — сюда не попадает). Размер — как у T-47: журнал главной сессии.
+   Диспетчер верхнего уровня переменной не имеет и живёт по T-47; диспетчер-преемник — тоже дочерняя
+   сессия, но его передача (~150 тыс.) ниже потолка. «продолжай» владельца снимает потолок.
+
 Остальные команды проходят без ответа; сбой разбора или журнала работу не блокирует.
 """
 
@@ -229,6 +236,60 @@ COORD_OVER = (
     "владельцу, что остаток — новой сессии. Продолжить здесь можно только после сообщения владельца "
     "«продолжай»."
 )
+#: T-68: потолок рабочей сессии, созданной диспетчером (не субагента и не координатора верхнего уровня)
+EXEC_SESSION_STOP = 180_000
+WORKER_OVER = (
+    "Отказ: контекст рабочей сессии {now} тыс. токенов — выше потолка {stop} тыс. (T-68; волны стопки 24 "
+    "доходили до 245–276 тыс., вызов ≈0,05 $). Правки кода, прогоны и агенты закрыты. Осталось: коммит и "
+    "пуш сделанного, передача в `docs/` (сделано / осталось / где остановился / что не проверено), "
+    "сообщение диспетчеру (`send_message`) — и стоп. Остаток доделает свежая сессия."
+)
+_EDIT_TOOLS = {"Edit", "Write", "MultiEdit", "NotebookEdit"}
+
+
+def worker_session() -> bool:
+    """Сессия создана другой сессией (`create_session`) — рабочая, у неё потолок T-68."""
+    return os.environ.get("CLAUDE_CODE_CHILD_SESSION") == "1"
+
+
+def _project() -> pathlib.Path:
+    return pathlib.Path(
+        os.environ.get("CLAUDE_PROJECT_DIR") or pathlib.Path(__file__).resolve().parents[2]
+    )
+
+
+def _docs_path(path: str) -> bool:
+    """Передача и журналы — файл внутри `docs/` проекта (`..` и чужие `…/docs/` — нет; ревью T-68 HIGH)."""
+    if not path:
+        return False
+    root = _project().resolve()
+    try:
+        return (root / path).resolve().is_relative_to(root / "docs")
+    except (OSError, ValueError):
+        return False
+
+
+def _worker_over(payload: dict):
+    """T-68: отказ рабочей сессии на всё, кроме сохранения и передачи; None — пропустить."""
+    if payload.get("agent_id") or not worker_session():
+        return None
+    sizes = main_contexts(payload)
+    if not sizes or sizes[-1] < EXEC_SESSION_STOP:
+        return None
+    args = payload.get("tool_input") or {}
+    tool = payload.get("tool_name")
+    if tool in _EDIT_TOOLS:
+        path = str(args.get("file_path") or args.get("notebook_path") or "")
+        if _docs_path(path):
+            return None
+    elif tool not in ("Agent", "Task") and git_only(str(args.get("command") or "")):
+        return None
+    if owner_word.said(str(payload.get("transcript_path") or ""), "dalshe"):
+        return None
+    reason = WORKER_OVER.format(now=sizes[-1] // 1000, stop=EXEC_SESSION_STOP // 1000)
+    return "worker_over", _deny(reason)
+
+
 JUNIOR = {"sonnet", "haiku"}
 JUNIOR_REVIEW = (
     "Отказ: ревьюер на младшей модели. Ревью — суждение: зови с `model: 'opus'` (или без `model`, "
@@ -323,11 +384,53 @@ def _launch(payload: dict):
 _FILTERS = {"head", "tail", "grep", "cut", "wc", "cat", "echo", "cd"}
 
 
+_COMMIT_FROM_STDIN = re.compile(
+    r"^git(?:\s+-C\s+\S+)*\s+commit\b.*\s(?:-F|--file)(?:\s+|=)-(?:\s|$)"
+)
+
+
+def _writes(command: str) -> bool:
+    """Команда пишет файл или исполняет вложенное (ревью T-68 HIGH): перенаправление в файл, heredoc
+    не в `git commit -F -`, подстановка `$(…)` или обратные кавычки вне одинарных кавычек."""
+    head = command
+    found = _HEREDOC.search(command)
+    if found:
+        head = command[: found.start()]
+        if not _COMMIT_FROM_STDIN.match(head.strip()):
+            return True
+    bare = re.sub(r"'[^']*'", "''", head)
+    if "$(" in bare or "`" in bare:
+        return True
+    try:
+        lex = shlex.shlex(head, posix=True, punctuation_chars=True)
+        lex.whitespace_split = True
+        tokens = list(lex)
+    except ValueError:
+        return True
+    for i, tok in enumerate(tokens):
+        if tok in (">&", "&>", "&>>") or (tok.startswith(">") and tok != ">&"):
+            follow = tokens[i + 1] if i + 1 < len(tokens) else ""
+            if tok == ">&" and follow.isdigit():
+                continue
+            if tok.startswith(">") and tok.endswith("&") and follow.isdigit():
+                continue
+            return True
+    return False
+
+
 def git_only(command: str) -> bool:
-    """Только git (сохранить и посмотреть состояние) и безвредные фильтры его вывода."""
-    return all(
-        _GIT_ONLY.match(" ".join(tokens)) or tokens[0] in _FILTERS for tokens in _segments(command)
-    )
+    """Только git (сохранить и посмотреть состояние) и безвредные фильтры его вывода; запись файла,
+    `git -c` и `--output` — нет (иначе потолок обходится `cat > файл`, ревью T-68 HIGH)."""
+    if _writes(command):
+        return False
+    for tokens in _segments(command):
+        if tokens[0] == "git" and (
+            "-c" in tokens[1:3] or any(t.startswith("--output") for t in tokens)
+        ):
+            return False
+        if not (_GIT_ONLY.match(" ".join(tokens)) or tokens[0] in _FILTERS):
+            return False
+    return True
 
 
 def _deny(reason: str) -> dict:
@@ -392,6 +495,7 @@ _KINDS = (
     ("coord_near", f"Координатор: напоминание с {WARN_AT // 1000} тыс."),
     ("coord_over", "Координатор: отказ на запуск агентов"),
     ("junior", "Ревьюер на младшей модели"),
+    ("worker_over", f"Рабочая сессия: потолок {EXEC_SESSION_STOP // 1000} тыс."),
 )
 
 
@@ -431,12 +535,22 @@ def decision(payload: dict):
         return None
     if found[0]:  # напоминание к заданию агента в журнал не пишем — это не событие
         args = payload.get("tool_input") or {}
-        what = args.get("command") or f"Agent {args.get('subagent_type')} {args.get('model') or ''}"
+        what = (
+            args.get("command")
+            or args.get("file_path")
+            or args.get("notebook_path")
+            or f"Agent {args.get('subagent_type')} {args.get('model') or ''}"
+        )
         _note(payload, found[0], str(what))
     return found[1]
 
 
 def _decide(payload: dict):
+    held = _worker_over(payload)
+    if held:
+        return held
+    if payload.get("tool_name") in _EDIT_TOOLS:
+        return None
     if payload.get("tool_name") in ("Agent", "Task"):
         return None if payload.get("agent_id") else _launch(payload)
     command = str((payload.get("tool_input") or {}).get("command") or "")

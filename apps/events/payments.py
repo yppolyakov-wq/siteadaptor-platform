@@ -81,13 +81,13 @@ def create_installment_plan(
             customer_id, payment_method_id = connect.mandate_from_payment_intent(
                 connect_id=connect_id, payment_intent=payment_intent
             )
-        except Exception:  # noqa: BLE001 — мандат можно дозаполнить позже; план создаём
-            # FB-33 25a: не молча — без мандата доли не спишутся сами (владелец — вручную)
+        except Exception as exc:  # noqa: BLE001 — план создаём, но без мандата — громко
+            # 25a-stripe-get (ревью silent-failure): без мандата `charge_installment`
+            # пропускает каждую долю — молчать нельзя.
             logger.warning(
-                "ticket %s: installment mandate not read from Stripe (schema %s)",
+                "event installment: mandate not read (ticket=%s): %s",
                 ticket_id,
-                tenant_schema,
-                exc_info=True,
+                type(exc).__name__,
             )
     with schema_context(tenant_schema):
         ticket = Ticket.objects.filter(id=ticket_id).select_related("event").first()

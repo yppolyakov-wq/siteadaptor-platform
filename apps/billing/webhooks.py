@@ -7,6 +7,7 @@
 или metadata.tenant_id / client_reference_id.
 """
 
+import json
 import logging
 import re
 from datetime import UTC, datetime
@@ -437,7 +438,14 @@ def stripe_webhook(request):
     secrets = _webhook_secrets()
     for secret in secrets:
         try:
-            event = stripe.Webhook.construct_event(payload, sig, secret)
+            # 25a-stripe-get: construct_event — только проверка подписи. Его результат —
+            # объект SDK (stripe ≥ 15 — не dict: `.get` ему дарит лишь shim dj-stripe,
+            # `isinstance(x, dict)` ложно), поэтому событие — обычный dict из ТОГО ЖЕ
+            # проверенного тела, рекурсивно. Сторож — test_25a_stripe_event_dict.py.
+            stripe.Webhook.construct_event(payload, sig, secret)
+            event = json.loads(payload)
+            if not isinstance(event, dict):
+                return HttpResponseBadRequest("invalid payload")
             # Эндпоинт подключённых аккаунтов шлёт ТОЛЬКО события с `account`. Без него
             # такое событие — подделка утёкшим секретом под платформенное (подписка,
             # featured): `handle_event` по одному `account` их не различил бы.
