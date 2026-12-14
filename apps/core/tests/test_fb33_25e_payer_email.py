@@ -203,7 +203,9 @@ def test_unsubscribed_elsewhere_gets_the_flag_and_no_mails(kind):
 
 
 @pytest.mark.parametrize("kind", KINDS)
-def test_mail_failure_after_adopting_is_healed_by_the_webhook_retry(kind, monkeypatch):
+def test_mail_failure_after_adopting_is_healed_by_the_webhook_retry(kind, monkeypatch, caplog):
+    """Ревью 25-B2 (silent MEDIUM): сбой письма не держит авто-confirm и вебхук (500 до отказа
+    Stripe) — ERROR в лог; повтор вебхука догоняет письмо."""
     from apps.core import payment_holds
 
     deal = _make(kind)
@@ -211,14 +213,58 @@ def test_mail_failure_after_adopting_is_healed_by_the_webhook_retry(kind, monkey
     def boom(*a, **kw):
         raise RuntimeError("smtp down")
 
-    real = payment_holds.catch_up_customer_mails
-    monkeypatch.setattr(payment_holds, "catch_up_customer_mails", boom)
-    with pytest.raises(RuntimeError):
-        _hook(kind, deal)
+    real = payment_holds._enqueue_customer_mail
+    monkeypatch.setattr(payment_holds, "_enqueue_customer_mail", boom)
+    _hook(kind, deal)
     assert _email_of(deal) == PAYER
-    monkeypatch.setattr(payment_holds, "catch_up_customer_mails", real)
+    assert any(r.levelname == "ERROR" for r in caplog.records)
+    assert not _customer_mails(kind, deal).exists()
+    monkeypatch.setattr(payment_holds, "_enqueue_customer_mail", real)
     _hook(kind, deal)
     assert _customer_mails(kind, deal).exists()
+
+
+@pytest.mark.parametrize("kind", ("stay", "ticket"))
+def test_confirmed_deal_gets_no_stale_created_mail(kind):
+    """Ревью 25-B2 (django/silent MEDIUM): «по состоянию» — сделка уже подтверждена, «Anfrage
+    erhalten» (created) после оплаты не уходит; только письмо текущего статуса."""
+    deal = _make(kind)
+    type(deal).objects.filter(pk=deal.pk).update(status="confirmed")
+    deal.refresh_from_db()
+    _hook(kind, deal)
+    keys = list(_customer_mails(kind, deal).values_list("dedupe_key", flat=True))
+    assert keys and not [k for k in keys if ":created" in k], keys
+
+
+def test_deal_balance_mail_failure_does_not_block_the_ledger(monkeypatch, caplog):
+    """Ревью 25-B2 HIGH (silent): сбой адреса/писем доплаты — до книги; платёж всё равно в книге."""
+    from apps.booking.models import Booking
+    from apps.core import payment_holds
+    from apps.core.models import DealPayment
+
+    deal = _make("booking")
+    Booking.objects.filter(pk=deal.pk).update(price_cents=5000, deposit_cents=2000)
+
+    def boom(*a, **kw):
+        raise RuntimeError("db down")
+
+    monkeypatch.setattr(payment_holds, "adopt_payer_email", boom)
+    intent = f"pi_{uuid.uuid4().hex[:8]}"
+    obj = {
+        "payment_intent": intent,
+        "payment_status": "paid",
+        "amount_total": 3000,
+        "customer_details": {"email": PAYER},
+        "metadata": {
+            "kind": "deal_balance",
+            "tenant_schema": connection.schema_name,
+            "deal_kind": "booking",
+            "deal_id": str(deal.pk),
+        },
+    }
+    webhooks.handle_event("checkout.session.completed", obj, account=ACCOUNT)
+    assert DealPayment.objects.filter(stripe_payment_intent=intent).exists()
+    assert any(r.levelname == "ERROR" for r in caplog.records)
 
 
 @pytest.mark.parametrize("kind", KINDS)
