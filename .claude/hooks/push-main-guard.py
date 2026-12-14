@@ -35,7 +35,11 @@ NO_WORD = (
     "перехватчик читает ленту сессии). Отметка — не разрешение. Остановитесь и спросите владельца; свод — "
     "после его сообщения «своди»."
 )
-CONFIRMED = "Свод в main: по слову владельца «своди» (журнал сессии или отметка при нечитаемом журнале, T-46.6)."
+CONFIRMED = "Свод в main: слово владельца «своди» в журнале сессии (T-46.6)."
+CONFIRMED_MARK = (
+    "Свод в main: журнал сессии не прочитан — пропуск по отметке, сессия заявляет, что владелец написал "
+    "«своди» на этот свод (T-27)."
+)
 _RAW_PUSH = re.compile(
     r"git\s[^\n;&|]*?\bpush\b[^\n;&|]*?[\s:+](?:refs/heads/)?main(?=[\s\"';&|)]|$)"
 )
@@ -133,17 +137,17 @@ AGENT = (
 
 
 def judge(marked: bool, payload: dict) -> tuple[bool, str]:
-    """(пропустить ли запись в main, причина отказа). T-46.6: слово «своди» в журнале — разрешение и без
+    """(пропустить ли запись в main, причина отказа или сообщение о пропуске). T-46.6: слово «своди» в журнале — разрешение и без
     отметки (её не нужно ставить себе в команду); журнал не прочитать (None) — запасной путь по отметке;
     слова нет — отказ и с отметкой; агенту-исполнителю — отказ всегда."""
     if payload.get("agent_id"):
         return False, AGENT
     word = owner_word.said(str(payload.get("transcript_path") or ""), "svodi")
     if word:
-        return True, ""
+        return True, CONFIRMED
     if word is False:
         return False, NO_WORD if marked else REASON
-    return marked, REASON
+    return marked, CONFIRMED_MARK if marked else REASON
 
 
 def main():
@@ -157,7 +161,7 @@ def main():
         return
     verdict, reason = judge(verdict, payload)
     if verdict:
-        answer = {"systemMessage": CONFIRMED}
+        answer = {"systemMessage": reason}
     else:
         answer = {
             "hookSpecificOutput": {

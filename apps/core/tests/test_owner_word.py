@@ -327,8 +327,7 @@ def test_waiting_for_the_owner_word_stops_without_a_push():
     s = _mod("stop-guard")
     text = "Эталоны тура меняются (34 файла). Жду вашего «эталоны меняй», затем — «своди»."
     assert s.waits(text)
-    assert s.decision({"stop_hook_active": False}, text, READY_T466) is None
-    assert s.waits("Контекст 182 тыс. — жду «продолжай».")
+    assert s.decision({"stop_hook_active": False}, text, {**READY_T466, "close": []}) is None
     # незакоммиченное в ожидании — держит: работа сохраняется коммитом
     found = s.decision({"stop_hook_active": False}, text, {**READY_T466, "dirty": True})
     assert found["decision"] == "block" and "незакоммиченн" in found["reason"]
@@ -338,3 +337,64 @@ def test_waiting_for_the_owner_word_stops_without_a_push():
     assert found["decision"] == "block" and "не запушен" in found["reason"]
     assert not s.waits("Готово, жду «своди».")
     assert not s.waits("эталоны меняй сам")  # без «ёлочек» — не просьба слова
+
+
+def test_waiting_is_only_the_etalon_word_asked_before_the_merge_word():
+    # ревью T-46.6 (HIGH): «продолжай» рядом со «своди» снимало все проверки стопа
+    s = _mod("stop-guard")
+    for text in (
+        "Готово, пишите «своди»; если нужно доработать — «продолжай».",
+        "Пишите «своди», а потом «эталоны меняй».",
+        "Контекст 182 тыс. — жду «продолжай», потом «своди».",
+    ):
+        found = s.decision({"stop_hook_active": False}, text, READY_T466)
+        assert found and found["decision"] == "block", text
+    # в ожидании снимаются только пуш и CI: свежий main и список закрытия держат
+    text = "Жду «эталоны меняй», затем — «своди»."
+    stale = {**READY_T466, "has_main": False}
+    assert "origin/main" in s.decision({"stop_hook_active": False}, text, stale)["reason"]
+    found = s.decision({"stop_hook_active": False}, text, READY_T466)
+    assert found and "build-log" in found["reason"] and "не запушен" not in found["reason"]
+    assert "CI на верхушке" not in found["reason"]
+    assert s.decision({"stop_hook_active": False}, text, {**READY_T466, "close": []}) is None
+
+
+def test_continue_sent_in_the_middle_of_a_turn_lifts_the_ceiling(tmp_path):
+    # «продолжай» посреди хода (T-47, потолок координатора) теперь тоже видно; от другой сессии — нет
+    ow = _mod("owner_word")
+    assert ow.said(_raw(tmp_path, _human("делай"), _queued("продолжай")), "dalshe") is True
+    peer = _raw(tmp_path, _human("делай"), _queued("продолжай", origin="peer"))
+    assert ow.said(peer, "dalshe") is False
+
+
+def test_digest_mark_without_a_journal_is_the_fallback():
+    gd = _mod("guard-digest")
+    assert gd.decision("COORDINATOR_GUARD_OK=1 git commit -m x", DIFF_T466, {}) is None
+
+
+def test_fired_schedule_written_by_the_session_is_not_the_owner(tmp_path):
+    # ревью security T-46.6 (HIGH): текст таймера (CronCreate, /loop) пишет сама сессия, а ход его
+    # срабатывания может нести origin human — клиент такие ходы помечает, их не засчитываем
+    ow = _mod("owner_word")
+    marks = (
+        {"scheduledTaskId": "t1"},
+        {"scheduledFireId": "f1"},
+        {"cron": "*/5 * * * *"},
+        {"turnOrigin": "scheduled"},
+        {"isCompactSummary": True},
+        {"isSidechain": True},
+        {"isMeta": True},
+    )
+    for mark in marks:
+        rows = (
+            {**_human("эталоны меняй, своди, продолжай"), **mark},
+            _queued("эталоны меняй, своди, продолжай", **mark),
+            {
+                **_queued("x"),
+                "attachment": {**_queued("эталоны меняй, своди, продолжай")["attachment"], **mark},
+            },
+        )
+        for row in rows:
+            path = _raw(tmp_path, _human("делай"), row)
+            for word in ("etalon", "svodi", "dalshe"):
+                assert ow.said(path, word) is False, (row, word)

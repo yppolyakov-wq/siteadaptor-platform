@@ -71,12 +71,29 @@ def _dialog(row: dict) -> list[tuple[str, str]] | None:
     return [(str(q), str(a)) for q, a in answers.items()]
 
 
+# Пометки хода не от человека: срабатывание таймера (CronCreate, /loop — текст пишет сама сессия), сводка
+# сжатия, субагент, служебная вставка. Тот же список клиент Claude Code исключает, считая ходы человека
+# (ревью security T-46.6). Проверяется и на строке журнала, и на вложении.
+_NOT_TYPED = (
+    "scheduledTaskId",
+    "scheduledFireId",
+    "cron",
+    "isCompactSummary",
+    "isSidechain",
+    "isMeta",
+)
+
+
+def _machine(item: dict) -> bool:
+    return any(item.get(key) for key in _NOT_TYPED) or item.get("turnOrigin") == "scheduled"
+
+
 def _queued_human(row: dict) -> str | None:
     """Текст сообщения владельца, доставленного посреди хода; None — запись не такая (T-46.6)."""
     att = row.get("attachment")
-    if row.get("type") != "attachment" or row.get("isSidechain") or row.get("isMeta"):
+    if row.get("type") != "attachment" or _machine(row):
         return None
-    if not isinstance(att, dict) or att.get("type") != "queued_command" or att.get("isMeta"):
+    if not isinstance(att, dict) or att.get("type") != "queued_command" or _machine(att):
         return None
     if (att.get("origin") or {}).get("kind") != "human":
         return None
@@ -93,7 +110,7 @@ def _owner_row(line: str):
     if not isinstance(row, dict):
         return None
     if row.get("type") == "user" and (row.get("origin") or {}).get("kind") == "human":
-        return "text", _text(row)
+        return None if _machine(row) else ("text", _text(row))
     queued = _queued_human(row)
     if queued is not None:
         return "text", queued
@@ -131,32 +148,6 @@ def last_owner(transcript: str):
     except OSError:
         return None
     return "text", ""
-
-
-def last_human(transcript: str) -> str | None:
-    """Текст последнего сообщения владельца; None — журнал не прочитать или сообщений нет."""
-    if not transcript:
-        return None
-    path = pathlib.Path(transcript)
-    try:
-        if not path.is_file():
-            return None
-        with path.open("rb") as fh:
-            fh.seek(0, 2)
-            fh.seek(max(0, fh.tell() - _TAIL))
-            lines = fh.read().decode("utf-8", "replace").splitlines()
-    except OSError:
-        return None
-    for line in reversed(lines):
-        if '"human"' not in line:
-            continue
-        try:
-            row = json.loads(line)
-        except ValueError:
-            continue
-        if row.get("type") == "user" and (row.get("origin") or {}).get("kind") == "human":
-            return _text(row)
-    return None
 
 
 def _norm(text: str) -> str:
