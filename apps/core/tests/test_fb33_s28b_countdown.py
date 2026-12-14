@@ -16,15 +16,10 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-import pytest
-
 ROOT = Path(__file__).resolve().parents[3]
 TPL = ROOT / "templates" / "storefront"
 BASE = TPL / "_base.html"
 SEGMENTS = TPL / "_countdown_script.html"
-
-#: Замки до кода (снимается коммитом 28b).
-pytestmark = pytest.mark.xfail(strict=True, reason="28b: код ещё не написан")
 
 
 def _scripts(path: Path) -> list[str]:

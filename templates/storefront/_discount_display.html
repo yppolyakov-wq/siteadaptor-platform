@@ -130,13 +130,13 @@ UE1: badge_pos_class — переопределение позиции бейд�
   {% if promo.ends_at and promo.show_countdown or promo.ends_at and eff_style == "countdown" %}
     {% if size == "lg" %}
       <div class="mt-3 inline-flex items-center gap-2 bg-amber-50 text-amber-800 rounded-lg px-3 py-1.5 text-sm" data-dt-edit data-dt-model="promotion" data-dt-field="ends_at" data-edit-pk="{{ promo.pk }}" data-dt="{{ promo.ends_at|date:'Y-m-d' }}T{{ promo.ends_at|date:'H:i' }}">
-        ⏳ {% trans "Ends in" %}
-        <span class="font-mono font-semibold" aria-live="polite" data-countdown="{{ promo.ends_at|date:'c' }}" data-expired="{% trans 'expired' %}">…</span>
+        ⏳ <span data-cd-js hidden>{% trans "Ends in" %}</span>
+        <span class="font-mono font-semibold" data-countdown="{{ promo.ends_at|date:'c' }}" data-expired="{% trans 'expired' %}">{% blocktrans with date=promo.ends_at|date:"d.m. H:i" %}bis {{ date }}{% endblocktrans %}</span>
       </div>
     {% else %}
       <p class="mt-1 text-xs text-gray-500" data-dt-edit data-dt-model="promotion" data-dt-field="ends_at" data-edit-pk="{{ promo.pk }}" data-dt="{{ promo.ends_at|date:'Y-m-d' }}T{{ promo.ends_at|date:'H:i' }}">
-        {% trans "Ends in" %}
-        <span class="font-mono font-medium" data-countdown="{{ promo.ends_at|date:'c' }}" data-expired="{% trans 'expired' %}">…</span>
+        <span data-cd-js hidden>{% trans "Ends in" %}</span>
+        <span class="font-mono font-medium" data-countdown="{{ promo.ends_at|date:'c' }}" data-expired="{% trans 'expired' %}">{% blocktrans with date=promo.ends_at|date:"d.m. H:i" %}bis {{ date }}{% endblocktrans %}</span>
       </p>
     {% endif %}
   {% elif promo.ends_at and size == "lg" %}

@@ -13,7 +13,7 @@ spread), `pmore` (хвостовая кнопка «Alle anzeigen» — толь
     {% for p in promo_ending_soon %}
       <a href="{% url 'storefront-promotion' p.pk %}" class="shrink-0 inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 text-amber-800 text-xs font-semibold px-3 py-1.5">
         <span class="max-w-[14rem] truncate">{{ p.title_text }}</span>
-        <span data-countdown="{{ p.ends_at|date:'c' }}" data-expired="{% trans 'expired' %}"></span>
+        <span data-countdown="{{ p.ends_at|date:'c' }}" data-expired="{% trans 'expired' %}">{% blocktrans with date=p.ends_at|date:"d.m. H:i" %}bis {{ date }}{% endblocktrans %}</span>
       </a>
     {% endfor %}
   </div>

@@ -639,21 +639,51 @@
       if (form && !window.confirm(form.getAttribute("data-confirm"))) e.preventDefault();
     });
   </script>
+  <span id="sf-cd-labels" hidden data-pause="{% trans 'Zeitanzeige anhalten' %}" data-resume="{% trans 'Zeitanzeige fortsetzen' %}"></span>
   <span id="tg-link-labels" hidden data-copy="{% trans 'Kopieren' %}"></span>
   <script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
-    // Обратный отсчёт: элементы с data-countdown="<ISO end>"
+    // Обратный отсчёт: элементы с data-countdown="<ISO end>".
+    // FB-33 28b (WCAG 2.2.2): одна кнопка паузы на страницу для обоих тикеров (`[data-countdown]` здесь и
+    // сегменты `[data-cd]` в `_countdown_script.html`) — общий флаг window.__sfCdPaused; кнопка — в начале
+    // <main>, вне ссылок карточек; prefers-reduced-motion — старт на паузе и без секунд. Без JS в отсчёте —
+    // срок «bis …» (сервер), «Ends in» ([data-cd-js]) показывается скриптом. На паузе новые отсчёты
+    // (fetch-своп листинга) дорисовываются один раз — метка data-cd-done; кнопка ищется по data-cd-pause.
     (function () {
+      var reduce = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+      if (window.__sfCdPaused === undefined) window.__sfCdPaused = reduce;
       function pad(n) { return String(n).padStart(2, "0"); }
+      function pauseButton() {
+        if (document.querySelector("[data-cd-pause]")) return;
+        if (!document.querySelector("[data-cd], [data-countdown]")) return;
+        var main = document.querySelector("main"), labels = document.getElementById("sf-cd-labels");
+        if (!main || !labels) return;
+        var btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "sf-cd-pause";
+        btn.setAttribute("data-cd-pause", "");
+        var label = function () {
+          btn.textContent = labels.getAttribute(window.__sfCdPaused ? "data-resume" : "data-pause");
+        };
+        btn.addEventListener("click", function () { window.__sfCdPaused = !window.__sfCdPaused; label(); });
+        label();
+        main.insertBefore(btn, main.firstChild);
+      }
       function tick() {
+        var paused = window.__sfCdPaused;
         document.querySelectorAll("[data-countdown]").forEach(function (el) {
+          if (paused && el.hasAttribute("data-cd-done")) return;
           var end = new Date(el.getAttribute("data-countdown")).getTime();
-          var diff = Math.floor((end - Date.now()) / 1000);
           if (isNaN(end)) { return; }
+          el.setAttribute("data-cd-done", "");
+          var lead = el.parentNode && el.parentNode.querySelector("[data-cd-js]");
+          if (lead) lead.hidden = false;
+          var diff = Math.floor((end - Date.now()) / 1000);
           if (diff <= 0) { el.textContent = el.getAttribute("data-expired") || "—"; return; }
           var d = Math.floor(diff / 86400), h = Math.floor((diff % 86400) / 3600),
               m = Math.floor((diff % 3600) / 60), s = diff % 60;
-          el.textContent = (d > 0 ? d + "T " : "") + pad(h) + ":" + pad(m) + ":" + pad(s);
+          el.textContent = (d > 0 ? d + "T " : "") + pad(h) + ":" + pad(m) + (reduce ? "" : ":" + pad(s));
         });
+        pauseButton();
       }
       tick(); setInterval(tick, 1000);
     })();
