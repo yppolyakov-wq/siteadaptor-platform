@@ -81,3 +81,37 @@ def test_no_js_countdown_shows_deadline_text():
     lead = (TPL / "_discount_display.html").read_text(encoding="utf-8")
     assert lead.count('<span data-cd-js hidden>{% trans "Ends in" %}</span>') == 2
     assert "[data-cd-js]" in _base_countdown_script()
+
+
+# --- 28-A2: находки a11y-ревью 28b (MEDIUM M1–M3) ---------------------------------------------------------------
+
+_NOJS = (
+    r'<p data-cd-nojs[^>]*>\{% blocktrans with date=[\w.]+\|date:"d\.m\. H:i" %\}bis \{\{ date \}\}'
+    r"\{% endblocktrans %\}</p>"
+)
+
+
+def test_segment_countdown_no_js_shows_deadline_line():
+    """M1: сегменты `[data-cd]` без JS — «–» без даты; рядом строка «bis …», скрипт сегментов её прячет."""
+    for path in (TPL / "promotion_detail.html", TPL / "promo_group" / "_header.html"):
+        text = path.read_text(encoding="utf-8")
+        boxes = text.count("data-cd=")
+        assert boxes, path.name
+        assert len(re.findall(_NOJS, text)) == boxes, path.name
+    assert "[data-cd-nojs]" in "".join(_scripts(SEGMENTS))
+
+
+def test_reduced_motion_countdown_shows_units():
+    """M2: при reduced-motion «02:13» читается как мм:сс — без секунд отсчёт выводится с единицами."""
+    labels = re.search(r'<span id="sf-cd-labels"[^>]*>', BASE.read_text(encoding="utf-8")).group(0)
+    for attr, msgid in (("data-d", "days"), ("data-h", "hrs"), ("data-m", "min")):
+        assert f"{attr}=\"{{% trans '{msgid}' %}}\"" in labels, attr
+    js = _base_countdown_script()
+    for attr in ("data-d", "data-h", "data-m"):
+        assert f'getAttribute("{attr}")' in js, attr
+
+
+def test_ending_soon_chip_has_sr_only_lead():
+    """M3: чип «Ending soon» — «Ends in» для скринридера внутри ссылки (показывает скрипт, визуально скрыт)."""
+    text = (TPL / "lists" / "_promo_composition.html").read_text(encoding="utf-8")
+    assert '<span data-cd-js hidden class="sr-only">{% trans "Ends in" %}</span>' in text

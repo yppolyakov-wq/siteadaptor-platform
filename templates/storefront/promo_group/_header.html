@@ -24,6 +24,7 @@
       <div><p class="text-xl md:text-2xl font-bold tabular-nums" data-cd-s>–</p><p class="text-[11px] text-gray-500">{% trans "sec" %}</p></div>
     </div>
   </div>
+  <p data-cd-nojs class="mt-2 text-sm font-semibold">{% blocktrans with date=group_ends_at|date:"d.m. H:i" %}bis {{ date }}{% endblocktrans %}</p>
   {% endif %}
 </div>
 {% else %}

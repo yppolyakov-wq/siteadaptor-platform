@@ -4,7 +4,8 @@
 и уже запущенный интервал подхватывает новую шапку без повторного исполнения скрипта
 (инлайн-скрипт после innerHTML не исполняется — урок HF). Гвард — на странице может
 быть два включения. FB-33 28b (WCAG 2.2.2): пауза — общий флаг window.__sfCdPaused (кнопка — скрипт
-`_base.html`); на паузе новый отсчёт дорисовывается один раз (data-cd-done); reduced-motion — без секунд.{% endcomment %}
+`_base.html`); на паузе новый отсчёт дорисовывается один раз (data-cd-done); reduced-motion — без секунд.
+Строка срока «bis …» ([data-cd-nojs], для режима без JS) прячется на первом тике.{% endcomment %}
 <script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
 (function () {
   if (window.__sfCountdownInit) return;
@@ -19,6 +20,8 @@
       var end = new Date(box.getAttribute("data-cd")).getTime();
       if (isNaN(end)) return;
       box.setAttribute("data-cd-done", "");
+      var nojs = box.parentNode && box.parentNode.querySelector("[data-cd-nojs]");
+      if (nojs) nojs.hidden = true;
       var diff = Math.max(0, Math.floor((end - Date.now()) / 1000));
       var d = box.querySelector("[data-cd-d]"), h = box.querySelector("[data-cd-h]"),
           m = box.querySelector("[data-cd-m]"), s = box.querySelector("[data-cd-s]");

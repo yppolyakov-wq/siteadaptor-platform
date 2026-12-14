@@ -639,7 +639,7 @@
       if (form && !window.confirm(form.getAttribute("data-confirm"))) e.preventDefault();
     });
   </script>
-  <span id="sf-cd-labels" hidden data-pause="{% trans 'Zeitanzeige anhalten' %}" data-resume="{% trans 'Zeitanzeige fortsetzen' %}"></span>
+  <span id="sf-cd-labels" hidden data-pause="{% trans 'Zeitanzeige anhalten' %}" data-resume="{% trans 'Zeitanzeige fortsetzen' %}" data-d="{% trans 'days' %}" data-h="{% trans 'hrs' %}" data-m="{% trans 'min' %}"></span>
   <span id="tg-link-labels" hidden data-copy="{% trans 'Kopieren' %}"></span>
   <script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
     // Обратный отсчёт: элементы с data-countdown="<ISO end>".
@@ -651,11 +651,12 @@
     (function () {
       var reduce = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
       if (window.__sfCdPaused === undefined) window.__sfCdPaused = reduce;
+      var labels = document.getElementById("sf-cd-labels");
       function pad(n) { return String(n).padStart(2, "0"); }
       function pauseButton() {
         if (document.querySelector("[data-cd-pause]")) return;
         if (!document.querySelector("[data-cd], [data-countdown]")) return;
-        var main = document.querySelector("main"), labels = document.getElementById("sf-cd-labels");
+        var main = document.querySelector("main");
         if (!main || !labels) return;
         var btn = document.createElement("button");
         btn.type = "button";
@@ -681,7 +682,13 @@
           if (diff <= 0) { el.textContent = el.getAttribute("data-expired") || "—"; return; }
           var d = Math.floor(diff / 86400), h = Math.floor((diff % 86400) / 3600),
               m = Math.floor((diff % 3600) / 60), s = diff % 60;
-          el.textContent = (d > 0 ? d + "T " : "") + pad(h) + ":" + pad(m) + (reduce ? "" : ":" + pad(s));
+          if (reduce && labels) {
+            // без секунд «02:13» читается как мм:сс — выводим единицами (подписи из #sf-cd-labels)
+            el.textContent = (d > 0 ? d + " " + labels.getAttribute("data-d") + " " : "") +
+              h + " " + labels.getAttribute("data-h") + " " + m + " " + labels.getAttribute("data-m");
+            return;
+          }
+          el.textContent = (d > 0 ? d + "T " : "") + pad(h) + ":" + pad(m) + ":" + pad(s);
         });
         pauseButton();
       }
