@@ -1,0 +1,1 @@
+{% load i18n %}{% trans "Ratenzahlung: Stripe antwortet nicht" %} — {{ ticket.reference_code }}

@@ -257,6 +257,56 @@ def enqueue_installment_no_mandate(plan) -> bool:
     return True
 
 
+def enqueue_installment_offline(charge_pk) -> bool:
+    """FB-33 27b: владельцу — по доле рассрочки Stripe не отвечает дольше
+    `payments.OFFLINE_OWNER_DAYS` (или событие уже завтра); доля остаётся в графике. Одно
+    письмо на долю (`dedupe_key`; префикс `installment` — в `crm.dsgvo.OWNER_MAIL_KEYS`).
+    False — доли нет или у владельца нет адреса (WARNING)."""
+    from decimal import Decimal
+
+    from django.utils import timezone
+    from django.utils.formats import number_format
+
+    from .models import InstallmentCharge
+
+    schema = connection.schema_name
+    charge = (
+        InstallmentCharge.objects.select_related("plan__ticket__event", "plan__ticket__customer")
+        .filter(pk=charge_pk)
+        .first()
+    )
+    if charge is None:
+        return False
+    owner = _owner_email(_tenant(schema))
+    if not owner:
+        logger.warning(
+            "installment charge %s (schema=%s): Stripe offline, owner has no e-mail",
+            charge_pk,
+            schema,
+        )
+        return False
+    ticket = charge.plan.ticket
+    ctx = {
+        "charge": charge,
+        "ticket": ticket,
+        "event": ticket.event,
+        "customer": ticket.customer,
+        "amount_label": f"{number_format(Decimal(charge.amount_cents) / 100, 2)} €",
+        "days": max((timezone.localdate() - charge.due_date).days, 0),
+        "unsubscribe_url": "",
+    }
+    subject, body, html = _render("installment_offline", ctx)
+    notify(
+        dedupe_key=f"installment:{charge.pk}:offline:owner",
+        type="installment_offline_owner",
+        recipient=owner,
+        subject=subject,
+        body=body,
+        html=html,
+    )
+    return True
+
+
 def enqueue_event_waitlist_available(entry):
     """Письмо «снова frei» записи листа ожидания события (одно на запись, R1)."""
     schema = connection.schema_name

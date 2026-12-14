@@ -39,21 +39,28 @@ def _plan(days_ago=0, starts_in=90):
     return plan
 
 
-def _run(side_effect=None, found=None):
+def _run(capture=None, side_effect=None, found=None):
+    """`capture` — фикстура `django_capture_on_commit_callbacks`: колбэки после коммита
+    выполняются внутри подмены письма; без неё — коммита нет (тест в atomic)."""
     with (
         mock.patch.object(payments.connect, "charge_off_session", side_effect=side_effect),
         mock.patch.object(payments.connect, "find_charge_intent", return_value=found),
         mock.patch("apps.events.notifications.enqueue_installment_offline") as m_mail,
     ):
-        payments.charge_due_installments("acct_1")
+        if capture is None:
+            payments.charge_due_installments("acct_1")
+        else:
+            with capture(execute=True):
+                payments.charge_due_installments("acct_1")
     return m_mail
 
 
 @pytest.mark.parametrize("days_ago", [3, 10])
 def test_no_answer_after_three_days_mails_owner(days_ago, django_capture_on_commit_callbacks):
     plan = _plan(days_ago=days_ago)
-    with django_capture_on_commit_callbacks(execute=True):
-        m_mail = _run(side_effect=stripe.error.APIConnectionError("timeout"))
+    m_mail = _run(
+        django_capture_on_commit_callbacks, side_effect=stripe.error.APIConnectionError("timeout")
+    )
     m_mail.assert_called_once()
     charge = plan.charges.get(sequence=2)
     assert m_mail.call_args.args[0] == charge.pk
@@ -63,23 +70,22 @@ def test_no_answer_after_three_days_mails_owner(days_ago, django_capture_on_comm
 
 def test_no_answer_fresh_charge_is_quiet(django_capture_on_commit_callbacks):
     _plan(days_ago=1)
-    with django_capture_on_commit_callbacks(execute=True):
-        m_mail = _run(side_effect=stripe.error.APIError("5xx"))
+    m_mail = _run(django_capture_on_commit_callbacks, side_effect=stripe.error.APIError("5xx"))
     m_mail.assert_not_called()
 
 
 def test_no_answer_event_tomorrow_mails_owner(django_capture_on_commit_callbacks):
     _plan(days_ago=0, starts_in=1)
-    with django_capture_on_commit_callbacks(execute=True):
-        m_mail = _run(side_effect=stripe.error.RateLimitError("429"))
+    m_mail = _run(
+        django_capture_on_commit_callbacks, side_effect=stripe.error.RateLimitError("429")
+    )
     m_mail.assert_called_once()
 
 
 def test_in_flight_is_not_offline(django_capture_on_commit_callbacks):
     plan = _plan(days_ago=10)
     plan.charges.filter(sequence=2).update(last_error=payments.NO_ANSWER)
-    with django_capture_on_commit_callbacks(execute=True):
-        m_mail = _run(found=("processing", "pi_x"))
+    m_mail = _run(django_capture_on_commit_callbacks, found=("processing", "pi_x"))
     m_mail.assert_not_called()
 
 
@@ -102,7 +108,7 @@ def test_owner_mail_once_and_key_in_erasure_registry(settings):
     assert rows.count() == 1
     row = rows.get()
     assert row.recipient == "owner@test.de"
-    assert "Stripe" in row.subject and plan.ticket.reference_code in row.body
+    assert "Stripe" in row.subject and plan.ticket.reference_code in row.payload["body"]
     prefixes = {p for p, _path in dsgvo.OWNER_MAIL_KEYS["events.Ticket"]}
     assert "installment" in prefixes
 
@@ -123,7 +129,6 @@ def test_owner_without_email_warns(caplog):
 def test_mail_failure_does_not_break_pass(django_capture_on_commit_callbacks, caplog):
     _plan(days_ago=5)
     with (
-        django_capture_on_commit_callbacks(execute=True),
         mock.patch.object(
             payments.connect,
             "charge_off_session",
@@ -134,6 +139,7 @@ def test_mail_failure_does_not_break_pass(django_capture_on_commit_callbacks, ca
             side_effect=RuntimeError("smtp"),
         ),
         caplog.at_level("ERROR", logger="apps.events.payments"),
+        django_capture_on_commit_callbacks(execute=True),
     ):
         payments.charge_due_installments("acct_1")
     assert any(r.levelname == "ERROR" for r in caplog.records)

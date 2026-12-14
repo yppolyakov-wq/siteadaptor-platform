@@ -1,0 +1,3 @@
+{% load i18n %}{% blocktrans with amount=amount_label ticket=ticket.reference_code days=days %}Die Rate {{ amount }} für das Ticket {{ ticket }} konnte seit {{ days }} Tagen nicht eingezogen werden, weil Stripe nicht antwortet. Bitte prüfen Sie die Zahlung im Stripe-Dashboard.{% endblocktrans %}
+
+{{ event.title }} · {{ customer.name }}

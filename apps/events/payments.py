@@ -322,6 +322,38 @@ NO_ANSWER = "stripe-no-answer"
 IN_FLIGHT = ("processing", "requires_capture", "requires_confirmation")
 
 
+#: FB-33 27b (ответ владельца 1 — A): письмо владельцу «Stripe не отвечает» — через столько
+#: дней после даты доли или когда до начала события остался ≤ `OFFLINE_EVENT_DAYS` день.
+OFFLINE_OWNER_DAYS = 3
+OFFLINE_EVENT_DAYS = 1
+
+
+def _offline_too_long(charge) -> bool:
+    from django.utils import timezone
+
+    today = timezone.localdate()
+    if (today - charge.due_date).days >= OFFLINE_OWNER_DAYS:
+        return True
+    starts_at = charge.plan.ticket.event.starts_at
+    return bool(starts_at) and (timezone.localdate(starts_at) - today).days <= OFFLINE_EVENT_DAYS
+
+
+def _mail_offline_safely(charge_pk) -> None:
+    """FB-33 27b: письмо после коммита — сбой не роняет проход схемы (ERROR в Sentry)."""
+    from django.db import connection
+
+    from . import notifications
+
+    try:
+        notifications.enqueue_installment_offline(charge_pk)
+    except Exception:  # noqa: BLE001 — проход идёт дальше; завтра доля попробует снова
+        logger.exception(
+            "installment charge %s (schema=%s): Stripe-offline owner mail failed",
+            charge_pk,
+            connection.schema_name,
+        )
+
+
 def _charge_one(charge_pk, connect_id: str, max_attempts: int) -> str:
     """KA-H8: одна доля — под блокировкой плана и доли (ручное «bezahlt» владельца
     ждёт её, а не проскакивает между проверкой и списанием); ключ идемпотентности
@@ -380,6 +412,8 @@ def _charge_one(charge_pk, connect_id: str, max_attempts: int) -> str:
             )
             charge.last_error = NO_ANSWER
             charge.save(update_fields=["last_error", "updated_at"])
+            if _offline_too_long(charge):
+                transaction.on_commit(lambda pk=charge.pk: _mail_offline_safely(pk), robust=True)
             return "offline"
         except stripe.error.StripeError as exc:
             charge.attempts += 1
