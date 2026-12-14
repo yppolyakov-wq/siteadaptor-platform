@@ -252,7 +252,10 @@ def retry_failed_notifications():
 
 
 #: SEC-G7: тела писем/сообщений и вложения (PDF счетов) храним 30 дней после отправки.
+#: FB-33 27i (ответ владельца 6): адресат (`recipient`) — тот же срок.
 PAYLOAD_RETENTION = __import__("datetime").timedelta(days=30)
+#: FB-33 27i: строк за один UPDATE — первый прогон после 27i стирает адрес всей истории.
+PURGE_BATCH = 1000
 
 
 def purge_payloads(*, now=None) -> int:
@@ -262,15 +265,25 @@ def purge_payloads(*, now=None) -> int:
 
     FB-33 D5: и тема (имя клиента), и текст ошибки (адрес) — как обещает карта DSGVO; и
     `pending` старше срока — доставка ставится сразу при записи (`on_commit`),
-    повтор берёт только FAILED за сутки (`RETRY_WINDOW`): такую строку уже никто не отправит."""
+    повтор берёт только FAILED за сутки (`RETRY_WINDOW`): такую строку уже никто не отправит.
+
+    FB-33 27i (T-8.10h H-6): и адресат — в том числе у строк, очищенных раньше (тело уже
+    пусто, адрес остался). Пачками по `PURGE_BATCH`: очищенная строка из выборки уходит,
+    поэтому цикл конечен."""
     from .models import Notification
 
     cutoff = (now or timezone.now()) - PAYLOAD_RETENTION
-    return (
-        Notification.objects.filter(status__in=[SENT, FAILED, PENDING], updated_at__lt=cutoff)
-        .exclude(payload={}, subject="", last_error="")
-        .update(payload={}, subject="", last_error="")
-    )
+    todo = Notification.objects.filter(
+        status__in=[SENT, FAILED, PENDING], updated_at__lt=cutoff
+    ).exclude(payload={}, subject="", last_error="", recipient="")
+    total = 0
+    while True:
+        batch = list(todo.order_by("pk").values_list("pk", flat=True)[:PURGE_BATCH])
+        if not batch:
+            return total
+        total += Notification.objects.filter(pk__in=batch).update(
+            payload={}, subject="", last_error="", recipient=""
+        )
 
 
 @idempotent_task()
