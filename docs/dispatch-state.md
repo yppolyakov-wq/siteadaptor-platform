@@ -207,3 +207,7 @@
 - Урок: замки .po соседних стопок — `--slice` теперь гоняет все `test_fb33_s2*_p0` (25-B). Своё «STRIPE 500» №7 было ложной тревогой (dj-stripe shim) — проверять с `django.setup()`.
 - Дальше после хвостов: очереди нет — спросить владельца (fb33-map «дальше», roadmap; Stage 0 блокеры — за владельцем).
 - Расход №7: стопка 24 ≈32 $; стопка 25 ≈23,4 $; T-68 н/д; stripe-get н/д; s25-tails н/д; №7 сам ≈9,7 $ (get_session).
+
+## Диспетчер №8 `session_01L61ZS5s2L85EoGwNvKbZUf` (с 2026-12-14 ~08:15)
+- CI `claude/s25-tails` @ `ce19587` run 49242163265 — шёл на момент старта (ожидается 1 красный замок agent-guard).
+- s25-tails2 ЗАПУЩЕНА: `session_01L61ZS38fq3iW1cVecWx7hP` от `claude/s25-tails`: замок cd внутри проекта, одно security-ревью T-68.2, LOW `_segments` → roadmap, --slice, push. Отчёт №8.
