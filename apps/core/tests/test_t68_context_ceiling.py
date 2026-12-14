@@ -713,3 +713,79 @@ def test_t70_filter_with_a_file_needs_the_shell_inside_the_project():
     assert not m.git_only("cat passwd", cwd="/etc")
     assert m.git_only("echo ok", cwd="/etc")
     assert m.git_only(f"cd {ROOT} && cat docs/build-log.md", cwd="/etc")
+
+
+# --- T-68.4: рабочая сессия над потолком не могла сохранить сделанное ----------------------------
+
+_T684_MSG = "FB-33 26-B: «срез» `x` $y (26d)\n\nCo-Authored-By: Claude <noreply@anthropic.com>"
+_T684_PASS = [
+    "git status",
+    "git log --oneline -3",
+    "git push -u origin claude/fb33-stack26",
+    "git push -u origin claude/fb33-stack26 2>&1 | tail -5",
+    "cd {root} && git add docs/a.md apps/x.py && git commit -m \"$(cat <<'EOF'\n"
+    + _T684_MSG
+    + '\nEOF\n)" && git push -u origin claude/t68-4 2>&1 | tail -3',
+    "cd {root} && git add docs/a.md && git commit -F - <<'EOF'\n" + _T684_MSG + "\nEOF",
+    "cd {root}/ && git status",
+    # безвредные формы, на которых сессия 26-B получала отказ и решала, что закрыто всё
+    "git status 2>/dev/null",
+    "git push -u origin claude/x 2>/dev/null | tail -3",
+    "git commit -a -m 'T-68.4: x'",
+    "git commit -am 'T-68.4: x'",
+    "git commit --all -q -m x",
+    "git branch --show-current",
+]
+
+
+@pytest.mark.parametrize("command", _T684_PASS)
+@pytest.mark.parametrize("cwd", [None, "{root}", "{root}/docs"])
+def test_t684_save_forms_pass_the_ceiling(child, tmp_path, command, cwd):
+    root = str(ROOT)
+    m = _guard()
+    payload = _session(tmp_path, 181_000, 184_000) | _bash(command.format(root=root))
+    payload["cwd"] = cwd.format(root=root) if cwd else None
+    assert not _deny(m.decision(payload)), command
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "git status > apps/core/x.py",
+        "git status 2>apps/core/x.py",
+        "git status >/dev/null.py",
+        "git status >/dev/nullx",
+        "git status 2>/dev/null/../../apps/x.py",
+        "git commit -am",
+        "git commit -amx",
+        "git commit -aF /etc/passwd",
+        "git commit -a --no-verify -m x",
+        "git -c core.hooksPath=/tmp git commit -am x",
+        "git branch -D main",
+        "git branch --show-current x",
+        "git branch --show-current > apps/x.py",
+        "cd /tmp && git status",
+        "git -C /tmp status",
+        "uv run pytest apps/core",
+    ],
+)
+def test_t684_bypasses_stay_closed(child, tmp_path, command):
+    payload = _session(tmp_path, 181_000, 184_000) | _bash(command)
+    payload["cwd"] = str(ROOT)
+    assert _deny(_guard().decision(payload)), command
+
+
+def test_t684_newline_in_filter_argument_is_a_refusal_not_a_crash():
+    """Перевод строки в аргументе фильтра ронял `_filter_reads_project` (AttributeError) — над потолком
+    сбой даёт отказ CRASH_OVER на команду, которую перехватчик мог разобрать."""
+    m = _guard()
+    assert m.git_only('git log --oneline -3 | grep "a\nb"', str(ROOT)) in (True, False)
+    assert m.git_only('git log | tail " EOF\n)"', str(ROOT)) in (True, False)
+
+
+def test_t684_refusal_names_the_exact_forms(child, tmp_path):
+    """Текст отказа называет точные разрешённые формы — иначе сессия решает, что закрыт и git."""
+    payload = _session(tmp_path, 181_000, 184_000) | _bash("git stash")
+    reason = _deny(_guard().decision(payload))
+    for form in ("git add", "git commit -m", "<<'EOF'", "git push -u origin", "cd "):
+        assert form in reason, form

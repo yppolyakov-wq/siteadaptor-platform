@@ -260,7 +260,12 @@ WORKER_OVER = (
     "Отказ: контекст рабочей сессии {now} тыс. токенов — выше потолка {stop} тыс. (T-68; волны стопки 24 "
     "доходили до 245–276 тыс., вызов ≈0,05 $). Правки кода, прогоны и агенты закрыты. Осталось: коммит и "
     "пуш сделанного, передача в `docs/` (сделано / осталось / где остановился / что не проверено), "
-    "сообщение диспетчеру (`send_message`) — и стоп. Остаток доделает свежая сессия."
+    "сообщение диспетчеру (`send_message`) — и стоп. Остаток доделает свежая сессия.\n"
+    "Проходят (T-68.4): `cd <абсолютный путь проекта> && …`; `git status|diff|log|show|branch "
+    "--show-current`; `git add <пути без * и ?>`; `git commit [-a] -m '…'` или `git commit -m \"$(cat <<'EOF' "
+    "… EOF)\"` или `git commit -F - <<'EOF'`; `git push -u origin <ветка>`; хвост `2>&1`, `2>/dev/null`, "
+    "`| tail|head|grep|wc|cut`. Отказ — на всё прочее в строке: `$`/обратные кавычки вне одинарных "
+    "кавычек, `<<EOF` без кавычек, `-F <файл>`, `#`-комментарий, `> файл`, `git -c`, `--no-verify`."
 )
 _EDIT_TOOLS = {"Edit", "Write", "MultiEdit", "NotebookEdit"}
 
@@ -423,7 +428,7 @@ _MSG_HEAD = re.compile(r"\$\(cat[ \t]+<<[ \t]*(['\"])(\w+)\1\n")
 _MSG_TAIL = re.compile(r"[ \t\n]*\)\"")
 #: номер дескриптора — только ASCII: `\d` ловил `١`/`１`, а для bash `>&١` — имя файла (ревью T-68.3 HIGH-1)
 _FD = re.compile(r"[0-9]+")
-_DUP = re.compile(r">&[0-9]+")
+_DUP = re.compile(r">&[0-9]+|>[ \t]*/dev/null")  # T-68.4: `2>/dev/null` — не запись
 
 
 class _Lexer:
@@ -587,7 +592,7 @@ class _Lexer:
         self.pending = []
 
     def dup_redirect(self) -> None:
-        """Только `N>&M` (`2>&1`): вывод в файл — запись (ревью T-68 HIGH)."""
+        """Только `N>&M` (`2>&1`) и `N>/dev/null`: вывод в файл — запись (ревью T-68 HIGH)."""
         if self.chars is not None:
             if self.quoted or not _FD.fullmatch("".join(self.chars)):
                 raise _Refuse
@@ -625,7 +630,7 @@ def _lex(command: str):
 #: подстановка процесса и `push --receive-pack`). Флаги подкоманд записи — только перечисленные.
 _READ_ONLY = {"status", "diff", "log", "show", "rev-parse", "merge-base"}
 _ADD_FLAGS = {"-A", "--all", "-u", "--update", "-q", "--quiet", "--"}
-_COMMIT_FLAGS = {"-q", "--quiet"}
+_COMMIT_FLAGS = {"-q", "--quiet", "-a", "--all"}  # `-a` — то же, что `add -u` (T-68.4)
 _PUSH_FLAGS = {"-u", "--set-upstream", "-q", "--quiet"}
 _BRANCH = re.compile(
     r"^[A-Za-z0-9_][A-Za-z0-9_./-]*$"
@@ -671,7 +676,7 @@ def _commit_allowed(args: list[_Word], body) -> bool:
         a = args[j].value
         if args[j].msg and not a.startswith("--message="):
             return False
-        if a in ("-m", "--message", "-F", "--file"):
+        if a in ("-m", "-am", "--message", "-F", "--file"):
             if j + 1 >= len(args):
                 return False
             if a in ("-F", "--file"):
@@ -713,6 +718,8 @@ def _git_allowed(words: list[_Word], body=None) -> bool:
         return False
     if sub in _READ_ONLY:
         return True
+    if sub == "branch":  # только имя текущей ветки (T-68.4)
+        return values == ["--show-current"]
     if sub == "add":
         return all(v in _ADD_FLAGS or not v.startswith("-") for v in values)
     if sub == "push":
@@ -762,7 +769,9 @@ def git_only(command: str, cwd: str | None = None) -> bool:
 
 
 #: путь в аргументе фильтра: целиком, после `--опция=` или после склеенной короткой опции (`-f/…`)
-_ARG_PATH = re.compile(r"^(?:--[A-Za-z-]+=|-[A-Za-z]+(?=/))?(.*)$")
+_ARG_PATH = re.compile(
+    r"^(?:--[A-Za-z-]+=|-[A-Za-z]+(?=/))?(.*)$", re.DOTALL
+)  # `\n` в аргументе (T-68.4)
 
 
 def _filter_reads_project(args: list[str], here: bool) -> bool:
