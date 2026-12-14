@@ -144,6 +144,41 @@ def test_26e_bundle_order_keeps_cblock_translation_on_its_block():
     assert cfg["i18n"]["en"]["sections"][new_at] == {"data": {"title": "EN text"}}
 
 
+def test_26e_review_preview_bundle_leaves_caller_i18n_untouched():
+    """django-reviewer HIGH: превью сборки (`apply_preview_bundle`, на GET) — на копии: выравнивание
+    переводов не правит `i18n` вызывающего (конфиг тенанта/сессии), двойное применение — тот же итог."""
+    import copy
+
+    from apps.tenants import siteconfig, sitetemplates
+
+    cfg = siteconfig.normalize(
+        {
+            "sections": [
+                {"key": "text", "id": "t1", "data": {"title": "Text"}},
+                {"key": "image", "id": "i1", "data": {"title": "Bild"}},
+            ]
+        }
+    )
+    at_t = next(i for i, s in enumerate(cfg["sections"]) if s.get("id") == "t1")
+    tr = [{} for _ in cfg["sections"]]
+    tr[at_t] = {"data": {"title": "EN text"}}
+    cfg["i18n"] = {"en": {"sections": tr}}
+    order = ["image", *[s["key"] for s in cfg["sections"] if s["key"] != "image"]]
+    key = "s26e-review"
+    monkey = {"key": key, "config": {"sections_order": order}}
+    sitetemplates._BUNDLE_BY_KEY[key] = monkey
+    try:
+        before = copy.deepcopy(cfg)
+        first = sitetemplates.apply_preview_bundle(cfg, key)
+        assert cfg == before  # вызывающий не тронут
+        second = sitetemplates.apply_preview_bundle(cfg, key)
+        assert first["i18n"] == second["i18n"]
+        new_at = next(i for i, s in enumerate(first["sections"]) if s.get("id") == "t1")
+        assert first["i18n"]["en"]["sections"][new_at] == {"data": {"title": "EN text"}}
+    finally:
+        sitetemplates._BUNDLE_BY_KEY.pop(key, None)
+
+
 # ───────── 26f: сброс кэша витрины — после коммита ─────────
 
 
