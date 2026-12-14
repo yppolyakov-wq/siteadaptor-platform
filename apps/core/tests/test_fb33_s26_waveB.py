@@ -105,6 +105,22 @@ def test_26d_photo_client_reports_failure():
     assert "{% trans 'Vorschau nicht gespeichert — bitte erneut versuchen.' %}" in body
 
 
+def test_26d_review_photo_failures_are_announced():
+    """Ревью a11y/silent MEDIUM: сеть, редирект на вход и не-JSON — не «Saved ✓» и не пустой статус; отказ
+    говорит живая область (всегда в DOM, видна и на узком экране), `push()` — туда же."""
+    src = SITE_HOME.read_text(encoding="utf-8")
+    alert = re.search(r'<[a-z]+ id="home-prev-alert"[^>]*>', src).group(0)
+    assert 'role="status"' in alert and "hidden" not in alert and "text-red-700" in alert
+    body = src[src.index("function postPhoto(fd)") :]
+    body = body[: body.index('if (op === "remove")')]
+    assert "r.redirected" in body
+    assert ".catch(function () { sayPrevError(fallback); })" in body
+    assert 'status.textContent = ""' not in body
+    push = src[src.index("function push()") :]
+    push = push[: push.index("\n  }\n")]
+    assert "sayPrevError(" in push and 'status.textContent = ""' not in push
+
+
 # ───────── 26h: aria-pressed у «👁» плашки ─────────
 
 
