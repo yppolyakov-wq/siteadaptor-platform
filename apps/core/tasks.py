@@ -179,3 +179,14 @@ def purge_assistant_history() -> int:
             total += assistant_history.purge()
             total += assistant_actions.purge()
     return total
+
+
+@idempotent_task()
+def retry_customer_mail(*, schema: str, kind: str, deal_id: str, event: str) -> None:
+    """§50: отложенный повтор письма-догонялки после оплаты (сбой в вебхуке)."""
+    from django_tenants.utils import schema_context
+
+    from apps.core import payment_holds
+
+    with schema_context(schema):
+        payment_holds.retry_catch_up(kind, deal_id, event)

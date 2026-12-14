@@ -25471,4 +25471,9 @@ security/silent-failure): тупик в двусторонних прятках,
 - Деньги §50 (2 MEDIUM): `mark_deal_paid` — сбой `adopt_payer_email` не держит авто-confirm и `after_paid` (ERROR в лог);
   сбой письма-догонялки виден владельцу пометкой «по состоянию» «Bezahlt — Bestätigung nicht gesendet»
   (`payment_holds.paid_not_mailed`, `data-paid-not-mailed`, карточки и шторки записи/номера/билета; msgid в пяти `.po`
-  блока s25). Замок — `test_s25_tails_money.py`. Без миграций; эталоны не тронуты.
+  блока s25). Пометка — по письму ТЕКУЩЕГО статуса (`created`/`confirmed`, `:customer` или `:tg`, не `failed`), при
+  включённом канале клиента и только у сделок с `NOT_MAILED_SINCE`; сбой догонялки — один отложенный повтор
+  `core.tasks.retry_customer_mail` (idempotent_task, dedupe_key, 10 мин). Отказ FSM в авто-confirm — WARNING.
+  Замок — `test_s25_tails_money.py`. Без миграций; эталоны не тронуты.
+- Ревью (security; silent-failure + django): 0 CRITICAL; HIGH security (кавычки в `"…"`, `-C` вне проекта) и MEDIUM
+  (`<>`, честность пометки, нет выхода из пометки, вспышка на старых сделках) — исправлены с замками.

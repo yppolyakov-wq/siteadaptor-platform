@@ -15,7 +15,7 @@
 from __future__ import annotations
 
 import logging
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 
 from django.db import connection, transaction
 from django.utils import timezone
@@ -572,6 +572,39 @@ def catch_up_customer_mails(kind: str, obj, event: str) -> None:
         _enqueue_customer_mail(kind, obj, event)
     except Exception:
         logger.exception("payer mail catch-up failed: %s %s %s", kind, obj.pk, event)
+        _schedule_catch_up_retry(kind, obj, event)
+
+
+def _schedule_catch_up_retry(kind: str, obj, event: str) -> None:
+    """Один отложенный повтор (`retry_customer_mail`, idempotent_task + dedupe_key); дубль письма
+    гасит прежний `dedupe_key` записи `Notification`. Сбой постановки — ERROR, пометка в карточке."""
+    from apps.core.tasks import retry_customer_mail
+
+    try:
+        retry_customer_mail.apply_async(
+            kwargs={
+                "schema": connection.schema_name,
+                "kind": kind,
+                "deal_id": str(obj.pk),
+                "event": event,
+                "dedupe_key": f"catch-up:{connection.schema_name}:{kind}:{obj.pk}:{event}",
+            },
+            countdown=CATCH_UP_RETRY_SECONDS,
+        )
+    except Exception:
+        logger.exception("payer mail retry not scheduled: %s %s %s", kind, obj.pk, event)
+
+
+def retry_catch_up(kind: str, deal_id: str, event: str) -> None:
+    """Тело отложенного повтора: письмо — только если статус сделки ещё тот же и письма нет."""
+    model = transactions.model_for(kind)
+    obj = model.objects.select_related("customer").filter(pk=deal_id).first()
+    if obj is None or {"created": "pending", "confirmed": "confirmed"}.get(event) != obj.status:
+        return
+    try:
+        _enqueue_customer_mail(kind, obj, event)
+    except Exception:
+        logger.exception("payer mail retry failed: %s %s %s", kind, obj.pk, event)
 
 
 def should_catch_up(kind: str, obj, adopt: str) -> bool:
@@ -673,7 +706,7 @@ def mark_deal_paid(
             try:
                 transactions.sm_for(kind).apply(obj, model.STATUS_CONFIRMED)
             except IllegalTransition:
-                pass
+                logger.warning("%s %s: paid, auto-confirm refused by FSM", kind, obj.pk)
         if catch_up and obj.status == model.STATUS_CONFIRMED:
             catch_up_customer_mails(kind, obj, "confirmed")
         warn_paid_without_contact(kind, obj, adopt)
@@ -693,19 +726,47 @@ def paid_without_contact(kind: str, obj) -> bool:
     )
 
 
+#: §50: пометка «Bestätigung nicht gesendet» — только у сделок после выката (у прежних журнал писем
+#: неполон: импорт, создание до журнала — пометка вспыхнула бы на старых оплатах; ревью django MEDIUM).
+NOT_MAILED_SINCE = datetime(2026, 12, 14, tzinfo=UTC)
+#: Отложенный повтор письма-догонялки после сбоя (временные сбои БД/Redis; ревью silent MEDIUM).
+CATCH_UP_RETRY_SECONDS = 600
+
+
 def paid_not_mailed(kind: str, obj) -> bool:
-    """§50 MEDIUM (письма «по состоянию»): оплачено онлайн, адрес у клиента есть и он не отписан, а
-    клиенту по сделке не ушло ни одного письма — догонялка упала (вебхук ответил 200, ERROR в лог)
-    или каналы писем выключены. Пометка «Bezahlt — Bestätigung nicht gesendet» в карточке; повтор
-    вебхука догоняет письмо (`should_catch_up`), пометка снимается сама."""
+    """§50 MEDIUM (письма «по состоянию»): оплачено онлайн, адрес у клиента есть и он не отписан,
+    канал клиента (e-mail или Telegram) для события включён, а письма ТЕКУЩЕГО статуса
+    (`created` / `confirmed`) нет или его доставка `failed`. Пометка «Bezahlt — Bestätigung nicht
+    gesendet» в карточке; снимается, когда письмо этого статуса уйдёт (отложенный повтор
+    `retry_customer_mail` или следующий вебхук сделки)."""
+    from django.db.models import Q
+
+    from apps.notifications.models import Notification
+    from apps.notifications.prefs import channel_enabled
+
     customer = obj.customer
-    return (
-        kind in MAIL_PREFIX
+    event = {"pending": "created", "confirmed": "confirmed"}.get(obj.status)
+    if not (
+        event
+        and kind in MAIL_PREFIX
         and obj.payment_state in ("paid", "deposit")
-        and bool(obj.stripe_payment_intent)
-        and bool(getattr(customer, "email", ""))
+        and obj.stripe_payment_intent
+        and getattr(customer, "email", "")
         and not getattr(customer, "unsubscribed", False)
-        and not customer_mailed(kind, obj)
+        and obj.created_at
+        and obj.created_at >= NOT_MAILED_SINCE
+    ):
+        return False
+    tenant = getattr(connection, "tenant", None)
+    if not any(
+        channel_enabled(tenant, "customer", kind, event, ch) for ch in ("email", "telegram")
+    ):
+        return False
+    return not (
+        Notification.objects.filter(dedupe_key__startswith=f"{MAIL_PREFIX[kind]}:{obj.pk}:{event}")
+        .filter(Q(dedupe_key__endswith=":customer") | Q(dedupe_key__endswith=":tg"))
+        .exclude(status="failed")
+        .exists()
     )
 
 
