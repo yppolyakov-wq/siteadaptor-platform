@@ -21,7 +21,6 @@ from apps.events import listing
 from apps.events.models import Event
 
 pytestmark = pytest.mark.django_db
-TODO_26C = pytest.mark.xfail(strict=True, reason="26c — до кода")
 ROOT = Path(__file__).resolve().parents[3]
 _KW = re.compile(r"(^|__)(starts_at|ends_at)__(gt|gte|lt|lte)$")
 
@@ -66,18 +65,15 @@ def _own_comparisons():
     return found
 
 
-@TODO_26C
 def test_no_own_started_or_over_comparisons_outside_windows():
     extra = _own_comparisons() - set(WINDOWS)
     assert not extra, f"сравнение с «сейчас» мимо services.has_started/not_*_q: {sorted(extra)}"
 
 
-@TODO_26C
 def test_windows_whitelist_is_not_stale():
     assert set(WINDOWS) <= _own_comparisons()
 
 
-@TODO_26C
 def test_has_started_boundary():
     from apps.events.services import has_started
 
@@ -97,7 +93,6 @@ def _ev(start_h, end_h=None, sid=None):
     )
 
 
-@TODO_26C
 def test_q_expressions_match_python_rule():
     from apps.events.services import has_started, is_over, not_over_q, not_started_q
 
@@ -112,7 +107,6 @@ def test_q_expressions_match_python_rule():
     assert not_started == {e.pk for e in rows if not has_started(e, now)}
 
 
-@TODO_26C
 def test_series_running_date_is_among_future_not_past():
     sid = uuid.uuid4()
     head = _ev(48, 50, sid)

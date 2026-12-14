@@ -24,7 +24,7 @@ from apps.core.view_perms import perm_required
 from . import itinerary, registration
 from .forms import EventForm, TeacherForm, TourForm, unique_tour_slug
 from .models import Event, Teacher, Ticket, Tour
-from .services import book_ticket, is_over, notify_event_waitlist
+from .services import book_ticket, has_started, is_over, notify_event_waitlist
 from .state_machine import EventSM
 
 logger = logging.getLogger(__name__)
@@ -1238,13 +1238,12 @@ def event_feature(request, pk):
     """D2.4: продвижение события в агрегаторе (self-serve featured,
     generic-зеркало promotion_feature — apps.aggregator.featuring)."""
     from django.urls import reverse
-    from django.utils import timezone
 
     from apps.aggregator import featuring
     from apps.aggregator.models import AggregatorListing
 
     event = get_object_or_404(Event, pk=pk)
-    listable = event.is_published and event.starts_at > timezone.now()
+    listable = event.is_published and not has_started(event)  # FB-33 26c
     return featuring.render_feature_page(
         request,
         obj_title=event.title,
@@ -1266,7 +1265,6 @@ def event_feature(request, pk):
 def event_feature_checkout(request, pk):
     """D2.4: разовый Stripe-Checkout за продвижение события → редирект на оплату."""
     from django.urls import reverse
-    from django.utils import timezone
 
     from apps.aggregator import featuring
     from apps.aggregator.models import AggregatorListing
@@ -1278,7 +1276,7 @@ def event_feature_checkout(request, pk):
         kind=AggregatorListing.KIND_EVENT,
         source_ref=str(event.pk),
         title=event.title,
-        listable=event.is_published and event.starts_at > timezone.now(),
+        listable=event.is_published and not has_started(event),  # FB-33 26c
         not_listable_msg=_("Nur veröffentlichte, kommende Veranstaltungen können beworben werden."),
         sync=sync_event_listing,
         feature_page_url=reverse("events:feature", args=[event.pk]),

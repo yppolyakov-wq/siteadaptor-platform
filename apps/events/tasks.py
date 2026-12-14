@@ -121,15 +121,17 @@ def charge_installments():
 
 def send_due_payment_reminders(now=None) -> int:
     """B2.3: платный билет создан, оплата не пришла N часов — одно напоминание."""
+    from .services import not_started_q
+
     now = now or timezone.now()
     hours = getattr(settings, "EVENTS_PAYREMIND_HOURS", 6)
     upper = now - timezone.timedelta(hours=hours)
     lower = upper - timezone.timedelta(days=7)
     due = Ticket.objects.filter(
+        not_started_q(now, prefix="event__"),  # FB-33 26c: одно правило
         status=Ticket.STATUS_PENDING,
         payment_state=Ticket.PAYMENT_PENDING,
         payment_reminder_sent_at__isnull=True,
-        event__starts_at__gt=now,
         created_at__gte=lower,
         created_at__lte=upper,
     )

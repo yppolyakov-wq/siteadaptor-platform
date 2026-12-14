@@ -160,16 +160,19 @@ def event_dates(event, view: str) -> dict:
     base = Event.objects.filter(series_id=event.series_id, status=Event.STATUS_PUBLISHED).exclude(
         pk=event.pk
     )
-    now = timezone.now()
-    future = list(base.filter(starts_at__gte=now).order_by("starts_at")[: DATES_FUTURE_LIMIT + 1])
+    # FB-33 26c: одно правило «прошло» (`services.is_over`): идущий термин — среди будущих
+    from .services import not_over_q
+
+    upcoming = not_over_q(timezone.now())
+    future = list(base.filter(upcoming).order_by("starts_at")[: DATES_FUTURE_LIMIT + 1])
     more = 0
     if len(future) > DATES_FUTURE_LIMIT:
-        more = base.filter(starts_at__gte=now).count()
+        more = base.filter(upcoming).count()
         future = future[:DATES_FUTURE_LIMIT]
-    past = list(base.filter(starts_at__lt=now).order_by("-starts_at")[:DATES_PAST_LIMIT])
+    past = list(base.exclude(upcoming).order_by("-starts_at")[:DATES_PAST_LIMIT])
     past_count = len(past)
     if past_count == DATES_PAST_LIMIT:
-        past_count = base.filter(starts_at__lt=now).count()
+        past_count = base.exclude(upcoming).count()
     attach_seat_counts(future)  # прошедшим остаток не нужен — без него
     rows = [_date_row(e) for e in future]
     past_rows = [{"event": e, "local": timezone.localtime(e.starts_at, _berlin())} for e in past]

@@ -53,7 +53,9 @@ def _not_past(kind: str, obj) -> bool:
     if kind == "booking":
         return obj.start > timezone.now()
     if kind == "ticket":
-        return obj.event.starts_at > timezone.now()
+        from apps.events.services import has_started  # FB-33 26c: одно правило
+
+        return not has_started(obj.event)
     return False
 
 

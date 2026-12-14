@@ -50,6 +50,33 @@ def is_over(event, now=None) -> bool:
     return end is not None and end < (now or timezone.now())
 
 
+def has_started(event, now=None) -> bool:
+    """FB-33 26c: «событие началось» — `starts_at <= now` (граница «ровно сейчас» — уже
+    началось). Правило «до начала»: доплата и напоминание об оплате билета, данные участников,
+    перенос билета, продвижение на портале, Stornogebühr «ab Beginn»."""
+    from django.utils import timezone
+
+    return event.starts_at is not None and event.starts_at <= (now or timezone.now())
+
+
+def not_started_q(now, prefix: str = ""):
+    """FB-33 26c: выборка «ещё не началось» — пара `has_started` для запросов
+    (`prefix="event__"` — по связи билета)."""
+    from django.db.models import Q
+
+    return Q(**{f"{prefix}starts_at__gt": now})
+
+
+def not_over_q(now, prefix: str = ""):
+    """FB-33 26c: выборка «ещё не прошло» — пара `is_over` для запросов: конец не раньше
+    «сейчас», без `ends_at` — начало. Идущее событие сюда входит."""
+    from django.db.models import Q
+
+    return Q(**{f"{prefix}ends_at__gte": now}) | Q(
+        **{f"{prefix}ends_at__isnull": True, f"{prefix}starts_at__gte": now}
+    )
+
+
 class PromoInvalid(Exception):
     """Подарочный/промо-код указан, но не применим (нет/просрочен/исчерпан/мин)."""
 
@@ -414,7 +441,7 @@ def cancellation_state(ticket, now=None) -> dict:
         # Ab Beginn (или позже) — 100 %, даже если шкала не задаёт ступень «0».
         percent = (
             100
-            if now >= event.starts_at
+            if has_started(event, now)
             else details.fee_percent(steps, (event.starts_at - now).days)
         )
         return {"can_cancel": True, "free": percent == 0, "deadline": None, "fee_percent": percent}
@@ -705,7 +732,7 @@ def transfer_targets(ticket):
     if not match:
         return Event.objects.none()
     return (
-        Event.objects.filter(match, status=Event.STATUS_PUBLISHED, starts_at__gt=timezone.now())
+        Event.objects.filter(match, not_started_q(timezone.now()), status=Event.STATUS_PUBLISHED)
         .exclude(pk=event.pk)
         .order_by("starts_at")
     )
@@ -752,7 +779,7 @@ def transfer_ticket(ticket, target_id, *, actor=None) -> dict:
         from django.utils import timezone
 
         # Под блокировкой: цель могли отменить или она уже началась после выборки.
-        if target.status != Event.STATUS_PUBLISHED or target.starts_at <= timezone.now():
+        if target.status != Event.STATUS_PUBLISHED or has_started(target, timezone.now()):
             raise TransferRefused("target")
         if target.waiver_required and not TicketWaiver.objects.filter(ticket_id=locked.pk).exists():
             raise TransferRefused("waiver")  # гость не подписывал Haftungserklärung цели

@@ -43,7 +43,7 @@ def url(ticket) -> str:
 
 def editable(ticket) -> bool:
     """Гость правит, пока билет активен и событие не началось."""
-    from django.utils import timezone
+    from .services import has_started
 
     return (
         ticket.status
@@ -51,7 +51,7 @@ def editable(ticket) -> bool:
             Ticket.STATUS_PENDING,
             Ticket.STATUS_CONFIRMED,
         )
-        and ticket.event.starts_at > timezone.now()
+        and not has_started(ticket.event)  # FB-33 26c: одно правило
     )
 
 
