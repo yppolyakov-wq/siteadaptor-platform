@@ -384,3 +384,65 @@ def test_worker_session_over_the_ceiling_may_commit_the_handover(tmp_path, child
         ),
     }
     assert not _deny(_guard().decision(payload))
+
+
+# --- T-68.2: белый список над потолком (повторное ревью 25-B2, §50) ----------------------------
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        # HIGH-1: подстановка процесса
+        "cat <(touch /tmp/pwn)",
+        "git diff >(touch /tmp/pwn)",
+        "git status | cat <(sh -c id)",
+        # HIGH-2: переменные окружения перед командой
+        "GIT_EXTERNAL_DIFF='touch /tmp/pwn' git diff",
+        "GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.pager GIT_CONFIG_VALUE_0='touch x' git log",
+        "GIT_PAGER='touch /tmp/pwn' git log",
+        "GIT_SSH_COMMAND='touch /tmp/pwn' git push origin claude/x",
+        "A=1 git status",
+        "git add -A && PAGER=x git log",
+        # HIGH-3: push с исполняемой программой и чужие формы push
+        "git push --receive-pack='touch X' .",
+        "git push --exec='touch X' origin claude/x",
+        "git push --upload-pack='touch X' origin claude/x",
+        "git push . HEAD:main",
+        "git push --force origin claude/x",
+        "git push origin claude/x --receive-pack=touch",
+        # MEDIUM: строка `EOF)` закрывает heredoc внутри `$(…)`
+        "git commit -m \"$(cat <<'EOF'\nmsg\nEOF)\ntouch apps/pwn.py\nEOF\n)\"",
+        # LOW: stash и branch над потолком, подкоманда после глобальных опций
+        "git -C . stash pop",
+        "git stash branch x",
+        "git branch -D main",
+        "git -C . stash",
+        # белый список: прочее git и глобальные опции кроме `-C`
+        "git checkout -- apps/core/fsm.py",
+        "git reset --hard",
+        "git --git-dir=/tmp/x status",
+        "git commit --amend -m x",
+        "git add --chmod=+x apps/x.py",
+    ],
+)
+def test_t68_2_ceiling_whitelist_refuses(command):
+    assert not _guard().git_only(command)
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "git status --short",
+        "git -C /home/user/siteadaptor-platform log --oneline -3",
+        "git diff --stat origin/main",
+        "git show HEAD --stat",
+        "git add docs/build-log.md apps/core/x.py",
+        "git add -A",
+        "git commit -q -m 'T-68.2: x'",
+        "git push -u origin claude/s25-tails 2>&1 | tail -2",
+        "git push origin claude/s25-tails",
+        "git commit -q -m \"$(cat <<'EOF'\nT-68.2: тело\n`код` > x\nEOF\n)\"",
+    ],
+)
+def test_t68_2_ceiling_whitelist_allows_save_and_push(command):
+    assert _guard().git_only(command)
