@@ -48,7 +48,7 @@ home-секций. Идентичность/медиа/ссылка/CTA-подп
       {% if badge %}<span class="inline-block text-[10px] font-semibold uppercase tracking-wide text-emerald-700 bg-emerald-50 rounded px-1.5 py-0.5">{{ badge }}</span>{% endif %}
       <p class="font-semibold whitespace-nowrap"><span data-price-edit data-edit-model="{{ edit_model }}" data-price-field="price_eur" data-edit-pk="{{ card.pk }}" data-price="{{ obj.price_eur|floatformat:2 }}">{% blocktrans with p=obj.price_eur|floatformat:2 %}{{ p }} €{% endblocktrans %}</span></p>
     {% else %}
-      <p class="text-sm text-gray-400 whitespace-nowrap"><span data-price-edit data-edit-model="{{ edit_model }}" data-price-field="price_eur" data-edit-pk="{{ card.pk }}" data-price="0">{% trans "free" %}</span></p>
+      <p class="text-sm text-gray-600 whitespace-nowrap"><span data-price-edit data-edit-model="{{ edit_model }}" data-price-field="price_eur" data-edit-pk="{{ card.pk }}" data-price="0">{% trans "free" %}</span></p>
     {% endif %}
     {% if cta == "purchase" %}<span class="mt-2 inline-block text-sm text-white rounded-lg px-3 py-1.5" style="background: var(--accent);" data-purchase-action>{{ card.purchase_label }}</span>{% endif %}
   </div>

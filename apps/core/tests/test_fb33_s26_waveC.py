@@ -25,13 +25,27 @@ MUTED_FILES = (
     "sections/_reviews.html",
     "_review_card.html",
     "reviews.html",
+    "_route.html",  # стенд 26j: «1 Tag» маршрута на странице тура
 )
+
+REVIEW_FILES = ("sections/_reviews.html", "_review_card.html", "reviews.html")
 
 
 @pytest.mark.parametrize("name", MUTED_FILES)
 def test_26j_no_light_gray_text_on_cream(name):
     src = (SF / name).read_text()
     assert not re.search(r"\btext-gray-(?:400|500)\b", src), name
+
+
+@pytest.mark.parametrize("name", REVIEW_FILES)
+def test_26j_review_stars_readable_on_cream(name):
+    """Стенд 26j: `text-amber-700` на `#f6f2e7` — 4,49:1; звёзды и средняя — `text-amber-800`."""
+    assert "text-amber-700" not in (SF / name).read_text(), name
+
+
+def test_26j_tour_index_country_count():
+    src = (SF / "tour_index.html").read_text()
+    assert '<span class="text-gray-600">{{ g.tours|length }}</span>' in src
 
 
 def test_26j_free_price_is_readable():

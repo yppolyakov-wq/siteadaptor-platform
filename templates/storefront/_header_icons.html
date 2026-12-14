@@ -10,7 +10,7 @@
     <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.5" y2="16.5"/></svg>
   </summary>
   <form method="get" action="{{ storefront_search_url }}" class="absolute right-0 mt-1 z-30 flex items-center gap-1 bg-white rounded-xl shadow-lg border border-gray-100 p-2">
-    <input type="search" name="q" value="{{ request.GET.q }}" placeholder="{% trans 'Suchen…' %}" class="w-44 rounded-lg border border-gray-300 px-2 py-1.5 text-sm" autofocus>
+    <input type="search" name="q" value="{{ request.GET.q }}" aria-label="{% trans 'Search' %}" placeholder="{% trans 'Suchen…' %}" class="w-44 rounded-lg border border-gray-300 px-2 py-1.5 text-sm" autofocus>
     <button type="submit" class="rounded-lg px-3 py-1.5 text-sm font-medium text-white" style="background: var(--accent, #4f46e5);">{% trans "Search" %}</button>
   </form>
 </details>

@@ -12,7 +12,7 @@ route_km, route_hidden. Список УЖЕ отфильтрован под ау
 <section class="mb-8" data-sf-section="route">
   <div class="flex items-baseline justify-between gap-3 mb-3">
     <h2 class="text-xl font-semibold">{% trans "Route" %}</h2>
-    <p class="text-sm text-gray-500">
+    <p class="text-sm text-gray-600">
       {% blocktrans count days=route_days|length %}{{ days }} day{% plural %}{{ days }} days{% endblocktrans %}{% if route_km %} · {{ route_km }} km{% endif %}
     </p>
   </div>
@@ -55,14 +55,14 @@ route_km, route_hidden. Список УЖЕ отфильтрован под ау
       <li class="border-l-2 border-indigo-200 pl-4">
         <div class="flex flex-wrap items-baseline gap-x-3">
           <span class="text-sm font-semibold text-indigo-700">{% blocktrans with n=day.day %}Day {{ n }}{% endblocktrans %}</span>
-          {% if day.km %}<span class="text-xs text-gray-500">{{ day.km }} km</span>{% endif %}
-          {% if day.overnight %}<span class="text-xs text-gray-500">🛏 {{ day.overnight }}</span>{% endif %}
+          {% if day.km %}<span class="text-xs text-gray-600">{{ day.km }} km</span>{% endif %}
+          {% if day.overnight %}<span class="text-xs text-gray-600">🛏 {{ day.overnight }}</span>{% endif %}
         </div>
         <ul class="mt-2 space-y-2">
           {% for stop in day.stops %}
             <li class="flex gap-3">
               {% if stop.time_from %}
-                <span class="text-xs text-gray-500 tabular-nums pt-0.5 shrink-0">{{ stop.time_from }}{% if stop.time_to %}–{{ stop.time_to }}{% endif %}</span>
+                <span class="text-xs text-gray-600 tabular-nums pt-0.5 shrink-0">{{ stop.time_from }}{% if stop.time_to %}–{{ stop.time_to }}{% endif %}</span>
               {% endif %}
               <div>
                 {% if stop.title %}<p class="font-medium">{{ stop.title }}</p>{% endif %}
@@ -76,7 +76,7 @@ route_km, route_hidden. Список УЖЕ отфильтрован под ау
   </ol>
 
   {% if route_hidden %}
-    <p class="mt-4 text-sm text-gray-500">
+    <p class="mt-4 text-sm text-gray-600">
       🔒 {% blocktrans count n=route_hidden %}One more stop is shown after booking.{% plural %}{{ n }} more stops are shown after booking.{% endblocktrans %}
     </p>
   {% endif %}

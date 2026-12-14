@@ -21,6 +21,9 @@
 * 24b — `<summary>` FAQ главной магазина в фокусе: контур ≥ 2px и белая подложка;
 * 24c — полоса «Anfrage» кейтеринга: текст на акценте ≥ 4,5:1, кнопка и ссылка ≥ 44px, их текст на
   белом ≥ 4,5:1;
+* 26j (стопка 26) — страница и список туров, отзывы туров, листинг магазина: приглушённый текст
+  `text-gray-600` на кремовом фоне Look ≥ 4,5:1 (`low_contrast`), цена «free» карточки не светлее;
+  поле поиска шапки названо (`aria-label`, не только placeholder);
 * 24e — корзина с товаром: ✕, «Apply» ≥ 44px, эмодзи строк скрыты («+ Add more» и 🛒 — охраняемые
   эталоны fb31p5, остаток 24e-guarded).
 """
@@ -198,6 +201,33 @@ def cart(rep, page, tag, js, out):
     sl.a11y_check(rep, page, f"{tag} корзина")
 
 
+def contrast_26j(rep, page, tag, js):
+    """26j: приглушённый текст тура, отзывов и цены карточки читается на кремовом фоне Look."""
+    for host, path in (
+        ("touren", "/tour/stand-indien/"),
+        ("touren", "/touren/"),
+        ("touren", "/bewertungen/"),
+        ("shop", "/"),
+    ):
+        resp = page.goto(SCHEME_HOST.format(host) + path)
+        sl.settle(page, js, rep)
+        status = resp.status if resp is not None else 0
+        if not rep.check(0 < status < 400, f"{tag} {host}{path}: ответ {status}", code="status"):
+            continue
+        low, _unmeasured = sl.low_contrast(page, "main")
+        rep.check(not low, f"{tag} {host}{path}: контраст текста ≥ 4,5:1 {low[:3]}", code="26j")
+        field = page.query_selector("header input[type=search]")
+        if field is None:
+            rep.note(f"{tag} {host}{path}: поиска в шапке нет")
+        else:
+            label = field.get_attribute("aria-label") or ""
+            rep.check(
+                bool(label.strip()),
+                f"{tag} {host}{path}: поле поиска названо «{label}»",
+                code="26j",
+            )
+
+
 def main(out):
     rep = sl.Report()
     with sl.launch() as browser:
@@ -212,6 +242,7 @@ def main(out):
             faq_ring(rep, page, tag, js, out)
             anfrage_band(rep, page, tag, js, out)
             cart(rep, page, tag, js, out)
+            contrast_26j(rep, page, tag, js)
             rep.check(not page.js_errors, f"{tag}: без ошибок JS ({page.js_errors[:2]})", code="js")
             page.context.close()
     rep.finish("FB-33 24-A")

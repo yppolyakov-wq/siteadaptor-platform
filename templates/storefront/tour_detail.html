@@ -9,7 +9,7 @@ MT-1: страница тур-продукта. Контент живёт зде
 {% block title %}{{ tour.title_text }} — {{ request.tenant.name }}{% endblock %}
 {% block meta_description %}{{ tour.summary_text|default:tour.description_text|striptags|truncatechars:160 }}{% endblock %}
 
-{% block detail_back %}{% place_banners "tour" tour %}<a href="{% url 'storefront-tours' %}" class="text-sm text-gray-500 hover:underline">← {% trans "All tours" %}</a>{% endblock %}
+{% block detail_back %}{% place_banners "tour" tour %}<a href="{% url 'storefront-tours' %}" class="text-sm text-gray-600 hover:underline">← {% trans "All tours" %}</a>{% endblock %}
 
 {% block detail_gallery %}{% include "storefront/_media_gallery.html" with images=tour.images alt=tour.title_text %}{% endblock %}
 
@@ -18,27 +18,27 @@ MT-1: страница тур-продукта. Контент живёт зде
   {% comment %}Регион у мото-китов уже содержит страну («Ladakh, Indien») —
   печатать её второй раз незачем.{% endcomment %}
   {% if tour.region_text %}
-    <p class="text-sm text-gray-500 mb-3">📍 {{ tour.region_text }}</p>
+    <p class="text-sm text-gray-600 mb-3">📍 {{ tour.region_text }}</p>
   {% elif tour.country_text %}
-    <p class="text-sm text-gray-500 mb-3">📍 {{ tour.country_text }}</p>
+    <p class="text-sm text-gray-600 mb-3">📍 {{ tour.country_text }}</p>
   {% endif %}
   {% if tour.summary_text %}<p class="text-gray-700 mb-4">{{ tour.summary_text }}</p>{% endif %}
 
   <dl class="grid grid-cols-2 gap-3 mb-5 text-sm">
     {% if tour.duration_days %}
-      <div class="rounded-xl bg-gray-50 p-3"><dt class="text-gray-500">{% trans "Duration" %}</dt>
+      <div class="rounded-xl bg-gray-50 p-3"><dt class="text-gray-600">{% trans "Duration" %}</dt>
       <dd class="font-medium">{% blocktrans count days=tour.duration_days %}{{ days }} day{% plural %}{{ days }} days{% endblocktrans %}</dd></div>
     {% endif %}
     {% if tour.distance_km %}
-      <div class="rounded-xl bg-gray-50 p-3"><dt class="text-gray-500">{% trans "Distance" %}</dt>
+      <div class="rounded-xl bg-gray-50 p-3"><dt class="text-gray-600">{% trans "Distance" %}</dt>
       <dd class="font-medium">{{ tour.distance_km }} km</dd></div>
     {% endif %}
     {% if tour.difficulty %}
-      <div class="rounded-xl bg-gray-50 p-3"><dt class="text-gray-500">{% trans "Difficulty" %}</dt>
+      <div class="rounded-xl bg-gray-50 p-3"><dt class="text-gray-600">{% trans "Difficulty" %}</dt>
       <dd class="font-medium">{{ tour.difficulty_label }}</dd></div>
     {% endif %}
     {% if tour.from_price_cents %}
-      <div class="rounded-xl bg-gray-50 p-3"><dt class="text-gray-500">{% trans "Price" %}</dt>
+      <div class="rounded-xl bg-gray-50 p-3"><dt class="text-gray-600">{% trans "Price" %}</dt>
       <dd class="font-medium">{% trans "from" %} {{ tour.from_price_eur|floatformat:2 }} €</dd></div>
     {% endif %}
   </dl>
@@ -86,7 +86,7 @@ MT-1: страница тур-продукта. Контент живёт зде
           <li class="flex flex-wrap items-center justify-between gap-3 p-4">
             <div>
               <p class="font-medium">{{ d.starts_at|date:"d.m.Y" }}{% if d.ends_at %} – {{ d.ends_at|date:"d.m.Y" }}{% endif %}</p>
-              <p class="text-sm text-gray-500">
+              <p class="text-sm text-gray-600">
                 {% if d.is_sold_out %}
                   {% trans "Sold out" %}
                 {% elif d.seats_left %}
