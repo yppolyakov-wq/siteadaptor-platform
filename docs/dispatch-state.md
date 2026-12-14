@@ -290,3 +290,4 @@
 - Ops владельцу (не подтверждено): деплой `git pull origin main && ./scripts/deploy.sh single` + sync_aggregator / rebuild_search_index / seed_demo_tenants --group all --changed --jobs 3; версия API вебхука в Stripe Dashboard.
 - Следующее (рекомендация): T-46.x по roadmap `26-guard-word`. Линия диспетчеров на глубине 7/8 — новую ведёт владелец, открыв сессию сам.
 - Расход стопки 26 ≈39 $ + 26-A н/д + 26-Z.
+- Владелец: «Запусти T-46.x отсюда сам». Запущена `session_01L61ZS285LTD9u71rkWKh4X` от main 64c99e5, ветка `claude/t46x-guard-word` (3 пункта 26-guard-word; инвариант — слово только от человека). Отчёт №10.
