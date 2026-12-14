@@ -330,3 +330,4 @@
 - 28-A2 ОТЧЁТ: `19ba2be` — всё волны A, кроме эталонов 28b (56) + GUARD_DIGEST; ревью django/security 0 CRIT/HIGH; стенд 493 ✓ / 10 ✗ вне 28b → roadmap 28b-stand-finds; preflight --slice 1507 ✓. Ждёт «эталоны меняй» владельца в ленте 28-A2 session_01L61ZS5SrXxB1HeLGj21Vch. CI 19ba2be — фоновый цикл (ожидаемо красный эталонами).
 - 28-A2: c4d3d61 (roadmap 28b-stand-finds → волна B, цель Zurück). Верхушка c4d3d61; CI по ней.
 - CI e8968b1 (план) run 49402886226 SUCCESS. CI f287c88 run 49406876712 FAILURE: g1 13, g3 93 — эталоны 28b + 1 не-эталон (test_source_scanner_registry_is_complete: новый сканер s28a не в SOURCE_SCANNERS) → переслано 28-A2. c4d3d61 run 49407354458 идёт.
+- 28-A2: 065fbcf — сканер s28a внесён в SOURCE_SCANNERS. Верхушка 065fbcf; ждёт «эталоны меняй».
