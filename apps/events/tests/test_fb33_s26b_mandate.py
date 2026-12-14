@@ -127,7 +127,28 @@ def test_foreign_intent_is_not_adopted(caplog):
     plan.refresh_from_db()
     assert plan.stripe_customer_id == ""
     assert plan.charges.get(sequence=1).last_error == ""
-    assert "mismatch" in caplog.text
+    assert "not settled" in caplog.text
+
+
+def test_foreign_ticket_intent_is_final(caplog):
+    """Проверочный круг 26-A (MEDIUM): intent чужого билета сам не исправится — отметка, письмо,
+    ERROR; иначе доли молча не списываются каждый день и съедают потолок чтений."""
+    from apps.billing import connect
+
+    plan = _plan()
+    _r, _m, m_chg, m_mail = _run(side_effect=connect.MandateMismatch("ticket", final=True))
+    m_chg.assert_not_called()
+    m_mail.assert_called_once()
+    assert plan.charges.get(sequence=1).last_error == installments.NO_MANDATE
+    assert any(r.levelname == "ERROR" and "mismatch" in r.getMessage() for r in caplog.records)
+
+
+def test_revoked_access_logs_error(caplog):
+    plan = _plan()
+    _r, _m, _c, m_mail = _run(side_effect=stripe.error.PermissionError("revoked"))
+    m_mail.assert_not_called()
+    assert plan.charges.get(sequence=1).last_error == ""
+    assert any(r.levelname == "ERROR" for r in caplog.records)
 
 
 @pytest.mark.parametrize(
@@ -147,10 +168,11 @@ def test_connect_checks_ticket_and_status(monkeypatch, meta, status):
         {"v1": type("V", (), {"payment_intents": type("I", (), {"retrieve": lambda *a: pi})()})},
     )
     monkeypatch.setattr(connect, "_payment_client", lambda cid: client)
-    with pytest.raises(connect.MandateMismatch):
+    with pytest.raises(connect.MandateMismatch) as exc:
         connect.mandate_from_payment_intent(
             connect_id="acct_1", payment_intent="pi_1", ticket_id="T"
         )
+    assert exc.value.final is (meta["ticket_id"] != "T")
 
 
 def test_customer_without_method_is_no_mandate():

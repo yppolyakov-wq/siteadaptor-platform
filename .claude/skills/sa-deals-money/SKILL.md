@@ -105,7 +105,8 @@ metadata:
 Stripe и вебхуки:
 - Мандат рассрочки — одно правило `installments.has_mandate` (customer И pm) для прохода, писателя и
   показа; плашка «вручную» — только по отметке `plan.no_mandate`; окончательный отказ Stripe — только
-  `InvalidRequestError` c `code=resource_missing`; дочитанный intent сверять с билетом и `succeeded` · посл. 2026-12-14.
+  `InvalidRequestError` c `code=resource_missing`; дочитанный intent сверять с билетом и `succeeded`; «повтор» — только для
+  исправимого само (не ответил, ещё не `succeeded`), чужой билет — окончательно, отозванный доступ — ERROR · посл. 2026-12-14.
 - «Stripe не ответил» ≠ «Stripe отказал»: при таймауте или обрыве захват НЕ откатывать,
   владельцу «проверьте в Stripe»; откат — только при явном отказе (`InvalidRequestError`,
   `CardError`, `PermissionError`, `AuthenticationError`) · посл. 2026-10-24.

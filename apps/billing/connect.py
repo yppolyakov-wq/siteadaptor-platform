@@ -392,7 +392,12 @@ def installment_checkout_session(
 
 
 class MandateMismatch(ValueError):
-    """FB-33 26b (ревью 26-A): PaymentIntent не того билета или не оплачен — мандат не брать."""
+    """FB-33 26b (ревью 26-A): PaymentIntent не того билета или не оплачен — мандат не брать.
+    `final` — чужой билет (не исправится сам); иначе — ещё не `succeeded` (повтор)."""
+
+    def __init__(self, msg: str, *, final: bool = False):
+        super().__init__(msg)
+        self.final = final
 
 
 def mandate_from_payment_intent(
@@ -412,8 +417,11 @@ def mandate_from_payment_intent(
             got = str(meta["ticket_id"])
         except (KeyError, TypeError):
             got = ""
-        if got != str(ticket_id) or _val(pi, "status") != "succeeded":
-            raise MandateMismatch(f"ticket={got!r} status={_val(pi, 'status')!r}")
+        status = _val(pi, "status")
+        if got != str(ticket_id):
+            raise MandateMismatch(f"ticket={got!r} status={status!r}", final=True)
+        if status != "succeeded":
+            raise MandateMismatch(f"ticket={got!r} status={status!r}")
     return (str(_val(pi, "customer") or ""), str(_val(pi, "payment_method") or ""))
 
 

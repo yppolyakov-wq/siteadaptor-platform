@@ -79,7 +79,7 @@ def create_installment_plan(
     if connect_id and payment_intent:
         try:
             customer_id, payment_method_id = connect.mandate_from_payment_intent(
-                connect_id=connect_id, payment_intent=payment_intent
+                connect_id=connect_id, payment_intent=payment_intent, ticket_id=str(ticket_id)
             )
         except Exception as exc:  # noqa: BLE001 — план создаём, но без мандата — громко
             # 25a-stripe-get (ревью silent-failure): без мандата `charge_installment`
@@ -202,19 +202,32 @@ def _recover_mandate(plan, connect_id: str, calls: list) -> bool:
                 connect_id=connect_id, payment_intent=intent, ticket_id=str(plan.ticket_id)
             )
         except connect.MandateMismatch as exc:
-            logger.warning(
+            if not exc.final:
+                logger.warning(
+                    "event installment plan %s (schema=%s): payment intent not settled, "
+                    "retry next pass: %s",
+                    plan.pk,
+                    schema,
+                    exc,
+                )
+                return False
+            # ревью 26-A (MEDIUM): чужой билет сам не исправится — отметка и письмо владельцу
+            logger.error(
                 "event installment plan %s (schema=%s): payment intent mismatch, not adopted: %s",
                 plan.pk,
                 schema,
                 exc,
             )
-            return False
         except stripe.error.StripeError as exc:
             code = getattr(exc, "code", "") or ""
             if not (
                 isinstance(exc, stripe.error.InvalidRequestError) and code == "resource_missing"
             ):
-                logger.warning(
+                # ключ или доступ Connect отозван — сам не пройдёт: ERROR (Sentry), не WARNING
+                persistent = isinstance(
+                    exc, stripe.error.AuthenticationError | stripe.error.PermissionError
+                )
+                (logger.error if persistent else logger.warning)(
                     "event installment plan %s (schema=%s): mandate not read, retry next pass: "
                     "%s code=%s",
                     plan.pk,
@@ -284,7 +297,7 @@ def _charge_one(charge_pk, connect_id: str, max_attempts: int) -> str:
         if charge is None or charge.status != InstallmentCharge.STATUS_SCHEDULED:
             return "skipped"
         plan = InstallmentPlan.objects.select_for_update().get(pk=charge.plan_id)
-        if plan.status != InstallmentPlan.STATUS_ACTIVE or not plan.stripe_payment_method_id:
+        if plan.status != InstallmentPlan.STATUS_ACTIVE or not installments.has_mandate(plan):
             return "skipped"
         charge.plan = plan
         try:
