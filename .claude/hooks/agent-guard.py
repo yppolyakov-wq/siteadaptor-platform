@@ -419,24 +419,27 @@ def _writes(command: str) -> bool:
 
 
 #: T-68.1: тело heredoc с кавычками у разделителя — текст без подстановок (`-m "$(cat <<'EOF' … EOF)"`)
-_HEREDOC_DOC = re.compile(r"<<-?\s*(['\"]?)(\w+)\1")
+_HEREDOC_DOC = re.compile(r"<<-?\s*(['\"])(\w+)\1")
 _MSG_SUBST = re.compile(r"\$\(cat\s+<<-?\s*(['\"])(\w+)\1\n.*?\n\2\n\s*\)", re.S)
 
 
 def _commit_heredoc(command: str):
     """T-68.1: (команда без тела heredoc, ok). Тело — только у `git commit -F -` последним звеном перед
-    `<<` (`cd … && git add … && git commit -F - <<'EOF'`); то, что после разделителя, проверяется
-    отдельно (раньше хвост за heredoc не смотрели вовсе)."""
-    found = _HEREDOC_DOC.search(command)
+    `<<` (`cd … && git add … && git commit -F - <<'EOF'`) и только с кавычками у разделителя (без них
+    тело исполняет `$(…)`); остаток первой строки после `<<'EOF'` остаётся в команде на проверку
+    (ревью 25-B2 HIGH: `<<'EOF'; touch x`, `<<'EOF' > x`), хвост после разделителя — отдельно."""
+    found = _HEREDOC.search(command)
     if not found:
         return command, True
+    quoted = _HEREDOC_DOC.match(command, found.start())
     head = command[: found.start()]
-    if not _COMMIT_FROM_STDIN.match(_SPLIT.split(head)[-1].strip()):
+    if not quoted or not _COMMIT_FROM_STDIN.match(_SPLIT.split(head)[-1].strip()):
         return head, False
-    tail = command[found.end() :]
-    end = re.search(rf"^\s*{re.escape(found.group(2))}\s*$", tail, re.M)
-    rest = tail[end.end() :] if end else ""
-    return head, not rest.strip() or git_only(rest)
+    tail = command[quoted.end() :]
+    line, _, body = tail.partition("\n")
+    end = re.search(rf"^\t*{re.escape(quoted.group(2))}$", body, re.M)  # `<<-` снимает табы
+    rest = body[end.end() :] if end else ""
+    return head + " " + line, not rest.strip() or git_only(rest)
 
 
 def git_only(command: str) -> bool:

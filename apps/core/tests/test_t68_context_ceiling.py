@@ -352,6 +352,11 @@ def test_worker_ceiling_lets_the_usual_commit_forms_through(command):
         # после тела heredoc — запись файла: не git
         "git commit -q -F - <<'EOF'\nx\nEOF\ncat > apps/core/x.py <<'E2'\ny\nE2",
         "git commit -F - <<'EOF'\nx\nEOF\necho 1 > apps/core/fsm.py",
+        # ревью 25-B2 HIGH: остаток первой строки после `<<'EOF'` и heredoc без кавычек
+        "git commit -F - <<'EOF'; touch /tmp/x\nmsg\nEOF",
+        "git commit -F - <<'EOF' > /tmp/x\nmsg\nEOF",
+        "git commit -F - <<EOF\n$(touch /tmp/x)\nEOF",
+        "git commit -F - <<-'EOF'\nmsg\n\tEOF\ntouch /tmp/x",
         # heredoc не у коммита
         "git add -A && cat > apps/core/x.py <<'EOF'\nx\nEOF",
         # подстановка не `cat` своего heredoc с кавычками — исполняет код
