@@ -41789,3 +41789,25 @@ msgid "%(counter)s neue Bestellung"
 msgid_plural "%(counter)s neue Bestellungen"
 msgstr[0] "%(counter)s yeni sipariş"
 msgstr[1] "%(counter)s yeni sipariş"
+
+#. FB-33 стопка 27 — якорь блока строк стопки (T-70)
+msgid "fb33-stack-anchor-s27"
+msgstr "fb33-stack-anchor-s27"
+
+#. FB-33 стопка 27 — 27b: тема письма владельцу «Stripe не отвечает» по доле рассрочки
+msgid "Ratenzahlung: Stripe antwortet nicht"
+msgstr "Taksitli ödeme: Stripe yanıt vermiyor"
+
+#. FB-33 стопка 27 — 27b: тело письма владельцу «Stripe не отвечает» по доле рассрочки
+#, python-format
+msgid "Die Rate %(amount)s für das Ticket %(ticket)s konnte seit %(days)s Tagen nicht eingezogen werden, weil Stripe nicht antwortet. Bitte prüfen Sie die Zahlung im Stripe-Dashboard."
+msgstr "%(ticket)s bileti için %(amount)s tutarındaki taksit, Stripe yanıt vermediği için %(days)s gündür tahsil edilemedi. Lütfen ödemeyi Stripe panelinde kontrol edin."
+
+#. FB-33 стопка 27 — 27g: причина блокера стирания — открытое предложение без клиента
+#, python-format
+msgid "Offenes Angebot vom %(date)s über %(amount)s ohne Kundenkarte — bitte zuerst zurückziehen oder abschließen."
+msgstr "%(date)s tarihli %(amount)s tutarındaki açık teklif müşteri kartı olmadan duruyor — lütfen önce geri çekin veya tamamlayın."
+
+#. FB-33 стопка 27 — 27g: подсказка блокера стирания — предложение без срока действия
+msgid "Das Angebot hat kein Ablaufdatum — bitte im Gespräch zurückziehen."
+msgstr "Teklifin son geçerlilik tarihi yok — lütfen görüşmede geri çekin."
