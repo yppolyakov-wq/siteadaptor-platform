@@ -112,8 +112,14 @@ def test_purge_in_batches(monkeypatch):
     monkeypatch.setattr(tasks, "PURGE_BATCH", 2)
     for i in range(5):
         _note(f"order:b{i}:created:owner", age_days=PAYLOAD_RETENTION.days + 1)
-    assert purge_payloads() == 5
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+
+    with CaptureQueriesContext(connection) as ctx:
+        assert purge_payloads() == 5
     assert not Notification.objects.exclude(recipient="").exists()
+    # ревью 27-C (MEDIUM): пачки идут от последнего pk, а не сканом с начала
+    assert any('"id" >' in q["sql"] for q in ctx.captured_queries)
 
 
 def test_dedupe_survives_recipient_purge():

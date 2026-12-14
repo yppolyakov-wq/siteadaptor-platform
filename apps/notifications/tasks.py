@@ -277,10 +277,14 @@ def purge_payloads(*, now=None) -> int:
         status__in=[SENT, FAILED, PENDING], updated_at__lt=cutoff
     ).exclude(payload={}, subject="", last_error="", recipient="")
     total = 0
+    last = None
     while True:
-        batch = list(todo.order_by("pk").values_list("pk", flat=True)[:PURGE_BATCH])
+        # ревью 27-C: от последнего pk — пачка не сканирует заново уже пройденное
+        page = todo if last is None else todo.filter(pk__gt=last)
+        batch = list(page.order_by("pk").values_list("pk", flat=True)[:PURGE_BATCH])
         if not batch:
             return total
+        last = batch[-1]
         total += Notification.objects.filter(pk__in=batch).update(
             payload={}, subject="", last_error="", recipient=""
         )
