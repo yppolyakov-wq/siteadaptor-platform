@@ -760,7 +760,7 @@ def test_t684_save_forms_pass_the_ceiling(child, tmp_path, command, cwd):
         "git commit -amx",
         "git commit -aF /etc/passwd",
         "git commit -a --no-verify -m x",
-        "git -c core.hooksPath=/tmp git commit -am x",
+        "git -c core.hooksPath=/tmp commit -am x",
         "git branch -D main",
         "git branch --show-current x",
         "git branch --show-current > apps/x.py",
@@ -775,17 +775,38 @@ def test_t684_bypasses_stay_closed(child, tmp_path, command):
     assert _deny(_guard().decision(payload)), command
 
 
-def test_t684_newline_in_filter_argument_is_a_refusal_not_a_crash():
+@pytest.mark.parametrize(
+    "command", ['git log --oneline -3 | grep "a\nb"', 'git log | tail " EOF\n)"']
+)
+def test_t684_newline_in_filter_argument_is_parsed_not_a_crash(child, tmp_path, command):
     """Перевод строки в аргументе фильтра ронял `_filter_reads_project` (AttributeError) — над потолком
-    сбой даёт отказ CRASH_OVER на команду, которую перехватчик мог разобрать."""
+    сбой давал отказ CRASH_OVER. В проекте — пропуск; папка оболочки вне проекта — отказ, не сбой."""
     m = _guard()
-    assert m.git_only('git log --oneline -3 | grep "a\nb"', str(ROOT)) in (True, False)
-    assert m.git_only('git log | tail " EOF\n)"', str(ROOT)) in (True, False)
+    assert m.git_only(command, str(ROOT)) is True
+    assert m.git_only(command, "/etc") is False
+    payload = _session(tmp_path, 181_000, 184_000) | _bash(command)
+    payload["cwd"] = str(ROOT)
+    assert not _deny(m.decision(payload))
 
 
-def test_t684_refusal_names_the_exact_forms(child, tmp_path):
-    """Текст отказа называет точные разрешённые формы — иначе сессия решает, что закрыт и git."""
-    payload = _session(tmp_path, 181_000, 184_000) | _bash("git stash")
-    reason = _deny(_guard().decision(payload))
-    for form in ("git add", "git commit -m", "<<'EOF'", "git push -u origin", "cd "):
-        assert form in reason, form
+#: формы, которые текст отказа называет проходящими, — каждая обязана пройти (ревью T-68.4 MEDIUM-2)
+_T684_PROMISED = {
+    "cd <абсолютный путь проекта> && …": "cd {root} && git status",
+    "git status|diff|log|show|branch": "git status && git diff && git log && git show",
+    "branch --show-current": "git branch --show-current",
+    "git add <пути без * и ?>": "git add docs/a.md",
+    "git commit [-a] -m '…'": "git commit -a -m 'x'",
+    "git commit -m \\\"$(cat <<'EOF'": "git commit -m \"$(cat <<'EOF'\nx\nEOF\n)\"",
+    "git commit -F - <<'EOF'": "git commit -F - <<'EOF'\nx\nEOF",
+    "git push -u origin <ветка>": "git push -u origin claude/x",
+    "2>&1": "git status 2>&1",
+    "2>/dev/null": "git status 2>/dev/null",
+    "| tail|head|grep|wc|cut": "git log | tail -1 | head -1 | grep x | wc -l | cut -c1",
+}
+
+
+@pytest.mark.parametrize("form", sorted(_T684_PROMISED))
+def test_t684_refusal_names_forms_that_really_pass(form):
+    m = _guard()
+    assert form.replace('\\"', '"') in m.WORKER_OVER, form
+    assert m.git_only(_T684_PROMISED[form].format(root=ROOT), str(ROOT)) is True, form

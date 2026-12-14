@@ -262,10 +262,11 @@ WORKER_OVER = (
     "пуш сделанного, передача в `docs/` (сделано / осталось / где остановился / что не проверено), "
     "сообщение диспетчеру (`send_message`) — и стоп. Остаток доделает свежая сессия.\n"
     "Проходят (T-68.4): `cd <абсолютный путь проекта> && …`; `git status|diff|log|show|branch "
-    "--show-current`; `git add <пути без * и ?>`; `git commit [-a] -m '…'` или `git commit -m \"$(cat <<'EOF' "
-    "… EOF)\"` или `git commit -F - <<'EOF'`; `git push -u origin <ветка>`; хвост `2>&1`, `2>/dev/null`, "
-    "`| tail|head|grep|wc|cut`. Отказ — на всё прочее в строке: `$`/обратные кавычки вне одинарных "
-    "кавычек, `<<EOF` без кавычек, `-F <файл>`, `#`-комментарий, `> файл`, `git -c`, `--no-verify`."
+    "--show-current`; `git add <пути без * и ?>`; `git commit [-a] -m '…'`; `git commit -m \"$(cat <<'EOF'` "
+    "/ строки сообщения / `EOF` отдельной строкой / `)\"`; `git commit -F - <<'EOF'` / строки / `EOF`; "
+    "`git push -u origin <ветка>`; хвост `2>&1`, `2>/dev/null`, `| tail|head|grep|wc|cut`. Отказ — на всё "
+    "прочее в строке: `$`/обратные кавычки вне одинарных кавычек, `<<EOF` без кавычек, `-F <файл>`, "
+    "`#`-комментарий, `> файл`, `git -c`, `--no-verify`."
 )
 _EDIT_TOOLS = {"Edit", "Write", "MultiEdit", "NotebookEdit"}
 
@@ -436,7 +437,7 @@ class _Lexer:
     четырёх разборов с bash (`$'…'`, раскрытие пути `-C`/`cd`, `$'--output=…'`). Один проход по символам с
     состоянием кавычек; всё, что bash раскрыл бы или исполнил, — `_Refuse`. Допущено: слова из
     `_WORD_CHARS`, `'…'`, `"…"` без `$`/обратных кавычек (кроме ровно `"$(cat <<'EOF'\\n…\\nEOF\\n)"`),
-    `~` после буквы/цифры (`HEAD~1`), разделители `&& || | ;` и перевод строки, `N>&M`, `<<'EOF'`.
+    `~` после буквы/цифры (`HEAD~1`), разделители `&& || | ;` и перевод строки, `N>&M`, `N>/dev/null`, `<<'EOF'`.
     Результат — [(слова, тело heredoc | None)] по командам."""
 
     def __init__(self, text: str):
@@ -669,7 +670,7 @@ def _dangerous(arg: str) -> bool:
 
 
 def _commit_allowed(args: list[_Word], body) -> bool:
-    """`commit [-q] -m <текст> | --message=<текст> | -F - | --file=-`; текст из `$(cat <<'EOF' …)` —
+    """`commit [-q] [-a|--all] -m|-am <текст> | --message=<текст> | -F - | --file=-`; текст из `$(cat <<'EOF' …)` —
     только на месте сообщения; тело heredoc — только у `-F -`."""
     j, stdin = 0, False
     while j < len(args):
@@ -695,7 +696,7 @@ def _commit_allowed(args: list[_Word], body) -> bool:
 
 def _git_allowed(words: list[_Word], body=None) -> bool:
     """`git [-C путь] <подкоманда> …` из белого списка: чтение состояния, `add <пути>`, `commit -m/-F -`,
-    `push [-u] origin <ветка>`. Прочие глобальные опции (`-c`, `--git-dir`, `--exec-path`) — нет."""
+    `push [-u] origin <ветка>`, `branch --show-current`. Прочие глобальные опции (`-c`, `--git-dir`, `--exec-path`) — нет."""
     i = 1
     while i < len(words) and words[i].value == "-C" and not words[i].msg:
         path = words[i + 1] if i + 1 < len(words) else None
