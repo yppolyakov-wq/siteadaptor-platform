@@ -142,13 +142,78 @@ def charge_due_installments(connect_id: str, today=None) -> dict:
         .select_related("plan", "plan__ticket", "plan__ticket__event", "plan__ticket__customer")
     )
     charged = failed = 0
+    calls = [0]  # FB-33 26b: чтения мандата за проход (потолок `MANDATE_CALLS_MAX`)
+    mandate: dict = {}  # план → есть мандат (решается один раз на план за проход)
     for pending in due:
-        if not (connect_id and pending.plan.stripe_customer_id):
-            continue  # нет мандата — пропускаем (дозаполнение/ручное списание в кабинете)
+        if not connect_id:
+            continue
+        plan = pending.plan
+        if plan.pk not in mandate:
+            mandate[plan.pk] = bool(plan.stripe_customer_id) or _recover_mandate(
+                plan, connect_id, calls
+            )
+        if not mandate[plan.pk]:
+            continue  # нет мандата — владельцу написали, доли — вручную в кабинете
         result = _charge_one(pending.pk, connect_id, max_attempts)
         charged += result == "charged"
         failed += result == "failed"
     return {"charged": charged, "failed": failed}
+
+
+#: FB-33 26b: потолок чтений мандата из Stripe за проход по схеме (как `EXPIRE_CALLS_MAX`
+#: заказов) — остальные планы без мандата дочитает следующий проход.
+MANDATE_CALLS_MAX = 20
+
+
+def _recover_mandate(plan, connect_id: str, calls: list) -> bool:
+    """FB-33 26b: план без мандата (вебхук его не прочитал) — один раз дочитать мандат из
+    PaymentIntent первой доли. True — мандат есть (записан `installments.adopt_mandate`).
+    Мандата нет (PaymentIntent без него, нет id или его нет в Stripe) — отметка на плане и одно
+    письмо владельцу; Stripe не ответил или отказал иначе — ни отметки, ни письма: повтор в
+    следующем проходе."""
+    from django.db import connection
+
+    from . import installments, notifications
+    from .models import InstallmentCharge
+
+    first = (
+        InstallmentCharge.objects.filter(plan=plan, sequence=1)
+        .only("stripe_payment_intent", "last_error")
+        .first()
+    )
+    if first is not None and first.last_error == installments.NO_MANDATE:
+        return False  # уже решено: владелец знает, доли — вручную
+    intent = first.stripe_payment_intent if first is not None else ""
+    customer_id = payment_method_id = ""
+    if intent:
+        if calls[0] >= MANDATE_CALLS_MAX:
+            return False
+        calls[0] += 1
+        try:
+            customer_id, payment_method_id = connect.mandate_from_payment_intent(
+                connect_id=connect_id, payment_intent=intent
+            )
+        except stripe.error.InvalidRequestError:
+            pass  # PaymentIntent на аккаунте нет — мандата не будет
+        except stripe.error.StripeError as exc:
+            logger.warning(
+                "event installment plan %s (schema=%s): mandate not read, retry next pass: %s",
+                plan.pk,
+                connection.schema_name,
+                type(exc).__name__,
+            )
+            return False
+    if customer_id and payment_method_id:
+        installments.adopt_mandate(plan, customer_id, payment_method_id)
+        return True
+    logger.warning(
+        "event installment plan %s (schema=%s): no mandate — owner notified, manual collection",
+        plan.pk,
+        connection.schema_name,
+    )
+    if installments.mark_no_mandate(plan):
+        notifications.enqueue_installment_no_mandate(plan)
+    return False
 
 
 #: FB-33 25a: «Stripe не ответил» — списание могло пройти (обрыв, таймаут, 409 повтора,

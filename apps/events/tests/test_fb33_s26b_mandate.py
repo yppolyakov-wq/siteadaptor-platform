@@ -20,7 +20,6 @@ from apps.events.models import Event
 from apps.events.services import book_ticket
 
 pytestmark = pytest.mark.django_db
-TODO_26B = pytest.mark.xfail(strict=True, reason="26b — до кода")
 ROOT = Path(__file__).resolve().parents[3]
 
 
@@ -55,7 +54,6 @@ def _run(read=None, side_effect=None):
     return result, m_read, m_chg, m_mail
 
 
-@TODO_26B
 def test_mandate_read_once_per_plan_then_charges():
     plan = _plan()
     result, m_read, m_chg, m_mail = _run(read=("cus_9", "pm_9"))
@@ -67,7 +65,6 @@ def test_mandate_read_once_per_plan_then_charges():
     m_mail.assert_not_called()
 
 
-@TODO_26B
 def test_no_mandate_mails_owner_once_and_stops_reading():
     plan = _plan()
     _r, m_read, m_chg, m_mail = _run(read=("", ""))
@@ -83,7 +80,6 @@ def test_no_mandate_mails_owner_once_and_stops_reading():
     m_mail2.assert_not_called()
 
 
-@TODO_26B
 def test_first_charge_without_intent_mails_without_stripe_call():
     plan = _plan(pi="")
     _r, m_read, m_chg, m_mail = _run(read=("cus_9", "pm_9"))
@@ -93,7 +89,6 @@ def test_first_charge_without_intent_mails_without_stripe_call():
     assert m_mail.call_args.args[0].pk == plan.pk
 
 
-@TODO_26B
 def test_invalid_request_is_no_mandate():
     _plan()
     err = stripe.error.InvalidRequestError("No such payment_intent", param="id")
@@ -102,7 +97,6 @@ def test_invalid_request_is_no_mandate():
     m_mail.assert_called_once()
 
 
-@TODO_26B
 @pytest.mark.parametrize(
     "err",
     [
@@ -123,7 +117,6 @@ def test_stripe_no_answer_neither_mail_nor_write(err):
     assert plan.charges.get(sequence=1).last_error == ""
 
 
-@TODO_26B
 def test_mandate_calls_capped_per_pass():
     _plan(email="a@test.de")
     _plan(email="b@test.de")
@@ -132,7 +125,6 @@ def test_mandate_calls_capped_per_pass():
     assert m_read.call_count == 1
 
 
-@TODO_26B
 def test_adopt_mandate_writes_only_empty():
     plan = _plan()
     assert installments.adopt_mandate(plan, "cus_1", "pm_1") is True
@@ -141,7 +133,6 @@ def test_adopt_mandate_writes_only_empty():
     assert (plan.stripe_customer_id, plan.stripe_payment_method_id) == ("cus_1", "pm_1")
 
 
-@TODO_26B
 def test_owner_mail_once_per_plan():
     from apps.events import notifications
 
@@ -159,7 +150,6 @@ def test_owner_mail_once_per_plan():
     assert "Lastschriftmandat" in kw["subject"]
 
 
-@TODO_26B
 def test_ticket_row_shows_no_mandate_line():
     src = (ROOT / "templates/events/event_detail.html").read_text(encoding="utf-8")
     assert "Raten: kein Mandat — bitte manuell kassieren" in src

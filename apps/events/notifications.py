@@ -226,6 +226,35 @@ def enqueue_installment_failed(charge, *, escalate=False):
             )
 
 
+def enqueue_installment_no_mandate(plan):
+    """FB-33 26b: владельцу — у плана рассрочки нет мандата (дочитать из Stripe не вышло),
+    следующие доли автоматически не спишутся. Одно письмо на план (`dedupe_key`)."""
+    schema = connection.schema_name
+    owner = _owner_email(_tenant(schema))
+    if not owner:
+        logger.warning(
+            "installment plan %s (schema=%s): no mandate, owner has no e-mail", plan.pk, schema
+        )
+        return
+    ticket = plan.ticket
+    ctx = {
+        "plan": plan,
+        "ticket": ticket,
+        "event": ticket.event,
+        "customer": ticket.customer,
+        "unsubscribe_url": "",
+    }
+    subject, body, html = _render("installment_no_mandate", ctx)
+    notify(
+        dedupe_key=f"installment-plan:{plan.id}:no-mandate:owner",
+        type="installment_no_mandate_owner",
+        recipient=owner,
+        subject=subject,
+        body=body,
+        html=html,
+    )
+
+
 def enqueue_event_waitlist_available(entry):
     """Письмо «снова frei» записи листа ожидания события (одно на запись, R1)."""
     schema = connection.schema_name

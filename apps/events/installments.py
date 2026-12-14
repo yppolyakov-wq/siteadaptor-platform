@@ -146,6 +146,44 @@ def create_plan(ticket, *, payment_intent="", customer_id="", payment_method_id=
     return plan
 
 
+#: FB-33 26b: отметка на первой (оплаченной) доле плана — мандат дочитать не вышло, владельцу
+#: написали; суточный проход больше не читает Stripe по этому плану.
+NO_MANDATE = "no-mandate"
+
+
+def adopt_mandate(plan, customer_id: str, payment_method_id: str) -> bool:
+    """FB-33 26b: единственный писатель дочитанного мандата — только в ПУСТОЙ (условный
+    `update`: вебхук или параллельный проход могли записать раньше). True — записали сейчас."""
+    from django.utils import timezone
+
+    from .models import InstallmentPlan
+
+    if not (customer_id and payment_method_id):
+        return False
+    done = InstallmentPlan.objects.filter(pk=plan.pk, stripe_customer_id="").update(
+        stripe_customer_id=customer_id,
+        stripe_payment_method_id=payment_method_id,
+        updated_at=timezone.now(),
+    )
+    if done:
+        plan.stripe_customer_id = customer_id
+        plan.stripe_payment_method_id = payment_method_id
+    return bool(done)
+
+
+def mark_no_mandate(plan) -> bool:
+    """FB-33 26b: отметить план «мандата нет» (на первой доле). True — отметили сейчас."""
+    from django.utils import timezone
+
+    from .models import InstallmentCharge
+
+    return bool(
+        InstallmentCharge.objects.filter(plan=plan, sequence=1)
+        .exclude(last_error=NO_MANDATE)
+        .update(last_error=NO_MANDATE, updated_at=timezone.now())
+    )
+
+
 def mark_charge_paid(charge, payment_intent=""):
     """R10c: отметить долю оплаченной; при полной оплате — завершить план + билет.
 

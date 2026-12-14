@@ -1,0 +1,3 @@
+{% load i18n %}{% blocktrans with ticket=ticket.reference_code %}Für das Ticket {{ ticket }} liegt kein Lastschriftmandat vor. Folgeraten werden nicht automatisch eingezogen — bitte manuell kassieren.{% endblocktrans %}
+
+{{ event.title }} · {{ customer.name }}
