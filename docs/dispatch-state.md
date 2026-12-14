@@ -255,3 +255,5 @@
 - 26-A2 извещена: отчёт — №10. Ждём отчёт 26-A2 → CI верхушки → волна B.
 - №9 переслал в 26-A2 итоги трёх ревью волны A (0 CRIT/HIGH; 4 MEDIUM по мандату рассрочки 26b; LOW → roadmap): разобрать находки + один проверочный круг по правкам. Отчёт — №10.
 - 26-A2 ОТЧЁТ: верхушка `claude/fb33-stack26` @ `202e116` (правки CI g3 dsgvo-реестр 385f050, сканеры preflight ec896fd, MEDIUM×4 мандат 26b 6cc3a20/3381cca, проверочный круг MEDIUM×2 → 1f26e3f; LOW → roadmap 26b-mandate-tails, 26c-portal-rule; ops-строка Stripe в billing-stripe-setup.md). 26-A2 5,74 $. CI run 49270177812 — ждём (фоновый цикл №10).
+- CI 202e116 run 49270177812 SUCCESS (g1/g2/g3, проверено №10), FF от main ок. Волна A принята.
+- Запущена волна B (26d,e,f,h,i) `session_01L61ZS3kfXd7w8tjoBstaTh` от 202e116, ветка `claude/fb33-stack26`, передача → docs/fb33-stack26-waveB-handoff-2026-12-14.md. Отчёт №10.
