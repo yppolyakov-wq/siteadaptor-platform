@@ -6,7 +6,9 @@ PreToolUse-перехватчик на Bash. Команда, которая пи
 в облачных сессиях запрос владельцу не показывает (проверено 2026-12-02), поэтому отказ
 снимается только явной отметкой в самой команде: `OWNER_SAID_SVODI=1 git push origin HEAD:main`.
 Отметка — заявление сессии «владелец написал „своди“ на этот свод»; владелец видит её
-строкой в ленте. Остальные команды проходят без ответа; сбой разбора работу не блокирует.
+строкой в ленте. T-46 / T-46.6: решает журнал сессии — «своди» владельца пропускает и без отметки, без слова
+отказ и с отметкой; отметка — запасной путь, когда журнал не прочитать; агенту-исполнителю — отказ всегда.
+Остальные команды проходят без ответа; сбой разбора работу не блокирует.
 """
 
 import json
@@ -33,7 +35,7 @@ NO_WORD = (
     "перехватчик читает ленту сессии). Отметка — не разрешение. Остановитесь и спросите владельца; свод — "
     "после его сообщения «своди»."
 )
-CONFIRMED = "Свод в main: сессия заявляет, что владелец написал «своди» на этот свод (T-27)."
+CONFIRMED = "Свод в main: по слову владельца «своди» (журнал сессии или отметка при нечитаемом журнале, T-46.6)."
 _RAW_PUSH = re.compile(
     r"git\s[^\n;&|]*?\bpush\b[^\n;&|]*?[\s:+](?:refs/heads/)?main(?=[\s\"';&|)]|$)"
 )
@@ -124,6 +126,26 @@ def writes_to_main(command):
     return verdict
 
 
+AGENT = (
+    "Отказ: агент-исполнитель пишет в main. Свод в main делает только сессия-координатор по слову владельца "
+    "«своди» (T-27, T-46.6): остановись и сообщи координатору."
+)
+
+
+def judge(marked: bool, payload: dict) -> tuple[bool, str]:
+    """(пропустить ли запись в main, причина отказа). T-46.6: слово «своди» в журнале — разрешение и без
+    отметки (её не нужно ставить себе в команду); журнал не прочитать (None) — запасной путь по отметке;
+    слова нет — отказ и с отметкой; агенту-исполнителю — отказ всегда."""
+    if payload.get("agent_id"):
+        return False, AGENT
+    word = owner_word.said(str(payload.get("transcript_path") or ""), "svodi")
+    if word:
+        return True, ""
+    if word is False:
+        return False, NO_WORD if marked else REASON
+    return marked, REASON
+
+
 def main():
     try:
         payload = json.load(sys.stdin)
@@ -133,9 +155,7 @@ def main():
     verdict = writes_to_main(command) if isinstance(command, str) else None
     if verdict is None:
         return
-    reason = REASON
-    if verdict and owner_word.said(str(payload.get("transcript_path") or ""), "svodi") is False:
-        verdict, reason = False, NO_WORD
+    verdict, reason = judge(verdict, payload)
     if verdict:
         answer = {"systemMessage": CONFIRMED}
     else:

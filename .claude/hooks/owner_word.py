@@ -4,7 +4,10 @@
 сторожа пересчитан «по решению владельца», которого не было). Настоящее сообщение владельца в журнале
 сессии — запись `type: user` с `origin.kind == "human"`; отчёты субагентов (`peer`), уведомления задач и
 вывод команд к ним не относятся. Ответ владельца в диалоге вопроса (AskUserQuestion: запись с
-`toolUseResult.answers`) — тоже его слово (T-46.1: так был разрешён пересчёт в стопке 22). Считается
+`toolUseResult.answers`) — тоже его слово (T-46.1: так был разрешён пересчёт в стопке 22). Сообщение,
+присланное посреди хода, Claude Code пишет вложением `type: attachment` с `attachment.type == "queued_command"`
+(текст — `attachment.prompt`); оно — слово владельца только с `attachment.origin.kind == "human"` (T-46.6: в 26-C
+«эталоны меняй» посреди хода не засчитано). Запись очереди `queue-operation` источника не несёт — не слово. Считается
 только ПОСЛЕДНЕЕ слово владельца: слово, после которого
 он написал другое, относилось к прежнему шагу.
 
@@ -42,7 +45,10 @@ HINT = {"svodi": "своди", "etalon": "эталоны меняй", "dalshe": 
 
 
 def _text(row: dict) -> str:
-    content = (row.get("message") or {}).get("content")
+    return _blocks((row.get("message") or {}).get("content"))
+
+
+def _blocks(content) -> str:
     if isinstance(content, str):
         return content
     if isinstance(content, list):
@@ -65,6 +71,18 @@ def _dialog(row: dict) -> list[tuple[str, str]] | None:
     return [(str(q), str(a)) for q, a in answers.items()]
 
 
+def _queued_human(row: dict) -> str | None:
+    """Текст сообщения владельца, доставленного посреди хода; None — запись не такая (T-46.6)."""
+    att = row.get("attachment")
+    if row.get("type") != "attachment" or row.get("isSidechain") or row.get("isMeta"):
+        return None
+    if not isinstance(att, dict) or att.get("type") != "queued_command" or att.get("isMeta"):
+        return None
+    if (att.get("origin") or {}).get("kind") != "human":
+        return None
+    return _blocks(att.get("prompt"))
+
+
 def _owner_row(line: str):
     if '"human"' not in line and '"answers"' not in line:
         return None
@@ -76,6 +94,9 @@ def _owner_row(line: str):
         return None
     if row.get("type") == "user" and (row.get("origin") or {}).get("kind") == "human":
         return "text", _text(row)
+    queued = _queued_human(row)
+    if queued is not None:
+        return "text", queued
     pairs = _dialog(row)
     return ("dialog", pairs) if pairs is not None else None
 
