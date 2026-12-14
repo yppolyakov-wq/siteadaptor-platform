@@ -15,6 +15,8 @@
 - состояние Onboarding-Wizard (тот же JSON) сохраняем.
 """
 
+import copy
+
 from django.utils.translation import gettext_lazy as _
 
 from apps.core import page_presets
@@ -2188,6 +2190,10 @@ def _apply_bundle_axes(config: dict, over: dict) -> None:
         # FB-33 26e (24B-2): сортировка КОПИЕЙ и выравнивание переводов C-блоков ДО замены
         # списка (контракт `realign_block_overlays`) — иначе оверлей, позиционный, садится на чужие
         ordered = sorted(config["sections"], key=lambda row: rank.get(row["key"], len(rank)))
+        # ревью 26e (HIGH): `realign` правит оверлей на месте, а превью (`apply_preview_bundle`, GET)
+        # копирует конфиг поверхностно — без отвязки переписались бы переводы тенанта/сессии
+        if isinstance(config.get("i18n"), dict):
+            config["i18n"] = copy.deepcopy(config["i18n"])
         siteconfig.realign_block_overlays(config, new_sections=ordered)
         config["sections"] = ordered
     # DL-3: страничные пресеты ST-2 — сборка красит и «О нас»/корзину, не только
