@@ -212,3 +212,28 @@ def test_27f_vat_rate_garbage_keeps_default(raw):
 
 def test_form_error_names_two_decimals():
     assert "höchstens 2 Nachkommastellen" in str(money.FORM_ERROR)
+
+
+# --- ревью 27-B (django/silent-failure): минус-строка сметы, qty «0», потолок EK ---------
+
+
+def test_27e_review_job_negative_line_is_saved_and_resaved():
+    """Строка «Rabatt −50» законна (как в счёте, `allow_negative`): не ошибка формы, и смета с
+    уже записанной минус-строкой сохраняется снова."""
+    job, req = _save_lines(line_qty_1="1", line_price_1="-50")
+    assert not _errors(req) and job.lines.get().unit_price == Decimal("-50")
+
+
+def test_27e_review_job_zero_qty_is_not_one():
+    job, _ = _save_lines(line_qty_1="0", line_price_1="10")
+    assert job.lines.get().qty == Decimal("0.01")  # как раньше — нижний кламп, не 1
+
+
+def test_27e_review_job_cost_over_field_is_form_error_not_500():
+    job, req = _save_lines(line_qty_1="1", line_price_1="10", line_cost_1="1000000")
+    assert _errors(req) and not job.lines.exists()
+
+
+def test_27e_review_form_error_is_general():
+    """Текст годится и для минуса/потолка, а не только для лишних знаков."""
+    assert "gültigen Betrag" in str(money.FORM_ERROR)
