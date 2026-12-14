@@ -323,3 +323,4 @@
 - Запущена волна A `session_01L61ZS24PqQAjJGdHWg6Tm8` от e8968b1, ветка `claude/fb33-stack28` (28a, 28b). «Эталоны меняй» владелец пишет в ЕЁ ленте, когда она остановится на шаге эталонов. Отчёт №11.
 - 28-A ОТЧЁТ (потолок 180): `0507c8a` — P0 c97053e/db7ecd9, 28a 42a4ebe (nonce, эталонов 0), 28b a1fe18a; preflight --slice 1503 ✓. Ревью a11y 0 CRIT/HIGH, MEDIUM M1–M3 не исправлены; django/security/стенд не дошли. Эталоны 28b (56) не пересняты. Передача `docs/fb33-s28-waveA-handoff-2026-12-14.md`. CI плана 40fc698 run 49398962323 SUCCESS; e8968b1 run 49402886226 идёт; 0507c8a run 49405448872 (ожидаемо красный по эталонам 28b).
 - Запущена 28-A2 (доводка A: M1–M3, ревью django/security, стенд, эталоны после «эталоны меняй» владельца в ЕЁ ленте). Отчёт №11.
+- 28-A доп.: security по 28a 0 CRIT/HIGH; LOW-1 (замки nonce), LOW-2 (roadmap DSGVO fail-open), MEDIUM tg_start/owner_start → 28c — переслано 28-A2.
