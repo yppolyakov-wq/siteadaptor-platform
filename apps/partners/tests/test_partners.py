@@ -10,6 +10,7 @@ from django.contrib.sessions.middleware import SessionMiddleware
 from django.test import RequestFactory
 
 from apps.billing import services as billing_services
+from apps.billing.tests.platform_fake import patch_platform
 from apps.partners.models import Partner
 from apps.partners.views import dashboard
 from apps.tenants.services import _new_tenant
@@ -117,7 +118,7 @@ def _capture_checkout(monkeypatch):
         captured.update(kw)
         return {"url": "https://checkout/sub"}
 
-    monkeypatch.setattr(stripe.checkout.Session, "create", _create)
+    patch_platform(monkeypatch, checkout=_create)
     return captured
 
 
@@ -244,7 +245,7 @@ def test_checkout_falls_back_when_coupon_invalid(monkeypatch):
             raise stripe.error.InvalidRequestError("No such coupon", param="discounts")
         return {"url": "https://checkout/sub"}
 
-    monkeypatch.setattr(stripe.checkout.Session, "create", _create)
+    patch_platform(monkeypatch, checkout=_create)
     partner = _partner(reward_kind=Partner.REWARD_CLIENT_DISCOUNT, stripe_coupon_id="coup_dead")
     tenant = TenantFactory(partner=partner, stripe_customer_id="cus_1")
     url = billing_services.create_checkout_session(

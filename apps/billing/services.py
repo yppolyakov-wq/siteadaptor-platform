@@ -5,37 +5,55 @@ CI нет). Состояние подписки живёт на Tenant (см. st
 смена статуса — только через SM.apply().
 """
 
+import logging
+
 import stripe
 from django.conf import settings
 
 from apps.tenants.models import Tenant
 
+from . import connect
+from .connect import _val
 from .plans import modules_for_tier
 from .state_machine import ACTIVE, PAST_DUE, SubscriptionSM
 
+logger = logging.getLogger(__name__)
+
+
+def _url(session) -> str:
+    """Адрес страницы Stripe из ответа SDK; без адреса — отказ Stripe-исключением
+    (вызывающие ловят `StripeError`), а не `None` в редирект."""
+    url = _val(session, "url")
+    if not url:
+        raise stripe.error.APIError("Stripe session without url")
+    return url
+
 
 def _client():
-    """Stripe SDK с секретным ключом (test/live по STRIPE_LIVE_MODE)."""
-    stripe.api_key = (
-        settings.STRIPE_LIVE_SECRET_KEY
-        if settings.STRIPE_LIVE_MODE
-        else settings.STRIPE_TEST_SECRET_KEY
-    )
-    return stripe
+    """FB-33 27c: клиент платформы с таймаутом и ограниченными повторами
+    (`connect._platform_client`), а не общий `stripe.*` с глобальным `api_key`.
+    Ответы — объекты SDK (`StripeObject`, без `.get`): поля читать `connect._val`."""
+    return connect._platform_client()
 
 
 def ensure_stripe_customer(tenant: Tenant) -> str:
     """Вернуть stripe_customer_id, создав Stripe Customer при отсутствии."""
     if tenant.stripe_customer_id:
         return tenant.stripe_customer_id
-    customer = _client().Customer.create(
-        email=tenant.public_email or tenant.owner_email or None,
-        name=tenant.name,
-        metadata={"tenant_id": str(tenant.id), "schema": tenant.schema_name},
-    )
-    tenant.stripe_customer_id = customer["id"]
+    params = {
+        "name": tenant.name,
+        "metadata": {"tenant_id": str(tenant.id), "schema": tenant.schema_name},
+    }
+    email = tenant.public_email or tenant.owner_email
+    if email:
+        params["email"] = email
+    customer = _client().v1.customers.create(params=params)
+    customer_id = _val(customer, "id")
+    if not customer_id:
+        raise stripe.error.APIError("Stripe customer without id")
+    tenant.stripe_customer_id = customer_id
     tenant.save(update_fields=["stripe_customer_id", "updated_at"])
-    return customer["id"]
+    return customer_id
 
 
 def _partner_discounts(tenant: Tenant) -> dict:
@@ -72,18 +90,25 @@ def create_checkout_session(tenant: Tenant, *, success_url: str, cancel_url: str
         # Скидка партнёра — best-effort (ревью D3): протухший/чужого режима
         # coupon-id не должен ронять revenue-путь — ретрай без скидки.
         try:
-            return _client().checkout.Session.create(**kwargs, **discounts)["url"]
+            session = _client().v1.checkout.sessions.create(params={**kwargs, **discounts})
+            return _url(session)
         except stripe.error.InvalidRequestError:
-            pass
-    session = _client().checkout.Session.create(**kwargs)
-    return session["url"]
+            logger.warning(
+                "billing: partner coupon refused, checkout without discount tenant=%s",
+                tenant.pk,
+                exc_info=True,
+            )
+    session = _client().v1.checkout.sessions.create(params=kwargs)
+    return _url(session)
 
 
 def create_billing_portal_session(tenant: Tenant, *, return_url: str) -> str:
     """Customer Portal (карта/отмена/инвойсы). Возвращает URL портала."""
     customer_id = ensure_stripe_customer(tenant)
-    session = _client().billing_portal.Session.create(customer=customer_id, return_url=return_url)
-    return session["url"]
+    session = _client().v1.billing_portal.sessions.create(
+        params={"customer": customer_id, "return_url": return_url}
+    )
+    return _url(session)
 
 
 def create_usage_invoice_item(
@@ -98,14 +123,19 @@ def create_usage_invoice_item(
     # SM11 (ревью): позиция создаётся в Stripe ДО записи UsageFeeRecord; сбой между ними
     # раньше давал вторую позицию на следующем проходе. Ключ идемпотентности на
     # (бизнес, описание периода) — Stripe вернёт ту же позицию.
-    item = _client().InvoiceItem.create(
-        customer=customer_id,
-        amount=amount_cents,
-        currency=currency,
-        description=description,
-        idempotency_key=f"usage-fee:{tenant.pk}:{description}",
+    item = _client().v1.invoice_items.create(
+        params={
+            "customer": customer_id,
+            "amount": amount_cents,
+            "currency": currency,
+            "description": description,
+        },
+        options={"idempotency_key": f"usage-fee:{tenant.pk}:{description}"},
     )
-    return item["id"]
+    item_id = _val(item, "id")
+    if not item_id:
+        raise stripe.error.APIError("Stripe invoice item without id")
+    return item_id
 
 
 def create_featured_checkout_session(
@@ -145,26 +175,28 @@ def create_featured_checkout_session(
         "source_ref": str(source_ref or ""),
         "days": str(plan.days),
     }
-    session = _client().checkout.Session.create(
-        mode="payment",
-        customer=customer_id,
-        line_items=[
-            {
-                "price_data": {
-                    "currency": "eur",
-                    "unit_amount": plan.amount_cents,
-                    "product_data": {"name": f"Empfehlung {plan.days} Tage – {title}"[:250]},
-                },
-                "quantity": 1,
-            }
-        ],
-        success_url=success_url,
-        cancel_url=cancel_url,
-        client_reference_id=str(tenant.id),
-        metadata=meta,
-        payment_intent_data={"metadata": meta},
+    session = _client().v1.checkout.sessions.create(
+        params=dict(
+            mode="payment",
+            customer=customer_id,
+            line_items=[
+                {
+                    "price_data": {
+                        "currency": "eur",
+                        "unit_amount": plan.amount_cents,
+                        "product_data": {"name": f"Empfehlung {plan.days} Tage – {title}"[:250]},
+                    },
+                    "quantity": 1,
+                }
+            ],
+            success_url=success_url,
+            cancel_url=cancel_url,
+            client_reference_id=str(tenant.id),
+            metadata=meta,
+            payment_intent_data={"metadata": meta},
+        )
     )
-    return session["url"]
+    return _url(session)
 
 
 def apply_featured_purchase(

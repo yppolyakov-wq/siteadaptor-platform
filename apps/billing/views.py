@@ -5,6 +5,7 @@
 gated-статусе (см. middleware), чтобы владелец мог оплатить.
 """
 
+import logging
 import secrets
 
 import stripe
@@ -19,6 +20,8 @@ from django.utils.translation import pgettext_lazy
 from django.views.decorators.http import require_POST
 
 from . import connect, services
+
+logger = logging.getLogger(__name__)
 
 
 @login_required
@@ -148,6 +151,10 @@ def payments_callback(request):
     try:
         account_id = connect.complete_oauth(code)
     except stripe.error.StripeError:
+        # FB-33 27c (план 27k): отказ/недоступность Stripe не глотать молча.
+        logger.warning(
+            "billing: Stripe OAuth exchange failed tenant=%s", request.tenant.pk, exc_info=True
+        )
         messages.error(request, _("Could not connect Stripe — please try again."))
         return redirect("billing-payments")
     tenant = request.tenant

@@ -81,11 +81,6 @@ def _val(obj, key: str):
         return None
 
 
-def _client():
-    stripe.api_key = _secret()
-    return stripe
-
-
 def is_connect_configured() -> bool:
     """Готов ли Connect: есть client_id платформы и секретный ключ Stripe."""
     return bool(getattr(settings, "STRIPE_CONNECT_CLIENT_ID", "")) and bool(_secret())

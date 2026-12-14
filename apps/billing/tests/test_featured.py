@@ -4,11 +4,11 @@ import uuid
 from datetime import timedelta
 
 import pytest
-import stripe
 from django.utils import timezone
 
 from apps.aggregator.models import AggregatorListing
 from apps.billing import featured, services
+from apps.billing.tests.platform_fake import patch_platform
 from apps.tenants.tests.factories import TenantFactory
 
 pytestmark = pytest.mark.django_db
@@ -71,7 +71,7 @@ def test_create_featured_checkout_builds_payment_session(monkeypatch):
         captured.update(kw)
         return {"url": "https://checkout/featured"}
 
-    monkeypatch.setattr(stripe.checkout.Session, "create", _create)
+    patch_platform(monkeypatch, checkout=_create)
     promo_id = str(uuid.uuid4())
     url = services.create_featured_checkout_session(
         tenant,
@@ -97,7 +97,7 @@ def test_create_featured_checkout_builds_payment_session(monkeypatch):
 
 def test_create_featured_checkout_rejects_unknown_plan(monkeypatch):
     tenant = TenantFactory(stripe_customer_id="cus_1")
-    monkeypatch.setattr(stripe.checkout.Session, "create", lambda **kw: {"url": "x"})
+    patch_platform(monkeypatch, checkout=lambda **kw: {"url": "x"})
     with pytest.raises(ValueError):
         services.create_featured_checkout_session(
             tenant,
@@ -252,7 +252,7 @@ def test_checkout_metadata_carries_kind_and_ref(monkeypatch, settings):
         captured.update(kw)
         return {"url": "https://stripe.test/session"}
 
-    monkeypatch.setattr(stripe.checkout.Session, "create", _create)
+    patch_platform(monkeypatch, checkout=_create)
     tenant = TenantFactory.build(schema_name="t1")
     url = services.create_featured_checkout_session(
         tenant,
