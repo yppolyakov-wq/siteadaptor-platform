@@ -301,3 +301,4 @@
 - Владелец: «По рекомендации» — 11 вопросов §3 стопки 27. 27-0 4,95 $. Запущена волна A `session_01L61ZS5JUEurfcba5WKg1bN` от s27-plan 91738cf, ветка `claude/fb33-stack27`. CI плана run 49354120842 шёл. Отчёт №10.
 - 27-A ОТЧЁТ (потолок 180): `claude/fb33-stack27` @ b5af5cb — P0, 27a, 27b сделаны; 27c/27d нет; гейт и ревью не доиграли. Расход н/д. CI run 49356793496 шёл. Запущена 27-A2 `session_01L61ZS5Y3pHRy4sXXRrXHUm` (27c, 27d, гейт, ревью 27a–d, docs). Отчёт №10.
 - 27-A2 ОТЧЁТ: `c7da4fa` (27c 9a8a60e/4395fa7/b1a34b2; 27d e4369d2/2e75a05; ревью 0 CRIT/HIGH, 6 MEDIUM → 5cde8a6/0c3ecd4; roadmap 27c-checkout-500, 27d-dup-chain). CI b5af5cb run 49356793496 success. 27-A2 ≈4,54 $. CI c7da4fa run 49360689563 — фоновый цикл.
+- CI c7da4fa run 49360689563 SUCCESS (проверено №10) — волна A принята. Запущена волна B `session_01L61ZS37ZbzeyU8pnmr8vyx` (27e, 27f). Отчёт №10.
