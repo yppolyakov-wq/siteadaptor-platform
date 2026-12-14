@@ -1017,7 +1017,7 @@
         <span class="bld-ab-sep"></span>
         <button type="button" data-ab="up" class="stu-struct" title="{% trans 'Move up' %}" aria-label="{% trans 'Move up' %}">▲</button>
         <button type="button" data-ab="down" class="stu-struct" title="{% trans 'Move down' %}" aria-label="{% trans 'Move down' %}">▼</button>
-        <button type="button" data-ab="vis" class="stu-struct" title="{% trans 'Visible' %}" aria-label="{% trans 'Visible' %}">👁</button>
+        <button type="button" data-ab="vis" class="stu-struct" title="{% trans 'Visible' %}" aria-label="{% trans 'Visible' %}" aria-pressed="true">👁</button>
         <span class="bld-ab-sep"></span>
         <button type="button" data-ab="quick" data-quick="layout" title="{% trans 'Layout' %}">{% trans "Raster" %} ▾</button>
         <button type="button" data-ab="quick" data-quick="style" title="{% trans 'Display style' %}">{% trans "Stil" %} ▾</button>
@@ -4299,7 +4299,14 @@ UC6-6g: внутренний скролл + кламп у нижнего кра�
       var b = barBtn(pair[0]);
       if (b) b.hidden = !pair[1];
     });
-    if (box) { var vb = barBtn("vis"); if (vb) vb.textContent = box.checked ? "👁" : "🙈"; }
+    // FB-33 26h (24B-6): плашка одна на все блоки — состояние кнопки при каждом выборе и клике
+    if (box) {
+      var vb = barBtn("vis");
+      if (vb) {
+        vb.textContent = box.checked ? "👁" : "🙈";
+        vb.setAttribute("aria-pressed", box.checked ? "true" : "false");
+      }
+    }
     // STU-13: имя блока на плашке — берём подпись из строки блока (там она уже переведена
     // и учитывает CBLOCK_LABELS); FB-33 24g: иначе подпись «+ Block», иначе «Block» — не техключ.
     var nameEl = actionBar.querySelector('[data-ab="name"]');
