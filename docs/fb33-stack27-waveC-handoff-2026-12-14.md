@@ -27,7 +27,26 @@
   AST-сторож `apps/core/tests/test_fb33_s27k_checkout_log.py`.
 
 ## Ревью
-REVIEW_PLACEHOLDER
+Один круг (django-reviewer, security-reviewer, silent-failure-hunter): **0 CRITICAL / 0 HIGH / 6 MEDIUM** — все закрыты
+замком и правкой (коммиты «ревью 27-C»): пачки purge от последнего pk (было — пересканирование на каждую пачку);
+`logger.exception`/`exc_info=True` в соседних обработчиках `StripeError` (booking ×2, events ×3) → `log_checkout_error`,
+сторож запрещает `exc_info`/`.exception`; orders — свой WARNING → общий хелпер; постоянные сбои Stripe (ключ, права
+Connect, неверный запрос) — ERROR, временные (сеть, лимит, 5xx) — WARNING; `code_prefix` не режет pk-фолбэк. LOW —
+roadmap `27g/27k-low`. Строки — `docs/skill-feedback.md` (4).
 
 ## Не доиграло
-GATE_PLACEHOLDER
+- Гейт `preflight --slice` (до правок ревью): 6788 passed, 1 failed — `test_fb33_s27h_inbox::test_dsgvo_map_names_anonymous_thread`
+  (в карте «Анонимный» с заглавной) — формулировка поправлена, **повторно не прогнан** (потолок контекста сессии).
+- После правок ревью — только поимённые прогоны (831 passed по notifications, booking, events 27d/27j/KA-H8, crm 27g;
+  `test_fb33_s27k_checkout_log` 20 passed; `test_fb33_s21i_event_over -k stripe_failure` 2 passed); полный — CI.
+- Локально, как в волне B, падают без правок волны C: `events/test_fb33_e1_review_fixes` ×2, `test_fb33_s21i_event_over`
+  (переводы en/tr) — среда (.mo).
+- `plan_check --verify` после переразбивки коммитов ревью по срезам — **не перепроверен**; файлы, добавленные срезам
+  (`--add`), вписаны в строки плана.
+- build-log и task-catalog **не обновлены** (потолок контекста) — дописать при закрытии стопки: строка «FB-33 / 27-C»
+  (27g–27k, ветка `claude/fb33-stack27`, без миграций) и запись build-log по этой передаче.
+
+## Что знать закрытию стопки
+- `connect.log_checkout_error(kind, pk, exc)` — единая точка лога сбоя Stripe-оплаты на витрине (в `project-memory.md` §3).
+- `dsgvo.Blocker(str)` — причина блокера с `url`/`view_name`; экран DSGVO фильтрует ссылку по `view_perms`.
+- Отступ от плана в 27k (без `exc_info`) и 10 мест вместо 7 (+ events ×3 и booking ×2 по ревью) — в карту денег.
