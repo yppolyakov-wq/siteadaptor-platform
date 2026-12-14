@@ -41668,3 +41668,27 @@ msgstr "The offer has no expiry date — please withdraw it in the conversation.
 #. FB-33 стопка 27 — 27e/27f: ошибка формы суммы (мусор, лишние знаки), apps/core/money.py::FORM_ERROR
 msgid "Bitte einen gültigen Betrag angeben (z. B. 25,00, höchstens 2 Nachkommastellen)."
 msgstr "Please enter a valid amount (e.g. 25.00, at most 2 decimal places)."
+
+#. FB-33 стопка 28 — якорь блока строк стопки (T-70)
+msgid "fb33-stack-anchor-s28"
+msgstr "fb33-stack-anchor-s28"
+
+#. FB-33 стопка 28 — 28b: кнопка паузы обратного отсчёта (WCAG 2.2.2)
+msgid "Zeitanzeige anhalten"
+msgstr "Pause timer"
+
+#. FB-33 стопка 28 — 28b: кнопка продолжения обратного отсчёта (WCAG 2.2.2)
+msgid "Zeitanzeige fortsetzen"
+msgstr "Resume timer"
+
+#. FB-33 стопка 28 — 28f: редактор меню без JS
+msgid "Zum Bearbeiten des Menüs wird JavaScript benötigt."
+msgstr "JavaScript is required to edit the menu."
+
+#. FB-33 стопка 28 — 28h: патч фото Студии без файла
+msgid "Kein Bild ausgewählt."
+msgstr "No image selected."
+
+#. FB-33 стопка 28 — 28h: патч фото Студии — блок удалён в другой вкладке
+msgid "Block nicht mehr vorhanden — Seite neu laden."
+msgstr "Block no longer exists — reload the page."

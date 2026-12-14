@@ -42074,3 +42074,27 @@ msgstr "Пропозиція не має терміну дії — відкли�
 #. FB-33 стопка 27 — 27e/27f: ошибка формы суммы (мусор, лишние знаки), apps/core/money.py::FORM_ERROR
 msgid "Bitte einen gültigen Betrag angeben (z. B. 25,00, höchstens 2 Nachkommastellen)."
 msgstr "Вкажіть коректну суму (наприклад, 25,00, не більше 2 знаків після коми)."
+
+#. FB-33 стопка 28 — якорь блока строк стопки (T-70)
+msgid "fb33-stack-anchor-s28"
+msgstr "fb33-stack-anchor-s28"
+
+#. FB-33 стопка 28 — 28b: кнопка паузы обратного отсчёта (WCAG 2.2.2)
+msgid "Zeitanzeige anhalten"
+msgstr "Зупинити відлік часу"
+
+#. FB-33 стопка 28 — 28b: кнопка продолжения обратного отсчёта (WCAG 2.2.2)
+msgid "Zeitanzeige fortsetzen"
+msgstr "Продовжити відлік часу"
+
+#. FB-33 стопка 28 — 28f: редактор меню без JS
+msgid "Zum Bearbeiten des Menüs wird JavaScript benötigt."
+msgstr "Для редагування меню потрібен JavaScript."
+
+#. FB-33 стопка 28 — 28h: патч фото Студии без файла
+msgid "Kein Bild ausgewählt."
+msgstr "Зображення не вибрано."
+
+#. FB-33 стопка 28 — 28h: патч фото Студии — блок удалён в другой вкладке
+msgid "Block nicht mehr vorhanden — Seite neu laden."
+msgstr "Блоку більше немає — перезавантажте сторінку."
