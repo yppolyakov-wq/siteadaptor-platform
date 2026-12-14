@@ -143,6 +143,7 @@
     {% else %}{% trans "Vor Ort zu zahlen" %}{% endif %}
   </p>
   {% if deal_refund_open %}<p class="text-sm text-amber-700 mt-1" data-refund-open>{% trans "Rückerstattung offen — bitte in Stripe prüfen" %}</p>{% endif %}
+  {% if deal_paid_no_email %}<p class="text-sm text-amber-700 mt-1" data-paid-no-email>{% trans "Bezahlt — keine E-Mail-Adresse, Bestätigung nicht gesendet" %}</p>{% endif %}
   {% if t.deposit_cents %}
     <p class="text-xs text-gray-500 mt-1">{% trans "Anzahlung" %}: {{ t.deposit_eur|floatformat:2 }} €</p>
   {% endif %}
