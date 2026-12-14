@@ -211,3 +211,4 @@
 ## Диспетчер №8 `session_01L61ZS5s2L85EoGwNvKbZUf` (с 2026-12-14 ~08:15)
 - CI `claude/s25-tails` @ `ce19587` run 49242163265 — шёл на момент старта (ожидается 1 красный замок agent-guard).
 - s25-tails2 ЗАПУЩЕНА: `session_01L61ZS38fq3iW1cVecWx7hP` от `claude/s25-tails`: замок cd внутри проекта, одно security-ревью T-68.2, LOW `_segments` → roadmap, --slice, push. Отчёт №8.
+- s25-tails2 ПУШНУТА (со слов): `e6b35b7` — замок cd→ROOT (+хардкод пути в t68 → ROOT); security-ревью: 2 CRITICAL + 1 HIGH обхода перехватчика (`$'…'`, раскрытие пути -C/cd, `$'--output=…'`) — красные замки `96bb51f`, правка `e6b35b7`; LOW `_segments` → roadmap; --slice 2635 passed. Третий круг security не гонялся; ревьюер советует единый токенизатор (отказ на непонятном). ≈2,04 $. CI run 49244127989 — ждём.
