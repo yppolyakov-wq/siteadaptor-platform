@@ -572,3 +572,28 @@ def test_t68_3_note_reports_an_unwritable_journal(tmp_path, capsys):
     m._journal_path(str(session)).mkdir(parents=True)  # журнал — папка: open() даёт OSError
     m._note({"transcript_path": str(session)}, "over", "git status")
     assert "agent-guard" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        # ревью T-68.3 HIGH-1: `\d` ловил юникод-цифры — `>&١` для bash имя файла (запись)
+        "echo pwned >&١",
+        "echo pwned >&１",
+        "git status ²>&1",
+        # ревью T-68.3 MEDIUM-1: относительный `-C` проверялся от папки перехватчика, а не оболочки
+        "git -C sub status",
+        "git -C . status",
+    ],
+)
+def test_t68_3_review_refuses(command):
+    assert not _guard().git_only(command)
+
+
+def test_t68_3_shell_dir_outside_the_project_needs_a_cd_first():
+    m = _guard()
+    assert not m.git_only("git status", cwd="/tmp/x")
+    assert not m.git_only("git add -A && cd /tmp && git status", cwd="/tmp/x")
+    assert m.git_only(f"cd {ROOT} && git status", cwd="/tmp/x")
+    assert m.git_only(f"git -C {ROOT} status", cwd="/tmp/x")
+    assert m.git_only("git status", cwd=str(ROOT / "docs"))

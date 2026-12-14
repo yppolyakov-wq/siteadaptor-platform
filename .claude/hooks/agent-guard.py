@@ -300,7 +300,9 @@ def _worker_over(payload: dict):
         path = str(args.get("file_path") or args.get("notebook_path") or "")
         if _docs_path(path):
             return None
-    elif tool not in ("Agent", "Task") and git_only(str(args.get("command") or "")):
+    elif tool not in ("Agent", "Task") and git_only(
+        str(args.get("command") or ""), payload.get("cwd")
+    ):
         return None
     if owner_word.said(str(payload.get("transcript_path") or ""), "dalshe"):
         return None
@@ -419,6 +421,9 @@ _BOUNDARY = frozenset(" \t\n;&|") | {""}
 _DELIM = re.compile(r"[ \t]*(['\"])(\w+)\1")
 _MSG_HEAD = re.compile(r"\$\(cat[ \t]+<<[ \t]*(['\"])(\w+)\1\n")
 _MSG_TAIL = re.compile(r"[ \t\n]*\)\"")
+#: номер дескриптора — только ASCII: `\d` ловил `١`/`１`, а для bash `>&١` — имя файла (ревью T-68.3 HIGH-1)
+_FD = re.compile(r"[0-9]+")
+_DUP = re.compile(r">&[0-9]+")
 
 
 class _Lexer:
@@ -584,10 +589,10 @@ class _Lexer:
     def dup_redirect(self) -> None:
         """Только `N>&M` (`2>&1`): вывод в файл — запись (ревью T-68 HIGH)."""
         if self.chars is not None:
-            if self.quoted or not "".join(self.chars).isdigit():
+            if self.quoted or not _FD.fullmatch("".join(self.chars)):
                 raise _Refuse
             self.chars = None  # номер дескриптора — не аргумент
-        found = re.compile(r">&\d+").match(self.text, self.i)
+        found = _DUP.match(self.text, self.i)
         if not found or self.text[found.end() : found.end() + 1] not in _BOUNDARY:
             raise _Refuse
         self.i = found.end()
@@ -688,7 +693,11 @@ def _git_allowed(words: list[_Word], body=None) -> bool:
     i = 1
     while i < len(words) and words[i].value == "-C" and not words[i].msg:
         path = words[i + 1] if i + 1 < len(words) else None
-        if path is None or path.msg or not _inside_project(path.value):
+        if path is None or path.msg or not os.path.isabs(path.value):
+            return (
+                False  # относительный — от папки оболочки, не перехватчика (ревью T-68.3 MEDIUM-1)
+            )
+        if not _inside_project(path.value):
             return (
                 False  # чужой `.git/config` исполняет fsmonitor/pager/diff.external (ревью T-68.2)
             )
@@ -711,7 +720,7 @@ def _git_allowed(words: list[_Word], body=None) -> bool:
     return False
 
 
-def git_only(command: str) -> bool:
+def git_only(command: str, cwd: str | None = None) -> bool:
     """Только git (сохранить и посмотреть состояние) и безвредные фильтры его вывода; запись файла,
     `git -c` и `--output` — нет (иначе потолок обходится `cat > файл`, ревью T-68 HIGH).
     T-68.1: обычные формы коммита (`cd … && git add … && git commit -F - <<'EOF'`,
@@ -722,6 +731,9 @@ def git_only(command: str) -> bool:
     commands = _lex(command)
     if not commands:
         return False
+    # папка оболочки (`cwd` из payload) вне проекта — `git` без `-C` читал бы чужой `.git/config`, пока
+    # команда сама не сделала `cd` в проект (ревью T-68.3 MEDIUM-1)
+    here = cwd is None or (os.path.isabs(cwd) and _inside_project(cwd))
     for words, body in commands:
         if not words:
             return False
@@ -729,7 +741,8 @@ def git_only(command: str) -> bool:
         if words[0].msg:
             return False
         if head == "git":
-            if not _git_allowed(words, body):
+            pinned = len(words) > 1 and words[1].value == "-C"
+            if not _git_allowed(words, body) or not (here or pinned):
                 return False
             continue
         if body is not None or any(w.msg for w in words):
@@ -739,6 +752,7 @@ def git_only(command: str) -> bool:
                 return False
             if not _inside_project(words[1].value):
                 return False
+            here = True
         elif head not in _FILTERS:
             return False
     return True
@@ -881,7 +895,7 @@ def _decide(payload: dict):
         return None
     now, before = sizes[-1], (sizes[-2] if len(sizes) > 1 else 0)
     if now >= STOP_AT:
-        return None if git_only(command) else ("over", _deny(OVER))
+        return None if git_only(command, payload.get("cwd")) else ("over", _deny(OVER))
     if now >= WARN_AT and (before < WARN_AT or before // BAND != now // BAND):
         return "near", {
             "hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext": NEAR}
