@@ -25448,3 +25448,7 @@ security/silent-failure): тупик в двусторонних прятках,
 
 ## 2026-12-13 — FB-33 стопка 24: закрытие (сессии 24-0, 24-A, 24-B, 24-C)
 - FB-33 стопка 24 — 17 срезов тремя волнами (A витрина a11y/без-JS 24a–24e, B Студия и кабинет 24f–24l, C уборка кода и инструментов 24m–24q) и 24d-required-mark/24e-guarded по слову владельца; ветка `claude/fb33-stack24`, без миграций; передачи §46–§48; к своду в `main` по слову владельца.
+
+## 2026-12-14 — 25a-stripe-get: вебхук Stripe работает с dict
+- Разведка: тезис «каждое подписанное событие → AttributeError → 500» на рантайме не подтвердился — dj-stripe (`INSTALLED_APPS`) в `AppConfig.ready` возвращает `StripeObject` методы `get/items/keys/values/pop/setdefault`. Реальная поломка — тихая: `isinstance(details, dict)` для `customer_details` ложно → `payer_email` в `mark_order_paid` всегда `None` у настоящих событий (замок красный на `main`).
+- Починка: `stripe_webhook` — `construct_event` только проверяет подпись, событие — `json.loads` того же проверенного тела (рекурсивно dict, без зависимости от shim и API SDK; не-объект → 400). Замки `apps/billing/tests/test_25a_stripe_event_dict.py`: настоящая подпись для checkout.session.completed, payment_intent.succeeded, charge.refunded, account.updated (с `account`) → `handle_event` получает чистый dict; адрес плательщика доходит; AST-сторож — результат `construct_event` в `apps/` не читают. Остаток SDK-`.get` — roadmap `25a-stripe-get-rest`; грабля — `docs/pitfalls.md` §1. Без миграций.
