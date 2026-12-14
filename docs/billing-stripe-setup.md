@@ -92,6 +92,11 @@ STRIPE_WEBHOOK_SECRET=whsec_...
   (отдельная подзадача P2.5-fee), в платеже клиента НЕ удерживается.
 
 ## Заметки
+- **Версия API эндпоинтов вебхука (FB-33 26a, ops владельца):** Developers → Webhooks → эндпоинт →
+  «API version» — вписать сюда для обоих эндпоинтов (платформа и Connected accounts): `…` (не сверено).
+  В коде `api_version` не закреплён; с `2025-03-31.basil` `current_period_end` подписки живёт в
+  `items.data[]` — код читает оба формата (`apps/billing/webhooks.py::_period_end`), активная подписка
+  без даты — WARNING в логе, `subscription_ends_at` не трогается. Увидели WARNING — сверить версию здесь.
 - Вебхук-эндпоинт живёт на основном домене (public-схема), не на субдомене:
   `https://siteadaptor.de/stripe/webhook/`. Должен быть доступен по HTTPS (Caddy).
 - **Live:** создать Product/Price в Live mode, затем `STRIPE_LIVE_MODE=True`,
