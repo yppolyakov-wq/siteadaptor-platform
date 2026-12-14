@@ -423,6 +423,16 @@ def test_worker_session_over_the_ceiling_may_commit_the_handover(tmp_path, child
         "git --git-dir=/tmp/x status",
         "git commit --amend -m x",
         "git add --chmod=+x apps/x.py",
+        # ревью T-68.2 (security): апостроф в двойных кавычках прятал `$(…)` от регулярки
+        'echo "it\'s" $(touch /tmp/pwn) "x\'y"',
+        'git log "a\'b" `touch /tmp/pwn` "c\'d"',
+        # `-C` вне проекта: чужой `.git/config` (fsmonitor, pager, diff.external)
+        "git -C /tmp/x status",
+        "git -C .. log",
+        # `<>` создаёт файл; внешний diff и textconv
+        "cat <>/tmp/newfile",
+        "git diff --ext-diff",
+        "git log -p --textconv",
     ],
 )
 def test_t68_2_ceiling_whitelist_refuses(command):
