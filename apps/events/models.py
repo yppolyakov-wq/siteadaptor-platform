@@ -995,6 +995,13 @@ class InstallmentPlan(TimestampedModel):
     def paid_count(self) -> int:
         return sum(1 for c in self.charges.all() if c.status == InstallmentCharge.STATUS_PAID)
 
+    @property
+    def no_mandate(self) -> bool:
+        """FB-33 26b: отметка «мандата нет» на первой доле (`installments.mark_no_mandate`)."""
+        from .installments import NO_MANDATE
+
+        return any(c.sequence == 1 and c.last_error == NO_MANDATE for c in self.charges.all())
+
 
 class InstallmentCharge(TimestampedModel):
     """R10: одна доля графика рассрочки (идемпотентное off-session списание).

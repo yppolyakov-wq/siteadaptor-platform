@@ -122,6 +122,7 @@ def charge_due_installments(connect_id: str, today=None) -> dict:
     from django.conf import settings
     from django.utils import timezone
 
+    from . import installments
     from .models import InstallmentCharge, InstallmentPlan
 
     today = today or timezone.localdate()
@@ -149,7 +150,7 @@ def charge_due_installments(connect_id: str, today=None) -> dict:
             continue
         plan = pending.plan
         if plan.pk not in mandate:
-            mandate[plan.pk] = bool(plan.stripe_customer_id) or _recover_mandate(
+            mandate[plan.pk] = installments.has_mandate(plan) or _recover_mandate(
                 plan, connect_id, calls
             )
         if not mandate[plan.pk]:
@@ -171,7 +172,7 @@ def _recover_mandate(plan, connect_id: str, calls: list) -> bool:
     Мандата нет (PaymentIntent без него, нет id или его нет в Stripe) — отметка на плане и одно
     письмо владельцу; Stripe не ответил или отказал иначе — ни отметки, ни письма: повтор в
     следующем проходе."""
-    from django.db import connection
+    from django.db import connection, transaction
 
     from . import installments, notifications
     from .models import InstallmentCharge
@@ -184,35 +185,69 @@ def _recover_mandate(plan, connect_id: str, calls: list) -> bool:
     if first is not None and first.last_error == installments.NO_MANDATE:
         return False  # уже решено: владелец знает, доли — вручную
     intent = first.stripe_payment_intent if first is not None else ""
+    schema = connection.schema_name
     customer_id = payment_method_id = ""
     if intent:
         if calls[0] >= MANDATE_CALLS_MAX:
+            logger.info(
+                "event installment plan %s (schema=%s): mandate read cap %s reached, next pass",
+                plan.pk,
+                schema,
+                MANDATE_CALLS_MAX,
+            )
             return False
         calls[0] += 1
         try:
             customer_id, payment_method_id = connect.mandate_from_payment_intent(
-                connect_id=connect_id, payment_intent=intent
+                connect_id=connect_id, payment_intent=intent, ticket_id=str(plan.ticket_id)
             )
-        except stripe.error.InvalidRequestError:
-            pass  # PaymentIntent на аккаунте нет — мандата не будет
-        except stripe.error.StripeError as exc:
+        except connect.MandateMismatch as exc:
             logger.warning(
-                "event installment plan %s (schema=%s): mandate not read, retry next pass: %s",
+                "event installment plan %s (schema=%s): payment intent mismatch, not adopted: %s",
                 plan.pk,
-                connection.schema_name,
-                type(exc).__name__,
+                schema,
+                exc,
             )
             return False
+        except stripe.error.StripeError as exc:
+            code = getattr(exc, "code", "") or ""
+            if not (
+                isinstance(exc, stripe.error.InvalidRequestError) and code == "resource_missing"
+            ):
+                logger.warning(
+                    "event installment plan %s (schema=%s): mandate not read, retry next pass: "
+                    "%s code=%s",
+                    plan.pk,
+                    schema,
+                    type(exc).__name__,
+                    code,
+                )
+                return False
+            # PaymentIntent на аккаунте нет — мандата не будет
     if customer_id and payment_method_id:
         installments.adopt_mandate(plan, customer_id, payment_method_id)
         return True
+    # Ревью 26-A: отметка и письмо — одной транзакцией; сбой письма снимает отметку (повтор в
+    # следующем проходе) и не роняет проход схемы. Владелец без адреса — отметка остаётся.
+    try:
+        with transaction.atomic():
+            marked = installments.mark_no_mandate(plan)
+            notified = notifications.enqueue_installment_no_mandate(plan) if marked else None
+    except Exception:  # noqa: BLE001 — проход по схеме идёт дальше, повтор — следующим днём
+        logger.exception(
+            "event installment plan %s (schema=%s): no-mandate mail failed, retry next pass",
+            plan.pk,
+            schema,
+        )
+        return False
     logger.warning(
-        "event installment plan %s (schema=%s): no mandate — owner notified, manual collection",
+        "event installment plan %s (schema=%s): no mandate — marked=%s, owner notified=%s, "
+        "manual collection",
         plan.pk,
-        connection.schema_name,
+        schema,
+        marked,
+        notified,
     )
-    if installments.mark_no_mandate(plan):
-        notifications.enqueue_installment_no_mandate(plan)
     return False
 
 

@@ -94,7 +94,7 @@
           <td>{{ t.quantity }}</td>
           <td>{% status_label t "ticket" %}</td>
           <td>{% if t.payment_state == 'paid' %}<span class="text-green-600">✓</span>{% else %}{{ t.get_payment_state_display }}{% endif %}
-            {% with p=t.installment_plan %}{% if p %}<div class="text-xs {% if p.status == 'failed' %}text-red-600{% else %}text-gray-400{% endif %}">{% blocktrans with paid=p.paid_count n=p.count %}Rate {{ paid }}/{{ n }}{% endblocktrans %}{% if p.status == 'failed' %} · ⚠{% elif p.status == 'cancelled' %} · ✕{% elif p.status == 'active' and not p.stripe_payment_method_id %} · <span class="text-amber-700">{% trans "Raten: kein Mandat — bitte manuell kassieren" %}</span>{% endif %}</div>{% endif %}{% endwith %}
+            {% with p=t.installment_plan %}{% if p %}<div class="text-xs {% if p.status == 'failed' %}text-red-600{% else %}text-gray-400{% endif %}">{% blocktrans with paid=p.paid_count n=p.count %}Rate {{ paid }}/{{ n }}{% endblocktrans %}{% if p.status == 'failed' %} · ⚠{% elif p.status == 'cancelled' %} · ✕{% elif p.status == 'active' and p.no_mandate %} · <span class="text-amber-700">{% trans "Raten: kein Mandat — bitte manuell kassieren" %}</span>{% endif %}</div>{% endif %}{% endwith %}
           </td>
           <td data-cell="actions">
             <form method="post" action="{% url 'events:ticket-action' event.pk t.pk %}" class="flex flex-wrap gap-1 justify-end">

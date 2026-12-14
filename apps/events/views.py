@@ -268,7 +268,8 @@ def event_edit(request, pk):
 @login_required
 def event_detail(request, pk):
     event = get_object_or_404(Event, pk=pk)
-    tickets = event.tickets.select_related("customer").all()
+    # 26b (ревью 26-A): доли рассрочки — одним запросом (paid_count, no_mandate в списке)
+    tickets = event.tickets.select_related("customer").prefetch_related("installment_plan__charges")
     # 3b: допы для правки состава билета (scope events + адресные этого события).
     from apps.core import extras as extras_engine
 

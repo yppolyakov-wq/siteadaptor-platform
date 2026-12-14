@@ -151,16 +151,23 @@ def create_plan(ticket, *, payment_intent="", customer_id="", payment_method_id=
 NO_MANDATE = "no-mandate"
 
 
+def has_mandate(plan) -> bool:
+    """FB-33 26b (ревью 26-A): одно правило «мандат есть» — customer И payment_method."""
+    return bool(plan.stripe_customer_id and plan.stripe_payment_method_id)
+
+
 def adopt_mandate(plan, customer_id: str, payment_method_id: str) -> bool:
-    """FB-33 26b: единственный писатель дочитанного мандата — только в ПУСТОЙ (условный
+    """FB-33 26b: единственный писатель дочитанного мандата — только если мандата нет (условный
     `update`: вебхук или параллельный проход могли записать раньше). True — записали сейчас."""
+    from django.db.models import Q
     from django.utils import timezone
 
     from .models import InstallmentPlan
 
     if not (customer_id and payment_method_id):
         return False
-    done = InstallmentPlan.objects.filter(pk=plan.pk, stripe_customer_id="").update(
+    missing = Q(stripe_customer_id="") | Q(stripe_payment_method_id="")
+    done = InstallmentPlan.objects.filter(missing, pk=plan.pk).update(
         stripe_customer_id=customer_id,
         stripe_payment_method_id=payment_method_id,
         updated_at=timezone.now(),

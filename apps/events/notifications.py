@@ -226,16 +226,17 @@ def enqueue_installment_failed(charge, *, escalate=False):
             )
 
 
-def enqueue_installment_no_mandate(plan):
+def enqueue_installment_no_mandate(plan) -> bool:
     """FB-33 26b: владельцу — у плана рассрочки нет мандата (дочитать из Stripe не вышло),
-    следующие доли автоматически не спишутся. Одно письмо на план (`dedupe_key`)."""
+    следующие доли автоматически не спишутся. Одно письмо на план (`dedupe_key`).
+    False — у владельца нет адреса (письма нет, остаётся плашка в списке билетов)."""
     schema = connection.schema_name
     owner = _owner_email(_tenant(schema))
     if not owner:
         logger.warning(
             "installment plan %s (schema=%s): no mandate, owner has no e-mail", plan.pk, schema
         )
-        return
+        return False
     ticket = plan.ticket
     ctx = {
         "plan": plan,
@@ -253,6 +254,7 @@ def enqueue_installment_no_mandate(plan):
         body=body,
         html=html,
     )
+    return True
 
 
 def enqueue_event_waitlist_available(entry):

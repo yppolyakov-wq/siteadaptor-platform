@@ -391,13 +391,29 @@ def installment_checkout_session(
     return session["url"]
 
 
-def mandate_from_payment_intent(*, connect_id: str, payment_intent: str) -> tuple[str, str]:
+class MandateMismatch(ValueError):
+    """FB-33 26b (ревью 26-A): PaymentIntent не того билета или не оплачен — мандат не брать."""
+
+
+def mandate_from_payment_intent(
+    *, connect_id: str, payment_intent: str, ticket_id: str = ""
+) -> tuple[str, str]:
     """(customer_id, payment_method_id) сохранённого мандата из PaymentIntent (R10b).
 
     Нужны для off-session списаний последующих долей. Пустые строки, если Stripe
-    не вернул (карта без сохранения). FB-33 25a: своим клиентом с таймаутом."""
+    не вернул (карта без сохранения). FB-33 25a: своим клиентом с таймаутом.
+    FB-33 26b: с `ticket_id` — сверка `metadata.ticket_id` и `status == "succeeded"`,
+    иначе `MandateMismatch` (мандат чужого билета или неоплаченного intent не берём)."""
     _require_account(connect_id)
     pi = _payment_client(connect_id).v1.payment_intents.retrieve(payment_intent)
+    if ticket_id:
+        meta = _val(pi, "metadata") or {}
+        try:
+            got = str(meta["ticket_id"])
+        except (KeyError, TypeError):
+            got = ""
+        if got != str(ticket_id) or _val(pi, "status") != "succeeded":
+            raise MandateMismatch(f"ticket={got!r} status={_val(pi, 'status')!r}")
     return (str(_val(pi, "customer") or ""), str(_val(pi, "payment_method") or ""))
 
 
