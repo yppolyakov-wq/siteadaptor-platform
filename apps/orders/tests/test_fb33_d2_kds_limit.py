@@ -176,7 +176,9 @@ def test_kitchen_page_and_action_use_the_same_limit():
     assert codes[-1] not in page and _status(page)
     order = Order.objects.order_by("created_at").first()
     post = RequestFactory().post(
-        f"/dashboard/orders/kitchen/{order.pk}/action/", {"action": "confirmed"}
+        f"/dashboard/orders/kitchen/{order.pk}/action/",
+        {"action": "confirmed"},
+        HTTP_HX_REQUEST="true",  # FB-33 26g: без HTMX — редирект на доску
     )
     post.user, post.tenant, post.session = request.user, request.tenant, request.session
     with translation.override("de"):

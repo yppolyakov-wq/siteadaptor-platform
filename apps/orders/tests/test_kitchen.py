@@ -58,7 +58,10 @@ def test_kitchen_action_accept_then_ready():
     assert order.status == Order.STATUS_CONFIRMED
 
     # Fertig: confirmed → ready (покидает доску)
-    resp = views.kitchen_action(_req("post", data={"action": "ready"}), pk=order.pk)
+    # FB-33 26g: партиал — ответ HTMX; без него — редирект на доску
+    req = _req("post", data={"action": "ready"})
+    req.META["HTTP_HX_REQUEST"] = "true"
+    resp = views.kitchen_action(req, pk=order.pk)
     order.refresh_from_db()
     assert order.status == Order.STATUS_READY
     assert order.reference_code not in resp.content.decode()

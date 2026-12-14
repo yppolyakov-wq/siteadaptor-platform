@@ -4,7 +4,7 @@
     <p data-kds-more class="col-span-full rounded-xl border-2 border-amber-400 bg-amber-100 text-amber-900 px-4 py-3 font-semibold"><span aria-hidden="true">⚠️</span> {{ kds_more_text }}{% if kds_more_new %} ({% blocktrans count counter=kds_more_new trimmed %}davon {{ counter }} neu{% plural %}davon {{ counter }} neu{% endblocktrans %}){% endif %}. {% if kds_list_url %}<a id="kds-more-link" href="{{ kds_list_url }}" class="inline-flex items-center min-h-[44px] underline">{% trans "Bestellliste öffnen" %}</a>{% else %}{% trans "Die Bestellliste ist für Ihr Konto nicht freigegeben." %}{% endif %}</p>
   {% endif %}
   {% for o in orders %}
-    <div class="bg-white rounded-2xl shadow-sm border-l-4 {% if o.status == 'new' %}border-amber-400{% else %}border-sky-500{% endif %} p-4 flex flex-col">
+    <div data-order-id="{{ o.pk }}" class="bg-white rounded-2xl shadow-sm border-l-4 {% if o.status == 'new' %}border-amber-400{% else %}border-sky-500{% endif %} p-4 flex flex-col">
       <div class="flex items-center justify-between mb-2">
         <span class="font-bold text-lg">{{ o.reference_code }}</span>
         <span class="text-xs px-2 py-0.5 rounded-full {% if o.status == 'new' %}bg-amber-100 text-amber-800{% else %}bg-sky-100 text-sky-800{% endif %}">
@@ -26,7 +26,7 @@
       </ul>
       {% if o.note %}<p class="text-sm bg-amber-50 text-amber-900 rounded-lg px-2 py-1 mb-3 whitespace-pre-line"><span aria-hidden="true">📝</span> {{ o.note }}</p>{% endif %}
       {% if o.kds_answers %}<dl class="text-sm bg-amber-50 text-amber-900 rounded-lg px-2 py-1 mb-3" data-kds-answers>{% for label, value in o.kds_answers %}<div><dt class="inline font-medium">{{ label }}:</dt> <dd class="inline whitespace-pre-line">{{ value }}</dd></div>{% endfor %}</dl>{% endif %}
-      <form hx-post="{% url 'orders:kitchen-action' o.pk %}" hx-target="#kds-board" hx-swap="outerHTML">
+      <form action="{% url 'orders:kitchen-action' o.pk %}" method="post" hx-post="{% url 'orders:kitchen-action' o.pk %}" hx-target="#kds-board" hx-swap="outerHTML">
         {% csrf_token %}
         {% if o.status == 'new' %}
           <button id="kds-act-{{ o.pk }}" name="action" value="confirmed" class="w-full min-h-[44px] rounded-lg bg-sky-700 text-white px-3 py-2 text-sm font-medium hover:bg-sky-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-900">{% trans "Accept" %}</button>

@@ -5,15 +5,64 @@
 
 {% block dash_content %}
 <div class="flex items-center justify-between mb-4 gap-3">
-  <h1 class="ui-h1">{% nav_title _("Kitchen Display") %}</h1>
+  <h1 id="kds-title" tabindex="-1" class="ui-h1">{% nav_title _("Kitchen Display") %}</h1>
   <div class="flex items-center gap-3">
     <a href="{% url 'orders:production' %}" class="inline-flex min-h-[44px] items-center text-sm text-indigo-600 hover:underline"><span aria-hidden="true">📋</span>&nbsp;{% trans "Produktionsliste" %}</a>
     <a href="{% url 'orders:order-list' %}" class="inline-flex min-h-[44px] items-center text-sm text-indigo-600 hover:underline"><span aria-hidden="true">←</span>&nbsp;{% trans "Orders" %}</a>
   </div>
 </div>
 
+{# FB-33 26g: вежливая live-строка о новых заказах — вне перерисовываемой доски; тексты — по числу. #}
+<p data-kds-live class="sr-only" role="status" aria-live="polite"></p>
+{% for n in kds_new_range %}<template data-kds-new="{{ n }}">{% blocktrans count counter=n trimmed %}{{ counter }} neue Bestellung{% plural %}{{ counter }} neue Bestellungen{% endblocktrans %}</template>{% endfor %}
 {# Доска перезагружается каждые 8 с (HTMX-поллинг) + после действий-кнопок. #}
 <div hx-get="{% url 'orders:kitchen-board' %}" hx-trigger="every 8s" hx-target="#kds-board" hx-swap="outerHTML">
   {% include "orders/_kitchen_board.html" %}
 </div>
+<script>
+{# FB-33 26g: после перерисовки доски фокус — на ту же кнопку по id, ушла кнопка — на заголовок; #}
+{# новые заказы (data-order-id, которых не было) — одна фраза в live-строку на обновление доски. #}
+(function () {
+  var live = document.querySelector("[data-kds-live]");
+  var title = document.getElementById("kds-title");
+  var focusId = null;
+  var hadFocus = false;
+  function ids() {
+    var seen = {};
+    document.querySelectorAll("#kds-board [data-order-id]").forEach(function (el) {
+      seen[el.getAttribute("data-order-id")] = true;
+    });
+    return seen;
+  }
+  var known = ids();
+  document.addEventListener("htmx:beforeSwap", function (e) {
+    var board = document.getElementById("kds-board");
+    if (!board || e.detail.target !== board) return;
+    var active = document.activeElement;
+    hadFocus = !!(active && board.contains(active));
+    focusId = hadFocus && active.id ? active.id : null;
+  });
+  document.addEventListener("htmx:afterSwap", function (e) {
+    var board = document.getElementById("kds-board");
+    if (!board || e.target !== board) return;
+    if (hadFocus) {
+      var back = focusId && document.getElementById(focusId);
+      (back || title).focus();
+      hadFocus = false;
+      focusId = null;
+    }
+    var now = ids();
+    var fresh = 0;
+    Object.keys(now).forEach(function (k) { if (!known[k]) fresh += 1; });
+    known = now;
+    if (!fresh || !live) return;
+    var texts = document.querySelectorAll("template[data-kds-new]");
+    var tpl = texts[Math.min(fresh, texts.length) - 1];
+    if (!tpl) return;
+    var say = tpl.content.textContent.trim();
+    live.textContent = "";  // та же фраза подряд — читалка объявит заново
+    setTimeout(function () { live.textContent = say; }, 100);
+  });
+})();
+</script>
 {% endblock %}

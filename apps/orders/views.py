@@ -226,7 +226,12 @@ def kitchen(request):
     return render(
         request,
         "orders/kitchen.html",
-        {**_kitchen_context(request), "nav": "orders"},
+        {
+            **_kitchen_context(request),
+            "nav": "orders",
+            # FB-33 26g: тексты live-строки «N neue Bestellung(en)» на 1…потолок доски
+            "kds_new_range": range(1, KDS_MAX_ORDERS + 1),
+        },
     )
 
 
@@ -302,7 +307,8 @@ def kitchen_board(request):
 def kitchen_action(request, pk):
     """Действие с доски KDS (Annehmen new→confirmed / Fertig confirmed→ready).
 
-    Возвращает обновлённый партиал доски для HTMX-swap (без перезагрузки экрана).
+    Возвращает обновлённый партиал доски для HTMX-swap (без перезагрузки экрана);
+    FB-33 26g: без HTMX (форма без JS) — обратно на доску (PRG).
     """
     order = get_object_or_404(Order, pk=pk)
     action = request.POST.get("action", "")
@@ -311,6 +317,8 @@ def kitchen_action(request, pk):
             OrderSM().apply(order, action, actor=request.user)
         except IllegalTransition:
             pass  # статус уже сменился (другой экран) — просто перерисуем доску
+    if not request.headers.get("HX-Request"):
+        return redirect("orders:kitchen")
     return render(request, "orders/_kitchen_board.html", _kitchen_context(request))
 
 

@@ -101,8 +101,9 @@ def test_live_region_outside_board_and_focus_restore():
     assert 'id="kds-title"' in page and 'tabindex="-1"' in page
 
 
-def test_new_order_texts_are_translated():
+def test_new_order_texts_cover_every_count_on_the_board():
     _order()
-    with translation.override("ru"):
+    with translation.override("de"):
         html = views.kitchen(_req()).content.decode()
-    assert "1 новый заказ" in html
+    assert "1 neue Bestellung<" in html and "2 neue Bestellungen<" in html
+    assert html.count("data-kds-new=") == views.KDS_MAX_ORDERS
