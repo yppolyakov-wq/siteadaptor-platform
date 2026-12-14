@@ -404,7 +404,7 @@ def _offer_blockers(offers) -> list:
         if offer.conversation_id:
             try:
                 url = reverse("inbox:thread", args=[offer.conversation_id])
-            except NoReverseMatch:  # CLI без urlconf бизнеса — причина без ссылки
+            except NoReverseMatch:  # маршрут переименован — причина без ссылки (замок 27g ловит)
                 url = ""
         out.append(Blocker(text, url=url, view_name="inbox:thread" if url else ""))
     return out
