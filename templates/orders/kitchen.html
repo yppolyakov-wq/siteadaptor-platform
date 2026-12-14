@@ -21,23 +21,42 @@
 </div>
 <script>
 {# FB-33 26g: после перерисовки доски фокус — на ту же кнопку по id, ушла кнопка — на заголовок; #}
-{# новые заказы (data-order-id, которых не было) — одна фраза в live-строку на обновление доски. #}
+{# новые заказы (data-kds-new-order, которых не было, + рост скрытых новых) — одна фраза в live-строку на обновление доски. #}
 (function () {
   var live = document.querySelector("[data-kds-live]");
   var title = document.getElementById("kds-title");
   var focusId = null;
   var hadFocus = false;
+  // ревью 26-C2 (K-6): «новый» — только карточка со статусом new без брошенного Checkout
+  // (`data-kds-new-order`); заказ, поднятый из хвоста, не новый; рост скрытых новых — новый
   function ids() {
     var seen = {};
-    document.querySelectorAll("#kds-board [data-order-id]").forEach(function (el) {
+    document.querySelectorAll("#kds-board [data-kds-new-order]").forEach(function (el) {
       seen[el.getAttribute("data-order-id")] = true;
     });
     return seen;
   }
+  function hiddenNew() {
+    var board = document.getElementById("kds-board");
+    return board ? parseInt(board.getAttribute("data-kds-hidden-new") || "0", 10) || 0 : 0;
+  }
   var known = ids();
+  var knownHidden = hiddenNew();
   document.addEventListener("htmx:beforeSwap", function (e) {
     var board = document.getElementById("kds-board");
     if (!board || e.detail.target !== board) return;
+    // ревью a11y 26-C2 (2.4.3): поллинг с той же доской не перерисовывает её — фокус и место
+    // чтения читалки не сбрасываются каждые 8 с (CSRF-токен в форме — атрибут, не текст)
+    if (e.detail.requestConfig && e.detail.requestConfig.verb === "get" && e.detail.xhr.status === 200) {
+      var next = document.createElement("template");
+      next.innerHTML = e.detail.serverResponse;
+      var fresh = next.content.getElementById("kds-board");
+      if (fresh && fresh.textContent === board.textContent
+          && fresh.getAttribute("data-kds-hidden-new") === board.getAttribute("data-kds-hidden-new")) {
+        e.detail.shouldSwap = false;
+        return;
+      }
+    }
     var active = document.activeElement;
     hadFocus = !!(active && board.contains(active));
     focusId = hadFocus && active.id ? active.id : null;
@@ -52,9 +71,12 @@
       focusId = null;
     }
     var now = ids();
-    var fresh = 0;
+    var nowHidden = hiddenNew();
+    var fresh = nowHidden - knownHidden;
     Object.keys(now).forEach(function (k) { if (!known[k]) fresh += 1; });
     known = now;
+    knownHidden = nowHidden;
+    if (fresh < 0) fresh = 0;
     if (!fresh || !live) return;
     var texts = document.querySelectorAll("template[data-kds-new]");
     var tpl = texts[Math.min(fresh, texts.length) - 1];

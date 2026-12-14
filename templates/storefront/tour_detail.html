@@ -98,7 +98,7 @@ MT-1: страница тур-продукта. Контент живёт зде
             </div>
             <div class="flex items-center gap-3">
               {% if d.from_price_cents %}<span class="font-semibold">{% trans "from" %} {{ d.from_price_eur|floatformat:2 }} €</span>{% endif %}
-              <a href="{% url 'storefront-event' d.pk %}" class="rounded-lg px-4 py-2 text-sm font-medium {% if d.is_sold_out %}border border-amber-500 text-amber-700 hover:bg-amber-50{% else %}bg-indigo-600 text-white hover:bg-indigo-700{% endif %}">
+              <a href="{% url 'storefront-event' d.pk %}" class="rounded-lg px-4 py-2 text-sm font-medium {% if d.is_sold_out %}border border-amber-500 text-amber-800 hover:bg-amber-50{% else %}bg-indigo-600 text-white hover:bg-indigo-700{% endif %}">
                 {% if d.is_sold_out %}{% trans "Join waitlist" %}{% else %}{% trans "Book" %}{% endif %}
               </a>
             </div>

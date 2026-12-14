@@ -107,3 +107,26 @@ def test_new_order_texts_cover_every_count_on_the_board():
         html = views.kitchen(_req()).content.decode()
     assert "1 neue Bestellung<" in html and "2 neue Bestellungen<" in html
     assert html.count("data-kds-new=") == views.KDS_MAX_ORDERS
+
+
+def test_live_counts_only_new_orders_k6():
+    """Ревью 26-C2 (MEDIUM, django + a11y): live-строка считает только заказы со статусом
+    «new» без брошенного Checkout (K-6) — карточка с `data-kds-new-order`; заказ, поднятый из
+    хвоста переполнения, не «новый»; рост скрытых новых (`data-kds-hidden-new`) — считается."""
+    paid = _order()
+    html = views.kitchen_board(_req()).content.decode()
+    assert re.search(rf'data-order-id="{paid.pk}"[^>]*data-kds-new-order', html)
+    assert 'data-kds-hidden-new="0"' in html
+    paid.status = Order.STATUS_CONFIRMED
+    paid.save(update_fields=["status"])
+    html = views.kitchen_board(_req()).content.decode()
+    assert "data-kds-new-order" not in html
+    page = PAGE.read_text()
+    assert "[data-kds-new-order]" in page and "data-kds-hidden-new" in page
+
+
+def test_unchanged_poll_does_not_swap_board():
+    """Ревью a11y 26-C2 (MEDIUM, 2.4.3): поллинг каждые 8 с с той же доской не перерисовывает её
+    (фокус и место чтения не сбрасываются) — сравнение текста в `htmx:beforeSwap`."""
+    page = PAGE.read_text()
+    assert "shouldSwap = false" in page

@@ -90,3 +90,10 @@ def test_26k_views_refuse_viewer_directly(_urlconf):
     assert banner_views.banner_delete(_req(user=user), pk=banner.pk).status_code == 403
     assert banner_views.banner_new._required_perm == "website.edit"
     assert banner_views.banner_delete._required_perm == "website.edit"
+
+
+@pytest.mark.parametrize("name", ("tour_detail.html", "_tour_card.html"))
+def test_26j_tour_amber_text_readable_on_cream(name):
+    """Ревью a11y 26-C2 (MEDIUM): «Join waitlist» и «on request» тура — `text-amber-700` на
+    `#f6f2e7` 4,49:1 (< 4,5:1, WCAG 1.4.3) → `text-amber-800`."""
+    assert "text-amber-700" not in (SF / name).read_text(), name
