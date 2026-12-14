@@ -285,6 +285,10 @@ SOURCE_SCANNERS = (
     # FB-33 26c: одно правило «началось/прошло» — своих сравнений вне белого списка окон нет
     "apps/events/tests/test_fb33_s26c_one_rule.py::test_no_own_started_or_over_comparisons_outside_windows",
     "apps/events/tests/test_fb33_s26c_one_rule.py::test_windows_whitelist_is_not_stale",
+    # FB-33 27f: ручной `replace(",", ".")` в `apps/` — только белый список (суммы — `parse_amount`)
+    "apps/core/tests/test_fb33_s27_money_guard.py::test_manual_comma_parsing_only_in_whitelist",
+    "apps/core/tests/test_fb33_s27_money_guard.py::test_whitelist_is_not_stale",
+    "apps/core/tests/test_fb33_s27_money_guard.py::test_27e_27f_modules_are_clean",
 )
 # Перечисляют и читают `*.py`, но не сканеры исходников `apps/` — замок полноты их пропускает.
 NOT_SCANNERS = {
