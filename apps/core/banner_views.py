@@ -238,6 +238,7 @@ def banner_list(request):
 
 
 @login_required
+@perm_required("website.edit")  # FB-33 26k: второй рубеж за правилом маршрута (GET тоже)
 def banner_new(request):
     if request.method == "POST":
         return _write_new(request)
@@ -263,6 +264,7 @@ def _write_edit(request, banner):
 
 
 @login_required
+@perm_required("website.edit")  # FB-33 26k: второй рубеж за правилом маршрута (GET тоже)
 def banner_delete(request, pk):
     banner = get_object_or_404(Banner, pk=pk)
     if request.method == "POST":
