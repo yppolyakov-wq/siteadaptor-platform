@@ -4323,19 +4323,24 @@ def site_cblock_photo_edit(request):
     # пишем, — `request.tenant` загружен в начале запроса, и автосохранение/Save другой вкладки,
     # успевшее тем временем, иначе откатилось бы (`_draft`/`_draft_ts`/`_draft_htx`, тексты).
     # Запись — `_studio_store` (save только site_config/updated_at: сброс кэша витрины SE-5a).
+    # FB-33 26d (24B-1): блок, которого ещё нет в опубликованном (добавлен в черновике), — патчим
+    # черновик (БД-`_draft` и сессию), опубликованное не трогаем: фото появится при публикации.
+    sess = request.session.get("site_preview_draft")
+    sess = dict(sess) if isinstance(sess, dict) else None
+    in_session = sess is not None and _patch(sess)
     with transaction.atomic():
         row = Tenant.objects.select_for_update().only("site_config").get(pk=request.tenant.pk)
         published = row.site_config if isinstance(row.site_config, dict) else {}
         cfg = siteconfig.normalize(published)
         found = _patch(cfg)
-        if found:
+        # SE-5b-2: `_draft` живёт вне normalize — патчим и его, чтобы восстановление
+        # черновика не вернуло старое фото.
+        db_draft = published.get("_draft")
+        draft = siteconfig.normalize(db_draft) if isinstance(db_draft, dict) else None
+        in_draft = draft is not None and _patch(draft)
+        if found or in_draft:
             new_cfg = siteconfig.normalize(cfg)
-            # SE-5b-2: `_draft` живёт вне normalize — патчим и его, чтобы восстановление
-            # черновика не вернуло старое фото.
-            db_draft = published.get("_draft")
-            if isinstance(db_draft, dict):
-                draft = siteconfig.normalize(db_draft)
-                _patch(draft)
+            if draft is not None:
                 new_cfg = {**new_cfg, "_draft": draft, "_draft_ts": published.get("_draft_ts", "")}
                 if _draft_htx(published):  # S15-draft-fp: отпечатки черновика переживают патч фото
                     new_cfg["_draft_htx"] = _draft_htx(published)
@@ -4344,15 +4349,14 @@ def site_cblock_photo_edit(request):
                 if published.get("_draft_lang"):
                     new_cfg["_draft_lang"] = published["_draft_lang"]
             _studio_store(request.tenant, new_cfg, row.site_config)  # FB-33 M6c1: одна точка записи
-    if not found:
-        # блока нет (удалён другой вкладкой / только в черновике) — файл не оставляем сиротой
+    if not (found or in_draft or in_session):
+        # блока нет нигде (удалён другой вкладкой) — файл не оставляем сиротой
         logging.getLogger(__name__).warning(
             "studio photo patch: block %s not found (%s)", bid[:64], request.tenant.schema_name
         )
         delete_stored_image(ref)
         return JsonResponse({"error": "block not found"}, status=404)
-    sess = request.session.get("site_preview_draft")
-    if isinstance(sess, dict) and _patch(sess):
+    if in_session:
         request.session["site_preview_draft"] = sess
     return JsonResponse({"url": ref["url"]})
 

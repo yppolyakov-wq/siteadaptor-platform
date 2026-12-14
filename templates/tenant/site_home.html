@@ -3624,7 +3624,17 @@ UC6-6g: внутренний скролл + кламп у нижнего кра�
             if (status) status.textContent = "…";
             fetch(phUrl, { method: "POST", headers: { "X-CSRFToken": token, "X-Requested-With": "fetch" }, body: fd })
               .then(function (r) {
-                if (!r.ok) { if (status) status.textContent = ""; return; }
+                // FB-33 26d (24B-1): отказ — не молчание; 400 несёт причину (формат/размер файла)
+                if (!r.ok) {
+                  var fallback = "{% trans 'Vorschau nicht gespeichert — bitte erneut versuchen.' %}";
+                  if (r.status === 400) {
+                    return r.json().catch(function () { return {}; }).then(function (d) {
+                      if (status) status.textContent = (d && d.error) || fallback;
+                    });
+                  }
+                  if (status) status.textContent = fallback;
+                  return;
+                }
                 return r.json().catch(function () { return {}; }).then(function (d) {
                   // UC6-4: url фото C-блока живёт и в форме билдера — синхронизируем
                   // ДО пере-рендера черновика (иначе push() откатит фото на старое).

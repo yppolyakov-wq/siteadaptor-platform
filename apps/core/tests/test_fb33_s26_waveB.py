@@ -45,12 +45,15 @@ def _url_of(cfg, bid):
 
 
 @pytest.mark.django_db
-def test_26d_block_only_in_db_draft_patches_draft_not_published(tmp_path, settings):
+def test_26d_block_only_in_db_draft_patches_draft_not_published(tmp_path, settings, monkeypatch):
+    from apps.catalog import images
     from apps.core.views import site_cblock_photo_edit
     from apps.tenants import siteconfig
     from apps.tenants.tests.factories import TenantFactory
 
     settings.MEDIA_ROOT = str(tmp_path)
+    dropped = []
+    monkeypatch.setattr(images, "delete_stored_image", dropped.append)
     published = siteconfig.normalize({"sections": []})
     draft = siteconfig.normalize(
         {"sections": [{"key": "image", "id": "neu1", "data": {"url": "/old.jpg"}}]}
@@ -67,7 +70,7 @@ def test_26d_block_only_in_db_draft_patches_draft_not_published(tmp_path, settin
     assert _url_of(tenant.site_config["_draft"], "neu1") == url
     assert tenant.site_config["_draft_ts"] == "2026-12-14T10:00:00"
     assert tenant.site_config["_draft_lang"] == "ru"
-    assert [p for p in tmp_path.rglob("*") if p.is_file()]  # файл не удалён
+    assert dropped == []  # файл не удалён
 
 
 @pytest.mark.django_db
