@@ -42002,6 +42002,10 @@ msgstr "Предпросмотр не сохранён — попробуйте 
 msgid "Hinweis schließen"
 msgstr "Закрыть уведомление"
 
+#. FB-33 стопка 25 — якорь строк стопки (план docs/fb33-stack25-plan-2026-12-13.md)
+msgid "fb33-stack-anchor-s25"
+msgstr "fb33-stack-anchor-s25"
+
 #, python-format
 msgid "Bestellung automatisch storniert: %(code)s"
 msgstr "Заказ отменён автоматически: %(code)s"

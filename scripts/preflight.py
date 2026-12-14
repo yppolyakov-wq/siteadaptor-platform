@@ -454,9 +454,21 @@ def slice_plan(
         namesake = "test_" + f.rsplit("/", 1)[-1].removesuffix(".py").removesuffix(".html") + ".py"
         targets.update(t for t in tests if t.rsplit("/", 1)[-1] == namesake and exists(t))
         notes.append(f"не гонялось: {f} ({len(tests)} тестов) — проверит CI")
+    if any(f.startswith("locale/") and f.endswith(".po") for f in files):
+        targets.update(stack_po_locks())
     if targets:
         steps.append("pytest")
     return Plan(steps, sorted(targets), False, notes)
+
+
+# FB-33 25-B: правка `.po` красила чужие замки блоков стопок (`test_fb33_s2*_p0.py`) — строка встала
+# в блок чужого якоря, а `--slice` эти замки не брал (красный CI `d69b0c1`, затем `0148eb5`).
+STACK_PO_LOCKS_GLOB = "apps/core/tests/test_fb33_s2*_p0.py"
+
+
+def stack_po_locks() -> list[str]:
+    """Замки блоков стопок в `.po` — все, не только своей стопки."""
+    return sorted(str(p.relative_to(ROOT)) for p in ROOT.glob(STACK_PO_LOCKS_GLOB))
 
 
 # Набор среза со сканерами (≈ 75 тестов) в один процесс — 71 с, в четыре — 23 с при живых тест-БД

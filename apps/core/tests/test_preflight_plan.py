@@ -572,3 +572,15 @@ def test_i18n_sources_are_the_changed_code_and_templates_of_the_branch():
         "apps/core/window_parts.py",
         "templates/tenant/_bw_list.html",
     ]
+
+
+def test_slice_po_change_runs_every_stack_po_block_lock():
+    # FB-33 25-B: строка стопки 25 легла в блок якоря s24 — красный CI `0148eb5` (второй раз после
+    # `d69b0c1`): `--slice` на правке `.po` не брал замки блоков стопок. Берёт все, не только свой.
+    mod = _mod()
+    p = mod.slice_plan(["locale/de/LC_MESSAGES/django.po"])
+    locks = mod.stack_po_locks()
+    assert "apps/core/tests/test_fb33_s24_p0.py" in locks
+    assert "apps/core/tests/test_fb33_s25_p0.py" in locks
+    assert set(locks) <= set(p.pytest_targets) and "pytest" in p.steps
+    assert not set(locks) & set(mod.slice_plan(["docs/a.md"]).pytest_targets)
