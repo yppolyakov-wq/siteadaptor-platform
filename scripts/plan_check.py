@@ -771,20 +771,37 @@ def touched_by_stack(
     return touched, problems
 
 
-#: T-70: якорь `.po` своей стопки и его замок (`sa-i18n`; 3 красных CI стопки 25 — правка `.po` красила чужой замок)
-_PO_ANCHOR = re.compile(r"fb33-stack-anchor-s\w+")
-_PO_LOCK = re.compile(r"test_fb33_s\w+_p0")
+#: T-70: якорь `.po` своей стопки и его замок (`sa-i18n`; 3 красных CI стопки 25 — правка `.po` красила чужой замок).
+#: Номер — цифрами: `sNN` из шаблона не якорь (ревью T-70 MEDIUM-1)
+_PO_ANCHOR = re.compile(r"fb33-stack-anchor-s(\d+)")
+_PO_LOCK = re.compile(r"test_fb33_s(\d+)_p0")
+_STACK_IN_NAME = re.compile(r"stack(\d+)-plan")
 
 
-def po_anchor_errors(text: str, slices: list[Slice]) -> list[str]:
-    """План, где срез правит `.po` (свои или общие файлы), называет якорь `fb33-stack-anchor-sNN` и замок
-    `test_fb33_sNN_p0` — пунктом P0 (ставятся первым коммитом стопки, до строк срезов)."""
-    po = any(f.path.endswith(".po") for s in slices for f in s.own + s.shared)
-    if not po or (_PO_ANCHOR.search(text) and _PO_LOCK.search(text)):
+def stack_number(plan: str) -> int | None:
+    """Номер стопки из имени плана (`fb33-stack26-plan-….md`); нет — None."""
+    m = _STACK_IN_NAME.search(pathlib.Path(plan).name)
+    return int(m.group(1)) if m else None
+
+
+def po_anchor_errors(text: str, slices: list[Slice], stack: int | None = None) -> list[str]:
+    """План, где срез правит `.po` или `locale/` (свои или общие файлы), называет якорь
+    `fb33-stack-anchor-sNN` и замок `test_fb33_sNN_p0` ОДНОЙ стопки — своей, если номер известен из имени
+    плана (ревью T-70 MEDIUM-2: якорь соседа «не трогать» — не пункт P0). Ставятся первым коммитом P0."""
+    po = any(
+        f.path.endswith(".po") or f.path.startswith("locale/")
+        for s in slices
+        for f in s.own + s.shared
+    )
+    if not po:
         return []
+    both = {int(n) for n in _PO_ANCHOR.findall(text)} & {int(n) for n in _PO_LOCK.findall(text)}
+    if both if stack is None else stack in both:
+        return []
+    own = f"s{stack}" if stack is not None else "sNN"
     return [
-        "план правит `.po`, но не называет якорь своей стопки: пункт P0 — `fb33-stack-anchor-sNN` в конце "
-        "пяти `.po` и замок `test_fb33_sNN_p0` первым коммитом (T-70; иначе строки ложатся в чужой блок)"
+        f"план правит `.po`, но не называет якорь своей стопки: пункт P0 — `fb33-stack-anchor-{own}` в конце "
+        f"пяти `.po` и замок `test_fb33_{own}_p0` первым коммитом (T-70; иначе строки ложатся в чужой блок)"
     ]
 
 
@@ -829,7 +846,7 @@ def main() -> int:
             else f"{name}: {', '.join(paths)} — можно отдавать; впиши файлы в строку среза в плане"
         )
         return 1 if clash else 0
-    found = broken + check(slices) + po_anchor_errors(text, slices)
+    found = broken + check(slices) + po_anchor_errors(text, slices, stack_number(args.plan))
     if args.recon:
         recon = pathlib.Path(args.recon).read_text(encoding="utf-8")
         found += recon_errors(recon) + traps_unanswered(recon, text)

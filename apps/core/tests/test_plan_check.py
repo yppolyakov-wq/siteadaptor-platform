@@ -850,9 +850,43 @@ def test_t70_plan_without_po_needs_no_anchor():
     assert _mod().po_anchor_errors(text, _mod().parse(text)) == []
 
 
-def test_t70_template_names_the_anchor_in_p0():
+def test_t70_template_names_the_anchor_in_p0_but_its_placeholder_is_a_finding():
+    # ревью T-70 MEDIUM-1: `sNN`, переписанный из шаблона без номера, — не якорь
     text = (ROOT / "docs" / "stack-plan-template.md").read_text(encoding="utf-8")
-    assert _mod().po_anchor_errors(text, _mod().parse(text)) == []
+    assert "fb33-stack-anchor-sNN" in text and "test_fb33_sNN_p0" in text
+    assert _mod().po_anchor_errors(text, _mod().parse(text))
+
+
+def test_t70_po_plan_with_only_the_lock_but_no_anchor_is_a_finding():
+    text = _po_plan("`locale/*/LC_MESSAGES/django.po`", "замок `test_fb33_s26_p0`")
+    assert _mod().po_anchor_errors(text, _mod().parse(text))
+
+
+def test_t70_anchor_and_lock_must_be_of_one_stack():
+    # ревью T-70 MEDIUM-2: якорь одной стопки и замок другой — не пункт P0
+    extra = "якорь `fb33-stack-anchor-s24` не трогать; замок `test_fb33_s26_p0`"
+    text = _po_plan("`locale/*/LC_MESSAGES/django.po`", extra)
+    assert _mod().po_anchor_errors(text, _mod().parse(text))
+
+
+def test_t70_a_neighbours_anchor_does_not_count_for_this_stack():
+    extra = "блок `fb33-stack-anchor-s24` и `test_fb33_s24_p0` не трогать"
+    text = _po_plan("`locale/*/LC_MESSAGES/django.po`", extra)
+    assert _mod().po_anchor_errors(text, _mod().parse(text)) == []  # номер стопки неизвестен
+    assert _mod().po_anchor_errors(text, _mod().parse(text), stack=26)
+    ok = extra + "; P0 — `fb33-stack-anchor-s26`, `test_fb33_s26_p0`"
+    text = _po_plan("`locale/*/LC_MESSAGES/django.po`", ok)
+    assert _mod().po_anchor_errors(text, _mod().parse(text), stack=26) == []
+
+
+def test_t70_stack_number_is_read_from_the_plan_name():
+    assert _mod().stack_number("docs/fb33-stack26-plan-2026-12-15.md") == 26
+    assert _mod().stack_number("docs/fb33-m6-plan-2026-11-27.md") is None
+
+
+def test_t70_locale_dir_without_po_counts_as_po():
+    text = _po_plan("`locale/de/LC_MESSAGES/`")
+    assert _mod().po_anchor_errors(text, _mod().parse(text))
 
 
 def test_t70_main_reports_the_missing_anchor(tmp_path, capsys, monkeypatch):
