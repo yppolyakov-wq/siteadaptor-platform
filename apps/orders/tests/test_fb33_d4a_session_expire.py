@@ -75,18 +75,7 @@ class _FakeStripe:
 def fake(monkeypatch):
     f = _FakeStripe()
 
-    class _Session:
-        create = staticmethod(f.create)
-        expire = staticmethod(f.expire)
-
-    class _Checkout:
-        Session = _Session
-
-    class _Client:
-        checkout = _Checkout
-
-    monkeypatch.setattr(connect, "_client", lambda: _Client)
-
+    # FB-33 27c: мёртвый `connect._client` снят — вызовы идут через `_payment_client`.
     def payment_client(connect_id):  # FB-33 D1: Checkout создаёт свой клиент оплат
         class _PaySessions:
             @staticmethod
