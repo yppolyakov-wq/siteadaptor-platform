@@ -92,7 +92,7 @@ def is_reviewer(payload: dict) -> bool:
     return kind.endswith("-reviewer") or kind in REVIEWERS
 
 
-def _segments(command: str, subst: bool = False):
+def _segments(command: str, subst: bool = False, env: bool = False):
     # тело heredoc — данные, а не команды; перенаправления — не аргументы
     found = _HEREDOC.search(command)
     if found:
@@ -106,7 +106,7 @@ def _segments(command: str, subst: bool = False):
         except ValueError:
             tokens = part.split()
         # переменные окружения перед командой (`A=1 git …`) не мешают разбору
-        while tokens and re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", tokens[0]):
+        while not env and tokens and re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", tokens[0]):
             tokens.pop(0)
         if tokens:
             yield tokens
@@ -208,9 +208,6 @@ def wide_run(command: str, dirs_ok: bool = False, preflight_ok: bool = False) ->
 
 
 WARN_AT, STOP_AT, BAND = 200_000, 250_000, 10_000
-_GIT_ONLY = re.compile(
-    r"^git(?:\s+-[Cc]\s+\S+)*\s+(add|commit|push|status|diff|log|stash|show|branch|rev-parse|merge-base)\b"
-)
 OVER = (
     f"Отказ: контекст исполнителя выше {STOP_AT // 1000} тыс. токенов — потолок (T-43). Разрешён только git: "
     "закоммить и запушь сделанное, затем сдай срез последним сообщением — записка «сделано / осталось / где "
@@ -399,8 +396,8 @@ def _writes(command: str) -> bool:
         if not _COMMIT_FROM_STDIN.match(head.strip()):
             return True
     bare = re.sub(r"'[^']*'", "''", head)
-    if "$(" in bare or "`" in bare:
-        return True
+    if "$(" in bare or "`" in bare or "<(" in bare or ">(" in bare:
+        return True  # T-68.2 HIGH-1: подстановка процесса исполняет код
     try:
         lex = shlex.shlex(head, posix=True, punctuation_chars=True)
         lex.whitespace_split = True
@@ -421,7 +418,7 @@ def _writes(command: str) -> bool:
 #: T-68.1: тело heredoc с кавычками у разделителя — текст без подстановок (`-m "$(cat <<'EOF' … EOF)"`)
 _HEREDOC_DOC = re.compile(r"<<-?\s*(['\"])(\w+)\1")
 _MSG_SUBST = re.compile(  # тело — до ПЕРВОЙ строки-разделителя (как bash; ревью 25-B2 HIGH-2)
-    r"\$\(cat\s+<<-?\s*(['\"])(\w+)\1\n(?:(?!\t*\2\n)[^\n]*\n)*?\t*\2\n\s*\)"
+    r"\$\(cat\s+<<-?\s*(['\"])(\w+)\1\n(?:(?!\t*\2)[^\n]*\n)*?\t*\2\n\s*\)"
 )
 
 
@@ -444,15 +441,50 @@ def _commit_heredoc(command: str):
     return head + " " + line, not rest.strip() or git_only(rest)
 
 
-def _git_config(tokens: list[str]) -> bool:
-    """Глобальная опция конфига git до подкоманды (`git -C . -c core.fsmonitor=… status` исполняет
-    команду; ревью 25-B2 HIGH-3): `-c`, `--config-env`, `--exec-path`."""
+#: T-68.2: белый список над потолком (повторное ревью 25-B2: чёрный список обходили переменные окружения,
+#: подстановка процесса и `push --receive-pack`). Флаги подкоманд записи — только перечисленные.
+_READ_ONLY = {"status", "diff", "log", "show", "rev-parse", "merge-base"}
+_ADD_FLAGS = {"-A", "--all", "-u", "--update", "-q", "--quiet", "--"}
+_COMMIT_FLAGS = {"-q", "--quiet"}
+_COMMIT_VALUE = {"-m", "--message", "-F", "--file"}
+_PUSH_FLAGS = {"-u", "--set-upstream", "-q", "--quiet"}
+_BRANCH = re.compile(
+    r"^[A-Za-z0-9_][A-Za-z0-9_./-]*$"
+)  # без `:` и ведущего `-`; свод в main держит owner_word
+
+
+def _git_allowed(tokens: list[str]) -> bool:
+    """`git [-C путь] <подкоманда> …` из белого списка: чтение состояния, `add <пути>`, `commit -m/-F -`,
+    `push [-u] origin <ветка>`. Прочие глобальные опции (`-c`, `--git-dir`, `--exec-path`) — нет."""
     i = 1
-    while i < len(tokens) and tokens[i].startswith("-"):
-        tok = tokens[i]
-        if tok.startswith(("-c", "--config-env", "--exec-path")):
-            return True
-        i += 2 if tok == "-C" else 1
+    while i < len(tokens) and tokens[i] == "-C":
+        i += 2
+    if i >= len(tokens):
+        return False
+    sub, args = tokens[i], tokens[i + 1 :]
+    if any(a.startswith("--output") for a in args):
+        return False
+    if sub in _READ_ONLY:
+        return True
+    if sub == "add":
+        return all(a in _ADD_FLAGS or not a.startswith("-") for a in args)
+    if sub == "commit":
+        j = 0
+        while j < len(args):
+            a = args[j]
+            if a in _COMMIT_VALUE:
+                if j + 1 >= len(args) or (a in ("-F", "--file") and args[j + 1] != "-"):
+                    return False
+                j += 2
+                continue
+            if a.startswith("--message=") or a in ("--file=-",) or a in _COMMIT_FLAGS:
+                j += 1
+                continue
+            return False
+        return True
+    if sub == "push":
+        rest = [a for a in args if a not in _PUSH_FLAGS]
+        return len(rest) == 2 and rest[0] == "origin" and bool(_BRANCH.match(rest[1]))
     return False
 
 
@@ -460,18 +492,21 @@ def git_only(command: str) -> bool:
     """Только git (сохранить и посмотреть состояние) и безвредные фильтры его вывода; запись файла,
     `git -c` и `--output` — нет (иначе потолок обходится `cat > файл`, ревью T-68 HIGH).
     T-68.1: обычные формы коммита (`cd … && git add … && git commit -F - <<'EOF'`,
-    `git commit -m "$(cat <<'EOF' … EOF)"`) — проходят: сессия 25-B не смогла закоммитить передачу."""
+    `git commit -m "$(cat <<'EOF' … EOF)"`) — проходят: сессия 25-B не смогла закоммитить передачу.
+    T-68.2: белый список подкоманд и флагов (`_git_allowed`); присваивание перед командой — отказ."""
     command, ok = _commit_heredoc(_MSG_SUBST.sub("MSG", command))
     if not ok or _writes(command):
         return False
-    for tokens in _segments(command):
-        if tokens[0] == "git" and (
-            _git_config(tokens) or any(t.startswith("--output") for t in tokens)
-        ):
-            return False
-        if tokens[:3] == ["git", "stash", "pop"] or tokens[:3] == ["git", "stash", "apply"]:
-            return False  # переписывает рабочие файлы вне `docs/` (ревью 25-B2 LOW)
-        if not (_GIT_ONLY.match(" ".join(tokens)) or tokens[0] in _FILTERS):
+    for tokens in _segments(command, env=True):
+        if re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", tokens[0]):
+            return False  # T-68.2 HIGH-2: `GIT_PAGER=… git log`, `GIT_CONFIG_*`, `GIT_SSH_COMMAND`
+        if tokens[0] == "git":
+            if not _git_allowed(tokens):
+                return False
+        elif tokens[0] == "cd":
+            if len(tokens) > 2:
+                return False
+        elif tokens[0] not in _FILTERS:
             return False
     return True
 
