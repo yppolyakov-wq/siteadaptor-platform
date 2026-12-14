@@ -325,3 +325,4 @@
 - Запущена 28-A2 (доводка A: M1–M3, ревью django/security, стенд, эталоны после «эталоны меняй» владельца в ЕЁ ленте). Отчёт №11.
 - 28-A доп.: security по 28a 0 CRIT/HIGH; LOW-1 (замки nonce), LOW-2 (roadmap DSGVO fail-open), MEDIUM tg_start/owner_start → 28c — переслано 28-A2.
 - 28-A доп.2: django по 28a/28b 0 CRIT/HIGH; MEDIUM 1–4 (замки nonce, тег-включения, замок целой страницы, стенд 28b не существует) + LOW → переслано 28-A2.
+- 28-A2 промежуточно: f287c88 (a11y M1–M3 467eb9f, замки дополнений cd454a5/f287c88, 7562bf6; ревью django/security 0 CRIT/HIGH; waitlist ×2 — локальный артефакт .mo). CI 0507c8a/cd454a5 cancelled; f287c88 run 49406876712 в очереди. Ждёт: стенд 28b, «эталоны меняй».
