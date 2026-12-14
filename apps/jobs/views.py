@@ -34,6 +34,9 @@ from .models import Job, JobPhoto, JobProtocol
 from .pdf import build_quote_pdf
 from .state_machine import JobSM
 
+# `JobLine.cost_rate` — (8,2): EK сверх — ошибка формы, а не DataError (ревью 27-B).
+_MAX_COST_RATE = Decimal("999999.99")
+
 MAX_LINES = 12
 
 
@@ -873,7 +876,9 @@ def _save_lines(request, job):
         cost_raw = str(request.POST.get(f"line_cost_{index}", "")).strip()
         try:
             # A7a: дробное кол-во (часы/единицы). Ограничиваем 0,01..9999.
-            qty = parse_money(request.POST.get(f"line_qty_{index}", "")) or Decimal("1")
+            qty = parse_money(request.POST.get(f"line_qty_{index}", ""))
+            if qty is None:  # пусто — 1 шт.; «0» — нижний кламп 0,01, как было (ревью 27-B)
+                qty = Decimal("1")
             qty = min(max(qty, Decimal("0.01")), Decimal("9999")).quantize(Decimal("0.01"))
             # Цена пуста + выбран расходник/услуга → снимок цены из каталога.
             if product and not price_raw:
@@ -881,11 +886,12 @@ def _save_lines(request, job):
             elif svc_price is not None and not price_raw:
                 unit_price = svc_price
             else:
-                unit_price = parse_amount(price_raw) or Decimal("0")
+                # строка «Rabatt −50» законна, как в счёте (ревью 27-B)
+                unit_price = parse_amount(price_raw, allow_negative=True) or Decimal("0")
             # ERP-6: плановый EK/ставка строки. Пусто + выбран расходник → снимок EK
             # детали (философия снимков ERP-1: смета помнит EK на момент составления);
             # пусто без расходника → None (ставка неизвестна, в калькуляцию не входит).
-            cost_rate = parse_amount(cost_raw)
+            cost_rate = parse_amount(cost_raw, max_value=_MAX_COST_RATE)
         except ValueError:
             messages.error(request, FORM_ERROR)
             return redirect("jobs:detail", pk=job.pk)

@@ -66,7 +66,7 @@ MAX_FORM_AMOUNT = Decimal("1000000")
 # FB-33 27e/27f (ответ владельца 11): общий текст ошибки формы на `ValueError` из
 # `parse_amount` — мусор, `NaN`, лишние знаки («12,345») не округляются и не становятся 0 €.
 FORM_ERROR = gettext_lazy(
-    "Bitte einen Betrag mit höchstens 2 Nachkommastellen angeben (z. B. 25,00)."
+    "Bitte einen gültigen Betrag angeben (z. B. 25,00, höchstens 2 Nachkommastellen)."
 )
 
 

@@ -24,7 +24,7 @@ S27_MSGIDS = (
     "oder abschließen.",
     "Das Angebot hat kein Ablaufdatum — bitte im Gespräch zurückziehen.",
     # волна B: 27e/27f — ошибка формы суммы (`money.FORM_ERROR`, ответ владельца 11)
-    "Bitte einen Betrag mit höchstens 2 Nachkommastellen angeben (z. B. 25,00).",
+    "Bitte einen gültigen Betrag angeben (z. B. 25,00, höchstens 2 Nachkommastellen).",
 )
 #: msgid → msgid_plural (`blocktrans count`).
 PLURALS: dict[str, str] = {}

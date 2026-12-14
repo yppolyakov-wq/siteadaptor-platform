@@ -1405,7 +1405,6 @@ def _active_suppliers():
     return Lieferant.objects.filter(is_active=True)
 
 
-_MAX_INT = 2_147_483_647  # PositiveIntegerField
 _MAX_SMALL = 32_767  # PositiveSmallIntegerField
 
 
