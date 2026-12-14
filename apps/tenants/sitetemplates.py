@@ -2185,7 +2185,11 @@ def _apply_bundle_axes(config: dict, over: dict) -> None:
     order = over.get("sections_order")
     if order:
         rank = {key: i for i, key in enumerate(order)}
-        config["sections"].sort(key=lambda row: rank.get(row["key"], len(rank)))
+        # FB-33 26e (24B-2): сортировка КОПИЕЙ и выравнивание переводов C-блоков ДО замены
+        # списка (контракт `realign_block_overlays`) — иначе оверлей, позиционный, садится на чужие
+        ordered = sorted(config["sections"], key=lambda row: rank.get(row["key"], len(rank)))
+        siteconfig.realign_block_overlays(config, new_sections=ordered)
+        config["sections"] = ordered
     # DL-3: страничные пресеты ST-2 — сборка красит и «О нас»/корзину, не только
     # главную. apply_page_preset идемпотентен и хранит блоки владельца.
     for host, preset_id in (over.get("page_presets") or {}).items():
