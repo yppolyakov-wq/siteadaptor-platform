@@ -505,3 +505,22 @@ def charge_off_session(
     options = {"idempotency_key": idempotency_key} if idempotency_key else None
     pi = _payment_client(connect_id).v1.payment_intents.create(params=intent_data, options=options)
     return pi["id"]
+
+
+def log_checkout_error(kind: str, pk, exc) -> None:
+    """FB-33 27k (`25B2-checkout-log`): сбой Stripe при запуске оплаты на витрине — WARNING.
+
+    Схема, вид, pk, класс ошибки, `code` и `request_id` (по нему — подробности в
+    Stripe-дашборде). Текст ошибки и `exc_info` не пишем: Stripe кладёт в сообщение
+    введённые клиентом данные (адрес e-mail) — это ПДн в логе."""
+    from django.db import connection
+
+    logger.warning(
+        "checkout failed schema=%s kind=%s pk=%s error=%s code=%s request_id=%s",
+        getattr(connection, "schema_name", ""),
+        kind,
+        pk,
+        type(exc).__name__,
+        getattr(exc, "code", "") or "",
+        getattr(exc, "request_id", "") or "",
+    )

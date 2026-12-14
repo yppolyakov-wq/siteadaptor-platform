@@ -92,7 +92,8 @@ def gutschein_buy(request):
             business_type=getattr(tenant, "business_type", ""),
             payment_method_types=getattr(tenant, "stripe_payment_methods", None),
         )
-    except stripe.error.StripeError:
+    except stripe.error.StripeError as exc:
+        connect.log_checkout_error("gift_voucher", gv.pk, exc)
         messages.error(request, _("Payment is temporarily unavailable. Please try again later."))
         return redirect("storefront-gutschein")
     return redirect(url)

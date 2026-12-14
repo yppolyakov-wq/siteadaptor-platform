@@ -696,7 +696,8 @@ def angebot(request, token):
                         job, tenant, success_url=ok_url, cancel_url=cancel_url
                     )
                 )
-            except stripe.error.StripeError:
+            except stripe.error.StripeError as exc:
+                connect.log_checkout_error("job", job.pk, exc)
                 messages.error(request, _("Payment could not be started — please try again."))
                 return redirect("storefront-angebot", token=token)
         if action in ("accept", "decline"):

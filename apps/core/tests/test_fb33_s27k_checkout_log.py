@@ -29,6 +29,9 @@ def _catches_stripe(handler) -> bool:
 
 def _logs(handler) -> bool:
     for node in ast.walk(handler):
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
+            if node.func.id.endswith("log_checkout_error"):
+                return True
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
             owner = ast.unparse(node.func.value)
             if node.func.attr in LOG_CALLS and owner in LOGGERS:

@@ -30,6 +30,14 @@ CART_SESSION_KEY = "cart"
 RL_LIMIT = 5  # оформлений на IP
 RL_WINDOW = 600  # за 10 минут
 logger = logging.getLogger(__name__)
+
+
+def _log_checkout_error(kind, pk, exc):
+    from apps.billing import connect  # лениво, как остальные импорты billing в модуле
+
+    connect.log_checkout_error(kind, pk, exc)
+
+
 # Поиск по короткому reference_code (подтверждение/повтор) — троттлим перебор:
 # щедрый лимит (легитимный клиент открывает свою страницу пару раз), но энумерация
 # 30-битного кода становится непрактичной. MEDIUM-6.
@@ -1539,7 +1547,8 @@ def order_pay(request, code):
                     order, tenant, success_url=order_url + "?paid=1", cancel_url=order_url
                 )
             )
-        except stripe.error.StripeError:
+        except stripe.error.StripeError as exc:
+            _log_checkout_error("order", order.pk, exc)
             messages.error(
                 request, _("Payment is temporarily unavailable. Please try again later.")
             )
@@ -1713,7 +1722,8 @@ def _offer_stripe_redirect(request, offer, order, tenant):
                 order, tenant, success_url=self_url + "?paid=1", cancel_url=self_url
             )
         )
-    except stripe.error.StripeError:
+    except stripe.error.StripeError as exc:
+        _log_checkout_error("order", order.pk, exc)
         order.payment_method = Order.METHOD_ON_SITE
         order.save(update_fields=["payment_method", "updated_at"])
         return redirect("storefront-offer", token=offer.token)

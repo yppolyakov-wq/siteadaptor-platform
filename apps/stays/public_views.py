@@ -789,9 +789,9 @@ def unterkunft_book(request, pk):
                     booking, tenant, success_url=ok_url, cancel_url=cancel_url
                 )
             )
-        except stripe.error.StripeError:
+        except stripe.error.StripeError as exc:
             # оплата временно недоступна — бронь остаётся (pending), не теряем её
-            pass
+            connect.log_checkout_error("stay", booking.pk, exc)
     ok = reverse("storefront-stay-ok", args=[booking.reference_code])
     return redirect(f"{ok}?embed=1" if embed else ok)
 
@@ -854,7 +854,8 @@ def stay_pay(request, code):
                     booking, tenant, success_url=ok_url, cancel_url=cancel_url
                 )
             )
-        except stripe.error.StripeError:
+        except stripe.error.StripeError as exc:
+            connect.log_checkout_error("stay", booking.pk, exc)
             messages.error(
                 request, _("Payment is temporarily unavailable. Please try again later.")
             )

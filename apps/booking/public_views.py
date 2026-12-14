@@ -562,7 +562,8 @@ def karte_kaufen(request, pk):
                 plan, tenant, name=name, email=email, success_url=ok_url, cancel_url=cancel_url
             )
         )
-    except stripe.error.StripeError:
+    except stripe.error.StripeError as exc:
+        connect.log_checkout_error("pass", plan.pk, exc)
         messages.error(request, _("Payment could not be started — please try again."))
         return redirect("storefront-karten")
 
@@ -1435,8 +1436,9 @@ def service_book(request, pk):
                     booking, tenant, success_url=ok_url, cancel_url=cancel_url
                 )
             )
-        except stripe.error.StripeError:
-            pass
+        except stripe.error.StripeError as exc:
+            # оплата временно недоступна — бронь остаётся (pending), не теряем её
+            connect.log_checkout_error("booking", booking.pk, exc)
     return _embed_redirect(
         "storefront-termin-ok", embed, request=request, code=booking.reference_code
     )
@@ -1922,7 +1924,8 @@ def termin_pay(request, code):
                     booking, tenant, success_url=ok_url, cancel_url=cancel_url
                 )
             )
-        except stripe.error.StripeError:
+        except stripe.error.StripeError as exc:
+            connect.log_checkout_error("booking", booking.pk, exc)
             messages.error(
                 request, _("Payment is temporarily unavailable. Please try again later.")
             )

@@ -126,7 +126,10 @@ def redirect_to_checkout(request, kind: str, obj):
         return redirect(
             checkout_url(kind, obj, tenant, success_url=back + "?paid=1", cancel_url=back)
         )
-    except stripe.error.StripeError:
+    except stripe.error.StripeError as exc:
+        from apps.billing import connect
+
+        connect.log_checkout_error(kind, obj.pk, exc)
         messages.error(request, _("Payment is temporarily unavailable. Please try again later."))
         return None
 
