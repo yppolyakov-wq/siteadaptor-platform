@@ -92,6 +92,31 @@ def is_reviewer(payload: dict) -> bool:
     return kind.endswith("-reviewer") or kind in REVIEWERS
 
 
+_SEPARATORS = ";&|\n"
+
+
+def _split_commands(command: str):
+    """Слова команд между `&& || | ; &` и переводом строки ВНЕ кавычек (T-68.3, LOW ревью T-68.2: `;` в
+    сообщении коммита дробил сегмент). Незакрытая кавычка — прежний разрез по символам."""
+    lex = shlex.shlex(command, posix=True, punctuation_chars=_SEPARATORS)
+    lex.whitespace = " \t\r"
+    lex.whitespace_split = True
+    try:
+        tokens = list(lex)
+    except ValueError:
+        return [part.split() for part in _SPLIT.split(command)]
+    parts, cur = [], []
+    for tok in tokens:
+        if tok and not tok.strip(
+            _SEPARATORS
+        ):  # `';'` в кавычках тоже придёт так — разрез лишний, не опасный
+            parts.append(cur)
+            cur = []
+        else:
+            cur.append(tok)
+    return [*parts, cur]
+
+
 def _segments(command: str, subst: bool = False, env: bool = False):
     # тело heredoc — данные, а не команды; перенаправления — не аргументы
     found = _HEREDOC.search(command)
@@ -100,11 +125,7 @@ def _segments(command: str, subst: bool = False, env: bool = False):
     if subst:  # результат подстановки — список путей, разобрать его нельзя: как путь в переменной
         command = _SUBST.sub(" $SUBST ", command)
     command = _REDIRECT.sub(" ", command)
-    for part in _SPLIT.split(command):
-        try:
-            tokens = shlex.split(part)
-        except ValueError:
-            tokens = part.split()
+    for tokens in _split_commands(command):
         # переменные окружения перед командой (`A=1 git …`) не мешают разбору
         while not env and tokens and re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", tokens[0]):
             tokens.pop(0)
@@ -378,139 +399,221 @@ def _launch(payload: dict):
     return ("", _hint(EXEC_HINT)) if kind in EXECUTORS else None
 
 
-_FILTERS = {"head", "tail", "grep", "cut", "wc", "cat", "echo", "cd"}
+_FILTERS = {"head", "tail", "grep", "cut", "wc", "cat", "echo"}
 
 
-_COMMIT_FROM_STDIN = re.compile(
-    r"^git(?:\s+-C\s+\S+)*\s+commit\b.*\s(?:-F|--file)(?:\s+|=)-(?:\s|$)"
-)
+class _Refuse(Exception):
+    """Разбор встретил то, чего не понимает: `git_only` отказывает (fail-closed)."""
 
 
-def _quote_state(text: str) -> str:
-    """Состояние кавычек bash в конце `text`: "out" / "single" / "double"."""
-    state, i = "out", 0
-    while i < len(text):
-        ch = text[i]
-        if state == "single":
-            if ch == "'":
-                state = "out"
-        elif ch == "\\":
-            i += 1
-        elif state == "double":
+class _Word:
+    __slots__ = ("value", "msg")
+
+    def __init__(self, value: str, msg: bool):
+        self.value, self.msg = value, msg  # msg — текст из `"$(cat <<'EOF' … EOF)"`
+
+
+#: вне кавычек — только эти символы, буквы и цифры (`$ \` ( ) { } * ? [ ] ! # \\ ~` раскрывает bash)
+_WORD_CHARS = frozenset("_./:@%+,=^-")
+_BOUNDARY = frozenset(" \t\n;&|") | {""}
+_DELIM = re.compile(r"[ \t]*(['\"])(\w+)\1")
+_MSG_HEAD = re.compile(r"\$\(cat[ \t]+<<[ \t]*(['\"])(\w+)\1\n")
+_MSG_TAIL = re.compile(r"[ \t\n]*\)\"")
+
+
+class _Lexer:
+    """T-68.3: ЕДИНСТВЕННЫЙ разбор команды для `git_only` — три круга ревью находили обходы на рассинхроне
+    четырёх разборов с bash (`$'…'`, раскрытие пути `-C`/`cd`, `$'--output=…'`). Один проход по символам с
+    состоянием кавычек; всё, что bash раскрыл бы или исполнил, — `_Refuse`. Допущено: слова из
+    `_WORD_CHARS`, `'…'`, `"…"` без `$`/обратных кавычек (кроме ровно `"$(cat <<'EOF'\\n…\\nEOF\\n)"`),
+    `~` после буквы/цифры (`HEAD~1`), разделители `&& || | ;` и перевод строки, `N>&M`, `<<'EOF'`.
+    Результат — [(слова, тело heredoc | None)] по командам."""
+
+    def __init__(self, text: str):
+        self.text, self.i = text, 0
+        self.cmds: list[list[_Word]] = [[]]
+        self.bodies: dict[int, str] = {}
+        self.pending: list[tuple[int, str]] = []
+        self.chars: list[str] | None = None  # текущее слово (None — между словами)
+        self.msg = self.quoted = False
+
+    def peek(self, k: int = 0) -> str:
+        return self.text[self.i + k : self.i + k + 1]
+
+    def start(self) -> None:
+        if self.chars is None:
+            self.chars, self.msg, self.quoted = [], False, False
+
+    def end_word(self) -> None:
+        if self.chars is not None:
+            self.cmds[-1].append(_Word("".join(self.chars), self.msg))
+        self.chars = None
+
+    def next_command(self) -> None:
+        self.end_word()
+        self.cmds.append([])
+
+    def run(self) -> list[tuple[list[_Word], str | None]]:
+        text = self.text
+        while self.i < len(text):
+            ch = text[self.i]
+            if ch in " \t":
+                self.end_word()
+            elif ch == "\n":
+                self.next_command()
+                self.i += 1
+                self.read_bodies()
+                continue
+            elif ch == "'":
+                self.single()
+                continue
+            elif ch == '"':
+                self.double()
+                continue
+            elif ch in ";|&":
+                self.operator(ch)
+                continue
+            elif ch == ">":
+                self.dup_redirect()
+                continue
+            elif ch == "<":
+                self.heredoc()
+                continue
+            elif ch == "~":
+                if not self.chars or not self.chars[-1].isalnum():
+                    raise _Refuse  # `~`, `a=~`, `x:~` — раскрытие тильды
+                self.chars.append(ch)
+            elif ch.isalnum() or ch in _WORD_CHARS:
+                self.start()
+                self.chars.append(ch)
+            else:
+                raise _Refuse
+            self.i += 1
+        self.end_word()
+        if self.pending:
+            raise _Refuse  # heredoc без тела
+        return [
+            (words, self.bodies.get(k))
+            for k, words in enumerate(self.cmds)
+            if words or k in self.bodies
+        ]
+
+    def operator(self, ch: str) -> None:
+        two = self.text[self.i : self.i + 2]
+        if two in ("&&", "||"):
+            self.i += 2
+        elif ch in ";|" and two != "|&":
+            self.i += 1
+        else:
+            raise _Refuse  # `&` (фон), `&>`, `|&`
+        self.next_command()
+
+    def single(self) -> None:
+        end = self.text.find("'", self.i + 1)
+        if end < 0:
+            raise _Refuse
+        self.start()
+        self.quoted = True
+        self.chars.extend(self.text[self.i + 1 : end])
+        self.i = end + 1
+
+    def double(self) -> None:
+        self.start()
+        self.quoted = True
+        self.i += 1
+        if self.message():
+            return
+        text = self.text
+        while self.i < len(text):
+            ch = text[self.i]
             if ch == '"':
-                state = "out"
-        elif ch == "'":
-            state = "single"
-        elif ch == '"':
-            state = "double"
-        i += 1
-    return state
+                self.i += 1
+                return
+            if ch in "$`":
+                raise _Refuse
+            if ch == "\\":
+                nxt = text[self.i + 1 : self.i + 2]
+                if nxt in ('"', "\\", "$", "`"):
+                    self.chars.append(nxt)
+                elif nxt != "\n":
+                    self.chars.append(ch)
+                    self.i += 1
+                    continue
+                self.i += 2
+                continue
+            self.chars.append(ch)
+            self.i += 1
+        raise _Refuse
 
-
-def _msg_subst(command: str) -> str:
-    """`-m "$(cat <<'EOF' … EOF)"` → `-m "MSG"` — только когда подстановка стоит в двойных кавычках
-    сразу после `-m "`/`--message="` и за `)` идёт `"` (повтор ревью T-68.2 HIGH-1: регулярка по
-    сырому тексту принимала кусок в одинарных кавычках за heredoc)."""
-
-    def repl(m):
-        head, after = command[: m.start()], command[m.end() : m.end() + 1]
-        if (
-            head.endswith(('-m "', '--message="'))
-            and _quote_state(head) == "double"
-            and after == '"'
-        ):
-            return "MSG"
-        return m.group(0)
-
-    return _MSG_SUBST.sub(repl, command)
-
-
-def _quoted_heredoc(command: str) -> bool:
-    """`<<` внутри кавычек — для bash не heredoc: «тело» исполнилось бы командами (отказ)."""
-    return any(_quote_state(command[: m.start()]) != "out" for m in re.finditer("<<", command))
-
-
-def _executes(text: str) -> bool:
-    """Подстановка, которую исполнит bash: `$(…)` и обратные кавычки вне `'…'` (и внутри `"…"`),
-    `<(…)`/`>(…)` вне кавычек. Разбор слева направо с состоянием кавычек и `\\` — регулярка
-    принимала апостроф внутри `"…"` за одинарную кавычку (ревью T-68.2 security HIGH-1)."""
-    state, i = "out", 0
-    while i < len(text):
-        ch, nxt = text[i], text[i + 1 : i + 2]
-        if state == "single":
-            if ch == "'":
-                state = "out"
-        elif ch == "\\":
-            i += 1
-        elif ch == "`" or (ch == "$" and nxt == "("):
-            return True
-        elif state == "double":
-            if ch == '"':
-                state = "out"
-        elif ch == "'":
-            state = "single"
-        elif ch == '"':
-            state = "double"
-        elif ch in "<>" and nxt == "(":
-            return True
-        i += 1
-    return state != "out"  # незакрытая кавычка — сомнительный разбор, отказ
-
-
-def _writes(command: str) -> bool:
-    """Команда пишет файл или исполняет вложенное (ревью T-68 HIGH): перенаправление в файл, heredoc
-    не в `git commit -F -`, подстановка `$(…)` или обратные кавычки вне одинарных кавычек."""
-    head = command
-    found = _HEREDOC.search(command)
-    if found:
-        head = command[: found.start()]
-        if not _COMMIT_FROM_STDIN.match(head.strip()):
-            return True
-    if _executes(head):
+    def message(self) -> bool:
+        """`"$(cat <<'EOF'\\n…\\nEOF\\n)"` целиком, сразу после открывающей `"` (T-68.1)."""
+        head = _MSG_HEAD.match(self.text, self.i)
+        if not head:
+            return False
+        delim = head.group(2)
+        body, pos = self.body(head.end(), delim)
+        tail = _MSG_TAIL.match(self.text, pos)
+        if not tail:
+            raise _Refuse
+        self.chars.extend(body)
+        self.msg = True
+        self.i = tail.end()
         return True
+
+    def body(self, pos: int, delim: str) -> tuple[str, int]:
+        """Тело heredoc до строки, равной разделителю; строка, которая только начинается с него
+        (`EOF)`, ` EOF`, `EOF x`), — отказ: разные bash читают её по-разному (ревью 25-B2 MEDIUM)."""
+        lines = []
+        while pos < len(self.text):
+            end = self.text.find("\n", pos)
+            end = len(self.text) if end < 0 else end
+            line = self.text[pos:end]
+            pos = end + 1
+            if line == delim:
+                return "\n".join(lines), min(pos, len(self.text))
+            if line.lstrip(" \t").startswith(delim):
+                raise _Refuse
+            lines.append(line)
+        raise _Refuse  # нет строки-разделителя
+
+    def read_bodies(self) -> None:
+        for k, delim in self.pending:
+            self.bodies[k], self.i = self.body(self.i, delim)
+        self.pending = []
+
+    def dup_redirect(self) -> None:
+        """Только `N>&M` (`2>&1`): вывод в файл — запись (ревью T-68 HIGH)."""
+        if self.chars is not None:
+            if self.quoted or not "".join(self.chars).isdigit():
+                raise _Refuse
+            self.chars = None  # номер дескриптора — не аргумент
+        found = re.compile(r">&\d+").match(self.text, self.i)
+        if not found or self.text[found.end() : found.end() + 1] not in _BOUNDARY:
+            raise _Refuse
+        self.i = found.end()
+
+    def heredoc(self) -> None:
+        """Только `<<'EOF'`/`<<"EOF"`: без кавычек тело раскрывает `$(…)`; `<`, `<<<`, `<<-`, `<>` — нет."""
+        if self.text[self.i : self.i + 2] != "<<" or self.peek(2) in ("<", "-"):
+            raise _Refuse
+        self.end_word()
+        found = _DELIM.match(self.text, self.i + 2)
+        k = len(self.cmds) - 1
+        if not found or k in self.bodies or any(p == k for p, _ in self.pending):
+            raise _Refuse
+        if self.text[found.end() : found.end() + 1] not in _BOUNDARY:
+            raise _Refuse
+        self.bodies[k] = ""
+        self.pending.append((k, found.group(2)))
+        self.i = found.end()
+
+
+def _lex(command: str):
+    """Команды `git_only` (см. `_Lexer`) или None — отказ."""
     try:
-        lex = shlex.shlex(head, posix=True, punctuation_chars=True)
-        lex.whitespace_split = True
-        tokens = list(lex)
-    except ValueError:
-        return True
-    for i, tok in enumerate(tokens):
-        if tok.startswith("<>"):
-            return True  # `<>` создаёт файл (ревью T-68.2 MEDIUM)
-        if tok in (">&", "&>", "&>>") or (tok.startswith(">") and tok != ">&"):
-            follow = tokens[i + 1] if i + 1 < len(tokens) else ""
-            if tok == ">&" and follow.isdigit():
-                continue
-            if tok.startswith(">") and tok.endswith("&") and follow.isdigit():
-                continue
-            return True
-    return False
-
-
-#: T-68.1: тело heredoc с кавычками у разделителя — текст без подстановок (`-m "$(cat <<'EOF' … EOF)"`)
-_HEREDOC_DOC = re.compile(r"<<-?\s*(['\"])(\w+)\1")
-_MSG_SUBST = re.compile(  # тело — до ПЕРВОЙ строки-разделителя (как bash; ревью 25-B2 HIGH-2)
-    r"\$\(cat\s+<<-?\s*(['\"])(\w+)\1\n(?:(?!\t*\2)[^\n]*\n)*?\t*\2\n\s*\)"
-)
-
-
-def _commit_heredoc(command: str):
-    """T-68.1: (команда без тела heredoc, ok). Тело — только у `git commit -F -` последним звеном перед
-    `<<` (`cd … && git add … && git commit -F - <<'EOF'`) и только с кавычками у разделителя (без них
-    тело исполняет `$(…)`); остаток первой строки после `<<'EOF'` остаётся в команде на проверку
-    (ревью 25-B2 HIGH: `<<'EOF'; touch x`, `<<'EOF' > x`), хвост после разделителя — отдельно."""
-    found = _HEREDOC.search(command)
-    if not found:
-        return command, True
-    quoted = _HEREDOC_DOC.match(command, found.start())
-    head = command[: found.start()]
-    if not quoted or not _COMMIT_FROM_STDIN.match(_SPLIT.split(head)[-1].strip()):
-        return head, False
-    tail = command[quoted.end() :]
-    line, _, body = tail.partition("\n")
-    end = re.search(rf"^\t*{re.escape(quoted.group(2))}$", body, re.M)  # `<<-` снимает табы
-    rest = body[end.end() :] if end else ""
-    return head + " " + line, not rest.strip() or git_only(rest)
+        return _Lexer(command).run()
+    except _Refuse:
+        return None
 
 
 #: T-68.2: белый список над потолком (повторное ревью 25-B2: чёрный список обходили переменные окружения,
@@ -518,15 +621,23 @@ def _commit_heredoc(command: str):
 _READ_ONLY = {"status", "diff", "log", "show", "rev-parse", "merge-base"}
 _ADD_FLAGS = {"-A", "--all", "-u", "--update", "-q", "--quiet", "--"}
 _COMMIT_FLAGS = {"-q", "--quiet"}
-_COMMIT_VALUE = {"-m", "--message", "-F", "--file"}
 _PUSH_FLAGS = {"-u", "--set-upstream", "-q", "--quiet"}
 _BRANCH = re.compile(
     r"^[A-Za-z0-9_][A-Za-z0-9_./-]*$"
 )  # без `:` и ведущего `-`; свод в main держит owner_word
+#: исполняют программу или пишут файл; длинные опции git понимает и сокращёнными (`--rec=`) — сверка по префиксу
+_DANGER = (
+    "--output",
+    "--ext-diff",
+    "--textconv",
+    "--exec",
+    "--receive-pack",
+    "--upload-pack",
+    "--open-files-in-pager",
+)
 
 
-# путь `-C`/`cd` — только простые символы: `~`, `$VAR`, `{a,b}`, `*` раскрывает bash уже после
-# проверки, и сырой текст «внутри проекта» уводит в чужой `.git/config` (ревью §51 CRITICAL-2)
+# путь `-C`/`cd` — только простые символы и без `..` (ревью §51 CRITICAL-2; раскрытия режет `_Lexer`)
 _PLAIN_PATH = re.compile(r"^[A-Za-z0-9_./-]+$")
 
 
@@ -539,61 +650,63 @@ def _inside_project(path: str) -> bool:
     return target == root or root in target.parents
 
 
-def _expands(token: str) -> bool:
-    """Аргумент, который bash раскроет: скобки, `$`, `~` в начале слова (`HEAD~1` — нет)."""
-    return bool(set(token) & set("{}$")) or token.startswith("~")
+def _dangerous(arg: str) -> bool:
+    name = arg.split("=", 1)[0]
+    if not name.startswith("--") or name == "--":
+        return False
+    return any(name.startswith(d) or (len(name) > 3 and d.startswith(name)) for d in _DANGER)
 
 
-def _non_message(args: list[str]) -> list[str]:
-    """Аргументы без текста сообщения (`-m <текст>`, `--message=<текст>`): текст — данные."""
-    out, skip = [], False
-    for a in args:
-        if skip:
-            skip = False
-        elif a in ("-m", "--message"):
-            skip = True
-        elif not a.startswith("--message="):
-            out.append(a)
-    return out
+def _commit_allowed(args: list[_Word], body) -> bool:
+    """`commit [-q] -m <текст> | --message=<текст> | -F - | --file=-`; текст из `$(cat <<'EOF' …)` —
+    только на месте сообщения; тело heredoc — только у `-F -`."""
+    j, stdin = 0, False
+    while j < len(args):
+        a = args[j].value
+        if args[j].msg and not a.startswith("--message="):
+            return False
+        if a in ("-m", "--message", "-F", "--file"):
+            if j + 1 >= len(args):
+                return False
+            if a in ("-F", "--file"):
+                if args[j + 1].value != "-" or args[j + 1].msg:
+                    return False
+                stdin = True
+            j += 2
+            continue
+        if a == "--file=-":
+            stdin = True
+        elif not (a.startswith("--message=") or a in _COMMIT_FLAGS):
+            return False
+        j += 1
+    return body is None or stdin
 
 
-def _git_allowed(tokens: list[str]) -> bool:
+def _git_allowed(words: list[_Word], body=None) -> bool:
     """`git [-C путь] <подкоманда> …` из белого списка: чтение состояния, `add <пути>`, `commit -m/-F -`,
     `push [-u] origin <ветка>`. Прочие глобальные опции (`-c`, `--git-dir`, `--exec-path`) — нет."""
     i = 1
-    while i < len(tokens) and tokens[i] == "-C":
-        if not _inside_project(tokens[i + 1] if i + 1 < len(tokens) else ""):
+    while i < len(words) and words[i].value == "-C" and not words[i].msg:
+        path = words[i + 1] if i + 1 < len(words) else None
+        if path is None or path.msg or not _inside_project(path.value):
             return (
                 False  # чужой `.git/config` исполняет fsmonitor/pager/diff.external (ревью T-68.2)
             )
         i += 2
-    if i >= len(tokens):
+    if i >= len(words) or words[i].msg:
         return False
-    sub, args = tokens[i], tokens[i + 1 :]
-    if any(a.startswith(("--output", "--ext-diff", "--textconv")) for a in args):
+    sub, args = words[i].value, words[i + 1 :]
+    if sub == "commit":
+        return _commit_allowed(args, body)
+    values = [a.value for a in args]
+    if body is not None or any(a.msg for a in args) or any(_dangerous(v) for v in values):
         return False
-    if any(_expands(a) for a in _non_message(args)):
-        return False  # `--{output=…,}`, `~`, `$VAR` bash раскроет после проверки (ревью §51)
     if sub in _READ_ONLY:
         return True
     if sub == "add":
-        return all(a in _ADD_FLAGS or not a.startswith("-") for a in args)
-    if sub == "commit":
-        j = 0
-        while j < len(args):
-            a = args[j]
-            if a in _COMMIT_VALUE:
-                if j + 1 >= len(args) or (a in ("-F", "--file") and args[j + 1] != "-"):
-                    return False
-                j += 2
-                continue
-            if a.startswith("--message=") or a in ("--file=-",) or a in _COMMIT_FLAGS:
-                j += 1
-                continue
-            return False
-        return True
+        return all(v in _ADD_FLAGS or not v.startswith("-") for v in values)
     if sub == "push":
-        rest = [a for a in args if a not in _PUSH_FLAGS]
+        rest = [v for v in values if v not in _PUSH_FLAGS]
         return len(rest) == 2 and rest[0] == "origin" and bool(_BRANCH.match(rest[1]))
     return False
 
@@ -602,27 +715,31 @@ def git_only(command: str) -> bool:
     """Только git (сохранить и посмотреть состояние) и безвредные фильтры его вывода; запись файла,
     `git -c` и `--output` — нет (иначе потолок обходится `cat > файл`, ревью T-68 HIGH).
     T-68.1: обычные формы коммита (`cd … && git add … && git commit -F - <<'EOF'`,
-    `git commit -m "$(cat <<'EOF' … EOF)"`) — проходят: сессия 25-B не смогла закоммитить передачу.
-    T-68.2: белый список подкоманд и флагов (`_git_allowed`); присваивание перед командой — отказ.
-    Фильтры (`_FILTERS`) идут с любыми аргументами: допущение — у них нет опций записи/исполнения."""
-    if "$'" in command or '$"' in command:
-        return False  # `$'…'` разбор кавычек не знает — рассинхрон с bash (ревью §51 CRITICAL-1)
-    command = _msg_subst(command)
-    if _quoted_heredoc(command):
+    `git commit -m "$(cat <<'EOF' … EOF)"`) — проходят. T-68.2: белый список подкоманд и флагов
+    (`_git_allowed`); присваивание перед командой — не команда из списка, отказ. T-68.3: команду разбирает
+    один `_Lexer`, проверка — по значениям его слов. Фильтры (`_FILTERS`) идут с любыми аргументами:
+    допущение — у них нет опций записи/исполнения."""
+    commands = _lex(command)
+    if not commands:
         return False
-    command, ok = _commit_heredoc(command)
-    if not ok or _writes(command):
-        return False
-    for tokens in _segments(command, env=True):
-        if re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", tokens[0]):
-            return False  # T-68.2 HIGH-2: `GIT_PAGER=… git log`, `GIT_CONFIG_*`, `GIT_SSH_COMMAND`
-        if tokens[0] == "git":
-            if not _git_allowed(tokens):
+    for words, body in commands:
+        if not words:
+            return False
+        head = words[0].value
+        if words[0].msg:
+            return False
+        if head == "git":
+            if not _git_allowed(words, body):
                 return False
-        elif tokens[0] == "cd":  # чужой `.git/config` после `cd` (повтор ревью T-68.2 HIGH-2)
-            if len(tokens) != 2 or not os.path.isabs(tokens[1]) or not _inside_project(tokens[1]):
+            continue
+        if body is not None or any(w.msg for w in words):
+            return False
+        if head == "cd":  # чужой `.git/config` после `cd` (повтор ревью T-68.2 HIGH-2)
+            if len(words) != 2 or not os.path.isabs(words[1].value):
                 return False
-        elif tokens[0] not in _FILTERS:
+            if not _inside_project(words[1].value):
+                return False
+        elif head not in _FILTERS:
             return False
     return True
 
@@ -662,8 +779,8 @@ def _note(payload: dict, kind: str, command: str) -> None:
         }
         with path.open("a", encoding="utf-8") as fh:
             fh.write(json.dumps(row, ensure_ascii=False) + "\n")
-    except (OSError, ValueError):
-        pass
+    except (OSError, ValueError) as exc:  # T-68.3 (LOW): событие не терять молча
+        print(f"agent-guard: журнал не записан: {exc}", file=sys.stderr)
 
 
 def journal(transcript: str) -> list[dict]:
