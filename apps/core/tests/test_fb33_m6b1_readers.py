@@ -297,7 +297,7 @@ GUARD_MODULES = (
     "apps/promotions/tests/test_fb31p3_promo_golden.py",
 )
 #: отпечаток трёх каталогов на верхушке M6a2 (6647907) — эталоны не переснимаются (§12.2)
-GUARD_DIGEST = "df6d8108cb092c660e84c357bb5055d1351a747dca769fe33854ca2cbe4e9a64"  # стопка 26 26j: text-gray-500 → 600 на странице тура (13 эталонов fb31p5) — слово владельца 2026-12-14 (сессия 26-C)
+GUARD_DIGEST = "4bc4bf5fbfe4ba4126dc3f9f69504b94169c11c631446d47ab8ad3c54894dde4"  # стопка 26 26j: text-gray-500 → 600, amber-700 → 800 на странице тура (6 эталонов fb31p5 obj-tour-*) — слово владельца 2026-12-14 (сессия 26-C2)
 
 
 def _digest() -> str:
