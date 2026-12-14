@@ -478,3 +478,97 @@ def test_t68_2_ceiling_whitelist_refuses(command):
 )
 def test_t68_2_ceiling_whitelist_allows_save_and_push(command):
     assert _guard().git_only(command)
+
+
+# --- T-68.3: один консервативный токенизатор (`_lex`) вместо четырёх разборов -------------------
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        # glob и раскрытия, которых нет в белом списке символов вне кавычек
+        "git add apps/*.py",
+        "git log ?",
+        "git add [ab]",
+        "git log a=~",
+        "git -C ~/x status",
+        "git log HEAD@{1}",
+        # подоболочка, группа, фон, `|&`, комментарий, `\` вне кавычек, продолжение строки
+        "(git status)",
+        "{ git status; }",
+        "git status & touch /tmp/pwn",
+        "git status |& cat",
+        "git status # x",
+        "git add a\\ b",
+        "git status \\\n; touch /tmp/pwn",
+        "! git status",
+        # `$` в двойных кавычках и вне их
+        'git log "${HOME}"',
+        'git log "$HOME"',
+        "git log $HOME",
+        # перенаправления кроме `N>&M`
+        "git log 2>/tmp/x",
+        "git log < /etc/hostname",
+        "git status <<< x",
+        "git log &>/tmp/x",
+        # heredoc: без кавычек, `<<-`, не у `commit -F -`, строка с разделителем в начале, без конца
+        "git commit -F - <<-'EOF'\nmsg\nEOF",
+        "cat <<'EOF'\nmsg\nEOF",
+        "git commit -F - <<'EOF'\nmsg\nEOF x\nEOF",
+        "git commit -F - <<'EOF'\nmsg",
+        # сообщение из `$(cat <<'EOF' …)` — только значение `-m`
+        "git log \"$(cat <<'EOF'\n--output=x\nEOF\n)\"",
+        "echo \"$(cat <<'EOF'\nx\nEOF\n)\"",
+        "git commit -m \"$(cat <<'EOF'\nx\nEOF x\nEOF\n)\"",
+        "git commit -m \"$(cat <<'EOF'\nx\nEOF\n) $(id)\"",
+        "git commit -m \"x $(cat <<'EOF'\nx\nEOF\n)\"",
+        # `-C`/`cd` в кавычках — путь вне проекта всё равно вне
+        'git -C "/tmp/x" status',
+        "cd '/tmp/x' && git status",
+        # сокращения длинных опций (`push`/`commit` понимают `--rec=` как `--receive-pack=`)
+        "git log --outp=x",
+        "git diff --ext",
+    ],
+)
+def test_t68_3_lexer_refuses(command):
+    assert not _guard().git_only(command)
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "git commit -q -m 'T-68.3: a; b && c | d'",
+        'git commit -q -m "T-68.3: \\"цитата\\" и \\$ знак"',
+        "git commit -q -F - <<'EOF'\nT: `x` $(y) > z; touch q\nEOF",
+        'git commit -q -F - <<"EOF"\nT\nEOF',
+        "git commit -q --message=\"$(cat <<'EOF'\nT-68.3\nEOF\n)\"",
+        "git log --oneline -3 HEAD~1",
+        "git log -1 --format=%B",
+        f"git -C '{ROOT}' status",
+        "git status --short 2>&1 | head -3 && git diff --stat | tail -1",
+        "git push origin HEAD",
+    ],
+)
+def test_t68_3_lexer_allows_save_and_push(command):
+    assert _guard().git_only(command)
+
+
+@pytest.mark.parametrize(
+    "command, skips",
+    [
+        ("git commit -m 'a;b' -n", True),  # LOW: `;` в кавычках дробил сегмент — `-n` терялся
+        ("git commit -m 'a; --no-verify'", False),
+        ("echo 'x; y' && git commit --no-verify -m z", True),
+    ],
+)
+def test_t68_3_segments_split_outside_quotes(command, skips):
+    assert _guard().skips_hooks(command) is skips
+
+
+def test_t68_3_note_reports_an_unwritable_journal(tmp_path, capsys):
+    m = _guard()
+    session = tmp_path / "s1.jsonl"
+    session.write_text("", encoding="utf-8")
+    m._journal_path(str(session)).mkdir(parents=True)  # журнал — папка: open() даёт OSError
+    m._note({"transcript_path": str(session)}, "over", "git status")
+    assert "agent-guard" in capsys.readouterr().err
