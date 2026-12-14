@@ -25551,3 +25551,15 @@ security/silent-failure): тупик в двусторонних прятках,
 `parse_amount` 27e–27f, C ПДн 27g–27k), без миграций; вопросы владельцу §3 (11); ревью `planner` 0/5/8 внесено. Сверка меток roadmap с кодом: ✅
 25a-stripe-get, 25a-stripe-get-rest, 25a-mandate-owner, 21i-one-rule, KA-12 B2-5, S13-D5-offer, T-8.28; E6.7g —
 перезаписи телефона нет. `fb33-map`: стопка 26 → «в main» (`64c99e5`), 27 → «в работе». Ревью плана — `planner` (§7.1).
+
+## 2026-12-14 — FB-33 стопка 27, волна A (сессии 27-A, 27-A2): 27a–27d
+Ветка `claude/fb33-stack27`, без миграций. 27a — хвосты мандата рассрочки (мусорный `current_period_end` → WARNING без 500,
+`past_due` без даты — WARNING, мандат из вебхука только при ответе Stripe, проход по `plan__updated_at`, сверка metadata
+`tenant_schema`/`kind`). 27b — письмо владельцу «Ratenzahlung: Stripe antwortet nicht» (3 дня после даты доли или день до
+события, одно на долю, после коммита). 27c — подписка платформы (`apps/billing/services.py`) зовёт Stripe клиентом
+`connect._platform_client()` с таймаутом (`v1.customers/checkout.sessions/billing_portal.sessions/invoice_items.create(params=…)`),
+ответы — объекты SDK через `_val`, ответ без `id`/`url` — `StripeError`; глобальный `stripe.api_key` и мёртвый `connect._client`
+сняты; отказ купона партнёра и обмена OAuth — WARNING с `exc_info`; тестовая подмена — `apps/billing/tests/platform_fake.py`.
+27d — `cancel_event_tickets_pass`: 25 билетов за проход (`REFUND_CALLS_MAX`), остаток — та же задача через 60 с с номером
+прохода, упавшими (исключаются) и накопленной сводкой; потолок 40 проходов и сбой постановки — ERROR и сводка с остатком в
+«manuell prüfen»; сводка владельцу одна. Гейт `preflight --slice` — 3983 passed; `plan_check --verify` P0, 27a–27d — чисто.
