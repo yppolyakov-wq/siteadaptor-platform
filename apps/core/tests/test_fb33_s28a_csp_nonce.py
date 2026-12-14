@@ -157,6 +157,21 @@ def test_storefront_maps_pass_flag_portal_does_not():
     assert "{% sf_map_loader %}" in portal and "storefront=" not in portal
 
 
+def test_every_storefront_use_of_shared_partials_passes_storefront_flag():
+    """28-A2 (ревью security L1): любой шаблон витрины, включающий общий партиал, передаёт флаг витрины —
+    иначе на странице с nonce в заголовке скрипт партиала без nonce (в блокирующем режиме не исполнится)."""
+    missing = []
+    for path in sorted(_closure()):
+        text = _source(path)
+        for m in re.finditer(r'\{%\s*include\s+"catalog/_photo_add_tile\.html"[^%]*%\}', text):
+            if "sf_nonce=1" not in m.group(0):
+                missing.append(f"{path.relative_to(TPL)}: {m.group(0)}")
+        for m in re.finditer(r"\{%\s*sf_map_loader\b[^%]*%\}", text):
+            if "storefront=True" not in m.group(0):
+                missing.append(f"{path.relative_to(TPL)}: {m.group(0)}")
+    assert not missing, "общий партиал на витрине без флага:\n" + "\n".join(missing)
+
+
 # --- konto: подтверждение без onsubmit ---------------------------------------------------
 @pytest.mark.parametrize(
     "name,msgid",
