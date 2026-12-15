@@ -1049,6 +1049,8 @@ def cart_view(request):
     kept = request.session.pop(CHECKOUT_INPUT_KEY, None)
     if isinstance(kept, dict):
         ctx["checkout_input"] = kept
+        # 28e: поля с ошибкой (в шаблоне имя с «_» недоступно — отдельным ключом)
+        ctx["checkout_err"] = [k for k in kept.get("_err") or () if k in CHECKOUT_ERR_FIELDS]
     # FB-33 M2i-34: поля оформления по настройке «Felder» (без настройки — прежняя форма)
     ctx["checkout_ff"] = _checkout_fields(_cfg, table=bool(request.session.get("table")), kept=kept)
     # FB-33 ст.22 22f1: сколько полей формы помечено «*» — легенда «Mit * markierte Felder…» при > 1
@@ -1116,10 +1118,15 @@ def _valid_email(raw) -> bool:
     return True
 
 
-def _keep_checkout_input(request, questions=()) -> None:
+#: FB-33 28e: поля корзины, у которых шаблон показывает свою ошибку (`aria-invalid`, текст рядом).
+CHECKOUT_ERR_FIELDS = ("name", "email", "phone", "note")
+
+
+def _keep_checkout_input(request, questions=(), err_fields=()) -> None:
     """Ошибка оформления не стирает введённое: имя, контакты и заметка ждут гостя в корзине
     (один раз — `cart_view` забирает их из сессии). FB-33 M2i-34: и ответы на свои вопросы —
-    только на текущие вопросы формы, каждый не длиннее 500 знаков."""
+    только на текущие вопросы формы, каждый не длиннее 500 знаков. FB-33 28e: `err_fields` —
+    поля с ошибкой (`_err`, по порядку формы): шаблон связывает поле и текст ошибки."""
     kept = {
         k: (request.POST.get(k) or "").strip()[:500] for k in ("name", "email", "phone", "note")
     }
@@ -1130,13 +1137,16 @@ def _keep_checkout_input(request, questions=()) -> None:
     }
     if answers:
         kept["answers"] = answers
+    err = [k for k in CHECKOUT_ERR_FIELDS if k in set(err_fields)]
+    if err:
+        kept["_err"] = err
     request.session[CHECKOUT_INPUT_KEY] = kept
 
 
-def _refused(request, questions=()):
+def _refused(request, questions=(), err_fields=()):
     """FB-33 M2i-34 (ревью): отказ оформления уже после разбора формы (склад, слот, акция,
     готовность…) — введённое и ответы ждут гостя в корзине, как и при отказе до расчёта."""
-    _keep_checkout_input(request, questions)
+    _keep_checkout_input(request, questions, err_fields)
     return redirect("storefront-cart")
 
 
@@ -1155,6 +1165,7 @@ def checkout(request):
         name = f"Tisch {table}"  # dine-in: стол идентифицирует, имя не спрашиваем
     if not name:
         messages.error(request, _("Please tell us your name."))
+        _keep_checkout_input(request, err_fields=("name",))  # 28e: поле имени — с ошибкой
         return redirect("storefront-cart")
 
     # G4/A2a: способ получения. delivery только если бизнес включил доставку.
@@ -1181,7 +1192,7 @@ def checkout(request):
                     )
                 },
             )
-            _keep_checkout_input(request, form_questions)
+            _keep_checkout_input(request, form_questions, gaps)
             return redirect("storefront-cart")
     from decimal import Decimal
 
@@ -1344,7 +1355,7 @@ def checkout(request):
         and not _valid_email(contact["email"])
     ):
         messages.error(request, _("Bitte geben Sie eine gültige E-Mail-Adresse an."))
-        return _refused(request, form_questions)
+        return _refused(request, form_questions, ("email",))
 
     # _cart_items даёт (product, variant, options, qty); create_order ждёт
     # (product, variant, qty, options) — переставляем.
