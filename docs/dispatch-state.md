@@ -331,3 +331,4 @@
 - 28-A2: c4d3d61 (roadmap 28b-stand-finds → волна B, цель Zurück). Верхушка c4d3d61; CI по ней.
 - CI e8968b1 (план) run 49402886226 SUCCESS. CI f287c88 run 49406876712 FAILURE: g1 13, g3 93 — эталоны 28b + 1 не-эталон (test_source_scanner_registry_is_complete: новый сканер s28a не в SOURCE_SCANNERS) → переслано 28-A2. c4d3d61 run 49407354458 идёт.
 - 28-A2: 065fbcf — сканер s28a внесён в SOURCE_SCANNERS. Верхушка 065fbcf; ждёт «эталоны меняй».
+- CI c4d3d61, 065fbcf — FAILURE: эталоны 28b (g1 12, g3 93) + плавающий test_fb33_s27_waveC::test_blocker_names_offer_date_and_amount_not_token (UTC vs Berlin, 23–24 UTC; уже в main) → 28-A2 чинит тест. 28-A2 стоит (blocked) — ждёт «эталоны меняй»; расход 5,44 $.
