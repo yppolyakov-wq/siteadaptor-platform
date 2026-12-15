@@ -10,6 +10,7 @@
       <div><p class="text-xl md:text-2xl font-bold tabular-nums" data-cd-s>–</p><p class="text-[11px] text-gray-500">Sek.</p></div>
     </div>
   </div>
+  <p data-cd-nojs class="mt-2 text-sm font-semibold">bis DATE TIME</p>
 </div>
 <div role="navigation" aria-label="Aktionstypen" class="flex gap-2 mb-3 overflow-x-auto sm:flex-wrap sm:overflow-visible" data-promo-type-chips>
       <a href="/aktionen/"
@@ -173,18 +174,25 @@
 (function () {
   if (window.__sfCountdownInit) return;
   window.__sfCountdownInit = true;
+  var reduce = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  if (window.__sfCdPaused === undefined) window.__sfCdPaused = reduce;
   function pad(n) { return String(n).padStart(2, "0"); }
   function tick() {
+    var paused = window.__sfCdPaused;
     document.querySelectorAll("[data-cd]").forEach(function (box) {
+      if (paused && box.hasAttribute("data-cd-done")) return;
       var end = new Date(box.getAttribute("data-cd")).getTime();
       if (isNaN(end)) return;
+      box.setAttribute("data-cd-done", "");
+      var nojs = box.parentNode && box.parentNode.querySelector("[data-cd-nojs]");
+      if (nojs) nojs.hidden = true;
       var diff = Math.max(0, Math.floor((end - Date.now()) / 1000));
       var d = box.querySelector("[data-cd-d]"), h = box.querySelector("[data-cd-h]"),
           m = box.querySelector("[data-cd-m]"), s = box.querySelector("[data-cd-s]");
       if (d) d.textContent = Math.floor(diff / 86400);
       if (h) h.textContent = pad(Math.floor((diff % 86400) / 3600));
       if (m) m.textContent = pad(Math.floor((diff % 3600) / 60));
-      if (s) s.textContent = pad(diff % 60);
+      if (s) s.textContent = reduce ? "–" : pad(diff % 60);
     });
   }
   tick(); setInterval(tick, 1000);
