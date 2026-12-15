@@ -278,12 +278,13 @@
 
 /* FB-33 28d (26j-contrast-rest, WCAG 1.4.3): приглушённый текст витрины в светлой теме ≥ 4,5:1 на белом,
    #f9fafb, кремовых фонах Look (#f2f5f0) и #e5e7eb. Только витрина: набор классов <body> есть лишь у
-   templates/storefront/_base.html (разметку не трогаем — эталонов 0); кабинет, портал и .dark — как были. */
-html:not(.dark) body.flex-col.overflow-x-hidden .text-gray-400,
-html:not(.dark) body.flex-col.overflow-x-hidden .text-gray-500 {
+   templates/storefront/_base.html (разметку не трогаем — эталонов 0); кабинет, портал и .dark — как были.
+   Область в :where() — специфичность как у утилиты (0,1,0): `hover:text-*` (0,2,0) работает (ревью a11y 28d). */
+:where(html:not(.dark) body.flex-col.overflow-x-hidden) .text-gray-400,
+:where(html:not(.dark) body.flex-col.overflow-x-hidden) .text-gray-500 {
   color: #5b6472;
 }
-html:not(.dark) body.flex-col.overflow-x-hidden .text-emerald-600 {
+:where(html:not(.dark) body.flex-col.overflow-x-hidden) .text-emerald-600 {
   color: #047857;
 }
 /* 28d: подпись сортировки листинга на телефоне не видна (`hidden sm:inline`) — оставляем её имени поля

@@ -11,7 +11,7 @@ from django.conf import settings
 SRC = Path(settings.BASE_DIR) / "static" / "src" / "app.css"
 BUILT = Path(settings.BASE_DIR) / "static" / "css" / "app.css"
 BASE = Path(settings.BASE_DIR) / "templates" / "storefront" / "_base.html"
-SCOPE = "html:not(.dark) body.flex-col.overflow-x-hidden"
+SCOPE = ":where(html:not(.dark) body.flex-col.overflow-x-hidden)"
 
 
 def test_layer_rules_in_source_and_build():

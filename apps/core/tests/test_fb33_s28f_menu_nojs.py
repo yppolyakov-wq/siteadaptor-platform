@@ -40,10 +40,11 @@ def test_noscript_hint_and_hidden_editor():
         assert marker in editor
 
 
-def test_script_unhides_editor_after_render():
+def test_script_unhides_editor_before_render():
+    """Сбой `render()` не прячет редактор молча (ревью a11y L5): `hidden` снимается до отрисовки."""
     src = _src()
-    tail = src[src.index("restoreFolded();\n  render();") :]
-    assert 'document.querySelector("[data-menu-editor]").hidden = false;' in tail.split("})();")[0]
+    unhide = src.index('document.querySelector("[data-menu-editor]").hidden = false;')
+    assert unhide < src.index("restoreFolded();\n  render();")
 
 
 def test_empty_menus_json_does_not_wipe_menu():

@@ -751,9 +751,10 @@ FB-33 M5c-4m: открытую вкладку выбирает сервер (`?t
     document.getElementById("menus_json").value = JSON.stringify({ top: M.top, bottom: M.bottom, footer: M.footer });
   });
   window.addEventListener("beforeunload", function (e) { if (dirty) { e.preventDefault(); e.returnValue = T.leave; } });
+  // 28f: без JS сетка скрыта; снимаем до отрисовки — сбой render() не должен молча прятать редактор (ревью a11y L5)
+  document.querySelector("[data-menu-editor]").hidden = false;
   restoreFolded();
   render();
-  document.querySelector("[data-menu-editor]").hidden = false;  // 28f: без JS сетка скрыта
 })();
 </script>
 {% endblock %}
