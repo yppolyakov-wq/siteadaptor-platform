@@ -390,3 +390,5 @@
 - Принял от №12. Верхушка стопки 29 `9df2f37`, CI run 49570144868 идёт. 29-AR `session_01L61ZS67WDK7DiDgeTbsnue` работает. Сторож scratchpad/watch.sh, самопроверка send_later trig_017SkZRK97WL33zKczLeVntv (45 мин).
 - 29-AR ОТЧЁТ: 17b3773 (T-68.5 fail-closed), ca91361 (clearTimeout alert, контраст, лог photo_error, ru, стенд fb33_s29b_photo_error_stand 26✓/2✗ давние). CRIT/HIGH 0; MEDIUM/LOW → roadmap 29-A-review-*. CI ca91361 run 49573327906 SUCCESS.
 - Запущена 29-B `session_01L61ZS4XhTj5oD6ETzp3Pvw` — только 29c от ca91361.
+- 29-B ОТЧЁТ: 29c @ 0c058d1 (bbfb772 замки, a72745a реализация, 0c058d1 merge с 29-A без конфликтов). preflight --slice 1187 ✓ до merge. Развилки а–г (свои медиа = путь своего хоста + https хранилища; S3 по http; тест версии от времени; длинный адрес — отказ) → на 29-BR.
+- Запущена 29-BR `session_01L61ZS38gafXqM79t1V7kLr` от 0c058d1. CI 0c058d1 — сторож.
