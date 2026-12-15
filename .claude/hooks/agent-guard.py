@@ -316,21 +316,25 @@ def dispatcher_session(payload: dict) -> bool:
     log = pathlib.Path(str(payload["transcript_path"]))
     if not log.is_file():
         return False
-    with log.open("rb") as fh:
-        for raw in fh:
-            named = CREATE_SESSION.encode() in raw
-            if not named and b'"usage"' not in raw:
-                continue
-            try:
-                row = json.loads(raw)
-            except ValueError:
-                continue
-            if not isinstance(row, dict) or row.get("isSidechain"):
-                continue
-            if _row_size(row) >= EXEC_SESSION_STOP:
-                return False
-            if named and _creates_session(row):
-                return True
+    # 29-A ревью: сбой чтения или кривая строка — не признак (fail-closed T-70: рабочая сессия держится)
+    try:
+        with log.open("rb") as fh:
+            for raw in fh:
+                named = CREATE_SESSION.encode() in raw
+                if not named and b'"usage"' not in raw:
+                    continue
+                try:
+                    row = json.loads(raw)
+                    if not isinstance(row, dict) or row.get("isSidechain"):
+                        continue
+                    if _row_size(row) >= EXEC_SESSION_STOP:
+                        return False
+                    if named and _creates_session(row):
+                        return True
+                except (ValueError, TypeError, AttributeError):
+                    continue
+    except OSError:
+        return False
     return False
 
 
@@ -409,15 +413,11 @@ def _sizes(log: pathlib.Path) -> list[int]:
     for line in tail:
         try:
             row = json.loads(line)
-        except ValueError:
+            if not isinstance(row, dict) or row.get("isSidechain"):
+                continue
+            size = _row_size(row)
+        except (ValueError, TypeError, AttributeError):  # 29-A ревью: кривая строка — пропуск
             continue
-        if not isinstance(row, dict) or row.get("isSidechain"):
-            continue
-        usage = (row.get("message") or {}).get("usage") or {}
-        size = sum(
-            int(usage.get(k) or 0)
-            for k in ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")
-        )
         if size:
             sizes.append(size)
     return sizes[-2:]

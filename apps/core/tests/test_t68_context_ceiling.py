@@ -963,3 +963,33 @@ def test_t685_scan_is_cheap_on_a_10_mb_journal(tmp_path, child):
 def test_t685_report_names_the_worker_ceiling_for_a_non_dispatcher():
     m = _guard()
     assert "кроме диспетчера" in dict(m._KINDS)["worker_over"]
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"type": "assistant", "message": "строка вместо словаря"},
+        {"type": "assistant", "message": {"usage": {"input_tokens": "abc"}}},
+        {"type": "assistant", "message": {"usage": {"input_tokens": [1]}}},
+        ["не", "словарь"],
+    ],
+    ids=["message-str", "usage-str", "usage-list", "row-list"],
+)
+def test_t685_malformed_row_keeps_the_worker_held(tmp_path, child, bad):
+    """29-A ревью (silent-failure, security): сбой разбора строки журнала не выпускает рабочую
+    сессию над потолком (T-70 fail-closed) — строка пропускается, признак диспетчера не найден."""
+    m = _guard()
+    s = _journal(tmp_path, [_usage(20_000), bad, _usage(185_000)])
+    assert not m.dispatcher_session(s)
+    assert _deny(m.decision({**s, **_edit("/repo/apps/core/views.py")}))
+
+
+def test_t685_unreadable_journal_is_not_a_dispatcher(tmp_path, child, monkeypatch):
+    m = _guard()
+    s = _journal(tmp_path, [_call(size=25_000), _usage(185_000)])
+
+    def boom(*a, **k):
+        raise OSError("нет доступа")
+
+    monkeypatch.setattr(m.pathlib.Path, "open", boom)
+    assert not m.dispatcher_session(s)
