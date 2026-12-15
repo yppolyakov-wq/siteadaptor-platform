@@ -350,3 +350,6 @@
 - Ops владельцу после деплоя 28: `CSP_REPORT_URI` (если не задан) → неделя отчётов → `CSP_ENFORCE_STOREFRONT=1` (project-memory §2).
 - Расход стопки 28: 28-0 н/д, 28-0b н/д, 28-A н/д, 28-A2 7,47, 28-A3 мало, 28-B ≥10,41, №11 ≈7,2 $.
 - №11: создан диспетчер №12 `session_01L61ZS1md2qsMJLcm411d2M` (ветка claude/dispatch-state); 28-B перенаправлена на №12; самопроверка №11 снята. №11 остановлен.
+
+## Диспетчер №12 `session_01L61ZS1md2qsMJLcm411d2M` (с 2026-12-15 ~10:12)
+- Принял от №11. 28-B запушила ревью волны B: 16c3b53 (a11y: :where(), hidden «Menü» до render), 851f7da (security/django: HIGH-1 embed/xframe_exempt без блокирующего CSP), 4dbb827 (стыки с замками 22g, m2i7, payment_methods), 6cd22d7 передача `docs/fb33-s28-waveB-handoff-2026-12-15.md`. Верхушка 4dbb827 — CI фоновым сторожем (scratchpad/watch.sh), самопроверка send_later 45 мин.
