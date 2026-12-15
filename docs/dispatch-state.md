@@ -367,3 +367,7 @@
 - CI bc8e5a8 run 49523939428 FAILURE: 8× on_commit(robust=True) в подменах тестов (support_a3 ×7, quick_start ×1) — следствие 28h (сигнал при update_fields=None); 1× test_work_map (CLAUDE.md §3 без ссылки на fb33-map — 28-Z). Эталоны ✓. Запущена 28-F `session_01L61ZS3htrE9GeFJkmPnAXE`.
 - 28-F: 89ed039 — подмены on_commit с **kwargs (support_a3, quick_start ×2, aggregator catalog_hygiene, city_freshness), CLAUDE.md §3 ссылка на fb33-map, pitfalls §6. CI 89ed039 — сторож.
 - CI 89ed039 run 49531642622 SUCCESS (g1/g2/g3, проверено №12). FF от main f8f43a7 ок, 37 коммитов. Ждём «своди» владельца в ленте №12.
+
+## СВОД стопки 28 (2026-12-15): `main` = `89ed039` (слово «Своди» владельца в ленте №12; CI run 49531642622 success, проверено; FF от f8f43a7, 37 коммитов). Без миграций. Передача §55.
+- Ops после деплоя: CSP_REPORT_URI → неделя отчётов → CSP_ENFORCE_STOREFRONT=1 (project-memory §2).
+- Следующее: стопка 29 — первым T-68.5 (решение владельца), P0: fb33-map 28 «в main».
