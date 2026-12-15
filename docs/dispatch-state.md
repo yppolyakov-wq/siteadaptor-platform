@@ -353,3 +353,6 @@
 
 ## Диспетчер №12 `session_01L61ZS1md2qsMJLcm411d2M` (с 2026-12-15 ~10:12)
 - Принял от №11. 28-B запушила ревью волны B: 16c3b53 (a11y: :where(), hidden «Menü» до render), 851f7da (security/django: HIGH-1 embed/xframe_exempt без блокирующего CSP), 4dbb827 (стыки с замками 22g, m2i7, payment_methods), 6cd22d7 передача `docs/fb33-s28-waveB-handoff-2026-12-15.md`. Верхушка 4dbb827 — CI фоновым сторожем (scratchpad/watch.sh), самопроверка send_later 45 мин.
+- 28-B ОТЧЁТ: волна B готова @ 4dbb827 (28c+HIGH-1 фикс, стенд CSP 212 ✓; 28d 576 ✓, эталонов 0; 28e 6 неохраняемых m2h; 28f). preflight --slice 1470 ✓. Не доиграло: 28f без JS стендом, «← Back» → roadmap, build-log/catalog — на закрытие. 28-B на потолке, ≥10,4 $ — остановлена.
+- Запущена 28-C1 `session_01L61ZS5Bhhuj12Ejc6YDi9h` — только 28g, без ревьюеров/стендов, пуш сразу. CI 4dbb827 — сторож.
+- План ревью/стендов волны C (отдельная сессия): django/security по 28g–28h, a11y 28h(6), стенд 28f без JS.
