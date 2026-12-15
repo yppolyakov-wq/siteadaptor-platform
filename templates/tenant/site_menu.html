@@ -37,10 +37,15 @@ FB-33 M5c-4m: открытую вкладку выбирает сервер (`?t
     <a class="ui-tab" href="?tab=footer" id="menu-tab-footer" data-tab="footer"{% if menu_tab == "footer" %} aria-current="page"{% endif %}>{% trans "Fußzeile" %}</a>
   </nav>
 
+  {% comment %}FB-33 28f (a11y 9): без JS кнопки редактора мертвы, а «Save» слал пустой `menus_json` —
+     сетка и «Save» скрыты (`data-menu-editor hidden`, снимает скрипт после первой отрисовки),
+     вместо них — подсказка в `<noscript>`.{% endcomment %}
   <form method="post" id="menu-form">
     {% csrf_token %}
     <input type="hidden" name="menus_json" id="menus_json">
     <input type="hidden" name="tab" value="{{ menu_tab }}" id="menu-tab">
+    <noscript><p class="ui-card p-4 mb-4 text-sm" data-menu-nojs>{% trans "Zum Bearbeiten des Menüs wird JavaScript benötigt." %}</p></noscript>
+    <div data-menu-editor hidden>
     <div class="grid lg:grid-cols-[minmax(0,1fr)_380px] gap-4 items-start">
       <section class="ui-card p-5 min-w-0" aria-label="{% trans "Menüpunkte" %}">
         <div data-pane="top" id="menu-pane-top"{% if menu_tab != "top" %} hidden{% endif %}>
@@ -90,6 +95,7 @@ FB-33 M5c-4m: открытую вкладку выбирает сервер (`?t
     <div class="mt-4 flex items-center gap-3">
       <button type="submit" class="ui-btn ui-btn-primary">{% trans "Save" %}</button>
       <span id="dirty-note" class="text-sm text-amber-700" hidden>{% trans "Ungespeicherte Änderungen" %}</span>
+    </div>
     </div>
   </form>
 
@@ -747,6 +753,7 @@ FB-33 M5c-4m: открытую вкладку выбирает сервер (`?t
   window.addEventListener("beforeunload", function (e) { if (dirty) { e.preventDefault(); e.returnValue = T.leave; } });
   restoreFolded();
   render();
+  document.querySelector("[data-menu-editor]").hidden = false;  // 28f: без JS сетка скрыта
 })();
 </script>
 {% endblock %}
