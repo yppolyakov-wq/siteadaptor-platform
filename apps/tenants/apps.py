@@ -42,4 +42,32 @@ def _bump_storefront_cache_on_config_save(sender, instance, update_fields, **kwa
     # коммита — внутри `atomic` чужой запрос мог успеть закэшировать СТАРЫЙ конфиг до записи. Сбой Redis
     # 500 не даёт: `bump_storefront_cache` fail-open (лог), `robust` — страховка после коммита.
     pagecache.bump_storefront_cache(schema)
-    transaction.on_commit(lambda: pagecache.bump_storefront_cache(schema), robust=True)
+    transaction.on_commit(lambda: _bump_after_commit(schema), robust=True)
+
+
+def _bump_after_commit(schema: str) -> None:
+    """FB-33 29c (`28-C-review-low` (3)): сброс после коммита не прошёл (Redis) — повтор задачей Celery
+    (`bump_storefront_cache_task`, idempotent, `dedupe_key` на событие); иначе витрина до TTL отдаёт
+    старый конфиг. Сбой постановки (брокер — тот же Redis) — ERROR со схемой, запрос не падает."""
+    import logging
+    import uuid
+
+    from apps.core import pagecache
+
+    if pagecache.bump_storefront_cache(schema):
+        return
+    from apps.tenants.tasks import bump_storefront_cache_task
+
+    try:
+        bump_storefront_cache_task.apply_async(
+            kwargs={"schema": schema, "dedupe_key": f"sfbump:{schema}:{uuid.uuid4().hex}"},
+            countdown=STOREFRONT_BUMP_RETRY_DELAY,
+        )
+    except Exception:  # noqa: BLE001 — брокер недоступен: громко в лог, запись уже в БД
+        logging.getLogger(__name__).error(
+            "storefront cache bump retry not queued for %s", schema, exc_info=True
+        )
+
+
+#: FB-33 29c: пауза перед повтором сброса кэша витрины задачей (секунды).
+STOREFRONT_BUMP_RETRY_DELAY = 30

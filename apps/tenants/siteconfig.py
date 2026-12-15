@@ -675,6 +675,76 @@ def cap_note():
     return gettext("Ein Text war zu lang und wurde gekürzt.")
 
 
+#: FB-33 29c (`28-C-review-low` (6), решение владельца §3 п.5): потолок длины адреса фото C-блока.
+PHOTO_URL_MAX = 500
+#: Типы C-блоков, у которых `url` — адрес фото (у «Text» — запомненное фото пары «Foto + Text»).
+PHOTO_URL_BLOCKS = ("image", "image_text", "text")
+
+
+def _storage_origin() -> tuple[str, str] | None:
+    """(схема, хост) адресов хранилища медиа, если оно отдаёт абсолютные адреса (S3), иначе None."""
+    from urllib.parse import urlsplit
+
+    from django.core.files.storage import default_storage
+
+    try:
+        probe = urlsplit(default_storage.url("cblock/probe.jpg"))
+    except Exception:  # noqa: BLE001 — хранилище без адресов: только свой хост
+        log.warning("photo url check: storage url unavailable", exc_info=True)
+        return None
+    if probe.scheme and probe.netloc:
+        return probe.scheme.lower(), probe.netloc.lower()
+    return None
+
+
+def photo_url_ok(url) -> bool:
+    """FB-33 29c: адрес фото C-блока при ЗАПИСИ — только свои медиа: путь своего хоста (`/…`, не
+    `//…` и не `/\\…` — протокол-относительный адрес чужого хоста) или `https` хоста хранилища
+    (S3); пустой — «без фото». Потолок `PHOTO_URL_MAX`. Внешний пиксель-трекер на витрине не
+    проходит. Сохранённое раньше не трогаем — решает вызывающий (`check_photo_url`)."""
+    from urllib.parse import urlsplit
+
+    if not isinstance(url, str):
+        return False
+    url = url.strip()
+    if not url:
+        return True
+    if len(url) > PHOTO_URL_MAX or any(ch.isspace() or ord(ch) < 32 for ch in url):
+        return False
+    if url.startswith("/"):
+        return not url.startswith(("//", "/\\"))
+    origin = _storage_origin()
+    if origin is None:
+        return False
+    try:
+        parts = urlsplit(url)
+    except ValueError:
+        return False
+    return parts.scheme.lower() == "https" and origin == ("https", parts.netloc.lower())
+
+
+def check_photo_url(key: str, data: dict, stored: dict | None = None) -> tuple[dict, bool]:
+    """FB-33 29c: присланный адрес фото C-блока, не прошедший `photo_url_ok`, заменить прежним
+    (`stored`, иначе пусто). Присланное без изменений (сохранённый раньше внешний адрес) не
+    трогаем — решение §3 п.5, без переноса. Возвращает (данные, отклонён ли)."""
+    if key not in PHOTO_URL_BLOCKS or not isinstance(data, dict) or "url" not in data:
+        return data, False
+    sent = data.get("url")
+    old = str((stored or {}).get("url") or "").strip()
+    if isinstance(sent, str) and sent.strip() == old:
+        return data, False
+    if photo_url_ok(sent):
+        return data, False
+    log.info("photo url refused for %s block: %r", key, str(sent)[:200])
+    return {**data, "url": old}, True
+
+
+def photo_url_note():
+    from django.utils.translation import gettext
+
+    return gettext("Ungültige URL.")
+
+
 #: Чистильщик запомненных полей другого вида пары (поля — `INACTIVE_FIELDS`).
 _INACTIVE_DONORS = {
     "text": _clean_textpage,

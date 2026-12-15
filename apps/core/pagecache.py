@@ -246,11 +246,19 @@ def _deliver(
     return render()
 
 
+#: FB-33 29c: попыток `add`+`incr` в `bump_storefront_cache` (одна повторная — ключ вытеснен между ними).
+SF_BUMP_ATTEMPTS = 2
+
+
 def _sf_version(schema: str) -> int:
     """SE-5a: текущая версия кэша витрины тенанта (часть ключа). Недоступный Redis → 0."""
     try:
         return cache.get(f"sfver:{schema}") or 0
     except Exception:  # noqa: BLE001
+        # FB-33 29c (`28-C-review-low` (2)): не молча — окно журнала на процесс. INFO, не WARNING:
+        # тот же сбой Redis следом громко пишет `get`/`set` страницы (одна запись на операцию за окно)
+        if _page_log_due("sfver-read"):
+            logger.info("storefront cache version read failed for %s", schema, exc_info=True)
         return 0
 
 
@@ -261,9 +269,20 @@ def bump_storefront_cache(schema: str) -> bool:
     key = f"sfver:{schema}"
     try:
         # FB-33 28h: атомарно — `add` заводит ключ, если его нет, `incr` у Redis один шаг; get+set
-        # двух параллельных вызовов давал одну версию (старый конфиг под новым ключом)
-        cache.add(key, 0, None)
-        cache.incr(key)
+        # двух параллельных вызовов давал одну версию (старый конфиг под новым ключом).
+        # FB-33 29c (`28-C-review-low` (1), решение владельца §3 п.6): начальная версия — от времени:
+        # после вытеснения ключа версия больше любой прежней (`INCR` TTL не продлевает, с 0 новая
+        # версия совпала бы со старыми страницами `…:vN`). Ключ вытеснен между `add` и `incr`
+        # (`incr` пропавшего ключа — ValueError) — ОДНА повторная попытка, затем лог.
+        for attempt in range(SF_BUMP_ATTEMPTS):
+            cache.add(key, int(time.time()), None)
+            try:
+                cache.incr(key)
+            except ValueError:
+                if attempt + 1 < SF_BUMP_ATTEMPTS:
+                    continue
+                raise
+            break
     except Exception:  # noqa: BLE001
         logger.warning("storefront cache bump failed for %s", schema, exc_info=True)
         return False

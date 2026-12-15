@@ -27,8 +27,6 @@ from apps.core import pagecache
 from apps.tenants import siteconfig
 
 ROOT = Path(__file__).resolve().parents[3]
-#: Замки до кода (29c): снимаются коммитом реализации.
-_TODO = pytest.mark.xfail(strict=True, reason="FB-33 29c: до кода")
 
 
 def _func(path: str, name: str) -> ast.FunctionDef:
@@ -39,7 +37,6 @@ def _func(path: str, name: str) -> ast.FunctionDef:
 # ───────── (1) версия кэша витрины ─────────
 
 
-@_TODO
 def test_version_after_eviction_is_above_any_previous():
     from django.core.cache import cache
 
@@ -73,7 +70,6 @@ class _EvictOnIncr:
         return self.real.incr(key, *a, **k)
 
 
-@_TODO
 def test_bump_retries_once_when_key_evicted_between_add_and_incr(monkeypatch):
     from django.core.cache import cache
 
@@ -87,7 +83,6 @@ def test_bump_retries_once_when_key_evicted_between_add_and_incr(monkeypatch):
     cache.delete(f"sfver:{schema}")
 
 
-@_TODO
 def test_bump_gives_up_after_one_retry_and_logs(monkeypatch, caplog):
     from django.core.cache import cache
 
@@ -105,7 +100,6 @@ def test_bump_gives_up_after_one_retry_and_logs(monkeypatch, caplog):
 # ───────── (2) чтение версии не молчит ─────────
 
 
-@_TODO
 def test_sf_version_logs_cache_failure(monkeypatch, caplog):
     class Broken:
         def get(self, *a, **k):
@@ -113,7 +107,7 @@ def test_sf_version_logs_cache_failure(monkeypatch, caplog):
 
     monkeypatch.setattr(pagecache, "cache", Broken())
     monkeypatch.setattr(pagecache, "_page_warned_at", {})
-    with caplog.at_level(logging.WARNING, logger=pagecache.logger.name):
+    with caplog.at_level(logging.INFO, logger=pagecache.logger.name):
         assert pagecache._sf_version("s29c_read") == 0
     assert any("s29c_read" in r.getMessage() for r in caplog.records)
 
@@ -121,7 +115,6 @@ def test_sf_version_logs_cache_failure(monkeypatch, caplog):
 # ───────── (3) повтор сброса задачей Celery ─────────
 
 
-@_TODO
 @pytest.mark.django_db
 def test_failed_bump_after_commit_is_retried_by_a_task(
     monkeypatch, django_capture_on_commit_callbacks
@@ -145,7 +138,6 @@ def test_failed_bump_after_commit_is_retried_by_a_task(
     assert "s29c_q" in kwargs["dedupe_key"]
 
 
-@_TODO
 @pytest.mark.django_db
 def test_successful_bump_after_commit_queues_nothing(
     monkeypatch, django_capture_on_commit_callbacks
@@ -166,7 +158,6 @@ def test_successful_bump_after_commit_queues_nothing(
     assert queued == []
 
 
-@_TODO
 @pytest.mark.django_db
 def test_queue_failure_is_logged_not_raised(
     monkeypatch, caplog, django_capture_on_commit_callbacks
@@ -190,7 +181,6 @@ def test_queue_failure_is_logged_not_raised(
     assert any("s29c_broker" in r.getMessage() for r in caplog.records)
 
 
-@_TODO
 def test_task_retries_a_failed_bump_a_bounded_number_of_times(monkeypatch):
     from apps.tenants import tasks
 
@@ -202,7 +192,6 @@ def test_task_retries_a_failed_bump_a_bounded_number_of_times(monkeypatch):
     assert 1 < len(calls) <= 10
 
 
-@_TODO
 def test_task_succeeds_when_bump_succeeds(monkeypatch):
     from apps.tenants import tasks
 
@@ -215,7 +204,6 @@ def test_task_succeeds_when_bump_succeeds(monkeypatch):
 # ───────── (4) лог «stale photo» ─────────
 
 
-@_TODO
 def test_stale_photo_log_names_schema_and_both_urls(caplog):
     from django.db import connection
 
@@ -233,7 +221,6 @@ def test_stale_photo_log_names_schema_and_both_urls(caplog):
 # ───────── (6) адрес фото C-блока ─────────
 
 
-@_TODO
 @pytest.mark.parametrize(
     "url",
     ["", "/media/cblock/a.jpg", "/static/demo/photos/x.webp", "/old.jpg"],
@@ -255,12 +242,10 @@ def test_own_photo_urls_are_accepted(url):
         "/media/" + "a" * 600 + ".jpg",
     ],
 )
-@_TODO
 def test_foreign_or_oversized_photo_urls_are_refused(url):
     assert siteconfig.photo_url_ok(url) is False
 
 
-@_TODO
 def test_https_on_storage_host_is_accepted(monkeypatch):
     from django.core.files.storage import default_storage
 
@@ -272,7 +257,6 @@ def test_https_on_storage_host_is_accepted(monkeypatch):
     assert siteconfig.photo_url_ok("https://other.example/cblock/a.jpg") is False
 
 
-@_TODO
 @pytest.mark.parametrize("btype", ["image", "image_text"])
 def test_studio_save_refuses_a_foreign_photo_url_with_a_note(btype):
     from apps.core import views
@@ -303,7 +287,6 @@ def test_studio_save_accepts_an_own_media_url():
     assert data["url"] == "/media/cblock/new.jpg" and notes == []
 
 
-@_TODO
 def test_photo_patch_checks_the_url_through_the_one_helper():
     src = ast.unparse(_func("apps/core/views.py", "site_cblock_photo_edit"))
     assert "photo_url_ok" in src

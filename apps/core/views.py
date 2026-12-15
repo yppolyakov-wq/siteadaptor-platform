@@ -8,7 +8,7 @@ from urllib.parse import quote
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.db import OperationalError, transaction
+from django.db import OperationalError, connection, transaction
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -743,11 +743,16 @@ def _read_cblock_data(
     from apps.tenants import siteconfig
 
     btype = siteconfig.cblock_type(btype) or btype
-    data, capped = siteconfig.cap_block_texts(
+    # FB-33 29c (`28-C-review-low` (6)): чужой адрес фото — прежний адрес и сообщение (до обрезки)
+    fields, refused = siteconfig.check_photo_url(
         btype, _read_cblock_fields(post, bid, btype), stored=stored
     )
-    if capped and notes is not None:
-        notes.append(siteconfig.cap_note())
+    data, capped = siteconfig.cap_block_texts(btype, fields, stored=stored)
+    if notes is not None:
+        if refused:
+            notes.append(siteconfig.photo_url_note())
+        if capped:
+            notes.append(siteconfig.cap_note())
     return data
 
 
@@ -892,9 +897,14 @@ def _keep_fresh_cblock_photo(saved_cfg: dict, fresh_cfg, post) -> None:
         fresh_url = fresh_data.get("url") if isinstance(fresh_data, dict) else None
         if isinstance(fresh_url, str) and fresh_url != url0:
             data["url"] = fresh_url
+            # FB-33 29c (`28-C-review-low` (4)): схема и оба адреса — по логу видно, чьё и что заменено
             logging.getLogger(__name__).info(
-                "studio: stale photo of block %s kept fresh (photo replaced in another tab)",
+                "studio: stale photo of block %s in %s kept fresh "
+                "(photo replaced in another tab): %r -> %r",
                 bid[:64],
+                getattr(connection, "schema_name", "?"),
+                url0[:200],
+                fresh_url[:200],
             )
 
 
@@ -4391,6 +4401,14 @@ def site_cblock_photo_edit(request):
         ref = save_product_image(upload, folder="cblock")
     except ValidationError as exc:
         return photo_error(exc)  # FB-33 29b: один писатель ответа
+    if not siteconfig.photo_url_ok(ref["url"]):
+        # FB-33 29c: адрес своего хранилища обязан пройти тот же помощник, что Save Студии;
+        # не прошёл — настройка хранилища расходится с проверкой: громко, конфиг не трогаем
+        logging.getLogger(__name__).error(
+            "studio: stored cblock photo url refused by photo_url_ok: %r", ref["url"][:200]
+        )
+        delete_stored_image(ref)
+        return JsonResponse({"error": _("Ungültige URL.")}, status=400)
 
     def _patch(cfg_dict) -> bool:
         hit = False

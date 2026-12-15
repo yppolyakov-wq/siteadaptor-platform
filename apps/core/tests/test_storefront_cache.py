@@ -33,9 +33,11 @@ def test_bump_increments_version():
     cache.clear()
     assert pagecache._sf_version("acme") == 0
     pagecache.bump_storefront_cache("acme")
-    assert pagecache._sf_version("acme") == 1
+    first = pagecache._sf_version("acme")
+    # FB-33 29c (решение §3 п.6): начальная версия — от времени, дальше +1 за сброс
+    assert first > 1
     pagecache.bump_storefront_cache("acme")
-    assert pagecache._sf_version("acme") == 2
+    assert pagecache._sf_version("acme") == first + 1
 
 
 @override_settings(CACHES=LOCMEM, PUBLIC_PAGE_CACHE_TTL=60)

@@ -15,6 +15,8 @@ from django.contrib.auth import get_user_model
 from django.core.mail import send_mail
 from django_tenants.utils import tenant_context
 
+from apps.core.jobs import idempotent_task
+
 from .models import Tenant
 
 logger = logging.getLogger(__name__)
@@ -236,3 +238,29 @@ def refresh_google_ratings():
         )
         updated += 1
     return updated
+
+
+class StorefrontBumpFailed(RuntimeError):
+    """FB-33 29c: сброс кэша витрины не прошёл (Redis) — повод для повтора задачи."""
+
+
+#: FB-33 29c: повторов сброса кэша витрины задачей (экспоненциальная пауза до 10 мин).
+STOREFRONT_BUMP_RETRIES = 5
+
+
+@idempotent_task(
+    autoretry_for=(StorefrontBumpFailed,),
+    max_retries=STOREFRONT_BUMP_RETRIES,
+    retry_backoff=True,
+    retry_backoff_max=600,
+    retry_jitter=True,
+)
+def bump_storefront_cache_task(schema: str) -> bool:
+    """FB-33 29c (`28-C-review-low` (3)): повтор сброса кэша витрины, не прошедшего после коммита
+    записи `site_config` (сигнал `apps.tenants.apps`). Идемпотентно: лишний сброс — только новая
+    версия ключа. `dedupe_key` — на событие сигнала (отсекает повторную доставку той же задачи)."""
+    from apps.core import pagecache
+
+    if not pagecache.bump_storefront_cache(schema):
+        raise StorefrontBumpFailed(schema)
+    return True
