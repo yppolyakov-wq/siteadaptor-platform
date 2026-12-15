@@ -23,7 +23,7 @@ from urllib.parse import urlsplit
 
 import standlib as sl
 
-HOSTS = sys.argv[2:] or ["shop-demo", "restaurant-demo", "friseur-demo", "hotel-demo"]
+HOSTS = sys.argv[2:] or ["shop", "restaurant-demo", "friseur", "hotel"]
 PORT = os.environ.get("STAND_PORT", "8000")
 MAX_PATHS = 12
 SKIP = (
@@ -40,12 +40,16 @@ SKIP = (
 LISTEN = """
 window.__csp = [];
 document.addEventListener('securitypolicyviolation', e => window.__csp.push(
-  e.violatedDirective + ' ' + (e.blockedURI || '') + ' ' + (e.sourceFile || '') + ':' + e.lineNumber));
+  e.violatedDirective + ' ' + (e.blockedURI || '') + ' ' + (e.sourceFile || '') + ':' + e.lineNumber
+  + ' «' + (e.sample || '') + '» ' + location.pathname));
 """
 CONFIRM_PROBE = """() => new Promise(done => {
   const f = document.createElement('form');
   f.method = 'post'; f.action = '/__csp_probe__/'; f.setAttribute('data-confirm', 'Sicher?');
-  f.addEventListener('submit', ev => done(ev.defaultPrevented ? 'blocked' : 'sent'));
+  // на window — после делегированного обработчика витрины на document (всплытие)
+  const seen = ev => { window.removeEventListener('submit', seen);
+    const verdict = ev.defaultPrevented ? 'blocked' : 'sent'; ev.preventDefault(); done(verdict); };
+  window.addEventListener('submit', seen);
   document.body.appendChild(f);
   f.requestSubmit();
 })"""
@@ -68,7 +72,9 @@ def links(page, base) -> list[str]:
 
 def check_page(rep, page, url, tag, *, enforced=True):
     resp = page.goto(url)
-    sl.settle(page, True, rep)
+    # не `sl.settle`: его `wait_for_function` со строкой Playwright исполняет через eval в странице —
+    # под блокирующим CSP это даёт ложное нарушение `script-src eval` (находка прогона 28c)
+    page.wait_for_load_state("load")
     status = resp.status if resp else 0
     rep.check(status < 400, f"{tag}: ответ {status}", code="status")
     headers = resp.headers if resp else {}
@@ -105,9 +111,16 @@ def main():
             page.context.add_init_script(LISTEN)
             check_page(rep, page, base + "/", f"{slug} /")
             sl.shot(page, out_dir, f"s28c_{slug}_home")
-            for path in [*links(page, base), "/konto/"]:
+            for path in links(page, base):
                 if path != "/":
                     check_page(rep, page, base + path, f"{slug} {path}")
+            konto = page.goto(
+                base + "/konto/"
+            )  # не `page.request`: он идёт мимо подмены хостов браузера
+            if konto is not None and konto.status == 404:
+                rep.note(f"{slug} /konto/: кабинета покупателя у бизнеса нет (404)")
+            else:
+                check_page(rep, page, base + "/konto/", f"{slug} /konto/")
             page.goto(base + "/")
             page.once("dialog", lambda d: d.dismiss())
             verdict = page.evaluate(CONFIRM_PROBE)

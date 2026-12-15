@@ -617,6 +617,10 @@
   явно `enabled_locales=["de"]`.
 
 ## 5. Шаблоны, CSS, стенды
+- **Стенд под блокирующим CSP: `sl.settle` и `page.request` лгут (FB-33 28c, 2026-12-15).** `wait_for_function`
+  со строкой Playwright исполняет через eval в странице — CSP без `'unsafe-eval'` даёт ложное `script-src eval :4`
+  и ошибку JS на каждой странице; ждать `wait_for_load_state("load")`. `page.request.get` идёт мимо
+  `--host-resolver-rules` браузера — в реальный DNS (сервер владельца): поддомены стенда — только `page.goto`.
 
 - **`scrollBy/scrollTo({behavior:"auto"})` наследует CSS `scroll-behavior` элемента** — reduced-motion для лент делать в CSS (`smooth` только под `@media (prefers-reduced-motion: no-preference)`, `.sf-slider-strip` в `static/src/app.css`); выбор `"auto"` в JS при безусловном `smooth` в CSS лента всё равно едет плавно; `"instant"` не брать — в старых браузерах TypeError (замок `test_slider_strip_css_smooth_only_without_reduced_motion`) · посл. 2026-12-05
 - **`truncate` внутри flex внутри колонки grid (M3-9a).** `min-w-0` на flex-ребёнке не уменьшает его вклад в min-content контейнера; колонка grid (`auto`) раздвигается по нему. Лечится `min-w-0` на ЭЛЕМЕНТЕ СЕТКИ (стенд hotel/ru/390: колонка 402 px, скролл 28 px). Диагностика — мерить `width:min-content` у потомков.
