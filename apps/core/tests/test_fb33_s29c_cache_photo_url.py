@@ -135,7 +135,11 @@ def test_failed_bump_after_commit_is_retried_by_a_task(
     assert len(queued) == 1, queued
     kwargs = queued[0]["kwargs"]
     assert kwargs["schema"] == "s29c_q"
-    assert "s29c_q" in kwargs["dedupe_key"]
+    # 29-BR (silent-failure MEDIUM): без `dedupe_key` — замок `job_lock:*`, не снятый в сбое Redis,
+    # не превращает повтор в молчаливый «duplicate», а сбой Redis на замке не обходит autoretry
+    assert "dedupe_key" not in kwargs
+    # 29-BR (LOW): постановка без повторов kombu — сохранение Студии не виснет на мёртвом брокере
+    assert queued[0].get("retry") is False
 
 
 @pytest.mark.django_db
@@ -292,3 +296,63 @@ def test_photo_patch_checks_the_url_through_the_one_helper():
     assert "photo_url_ok" in src
     src = ast.unparse(_func("apps/core/views.py", "_read_cblock_data"))
     assert "photo_url_ok" in src or "check_photo_url" in src
+
+
+# ───────── 29-BR: ревью волны B ─────────
+
+_PATH_STYLE = "https://fsn1.your-objectstorage.com/mybucket/"
+
+
+def _path_style_storage(monkeypatch):
+    from django.core.files.storage import default_storage
+
+    monkeypatch.setattr(default_storage, "url", lambda name: f"{_PATH_STYLE}{name}?X-Amz-Sig=1")
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://fsn1.your-objectstorage.com/attacker-bucket/p.gif",
+        "https://fsn1.your-objectstorage.com/mybucket-evil/p.gif",
+        "https://fsn1.your-objectstorage.com/mybucket/../attacker/p.gif",
+        "https://fsn1.your-objectstorage.com/mybucket/%2e%2e/attacker/p.gif",
+        "https://fsn1.your-objectstorage.com/mybucket/%2E%2E/attacker/p.gif",
+        "https://fsn1.your-objectstorage.com/mybucket\\..\\attacker/p.gif",
+        "https://fsn1.your-objectstorage.com/",
+    ],
+)
+def test_path_style_storage_refuses_foreign_bucket_on_shared_host(monkeypatch, url):
+    """HIGH (security 29-BR): Hetzner/S3 path-style — хост общий для всех клиентов; свой — только
+    префикс бакета (схема+хост+путь до имени файла), без выхода `..` наружу."""
+    _path_style_storage(monkeypatch)
+    assert siteconfig.photo_url_ok(url) is False
+
+
+def test_path_style_storage_accepts_own_bucket(monkeypatch):
+    _path_style_storage(monkeypatch)
+    assert siteconfig.photo_url_ok(f"{_PATH_STYLE}cblock/a.jpg?X-Amz-Signature=abc") is True
+
+
+def test_type_change_does_not_launder_a_stored_button_url():
+    """MEDIUM (security 29-BR): ссылка кнопки, сохранённая раньше, не становится «неизменённым
+    фото» при смене вида блока на фото — неизменённое пропускается, только если сохранённая строка
+    сама фото-вида."""
+    from apps.core import views
+
+    tracker = "https://tracker.example/p.gif"
+    cfg = {"sections": [{"key": "button", "id": "b1", "data": {"url": tracker}}]}
+    stored = views._stored_cblock_data(cfg, "b1", "image")
+    notes = []
+    data = views._read_cblock_data({"cb_b1_url": tracker}, "b1", "image", notes, stored)
+    assert data.get("url", "") == "" and notes
+    # кнопка остаётся кнопкой — длинная ссылка по-прежнему не режется (M3-5a)
+    assert views._stored_cblock_data(cfg, "b1", "button")["url"] == tracker
+    # пара «Text» ↔ «Foto + Text» — запомненное фото своё
+    cfg2 = {"sections": [{"key": "text", "id": "t1", "data": {"url": tracker}}]}
+    assert views._stored_cblock_data(cfg2, "t1", "image_text")["url"] == tracker
+
+
+def test_studio_save_paths_pass_the_block_type_to_stored_data():
+    src = (ROOT / "apps/core/views.py").read_text(encoding="utf-8")
+    assert "_stored_cblock_data(cfg, ident)" not in src
+    assert "_stored_cblock_data(config, bid)" not in src
