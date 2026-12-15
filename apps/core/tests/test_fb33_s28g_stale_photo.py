@@ -1,0 +1,190 @@
+"""FB-33 стопка 28, срез 28g (`26d-stale-tab-photo`): Save Студии и автосохранение черновика
+из УСТАРЕВШЕЙ вкладки не откатывают фото C-блока, заменённое на канве другой вкладкой.
+
+Форма несёт исходный адрес фото — скрытое `cb_<id>_url0`. Присланный `url` == `url0`, а у свежей
+строки (под блокировкой записи) другой → берётся свежий адрес, INFO в лог. Ручная правка адреса
+в этой вкладке (`url` ≠ `url0`) побеждает. Только C-блоки `image`/`image_text`."""
+
+from __future__ import annotations
+
+import json
+import logging
+from pathlib import Path
+
+import pytest
+
+from apps.core import views
+from apps.core.tests.test_fb33_s24b_studio import _draft_req
+from apps.core.tests.test_stu12_groups import _post_builder
+from apps.tenants import siteconfig
+from apps.tenants.models import Tenant
+from apps.tenants.tests.factories import TenantFactory
+
+pytestmark = pytest.mark.django_db
+
+ROOT = Path(__file__).resolve().parents[3]
+
+
+@pytest.fixture(autouse=True)
+def _urlconf(settings):
+    settings.ROOT_URLCONF = "config.urls_tenant"
+
+
+def _tenant(btype="image", url="/old.jpg", bid="ph1"):
+    cfg = siteconfig.normalize(
+        {"sections": [{"key": btype, "id": bid, "enabled": True, "data": {"url": url}}]}
+    )
+    return TenantFactory(site_config=cfg)
+
+
+def _set_published_url(tenant, url, bid="ph1"):
+    """То, что делает `site_cblock_photo_edit` другой вкладки: свежий адрес в строке БД."""
+    row = Tenant.objects.get(pk=tenant.pk)
+    cfg = dict(row.site_config)
+    cfg["sections"] = [
+        {**s, "data": {**(s.get("data") or {}), "url": url}} if s.get("id") == bid else s
+        for s in cfg["sections"]
+    ]
+    Tenant.objects.filter(pk=tenant.pk).update(site_config=cfg)
+
+
+def _url(cfg, bid="ph1"):
+    return next(s for s in siteconfig.normalize(cfg)["sections"] if s.get("id") == bid)["data"][
+        "url"
+    ]
+
+
+def _save_post(bid, btype, url, url0):
+    post = {
+        "cb_id": [bid],
+        f"cb_type_{bid}": btype,
+        f"enabled_cb_{bid}": "on",
+        f"order_cb_{bid}": "1",
+        f"cb_{bid}_url": url,
+    }
+    if url0 is not None:
+        post[f"cb_{bid}_url0"] = url0
+    return post
+
+
+# ---- Save Студии -----------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("btype", ["image", "image_text"])
+def test_save_from_stale_tab_keeps_photo_patched_elsewhere(btype, caplog):
+    tenant = _tenant(btype)
+    _set_published_url(tenant, "/new.jpg")  # другая вкладка заменила фото на канве
+    with caplog.at_level(logging.INFO, logger="apps.core.views"):
+        cfg = _post_builder(tenant, _save_post("ph1", btype, "/old.jpg", "/old.jpg"))
+    assert _url(cfg) == "/new.jpg"
+    assert any("stale photo" in r.getMessage() for r in caplog.records)
+
+
+def test_save_manual_url_edit_in_this_tab_wins():
+    tenant = _tenant()
+    cfg = _post_builder(tenant, _save_post("ph1", "image", "/manual.jpg", "/old.jpg"))
+    assert _url(cfg) == "/manual.jpg"
+    # и при чужом фото: явная правка владельца в этой вкладке — его решение
+    tenant = _tenant(bid="ph2")
+    _set_published_url(tenant, "/new.jpg", bid="ph2")
+    cfg = _post_builder(tenant, _save_post("ph2", "image", "/manual.jpg", "/old.jpg"))
+    assert _url(cfg, "ph2") == "/manual.jpg"
+
+
+def test_save_without_url0_keeps_old_behaviour():
+    """Старая вкладка до деплоя (поля нет) — как раньше: присланное."""
+    tenant = _tenant()
+    _set_published_url(tenant, "/new.jpg")
+    cfg = _post_builder(tenant, _save_post("ph1", "image", "/old.jpg", None))
+    assert _url(cfg) == "/old.jpg"
+
+
+def test_save_photo_patched_between_assembly_and_lock(monkeypatch):
+    """H4: сборка C-блоков идёт по `request.tenant` без блокировки — правило обязано смотреть на
+    строку ПОД блокировкой (`fresh_row`), а не на загруженную в начале запроса."""
+    from apps.core import page_settings
+
+    tenant = _tenant()
+    real = page_settings.protect_owned
+
+    def _patch_then_protect(t, config):
+        _set_published_url(tenant, "/late.jpg")  # фото заменено после сборки, до блокировки
+        return real(t, config)
+
+    monkeypatch.setattr(page_settings, "protect_owned", _patch_then_protect)
+    cfg = _post_builder(tenant, _save_post("ph1", "image", "/old.jpg", "/old.jpg"))
+    assert _url(cfg) == "/late.jpg"
+
+
+def test_save_block_deleted_elsewhere_is_no_error():
+    tenant = _tenant()
+    Tenant.objects.filter(pk=tenant.pk).update(site_config=siteconfig.normalize({"sections": []}))
+    _post_builder(tenant, _save_post("ph1", "image", "/old.jpg", "/old.jpg"))  # 302, не 500
+
+
+def test_helper_ignores_non_photo_blocks():
+    saved = {"sections": [{"key": "text", "id": "t1", "data": {"url": "/a"}}]}
+    fresh = {"sections": [{"key": "text", "id": "t1", "data": {"url": "/b"}}]}
+    views._keep_fresh_cblock_photo(saved, fresh, {"cb_t1_url": "/a", "cb_t1_url0": "/a"})
+    assert saved["sections"][0]["data"]["url"] == "/a"
+
+
+# ---- автосохранение черновика ----------------------------------------------------------------
+
+
+def _draft_body(url, url0, btype="image", bid="ph1"):
+    item = {"key": btype, "id": bid, "enabled": True, "data": {"url": url}}
+    if url0 is not None:
+        item["url0"] = url0
+    return json.dumps({"sections": [item]}).encode()
+
+
+def test_autosave_from_stale_tab_keeps_photo_patched_elsewhere():
+    tenant = _tenant()
+    _set_published_url(tenant, "/new.jpg")
+    req = _draft_req(tenant, _draft_body("/old.jpg", "/old.jpg"))
+    assert views.site_preview_draft(req).status_code == 204
+    assert _url(req.session["site_preview_draft"]) == "/new.jpg"
+    tenant.refresh_from_db()
+    assert _url(tenant.site_config["_draft"]) == "/new.jpg"
+
+
+def test_autosave_prefers_fresh_db_draft_for_block_only_in_draft():
+    """Блок есть только в черновике (добавлен, не опубликован): фото патчится в `_draft`."""
+    tenant = TenantFactory(site_config=siteconfig.normalize({"sections": []}))
+    draft = siteconfig.normalize(
+        {"sections": [{"key": "image", "id": "ph1", "enabled": True, "data": {"url": "/n.jpg"}}]}
+    )
+    Tenant.objects.filter(pk=tenant.pk).update(site_config={**tenant.site_config, "_draft": draft})
+    req = _draft_req(tenant, _draft_body("/old.jpg", "/old.jpg"))
+    assert views.site_preview_draft(req).status_code == 204
+    assert _url(req.session["site_preview_draft"]) == "/n.jpg"
+
+
+def test_autosave_manual_edit_wins():
+    tenant = _tenant()
+    _set_published_url(tenant, "/new.jpg")
+    req = _draft_req(tenant, _draft_body("/manual.jpg", "/old.jpg"))
+    views.site_preview_draft(req)
+    assert _url(req.session["site_preview_draft"]) == "/manual.jpg"
+
+
+# ---- форма и клиент --------------------------------------------------------------------------
+
+
+def test_form_carries_hidden_url0_for_photo_blocks_only():
+    row = (ROOT / "templates/tenant/_cb_row.html").read_text()
+    assert row.count('name="cb_{{ b.id }}_url0"') == 1
+    i = row.index('name="cb_{{ b.id }}_url0"')
+    assert 'type="hidden"' in row[row.rindex("<input", 0, i) : i]
+    # рядом с адресом фото image/image_text, не у баннера и не у CTA
+    head = row[:i]
+    assert head.rindex('b.type == "image" or b.type == "image_text"') > head.rindex("{% endif %}")
+
+
+def test_client_syncs_url0_after_photo_and_sends_it_in_autosave():
+    page = (ROOT / "templates/tenant/site_home.html").read_text()
+    i = page.index("function postPhoto(")
+    body = page[i : page.index('if (op === "remove")', i)]
+    assert "_url0']" in body, "своя вкладка: url0 = адрес из ответа postPhoto"
+    assert "cb.url0" in page, "автосохранение черновика шлёт исходный адрес"
