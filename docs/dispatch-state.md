@@ -349,3 +349,4 @@
 - Дальше: волна C по новым правилам: C1 = 28g (26d-stale-tab-photo) одной сессией; C2 = 28h (26d-review-low) + строка roadmap про сирот media/cblock; ревью/стенды C — отдельной сессией; затем 28-Z закрытие (`stack_report.py --stack 28 --branch claude/fb33-stack28`, передача §55, build-log/catalog, CLAUDE.md §3, fb33-map 28 «в main» — в P0 стопки 29) → CI → слово «своди» владельца в ленте диспетчера → `OWNER_SAID_SVODI=1 git push origin <sha>:main`.
 - Ops владельцу после деплоя 28: `CSP_REPORT_URI` (если не задан) → неделя отчётов → `CSP_ENFORCE_STOREFRONT=1` (project-memory §2).
 - Расход стопки 28: 28-0 н/д, 28-0b н/д, 28-A н/д, 28-A2 7,47, 28-A3 мало, 28-B ≥10,41, №11 ≈7,2 $.
+- №11: создан диспетчер №12 `session_01L61ZS1md2qsMJLcm411d2M` (ветка claude/dispatch-state); 28-B перенаправлена на №12; самопроверка №11 снята. №11 остановлен.
