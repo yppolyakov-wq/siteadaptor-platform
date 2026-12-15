@@ -278,7 +278,7 @@ def test_cache_bump_failure_logged_and_reported(caplog):
     tenant = TenantFactory(site_config=_messy())
     out, err = StringIO(), StringIO()
     caplog.set_level(logging.WARNING)
-    with mock.patch.object(pagecache.cache, "set", side_effect=ConnectionError("redis down")):
+    with mock.patch.object(pagecache.cache, "incr", side_effect=ConnectionError("redis down")):
         assert pagecache.bump_storefront_cache("acme") is False
         with pytest.raises(CommandError, match="кэш"):
             call_command(CMD, stdout=out, stderr=err)

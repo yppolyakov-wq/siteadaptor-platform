@@ -290,6 +290,8 @@ SOURCE_SCANNERS = (
     "apps/core/tests/test_fb33_s27_money_guard.py::test_whitelist_is_not_stale",
     "apps/core/tests/test_fb33_s27_money_guard.py::test_27e_27f_modules_are_clean",
     "apps/core/tests/test_fb33_s28a_csp_nonce.py::test_storefront_inclusion_tags_with_script_are_guarded",
+    # FB-33 28h: `.update(site_config=…)` мимо сигнала SE-5a — со сбросом кэша витрины или в белом списке
+    "apps/core/tests/test_fb33_s28h_review_low.py::test_site_config_update_writers_reset_storefront_cache",
 )
 # Перечисляют и читают `*.py`, но не сканеры исходников `apps/` — замок полноты их пропускает.
 NOT_SCANNERS = {

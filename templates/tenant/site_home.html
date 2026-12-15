@@ -1019,7 +1019,7 @@
         <span class="bld-ab-sep"></span>
         <button type="button" data-ab="up" class="stu-struct" title="{% trans 'Move up' %}" aria-label="{% trans 'Move up' %}">▲</button>
         <button type="button" data-ab="down" class="stu-struct" title="{% trans 'Move down' %}" aria-label="{% trans 'Move down' %}">▼</button>
-        <button type="button" data-ab="vis" class="stu-struct" title="{% trans 'Visible' %}" aria-label="{% trans 'Visible' %}" aria-pressed="true">👁</button>
+        <button type="button" data-ab="vis" class="stu-struct" title="{% trans 'Visible' %}" aria-label="{% trans 'Visible' %}">👁</button>
         <span class="bld-ab-sep"></span>
         <button type="button" data-ab="quick" data-quick="layout" title="{% trans 'Layout' %}">{% trans "Raster" %} ▾</button>
         <button type="button" data-ab="quick" data-quick="style" title="{% trans 'Display style' %}">{% trans "Stil" %} ▾</button>
@@ -3649,9 +3649,10 @@ UC6-6g: внутренний скролл + кламп у нижнего кра�
                 var json = r.json().catch(function () { return null; });
                 if (r.redirected) { sayPrevError(fallback); return; }  // сессия истекла — страница входа
                 if (!r.ok) {
-                  // 400 несёт причину (формат/размер файла); остальное — общий текст
+                  // 400/404 несут текст для владельца (формат файла, блок удалён) — как есть; иначе общий (403
+                  // middleware несёт технический код)
                   return json.then(function (d) {
-                    sayPrevError((r.status === 400 && d && d.error) || fallback);
+                    sayPrevError(((r.status === 400 || r.status === 404) && d && d.error) || fallback);
                   });
                 }
                 return json.then(function (d) {

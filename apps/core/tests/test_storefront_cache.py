@@ -487,7 +487,9 @@ def test_real_storefront_home_is_still_cached_by_default():
     body = public_views.storefront_home(req()).content.decode()
     assert "Brot" in body  # товар реально отрисован, страница не пустая
     assert "csrfmiddlewaretoken" not in body
-    assert cache.get("sfpage2:testserver:public:/:de:v0") is not None
+    assert (
+        cache.get(f"sfpage2:testserver:public:/:de:v{pagecache._sf_version('public')}") is not None
+    )
 
     # и хит действительно обслуживается кэшем — без повторного рендера
     from unittest.mock import patch
@@ -534,7 +536,7 @@ def test_real_storefront_home_with_a_form_is_cached_with_own_tokens():
     first_req = req()
     first = public_views.storefront_home(first_req).content.decode()
     assert token.search(first), "секция заявки не отрисовала форму — замок бессмыслен"
-    record = cache.get("sfpage2:testserver:public:/:de:v0")
+    record = cache.get(f"sfpage2:testserver:public:/:de:v{pagecache._sf_version('public')}")
     assert record is not None, "главная с формой не легла в кэш"
     assert token.search(first).group(1).encode() not in record[0], "в записи — токен посетителя"
     assert ("csrf", pagecache.CSRF_SLOT) in record[3] and pagecache.CSRF_SLOT not in first

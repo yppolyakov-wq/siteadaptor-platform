@@ -258,8 +258,12 @@ def bump_storefront_cache(schema: str) -> bool:
     """SE-5a: сброс кэша витрины тенанта при публикации — инкремент версии в ключе.
     Старые ключи осиротевают и истекают по TTL (без delete_pattern). Fail-open: сбой —
     в лог (со схемой) и `False`, запрос не падает (E8c ревью 1: раньше сбой был не виден)."""
+    key = f"sfver:{schema}"
     try:
-        cache.set(f"sfver:{schema}", _sf_version(schema) + 1, None)
+        # FB-33 28h: атомарно — `add` заводит ключ, если его нет, `incr` у Redis один шаг; get+set
+        # двух параллельных вызовов давал одну версию (старый конфиг под новым ключом)
+        cache.add(key, 0, None)
+        cache.incr(key)
     except Exception:  # noqa: BLE001
         logger.warning("storefront cache bump failed for %s", schema, exc_info=True)
         return False

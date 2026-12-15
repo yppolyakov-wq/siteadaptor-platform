@@ -127,7 +127,8 @@ def test_26d_review_photo_failures_are_announced():
 def test_26h_visibility_button_is_a_toggle():
     src = SITE_HOME.read_text(encoding="utf-8")
     button = re.search(r'<button[^>]*data-ab="vis"[^>]*>', src).group(0)
-    assert 'aria-pressed="' in button
+    # FB-33 28h (6): в разметке состояния нет — до первого `syncBar` оно неизвестно
+    assert "aria-pressed" not in button
     sync = src[src.index("function syncBar(") :]
     sync = sync[: sync.index("STU-13: имя блока")]
     assert 'setAttribute("aria-pressed"' in sync
@@ -253,6 +254,7 @@ def test_26f_cache_bust_runs_on_commit_and_survives_redis_failure(
 
     monkeypatch.undo()  # настоящий `bump_storefront_cache` (fail-open), падает сам Redis
     monkeypatch.setattr(pagecache.cache, "set", boom)
+    monkeypatch.setattr(pagecache.cache, "incr", boom)  # 28h: сброс — add+incr
     with django_capture_on_commit_callbacks(execute=True):
         tenant.save(update_fields=["site_config", "updated_at"])  # без 500 при записанном конфиге
     with django_capture_on_commit_callbacks(execute=True) as callbacks:

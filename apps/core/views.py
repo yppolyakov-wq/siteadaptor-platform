@@ -4370,7 +4370,7 @@ def site_cblock_photo_edit(request):
     bid = (request.POST.get("pk") or "").strip()
     upload = request.FILES.get("image")
     if not bid or not upload:
-        return JsonResponse({"error": "missing pk/image"}, status=400)
+        return JsonResponse({"error": _("Kein Bild ausgewählt.")}, status=400)
     try:
         ref = save_product_image(upload, folder="cblock")
     except ValidationError as exc:
@@ -4399,7 +4399,8 @@ def site_cblock_photo_edit(request):
     # FB-33 26d (24B-1): блок, которого ещё нет в опубликованном (добавлен в черновике), — патчим
     # черновик (БД-`_draft` и сессию), опубликованное не трогаем: фото появится при публикации.
     sess = request.session.get("site_preview_draft")
-    sess = dict(sess) if isinstance(sess, dict) else None
+    # FB-33 28h: глубокая копия — `_patch` меняет вложенные секции, сессия не тронута до записи
+    sess = copy.deepcopy(sess) if isinstance(sess, dict) else None
     in_session = sess is not None and _patch(sess)
     with transaction.atomic():
         row = Tenant.objects.select_for_update().only("site_config").get(pk=request.tenant.pk)
@@ -4428,7 +4429,9 @@ def site_cblock_photo_edit(request):
             "studio photo patch: block %s not found (%s)", bid[:64], request.tenant.schema_name
         )
         delete_stored_image(ref)
-        return JsonResponse({"error": "block not found"}, status=404)
+        return JsonResponse(
+            {"error": _("Block nicht mehr vorhanden — Seite neu laden.")}, status=404
+        )
     if in_session:
         request.session["site_preview_draft"] = sess
     return JsonResponse({"url": ref["url"]})

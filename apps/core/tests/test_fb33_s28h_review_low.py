@@ -59,8 +59,10 @@ def test_photo_patch_js_shows_server_error_as_is():
     src = SITE_HOME.read_text(encoding="utf-8")
     post = src[src.index("function postPhoto(fd)") :]
     post = post[: post.index("markSaved(); schedule();")]
-    assert "r.status === 400 &&" not in post  # 404 тоже несёт текст для владельца
-    assert "sayPrevError((d && d.error) || fallback)" in post
+    # 404 тоже несёт текст для владельца; 403 middleware («package») — технический код, не показывать
+    assert (
+        "sayPrevError(((r.status === 400 || r.status === 404) && d && d.error) || fallback)" in post
+    )
 
 
 # ───────── (2) глубокая копия черновика сессии ─────────
@@ -175,6 +177,7 @@ def test_full_tenant_save_bumps_storefront_cache(monkeypatch):
     assert tenant.schema_name in calls
 
 
+@pytest.mark.django_db
 def test_signal_bumps_when_update_fields_is_none(monkeypatch):
     """M2: `update_fields is None` (создание, `save_base` мимо `Tenant.save`) — тоже сброс."""
     from types import SimpleNamespace

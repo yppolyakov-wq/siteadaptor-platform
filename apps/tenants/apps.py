@@ -30,7 +30,8 @@ class TenantsConfig(AppConfig):
 
 def _bump_storefront_cache_on_config_save(sender, instance, update_fields, **kwargs):
     """SE-5a: сброс кэша витрины при сохранении site_config (см. ready())."""
-    if not (update_fields and "site_config" in update_fields):
+    # FB-33 28h (M2): `update_fields is None` (создание, запись мимо `Tenant.save`) — тоже сброс
+    if update_fields is not None and "site_config" not in update_fields:
         return
     from django.db import transaction
 
