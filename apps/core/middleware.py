@@ -668,7 +668,7 @@ CSP_ENFORCE_SKIP_PREFIXES = (
 )
 #: Параметры превью Студии/дизайна (`?preview=1`, `?tpl=`, `?look=`, `?bundle=`): кадр редактора
 #: несёт свои скрипты инспектора — только Report-Only.
-CSP_ENFORCE_SKIP_PARAMS = ("preview", "tpl", "look", "bundle")
+CSP_ENFORCE_SKIP_PARAMS = ("preview", "tpl", "look", "bundle", "embed")
 
 
 def _strip_unsafe_inline_script(policy: str) -> str:
@@ -686,7 +686,12 @@ def _enforce_storefront_csp(request, nonce: CSPNonce) -> bool:
     from django.conf import settings
     from django_tenants.utils import get_public_schema_name
 
-    if not getattr(settings, "CSP_ENFORCE_STOREFRONT", False) or not nonce.used:
+    # без nonce в заголовке блокирующая политика без 'unsafe-inline' сломала бы все инлайн-скрипты (ревью 28c)
+    if (
+        not CSP_NONCE_IN_HEADER
+        or not getattr(settings, "CSP_ENFORCE_STOREFRONT", False)
+        or not nonce.used
+    ):
         return False
     schema = getattr(getattr(request, "tenant", None), "schema_name", "") or ""
     if not schema or schema == get_public_schema_name():
@@ -722,8 +727,13 @@ class CSPReportOnlyMiddleware:
                 policy = _policy_with_nonce(policy, nonce.value)
             uri = getattr(settings, "CSP_REPORT_URI", "") or ""
             header = "Content-Security-Policy-Report-Only"
-            if "Content-Security-Policy" not in response and _enforce_storefront_csp(
-                request, nonce
+            if (
+                "Content-Security-Policy" not in response
+                # G10 iframe-виджет для чужих сайтов: блокирующий frame-ancestors 'self' его сломал бы
+                and not getattr(response, "xframe_options_exempt", False)
+                # без script-src nonce некуда поставить — блокирующий default-src резал бы и скрипты с nonce
+                and f"'nonce-{nonce.value}'" in policy
+                and _enforce_storefront_csp(request, nonce)
             ):
                 # 28c: та же политика без 'unsafe-inline' в script-src; отчёты идут и дальше.
                 header = "Content-Security-Policy"

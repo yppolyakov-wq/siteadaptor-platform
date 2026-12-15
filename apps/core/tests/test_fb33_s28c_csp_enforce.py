@@ -151,3 +151,36 @@ def test_token_login_autosubmit_script_carries_nonce(name):
     text = (ROOT / "templates" / name).read_text(encoding="utf-8")
     assert '<script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>' in text
     assert "<script>" not in text
+
+
+def test_flag_on_without_nonce_in_header_stays_report_only(_csp, monkeypatch):
+    """Откат E1 (`CSP_NONCE_IN_HEADER = False`) — блокирующий режим не включается (ревью 28c)."""
+    _csp.CSP_ENFORCE_STOREFRONT = True
+    monkeypatch.setattr(middleware, "CSP_NONCE_IN_HEADER", False)
+    resp = _call("/sortiment/")
+    assert CSP not in resp and "'unsafe-inline'" in resp[RO]
+
+
+def test_flag_on_embed_widget_stays_report_only(_csp):
+    """G10 (`?embed=1`, `xframe_options_exempt`) кадрируется чужими сайтами — блокирующий `frame-ancestors 'self'`
+    его сломал бы (ревью security 28c, HIGH-1)."""
+    _csp.CSP_ENFORCE_STOREFRONT = True
+    assert CSP not in _call("/termin/x/?embed=1")
+    tpl = Template(NONCE_TPL)
+
+    def view(request):
+        resp = HttpResponse(tpl.render(Context({"request": request})), content_type="text/html")
+        resp.xframe_options_exempt = True
+        return resp
+
+    request = RequestFactory().post("/termin/x/buchen/")
+    request.tenant = SimpleNamespace(schema_name="shop")
+    resp = CSPReportOnlyMiddleware(view)(request)
+    assert CSP not in resp and RO in resp
+
+
+def test_flag_on_policy_without_script_src_stays_report_only(_csp):
+    """Политика из env без `script-src`: nonce некуда поставить — блокирующий `default-src` резал бы скрипты."""
+    _csp.CSP_ENFORCE_STOREFRONT = True
+    _csp.CSP_REPORT_ONLY = "default-src 'self'"
+    assert CSP not in _call("/sortiment/")
