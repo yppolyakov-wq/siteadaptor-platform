@@ -29,8 +29,10 @@ PreToolUse-перехватчик на Bash. Два правила, которы
    потолок `EXEC_SESSION_STOP` (180 тыс.; волны стопки 24 доходили до 245–276 тыс. при строке задания).
    С потолка — отказ на правку кода, запуск агентов и всё, кроме git; разрешены git, правка `docs/`
    (передача) и `send_message` (MCP — сюда не попадает). Размер — как у T-47: журнал главной сессии.
-   Диспетчер верхнего уровня переменной не имеет и живёт по T-47; диспетчер-преемник — тоже дочерняя
-   сессия, но его передача (~150 тыс.) ниже потолка. «продолжай» владельца снимает потолок.
+   Диспетчер верхнего уровня переменной не имеет и живёт по T-47. T-68.5: дочерняя сессия-диспетчер
+   (вызвала `create_session` до первых 180 тыс. — `dispatcher_session`) тоже живёт по T-47: напоминание
+   с 200 тыс., с 250 тыс. отказ на запуск агентов; её сбой перехватчика — пропуск, как у координатора.
+   «продолжай» владельца снимает потолок.
 
 Остальные команды проходят без ответа; сбой разбора или журнала работу не блокирует.
 """
@@ -276,6 +278,62 @@ def worker_session() -> bool:
     return os.environ.get("CLAUDE_CODE_CHILD_SESSION") == "1"
 
 
+#: T-68.5: вызов, по которому дочерняя сессия — диспетчер (создаёт сессии), а не рабочая
+CREATE_SESSION = "mcp__claude-code-remote__create_session"
+
+
+def _row_size(row: dict) -> int:
+    usage = (row.get("message") or {}).get("usage") or {}
+    return sum(
+        int(usage.get(k) or 0)
+        for k in ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")
+    )
+
+
+def _creates_session(row: dict) -> bool:
+    """Строка главной сессии — ответ модели с `tool_use` `create_session` (не текст и не результат)."""
+    if row.get("type") != "assistant":
+        return False
+    content = (row.get("message") or {}).get("content")
+    return isinstance(content, list) and any(
+        isinstance(part, dict)
+        and part.get("type") == "tool_use"
+        and part.get("name") == CREATE_SESSION
+        for part in content
+    )
+
+
+def dispatcher_session(payload: dict) -> bool:
+    """T-68.5 (решение владельца 2026-12-15, вариант А): дочерняя сессия, вызвавшая `create_session`
+    ДО первого достижения `EXEC_SESSION_STOP`, — диспетчер и живёт по правилу координатора T-47.
+
+    Полный потоковый проход журнала (вызов — в начале сессии, хвост `_sizes` его не видит); разбираются
+    только строки с именем вызова или с `usage`. Вызов после потолка признаком не считается: иначе рабочая
+    сессия над потолком «повысила» бы себя сама.
+    """
+    if not worker_session() or not payload.get("transcript_path"):
+        return False
+    log = pathlib.Path(str(payload["transcript_path"]))
+    if not log.is_file():
+        return False
+    with log.open("rb") as fh:
+        for raw in fh:
+            named = CREATE_SESSION.encode() in raw
+            if not named and b'"usage"' not in raw:
+                continue
+            try:
+                row = json.loads(raw)
+            except ValueError:
+                continue
+            if not isinstance(row, dict) or row.get("isSidechain"):
+                continue
+            if _row_size(row) >= EXEC_SESSION_STOP:
+                return False
+            if named and _creates_session(row):
+                return True
+    return False
+
+
 def _project() -> pathlib.Path:
     return pathlib.Path(
         os.environ.get("CLAUDE_PROJECT_DIR") or pathlib.Path(__file__).resolve().parents[2]
@@ -299,6 +357,8 @@ def _worker_over(payload: dict):
         return None
     sizes = main_contexts(payload)
     if not sizes or sizes[-1] < EXEC_SESSION_STOP:
+        return None
+    if dispatcher_session(payload):  # T-68.5: диспетчер — правило координатора T-47 (`_decide`)
         return None
     args = payload.get("tool_input") or {}
     tool = payload.get("tool_name")
@@ -853,7 +913,7 @@ _KINDS = (
     ("coord_near", f"Координатор: напоминание с {WARN_AT // 1000} тыс."),
     ("coord_over", "Координатор: отказ на запуск агентов"),
     ("junior", "Ревьюер на младшей модели"),
-    ("worker_over", f"Рабочая сессия: потолок {EXEC_SESSION_STOP // 1000} тыс."),
+    ("worker_over", f"Рабочая сессия (кроме диспетчера): потолок {EXEC_SESSION_STOP // 1000} тыс."),
 )
 
 
@@ -962,13 +1022,16 @@ CRASH_OVER = (
 
 
 def _over_ceiling(payload: dict) -> bool:
-    """Над потолком: рабочая сессия — `EXEC_SESSION_STOP`, агент — `STOP_AT`; «продолжай» снимает."""
+    """Над потолком: рабочая сессия — `EXEC_SESSION_STOP`, агент — `STOP_AT`; «продолжай» снимает.
+    Диспетчер (T-68.5) и координатор — не над потолком: их сбой пропускается."""
     if payload.get("agent_id"):
         sizes = contexts(payload)
         over = bool(sizes) and sizes[-1] >= STOP_AT
     else:
         sizes = main_contexts(payload) if worker_session() else []
         over = bool(sizes) and sizes[-1] >= EXEC_SESSION_STOP
+        if over and dispatcher_session(payload):  # T-68.5: диспетчер — как координатор, пропуск
+            return False
         if over and owner_word.said(str(payload.get("transcript_path") or ""), "dalshe"):
             return False
     return over
