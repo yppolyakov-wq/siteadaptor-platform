@@ -850,6 +850,74 @@ def _stored_cblock_data(config: dict, bid: str) -> dict:
     return data if isinstance(data, dict) else {}
 
 
+_PHOTO_CBLOCKS = (
+    "image",
+    "image_text",
+)  # 28g: только их фото меняет канва (`site_cblock_photo_edit`)
+
+
+def _keep_fresh_cblock_photo(saved_cfg: dict, fresh_cfg, post) -> None:
+    """FB-33 28g (`26d-stale-tab-photo`): фото C-блока, заменённое на канве ДРУГОЙ вкладкой, не
+    откатывается Save/автосохранением этой. `post` несёт `cb_<id>_url` и исходный адрес формы
+    `cb_<id>_url0`: присланное == исходному, а у свежей строки (под блокировкой записи) другое →
+    берётся свежий адрес. Ручная правка в этой вкладке (url ≠ url0) и форма без `url0` (старая
+    вкладка) — как прислано. `fresh_cfg` — конфиг или кортеж конфигов, первый с блоком решает.
+    Меняет `saved_cfg` на месте."""
+    fresh_list = fresh_cfg if isinstance(fresh_cfg, (list, tuple)) else (fresh_cfg,)
+    rows = list(saved_cfg.get("sections") or [])
+    for blocks in (saved_cfg.get("page_blocks") or {}).values():
+        rows.extend(blocks or [])
+    for row in rows:
+        if not isinstance(row, dict) or row.get("key") not in _PHOTO_CBLOCKS:
+            continue
+        bid, data = row.get("id"), row.get("data")
+        if not isinstance(bid, str) or not bid or not isinstance(data, dict):
+            continue
+        url0 = post.get(f"cb_{bid}_url0")
+        if url0 is None or (data.get("url") or "") != url0:
+            continue
+        fresh_row = next(
+            (
+                r
+                for cfg in fresh_list
+                if isinstance(cfg, dict)
+                for r in [_stored_cblock_row(cfg, bid)]
+                if r
+            ),
+            None,
+        )
+        if not fresh_row or fresh_row.get("key") not in _PHOTO_CBLOCKS:
+            continue  # блок удалён или сменил тип в другом месте — решает сборка
+        fresh_data = fresh_row.get("data")
+        fresh_url = fresh_data.get("url") if isinstance(fresh_data, dict) else None
+        if isinstance(fresh_url, str) and fresh_url != url0:
+            data["url"] = fresh_url
+            logging.getLogger(__name__).info(
+                "studio: stale photo of block %s kept fresh (photo replaced in another tab)",
+                bid[:64],
+            )
+
+
+def _photo_fresh_cfgs(row) -> tuple:
+    """28g: где искать свежий адрес фото — БД-`_draft` (патч фото пишет и его; блок мог быть
+    добавлен только в черновике), затем опубликованное свежей строки."""
+    published = row.site_config if isinstance(row.site_config, dict) else {}
+    draft = published.get("_draft")
+    return (draft if isinstance(draft, dict) else {}, published)
+
+
+def _draft_photo_url0(data: dict) -> dict:
+    """28g: исходные адреса фото из тела автосохранения (`url0` строки C-блока) — в виде полей
+    формы Save (`cb_<id>_url0`), чтобы правило было одно."""
+    out = {}
+    for item in data.get("sections") or []:
+        if isinstance(item, dict) and isinstance(item.get("id"), str):
+            url0 = item.get("url0")
+            if isinstance(url0, str):
+                out[f"cb_{item['id']}_url0"] = url0
+    return out
+
+
 def _cblock_entry_from_post(
     post,
     bid: str,
@@ -3125,6 +3193,9 @@ def home_builder_view(request):
                     htx_stale,
                     htx_written,
                 )
+                # FB-33 28g (H4): фото C-блока, заменённое на канве другой вкладкой, — по СВЕЖЕЙ
+                # строке под блокировкой (сборка выше шла по `request.tenant` без неё)
+                _keep_fresh_cblock_photo(saved_cfg, _photo_fresh_cfgs(fresh_row), request.POST)
                 # FB-33 стык M6b2+M6c1: служебный `scope` в своих структурах — та же транзакция
                 copies = list_blocks.apply_type_scope_copies(saved_cfg)
                 # FB-33 M6c1 (решения 10, 19): хосты своих структур — как в свежей строке
@@ -4218,6 +4289,8 @@ def site_preview_draft(request):
         # FB-33 M6c1 (решение 10): хосты своих структур в черновике — как опубликовано; в
         # `_draft` базы их нет вовсе (ревью DR-M3): восстановление берёт их из опубликованного
         draft = _studio_keeps_structures(draft, published)
+        # FB-33 28g (M4): фото C-блока, заменённое на канве другой вкладкой, — по свежей строке
+        _keep_fresh_cblock_photo(draft, _photo_fresh_cfgs(row), _draft_photo_url0(data))
         new_cfg = {
             **published,
             "_draft": _studio_keeps_structures(draft, {}),

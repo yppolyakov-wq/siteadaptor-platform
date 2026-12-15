@@ -149,9 +149,9 @@ def test_autosave_from_stale_tab_keeps_photo_patched_elsewhere():
     assert _url(tenant.site_config["_draft"]) == "/new.jpg"
 
 
-def test_autosave_prefers_fresh_db_draft_for_block_only_in_draft():
-    """Блок есть только в черновике (добавлен, не опубликован): фото патчится в `_draft`."""
-    tenant = TenantFactory(site_config=siteconfig.normalize({"sections": []}))
+def test_autosave_prefers_fresh_db_draft():
+    """Патч фото пишет и БД-`_draft`: свежий адрес черновика решает раньше опубликованного."""
+    tenant = _tenant()
     draft = siteconfig.normalize(
         {"sections": [{"key": "image", "id": "ph1", "enabled": True, "data": {"url": "/n.jpg"}}]}
     )

@@ -77,6 +77,7 @@ collect()/save работают без переименований. data-cb-id 
   {% endif %}
   {% if b.type == "image" or b.type == "image_text" %}
     <input type="text" name="cb_{{ b.id }}_url" value="{{ b.data.url }}" aria-label="{% trans 'Image URL' %}" placeholder="{% trans 'Image URL' %}" class="w-full rounded border border-gray-300 px-3 py-2 text-sm">
+    <input type="hidden" name="cb_{{ b.id }}_url0" value="{{ b.data.url }}">
   {% endif %}
   {% if b.type == "image" %}
     <input type="text" name="cb_{{ b.id }}_caption" value="{{ b.data.caption }}" maxlength="200" aria-label="{% trans 'Caption' %}" placeholder="{% trans 'Caption' %}" class="w-full rounded border border-gray-300 px-3 py-2 text-sm">

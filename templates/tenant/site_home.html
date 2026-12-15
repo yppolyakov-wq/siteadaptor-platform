@@ -2275,6 +2275,9 @@ UC6-6g: внутренний скролл + кламп у нижнего кра�
       // FB-22b: «весь баннер ссылкой» — по checked.
       var ca = form.querySelector("[name='cb_" + cbId + "_click_all']");
       if (ca && ca.checked) cb.data.click_all = "1";
+      // FB-33 28g: исходный адрес фото — сервер не откатит фото, заменённое другой вкладкой.
+      var u0 = form.querySelector("[name='cb_" + cbId + "_url0']");
+      if (u0) cb.url0 = u0.value;
       // UC6-3/3a: ширина/положение/перенос блока → live-preview (черновик).
       var cw = form.querySelector("select[name='width_cb_" + cbId + "']");
       if (cw && cw.value) cb.width = cw.value;
@@ -3658,6 +3661,8 @@ UC6-6g: внутренний скролл + кламп у нижнего кра�
                   if (phModel === "cblock" && d.url) {
                     var uInp = form.querySelector("[name='cb_" + pk + "_url']");
                     if (uInp) uInp.value = d.url;
+                    var u0Inp = form.querySelector("[name='cb_" + pk + "_url0']");  // 28g: исходный адрес
+                    if (u0Inp) u0Inp.value = d.url;
                   }
                   markSaved(); schedule();
                 });
