@@ -810,3 +810,156 @@ def test_t684_refusal_names_forms_that_really_pass(form):
     m = _guard()
     assert form.replace('\\"', '"') in m.WORKER_OVER, form
     assert m.git_only(_T684_PROMISED[form].format(root=ROOT), str(ROOT)) is True, form
+
+
+# --- T-68.5: сессия-диспетчер (дочерняя, создавшая сессию) живёт по правилу координатора T-47 ------
+#
+# Решение владельца 2026-12-15 (план стопки 29 §3.1, вариант А): признак — вызов `tool_use`
+# `mcp__claude-code-remote__create_session` в строке главной сессии журнала, сделанный ДО первого
+# достижения `EXEC_SESSION_STOP`. Текст сообщения, результат инструмента и строки субагента — не признак.
+
+CREATE = "mcp__claude-code-remote__create_session"
+
+
+def _call(name=CREATE, size=0, sidechain=False):
+    row = {
+        "type": "assistant",
+        "message": {"content": [{"type": "tool_use", "id": "t1", "name": name, "input": {}}]},
+    }
+    if size:
+        row["message"]["usage"] = {"input_tokens": size}
+    if sidechain:
+        row["isSidechain"] = True
+    return row
+
+
+def _usage(size):
+    return {"type": "assistant", "message": {"usage": {"input_tokens": size}}}
+
+
+def _journal(tmp_path, rows, owner="сделай волну"):
+    head = [{"type": "user", "origin": {"kind": "human"}, "message": {"content": owner}}]
+    path = tmp_path / "s1.jsonl"
+    path.write_text(
+        "\n".join(json.dumps(r, ensure_ascii=False) for r in head + rows), encoding="utf-8"
+    )
+    return {"transcript_path": str(path)}
+
+
+def _launch_agent():
+    return {
+        "tool_name": "Agent",
+        "tool_input": {"subagent_type": "general-purpose", "prompt": "x"},
+    }
+
+
+def test_t685_worker_without_create_session_is_still_held(tmp_path, child):
+    m = _guard()
+    s = _journal(tmp_path, [_usage(170_000), _usage(185_000)])
+    assert not m.dispatcher_session(s)
+    assert _deny(m.decision({**s, **_edit("/repo/apps/core/views.py")}))
+
+
+def test_t685_dispatcher_lives_by_the_coordinator_rule(tmp_path, child, monkeypatch):
+    monkeypatch.setenv("CLAUDE_PROJECT_DIR", "/repo")
+    m = _guard()
+    rows = [_usage(20_000), _call(size=25_000), _usage(170_000)]
+    at185 = _journal(tmp_path, [*rows, _usage(185_000)])
+    assert m.dispatcher_session(at185)
+    assert not _deny(m.decision({**at185, **_edit("/repo/apps/core/views.py")}))
+    assert not _deny(m.decision({**at185, **_bash("uv run python scripts/preflight.py --slice")}))
+    at205 = _journal(tmp_path, [*rows, _usage(185_000), _usage(205_000)])
+    found = m.decision({**at205, **_bash("git status")})
+    assert "координатора" in found["hookSpecificOutput"]["additionalContext"]
+    at255 = _journal(tmp_path, [*rows, _usage(205_000), _usage(255_000)])
+    assert "T-47" in _deny(m.decision({**at255, **_launch_agent()}))
+    assert not _deny(m.decision({**at255, **_edit("/repo/docs/fb33-handoff.md")}))
+    assert not _deny(m.decision({**at255, **_bash("git push -u origin claude/x")}))
+
+
+def test_t685_owner_word_lifts_the_dispatcher_cap(tmp_path, child):
+    m = _guard()
+    rows = [_call(size=25_000), _usage(205_000), _usage(255_000)]
+    s = _journal(tmp_path, rows, owner="продолжай")
+    assert not _deny(m.decision({**s, **_launch_agent()}))
+
+
+def test_t685_subagent_of_a_dispatcher_is_unchanged(tmp_path, child):
+    m = _guard()
+    s = _journal(tmp_path, [_call(size=25_000), _usage(185_000)])
+    payload = {**s, "agent_id": "a1", **_bash("uv run pytest apps/core/tests/test_a.py")}
+    assert m._worker_over(payload) is None  # агент — своё правило (T-43), не потолок сессии
+
+
+def test_t685_crash_of_a_dispatcher_lets_through(tmp_path, child, monkeypatch, capsys):
+    m = _guard()
+    for top_size in (185_000, 255_000):
+        s = _journal(tmp_path, [_call(size=25_000), _usage(top_size)])
+        assert not _run_main(m, monkeypatch, capsys, {**s, **_bash("git status")}), top_size
+
+
+@pytest.mark.parametrize(
+    "row",
+    [
+        {"type": "user", "origin": {"kind": "human"}, "message": {"content": f"зови {CREATE}"}},
+        {
+            "type": "user",
+            "message": {
+                "content": [{"type": "tool_result", "tool_use_id": "t", "content": CREATE}]
+            },
+        },
+        {"type": "assistant", "message": {"content": [{"type": "text", "text": CREATE}]}},
+        _call(sidechain=True),
+        _call(name="mcp__claude-code-remote__send_message"),
+    ],
+    ids=["owner-text", "tool-result", "assistant-text", "sidechain", "other-tool"],
+)
+def test_t685_only_a_main_tool_use_counts(tmp_path, child, row):
+    m = _guard()
+    s = _journal(tmp_path, [_usage(20_000), row, _usage(185_000)])
+    assert not m.dispatcher_session(s)
+    assert _deny(m.decision({**s, **_edit("/repo/apps/core/views.py")}))
+
+
+def test_t685_call_early_in_a_big_journal_is_found(tmp_path, child):
+    m = _guard()
+    filler = {"type": "user", "message": {"content": "x" * 2_000}}
+    rows = [_call(size=25_000)] + [filler] * 400 + [_usage(185_000)]  # ≈ 800 КБ > хвоста 400 КБ
+    s = _journal(tmp_path, rows)
+    assert Path(s["transcript_path"]).stat().st_size > 400_000
+    assert m.dispatcher_session(s)
+    assert not _deny(m.decision({**s, **_edit("/repo/apps/core/views.py")}))
+
+
+def test_t685_call_after_the_worker_ceiling_does_not_promote(tmp_path, child):
+    m = _guard()
+    for rows in (
+        [_usage(181_000), _call(size=182_000), _usage(185_000)],
+        [_usage(100_000), _call(size=181_000), _usage(185_000)],
+    ):
+        s = _journal(tmp_path, rows)
+        assert not m.dispatcher_session(s)
+        assert _deny(m.decision({**s, **_edit("/repo/apps/core/views.py")}))
+
+
+def test_t685_top_level_session_is_not_a_dispatcher_by_flag(tmp_path, top):
+    m = _guard()
+    s = _journal(tmp_path, [_call(size=25_000), _usage(185_000)])
+    assert not m.dispatcher_session(s)  # верхний уровень — координатор и без признака
+
+
+def test_t685_scan_is_cheap_on_a_10_mb_journal(tmp_path, child):
+    import time
+
+    m = _guard()
+    line = {"type": "user", "message": {"content": "y" * 10_000}}
+    s = _journal(tmp_path, [_usage(1_000)] + [line] * 1_000)
+    assert Path(s["transcript_path"]).stat().st_size > 10_000_000
+    started = time.perf_counter()
+    assert not m.dispatcher_session(s)
+    assert time.perf_counter() - started < 0.5  # замер ≤ 50 мс; потолок теста — с запасом на CI
+
+
+def test_t685_report_names_the_worker_ceiling_for_a_non_dispatcher():
+    m = _guard()
+    assert "кроме диспетчера" in dict(m._KINDS)["worker_over"]
