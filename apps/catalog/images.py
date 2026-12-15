@@ -4,6 +4,7 @@
   {"id","url","alt":{de,en},"mime_type","size","is_primary","sort_order"}
 """
 
+import logging
 import uuid
 
 from django.core.exceptions import ValidationError
@@ -14,6 +15,8 @@ from PIL.Image import DecompressionBombError
 
 MAX_IMAGE_BYTES = 5 * 1024 * 1024  # 5 MB
 ALLOWED_FORMATS = {"JPEG", "PNG", "WEBP"}
+
+logger = logging.getLogger(__name__)
 _EXT = {"JPEG": "jpg", "PNG": "png", "WEBP": "webp"}
 _MIME = {"JPEG": "image/jpeg", "PNG": "image/png", "WEBP": "image/webp"}
 
@@ -233,6 +236,7 @@ def photo_error(exc: Exception):
     if isinstance(exc, ValidationError):
         text = "; ".join(exc.messages)
     else:
+        logger.info("photo patch rejected: %s", exc)  # 29-A ревью: причина — в лог, не владельцу
         text = _("Vorschau nicht gespeichert — bitte erneut versuchen.")
     return JsonResponse({"error": text}, status=400)
 

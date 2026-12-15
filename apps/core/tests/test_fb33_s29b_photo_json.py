@@ -148,3 +148,36 @@ def test_cblock_background_fields_are_labelled():
         tag = row[row.index(f'name="{name}') :]
         tag = tag[: tag.index(">")]
         assert f"aria-label=\"{{% trans '{label}' %}}\"" in tag, name
+
+
+def test_stale_alert_timer_is_cancelled():
+    """29-A ревью (a11y MEDIUM): отложенная запись прошлой ошибки не заполняет живую область после
+    `clearPrevError` новой записи — таймер отменяется в обеих функциях."""
+    html = _home()
+    start = html.index("function sayPrevError(text)")
+    body = html[start : html.index("var editOn", start)]
+    assert body.count("clearTimeout(prevAlertTimer)") == 2
+    assert "prevAlertTimer = setTimeout(" in body
+
+
+def test_value_error_cause_goes_to_the_log_not_the_owner(caplog):
+    """29-A ревью (silent-failure LOW): причина ValueError — в лог; владельцу — общий текст."""
+    import json as _json
+
+    from apps.catalog.images import photo_error
+
+    with caplog.at_level("INFO", logger="apps.catalog.images"):
+        resp = photo_error(ValueError("unknown gallery op: zap"))
+    assert resp.status_code == 400
+    assert "zap" not in _json.loads(resp.content)["error"]
+    assert "unknown gallery op: zap" in caplog.text
+
+
+def test_error_in_status_line_is_readable():
+    """29-A стенд (a11y, WCAG 1.4.3): текст отказа в строке статуса — красным (контраст ≥ 4.5), а не
+    серым `text-gray-400` (2.54:1); `clearPrevError` новой записи возвращает серый."""
+    html = _home()
+    start = html.index("function sayPrevError(text)")
+    body = html[start : html.index("var editOn", start)]
+    assert 'status.classList.add("text-red-700")' in body
+    assert 'status.classList.remove("text-red-700")' in body
