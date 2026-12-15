@@ -366,3 +366,4 @@
 - 28-Z ОТЧЁТ: 7769f6d — закрытие (§55, build-log, catalog, roadmap, CLAUDE.md §3, T-68.5 ⏳ первой в 29). Ждём CI 7769f6d → «своди» владельца.
 - CI bc8e5a8 run 49523939428 FAILURE: 8× on_commit(robust=True) в подменах тестов (support_a3 ×7, quick_start ×1) — следствие 28h (сигнал при update_fields=None); 1× test_work_map (CLAUDE.md §3 без ссылки на fb33-map — 28-Z). Эталоны ✓. Запущена 28-F `session_01L61ZS3htrE9GeFJkmPnAXE`.
 - 28-F: 89ed039 — подмены on_commit с **kwargs (support_a3, quick_start ×2, aggregator catalog_hygiene, city_freshness), CLAUDE.md §3 ссылка на fb33-map, pitfalls §6. CI 89ed039 — сторож.
+- CI 89ed039 run 49531642622 SUCCESS (g1/g2/g3, проверено №12). FF от main f8f43a7 ок, 37 коммитов. Ждём «своди» владельца в ленте №12.
