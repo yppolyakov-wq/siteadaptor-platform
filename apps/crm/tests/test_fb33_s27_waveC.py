@@ -16,6 +16,7 @@ from django.contrib.messages.middleware import MessageMiddleware
 from django.contrib.sessions.middleware import SessionMiddleware
 from django.test import RequestFactory
 from django.urls import reverse
+from django.utils import timezone
 
 from apps.crm import dsgvo, views
 from apps.orders.models import Offer, OfferLine
@@ -66,9 +67,21 @@ def test_blocker_names_offer_date_and_amount_not_token():
     assert len(reasons) == 1
     text = reasons[0]
     assert "45,00" in text and "EUR" in text
-    assert offer.created_at.strftime("%d.%m.%Y") in text
+    # дата в сообщении — местная (`dsgvo` форматирует `timezone.localtime`); UTC расходится с 23:00 до 24:00
+    assert timezone.localtime(offer.created_at).strftime("%d.%m.%Y") in text
     assert str(offer.token) not in text and str(offer.token)[:8] not in text
     assert "kein Ablaufdatum" not in text
+
+
+def test_blocker_offer_date_is_local_not_utc():
+    """Плавающий по времени суток тест (CI 065fbcf, 23:02 UTC): смета 14.12. 23:30 UTC — в Берлине уже 15.12."""
+    customer = _customer()
+    offer = _offer()
+    type(offer).objects.filter(pk=offer.pk).update(
+        created_at=datetime.datetime(2026, 12, 14, 23, 30, tzinfo=datetime.UTC)
+    )
+    (reason,) = dsgvo.erasure_blockers(customer)
+    assert "15.12.2026" in str(reason) and "14.12.2026" not in str(reason)
 
 
 def test_offer_without_expiry_gets_hint():
