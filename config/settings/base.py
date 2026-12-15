@@ -1253,3 +1253,7 @@ CSP_REPORT_ONLY = env(
     ),
 )
 CSP_REPORT_URI = env("CSP_REPORT_URI", default="")
+# FB-33 28c: блокирующий CSP витрины (без 'unsafe-inline' в script-src, с nonce). По умолчанию
+# выключен; включает владелец после недели чистых отчётов (CSP_REPORT_URI), откат — тем же флагом.
+# Кабинет, вход, токен-входы и превью Студии остаются Report-Only (apps/core/middleware.py).
+CSP_ENFORCE_STOREFRONT = env.bool("CSP_ENFORCE_STOREFRONT", default=False)

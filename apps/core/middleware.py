@@ -646,6 +646,56 @@ def _policy_with_nonce(policy: str, nonce: str) -> str:
     return policy
 
 
+#: FB-33 28c: где блокирующий CSP витрины НЕ ставится (только Report-Only), даже при флаге:
+#: кабинет (и разделы на корне субдомена), вход и токен-входы владельца (`/start/<token>/`,
+#: `/tg/start/<token>/` — автоотправка формы скриптом), Mini App, приглашение в команду,
+#: превью Студии и черновика. Признак витрины — `nonce.used` (`_base.html` витрины выводит
+#: nonce всегда) ∧ схема бизнеса ∧ путь не здесь ∧ нет параметров превью.
+CSP_ENFORCE_SKIP_PREFIXES = (
+    "/dashboard/",
+    "/catalog/",
+    "/promotions/",
+    "/imports/",
+    "/crm/",
+    "/accounts/",
+    "/admin/",
+    "/anmelden/",
+    "/start/",
+    "/tg/",
+    "/team/beitreten/",
+    "/vorschau/",
+    "/design-testen/",
+)
+#: Параметры превью Студии/дизайна (`?preview=1`, `?tpl=`, `?look=`, `?bundle=`): кадр редактора
+#: несёт свои скрипты инспектора — только Report-Only.
+CSP_ENFORCE_SKIP_PARAMS = ("preview", "tpl", "look", "bundle")
+
+
+def _strip_unsafe_inline_script(policy: str) -> str:
+    """`'unsafe-inline'` снимается только из `script-src`; остальные директивы как были."""
+    parts = [p.strip() for p in policy.split(";")]
+    for i, part in enumerate(parts):
+        words = part.split()
+        if words and words[0] == "script-src":
+            parts[i] = " ".join(w for w in words if w != "'unsafe-inline'")
+    return "; ".join(parts)
+
+
+def _enforce_storefront_csp(request, nonce: CSPNonce) -> bool:
+    """FB-33 28c: блокирующий CSP — флаг ∧ nonce выведен ∧ схема бизнеса ∧ не кабинет/вход/превью."""
+    from django.conf import settings
+    from django_tenants.utils import get_public_schema_name
+
+    if not getattr(settings, "CSP_ENFORCE_STOREFRONT", False) or not nonce.used:
+        return False
+    schema = getattr(getattr(request, "tenant", None), "schema_name", "") or ""
+    if not schema or schema == get_public_schema_name():
+        return False
+    if request.path.startswith(CSP_ENFORCE_SKIP_PREFIXES):
+        return False
+    return not any(key in request.GET for key in CSP_ENFORCE_SKIP_PARAMS)
+
+
 class CSPReportOnlyMiddleware:
     """SEC-E-M3 (аудит 2026-11-01): Content-Security-Policy в режиме ОТЧЁТА.
 
@@ -671,9 +721,14 @@ class CSPReportOnlyMiddleware:
             if CSP_NONCE_IN_HEADER and nonce.used:
                 policy = _policy_with_nonce(policy, nonce.value)
             uri = getattr(settings, "CSP_REPORT_URI", "") or ""
-            response["Content-Security-Policy-Report-Only"] = (
-                f"{policy}; report-uri {uri}" if uri else policy
-            )
+            header = "Content-Security-Policy-Report-Only"
+            if "Content-Security-Policy" not in response and _enforce_storefront_csp(
+                request, nonce
+            ):
+                # 28c: та же политика без 'unsafe-inline' в script-src; отчёты идут и дальше.
+                header = "Content-Security-Policy"
+                policy = _strip_unsafe_inline_script(policy)
+            response[header] = f"{policy}; report-uri {uri}" if uri else policy
         return response
 
 

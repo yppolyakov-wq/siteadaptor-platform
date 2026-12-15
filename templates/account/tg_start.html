@@ -13,6 +13,6 @@
     {% csrf_token %}
     <button type="submit" class="w-full bg-indigo-600 text-white rounded-lg py-2.5 font-medium hover:bg-indigo-700">{% trans "Weiter" %}</button>
   </form>
-  <script>document.querySelector("[data-tg-start]").submit();</script>
+  <script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>document.querySelector("[data-tg-start]").submit();</script>
 {% endif %}
 {% endblock %}
