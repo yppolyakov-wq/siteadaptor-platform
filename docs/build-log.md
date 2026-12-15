@@ -25595,3 +25595,33 @@ object-structure); память §3 — `dsgvo.Blocker`, `connect.log_checkout_e
 
 ## 2026-12-14 — FB-33 стопка 28, волна A (сессии 28-A, 28-A2): 28a–28b
 28a — nonce CSP у всех инлайн-скриптов витрины в условной форме `{% if request.csp_nonce %}` (эталонов 0); плитка фото — `sf_nonce=1` только в `community/space.html`, `sf_map_loader(storefront=True)` у карт витрины (портал и кабинет без nonce в заголовке); konto — `data-confirm` + обработчик в `_base.html`. Замки: сторож по замыканию include/extends/тегов-включений (флаг у каждого общего партиала, `javascript:`, `on…=`), рендер детали акции через `CSPReportOnlyMiddleware`. 28b — отсчёт WCAG 2.2.2: `aria-live` снят, одна кнопка «Zeitanzeige anhalten/fortsetzen» в начале `<main>` (общий флаг `window.__sfCdPaused`), reduced-motion — старт на паузе, без секунд и с единицами, без JS — «bis дд.мм. ЧЧ:ММ», у сегментов `[data-cd]` — строка `[data-cd-nojs]`, «Ends in» в чипе — sr-only, у истёкшего скрыт. Ревью: a11y 0/0/3 MEDIUM (закрыты), django 0/0/1 MEDIUM (стенд), security 0/0/0; LOW — roadmap `28b-a11y-low`, `28b-review-low`, `28a-review-rest` (MEDIUM `tg_start`/`owner_start` — волна B). Стенд `fb33_s28b_countdown_stand.py` 1440/390 de/ru, js/nojs/reduce — 493 ✓, 10 ✗ вне среза (контраст «✓ Verfügbar», подпись сортировки `/aktionen/`). Эталоны 28b — по слову владельца.
+
+## 2026-12-15 — FB-33 стопка 28, эталоны 28b (сессия 28-A3)
+`c4249ce` — эталоны отсчёта WCAG 2.2.2: `golden_fb31p3` ×44, `golden_fb32s6` ×5, `golden_fb33m2g` ×5, `golden_lb4c` ×2
+и `GUARD_DIGEST` — по слову владельца «эталоны меняй» (2026-12-15). Дифф — только разметка отсчёта (пауза,
+reduced-motion, «bis …» без JS, sr-only «Endet in»).
+
+## 2026-12-15 — FB-33 стопка 28, волна B (сессия 28-B): 28c–28f
+28c — блокирующий CSP витрины под флагом `CSP_ENFORCE_STOREFRONT` (по умолчанию выкл.): `apps/core/middleware.py`
+`_enforce_storefront_csp` — флаг ∧ nonce выведен ∧ схема бизнеса ∧ путь вне `CSP_ENFORCE_SKIP_PREFIXES` ∧ без превью;
+`'unsafe-inline'` снимается только из `script-src`; по ревью security (HIGH) — не у виджета `?embed=1` и ответов
+`xframe_options_exempt`, не без `script-src`. Стенд `fb33_s28_csp_stand.py` (shop, restaurant-demo, friseur, hotel) —
+212 ✓ 0 ✗. 28d — контраст `text-gray-400/500` → `#5b6472`, `text-emerald-600` → `#047857` только на `<body>` витрины,
+область в `:where()` (ревью a11y: иначе перебивала `hover:text-*`); стенд 24a 576 ✓ 0 ✗. 28e — поле имени корзины:
+`aria-invalid`/`aria-describedby`/`autofocus` только по ошибке (`_err` в сохранённом вводе), эталоны `golden_fb33m2h`
+×6. 28f — «Menü» без JS: редактор `hidden` снимает скрипт до `render()`, подсказка в `<noscript>` внутри формы. Стыки с
+прежними замками (22g, m2i7, payment_methods) — `4dbb827`. LOW — roadmap `28-B-review-low`.
+
+## 2026-12-15 — FB-33 стопка 28, волна C (сессия 28-C): 28g–28h
+28g — Save и автосохранение Студии из устаревшей вкладки не откатывают фото C-блока: скрытое `cb_<id>_url0`,
+`_keep_fresh_cblock_photo` после `fresh_row`; по ревью django (HIGH) свежий адрес берётся из опубликованного, черновик —
+только для блока вне него и только своего языка. 28h — `26d-review-low` (1)–(6): немецкие ответы патча фото (400/404) и
+показ их в JS, `copy.deepcopy` черновика сессии, `bump_storefront_cache` через `cache.add`+`cache.incr` (fail-open),
+сброс кэша и при `update_fields=None`, сторож `.update(site_config=…)` в `SOURCE_SCANNERS`; по ревью a11y (HIGH)
+`postPhoto` считает 204 без тела успехом. Стенд `fb33_s28c_stand.py` — 76 ✓ функц., 12 ✗ фоновые a11y Студии (roadmap
+`28-C-review-low` (8)). Открыто: `28-C-review-medium/low`, `28h-cblock-orphans`.
+
+## 2026-12-15 — FB-33 стопка 28 «Витрина для покупателя», закрытие (сессия 28-Z)
+10 срезов (P0, 28a–28h) в ветке `claude/fb33-stack28`, к своду в `main` по слову владельца; без миграций; эталоны 28b и
+28e пересняты. Включение блокирующего CSP — ops `project-memory.md` §2 (`CSP_REPORT_URI` → неделя отчётов →
+`CSP_ENFORCE_STOREFRONT=1`). Передача §55 `docs/fb33-handoff-2026-11-24.md`; первой в стопке 29 — T-68.5.
