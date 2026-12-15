@@ -174,7 +174,7 @@ def test_confirm_all_stamps_everything_and_queues_reconcile(tenant):
     hidden = _product(days_ago=61, name="Versteckt", hide_in_city=True)
     with (
         mock.patch("apps.aggregator.tasks.reconcile_city_catalog.delay") as delay,
-        mock.patch("django.db.transaction.on_commit", side_effect=lambda fn: fn()),
+        mock.patch("django.db.transaction.on_commit", side_effect=lambda fn, **kwargs: fn()),
     ):
         n = freshness.confirm_all("public")
     assert n == 2

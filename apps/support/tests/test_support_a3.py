@@ -26,7 +26,7 @@ pytestmark = pytest.mark.django_db
 def _immediate_on_commit(monkeypatch):
     from django.db import transaction
 
-    monkeypatch.setattr(transaction, "on_commit", lambda fn, using=None: fn())
+    monkeypatch.setattr(transaction, "on_commit", lambda fn, using=None, robust=False: fn())
     from apps.notifications import tasks
 
     monkeypatch.setattr(tasks.send_notification, "delay", lambda **kw: None)

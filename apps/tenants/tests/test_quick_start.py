@@ -269,7 +269,7 @@ def test_pending_tenant_stays_out_of_city_catalog_until_confirmed(owner):
 
     signed = owner_login.confirm_token(tenant, EMAIL)
     # T-8.6: подтверждение выкладывает ВСЮ схему (все виды), а не акции по одной.
-    with mock.patch("django.db.transaction.on_commit", side_effect=lambda f: f()):
+    with mock.patch("django.db.transaction.on_commit", side_effect=lambda f, **kwargs: f()):
         with mock.patch("apps.aggregator.tasks.reconcile_aggregator_schema.delay") as delay:
             html = owner_login.owner_confirm_email(
                 _tenant_request("get", "/start/bestaetigen/x/", tenant), signed
@@ -432,7 +432,7 @@ def test_post_with_several_photos_carries_all_to_the_task():
     data = _post_data()
     data["photo"] = [png(), png()]
     with mock.patch("apps.tenants.tasks.provision_quick.delay") as delay:
-        with mock.patch("django.db.transaction.on_commit", side_effect=lambda f: f()):
+        with mock.patch("django.db.transaction.on_commit", side_effect=lambda f, **kwargs: f()):
             quickstart_views.quick_start(_post(data))
     tenant = Tenant.objects.get(slug="baeckerei-mueller-soehne")
     try:

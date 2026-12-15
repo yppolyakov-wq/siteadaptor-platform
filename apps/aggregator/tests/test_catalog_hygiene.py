@@ -95,7 +95,7 @@ def test_apply_visibility_removes_all_kinds_or_queues_reconcile():
     assert visibility.apply_visibility(t) == "removed"
     assert not AggregatorListing.objects.filter(tenant_schema="biz_v").exists()
     t.in_city_catalog = True
-    with mock.patch("django.db.transaction.on_commit", side_effect=lambda f: f()):
+    with mock.patch("django.db.transaction.on_commit", side_effect=lambda f, **kwargs: f()):
         with mock.patch("apps.aggregator.tasks.reconcile_aggregator_schema.delay") as delay:
             assert visibility.apply_visibility(t) == "queued"
     delay.assert_called_once_with("biz_v")
