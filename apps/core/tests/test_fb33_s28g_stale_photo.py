@@ -149,8 +149,9 @@ def test_autosave_from_stale_tab_keeps_photo_patched_elsewhere():
     assert _url(tenant.site_config["_draft"]) == "/new.jpg"
 
 
-def test_autosave_prefers_fresh_db_draft():
-    """Патч фото пишет и БД-`_draft`: свежий адрес черновика решает раньше опубликованного."""
+def test_autosave_ignores_manual_db_draft_photo_of_published_block():
+    """28-C ревью (MEDIUM): блок опубликован (/old.jpg), в БД-`_draft` чужой ручной адрес — его не
+    подтягиваем в свой черновик (патч фото пишет и опубликованное)."""
     tenant = _tenant()
     draft = siteconfig.normalize(
         {"sections": [{"key": "image", "id": "ph1", "enabled": True, "data": {"url": "/n.jpg"}}]}
@@ -158,7 +159,7 @@ def test_autosave_prefers_fresh_db_draft():
     Tenant.objects.filter(pk=tenant.pk).update(site_config={**tenant.site_config, "_draft": draft})
     req = _draft_req(tenant, _draft_body("/old.jpg", "/old.jpg"))
     assert views.site_preview_draft(req).status_code == 204
-    assert _url(req.session["site_preview_draft"]) == "/n.jpg"
+    assert _url(req.session["site_preview_draft"]) == "/old.jpg"
 
 
 def test_autosave_manual_edit_wins():
@@ -188,3 +189,37 @@ def test_client_syncs_url0_after_photo_and_sends_it_in_autosave():
     body = page[i : page.index('if (op === "remove")', i)]
     assert "_url0']" in body, "своя вкладка: url0 = адрес из ответа postPhoto"
     assert "cb.url0" in page, "автосохранение черновика шлёт исходный адрес"
+
+
+# ---- 28-C ревью (MEDIUM): черновик чужого языка не решает ------------------------------------
+
+
+def test_save_ignores_photo_of_foreign_language_draft():
+    """Брошенный ru-черновик с другим фото не публикуется Save из de-вкладки, где фото не трогали
+    (форма чужой черновик не подставляет — и правило фото на него не опирается)."""
+    tenant = _tenant()
+    draft = siteconfig.normalize(
+        {"sections": [{"key": "image", "id": "ph1", "enabled": True, "data": {"url": "/ru.jpg"}}]}
+    )
+    Tenant.objects.filter(pk=tenant.pk).update(
+        site_config={**tenant.site_config, "_draft": draft, "_draft_lang": "ru"}
+    )
+    tenant.refresh_from_db()
+    cfg = _post_builder(tenant, _save_post("ph1", "image", "/old.jpg", "/old.jpg"))
+    assert _url(cfg) == "/old.jpg"
+
+
+def test_save_does_not_publish_unpublished_manual_draft_photo():
+    """28-C ревью (HIGH): ручной адрес X лежит только в БД-`_draft` (автосохранение другой вкладки),
+    опубликовано P; Save из вкладки, где фото не трогали (url == url0 == P), публикует P, а не X —
+    патч фото пишет и опубликованное, так что расхождение черновика — не замена фото."""
+    tenant = _tenant(url="/p.jpg")
+    draft = siteconfig.normalize(
+        {"sections": [{"key": "image", "id": "ph1", "enabled": True, "data": {"url": "/x.jpg"}}]}
+    )
+    Tenant.objects.filter(pk=tenant.pk).update(
+        site_config={**tenant.site_config, "_draft": draft, "_draft_lang": "de"}
+    )
+    tenant.refresh_from_db()
+    cfg = _post_builder(tenant, _save_post("ph1", "image", "/p.jpg", "/p.jpg"))
+    assert _url(cfg) == "/p.jpg"
