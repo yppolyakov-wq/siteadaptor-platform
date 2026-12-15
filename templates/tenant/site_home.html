@@ -3655,6 +3655,8 @@ UC6-6g: внутренний скролл + кламп у нижнего кра�
                     sayPrevError(((r.status === 400 || r.status === 404) && d && d.error) || fallback);
                   });
                 }
+                // 28-C (a11y HIGH): фото товара/события/номера/услуги при успехе — 204 без тела
+                if (r.status === 204) { markSaved(); schedule(); return; }
                 return json.then(function (d) {
                   if (!d) { sayPrevError(fallback); return; }
                   // UC6-4: url фото C-блока живёт и в форме билдера — синхронизируем

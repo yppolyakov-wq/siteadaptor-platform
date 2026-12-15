@@ -898,12 +898,18 @@ def _keep_fresh_cblock_photo(saved_cfg: dict, fresh_cfg, post) -> None:
             )
 
 
-def _photo_fresh_cfgs(row) -> tuple:
-    """28g: где искать свежий адрес фото — БД-`_draft` (патч фото пишет и его; блок мог быть
-    добавлен только в черновике), затем опубликованное свежей строки."""
+def _photo_fresh_cfgs(row, content_loc: str) -> tuple:
+    """28g: где искать свежий адрес фото — опубликованное свежей строки, затем БД-`_draft` (блок мог
+    быть добавлен только в черновике). 28-C ревью (HIGH): опубликованное — первым: патч фото пишет и
+    его, и черновик, так что расхождение черновика у опубликованного блока — чужая ручная правка, а не
+    замена фото, и Save не должен её публиковать. Черновик чужого языка (`_draft_lang` ≠ языку
+    контента) не участвует вовсе — форма его не подставляет."""
     published = row.site_config if isinstance(row.site_config, dict) else {}
     draft = published.get("_draft")
-    return (draft if isinstance(draft, dict) else {}, published)
+    draft_lang = published.get("_draft_lang")
+    if isinstance(draft_lang, str) and draft_lang and draft_lang != content_loc:
+        draft = None
+    return (published, draft if isinstance(draft, dict) else {})
 
 
 def _draft_photo_url0(data: dict) -> dict:
@@ -3195,7 +3201,13 @@ def home_builder_view(request):
                 )
                 # FB-33 28g (H4): фото C-блока, заменённое на канве другой вкладкой, — по СВЕЖЕЙ
                 # строке под блокировкой (сборка выше шла по `request.tenant` без неё)
-                _keep_fresh_cblock_photo(saved_cfg, _photo_fresh_cfgs(fresh_row), request.POST)
+                _keep_fresh_cblock_photo(
+                    saved_cfg,
+                    _photo_fresh_cfgs(
+                        fresh_row, siteconfig.content_locale(request, request.tenant)
+                    ),
+                    request.POST,
+                )
                 # FB-33 стык M6b2+M6c1: служебный `scope` в своих структурах — та же транзакция
                 copies = list_blocks.apply_type_scope_copies(saved_cfg)
                 # FB-33 M6c1 (решения 10, 19): хосты своих структур — как в свежей строке
@@ -4290,7 +4302,11 @@ def site_preview_draft(request):
         # `_draft` базы их нет вовсе (ревью DR-M3): восстановление берёт их из опубликованного
         draft = _studio_keeps_structures(draft, published)
         # FB-33 28g (M4): фото C-блока, заменённое на канве другой вкладкой, — по свежей строке
-        _keep_fresh_cblock_photo(draft, _photo_fresh_cfgs(row), _draft_photo_url0(data))
+        _keep_fresh_cblock_photo(
+            draft,
+            _photo_fresh_cfgs(row, siteconfig.content_locale(request, request.tenant)),
+            _draft_photo_url0(data),
+        )
         new_cfg = {
             **published,
             "_draft": _studio_keeps_structures(draft, {}),
