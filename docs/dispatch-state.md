@@ -360,3 +360,4 @@
 - 28-C1 ОТЧЁТ: 28g @ d3752f0 (замки 8c044e0, реализация d3752f0; 12 замков; preflight --slice 1018 ✓; эталонов 0). Не проверено: views.py целиком (CI), ревью/стенд → сессия ревью C. Решение на ревью: язык `_draft` не сверяется (риск низкий). PREFLIGHT_BASE по умолчанию origin/main — в клоне его нет (мелкая грабля). CI 4dbb827 cancelled (вытеснен d3752f0).
 - Запущена 28-C2 `session_01L61ZS5XsAFDZSpDoKdN19c` — только 28h, от d3752f0.
 - 28-C2: 28h @ 785589b (замки 2a08425). CI 785589b — сторож. Запущена 28-CR `session_01L61ZS29QD3nVUoiiSouscV` — ревью django/security/silent-failure/a11y волны C + стенды 28f без JS и 28g две вкладки; CRIT/HIGH чинит с замком.
+- 28-C2 ОТЧЁТ: 28h готов (2a08425 замки, 785589b код); preflight --slice 1812 ✓; правки старых тестов: 26h (aria-pressed), 26f/E8c (мок incr), storefront_cache (создание бизнеса тоже сбрасывает кэш); сторож .update(site_config=…) в SOURCE_SCANNERS; roadmap 28h-cblock-orphans. Эталоны/views.py — на CI 785589b.
