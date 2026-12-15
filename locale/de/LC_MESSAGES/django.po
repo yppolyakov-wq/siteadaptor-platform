@@ -41779,3 +41779,11 @@ msgstr "Kein Bild ausgewählt."
 #. FB-33 стопка 28 — 28h: патч фото Студии — блок удалён в другой вкладке
 msgid "Block nicht mehr vorhanden — Seite neu laden."
 msgstr "Block nicht mehr vorhanden — Seite neu laden."
+
+#. FB-33 стопка 29 — якорь блока строк стопки (T-70)
+msgid "fb33-stack-anchor-s29"
+msgstr "fb33-stack-anchor-s29"
+
+#. FB-33 стопка 29 — 29b: подпись флажка фона карточки C-блока (_cb_row.html)
+msgid "Kartenhintergrund verwenden"
+msgstr "Kartenhintergrund verwenden"
