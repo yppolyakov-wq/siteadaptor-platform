@@ -1748,13 +1748,20 @@ UC6-6g: внутренний скролл + кламп у нижнего кра�
   var prevAlert = document.getElementById("home-prev-alert");
   // FB-33 26d (ревью): отказ записи — в строку статуса и в живую область (очистка и запись с паузой:
   // повтор той же ошибки озвучивается снова); `clearPrevError` — в начале новой записи
+  // 29-A ревью (a11y): таймер прошлой ошибки отменяется — старый текст не всплывает после новой записи
+  var prevAlertTimer = null;
   function sayPrevError(text) {
-    if (status) status.textContent = text;
+    if (status) { status.textContent = text; status.classList.add("text-red-700"); }  // 29-A: контраст
     if (!prevAlert) return;
+    clearTimeout(prevAlertTimer);
     prevAlert.textContent = "";
-    setTimeout(function () { prevAlert.textContent = text; }, 50);
+    prevAlertTimer = setTimeout(function () { prevAlert.textContent = text; }, 50);
   }
-  function clearPrevError() { if (prevAlert) prevAlert.textContent = ""; }
+  function clearPrevError() {
+    clearTimeout(prevAlertTimer);
+    if (status) status.classList.remove("text-red-700");
+    if (prevAlert) prevAlert.textContent = "";
+  }
 
   // SE-9d: режим прямой правки на канве (текст/раскладка). По умолчанию ВКЛ (без регресса);
   // выкл → чистое превью (как видит посетитель). Запоминается в localStorage. Механика

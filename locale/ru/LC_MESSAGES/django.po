@@ -9950,7 +9950,7 @@ msgstr "Отступ"
 #: templates/tenant/_cb_row.html:172 templates/tenant/site_home.html:188
 #: templates/tenant/site_home.html:409
 msgid "Card background"
-msgstr "Фон открытки"
+msgstr "Фон карточки"
 
 #: templates/tenant/_cb_row.html:183
 msgid "Template name"
