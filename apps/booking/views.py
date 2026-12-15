@@ -1842,12 +1842,12 @@ def service_photo_edit(request):
     """UC4-3: галерея услуги на канве витрины (multipart: pk, op ∈ {replace, add,
     remove}, image_id, image). Хранение — тот же JSONField `image`: легаси-dict
     читается шимом Service.images, ЗАПИСЬ — всегда списком (без миграции). Реюз
-    catalog.images.apply_gallery_op (Pillow + storage + primary-логика). 204/400."""
+    catalog.images.apply_gallery_op (Pillow + storage + primary-логика). 204; ошибка — JSON {"error"} 400 (29b)."""
     from django.core.exceptions import ValidationError
     from django.db import transaction
     from django.http import HttpResponse, HttpResponseBadRequest
 
-    from apps.catalog.images import apply_gallery_op
+    from apps.catalog.images import apply_gallery_op, photo_error
 
     from .models import Service
 
@@ -1865,10 +1865,10 @@ def service_photo_edit(request):
                 service.images, op=op, image_id=image_id, uploaded=uploaded, folder="services"
             )
             service.save(update_fields=["image", "updated_at"])
-    except (Service.DoesNotExist, ValueError):
+    except Service.DoesNotExist:
         return HttpResponseBadRequest()
-    except ValidationError as exc:
-        return HttpResponseBadRequest("; ".join(exc.messages))
+    except (ValidationError, ValueError) as exc:
+        return photo_error(exc)  # FB-33 29b: причина владельцу JSON-ом
     _bump_storefront(request)
     return HttpResponse(status=204)
 

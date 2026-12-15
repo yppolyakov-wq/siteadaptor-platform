@@ -222,6 +222,21 @@ def apply_gallery_op(images, *, op, image_id, uploaded, folder) -> list:
     raise ValueError(f"unknown gallery op: {op}")
 
 
+def photo_error(exc: Exception):
+    """FB-33 29b: единственный писатель ответа об ошибке патча фото (пять галерей и C-блок).
+
+    JSON `{"error": …}` с кодом 400 — `postPhoto` Студии показывает причину владельцу. Ошибка проверки
+    файла (`ValidationError`) — её тексты; `ValueError` (нет файла, неизвестная операция) — общий текст
+    без внутренностей."""
+    from django.http import JsonResponse
+
+    if isinstance(exc, ValidationError):
+        text = "; ".join(exc.messages)
+    else:
+        text = _("Vorschau nicht gespeichert — bitte erneut versuchen.")
+    return JsonResponse({"error": text}, status=400)
+
+
 #: SEC-G14: предел пикселей для перекодирования без EXIF.
 MAX_STRIP_PIXELS = 60_000_000
 

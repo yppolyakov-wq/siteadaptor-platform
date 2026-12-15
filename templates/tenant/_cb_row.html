@@ -261,8 +261,8 @@ collect()/save работают без переименований. data-cb-id 
         <input type="range" name="visual_padding_cb_{{ b.id }}" value="{{ b.visual.padding|default:0 }}" min="0" max="32" step="2" class="w-20">
       </label>
       <label class="flex items-center gap-1.5" data-expert="1" title="{% trans 'Card background' %}">
-        <input type="checkbox" name="visual_bg_on_cb_{{ b.id }}" {% if b.visual.background %}checked{% endif %} class="rounded border-gray-300">
-        <input type="color" name="visual_bg_cb_{{ b.id }}" value="{{ b.visual.background|default:'#ffffff' }}" class="h-6 w-8 rounded border border-gray-300 p-0.5">
+        <input type="checkbox" name="visual_bg_on_cb_{{ b.id }}" aria-label="{% trans 'Kartenhintergrund verwenden' %}" {% if b.visual.background %}checked{% endif %} class="rounded border-gray-300">
+        <input type="color" name="visual_bg_cb_{{ b.id }}" aria-label="{% trans 'Card background' %}" value="{{ b.visual.background|default:'#ffffff' }}" class="h-6 w-8 rounded border border-gray-300 p-0.5">
       </label>
     </div>
   {% endif %}

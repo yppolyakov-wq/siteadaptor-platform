@@ -1202,12 +1202,12 @@ def event_inline_edit(request):
 def event_photo_edit(request):
     """Пер-слайд правка галереи события на канве (multipart: pk, op, image_id, image).
     op ∈ {replace, add, remove}. Зеркало catalog.product_photo_edit — Event.images тот
-    же FileRef-список, общий диспетчер apply_gallery_op. 204/400."""
+    же FileRef-список, общий диспетчер apply_gallery_op. 204; ошибка — JSON {"error"} 400 (29b)."""
     from django.core.exceptions import ValidationError
     from django.db import transaction
     from django.http import HttpResponse, HttpResponseBadRequest
 
-    from apps.catalog.images import apply_gallery_op
+    from apps.catalog.images import apply_gallery_op, photo_error
 
     pk = request.POST.get("pk")
     op = request.POST.get("op", "replace")
@@ -1223,10 +1223,10 @@ def event_photo_edit(request):
                 event.images, op=op, image_id=image_id, uploaded=uploaded, folder="events"
             )
             event.save(update_fields=["images", "updated_at"])
-    except (Event.DoesNotExist, ValueError):
+    except Event.DoesNotExist:
         return HttpResponseBadRequest()
-    except ValidationError as exc:
-        return HttpResponseBadRequest("; ".join(exc.messages))
+    except (ValidationError, ValueError) as exc:
+        return photo_error(exc)  # FB-33 29b: причина владельцу JSON-ом
     schema = getattr(getattr(request, "tenant", None), "schema_name", None)
     if schema:
         from apps.core.pagecache import bump_storefront_cache

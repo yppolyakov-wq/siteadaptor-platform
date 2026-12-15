@@ -4380,7 +4380,7 @@ def site_cblock_photo_edit(request):
     from django.core.exceptions import ValidationError
     from django.http import JsonResponse
 
-    from apps.catalog.images import delete_stored_image, save_product_image
+    from apps.catalog.images import delete_stored_image, photo_error, save_product_image
     from apps.tenants import siteconfig
 
     bid = (request.POST.get("pk") or "").strip()
@@ -4390,7 +4390,7 @@ def site_cblock_photo_edit(request):
     try:
         ref = save_product_image(upload, folder="cblock")
     except ValidationError as exc:
-        return JsonResponse({"error": "; ".join(exc.messages)}, status=400)
+        return photo_error(exc)  # FB-33 29b: один писатель ответа
 
     def _patch(cfg_dict) -> bool:
         hit = False
@@ -4398,7 +4398,7 @@ def site_cblock_photo_edit(request):
             if (
                 isinstance(s, dict)
                 and s.get("id") == bid
-                and s.get("key") in ("image", "image_text")
+                and s.get("key") in _PHOTO_CBLOCKS  # FB-33 29b: одна константа (28g)
             ):
                 data = dict(s.get("data") or {})
                 data["url"] = ref["url"]

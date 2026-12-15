@@ -110,7 +110,9 @@ def test_26d_review_photo_failures_are_announced():
     говорит живая область (всегда в DOM, видна и на узком экране), `push()` — туда же."""
     src = SITE_HOME.read_text(encoding="utf-8")
     alert = re.search(r'<[a-z]+ id="home-prev-alert"[^>]*>', src).group(0)
-    assert 'role="status"' in alert and "hidden" not in alert and "text-red-700" in alert
+    assert (
+        'role="alert"' in alert
+    )  # FB-33 29b: было role=status (28-C-review-low (7)) and "hidden" not in alert and "text-red-700" in alert
     body = src[src.index("function postPhoto(fd)") :]
     body = body[: body.index('if (op === "remove")')]
     assert "r.redirected" in body

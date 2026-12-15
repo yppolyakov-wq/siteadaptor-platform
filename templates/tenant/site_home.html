@@ -51,7 +51,7 @@
       </span>
       <span id="home-prev-status" class="hidden md:inline text-xs text-gray-400 truncate"></span>
       {# FB-33 26d (ревью a11y): отказ записи — живая область, всегда в DOM; на узком экране видна (статус там скрыт) #}
-      <span id="home-prev-alert" role="status" class="text-xs text-red-700 md:sr-only"></span>
+      <span id="home-prev-alert" role="alert" class="text-xs text-red-700 md:sr-only"></span>
       <span id="bld-edit-hint" class="hidden xl:inline text-[11px] text-indigo-600 truncate">✍️ {% trans "Click text on the page to edit" %}</span>
       {% comment %}STU-12b: контекст выбранного блока (UC6-10: имя + Простой/Эксперт + ▾/✕)
          из верхней строки ушёл в шапку КОЛОНКИ (#bld-block-head) — блок правится там же,

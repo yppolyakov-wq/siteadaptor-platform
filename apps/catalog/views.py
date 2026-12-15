@@ -1012,13 +1012,13 @@ def product_photo_edit(request):
     (файл для replace/add). replace заменяет КОНКРЕТНЫЙ слайд по id в месте (одиночное
     фото → честная замена без дубля); add — добавляет; remove — удаляет. Реюз
     catalog.images.apply_gallery_op (валидация Pillow + storage + корректный primary).
-    Сброс кэша витрины. Только владелец (login_required). 204/400.
+    Сброс кэша витрины. Только владелец (login_required). 204; ошибка — JSON {"error"} 400 (29b).
     """
     from django.core.exceptions import ValidationError
     from django.db import transaction
     from django.http import HttpResponse, HttpResponseBadRequest
 
-    from apps.catalog.images import apply_gallery_op
+    from apps.catalog.images import apply_gallery_op, photo_error
 
     pk = request.POST.get("pk")
     op = request.POST.get("op", "replace")
@@ -1035,10 +1035,10 @@ def product_photo_edit(request):
                 product.images, op=op, image_id=image_id, uploaded=uploaded, folder="products"
             )
             product.save(update_fields=["images", "updated_at"])
-    except (Product.DoesNotExist, ValueError):
+    except Product.DoesNotExist:
         return HttpResponseBadRequest()
-    except ValidationError as exc:
-        return HttpResponseBadRequest("; ".join(exc.messages))
+    except (ValidationError, ValueError) as exc:
+        return photo_error(exc)  # FB-33 29b: причина владельцу JSON-ом
     schema = getattr(getattr(request, "tenant", None), "schema_name", None)
     if schema:
         from apps.core.pagecache import bump_storefront_cache

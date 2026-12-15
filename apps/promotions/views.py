@@ -81,12 +81,12 @@ def promotion_photo_edit(request):
     storage + primary-логика; folder="promotions" — как _handle_promo_uploads).
     Фолбэк карточки на фото товара цел: primary_image решает сама (пустая
     галерея акции → фото товара; replace в пустую добавляет главное).
-    Сброс кэша витрины. Только владелец. 204/400.
+    Сброс кэша витрины. Только владелец. 204; ошибка — JSON {"error"} 400 (29b).
     """
     from django.db import transaction
     from django.http import HttpResponseBadRequest
 
-    from apps.catalog.images import apply_gallery_op
+    from apps.catalog.images import apply_gallery_op, photo_error
 
     pk = request.POST.get("pk")
     op = request.POST.get("op", "replace")
@@ -102,10 +102,10 @@ def promotion_photo_edit(request):
                 promo.images, op=op, image_id=image_id, uploaded=uploaded, folder="promotions"
             )
             promo.save(update_fields=["images", "updated_at"])
-    except (Promotion.DoesNotExist, ValueError):
+    except Promotion.DoesNotExist:
         return HttpResponseBadRequest()
-    except ValidationError as exc:
-        return HttpResponseBadRequest("; ".join(exc.messages))
+    except (ValidationError, ValueError) as exc:
+        return photo_error(exc)  # FB-33 29b: причина владельцу JSON-ом
     _bump_storefront(request)
     return HttpResponse(status=204)
 
