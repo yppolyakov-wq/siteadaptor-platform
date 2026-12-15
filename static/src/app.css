@@ -276,6 +276,33 @@
   color: #64748b;
 }
 
+/* FB-33 28d (26j-contrast-rest, WCAG 1.4.3): приглушённый текст витрины в светлой теме ≥ 4,5:1 на белом,
+   #f9fafb, кремовых фонах Look (#f2f5f0) и #e5e7eb. Только витрина: набор классов <body> есть лишь у
+   templates/storefront/_base.html (разметку не трогаем — эталонов 0); кабинет, портал и .dark — как были. */
+html:not(.dark) body.flex-col.overflow-x-hidden .text-gray-400,
+html:not(.dark) body.flex-col.overflow-x-hidden .text-gray-500 {
+  color: #5b6472;
+}
+html:not(.dark) body.flex-col.overflow-x-hidden .text-emerald-600 {
+  color: #047857;
+}
+/* 28d: подпись сортировки листинга на телефоне не видна (`hidden sm:inline`) — оставляем её имени поля
+   (WCAG 4.1.2): визуально скрыта, но читается. */
+@media (max-width: 639.98px) {
+  label[for="id_listing_sort"] > span.hidden {
+    display: inline;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+}
+
 .dark .border-gray-100 {
   border-color: #1f2937;
 }
