@@ -1,5 +1,24 @@
 # FB-33 стопка 28, волна A — передача (сессия 28-A, 2026-12-14)
 
+## Сессия 28-A2 (2026-12-15) — доводка; остановлена потолком T-68 (180 тыс.)
+Ветка `claude/fb33-stack28` @ `d7ea1bd`. **Сделано:** a11y M1–M3 (`467eb9f`); замки ревью 28a (`cd454a5`, `f287c88`:
+флаг у общих партиалов, теги-включения, `javascript:`/`on…=`, рендер детали акции через middleware); «Ends in» у
+истёкшего (`7562bf6`); стенд `scripts/fb33_s28b_countdown_stand.py` + доки волны (`19ba2be`, `c4d3d61`); сканер в
+`SOURCE_SCANNERS` (`065fbcf`); плавающий тест стопки 27 по UTC (`d7ea1bd`). Ревью django/security — CRITICAL/HIGH 0.
+**Слово владельца получено:** «Да, эталоны меняй» — ответ в окне вопроса сессии 28-A2 (2026-12-15). Свежей сессии слово
+нужно спросить заново (перехватчик читает журнал своей сессии).
+**Осталось (где остановился):**
+1. Собрать `.mo` (пересъёмка отказывает при устаревшем `.mo`): `uv run python scripts/preflight.py --fast` или polib
+   `save_as_mofile` по пяти `locale/*/LC_MESSAGES/django.po`.
+2. Пересъёмка: `FB31P3_GOLDEN=update FB32S6_GOLDEN=update FB33M2G_GOLDEN=update LB4C_WRITE=1 uv run pytest
+   apps/promotions/tests/test_fb31p3_promo_golden.py apps/core/tests/test_fb32_s6_pages_golden.py
+   apps/core/tests/test_fb33_m2g_before.py apps/core/tests/test_lb4c_section_parity.py --reuse-db`; дифф — только
+   текст/разметка отсчёта (`bis …`, `data-cd-nojs`, `data-cd-js`, без `aria-live`), иное — стоп и отчёт.
+3. `GUARD_DIGEST` (`apps/core/tests/test_fb33_m6b1_readers.py:300`) — пересчитать `_digest()` с комментарием «стопка 28
+   28b: отсчёт WCAG 2.2.2 — слово владельца 2026-12-15 (сессия 28-A2)»; затем прогнать все тесты с эталонами.
+4. Коммит `FB-33 28b: эталоны …`, push; §3 `CLAUDE.md` — при закрытии стопки.
+**Не проверено:** итог CI `d7ea1bd` (ожидаемо красный только эталонами 28b); шапка группы `promo_group/_header.html` стендом.
+
 Ветка `claude/fb33-stack28` (от `claude/s28-plan` @ `e8968b1`). Сессия остановлена перехватчиком T-68 (потолок
 контекста 180 тыс.) — остаток доделывает свежая сессия. План — `docs/fb33-stack28-plan-2026-12-14.md`.
 
