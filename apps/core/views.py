@@ -848,11 +848,25 @@ def _stored_cblock_row(config: dict, bid: str) -> dict:
     return next((r for r in rows if isinstance(r, dict) and r.get("id") == bid), None) or {}
 
 
-def _stored_cblock_data(config: dict, bid: str) -> dict:
+def _stored_cblock_data(config: dict, bid: str, btype: str = "") -> dict:
     """FB-33 M3-5a (ревью): сохранённые данные C-блока `bid` (главная или страницы) — для
-    потолков ввода: присланное без изменений не режется. Нет блока — {}."""
-    data = _stored_cblock_row(config, bid).get("data")
-    return data if isinstance(data, dict) else {}
+    потолков ввода: присланное без изменений не режется. Нет блока — {}.
+    29-BR (ревью security/django): `btype` — вид из формы; блок становится фото-видом из
+    другого (кнопка → фото) — сохранённый `url` не «своё фото» и не проходит неизменённым."""
+    from apps.tenants import siteconfig
+
+    row = _stored_cblock_row(config, bid)
+    data = row.get("data")
+    if not isinstance(data, dict):
+        return {}
+    btype = siteconfig.cblock_type(btype) or btype
+    if (
+        btype in siteconfig.PHOTO_URL_BLOCKS
+        and row.get("key") not in siteconfig.PHOTO_URL_BLOCKS
+        and "url" in data
+    ):
+        return {k: v for k, v in data.items() if k != "url"}
+    return data
 
 
 _PHOTO_CBLOCKS = (
@@ -2623,7 +2637,7 @@ def home_builder_view(request):
                         "key": btype,
                         "label": label or btype,
                         "data": _read_cblock_data(
-                            request.POST, ident, btype, cut, _stored_cblock_data(cfg, ident)
+                            request.POST, ident, btype, cut, _stored_cblock_data(cfg, ident, btype)
                         ),
                     }
                     messages.success(request, _("Block saved as template."))
@@ -2888,7 +2902,7 @@ def home_builder_view(request):
                 order = int(request.POST.get(f"order_cb_{bid}", "999"))
             except (TypeError, ValueError):
                 order = 999
-            stored = _stored_cblock_data(config, bid)  # M3-5a: неизменённое не режется
+            stored = _stored_cblock_data(config, bid, btype)  # M3-5a: неизменённое не режется
             hidden = _stored_cblock_row(config, bid).get("hidden_on")  # 23h: окно блока
             items.append(
                 (
@@ -2960,7 +2974,7 @@ def home_builder_view(request):
                     order = int(request.POST.get(f"order_cb_{bid}", "999"))
                 except (TypeError, ValueError):
                     order = 999
-                stored = _stored_cblock_data(config, bid)  # M3-5a: неизменённое не режется
+                stored = _stored_cblock_data(config, bid, btype)  # M3-5a: неизменённое не режется
                 hidden = _stored_cblock_row(config, bid).get("hidden_on")  # 23h: окно блока
                 pb_items.setdefault(host, []).append(
                     (

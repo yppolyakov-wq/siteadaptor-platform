@@ -47,10 +47,9 @@ def _bump_storefront_cache_on_config_save(sender, instance, update_fields, **kwa
 
 def _bump_after_commit(schema: str) -> None:
     """FB-33 29c (`28-C-review-low` (3)): сброс после коммита не прошёл (Redis) — повтор задачей Celery
-    (`bump_storefront_cache_task`, idempotent, `dedupe_key` на событие); иначе витрина до TTL отдаёт
-    старый конфиг. Сбой постановки (брокер — тот же Redis) — ERROR со схемой, запрос не падает."""
+    (`bump_storefront_cache_task`, без `dedupe_key` — повтор сброса идемпотентен сам); иначе витрина
+    до TTL отдаёт старый конфиг. Сбой постановки (брокер — тот же Redis) — ERROR со схемой, запрос не падает."""
     import logging
-    import uuid
 
     from apps.core import pagecache
 
@@ -60,8 +59,12 @@ def _bump_after_commit(schema: str) -> None:
 
     try:
         bump_storefront_cache_task.apply_async(
-            kwargs={"schema": schema, "dedupe_key": f"sfbump:{schema}:{uuid.uuid4().hex}"},
+            # 29-BR (ревью): без `dedupe_key` — замок `job_lock:*` в сбое Redis превращал повтор в
+            # молчаливый «duplicate» и обходил autoretry; лишний сброс безвреден (новая версия).
+            # `retry=False` — брокер мёртв: сразу ERROR, а не ожидание kombu в запросе Студии
+            kwargs={"schema": schema},
             countdown=STOREFRONT_BUMP_RETRY_DELAY,
+            retry=False,
         )
     except Exception:  # noqa: BLE001 — брокер недоступен: громко в лог, запись уже в БД
         logging.getLogger(__name__).error(

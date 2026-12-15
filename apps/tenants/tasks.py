@@ -258,7 +258,7 @@ STOREFRONT_BUMP_RETRIES = 5
 def bump_storefront_cache_task(schema: str) -> bool:
     """FB-33 29c (`28-C-review-low` (3)): повтор сброса кэша витрины, не прошедшего после коммита
     записи `site_config` (сигнал `apps.tenants.apps`). Идемпотентно: лишний сброс — только новая
-    версия ключа. `dedupe_key` — на событие сигнала (отсекает повторную доставку той же задачи)."""
+    версия ключа. Без `dedupe_key` (29-BR): замок `job_lock:*` в сбое Redis глушил повтор."""
     from apps.core import pagecache
 
     if not pagecache.bump_storefront_cache(schema):

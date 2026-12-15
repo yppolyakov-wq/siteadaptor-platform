@@ -681,20 +681,25 @@ PHOTO_URL_MAX = 500
 PHOTO_URL_BLOCKS = ("image", "image_text", "text")
 
 
-def _storage_origin() -> tuple[str, str] | None:
-    """(схема, хост) адресов хранилища медиа, если оно отдаёт абсолютные адреса (S3), иначе None."""
+def _storage_origin() -> tuple[str, str, str] | None:
+    """(схема, хост, путь-префикс) адресов хранилища медиа, если оно отдаёт абсолютные адреса (S3),
+    иначе None. Префикс — путь до имени файла (29-BR: у path-style S3 хост общий для всех клиентов,
+    свой — только `/<бакет>/…`)."""
     from urllib.parse import urlsplit
 
     from django.core.files.storage import default_storage
 
+    name = "cblock/probe.jpg"
     try:
-        probe = urlsplit(default_storage.url("cblock/probe.jpg"))
+        probe = urlsplit(default_storage.url(name))
     except Exception:  # noqa: BLE001 — хранилище без адресов: только свой хост
         log.warning("photo url check: storage url unavailable", exc_info=True)
         return None
-    if probe.scheme and probe.netloc:
-        return probe.scheme.lower(), probe.netloc.lower()
-    return None
+    if not (probe.scheme and probe.netloc):
+        return None
+    path = probe.path
+    prefix = path[: -len(name)] if path.endswith(name) else path.rsplit("/", 1)[0] + "/"
+    return probe.scheme.lower(), probe.netloc.lower(), prefix or "/"
 
 
 def photo_url_ok(url) -> bool:
@@ -714,13 +719,20 @@ def photo_url_ok(url) -> bool:
     if url.startswith("/"):
         return not url.startswith(("//", "/\\"))
     origin = _storage_origin()
-    if origin is None:
+    if origin is None or "\\" in url:  # `\` браузер читает как `/` — путь вне префикса
         return False
     try:
         parts = urlsplit(url)
     except ValueError:
         return False
-    return parts.scheme.lower() == "https" and origin == ("https", parts.netloc.lower())
+    scheme, host, prefix = origin
+    if (scheme, parts.scheme.lower(), parts.netloc.lower()) != ("https", "https", host):
+        return False
+    # 29-BR (security HIGH): свой бакет, а не любой на общем хосте; `..`/`%2e` браузер сворачивает
+    path = parts.path
+    if any(seg in ("..", ".") for seg in path.lower().replace("%2e", ".").split("/")):
+        return False
+    return path.startswith(prefix) and len(path) > len(prefix)
 
 
 def check_photo_url(key: str, data: dict, stored: dict | None = None) -> tuple[dict, bool]:
