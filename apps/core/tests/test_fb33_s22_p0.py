@@ -557,7 +557,8 @@ def test_22g_cabinet_hauptliste_and_menu_tabs():
     assert "Die Hauptliste lässt sich nicht ausblenden oder entfernen." not in schema
     assert "Lässt sich nicht ausblenden oder entfernen." in schema
     menu = _read("tenant/site_menu.html")
-    assert "<noscript>" not in menu
+    # 22g: у полосы вкладок нет `<noscript>` (без JS вкладки — ссылки); 28f кладёт подсказку в форму редактора
+    assert "<noscript>" not in menu[: menu.index('<form method="post" id="menu-form">')]
     assert "ArrowRight" in menu and "Home" in menu and "End" in menu
 
 

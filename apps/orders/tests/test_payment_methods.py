@@ -295,7 +295,7 @@ def test_online_payment_error_keeps_what_the_guest_typed(settings):
     public_views.checkout(request)
     assert not Order.objects.exists()
     kept = request.session[public_views.CHECKOUT_INPUT_KEY]
-    assert kept == data
+    assert kept == {**data, "_err": ["email"]}  # 28e: поле с ошибкой
     cart = RequestFactory().get("/warenkorb/")
     cart.session = request.session
     MessageMiddleware(lambda r: None).process_request(cart)

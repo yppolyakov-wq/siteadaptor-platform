@@ -39,7 +39,7 @@ FB-33 M5c-4m: открытую вкладку выбирает сервер (`?t
 
   {% comment %}FB-33 28f (a11y 9): без JS кнопки редактора мертвы, а «Save» слал пустой `menus_json` —
      сетка и «Save» скрыты (`data-menu-editor hidden`, снимает скрипт после первой отрисовки),
-     вместо них — подсказка в `<noscript>`.{% endcomment %}
+     вместо них — подсказка для режима без скриптов (внутри формы).{% endcomment %}
   <form method="post" id="menu-form">
     {% csrf_token %}
     <input type="hidden" name="menus_json" id="menus_json">

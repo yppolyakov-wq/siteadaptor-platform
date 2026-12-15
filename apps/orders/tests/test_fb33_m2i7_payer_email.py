@@ -121,7 +121,10 @@ def test_online_payment_with_an_invalid_email_is_refused_with_the_input_kept(set
     request = _pub_req(data, tenant=_prepay_tenant(), session={"cart": {str(product.pk): 1}})
     resp = public_views.checkout(request)
     assert resp.url.endswith("/warenkorb/") and not Order.objects.exists()
-    assert request.session[public_views.CHECKOUT_INPUT_KEY] == data
+    assert request.session[public_views.CHECKOUT_INPUT_KEY] == {
+        **data,
+        "_err": ["email"],
+    }  # 28e: поле с ошибкой
 
 
 # ───────────── 3–11: вебхук ─────────────
