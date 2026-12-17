@@ -247,3 +247,17 @@ def test_flag_on_policy_without_script_src_stays_report_only(_csp):
     _csp.CSP_ENFORCE_STOREFRONT = True
     _csp.CSP_REPORT_ONLY = "default-src 'self'"
     assert CSP not in _call("/sortiment/")
+
+
+# --- 29-DR (ревью security, LOW → дёшево): разбор директив как в браузере — пробелы любые, регистр не важен ---
+def test_policy_tokens_any_whitespace_and_case():
+    """Таб между именем и источниками и `SCRIPT-SRC-ELEM` / `'Unsafe-Inline'` (CSP регистронезависим): nonce
+    дописывается туда же, откуда снимается `'unsafe-inline'` — иначе блокирующий режим режет инлайн-скрипты
+    или оставляет `'unsafe-inline'` при «включённой» защите."""
+    policy = "default-src 'self'; script-src-elem\t'self' 'unsafe-inline'; SCRIPT-SRC 'self' 'Unsafe-Inline'"
+    with_nonce = middleware._policy_with_nonce(policy, "N")
+    parts = [p.strip() for p in with_nonce.split(";")]
+    assert parts[1].endswith("'nonce-N'") and parts[2].endswith("'nonce-N'")
+    stripped = middleware._strip_unsafe_inline_script(with_nonce)
+    assert "unsafe-inline" not in stripped.lower()
+    assert "'nonce-N'" in stripped.split(";")[1] and "'nonce-N'" in stripped.split(";")[2]
