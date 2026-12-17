@@ -1,4 +1,4 @@
-{% load i18n siteui %}{% comment %}LB-4c: композиции акций spotlight / banner / rows — общий вид секции главной и
+{% load i18n siteui countdown %}{% comment %}LB-4c: композиции акций spotlight / banner / rows — общий вид секции главной и
 блока «Liste» (вынесено из sections/_promotions.html байт-в-байт, замок golden_lb4c).
 Ожидает `promotions` (карточки), `pstyle`, `promo_ending_soon` (чипы «Ending soon» той же
 выборки), `row_promo_card` (форма карточки), сетку: `pgrid` (классы), `playout`
@@ -14,7 +14,7 @@ spread), `pmore` (хвостовая кнопка «Alle anzeigen» — толь
       <a href="{% url 'storefront-promotion' p.pk %}" class="shrink-0 inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 text-amber-800 text-xs font-semibold px-3 py-1.5">
         <span class="max-w-[14rem] truncate">{{ p.title_text }}</span>
         <span data-cd-js hidden class="sr-only">{% trans "Ends in" %}</span>
-        <span data-countdown="{{ p.ends_at|date:'c' }}" data-expired="{% trans 'expired' %}">{% blocktrans with date=p.ends_at|date:"d.m. H:i" %}bis {{ date }}{% endblocktrans %}</span>
+        <span data-countdown="{{ p.ends_at|date:'c' }}" data-expired="{% trans 'expired' %}">{% blocktrans with date=p.ends_at|cd_deadline %}bis {{ date }}{% endblocktrans %}</span>
       </a>
     {% endfor %}
   </div>

@@ -900,6 +900,8 @@ input[type="datetime-local"] {
 .sf-cd-pause { display: inline-flex; align-items: center; min-height: 2.75rem; margin-bottom: .75rem; padding: 0 .875rem; border-radius: .5rem; background: #fff; color: #111827; border: 1px solid #6b7280; font-size: .875rem; line-height: 1.25; cursor: pointer; }
 .sf-cd-pause:focus-visible { outline: 2px solid #fff; outline-offset: 0; box-shadow: 0 0 0 4px rgba(0,0,0,.55); }
 .dark .sf-cd-pause { background: #1f2937; color: #f9fafb; border-color: #9ca3af; }
+.sf-cd-pause[hidden] { display: none; }
+@media print { .sf-cd-pause { display: none !important; } }
 /* ревью 22b M2: кнопка не наезжает на первую точку на 320 px */
 .sf-slider-has-pause .sf-slider-dots { padding-inline: 2rem; }
 /* M3-9d: точки шапки категории лежат на фото (обложка с FB-33 22a — на общем слайдере) — кольцо белое с тёмной обводкой */

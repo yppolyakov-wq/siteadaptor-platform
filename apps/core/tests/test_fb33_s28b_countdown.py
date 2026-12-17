@@ -53,8 +53,9 @@ def test_one_pause_button_per_page_from_base_script():
     # подписи — из перевода, не литералом в JS
     labels = re.search(r'<span id="sf-cd-labels"[^>]*>', BASE.read_text(encoding="utf-8"))
     assert labels
-    assert "{% trans 'Zeitanzeige anhalten' %}" in labels.group(0)
-    assert "{% trans 'Zeitanzeige fortsetzen' %}" in labels.group(0)
+    # 29e: подпись называет отсчёты акций (старые msgid «Zeitanzeige …» остаются в `.po`, замок 28 P0)
+    assert "{% trans 'Countdowns der Angebote anhalten' %}" in labels.group(0)
+    assert "{% trans 'Countdowns der Angebote fortsetzen' %}" in labels.group(0)
 
 
 def test_reduced_motion_starts_paused_without_seconds():
@@ -75,7 +76,7 @@ def test_no_js_countdown_shows_deadline_text():
         assert spans, path.name
         for body in spans:
             assert re.fullmatch(
-                r'\{% blocktrans with date=\w+\.ends_at\|date:"d\.m\. H:i" %\}bis \{\{ date \}\}\{% endblocktrans %\}',
+                r"\{% blocktrans with date=\w+\.ends_at\|cd_deadline %\}bis \{\{ date \}\}\{% endblocktrans %\}",
                 body.strip(),
             ), (path.name, body)
     lead = (TPL / "_discount_display.html").read_text(encoding="utf-8")
@@ -86,7 +87,7 @@ def test_no_js_countdown_shows_deadline_text():
 # --- 28-A2: находки a11y-ревью 28b (MEDIUM M1–M3) ---------------------------------------------------------------
 
 _NOJS = (
-    r'<p data-cd-nojs[^>]*>\{% blocktrans with date=[\w.]+\|date:"d\.m\. H:i" %\}bis \{\{ date \}\}'
+    r"<p data-cd-nojs[^>]*>\{% blocktrans with date=[\w.]+\|cd_deadline %\}bis \{\{ date \}\}"
     r"\{% endblocktrans %\}</p>"
 )
 

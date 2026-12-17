@@ -42106,3 +42106,28 @@ msgstr "fb33-stack-anchor-s29"
 #. FB-33 стопка 29 — 29b: подпись флажка фона карточки C-блока (_cb_row.html)
 msgid "Kartenhintergrund verwenden"
 msgstr "Використовувати фон картки"
+
+#. FB-33 стопка 29 — 29e: подпись кнопки паузы отсчёта акций (_base.html #sf-cd-labels)
+msgid "Countdowns der Angebote anhalten"
+msgstr "Зупинити відліки акцій"
+
+msgid "Countdowns der Angebote fortsetzen"
+msgstr "Відновити відліки акцій"
+
+#. FB-33 стопка 29 — 29e: единица отсчёта при reduced-motion (templatetags/countdown.py)
+#, python-format
+msgid "%(n)s Stunde"
+msgid_plural "%(n)s Stunden"
+msgstr[0] "%(n)s година"
+msgstr[1] "%(n)s години"
+msgstr[2] "%(n)s годин"
+msgstr[3] "%(n)s години"
+
+#. FB-33 стопка 29 — 29e: единица отсчёта при reduced-motion (templatetags/countdown.py)
+#, python-format
+msgid "%(n)s Minute"
+msgid_plural "%(n)s Minuten"
+msgstr[0] "%(n)s хвилина"
+msgstr[1] "%(n)s хвилини"
+msgstr[2] "%(n)s хвилин"
+msgstr[3] "%(n)s хвилини"

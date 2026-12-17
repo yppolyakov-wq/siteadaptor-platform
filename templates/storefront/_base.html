@@ -1,4 +1,4 @@
-{% load i18n seo siteui static l10n shipping_tags %}<!doctype html>
+{% load i18n seo siteui static l10n shipping_tags countdown %}<!doctype html>
 <html lang="{{ request.LANGUAGE_CODE|default:'de' }}">
 <head>
   <meta charset="utf-8">
@@ -639,7 +639,8 @@
       if (form && !window.confirm(form.getAttribute("data-confirm"))) e.preventDefault();
     });
   </script>
-  <span id="sf-cd-labels" hidden data-pause="{% trans 'Zeitanzeige anhalten' %}" data-resume="{% trans 'Zeitanzeige fortsetzen' %}" data-d="{% trans 'days' %}" data-h="{% trans 'hrs' %}" data-m="{% trans 'min' %}"></span>
+  <span id="sf-cd-labels" hidden data-pause="{% trans 'Countdowns der Angebote anhalten' %}" data-resume="{% trans 'Countdowns der Angebote fortsetzen' %}" data-d="{% trans 'days' %}" data-h="{% trans 'hrs' %}" data-m="{% trans 'min' %}"></span>
+  {% cd_plural_labels as cd_plural %}{{ cd_plural|json_script:"sf-cd-plural" }}
   <span id="tg-link-labels" hidden data-copy="{% trans 'Kopieren' %}"></span>
   <script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
     // Обратный отсчёт: элементы с data-countdown="<ISO end>".
@@ -648,34 +649,59 @@
     // <main>, вне ссылок карточек; prefers-reduced-motion — старт на паузе и без секунд. Без JS в отсчёте —
     // срок «bis …» (сервер), «Ends in» ([data-cd-js]) показывается скриптом. На паузе новые отсчёты
     // (fetch-своп листинга) дорисовываются один раз — метка data-cd-done; кнопка ищется по data-cd-pause.
+    // FB-33 29e: подпись называет отсчёты акций; пауза — в sessionStorage («sf-cd-paused», недоступно — без памяти);
+    // кнопка прячется, если после свопа отсчётов не осталось; reduced-motion — window.__sfCdReduce, смена на лету
+    // (matchMedia change) перерисовывает; единицы — Intl.PluralRules + формы ngettext (#sf-cd-plural, образцы 1/2/5).
+    // На паузе data-cd-done хранит нарисованный срок: истёкший и новый срок (Студия) перерисовываются.
     (function () {
-      var reduce = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
-      if (window.__sfCdPaused === undefined) window.__sfCdPaused = reduce;
+      var mq = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
+      window.__sfCdReduce = !!(mq && mq.matches);
+      var stored = null;
+      try { stored = sessionStorage.getItem("sf-cd-paused"); } catch (err) { stored = null; }
+      window.__sfCdPaused = stored === null ? window.__sfCdReduce : stored === "1";
       var labels = document.getElementById("sf-cd-labels");
+      var plural = {};
+      try { plural = JSON.parse((document.getElementById("sf-cd-plural") || {}).textContent || "{}"); } catch (err) { plural = {}; }
+      var rules = null;
+      try { rules = new Intl.PluralRules(document.documentElement.lang || "de"); } catch (err) { rules = null; }
       function pad(n) { return String(n).padStart(2, "0"); }
+      function unit(n, key) {
+        var cat = rules ? rules.select(n) : (n === 1 ? "one" : "other");
+        var sample = cat === "one" ? "1" : (cat === "few" || cat === "two") ? "2" : "5";
+        var form = plural[key] && plural[key][sample];
+        if (form) return form.replace("%(n)s", n);
+        var short = {d: labels.getAttribute("data-d"), h: labels.getAttribute("data-h"), m: labels.getAttribute("data-m")};
+        return n + " " + short[key];
+      }
+      function label(btn) {
+        btn.textContent = labels.getAttribute(window.__sfCdPaused ? "data-resume" : "data-pause");
+      }
       function pauseButton() {
-        if (document.querySelector("[data-cd-pause]")) return;
-        if (!document.querySelector("[data-cd], [data-countdown]")) return;
+        var any = !!document.querySelector("[data-cd], [data-countdown]");
+        var btn = document.querySelector("[data-cd-pause]");
+        if (btn) { btn.hidden = !any; return; }
+        if (!any) return;
         var main = document.querySelector("main");
         if (!main || !labels) return;
-        var btn = document.createElement("button");
+        btn = document.createElement("button");
         btn.type = "button";
         btn.className = "sf-cd-pause";
         btn.setAttribute("data-cd-pause", "");
-        var label = function () {
-          btn.textContent = labels.getAttribute(window.__sfCdPaused ? "data-resume" : "data-pause");
-        };
-        btn.addEventListener("click", function () { window.__sfCdPaused = !window.__sfCdPaused; label(); });
-        label();
+        btn.addEventListener("click", function () {
+          window.__sfCdPaused = !window.__sfCdPaused;
+          try { sessionStorage.setItem("sf-cd-paused", window.__sfCdPaused ? "1" : "0"); } catch (err) { /* без памяти паузы */ }
+          label(btn);
+        });
+        label(btn);
         main.insertBefore(btn, main.firstChild);
       }
       function tick() {
-        var paused = window.__sfCdPaused;
+        var paused = window.__sfCdPaused, reduce = window.__sfCdReduce;
         document.querySelectorAll("[data-countdown]").forEach(function (el) {
-          if (paused && el.hasAttribute("data-cd-done")) return;
           var end = new Date(el.getAttribute("data-countdown")).getTime();
           if (isNaN(end)) { return; }
-          el.setAttribute("data-cd-done", "");
+          if (paused && el.getAttribute("data-cd-done") === el.getAttribute("data-countdown") && end > Date.now()) return;
+          el.setAttribute("data-cd-done", el.getAttribute("data-countdown"));
           var lead = el.parentNode && el.parentNode.querySelector("[data-cd-js]");
           var diff = Math.floor((end - Date.now()) / 1000);
           if (lead) lead.hidden = diff <= 0;  // «Ends in» у истёкшего не показываем
@@ -683,15 +709,49 @@
           var d = Math.floor(diff / 86400), h = Math.floor((diff % 86400) / 3600),
               m = Math.floor((diff % 3600) / 60), s = diff % 60;
           if (reduce && labels) {
-            // без секунд «02:13» читается как мм:сс — выводим единицами (подписи из #sf-cd-labels)
-            el.textContent = (d > 0 ? d + " " + labels.getAttribute("data-d") + " " : "") +
-              h + " " + labels.getAttribute("data-h") + " " + m + " " + labels.getAttribute("data-m");
+            // без секунд «02:13» читается как мм:сс — выводим единицами с множественным числом
+            el.textContent = (d > 0 ? unit(d, "d") + " " : "") + unit(h, "h") + " " + unit(m, "m");
             return;
           }
           el.textContent = (d > 0 ? d + "T " : "") + pad(h) + ":" + pad(m) + ":" + pad(s);
         });
+        segments(paused, reduce);
         pauseButton();
       }
+      // Сегменты [data-cd] рисует `_countdown_script.html` (его текст вшит в 54 эталона — не трогаем); отсюда:
+      // колонка «sec» скрыта при reduced-motion, секунды без него дорисовывает этот тикер; на паузе новый
+      // (data-cd-seen) или истёкший (data-cd-over) срок снимает data-cd-done — тикер сегментов перерисует раз.
+      function segments(paused, reduce) {
+        document.querySelectorAll("[data-cd]").forEach(function (box) {
+          var iso = box.getAttribute("data-cd"), end = new Date(iso).getTime();
+          if (isNaN(end)) return;
+          var over = end <= Date.now();
+          if (paused && box.hasAttribute("data-cd-done") &&
+              (box.getAttribute("data-cd-seen") !== iso || (over && !box.hasAttribute("data-cd-over")))) {
+            box.removeAttribute("data-cd-done");
+          }
+          box.setAttribute("data-cd-seen", iso);
+          if (over) box.setAttribute("data-cd-over", ""); else box.removeAttribute("data-cd-over");
+          var s = box.querySelector("[data-cd-s]");
+          if (!s) return;
+          s.parentNode.hidden = reduce;
+          if (!reduce && !(paused && box.hasAttribute("data-cd-done"))) {
+            s.textContent = pad(Math.max(0, Math.floor((end - Date.now()) / 1000)) % 60);
+          }
+        });
+      }
+      function onReduce(e) {
+        window.__sfCdReduce = !!e.matches;
+        var kept = null;
+        try { kept = sessionStorage.getItem("sf-cd-paused"); } catch (err) { kept = null; }
+        if (kept === null) window.__sfCdPaused = window.__sfCdReduce;
+        document.querySelectorAll("[data-cd-done]").forEach(function (el) { el.removeAttribute("data-cd-done"); });
+        var btn = document.querySelector("[data-cd-pause]");
+        if (btn && labels) label(btn);
+        tick();
+      }
+      if (mq && mq.addEventListener) mq.addEventListener("change", onReduce);
+      else if (mq && mq.addListener) mq.addListener(onReduce);
       tick(); setInterval(tick, 1000);
     })();
 

@@ -1,4 +1,4 @@
-{% load i18n %}{% comment %}DL-20: шапка страницы группы акций. Ставится ВСЕГДА, когда
+{% load i18n countdown %}{% comment %}DL-20: шапка страницы группы акций. Ставится ВСЕГДА, когда
 группа выбрана, — до этой волны посетитель, пришедший по ссылке из меню, не видел даже
 названия того, что открыл (H1 оставался «Aktuelle Angebote»). Вид шапки зависит от
 шаблона: «Prospekt» — цветная плашка со сроком, «Countdown» — тёмная полоса с таймером,
@@ -24,7 +24,7 @@
       <div><p class="text-xl md:text-2xl font-bold tabular-nums" data-cd-s>–</p><p class="text-[11px] text-gray-500">{% trans "sec" %}</p></div>
     </div>
   </div>
-  <p data-cd-nojs class="mt-2 text-sm font-semibold">{% blocktrans with date=group_ends_at|date:"d.m. H:i" %}bis {{ date }}{% endblocktrans %}</p>
+  <p data-cd-nojs class="mt-2 text-sm font-semibold">{% blocktrans with date=group_ends_at|cd_deadline %}bis {{ date }}{% endblocktrans %}</p>
   {% endif %}
 </div>
 {% else %}

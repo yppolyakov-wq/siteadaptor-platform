@@ -72,12 +72,20 @@ def test_button_hides_when_swap_removed_all_countdowns():
 
 
 def test_reduced_motion_hides_seconds_column_and_follows_live_change():
-    seg = _seg_js()
-    assert "window.__sfCdReduce" in seg
-    assert re.search(r"s\.parentNode\.hidden = rd", seg), "колонка «sec» скрыта при reduced-motion"
     js = _base_js()
     assert "window.__sfCdReduce" in js
+    # колонку «sec» сегментов прячет скрипт `_base.html`: текст `_countdown_script.html` вшит в 54 эталона
+    assert re.search(r"s\.parentNode\.hidden = reduce", js), (
+        "колонка «sec» скрыта при reduced-motion"
+    )
     assert 'addEventListener("change"' in js and "addListener" in js
+
+
+def test_segment_script_untouched():
+    """Сегментный тикер не правим (54 эталона); общий флаг паузы он читает каждый тик."""
+    seg = _seg_js()
+    assert "var paused = window.__sfCdPaused;" in seg
+    assert 'if (paused && box.hasAttribute("data-cd-done")) return;' in seg
 
 
 def test_print_hides_pause_button():
@@ -89,12 +97,14 @@ def test_print_hides_pause_button():
 
 
 def test_paused_countdown_repaints_on_expiry_and_new_deadline():
-    for js, attr in ((_base_js(), "data-countdown"), (_seg_js(), "data-cd")):
-        # метка «нарисовано» хранит срок: новый срок (Студия) перерисуется, истёкший — тоже
-        assert f'setAttribute("data-cd-done", el.getAttribute("{attr}"))' in js.replace(
-            "box.", "el."
-        ), attr
-        assert "end > Date.now()" in js, attr
+    js = _base_js()
+    # [data-countdown]: метка «нарисовано» хранит срок — новый срок (Студия) и истёкший перерисовываются
+    assert 'setAttribute("data-cd-done", el.getAttribute("data-countdown"))' in js
+    assert "end > Date.now()" in js
+    # сегменты [data-cd]: на паузе новый или истёкший срок снимает метку — тикер сегментов перерисует раз
+    assert 'getAttribute("data-cd-seen") !== iso' in js
+    assert 'hasAttribute("data-cd-over")' in js
+    assert 'box.removeAttribute("data-cd-done")' in js
 
 
 def test_reduced_motion_units_use_plural_rules():
