@@ -8,7 +8,7 @@
   <div class="relative min-h-[38vh] md:min-h-[46vh] bg-gray-800 overflow-hidden">
     {% for h in slides %}
     <div class="absolute inset-0 flex items-center {% if h.align == 'left' %}justify-start text-left{% elif h.align == 'right' %}justify-end text-right{% else %}justify-center text-center{% endif %} {% if h.tone == 'dark' %}text-gray-900{% else %}text-white{% endif %} bg-cover bg-center transition-opacity duration-700 motion-reduce:transition-none {% if not forloop.first %}opacity-0 pointer-events-none{% endif %}"
-         {% if h.image %}style="background-image:url('{{ h.image }}');"{% endif %} data-hero-slide{% if not forloop.first %} aria-hidden="true" inert{% endif %}{% if slides|length > 1 %} role="group" aria-label="{% blocktrans with n=forloop.counter total=slides|length %}Banner {{ n }} von {{ total }}{% endblocktrans %}"{% endif %}>
+         {% if h.image %}style="background-image:url('{{ h.image|css_url }}');"{% endif %} data-hero-slide{% if not forloop.first %} aria-hidden="true" inert{% endif %}{% if slides|length > 1 %} role="group" aria-label="{% blocktrans with n=forloop.counter total=slides|length %}Banner {{ n }} von {{ total }}{% endblocktrans %}"{% endif %}>
       {% if h.overlay == 'light' %}<div class="absolute inset-0 bg-white/50"></div>{% elif h.overlay != 'none' %}<div class="absolute inset-0 bg-black/45"></div>{% endif %}
       {% if h.click_all and h.href %}<a href="{{ h.href }}" class="absolute inset-0 z-[1]" aria-label="{{ h.title|default:request.tenant.name }}"></a>{% endif %}
       <div class="relative z-[2] px-4 md:px-12 py-12 max-w-4xl{% if h.tone != 'dark' %} rounded-2xl bg-black/60{% elif h.overlay != 'light' %} rounded-2xl bg-white/75{% endif %}">

@@ -69,7 +69,7 @@
 <section class="relative left-1/2 -translate-x-1/2 w-screen -mt-6 md:-mt-10 mb-10 min-h-[38vh] md:min-h-[42vh]
                 flex items-center justify-center text-center text-white bg-gray-800 bg-cover bg-center"
          {% if not lead.from_banner %}data-sf-media-slot="hero"{% endif %}
-         style="background-image:url('{{ lead.own_image }}');">
+         style="background-image:url('{{ lead.own_image|css_url }}');">
   <div class="absolute inset-0 bg-black/45"></div>
   <div class="relative px-4 py-12 max-w-4xl">
     <h1 class="text-4xl md:text-6xl font-bold drop-shadow-lg"{% if not lead.from_banner %} data-edit="hero_title"{% endif %}>{{ lead.title|default:request.tenant.name }}</h1>

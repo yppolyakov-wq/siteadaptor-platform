@@ -1,4 +1,4 @@
-{% load i18n %}
+{% load i18n siteui %}
 {% comment %}S3: обложка раздела над лендингом архетипа. Фидбэк владельца 2026-07-28:
 вместо трёх блоков (баннер 16/6 → абзац → snap-галерея) — ОДИН узкий слайдер с
 пагинацией, текст и кнопка прямо на нём. Слайды = hero-фото + галерея раздела;
@@ -13,7 +13,7 @@
   <div class="relative h-56 md:h-64 rounded-2xl overflow-hidden bg-gray-800">
     {% for img in archetype_cover.slides %}
       <div class="absolute inset-0 bg-cover bg-center transition-opacity duration-700 motion-reduce:transition-none {% if not forloop.first %}opacity-0 pointer-events-none{% endif %}"
-           style="background-image:url('{{ img }}');" data-hero-slide></div>
+           style="background-image:url('{{ img|css_url }}');" data-hero-slide></div>
     {% endfor %}
     <div class="absolute inset-0 bg-black/60"></div>
     <div class="relative h-full flex flex-col items-center justify-center text-center text-white px-6">

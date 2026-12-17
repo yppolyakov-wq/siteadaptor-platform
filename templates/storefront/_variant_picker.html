@@ -18,7 +18,7 @@ test_cart_form_variants_and_modifiers_fields (regex по name= во всём HTM
     <div data-pick-ui data-pick-axis="color" class="mb-3">
       {% for c in variant_colors %}
         <button type="button" data-pick data-pick-value="{{ c.name }}" title="{{ c.label }}"
-                class="sf-swatch"{% if c.hex %} style="background:{{ c.hex }}"{% elif c.image %} style="background-image:url('{{ c.image }}')"{% endif %}>
+                class="sf-swatch"{% if c.hex %} style="background:{{ c.hex }}"{% elif c.image %} style="background-image:url('{{ c.image|css_url }}')"{% endif %}>
           {% if not c.hex and not c.image %}<span class="text-[10px]">{{ c.label|slice:":1" }}</span>{% endif %}
         </button>
       {% endfor %}
@@ -54,7 +54,7 @@ test_cart_form_variants_and_modifiers_fields (regex по name= во всём HTM
     {% for v in variants %}
       <button type="button" data-pick data-pick-value="{{ v.pk }}" title="{{ v.label_localized }}"
               {% if not v.in_stock %}disabled{% endif %}
-              class="sf-swatch"{% if v.color_hex %} style="background:{{ v.color_hex }}"{% elif v.image_url %} style="background-image:url('{{ v.image_url }}')"{% endif %}>
+              class="sf-swatch"{% if v.color_hex %} style="background:{{ v.color_hex }}"{% elif v.image_url %} style="background-image:url('{{ v.image_url|css_url }}')"{% endif %}>
         {% if not v.color_hex and not v.image_url %}<span class="text-[10px]">{{ v.label_localized|slice:":1" }}</span>{% endif %}
       </button>
     {% endfor %}

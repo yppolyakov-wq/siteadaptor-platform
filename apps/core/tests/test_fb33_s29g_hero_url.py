@@ -30,7 +30,6 @@ ATTACK = "/media/x.jpg');background:url('https://evil.example/p.gif"
     "raw",
     [ATTACK, '/a".jpg', "/a).jpg", "/a\\.jpg", "/a .jpg", "/a\n.jpg", "/a<b>.jpg", "/a(.jpg"],
 )
-@XF
 def test_css_url_leaves_no_breakout_chars(raw):
     from apps.tenants.templatetags.siteui import css_url
 
@@ -38,7 +37,6 @@ def test_css_url_leaves_no_breakout_chars(raw):
     assert not set(out) & set("'\"()\\<> \n\t")
 
 
-@XF
 def test_css_url_keeps_plain_urls_byte_for_byte():
     from apps.tenants.templatetags.siteui import css_url
 
@@ -52,16 +50,14 @@ def test_css_url_keeps_plain_urls_byte_for_byte():
     assert css_url(None) == ""
 
 
-@XF
 def test_rendered_style_cannot_leave_url():
     tpl = Template("{% load siteui %}<div style=\"background-image:url('{{ u|css_url }}');\">")
     out = tpl.render(Context({"u": ATTACK}))
     style = html.unescape(re.search(r'style="([^"]*)"', out).group(1))
     assert style.count("'") == 2 and style.startswith("background-image:url('")
-    assert style.endswith("');") and "background:url" not in style
+    assert style.endswith("');") and "background:url(" not in style
 
 
-@XF
 def test_every_css_url_in_templates_is_escaped():
     root = Path(dj_settings.BASE_DIR) / "templates"
     bad = []

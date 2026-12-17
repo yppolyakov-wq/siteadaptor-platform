@@ -1,6 +1,7 @@
 """Шаблонные фильтры витрины (site_config UI)."""
 
 import logging
+import re
 
 from django import template
 from django.template.loader import render_to_string
@@ -119,6 +120,22 @@ def safe_href(url):
     if low.startswith(("http://", "https://", "mailto:", "tel:")) or s.startswith(("/", "#")):
         return s
     return "#"
+
+
+_CSS_URL_UNSAFE = re.compile(r"[\x00-\x20\x7f'\"()\\<>]")
+
+
+@register.filter(name="css_url")
+def css_url(url):
+    """FB-33 29g: адрес для `url('…')` в `style` — процент-кодирование символов выхода.
+
+    Автоэкранирование даёт `&#x27;`, но браузер декодирует сущность в атрибуте ДО разбора
+    CSS: `'`, `"`, `)`, `\\`, пробел и управляющие закрывали бы url() и дописывали свои
+    свойства. Кодируем их в `%XX` (`%` не трогаем — уже кодированный адрес цел), обычный
+    адрес — байт-в-байт; пусто/None → ""."""
+    if not url:
+        return ""
+    return _CSS_URL_UNSAFE.sub(lambda m: f"%{ord(m.group(0)):02X}", str(url))
 
 
 @register.simple_tag
