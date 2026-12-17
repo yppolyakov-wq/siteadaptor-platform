@@ -285,7 +285,14 @@
   color: #5b6472;
 }
 :where(html:not(.dark) body.flex-col.overflow-x-hidden) .text-emerald-600 {
-  color: #047857;
+  color: #065f46;
+}
+/* FB-33 29f (ревью 28-B-review-low 3): под ТЁМНЫМ фоном карточек (`--sf-bg`, Look/«весь сайт») серый слоя выше
+   давал ≈ 3:1. Признак `data-sf-bg-dark` и цвет `--sf-muted` (#d1d5db или белый, ≥ 4,5:1) ставит <body> витрины по
+   `apps/core/colors.py::muted_ink_on`. Специфичность (0,1,0), правило ниже слоя 28d — сильнее его. */
+:where(body[data-sf-bg-dark] :is(.sf-card, .cb-box)) .text-gray-400,
+:where(body[data-sf-bg-dark] :is(.sf-card, .cb-box)) .text-gray-500 {
+  color: var(--sf-muted, #d1d5db);
 }
 /* 28d: подпись сортировки листинга на телефоне не видна (`hidden sm:inline`) — оставляем её имени поля
    (WCAG 4.1.2): визуально скрыта, но читается. */

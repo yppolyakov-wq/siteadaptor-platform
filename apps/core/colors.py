@@ -51,6 +51,20 @@ def ink_on(background: str) -> str:
     return INK_DARK if on_dark > on_white else INK_LIGHT
 
 
+#: 29f: приглушённый текст (`text-gray-400/500`) на ТЁМНОМ фоне карточек — светлый серый, если он ≥ 4,5:1.
+MUTED_ON_DARK = "#d1d5db"
+
+
+def muted_ink_on(background) -> str:
+    """29f (ревью 28-B-review-low 3): цвет приглушённого текста на фоне карточки `--sf-bg`.
+    Светлый фон (или не-hex) — "" (действует слой 28d `#5b6472`); тёмный (белые чернила контрастнее) —
+    `MUTED_ON_DARK`, если он даёт 4,5:1, иначе белый."""
+    background = background.strip() if isinstance(background, str) else ""
+    if not _HEX.fullmatch(background) or ink_on(background) != INK_LIGHT:
+        return ""
+    return MUTED_ON_DARK if contrast(MUTED_ON_DARK, background) >= AA else INK_LIGHT
+
+
 def _mix(a: str, b: str, t: float) -> str:
     """Линейное смешение a → b (t = доля b) в sRGB."""
     ca = [int(a[i : i + 2], 16) for i in (1, 3, 5)]

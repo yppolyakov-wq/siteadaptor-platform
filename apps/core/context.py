@@ -672,6 +672,8 @@ def modules_nav(request):
         "storefront_card_radius": cfg["site_defaults"]["card_radius"],
         "storefront_card_shadow": cfg["site_defaults"]["card_shadow"],
         "storefront_card_bg": cfg["site_defaults"]["card_bg"],
+        # FB-33 29f: тёмный фон карточек — приглушённый текст на них светлее (`data-sf-bg-dark`, `--sf-muted`).
+        "storefront_card_muted": colors.muted_ink_on(cfg["site_defaults"]["card_bg"]),
         "storefront_card_padding": cfg["site_defaults"]["card_padding"],
         # DS-1: фон страницы Look-семейства (крем/песок; "" = bg-gray-50 как
         # раньше; тёмная тема правило не видит — скоуп html:not(.dark)).
