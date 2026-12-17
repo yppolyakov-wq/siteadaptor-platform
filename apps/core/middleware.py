@@ -636,14 +636,22 @@ class CSPNonce:
         return self.value
 
 
+#: Директивы, где `<script>` сверяется с nonce (29f: `script-src-elem` сильнее `script-src` для элементов).
+#: `script-src-attr` nonce не принимает (обработчики в атрибутах) — туда не пишем.
+_NONCE_DIRECTIVES = ("script-src", "script-src-elem")
+#: Директивы, откуда блокирующий режим снимает `'unsafe-inline'` (29f: и `-elem`, и `-attr`).
+_SCRIPT_DIRECTIVES = ("script-src", "script-src-elem", "script-src-attr")
+
+
 def _policy_with_nonce(policy: str, nonce: str) -> str:
-    """`'nonce-…'` в директиву `script-src`; без такой директивы политика как была."""
+    """`'nonce-…'` в каждую `script-src` и `script-src-elem`; без таких директив политика как была."""
     parts = [p.strip() for p in policy.split(";")]
+    changed = False
     for i, part in enumerate(parts):
-        if part.split(" ", 1)[0] == "script-src":
+        if part.split(" ", 1)[0] in _NONCE_DIRECTIVES:
             parts[i] = f"{part} 'nonce-{nonce}'"
-            return "; ".join(parts)
-    return policy
+            changed = True
+    return "; ".join(parts) if changed else policy
 
 
 #: FB-33 28c: где блокирующий CSP витрины НЕ ставится (только Report-Only), даже при флаге:
@@ -672,11 +680,11 @@ CSP_ENFORCE_SKIP_PARAMS = ("preview", "tpl", "look", "bundle", "embed")
 
 
 def _strip_unsafe_inline_script(policy: str) -> str:
-    """`'unsafe-inline'` снимается только из `script-src`; остальные директивы как были."""
+    """`'unsafe-inline'` снимается только из `script-src*`; остальные директивы (`style-src`) как были."""
     parts = [p.strip() for p in policy.split(";")]
     for i, part in enumerate(parts):
         words = part.split()
-        if words and words[0] == "script-src":
+        if words and words[0] in _SCRIPT_DIRECTIVES:
             parts[i] = " ".join(w for w in words if w != "'unsafe-inline'")
     return "; ".join(parts)
 
