@@ -1049,10 +1049,16 @@ def cart_view(request):
     kept = request.session.pop(CHECKOUT_INPUT_KEY, None)
     if isinstance(kept, dict):
         ctx["checkout_input"] = kept
-        # 28e: поля с ошибкой (в шаблоне имя с «_» недоступно — отдельным ключом)
-        ctx["checkout_err"] = [k for k in kept.get("_err") or () if k in CHECKOUT_ERR_FIELDS]
     # FB-33 M2i-34: поля оформления по настройке «Felder» (без настройки — прежняя форма)
     ctx["checkout_ff"] = _checkout_fields(_cfg, table=bool(request.session.get("table")), kept=kept)
+    if isinstance(kept, dict):
+        # 28e: поля с ошибкой (в шаблоне имя с «_» недоступно — отдельным ключом); 29f: и свои вопросы
+        # текущей формы (`q<N>`; ошибку и фокус вопроса ставит `_checkout_fields`)
+        allowed = {
+            *CHECKOUT_ERR_FIELDS,
+            *(q["id"] for q in (ctx["checkout_ff"] or {}).get("custom", ())),
+        }
+        ctx["checkout_err"] = [k for k in kept.get("_err") or () if k in allowed]
     # FB-33 ст.22 22f1: сколько полей формы помечено «*» — легенда «Mit * markierte Felder…» при > 1
     ctx["checkout_req_count"] = _checkout_req_count(
         ctx["checkout_ff"],
@@ -1072,9 +1078,21 @@ def _checkout_fields(site, *, table: bool, kept=None):
     if "checkout" not in (site.get("form_fields") or {}):
         return None
     shown = form_spec.view(site, "checkout", table=table)
-    answers = (kept or {}).get("answers") if isinstance(kept, dict) else None
+    kept = kept if isinstance(kept, dict) else {}
+    answers = kept.get("answers")
     answers = answers if isinstance(answers, dict) else {}
-    shown["custom"] = [{**q, "value": answers.get(q["id"], "")} for q in shown["custom"]]
+    # 29f: вопрос с ошибкой (`_err`) — `err` (aria-invalid, текст, рамка); фокус — первому полю с ошибкой
+    ids = {q["id"] for q in shown["custom"]}
+    err = [k for k in kept.get("_err") or () if k in CHECKOUT_ERR_FIELDS or k in ids]
+    shown["custom"] = [
+        {
+            **q,
+            "value": answers.get(q["id"], ""),
+            "err": q["id"] in err,
+            "focus": bool(err) and err[0] == q["id"],
+        }
+        for q in shown["custom"]
+    ]
     return shown
 
 
@@ -1137,7 +1155,9 @@ def _keep_checkout_input(request, questions=(), err_fields=()) -> None:
     }
     if answers:
         kept["answers"] = answers
+    # 29f: порядок формы — встроенные поля, затем свои вопросы (только текущие вопросы формы)
     err = [k for k in CHECKOUT_ERR_FIELDS if k in set(err_fields)]
+    err += [q["id"] for q in questions if q["id"] in set(err_fields)]
     if err:
         kept["_err"] = err
     request.session[CHECKOUT_INPUT_KEY] = kept
@@ -1163,10 +1183,6 @@ def checkout(request):
     table = request.session.get("table", "")
     if not name and table:
         name = f"Tisch {table}"  # dine-in: стол идентифицирует, имя не спрашиваем
-    if not name:
-        messages.error(request, _("Please tell us your name."))
-        _keep_checkout_input(request, err_fields=("name",))  # 28e: поле имени — с ошибкой
-        return redirect("storefront-cart")
 
     # G4/A2a: способ получения. delivery только если бизнес включил доставку.
     tenant = getattr(request, "tenant", None)
@@ -1178,6 +1194,11 @@ def checkout(request):
     form_site = _sc.normalize(getattr(tenant, "site_config", None) or {})
     form_on = "checkout" in (form_site.get("form_fields") or {})
     form_questions = form_spec.questions(form_site, "checkout") if form_on else []
+    if not name:
+        messages.error(request, _("Please tell us your name."))
+        # 28e: поле имени — с ошибкой; 29f: ответы своих вопросов тоже ждут гостя (вопросы известны выше)
+        _keep_checkout_input(request, form_questions, ("name",))
+        return redirect("storefront-cart")
     # FB-33 D1: номер последнего выданного вопроса (писатель `form_spec`) — снимок ответов
     form_next_id = form_spec.next_id(form_site, "checkout") if form_on else 0
     if form_on:
