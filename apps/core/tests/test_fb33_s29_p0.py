@@ -16,9 +16,15 @@ ANCHOR = "fb33-stack-anchor-s29"
 LANGS = ("de", "en", "tr", "ru", "uk")
 
 #: msgid стопки 29 (волна A: 29b — флажок фона C-блока; волна D: 29e — подписи паузы отсчёта).
-S29_MSGIDS = ("Kartenhintergrund verwenden",)
-#: msgid → msgid_plural (`blocktrans count`).
-PLURALS: dict[str, str] = {}
+S29_MSGIDS = (
+    "Kartenhintergrund verwenden",
+    "Countdowns der Angebote anhalten",
+    "Countdowns der Angebote fortsetzen",
+    "%(n)s Stunde",
+    "%(n)s Minute",
+)
+#: msgid → msgid_plural (`blocktrans count` / `ngettext`); «%(n)s Tag» уже в каталоге (не строка стопки).
+PLURALS: dict[str, str] = {"%(n)s Stunde": "%(n)s Stunden", "%(n)s Minute": "%(n)s Minuten"}
 PY_FORMAT = tuple(m for m in S29_MSGIDS if "%(" in m)
 
 
