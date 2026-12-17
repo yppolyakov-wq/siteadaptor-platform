@@ -4404,7 +4404,12 @@ def site_cblock_photo_edit(request):
     from django.core.exceptions import ValidationError
     from django.http import JsonResponse
 
-    from apps.catalog.images import delete_stored_image, photo_error, save_product_image
+    from apps.catalog.images import (
+        CBLOCK_FOLDER,
+        delete_stored_image,
+        photo_error,
+        save_product_image,
+    )
     from apps.tenants import siteconfig
 
     bid = (request.POST.get("pk") or "").strip()
@@ -4412,7 +4417,7 @@ def site_cblock_photo_edit(request):
     if not bid or not upload:
         return JsonResponse({"error": _("Kein Bild ausgewählt.")}, status=400)
     try:
-        ref = save_product_image(upload, folder="cblock")
+        ref = save_product_image(upload, folder=CBLOCK_FOLDER)
     except ValidationError as exc:
         return photo_error(exc)  # FB-33 29b: один писатель ответа
     if not siteconfig.photo_url_ok(ref["url"]):

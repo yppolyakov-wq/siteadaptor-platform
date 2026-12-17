@@ -480,6 +480,11 @@ ORDERS_ABANDONED_HOURS = env.int("ORDERS_ABANDONED_HOURS", default=24)
 # Периодические задачи. DatabaseScheduler синхронизирует это в БД при старте
 # beat'а. Задачи сами проходят по всем схемам арендаторов (см. apps/*/tasks.py).
 CELERY_BEAT_SCHEDULE = {
+    # FB-33 29d: сироты `media/cblock/` (фото C-блоков без ссылки, старше суток) — раз в неделю.
+    "cleanup-cblock-orphans": {
+        "task": "apps.tenants.tasks.cleanup_cblock_orphans_task",
+        "schedule": 7 * 86400.0,
+    },
     # SEC-G7: тела уведомлений (письма, PDF) — 30 дней после отправки.
     "purge-notification-payloads": {
         "task": "apps.notifications.tasks.purge_notification_payloads",

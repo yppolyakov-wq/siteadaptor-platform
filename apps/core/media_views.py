@@ -22,6 +22,8 @@ from django.http import Http404
 from django.utils._os import safe_join
 from django.views.static import serve as static_serve
 
+from apps.catalog.images import CBLOCK_FOLDER
+
 #: Первый сегмент пути, который НЕ отдаём напрямую: загрузки импорта и документы
 #: (у документов есть своя proxy-вьюха в apps.documents — с проверкой доступа и
 #: расшифровкой).
@@ -61,7 +63,7 @@ PUBLIC_PREFIXES = frozenset(
         "logo",
         "gallery",
         "cover",
-        "cblock",
+        CBLOCK_FOLDER,
         # Фото к заявке (/anfrage/): имя — uuid (jobs.services.save_job_photos),
         # кабинет ссылается на файл напрямую; proxy-вьюха — та же отдельная волна.
         "job_photos",

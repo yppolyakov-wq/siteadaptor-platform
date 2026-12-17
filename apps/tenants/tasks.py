@@ -264,3 +264,12 @@ def bump_storefront_cache_task(schema: str) -> bool:
     if not pagecache.bump_storefront_cache(schema):
         raise StorefrontBumpFailed(schema)
     return True
+
+
+@idempotent_task()
+def cleanup_cblock_orphans_task() -> dict:
+    """FB-33 29d (beat, раз в неделю): удалить сирот `media/cblock/` — фото C-блоков без ссылки
+    старше суток (решение владельца, вопрос 4 плана стопки 29). Fail-closed — в команде."""
+    from apps.tenants.management.commands.cleanup_cblock_orphans import cleanup
+
+    return cleanup(apply=True)

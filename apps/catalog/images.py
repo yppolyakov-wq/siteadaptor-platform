@@ -100,6 +100,11 @@ def shrink_large_photo(uploaded):
     return ContentFile(out.getvalue(), name=name)
 
 
+#: FB-33 29d: папка фото C-блоков Студии — одна константа для загрузки (`core.views`), раздачи
+#: (`core.media_views.PUBLIC_PREFIXES`) и уборки сирот (`cleanup_cblock_orphans`).
+CBLOCK_FOLDER = "cblock"
+
+
 def save_product_image(uploaded, *, is_primary=False, sort_order=0, folder="products") -> dict:
     """Валидирует, сохраняет в storage и возвращает FileRef-dict."""
     uploaded = shrink_large_photo(uploaded)

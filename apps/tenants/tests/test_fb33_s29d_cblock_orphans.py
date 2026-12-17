@@ -20,10 +20,7 @@ from apps.core.models import MediaAsset
 from apps.tenants.models import SiteConfigSnapshot
 from apps.tenants.tests.factories import TenantFactory
 
-pytestmark = [
-    pytest.mark.django_db,
-    pytest.mark.xfail(strict=True, reason="29d: замок до кода"),
-]
+pytestmark = pytest.mark.django_db
 
 CMD = "apps.tenants.management.commands.cleanup_cblock_orphans"
 OLD = 3 * 86400  # «старше суток» с запасом
@@ -118,7 +115,9 @@ def test_library_usage_keeps_file(media):
     kept = _file(media, "e" * 32 + ".jpg")
     path = "cblock/" + kept.name
     MediaAsset.objects.create(path=path, url=_url(kept.name), folder="cblock")
-    Product.objects.create(name="Brot", images=[{"id": "1", "url": _url(kept.name), "path": path}])
+    Product.objects.create(
+        name="Brot", base_price=1, images=[{"id": "1", "url": _url(kept.name), "path": path}]
+    )
 
     _cleanup(apply=True)
     assert kept.exists()
