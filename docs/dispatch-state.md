@@ -403,3 +403,4 @@
 - 16:15 самопроверка: 29-C2 BLOCKED (ждёт ответа владельца (а), контекст 105 тыс., незапушенного нет). CI 8067dc1 run 50093894836 идёт. Чтобы не простаивать — запущена 29-CR `session_01L61ZS1rC7PRikhDgicRBcm`: ревью 29d + 29g шаг 1; шаг 2 29g — ревью в 29-DR.
 - CI 8067dc1 run 50093894836 SUCCESS.
 - 29-CR ОТЧЁТ: f05cd55 замки + 6df2147 правка. HIGH-1 S3 exists("cblock")=404 → уборка молча 0 (listdir). HIGH-2 фото из сессионного черновика удалялось через сутки → порог CBLOCK_ORPHAN_MIN_AGE = SESSION_COOKIE_AGE + сутки (строже решения 4 — нужен кивок владельца). MEDIUM исправлены (MediaAsset до файла, CleanupFailed, failed/pending-схемы, ops dry-run до деплоя в project-memory §2); прочие → roadmap 29-C-review-*. css_url чисто. Стенд dry-run не проверен (нет демо-БД). CI 6df2147 — сторож.
+- CI 6df2147 run 50100709511 SUCCESS. Ждём ответов владельца: (1) hero_image только свои фото; (2) порог сирот ~15 сут.
