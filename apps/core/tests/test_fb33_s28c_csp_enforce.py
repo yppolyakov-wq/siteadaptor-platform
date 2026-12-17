@@ -4,7 +4,7 @@
 - флаг выключен (по умолчанию) — заголовок байт-в-байт прежний (Report-Only);
 - флаг включён — блокирующий `Content-Security-Policy` только при nonce выведен ∧ схема бизнеса ∧ путь витрины
   ∧ не превью; кабинет, `/accounts/`, токен-входы, Mini App, превью Студии, public — Report-Only;
-- `'unsafe-inline'` снят только из `script-src`, `report-uri` сохраняется;
+- `'unsafe-inline'` снят только из `script-src*` (29f: и `-elem`/`-attr`), `report-uri` сохраняется;
 - MEDIUM ревью 28a: автоотправка токен-входа (`account/tg_start.html`, `account/owner_start.html`) — с nonce.
 """
 
@@ -146,11 +146,74 @@ def test_skip_prefixes_cover_cabinet_prefixes():
     )
 
 
-@pytest.mark.parametrize("name", ["account/tg_start.html", "account/owner_start.html"])
-def test_token_login_autosubmit_script_carries_nonce(name):
-    text = (ROOT / "templates" / name).read_text(encoding="utf-8")
-    assert '<script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>' in text
-    assert "<script>" not in text
+@pytest.mark.parametrize(
+    "name,path",
+    [("account/tg_start.html", "/tg/start/abc/"), ("account/owner_start.html", "/start/abc/")],
+)
+def test_token_login_autosubmit_script_carries_nonce(_csp, name, path):
+    """29f (2): рендером через middleware — каждый инлайн-`<script>` страницы токен-входа несёт nonce заголовка
+    (текстовая проверка шаблона не видела скриптов из `base_auth.html` и инклюдов)."""
+    from django.template.loader import render_to_string
+
+    def view(request):
+        return HttpResponse(render_to_string(name, {}, request=request), content_type="text/html")
+
+    request = RequestFactory().get(path)
+    from apps.tenants.models import Tenant
+
+    # без записи: только поля для рендера
+    request.tenant = Tenant(schema_name="shop", name="Shop", slug="shop")
+    resp = CSPReportOnlyMiddleware(view)(request)
+    nonce = re.search(r"'nonce-([^']+)'", resp[RO]).group(1)
+    body = resp.content.decode()
+    inline = [tag for tag in re.findall(r"<script\b[^>]*>", body) if " src=" not in tag]
+    assert inline, "автоотправка входа — инлайн-скрипт"
+    for tag in inline:
+        assert f'nonce="{nonce}"' in tag, tag
+
+
+POLICY_ELEM = (
+    "default-src 'self'; script-src 'self' 'unsafe-inline'; script-src-elem 'self' 'unsafe-inline' "
+    "https://js.stripe.com; script-src-attr 'unsafe-inline'; style-src 'self' 'unsafe-inline'"
+)
+
+
+def _directive(header, name):
+    return next(p.strip() for p in header.split(";") if p.split() and p.split()[0] == name)
+
+
+def test_flag_on_strips_unsafe_inline_from_all_script_directives(_csp):
+    """29f (1): политика из env с `script-src-elem`/`-attr` — блокирующий режим снимает `'unsafe-inline'` из всех
+    трёх, `style-src` не трогает."""
+    _csp.CSP_ENFORCE_STOREFRONT = True
+    _csp.CSP_REPORT_ONLY = POLICY_ELEM
+    header = _call("/sortiment/")[CSP]
+    for name in ("script-src", "script-src-elem", "script-src-attr"):
+        assert "'unsafe-inline'" not in _directive(header, name), name
+    assert _directive(header, "style-src") == "style-src 'self' 'unsafe-inline'"
+    assert "https://js.stripe.com" in _directive(header, "script-src-elem")
+
+
+@pytest.mark.parametrize("flag", [False, True])
+def test_nonce_goes_into_script_src_and_script_src_elem(_csp, flag):
+    """29f (1): `script-src-elem` сильнее `script-src` для `<script>` — nonce и туда, иначе блокирующий режим режет
+    все инлайн-скрипты витрины; `script-src-attr` nonce не принимает — туда не пишем."""
+    _csp.CSP_ENFORCE_STOREFRONT = flag
+    _csp.CSP_REPORT_ONLY = POLICY_ELEM
+    resp = _call("/sortiment/")
+    header = resp[CSP if flag else RO]
+    nonce = re.search(r"'nonce-([^']+)'", header).group(1)
+    assert f"'nonce-{nonce}'" in _directive(header, "script-src")
+    assert f"'nonce-{nonce}'" in _directive(header, "script-src-elem")
+    assert "'nonce-" not in _directive(header, "script-src-attr")
+
+
+def test_policy_with_only_script_src_elem_gets_nonce(_csp):
+    _csp.CSP_ENFORCE_STOREFRONT = True
+    _csp.CSP_REPORT_ONLY = "default-src 'self'; script-src-elem 'self' 'unsafe-inline'"
+    header = _call("/sortiment/")[CSP]
+    elem = _directive(header, "script-src-elem")
+    assert "'nonce-" in elem and "'unsafe-inline'" not in elem
 
 
 def test_flag_on_without_nonce_in_header_stays_report_only(_csp, monkeypatch):
