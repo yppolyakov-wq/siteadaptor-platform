@@ -33,6 +33,18 @@ ROOTS = (
     *sorted((TPL / "konto").glob("*.html")),
     TPL / "community" / "space.html",
 )
+#: 29f (5): Python-модули витрины, которые выбирают шаблон строкой (`buybox_selector`, разделы детали,
+#: `item_template`, `facets_template`, `{% include s.template %}`): их литералы `"….html"` — тоже корни обхода.
+#: `content_page_views.py` — кабинет (даёт `tenant/*.html` без nonce — так и должно быть), не берём.
+PY_ROOTS = (
+    *sorted((ROOT / "apps").glob("*/public_views.py")),
+    ROOT / "apps" / "core" / "detail_sections.py",
+    ROOT / "apps" / "core" / "listing_composition.py",
+    ROOT / "apps" / "core" / "templatetags" / "sellable_ui.py",
+    ROOT / "apps" / "tenants" / "templatetags" / "siteui.py",
+)
+#: Литерал имени шаблона в шаблоне (`with buybox_selector="…"`) или в Python-модуле.
+LITERAL_RE = re.compile(r"""["']([\w./-]+\.html)["']""")
 #: Теги-включения витрины → их шаблон (`{% sf_map_loader %}` не виден поиску `include`).
 INCLUSION_TAGS = {"sf_map_loader": "core/_map_loader.html"}
 
@@ -43,9 +55,17 @@ JS_URL_RE = re.compile(r"""\b(?:href|src|action|formaction)\s*=\s*["']?\s*javasc
 NONCE_FORM = 'nonce="{{'
 
 
+def _py_roots() -> list[Path]:
+    """Шаблоны, которые Python-модули витрины называют литералом (29f (5))."""
+    found = []
+    for py in PY_ROOTS:
+        found += [TPL / name for name in LITERAL_RE.findall(py.read_text(encoding="utf-8"))]
+    return found
+
+
 def _closure() -> set[Path]:
     seen: set[Path] = set()
-    todo = list(ROOTS)
+    todo = [*ROOTS, *_py_roots()]
     while todo:
         path = todo.pop()
         if path in seen or not path.exists():
@@ -53,6 +73,9 @@ def _closure() -> set[Path]:
         seen.add(path)
         text = path.read_text(encoding="utf-8")
         for name in INCLUDE_RE.findall(text):
+            todo.append(TPL / name)
+        # 29f (5): и литерал имени шаблона в параметре (`{% include "_buybox.html" with buybox_selector="…" %}`)
+        for name in LITERAL_RE.findall(text):
             todo.append(TPL / name)
         for tag, name in INCLUSION_TAGS.items():
             if re.search(r"\{%\s*" + tag + r"\b", text):
@@ -81,6 +104,18 @@ def test_closure_covers_known_partials():
         "konto/profile.html",
     ):
         assert must in names, must
+
+
+def test_closure_follows_templates_named_in_python_and_params():
+    """29f (5): партиал, выбранный Python-кодом или параметром `with x="….html"`, — в обходе сторожа."""
+    names = {p.relative_to(TPL).as_posix() for p in _closure()}
+    py_named = {p.relative_to(TPL).as_posix() for p in _py_roots() if p.exists()}
+    assert "storefront/_buybox_stay_select.html" in py_named
+    assert py_named <= names
+    for path in (TPL / "storefront").rglob("*.html"):
+        for name in LITERAL_RE.findall(path.read_text(encoding="utf-8")):
+            if (TPL / name).exists():
+                assert name in names, f"{path.relative_to(TPL)} → {name}"
 
 
 def test_every_storefront_inline_script_carries_nonce_form():
