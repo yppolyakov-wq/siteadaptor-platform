@@ -243,6 +243,13 @@ SOURCE_SCANNERS = (
     "apps/core/tests/test_fb33_m6b1b_listing.py::test_m6_copy_setting_readers_listed",
     "apps/core/tests/test_fb33_m6b1b_listing.py::test_m6_bulk_readers_defer_structure",
     "apps/catalog/tests/test_fb33_m6c4_form_row.py::test_m6_tab_partial_has_no_callers",
+    # 29f (5): сторож nonce читает и Python-модули витрины (литералы шаблонов)
+    "apps/core/tests/test_fb33_s28a_csp_nonce.py::test_closure_covers_known_partials",
+    "apps/core/tests/test_fb33_s28a_csp_nonce.py::test_closure_follows_templates_named_in_python_and_params",
+    "apps/core/tests/test_fb33_s28a_csp_nonce.py::test_every_storefront_inline_script_carries_nonce_form",
+    "apps/core/tests/test_fb33_s28a_csp_nonce.py::test_every_storefront_use_of_shared_partials_passes_storefront_flag",
+    "apps/core/tests/test_fb33_s28a_csp_nonce.py::test_no_inline_event_handler_attributes_on_storefront",
+    "apps/core/tests/test_fb33_s28a_csp_nonce.py::test_no_javascript_urls_on_storefront",
     "apps/core/tests/test_i18n_guard.py::test_form_labels_are_translatable",
     "apps/core/tests/test_ka_h4_refunds.py::test_no_direct_connect_refund_outside_refunds_module",
     "apps/core/tests/test_map_tiles.py::test_basemap_only_through_shared_loader",
