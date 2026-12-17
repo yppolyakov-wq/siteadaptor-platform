@@ -404,3 +404,4 @@
 - CI 8067dc1 run 50093894836 SUCCESS.
 - 29-CR ОТЧЁТ: f05cd55 замки + 6df2147 правка. HIGH-1 S3 exists("cblock")=404 → уборка молча 0 (listdir). HIGH-2 фото из сессионного черновика удалялось через сутки → порог CBLOCK_ORPHAN_MIN_AGE = SESSION_COOKIE_AGE + сутки (строже решения 4 — нужен кивок владельца). MEDIUM исправлены (MediaAsset до файла, CleanupFailed, failed/pending-схемы, ops dry-run до деплоя в project-memory §2); прочие → roadmap 29-C-review-*. css_url чисто. Стенд dry-run не проверен (нет демо-БД). CI 6df2147 — сторож.
 - CI 6df2147 run 50100709511 SUCCESS. Ждём ответов владельца: (1) hero_image только свои фото; (2) порог сирот ~15 сут.
+- 17:01 самопроверка: 29-C2 BLOCKED (ответ владельца). Чтобы не простаивать — запущена 29-D `session_01L61ZS2qk78AMHKwc8kjhjq` (29e, 29f) от 6df2147; «эталоны меняй» — в ленте 29-D.
