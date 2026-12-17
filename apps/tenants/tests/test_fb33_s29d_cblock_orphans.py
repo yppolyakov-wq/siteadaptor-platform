@@ -23,7 +23,7 @@ from apps.tenants.tests.factories import TenantFactory
 pytestmark = pytest.mark.django_db
 
 CMD = "apps.tenants.management.commands.cleanup_cblock_orphans"
-OLD = 3 * 86400  # «старше суток» с запасом
+OLD = dj_settings.SESSION_COOKIE_AGE + 3 * 86400  # старше порога (29-CR: жизнь сессии) с запасом
 
 
 @pytest.fixture
@@ -151,7 +151,7 @@ def test_dry_run_deletes_nothing_and_is_default(media, capsys):
 
     call_command("cleanup_cblock_orphans")
     out = capsys.readouterr().out
-    assert "dry-run" in out and "1" in out
+    assert "dry-run" in out and "сирот 1," in out
     call_command("cleanup_cblock_orphans", "--dry-run")
     assert orphan.exists()
     assert MediaAsset.objects.filter(path="cblock/" + orphan.name).exists()

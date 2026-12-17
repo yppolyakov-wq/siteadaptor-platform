@@ -387,6 +387,10 @@ FB-33 стопка 23 (ответы владельца 2026-12-09, план `doc
 - По желанию: `ADMIN_ALLOWED_NETWORKS`, `REDIS_PASSWORD`, `CSP_REPORT_URI`,
   `QUICK_START_HOURLY_CAP`, `LITE_FREE_ACTIVE_PROMOS`, `PLATFORM_CONTACT_EMAIL`,
   `MAP_STYLE_URL`, `PORTAL_DISTRICT_MIN_BUSINESSES`.
+- **Уборка сирот `media/cblock/` (стопка 29, 29d/29-CR):** beat `cleanup-cblock-orphans` (раз в неделю, `--apply`)
+  у `DatabaseScheduler` срабатывает сразу после первого деплоя — ДО него на сервере прогнать
+  `python manage.py cleanup_cblock_orphans` (dry-run по умолчанию) и сверить число сирот; порог возраста файла —
+  сутки и не меньше `SESSION_COOKIE_AGE` (+ сутки, 29-CR: фото из сессионного черновика); сбой — задача FAILURE.
 - **CSP витрины (стопка 28, решения владельца 2026-12-14):** после деплоя 28a, если `CSP_REPORT_URI` в `.env.prod`
   не задан — задать адрес security-отчётов Sentry и собрать неделю отчётов; при чистых отчётах — включить
   `CSP_ENFORCE_STOREFRONT=1` (срез 28c; по умолчанию выкл., откат — тем же флагом без деплоя; кабинет — report-only).
