@@ -11,6 +11,7 @@ import pytest
 
 from apps.orders import public_views
 from apps.orders.tests.test_fb33_m2i34_checkout import (
+    QUESTIONS,
     _cart,
     _checkout_form,
     _ff,
@@ -64,3 +65,72 @@ def test_felder_gaps_mark_each_field_with_own_error():
 def test_unknown_err_key_is_ignored():
     form = _checkout_form(_cart(_tenant(), {KEY: {"name": "A", "_err": ["evil", "q1"]}}))
     assert "aria-invalid" not in form
+
+
+# --- 29f (4): ревью 28e — ответы своих вопросов, aria у `q<N>`, текст пустого e-mail, рамка ошибки -----------
+
+
+def test_missing_name_keeps_question_answers():
+    """Ветка «нет имени» раньше не знала вопросов формы — ответы `q<N>` терялись."""
+    request, resp, _p = _post({"name": "", "q1": "Nüsse", "q2": "4"}, _tenant(_ff()))
+    assert resp.status_code == 302
+    kept = request.session[KEY]
+    assert kept["answers"] == {"q1": "Nüsse", "q2": "4"} and kept["_err"] == ["name"]
+    form = _checkout_form(_cart(_tenant(_ff()), {KEY: kept}))
+    assert 'value="Nüsse"' in _tag(form, "id_q1")
+
+
+def test_question_gap_marks_question_field():
+    cfg = _ff()
+    request, _resp, _p = _post({"name": "Anna", "q1": ""}, _tenant(cfg))
+    assert request.session[KEY]["_err"] == ["q1"]
+    form = _checkout_form(_cart(_tenant(cfg), {KEY: request.session[KEY]}))
+    tag = _tag(form, "id_q1")
+    assert 'aria-invalid="true"' in tag and 'aria-describedby="cart-q1-err"' in tag
+    assert " autofocus" in tag and "border-red-600" in tag
+    assert re.search(r'<p id="cart-q1-err"[^>]*>[^<]*Allergien[^<]*</p>', form)
+    assert "aria-invalid" not in _tag(form, "id_q2")
+
+
+def test_question_err_only_for_current_questions_and_builtin_first():
+    cfg = _ff(mode={"email": "req"})
+    request, _resp, _p = _post({"name": "Anna", "email": "", "q1": ""}, _tenant(cfg))
+    assert request.session[KEY]["_err"] == ["email", "q1"]
+    form = _checkout_form(
+        _cart(_tenant(cfg), {KEY: {**request.session[KEY], "_err": ["email", "q1", "q9"]}})
+    )
+    assert " autofocus" in _tag(form, "id_email") and "autofocus" not in _tag(form, "id_q1")
+    assert "cart-q9-err" not in form and form.count("autofocus") == 1
+
+
+def test_empty_required_email_says_empty_not_invalid():
+    cfg = _ff(mode={"email": "req"}, custom=[])
+    request, _resp, _p = _post({"name": "Anna", "email": ""}, _tenant(cfg))
+    form = _checkout_form(_cart(_tenant(cfg), {KEY: request.session[KEY]}))
+    err = re.search(r'<p id="cart-email-err"[^>]*>([^<]+)</p>', form).group(1)
+    assert "gültige" not in err and "E-Mail" in err
+
+
+def test_invalid_email_keeps_valid_address_text():
+    cfg = _ff(mode={"email": "req"}, custom=[])
+    request, _resp, _p = _post({"name": "Anna", "email": "kein-at"}, _tenant(cfg))
+    form = _checkout_form(_cart(_tenant(cfg), {KEY: request.session[KEY]}))
+    err = re.search(r'<p id="cart-email-err"[^>]*>([^<]+)</p>', form).group(1)
+    assert "gültige E-Mail-Adresse" in err
+
+
+@pytest.mark.parametrize("field", ["name", "email", "phone", "note"])
+def test_error_field_has_red_border(field):
+    cfg = _ff(mode={"email": "req", "phone": "req", "note": "req"}, custom=[])
+    form = _checkout_form(_cart(_tenant(cfg), {KEY: {"name": "", "_err": [field]}}))
+    tag = _tag(form, f"id_{field}")
+    assert "border-red-600" in tag and "border-gray-300" not in tag
+    others = [f for f in ("name", "email", "phone", "note") if f != field]
+    assert all("border-red-600" not in _tag(form, f"id_{f}") for f in others)
+
+
+def test_anfrage_questions_unchanged_without_err():
+    """`_form_questions.html` общий с заявкой: без `err` разметка вопросов прежняя."""
+    form = _checkout_form(_cart(_tenant(_ff())))
+    assert "aria-invalid" not in form and "border-red-600" not in form and "cart-q" not in form
+    assert len(QUESTIONS) == 4
