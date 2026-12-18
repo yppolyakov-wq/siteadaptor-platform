@@ -480,3 +480,4 @@
 - 11:34 30-CR ОТЧЁТ: верхушка fbdeaf7 (07bf318 замки, 0832431 правка, fbdeaf7 план §10). CRIT 0; HIGH 1 исправлен — уборка cblock/ брала из полей фото реестра только path → удаляла живое фото баннера /media/cblock/… (было и в 29d, уже в main!). MEDIUM 3 / LOW 8 → roadmap 30-C-review. Dry-run локально ✓ (ничего не удалено). MinIO вживую — нет. CI b6f17ce SUCCESS.
 - ⚠️ Владельцу: не деплоить 29 без 30 (риск удаления фото баннеров недельной задачей cleanup-cblock-orphans, interval 7 сут). Спрошено, деплоил ли.
 - Запущена 30-Z `session_01L61ZS4rMNDbhdML3d5Dsn3` (закрытие, §57, ops-предупреждение).
+- Владелец: стопка 29 УЖЕ задеплоена. Дана команда отключить PeriodicTask cleanup-cblock-orphans (enabled=False) и проверить last_run_at; 30-Z добавляет в ops включение после деплоя 30.
