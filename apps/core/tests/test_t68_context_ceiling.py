@@ -71,13 +71,13 @@ def top(monkeypatch):
 
 def test_ceiling_is_a_named_constant_below_the_coordinator_cap():
     m = _guard()
-    assert m.EXEC_SESSION_STOP == 180_000 < m.STOP_AT
+    assert m.EXEC_SESSION_STOP == 200_000 < m.STOP_AT
 
 
 def test_worker_session_over_the_ceiling_may_only_save_and_hand_over(tmp_path, child, monkeypatch):
     monkeypatch.setenv("CLAUDE_PROJECT_DIR", "/repo")
     m = _guard()
-    over = _session(tmp_path, 170_000, 182_000)
+    over = _session(tmp_path, 170_000, 212_000)
     reason = _deny(m.decision({**over, **_bash("uv run python scripts/preflight.py --slice")}))
     for word in ("коммит", "пуш", "передач", "диспетчер", "стоп"):
         assert word in reason, word
@@ -107,14 +107,14 @@ def test_worker_session_below_the_ceiling_is_not_held(tmp_path, child):
 
 def test_top_level_session_keeps_the_coordinator_cap(tmp_path, top):
     m = _guard()
-    over = _session(tmp_path, 170_000, 190_000)
+    over = _session(tmp_path, 170_000, 220_000)
     assert not _deny(m.decision({**over, **_edit("/repo/scripts/plan_check.py")}))
     assert not _deny(m.decision({**over, **_bash("uv run python scripts/preflight.py --slice")}))
 
 
 def test_owner_word_lifts_the_worker_ceiling(tmp_path, child):
     m = _guard()
-    allowed = _session(tmp_path, 170_000, 190_000, owner="продолжай")
+    allowed = _session(tmp_path, 170_000, 220_000, owner="продолжай")
     assert not _deny(m.decision({**allowed, **_edit("/repo/scripts/plan_check.py")}))
 
 
@@ -377,7 +377,7 @@ def test_worker_ceiling_commit_forms_do_not_open_a_write(command):
 
 def test_worker_session_over_the_ceiling_may_commit_the_handover(tmp_path, child):
     payload = {
-        **_session(tmp_path, 150_000, 190_000),
+        **_session(tmp_path, 150_000, 220_000),
         **_bash(
             f"cd {ROOT} && git add docs/ && git commit -q -F - <<'EOF'\n"
             "FB-33 25-B: передача §50\nEOF"
@@ -619,7 +619,7 @@ def _run_main(m, monkeypatch, capsys, payload):
 
 def test_t70_crash_over_the_worker_ceiling_refuses(tmp_path, child, monkeypatch, capsys):
     m = _guard()
-    over = _session(tmp_path, 170_000, 182_000)
+    over = _session(tmp_path, 170_000, 212_000)
     reason = _run_main(m, monkeypatch, capsys, {**over, **_bash("git status")})
     assert "agent-guard" in reason and "RuntimeError" in reason
     for word in ("коммит", "пуш", "передач"):
@@ -654,7 +654,7 @@ def test_t70_crash_in_a_top_session_still_lets_through(tmp_path, top, monkeypatc
 
 def test_t70_crash_over_the_ceiling_yields_to_the_owner_word(tmp_path, child, monkeypatch, capsys):
     m = _guard()
-    over = _session(tmp_path, 170_000, 182_000, owner="продолжай")
+    over = _session(tmp_path, 170_000, 212_000, owner="продолжай")
     assert m.owner_word.said(over["transcript_path"], "dalshe"), "слово владельца не распознано"
     assert not _run_main(m, monkeypatch, capsys, {**over, **_bash("git status")})
 
@@ -743,7 +743,7 @@ _T684_PASS = [
 def test_t684_save_forms_pass_the_ceiling(child, tmp_path, command, cwd):
     root = str(ROOT)
     m = _guard()
-    payload = _session(tmp_path, 181_000, 184_000) | _bash(command.format(root=root))
+    payload = _session(tmp_path, 211_000, 214_000) | _bash(command.format(root=root))
     payload["cwd"] = cwd.format(root=root) if cwd else None
     assert not _deny(m.decision(payload)), command
 
@@ -770,7 +770,7 @@ def test_t684_save_forms_pass_the_ceiling(child, tmp_path, command, cwd):
     ],
 )
 def test_t684_bypasses_stay_closed(child, tmp_path, command):
-    payload = _session(tmp_path, 181_000, 184_000) | _bash(command)
+    payload = _session(tmp_path, 211_000, 214_000) | _bash(command)
     payload["cwd"] = str(ROOT)
     assert _deny(_guard().decision(payload)), command
 
@@ -784,7 +784,7 @@ def test_t684_newline_in_filter_argument_is_parsed_not_a_crash(child, tmp_path, 
     m = _guard()
     assert m.git_only(command, str(ROOT)) is True
     assert m.git_only(command, "/etc") is False
-    payload = _session(tmp_path, 181_000, 184_000) | _bash(command)
+    payload = _session(tmp_path, 211_000, 214_000) | _bash(command)
     payload["cwd"] = str(ROOT)
     assert not _deny(m.decision(payload))
 
@@ -855,7 +855,7 @@ def _launch_agent():
 
 def test_t685_worker_without_create_session_is_still_held(tmp_path, child):
     m = _guard()
-    s = _journal(tmp_path, [_usage(170_000), _usage(185_000)])
+    s = _journal(tmp_path, [_usage(170_000), _usage(215_000)])
     assert not m.dispatcher_session(s)
     assert _deny(m.decision({**s, **_edit("/repo/apps/core/views.py")}))
 
@@ -864,10 +864,10 @@ def test_t685_dispatcher_lives_by_the_coordinator_rule(tmp_path, child, monkeypa
     monkeypatch.setenv("CLAUDE_PROJECT_DIR", "/repo")
     m = _guard()
     rows = [_usage(20_000), _call(size=25_000), _usage(170_000)]
-    at185 = _journal(tmp_path, [*rows, _usage(185_000)])
-    assert m.dispatcher_session(at185)
-    assert not _deny(m.decision({**at185, **_edit("/repo/apps/core/views.py")}))
-    assert not _deny(m.decision({**at185, **_bash("uv run python scripts/preflight.py --slice")}))
+    at201 = _journal(tmp_path, [*rows, _usage(201_000)])
+    assert m.dispatcher_session(at201)
+    assert not _deny(m.decision({**at201, **_edit("/repo/apps/core/views.py")}))
+    assert not _deny(m.decision({**at201, **_bash("uv run python scripts/preflight.py --slice")}))
     at205 = _journal(tmp_path, [*rows, _usage(185_000), _usage(205_000)])
     found = m.decision({**at205, **_bash("git status")})
     assert "координатора" in found["hookSpecificOutput"]["additionalContext"]
@@ -886,14 +886,14 @@ def test_t685_owner_word_lifts_the_dispatcher_cap(tmp_path, child):
 
 def test_t685_subagent_of_a_dispatcher_is_unchanged(tmp_path, child):
     m = _guard()
-    s = _journal(tmp_path, [_call(size=25_000), _usage(185_000)])
+    s = _journal(tmp_path, [_call(size=25_000), _usage(215_000)])
     payload = {**s, "agent_id": "a1", **_bash("uv run pytest apps/core/tests/test_a.py")}
     assert m._worker_over(payload) is None  # агент — своё правило (T-43), не потолок сессии
 
 
 def test_t685_crash_of_a_dispatcher_lets_through(tmp_path, child, monkeypatch, capsys):
     m = _guard()
-    for top_size in (185_000, 255_000):
+    for top_size in (215_000, 255_000):
         s = _journal(tmp_path, [_call(size=25_000), _usage(top_size)])
         assert not _run_main(m, monkeypatch, capsys, {**s, **_bash("git status")}), top_size
 
@@ -916,7 +916,7 @@ def test_t685_crash_of_a_dispatcher_lets_through(tmp_path, child, monkeypatch, c
 )
 def test_t685_only_a_main_tool_use_counts(tmp_path, child, row):
     m = _guard()
-    s = _journal(tmp_path, [_usage(20_000), row, _usage(185_000)])
+    s = _journal(tmp_path, [_usage(20_000), row, _usage(215_000)])
     assert not m.dispatcher_session(s)
     assert _deny(m.decision({**s, **_edit("/repo/apps/core/views.py")}))
 
@@ -924,7 +924,7 @@ def test_t685_only_a_main_tool_use_counts(tmp_path, child, row):
 def test_t685_call_early_in_a_big_journal_is_found(tmp_path, child):
     m = _guard()
     filler = {"type": "user", "message": {"content": "x" * 2_000}}
-    rows = [_call(size=25_000)] + [filler] * 400 + [_usage(185_000)]  # ≈ 800 КБ > хвоста 400 КБ
+    rows = [_call(size=25_000)] + [filler] * 400 + [_usage(215_000)]  # ≈ 800 КБ > хвоста 400 КБ
     s = _journal(tmp_path, rows)
     assert Path(s["transcript_path"]).stat().st_size > 400_000
     assert m.dispatcher_session(s)
@@ -934,8 +934,8 @@ def test_t685_call_early_in_a_big_journal_is_found(tmp_path, child):
 def test_t685_call_after_the_worker_ceiling_does_not_promote(tmp_path, child):
     m = _guard()
     for rows in (
-        [_usage(181_000), _call(size=182_000), _usage(185_000)],
-        [_usage(100_000), _call(size=181_000), _usage(185_000)],
+        [_usage(211_000), _call(size=212_000), _usage(215_000)],
+        [_usage(100_000), _call(size=211_000), _usage(215_000)],
     ):
         s = _journal(tmp_path, rows)
         assert not m.dispatcher_session(s)
@@ -944,7 +944,7 @@ def test_t685_call_after_the_worker_ceiling_does_not_promote(tmp_path, child):
 
 def test_t685_top_level_session_is_not_a_dispatcher_by_flag(tmp_path, top):
     m = _guard()
-    s = _journal(tmp_path, [_call(size=25_000), _usage(185_000)])
+    s = _journal(tmp_path, [_call(size=25_000), _usage(215_000)])
     assert not m.dispatcher_session(s)  # верхний уровень — координатор и без признака
 
 
@@ -979,17 +979,171 @@ def test_t685_malformed_row_keeps_the_worker_held(tmp_path, child, bad):
     """29-A ревью (silent-failure, security): сбой разбора строки журнала не выпускает рабочую
     сессию над потолком (T-70 fail-closed) — строка пропускается, признак диспетчера не найден."""
     m = _guard()
-    s = _journal(tmp_path, [_usage(20_000), bad, _usage(185_000)])
+    s = _journal(tmp_path, [_usage(20_000), bad, _usage(215_000)])
     assert not m.dispatcher_session(s)
     assert _deny(m.decision({**s, **_edit("/repo/apps/core/views.py")}))
 
 
 def test_t685_unreadable_journal_is_not_a_dispatcher(tmp_path, child, monkeypatch):
     m = _guard()
-    s = _journal(tmp_path, [_call(size=25_000), _usage(185_000)])
+    s = _journal(tmp_path, [_call(size=25_000), _usage(215_000)])
 
     def boom(*a, **k):
         raise OSError("нет доступа")
 
     monkeypatch.setattr(m.pathlib.Path, "open", boom)
     assert not m.dispatcher_session(s)
+
+
+# --- FB-33 30a: потолок рабочей сессии 200 тыс., мягкий порог 150 тыс., доводка до пуша (A1, A2) ----
+#
+# Решение владельца 2026-12-18 (план стопки 30 §1.1, §7.1 п. 1, 11, 18): над потолком, кроме git и
+# `docs/`, — доводка: `uv run ruff format|check --fix <пути>`, `npm run build:css`,
+# `uv run python scripts/preflight.py --fast`. `--slice` над потолком исполнил бы тест из `docs/`
+# (Write туда разрешён) — отказ. Разбор — тот же `_Lexer` (T-70: без второго разборщика).
+
+
+def test_s30a_ceiling_is_200_with_a_soft_mark_at_150():
+    m = _guard()
+    assert (m.EXEC_SESSION_WARN, m.EXEC_SESSION_STOP) == (150_000, 200_000)
+    assert "200" in m.WORKER_OVER.format(now=205, stop=m.EXEC_SESSION_STOP // 1000)
+
+
+def test_s30a_code_edit_at_185_passes_and_at_205_is_refused(tmp_path, child):
+    m = _guard()
+    at185 = _session(tmp_path, 170_000, 185_000)
+    assert not _deny(m.decision({**at185, **_edit("/repo/apps/core/views.py")}))
+    at205 = _session(tmp_path, 185_000, 205_000)
+    assert _deny(m.decision({**at205, **_edit("/repo/apps/core/views.py")}))
+
+
+_S30A_FINISH = [
+    "uv run ruff format apps/x.py",
+    "uv run ruff format apps/x.py apps/core/tests/test_y.py",
+    "uv run ruff check --fix apps/x.py",
+    "uv run ruff check apps/x.py --fix",
+    "npm run build:css",
+    "uv run python scripts/preflight.py --fast",
+    "uv run python scripts/preflight.py --fast 2>&1 | tail -20",
+    "cd {root} && uv run ruff format apps/core/views.py",
+    "uv run ruff format {root}/apps/x.py",
+    "cd {root} && npm run build:css && git add static/css/app.css",
+]
+
+
+@pytest.mark.parametrize("command", _S30A_FINISH)
+def test_s30a_finishing_commands_pass_over_the_ceiling(tmp_path, child, command):
+    m = _guard()
+    payload = _session(tmp_path, 195_000, 205_000) | _bash(command.format(root=ROOT))
+    assert not _deny(m.decision({**payload, "cwd": str(ROOT)})), command
+
+
+_S30A_REFUSED = [
+    "uv run ruff format apps/x.py; rm -rf y",
+    "uv run ruff format apps/x.py && rm -rf y",
+    "uv run ruff format apps/x.py > f",
+    "uv run ruff format $(echo apps/x.py)",
+    "uv run ruff format `echo apps/x.py`",
+    "uv run ruff format",
+    "uv run ruff format -",
+    "uv run ruff format --config=x.toml apps/x.py",
+    "uv run ruff format apps/core/migrations/0001_initial.py",
+    "uv run ruff format apps/*/migrations/0001_x.py",
+    "uv run ruff format /etc/x.py",
+    "uv run ruff format ../x.py",
+    "uv run ruff check --fix --unsafe-fixes apps/x.py",
+    "uv run ruff check --fix --extend-select=ALL apps/x.py",
+    "uv --with evil run ruff format apps/x.py",
+    "ruff format apps/x.py",
+    "uv run python scripts/preflight.py",
+    "uv run python scripts/preflight.py --slice",
+    "uv run python scripts/preflight.py --fast --base x",
+    "uv run python scripts/preflight.py --fast --slice",
+    "uv run python docs/preflight.py --fast",
+    "uv run pytest",
+    "npm run build",
+    "npm run build:css -- --watch",
+    "npm ci",
+    "X=1 npm run build:css",
+]
+
+
+@pytest.mark.parametrize("command", _S30A_REFUSED)
+def test_s30a_anything_else_stays_refused_over_the_ceiling(tmp_path, child, command):
+    m = _guard()
+    payload = _session(tmp_path, 195_000, 205_000) | _bash(command)
+    assert _deny(m.decision({**payload, "cwd": str(ROOT)})), command
+
+
+def test_s30a_relative_paths_need_the_shell_inside_the_project(tmp_path, child):
+    m = _guard()
+    payload = _session(tmp_path, 195_000, 205_000) | _bash("uv run ruff format apps/x.py")
+    assert _deny(m.decision({**payload, "cwd": "/tmp"}))
+    assert not _deny(
+        m.decision(
+            {**payload, **_bash(f"cd {ROOT} && uv run ruff format apps/x.py"), "cwd": "/tmp"}
+        )
+    )
+    for command in ("npm run build:css", "uv run python scripts/preflight.py --fast"):
+        assert _deny(m.decision({**payload, **_bash(command), "cwd": "/tmp"})), command
+
+
+def test_s30a_finishing_is_not_opened_to_agents_over_their_cap():
+    m = _guard()
+    assert not m.git_only("uv run ruff format apps/x.py", str(ROOT))
+    assert not m.git_only("npm run build:css", str(ROOT))
+
+
+def test_s30a_refusal_names_the_finishing_commands():
+    m = _guard()
+    for form in ("ruff format", "ruff check --fix", "npm run build:css", "preflight.py --fast"):
+        assert form in m.WORKER_OVER, form
+    assert "--slice" not in m.WORKER_OVER.split("Проходят")[-1].split("доводка")[-1]
+
+
+def _near(found):
+    return ((found or {}).get("hookSpecificOutput") or {}).get("additionalContext", "")
+
+
+def test_s30a_soft_mark_reminds_once_when_crossing_150(tmp_path, child):
+    m = _guard()
+    crossing = _session(tmp_path, 140_000, 155_000)
+    found = m.decision({**crossing, **_edit("/repo/apps/core/views.py")})
+    assert not _deny(found), "напоминание — не отказ"
+    text = _near(found)
+    for word in ("150", "200", "пуш", "диспетчер"):
+        assert word in text, word
+    for sizes in ((155_000, 156_000), (156_000, 165_000), (170_000, 185_000)):
+        later = _session(tmp_path, 140_000, *sizes)
+        assert not _near(m.decision({**later, **_bash("git status")})), sizes
+
+
+def test_s30a_soft_mark_is_silent_for_a_dispatcher_and_a_subagent(tmp_path, child):
+    m = _guard()
+    s = _journal(tmp_path, [_call(size=25_000), _usage(140_000), _usage(155_000)])
+    assert m.dispatcher_session(s)
+    assert "150" not in _near(m.decision({**s, **_bash("git status")}))
+    sub = _session(tmp_path, 140_000, 155_000)
+    assert m._worker_over({**sub, "agent_id": "a1", **_bash("git status")}) is None
+    assert not _near(m.decision({**sub, "agent_id": "a1", **_bash("git status")}))
+
+
+def test_s30a_soft_mark_does_not_touch_a_top_level_session(tmp_path, top):
+    m = _guard()
+    crossing = _session(tmp_path, 140_000, 155_000)
+    assert not _near(m.decision({**crossing, **_bash("git status")}))
+
+
+def test_s30a_crash_refuses_only_over_200(tmp_path, child, monkeypatch, capsys):
+    m = _guard()
+    at185 = _session(tmp_path, 170_000, 185_000)
+    assert not _run_main(m, monkeypatch, capsys, {**at185, **_bash("git status")})
+    at205 = _session(tmp_path, 185_000, 205_000)
+    assert _run_main(m, monkeypatch, capsys, {**at205, **_bash("git status")})
+
+
+def test_s30a_report_names_the_new_numbers():
+    m = _guard()
+    kinds = dict(m._KINDS)
+    assert "200" in kinds["worker_over"]
+    assert "150" in kinds["worker_near"]
