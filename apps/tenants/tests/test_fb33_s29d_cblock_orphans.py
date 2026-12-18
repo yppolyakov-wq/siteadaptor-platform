@@ -3,7 +3,8 @@
 Хранилище общее на все бизнесы (путь `cblock/<uuid>` без схемы), поэтому ссылки собираются по
 ВСЕМ бизнесам (и неактивным) из опубликованного `site_config` и `_draft` (все языки),
 снимков отката `SiteConfigSnapshot.before` и мест использования библиотеки медиа
-(`media_registry.used_paths` — то, на что ссылается `MediaAsset`). Файл старше суток без ссылки
+(`media_registry.used_paths` — фото сущностей, своя структура, тексты; строка `MediaAsset` —
+не ссылка). Файл старше суток без ссылки
 удаляется вместе со строкой `MediaAsset`; сбой чтения любого бизнеса — ничего не удалять
 (fail-closed); по умолчанию — `--dry-run`; удаление — только внутри `cblock/`.
 """
@@ -107,8 +108,9 @@ def test_snapshot_before_keeps_file(media):
     assert kept.exists()
 
 
-def test_library_usage_keeps_file(media):
-    """Файл из библиотеки, выбранный в другое место (фото товара), — занят."""
+def test_entity_photo_reference_keeps_file(media):
+    """Файл, выбранный из библиотеки в фото товара, занят ссылкой товара; строка `MediaAsset`
+    сама по себе ссылкой не считается (30f, 29-C-review-medium (3))."""
     from apps.catalog.models import Product
 
     TenantFactory(schema_name="cbo_t4", slug="cbo-t4")
