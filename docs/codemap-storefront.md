@@ -308,6 +308,16 @@ SE-5a.1 (2026-12-09): вход в кэш главной и портала — т
   (сироты `media/cblock/`, `CBLOCK_FOLDER` в `apps/catalog/images.py`; порог `CBLOCK_ORPHAN_MIN_AGE`; ops — dry-run до
   первого деплоя, `project-memory.md` §2).
 
+### Стопка 30 (FB-33): новые имена (map_drift при закрытии стопки)
+
+- `apps/tenants/siteconfig.py::guard_photo_urls` (30d) — сверка адресов фото при записи конфига целиком (`hero_image`,
+  `archetypes[*].hero_image`, `heroes[*].image`, фото C-блоков `sections`/`page_blocks` по id, «Banner» в `PHOTO_URL_BLOCKS`
+  с 30-ABR): черновик Студии, шаблоны блока и страницы, откат версии; каждый адрес — через `keep_photo_url`. Прочие
+  писатели фото (отзывы, пункт меню, `before_after`) — ещё мимо: roadmap `30-AB-review-medium` (6).
+- `scripts/preflight.py::NONCE_GUARDS`, `NONCE_SOURCES`, `NOT_NONCE_GUARDS` (30b) — реестр рендер-сторожей nonce/CSP витрины:
+  правка источника из `NONCE_SOURCES` берёт сторожей в `preflight --slice`; тест с nonce вне реестра и вне `NOT_NONCE_GUARDS` —
+  красный замок (`apps/core/tests/test_preflight_plan.py`).
+
 ## 7. Замки, эталоны, стенды
 
 | Что стережёт | Тесты |

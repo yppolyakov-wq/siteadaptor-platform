@@ -428,6 +428,11 @@ FB-33 стопка 23 (ответы владельца 2026-12-09, план `doc
   у `DatabaseScheduler` срабатывает сразу после первого деплоя — ДО него на сервере прогнать
   `python manage.py cleanup_cblock_orphans` (dry-run по умолчанию) и сверить число сирот; порог возраста файла —
   сутки и не меньше `SESSION_COOKIE_AGE` (+ сутки, 29-CR: фото из сессионного черновика); сбой — задача FAILURE.
+- **⚠️ Деплой стопок 29 и 30 — вместе (HIGH 30-CR, 2026-12-18).** В 29d (`main` `fd44349`) уборка брала из полей фото
+  реестра только `path`: баннер или перенесённый C-блок «Banner» с адресом `/media/cblock/…` (одно `url`) считался
+  сиротой — недельная задача `cleanup-cblock-orphans` могла удалить живое фото. Закрыто в 30-CR (`0832431`). Не
+  выкатывать 29 без 30; до деплоя на сервере — `python manage.py cleanup_cblock_orphans --dry-run` и сверка списка
+  сирот с живыми баннерами (адреса `/media/cblock/` в «Banner»/библиотеке баннеров); подозрительное — не `--apply`.
 - **CSP витрины (стопка 28, решения владельца 2026-12-14):** после деплоя 28a, если `CSP_REPORT_URI` в `.env.prod`
   не задан — задать адрес security-отчётов Sentry и собрать неделю отчётов; при чистых отчётах — включить
   `CSP_ENFORCE_STOREFRONT=1` (срез 28c; по умолчанию выкл., откат — тем же флагом без деплоя; кабинет — report-only).
@@ -791,6 +796,10 @@ FB-33 стопка 20 (после выката, 2026-12-05):
 
 - `apps/tenants/siteconfig.py::keep_photo_url, photo_url_ok, check_photo_url` — одно правило адреса фото при записи
   (C-блок, `hero_image`; стопка 29); вывод в `url('…')` — только через фильтр `siteui.css_url`.
+- `apps/tenants/siteconfig.py::guard_photo_urls(cfg, new, …)` (стопка 30, 30d) — ЕДИНСТВЕННАЯ сверка адресов фото при
+  записи конфига целиком (`hero_image`, `archetypes[*].hero_image`, `heroes[*].image`, фото C-блоков `sections`/`page_blocks`
+  по id, `PHOTO_URL_BLOCKS` с «Banner»): черновик, шаблоны блока/страницы, откат версии; баннеры библиотеки —
+  `banners.clean_fields(stored_url=…)` → `keep_photo_url`. Свой путь фото — только под `MEDIA_URL`/`STATIC_URL`/`/medien/` (30c).
 - `apps/tenants/management/commands/cleanup_cblock_orphans.py` — единственная уборка `media/cblock/` (beat
   `cleanup_cblock_orphans_task`); папка — `apps/catalog/images.py::CBLOCK_FOLDER`.
 - `apps/tenants/archetype_pages.py` — контент Branchen-страниц.
@@ -985,10 +994,16 @@ FB-33 стопка 20 (после выката, 2026-12-05):
 - `scripts/codemap.py` (T-15) — справка по коду: связи файла по запросу (импортёры по приложениям, тесты и эталоны, скилл, строки памяти, журнал), `--plan` для плана стопки, `--core-index` → `docs/codemap-core.md` (оглавление 221 модуля ядра), `--mutual` + `docs/codemap-mutual-baseline.txt` (новая пара приложений, импортирующих друг друга, — находка; замок `test_codemap.py`). Вызовы по строке (reverse, сигналы, задачи Celery) справка не видит.
 - `scripts/work_map.py` + `docs/fb33-map.md` (T-14.1) — ЕДИНСТВЕННОЕ место порядка, статуса и зависимостей стопок; граф Mermaid строит скрипт; замок `test_work_map.py`. Передачи и планы на карту ссылаются, порядок не повторяют.
 - `scripts/plan_check.py` (T-14.2/3) — проверяемая таблица срезов плана стопки (`docs/stack-plan-template.md`): до кода — волны, зависимости, пересечения файлов, существование; после — факт против плана и эталоны против прогноза.
+- `scripts/plan_check.py::stack_branch(plan)` (стопка 30, 30b) — ветка стопки одной веткой из плана; её зовут
+  `stop-guard` (проверки по `origin/<ветка>` после fetch) и `stack_close --one-branch --ref`.
 - `scripts/stack_close.py` (T-14.4) — закрытие стопки списком ✓/✗ (снимок, тренд, build-log, `docs/wip/`, план, ветка в main, карта).
 - `scripts/standlib.py` (T-13.4) — ЕДИНСТВЕННЫЙ каркас новых Playwright-стендов (`Report`, `launch`, `open_page`, `login`, `settle`, `overflow`, `matrix`, `--selftest`); старые 38 стендов — список `LEGACY_STANDS` замка `test_standlib.py`, переносятся при следующей правке, список только сокращается.
 - `scripts/dev_stats.py` (T-13.8) — отчёт, наборы для страницы-панели (`--json`), снимок стопки (`--snapshot` → `docs/dev-stats-history.md`); чеклист ревью — `docs/review-checklist.md` (T-13.3).
 - `scripts/preflight.py` (T-13.1) — ЕДИНСТВЕННЫЙ финальный гейт перед пушем: `plan(files)` — таблица «путь → проверки» (замок `test_preflight_plan.py`). Новое правило гейта — строка туда и в замок, не абзац в `CLAUDE.md`.
+- `scripts/preflight.py::NONCE_GUARDS` (+ `NONCE_SOURCES`, `NOT_NONCE_GUARDS`; стопка 30, 30b) — реестр рендер-сторожей
+  nonce/CSP: правка источника витрины берёт их в `--slice`; тест с nonce вне реестра — красный замок.
+- `.claude/hooks/ci_state.py` (стопка 30, 30b) — ЕДИНСТВЕННОЕ чтение состояния CI ветки для перехватчиков
+  (`runs_state`; `push-burst-guard` — подсказка пуша на красную верхушку стопки).
 - Проектные скиллы `.claude/skills/sa-*` (T-13.2) — выжимка единых точек и граблей по теме; учатся через `docs/skill-feedback.md` (T-13.7); замок `test_project_skills.py`. Новая единая точка темы — строка в скилл в том же коммите, что и здесь.
 - `.claude/rules/` (T-13.0) — только проектные правила, бюджет 9 КБ (`test_claude_rules_budget.py`); копию общих правил ECC не возвращать (`docs/ecc/README.md`).
 - `scripts/fb33_m3_9_owner_stand.py` (FB-33 M3-9) — стенд владельца: 5 типов бизнеса × 1440/390 × de/ru, с JS и без; строки экрана — из `site_schema` (не второй список); `--selftest` — замок самого стенда (15 случаев). Быстрый режим: `--only shop --langs ru --sizes 390 --sample 1`. Команда: `DB_NAME=platform_m39_stand flock <папка>/heavy.lock timeout 1500 uv run --with playwright==1.55.0 python scripts/fb33_m3_9_owner_stand.py <папка-отчёта> --only shop --langs ru --sizes 390 --sample 1` (сервер стенда на порту 8039 поднят заранее).
