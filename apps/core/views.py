@@ -3138,7 +3138,15 @@ def home_builder_view(request):
         htx_written.update(_written)
         # W11-5: фон баннера по URL (перенос со страницы «Site») — presence-guard.
         if "hero_image" in request.POST:
-            config["hero_image"] = request.POST.get("hero_image", "").strip()
+            # FB-33 29g: баннер — только свои фото (правило C-блока, `keep_photo_url`).
+            config["hero_image"], refused = siteconfig.keep_photo_url(
+                request.POST.get("hero_image", ""), config.get("hero_image")
+            )
+            if refused:
+                logging.getLogger(__name__).info(
+                    "hero_image url refused: %r", request.POST["hero_image"][:200]
+                )
+                save_notes.append(siteconfig.photo_url_note())
         # STU-12g: quick_add, wishlist и шрифт правятся на экране «Design des Shops».
         # DL-13 C1: стиль баннера — селект hero_style (5 стилей). Легаси-чекбокс
         # hero_accent (старые формы) — прежняя семантика. Раньше Save писал

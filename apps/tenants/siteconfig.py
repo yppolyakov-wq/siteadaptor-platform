@@ -742,13 +742,24 @@ def check_photo_url(key: str, data: dict, stored: dict | None = None) -> tuple[d
     if key not in PHOTO_URL_BLOCKS or not isinstance(data, dict) or "url" not in data:
         return data, False
     sent = data.get("url")
-    old = str((stored or {}).get("url") or "").strip()
-    if isinstance(sent, str) and sent.strip() == old:
-        return data, False
-    if photo_url_ok(sent):
+    url, refused = keep_photo_url(sent, (stored or {}).get("url"))
+    if not refused:
         return data, False
     log.info("photo url refused for %s block: %r", key, str(sent)[:200])
-    return {**data, "url": old}, True
+    return {**data, "url": url}, True
+
+
+def keep_photo_url(sent, stored) -> tuple[str, bool]:
+    """FB-33 29g: одно правило записи адреса фото (C-блок, баннер `hero_image`). Присланное без
+    изменений (после strip) — сохранённое, даже внешнее (решение §3 п.5, без переноса); прошедшее
+    `photo_url_ok` — присланное без пробелов; иначе — сохранённое и отметка «отклонено».
+    Возвращает (адрес, отклонён ли)."""
+    old = str(stored or "").strip()
+    if isinstance(sent, str) and sent.strip() == old:
+        return old, False
+    if photo_url_ok(sent):
+        return sent.strip(), False
+    return old, True
 
 
 def photo_url_note():
