@@ -477,3 +477,6 @@
 - Запущена 30-C2 `session_01L61ZS2D2VTCn3yRke32rqF` (30f). Затем 30-CR, 30-Z.
 - 11:21 30-C2 ОТЧЁТ: 30f @ deb2f9b (804fd79 замки, 8629d65 код, план §9). CI 9005259 SUCCESS (волны A+B). Dry-run на демо не гонялся.
 - Запущена 30-CR `session_01L61ZS2kgFLbxcEQdKw8KEj` (security/django/database/silent-failure по волне C + вопросы §9 + dry-run локально). Затем 30-Z (закрытие; ci_state.py в project-memory §3).
+- 11:34 30-CR ОТЧЁТ: верхушка fbdeaf7 (07bf318 замки, 0832431 правка, fbdeaf7 план §10). CRIT 0; HIGH 1 исправлен — уборка cblock/ брала из полей фото реестра только path → удаляла живое фото баннера /media/cblock/… (было и в 29d, уже в main!). MEDIUM 3 / LOW 8 → roadmap 30-C-review. Dry-run локально ✓ (ничего не удалено). MinIO вживую — нет. CI b6f17ce SUCCESS.
+- ⚠️ Владельцу: не деплоить 29 без 30 (риск удаления фото баннеров недельной задачей cleanup-cblock-orphans, interval 7 сут). Спрошено, деплоил ли.
+- Запущена 30-Z `session_01L61ZS4rMNDbhdML3d5Dsn3` (закрытие, §57, ops-предупреждение).
