@@ -458,3 +458,4 @@
 
 ## Диспетчер №15 `session_01L61ZS1ZH8FZXodt5NNLGcz` (с 2026-12-18 ~09:57)
 - Принял от №14. `main` = `fd44349`. Анализ стопки 29 (`session_01L61ZS5aWQdnz3cpHGbZGzq`) — working, ветки `claude/s29-analysis` ещё нет. Сторож scratchpad/watch.sh на ветку анализа (фон), самопроверка 45 мин trig_01Cuqu1HSXWeHAhbTCR2oZhu. Дальше: выводы анализа владельцу → 30-0.
+- 10:04 АНАЛИЗ ГОТОВ: `claude/s29-analysis` @ de1c143 (док `docs/stack29-analysis-2026-12-18.md`, T-69.1, только доки), CI run 50272275363 — сторож. Кандидаты 30: A1 доводка до пуша над потолком, A2 мягкий порог 150, A3 stop-guard --one-branch/--ref, A4 NONCE_GUARDS в preflight --slice, A5 предупреждение пуша на красную верхушку. 5 вопросов владельцу отправлены (рек.: да; Q3 — нет для денег/ПДн/права/эталонов).
