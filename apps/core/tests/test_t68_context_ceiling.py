@@ -1098,7 +1098,7 @@ def test_s30a_refusal_names_the_finishing_commands():
     m = _guard()
     for form in ("ruff format", "ruff check --fix", "npm run build:css", "preflight.py --fast"):
         assert form in m.WORKER_OVER, form
-    assert "--slice" not in m.WORKER_OVER.split("Проходят")[-1].split("доводка")[-1]
+    assert "preflight.py --slice" not in m.WORKER_OVER
 
 
 def _near(found):

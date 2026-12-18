@@ -26,11 +26,15 @@ PreToolUse-перехватчик на Bash. Два правила, которы
    запуском ревьюера и исполнителя — напоминание вставкой (правило рядом с действием, а не в начале ТЗ).
 
 7. T-68: рабочей сессии (создана диспетчером через `create_session`: `CLAUDE_CODE_CHILD_SESSION=1`) —
-   потолок `EXEC_SESSION_STOP` (180 тыс.; волны стопки 24 доходили до 245–276 тыс. при строке задания).
+   потолок `EXEC_SESSION_STOP` (200 тыс. с FB-33 30a, было 180; волны стопки 24 доходили до 245–276 тыс.
+   при строке задания).
    С потолка — отказ на правку кода, запуск агентов и всё, кроме git; разрешены git, правка `docs/`
-   (передача) и `send_message` (MCP — сюда не попадает). Размер — как у T-47: журнал главной сессии.
+   (передача) и `send_message` (MCP — сюда не попадает); FB-33 30a — и доводка до пуша (`_finish_allowed`:
+   `ruff format|check --fix <пути>`, `npm run build:css`, `preflight --fast`). Мягкий порог
+   `EXEC_SESSION_WARN` (150 тыс.) — одно напоминание запушить при его пересечении, не отказ. Размер — как у
+   T-47: журнал главной сессии.
    Диспетчер верхнего уровня переменной не имеет и живёт по T-47. T-68.5: дочерняя сессия-диспетчер
-   (вызвала `create_session` до первых 180 тыс. — `dispatcher_session`) тоже живёт по T-47: напоминание
+   (вызвала `create_session` до первых 200 тыс. — `dispatcher_session`) тоже живёт по T-47: напоминание
    с 200 тыс., с 250 тыс. отказ на запуск агентов; её сбой перехватчика — пропуск, как у координатора.
    «продолжай» владельца снимает потолок.
 
@@ -257,7 +261,9 @@ COORD_OVER = (
     "«продолжай»."
 )
 #: T-68: потолок рабочей сессии, созданной диспетчером (не субагента и не координатора верхнего уровня)
-EXEC_SESSION_STOP = 180_000
+EXEC_SESSION_STOP = 200_000  # FB-33 30a (решение владельца 2026-12-18; было 180_000)
+#: FB-33 30a (A2): мягкий порог — одно напоминание запушить сделанное при пересечении, не отказ
+EXEC_SESSION_WARN = 150_000
 WORKER_OVER = (
     "Отказ: контекст рабочей сессии {now} тыс. токенов — выше потолка {stop} тыс. (T-68; волны стопки 24 "
     "доходили до 245–276 тыс., вызов ≈0,05 $). Правки кода, прогоны и агенты закрыты. Осталось: коммит и "
@@ -268,7 +274,16 @@ WORKER_OVER = (
     "/ строки сообщения / `EOF` отдельной строкой / `)\"`; `git commit -F - <<'EOF'` / строки / `EOF`; "
     "`git push -u origin <ветка>`; хвост `2>&1`, `2>/dev/null`, `| tail|head|grep|wc|cut`. Отказ — на всё "
     "прочее в строке: `$`/обратные кавычки вне одинарных кавычек, `<<EOF` без кавычек, `-F <файл>`, "
-    "`#`-комментарий, `> файл`, `git -c`, `--no-verify`."
+    "`#`-комментарий, `> файл`, `git -c`, `--no-verify`.\n"
+    "Доводка до пуша (FB-33 30a) — каждая команда целиком: `uv run ruff format <пути>`, "
+    "`uv run ruff check --fix <пути>`, `npm run build:css`, `uv run python scripts/preflight.py --fast`; "
+    "пути — внутри проекта и не `migrations`. Полный preflight, режим среза, pytest и прочие флаги — отказ."
+)
+WORKER_NEAR = (
+    "Контекст рабочей сессии {now} тыс. токенов — пройден мягкий порог {warn} тыс. из {stop} тыс. "
+    "(FB-33 30a). Запушь сделанное (`preflight --slice` → коммит → пуш) и оцени остаток; не хватает — "
+    "передача в `docs/` и `send_message` диспетчеру. Напоминание одно; с {stop} тыс. — только git, "
+    "`docs/` и доводка до пуша."
 )
 _EDIT_TOOLS = {"Edit", "Write", "MultiEdit", "NotebookEdit"}
 
@@ -371,13 +386,32 @@ def _worker_over(payload: dict):
         if _docs_path(path):
             return None
     elif tool not in ("Agent", "Task") and git_only(
-        str(args.get("command") or ""), payload.get("cwd")
+        str(args.get("command") or ""), payload.get("cwd"), finish=True
     ):
         return None
     if owner_word.said(str(payload.get("transcript_path") or ""), "dalshe"):
         return None
     reason = WORKER_OVER.format(now=sizes[-1] // 1000, stop=EXEC_SESSION_STOP // 1000)
     return "worker_over", _deny(reason)
+
+
+def _worker_near(payload: dict):
+    """FB-33 30a (A2): одно напоминание рабочей сессии при пересечении `EXEC_SESSION_WARN`; не отказ.
+    Сначала дешёвое пересечение, затем проход журнала `dispatcher_session` (§7.1 п. 18)."""
+    if payload.get("agent_id") or not worker_session():
+        return None
+    sizes = main_contexts(payload)
+    if not sizes:
+        return None
+    now, before = sizes[-1], (sizes[-2] if len(sizes) > 1 else 0)
+    if not before < EXEC_SESSION_WARN <= now < EXEC_SESSION_STOP:
+        return None
+    if dispatcher_session(payload):  # диспетчер — правило координатора T-47
+        return None
+    text = WORKER_NEAR.format(
+        now=now // 1000, warn=EXEC_SESSION_WARN // 1000, stop=EXEC_SESSION_STOP // 1000
+    )
+    return "worker_near", _hint(text)
 
 
 JUNIOR = {"sonnet", "haiku"}
@@ -789,14 +823,15 @@ def _git_allowed(words: list[_Word], body=None) -> bool:
     return False
 
 
-def git_only(command: str, cwd: str | None = None) -> bool:
+def git_only(command: str, cwd: str | None = None, finish: bool = False) -> bool:
     """Только git (сохранить и посмотреть состояние) и безвредные фильтры его вывода; запись файла,
     `git -c` и `--output` — нет (иначе потолок обходится `cat > файл`, ревью T-68 HIGH).
     T-68.1: обычные формы коммита (`cd … && git add … && git commit -F - <<'EOF'`,
     `git commit -m "$(cat <<'EOF' … EOF)"`) — проходят. T-68.2: белый список подкоманд и флагов
     (`_git_allowed`); присваивание перед командой — не команда из списка, отказ. T-68.3: команду разбирает
     один `_Lexer`, проверка — по значениям его слов. Фильтры (`_FILTERS`) идут с любыми аргументами:
-    допущение — у них нет опций записи/исполнения."""
+    допущение — у них нет опций записи/исполнения. FB-33 30a: `finish` — ещё и доводка до пуша рабочей
+    сессии (`_finish_allowed`); агентам над их потолком — нет."""
     commands = _lex(command)
     if not commands:
         return False
@@ -816,6 +851,8 @@ def git_only(command: str, cwd: str | None = None) -> bool:
             continue
         if body is not None or any(w.msg for w in words):
             return False
+        if finish and _finish_allowed([w.value for w in words], here):
+            continue
         if head == "cd":  # чужой `.git/config` после `cd` (повтор ревью T-68.2 HIGH-2)
             if len(words) != 2 or not os.path.isabs(words[1].value):
                 return False
@@ -827,6 +864,38 @@ def git_only(command: str, cwd: str | None = None) -> bool:
         elif head != "echo" and not _filter_reads_project([w.value for w in words[1:]], here):
             return False
     return True
+
+
+#: FB-33 30a (A1): доводка до пуша над потолком рабочей сессии — команды целиком, без прочих флагов
+_FINISH_EXACT = {
+    ("npm", "run", "build:css"),
+    ("uv", "run", "python", "scripts/preflight.py", "--fast"),
+}
+#: `uv run ruff <подкоманда>` → разрешённые флаги; остальное — пути
+_FINISH_RUFF = {"format": frozenset(), "check": frozenset({"--fix"})}
+
+
+def _finish_path(path: str, here: bool) -> bool:
+    """Путь `ruff`: простые символы, без `..`, не миграции (грабля «ruff format по явному пути миграций»);
+    абсолютный — внутри проекта, относительный — только при папке оболочки в проекте (§7.1 п. 11)."""
+    if path.startswith("-") or not _PLAIN_PATH.match(path):
+        return False
+    parts = path.split("/")
+    if ".." in parts or "migrations" in parts:
+        return False
+    return _inside_project(path) if os.path.isabs(path) else here
+
+
+def _finish_allowed(values: list[str], here: bool) -> bool:
+    """Одна команда доводки (слова уже разобраны `_Lexer`): `npm run build:css`,
+    `uv run python scripts/preflight.py --fast` (из папки проекта), `uv run ruff format|check [--fix] <пути>`."""
+    if tuple(values) in _FINISH_EXACT:
+        return here
+    if len(values) < 5 or values[:3] != ["uv", "run", "ruff"] or values[3] not in _FINISH_RUFF:
+        return False
+    flags = _FINISH_RUFF[values[3]]
+    paths = [v for v in values[4:] if v not in flags]
+    return bool(paths) and all(_finish_path(v, here) for v in paths)
 
 
 #: путь в аргументе фильтра: целиком, после `--опция=` или после склеенной короткой опции (`-f/…`)
@@ -914,6 +983,7 @@ _KINDS = (
     ("coord_over", "Координатор: отказ на запуск агентов"),
     ("junior", "Ревьюер на младшей модели"),
     ("worker_over", f"Рабочая сессия (кроме диспетчера): потолок {EXEC_SESSION_STOP // 1000} тыс."),
+    ("worker_near", f"Рабочая сессия: мягкий порог {EXEC_SESSION_WARN // 1000} тыс."),
 )
 
 
@@ -967,6 +1037,21 @@ def _decide(payload: dict):
     held = _worker_over(payload)
     if held:
         return held
+    found = _decide_rest(payload)
+    near = _worker_near(payload)
+    if not near:
+        return found
+    if not found:
+        return near
+    out = found[1]["hookSpecificOutput"]
+    if "permissionDecision" not in out:  # напоминание к заданию агента — вместе с порогом 30a
+        out["additionalContext"] = near[1]["hookSpecificOutput"]["additionalContext"] + (
+            "\n\n" + str(out.get("additionalContext") or "")
+        )
+    return found
+
+
+def _decide_rest(payload: dict):
     if payload.get("tool_name") in _EDIT_TOOLS:
         return None
     if payload.get("tool_name") in ("Agent", "Task"):
