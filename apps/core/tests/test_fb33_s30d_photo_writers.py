@@ -371,6 +371,9 @@ _WRITERS = {
     "_keep_fresh_cblock_photo": "переносит опубликованный адрес (28g), не ввод",
     "site_cblock_photo_edit": "патч фото: адрес своей загрузки, photo_url_ok (29c)",
     "_patch": "вложенная функция патча фото (site_cblock_photo_edit)",
+    # 30-ABR (вопрос 4): словари-литералы тоже запись — эти несут ссылки, не фото
+    "_read_cblock_fields": "сырые поля формы; правило — в _read_cblock_data (29c)",
+    "share_preview_issue": "ответ JSON со ссылкой предпросмотра, не фото",
 }
 
 
@@ -378,6 +381,43 @@ def _subscript_key(node):
     if isinstance(node, ast.Subscript) and isinstance(node.slice, ast.Constant):
         return node.slice.value
     return None
+
+
+def _writes_photo_key(node) -> bool:
+    """30-ABR (вопрос 4): запись ключа фото любым видом — `x["url"] = …` (и кортежем, `+=`,
+    с аннотацией), словарь-литерал `{"url": …}`, `.update(url=…)`, `.setdefault("url", …)`."""
+    if isinstance(node, ast.Assign):
+        for t in node.targets:
+            for tt in t.elts if isinstance(t, ast.Tuple) else [t]:
+                if _subscript_key(tt) in _PHOTO_KEYS:
+                    return True
+    if isinstance(node, (ast.AugAssign, ast.AnnAssign)):
+        return _subscript_key(node.target) in _PHOTO_KEYS
+    if isinstance(node, ast.Dict):
+        return any(isinstance(k, ast.Constant) and k.value in _PHOTO_KEYS for k in node.keys)
+    if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
+        if node.func.attr in ("update", "setdefault") and any(
+            kw.arg in _PHOTO_KEYS for kw in node.keywords
+        ):
+            return True
+        if node.func.attr == "setdefault" and node.args:
+            first = node.args[0]
+            return isinstance(first, ast.Constant) and first.value in _PHOTO_KEYS
+    return False
+
+
+def test_scanner_sees_every_write_form():
+    for src in (
+        'x["url"] = u',
+        'a, x["image"] = 1, u',
+        'x["url"] += u',
+        'x["url"]: str = u',
+        '{"hero_image": u}',
+        "x.update(url=u)",
+        'x.setdefault("image", u)',
+    ):
+        assert any(_writes_photo_key(n) for n in ast.walk(ast.parse(src))), src
+    assert not any(_writes_photo_key(n) for n in ast.walk(ast.parse('x["title"] = u')))
 
 
 def test_photo_url_writes_in_studio_views_are_known():
@@ -388,12 +428,8 @@ def test_photo_url_writes_in_studio_views_are_known():
         if not isinstance(fn, ast.FunctionDef):
             continue
         for node in ast.walk(fn):
-            if isinstance(node, ast.Assign):
-                for t in node.targets:
-                    targets = t.elts if isinstance(t, ast.Tuple) else [t]
-                    for tt in targets:
-                        if _subscript_key(tt) in _PHOTO_KEYS:
-                            found.setdefault(fn.name, node.lineno)
+            if _writes_photo_key(node):
+                found.setdefault(fn.name, node.lineno)
     unknown = {name: line for name, line in found.items() if name not in _WRITERS}
     # вложенные функции попадают и под внешнюю — внешняя обязана быть в списке
     assert not unknown, f"запись адреса фото вне известных писателей: {unknown}"
