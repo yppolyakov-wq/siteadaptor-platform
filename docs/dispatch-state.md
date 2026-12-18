@@ -475,3 +475,5 @@
 - Запущена 30-C `session_01L61ZS2eFoL7RgCaF8XfKYe` (30e, 30f). Затем 30-CR, затем 30-Z.
 - 11:11 30-C ОТЧЁТ: 30e @ f85035e (ced8936 замки; banners.clean_fields → keep_photo_url; ветка hero_s_image_url снята), передача b6f17ce (план §8). 30f не начат (мягкий порог 150 сработал — A2 работает). Ревьюеру: превью banners.safe_image_url показывает набранный внешний адрес после отказа. preflight без --base падает (нет origin/main).
 - Запущена 30-C2 `session_01L61ZS2D2VTCn3yRke32rqF` (30f). Затем 30-CR, 30-Z.
+- 11:21 30-C2 ОТЧЁТ: 30f @ deb2f9b (804fd79 замки, 8629d65 код, план §9). CI 9005259 SUCCESS (волны A+B). Dry-run на демо не гонялся.
+- Запущена 30-CR `session_01L61ZS2kgFLbxcEQdKw8KEj` (security/django/database/silent-failure по волне C + вопросы §9 + dry-run локально). Затем 30-Z (закрытие; ci_state.py в project-memory §3).
