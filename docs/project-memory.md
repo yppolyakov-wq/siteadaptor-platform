@@ -428,11 +428,14 @@ FB-33 стопка 23 (ответы владельца 2026-12-09, план `doc
   у `DatabaseScheduler` срабатывает сразу после первого деплоя — ДО него на сервере прогнать
   `python manage.py cleanup_cblock_orphans` (dry-run по умолчанию) и сверить число сирот; порог возраста файла —
   сутки и не меньше `SESSION_COOKIE_AGE` (+ сутки, 29-CR: фото из сессионного черновика); сбой — задача FAILURE.
-- **⚠️ Деплой стопок 29 и 30 — вместе (HIGH 30-CR, 2026-12-18).** В 29d (`main` `fd44349`) уборка брала из полей фото
-  реестра только `path`: баннер или перенесённый C-блок «Banner» с адресом `/media/cblock/…` (одно `url`) считался
-  сиротой — недельная задача `cleanup-cblock-orphans` могла удалить живое фото. Закрыто в 30-CR (`0832431`). Не
-  выкатывать 29 без 30; до деплоя на сервере — `python manage.py cleanup_cblock_orphans --dry-run` и сверка списка
-  сирот с живыми баннерами (адреса `/media/cblock/` в «Banner»/библиотеке баннеров); подозрительное — не `--apply`.
+- **⚠️ Стопка 29 уже на сервере, уборка `cblock/` отключена до деплоя 30 (HIGH 30-CR, 2026-12-18).** В 29d (`main`
+  `fd44349`) уборка брала из полей фото реестра только `path`: баннер или перенесённый C-блок «Banner» с адресом
+  `/media/cblock/…` (одно `url`) считался сиротой — недельная задача `cleanup-cblock-orphans` могла удалить живое фото.
+  Закрыто в 30-CR (`0832431`). 29 задеплоена 2026-12-18; задача `cleanup-cblock-orphans` отключена владельцем в БД
+  (`PeriodicTask.enabled=False`) до деплоя 30. После `deploy.sh` стопки 30 — `python manage.py cleanup_cblock_orphans
+  --dry-run`, сверка списка сирот с живыми баннерами (адреса `/media/cblock/` в «Banner»/библиотеке баннеров;
+  подозрительное — не `--apply`), затем включить задачу:
+  `docker compose --env-file .env.prod -f docker-compose.prod.yml --profile single exec -T web python manage.py shell -c "from django_celery_beat.models import PeriodicTask as P; P.objects.filter(name='cleanup-cblock-orphans').update(enabled=True)"`.
 - **CSP витрины (стопка 28, решения владельца 2026-12-14):** после деплоя 28a, если `CSP_REPORT_URI` в `.env.prod`
   не задан — задать адрес security-отчётов Sentry и собрать неделю отчётов; при чистых отчётах — включить
   `CSP_ENFORCE_STOREFRONT=1` (срез 28c; по умолчанию выкл., откат — тем же флагом без деплоя; кабинет — report-only).
