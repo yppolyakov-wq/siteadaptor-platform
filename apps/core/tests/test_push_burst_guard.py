@@ -179,3 +179,105 @@ def test_hook_registered_on_bash():
     hooks = json.loads(SETTINGS.read_text())["hooks"]["PreToolUse"]
     commands = [h["command"] for e in hooks if e["matcher"] == "Bash" for h in e["hooks"]]
     assert any("push-burst-guard.py" in c for c in commands)
+
+
+# --- FB-33 30b (A5): пуш в ветку стопки при красной верхушке — подсказка, не отказ -----------------
+
+
+def _module():
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("push_burst_guard_s30b", HOOK)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _main_out(mod, monkeypatch, capsys, command, cwd):
+    import io
+
+    payload = {"tool_name": "Bash", "tool_input": {"command": command}, "cwd": str(cwd)}
+    monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps(payload)))
+    mod.main()
+    out = capsys.readouterr().out.strip()
+    return json.loads(out) if out else None
+
+
+STACK = "claude/fb33-stack30"
+
+
+@pytest.fixture
+def stack_repo(tmp_path):
+    remote = tmp_path / "remote.git"
+    _git(tmp_path, "init", "-q", "--bare", str(remote))
+    work = tmp_path / "work"
+    _git(tmp_path, "init", "-q", "-b", STACK, str(work))
+    _git(work, "remote", "add", "origin", str(remote))
+    _commit(work, "apps/a.py")
+    _git(work, "push", "-q", "-u", "origin", STACK)
+    _commit(work, "apps/b.py")
+    return work
+
+
+def test_s30b_red_tip_of_a_stack_branch_gives_a_hint(stack_repo, monkeypatch, capsys):
+    mod = _module()
+    monkeypatch.setattr(mod, "tip_conclusion", lambda cwd, branch: "failure")
+    out = _main_out(mod, monkeypatch, capsys, f"git push -u origin {STACK}", stack_repo)
+    assert out and not _denied(out), out
+    text = out["hookSpecificOutput"]["additionalContext"]
+    assert "красн" in text and STACK in text and "починк" in text
+
+
+@pytest.mark.parametrize("state", ["success", None, "cancelled"])
+def test_s30b_green_or_unknown_tip_is_silent(stack_repo, monkeypatch, capsys, state):
+    mod = _module()
+    monkeypatch.setattr(mod, "tip_conclusion", lambda cwd, branch: state)
+    assert _main_out(mod, monkeypatch, capsys, f"git push -u origin {STACK}", stack_repo) is None
+
+
+def test_s30b_failing_ci_check_is_silent(stack_repo, monkeypatch, capsys):
+    mod = _module()
+
+    def boom(cwd, branch):
+        raise RuntimeError("gh недоступен")
+
+    monkeypatch.setattr(mod, "tip_conclusion", boom)
+    assert _main_out(mod, monkeypatch, capsys, f"git push -u origin {STACK}", stack_repo) is None
+
+
+def test_s30b_not_a_stack_branch_is_not_asked(repo, monkeypatch, capsys):
+    mod = _module()
+    asked = []
+    monkeypatch.setattr(
+        mod, "tip_conclusion", lambda cwd, branch: asked.append(branch) or "failure"
+    )
+    _commit(repo, "apps/b.py")
+    out = _main_out(mod, monkeypatch, capsys, f"git push origin {BRANCH}", repo)
+    assert not asked and "красн" not in json.dumps(out or {}, ensure_ascii=False)
+
+
+def test_s30b_ci_state_reads_the_last_completed_run_of_the_tip(monkeypatch):
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location(
+        "ci_state_s30b", ROOT / ".claude" / "hooks" / "ci_state.py"
+    )
+    ci = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(ci)
+    seen = {}
+
+    def fake_run(cmd, **kwargs):
+        seen["cmd"], seen["timeout"] = cmd, kwargs.get("timeout")
+        body = {"workflow_runs": [{"status": "completed", "conclusion": "failure"}]}
+        return subprocess.CompletedProcess(cmd, 0, stdout=json.dumps(body), stderr="")
+
+    monkeypatch.setattr(ci.subprocess, "run", fake_run)
+    assert ci.last_completed("abc123") == "failure"
+    assert "head_sha=abc123" in seen["cmd"][-1] and "status=completed" in seen["cmd"][-1]
+    assert seen["timeout"] <= 5
+    monkeypatch.setattr(
+        ci.subprocess,
+        "run",
+        lambda cmd, **kw: (_ for _ in ()).throw(subprocess.TimeoutExpired(cmd, 5)),
+    )
+    assert ci.last_completed("abc123") is None

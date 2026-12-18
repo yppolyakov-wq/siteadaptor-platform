@@ -584,3 +584,69 @@ def test_slice_po_change_runs_every_stack_po_block_lock():
     assert "apps/core/tests/test_fb33_s25_p0.py" in locks
     assert set(locks) <= set(p.pytest_targets) and "pytest" in p.steps
     assert not set(locks) & set(mod.slice_plan(["docs/a.md"]).pytest_targets)
+
+
+# --- FB-33 30b (A4): рендер-сторожа nonce/CSP — в срез при правке витрины и CSP -------------------
+# Стопка 28/29: правка `templates/storefront/**` и middleware CSP — срез сторожей nonce не брал,
+# красный — только на CI. §7.1 п. 1: тест вне `apps/` (`docs/**/tests/test_*.py`, куда над потолком
+# разрешён `Write`) срез не исполняет.
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "templates/storefront/_base.html",
+        "templates/storefront/partials/_x.html",
+        "templates/tenant/_base_dashboard.html",
+        "apps/core/middleware.py",
+        "apps/core/pagecache.py",
+    ],
+)
+def test_s30b_nonce_sources_take_every_nonce_guard(path):
+    mod = _mod()
+    targets = set(mod.slice_plan([path], exists=lambda p: True).pytest_targets)
+    missing = set(mod.NONCE_GUARDS) - targets
+    assert not missing, (path, missing)
+
+
+def test_s30b_unrelated_change_does_not_take_nonce_guards():
+    mod = _mod()
+    targets = set(mod.slice_plan(["apps/crm/services.py"]).pytest_targets)
+    assert not (set(mod.NONCE_GUARDS) - set(mod.SOURCE_SCANNERS)) & targets
+
+
+def test_s30b_nonce_guard_file_swallows_its_scanner_nodes():
+    mod = _mod()
+    targets = mod.slice_plan(["apps/core/middleware.py"]).pytest_targets
+    files = {t for t in targets if "::" not in t}
+    doubled = [t for t in targets if "::" in t and t.split("::")[0] in files]
+    assert not doubled, doubled
+
+
+def _nonce_test_files():
+    for path in sorted(ROOT.glob("apps/*/tests/test_*.py")):
+        if re.search(r"nonce", path.read_text(encoding="utf-8"), re.I):
+            yield str(path.relative_to(ROOT))
+
+
+def test_s30b_nonce_guard_registry_is_complete():
+    mod = _mod()
+    found = set(_nonce_test_files())
+    assert len(found) > 8, "детектор ослеп"
+    assert all("::" not in g for g in mod.NONCE_GUARDS), "реестр — по файлу (§7.1 п. 15)"
+    missing = sorted(found - set(mod.NONCE_GUARDS) - set(mod.NOT_NONCE_GUARDS))
+    assert not missing, (
+        "файл с nonce — в NONCE_GUARDS, иначе в NOT_NONCE_GUARDS с причиной: " + str(missing)
+    )
+    assert not set(mod.NONCE_GUARDS) & set(mod.NOT_NONCE_GUARDS)
+    assert all(why.strip() for why in mod.NOT_NONCE_GUARDS.values())
+    stale = sorted((set(mod.NONCE_GUARDS) | set(mod.NOT_NONCE_GUARDS)) - found)
+    assert not stale, "в реестре файл без nonce или несуществующий: " + str(stale)
+
+
+@pytest.mark.parametrize(
+    "path", ["docs/x/tests/test_a.py", "scripts/tests/test_b.py", "static/tests/test_c.py"]
+)
+def test_s30b_slice_runs_tests_only_under_apps(path):
+    targets = _mod().slice_plan([path], exists=lambda p: True).pytest_targets
+    assert not [t for t in targets if not t.startswith("apps/")], targets
