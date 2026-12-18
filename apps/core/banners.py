@@ -50,14 +50,23 @@ def _day(value):
 _SAFE_IMAGE_URL = re.compile(r"^(?:https?://|/(?!/))[^\s'\"()\\<>]*$")
 
 
-def clean_fields(raw: dict) -> dict:
+def clean_fields(raw: dict, *, stored_url: str | None = None) -> dict:
     """Сырые поля формы/переноса → значения модели. Та же санитизация, что у слайда
-    баннера главной; пустой баннер (ни фото, ни заголовка, ни текста) — ValueError."""
+    баннера главной; пустой баннер (ни фото, ни заголовка, ни текста) — ValueError.
+
+    FB-33 30e: `stored_url` — запись владельца (новый баннер — ""; правка — сохранённый адрес):
+    адрес фото — по единому правилу `siteconfig.keep_photo_url` (неизменённый сохранённый — как
+    есть, новый не свой — ValueError("url")). `None` — перенос сохранённых данных (слайды
+    `heroes[]`, C-блоки «Banner»): только чистка формата, сохранённое раньше не режем."""
     from apps.tenants import siteconfig
 
     raw = raw if isinstance(raw, dict) else {}
     image = raw.get("image") if isinstance(raw.get("image"), dict) else {}
     url = str(image.get("url") or "") if image else str(raw.get("image") or "")
+    if stored_url is not None:
+        url, refused = siteconfig.keep_photo_url(url, stored_url)
+        if refused:
+            raise ValueError("url")
     if not _SAFE_IMAGE_URL.match(url):
         url = ""  # адрес попадает в `style="background-image:url('…')"` — без кавычек и скобок
     starts, ends = _day(raw.get("starts")), _day(raw.get("ends"))
@@ -86,10 +95,12 @@ def clean_fields(raw: dict) -> dict:
 
 
 def create(raw: dict, *, sort_order: int | None = None, legacy_key: str = ""):
-    """Новый баннер. Порядок и ключ переноса задаёт только код (не форма владельца)."""
+    """Новый баннер. Порядок и ключ переноса задаёт только код (не форма владельца).
+    С `legacy_key` — перенос сохранённых данных; без него — запись владельца (правило адреса
+    фото, 30e)."""
     from apps.core.models import Banner
 
-    fields = clean_fields(raw)
+    fields = clean_fields(raw, stored_url=None if legacy_key else "")
     if sort_order is not None:
         fields["sort_order"] = max(0, int(sort_order))
     if legacy_key:
@@ -101,8 +112,9 @@ def create(raw: dict, *, sort_order: int | None = None, legacy_key: str = ""):
 
 def update(banner, raw: dict):
     """Правка баннера. Сменился текст основного языка — его переводы снимаются: иначе
-    сайт на других языках показывал бы прежний текст."""
-    fields = clean_fields(raw)
+    сайт на других языках показывал бы прежний текст. Адрес фото — правило записи (30e):
+    неизменённый сохранённый остаётся, новый не свой — ValueError("url")."""
+    fields = clean_fields(raw, stored_url=(banner.image or {}).get("url") or "")
     for base, overlay in _I18N_FIELDS:
         if fields.get(base, "") != getattr(banner, base):
             setattr(banner, overlay, {})

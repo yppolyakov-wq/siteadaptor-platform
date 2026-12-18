@@ -85,7 +85,9 @@ def test_26k_route_rule_closes_get_for_viewer(name):
 @pytest.mark.django_db
 def test_26k_views_refuse_viewer_directly(_urlconf):
     user = _viewer()
-    banner = banners.create({"title": "Herbsttee", "image": {"url": "/m/a.jpg", "path": "a.jpg"}})
+    banner = banners.create(
+        {"title": "Herbsttee", "image": {"url": "/media/a.jpg", "path": "a.jpg"}}
+    )
     assert banner_views.banner_new(_req(user=user)).status_code == 403
     assert banner_views.banner_delete(_req(user=user), pk=banner.pk).status_code == 403
     assert banner_views.banner_new._required_perm == "website.edit"

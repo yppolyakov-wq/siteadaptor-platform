@@ -1305,7 +1305,9 @@ def _delete_logo(request) -> None:
 
 
 def _hero_slide_from_post(request, existing_image: str = "") -> dict:
-    """M2: слайд баннера из формы — текст + опц. фото (файл приоритетнее URL)."""
+    """M2: слайд баннера из формы — текст + опц. фото файлом. FB-33 30e: поля адреса фото у слайда
+    шаблон не выводит — адрес из POST (`hero_s_image_url`) не читается: фото — сохранённое
+    слайда или своя загрузка (`save_product_image`)."""
     slide = {
         "image": existing_image,
         "title": request.POST.get("hero_s_title", "").strip(),
@@ -1322,7 +1324,6 @@ def _hero_slide_from_post(request, existing_image: str = "") -> dict:
         "click_all": bool(request.POST.get("hero_s_click_all")),
     }
     uploaded = request.FILES.get("hero_s_image")
-    url = request.POST.get("hero_s_image_url", "").strip()
     if uploaded:
         from django.core.exceptions import ValidationError
 
@@ -1332,8 +1333,6 @@ def _hero_slide_from_post(request, existing_image: str = "") -> dict:
             slide["image"] = save_product_image(uploaded, folder="hero")["url"]
         except ValidationError as exc:
             messages.error(request, "; ".join(exc.messages))
-    elif url:
-        slide["image"] = url
     return slide
 
 

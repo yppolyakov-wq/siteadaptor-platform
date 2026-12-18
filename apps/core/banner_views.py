@@ -197,11 +197,16 @@ def _save(request, banner):
                 _("Banner gespeichert, aber die Startseite ist voll – erst einen dort abwählen."),
             )
             return redirect("site-banner-edit", pk=banner.pk)
-        error = (
-            _("Bitte ein gültiges Datum eingeben.")
-            if str(exc) == "date"
-            else _("Ein Banner braucht ein Foto, eine Überschrift oder einen Text.")
-        )
+        if str(exc) == "date":
+            error = _("Bitte ein gültiges Datum eingeben.")
+        elif str(exc) == "url":
+            # FB-33 30e: новый адрес фото не из своих медиа — правило `siteconfig.keep_photo_url`
+            from apps.tenants import siteconfig
+
+            logger.info("banner photo url refused: %r", str(raw["image"].get("url"))[:200])
+            error = siteconfig.photo_url_note()
+        else:
+            error = _("Ein Banner braucht ein Foto, eine Überschrift oder einen Text.")
         if back:
             messages.error(request, error)
             return _back_to_schema(*back)
