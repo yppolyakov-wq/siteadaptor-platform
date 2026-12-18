@@ -436,3 +436,5 @@
 - 29-DR дополнение: d1a9ab2 — тест nonce события: причина json_script #sf-cd-plural (application/json), замок исключает блоки данных (правка теста, реализация верна).
 - 29-FX ОТЧЁТ: bee3afd (только доки). Задача 1 — дубль снят, вариант d1a9ab2 подтверждён, сторожа nonce согласованы. Security-ревью 25a6f08: CRIT/HIGH 0; MEDIUM 2 (site_sections hero_image и site_preview_draft без keep_photo_url = это 29h) + LOW → roadmap 29-G-review (стопка 30).
 - Запущена 29-Z `session_01L61ZS5Mr9R7AzoihnjWmuq` — закрытие (stack_report, §56, build-log, catalog, fb33-map, CLAUDE.md §3, project-memory, roadmap 29h→30). Затем CI верхушки → «своди».
+- 29-FX: 2842126 — строгое правило DATA_BLOCK_RE для сторожей nonce (только тесты).
+- 29-Z ОТЧЁТ: верхушка fd44349 (e4ae6c4 закрытие, merge 2842126, fd44349 §56). Миграций нет; эталоны не менялись; main 89ed039 внутри. stack_close ✓ (кроме «в main»). CI fd44349 — сторож; по зелёному — просить «своди».
