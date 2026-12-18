@@ -1275,6 +1275,11 @@
   код зовёт `on_commit(..., robust=True)` (28h: сигнал кэша витрины на создании бизнеса) — подмена принимает
   сигнатуру Django (`fn, using=None, robust=False` / `**kwargs`), лучше `django_capture_on_commit_callbacks` · посл. 2026-12-15.
 
+- Два сторожа одного правила вне сети `preflight --slice`: правка `templates/storefront/` не гоняет рендер-сторож nonce
+  в `apps/events` (`test_fb33_e1_review_fixes`), а у него было своё исключение блоков данных (только `ld+json`) — json_script
+  `#sf-cd-plural` (29e) дал 4 красных CI подряд. Сторожа одного правила — одним правилом (`DATA_BLOCK_RE`, 29-FX) и в списке
+  `--slice`; на красную верхушку срезы не пушить (T-69.1) · посл. 2026-12-18.
+
 ## SEC волны 1–4 (2026-11-02)
 - `StateMachine.apply` теперь в `atomic` с блокировкой строки: любой `.delay()` в `on_transition`
   без `transaction.on_commit` может уйти воркеру ДО коммита и прочитать старый статус.
