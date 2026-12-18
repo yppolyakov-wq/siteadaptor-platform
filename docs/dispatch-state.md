@@ -473,3 +473,5 @@
 - Запущена 30-ABR `session_01L61ZS5p1G63dbL3cmFcAf7`: шаг 0 граф fb33-map, ревью A+B (django/security/code/silent-failure), CRIT/HIGH чинить. Волна C — после ABR (пересечение по siteconfig).
 - 10:59 30-ABR ОТЧЁТ: верхушка a153ec8 (e60a5e1, 03e6e25 замки; 10059da правки; a153ec8 roadmap). HIGH 3 исправлены (Banner C-блок в PHOTO_URL_BLOCKS; use_page_template сверка со всем конфигом; мягкий порог 150 не срабатывал — _sizes схлопывает). MEDIUM 4 + LOW 2 исправлены. В 30e: hero_s_image_url (_hero_slide_from_post), banners.clean_fields/_SAFE_IMAGE_URL. Roadmap 30-AB-review-medium (7), -low (11). CI a153ec8 — сторож.
 - Запущена 30-C `session_01L61ZS2eFoL7RgCaF8XfKYe` (30e, 30f). Затем 30-CR, затем 30-Z.
+- 11:11 30-C ОТЧЁТ: 30e @ f85035e (ced8936 замки; banners.clean_fields → keep_photo_url; ветка hero_s_image_url снята), передача b6f17ce (план §8). 30f не начат (мягкий порог 150 сработал — A2 работает). Ревьюеру: превью banners.safe_image_url показывает набранный внешний адрес после отказа. preflight без --base падает (нет origin/main).
+- Запущена 30-C2 `session_01L61ZS2D2VTCn3yRke32rqF` (30f). Затем 30-CR, 30-Z.
