@@ -471,3 +471,5 @@
 - 10:45 CI 78e277c FAILURE: test_work_map — граф fb33-map устарел (P0 без --graph); на a25ca54 тоже. Задача передана 30-B (коммит work_map.py --graph). 30c запушен a25ca54.
 - 10:47 30-B ОТЧЁТ: 30c (4297d99→a25ca54 photo_url_ok), 30d (857a42b→51e77f4 guard_photo_urls, писатели Студии). Граф fb33-map НЕ починен. 5 вопросов ревьюеру (banner C-блок вне PHOTO_URL_BLOCKS, heroes по позиции, новые C-блоки черновика, AST-сканер, placeholder).
 - Запущена 30-ABR `session_01L61ZS5p1G63dbL3cmFcAf7`: шаг 0 граф fb33-map, ревью A+B (django/security/code/silent-failure), CRIT/HIGH чинить. Волна C — после ABR (пересечение по siteconfig).
+- 10:59 30-ABR ОТЧЁТ: верхушка a153ec8 (e60a5e1, 03e6e25 замки; 10059da правки; a153ec8 roadmap). HIGH 3 исправлены (Banner C-блок в PHOTO_URL_BLOCKS; use_page_template сверка со всем конфигом; мягкий порог 150 не срабатывал — _sizes схлопывает). MEDIUM 4 + LOW 2 исправлены. В 30e: hero_s_image_url (_hero_slide_from_post), banners.clean_fields/_SAFE_IMAGE_URL. Roadmap 30-AB-review-medium (7), -low (11). CI a153ec8 — сторож.
+- Запущена 30-C `session_01L61ZS2eFoL7RgCaF8XfKYe` (30e, 30f). Затем 30-CR, затем 30-Z.
