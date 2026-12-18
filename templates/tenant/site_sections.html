@@ -31,7 +31,7 @@
           <textarea id="intro_{{ a.key }}" name="intro_{{ a.key }}" rows="2"
                     class="ui-input mb-3">{{ a.intro }}</textarea>
           <label class="block text-sm font-medium mb-1" for="hero_{{ a.key }}">{% trans "Banner image URL" %}</label>
-          <input id="hero_{{ a.key }}" name="hero_{{ a.key }}" type="text" value="{{ a.hero_image }}"
+          <input id="hero_{{ a.key }}" name="hero_{{ a.key }}" type="text" value="{{ a.hero_image }}" maxlength="500"
                  placeholder="https://…/banner.jpg"
                  class="ui-input mb-3">
           {# Фидбэк 2026-07-28: кнопка прямо на слайдере обложки (пусто = «Discover» вниз). #}

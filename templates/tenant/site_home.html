@@ -351,7 +351,7 @@
                     {% text_draft_button "hero" None content_loc %}
                     <label class="block text-sm">
                       <span class="block font-medium mb-1">{% trans "Banner background image (URL)" %}</span>
-                      <input type="text" name="hero_image" value="{{ config.hero_image }}" placeholder="https://…" class="ui-input">
+                      <input type="text" name="hero_image" value="{{ config.hero_image }}" maxlength="500" placeholder="{% trans 'Image URL' %}" class="ui-input">
                     </label>
                     {% comment %}M2/M3: слайды и обложки — мультипарт-формы ВНЕ #home-form (области медиа).{% endcomment %}
                     <div class="flex items-center gap-2 flex-wrap">

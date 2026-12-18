@@ -773,7 +773,7 @@ def test_draft_endpoint_includes_hero_image_and_quick_add():
         name="DW11",
         site_config={"hero_image": "https://cdn.example/alt.jpg", "quick_add": True},
     )
-    body = json.dumps({"hero_image": "https://cdn.example/neu.jpg", "quick_add": False})
+    body = json.dumps({"hero_image": "/media/hero/neu.jpg", "quick_add": False})
     req = _session(
         RequestFactory().post(
             "/dashboard/site/preview/draft/", body, content_type="application/json"
@@ -784,5 +784,5 @@ def test_draft_endpoint_includes_hero_image_and_quick_add():
 
     assert views.site_preview_draft(req).status_code == 204
     draft = req.session["site_preview_draft"]
-    assert draft["hero_image"] == "https://cdn.example/neu.jpg"
+    assert draft["hero_image"] == "/media/hero/neu.jpg"
     assert draft["quick_add"] is False

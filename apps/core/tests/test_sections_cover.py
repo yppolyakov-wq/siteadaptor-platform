@@ -73,7 +73,7 @@ def test_sections_view_saves_cover_and_keeps_teaser_overrides():
         "/dashboard/site/sections/",
         {
             "intro_catalog": "  Willkommen  ",
-            "hero_catalog": "/m/banner.jpg",
+            "hero_catalog": "/media/banner.jpg",
             "btn_label_catalog": "Zur Karte",
             "btn_url_catalog": "/sortiment/",
         },
@@ -85,7 +85,7 @@ def test_sections_view_saves_cover_and_keeps_teaser_overrides():
     resp = views.sections_view(req)
     assert resp.status_code == 302
     cat = siteconfig.normalize(tenant.site_config)["archetypes"]["catalog"]
-    assert cat["intro"] == "Willkommen" and cat["hero_image"] == "/m/banner.jpg"
+    assert cat["intro"] == "Willkommen" and cat["hero_image"] == "/media/banner.jpg"
     assert cat["button_label"] == "Zur Karte" and cat["button_url"] == "/sortiment/"
     # оверрайды тизера из S2 не затёрты
     assert cat["label"] == "Speisekarte" and cat["hidden"] is True

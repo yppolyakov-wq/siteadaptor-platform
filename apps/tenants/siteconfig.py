@@ -803,6 +803,71 @@ def keep_photo_url(sent, stored) -> tuple[str, bool]:
     return old, True
 
 
+def _cblocks_by_id(cfg: dict) -> dict:
+    """id → данные C-блока по `sections` и всем хостам `page_blocks` (блок, перенесённый между
+    хостами, сохраняет id)."""
+    out: dict = {}
+    lists = [cfg.get("sections")]
+    pages = cfg.get("page_blocks")
+    if isinstance(pages, dict):
+        lists.extend(pages.values())
+    for blocks in lists:
+        for b in blocks if isinstance(blocks, list) else ():
+            if (
+                isinstance(b, dict)
+                and isinstance(b.get("id"), str)
+                and isinstance(b.get("data"), dict)
+            ):
+                out.setdefault(b["id"], b["data"])
+    return out
+
+
+def guard_photo_urls(new: dict, old: dict) -> list[str]:
+    """FB-33 30d (29h): правило записи адреса фото (`keep_photo_url`/`check_photo_url`) на всём
+    конфиге — для писателей, кладущих чужой снимок целиком (черновик Студии, шаблон страницы,
+    откат версии). Ключи: `hero_image`, `archetypes[*].hero_image`, `heroes[*].image` (по позиции —
+    у слайдов нет id), `url` фото C-блоков `sections` и `page_blocks[*]` (по id). Отклонённое
+    заменяется значением `old` того же места (нет — пусто). Меняет `new` на месте; возвращает
+    места отказов (для INFO-лога, одно предупреждение — на вызывающем)."""
+    refused: list[str] = []
+    old = old if isinstance(old, dict) else {}
+
+    def _keep(holder, key, stored, where):
+        if not isinstance(holder, dict) or not isinstance(holder.get(key), str):
+            return
+        holder[key], bad = keep_photo_url(holder[key], stored)
+        if bad:
+            refused.append(where)
+
+    _keep(new, "hero_image", old.get("hero_image"), "hero_image")
+    old_arch = old.get("archetypes") if isinstance(old.get("archetypes"), dict) else {}
+    arch = new.get("archetypes")
+    for key, item in arch.items() if isinstance(arch, dict) else ():
+        stored = old_arch.get(key)
+        stored = stored.get("hero_image") if isinstance(stored, dict) else ""
+        _keep(item, "hero_image", stored, f"archetypes.{key}.hero_image")
+    old_heroes = old.get("heroes") if isinstance(old.get("heroes"), list) else []
+    heroes = new.get("heroes")
+    for i, item in enumerate(heroes if isinstance(heroes, list) else ()):
+        stored = old_heroes[i] if i < len(old_heroes) else None
+        stored = stored.get("image") if isinstance(stored, dict) else ""
+        _keep(item, "image", stored, f"heroes.{i}.image")
+    old_blocks = _cblocks_by_id(old)
+    lists = [("sections", new.get("sections"))]
+    pages = new.get("page_blocks")
+    if isinstance(pages, dict):
+        lists.extend((f"page_blocks.{host}", blocks) for host, blocks in pages.items())
+    for where, blocks in lists:
+        for b in blocks if isinstance(blocks, list) else ():
+            if not isinstance(b, dict) or not isinstance(b.get("data"), dict):
+                continue
+            data, bad = check_photo_url(b.get("key"), b["data"], old_blocks.get(b.get("id")))
+            if bad:
+                b["data"] = data
+                refused.append(f"{where}.{b.get('id')}")
+    return refused
+
+
 def photo_url_note():
     from django.utils.translation import gettext
 

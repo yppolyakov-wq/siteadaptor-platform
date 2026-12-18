@@ -2660,6 +2660,13 @@ def home_builder_view(request):
                     "data": copy.deepcopy(tpl["data"]),
                     "id": inserted_id,
                 }
+                # FB-33 30d (29h, решение §3 п. 1): шаблон мог сохраниться до 29c с внешним
+                # адресом фото — вставка не переносит его (пусто + «Ungültige URL.»)
+                new_block["data"], photo_refused = siteconfig.check_photo_url(
+                    tpl["key"], new_block["data"], None
+                )
+                if photo_refused:
+                    messages.warning(request, siteconfig.photo_url_note())
                 if tpl["key"] == "textpage":
                     # FB-33 M3-3d (ревью): страница шаблона на этой странице может не
                     # годиться (удалена, это она сама) — снимаем и говорим об этом
@@ -2707,7 +2714,12 @@ def home_builder_view(request):
             cfg = siteconfig.normalize(request.tenant.site_config)
             ptpls = dict(cfg.get("page_templates") or {})
             if verb == "use_page_template" and ident in ptpls:
+                current = {"sections": cfg.get("sections")}
                 cfg["sections"] = copy.deepcopy(ptpls[ident]["sections"])
+                # FB-33 30d (29h): внешний адрес фото из шаблона не переносится — фото блока
+                # с тем же id как сейчас, иначе пусто (решение §3 п. 1)
+                if siteconfig.guard_photo_urls(cfg, current):
+                    messages.warning(request, siteconfig.photo_url_note())
                 messages.success(request, _("Page template applied."))
             elif verb == "delete_page_template" and ident in ptpls:
                 ptpls.pop(ident)
@@ -2791,6 +2803,16 @@ def home_builder_view(request):
                     )
                 else:
                     target = migrated
+                # FB-33 30d (29h): откат — запись нового значения: внешний адрес фото версии не
+                # переносится (текущее фото того же места, нет — пусто; решение §3 п. 1)
+                photo_refused = siteconfig.guard_photo_urls(target, cfg)
+                if photo_refused:
+                    logging.getLogger(__name__).info(
+                        "restore_version: photo urls not restored for %s: %s",
+                        request.tenant.schema_name,
+                        photo_refused,
+                    )
+                    messages.warning(request, siteconfig.photo_url_note())
                 current_snap = {k: v for k, v in cfg.items() if k != "history"}
                 target["history"] = [
                     {"ts": timezone.now().isoformat(), "config": current_snap}
@@ -4304,6 +4326,17 @@ def site_preview_draft(request):
             # пустым FAQ, и Save стёр бы вопросы)
             _parsed.pop("faq", None)
         cfg.update(_parsed)
+    # FB-33 30d (29h, решение §3 п. 3): адреса фото черновика — то же правило записи, что у Save;
+    # отказ молча (автосейв без сообщений, причину покажет Save) — опубликованное значение места
+    photo_refused = siteconfig.guard_photo_urls(
+        cfg, siteconfig.normalize(request.tenant.site_config)
+    )
+    if photo_refused:
+        logging.getLogger(__name__).info(
+            "studio preview draft: photo urls refused for %s: %s",
+            request.tenant.schema_name,
+            photo_refused,
+        )
     # STU-19a: the draft must show cabinet-owned settings as stored (no-op until 19e).
     from apps.core import page_settings
 
@@ -4434,7 +4467,12 @@ def site_cblock_photo_edit(request):
         logging.getLogger(__name__).error(
             "studio: stored cblock photo url refused by photo_url_ok: %r", ref["url"][:200]
         )
-        delete_stored_image(ref)
+        try:
+            delete_stored_image(ref)
+        except Exception:  # noqa: BLE001 — 29-B-review-low (5): сбой хранилища — лог, ответ прежний
+            logging.getLogger(__name__).exception(
+                "studio: refused cblock photo not deleted: %r", ref.get("path")
+            )
         return JsonResponse({"error": _("Ungültige URL.")}, status=400)
 
     def _patch(cfg_dict) -> bool:
@@ -4668,11 +4706,16 @@ def sections_view(request):
             return redirect("site-sections")
         config = siteconfig.normalize(request.tenant.site_config)
         arch = dict(config.get("archetypes") or {})
+        cover_refused = False
         for spec in storefront.cover_specs(request.tenant):
             key = spec["key"]
             cur = dict(arch.get(key) or {})
             cur["intro"] = request.POST.get(f"intro_{key}", "").strip()
-            cur["hero_image"] = request.POST.get(f"hero_{key}", "").strip()
+            # FB-33 30d (29-G-review (1)): обложка — только свои фото (одно правило записи)
+            cur["hero_image"], refused = siteconfig.keep_photo_url(
+                request.POST.get(f"hero_{key}", ""), cur.get("hero_image")
+            )
+            cover_refused = cover_refused or refused
             # Фидбэк 2026-07-28: кнопка на слайдере обложки (пусто = дефолт «Discover»).
             cur["button_label"] = request.POST.get(f"btn_label_{key}", "").strip()
             cur["button_url"] = request.POST.get(f"btn_url_{key}", "").strip()
@@ -4680,6 +4723,8 @@ def sections_view(request):
         config["archetypes"] = arch
         request.tenant.site_config = siteconfig.normalize(config)
         request.tenant.save(update_fields=["site_config", "updated_at"])
+        if cover_refused:
+            messages.warning(request, siteconfig.photo_url_note())
         messages.success(request, _("Gespeichert."))
         return redirect("site-sections")
 

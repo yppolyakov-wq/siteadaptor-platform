@@ -76,14 +76,14 @@ def test_guard_photo_urls_covers_every_photo_key():
         "archetypes": {"catalog": {"hero_image": "/media/a.jpg"}},
         "heroes": [{"image": "/media/s.jpg"}],
         "sections": [_img("b1", "/media/b1.jpg")],
-        "page_blocks": {"/termin/": [_img("p1", "/media/p1.jpg")]},
+        "page_blocks": {"catalog": [_img("p1", "/media/p1.jpg")]},
     }
     new = {
         "hero_image": EVIL,
         "archetypes": {"catalog": {"hero_image": EVIL}, "events": {"hero_image": EVIL}},
         "heroes": [{"image": EVIL}, {"image": EVIL}],
         "sections": [_img("b1", EVIL), _img("b2", EVIL), _img("b3", OWN)],
-        "page_blocks": {"/termin/": [_img("p1", EVIL)]},
+        "page_blocks": {"catalog": [_img("p1", EVIL)]},
     }
     refused = siteconfig.guard_photo_urls(new, old)
     assert refused
@@ -92,7 +92,7 @@ def test_guard_photo_urls_covers_every_photo_key():
     assert new["archetypes"]["events"]["hero_image"] == ""
     assert [h["image"] for h in new["heroes"]] == ["/media/s.jpg", ""]
     assert [b["data"]["url"] for b in new["sections"]] == ["/media/b1.jpg", "", OWN]
-    assert new["page_blocks"]["/termin/"][0]["data"]["url"] == "/media/p1.jpg"
+    assert new["page_blocks"]["catalog"][0]["data"]["url"] == "/media/p1.jpg"
 
 
 def test_guard_photo_urls_keeps_unchanged_stored_external():
@@ -146,21 +146,21 @@ def test_draft_refuses_foreign_cblock_photo_in_sections_and_page_blocks():
         slug="s30dd3",
         name="D3",
         site_config={
-            "sections": [_img("b1", "/media/b1.jpg")],
-            "page_blocks": {"/termin/": [_img("p1", "/media/p1.jpg")]},
+            "sections": [_img("b1", "/media/b1.jpg"), _img("b3", "")],
+            "page_blocks": {"catalog": [_img("p1", "/media/p1.jpg")]},
         },
     )
     draft = _draft(
         tenant,
         {
-            "sections": [_img("b1", EVIL), _img("b2", EVIL)],
-            "page_blocks": {"/termin/": [_img("p1", EVIL), _img("p2", OWN)]},
+            "sections": [_img("b1", EVIL), _img("b2", EVIL), _img("b3", OWN)],
+            "page_blocks": {"catalog": [_img("p1", EVIL)]},
         },
     )
     assert _block(draft, "b1")["data"]["url"] == "/media/b1.jpg"
     assert (_block(draft, "b2") or {"data": {"url": ""}})["data"]["url"] == ""
     assert _block(draft, "p1")["data"]["url"] == "/media/p1.jpg"
-    assert _block(draft, "p2")["data"]["url"] == OWN
+    assert _block(draft, "b3")["data"]["url"] == OWN
 
 
 # --- 2. обложки разделов ---------------------------------------------------------------
@@ -263,7 +263,7 @@ def test_restore_version_does_not_carry_foreign_photos():
         "archetypes": {"catalog": {"hero_image": EVIL}},
         "heroes": [{"image": EVIL, "title": "S"}],
         "sections": [_img("b1", EVIL), _img("b2", OWN)],
-        "page_blocks": {"/termin/": [_img("p1", EVIL)]},
+        "page_blocks": {"catalog": [_img("p1", EVIL)]},
     }
     tenant = TenantFactory(
         schema_name="public",
