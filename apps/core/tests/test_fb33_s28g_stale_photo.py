@@ -82,13 +82,13 @@ def test_save_from_stale_tab_keeps_photo_patched_elsewhere(btype, caplog):
 
 def test_save_manual_url_edit_in_this_tab_wins():
     tenant = _tenant()
-    cfg = _post_builder(tenant, _save_post("ph1", "image", "/manual.jpg", "/old.jpg"))
-    assert _url(cfg) == "/manual.jpg"
+    cfg = _post_builder(tenant, _save_post("ph1", "image", "/media/manual.jpg", "/old.jpg"))
+    assert _url(cfg) == "/media/manual.jpg"
     # и при чужом фото: явная правка владельца в этой вкладке — его решение
     tenant = _tenant(bid="ph2")
     _set_published_url(tenant, "/new.jpg", bid="ph2")
-    cfg = _post_builder(tenant, _save_post("ph2", "image", "/manual.jpg", "/old.jpg"))
-    assert _url(cfg, "ph2") == "/manual.jpg"
+    cfg = _post_builder(tenant, _save_post("ph2", "image", "/media/manual.jpg", "/old.jpg"))
+    assert _url(cfg, "ph2") == "/media/manual.jpg"
 
 
 def test_save_without_url0_keeps_old_behaviour():
@@ -165,9 +165,9 @@ def test_autosave_ignores_manual_db_draft_photo_of_published_block():
 def test_autosave_manual_edit_wins():
     tenant = _tenant()
     _set_published_url(tenant, "/new.jpg")
-    req = _draft_req(tenant, _draft_body("/manual.jpg", "/old.jpg"))
+    req = _draft_req(tenant, _draft_body("/media/manual.jpg", "/old.jpg"))
     views.site_preview_draft(req)
-    assert _url(req.session["site_preview_draft"]) == "/manual.jpg"
+    assert _url(req.session["site_preview_draft"]) == "/media/manual.jpg"
 
 
 # ---- форма и клиент --------------------------------------------------------------------------

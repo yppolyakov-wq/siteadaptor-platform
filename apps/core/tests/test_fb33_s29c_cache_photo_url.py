@@ -227,7 +227,7 @@ def test_stale_photo_log_names_schema_and_both_urls(caplog):
 
 @pytest.mark.parametrize(
     "url",
-    ["", "/media/cblock/a.jpg", "/static/demo/photos/x.webp", "/old.jpg"],
+    ["", "/media/cblock/a.jpg", "/static/demo/photos/x.webp", "/medien/demo.svg"],
 )
 def test_own_photo_urls_are_accepted(url):
     assert siteconfig.photo_url_ok(url) is True
@@ -243,6 +243,7 @@ def test_own_photo_urls_are_accepted(url):
         "javascript:alert(1)",
         "data:image/gif;base64,R0lGOD",
         "media/a.jpg",
+        "/old.jpg",  # 30c: свой путь — только под префиксами медиа
         "/media/" + "a" * 600 + ".jpg",
     ],
 )

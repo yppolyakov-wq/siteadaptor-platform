@@ -265,10 +265,10 @@ def test_studio_caps_and_maxlength():
     data = views._read_cblock_data(post, "b1", "button", notes)
     assert len(data["label"]) == 200 and len(data["url"]) == 500 and notes
     post = QueryDict(mutable=True)
-    post.update({"cb_b2_caption": "C" * 300, "cb_b2_url": "/i.jpg"})
+    post.update({"cb_b2_caption": "C" * 300, "cb_b2_url": "/media/i.jpg"})
     notes = []
     data = views._read_cblock_data(post, "b2", "image", notes)
-    assert len(data["caption"]) == 200 and data["url"] == "/i.jpg" and notes
+    assert len(data["caption"]) == 200 and data["url"] == "/media/i.jpg" and notes
     row = (TEMPLATES / "_cb_row.html").read_text()
     caps = siteconfig.CBLOCK_INPUT_CAPS
     assert f'_label" value="{{{{ b.data.label }}}}" maxlength="{caps["button"]["label"]}"' in row

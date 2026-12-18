@@ -15,6 +15,7 @@ site_config = {
 
 import logging
 import re
+import time
 import unicodedata
 import uuid
 from functools import cache
@@ -681,6 +682,36 @@ PHOTO_URL_MAX = 500
 PHOTO_URL_BLOCKS = ("image", "image_text", "text")
 
 
+#: FB-33 30c (29-B-review-low (6)): WARNING «хранилище без адресов» — раз в окно (секунд), не на
+#: каждый вызов. Отметка модульная — окно на процесс (по одному сообщению на воркер; §7.1 п. 21).
+_LOG_EVERY = 300
+_storage_warned_at = 0.0
+#: FB-33 30c: свой путь фото — только под этими префиксами (плюс `MEDIA_URL`/`STATIC_URL` путём).
+_OWN_PHOTO_PREFIXES = ("/medien/",)
+#: Кодировки, которые браузер или прокси читают как разделитель пути — отказ в любом регистре.
+_PHOTO_PATH_ESCAPES = ("%2f", "%5c")
+
+
+def _own_photo_prefixes() -> tuple[str, ...]:
+    from django.conf import settings
+
+    found = [
+        p
+        for p in (getattr(settings, "MEDIA_URL", ""), getattr(settings, "STATIC_URL", ""))
+        if isinstance(p, str) and p.startswith("/") and not p.startswith("//") and p != "/"
+    ]
+    return tuple(p if p.endswith("/") else p + "/" for p in found) + _OWN_PHOTO_PREFIXES
+
+
+def _photo_path_safe(path: str) -> bool:
+    """Путь без `\\`, `%2f`, `%5c` и без сегментов `.`/`..` (с `%2e` любого регистра) — их браузер
+    сворачивает или читает как разделитель, и префикс медиа перестаёт что-либо значить."""
+    low = path.lower()
+    if "\\" in path or any(esc in low for esc in _PHOTO_PATH_ESCAPES):
+        return False
+    return not any(seg in ("..", ".") for seg in low.replace("%2e", ".").split("/"))
+
+
 def _storage_origin() -> tuple[str, str, str] | None:
     """(схема, хост, путь-префикс) адресов хранилища медиа, если оно отдаёт абсолютные адреса (S3),
     иначе None. Префикс — путь до имени файла (29-BR: у path-style S3 хост общий для всех клиентов,
@@ -693,7 +724,11 @@ def _storage_origin() -> tuple[str, str, str] | None:
     try:
         probe = urlsplit(default_storage.url(name))
     except Exception:  # noqa: BLE001 — хранилище без адресов: только свой хост
-        log.warning("photo url check: storage url unavailable", exc_info=True)
+        global _storage_warned_at
+        now = time.monotonic()
+        if not _storage_warned_at or now - _storage_warned_at >= _LOG_EVERY:
+            _storage_warned_at = now
+            log.warning("photo url check: storage url unavailable", exc_info=True)
         return None
     if not (probe.scheme and probe.netloc):
         return None
@@ -703,8 +738,8 @@ def _storage_origin() -> tuple[str, str, str] | None:
 
 
 def photo_url_ok(url) -> bool:
-    """FB-33 29c: адрес фото C-блока при ЗАПИСИ — только свои медиа: путь своего хоста (`/…`, не
-    `//…` и не `/\\…` — протокол-относительный адрес чужого хоста) или `https` хоста хранилища
+    """FB-33 29c/30c: адрес фото при ЗАПИСИ — только свои медиа: путь своего хоста под префиксом медиа
+    (`MEDIA_URL`/`STATIC_URL` путём, `/medien/`; не `//…` и не `\\`) или `https` хоста хранилища
     (S3); пустой — «без фото». Потолок `PHOTO_URL_MAX`. Внешний пиксель-трекер на витрине не
     проходит. Сохранённое раньше не трогаем — решает вызывающий (`check_photo_url`)."""
     from urllib.parse import urlsplit
@@ -716,22 +751,28 @@ def photo_url_ok(url) -> bool:
         return True
     if len(url) > PHOTO_URL_MAX or any(ch.isspace() or ord(ch) < 32 for ch in url):
         return False
-    if url.startswith("/"):
-        return not url.startswith(("//", "/\\"))
-    origin = _storage_origin()
-    if origin is None or "\\" in url:  # `\` браузер читает как `/` — путь вне префикса
+    if "\\" in url:  # `\` браузер читает как `/` — путь вне префикса (обе ветки)
         return False
     try:
         parts = urlsplit(url)
     except ValueError:
         return False
+    # 30c (§7.1 п. 2): обход префикса сегментами `..`/`.` и кодировками — до сверки, в обеих ветках
+    if not _photo_path_safe(parts.path):
+        return False
+    if url.startswith("/"):
+        if url.startswith("//") or parts.scheme or parts.netloc:
+            return False
+        path = parts.path
+        return any(path.startswith(p) and len(path) > len(p) for p in _own_photo_prefixes())
+    origin = _storage_origin()
+    if origin is None:
+        return False
     scheme, host, prefix = origin
     if (scheme, parts.scheme.lower(), parts.netloc.lower()) != ("https", "https", host):
         return False
-    # 29-BR (security HIGH): свой бакет, а не любой на общем хосте; `..`/`%2e` браузер сворачивает
+    # 29-BR (security HIGH): свой бакет, а не любой на общем хосте
     path = parts.path
-    if any(seg in ("..", ".") for seg in path.lower().replace("%2e", ".").split("/")):
-        return False
     return path.startswith(prefix) and len(path) > len(prefix)
 
 
