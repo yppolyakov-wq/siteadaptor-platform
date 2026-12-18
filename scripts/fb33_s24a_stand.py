@@ -25,7 +25,12 @@
   `text-gray-600` на кремовом фоне Look ≥ 4,5:1 (`low_contrast`), цена «free» карточки не светлее;
   поле поиска шапки названо (`aria-label`, не только placeholder);
 * 24e — корзина с товаром: ✕, «Apply» ≥ 44px, эмодзи строк скрыты («+ Add more» и 🛒 — охраняемые
-  эталоны fb31p5, остаток 24e-guarded).
+  эталоны fb31p5, остаток 24e-guarded);
+* 29f (6) — шапка группы акций (`templates/storefront/promo_group/_header.html`) магазина: группы
+  `Stand-Countdown` (шапка «Countdown», сегментный отсчёт), `Stand-Prospekt` и `Stand-Standard` из
+  `SETUP_CODE`; `/aktionen/?gruppe=…` — шапка `[data-group-head]` с названием группы, без JS — срок
+  `[data-cd-nojs]` «bis дд.мм. ЧЧ:ММ» (год — только не текущий, 29e), с JS — сегмент дней заполнен; без гор.
+  скролла и `a11y_check`.
 """
 
 from __future__ import annotations
@@ -52,6 +57,24 @@ with schema_context("touren"):
             Event.objects.get_or_create(tour=tour, title=f"{country} {days}", defaults=dict(
                 status=Event.STATUS_PUBLISHED, price_cents=149000,
                 starts_at=timezone.now() + timezone.timedelta(days=days)))
+# 29f (6): три группы акций магазина — шапки «Countdown», «Prospekt» и обычная (promo_group/_header.html)
+from apps.tenants.models import Tenant
+shop = Tenant.objects.get(schema_name="shop")
+cfg = dict(shop.site_config or {})
+cfg["promo_groups"] = {**(cfg.get("promo_groups") or {}),
+                       "Stand-Countdown": "countdown", "Stand-Prospekt": "prospekt"}
+shop.disabled_modules = [m for m in (shop.disabled_modules or []) if m != "promotions"]
+shop.site_config = cfg
+shop.save(update_fields=["site_config", "disabled_modules"])
+with schema_context("shop"):
+    from apps.promotions.models import Promotion
+    Promotion.all_objects.filter(title__de__startswith="S24A ").delete()
+    now = timezone.now()
+    for i, group in enumerate(("Stand-Countdown", "Stand-Countdown", "Stand-Prospekt", "Stand-Standard")):
+        Promotion.objects.create(title={"de": f"S24A {group} {i}"}, status="active",
+            promo_type="discount", discount_percent=10 + i, group=group,
+            starts_at=now - timezone.timedelta(days=1),
+            ends_at=now + timezone.timedelta(days=3, hours=4 + i), show_countdown=True)
 print("READY")
 """
 
@@ -228,6 +251,55 @@ def contrast_26j(rep, page, tag, js):
             )
 
 
+GROUPS = (
+    ("Stand-Countdown", "countdown"),
+    ("Stand-Prospekt", "prospekt"),
+    ("Stand-Standard", "standard"),
+)
+DEADLINE_RE = re.compile(r"\d\d\.\d\d\. \d\d:\d\d")
+
+
+def promo_groups(rep, page, tag, js, out):
+    """29f (6): шапка страницы группы акций — название, срок без JS, сегменты с JS, a11y."""
+    from urllib.parse import quote
+
+    for key, head in GROUPS:
+        path = f"/aktionen/?gruppe={quote(key)}"
+        resp = page.goto(SCHEME_HOST.format("shop") + path)
+        sl.settle(page, js, rep)
+        status = resp.status if resp is not None else 0
+        if not rep.check(0 < status < 400, f"{tag} shop {path}: ответ {status}", code="status"):
+            continue
+        box = page.query_selector(f'[data-group-head="{head}"]')
+        if not rep.check(box is not None, f"{tag} {key}: шапка группы «{head}»", code="29f-group"):
+            continue
+        rep.check(
+            key in box.inner_text(), f"{tag} {key}: название группы в шапке", code="29f-group"
+        )
+        if head == "countdown":
+            nojs = page.query_selector("[data-group-head] [data-cd-nojs]")
+            text = nojs.inner_text().strip() if nojs else ""
+            if not js:
+                rep.check(
+                    bool(DEADLINE_RE.search(text)) and not re.search(r"\d\d\.\d\d\.\d{4}", text),
+                    f"{tag} {key}: срок без JS «{text}»",
+                    code="29f-group",
+                )
+            else:
+                page.wait_for_timeout(1200)
+                days = page.evaluate(
+                    "() => (document.querySelector('[data-group-head] [data-cd-d]') || {}).textContent"
+                )
+                rep.check(
+                    days not in (None, "", "–"),
+                    f"{tag} {key}: дни заполнены ({days})",
+                    code="29f-group",
+                )
+        rep.check(sl.overflow(page) <= 0, f"{tag} {key}: без гор. скролла", code="overflow")
+        sl.shot(page, out, f"group_{head}_{tag.replace(' ', '_')}")
+        sl.a11y_check(rep, page, f"{tag} {key}")
+
+
 def main(out):
     rep = sl.Report()
     with sl.launch() as browser:
@@ -243,6 +315,7 @@ def main(out):
             anfrage_band(rep, page, tag, js, out)
             cart(rep, page, tag, js, out)
             contrast_26j(rep, page, tag, js)
+            promo_groups(rep, page, tag, js, out)
             rep.check(not page.js_errors, f"{tag}: без ошибок JS ({page.js_errors[:2]})", code="js")
             page.context.close()
     rep.finish("FB-33 24-A")

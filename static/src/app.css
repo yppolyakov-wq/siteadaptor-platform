@@ -294,6 +294,11 @@
 :where(body[data-sf-bg-dark] :is(.sf-card, .cb-box)) .text-gray-500 {
   color: var(--sf-muted, #d1d5db);
 }
+/* 29-DR (H1 ревью a11y): зелёный слоя 28d (#065f46) на тёмной карточке — 2,3:1; `--sf-ok` (<body> или секция
+   со своим фоном, `colors.ok_ink_on` / `section_inks`) ≥ 4,5:1. */
+:where(body[data-sf-bg-dark] :is(.sf-card, .cb-box)) .text-emerald-600 {
+  color: var(--sf-ok, #6ee7b7);
+}
 /* 28d: подпись сортировки листинга на телефоне не видна (`hidden sm:inline`) — оставляем её имени поля
    (WCAG 4.1.2): визуально скрыта, но читается. */
 @media (max-width: 639.98px) {

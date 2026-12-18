@@ -648,7 +648,8 @@ def _policy_with_nonce(policy: str, nonce: str) -> str:
     parts = [p.strip() for p in policy.split(";")]
     changed = False
     for i, part in enumerate(parts):
-        if part.split(" ", 1)[0] in _NONCE_DIRECTIVES:
+        # 29-DR: имя директивы — как у браузера: до любого пробела, без учёта регистра
+        if (part.split() or [""])[0].lower() in _NONCE_DIRECTIVES:
             parts[i] = f"{part} 'nonce-{nonce}'"
             changed = True
     return "; ".join(parts) if changed else policy
@@ -684,8 +685,8 @@ def _strip_unsafe_inline_script(policy: str) -> str:
     parts = [p.strip() for p in policy.split(";")]
     for i, part in enumerate(parts):
         words = part.split()
-        if words and words[0] in _SCRIPT_DIRECTIVES:
-            parts[i] = " ".join(w for w in words if w != "'unsafe-inline'")
+        if words and words[0].lower() in _SCRIPT_DIRECTIVES:
+            parts[i] = " ".join(w for w in words if w.lower() != "'unsafe-inline'")
     return "; ".join(parts)
 
 

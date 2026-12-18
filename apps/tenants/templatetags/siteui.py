@@ -138,6 +138,21 @@ def css_url(url):
     return _CSS_URL_UNSAFE.sub(lambda m: f"%{ord(m.group(0)):02X}", str(url))
 
 
+@register.filter(name="section_inks")
+def section_inks(background):
+    """FB-33 29-DR (M1 ревью a11y): секция со своим фоном `--sf-bg` на сайте с тёмными карточками — свои
+    `--sf-muted`/`--sf-ok` (светлая секция — цвета слоя 28d, тёмная — `colors.muted_ink_on`/`ok_ink_on`),
+    иначе действуют тёмные с `<body>` (#d1d5db на белом 1,5:1). Не `#rrggbb` → "" (как было)."""
+    from apps.core import colors
+
+    bg = background.strip() if isinstance(background, str) else ""
+    if not colors._HEX.fullmatch(bg):
+        return ""
+    muted = colors.muted_ink_on(bg) or colors.MUTED_ON_LIGHT
+    ok = colors.ok_ink_on(bg) or colors.OK_ON_LIGHT
+    return f"--sf-muted:{muted};--sf-ok:{ok};"
+
+
 @register.simple_tag
 def default_date(days=1):
     """E5b «умные дефолты»: дата = сегодня + days (ISO YYYY-MM-DD) для предзаполнения

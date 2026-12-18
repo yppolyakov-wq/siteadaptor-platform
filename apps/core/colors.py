@@ -65,6 +65,22 @@ def muted_ink_on(background) -> str:
     return MUTED_ON_DARK if contrast(MUTED_ON_DARK, background) >= AA else INK_LIGHT
 
 
+#: 29-DR (H1 ревью): «зелёный» текст (`text-emerald-600`, слой 28d `#065f46` — 2,3:1 на `#111827`) на тёмной карточке.
+OK_ON_DARK = "#6ee7b7"
+#: Цвета слоя 28d на светлом фоне — их возвращает `section_inks` светлой секции на тёмном сайте.
+MUTED_ON_LIGHT = "#5b6472"
+OK_ON_LIGHT = "#065f46"
+
+
+def ok_ink_on(background) -> str:
+    """29-DR: цвет «зелёного» текста на фоне карточки: светлый фон или не-hex — "" (слой 28d), тёмный —
+    `OK_ON_DARK`, если он даёт 4,5:1, иначе белый."""
+    if not muted_ink_on(background):
+        return ""
+    background = background.strip()
+    return OK_ON_DARK if contrast(OK_ON_DARK, background) >= AA else INK_LIGHT
+
+
 def _mix(a: str, b: str, t: float) -> str:
     """Линейное смешение a → b (t = доля b) в sRGB."""
     ca = [int(a[i : i + 2], 16) for i in (1, 3, 5)]
