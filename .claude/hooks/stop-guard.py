@@ -127,68 +127,125 @@ def _git(*args: str, timeout: int = 15) -> tuple[int, str]:
     return done.returncode, done.stdout.strip()
 
 
+def _load(path: pathlib.Path, name: str):
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
 def _ci(sha: str):
+    """Состояние CI коммита — общая точка `ci_state.runs_state` (FB-33 30b); сбой — None."""
     try:
-        done = subprocess.run(
-            ["gh", "api", f"repos/{REPO}/actions/runs?head_sha={sha}&per_page=10"],
-            capture_output=True,
-            text=True,
-            timeout=20,
-            check=False,
-            cwd=ROOT,
-        )
-        runs = json.loads(done.stdout or "{}").get("workflow_runs")
-    except (OSError, ValueError, subprocess.SubprocessError):
+        return _load(pathlib.Path(__file__).with_name("ci_state.py"), "ci_state").runs_state(sha)
+    except Exception:  # noqa: BLE001 — не узнать CI: «не знаю», остановку не держит
         return None
-    if runs is None:
-        return None
-    if not runs:
-        return ("нет прогона", "")
-    if any(run.get("conclusion") == "success" for run in runs):
-        return ("completed", "success")
-    return (str(runs[0].get("status")), str(runs[0].get("conclusion") or ""))
 
 
-def _close(branch: str) -> list[str]:
-    """Красные пункты списка закрытия стопки «в работе», чей план называет эту ветку."""
+def _active_plan():
+    """(номер стопки, путь плана) первой стопки «в работе» в `docs/fb33-map.md`; нет — None."""
     try:
         text = (ROOT / "docs" / "fb33-map.md").read_text(encoding="utf-8")
     except OSError:
-        return []
+        return None
     for line in text.splitlines():
         cells = [c.strip() for c in line.strip().strip("|").split("|")]
         if not line.startswith("|") or len(cells) != 6 or cells[1] != "в работе":
             continue
         plan = re.search(r"`([\w.-]*plan[\w.-]*\.md)`", line)
-        path = ROOT / "docs" / plan.group(1) if plan else None
-        try:
-            if not path or branch not in path.read_text(encoding="utf-8"):
-                continue
-            done = subprocess.run(
-                [
-                    sys.executable,
-                    "scripts/stack_close.py",
-                    "--stack",
-                    cells[0],
-                    "--plan",
-                    str(path),
-                ],
-                capture_output=True,
-                text=True,
-                timeout=60,
-                check=False,
-                cwd=ROOT,
-            )
-        except (OSError, subprocess.SubprocessError):
-            continue
-        red = re.findall(r"^  ✗ ([^—\n]+?)(?: — |$)", done.stdout, re.M)
-        return [name.strip() for name in red if name.strip() != "ветка в main"]
-    return []
+        if plan:
+            return cells[0], ROOT / "docs" / plan.group(1)
+    return None
+
+
+def _plan_branch(path: pathlib.Path):
+    """FB-33 30b (A3): ветка, объявленная планом (`plan_check.stack_branch`); нет — None."""
+    scripts = (
+        pathlib.Path(__file__).resolve().parents[2] / "scripts"
+    )  # не `ROOT`: его подменяют тесты
+    module = _load(scripts / "plan_check.py", "plan_check_stop_guard")
+    return module.stack_branch(path.read_text(encoding="utf-8"))
+
+
+def _run_close(stack: str, path: pathlib.Path, extra: list[str]) -> list[str]:
+    try:
+        done = subprocess.run(
+            [
+                sys.executable,
+                "scripts/stack_close.py",
+                "--stack",
+                stack,
+                "--plan",
+                str(path),
+                *extra,
+            ],
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=False,
+            cwd=ROOT,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return []
+    red = re.findall(r"^  ✗ ([^—\n]+?)(?: — |$)", done.stdout, re.M)
+    return [name.strip() for name in red if name.strip() != "ветка в main"]
+
+
+def _close(branch: str) -> list[str]:
+    """Красные пункты списка закрытия стопки «в работе», чей план называет эту ветку (план без
+    объявления одной ветки — прежний вызов, по `HEAD`)."""
+    active = _active_plan()
+    if not active:
+        return []
+    try:
+        if branch not in active[1].read_text(encoding="utf-8"):
+            return []
+    except OSError:
+        return []
+    return _run_close(active[0], active[1], [])
+
+
+def _count(*args: str) -> int:
+    code, out = _git("rev-list", "--count", *args)
+    return int(out or 0) if code == 0 and out.isdigit() else 0
+
+
+def _gather_stack(stack: str, path: pathlib.Path, branch: str, head: str) -> dict | None:
+    """FB-33 30b (A3, §7.1 п. 12): план объявил одну ветку — все пункты по `origin/<ветка>` после fetch;
+    дерево сессии (`dirty`, незапушенное) — только если сессия на этой ветке. Нет ветки на origin — None."""
+    ref = f"origin/{branch}"
+    _git("fetch", "-q", "origin", "main", branch, timeout=20)
+    if _git("rev-parse", "--verify", "--quiet", ref)[0]:
+        return None
+    ahead = _count(f"origin/main..{ref}")
+    local = head == branch
+    unpushed = _count(f"{ref}..{branch}") if local else 0
+    return {
+        "dirty": bool(_git("status", "--porcelain")[1]) if local else False,
+        "unpushed": unpushed,
+        "ahead": ahead,
+        "has_main": _git("merge-base", "--is-ancestor", "origin/main", ref)[0] == 0,
+        "ci": _ci(_git("rev-parse", ref)[1]) if ahead and not unpushed else None,
+        "close": _run_close(stack, path, ["--ref", ref, "--one-branch"]) if ahead else [],
+    }
 
 
 def gather() -> dict:
     code, branch = _git("rev-parse", "--abbrev-ref", "HEAD")
-    if code or branch in ("main", "HEAD", ""):
+    if code:
+        return {"ahead": 0}
+    active = _active_plan()
+    try:
+        declared = _plan_branch(active[1]) if active else None
+    except Exception:  # noqa: BLE001 — план не прочитать: прежний сбор по HEAD (не ложный ✓)
+        declared = None
+    if declared:
+        state = _gather_stack(active[0], active[1], declared, branch)
+        if state is not None:
+            return state
+    if branch in ("main", "HEAD", ""):
         return {"ahead": 0}
     _git("fetch", "-q", "origin", "main", timeout=20)
     ahead = int(_git("rev-list", "--count", "origin/main..HEAD")[1] or 0)

@@ -198,6 +198,8 @@ def _main_out(mod, monkeypatch, capsys, command, cwd):
 
     payload = {"tool_name": "Bash", "tool_input": {"command": command}, "cwd": str(cwd)}
     monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps(payload)))
+    # вне окна T-60: проверяется только подсказка 30b
+    monkeypatch.setenv("PUSH_BURST_GUARD_NOW", str(time.time() + 3600))
     mod.main()
     out = capsys.readouterr().out.strip()
     return json.loads(out) if out else None

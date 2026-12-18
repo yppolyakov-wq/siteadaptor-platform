@@ -299,13 +299,62 @@ SOURCE_SCANNERS = (
     "apps/core/tests/test_fb33_s28a_csp_nonce.py::test_storefront_inclusion_tags_with_script_are_guarded",
     # FB-33 28h: `.update(site_config=…)` мимо сигнала SE-5a — со сбросом кэша витрины или в белом списке
     "apps/core/tests/test_fb33_s28h_review_low.py::test_site_config_update_writers_reset_storefront_cache",
+    # FB-33 30b (A4): файл с `nonce` — в реестре сторожей nonce или в белом списке с причиной
+    "apps/core/tests/test_preflight_plan.py::test_s30b_nonce_guard_registry_is_complete",
 )
 # Перечисляют и читают `*.py`, но не сканеры исходников `apps/` — замок полноты их пропускает.
 NOT_SCANNERS = {
     "apps/core/tests/test_fb33_m6a1_field.py::test_m6_goldens_equal_in_both_born_modes": "рендер эталонов (БД, минуты) — эталоны гоняет CI",
     "apps/core/tests/test_fb33_m6b1_readers.py::test_m6_legacy_goldens_unchanged": "рендер эталонов (БД, минуты) — эталоны гоняет CI",
     "apps/core/tests/test_standlib.py::test_new_stands_must_use_standlib": "читает `scripts/*_stand.py`, не `apps/` — его берёт справка по скрипту",
+    "apps/core/tests/test_fb33_s30b_stop_guard.py::test_every_caller_of_stack_close_knows_the_one_branch_mode": "читает `.claude/hooks` и `scripts`, не `apps/`",
+    "apps/core/tests/test_fb33_s30b_stop_guard.py::test_stack_branch_of_the_real_plans": "читает планы `docs/`, не `apps/`",
 }
+# FB-33 30b (A4): рендер-сторожа nonce/CSP — по файлу (§7.1 п. 15). Стопки 28–29: правка витрины и
+# middleware CSP, срез их не брал — красный только на CI. Берутся при правке источника nonce
+# (`NONCE_SOURCES`, `_base*.html`). Сторож s28a ещё и в `SOURCE_SCANNERS` (узлами) — осознанно: файл
+# здесь поглощает свои узлы (`_dedupe_nodes`). Полноту держит
+# `test_preflight_plan.py::test_s30b_nonce_guard_registry_is_complete` (файл с `nonce` — сюда или в
+# `NOT_NONCE_GUARDS` с причиной).
+NONCE_GUARDS = (
+    "apps/core/tests/test_fb33_s28a_csp_nonce.py",
+    "apps/core/tests/test_fb33_s28c_csp_enforce.py",
+    "apps/core/tests/test_se5a1_csrf_slot.py",
+    "apps/events/tests/test_fb33_e1_event_page.py",
+    "apps/events/tests/test_fb33_e1_review_fixes.py",
+)
+NOT_NONCE_GUARDS = {
+    "apps/aggregator/tests/test_portal_pages.py": "nonce только в пояснении: вьюха без middleware CSP",
+    "apps/catalog/tests/test_fb3016_catalog_golden.py": "эталон снимает nonce перед сравнением",
+    "apps/core/tests/test_fb33_m5a2_cache_search.py": "кэш витрины: тела сравниваются без nonce",
+    "apps/core/tests/test_fb33_m5c_measure.py": "замер кэша: снятие nonce из тела",
+    "apps/core/tests/test_fb33_s23w.py": "эталон снимает nonce перед сравнением",
+    "apps/core/tests/test_fb31p5_detail_golden.py": "эталон снимает nonce перед сравнением",
+    "apps/core/tests/test_preflight_plan.py": "реестр сторожей nonce, не сторож",
+    "apps/finance/tests/test_b2_7c_manual_credit.py": "`credit_nonce` формы — защита от повтора, не CSP",
+    "apps/jobs/tests/test_fb33_s21c1_rueckruf.py": "nonce подписанного токена заявки, не CSP",
+    "apps/promotions/tests/test_fb31p3_promo_golden.py": "эталон снимает nonce перед сравнением",
+    "apps/publishing/tests/test_oauth.py": "OAuth state nonce, не CSP",
+}
+NONCE_SOURCES = (
+    "templates/storefront/",
+    "apps/core/middleware.py",
+    "apps/core/pagecache.py",
+    "apps/core/csp",
+)
+
+
+def _nonce_source(path: str) -> bool:
+    name = path.rsplit("/", 1)[-1]
+    is_base = path.startswith("templates/") and name.startswith("_base") and name.endswith(".html")
+    return path.startswith(NONCE_SOURCES) or is_base
+
+
+def _dedupe_nodes(targets: set[str]) -> set[str]:
+    """Узел `файл::тест` при целом файле в наборе — лишний (pytest прогнал бы его дважды)."""
+    return {t for t in targets if "::" not in t or t.split("::", 1)[0] not in targets}
+
+
 SLICE_NOTE = (
     "режим среза: только быстрое и свои тесты. Полный прогон (приложения, эталоны, CSS) — CI на ветке "
     "среза: запушь ветку и заверши ход, не жди — кэш агента живёт 5 минут, ожидание дороже прогона. "
@@ -357,7 +406,13 @@ def _codemap():
 
 
 def _is_test_file(path: str) -> bool:
-    return "/tests/" in path and path.rsplit("/", 1)[-1].startswith("test_")
+    # FB-33 30b (§7.1 п. 1): тесты — только под `apps/`; `docs/**/tests/test_*.py` срез не исполняет
+    # (над потолком рабочей сессии `Write` в `docs/` разрешён)
+    return (
+        path.startswith("apps/")
+        and "/tests/" in path
+        and path.rsplit("/", 1)[-1].startswith("test_")
+    )
 
 
 def related_tests(files: list[str], tests_of=None, named_by=None) -> dict[str, set[str]]:
@@ -447,8 +502,7 @@ def slice_plan(
                 steps.append("i18n")
         if is_html and (parts[0] == "templates" or "/templates/" in f):
             targets.update(LOCKS[k] for k in FAST_TEMPLATE_LOCKS)
-        name = parts[-1]
-        if "/tests/" in f and name.startswith("test_") and name.endswith(".py") and exists(f):
+        if _is_test_file(f) and f.endswith(".py") and exists(f):
             targets.add(f)
             targets.update(LOCKS[k] for k in FAST_TEST_LOCKS)
     if not any(
@@ -463,6 +517,8 @@ def slice_plan(
     targets.update(importing_tests([f for f in files if _is_test_file(f) and exists(f)]))
     if any(f.startswith(WINDOW_SOURCES) for f in files):
         targets.update(window_goldens())
+    if any(_nonce_source(f) for f in files):
+        targets.update(NONCE_GUARDS)
     for f, tests in sorted((related(files) if related else {}).items()):
         if len(tests) <= SLICE_FILE_CAP:
             targets.update(tests)
@@ -473,6 +529,7 @@ def slice_plan(
         notes.append(f"не гонялось: {f} ({len(tests)} тестов) — проверит CI")
     if any(f.startswith("locale/") and f.endswith(".po") for f in files):
         targets.update(stack_po_locks())
+    targets = _dedupe_nodes(targets)
     if targets:
         steps.append("pytest")
     return Plan(steps, sorted(targets), False, notes)

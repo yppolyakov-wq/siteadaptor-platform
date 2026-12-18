@@ -224,7 +224,12 @@ def test_slice_mode_without_own_tests_says_so():
     mod = _mod()
     p = mod.slice_plan(["apps/core/form_spec.py"])
     # T-19.5: правка кода зовёт сканеры исходников, но это не «свои тесты» среза
-    assert mod.SOURCE_SCANNERS and set(mod.SOURCE_SCANNERS) <= set(p.pytest_targets)
+    # FB-33 30b: узел сканера поглощается целым файлом в наборе (`_dedupe_nodes`) — покрыт и так
+    covered = {
+        t.split("::", 1)[0] if t.split("::", 1)[0] in p.pytest_targets else t
+        for t in mod.SOURCE_SCANNERS
+    }
+    assert mod.SOURCE_SCANNERS and covered <= set(p.pytest_targets)
     assert any("своих тестов" in n for n in p.notes), "срез без тестов — это видно, а не «чисто»"
 
 

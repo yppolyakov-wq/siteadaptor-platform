@@ -40,6 +40,13 @@ WARN = (
     "или ждёт: этот пуш встанет в очередь, а следующий пуш его заместит без итога. Пушить на границе "
     "среза; документы и правки ревью — одной пачкой."
 )
+#: FB-33 30b (A5): ветки стопок; пуш туда при красной верхушке — подсказка, не отказ
+STACK_BRANCH = re.compile(r"claude/fb33-stack[0-9]+")
+RED_TIP = (
+    "FB-33 30b: верхушка {branch} красная — последний завершённый прогон CI на ней упал. Сначала "
+    "починка: срез поверх красного — стоп-линия правил диспетчера (план стопки 30 §0 п. 4). Если этот "
+    "пуш и есть починка — продолжай."
+)
 CONFIRMED = (
     "T-60: пуш одних документов в окне идущего прогона — сессия заявляет закрытие ({branch})."
 )
@@ -52,6 +59,39 @@ def _load_main_guard():
     sys.path.insert(0, os.path.dirname(path))
     spec.loader.exec_module(module)
     return module
+
+
+def _load_ci_state():
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ci_state.py")
+    spec = importlib.util.spec_from_file_location("ci_state", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def tip_conclusion(cwd, branch):
+    """Итог последнего завершённого прогона CI верхушки `origin/<ветка>` (`ci_state`); None — не узнать."""
+    sha = _git(cwd, "rev-parse", f"refs/remotes/origin/{branch}")
+    return _load_ci_state().last_completed(sha or "")
+
+
+def red_stack_branch(command, cwd):
+    """FB-33 30b (A5): ветка стопки, куда идёт пуш, если её верхушка красная; иначе None."""
+    try:
+        segments = list(_load_main_guard()._segments(command))
+    except ValueError:
+        return None
+    for segment in segments:
+        while segment and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*=.*", segment[0]):
+            segment = segment[1:]
+        if not segment or segment[0] != "git":
+            continue
+        target = _push_target(segment, cwd)
+        if target is None or not STACK_BRANCH.fullmatch(target[2]):
+            continue
+        if tip_conclusion(target[0], target[2]) == "failure":
+            return target[2]
+    return None
 
 
 def _git(cwd, *args):
@@ -153,8 +193,16 @@ def main():
     try:
         found = verdict(command, cwd, now)
     except (OSError, subprocess.SubprocessError, ImportError, AttributeError):
-        return
+        found = None
+    try:
+        red = red_stack_branch(command, cwd)
+    except Exception:  # noqa: BLE001 — нет сети или `gh`: перехватчик прежний, без подсказки
+        red = None
+    red_text = RED_TIP.format(branch=red) if red else ""
     if found is None:
+        if red_text:
+            hint = {"hookEventName": "PreToolUse", "additionalContext": red_text}
+            print(json.dumps({"hookSpecificOutput": hint}, ensure_ascii=False))
         return
     kind, branch, age = found
     if kind == "deny":
@@ -167,8 +215,11 @@ def main():
         }
     elif kind == "marked":
         answer = {"systemMessage": CONFIRMED.format(branch=branch)}
+        if red_text:
+            hint = {"hookEventName": "PreToolUse", "additionalContext": red_text}
+            answer["hookSpecificOutput"] = hint
     else:
-        text = WARN.format(branch=branch, age=age)
+        text = WARN.format(branch=branch, age=age) + (" " + red_text if red_text else "")
         answer = {"hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext": text}}
     print(json.dumps(answer, ensure_ascii=False))
 
