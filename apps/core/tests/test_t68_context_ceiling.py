@@ -1147,3 +1147,28 @@ def test_s30a_report_names_the_new_numbers():
     kinds = dict(m._KINDS)
     assert "200" in kinds["worker_over"]
     assert "150" in kinds["worker_near"]
+
+
+def _blocks(mid, size, *kinds):
+    """30-ABR (ревью H1): настоящий журнал пишет одно сообщение модели строкой на блок с одним
+    `usage` — thinking/text и tool_use подряд с равным размером."""
+    return [
+        {
+            "type": "assistant",
+            "message": {"id": mid, "content": [{"type": k}], "usage": {"input_tokens": size}},
+        }
+        for k in kinds
+    ]
+
+
+def test_s30abr_soft_mark_fires_when_the_crossing_message_has_several_blocks(tmp_path, child):
+    m = _guard()
+    rows = _blocks("m1", 140_000, "tool_use") + _blocks(
+        "m2", 155_000, "thinking", "text", "tool_use"
+    )
+    crossing = _journal(tmp_path, rows, owner="сделай срез")
+    found = m.decision({**crossing, **_edit("/repo/apps/core/views.py")})
+    assert "150" in _near(found)
+    rows += _blocks("m3", 156_000, "thinking", "tool_use")
+    later = _journal(tmp_path, rows, owner="сделай срез")
+    assert not _near(m.decision({**later, **_bash("git status")}))
