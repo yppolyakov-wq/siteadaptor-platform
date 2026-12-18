@@ -22,7 +22,6 @@ from django.test import RequestFactory
 from apps.tenants import siteconfig
 from apps.tenants.tests.factories import TenantFactory
 
-XF = pytest.mark.xfail(strict=True, reason="29g: замок до кода")
 ATTACK = "/media/x.jpg');background:url('https://evil.example/p.gif"
 
 
@@ -96,7 +95,6 @@ def _save(tenant, hero_image):
     "sent",
     ["https://evil.example/p.gif", "//evil.example/p.gif", ATTACK.replace("/media", "http://x")],
 )
-@XF
 def test_save_refuses_foreign_hero_image(sent):
     tenant = TenantFactory(
         schema_name="public", slug="s29g", name="S29G", site_config={"hero_image": "/media/h.jpg"}
@@ -119,7 +117,6 @@ def test_save_accepts_own_media_and_keeps_unchanged_stored_external():
     assert _save(tenant, "") == ""
 
 
-@XF
 def test_keep_photo_url_is_the_one_rule():
     assert siteconfig.keep_photo_url("/media/a.jpg", "") == ("/media/a.jpg", False)
     assert siteconfig.keep_photo_url("https://evil.example/a", "/media/b.jpg") == (

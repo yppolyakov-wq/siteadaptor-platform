@@ -1827,14 +1827,14 @@ def test_home_builder_saves_hero_image():
         "order_hero": "1",
         "enabled_hero": "on",
         "hero_title": "Hallo",
-        "hero_image": " https://cdn.example/bg.jpg ",
+        "hero_image": " /media/hero/bg.jpg ",  # 29g: только свои фото
         "quick_add_present": "1",  # чекбокс снят → тумблер выключается
     }
     resp = views.home_builder_view(_request("post", "/dashboard/site/home/", data, tenant))
     assert resp.status_code == 302
 
     cfg = siteconfig.normalize(tenant.site_config)
-    assert cfg["hero_image"] == "https://cdn.example/bg.jpg"  # обрезан
+    assert cfg["hero_image"] == "/media/hero/bg.jpg"  # обрезан
 
 
 def test_home_builder_save_without_new_fields_keeps_them():
