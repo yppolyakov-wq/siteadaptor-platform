@@ -8,14 +8,21 @@
 * `Tenant.site_config` целиком — опубликованное, черновики `_draft*` с переводами блоков;
 * снимки отката `SiteConfigSnapshot.before`;
 * места использования библиотеки медиа (`media_registry.used_paths` в схеме бизнеса: фото
-  сущностей, своя структура, тексты; адреса S3 разрешаются по строкам `MediaAsset`).
+  сущностей, своя структура, тексты; адреса S3 разрешаются по строкам `MediaAsset`);
+* (30f) тексты схемы бизнеса — свои страницы (`ContentPage.body`/`body_i18n`), правовые тексты
+  (`LegalDoc.text`), описания объектов со своей структурой и сама структура (с корзиной).
 
-В строках `site_config` и снимков ссылкой считается любое вхождение `cblock/<имя>` — с любым
-хостом и строкой запроса (лишняя защита безвредна). Файл старше порога (сутки и не меньше жизни сессии) без ссылки удаляется
-вместе со строкой `MediaAsset` (`--apply`; по умолчанию — `--dry-run`). Fail-closed: сбой
-чтения любого бизнеса или листинга хранилища — ничего не удалять, ERROR в лог. Строка бизнеса
-без PG-схемы (сбой провижининга) — не сбой: читается только его `site_config`. Удаление —
-только файлов прямо в `CBLOCK_FOLDER`, без подпапок, `..`, скрытых имён и `\\`.
+В строках `site_config`, снимков и текстов ссылкой считается любое вхождение `cblock/<имя>` — с
+любым хостом и строкой запроса или вовсе без адреса (лишняя защита безвредна). Строка
+`MediaAsset` сама по себе ссылкой НЕ считается: неиспользуемое фото C-блока уходит из «Medien»
+вместе с файлом. Файл старше порога (сутки и не меньше жизни сессии) без ссылки удаляется
+вместе со строкой `MediaAsset` (`--apply`; по умолчанию — `--dry-run`), только если он сирота в
+ОБОИХ сборах ссылок — до листинга хранилища и после (30f: ссылка, появившаяся за время
+листинга, файл спасает). Fail-closed: сбой чтения любого бизнеса, снимков, текстов, листинга или
+второго сбора — ничего не удалять, ERROR в лог. Строка бизнеса без PG-схемы (сбой
+провижининга) — не сбой: читается только его `site_config`. Удаление — только файлов прямо в
+`CBLOCK_FOLDER`, без подпапок, `..`, скрытых имён и `\\`. Возраст файла на S3 — `LastModified`
+из листинга (без запроса на каждый файл), иначе — `get_modified_time`.
 """
 
 import logging
@@ -45,6 +52,8 @@ SNAPSHOT_CHUNK = 200
 #: имя файла в `cblock/` внутри строки-ссылки
 _REF_RE = re.compile(re.escape(CBLOCK_FOLDER) + r"/([A-Za-z0-9][A-Za-z0-9._-]*)")
 _SAFE_NAME_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
+#: текстовые поля объектов со своей структурой, где владелец мог вписать адрес фото
+_TEXT_FIELDS = ("description", "description_i18n", "structure")
 
 
 class RefsUnavailable(RuntimeError):
@@ -76,6 +85,31 @@ def _names_in(value, into: set) -> None:
                 into.add(f"{CBLOCK_FOLDER}/{name.rstrip('._-')}")
 
 
+def _manager(model):
+    """Менеджер со строками корзины, если он есть: удалённое в корзину возвращается с фото."""
+    return getattr(model, "all_objects", model.objects)
+
+
+def _text_names(into: set) -> None:
+    """30f (29-C-review-medium (1)): `cblock/<имя>` в текстах схемы — любым вхождением, а не
+    только адресом, похожим на ссылку медиа (`media_registry._text_refs`). Вызывать в схеме."""
+    from apps.core.media_registry import STRUCTURE_CHUNK, _structure_models
+    from apps.core.models import ContentPage, LegalDoc
+
+    pages = _manager(ContentPage).order_by().values_list("body", "body_i18n")
+    for row in pages.iterator(chunk_size=STRUCTURE_CHUNK):
+        _names_in(list(row), into)
+    docs = _manager(LegalDoc).order_by().values_list("text", flat=True)
+    for text in docs.iterator(chunk_size=STRUCTURE_CHUNK):
+        _names_in(text, into)
+    for model in _structure_models():
+        names = {f.name for f in model._meta.get_fields()}
+        fields = [f for f in _TEXT_FIELDS if f in names]
+        rows = _manager(model).order_by().values_list(*fields)
+        for row in rows.iterator(chunk_size=STRUCTURE_CHUNK):
+            _names_in(list(row), into)
+
+
 def _tenant_schema_refs(tenant) -> tuple[set, set]:
     """(занятые пути, пути строк `MediaAsset` в `cblock/`) из схемы бизнеса."""
     from apps.core import media_registry
@@ -83,11 +117,8 @@ def _tenant_schema_refs(tenant) -> tuple[set, set]:
 
     with schema_context(tenant.schema_name):
         used = {p for p in media_registry.used_paths(tenant) if p.startswith(CBLOCK_FOLDER + "/")}
-        assets = set(
-            MediaAsset.objects.filter(path__startswith=CBLOCK_FOLDER + "/").values_list(
-                "path", flat=True
-            )
-        )
+        _text_names(used)
+        assets = set(MediaAsset.objects.filter(folder=CBLOCK_FOLDER).values_list("path", flat=True))
     return used, assets
 
 
@@ -103,7 +134,16 @@ def collect_refs() -> tuple[set, dict]:
         try:
             schema_used, schema_assets = _tenant_schema_refs(tenant)
         except Exception as exc:
-            if not schema_exists(tenant.schema_name):
+            try:
+                exists = schema_exists(tenant.schema_name)
+            except Exception:
+                # 30f (29-C-review-low (5)): сбой проверки не прячет исходную ошибку — в журнале обе
+                logger.error(
+                    "cblock orphans: schema %s unreadable", tenant.schema_name, exc_info=exc
+                )
+                logger.exception("cblock orphans: schema_exists failed for %s", tenant.schema_name)
+                raise RefsUnavailable(tenant.schema_name) from exc
+            if not exists:
                 logger.info(
                     "cblock orphans: schema %s missing, site_config only", tenant.schema_name
                 )
@@ -126,12 +166,36 @@ def collect_refs() -> tuple[set, dict]:
     return used, assets
 
 
+def _listing() -> tuple[list, dict]:
+    """(имена файлов прямо в `cblock/`, имя → `LastModified`). Подпапки не обходим.
+
+    30f (29-C-review-low (8)): у S3 возраст берётся из того же листинга (`list_objects`, как
+    `S3Storage.listdir`), без HEAD на каждый файл; у прочих хранилищ — пустой словарь."""
+    storage = default_storage
+    if not hasattr(storage, "bucket"):
+        _dirs, files = storage.listdir(CBLOCK_FOLDER)
+        return files, {}
+    prefix = storage._normalize_name(CBLOCK_FOLDER).rstrip("/") + "/"
+    paginator = storage.connection.meta.client.get_paginator("list_objects")
+    files, modified = [], {}
+    for page in paginator.paginate(Bucket=storage.bucket_name, Delimiter="/", Prefix=prefix):
+        for entry in page.get("Contents", ()):
+            key = entry.get("Key", "")
+            if key == prefix or not key.startswith(prefix):
+                continue
+            name = key[len(prefix) :]
+            files.append(name)
+            if entry.get("LastModified") is not None:
+                modified[name] = entry["LastModified"]
+    return files, modified
+
+
 def _orphans(used: set) -> tuple[list, int, int]:
     """(пути-сироты старше суток, файлов в папке, пропущено). Сбой листинга — исключение."""
     # 29-CR: без предпроверки `exists` — у S3 «папка» не объект, `exists("cblock")` ложно
     # при полном листинге; пусто только у локального хранилища без папки
     try:
-        _dirs, files = default_storage.listdir(CBLOCK_FOLDER)  # подпапки не обходим
+        files, listed = _listing()
     except FileNotFoundError:
         return [], 0, 0
     cutoff = timezone.now() - CBLOCK_ORPHAN_MIN_AGE
@@ -145,7 +209,7 @@ def _orphans(used: set) -> tuple[list, int, int]:
         if path in used:
             continue
         try:
-            modified = default_storage.get_modified_time(path)
+            modified = listed.get(name) or default_storage.get_modified_time(path)
         except Exception:  # noqa: BLE001 — возраст не узнать: fail-closed, не удаляем
             logger.warning("cblock orphans: no mtime for %s, kept", path, exc_info=True)
             skipped += 1
@@ -184,10 +248,17 @@ def cleanup(*, apply: bool) -> dict:
     try:
         used, assets = collect_refs()
         orphans, result["files"], result["skipped"] = _orphans(used)
+        # 30f (29-C-review-medium (2)): ссылка могла появиться за время листинга — удаляем только
+        # сироту обоих сборов; сбой второго сбора — как первого
+        used_again, assets_again = collect_refs() if orphans else (set(), {})
     except Exception:
         logger.exception("cblock orphans: references or listing unavailable — nothing deleted")
         result["failed"] = True
         return result
+    orphans = [path for path in orphans if path not in used_again]
+    for path, schemas in assets_again.items():
+        known = assets.setdefault(path, [])
+        known.extend(s for s in schemas if s not in known)
     result["orphans"] = len(orphans)
     if apply:
         result["deleted"] = sum(_delete(path, assets.get(path, [])) for path in orphans)

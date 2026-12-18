@@ -119,11 +119,9 @@ def _url_to_path(url: str, assets, prefix: str) -> tuple[str, str]:
 
     Локальное хранилище — путь адреса под `MEDIA_URL` (и абсолютный адрес своего хоста);
     S3 — адрес записи реестра (подписанные адреса меняют подпись), запасной ход — окончание
-    адреса на путь записи (сменился домен S3/CDN). Небезопасный путь — пусто."""
-    try:
-        parsed = urlparse(url.strip())
-    except ValueError:
-        return "", ""
+    адреса на путь записи (сменился домен S3/CDN). Небезопасный путь — пусто. Нечитаемый
+    адрес (`http://[::1`) — `ValueError`: счёт и журнал — у `_text_refs` (30f)."""
+    parsed = urlparse(url.strip())
     bare = parsed._replace(query="", fragment="").geturl()
     path = ""
     if prefix.startswith("/"):
@@ -176,6 +174,7 @@ def _text_refs(texts):
         return cache[0]
 
     seen = set()
+    unparsable = 0
     for text in texts:
         if not text or text in seen:
             continue
@@ -185,9 +184,17 @@ def _text_refs(texts):
         seen.add(text)
         candidates = _IMG_SRC_RE.findall(text) if "<img" in lower else [text]
         for url in candidates:
-            path, bare = _url_to_path(url, assets, prefix)
+            try:
+                path, bare = _url_to_path(url, assets, prefix)
+            except ValueError:
+                # 30f (29-C-review-low (6)): не молча — адрес в DEBUG, счёт в INFO
+                unparsable += 1
+                logger.debug("media registry: unparsable link %r skipped", url[:200])
+                continue
             if path:
                 yield {"path": path, "url": bare, "source": TEXT_SOURCE}
+    if unparsable:
+        logger.info("media registry: %d unparsable link(s) in texts skipped", unparsable)
 
 
 def _html_image_refs():
@@ -197,12 +204,12 @@ def _html_image_refs():
     from apps.core.models import ContentPage, LegalDoc
 
     def texts():
-        for page in ContentPage.objects.all():
+        for page in ContentPage.objects.only("body", "body_i18n"):
             yield page.body
             for text in (page.body_i18n or {}).values():
                 if isinstance(text, str):
                     yield text
-        for doc in LegalDoc.objects.all():
+        for doc in LegalDoc.objects.only("text"):
             yield doc.text
 
     yield from _text_refs(texts())
