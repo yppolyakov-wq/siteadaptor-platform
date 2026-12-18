@@ -24,6 +24,7 @@ from django.utils import translation
 from django.utils.translation import gettext
 
 from apps.core.middleware import CSPReportOnlyMiddleware
+from apps.core.tests.test_fb33_s28a_csp_nonce import DATA_BLOCK_RE
 from apps.events import public_views
 from apps.events.models import Ticket
 from apps.events.tests.test_fb33_d6_select_only import _detail, _event, _form, _req
@@ -160,8 +161,8 @@ def test_event_page_rendered_inline_scripts_all_carry_nonce():
     tags = re.findall(r"<script\b([^>]*)>", resp.content.decode())
     # блоки данных (`ld+json`, `json_script` — `#sf-cd-plural` 29e) браузер не исполняет: CSP script-src к ним
     # не применяется, nonce им не нужен (29-DR)
-    data = ('type="application/ld+json"', 'type="application/json"')
-    inline = [t for t in tags if "src=" not in t and not any(d in t for d in data)]
+    # правило блока данных — одно с сторожем s28a (точный атрибут `type`, 29-FX)
+    inline = [t for t in tags if "src=" not in t and not DATA_BLOCK_RE.search(t)]
     assert inline and all(f'nonce="{found.group(1)}"' in t for t in inline)
 
 

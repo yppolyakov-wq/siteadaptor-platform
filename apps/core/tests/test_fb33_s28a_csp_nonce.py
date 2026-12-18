@@ -90,8 +90,32 @@ def _source(path: Path) -> str:
     return re.sub(r"\{#.*?#\}", "", text)
 
 
+#: неисполняемый блок данных (`json_script`, JSON-LD): атрибут `type` целиком (не `data-type`, не
+#: `application/json-x`) — CSP script-src к нему не применяется (29-FX); единое правило рендер-сторожей nonce
+DATA_BLOCK_RE = re.compile(
+    r"""(?:^|[\s<])type\s*=\s*(["'])application/(?:ld\+)?json\1(?=[\s/>]|$)""", re.I
+)
+
+
 def _inline(tag: str) -> bool:
-    return "src=" not in tag and not re.search(r"""type=["']application/(ld\+)?json""", tag)
+    return "src=" not in tag and not DATA_BLOCK_RE.search(tag)
+
+
+@pytest.mark.parametrize(
+    "tag,data",
+    [
+        ('<script id="sf-cd-plural" type="application/json">', True),
+        ("<script type='application/ld+json'>", True),
+        (' type="application/json"', True),
+        ('<script type="application/json-x">', False),
+        ('<script data-type="application/json">', False),
+        ('<script type="text/javascript">', False),
+        ('<script type="module">', False),
+        ("<script>", False),
+    ],
+)
+def test_data_block_rule_is_exact_type(tag, data):
+    assert bool(DATA_BLOCK_RE.search(tag)) is data
 
 
 def test_closure_covers_known_partials():
