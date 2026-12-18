@@ -469,3 +469,5 @@
 - 10:33 30-A ОТЧЁТ: волна A @ f04c462 (30a 2b031cf→68ceae4: потолок 200/150, доводка до пуша; 30b 4fe575a→f04c462: stop-guard ветка из плана --one-branch --ref, NONCE_GUARDS в preflight, A5 ci_state.py + подсказка push-burst-guard). plan_check ✓. Ревью — 30-ABR. Для закрытия: ci_state.py в project-memory §3. CI: 78e277c идёт, 68ceae4 отменён, f04c462 в очереди.
 - Запущена 30-B `session_01L61ZS1XXhsyYCamJvEZnLR` (30c photo_url_ok, 30d 29h писатели Студии). Затем 30-ABR (ревью A+B).
 - 10:45 CI 78e277c FAILURE: test_work_map — граф fb33-map устарел (P0 без --graph); на a25ca54 тоже. Задача передана 30-B (коммит work_map.py --graph). 30c запушен a25ca54.
+- 10:47 30-B ОТЧЁТ: 30c (4297d99→a25ca54 photo_url_ok), 30d (857a42b→51e77f4 guard_photo_urls, писатели Студии). Граф fb33-map НЕ починен. 5 вопросов ревьюеру (banner C-блок вне PHOTO_URL_BLOCKS, heroes по позиции, новые C-блоки черновика, AST-сканер, placeholder).
+- Запущена 30-ABR `session_01L61ZS5p1G63dbL3cmFcAf7`: шаг 0 граф fb33-map, ревью A+B (django/security/code/silent-failure), CRIT/HIGH чинить. Волна C — после ABR (пересечение по siteconfig).
