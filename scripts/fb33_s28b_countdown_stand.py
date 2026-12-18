@@ -191,24 +191,29 @@ def reduced_checks(rep, page, tag, lang, detail):
             all(s == "–" for s in secs), f"{tag}: reduced: секунды остаются «–»", code="cd-reduced"
         )
     else:
-        lab = page.evaluate(
-            "(() => { const l = document.getElementById('sf-cd-labels');"
-            " return [l.dataset.h, l.dataset.m, l.dataset.d]; })()"
+        # 29e: единицы — формы ngettext из #sf-cd-plural («1 Tag 11 Stunden 9 Minuten»), а не «Std./min»
+        words = page.evaluate(
+            "(() => { const p = JSON.parse(document.getElementById('sf-cd-plural').textContent);"
+            " return Object.values(p).flatMap(o => Object.values(o)).map(f => f.replace('%(n)s', '').trim()); })()"
         )
+        lab = words
         texts = page.evaluate(
             "[...document.querySelectorAll('[data-countdown]')].map(e=>e.textContent)"
         )
         ok = bool(texts) and all(
-            lab[0] in t and lab[1] in t and not HMS_RE.search(t) for t in texts
+            not HMS_RE.search(t)
+            and all(w.isdigit() or w in words for w in t.split())
+            and any(w in words for w in t.split())
+            for t in texts
         )
         rep.check(
             ok,
-            f"{tag}: reduced: единицы ({lab[0]}/{lab[1]}), без «02:13»: {texts[:2]}",
+            f"{tag}: reduced: единицы ({', '.join(sorted(set(words))[:4])}…), без «02:13»: {texts[:2]}",
             code="cd-reduced",
         )
         if lang == "ru":
             rep.check(
-                bool(CYR.search(lab[0] + lab[1])),
+                bool(CYR.search("".join(lab))),
                 f"{tag}: reduced: единицы по-русски {lab}",
                 code="cd-i18n",
             )

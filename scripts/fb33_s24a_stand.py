@@ -61,8 +61,14 @@ with schema_context("touren"):
 from apps.tenants.models import Tenant
 shop = Tenant.objects.get(schema_name="shop")
 cfg = dict(shop.site_config or {})
-cfg["promo_groups"] = {**(cfg.get("promo_groups") or {}),
-                       "Stand-Countdown": "countdown", "Stand-Prospekt": "prospekt"}
+# вид группы — строки страницы группы `page_blocks[<host>]` (коды `promo_groups` больше не читаются)
+from apps.core import page_parts as pp
+from apps.promotions.promo_parts import PROMO_GROUP
+from apps.tenants.siteconfig import promo_group_host
+blocks = dict(cfg.get("page_blocks") or {})
+for key, code in (("Stand-Countdown", "countdown"), ("Stand-Prospekt", "prospekt")):
+    blocks[promo_group_host(key)] = pp.rows_for(PROMO_GROUP, pp.from_code(PROMO_GROUP, code))
+cfg["page_blocks"] = blocks
 shop.disabled_modules = [m for m in (shop.disabled_modules or []) if m != "promotions"]
 shop.site_config = cfg
 shop.save(update_fields=["site_config", "disabled_modules"])
@@ -274,7 +280,7 @@ def promo_groups(rep, page, tag, js, out):
         if not rep.check(box is not None, f"{tag} {key}: шапка группы «{head}»", code="29f-group"):
             continue
         rep.check(
-            key in box.inner_text(), f"{tag} {key}: название группы в шапке", code="29f-group"
+            key in box.text_content(), f"{tag} {key}: название группы в шапке", code="29f-group"
         )
         if head == "countdown":
             nojs = page.query_selector("[data-group-head] [data-cd-nojs]")
