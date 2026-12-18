@@ -452,7 +452,9 @@ def _sizes(log: pathlib.Path) -> list[int]:
             size = _row_size(row)
         except (ValueError, TypeError, AttributeError):  # 29-A ревью: кривая строка — пропуск
             continue
-        if size:
+        # 30-ABR (ревью H1): одно сообщение модели — несколько строк журнала (блок на строку) с
+        # одним `usage`; подряд равный размер — то же сообщение, иначе пересечение не видно
+        if size and (not sizes or sizes[-1] != size):
             sizes.append(size)
     return sizes[-2:]
 

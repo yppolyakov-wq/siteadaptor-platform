@@ -882,6 +882,8 @@ def _keep_fresh_cblock_photo(saved_cfg: dict, fresh_cfg, post) -> None:
     берётся свежий адрес. Ручная правка в этой вкладке (url ≠ url0) и форма без `url0` (старая
     вкладка) — как прислано. `fresh_cfg` — конфиг или кортеж конфигов, первый с блоком решает.
     Меняет `saved_cfg` на месте."""
+    from apps.tenants import siteconfig
+
     fresh_list = fresh_cfg if isinstance(fresh_cfg, (list, tuple)) else (fresh_cfg,)
     rows = list(saved_cfg.get("sections") or [])
     for blocks in (saved_cfg.get("page_blocks") or {}).values():
@@ -895,20 +897,24 @@ def _keep_fresh_cblock_photo(saved_cfg: dict, fresh_cfg, post) -> None:
         url0 = post.get(f"cb_{bid}_url0")
         if url0 is None or (data.get("url") or "") != url0:
             continue
-        fresh_row = next(
+        found = next(
             (
-                r
-                for cfg in fresh_list
+                (i, r)
+                for i, cfg in enumerate(fresh_list)
                 if isinstance(cfg, dict)
                 for r in [_stored_cblock_row(cfg, bid)]
                 if r
             ),
             None,
         )
-        if not fresh_row or fresh_row.get("key") not in _PHOTO_CBLOCKS:
+        if not found or found[1].get("key") not in _PHOTO_CBLOCKS:
             continue  # блок удалён или сменил тип в другом месте — решает сборка
-        fresh_data = fresh_row.get("data")
+        fresh_data = found[1].get("data")
         fresh_url = fresh_data.get("url") if isinstance(fresh_data, dict) else None
+        # 30-ABR (security M-2): опубликованное (первый конфиг) — как есть; адрес только из
+        # черновика (`_draft`, мог записаться до 30d) — под правилом записи
+        if found[0] and not siteconfig.photo_url_ok(fresh_url):
+            continue
         if isinstance(fresh_url, str) and fresh_url != url0:
             data["url"] = fresh_url
             # FB-33 29c (`28-C-review-low` (4)): схема и оба адреса — по логу видно, чьё и что заменено
@@ -2714,7 +2720,9 @@ def home_builder_view(request):
             cfg = siteconfig.normalize(request.tenant.site_config)
             ptpls = dict(cfg.get("page_templates") or {})
             if verb == "use_page_template" and ident in ptpls:
-                current = {"sections": cfg.get("sections")}
+                # 30-ABR (HIGH): сверка — со всем конфигом: шаблон меняет только `sections`,
+                # прочие фото (баннер, слайды, страницы) остаются как есть, без «Ungültige URL.»
+                current = copy.deepcopy(cfg)
                 cfg["sections"] = copy.deepcopy(ptpls[ident]["sections"])
                 # FB-33 30d (29h): внешний адрес фото из шаблона не переносится — фото блока
                 # с тем же id как сейчас, иначе пусто (решение §3 п. 1)
@@ -2777,7 +2785,8 @@ def home_builder_view(request):
             except (TypeError, ValueError):
                 idx = -1
             if 0 <= idx < len(history):
-                target = dict(history[idx]["config"])
+                # 30-ABR (LOW): глубокая копия — guard_photo_urls правит вложенное, снимок истории цел
+                target = copy.deepcopy(history[idx]["config"])
                 # FB-31.7 B3a: версия до переноса держит вид старыми кодами — перед откатом её
                 # шаблоны переносятся в строки (вид тот же; после B3b коды не читаются)
                 from apps.core import page_axes_migration, page_axes_objects

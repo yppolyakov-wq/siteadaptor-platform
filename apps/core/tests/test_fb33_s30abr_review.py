@@ -99,7 +99,7 @@ def test_use_page_template_keeps_photos_it_does_not_touch():
             "hero_image": LEGACY,
             "heroes": [{"image": LEGACY, "title": "S"}],
             "sections": [_img("b1", "/media/cblock/b1.jpg")],
-            "page_blocks": {"impressum": [_img("p1", LEGACY)]},
+            "page_blocks": {"catalog": [_img("p1", LEGACY)]},
             "page_templates": {"ptA": {"label": "K", "sections": [_img("b8", OWN)]}},
         },
     )

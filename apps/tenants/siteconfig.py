@@ -678,8 +678,9 @@ def cap_note():
 
 #: FB-33 29c (`28-C-review-low` (6), решение владельца §3 п.5): потолок длины адреса фото C-блока.
 PHOTO_URL_MAX = 500
-#: Типы C-блоков, у которых `url` — адрес фото (у «Text» — запомненное фото пары «Foto + Text»).
-PHOTO_URL_BLOCKS = ("image", "image_text", "text")
+#: Типы C-блоков, у которых `url` — адрес фото (у «Text» — запомненное фото пары «Foto + Text»;
+#: у «Banner» — фото своего слайда, 30-ABR).
+PHOTO_URL_BLOCKS = ("image", "image_text", "text", "banner")
 
 
 #: FB-33 30c (29-B-review-low (6)): WARNING «хранилище без адресов» — раз в окно (секунд), не на
@@ -817,6 +818,8 @@ def _cblocks_by_id(cfg: dict) -> dict:
                 isinstance(b, dict)
                 and isinstance(b.get("id"), str)
                 and isinstance(b.get("data"), dict)
+                # 30-ABR (security M-1, как 29-BR у Save): `url` не фото-вида — не «своё фото»
+                and (cblock_type(b.get("key")) or b.get("key")) in PHOTO_URL_BLOCKS
             ):
                 out.setdefault(b["id"], b["data"])
     return out
@@ -847,8 +850,15 @@ def guard_photo_urls(new: dict, old: dict) -> list[str]:
         stored = stored.get("hero_image") if isinstance(stored, dict) else ""
         _keep(item, "hero_image", stored, f"archetypes.{key}.hero_image")
     old_heroes = old.get("heroes") if isinstance(old.get("heroes"), list) else []
+    # 30-ABR: у слайдов нет id — перестановка не делает сохранённый адрес «чужим»: неизменённым
+    # считается адрес любого сохранённого слайда; отказ — адрес слайда того же места
+    old_images = {str(h.get("image") or "").strip() for h in old_heroes if isinstance(h, dict)} - {
+        ""
+    }
     heroes = new.get("heroes")
     for i, item in enumerate(heroes if isinstance(heroes, list) else ()):
+        if isinstance(item, dict) and str(item.get("image") or "").strip() in old_images:
+            continue
         stored = old_heroes[i] if i < len(old_heroes) else None
         stored = stored.get("image") if isinstance(stored, dict) else ""
         _keep(item, "image", stored, f"heroes.{i}.image")
