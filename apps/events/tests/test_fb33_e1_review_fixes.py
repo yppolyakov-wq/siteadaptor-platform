@@ -158,7 +158,10 @@ def test_event_page_rendered_inline_scripts_all_carry_nonce():
     found = re.search(r"'nonce-([^']+)'", resp["Content-Security-Policy-Report-Only"])
     assert found
     tags = re.findall(r"<script\b([^>]*)>", resp.content.decode())
-    inline = [t for t in tags if "src=" not in t and "application/ld+json" not in t]
+    # блоки данных (`ld+json`, `json_script` — `#sf-cd-plural` 29e) браузер не исполняет: CSP script-src к ним
+    # не применяется, nonce им не нужен (29-DR)
+    data = ('type="application/ld+json"', 'type="application/json"')
+    inline = [t for t in tags if "src=" not in t and not any(d in t for d in data)]
     assert inline and all(f'nonce="{found.group(1)}"' in t for t in inline)
 
 
