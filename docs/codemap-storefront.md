@@ -286,6 +286,28 @@ SE-5a.1 (2026-12-09): вход в кэш главной и портала — т
 - `apps/core/object_structure.py::SECTION_VIEW_KEY`, `SECTION_VIEW_KINDS`; `apps/core/detail_parts.py::VIEW_ROWS`, `VIEW_SITE`, `follows_site`, `section_views`, `clean_view`, `view_field`, `view_row`, `put_row_view`, `row_choice`, `shared_view`, `in_place_op`; `apps/core/detail_sections.py::view_field_of`; `apps/core/site_schema.py::section_view_fields`, `section_view_options`, `MODULE_BLOCKS`, `GALLERY_VIEW_FIELDS`, `gallery_view_options` — описано в карте `docs/codemap-object-structure.md` (раздел «Стопка 21»).
 - `apps/promotions/promo_parts.py::strip_data`, `strip_plan`, `strip_sides`, `upcoming_columns`, `STRIP_KEYS`, `STRIP_KIND` и потолки полос — описано в карте `docs/codemap-object-structure.md` (раздел «Стопка 21»).
 
+### Стопка 29 (FB-33): новые имена (map_drift при закрытии стопки)
+
+- `apps/tenants/siteconfig.py::keep_photo_url(sent, stored)` (29g) — одно правило адреса фото при записи: неизменённый
+  сохранённый адрес — как есть, иначе `photo_url_ok` (путь своего хоста или https хоста хранилища в префиксе своего
+  бакета, 29-BR), отказ — сохранённое; `check_photo_url` C-блока и Save `hero_image` (`home_builder_view`) — через него;
+  `photo_url_note` — текст отказа «Ungültige URL.»; `PHOTO_URL_BLOCKS` — виды C-блока с адресом фото; `PHOTO_URL_MAX` — потолок 500 (29c).
+  Прочие писатели (`site_preview_draft`, `site_sections` `hero_{key}`, `use_block_template`, восстановление версии,
+  помощник) — ещё мимо него: roadmap `29-G-review`, `29-B-review-medium`, стопка 30.
+- `apps/tenants/templatetags/siteui.py::css_url` (29g) — процент-кодирует выход из `url('…')` (`'"()\<>`, пробел,
+  управляющие); каждый `url('{{ … }}')` шаблона — через него (замок-сканер `test_fb33_s29g_hero_url.py`);
+  `section_inks` (29-DR) — своя пара `--sf-muted`/`--sf-ok` у секции со своим фоном на сайте с тёмными карточками.
+- `apps/core/colors.py::muted_ink_on`, `ok_ink_on` и `MUTED_ON_DARK`/`MUTED_ON_LIGHT`/`OK_ON_DARK`/`OK_ON_LIGHT` (29f, 29-DR) —
+  приглушённый и зелёный текст на тёмном фоне карточек (`--sf-bg`), ≥ 4,5:1; контекст `storefront_card_muted`/`storefront_card_ok`.
+- `apps/core/pagecache.py::SF_BUMP_ATTEMPTS` (29c) — одна повторная попытка `add`+`incr` версии кэша витрины (версия от
+  времени); `apps/tenants/tasks.py::bump_storefront_cache_task` — повтор сброса после сбоя сигнала
+  (`STOREFRONT_BUMP_RETRIES`, пауза `apps/tenants/apps.py::STOREFRONT_BUMP_RETRY_DELAY`, сбой — `StorefrontBumpFailed`).
+- `apps/catalog/images.py::photo_error` (29b) — один писатель ответа патчей фото (товар, услуга, номер, событие, акция,
+  C-блок): JSON `{error}` 400, `ValueError` — общий текст без внутренностей; `postPhoto` Студии показывает `error`.
+- `apps/tenants/tasks.py::cleanup_cblock_orphans_task` (29d) — beat раз в неделю над командой `cleanup_cblock_orphans`
+  (сироты `media/cblock/`, `CBLOCK_FOLDER` в `apps/catalog/images.py`; порог `CBLOCK_ORPHAN_MIN_AGE`; ops — dry-run до
+  первого деплоя, `project-memory.md` §2).
+
 ## 7. Замки, эталоны, стенды
 
 | Что стережёт | Тесты |

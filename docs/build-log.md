@@ -25625,3 +25625,35 @@ reduced-motion, «bis …» без JS, sr-only «Endet in»).
 10 срезов (P0, 28a–28h) в ветке `claude/fb33-stack28`, к своду в `main` по слову владельца; без миграций; эталоны 28b и
 28e пересняты. Включение блокирующего CSP — ops `project-memory.md` §2 (`CSP_REPORT_URI` → неделя отчётов →
 `CSP_ENFORCE_STOREFRONT=1`). Передача §55 `docs/fb33-handoff-2026-11-24.md`; первой в стопке 29 — T-68.5.
+
+## 2026-12-15 — FB-33 стопка 29, волна A (сессии 29-A, 29-AR): 29a–29b
+29a — T-68.5: дочерняя сессия-диспетчер (вызов `create_session` в главной строке журнала до 180 тыс., полный потоковый
+проход) живёт по правилу координатора T-47 (250 тыс., «продолжай»); по ревью — кривая строка журнала не выпускает рабочую
+сессию над потолком (T-70 fail-closed). 29b — патчи фото шести видов отвечают JSON `{error}` 400 одним писателем
+`catalog.images.photo_error`, ошибка Студии — `role=alert`, подписи полей фона C-блока; стенд
+`fb33_s29b_photo_error_stand.py`. Открыто: `29-A-review-medium/low`.
+
+## 2026-12-15 — FB-33 стопка 29, волна B (сессии 29-B, 29-BR): 29c
+Версия кэша витрины `sfver` — от времени, одна повторная попытка `add`+`incr`, повтор сброса задачей
+`bump_storefront_cache_task`; адрес фото C-блока при записи — `siteconfig.photo_url_ok` (путь своего хоста или https
+хранилища в префиксе своего бакета, потолок 500). Открыто: `29-B-review-medium/low`.
+
+## 2026-12-17 — FB-33 стопка 29, волна C (сессии 29-C, 29-C2, 29-CR): 29d, 29g
+29d — команда `cleanup_cblock_orphans` (dry-run по умолчанию, `--apply`) и beat раз в неделю: сироты `media/cblock/` по
+ссылкам всех бизнесов (`site_config` с `_draft`, `SiteConfigSnapshot.before`, библиотека медиа), fail-closed; по ревью —
+порог `CBLOCK_ORPHAN_MIN_AGE` ≥ `SESSION_COOKIE_AGE` + сутки (≈ 15 сут), задача при сбое — FAILURE. 29g (добавлен
+владельцем) — фильтр `siteui.css_url` во всех `url('…')` шаблонов и `siteconfig.keep_photo_url` на Save `hero_image`.
+Открыто: `29-C-review-medium/low`, `29-G-review` (ревью security 29-FX, CRITICAL/HIGH нет).
+
+## 2026-12-17…18 — FB-33 стопка 29, волна D (сессии 29-D, 29-D2, 29-DR): 29e–29f
+29e — отсчёт акций: подпись паузы про отсчёты, пауза в `sessionStorage`, reduced-motion без колонки «sec» и на лету,
+множественное число (`Intl.PluralRules` + `#sf-cd-plural`), год в сроке без JS только не текущий; сегментный скрипт с
+54 эталонами не тронут. 29f — CSP nonce и в `script-src-elem`, `'unsafe-inline'` снимается из `-elem`/`-attr`;
+контраст на тёмном фоне карточек (`colors.muted_ink_on`, по ревью — `ok_ink_on`, `section_inks`); ошибки своих вопросов
+корзины; сторож 28a — и партиалы из Python. Стенды 0 ✗; красный CI (`json_script` без nonce) — `d1a9ab2`. Эталоны не
+менялись. Открыто: `29-D-review-medium/low`.
+
+## 2026-12-18 — FB-33 стопка 29 «Процесс и хвосты 28», закрытие (сессия 29-Z)
+8 срезов (P0, 29a–29g) в ветке `claude/fb33-stack29`, к своду в `main` по слову владельца; без миграций; эталоны не
+менялись. Ops до деплоя — `cleanup_cblock_orphans` dry-run (`project-memory.md` §2). 29h (прочие писатели адреса
+фото) → стопка 30. Передача §56 `docs/fb33-handoff-2026-11-24.md`.
