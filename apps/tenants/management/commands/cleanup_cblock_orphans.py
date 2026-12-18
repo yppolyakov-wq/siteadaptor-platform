@@ -105,9 +105,35 @@ def _text_names(into: set) -> None:
     for model in _structure_models():
         names = {f.name for f in model._meta.get_fields()}
         fields = [f for f in _TEXT_FIELDS if f in names]
+        if not fields:  # 30-CR: `values_list()` без полей вернул бы все колонки
+            continue
         rows = _manager(model).order_by().values_list(*fields)
         for row in rows.iterator(chunk_size=STRUCTURE_CHUNK):
             _names_in(list(row), into)
+    _photo_field_names(into)
+
+
+def _photo_field_names(into: set) -> None:
+    """30-CR (HIGH): поля фото реестра (`media_registry`) — любым вхождением `cblock/<имя>`, и в
+    `url`: `used_paths` берёт только `path`, а баннер со своим адресом из «Medien» и перенесённый
+    C-блок «Banner» хранят одно `url`. С корзиной — восстановленная запись вернётся с фото."""
+    from itertools import chain
+
+    from apps.booking.models import Service
+    from apps.core.media_registry import (
+        ROWS_CHUNK,
+        _iter_gallery_fields,
+        _iter_single_fields,
+    )
+
+    fields = [
+        (qs.model, field) for qs, field in chain(_iter_gallery_fields(), _iter_single_fields())
+    ]
+    fields.append((Service, "image"))
+    for model, field in fields:
+        values = _manager(model).order_by().values_list(field, flat=True)
+        for value in values.iterator(chunk_size=ROWS_CHUNK):
+            _names_in(value, into)
 
 
 def _tenant_schema_refs(tenant) -> tuple[set, set]:
