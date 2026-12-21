@@ -436,6 +436,8 @@ FB-33 стопка 23 (ответы владельца 2026-12-09, план `doc
   --dry-run`, сверка списка сирот с живыми баннерами (адреса `/media/cblock/` в «Banner»/библиотеке баннеров;
   подозрительное — не `--apply`), затем включить задачу:
   `docker compose --env-file .env.prod -f docker-compose.prod.yml --profile single exec -T web python manage.py shell -c "from django_celery_beat.models import PeriodicTask as P; P.objects.filter(name='cleanup-cblock-orphans').update(enabled=True)"`.
+- **При переходе медиа на S3 (30-AB-review-low (10)):** старые адреса `/media/…` своего хоста перестанут проходить
+  `photo_url_ok` при откате версии и вставке шаблона (фото станет пустым) — до перехода перенести адреса в `site_config`.
 - **CSP витрины (стопка 28, решения владельца 2026-12-14):** после деплоя 28a, если `CSP_REPORT_URI` в `.env.prod`
   не задан — задать адрес security-отчётов Sentry и собрать неделю отчётов; при чистых отчётах — включить
   `CSP_ENFORCE_STOREFRONT=1` (срез 28c; по умолчанию выкл., откат — тем же флагом без деплоя; кабинет — report-only).
