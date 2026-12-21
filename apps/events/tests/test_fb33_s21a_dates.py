@@ -246,11 +246,12 @@ def _calendar(html):
 
 
 def test_calendar_is_a_table_with_header_scope_links_and_aria_current():
-    head, _rest = _series()
+    # разброс дат в списке — 35 дней: граница месяца внутри при любом дне запуска, стрелки есть
+    head, _rest = _series(count=7)
     html = _calendar(_detail(head, {"event_detail": {"dates_view": "kalender"}}))
     assert "<table" in html and html.count('<th scope="col"') >= 7
     assert re.search(r'<a [^>]*href="#termine-d-\d{4}-\d{2}-\d{2}"', html)
-    assert "Vorheriger Monat" in html or "Nächster Monat" in html
+    assert "Vorheriger Monat" in html and "Nächster Monat" in html
     assert "<script" not in html and "onclick" not in html
 
 
