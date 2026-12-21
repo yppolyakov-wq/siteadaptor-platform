@@ -90,7 +90,7 @@ def test_guard_photo_urls_covers_every_photo_key():
     assert new["hero_image"] == "/media/h.jpg"
     assert new["archetypes"]["catalog"]["hero_image"] == "/media/a.jpg"
     assert new["archetypes"]["events"]["hero_image"] == ""
-    assert [h["image"] for h in new["heroes"]] == ["/media/s.jpg", ""]
+    assert [h["image"] for h in new["heroes"]] == ["", ""]  # 31c1 (AB-L6): не фото соседа
     assert [b["data"]["url"] for b in new["sections"]] == ["/media/b1.jpg", "", OWN]
     assert new["page_blocks"]["catalog"][0]["data"]["url"] == "/media/p1.jpg"
 
