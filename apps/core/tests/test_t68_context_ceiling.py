@@ -1172,3 +1172,127 @@ def test_s30abr_soft_mark_fires_when_the_crossing_message_has_several_blocks(tmp
     rows += _blocks("m3", 156_000, "thinking", "tool_use")
     later = _journal(tmp_path, rows, owner="сделай срез")
     assert not _near(m.decision({**later, **_bash("git status")}))
+
+
+# --- FB-33 31b: сбой мягкого порога, доводка только из корня, порог вместе с отказом, один проход журнала
+
+
+def test_s31b_soft_mark_crash_keeps_the_refusal(tmp_path, child, monkeypatch, capsys):
+    """AB-M4: сбой `dispatcher_session` на пересечении 150 тыс. терял уже вынесенный отказ."""
+    m = _guard()
+
+    def boom(_payload):
+        raise RuntimeError("сбой прохода журнала")
+
+    monkeypatch.setattr(m, "dispatcher_session", boom)
+    crossing = _session(tmp_path, 140_000, 151_000)
+    assert _deny(m.decision({**crossing, **_bash("git commit --no-verify -m x")}))
+    assert "RuntimeError" in capsys.readouterr().err, "сбой порога не молчит"
+    assert m.decision({**crossing, **_bash("git status")}) is None
+
+
+_S31B_FINISH = [
+    "npm run build:css",
+    "uv run python scripts/preflight.py --fast",
+    "uv run ruff format apps/x.py",
+    "uv run ruff check --fix apps/x.py",
+    "uv run ruff format {root}/apps/x.py",
+]
+
+
+@pytest.mark.parametrize("command", _S31B_FINISH)
+def test_s31b_finishing_runs_only_from_the_project_root(tmp_path, child, command):
+    """AB-M5: `uv run` и `npm` берут `pyproject.toml`/`package.json` из папки оболочки — подпапка
+    проекта (`docs/` правится над потолком) исполнила бы подложенный файл."""
+    m = _guard()
+    command = command.format(root=ROOT)
+    over = _session(tmp_path, 195_000, 205_000)
+
+    def refused(line, cwd):
+        payload = {**over, **_bash(line)}
+        if cwd is not None:
+            payload["cwd"] = str(cwd)
+        return bool(_deny(m.decision(payload)))
+
+    assert refused(command, ROOT / "docs")
+    assert refused(command, None), "папка оболочки неизвестна — отказ"
+    assert refused(command, "."), "относительная папка — неизвестна"
+    assert refused(f"cd {ROOT}/docs/x && {command}", ROOT)
+    assert refused(f"cd {ROOT} && cd {ROOT}/docs && {command}", ROOT)
+    assert not refused(command, ROOT)
+    assert not refused(f"cd {ROOT} && {command}", ROOT / "docs")
+    link = tmp_path / "link"
+    link.symlink_to(ROOT)
+    assert not refused(command, link), "симлинк на корень — тот же корень"
+    assert not refused(f"cd {link} && {command}", ROOT / "docs")
+
+
+def test_s31b_git_and_filters_still_pass_from_a_subfolder(tmp_path, child):
+    m = _guard()
+    over = _session(tmp_path, 195_000, 205_000)
+    for command in ("git status | tail -3", "git add a.md && git commit -m x", "cat a.md"):
+        assert not _deny(m.decision({**over, **_bash(command), "cwd": str(ROOT / "docs")})), command
+
+
+def test_s31b_refusal_says_from_the_project_root():
+    assert "из корня проекта" in _guard().WORKER_OVER
+
+
+@pytest.mark.parametrize(
+    "call",
+    [
+        _bash("git push --no-verify"),
+        {
+            "tool_name": "Agent",
+            "tool_input": {"subagent_type": "python-reviewer", "model": "haiku"},
+        },
+    ],
+)
+def test_s31b_refusal_at_the_soft_mark_carries_the_reminder(tmp_path, child, call):
+    """AB-L2: напоминание одно на сессию — отказ на том же вызове не должен его съесть."""
+    m = _guard()
+    plain = _deny(m.decision({**_session(tmp_path, 100_000, 110_000), **call}))
+    reason = _deny(m.decision({**_session(tmp_path, 140_000, 151_000), **call}))
+    assert plain and reason.startswith(plain)
+    assert "мягкий порог 150 тыс." in reason
+    assert "мягкий порог" not in plain
+
+
+def test_s31b_journal_tail_is_read_once_per_call(tmp_path, child, monkeypatch):
+    """AB-L5: `_worker_over`, `_decide_rest` и `_worker_near` читали один хвост трижды."""
+    m = _guard()
+    s = _session(tmp_path, 100_000, 120_000)
+    opened, real = [], Path.open
+
+    def counting(self, *args, **kwargs):
+        opened.append(str(self))
+        return real(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", counting)
+    assert m.decision({**s, **_bash("git status")}) is None
+    assert opened.count(s["transcript_path"]) == 1
+    grown = _session(tmp_path, 100_000, 120_000, 130_000)  # журнал вырос — читать заново
+    assert m.main_contexts(grown) == [120_000, 130_000]
+
+
+def test_s31b_unreadable_stat_reads_without_the_cache():
+    import io
+
+    m = _guard()
+
+    class Log:
+        size = 100
+
+        def is_file(self):
+            return True
+
+        def stat(self):
+            raise OSError("stat")
+
+        def open(self, _mode):
+            return io.BytesIO(json.dumps(_usage(self.size)).encode())
+
+    log = Log()
+    assert m._sizes(log) == [100]
+    log.size = 200
+    assert m._sizes(log) == [200], "без `stat` старое значение не отдаём"
