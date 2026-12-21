@@ -30,7 +30,8 @@ PreToolUse-перехватчик на Bash. Два правила, которы
    при строке задания).
    С потолка — отказ на правку кода, запуск агентов и всё, кроме git; разрешены git, правка `docs/`
    (передача) и `send_message` (MCP — сюда не попадает); FB-33 30a — и доводка до пуша (`_finish_allowed`:
-   `ruff format|check --fix <пути>`, `npm run build:css`, `preflight --fast`). Мягкий порог
+   `ruff format|check --fix <пути>`, `npm run build:css`, `preflight --fast`; 31b — только из корня
+   проекта: из подпапки `uv`/`npm` взяли бы чужой `pyproject.toml`/`package.json`). Мягкий порог
    `EXEC_SESSION_WARN` (150 тыс.) — одно напоминание запушить при его пересечении, не отказ. Размер — как у
    T-47: журнал главной сессии.
    Диспетчер верхнего уровня переменной не имеет и живёт по T-47. T-68.5: дочерняя сессия-диспетчер
@@ -275,7 +276,8 @@ WORKER_OVER = (
     "`git push -u origin <ветка>`; хвост `2>&1`, `2>/dev/null`, `| tail|head|grep|wc|cut`. Отказ — на всё "
     "прочее в строке: `$`/обратные кавычки вне одинарных кавычек, `<<EOF` без кавычек, `-F <файл>`, "
     "`#`-комментарий, `> файл`, `git -c`, `--no-verify`.\n"
-    "Доводка до пуша (FB-33 30a) — каждая команда целиком: `uv run ruff format <пути>`, "
+    "Доводка до пуша (FB-33 30a) — из корня проекта (или после `cd <корень> &&`), каждая команда "
+    "целиком: `uv run ruff format <пути>`, "
     "`uv run ruff check --fix <пути>`, `npm run build:css`, `uv run python scripts/preflight.py --fast`; "
     "пути — внутри проекта и не `migrations`. Полный preflight, режим среза, pytest и прочие флаги — отказ."
 )
@@ -435,10 +437,25 @@ EXEC_HINT = (
 EXECUTORS = {"", "general-purpose", "claude", "fork", "tdd-guide", "django-build-resolver"}
 
 
+#: FB-33 31b (AB-L5): хвост журнала — один раз за вызов перехватчика; ключ — (путь, `mtime_ns`, размер)
+_SIZES_SEEN: dict[tuple[str, int, int], list[int]] = {}
+
+
 def _sizes(log: pathlib.Path) -> list[int]:
     """Размеры контекста на последних двух ответах из журнала (хвост файла)."""
     if not log.is_file():
         return []
+    try:
+        stat = log.stat()
+    except OSError:  # без ключа — читаем без кэша
+        return _read_sizes(log)
+    key = (str(log), stat.st_mtime_ns, stat.st_size)
+    if key not in _SIZES_SEEN:
+        _SIZES_SEEN[key] = _read_sizes(log)
+    return list(_SIZES_SEEN[key])
+
+
+def _read_sizes(log: pathlib.Path) -> list[int]:
     with log.open("rb") as fh:
         fh.seek(0, 2)
         fh.seek(max(0, fh.tell() - 400_000))
@@ -758,6 +775,13 @@ def _inside_project(path: str) -> bool:
     return target == root or root in target.parents
 
 
+def _is_root(path: str | None) -> bool:
+    """FB-33 31b: папка — ровно корень проекта (симлинк на него — тоже); неизвестная — нет."""
+    return (
+        bool(path) and os.path.isabs(path) and pathlib.Path(path).resolve() == _project().resolve()
+    )
+
+
 def _dangerous(arg: str) -> bool:
     name = arg.split("=", 1)[0]
     if not name.startswith("--") or name == "--":
@@ -840,6 +864,7 @@ def git_only(command: str, cwd: str | None = None, finish: bool = False) -> bool
     # папка оболочки (`cwd` из payload) вне проекта — `git` без `-C` читал бы чужой `.git/config`, пока
     # команда сама не сделала `cd` в проект (ревью T-68.3 MEDIUM-1)
     here = cwd is None or (os.path.isabs(cwd) and _inside_project(cwd))
+    at_root = finish and _is_root(cwd)  # доводка — только из корня (31b, AB-M5)
     for words, body in commands:
         if not words:
             return False
@@ -853,7 +878,7 @@ def git_only(command: str, cwd: str | None = None, finish: bool = False) -> bool
             continue
         if body is not None or any(w.msg for w in words):
             return False
-        if finish and _finish_allowed([w.value for w in words], here):
+        if at_root and _finish_allowed([w.value for w in words]):
             continue
         if head == "cd":  # чужой `.git/config` после `cd` (повтор ревью T-68.2 HIGH-2)
             if len(words) != 2 or not os.path.isabs(words[1].value):
@@ -861,6 +886,7 @@ def git_only(command: str, cwd: str | None = None, finish: bool = False) -> bool
             if not _inside_project(words[1].value):
                 return False
             here = True
+            at_root = finish and _is_root(words[1].value)
         elif head not in _FILTERS:
             return False
         elif head != "echo" and not _filter_reads_project([w.value for w in words[1:]], here):
@@ -877,27 +903,28 @@ _FINISH_EXACT = {
 _FINISH_RUFF = {"format": frozenset(), "check": frozenset({"--fix"})}
 
 
-def _finish_path(path: str, here: bool) -> bool:
+def _finish_path(path: str) -> bool:
     """Путь `ruff`: простые символы, без `..`, не миграции (грабля «ruff format по явному пути миграций»);
-    абсолютный — внутри проекта, относительный — только при папке оболочки в проекте (§7.1 п. 11)."""
+    абсолютный — внутри проекта, относительный — от корня проекта (папку проверил `git_only`)."""
     if path.startswith("-") or not _PLAIN_PATH.match(path):
         return False
     parts = path.split("/")
     if ".." in parts or "migrations" in parts:
         return False
-    return _inside_project(path) if os.path.isabs(path) else here
+    return _inside_project(path) if os.path.isabs(path) else True
 
 
-def _finish_allowed(values: list[str], here: bool) -> bool:
+def _finish_allowed(values: list[str]) -> bool:
     """Одна команда доводки (слова уже разобраны `_Lexer`): `npm run build:css`,
-    `uv run python scripts/preflight.py --fast` (из папки проекта), `uv run ruff format|check [--fix] <пути>`."""
+    `uv run python scripts/preflight.py --fast`, `uv run ruff format|check [--fix] <пути>`. Зовётся только
+    при папке оболочки в корне проекта: `uv run` и `npm` исполняют `pyproject.toml`/`package.json` из неё."""
     if tuple(values) in _FINISH_EXACT:
-        return here
+        return True
     if len(values) < 5 or values[:3] != ["uv", "run", "ruff"] or values[3] not in _FINISH_RUFF:
         return False
     flags = _FINISH_RUFF[values[3]]
     paths = [v for v in values[4:] if v not in flags]
-    return bool(paths) and all(_finish_path(v, here) for v in paths)
+    return bool(paths) and all(_finish_path(v) for v in paths)
 
 
 #: путь в аргументе фильтра: целиком, после `--опция=` или после склеенной короткой опции (`-f/…`)
@@ -1040,16 +1067,23 @@ def _decide(payload: dict):
     if held:
         return held
     found = _decide_rest(payload)
-    near = _worker_near(payload)
+    try:
+        near = _worker_near(payload)
+    except Exception as exc:  # noqa: BLE001 — напоминание упало: вынесенный отказ не терять (31b, AB-M4)
+        print(f"agent-guard: мягкий порог не проверен: {exc!r}", file=sys.stderr)
+        near = None
     if not near:
         return found
     if not found:
         return near
     out = found[1]["hookSpecificOutput"]
-    if "permissionDecision" not in out:  # напоминание к заданию агента — вместе с порогом 30a
-        out["additionalContext"] = near[1]["hookSpecificOutput"]["additionalContext"] + (
-            "\n\n" + str(out.get("additionalContext") or "")
-        )
+    text = near[1]["hookSpecificOutput"]["additionalContext"]
+    if (
+        "permissionDecision" in out
+    ):  # напоминание одно на сессию — отказ его не съедает (31b, AB-L2)
+        out["permissionDecisionReason"] += "\n\n" + text
+    else:  # напоминание к заданию агента — вместе с порогом 30a
+        out["additionalContext"] = text + "\n\n" + str(out.get("additionalContext") or "")
     return found
 
 
