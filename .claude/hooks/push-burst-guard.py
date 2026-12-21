@@ -4,7 +4,8 @@
 PreToolUse-перехватчик на Bash. CI ветки идёт по очереди (`cancel-in-progress: false`): идущий
 прогон доигрывает, новый пуш ждёт, более новый замещает ждущий. Замер стопки 23
 (`docs/t60-push-count-2026-12-13.md`): 36 из 116 прогонов отменены так — чаще всего пушем одних
-документов через минуту после кода. Перехватчик смотрит только локальный git, без сети:
+документов через минуту после кода. Перехватчик смотрит только локальный git, без сети
+(сеть — лишь у подсказки о красной верхушке ветки стопки, FB-33 30b):
 - время прошлого пуша — журнал ссылки `refs/remotes/origin/<ветка>`, записи «update by push»
   (обновления от `fetch` не в счёт: чужой пуш эта сессия не видит надёжно);
 - что уходит — `git diff --name-only origin/<ветка>...<источник>`.
@@ -70,9 +71,11 @@ def _load_ci_state():
 
 
 def tip_conclusion(cwd, branch):
-    """Итог последнего завершённого прогона CI верхушки `origin/<ветка>` (`ci_state`); None — не узнать."""
-    sha = _git(cwd, "rev-parse", f"refs/remotes/origin/{branch}")
-    return _load_ci_state().last_completed(sha or "")
+    """Итог последнего завершённого прогона CI верхушки ветки на origin (`ci_state`); None — не узнать.
+
+    FB-33 31a: верхушку даёт `ls-remote` — локальный `origin/<ветка>` не видит чужого пуша."""
+    out = _git(cwd, "ls-remote", "origin", f"refs/heads/{branch}") or ""
+    return _load_ci_state().last_completed(out.split()[0] if out else "")
 
 
 def red_stack_branch(command, cwd):
@@ -89,7 +92,7 @@ def red_stack_branch(command, cwd):
         target = _push_target(segment, cwd)
         if target is None or not STACK_BRANCH.fullmatch(target[2]):
             continue
-        if tip_conclusion(target[0], target[2]) == "failure":
+        if tip_conclusion(target[0], target[2]) in _load_ci_state().RED:
             return target[2]
     return None
 

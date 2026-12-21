@@ -1,8 +1,9 @@
 """FB-33 30b: состояние CI по коммиту — одна точка для перехватчиков `stop-guard` и `push-burst-guard`.
 
-`runs_state(sha)` — для просьбы «своди» (T-47): успех любого прогона коммита — зелёный, иначе состояние
-последнего. `last_completed(sha)` — для пуша в ветку стопки (A5): итог последнего ЗАВЕРШЁННОГО прогона
-верхушки, таймаут 5 с. Любой сбой (`gh` нет, сеть, разбор) — None: перехватчик ведёт себя как без сети.
+Считаются только прогоны `ci.yml` (FB-33 31a: чужой workflow — не наш CI). `runs_state(sha)` — для просьбы
+«своди» (T-47): состояние последнего прогона, прежний успех красный перезапуск не закрывает. `last_completed(sha)` — для пуша в ветку стопки (A5): итог последнего ЗАВЕРШЁННОГО прогона
+верхушки, таймаут 5 с. Любой сбой (`gh` нет, сеть, разбор) — None, «не узнать»:
+`stop-guard` называет это пунктом, `push-burst-guard` (подсказка) молчит.
 """
 
 import json
@@ -12,13 +13,15 @@ import subprocess
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 REPO = "yppolyakov-wq/siteadaptor-platform"
 PUSH_TIMEOUT = 5
+#: итоги, при которых верхушка красная; `cancelled` — нет: прогон заместил более новый пуш
+RED = ("failure", "timed_out", "startup_failure")
 
 
-def _runs(query: str, timeout: int):
-    """Список прогонов `actions/runs?<query>`; None — не узнать."""
+def _runs(query: str, timeout: float):
+    """Список прогонов `actions/workflows/ci.yml/runs?<query>`; None — не узнать."""
     try:
         done = subprocess.run(
-            ["gh", "api", f"repos/{REPO}/actions/runs?{query}"],
+            ["gh", "api", f"repos/{REPO}/actions/workflows/ci.yml/runs?{query}"],
             capture_output=True,
             text=True,
             timeout=timeout,
@@ -31,15 +34,17 @@ def _runs(query: str, timeout: int):
     return runs if isinstance(runs, list) else None
 
 
-def runs_state(sha: str, timeout: int = 20):
-    """(status, conclusion) прогонов коммита; («нет прогона», "") — прогонов нет; None — не узнать."""
-    runs = _runs(f"head_sha={sha}&per_page=10", timeout)
+def runs_state(sha: str, timeout: float = 20):
+    """(status, conclusion) последнего прогона коммита; («нет прогона», "") — прогонов нет; None — не узнать."""
+    if not sha:
+        return None
+    runs = _runs(f"head_sha={sha}&per_page=1", timeout)
     if runs is None:
         return None
     if not runs:
         return ("нет прогона", "")
-    if any(run.get("conclusion") == "success" for run in runs):
-        return ("completed", "success")
+    if not isinstance(runs[0], dict):
+        return None
     return (str(runs[0].get("status")), str(runs[0].get("conclusion") or ""))
 
 

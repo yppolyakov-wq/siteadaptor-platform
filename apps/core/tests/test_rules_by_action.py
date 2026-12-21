@@ -169,7 +169,11 @@ def test_problems_name_everything_that_is_not_done():
     ):
         assert part in found, part
     assert any("failure" in p for p in s.problems({**READY, "ci": ("completed", "failure")}))
-    assert s.problems({**READY, "ci": None}) == []  # CI не ответил — «не знаю», не отказ
+    assert s.problems({**READY, "ci": None}) == []  # CI не спрашивали (ждём «эталоны меняй»)
+    # FB-33 31a: «не узнать» — пункт, а не тишина (было: сбой остановку не держит)
+    assert any("CI не узнать" in p for p in s.problems({**READY, "ci": ("unknown", "")}))
+    for key in ("ahead", "dirty", "unpushed", "has_main"):
+        assert any("не определить" in p for p in s.problems({**READY, key: None})), key
 
 
 def test_stop_is_blocked_once_and_only_when_the_word_is_asked(tmp_path):

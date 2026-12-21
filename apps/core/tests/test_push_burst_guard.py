@@ -230,6 +230,49 @@ def test_s30b_red_tip_of_a_stack_branch_gives_a_hint(stack_repo, monkeypatch, ca
     assert "красн" in text and STACK in text and "починк" in text
 
 
+@pytest.mark.parametrize("state", ["timed_out", "startup_failure"])
+def test_s31a_every_red_conclusion_gives_the_hint(stack_repo, monkeypatch, capsys, state):
+    mod = _module()
+    monkeypatch.setattr(mod, "tip_conclusion", lambda cwd, branch: state)
+    out = _main_out(mod, monkeypatch, capsys, f"git push -u origin {STACK}", stack_repo)
+    assert out and "красн" in out["hookSpecificOutput"]["additionalContext"]
+
+
+def _asked_shas(mod, monkeypatch):
+    asked = []
+
+    class Ci:
+        RED = ("failure",)
+
+        @staticmethod
+        def last_completed(sha):
+            asked.append(sha)
+            return "failure" if sha else None
+
+    monkeypatch.setattr(mod, "_load_ci_state", lambda: Ci)
+    return asked
+
+
+def test_s31a_tip_is_taken_from_the_remote_not_from_a_stale_ref(stack_repo, monkeypatch):
+    # чужая сессия запушила в ветку стопки: локальный origin/<ветка> об этом не знает
+    old = _git(stack_repo, "rev-parse", "HEAD~1").strip()
+    _git(stack_repo, "push", "-q", "origin", STACK)
+    new = _git(stack_repo, "rev-parse", "HEAD").strip()
+    _git(stack_repo, "update-ref", f"refs/remotes/origin/{STACK}", old)
+    mod = _module()
+    asked = _asked_shas(mod, monkeypatch)
+    assert mod.tip_conclusion(str(stack_repo), STACK) == "failure"
+    assert asked == [new]
+
+
+def test_s31a_unreachable_remote_is_silent(stack_repo, monkeypatch, capsys):
+    _git(stack_repo, "remote", "set-url", "origin", str(stack_repo / "нет.git"))
+    mod = _module()
+    asked = _asked_shas(mod, monkeypatch)
+    assert _main_out(mod, monkeypatch, capsys, f"git push -u origin {STACK}", stack_repo) is None
+    assert not any(asked), "сбой ls-remote — тишина, не старая верхушка"
+
+
 @pytest.mark.parametrize("state", ["success", None, "cancelled"])
 def test_s30b_green_or_unknown_tip_is_silent(stack_repo, monkeypatch, capsys, state):
     mod = _module()
