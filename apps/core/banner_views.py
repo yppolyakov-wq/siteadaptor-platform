@@ -88,7 +88,7 @@ def _form(request, banner, values, error=""):
             "nav": "site-banners",
             "banner": banner,
             "h": values,
-            "preview_image": _preview_image(values),
+            "preview_image": _preview_image(values, banner),
             "error": error,
             "menu_target_options": menu.target_options(request.tenant),
             "places": banners.places(request.tenant, banner) if banner else [],
@@ -133,8 +133,28 @@ def _typed(raw: dict) -> dict:
     return {**raw, "image": (raw.get("image") or {}).get("url", "")}
 
 
-def _preview_image(values: dict) -> str:
-    return banners.safe_image_url(values.get("image"))
+def _preview_image(values: dict, banner=None) -> str:
+    """Фото для плитки и предпросмотра: свои медиа или сохранённый адрес этого баннера. Набранный
+    чужой адрес (отказ «Ungültige URL.») остаётся в поле, но браузер его не грузит (FB-33 31f)."""
+    from apps.tenants import siteconfig
+
+    saved = (banner.image or {}).get("url") if banner is not None else ""
+    url, _refused = siteconfig.keep_photo_url(values.get("image"), saved)
+    return banners.safe_image_url(url)
+
+
+def _drop_refused_upload(request, raw: dict) -> None:
+    """FB-33 31f: файл, загруженный ЭТИМ запросом, когда баннер не записан и форма не
+    возвращается. Без загрузки в запросе `raw["image"]` — сохранённое или выбранное в «Medien»
+    фото: не трогать. Сбой хранилища — в журнал, ответ владельцу прежний."""
+    from apps.catalog import images
+
+    if not request.FILES.get("b_image"):
+        return
+    try:
+        images.delete_stored_image(raw["image"])
+    except Exception:  # noqa: BLE001 — S3/сеть: файл останется в «Medien», отказ уже показан
+        logger.exception("banner: refused upload %s not removed", raw["image"].get("path"))
 
 
 def _schema_back(request):
@@ -208,8 +228,12 @@ def _save(request, banner):
         else:
             error = _("Ein Banner braucht ein Foto, eine Überschrift oder einen Text.")
         if back:
+            if banner is None:  # не записан; записанному баннеру файл уже принадлежит
+                _drop_refused_upload(request, raw)
             messages.error(request, error)
             return _back_to_schema(*back)
+        # форма показана снова: адрес загруженного файла уже в её поле, повторная отправка
+        # сохранит его — файл не удалять (31-0R H3)
         return _form(request, banner, _typed(raw), error)
     if back:
         # FB-32 S3: новый баннер сразу встаёт в выбор места — в черновик страницы

@@ -20,7 +20,7 @@
       {% comment %}Общая плитка «＋ Foto» кабинета (замок test_photo_tile): выбранный файл уходит при «Speichern».{% endcomment %}
       <div class="flex flex-wrap items-start gap-3">
         {% include "catalog/_photo_add_tile.html" with target="b_image" %}
-        {% if h.image %}<img src="{{ h.image }}" alt="" class="max-h-24 rounded-lg border border-gray-300">{% endif %}
+        {% if preview_image %}<img src="{{ preview_image }}" alt="" class="max-h-24 rounded-lg border border-gray-300">{% endif %}
       </div>
       <input type="file" name="b_image" accept="image/*" class="hidden">
       <label for="b-image-url" class="block text-xs text-gray-600 mt-2 mb-1">{% trans "oder Adresse eines Bildes" %}</label>
