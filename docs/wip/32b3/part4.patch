@@ -1,0 +1,208 @@
+diff --git a/apps/core/media_registry.py b/apps/core/media_registry.py
+index 72eb7da555bf42497271a49d26f2c024bdffdf3a..888f7c720e4a401d3d1816c45115f3f741876e56 100644
+--- a/apps/core/media_registry.py
++++ b/apps/core/media_registry.py
+@@ -338,6 +338,18 @@ def write_back_alt(path: str, alt: dict, tenant=None) -> int:
+     Возвращает число обновлённых объектов. Источник рендера — FileRef, поэтому
+     редактор alt на «Medien» обязан прописать его в копии."""
+     updated = 0
++    if tenant is not None:  # бизнес — первым: порядок блокировок `config_write`
++        from apps.core.config_write import SKIP, update_config
++
++        def mutate(row):
++            cfg = row.site_config
++            changed = _apply_alt(cfg.get("gallery") or [], path, alt)
++            for arch in (cfg.get("archetypes") or {}).values():
++                if isinstance(arch, dict) and _apply_alt(arch.get("gallery") or [], path, alt):
++                    changed = True
++            return None if changed else SKIP
++
++        updated += int(update_config(tenant, mutate))
+     for qs, field in _iter_gallery_fields():
+         for obj in qs:
+             refs = getattr(obj, field) or []
+@@ -357,16 +369,6 @@ def write_back_alt(path: str, alt: dict, tenant=None) -> int:
+             svc.image = refs  # шим: запись всегда списком
+             svc.save(update_fields=[field, "updated_at"])
+             updated += 1
+-    if tenant is not None:
+-        cfg = tenant.site_config or {}
+-        changed = _apply_alt(cfg.get("gallery") or [], path, alt)
+-        for arch in (cfg.get("archetypes") or {}).values():
+-            if isinstance(arch, dict) and _apply_alt(arch.get("gallery") or [], path, alt):
+-                changed = True
+-        if changed:
+-            tenant.site_config = cfg
+-            tenant.save(update_fields=["site_config"])
+-            updated += 1
+     return updated
+ 
+ 
+diff --git a/apps/orders/views.py b/apps/orders/views.py
+index 26f1d95903bb05b436e1c8a590b6c51b4aad754c..42932a31c898754e04117fe0644860f1cdb6c2a6 100644
+--- a/apps/orders/views.py
++++ b/apps/orders/views.py
+@@ -908,9 +908,9 @@ def set_vorkasse_enabled(tenant, on: bool) -> None:
+ def save_pickup_slots(tenant, request) -> None:
+     """KA-W1: опция «Kunden wählen eine Abholzeit». Точечная запись одного ключа
+     site_config (W6: остальные ключи конфига не трогаем); выключено → ключ снят."""
++    from apps.core.config_write import put, update_config
+     from apps.tenants import siteconfig
+ 
+-    config = dict(tenant.site_config or {})
+     cfg = None
+     if request.POST.get("pickup_slots_on"):
+         cfg = siteconfig.normalize_pickup_slots(
+@@ -921,12 +921,7 @@ def save_pickup_slots(tenant, request) -> None:
+                 "days": request.POST.get("pickup_slots_days"),
+             }
+         )
+-    if cfg:
+-        config["pickup_slots"] = cfg
+-    else:
+-        config.pop("pickup_slots", None)
+-    tenant.site_config = config
+-    tenant.save(update_fields=["site_config", "updated_at"])
++    update_config(tenant, lambda row: put(row.site_config, cfg, "pickup_slots"))
+ 
+ 
+ def save_vorkasse(tenant, request) -> list[str]:
+diff --git a/apps/promotions/views.py b/apps/promotions/views.py
+index 1fefd1e06bf72395f15e552ddca2addf78f8eb84..9e8f0cf69e6c329b2d9b74c33e115d83a18666a4 100644
+--- a/apps/promotions/views.py
++++ b/apps/promotions/views.py
+@@ -458,64 +458,59 @@ def promo_type_save(request):
+     то же плоское значение, что у фасета `?gruppe=`. Пустая настройка = записи
+     в словаре нет (presence-minimal, golden-эталоны целы).
+     """
++    from apps.core.config_write import put, update_config
+     from apps.tenants import siteconfig
+ 
+     from . import promo_types
+ 
+-    tenant = request.tenant
+-    cfg = dict(tenant.site_config) if isinstance(tenant.site_config, dict) else {}
+-    types = dict(siteconfig.normalize_promo_groups(cfg.get("promo_groups")))
+-
+     keys = {
+         name.split(":", 1)[1].strip()
+         for name in request.POST
+         if name.split(":", 1)[0] in ("style", "card", "mode", "cols", "rows") and ":" in name
+     }
+-    for key in keys:
+-        if not key:
+-            continue
+-        # Прежнее значение: строка (легаси) или словарь — разбирает реестр типов.
+-        entry = dict(promo_types.settings_for(types, key))
+-        # Инвариант W0: ось правится ТОЛЬКО когда её поле реально пришло. Форма
+-        # экрана шлёт все пять на каждую строку, но безусловная запись значила бы,
+-        # что частичный POST (чужая форма, будущий инлайн-контрол) молча стирает
+-        # оси, которых в нём нет, — класс дефектов, на котором проект уже горел.
+-        # FB-31.7 B1b-2: шаблон страницы типа — строками его схемы в «Seitenaufbau»; поле
+-        # `style:` экран больше не шлёт, а пришедшее (старая вкладка, чужая форма) не пишется
+-        if f"card:{key}" in request.POST:
+-            entry["card"] = (request.POST.get(f"card:{key}") or "").strip()
+-        layout_fields = [f"{name}:{key}" for name in ("mode", "cols", "rows")]
+-        if any(name in request.POST for name in layout_fields):
+-            mode = (request.POST.get(f"mode:{key}") or "").strip()
+-            cols = (request.POST.get(f"cols:{key}") or "").strip()
+-            rows = (request.POST.get(f"rows:{key}") or "").strip()
+-            managed: dict = {}
+-            if mode == "slider":
+-                managed["scroll"] = True
+-            if cols.isdigit():
+-                managed["preset"] = f"cols{max(1, min(6, int(cols)))}"
+-                managed["cols"] = max(1, min(6, int(cols)))
+-            if rows.isdigit() and int(rows):
+-                managed["rows"] = max(1, min(6, int(rows)))
+-            if managed:
+-                # LB-1b (W0): оси, которых у экрана нет (темп ленты, планшет, хвост),
+-                # переносятся как были — их задаёт пилюля охвата блока «Liste», и
+-                # пересборка раскладки из трёх полей экрана молча стирала бы их.
+-                prev = entry.get("layout") if isinstance(entry.get("layout"), dict) else {}
+-                layout = {k: v for k, v in prev.items() if k not in _TYPE_SCREEN_AXES}
+-                layout.update(managed)
+-                entry["layout"] = layout
+-            else:
+-                entry.pop("layout", None)
+-        types[key] = entry
+-
+-    types = siteconfig.normalize_promo_groups(types)
+-    if types:
+-        cfg["promo_groups"] = types
+-    else:
+-        cfg.pop("promo_groups", None)
+-    tenant.site_config = cfg
+-    tenant.save(update_fields=["site_config", "updated_at"])
++
++    def mutate(row):
++        types = dict(siteconfig.normalize_promo_groups(row.site_config.get("promo_groups")))
++        for key in keys:
++            if not key:
++                continue
++            # Прежнее значение: строка (легаси) или словарь — разбирает реестр типов.
++            entry = dict(promo_types.settings_for(types, key))
++            # Инвариант W0: ось правится ТОЛЬКО когда её поле реально пришло. Форма
++            # экрана шлёт все пять на каждую строку, но безусловная запись значила бы,
++            # что частичный POST (чужая форма, будущий инлайн-контрол) молча стирает
++            # оси, которых в нём нет, — класс дефектов, на котором проект уже горел.
++            # FB-31.7 B1b-2: шаблон страницы типа — строками его схемы в «Seitenaufbau»; поле
++            # `style:` экран больше не шлёт, а пришедшее (старая вкладка, чужая форма) не пишется
++            if f"card:{key}" in request.POST:
++                entry["card"] = (request.POST.get(f"card:{key}") or "").strip()
++            layout_fields = [f"{name}:{key}" for name in ("mode", "cols", "rows")]
++            if any(name in request.POST for name in layout_fields):
++                mode = (request.POST.get(f"mode:{key}") or "").strip()
++                cols = (request.POST.get(f"cols:{key}") or "").strip()
++                rows = (request.POST.get(f"rows:{key}") or "").strip()
++                managed: dict = {}
++                if mode == "slider":
++                    managed["scroll"] = True
++                if cols.isdigit():
++                    managed["preset"] = f"cols{max(1, min(6, int(cols)))}"
++                    managed["cols"] = max(1, min(6, int(cols)))
++                if rows.isdigit() and int(rows):
++                    managed["rows"] = max(1, min(6, int(rows)))
++                if managed:
++                    # LB-1b (W0): оси, которых у экрана нет (темп ленты, планшет, хвост),
++                    # переносятся как были — их задаёт пилюля охвата блока «Liste», и
++                    # пересборка раскладки из трёх полей экрана молча стирала бы их.
++                    prev = entry.get("layout") if isinstance(entry.get("layout"), dict) else {}
++                    layout = {k: v for k, v in prev.items() if k not in _TYPE_SCREEN_AXES}
++                    layout.update(managed)
++                    entry["layout"] = layout
++                else:
++                    entry.pop("layout", None)
++            types[key] = entry
++        put(row.site_config, siteconfig.normalize_promo_groups(types), "promo_groups")
++
++    update_config(request.tenant, mutate)
+     messages.success(request, _("Aktionstypen gespeichert."))
+     return redirect("promotions:promo-type-list")
+ 
+diff --git a/apps/stays/settings_actions.py b/apps/stays/settings_actions.py
+index 5934af29d9c485b1b40f5b9f922841498b7dab48..70879b15a290802193eca75c1593d07c17abb0ef 100644
+--- a/apps/stays/settings_actions.py
++++ b/apps/stays/settings_actions.py
+@@ -81,18 +81,13 @@ def rateplan_delete(request) -> None:
+ 
+ def card_amenities(request) -> None:
+     """HF-2: пиктограммы удобств на карточке номера"""
++    from apps.core.config_write import put, update_config
+     from apps.tenants import siteconfig
+ 
+-    tenant = request.tenant
+     keys = siteconfig.normalize_card_amenities(request.POST.getlist("card_amenity"))
+     # Targeted-write (как board_settings): прочие ключи site_config целы.
+-    cfg = dict(tenant.site_config) if isinstance(tenant.site_config, dict) else {}
+-    if keys:
+-        cfg["stay_card_amenities"] = keys
+-    else:
+-        cfg.pop("stay_card_amenities", None)  # пусто = дефолт, ключ не храним
+-    tenant.site_config = cfg
+-    tenant.save(update_fields=["site_config", "updated_at"])
++    # Пусто = дефолт, ключ не храним.
++    update_config(request.tenant, lambda row: put(row.site_config, keys, "stay_card_amenities"))
+     messages.success(request, _("Settings saved."))
+ 
+ 
