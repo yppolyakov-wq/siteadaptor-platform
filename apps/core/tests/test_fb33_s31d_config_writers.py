@@ -9,8 +9,11 @@
 правится (правило), а не вписывается сюда.
 
 Чего сканер не видит: `save()` без `update_fields` после правки словаря по ссылке; конфиг,
-переданный под другим именем (`Tenant(**data)`); правило проверяется на функцию целиком, а не на
-каждую её запись.
+переданный под другим именем (`Tenant(**data)`); `update_config` под чужим именем (`import … as`);
+правило проверяется на функцию целиком, а не на каждую её запись.
+
+32b1: вызов `config_write.update_config(…)` — тоже запись; функция `mutate`, переданная в него из
+того же писателя, — часть писателя, а не второй писатель.
 """
 
 import ast
@@ -53,6 +56,7 @@ ALLOWED = {
     "apps/core/banners.py::delete": "убирает id баннера",
     "apps/core/banners.py::import_legacy": "id баннеров; фото — перенос сохранённых слайдов",
     "apps/core/banners.py::undo_legacy": "убирает id баннеров",
+    "apps/core/config_write.py::_write": "сама точка записи; зовущих проверяет сканер",
     "apps/core/config_migration.py::write_with_snapshot": "перенос формы сохранённого конфига",
     "apps/core/config_migration.py::undo": "возврат своего снимка переноса",
     "apps/core/content_pages.py::retarget_menus": "ссылки меню на переименованную страницу",
@@ -147,6 +151,32 @@ def _call_name(node) -> str:
     return func.attr if isinstance(func, ast.Attribute) else getattr(func, "id", "")
 
 
+def _is_update_config(node) -> bool:
+    """`update_config(…)` или `config_write.update_config(…)`; `Channel.update_config` — не наш."""
+    if not isinstance(node, ast.Call) or _call_name(node) != "update_config":
+        return False
+    if isinstance(node.func, ast.Name):
+        return True
+    owner = node.func.value
+    return (owner.attr if isinstance(owner, ast.Attribute) else getattr(owner, "id", "")) == (
+        "config_write"
+    )
+
+
+def _mutators(func) -> set[str]:
+    """Имена, переданные в `update_config` телом самой функции (без вложенных функций)."""
+    names, queue = set(), list(ast.iter_child_nodes(func))
+    while queue:
+        node = queue.pop()
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            continue
+        if _is_update_config(node):
+            args = [*node.args, *(k.value for k in node.keywords)]
+            names |= {a.id for a in args if isinstance(a, ast.Name)}
+        queue.extend(ast.iter_child_nodes(node))
+    return names
+
+
 def _targets(node) -> list:
     if isinstance(node, (ast.Assign, ast.Delete)):
         flat = []
@@ -169,7 +199,7 @@ def _writes_config(node) -> bool:
     if not isinstance(node, ast.Call):
         return False
     name = _call_name(node)
-    if name in ("_studio_write", "_studio_store"):
+    if name in ("_studio_write", "_studio_store") or _is_update_config(node):
         return True
     for kw in node.keywords:
         if kw.arg == KEY and name != "SimpleNamespace":  # заменитель для рендера — не запись
@@ -194,17 +224,22 @@ def _scan(tree) -> dict[str, tuple[int, bool]]:
     lines: dict[str, int] = {}
     calls: dict[str, set] = {}
 
-    def walk(node, path):
+    def walk(node, path, mutators=frozenset()):
         for child in ast.iter_child_nodes(node):
-            inner = path
+            inner, passed = path, mutators
             if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
-                inner = [*path, child.name]
+                if isinstance(child, ast.ClassDef):
+                    inner, passed = [*path, child.name], frozenset()
+                else:
+                    if child.name not in mutators:  # `mutate` писателя — часть писателя
+                        inner = [*path, child.name]
+                    passed = _mutators(child)
             where = ".".join(inner) or "<module>"
             if _writes_config(child):
                 lines.setdefault(where, child.lineno)
             if isinstance(child, ast.Call):
                 calls.setdefault(where, set()).add(_call_name(child))
-            walk(child, inner)
+            walk(child, inner, passed)
 
     walk(tree, [])
     return {w: (line, bool(calls.get(w, set()) & GUARDS)) for w, line in lines.items()}
@@ -217,7 +252,7 @@ def _writers() -> dict[str, tuple[int, bool]]:
         if "/tests/" in rel or "/migrations/" in rel:
             continue
         src = path.read_text(encoding="utf-8")
-        if KEY not in src and "_studio_" not in src:
+        if KEY not in src and "_studio_" not in src and "update_config" not in src:
             continue
         for name, found in _scan(ast.parse(src)).items():
             out[f"{rel}::{name}"] = found
@@ -250,6 +285,8 @@ def _writers() -> dict[str, tuple[int, bool]]:
         "setattr(t, 'site_config', cfg)",
         "_studio_write(request, cfg)",
         "_studio_store(t, cfg, cur)",
+        "update_config(t, mutate)",
+        "config_write.update_config(t, mutate)",
     ],
 )
 def test_s31d_scanner_sees_every_write_form(line):
@@ -273,6 +310,20 @@ def test_s31d_scanner_ignores_reads_and_requires_a_guard_in_the_same_function():
     )
     got = {name: guarded for name, (_line, guarded) in _scan(ast.parse(src)).items()}
     assert got == {"f.g": False, "h": True}
+
+
+def test_s32b1_mutate_belongs_to_the_writer_and_other_update_config_is_ignored():
+    """`mutate` внутри писателя — та же запись, а не второй писатель; правило фото в нём считается.
+    `Channel.update_config` (публикации) — про другой конфиг."""
+    src = (
+        "def f(t):\n"
+        "    def mutate(row):\n        row.site_config['a'] = keep_photo_url(1, 2)\n"
+        "    def other(row):\n        row.site_config['a'] = 1\n"
+        "    update_config(t, mutate)\n"
+        "def g(c):\n    Channel.update_config(c.pk, lambda x: x.update(a=1))\n"
+    )
+    got = {name: guarded for name, (_line, guarded) in _scan(ast.parse(src)).items()}
+    assert got == {"f": True, "f.other": False}
 
 
 def test_s31d_config_writers_guard_photo_urls():
