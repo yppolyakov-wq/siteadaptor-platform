@@ -703,7 +703,7 @@ def _copy_builtin_list(request, key: str):
 
     if key not in siteconfig.BUILTIN_LIST_SOURCES:
         return None
-    cfg = siteconfig.normalize(request.tenant.site_config)
+    cfg = _studio_config(request)
     row = next((s for s in cfg["sections"] if s.get("key") == key and "id" not in s), None)
     if row is None:
         return None
@@ -1305,12 +1305,14 @@ def _delete_logo(request) -> None:
     messages.success(request, _("Logo removed."))
 
 
-def _hero_slide_from_post(request, existing_image: str = "") -> dict:
+def _hero_slide_from_post(request) -> tuple[dict, dict | None]:
     """M2: слайд баннера из формы — текст + опц. фото файлом. FB-33 30e: поля адреса фото у слайда
     шаблон не выводит — адрес из POST (`hero_s_image_url`) не читается: фото — сохранённое
-    слайда или своя загрузка (`save_product_image`)."""
+    слайда или своя загрузка (`save_product_image`). Возвращает (слайд, загруженный файл или None);
+    без загрузки `image` пуст — сохранённое фото подставляет запись от свежей строки (32b2)."""
+    uploaded_ref = None
     slide = {
-        "image": existing_image,
+        "image": "",
         "title": request.POST.get("hero_s_title", "").strip(),
         "text": request.POST.get("hero_s_text", "").strip(),
         "button_label": request.POST.get("hero_s_btn_label", "").strip(),
@@ -1331,10 +1333,11 @@ def _hero_slide_from_post(request, existing_image: str = "") -> dict:
         from apps.catalog.images import save_product_image
 
         try:
-            slide["image"] = save_product_image(uploaded, folder="hero")["url"]
+            uploaded_ref = save_product_image(uploaded, folder="hero")
+            slide["image"] = uploaded_ref["url"]
         except ValidationError as exc:
             messages.error(request, "; ".join(exc.messages))
-    return slide
+    return slide, uploaded_ref
 
 
 def _hero_slide_index(request) -> int:
@@ -1344,53 +1347,84 @@ def _hero_slide_index(request) -> int:
         return -1
 
 
+def _fresh_slide_index(request, heroes: list, idx: int) -> int:
+    """Номер слайда из запроса → место ТОГО ЖЕ слайда в свежем списке `heroes`; -1 — его уже нет.
+
+    Номер относится к списку начала запроса: другая вкладка могла за это время удалить или
+    переставить слайды. Слайд не узнан, но длина та же — его правили на месте."""
+    seen = _studio_config(request).get("heroes") or []
+    if not 0 <= idx < len(seen):
+        return -1
+    slide = seen[idx]
+    if idx < len(heroes) and heroes[idx] == slide:
+        return idx
+    if slide in heroes:
+        return heroes.index(slide)
+    return idx if len(heroes) == len(seen) else -1
+
+
 def _save_hero_slide(request) -> None:
     """M2: создать/обновить слайд баннера (site_config['heroes'], ≤6). slide_index пуст → добавить."""
+    from apps.catalog.images import delete_stored_image
     from apps.tenants import siteconfig
 
-    cfg = siteconfig.normalize(request.tenant.site_config)
-    heroes = list(cfg.get("heroes") or [])
-    idx = _hero_slide_index(request)
-    existing = heroes[idx]["image"] if 0 <= idx < len(heroes) else ""
-    slide = _hero_slide_from_post(request, existing_image=existing)
-    if 0 <= idx < len(heroes):
-        heroes[idx] = slide
-    elif len(heroes) < siteconfig._MAX_HEROES:
-        heroes.append(slide)
-    else:
+    slide, uploaded = _hero_slide_from_post(request)
+    full = []
+
+    def put_slide(cfg):
+        heroes = list(cfg.get("heroes") or [])
+        idx = _fresh_slide_index(request, heroes, _hero_slide_index(request))
+        if idx >= 0:
+            heroes[idx] = {**slide, "image": slide["image"] or heroes[idx]["image"]}
+        elif len(heroes) < siteconfig._MAX_HEROES:
+            heroes.append(slide)
+        else:
+            full.append(True)
+            return config_write.SKIP
+        cfg["heroes"] = heroes
+        return cfg
+
+    _studio_update(request, put_slide)
+    if full:
+        if uploaded:
+            delete_stored_image(uploaded)
         messages.info(request, _("Slide limit reached (max 6)."))
         return
-    cfg["heroes"] = heroes
-    _studio_write(request, cfg)
     messages.success(request, _("Banner slide saved."))
 
 
 def _delete_hero_slide(request) -> None:
     """M2: удалить слайд баннера по индексу."""
-    from apps.tenants import siteconfig
+    removed = []
 
-    cfg = siteconfig.normalize(request.tenant.site_config)
-    heroes = list(cfg.get("heroes") or [])
-    idx = _hero_slide_index(request)
-    if 0 <= idx < len(heroes):
-        heroes.pop(idx)
+    def change(cfg):
+        heroes = list(cfg.get("heroes") or [])
+        idx = _fresh_slide_index(request, heroes, _hero_slide_index(request))
+        if idx < 0:
+            return config_write.SKIP
+        removed.append(heroes.pop(idx))
         cfg["heroes"] = heroes
-        _studio_write(request, cfg)
+        return cfg
+
+    _studio_update(request, change)
+    if removed:
         messages.success(request, _("Slide removed."))
 
 
 def _move_hero_slide(request) -> None:
     """M2: переставить слайд баннера (up/down)."""
-    from apps.tenants import siteconfig
 
-    cfg = siteconfig.normalize(request.tenant.site_config)
-    heroes = list(cfg.get("heroes") or [])
-    idx = _hero_slide_index(request)
-    j = idx + (-1 if request.POST.get("dir") == "up" else 1)
-    if 0 <= idx < len(heroes) and 0 <= j < len(heroes):
+    def change(cfg):
+        heroes = list(cfg.get("heroes") or [])
+        idx = _fresh_slide_index(request, heroes, _hero_slide_index(request))
+        j = idx + (-1 if request.POST.get("dir") == "up" else 1)
+        if not (0 <= idx < len(heroes) and 0 <= j < len(heroes)):
+            return config_write.SKIP
         heroes[idx], heroes[j] = heroes[j], heroes[idx]
         cfg["heroes"] = heroes
-        _studio_write(request, cfg)
+        return cfg
+
+    _studio_update(request, change)
 
 
 def _parse_opening_hours(request) -> dict:
@@ -1983,52 +2017,88 @@ def legal_docs_view(request):
     )
 
 
+def _upload_photos(request, *, folder: str, cap: int, read, write) -> None:
+    """Добавить загруженные фото (`images`) в список конфига (32b2): файлы сохраняются ДО
+    блокировки строки, потолок `cap` проверяется под ней по свежему списку, не поместившиеся файлы
+    удаляются. `read(cfg)` отдаёт список, `write(cfg, список)` кладёт его обратно."""
+    from django.core.exceptions import ValidationError
+
+    from apps.catalog.images import delete_stored_image, save_product_image
+
+    files = request.FILES.getlist("images")
+    if not files:
+        return
+    refs = []
+    for f in files[:cap]:
+        try:
+            refs.append(save_product_image(f, folder=folder))
+        except ValidationError as exc:
+            messages.error(request, f"{f.name}: {'; '.join(exc.messages)}")
+    extra = []
+
+    def change(cfg):
+        rows = list(read(cfg) or [])
+        room = max(cap - len(rows), 0)
+        extra.extend(refs[room:])
+        if not refs[:room]:
+            return config_write.SKIP
+        rows += [{**ref, "sort_order": len(rows) + i} for i, ref in enumerate(refs[:room])]
+        write(cfg, rows)
+        return cfg
+
+    _studio_update(request, change)
+    for ref in extra:
+        delete_stored_image(ref)
+    if extra or len(files) > cap:
+        messages.info(request, _("Galerie-Limit erreicht."))
+    if len(refs) > len(extra):
+        messages.success(request, _("Bilder hochgeladen."))
+
+
+def _delete_photo(request, image_id: str, *, read, write) -> None:
+    """Убрать фото из списка конфига; файл удаляется только после фиксации записи (32b2)."""
+    from apps.catalog.images import delete_stored_image
+
+    removed = []
+
+    def change(cfg):
+        rows = read(cfg) or []
+        removed.extend(ref for ref in rows if ref.get("id") == image_id)
+        if not removed:
+            return config_write.SKIP
+        write(cfg, [ref for ref in rows if ref.get("id") != image_id])
+        transaction.on_commit(lambda: delete_stored_image(removed[-1]), robust=True)
+        return cfg
+
+    _studio_update(request, change)
+    if removed:
+        messages.success(request, _("Bild gelöscht."))
+
+
+def _write_gallery(cfg: dict, rows: list) -> None:
+    cfg["gallery"] = rows
+
+
 def _upload_gallery_images(request) -> None:
     """Сохранить загруженные фото в site_config['gallery'] (M20 ⑤b).
 
     Переиспользуем catalog.images.save_product_image (валидация Pillow + storage);
     галерея — FileRef-список в site_config, как Product.images.
     """
-    from django.core.exceptions import ValidationError
-
-    from apps.catalog.images import save_product_image
     from apps.tenants import siteconfig
 
-    files = request.FILES.getlist("images")
-    if not files:
-        return
-    cfg = siteconfig.normalize(request.tenant.site_config)
-    gallery = list(cfg.get("gallery") or [])
-    for f in files:
-        if len(gallery) >= siteconfig._MAX_GALLERY:
-            messages.info(request, _("Galerie-Limit erreicht."))
-            break
-        try:
-            gallery.append(save_product_image(f, sort_order=len(gallery), folder="gallery"))
-        except ValidationError as exc:
-            messages.error(request, f"{f.name}: {'; '.join(exc.messages)}")
-    cfg["gallery"] = gallery
-    _studio_write(request, cfg)
-    messages.success(request, _("Bilder hochgeladen."))
+    _upload_photos(
+        request,
+        folder="gallery",
+        cap=siteconfig._MAX_GALLERY,
+        read=lambda cfg: cfg.get("gallery"),
+        write=_write_gallery,
+    )
 
 
 def _delete_gallery_image(request, image_id: str) -> None:
     """Удалить одно фото галереи (из storage + site_config)."""
-    from apps.catalog.images import delete_stored_image
-    from apps.tenants import siteconfig
-
-    cfg = siteconfig.normalize(request.tenant.site_config)
-    gallery, removed = [], None
-    for ref in cfg.get("gallery") or []:
-        if ref.get("id") == image_id:
-            removed = ref
-        else:
-            gallery.append(ref)
-    if removed is not None:
-        delete_stored_image(removed)
-        cfg["gallery"] = gallery
-        _studio_write(request, cfg)
-        messages.success(request, _("Bild gelöscht."))
+    _delete_photo(request, image_id, read=lambda cfg: cfg.get("gallery"), write=_write_gallery)
 
 
 @login_required
@@ -2447,8 +2517,8 @@ def _studio_keeps_structures(config: dict, current) -> dict:
 
 
 def _studio_store(tenant, config: dict, current, *, update_fields=None) -> None:
-    """FB-33 M6c1 ревью DR-M1: ЕДИНСТВЕННАЯ запись `site_config` Студии (вьюха, её помощники,
-    канва) — поддерево хостов своих структур всегда из `current` (замок AST)."""
+    """FB-33 M6c1 ревью DR-M1: запись `site_config` Студии там, где строку уже держит сам
+    вызывающий (главный Save, канва; прочие — `_studio_write` / `_studio_update`) — поддерево хостов своих структур всегда из `current` (замок AST)."""
     tenant.site_config = _studio_keeps_structures(config, current)
     tenant.save(update_fields=list(update_fields or ("site_config", "updated_at")))
 
@@ -2482,26 +2552,84 @@ def _guard_draft_photos(tenant, draft: dict, current, where: str) -> tuple[dict,
     return guarded, True
 
 
-def _studio_write(request, config: dict, *, normalize: bool = True) -> list[str]:
-    """Запись конфига Студии под блокировкой строки бизнеса (DR-M2, SR-L1): `current` для
-    хостов своих структур читается `select_for_update` в той же транзакции, что и запись.
-    FB-33 31c1: здесь же правило адреса фото (сверка со свежей строкой) — отказ виден владельцу
-    одним «Ungültige URL.»; возвращает места отказов."""
+def _studio_config(request) -> dict:
+    """Конфиг бизнеса из начала запроса — СВОЯ копия, её можно менять на месте (32b2): `normalize`
+    отдаёт слои `i18n.<язык>`, снимки истории и фото галерей по ссылке, и правка на месте изменила бы
+    `request.tenant.site_config` — слияние в `_studio_write` сочло бы ключ нетронутым."""
     from apps.tenants import siteconfig
-    from apps.tenants.models import Tenant
 
-    with transaction.atomic():
-        row = Tenant.objects.select_for_update().only("site_config").get(pk=request.tenant.pk)
-        config, refused = _guard_photos(
-            siteconfig.normalize(config) if normalize else config, row.site_config
-        )
-        _studio_store(request.tenant, config, row.site_config)
+    return siteconfig.normalize(copy.deepcopy(request.tenant.site_config))
+
+
+_ABSENT = object()
+
+
+def _config_unit(config: dict, key: str) -> tuple:
+    """Верхний ключ вместе со своими переводами: (значение, {язык: оверлей этого ключа})."""
+    i18n = config.get("i18n") or {}
+    return config.get(key, _ABSENT), {loc: ov[key] for loc, ov in i18n.items() if key in ov}
+
+
+def _studio_merge(config: dict, base: dict, fresh: dict) -> dict:
+    """FB-33 32b2: трёхстороннее слияние (все три — после `normalize`): ключ, который запрос не менял
+    (`config` == `base`, начало запроса), — из свежей строки `fresh`; изменённый или удалённый
+    запросом — из `config`.
+
+    Единица — ключ вместе со своими `i18n.<язык>.<ключ>`: переводы списков и блоков лежат по позиции,
+    взятые порознь они сели бы на чужие строки. Правки двух вкладок ВНУТРИ одного ключа слияние не
+    спасает — для списков есть `_studio_update`. Ключ с блоками без `id` `normalize` меняет каждый раз
+    (новый id) — он считается изменённым запросом, как и до слияния."""
+    configs = (config, base, fresh)
+    keys = [k for c in configs for k in c if k != "i18n"]
+    keys += [k for c in configs for ov in (c.get("i18n") or {}).values() for k in ov]
+    out, i18n = {}, {}
+    for key in dict.fromkeys(keys):
+        unit = _config_unit(config, key)
+        value, overlays = _config_unit(fresh, key) if unit == _config_unit(base, key) else unit
+        if value is not _ABSENT:
+            out[key] = value
+        for loc, overlay in overlays.items():
+            i18n.setdefault(loc, {})[key] = overlay
+    if i18n:
+        out["i18n"] = i18n
+    return out
+
+
+def _studio_update(request, change) -> list[str]:
+    """Правка конфига Студии на СВЕЖЕЙ строке бизнеса (32b2): `change(cfg)` получает её
+    нормализованную копию под блокировкой, меняет и возвращает конфиг (`config_write.SKIP` — записи
+    нет). Правила для `change` — как у `config_write.update_config`: без загрузки файлов и `messages`,
+    файл удалять в `on_commit`.
+    Хосты своих структур — из той же строки (DR-M2, SR-L1); правило адреса фото — против неё же
+    (31c1): отказ виден владельцу одним «Ungültige URL.»; возвращает места отказов."""
+    from apps.tenants import siteconfig
+
+    refused: list[str] = []
+
+    def mutate(row):
+        config = change(siteconfig.normalize(copy.deepcopy(row.site_config)))
+        if config is config_write.SKIP:
+            return config
+        config, places = _guard_photos(siteconfig.normalize(config), row.site_config)
+        refused.extend(places)
+        row.site_config = _studio_keeps_structures(config, row.site_config)
+
+    config_write.update_config(request.tenant, mutate)
     if refused:
         logging.getLogger(__name__).info(
             "studio write: photo urls refused for %s: %s", request.tenant.schema_name, refused
         )
         messages.warning(request, siteconfig.photo_url_note(), fail_silently=True)
     return refused
+
+
+def _studio_write(request, config: dict) -> list[str]:
+    """Запись конфига Студии, собранного от начала запроса (`_studio_config`): ключи, которые запрос
+    не менял, берутся из свежей строки (`_studio_merge`), остальное — `_studio_update`."""
+    from apps.tenants import siteconfig
+
+    own, base = siteconfig.normalize(config), _studio_config(request)
+    return _studio_update(request, lambda fresh: _studio_merge(own, base, fresh))
 
 
 def _refuse_structure_host(request) -> None:
@@ -2549,7 +2677,7 @@ def home_builder_view(request):
         # W11-5: видео галереи (перенос со страницы «Site») — targeted-write одним
         # ключом; early-return, чтобы форма области не проваливалась в main-save.
         if request.POST.get("action") == "save_gallery_video":
-            cfg = siteconfig.normalize(request.tenant.site_config)
+            cfg = _studio_config(request)
             cfg["gallery_video"] = request.POST.get("gallery_video", "").strip()
             _studio_write(request, cfg)
             messages.success(request, _("Gespeichert."))
@@ -2609,7 +2737,7 @@ def home_builder_view(request):
             _allowed = siteconfig.REPEATABLE_BLOCKS + (siteconfig.PAGE_REF_BLOCKS if host else ())
             btype = siteconfig.cblock_type(btype) or btype
             if btype in _allowed:
-                cfg = siteconfig.normalize(request.tenant.site_config)
+                cfg = _studio_config(request)
                 new_id = uuid.uuid4().hex[:12]
                 # UC6-5/6c: новый блок — демо-данные + опц. пресет отображения
                 # (variant из двухшагового инсертера; normalize валидирует). id задаём
@@ -2662,7 +2790,7 @@ def home_builder_view(request):
             import uuid
 
             verb, _sep, ident = action.partition(":")
-            cfg = siteconfig.normalize(request.tenant.site_config)
+            cfg = _studio_config(request)
             tpls = dict(cfg.get("block_templates") or {})
             inserted_id = ""  # STU-12e: заполняется только веткой вставки
             if verb == "save_block_template":
@@ -2748,7 +2876,7 @@ def home_builder_view(request):
         # снимок ловил несохранённые правки порядка/видимости из формы.
         if action.startswith(("use_page_template:", "delete_page_template:")):
             verb, _sep, ident = action.partition(":")
-            cfg = siteconfig.normalize(request.tenant.site_config)
+            cfg = _studio_config(request)
             ptpls = dict(cfg.get("page_templates") or {})
             if verb == "use_page_template" and ident in ptpls:
                 # внешний адрес фото из шаблона не переносится (30d) — правило в `_studio_write`
@@ -2768,7 +2896,7 @@ def home_builder_view(request):
         # A3: сохранить ИМЕНОВАННУЮ версию текущего конфига (снимок в начало истории;
         # публикация не меняется — безопасная точка отката перед экспериментами).
         if action == "save_version":
-            cfg = siteconfig.normalize(request.tenant.site_config)
+            cfg = _studio_config(request)
             label = (request.POST.get("version_label") or "").strip()[:60]
             snap = {k: v for k, v in cfg.items() if k not in siteconfig._SNAPSHOT_EXCLUDE}
             # FB-33 M6c1 ревью DR-L7: свои структуры откат версии не берёт — в снимок их не кладём
@@ -2783,7 +2911,7 @@ def home_builder_view(request):
         # A3: переименовать снимок истории (label_version:<idx> + version_label).
         if action.startswith("label_version:"):
             _verb, _sep, ident = action.partition(":")
-            cfg = siteconfig.normalize(request.tenant.site_config)
+            cfg = _studio_config(request)
             history = list(cfg.get("history") or [])
             try:
                 idx = int(ident)
@@ -2803,7 +2931,7 @@ def home_builder_view(request):
         # конфиг снимком, а ТЕКУЩИЙ положить в начало истории (сам откат undoable).
         if action.startswith("restore_version:"):
             _verb, _sep, ident = action.partition(":")
-            cfg = siteconfig.normalize(request.tenant.site_config)
+            cfg = _studio_config(request)
             history = cfg.get("history") or []
             try:
                 idx = int(ident)
@@ -2884,7 +3012,7 @@ def home_builder_view(request):
         stale_tab = bool(posted_hash) and posted_hash != start_hash
         save_notes: list[str] = []  # FB-33 M3-3d: обрезанные тексты, снятая страница
 
-        config = siteconfig.normalize(request.tenant.site_config)
+        config = _studio_config(request)
         # LAY-6b: панель показывает тексты ВЫБРАННОЙ локали, поэтому Save приносит их
         # в базовых полях. Снимок базы делаем ДО сборки — по нему `split_translation`
         # вернёт базовые строки на место, а правки уведёт в перевод. Локаль берём из
@@ -3248,11 +3376,6 @@ def home_builder_view(request):
         # версии хранил базовый конфиг, а не тексты одной локали.
         if translating:
             siteconfig.split_translation(config, base_snapshot, save_loc)
-        # SE-5b: снимок текущей опубликованной версии в историю перед публикацией новой
-        # (точки отката = явные «Сохранить»; инкрементальные действия историю не пишут).
-        config["history"] = siteconfig.push_history(
-            request.tenant.site_config, config.get("history"), timezone.now().isoformat()
-        )
         # STU-19a: settings owned by the cabinet tab are taken from the stored row,
         # never from this (possibly stale) form — no-op until 19e fills the set.
         from apps.core import page_settings
@@ -3274,9 +3397,17 @@ def home_builder_view(request):
                 fresh_row = (
                     Tenant.objects.select_for_update().only("site_config").get(pk=request.tenant.pk)
                 )
+                fresh_cfg = siteconfig.normalize(copy.deepcopy(fresh_row.site_config))
+                # FB-33 32b2: ключи, которые этот Save не менял, — из свежей строки, до сверок ниже
+                saved_cfg = _studio_merge(saved_cfg, _studio_config(request), fresh_cfg)
+                # SE-5b: снимок опубликованной версии (свежей строки) в историю перед публикацией
+                # новой (точки отката = явные «Сохранить»; инкрементальные действия её не пишут)
+                saved_cfg["history"] = siteconfig.push_history(
+                    fresh_row.site_config, fresh_cfg.get("history"), timezone.now().isoformat()
+                )
                 htx_stale += home_texts.recheck(
                     saved_cfg,
-                    siteconfig.normalize(fresh_row.site_config),
+                    fresh_cfg,
                     htx_stale,
                     htx_written,
                 )
@@ -4018,35 +4149,28 @@ def _cover_archetype_keys(tenant) -> set:
     return {s["key"] for s in storefront.cover_specs(tenant)}
 
 
+def _cover_gallery_access(key: str) -> tuple:
+    """(читать, писать) галерею раздела `archetypes[key]` — для `_upload_photos` / `_delete_photo`."""
+
+    def read(cfg):
+        return ((cfg.get("archetypes") or {}).get(key) or {}).get("gallery")
+
+    def write(cfg, rows):
+        config_write.put(cfg, rows, "archetypes", key, "gallery")
+
+    return read, write
+
+
 def _upload_cover_gallery(request, key: str) -> None:
     """S3b: загрузить фото в галерею раздела key (site_config['archetypes'][key])."""
-    from django.core.exceptions import ValidationError
-
-    from apps.catalog.images import save_product_image
     from apps.tenants import siteconfig
 
     if key not in _cover_archetype_keys(request.tenant):
         return
-    files = request.FILES.getlist("images")
-    if not files:
-        return
-    cfg = siteconfig.normalize(request.tenant.site_config)
-    arch = dict(cfg.get("archetypes") or {})
-    cur = dict(arch.get(key) or {})
-    gallery = list(cur.get("gallery") or [])
-    for f in files:
-        if len(gallery) >= siteconfig._MAX_COVER_GALLERY:
-            messages.info(request, _("Galerie-Limit erreicht."))
-            break
-        try:
-            gallery.append(save_product_image(f, sort_order=len(gallery), folder="cover"))
-        except ValidationError as exc:
-            messages.error(request, f"{f.name}: {'; '.join(exc.messages)}")
-    cur["gallery"] = gallery
-    arch[key] = cur
-    cfg["archetypes"] = arch
-    _studio_write(request, cfg)
-    messages.success(request, _("Bilder hochgeladen."))
+    read, write = _cover_gallery_access(key)
+    _upload_photos(
+        request, folder="cover", cap=siteconfig._MAX_COVER_GALLERY, read=read, write=write
+    )
 
 
 def _upload_cover_hero(request, key: str) -> None:
@@ -4055,7 +4179,6 @@ def _upload_cover_hero(request, key: str) -> None:
     from django.core.exceptions import ValidationError
 
     from apps.catalog.images import save_product_image
-    from apps.tenants import siteconfig
 
     if key not in _cover_archetype_keys(request.tenant):
         return
@@ -4067,36 +4190,18 @@ def _upload_cover_hero(request, key: str) -> None:
     except ValidationError as exc:
         messages.error(request, f"{upload.name}: {'; '.join(exc.messages)}")
         return
-    cfg = siteconfig.normalize(request.tenant.site_config)
-    arch = dict(cfg.get("archetypes") or {})
-    cur = dict(arch.get(key) or {})
-    cur["hero_image"] = ref["url"]
-    arch[key] = cur
-    cfg["archetypes"] = arch
-    _studio_write(request, cfg)
+
+    def change(cfg):
+        config_write.put(cfg, ref["url"], "archetypes", key, "hero_image")
+        return cfg
+
+    _studio_update(request, change)
     messages.success(request, _("Banner hochgeladen."))
 
 
 def _delete_cover_image(request, key: str, image_id: str) -> None:
-    from apps.catalog.images import delete_stored_image
-    from apps.tenants import siteconfig
-
-    cfg = siteconfig.normalize(request.tenant.site_config)
-    arch = dict(cfg.get("archetypes") or {})
-    cur = dict(arch.get(key) or {})
-    gallery, removed = [], None
-    for ref in cur.get("gallery") or []:
-        if ref.get("id") == image_id:
-            removed = ref
-        else:
-            gallery.append(ref)
-    if removed is not None:
-        delete_stored_image(removed)
-        cur["gallery"] = gallery
-        arch[key] = cur
-        cfg["archetypes"] = arch
-        _studio_write(request, cfg)
-        messages.success(request, _("Bild gelöscht."))
+    read, write = _cover_gallery_access(key)
+    _delete_photo(request, image_id, read=read, write=write)
 
 
 @login_required
@@ -4598,7 +4703,7 @@ def site_inline_edit(request):
     if not isinstance(value, str):
         return HttpResponseBadRequest()  # ревью M5e-1a №6: не текст — не «пустая строка»
     value = value.strip()
-    cfg = siteconfig.normalize(request.tenant.site_config)
+    cfg = _studio_config(request)
     # LAY-6c: сначала РАЗБИРАЕМ поле в путь, потом решаем, куда писать — в базу или
     # в перевод. Раньше запись была вшита в каждую ветку, и локаль учесть было негде:
     # правка русского текста уходила в немецкое поле, немецкая витрина показывала
@@ -4745,30 +4850,30 @@ def sections_view(request):
         if action == "upload_cover_hero":
             _upload_cover_hero(request, request.POST.get("archetype", ""))
             return redirect("site-sections")
-        from apps.tenants.models import Tenant
-
-        cover_refused = False
         # FB-33 31d: форма ложится на СВЕЖУЮ строку под блокировкой — конфиг из начала запроса
         # стёр бы параллельное сохранение; запись — общая точка Студии (хосты своих структур, фото)
-        with transaction.atomic():
-            row = Tenant.objects.select_for_update().only("site_config").get(pk=request.tenant.pk)
-            config = siteconfig.normalize(row.site_config)
+        keys = [spec["key"] for spec in storefront.cover_specs(request.tenant)]
+        cover_refused = []
+
+        def put_covers(config):
             arch = dict(config.get("archetypes") or {})
-            for spec in storefront.cover_specs(request.tenant):
-                key = spec["key"]
+            for key in keys:
                 cur = dict(arch.get(key) or {})
                 cur["intro"] = request.POST.get(f"intro_{key}", "").strip()
                 # FB-33 30d (29-G-review (1)): обложка — только свои фото (одно правило записи)
                 cur["hero_image"], refused = siteconfig.keep_photo_url(
                     request.POST.get(f"hero_{key}", ""), cur.get("hero_image")
                 )
-                cover_refused = cover_refused or refused
+                if refused:
+                    cover_refused.append(key)
                 # Фидбэк 2026-07-28: кнопка на слайдере обложки (пусто = дефолт «Discover»).
                 cur["button_label"] = request.POST.get(f"btn_label_{key}", "").strip()
                 cur["button_url"] = request.POST.get(f"btn_url_{key}", "").strip()
                 arch[key] = cur
             config["archetypes"] = arch
-            _studio_write(request, config)
+            return config
+
+        _studio_update(request, put_covers)
         if cover_refused:
             messages.warning(request, siteconfig.photo_url_note())
         messages.success(request, _("Gespeichert."))

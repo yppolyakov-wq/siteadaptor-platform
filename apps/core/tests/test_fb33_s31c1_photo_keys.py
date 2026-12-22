@@ -155,6 +155,8 @@ def test_studio_write_compares_with_the_locked_row():
 
     tenant = _tenant("s31c1l", {"hero_image": LEGACY})
     cfg = siteconfig.normalize(tenant.site_config)
+    # 32b2: нетронутый запросом ключ и так берётся из свежей строки — запрос его меняет
+    cfg["hero_image"] = LEGACY + "?neu"
     Tenant.objects.filter(pk=tenant.pk).update(site_config={"hero_image": OWN})
     req = _req("/dashboard/site/home/", tenant=tenant)
     assert views._studio_write(req, cfg) == ["hero_image"]

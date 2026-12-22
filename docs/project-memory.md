@@ -721,6 +721,7 @@ FB-33 стопка 20 (после выката, 2026-12-05):
 - `apps/core/ssrf.py` (`safe_fetch`) — исходящие запросы по адресам пользователя.
 - `apps/core/status_effects.py` — эффекты статусов (ёмкость, деньги, склад по роли).
 - `apps/core/config_write.py` (`update_config(tenant, mutate)`, `put`, `SKIP`) — точечная запись `Tenant.site_config` под блокировкой строки: узел считать только из `row` внутри `mutate`, не из `request.tenant` (32b1).
+- `apps/core/views.py`: `_studio_config` (своя копия конфига начала запроса) → `_studio_write` (слияние со свежей строкой: ключ вместе со своими `i18n`), `_studio_update(request, change)` — правка списка внутри ключа под блокировкой; прямой `normalize(request.tenant.site_config)` для записи не брать: слои `i18n` в нём по ссылке (32b2).
 - `apps/core/status_labels.py` — свои имена статусов.
 - apps/core/status_registry.py (+ status_effects.py) — статусы/роли всех 6 kind: `active_statuses_for`, `cancelled_statuses_for`, BUILTIN, подписи.
 - `apps/core/status_registry.py` — роли статусов, `counted_statuses_for` (формула G9/кастом-статусы); эффекты — `apps/core/status_effects.py`
