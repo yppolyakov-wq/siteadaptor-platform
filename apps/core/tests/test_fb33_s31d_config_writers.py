@@ -35,6 +35,7 @@ KEY = "site_config"
 #: обёртки `guard_photo_urls` во `views.py`, 31c1/31c2; обёртки стережёт отдельный замок ниже)
 GUARDS = {
     "_studio_write",
+    "_studio_update",
     "guard_photo_urls",
     "keep_photo_url",
     "check_photo_url",
@@ -200,7 +201,7 @@ def _writes_config(node) -> bool:
     if not isinstance(node, ast.Call):
         return False
     name = _call_name(node)
-    if name in ("_studio_write", "_studio_store") or _is_update_config(node):
+    if name in ("_studio_write", "_studio_update", "_studio_store") or _is_update_config(node):
         return True
     for kw in node.keywords:
         if kw.arg == KEY and name != "SimpleNamespace":  # заменитель для рендера — не запись
@@ -285,6 +286,7 @@ def _writers() -> dict[str, tuple[int, bool]]:
         "Tenant.objects.bulk_update(rows, fields=['site_config'])",
         "setattr(t, 'site_config', cfg)",
         "_studio_write(request, cfg)",
+        "_studio_update(request, change)",
         "_studio_store(t, cfg, cur)",
         "update_config(t, mutate)",
         "config_write.update_config(t, mutate)",
@@ -351,7 +353,8 @@ def test_s31d_guard_wrappers_really_guard():
     for wrapper, rule in (
         ("_guard_photos", "guard_photo_urls"),
         ("_guard_draft_photos", "_guard_photos"),
-        ("_studio_write", "_guard_photos"),
+        ("_studio_update", "_guard_photos"),
+        ("_studio_write", "_studio_update"),
     ):
         calls = {_call_name(n) for n in ast.walk(bodies[wrapper]) if isinstance(n, ast.Call)}
         assert rule in calls, wrapper
