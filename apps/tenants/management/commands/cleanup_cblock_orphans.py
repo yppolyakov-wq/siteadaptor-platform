@@ -58,12 +58,14 @@ _SESSION_AGE = timedelta(seconds=settings.SESSION_COOKIE_AGE)
 CBLOCK_ORPHAN_MIN_AGE = max(timedelta(days=1), _SESSION_AGE) + timedelta(days=1)
 #: статусы провижининга, при которых схема может быть без таблиц (сбой регистрации)
 _UNPROVISIONED = ("failed", "pending")
-#: 31-CR2, предохранитель: сирот больше `ORPHAN_GUARD_MIN` И больше этой доли от суммы «сироты +
-#: занятые файлы» — не удаляем. Обычная неделя — единицы брошенных черновиков, четверть папки
-#: за раз — признак базы, прочитанной не целиком. Число — чтобы маленькая папка (две сироты на
-#: один живой файл) не блокировала уборку навсегда: потеря ограничена двадцатью файлами.
+#: 31-CR2, предохранитель (`_guard`). Обычная неделя — единицы брошенных черновиков. Не удаляем:
+#: - сирот больше `ORPHAN_GUARD_MIN` И больше этой доли от суммы «сироты + занятые файлы»: база
+#:   могла ответить частично. Число — чтобы маленькая папка (две сироты на один живой файл) не
+#:   блокировала уборку навсегда; это и есть наибольшая тихая потеря такой папки за прогон;
+#: - сирот больше `ORPHAN_GUARD_MAX` при любой доле: на большой папке доля потерю прячет.
 ORPHAN_GUARD_SHARE = 0.25
-ORPHAN_GUARD_MIN = 20
+ORPHAN_GUARD_MIN = 5
+ORPHAN_GUARD_MAX = 50
 #: строк снимков отката за одну выборку курсора
 SNAPSHOT_CHUNK = 200
 #: имя файла в `cblock/` внутри строки-ссылки
@@ -347,10 +349,10 @@ def _guard(orphans: int, live: int) -> str:
     if not live:
         return f"no file of the folder is referenced, {orphans} orphan(s)"
     share = orphans / (orphans + live)
-    if orphans > ORPHAN_GUARD_MIN and share > ORPHAN_GUARD_SHARE:
+    if orphans > ORPHAN_GUARD_MAX or (orphans > ORPHAN_GUARD_MIN and share > ORPHAN_GUARD_SHARE):
         return (
-            f"{orphans} orphan(s) against {live} referenced file(s): {share:.0%}, "
-            f"limit {ORPHAN_GUARD_SHARE:.0%} above {ORPHAN_GUARD_MIN} files"
+            f"{orphans} orphan(s) against {live} referenced file(s), {share:.0%}; limits: "
+            f"{ORPHAN_GUARD_MIN} files and {ORPHAN_GUARD_SHARE:.0%}, or {ORPHAN_GUARD_MAX} files"
         )
     return ""
 
@@ -408,7 +410,8 @@ def cleanup(*, apply: bool, allow_mass_delete: bool = False) -> dict:
         logger.error("cblock orphans: %s — nothing deleted", result["blocked"])
         return result
     if result["blocked"]:
-        logger.warning("cblock orphans: guard would stop --apply: %s", result["blocked"])
+        note = "guard bypassed by --allow-mass-delete" if apply else "guard would stop --apply"
+        logger.warning("cblock orphans: %s: %s", note, result["blocked"])
     if apply:
         result["deleted"] = sum(_delete(path, assets.get(path, [])) for path in orphans)
         result["delete_failed"] = len(orphans) - result["deleted"]
@@ -440,7 +443,9 @@ class Command(BaseCommand):
             f"[{mode}] cblock: файлов {result['files']}, занято {result['live']}, "
             f"сирот {result['orphans']}, удалено {result['deleted']}, пропущено {result['skipped']}"
         )
-        if result["blocked"] and not allow_mass_delete:
+        if result["blocked"] and allow_mass_delete:
+            self.stdout.write(f"cblock: предохранитель снят флагом — {result['blocked']}")
+        elif result["blocked"]:
             text = (
                 f"cblock: предохранитель — {result['blocked']}. Проверить базу и список сирот "
                 "в журнале; удалить всё равно — --apply --allow-mass-delete"

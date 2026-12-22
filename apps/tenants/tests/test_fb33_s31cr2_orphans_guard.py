@@ -204,6 +204,7 @@ def test_bypass_is_named_in_the_log_and_the_report(media, caplog, capsys):
     _files(media, "a", 2)
     call_command("cleanup_cblock_orphans", "--allow-mass-delete")
     assert "предохранитель" in capsys.readouterr().out
+    caplog.clear()
     with caplog.at_level("WARNING"):
         call_command("cleanup_cblock_orphans", "--apply", "--allow-mass-delete")
     assert "bypassed" in caplog.text and "would stop" not in caplog.text
