@@ -183,6 +183,8 @@ def test_storage_origin_cache_drops_on_settings_change(monkeypatch):
 def test_storage_warning_names_the_suppressed_count(monkeypatch, caplog):
     _storage(monkeypatch, down=True)
     clock = {"now": 1000.0}
+    monkeypatch.setattr(siteconfig, "_storage_warned_at", 0.0)
+    monkeypatch.setattr(siteconfig, "_storage_suppressed", 0)
     monkeypatch.setattr(siteconfig.time, "monotonic", lambda: clock["now"])
     caplog.set_level(logging.WARNING, logger=siteconfig.log.name)
     for _ in range(4):

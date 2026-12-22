@@ -2467,6 +2467,21 @@ def _guard_photos(config: dict, current) -> tuple[dict, list[str]]:
     return (siteconfig.normalize(config) if refused else config), refused
 
 
+def _guard_draft_photos(tenant, draft: dict, current, where: str) -> tuple[dict, bool]:
+    """FB-33 31c2: `_guard_photos` для черновика Студии (автосейв, восстановление, «Teilen»):
+    отказ — INFO в журнал; акцент черновика (`_accent`), который `normalize` снимает, остаётся.
+    `draft` не меняется. Возвращает (черновик, был ли отказ)."""
+    guarded, refused = _guard_photos(copy.deepcopy(draft), current)
+    if not refused:
+        return draft, False
+    if "_accent" in draft:
+        guarded["_accent"] = draft["_accent"]
+    logging.getLogger(__name__).info(
+        "%s: photo urls refused for %s: %s", where, tenant.schema_name, refused
+    )
+    return guarded, True
+
+
 def _studio_write(request, config: dict, *, normalize: bool = True) -> list[str]:
     """Запись конфига Студии под блокировкой строки бизнеса (DR-M2, SR-L1): `current` для
     хостов своих структур читается `select_for_update` в той же транзакции, что и запись.
@@ -3375,10 +3390,17 @@ def home_builder_view(request):
     from_draft = isinstance(db_draft, dict)
     if from_draft:
         # FB-33 M6c1 ревью DR-M3: хостов своих структур в `_draft` нет — они из опубликованного
-        config = _studio_keeps_structures(siteconfig.normalize(db_draft), raw_cfg)
+        # FB-33 31c2: черновик, записанный до 30d, мог сохранить внешний адрес фото — в форму он
+        # не возвращается (опубликованное место или пусто); Save причину уже не покажет — здесь
+        draft_cfg, photo_refused = _guard_draft_photos(
+            request.tenant, siteconfig.normalize(db_draft), raw_cfg, "studio draft restore"
+        )
+        config = _studio_keeps_structures(draft_cfg, raw_cfg)
         if hasattr(request, "session") and not request.session.get("site_preview_draft"):
             request.session["site_preview_draft"] = copy.deepcopy(config)
         messages.info(request, _("Restored your unpublished draft."))
+        if photo_refused:
+            messages.warning(request, siteconfig.photo_url_note())
     else:
         config = siteconfig.normalize(request.tenant.site_config)
     # LAY-6a: панель показывает тексты ТОГО языка, на котором стоит канва. Раньше
@@ -4384,15 +4406,9 @@ def site_preview_draft(request):
         )
         # FB-33 30d (29h, решение §3 п. 3), 31c1: адреса фото черновика — то же правило, что у Save,
         # со свежей строкой; отказ молча (автосейв без сообщений, причину покажет Save)
-        accent_key = {k: draft[k] for k in ("_accent",) if k in draft}  # normalize его снимает
-        draft, photo_refused = _guard_photos(draft, published)
-        draft.update(accent_key)
-        if photo_refused:
-            logging.getLogger(__name__).info(
-                "studio preview draft: photo urls refused for %s: %s",
-                request.tenant.schema_name,
-                photo_refused,
-            )
+        draft, _refused = _guard_draft_photos(
+            request.tenant, draft, published, "studio preview draft"
+        )
         new_cfg = {
             **published,
             "_draft": _studio_keeps_structures(draft, {}),
@@ -4440,11 +4456,15 @@ def share_preview_issue(request):
 
     from apps.tenants import siteconfig
 
+    raw = request.tenant.site_config if isinstance(request.tenant.site_config, dict) else {}
     draft = request.session.get("site_preview_draft")
     if not isinstance(draft, dict):
-        raw = request.tenant.site_config if isinstance(request.tenant.site_config, dict) else {}
         db_draft = raw.get("_draft")
         draft = db_draft if isinstance(db_draft, dict) else siteconfig.normalize(raw)
+    # FB-33 31c2: старый черновик с внешним адресом фото посетителям не раздаём
+    draft, photo_refused = _guard_draft_photos(request.tenant, draft, raw, "share preview")
+    if photo_refused:
+        draft = _studio_keeps_structures(draft, raw)
     token = secrets.token_urlsafe(32)
     cache.set(f"share_preview:{token}", draft, SHARE_PREVIEW_TTL)
     from django.urls import reverse

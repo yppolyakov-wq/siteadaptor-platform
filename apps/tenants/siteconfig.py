@@ -20,6 +20,7 @@ import unicodedata
 import uuid
 from functools import cache
 
+from django.core.signals import setting_changed
 from django.utils.translation import gettext_lazy as _
 
 from apps.catalog.category_styles import VALID_PAGE_STYLES as _CATEGORY_PAGE_STYLES
@@ -687,6 +688,10 @@ PHOTO_URL_BLOCKS = ("image", "image_text", "text", "banner")
 #: каждый вызов. Отметка модульная — окно на процесс (по одному сообщению на воркер; §7.1 п. 21).
 _LOG_EVERY = 300
 _storage_warned_at = 0.0
+#: FB-33 31c2: сколько сбоев окно подавило — число уходит в следующий WARNING.
+_storage_suppressed = 0
+#: FB-33 31c2: (ключ, ответ) последнего удачного `_storage_origin` — на процесс; сбой не хранится.
+_storage_origin_cached: tuple | None = None
 #: FB-33 30c: свой путь фото — только под этими префиксами (плюс `MEDIA_URL`/`STATIC_URL` путём).
 _OWN_PHOTO_PREFIXES = ("/medien/",)
 #: Кодировки, которые браузер или прокси читают как разделитель пути — отказ в любом регистре.
@@ -713,29 +718,52 @@ def _photo_path_safe(path: str) -> bool:
     return not any(seg in ("..", ".") for seg in low.replace("%2e", ".").split("/"))
 
 
+def reset_storage_origin(**_kwargs) -> None:
+    """FB-33 31c2: забыть адрес хранилища (смена настроек в тестах, подмена `default_storage.url`)."""
+    global _storage_origin_cached
+    _storage_origin_cached = None
+
+
+setting_changed.connect(reset_storage_origin, dispatch_uid="siteconfig.reset_storage_origin")
+
+
 def _storage_origin() -> tuple[str, str, str] | None:
     """(схема, хост, путь-префикс) адресов хранилища медиа, если оно отдаёт абсолютные адреса (S3),
     иначе None. Префикс — путь до имени файла (29-BR: у path-style S3 хост общий для всех клиентов,
-    свой — только `/<бакет>/…`)."""
+    свой — только `/<бакет>/…`). Удачный ответ кэшируется на процесс (31c2: `url()` у S3 с подписью
+    считает её каждый раз), сбой — нет."""
     from urllib.parse import urlsplit
 
+    from django.conf import settings
     from django.core.files.storage import default_storage
 
+    global _storage_origin_cached, _storage_suppressed, _storage_warned_at
     name = "cblock/probe.jpg"
     try:
+        key = (settings.MEDIA_URL, default_storage.__class__)
+        cached = _storage_origin_cached
+        if cached is not None and cached[0] == key:
+            return cached[1]
         probe = urlsplit(default_storage.url(name))
     except Exception:  # noqa: BLE001 — хранилище без адресов: только свой хост
-        global _storage_warned_at
         now = time.monotonic()
         if not _storage_warned_at or now - _storage_warned_at >= _LOG_EVERY:
-            _storage_warned_at = now
-            log.warning("photo url check: storage url unavailable", exc_info=True)
+            log.warning(
+                "photo url check: storage url unavailable (suppressed: %d)",
+                _storage_suppressed,
+                exc_info=True,
+            )
+            _storage_warned_at, _storage_suppressed = now, 0
+        else:
+            _storage_suppressed += 1
         return None
-    if not (probe.scheme and probe.netloc):
-        return None
-    path = probe.path
-    prefix = path[: -len(name)] if path.endswith(name) else path.rsplit("/", 1)[0] + "/"
-    return probe.scheme.lower(), probe.netloc.lower(), prefix or "/"
+    origin = None
+    if probe.scheme and probe.netloc:
+        path = probe.path
+        prefix = path[: -len(name)] if path.endswith(name) else path.rsplit("/", 1)[0] + "/"
+        origin = (probe.scheme.lower(), probe.netloc.lower(), prefix or "/")
+    _storage_origin_cached = (key, origin)
+    return origin
 
 
 def photo_url_ok(url) -> bool:
