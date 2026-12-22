@@ -135,8 +135,8 @@ def test_stored_separator_in_text_does_not_block_resave(kind):
 
 @pytest.mark.parametrize("kind", KINDS)
 def test_cabinet_in_other_language_resaves(kind):
-    """Кабинет не на немецком: поле заполнено с оверлеем перевода (`before`/`after` он не
-    пропускает мимо себя) — адрес оттуда тоже сохранённый."""
+    """Кабинет не на немецком (32a): поле показывает немецкую базу, форма без правок проходит и
+    адрес базы цел. Адрес, который есть только в переводе, сохранённым больше не считается."""
     obj = _obj(
         kind,
         {"before_after": [[EXT, OWN, "Erholt"]]},
@@ -144,7 +144,13 @@ def test_cabinet_in_other_language_resaves(kind):
     )
     with translation.override("ru"):
         form = _form(kind, obj)
+        assert form.data["before_after_text"] == f"{EXT} | {OWN} | Erholt"
         assert form.is_valid(), form.errors
+        assert form.save().details["before_after"] == [
+            {"before": EXT, "after": OWN, "text": "Erholt"}
+        ]
+        form = _form(kind, obj, before_after_text=f"{NEW} | {OWN} | Erholt")
+        assert list(form.errors) == ["before_after_text"]
 
 
 @pytest.mark.parametrize("bad", ["javascript:alert(1)", "//fremd.example/a.jpg", "/media/../x.jpg"])
