@@ -458,64 +458,59 @@ def promo_type_save(request):
     то же плоское значение, что у фасета `?gruppe=`. Пустая настройка = записи
     в словаре нет (presence-minimal, golden-эталоны целы).
     """
+    from apps.core.config_write import put, update_config
     from apps.tenants import siteconfig
 
     from . import promo_types
-
-    tenant = request.tenant
-    cfg = dict(tenant.site_config) if isinstance(tenant.site_config, dict) else {}
-    types = dict(siteconfig.normalize_promo_groups(cfg.get("promo_groups")))
 
     keys = {
         name.split(":", 1)[1].strip()
         for name in request.POST
         if name.split(":", 1)[0] in ("style", "card", "mode", "cols", "rows") and ":" in name
     }
-    for key in keys:
-        if not key:
-            continue
-        # Прежнее значение: строка (легаси) или словарь — разбирает реестр типов.
-        entry = dict(promo_types.settings_for(types, key))
-        # Инвариант W0: ось правится ТОЛЬКО когда её поле реально пришло. Форма
-        # экрана шлёт все пять на каждую строку, но безусловная запись значила бы,
-        # что частичный POST (чужая форма, будущий инлайн-контрол) молча стирает
-        # оси, которых в нём нет, — класс дефектов, на котором проект уже горел.
-        # FB-31.7 B1b-2: шаблон страницы типа — строками его схемы в «Seitenaufbau»; поле
-        # `style:` экран больше не шлёт, а пришедшее (старая вкладка, чужая форма) не пишется
-        if f"card:{key}" in request.POST:
-            entry["card"] = (request.POST.get(f"card:{key}") or "").strip()
-        layout_fields = [f"{name}:{key}" for name in ("mode", "cols", "rows")]
-        if any(name in request.POST for name in layout_fields):
-            mode = (request.POST.get(f"mode:{key}") or "").strip()
-            cols = (request.POST.get(f"cols:{key}") or "").strip()
-            rows = (request.POST.get(f"rows:{key}") or "").strip()
-            managed: dict = {}
-            if mode == "slider":
-                managed["scroll"] = True
-            if cols.isdigit():
-                managed["preset"] = f"cols{max(1, min(6, int(cols)))}"
-                managed["cols"] = max(1, min(6, int(cols)))
-            if rows.isdigit() and int(rows):
-                managed["rows"] = max(1, min(6, int(rows)))
-            if managed:
-                # LB-1b (W0): оси, которых у экрана нет (темп ленты, планшет, хвост),
-                # переносятся как были — их задаёт пилюля охвата блока «Liste», и
-                # пересборка раскладки из трёх полей экрана молча стирала бы их.
-                prev = entry.get("layout") if isinstance(entry.get("layout"), dict) else {}
-                layout = {k: v for k, v in prev.items() if k not in _TYPE_SCREEN_AXES}
-                layout.update(managed)
-                entry["layout"] = layout
-            else:
-                entry.pop("layout", None)
-        types[key] = entry
 
-    types = siteconfig.normalize_promo_groups(types)
-    if types:
-        cfg["promo_groups"] = types
-    else:
-        cfg.pop("promo_groups", None)
-    tenant.site_config = cfg
-    tenant.save(update_fields=["site_config", "updated_at"])
+    def mutate(row):
+        types = dict(siteconfig.normalize_promo_groups(row.site_config.get("promo_groups")))
+        for key in keys:
+            if not key:
+                continue
+            # Прежнее значение: строка (легаси) или словарь — разбирает реестр типов.
+            entry = dict(promo_types.settings_for(types, key))
+            # Инвариант W0: ось правится ТОЛЬКО когда её поле реально пришло. Форма
+            # экрана шлёт все пять на каждую строку, но безусловная запись значила бы,
+            # что частичный POST (чужая форма, будущий инлайн-контрол) молча стирает
+            # оси, которых в нём нет, — класс дефектов, на котором проект уже горел.
+            # FB-31.7 B1b-2: шаблон страницы типа — строками его схемы в «Seitenaufbau»; поле
+            # `style:` экран больше не шлёт, а пришедшее (старая вкладка, чужая форма) не пишется
+            if f"card:{key}" in request.POST:
+                entry["card"] = (request.POST.get(f"card:{key}") or "").strip()
+            layout_fields = [f"{name}:{key}" for name in ("mode", "cols", "rows")]
+            if any(name in request.POST for name in layout_fields):
+                mode = (request.POST.get(f"mode:{key}") or "").strip()
+                cols = (request.POST.get(f"cols:{key}") or "").strip()
+                rows = (request.POST.get(f"rows:{key}") or "").strip()
+                managed: dict = {}
+                if mode == "slider":
+                    managed["scroll"] = True
+                if cols.isdigit():
+                    managed["preset"] = f"cols{max(1, min(6, int(cols)))}"
+                    managed["cols"] = max(1, min(6, int(cols)))
+                if rows.isdigit() and int(rows):
+                    managed["rows"] = max(1, min(6, int(rows)))
+                if managed:
+                    # LB-1b (W0): оси, которых у экрана нет (темп ленты, планшет, хвост),
+                    # переносятся как были — их задаёт пилюля охвата блока «Liste», и
+                    # пересборка раскладки из трёх полей экрана молча стирала бы их.
+                    prev = entry.get("layout") if isinstance(entry.get("layout"), dict) else {}
+                    layout = {k: v for k, v in prev.items() if k not in _TYPE_SCREEN_AXES}
+                    layout.update(managed)
+                    entry["layout"] = layout
+                else:
+                    entry.pop("layout", None)
+            types[key] = entry
+        put(row.site_config, siteconfig.normalize_promo_groups(types), "promo_groups")
+
+    update_config(request.tenant, mutate)
     messages.success(request, _("Aktionstypen gespeichert."))
     return redirect("promotions:promo-type-list")
 

@@ -81,18 +81,13 @@ def rateplan_delete(request) -> None:
 
 def card_amenities(request) -> None:
     """HF-2: пиктограммы удобств на карточке номера"""
+    from apps.core.config_write import put, update_config
     from apps.tenants import siteconfig
 
-    tenant = request.tenant
     keys = siteconfig.normalize_card_amenities(request.POST.getlist("card_amenity"))
     # Targeted-write (как board_settings): прочие ключи site_config целы.
-    cfg = dict(tenant.site_config) if isinstance(tenant.site_config, dict) else {}
-    if keys:
-        cfg["stay_card_amenities"] = keys
-    else:
-        cfg.pop("stay_card_amenities", None)  # пусто = дефолт, ключ не храним
-    tenant.site_config = cfg
-    tenant.save(update_fields=["site_config", "updated_at"])
+    # Пусто = дефолт, ключ не храним.
+    update_config(request.tenant, lambda row: put(row.site_config, keys, "stay_card_amenities"))
     messages.success(request, _("Settings saved."))
 
 

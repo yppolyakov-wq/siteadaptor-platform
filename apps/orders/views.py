@@ -908,9 +908,9 @@ def set_vorkasse_enabled(tenant, on: bool) -> None:
 def save_pickup_slots(tenant, request) -> None:
     """KA-W1: опция «Kunden wählen eine Abholzeit». Точечная запись одного ключа
     site_config (W6: остальные ключи конфига не трогаем); выключено → ключ снят."""
+    from apps.core.config_write import put, update_config
     from apps.tenants import siteconfig
 
-    config = dict(tenant.site_config or {})
     cfg = None
     if request.POST.get("pickup_slots_on"):
         cfg = siteconfig.normalize_pickup_slots(
@@ -921,12 +921,7 @@ def save_pickup_slots(tenant, request) -> None:
                 "days": request.POST.get("pickup_slots_days"),
             }
         )
-    if cfg:
-        config["pickup_slots"] = cfg
-    else:
-        config.pop("pickup_slots", None)
-    tenant.site_config = config
-    tenant.save(update_fields=["site_config", "updated_at"])
+    update_config(tenant, lambda row: put(row.site_config, cfg, "pickup_slots"))
 
 
 def save_vorkasse(tenant, request) -> list[str]:

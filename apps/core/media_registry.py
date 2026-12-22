@@ -338,6 +338,18 @@ def write_back_alt(path: str, alt: dict, tenant=None) -> int:
     Возвращает число обновлённых объектов. Источник рендера — FileRef, поэтому
     редактор alt на «Medien» обязан прописать его в копии."""
     updated = 0
+    if tenant is not None:  # бизнес — первым: порядок блокировок `config_write`
+        from apps.core.config_write import SKIP, update_config
+
+        def mutate(row):
+            cfg = row.site_config
+            changed = _apply_alt(cfg.get("gallery") or [], path, alt)
+            for arch in (cfg.get("archetypes") or {}).values():
+                if isinstance(arch, dict) and _apply_alt(arch.get("gallery") or [], path, alt):
+                    changed = True
+            return None if changed else SKIP
+
+        updated += int(update_config(tenant, mutate))
     for qs, field in _iter_gallery_fields():
         for obj in qs:
             refs = getattr(obj, field) or []
@@ -356,16 +368,6 @@ def write_back_alt(path: str, alt: dict, tenant=None) -> int:
         if _apply_alt(refs, path, alt):
             svc.image = refs  # шим: запись всегда списком
             svc.save(update_fields=[field, "updated_at"])
-            updated += 1
-    if tenant is not None:
-        cfg = tenant.site_config or {}
-        changed = _apply_alt(cfg.get("gallery") or [], path, alt)
-        for arch in (cfg.get("archetypes") or {}).values():
-            if isinstance(arch, dict) and _apply_alt(arch.get("gallery") or [], path, alt):
-                changed = True
-        if changed:
-            tenant.site_config = cfg
-            tenant.save(update_fields=["site_config"])
             updated += 1
     return updated
 
