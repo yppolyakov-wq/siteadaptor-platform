@@ -66,7 +66,7 @@ _RU = {"i18n.ru.about_text": "Новый"}
 WRITERS = {
     "business-type": (
         lambda t: setup_steps.apply_business_type(t, "werkstatt"),
-        {"form_fields.other": {"x": 1}},
+        {"form_fields.checkout": {"labels": {"note": "Wunsch"}}},
         {},
     ),
     "hero": (

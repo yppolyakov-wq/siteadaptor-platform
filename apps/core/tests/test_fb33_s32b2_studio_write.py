@@ -226,7 +226,9 @@ def test_s32b2_studio_write_keeps_a_parallel_write(name):
     assert cfg["i18n"]["ru"]["about_text"] == "Новый"
     sqls = [q["sql"] for q in ctx.captured_queries]
     write = next(i for i, s in enumerate(sqls) if s.startswith('UPDATE "tenants_tenant"'))
-    locks = [i for i, s in enumerate(sqls) if '"tenants_tenant"' in s and "FOR NO KEY UPDATE" in s]
+    # главный Save берёт строку сам — полной блокировкой
+    kind = "FOR UPDATE" if name == "main_save" else "FOR NO KEY UPDATE"
+    locks = [i for i, s in enumerate(sqls) if '"tenants_tenant"' in s and kind in s]
     assert locks and locks[0] < write, "запись — от строки, прочитанной под блокировкой"
     assert tenant.site_config == cfg, "объект запроса — то, что записано"
 
