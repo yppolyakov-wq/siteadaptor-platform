@@ -788,6 +788,8 @@ def touched_by_stack(
 #: Номер — цифрами: `sNN` из шаблона не якорь (ревью T-70 MEDIUM-1)
 _PO_ANCHOR = re.compile(r"fb33-stack-anchor-s(\d+)")
 _PO_LOCK = re.compile(r"test_fb33_s(\d+)_p0")
+#: FB-33 32f: JSON прямо в `locale/` (база долга переводов) — не каталог `.po`; прочее под `locale/` — строго
+_LOCALE_JSON = re.compile(r"locale/[^/]+\.json")
 _STACK_IN_NAME = re.compile(r"stack(\d+)-plan")
 
 
@@ -798,11 +800,12 @@ def stack_number(plan: str) -> int | None:
 
 
 def po_anchor_errors(text: str, slices: list[Slice], stack: int | None = None) -> list[str]:
-    """План, где срез правит `.po` или `locale/` (свои или общие файлы), называет якорь
+    """План, где срез правит `.po` или `locale/` (свои или общие файлы; кроме `_LOCALE_JSON`), называет якорь
     `fb33-stack-anchor-sNN` и замок `test_fb33_sNN_p0` ОДНОЙ стопки — своей, если номер известен из имени
     плана (ревью T-70 MEDIUM-2: якорь соседа «не трогать» — не пункт P0). Ставятся первым коммитом P0."""
     po = any(
-        f.path.endswith(".po") or f.path.startswith("locale/")
+        f.path.endswith(".po")
+        or (f.path.startswith("locale/") and not _LOCALE_JSON.fullmatch(f.path))
         for s in slices
         for f in s.own + s.shared
     )
