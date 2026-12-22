@@ -438,6 +438,12 @@ def put(
         # FB-33 31c1: фото отзыва — то же правило адреса, что у прочих фото; новый чужой — пусто
         if siteconfig.guard_photo_urls({key: new}, config):
             new = siteconfig.clean_testimonials(new)
+            from django.db import connection
+
+            logger.info(
+                "home_texts: testimonial photo url refused in %s",
+                getattr(connection, "schema_name", ""),
+            )
             if notes is not None:
                 notes.append(siteconfig.photo_url_note())
     old = copy.deepcopy(config.get(key))

@@ -2459,12 +2459,16 @@ def _studio_store(tenant, config: dict, current, *, update_fields=None) -> None:
 
 def _guard_photos(config: dict, current) -> tuple[dict, list[str]]:
     """FB-33 31c1: правило адреса фото на нормализованном конфиге против строки бизнеса `current`,
-    прочитанной под блокировкой. Был отказ — конфиг нормализуется ещё раз (слайд или кейс без фото
-    выпадает). Возвращает (конфиг, места отказов)."""
+    прочитанной под блокировкой. Хосты своих структур — сразу из `current` (31-ABR: запись всё равно
+    берёт их оттуда, отказ по ним был бы ложным). Был отказ — конфиг нормализуется ещё раз (слайд
+    или кейс без фото выпадает вместе со своими переводами). Возвращает (конфиг, места отказов)."""
     from apps.tenants import siteconfig
 
+    config = _studio_keeps_structures(config, current)
     refused = siteconfig.guard_photo_urls(config, siteconfig.normalize(current))
-    return (siteconfig.normalize(config) if refused else config), refused
+    if refused:
+        config = siteconfig.normalize(siteconfig.drop_photoless_rows(config))
+    return config, refused
 
 
 def _guard_draft_photos(tenant, draft: dict, current, where: str) -> tuple[dict, bool]:
@@ -4462,9 +4466,9 @@ def share_preview_issue(request):
         db_draft = raw.get("_draft")
         draft = db_draft if isinstance(db_draft, dict) else siteconfig.normalize(raw)
     # FB-33 31c2: старый черновик с внешним адресом фото посетителям не раздаём
-    draft, photo_refused = _guard_draft_photos(request.tenant, draft, raw, "share preview")
-    if photo_refused:
-        draft = _studio_keeps_structures(draft, raw)
+    draft, _refused = _guard_draft_photos(request.tenant, draft, raw, "share preview")
+    # хостов своих структур в `_draft` нет — без них посетитель увидел бы страницы без блоков
+    draft = _studio_keeps_structures(draft, raw)
     token = secrets.token_urlsafe(32)
     cache.set(f"share_preview:{token}", draft, SHARE_PREVIEW_TTL)
     from django.urls import reverse

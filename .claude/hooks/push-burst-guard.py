@@ -198,7 +198,8 @@ def main():
     except (OSError, subprocess.SubprocessError, ImportError, AttributeError):
         found = None
     try:
-        red = red_stack_branch(command, cwd)
+        # готовый отказ сети не ждёт: таймаут хука (15 с) снял бы его вместе с подсказкой (31-ABR)
+        red = None if found and found[0] == "deny" else red_stack_branch(command, cwd)
     except Exception:  # noqa: BLE001 — нет сети или `gh`: перехватчик прежний, без подсказки
         red = None
     red_text = RED_TIP.format(branch=red) if red else ""

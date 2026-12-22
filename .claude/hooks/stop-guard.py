@@ -89,13 +89,14 @@ def last_assistant(transcript: str) -> str:
 
 
 def problems(state: dict) -> list[str]:
-    """Что не доведено. Ветка честно не впереди `main` — сводить нечего, вопросов нет; None в любом
+    """Что не доведено. Ветка честно не впереди `main` и всё запушено — сводить нечего, вопросов
+    нет (31-ABR: ноль на origin при незапушенных коммитах — не «нечего»); None в любом
     поле — «не определить» (31a), отдельный пункт; `unknown` — готовые пункты сбора."""
     out = list(state.get("unknown") or [])
     ahead = state.get("ahead")
     if ahead is None:
         out.append("состояние ветки не определить (git)")
-    elif not ahead:
+    elif not ahead and state.get("unpushed", 0) == 0:
         return out
     dirty, unpushed, has_main = (state.get(k) for k in ("dirty", "unpushed", "has_main"))
     if dirty is None:
@@ -205,11 +206,13 @@ def _active_plan(branch: str, unknown: list[str]):
     active = []
     for line in text.splitlines():
         cells = [c.strip() for c in line.strip().strip("|").split("|")]
-        if not line.startswith("|") or len(cells) != 6 or cells[1] != "в работе":
+        if not line.startswith("|") or not (cells[1:] and cells[1].startswith("в работе")):
             continue
         plan = re.search(r"`([\w.-]*plan[\w.-]*\.md)`", line)
-        if plan:
+        if plan and len(cells) == 6 and cells[1] == "в работе":
             active.append((cells[0], ROOT / "docs" / plan.group(1)))
+        else:  # 31-ABR: «не разобрал» — не «стопки нет»
+            unknown.append(f"строка стопки {cells[0]} в карте не разобрана (docs/fb33-map.md)")
     for stack, path in active if len(active) > 1 else ():
         try:
             if _plan_branch(path) == branch:
@@ -367,6 +370,11 @@ def _gather(unknown: list[str]) -> dict:
         if state is not None:
             unknown.extend(stale)
             return state
+        # 31-ABR: у сессии без своих коммитов «своди» — про ветку стопки, а её на origin нет
+        if branch != declared and not _count("origin/main..HEAD"):
+            stale.append(f"ветки стопки {declared} нет на origin")
+    if branch == "HEAD" and _count("origin/main..HEAD") != 0:
+        stale.append("отсоединённый HEAD с несведёнными коммитами")
     if branch in ("main", "HEAD"):
         unknown.extend(stale)
         return {"ahead": 0}

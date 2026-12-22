@@ -832,10 +832,10 @@ def keep_photo_url(sent, stored) -> tuple[str, bool]:
     return old, True
 
 
-def _cblocks_by_id(cfg: dict) -> dict:
-    """id → данные C-блока по `sections` и всем хостам `page_blocks` (блок, перенесённый между
-    хостами, сохраняет id)."""
-    out: dict = {}
+def _photo_cblocks(cfg: dict) -> list[tuple[str, dict]]:
+    """(id или "", данные) фото C-блоков по `sections` и всем хостам `page_blocks` (блок,
+    перенесённый между хостами, сохраняет id)."""
+    out: list[tuple[str, dict]] = []
     lists = [cfg.get("sections")]
     pages = cfg.get("page_blocks")
     if isinstance(pages, dict):
@@ -844,12 +844,36 @@ def _cblocks_by_id(cfg: dict) -> dict:
         for b in blocks if isinstance(blocks, list) else ():
             if (
                 isinstance(b, dict)
-                and isinstance(b.get("id"), str)
                 and isinstance(b.get("data"), dict)
                 # 30-ABR (security M-1, как 29-BR у Save): `url` не фото-вида — не «своё фото»
                 and (cblock_type(b.get("key")) or b.get("key")) in PHOTO_URL_BLOCKS
             ):
-                out.setdefault(b["id"], b["data"])
+                out.append((_s(b.get("id")), b["data"]))
+    return out
+
+
+def drop_photoless_rows(config: dict) -> dict:
+    """FB-33 31-ABR: после отказа по фото слайд или кейс «Vorher/Nachher» может стать пустым, и
+    `normalize` его выбросит. Перевод лежит по позиции — убираем строку вместе с её местом во
+    всех языках, иначе соседи получили бы чужой текст. Возвращает новый конфиг."""
+    keep = {
+        "heroes": lambda r: r.get("image") or r.get("title") or r.get("text"),
+        "before_after": lambda r: r.get("before") and r.get("after"),
+    }
+    out = dict(config)
+    for key, alive in keep.items():
+        rows = out.get(key) if isinstance(out.get(key), list) else []
+        gone = {i for i, r in enumerate(rows) if not (isinstance(r, dict) and alive(r))}
+        if not gone:
+            continue
+        out[key] = [r for i, r in enumerate(rows) if i not in gone]
+        langs = out.get("i18n") if isinstance(out.get("i18n"), dict) else {}
+        out["i18n"] = {
+            lang: {**node, key: [t for i, t in enumerate(node[key]) if i not in gone]}
+            if isinstance(node, dict) and isinstance(node.get(key), list)
+            else node
+            for lang, node in langs.items()
+        }
     return out
 
 
@@ -939,7 +963,13 @@ def guard_photo_urls(new: dict, old: dict) -> list[str]:
         for where, item, key in slots(new):
             if _s(item.get(key)) not in stored:
                 _keep(item, key, "", where)
-    old_blocks = _cblocks_by_id(old)
+    old_blocks: dict = {}
+    for bid, data in _photo_cblocks(old):
+        old_blocks.setdefault(bid, []).append(data)
+    # 31-ABR: блоку без id `normalize` каждый раз даёт новый — его сохранённый адрес ищем среди
+    # блоков, чьих id в новом конфиге нет
+    new_ids = {bid for bid, _data in _photo_cblocks(new)}
+    orphans = [d for bid, rows in old_blocks.items() if not bid or bid not in new_ids for d in rows]
     lists = [("sections", new.get("sections"))]
     pages = new.get("page_blocks")
     if isinstance(pages, dict):
@@ -948,7 +978,11 @@ def guard_photo_urls(new: dict, old: dict) -> list[str]:
         for b in blocks if isinstance(blocks, list) else ():
             if not isinstance(b, dict) or not isinstance(b.get("data"), dict):
                 continue
-            data, bad = check_photo_url(b.get("key"), b["data"], old_blocks.get(b.get("id")))
+            own = old_blocks.get(_s(b.get("id")))
+            sent = _s(b["data"].get("url"))
+            same = [d for d in own or orphans if sent and _s(d.get("url")) == sent]
+            stored = (same or own or [None])[0]
+            data, bad = check_photo_url(b.get("key"), b["data"], stored)
             if bad:
                 b["data"] = data
                 refused.append(f"{where}.{b.get('id')}")

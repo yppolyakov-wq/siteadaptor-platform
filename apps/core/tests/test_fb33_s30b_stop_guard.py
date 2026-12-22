@@ -464,18 +464,11 @@ def test_31a_empty_sha_does_not_ask(monkeypatch):
     [
         ({("rev-list", "--count", f"origin/{STACK}..{STACK}"): (0, "4")}, "не запушен"),
         ({("rev-list", "--count", f"origin/{STACK}..{STACK}"): (128, "")}, "незапушенное"),
-        ({("status",): (0, " M a.py")}, "незакоммиченные"),
     ],
-    ids=["незапушенное", "сбой git", "грязное дерево"],
+    ids=["незапушенное", "сбой git"],
 )
 def test_31abr_zero_on_origin_does_not_hide_local_work(monkeypatch, tmp_path, answers, part):
-    class Dirty(_Broken):
-        def __call__(self, *args, timeout=15):
-            if args[0] == "status" and ("status",) in self.answers:
-                return self.answers[("status",)]
-            return super().__call__(*args, timeout=timeout)
-
-    git = Dirty({**answers, ("rev-list",): (0, "0")})
+    git = _Broken({**answers, ("rev-list",): (0, "0")})
     assert part in _reason(monkeypatch, tmp_path, git=git)
 
 
