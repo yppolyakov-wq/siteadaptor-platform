@@ -4,6 +4,7 @@ import logging
 from unittest import mock
 
 import pytest
+from django.utils.translation import gettext
 
 from apps.catalog import images
 from apps.core.tests import test_fb33_s32b2_studio_write as s32b2
@@ -38,7 +39,7 @@ def test_s32abr_failed_cleanup_keeps_the_slide_limit_message():
     data = {"action": "save_hero_slide", "hero_s_title": "X", "hero_s_image": s32b2._png()}
     with mock.patch.object(images, "delete_stored_image", DOWN):
         req = s32b2._builder(tenant, data)
-    assert s32b2._notes(req) == ["Slide limit reached (max 6)."]
+    assert s32b2._notes(req) == [gettext("Slide limit reached (max 6).")]
 
 
 def test_s32abr_failed_delete_after_commit_names_the_file(

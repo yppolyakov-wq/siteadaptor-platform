@@ -1363,17 +1363,35 @@ def _fresh_slide_index(request, heroes: list, idx: int) -> int:
     return idx if len(heroes) == len(seen) else -1
 
 
-def _save_hero_slide(request) -> None:
-    """M2: создать/обновить слайд баннера (site_config['heroes'], ≤6). slide_index пуст → добавить."""
+def _drop_photo_file(tenant, ref: dict) -> None:
+    """32-ABR: удалить файл фото, когда запись конфига уже решена: сбой хранилища — в журнал с сайтом
+    и путём (по ним ищут сироту), ответ владельцу он не отменяет."""
     from apps.catalog.images import delete_stored_image
+
+    try:
+        delete_stored_image(ref)
+    except Exception:  # noqa: BLE001 — хранилище бросает своё; конфиг уже записан
+        logging.getLogger(__name__).exception(
+            "studio photo: file %s not deleted for %s", ref.get("path"), tenant.schema_name
+        )
+
+
+def _save_hero_slide(request) -> None:
+    """M2: создать/обновить слайд баннера (site_config['heroes'], ≤6). slide_index пуст → добавить.
+    Слайд, который тем временем удалила другая вкладка, не воскресает (32-ABR) — отказ с сообщением."""
     from apps.tenants import siteconfig
 
     slide, uploaded = _hero_slide_from_post(request)
-    full = []
+    posted = _hero_slide_index(request)
+    known = 0 <= posted < len(_studio_config(request).get("heroes") or [])
+    full, gone = [], []
 
     def put_slide(cfg):
         heroes = list(cfg.get("heroes") or [])
-        idx = _fresh_slide_index(request, heroes, _hero_slide_index(request))
+        idx = _fresh_slide_index(request, heroes, posted)
+        if known and idx < 0:
+            gone.append(True)
+            return config_write.SKIP
         if idx >= 0:
             heroes[idx] = {**slide, "image": slide["image"] or heroes[idx]["image"]}
         elif len(heroes) < siteconfig._MAX_HEROES:
@@ -1385,10 +1403,19 @@ def _save_hero_slide(request) -> None:
         return cfg
 
     _studio_update(request, put_slide)
-    if full:
+    if full or gone:
         if uploaded:
-            delete_stored_image(uploaded)
-        messages.info(request, _("Slide limit reached (max 6)."))
+            _drop_photo_file(request.tenant, uploaded)
+        if full:
+            messages.info(request, _("Slide limit reached (max 6)."))
+        else:
+            messages.error(
+                request,
+                _(
+                    "Der Seitenaufbau wurde inzwischen an anderer Stelle geändert. "
+                    "Ihre Eingaben hier wurden nicht gespeichert – bitte erneut vornehmen."
+                ),
+            )
         return
     messages.success(request, _("Banner slide saved."))
 
@@ -2023,7 +2050,7 @@ def _upload_photos(request, *, folder: str, cap: int, read, write) -> None:
     удаляются. `read(cfg)` отдаёт список, `write(cfg, список)` кладёт его обратно."""
     from django.core.exceptions import ValidationError
 
-    from apps.catalog.images import delete_stored_image, save_product_image
+    from apps.catalog.images import save_product_image
 
     files = request.FILES.getlist("images")
     if not files:
@@ -2048,7 +2075,7 @@ def _upload_photos(request, *, folder: str, cap: int, read, write) -> None:
 
     _studio_update(request, change)
     for ref in extra:
-        delete_stored_image(ref)
+        _drop_photo_file(request.tenant, ref)
     if extra or len(files) > cap:
         messages.info(request, _("Galerie-Limit erreicht."))
     if len(refs) > len(extra):
@@ -2057,8 +2084,6 @@ def _upload_photos(request, *, folder: str, cap: int, read, write) -> None:
 
 def _delete_photo(request, image_id: str, *, read, write) -> None:
     """Убрать фото из списка конфига; файл удаляется только после фиксации записи (32b2)."""
-    from apps.catalog.images import delete_stored_image
-
     removed = []
 
     def change(cfg):
@@ -2067,7 +2092,7 @@ def _delete_photo(request, image_id: str, *, read, write) -> None:
         if not removed:
             return config_write.SKIP
         write(cfg, [ref for ref in rows if ref.get("id") != image_id])
-        transaction.on_commit(lambda: delete_stored_image(removed[-1]), robust=True)
+        transaction.on_commit(lambda: _drop_photo_file(request.tenant, removed[-1]), robust=True)
         return cfg
 
     _studio_update(request, change)
