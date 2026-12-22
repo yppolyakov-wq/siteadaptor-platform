@@ -701,3 +701,8 @@
 - РАСХОД: 32-0 не снят; 0R 5,96; A 2,53; B1 3,63; B1b 2,02; B2 2,54; ABR 8,57; C 3,07 (на 23:36Z); 32-G — снять; №17.1 3,53 (на 23:36Z).
 - Сторож (bash в фоне): цикл раз в 30 с `git ls-remote origin refs/heads/claude/fb33-stack32` ≠ известной верхушки → выход; раз в минуту `gh api repos/yppolyakov-wq/siteadaptor-platform/actions/runs/<id>` completed → выход.
 - **ОБНОВЛЕНИЕ (23:40Z): патчи 32b3 получены и сохранены здесь — `docs/wip/32b3/` (5 патчей + README с остатком и тестами), хэши всех 14 файлов совпали.** Пункты «СРОЧНО: 32-C», (2) и (3) передачи сняты: 32-C больше не нужна (её контейнер можно терять). 32-C2 берёт патчи: `git fetch origin claude/dispatch-state && git show FETCH_HEAD:docs/wip/32b3/partN.patch > <scratchpad>`; в ветку 32 сами патчи не коммитить. После пуша 32b3 папку удалить.
+
+## Диспетчер №17.2 (стопка 32) `session_01L61ZS4QimPKxCZWrPfDQpU` (с 2026-12-22 ~23:37Z)
+- Принял от №17.1. Ссылка: https://claude.ai/code/session_01L61ZS4QimPKxCZWrPfDQpU. Id сообщён 32-G2 и №17.1.
+- Патчи 32b3 проверены: 1→5 ложатся `git apply --3way --index` без конфликтов на eafd47e8 и на 5efde7b1 (только применение и py_compile, тесты не гонялись). 32-C больше не нужна, ей не писал. Её расход — 4,97 $.
+- Запущена 32-C2 `session_01L61ZS652PrGSqsbe6HP9Lt` (доводка 32b3; пушит после 32-G2). Сторож — scratchpad `watch32.sh`, самопроверка раз в 45 мин.
