@@ -175,3 +175,36 @@ def test_orphans_are_named_in_the_log(media, caplog):
     with caplog.at_level("INFO"):
         mod.cleanup(apply=False)
     assert f"cblock/{orphan.name}" in caplog.text and live[0].name not in caplog.text
+
+
+# --- ревью 31-CR2: частичный ответ базы ----------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "orphans, live, blocked",
+    [
+        (5, 1, False),  # маленькая папка: доля велика, потеря не больше пяти файлов
+        (6, 1, True),  # HIGH: база ответила частично — один занятый файл не открывает уборку
+        (20, 1, True),
+        (50, 5000, False),
+        (51, 5000, True),  # большая папка: доля мала, но столько за неделю не бросают
+        (100, 300, True),
+        (1, 0, True),
+        (0, 0, False),
+    ],
+)
+def test_real_thresholds(monkeypatch, orphans, live, blocked):
+    """Боевые значения, а не подмена остальных тестов."""
+    monkeypatch.undo()
+    assert bool(mod._guard(orphans, live)) is blocked
+
+
+def test_bypass_is_named_in_the_log_and_the_report(media, caplog, capsys):
+    _tenant()
+    _files(media, "a", 2)
+    call_command("cleanup_cblock_orphans", "--allow-mass-delete")
+    assert "предохранитель" in capsys.readouterr().out
+    with caplog.at_level("WARNING"):
+        call_command("cleanup_cblock_orphans", "--apply", "--allow-mass-delete")
+    assert "bypassed" in caplog.text and "would stop" not in caplog.text
+    assert "предохранитель" in capsys.readouterr().out
