@@ -825,12 +825,66 @@ def _cblocks_by_id(cfg: dict) -> dict:
     return out
 
 
+def _dict_rows(value) -> list[tuple[int, dict]]:
+    rows = value if isinstance(value, list) else []
+    return [(i, item) for i, item in enumerate(rows) if isinstance(item, dict)]
+
+
+def _hero_photos(cfg: dict):
+    return [(f"heroes.{i}.image", h, "image") for i, h in _dict_rows(cfg.get("heroes"))]
+
+
+def _testimonial_photos(cfg: dict):
+    rows = _dict_rows(cfg.get("testimonials"))
+    return [(f"testimonials.{i}.photo", t, "photo") for i, t in rows]
+
+
+def _team_photos(cfg: dict):
+    return [(f"team.{i}.photo", m, "photo") for i, m in _dict_rows(cfg.get("team"))]
+
+
+def _before_after_photos(cfg: dict):
+    return [
+        (f"before_after.{i}.{key}", ref, key)
+        for i, ref in _dict_rows(cfg.get("before_after"))
+        for key in ("before", "after")
+    ]
+
+
+def _menu_photos(cfg: dict):
+    """Картинки узлов меню: шапка и нижняя панель с подменю, колонки подвала."""
+    menus = cfg.get("menus") if isinstance(cfg.get("menus"), dict) else {}
+    parts = {k: v if isinstance(v, dict) else {} for k, v in menus.items()}
+    todo = [(f"menus.{k}", parts[k].get("items")) for k in ("top", "bottom") if k in parts]
+    for i, col in _dict_rows(parts.get("footer", {}).get("columns")):
+        todo.append((f"menus.footer.{i}", col.get("items")))
+    out = []
+    while todo:
+        where, items = todo.pop()
+        for i, node in _dict_rows(items):
+            out.append((f"{where}.{i}.image", node, "image"))
+            todo.append((f"{where}.{i}", node.get("children")))
+    return out
+
+
+#: FB-33 31c1: фото в списках без id — функция отдаёт (место, владелец ключа, ключ). Один вид —
+#: одна функция: «неизменённое» ищется только среди адресов своего вида.
+_LISTED_PHOTOS = (
+    _hero_photos,
+    _testimonial_photos,
+    _team_photos,
+    _before_after_photos,
+    _menu_photos,
+)
+
+
 def guard_photo_urls(new: dict, old: dict) -> list[str]:
     """FB-33 30d (29h): правило записи адреса фото (`keep_photo_url`/`check_photo_url`) на всём
     конфиге — для писателей, кладущих чужой снимок целиком (черновик Студии, шаблон страницы,
-    откат версии). Ключи: `hero_image`, `archetypes[*].hero_image`, `heroes[*].image` (по позиции —
-    у слайдов нет id), `url` фото C-блоков `sections` и `page_blocks[*]` (по id). Отклонённое
-    заменяется значением `old` того же места (нет — пусто). Меняет `new` на месте; возвращает
+    откат версии, экран меню). Ключи: `hero_image`, `archetypes[*].hero_image`, `url` фото C-блоков
+    `sections` и `page_blocks[*]` (по id) — отклонённое заменяется значением `old` того же места
+    (нет — пусто); списки без id `_LISTED_PHOTOS` (слайды, отзывы, команда, «Vorher/Nachher»,
+    меню) — отклонённое пусто. Звать ПОСЛЕ `normalize`, под блокировкой строки (31c1). Меняет `new` на месте; возвращает
     места отказов (для INFO-лога, одно предупреждение — на вызывающем)."""
     refused: list[str] = []
     old = old if isinstance(old, dict) else {}
@@ -849,19 +903,14 @@ def guard_photo_urls(new: dict, old: dict) -> list[str]:
         stored = old_arch.get(key)
         stored = stored.get("hero_image") if isinstance(stored, dict) else ""
         _keep(item, "hero_image", stored, f"archetypes.{key}.hero_image")
-    old_heroes = old.get("heroes") if isinstance(old.get("heroes"), list) else []
-    # 30-ABR: у слайдов нет id — перестановка не делает сохранённый адрес «чужим»: неизменённым
-    # считается адрес любого сохранённого слайда; отказ — адрес слайда того же места
-    old_images = {str(h.get("image") or "").strip() for h in old_heroes if isinstance(h, dict)} - {
-        ""
-    }
-    heroes = new.get("heroes")
-    for i, item in enumerate(heroes if isinstance(heroes, list) else ()):
-        if isinstance(item, dict) and str(item.get("image") or "").strip() in old_images:
-            continue
-        stored = old_heroes[i] if i < len(old_heroes) else None
-        stored = stored.get("image") if isinstance(stored, dict) else ""
-        _keep(item, "image", stored, f"heroes.{i}.image")
+    # 30-ABR, 31c1: у этих списков нет id — перестановка не делает сохранённый адрес «чужим»:
+    # неизменённым считается адрес любого сохранённого элемента того же вида; отказ — пусто
+    # (фото соседа по месту показало бы чужой снимок)
+    for slots in _LISTED_PHOTOS:
+        stored = {_s(item.get(key)) for _where, item, key in slots(old)} - {""}
+        for where, item, key in slots(new):
+            if _s(item.get(key)) not in stored:
+                _keep(item, key, "", where)
     old_blocks = _cblocks_by_id(old)
     lists = [("sections", new.get("sections"))]
     pages = new.get("page_blocks")

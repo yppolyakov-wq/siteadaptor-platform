@@ -2457,19 +2457,36 @@ def _studio_store(tenant, config: dict, current, *, update_fields=None) -> None:
     tenant.save(update_fields=list(update_fields or ("site_config", "updated_at")))
 
 
-def _studio_write(request, config: dict, *, normalize: bool = True) -> None:
+def _guard_photos(config: dict, current) -> tuple[dict, list[str]]:
+    """FB-33 31c1: правило адреса фото на нормализованном конфиге против строки бизнеса `current`,
+    прочитанной под блокировкой. Был отказ — конфиг нормализуется ещё раз (слайд или кейс без фото
+    выпадает). Возвращает (конфиг, места отказов)."""
+    from apps.tenants import siteconfig
+
+    refused = siteconfig.guard_photo_urls(config, siteconfig.normalize(current))
+    return (siteconfig.normalize(config) if refused else config), refused
+
+
+def _studio_write(request, config: dict, *, normalize: bool = True) -> list[str]:
     """Запись конфига Студии под блокировкой строки бизнеса (DR-M2, SR-L1): `current` для
-    хостов своих структур читается `select_for_update` в той же транзакции, что и запись."""
+    хостов своих структур читается `select_for_update` в той же транзакции, что и запись.
+    FB-33 31c1: здесь же правило адреса фото (сверка со свежей строкой) — отказ виден владельцу
+    одним «Ungültige URL.»; возвращает места отказов."""
     from apps.tenants import siteconfig
     from apps.tenants.models import Tenant
 
     with transaction.atomic():
         row = Tenant.objects.select_for_update().only("site_config").get(pk=request.tenant.pk)
-        _studio_store(
-            request.tenant,
-            siteconfig.normalize(config) if normalize else config,
-            row.site_config,
+        config, refused = _guard_photos(
+            siteconfig.normalize(config) if normalize else config, row.site_config
         )
+        _studio_store(request.tenant, config, row.site_config)
+    if refused:
+        logging.getLogger(__name__).info(
+            "studio write: photo urls refused for %s: %s", request.tenant.schema_name, refused
+        )
+        messages.warning(request, siteconfig.photo_url_note(), fail_silently=True)
+    return refused
 
 
 def _refuse_structure_host(request) -> None:
@@ -2719,14 +2736,8 @@ def home_builder_view(request):
             cfg = siteconfig.normalize(request.tenant.site_config)
             ptpls = dict(cfg.get("page_templates") or {})
             if verb == "use_page_template" and ident in ptpls:
-                # 30-ABR (HIGH): сверка — со всем конфигом: шаблон меняет только `sections`,
-                # прочие фото (баннер, слайды, страницы) остаются как есть, без «Ungültige URL.»
-                current = copy.deepcopy(cfg)
+                # внешний адрес фото из шаблона не переносится (30d) — правило в `_studio_write`
                 cfg["sections"] = copy.deepcopy(ptpls[ident]["sections"])
-                # FB-33 30d (29h): внешний адрес фото из шаблона не переносится — фото блока
-                # с тем же id как сейчас, иначе пусто (решение §3 п. 1)
-                if siteconfig.guard_photo_urls(cfg, current):
-                    messages.warning(request, siteconfig.photo_url_note())
                 messages.success(request, _("Page template applied."))
             elif verb == "delete_page_template" and ident in ptpls:
                 ptpls.pop(ident)
@@ -2784,7 +2795,7 @@ def home_builder_view(request):
             except (TypeError, ValueError):
                 idx = -1
             if 0 <= idx < len(history):
-                # 30-ABR (LOW): глубокая копия — guard_photo_urls правит вложенное, снимок истории цел
+                # 30-ABR (LOW): глубокая копия — снимок истории цел
                 target = copy.deepcopy(history[idx]["config"])
                 # FB-31.7 B3a: версия до переноса держит вид старыми кодами — перед откатом её
                 # шаблоны переносятся в строки (вид тот же; после B3b коды не читаются)
@@ -2813,14 +2824,7 @@ def home_builder_view(request):
                     target = migrated
                 # FB-33 30d (29h): откат — запись нового значения: внешний адрес фото версии не
                 # переносится (текущее фото того же места, нет — пусто; решение §3 п. 1)
-                photo_refused = siteconfig.guard_photo_urls(target, cfg)
-                if photo_refused:
-                    logging.getLogger(__name__).info(
-                        "restore_version: photo urls not restored for %s: %s",
-                        request.tenant.schema_name,
-                        photo_refused,
-                    )
-                    messages.warning(request, siteconfig.photo_url_note())
+                # — правило и предупреждение в `_studio_write` (31c1)
                 current_snap = {k: v for k, v in cfg.items() if k != "history"}
                 target["history"] = [
                     {"ts": timezone.now().isoformat(), "config": current_snap}
@@ -3270,6 +3274,15 @@ def home_builder_view(request):
                     ),
                     request.POST,
                 )
+                # FB-33 31c1: правило адреса фото — после переноса свежих фото, со свежей строкой
+                saved_cfg, photo_refused = _guard_photos(saved_cfg, fresh_row.site_config)
+                if photo_refused:
+                    logging.getLogger(__name__).info(
+                        "studio save: photo urls refused for %s: %s",
+                        request.tenant.schema_name,
+                        photo_refused,
+                    )
+                    save_notes.append(siteconfig.photo_url_note())
                 # FB-33 стык M6b2+M6c1: служебный `scope` в своих структурах — та же транзакция
                 copies = list_blocks.apply_type_scope_copies(saved_cfg)
                 # FB-33 M6c1 (решения 10, 19): хосты своих структур — как в свежей строке
@@ -4334,17 +4347,6 @@ def site_preview_draft(request):
             # пустым FAQ, и Save стёр бы вопросы)
             _parsed.pop("faq", None)
         cfg.update(_parsed)
-    # FB-33 30d (29h, решение §3 п. 3): адреса фото черновика — то же правило записи, что у Save;
-    # отказ молча (автосейв без сообщений, причину покажет Save) — опубликованное значение места
-    photo_refused = siteconfig.guard_photo_urls(
-        cfg, siteconfig.normalize(request.tenant.site_config)
-    )
-    if photo_refused:
-        logging.getLogger(__name__).info(
-            "studio preview draft: photo urls refused for %s: %s",
-            request.tenant.schema_name,
-            photo_refused,
-        )
     # STU-19a: the draft must show cabinet-owned settings as stored (no-op until 19e).
     from apps.core import page_settings
 
@@ -4380,6 +4382,17 @@ def site_preview_draft(request):
             _photo_fresh_cfgs(row, siteconfig.content_locale(request, request.tenant)),
             _draft_photo_url0(data),
         )
+        # FB-33 30d (29h, решение §3 п. 3), 31c1: адреса фото черновика — то же правило, что у Save,
+        # со свежей строкой; отказ молча (автосейв без сообщений, причину покажет Save)
+        accent_key = {k: draft[k] for k in ("_accent",) if k in draft}  # normalize его снимает
+        draft, photo_refused = _guard_photos(draft, published)
+        draft.update(accent_key)
+        if photo_refused:
+            logging.getLogger(__name__).info(
+                "studio preview draft: photo urls refused for %s: %s",
+                request.tenant.schema_name,
+                photo_refused,
+            )
         new_cfg = {
             **published,
             "_draft": _studio_keeps_structures(draft, {}),
@@ -4806,9 +4819,20 @@ def menu_builder_view(request):
                 locked = Tenant.objects.select_for_update().get(pk=request.tenant.pk)
                 config = siteconfig.normalize(locked.site_config)
                 config["menus"] = data
-                locked.site_config = siteconfig.normalize(config)
+                # FB-33 31c1: картинка пункта — только свои фото; сохранённый адрес остаётся
+                config, photo_refused = _guard_photos(
+                    siteconfig.normalize(config), locked.site_config
+                )
+                locked.site_config = config
                 locked.save(update_fields=["site_config", "updated_at"])
             request.tenant.site_config = locked.site_config
+            if photo_refused:
+                logging.getLogger(__name__).info(
+                    "menu screen: photo urls refused for %s: %s",
+                    request.tenant.schema_name,
+                    photo_refused,
+                )
+                messages.warning(request, siteconfig.photo_url_note())
             messages.success(request, _("Gespeichert."))
         else:
             messages.error(request, _("Das Menü konnte nicht gespeichert werden."))

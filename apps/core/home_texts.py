@@ -434,6 +434,12 @@ def put(
             drop_changed(config, key, old, new)
         config.update(new)
         return WRITTEN
+    if key == "testimonials":
+        # FB-33 31c1: фото отзыва — то же правило адреса, что у прочих фото; новый чужой — пусто
+        if siteconfig.guard_photo_urls({key: new}, config):
+            new = siteconfig.clean_testimonials(new)
+            if notes is not None:
+                notes.append(siteconfig.photo_url_note())
     old = copy.deepcopy(config.get(key))
     if window and not translating and key in ITEM_FIELDS:
         src = _realign_items(config, key, old, new)
