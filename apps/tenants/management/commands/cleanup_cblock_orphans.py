@@ -25,7 +25,9 @@
 единой таблицы при сбое провижининга — не сбой: читается только его `site_config`; у готового
 бизнеса нет схемы — сбой (31-CR); схема,
 мигрированная частично, — сбой (31e). Файл не удалился — остальные удаляются, затем команда и
-задача падают. Удаление — только файлов прямо в
+задача падают. Предохранитель по объёму (31-CR2, `_guard`): база ответила пусто без ошибки — ни
+один файл папки не занят, или сирот подозрительно много — ноль удалений, ERROR с цифрами, команда
+и задача падают; обход — только флаг команды `--allow-mass-delete`. Удаление — только файлов прямо в
 `CBLOCK_FOLDER`, без подпапок, `..`, скрытых имён и `\\`. Возраст файла на S3 — `LastModified`
 из листинга (без запроса на каждый файл), иначе — `get_modified_time`.
 """
@@ -56,6 +58,12 @@ _SESSION_AGE = timedelta(seconds=settings.SESSION_COOKIE_AGE)
 CBLOCK_ORPHAN_MIN_AGE = max(timedelta(days=1), _SESSION_AGE) + timedelta(days=1)
 #: статусы провижининга, при которых схема может быть без таблиц (сбой регистрации)
 _UNPROVISIONED = ("failed", "pending")
+#: 31-CR2, предохранитель: сирот больше `ORPHAN_GUARD_MIN` И больше этой доли от суммы «сироты +
+#: занятые файлы» — не удаляем. Обычная неделя — единицы брошенных черновиков, четверть папки
+#: за раз — признак базы, прочитанной не целиком. Число — чтобы маленькая папка (две сироты на
+#: один живой файл) не блокировала уборку навсегда: потеря ограничена двадцатью файлами.
+ORPHAN_GUARD_SHARE = 0.25
+ORPHAN_GUARD_MIN = 20
 #: строк снимков отката за одну выборку курсора
 SNAPSHOT_CHUNK = 200
 #: имя файла в `cblock/` внутри строки-ссылки
@@ -126,8 +134,9 @@ def _models_of(app_names) -> list:
 
 def tenant_models() -> list:
     """31-CR (HIGH): ВСЕ модели схемы бизнеса. Прежний список «моделей с контентом» трижды не
-    видел живых ссылок (стопки 29, 30, 31: журнал помощника, рассылки, тариф); новая модель
-    теперь входит сама."""
+    видел живых ссылок (стопки 29, 30, 31: баннеры, рассылки, тариф); новая модель теперь входит
+    сама. Журнал помощника (`AssistantChange`) — не место живой ссылки (откат фото не возвращает),
+    читается как все: лишняя защита безвредна."""
     return _models_of(set(settings.TENANT_APPS))
 
 
@@ -245,6 +254,7 @@ def collect_refs() -> tuple[set, dict]:
                         "cblock orphans: schema %s of a %s tenant is missing, cleanup is blocked",
                         tenant.schema_name,
                         tenant.provisioning_status,
+                        exc_info=exc,
                     )
                     raise RefsUnavailable(tenant.schema_name) from exc
                 logger.warning(
@@ -298,16 +308,17 @@ def _listing() -> tuple[list, dict]:
     return files, modified
 
 
-def _orphans(used: set) -> tuple[list, int, int]:
-    """(пути-сироты старше суток, файлов в папке, пропущено). Сбой листинга — исключение."""
+def _orphans(used: set) -> tuple[list, set, int, int]:
+    """(пути-сироты старше порога, занятые пути, файлов в папке, пропущено). Сбой листинга —
+    исключение."""
     # 29-CR: без предпроверки `exists` — у S3 «папка» не объект, `exists("cblock")` ложно
     # при полном листинге; пусто только у локального хранилища без папки
     try:
         files, listed = _listing()
     except FileNotFoundError:
-        return [], 0, 0
+        return [], set(), 0, 0
     cutoff = timezone.now() - CBLOCK_ORPHAN_MIN_AGE
-    orphans, skipped = [], 0
+    orphans, live, skipped = [], set(), 0
     for name in files:
         path = safe_cblock_path(name)
         if not path:
@@ -315,6 +326,7 @@ def _orphans(used: set) -> tuple[list, int, int]:
             skipped += 1
             continue
         if path in used:
+            live.add(path)
             continue
         try:
             modified = listed.get(name) or default_storage.get_modified_time(path)
@@ -324,7 +336,23 @@ def _orphans(used: set) -> tuple[list, int, int]:
             continue
         if modified < cutoff:
             orphans.append(path)
-    return orphans, len(files), skipped
+    return orphans, live, len(files), skipped
+
+
+def _guard(orphans: int, live: int) -> str:
+    """31-CR2: причина не удалять (с цифрами) или пусто. `live` — файлы папки, занятые в ОБОИХ
+    сборах ссылок: база, ответившая пусто хотя бы раз, даёт ноль."""
+    if not orphans:
+        return ""
+    if not live:
+        return f"no file of the folder is referenced, {orphans} orphan(s)"
+    share = orphans / (orphans + live)
+    if orphans > ORPHAN_GUARD_MIN and share > ORPHAN_GUARD_SHARE:
+        return (
+            f"{orphans} orphan(s) against {live} referenced file(s): {share:.0%}, "
+            f"limit {ORPHAN_GUARD_SHARE:.0%} above {ORPHAN_GUARD_MIN} files"
+        )
+    return ""
 
 
 def _delete(path: str, schemas: list) -> bool:
@@ -343,22 +371,27 @@ def _delete(path: str, schemas: list) -> bool:
     return True
 
 
-def cleanup(*, apply: bool) -> dict:
-    """Найти (и при `apply` удалить) сирот `cblock/`. Счёт — в лог и в результат."""
+def cleanup(*, apply: bool, allow_mass_delete: bool = False) -> dict:
+    """Найти (и при `apply` удалить) сирот `cblock/`. Счёт — в лог и в результат.
+
+    `blocked` — причина предохранителя (`_guard`), и при `apply=False`: отчёт показывает, что он
+    сработал бы. `allow_mass_delete` снимает только его, не сбой чтения."""
     result = {
         "files": 0,
         "orphans": 0,
+        "live": 0,
         "deleted": 0,
         "delete_failed": 0,
         "skipped": 0,
+        "blocked": "",
         "failed": False,
     }
     try:
         used, assets = collect_refs()
-        orphans, result["files"], result["skipped"] = _orphans(used)
+        orphans, live, result["files"], result["skipped"] = _orphans(used)
         # 30f (29-C-review-medium (2)): ссылка могла появиться за время листинга — удаляем только
         # сироту обоих сборов; сбой второго сбора — как первого
-        used_again, assets_again = collect_refs() if orphans else (set(), {})
+        used_again, assets_again = collect_refs() if orphans else (live, {})
     except Exception:
         logger.exception("cblock orphans: references or listing unavailable — nothing deleted")
         result["failed"] = True
@@ -367,7 +400,15 @@ def cleanup(*, apply: bool) -> dict:
     for path, schemas in assets_again.items():
         known = assets.setdefault(path, [])
         known.extend(s for s in schemas if s not in known)
-    result["orphans"] = len(orphans)
+    result["orphans"], result["live"] = len(orphans), len(live & used_again)
+    for path in orphans:  # список — для сверки с живыми баннерами до `--apply` и след удалённого
+        logger.info("cblock orphans: orphan %s", path)
+    result["blocked"] = _guard(result["orphans"], result["live"])
+    if result["blocked"] and apply and not allow_mass_delete:
+        logger.error("cblock orphans: %s — nothing deleted", result["blocked"])
+        return result
+    if result["blocked"]:
+        logger.warning("cblock orphans: guard would stop --apply: %s", result["blocked"])
     if apply:
         result["deleted"] = sum(_delete(path, assets.get(path, [])) for path in orphans)
         result["delete_failed"] = len(orphans) - result["deleted"]
@@ -384,16 +425,29 @@ class Command(BaseCommand):
         mode = parser.add_mutually_exclusive_group()
         mode.add_argument("--dry-run", action="store_true", help="Только отчёт (по умолчанию).")
         mode.add_argument("--apply", action="store_true", help="Удалять файлы и строки MediaAsset.")
+        parser.add_argument(
+            "--allow-mass-delete",
+            action="store_true",
+            help="Снять предохранитель по объёму — только после сверки списка сирот из --dry-run.",
+        )
 
-    def handle(self, *args, apply=False, **options):
-        result = cleanup(apply=apply)
+    def handle(self, *args, apply=False, allow_mass_delete=False, **options):
+        result = cleanup(apply=apply, allow_mass_delete=allow_mass_delete)
         if result["failed"]:
             raise CommandError("cblock: ссылки или листинг не прочитаны — ничего не удалено")
         mode = "apply" if apply else "dry-run"
         self.stdout.write(
-            f"[{mode}] cblock: файлов {result['files']}, сирот {result['orphans']}, "
-            f"удалено {result['deleted']}, пропущено {result['skipped']}"
+            f"[{mode}] cblock: файлов {result['files']}, занято {result['live']}, "
+            f"сирот {result['orphans']}, удалено {result['deleted']}, пропущено {result['skipped']}"
         )
+        if result["blocked"] and not allow_mass_delete:
+            text = (
+                f"cblock: предохранитель — {result['blocked']}. Проверить базу и список сирот "
+                "в журнале; удалить всё равно — --apply --allow-mass-delete"
+            )
+            if apply:
+                raise CommandError(f"{text}. Ничего не удалено")
+            self.stdout.write(f"{text}. С --apply удаления не будет")
         if result["delete_failed"]:
             # 31e (30-C-review-low (4)): весь список пройден, но код возврата — не 0
             raise CommandError(f"cblock: не удалено {result['delete_failed']} — см. журнал")

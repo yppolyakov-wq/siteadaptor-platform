@@ -25,7 +25,7 @@ from apps.core.models import Banner, ContentPage, LegalDoc, MediaAsset
 from apps.tenants.management.commands import cleanup_cblock_orphans as mod
 from apps.tenants.models import Tenant
 from apps.tenants.tests.factories import TenantFactory
-from apps.tenants.tests.test_fb33_s29d_cblock_orphans import CMD, _cleanup, _file
+from apps.tenants.tests.test_fb33_s29d_cblock_orphans import CMD, _cleanup, _file, _live
 from apps.tenants.tests.test_fb33_s30f_orphans_texts import media  # noqa: F401 — фикстура
 
 pytestmark = pytest.mark.django_db
@@ -288,7 +288,7 @@ def test_table_check_failure_deletes_nothing(media, monkeypatch):  # noqa: F811
 def one_delete_fails(media, monkeypatch):  # noqa: F811
     from django.core.files.storage import default_storage
 
-    _tenant("d1")
+    _live(media)
     stuck, *rest = [_file(media, f"e{i}" * 16 + ".jpg") for i in range(3)]
     real = default_storage.delete
 
@@ -305,8 +305,8 @@ def one_delete_fails(media, monkeypatch):  # noqa: F811
 
 def _stuck_first(real, stuck):
     def ordered(used):
-        found, files, skipped = real(used)
-        return sorted(found, key=lambda path: not path.endswith(stuck)), files, skipped
+        found, *rest = real(used)
+        return sorted(found, key=lambda path: not path.endswith(stuck)), *rest
 
     return ordered
 

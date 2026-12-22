@@ -56,9 +56,22 @@ def _url(name: str) -> str:
 
 
 def _cleanup(apply: bool):
+    """Замки ссылок — без предохранителя по объёму (31-CR2): иначе он спас бы файл, чью ссылку
+    уборка не увидела, и замок прошёл бы впустую. Сам он — `test_fb33_s31cr2_orphans_guard`."""
     from apps.tenants.management.commands.cleanup_cblock_orphans import cleanup
 
-    return cleanup(apply=apply)
+    return cleanup(apply=apply, allow_mass_delete=True)
+
+
+def _live(media: Path) -> Path:
+    """Живой файл папки: без единого занятого предохранитель (31-CR2) останавливает уборку."""
+    kept = _file(media, "11fe" * 8 + ".jpg")
+    TenantFactory(
+        schema_name="cbo_live",
+        slug="cbo-live",
+        site_config={"sections": [{"data": {"url": _url(kept.name)}}]},
+    )
+    return kept
 
 
 def test_orphan_older_than_a_day_deleted_with_media_asset_row(media):
@@ -147,6 +160,7 @@ def test_young_file_kept(media):
 
 
 def test_dry_run_deletes_nothing_and_is_default(media, capsys):
+    _live(media)
     TenantFactory(schema_name="cbo_t7", slug="cbo-t7")
     orphan = _file(media, "2" * 32 + ".jpg")
     MediaAsset.objects.create(path="cblock/" + orphan.name, url=_url(orphan.name), folder="cblock")
@@ -256,6 +270,7 @@ def test_beat_runs_weekly_with_apply():
 
 
 def test_task_applies(media):
+    _live(media)
     from apps.tenants.tasks import cleanup_cblock_orphans_task
 
     TenantFactory(schema_name="cbo_t12", slug="cbo-t12")

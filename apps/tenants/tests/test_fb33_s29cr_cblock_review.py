@@ -20,7 +20,7 @@ from apps.core.models import MediaAsset
 from apps.tenants.models import Tenant
 from apps.tenants.tests import test_fb33_s29d_cblock_orphans as s29d
 from apps.tenants.tests.factories import TenantFactory
-from apps.tenants.tests.test_fb33_s29d_cblock_orphans import CMD, _file, _url
+from apps.tenants.tests.test_fb33_s29d_cblock_orphans import CMD, _cleanup, _file, _url
 
 pytestmark = pytest.mark.django_db
 
@@ -39,7 +39,7 @@ def test_s3_like_storage_without_folder_object_still_lists(media, monkeypatch):
     TenantFactory(schema_name="cbr_t1", slug="cbr-t1")
     orphan = _file(media, "a" * 32 + ".jpg")
     monkeypatch.setattr(default_storage, "exists", lambda name: False)  # как S3 на «папку»
-    result = _mod().cleanup(apply=True)
+    result = _cleanup(apply=True)
     assert result["files"] == 1 and result["deleted"] == 1
     assert not orphan.exists()
 
@@ -47,7 +47,7 @@ def test_s3_like_storage_without_folder_object_still_lists(media, monkeypatch):
 def test_missing_local_folder_is_empty_not_failure(media):
     TenantFactory(schema_name="cbr_t2", slug="cbr-t2")
     (media / "cblock").rmdir()
-    result = _mod().cleanup(apply=True)
+    result = _cleanup(apply=True)
     assert result["failed"] is False and result["files"] == 0
 
 
@@ -61,7 +61,7 @@ def test_min_age_outlives_session_draft():
 def test_file_as_old_as_session_is_kept(media):
     TenantFactory(schema_name="cbr_t3", slug="cbr-t3")
     kept = _file(media, "b" * 32 + ".jpg", age=dj_settings.SESSION_COOKIE_AGE - 3600)
-    result = _mod().cleanup(apply=True)
+    result = _cleanup(apply=True)
     assert kept.exists() and result["deleted"] == 0
 
 
@@ -75,7 +75,7 @@ def test_asset_rows_go_before_file(media, monkeypatch):
         raise RuntimeError("db write failed")
 
     monkeypatch.setattr("django.db.models.query.QuerySet.delete", boom)
-    result = _mod().cleanup(apply=True)
+    result = _cleanup(apply=True)
     assert orphan.exists()
     assert result["deleted"] == 0 and result["delete_failed"] == 1
 
@@ -108,7 +108,7 @@ def test_failed_provisioning_schema_without_tables_is_not_a_failure(media, monke
 
     monkeypatch.setattr(f"{CMD}._tenant_schema_refs", no_tables)
     monkeypatch.setattr(f"{CMD}.schema_exists", lambda schema: True)
-    result = _mod().cleanup(apply=True)
+    result = _cleanup(apply=True)
     assert result["failed"] is False
     assert kept.exists() and not orphan.exists()
 
@@ -122,7 +122,7 @@ def test_ready_tenant_programming_error_still_fails_closed(media, monkeypatch):
 
     monkeypatch.setattr(f"{CMD}._tenant_schema_refs", no_tables)
     monkeypatch.setattr(f"{CMD}.schema_exists", lambda schema: True)
-    result = _mod().cleanup(apply=True)
+    result = _cleanup(apply=True)
     assert result["failed"] is True and orphan.exists()
 
 

@@ -70,7 +70,8 @@ def test_orphans_come_from_every_page_and_used_files_stay(s3):
         {"IsTruncated": True, "NextMarker": f"media/cblock/{_B}", "Contents": [_entry(_A)]},
         {"IsTruncated": False, "Contents": [_entry(_B), _entry(_C)]},
     )
-    orphans, count, skipped = mod._orphans({f"cblock/{_B}"})
+    orphans, live, count, skipped = mod._orphans({f"cblock/{_B}"})
+    assert live == {f"cblock/{_B}"}
     assert orphans == [f"cblock/{_A}", f"cblock/{_C}"]
     assert (count, skipped) == (3, 0)
 
@@ -89,7 +90,7 @@ def test_entry_without_last_modified_asks_the_storage(s3, monkeypatch):
         return _OLD if path.endswith(_B) else timezone.now()
 
     monkeypatch.setattr(storage, "get_modified_time", modified_time)
-    orphans, _count, skipped = mod._orphans(set())
+    orphans, _live, _count, skipped = mod._orphans(set())
     assert asked == [f"cblock/{_B}", f"cblock/{_C}"], "запрос — только по записям без даты"
     assert orphans == [f"cblock/{_A}", f"cblock/{_B}"], "молодой файл остаётся"
     assert skipped == 0
@@ -102,7 +103,7 @@ def test_entry_of_unknown_age_is_kept(s3, monkeypatch):
         raise OSError("no head")
 
     monkeypatch.setattr(storage, "get_modified_time", broken)
-    assert mod._orphans(set()) == ([], 1, 1)
+    assert mod._orphans(set()) == ([], set(), 1, 1)
 
 
 def test_listing_cut_without_a_marker_is_warned(s3, caplog):

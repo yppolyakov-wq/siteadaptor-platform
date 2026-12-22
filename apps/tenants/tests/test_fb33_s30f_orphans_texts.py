@@ -344,7 +344,7 @@ def test_s3_age_from_listing_last_modified(monkeypatch):
         ]
     )
     monkeypatch.setattr(mod, "default_storage", s3)
-    result = mod.cleanup(apply=True)
+    result = mod.cleanup(apply=True, allow_mass_delete=True)
     assert s3.prefixes and all(p == "media/cblock/" for p in s3.prefixes)
     assert s3.deleted == ["cblock/" + "f1" * 16 + ".jpg"]
     assert result["files"] == 3 and result["deleted"] == 1
@@ -364,5 +364,5 @@ def test_filesystem_storage_still_uses_modified_time(media, monkeypatch):
         return real(name)
 
     monkeypatch.setattr(default_storage, "get_modified_time", spy)
-    mod.cleanup(apply=True)
+    mod.cleanup(apply=True, allow_mass_delete=True)
     assert calls == ["cblock/" + orphan.name] and not orphan.exists()

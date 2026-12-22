@@ -27,7 +27,7 @@ def _tenant(n: str, **kw):
 @pytest.mark.parametrize(
     "label",
     [
-        "core.AssistantChange.items",  # «Rückgängig» помощника вернёт прежнее фото
+        "core.AssistantChange.items",  # журнал помощника: откат фото не вернёт, защита лишняя, но безвредна
         "core.AssistantChange.undo_report",
         "stays.StaySettings.house_rules",
         "stays.RatePlan.description",
