@@ -20,6 +20,8 @@ from dataclasses import dataclass
 # проходил мимо обоих i18n-гейтов: ревью 2026-08-19).
 from django.utils.translation import gettext_lazy as _
 
+from apps.core.config_write import SKIP, update_config
+
 
 @dataclass(frozen=True)
 class SetupStep:
@@ -557,37 +559,60 @@ def touch_start(tenant) -> None:
     # метка start без completed выглядела бы как «бросил мастер».
     if state["completed"] or "start" in state.get("times", {}):
         return
-    _stamp(state, "start")
-    save_state(tenant, state)
+
+    def start(fresh, _row):
+        if fresh["completed"] or "start" in fresh.get("times", {}):
+            return SKIP
+        _stamp(fresh, "start")
+
+    change_state(tenant, start)
 
 
 #: Ключи состояния, которые пишут точечные писатели под блокировкой (offer_batch): общий
-#: save_state берёт их из БД, а не из (возможно, устаревшего) тенанта запроса.
+#: change_state берёт их из БД, а не из (возможно, устаревшего) тенанта запроса.
 _LOCKED_STATE_KEYS = ("offer_batches", "directions")
-#: AIS-3: ключи с единственным писателем `set_had` — save_state их только переносит из БД.
+#: AIS-3: ключи с единственным писателем `set_had` — change_state их только переносит из БД.
 _OWNED_STATE_KEYS = ("had", "import_run", "sentence", "sentence_lines")
 
 
+def change_state(tenant, change) -> dict:
+    """Единственный писатель состояния мастера, кроме ключей `_OWNED_STATE_KEYS`: `change(state, row)`
+    правит на месте состояние из СВЕЖЕЙ строки (под блокировкой) или возвращает `SKIP` — менять
+    нечего. Возвращает итоговое состояние.
+
+    AIS-W W4-2 / AIS-3: кольцо «Übernehmen», ответы и прогон импорта здесь только переносятся как
+    лежат в базе — вторая вкладка или live-сохранение их не вернёт и не сотрёт."""
+    out = {}
+
+    def mutate(row):
+        raw = row.site_config.get("onboarding")
+        raw = raw if isinstance(raw, dict) else {}
+        state = out["state"] = get_state(row)
+        if change(state, row) is SKIP:
+            return SKIP
+        for key in _LOCKED_STATE_KEYS:
+            if isinstance(raw.get(key), list):
+                state[key] = raw[key]
+        for key in _OWNED_STATE_KEYS:
+            if key in raw:
+                state[key] = raw[key]
+            else:
+                state.pop(key, None)
+        row.site_config["onboarding"] = state
+
+    update_config(tenant, mutate)
+    return out["state"]
+
+
 def save_state(tenant, state: dict) -> None:
-    config = tenant.site_config if isinstance(tenant.site_config, dict) else {}
-    # AIS-W W4-2: кольцо «Übernehmen» пишет offer_batch.confirm под блокировкой; запрос,
-    # загрузивший тенанта раньше, не должен его стереть — берём свежее из БД.
-    fresh = (
-        type(tenant).objects.filter(pk=tenant.pk).values_list("site_config", flat=True).first()
-        if tenant.pk
-        else None
-    )
-    fresh_state = (fresh or {}).get("onboarding") or {}
-    for key in _LOCKED_STATE_KEYS:
-        if isinstance(fresh_state.get(key), list):
-            state = {**state, key: fresh_state[key]}
-    # AIS-3: выбор «Was haben Sie schon?» и прогон импорта пишет только `set_had` — правда в
-    # БД (и «убрано» тоже): вторая вкладка или live-сохранение не вернёт и не сотрёт их.
-    state = {k: v for k, v in state.items() if k not in _OWNED_STATE_KEYS}
-    state.update({k: fresh_state[k] for k in _OWNED_STATE_KEYS if k in fresh_state})
-    config["onboarding"] = state
-    tenant.site_config = config
-    tenant.save(update_fields=["site_config", "updated_at"])
+    """Заменить состояние целиком (кроме чужих ключей, см. `change_state`). Правке одного поля —
+    `change_state`: снимок, посчитанный снаружи, вернул бы соседние поля к старым значениям."""
+
+    def replace(fresh, _row):
+        fresh.clear()
+        fresh.update(state)
+
+    change_state(tenant, replace)
 
 
 def visible_keys(tenant) -> list[str]:
@@ -612,33 +637,36 @@ def _is_done(spec, tenant, state) -> bool:
 def advance(tenant, *, skip: bool = False) -> dict:
     """Перейти к следующему ВИДИМОМУ шагу; текущий помечается выполненным (или
     пропущенным при skip=True). Достижение финального шага = мастер завершён."""
-    state = get_state(tenant)
-    cur = state["step"]
+    # шаг — тот, что видел владелец: два «Weiter» подряд не перепрыгнут следующий
+    cur = get_state(tenant)["step"]
     vis = visible_keys(tenant)
-    if cur != _FINAL:
-        _stamp(state, cur)
-        if skip:
-            state["skipped"] = _ordered({*state["skipped"], cur})
-            state["done"] = [k for k in state["done"] if k != cur]
-        else:
-            state["done"] = _ordered({*state["done"], cur})
-            state["skipped"] = [k for k in state["skipped"] if k != cur]
-        # Следующий видимый шаг после текущего (текущий мог быть escape-hatch вне vis).
-        after = [k for k in vis if STEP_KEYS.index(k) > STEP_KEYS.index(cur)]
-        state["step"] = after[0] if after else _FINAL
-    # AIS-W W4-1: в v4 мастер завершает ТОЛЬКО «Website veröffentlichen» — дальше
-    # шага «recht» без публикации не пройти (ни «Weiter», ни «Überspringen»).
-    if state["step"] == _FINAL and _unpublished_v4(tenant):
-        state["step"] = "recht"
-        state["skipped"] = [k for k in state["skipped"] if k != "recht"]
-        state["done"] = [k for k in state["done"] if k != "recht"]
-    if state["step"] == _FINAL:
-        if not state["completed"]:
-            state.setdefault("source", "wizard")
-            _stamp(state, "completed")
-        state["completed"] = True
-    save_state(tenant, state)
-    return state
+
+    def step_on(state, row):
+        state["step"] = cur
+        if cur != _FINAL:
+            _stamp(state, cur)
+            if skip:
+                state["skipped"] = _ordered({*state["skipped"], cur})
+                state["done"] = [k for k in state["done"] if k != cur]
+            else:
+                state["done"] = _ordered({*state["done"], cur})
+                state["skipped"] = [k for k in state["skipped"] if k != cur]
+            # Следующий видимый шаг после текущего (текущий мог быть escape-hatch вне vis).
+            after = [k for k in vis if STEP_KEYS.index(k) > STEP_KEYS.index(cur)]
+            state["step"] = after[0] if after else _FINAL
+        # AIS-W W4-1: в v4 мастер завершает ТОЛЬКО «Website veröffentlichen» — дальше
+        # шага «recht» без публикации не пройти (ни «Weiter», ни «Überspringen»).
+        if state["step"] == _FINAL and _unpublished_v4(row):
+            state["step"] = "recht"
+            state["skipped"] = [k for k in state["skipped"] if k != "recht"]
+            state["done"] = [k for k in state["done"] if k != "recht"]
+        if state["step"] == _FINAL:
+            if not state["completed"]:
+                state.setdefault("source", "wizard")
+                _stamp(state, "completed")
+            state["completed"] = True
+
+    return change_state(tenant, step_on)
 
 
 def back(tenant) -> dict:
@@ -647,23 +675,29 @@ def back(tenant) -> dict:
     state = get_state(tenant)
     vis = visible_keys(tenant)
     before = [k for k in vis if STEP_KEYS.index(k) < STEP_KEYS.index(state["step"])]
-    if before:
-        prev = before[-1]
-        state["step"] = prev
-        state["skipped"] = [k for k in state["skipped"] if k != prev]
-        save_state(tenant, state)
-    return state
+    if not before:
+        return state
+    prev = before[-1]
+
+    def step_back(fresh, _row):
+        fresh["step"] = prev
+        fresh["skipped"] = [k for k in fresh["skipped"] if k != prev]
+
+    return change_state(tenant, step_back)
 
 
 def leave(tenant) -> dict:
     """AB6.9 «Später fertigstellen»: выйти из мастера в кабинет, пометив его тронутым
     (текущий шаг ⏭) — чтобы AB5-редирект не вернул сразу назад. Позицию не двигаем и
     мастер не завершаем: владелец может вернуться и дозаполнить."""
-    state = get_state(tenant)
-    if not state["completed"] and state["step"] != _FINAL and state["step"] not in state["skipped"]:
-        state["skipped"] = _ordered({*state["skipped"], state["step"]})
-        save_state(tenant, state)
-    return state
+    cur = get_state(tenant)["step"]
+
+    def touch(state, _row):
+        if state["completed"] or cur == _FINAL or cur in state["skipped"]:
+            return SKIP
+        state["skipped"] = _ordered({*state["skipped"], cur})
+
+    return change_state(tenant, touch)
 
 
 def mark_complete(tenant, *, source: str = "") -> dict:
@@ -676,17 +710,20 @@ def mark_complete(tenant, *, source: str = "") -> dict:
     честное состояние — завершённый мастер, а не «тронут и брошен» (`leave`):
     иначе на главной висел бы чек-лист готовности с пропущенным первым шагом.
     """
-    state = get_state(tenant)
-    state["step"] = _FINAL
-    state["done"] = _ordered(set(visible_keys(tenant)) - {_FINAL})
-    state["skipped"] = []
-    if not state["completed"]:
-        # AIS-0: мастер пройден ЗА владельца — помечаем источник, замер такой не считает.
-        if source in SOURCES:
-            state.setdefault("source", source)
-        _stamp(state, "completed")
-    state["completed"] = True
-    save_state(tenant, state)
+    done = _ordered(set(visible_keys(tenant)) - {_FINAL})
+
+    def finish(state, _row):
+        state["step"] = _FINAL
+        state["done"] = done
+        state["skipped"] = []
+        if not state["completed"]:
+            # AIS-0: мастер пройден ЗА владельца — помечаем источник, замер такой не считает.
+            if source in SOURCES:
+                state.setdefault("source", source)
+            _stamp(state, "completed")
+        state["completed"] = True
+
+    state = change_state(tenant, finish)
     # AIS-W W4-1: мастер пройден за владельца (быстрый старт, демо, импорт) — сайт
     # готов, прятать его до кнопки «Website veröffentlichen» незачем.
     if getattr(tenant, "published_at", True) is None and _set_published(tenant):
@@ -752,12 +789,15 @@ def publish(tenant) -> list[dict]:
         return blockers
     if not _set_published(tenant):
         return []  # параллельный запрос успел раньше — эффекты на нём
-    state = get_state(tenant)
-    if not state["completed"]:
+
+    def finish(state, _row):
+        if state["completed"]:
+            return SKIP
         state["completed"] = True
         state.setdefault("source", "wizard")
         _stamp(state, "completed")  # финиш замера AIS-0 = публикация
-        save_state(tenant, state)
+
+    change_state(tenant, finish)
     _after_publish(tenant)
     return []
 
@@ -770,13 +810,17 @@ def goto(tenant, key: str) -> dict:
     """Прыжок к произвольному шагу (?step=<key> из рельсы) — дозаполнить пропущенное
     или escape-hatch к скрытому шагу (business «erweitern»). Любой валидный ключ
     реестра (даже гейченный); done/skipped/completed не трогаются (это позиция)."""
-    state = get_state(tenant)
-    if key == _FINAL and _unpublished_v4(tenant):
-        key = "recht"  # «Fertig» только после публикации
-    if key in _STEP_BY_KEY and key != state["step"]:
-        state["step"] = key
-        save_state(tenant, state)
-    return state
+    if key not in _STEP_BY_KEY:
+        return get_state(tenant)
+
+    def jump(state, row):
+        # «Fertig» только после публикации
+        to = "recht" if key == _FINAL and _unpublished_v4(row) else key
+        if to == state["step"]:
+            return SKIP
+        state["step"] = to
+
+    return change_state(tenant, jump)
 
 
 def progress(tenant) -> tuple[int, int]:
