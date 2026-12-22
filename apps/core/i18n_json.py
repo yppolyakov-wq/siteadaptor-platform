@@ -47,6 +47,9 @@ SKIP_KEYS = frozenset(
         "time_to",
         "lat",
         "lng",
+        # FB-33 32a: адреса картинок «до/после» (`details.before_after`)
+        "before",
+        "after",
     }
 )
 

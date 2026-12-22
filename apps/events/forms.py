@@ -202,7 +202,7 @@ class EventForm(OverlayI18nFormMixin, forms.ModelForm):
                 self.fields[f].initial = getattr(self.instance, f, "")
             self.fields["deposit_percent"].initial = self.instance.deposit_percent
             self.fields["vat_rate"].initial = f"{self.instance.vat_rate:.2f}"
-            landing.fill_initial(self, self.instance.landing)
+            landing.fill_initial(self, self.instance)
 
     def clean(self):
         cleaned = super().clean()
@@ -316,7 +316,7 @@ class TourForm(OverlayI18nFormMixin, forms.ModelForm):
         self.fields["teachers"].queryset = Teacher.objects.filter(is_active=True)
         self.fields["teachers"].required = False
         if self.instance and self.instance.pk:
-            landing.fill_initial(self, self.instance.landing)
+            landing.fill_initial(self, self.instance)
 
     def clean(self):
         cleaned = super().clean()

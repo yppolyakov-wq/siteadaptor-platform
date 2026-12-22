@@ -99,15 +99,17 @@ def form_fields() -> dict:
     }
 
 
-def fill_initial(form, landing: dict) -> None:
-    """Проставить начальные значения полей из нормализованных блоков."""
+def fill_initial(form, obj) -> None:
+    """Начальные значения полей — из немецкой БАЗЫ записи (FB-33 32a). Не из `obj.landing`: там поверх
+    базы лежит перевод языка кабинета, и сохранение без правок записало бы его в `details`."""
+    base = details_mod.normalize(obj.details)
     for key in SCALAR_FIELDS:
-        form.fields[key].initial = landing.get(key, "")
+        form.fields[key].initial = base.get(key, "")
     for fname, (key, rec) in LIST_FIELDS.items():
         form.fields[fname].initial = (
-            details_mod.records_to_text(landing.get(key), rec)
+            details_mod.records_to_text(base.get(key), rec)
             if rec
-            else details_mod.list_to_text(landing.get(key))
+            else details_mod.list_to_text(base.get(key))
         )
 
 
@@ -121,24 +123,19 @@ def check_photos(form) -> None:
     """FB-33 31h: новый адрес картинки — только свои медиа (`siteconfig.keep_photo_url`), иначе
     ошибка поля. У строк нет id, поэтому «без изменений» = адрес есть среди сохранённых ТОГО ЖЕ
     блока этой записи (перестановка и правка текста рядом — не новый адрес). Сохранённое — и как
-    в базе, и как его показало поле (`fill_initial`: язык кабинета, «|» и перевод строки в тексте
-    сдвигают столбцы) — форма без правок не упирается в ошибку. Данные не меняются: отказ — до
-    записи."""
+    в базе, и как его показало поле (`fill_initial`: «|» и перевод строки в тексте сдвигают
+    столбцы) — форма без правок не упирается в ошибку. Данные не меняются: отказ — до записи."""
     from apps.tenants import siteconfig
 
-    obj = form.instance
-    stored = details_mod.normalize(getattr(obj, "details", None))
-    shown = obj.landing
+    stored = details_mod.normalize(getattr(form.instance, "details", None))
     for fname, columns in PHOTO_COLUMNS.items():
         key, rec = LIST_FIELDS[fname]
         sent = _photo_addresses((form.cleaned_data.get(fname) or "").splitlines(), rec, columns)
         if not sent:
             continue
-        known = set()
-        for rows in (stored[key], shown[key]):
-            known.update(_photo_addresses(rows, rec, columns))
-            as_text = details_mod.records_to_text(rows, rec).splitlines()
-            known.update(_photo_addresses(as_text, rec, columns))
+        as_text = details_mod.records_to_text(stored[key], rec).splitlines()
+        known = set(_photo_addresses(stored[key], rec, columns))
+        known.update(_photo_addresses(as_text, rec, columns))
         for url in dict.fromkeys(sent):
             _url, refused = siteconfig.keep_photo_url(url, url if url in known else "")
             if refused:  # адрес в сообщении: в поле много строк
