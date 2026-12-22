@@ -6484,9 +6484,11 @@ def status_manager_save(request, kind):
                 continue
             label = (request.POST.get(f"label_{code}") or "").strip()[:40]
             role = request.POST.get(f"role_{code}") or "active"
+            old = stored.get(code)
+            if not label and old is not None:
+                label = old["label"]  # FB-33 32h: пустая подпись — не удаление
             if code and label and code not in seen:
                 seen.add(code)
-                old = stored.get(code)
                 if old is not None and old.get("role") == role:
                     row = {**old, "label": label}  # роль та же → флаги целы
                 else:
@@ -6497,6 +6499,11 @@ def status_manager_save(request, kind):
                 else:
                     row["no_refund"] = bool(old and old.get("no_refund"))
                 defs.append(row)
+        # FB-33 32h: статус соседней вкладки форма не показывала — молчание не удаление (сделки
+        # в нём перестали бы занимать место); удаляет только явный `del_<код>`
+        kept = {c for c in stored if c not in seen and not request.POST.get(f"del_{c}")}
+        defs.extend(d for c, d in stored.items() if c in kept)
+        seen |= kept
         new_label = (request.POST.get("new_label") or "").strip()[:40]
         if new_label:
             new_code = _slug(new_label)
@@ -6512,10 +6519,15 @@ def status_manager_save(request, kind):
         valid_codes = {d["code"] for d in valid_defs}
         known = builtin_codes | valid_codes
         edges = []
-        for val in request.POST.getlist("edge"):
-            if "|" not in val:
-                continue
-            src, dst = val.split("|", 1)
+        pairs = [tuple(v.split("|", 1)) for v in request.POST.getlist("edge") if "|" in v]
+        # FB-33 32h: переходы такого статуса форма тоже не показывала — берём из свежей строки
+        old_edges = siteconfig.normalize_status_edges(fresh.site_config.get("status_edges"))
+        pairs += [
+            (e["src"], e["dst"])
+            for e in old_edges.get(kind, [])
+            if e["src"] in kept or e["dst"] in kept
+        ]
+        for src, dst in pairs:
             # SM-3: рёбра ИЗ cancelled-роли не сохраняем (слой чтения их отбросил бы —
             # мёртвый конфиг); роль src: builtin-дескриптор или только что валидированный деф.
             src_desc = status_registry.descriptors(kind).get(src)

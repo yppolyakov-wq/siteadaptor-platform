@@ -12,6 +12,7 @@ from django.utils import timezone
 
 from apps.core import status_registry
 from apps.core.tests.test_fb33_s30d_photo_writers import _req
+from apps.tenants import siteconfig
 from apps.tenants.models import Tenant
 from apps.tenants.tests.factories import TenantFactory
 
@@ -24,7 +25,9 @@ def _tenant_urlconf(settings):
 
 
 def _def(code, label=None, role="active"):
-    return status_registry.def_from_role(code, label or code.title(), role, kind="booking")
+    """Как в базе: соседняя вкладка пишет через `normalize` (он дописывает флаги `False`)."""
+    row = status_registry.def_from_role(code, label or code.title(), role, kind="booking")
+    return siteconfig.normalize_status_defs({"booking": [row]})["booking"][0]
 
 
 OWN, NEW = _def("wartet"), _def("anzahlung", "Anzahlung da")
