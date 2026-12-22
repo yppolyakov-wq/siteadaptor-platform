@@ -4896,10 +4896,10 @@ def sections_view(request):
                 cur["button_label"] = request.POST.get(f"btn_label_{key}", "").strip()
                 # FB-33 32g: опасную схему (`javascript:`) не пишем — остаётся прежняя ссылка
                 sent = request.POST.get(f"btn_url_{key}", "").strip()
-                link = siteconfig._menu_href(sent)
+                link = siteconfig.cover_href(sent)
                 if sent and not link:
                     link_refused.append(key)
-                    link = siteconfig._menu_href(cur.get("button_url"))
+                    link = siteconfig.cover_href(cur.get("button_url"))
                 cur["button_url"] = link
                 arch[key] = cur
             config["archetypes"] = arch

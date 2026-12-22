@@ -4188,6 +4188,12 @@ _NAV_KEY_TO_NODE = {
 }
 
 
+def cover_href(value) -> str:
+    """FB-33 32g: ссылка кнопки обложки — правило `_menu_href`; обычный пробел внутри адреса
+    пишем как `%20` (так его читал браузер), иначе рабочая ссылка владельца стёрлась бы молча."""
+    return _menu_href(_s(value).strip().replace(" ", "%20"))
+
+
 def _clean_menu_node(raw, depth: int):
     """Узел меню из произвольного value; None — если без подписи. Глубина
     ограничена _MENU_MAX_DEPTH (дети дальше не разбираются)."""
@@ -4228,7 +4234,7 @@ def _clean_menu_node(raw, depth: int):
     # FB-23a: фото и подпись пункта, авто-подкатегории у пункта-категории, вид
     # выпадашки у верхнего уровня — все presence-minimal (легаси-меню не раздуваем).
     image = _menu_href(raw.get("image"))
-    if image and not image.startswith(("mailto:", "tel:", "#")):
+    if image and not image.startswith(("mailto:", "tel:", "#", "?")):
         node["image"] = image
     desc = _s(raw.get("desc"))[:_MENU_DESC_MAX]
     if desc:
@@ -6513,7 +6519,7 @@ def _normalize_impl(config) -> dict:
                 # якорь «Discover» вниз к содержимому).
                 "button_label": _s(ov.get("button_label")),
                 # FB-33 32g: ссылка идёт в `href` — правило адресов меню и баннеров
-                "button_url": _menu_href(ov.get("button_url")),
+                "button_url": cover_href(ov.get("button_url")),
                 # S3b: галерея раздела (FileRef-список, как галерея главной).
                 "gallery": _clean_gallery(ov.get("gallery"), _MAX_COVER_GALLERY),
             }
