@@ -11,6 +11,7 @@ src → дефолт (все легальные показаны). Пустой 
 """
 
 from apps.core import pipeline
+from apps.core.config_write import put, update_config
 
 
 def _sm_for(kind):
@@ -117,15 +118,4 @@ def save(tenant, kind: str, request) -> None:
         enabled = [d for d in nd if request.POST.get(f"t_{src}_{d}")]
         if enabled != nd:  # владелец что-то скрыл (порядок сохранён → subset ⇒ !=)
             rules[src] = enabled
-    cfg = dict(tenant.site_config) if isinstance(tenant.site_config, dict) else {}
-    allt = dict(cfg.get("transitions") or {})
-    if rules:
-        allt[kind] = rules
-    else:
-        allt.pop(kind, None)
-    if allt:
-        cfg["transitions"] = allt
-    else:
-        cfg.pop("transitions", None)
-    tenant.site_config = cfg
-    tenant.save(update_fields=["site_config", "updated_at"])
+    update_config(tenant, lambda row: put(row.site_config, rules, "transitions", kind))

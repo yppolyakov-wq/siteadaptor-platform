@@ -5,6 +5,8 @@
 FSM/письма/публичную витрину НЕ трогает. Пусто = дефолт get_status_display().
 """
 
+from apps.core.config_write import put, update_config
+
 _LABEL_MAX = 40
 
 
@@ -35,15 +37,4 @@ def save_labels(tenant, kind: str, statuses, request) -> None:
         val = (request.POST.get(f"label_{st}") or "").strip()[:_LABEL_MAX]
         if val:
             node[st] = val
-    cfg = dict(tenant.site_config) if isinstance(tenant.site_config, dict) else {}
-    labels = dict(cfg.get("status_labels") or {})
-    if node:
-        labels[kind] = node
-    else:
-        labels.pop(kind, None)
-    if labels:
-        cfg["status_labels"] = labels
-    else:
-        cfg.pop("status_labels", None)
-    tenant.site_config = cfg
-    tenant.save(update_fields=["site_config", "updated_at"])
+    update_config(tenant, lambda row: put(row.site_config, node, "status_labels", kind))

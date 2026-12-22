@@ -9,6 +9,7 @@ from types import SimpleNamespace
 from unittest import mock
 
 import pytest
+from django.contrib.auth import get_user_model
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 
@@ -260,6 +261,28 @@ def test_s32b1_update_config_sees_type_only_changes_in_json_columns():
 
     update_config(tenant, mutate)
     assert Tenant.objects.get(pk=tenant.pk).delivery_zones[0]["on"] is True
+
+
+def test_s32b1_update_config_writes_a_foreign_key_column():
+    """У связи имя поля (`partner`) и столбца (`partner_id`) разные; связанный объект в запросе свежий."""
+    from apps.core.config_write import update_config
+    from apps.partners.models import Partner
+
+    def partner(code):
+        user = get_user_model().objects.create_user(username=code, email=f"{code}@example.test")
+        return Partner.objects.create(user=user, name=code, code=code)
+
+    old, new = partner("s32-a"), partner("s32-b")
+    tenant = _stale({}, {"a": 1}, partner=old)
+
+    def mutate(row):
+        row.partner = new
+
+    with CaptureQueriesContext(connection) as ctx:
+        assert update_config(tenant, mutate) is True
+    assert not [q for q in ctx.captured_queries if "partners_partner" in q["sql"]]
+    assert Tenant.objects.get(pk=tenant.pk).partner_id == new.pk
+    assert (tenant.partner_id, tenant.partner.code) == (new.pk, "s32-b")
 
 
 def test_s32b1_skip_writes_nothing_and_keeps_the_request_object():

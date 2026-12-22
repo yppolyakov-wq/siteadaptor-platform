@@ -57,6 +57,7 @@ ALLOWED = {
     "apps/core/banners.py::import_legacy": "id баннеров; фото — перенос сохранённых слайдов",
     "apps/core/banners.py::undo_legacy": "убирает id баннеров",
     "apps/core/config_write.py::_write": "сама точка записи; зовущих проверяет сканер",
+    "apps/core/config_write.py::update_config": "та же точка: объект без pk — своя копия в памяти",
     "apps/core/config_migration.py::write_with_snapshot": "перенос формы сохранённого конфига",
     "apps/core/config_migration.py::undo": "возврат своего снимка переноса",
     "apps/core/content_pages.py::retarget_menus": "ссылки меню на переименованную страницу",

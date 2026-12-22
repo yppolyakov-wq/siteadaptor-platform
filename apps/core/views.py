@@ -22,6 +22,7 @@ from apps.catalog.option_styles import VARIANT_STYLES
 from apps.core import (
     block_catalog,
     compositions,
+    config_write,
     faq_content,
     home_texts,
     list_blocks,
@@ -1683,38 +1684,33 @@ def finder_settings(request):
         kind, ""
     )
     if request.method == "POST":
-        cfg = tenant.site_config if isinstance(tenant.site_config, dict) else {}
-        fnd = dict(cfg.get("finder")) if isinstance(cfg.get("finder"), dict) else {}
         action = request.POST.get("action", "")
-        if action == "save_questions":
-            # FD-3: собрать сырой questions-dict — normalize_finder валидирует
-            # (капы 6×8×10, дроп мусора, presence-minimal). enabled НЕ трогаем
-            # (targeted-write — замок toggle_preserves_custom_questions).
-            questions = _finder_questions_from_post(request.POST, slug_field)
-            if questions:
+        # FD-3: собрать сырой questions-dict — normalize_finder валидирует
+        # (капы 6×8×10, дроп мусора, presence-minimal).
+        questions = (
+            _finder_questions_from_post(request.POST, slug_field)
+            if action == "save_questions"
+            else None
+        )
+
+        def mutate(row):
+            stored = row.site_config.get("finder")
+            fnd = dict(stored) if isinstance(stored, dict) else {}
+            if action == "save_questions":
+                # enabled НЕ трогаем (замок toggle_preserves_custom_questions);
+                # пусто → normalize снимет ключ, возврат к пресету архетипа
                 fnd["questions"] = questions
-            else:
-                fnd.pop("questions", None)  # пусто → возврат к пресету архетипа
-            messages.success(request, _("Saved."))
-        elif action == "load_preset":
-            # «Branchen-Vorlage laden» — пресет как стартовая точка редактирования.
-            fnd["questions"] = finder_mod.preset_tree(tenant)
-            messages.success(request, _("Vorlage geladen."))
-        else:  # FD-3-lite: тумблер опции
-            if request.POST.get("enabled"):
-                fnd["enabled"] = True
-            else:
-                fnd.pop("enabled", None)
-            messages.success(request, _("Saved."))
-        # W9-3: targeted-write узла finder (normalize_finder валидирует: капы,
-        # дроп мусора, presence-minimal) — без пересборки полного конфига.
-        node = siteconfig.normalize_finder(fnd)
-        if node:
-            cfg["finder"] = node
-        else:
-            cfg.pop("finder", None)
-        tenant.site_config = cfg
-        tenant.save(update_fields=["site_config", "updated_at"])
+            elif action == "load_preset":
+                # «Branchen-Vorlage laden» — пресет как стартовая точка редактирования.
+                fnd["questions"] = finder_mod.preset_tree(row)
+            else:  # FD-3-lite: тумблер опции
+                fnd["enabled"] = bool(request.POST.get("enabled"))
+            # W9-3: targeted-write узла finder (normalize_finder валидирует: капы,
+            # дроп мусора, presence-minimal) — без пересборки полного конфига.
+            config_write.put(row.site_config, siteconfig.normalize_finder(fnd), "finder")
+
+        config_write.update_config(tenant, mutate)
+        messages.success(request, _("Vorlage geladen.") if action == "load_preset" else _("Saved."))
         return redirect("finder-settings")
     # FD-3: живые slug-опции для селектора маппинга (не свободный ввод —
     # мёртвый slug молча даёт 0 совпадений; принцип LS-3).
@@ -4930,9 +4926,6 @@ def seo_settings_view(request):
         # W9-3: targeted-write ТОЛЬКО узла seo (normalize_seo валидирует его) —
         # пересборка полного конфига через normalize() из save-пути настроек
         # запрещена (класс W0/W6: терялись ключи соседних экранов).
-        cfg = (
-            dict(request.tenant.site_config) if isinstance(request.tenant.site_config, dict) else {}
-        )
         templates = {}
         for pt in seo_meta.PAGE_TYPES:
             entry = {}
@@ -4944,18 +4937,17 @@ def seo_settings_view(request):
                 entry["description"] = desc
             if entry:
                 templates[pt] = entry
-        seo = {"templates": templates}
         # SEO-3b: чекбокс «ИИ-индексацию разрешить» снят → allow_ai=False (robots блокирует
         # AI-краулеров). Отмечен/дефолт → разрешено (ключ не пишем, golden-паритет).
-        if request.POST.get("allow_ai") != "on":
-            seo["allow_ai"] = False
-        node = siteconfig.normalize_seo(seo)
-        if node:
-            cfg["seo"] = node
-        else:
-            cfg.pop("seo", None)  # presence-minimal: пусто → ключа нет
-        request.tenant.site_config = cfg
-        request.tenant.save(update_fields=["site_config", "updated_at"])
+        form = {"templates": templates, "allow_ai": request.POST.get("allow_ai") == "on"}
+
+        def mutate(row):
+            # `seo.pages` пишет экран «Seiten» — форма его не показывает, значит и не трогает
+            stored = row.site_config.get("seo")
+            node = {**(stored if isinstance(stored, dict) else {}), **form}
+            config_write.put(row.site_config, siteconfig.normalize_seo(node), "seo")
+
+        config_write.update_config(request.tenant, mutate)
         messages.success(request, _("Gespeichert."))
         return redirect("site-seo")
 
@@ -5054,15 +5046,12 @@ def set_presence_view(request):
 
     Targeted-write: правит ТОЛЬКО ключ presence —
     остальной site_config цел. auto = отсутствие ключа (presence-minimal)."""
-    tenant = request.tenant
-    cfg = dict(tenant.site_config) if isinstance(tenant.site_config, dict) else {}
     new_mode = request.POST.get("mode", "")
-    if new_mode in ("on", "off"):
-        cfg["presence"] = {"mode": new_mode}
-    else:  # auto — дефолт, ключ убираем
-        cfg.pop("presence", None)
-    tenant.site_config = cfg
-    tenant.save(update_fields=["site_config", "updated_at"])
+    # auto — дефолт, ключ убираем
+    node = {"mode": new_mode} if new_mode in ("on", "off") else None
+    config_write.update_config(
+        request.tenant, lambda row: config_write.put(row.site_config, node, "presence")
+    )
     return redirect(_safe_dashboard_referer(request))
 
 
@@ -5355,13 +5344,10 @@ def verkaeufe_view_set(request):
     kind = request.POST.get("kind", "")
     view = request.POST.get("view", "")
     if view in KIND_VIEWS.get(kind, ()):
-        tenant = request.tenant
-        cfg = dict(tenant.site_config or {})
-        sv = dict(cfg.get("sales_views") or {})
-        sv[kind] = view
-        cfg["sales_views"] = sv
-        tenant.site_config = cfg
-        tenant.save(update_fields=["site_config"])
+        config_write.update_config(
+            request.tenant,
+            lambda row: config_write.put(row.site_config, view, "sales_views", kind),
+        )
     from django.urls import reverse
 
     # W10-1: возврат на ПОЛНЫЙ исходный путь (next=, только внутренний) — иначе
@@ -5653,7 +5639,6 @@ def board_settings(request):
     from apps.core import pipeline
     from apps.tenants import siteconfig
 
-    tenant = request.tenant
     labels, hidden, order_pairs = {}, [], []
     for stage in pipeline.STAGES:
         lbl = (request.POST.get(f"label_{stage}") or "").strip()
@@ -5675,13 +5660,9 @@ def board_settings(request):
     if order != list(pipeline.STAGES):  # дефолтный порядок не материализуем
         board_in["order"] = order
     board = siteconfig.normalize_board(board_in)
-    cfg = dict(tenant.site_config) if isinstance(tenant.site_config, dict) else {}
-    if board:
-        cfg["board"] = board
-    else:
-        cfg.pop("board", None)
-    tenant.site_config = cfg
-    tenant.save(update_fields=["site_config", "updated_at"])
+    config_write.update_config(
+        request.tenant, lambda row: config_write.put(row.site_config, board, "board")
+    )
     messages.success(request, _("Gespeichert."))
     # W9-8: панель колонок теперь и на «Abläufe» — next= возвращает туда (только
     # внутренний путь; паттерн status_labels_save).
@@ -6285,19 +6266,6 @@ def _status_choices(kind):
     return StayBooking.STATUSES
 
 
-def _set_status_config(cfg, top_key, kind, value):
-    """Targeted-write cfg[top_key][kind]=value, presence-minimal (пустое снимает ключ)."""
-    node = dict(cfg.get(top_key) or {})
-    if value:
-        node[kind] = value
-    else:
-        node.pop(kind, None)
-    if node:
-        cfg[top_key] = node
-    else:
-        cfg.pop(top_key, None)
-
-
 @login_required
 def status_manager(request, kind):
     """FB-3 Вариант B Phase 5 (+SM-3: все шесть направлений): редактор своих
@@ -6342,20 +6310,18 @@ def status_manager_save(request, kind):
         # KA-12 A-6b: «Werkstatt-Vorlage laden» — слияние, правки владельца целы.
         from apps.jobs import status_presets
 
-        cfg, changed = status_presets.merge(tenant.site_config, tenant.business_type)
-        if changed:
-            tenant.site_config = cfg
-            tenant.save(update_fields=["site_config", "updated_at"])
+        def merge_preset(row):
+            cfg, changed = status_presets.merge(row.site_config, row.business_type)
+            if not changed:
+                return config_write.SKIP
+            row.site_config = cfg
+
+        if config_write.update_config(tenant, merge_preset):
             messages.success(request, _("Vorlage übernommen."))
         else:
             messages.info(request, _("Die Vorlage ist schon vollständig übernommen."))
         return redirect(nxt)
     builtin_codes = set(status_registry.descriptors(kind))
-    cfg_now = tenant.site_config if isinstance(tenant.site_config, dict) else {}
-    stored = {
-        d["code"]: d
-        for d in siteconfig.normalize_status_defs(cfg_now.get("status_defs")).get(kind, [])
-    }
 
     def _slug(v):
         # SM-3: кламп 20 = max_length поля status (согласован с normalize)
@@ -6364,67 +6330,75 @@ def status_manager_save(request, kind):
     # KA-12 E1.12 (ревью): «ohne Erstattung» — политика денег, решает только владелец;
     # у сотрудника флаг остаётся прежним (новый статус — без флага).
     owner = bool(getattr(request.user, "pk", None)) and has_perm(request.user, "geld.richtlinie")
-    defs, seen = [], set()
-    for code in request.POST.getlist("custom_code"):
-        if request.POST.get(f"del_{code}"):
-            continue
-        label = (request.POST.get(f"label_{code}") or "").strip()[:40]
-        role = request.POST.get(f"role_{code}") or "active"
-        if code and label and code not in seen:
-            seen.add(code)
-            old = stored.get(code)
-            if old is not None and old.get("role") == role:
-                row = {**old, "label": label}  # роль та же → флаги целы
-            else:
-                row = status_registry.def_from_role(code, label, role, kind=kind)
-            # KA-12 E1.12: чекбокс «ohne Erstattung» рисуется у каждой строки
-            if owner:
-                row["no_refund"] = bool(request.POST.get(f"norefund_{code}"))
-            else:
-                row["no_refund"] = bool(old and old.get("no_refund"))
-            defs.append(row)
-    new_label = (request.POST.get("new_label") or "").strip()[:40]
-    if new_label:
-        new_code = _slug(new_label)
-        if new_code and new_code not in builtin_codes and new_code not in seen:
-            row = status_registry.def_from_role(
-                new_code, new_label, request.POST.get("new_role") or "active", kind=kind
+
+    def mutate(fresh):
+        # прежние дефы (их флаги форма не показывает) — из свежей строки
+        stored = {
+            d["code"]: d
+            for d in siteconfig.normalize_status_defs(fresh.site_config.get("status_defs")).get(
+                kind, []
             )
-            row["no_refund"] = owner and bool(request.POST.get("new_no_refund"))
-            defs.append(row)
-            seen.add(new_code)
+        }
+        defs, seen = [], set()
+        for code in request.POST.getlist("custom_code"):
+            if request.POST.get(f"del_{code}"):
+                continue
+            label = (request.POST.get(f"label_{code}") or "").strip()[:40]
+            role = request.POST.get(f"role_{code}") or "active"
+            if code and label and code not in seen:
+                seen.add(code)
+                old = stored.get(code)
+                if old is not None and old.get("role") == role:
+                    row = {**old, "label": label}  # роль та же → флаги целы
+                else:
+                    row = status_registry.def_from_role(code, label, role, kind=kind)
+                # KA-12 E1.12: чекбокс «ohne Erstattung» рисуется у каждой строки
+                if owner:
+                    row["no_refund"] = bool(request.POST.get(f"norefund_{code}"))
+                else:
+                    row["no_refund"] = bool(old and old.get("no_refund"))
+                defs.append(row)
+        new_label = (request.POST.get("new_label") or "").strip()[:40]
+        if new_label:
+            new_code = _slug(new_label)
+            if new_code and new_code not in builtin_codes and new_code not in seen:
+                row = status_registry.def_from_role(
+                    new_code, new_label, request.POST.get("new_role") or "active", kind=kind
+                )
+                row["no_refund"] = owner and bool(request.POST.get("new_no_refund"))
+                defs.append(row)
+                seen.add(new_code)
 
-    valid_defs = siteconfig.normalize_status_defs({kind: defs}).get(kind, [])
-    valid_codes = {d["code"] for d in valid_defs}
-    known = builtin_codes | valid_codes
-    edges = []
-    for val in request.POST.getlist("edge"):
-        if "|" not in val:
-            continue
-        src, dst = val.split("|", 1)
-        # SM-3: рёбра ИЗ cancelled-роли не сохраняем (слой чтения их отбросил бы —
-        # мёртвый конфиг); роль src: builtin-дескриптор или только что валидированный деф.
-        src_desc = status_registry.descriptors(kind).get(src)
-        src_role = (
-            src_desc.role
-            if src_desc
-            else next((d["role"] for d in valid_defs if d["code"] == src), "")
-        )
-        if (
-            src in known
-            and dst in known
-            and src != dst
-            and (src in valid_codes or dst in valid_codes)
-            and src_role != "cancelled"
-        ):
-            edges.append({"src": src, "dst": dst})
-    valid_edges = siteconfig.normalize_status_edges({kind: edges}).get(kind, [])
+        valid_defs = siteconfig.normalize_status_defs({kind: defs}).get(kind, [])
+        valid_codes = {d["code"] for d in valid_defs}
+        known = builtin_codes | valid_codes
+        edges = []
+        for val in request.POST.getlist("edge"):
+            if "|" not in val:
+                continue
+            src, dst = val.split("|", 1)
+            # SM-3: рёбра ИЗ cancelled-роли не сохраняем (слой чтения их отбросил бы —
+            # мёртвый конфиг); роль src: builtin-дескриптор или только что валидированный деф.
+            src_desc = status_registry.descriptors(kind).get(src)
+            src_role = (
+                src_desc.role
+                if src_desc
+                else next((d["role"] for d in valid_defs if d["code"] == src), "")
+            )
+            if (
+                src in known
+                and dst in known
+                and src != dst
+                and (src in valid_codes or dst in valid_codes)
+                and src_role != "cancelled"
+            ):
+                edges.append({"src": src, "dst": dst})
+        valid_edges = siteconfig.normalize_status_edges({kind: edges}).get(kind, [])
 
-    cfg = dict(tenant.site_config) if isinstance(tenant.site_config, dict) else {}
-    _set_status_config(cfg, "status_defs", kind, valid_defs)
-    _set_status_config(cfg, "status_edges", kind, valid_edges)
-    tenant.site_config = cfg
-    tenant.save(update_fields=["site_config", "updated_at"])
+        config_write.put(fresh.site_config, valid_defs, "status_defs", kind)
+        config_write.put(fresh.site_config, valid_edges, "status_edges", kind)
+
+    config_write.update_config(tenant, mutate)
     messages.success(request, _("Gespeichert."))
     return redirect(nxt)
 
@@ -6595,14 +6569,10 @@ def sortiment_view_set(request):
 
     view = request.POST.get("view") or ""
     if view in ("kacheln", "liste"):
-        tenant = request.tenant
-        config = dict(tenant.site_config or {})
-        if view == "kacheln":
-            config.pop("sortiment_view", None)
-        else:
-            config["sortiment_view"] = view
-        tenant.site_config = config
-        tenant.save(update_fields=["site_config"])
+        node = view if view == "liste" else None
+        config_write.update_config(
+            request.tenant, lambda row: config_write.put(row.site_config, node, "sortiment_view")
+        )
     nxt = request.POST.get("next", "")
     if not nxt.startswith("/") or nxt.startswith("//"):
         nxt = reverse("sellable-manage")
