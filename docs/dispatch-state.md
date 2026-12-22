@@ -577,3 +577,6 @@
 ## СВОД стопки 31 (2026-12-22): `main` = `d2ab73013` (слово «Своди стопку 31» владельца в ленте №16.1; CI run 50946528687 success, проверено; FF от 2f7cc40, 30 коммитов). Без миграций, .po и эталонов.
 - Ops владельцу: деплой 31 → `migration_state` → `cleanup_cblock_orphans --dry-run` (сверить список) → включить `cleanup-cblock-orphans` (сейчас ВЫКЛЮЧЕНА, запусков 0).
 - Состав стопки 32 предложен, владелец ещё не ответил — план не запускать.
+- 2026-12-22 Владелец: «32 по рекомендации» — состав стопки 32 утверждён (31-details-base-overwrite первым, 31-config-stale-writers, 31g + «два прогона подряд», 31-CD-review-medium/low, 31-plan-check-po-false; не берём 29-D-review, a11y кабинета, MinIO).
+- Запущена 32-0 `session_01L61ZS2azLawrQ8h8cAiwj9` (план + planner, от main d2ab73013, ветка claude/fb33-stack32). Сторож scratchpad/watch32.sh, самопроверка. Сверить last_served_model.
+- Деплой 31 и вывод `cleanup_cblock_orphans --dry-run` — ждём от владельца; уборку до сверки не включать.
