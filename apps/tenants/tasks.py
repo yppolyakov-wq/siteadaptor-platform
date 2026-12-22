@@ -275,4 +275,6 @@ def cleanup_cblock_orphans_task() -> dict:
     result = cleanup(apply=True)
     if result["failed"]:  # 29-CR: FAILURE в Celery, а не тихий SUCCESS с {"failed": True}
         raise CleanupFailed("cblock orphans: references or listing unavailable")
+    if result["delete_failed"]:  # 31e: весь список пройден; повтор — следующий прогон beat
+        raise CleanupFailed(f"cblock orphans: {result['delete_failed']} file(s) not deleted")
     return result

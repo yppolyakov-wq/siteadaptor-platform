@@ -9,8 +9,9 @@
 * снимки отката `SiteConfigSnapshot.before`;
 * места использования библиотеки медиа (`media_registry.used_paths` в схеме бизнеса: фото
   сущностей, своя структура, тексты; адреса S3 разрешаются по строкам `MediaAsset`);
-* (30f) тексты схемы бизнеса — свои страницы (`ContentPage.body`/`body_i18n`), правовые тексты
-  (`LegalDoc.text`), описания объектов со своей структурой и сама структура (с корзиной).
+* (30f, 31e) все текстовые и JSON-колонки моделей с контентом (`_content_models`, с корзиной):
+  свои страницы, правовые тексты, объекты со своей структурой (описание, структура, блоки
+  страницы события), владельцы фото. Строки без `cblock/` отсеивает SQL (`_rows_with_refs`).
 
 В строках `site_config`, снимков и текстов ссылкой считается любое вхождение `cblock/<имя>` — с
 любым хостом и строкой запроса или вовсе без адреса (лишняя защита безвредна). Строка
@@ -19,8 +20,10 @@
 вместе со строкой `MediaAsset` (`--apply`; по умолчанию — `--dry-run`), только если он сирота в
 ОБОИХ сборах ссылок — до листинга хранилища и после (30f: ссылка, появившаяся за время
 листинга, файл спасает). Fail-closed: сбой чтения любого бизнеса, снимков, текстов, листинга или
-второго сбора — ничего не удалять, ERROR в лог. Строка бизнеса без PG-схемы (сбой
-провижининга) — не сбой: читается только его `site_config`. Удаление — только файлов прямо в
+второго сбора — ничего не удалять, ERROR в лог. Строка бизнеса без PG-схемы или со схемой без
+единой таблицы (сбой провижининга) — не сбой: читается только его `site_config`; схема,
+мигрированная частично, — сбой (31e). Файл не удалился — остальные удаляются, затем команда и
+задача падают. Удаление — только файлов прямо в
 `CBLOCK_FOLDER`, без подпапок, `..`, скрытых имён и `\\`. Возраст файла на S3 — `LastModified`
 из листинга (без запроса на каждый файл), иначе — `get_modified_time`.
 """
@@ -32,6 +35,8 @@ from datetime import timedelta
 from django.conf import settings
 from django.core.files.storage import default_storage
 from django.core.management.base import BaseCommand, CommandError
+from django.db import connection, models
+from django.db.models.functions import Cast
 from django.db.utils import ProgrammingError
 from django.utils import timezone
 from django_tenants.utils import get_public_schema_name, schema_context, schema_exists
@@ -52,8 +57,6 @@ SNAPSHOT_CHUNK = 200
 #: имя файла в `cblock/` внутри строки-ссылки
 _REF_RE = re.compile(re.escape(CBLOCK_FOLDER) + r"/([A-Za-z0-9][A-Za-z0-9._-]*)")
 _SAFE_NAME_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
-#: текстовые поля объектов со своей структурой, где владелец мог вписать адрес фото
-_TEXT_FIELDS = ("description", "description_i18n", "structure")
 
 
 class RefsUnavailable(RuntimeError):
@@ -61,7 +64,8 @@ class RefsUnavailable(RuntimeError):
 
 
 class CleanupFailed(RuntimeError):
-    """Уборка не прошла (ссылки или листинг не прочитаны) — задача beat падает громко."""
+    """Уборка не прошла (ссылки или листинг не прочитаны, файл не удалился) — задача beat
+    падает громко."""
 
 
 def safe_cblock_path(name) -> str:
@@ -90,50 +94,53 @@ def _manager(model):
     return getattr(model, "all_objects", model.objects)
 
 
-def _text_names(into: set) -> None:
-    """30f (29-C-review-medium (1)): `cblock/<имя>` в текстах схемы — любым вхождением, а не
-    только адресом, похожим на ссылку медиа (`media_registry._text_refs`). Вызывать в схеме."""
-    from apps.core.media_registry import STRUCTURE_CHUNK, _structure_models
-    from apps.core.models import ContentPage, LegalDoc
-
-    pages = _manager(ContentPage).order_by().values_list("body", "body_i18n")
-    for row in pages.iterator(chunk_size=STRUCTURE_CHUNK):
-        _names_in(list(row), into)
-    docs = _manager(LegalDoc).order_by().values_list("text", flat=True)
-    for text in docs.iterator(chunk_size=STRUCTURE_CHUNK):
-        _names_in(text, into)
-    for model in _structure_models():
-        names = {f.name for f in model._meta.get_fields()}
-        fields = [f for f in _TEXT_FIELDS if f in names]
-        if not fields:  # 30-CR: `values_list()` без полей вернул бы все колонки
-            continue
-        rows = _manager(model).order_by().values_list(*fields)
-        for row in rows.iterator(chunk_size=STRUCTURE_CHUNK):
-            _names_in(list(row), into)
-    _photo_field_names(into)
-
-
-def _photo_field_names(into: set) -> None:
-    """30-CR (HIGH): поля фото реестра (`media_registry`) — любым вхождением `cblock/<имя>`, и в
-    `url`: `used_paths` берёт только `path`, а баннер со своим адресом из «Medien» и перенесённый
-    C-блок «Banner» хранят одно `url`. С корзиной — восстановленная запись вернётся с фото."""
+def _content_models() -> list:
+    """Модели схемы бизнеса, в чьих строках владелец мог оставить адрес фото: свои страницы,
+    правовые тексты, объекты со своей структурой, владельцы фото реестра (`media_registry`)."""
     from itertools import chain
 
     from apps.booking.models import Service
-    from apps.core.media_registry import (
-        ROWS_CHUNK,
-        _iter_gallery_fields,
-        _iter_single_fields,
-    )
+    from apps.core import media_registry
+    from apps.core.models import ContentPage, LegalDoc
 
+    photos = chain(media_registry._iter_gallery_fields(), media_registry._iter_single_fields())
+    found = [ContentPage, LegalDoc, *media_registry._structure_models()]
+    found += [*(qs.model for qs, _field in photos), Service]
+    return list(dict.fromkeys(found))
+
+
+def _rows_with_refs(model):
+    """Строки модели (с корзиной), где `cblock/` есть хоть в одной текстовой или JSON-колонке.
+
+    31e (30-C-review-medium (1)): отбор в SQL — в Python не тянем тексты всех бизнесов. `Cast` в
+    `text` — ко ВСЕМ колонкам: `__contains` у `JSONField` — это `@>` (вхождение объекта), он
+    отсеял бы ссылки, и живые файлы удалились бы. `/` в `jsonb::text` не экранируется. Колонки —
+    по типу, а не списком имён: фото ведущих и отзывов события лежат в `details`, а не в
+    описании; забытая колонка здесь стоит удалённого живого фото."""
     fields = [
-        (qs.model, field) for qs, field in chain(_iter_gallery_fields(), _iter_single_fields())
+        f.name
+        for f in model._meta.concrete_fields
+        if isinstance(f, (models.CharField, models.TextField, models.JSONField))
     ]
-    fields.append((Service, "image"))
-    for model, field in fields:
-        values = _manager(model).order_by().values_list(field, flat=True)
-        for value in values.iterator(chunk_size=ROWS_CHUNK):
-            _names_in(value, into)
+    if not fields:  # 30-CR: `values_list()` без полей вернул бы все колонки
+        return model.objects.none().values_list("pk")
+    texts = {f"text{i}": Cast(name, models.TextField()) for i, name in enumerate(fields)}
+    has_ref = models.Q()
+    for alias in texts:
+        has_ref |= models.Q(**{f"{alias}__contains": f"{CBLOCK_FOLDER}/"})
+    return _manager(model).order_by().alias(**texts).filter(has_ref).values_list(*fields)
+
+
+def _text_names(into: set) -> None:
+    """`cblock/<имя>` в строках схемы — любым вхождением, а не только адресом, похожим на ссылку
+    медиа (`media_registry._text_refs`): 30f — тексты и своя структура, 30-CR (HIGH) — поля фото
+    (`used_paths` берёт только `path`, а баннер из «Medien» хранит одно `url`), 31e — все
+    текстовые и JSON-колонки этих моделей. Вызывать в схеме."""
+    from apps.core.media_registry import ROWS_CHUNK
+
+    for model in _content_models():
+        for row in _rows_with_refs(model).iterator(chunk_size=ROWS_CHUNK):
+            _names_in(list(row), into)
 
 
 def _tenant_schema_refs(tenant) -> tuple[set, set]:
@@ -144,8 +151,42 @@ def _tenant_schema_refs(tenant) -> tuple[set, set]:
     with schema_context(tenant.schema_name):
         used = {p for p in media_registry.used_paths(tenant) if p.startswith(CBLOCK_FOLDER + "/")}
         _text_names(used)
-        assets = set(MediaAsset.objects.filter(folder=CBLOCK_FOLDER).values_list("path", flat=True))
+        # 31e (30-C-review-low (6)): и по пути — строка с чужим `folder` иначе пережила бы файл
+        rows = MediaAsset.objects.filter(
+            models.Q(folder=CBLOCK_FOLDER) | models.Q(path__startswith=f"{CBLOCK_FOLDER}/")
+        )
+        assets = set(rows.values_list("path", flat=True))
     return used, assets
+
+
+def _schema_has_tables(schema: str) -> bool:
+    """Есть ли в самой схеме хоть одна таблица. Не `introspection.table_names()`: при
+    `search_path` «схема, public» он видит и таблицы public."""
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT EXISTS (SELECT 1 FROM pg_tables WHERE schemaname = %s)", [schema])
+        return cursor.fetchone()[0]
+
+
+def _is_unprovisioned(tenant, exc: Exception) -> bool:
+    """29-CR: схема есть, а таблиц нет вовсе (регистрация упала, схему не сносим) — ссылок в ней
+    быть не может. 31e (30-C-review-low (5)): хоть одна таблица есть — схема мигрирована
+    частично, что в ней осталось, неизвестно: fail-closed. Сбой проверки — тоже."""
+    if not isinstance(exc, ProgrammingError) or tenant.provisioning_status not in _UNPROVISIONED:
+        return False
+    try:
+        partial = _schema_has_tables(tenant.schema_name)
+    except Exception:
+        logger.error("cblock orphans: schema %s unreadable", tenant.schema_name, exc_info=exc)
+        logger.exception("cblock orphans: table check failed for %s", tenant.schema_name)
+        raise RefsUnavailable(tenant.schema_name) from exc
+    if partial:
+        logger.error(
+            "cblock orphans: schema %s partially migrated (%s) — finish or drop it, "
+            "cleanup is blocked",
+            tenant.schema_name,
+            tenant.provisioning_status,
+        )
+    return not partial
 
 
 def collect_refs() -> tuple[set, dict]:
@@ -174,8 +215,7 @@ def collect_refs() -> tuple[set, dict]:
                     "cblock orphans: schema %s missing, site_config only", tenant.schema_name
                 )
                 continue
-            if isinstance(exc, ProgrammingError) and tenant.provisioning_status in _UNPROVISIONED:
-                # 29-CR: схема есть, таблиц нет (регистрация упала, схему не сносим) — как без схемы
+            if _is_unprovisioned(tenant, exc):
                 logger.warning(
                     "cblock orphans: schema %s not provisioned (%s), site_config only",
                     tenant.schema_name,
@@ -313,4 +353,5 @@ class Command(BaseCommand):
             f"удалено {result['deleted']}, пропущено {result['skipped']}"
         )
         if result["delete_failed"]:
-            self.stderr.write(f"cblock: не удалено {result['delete_failed']} — см. журнал")
+            # 31e (30-C-review-low (4)): весь список пройден, но код возврата — не 0
+            raise CommandError(f"cblock: не удалено {result['delete_failed']} — см. журнал")

@@ -16,6 +16,8 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 from django.core.files.storage import default_storage
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from apps.core.models import ContentPage, LegalDoc, MediaAsset
@@ -125,6 +127,7 @@ def test_orphan_next_to_text_reference_still_deleted(media):
 
 
 def test_content_page_read_failure_deletes_nothing(media, monkeypatch, caplog):
+    """Падает ещё в `used_paths`; сбой в самой `_text_names` — `test_fb33_s31e_orphans_sql`."""
     _tenant("p8")
     orphan = _file(media, "a8" * 16 + ".jpg")
 
@@ -196,19 +199,16 @@ def test_media_asset_row_alone_is_not_a_reference(media):
     assert not MediaAsset.objects.filter(path="cblock/" + orphan.name).exists()
 
 
-def test_media_asset_rows_selected_by_folder(media):
-    """LOW (1): строки реестра `cblock/` — по `folder`, не по префиксу пути."""
+def test_media_asset_rows_selected_by_folder_or_path(media):
+    """Строки реестра `cblock/` — по `folder` или пути (31e: чужой `folder` не прячет строку)."""
     from apps.tenants.management.commands import cleanup_cblock_orphans as mod
 
     tenant = _tenant("m2")
     MediaAsset.objects.create(path="cblock/" + "d2" * 16 + ".jpg", folder="cblock")
+    MediaAsset.objects.create(path="cblock/" + "d4" * 16 + ".jpg", folder="")
     MediaAsset.objects.create(path="products/" + "d3" * 16 + ".jpg", folder="products")
     _used, assets = mod._tenant_schema_refs(tenant)
-    assert assets == {"cblock/" + "d2" * 16 + ".jpg"}
-    import inspect
-
-    src = inspect.getsource(mod._tenant_schema_refs)
-    assert "path__startswith" not in src and "folder=CBLOCK_FOLDER" in src
+    assert assets == {"cblock/" + "d2" * 16 + ".jpg", "cblock/" + "d4" * 16 + ".jpg"}
 
 
 # --- (5) сбой schema_exists и снимков -----------------------------------------------------
@@ -266,13 +266,19 @@ def test_unparsable_url_in_text_is_counted_in_log(caplog):
 
 
 def test_content_page_and_legal_doc_read_only_text_columns():
-    """LOW (2): тексты читаются `.only(...)` — без лишних колонок."""
-    import inspect
-
+    """LOW (2), 31e: из страниц и правовых текстов читаются только тексты, без сортировки."""
     from apps.core import media_registry
 
-    src = inspect.getsource(media_registry._html_image_refs)
-    assert "ContentPage.objects.only(" in src and "LegalDoc.objects.only(" in src
+    ContentPage.objects.create(
+        slug="s", title="S", body='<img src="/media/a/1.jpg">', body_i18n={"ru": "/media/a/2.jpg"}
+    )
+    LegalDoc.objects.create(kind="impressum", locale="de", text="/media/a/3.jpg")
+    with CaptureQueriesContext(connection) as ctx:
+        paths = {ref["path"] for ref in media_registry._html_image_refs()}
+    assert paths == {"a/1.jpg", "a/2.jpg", "a/3.jpg"}
+    pages, docs = [q["sql"] for q in ctx if "SELECT" in q["sql"]]
+    assert '"title"' not in pages and '"slug"' not in pages and "ORDER BY" not in pages
+    assert '"kind"' not in docs and '"locale"' not in docs and "ORDER BY" not in docs
 
 
 # --- (8) LastModified из листинга S3 ------------------------------------------------------

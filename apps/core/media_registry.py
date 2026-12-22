@@ -204,13 +204,14 @@ def _html_image_refs():
     from apps.core.models import ContentPage, LegalDoc
 
     def texts():
-        for page in ContentPage.objects.only("body", "body_i18n"):
-            yield page.body
-            for text in (page.body_i18n or {}).values():
+        # 31e (30-C-review-low (2)): курсором и без сортировки модели — как прочие поля реестра
+        pages = ContentPage.objects.order_by().values_list("body", "body_i18n")
+        for body, body_i18n in pages.iterator(chunk_size=ROWS_CHUNK):
+            yield body
+            for text in (body_i18n or {}).values():
                 if isinstance(text, str):
                     yield text
-        for doc in LegalDoc.objects.only("text"):
-            yield doc.text
+        yield from _field_values(LegalDoc.objects, "text")
 
     yield from _text_refs(texts())
 
