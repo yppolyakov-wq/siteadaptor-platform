@@ -889,6 +889,28 @@ def test_t70_locale_dir_without_po_counts_as_po():
     assert _mod().po_anchor_errors(text, _mod().parse(text))
 
 
+def test_s32f_json_debt_base_under_locale_needs_no_anchor():
+    """FB-33 32f: `locale/*.json` — не каталог переводов, строк в `.po` срез не добавляет."""
+    text = _po_plan("`locale/i18n-untranslated-baseline.json`")
+    assert _mod().po_anchor_errors(text, _mod().parse(text)) == []
+
+
+def test_s32f_everything_else_under_locale_still_needs_the_anchor():
+    """Неизвестное — в строгую сторону: каталог, шаблон, `.po`, `.mo`, JSON рядом с `.po`."""
+    base = "`locale/i18n-untranslated-baseline.json`"
+    for path in (
+        "locale/",
+        "locale/de/",
+        "locale/*",
+        "locale/*/LC_MESSAGES/django.po",
+        "locale/de/LC_MESSAGES/django.mo",
+        "locale/de/LC_MESSAGES/extra.json",
+        "locale/neu.txt",
+    ):
+        for text in (_po_plan(f"`{path}`"), _po_plan(f"{base}, `{path}`")):
+            assert _mod().po_anchor_errors(text, _mod().parse(text)), path
+
+
 def test_t70_main_reports_the_missing_anchor(tmp_path, capsys, monkeypatch):
     import sys
 
