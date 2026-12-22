@@ -454,3 +454,73 @@ def test_31a_empty_sha_does_not_ask(monkeypatch):
     ci, calls = _ci_state(monkeypatch, _runs("success"))
     assert ci.runs_state("") is None and ci.last_completed("") is None
     assert not calls
+
+
+# --- FB-33 31-ABR: ноль коммитов на origin и ненайденная стопка — не «всё в порядке» ---------------
+
+
+@pytest.mark.parametrize(
+    ("answers", "part"),
+    [
+        ({("rev-list", "--count", f"origin/{STACK}..{STACK}"): (0, "4")}, "не запушен"),
+        ({("rev-list", "--count", f"origin/{STACK}..{STACK}"): (128, "")}, "незапушенное"),
+        ({("status",): (0, " M a.py")}, "незакоммиченные"),
+    ],
+    ids=["незапушенное", "сбой git", "грязное дерево"],
+)
+def test_31abr_zero_on_origin_does_not_hide_local_work(monkeypatch, tmp_path, answers, part):
+    class Dirty(_Broken):
+        def __call__(self, *args, timeout=15):
+            if args[0] == "status" and ("status",) in self.answers:
+                return self.answers[("status",)]
+            return super().__call__(*args, timeout=timeout)
+
+    git = Dirty({**answers, ("rev-list",): (0, "0")})
+    assert part in _reason(monkeypatch, tmp_path, git=git)
+
+
+@pytest.mark.parametrize("head", ["main", "HEAD", "claude/dispatch"])
+def test_31abr_declared_branch_missing_on_origin_is_named(monkeypatch, tmp_path, head):
+    answers = {("ls-remote",): (2, ""), ("rev-list",): (0, "0")}
+    reason = _reason(monkeypatch, tmp_path, git=_Broken(answers, head=head))
+    assert STACK in reason and "нет на origin" in reason
+
+
+@pytest.mark.parametrize(
+    "spoil",
+    [
+        lambda t: t.replace("| в работе |", "| в работе (волна B) |"),
+        lambda t: re.sub(r"(?m)^(\|.*\| в работе \|.*)$", r"\1 лишняя |", t),
+        lambda t: re.sub(r"`[\w.-]*plan[\w.-]*\.md`", "план", t),
+    ],
+    ids=["статус с припиской", "лишняя колонка", "нет плана"],
+)
+def test_31abr_unparsed_active_row_of_the_map_is_named(monkeypatch, tmp_path, spoil):
+    s = _stop()
+    root = _tree(tmp_path, DECLARED)
+    path = root / "docs" / "fb33-map.md"
+    text = path.read_text(encoding="utf-8")
+    assert spoil(text) != text, "порча не сработала"
+    path.write_text(spoil(text), encoding="utf-8")
+    monkeypatch.setattr(s, "ROOT", root)
+    unknown = []
+    assert s._active_plan("main", unknown) is None
+    assert unknown and "карт" in unknown[0]
+
+
+def test_31abr_real_map_gives_no_false_item():
+    s = _stop()
+    unknown = []
+    s._active_plan("main", unknown)
+    assert unknown == []
+
+
+def test_31abr_detached_head_with_commits_is_named(monkeypatch, tmp_path):
+    git = _Broken(head="HEAD")
+    assert "отсоединённый HEAD" in _reason(monkeypatch, tmp_path, LOOSE, git)
+
+
+def test_31abr_unknown_tip_is_an_unknown_ci(monkeypatch):
+    s = _stop()
+    monkeypatch.setattr(s, "_git", lambda *a, **k: (128, ""))
+    assert s._tip_ci("HEAD", 3, 0) == s.CI_UNKNOWN

@@ -326,3 +326,13 @@ def test_s30b_ci_state_reads_the_last_completed_run_of_the_tip(monkeypatch):
         lambda cmd, **kw: (_ for _ in ()).throw(subprocess.TimeoutExpired(cmd, 5)),
     )
     assert ci.last_completed("abc123") is None
+
+
+def test_s31abr_ready_denial_does_not_wait_for_the_network(repo, monkeypatch, capsys):
+    """Отказ T-60 готов до подсказки: сеть (до 10 с на пуш) съела бы таймаут хука вместе с ним."""
+    mod = _module()
+    asked = []
+    monkeypatch.setattr(mod, "verdict", lambda *a: ("deny", STACK, 5))
+    monkeypatch.setattr(mod, "red_stack_branch", lambda *a: asked.append(a))
+    out = _main_out(mod, monkeypatch, capsys, f"git push -u origin {STACK}", repo)
+    assert _denied(out) and asked == []
