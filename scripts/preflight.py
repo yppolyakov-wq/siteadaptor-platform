@@ -299,6 +299,7 @@ SOURCE_SCANNERS = (
     "apps/core/tests/test_fb33_s28a_csp_nonce.py::test_storefront_inclusion_tags_with_script_are_guarded",
     # FB-33 28h: `.update(site_config=…)` мимо сигнала SE-5a — со сбросом кэша витрины или в белом списке
     "apps/core/tests/test_fb33_s28h_review_low.py::test_site_config_update_writers_reset_storefront_cache",
+    "apps/core/tests/test_fb33_s31d_config_writers.py::test_s31d_config_writers_guard_photo_urls",
     # FB-33 30b (A4): файл с `nonce` — в реестре сторожей nonce или в белом списке с причиной
     "apps/core/tests/test_preflight_plan.py::test_s30b_nonce_guard_registry_is_complete",
 )
