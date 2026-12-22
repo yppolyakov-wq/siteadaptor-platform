@@ -1,9 +1,10 @@
 """FB-33 31f (C-L3, `30-C-review-low` (3)): листинг `cblock/` в S3 для уборки сирот.
 
 Настоящий `S3Storage` и настоящий разбор страниц botocore, ответы сервера — `Stubber` (без сети):
-несколько страниц, запись без `LastModified`. Команда зовёт приватные имена
+несколько страниц, запись без `LastModified`, обрыв листинга. Команда зовёт приватные имена
 django-storages — замок версии напоминает сверить их при обновлении пакета."""
 
+import logging
 from datetime import timedelta
 from importlib.metadata import version
 
@@ -48,14 +49,20 @@ def s3(monkeypatch):
         stub.assert_no_pending_responses()
 
 
-def test_all_pages_are_listed(s3):
+def _cut_warnings(caplog):
+    return [r for r in caplog.records if "listing cut" in r.getMessage()]
+
+
+def test_all_pages_are_listed(s3, caplog):
     s3(
         {"IsTruncated": True, "NextMarker": f"media/cblock/{_A}", "Contents": [_entry(_A)]},
         {"IsTruncated": False, "Contents": [_entry(_B), _entry(_C)]},
     )
-    files, modified = mod._listing()
+    with caplog.at_level(logging.WARNING, logger=mod.__name__):
+        files, modified = mod._listing()
     assert files == [_A, _B, _C]
     assert modified == {_A: _OLD, _B: _OLD, _C: _OLD}
+    assert not _cut_warnings(caplog), "полный листинг — без предупреждения"
 
 
 def test_orphans_come_from_every_page_and_used_files_stay(s3):
@@ -96,6 +103,19 @@ def test_entry_of_unknown_age_is_kept(s3, monkeypatch):
 
     monkeypatch.setattr(storage, "get_modified_time", broken)
     assert mod._orphans(set()) == ([], 1, 1)
+
+
+def test_listing_cut_without_a_marker_is_warned(s3, caplog):
+    """botocore без маркера следующей страницы молча заканчивает обход: удаляется меньше, не
+    больше — но об этом должно быть видно в журнале."""
+    s3(
+        {"IsTruncated": True, "NextMarker": f"media/cblock/{_A}", "Contents": [_entry(_A)]},
+        {"IsTruncated": True},
+    )
+    with caplog.at_level(logging.WARNING, logger=mod.__name__):
+        files, _modified = mod._listing()
+    assert files == [_A]
+    assert len(_cut_warnings(caplog)) == 1
 
 
 def test_private_names_of_django_storages_exist():
