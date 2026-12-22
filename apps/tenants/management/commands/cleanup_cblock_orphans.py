@@ -243,8 +243,9 @@ def _listing() -> tuple[list, dict]:
         return files, {}
     prefix = storage._normalize_name(CBLOCK_FOLDER).rstrip("/") + "/"
     paginator = storage.connection.meta.client.get_paginator("list_objects")
-    files, modified = [], {}
+    files, modified, cut = [], {}, False
     for page in paginator.paginate(Bucket=storage.bucket_name, Delimiter="/", Prefix=prefix):
+        cut = bool(page.get("IsTruncated"))
         for entry in page.get("Contents", ()):
             key = entry.get("Key", "")
             if key == prefix or not key.startswith(prefix):
@@ -253,6 +254,10 @@ def _listing() -> tuple[list, dict]:
             files.append(name)
             if entry.get("LastModified") is not None:
                 modified[name] = entry["LastModified"]
+    if cut:
+        # 31f: за последней страницей есть ещё, но маркера нет — botocore молча закончил обход.
+        # Удалится меньше, а не больше: остаток доберёт следующий прогон
+        logger.warning("cblock orphans: S3 listing cut after %s files (no marker)", len(files))
     return files, modified
 
 
