@@ -96,14 +96,14 @@ def test_form_roundtrips_media_review_fields():
             "starts_at": "2099-01-01T10:00",
             "capacity": 20,
             "price_eur": "0",
-            "testimonials_text": "Anna | Köln | Toll! | https://x/p.jpg | 5",
-            "before_after_text": "https://x/v.jpg | https://x/n.jpg | Erholt",
-            "certifications_text": "RYT-500 | Yoga Alliance | https://x/l.svg",
+            "testimonials_text": "Anna | Köln | Toll! | /media/p.jpg | 5",
+            "before_after_text": "/media/v.jpg | /media/n.jpg | Erholt",
+            "certifications_text": "RYT-500 | Yoga Alliance | /media/l.svg",
         }
     )
     assert form.is_valid(), form.errors
     event = form.save()
-    assert event.landing["testimonials"][0]["photo"] == "https://x/p.jpg"
-    assert event.landing["before_after"][0]["after"] == "https://x/n.jpg"
+    assert event.landing["testimonials"][0]["photo"] == "/media/p.jpg"
+    assert event.landing["before_after"][0]["after"] == "/media/n.jpg"
     assert event.landing["certifications"][0]["issuer"] == "Yoga Alliance"
     assert event.landing_testimonials[0]["stars"] == "★★★★★"

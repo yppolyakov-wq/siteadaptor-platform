@@ -204,6 +204,11 @@ class EventForm(OverlayI18nFormMixin, forms.ModelForm):
             self.fields["vat_rate"].initial = f"{self.instance.vat_rate:.2f}"
             landing.fill_initial(self, self.instance.landing)
 
+    def clean(self):
+        cleaned = super().clean()
+        landing.check_photos(self)  # FB-33 31h: новый внешний адрес фото — ошибка поля
+        return cleaned
+
     def clean_vat_rate(self):
         """Пустое поле = не менять: ставка остаётся у события (или дефолт 19 %)."""
         value = self.cleaned_data.get("vat_rate")
@@ -313,6 +318,11 @@ class TourForm(OverlayI18nFormMixin, forms.ModelForm):
         if self.instance and self.instance.pk:
             landing.fill_initial(self, self.instance.landing)
 
+    def clean(self):
+        cleaned = super().clean()
+        landing.check_photos(self)  # FB-33 31h: новый внешний адрес фото — ошибка поля
+        return cleaned
+
     # Числовые «шапки» необязательны: пустое поле = 0, а не ошибка формы
     # (иначе пустая «Дистанция» роняла бы сохранение описания целиком).
     def clean_duration_days(self):
@@ -352,6 +362,14 @@ class TeacherForm(OverlayI18nFormMixin, forms.ModelForm):
     # E9.10: роль и био переводимы (имя — нет, это имя человека).
     overlay_i18n_fields = ("title", "bio")
 
+    # FB-33 31h: свой путь `/media/…` — не URL для `URLField` модели (и формы), поэтому поле
+    # объявлено строкой, валидатор модели исключён, правило адреса — `clean_photo_url`.
+    photo_url = forms.CharField(
+        max_length=Teacher._meta.get_field("photo_url").max_length,
+        required=False,
+        label=_("Foto-URL"),
+    )
+
     class Meta:
         model = Teacher
         fields = ("name", "title", "bio", "photo_url", "website", "instagram", "is_active")
@@ -360,7 +378,20 @@ class TeacherForm(OverlayI18nFormMixin, forms.ModelForm):
             "name": _("Name"),
             "title": _("Title"),
             "bio": _("Bio"),
-            "photo_url": _("Foto-URL"),
             "website": _("Website"),
             "is_active": _("Active"),
         }
+
+    def _get_validation_exclusions(self):
+        return {*super()._get_validation_exclusions(), "photo_url"}
+
+    def clean_photo_url(self):
+        """Новый внешний адрес — ошибка поля; сохранённый раньше — без изменений."""
+        from apps.tenants import siteconfig
+
+        url, refused = siteconfig.keep_photo_url(
+            self.cleaned_data.get("photo_url"), self.instance.photo_url
+        )
+        if refused:
+            raise forms.ValidationError(siteconfig.photo_url_note())
+        return url

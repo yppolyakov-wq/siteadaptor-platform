@@ -115,7 +115,7 @@
   "LÖSCHEN"
  ],
  "apps/events/landing.py": [
-  "Johanna | Köln | Hat mich geerdet. | https://…/foto.jpg | 5"
+  "Johanna | Köln | Hat mich geerdet. | /media/…/foto.jpg | 5"
  ],
  "apps/events/public_views.py": [
   "März"

@@ -31,6 +31,15 @@ LIST_FIELDS = {
     "certifications_text": ("certifications", ("name", "issuer", "icon")),
 }
 SCALAR_FIELDS = ("promise", "idea", "venue", "food", "price_note")
+#: FB-33 31h: поле формы → столбцы с адресом картинки (`check_photos`); новый столбец адреса — сюда
+PHOTO_COLUMNS = {
+    "hosts_text": ("photo",),
+    "testimonials_text": ("photo",),
+    "before_after_text": ("before", "after"),
+    "certifications_text": ("icon",),
+}
+#: сколько знаков отклонённого адреса показать в ошибке поля
+_URL_SHOWN = 200
 
 
 def _ta(rows=3, ph=""):
@@ -57,7 +66,7 @@ def form_fields() -> dict:
         "food": forms.CharField(required=False, widget=_ta(3), label=_("Verpflegung")),
         "hosts_text": forms.CharField(
             required=False,
-            widget=_ta(3, "Mara Lind | Yogalehrerin | https://…/foto.jpg"),
+            widget=_ta(3, "Mara Lind | Yogalehrerin | /media/…/foto.jpg"),
             label=_("Leitung (Name | Rolle | Foto-URL)"),
         ),
         "price_includes_text": forms.CharField(
@@ -74,17 +83,17 @@ def form_fields() -> dict:
         ),
         "testimonials_text": forms.CharField(
             required=False,
-            widget=_ta(4, "Johanna | Köln | Hat mich geerdet. | https://…/foto.jpg | 5"),
+            widget=_ta(4, "Johanna | Köln | Hat mich geerdet. | /media/…/foto.jpg | 5"),
             label=_("Stimmen (Name | Stadt | Text | Foto-URL | Sterne 1–5)"),
         ),
         "before_after_text": forms.CharField(
             required=False,
-            widget=_ta(3, "https://…/vorher.jpg | https://…/nachher.jpg | 3 Tage Detox"),
+            widget=_ta(3, "/media/…/vorher.jpg | /media/…/nachher.jpg | 3 Tage Detox"),
             label=_("Vorher/Nachher (Vorher-URL | Nachher-URL | Text)"),
         ),
         "certifications_text": forms.CharField(
             required=False,
-            widget=_ta(3, "Yoga Alliance RYT-500 | Yoga Alliance | https://…/logo.svg"),
+            widget=_ta(3, "Yoga Alliance RYT-500 | Yoga Alliance | /media/…/logo.svg"),
             label=_("Zertifikate / Auszeichnungen (Name | Aussteller | Logo-URL)"),
         ),
     }
@@ -100,6 +109,40 @@ def fill_initial(form, landing: dict) -> None:
             if rec
             else details_mod.list_to_text(landing.get(key))
         )
+
+
+def _photo_addresses(value, rec, columns) -> list[str]:
+    """Непустые адреса столбцов `columns` в записях блока (list[dict] или строки поля)."""
+    rows = details_mod._records(value, rec)
+    return [row[col] for row in rows for col in columns if row[col]]
+
+
+def check_photos(form) -> None:
+    """FB-33 31h: новый адрес картинки — только свои медиа (`siteconfig.keep_photo_url`), иначе
+    ошибка поля. У строк нет id, поэтому «без изменений» = адрес есть среди сохранённых ТОГО ЖЕ
+    блока этой записи (перестановка и правка текста рядом — не новый адрес). Сохранённое — и как
+    в базе, и как его показало поле (`fill_initial`: язык кабинета, «|» и перевод строки в тексте
+    сдвигают столбцы) — форма без правок не упирается в ошибку. Данные не меняются: отказ — до
+    записи."""
+    from apps.tenants import siteconfig
+
+    obj = form.instance
+    stored = details_mod.normalize(getattr(obj, "details", None))
+    shown = obj.landing
+    for fname, columns in PHOTO_COLUMNS.items():
+        key, rec = LIST_FIELDS[fname]
+        sent = _photo_addresses((form.cleaned_data.get(fname) or "").splitlines(), rec, columns)
+        if not sent:
+            continue
+        known = set()
+        for rows in (stored[key], shown[key]):
+            known.update(_photo_addresses(rows, rec, columns))
+            as_text = details_mod.records_to_text(rows, rec).splitlines()
+            known.update(_photo_addresses(as_text, rec, columns))
+        for url in dict.fromkeys(sent):
+            _url, refused = siteconfig.keep_photo_url(url, url if url in known else "")
+            if refused:  # адрес в сообщении: в поле много строк
+                form.add_error(fname, f"{siteconfig.photo_url_note()} {url[:_URL_SHOWN]}")
 
 
 def collect(cleaned_data: dict) -> dict:
