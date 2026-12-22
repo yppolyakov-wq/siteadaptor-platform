@@ -4749,25 +4749,30 @@ def sections_view(request):
         if action == "upload_cover_hero":
             _upload_cover_hero(request, request.POST.get("archetype", ""))
             return redirect("site-sections")
-        config = siteconfig.normalize(request.tenant.site_config)
-        arch = dict(config.get("archetypes") or {})
+        from apps.tenants.models import Tenant
+
         cover_refused = False
-        for spec in storefront.cover_specs(request.tenant):
-            key = spec["key"]
-            cur = dict(arch.get(key) or {})
-            cur["intro"] = request.POST.get(f"intro_{key}", "").strip()
-            # FB-33 30d (29-G-review (1)): обложка — только свои фото (одно правило записи)
-            cur["hero_image"], refused = siteconfig.keep_photo_url(
-                request.POST.get(f"hero_{key}", ""), cur.get("hero_image")
-            )
-            cover_refused = cover_refused or refused
-            # Фидбэк 2026-07-28: кнопка на слайдере обложки (пусто = дефолт «Discover»).
-            cur["button_label"] = request.POST.get(f"btn_label_{key}", "").strip()
-            cur["button_url"] = request.POST.get(f"btn_url_{key}", "").strip()
-            arch[key] = cur
-        config["archetypes"] = arch
-        request.tenant.site_config = siteconfig.normalize(config)
-        request.tenant.save(update_fields=["site_config", "updated_at"])
+        # FB-33 31d: форма ложится на СВЕЖУЮ строку под блокировкой — конфиг из начала запроса
+        # стёр бы параллельное сохранение; запись — общая точка Студии (хосты своих структур, фото)
+        with transaction.atomic():
+            row = Tenant.objects.select_for_update().only("site_config").get(pk=request.tenant.pk)
+            config = siteconfig.normalize(row.site_config)
+            arch = dict(config.get("archetypes") or {})
+            for spec in storefront.cover_specs(request.tenant):
+                key = spec["key"]
+                cur = dict(arch.get(key) or {})
+                cur["intro"] = request.POST.get(f"intro_{key}", "").strip()
+                # FB-33 30d (29-G-review (1)): обложка — только свои фото (одно правило записи)
+                cur["hero_image"], refused = siteconfig.keep_photo_url(
+                    request.POST.get(f"hero_{key}", ""), cur.get("hero_image")
+                )
+                cover_refused = cover_refused or refused
+                # Фидбэк 2026-07-28: кнопка на слайдере обложки (пусто = дефолт «Discover»).
+                cur["button_label"] = request.POST.get(f"btn_label_{key}", "").strip()
+                cur["button_url"] = request.POST.get(f"btn_url_{key}", "").strip()
+                arch[key] = cur
+            config["archetypes"] = arch
+            _studio_write(request, config)
         if cover_refused:
             messages.warning(request, siteconfig.photo_url_note())
         messages.success(request, _("Gespeichert."))
