@@ -189,6 +189,8 @@ B3 ✅, **A4 ✅ (share-превью)**, **C1 ✅ email-MVP (дайджест)**
 | FB-33 / 32f | `plan_check.po_anchor_errors`: JSON-база под `locale/` якоря не требует — `31-plan-check-po-false` | `claude/fb33-stack32` | ✅ 2026-12-22 (`aaa0c28`) |
 | FB-33 / 32b1 | Общая точка записи `site_config` под блокировкой (`core/config_write.py`) и простые писатели `core/views.py` — `31-config-stale-writers` | `claude/fb33-stack32` | ✅ 2026-12-22 (замки `a949986`; код — коммит «FB-33 32b1») |
 | FB-33 / 32b2 | `_studio_write` и главный Save Студии от свежей строки; слайды, галереи, обложки; файл удаляется после записи | `claude/fb33-stack32` | ⬜ |
+| FB-33 / 32g | Ссылка владельца в `href`: обложка раздела, CTA через перевод, видео галереи — `32-AB-review-medium` (9) | `claude/fb33-stack32` | ✅ 2026-12-22 (замки `dbbc4b3`, код `72a84b0`, правки ревью — следующим коммитом «FB-33 32g») |
+| FB-33 / 32h | «Status verwalten» не удаляет статус, добавленный соседней вкладкой — `32-AB-review-medium` (3) | `claude/fb33-stack32` | ✅ 2026-12-22 (замки `5efde7b`; код — коммит «FB-33 32h») |
 | FB-33 / 32b3 | Писатели `site_config` приложений: мастер, медиа, заказы, акции, номера, онбординг | `claude/fb33-stack32` | ⬜ |
 | FB-33 / 32b4 | Писатели `site_config`: дизайн, демо, импорт; замок класса | `claude/fb33-stack32` | ⬜ |
 | FB-33 / 32c | Уборка `cblock/`: удалять только сироту двух прогонов подряд; `--allow-mass-delete N` с точным числом — `31-CR2-review` (1), (3) | — | ⏸ отложен владельцем 2026-12-22 (roadmap `32-cblock-deferred`) |
