@@ -172,7 +172,7 @@ def test_s32b1_writer_keeps_a_parallel_write(name):
         for q in ctx.captured_queries
         if "site_config" in q["sql"] and q["sql"].startswith("SELECT")
     ]
-    assert reads and "FOR UPDATE" in reads[0], "конфиг читается под блокировкой строки"
+    assert reads and "FOR NO KEY UPDATE" in reads[0], "конфиг читается под блокировкой строки"
 
 
 @pytest.mark.parametrize("name", WRITERS)

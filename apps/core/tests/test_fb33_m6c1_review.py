@@ -121,7 +121,7 @@ def test_m6_studio_over_cap_object_hosts_bytewise(site, post):
 def _locked_before_update(queries) -> bool:
     sqls = [q["sql"] for q in queries]
     upd = [i for i, s in enumerate(sqls) if s.startswith('UPDATE "tenants_tenant"')]
-    lock = [i for i, s in enumerate(sqls) if "tenants_tenant" in s and "FOR UPDATE" in s]
+    lock = [i for i, s in enumerate(sqls) if "tenants_tenant" in s and "FOR NO KEY UPDATE" in s]
     return bool(upd) and bool(lock) and min(lock) < min(upd)
 
 

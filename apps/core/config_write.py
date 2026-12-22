@@ -68,7 +68,9 @@ def _write(pk, mutate):
     from apps.tenants.models import Tenant
 
     with transaction.atomic():
-        row = Tenant.objects.select_for_update().get(pk=pk)
+        # no_key: вставки со ссылкой на бизнес не ждут; писатели строки ждут друг друга, как при
+        # `FOR UPDATE` (и того, кто взял полную блокировку)
+        row = Tenant.objects.select_for_update(no_key=True).get(pk=pk)
         row.site_config = _own_dict(row.site_config)
         # имя поля — для `update_fields`, столбец — для сравнения и переноса: у ForeignKey они разные,
         # а чтение связи через имя поля стоило бы запроса

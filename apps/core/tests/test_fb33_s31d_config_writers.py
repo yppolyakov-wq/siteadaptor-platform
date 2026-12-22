@@ -396,4 +396,4 @@ def test_s31d_sections_save_keeps_a_parallel_write():
     reads = [
         q["sql"] for q in ctx.captured_queries if KEY in q["sql"] and q["sql"].startswith("SELECT")
     ]
-    assert reads and "FOR UPDATE" in reads[0], "конфиг читается под блокировкой строки"
+    assert reads and "FOR NO KEY UPDATE" in reads[0], "конфиг читается под блокировкой строки"

@@ -4216,11 +4216,11 @@ def _upload_cover_hero(request, key: str) -> None:
         messages.error(request, f"{upload.name}: {'; '.join(exc.messages)}")
         return
 
-    def change(cfg):
+    def put_hero(cfg):
         config_write.put(cfg, ref["url"], "archetypes", key, "hero_image")
         return cfg
 
-    _studio_update(request, change)
+    _studio_update(request, put_hero)
     messages.success(request, _("Banner hochgeladen."))
 
 

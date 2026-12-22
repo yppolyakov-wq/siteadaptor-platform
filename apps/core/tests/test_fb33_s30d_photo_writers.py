@@ -364,6 +364,7 @@ _WRITERS = {
     "_read_cblock_data": "Save Студии: check_photo_url (29c)",
     "home_builder_view": "Save баннера keep_photo_url (29g); шаблоны/откат — guard_photo_urls (30d)",
     "_upload_cover_hero": "адрес своей загрузки save_product_image",
+    "put_hero": "тело `_upload_cover_hero` под блокировкой строки: адрес своей загрузки save_product_image",
     "sections_view": "обложки разделов keep_photo_url (30d)",
     "site_preview_draft": "черновик guard_photo_urls (30d)",
     "_hero_slide_from_post": "слайды heroes[]: адрес только своей загрузки, POST-адрес не читается (30e)",
@@ -398,6 +399,12 @@ def _writes_photo_key(node) -> bool:
         return _subscript_key(node.target) in _PHOTO_KEYS
     if isinstance(node, ast.Dict):
         return any(isinstance(k, ast.Constant) and k.value in _PHOTO_KEYS for k in node.keys)
+    if isinstance(node, ast.Call):  # config_write.put(cfg, u, …, "hero_image"): ключи — с третьего
+        name = getattr(node.func, "attr", "") or getattr(node.func, "id", "")
+        if name == "put" and any(
+            isinstance(a, ast.Constant) and a.value in _PHOTO_KEYS for a in node.args[2:]
+        ):
+            return True
     if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
         if node.func.attr in ("update", "setdefault") and any(
             kw.arg in _PHOTO_KEYS for kw in node.keywords
@@ -418,9 +425,12 @@ def test_scanner_sees_every_write_form():
         '{"hero_image": u}',
         "x.update(url=u)",
         'x.setdefault("image", u)',
+        'config_write.put(cfg, u, "archetypes", key, "hero_image")',
+        'put(cfg, u, "hero_image")',
     ):
         assert any(_writes_photo_key(n) for n in ast.walk(ast.parse(src))), src
     assert not any(_writes_photo_key(n) for n in ast.walk(ast.parse('x["title"] = u')))
+    assert not any(_writes_photo_key(n) for n in ast.walk(ast.parse('put(cfg, "url", "seo")')))
 
 
 def test_photo_url_writes_in_studio_views_are_known():
