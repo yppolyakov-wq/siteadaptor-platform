@@ -425,21 +425,26 @@ FB-33 стопка 23 (ответы владельца 2026-12-09, план `doc
   `QUICK_START_HOURLY_CAP`, `LITE_FREE_ACTIVE_PROMOS`, `PLATFORM_CONTACT_EMAIL`,
   `MAP_STYLE_URL`, `PORTAL_DISTRICT_MIN_BUSINESSES`.
 - **Уборка сирот `media/cblock/` (стопка 29, 29d/29-CR):** beat `cleanup-cblock-orphans` (раз в неделю, `--apply`)
-  у `DatabaseScheduler` срабатывает сразу после первого деплоя — ДО него на сервере прогнать
-  `python manage.py cleanup_cblock_orphans` (dry-run по умолчанию) и сверить число сирот; порог возраста файла —
+  у `DatabaseScheduler`; первый запуск — ≈ через 7 суток после выката (порядок включения — пункт ниже); команда без флагов —
+  dry-run; порог возраста файла —
   сутки и не меньше `SESSION_COOKIE_AGE` (+ сутки, 29-CR: фото из сессионного черновика); сбой — задача FAILURE.
   **Предохранитель (31-CR2):** ни одного занятого файла в папке, либо сирот больше 5 и больше 25 %, либо больше 50 — ноль удалений,
   задача FAILURE с цифрами. На первой уборке после месяцев без неё может сработать законно: сверить список сирот
   (строки `orphan cblock/…` в выводе `--dry-run`) и один раз вручную `--apply --allow-mass-delete`; задача флаг не передаёт. Папка без единого занятого файла держит задачу красной до
   такой ручной уборки — осознанно (31-CR2): пустой ответ базы от неё не отличить.
-- **⚠️ Стопка 29 уже на сервере, уборка `cblock/` отключена до деплоя 30 (HIGH 30-CR, 2026-12-18).** В 29d (`main`
-  `fd44349`) уборка брала из полей фото реестра только `path`: баннер или перенесённый C-блок «Banner» с адресом
-  `/media/cblock/…` (одно `url`) считался сиротой — недельная задача `cleanup-cblock-orphans` могла удалить живое фото.
-  Закрыто в 30-CR (`0832431`). 29 задеплоена 2026-12-18; задача `cleanup-cblock-orphans` отключена владельцем в БД
-  (`PeriodicTask.enabled=False`) до деплоя 30. После `deploy.sh` стопки 30 — `python manage.py cleanup_cblock_orphans
-  --dry-run`, сверка списка сирот с живыми баннерами (адреса `/media/cblock/` в «Banner»/библиотеке баннеров;
-  подозрительное — не `--apply`), затем включить задачу:
-  `docker compose --env-file .env.prod -f docker-compose.prod.yml --profile single exec -T web python manage.py shell -c "from django_celery_beat.models import PeriodicTask as P; P.objects.filter(name='cleanup-cblock-orphans').update(enabled=True)"`.
+- **⚠️ Уборка `cblock/`: выключить СЕЙЧАС, включать только после деплоя стопки 31 (31-Z, 2026-12-22).** Прежняя запись
+  «отключена владельцем, включить после деплоя 30» неверна. На сервере стопка 29; задача `cleanup-cblock-orphans`,
+  **вероятно, ещё включена** (владелец 2026-12-22: с уборкой ничего не запускал). Расчётный первый автозапуск — ≈ 2026-12-25
+  (7 суток от выката 29; по коду beat, на сервере не сверено).
+  - **Почему нельзя:** версии уборки из 29 и 30 (`main` `2f7cc40`) считают сиротами живые фото — 29 не видит баннеры с одним
+    `url` (HIGH 30-CR), обе не видят фото событий и туров, блога, коллекций, преподавателя, правил проживания, рассылок.
+    Подтверждено `--dry-run` на демо-китах: старая — 4 «сироты» из 5 файлов, 3 из них живые; версия 31 — одна, настоящая.
+  - **Выключить** — через `save()` модели, не `.update()` (иначе beat изменения не увидит); передеплой `enabled=False` не
+    сбрасывает: `docker compose --env-file .env.prod -f docker-compose.prod.yml --profile single exec -T web python manage.py shell -c "from django_celery_beat.models import PeriodicTask as P; p = P.objects.get(name='cleanup-cblock-orphans'); p.enabled = False; p.save(); print(p.enabled, p.last_run_at, p.total_run_count)"`. Команда печатает и число запусков.
+    `total_run_count` ≥ 1 — уборка уже отработала: сверить не только баннеры, но и фото событий, туров, блога, коллекций.
+  - **Включить** — после деплоя 31, по порядку: (1) `python manage.py migration_state` — бизнес `ready` без схемы блокирует
+    уборку; (2) `python manage.py cleanup_cblock_orphans --dry-run`, сверить список `orphan cblock/…`; (3) сработал
+    предохранитель — после сверки один раз вручную `--apply --allow-mass-delete`; (4) та же команда с `p.enabled = True`.
 - **При переходе медиа на S3 (30-AB-review-low (10)):** старые адреса `/media/…` своего хоста перестанут проходить
   `photo_url_ok` при откате версии и вставке шаблона (фото станет пустым) — до перехода перенести адреса в `site_config`.
 - **CSP витрины (стопка 28, решения владельца 2026-12-14):** после деплоя 28a, если `CSP_REPORT_URI` в `.env.prod`
@@ -809,8 +814,12 @@ FB-33 стопка 20 (после выката, 2026-12-05):
   записи конфига целиком (`hero_image`, `archetypes[*].hero_image`, `heroes[*].image`, фото C-блоков `sections`/`page_blocks`
   по id, `PHOTO_URL_BLOCKS` с «Banner»): черновик, шаблоны блока/страницы, откат версии; баннеры библиотеки —
   `banners.clean_fields(stored_url=…)` → `keep_photo_url`. Свой путь фото — только под `MEDIA_URL`/`STATIC_URL`/`/medien/` (30c).
+  Стопка 31: + отзывы, команда, «Vorher/Nachher», меню с подвалом; зовётся внутри `core/views.py::_studio_write` под
+  блокировкой; выпавшая строка уходит с переводами — `drop_photoless_rows`. Новый писатель `site_config` — правило или
+  причина в `ALLOWED` замка `test_fb33_s31d_config_writers.py`. События, туры, преподаватель — `events/landing.py`, `forms.py`.
 - `apps/tenants/management/commands/cleanup_cblock_orphans.py` — единственная уборка `media/cblock/` (beat
-  `cleanup_cblock_orphans_task`); папка — `apps/catalog/images.py::CBLOCK_FOLDER`.
+  `cleanup_cblock_orphans_task`); папка — `apps/catalog/images.py::CBLOCK_FOLDER`. Стопка 31: ссылки — обход ВСЕХ
+  моделей схемы и public (исключение — `NOT_REFS` с причиной), список моделей не заводить; предохранитель — `_guard`.
 - `apps/tenants/archetype_pages.py` — контент Branchen-страниц.
 - `apps/tenants/demo_city/` — спека → `build_kit` демо-бизнесов города + валидатор (DCC).
 - apps/tenants/demo_i18n.py — обход перевода демо, `PROPER_NAMES`; scripts/demo_i18n_gap.py — замер покрытия; scripts/i18n_quickcheck.py — локальный гейт i18n.

@@ -312,11 +312,17 @@ SE-5a.1 (2026-12-09): вход в кэш главной и портала — т
 
 - `apps/tenants/siteconfig.py::guard_photo_urls` (30d) — сверка адресов фото при записи конфига целиком (`hero_image`,
   `archetypes[*].hero_image`, `heroes[*].image`, фото C-блоков `sections`/`page_blocks` по id, «Banner» в `PHOTO_URL_BLOCKS`
-  с 30-ABR): черновик Студии, шаблоны блока и страницы, откат версии; каждый адрес — через `keep_photo_url`. Прочие
-  писатели фото (отзывы, пункт меню, `before_after`) — ещё мимо: roadmap `30-AB-review-medium` (6).
+  с 30-ABR): черновик Студии, шаблоны блока и страницы, откат версии; каждый адрес — через `keep_photo_url`. Отзывы,
+  команда, меню и `before_after` — с 31c1.
 - `scripts/preflight.py::NONCE_GUARDS`, `NONCE_SOURCES`, `NOT_NONCE_GUARDS` (30b) — реестр рендер-сторожей nonce/CSP витрины:
   правка источника из `NONCE_SOURCES` берёт сторожей в `preflight --slice`; тест с nonce вне реестра и вне `NOT_NONCE_GUARDS` —
   красный замок (`apps/core/tests/test_preflight_plan.py`).
+
+### Стопка 31 (FB-33): новые имена
+
+- `apps/tenants/siteconfig.py::drop_photoless_rows` (31-ABR) — слайд или кейс «Vorher/Nachher», опустевший после отказа по фото,
+  уходит вместе со своим местом в переводах; `reset_storage_origin` (31c2) — сброс кэша адреса хранилища (тесты, смена настроек).
+- `apps/core/tests/test_fb33_s31d_config_writers.py::ALLOWED` (31d) — белый список писателей `site_config` с причинами.
 
 ## 7. Замки, эталоны, стенды
 
