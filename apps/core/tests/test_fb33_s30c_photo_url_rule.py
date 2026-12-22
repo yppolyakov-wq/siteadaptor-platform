@@ -25,6 +25,14 @@ _S3_STORAGES = {
 }
 
 
+@pytest.fixture(autouse=True)
+def _fresh_storage_origin():
+    """31c2: адрес хранилища кэшируется на процесс, а тесты подменяют `default_storage.url`."""
+    siteconfig.reset_storage_origin()
+    yield
+    siteconfig.reset_storage_origin()
+
+
 @pytest.mark.parametrize(
     "url",
     [

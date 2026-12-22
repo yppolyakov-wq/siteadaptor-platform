@@ -146,7 +146,7 @@ def test_draft_refuses_foreign_cblock_photo_in_sections_and_page_blocks():
         slug="s30dd3",
         name="D3",
         site_config={
-            "sections": [_img("b1", "/media/b1.jpg"), _img("b3", "")],
+            "sections": [_img("b1", "/media/b1.jpg"), _img("b2", ""), _img("b3", "")],
             "page_blocks": {"catalog": [_img("p1", "/media/p1.jpg")]},
         },
     )
@@ -158,7 +158,7 @@ def test_draft_refuses_foreign_cblock_photo_in_sections_and_page_blocks():
         },
     )
     assert _block(draft, "b1")["data"]["url"] == "/media/b1.jpg"
-    assert (_block(draft, "b2") or {"data": {"url": ""}})["data"]["url"] == ""
+    assert _block(draft, "b2")["data"]["url"] == ""
     assert _block(draft, "p1")["data"]["url"] == "/media/p1.jpg"
     assert _block(draft, "b3")["data"]["url"] == OWN
 
@@ -283,8 +283,7 @@ def test_restore_version_does_not_carry_foreign_photos():
     assert all(h.get("image") != EVIL for h in cfg.get("heroes") or [])
     assert _block(cfg, "b1")["data"]["url"] == "/media/b1.jpg"
     assert _block(cfg, "b2")["data"]["url"] == OWN
-    p1 = _block(cfg, "p1")
-    assert p1 is None or p1["data"]["url"] == ""
+    assert _block(cfg, "p1")["data"]["url"] == ""
     assert _notes(req).count(siteconfig.photo_url_note()) == 1
 
 
@@ -337,7 +336,8 @@ def test_photo_patch_refused_url_survives_storage_delete_failure(caplog):
         resp = views.site_cblock_photo_edit(req)
     assert resp.status_code == 400
     assert json.loads(resp.content)["error"] == siteconfig.photo_url_note()
-    assert any("s3 down" in (r.exc_text or "") or r.exc_info for r in caplog.records)
+    own = [r for r in caplog.records if "refused cblock photo not deleted" in r.getMessage()]
+    assert len(own) == 1 and "s3 down" in str(own[0].exc_info[1])
 
 
 # --- поля адреса: потолок ----------------------------------------------------------------

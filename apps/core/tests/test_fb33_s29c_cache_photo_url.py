@@ -29,6 +29,14 @@ from apps.tenants import siteconfig
 ROOT = Path(__file__).resolve().parents[3]
 
 
+@pytest.fixture(autouse=True)
+def _fresh_storage_origin():
+    """31c2: адрес хранилища кэшируется на процесс, а тесты подменяют `default_storage.url`."""
+    siteconfig.reset_storage_origin()
+    yield
+    siteconfig.reset_storage_origin()
+
+
 def _func(path: str, name: str) -> ast.FunctionDef:
     tree = ast.parse((ROOT / path).read_text(encoding="utf-8"))
     return next(n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name == name)
