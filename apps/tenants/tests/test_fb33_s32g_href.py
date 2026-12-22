@@ -79,6 +79,28 @@ def test_normalize_keeps_working_cover_link(url):
     assert cfg["archetypes"]["catalog"]["button_url"] == url
 
 
+@pytest.mark.parametrize(
+    ("raw", "kept"),
+    [
+        ("https://example.com/a b.pdf", "https://example.com/a%20b.pdf"),
+        (" /preis liste/ ", "/preis%20liste/"),
+        ("java script:alert(1)", ""),
+        ("/ /evil.example", "/%20/evil.example"),
+    ],
+)
+def test_cover_link_with_a_space_keeps_working(raw, kept):
+    """Ревью 32g: рабочая до среза ссылка с пробелом стиралась молча при любом сохранении."""
+    cfg = siteconfig.normalize({"archetypes": {"catalog": {"button_url": raw}}})
+    assert cfg["archetypes"]["catalog"]["button_url"] == kept
+
+
+def test_menu_image_does_not_take_a_query_link():
+    """`?…` — ссылка на ту же страницу, картинкой пункта меню быть не может."""
+    assert "image" not in siteconfig._clean_menu_node(
+        {"type": "url", "url": "/a/", "label": "A", "image": "?x=1"}, 1
+    )
+
+
 @pytest.mark.parametrize("url", BAD)
 def test_safe_href_blocks(url):
     assert safe_href(url) == "#"
