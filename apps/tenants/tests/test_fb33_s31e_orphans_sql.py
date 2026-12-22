@@ -165,7 +165,7 @@ def test_photo_in_other_content_columns_keeps_file(media, label):  # noqa: F811
 def test_rows_without_reference_are_not_fetched(monkeypatch):
     """В Python не идёт ни одна строка без `cblock/`; отбор — `::text … LIKE`, не `@>`."""
     page = ContentPage.objects.create(slug="a", title="A", body="cblock/" + "a" * 32 + ".jpg")
-    ContentPage.objects.create(slug="b", title="B", body="Text", body_i18n={"ru": "cblock ohne"})
+    ContentPage.objects.create(slug="b", title="B", body="Text", body_i18n={"ru": "block ohne"})
     LegalDoc.objects.create(kind="impressum", locale="de", text="Impressum /media/logo/x.png")
     Banner.objects.create(title="S", image={"url": "/media/products/y.jpg"})
     seen = []
@@ -177,11 +177,13 @@ def test_rows_without_reference_are_not_fetched(monkeypatch):
     ) as ctx:
         mod._text_names(found)
     assert found == {"cblock/" + "a" * 32 + ".jpg"}
-    assert seen and all("cblock/" in str(value) and page.body in str(value) for value in seen)
+    texts = " ".join(map(str, seen))  # колонки одной строки `page`, других строк нет
+    assert page.body in texts
+    assert not [t for t in ("block ohne", "Impressum", "products/y.jpg") if t in texts]
     selects = [q["sql"] for q in ctx if "SELECT" in q["sql"]]
     assert selects
     for sql in selects:
-        assert "::text" in sql and "LIKE '%cblock/%'" in sql and "@>" not in sql
+        assert "::text" in sql and "LIKE '%cblock%'" in sql and "@>" not in sql
 
 
 # --- C-M3, C-L2: чтение текстов -----------------------------------------------------------
@@ -192,12 +194,15 @@ def test_read_failure_inside_text_names_deletes_nothing(media, monkeypatch, mode
     _tenant("f1")
     orphan = _file(media, "b1" * 16 + ".jpg")
 
-    class Broken:
-        def __getattr__(self, name):
+    real = mod._rows_with_refs
+
+    def broken(m):
+        if m is model:
             raise RuntimeError("texts unreadable")
+        return real(m)
 
     monkeypatch.setattr(media_registry, "used_paths", lambda tenant=None: set())
-    monkeypatch.setattr(model, "objects", Broken())
+    monkeypatch.setattr(mod, "_rows_with_refs", broken)
     monkeypatch.setattr(f"{CMD}.schema_exists", lambda schema: True)
     with pytest.raises(RuntimeError, match="texts unreadable"):
         mod._text_names(set())

@@ -192,6 +192,7 @@ def test_missing_schema_is_not_a_failure(media, monkeypatch):
     TenantFactory(
         schema_name="cbo_t9",
         slug="cbo-t9",
+        provisioning_status="failed",  # 31-CR: у готового бизнеса это авария — ноль удалений
         site_config={"sections": [{"data": {"url": _url(kept.name)}}]},
     )
     orphan = _file(media, "5" * 32 + ".jpg")

@@ -6,12 +6,13 @@
 неактивные, и ДО листинга хранилища:
 
 * `Tenant.site_config` целиком — опубликованное, черновики `_draft*` с переводами блоков;
-* снимки отката `SiteConfigSnapshot.before`;
-* места использования библиотеки медиа (`media_registry.used_paths` в схеме бизнеса: фото
-  сущностей, своя структура, тексты; адреса S3 разрешаются по строкам `MediaAsset`);
-* (30f, 31e) все текстовые и JSON-колонки моделей с контентом (`_content_models`, с корзиной):
-  свои страницы, правовые тексты, объекты со своей структурой (описание, структура, блоки
-  страницы события), владельцы фото. Строки без `cblock/` отсеивает SQL (`_rows_with_refs`).
+* места использования библиотеки медиа (`media_registry.used_paths` в схеме бизнеса: адреса S3
+  разрешаются по строкам `MediaAsset`);
+* (31-CR) ВСЕ модели схемы бизнеса (`tenant_models`) и наши модели public (`shared_models`: снимки
+  отката, портал) — каждая колонка, кроме чисел и дат, с корзиной. Списка моделей нет нарочно: он
+  трижды не видел живых ссылок. Исключение — только `NOT_REFS`, с причиной. Строки без `cblock`
+  отсеивает SQL (`_rows_with_refs`). Вне БД ссылки живут не дольше порога возраста: сессия
+  (черновик Студии) и ссылка «Teilen» (7 суток).
 
 В строках `site_config`, снимков и текстов ссылкой считается любое вхождение `cblock/<имя>` — с
 любым хостом и строкой запроса или вовсе без адреса (лишняя защита безвредна). Строка
@@ -21,16 +22,19 @@
 ОБОИХ сборах ссылок — до листинга хранилища и после (30f: ссылка, появившаяся за время
 листинга, файл спасает). Fail-closed: сбой чтения любого бизнеса, снимков, текстов, листинга или
 второго сбора — ничего не удалять, ERROR в лог. Строка бизнеса без PG-схемы или со схемой без
-единой таблицы (сбой провижининга) — не сбой: читается только его `site_config`; схема,
+единой таблицы при сбое провижининга — не сбой: читается только его `site_config`; у готового
+бизнеса нет схемы — сбой (31-CR); схема,
 мигрированная частично, — сбой (31e). Файл не удалился — остальные удаляются, затем команда и
 задача падают. Удаление — только файлов прямо в
 `CBLOCK_FOLDER`, без подпапок, `..`, скрытых имён и `\\`. Возраст файла на S3 — `LastModified`
 из листинга (без запроса на каждый файл), иначе — `get_modified_time`.
 """
 
+import json
 import logging
 import re
 from datetime import timedelta
+from urllib.parse import unquote
 
 from django.conf import settings
 from django.core.files.storage import default_storage
@@ -55,8 +59,21 @@ _UNPROVISIONED = ("failed", "pending")
 #: строк снимков отката за одну выборку курсора
 SNAPSHOT_CHUNK = 200
 #: имя файла в `cblock/` внутри строки-ссылки
-_REF_RE = re.compile(re.escape(CBLOCK_FOLDER) + r"/([A-Za-z0-9][A-Za-z0-9._-]*)")
+_REF_RE = re.compile(re.escape(CBLOCK_FOLDER) + r"(?:\\*/)+([A-Za-z0-9][A-Za-z0-9._-]*)")
 _SAFE_NAME_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
+
+
+#: виды колонок, где адреса быть не может; прочие, и неизвестные тоже, читаются как текст
+NO_TEXT = frozenset(
+    "AutoField BigAutoField SmallAutoField BigIntegerField IntegerField SmallIntegerField "
+    "PositiveBigIntegerField PositiveIntegerField PositiveSmallIntegerField BooleanField "
+    "DateField DateTimeField TimeField DurationField DecimalField FloatField UUIDField "
+    "GenericIPAddressField BinaryField".split()
+)
+#: Модели, чьё вхождение — НЕ ссылка (причина обязательна; замок `test_fb33_s31cr_orphans_all`)
+NOT_REFS = {
+    "core.MediaAsset": "реестр «Medien»: строка есть у каждой загрузки; неиспользуемое уходит с ней",
+}
 
 
 class RefsUnavailable(RuntimeError):
@@ -79,68 +96,74 @@ def safe_cblock_path(name) -> str:
 
 
 def _names_in(value, into: set) -> None:
-    from apps.core.media_registry import _strings
-
-    for text in _strings(value):
-        if CBLOCK_FOLDER in text:
-            for name in _REF_RE.findall(text):
-                # 29-CR: «…/cblock/x.jpg.» в тексте — точка предложения не отрывает ссылку
-                into.add(f"{CBLOCK_FOLDER}/{name}")
-                into.add(f"{CBLOCK_FOLDER}/{name.rstrip('._-')}")
-
-
-def _manager(model):
-    """Менеджер со строками корзины, если он есть: удалённое в корзину возвращается с фото."""
-    return getattr(model, "all_objects", model.objects)
+    """Имена из значения колонки. 31-CR: ссылка — любое вхождение, в JSON и в ключе словаря
+    (`str` JSON-значения целиком), и с закодированным адресом (`%2F`, `\\/`, `//`)."""
+    text = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False, default=str)
+    if CBLOCK_FOLDER in text:
+        for name in {*_REF_RE.findall(text), *_REF_RE.findall(unquote(text))}:
+            # 29-CR: «…/cblock/x.jpg.» в тексте — точка предложения не отрывает ссылку
+            into.add(f"{CBLOCK_FOLDER}/{name}")
+            into.add(f"{CBLOCK_FOLDER}/{name.rstrip('._-')}")
 
 
-def _content_models() -> list:
-    """Модели схемы бизнеса, в чьих строках владелец мог оставить адрес фото: свои страницы,
-    правовые тексты, объекты со своей структурой, владельцы фото реестра (`media_registry`)."""
-    from itertools import chain
+def _is_text(field) -> bool:
+    """Колонка, где может лежать адрес. По виду хранения, а не списком классов полей."""
+    return field.concrete and not field.is_relation and field.get_internal_type() not in NO_TEXT
 
-    from apps.booking.models import Service
-    from apps.core import media_registry
-    from apps.core.models import ContentPage, LegalDoc
 
-    photos = chain(media_registry._iter_gallery_fields(), media_registry._iter_single_fields())
-    found = [ContentPage, LegalDoc, *media_registry._structure_models()]
-    found += [*(qs.model for qs, _field in photos), Service]
-    return list(dict.fromkeys(found))
+def _models_of(app_names) -> list:
+    """Все модели приложений с хранимой таблицей, кроме `NOT_REFS`, — по порядку реестра Django."""
+    from django.apps import apps
+
+    return [
+        m
+        for config in apps.get_app_configs()
+        if config.name in app_names
+        for m in config.get_models(include_auto_created=True)
+        if m._meta.managed and not m._meta.proxy and m._meta.label not in NOT_REFS
+    ]
+
+
+def tenant_models() -> list:
+    """31-CR (HIGH): ВСЕ модели схемы бизнеса. Прежний список «моделей с контентом» трижды не
+    видел живых ссылок (стопки 29, 30, 31: журнал помощника, рассылки, тариф); новая модель
+    теперь входит сама."""
+    return _models_of(set(settings.TENANT_APPS))
+
+
+def shared_models() -> list:
+    """Наши модели public: бизнесы, снимки, портал. Сторонние (Stripe, сессии) адресов фото
+    Студии не держат; у приложений из обоих списков таблицы public читаются здесь."""
+    return _models_of({name for name in settings.SHARED_APPS if name.startswith("apps.")})
 
 
 def _rows_with_refs(model):
-    """Строки модели (с корзиной), где `cblock/` есть хоть в одной текстовой или JSON-колонке.
+    """`::text` колонок тех строк модели (с корзиной), где есть `cblock`.
 
     31e (30-C-review-medium (1)): отбор в SQL — в Python не тянем тексты всех бизнесов. `Cast` в
     `text` — ко ВСЕМ колонкам: `__contains` у `JSONField` — это `@>` (вхождение объекта), он
-    отсеял бы ссылки, и живые файлы удалились бы. `/` в `jsonb::text` не экранируется. Колонки —
-    по типу, а не списком имён: фото ведущих и отзывов события лежат в `details`, а не в
-    описании; забытая колонка здесь стоит удалённого живого фото."""
-    fields = [
-        f.name
-        for f in model._meta.concrete_fields
-        if isinstance(f, (models.CharField, models.TextField, models.JSONField))
-    ]
+    отсеял бы ссылки, и живые файлы удалились бы. Менеджер — `_base_manager`: менеджер модели
+    вправе скрывать строки (корзина), а их фото живые."""
+    fields = [f.attname for f in model._meta.concrete_fields if _is_text(f)]
+    rows = model._base_manager.order_by()
     if not fields:  # 30-CR: `values_list()` без полей вернул бы все колонки
-        return model.objects.none().values_list("pk")
-    texts = {f"text{i}": Cast(name, models.TextField()) for i, name in enumerate(fields)}
+        return rows.none().values_list("pk")
+    texts = {f"ref{i}text": Cast(name, models.TextField()) for i, name in enumerate(fields)}
     has_ref = models.Q()
     for alias in texts:
-        has_ref |= models.Q(**{f"{alias}__contains": f"{CBLOCK_FOLDER}/"})
-    return _manager(model).order_by().alias(**texts).filter(has_ref).values_list(*fields)
+        has_ref |= models.Q(**{f"{alias}__contains": CBLOCK_FOLDER})
+    return rows.annotate(**texts).filter(has_ref).values_list(*texts)
 
 
-def _text_names(into: set) -> None:
-    """`cblock/<имя>` в строках схемы — любым вхождением, а не только адресом, похожим на ссылку
-    медиа (`media_registry._text_refs`): 30f — тексты и своя структура, 30-CR (HIGH) — поля фото
-    (`used_paths` берёт только `path`, а баннер из «Medien» хранит одно `url`), 31e — все
-    текстовые и JSON-колонки этих моделей. Вызывать в схеме."""
+def _text_names(into: set, found_models=None) -> None:
+    """`cblock/<имя>` в любой колонке любой модели схемы (`tenant_models`) — любым вхождением, а
+    не только адресом, похожим на ссылку медиа. Вызывать в схеме."""
     from apps.core.media_registry import ROWS_CHUNK
 
-    for model in _content_models():
+    for model in tenant_models() if found_models is None else found_models:
         for row in _rows_with_refs(model).iterator(chunk_size=ROWS_CHUNK):
-            _names_in(list(row), into)
+            for text in row:
+                _names_in(text or "", into)
 
 
 def _tenant_schema_refs(tenant) -> tuple[set, set]:
@@ -160,10 +183,14 @@ def _tenant_schema_refs(tenant) -> tuple[set, set]:
 
 
 def _schema_has_tables(schema: str) -> bool:
-    """Есть ли в самой схеме хоть одна таблица. Не `introspection.table_names()`: при
+    """Есть ли в самой схеме хоть одна таблица (журнал миграций один — ещё пусто). Не `introspection.table_names()`: при
     `search_path` «схема, public» он видит и таблицы public."""
     with connection.cursor() as cursor:
-        cursor.execute("SELECT EXISTS (SELECT 1 FROM pg_tables WHERE schemaname = %s)", [schema])
+        cursor.execute(
+            "SELECT EXISTS (SELECT 1 FROM pg_tables "
+            "WHERE schemaname = %s AND tablename <> 'django_migrations')",
+            [schema],
+        )
         return cursor.fetchone()[0]
 
 
@@ -191,7 +218,7 @@ def _is_unprovisioned(tenant, exc: Exception) -> bool:
 
 def collect_refs() -> tuple[set, dict]:
     """(занятые пути `cblock/…`, путь → схемы со строкой `MediaAsset`). Сбой — `RefsUnavailable`."""
-    from apps.tenants.models import SiteConfigSnapshot, Tenant
+    from apps.tenants.models import Tenant
 
     used: set = set()
     assets: dict = {}
@@ -211,7 +238,16 @@ def collect_refs() -> tuple[set, dict]:
                 logger.exception("cblock orphans: schema_exists failed for %s", tenant.schema_name)
                 raise RefsUnavailable(tenant.schema_name) from exc
             if not exists:
-                logger.info(
+                # 31-CR: у рабочего бизнеса схемы нет — авария (переименована, восстанавливается):
+                # его ссылки неизвестны, удалять нельзя
+                if tenant.provisioning_status not in _UNPROVISIONED:
+                    logger.error(
+                        "cblock orphans: schema %s of a %s tenant is missing, cleanup is blocked",
+                        tenant.schema_name,
+                        tenant.provisioning_status,
+                    )
+                    raise RefsUnavailable(tenant.schema_name) from exc
+                logger.warning(
                     "cblock orphans: schema %s missing, site_config only", tenant.schema_name
                 )
                 continue
@@ -226,9 +262,10 @@ def collect_refs() -> tuple[set, dict]:
         used |= schema_used
         for path in schema_assets:
             assets.setdefault(path, []).append(tenant.schema_name)
-    snapshots = SiteConfigSnapshot.objects.order_by().values_list("before", flat=True)
-    for before in snapshots.iterator(chunk_size=SNAPSHOT_CHUNK):
-        _names_in(before, used)
+    # 31-CR: public целиком — снимки отката, колонки `Tenant` вне `site_config` (и строка
+    # самой платформы), карточки и лого портала
+    with schema_context(get_public_schema_name()):
+        _text_names(used, shared_models())
     return used, assets
 
 

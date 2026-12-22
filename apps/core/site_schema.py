@@ -4453,6 +4453,11 @@ def mutate(
             if template is not None
             else copy.deepcopy(siteconfig.CBLOCK_DEMO_DATA.get(block_type, {})),
         }
+        if template is not None:
+            # FB-33 31-CR: внешний адрес фото из шаблона блока не переносится — как в Студии
+            new["data"], refused = siteconfig.check_photo_url(block_type, new["data"])
+            if refused and notes is not None:
+                notes.append(siteconfig.photo_url_note())
         if template is not None and block_type == "textpage":
             # M3-3d (ревью): шаблон с другой страницы — его страница здесь может не годиться
             new["data"] = drop_unembeddable_page(new["data"], host_for(code), notes)

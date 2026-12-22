@@ -239,16 +239,20 @@ def test_schema_exists_failure_keeps_original_error_in_log(media, monkeypatch, c
 
 
 def test_snapshot_read_failure_deletes_nothing(media, monkeypatch):
+    from apps.tenants.management.commands import cleanup_cblock_orphans as mod
     from apps.tenants.models import SiteConfigSnapshot
 
     _tenant("s2")
     orphan = _file(media, "e2" * 16 + ".jpg")
 
-    class Broken:
-        def __getattr__(self, name):
-            raise RuntimeError("snapshots unreadable")
+    real = mod._rows_with_refs
 
-    monkeypatch.setattr(SiteConfigSnapshot, "objects", Broken())
+    def broken(model):
+        if model is SiteConfigSnapshot:
+            raise RuntimeError("snapshots unreadable")
+        return real(model)
+
+    monkeypatch.setattr(mod, "_rows_with_refs", broken)
     result = _cleanup(apply=True)
     assert orphan.exists() and result["failed"] is True and result["deleted"] == 0
 
