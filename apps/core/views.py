@@ -4879,6 +4879,7 @@ def sections_view(request):
         # стёр бы параллельное сохранение; запись — общая точка Студии (хосты своих структур, фото)
         keys = [spec["key"] for spec in storefront.cover_specs(request.tenant)]
         cover_refused = []
+        link_refused = []
 
         def put_covers(config):
             arch = dict(config.get("archetypes") or {})
@@ -4893,7 +4894,13 @@ def sections_view(request):
                     cover_refused.append(key)
                 # Фидбэк 2026-07-28: кнопка на слайдере обложки (пусто = дефолт «Discover»).
                 cur["button_label"] = request.POST.get(f"btn_label_{key}", "").strip()
-                cur["button_url"] = request.POST.get(f"btn_url_{key}", "").strip()
+                # FB-33 32g: опасную схему (`javascript:`) не пишем — остаётся прежняя ссылка
+                sent = request.POST.get(f"btn_url_{key}", "").strip()
+                link = siteconfig._menu_href(sent)
+                if sent and not link:
+                    link_refused.append(key)
+                    link = siteconfig._menu_href(cur.get("button_url"))
+                cur["button_url"] = link
                 arch[key] = cur
             config["archetypes"] = arch
             return config
@@ -4901,6 +4908,8 @@ def sections_view(request):
         _studio_update(request, put_covers)
         if cover_refused:
             messages.warning(request, siteconfig.photo_url_note())
+        if link_refused:
+            messages.warning(request, home_texts.url_note(_("Button link")))
         messages.success(request, _("Gespeichert."))
         return redirect("site-sections")
 

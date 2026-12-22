@@ -112,12 +112,15 @@ def safe_href(url):
 
     C-блоки (напр. CTA-кнопка) хранят owner-задаваемый url; без проверки схемы
     владелец мог задать `javascript:...` → XSS на своей витрине при клике. Также
-    режем protocol-relative `//host` (навигация на чужой сайт)."""
-    s = (url or "").strip()
-    if s.startswith("//"):
+    режем protocol-relative `//host` (навигация на чужой сайт).
+
+    FB-33 32g: браузер вырезает таб и перевод строки и читает `\\` как `/` — `/<TAB>/host`
+    и `/\\host` тоже ведут на чужой сайт."""
+    s = str(url or "").strip()
+    if any(ord(c) < 32 or ord(c) == 127 for c in s) or s[:2] in ("//", "/\\"):
         return "#"
     low = s.lower()
-    if low.startswith(("http://", "https://", "mailto:", "tel:")) or s.startswith(("/", "#")):
+    if low.startswith(("http://", "https://", "mailto:", "tel:")) or s.startswith(("/", "#", "?")):
         return s
     return "#"
 

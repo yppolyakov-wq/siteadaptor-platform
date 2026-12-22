@@ -20,7 +20,7 @@
       {% if archetype_cover.intro %}
         <p class="max-w-2xl text-sm md:text-base leading-relaxed drop-shadow line-clamp-3 whitespace-pre-line">{{ archetype_cover.intro }}</p>
       {% endif %}
-      <a href="{{ archetype_cover.button_url|default:'#cover-ende' }}"
+      <a href="{{ archetype_cover.button_url|default:'#cover-ende'|safe_href }}"
          class="inline-block mt-4 bg-white text-gray-900 rounded-lg px-5 py-2 text-sm font-medium hover:bg-gray-100">
         {% if archetype_cover.button_label %}{{ archetype_cover.button_label }}{% else %}{% trans "Discover" %}{% endif %}</a>
     </div>

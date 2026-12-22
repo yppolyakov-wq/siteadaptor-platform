@@ -101,7 +101,7 @@
         {% if v.kind == "file" %}
           <video src="{{ v.src }}" controls preload="none" class="w-full max-w-3xl mx-auto rounded-2xl"></video>
         {% elif v.kind == "link" %}
-          <a href="{{ v.src }}" target="_blank" rel="noopener"
+          <a href="{{ v.src|safe_href }}" target="_blank" rel="noopener"
              class="inline-block rounded-lg border border-gray-300 px-4 py-2 text-sm hover:bg-gray-50">🎬 {% trans "Watch video" %}</a>
         {% else %}
           {# 2-Klick (GDPR): iframe грузится только по клику. #}

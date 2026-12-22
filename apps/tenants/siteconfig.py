@@ -4151,8 +4151,8 @@ def _menu_href(value) -> str:
     if any(c.isspace() or c == "\\" or unicodedata.category(c) in ("Cc", "Cf") for c in s):
         return ""
     low = s.lower()
-    if low.startswith(("http://", "https://", "mailto:", "tel:")) or s.startswith("#"):
-        return s
+    if low.startswith(("http://", "https://", "mailto:", "tel:")) or s.startswith(("#", "?")):
+        return s  # FB-33 32g: `?kat=…` — та же страница с фильтром, схемы нет
     if s.startswith("/") and not s.startswith("//"):
         return s
     return ""
@@ -6512,7 +6512,8 @@ def _normalize_impl(config) -> dict:
                 # Фидбэк 2026-07-28: кнопка на слайдере обложки (пусто = дефолтный
                 # якорь «Discover» вниз к содержимому).
                 "button_label": _s(ov.get("button_label")),
-                "button_url": _s(ov.get("button_url")),
+                # FB-33 32g: ссылка идёт в `href` — правило адресов меню и баннеров
+                "button_url": _menu_href(ov.get("button_url")),
                 # S3b: галерея раздела (FileRef-список, как галерея главной).
                 "gallery": _clean_gallery(ov.get("gallery"), _MAX_COVER_GALLERY),
             }

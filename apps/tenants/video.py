@@ -29,4 +29,8 @@ def embed_info(url: str | None) -> dict | None:
         return {"kind": "vimeo", "src": f"https://player.vimeo.com/video/{m.group(1)}"}
     if url.lower().split("?")[0].endswith(_FILE_EXT):
         return {"kind": "file", "src": url}
-    return {"kind": "link", "src": url}
+    # FB-33 32g: «просто ссылка» уходит в `href` — чужая схема (`javascript:`) не показывается
+    from apps.tenants.templatetags.siteui import safe_href
+
+    href = safe_href(url)
+    return {"kind": "link", "src": href} if href != "#" else None

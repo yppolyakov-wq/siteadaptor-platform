@@ -1,4 +1,4 @@
-{% load i18n %}{% comment %}Секция CTA (M20 ⑤a): заголовок + кнопка-ссылка.
+{% load i18n siteui %}{% comment %}Секция CTA (M20 ⑤a): заголовок + кнопка-ссылка.
 ST-7b: стили по section_row.style — "" акцент-band по центру | left — band с
 левым выравниванием | cards — белая карточка с акцент-кнопкой | minimal — без
 хрома, только текст и кнопка-ссылка.{% endcomment %}
@@ -8,7 +8,7 @@ ST-7b: стили по section_row.style — "" акцент-band по цент�
   {% if site.cta.title %}<h2 class="text-xl md:text-2xl font-bold mb-2" data-edit="cta.title">{{ site.cta.title }}</h2>{% endif %}
   {% if site.cta.text %}<p class="text-gray-600 mb-5 whitespace-pre-line" data-edit="cta.text">{{ site.cta.text }}</p>{% endif %}
   {% if site.cta.button_label and site.cta.button_url %}
-    <a href="{{ site.cta.button_url }}" class="inline-block text-white font-semibold rounded-lg px-5 py-2.5 hover:opacity-90" style="background: var(--accent);">{{ site.cta.button_label }}</a>
+    <a href="{{ site.cta.button_url|safe_href }}" class="inline-block text-white font-semibold rounded-lg px-5 py-2.5 hover:opacity-90" style="background: var(--accent);">{{ site.cta.button_label }}</a>
   {% endif %}
 </section>
 {% elif section_row.style == "minimal" %}
@@ -16,7 +16,7 @@ ST-7b: стили по section_row.style — "" акцент-band по цент�
   {% if site.cta.title %}<h2 class="text-xl md:text-2xl font-bold mb-2" data-edit="cta.title">{{ site.cta.title }}</h2>{% endif %}
   {% if site.cta.text %}<p class="text-gray-600 mb-4 whitespace-pre-line" data-edit="cta.text">{{ site.cta.text }}</p>{% endif %}
   {% if site.cta.button_label and site.cta.button_url %}
-    <a href="{{ site.cta.button_url }}" class="inline-flex min-h-[24px] items-center font-semibold hover:underline" style="color: var(--accent);">{{ site.cta.button_label }} →</a>
+    <a href="{{ site.cta.button_url|safe_href }}" class="inline-flex min-h-[24px] items-center font-semibold hover:underline" style="color: var(--accent);">{{ site.cta.button_label }} →</a>
   {% endif %}
 </section>
 {% else %}
@@ -24,7 +24,7 @@ ST-7b: стили по section_row.style — "" акцент-band по цент�
   {% if site.cta.title %}<h2 class="text-xl md:text-2xl font-bold mb-2" data-edit="cta.title">{{ site.cta.title }}</h2>{% endif %}
   {% if site.cta.text %}<p class="opacity-90 mb-5 whitespace-pre-line" data-edit="cta.text">{{ site.cta.text }}</p>{% endif %}
   {% if site.cta.button_label and site.cta.button_url %}
-    <a href="{{ site.cta.button_url }}" class="inline-block bg-white/95 text-gray-900 font-semibold rounded-lg px-5 py-2.5 hover:bg-white">{{ site.cta.button_label }}</a>
+    <a href="{{ site.cta.button_url|safe_href }}" class="inline-block bg-white/95 text-gray-900 font-semibold rounded-lg px-5 py-2.5 hover:bg-white">{{ site.cta.button_label }}</a>
   {% endif %}
 </section>
 {% endif %}
