@@ -92,11 +92,13 @@ def test_save_manual_url_edit_in_this_tab_wins():
 
 
 def test_save_without_url0_keeps_old_behaviour():
-    """Старая вкладка до деплоя (поля нет) — как раньше: присланное."""
-    tenant = _tenant()
+    """Старая вкладка до деплоя (поля нет) — как раньше: присланное.
+
+    31c1: адрес сверяется со СВЕЖЕЙ строкой, поэтому «присланное» — фото своего медиа."""
+    tenant = _tenant(url="/media/old.jpg")
     _set_published_url(tenant, "/new.jpg")
-    cfg = _post_builder(tenant, _save_post("ph1", "image", "/old.jpg", None))
-    assert _url(cfg) == "/old.jpg"
+    cfg = _post_builder(tenant, _save_post("ph1", "image", "/media/old.jpg", None))
+    assert _url(cfg) == "/media/old.jpg"
 
 
 def test_save_photo_patched_between_assembly_and_lock(monkeypatch):
