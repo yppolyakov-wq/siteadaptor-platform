@@ -23,7 +23,7 @@ PH-12c: заголовки слайдов — <p> (вид прежний): пе�
 
       {% elif s.key == "deal" %}{% with deal=s.deal %}
       {% url 'aggregator-offer' deal.pk as deal_url %}
-      <a href="{{ deal_url|default:deal.portal_url }}" data-deal-of-day aria-labelledby="slide-deal-h" class="block h-full bg-white focus:outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-orange-600">
+      <a href="{{ deal_url|default:deal.portal_url }}" data-deal-of-day aria-labelledby="slide-deal-h" class="block h-full bg-white focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-[-4px] focus-visible:outline-gray-900">
         <div class="h-full min-h-[220px] md:min-h-[420px] grid grid-cols-[120px_1fr] md:grid-cols-2 {% portal_width %} mx-auto md:px-6 lg:px-10">
         <div class="relative min-h-[120px] md:min-h-[200px] bg-gray-100">
           {% if deal.image.url %}<img src="{{ deal.image.url }}" alt="{{ deal.title_text }}" loading="lazy" class="absolute inset-0 w-full h-full object-cover">{% endif %}

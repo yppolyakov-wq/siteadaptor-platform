@@ -694,7 +694,12 @@ def _resolve(tenant, node: dict, depth: int = 1, *, actions: bool = False, panel
         if node.get("with_combos"):
             children = children + _combo_children(tenant, node["target"])
     # FB-34.3: в панели раздел «Sortiment» без своих подпунктов показывает живые категории.
-    if panel and not children and (node["type"], node.get("target")) == ("archetype", "catalog"):
+    if (
+        panel
+        and not children
+        and (node["type"], node.get("target")) == ("archetype", "catalog")
+        and not _hidden_by_profile(tenant, node)
+    ):
         children = _category_children(tenant, "")
     url = _node_url(tenant, node)
     if url is None and not children:
@@ -742,14 +747,14 @@ def resolve_menu(tenant, side: str, cfg=None, *, panel: bool = False) -> list[di
     out = [
         r for r in (_resolve(tenant, n, actions=side == "bottom", panel=panel) for n in items) if r
     ]
-    return _with_counts(out) if panel else out
+    return _with_counts(tenant, out) if panel else out
 
 
 #: FB-34.3: разделов в строке рядом с кнопкой (инструкция владельца: 4–6), остальные — в панели.
 PANEL_ROW_MAX = 6
 
 
-def _with_counts(items: list[dict]) -> list[dict]:
+def _with_counts(tenant, items: list[dict]) -> list[dict]:
     """Число товаров у каждой категории дерева — двумя запросами на всё меню. Узлы копируем:
     дети категорий лежат в мемо тенанта."""
     from apps.catalog.wegweiser import branch_counts
@@ -759,7 +764,10 @@ def _with_counts(items: list[dict]) -> list[dict]:
 
     if not _has(items):
         return items
-    counts = branch_counts()
+    # Мемо — на тенанте запроса, как у категорий: меню рисуется и в вложенных рендерах.
+    counts = getattr(tenant, "_menu_counts_memo", None)
+    if counts is None:
+        counts = tenant._menu_counts_memo = branch_counts()
 
     def _copy(node):
         out = {**node, "children": [_copy(c) for c in node["children"]]}
@@ -770,14 +778,20 @@ def _with_counts(items: list[dict]) -> list[dict]:
     return [_copy(n) for n in items]
 
 
-def mark_current(items: list[dict], path: str) -> list[dict]:
-    """Раздел, в котором находится страница `path`: "page" — она сама, "true" — внутри него.
+def mark_current(items: list[dict], full_path: str) -> list[dict]:
+    """Раздел, в котором находится страница `full_path` (`request.get_full_path()`): "page" — она
+    сама, "true" — внутри него. Якорь (`/#faq`) разделом не бывает, адрес с `?` — только целиком.
 
     Побеждает самый точный адрес: на `/sortiment/licht/` это «Licht», а не «Sortiment»."""
 
+    path = full_path.split("?")[0]
+
     def _own(node):
-        url = (node.get("url") or "").split("?")[0].split("#")[0]
-        return len(url) if url == path or (len(url) > 1 and path.startswith(url)) else 0
+        url = node.get("url") or ""
+        if "#" in url:
+            return 0
+        inside = len(url) > 1 and "?" not in url and path.startswith(url.rstrip("/") + "/")
+        return len(url) if url in (path, full_path) or inside else 0
 
     def _score(node):
         return max([_own(node), *(_score(c) for c in node["children"])])
@@ -788,7 +802,10 @@ def mark_current(items: list[dict], path: str) -> list[dict]:
     own = [i for i, n in enumerate(items) if best and _own(n) == best]
     at = own[0] if own else (scores.index(best) if best else -1)
     return [
-        {**n, "current": ("page" if n.get("url") == path else "true") if i == at else ""}
+        {
+            **n,
+            "current": ("page" if n.get("url") in (path, full_path) else "true") if i == at else "",
+        }
         for i, n in enumerate(items)
     ]
 

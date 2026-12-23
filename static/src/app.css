@@ -276,6 +276,28 @@
   color: #64748b;
 }
 
+/* FB-34.3: меню «Menü-Knopf» — состояния (открыт, наведение, фокус), которых нет в карте выше. */
+.dark [data-sf-menu] a[data-on],
+.dark [data-sf-menu] a[data-sf-menu-row-link]:hover {
+  background-color: #1f2937;
+}
+.dark [data-sf-menu] a[data-sf-menu-close]:hover {
+  background-color: #374151;
+}
+.dark [data-sf-menu] li li a:hover,
+.dark [data-sf-menu-row] a:hover {
+  color: #f3f4f6;
+}
+.dark [data-sf-menu] :focus-visible,
+.dark [data-sf-menu-row] :focus-visible,
+.dark #sf-menu-open:focus-visible {
+  outline-color: #f3f4f6;
+}
+/* Без JS стрелки и точки баннера портала не работают: `hidden` сильнее `flex`. */
+[data-slider-controls][hidden] {
+  display: none;
+}
+
 /* FB-33 28d (26j-contrast-rest, WCAG 1.4.3): приглушённый текст витрины в светлой теме ≥ 4,5:1 на белом,
    #f9fafb, кремовых фонах Look (#f2f5f0) и #e5e7eb. Только витрина: набор классов <body> есть лишь у
    templates/storefront/_base.html (разметку не трогаем — эталонов 0); кабинет, портал и .dark — как были.

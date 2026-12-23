@@ -146,9 +146,62 @@ def test_header_shows_button_and_row_only_in_this_style():
 
 
 def test_every_place_that_offers_styles_offers_this_one():
-    for path in (
-        "templates/tenant/site_menu.html",
-        "templates/tenant/site_home.html",
-        "templates/tenant/setup/_step_menu.html",
+    for path, mark in (
+        ("templates/tenant/site_menu.html", '<option value="panel">'),
+        ("templates/tenant/site_home.html", 'data-nav-style="panel"'),
+        ("templates/tenant/setup/_step_menu.html", "st == 'panel'"),
     ):
-        assert "panel" in open(path, encoding="utf-8").read(), path
+        assert mark in open(path, encoding="utf-8").read(), path
+
+
+def test_entry_without_address_is_text_and_never_points_at_the_panel():
+    """Ревью a11y H1: ссылка `#sf-menu` внутри панели держала её открытой через `:target`."""
+    items = _items(("Mehr", "/mehr/", ["Gruppe"]))
+    group = items[0]["children"][0]
+    group["url"], group["children"] = None, [{"label": "Tief", "url": None, "children": []}]
+    _, drawer = _drawer(items)
+    assert 'href="#sf-menu"' not in drawer
+    assert re.search(r"<span[^>]*>\s*Tief</span>", drawer)
+
+
+def test_bottom_bar_button_opens_the_panel_without_js():
+    bar = [{"action": "menu", "icon": "☰", "label": "Menü"}]
+    ctx = {"storefront_bottom_nav": bar, "storefront_nav_style": STYLE}
+    html = render_to_string("storefront/_action_bar.html", ctx)
+    assert 'href="#sf-menu" data-sf-menu-open' in html and "<button" not in html
+    ctx["storefront_nav_style"] = "classic"
+    html = render_to_string("storefront/_action_bar.html", ctx)
+    assert '<button type="button" data-open-site-menu aria-controls="sf-nav-mobile" aria-' in html
+
+
+def test_anchor_query_and_segment_borders_of_the_current_section():
+    """Ревью M1: `/#faq` — не главная, `/team` — не `/teamevent/`, группы акций различаются."""
+    items = _items(
+        ("FAQ", "/#faq", []), ("Team", "/team", []), ("A", "/x/?g=a", []), ("B", "/x/?g=b", [])
+    )
+    state = lambda path: [i["label"] for i in menu.mark_current(items, path) if i["current"]]  # noqa: E731
+    assert state("/") == [] and state("/teamevent/") == [] and state("/x/") == []
+    assert state("/team/anna/") == ["Team"] and state("/x/?g=b") == ["B"]
+
+
+@pytest.mark.django_db
+def test_hidden_catalog_stays_hidden_and_numbers_are_read_once(
+    monkeypatch, django_assert_num_queries
+):
+    tenant = TenantFactory(business_type="retail")
+    Category.objects.create(name={"de": "Licht"}, slug="licht", is_active=True)
+    node = {"type": "archetype", "target": "catalog", "label": "S"}
+    cfg = siteconfig.normalize({"menus": {"top": {"style": STYLE, "items": [node]}}})
+    menu.resolve_menu(tenant, "top", cfg, panel=True)
+    with django_assert_num_queries(0):
+        assert menu.resolve_menu(tenant, "top", cfg, panel=True)
+    monkeypatch.setattr("apps.core.storefront_profile.is_aktionen", lambda _t: True)
+    assert menu.resolve_menu(tenant, "top", cfg, panel=True) == []
+
+
+def test_all_entries_of_the_third_level_are_in_the_panel():
+    items = _items(("Mehr", "/mehr/", ["Gruppe"]))
+    items[0]["children"][0]["children"] = [
+        {"label": f"T{i}", "url": f"/t{i}/", "children": []} for i in range(9)
+    ]
+    assert all(f'href="/t{i}/"' in _drawer(items)[1] for i in range(9))

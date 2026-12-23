@@ -5,6 +5,7 @@
 """
 
 from django.conf import settings
+from django.utils.functional import SimpleLazyObject
 from django.utils.translation import get_language, get_language_info
 
 from . import modules, personal_pages
@@ -347,8 +348,7 @@ def modules_nav(request):
     # STU-12c: из draft-aware cfg — под ?preview=1 шапка показывает черновик
     # (стиль/sticky/пункты/CTA) ДО Save, как остальные настройки Студии.
     nav_style, nav_sticky = menu_mod.top_meta(tenant, cfg)
-    _menu_style = nav_style
-    storefront_menu = menu_mod.resolve_menu(tenant, "top", cfg, panel=nav_style == "panel")
+    _menu_cfg = cfg  # меню — владельца; превью дизайна ниже меняет только вид шапки
     # FB-23d: колонки ссылок подвала ([] — подвал прежний).
     storefront_footer_menu = menu_mod.resolve_footer(tenant, cfg)
     # Акцент — поле Tenant (не в site_config). Отдаём готовое значение: в превью —
@@ -412,14 +412,18 @@ def modules_nav(request):
         if _bundle is not None:
             cfg = sitetemplates.apply_preview_bundle(cfg, _bundle["key"])
             nav_style = (cfg.get("nav") or {}).get("style") or nav_style
-    # FB-34.3: вид шапки «Menü-Knopf» — раздел страницы отмечен, строка короткая. Превью
-    # могло сменить вид уже после сборки меню — тогда дерево собирается заново.
+    # Меню собирается после превью: дерево панели («Menü-Knopf», FB-34.3) отличается от прочих.
+    # Панель — лениво: кабинет её не рисует и чисел товаров не считает.
     storefront_menu_row = []
     if nav_style == "panel":
-        if _menu_style != "panel":
-            storefront_menu = menu_mod.resolve_menu(tenant, "top", cfg, panel=True)
-        storefront_menu = menu_mod.mark_current(storefront_menu, request.path)
-        storefront_menu_row = menu_mod.panel_row(storefront_menu)
+        storefront_menu = SimpleLazyObject(
+            lambda: menu_mod.mark_current(
+                menu_mod.resolve_menu(tenant, "top", _menu_cfg, panel=True), request.get_full_path()
+            )
+        )
+        storefront_menu_row = SimpleLazyObject(lambda: menu_mod.panel_row(storefront_menu))
+    else:
+        storefront_menu = menu_mod.resolve_menu(tenant, "top", _menu_cfg)
     font_body, font_head = siteconfig.font_stacks(cfg["font"])
     # ST-1: тёмный Look — дефолт темы сайта ("" | "dark", draft-aware для превью).
     storefront_theme_default = cfg.get("theme", "")

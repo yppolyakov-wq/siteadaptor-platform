@@ -136,7 +136,7 @@ def seiten(browser, out: Path, base_for, names) -> int:
             )
             page.add_style_tag(
                 content=".fixed,[data-demo-notice]{display:none!important}"
-                ".sticky.bottom-0{position:static!important}"
+                ".sticky.bottom-0,[data-offer-buybar]{position:static!important}"
                 "body{padding-bottom:0!important}"
             )
             page.wait_for_timeout(300)
