@@ -106,8 +106,11 @@ def test_save_photo_patched_between_assembly_and_lock(monkeypatch):
     строку ПОД блокировкой (`fresh_row`), а не на загруженную в начале запроса.
 
     32-G3: точка вставки — сверка структуры (первый шаг записи), а не `protect_owned`: тот теперь
-    зовётся уже под блокировкой, после чтения свежей строки."""
-    tenant = _tenant()
+    зовётся уже под блокировкой, после чтения свежей строки.
+
+    32-CR: форма меняет и подпись, а старое фото — своё медиа: иначе свежий адрес возвращали
+    слияние 32b2 и правило адреса 31c1, и мутация `_photo_fresh_cfgs(request.tenant)` была зелёной."""
+    tenant = _tenant(url="/media/old.jpg")
     real = views._structure_is_stale
     called = []
 
@@ -117,8 +120,12 @@ def test_save_photo_patched_between_assembly_and_lock(monkeypatch):
         return real(request, posted_hash)
 
     monkeypatch.setattr(views, "_structure_is_stale", _patch_then_check)
-    cfg = _post_builder(tenant, _save_post("ph1", "image", "/old.jpg", "/old.jpg"))
+    post = _save_post("ph1", "image", "/media/old.jpg", "/media/old.jpg") | {
+        "cb_ph1_caption": "Neu"
+    }
+    cfg = _post_builder(tenant, post)
     assert called and _url(cfg) == "/late.jpg"
+    assert "Neu" in json.dumps(cfg["sections"])
 
 
 def test_save_block_deleted_elsewhere_is_no_error():
