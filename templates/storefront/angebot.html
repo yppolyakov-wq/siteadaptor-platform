@@ -24,11 +24,11 @@
     {% if lines %}
     <table class="w-full text-sm mt-4 mb-4">
       <thead class="text-gray-400 text-left border-b border-gray-100">
-        <tr><th scope="col" class="py-1">{% trans "Description" %}</th><th scope="col" class="py-1 text-right">{% trans "Qty" %}</th><th scope="col" class="py-1 text-right">{% trans "Price" %}</th></tr>
+        <tr><th scope="col" class="py-1">{% trans "Description" %}</th><th scope="col" class="py-1 pl-3 text-right whitespace-nowrap">{% trans "Qty" %}</th><th scope="col" class="py-1 pl-3 text-right whitespace-nowrap">{% trans "Price" %}</th></tr>
       </thead>
       <tbody>
         {% for ln in lines %}
-          <tr class="border-b border-gray-50"><td class="py-1.5">{{ ln.text }}{% if ln.sku %} <span class="text-xs text-gray-400">· {% trans "Art.-Nr." %} {{ ln.sku }}</span>{% endif %}</td><td class="py-1.5 text-right">{{ ln.qty }}</td><td class="py-1.5 text-right">{{ ln.line_total|floatformat:2 }} €</td></tr>
+          <tr class="border-b border-gray-50"><td class="py-1.5">{{ ln.text }}{% if ln.sku %} <span class="text-xs text-gray-400">· {% trans "Art.-Nr." %} {{ ln.sku }}</span>{% endif %}</td><td class="py-1.5 pl-3 text-right whitespace-nowrap">{{ ln.qty }}</td><td class="py-1.5 pl-3 text-right whitespace-nowrap">{{ ln.line_total|floatformat:2 }} €</td></tr>
         {% endfor %}
       </tbody>
     </table>
