@@ -497,7 +497,7 @@ Openverse закрыты сетью — фото даёт владелец ил�
 
 ### 7.9 Фото для «бургерной» и «суши» — доступ открыт, идёт подбор (передача, 2026-12-23)
 Владелец открыл в среде `commons.wikimedia.org`, `upload.wikimedia.org`, `api.openverse.org`, `live.staticflickr.com`. Не открыт `thumb.wikimedia.org`
-(превью Wikimedia) — брать оригиналы с `upload.wikimedia.org` и уменьшать у себя.
+(превью из ответа API) — он не нужен, миниатюры 1280 есть на `upload.wikimedia.org`, см. ниже.
 - **Лимиты общие на адрес облака, выдерживать `retry-after`, не обходить:** Openverse — 10 поисков в день (`license=cc0,pdm`, `page_size=20`);
   Wikimedia — 429 с паузой от секунд до 10 минут, поиск отвечает `cirrussearch-too-busy-error` (это «занято», а не «пусто»): повторять.
 - **Рабочий запрос к Wikimedia:** `generator=search`, `gsrnamespace=6`, `<слово> incategory:"CC-Zero" filetype:bitmap`, `prop=imageinfo`, `iiprop=url|size|extmetadata`.
@@ -516,6 +516,6 @@ Openverse закрыты сетью — фото даёт владелец ил�
   - edamame: `Edamame - Massachusetts.jpg`; `Edamame in a tray.jpg`; `Edamame with salt, citrus, and chilli - Picton, New Zealand.jpg`
   - miso_soup: `A bowl of miso soup.jpg`; `Miso soup - Massachusetts.jpg`; `Miso soup overhead.jpg`
   - gyoza: `Dumplings on a blue plate.jpg`; `Fried gyoza - Cambridge, MA.jpg`; `Pork gyoza - Massachusetts.jpg`
-- **Ещё искать:** картошка фри, луковые кольца, маки, рамен. Скачивание оригиналов: Wikimedia отвечала 429 с паузой 600 секунд, ни одного файла пока не взято.
+- **Ещё искать:** картошка фри, луковые кольца, маки, рамен. **Оригиналы не качать** (429, пауза 600 секунд без конца): Wikimedia просит готовые миниатюры — `https://upload.wikimedia.org/wikipedia/commons/thumb/<x>/<xy>/<файл>/1280px-<файл>`, по одной, паузы около 10 секунд; работает.
 - **Дальше:** «бургерная» — `themen/burger/` по образцу §7.8 на устройстве B «Lieferung» (§7.2), своя палитра и шрифт; показать владельцу, ждать «утверждаю»,
   потом `themen/sushi/`. Взятые фото и строку с источником и лицензией класть в папку темы (`fotos/`), в `static/` не добавлять.
