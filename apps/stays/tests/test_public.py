@@ -1,19 +1,21 @@
 """Track E / E3: публичная витрина /unterkunft/ — выбор дат, цена, бронь,
 гейтинг модуля, ре-валидация занятости."""
 
+import re
 import uuid
-from datetime import timedelta
+from datetime import date, timedelta
 
 import pytest
 from django.contrib.messages.middleware import MessageMiddleware
 from django.contrib.sessions.middleware import SessionMiddleware
 from django.http import Http404
 from django.test import RequestFactory
+from django.utils import translation
 
 from apps.core.tests.dates import future_month_start
 from apps.notifications.models import Notification
 from apps.stays import public_views, services
-from apps.stays.models import StayBooking, StayUnit
+from apps.stays.models import StayBooking, StaySettings, StayUnit
 from apps.tenants.tests.factories import TenantFactory
 
 pytestmark = pytest.mark.django_db
@@ -488,3 +490,20 @@ def test_stay_index_search_and_sort():
         "Es wurde nichts gefunden."
         in public_views.unterkunft_index(_req(data={"q": "zzz"})).content.decode()
     )
+
+
+def test_confirmation_dates_keep_weekday_and_german_kurtaxe():
+    """FB-34.1: день недели не отрывается от даты на телефоне; «inkl.», а не «incl.»."""
+    StaySettings.objects.create(kurtaxe_cents=250)
+    arrival = date.today() + timedelta(days=10)
+    booking = services.book_stay(
+        _unit(), arrival=arrival, departure=arrival + timedelta(days=2), name="Gast", adults=2
+    )
+    code = booking.reference_code
+    with translation.override("de"):
+        body = public_views.unterkunft_confirmation(
+            _req(path=f"/s/{code}/"), code=code
+        ).content.decode()
+    for day in (booking.arrival, booking.departure):
+        assert re.search(rf'<span class="whitespace-nowrap">[^<]+{day:%d.%m.%Y}</span>', body)
+    assert "inkl. 10,00 € Kurtaxe" in body and "incl." not in body

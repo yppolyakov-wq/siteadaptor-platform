@@ -7896,7 +7896,7 @@ msgstr "+ weitere Informationen unten"
 #: templates/storefront/stay_confirmation.html:25
 #, python-format
 msgid "incl. %(k)s € Kurtaxe"
-msgstr "incl. %(k)s € Kurtaxe"
+msgstr "inkl. %(k)s € Kurtaxe"
 
 #: templates/storefront/_buybox_stay_form.html:46
 msgid "incl. VAT"
