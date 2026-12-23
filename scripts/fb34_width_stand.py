@@ -39,6 +39,7 @@ SITES = {
     "friseur": ["/", "/termin/", "/>/leistung/[0-9a-f-]{36}/$", "/team/", "/konto/login/"],
     "hotel": ["/", "/unterkunft/", "/unterkunft/>/unterkunft/[^/?]+/$", "/hausordnung/"],
     "handwerker": ["/", "/anfrage/"],
+    "restaurant-demo": ["/termin/tisch/"],
 }
 MEASURE = """() => {
   const head = document.querySelector('header [class*="max-w-"][class*="mx-auto"]');
@@ -67,6 +68,7 @@ SEITEN = {
     "07-leistung": ("friseur", "/>/leistung/[0-9a-f-]{36}/$"),
     "08-zimmer": ("hotel", "/unterkunft/>/unterkunft/[^/?]+/$"),
     "09-anfrage": ("handwerker", "/anfrage/"),
+    "14-tisch": ("restaurant-demo", "/termin/tisch/"),
 }
 #: подтверждения и смета — адрес с кодом сделки: STAND_SEITEN="10-bestellung-danke=onlineshop:/bestellung/…/"
 FULL_HEIGHT = "document.querySelector('footer').getBoundingClientRect().bottom + scrollY"

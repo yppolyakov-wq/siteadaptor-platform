@@ -18,7 +18,6 @@ CLASS = re.compile(r'class="([^"]*)"')
 #: файл → почему своя ширина допустима (поля формы, окно, текст внутри баннера, чужой сайт)
 ALLOWED = {
     "_embed_base.html": "виджет живёт на чужом сайте",
-    "_booking_slots_box.html": "календарь и выбор времени — поля формы",
     "_combo_cta.html": "текст внутри баннера",
     "coupon.html": "короткая карточка-сообщение по центру",
     "unsubscribed.html": "короткая карточка-сообщение по центру",
@@ -78,3 +77,18 @@ def test_css_carries_every_width_class():
 def test_templates_do_not_fall_back_to_full_screen():
     for path in STOREFRONT.rglob("*.html"):
         assert "default:'max-w-none'" not in path.read_text(encoding="utf-8"), path.name
+
+
+def test_service_day_row_is_as_wide_as_its_calendar():
+    """Строка дня шире календаря выезжала за его правый край (слово владельца, показ 07)."""
+    calendar = (STOREFRONT / "_booking_calendar.html").read_text(encoding="utf-8")
+    box = (STOREFRONT / "_service_slots_box.html").read_text(encoding="utf-8")
+    row = box[: box.index("data-day-label")].rsplit('<div class="', 1)[1].split('"')[0]
+    assert "max-w-sm" in calendar and "max-w-sm" in row.split()
+
+
+def test_scrolling_steps_leave_room_for_the_current_ring():
+    """overflow-x-auto режет и по вертикали: кольцу шага (4 px) нужны поля."""
+    steps = (STOREFRONT / "_funnel_steps.html").read_text(encoding="utf-8")
+    nav = steps.split('<nav class="', 1)[1].split('"')[0].split()
+    assert "overflow-x-auto" in nav and "p-1" in nav
