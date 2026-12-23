@@ -20,21 +20,21 @@
       {% for item in order.items.all %}
         <div class="flex items-center justify-between py-2 text-sm">
           <span>{{ item.qty }}× {{ item.title_snapshot }}{% if item.sku %} <span class="text-gray-400">· Art.-Nr. {{ item.sku }}</span>{% endif %}{% if item.modifiers_label %} <span class="text-gray-400">({{ item.modifiers_label }})</span>{% endif %}{% comment %}SH-22: «показано = списано» — выгода видна и в подтверждении.{% endcomment %}{% if item.discount_per_unit %} <span class="text-rose-600">· −{{ item.discount_total|floatformat:2 }} {{ order.currency|cursym }}{% if item.promo_name %} {% blocktrans with name=item.promo_name %}Aktion „{{ name }}“{% endblocktrans %}{% endif %}</span>{% endif %}</span>
-          <span>{% if item.discount_per_unit %}<s class="text-gray-400">{{ item.list_total|floatformat:2 }} {{ order.currency|cursym }}</s> {% endif %}{{ item.line_total }} {{ order.currency|cursym }}</span>
+          <span class="shrink-0 whitespace-nowrap pl-3">{% if item.discount_per_unit %}<s class="text-gray-400">{{ item.list_total|floatformat:2 }} {{ order.currency|cursym }}</s> {% endif %}{{ item.line_total|floatformat:2 }} {{ order.currency|cursym }}</span>
         </div>
       {% endfor %}
       {% if order.is_delivery %}
         <div class="flex items-center justify-between py-2 text-sm text-gray-500">
-          <span>🚚 {% trans "Delivery" %}</span><span>{{ order.shipping_eur }} {{ order.currency|cursym }}</span>
+          <span>🚚 {% trans "Delivery" %}</span><span class="shrink-0 whitespace-nowrap pl-3">{{ order.shipping_eur|floatformat:2 }} {{ order.currency|cursym }}</span>
         </div>
       {% endif %}
       {% if order.discount_cents %}
         <div class="flex items-center justify-between py-2 text-sm text-green-700">
-          <span>🏷 {% trans "Discount" %}{% if order.voucher_code %} ({{ order.voucher_code }}){% endif %}</span><span>−{{ order.discount_eur }} {{ order.currency|cursym }}</span>
+          <span>🏷 {% trans "Discount" %}{% if order.voucher_code %} ({{ order.voucher_code }}){% endif %}</span><span class="shrink-0 whitespace-nowrap pl-3">−{{ order.discount_eur|floatformat:2 }} {{ order.currency|cursym }}</span>
         </div>
       {% endif %}
       <div class="flex items-center justify-between py-2 font-bold">
-        <span>{% trans "Total" %}</span><span>{{ order.total }} {{ order.currency|cursym }}</span>
+        <span>{% trans "Total" %}</span><span class="shrink-0 whitespace-nowrap pl-3">{{ order.total|floatformat:2 }} {{ order.currency|cursym }}</span>
       </div>
     </div>
     {% if order.shipping_label %}<p class="text-sm text-gray-600 mb-1" data-shipping-label>{% if order.is_delivery %}🚚{% else %}🛍{% endif %} {{ order.shipping_label }}</p>{% endif %}
@@ -64,7 +64,7 @@
         <p>IBAN: <span class="font-mono">{{ request.tenant.bank_iban }}</span></p>
         {% if request.tenant.bank_bic %}<p>BIC: <span class="font-mono">{{ request.tenant.bank_bic }}</span></p>{% endif %}
         <p>{% trans "Reference" %} (Verwendungszweck): <span class="font-mono font-medium">{{ order.reference_code }}</span></p>
-        <p>{% trans "Amount" %}: <span class="font-medium">{{ order.total }} {{ order.currency|cursym }}</span></p>
+        <p>{% trans "Amount" %}: <span class="font-medium">{{ order.total|floatformat:2 }} {{ order.currency|cursym }}</span></p>
       </div>
     {% elif pay_state == 'open' %}
       {# B2.1: незавершённая онлайн-оплата — повторный Stripe Checkout на лету; FB-33 D4a: условие одно с /bezahlen/ (payments.pay_state). #}

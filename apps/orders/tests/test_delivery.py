@@ -1,6 +1,7 @@
 """G4 / G4a: доставка/Versand — расчёт стоимости, создание заказа с доставкой,
 переход shipped (выручка + письмо), кабинет (трек-номер, настройки доставки)."""
 
+import re
 import uuid
 from decimal import Decimal
 
@@ -245,6 +246,21 @@ def test_order_confirmation_renders_delivery():
     request.tenant = _delivery_tenant()
     body = public_views.order_confirmation(request, code=order.reference_code).content.decode()
     assert order.reference_code in body and "Hilden" in body
+
+
+def test_order_confirmation_amounts_two_digits_on_one_line():
+    """FB-34.1: «3,90 €», а не «3,9 €»; на телефоне «€» не отрывается от суммы."""
+    order = _delivery_order()
+    request = RequestFactory().get(f"/bestellung/{order.reference_code}/")
+    SessionMiddleware(lambda r: None).process_request(request)
+    MessageMiddleware(lambda r: None).process_request(request)
+    request.tenant = _delivery_tenant()
+    body = public_views.order_confirmation(request, code=order.reference_code).content.decode()
+    amounts = re.findall(r"<span([^>]*)>([^<]*\d) €</span>", body)
+    assert len(amounts) >= 3  # товар, доставка, итог
+    for attrs, value in amounts:
+        assert re.search(r"[.,]\d{2}$", value), value
+        assert "whitespace-nowrap" in attrs, value
 
 
 # --- A2a: PLZ-зоны + отдельный мин самовывоза ------------------------------------
