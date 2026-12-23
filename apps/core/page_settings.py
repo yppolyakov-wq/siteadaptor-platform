@@ -1263,16 +1263,22 @@ def _no_cards_entry(tenant, ts: TypeSchema) -> dict:
     }
 
 
-def protect_owned(tenant, new_cfg: dict, owned=None) -> dict:
+def protect_owned(tenant, new_cfg: dict, owned=None, *, stored: dict | None = None) -> dict:
     """Return `new_cfg` with every cabinet-owned key taken from the CURRENT stored
     config (a fresh read, not the request's possibly stale copy): an open Studio tab
-    must not overwrite what the cabinet saved meanwhile."""
+    must not overwrite what the cabinet saved meanwhile.
+
+    FB-33 32-G3: a writer passes `stored` — the config of the row it holds locked, in the
+    same form as `new_cfg` (normalized) — and calls this AFTER merging with that row."""
     owned = CABINET_OWNED if owned is None else owned
     if not owned:
         return new_cfg
-    from apps.tenants.models import Tenant
+    fresh = stored
+    if fresh is None:
+        from apps.tenants.models import Tenant
 
-    fresh = Tenant.objects.filter(pk=tenant.pk).values_list("site_config", flat=True).first() or {}
+        row = Tenant.objects.filter(pk=tenant.pk).values_list("site_config", flat=True)
+        fresh = row.first() or {}
     out = dict(new_cfg)
     for code in owned:
         setting = studio_pages.SETTINGS[code]

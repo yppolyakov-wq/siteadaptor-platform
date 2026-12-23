@@ -103,19 +103,22 @@ def test_save_without_url0_keeps_old_behaviour():
 
 def test_save_photo_patched_between_assembly_and_lock(monkeypatch):
     """H4: сборка C-блоков идёт по `request.tenant` без блокировки — правило обязано смотреть на
-    строку ПОД блокировкой (`fresh_row`), а не на загруженную в начале запроса."""
-    from apps.core import page_settings
+    строку ПОД блокировкой (`fresh_row`), а не на загруженную в начале запроса.
 
+    32-G3: точка вставки — сверка структуры (первый шаг записи), а не `protect_owned`: тот теперь
+    зовётся уже под блокировкой, после чтения свежей строки."""
     tenant = _tenant()
-    real = page_settings.protect_owned
+    real = views._structure_is_stale
+    called = []
 
-    def _patch_then_protect(t, config):
+    def _patch_then_check(request, posted_hash):
+        called.append(1)
         _set_published_url(tenant, "/late.jpg")  # фото заменено после сборки, до блокировки
-        return real(t, config)
+        return real(request, posted_hash)
 
-    monkeypatch.setattr(page_settings, "protect_owned", _patch_then_protect)
+    monkeypatch.setattr(views, "_structure_is_stale", _patch_then_check)
     cfg = _post_builder(tenant, _save_post("ph1", "image", "/old.jpg", "/old.jpg"))
-    assert _url(cfg) == "/late.jpg"
+    assert called and _url(cfg) == "/late.jpg"
 
 
 def test_save_block_deleted_elsewhere_is_no_error():

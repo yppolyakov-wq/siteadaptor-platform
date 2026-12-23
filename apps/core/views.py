@@ -3401,11 +3401,8 @@ def home_builder_view(request):
         # версии хранил базовый конфиг, а не тексты одной локали.
         if translating:
             siteconfig.split_translation(config, base_snapshot, save_loc)
-        # STU-19a: settings owned by the cabinet tab are taken from the stored row,
-        # never from this (possibly stale) form — no-op until 19e fills the set.
         from apps.core import page_settings
 
-        config = page_settings.protect_owned(request.tenant, config)
         saved_cfg = siteconfig.normalize(config)
         # FB-27 R0: сверка под блокировкой строки, в одной транзакции с записью — схему
         # могли сохранить в другом месте, пока шёл этот запрос (запись целого конфига
@@ -3425,6 +3422,10 @@ def home_builder_view(request):
                 fresh_cfg = siteconfig.normalize(copy.deepcopy(fresh_row.site_config))
                 # FB-33 32b2: ключи, которые этот Save не менял, — из свежей строки, до сверок ниже
                 saved_cfg = _studio_merge(saved_cfg, _studio_config(request), fresh_cfg)
+                # STU-19a, FB-33 32-G3: настройки кабинета — всегда из строки под блокировкой, а не из
+                # формы. ПОСЛЕ слияния: иначе ключ выглядел бы изменённым этим запросом, и его
+                # некабинетные соседи (`site_defaults`: радиус, тень) взялись бы старыми
+                saved_cfg = page_settings.protect_owned(request.tenant, saved_cfg, stored=fresh_cfg)
                 # SE-5b: снимок опубликованной версии (свежей строки) в историю перед публикацией
                 # новой (точки отката = явные «Сохранить»; инкрементальные действия её не пишут)
                 saved_cfg["history"] = siteconfig.push_history(
@@ -4499,10 +4500,6 @@ def site_preview_draft(request):
             # пустым FAQ, и Save стёр бы вопросы)
             _parsed.pop("faq", None)
         cfg.update(_parsed)
-    # STU-19a: the draft must show cabinet-owned settings as stored (no-op until 19e).
-    from apps.core import page_settings
-
-    cfg = page_settings.protect_owned(request.tenant, cfg)
     draft = siteconfig.normalize(cfg)
     # Акцент — отдельное поле Tenant; кладём override в черновик как `_accent`
     # (валидный hex), читается context-процессором под ?preview=1.
@@ -4514,6 +4511,7 @@ def site_preview_draft(request):
     # сброса кэша витрины (опубликованный контент не менялся), (2) дешевле полного save().
     # `_draft`/`_draft_ts` — служебные: normalize() дропает их из выдачи, push_history —
     # из истории, так что опубликованная витрина и история остаются чистыми.
+    from apps.core import page_settings
     from apps.tenants.models import Tenant
 
     # LAY-6b: черновик помечаем языком, на котором он набран. Иначе русский черновик
@@ -4525,6 +4523,10 @@ def site_preview_draft(request):
     with transaction.atomic():
         row = Tenant.objects.select_for_update().only("site_config").get(pk=request.tenant.pk)
         published = row.site_config if isinstance(row.site_config, dict) else {}
+        # STU-19a, FB-33 32-G3: настройки кабинета в черновике — из строки под блокировкой
+        draft = page_settings.protect_owned(
+            request.tenant, draft, stored=siteconfig.normalize(copy.deepcopy(published))
+        )
         # FB-33 M6c1 (решение 10): хосты своих структур в черновике — как опубликовано; в
         # `_draft` базы их нет вовсе (ревью DR-M3): восстановление берёт их из опубликованного
         draft = _studio_keeps_structures(draft, published)

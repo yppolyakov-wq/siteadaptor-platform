@@ -478,9 +478,8 @@ c) история броней (email-связка с Customer) → d) наст�
 - **31-config-stale-writers** (31-C, 31-CR, 2026-12-22): писатели `site_config` берут конфиг с начала запроса, мимо `_studio_write` — параллельная запись теряется: `_upload_cover_gallery`, `_upload_cover_hero`, `_delete_cover_image` (ещё и удаляет файл до записи), `set_presence_view`, `board_settings`, `verkaeufe_view_set`, `sortiment_view_set` (`core/views.py`), `status_labels.save_labels`, `transition_rules.save`, `setup_steps.*`. Образец — `sections_view` (31d): перечитать строку под `select_for_update`. Было и раньше.
 - **31-plan-check-po-false** (31-Z, 2026-12-22): `scripts/plan_check.py::po_anchor_errors` — условие `startswith("locale/")` ловит и `locale/i18n-untranslated-baseline.json`: план без `.po` требует якорь, `--verify` стопки 31 красный (`stack_close` зелёный). Сузить до `.po` (и `.mo`), замок на JSON-базу.
 - **32-AB-review-medium** (ревью 32-ABR, 2026-12-22; срочного нет, потерь сверх прежних не внесено):
-  (1) главный Save: `page_settings.protect_owned` зовётся ДО слияния и кладёт в конфиг свежие кабинетные ключи — ключ выглядит изменённым,
-  соседние поля того же ключа (`site_defaults`: радиус, тень) берутся старые; звать после `_studio_merge` под блокировкой, замок 28g
-  (`test_fb33_s28g_stale_photo.py`) подменяет `protect_owned` — переставить осознанно; брать с 32b4;
+  (1) **✅ 32-G3, 2026-12-23** — `page_settings.protect_owned` в главном Save и в автосохранении черновика зовётся под блокировкой, со свежей
+  строкой (`stored=`), в Save — после `_studio_merge`: соседние поля `site_defaults` больше не берутся старыми;
   (2) одна вкладка правит немецкий текст ключа, другая — перевод ТОГО ЖЕ ключа: перевод теряется (и наоборот), проверено запуском на
   `section_titles`; было и до 32b2; лечится записью `site_inline_edit` через `_studio_update`, а не дроблением единицы слияния;
   (3) **✅ 32h, 2026-12-22** — `status_manager_save` удаляет свой статус, добавленный соседней вкладкой (нет ни в `custom_code`, ни в `del_<код>`): сделки в нём
