@@ -2216,3 +2216,8 @@ section#termine, section[id^="land-"] { scroll-margin-top: 6rem; }
 :where([style*="--sf-bg"], [style*="--sf-sh"], [data-sf-chrome], [data-sf-look="nobel"], [data-sf-look="bauhaus"]) .cb-box {
   padding-inline: 1rem;
 }
+/* Кнопка «Countdowns anhalten» стоит первой в `main`: баннер на весь экран поднят к шапке и
+   накрывал её, оставляя обрезанную рамку. Есть кнопка — баннер начинается под ней. */
+main:has(> [data-cd-pause]:not([hidden])) .w-screen.-mt-6 {
+  margin-top: 1rem;
+}

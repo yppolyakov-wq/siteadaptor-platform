@@ -2,10 +2,10 @@
 
     uv run python manage.py seed_demo_tenants --kit online_shop friseur hotel --jobs 3
     python manage.py runserver 0.0.0.0:8000 --settings=config.settings.stand --noreload
-    uv run --no-project --with playwright python scripts/fb34_width_stand.py <папка> [--shots]
+    uv run --no-project --with playwright python scripts/fb34_width_stand.py <папка> [демо …] [--shots]
 
 Проверяет: содержимое не шире шапки и начинается от её левого края, страница не шире экрана.
-Баннер главной на весь экран — исключение (`[class*=w-screen]`).
+Баннер главной на весь экран — исключение (`.w-screen`).
 """
 
 import os
@@ -26,7 +26,7 @@ SITES = {
     "onlineshop": [
         "/",
         "/sortiment/",
-        "/sortiment/>/sortiment/[^/?]+/$",
+        "/sortiment/>/sortiment/[^/?]+/[^/?]+/$",
         "/warenkorb/",
         "/ueber-uns/",
         "/impressum/",
@@ -35,8 +35,9 @@ SITES = {
         "/newsletter/",
         "/widerruf/",
     ],
-    "friseur": ["/", "/termin/", "/leistungen/", "/leistungen/>/leistungen/[^/?]+/$", "/anfrage/"],
+    "friseur": ["/", "/termin/", "/>/leistung/[0-9a-f-]{36}/$", "/team/", "/konto/login/"],
     "hotel": ["/", "/unterkunft/", "/unterkunft/>/unterkunft/[^/?]+/$", "/hausordnung/"],
+    "handwerker": ["/", "/anfrage/"],
 }
 MEASURE = """() => {
   const head = document.querySelector('header [class*="max-w-"][class*="mx-auto"]');
@@ -45,7 +46,7 @@ MEASURE = """() => {
   const pad = 16, h = head.getBoundingClientRect();
   let l = 1e9, r = 0;
   for (const el of main.querySelectorAll('*')) {
-    if (el.closest('[class*="w-screen"], dialog, [hidden], [class*="overflow-x-auto"], [data-slider]')) continue;
+    if (el.closest('.w-screen, dialog, [hidden], [class*="overflow-x-auto"], [data-slider]')) continue;
     const b = el.getBoundingClientRect();
     if (b.width < 2 || b.height < 2 || getComputedStyle(el).display === 'contents') continue;
     l = Math.min(l, b.left); r = Math.max(r, b.right);
@@ -64,10 +65,12 @@ def main() -> int:
             executable_path="/opt/pw-browsers/chromium",
             args=["--host-resolver-rules=MAP *.siteadaptor.de 127.0.0.1"],
         )
-        for site, pages in SITES.items():
-            base = f"http://{hosts.get(site, site + '-demo.siteadaptor.de')}:{PORT}"
+        only = [a for a in sys.argv[2:] if a in SITES] or list(SITES)
+        for site, pages in ((s, SITES[s]) for s in only):
+            base = f"http://{hosts.get(site, site + '.siteadaptor.de')}:{PORT}"
             for width, height in WIDTHS:
                 page = browser.new_page(viewport={"width": width, "height": height}, locale="de-DE")
+                page.route(re.compile(r"^https://"), lambda r: r.abort())
                 for n, spec in enumerate(pages):
                     url, _, want = spec.partition(">")
                     tag = f"{site} {width} {spec}"
@@ -78,17 +81,17 @@ def main() -> int:
                         )
                         found = [x for x in links if re.search(want, x)]
                         if not found:
-                            rep.check(f"{tag}: ссылка есть", False)
+                            rep.check(False, f"{tag}: ссылка есть")
                             continue
                         answer = page.goto(base + found[0], wait_until="load")
                     if answer.status != 200:
-                        rep.check(f"{tag}: ответ {answer.status}", False)
+                        rep.check(False, f"{tag}: ответ {answer.status}")
                         continue
                     m = page.evaluate(MEASURE)
                     ok = m and abs(m["l"] - m["hl"]) <= 2 and m["r"] <= m["hr"] + 2
-                    rep.check(f"{tag}: края по шапке {m}", bool(ok))
+                    rep.check(bool(ok), f"{tag}: края по шапке {m}")
                     extra = page.evaluate("document.documentElement.scrollWidth - innerWidth")
-                    rep.check(f"{tag}: без прокрутки вбок ({extra})", extra <= 0)
+                    rep.check(extra <= 0, f"{tag}: без прокрутки вбок ({extra})")
                     if width in SHOTS and "--shots" in sys.argv:
                         page.screenshot(path=str(out / f"{site}-{width}-{n}.png"))
                 page.close()
