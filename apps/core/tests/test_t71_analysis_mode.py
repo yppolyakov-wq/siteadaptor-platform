@@ -20,6 +20,12 @@ from apps.core.tests.test_t68_context_ceiling import (  # noqa: F401
 TASK = "Проведи полную проверку всех шаблонов, нужен полноценный анализ и план"
 
 
+@pytest.fixture(autouse=True)
+def _ceilings_on(monkeypatch):
+    """T-72: потолки сессий выключены по слову владельца; здесь — правило T-71 при включённых."""
+    monkeypatch.setenv("SA_SESSION_CEILINGS", "1")
+
+
 def _ask(tmp_path, tool, *, owner=TASK):
     return _guard().decision({**_session(tmp_path, 170_000, 320_000, owner=owner), **tool})
 

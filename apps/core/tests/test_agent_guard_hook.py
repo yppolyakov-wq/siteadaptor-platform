@@ -22,6 +22,7 @@ def _top_level_session(monkeypatch):
     """T-68: правила координатора — для сессии верхнего уровня; облачная рабочая сессия несёт
     `CLAUDE_CODE_CHILD_SESSION=1`, и её потолок проверяет `test_t68_context_ceiling.py`."""
     monkeypatch.delenv("CLAUDE_CODE_CHILD_SESSION", raising=False)
+    monkeypatch.setenv("SA_SESSION_CEILINGS", "1")  # T-72: потолки сессий выключены по умолчанию
 
 
 def _mod():
