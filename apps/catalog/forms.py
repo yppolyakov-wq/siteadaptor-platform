@@ -5,6 +5,7 @@
 from decimal import Decimal
 
 from django import forms
+from django.db import transaction
 from django.utils.dates import WEEKDAYS_ABBR
 from django.utils.text import slugify
 from django.utils.translation import gettext_lazy as _
@@ -173,7 +174,11 @@ class CategoryForm(OverlayI18nFormMixin, DynamicI18nFormMixin, forms.ModelForm):
             else None
         )
         if commit:
-            category.save()
+            from .images import fresh_photos
+
+            with transaction.atomic():
+                fresh_photos(category)  # 33e3: `save` пишет все столбцы, фото — из свежей строки
+                category.save()
             if old_slug and old_slug != category.slug:
                 move_category_blocks(old_slug, category.slug)
         return category
@@ -209,7 +214,7 @@ def _drop_dead_category_host(old_slug: str, new_slug: str) -> bool:
     import copy
     import logging
 
-    from django.db import connection, transaction
+    from django.db import connection
 
     from apps.core import content_pages
     from apps.tenants import siteconfig

@@ -34,22 +34,15 @@ logger = logging.getLogger(__name__)
 def _add_event_photos(event, uploaded) -> None:
     """Сохранить загруженные фото места/мероприятия (до 12). Первое — обложка,
     если фото ещё нет. Переиспускаем catalog.images (Pillow + storage)."""
-    from apps.catalog.images import save_product_image
+    from apps.catalog.images import append_photos, save_product_image
 
-    if not uploaded:
-        return
-    images = list(event.images or [])
+    refs = []
     for f in uploaded[:12]:
         try:
-            ref = save_product_image(
-                f, is_primary=not images, sort_order=len(images), folder="events"
-            )
+            refs.append(save_product_image(f, folder="events"))
         except Exception:
             continue
-        images.append(ref)
-    if images != list(event.images or []):
-        event.images = images[:24]
-        event.save(update_fields=["images"])
+    append_photos(event, refs, limit=24)
 
 
 def _delete_event_photo(event, ref_id) -> None:
@@ -707,22 +700,15 @@ def tour_edit(request, pk):
 
 def _add_tour_photos(tour, uploaded) -> None:
     """Фото тура — тем же конвейером, что фото события (Pillow + storage)."""
-    from apps.catalog.images import save_product_image
+    from apps.catalog.images import append_photos, save_product_image
 
-    if not uploaded:
-        return
-    images = list(tour.images or [])
+    refs = []
     for f in uploaded[:12]:
         try:
-            ref = save_product_image(
-                f, is_primary=not images, sort_order=len(images), folder="tours"
-            )
+            refs.append(save_product_image(f, folder="tours"))
         except Exception:
             continue
-        images.append(ref)
-    if images != list(tour.images or []):
-        tour.images = images[:24]
-        tour.save(update_fields=["images"])
+    append_photos(tour, refs, limit=24)
 
 
 def _delete_tour_photo(tour, ref_id) -> None:

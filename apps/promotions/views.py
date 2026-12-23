@@ -24,7 +24,13 @@ from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 from django.views.decorators.http import require_POST
 
-from apps.catalog.images import gallery_primary, gallery_remove, save_product_image
+from apps.catalog.images import (
+    append_photos,
+    fresh_photos,
+    gallery_primary,
+    gallery_remove,
+    save_product_image,
+)
 from apps.core import owner_login
 from apps.core.documents import document_language
 from apps.core.fsm import IllegalTransition
@@ -144,20 +150,17 @@ def _handle_promo_uploads(request, promo) -> None:
     files = request.FILES.getlist("images")
     if not files:
         return
-    images = list(promo.images or [])
-    has_primary = any(img.get("is_primary") for img in images)
+    has_primary = any(img.get("is_primary") for img in promo.images or [])
+    refs = []
     for f in files:
         try:
-            ref = save_product_image(
-                f, is_primary=not has_primary, sort_order=len(images), folder="promotions"
-            )
+            ref = save_product_image(f, is_primary=not has_primary, folder="promotions")
         except ValidationError as exc:
             messages.error(request, f"{f.name}: {'; '.join(exc.messages)}")
             continue
         has_primary = True
-        images.append(ref)
-    promo.images = images
-    promo.save(update_fields=["images", "updated_at"])
+        refs.append(ref)
+    append_photos(promo, refs)
 
 
 @login_required
@@ -1129,7 +1132,11 @@ def promotion_edit(request, pk):
     )
     if request.method == "POST":
         if form.is_valid():
-            promo = form.save()
+            with transaction.atomic():
+                fresh_photos(
+                    form.instance
+                )  # 33e3: `save` пишет все столбцы, фото — из свежей строки
+                promo = form.save()
             _handle_promo_uploads(request, promo)
             # FB-33 21d1: правка (в т. ч. отметка «Empfohlen») сразу видна на витрине —
             # сброс кэша после фиксации, не раньше записи.

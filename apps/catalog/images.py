@@ -10,6 +10,7 @@ import uuid
 from django.core.exceptions import ValidationError
 from django.core.files.storage import default_storage
 from django.db import DatabaseError, InterfaceError, ProgrammingError, connection, transaction
+from django.shortcuts import get_object_or_404
 from django.utils.translation import gettext as _
 from PIL import Image, UnidentifiedImageError
 from PIL.Image import DecompressionBombError
@@ -274,6 +275,56 @@ def gallery_remove(images, image_id) -> list:
     if kept and not any(i.get("is_primary") for i in kept):
         kept[0]["is_primary"] = True
     return kept
+
+
+def append_photos(obj, refs, *, limit=None) -> int:
+    """FB-33 33e3: дописать сохранённые фото к `obj.images` → сколько вошло (`limit` — потолок списка).
+
+    Файлы вызывающий сохраняет ДО вызова: долгое хранилище не держит строку. Список — от строки под
+    блокировкой: соседняя вкладка могла его изменить. Запись не удалась — новые файлы убираются, не
+    вошедшие в потолок — тоже; `obj` получает записанный список."""
+    if not refs:
+        return 0
+    recorded = False
+    try:
+        with transaction.atomic():
+            row = get_object_or_404(type(obj)._default_manager.select_for_update(), pk=obj.pk)
+            images = list(row.images or [])
+            room = len(refs) if limit is None else max(0, limit - len(images))
+            for ref in refs[:room]:
+                has_primary = any(img.get("is_primary") for img in images)
+                primary = not images or (bool(ref.get("is_primary")) and not has_primary)
+                images.append({**ref, "is_primary": primary, "sort_order": len(images)})
+            row.images = images
+            row.save(update_fields=["images", "updated_at"])
+            recorded = True
+    except BaseException:
+        if not recorded:  # обрыв на самом COMMIT: записано или нет — неизвестно, файлы остаются
+            _drop_unused(refs)
+        raise
+    _drop_unused(refs[room:])
+    obj.images = images
+    return len(refs[:room])
+
+
+def _drop_unused(refs) -> None:
+    """Убрать новые файлы, на которые строка не ссылается. Сбой хранилища — в журнал: исходная ошибка
+    не подменяется, прочие файлы убираются."""
+    for ref in refs:
+        try:
+            delete_stored_image(ref)
+        except Exception:  # noqa: BLE001 — S3/сеть: файл останется сиротой
+            logger.exception("new photo %s not removed", ref.get("path"))
+
+
+def fresh_photos(obj) -> None:
+    """FB-33 33e3: список фото — как в базе, под блокировкой строки. Звать в `transaction.atomic()` перед
+    `ModelForm.save`: она пишет все столбцы и вернула бы фото, удалённое, пока форма сохранялась."""
+    if obj._state.adding:
+        return
+    rows = type(obj)._default_manager.select_for_update().filter(pk=obj.pk)
+    for (images,) in rows.values_list("images"):
+        obj.images = images
 
 
 def gallery_primary(images, image_id) -> list:

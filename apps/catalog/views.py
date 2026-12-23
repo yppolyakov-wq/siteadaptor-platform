@@ -25,7 +25,13 @@ from apps.inventory.services import log_catalog_change
 
 from . import form_flags, writers
 from .forms import CategoryForm, ProductForm, move_category_blocks
-from .images import gallery_primary, gallery_remove, save_product_image
+from .images import (
+    append_photos,
+    fresh_photos,
+    gallery_primary,
+    gallery_remove,
+    save_product_image,
+)
 from .models import (
     Category,
     Combo,
@@ -115,20 +121,17 @@ def _handle_uploads(request, obj, *, folder="products") -> None:
     files = request.FILES.getlist("images")
     if not files:
         return
-    images = list(obj.images or [])
-    has_primary = any(img.get("is_primary") for img in images)
+    has_primary = any(img.get("is_primary") for img in obj.images or [])
+    refs = []
     for f in files:
         try:
-            ref = save_product_image(
-                f, is_primary=not has_primary, sort_order=len(images), folder=folder
-            )
+            ref = save_product_image(f, is_primary=not has_primary, folder=folder)
         except ValidationError as exc:
             messages.error(request, f"{f.name}: {'; '.join(exc.messages)}")
             continue
         has_primary = True
-        images.append(ref)
-    obj.images = images
-    obj.save(update_fields=["images", "updated_at"])
+        refs.append(ref)
+    append_photos(obj, refs)
 
 
 def _uploaded_variant_image(request, field="image") -> dict | None:
@@ -237,6 +240,7 @@ def product_edit(request, pk):
         with transaction.atomic():
             # FB-33 M2b-2b (ревью): `save` пишет все столбцы — свои вопросы свежие, под замком
             object_faq.lock_fresh(form.instance, "product")
+            fresh_photos(form.instance)  # 33e3: список фото — тоже
             product = form.save()
         _save_product_overlays(product, request)  # Ф2: переводы origin/ingredients
         # T1: правка остатка в каталоге пишет движение (не трогая счётчик) →
