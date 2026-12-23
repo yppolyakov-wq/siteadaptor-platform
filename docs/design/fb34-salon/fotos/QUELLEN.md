@@ -14,5 +14,6 @@
 - `naegel-lackieren` (1280x853) — красят ногти тёмно-красным, крупно руки; фон тёмный, слева светлое пятно — для темы «ногти». Источник: https://commons.wikimedia.org/wiki/File%3AGetting_her_nails_painted_%28Unsplash%29.jpg — Kris Atomic krisatomic, CC0.
 - `fade-profil` (1280x839) — мужская стрижка mid-fade, профиль, накидка; фон чёрный — кадрировать плотно. Источник: https://commons.wikimedia.org/wiki/File%3AMid-fade_07.jpg — Classic Barbers, CC0.
 - `fade-herz` (1280x847) — fade с выбритым сердцем и бородой, профиль; фон чёрный — кадрировать плотно. Источник: https://commons.wikimedia.org/wiki/File%3AMid-fade_01.jpg — Classic Barbers, CC0.
+- `braut-lachend` (1280x853) — невеста смеётся, низкий свободный узел, диадема, фата развевается влево; кадрировать портретом по лицу, причёске и части фаты — главное фото темы «свадебные причёски». Источник: https://commons.wikimedia.org/wiki/File%3ALaughing_bride_with_blowing_veil_%28Unsplash%29.jpg — Brooke Cagle brookecagle, CC0.
 
 Не взято: `Cream in round container` (чужой знак на крышке), `Cosmetics1` (рынок с чужими марками), `Nail polish` (это микроскоп).
