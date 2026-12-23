@@ -3,13 +3,17 @@
 Общий принцип: сбой виден в журнале, а файл, на который ещё может быть ссылка, не удаляется."""
 
 import logging
+from types import SimpleNamespace
 
 import pytest
+from django.contrib.admin.sites import AdminSite
 from django.core.files.storage import default_storage
 from django.db import DatabaseError, connection, transaction
+from django.test import RequestFactory
 
+from apps.aggregator import visibility
 from apps.catalog import images
-from apps.core import banner_views, banners
+from apps.core import banner_views, banners, pagecache
 from apps.core.models import Banner, MediaAsset
 from apps.core.tests.test_fb30_banner_form import _tenant
 from apps.core.tests.test_fb33_s30e_banner_slide_url import (
@@ -21,7 +25,11 @@ from apps.core.tests.test_fb33_s30e_banner_slide_url import (
     _saved_photo,
     media,
 )
+from apps.events.forms import TeacherForm
 from apps.tenants import siteconfig
+from apps.tenants.admin import TenantAdmin
+from apps.tenants.models import Tenant
+from apps.tenants.tests.factories import TenantFactory
 
 __all__ = ["media"]  # фикстура: своё хранилище на тест
 
@@ -202,3 +210,116 @@ def test_upload_that_a_banner_already_shows_is_never_removed(media):
     req = _back_request(_tenant(), b_image=_png())
     banner_views._drop_refused_upload(req, {"image": {"url": saved, "path": "hero/alt.png"}})
     assert _files(media) == ["hero/alt.png"]
+
+
+# --- 3. админка бизнеса: `tenants/admin.py` ---------------------------------------------------
+
+
+def _admin():
+    return TenantAdmin(Tenant, AdminSite())
+
+
+def _request():
+    return RequestFactory().post("/admin/")
+
+
+def _changed(*names):
+    return SimpleNamespace(changed_data=list(names))
+
+
+@pytest.fixture
+def bumps(monkeypatch):
+    calls = []
+    monkeypatch.setattr(pagecache, "bump_storefront_cache", lambda s: calls.append(s) or True)
+    return calls
+
+
+def _open_and_overtake(**extra):
+    """Админка открыла форму бизнеса; пока она открыта, владелец меняет сайт и телефон."""
+    biz = TenantFactory(
+        slug="s32e", name="Alt", site_config={"about_text": "alt"}, owner_phone="1", **extra
+    )
+    opened = Tenant.objects.get(pk=biz.pk)
+    Tenant.objects.filter(pk=biz.pk).update(site_config={"about_text": "neu"}, owner_phone="2")
+    return opened
+
+
+def test_admin_edit_writes_only_the_changed_fields(bumps, django_capture_on_commit_callbacks):
+    biz = _open_and_overtake()
+    bumps.clear()  # создание бизнеса сбрасывает кэш само
+    stamp = biz.updated_at
+    biz.name = "Neu"
+    with django_capture_on_commit_callbacks(execute=True):
+        _admin().save_model(_request(), biz, _changed("name"), change=True)
+        assert bumps == [biz.schema_name], "сброс сразу"
+    row = Tenant.objects.get(pk=biz.pk)
+    assert (row.name, row.owner_phone, row.site_config) == ("Neu", "2", {"about_text": "neu"})
+    assert row.updated_at > stamp
+    # запрос рядом мог закэшировать старое имя до коммита — второй сброс после него
+    assert bumps == [biz.schema_name] * 2
+
+
+def test_admin_edit_through_the_real_form_keeps_the_owner_changes(bumps):
+    """`changed_data` настоящей формы админки, а не подставленный список."""
+    biz = _open_and_overtake()
+    admin_view = _admin()
+    form_class = admin_view.get_form(_request(), biz, change=True)
+    data = {}
+    for name, value in form_class(instance=biz).initial.items():
+        if name in form_class.base_fields and value is not None and value is not False:
+            widget = form_class.base_fields[name].widget
+            data[name] = form_class.base_fields[name].prepare_value(value)
+            if hasattr(widget, "decompress"):
+                for i, part in enumerate(widget.decompress(value)):
+                    data[f"{name}_{i}"] = part
+    form = form_class({**data, "name": "Neu"}, instance=biz)
+    assert form.is_valid(), form.errors
+    admin_view.save_model(_request(), form.save(commit=False), form, change=True)
+    row = Tenant.objects.get(pk=biz.pk)
+    assert (row.name, row.owner_phone, row.site_config) == ("Neu", "2", {"about_text": "neu"})
+
+
+def test_admin_edit_of_the_config_itself_is_written(bumps):
+    biz = _open_and_overtake()
+    bumps.clear()
+    biz.site_config = {"about_text": "admin"}
+    _admin().save_model(_request(), biz, _changed("site_config"), change=True)
+    row = Tenant.objects.get(pk=biz.pk)
+    assert row.site_config == {"about_text": "admin"} and row.owner_phone == "2"
+    assert bumps
+
+
+@pytest.mark.parametrize("names", [(), ("kein_feld", "id"), None])
+def test_admin_edit_without_model_fields_does_not_fail(bumps, names):
+    biz = _open_and_overtake()
+    form = SimpleNamespace() if names is None else _changed(*names)
+    _admin().save_model(_request(), biz, form, change=True)
+    row = Tenant.objects.get(pk=biz.pk)
+    assert row.owner_phone == "2" and row.site_config == {"about_text": "neu"}
+
+
+def test_admin_create_writes_the_whole_row(monkeypatch):
+    monkeypatch.setattr(Tenant, "auto_create_schema", False)
+    biz = Tenant(
+        schema_name="s32e_neu", slug="s32e-neu", name="Neu", site_config={"about_text": "x"}
+    )
+    _admin().save_model(_request(), biz, _changed("name"), change=False)
+    assert Tenant.objects.get(slug="s32e-neu").site_config == {"about_text": "x"}
+
+
+def test_admin_visibility_is_decided_by_the_fresh_row(monkeypatch, bumps):
+    """Несохранённые поля формы устарели: снимки каталога города решает строка базы."""
+    biz = _open_and_overtake(is_internal=True)
+    Tenant.objects.filter(pk=biz.pk).update(is_internal=False)
+    seen = []
+    monkeypatch.setattr(visibility, "apply_visibility", lambda t: seen.append(t.is_internal))
+    biz.in_city_catalog = True
+    _admin().save_model(_request(), biz, _changed("in_city_catalog"), change=True)
+    assert seen == [False]
+
+
+# --- 4. образец адреса фото преподавателя -----------------------------------------------------
+
+
+def test_teacher_photo_field_shows_the_expected_kind_of_address():
+    assert 'placeholder="/media/…"' in str(TeacherForm()["photo_url"])

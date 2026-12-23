@@ -72,15 +72,35 @@ class TenantAdmin(ModelAdmin):
     )
 
     def save_model(self, request, obj, form, change):
-        super().save_model(request, obj, form, change)
-        if (
-            change
-            and obj.schema_name != "public"
-            and set(getattr(form, "changed_data", ())) & set(self.VISIBILITY_FIELDS)
-        ):
+        if not change:
+            super().save_model(request, obj, form, change)
+            return
+        # FB-33 32e: `obj` прочитан, когда форму отправили; полный `save()` вернул бы бизнесу старый
+        # `site_config` и всё, что владелец записал рядом, — пишутся только изменённые поля формы
+        changed = set(getattr(form, "changed_data", None) or ())
+        fields = [
+            f.name for f in obj._meta.concrete_fields if f.name in changed and not f.primary_key
+        ]
+        obj.save(update_fields=list(dict.fromkeys([*fields, "updated_at"])))
+        self._bump_storefront(obj.schema_name)
+        if obj.schema_name != "public" and changed & set(self.VISIBILITY_FIELDS):
             from apps.aggregator.visibility import apply_visibility
 
-            apply_visibility(obj)
+            # решает строка базы: остальные поля `obj` могли устареть
+            apply_visibility(Tenant.objects.get(pk=obj.pk))
+
+    @staticmethod
+    def _bump_storefront(schema: str) -> None:
+        """Сброс кэша витрины явно: без `site_config` в `update_fields` сигнал `tenants/apps.py` выходит,
+        а имя и логотип витрина держала бы старые. Сразу и после коммита — как у сигнала."""
+        from django.db import transaction
+
+        from apps.core import pagecache
+
+        from .apps import _bump_after_commit
+
+        pagecache.bump_storefront_cache(schema)
+        transaction.on_commit(lambda: _bump_after_commit(schema), robust=True)
 
     @admin.action(
         description=_("Als intern markieren (nie im Stadtkatalog)"), permissions=["change"]

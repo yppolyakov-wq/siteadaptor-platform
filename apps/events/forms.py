@@ -368,6 +368,7 @@ class TeacherForm(OverlayI18nFormMixin, forms.ModelForm):
         max_length=Teacher._meta.get_field("photo_url").max_length,
         required=False,
         label=_("Foto-URL"),
+        widget=forms.TextInput(attrs={"placeholder": "/media/…"}),
     )
 
     class Meta:
