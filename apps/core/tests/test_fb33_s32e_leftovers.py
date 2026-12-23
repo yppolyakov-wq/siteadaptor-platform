@@ -2,6 +2,7 @@
 
 Общий принцип: сбой виден в журнале, а файл, на который ещё может быть ссылка, не удаляется."""
 
+import json
 import logging
 from datetime import UTC, datetime, timedelta
 from html.parser import HTMLParser
@@ -475,6 +476,7 @@ def test_admin_page_sent_as_opened_changes_nothing(page):
             PAID_UNTIL.replace(microsecond=0),
         ),
         ({"is_active": None}, "is_active", False),
+        ({"enabled_modules": '["orders", "catalog"]'}, "enabled_modules", ["orders", "catalog"]),
     ],
 )
 def test_operator_edit_of_a_payment_field_is_written(page, typed, field, stored):
@@ -534,6 +536,83 @@ def test_payment_change_in_a_neighbour_field_is_refused_too(page, before, came, 
     expected = _billing(page.row())
     assert _refused(page.send({**data, "name": "Neu", **typed})) == {field}
     assert page.row().name == "Alt" and _billing(page.row()) == expected
+
+
+FULL = ["catalog", "orders", "promotions"]
+
+
+@pytest.mark.parametrize(
+    ("before", "came", "typed", "field"),
+    [
+        # оплата записала полный набор, оператор правит старый
+        (["catalog"], {"enabled_modules": FULL}, {"enabled_modules": '["orders"]'}, "modules"),
+        # набор прежний, а статус уже другой — и наоборот
+        (
+            ["catalog"],
+            {"subscription_status": "active"},
+            {"enabled_modules": '["orders"]'},
+            "modules",
+        ),
+        (
+            ["catalog"],
+            {"enabled_modules": FULL},
+            {"subscription_status": "suspended"},
+            "subscription_status",
+        ),
+        (["catalog"], {"enabled_modules": []}, {"enabled_modules": '["orders"]'}, "modules"),
+        ([], {"enabled_modules": FULL}, {"enabled_modules": '["orders"]'}, "modules"),
+    ],
+)
+def test_modules_are_guarded_like_the_payment_fields(page, before, came, typed, field):
+    """Решение владельца 2026-12-23: набор модулей защищён так же, как поля оплаты."""
+    Tenant.objects.filter(pk=page.biz.pk).update(enabled_modules=before)
+    data = page.open()
+    Tenant.objects.filter(pk=page.biz.pk).update(**came)
+    expected = page.row()
+    first = page.send({**data, "name": "Neu", **typed})
+    errors = _refused(first)
+    assert errors == {"enabled_modules" if field == "modules" else field}
+    assert _refused(page.send(_fields(first))) == errors, "повтор без обновления — снова отказ"
+    row = page.row()
+    assert row.name == "Alt" and row.enabled_modules == expected.enabled_modules
+    assert row.subscription_status == expected.subscription_status
+
+
+@pytest.mark.parametrize(
+    ("before", "came"),
+    [
+        (["orders", "catalog"], ["catalog", "orders"]),  # тот же набор в другом порядке
+        ([], []),
+        (["catalog"], ["catalog"]),
+    ],
+)
+@pytest.mark.parametrize(
+    "typed", [{"enabled_modules": '["promotions"]'}, {"subscription_status": "active"}]
+)
+def test_same_modules_are_no_reason_to_refuse(page, before, came, typed):
+    Tenant.objects.filter(pk=page.biz.pk).update(enabled_modules=before)
+    data = page.open()
+    Tenant.objects.filter(pk=page.biz.pk).update(enabled_modules=came)
+    if not came:  # пустой набор админка не принимает («Pflichtfeld») — его заполняют
+        typed = {"enabled_modules": '["catalog"]', **typed}
+    assert page.send({**data, **typed}).status_code == 302
+    row = page.row()
+    assert row.enabled_modules == json.loads(typed.get("enabled_modules", json.dumps(came)))
+    assert row.subscription_status == typed.get("subscription_status", "trial")
+
+
+def test_modules_typed_next_to_an_input_error_are_written_after_the_fix(page):
+    typed = {"enabled_modules": '["orders", "catalog"]'}
+    first = page.send({**page.open(), "name": "", **typed})
+    assert set(first.context["adminform"].form.errors) == {"name"}
+    assert page.send({**_fields(first), "name": "Neu"}).status_code == 302
+    assert page.row().enabled_modules == ["orders", "catalog"]
+
+
+def test_broken_opening_value_of_modules_is_refused(page):
+    data = {**page.open(), "initial-enabled_modules": "[kaputt"}
+    assert _refused(page.send({**data, "enabled_modules": '["orders"]'})) == {"enabled_modules"}
+    assert page.row().enabled_modules == ["catalog"]
 
 
 def test_payment_between_reading_and_checking_is_seen(page, monkeypatch):
