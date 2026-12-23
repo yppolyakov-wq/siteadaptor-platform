@@ -1,0 +1,74 @@
+# Thema „Kaffee zum Mitnehmen" auf dem Entwurf A „Theke": Startseite und Handy, nur die Unterschiede.
+# Start: cp quelle.py.txt /tmp/k.py && uv run --no-project --with playwright==1.55.0 --with pillow python /tmp/k.py
+A = open("/home/user/siteadaptor-platform/docs/design/fb34-bakery-cafe/A-theke/quelle.py.txt").read()
+exec(A[:A.rindex("\nrun(")])
+# Kaffeebar „Milo": weiß, Minze für alles Gewählte, Knöpfe tannengrün. Heute: Dienstag, 9. März 2027, 7:58 Uhr.
+CSS = CSS.replace("--i:#1a2347;--m:#5a6180;--r:#20307a;--p:#fff5df;--y:#ffdb7a;--g:#f1f3fa;--l:#1a234718", "--i:#12312a;--m:#4f6b63;--r:#0f4f40;--p:#e8f7f0;--y:#a4e6c9;--g:#eef4f1;--l:#12312a18").replace("1a2347", "12312a")
+TEL, ADR = "02129 555 01 18", "Am Bahnhof 2, 42781 Haan"
+NV = ["Kaffee", "Tee und Kaltes", "Gebäck", "Belegt", "Bohnen", "Zu uns"]
+# Name, Hinweis, Allergene, Foto, Ausschnitt, Zoom, Cent, Größe als Text
+K = [("Cappuccino", "groß, Hafer, normal stark", "Hafer", "cappuccino", "60% 45%", (1.15, "60% 45%"), 410, "groß · 0,3 l"),
+     ("Filterkaffee", "heute aus Äthiopien", "", "kaffee-morgenlicht-filter", "50% 30%", (1.2, "52% 20%"), 260, "ab 0,2 l"),
+     ("Latte macchiato", "drei Schichten, viel Milch", "Milch", "latte", "50% 50%", (1.1, "50% 50%"), 390, "0,3 l"),
+     ("Cold Brew", "zwölf Stunden kalt gezogen", "", "kaffee-coldbrew-flasche", "50% 50%", None, 420, "0,25 l"),
+     ("Espresso", "einfach oder doppelt", "", "espressotasse-klein-paar", "50% 40%", None, 240, "ab 3 cl"),
+     ("Heiße Schokolade", "dunkel, wenig süß", "Milch", "hot-chocolate", "50% 45%", (1.15, "50% 45%"), 390, "0,25 l"),
+     ("Croissant", "um sieben vom Bäcker nebenan", "Weizen, Milch, Ei", "markt-croissant", "60% 60%", (1.35, "62% 70%"), 220, "70 g"),
+     ("Zimtschnecke", "am besten lauwarm", "Weizen, Milch", "vegan-cinnamon-roll", "50% 70%", (1.2, "55% 80%"), 320, "110 g")]
+ALL = {x[0]: x for x in K}
+TU = {"Cappuccino": 1, "Croissant": 1}
+HELD, HPOS = "markt-kaffee-aktion", "82% 40%"
+PF = 100
+WARE = sum(ALL[k][6] * n for k, n in TU.items())
+SUM, STK = WARE + PF, sum(TU.values())
+
+
+def head(on=""):
+    n = "".join(f"<span class='{'on' if x == on else ''}'>{x}</span>" for x in NV)
+    return f"""<div class='w fl sp' style='height:92px'><div class='fl' style='gap:18px'><span class='b' style='height:50px;padding:0 20px'>{sv('m')}Menü</span><span class='lg'><span class='de'>Kaffeebar </span>Milo</span></div><div class='nv de'>{n}</div>
+<div class='fl de' style='gap:10px'><span class='b pa' style='height:50px;padding:0 20px'>{sv('t')}8:10 Uhr</span><span class='b bu' style='height:50px;padding:0 20px'>{sv('b')}{eu(SUM)}</span></div><span class='b bu mo' style='height:50px;padding:0 16px'>{sv('b')}{STK}</span></div><div class='mo nv' style='padding-bottom:14px'>{n}</div>"""
+
+
+FT = f"""<div class='ft'><div class='w g g1' style='grid-template-columns:2fr 1fr 1fr 1fr'><div><span class='lg'>Milo</span><p style='margin-top:10px'>{ADR}<br>Mo bis Fr 6:30–17 Uhr, Sa 8–14 Uhr, So geschlossen<br>{TEL}</p></div><div style='line-height:1.9'>Kaffee<br>Tee und Kaltes<br>Gebäck</div><div style='line-height:1.9'>Belegt<br>Bohnen<br>Zu uns</div><div style='line-height:1.9'>Impressum<br>Datenschutz<br>AGB und Widerruf</div></div><div class='w'><p class='sm mu' style='margin-top:36px'>Alle Preise inklusive Mehrwertsteuer. Pfand kommt dazu und wird bei Rückgabe ausgezahlt. Hinter der Theke verarbeiten wir auch Nüsse, Soja und Sesam.</p></div></div>"""
+
+
+def h(n):
+    x = ALL[n]
+    al = f"<span class='mu sm' style='display:block;margin-top:2px'>enthält {x[2]}</span>" if x[2] else ""
+    return f"<div class='h'><div class='p'>{foto(x)}</div><div style='line-height:1.4'><h3>{n}</h3><p class='sm {'' if n in TU and n == 'Cappuccino' else 'de'}' style='margin-top:4px;display:block'>{x[1]}</p>{al}<p class='mo sm' style='gap:0 8px;margin-top:3px;flex-wrap:wrap'><b class='pr'>{eu(x[6])}</b><span class='mu pr' style='font-weight:450'>{x[7]}</span></p></div><div class='e'><b class='pr' style='font-size:19px'>{eu(x[6])}</b><br><span class='mu sm pr' style='font-weight:450'>{x[7]}</span></div>{q(TU.get(n, 0))}</div>"
+
+
+def wahl(titel, xs, on, cols):
+    return f"<h4 style='margin:20px 0 10px'>{titel}</h4><div class='t' style='grid-template-columns:repeat({cols},minmax(0,1fr))'>" + "".join(f"<span class='c {'on' if i == on else ''}' style='{'' if i == on else 'background:var(--p);'}min-height:64px'>{a}{f'<small>{b}</small>' if b else ''}</span>" for i, (a, b) in enumerate(xs)) + "</div>"
+
+
+ZT = [("8:05", "am schnellsten"), ("8:10", "in 12 Minuten"), ("8:20", ""), ("8:30", ""), ("später", "bis 16:45")]
+zeiten = "<div class='t zt' style='grid-template-columns:repeat(5,minmax(0,1fr))'>" + "".join(f"<span class='c {'on' if i == 1 else ''}' style='min-height:78px'><span class='n' style='font-size:22px'>{a}</span>{f'<small>{b}</small>' if b else ''}</span>" for i, (a, b) in enumerate(ZT)) + "</div>"
+becher = "<div class='t be' style='grid-template-columns:repeat(3,minmax(0,1fr))'>" + "".join(f"<span class='c {'on' if i == 0 else ''}' style='min-height:64px'>{a}<small>{b}</small></span>" for i, (a, b) in enumerate((("Pfandbecher", "1,00 € zurück"), ("Eigener Becher", "0,20 € weniger"), ("Pappbecher", "ohne Aufpreis")))) + "</div>"
+stempel = "".join(f"<span style='aspect-ratio:1;border-radius:50%;display:grid;place-items:center;background:{'var(--r)' if i < 7 else '#fff'};color:{'#fff' if i < 7 else 'var(--r)'};font-size:min(26px,5vw)' class='n'>{sv('c', 28) if i < 7 else 'gratis' if i == 9 else i + 1}</span>" for i in range(10)).replace("font-size:min(26px,5vw)' class='n'>gratis", "font-size:min(20px,3.6vw)' class='n'>gratis")
+zeile = " · ".join(("1 Cappuccino, groß, Hafer", "1 Croissant", "1 Pfandbecher"))
+
+home = head() + f"""<style>@media(max-width:500px){{.zt{{grid-template-columns:repeat(3,minmax(0,1fr))!important}}.be .c{{font-size:14px;padding:5px 2px}}.be small,.zt small{{font-size:13px}}#acht{{display:block!important}}}}</style>
+<div style='background:var(--p);overflow:hidden'><div class='w' style='position:relative'><div class='g g1' style='grid-template-columns:minmax(0,780px) minmax(0,1fr);gap:64px;align-items:stretch'><div style='padding:52px 0 56px'><h1>8:10 Uhr.<br>Becher fertig.</h1><p style='font-size:20px;margin:18px 0 26px'>Jetzt bestellen, auf dem Weg zum Zug mitnehmen.</p>
+{zeiten}<h4 style='margin:18px 0 10px'>Worin?</h4>{becher}</div>
+<div class='de' style='position:relative'><div class='p' style='position:absolute;top:0;bottom:0;left:0;width:calc(max(32px,(100vw - 1536px)/2) + 100%);min-width:0;border-radius:0 0 0 72px'>{im(HELD, HPOS, (1.0, '0 0'))}</div></div></div></div><div class='mo'><div class='p' style='height:240px;width:100%;border-radius:36px 36px 0 0'>{im(HELD, HPOS)}</div></div></div>
+<div class='w' style='padding-top:56px'><div class='fl sp' style='flex-wrap:wrap;margin-bottom:18px'><h2>Was darf es sein?</h2><span class='b pa' style='height:50px'>{sv('w')}Wie gestern früh</span></div><div class='g' style='grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 72px;grid-auto-flow:column;grid-template-rows:repeat(4,auto)' id='acht'>{''.join(h(n) for n in ALL)}</div>
+<div class='tu de' style='display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:44px;align-items:center;padding:24px 32px 30px;margin-top:44px'><div><h3 style='font-size:26px'>Zum Mitnehmen</h3><span class='mu sm'>heute, 8:10 Uhr</span></div><div>{zeile}</div><span style='text-align:right'><span class='n' style='font-size:36px'>{eu(SUM)}</span><br><span class='mu sm'>davon {eu(PF)} Pfand</span></span><span class='b' style='height:60px;border-radius:30px'>Weiter zur Abholung</span></div>
+<div style='margin-top:24px'><a>Ganze Karte mit 22 Sorten</a></div></div>
+<div class='w sec'><div class='g g1' style='grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:72px;align-items:center'><div class='p' style='height:min(620px,80vw);border-radius:40px'>{im('cappuccino', '60% 50%')}</div><div><h2>Ihr Cappuccino, so wie immer</h2>
+{wahl('Größe', (('Normal', '0,2 l · 3,40 €'), ('Groß', '0,3 l · 4,10 €')), 1, 2)}{wahl('Milch, jede zum selben Preis', (('Kuh', ''), ('Hafer', ''), ('Soja', '')), 1, 3)}{wahl('Stärke', (('Koffeinfrei', ''), ('Normal', ''), ('Doppelt', '+ 0,80 €')), 1, 3)}
+<div class='fl' style='margin-top:24px;gap:18px;flex-wrap:wrap'><span class='b' style='height:60px;border-radius:30px'>Übernehmen · 4,10 €</span><span class='mu sm'>Merken wir uns für morgen.</span></div></div></div></div>
+<div class='sec'><div style='background:var(--y)'><div class='w g g1' style='grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:72px;align-items:center;padding-top:min(72px,11vw);padding-bottom:min(72px,11vw)'><div><h2 style='font-size:min(54px,9vw)'>Der zehnte geht auf uns</h2><p style='margin:16px 0 24px;max-width:520px;font-size:19px'>Jeder Becher ist ein Stempel, auch der eigene. Sieben haben Sie schon, mit dem Cappuccino um 8:10 Uhr sind es acht.</p><span class='b' style='height:60px;border-radius:30px'>Meine Stempel</span></div><div style='display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:min(16px,2.4vw)'>{stempel}</div></div></div></div>
+<div class='w sec'><div class='g g1' style='grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:72px;align-items:center'><div><h2>Levin hört den Zug kommen</h2><div style='margin-top:24px;display:grid;gap:16px'>{''.join(f"<div class='fl' style='gap:22px;align-items:baseline'><span class='n' style='width:78px;font-size:22px;flex:none'>{a}</span><span>{b}</span></div>" for a, b in (("6:30", "Die Maschine ist heiß, die Tür ist auf."), ("7:00", "Croissants kommen vom Bäcker nebenan."), ("7:30", "Bis neun ist es voll. Bestellte Becher stehen links bereit."), ("16:45", "Letzte Abholung, dann wird geputzt.")))}</div>
+<div class='fl' style='margin-top:30px;gap:16px'><div class='pf' style='width:76px;height:76px'>{im('waiter-man', '50% 15%')}</div><span><b>Levin Arndt</b><br><span class='mu'>Barista</span></span></div></div><div class='p' style='height:min(500px,70vw);border-radius:40px'>{im('ol-coffee-machine', '50% 60%')}</div></div></div>
+<div class='w sec'><div class='k g g1' style='grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) auto;align-items:center;gap:40px'><div><h2 style='font-size:36px'>Am Bahnhof 2</h2><p style='margin-top:8px'>Drei Minuten bis Gleis 1. Bestelltes steht links im Regal.</p></div><div class='g' style='grid-template-columns:auto 1fr;gap:4px 24px'><b>Mo bis Fr</b><span>6:30–17 Uhr</span><b>Samstag</b><span>8–14 Uhr</span><b>Sonntag</b><span>geschlossen</span></div><span class='b wt'>{sv('o')}Weg zu uns</span></div></div>""" + FT + bar("Heute 8:10 Uhr abholen", eu(SUM))
+run("themen/kaffee-mitnehmen", CSS, [("1-startseite", home)], None, None, rahmen="#cfe9de", hoehe=6500)
+# Handy in drei Teilen nebeneinander statt eines langen Streifens
+from PIL import Image
+V = Image.open("/tmp/fb34-bakery-cafe/themen-kaffee-mitnehmen/1-startseite-m.jpg")
+n, hh = 3, -(-V.height // 3)
+Z = Image.new("RGB", (n * V.width + (n + 1) * 60, hh + 120), "#cfe9de")
+for i in range(n):
+    Z.paste(V.crop((0, i * hh, V.width, min(V.height, (i + 1) * hh))), (60 + i * (V.width + 60), 60))
+Z.save(f"{S}/themen/kaffee-mitnehmen/2-handy.jpg", quality=82)
+os.remove(f"{S}/themen/kaffee-mitnehmen/5-handy.jpg")
