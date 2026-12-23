@@ -400,12 +400,15 @@ def page(admin_client, settings):
         enabled_locales=["de"],
     )
     url = reverse("admin:tenants_tenant_change", args=[biz.pk])
-    return SimpleNamespace(
+    before = getattr(connection, "tenant", None)
+    yield SimpleNamespace(
         biz=biz,
         open=lambda: _fields(admin_client.get(url)),
         send=lambda data: admin_client.post(url, data),
         row=lambda: Tenant.objects.get(pk=biz.pk),
     )
+    # 33-BR: запрос через middleware оставляет бизнес соединению, а строка откатится — чужие тесты падали
+    connection.tenant = before
 
 
 def _pay(biz, **extra):
