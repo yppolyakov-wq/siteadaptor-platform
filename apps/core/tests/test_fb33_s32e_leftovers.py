@@ -504,6 +504,35 @@ def test_payment_field_changed_on_both_sides_is_refused(page, typed, field):
     assert page.row().name == "Alt" and _billing(page.row()) == PAID
 
 
+@pytest.mark.parametrize(
+    ("before", "came", "typed", "field"),
+    [
+        # продление: у платящего меняется только дата, статус прежний
+        (
+            {"subscription_status": "active", "trial_ends_at": None},
+            {"subscription_ends_at": PAID_UNTIL},
+            {"subscription_status": "suspended"},
+            "subscription_status",
+        ),
+        # суточный проход закрыл пробный период, а оператор его продлевает
+        (
+            {"subscription_status": "trial"},
+            {"subscription_status": "trial_expired"},
+            {"trial_ends_at_0": "01.08.2027"},
+            "trial_ends_at",
+        ),
+    ],
+)
+def test_payment_change_in_a_neighbour_field_is_refused_too(page, before, came, typed, field):
+    """33-BR: оператор решал по старой странице, даже если задето другое поле оплаты (ответ владельца 2)."""
+    Tenant.objects.filter(pk=page.biz.pk).update(**before)
+    data = page.open()
+    Tenant.objects.filter(pk=page.biz.pk).update(**came)
+    expected = _billing(page.row())
+    assert _refused(page.send({**data, "name": "Neu", **typed})) == {field}
+    assert page.row().name == "Alt" and _billing(page.row()) == expected
+
+
 def test_payment_between_reading_and_checking_is_seen(page, monkeypatch):
     """Оплата пришла уже внутри POST, после чтения бизнеса админкой: решает строка под блокировкой."""
     data = page.open()
