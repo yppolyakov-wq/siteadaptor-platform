@@ -42152,6 +42152,10 @@ msgstr[1] "%(n)s минуты"
 msgstr[2] "%(n)s минут"
 msgstr[3] "%(n)s минуты"
 
+#. FB-34 — граница стопки (в интерфейс не выводится)
+msgid "fb33-stack-anchor-fb34"
+msgstr "fb33-stack-anchor-fb34"
+
 #: templates/tenant/site_menu.html
 msgid "Menü-Knopf"
 msgstr "Кнопка меню"
