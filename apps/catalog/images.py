@@ -209,6 +209,16 @@ def delete_stored_image(file_ref: dict) -> None:
             )
 
 
+def delete_after_commit(file_ref: dict) -> None:
+    """FB-33 33e1: удалить файл фото, когда строка без него уже записана.
+
+    Вызывающий держит `transaction.atomic()` и `select_for_update()` вокруг «прочитать → изменить
+    список → `save()`»: отказ записи или откат отменяет и удаление. Сбой хранилища после коммита — в
+    журнал Django (`robust`), ответ владельцу обычный. Вне `atomic` файл уходит сразу — держит сканер
+    `test_fb33_s33e1_photo_order.py`."""
+    transaction.on_commit(lambda: delete_stored_image(file_ref), robust=True)
+
+
 # --- Пер-слайд управление галереей на канве (id-keyed) ---------------------------
 # Товар/Событие/Номер: images — список FileRef со стабильным `id`. Операции ниже
 # работают по id, поэтому редактор может заменить/удалить КОНКРЕТНЫЙ слайд, добавить
@@ -217,7 +227,7 @@ def delete_stored_image(file_ref: dict) -> None:
 
 def gallery_replace(images, image_id, uploaded, *, folder="products") -> list:
     """Заменить фото новым файлом В МЕСТЕ (новый FileRef наследует is_primary/sort_order
-    старого, старый файл удаляется из storage):
+    старого, старый файл уходит из storage после коммита — `delete_after_commit`):
       • `image_id` задан и найден → меняем именно этот слайд (📷 на миниатюре);
       • `image_id` пуст → меняем ГЛАВНОЕ фото (📷 на карточке; для одиночного фото —
         честная замена без дубля-миниатюры);
@@ -238,7 +248,7 @@ def gallery_replace(images, image_id, uploaded, *, folder="products") -> list:
     old = images[target]
     new["is_primary"] = old.get("is_primary", target == 0)
     new["sort_order"] = old.get("sort_order", target)
-    delete_stored_image(old)  # не плодить осиротевшие файлы
+    delete_after_commit(old)  # не плодить осиротевшие файлы
     images[target] = new
     return images
 
@@ -252,13 +262,13 @@ def gallery_add(images, uploaded, *, folder="products") -> list:
 
 
 def gallery_remove(images, image_id) -> list:
-    """Удалить фото по id (файл — из storage); если убрали главное — назначить главным
+    """Удалить фото по id (файл — после коммита, `delete_after_commit`); если убрали главное — назначить главным
     первое оставшееся, чтобы галерея не осталась без primary."""
     images = list(images or [])
     kept = []
     for img in images:
         if img.get("id") == image_id:
-            delete_stored_image(img)
+            delete_after_commit(img)
             continue
         kept.append(img)
     if kept and not any(i.get("is_primary") for i in kept):

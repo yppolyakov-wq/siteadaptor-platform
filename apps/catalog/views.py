@@ -9,6 +9,7 @@ from decimal import Decimal
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
+from django.db import transaction
 from django.db.models import Count
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -24,7 +25,7 @@ from apps.inventory.services import log_catalog_change
 
 from . import form_flags, writers
 from .forms import CategoryForm, ProductForm, move_category_blocks
-from .images import delete_stored_image, save_product_image
+from .images import gallery_remove, save_product_image
 from .models import (
     Category,
     Combo,
@@ -699,19 +700,11 @@ def product_image_delete(request, pk, image_id):
     """Удаляет одну картинку товара (из списка и из storage)."""
     product = get_object_or_404(Product, pk=pk)
     if request.method == "POST":
-        images = list(product.images or [])
-        kept, removed_primary = [], False
-        for img in images:
-            if img.get("id") == image_id:
-                delete_stored_image(img)
-                removed_primary = img.get("is_primary", False)
-            else:
-                kept.append(img)
-        # если удалили главную — назначаем главной первую оставшуюся
-        if removed_primary and kept:
-            kept[0]["is_primary"] = True
-        product.images = kept
-        product.save(update_fields=["images", "updated_at"])
+        # Список — от строки под блокировкой: соседняя вкладка могла его изменить (33e1).
+        with transaction.atomic():
+            product = get_object_or_404(Product.objects.select_for_update(), pk=pk)
+            product.images = gallery_remove(product.images, image_id)
+            product.save(update_fields=["images", "updated_at"])
     return redirect("catalog:product-edit", pk=pk)
 
 
@@ -1052,18 +1045,11 @@ def category_image_delete(request, pk, image_id):
     """FB-6: удаляет одну картинку категории (из списка и из storage)."""
     category = get_object_or_404(Category, pk=pk)
     if request.method == "POST":
-        images = list(category.images or [])
-        kept, removed_primary = [], False
-        for img in images:
-            if img.get("id") == image_id:
-                delete_stored_image(img)
-                removed_primary = img.get("is_primary", False)
-            else:
-                kept.append(img)
-        if removed_primary and kept:
-            kept[0]["is_primary"] = True
-        category.images = kept
-        category.save(update_fields=["images", "updated_at"])
+        # Список — от строки под блокировкой: соседняя вкладка могла его изменить (33e1).
+        with transaction.atomic():
+            category = get_object_or_404(Category.objects.select_for_update(), pk=pk)
+            category.images = gallery_remove(category.images, image_id)
+            category.save(update_fields=["images", "updated_at"])
     return redirect("catalog:category-edit", pk=pk)
 
 
@@ -1268,17 +1254,11 @@ def combo_image_delete(request, pk, image_id):
     """MEN-2: удаляет одно фото набора (из списка и из storage) — как у категории."""
     combo = get_object_or_404(Combo, pk=pk)
     if request.method == "POST":
-        kept, removed_primary = [], False
-        for img in list(combo.images or []):
-            if img.get("id") == image_id:
-                delete_stored_image(img)
-                removed_primary = img.get("is_primary", False)
-            else:
-                kept.append(img)
-        if removed_primary and kept:
-            kept[0]["is_primary"] = True
-        combo.images = kept
-        combo.save(update_fields=["images", "updated_at"])
+        # Список — от строки под блокировкой: соседняя вкладка могла его изменить (33e1).
+        with transaction.atomic():
+            combo = get_object_or_404(Combo.objects.select_for_update(), pk=pk)
+            combo.images = gallery_remove(combo.images, image_id)
+            combo.save(update_fields=["images", "updated_at"])
     return redirect("catalog:combo-edit", pk=pk)
 
 
