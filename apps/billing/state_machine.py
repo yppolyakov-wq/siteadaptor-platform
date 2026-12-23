@@ -41,6 +41,15 @@ class SubscriptionSM(StateMachine):
         Transition(SUSPENDED, ACTIVE, "subscription.activated"),
     ]
 
+    def _lock_and_refresh(self, instance):
+        # 33d2: `on_transition` решает по `is_active` — он читается после той же блокировки, что и
+        # статус. Прочитанный раньше устаревает, пока вебхук ждёт админку: оплата оставляла бизнес
+        # `active` с закрытой витриной.
+        super()._lock_and_refresh(instance)
+        fresh = type(instance)._base_manager.filter(pk=instance.pk).values_list("is_active")
+        for (is_active,) in fresh:
+            instance.is_active = is_active
+
     def on_transition(self, instance, t, **kw):
         # suspended = мягкое отключение: дашборд read-only, publish/рассылки off,
         # данные НЕ удаляем. Реактивация (→active) возвращает доступ. is_active —
