@@ -851,7 +851,8 @@ def resync_on_promotion_save(sender, instance, **kwargs):
             dedupe_key=dedupe,
             tenant_schema=schema,
             promotion_id=str(instance.id),
-        )
+        ),
+        robust=True,  # 33b1: см. `_on_commit_sync`
     )
 
 
@@ -1650,7 +1651,8 @@ def sync_aggregator_service(*, tenant_schema, service_id):
 def _on_commit_sync(task, dedupe, **kwargs):
     from django.db import transaction
 
-    transaction.on_commit(lambda: task.delay(dedupe_key=dedupe, **kwargs))
+    # 33b1: отказ брокера — в журнал, не в 500; листинг догонит `reconcile_aggregator_nightly`.
+    transaction.on_commit(lambda: task.delay(dedupe_key=dedupe, **kwargs), robust=True)
 
 
 _PRODUCT_CONDITION_FIELDS = frozenset({"condition", "condition_note", "condition_note_i18n"})

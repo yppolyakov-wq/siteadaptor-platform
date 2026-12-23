@@ -60,7 +60,7 @@ def schedule(schema: str | None = None, unit_id=None) -> None:
                 countdown=WINDOW,
             )
 
-    transaction.on_commit(send)
+    transaction.on_commit(send, robust=True)  # 33b1: отказ брокера — в журнал, не в 500
 
 
 def on_change(sender, instance=None, update_fields=None, **kwargs) -> None:
