@@ -505,6 +505,17 @@ Openverse закрыты сетью — фото даёт владелец ил�
   `Yummy cheeseburger close-up.jpg`, `Beef burger - Jacob's Ladder 2024-04-20.jpg`, `Cheeseburger with fries - Massachusetts.jpg`, `Cheeseburger and Fries.jpg`,
   `Food burger 001 beef with fried egg and bacon.jpg`, `Food burger 004 homemade with cheddar and bacon.jpg`, `Cheeseburger 2.jpg`.
   Сети (McDonald's, Wendy's, Tims, Rustlers) не брать.
-- **Ещё искать:** картошка фри, луковые кольца, капустный салат, лимонад; для суши — нигири, маки, сашими, набор, рамен, эдамаме, мисо, гёдза.
+- **Другие кандидаты CC0 (по названиям, глазами не смотрены):**
+  - hamburger: `Burger and a Salad (Unsplash).jpg`; `Gourmet Hamburger (Unsplash).jpg`; `Hamburger (black bg).jpg`; `Hamburger and fries.jpg`; `Hamburger tasty.jpg`; `Hamburger with a beer (Unsplash).jpg`; `Single Hamburger (Unsplash).jpg`
+  - coleslaw: `Coleslaw de chou rouge aux graines de tournesol.jpg`
+  - milkshake: `Chilled Milkshake.jpg`; `Chocolate milk shakes.jpg`; `Food photography.. milkshake.jpg`
+  - lemonade: `Home made Lemonade - Potatoast 2026-03-03.jpg`; `Lemonade mason jar.jpg`; `Lemonade pitcher and glass.jpg`
+  - nigiri: `Mixed Selection Menu 20 Pieces - Sakura Sushi & Bento 2025-06-04.jpg`; `Tuna nigiri, boxed - Massachusetts.jpg`; `Sushi at Midori, Shibuya.jpg`; `焼きサーモン、サーモン、とろサーモン.jpg`
+  - sushi: `Sashimi Rolls (Unsplash).jpg`; `Long sushi roll.jpg`; `Sushi Plate in Organic Sushi Prague 4.jpg`
+  - sashimi: `Mixed Sashimi - Taro 2025-10-24.jpg`; `Salmon & Scallop Sashimi.jpg`; `Salmon and tuna sashimi garnished with parsley at a Japanese restaurant, São Paulo.jpg`; `Sashimi - Massachusetts.jpg`
+  - edamame: `Edamame - Massachusetts.jpg`; `Edamame in a tray.jpg`; `Edamame with salt, citrus, and chilli - Picton, New Zealand.jpg`
+  - miso_soup: `A bowl of miso soup.jpg`; `Miso soup - Massachusetts.jpg`; `Miso soup overhead.jpg`
+  - gyoza: `Dumplings on a blue plate.jpg`; `Fried gyoza - Cambridge, MA.jpg`; `Pork gyoza - Massachusetts.jpg`
+- **Ещё искать:** картошка фри, луковые кольца, маки, рамен. Скачивание оригиналов: Wikimedia отвечала 429 с паузой 600 секунд, ни одного файла пока не взято.
 - **Дальше:** «бургерная» — `themen/burger/` по образцу §7.8 на устройстве B «Lieferung» (§7.2), своя палитра и шрифт; показать владельцу, ждать «утверждаю»,
   потом `themen/sushi/`. Взятые фото и строку с источником и лицензией класть в папку темы (`fotos/`), в `static/` не добавлять.
