@@ -18,6 +18,7 @@ CLASS = re.compile(r'class="([^"]*)"')
 #: файл → почему своя ширина допустима (поля формы, окно, текст внутри баннера, чужой сайт)
 ALLOWED = {
     "_embed_base.html": "виджет живёт на чужом сайте",
+    "_booking_slots_box.html": "календарь и время по центру — слово владельца («Только центрируй»)",
     "_combo_cta.html": "текст внутри баннера",
     "coupon.html": "короткая карточка-сообщение по центру",
     "unsubscribed.html": "короткая карточка-сообщение по центру",
@@ -98,6 +99,8 @@ def test_table_times_are_a_grid_beside_an_equally_wide_calendar():
     """Слово владельца: календарь был мал, а время тянулось одной строкой во всю ширину."""
     box = (STOREFRONT / "_booking_slots_box.html").read_text(encoding="utf-8")
     assert "lg:grid-cols-[minmax(0,32rem)_minmax(0,32rem)]" in box
-    assert "with cal_wide=True" in box
+    assert "with cal_wide=True" in box and "lg:justify-center" in box
+    column = box[: box.index("data-slots-calendar")].rsplit('<div class="', 1)[1]
+    assert "w-full" in column  # mx-auto в сетке без w-full сжимает календарь до текста
     times = box[: box.index("data-slot-grid")].rsplit('<div class="', 1)[1]
     assert times.startswith("grid ") and "flex-wrap" not in times
