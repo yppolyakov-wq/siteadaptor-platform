@@ -281,14 +281,16 @@ def append_photos(obj, refs, *, limit=None) -> int:
     """FB-33 33e3: дописать сохранённые фото к `obj.images` → сколько вошло (`limit` — потолок списка).
 
     Файлы вызывающий сохраняет ДО вызова: долгое хранилище не держит строку. Список — от строки под
-    блокировкой: соседняя вкладка могла его изменить. Запись не удалась — новые файлы убираются, не
+    блокировкой: соседняя вкладка могла его изменить. Блокировка — без ключа (`no_key`): полная ждала бы
+    заказ, который ссылается на строку, а он — её (33-CR). Запись не удалась — новые файлы убираются, не
     вошедшие в потолок — тоже; `obj` получает записанный список."""
     if not refs:
         return 0
     recorded = False
     try:
         with transaction.atomic():
-            row = get_object_or_404(type(obj)._default_manager.select_for_update(), pk=obj.pk)
+            rows = type(obj)._default_manager.select_for_update(no_key=True)
+            row = get_object_or_404(rows, pk=obj.pk)
             images = list(row.images or [])
             room = len(refs) if limit is None else max(0, limit - len(images))
             for ref in refs[:room]:
@@ -319,10 +321,11 @@ def _drop_unused(refs) -> None:
 
 def fresh_photos(obj) -> None:
     """FB-33 33e3: список фото — как в базе, под блокировкой строки. Звать в `transaction.atomic()` перед
-    `ModelForm.save`: она пишет все столбцы и вернула бы фото, удалённое, пока форма сохранялась."""
+    `ModelForm.save`: она пишет все столбцы и вернула бы фото, удалённое, пока форма сохранялась.
+    `no_key` — как в `append_photos`."""
     if obj._state.adding:
         return
-    rows = type(obj)._default_manager.select_for_update().filter(pk=obj.pk)
+    rows = type(obj)._default_manager.select_for_update(no_key=True).filter(pk=obj.pk)
     for (images,) in rows.values_list("images"):
         obj.images = images
 

@@ -1133,9 +1133,8 @@ def promotion_edit(request, pk):
     if request.method == "POST":
         if form.is_valid():
             with transaction.atomic():
-                fresh_photos(
-                    form.instance
-                )  # 33e3: `save` пишет все столбцы, фото — из свежей строки
+                # 33e3: `save` пишет все столбцы, фото — из свежей строки
+                fresh_photos(form.instance)
                 promo = form.save()
             _handle_promo_uploads(request, promo)
             # FB-33 21d1: правка (в т. ч. отметка «Empfohlen») сразу видна на витрине —
