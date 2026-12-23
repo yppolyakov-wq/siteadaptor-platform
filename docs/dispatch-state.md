@@ -728,4 +728,4 @@
   Отступления: изменён test_profile_fills_only_selected_fields (требовал save() без pk); scripts/preflight.py — 2 сканера в SOURCE_SCANNERS. Поведение: правка владельца во время переноса побеждает перенос.
   В roadmap (32-Z): `cscart.apply_legal` — тот же класс «только если пусто» без блокировки (не site_config); файлы переноса без ссылок остаются в медиа. Слепые пятна замка — в его docstring.
   ВОПРОСЫ В 32-CR: (16) причины в OWN_WRITE (site_preview_draft, config_migration.write_with_snapshot/undo, page_settings.write, apply_kit) — верны ли?; (17) `_studio_merge(…, свежее)` чист по последнему аргументу — достаточно?; (18) `_enable_eintrag` при SKIP: вьюха всё равно пишет «Visitenkarte aktiviert» — неправда при соседнем «aktionen», менять?
-- Запущена 32-G3 (32g2 + protect_owned в главном Save); id — ниже.
+- Запущена 32-G3 `session_01L61ZS3GztnRZQFs6pf3W6z` (32g2 + protect_owned в главном Save).
