@@ -559,6 +559,59 @@ def test_apply_legal_keeps_shop_address_and_own_texts():
     assert LegalDoc.objects.get(kind="impressum").text == "Eigenes Impressum"
 
 
+def _legal_import(**overtaken):
+    """Бизнес прочитан до обхода сайта (минуты); владелец тем временем записал `overtaken`."""
+    from apps.tenants.models import Tenant
+    from apps.tenants.tests.factories import TenantFactory
+
+    empty = {"vat_id": "", "contact_email": "", "legal_responsible": "", "legal_form": ""}
+    biz = TenantFactory(schema_name="public", **empty, site_config={"about_text": "alt"})
+    stale = Tenant.objects.get(pk=biz.pk)
+    Tenant.objects.filter(pk=biz.pk).update(site_config={"about_text": "neu"}, **overtaken)
+    pages = {"impressum": "<p>" + IMPRESSUM.replace("\n", "<br>")}
+    notes = cscart.apply_legal(stale, cscart.ScrapedSite(base=BASE, pages=pages))
+    return stale, Tenant.objects.get(pk=biz.pk), notes
+
+
+_IMPORTED = {
+    "vat_id": "DE365326787",
+    "contact_email": "shop@haanerteeladen.de",
+    "legal_responsible": "Schweizer Irina",
+    "legal_form": "einzel",
+}
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("field", "own"),
+    [
+        ("vat_id", "DE111111111"),
+        ("contact_email", "neu@laden.de"),
+        ("legal_responsible", "Neue Inhaberin"),
+        ("legal_form", "gmbh"),
+    ],
+)
+def test_apply_legal_keeps_what_the_owner_entered_during_the_import(field, own):
+    """FB-33 32e (32-C-review-medium (1)): «только если пусто» решает свежая строка."""
+    stale, row, notes = _legal_import(**{field: own})
+    want = {**_IMPORTED, field: own}
+    assert {name: getattr(row, name) for name in want} == want
+    assert row.site_config == {"about_text": "neu"}
+    [filled] = [n for n in notes if n.startswith("legal fields set")]
+    assert field not in filled and all(n in filled for n in want if n != field)
+    # дальше переносом занимается тот же объект — записанные поля в нём уже есть
+    assert stale.site_config == {"about_text": "neu"}
+
+
+@pytest.mark.django_db
+def test_apply_legal_writes_nothing_when_every_field_is_filled():
+    own = {"vat_id": "DE1", "contact_email": "a@b.de", "legal_responsible": "X", "legal_form": "ug"}
+    stale, row, notes = _legal_import(**own)
+    assert {name: getattr(row, name) for name in own} == own
+    assert not [n for n in notes if n.startswith("legal fields set")]
+    assert row.updated_at == stale.updated_at, "записи бизнеса нет"
+
+
 @pytest.mark.django_db
 def test_command_create_requires_owner_data_and_creates(monkeypatch):
     from django.core.management import call_command

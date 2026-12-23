@@ -992,13 +992,18 @@ def apply_legal(tenant, site: ScrapedSite) -> list:
         or ""
     ):
         notes.append("Impressum links the EU ODR platform (closed 20.07.2025) — run fix_impressum")
+    found = {name: value for name, value in parse_impressum(text).items() if value}
     fields = []
-    for name, value in parse_impressum(text).items():
-        if value and not getattr(tenant, name):
-            setattr(tenant, name, value)
-            fields.append(name)
-    if fields:
-        tenant.save(update_fields=fields)
+
+    def mutate(row):
+        # 32e: «пусто» — у свежей строки: пока обходили сайт, владелец мог ввести свои данные
+        fields.extend(name for name in found if not getattr(row, name))
+        if not fields:
+            return config_write.SKIP
+        for name in fields:
+            setattr(row, name, found[name])
+
+    if config_write.update_config(tenant, mutate):
         notes.append(f"legal fields set: {', '.join(fields)}")
     return notes
 
