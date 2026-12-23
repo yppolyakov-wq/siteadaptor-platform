@@ -2,14 +2,17 @@
 
 Нетерпимый к ошибке колбэк `on_commit` бросает — вьюха отвечает 500, а остальные постановки из очереди
 теряются. Поэтому терпимы должны быть ВСЕ постановки пути: товар, правка акции, переход статуса,
-каналы, цена номера. Брокер подменён в `Task.apply_async` — общей точке `.delay` и `.apply_async`."""
+каналы, цена номера.
+
+Брокер подменён в `Celery.send_task`, ниже `.delay` и `.apply_async`: чужой `monkeypatch` задачи при откате
+оставляет `apply_async` на её экземпляре, и подмена `Task.apply_async` туда уже не доходит."""
 
 import logging
 from types import SimpleNamespace
 
 import pytest
-from celery.app.task import Task
-from django.db import connection
+from celery import Celery
+from django.db import connection, connections
 
 from apps.promotions import quick
 from apps.promotions.models import Promotion
@@ -38,8 +41,8 @@ class Broker:
         self.down = None
         self.sent = []
 
-    def send(self, task, args=None, kwargs=None, **options):
-        call = (task.name.rsplit(".", 1)[-1], str((kwargs or {}).get("dedupe_key")))
+    def send(self, name, args=None, kwargs=None, **options):
+        call = (name.rsplit(".", 1)[-1], str((kwargs or {}).get("dedupe_key")))
         self.sent.append(call)
         if self.down == "all" or (self.down and self.matches(call, self.down)):
             raise ConnectionError("broker down")
@@ -55,7 +58,7 @@ class Broker:
 @pytest.fixture
 def broker(monkeypatch):
     fake = Broker()
-    monkeypatch.setattr(Task, "apply_async", lambda task, *a, **kw: fake.send(task, *a, **kw))
+    monkeypatch.setattr(Celery, "send_task", lambda app, *a, **kw: fake.send(*a, **kw))
     return fake
 
 
@@ -77,13 +80,14 @@ def shop(broker, settings, django_user_model):
 def hooks(monkeypatch):
     """Все колбэки `on_commit`, поставленные за тест: (функция, терпима ли к ошибке)."""
     seen = []
-    real = connection.on_commit
+    db = connections["default"]  # не прокси: test_connection_patch_guard
+    real = db.on_commit
 
     def on_commit(func, robust=False):
         seen.append((func.__qualname__, robust))
         return real(func, robust)
 
-    monkeypatch.setattr(connection, "on_commit", on_commit)
+    monkeypatch.setattr(db, "on_commit", on_commit)
     return seen
 
 

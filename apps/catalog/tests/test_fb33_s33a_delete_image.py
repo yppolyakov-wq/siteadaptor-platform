@@ -8,7 +8,14 @@ import logging
 import pytest
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
-from django.db import DatabaseError, InterfaceError, OperationalError, connection, transaction
+from django.db import (
+    DatabaseError,
+    InterfaceError,
+    OperationalError,
+    connection,
+    connections,
+    transaction,
+)
 
 from apps.catalog import images
 from apps.core.models import MediaAsset
@@ -68,7 +75,7 @@ def test_lost_connection_keeps_the_file(photo, caplog, monkeypatch, error):
         raise error("connection is closed")
 
     with monkeypatch.context() as m:
-        m.setattr(connection, "savepoint", lost)
+        m.setattr(connections["default"], "savepoint", lost)
         images.delete_stored_image({"path": photo})
     assert default_storage.exists(photo)
     assert "kept" in _only_error(caplog)
@@ -84,7 +91,7 @@ def test_failure_after_the_file_is_gone_is_not_reported_as_kept(photo, caplog, m
         real(sid)
 
     with monkeypatch.context() as m:
-        m.setattr(connection, "savepoint_commit", commit)
+        m.setattr(connections["default"], "savepoint_commit", commit)
         images.delete_stored_image({"path": photo})
     assert not default_storage.exists(photo)
     message = _only_error(caplog)
