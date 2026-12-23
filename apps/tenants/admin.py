@@ -66,7 +66,7 @@ class TenantAdminForm(forms.ModelForm):
         return cleaned
 
     def _overtaken(self) -> list[str]:
-        """Поля оплаты, которые изменил оператор, а строка базы с открытия страницы уже другая.
+        """Поля оплаты, которые изменил оператор, если оплата в строке базы с открытия страницы уже другая.
 
         Строка читается под блокировкой: админка держит POST одной транзакцией, и вебхук ждёт её
         конца — между сверкой и записью оплата не проходит."""
@@ -78,11 +78,14 @@ class TenantAdminForm(forms.ModelForm):
             return touched
         # `initial` новой формы — ровно то, что страница показала бы сейчас (без микросекунд)
         fresh = type(self)(instance=row)
-        return [
-            n
-            for n in touched
-            if self.fields[n].has_changed(fresh[n].initial, self[n].opening_value())
-        ]
+        # 33-BR: сверяются все поля оплаты, а не только тронутые: продление меняет одну дату, а решение
+        # оператора о статусе принято по странице без него
+        moved = any(
+            self.fields[n].has_changed(fresh[n].initial, self[n].opening_value())
+            for n in self.PAYMENT_FIELDS
+            if n in self.fields
+        )
+        return touched if moved else []
 
 
 @admin.register(Tenant)
