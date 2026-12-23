@@ -92,3 +92,12 @@ def test_scrolling_steps_leave_room_for_the_current_ring():
     steps = (STOREFRONT / "_funnel_steps.html").read_text(encoding="utf-8")
     nav = steps.split('<nav class="', 1)[1].split('"')[0].split()
     assert "overflow-x-auto" in nav and "p-1" in nav
+
+
+def test_table_times_are_a_grid_beside_an_equally_wide_calendar():
+    """Слово владельца: календарь был мал, а время тянулось одной строкой во всю ширину."""
+    box = (STOREFRONT / "_booking_slots_box.html").read_text(encoding="utf-8")
+    assert "lg:grid-cols-[minmax(0,32rem)_minmax(0,32rem)]" in box
+    assert "with cal_wide=True" in box
+    times = box[: box.index("data-slot-grid")].rsplit('<div class="', 1)[1]
+    assert times.startswith("grid ") and "flex-wrap" not in times
