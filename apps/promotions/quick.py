@@ -495,16 +495,21 @@ def initial_for_product(product) -> dict:
 def copy_images(source) -> list[dict]:
     """Копии ВСЕХ фото акции отдельными файлами (удаление у одной не трогает другую).
 
-    Порядок прежний, главное — первое; битый/пропавший файл пропускается."""
+    Битый/пропавший файл пропускается."""
+    return copy_refs(source.images) if source is not None else []
+
+
+def copy_refs(refs, *, strict: bool = False) -> list[dict]:
+    """Копии фото по их ссылкам: порядок прежний, главное — первое.
+
+    ``strict`` (33c): копия не удалась — уже сделанные убираются, ошибка идёт наружу."""
     from django.core.files.base import ContentFile
     from django.core.files.storage import default_storage
 
     from apps.catalog.images import save_product_image
 
-    if source is None:
-        return []
     images = sorted(
-        (i for i in (source.images or []) if isinstance(i, dict) and i.get("path")),
+        (i for i in (refs or []) if isinstance(i, dict) and i.get("path")),
         key=lambda i: (not i.get("is_primary"), i.get("sort_order", 0)),
     )
     copies: list[dict] = []
@@ -519,6 +524,9 @@ def copy_images(source) -> list[dict]:
                 )
             )
         except Exception:  # noqa: BLE001 — нет файла/битый — без этого фото
+            if strict:
+                drop_files(copies)
+                raise
             continue
     return copies
 
