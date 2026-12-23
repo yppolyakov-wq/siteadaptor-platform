@@ -293,7 +293,61 @@ A1–A3 и B1 можно выпускать сразу, не дожидаясь 
 7. Приёмка — замер краёв всех типов страниц на 1920/2560/1440/390 (hotel, friseur, online_shop, портал
    Solingen и один тематический) и скриншоты до/после владельцу. В `main` не сводить без «своди».
 
-## 9. Передача (сессия остановлена по потолку контекста)
+## 10. Передача A1–A2, вторая сессия (2026-12-23): кода нет, разведка готова
+
+**Состояние.** Потолок 200 тыс. пройден на разведке: шаблоны прочитаны целиком (≈ 100 тыс. токенов),
+код, замок и замеры «до» не начаты. Шаблоны из списка ниже заново целиком **не читать** — решения здесь.
+Перед входом в срез — `--slice`-порядок из скилла `sa-increment`; витрина и порталы лучше двумя сессиями.
+
+### Проект решения (не проверен кодом)
+- **Рамка страницы — ширина сайта, поля формы — нет.** Внешняя обёртка теряет `max-w-*` и `mx-auto`,
+  белая карточка занимает всю ширину. Вместо обёртки — один класс в `static/src/app.css`:
+  `.sf-lane > * { max-width: 42rem }` (содержимое карточки от левого края, края карточки — по шапке).
+- `cb-box` внутри блоков несёт ещё и `px-4`: снять только ширину мало, край останется на 16 px внутри
+  шапки. Прежде чем снимать — посмотреть правила `cb-box` и `data-detail-layout` в `app.css`.
+- Шапка, `main` и подвал витрины уже берут один класс и одинаковые `px-4`, их края совпадают.
+
+| Что сделать | Шаблоны `templates/storefront/` |
+|---|---|
+| Снять обёртку, карточке `sf-lane` | `gift_voucher`, `gift_voucher_ok`, `stay_cancel`, `stay_confirmation`, `stay_checkin`, `booking_confirmation`, `order_confirmation`, `event_confirmation`, `event_cancel`, `event_participants`, `confirmation_preview`, `termin_manage`, `newsletter`, `newsletter_preferences`, `withdrawal_form`, `auftrag_status` |
+| Снять обёртку; таблица на всю ширину, ограничить только `<form>` | `angebot`, `offer` |
+| Снять обёртку, содержимое на всю ширину | `loyalty`, `finder`, `event_calendar`, `lehrer_index`, `lehrer_detail`, `stay_hausordnung`, `_blog_more`, `message_thread` |
+| Снять обёртку, текст по центру оставить (`sf-lane` не нужен) | `coupon`, `not_found`, `unsubscribed`, `assistant_confirm`, `promotion_ended` |
+| Снять `max-w-5xl` у сетки «форма + визитка» и `max-w-2xl` у заголовка, вступления, сообщений и зоны; без визитки — тоже вся ширина | `anfrage`, `_anfrage_form`, `message_contact` |
+| Блок `listing_width` — пустой | `event_index`, `tour_index` |
+| Поиск дат на всю ширину | `stay_index` (форма), `sections/_stay_search` |
+| Каркас: снять `max-w-5xl mx-auto` и `max-w-3xl` у тела | `detail` |
+
+- **Кандидаты в исключения замка** (решить при коде): тексты внутри баннера и обложки (`sections/_hero*`,
+  `promo_group/_header`), `_embed_base` (виджет на чужом сайте), календарь и выбор времени
+  (`_booking_calendar`, `_booking_slots_box`, `_service_slots_box`, `_buybox_service_form`), видео в `sections/_gallery`,
+  поле `sections/_block_site_search`.
+- **Не прочитано:** `sections/_block_*`, `_about`, `_anfrage`, `_message`, `_reviews`, `_testimonials`; правовые
+  страницы (почему прижаты влево), «Über uns», запись блога, вход клиента (`templates/konto`, `templates/account`).
+
+### Ширина и настройка
+- `siteconfig.py:3364` (`PAGE_WIDTHS`, `PAGE_WIDTH_CLASSES`), `core/context.py:693`, `core/design_page.py:100`,
+  `templates/tenant/design.html:115`, safelist `tailwind.config.js:29`. Для 1760 px нужен класс `max-w-[1760px]` в safelist.
+- `full` в конфиге сохраняется при пересохранении, если `<option>` «Sehr breit» для него несёт `value="full"`;
+  иначе форма молча перепишет его в `xwide` (по смыслу то же, но проверить замком).
+- Замки, которые поменяются: `apps/tenants/tests/test_flt3_page_width.py` (дефолт `max-w-none`, счёт вхождений),
+  `apps/core/tests/test_stu12_design_screen.py:214`. `max-w-none` в `test_price_list.py` — про прайс, не трогать.
+
+### Порталы
+- `templates/aggregator/portal_base.html`: шапка `w-full`, `main` без ограничения, поля `px-4 md:px-6 lg:px-10`;
+  подвал — `_portal_footer.html`, меню — `_portal_menu.html` (не прочитаны).
+- `templates/aggregator/_base.html` (`/entdecken/`): шапка и подвал `max-w-none`, `main` — блок `main_width`
+  с `max-w-5xl`; `index`, `listing`, `search` перекрывают его на `max-w-none`.
+- Внутри страниц свои ширины: `follow*`, `report`, `finder`, `portal_login`, `portal_account`, `portal_check_inbox`,
+  `portal_link_invalid`. Класс ширины брать из `siteconfig.PAGE_WIDTH_CLASSES[""]`, не писать вторую копию.
+- Замок прежнего решения «портал на всю ширину» (PH-11), вероятно, в `test_portal_feedback_1109.py` — проверить.
+
+### Стенд
+- В этом контейнере шёл посев в базу `platform_fb34_stand` (киты из списка ниже); завершение не проверено,
+  в новом контейнере сеять заново. Портал Solingen и тематический в посев не входили.
+- `npm ci` нужен до `npm run build:css`.
+
+## 9. Передача (первая сессия остановлена по потолку контекста)
 
 - Правило «анализ и проверка без потолка сессии» сделано в этой же ветке — T-71.
 - Сделано: реестры, матрица отличий, покрытие демо, карта ширин по шаблонам и замером, листы скриншотов
