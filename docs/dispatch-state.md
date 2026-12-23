@@ -836,3 +836,4 @@
 - Клон неглубокий: при «unrelated histories» — `git fetch --deepen=300 origin <ветка>`.
 - НЕ ПРОВЕРЕНО: дефект 1 тестов — предположение A1; HIGH 1–6 planner — по чтению кода; `cleanup-cblock-orphans` остаётся выключенной.
 - РАСХОД: №18 ≈ 2,69 $ на 12:40Z; 33-0, 33-0R, 33-A1 не сняты (get_session чужих сессий сумму не показал).
+- Создан №18.1 `session_01L61ZS4nwjRdftH8zvppB8y` (https://claude.ai/code/session_01L61ZS4nwjRdftH8zvppB8y). Отчёт 33-A1 дошёл до №18, нового сверх передачи в нём нет. №18 в эту ветку больше не пишет.
