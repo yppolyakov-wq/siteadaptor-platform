@@ -218,13 +218,18 @@ def test_outer_rollback_keeps_the_file(place, django_capture_on_commit_callbacks
     assert default_storage.exists(place.refs[1]["path"])
 
 
+def _locks(sql, model) -> bool:
+    """Запрос блокирует строки `model` — полной блокировкой или без ключа (33-CR)."""
+    return model._meta.db_table in sql and ("FOR UPDATE" in sql or "FOR NO KEY UPDATE" in sql)
+
+
 def _neighbour(obj, refs, done):
-    """Соседняя вкладка пишет `refs` в миг запроса `FOR UPDATE` (ровно то, чего он ждёт у настоящей);
+    """Соседняя вкладка пишет `refs` в миг запроса с блокировкой (ровно то, чего он ждёт у настоящей);
     без блокировки она не напишет вовсе, `done` пуст, и тест красный."""
     model, pk = type(obj), obj.pk
 
     def wrapper(execute, sql, params, many, context):
-        if "FOR UPDATE" in sql and model._meta.db_table in sql and not done:
+        if _locks(sql, model) and not done:
             done.append(sql)
             model.objects.filter(pk=pk).update(**{_field(model): refs})
         return execute(sql, params, many, context)
