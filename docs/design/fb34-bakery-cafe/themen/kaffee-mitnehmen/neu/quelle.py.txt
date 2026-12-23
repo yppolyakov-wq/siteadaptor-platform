@@ -1,0 +1,70 @@
+exec(open("/home/user/siteadaptor-platform/docs/design/fb34-bakery-cafe/basis.py.txt").read())
+# Kaffee zum Mitnehmen, neuer Anfang: EIN Becher, gezeichnet, gefüllt mit dem gewählten Getränk; EIN Knopf. Drei Farben zur Wahl.
+# Heute: Dienstag, 9. März 2027, 7:58 Uhr.
+FARBEN = {"1-koralle": "--i:#3b1a14;--m:#7d544a;--r:#c8371b;--p:#ffe6dc;--y:#ff9d80;--g:#fff4ef;--rt:#fff",
+          "2-zitrone": "--i:#2b2410;--m:#6b6034;--r:#2b2410;--p:#ffe873;--y:#ffd400;--g:#fffbe0;--rt:#ffe873",
+          "3-kobalt": "--i:#14204d;--m:#53608f;--r:#2646e0;--p:#e2e9ff;--y:#a9bdff;--g:#f3f6ff;--rt:#fff"}
+STIL = """<style>h1{font-size:104px;line-height:.98;letter-spacing:-.035em}h2{font-size:52px;letter-spacing:-.03em}h3{font-size:22px}p{text-wrap:pretty}a{color:var(--r);font-weight:650;text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:2px}
+.b{display:inline-flex;align-items:center;justify-content:center;gap:12px;height:54px;padding:0 24px;border-radius:27px;background:var(--r);color:var(--rt);font-weight:650;white-space:nowrap}.b.wt{background:#fff;color:var(--i)}.lg{font-size:32px;color:var(--r);white-space:nowrap}
+.nv{display:flex;gap:4px}.nv span{height:44px;display:flex;align-items:center;padding:0 16px;font-weight:600;white-space:nowrap}
+.li{display:flex;align-items:center;gap:20px;min-height:92px;padding:0 24px 0 18px;border-radius:46px}.li .n{font-size:38px;flex:1;letter-spacing:-.025em}.li .pr{font-size:20px}.li.on{background:#fff}.li:not(.on) .n{opacity:.78}
+.held{display:grid;grid-template-columns:minmax(0,560px) 380px minmax(0,1fr);gap:44px;align-items:center;min-height:760px}
+.bar{display:none}.ft{margin-top:120px;background:var(--p);padding:56px 0 44px}
+@media(max-width:500px){h1{font-size:54px}h2{font-size:36px}.held{display:block;min-height:0}.li{min-height:62px;padding:0 18px 0 10px;border-radius:31px;gap:12px}.li .n{font-size:23px}.li .pr{font-size:17px}.nv{overflow:hidden;padding-left:4px}.nv span{padding:0 12px}.lg{font-size:26px}.ft{margin-top:72px;padding:44px 0 120px}
+.bar{display:block;position:fixed;left:0;right:0;bottom:0;background:#fff;padding:10px 16px 14px;box-shadow:0 -8px 30px #0002;z-index:5}.bar .b{width:100%;height:62px;border-radius:31px;justify-content:space-between;font-size:18px}}</style>"""
+# Schichten von oben nach unten: (Anteil, Farbe)
+ES, KA, MI, SC, MK = "#4b2618", "#6b3a22", "#f3dcc0", "#fffaf1", "#b97b4d"
+G = [("Cappuccino", "3,40 €", [(.3, SC), (.34, MI), (.36, ES)]), ("Filterkaffee", "2,60 €", [(1, KA)]), ("Latte macchiato", "3,90 €", [(.2, SC), (.22, MK), (.58, MI)]),
+     ("Cold Brew", "4,20 €", [(1, "#5a2d18")]), ("Heiße Schokolade", "3,90 €", [(.18, SC), (.82, "#7a3f27")])]
+
+
+def becher(schichten, name="", deckel=True, eis=False, text=True):
+    """Durchsichtiger Becher 300×440; innen y 84…420, oben breit, unten schmal."""
+    k = f"k{abs(hash(str(schichten) + name + str(deckel))) % 10**7}"
+    y, r = 96.0, ""
+    for a, f in schichten:
+        h = 326 * a
+        r += f"<rect x='0' y='{y:.1f}' width='300' height='{h + 1:.1f}' fill='{f}'/>"
+        y += h
+    if eis:
+        r += "".join(f"<rect x='{x}' y='{yy}' width='58' height='58' rx='12' fill='#fff' opacity='.34' transform='rotate({w} {x + 29} {yy + 29})'/>" for x, yy, w in ((78, 112, 14), (150, 128, -18), (104, 186, -8), (168, 204, 22)))
+    s = f"<svg viewBox='0 0 300 440' style='width:100%;display:block;overflow:visible'><defs><clipPath id='{k}'><path d='M36 84H264L238 408Q237 420 225 420H75Q63 420 62 408Z'/></clipPath></defs><g clip-path='url(#{k})'><rect width='300' height='440' fill='#ffffff'/>{r}<path d='M56 84L80 420H104L84 84Z' fill='#fff' opacity='.28'/></g><path d='M36 84H264L238 408Q237 420 225 420H75Q63 420 62 408Z' fill='none' stroke='var(--i)' stroke-width='5' stroke-linejoin='round'/>"
+    if deckel:
+        s += "<path d='M24 84Q24 62 42 62H258Q276 62 276 84Z' fill='#fff' stroke='var(--i)' stroke-width='5' stroke-linejoin='round'/><path d='M52 62L60 34Q62 26 72 26H228Q238 26 240 34L248 62Z' fill='#fff' stroke='var(--i)' stroke-width='5' stroke-linejoin='round'/><rect x='196' y='34' width='26' height='9' rx='4.5' fill='var(--i)'/>"
+    if name:
+        s += f"<path d='M52 262H248L243 330H57Z' fill='var(--y)' stroke='var(--i)' stroke-width='5' stroke-linejoin='round'/><text x='150' y='308' text-anchor='middle' font-family='Nunito' font-weight='800' font-size='36' fill='var(--i)'>{name}</text>"
+    return s + "</svg>"
+
+
+NV = ["Karte", "Gebäck", "Bohnen", "So finden Sie uns"]
+def head(): return f"<div class='w fl sp' style='height:96px'><div class='fl' style='gap:18px'><span class='b wt'>{sv('m')}Menü</span><span class='lg'>Kaffeebar Milo</span></div><div class='nv de'>{''.join(f'<span>{x}</span>' for x in NV)}</div><span class='de b wt'>{sv('t')}offen bis 17 Uhr</span></div><div class='mo'><div class='nv' style='padding-bottom:8px'>{''.join(f'<span>{x}</span>' for x in NV)}</div></div>"
+def zeile(i, x): return f"<div class='li {'on' if i == 0 else ''}'><span style='width:44px;flex:none'>{becher(x[2], deckel=False, eis=x[0] == 'Cold Brew')}</span><span class='n'>{x[0]}</span><span class='pr'>{x[1]}</span></div>"
+
+
+SU = [("Croissant", "2,20 €", "markt-croissant", "60% 60%", (1.35, "62% 70%")), ("Zimtschnecke", "3,20 €", "vegan-cinnamon-roll", "50% 70%", (1.2, "55% 80%")), ("Nusskugel", "1,90 €", "energy-balls", "40% 60%", (1.1, "40% 70%")), ("Apfelkuchen", "3,80 €", "apple-strudel", "50% 60%", None)]
+stempel = "".join(f"<span>{becher([(1, 'var(--r)')] if i < 7 else [(1, '#fff')], deckel=False)}</span>" for i in range(10))
+liste = "".join(zeile(i, x) for i, x in enumerate(G))
+home = f"""<div style='background:var(--p)'>{head()}<div class='w'><div class='held' style='padding-bottom:56px'><div style='padding:20px 0'><h1>Kaffee in sieben Minuten</h1><p style='font-size:22px;margin:24px 0 30px;max-width:460px'>Antippen, losgehen, im Vorbeigehen mitnehmen.</p><div class='de'><span class='b' style='height:76px;border-radius:38px;font-size:22px;padding:0 34px'>Für 8:05 Uhr bestellen</span><p style='margin-top:20px'>Klein, mit Kuhmilch. <a>Anders bitte</a></p></div></div>
+<div class='gb'><div style='max-width:380px;margin:0 auto'>{becher(G[0][2], 'Jonna')}</div></div><div class='ls' style='display:grid;gap:4px'>{liste}</div></div></div></div>
+<style>@media(max-width:500px){{.gb{{width:216px;margin:0 auto 26px}}.held{{padding-bottom:36px!important}}.held p{{font-size:18px!important;margin:14px 0 18px!important}}.su{{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:20px 14px!important}}.st{{grid-template-columns:repeat(5,minmax(0,1fr))!important}}}}</style>
+<div class='w sec'><div class='fl sp' style='align-items:baseline;flex-wrap:wrap;margin-bottom:26px'><h2>Und in die andere Hand?</h2><span class='mu'>Kommt mit in dieselbe Tüte.</span></div><div class='g su' style='grid-template-columns:repeat(4,minmax(0,1fr));gap:24px'>{''.join(f"<div><div class='p' style='height:min(260px,40vw);border-radius:32px'>{im(f, p, z)}</div><div class='fl sp' style='margin-top:14px;gap:8px'><span style='line-height:1.35'><b>{n}</b><br><span class='pr'>{c}</span></span><span style='width:48px;height:48px;border-radius:24px;background:var(--p);display:grid;place-items:center;flex:none'>{sv('p')}</span></div></div>" for n, c, f, p, z in SU)}</div></div>
+<div class='sec'><div style='background:var(--p);padding:min(76px,12vw) 0'><div class='w g g1' style='grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:72px;align-items:center'><div><h2>Drei noch, dann einer gratis</h2><p style='margin-top:14px;font-size:19px;max-width:440px'>Im eigenen Becher kostet jeder Kaffee 20&nbsp;Cent weniger. Der Pfandbecher bringt Ihnen 1&nbsp;€ zurück.</p></div><div class='st' style='display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:14px 12px'>{stempel}</div></div></div></div>
+<div class='w sec'><div class='g g1' style='grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) auto;align-items:center;gap:40px'><div><h2>Am Bahnhof 2, Haan</h2><p style='margin-top:10px;font-size:19px'>Drei Minuten bis Gleis 1. Bestelltes steht links im Regal, mit Ihrem Namen.</p></div><div class='g' style='grid-template-columns:auto 1fr;gap:4px 24px'><b>Mo bis Fr</b><span>6:30–17 Uhr</span><b>Samstag</b><span>8–14 Uhr</span><b>Sonntag</b><span>geschlossen</span></div><span class='b'>{sv('o')}Weg zu uns</span></div></div>
+<div class='ft'><div class='w fl sp' style='flex-wrap:wrap;gap:24px'><span><span class='lg'>Kaffeebar Milo</span><br>Am Bahnhof 2, 42781 Haan, 02129 555 01 18</span><span class='fl' style='gap:26px;flex-wrap:wrap'><span>Allergene</span><span>Impressum</span><span>Datenschutz</span><span>AGB und Widerruf</span></span></div><div class='w'><p class='sm mu' style='margin-top:26px'>Alle Preise inklusive Mehrwertsteuer. Cappuccino enthält Milch.</p></div></div><div class='bar'><span class='b'><span>Für 8:05 Uhr bestellen</span><span>3,40 €</span></span></div>"""
+if __name__ == "__main__":
+    from playwright.sync_api import sync_playwright
+    O, T = f"{S}/themen/kaffee-mitnehmen/neu", "/tmp/fb34-bakery-cafe/neu"
+    os.makedirs(T, exist_ok=True)
+    with sync_playwright() as p:
+        b = p.chromium.launch(executable_path="/opt/pw-browsers/chromium")
+        for n, f in FARBEN.items():
+            css = basis_css("Nunito", "nunito-latin-800", 800, f) + STIL
+            g = _go(b, T, n, HD + css + home, 1600, 1000)
+            print(n, g.evaluate(PRUEF))
+            g.screenshot(path=f"{O}/{n}.jpg", type="jpeg", quality=82, full_page=True)
+            g = _go(b, T, n + "-m", HD + css + home, 390, 844)
+            print(n, g.evaluate(PRUEF))
+            g.set_viewport_size({"width": 390, "height": 1700})
+            g.screenshot(path=f"{T}/{n}-m.jpg", type="jpeg", quality=88)
+        x = "".join(f"<img style='width:390px;height:auto;border-radius:36px;border:9px solid #ddd;box-sizing:content-box' src='file://{T}/{n}-m.jpg'>" for n in FARBEN)
+        _go(b, T, "h", f"<body style='margin:40px;background:#f8f8fa;display:flex;gap:40px;align-items:flex-start'>{x}", 1384, 600).screenshot(path=f"{O}/4-handy.jpg", type="jpeg", quality=82, full_page=True)
