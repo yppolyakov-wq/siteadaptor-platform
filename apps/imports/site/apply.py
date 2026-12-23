@@ -330,8 +330,9 @@ def _confirm(item, *, deactivate: bool) -> bool:
 
 def apply_profile(run, tenant, fields) -> list:
     """Профиль бизнеса: только выбранные поля; пустые поля тенанта — по умолчанию.
-    Пишется в свежую строку тенанта и только выбранные колонки (W6: request.tenant —
-    снимок начала запроса)."""
+    Пишется в свежую строку тенанта под блокировкой и только выбранные колонки (W6:
+    request.tenant — снимок начала запроса)."""
+    from apps.core import config_write
     from apps.tenants.models import Tenant
 
     from . import verify
@@ -339,8 +340,8 @@ def apply_profile(run, tenant, fields) -> list:
     if not verify.is_verified(run):
         return []
     profile = run.profile or {}
-    fresh = (Tenant.objects.filter(pk=tenant.pk).first() if tenant.pk else None) or tenant
-    changed = []
+    about = None
+    values = {}
     mapping = {"phone": "contact_phone", "address": "address",
                "opening_hours_structured": "opening_hours_structured"}  # fmt: skip
     for key in fields:
@@ -348,10 +349,7 @@ def apply_profile(run, tenant, fields) -> list:
         if not value or key not in PROFILE_FIELDS:
             continue
         if key == "description":
-            config = dict(fresh.site_config or {})
-            config["about_text"] = structured.plain(value, structured.DESC_MAX)
-            fresh.site_config = config
-            changed.append("site_config")
+            about = structured.plain(value, structured.DESC_MAX)
             continue
         attr = mapping[key]
         if attr == "contact_phone":
@@ -360,14 +358,18 @@ def apply_profile(run, tenant, fields) -> list:
             value = structured.plain(value, 300)
         elif not isinstance(value, dict):
             continue
-        setattr(fresh, attr, value)
-        changed.append(attr)
-    if changed:
-        fresh.save(update_fields=sorted(set(changed)))
-        if fresh is not tenant:
-            for attr in set(changed):
-                setattr(tenant, attr, getattr(fresh, attr))
-    return changed
+        values[attr] = value
+    if about is None and not values:
+        return []
+
+    def mutate(row):
+        if about is not None:
+            row.site_config["about_text"] = about
+        for name, value in values.items():
+            setattr(row, name, value)
+
+    config_write.update_config(tenant, mutate)
+    return [*(["site_config"] if about is not None else []), *values]
 
 
 def _enqueue_images(schema, run_id):

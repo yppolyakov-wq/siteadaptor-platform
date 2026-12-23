@@ -498,19 +498,20 @@ def _can_eintrag(tenant, run) -> bool:
 
 def _enable_eintrag(tenant) -> None:
     """Профиль «eintrag» — точечной записью свежего конфига, затем пересинхронизация
-    каталога города: листинги сразу ведут на сайт владельца (не ждут ночной сверки)."""
+    каталога города: листинги сразу ведут на сайт владельца (не ждут ночной сверки).
+    Лёгкий профиль уже выбран в соседней вкладке (`_can_eintrag` судил по запросу) — цел."""
     from django.db import connection, transaction
 
     from apps.aggregator.tasks import reconcile_city_catalog
-    from apps.core import storefront_profile
-    from apps.tenants.models import Tenant
+    from apps.core import config_write, storefront_profile
 
-    fresh = (Tenant.objects.filter(pk=tenant.pk).first() if tenant.pk else None) or tenant
-    config = dict(fresh.site_config or {})
-    config["profile"] = storefront_profile.EINTRAG
-    fresh.site_config = config
-    fresh.save(update_fields=["site_config"])
-    tenant.site_config = config
+    def mutate(row):
+        if storefront_profile.is_aktionen(row):
+            return config_write.SKIP
+        row.site_config["profile"] = storefront_profile.EINTRAG
+
+    if not config_write.update_config(tenant, mutate):
+        return
     schema = connection.schema_name
     transaction.on_commit(
         lambda: reconcile_city_catalog.delay(

@@ -33,6 +33,8 @@ from django.core.files.base import ContentFile
 from django.db import transaction
 from django.urls import NoReverseMatch, reverse
 
+from apps.core import config_write
+
 logger = logging.getLogger(__name__)
 
 IMAGE_TYPES = ("image/jpeg", "image/png", "image/webp", "image/gif")
@@ -1003,62 +1005,16 @@ def apply_legal(tenant, site: ScrapedSite) -> list:
 
 def apply_about(tenant, site: ScrapedSite) -> bool:
     """«Über uns» в ``site_config.about_text``, только если у бизнеса пусто."""
-    about = html_to_text(site.pages.get("about", ""))
-    config = dict(tenant.site_config or {})
-    if not about or (config.get("about_text") or "").strip():
+    about = html_to_text(site.pages.get("about", ""))[:5000]
+    if not about:
         return False
-    config["about_text"] = about[:5000]
-    tenant.site_config = config
-    tenant.save(update_fields=["site_config"])
-    return True
 
+    def mutate(row):
+        if (row.site_config.get("about_text") or "").strip():
+            return config_write.SKIP
+        row.site_config["about_text"] = about
 
-def _save_design_config(tenant, base: dict, config: dict) -> None:
-    """FB-33 S2 (19-cscart-lock): записать в ``site_config`` только ключи верхнего уровня,
-    которые перенос изменил, — поверх СВЕЖЕГО конфига под блокировкой ``Tenant``. Сеть
-    картинок идёт долго; без этого правка владельца, сохранённая за это время, терялась."""
-    from apps.tenants.models import Tenant
-
-    changed = {k: v for k, v in config.items() if base.get(k, _MISSING) != v}
-    removed = [k for k in base if k not in config]
-    with transaction.atomic():
-        locked = Tenant.objects.select_for_update().filter(pk=tenant.pk).first()
-        if locked is None:
-            return
-        merged = dict(locked.site_config or {})
-        if "page_blocks" in changed:
-            changed["page_blocks"] = _merge_page_blocks(
-                base.get("page_blocks"), changed["page_blocks"], merged.get("page_blocks")
-            )
-        merged.update(changed)
-        for k in removed:
-            merged.pop(k, None)
-        if merged != (locked.site_config or {}):
-            locked.site_config = merged
-            locked.save(update_fields=["site_config"])
-        tenant.site_config = merged
-
-
-def _merge_page_blocks(base, ours, fresh) -> dict:
-    """Ревью S2: `apply_pages` пересобирает весь `page_blocks`, поэтому сливаем по хостам —
-    поверх свежих блоков только хосты, которые перенос изменил (сверка с нормализованной
-    базой: нормализация сама по себе хост не «меняет»). Хост, изменённый и переносом, и
-    владельцем за время переноса, — побеждает перенос."""
-    from apps.tenants import siteconfig
-
-    base = siteconfig.normalize_page_blocks(base if isinstance(base, dict) else {})
-    ours = ours if isinstance(ours, dict) else {}
-    out = dict(fresh) if isinstance(fresh, dict) else {}
-    for host, rows in ours.items():
-        if base.get(host, _MISSING) != rows:
-            out[host] = rows
-    for host in base:
-        if host not in ours:
-            out.pop(host, None)
-    return siteconfig.normalize_page_blocks(out)
-
-
-_MISSING = object()
+    return config_write.update_config(tenant, mutate)
 
 
 # --- M21.3: перенос главной и визуала --------------------------------------------------
@@ -1391,15 +1347,38 @@ def _is_legacy_text_block(block, legacy_text: str) -> bool:
 def apply_pages(site: ScrapedSite, config: dict, *, fetch_image=None, refresh=False) -> list:
     """Создать свои страницы из страниц старого магазина (только если их ещё нет) и
     снять прежние текстовые блоки этих страниц с «Über uns». ``config`` правится на
-    месте — его сохраняет вызывающий (apply_design)."""
-    from apps.core import content_pages
-    from apps.core.models import ContentPage
+    месте — его сохраняет вызывающий."""
+    notes, moved = _create_pages(site, fetch_image=fetch_image, refresh=refresh)
+    return notes + _drop_moved_texts(config, moved)
+
+
+def _drop_moved_texts(config: dict, moved: list) -> list:
+    """Снять с «Über uns» тексты, переехавшие на свои страницы (`moved` — пары «заголовок,
+    текст»); остальные блоки страницы целы. ``config`` правится на месте, без сети."""
     from apps.tenants import siteconfig
 
     notes = []
-    changed = False
     blocks = dict(config.get("page_blocks") or {})
     info = list(blocks.get("info") or [])
+    for title, legacy_text in moved:
+        before = len(info)
+        info = [b for b in info if not _is_legacy_text_block(b, legacy_text)]
+        if len(info) < before:
+            notes.append(f"about page: text block «{title}» moved to its own page")
+    if notes:
+        blocks["info"] = info
+        config["page_blocks"] = siteconfig.normalize_page_blocks(blocks)
+    return notes
+
+
+def _create_pages(site: ScrapedSite, *, fetch_image=None, refresh=False) -> tuple[list, list]:
+    """Свои страницы из страниц старого магазина, картинки — по сети. Вернуть заметки и
+    пары «заголовок, прежний текст» страниц, которые теперь есть (`_drop_moved_texts`)."""
+    from apps.core import content_pages
+    from apps.core.models import ContentPage
+
+    notes: list = []
+    moved: list = []
     for key, slug, fallback in PAGE_IMPORTS:
         raw = site.pages.get(key, "")
         if not raw:
@@ -1431,18 +1410,11 @@ def apply_pages(site: ScrapedSite, config: dict, *, fetch_image=None, refresh=Fa
                     f"page {slug}: {images - kept} of {images} images not transferred "
                     "(SVG, failed download or --no-images) — add them in Website › Seiten"
                 )
-        before = len(info)
-        info = [b for b in info if not _is_legacy_text_block(b, legacy_text)]
-        if len(info) < before:
-            changed = True
-            notes.append(f"about page: text block «{title}» moved to its own page")
+        moved.append((title, legacy_text))
         if key == "zahlung" and page.is_published:
             # STATIC_ROUTES вели старый адрес на «Über uns» — теперь на свою страницу.
             _redirect("/versand-de/", content_pages.page_url(page), ApplyStats())
-    if changed:
-        blocks["info"] = info
-        config["page_blocks"] = siteconfig.normalize_page_blocks(blocks)
-    return notes
+    return notes, moved
 
 
 def apply_design(
@@ -1452,7 +1424,10 @@ def apply_design(
     меню, логотип, фирменный цвет, контакты/часы, тексты Versand/Zahlung на «О нас».
 
     Пишет только пустое/невыбранное: повторный прогон не трогает правки владельца
-    (слайдер, секции и цвет — только пока слайдер пуст, т. е. до первой настройки)."""
+    (слайдер, секции и цвет — только пока слайдер пуст, т. е. до первой настройки).
+
+    FB-33 32b4: сначала всё долгое (фото, логотип, страницы), затем одна запись
+    (`_fill_design`): каждое «только если пусто» проверяется там по свежей строке бизнеса."""
     from apps.catalog.models import Category
     from apps.tenants import siteconfig
 
@@ -1460,10 +1435,13 @@ def apply_design(
     fetch_image = (fetch_image or _default_fetch_image) if with_images else None
     notes: list = []
     home = site.home or CsHome()
-    base = copy.deepcopy(tenant.site_config or {})
-    config = copy.deepcopy(base)
-    fresh = not siteconfig.normalize_heroes(config.get("heroes"))
-    fields: set = set()
+    old = tenant.site_config or {}
+    parts = DesignParts(
+        sections=copy.deepcopy(old.get("sections")),
+        primary_color=tenant.primary_color,
+        replace_menu=options.replace_menu,
+    )
+    fresh = not siteconfig.normalize_heroes(old.get("heroes"))
 
     # 1. Слайдер (только пока у бизнеса нет своих слайдов).
     if fresh and fetch_image:
@@ -1483,9 +1461,7 @@ def apply_design(
                     "button_url": options.hero_button_url if options.hero_button_label else "",
                 }
             )
-        if slides:
-            config["heroes"] = siteconfig.normalize_heroes(slides)
-            notes.append(f"hero slides: {len(slides)}")
+        parts.slides = siteconfig.normalize_heroes(slides)
 
     # 2. Плитки направлений → фото категорий (только у категорий без фото).
     if fetch_image:
@@ -1498,51 +1474,16 @@ def apply_design(
                 Category.objects.filter(pk=category.pk).update(images=[ref])
                 notes.append(f"category image: {category.slug}")
 
-    # 3. Порядок главной как на старом сайте (только при первом переносе).
-    if fresh and config.get("heroes"):
-        config["sections"] = siteconfig.normalize_sections(
-            [
-                {"key": "hero", "enabled": True},
-                {
-                    # 6 плиток направлений старой главной — 2 полных ряда по 3
-                    # (при 4 колонках неполный ряд прячется правилом «полных рядов»).
-                    "key": "categories",
-                    "enabled": True,
-                    "style": "wide",
-                    "layout": {"preset": "cols3"},
-                },
-                {"key": "products", "enabled": True, "source": "featured_first"},
-                {"key": "about", "enabled": True},
-                # Акций при переезде ещё нет — пустой блок «Keine Angebote» не показываем;
-                # владелец включит его вместе с первой акцией.
-                {"key": "promotions", "enabled": False},
-            ]
-        )
+    # 3. Меню.
+    parts.menu_nodes = _menu_nodes(home.menu)
 
-    # 4. Меню (только если владелец своё ещё не собирал).
-    if options.replace_menu or "menus" not in (tenant.site_config or {}):
-        nodes = _menu_nodes(home.menu)
-        if nodes:
-            nav = siteconfig.normalize(config)["nav"]
-            # Повтор с replace_menu меняет только пункты верхнего меню: нижнее меню,
-            # стиль и «липкость» шапки — настройки владельца, их не трогаем.
-            old = config.get("menus") if isinstance(config.get("menus"), dict) else {}
-            top = {**(old.get("top") or {}), "items": nodes}
-            bottom = old.get("bottom") or {"enabled": False, "items": []}
-            config["menus"] = siteconfig._normalize_menus({"top": top, "bottom": bottom}, nav)
-            _order_categories_by_menu(nodes)
-            notes.append(f"menu items: {len(nodes)}")
-            kept = _count_nodes(config["menus"]["top"]["items"])
-            if kept < _count_nodes(nodes):
-                notes.append(
-                    f"menu shortened: {kept} of {_count_nodes(nodes)} entries kept "
-                    "(max 3 levels, 20 items per level)"
-                )
+    # 4. M21.6: Versand / Zahlungsarten / Über uns — своими страницами (с картинками).
+    page_notes, parts.moved_texts = _create_pages(
+        site, fetch_image=fetch_image, refresh=options.refresh_pages
+    )
+    notes += page_notes
 
-    # 5. M21.6: Versand / Zahlungsarten / Über uns — своими страницами (с картинками).
-    notes += apply_pages(site, config, fetch_image=fetch_image, refresh=options.refresh_pages)
-
-    # 6. Логотип и фирменный цвет (цвет — из логотипа, только при первом переносе).
+    # 5. Логотип и фирменный цвет (цвет — из логотипа, только при первом переносе).
     if fetch_image and home.logo_url and not tenant.logo_url:
         got = None
         try:
@@ -1551,27 +1492,126 @@ def apply_design(
             logger.info("cscart logo skipped: %s", type(exc).__name__)
         ref = _save_image(home.logo_url, lambda _u: got) if got is not None and got.ok else None
         if ref:
-            tenant.logo_url = ref["url"]
-            fields.add("logo_url")
-            color = dominant_color(got.body) if fresh else ""
-            if color:
-                tenant.primary_color = color
-                fields.add("primary_color")
-                notes.append(f"brand color from logo: {color}")
+            parts.logo_url = ref["url"]
+            parts.logo_color = (dominant_color(got.body) or "") if fresh else ""
 
-    # 7. Контакты и часы работы из подвала (только пустые поля).
+    # 6. Контакты и часы работы из подвала.
     contacts = parse_contacts(home.footer_text)
-    for field_name, key in (("address", "address"), ("contact_phone", "phone"), ("city", "city")):
-        if contacts.get(key) and not getattr(tenant, field_name):
-            setattr(tenant, field_name, contacts[key])
-            fields.add(field_name)
-    hours = parse_hours(home.footer_text)
-    if hours and not tenant.opening_hours_structured:
-        tenant.opening_hours_structured = hours
-        fields.add("opening_hours_structured")
+    for name, key in (("address", "address"), ("contact_phone", "phone"), ("city", "city")):
+        parts.columns[name] = contacts.get(key)
+    parts.columns["opening_hours_structured"] = parse_hours(home.footer_text)
 
-    # 8. M21.5: вид как у старого магазина — фото целиком (круглые тарелки чая не
-    #    срезаются), логотип крупнее, подвал колонками. Только незаданное владельцем.
+    done = DesignDone()
+
+    def put_design(row):
+        before, columns = copy.deepcopy(row.site_config), _design_columns(row)
+        _fill_design(row, parts, done)
+        if row.site_config == before and _design_columns(row) == columns:
+            return config_write.SKIP
+
+    config_write.update_config(tenant, put_design)
+    notes += done.notes
+    if done.menu:
+        _order_categories_by_menu(parts.menu_nodes)
+    if done.slides:
+        # FB-29.2 S5: слайды переезда — записи библиотеки «Banner» (один раз; повторный
+        # прогон и правки владельца не трогает — см. `banners.import_legacy`).
+        from apps.core import banners
+
+        report = banners.import_legacy(tenant)
+        if report["created"]:
+            notes.append(f"banners in library: {report['created']}")
+    return notes
+
+
+#: столбцы бизнеса, которые перенос заполняет, если они пусты (цвет — из логотипа)
+DESIGN_COLUMNS = (
+    "logo_url",
+    "primary_color",
+    "address",
+    "contact_phone",
+    "city",
+    "opening_hours_structured",
+)
+
+
+@dataclass
+class DesignParts:
+    """Скачанное и разобранное до блокировки; `sections`, `primary_color` — каким перенос застал
+    бизнес: изменилось за время переноса — это выбор владельца."""
+
+    sections: object = None
+    primary_color: str = ""
+    replace_menu: bool = False
+    slides: list = field(default_factory=list)
+    menu_nodes: list = field(default_factory=list)
+    moved_texts: list = field(default_factory=list)
+    logo_url: str = ""
+    logo_color: str = ""
+    columns: dict = field(default_factory=dict)  # столбец бизнеса → значение для пустого
+
+
+@dataclass
+class DesignDone:
+    """Что запись действительно поставила."""
+
+    notes: list = field(default_factory=list)
+    slides: bool = False
+    menu: bool = False
+
+
+def _design_columns(row) -> list:
+    return [getattr(row, name) for name in DESIGN_COLUMNS]
+
+
+def _fill_design(row, parts: DesignParts, done: DesignDone) -> None:
+    """Правка свежей строки бизнеса под блокировкой: без сети и без своих запросов к базе."""
+    from apps.tenants import siteconfig
+
+    config, notes = row.site_config, done.notes
+    first = not siteconfig.normalize_heroes(config.get("heroes"))
+
+    # Слайдер и порядок главной как на старом сайте (только при первом переносе).
+    if first and parts.slides:
+        config["heroes"] = parts.slides
+        done.slides = True
+        notes.append(f"hero slides: {len(parts.slides)}")
+        if config.get("sections") == parts.sections:
+            config["sections"] = siteconfig.normalize_sections(copy.deepcopy(HOME_SECTIONS))
+
+    # Меню (только если владелец своё ещё не собирал).
+    nodes = parts.menu_nodes
+    if nodes and (parts.replace_menu or "menus" not in config):
+        nav = siteconfig.normalize(config)["nav"]
+        # Повтор с replace_menu меняет только пункты верхнего меню: нижнее меню,
+        # стиль и «липкость» шапки — настройки владельца, их не трогаем.
+        old = config.get("menus") if isinstance(config.get("menus"), dict) else {}
+        top = {**(old.get("top") or {}), "items": nodes}
+        bottom = old.get("bottom") or {"enabled": False, "items": []}
+        config["menus"] = siteconfig._normalize_menus({"top": top, "bottom": bottom}, nav)
+        done.menu = True
+        notes.append(f"menu items: {len(nodes)}")
+        kept = _count_nodes(config["menus"]["top"]["items"])
+        if kept < _count_nodes(nodes):
+            notes.append(
+                f"menu shortened: {kept} of {_count_nodes(nodes)} entries kept "
+                "(max 3 levels, 20 items per level)"
+            )
+
+    notes += _drop_moved_texts(config, parts.moved_texts)
+
+    # Логотип, цвет из него, контакты и часы — только пустые поля.
+    if parts.logo_url and not row.logo_url:
+        row.logo_url = parts.logo_url
+        if first and parts.logo_color and row.primary_color == parts.primary_color:
+            row.primary_color = parts.logo_color
+            notes.append(f"brand color from logo: {parts.logo_color}")
+    for name, value in parts.columns.items():
+        if value and not getattr(row, name):
+            setattr(row, name, value)
+
+    # M21.5: вид как у старого магазина — фото целиком (круглые тарелки чая не
+    # срезаются), логотип крупнее, подвал колонками. Только незаданное владельцем.
     sd = dict(config.get("site_defaults") or {})
     if not sd.get("media_places"):
         whole = {"ratio": "1-1", "fit": "contain"}
@@ -1587,25 +1627,25 @@ def apply_design(
     menus = dict(config.get("menus") or {})
     nav = siteconfig.normalize(config)["nav"]
     if not (menus.get("footer") or {}).get("columns"):
-        menus["footer"] = {"columns": FOOTER_COLUMNS}
+        menus["footer"] = {"columns": copy.deepcopy(FOOTER_COLUMNS)}
         config["menus"] = siteconfig._normalize_menus(menus, nav)
         notes.append("footer columns like the old shop")
     elif _split_versand_link(menus):
         config["menus"] = siteconfig._normalize_menus(menus, nav)
         notes.append("footer: «Versand & Zahlung» → own pages Versand, Zahlungsarten")
 
-    if fields:
-        tenant.save(update_fields=sorted(fields))
-    _save_design_config(tenant, base, config)
-    if fresh and config.get("heroes"):
-        # FB-29.2 S5: слайды переезда — записи библиотеки «Banner» (один раз; повторный
-        # прогон и правки владельца не трогает — см. `banners.import_legacy`).
-        from apps.core import banners
 
-        report = banners.import_legacy(tenant)
-        if report["created"]:
-            notes.append(f"banners in library: {report['created']}")
-    return notes
+HOME_SECTIONS = [
+    {"key": "hero", "enabled": True},
+    # 6 плиток направлений старой главной — 2 полных ряда по 3
+    # (при 4 колонках неполный ряд прячется правилом «полных рядов»).
+    {"key": "categories", "enabled": True, "style": "wide", "layout": {"preset": "cols3"}},
+    {"key": "products", "enabled": True, "source": "featured_first"},
+    {"key": "about", "enabled": True},
+    # Акций при переезде ещё нет — пустой блок «Keine Angebote» не показываем;
+    # владелец включит его вместе с первой акцией.
+    {"key": "promotions", "enabled": False},
+]
 
 
 #: M21.6: Versand и Zahlungsarten — свои страницы (были одной ссылкой на «Über uns»).

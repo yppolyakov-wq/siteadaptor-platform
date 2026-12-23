@@ -162,12 +162,13 @@ def test_profile_fills_only_selected_fields():
             "opening_hours_structured": {"0": ["07:00", "18:00"]},
         }
     )
-    tenant = _tenant(contact_phone="alt", address="")
-    with mock.patch.object(type(tenant), "save") as save:
-        changed = apply.apply_profile(run, tenant, ["address", "opening_hours_structured"])
+    tenant = TenantFactory(schema_name="public", contact_phone="alt", address="")
+    changed = apply.apply_profile(run, tenant, ["address", "opening_hours_structured"])
     assert tenant.contact_phone == "alt" and tenant.address == "Markt 1, 42651 Solingen"
     assert set(changed) == {"address", "opening_hours_structured"}
-    save.assert_called_once()
+    stored = type(tenant).objects.get(pk=tenant.pk)
+    assert (stored.contact_phone, stored.address) == ("alt", "Markt 1, 42651 Solingen")
+    assert stored.opening_hours_structured == {"0": ["07:00", "18:00"]}
 
 
 def test_service_items_become_services_when_booking_active():

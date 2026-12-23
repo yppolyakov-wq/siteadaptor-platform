@@ -1,10 +1,11 @@
 """FB-33 32b4: шаблоны, Look, сборки, настройки дизайна и демо — от свежей строки (`config_write`).
 
 Запрос держит старый конфиг, в базе уже лежит запись соседней вкладки — целы оба. Применение дизайна —
-ровно одна запись. Импорт (`apps/imports`) — вторая половина среза, 32b4б.
+ровно одна запись. Импорт (`apps/imports`) — «только если пусто» проверяется по свежей строке.
 """
 
 from copy import deepcopy
+from types import SimpleNamespace
 from unittest import mock
 
 import pytest
@@ -13,11 +14,17 @@ from django.test.utils import CaptureQueriesContext
 
 from apps.catalog.models import Category, Product
 from apps.core import design_page
+from apps.core.models import Banner
 from apps.core.tests.test_fb33_s30d_photo_writers import _req
 from apps.core.tests.test_fb33_s32b3_apps import _includes
 from apps.core.tests.test_fb33_s32b_config_write import _at, _raw, _stale, _tree
+from apps.imports import cscart
+from apps.imports import views as import_views
+from apps.imports.site import apply as site_apply
+from apps.imports.tests.test_cscart import _jpeg, _logo_png, _site_with_home
 from apps.tenants import demo, siteconfig, sitetemplates
 from apps.tenants.models import Tenant
+from apps.tenants.tests.factories import TenantFactory
 
 pytestmark = pytest.mark.django_db
 
@@ -278,3 +285,227 @@ def test_s32b4_load_demo_does_not_replace_the_demo_of_another_tab():
     assert demo.load_demo(tenant) is False
     assert _raw(tenant) == first
     assert not Product.objects.exists() and not Category.objects.exists()
+
+
+# --- импорт (32b4б): перенос идёт долго, конфиг команды и запроса старый -----------------------
+
+
+def _fresh_row(**changes) -> None:
+    """Соседняя вкладка записала: `site_config` дополняется, прочие столбцы — как есть."""
+    row = Tenant.objects.get()
+    config = {**row.site_config, **changes.pop("site_config", {})}
+    Tenant.objects.filter(pk=row.pk).update(site_config=config, **changes)
+
+
+def _locked_before_read(ctx) -> None:
+    sqls = [q["sql"] for q in ctx.captured_queries]
+    write = next(i for i, s in enumerate(sqls) if s.startswith('UPDATE "tenants_tenant"'))
+    reads = [i for i, s in enumerate(sqls) if s.startswith("SELECT") and '"site_config"' in s]
+    assert reads and "FOR NO KEY UPDATE" in sqls[reads[0]] and reads[0] < write
+
+
+ABOUT = cscart.ScrapedSite(base="https://x.example/", pages={"about": "<p>Wir lieben Tee.</p>"})
+
+
+def _profile_run(**profile):
+    return SimpleNamespace(verified_at=True, profile=profile)
+
+
+def _run_profile(tenant):
+    run = _profile_run(description="Über uns neu", phone="0212 1")
+    with mock.patch("apps.imports.site.verify.is_verified", return_value=True):
+        return site_apply.apply_profile(run, tenant, ["description", "phone", "unbekannt"])
+
+
+def _run_eintrag(tenant):
+    with mock.patch("apps.aggregator.tasks.reconcile_city_catalog.delay") as delay:
+        import_views._enable_eintrag(tenant)
+    return delay
+
+
+IMPORTS = {
+    "about": (lambda t: cscart.apply_about(t, ABOUT), "about_text", "Wir lieben Tee."),
+    "profile": (_run_profile, "about_text", "Über uns neu"),
+    "eintrag": (_run_eintrag, "profile", "eintrag"),
+}
+
+
+@pytest.mark.parametrize("name", IMPORTS)
+def test_s32b4_import_keeps_a_parallel_write(name):
+    run, key, value = IMPORTS[name]
+    neighbour = {"hero_title": "Neu", "i18n": {"ru": {"hero_title": "Новый"}}}
+    tenant = _stale({"hero_title": "Alt"}, deepcopy(neighbour), contact_phone="")
+    with CaptureQueriesContext(connection) as ctx:
+        run(tenant)
+    assert _raw(tenant) == {**neighbour, key: value}
+    assert tenant.site_config == _raw(tenant)
+    assert len(_tenant_updates(ctx)) == 1
+    _locked_before_read(ctx)
+    if name == "profile":
+        assert Tenant.objects.get().contact_phone == tenant.contact_phone == "0212 1"
+
+
+@pytest.mark.parametrize("name", IMPORTS)
+def test_s32b4_import_failed_write_leaves_the_request_object(name):
+    tenant = _stale({"hero_title": "Alt"}, {"hero_title": "Neu"}, contact_phone="")
+    with mock.patch.object(Tenant, "save", side_effect=RuntimeError("db")):
+        with pytest.raises(RuntimeError):
+            IMPORTS[name][0](tenant)
+    assert (tenant.site_config, tenant.contact_phone) == ({"hero_title": "Alt"}, "")
+    assert _raw(tenant) == {"hero_title": "Neu"}
+
+
+def test_s32b4_import_about_does_not_replace_the_text_of_another_tab():
+    tenant = _stale({}, {"about_text": "Eigener Text"})
+    with CaptureQueriesContext(connection) as ctx:
+        assert cscart.apply_about(tenant, ABOUT) is False
+    assert not _tenant_updates(ctx) and _raw(tenant) == {"about_text": "Eigener Text"}
+
+
+def test_s32b4_import_profile_without_fields_writes_nothing():
+    tenant = _stale({}, {"about_text": "Eigener Text"})
+    with CaptureQueriesContext(connection) as ctx:
+        with mock.patch("apps.imports.site.verify.is_verified", return_value=True):
+            assert site_apply.apply_profile(_profile_run(phone=""), tenant, ["phone"]) == []
+    assert not _tenant_updates(ctx)
+
+
+@pytest.mark.parametrize("profile", ["aktionen", "eintrag"])
+def test_s32b4_eintrag_does_not_replace_the_profile_of_another_tab(profile):
+    """Соседняя вкладка уже включила лёгкий профиль: предложение визитки устарело."""
+    tenant = _stale({}, {"profile": profile})
+    with CaptureQueriesContext(connection) as ctx:
+        delay = _run_eintrag(tenant)
+    assert not _tenant_updates(ctx) and _raw(tenant) == {"profile": profile}
+    assert not delay.called
+
+
+def _design(tenant, neighbour=None, options=None, **kw):
+    """Перенос главной CS-Cart; `neighbour()` — запись соседней вкладки посреди скачивания фото."""
+    done = []
+
+    def fetch_image(url):
+        if neighbour and not done:
+            done.append(url)
+            neighbour()
+        return _logo_png() if "logos" in url else _jpeg()
+
+    notes = cscart.apply_design(
+        tenant, kw.get("site") or _site_with_home(), options=options, fetch_image=fetch_image
+    )
+    assert done or not neighbour
+    return notes
+
+
+def _shop(config=None, **kw):
+    kw = {"address": "", "contact_phone": "", "city": "", "logo_url": "", **kw}
+    return TenantFactory(
+        schema_name="public", site_config=config or {}, opening_hours_structured={}, **kw
+    )
+
+
+def test_s32b4_cscart_fills_only_what_another_tab_left_empty():
+    """Каждое «только если пусто» — по свежей строке, а не по конфигу начала переноса."""
+    mine = {
+        "heroes": [{"image": "/own.jpg", "title": "Eigener"}],
+        "sections": [{"key": "about", "enabled": True}],
+        "menus": {
+            "top": {"items": [{"label": "Eigenes", "type": "url", "target": "/x/"}]},
+            "footer": {"columns": [{"label": "Mein Fuß", "items": []}]},
+        },
+        "site_defaults": {
+            "media_places": {"product": {"ratio": "4-3", "fit": "cover"}},
+            "logo_size": "s",
+            "text_width": "normal",
+        },
+    }
+    columns = {
+        "logo_url": "/media/own-logo.png",
+        "primary_color": "#abcdef",
+        "address": "Eigene Str. 1",
+        "contact_phone": "0999",
+        "city": "Bonn",
+        "opening_hours_structured": {"0": ["08:00", "09:00"]},
+    }
+    tenant = _shop()
+    notes = _design(tenant, lambda: _fresh_row(site_config=deepcopy(mine), **columns))
+    row = Tenant.objects.get()
+    for key, value in mine.items():
+        assert row.site_config[key] == value, key
+    assert {name: getattr(row, name) for name in columns} == columns
+    assert not Banner.objects.exists(), "слайды не перенесены — баннеров из них нет"
+    said = " ".join(notes)
+    assert "hero slides" not in said and "menu items" not in said and "brand color" not in said
+
+
+def test_s32b4_cscart_fills_the_gaps_inside_a_shared_key():
+    """Соседняя вкладка задала часть `site_defaults`, нижнее меню и цвет: остальное переносится."""
+    tenant = _shop()
+    neighbour = {
+        "site_defaults": {"logo_size": "s", "page_width": "wide"},
+        "sections": [{"key": "about", "enabled": True}],
+    }
+    with CaptureQueriesContext(connection) as ctx:
+        _design(
+            tenant, lambda: _fresh_row(site_config=deepcopy(neighbour), primary_color="#abcdef")
+        )
+    row = Tenant.objects.get()
+    defaults = row.site_config["site_defaults"]
+    assert (defaults["logo_size"], defaults["page_width"]) == ("s", "wide")
+    assert defaults["text_width"] == "full" and defaults["media_places"]
+    assert row.site_config["sections"] == neighbour["sections"], "порядок блоков соседа"
+    assert row.site_config["heroes"] and row.site_config["menus"]["top"]["items"]
+    assert row.logo_url and row.primary_color == "#abcdef", "цвет выбрал владелец"
+    assert row.address == "Marktpassage 2, 42781 Haan"
+    assert tenant.site_config == row.site_config and tenant.logo_url == row.logo_url
+    # слайды, меню, логотип и контакты — одна запись; ещё две — сосед и ссылки на баннеры
+    updates = _tenant_updates(ctx)
+    assert (len([s for s in updates if '"logo_url"' in s]), len(updates)) == (1, 3)
+
+
+def test_s32b4_cscart_replace_menu_changes_only_the_top_items():
+    old = {"top": {"items": [{"label": "Alt", "type": "url", "target": "/a/"}]}}
+    fresh = {
+        "top": {**old["top"], "sticky": False},
+        "bottom": {"enabled": True, "items": [{"label": "Fuß", "type": "url", "target": "/y/"}]},
+    }
+    tenant = _shop({"menus": old})
+    _design(
+        tenant,
+        lambda: _fresh_row(site_config={"menus": deepcopy(fresh)}),
+        cscart.DesignOptions(replace_menu=True),
+    )
+    menus = _raw(tenant)["menus"]
+    assert menus["top"]["items"][0]["label"] != "Alt" and menus["top"]["sticky"] is False
+    assert menus["bottom"]["enabled"] and menus["bottom"]["items"][0]["label"] == "Fuß"
+
+
+def test_s32b4_cscart_keeps_a_parallel_edit_of_the_same_page():
+    """Перенос снимает с «Über uns» только старый текст: блок, добавленный туда же соседней
+    вкладкой во время переноса, цел (потеря внутри одного ключа, H4)."""
+    site = _site_with_home()
+    text = cscart.strip_dangling(cscart.html_to_text(site.pages["versand"]))
+    legacy = {"key": "text", "id": "alt", "enabled": True, "data": {"title": "V", "body": text}}
+    mine = {"key": "text", "id": "neu", "enabled": True, "data": {"title": "N", "body": "Neu"}}
+    tenant = _shop({"page_blocks": {"info": [legacy]}})
+    notes = _design(
+        tenant,
+        lambda: _fresh_row(site_config={"page_blocks": {"info": [legacy, mine]}}),
+        site=site,
+    )
+    assert [b["id"] for b in _raw(tenant)["page_blocks"]["info"]] == ["neu"]
+    assert any("moved to its own page" in n for n in notes)
+
+
+def test_s32b4_cscart_failed_write_leaves_the_object_and_the_second_run_is_quiet():
+    tenant = _shop()
+    with mock.patch.object(Tenant, "save", side_effect=RuntimeError("db")):
+        with pytest.raises(RuntimeError):
+            _design(tenant)
+    assert (tenant.site_config, tenant.logo_url, tenant.address) == ({}, "", "")
+    assert _raw(tenant) == {} and not Banner.objects.exists()
+    _design(tenant)
+    stored = _raw(tenant)
+    with CaptureQueriesContext(connection) as ctx:
+        _design(tenant)
+    assert not _tenant_updates(ctx) and _raw(tenant) == stored

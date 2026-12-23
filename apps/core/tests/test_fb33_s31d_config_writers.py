@@ -99,7 +99,7 @@ ALLOWED = {
     "apps/core/views.py::sortiment_view_set": "ключ sortiment_view",
     "apps/core/views.py::_save_notify_matrix": "ключ notify",
     "apps/imports/cscart.py::apply_about": "текст «О нас» без HTML",
-    "apps/imports/cscart.py::_save_design_config": "фото сайта скачаны к себе (_save_image)",
+    "apps/imports/cscart.py::apply_design": "фото сайта скачаны к себе (_save_image)",
     "apps/imports/site/apply.py::apply_profile": "текст «О нас» без HTML",
     "apps/imports/views.py::_enable_eintrag": "ключ profile",
     "apps/inventory/views.py::_write_config_key": "складской ключ, значение проверяет вьюха",
