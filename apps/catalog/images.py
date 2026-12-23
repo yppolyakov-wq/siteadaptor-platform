@@ -9,6 +9,7 @@ import uuid
 
 from django.core.exceptions import ValidationError
 from django.core.files.storage import default_storage
+from django.db import connection, transaction
 from django.utils.translation import gettext as _
 from PIL import Image, UnidentifiedImageError
 from PIL.Image import DecompressionBombError
@@ -126,36 +127,51 @@ def save_product_image(uploaded, *, is_primary=False, sort_order=0, folder="prod
 
 
 def _register_asset(ref: dict, folder: str) -> None:
-    """CM-4: запись в реестр MediaAsset — строго fail-safe (реестр вторичен
-    к файлу; ошибка индекса не должна ронять загрузку)."""
-    try:
-        from apps.core.models import MediaAsset
+    """CM-4: запись в реестр MediaAsset. Реестр вторичен к файлу: сбой строки загрузку не роняет, но
+    виден в журнале (FB-33 32e). Своя точка сохранения — иначе проглоченная ошибка базы ломает
+    внешнюю транзакцию вызывающего."""
+    from apps.core.models import MediaAsset
 
-        MediaAsset.objects.get_or_create(
-            path=ref["path"],
-            defaults={
-                "url": ref["url"],
-                "folder": folder,
-                "mime_type": ref["mime_type"],
-                "size": ref["size"],
-            },
-        )
+    try:
+        with transaction.atomic():
+            MediaAsset.objects.get_or_create(
+                path=ref["path"],
+                defaults={
+                    "url": ref["url"],
+                    "folder": folder,
+                    "mime_type": ref["mime_type"],
+                    "size": ref["size"],
+                },
+            )
     except Exception:  # noqa: BLE001 — индекс не критичен для загрузки
-        pass
+        logger.exception(
+            "media registry: no row for uploaded file %s (%s)", ref["path"], _schema_name()
+        )
+
+
+def _schema_name() -> str:
+    return getattr(connection, "schema_name", "") or "?"
 
 
 def delete_stored_image(file_ref: dict) -> None:
-    """Удаляет файл из storage (best-effort) + запись реестра (CM-4)."""
-    path = file_ref.get("path")
-    if path and default_storage.exists(path):
-        default_storage.delete(path)
-    if path:
-        try:
-            from apps.core.models import MediaAsset
+    """Удаляет строку реестра (CM-4), затем файл из storage.
 
+    FB-33 32e: порядок — как у уборки `cblock/` (`cleanup_cblock_orphans._delete`): сбой строки оставляет
+    файл целым и пишется в журнал — лучше сирота, чем строка библиотеки на несуществующий файл.
+    Сбой самого хранилища пробрасывается вызывающему, как раньше."""
+    path = file_ref.get("path")
+    if not path:
+        return
+    from apps.core.models import MediaAsset
+
+    try:
+        with transaction.atomic():
             MediaAsset.objects.filter(path=path).delete()
-        except Exception:  # noqa: BLE001
-            pass
+    except Exception:  # noqa: BLE001 — причина в журнале, файл остаётся
+        logger.exception("media registry: row not deleted, file %s kept (%s)", path, _schema_name())
+        return
+    if default_storage.exists(path):
+        default_storage.delete(path)
 
 
 # --- Пер-слайд управление галереей на канве (id-keyed) ---------------------------
