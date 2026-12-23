@@ -16,6 +16,7 @@ from apps.promotions.models import Promotion
 from apps.promotions.tests.factories import PromotionFactory
 from apps.promotions.tests.test_fb33_s33b2_quick_photos import (
     DATA,
+    OWNER,
     _files,
     _shown,
     failing_hook,
@@ -247,3 +248,21 @@ def test_old_ready_pk_is_read(publish, photo_draft):  # noqa: F811
 def test_attempt_outlives_the_draft():
     """Черновик, который ещё можно подтвердить, обязан помнить прошлую попытку."""
     assert tp.DONE_TTL >= tp.DRAFT_TTL > tp.CLAIM_TTL
+
+
+# --- 33-BR: черновик подтверждён в Telegram, а веб-форма уже открыта -----------------------
+
+
+def test_open_web_form_after_confirm_creates_no_second_promo(publish, photo_draft, media):  # noqa: F811
+    """После ✅ черновика в кэше нет, но Save открытой формы несёт тот же `entwurf`."""
+    assert publish("telegram") == "published"
+    assert tp.load_draft("public", str(OWNER), photo_draft) is None
+    _assert_only_one(publish, media)
+
+
+def test_open_web_form_after_the_promo_was_deleted_still_saves(publish, photo_draft):  # noqa: F811
+    """Подтверждённую акцию удалили — вести некуда, Save создаёт новую."""
+    assert publish("telegram") == "published"
+    Promotion.all_objects.all().delete()
+    assert publish("web").status_code == 302
+    assert Promotion.objects.count() == 1
