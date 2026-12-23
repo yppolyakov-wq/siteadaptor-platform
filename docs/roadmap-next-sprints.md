@@ -573,7 +573,7 @@ c) история броней (email-связка с Customer) → d) наст�
   (9) старое: импорт (`site/apply.py`, `cscart.py`) затирает фото, добавленное владельцем во время скачивания.
 - **33-stale-product-stock** (33h, 2026-12-23; чтением кода, запуском не проверено; деньги): тот же дефект у товара — `catalog/views.py::product_edit`
   и `variant_update` пишут `stock_quantity` со страницы: проданное, пока она открыта, возвращается в остаток, а `log_catalog_change` закрепляет это движением
-  склада. Образец — `PromotionForm._keep_fresh` и `opened_marks`. Срез — решение владельца.
+  склада. Образец — `PromotionForm._keep_fresh` и `opened_marks`. **Взят в стопку 33 срезом 33h2** (решение владельца 2026-12-23).
 - **33-import-promo-quantity** (33h, 2026-12-23; чтением кода): `imports/processors/promotion.py` при обновлении без колонки «available_quantity» пишет `None` —
   лимит акции становится бесконечным (так же `starts_at`, `ends_at`, цены); писать только присланные колонки.
 - **33-C-review-low** (ревью 33-CR, 2026-12-23):
