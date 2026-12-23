@@ -9,7 +9,7 @@ import uuid
 
 from django.core.exceptions import ValidationError
 from django.core.files.storage import default_storage
-from django.db import ProgrammingError, connection, transaction
+from django.db import DatabaseError, InterfaceError, ProgrammingError, connection, transaction
 from django.utils.translation import gettext as _
 from PIL import Image, UnidentifiedImageError
 from PIL.Image import DecompressionBombError
@@ -172,24 +172,41 @@ def delete_stored_image(file_ref: dict) -> None:
     FB-33 32e: порядок — как у уборки `cblock/` (`cleanup_cblock_orphans._delete`): сбой строки оставляет
     файл целым и пишется в журнал — лучше сирота, чем строка библиотеки на несуществующий файл.
     Сбой самого хранилища пробрасывается вызывающему и возвращает строку (32-ER): файл виден в
-    «Medien», удаление можно повторить."""
+    «Medien», удаление можно повторить.
+
+    33a: ошибка базы не выходит наружу и на границах своей транзакции — вызывающий часто сам
+    обрабатывает ошибку, его транзакция уже оборвана, и `atomic()` бросает на входе."""
     path = file_ref.get("path")
     if not path:
         return
     from apps.core.models import MediaAsset
 
-    with transaction.atomic():
-        try:
-            with transaction.atomic():
-                MediaAsset.objects.filter(path=path).delete()
-        except Exception as exc:  # noqa: BLE001 — причина в журнале, файл остаётся
-            if not _no_registry_here(exc):
-                logger.exception(
-                    "media registry: row not deleted, file %s kept (%s)", path, _schema_name()
-                )
-                return
-        if default_storage.exists(path):
-            default_storage.delete(path)
+    file_gone = False
+    try:
+        with transaction.atomic():
+            try:
+                with transaction.atomic():
+                    MediaAsset.objects.filter(path=path).delete()
+            except Exception as exc:  # noqa: BLE001 — причина в журнале, файл остаётся
+                if not _no_registry_here(exc):
+                    logger.exception(
+                        "media registry: row not deleted, file %s kept (%s)", path, _schema_name()
+                    )
+                    return
+            if default_storage.exists(path):
+                default_storage.delete(path)
+            file_gone = True
+    except (DatabaseError, InterfaceError):  # хранилище таких не бросает — его сбой идёт наружу
+        if file_gone:
+            logger.exception(
+                "media registry: file %s already deleted, its row may remain (%s)",
+                path,
+                _schema_name(),
+            )
+        else:
+            logger.exception(
+                "media registry: no transaction, file %s kept (%s)", path, _schema_name()
+            )
 
 
 # --- Пер-слайд управление галереей на канве (id-keyed) ---------------------------
