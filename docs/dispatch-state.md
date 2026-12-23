@@ -730,3 +730,5 @@
   ВОПРОСЫ В 32-CR: (16) причины в OWN_WRITE (site_preview_draft, config_migration.write_with_snapshot/undo, page_settings.write, apply_kit) — верны ли?; (17) `_studio_merge(…, свежее)` чист по последнему аргументу — достаточно?; (18) `_enable_eintrag` при SKIP: вьюха всё равно пишет «Visitenkarte aktiviert» — неправда при соседнем «aktionen», менять?
 - Запущена 32-G3 `session_01L61ZS3GztnRZQFs6pf3W6z` (32g2 + protect_owned в главном Save).
 - CI d80c54cb (51206405238) SUCCESS (00:49Z): зелёное целиком всё до 32b4а включительно. 86f1cb29 (51209597398, 32b4б) идёт.
+- 32-G3 ОТЧЁТ (00:59Z): ГОТОВО @ de17fbdd (7eee2a56/4b7fe9f3 — 32g2; 2f3866ea/de17fbdd — protect_owned под блокировкой в главном Save и черновике). preflight --slice ✓ 5781. `sms:`/`whatsapp:` снова работают, `www.`/`termin/` дополняются; подсчёт на сервере НЕ нужен. Изменён H4 в test_fb33_s28g_stale_photo (точка вставки) — на проверке у ревью. Не проверено: полный CI, браузер.
+- Запущена 32-CR `session_01L61ZS4DWpSZN1vVsVTYQyw` (ревью eafd47e8..de17fbdd, вопросы (1)–(22) ей переданы дословно). CI: 86f1cb29 (51209597398) идёт, de17fbdd (51213762699) в очереди. Дальше: 32e → 32-ER → 32-Z.
