@@ -324,6 +324,12 @@ SE-5a.1 (2026-12-09): вход в кэш главной и портала — т
   уходит вместе со своим местом в переводах; `reset_storage_origin` (31c2) — сброс кэша адреса хранилища (тесты, смена настроек).
 - `apps/core/tests/test_fb33_s31d_config_writers.py::ALLOWED` (31d) — белый список писателей `site_config` с причинами.
 
+### Стопка 32 (FB-33): новые имена
+
+- `apps/tenants/siteconfig.py::HREF_SCHEMES`, `cover_href` (32g, 32g2) — ссылка кнопки обложки: рабочая приводится, опасная схема — пусто.
+- `apps/tenants/onboarding.py::change_state` (32b3) — состояние мастера от свежей строки; `form_step` (32-CR) — шаг из формы.
+- `apps/imports/cscart.py::DesignParts`, `DesignDone`, `DESIGN_COLUMNS`, `HOME_SECTIONS` (32b4) — перенос дизайна: сеть до блокировки, одна запись после.
+
 ## 7. Замки, эталоны, стенды
 
 | Что стережёт | Тесты |
