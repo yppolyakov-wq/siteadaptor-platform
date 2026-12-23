@@ -209,6 +209,8 @@ SOURCE_SCANNERS = (
     "apps/ai/tests/test_registered_at_startup.py::test_every_ai_task_module_is_imported_at_startup",
     "apps/billing/tests/test_25a_stripe_event_dict.py::test_construct_event_result_is_never_read",
     "apps/booking/tests/test_ga1_table_rules.py::test_manual_confirm_flag_read_only_in_table_rules",
+    "apps/catalog/tests/test_fb33_s33e1_photo_order.py::"
+    "test_scanner_every_photo_removal_is_written_first",
     "apps/core/tests/test_cabinet_review_fixes.py::test_no_gettext_aliases_in_sources",
     "apps/core/tests/test_codemap.py::test_core_index_lists_every_core_module",
     # T-38: новый импорт между приложениями — три красных CI стопки 20 (D4, S3)
