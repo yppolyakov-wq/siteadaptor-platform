@@ -300,6 +300,8 @@ SOURCE_SCANNERS = (
     # FB-33 28h: `.update(site_config=…)` мимо сигнала SE-5a — со сбросом кэша витрины или в белом списке
     "apps/core/tests/test_fb33_s28h_review_low.py::test_site_config_update_writers_reset_storefront_cache",
     "apps/core/tests/test_fb33_s31d_config_writers.py::test_s31d_config_writers_guard_photo_urls",
+    "apps/core/tests/test_fb33_s31d_config_writers.py::test_s32b4_every_writer_goes_through_a_locked_point",
+    "apps/core/tests/test_fb33_s31d_config_writers.py::test_s32b4_no_writer_stores_a_config_read_before_the_lock",
     # FB-33 30b (A4): файл с `nonce` — в реестре сторожей nonce или в белом списке с причиной
     "apps/core/tests/test_preflight_plan.py::test_s30b_nonce_guard_registry_is_complete",
 )
