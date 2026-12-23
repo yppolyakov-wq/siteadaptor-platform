@@ -837,3 +837,7 @@
 - НЕ ПРОВЕРЕНО: дефект 1 тестов — предположение A1; HIGH 1–6 planner — по чтению кода; `cleanup-cblock-orphans` остаётся выключенной.
 - РАСХОД: №18 ≈ 2,69 $ на 12:40Z; 33-0, 33-0R, 33-A1 не сняты (get_session чужих сессий сумму не показал).
 - Создан №18.1 `session_01L61ZS4nwjRdftH8zvppB8y` (https://claude.ai/code/session_01L61ZS4nwjRdftH8zvppB8y). Отчёт 33-A1 дошёл до №18, нового сверх передачи в нём нет. №18 в эту ветку больше не пишет.
+
+## Диспетчер №18.1 (стопка 33) `session_01L61ZS4nwjRdftH8zvppB8y` (с 2026-12-23 ~12:52Z)
+- Принял от №18. Ссылка: https://claude.ai/code/session_01L61ZS4nwjRdftH8zvppB8y. Сторож (scratchpad `watch33.sh`) и самопроверка (45 мин) поставлены.
+- Запущена 33-A1b `session_01L61ZS2E7jZCxDWyrymSxKW` (только «Осталось» передачи 33-A1). CI d3aa29e99 (51336635143) ещё шёл, ожидаемо красный.
