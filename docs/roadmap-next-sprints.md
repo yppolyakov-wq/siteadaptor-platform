@@ -519,6 +519,9 @@ c) история броней (email-связка с Customer) → d) наст�
   вывод в unfold;
   (5) мастер: `create_offer`, `load_demo`, `clear_demo`, `offer_*` из старой вкладки уводят на шаг мастера, а не формы; на «Firma» с Google live-сохранение цепляется к форме поиска Google
   (`setup.html`, селектор берёт первую форму) — брать форму с `setup_step`.
+- **33-publication-requeue** (33-0R, 2026-12-23): отказ брокера при публикации акции оставляет `Publication` в `QUEUED` навсегда (Google, Facebook, Telegram-канал) — повторной постановки нет, только кнопка
+  «Jetzt überall veröffentlichen»; beat, который переставляет `QUEUED` старше N минут (захват строки в `_do_publish` держит от дубля). Рядом: отказ брокера в `start_quick_provisioning` — бизнес записан, задача не ушла.
+- **33-admin-empty-modules** (33-0R, 2026-12-23, запуском): админка бизнеса с пустым `enabled_modules` (или `enabled_locales`) не сохраняется — «Pflichtfeld» (`blank` не задан); снять `required` у поля формы, без миграции.
 - **32-E-review-low** (ревью 32-ER, 2026-12-23):
   - `audit_event`: обрыв между точкой сохранения и концом вставки помечает внешнюю транзакцию на откат без исключения — после ошибки пробрасывать, если `connection.needs_rollback`;
   - `drop_stray_site_search`: событие журнала — без `strict=True` (снимок для отката есть);
