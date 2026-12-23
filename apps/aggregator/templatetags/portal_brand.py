@@ -8,6 +8,14 @@ register = template.Library()
 
 
 @register.simple_tag
+def portal_width():
+    """FB-34.2: ширина порталов — та же, что у сайтов по умолчанию (одна константа)."""
+    from apps.tenants import siteconfig
+
+    return siteconfig.PAGE_WIDTH_CLASSES[""]
+
+
+@register.simple_tag
 def portal_wordmark(portal):
     """{"dark", "accent"}: «SolingenMarkt» → «Solingen» + «Markt»; иначе весь заголовок акцентом."""
     if portal is None:

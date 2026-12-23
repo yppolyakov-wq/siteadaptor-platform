@@ -5,7 +5,7 @@ Angebote. Выдача органическая (UWG §5a): порядок не 
 платно, featured несёт обычную метку «★ Anzeige» из _cards.html.{% endcomment %}
 
 {% block content %}
-<div class="max-w-3xl mx-auto">
+<div>
 {% include "aggregator/_demo_notice.html" %}
   {% if step == 1 %}
     <p class="text-sm text-gray-400 mb-1">{% blocktrans with step=step total=total %}Frage {{ step }} von {{ total }}{% endblocktrans %}</p>

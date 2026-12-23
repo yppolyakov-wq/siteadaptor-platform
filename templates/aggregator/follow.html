@@ -2,7 +2,7 @@
 {% load i18n %}
 {% block title %}{% trans "Folgen" %}: {{ target.label }}{% endblock %}
 {% block content %}
-<div class="max-w-lg mx-auto px-4 py-8" data-follow-page>
+<div class="sf-lane" data-follow-page>
   <a href="{{ back_url }}" class="text-sm text-gray-500 hover:underline">← {% trans "Zurück" %}</a>
   <h1 class="mt-2 text-xl font-bold">🔔 {% if editing %}{% trans "Benachrichtigung bearbeiten" %}{% else %}{% trans "Folgen" %}{% endif %}: {{ target.label }}</h1>
   <p class="mt-1 text-sm text-gray-500">

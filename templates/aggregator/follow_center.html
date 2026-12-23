@@ -2,7 +2,7 @@
 {% load i18n %}
 {% block title %}{% trans "Benachrichtigungen auswählen" %}{% endblock %}
 {% block content %}
-<div class="max-w-3xl mx-auto px-4 py-8" data-follow-center>
+<div data-follow-center>
   <a href="{% if back_url %}{{ back_url }}{% elif user %}{% url 'portal-account' %}#folgen{% else %}{{ home_url }}{% endif %}" class="text-sm text-gray-500 hover:underline" data-follow-back>← {% trans "Zurück" %}</a>
   <h1 class="mt-2 text-xl font-bold">🔔 {% trans "Benachrichtigungen auswählen" %}</h1>
   <p class="mt-1 text-sm text-gray-600">{% trans "Wählen Sie, worüber wir Sie informieren: ganze Bereiche, einzelne Kategorien, Stadtteile, Merkmale oder Marken. Sie bekommen nur das, was Sie ausgewählt haben." %}</p>

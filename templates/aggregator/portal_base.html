@@ -23,7 +23,7 @@
   {% portal_colors portal as pc %}{% comment %}PH-12b: бренд + читаемые чернила поверх него и цвет ссылок на белом (WCAG ≥ 4,5:1 при любом цвете из админки).{% endcomment %}
   <style>:root { --portal-color: {{ pc.color }}; --portal-ink: {{ pc.ink }}; --portal-link: {{ pc.link }}; } [style*="background: var(--portal-color"], [style*="background:var(--portal-color"], [style*="background-color: var(--portal-color"], [style*="background-color:var(--portal-color"] { color: var(--portal-ink) !important; }</style>
 </head>
-<body class="min-h-screen bg-gray-50 text-gray-900 antialiased flex flex-col">
+<body class="min-h-screen bg-gray-50 text-gray-900 antialiased flex flex-col overflow-x-clip">
   <header class="relative md:sticky md:top-0 z-20 bg-white/95 backdrop-blur border-b border-gray-200">
     {% comment %}PH-11a (макет K1): шапка в одну строку — «Kategorien» · вордмарк · поиск «Was/Wo/Wann» ·
     язык/Merkzettel/вход. На телефоне поиск уходит второй строкой (Wo/Wann — под полем «Was»).
@@ -31,7 +31,7 @@
     PH-13a (макет M5): на телефоне шапка НЕ липкая (липкой станет панель выдачи), ☰ — круг,
     подпись бренда видна, язык виден, вход — в нижнем меню «Konto»; поиск — одна пилюля.{% endcomment %}
     {% portal_wordmark portal as wm %}
-    <div class="w-full px-4 md:px-6 lg:px-10 py-3 md:py-4 flex flex-wrap md:flex-nowrap items-center gap-3 md:gap-4">
+    <div class="w-full {% portal_width %} mx-auto px-4 md:px-6 lg:px-10 py-3 md:py-4 flex flex-wrap md:flex-nowrap items-center gap-3 md:gap-4">
       {% comment %}PH-13a (макет M6): в выдаче поиска на телефоне шапка компактная — «←» к началу
       портала вместо ☰ и вордмарка (обычная ссылка, без history.back: страница из кэша и ссылки).{% endcomment %}
       {% if search_q %}<a href="{% url 'portal-home' %}" data-header-back class="md:hidden shrink-0 inline-flex items-center justify-center h-11 w-11 rounded-full border border-gray-300 bg-white text-gray-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-900"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg><span class="sr-only">{% trans "Zur Startseite" %}</span></a>{% endif %}
@@ -66,10 +66,9 @@
   {% if portal_menu %}{% include "aggregator/_portal_menu.html" %}{% endif %}
   {% if portal_menu %}<script src="{% static 'js/portal.js' %}" defer></script>{% endif %}
 
-  {% comment %}PH-11 (фидбэк владельца 2026-11-08): шапка, main и подвал — на всю ширину на всех
-  страницах портала; `data-wide` у листингов по-прежнему даёт 4 колонки карточек на xl. Узкие
-  формы (вход, подписка) держат ширину своими карточками.{% endcomment %}
-  <main class="group flex-1 w-full {% block main_width %}{% endblock %} px-4 md:px-6 lg:px-10 py-6 md:py-10"{% block main_attrs %}{% endblock %}>
+  {% comment %}FB-34.2 (владелец 2026-12-23, вместо PH-11): шапка, main и подвал — одной ширины с сайтами
+  (`portal_width`), на весь экран — только баннер главной и полоса «Anzeigen». `data-wide` даёт 4 колонки карточек.{% endcomment %}
+  <main class="group flex-1 w-full {% portal_width %} mx-auto px-4 md:px-6 lg:px-10 py-6 md:py-10" data-wide>
     {% block content %}{% endblock %}
   </main>
 

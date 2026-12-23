@@ -40,15 +40,41 @@ SITES = {
     "hotel": ["/", "/unterkunft/", "/unterkunft/>/unterkunft/[^/?]+/$", "/hausordnung/"],
     "handwerker": ["/", "/anfrage/"],
     "restaurant-demo": ["/termin/tisch/"],
+    # порталы (FB-34.2): городской, тематический и каталог платформы
+    "solingen": [
+        "/",
+        "/?kind=alle",
+        "/?q=brot",
+        "/>/angebot/[0-9]+/$",
+        "/?kind=alle>/unternehmen/[^/?]+/$",
+        "/stadtteil/mitte/",
+        "/fuer-unternehmen/",
+        "/rechtliches/",
+        "/impressum/",
+        "/datenschutz/",
+        "/nutzungsbedingungen/",
+        "/folgen/auswahl/",
+        "/folgen/?stadtteil=mitte",
+        "/konto/login/",
+    ],
+    "genuss": ["/", "/?kind=alle", "/>/angebot/[0-9]+/$"],
+    "www": [
+        "/entdecken/",
+        "/entdecken/Solingen/",
+        "/entdecken/?q=brot",
+        "/entdecken/finder/",
+        "/entdecken/merkliste/",
+        "/entdecken/Solingen/>/entdecken/angebot/[0-9]+/$",
+    ],
 }
 MEASURE = """() => {
-  const head = document.querySelector('header [class*="max-w-"][class*="mx-auto"]');
+  const head = document.querySelector('header [class*="max-w-"][class*="mx-auto"]') || document.querySelector('header > div');
   const main = document.querySelector('main');
   if (!head || !main) return null;
-  const pad = 16, h = head.getBoundingClientRect();
+  const pad = parseFloat(getComputedStyle(head).paddingLeft), h = head.getBoundingClientRect();
   let l = 1e9, r = 0;
   for (const el of main.querySelectorAll('*')) {
-    if (el.closest('.w-screen, dialog, [hidden], [class*="overflow-x-auto"], [data-slider]')) continue;
+    if (el.closest('.w-screen, dialog, [hidden], .sr-only, .fixed, [class*="overflow-x-auto"], [data-slider]')) continue;
     const b = el.getBoundingClientRect();
     if (b.width < 2 || b.height < 2 || getComputedStyle(el).display === 'contents') continue;
     l = Math.min(l, b.left); r = Math.max(r, b.right);
@@ -69,6 +95,13 @@ SEITEN = {
     "08-zimmer": ("hotel", "/unterkunft/>/unterkunft/[^/?]+/$"),
     "09-anfrage": ("handwerker", "/anfrage/"),
     "14-tisch": ("restaurant-demo", "/termin/tisch/"),
+    "20-portal-start": ("solingen", "/"),
+    "21-portal-liste": ("solingen", "/?kind=alle"),
+    "22-portal-angebot": ("solingen", "/>/angebot/[0-9]+/$"),
+    "23-portal-geschaeft": ("solingen", "/?kind=alle>/unternehmen/[^/?]+/$"),
+    "24-portal-folgen": ("solingen", "/folgen/auswahl/"),
+    "25-themenportal": ("genuss", "/"),
+    "26-entdecken": ("www", "/entdecken/Solingen/"),
 }
 #: подтверждения и смета — адрес с кодом сделки: STAND_SEITEN="10-bestellung-danke=onlineshop:/bestellung/…/"
 FULL_HEIGHT = "document.querySelector('footer').getBoundingClientRect().bottom + scrollY"

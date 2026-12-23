@@ -1,10 +1,9 @@
 {% extends "aggregator/portal_base.html" %}
-{% load i18n %}
+{% load i18n portal_brand %}
 {% block title %}{{ portal.title_text }} — {% blocktrans with city=portal.city %}Angebote, Läden und Termine in {{ city }}{% endblocktrans %}{% endblock %}
 
 {% block structured_data %}{% if ld_collection %}<script type="application/ld+json">{{ ld_collection|safe }}</script>{% endif %}{% endblock %}
 
-{% block main_attrs %} data-wide{% endblock %}
 {% block content %}
 {% comment %}PH-11d (макет K1): баннер · заголовок · quad-карточки · «Anzeigen» · «Das Beste aus jedem
 Bereich» · «Neu in <город>» · «Geschäfte» · «Top-Aktionen». Ряды блоков, плитки разделов и районов,
@@ -26,13 +25,15 @@ Bereich» · «Neu in <город>» · «Geschäfte» · «Top-Aktionen». Ря
 
 {% if featured %}
 {% comment %}PH-6 (UWG §5a): платная полоса — заметно подписана и отделена от рекомендаций.{% endcomment %}
-<section data-home-featured class="mb-10 bg-amber-50 border-2 border-amber-300 rounded-3xl p-4 md:p-6" aria-labelledby="home-featured">
+<section data-home-featured class="relative left-1/2 -translate-x-1/2 w-screen mb-10 bg-amber-50 border-y-2 border-amber-300" aria-labelledby="home-featured">
+  <div class="{% portal_width %} mx-auto px-4 md:px-6 lg:px-10 py-4 md:py-6">
   <div class="flex flex-wrap items-center gap-3 mb-4">
     <span class="bg-gray-900 text-white text-xs font-extrabold tracking-wider px-3 py-1 rounded-lg">{% trans "ANZEIGE" %}</span>
     <h2 id="home-featured" class="text-lg md:text-xl font-extrabold">{% trans "Anzeigen" %}</h2>
     <span class="text-[13px] text-gray-600">{% trans "Bezahlte Platzierung — getrennt von den Empfehlungen" %}</span>
   </div>
   {% include "aggregator/_cards.html" with items=featured %}
+  </div>
 </section>
 {% endif %}
 

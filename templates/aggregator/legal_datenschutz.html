@@ -3,7 +3,7 @@
 {% block title %}{% trans "Datenschutz" %} — {{ portal.title_text }}{% endblock %}
 {% block content %}
 {% comment %}T-8.35: Datenschutzerklärung портала по фактам кода (см. план, таблица процессов). Сроки — из настроек. Замок test_t835_portal_legal: у каждого процесса ПД — свой раздел.{% endcomment %}
-<div class="max-w-3xl" data-legal-page="datenschutz">
+<div data-legal-page="datenschutz">
   {% include "aggregator/_legal_frame.html" %}
   <h1 class="mt-4 text-2xl font-bold">Datenschutzerklärung</h1>
   <div class="mt-6 space-y-6 text-sm leading-relaxed text-gray-700">
