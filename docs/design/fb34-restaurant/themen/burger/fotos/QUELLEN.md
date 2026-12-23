@@ -10,3 +10,6 @@
 - `pommes-gewellt.jpg` (1280×1707) — https://commons.wikimedia.org/wiki/File:Cheeseburger_and_Fries.jpg — CC0. волнистая картошка с бургером; годится как фото картошки
 - `burger-bratling.jpg` (1280×960) — https://commons.wikimedia.org/wiki/File:Fritter_with_rosemary_chips_-_Honest_Burgers_2023-11-27.jpg — CC0. овощной фриттер и картошка; на бумаге чужая надпись — обрезать, на фоне человек без лица
 - `limonade.jpg` (1280×1700) — https://commons.wikimedia.org/wiki/File:Home_made_Lemonade_-_Potatoast_2026-03-03.jpg — CC0. лимонад в стакане с трубочкой
+- `pommes-schale.jpg` (1280×960) — https://commons.wikimedia.org/wiki/File:Bowl_of_fries.jpg — CC0. картошка фри в белой миске, светлый фон; у миски скол на краю — обрезать
+- `zwiebelringe.jpg` (1280×1707) — https://commons.wikimedia.org/wiki/File:Beer_Battered_Onion_Rings_-_RV90_-_20241107-133409.jpg — CC0. луковые кольца в белой чашке; вокруг стаканы, позади человек без лица — кадрировать до чашки
+- `burger-gross-frei.webp` (1320×1360, прозрачный фон) — сделан из `burger-gross.jpg` (CC0): тёмный фон вырезан, сам бургер не менялся
