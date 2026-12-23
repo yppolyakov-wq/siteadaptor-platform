@@ -60,9 +60,9 @@ D = {"Espresso": ("espresso", 260, "50% 50%"), "Filterkaffee": ("kaffee-morgenli
 ZAHL = {2: "Zwei", 9: "Neun", 11: "Elf"}
 
 
-def haube(k, w, mw=None, st=30, extra=""):
+def haube(k, w, mw=None, st=30, extra="", z=None):
     x = K[k]
-    return (f"<div class='ha' style='--w:{w}px;--mw:{mw or w}px'><i class='kn'></i><u></u><div class='gl'><div class='ph'>{im(x[3], x[4], x[5])}</div>{extra}</div><i class='pl'></i>"
+    return (f"<div class='ha' style='--w:{w}px;--mw:{mw or w}px'><i class='kn'></i><u></u><div class='gl'><div class='ph'>{im(x[3], x[4], z or x[5])}</div>{extra}</div><i class='pl'></i>"
             + (f"<i class='sf' style='height:{st}px'></i><i class='fu'></i>" if st else "") + "</div>")
 
 
@@ -104,12 +104,12 @@ def bar(a, b): return f"<div class='bar'><span class='b'><span>{a}</span><span c
 
 
 # 1 Startseite
-HERO = [("Erdbeer-Biskuit", 236, 34), ("Bienenstich", 262, 74), ("Schwarzwälder", 380, 46), ("Heidelbeer-Cashew", 262, 74), ("Schokoladentorte", 236, 34)]
+HERO = [("Schwarzwälder", 236, 34), ("Bienenstich", 262, 74), ("Erdbeer-Biskuit", 380, 46), ("Heidelbeer-Cashew", 262, 74), ("Schokoladentorte", 236, 34)]
 def schild(k, gross=0):
     return f"<h3 {'style=font-size:28px' if gross else ''}>{k}</h3><p class='pr' style='margin:4px 0 8px'>{eu(K[k][6])}</p>{noch(k)}"
 theke = f"""<div class='de' style='display:block'><div class='w'><div class='hero'>{''.join(haube(k, w, None, s) for k, w, s in HERO)}</div></div><div style='background:#fff;box-shadow:0 -1px 0 #c6b8ec,0 24px 40px -30px #4c2f9166'><div style='height:12px;background:linear-gradient(#d9cef6,#fff)'></div>
 <div class='w' style='padding-bottom:30px'><div class='sch' style='padding:20px 0 0'>{''.join(f"<div style='width:{w + 52}px;text-align:center'>{schild(k, w > 300)}</div>" for k, w, s in HERO)}</div></div></div></div>
-<div class='mo' style='flex-direction:column'><div class='w'>{haube('Schwarzwälder', 250, 250, 26)}</div><div style='background:#fff;margin-top:0;border-top:10px solid #d9cef6;text-align:center;padding:16px 0 18px'>{schild('Schwarzwälder', 1)}</div>
+<div class='mo' style='flex-direction:column'><div class='w'>{haube('Erdbeer-Biskuit', 250, 250, 26)}</div><div style='background:#fff;margin-top:0;border-top:10px solid #d9cef6;text-align:center;padding:16px 0 18px'>{schild('Erdbeer-Biskuit', 1)}</div>
 <div class='w g' style='grid-template-columns:1fr 1fr;gap:34px 18px;padding-top:32px;text-align:center'>{''.join(f"<div>{haube(k, 146, 146, 18)}<div style='margin-top:14px'>{schild(k)}</div></div>" for k, w, s in HERO if w < 300)}</div></div>"""
 PAAR = [("Apfelkuchen", "Filterkaffee", "Schmand mag es schlicht und schwarz."), ("Walnussstrudel", "Cappuccino", "Nuss, Birne und viel Milchschaum."), ("Zitronenschnitte", "Kräutertee", "Sauer trifft Rosmarin.")]
 def paar(k, d, t):
@@ -157,7 +157,7 @@ vitrine = vitrine.replace("</style>", "@media(max-width:500px){.voll{width:100%}
 
 # 3 Kuchen
 SW = K["Schwarzwälder"]
-SCH = [(27, 47, "Schokospäne", "Zartbitter, von Hand geraspelt"), (41.5, 56, "Sauerkirschen", "über Nacht in Kirschwasser"), (58, 38, "Schlagsahne", "nur leicht gesüßt"), (76, 52, "Schokobiskuit", "drei dünne Böden")]
+SCH = [(20, 58, "Schokospäne", "Zartbitter, von Hand geraspelt"), (33, 66, "Sauerkirschen", "über Nacht in Kirschwasser"), (53, 45, "Schlagsahne", "nur leicht gesüßt"), (75, 62, "Schokobiskuit", "drei dünne Böden")]
 DOTS = "".join(f"<span class='punkt n' style='top:{y}%;left:{x}%'>{i + 1}</span><span class='de' style='position:absolute;top:{y}%;left:{x + 3}%;width:{110 - x - 3}%;border-top:2px solid #fff;box-shadow:0 1px 0 #b9a8e6;z-index:2'></span><span class='de' style='position:absolute;top:{y}%;left:112%;width:250px;transform:translateY(-50%);line-height:1.35'><b class='n' style='font-size:21px'>{a}</b><br><span class='mu'>{b}</span></span>" for i, (y, x, a, b) in enumerate(SCH))
 def ge(d, t, on=0):
     f, p, o = D[d]
@@ -166,7 +166,7 @@ EXTRA = SW[6] + D["Espresso"][1]
 NOCH = [k for k in DA if k not in ("Schwarzwälder", "Bienenstich")][:6]
 torte = kopf(0, 1) + f"""<section class='w' style='padding-top:28px'><p class='mu de' style='display:block'>Heute da&ensp;/&ensp;Torten</p><div class='g g1' style='grid-template-columns:900px minmax(0,1fr);gap:56px;margin-top:22px;align-items:start'>
 <div><h1 style='font-size:68px' class='kh'>Schwarzwälder<br>Kirschtorte</h1><p style='font-size:19px;margin:14px 0 40px;max-width:560px'>Vier Schichten, die Sie einzeln schmecken: erst bitter, dann kühl und am Ende sauer.</p>
-<div class='gr' style='width:530px;max-width:100%;margin-left:38px'>{haube('Schwarzwälder', 530, 310, 34, DOTS)}</div><div class='mo' style='flex-direction:column;gap:10px;margin-top:26px'>{''.join(f"<div class='fl'><span class='n' style='width:32px;height:32px;border-radius:50%;background:var(--g);color:var(--r);display:grid;place-items:center;flex:none'>{i + 1}</span><span><b>{a}</b>, <span class='mu'>{b}</span></span></div>" for i, (_, _, a, b) in enumerate(SCH))}</div></div>
+<div class='gr' style='width:530px;max-width:100%;margin-left:38px'>{haube('Schwarzwälder', 530, 310, 34, DOTS, (1.34, "15% 78%"))}</div><div class='mo' style='flex-direction:column;gap:10px;margin-top:26px'>{''.join(f"<div class='fl'><span class='n' style='width:32px;height:32px;border-radius:50%;background:var(--g);color:var(--r);display:grid;place-items:center;flex:none'>{i + 1}</span><span><b>{a}</b>, <span class='mu'>{b}</span></span></div>" for i, (_, _, a, b) in enumerate(SCH))}</div></div>
 <div class='wk'><div class='fl' style='gap:26px'>{rest('Schwarzwälder', 148, 1)}<div><p class='n' style='font-size:34px;line-height:1.1'>noch 4<br>Stück</p><p class='mu' style='margin-top:6px'>von 12, Stand 14:20&nbsp;Uhr</p></div></div>
 <h4 style='margin:28px 0 10px'>Wie viele Stücke?</h4><div class='fl' style='gap:8px'>{''.join(f"<span class='st n {'on' if i == 1 else ''}'>{i}</span>" for i in (1, 2, 3, 4))}</div>
 <h4 style='margin:24px 0 10px'>Wo essen Sie?</h4><div class='um' style='background:var(--g);display:flex'><span class='on' style='flex:1;justify-content:center'>Hier im Café</span><span style='flex:1;justify-content:center'>Mitnehmen</span></div>
@@ -187,11 +187,11 @@ def zeile(b, n, u, p): return f"<div class='fl' style='gap:18px;padding:10px 0'>
 pos = "".join(zeile(f"<div style='width:84px;flex:none'>{haube(k, 72, 72, 0)}</div>", k, f"1 Stück, {K[k][2]}", p) for k, p, _ in POS) + zeile(f"<div style='width:84px;flex:none'><div class='ru' style='width:72px;height:72px;margin:auto'>{im('espresso')}</div></div>", "Espresso", "frisch, wenn Sie da sind", D["Espresso"][1])
 leg = """<style>.in2{position:absolute;left:0;right:0;bottom:62px;text-align:center;font-size:18px}.gz{font-size:92px;line-height:1.05;color:var(--r)}@media(max-width:500px){.in2{bottom:56px;font-size:16px}.gz{font-size:46px}.kh{font-size:40px!important}}</style>""" + kopf(0, 2) + f"""<section class='w' style='padding-top:32px;padding-bottom:112px'><div class='g g1' style='grid-template-columns:minmax(0,1fr) 620px;gap:80px;align-items:start'>
 <div><div style='text-align:center'><h1 style='font-size:68px' class='kh'>Wann kommen Sie?</h1><p style='font-size:18px;margin:14px 0 34px'>Bis dahin steht Ihr Teller unter der Haube.</p>{uhr}</div>
-<p style='text-align:center;margin-top:6px'>Er wartet bis <b>16:00 Uhr</b> auf Sie. Dauert es länger, reicht ein Anruf: <span class='pr'>{TEL}</span></p>
+<p style='text-align:center;margin-top:6px'>Er wartet bis <b>16:00 Uhr</b> auf Sie. Dauert es länger, reicht ein Anruf: <span class='pr'>{TEL}</span><br><span class='mu'>Holen Sie den Teller nicht ab, stellen wir ihn nach 16:00&nbsp;Uhr zurück in die Vitrine.</span></p>
 <div class='g' style='grid-template-columns:1fr 1fr;margin-top:56px;gap:20px'>{''.join(f"<div class='fl rk' style='gap:20px'>{rest(k, 88, 0, 1)}<span><h3>{k}</h3><span class='mu'>danach noch {K[k][9] - 1} für andere</span></span></div>" for k, _, _ in POS)}</div></div>
 <div class='wk'><h2 style='font-size:34px;margin-bottom:14px'>Ihr Teller</h2>{pos}<div class='fl sp' style='align-items:baseline;border-top:2px solid var(--l);margin-top:12px;padding-top:16px'><span>Zusammen, inkl. MwSt.</span><b class='n' style='font-size:38px;white-space:nowrap'>{eu(GES)}</b></div>
 <div class='um' style='background:var(--g);display:flex;margin-top:18px'><span class='on' style='flex:1;justify-content:center'>Hier im Café</span><span style='flex:1;justify-content:center'>Mitnehmen</span></div>
-<div class='g g1' style='grid-template-columns:1fr 1fr;gap:16px;margin-top:20px'><div><h4>Name</h4><div class='in'>Clara Winter</div></div><div><h4>Handy, freiwillig</h4><div class='in mu'>nur für Rückfragen</div></div></div>
+<div class='g g1' style='grid-template-columns:1fr 1fr;gap:16px;margin-top:20px'><div><h4>Name</h4><div class='in'>Clara Winter</div></div><div><h4>Handy, freiwillig</h4><div class='in mu'>nur für Rückfragen</div></div><div style='grid-column:1/-1'><h4>E-Mail für die Bestätigung</h4><div class='in'>clara@beispiel.de</div></div></div>
 <p style='margin:20px 0 16px'><b>Bezahlen</b> Sie im Café, bar oder mit Karte. Absagen können Sie bis 15:00&nbsp;Uhr kostenlos.</p><span class='b de' style='width:100%;height:62px;border-radius:31px'>Zahlungspflichtig bestellen</span></div></div></section>""" + FT + bar("Zahlungspflichtig bestellen", eu(GES))
 leg = leg.replace(".gz{font-size:46px}", ".gz{font-size:46px}.rk{flex-direction:column;text-align:center;gap:10px!important}")
 
