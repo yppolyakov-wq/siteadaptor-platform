@@ -1,5 +1,5 @@
 {% load i18n %}  <p class="text-sm text-gray-600 mb-5">{% trans "Alle Preise inkl. MwSt. Die Versandkosten werden im Warenkorb vor der Bestellung angezeigt." %}</p>
-  <ul class="space-y-4">
+  <ul class="grid grid-cols-1 gap-4{% if shipping_rows|length > 1 %} md:grid-cols-2{% endif %}">
     {% for r in shipping_rows %}
       <li class="rounded-xl border border-gray-200 p-4" data-shipping-row="{{ r.m.kind }}">
         <h2 class="font-semibold"><span aria-hidden="true">{{ r.icon }}</span> {{ r.label }}</h2>
