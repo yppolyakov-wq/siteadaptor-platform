@@ -12,6 +12,7 @@
 <form method="post" action="/anfrage/" enctype="multipart/form-data" class="sf-lane bg-white rounded-2xl shadow-sm p-6 space-y-4">
   <input type="hidden" name="csrfmiddlewaretoken" value="X">
   <input type="text" name="website" tabindex="-1" autocomplete="off" class="hidden" aria-hidden="true">
+  <p class="text-sm text-gray-700" data-required-legend>Mit * markierte Felder sind Pflichtfelder.</p>
   <div>
     <label class="block text-sm font-medium mb-1" for="id_title">Was brauchen Sie?<span aria-hidden="true"> *</span><span class="sr-only"> (Pflichtfeld)</span></label>
     <input id="id_title" name="title" type="text" required value="" placeholder="z. B. zwei Zimmer streichen" class="w-full rounded-lg border border-gray-300 px-3 py-2">

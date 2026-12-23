@@ -28,18 +28,18 @@
       </thead>
       <tbody>
         {% for ln in lines %}
-          <tr class="border-b border-gray-50"><td class="py-1.5">{{ ln.text }}{% if ln.sku %} <span class="text-xs text-gray-400">· {% trans "Art.-Nr." %} {{ ln.sku }}</span>{% endif %}</td><td class="py-1.5 pl-3 text-right whitespace-nowrap">{{ ln.qty }}</td><td class="py-1.5 pl-3 text-right whitespace-nowrap">{{ ln.line_total|floatformat:2 }} €</td></tr>
+          <tr class="border-b border-gray-50"><td class="py-1.5">{{ ln.text }}{% if ln.sku %} <span class="text-xs text-gray-400">· {% trans "Art.-Nr." %} {{ ln.sku }}</span>{% endif %}</td><td class="py-1.5 pl-3 text-right whitespace-nowrap">{{ ln.qty }}</td><td class="py-1.5 pl-3 text-right whitespace-nowrap">{{ ln.line_total|floatformat:"2g" }} €</td></tr>
         {% endfor %}
       </tbody>
     </table>
     <div class="text-sm text-right text-gray-600 space-y-0.5">
-      <p>{% trans "Net" %}: {{ job.net|floatformat:2 }} €</p>
+      <p>{% trans "Net" %}: {{ job.net|floatformat:"2g" }} €</p>
       {% comment %}VAT-1: разбивка по ставкам — клиент принимает смету, где
       налог показан так же, как в PDF и в карточке кабинета.{% endcomment %}
-      {% for row in vat_rows %}<p>{% trans "VAT" %} {{ row.rate|floatformat:0 }} %: {{ row.vat|floatformat:2 }} €</p>{% endfor %}
-      <p class="text-lg font-bold text-gray-900">{% trans "Total" %}: {{ job.gross|floatformat:2 }} €</p>
-      {% if job.discount_cents %}<p class="text-emerald-700">{% trans "Voucher" %} ({{ job.voucher_code }}): −{{ job.discount_eur|floatformat:2 }} € · <span class="font-semibold">{% trans "To pay" %}: {{ job.payable_gross|floatformat:2 }} €</span></p>{% endif %}
-      {% if job.deposit_cents %}<p class="text-sm text-gray-500">{% trans "Deposit on acceptance" %}: {{ deposit_eur }} €</p>{% endif %}
+      {% for row in vat_rows %}<p>{% trans "VAT" %} {{ row.rate|floatformat:0 }} %: {{ row.vat|floatformat:"2g" }} €</p>{% endfor %}
+      <p class="text-lg font-bold text-gray-900">{% trans "Total" %}: {{ job.gross|floatformat:"2g" }} €</p>
+      {% if job.discount_cents %}<p class="text-emerald-700">{% trans "Voucher" %} ({{ job.voucher_code }}): −{{ job.discount_eur|floatformat:"2g" }} € · <span class="font-semibold">{% trans "To pay" %}: {{ job.payable_gross|floatformat:"2g" }} €</span></p>{% endif %}
+      {% if job.deposit_cents %}<p class="text-sm text-gray-500">{% trans "Deposit on acceptance" %}: {{ deposit_eur|floatformat:"2g" }} €</p>{% endif %}
     </div>
     {% else %}
     <p class="text-gray-500 mt-4">{% trans "The quote is being prepared." %}</p>
