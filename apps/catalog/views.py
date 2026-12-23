@@ -19,6 +19,7 @@ from django.views.decorators.http import require_POST
 from apps.core import card_forms, freshness, object_structure, vat
 from apps.core.archetypes import FOOD_BUSINESS_TYPES as _FOOD_BUSINESS_TYPES
 from apps.core.csv_safe import csv_safe
+from apps.core.form_fields import RELOAD, resolve_shared
 from apps.core.i18n_input import apply_i18n_overlay, extra_locales, i18n_inputs_for
 from apps.core.richtext import clean_input
 from apps.inventory.services import log_catalog_change
@@ -26,8 +27,8 @@ from apps.inventory.services import log_catalog_change
 from . import form_flags, writers
 from .forms import CategoryForm, ProductForm, move_category_blocks
 from .images import (
+    _drop_unused,
     append_photos,
-    fresh_photos,
     gallery_primary,
     gallery_remove,
     save_product_image,
@@ -226,31 +227,35 @@ def _faq_ctx(request, product) -> dict:
 
 @login_required
 def product_edit(request, pk):
-    product = get_object_or_404(Product, pk=pk)
-    old_stock = product.stock_quantity  # T1: до правки формы (для леджер-дельты)
-    form = ProductForm(
-        request.POST or None, instance=product, tenant=getattr(request, "tenant", None)
-    )
-    if request.method == "POST" and form.is_valid():
-        freshness.stamp(form.instance)  # Г3: Save владельца = «позиция актуальна»
-        from django.db import transaction
-
+    tenant = getattr(request, "tenant", None)
+    saved = False
+    if request.method == "POST":
         from apps.core import object_faq
 
         with transaction.atomic():
-            # FB-33 M2b-2b (ревью): `save` пишет все столбцы — свои вопросы свежие, под замком
-            object_faq.lock_fresh(form.instance, "product")
-            fresh_photos(form.instance)  # 33e3: список фото — тоже
-            product = form.save()
+            # FB-33 33h2: проверка и запись — по строке под блокировкой: остаток, фото и свои
+            # вопросы свежие (`save` пишет все столбцы), продажа ждёт конца сохранения
+            rows = Product.objects.select_for_update(no_key=True)
+            product = get_object_or_404(rows, pk=pk)
+            old_stock = product.stock_quantity  # T1: до правки формы (для леджер-дельты)
+            form = ProductForm(request.POST, instance=product, tenant=tenant)
+            saved = form.is_valid()
+            if saved:
+                freshness.stamp(product)  # Г3: Save владельца = «позиция актуальна»
+                product = form.save()
+                # T1: правка остатка в каталоге пишет движение (не трогая счётчик) →
+                # счётчик и леджер сходятся, реконсиляция не «расходится сама».
+                log_catalog_change(
+                    product=product,
+                    old=old_stock,
+                    new=product.stock_quantity,
+                    actor=getattr(request.user, "username", ""),
+                )
+    else:
+        product = get_object_or_404(Product, pk=pk)
+        form = ProductForm(instance=product, tenant=tenant)
+    if saved:
         _save_product_overlays(product, request)  # Ф2: переводы origin/ingredients
-        # T1: правка остатка в каталоге пишет движение (не трогая счётчик) →
-        # счётчик и леджер сходятся, реконсиляция не «расходится сама».
-        log_catalog_change(
-            product=product,
-            old=old_stock,
-            new=product.stock_quantity,
-            actor=getattr(request.user, "username", ""),
-        )
         _handle_uploads(request, product)
         # FB-33 M6c4 (§9.3): вкладки «Seitenaufbau» нет — структуру страницы форма не пишет
         # (правится только на экране «Seitenaufbau»; поля `ps_*` не читаются).
@@ -503,11 +508,33 @@ def variant_color_photo(request, pk):
 @login_required
 @require_POST
 def variant_update(request, pk, vid):
-    variant = get_object_or_404(ProductVariant, pk=vid, product_id=pk)
+    get_object_or_404(ProductVariant, pk=vid, product_id=pk)
+    # файл — до блокировки: долгое хранилище не держит строку
+    new_image = _uploaded_variant_image(request)
+    with transaction.atomic():
+        variant = _write_variant(request, pk, vid, new_image)
+    if variant is None:  # FB-33 33h2: остаток меняли и владелец, и продажи — переспросить
+        _drop_unused([new_image] if new_image else [])
+        messages.error(request, RELOAD)
+    else:
+        freshness.confirm(variant.product)  # Г3: правка варианта подтверждает товар
+        messages.success(request, _("Variant updated."))
+    return redirect("catalog:product-edit", pk=pk)
+
+
+def _write_variant(request, pk, vid, new_image):
+    """Строка варианта из формы, под блокировкой; None — отказ, ничего не записано."""
+    rows = ProductVariant.objects.select_for_update(no_key=True)
+    variant = get_object_or_404(rows, pk=vid, product_id=pk)
     old_stock = variant.stock_quantity  # T1: до правки (для леджер-дельты)
     variant.price = _parse_price(request.POST.get("price"))
     variant.content_amount = _parse_price(request.POST.get("content"))
-    variant.stock_quantity = _parse_int(request.POST.get("stock"))
+    if "stock" in request.POST:
+        variant.stock_quantity, refused = resolve_shared(
+            _parse_int(request.POST["stock"]), request.POST.get("opened_stock"), old_stock
+        )
+        if refused:
+            return None
     variant.cost_price = _parse_price(request.POST.get("cost"))  # T5
     variant.reorder_point = _parse_int(request.POST.get("reorder_point"))  # T5
     variant.reorder_target = _parse_int(request.POST.get("reorder_target"))  # T5
@@ -531,7 +558,6 @@ def variant_update(request, pk, vid):
     # M4-A довод (2026-08-01): фото варианта. Поле завели в M4-A и витрина
     # подменяет им главное фото, но загрузить его было НЕЧЕМ — заполнял только
     # демо-кит. Одно фото на вариант: галерея товара остаётся у товара.
-    new_image = _uploaded_variant_image(request)
     if new_image or request.POST.get("remove_image"):
         variant.images = [new_image] if new_image else []
         fields.append("images")
@@ -565,9 +591,7 @@ def variant_update(request, pk, vid):
         new=variant.stock_quantity,
         actor=getattr(request.user, "username", ""),
     )
-    freshness.confirm(variant.product)  # Г3: правка варианта подтверждает товар
-    messages.success(request, _("Variant updated."))
-    return redirect("catalog:product-edit", pk=pk)
+    return variant
 
 
 @login_required

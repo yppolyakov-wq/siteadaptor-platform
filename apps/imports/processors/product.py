@@ -169,7 +169,11 @@ class ProductProcessor(BaseProcessor):
                     setattr(existing, key, value)
                 existing.sku = sku or existing.sku
                 existing.confirmed_at = timezone.now()  # Г3: CSV-импорт подтверждает
-                existing.save()
+                # 33h2: чужие столбцы из раннего чтения (фото, вопросы, …) импорт не пишет
+                own = [*fields, "sku", "confirmed_at", "updated_at"]
+                if not existing.slug:
+                    own.append("slug")
+                existing.save(update_fields=own)
                 return existing
 
         return Product.objects.create(sku=sku, **fields)
@@ -267,5 +271,9 @@ class ProductVariantProcessor(BaseProcessor):
         weight = _parse_int(data.get("shipping_weight_g"))  # SHP-1b: пусто — не трогаем
         if weight is not None and 0 < weight <= 1_000_000:
             variant.shipping_weight_g = weight
-        variant.save()
+        if variant._state.adding:
+            variant.save()
+        else:  # 33h2: чужие столбцы (фото, закупка, …) импорт не пишет
+            own = [*fields, "size", "color", "label", "shipping_weight_g", "updated_at"]
+            variant.save(update_fields=own)
         return variant

@@ -9,18 +9,17 @@ from datetime import timedelta
 
 from django import forms
 from django.conf import settings
-from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from apps.catalog.models import Product
 from apps.core import card_forms, labels
-from apps.core.form_fields import MoneyField
+from apps.core.form_fields import DATETIME_LOCAL_FMT, MoneyField, SharedFieldsMixin
 from apps.core.i18n_input import DynamicI18nFormMixin, OverlayI18nFormMixin, extra_locales
 from apps.loyalty.models import LoyaltyProgram
 
 from .models import Promotion
 
-_DT_FMT = "%Y-%m-%dT%H:%M"
+_DT_FMT = DATETIME_LOCAL_FMT
 
 
 class _DateTimeLocal(forms.DateTimeField):
@@ -33,16 +32,7 @@ class _DateTimeLocal(forms.DateTimeField):
         )
 
 
-def _as_shown(value) -> str:
-    """Значение так, как его несёт поле формы (время — местное, до минуты)."""
-    if value is None:
-        return ""
-    if hasattr(value, "strftime"):
-        return (timezone.localtime(value) if timezone.is_aware(value) else value).strftime(_DT_FMT)
-    return str(value)
-
-
-class PromotionForm(DynamicI18nFormMixin, forms.ModelForm):
+class PromotionForm(SharedFieldsMixin, DynamicI18nFormMixin, forms.ModelForm):
     # L3d.5: база (de) статическая, прочие локали — динамически (см. i18n_input).
     title_de = forms.CharField(label=_("Title (DE)"), max_length=200)
     description_de = forms.CharField(
@@ -55,11 +45,8 @@ class PromotionForm(DynamicI18nFormMixin, forms.ModelForm):
         ("description", {"label": _("Beschreibung"), "textarea": True, "rich": True}),
     )
     #: FB-33 33h: эти поля, кроме владельца, пишут продажи, планировщик и FSM. Страница несёт
-    #: отметку `opened_<поле>` — что было при открытии (см. `_keep_fresh`).
+    #: отметку `opened_<поле>` — что было при открытии (`SharedFieldsMixin`).
     SHARED_FIELDS = ("available_quantity", "starts_at", "ends_at", "recurrence")
-    RELOAD = _(
-        "Die Änderung wurde nicht gespeichert. Bitte die Seite neu laden und noch einmal versuchen."
-    )
     #: Столбцы, которые `save` собирает сам, мимо `Meta.fields`.
     OWN_COLUMNS = (
         "title",
@@ -429,7 +416,7 @@ class PromotionForm(DynamicI18nFormMixin, forms.ModelForm):
 
     def clean(self):
         cleaned = super().clean()
-        self._keep_fresh(cleaned)
+        self.keep_fresh(cleaned)
         starts, ends = cleaned.get("starts_at"), cleaned.get("ends_at")
         if starts and ends and ends <= starts:
             self.add_error("ends_at", _("End must be after start."))
@@ -446,40 +433,6 @@ class PromotionForm(DynamicI18nFormMixin, forms.ModelForm):
                 _("Überraschungspreis ist bei Leistungen und Zimmern nicht möglich."),
             )
         return cleaned
-
-    def opened_marks(self) -> list[tuple[str, str]]:
-        """Скрытые поля страницы правки. После ошибки отметка — прежняя: иначе второй Save
-        счёл бы правку владельца нетронутой."""
-        if self.instance._state.adding:
-            return []
-        marks = []
-        for name in self.SHARED_FIELDS:
-            key = f"opened_{name}"
-            if self.is_bound and key in self.data:
-                marks.append((key, self.data[key]))
-            elif not self.is_bound:
-                marks.append((key, _as_shown(getattr(self.instance, name))))
-        return marks
-
-    def _keep_fresh(self, cleaned):
-        """FB-33 33h: владелец поле не менял → остаётся значение базы (со всеми продажами);
-        меняли и он, и продажи → отказ, в поле — свежее значение, повтор уже осознанный.
-
-        Звать до `_post_clean`: в `instance` ещё строка базы, вьюха читает её под блокировкой."""
-        if self.instance._state.adding:
-            return
-        for name in self.SHARED_FIELDS:
-            if name not in cleaned:  # ошибка самого поля
-                continue
-            current = getattr(self.instance, name)
-            fresh, typed = _as_shown(current), _as_shown(cleaned[name])
-            opened = self.data.get(f"opened_{name}")
-            if name not in self.data or typed in (fresh, opened):
-                cleaned[name] = current
-            elif opened != fresh:  # в т. ч. страница без отметок (открыта до выкладки)
-                self.data = self.data.copy()
-                self.data[name] = self.data[f"opened_{name}"] = fresh
-                self.add_error(name, self.RELOAD)
 
     def _clean_scope(self, cleaned):
         """KA-12 PR-1: у акции одна цель; область (категория/магазин) — процент или «−X €»:
