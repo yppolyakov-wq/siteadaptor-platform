@@ -346,8 +346,9 @@ def modules_nav(request):
     # S7: многоуровневое меню — top (дерево с подменю) + опц. кастомный bottom.
     # STU-12c: из draft-aware cfg — под ?preview=1 шапка показывает черновик
     # (стиль/sticky/пункты/CTA) ДО Save, как остальные настройки Студии.
-    storefront_menu = menu_mod.resolve_menu(tenant, "top", cfg)
     nav_style, nav_sticky = menu_mod.top_meta(tenant, cfg)
+    _menu_style = nav_style
+    storefront_menu = menu_mod.resolve_menu(tenant, "top", cfg, panel=nav_style == "panel")
     # FB-23d: колонки ссылок подвала ([] — подвал прежний).
     storefront_footer_menu = menu_mod.resolve_footer(tenant, cfg)
     # Акцент — поле Tenant (не в site_config). Отдаём готовое значение: в превью —
@@ -411,6 +412,14 @@ def modules_nav(request):
         if _bundle is not None:
             cfg = sitetemplates.apply_preview_bundle(cfg, _bundle["key"])
             nav_style = (cfg.get("nav") or {}).get("style") or nav_style
+    # FB-34.3: вид шапки «Menü-Knopf» — раздел страницы отмечен, строка короткая. Превью
+    # могло сменить вид уже после сборки меню — тогда дерево собирается заново.
+    storefront_menu_row = []
+    if nav_style == "panel":
+        if _menu_style != "panel":
+            storefront_menu = menu_mod.resolve_menu(tenant, "top", cfg, panel=True)
+        storefront_menu = menu_mod.mark_current(storefront_menu, request.path)
+        storefront_menu_row = menu_mod.panel_row(storefront_menu)
     font_body, font_head = siteconfig.font_stacks(cfg["font"])
     # ST-1: тёмный Look — дефолт темы сайта ("" | "dark", draft-aware для превью).
     storefront_theme_default = cfg.get("theme", "")
@@ -635,6 +644,7 @@ def modules_nav(request):
         "storefront_nav": nav_items,
         # S7: многоуровневое меню витрины (дерево с подменю) + стиль/sticky.
         "storefront_menu": storefront_menu,
+        "storefront_menu_row": storefront_menu_row,
         "storefront_footer_menu": storefront_footer_menu,
         "storefront_nav_style": nav_style,
         "storefront_nav_sticky": nav_sticky,

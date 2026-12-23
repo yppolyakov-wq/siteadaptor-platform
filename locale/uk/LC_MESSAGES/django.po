@@ -42138,3 +42138,16 @@ msgstr[0] "%(n)s хвилина"
 msgstr[1] "%(n)s хвилини"
 msgstr[2] "%(n)s хвилин"
 msgstr[3] "%(n)s хвилини"
+
+#: templates/tenant/site_menu.html
+msgid "Menü-Knopf"
+msgstr "Кнопка меню"
+
+#: templates/storefront/menu/_drawer.html
+#, python-format
+msgid "%(n)s Artikel"
+msgid_plural "%(n)s Artikel"
+msgstr[0] "%(n)s товар"
+msgstr[1] "%(n)s товари"
+msgstr[2] "%(n)s товарів"
+msgstr[3] "%(n)s товарів"

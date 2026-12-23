@@ -41875,3 +41875,14 @@ msgid "%(n)s Minute"
 msgid_plural "%(n)s Minuten"
 msgstr[0] "%(n)s dakika"
 msgstr[1] "%(n)s dakika"
+
+#: templates/tenant/site_menu.html
+msgid "Menü-Knopf"
+msgstr "Menü düğmesi"
+
+#: templates/storefront/menu/_drawer.html
+#, python-format
+msgid "%(n)s Artikel"
+msgid_plural "%(n)s Artikel"
+msgstr[0] "%(n)s ürün"
+msgstr[1] "%(n)s ürün"
