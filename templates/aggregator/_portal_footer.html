@@ -51,10 +51,10 @@ portal_footer, кэш 5 минут). Здесь же единственные с
           </details>
     </nav>
   </div>
-  <div class="w-full {% portal_width %} mx-auto px-4 md:px-6 lg:px-10 py-5 border-t border-white/10 flex flex-wrap items-center justify-between gap-3 text-xs text-gray-400">
+  <div class="w-full {% portal_width %} mx-auto px-4 md:px-6 lg:px-10 text-xs text-gray-400"><div class="py-5 border-t border-white/10 flex flex-wrap items-center justify-between gap-3">
     <span>© {% now "Y" %} {{ portal.title_text }} · siteadaptor</span>
     {% if ui_languages %}<span class="md:hidden">{% include "tenants/_lang_switch.html" %}</span>{% endif %}
-  </div>
+  </div></div>
   {% comment %}PH-13c (M5): на телефоне колонки подвала свёрнуты; без JS — раскрыты (details open).{% endcomment %}
   <script>if (window.matchMedia && matchMedia("(max-width: 767px)").matches) { document.querySelectorAll("[data-portal-footer] details[data-fold]").forEach(function (d) { d.open = false; }); }</script>
 </footer>

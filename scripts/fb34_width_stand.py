@@ -135,7 +135,9 @@ def seiten(browser, out: Path, base_for, names) -> int:
                 " { scrollTo(0, y); await new Promise(r => setTimeout(r, 60)); } scrollTo(0, 0); }"
             )
             page.add_style_tag(
-                content=".fixed{display:none!important}body{padding-bottom:0!important}"
+                content=".fixed,[data-demo-notice]{display:none!important}"
+                ".sticky.bottom-0{position:static!important}"
+                "body{padding-bottom:0!important}"
             )
             page.wait_for_timeout(300)
             end = max(height, int(page.evaluate(FULL_HEIGHT)))
