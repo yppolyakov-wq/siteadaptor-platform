@@ -27,6 +27,7 @@ DE_PRODUCT = {
     "etikett": "Preisschild",
     "regal": "Regal",
     "lookbook": "Lookbook",
+    "katalog": "Katalog",
     "deal": "Deal-Zeile",
 }
 DE_PROMO = {

@@ -41870,3 +41870,11 @@ msgstr "Suche groß"
 #: apps/tenants/sitetemplates.py
 msgid "Für viel Auswahl: große Suche, ruhige Karten, runde Formen."
 msgstr "Für viel Auswahl: große Suche, ruhige Karten, runde Formen."
+
+#: apps/core/card_forms.py
+msgid "Rundes Foto ohne Rahmen, Plus-Knopf, Farben und Bewertung."
+msgstr "Rundes Foto ohne Rahmen, Plus-Knopf, Farben und Bewertung."
+
+#: apps/tenants/sitetemplates.py
+msgid "Suche → Beliebt → Kategorien → Angebote"
+msgstr "Suche → Beliebt → Kategorien → Angebote"

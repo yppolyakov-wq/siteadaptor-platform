@@ -42208,3 +42208,11 @@ msgstr "Большой поиск"
 #: apps/tenants/sitetemplates.py
 msgid "Für viel Auswahl: große Suche, ruhige Karten, runde Formen."
 msgstr "Для большого выбора: крупный поиск, спокойные карточки, мягкие формы."
+
+#: apps/core/card_forms.py
+msgid "Rundes Foto ohne Rahmen, Plus-Knopf, Farben und Bewertung."
+msgstr "Скруглённое фото без рамки, кнопка «плюс», цвета и оценка."
+
+#: apps/tenants/sitetemplates.py
+msgid "Suche → Beliebt → Kategorien → Angebote"
+msgstr "Поиск → Популярное → Категории → Акции"

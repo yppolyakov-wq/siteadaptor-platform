@@ -41930,3 +41930,11 @@ msgstr "Büyük arama"
 #: apps/tenants/sitetemplates.py
 msgid "Für viel Auswahl: große Suche, ruhige Karten, runde Formen."
 msgstr "Geniş ürün yelpazesi için: büyük arama, sade kartlar, yuvarlak hatlar."
+
+#: apps/core/card_forms.py
+msgid "Rundes Foto ohne Rahmen, Plus-Knopf, Farben und Bewertung."
+msgstr "Çerçevesiz yuvarlak fotoğraf, artı düğmesi, renkler ve puan."
+
+#: apps/tenants/sitetemplates.py
+msgid "Suche → Beliebt → Kategorien → Angebote"
+msgstr "Arama → Popüler → Kategoriler → Fırsatlar"

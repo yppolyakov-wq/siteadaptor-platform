@@ -1295,6 +1295,7 @@ COMPOSITIONS = {
     "vollbild": _("Vollbild-Foto mit Angebot des Tages"),
     "bento": _("Bento: Kacheln-Mosaik als erster Bildschirm"),
     "boutique": _("Boutique: Kategorien → Neuheiten → Sale"),
+    "katalog": _("Suche → Beliebt → Kategorien → Angebote"),
 }
 
 
@@ -2031,6 +2032,45 @@ BUNDLES = [
             "section_styles": {"trust": "compact", "categories": "square", "usp_bar": "pillars"},
             "section_layouts": {"categories": {"preset": "cols5"}, "products": {"preset": "cols4"}},
             "page_presets": {"cart": "vertrauen", "info": "geschichte"},
+        },
+    },
+    {
+        # FB-34, дизайн A «Katalog» (владелец, 2026-12-23): большой выбор — поиск и разделы в шапке,
+        # мозаика, обещания, ходовые товары, потом рубрики. Форма карточки — ось сборки, не Look'а.
+        "key": "katalog",
+        "label": _("Katalog"),
+        "description_de": _("Für viel Auswahl: große Suche, ruhige Karten, runde Formen."),
+        "recommended_for": ("online_shop", "retail"),
+        "look": "katalog",
+        "composition": "katalog",
+        "config": {
+            "hero_style": "bento",
+            "nav_style": "shop",
+            "hero_widget": "none",
+            "media_shape": "square",
+            "card_style": "katalog",
+            "catalog_layout": {"preset": "cols4"},
+            "sections_on": ("hero", "usp_bar", "products", "categories", "promotions", "reviews"),
+            "sections_off": (
+                "archetypes",
+                "team",
+                "gallery",
+                "before_after",
+                "process",
+                "testimonials",
+                "trust",
+            ),
+            "sections_order": (
+                "hero",
+                "usp_bar",
+                "products",
+                "categories",
+                "promotions",
+                "reviews",
+                "contact",
+            ),
+            "section_layouts": {"products": {"preset": "cols4"}, "categories": {"preset": "cols4"}},
+            "page_presets": {"cart": "vertrauen"},
         },
     },
 ]
