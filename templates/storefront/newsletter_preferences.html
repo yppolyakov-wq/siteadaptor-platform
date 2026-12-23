@@ -2,8 +2,8 @@
 {% load i18n %}
 {% block title %}{% trans "Themen wählen" %} — {{ request.tenant.name }}{% endblock %}
 {% block content %}
-<div class="max-w-lg mx-auto">
-  <div class="sf-card bg-white rounded-2xl shadow-sm p-6 md:p-8" data-newsletter-preferences>
+<div>
+  <div class="sf-lane sf-card bg-white rounded-2xl shadow-sm p-6 md:p-8" data-newsletter-preferences>
     <h1 class="text-2xl font-bold mb-2">{% trans "Themen wählen" %}</h1>
     {% if saved == "ok" %}<p class="mb-4 rounded-lg bg-green-50 p-3 text-sm text-green-900" role="status">✓ {% trans "Gespeichert." %}</p>{% endif %}
     {% if not subscribed %}

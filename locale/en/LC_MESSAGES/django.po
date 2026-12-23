@@ -31964,6 +31964,9 @@ msgid "Seitenbreite"
 msgstr "Page width"
 
 #: templates/tenant/design.html
+msgid "Sehr breit (1760 px)"
+msgstr "Extra wide (1760 px)"
+
 msgid "Breit (1536 px)"
 msgstr "Wide (1536 px)"
 

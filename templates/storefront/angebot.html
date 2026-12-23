@@ -3,7 +3,7 @@
 {% block title %}{% trans "Your quote" %} {{ job.reference_code }} — {{ request.tenant.name }}{% endblock %}
 
 {% block content %}
-<div class="max-w-2xl mx-auto">
+<div>
   {% if messages %}
     {% for m in messages %}
       <div role="{% if m.tags == 'error' %}alert{% else %}status{% endif %}" class="mb-3 rounded-lg px-4 py-2 text-sm {% if m.tags == 'error' %}bg-red-50 text-red-700{% else %}bg-green-50 text-green-800{% endif %}">{{ m }}</div>
@@ -58,7 +58,7 @@
     </details>
     {% endif %}
     <div class="flex gap-3 mt-6">
-      <form method="post" class="flex-1">{% csrf_token %}
+      <form method="post" class="max-w-2xl flex-1">{% csrf_token %}
         <input type="hidden" name="action" value="accept">
         {% if withdrawal_applies %}
           <label class="flex items-start gap-2 text-sm text-gray-600 mb-3">
@@ -81,7 +81,7 @@
     <p class="text-sm text-green-700 bg-green-50 rounded-lg px-3 py-2 mt-6">✓ {% trans "You accepted this quote. We'll be in touch." %}</p>
     {% if can_withdraw %}
     {% comment %}KA-12 A-7: функция отказа (§ 356a BGB) — до конца 14-дневного срока.{% endcomment %}
-    <form method="post" class="mt-4 rounded-lg border border-gray-200 px-4 py-3 text-sm" data-withdraw-form>{% csrf_token %}
+    <form method="post" class="max-w-2xl mt-4 rounded-lg border border-gray-200 px-4 py-3 text-sm" data-withdraw-form>{% csrf_token %}
       <input type="hidden" name="action" value="withdraw">
       <p class="font-medium text-gray-800">{% trans "Vertrag widerrufen" %}</p>
       <p class="text-gray-500 mt-1">{% blocktrans with d=withdrawal_deadline|date:"d.m.Y" %}Sie können diesen Vertrag bis zum {{ d }} ohne Angabe von Gründen widerrufen.{% endblocktrans %}</p>

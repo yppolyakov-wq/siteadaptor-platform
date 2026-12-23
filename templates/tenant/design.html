@@ -115,8 +115,8 @@ Look'и; применение POST'ом — сохраняется сразу. �
         <input type="hidden" name="sd_page_width_present" value="1">
         <span class="block font-medium mb-1">{% trans "Seitenbreite" %}</span>
         <select name="sd_page_width" class="ui-input">
-          <option value="" {% if not sd.page_width or sd.page_width == "full" %}selected{% endif %}>{% trans "Volle Breite" %}</option>
-          <option value="wide" {% if sd.page_width == "wide" %}selected{% endif %}>{% trans "Breit (1536 px)" %}</option>
+          <option value="{% if sd.page_width == 'wide' %}wide{% endif %}" {% if not sd.page_width or sd.page_width == "wide" %}selected{% endif %}>{% trans "Breit (1536 px)" %}</option>
+          <option value="{% if sd.page_width == 'full' %}full{% else %}xwide{% endif %}" {% if sd.page_width == "xwide" or sd.page_width == "full" %}selected{% endif %}>{% trans "Sehr breit (1760 px)" %}</option>
           <option value="normal" {% if sd.page_width == "normal" %}selected{% endif %}>{% trans "Normal (1280 px)" %}</option>
         </select>
       </label>

@@ -32110,6 +32110,9 @@ msgid "Seitenbreite"
 msgstr "Sayfa genişliği"
 
 #: templates/tenant/design.html
+msgid "Sehr breit (1760 px)"
+msgstr "Çok geniş (1760 px)"
+
 msgid "Breit (1536 px)"
 msgstr "Geniş (1536 px)"
 

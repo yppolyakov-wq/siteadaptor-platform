@@ -32259,6 +32259,9 @@ msgid "Seitenbreite"
 msgstr "Ширина страницы"
 
 #: templates/tenant/design.html
+msgid "Sehr breit (1760 px)"
+msgstr "Очень широкая (1760 px)"
+
 msgid "Breit (1536 px)"
 msgstr "Широкая (1536 px)"
 

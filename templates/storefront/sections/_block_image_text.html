@@ -2,7 +2,7 @@
 {# D.2 C-блок: фото + текст рядом (side=left|right). Пусто → ничего. #}
 {% if block.url or block.title or block.body %}
 <section class="my-8">
-  <div class="cb-box max-w-5xl mx-auto px-4 grid {% if b.width != 'w13' and b.width != 'w12' %}md:grid-cols-2{% endif %} gap-6 items-center">
+  <div class="cb-box {% if b.width == 'full' %}{{ storefront_page_width }} mx-auto{% endif %} grid {% if b.width != 'w13' and b.width != 'w12' %}md:grid-cols-2{% endif %} gap-6 items-center">
     {% if block.url %}
       {% comment %}UC6-4: 📷 замена фото на канве + скругление (rounded).{% endcomment %}
       <div class="relative {% if block.side == 'right' %}md:order-2{% endif %}">
@@ -11,7 +11,7 @@
              class="sf-photo-edit hidden absolute top-2 right-2 z-10 w-7 h-7 rounded-full bg-white/95 shadow ring-1 ring-gray-200 flex items-center justify-center text-sm hover:text-indigo-600"
              title="{% trans 'Replace photo' %}" aria-label="{% trans 'Replace photo' %}">📷</button>
         {% endif %}
-        <img src="{{ block.url }}" alt="{{ block.title }}" loading="lazy" decoding="async" class="w-full {% if block.rounded == 'none' %}rounded-none{% elif block.rounded == '3xl' %}rounded-3xl{% else %}rounded-2xl{% endif %} object-cover">
+        <img src="{{ block.url }}" alt="{{ block.title }}" loading="lazy" decoding="async" class="w-full max-h-[28rem] {% if block.rounded == 'none' %}rounded-none{% elif block.rounded == '3xl' %}rounded-3xl{% else %}rounded-2xl{% endif %} object-cover">
       </div>
     {% endif %}
     {# UC6-2: align/size/color текстовой колонки (палитра темы). #}

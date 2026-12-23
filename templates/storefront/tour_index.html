@@ -5,7 +5,7 @@
 MT-D2: при нескольких странах — секции по странам с якорь-чипами.{% endcomment %}
 
 {% block title %}{% page_title "tours" as pt %}{% if pt.title %}{{ pt.seo_title }} — {{ request.tenant.name }}{% else %}{% trans "Tours" %} — {{ request.tenant.name }}{% endif %}{% endblock %}{% block meta_description %}{% page_title "tours" as pt %}{% if pt.intro %}{{ pt.seo_desc }}{% else %}{{ block.super }}{% endif %}{% endblock %}
-{% block listing_width %}max-w-5xl mx-auto{% endblock %}
+{% block listing_width %}{% endblock %}
 
 {% block listing_header %}
   {% page_title "tours" as pt %}<h1 class="text-2xl font-semibold mb-4{% if pt.center %} text-center{% endif %}"{% if is_preview %} data-edit="page_titles.tours.title"{% endif %}>{% if pt.title %}{{ pt.title }}{% else %}{% trans "Tours" %}{% endif %}</h1>{% if pt.intro %}<p class="text-gray-600 mb-6 whitespace-pre-line{% if pt.center %} text-center{% endif %}"{% if is_preview %} data-edit="page_titles.tours.intro"{% endif %}>{{ pt.intro }}</p>{% endif %}

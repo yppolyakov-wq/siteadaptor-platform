@@ -4,7 +4,7 @@
 (роут безусловный, honeypot website, согласие = клик по DOI-ссылке, UWG §7).
 Осознанное ограничение v1: сабмит уводит на /newsletter/ (PRG/next у вьюхи нет).{% endcomment %}
 <section class="my-8">
-  <div class="cb-box max-w-2xl mx-auto px-4">
+  <div class="cb-box {% if b.width == 'full' %}{{ storefront_page_width }} mx-auto{% endif %}">
     <div class="bg-white rounded-2xl shadow-sm p-6 text-center">
       <h2 class="text-xl md:text-2xl font-bold mb-1">{% if block.title %}{{ block.title }}{% else %}{% trans "Newsletter" %}{% endif %}</h2>
       <p class="text-gray-500 text-sm mb-4">{% if block.body %}{{ block.body }}{% else %}{% trans "News and offers — no spam, unsubscribe anytime." %}{% endif %}</p>

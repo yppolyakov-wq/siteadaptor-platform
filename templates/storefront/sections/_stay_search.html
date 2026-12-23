@@ -6,7 +6,7 @@ H2: быстрый поиск размещения по датам на глав
 {% endcomment %}
 {% if storefront_stays_enabled %}
 <section class="mb-8">
-  <div class="bg-white rounded-2xl shadow-sm p-5 md:p-6 max-w-3xl mx-auto">
+  <div class="bg-white rounded-2xl shadow-sm p-5 md:p-6">
     <h2 class="font-semibold text-lg mb-3">{% trans "Check availability" %}</h2>
     <form method="get" action="{% url 'storefront-unterkunft' %}">
       {% comment %}HF-0: min-w-0 на ячейках — без него iOS-поле даты растягивает

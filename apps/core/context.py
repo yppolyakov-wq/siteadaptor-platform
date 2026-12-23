@@ -691,7 +691,7 @@ def modules_nav(request):
         "storefront_text_width": cfg["site_defaults"].get("text_width", ""),
         # FLT-3a: ширина витрины — класс контейнера (draft-aware, как text_width).
         "storefront_page_width": siteconfig.PAGE_WIDTH_CLASSES.get(
-            cfg["site_defaults"].get("page_width", ""), "max-w-none"
+            cfg["site_defaults"].get("page_width", ""), siteconfig.PAGE_WIDTH_CLASSES[""]
         ),
         # M21.5: размер логотипа ("" | l | xl) — высота шапки следует за ним.
         "storefront_logo_size": cfg["site_defaults"].get("logo_size", ""),

@@ -8,7 +8,7 @@ _section_block (data-sf-section → клик→лента/📷/инлайн в �
   <div class="mt-8"{% if not pb_own %} data-pb-host="{{ pb_page_key }}"{% endif %}>
     {% for b in pb_rows %}
       {% if b.key == "_row" %}
-        <div class="md:flex md:items-start">
+        <div class="md:flex md:items-start md:gap-6">
           {% for sub in b.row %}{% if pb_de and sub.id in pb_de %}<div class="contents" lang="de">{% include "storefront/_section_block.html" with b=sub %}</div>{% else %}{% include "storefront/_section_block.html" with b=sub %}{% endif %}{% endfor %}
         </div>
       {% elif pb_de and b.id in pb_de %}

@@ -47,7 +47,7 @@
 <section class="relative left-1/2 -translate-x-1/2 w-screen -mt-6 md:-mt-10 mb-10 min-h-[70vh] md:min-h-[86vh] flex items-end bg-gray-900 text-white overflow-hidden" data-hero-fullscreen>
   <img src="{{ hero_photo }}" alt="" fetchpriority="high"{% if not lead.from_banner %} data-sf-media-slot="hero"{% endif %} class="absolute inset-0 w-full h-full object-cover">
   <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/35 to-black/5"></div>
-  <div class="relative w-full max-w-7xl mx-auto px-4 lg:px-8 pb-10 md:pb-16 grid md:grid-cols-3 gap-6 items-end">
+  <div class="relative w-full {{ storefront_page_width }} mx-auto px-4 pb-10 md:pb-16 grid md:grid-cols-3 gap-6 items-end">
     <div class="md:col-span-2">
       <p class="text-[11px] font-bold tracking-[0.13em] uppercase mb-2 text-white/80">{{ request.tenant.get_business_type_display }}{% if request.tenant.city %} · {{ request.tenant.city }}{% endif %}</p>
       <h1 class="text-4xl md:text-6xl font-bold leading-tight drop-shadow-lg"{% if not lead.from_banner %} data-edit="hero_title"{% endif %}>{{ lead.title|default:request.tenant.name }}</h1>

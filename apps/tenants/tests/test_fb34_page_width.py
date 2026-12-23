@@ -1,0 +1,83 @@
+"""FB-34 A1–A2: весь сайт одной ширины — её даёт только `site_defaults.page_width`.
+
+Решение владельца 2026-12-23: 1536 px по умолчанию, ещё 1280 и 1760; на весь экран не
+растягиваем (кроме баннеров главной). Внешний контейнер страницы и блока своего предела
+не несёт — иначе края прыгают от страницы к странице."""
+
+import re
+from pathlib import Path
+
+import pytest
+
+from apps.tenants import siteconfig
+
+ROOT = Path(__file__).resolve().parents[3]
+STOREFRONT = ROOT / "templates/storefront"
+CLASS = re.compile(r'class="([^"]*)"')
+
+#: файл → почему своя ширина допустима (поля формы, окно, текст внутри баннера, чужой сайт)
+ALLOWED = {
+    "_embed_base.html": "виджет живёт на чужом сайте",
+    "_booking_calendar.html": "календарь — поля формы",
+    "_booking_slots_box.html": "календарь и выбор времени — поля формы",
+    "_service_slots_box.html": "календарь и выбор времени — поля формы",
+    "_buybox_service_form.html": "форма записи",
+    "_combo_cta.html": "текст внутри баннера",
+    "coupon.html": "короткая карточка-сообщение по центру",
+    "unsubscribed.html": "короткая карточка-сообщение по центру",
+    "assistant_confirm.html": "короткая карточка-сообщение по центру",
+    "not_found.html": "короткое сообщение по центру",
+    "promotion_ended.html": "короткое сообщение по центру",
+    "promo_group/_header.html": "текст внутри баннера",
+    "sections/_hero.html": "текст внутри баннера",
+    "sections/_hero_tiles.html": "плитки внутри баннера",
+    "sections/_hero_widget.html": "плитки внутри баннера",
+    "sections/_about.html": "короткий текст по центру",
+    "sections/_reviews.html": "цитата по центру",
+    "sections/_testimonials.html": "цитата по центру",
+    "sections/_gallery.html": "видео",
+    "sections/_block_site_search.html": "поле поиска",
+}
+
+
+def _narrow_containers():
+    found = set()
+    for path in STOREFRONT.rglob("*.html"):
+        for cls in CLASS.findall(path.read_text(encoding="utf-8")):
+            tokens = cls.split()
+            if "mx-auto" in tokens and any(re.match(r"max-w-(?!none|screen)", t) for t in tokens):
+                found.add(path.relative_to(STOREFRONT).as_posix())
+    return found
+
+
+def test_no_page_or_block_carries_its_own_width():
+    assert _narrow_containers() - set(ALLOWED) == set()
+
+
+def test_allowed_list_has_no_dead_rows():
+    assert set(ALLOWED) - _narrow_containers() == set()
+
+
+@pytest.mark.parametrize(
+    "value, px", [("", 1536), ("wide", 1536), ("normal", 1280), ("xwide", 1760), ("full", 1760)]
+)
+def test_every_value_is_a_limited_width(value, px):
+    sizes = {"max-w-screen-2xl": 1536, "max-w-7xl": 1280, "max-w-[1760px]": 1760}
+    assert sizes[siteconfig.PAGE_WIDTH_CLASSES[value]] == px
+
+
+def test_old_full_and_new_xwide_survive_normalize():
+    for value in ("full", "xwide", "wide", "normal"):
+        out = siteconfig.normalize_site_defaults({"page_width": value})
+        assert out["page_width"] == value
+
+
+def test_css_carries_every_width_class():
+    config = (ROOT / "tailwind.config.js").read_text(encoding="utf-8")
+    for cls in set(siteconfig.PAGE_WIDTH_CLASSES.values()):
+        assert f'"{cls}"' in config, cls
+
+
+def test_templates_do_not_fall_back_to_full_screen():
+    for path in STOREFRONT.rglob("*.html"):
+        assert "default:'max-w-none'" not in path.read_text(encoding="utf-8"), path.name

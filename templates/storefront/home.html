@@ -15,7 +15,7 @@ if/elif: единый источник правды + основа для C-бл
   сохраняет свою обёртку data-sf-section (клик-фокус/drag живут). Одиночный
   блок/фикс-секция — обычная обёртка (_section_block.html).{% endcomment %}
   {% if b.key == "_row" %}
-    <div class="md:flex md:items-start">
+    <div class="md:flex md:items-start md:gap-6">
       {% for sub in b.row %}{% include "storefront/_section_block.html" with b=sub %}{% endfor %}
     </div>
   {% else %}
