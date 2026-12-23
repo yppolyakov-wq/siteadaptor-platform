@@ -729,3 +729,4 @@
   В roadmap (32-Z): `cscart.apply_legal` — тот же класс «только если пусто» без блокировки (не site_config); файлы переноса без ссылок остаются в медиа. Слепые пятна замка — в его docstring.
   ВОПРОСЫ В 32-CR: (16) причины в OWN_WRITE (site_preview_draft, config_migration.write_with_snapshot/undo, page_settings.write, apply_kit) — верны ли?; (17) `_studio_merge(…, свежее)` чист по последнему аргументу — достаточно?; (18) `_enable_eintrag` при SKIP: вьюха всё равно пишет «Visitenkarte aktiviert» — неправда при соседнем «aktionen», менять?
 - Запущена 32-G3 `session_01L61ZS3GztnRZQFs6pf3W6z` (32g2 + protect_owned в главном Save).
+- CI d80c54cb (51206405238) SUCCESS (00:49Z): зелёное целиком всё до 32b4а включительно. 86f1cb29 (51209597398, 32b4б) идёт.
