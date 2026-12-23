@@ -7,6 +7,7 @@
 
 from __future__ import annotations
 
+import logging
 from datetime import datetime, time, timedelta
 
 from django import forms
@@ -17,6 +18,8 @@ from django.utils.translation import gettext_lazy as _
 from apps.core.form_fields import MoneyField
 
 from . import response as promo_response
+
+logger = logging.getLogger(__name__)
 
 TERM_TODAY = "today"
 TERM_WEEKEND = "weekend"
@@ -135,7 +138,7 @@ class MultiplePhotoField(forms.FileField):
 
 def save_photos(files) -> list[dict]:
     """Сохранить фото по порядку (первое — главное). Ошибка одного — откат всех."""
-    from apps.catalog.images import delete_stored_image, save_product_image
+    from apps.catalog.images import save_product_image
 
     saved: list[dict] = []
     try:
@@ -144,9 +147,38 @@ def save_photos(files) -> list[dict]:
                 save_product_image(upload, is_primary=(i == 0), sort_order=i, folder="promotions")
             )
     except Exception:
-        for ref in saved:
-            delete_stored_image(ref)
+        drop_files(saved)
         raise
+    return saved
+
+
+def drop_files(images) -> None:
+    """33b2: убрать файлы, на которые ничто не ссылается. Зовут из обработчиков ошибок, поэтому сбой
+    одного файла — в журнал: остальные убираются, исходная ошибка не подменяется."""
+    from apps.catalog.images import delete_stored_image
+
+    for ref in images:
+        try:
+            delete_stored_image(ref)
+        except Exception:  # noqa: BLE001 — S3/сеть: файл останется сиротой
+            logger.exception("quick promotion: photo %s not removed", ref.get("path"))
+
+
+def drop_unpublished(promo, images) -> bool:
+    """33b2: публикация бросила ошибку — убрать фото, только если акции в базе нет. → записана ли она.
+
+    Ошибка могла прийти и ПОСЛЕ коммита (постановка задач) — тогда фото уже на сайте. База не ответила —
+    файлы остаются: сирота дешевле битой акции; ответ `False` — «записана» не подтверждено."""
+    from .models import Promotion
+
+    try:
+        saved = Promotion.all_objects.filter(pk=promo.pk).exists()
+    except Exception:  # noqa: BLE001 — исходную ошибку пробрасывает вызывающий
+        paths = ", ".join(str(ref.get("path")) for ref in images)
+        logger.exception("quick promotion: saved or not is unknown, photos kept: %s", paths)
+        return False
+    if not saved:
+        drop_files(images)
     return saved
 
 
@@ -327,7 +359,9 @@ class QuickPromotionForm(forms.Form):
 
 def publish_built(form, promo, images: list[dict], *, tenant, actor, publish: bool = True):
     """Общий хвост «Schnell-Aktion» (веб T-8.4 и Telegram T-8.10b): цель → сохранить →
-    активировать с учётом лимита Р-5. → (promo, activated)."""
+    активировать с учётом лимита Р-5. → (promo, activated).
+
+    Звать внутри `transaction.atomic()`, при ошибке — `drop_unpublished` (33b2)."""
     from . import limits
 
     if not apply_suggestion(form, promo, images):

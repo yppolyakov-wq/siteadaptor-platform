@@ -14,7 +14,8 @@ from django.core.exceptions import ValidationError
 from django.core.files.base import ContentFile
 from django.core.files.storage import FileSystemStorage, default_storage
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.db import DatabaseError, connection, connections, transaction
+from django.db import DatabaseError, OperationalError, connection, connections, transaction
+from django.db.models import QuerySet
 from PIL import Image
 
 from apps.catalog.models import Category, Product
@@ -235,6 +236,18 @@ def test_database_without_an_answer_keeps_the_files(stored, caplog):
     assert default_storage.exists(stored["path"])
     [record] = [r for r in caplog.records if r.name == "apps.promotions.quick"]
     assert record.levelno == logging.ERROR and stored["path"] in record.getMessage()
+
+
+def test_only_this_question_unanswered_keeps_the_files(stored, monkeypatch):
+    """Соединение ожило к моменту уборки: удаление сработало бы, поэтому решает сам вопрос."""
+
+    def lost(*args, **kwargs):
+        raise OperationalError("server closed the connection")
+
+    with monkeypatch.context() as m:
+        m.setattr(QuerySet, "exists", lost)
+        assert quick.drop_unpublished(PromotionFactory.build(), [stored]) is False
+    assert default_storage.exists(stored["path"])
 
 
 def test_answer_decides_about_the_files(stored):

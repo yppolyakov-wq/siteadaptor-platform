@@ -777,20 +777,24 @@ def promotion_quick(request):
                 )
         if not form.errors:
             try:
-                quick.publish_built(
-                    form,
-                    promo,
-                    images,
-                    tenant=tenant,
-                    actor=request.user,
-                    publish=request.POST.get("publish") != "draft",
-                )
-            except BaseException:
-                for ref in images:
-                    delete_stored_image(ref)
-                if claimed:
-                    telegram_promo.release(schema, entwurf)
-                raise
+                with transaction.atomic():
+                    quick.publish_built(
+                        form,
+                        promo,
+                        images,
+                        tenant=tenant,
+                        actor=request.user,
+                        publish=request.POST.get("publish") != "draft",
+                    )
+            except BaseException as exc:
+                if not quick.drop_unpublished(promo, images):
+                    if claimed:
+                        telegram_promo.release(schema, entwurf)
+                    raise
+                # 33b2: акция записана, ошибка пришла после коммита — повтор создал бы вторую
+                logger.exception("quick promotion %s: error after commit", promo.pk)
+                if not isinstance(exc, Exception):
+                    raise
             if claimed:
                 telegram_promo.mark_done(schema, entwurf, promo.pk)
             # Использованная подсказка не висит на карточке до истечения кэша.
@@ -799,8 +803,7 @@ def promotion_quick(request):
             elif source is not None:
                 today.dismiss(f"repeat:{source.pk}")
             return redirect("promotions:promotion-quick-done", pk=promo.pk)
-        for ref in images:
-            delete_stored_image(ref)  # форма вернулась с ошибкой — файлы не сироты
+        quick.drop_files(images)  # форма вернулась с ошибкой — файлы не сироты
         if claimed:
             telegram_promo.release(schema, entwurf)
     return render(

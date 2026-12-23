@@ -1125,6 +1125,7 @@ def _confirm_claimed(bot, tenant, schema, chat, token, message) -> str:
         release(schema, token)
         _send(bot, chat, _("Bitte im Formular prüfen (✏️)."))
         return "invalid"
+    promo = form.build()  # до фото: сбой сборки не оставляет файлов
     photo_bot = bot
     if draft.get("photo_ids") and draft.get("bot", "tenant") != _bot_kind(bot):
         from apps.telegram import bots
@@ -1144,16 +1145,13 @@ def _confirm_claimed(bot, tenant, schema, chat, token, message) -> str:
         failed = len(images) < len([i for i in wanted if i.get("path")])
     try:
         with transaction.atomic():
-            promo = form.build()
-            promo, activated = quick.publish_built(
-                form, promo, images, tenant=tenant, actor=owner_user(tenant)
-            )
-    except Exception:
-        from apps.catalog.images import delete_stored_image
-
-        for ref in images:
-            delete_stored_image(ref)  # откат транзакции — файлы не сироты
-        raise
+            quick.publish_built(form, promo, images, tenant=tenant, actor=owner_user(tenant))
+    except Exception as exc:
+        if not quick.drop_unpublished(promo, images):
+            raise
+        # 33b2: акция записана, ошибка пришла после коммита — черновик «готов», ответ обычный
+        logger.error("tg promo %s: error after commit: %s", promo.pk, type(exc).__name__)
+    activated = promo.status == "active"
     mark_done(schema, token, promo.pk)
     drop_draft(schema, chat, token)
     services.edit_message_reply_markup(bot.token, chat, message.get("message_id"))
