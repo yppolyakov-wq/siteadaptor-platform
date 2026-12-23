@@ -104,3 +104,10 @@ def test_table_times_are_a_grid_beside_an_equally_wide_calendar():
     assert "w-full" in column  # mx-auto в сетке без w-full сжимает календарь до текста
     times = box[: box.index("data-slot-grid")].rsplit('<div class="', 1)[1]
     assert times.startswith("grid ") and "flex-wrap" not in times
+
+
+@pytest.mark.parametrize("name", ["_entity_reviews.html", "_product_reviews.html"])
+def test_reviews_stand_two_in_a_row_when_there_are_several(name):
+    """Слово владельца (показ 08): карточка отзыва во всю ширину сайта почти пуста."""
+    html = (STOREFRONT / name).read_text(encoding="utf-8")
+    assert "{% if reviews|length > 1 %} md:grid-cols-2{% endif %}" in html

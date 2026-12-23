@@ -10,7 +10,7 @@ DL-16.6: вынесено партиалом — тело детали (раск
       <span class="text-lg font-semibold">{{ review_summary.avg }}</span>
       <span class="text-gray-400 text-sm">{% blocktrans count n=review_summary.count %}{{ n }} review{% plural %}{{ n }} reviews{% endblocktrans %}</span>
     </div>
-    <ul class="space-y-4">
+    <ul class="grid grid-cols-1 gap-4{% if reviews|length > 1 %} md:grid-cols-2{% endif %}">
       {% for r in reviews %}
         <li class="bg-white rounded-xl border border-gray-100 p-4">
           <div class="flex items-center justify-between">
