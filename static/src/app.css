@@ -293,6 +293,42 @@
 .dark #sf-menu-open:focus-visible {
   outline-color: #f3f4f6;
 }
+/* FB-34 D1–D3 (ревью a11y): шапка `shop` и карточка «Katalog» в тёмной теме — поле в фокусе, подпись
+   кнопки, наведение и контур фокуса, которых нет в карте цветов выше. */
+.dark [data-sf-search] input:focus {
+  background-color: #1f2937;
+  border-color: #f3f4f6;
+  outline-color: #f3f4f6;
+}
+@media (min-width: 1024px) {
+  .dark [data-sf-search] button {
+    color: var(--accent-ink, #fff);
+  }
+}
+.dark a[data-sf-shop-link]:hover {
+  background-color: #1f2937;
+}
+.dark :is([data-sf-search] button, [data-sf-shop-link], [data-card-form="katalog"] *, [data-combo-card], [data-hero-mosaik] a, [data-cat-schild]):focus-visible {
+  outline-color: #f3f4f6;
+}
+.dark [data-sf-accent-text] {
+  color: #e5e7eb !important;
+}
+.dark [data-cat-schild] > span {
+  background-color: #1f2937;
+}
+/* Высокая липкая шапка `shop`: запас прокрутки — по её измеренной высоте; на низком экране не липнет. */
+:root:has([data-sf-nav="shop"].sticky) {
+  scroll-padding-top: calc(var(--sf-head-h, 8.5rem) + 8px) !important;
+}
+@media (max-height: 480px) {
+  [data-sf-nav="shop"].sticky {
+    position: static;
+  }
+  :root:has([data-sf-nav="shop"].sticky) {
+    scroll-padding-top: 0 !important;
+  }
+}
 /* Без JS стрелки и точки баннера портала не работают: `hidden` сильнее `flex`. */
 [data-slider-controls][hidden] {
   display: none;

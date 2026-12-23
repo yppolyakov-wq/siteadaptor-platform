@@ -49,6 +49,7 @@
     </nav>
     <div class="shrink-0 border-t border-gray-200 mx-3 px-2 py-3 text-sm text-gray-600">
       <ul class="flex flex-wrap gap-2">
+        {% if style == 'shop' and storefront_nav_cta %}<li><a href="{{ storefront_nav_cta.url }}" class="inline-flex min-h-[44px] items-center rounded-full border border-gray-900 px-4 font-semibold text-gray-900" data-nav-cta>{{ storefront_nav_cta.label }}</a></li>{% endif %}
         {% if storefront_account_enabled %}<li><a href="{% url 'account-home' %}" class="inline-flex min-h-[44px] items-center rounded-full border border-gray-300 px-4 font-semibold text-gray-900 hover:border-gray-500">{% trans "My account" %}</a></li>{% endif %}
         {% if storefront_wishlist_enabled %}<li><a href="{% url 'storefront-wishlist' %}" class="inline-flex min-h-[44px] items-center rounded-full border border-gray-300 px-4 font-semibold text-gray-900 hover:border-gray-500">{% trans "Merkzettel" %}</a></li>{% endif %}
         {% if request.tenant.public_phone %}<li><a href="tel:{{ request.tenant.public_phone }}" class="inline-flex min-h-[44px] items-center rounded-full border border-gray-300 px-4 font-semibold text-gray-900 hover:border-gray-500">{{ request.tenant.public_phone }}</a></li>{% endif %}

@@ -9,6 +9,8 @@ module.exports = {
   // M20R-1: грид-классы генерятся в Python (siteconfig.grid_class_string) и не
   // встречаются литералом в шаблонах — без safelist purge их вырежет.
   safelist: [
+    // FB-34 D3: ширина плиток мозаики — `siteui.py::_MOSAIK_SPANS`
+    "lg:col-span-2", "lg:col-span-3", "lg:col-span-5", "lg:row-span-2",
     "grid-cols-1", "grid-cols-2",
     // Полный набор таблиц движка: _GRID_SM 1..4 (SE-3c) и _GRID_LG 1..6 (DS-5).
     // Хвост отставал: "6 в ряд" выбиралось в конструкторе, но класса в CSS не

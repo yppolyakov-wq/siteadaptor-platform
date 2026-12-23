@@ -44,9 +44,9 @@
     {% include "storefront/_grid_more.html" %}
   </div>
   {% else %}
-  <div data-grid="categories" class="{% grid_classes site 'categories' %}" {% grid_attrs site 'categories' count=categories|length more=True %}>
+  {% if section_row.style == "schild" %}{% firstof "1" as schild %}{% endif %}<div data-grid="categories" class="{% grid_classes site 'categories' %}" {% grid_attrs site 'categories' count=categories|length more=True %}>
     {% for c in categories %}
-      {% include "storefront/_category_tile.html" with c=c cat_aspect=category_tile_aspect cat_active=False is_preview=False %}
+      {% include "storefront/_category_tile.html" with c=c cat_aspect=category_tile_aspect cat_active=False is_preview=False cat_schild=schild %}
     {% endfor %}
     {% include "storefront/_grid_more.html" %}
   </div>

@@ -42203,3 +42203,15 @@ msgstr "Заокруглене фото без рамки, кнопка «плю
 #: apps/tenants/sitetemplates.py
 msgid "Suche → Beliebt → Kategorien → Angebote"
 msgstr "Пошук → Популярне → Категорії → Акції"
+
+#: apps/tenants/siteconfig.py
+msgid "Banner: Foto mit Kacheln"
+msgstr "Банер: фото з плитками"
+
+#: apps/tenants/siteconfig.py
+msgid "Symbol links"
+msgstr "Значок ліворуч"
+
+#: apps/tenants/siteconfig.py
+msgid "Schild auf Foto"
+msgstr "Підпис на фото"

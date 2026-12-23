@@ -4,7 +4,9 @@ import logging
 import re
 
 from django import template
+from django.db import transaction
 from django.template.loader import render_to_string
+from django.urls import NoReverseMatch, reverse
 from django.utils.safestring import mark_safe
 from django.utils.translation import get_language
 from django.utils.translation import gettext as _
@@ -292,6 +294,156 @@ def hero_bento(context):
     out["brand_cols"] = 3 if n == 0 else (2 if n == 1 else 1)
     out["last_wide"] = n == 3
     return out
+
+
+def _mosaik_product() -> dict | None:
+    """Плитка товара: популярный с фото, иначе самый новый; цена — та же, что в карточке."""
+    from apps.catalog.models import Product
+    from apps.promotions.price_layer import attach_promos
+
+    rows = Product.objects.filter(is_active=True).select_related("category")
+    # фото — в JSON: берём небольшой запас свежих и выбираем первый с картинкой
+    p = next(
+        (
+            x
+            for x in rows.order_by("-is_featured", "-created_at")[:12]
+            if x.primary_image and not x.price_on_request
+        ),
+        None,
+    )
+    if p is None:
+        return None
+    attach_promos([p], with_lowest=False)
+    price = p.promo_price or (p.price_from if p.has_variants else p.base_price)
+    return {
+        "obj": p,
+        "url": p.get_absolute_url(),
+        "image": p.primary_image["url"],
+        "price": price,
+        "from": p.has_variants and p.price_varies,
+        "base": None if p.has_variants or p.promo_price else p.grundpreis,
+    }
+
+
+def _mosaik_deal() -> dict | None:
+    deal = deal_of_day()
+    if deal is None:
+        return None
+    # процент объявляем только от законной цены сравнения (§ 11 PAngV) — как карточка акции
+    pct = deal.discount_percent_display if deal.has_discount else None
+    return {
+        "obj": deal,
+        "url": reverse("storefront-promotion", args=[deal.pk]),
+        "percent": f"−{pct} %" if pct else "",
+    }
+
+
+def _mosaik_category() -> dict | None:
+    from apps.catalog.models import Category
+    from apps.catalog.wegweiser import branch_counts
+
+    tops = Category.objects.filter(is_active=True, parent__isnull=True).order_by(
+        "sort_order", "slug"
+    )
+    cat = next((c for c in tops[:12] if c.image_url), None)
+    if cat is None:
+        return None
+    return {
+        "obj": cat,
+        "url": reverse("storefront-category", args=[cat.slug]),
+        "image": cat.image_url,
+        "count": branch_counts().get(cat.slug, 0),
+    }
+
+
+def _mosaik_combo() -> dict | None:
+    from apps.catalog.models import Combo
+
+    rows = Combo.objects.filter(is_active=True, price__gt=0).order_by("sort_order", "name")
+    combo = next((c for c in rows[:12] if c.primary_image_url), None)
+    if combo is None:
+        return None
+    return {
+        "obj": combo,
+        "url": reverse("storefront-combo", args=[combo.pk]),
+        "image": combo.primary_image_url,
+        "price": combo.price,
+        "per_person": combo.price_per_person,
+    }
+
+
+#: Плитки мозаики по порядку: вид → модуль, без которого её нет.
+_MOSAIK_TILES = (
+    ("product", "catalog"),
+    ("deal", "promotions"),
+    ("category", "catalog"),
+    ("combo", "orders"),
+)
+#: Ширина плиток (из 5 колонок справа от заголовка) по их числу: 4 — два ряда 3+2 / 2+3.
+_MOSAIK_SPANS = {
+    1: ("col-span-2 lg:col-span-5 lg:row-span-2",),
+    2: ("lg:col-span-5",) * 2,
+    3: ("lg:col-span-3", "lg:col-span-2", "col-span-2 lg:col-span-5"),
+    4: ("lg:col-span-3", "lg:col-span-2", "lg:col-span-2", "lg:col-span-3"),
+}
+_MOSAIK_HIGHLIGHT = "#ffffff"
+
+
+@register.inclusion_tag("storefront/sections/_hero_mosaik.html", takes_context=True)
+def hero_mosaik(context):
+    """FB-34 D3: первый экран «Mosaik» — фото с заголовком и до четырёх плиток из данных.
+    Сбой одной плитки не роняет главную: она выпадает, причина — в журнале."""
+    from apps.core import colors, modules
+    from apps.tenants import sitetemplates
+
+    request = context.get("request")
+    tenant = getattr(request, "tenant", None) or context.get("tenant")
+    site, lead = context.get("site") or {}, context.get("lead") or {}
+    tiles = []
+    # ссылка на функцию — при вызове: сборка плиток видна тестам и правится в одном месте
+    makers = {
+        "product": _mosaik_product,
+        "deal": _mosaik_deal,
+        "category": _mosaik_category,
+        "combo": _mosaik_combo,
+    }
+    for kind, module in _MOSAIK_TILES:
+        if tenant is None or not modules.is_module_active(tenant, module):
+            continue
+        try:
+            with transaction.atomic():
+                tile = makers[kind]()
+        except Exception:
+            logger.warning("mosaik: плитка %s не собралась", kind, exc_info=True)
+            continue
+        if tile:
+            tiles.append({"kind": kind, **tile})
+    for tile, span in zip(tiles, _MOSAIK_SPANS.get(len(tiles), ()), strict=True):
+        tile["span"] = span
+    family = sitetemplates.get_look_family((site.get("design") or {}).get("look")) or {}
+    highlight = family.get("highlight") or _MOSAIK_HIGHLIGHT
+    primary = context.get("primary_item")
+    cta_url = lead.get("href") or ""
+    landing = (
+        primary.get("landing") if isinstance(primary, dict) else getattr(primary, "landing", "")
+    )
+    if not cta_url and landing:
+        try:
+            cta_url = reverse(landing)
+        except NoReverseMatch:
+            cta_url = ""
+    label = primary.get("label") if isinstance(primary, dict) else getattr(primary, "label", "")
+    return {
+        "request": request,  # inclusion_tag рендерит свой контекст
+        "shop_name": getattr(tenant, "name", ""),
+        "lead": lead,
+        "photo": lead.get("image"),
+        "tiles": tiles,
+        "cta_url": cta_url,
+        "cta_label": lead.get("button_label") or label,
+        "highlight": highlight,
+        "highlight_ink": colors.ink_on(highlight),
+    }
 
 
 @register.inclusion_tag("storefront/_funnel_steps.html")

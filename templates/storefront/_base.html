@@ -145,7 +145,7 @@
      клик по ним открывает колонку «Kopf- & Fußzeile» (пресет шапки, CTA, меню, подвал).
      На публичной витрине атрибут инертен (его читает только редактор).{% endcomment %}
   {% if style == 'shop' %}{% include "storefront/_header_info.html" with facts=storefront_header_facts %}{% endif %}
-  <header data-sf-section="header" class="{% if storefront_nav_sticky %}sticky top-0 {% endif %}z-20 bg-white/90 backdrop-blur border-b border-gray-100">
+  <header data-sf-section="header"{% if style == 'shop' %} data-sf-nav="shop"{% endif %} class="{% if storefront_nav_sticky %}sticky top-0 {% endif %}z-20 bg-white/90 backdrop-blur border-b border-gray-100">
     {% if style == 'centered' %}
     <div class="{{ storefront_page_width|default:'max-w-screen-2xl' }} mx-auto px-4 py-2 flex items-center flex-col gap-1">
       <div class="w-full flex items-center justify-between sm:justify-center">
@@ -456,7 +456,8 @@
       }
       document.addEventListener("DOMContentLoaded", function () {
         watch("[data-sf-bottom-nav]", "--sf-nav-h");
-        // Имя атрибута собрано по частям: замки страниц без панели покупки ищут
+{% if storefront_nav_style == "shop" %}        watch('[data-sf-nav="shop"]', "--sf-head-h");
+{% endif %}        // Имя атрибута собрано по частям: замки страниц без панели покупки ищут
         // этот маркер в HTML, а скрипт есть на каждой странице.
         watch("[data-" + "buybar]", "--sf-buybar-h");
       });

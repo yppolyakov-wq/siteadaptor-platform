@@ -41938,3 +41938,15 @@ msgstr "Çerçevesiz yuvarlak fotoğraf, artı düğmesi, renkler ve puan."
 #: apps/tenants/sitetemplates.py
 msgid "Suche → Beliebt → Kategorien → Angebote"
 msgstr "Arama → Popüler → Kategoriler → Fırsatlar"
+
+#: apps/tenants/siteconfig.py
+msgid "Banner: Foto mit Kacheln"
+msgstr "Banner: karolu fotoğraf"
+
+#: apps/tenants/siteconfig.py
+msgid "Symbol links"
+msgstr "Simge solda"
+
+#: apps/tenants/siteconfig.py
+msgid "Schild auf Foto"
+msgstr "Fotoğraf üzerinde etiket"

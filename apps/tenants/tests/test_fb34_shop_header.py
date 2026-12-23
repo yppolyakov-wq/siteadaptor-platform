@@ -30,6 +30,7 @@ def _pickup(**kw):
 
 @pytest.fixture
 def rows(monkeypatch):
+    monkeypatch.setattr(shipping, "_has_bulky", lambda: False)
     monkeypatch.setattr(shipping, "_rows", lambda tenant: tenant._shipping_rows)
 
 
@@ -59,6 +60,37 @@ def test_line_never_promises_what_does_not_hold_for_every_order(rows):
     )
     assert shipping.headline(_tenant(zones))["shipping"] is None
     assert shipping.headline(_tenant(_pickup()))["shipping"] is None
+
+
+def test_conditions_turn_the_price_into_from_and_drop_free(rows, monkeypatch):
+    """Ревью H1: «Versand kostenlos» при минимальной сумме, пределе веса или длины — ложное обещание."""
+    for limit in ({"min_order_cents": 3000}, {"max_weight_g": 20000}, {"max_length_cm": 120}):
+        assert shipping.headline(_tenant(_carrier(fee_cents=0, **limit)))["shipping"] is None
+        got = shipping.headline(_tenant(_carrier(fee_cents=390, free_from_cents=6000, **limit)))
+        assert got["shipping"] == {"fee": "3,90", "from": True, "free": ""}, limit
+    monkeypatch.setattr(shipping, "_has_bulky", lambda: True)
+    plain = _tenant(_carrier(fee_cents=390, free_from_cents=6000))
+    assert shipping.headline(plain)["shipping"]["from"] is True
+    bulky = _tenant(_carrier(fee_cents=390, free_from_cents=6000, bulky_ok=True))
+    assert shipping.headline(bulky)["shipping"]["free"] == "60"
+
+
+def test_city_courier_is_not_called_shipping(rows):
+    courier = ShippingMethod(kind=ShippingMethod.KIND_COURIER, active=True, fee_cents=250)
+    assert shipping.headline(_tenant(courier))["shipping"] is None
+
+
+def test_address_lines_are_joined_with_commas(rows):
+    tenant = _tenant(_pickup(), address="Hauptstr. 1\r\n42651  Solingen\n")
+    assert shipping.headline(tenant)["pickup"] == "Hauptstr. 1, 42651 Solingen"
+
+
+def test_offers_only_site_has_no_shipping_line(monkeypatch):
+    from apps.core import context, modules, storefront_profile
+
+    monkeypatch.setattr(modules, "is_module_active", lambda t, m: True)
+    monkeypatch.setattr(storefront_profile, "is_aktionen", lambda t: True)
+    assert context._header_facts(_tenant(_carrier(fee_cents=390))) == {}
 
 
 def test_pickup_with_several_places_names_no_address(rows):

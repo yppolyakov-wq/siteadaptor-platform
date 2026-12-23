@@ -41791,3 +41791,15 @@ msgstr "Rounded photo without a frame, plus button, colours and rating."
 #: apps/tenants/sitetemplates.py
 msgid "Suche → Beliebt → Kategorien → Angebote"
 msgstr "Search → Popular → Categories → Deals"
+
+#: apps/tenants/siteconfig.py
+msgid "Banner: Foto mit Kacheln"
+msgstr "Banner: photo with tiles"
+
+#: apps/tenants/siteconfig.py
+msgid "Symbol links"
+msgstr "Icon on the left"
+
+#: apps/tenants/siteconfig.py
+msgid "Schild auf Foto"
+msgstr "Label on photo"

@@ -5,9 +5,11 @@
 """
 
 from decimal import Decimal
+from types import SimpleNamespace
 
 import pytest
 from django.template.loader import render_to_string
+from django.utils import translation
 
 from apps.catalog.models import ProductVariant
 from apps.catalog.prefetch import prefetch_cards
@@ -78,9 +80,36 @@ def test_card_keeps_the_price_facts_the_law_asks_for():
     p.promo_badge = "−20 %"
     html = _card(p)
     assert "line-through" in html and "18" in html and "−20 %" in html
-    full = open("templates/storefront/cards/_product_katalog.html", encoding="utf-8").read()
-    for needed in ("p.grundpreis", "_price_uvp.html", "p.allergen_labels", "p.diet_badges"):
-        assert needed in full, needed
+
+
+def test_card_renders_base_price_uvp_and_allergens():
+    p = SimpleNamespace(
+        pk="0b0a5b0e-0000-4000-8000-000000000000",
+        get_absolute_url="/x/",
+        base_price=Decimal("8.00"),
+        currency="EUR",
+        grundpreis=("16,00", "kg"),
+        savings=Decimal("2.00"),
+        savings_percent=20,
+        list_price=Decimal("10.00"),
+        allergen_labels=["Gluten"],
+        diet_badges=[{"icon": "🌱", "label": "vegan"}],
+        in_stock=True,
+    )
+    html = _card(p)
+    for needed in ("16,00", "/ kg", "UVP", "Gluten", "vegan"):
+        assert needed in html, needed
+
+
+def test_from_word_follows_real_prices_and_offers():
+    p = ProductFactory(base_price=Decimal("20.00"))
+    _variants(p, "Schwarz", "Beige")
+    assert not p.price_varies
+    p.promo = object()  # акция действует на вариант без своей цены: точной цены карточка не знает
+    with translation.override("de"):
+        assert ">ab</span>" in _card(p)
+        p.promo = None
+        assert ">ab</span>" not in _card(p)
 
 
 def test_plus_button_names_the_product():

@@ -209,24 +209,34 @@ def _eur_short(cents: int) -> str:
     return f"{cents // 100}" if cents % 100 == 0 else f"{cents / 100:.2f}".replace(".", ",")
 
 
+def _has_bulky() -> bool:
+    from apps.catalog.models import Product
+
+    return Product.objects.filter(is_active=True, bulky=True).exists()
+
+
 def headline(tenant) -> dict:
     """Факты для строки над шапкой: {shipping: {fee, from, free} | None, pickup: адрес}.
 
-    Только то, что верно для ЛЮБОГО заказа: цена по весу или по зонам не называется, порог
-    «бесплатно от» — лишь когда способ доставки один (у второго способа его может не быть)."""
+    Только то, что верно для ЛЮБОГО заказа (UWG § 5). «Versand» — это посылка: курьер возит лишь
+    по своему району, его цену строка не называет. Цена по весу и зонам — тоже нет. Есть условие
+    (минимальная сумма, предел веса или длины, громоздкий товар) — «ab» и без «kostenlos»."""
     active = methods(tenant)
-    send = [m for m in active if m.kind != ShippingMethod.KIND_PICKUP]
+    send = [m for m in active if m.kind == ShippingMethod.KIND_CARRIER]
     ship = None
     if send and all(m.pricing == ShippingMethod.PRICING_FLAT and not m.zones for m in send):
         fees = {int(m.fee_cents or 0) for m in send}
-        free = int(send[0].free_from_cents or 0) if len(send) == 1 and min(fees) else 0
-        ship = {
-            "fee": _eur_short(min(fees)) if min(fees) else "",
-            "from": len(fees) > 1,
-            "free": _eur_short(free) if free else "",
-        }
-        if ship["from"] and not ship["fee"]:
-            ship = None  # один способ даром, другой нет — фразы «kostenlos» покупателю не обещаем
+        lowest = min(fees)
+        limited = any(m.min_order_cents or m.max_weight_g or m.max_length_cm for m in send)
+        limited = limited or (not all(m.bulky_ok for m in send) and _has_bulky())
+        uncertain = limited or len(fees) > 1
+        free = 0 if limited or len(send) > 1 or not lowest else int(send[0].free_from_cents or 0)
+        if lowest or not uncertain:
+            ship = {
+                "fee": _eur_short(lowest) if lowest else "",
+                "from": uncertain,
+                "free": _eur_short(free) if free else "",
+            }
     pickup = next((m for m in active if m.kind == ShippingMethod.KIND_PICKUP), None)
     address = ""
     if pickup is not None:
@@ -235,7 +245,8 @@ def headline(tenant) -> dict:
             address = places[0].get("address") or ""
         elif not places:
             address = tenant.address or ""
-    return {"shipping": ship, "pickup": " ".join(address.split())}
+    lines = [" ".join(line.split()).rstrip(",") for line in address.splitlines()]
+    return {"shipping": ship, "pickup": ", ".join(line for line in lines if line)}
 
 
 def _zone(zones, plz: str):

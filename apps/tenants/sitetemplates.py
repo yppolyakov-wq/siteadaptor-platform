@@ -551,7 +551,9 @@ LOOK_FAMILIES = [
             "page_bg": "#ffffff",
         },
         "nav_style": "shop",
-        "hero_style": "bento",
+        "hero_style": "mosaik",
+        # второй цвет дизайна: кнопка и плитка акции мозаики
+        "highlight": "#d9f36b",
         "theme": "",
     },
 ]
@@ -2044,7 +2046,7 @@ BUNDLES = [
         "look": "katalog",
         "composition": "katalog",
         "config": {
-            "hero_style": "bento",
+            "hero_style": "mosaik",
             "nav_style": "shop",
             "hero_widget": "none",
             "media_shape": "square",
@@ -2069,6 +2071,7 @@ BUNDLES = [
                 "reviews",
                 "contact",
             ),
+            "section_styles": {"usp_bar": "kacheln", "categories": "schild"},
             "section_layouts": {"products": {"preset": "cols4"}, "categories": {"preset": "cols4"}},
             "page_presets": {"cart": "vertrauen"},
         },

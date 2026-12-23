@@ -907,8 +907,10 @@ def _service_rich_context(request, service, tenant) -> dict:
     _upsell = []
     if tenant is not None and tenant.is_module_active("catalog"):
         from apps.catalog.models import Product
+        from apps.promotions.price_layer import attach_promos
 
-        _upsell = list(
+        # цена акции и предзагрузка вариантов — как у карточек каталога (ревью FB-34.D2)
+        _upsell = attach_promos(
             Product.objects.filter(is_active=True).order_by("-is_featured", "-created_at")[:4]
         )
     # LS-1: wa.me-CTA видео-консультации — только у видео-услуги при заданном

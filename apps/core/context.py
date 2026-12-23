@@ -303,7 +303,9 @@ def _lite_cabinet_tg(request) -> bool:
 
 def _header_facts(tenant) -> dict:
     """Строка над шапкой вида `shop`: доставка и самовывоз; без заказов на сайте — пусто."""
-    if not modules.is_module_active(tenant, "orders"):
+    from apps.core import storefront_profile
+
+    if not modules.is_module_active(tenant, "orders") or storefront_profile.is_aktionen(tenant):
         return {}
     from apps.orders import shipping
 
