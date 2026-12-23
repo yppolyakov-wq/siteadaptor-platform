@@ -494,3 +494,17 @@ Openverse закрыты сетью — фото даёт владелец ил�
 
 **Передача:** веганская утверждена. Дальше — темы «бургерная» и «суши», обе на устройстве B «Lieferung»: без свободных CC0-фото не
 начинать, фото даёт владелец или открывает доступ к Wikimedia Commons / Openverse. Образец темы — эта папка.
+
+### 7.9 Фото для «бургерной» и «суши» — доступ открыт, идёт подбор (передача, 2026-12-23)
+Владелец открыл в среде `commons.wikimedia.org`, `upload.wikimedia.org`, `api.openverse.org`, `live.staticflickr.com`. Не открыт `thumb.wikimedia.org`
+(превью Wikimedia) — брать оригиналы с `upload.wikimedia.org` и уменьшать у себя.
+- **Лимиты общие на адрес облака, выдерживать `retry-after`, не обходить:** Openverse — 10 поисков в день (`license=cc0,pdm`, `page_size=20`);
+  Wikimedia — 429 с паузой от секунд до 10 минут, поиск отвечает `cirrussearch-too-busy-error` (это «занято», а не «пусто»): повторять.
+- **Рабочий запрос к Wikimedia:** `generator=search`, `gsrnamespace=6`, `<слово> incategory:"CC-Zero" filetype:bitmap`, `prop=imageinfo`, `iiprop=url|size|extmetadata`.
+- **Бургеры CC0 (по названиям, глазами ещё не смотрены):** `A Homemade Cheeseburger.jpg`, `Cheeseburger with lettuce.jpg`, `Cheeseburger with lettuce 2.jpg`,
+  `Yummy cheeseburger close-up.jpg`, `Beef burger - Jacob's Ladder 2024-04-20.jpg`, `Cheeseburger with fries - Massachusetts.jpg`, `Cheeseburger and Fries.jpg`,
+  `Food burger 001 beef with fried egg and bacon.jpg`, `Food burger 004 homemade with cheddar and bacon.jpg`, `Cheeseburger 2.jpg`.
+  Сети (McDonald's, Wendy's, Tims, Rustlers) не брать.
+- **Ещё искать:** картошка фри, луковые кольца, капустный салат, лимонад; для суши — нигири, маки, сашими, набор, рамен, эдамаме, мисо, гёдза.
+- **Дальше:** «бургерная» — `themen/burger/` по образцу §7.8 на устройстве B «Lieferung» (§7.2), своя палитра и шрифт; показать владельцу, ждать «утверждаю»,
+  потом `themen/sushi/`. Взятые фото и строку с источником и лицензией класть в папку темы (`fotos/`), в `static/` не добавлять.
