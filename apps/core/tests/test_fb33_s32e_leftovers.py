@@ -3,14 +3,19 @@
 Общий принцип: сбой виден в журнале, а файл, на который ещё может быть ссылка, не удаляется."""
 
 import logging
+from datetime import UTC, datetime, timedelta
+from html.parser import HTMLParser
 from types import SimpleNamespace
 
 import pytest
+from django.contrib.admin.models import LogEntry
 from django.contrib.admin.sites import AdminSite
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
 from django.db import DatabaseError, connection, transaction
 from django.test import RequestFactory
+from django.test.utils import CaptureQueriesContext
+from django.urls import reverse
 
 from apps.aggregator import visibility
 from apps.catalog import images
@@ -30,7 +35,7 @@ from apps.events.forms import TeacherForm
 from apps.tenants import siteconfig
 from apps.tenants.admin import TenantAdmin
 from apps.tenants.models import Tenant
-from apps.tenants.tests.factories import TenantFactory
+from apps.tenants.tests.factories import DomainFactory, TenantFactory
 
 __all__ = ["media"]  # фикстура: своё хранилище на тест
 
@@ -274,6 +279,11 @@ def test_admin_edit_through_the_real_form_keeps_the_owner_changes(bumps):
             if hasattr(widget, "decompress"):
                 for i, part in enumerate(widget.decompress(value)):
                     data[f"{name}_{i}"] = part
+    # страница несёт рядом со значением и то, что было при открытии (33d)
+    data.update({f"initial-{name}": value for name, value in data.items()})
+    data.update({f"initial-{name}": "" for name in form_class.base_fields if name not in data})
+    data["initial-subscription_ends_at_0"] = data["initial-subscription_ends_at_1"] = ""
+    data["initial-trial_ends_at_0"] = data["initial-trial_ends_at_1"] = ""
     form = form_class({**data, "name": "Neu"}, instance=biz)
     assert form.is_valid(), form.errors
     admin_view.save_model(_request(), form.save(commit=False), form, change=True)
@@ -318,6 +328,269 @@ def test_admin_visibility_is_decided_by_the_fresh_row(monkeypatch, bumps):
     biz.in_city_catalog = True
     _admin().save_model(_request(), biz, _changed("in_city_catalog"), change=True)
     assert seen == [False]
+
+
+# --- 33d: форма, открытая до оплаты, не откатывает её -----------------------------------------
+
+
+class _PageFields(HTMLParser):
+    """Что отправил бы браузер: имя → значение всех полей страницы (без кнопок)."""
+
+    def __init__(self):
+        super().__init__()
+        self.data, self._area, self._select = {}, None, None
+
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        if tag == "input" and a.get("name"):
+            kind = a.get("type", "text")
+            if kind in ("checkbox", "radio"):
+                if "checked" in a:
+                    self.data[a["name"]] = a.get("value") or "on"
+            elif kind not in ("submit", "button", "file", "image"):
+                self.data[a["name"]] = a.get("value") or ""
+        elif tag == "textarea":
+            self._area, self.data[a["name"]] = a["name"], ""
+        elif tag == "select":
+            self._select = a.get("name")
+        elif tag == "option" and self._select and "selected" in a:
+            self.data[self._select] = a.get("value") or ""
+
+    def handle_endtag(self, tag):
+        if tag == "textarea":
+            value = self.data[self._area].replace("\r\n", "\n").removeprefix("\n")
+            self.data[self._area], self._area = value, None
+        elif tag == "select":
+            self._select = None
+
+    def handle_data(self, text):
+        if self._area:
+            self.data[self._area] += text
+
+
+def _fields(response):
+    assert response.status_code == 200
+    page = _PageFields()
+    page.feed(response.content.decode())
+    # перевод строки браузер отправляет как CRLF у любого поля, в том числе скрытого
+    return {k: v.replace("\r\n", "\n").replace("\n", "\r\n") for k, v in page.data.items()}
+
+
+PAID_UNTIL = datetime(2027, 7, 1, 10, 30, 15, 123456, tzinfo=UTC)
+TRIAL_END = datetime(2027, 1, 5, 23, 45, 7, 654321, tzinfo=UTC)  # в Берлине уже 6-е
+RELOAD = "Bitte laden Sie die Seite neu und versuchen Sie es erneut."
+
+
+@pytest.fixture
+def page(admin_client, settings):
+    """Настоящая страница бизнеса в админке: `open()` → поля, `send(поля)` → ответ."""
+    settings.ROOT_URLCONF = "config.urls_public"
+    platform = Tenant.objects.filter(schema_name="public").first()
+    platform = platform or TenantFactory(schema_name="public", slug="public")
+    DomainFactory(domain="testserver", tenant=platform)
+    biz = TenantFactory(
+        slug="s33d",
+        name="Alt",
+        address="Weg 1\nHinterhof",
+        latitude="51.1700000",
+        trial_ends_at=TRIAL_END,
+        enabled_modules=["catalog"],
+        enabled_locales=["de"],
+    )
+    url = reverse("admin:tenants_tenant_change", args=[biz.pk])
+    return SimpleNamespace(
+        biz=biz,
+        open=lambda: _fields(admin_client.get(url)),
+        send=lambda data: admin_client.post(url, data),
+        row=lambda: Tenant.objects.get(pk=biz.pk),
+    )
+
+
+def _pay(biz, **extra):
+    """Что пишет вебхук Stripe, пока форма открыта."""
+    values = {
+        "stripe_customer_id": "cus_1",
+        "subscription_status": "active",
+        "trial_ends_at": None,
+        "subscription_ends_at": PAID_UNTIL,
+        **extra,
+    }
+    Tenant.objects.filter(pk=biz.pk).update(**values)
+
+
+def _billing(row):
+    return (
+        row.stripe_customer_id,
+        row.subscription_status,
+        row.trial_ends_at,
+        row.subscription_ends_at,
+    )
+
+
+PAID = ("cus_1", "active", None, PAID_UNTIL)
+
+
+def _refused(response):
+    """Поля с ошибкой у отклонённой формы (`__all__` — у формы целиком); просьба видна на странице."""
+    assert response.status_code == 200, "ничего не сохранено, форма показана снова"
+    assert RELOAD in response.content.decode()
+    assert not LogEntry.objects.exists()
+    return set(response.context["adminform"].form.errors)
+
+
+def test_old_admin_page_keeps_the_payment_that_came_in_between(page):
+    data = page.open()
+    _pay(page.biz, is_active=False, enabled_modules=["catalog", "orders"])
+    assert page.send({**data, "name": "Neu"}).status_code == 302
+    row = page.row()
+    assert row.name == "Neu", "форма сохранилась — замок не пустой"
+    assert _billing(row) == PAID
+    assert row.is_active is False and row.enabled_modules == ["catalog", "orders"]
+
+
+def test_admin_page_sent_as_opened_changes_nothing(page):
+    """Даты с микросекундами и другим днём в UTC, JSON, флажки, пустое и адрес в две строки."""
+    data, before = page.open(), page.row()
+    assert page.send(data).status_code == 302
+    assert LogEntry.objects.get().get_change_message() == "Keine Felder geändert."
+    after = page.row()
+    for field in Tenant._meta.concrete_fields:
+        if field.name != "updated_at":
+            assert getattr(after, field.name) == getattr(before, field.name), field.name
+
+
+@pytest.mark.parametrize(
+    ("typed", "field", "stored"),
+    [
+        ({"subscription_status": "active"}, "subscription_status", "active"),
+        ({"stripe_customer_id": "cus_2"}, "stripe_customer_id", "cus_2"),
+        (
+            {"trial_ends_at_0": "01.07.2027", "trial_ends_at_1": "12:30:15"},
+            "trial_ends_at",
+            PAID_UNTIL.replace(microsecond=0),
+        ),
+        ({"is_active": None}, "is_active", False),
+    ],
+)
+def test_operator_edit_of_a_payment_field_is_written(page, typed, field, stored):
+    data = {**page.open(), **typed}
+    assert page.send({k: v for k, v in data.items() if v is not None}).status_code == 302
+    assert getattr(page.row(), field) == stored
+
+
+@pytest.mark.parametrize(
+    ("typed", "field"),
+    [
+        ({"subscription_status": "suspended"}, "subscription_status"),
+        # оператор ввёл то же, что пришло от Stripe: страница всё равно старая
+        ({"subscription_status": "active"}, "subscription_status"),
+        ({"stripe_customer_id": "cus_2"}, "stripe_customer_id"),
+        ({"trial_ends_at_0": "01.08.2027"}, "trial_ends_at"),
+        (
+            {"subscription_ends_at_0": "01.08.2027", "subscription_ends_at_1": "10:00:00"},
+            "subscription_ends_at",
+        ),
+        ({"is_active": "on"}, "is_active"),
+    ],
+)
+def test_payment_field_changed_on_both_sides_is_refused(page, typed, field):
+    if field == "is_active":  # выключен; включают и Stripe, и оператор
+        Tenant.objects.filter(pk=page.biz.pk).update(is_active=False)
+    data = page.open()
+    _pay(page.biz, is_active=True)
+    assert _refused(page.send({**data, "name": "Neu", **typed})) == {field}
+    assert page.row().name == "Alt" and _billing(page.row()) == PAID
+
+
+def test_payment_between_reading_and_checking_is_seen(page, monkeypatch):
+    """Оплата пришла уже внутри POST, после чтения бизнеса админкой: решает строка под блокировкой."""
+    data = page.open()
+    real = TenantAdmin.get_object
+
+    def read_then_pay(self, *args, **kwargs):
+        obj = real(self, *args, **kwargs)
+        _pay(page.biz)
+        return obj
+
+    monkeypatch.setattr(TenantAdmin, "get_object", read_then_pay)
+    sent = page.send({**data, "subscription_status": "suspended"})
+    assert _refused(sent) == {"subscription_status"}
+    assert _billing(page.row()) == PAID
+
+
+def test_fresh_row_is_locked_before_the_write(page):
+    data = page.open()
+    with CaptureQueriesContext(connection) as queries:
+        page.send({**data, "subscription_status": "active"})
+    sql = [q["sql"] for q in queries if '"tenants_tenant"' in q["sql"]]
+    [lock] = [i for i, q in enumerate(sql) if "FOR UPDATE" in q]
+    [write] = [i for i, q in enumerate(sql) if q.startswith("UPDATE")]
+    assert lock < write
+
+
+def _drop(data, *names):
+    return {k: v for k, v in data.items() if k not in names}
+
+
+def test_page_opened_before_the_deploy_writes_nothing(page):
+    """Скрытых `initial-*` нет: Django счёл бы изменёнными все поля и записал старые."""
+    data = page.open()
+    _pay(page.biz)
+    old = {k: v for k, v in data.items() if not k.startswith("initial-")}
+    assert _refused(page.send({**old, "name": "Neu"})) == {"__all__"}
+    assert page.row().name == "Alt" and _billing(page.row()) == PAID
+
+
+@pytest.mark.parametrize(
+    "names",
+    [
+        ("initial-city",),
+        ("initial-is_active",),
+        ("initial-trial_ends_at_0", "initial-trial_ends_at_1"),
+        ("initial-trial_ends_at_1",),
+    ],
+)
+def test_one_missing_opening_value_is_enough_to_refuse(page, names):
+    data = page.open()
+    assert set(names) <= set(data)
+    assert _refused(page.send({**_drop(data, *names), "name": "Neu"})) == {"__all__"}
+    assert page.row().name == "Alt"
+
+
+@pytest.mark.parametrize("case", ["both", "old_page"])
+def test_refused_page_sent_again_without_reload_is_refused_again(page, case):
+    """Показанная после отказа форма не выдаёт введённое за «было при открытии»: иначе второй
+    «Speichern» ответил бы «gespeichert», не записав ничего."""
+    data = page.open()
+    _pay(page.biz, trial_ends_at=PAID_UNTIL)
+    sent = {**data, "name": "Neu", "trial_ends_at_0": "01.08.2027"}
+    if case == "old_page":
+        sent = {k: v for k, v in sent.items() if not k.startswith("initial-")}
+    first = page.send(sent)
+    errors = _refused(first)
+    assert _refused(page.send(_fields(first))) == errors
+    assert page.row().name == "Alt" and page.row().trial_ends_at == PAID_UNTIL
+
+
+def test_date_typed_next_to_an_input_error_is_written_after_the_fix(page):
+    first = page.send({**page.open(), "name": "", "trial_ends_at_0": "01.08.2027"})
+    assert set(first.context["adminform"].form.errors) == {"name"}
+    assert page.send({**_fields(first), "name": "Neu"}).status_code == 302
+    row = page.row()
+    assert row.name == "Neu"
+    assert row.trial_ends_at - TRIAL_END.replace(microsecond=0) == timedelta(days=207, hours=-1)
+
+
+def test_admin_adds_a_business_without_opening_values(page, admin_client, monkeypatch):
+    monkeypatch.setattr(Tenant, "auto_create_schema", False)
+    url = reverse("admin:tenants_tenant_add")
+    data = _fields(admin_client.get(url))
+    data = {k: v for k, v in data.items() if not k.startswith("initial-")}
+    data |= {"name": "Neu", "slug": "s33d-neu", "enabled_modules": '["catalog"]'}
+    data |= {"enabled_locales": '["de"]', "subscription_status": "active"}
+    response = admin_client.post(url, data)
+    assert response.status_code == 302, response.context["adminform"].form.errors
+    assert Tenant.objects.get(slug="s33d-neu").subscription_status == "active"
 
 
 # --- 4. образец адреса фото преподавателя -----------------------------------------------------
