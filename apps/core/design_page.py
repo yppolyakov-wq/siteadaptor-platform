@@ -62,64 +62,65 @@ def _studio_back_url(request, source=None) -> str:
 def _save_design_settings(request) -> None:
     import re
 
+    from apps.core.config_write import update_config
     from apps.tenants import siteconfig
 
-    tenant = request.tenant
     post = request.POST
-    cfg = siteconfig.normalize(tenant.site_config)
-    update_fields = ["site_config", "updated_at"]
 
-    if "font" in post:
-        cfg["font"] = post.get("font", "")
-    typo = dict(cfg.get("typography") or {})
-    if "typo_weight_head" in post:
-        typo["weight_head"] = post.get("typo_weight_head", "")
-    if "typo_line_height" in post:
-        typo["line_height"] = post.get("typo_line_height", "")
-    cfg["typography"] = typo
-    # Сентинел, а не `"theme" in post`: снятый чекбокс браузер не шлёт вовсе, и по
-    # присутствию поля тёмную тему было бы НЕ ВЫКЛЮЧИТЬ (в Студии её гасило hidden-поле).
-    if post.get("theme_present") == "1":
-        if post.get("theme") == "dark":
-            cfg["theme"] = "dark"
-        else:
-            cfg.pop("theme", None)
+    def mutate(row):  # от свежей строки (FB-33 32b4): правка соседней вкладки цела
+        cfg = siteconfig.normalize(row.site_config)
 
-    sd = dict(cfg.get("site_defaults") or {})
-    if post.get("sd_cards_present") == "1":  # блок «Карточки и фото» пришёл целиком
-        sd["card_radius"] = post.get("sd_card_radius", "")
-        sd["card_shadow"] = post.get("sd_card_shadow") == "on"
-        sd["card_padding"] = post.get("sd_card_padding", "")
-        sd["card_bg"] = post.get("sd_card_bg", "") if post.get("sd_card_bg_on") == "on" else ""
-        sd["card_chrome"] = post.get("sd_card_chrome", "")
-        sd["media_shape"] = post.get("sd_media_shape", "")
-        sd["media_places"] = media_places.from_post(post)  # FB-21
-        sd["variant_style"] = post.get("sd_variant_style", "")
-        sd["card_slider"] = post.get("sd_card_slider") == "on"
-    if post.get("sd_page_width_present") == "1":  # FLT-3a: ширина витрины
-        sd["page_width"] = post.get("sd_page_width", "")
-    if post.get("sd_logo_size_present") == "1":  # M21.5: размер логотипа в шапке
-        sd["logo_size"] = post.get("sd_logo_size", "")
-    if post.get("sd_page_bg_present") == "1":  # свой сентинел (как в билдере)
-        sd["page_bg"] = post.get("sd_page_bg", "") if post.get("sd_page_bg_on") == "on" else ""
-    cfg["site_defaults"] = sd
+        if "font" in post:
+            cfg["font"] = post.get("font", "")
+        typo = dict(cfg.get("typography") or {})
+        if "typo_weight_head" in post:
+            typo["weight_head"] = post.get("typo_weight_head", "")
+        if "typo_line_height" in post:
+            typo["line_height"] = post.get("typo_line_height", "")
+        cfg["typography"] = typo
+        # Сентинел, а не `"theme" in post`: снятый чекбокс браузер не шлёт вовсе, и по
+        # присутствию поля тёмную тему было бы НЕ ВЫКЛЮЧИТЬ (в Студии её гасило hidden-поле).
+        if post.get("theme_present") == "1":
+            if post.get("theme") == "dark":
+                cfg["theme"] = "dark"
+            else:
+                cfg.pop("theme", None)
 
-    if post.get("quick_add_present") == "1":
-        cfg["quick_add"] = post.get("quick_add") == "on"
-    if post.get("wishlist_present") == "1":
-        # Галочка показывает действующее состояние (умолчание зависит от типа бизнеса).
-        # Пишем, только когда оно меняется: нетронутая форма не закрепляет умолчание (W0).
-        wanted = post.get("wishlist") == "on"
-        if wanted != wishlist_enabled(tenant):
-            cfg["wishlist"] = wanted
+        sd = dict(cfg.get("site_defaults") or {})
+        if post.get("sd_cards_present") == "1":  # блок «Карточки и фото» пришёл целиком
+            sd["card_radius"] = post.get("sd_card_radius", "")
+            sd["card_shadow"] = post.get("sd_card_shadow") == "on"
+            sd["card_padding"] = post.get("sd_card_padding", "")
+            sd["card_bg"] = post.get("sd_card_bg", "") if post.get("sd_card_bg_on") == "on" else ""
+            sd["card_chrome"] = post.get("sd_card_chrome", "")
+            sd["media_shape"] = post.get("sd_media_shape", "")
+            sd["media_places"] = media_places.from_post(post)  # FB-21
+            sd["variant_style"] = post.get("sd_variant_style", "")
+            sd["card_slider"] = post.get("sd_card_slider") == "on"
+        if post.get("sd_page_width_present") == "1":  # FLT-3a: ширина витрины
+            sd["page_width"] = post.get("sd_page_width", "")
+        if post.get("sd_logo_size_present") == "1":  # M21.5: размер логотипа в шапке
+            sd["logo_size"] = post.get("sd_logo_size", "")
+        if post.get("sd_page_bg_present") == "1":  # свой сентинел (как в билдере)
+            sd["page_bg"] = post.get("sd_page_bg", "") if post.get("sd_page_bg_on") == "on" else ""
+        cfg["site_defaults"] = sd
 
-    accent = (post.get("accent") or "").strip()
-    if re.fullmatch(r"#[0-9a-fA-F]{6}", accent) and accent != tenant.primary_color:
-        tenant.primary_color = accent
-        update_fields.insert(1, "primary_color")
+        if post.get("quick_add_present") == "1":
+            cfg["quick_add"] = post.get("quick_add") == "on"
+        if post.get("wishlist_present") == "1":
+            # Галочка показывает действующее состояние (умолчание зависит от типа бизнеса).
+            # Пишем, только когда оно меняется: нетронутая форма не закрепляет умолчание (W0).
+            wanted = post.get("wishlist") == "on"
+            if wanted != wishlist_enabled(row):
+                cfg["wishlist"] = wanted
 
-    tenant.site_config = siteconfig.normalize(cfg)
-    tenant.save(update_fields=update_fields)
+        accent = (post.get("accent") or "").strip()
+        if re.fullmatch(r"#[0-9a-fA-F]{6}", accent) and accent != row.primary_color:
+            row.primary_color = accent
+
+        row.site_config = siteconfig.normalize(cfg)
+
+    update_config(request.tenant, mutate)
 
 
 def _save_design_defaults(request) -> None:
@@ -185,19 +186,17 @@ def _same_number(a: str, b: str) -> bool:
 
 def design_result(tenant, key: str, rebuild_home: bool):
     """Что даст готовый дизайн `key`: (нормализованный конфиг, цвет акцента) — без записи.
-    Считает тот же код, что применяет (`sitetemplates.apply_bundle`), на копии: объявленное
-    в панели подтверждения не может разойтись с результатом."""
-    import copy
+    Считает тот же код, что применяет (`sitetemplates.apply_bundle`): объявленное в панели
+    подтверждения не может разойтись с результатом. У подмены нет `pk` — `update_config` базы не
+    касается, а словарь бизнеса копирует."""
     from types import SimpleNamespace
 
     from apps.tenants import siteconfig
 
     stand_in = SimpleNamespace(
-        site_config=copy.deepcopy(tenant.site_config),
+        site_config=tenant.site_config,
         primary_color=tenant.primary_color,
         business_type=tenant.business_type,
-        is_module_active=tenant.is_module_active,
-        save=lambda **_kwargs: None,
     )
     if not sitetemplates.apply_bundle(stand_in, key, rebuild_home=rebuild_home):
         return None

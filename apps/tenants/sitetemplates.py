@@ -1003,10 +1003,22 @@ def _bundle_sd_keys() -> frozenset:
     return frozenset(keys)
 
 
-def _apply(
-    tenant, template, *, family=None, accent=None, keep_owner_sd=True, skin_only=False
-) -> None:
-    """Общее применение шаблона/Look'а к Tenant.site_config.
+def _write(tenant, compute) -> None:
+    """Единственная запись применения (FB-33 32b4): `compute(row) -> (конфиг, акцент)` считается от
+    СВЕЖЕЙ строки под блокировкой (`config_write`) — правка соседней вкладки цела. Акцент → столбец
+    `primary_color` (его читает витрина для hero); пустой — цвет бизнеса не трогается."""
+    from apps.core.config_write import update_config
+
+    def mutate(row):
+        row.site_config, accent = compute(row)
+        if accent:
+            row.primary_color = accent
+
+    update_config(tenant, mutate)
+
+
+def _applied(raw, template, *, family=None, keep_owner_sd=True, skin_only=False) -> dict:
+    """Конфиг `raw` после шаблона/Look'а — чистый расчёт, без записи.
 
     ST-1 (исправлен латентный баг класса W6): база = ПОЛНАЯ копия текущего
     конфига — применение шаблона больше не стирает чужие ключи (board/
@@ -1019,7 +1031,7 @@ def _apply(
     композицию владельца. У `apply_bundle`/`apply_template` семантика обратная — они и
     есть композиция, там путь прежний.
     """
-    current = siteconfig.normalize(tenant.site_config)
+    current = siteconfig.normalize(raw)
     config = dict(current)
     if not skin_only:
         enabled = set(template["sections"])
@@ -1084,13 +1096,7 @@ def _apply(
 
     if not skin_only and template.get("quick_links"):  # кожа (Look) раскладку не трогает
         config = _place_tiles(config, template["quick_links"])
-    tenant.site_config = siteconfig.normalize(config)
-    update_fields = ["site_config", "updated_at"]
-    # Акцентный цвет → Tenant.primary_color (его читает витрина для hero).
-    if accent:
-        tenant.primary_color = accent
-        update_fields.insert(1, "primary_color")
-    tenant.save(update_fields=update_fields)
+    return siteconfig.normalize(config)
 
 
 def _place_tiles(config: dict, widget: str) -> dict:
@@ -1126,7 +1132,7 @@ def apply_template(tenant, key) -> bool:
     template = get_template(key)
     if template is None:
         return False
-    _apply(tenant, template, accent=template.get("accent"))
+    _write(tenant, lambda row: (_applied(row.site_config, template), template.get("accent")))
     return True
 
 
@@ -2079,20 +2085,28 @@ _BUNDLE_SKIN_AXES = frozenset(
 
 
 def apply_bundle(tenant, key, *, rebuild_home: bool = True) -> bool:
-    """DS-3c: применить сборку — apply_look (полная копия конфига, W6-инвариант)
+    """DS-3c: применить сборку — кожа Look'а (полная копия конфига, W6-инвариант)
     + таргетные оси поверх. Идемпотентно (двойной normalize); False — неизвестный
     ключ. Секция anfrage включается, но её рендер остаётся за гейтом модуля jobs
     (fail-closed в партиале) — сборка безопасна любому архетипу."""
     bundle = _BUNDLE_BY_KEY.get(key)
     if bundle is None:
         return False
+    _write(
+        tenant,
+        lambda row: _bundle_config(row.site_config, row, bundle, rebuild_home=rebuild_home),
+    )
+    return True
+
+
+def _bundle_config(raw, tenant, bundle: dict, *, rebuild_home: bool) -> tuple[dict, str]:
+    """(конфиг `raw` после сборки, акцент) — чистый расчёт, без записи."""
     # Сборка = композиция целиком: оси, которых она не объявляет, обязаны
     # сброситься к семейству (иначе переключение сборок «накапливало» бы прежние).
-    was = siteconfig.normalize(tenant.site_config)
+    was = siteconfig.normalize(raw)
     kept_nav = (was.get("nav") or {}).get("style")
     kept_top = ((was.get("menus") or {}).get("top") or {}).get("style")
-    apply_look(tenant, bundle["look"], keep_owner_sd=False)
-    config = siteconfig.normalize(tenant.site_config)
+    config, accent = _look_config(raw, tenant, get_look_family(bundle["look"]), keep_owner_sd=False)
     over = bundle["config"]
     if not rebuild_home:
         # набор первого экрана — блок раскладки (FB-33 M2c-4): кожа его не трогает
@@ -2114,14 +2128,12 @@ def apply_bundle(tenant, key, *, rebuild_home: bool = True) -> bool:
             config["menus"] = {**menus, "top": top}
     _apply_bundle_axes(config, over)
     # DL-8a: запомнить выбранную сборку (бейдж «Aktiv» страницы Design).
-    config["design"] = {"look": bundle["look"], "bundle": key}
+    config["design"] = {"look": bundle["look"], "bundle": bundle["key"]}
     if rebuild_home:  # без перестройки главной — только вид, блоки раскладки на месте
         # сборка = композиция целиком: её набор плиток — блоком после баннера; «none» или
         # без оси — автоблоки прежней сборки снимаются
         config = _bundle_tiles(config, bundle["config"])
-    tenant.site_config = siteconfig.normalize(config)
-    tenant.save(update_fields=["site_config", "updated_at"])
-    return True
+    return siteconfig.normalize(config), accent
 
 
 def _apply_bundle_axes(config: dict, over: dict) -> None:
@@ -2203,30 +2215,30 @@ def _apply_bundle_axes(config: dict, over: dict) -> None:
         page_presets.apply_page_preset(config, host, preset_id)
 
 
-def apply_look(tenant, family_key, *, keep_owner_sd=True) -> bool:
+def apply_look(tenant, family_key) -> bool:
     """ST-1: применить Look (семейство × архетипный акцент × секции шаблона
     архетипа). False — неизвестное семейство. Идемпотентно (двойной normalize);
-    чужие ключи конфига целы (_apply — полная копия)."""
+    чужие ключи конфига целы (_applied — полная копия)."""
     family = get_look_family(family_key)
     if family is None:
         return False
+    _write(tenant, lambda row: _look_config(row.site_config, row, family))
+    return True
+
+
+def _look_config(raw, tenant, family: dict, *, keep_owner_sd=True) -> tuple[dict, str]:
+    """(конфиг `raw` после Look'а, акцент) — чистый расчёт; у `tenant` берётся только тип бизнеса."""
     business_type = getattr(tenant, "business_type", "") or "retail"
     template = templates_for(business_type)[0]  # рекомендованный архетипу первым
-    _apply(
-        tenant,
+    config = _applied(
+        raw,
         template,
         family=family,
-        accent=look_accent(business_type, family_key),
         keep_owner_sd=keep_owner_sd,
         skin_only=True,  # STU-12g: Look — кожа; композицию главной не трогаем
     )
     # DL-8a: запомнить выбранную кожу (бейдж «Aktiv» страницы Design +
     # data-sf-look витрины). Прежний bundle-ключ сохраняется: Look меняет
     # только оптику, композиция сборки остаётся.
-    config = siteconfig.normalize(tenant.site_config)
-    design = dict(config.get("design") or {})
-    design["look"] = family_key
-    config["design"] = design
-    tenant.site_config = siteconfig.normalize(config)
-    tenant.save(update_fields=["site_config", "updated_at"])
-    return True
+    config["design"] = {**(config.get("design") or {}), "look": family["key"]}
+    return siteconfig.normalize(config), look_accent(business_type, family["key"])

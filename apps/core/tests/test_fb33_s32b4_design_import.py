@@ -66,7 +66,7 @@ WRITERS = {
     ),
     "settings": (
         lambda t: design_page._save_design_settings(_req("/x/", SETTINGS, t)),
-        {**MENU, "site_defaults.logo_size": "l", "typography.weight_head": "700"},
+        {**MENU, "site_defaults.logo_size": "l", "typography.weight_head": 800},
         {"font": "serif", "site_defaults.page_width": "wide"},
     ),
     "demo-load": (demo.load_demo, {**MENU, "i18n.ru.about_text": "Новый"}, {}),

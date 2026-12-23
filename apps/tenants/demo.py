@@ -11,10 +11,13 @@
 проде → удаление точное; контент — реалистичный, по типу бизнеса (2026-06-15).
 """
 
+from copy import deepcopy
 from datetime import timedelta
 from decimal import Decimal
 
 from django.utils import timezone
+
+from apps.core.config_write import SKIP, update_config
 
 from . import siteconfig
 
@@ -217,6 +220,10 @@ _MAX_PROMOS = 3
 _PROMO_DISCOUNTS = [20, 15, 25]  # % для первых демо-акций
 
 
+#: ключи `site_config["demo"]` с id созданных объектов
+_DEMO_OBJECTS = ("category", "products", "promotions", "services", "stay_units", "events")
+
+
 def has_demo(tenant) -> bool:
     demo = (tenant.site_config or {}).get("demo") if isinstance(tenant.site_config, dict) else None
     demo = demo or {}
@@ -313,6 +320,10 @@ def _enrich_config(tenant, cfg: dict, refs: dict) -> None:
         refs["_cfg"] = added
 
 
+class _AlreadyLoaded(Exception):
+    """Демо загрузил параллельный запрос — свои объекты откатить, его ссылки не затирать."""
+
+
 def load_demo(tenant) -> bool:
     """Создать демо-контент под тип бизнеса в текущей (tenant) схеме. False — уже есть.
 
@@ -323,8 +334,11 @@ def load_demo(tenant) -> bool:
         return False
     from django.db import transaction
 
-    with transaction.atomic():
-        _seed_demo(tenant)
+    try:
+        with transaction.atomic():
+            _seed_demo(tenant)
+    except _AlreadyLoaded:
+        return False
     return True
 
 
@@ -485,11 +499,20 @@ def _seed_demo(tenant) -> None:
             )
             refs["events"].append(str(event.pk))
 
-    cfg = siteconfig.normalize(tenant.site_config)
-    _enrich_config(tenant, cfg, refs)  # AB6.9: hero+галерея поверх пустых (мерж, не замена)
-    cfg["demo"] = refs
-    tenant.site_config = cfg
-    tenant.save(update_fields=["site_config", "updated_at"])
+    def put_demo(row):  # от свежей строки (FB-33 32b4)
+        if has_demo(row):
+            raise _AlreadyLoaded
+        cfg = siteconfig.normalize(row.site_config)
+        _enrich_config(row, cfg, refs)  # AB6.9: hero+галерея поверх пустых (мерж, не замена)
+        cfg["demo"] = refs
+        row.site_config = cfg
+
+    update_config(tenant, put_demo)
+
+
+def _same_objects(one: dict, other: dict) -> bool:
+    """Обе записи `demo` — об одних и тех же объектах (заготовки текстов `_cfg` не сравниваются)."""
+    return all((one.get(k) or "") == (other.get(k) or "") for k in _DEMO_OBJECTS)
 
 
 def clear_demo(tenant) -> bool:
@@ -497,7 +520,8 @@ def clear_demo(tenant) -> bool:
 
     False — демо не было. Порядок: акции → товары (Promotion.product=SET_NULL, но
     листинг удобнее снять до товаров) → услуги/номера/события. Листинги
-    агрегатора снимаются явным sync (источник исчез → remove)."""
+    агрегатора снимаются явным sync (источник исчез → remove). Удаления — до блокировки
+    строки бизнеса, ключ `demo` и заготовки снимаются со свежей строки (FB-33 32b4)."""
     cfg = tenant.site_config if isinstance(tenant.site_config, dict) else {}
     demo = cfg.get("demo") or {}
     if not has_demo(tenant):
@@ -546,13 +570,18 @@ def clear_demo(tenant) -> bool:
         for eid in event_ids:
             sync_event_listing(schema, eid)
 
-    cfg = siteconfig.normalize(tenant.site_config)
-    # AB6.9: откатить hero/галерею, добавленные демо, НО только если владелец их не
-    # переопределил после загрузки (значение всё ещё == тому, что поставило демо).
-    for key, val in (demo.get("_cfg") or {}).items():
-        if key in _CFG_DEMO_DEFAULTS and cfg.get(key) == val:
-            cfg[key] = _CFG_DEMO_DEFAULTS[key]
-    cfg.pop("demo", None)
-    tenant.site_config = cfg
-    tenant.save(update_fields=["site_config", "updated_at"])
+    def drop_demo(row):
+        cfg = siteconfig.normalize(row.site_config)
+        stored = cfg.pop("demo", None)
+        # параллельный запрос уже снял это демо или загрузил новое — его ссылки не трогать
+        if not stored or not _same_objects(stored, demo):
+            return SKIP
+        # AB6.9: откатить hero/галерею, добавленные демо, НО только если владелец их не
+        # переопределил после загрузки (значение всё ещё == тому, что поставило демо).
+        for key, val in (stored.get("_cfg") or {}).items():
+            if key in _CFG_DEMO_DEFAULTS and cfg.get(key) == val:
+                cfg[key] = deepcopy(_CFG_DEMO_DEFAULTS[key])
+        row.site_config = cfg
+
+    update_config(tenant, drop_demo)
     return True

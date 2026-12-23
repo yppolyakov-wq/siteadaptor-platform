@@ -840,7 +840,7 @@ FB-33 стопка 20 (после выката, 2026-12-05):
 - `apps/tenants/siteconfig.py` — `OPTIONAL_PAGE_LAYOUTS` (сетки страниц без своего ключа), `TRANSLATABLE_KEYS`/`NON_TRANSLATABLE_FIELDS`/`split_translation` (что переводимо в site_config; общий реестр с обходом демо-переводов) (LAY-3a-2, LAY-6). В записи назван `siteconfig` без пути; `apps/core/siteconfig.py` — (нет в коде).
 - `apps/tenants/siteconfig.py` (в записи назван `siteconfig`; `apps/core/siteconfig.py` — нет в коде) — normalize конфига сайта; `PAGE_BLOCK_HOSTS`, `detail_layout(cfg, kind)`, `listing_sort_keys`, `cblock_type` (легаси `promo_list` → `list`), `realign_block_overlays`, `LIST_STYLES`.
 - apps/tenants/sitetemplates.py — `LOOK_FAMILIES`, `BUNDLES`, `COMPOSITIONS`, `templates_for`, `apply_preview_bundle` (в тексте записей путь указан без каталога; `apps/core/sitetemplates.py` — нет в коде).
-- `apps/tenants/sitetemplates.py` — `LOOK_FAMILIES`, `ARCHETYPE_LOOK_ACCENTS`, `apply_look`/`looks_for`, общая `_apply`-база (ST-1)
+- `apps/tenants/sitetemplates.py` — `LOOK_FAMILIES`, `ARCHETYPE_LOOK_ACCENTS`, `apply_look`/`looks_for`, чистый расчёт `_applied`/`_look_config`/`_bundle_config` и единственная запись `_write` через `config_write` (32b4)
 - `apps/tenants/templatetags/siteui.py::sf_grid_attrs` — единственное место правила «раскладка владельца сильнее литерала» (LAY-7).
 - apps/tenants/tests/test_demo_menus.py — замок «меню кита как данные»; apps/core/tests/test_nav_reachability.py — достижимость экранов.
 

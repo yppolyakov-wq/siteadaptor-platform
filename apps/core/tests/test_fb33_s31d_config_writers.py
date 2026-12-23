@@ -127,9 +127,7 @@ ALLOWED = {
     "apps/tenants/onboarding.py::change_state": "ключ onboarding",
     "apps/tenants/services.py::_new_tenant": "новый бизнес: пресеты кода",
     "apps/tenants/services.py::start_quick_provisioning": "новый бизнес: profile и notify",
-    "apps/tenants/sitetemplates.py::_apply": "шаблон из кода проекта, адресов фото в нём нет",
-    "apps/tenants/sitetemplates.py::apply_bundle": "сборка из кода проекта",
-    "apps/tenants/sitetemplates.py::apply_look": "ключ design",
+    "apps/tenants/sitetemplates.py::_write": "шаблон, Look или сборка из кода проекта, фото в них нет",
 }
 
 
