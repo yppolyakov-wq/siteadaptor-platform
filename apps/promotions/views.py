@@ -725,10 +725,16 @@ def promotion_quick(request):
         form.is_valid()
         form.add_error(None, _("Dieser Vorschlag ist nicht mehr aktuell."))
     if request.method == "POST" and not stale_suggestion and form.is_valid():
+        schema = connection.schema_name
+        if entwurf and tg_draft is None:
+            # 33-BR: черновик уже подтверждён ✅ в Telegram — захватывать нечего, вторую акцию не создаём
+            confirmed = telegram_promo.confirmed_pk(schema, entwurf)
+            if confirmed:
+                messages.info(request, _("Dieser Entwurf ist nicht mehr verfügbar."))
+                return redirect("promotions:promotion-quick-done", pk=confirmed)
         promo = form.build()
         uploads = form.cleaned_data.get("photo") or []
         images: list[dict] = []
-        schema = connection.schema_name
         if tg_draft is not None and not telegram_promo.claim(schema, entwurf):
             # Замок ДО скачивания фото: два Save подряд не качают их дважды.
             done = telegram_promo.done_value(schema, entwurf)

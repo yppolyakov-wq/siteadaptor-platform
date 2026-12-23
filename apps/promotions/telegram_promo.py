@@ -288,6 +288,16 @@ def done_value(schema: str, token: str):
     return cache.get(_done_key(schema, token))
 
 
+def confirmed_pk(schema: str, token: str) -> str | None:
+    """33-BR: черновик снят после ✅, а веб-форма с его токеном ещё открыта → pk акции, если она есть."""
+    from .models import Promotion
+
+    value = done_value(schema, token) if TOKEN_RE.match(token or "") else None
+    if not value or value == "pending":
+        return None
+    return value if Promotion.objects.filter(pk=value).exists() else None
+
+
 def release(schema: str, token: str) -> None:
     cache.delete(_done_key(schema, token))
 
