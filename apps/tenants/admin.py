@@ -41,12 +41,14 @@ class TenantAdminForm(forms.ModelForm):
     а не относительно строки базы: `save_model` пишет только `changed_data`."""
 
     #: Поля, которые рядом пишут Stripe и суточный проход: встречная правка — отказ, а не перезапись.
+    #: `enabled_modules` — решение владельца 2026-12-23: оплата записывает полный набор модулей.
     PAYMENT_FIELDS = (
         "stripe_customer_id",
         "subscription_status",
         "trial_ends_at",
         "subscription_ends_at",
         "is_active",
+        "enabled_modules",
     )
     RELOAD = _(
         "Die Änderung wurde nicht gespeichert. Bitte die Seite neu laden und noch einmal versuchen."
@@ -81,11 +83,22 @@ class TenantAdminForm(forms.ModelForm):
         # 33-BR: сверяются все поля оплаты, а не только тронутые: продление меняет одну дату, а решение
         # оператора о статусе принято по странице без него
         moved = any(
-            self.fields[n].has_changed(fresh[n].initial, self[n].opening_value())
+            self._differs(n, fresh[n].initial, self[n].opening_value())
             for n in self.PAYMENT_FIELDS
             if n in self.fields
         )
         return touched if moved else []
+
+    def _differs(self, name, now, opened) -> bool:
+        field = self.fields[name]
+        if name == "enabled_modules" and isinstance(now, list):
+            try:
+                opened = field.to_python(opened)
+            except ValidationError:
+                return True
+            # набор, а не список: другой порядок тех же модулей — не встречная правка
+            return not isinstance(opened, list) or sorted(now, key=str) != sorted(opened, key=str)
+        return field.has_changed(now, opened)
 
 
 @admin.register(Tenant)
