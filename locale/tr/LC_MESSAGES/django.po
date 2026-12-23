@@ -41890,3 +41890,43 @@ msgid "%(n)s Artikel"
 msgid_plural "%(n)s Artikel"
 msgstr[0] "%(n)s ürün"
 msgstr[1] "%(n)s ürün"
+
+#: templates/storefront/_header_info.html
+msgid "Versand kostenlos"
+msgstr "Ücretsiz kargo"
+
+#: templates/storefront/_header_info.html
+#, python-format
+msgid "Versand %(fee)s €, ab %(free)s € kostenlos"
+msgstr "Kargo %(fee)s €, %(free)s € üzeri ücretsiz"
+
+#: templates/storefront/_header_info.html
+#, python-format
+msgid "Versand ab %(fee)s €"
+msgstr "Kargo %(fee)s € tutarından itibaren"
+
+#: templates/storefront/_header_info.html
+#, python-format
+msgid "Versand %(fee)s €"
+msgstr "Kargo %(fee)s €"
+
+#: templates/storefront/_header_info.html
+#, python-format
+msgid "Abholung im Laden: %(address)s"
+msgstr "Mağazadan teslim: %(address)s"
+
+#: templates/storefront/_header_search.html
+msgid "Suche im Sortiment"
+msgstr "Ürünlerde ara"
+
+#: templates/storefront/_header_search.html
+msgid "Wonach suchen Sie?"
+msgstr "Ne arıyorsunuz?"
+
+#: templates/tenant/site_menu.html
+msgid "Suche groß"
+msgstr "Büyük arama"
+
+#: apps/tenants/sitetemplates.py
+msgid "Für viel Auswahl: große Suche, ruhige Karten, runde Formen."
+msgstr "Geniş ürün yelpazesi için: büyük arama, sade kartlar, yuvarlak hatlar."

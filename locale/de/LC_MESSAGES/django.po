@@ -41830,3 +41830,43 @@ msgid "%(n)s Artikel"
 msgid_plural "%(n)s Artikel"
 msgstr[0] "%(n)s Artikel"
 msgstr[1] "%(n)s Artikel"
+
+#: templates/storefront/_header_info.html
+msgid "Versand kostenlos"
+msgstr "Versand kostenlos"
+
+#: templates/storefront/_header_info.html
+#, python-format
+msgid "Versand %(fee)s €, ab %(free)s € kostenlos"
+msgstr "Versand %(fee)s €, ab %(free)s € kostenlos"
+
+#: templates/storefront/_header_info.html
+#, python-format
+msgid "Versand ab %(fee)s €"
+msgstr "Versand ab %(fee)s €"
+
+#: templates/storefront/_header_info.html
+#, python-format
+msgid "Versand %(fee)s €"
+msgstr "Versand %(fee)s €"
+
+#: templates/storefront/_header_info.html
+#, python-format
+msgid "Abholung im Laden: %(address)s"
+msgstr "Abholung im Laden: %(address)s"
+
+#: templates/storefront/_header_search.html
+msgid "Suche im Sortiment"
+msgstr "Suche im Sortiment"
+
+#: templates/storefront/_header_search.html
+msgid "Wonach suchen Sie?"
+msgstr "Wonach suchen Sie?"
+
+#: templates/tenant/site_menu.html
+msgid "Suche groß"
+msgstr "Suche groß"
+
+#: apps/tenants/sitetemplates.py
+msgid "Für viel Auswahl: große Suche, ruhige Karten, runde Formen."
+msgstr "Für viel Auswahl: große Suche, ruhige Karten, runde Formen."

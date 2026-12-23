@@ -52,7 +52,7 @@
         {% if storefront_account_enabled %}<li><a href="{% url 'account-home' %}" class="inline-flex min-h-[44px] items-center rounded-full border border-gray-300 px-4 font-semibold text-gray-900 hover:border-gray-500">{% trans "My account" %}</a></li>{% endif %}
         {% if storefront_wishlist_enabled %}<li><a href="{% url 'storefront-wishlist' %}" class="inline-flex min-h-[44px] items-center rounded-full border border-gray-300 px-4 font-semibold text-gray-900 hover:border-gray-500">{% trans "Merkzettel" %}</a></li>{% endif %}
         {% if request.tenant.public_phone %}<li><a href="tel:{{ request.tenant.public_phone }}" class="inline-flex min-h-[44px] items-center rounded-full border border-gray-300 px-4 font-semibold text-gray-900 hover:border-gray-500">{{ request.tenant.public_phone }}</a></li>{% endif %}
-        <li hidden data-sf-menu-theme class="sm:hidden"><button type="button" class="inline-flex min-h-[44px] items-center rounded-full border border-gray-300 px-4 font-semibold text-gray-900 hover:border-gray-500">{% trans "Toggle dark mode" %}</button></li>
+        <li hidden data-sf-menu-theme class="{% if style != 'shop' %}sm:hidden{% endif %}"><button type="button" class="inline-flex min-h-[44px] items-center rounded-full border border-gray-300 px-4 font-semibold text-gray-900 hover:border-gray-500">{% trans "Toggle dark mode" %}</button></li>
       </ul>
       {% if request.tenant.address %}<p class="mt-2">{{ request.tenant.address }}</p>{% endif %}
       {% if request.tenant.opening_hours %}<p class="mt-1 whitespace-pre-line">{{ request.tenant.opening_hours_localized }}</p>{% endif %}

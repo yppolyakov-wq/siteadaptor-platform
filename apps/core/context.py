@@ -301,6 +301,15 @@ def _lite_cabinet_tg(request) -> bool:
     return tg_login.is_tg_session(request)
 
 
+def _header_facts(tenant) -> dict:
+    """Строка над шапкой вида `shop`: доставка и самовывоз; без заказов на сайте — пусто."""
+    if not modules.is_module_active(tenant, "orders"):
+        return {}
+    from apps.orders import shipping
+
+    return shipping.headline(tenant)
+
+
 def modules_nav(request):
     tenant = getattr(request, "tenant", None)
     if tenant is None or getattr(tenant, "schema_name", "public") == "public":
@@ -415,13 +424,18 @@ def modules_nav(request):
     # Меню собирается после превью: дерево панели («Menü-Knopf», FB-34.3) отличается от прочих.
     # Панель — лениво: кабинет её не рисует и чисел товаров не считает.
     storefront_menu_row = []
-    if nav_style == "panel":
+    if nav_style in siteconfig.PANEL_NAV_STYLES:
         storefront_menu = SimpleLazyObject(
             lambda: menu_mod.mark_current(
                 menu_mod.resolve_menu(tenant, "top", _menu_cfg, panel=True), request.get_full_path()
             )
         )
-        storefront_menu_row = SimpleLazyObject(lambda: menu_mod.panel_row(storefront_menu))
+        storefront_menu_row = SimpleLazyObject(
+            lambda: menu_mod.panel_row(
+                storefront_menu,
+                menu_mod.SHOP_ROW_MAX if nav_style == "shop" else menu_mod.PANEL_ROW_MAX,
+            )
+        )
     else:
         storefront_menu = menu_mod.resolve_menu(tenant, "top", _menu_cfg)
     font_body, font_head = siteconfig.font_stacks(cfg["font"])
@@ -651,6 +665,9 @@ def modules_nav(request):
         "storefront_menu_row": storefront_menu_row,
         "storefront_footer_menu": storefront_footer_menu,
         "storefront_nav_style": nav_style,
+        # FB-34 D1 (вид `shop`): подпись кнопки и строка о доставке — лениво, прочим видам не нужны.
+        "storefront_menu_is_categories": lambda: menu_mod.is_category_menu(storefront_menu),
+        "storefront_header_facts": lambda: _header_facts(tenant),
         "storefront_nav_sticky": nav_sticky,
         # P1→T2b: липкий мобильный таб-бар — кастомный (menus.bottom) или авто.
         "storefront_bottom_nav": bottom_nav,

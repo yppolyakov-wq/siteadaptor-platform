@@ -1,0 +1,8 @@
+{% load i18n %}{% comment %}FB-34 D1: тонкая строка над шапкой вида `shop` — доставка и самовывоз из настроек
+(`orders/shipping.py::headline`). На телефоне её нет: место нужнее поиску, те же слова есть у товара.{% endcomment %}
+{% if facts.shipping or facts.pickup %}<div data-sf-info class="hidden lg:block text-sm" style="background: var(--accent, #4f46e5); color: var(--accent-ink, #fff);">
+  <div class="{{ storefront_page_width|default:'max-w-screen-2xl' }} mx-auto px-4 py-2 flex items-center justify-between gap-6">
+    <span>{% if facts.shipping %}{% if not facts.shipping.fee %}{% trans "Versand kostenlos" %}{% elif facts.shipping.free %}{% blocktrans with fee=facts.shipping.fee free=facts.shipping.free %}Versand {{ fee }} €, ab {{ free }} € kostenlos{% endblocktrans %}{% elif facts.shipping.from %}{% blocktrans with fee=facts.shipping.fee %}Versand ab {{ fee }} €{% endblocktrans %}{% else %}{% blocktrans with fee=facts.shipping.fee %}Versand {{ fee }} €{% endblocktrans %}{% endif %}{% endif %}</span>
+    {% if facts.pickup %}<span class="truncate">{% blocktrans with address=facts.pickup %}Abholung im Laden: {{ address }}{% endblocktrans %}</span>{% endif %}
+  </div>
+</div>{% endif %}

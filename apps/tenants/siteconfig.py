@@ -4090,8 +4090,11 @@ NAV_ITEMS = [
 _NAV_KNOWN = {key for key, _l, _u, _m in NAV_ITEMS}
 # Стиль шапки: classic (лого слева + ссылки справа, как было), centered (лого
 # по центру, ссылки под ним), minimal (только лого, всё меню в бургере), panel (FB-34.3:
-# кнопка «Menü», рядом строка разделов, всё меню — в выезжающей панели).
-NAV_STYLES = ("classic", "centered", "minimal", "panel")
+# кнопка «Menü», рядом строка разделов, всё меню — в выезжающей панели), shop (FB-34 D1: строка
+# о доставке, та же кнопка, большой поиск, разделы отдельной строкой).
+NAV_STYLES = ("classic", "centered", "minimal", "panel", "shop")
+#: Виды шапки, где всё меню живёт в выезжающей панели (`storefront/menu/_drawer.html`).
+PANEL_NAV_STYLES = ("panel", "shop")
 
 # S7: многоуровневое меню. Узел = {label, type, target, enabled, icon, children}.
 # type определяет, как строится ссылка (резолв — apps.tenants.menu):

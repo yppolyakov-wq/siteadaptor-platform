@@ -2,7 +2,7 @@
 {% comment %}NAV-v2: правый блок шапки — тема/язык/аккаунт/корзина/бургер
 (вынесен из _base — две ветки стилей). Ожидает style в контексте.{% endcomment %}
 {# P5c: переключатель тёмной темы (иконка проставляется скриптом _base). #}
-{% if storefront_search_url %}
+{% if storefront_search_url and style != 'shop' %}
 {% comment %}DS-6: глобальный поиск в шапке (details-дропдаун, без JS) — GET ?q=
 в каталожный листинг (движок поиска UB2-2).{% endcomment %}
 <details class="sf-hsearch relative">
@@ -36,7 +36,7 @@
   </nav>
 </details>
 {% endif %}
-{% if storefront_account_enabled %}
+{% if style == 'shop' %}{% include "storefront/_header_shop_links.html" %}{% else %}{% if storefront_account_enabled %}
   {# Фидбэк 2026-07-30: без слова «Account» — иконки достаточно (круглая, как корзина). #}
   <a href="{% url 'account-home' %}" class="hidden sm:inline-flex items-center justify-center w-9 h-9 rounded-full text-gray-600 hover:bg-gray-100" aria-label="{% trans 'My account' %}" title="{% trans 'My account' %}">👤</a>
 {% endif %}
@@ -52,11 +52,11 @@
     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2 3h2l2.4 12.5a1.6 1.6 0 0 0 1.6 1.3h8.6a1.6 1.6 0 0 0 1.6-1.3L21 7H6"/></svg>
     <span data-cart-badge class="absolute -top-1 -right-1 min-w-[17px] h-[17px] px-1 rounded-full text-white text-[10px] font-bold leading-[17px] text-center {% if not storefront_cart_count %}hidden{% endif %}" style="background: var(--accent);">{{ storefront_cart_count }}</span>
   </a>
-{% endif %}
+{% endif %}{% endif %}
 {# Бургер: на мобильном всегда, на десктопе — только в стиле minimal. #}
-{% if style != 'panel' %}<button id="sf-nav-toggle" type="button" aria-label="{% trans 'Menu' %}" aria-expanded="false"
+{% if style != 'panel' and style != 'shop' %}<button id="sf-nav-toggle" type="button" aria-label="{% trans 'Menu' %}" aria-expanded="false"
         class="text-2xl leading-none text-gray-700 inline-flex items-center justify-center min-w-[44px] min-h-[44px] -m-2.5 {% if style != 'minimal' %}sm:hidden{% endif %}">☰</button>{% endif %}
-{% if storefront_nav_cta %}
+{% if storefront_nav_cta and style != 'shop' %}
 {% comment %}DS-3b (Fokus): primary-CTA в шапке — главное действие достижимо с
 любой страницы. Только desktop: на телефоне его несёт акцент-пункт таб-бара.{% endcomment %}
 <a href="{{ storefront_nav_cta.url }}" class="hidden md:inline-flex items-center rounded-lg px-4 py-2 text-sm font-semibold text-white hover:opacity-90" style="background: var(--accent, #4f46e5);" data-nav-cta>{{ storefront_nav_cta.label }}</a>

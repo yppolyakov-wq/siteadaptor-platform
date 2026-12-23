@@ -204,6 +204,40 @@ def label(method: ShippingMethod) -> str:
     return str(method.get_kind_display())
 
 
+def _eur_short(cents: int) -> str:
+    """«3,90», но «60» без копеек — сумма внутри фразы."""
+    return f"{cents // 100}" if cents % 100 == 0 else f"{cents / 100:.2f}".replace(".", ",")
+
+
+def headline(tenant) -> dict:
+    """Факты для строки над шапкой: {shipping: {fee, from, free} | None, pickup: адрес}.
+
+    Только то, что верно для ЛЮБОГО заказа: цена по весу или по зонам не называется, порог
+    «бесплатно от» — лишь когда способ доставки один (у второго способа его может не быть)."""
+    active = methods(tenant)
+    send = [m for m in active if m.kind != ShippingMethod.KIND_PICKUP]
+    ship = None
+    if send and all(m.pricing == ShippingMethod.PRICING_FLAT and not m.zones for m in send):
+        fees = {int(m.fee_cents or 0) for m in send}
+        free = int(send[0].free_from_cents or 0) if len(send) == 1 and min(fees) else 0
+        ship = {
+            "fee": _eur_short(min(fees)) if min(fees) else "",
+            "from": len(fees) > 1,
+            "free": _eur_short(free) if free else "",
+        }
+        if ship["from"] and not ship["fee"]:
+            ship = None  # один способ даром, другой нет — фразы «kostenlos» покупателю не обещаем
+    pickup = next((m for m in active if m.kind == ShippingMethod.KIND_PICKUP), None)
+    address = ""
+    if pickup is not None:
+        places = [p for p in pickup.locations or [] if isinstance(p, dict) and p.get("name")]
+        if len(places) == 1:
+            address = places[0].get("address") or ""
+        elif not places:
+            address = tenant.address or ""
+    return {"shipping": ship, "pickup": " ".join(address.split())}
+
+
 def _zone(zones, plz: str):
     """Зона с самым длинным совпавшим PLZ-префиксом (как `services._zone_for_plz`)."""
     from .services import _plz_prefixes  # лениво: services позже позовёт этот модуль

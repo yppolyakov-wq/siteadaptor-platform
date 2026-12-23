@@ -535,6 +535,25 @@ LOOK_FAMILIES = [
         "hero_style": "split",
         "theme": "",
     },
+    # FB-34 D1 (владелец, 2026-12-23): «Katalog» — магазин с большим выбором. Белая страница, фото
+    # с крупным скруглением без рамки, один тёмный акцент, шапка с большим поиском.
+    {
+        "key": "katalog",
+        "label": _("Katalog"),
+        "description_de": _("Für viel Auswahl: große Suche, ruhige Karten, runde Formen."),
+        "font": "manrope",
+        "typography": {"weight_head": 800, "line_height": 1.5},
+        "site_defaults": {
+            "card_radius": 20,
+            "card_shadow": False,
+            "card_bg": "#ffffff",
+            "card_padding": 0,
+            "page_bg": "#ffffff",
+        },
+        "nav_style": "shop",
+        "hero_style": "bento",
+        "theme": "",
+    },
 ]
 
 _FAMILY_BY_KEY = {f["key"]: f for f in LOOK_FAMILIES}
@@ -569,6 +588,8 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#78350f",
         # O-5: lager
         "#b45309",
+        # FB-34: katalog
+        "#7c2d12",
     ),
     "butcher": (
         "#b91c1c",
@@ -592,6 +613,8 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#7f1d1d",
         # O-5: lager
         "#b91c1c",
+        # FB-34: katalog
+        "#7f1d1d",
     ),
     "grocery": (
         "#15803d",
@@ -615,6 +638,8 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#3f6212",
         # O-5: lager
         "#dc2626",
+        # FB-34: katalog
+        "#14532d",
     ),
     "clothing": (
         "#111827",
@@ -638,6 +663,8 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#1f2937",
         # O-5: lager
         "#111827",
+        # FB-34: katalog
+        "#1f2937",
     ),
     "restaurant": (
         "#b45309",
@@ -661,6 +688,8 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#44403c",
         # O-5: lager
         "#c2410c",
+        # FB-34: katalog
+        "#44403c",
     ),
     "cafe": (
         "#92400e",
@@ -684,6 +713,8 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#6b4423",
         # O-5: lager
         "#a16207",
+        # FB-34: katalog
+        "#6b4423",
     ),
     "retail": (
         "#4f46e5",
@@ -707,6 +738,8 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#334155",
         # O-5: lager
         "#e11d48",
+        # FB-34: katalog
+        "#334155",
     ),
     "online_shop": (
         "#4f46e5",
@@ -730,6 +763,8 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#26303f",
         # O-5: lager
         "#e11d48",
+        # FB-34: katalog
+        "#0d4f49",
     ),
     "tour_operator": (
         "#0e7490",
@@ -753,6 +788,8 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#155e75",
         # O-5: lager
         "#0f766e",
+        # FB-34: katalog
+        "#155e75",
     ),
     "hotel": (
         "#0e7490",
@@ -775,6 +812,8 @@ ARCHETYPE_LOOK_ACCENTS = {
         # 2026-09-03: atelier
         "#1e3a5f",
         # O-5: lager
+        "#1e3a5f",
+        # FB-34: katalog
         "#1e3a5f",
     ),
     "friseur": (
@@ -799,6 +838,8 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#4c1d3d",
         # O-5: lager
         "#9d174d",
+        # FB-34: katalog
+        "#4c1d3d",
     ),
     "handwerker": (
         "#ea580c",
@@ -822,6 +863,8 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#3f3f46",
         # O-5: lager
         "#c2410c",
+        # FB-34: katalog
+        "#3f3f46",
     ),
     "werkstatt": (
         "#1e40af",
@@ -845,6 +888,8 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#312e2b",
         # O-5: lager
         "#1d4ed8",
+        # FB-34: katalog
+        "#312e2b",
     ),
     "events": (
         "#7c3aed",
@@ -868,6 +913,8 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#4c1d95",
         # O-5: lager
         "#7c3aed",
+        # FB-34: katalog
+        "#4c1d95",
     ),
     # GK-1: frisch/bio-грин + тёплый warm
     "catering": (
@@ -892,6 +939,8 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#3f4a3a",
         # O-5: lager
         "#15803d",
+        # FB-34: katalog
+        "#3f4a3a",
     ),
     # fmt: on
 }

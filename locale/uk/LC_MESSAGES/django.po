@@ -42155,3 +42155,43 @@ msgstr[0] "%(n)s товар"
 msgstr[1] "%(n)s товари"
 msgstr[2] "%(n)s товарів"
 msgstr[3] "%(n)s товарів"
+
+#: templates/storefront/_header_info.html
+msgid "Versand kostenlos"
+msgstr "Доставка безкоштовна"
+
+#: templates/storefront/_header_info.html
+#, python-format
+msgid "Versand %(fee)s €, ab %(free)s € kostenlos"
+msgstr "Доставка %(fee)s €, від %(free)s € безкоштовно"
+
+#: templates/storefront/_header_info.html
+#, python-format
+msgid "Versand ab %(fee)s €"
+msgstr "Доставка від %(fee)s €"
+
+#: templates/storefront/_header_info.html
+#, python-format
+msgid "Versand %(fee)s €"
+msgstr "Доставка %(fee)s €"
+
+#: templates/storefront/_header_info.html
+#, python-format
+msgid "Abholung im Laden: %(address)s"
+msgstr "Самовивіз із магазину: %(address)s"
+
+#: templates/storefront/_header_search.html
+msgid "Suche im Sortiment"
+msgstr "Пошук серед товарів"
+
+#: templates/storefront/_header_search.html
+msgid "Wonach suchen Sie?"
+msgstr "Що ви шукаєте?"
+
+#: templates/tenant/site_menu.html
+msgid "Suche groß"
+msgstr "Великий пошук"
+
+#: apps/tenants/sitetemplates.py
+msgid "Für viel Auswahl: große Suche, ruhige Karten, runde Formen."
+msgstr "Для великого вибору: великий пошук, спокійні картки, м’які форми."
