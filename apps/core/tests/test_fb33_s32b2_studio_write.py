@@ -419,3 +419,99 @@ def test_s32b2_file_is_deleted_only_after_the_write(name, django_capture_on_comm
         for callback in later:
             callback()
     assert [c.args[0]["id"] for c in drop.call_args_list] == ["g1"]
+
+
+# ── 32-G3: данные кабинета защищает СВЕЖАЯ строка под блокировкой ─────────────────────────
+
+#: кабинетный ключ целиком, кабинетное поле внутри общего ключа и его некабинетный сосед
+_OWNED_OLD = {
+    "catalog_page_style": "kompakt",
+    "hero_style": "",
+    "site_defaults": {"card_style": "", "card_radius": 4, "card_shadow": "sm"},
+}
+_OWNED_NEW = {
+    "catalog_page_style": "magazin",
+    "hero_style": "split",
+    "site_defaults": {"card_style": "deal", "card_radius": 12, "card_shadow": "lg"},
+}
+
+
+def _owned(cfg):
+    sd = cfg["site_defaults"]
+    pick = ("card_style", "card_radius", "card_shadow")
+    return cfg["catalog_page_style"], cfg["hero_style"], tuple(sd.get(k) for k in pick)
+
+
+def _before_lock(monkeypatch, tenant, change):
+    """Соседняя вкладка пишет после сборки конфига, но до блокировки строки главным Save."""
+    real = views._structure_is_stale
+
+    def other_tab_first(request, posted_hash):
+        Tenant.objects.filter(pk=tenant.pk).update(site_config=change(_raw(tenant)))
+        return real(request, posted_hash)
+
+    monkeypatch.setattr(views, "_structure_is_stale", other_tab_first)
+
+
+@pytest.mark.parametrize("late", [False, True])
+def test_s32g3_main_save_keeps_cabinet_settings_saved_by_another_tab(monkeypatch, late):
+    """`late=False` — кабинет записал после загрузки формы, `True` — между сборкой и блокировкой."""
+    old, new = siteconfig.normalize(_OWNED_OLD), siteconfig.normalize(_OWNED_NEW)
+    assert _owned(old) != _owned(new)
+    tenant = _site(base=old, fresh=old if late else new)
+    if late:
+        _before_lock(monkeypatch, tenant, lambda _cfg: new)
+    _builder(tenant, {"hero_title": "Neuer Titel"})
+    saved = _raw(tenant)
+    assert saved["hero_title"] == "Neuer Titel"
+    assert _owned(saved) == _owned(new)
+
+
+def test_s32g3_main_save_without_a_parallel_write_is_unchanged():
+    tenant = _site(base=_OWNED_NEW, fresh=siteconfig.normalize(_OWNED_NEW))
+    _builder(tenant, {"hero_title": "Neuer Titel"})
+    assert _owned(_raw(tenant)) == _owned(siteconfig.normalize(_OWNED_NEW))
+
+
+def test_s32g3_a_changed_owned_key_still_loses_to_the_stored_row(monkeypatch):
+    """Слияние считает ключ изменённым запросом — кабинетное поле всё равно берётся из строки."""
+    old, new = siteconfig.normalize(_OWNED_OLD), siteconfig.normalize(_OWNED_NEW)
+    tenant = _site(base=old, fresh=new)
+    real = siteconfig.normalize_site_defaults
+    stale = {**old["site_defaults"], "card_style": "x", "card_radius": 7}
+    merge = views._studio_merge
+
+    def forged(config, base, fresh):
+        return merge({**config, "site_defaults": stale, "hero_style": "x"}, base, fresh)
+
+    monkeypatch.setattr(views, "_studio_merge", forged)
+    _builder(tenant, {"hero_title": "Neuer Titel"})
+    saved = _raw(tenant)
+    assert saved["site_defaults"]["card_style"] == real(new["site_defaults"])["card_style"]
+    assert saved["site_defaults"]["card_radius"] == 7  # некабинетное поле — как прислал запрос
+    assert saved["hero_style"] == "split"
+
+
+@pytest.mark.parametrize("late", [False, True])
+def test_s32g3_draft_shows_cabinet_settings_of_the_locked_row(monkeypatch, late):
+    old, new = siteconfig.normalize(_OWNED_OLD), siteconfig.normalize(_OWNED_NEW)
+    tenant = _site(base=old, fresh=old if late else new)
+    if late:
+        real = siteconfig.normalize
+
+        def other_tab_first(cfg, *a, **kw):
+            # сборка черновика закончена: пишет соседняя вкладка, блокировки ещё нет
+            if isinstance(cfg, dict) and cfg.get("hero_title") == "Entwurf":
+                Tenant.objects.filter(pk=tenant.pk).update(site_config=new)
+            return real(cfg, *a, **kw)
+
+        monkeypatch.setattr(siteconfig, "normalize", other_tab_first)
+    req = _req("/dashboard/site/preview/draft/", {}, tenant)
+    req._body = json.dumps({"hero_title": "Entwurf"}).encode()
+    req.META["CONTENT_TYPE"] = "application/json"
+    assert views.site_preview_draft(req).status_code == 204
+    draft = _raw(tenant)["_draft"]
+    assert draft["hero_title"] == "Entwurf"
+    assert (draft["catalog_page_style"], draft["hero_style"]) == ("magazin", "split")
+    assert draft["site_defaults"]["card_style"] == "deal"
+    assert req.session["site_preview_draft"]["site_defaults"]["card_style"] == "deal"
