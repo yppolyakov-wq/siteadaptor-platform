@@ -4142,8 +4142,13 @@ _FOOTER_MAX_COLUMNS = 6
 _FOOTER_MAX_LINKS = 12
 
 
+#: FB-33 32g2: схемы, с которыми адрес владельца пишется (`_menu_href`) и выводится в `href`
+#: (`siteui.safe_href`) — один список на хранение и вывод
+HREF_SCHEMES = ("http://", "https://", "mailto:", "tel:", "sms:", "whatsapp:")
+
+
 def _menu_href(value) -> str:
-    """Ссылка/картинка пункта меню: только http(s)/mailto/tel/относительные (правило
+    """Ссылка/картинка пункта меню: только `HREF_SCHEMES` и относительные (правило
     `siteui.safe_href`); `javascript:`, `data:`, `//host` → "" (узел-url тогда выпадет)."""
     s = _s(value)[:500]
     # FB-33 стопка 15 M5e-1a (ревью security №3): управляющие символы, пробелы и `\` внутри
@@ -4151,7 +4156,7 @@ def _menu_href(value) -> str:
     if any(c.isspace() or c == "\\" or unicodedata.category(c) in ("Cc", "Cf") for c in s):
         return ""
     low = s.lower()
-    if low.startswith(("http://", "https://", "mailto:", "tel:")) or s.startswith(("#", "?")):
+    if low.startswith(HREF_SCHEMES) or s.startswith(("#", "?")):
         return s  # FB-33 32g: `?kat=…` — та же страница с фильтром, схемы нет
     if s.startswith("/") and not s.startswith("//"):
         return s
@@ -4189,9 +4194,18 @@ _NAV_KEY_TO_NODE = {
 
 
 def cover_href(value) -> str:
-    """FB-33 32g: ссылка кнопки обложки — правило `_menu_href`; обычный пробел внутри адреса
-    пишем как `%20` (так его читал браузер), иначе рабочая ссылка владельца стёрлась бы молча."""
-    return _menu_href(_s(value).strip().replace(" ", "%20"))
+    """FB-33 32g: ссылка кнопки обложки — правило `_menu_href`, но рабочую ссылку владельца
+    приводим, а не стираем: обычный пробел внутри адреса — `%20` (так его читал браузер),
+    `www.host` — с `https://`, адрес без схемы и без `/`, `#`, `?` в начале — с `/` (32g2).
+
+    `:` до первого `/`, `?`, `#` — чужая схема (`javascript:`) или порт (`host:8080`): не отличить,
+    поэтому пусто. `//host` и `/\\host` тоже пусты: их отверг `_menu_href`, `/` к ним не дописываем."""
+    s = _s(value).strip().replace(" ", "%20")
+    if not s or s.startswith(("/", "#", "?")) or s.lower().startswith(HREF_SCHEMES):
+        return _menu_href(s)
+    if ":" in re.split(r"[/?#]", s, maxsplit=1)[0]:
+        return ""
+    return _menu_href(("https://" if re.match(r"www\.[^./?#]", s, re.I) else "/") + s)
 
 
 def _clean_menu_node(raw, depth: int):
@@ -4234,7 +4248,7 @@ def _clean_menu_node(raw, depth: int):
     # FB-23a: фото и подпись пункта, авто-подкатегории у пункта-категории, вид
     # выпадашки у верхнего уровня — все presence-minimal (легаси-меню не раздуваем).
     image = _menu_href(raw.get("image"))
-    if image and not image.startswith(("mailto:", "tel:", "#", "?")):
+    if image.lower().startswith(("http://", "https://", "/")):
         node["image"] = image
     desc = _s(raw.get("desc"))[:_MENU_DESC_MAX]
     if desc:

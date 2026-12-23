@@ -440,7 +440,8 @@ def modules_nav(request):
                 "intro": ov.get("intro", ""),
                 "slides": slides,
                 "button_label": ov.get("button_label", ""),
-                "button_url": ov.get("button_url", ""),
+                # FB-33 32g2: перевод ложится после `normalize` — то же правило, что у хранения
+                "button_url": siteconfig.cover_href(ov.get("button_url")),
             }
     # S7: нижнее меню — кастомное (из menus.bottom) либо авто таб-бар (T2b).
     if menu_mod.bottom_enabled(tenant, cfg):

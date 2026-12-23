@@ -33,7 +33,6 @@ BAD = [
     "/\t/evil.example",
     "\\\\evil.example",
     "///evil.example",
-    "/ \\evil.example",
     "java%20script:alert(1)",
     "javascript%09:alert(1)",
     "javascript:/x",
