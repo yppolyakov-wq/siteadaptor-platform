@@ -74,16 +74,22 @@ def apply_visibility(tenant) -> str:
 
     Не listable — все листинги схемы удаляются (все виды разом); listable — фоновая
     реконсиляция всех видов (акции, номера, события, меню). → "removed" | "queued".
+
+    33d3: решает строка базы под блокировкой, а не переданный объект: он мог устареть, а с
+    листингом удаляется и оплаченное продвижение (`featured_until`).
     """
     from django.db import transaction
 
-    from .models import AggregatorListing
+    from apps.tenants.models import Tenant
 
-    if not listable(tenant):
-        AggregatorListing.objects.filter(tenant_schema=tenant.schema_name).delete()
-        return "removed"
+    from .models import AggregatorListing
     from .tasks import reconcile_aggregator_schema
 
     schema = tenant.schema_name
+    with transaction.atomic():
+        fresh = Tenant.objects.select_for_update(no_key=True).filter(pk=tenant.pk).first()
+        if not listable(fresh):
+            AggregatorListing.objects.filter(tenant_schema=schema).delete()
+            return "removed"
     transaction.on_commit(lambda: reconcile_aggregator_schema.delay(schema))
     return "queued"
