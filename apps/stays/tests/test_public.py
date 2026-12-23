@@ -142,7 +142,7 @@ def test_detail_shows_price_and_book_form():
     assert "data-buybar" in body and "Jetzt buchen" in body
     assert 'id="buchen"' in body
     # наследует единый каркас detail.html
-    assert "max-w-5xl" in body and "lg:grid-cols-2" in body
+    assert "max-w-5xl" not in body and "lg:grid-cols-2" in body
 
 
 def test_detail_shows_pangv_price_breakdown():

@@ -2214,7 +2214,7 @@ section#termine, section[id^="land-"] { scroll-margin-top: 6rem; }
 /* Свой блок стоит краями по шапке; поля внутри нужны, только когда у него есть фон, тень или
    рамка. `:where` — чтобы отступ владельца (--sf-pad) оставался сильнее. */
 :where([style*="--sf-bg"], [style*="--sf-sh"], [data-sf-chrome], [data-sf-look="nobel"], [data-sf-look="bauhaus"]) .cb-box {
-  padding-inline: 1rem;
+  padding: 1rem;
 }
 /* Кнопка «Countdowns anhalten» стоит первой в `main`: баннер на весь экран поднят к шапке и
    накрывал её, оставляя обрезанную рамку. Есть кнопка — баннер начинается под ней. */
