@@ -1,0 +1,78 @@
+# Thema „Brautfrisuren" auf Entwurf C. Kopf, Formen, Schritte und Fußzeile kommen aus C-arbeiten/quelle.py.txt, getauscht werden nur die Variablen.
+C = open("/home/user/siteadaptor-platform/docs/design/fb34-salon/C-arbeiten/quelle.py.txt").read().split("# ---- 1 Startseite")[0]
+for a, b in {
+    "--i:#2b1a26;--m:#6a5564;--r:#9c1a52;--p:#f6f0f6;--y:#fbd9e4": "--i:#262d20;--m:#586050;--r:#ad3520;--p:#f1f4e8;--y:#dbe4c8",
+    '("Schibsted Grotesk", "schibsted-grotesk-latin-700", 700)': '("Space Grotesk", "space-grotesk-latin-700", 700)',
+    '"Schopf", "Talstraße 31, 79102 Freiburg"': '"Haarnadel", "Seegasse 14, 78462 Konstanz"',
+    "0761 555 01 73": "07531 555 01 29", "#9c1a52": "#ad3520",
+    '["Arbeiten", "Termin", "Preise", "Team", "Gutscheine", "Salon"]': '["Brautfrisuren", "Termin", "Preise", "Zu Ihnen", "Team", "Salon"]',
+    "<div>Arbeiten<br>Termin<br>Preise</div><div>Team<br>Gutscheine<br>Salon</div>": "<div>Brautfrisuren<br>Termin<br>Preise</div><div>Zu Ihnen<br>Team<br>Salon</div>",
+}.items():
+    assert a in C, a
+    C = C.replace(a, b)
+exec(C)
+CSS += """<style>h1{letter-spacing:-.05em}h2{letter-spacing:-.045em}.lg{font-size:34px}.nv span{padding:0 14px}
+.da{background:var(--p);border-radius:var(--rad);padding:28px 30px}.wa{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:10px}.wa .fe{background:#fff;margin:6px 0 0;font-weight:600;justify-content:space-between}
+.zw{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;align-items:stretch}.zw>div{border-radius:var(--gross) var(--rad);padding:56px 60px 48px 84px;background:var(--p)}.zw>div+div{border-radius:var(--rad) var(--gross);background:var(--y);padding:56px 60px 48px 92px}.ty{font-size:112px;letter-spacing:-.06em;line-height:1;white-space:nowrap}
+.li{position:relative}.li .tx{position:absolute;right:90px;top:50%;transform:translateY(-50%);width:440px}
+@media(max-width:500px){.lg{font-size:29px}.nv{padding-left:7px}.nv span{padding:0 10px}.da{padding:20px 16px}.wa{grid-template-columns:minmax(0,1fr) 104px}.wa .fe{padding:10px 14px}.wa .fe svg{display:none}.zw{grid-template-columns:minmax(0,1fr);gap:14px}.zw>div{padding:44px 22px 28px 34px}.zw>div+div{padding:32px 30px 46px 38px}.ty{font-size:66px}.li .tx{position:static;transform:none;width:auto;padding-top:14px}}</style>"""
+# Frisur: Titel, Probe Min., Hochzeitstag Min., Preis Probe, Preis Hochzeitstag, Ausschnitt
+B = {"braut-flechtfrisur": ("Kranz zur Hochzeit", 90, 90, 85, 125, "50% 100%", (1.5, "50% 64%")), "flechtkranz": ("Kranz mit Pferdeschwanz", 60, 60, 65, 100, "17% 50%", None),
+     "hairstyle": ("Geflochtener Knoten", 75, 75, 75, 110, "72% 40%", None), "seitenzopf": ("Seitenzopf", 45, 45, 50, 80, "0% 50%", None)}
+W = {n: (v[0], "", 0, 0, "", "", v[5], v[6]) for n, v in B.items()}
+
+
+def cap(n, extra=""):
+    t, pm, tm, pp, tp = B[n][:5]
+    return f"<div class='cap'><h3>{t}</h3>Probe {pm} Min., Hochzeitstag {tm} Min.<br><b>zusammen {pp + tp} €</b>{extra}</div>"
+
+
+# Der Tag zu Hause: rückwärts von „fertig um 12:00" gerechnet
+TAG = [("Zwei Brautjungfern", "Geflochten, 30 Minuten und 35 € pro Person.", 60, 70, "8:45"), ("Die Mutter der Braut", "Locker hochgesteckt.", 45, 58, "9:45"), ("Die Braut", "Die Frisur aus der Probe. Zuletzt kommt der Schleier. Preis mit Probe.", 90, 210, "10:30")]
+WEG = 45
+SUMME = sum(t[3] for t in TAG) + WEG
+assert 8 * 60 + 45 + sum(t[2] for t in TAG) == 12 * 60 and TAG[2][3] == sum(B["braut-flechtfrisur"][3:5]) and SUMME == 383
+schritte = "".join(f"<span class='uh mu'>{u}</span><span class='ba' style='background:{'var(--r)' if i == 2 else 'var(--y)'}'></span><div style='min-height:{int(m * 1.55)}px;padding-bottom:18px'><h3>{t}</h3><span class='mu'>{x}</span><span class='mo sm' style='margin-top:3px'><b>{u} Uhr, {m} Min.</b></span></div><span class='mi r'>{m} Min.</span><b class='r pr'>{e} €</b>" for i, (t, x, m, e, u) in enumerate(TAG))
+def fd(a, b, i="k"): return f"<div><h4>{a}</h4><div class='fe'>{b}{sv(i)}</div></div>"
+
+
+home = head("Brautfrisuren") + f"""<div class='w' style='padding-top:14px'><div class='g g1' style='grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 52px'><div class='mb' style='padding-bottom:22px'><h1>So möchte ich Ja sagen</h1></div>{bild('braut-flechtfrisur', 840, 'f2', mh='112vw')}
+<div class='re'><div class='de'><h1 style='font-size:104px;padding-top:10px'>So möchte<br>ich Ja sagen</h1></div><div class='ko'>{cap('braut-flechtfrisur')}<span class='b'>So möchte ich es</span></div>
+<div class='da'><h2 style='font-size:min(36px,7.6vw);margin-bottom:18px'>Wann heiraten Sie?</h2><div class='wa'>{fd('Tag', '<span>Sa, 19. Juni 2027</span>')}{fd('Trauung', '14:00', 't')}</div><p style='margin:18px 0 16px'><b>Ihr Tag ist noch frei.</b> Wir beginnen um 10:30 Uhr, um 12 Uhr sind Sie fertig. Für die Probe passen:</p><div class='fl' style='gap:8px;flex-wrap:wrap'><span class='c on'>Sa, 8. Mai</span><span class='c' style='background:#fff'>Mi, 12. Mai</span><span class='c' style='background:#fff'>Fr, 21. Mai</span></div></div></div></div></div>
+<style>.re{{display:flex;flex-direction:column;justify-content:space-between;gap:28px}}.ko{{display:flex;align-items:center;justify-content:space-between;gap:24px}}@media(max-width:500px){{.ko{{display:block;padding-top:16px}}.ko .b{{margin-top:16px}}}}</style>
+<div class='w sec'><div class='fl sp' style='align-items:flex-end;flex-wrap:wrap;gap:14px 60px;margin-bottom:30px'><h2>Eine Frisur, zwei Termine</h2><p style='font-size:18px;max-width:600px'>Sie buchen beide auf einmal. Zwischen Probe und Hochzeit bleiben sechs Wochen, genug Zeit für eine zweite Meinung.</p></div>
+<div class='zw'><div><p style='font-weight:600'>Die Probe</p><p class='n ty' style='margin:10px 0 14px'>8. Mai</p><p style='font-size:19px;margin-bottom:18px'>Samstag, 10:00 bis 11:30 Uhr im Salon</p><p style='max-width:500px;text-wrap:pretty'>Wir stecken die Frisur einmal ganz. Sie gehen damit nach Hause, tanzen Probe und sehen am Abend, was gehalten hat.</p><p class='n' style='font-size:34px;margin-top:22px'>85 €</p></div>
+<div><p style='font-weight:600'>Der Hochzeitstag</p><p class='n ty' style='margin:10px 0 14px'>19. Juni</p><p style='font-size:19px;margin-bottom:18px'>Samstag, 10:30 bis 12:00 Uhr, im Salon oder bei Ihnen</p><p style='max-width:500px;text-wrap:pretty'>Dieselben Hände, dieselbe Frisur. Fotos und Notizen von der Probe liegen neben dem Spiegel.</p><p class='n' style='font-size:34px;margin-top:22px'>125 €</p></div></div>
+<div class='fl sp' style='margin-top:26px;flex-wrap:wrap;gap:18px'><p style='font-size:19px'>Kranz zur Hochzeit, beide Termine: <b class='pr'>210 €</b></p><div class='fl' style='flex-wrap:wrap'><span class='b' style='height:60px;border-radius:30px;font-size:18px'>Beide Termine buchen, 210 €</span><span class='b pa' style='height:60px;border-radius:30px'>Erst nur die Probe</span></div></div></div>
+<div class='w sec'><div class='g g1' style='grid-template-columns:minmax(0,680px) minmax(0,1fr);gap:30px 96px'><h2 class='mb'>Oder lieber so?</h2><div>{bild('flechtkranz', 660, 'f1', mh='88vw')}<div style='padding-top:18px'>{cap('flechtkranz')}</div></div><div style='display:flex;flex-direction:column;justify-content:space-between;gap:30px'><div class='de'><h2 style='font-size:64px'>Oder lieber so?</h2><p style='font-size:19px;margin-top:16px;max-width:520px'>Auch hier gehören Probe und Hochzeitstag zusammen. Der Preis gilt für beide Termine.</p></div><div style='max-width:600px'>{bild('hairstyle', 440, 'fo', mh='90vw')}<div style='padding-top:18px'>{cap('hairstyle')}</div></div></div></div>
+<div class='li' style='margin-top:min(56px,9vw)'>{bild('seitenzopf', 500, 'f2', mh='76vw')}<div class='tx'>{cap('seitenzopf')}<p style='margin:14px 0 18px'>Für die Trauung im Garten: hält auch bei Wind und trägt frische Blüten.</p><span class='b'>So möchte ich es</span></div></div></div>
+<div class='w sec'><div class='g g1' style='grid-template-columns:minmax(0,5fr) minmax(0,8fr);gap:34px 80px;align-items:start'><div><h2>Wir kommen auch zu Ihnen</h2><p style='font-size:19px;margin:18px 0 26px;max-width:460px'>Sagen Sie uns, wer mitfrisiert wird und wann die Trauung ist. Wir rechnen rückwärts und sagen Ihnen, wann wir klingeln.</p><div class='g' style='grid-template-columns:auto auto;justify-content:start;gap:6px 34px'><span>Anfahrt in Konstanz</span><b class='pr'>45 €</b><span>bis 40 km rund um Konstanz</span><b class='pr'>80 €</b></div><span class='b pa' style='margin-top:26px'>{sv('o')}Adresse prüfen</span></div>
+<div><div class='st'>{schritte}<span class='uh'><b>12:00</b></span><span></span><h3>Alle fertig<span class='mo sm' style='font-family:Inter;letter-spacing:0;margin-top:3px'>12:00 Uhr, nach 195 Min.</span></h3><b class='mi r pr'>195 Min.</b><span></span></div><div class='fl sp' style='background:var(--p);border-radius:28px;padding:20px 26px;margin-top:22px;align-items:baseline'><span>Vier Personen, mit Probe und Anfahrt</span><span class='n' style='font-size:34px;white-space:nowrap'>{SUMME} €</span></div></div></div></div>
+<div class='w sec'><div class='g g1' style='grid-template-columns:minmax(0,5fr) minmax(0,8fr);gap:30px 80px'><h2>Das bringen Sie zur Probe mit</h2><div class='g g1' style='grid-template-columns:repeat(3,minmax(0,1fr));gap:26px 40px'>{''.join(f"<div><h3>{a}</h3><p style='margin-top:8px'>{b}</p></div>" for a, b in (('Schleier oder Schmuck', 'Auch wenn er noch nicht endgültig ist. Wir müssen wissen, wo er sitzt.'), ('Ein Bild vom Ausschnitt', 'Hochgeschlossen oder rückenfrei entscheidet, wie hoch der Knoten sitzt.'), ('Haar vom Vortag', 'Frisch gewaschen rutscht jede Nadel. Einen Tag später hält sie.')))}</div></div></div>
+<div class='w sec'><div class='g g1' style='grid-template-columns:minmax(0,8fr) minmax(0,5fr);gap:30px 64px;align-items:center'>{bild('hair-salon', 500, 'f2', mh='66vw')}<div><h2>Das Datum ändert sich?</h2><p style='margin:14px 0 24px'>Bis vier Wochen vor der Hochzeit verlegen wir beide Termine kostenlos, wenn der neue Tag noch frei ist.</p><h3>Seegasse 14</h3><p style='margin:6px 0 14px'>In der Konstanzer Altstadt, zehn Minuten vom Bahnhof.</p><div class='g' style='grid-template-columns:auto 1fr;gap:4px 28px'><b>Di bis Fr</b><span>9–19 Uhr</span><b>Samstag</b><span>9–14 Uhr</span><b>Telefon</b><span>{TEL}</span></div></div></div></div>""" + FT + bar("braut-flechtfrisur", "Beide Termine", "210 €")
+
+
+def handy(ordner, name, rahmen):
+    """Ganze Handyseite, an Abschnittsgrenzen auf mehrere Geräte verteilt; die feste Leiste unten steht nur am ersten."""
+    from playwright.sync_api import sync_playwright
+    OUT, T = f"{S}/{ordner}", f"/tmp/fb34-salon/{ordner}"
+    with sync_playwright() as p:
+        b = p.chromium.launch(executable_path="/opt/pw-browsers/chromium")
+        g = _go(b, T, "h", HD + CSS + home, 390, 844)
+        y = [0] + g.evaluate("[...document.querySelectorAll('.sec,.ft')].map(e=>e.getBoundingClientRect().top+(e.className=='ft'?-30:30))") + [g.evaluate("document.body.scrollHeight")]
+        g.locator('.bar').screenshot(path=f"{T}/bar.jpg", type="jpeg", quality=88)
+        g.add_style_tag(content=".bar{display:none!important}.ft{padding-bottom:40px!important}")
+        g.screenshot(path=f"{T}/ganz.jpg", type="jpeg", quality=88, full_page=True)
+        y[-1] = g.evaluate("document.body.scrollHeight")
+        print("Abschnitte", [round(v) for v in y])
+        UNTEN = f"<img style='position:absolute;left:0;bottom:0;width:390px' src='file://{T}/bar.jpg'>"
+        teile = [(y[a], y[e]) for a, e in SCHNITT]
+        x = "".join(f"<div style='width:390px;height:{e - a + (84 if a == 0 else 0)}px;position:relative;border-radius:36px;border:9px solid {rahmen};box-sizing:content-box;overflow:hidden;background:#fff'><img style='width:390px;height:auto;margin-top:-{a}px' src='file://{T}/ganz.jpg'>{UNTEN if a == 0 else ''}</div>" for a, e in teile)
+        _go(b, T, "hs", f"<body style='margin:40px;background:#f7f7fa;display:flex;gap:40px;align-items:flex-start'>{x}", 80 + len(teile) * 448 - 40, 600).screenshot(path=f"{OUT}/{name}.jpg", type="jpeg", quality=80, full_page=True)
+        b.close()
+    os.path.exists(f"{OUT}/5-handy.jpg") and os.remove(f"{OUT}/5-handy.jpg")
+
+
+SCHNITT = [(0, 1), (1, 2), (2, 3), (3, 5), (5, 7)]
+run("C-thema-braut", CSS, [("1-startseite", home)], None, None, rahmen="#dbe4c8", hoehe=2900)
+handy("C-thema-braut", "2-handy", "#dbe4c8")
