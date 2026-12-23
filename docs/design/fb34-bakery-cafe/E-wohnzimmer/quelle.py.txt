@@ -1,0 +1,197 @@
+exec(open("/home/user/siteadaptor-platform/docs/design/fb34-bakery-cafe/basis.py.txt").read())
+# „Café Emil": Leinen und Olive; Cormorant Garamond + Inter. Zuerst der Platz, dann der Kaffee. Heute: Dienstag, 9. März 2027.
+CSS = basis_css("Cormorant Garamond", "cormorant-garamond-latin-600", 600, "--i:#2a301b;--m:#5f654b;--r:#56662a;--p:#f5f0e4;--y:#dce4bb;--g:#ebe4d3;--l:#2a301b1c") + """<style>
+p{text-wrap:pretty}h1,h2,h3,.lg,.n{font-weight:600;font-variant-numeric:lining-nums;letter-spacing:-.015em;line-height:1.02}h1{font-size:92px}h2{font-size:58px}h3{font-size:32px}
+.b{display:inline-flex;align-items:center;justify-content:center;gap:10px;height:54px;padding:0 26px;border-radius:27px;background:var(--r);color:#fff;font-weight:600;white-space:nowrap}.b.wt{background:#fff;color:var(--r)}.b.pa{background:var(--g);color:var(--i)}.b.li{background:var(--y);color:var(--i)}
+a{display:inline-flex;align-items:center;min-height:44px;color:var(--r);font-weight:600;text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:2px;white-space:nowrap}
+.lg{font-size:38px;white-space:nowrap;color:var(--r)}.nv{display:flex;gap:2px}.nv span{height:44px;display:flex;align-items:center;padding:0 16px;border-radius:22px;font-weight:550;white-space:nowrap}.nv .on{background:var(--y)}
+.wo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}.wo>div{border-radius:44px;background:#fff;padding:12px}.wo>.on{background:var(--y)}.wo .p{height:380px;border-radius:34px}.wo .t{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 14px 6px 18px}
+.hg{position:relative;height:250px}.hg svg{position:absolute;left:0;bottom:0;width:100%;height:210px}.hg .wd{position:absolute;transform:translateX(-50%);text-align:center;line-height:1.25;white-space:nowrap}.hg .wd .n{font-size:28px}
+.uh{display:flex;justify-content:space-between;font-weight:600;font-variant-numeric:tabular-nums}
+.gr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 24px;align-items:center;padding:20px 0}
+.fa{display:grid;grid-template-columns:auto minmax(0,1fr);gap:9px 22px;margin-top:20px}.fa b{white-space:nowrap}
+.ei{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 18px;padding:9px 0;line-height:1.4}.ei b{font-size:18px;font-weight:600}.ei .pr{font-size:18px}.veg{font-size:14px;font-weight:600;background:var(--y);border-radius:10px;padding:1px 9px;margin-left:8px;white-space:nowrap}
+.ab{display:grid;grid-template-columns:104px minmax(0,1fr) 200px 150px 170px;gap:28px;align-items:center;padding:22px 0}.ab .d{text-align:center;line-height:1}.ab .d .n{font-size:64px}
+.sa{font-size:46px;line-height:1.75}.sa .f{display:inline-flex;align-items:center;gap:10px;height:62px;padding:0 20px 0 24px;border-radius:31px;background:#fff;color:var(--r);line-height:1;vertical-align:middle;white-space:nowrap}
+.br{font-style:normal;display:block;height:0;overflow:hidden}.in{height:56px;border-radius:20px;background:#fff;display:flex;align-items:center;padding:0 20px;margin-top:6px}
+.pf{border-radius:50%;overflow:hidden;flex:none}.ft{margin-top:120px;background:var(--p);padding:64px 0 44px}.bar{display:none}.pl{width:100%;height:auto;display:block}.pl text{font-family:Inter,Arial;font-weight:600}
+@media(max-width:500px){h1{font-size:50px}h2{font-size:40px}h3{font-size:28px}.lg{font-size:31px}.nv{overflow:hidden;padding-left:6px;gap:0}.nv span{padding:0 11px;flex:none}.g1[style*='gap:72px'],.g1[style*='gap:88px']{gap:28px!important}.an{margin:0 -12px!important;padding-left:12px!important;padding-right:12px!important}.ft{margin-top:72px;padding:44px 0 116px}
+.wo{gap:10px}.wo>div{border-radius:28px;padding:7px}.wo .p{height:164px;border-radius:22px}.wo .t{display:block;padding:10px 8px 8px}.wo .t .b{display:none}
+.hg{height:178px}.hg svg{height:136px}.hg .wd{font-size:14px}.hg .wd .n{font-size:21px}.uh{font-size:14px}
+.gr{padding:14px 0}.ab{grid-template-columns:66px minmax(0,1fr);gap:4px 16px;padding:18px 0;align-items:start}.ab .d .n{font-size:46px}.ab>.x{grid-column:2}.br{display:inline}.ab .b{margin-top:8px}.sa{font-size:32px;line-height:1.72}.sa .f{height:46px;padding:0 14px 0 16px;gap:6px}
+.bar{display:block;position:fixed;left:0;right:0;bottom:0;background:#fff;padding:10px 16px 14px;box-shadow:0 -8px 30px #2a301b1f;z-index:5}.bar .b{width:100%;height:58px;border-radius:29px}}
+</style>"""
+TEL, ADR = "0421 555 01 46", "Am Kastanienhof 5, 28203 Bremen"
+NV = ["Ecken", "Karte", "Abende", "Reservieren", "Über uns", "Anfahrt"]
+ZT = [("Di bis Do", "9–20 Uhr"), ("Fr und Sa", "9–22 Uhr"), ("Sonntag", "10–18 Uhr"), ("Montag", "geschlossen")]
+def eu(c): return f"{c // 100},{c % 100:02d}&nbsp;€"
+
+# Ecken: Name, Plätze, Foto, Ausschnitt, Zoom, Satz, gut für, eher nicht, Reservieren, ruhig
+E = {1: ("Am Fenster", 4, "decken-kissen-sofa", "50% 80%", None, "Vier Sessel, das meiste Licht im Haus und eine Fensterbank voller Bücher, die Sie mitnehmen dürfen.", "Lesen, allein sein, Leute gucken", "Laptop, denn die Sonne steht auf dem Bildschirm", "nein, einfach kommen", "bis 11 Uhr"),
+     2: ("Die Nische", 6, "shop-atelier-tisch", "50% 60%", None, "Drei Zweiertische an der Wand, weit weg von der Kaffeemaschine.", "Zu zweit reden, erstes Treffen", "Kinderwagen, es ist eng", "ab 2 Personen", "bis 11 und ab 17 Uhr"),
+     3: ("Das Sofa", 5, "wohnen-textil-uebersicht", "50% 70%", None, "Eine Spielkiste steht daneben, Kater Emil liegt meistens darauf.", "Familien, Freundinnen, lange Nachmittage", "Katzenhaar-Allergie", "ab 4 Personen", "ab 17 Uhr"),
+     4: ("Der große Tisch", 12, "cafe-interior", "40% 90%", None, "Zwölf Stühle, sechs Steckdosen. Wer allein kommt, setzt sich dazu.", "Laptop, Lerngruppe, Geburtstag", "Vertrauliches", "ab 6 Personen", "bis 11 Uhr"),
+     5: ("Die Terrasse", 14, "restaurant-table", "50% 75%", None, "Sonne von elf bis drei. Decken liegen in der Truhe neben der Tür.", "Mittagspause, Hunde", "Regen, wir haben nur zwei Schirme", "nein, einfach kommen", "bis 11 Uhr"),
+     6: ("Der Garten", 20, "garden-terrace", "22% 100%", (1.55, "22% 100%"), "Hinten durch den Flur. Kies, Kastanie, kein Verkehr.", "Kinder, Sommerfeste", "kalte Füße", "ab 6 Personen", "vormittags")}
+INNEN = sum(E[i][1] for i in (1, 2, 3, 4))
+def foto(i): return im(E[i][2], E[i][3], E[i][4])
+
+# Karte: Name, Zusatz, Allergene, Cent, vegan
+K = {"Kaffee": ("mit Haferdrink ohne Aufpreis, enthält Hafer", [("Espresso", "einfach, 3 cl", "", 260, 1), ("Filterkaffee", "0,3 l, einmal nachschenken gratis", "", 340, 1), ("Cappuccino", "0,2 l", "Milch", 360, 0), ("Milchkaffee", "0,3 l", "Milch", 420, 0), ("Latte macchiato", "0,3 l", "Milch", 440, 0), ("Heiße Schokolade", "0,2 l, dunkel und dick", "Milch", 450, 0)]),
+     "Tee und Kaltes": ("Leitungswasser geht aufs Haus", [("Kräutertee", "Kännchen 0,4 l, mit Rosmarin", "", 480, 1), ("Darjeeling", "Kännchen 0,4 l", "", 480, 1), ("Rhabarberschorle", "0,3 l", "", 390, 1), ("Orangensaft", "0,2 l, frisch gepresst", "", 460, 1), ("Kalter Kaffee", "0,25 l, über Nacht gezogen", "", 440, 1)]),
+     "Kuchen": ("heute, solange er reicht", [("Apfelkuchen mit Guss", "", "Weizen, Milch, Ei", 420, 0), ("Schokoladenkuchen", "", "Weizen, Milch, Ei", 440, 0), ("Bienenstich", "", "Weizen, Milch, Ei, Mandel", 440, 0), ("Beerentorte", "ohne Backen", "Cashew", 490, 1)]),
+     "Herzhaft": ("von 10 bis 17 Uhr", [("Avocadobrot mit Ei", "Sauerteigbrot, Kürbiskerne", "Weizen, Roggen, Ei", 980, 0), ("Rührei mit Brot", "drei Eier, Tomate, Schnittlauch", "Weizen, Roggen, Ei, Milch", 860, 0), ("Kürbissuppe", "mit gerösteten Kernen", "Sellerie", 740, 1), ("Bunter Teller", "Bratling, Linsen, Salat, grüner Dip", "Weizen, Sesam, Senf", 1180, 1)]),
+     "Ab fünf": ("Dienstag bis Samstag", [("Weißwein, Riesling", "0,15 l", "Sulfite", 620, 0), ("Rotwein, Spätburgunder", "0,15 l", "Sulfite", 640, 0), ("Orangen-Spritz", "0,2 l, mit Farbstoff", "Sulfite", 780, 0), ("Dunkles Bier", "0,33 l", "Gerste", 390, 1), ("Tomatenbrote", "vier Stück", "Weizen", 690, 1)])}
+PR = {x[0]: x[3] for _, v in K.values() for x in v}
+RUHE = 650  # Filterkaffee + ein Stück Kuchen, Di bis Fr 9 bis 11 Uhr
+VON, BIS = [PR["Filterkaffee"] + f(x[3] for x in K["Kuchen"][1]) for f in (min, max)]
+
+
+def kurve(v, farbe):
+    n = len(v)
+    pt = [(i * 1000 / (n - 1), 200 - 190 * y) for i, y in enumerate(v)]
+    d = f"M0 {pt[0][1]:.0f}"
+    q = [pt[0], *pt, pt[-1]]
+    for (a0, b0), (a, b), (c, e), (c1, e1) in zip(q, q[1:], q[2:], q[3:]):
+        d += f"C{a + (c - a0) / 6:.0f} {b + (e - b0) / 6:.0f} {c - (c1 - a) / 6:.0f} {e - (e1 - b) / 6:.0f} {c:.0f} {e:.0f}"
+    return f"<svg viewBox='0 0 1000 200' preserveAspectRatio='none' aria-hidden='true'><path d='{d}V200H0Z' fill='{farbe}'/></svg>"
+
+
+DI = [.22, .3, .42, .8, .86, .5, .62, .7, .5, .34, .24, .14]  # Dienstag 9 bis 20 Uhr, Erfahrungswerte des Hauses
+def huegel():
+    w = "".join(f"<div class='wd' style='left:{l}%;bottom:{b}%'><span class='n'>{t}</span></div>" for l, b, t in ((12, 36, "ruhig"), (32, 78, "voll"), (61.5, 64, "belebt"), (87, 33, "ruhig")))
+    return f"<div class='hg'>{kurve(DI, 'var(--y)')}{w}</div><div style='background:var(--y)'><div class='w uh' style='padding-top:4px;padding-bottom:20px'>{''.join(f'<span class={chr(39)}{k}{chr(39)}>{s}</span>' for s, k in ((9, ''), (10, 'de'), (11, ''), (12, 'de'), (13, ''), (14, 'de'), (15, ''), (16, 'de'), (17, ''), (18, 'de'), (19, 'de'), ('20 Uhr', '')))}</div></div>"
+
+
+def head(on=""):
+    n = "".join(f"<span class='{'on' if x == on else ''}'>{x}</span>" for x in NV)
+    return f"""<div class='w fl sp' style='height:92px'><div class='fl' style='gap:20px'><span class='b' style='height:50px;padding:0 20px'>{sv('m')}Menü</span><span class='lg'>Café Emil</span></div><div class='nv de'>{n}</div>
+<div class='fl de' style='gap:18px'><span class='fl' style='gap:8px;white-space:nowrap'>{sv('t')}Heute bis 20 Uhr</span><span class='b li' style='height:50px;padding:0 20px'>{sv('k')}Ecke reservieren</span></div><span class='mo sm' style='white-space:nowrap;font-weight:600'>bis 20 Uhr</span></div><div class='mo nv' style='padding-bottom:14px'>{n}</div>"""
+
+
+FT = f"""<div class='ft'><div class='w g g1' style='grid-template-columns:2fr 1.3fr 1fr 1fr'><div><span class='lg'>Café Emil</span><p style='margin-top:10px'>{ADR}<br>{TEL}</p></div><div style='line-height:1.8'>{'<br>'.join(f'{a} {b}' for a, b in ZT)}</div><div style='line-height:1.8'>Ecken<br>Karte<br>Abende<br>Reservieren</div><div style='line-height:1.8'>Impressum<br>Datenschutz<br>Barrierefreiheit</div></div></div>"""
+def bar(t): return f"<div class='bar'><span class='b'>{sv('k')}{t}</span></div>"
+
+
+# Grundriss: quer (Rechner) und hoch (Handy), gleiche Nummern
+def nr(x, y, i, on, r=25, name="", unten=0):
+    f, t = ("var(--r)", "#fff") if i == on else ("#fff", "var(--i)")
+    gr = 23
+    if not name:
+        r, gr = 36, 38
+    s = f"<circle cx='{x}' cy='{y}' r='{r}' fill='{f}'/><text x='{x}' y='{y + gr * .35:.0f}' font-size='{gr}' text-anchor='middle' fill='{t}'>{i}</text>"
+    if name:
+        s += f"<text x='{x}' y='{y + r + 27}' font-size='19' text-anchor='middle' fill='var(--i)'>{name}</text>"
+    return s
+def tk(x, y, r, st=2):  # runder Tisch mit Stühlen
+    p = [(-1, 0), (1, 0), (0, -1), (0, 1)][:st]
+    return "".join(f"<circle cx='{x + a * (r + 11)}' cy='{y + b * (r + 11)}' r='9' fill='#c9bfa6'/>" for a, b in p) + f"<circle cx='{x}' cy='{y}' r='{r}' fill='#fff'/>"
+def kasten(x, y, w, h, f, r=30): return f"<rect x='{x}' y='{y}' width='{w}' height='{h}' rx='{r}' fill='{f}'/>"
+def zone(i, on, x, y, w, h, r=30): return kasten(x, y, w, h, "var(--y)" if i == on else "#fff0", r)
+def lang(x, y, w, h, n):  # großer Tisch mit n Stühlen je Längsseite
+    q = w > h
+    return "".join((f"<circle cx='{x + w * (k + .5) / n}' cy='{yy}' r='10' fill='#c9bfa6'/>" if q else f"<circle cx='{xx}' cy='{y + h * (k + .5) / n}' r='10' fill='#c9bfa6'/>") for k in range(n) for yy, xx in ((y - 14, x - 14), (y + h + 14, x + w + 14))) + kasten(x, y, w, h, "#fff", 22)
+
+
+def plan(on, hoch=0, namen=1):
+    N = {i: (e[0] if namen else "") for i, e in E.items()}
+    t = lambda x, y, s, dreh=0: "" if not namen else f"<text x='{x}' y='{y}' font-size='18' text-anchor='middle' fill='var(--i)' style='font-weight:500' {f'transform={chr(34)}rotate(-90 {x} {y}){chr(34)}' if dreh else ''}>{s}</text>"
+    if hoch:
+        b = [kasten(0, 0, 560, 190, "#e3e9cc", 40), kasten(0, 204, 560, 420, "var(--g)", 40), kasten(0, 638, 560, 130, "#eee3cd", 40),
+             zone(6, on, 0, 0, 560, 190, 40), "".join(f"<circle cx='{x}' cy='{y}' r='{r}' fill='#b9c78c'/>" for x, y, r in ((70, 60, 38), (490, 70, 46), (440, 140, 24))), tk(170, 110, 24), tk(370, 80, 24), nr(270, 80, 6, on, 28, N[6]),
+             zone(3, on, 16, 220, 250, 180), kasten(40, 236, 190, 46, "#c9bfa6", 20), kasten(80, 290, 110, 22, "#fff", 11), nr(135, 346, 3, on, 24, N[3]),
+             kasten(300, 228, 240, 54, "#b9ad90", 20), t(420, 262, "Theke"),
+             zone(4, on, 290, 294, 256, 190), lang(320, 326, 196, 40, 6), nr(418, 424, 4, on, 24, N[4]),
+             zone(2, on, 290, 490, 256, 128), tk(330, 517, 17), tk(418, 517, 17), tk(506, 517, 17), nr(418, 562, 2, on, 22, N[2]),
+             zone(1, on, 16, 412, 262, 202), "".join(f"<circle cx='{x}' cy='{y}' r='21' fill='#c9bfa6'/>" for x, y in ((60, 460), (60, 560), (230, 460), (230, 560))), nr(145, 505, 1, on, 28, N[1]),
+             zone(5, on, 0, 638, 560, 130, 40), tk(80, 704, 22), tk(190, 704, 22), tk(480, 704, 22), nr(330, 690, 5, on, 28, N[5])]
+        return f"<svg class='pl' viewBox='0 0 560 768' role='img' aria-label='Grundriss mit sechs Ecken'>{''.join(b)}</svg>"
+    b = [kasten(0, 0, 330, 440, "#eee3cd", 48), kasten(346, 0, 800, 440, "var(--g)", 48), kasten(1162, 0, 374, 440, "#e3e9cc", 48),
+         zone(5, on, 0, 0, 330, 440, 48), tk(80, 90, 27), tk(240, 100, 27), tk(85, 345, 27), tk(245, 350, 27), nr(165, 205, 5, on, 28, N[5]),
+         zone(1, on, 362, 16, 210, 408, 36), "".join(f"<circle cx='{x}' cy='{y}' r='26' fill='#c9bfa6'/>" for x, y in ((410, 90), (520, 110), (410, 340), (520, 330))), kasten(350, 60, 8, 130, "#fff", 4), kasten(350, 250, 8, 130, "#fff", 4), nr(467, 205, 1, on, 28, N[1]),
+         zone(4, on, 588, 12, 330, 210, 36), lang(625, 44, 256, 50, 6), nr(753, 154, 4, on, 26, N[4]),
+         zone(2, on, 588, 262, 330, 162, 36), tk(640, 310, 21), tk(753, 310, 21), tk(866, 310, 21), nr(753, 366, 2, on, 24, N[2]),
+         kasten(934, 28, 188, 54, "#b9ad90", 22), t(1028, 61, "Theke"),
+         zone(3, on, 934, 150, 196, 274, 36), kasten(1074, 190, 46, 170, "#c9bfa6", 20), kasten(1034, 220, 28, 110, "#fff", 14), nr(984, 265, 3, on, 26, N[3]),
+         zone(6, on, 1162, 0, 374, 440, 48), "".join(f"<circle cx='{x}' cy='{y}' r='{r}' fill='#b9c78c'/>" for x, y, r in ((1230, 70, 40), (1470, 90, 54), (1480, 380, 36), (1420, 150, 24))), tk(1240, 200, 28), tk(1250, 350, 28), tk(1474, 285, 28), nr(1345, 235, 6, on, 28, N[6])]
+    return f"<svg class='pl' viewBox='0 0 1536 440' role='img' aria-label='Grundriss mit sechs Ecken'>{''.join(b)}</svg>"
+
+
+WOZU = [("In Ruhe lesen", 1, "vormittags fast immer frei"), ("Zu zweit reden", 2, "weit weg von der Maschine"), ("Zwei Stunden arbeiten", 4, "sechs Steckdosen, WLAN frei"), ("Mit den Kindern kommen", 3, "Spielkiste steht daneben"), ("Mittags in die Sonne", 5, "von elf bis drei")]
+home = head() + f"""<div style='background:var(--p)'><div class='w' style='padding-top:36px'><div class='fl sp' style='align-items:flex-end;flex-wrap:wrap;gap:10px 40px;margin-bottom:26px'><h1>Wo möchten Sie sitzen?</h1><p style='font-size:19px;max-width:470px'><b>Heute bis 20 Uhr geöffnet.</b> Suchen Sie sich eine Ecke aus. Bestellt wird am Tresen, wir bringen alles an den Platz.</p></div>
+<div class='wo'><div class='on'><div class='p'>{im('wohnen-textil-uebersicht', '50% 62%')}</div><div class='t'><span style='line-height:1.35'><h3 class='n'>Drinnen</h3><span class='sm'>{INNEN} Plätze in vier Ecken</span></span><span class='b'>{sv('c')}Ausgewählt</span></div></div>
+<div><div class='p'>{im('restaurant-table', '50% 78%')}</div><div class='t'><span style='line-height:1.35'><h3 class='n'>Terrasse</h3><span class='sm'>{E[5][1]} Plätze, Decken liegen bereit</span></span><span class='b pa'>Ansehen</span></div></div></div>
+<div class='fl sp' style='margin-top:34px;flex-wrap:wrap;gap:2px 30px;align-items:baseline'><h3>Dienstags drinnen, Stunde für Stunde</h3><span class='mu sm'>So ist es gewöhnlich. Keine Live-Anzeige.</span></div></div>{huegel()}</div>
+<div class='w sec'><div class='g g1' style='grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:88px;align-items:center'><div><h2 style='margin-bottom:18px'>Was haben Sie vor?</h2>{''.join(f"<div class='gr {'an' if i == 2 else ''}' style='{'background:var(--y);border-radius:32px;margin:0 -24px;padding-left:24px;padding-right:24px' if i == 2 else ''}' data-z='{i}'><span style='line-height:1.35'><span class='n' style='font-size:min(36px,7.4vw)'>{a}</span><br><span class='{'' if i == 2 else 'mu'}'>{E[e][0]}, {c}</span></span>{sv('r', 24)}</div>" for i, (a, e, c) in enumerate(WOZU))}</div>
+<div><div class='p' style='height:min(560px,78vw);border-radius:48px'>{im('set-morgen-tisch', '55% 60%')}</div><div class='fl sp' style='margin-top:18px;gap:16px;flex-wrap:wrap'><span><b>Der große Tisch</b><br><span class='mu'>Laptop gern, am Wochenende bitte nur bis zwölf.</span></span><span class='b pa'>Zur Ecke</span></div></div></div></div>
+<div class='sec'><div style='background:var(--y)'><div class='w g g1' style='grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:72px;align-items:center;padding-top:64px;padding-bottom:64px'><div><h2>Die ruhige Stunde</h2><p style='font-size:19px;margin:16px 0 22px;max-width:520px'>Dienstag bis Freitag von neun bis elf ist viel Platz. Dann gibt es Filterkaffee und ein Stück Kuchen nach Wahl zusammen.</p><p class='fl' style='gap:18px;align-items:baseline;flex-wrap:wrap'><span class='n' style='font-size:72px;white-space:nowrap'>{eu(RUHE)}</span><span>einzeln {eu(VON).replace('&nbsp;€', '')} bis {eu(BIS)}</span></p><span class='b wt' style='margin-top:22px'>Kuchen von heute</span></div><div class='p' style='height:min(420px,66vw);border-radius:44px'>{im('bee-sting-cake', '50% 8%')}</div></div></div></div>
+<div class='w sec'><div class='g g1' style='grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:72px;align-items:center'><div class='p' style='height:min(480px,74vw);border-radius:48px'>{im('ol-turntable', '50% 60%')}</div><div><p class='mu'>Samstag, 13. März, 19:30 Uhr</p><h2 style='margin:8px 0 14px'>Sie bringen die Platte, wir den Plattenspieler</h2><p style='margin-bottom:24px'>Jede und jeder legt ein Lied auf und erzählt, warum. Eintritt frei, Anmelden hilft uns beim Stühlerücken.</p><div class='fl' style='flex-wrap:wrap;gap:12px 24px'><span class='b'>Platz merken</span><a>Alle Abende im März</a></div></div></div></div>
+<div class='w sec'><div class='g g1' style='grid-template-columns:300px minmax(0,1fr);gap:72px;align-items:center'><div class='pf' style='width:min(300px,56vw);height:min(300px,56vw)'>{im('barista-woman', '50% 20%')}</div><div><h2>„Bleiben Sie ruhig sitzen.“</h2><p style='font-size:19px;margin:16px 0 8px;max-width:760px'>Bei uns muss niemand nachbestellen, um den Platz zu behalten. Wenn es voll wird, frage ich freundlich, ob noch jemand dazupasst.</p><p><b>Frauke Tietjen</b>, Gastgeberin</p></div></div>
+<div class='g g1' style='grid-template-columns:repeat(4,minmax(0,1fr));gap:36px;margin-top:64px'>{''.join(f"<div><h3>{a}</h3><p style='margin-top:8px'>{b}</p></div>" for a, b in (("Hunde", "Auf der Terrasse und am großen Tisch. Wasser steht bereit."), ("Kinderwagen", "Zwei Stufen am Eingang, die Rampe legen wir an. Klingel links."), ("Katze", "Kater Emil wohnt hier. Bei Allergie sitzt es sich am Fenster besser."), ("WLAN", "Frei und ohne Anmeldung. Telefonate bitte draußen.")))}</div></div>
+<div class='w sec'><div class='g g1' style='background:var(--p);border-radius:44px;padding:min(44px,6.5vw);grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) auto;align-items:center;gap:32px'><div><h2 style='font-size:min(48px,10vw)'>Am Kastanienhof 5</h2><p style='margin-top:10px'>28203 Bremen. Fahrräder bitte in den Hof.</p></div><div class='g' style='grid-template-columns:auto 1fr;gap:4px 24px'>{''.join(f'<b>{a}</b><span>{b}</span>' for a, b in ZT)}</div><span class='b'>{sv('o')}Weg zu uns</span></div></div>""" + FT + bar("Ecke reservieren")
+
+
+def fakt(i): return f"<div class='fa'><b>Gut für</b><span>{E[i][6]}</span><b>Eher nicht</b><span>{E[i][7]}</span><b>Meist ruhig</b><span>{E[i][9]}</span><b>Reservieren</b><span>{E[i][8]}</span></div>"
+def kopf(i, g=52): return f"<div class='fl' style='gap:16px;align-items:center'><span class='n' style='width:52px;height:52px;border-radius:50%;background:var(--y);display:grid;place-items:center;font-size:28px;flex:none'>{i}</span><h2 style='font-size:min({g}px,10vw)'>{E[i][0]}</h2></div><p style='margin-top:14px'><b>{E[i][1]} Plätze.</b> {E[i][5]}</p>"
+def ecke(i, h, extra=""): return f"<div><div class='p' style='height:min({h}px,72vw);border-radius:44px;margin-bottom:26px'>{foto(i)}</div>{kopf(i, 46)}{fakt(i)}{extra}</div>"
+ecken = head("Ecken") + f"""<div class='w' style='padding-top:28px'><div class='fl sp' style='align-items:flex-end;flex-wrap:wrap;gap:12px 40px;margin-bottom:30px'><h1>Sechs Ecken, ein Haus</h1><p style='max-width:440px'>Tippen Sie auf eine Nummer. Den Garten schließen wir am 1. April auf.</p></div><div class='de' style='display:block'>{plan(1)}</div><div class='mo'>{plan(1, 1)}</div></div>
+<div class='w' style='padding-top:min(72px,11vw)'><div class='g g1' style='grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:72px;align-items:center'><div class='p' style='height:min(600px,78vw);border-radius:52px'>{foto(1)}</div><div>{kopf(1, 66)}{fakt(1)}</div></div></div>
+<div class='w sec'><div class='g g1' style='grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:64px 72px;align-items:start'>{ecke(2, 420, "<span class='b pa' style='margin-top:24px'>Nische reservieren</span>")}{ecke(3, 420, "<span class='b' style='margin-top:24px'>Sofa reservieren</span>")}</div></div>
+<div class='sec'><div style='background:var(--y)'><div class='w g g1' style='grid-template-columns:minmax(0,6fr) minmax(0,5fr);gap:72px;align-items:center;padding-top:min(72px,11vw);padding-bottom:min(72px,11vw)'><div style='--y:#fff'>{kopf(4, 66)}{fakt(4)}<span class='b' style='margin-top:26px'>Großen Tisch reservieren</span></div><div class='p' style='height:min(470px,72vw);border-radius:44px'>{foto(4)}</div></div></div></div>
+<div class='w sec'><div class='g g1' style='grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:64px 72px;align-items:start'>{ecke(5, 420)}{ecke(6, 420, "<p style='margin-top:20px'><span class='veg' style='margin:0;padding:8px 16px;border-radius:18px;font-size:16px'>offen ab 1. April</span></p>")}</div></div>""" + FT + bar("Ecke reservieren")
+
+
+def zeile(x): return f"<div class='ei'><span><b>{x[0]}</b>{'<span class=veg>vegan</span>' if x[4] else ''}</span><span class='pr'>{eu(x[3])}</span><span class='mu sm' style='grid-column:1/-1'>{' · '.join(filter(None, (x[1], 'enthält ' + x[2] if x[2] else '')))}</span></div>"
+def teil(s): return f"<div><h2 style='font-size:46px'>{s}</h2><p class='mu' style='margin:6px 0 12px'>{K[s][0]}</p>{''.join(zeile(x) for x in K[s][1])}</div>"
+def bild(n, pos, h, z=None): return f"<div class='p' style='height:{h}px;border-radius:36px'>{im(n, pos, z)}</div>"
+karte = head("Karte") + f"""<div style='background:var(--p);padding:28px 0 min(80px,10vw);margin-bottom:-120px' class='kt'><div class='w'><div class='fl sp' style='align-items:flex-end;flex-wrap:wrap;gap:12px 40px;margin-bottom:28px'><h1>Alles auf einem Blatt</h1><p style='max-width:470px'>Erst hinsetzen, dann lesen. Bestellt wird am Tresen, wir bringen es an Ihren Platz.</p></div>
+<div style='background:#fff;border-radius:52px' class='bl'><div class='g g1' style='grid-template-columns:repeat(3,minmax(0,1fr));gap:64px 72px;align-items:start'><div style='display:grid;gap:52px'>{teil('Kaffee')}{teil('Tee und Kaltes')}</div><div style='display:grid;gap:52px'>{bild('cappuccino', '50% 45%', 250)}{teil('Kuchen')}<div style='background:var(--y);border-radius:36px;padding:26px 28px'><h3>Die ruhige Stunde</h3><p style='margin:8px 0 6px'>Filterkaffee und ein Stück Kuchen, Dienstag bis Freitag von 9&nbsp;bis 11&nbsp;Uhr.</p><span class='n' style='font-size:40px'>{eu(RUHE)}</span></div></div><div style='display:grid;gap:52px'>{teil('Herzhaft')}{teil('Ab fünf')}</div></div>
+<div class='g g1' style='grid-template-columns:repeat(3,minmax(0,1fr));gap:24px 72px;margin-top:52px'>{bild('pumpkin-soup', '50% 50%', 230)}{bild('apple-strudel', '50% 60%', 230)}{bild('vegan-food', '50% 50%', 230)}</div>
+<p class='sm' style='margin-top:36px;max-width:980px'>Bei Speisen und Getränken ohne Zusatz ist kein kennzeichnungspflichtiges Allergen in der Rezeptur. In unserer Küche verarbeiten wir auch Nüsse, Sesam, Soja und Sellerie, Spuren sind möglich. Alle Preise inklusive Mehrwertsteuer, am Platz und zum Mitnehmen gleich.</p></div>
+<div class='fl sp' style='margin-top:32px;flex-wrap:wrap;gap:16px'><span><b>Noch keinen Platz im Kopf?</b> Um drei ist es dienstags belebt, ab fünf wieder ruhig.</span><span class='b'>Ecke aussuchen</span></div></div></div><style>.bl{{padding:60px 64px}}@media(max-width:500px){{.bl{{padding:30px 20px;margin:0 -6px;border-radius:32px!important}}.kt{{margin-bottom:-72px!important}}}}</style>""" + FT
+
+
+AB = [("Do", 11, "Jule Petersen liest", "Drei neue Kurzgeschichten, danach Fragen und Wein.", "Am Fenster", "19 Uhr", "6&nbsp;€", "Platz merken"),
+      ("Di", 16, "Strickrunde", "Anfängerinnen und Anfänger willkommen, Nadeln sind da.", "Der große Tisch", "18 Uhr", "frei", "Platz merken"),
+      ("Fr", 19, "Spieleabend", "Vierzig Spiele im Schrank. Wer allein kommt, wird verteilt.", "Das ganze Haus", "19 Uhr", "frei", "Platz merken"),
+      ("Mi", 24, "Sprachcafé", "Deutsch üben bei Tee, ohne Lehrbuch.", "Der große Tisch", "17 Uhr", "frei", "Platz merken"),
+      ("Do", 25, "Fünf Weine, ein Brot", "Käse vom Markt und wenig Fachsprache.", "Der große Tisch", "19 Uhr", "24&nbsp;€", "ausgebucht")]
+def abend(x):
+    k = f"<span class='mu' style='font-weight:600'>{x[7]}</span>" if x[7] == "ausgebucht" else f"<span class='b pa'>{x[7]}</span>"
+    return f"<div class='ab'><div class='d'><span class='mu'>{x[0]}</span><br><span class='n'>{x[1]}</span></div><div><h3>{x[2]}</h3><p style='margin-top:6px'>{x[3]}</p></div><span class='x'><b>{x[5]}</b><i class='br'>, </i>{x[4]}</span><b class='x pr'>{'Eintritt frei' if x[6] == 'frei' else x[6]}</b><span class='x'>{k}</span></div>"
+def f(t): return f"<span class='f n'>{t}{sv('d', 20)}</span>"
+def feld(a, b): return f"<div><h4>{a}</h4><div class='in'>{b}</div></div>"
+abende = head("Abende") + f"""<div class='w' style='padding-top:28px'><h1 style='max-width:1100px'>Abends bleibt das Licht an</h1><div class='g g1' style='grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:72px;align-items:center;margin-top:34px'><div class='p' style='height:min(440px,70vw);border-radius:48px'>{im('ol-turntable', '50% 60%')}</div><div><p><b>Samstag, 13. März, 19:30 Uhr</b></p><h2 style='margin:8px 0 14px'>Plattenabend</h2><p style='margin-bottom:22px'>Bringen Sie eine Platte mit und erzählen Sie, warum genau die. Eintritt frei, bis 22 Uhr, im ganzen Haus.</p><span class='b'>Platz merken</span></div></div>
+<h2 style='margin:min(88px,15vw) 0 8px'>Und sonst im März</h2>{''.join(abend(x) for x in AB)}</div>
+<div class='sec'><div style='background:var(--y)'><div class='w' style='padding-top:min(76px,12vw);padding-bottom:min(76px,12vw)'><div class='g g1' style='grid-template-columns:minmax(0,1fr) 470px;gap:72px;align-items:center'><div><h2>Eine Ecke nur für Sie</h2><p style='margin:12px 0 26px;max-width:640px'>Für Geburtstag, Lerngruppe oder Lesekreis. Kostet nichts, einen Mindestverzehr gibt es nicht.</p><div class='sa n' style='margin-top:min(44px,6vw)'>Wir sind {f('8 Personen')} und kommen am {f('Samstag, 20. März')} von {f('15 bis 17 Uhr')} an den {f('großen Tisch')} wegen {f('Geburtstag')}.</div></div>
+<div style='background:#fff;border-radius:44px;padding:20px;--y:#dce4bb'>{plan(4, 1)}</div></div>
+<div class='fl' style='background:var(--p);border-radius:30px;padding:18px 26px;margin-top:36px;gap:16px;align-items:flex-start'>{sv('t', 24)}<span><b>Samstags um drei ist es meist voll.</b> Der große Tisch ist dann für Sie frei gehalten, zwölf Stühle stehen da. Ruhiger wird es ab 17&nbsp;Uhr.</span></div>
+<div class='g g1' style='grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-top:32px'>{feld('Name', 'Henrike Osterloh')}{feld('Handy', '0151 555 02 91')}{feld('E-Mail für die Bestätigung', 'henrike@beispiel.de')}</div>
+<div class='fl de' style='margin-top:30px;gap:24px'><span class='b' style='height:62px;border-radius:31px;padding:0 34px;font-size:18px'>Großen Tisch reservieren</span><span>Samstag, 20. März, 15 bis 17 Uhr, 8 Personen.<br>Absagen geht mit einem Tipp bis Freitag, 18 Uhr.</span></div><p class='mo' style='margin-top:22px;display:block'>Absagen geht mit einem Tipp bis Freitag, 19. März, 18 Uhr. Kein Konto nötig.</p></div></div></div>
+<div class='w sec'><div class='g g1' style='grid-template-columns:repeat(3,minmax(0,1fr));gap:36px 72px'>{''.join(f"<div><h3>{a}</h3><p style='margin-top:8px'>{b}</p></div>" for a, b in (("Eigene Torte", "Dürfen Sie mitbringen. Teller und Messer stellen wir hin."), ("Mehr als zwölf?", f"Dann rufen Sie an: {TEL}. Im Garten passen ab April zwanzig."), ("Selbst etwas veranstalten", "Lesung, Vortrag, kleine Musik: schreiben Sie Frauke, was Sie vorhaben.")))}</div></div>""" + FT + bar("Großen Tisch reservieren")
+abende = abende.replace("<p class='mo' style='margin-top:22px;display:block'>", "<p class='mo' style='margin-top:22px'>")
+
+ME = [("Ecken", "sechs Plätze zum Bleiben"), ("Karte", "Kaffee, Kuchen, Herzhaftes"), ("Abende", "sechs Termine im März"), ("Reservieren", "ab 2 Personen, kostenlos"), ("Über uns", "Frauke, Emil und das Haus"), ("Anfahrt", "Am Kastanienhof 5")]
+KU = {1: "Licht und Bücher", 2: "zu zweit", 3: "Kinder und Kater", 4: "Laptop, Gruppen", 5: "Sonne ab elf", 6: "offen ab 1. April"}
+def klein(i, w=112, h=112): return f"<div class='fl' style='gap:16px'><div class='p' style='width:{w}px;height:{h}px;border-radius:22px;flex:none'>{foto(i)}</div><span style='line-height:1.35'><span class='n' style='font-size:25px'>{i} {E[i][0]}</span><br><span class='mu sm'>{KU[i]}</span></span></div>"
+def gross(i): return f"<div><div class='p' style='height:128px;border-radius:26px;margin-bottom:10px'>{foto(i)}</div><span class='n' style='font-size:27px'>{i} {E[i][0]}</span><br><span class='mu sm'>{KU[i]}</span></div>"
+menu_d = f"""<div style='height:1000px;overflow:hidden;position:relative'>{home}<div style='position:absolute;inset:0;background:#2a301b59'></div><div style='position:absolute;left:0;top:0;bottom:0;width:1220px;background:#fff;border-radius:0 52px 52px 0;padding:21px 48px 30px 32px;display:flex;flex-direction:column'>
+<div class='fl sp'><div class='fl' style='gap:20px'><span class='b' style='height:50px;padding:0 20px'>{sv('x')}Schließen</span><span class='lg'>Café Emil</span></div><span class='b li' style='height:50px'>{sv('k')}Ecke reservieren</span></div>
+<div class='g' style='grid-template-columns:350px minmax(0,1fr);gap:48px;margin-top:28px;flex:1'><div style='display:grid;gap:4px;align-content:start'>{''.join(f"<div class='fl' style='min-height:108px;border-radius:32px;padding:10px 24px;background:{'var(--y)' if i == 0 else 'transparent'}'><span style='flex:1;line-height:1.3'><span class='n' style='font-size:36px'>{a}</span><br><span class='{'' if i == 0 else 'mu'} sm'>{b}</span></span>{sv('r')}</div>" for i, (a, b) in enumerate(ME))}</div>
+<div><div class='fl sp' style='margin-bottom:12px'><h2 style='font-size:44px'>Wo ist was?</h2><a>Alle Ecken ansehen</a></div>{plan(0, namen=0)}<div class='g' style='grid-template-columns:repeat(3,minmax(0,1fr));gap:22px 20px;margin-top:24px'>{''.join(gross(i) for i in E)}</div>
+<div class='fl sp' style='background:var(--p);border-radius:32px;padding:16px 26px;margin-top:24px'><span><b>Heute, Dienstag:</b> um zwölf wird es meist voll, ab fünf wieder ruhig.</span><b style='white-space:nowrap'>offen bis 20 Uhr</b></div></div></div>
+<div class='fl sp' style='padding:16px 24px 0'><span>{ADR}</span><span class='fl' style='gap:28px'><a>{TEL}</a><a>Weg zu uns</a></span></div></div></div>"""
+
+
+def menu_m(op):
+    r = ""
+    for i, (a, b) in enumerate(ME):
+        auf = op and i == 0
+        r += f"<div style='{'background:var(--p);border-radius:30px;padding:8px 14px 16px;margin:0 -6px 6px' if auf else ''}'><div class='fl' style='min-height:72px;padding:4px 6px'><span style='flex:1;line-height:1.25'><span class='n' style='font-size:32px'>{a}</span><br><span class='mu sm'>{b}</span></span>{sv('n' if auf else 'd' if i < 3 else 'r')}</div>"
+        if auf:
+            r += "<div style='display:grid;gap:10px;padding:6px 0 14px'>" + "".join(klein(j, 76, 62) for j in E) + "</div><span class='b wt' style='width:100%'>Grundriss ansehen</span>"
+        r += "</div>"
+    return f"<div style='min-height:844px;padding:21px 16px 22px;display:flex;flex-direction:column'><div class='fl sp' style='margin-bottom:14px'><span class='b' style='height:50px;padding:0 18px'>{sv('x')}Schließen</span><span class='lg'>Café Emil</span></div>{r}<div style='flex:1;min-height:20px'></div><div style='background:var(--y);border-radius:32px;padding:20px 22px'><h3>Heute offen bis 20 Uhr</h3><p style='margin:6px 0 16px'>Um zwölf wird es meist voll, ab fünf wieder ruhig.</p><span class='b' style='width:100%'>{sv('k')}Ecke reservieren</span></div><p class='sm' style='margin-top:16px'>{ADR}<br>{TEL}</p></div>"
+
+
+run("E-wohnzimmer", CSS, [("1-startseite", home), ("2-ecken", ecken), ("3-karte", karte), ("4-abende", abende)], menu_d, [menu_m(0), menu_m(1)], rahmen="#ddd8c8", hoehe=3900)
