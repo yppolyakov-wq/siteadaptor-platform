@@ -400,7 +400,9 @@ def website_run(request, pk):
         if not _can_eintrag(tenant, run):
             messages.error(request, _("Die Visitenkarte ist für diesen Import nicht möglich."))
             return to_run()
-        _enable_eintrag(tenant)
+        if not _enable_eintrag(tenant):  # соседняя вкладка выбрала другой профиль
+            messages.error(request, _("Die Visitenkarte ist für diesen Import nicht möglich."))
+            return to_run()
         messages.success(
             request, _("Visitenkarte aktiviert: Ihre Artikel verlinken auf Ihre Website.")
         )
@@ -496,28 +498,34 @@ def _can_eintrag(tenant, run) -> bool:
     )
 
 
-def _enable_eintrag(tenant) -> None:
+def _enable_eintrag(tenant) -> bool:
     """Профиль «eintrag» — точечной записью свежего конфига, затем пересинхронизация
     каталога города: листинги сразу ведут на сайт владельца (не ждут ночной сверки).
-    Лёгкий профиль уже выбран в соседней вкладке (`_can_eintrag` судил по запросу) — цел."""
+    Лёгкий профиль уже выбран в соседней вкладке (`_can_eintrag` судил по запросу) — цел.
+    True — визитка включена (в том числе уже была: двойной клик)."""
     from django.db import connection, transaction
 
     from apps.aggregator.tasks import reconcile_city_catalog
     from apps.core import config_write, storefront_profile
 
+    already = False
+
     def mutate(row):
+        nonlocal already
         if storefront_profile.is_aktionen(row):
+            already = storefront_profile.is_eintrag(row)
             return config_write.SKIP
         row.site_config["profile"] = storefront_profile.EINTRAG
 
     if not config_write.update_config(tenant, mutate):
-        return
+        return already
     schema = connection.schema_name
     transaction.on_commit(
         lambda: reconcile_city_catalog.delay(
             dedupe_key=f"city-reconcile:{schema}:eintrag", tenant_schema=schema
         )
     )
+    return True
 
 
 def _contact_email() -> str:

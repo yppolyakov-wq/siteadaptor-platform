@@ -228,3 +228,24 @@ def test_eintrag_profile_offered_after_apply_and_set(owner):
     with mock.patch.object(views, "messages"), mock.patch.object(type(tenant), "save"):
         resp = views.website_run(request, run.pk)
     assert resp.status_code == 302 and tenant.site_config["profile"] == "eintrag"
+
+
+@pytest.mark.parametrize(("neighbour", "ok"), [("aktionen", False), ("eintrag", True)])
+def test_eintrag_success_is_not_claimed_when_the_other_tab_chose_a_profile(owner, neighbour, ok):
+    """32-CR: `_can_eintrag` судил по запросу, а в строке уже выбран профиль соседней вкладкой."""
+    from apps.tenants.models import Tenant
+
+    verified_run()
+    run = SiteImportRun.objects.create(
+        start_url=ROOT + "/",
+        host="laden.example",
+        consent_at="2026-10-17T10:00Z",
+        consent_version="x",
+        status=SiteImportRun.STATUS_APPLIED,
+    )
+    tenant = TenantFactory(website_url=ROOT + "/", site_config={})
+    Tenant.objects.filter(pk=tenant.pk).update(site_config={"profile": neighbour})
+    with mock.patch.object(views, "messages") as msg:
+        views.website_run(_post(owner, {"action": "eintrag"}, tenant), run.pk)
+    assert (msg.success.called, msg.error.called) == (ok, not ok)
+    assert Tenant.objects.get(pk=tenant.pk).site_config["profile"] == neighbour
