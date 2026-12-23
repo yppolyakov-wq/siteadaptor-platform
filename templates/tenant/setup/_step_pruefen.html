@@ -9,7 +9,7 @@
 <details class="ui-card p-4 mb-4"{% if pruefen_directions_open %} open{% endif %} data-pruefen-directions>
   <summary class="cursor-pointer text-sm min-h-[44px] rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 flex items-center justify-between gap-2"><span>{% if pruefen_directions_summary %}{% trans "Sie verkaufen" %}: <b>{{ pruefen_directions_summary }}</b>{% else %}<b>{% trans "Wie verkaufen Sie?" %}</b>{% endif %}</span><span class="text-indigo-700">{% trans "ändern" %}</span></summary>
   <form method="post" class="mt-3 space-y-2">
-    {% csrf_token %}
+    {% csrf_token %}<input type="hidden" name="setup_step" value="{{ step }}">
     <fieldset class="space-y-2">
       <legend class="text-sm text-gray-600 mb-1">{% trans "Mehreres ist möglich. Ändern geht jederzeit." %}</legend>
       {% for d in pruefen_directions %}
@@ -44,7 +44,7 @@
 <p class="ui-card p-4 text-sm" data-pruefen-none>{% trans "Für Ihr Geschäft gibt es hier nichts einzutragen — weiter zum nächsten Schritt." %}</p>
 {% elif pruefen_review %}
 <form method="post" class="space-y-3" data-pruefen-review>
-  {% csrf_token %}
+  {% csrf_token %}<input type="hidden" name="setup_step" value="{{ step }}">
   <input type="hidden" name="batch" value="{{ pruefen_batch }}">
   <input type="hidden" name="row_count" value="{{ pruefen_rows|length }}">
   <p id="pruefen-summary" tabindex="-1" class="ui-card px-4 py-3 text-sm" role="status" data-pruefen-summary>{% blocktrans with ok=pruefen_ok total=pruefen_rows|length %}{{ ok }} von {{ total }} werden übernommen{% endblocktrans %}{% if pruefen_bad %} · {% blocktrans count n=pruefen_bad %}{{ n }} Zeile mit Fehler{% plural %}{{ n }} Zeilen mit Fehler{% endblocktrans %}{% endif %}</p>
@@ -86,14 +86,14 @@
 {% else %}
 {% if pruefen_scan_state != "none" %}
 <form method="post" class="ui-card p-4 mb-4 space-y-3" data-pruefen-scan-wait data-scan-url="{% url 'setup-offer-scan' %}">
-  {% csrf_token %}
+  {% csrf_token %}<input type="hidden" name="setup_step" value="{{ step }}">
   <p id="pruefen-scan-status" role="status" aria-live="polite" class="text-sm font-semibold" data-pruefen-scan-status>{% if pruefen_scan_state == "done" %}{% trans "Die Datei ist gelesen." %}{% elif pruefen_scan_state == "error" %}{% trans "Die Datei konnte nicht gelesen werden." %}{% else %}{% trans "Die Datei wird gelesen …" %}{% endif %}</p>
   <p class="text-sm text-gray-600">{% trans "Das dauert meist unter einer Minute. Angelegt wird noch nichts — Sie prüfen zuerst." %}</p>
   <button type="submit" name="action" value="offer_scan_apply" class="ui-btn ui-btn-primary min-h-[44px]" data-pruefen-scan-apply>{% trans "Ergebnis anzeigen" %}</button>
 </form>
 {% endif %}
 <form method="post" enctype="multipart/form-data" class="ui-card p-4 space-y-3" data-pruefen-form>
-  {% csrf_token %}
+  {% csrf_token %}<input type="hidden" name="setup_step" value="{{ step }}">
   {% if pruefen_kinds|length > 1 %}
   <fieldset>
     <legend class="block text-sm font-medium mb-1">{% trans "Was tragen Sie ein?" %}</legend>
@@ -149,7 +149,7 @@
       <a href="{{ room.url }}" class="inline-flex items-center min-h-[44px] text-sm text-indigo-700 hover:underline px-2">{% trans "Bearbeiten" %}</a>
       {% else %}
       <form method="post" enctype="multipart/form-data" class="flex flex-wrap items-center gap-2" data-pruefen-photo>
-        {% csrf_token %}
+        {% csrf_token %}<input type="hidden" name="setup_step" value="{{ step }}">
         <input type="hidden" name="unit" value="{{ room.pk }}">
         <label class="block w-full text-sm"><span class="sr-only">{% blocktrans with name=room.name %}Foto für {{ name }}{% endblocktrans %}</span><input type="file" name="photo" accept="image/jpeg,image/png,image/webp" aria-describedby="pruefen-photo-hint" class="block w-full text-sm file:mr-3 file:min-h-[44px] file:px-4 file:rounded-lg file:border-0 file:bg-indigo-50 file:text-indigo-800 file:font-semibold"></label>
         <button type="submit" name="action" value="offer_photo" class="ui-btn min-h-[44px]" aria-label="{% blocktrans with name=room.name %}Foto für {{ name }} hochladen{% endblocktrans %}">{% trans "Foto hochladen" %}</button>
@@ -165,7 +165,7 @@
 
 {% if not pruefen_review %}
 <form method="post" class="mt-4">
-  {% csrf_token %}
+  {% csrf_token %}<input type="hidden" name="setup_step" value="{{ step }}">
   {% include "tenant/_setup_buttons.html" %}
 </form>
 {% endif %}

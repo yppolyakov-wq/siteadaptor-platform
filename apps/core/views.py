@@ -523,11 +523,14 @@ def setup_view(request):
 
     if request.method == "POST":
         action = request.POST.get("action", "")
+        # 32-CR: шаг, на котором нарисована форма, — поля пишет его обработчик, а не тот шаг, куда
+        # мастер ушёл с тех пор (второй «Weiter», поздний live, вторая вкладка)
+        step = onboarding.form_step(tenant, request.POST.get("setup_step", ""))
         if action == "skip":
-            onboarding.advance(tenant, skip=True)
+            onboarding.advance(tenant, skip=True, step=step)
             return redirect("setup")
         if action == "back":
-            onboarding.back(tenant)
+            onboarding.back(tenant, step=step)
             return redirect("setup")
         # AB6.9 «Später fertigstellen»: выйти в кабинет (мастер помечается тронутым,
         # AB5-редирект не зациклит; владелец может вернуться позже).
@@ -560,7 +563,7 @@ def setup_view(request):
                 messages.success(
                     request, _("Example content added — just edit it, no blank pages.")
                 )
-            onboarding.advance(tenant)
+            onboarding.advance(tenant, step=step)
             return redirect("setup")
         # AIS-W W4-1: «Website veröffentlichen» — сначала сохранить правовые поля шага,
         # затем публикация с перепроверкой на сервере (fail-closed).
@@ -592,7 +595,7 @@ def setup_view(request):
         ):
             _pruefen_action(request, action)
             return redirect("setup")
-        handler = setup_steps.HANDLERS[onboarding.get_state(tenant)["step"]]
+        handler = setup_steps.HANDLERS[step]
         # KA-H2: post-хендлер вправе вернуть False — ошибка ввода, слайд не листаем.
         if handler.post and handler.post(request) is False and action != "live":
             return redirect("setup")
@@ -602,7 +605,7 @@ def setup_view(request):
             from django.http import HttpResponse
 
             return HttpResponse(status=204)
-        onboarding.advance(tenant)
+        onboarding.advance(tenant, step=step)
         return redirect("setup")
 
     # GET: рельса открывает любой шаг — ?step=<key> персистится (escape-hatch к

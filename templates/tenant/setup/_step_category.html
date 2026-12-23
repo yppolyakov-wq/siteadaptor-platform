@@ -5,7 +5,7 @@
 <h1 class="text-2xl font-bold mb-1">{% trans "Kategorieseite" %}</h1>
 <p class="text-sm text-gray-500 mb-4">{% trans "Wie werden deine Produkte aufgelistet? Wähle eine Darstellung — später frei anpassbar." %}</p>
 <form method="post" class="space-y-4">
-  {% csrf_token %}
+  {% csrf_token %}<input type="hidden" name="setup_step" value="{{ step }}">
   <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
     {% for p in catalog_presets %}
       <label class="rounded-lg border border-gray-200 p-2 cursor-pointer hover:border-indigo-400 has-[:checked]:ring-2 has-[:checked]:ring-indigo-500">

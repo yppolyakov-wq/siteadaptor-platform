@@ -634,11 +634,16 @@ def _is_done(spec, tenant, state) -> bool:
     return state["completed"] and spec.key != _FINAL
 
 
-def advance(tenant, *, skip: bool = False) -> dict:
+def form_step(tenant, posted: str = "") -> str:
+    """Шаг, который видел владелец: прислан формой (`setup_step`), иначе — где стоит мастер."""
+    return posted if posted in STEP_KEYS else get_state(tenant)["step"]
+
+
+def advance(tenant, *, skip: bool = False, step: str = "") -> dict:
     """Перейти к следующему ВИДИМОМУ шагу; текущий помечается выполненным (или
     пропущенным при skip=True). Достижение финального шага = мастер завершён."""
-    # шаг — тот, что видел владелец: два «Weiter» подряд не перепрыгнут следующий
-    cur = get_state(tenant)["step"]
+    # шаг формы (32-CR): два «Weiter» подряд не перепрыгнут следующий
+    cur = form_step(tenant, step)
     vis = visible_keys(tenant)
 
     def step_on(state, row):
@@ -669,12 +674,13 @@ def advance(tenant, *, skip: bool = False) -> dict:
     return change_state(tenant, step_on)
 
 
-def back(tenant) -> dict:
+def back(tenant, *, step: str = "") -> dict:
     """Вернуться на предыдущий ВИДИМЫЙ шаг. Возврат не «раз-завершает» мастер:
     completed остаётся, плашка прогресса на дашборде не воскресает."""
     state = get_state(tenant)
     vis = visible_keys(tenant)
-    before = [k for k in vis if STEP_KEYS.index(k) < STEP_KEYS.index(state["step"])]
+    cur = form_step(tenant, step)
+    before = [k for k in vis if STEP_KEYS.index(k) < STEP_KEYS.index(cur)]
     if not before:
         return state
     prev = before[-1]

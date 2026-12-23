@@ -6,7 +6,7 @@
 <h1 class="text-2xl font-bold mb-1">{% trans "Wie sieht dein Menü aus?" %}</h1>
 <p class="text-sm text-gray-500 mb-4">{% trans "Wähle den Stil deiner Kopfzeile. Welche Menüpunkte erscheinen, legst du danach fest." %}</p>
 <form method="post" class="space-y-4">
-  {% csrf_token %}
+  {% csrf_token %}<input type="hidden" name="setup_step" value="{{ step }}">
   <div class="grid grid-cols-3 gap-3">
     {% for st in nav_styles %}
       <label class="rounded-lg border border-gray-200 p-2 cursor-pointer hover:border-indigo-400 has-[:checked]:ring-2 has-[:checked]:ring-indigo-500">

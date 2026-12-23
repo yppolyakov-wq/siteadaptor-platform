@@ -6,7 +6,7 @@
 <h1 class="text-2xl font-bold mb-1">{% trans "Über uns" %}</h1>
 <p class="text-sm text-gray-500 mb-4">{% trans '„Über uns" schafft Vertrauen. Wähle eine Seitenvorlage und erzähl kurz, wer ihr seid.' %}</p>
 <form method="post" class="space-y-5">
-  {% csrf_token %}
+  {% csrf_token %}<input type="hidden" name="setup_step" value="{{ step }}">
 
   <div>
     <p class="text-xs font-medium text-gray-400 mb-1.5">{% trans "Seitenvorlage" %}</p>

@@ -7,17 +7,17 @@
 {% if has_demo %}
   <div class="bg-emerald-50 border border-emerald-100 rounded-xl px-4 py-3 mb-4">
     <p class="text-sm text-gray-700 mb-2">✓ {% trans "Beispiel-Inhalte sind geladen — schau dir rechts deine Seite an und passe sie in den nächsten Schritten an." %}</p>
-    <form method="post" class="inline">{% csrf_token %}
+    <form method="post" class="inline">{% csrf_token %}<input type="hidden" name="setup_step" value="{{ step }}">
       <button type="submit" name="action" value="clear_demo" class="text-sm text-gray-500 hover:underline">{% trans "Beispiele wieder entfernen" %}</button>
     </form>
   </div>
   <form method="post">
-    {% csrf_token %}
+    {% csrf_token %}<input type="hidden" name="setup_step" value="{{ step }}">
     <button type="submit" class="bg-indigo-600 text-white text-sm font-semibold px-5 py-3 rounded-xl hover:bg-indigo-700 shadow-sm">{% trans "Weiter" %} →</button>
   </form>
 {% else %}
   <form method="post" class="space-y-3">
-    {% csrf_token %}
+    {% csrf_token %}<input type="hidden" name="setup_step" value="{{ step }}">
     <div class="flex flex-wrap items-center gap-3">
       <button type="submit" name="action" value="demo_start"
               class="bg-indigo-600 text-white text-sm font-semibold px-5 py-3 rounded-xl hover:bg-indigo-700 shadow-sm">

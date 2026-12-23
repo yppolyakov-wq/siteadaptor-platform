@@ -6,7 +6,7 @@
 <h1 class="text-2xl font-bold mb-1">{% trans "Wie soll deine Seite aussehen?" %}</h1>
 <p class="text-sm text-gray-500 mb-4">{% trans "Wähle einen fertigen Look — Layout, Texte und Farbe werden gesetzt. Alles später frei anpassbar." %}</p>
 <form method="post" class="space-y-2">
-  {% csrf_token %}
+  {% csrf_token %}<input type="hidden" name="setup_step" value="{{ step }}">
   {% if bundles %}
   {% comment %}DS-3c: сборки (Startpakete) — Look + виды вывода одним кликом
   (сплит-баннер, прайс-меню, форма заявки на главной…). Выбор сборки снимает

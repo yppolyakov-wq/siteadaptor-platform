@@ -5,7 +5,7 @@
 <h1 class="text-2xl font-bold mb-1">{% trans "Texte & Recht" %}</h1>
 <p class="text-sm text-gray-500 mb-4">{% trans "Das Impressum ist Pflicht (§5 TMG) und erscheint auf deiner Website." %}</p>
 <form method="post" class="space-y-4">
-  {% csrf_token %}
+  {% csrf_token %}<input type="hidden" name="setup_step" value="{{ step }}">
   <div>
     <label class="block text-sm font-medium mb-1" for="id_impressum">{% trans "Impressum" %}</label>
     <textarea id="id_impressum" name="impressum" rows="6" placeholder="{% trans 'Firmenname, Anschrift, vertretungsberechtigte Person, Kontakt, USt-IdNr. …' %}" class="w-full rounded-lg border border-gray-300 px-3 py-2">{{ impressum }}</textarea>

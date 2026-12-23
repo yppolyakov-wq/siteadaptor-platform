@@ -2,7 +2,7 @@
 <h1 class="text-2xl font-bold mb-1">{% trans "Was machst du?" %}</h1>
 <p class="text-sm text-gray-500 mb-4">{% trans "Wähle deine Art von Geschäft — wir schlagen dir die passenden Bausteine vor." %}</p>
 <form method="post" class="space-y-2">
-  {% csrf_token %}
+  {% csrf_token %}<input type="hidden" name="setup_step" value="{{ step }}">
   {# AB3 (анти-Битрикс): визуальные карточки архетипа — иконка + язык задач, не сухой список. #}
   <div class="grid sm:grid-cols-2 gap-4">
     {% for bt in business_types %}

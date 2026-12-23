@@ -6,7 +6,7 @@
 <h1 class="text-2xl font-bold mb-1">{% trans "Was haben Sie schon?" %}</h1>
 <p class="text-sm text-gray-600 mb-4">{% trans "Wir übernehmen, was es schon gibt — Sie prüfen jedes Feld, bevor etwas online geht. Mehrere Antworten möglich." %}</p>
 <form method="post" data-quelle-form>
-  {% csrf_token %}
+  {% csrf_token %}<input type="hidden" name="setup_step" value="{{ step }}">
   <fieldset class="grid lg:grid-cols-2 gap-3">
     <legend class="sr-only">{% trans "Was haben Sie schon?" %}</legend>
     {% for o in quelle_options %}
