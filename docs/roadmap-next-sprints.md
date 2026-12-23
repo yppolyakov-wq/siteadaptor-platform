@@ -560,8 +560,7 @@ c) история броней (email-связка с Customer) → d) наст�
   - `activate_subscription`: статус и дата — двумя транзакциями; правка админки между ними перезапишется;
   - `QuickPromotionForm.description` — без `max_length`.
 - **33-C-review-medium** (ревью 33-CR, 2026-12-23; CRITICAL и HIGH нет; гонки — чтением кода):
-  (1) старое: `promotions/forms.py`, `promotion_edit` — Save пишет `available_quantity` со страницы и `status` из раннего чтения:
-  проданное возвращается в остаток, закончившаяся акция снова «active».
+  (1) ✅ закрыто срезом 33h (форма акции: остаток, начало, конец, повтор, статус; импорт акций).
   (2) деньги, старое: `billing/services.py::activate_subscription` — модули и дата сверяются с объектом, прочитанным до ожидания:
   админка урезала набор → «уже полный», записи нет.
   (3) старое: `SubscriptionSM.on_transition` → `apply_visibility` по старому объекту: листинги удалены до ночной сверки, оплаченный
@@ -572,6 +571,11 @@ c) история броней (email-связка с Customer) → d) наст�
   (7) старое: `_add_event_photos`, `_add_tour_photos` — сбой и лишние файлы (сверх 12 и 24) молча; образец `stays/photos.py`.
   (8) старое: `_delete_event_photo` без `updated_at` — портал может показывать удалённое главное фото до сверки.
   (9) старое: импорт (`site/apply.py`, `cscart.py`) затирает фото, добавленное владельцем во время скачивания.
+- **33-stale-product-stock** (33h, 2026-12-23; чтением кода, запуском не проверено; деньги): тот же дефект у товара — `catalog/views.py::product_edit`
+  и `variant_update` пишут `stock_quantity` со страницы: проданное, пока она открыта, возвращается в остаток, а `log_catalog_change` закрепляет это движением
+  склада. Образец — `PromotionForm._keep_fresh` и `opened_marks`. Срез — решение владельца.
+- **33-import-promo-quantity** (33h, 2026-12-23; чтением кода): `imports/processors/promotion.py` при обновлении без колонки «available_quantity» пишет `None` —
+  лимит акции становится бесконечным (так же `starts_at`, `ends_at`, цены); писать только присланные колонки.
 - **33-C-review-low** (ревью 33-CR, 2026-12-23):
   - `gallery_add`, `gallery_replace`: отказ `save()` оставляет новый файл без ссылки; фото подборки и `*_photo_edit` держат строку на время
     хранилища (таймаут S3 не задан).

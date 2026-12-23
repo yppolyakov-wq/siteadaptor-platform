@@ -1124,18 +1124,18 @@ def promotion_quick_done(request, pk):
 @login_required
 def promotion_edit(request, pk):
     promo = get_object_or_404(Promotion, pk=pk)
-    form = PromotionForm(
-        request.POST or None,
-        request.FILES or None,
-        instance=promo,
-        tenant=getattr(request, "tenant", None),
-    )
+    tenant = getattr(request, "tenant", None)
     if request.method == "POST":
-        if form.is_valid():
-            with transaction.atomic():
-                # 33e3: `save` пишет все столбцы, фото — из свежей строки
-                fresh_photos(form.instance)
+        with transaction.atomic():
+            # 33e3, 33h: проверка и запись — по строке под блокировкой: фото, остаток и статус
+            # свежие, продажа ждёт конца сохранения
+            fresh_photos(promo)
+            promo.refresh_from_db()
+            form = PromotionForm(request.POST, request.FILES, instance=promo, tenant=tenant)
+            saved = form.is_valid()
+            if saved:
                 promo = form.save()
+        if saved:
             _handle_promo_uploads(request, promo)
             # FB-33 21d1: правка (в т. ч. отметка «Empfohlen») сразу видна на витрине —
             # сброс кэша после фиксации, не раньше записи.
@@ -1151,6 +1151,8 @@ def promotion_edit(request, pk):
                     request,
                     _("Fotos gespeichert. Bitte die markierten Felder korrigieren."),
                 )
+    else:
+        form = PromotionForm(instance=promo, tenant=tenant)
     # атрибуция: брони по каналам привлечения
     channel_stats = list(
         promo.reservations.values("source_channel").annotate(n=Count("id")).order_by("-n")

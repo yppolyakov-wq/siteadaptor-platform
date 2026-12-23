@@ -101,7 +101,8 @@ class PromotionProcessor(BaseProcessor):
             if existing is not None:
                 for key, value in fields.items():
                     setattr(existing, key, value)
-                existing.save()
+                # 33h: статус и просмотры из раннего чтения импорт не пишет
+                existing.save(update_fields=[*fields, "updated_at"])
                 return existing
 
         # новые акции — в статусе draft, владелец активирует вручную
