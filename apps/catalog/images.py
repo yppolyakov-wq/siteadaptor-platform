@@ -9,10 +9,11 @@ import uuid
 
 from django.core.exceptions import ValidationError
 from django.core.files.storage import default_storage
-from django.db import connection, transaction
+from django.db import ProgrammingError, connection, transaction
 from django.utils.translation import gettext as _
 from PIL import Image, UnidentifiedImageError
 from PIL.Image import DecompressionBombError
+from psycopg.errors import UndefinedTable
 
 MAX_IMAGE_BYTES = 5 * 1024 * 1024  # 5 MB
 ALLOWED_FORMATS = {"JPEG", "PNG", "WEBP"}
@@ -143,7 +144,9 @@ def _register_asset(ref: dict, folder: str) -> None:
                     "size": ref["size"],
                 },
             )
-    except Exception:  # noqa: BLE001 — индекс не критичен для загрузки
+    except Exception as exc:  # noqa: BLE001 — индекс не критичен для загрузки
+        if _no_registry_here(exc):
+            return
         logger.exception(
             "media registry: no row for uploaded file %s (%s)", ref["path"], _schema_name()
         )
@@ -153,25 +156,40 @@ def _schema_name() -> str:
     return getattr(connection, "schema_name", "") or "?"
 
 
+def _no_registry_here(exc: Exception) -> bool:
+    """32-ER: публичный хост (быстрая регистрация, `promotions/`) — таблицы реестра в `public` нет:
+    `core` — приложение схем бизнеса. Это не сбой: ERROR не нужен, файл удаляется без строки."""
+    from apps.core.models import MediaAsset
+
+    if not (isinstance(exc, ProgrammingError) and isinstance(exc.__cause__, UndefinedTable)):
+        return False
+    return _schema_name() == "public" and MediaAsset._meta.db_table in str(exc)
+
+
 def delete_stored_image(file_ref: dict) -> None:
     """Удаляет строку реестра (CM-4), затем файл из storage.
 
     FB-33 32e: порядок — как у уборки `cblock/` (`cleanup_cblock_orphans._delete`): сбой строки оставляет
     файл целым и пишется в журнал — лучше сирота, чем строка библиотеки на несуществующий файл.
-    Сбой самого хранилища пробрасывается вызывающему, как раньше."""
+    Сбой самого хранилища пробрасывается вызывающему и возвращает строку (32-ER): файл виден в
+    «Medien», удаление можно повторить."""
     path = file_ref.get("path")
     if not path:
         return
     from apps.core.models import MediaAsset
 
-    try:
-        with transaction.atomic():
-            MediaAsset.objects.filter(path=path).delete()
-    except Exception:  # noqa: BLE001 — причина в журнале, файл остаётся
-        logger.exception("media registry: row not deleted, file %s kept (%s)", path, _schema_name())
-        return
-    if default_storage.exists(path):
-        default_storage.delete(path)
+    with transaction.atomic():
+        try:
+            with transaction.atomic():
+                MediaAsset.objects.filter(path=path).delete()
+        except Exception as exc:  # noqa: BLE001 — причина в журнале, файл остаётся
+            if not _no_registry_here(exc):
+                logger.exception(
+                    "media registry: row not deleted, file %s kept (%s)", path, _schema_name()
+                )
+                return
+        if default_storage.exists(path):
+            default_storage.delete(path)
 
 
 # --- Пер-слайд управление галереей на канве (id-keyed) ---------------------------

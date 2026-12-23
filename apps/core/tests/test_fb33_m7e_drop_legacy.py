@@ -371,17 +371,49 @@ def test_broken_transaction_is_not_reported_as_dropped():
     assert _cfg(tenant) == before
 
 
-def test_materialize_audit_failure_is_not_silent():
-    """№1, тот же класс в переносе: сломанная аудитом транзакция не проходит молча — сайт
-    не тронут, исключение наружу (команда пишет «ОШИБКА»)."""
+def test_materialize_report_matches_the_base_when_the_audit_fails(caplog):
+    """№1 в переносе, после 32-CR: журнал пишет под своей точкой сохранения — его сбой не
+    откатывает перенос. Отчёт не расходится с базой: «перенесено» — и запись (со снимком для
+    отката) действительно лежит в базе, а сбой журнала — в логе, не молча."""
     from apps.audit.models import AuditEvent
+    from apps.tenants.models import SiteConfigSnapshot
 
     raw = {"catalog_page_style": "regale"}
     tenant = TenantFactory(site_config=copy.deepcopy(raw))
     with mock.patch.object(pam, "renderer", return_value=lambda *a, **k: ""):
-        with mock.patch.object(AuditEvent.objects, "create", side_effect=_broken_tx):
-            with pytest.raises(Exception):  # noqa: B017,PT011
+        with mock.patch.object(AuditEvent.objects, "create", side_effect=_broken_tx) as create:
+            report = pam.apply_tenant(tenant)
+    assert create.called and report.changed
+    assert _cfg(tenant) != raw and "page_blocks" in _cfg(tenant)
+    assert SiteConfigSnapshot.objects.filter(tenant=tenant, reason=pam.REASON).count() == 1
+    assert "audit_event failed: tenant.updated" in caplog.text
+
+
+@pytest.mark.parametrize("sender", ["Tenant", "SiteConfigSnapshot"])
+def test_materialize_swallowed_db_error_is_not_silent(sender):
+    """№1 в переносе: ошибка базы, проглоченная НЕ журналом (приёмник сигнала), помечает
+    транзакцию к откату — исключение наружу (команда пишет «ОШИБКА»), сайт не тронут. Ошибка
+    на последнем запросе (снимок) раньше давала тихий ROLLBACK с отчётом «перенесено»."""
+    from django.db.models.signals import post_save
+
+    from apps.tenants import models
+
+    def swallow(**kwargs):
+        try:
+            _broken_tx()
+        except Exception:  # noqa: BLE001,S110 — ровно этот класс ошибки и проверяем
+            pass
+
+    raw = {"catalog_page_style": "regale"}
+    tenant = TenantFactory(site_config=copy.deepcopy(raw))
+    model = getattr(models, sender)
+    post_save.connect(swallow, sender=model)
+    try:
+        with mock.patch.object(pam, "renderer", return_value=lambda *a, **k: ""):
+            with pytest.raises(Exception):  # noqa: B017,PT011 — любая, но не тихий успех
                 pam.apply_tenant(tenant)
+    finally:
+        post_save.disconnect(swallow, sender=model)
     assert _cfg(tenant) == raw
 
 

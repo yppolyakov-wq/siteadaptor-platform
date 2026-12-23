@@ -598,6 +598,7 @@ def setup_view(request):
         handler = setup_steps.HANDLERS[step]
         # KA-H2: post-хендлер вправе вернуть False — ошибка ввода, слайд не листаем.
         if handler.post and handler.post(request) is False and action != "live":
+            onboarding.goto(tenant, step)  # 32-ER: ошибка — рядом со своей формой
             return redirect("setup")
         # AB3-v2 «живое превью»: action=live сохраняет поля текущего шага БЕЗ перехода
         # дальше (debounced fetch при вводе) — iframe-превью сразу перечитывает витрину.

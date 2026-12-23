@@ -101,6 +101,7 @@ class AIUsageAdmin(ModelAdmin):
                     actor=request.user,
                     changes=diff,
                     tenant_schema="",
+                    strict=True,  # 32-ER: журнал — под своей точкой сохранения, сам не откатит
                 )
             messages.success(
                 request, _("Gespeichert — wirkt in allen Prozessen binnen 15 Sekunden.")

@@ -7,6 +7,7 @@ from types import SimpleNamespace
 
 import pytest
 from django.contrib.admin.sites import AdminSite
+from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
 from django.db import DatabaseError, connection, transaction
 from django.test import RequestFactory
@@ -235,7 +236,8 @@ def bumps(monkeypatch):
 
 
 def _open_and_overtake(**extra):
-    """Админка открыла форму бизнеса; пока она открыта, владелец меняет сайт и телефон."""
+    """Запрос админки прочитал бизнес, и до записи владелец меняет сайт и телефон (гонка внутри POST;
+    форма, открытая давно, — roadmap `32-E-review-medium`)."""
     biz = TenantFactory(
         slug="s32e", name="Alt", site_config={"about_text": "alt"}, owner_phone="1", **extra
     )
@@ -323,3 +325,51 @@ def test_admin_visibility_is_decided_by_the_fresh_row(monkeypatch, bumps):
 
 def test_teacher_photo_field_shows_the_expected_kind_of_address():
     assert 'placeholder="/media/…"' in str(TeacherForm()["photo_url"])
+
+
+# --- 32-ER: публичный хост без реестра и сбой хранилища ---------------------------------------
+
+
+@pytest.fixture
+def no_registry_table():
+    """Как в проде в схеме `public`: `core` — только TENANT_APPS, таблицы реестра нет (тестовые
+    настройки держат все приложения в одной схеме и этого не видят). DDL откатит тест."""
+    with connection.cursor() as cursor:
+        cursor.execute("ALTER TABLE core_mediaasset RENAME TO core_mediaasset_off")
+
+
+def test_public_host_without_registry_still_deletes_the_file(media, no_registry_table, caplog):
+    """HIGH 32-ER: быстрая регистрация на публичном хосте — фото отказанного человека удаляется,
+    обычная загрузка не пишет ERROR."""
+    path = default_storage.save("promotions/s32er.jpg", ContentFile(b"x"))
+    images._register_asset({"path": path, "url": "/x", "mime_type": "image/jpeg", "size": 1}, "p")
+    images.delete_stored_image({"path": path})
+    assert not default_storage.exists(path)
+    assert not caplog.records
+
+
+def test_missing_registry_in_a_business_schema_is_a_failure(
+    media, no_registry_table, caplog, monkeypatch
+):
+    path = default_storage.save("promotions/s32er2.jpg", ContentFile(b"x"))
+    monkeypatch.setattr(images, "_schema_name", lambda: "shop")
+    images.delete_stored_image({"path": path})
+    assert default_storage.exists(path) and path in caplog.text
+    default_storage.delete(path)
+
+
+def test_storage_failure_keeps_the_registry_row(media, monkeypatch):
+    """Файл не удалился — строка остаётся: его видно в «Medien», удаление можно повторить."""
+    path = default_storage.save("promotions/s32er3.jpg", ContentFile(b"x"))
+    MediaAsset.objects.create(path=path, url="/x", folder="promotions")
+
+    def broken(_path):
+        raise OSError("storage")
+
+    with monkeypatch.context() as m:
+        m.setattr(default_storage, "delete", broken)
+        with pytest.raises(OSError):
+            images.delete_stored_image({"path": path})
+    assert MediaAsset.objects.filter(path=path).exists()
+    images.delete_stored_image({"path": path})
+    assert not MediaAsset.objects.filter(path=path).exists() and not default_storage.exists(path)

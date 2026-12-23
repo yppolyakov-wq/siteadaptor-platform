@@ -149,3 +149,30 @@ def test_screen_marks_task_boxes_for_auto_toggle():
     resp.render()
     html = resp.content.decode()
     assert 'name="tasks_present"' in html and "data-ai-task " in html
+
+
+@override_settings(
+    AI_ENABLED=False, AI_REQUIRE_EU=False, ANTHROPIC_MODEL_FAST="", ANTHROPIC_MODEL_STRONG=""
+)
+def test_config_is_not_saved_without_its_audit_event():
+    """32-ER: «конфиг и запись аудита — вместе или никак» — после точки сохранения в журнале
+    (32-CR) это держит только `strict=True`."""
+    from unittest import mock
+
+    from django.db import DatabaseError
+
+    data = {
+        "AI_ENABLED": "1",
+        "AI_ROUTE_FAST_0": "anthropic",
+        "AI_ROUTE_STRONG_0": "anthropic",
+        "ANTHROPIC_MODEL_FAST": "claude-haiku-5-5",
+        "ANTHROPIC_MODEL_STRONG": "claude-sonnet-5-5",
+        "tasks_custom": "on",
+        "tasks": ["promo_text_check"],
+        "AI_PRICES": "claude-haiku-5-5 10 50\nclaude-sonnet-5-5 200 1000",
+    }
+    with mock.patch.object(AuditEvent.objects, "create", side_effect=DatabaseError("x")):
+        with pytest.raises(DatabaseError):
+            _view()(_req("post", data))
+    row = AIConfig.objects.filter(pk=1).first()
+    assert row is None or "AI_ENABLED" not in (row.values or {})

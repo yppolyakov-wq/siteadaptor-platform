@@ -503,6 +503,24 @@ c) история броней (email-связка с Customer) → d) наст�
   сохраняется, но не показывается — без сообщения; CTA с плохой ссылкой в переводе — кнопка с `#`, лучше брать немецкую; узел меню
   `anchor` с `target` `//host` уходит в `href` (`tenants/menu.py`, код до стопки) — через `_menu_href`; сканер шаблонов
   `test_fb33_s32g_href.py` не видит новых имён полей, `{% with %}` и `{% firstof %}`.
+- **32-E-review-medium** (ревью 32-ER, 2026-12-23; новое исправлено, здесь — код до стопки; первые два ревью оценило HIGH, подтверждены чтением кода, не запуском):
+  (1) **HIGH, файлы живой акции**: `promotions/views.py` (быстрая акция, `except BaseException` после `quick.publish_built`) и `telegram_promo.py` (`except` вокруг `atomic`): акция
+  закоммичена, `on_commit(sync_aggregator_listing.delay)` (`state_machine.py`) падает из-за брокера — и её фото удаляются; в первой ещё нет `atomic`, сбой `promo.save()` оставляет товар с битыми
+  фото. Удалять, только если строки акции и товара нет в базе; `on_commit` — `robust=True`; сбой удаления не должен пропускать `telegram_promo.release`;
+  (2) `quickstart_views.py::_publish`: подпись `photos_kept` живёт час, защита от повтора — 10 минут: «Назад» и новое фото через 10–60 минут удаляет фото уже опубликованной акции;
+  (3) `delete_stored_image` внутри внешней транзакции или до `save()` (галереи Студии, `catalog/views.py`, `events/views.py`, `stays/views.py`, `promotions/views.py`, `collections/`): сбой записи
+  оставляет ссылку без файла — файл удалять в `on_commit(robust=True)` после `save()`, как у галереи сайта;
+  (4) админка бизнеса: `changed_data` сравнивает форму со СВЕЖЕЙ строкой — форма, открытая до оплаты, вернёт `subscription_status="trial"` (и телефон, адрес): `show_hidden_initial=True` полям, проверить
+  вывод в unfold;
+  (5) мастер: `create_offer`, `load_demo`, `clear_demo`, `offer_*` из старой вкладки уводят на шаг мастера, а не формы; на «Firma» с Google live-сохранение цепляется к форме поиска Google
+  (`setup.html`, селектор берёт первую форму) — брать форму с `setup_step`.
+- **32-E-review-low** (ревью 32-ER, 2026-12-23):
+  - `audit_event`: обрыв между точкой сохранения и концом вставки помечает внешнюю транзакцию на откат без исключения — после ошибки пробрасывать, если `connection.needs_rollback`;
+  - `drop_stray_site_search`: событие журнала — без `strict=True` (снимок для отката есть);
+  - слабая проверка `next` (`/`, но не `//`; пропускает `/\host`): 9 мест `core/views.py` (в том числе `deal_unlink`), `stays/views.py`, `aggregator/account_views.py` — заменить на `safe_next` одним проходом;
+  - мастер: «Später fertigstellen» не несёт шаг; «Weiter» не прерывает идущий live — поздний ответ вернёт недопечатанный текст; нет замка на подделанный `setup_step=done` у неопубликованного v4;
+  - `TenantAdmin`: `schema_name` только для чтения и при создании;
+  - `media_registry.delete_unused` удаляет файл раньше строки; `banners._drop_file` строку реестра не удаляет.
 - **32-C-review-medium** (ревью 32-CR, 2026-12-23; CRITICAL нет, HIGH исправлен — шаг мастера в форме):
   (1) ✅ 32e (2026-12-23): `cscart.py::apply_legal` — «только если пусто» решает свежая строка внутри `update_config`;
   (2) `demo.py::load_demo` — двойной «Demo laden»: второй запрос падает 500 на уникальном слаге категории; тот же порядок (товары, затем бизнес)

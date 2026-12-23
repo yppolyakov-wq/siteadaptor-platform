@@ -637,6 +637,8 @@ def apply_tenant(tenant, *, dry_run: bool = False) -> Report:
         try:
             with transaction.atomic():
                 written = _write(tenant, before, new, objects=objects)
+                if transaction.get_rollback():  # ошибка БД внутри, пойманная ниже (32-ER)
+                    raise DropRolledBack("транзакция помечена к откату")
         except OperationalError:  # строка занята дольше lock_timeout
             return Report(surfaces={"*": BUSY})
         if written is None:
@@ -705,7 +707,7 @@ class BrokenConfig(ValueError):
 
 
 class DropRolledBack(RuntimeError):
-    """Запись снятия не дошла до коммита (транзакция помечена к откату или коммита не было):
+    """Запись снятия или переноса не дошла до коммита (транзакция помечена к откату или коммита не было):
     ключи целы, но и «снято» сказать нельзя."""
 
 

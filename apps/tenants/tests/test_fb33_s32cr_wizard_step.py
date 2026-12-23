@@ -3,10 +3,11 @@
 
 import re
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
-from apps.core import views
+from apps.core import setup_steps, views
 from apps.core.tests.test_fb33_s30d_photo_writers import _req
 from apps.tenants import siteconfig
 from apps.tenants.models import Tenant
@@ -78,6 +79,18 @@ def test_double_skip_and_back_move_one_step():
         again = _post(tenant, setup_step="home", action=action)[1]["onboarding"]
         assert first["step"] != "home" and again["step"] == first["step"]
         assert again["skipped"] == first["skipped"]
+
+
+def test_input_error_shows_its_own_step(monkeypatch):
+    """32-ER: ошибка ввода из старой вкладки — на шаге формы, а не там, где мастер стоит."""
+    handler = SimpleNamespace(post=lambda request: False)
+    monkeypatch.setitem(setup_steps.HANDLERS, "category", handler)
+    tenant = _tenant("home")
+    _resp, cfg = _post(tenant, setup_step="category")
+    state = cfg["onboarding"]
+    assert state["step"] == "category" and not state["done"]
+    tenant = _tenant("home")  # live ошибку не показывает — и мастер не двигает
+    assert _post(tenant, setup_step="category", action="live")[1]["onboarding"]["step"] == "home"
 
 
 @pytest.mark.parametrize("extra", [{}, {"setup_step": "unsinn"}])
