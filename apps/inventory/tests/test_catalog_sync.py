@@ -81,10 +81,14 @@ def test_product_create_logs_opening_and_reconciles(user):
 
 def test_product_edit_logs_delta_and_stays_reconciled(user):
     p = ProductFactory(name={"de": "Mehl", "en": ""}, base_price="2.00", stock_quantity=None)
-    views.product_edit(_post(user, "/x/", _form(stock_quantity="10")), pk=p.pk)
+    views.product_edit(
+        _post(user, "/x/", _form(stock_quantity="10", opened_stock_quantity="")), pk=p.pk
+    )
     p.refresh_from_db()
     assert p.stock_quantity == 10 and services.reconciliation(p)["ok"] is True
-    views.product_edit(_post(user, "/x/", _form(stock_quantity="4")), pk=p.pk)
+    views.product_edit(
+        _post(user, "/x/", _form(stock_quantity="4", opened_stock_quantity="10")), pk=p.pk
+    )
     p.refresh_from_db()
     assert p.stock_quantity == 4 and services.reconciliation(p)["ok"] is True  # всё ещё сходится
     assert StockMovement.objects.filter(product=p, source="catalog").count() == 2  # +10, −6
@@ -100,7 +104,9 @@ def test_variant_add_and_update_log_movements(user):
         product=product, variant=v, source="catalog", delta=12
     ).exists()
     views.variant_update(
-        _post(user, "/x/", {"price": "5,50", "stock": "8", "sort": "0"}), pk=product.pk, vid=v.pk
+        _post(user, "/x/", {"price": "5,50", "stock": "8", "opened_stock": "12", "sort": "0"}),
+        pk=product.pk,
+        vid=v.pk,
     )
     assert StockMovement.objects.filter(
         product=product, variant=v, source="catalog", delta=-4
