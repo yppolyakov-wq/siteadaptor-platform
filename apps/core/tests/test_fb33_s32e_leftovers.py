@@ -378,7 +378,9 @@ def _fields(response):
 
 PAID_UNTIL = datetime(2027, 7, 1, 10, 30, 15, 123456, tzinfo=UTC)
 TRIAL_END = datetime(2027, 1, 5, 23, 45, 7, 654321, tzinfo=UTC)  # в Берлине уже 6-е
-RELOAD = "Bitte laden Sie die Seite neu und versuchen Sie es erneut."
+RELOAD = (
+    "Die Änderung wurde nicht gespeichert. Bitte die Seite neu laden und noch einmal versuchen."
+)
 
 
 @pytest.fixture
