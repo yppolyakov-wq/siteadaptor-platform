@@ -86,7 +86,7 @@
 | Сохранение Студии | `apps/core/views.py::_studio_store` через `apps/core/views.py::_studio_write` (поддерево хостов своих структур всегда берётся из базы) | вьюхи Студии в `apps/core/views.py` |
 | Строки страниц «Seitenaufbau» | `apps/core/aufbau_draft.py::commit` | экран структуры — область page-editor |
 | Правовой текст по языку | `apps/core/legal.py::save_legal_doc` (чистит через `apps/core/richtext.py::clean_page_input`; пустой текст удаляет строку) | `apps/core/content_page_views.py::legal_page_edit` |
-| Применение дизайна / сборки | `apps/tenants/sitetemplates.py::_apply` (база — полная копия текущего конфига) через `apps/tenants/sitetemplates.py::apply_template`, `apps/tenants/sitetemplates.py::apply_look`, `apps/tenants/sitetemplates.py::apply_bundle` | мастер, экран дизайна, демо-сидер |
+| Применение дизайна / сборки | `apps/tenants/sitetemplates.py::_write` (база — полная копия текущего конфига) через `apps/tenants/sitetemplates.py::apply_template`, `apps/tenants/sitetemplates.py::apply_look`, `apps/tenants/sitetemplates.py::apply_bundle` | мастер, экран дизайна, демо-сидер |
 | Версия кэша витрины | `apps/core/pagecache.py::bump_storefront_cache` | §4.3 |
 | Остаток акции (`quantity_claimed`) | `apps/promotions/price_layer.py::claim_units` / `apps/promotions/price_layer.py::return_units` | `apps/orders/services.py`, `apps/orders/editing.py`, `apps/booking/services.py`, `apps/stays/services.py`, конечные автоматы и `apps/core/status_effects.py` — область deals-money |
 | Автоматическая правка конфига при деплое | `apps/core/config_migration.py::write_with_snapshot` (снимок «до», откат `apps/core/config_migration.py::undo`) | команды §6 |
