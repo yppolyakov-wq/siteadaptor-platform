@@ -6,11 +6,12 @@
 """
 
 import logging
+from contextlib import contextmanager
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
-from django.db import OperationalError
+from django.db import OperationalError, transaction
 from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -146,15 +147,33 @@ def _preview_image(values: dict, banner=None) -> str:
 def _drop_refused_upload(request, raw: dict) -> None:
     """FB-33 31f: файл, загруженный ЭТИМ запросом, когда баннер не записан и форма не
     возвращается. Без загрузки в запросе `raw["image"]` — сохранённое или выбранное в «Medien»
-    фото: не трогать. Сбой хранилища — в журнал, ответ владельцу прежний."""
+    фото: не трогать. Файл, который уже показывает баннер, не удаляется (32e); база на этот вопрос
+    не ответила — тоже. Сбой — в журнал, ответ владельцу прежний."""
     from apps.catalog import images
 
     if not request.FILES.get("b_image"):
         return
+    path = raw["image"].get("path")
     try:
+        if path and Banner.objects.filter(image__path=path).exists():
+            logger.error("banner: upload %s belongs to a saved banner — kept", path)
+            return
         images.delete_stored_image(raw["image"])
     except Exception:  # noqa: BLE001 — S3/сеть: файл останется в «Medien», отказ уже показан
-        logger.exception("banner: refused upload %s not removed", raw["image"].get("path"))
+        logger.exception("banner: refused upload %s not removed", path)
+
+
+@contextmanager
+def _upload_kept_only_with_banner(request, raw: dict):
+    """FB-33 32e: сбой между загрузкой и записью баннера — новый файл убрать, исключение дальше.
+    `ValueError` — отказ с сообщением: форма вернётся с адресом файла (31-0R H3), решает `_save`."""
+    try:
+        yield
+    except ValueError:
+        raise
+    except Exception:
+        _drop_refused_upload(request, raw)
+        raise
 
 
 def _schema_back(request):
@@ -187,7 +206,9 @@ def _save(request, banner):
         values = _typed({**{f: request.POST.get(n, "") for n, f in _FORM_FIELDS.items()}})
         return _form(request, banner, values, "; ".join(exc.messages))
     want_home = bool(request.POST.get("b_home_present") and request.POST.get("b_home"))
-    if want_home and banners.home_full(request.tenant, banner):
+    with _upload_kept_only_with_banner(request, raw):
+        home_full = want_home and banners.home_full(request.tenant, banner)
+    if home_full:
         # проверка ДО записи: иначе баннер сохранился бы, а форма показала бы ошибку, и
         # повторная отправка новой формы завела бы второй такой же баннер (ревью FB-30.7)
         error = _("Auf der Startseite sind schon %(n)s Banner – erst einen dort abwählen.") % {
@@ -195,10 +216,12 @@ def _save(request, banner):
         }
         return _form(request, banner, _typed(raw), error)
     try:
-        if banner is None:
-            banner = banners.create(raw)
-        else:
-            banners.update(banner, raw)
+        # atomic: ошибка после записи строки откатывает и строку — ссылки на убранный файл не остаётся
+        with _upload_kept_only_with_banner(request, raw), transaction.atomic():
+            if banner is None:
+                banner = banners.create(raw)
+            else:
+                banners.update(banner, raw)
         if request.POST.get("b_show_present"):
             # FB-29.2c: места показа — по сентинелу (W0); новое место — только из списка
             banners.set_show_on(
@@ -223,7 +246,9 @@ def _save(request, banner):
             # FB-33 30e: новый адрес фото не из своих медиа — правило `siteconfig.keep_photo_url`
             from apps.tenants import siteconfig
 
-            logger.info("banner photo url refused: %r", str(raw["image"].get("url"))[:200])
+            # 32e: отказ СВОЕЙ загрузке — хранилище разошлось с проверкой адреса, не ввод владельца
+            level = logging.ERROR if request.FILES.get("b_image") else logging.INFO
+            logger.log(level, "banner photo url refused: %r", str(raw["image"].get("url"))[:200])
             error = siteconfig.photo_url_note()
         else:
             error = _("Ein Banner braucht ein Foto, eine Überschrift oder einen Text.")
