@@ -24,7 +24,7 @@ from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 from django.views.decorators.http import require_POST
 
-from apps.catalog.images import gallery_remove, save_product_image
+from apps.catalog.images import gallery_primary, gallery_remove, save_product_image
 from apps.core import owner_login
 from apps.core.documents import document_language
 from apps.core.fsm import IllegalTransition
@@ -1396,11 +1396,11 @@ def promotion_image_delete(request, pk, image_id):
 def promotion_image_primary(request, pk, image_id):
     promo = get_object_or_404(Promotion, pk=pk)
     if request.method == "POST":
-        images = list(promo.images or [])
-        for img in images:
-            img["is_primary"] = img.get("id") == image_id
-        promo.images = images
-        promo.save(update_fields=["images", "updated_at"])
+        # Список — от строки под блокировкой: соседняя вкладка могла удалить фото (33e2).
+        with transaction.atomic():
+            promo = get_object_or_404(Promotion.objects.select_for_update(), pk=pk)
+            promo.images = gallery_primary(promo.images, image_id)
+            promo.save(update_fields=["images", "updated_at"])
     return redirect("promotions:promotion-edit", pk=pk)
 
 

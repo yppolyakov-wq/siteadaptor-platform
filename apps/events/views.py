@@ -53,16 +53,13 @@ def _add_event_photos(event, uploaded) -> None:
 
 
 def _delete_event_photo(event, ref_id) -> None:
-    from apps.catalog.images import delete_stored_image
+    from apps.catalog.images import gallery_remove
 
-    keep = [i for i in event.images if str(i.get("id")) != str(ref_id)]
-    for i in event.images:
-        if str(i.get("id")) == str(ref_id):
-            delete_stored_image(i)
-    if keep and not any(i.get("is_primary") for i in keep):
-        keep[0]["is_primary"] = True
-    event.images = keep
-    event.save(update_fields=["images"])
+    # Список — от строки под блокировкой: соседняя вкладка могла его изменить (33e2).
+    with transaction.atomic():
+        row = get_object_or_404(Event.objects.select_for_update(), pk=event.pk)
+        row.images = gallery_remove(row.images, ref_id)
+        row.save(update_fields=["images"])
 
 
 @login_required
@@ -729,16 +726,13 @@ def _add_tour_photos(tour, uploaded) -> None:
 
 
 def _delete_tour_photo(tour, ref_id) -> None:
-    from apps.catalog.images import delete_stored_image
+    from apps.catalog.images import gallery_remove
 
-    keep = [i for i in tour.images if str(i.get("id")) != str(ref_id)]
-    for i in tour.images:
-        if str(i.get("id")) == str(ref_id):
-            delete_stored_image(i)
-    if keep and not any(i.get("is_primary") for i in keep):
-        keep[0]["is_primary"] = True
-    tour.images = keep
-    tour.save(update_fields=["images"])
+    # Список — от строки под блокировкой: соседняя вкладка могла его изменить (33e2).
+    with transaction.atomic():
+        row = get_object_or_404(Tour.objects.select_for_update(), pk=tour.pk)
+        row.images = gallery_remove(row.images, ref_id)
+        row.save(update_fields=["images"])
 
 
 def _create_blog_post(request):

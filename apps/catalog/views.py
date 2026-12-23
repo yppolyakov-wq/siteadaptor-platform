@@ -25,7 +25,7 @@ from apps.inventory.services import log_catalog_change
 
 from . import form_flags, writers
 from .forms import CategoryForm, ProductForm, move_category_blocks
-from .images import gallery_remove, save_product_image
+from .images import gallery_primary, gallery_remove, save_product_image
 from .models import (
     Category,
     Combo,
@@ -713,11 +713,11 @@ def product_image_primary(request, pk, image_id):
     """Делает выбранную картинку главной."""
     product = get_object_or_404(Product, pk=pk)
     if request.method == "POST":
-        images = list(product.images or [])
-        for img in images:
-            img["is_primary"] = img.get("id") == image_id
-        product.images = images
-        product.save(update_fields=["images", "updated_at"])
+        # Список — от строки под блокировкой: соседняя вкладка могла удалить фото (33e2).
+        with transaction.atomic():
+            product = get_object_or_404(Product.objects.select_for_update(), pk=pk)
+            product.images = gallery_primary(product.images, image_id)
+            product.save(update_fields=["images", "updated_at"])
     return redirect("catalog:product-edit", pk=pk)
 
 
@@ -1058,11 +1058,11 @@ def category_image_primary(request, pk, image_id):
     """FB-6: делает выбранную картинку категории главной (плитка витрины)."""
     category = get_object_or_404(Category, pk=pk)
     if request.method == "POST":
-        images = list(category.images or [])
-        for img in images:
-            img["is_primary"] = img.get("id") == image_id
-        category.images = images
-        category.save(update_fields=["images", "updated_at"])
+        # Список — от строки под блокировкой: соседняя вкладка могла удалить фото (33e2).
+        with transaction.atomic():
+            category = get_object_or_404(Category.objects.select_for_update(), pk=pk)
+            category.images = gallery_primary(category.images, image_id)
+            category.save(update_fields=["images", "updated_at"])
     return redirect("catalog:category-edit", pk=pk)
 
 
@@ -1267,11 +1267,11 @@ def combo_image_primary(request, pk, image_id):
     """MEN-2: делает фото набора главным (карточка/агрегатор)."""
     combo = get_object_or_404(Combo, pk=pk)
     if request.method == "POST":
-        images = list(combo.images or [])
-        for img in images:
-            img["is_primary"] = img.get("id") == image_id
-        combo.images = images
-        combo.save(update_fields=["images", "updated_at"])
+        # Список — от строки под блокировкой: соседняя вкладка могла удалить фото (33e2).
+        with transaction.atomic():
+            combo = get_object_or_404(Combo.objects.select_for_update(), pk=pk)
+            combo.images = gallery_primary(combo.images, image_id)
+            combo.save(update_fields=["images", "updated_at"])
     return redirect("catalog:combo-edit", pk=pk)
 
 

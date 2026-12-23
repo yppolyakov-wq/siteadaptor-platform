@@ -1310,22 +1310,22 @@ def units(request, pk=None):
                     f"{_capacity_msg(capacity_error)} {_('Die übrigen Änderungen sind gespeichert.')}",
                 )
         elif action == "photo_delete":
-            unit = get_object_or_404(StayUnit, pk=request.POST.get("unit"))
-            from apps.catalog.images import delete_stored_image
+            from apps.catalog.images import gallery_remove
 
-            ref_id = request.POST.get("image")
-            keep = [i for i in unit.images if str(i.get("id")) != str(ref_id)]
-            for i in unit.images:
-                if str(i.get("id")) == str(ref_id):
-                    delete_stored_image(i)
-            if keep and not any(i.get("is_primary") for i in keep):
-                keep[0]["is_primary"] = True  # обложка не должна потеряться
-            if len(keep) == len(unit.images):
-                messages.error(request, _("Nicht gefunden."))  # UX-D D4.6: не молча
-            else:
-                unit.images = keep
-                unit.save(update_fields=["images", "updated_at"])
+            # Список — от строки под блокировкой: соседняя вкладка могла его изменить (33e2).
+            with transaction.atomic():
+                unit = get_object_or_404(
+                    StayUnit.objects.select_for_update(), pk=request.POST.get("unit")
+                )
+                keep = gallery_remove(unit.images, request.POST.get("image"))
+                removed = len(keep) < len(unit.images)
+                if removed:
+                    unit.images = keep
+                    unit.save(update_fields=["images", "updated_at"])
+            if removed:
                 messages.success(request, _("Entfernt."))
+            else:
+                messages.error(request, _("Nicht gefunden."))  # UX-D D4.6: не молча
         elif action == "rate":  # A5a: сезонный тариф
             unit = get_object_or_404(StayUnit, pk=request.POST.get("unit"))
             try:

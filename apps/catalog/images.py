@@ -276,6 +276,15 @@ def gallery_remove(images, image_id) -> list:
     return kept
 
 
+def gallery_primary(images, image_id) -> list:
+    """Сделать фото главным. Фото уже нет (соседняя вкладка удалила) — главным остаётся прежнее."""
+    images = list(images or [])
+    if any(img.get("id") == image_id for img in images):
+        for img in images:
+            img["is_primary"] = img.get("id") == image_id
+    return images
+
+
 def apply_gallery_op(images, *, op, image_id, uploaded, folder) -> list:
     """Диспетчер пер-слайд операций галереи для эндпоинтов товара/события/номера.
     op ∈ {replace, add, remove}. ValueError — неизвестный op / нет файла для replace|add.
