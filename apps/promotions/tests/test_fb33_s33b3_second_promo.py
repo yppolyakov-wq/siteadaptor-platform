@@ -68,8 +68,13 @@ def timeout_after_commit(monkeypatch):
 
 
 def _silent_base(m):
-    def lost(*args, **kwargs):
-        raise OperationalError("server closed the connection")
+    """База не отвечает на вопрос об акции; остальные запросы публикации идут."""
+    real = QuerySet.exists
+
+    def lost(self):
+        if self.model is Promotion:
+            raise OperationalError("server closed the connection")
+        return real(self)
 
     m.setattr(QuerySet, "exists", lost)
 
@@ -137,7 +142,7 @@ def test_done_mark_refused_by_the_cache(
     # акция есть — владельцу обычный ответ, черновик не освобождён
     assert answer == "published" if way == "telegram" else answer.status_code == 302
     assert tp.done_value("public", photo_draft) == "pending"
-    assert "redis down" in caplog.text
+    assert "draft not settled: ConnectionError" in caplog.text
     expire()
     _assert_only_one(publish, media)
 

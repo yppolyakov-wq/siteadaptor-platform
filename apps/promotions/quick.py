@@ -164,20 +164,26 @@ def drop_files(images) -> None:
             logger.exception("quick promotion: photo %s not removed", ref.get("path"))
 
 
-def drop_unpublished(promo, images) -> bool:
-    """33b2: публикация бросила ошибку — убрать фото, только если акции в базе нет. → записана ли она.
-
-    Ошибка могла прийти и ПОСЛЕ коммита (постановка задач) — тогда фото уже на сайте. База не ответила —
-    файлы остаются: сирота дешевле битой акции; ответ `False` — «записана» не подтверждено."""
+def recorded(pk, photos="") -> bool | None:
+    """33b3: есть ли акция в базе: да / нет / `None` — база не ответила (это не «нет»).
+    `photos` — пути файлов, которые из-за этого остаются: для журнала."""
     from .models import Promotion
 
     try:
-        saved = Promotion.all_objects.filter(pk=promo.pk).exists()
+        return Promotion.all_objects.filter(pk=pk).exists()
     except Exception:  # noqa: BLE001 — исходную ошибку пробрасывает вызывающий
-        paths = ", ".join(str(ref.get("path")) for ref in images)
-        logger.exception("quick promotion: saved or not is unknown, photos kept: %s", paths)
-        return False
-    if not saved:
+        logger.exception("quick promotion %s: saved or not is unknown, photos kept: %s", pk, photos)
+        return None
+
+
+def drop_unpublished(promo, images) -> bool | None:
+    """33b2: публикация бросила ошибку — убрать фото, только если акции в базе нет. → записана ли она
+    (`None` — неизвестно).
+
+    Ошибка могла прийти и ПОСЛЕ коммита (постановка задач) — тогда фото уже на сайте. База не ответила —
+    файлы остаются: сирота дешевле битой акции."""
+    saved = recorded(promo.pk, ", ".join(str(ref.get("path")) for ref in images))
+    if saved is False:
         drop_files(images)
     return saved
 

@@ -777,6 +777,8 @@ def promotion_quick(request):
                 )
         if not form.errors:
             try:
+                if claimed:
+                    telegram_promo.note_attempt(schema, entwurf, promo.pk)
                 with transaction.atomic():
                     quick.publish_built(
                         form,
@@ -787,16 +789,17 @@ def promotion_quick(request):
                         publish=request.POST.get("publish") != "draft",
                     )
             except BaseException as exc:
-                if not quick.drop_unpublished(promo, images):
-                    if claimed:
-                        telegram_promo.release(schema, entwurf)
+                saved = quick.drop_unpublished(promo, images)
+                if claimed:
+                    telegram_promo.settle(schema, entwurf, promo.pk if saved else None)
+                if not saved:
                     raise
                 # 33b2: акция записана, ошибка пришла после коммита — повтор создал бы вторую
                 logger.exception("quick promotion %s: error after commit", promo.pk)
                 if not isinstance(exc, Exception):
                     raise
             if claimed:
-                telegram_promo.mark_done(schema, entwurf, promo.pk)
+                telegram_promo.settle(schema, entwurf, promo.pk)
             # Использованная подсказка не висит на карточке до истечения кэша.
             if suggestion is not None:
                 today.dismiss(suggestion.key)

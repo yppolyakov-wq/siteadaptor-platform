@@ -231,7 +231,7 @@ def test_database_without_an_answer_keeps_the_files(stored, caplog):
                 cursor.execute("SELECT 1 FROM gibt_es_nicht")
         except DatabaseError:
             caplog.clear()
-            assert quick.drop_unpublished(promo, [stored]) is False
+            assert quick.drop_unpublished(promo, [stored]) is None
             raise
     assert default_storage.exists(stored["path"])
     [record] = [r for r in caplog.records if r.name == "apps.promotions.quick"]
@@ -246,7 +246,7 @@ def test_only_this_question_unanswered_keeps_the_files(stored, monkeypatch):
 
     with monkeypatch.context() as m:
         m.setattr(QuerySet, "exists", lost)
-        assert quick.drop_unpublished(PromotionFactory.build(), [stored]) is False
+        assert quick.drop_unpublished(PromotionFactory.build(), [stored]) is None
     assert default_storage.exists(stored["path"])
 
 

@@ -522,11 +522,11 @@ c) история броней (email-связка с Customer) → d) наст�
 - **33-publication-requeue** (33-0R, 2026-12-23): отказ брокера при публикации акции оставляет `Publication` в `QUEUED` навсегда (Google, Facebook, Telegram-канал) — повторной постановки нет, только кнопка
   «Jetzt überall veröffentlichen»; beat, который переставляет `QUEUED` старше N минут (захват строки в `_do_publish` держит от дубля). Рядом: отказ брокера в `start_quick_provisioning` — бизнес записан, задача не ушла.
 - **33-A-review-medium** (ревью 33-AR, 2026-12-23; CRITICAL нет, HIGH один — общий файл двух бизнесов, закрывает 33c, до него 33b2 в `main` не выпускать):
-  (1) **вторая акция после записи — один механизм, чинить вместе** (`promotions/views.py::promotion_quick`, `telegram_promo.py::_confirm`, `quick.py::drop_unpublished`):
+  (1) **✅ 33b3, 2026-12-23** (`telegram_promo.claim` / `note_attempt` / `settle`, `quick.recorded`) — **вторая акция после записи — один механизм, чинить вместе** (`promotions/views.py::promotion_quick`, `telegram_promo.py::_confirm`, `quick.py::drop_unpublished`):
   а) `SystemExit` (таймаут gunicorn 180 с при зависшем брокере; `robust` его не ловит) после коммита: в вебе `raise` стоит раньше `mark_done`, в Telegram `BaseException` доходит до `release`;
   б) `mark_done` бросил (Redis лежит вместе с брокером) — `_confirm` освобождает черновик записанной акции; в) база не ответила (`False` = и «нет», и «неизвестно»; запуском: повторное ✅ → 2 акции).
   «pending» до 180 с дубль только откладывает. Правка: известный `promo.pk` хранить рядом с «pending» и при следующем захвате спросить базу, `drop_unpublished` — три исхода, `mark_done` до `raise`;
-  (2) `aggregator/stay_reprice.py::schedule`: окно занимается в `post_save`, до коммита: откат публикации (в вебе — новое с 33b2) или отказ брокера съедает его, повтор в те же 30 с пересчёт цены номера не ставит, догонит
+  (2) **✅ 33b3, 2026-12-23** — `aggregator/stay_reprice.py::schedule`: окно занимается в `post_save`, до коммита: откат публикации (в вебе — новое с 33b2) или отказ брокера съедает его, повтор в те же 30 с пересчёт цены номера не ставит, догонит
   ночная сверка. Перенести `cache.add` в `send`, при отказе постановки снять ключ и пробросить;
   (3) `where.py::_catalog_state` обещает «wird gerade aufgenommen (wenige Minuten)» и после отказа брокера, хотя листинг добавит ночная сверка — вместе с `33-publication-requeue`;
   (4) регистрация (старое): акция не собралась — `provision_quick_logic` не доходит до `send_confirmation`, а бот пишет «Bitte bestätigen Sie Ihre E-Mail»; сбой самого письма — без журнала;
