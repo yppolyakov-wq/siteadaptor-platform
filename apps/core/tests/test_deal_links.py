@@ -361,3 +361,27 @@ def test_deal_search_by_unit_and_job_title():
 
     stay = _stay()
     assert stay.pk in {s.pk for s in transactions._managed_queryset("stay", q="Zimmer")}
+
+
+@pytest.mark.parametrize("bad", ["/\\evil.example", "/\t/evil.example", "https://evil.example/"])
+def test_link_screen_never_leads_to_a_foreign_site(bad):
+    """32-CR: `next` — и в «Zurück», и после «Verknüpfen» — только путь своего сайта."""
+    from django.urls import reverse
+
+    from apps.core import views
+
+    stay, tenant = _stay(), _tenant_for()
+    path = f"/dashboard/verknuepfen/stay/{stay.pk}/"
+    body = views.deal_link_view(
+        _cab_req(path, data={"next": bad}, tenant=tenant), kind="stay", pk=stay.pk
+    ).content.decode()
+    assert "evil.example" not in body
+    resp = views.deal_link_view(
+        _cab_req(path, "post", {"next": bad}, tenant=tenant), kind="stay", pk=stay.pk
+    )
+    assert resp.status_code == 302 and "evil" not in resp["Location"]
+    ok = reverse("verkaeufe") + "?tab=stay"
+    resp = views.deal_link_view(
+        _cab_req(path, "post", {"next": ok}, tenant=tenant), kind="stay", pk=stay.pk
+    )
+    assert resp["Location"] == ok

@@ -6229,6 +6229,7 @@ def deal_link_view(request, kind, pk):
     from django.urls import reverse
 
     from apps.core import deal_links, sales_page, transactions
+    from apps.core.owner_login import safe_next
 
     if kind not in transactions.TRANSACTION_KINDS:
         raise Http404("unknown kind")
@@ -6236,9 +6237,9 @@ def deal_link_view(request, kind, pk):
     obj = get_object_or_404(transactions.model_for(kind), pk=pk)
     current = transactions.transaction_for(kind, obj)
     role = "anchor" if request.GET.get("role") == "anchor" else "child"
-    back = request.GET.get("next") or current.manage_url or reverse("verkaeufe")
-    if not (back.startswith("/") and not back.startswith("//")):
-        back = reverse("verkaeufe")
+    back = safe_next(
+        request, request.GET.get("next", ""), current.manage_url or reverse("verkaeufe")
+    )
 
     if request.method == "POST":
         target_kind = request.POST.get("target_kind", "")
@@ -6256,7 +6257,7 @@ def deal_link_view(request, kind, pk):
                 request,
                 _("Verknüpfen nicht möglich: eine Leistung hängt an genau einer Buchung."),
             )
-        return redirect(request.POST.get("next") or back)
+        return redirect(safe_next(request, request.POST.get("next", ""), back))
 
     q = (request.GET.get("q") or "").strip()
     candidates = []

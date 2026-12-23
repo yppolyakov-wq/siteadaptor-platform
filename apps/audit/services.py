@@ -6,7 +6,7 @@ audit_event() пишет в SHARED-схему и НИКОГДА не роняе�
 
 import logging
 
-from django.db import connection
+from django.db import connection, transaction
 
 logger = logging.getLogger("audit")
 
@@ -46,18 +46,20 @@ def audit_event(
         if schema == "public":
             schema = ""
 
-        AuditEvent.objects.create(
-            tenant_schema=schema,
-            actor_type=actor_type,
-            actor_id=actor_id,
-            actor_display=actor_display,
-            action=action,
-            resource_type=resource_type,
-            resource_id=str(resource_id),
-            changes=changes or {},
-            context=context or {},
-            diff_summary=diff_summary,
-        )
+        # 32-CR: своя точка сохранения — ошибка базы здесь не помечает на откат внешнюю транзакцию
+        with transaction.atomic():
+            AuditEvent.objects.create(
+                tenant_schema=schema,
+                actor_type=actor_type,
+                actor_id=actor_id,
+                actor_display=actor_display,
+                action=action,
+                resource_type=resource_type,
+                resource_id=str(resource_id),
+                changes=changes or {},
+                context=context or {},
+                diff_summary=diff_summary,
+            )
     except Exception:  # noqa: BLE001 — audit не критичен для запроса
         logger.exception("audit_event failed: %s", action)
         if strict:
