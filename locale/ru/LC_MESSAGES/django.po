@@ -22297,6 +22297,10 @@ msgstr "Узкая колонка"
 msgid "Wie bisher"
 msgstr "Как было"
 
+#: apps/core/page_settings.py
+msgid "Wie Seite"
+msgstr "Как страница"
+
 #: apps/core/views.py
 msgid "Auf der Website erreichbar"
 msgstr "Доступно с сайта"

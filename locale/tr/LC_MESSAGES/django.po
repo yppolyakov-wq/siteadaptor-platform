@@ -22197,6 +22197,10 @@ msgstr "Dar sütun"
 msgid "Wie bisher"
 msgstr "Öncekiyle aynı"
 
+#: apps/core/page_settings.py
+msgid "Wie Seite"
+msgstr "Sayfa ile aynı"
+
 #: apps/core/views.py
 msgid "Auf der Website erreichbar"
 msgstr "Web sitesinden erişilebilir"

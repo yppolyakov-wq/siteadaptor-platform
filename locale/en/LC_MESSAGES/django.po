@@ -22067,6 +22067,10 @@ msgstr "Narrow column"
 msgid "Wie bisher"
 msgstr "As before"
 
+#: apps/core/page_settings.py
+msgid "Wie Seite"
+msgstr "Same as page"
+
 #: apps/core/views.py
 msgid "Auf der Website erreichbar"
 msgstr "Reachable from the website"

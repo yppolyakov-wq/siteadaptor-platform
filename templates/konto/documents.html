@@ -4,7 +4,7 @@
 {% block title %}{% trans "My documents" %} — {{ request.tenant.name }}{% endblock %}
 
 {% block content %}
-<div class="max-w-2xl mx-auto">
+<div class="max-w-2xl">
   <a href="{% url 'account-home' %}" class="text-sm text-gray-500 hover:underline">← {% trans "My account" %}</a>
   <h1 class="text-2xl font-semibold mt-2 mb-1">{% trans "My documents" %}</h1>
   <p class="text-sm text-gray-600 mb-6">

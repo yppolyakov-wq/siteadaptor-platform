@@ -22283,6 +22283,10 @@ msgstr "Вузька колонка"
 msgid "Wie bisher"
 msgstr "Як було"
 
+#: apps/core/page_settings.py
+msgid "Wie Seite"
+msgstr "Як сторінка"
+
 #: apps/core/views.py
 msgid "Auf der Website erreichbar"
 msgstr "Доступно із сайту"

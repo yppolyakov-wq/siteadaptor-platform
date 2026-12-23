@@ -2109,6 +2109,35 @@ section#termine, section[id^="land-"] { scroll-margin-top: 6rem; }
 @keyframes sf-presence-ping { 75%, 100% { transform: scale(2); opacity: 0; } }
 .sf-presence-ping { animation: sf-presence-ping 1s cubic-bezier(0, 0, .2, 1) 5; }
 
+/* ── FB-34: одна ширина сайта (`siteconfig.PAGE_WIDTH_CLASSES`) ──────────────────
+   Карточка формы или подтверждения идёт от края до края шапки, а её содержимое — полоса
+   удобной ширины от левого края: поле ввода на 1500 px не тянем. */
+.sf-lane > * {
+  max-width: 42rem;
+}
+/* Свой блок стоит краями по шапке; поля внутри нужны, только когда у него есть фон, тень или
+   рамка. `:where` — чтобы отступ владельца (--sf-pad) оставался сильнее. */
+:where([style*="--sf-bg"], [style*="--sf-sh"], [data-sf-chrome], [data-sf-look="nobel"], [data-sf-look="bauhaus"]) .cb-box:where(:not([data-banner-block] > *)) {
+  padding: 1rem;
+}
+/* «Volle Breite» с фоном: полоса цвета — на весь экран, а текст в ней стоит краями по шапке. */
+.sf-band:has(.cb-box) {
+  background: var(--sf-bg);
+}
+.sf-band:has(.cb-box) .cb-box {
+  background: none;
+  box-shadow: none;
+}
+:where(body:not([data-sf-chrome])) .sf-band[style*="--sf-bg"] .cb-box {
+  padding-left: 0;
+  padding-right: 0;
+}
+/* Кнопка «Countdowns anhalten» стоит первой в `main`: баннер на весь экран поднят к шапке и
+   накрывал её, оставляя обрезанную рамку. Есть кнопка — баннер начинается под ней. */
+main:has(> [data-cd-pause]:not([hidden])) .w-screen.-mt-6 {
+  margin-top: 1rem;
+}
+
 /* M21.10: разметка страниц сайта и правовых текстов (редактор «Seiten»). Только классы
    белого списка richtext.PAGE_CLASS_SOURCE; без position/vw — пользовательский HTML не
    выходит за свою колонку. На узком экране фото не обтекается (float снят). */
@@ -2204,20 +2233,3 @@ section#termine, section[id^="land-"] { scroll-margin-top: 6rem; }
 .dark .sf-page-body .sf-lead, .dark .rich-text .sf-lead { color: #f3f4f6; }
 .dark .sf-page-body .sf-small, .dark .rich-text .sf-small { color: #9ca3af; }
 .dark .sf-page-body .sf-note, .dark .rich-text .sf-note { background: #1f2937; }
-
-/* ── FB-34: одна ширина сайта (`siteconfig.PAGE_WIDTH_CLASSES`) ──────────────────
-   Карточка формы или подтверждения идёт от края до края шапки, а её содержимое — полоса
-   удобной ширины от левого края: поле ввода на 1500 px не тянем. */
-.sf-lane > * {
-  max-width: 42rem;
-}
-/* Свой блок стоит краями по шапке; поля внутри нужны, только когда у него есть фон, тень или
-   рамка. `:where` — чтобы отступ владельца (--sf-pad) оставался сильнее. */
-:where([style*="--sf-bg"], [style*="--sf-sh"], [data-sf-chrome], [data-sf-look="nobel"], [data-sf-look="bauhaus"]) .cb-box {
-  padding: 1rem;
-}
-/* Кнопка «Countdowns anhalten» стоит первой в `main`: баннер на весь экран поднят к шапке и
-   накрывал её, оставляя обрезанную рамку. Есть кнопка — баннер начинается под ней. */
-main:has(> [data-cd-pause]:not([hidden])) .w-screen.-mt-6 {
-  margin-top: 1rem;
-}

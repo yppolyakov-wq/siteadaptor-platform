@@ -22106,6 +22106,10 @@ msgstr ""
 msgid "Wie bisher"
 msgstr ""
 
+#: apps/core/page_settings.py
+msgid "Wie Seite"
+msgstr ""
+
 #: apps/core/views.py
 msgid "Auf der Website erreichbar"
 msgstr ""

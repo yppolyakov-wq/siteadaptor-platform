@@ -297,7 +297,7 @@ GUARD_MODULES = (
     "apps/promotions/tests/test_fb31p3_promo_golden.py",
 )
 #: отпечаток трёх каталогов на верхушке M6a2 (6647907) — эталоны не переснимаются (§12.2)
-GUARD_DIGEST = "dab3cb8802659c02822cf0bf1150800ea9ed3c85ba77f9260e28a8fdeea84dd7"  # стопка 28 28b: отсчёт WCAG 2.2.2 (пауза, reduced-motion, «bis …» без JS, sr-only «Endet in») — 44 эталона fb31p3 — слово владельца 2026-12-15 (сессия 28-A3)
+GUARD_DIGEST = "4b2db6d3daca3e7025d1487a1c25ea46dda74e70db66b51f69f5bd83da95bcac"  # FB-34.1: единая ширина витрины, только классы ширины и сетки — слово владельца «Эталон меняй» 2026-12-23; ранее — стопка 28 28b: отсчёт WCAG 2.2.2 (пауза, reduced-motion, «bis …» без JS, sr-only «Endet in») — 44 эталона fb31p3 — слово владельца 2026-12-15 (сессия 28-A3)
 
 
 def _digest() -> str:

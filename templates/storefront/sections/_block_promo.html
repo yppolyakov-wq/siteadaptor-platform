@@ -6,7 +6,7 @@
 {% live_promo block.promo_pk as promo %}
 {% if promo %}
 <section class="my-8">
-  <div class="{% if b.width == 'full' %}{{ storefront_page_width }} mx-auto{% endif %}">
+  <div>
     {% comment %}SF-1.4: mystery в C-блоке прятал цену, но не размывал фото и не имел
     своего data-mystery-root (reveal фолбэком раскрывал ВСЕ mystery-цены страницы).
     Эффективный стиль = style_hint блока или стиль акции — как в _discount_display.{% endcomment %}

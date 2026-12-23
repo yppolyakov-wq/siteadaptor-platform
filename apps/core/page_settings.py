@@ -268,7 +268,7 @@ PAGE_SORT_OPTIONS = {
 }
 
 TEXT_WIDTH_OPTIONS = (
-    ("", _("Wie bisher")),
+    ("", _("Wie Seite")),
     ("narrow", _("Schmale Spalte")),
     ("wide", _("Breite Spalte")),
     ("full", _("Volle Breite")),
