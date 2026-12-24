@@ -163,6 +163,7 @@ Netto. Теперь тот же общий партиал, что у остал�
     {% if order.shipping_label %}<p class="text-sm font-medium text-gray-800" data-shipping-label>{{ order.shipping_label }}</p>{% endif %}
     {% if order.pickup_location %}<p class="text-sm text-gray-600">{{ order.pickup_location }}</p>{% endif %}
     {% if order.pickup_slot and not order.is_delivery %}<p class="text-sm font-medium text-gray-800" data-pickup-slot>🕒 {{ order.pickup_slot|date:"D d.m., H:i" }}</p>{% endif %}
+    {% if order.ready_from and order.is_delivery %}<p class="text-sm font-medium text-gray-800" data-ready-from>{% trans "Frühestens fertig" %}: {{ order.ready_from|date:"D d.m." }}</p>{% endif %}
     {% if order.is_delivery %}
       {% if order.shipping_address %}<p class="text-sm text-gray-600 whitespace-pre-line">{{ order.shipping_address }}</p>{% endif %}
       {% if order.shipping_weight_g %}<p class="text-xs text-gray-500 mt-1">{% blocktrans with g=order.shipping_weight_g %}Gewicht: {{ g }} g{% endblocktrans %}</p>{% endif %}

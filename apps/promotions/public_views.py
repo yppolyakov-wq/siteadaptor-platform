@@ -87,13 +87,25 @@ def _promo_parcel(promo, qty: int = 1):
     return _shipping.Parcel(unknown_qty=qty)
 
 
-def _pickup_ctx(request) -> dict:
+def _promo_products(promo) -> list:
+    """Товар акции — у него может быть срок заказа (FB-34.12)."""
+    product = getattr(promo, "product", None)
+    return [product] if product is not None else []
+
+
+def _pickup_ctx(request, promo=None) -> dict:
     """KA-12 E2.7: окна самовывоза для buy-box акции (опция выключена → пусто)."""
     from apps.orders import pickup_slots
 
     tenant = getattr(request, "tenant", None)
     try:
-        return pickup_slots.context(tenant) if tenant is not None else {}
+        if tenant is None:
+            return {}
+        return pickup_slots.context(
+            tenant,
+            products=_promo_products(promo),
+            secret=getattr(promo, "discount_style", "") == "mystery",
+        )
     except Exception:  # noqa: BLE001 — витрина не падает из-за окон
         return {}
 
@@ -201,7 +213,7 @@ def _detail_ctx(request, promo, form) -> dict:
         "waitlist_form": WaitlistForm(),
         # SH-24: данные выбора «Abholung | Lieferung» для общего партиала.
         **delivery_choice.context(getattr(request, "tenant", None), parcel=_promo_parcel(promo)),
-        **_pickup_ctx(request),
+        **_pickup_ctx(request, promo),
         # SH-23d: пикер способа оплаты и блок «Privat/Firma».
         **_pm_picker(getattr(request, "tenant", None)),
         "share_url": share_url,
@@ -3212,11 +3224,12 @@ def promotion_purchase(request, pk):
         messages.error(request, choice.error)
         return render(request, "storefront/promotion_detail.html", ctx)
     # KA-12 E2.7: время самовывоза — тот же разбор, что в корзине.
-    from apps.orders import pickup_slots
+    from apps.orders import pickup_slots, preorder
+    from apps.orders.services import OutOfStock as OrderOutOfStock
 
     tenant = getattr(request, "tenant", None)
     slot, slot_capacity, slot_error = pickup_slots.resolve_from_post(
-        tenant, request.POST, delivery=choice.delivery
+        tenant, request.POST, delivery=choice.delivery, products=_promo_products(promo)
     )
     if slot_error:
         if token_key:
@@ -3277,6 +3290,19 @@ def promotion_purchase(request, pk):
         if token_key:
             cache.delete(token_key)
         messages.error(request, _("Leider ausverkauft."))
+        return render(request, "storefront/promotion_detail.html", ctx)
+    except OrderOutOfStock as exc:
+        # отказ заказа, а не акции: кончился склад, день недели или срок заказа (FB-34.12)
+        if token_key:
+            cache.delete(token_key)
+        messages.error(
+            request,
+            _("Leider ausverkauft.")
+            if not getattr(exc, "first_day", None)
+            else preorder.first_day_text(
+                "" if promo.discount_style == "mystery" else exc.title, exc.first_day
+            ),
+        )
         return render(request, "storefront/promotion_detail.html", ctx)
     except pickup_slots.SlotFull:
         # purchase атомарен: лимит кампании откатился вместе с заказом.

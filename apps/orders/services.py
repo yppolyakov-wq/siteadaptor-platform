@@ -57,6 +57,14 @@ class RequestOnly(OutOfStock):
         self.pk = pk
 
 
+class TooEarly(OutOfStock):
+    """FB-34.12: товар со сроком заказа к выбранному дню не успеть."""
+
+    def __init__(self, title="", day=None):
+        super().__init__(title=title, available=0)
+        self.first_day = day
+
+
 def _check_not_request_only(products):
     for product in products:
         if getattr(product, "primary_action", "") == "request":
@@ -153,6 +161,24 @@ def _check_menu_days(norm, pickup_slot):
     for product, _variant, _qty, _options in norm:
         if not product.available_on(day):
             raise NotOnMenu(title=str(product), days=product.weekdays_label)
+
+
+def _check_lead_days(products, pickup_slot, *, delivery):
+    """FB-34.12: товар со сроком нельзя забрать раньше срока. → день, раньше которого заказ
+    не готов (для показа), или None. Доставка дня не выбирает — ей этот день только называют."""
+    from django.utils import timezone
+
+    from . import preorder
+
+    wanted = preorder.need(products)
+    if wanted is None or not wanted.lead:
+        return None
+    first = wanted.first_day()
+    if not delivery:
+        day = timezone.localtime(pickup_slot).date() if pickup_slot else timezone.localdate()
+        if day < first:
+            raise TooEarly(title=wanted.title, day=first)
+    return first
 
 
 def _reserve_stock(norm):
@@ -336,6 +362,7 @@ def create_order(
     channel="",
     shipping_snapshot=None,
     custom_answers=None,
+    composed_of=(),
 ):
     """Создать заказ из позиций со снимками цены/названия.
 
@@ -349,6 +376,9 @@ def create_order(
     product[, variant[, modifiers[, vat_rate]]]]): позиции с ЗАМОРОЖЕННОЙ
     ценой/названием (из строки, не из каталога). product/variant переданы → складской учёт как у обычных
     позиций (anti-oversell + леджер); None → свободная строка, склад не тронут.
+
+    composed_of — товары, из которых собраны свободные строки (наборы): в цену и склад не
+    идут, но их срок заказа действует (FB-34.12).
     """
     if channel == "storefront":
         # AIS W4-5d: касса витрины — гейт готовности (флаг READINESS_SELL_GATE) до любых
@@ -479,6 +509,16 @@ def create_order(
     # запрос (quote — не продажа) и на предложение владельца (offer — он сам собрал состав).
     if source_channel not in ("quote", "offer"):
         _check_menu_days(norm + custom_reserve, pickup_slot)
+    # FB-34.12: срок заказа — у продажи; запрос, предложение владельца и Anprobe его не ждут
+    ready_from = None
+    if source_channel not in ("quote", "offer") and reserve_expires_at is None:
+        from . import preorder
+
+        ready_from = _check_lead_days(
+            preorder.cart_products(norm + custom_reserve, combo_norm) + list(composed_of),
+            pickup_slot,
+            delivery=delivery,
+        )
     pickup_slots.claim(pickup_slot, pickup_capacity)
     _reserve_stock(norm + custom_reserve)
     customer = _get_or_create_customer(name=name, email=email, phone=phone)
@@ -496,6 +536,7 @@ def create_order(
         table_number=(table_number or "").strip()[:20],
         pickup_location="" if delivery else (pickup_location or "").strip()[:200],
         pickup_slot=pickup_slot,
+        ready_from=ready_from,
         source_channel=(source_channel or "")[:50],
         total=Decimal("0"),
         currency=currency,

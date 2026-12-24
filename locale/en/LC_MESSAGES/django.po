@@ -41770,6 +41770,60 @@ msgstr "Only people with the “Design website” permission can change the webs
 msgid "Das Team der Website wurde inzwischen geändert — bitte neu auswählen."
 msgstr "The website team has changed in the meantime — please choose again."
 
+#: apps/orders/preorder.py
+#, python-format
+msgid "Frühestens am %(day)s fertig."
+msgstr "Ready on %(day)s at the earliest."
+
+#: apps/orders/preorder.py
+#, python-format
+msgid "„%(item)s“ ist frühestens am %(day)s fertig."
+msgstr "“%(item)s” is ready on %(day)s at the earliest."
+
+#: apps/orders/pickup_slots.py
+#, python-format
+msgid "Am %(day)s gibt es diese Uhrzeit nicht. Möglich: %(first)s–%(last)s Uhr."
+msgstr "This time is not available on %(day)s. Possible: %(first)s–%(last)s."
+
+#: templates/storefront/_pickup_slot_choice.html
+msgid "Abholtag"
+msgstr "Pickup day"
+
+#: templates/storefront/_pickup_slot_choice.html
+msgid "Uhrzeit wählen"
+msgstr "Choose a time"
+
+#: templates/storefront/_menu_days_badge.html
+#, python-format
+msgid "%(n)s Tag vorher bestellen"
+msgid_plural "%(n)s Tage vorher bestellen"
+msgstr[0] "Order %(n)s day ahead"
+msgstr[1] "Order %(n)s days ahead"
+
+#: templates/orders/order_detail.html
+msgid "Frühestens fertig"
+msgstr "Ready at the earliest"
+
+#: templates/catalog/product_form.html
+msgid "Ohne Öffnungszeiten gibt es keine Abholtage — bitte zuerst die Öffnungszeiten eintragen."
+msgstr "Without opening hours there are no pickup days — please enter the opening hours first."
+
+#: apps/catalog/forms.py
+msgid "Vorlauf in Tagen"
+msgstr "Lead time in days"
+
+#: apps/catalog/forms.py
+msgid "So viele Tage vor der Abholung muss bestellt werden. Leer = kein Vorlauf."
+msgstr "Orders must be placed this many days before pickup. Empty = no lead time."
+
+#: apps/catalog/forms.py
+msgid "Vorbestellbar bis zu … Tagen"
+msgstr "Can be pre-ordered up to … days ahead"
+
+#: apps/catalog/forms.py
+msgid "So weit im Voraus kann abgeholt werden. Leer = wie im Geschäft eingestellt."
+msgstr "How far ahead pickup is possible. Empty = as set for the shop."
+
 #. FB-34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-fb34"
 msgstr "fb33-stack-anchor-fb34"

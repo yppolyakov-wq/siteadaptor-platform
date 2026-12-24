@@ -22,6 +22,19 @@ MSGIDS = (
     "Im Block „Team“ stehen dann die Leistungen dieser Person und ihr nächster freier Termin.",
     "Das Team der Website ändern nur Personen mit dem Recht „Website gestalten“.",
     "Das Team der Website wurde inzwischen geändert — bitte neu auswählen.",
+    # 34.12 — срок заказа у товара
+    "Frühestens am %(day)s fertig.",
+    "„%(item)s“ ist frühestens am %(day)s fertig.",
+    "Am %(day)s gibt es diese Uhrzeit nicht. Möglich: %(first)s–%(last)s Uhr.",
+    "Abholtag",
+    "Uhrzeit wählen",
+    "%(n)s Tag vorher bestellen",
+    "Frühestens fertig",
+    "Ohne Öffnungszeiten gibt es keine Abholtage — bitte zuerst die Öffnungszeiten eintragen.",
+    "Vorlauf in Tagen",
+    "So viele Tage vor der Abholung muss bestellt werden. Leer = kein Vorlauf.",
+    "Vorbestellbar bis zu … Tagen",
+    "So weit im Voraus kann abgeholt werden. Leer = wie im Geschäft eingestellt.",
 )
 
 

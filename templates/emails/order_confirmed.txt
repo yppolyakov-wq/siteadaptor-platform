@@ -3,7 +3,8 @@
 {% trans "Ihre Bestellung wurde bestätigt. Wir geben Bescheid, sobald sie abholbereit ist." %}
 
 {% trans "Abhol-Code" %}: {{ order.reference_code }}
-{% if order.pickup_slot and not order.is_delivery %}{% trans "Abholzeit" %}: {{ order.pickup_slot|date:"D d.m., H:i" }}
+{% if order.ready_from and order.is_delivery %}{% trans "Frühestens fertig" %}: {{ order.ready_from|date:"D d.m." }}
+{% endif %}{% if order.pickup_slot and not order.is_delivery %}{% trans "Abholzeit" %}: {{ order.pickup_slot|date:"D d.m., H:i" }}
 {% endif %}
 {% if problem_url %}
 {% trans "Etwas stimmt nicht? Direkter Draht zu uns:" %}

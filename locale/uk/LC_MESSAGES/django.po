@@ -42182,6 +42182,62 @@ msgstr "Команду на сайті змінюють лише люди з п�
 msgid "Das Team der Website wurde inzwischen geändert — bitte neu auswählen."
 msgstr "Команда на сайті тим часом змінилася — виберіть людину ще раз."
 
+#: apps/orders/preorder.py
+#, python-format
+msgid "Frühestens am %(day)s fertig."
+msgstr "Буде готово не раніше %(day)s."
+
+#: apps/orders/preorder.py
+#, python-format
+msgid "„%(item)s“ ist frühestens am %(day)s fertig."
+msgstr "«%(item)s» буде готово не раніше %(day)s."
+
+#: apps/orders/pickup_slots.py
+#, python-format
+msgid "Am %(day)s gibt es diese Uhrzeit nicht. Möglich: %(first)s–%(last)s Uhr."
+msgstr "%(day)s цього часу немає. Можна: %(first)s–%(last)s."
+
+#: templates/storefront/_pickup_slot_choice.html
+msgid "Abholtag"
+msgstr "День самовивозу"
+
+#: templates/storefront/_pickup_slot_choice.html
+msgid "Uhrzeit wählen"
+msgstr "Виберіть час"
+
+#: templates/storefront/_menu_days_badge.html
+#, python-format
+msgid "%(n)s Tag vorher bestellen"
+msgid_plural "%(n)s Tage vorher bestellen"
+msgstr[0] "Замовити за %(n)s день"
+msgstr[1] "Замовити за %(n)s дні"
+msgstr[2] "Замовити за %(n)s днів"
+msgstr[3] "Замовити за %(n)s дня"
+
+#: templates/orders/order_detail.html
+msgid "Frühestens fertig"
+msgstr "Готово не раніше"
+
+#: templates/catalog/product_form.html
+msgid "Ohne Öffnungszeiten gibt es keine Abholtage — bitte zuerst die Öffnungszeiten eintragen."
+msgstr "Без годин роботи днів самовивозу не буде — спершу вкажіть години роботи."
+
+#: apps/catalog/forms.py
+msgid "Vorlauf in Tagen"
+msgstr "Термін замовлення в днях"
+
+#: apps/catalog/forms.py
+msgid "So viele Tage vor der Abholung muss bestellt werden. Leer = kein Vorlauf."
+msgstr "За стільки днів до видачі треба зробити замовлення. Порожньо — терміну немає."
+
+#: apps/catalog/forms.py
+msgid "Vorbestellbar bis zu … Tagen"
+msgstr "Можна замовити наперед на … днів"
+
+#: apps/catalog/forms.py
+msgid "So weit im Voraus kann abgeholt werden. Leer = wie im Geschäft eingestellt."
+msgstr "На стільки днів наперед можна вибрати видачу. Порожньо — як у налаштуваннях магазину."
+
 #. FB-34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-fb34"
 msgstr "fb33-stack-anchor-fb34"

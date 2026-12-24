@@ -19,6 +19,8 @@ from django.utils import timezone
 
 from apps.tenants import openinghours
 
+from . import preorder
+
 
 class SlotFull(Exception):
     """Окно самовывоза заполнилось, пока покупатель оформлял заказ."""
@@ -85,8 +87,11 @@ def slots_for(tenant, now=None, cfg=None) -> list[tuple]:
     # KA-12 E4.1a: в Betriebsferien окна выдачи не предлагаются (validate отвергнет
     # выбор сам — он сверяет с этой же сеткой).
     holidays = closures.closed_days(now.date(), now.date() + timedelta(days=cfg["days"]), tenant)
+    first_day = cfg.get("first_day")  # FB-34.12: срок заказа у товара корзины
     for offset in range(cfg["days"]):  # календарные дни, начиная с сегодня
         day = (now + timedelta(days=offset)).date()
+        if first_day and day < first_day:
+            continue
         rng = hours.get(str(day.weekday()))
         if not rng or day in holidays:
             continue
@@ -202,17 +207,25 @@ def claim(slot, capacity, tenant=None) -> None:
         raise SlotFull()
 
 
-def resolve_from_post(tenant, post, *, delivery=False, optional=False, table=False):
+def resolve_from_post(tenant, post, *, delivery=False, optional=False, table=False, products=()):
     """KA-12 E2.7: общий разбор выбранного времени самовывоза (корзина, покупка по
     акции, принятие предложения). → (slot | None, capacity, error | "").
 
-    Опция выключена / доставка / заказ за столиком → (None, 0, "") — форма прежняя."""
+    Опция выключена / доставка / заказ за столиком → (None, 0, "") — форма прежняя.
+    `products` — товары корзины: их срок заказа отодвигает первый день (FB-34.12)."""
     from django.utils.translation import gettext as _
 
-    cfg = None if delivery or table else config(tenant)
+    cfg = (
+        None if delivery or table else preorder.slot_config(config(tenant), preorder.need(products))
+    )
     if not cfg:
         return None, 0, ""
     raw = post.get("pickup_slot", "")
+    day, clock = post.get("pickup_day", "").strip(), post.get("pickup_time", "").strip()
+    if not raw and day and clock and cfg["days"] > preorder.ONE_LIST_DAYS:
+        raw = f"{day}T{clock}"
+        if validate(tenant, raw, cfg=cfg) is None and (said := _day_hint(tenant, day, cfg)):
+            return None, 0, said
     slot = validate(tenant, raw, cfg=cfg)
     if slot is None and (raw or not optional):
         if not slots_for(tenant, cfg=cfg):
@@ -232,10 +245,38 @@ def resolve_from_post(tenant, post, *, delivery=False, optional=False, table=Fal
     return slot, capacity, ""
 
 
-def context(tenant, *, table=False) -> dict:
-    """Данные партиала `_pickup_slot_choice.html` (корзина/акция/предложение)."""
-    cfg = None if table else config(tenant)
-    return {
-        "pickup_slot_enabled": bool(cfg),
-        "pickup_slot_days": slots_for(tenant, cfg=cfg) if cfg else [],
-    }
+def _day_hint(tenant, raw_day, cfg) -> str:
+    """Время не из сетки выбранного дня — назвать, что в этот день возможно; дня нет — пусто."""
+    from django.utils.formats import date_format
+    from django.utils.translation import gettext as _
+
+    for day, row in slots_for(tenant, cfg=cfg):
+        if day.isoformat() == raw_day:
+            return _("Am %(day)s gibt es diese Uhrzeit nicht. Möglich: %(first)s–%(last)s Uhr.") % {
+                "day": date_format(day, "d.m."),
+                "first": timezone.localtime(row[0][0]).strftime("%H:%M"),
+                "last": timezone.localtime(row[-1][0]).strftime("%H:%M"),
+            }
+    return ""
+
+
+def context(tenant, *, table=False, products=(), secret=False) -> dict:
+    """Данные партиала `_pickup_slot_choice.html` (корзина/акция/предложение).
+    `secret` — не называть товар (акция-сюрприз)."""
+    wanted = None if table else preorder.need(products)
+    cfg = None if table else preorder.slot_config(config(tenant), wanted)
+    days = slots_for(tenant, cfg=cfg) if cfg else []
+    out = {"pickup_slot_enabled": bool(cfg), "pickup_slot_days": days}
+    if wanted is not None and wanted.lead:
+        title = "" if secret else wanted.title
+        out["preorder_text"] = preorder.first_day_text(title, wanted.first_day())
+    if wanted is not None and days and cfg["days"] > preorder.ONE_LIST_DAYS:
+        out["pickup_dates"] = [day for day, _row in days]
+        out["pickup_times"] = sorted(
+            {
+                timezone.localtime(slot).strftime("%H:%M")
+                for _day, row in days
+                for slot, _left in row
+            }
+        )
+    return out

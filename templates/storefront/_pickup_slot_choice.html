@@ -2,7 +2,25 @@
 {% comment %}KA-W1: время самовывоза. Один <select> с группами по дням — работает без JS.
 Без required (обязательность — aria-required, 22f2): скрытое при «Lieferung» обязательное поле молча отменяло бы отправку
 формы (класс X6-6); обязательность проверяет сервер.{% endcomment %}
-{% if pickup_slot_enabled %}
+{% if preorder_text %}<p class="text-sm rounded-lg bg-amber-50 border border-amber-200 text-amber-900 px-3 py-2" data-preorder-first-day>{{ preorder_text }}</p>{% endif %}{% if pickup_dates %}{% comment %}FB-34.12: выдача дальше двух недель — день и время двумя полями (один список был бы на тысячу строк); без JS,
+сочетание проверяет сервер (`pickup_slots.resolve_from_post`).{% endcomment %}
+  <div id="pickup-slot" class="grid grid-cols-2 gap-3{% if delivery_enabled %} border-t border-gray-100 pt-4{% endif %}">
+    <div>
+      <label class="block text-sm font-medium mb-1" for="id_pickup_day">{% trans "Abholtag" %}{% if not quote_cart %} {% include "storefront/_required_mark.html" %}{% endif %}</label>
+      <select id="id_pickup_day" name="pickup_day"{% if not quote_cart %} aria-required="true"{% endif %} class="w-full rounded-lg border border-gray-300 px-3 py-2">
+        <option value="">{% trans "Tag wählen" %}</option>
+        {% for day in pickup_dates %}{% with iso=day|date:"Y-m-d" %}<option value="{{ iso }}"{% if checkout_input.pickup_day == iso %} selected{% endif %}>{{ day|date:"D, d.m.Y" }}</option>{% endwith %}{% endfor %}
+      </select>
+    </div>
+    <div>
+      <label class="block text-sm font-medium mb-1" for="id_pickup_time">{% trans "Uhrzeit" %}{% if not quote_cart %} {% include "storefront/_required_mark.html" %}{% endif %}</label>
+      <select id="id_pickup_time" name="pickup_time"{% if not quote_cart %} aria-required="true"{% endif %} class="w-full rounded-lg border border-gray-300 px-3 py-2">
+        <option value="">{% trans "Uhrzeit wählen" %}</option>
+        {% for t in pickup_times %}<option value="{{ t }}"{% if checkout_input.pickup_time == t %} selected{% endif %}>{{ t }}</option>{% endfor %}
+      </select>
+    </div>
+  </div>
+{% elif pickup_slot_enabled %}
   <div id="pickup-slot" class="{% if delivery_enabled %}border-t border-gray-100 pt-4{% endif %}">
     <label class="block text-sm font-medium mb-1" for="id_pickup_slot">🕒 {% trans "Abholzeit" %}{% if not quote_cart %}{% if pickup_slot_days %} {% include "storefront/_required_mark.html" %}{% endif %}{% endif %}</label>
     {% if pickup_slot_days %}

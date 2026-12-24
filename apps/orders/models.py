@@ -72,6 +72,8 @@ class Order(TimestampedModel):
     status = models.CharField(max_length=20, choices=STATUSES, default=STATUS_NEW)
     # Желаемое время самовывоза (свободный выбор клиента); слоты/календарь — D3.
     pickup_slot = models.DateTimeField(null=True, blank=True)
+    # FB-34.12: товар со сроком заказа — раньше этого дня заказ не готов (снимок при создании)
+    ready_from = models.DateField(null=True, blank=True)
     note = models.TextField(blank=True)
     # FB-33 M2i-2: ответы на свои вопросы оформления (M2i-4) — снимок {id: {label, value}};
     # ПДн клиента — зашифровано, стирается по DSGVO

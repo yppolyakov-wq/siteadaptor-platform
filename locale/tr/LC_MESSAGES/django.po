@@ -41917,6 +41917,60 @@ msgstr "Web sitesinin ekibini yalnızca “Web sitesi tasarımı” yetkisi olan
 msgid "Das Team der Website wurde inzwischen geändert — bitte neu auswählen."
 msgstr "Web sitesinin ekibi bu arada değişti — lütfen yeniden seçin."
 
+#: apps/orders/preorder.py
+#, python-format
+msgid "Frühestens am %(day)s fertig."
+msgstr "En erken %(day)s tarihinde hazır olur."
+
+#: apps/orders/preorder.py
+#, python-format
+msgid "„%(item)s“ ist frühestens am %(day)s fertig."
+msgstr "“%(item)s” en erken %(day)s tarihinde hazır olur."
+
+#: apps/orders/pickup_slots.py
+#, python-format
+msgid "Am %(day)s gibt es diese Uhrzeit nicht. Möglich: %(first)s–%(last)s Uhr."
+msgstr "%(day)s tarihinde bu saat yok. Mümkün: %(first)s–%(last)s."
+
+#: templates/storefront/_pickup_slot_choice.html
+msgid "Abholtag"
+msgstr "Teslim alma günü"
+
+#: templates/storefront/_pickup_slot_choice.html
+msgid "Uhrzeit wählen"
+msgstr "Saat seçin"
+
+#: templates/storefront/_menu_days_badge.html
+#, python-format
+msgid "%(n)s Tag vorher bestellen"
+msgid_plural "%(n)s Tage vorher bestellen"
+msgstr[0] "%(n)s gün önceden sipariş verin"
+msgstr[1] "%(n)s gün önceden sipariş verin"
+
+#: templates/orders/order_detail.html
+msgid "Frühestens fertig"
+msgstr "En erken hazır"
+
+#: templates/catalog/product_form.html
+msgid "Ohne Öffnungszeiten gibt es keine Abholtage — bitte zuerst die Öffnungszeiten eintragen."
+msgstr "Çalışma saatleri olmadan teslim alma günü olmaz — lütfen önce çalışma saatlerini girin."
+
+#: apps/catalog/forms.py
+msgid "Vorlauf in Tagen"
+msgstr "Hazırlık süresi (gün)"
+
+#: apps/catalog/forms.py
+msgid "So viele Tage vor der Abholung muss bestellt werden. Leer = kein Vorlauf."
+msgstr "Teslim almadan bu kadar gün önce sipariş verilmelidir. Boş = süre yok."
+
+#: apps/catalog/forms.py
+msgid "Vorbestellbar bis zu … Tagen"
+msgstr "En fazla … gün önceden sipariş edilebilir"
+
+#: apps/catalog/forms.py
+msgid "So weit im Voraus kann abgeholt werden. Leer = wie im Geschäft eingestellt."
+msgstr "Teslim alma en fazla bu kadar önceden planlanabilir. Boş = mağaza ayarı."
+
 #. FB-34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-fb34"
 msgstr "fb33-stack-anchor-fb34"

@@ -934,6 +934,7 @@ FB-33 стопка 20 (после выката, 2026-12-05):
 - apps/orders/editing.py — правка состава/скидки/доставки/клиента заказа тем же складским движком, что создание/отмена.
 - `apps/orders/offers.py` — Sofort-Angebot (LS-3)
 - `apps/orders/pickup_slots.py` — окна и ёмкость самовывоза.
+- `apps/orders/preorder.py` — срок заказа у товара (`Product.order_lead_days`, `order_ahead_days`): `need` — самый строгий товар корзины, `slot_config` — окна с первым днём и горизонтом, `first_day_text` — текст отказа; отказ до списаний — `services.TooEarly`, `Order.ready_from` — «не раньше» для доставки (FB-34.12).
 - apps/orders/shipping_admin.py — единственный писатель способов доставки (под advisory-блокировкой, SHP).
 - apps/orders/totals.py — итоги заказа (брутто → НДС, скидка, доставка, §19).
 - `apps/orders/public_views.py` `checkout` (FB-33 M2i-34) — `form_spec.missing` до расчёта и брони склада; `_refused` возвращает введённое и ответы; `_checkout_fields` — контекст формы (None без настройки).

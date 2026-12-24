@@ -13,6 +13,7 @@ from apps.core import card_forms
 from apps.core.archetypes import FOOD_BUSINESS_TYPES
 from apps.core.form_fields import MoneyField
 from apps.core.i18n_input import DynamicI18nFormMixin, OverlayI18nFormMixin
+from apps.orders.preorder import MAX_AHEAD_DAYS, MAX_LEAD_DAYS
 
 from .food import ADDITIVES, ALLERGENS, COURSES, DIETS
 from .models import Category, Product
@@ -311,6 +312,24 @@ class ProductForm(OverlayI18nFormMixin, DynamicI18nFormMixin, forms.ModelForm):
         widget=forms.CheckboxSelectMultiple,
         help_text=_("Leer lassen = jeden Tag auf der Karte."),
     )
+    # FB-34.12: срок заказа и горизонт — `apps/orders/preorder.py`. Поля не модельные: пишет
+    # их `save` по сентинелу, форма без блока «Vorbestellung» срок не стирает
+    order_lead_days = forms.IntegerField(
+        label=_("Vorlauf in Tagen"),
+        required=False,
+        min_value=0,
+        max_value=MAX_LEAD_DAYS,
+        widget=forms.TextInput(attrs={"inputmode": "numeric"}),
+        help_text=_("So viele Tage vor der Abholung muss bestellt werden. Leer = kein Vorlauf."),
+    )
+    order_ahead_days = forms.IntegerField(
+        label=_("Vorbestellbar bis zu … Tagen"),
+        required=False,
+        min_value=1,
+        max_value=MAX_AHEAD_DAYS,
+        widget=forms.TextInput(attrs={"inputmode": "numeric"}),
+        help_text=_("So weit im Voraus kann abgeholt werden. Leer = wie im Geschäft eingestellt."),
+    )
 
     class Meta:
         model = Product
@@ -520,6 +539,8 @@ class ProductForm(OverlayI18nFormMixin, DynamicI18nFormMixin, forms.ModelForm):
             choices=[("", _("— kein Gang —"))] + list(COURSES),
             help_text=_("Für Menü-Baukasten und Speisekarte: Vorspeise, Hauptgericht …"),
         )
+        self.fields["order_lead_days"].initial = self.instance.order_lead_days or None
+        self.fields["order_ahead_days"].initial = self.instance.order_ahead_days
         if self.instance and self.instance.pk:
             self.fields["allergens"].initial = list(self.instance.allergens or [])
             self.fields["additives"].initial = list(self.instance.additives or [])
@@ -555,6 +576,8 @@ class ProductForm(OverlayI18nFormMixin, DynamicI18nFormMixin, forms.ModelForm):
                 "additives",
                 "diets",
                 "available_weekdays",
+                "order_lead_days",
+                "order_ahead_days",
                 "origin",
                 "ingredients",
                 "material",
@@ -662,6 +685,9 @@ class ProductForm(OverlayI18nFormMixin, DynamicI18nFormMixin, forms.ModelForm):
         if "weekdays_present" in self.data:
             days = sorted({int(d) for d in self.cleaned_data.get("available_weekdays") or []})
             product.available_weekdays = days if len(days) < 7 else []
+        if "preorder_present" in self.data:
+            product.order_lead_days = self.cleaned_data.get("order_lead_days") or 0
+            product.order_ahead_days = self.cleaned_data.get("order_ahead_days")
         if commit:
             product.save()
         return product

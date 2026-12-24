@@ -21,7 +21,7 @@ from apps.catalog.combos import combo_labels
 from apps.core import closures, page_settings, ratelimit, readiness
 from apps.core.storefront_state import orders_active
 
-from . import delivery_choice, pickup_slots, shipping
+from . import delivery_choice, pickup_slots, preorder, shipping
 from . import payments as order_payments
 from .models import Offer, Order
 from .services import EmptyOrder, OutOfStock, create_order
@@ -1080,7 +1080,13 @@ def cart_view(request):
 
     ctx["attr"] = attribution.context(request)  # В5 V5-5: канал корзины → поля чекаута
     # KA-W1: окна самовывоза (опция выключена или заказ за столиком → пусто).
-    ctx.update(pickup_slots.context(tenant, table=bool(request.session.get("table"))))
+    ctx.update(
+        pickup_slots.context(
+            tenant,
+            table=bool(request.session.get("table")),
+            products=preorder.cart_products(items, _combo_items(request), _pool_items(request)),
+        )
+    )
     # FB-33 M2i (ревью): введённое до ошибки оформления — один раз в поля формы
     kept = request.session.pop(CHECKOUT_INPUT_KEY, None)
     if isinstance(kept, dict):
@@ -1099,8 +1105,10 @@ def cart_view(request):
     ctx["checkout_req_count"] = _checkout_req_count(
         ctx["checkout_ff"],
         table=bool(request.session.get("table")),
-        abholzeit=bool(ctx.get("pickup_slot_enabled") and ctx.get("pickup_slot_days"))
-        and not ctx["quote_cart"],
+        # FB-34.12: день и время двумя полями — два обязательных поля
+        abholzeit=(2 if ctx.get("pickup_dates") else 1)
+        if ctx.get("pickup_slot_days") and not ctx["quote_cart"]
+        else 0,
     )
     return render(request, "storefront/cart.html", ctx)
 
@@ -1132,7 +1140,7 @@ def _checkout_fields(site, *, table: bool, kept=None):
     return shown
 
 
-def _checkout_req_count(ff, *, table: bool, abholzeit: bool) -> int:
+def _checkout_req_count(ff, *, table: bool, abholzeit: int) -> int:
     """Число полей корзины с «*»: имя (не за столиком) + встроенные поля с `req` + свои вопросы
     с `req` + «Abholzeit» (`_pickup_slot_choice.html`, сервер проверяет сам). Одно значение для
     легенды `_required_legend.html` в обеих ветках формы."""
@@ -1142,7 +1150,7 @@ def _checkout_req_count(ff, *, table: bool, abholzeit: bool) -> int:
         if field is not None and field.on and field.req and not (table and key != "note"):
             count += 1
     count += sum(1 for q in (ff or {}).get("custom", ()) if q.get("req"))
-    return count + (1 if abholzeit else 0)
+    return count + int(abholzeit)
 
 
 def _payment_due(tenant, method):
@@ -1191,6 +1199,9 @@ def _keep_checkout_input(request, questions=(), err_fields=()) -> None:
     }
     if answers:
         kept["answers"] = answers
+    for key in ("pickup_day", "pickup_time"):  # FB-34.12: день и время отдельными полями
+        if request.POST.get(key):
+            kept[key] = request.POST[key][:20]
     # 29f: порядок формы — встроенные поля, затем свои вопросы (только текущие вопросы формы)
     err = [k for k in CHECKOUT_ERR_FIELDS if k in set(err_fields)]
     err += [q["id"] for q in questions if q["id"] in set(err_fields)]
@@ -1350,10 +1361,11 @@ def checkout(request):
         delivery=delivery,
         optional=bool((tenant.site_config or {}).get("quote_cart")),
         table=bool(request.session.get("table")),
+        products=preorder.cart_products(items, combo_items, pool_items),
     )
     if slot_error:
         messages.error(request, slot_error)
-        return redirect("storefront-cart")
+        return _refused(request, form_questions)
     if pickup_slot is None and not (tenant.site_config or {}).get("quote_cart"):
         # KA-12 О-3 (корзина-запрос MEN-9 — это Anfrage, она в каникулы работает): в Betriebsferien заказ «как можно скорее» некому выдать; время
         # из сетки — можно (сетка дни закрытия уже исключает).
@@ -1487,6 +1499,7 @@ def checkout(request):
             custom_answers=form_answers.answers_for_deal(
                 form_questions, request.POST, kind="order", next_id=form_next_id
             ),
+            composed_of=preorder.cart_products(pools=pool_items),
         )
     except readiness.SellBlocked:
         messages.error(request, readiness.NEUTRAL_MESSAGE)  # корзина остаётся в сессии
@@ -1527,6 +1540,9 @@ def checkout(request):
                 _("„%(item)s“ ist nur auf Anfrage erhältlich — bitte fragen Sie bei uns an.")
                 % {"item": exc.title},
             )
+            return _refused(request, form_questions)
+        if getattr(exc, "first_day", None):  # FB-34.12: срок заказа не соблюдён
+            messages.error(request, preorder.first_day_text(exc.title, exc.first_day))
             return _refused(request, form_questions)
         if getattr(exc, "days", ""):  # KA-12 GA-9: Tageskarte — блюдо не в день выдачи
             messages.error(

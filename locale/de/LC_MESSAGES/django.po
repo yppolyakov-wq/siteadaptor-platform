@@ -41857,6 +41857,60 @@ msgstr "Das Team der Website ändern nur Personen mit dem Recht „Website gesta
 msgid "Das Team der Website wurde inzwischen geändert — bitte neu auswählen."
 msgstr "Das Team der Website wurde inzwischen geändert — bitte neu auswählen."
 
+#: apps/orders/preorder.py
+#, python-format
+msgid "Frühestens am %(day)s fertig."
+msgstr "Frühestens am %(day)s fertig."
+
+#: apps/orders/preorder.py
+#, python-format
+msgid "„%(item)s“ ist frühestens am %(day)s fertig."
+msgstr "„%(item)s“ ist frühestens am %(day)s fertig."
+
+#: apps/orders/pickup_slots.py
+#, python-format
+msgid "Am %(day)s gibt es diese Uhrzeit nicht. Möglich: %(first)s–%(last)s Uhr."
+msgstr "Am %(day)s gibt es diese Uhrzeit nicht. Möglich: %(first)s–%(last)s Uhr."
+
+#: templates/storefront/_pickup_slot_choice.html
+msgid "Abholtag"
+msgstr "Abholtag"
+
+#: templates/storefront/_pickup_slot_choice.html
+msgid "Uhrzeit wählen"
+msgstr "Uhrzeit wählen"
+
+#: templates/storefront/_menu_days_badge.html
+#, python-format
+msgid "%(n)s Tag vorher bestellen"
+msgid_plural "%(n)s Tage vorher bestellen"
+msgstr[0] "%(n)s Tag vorher bestellen"
+msgstr[1] "%(n)s Tage vorher bestellen"
+
+#: templates/orders/order_detail.html
+msgid "Frühestens fertig"
+msgstr "Frühestens fertig"
+
+#: templates/catalog/product_form.html
+msgid "Ohne Öffnungszeiten gibt es keine Abholtage — bitte zuerst die Öffnungszeiten eintragen."
+msgstr "Ohne Öffnungszeiten gibt es keine Abholtage — bitte zuerst die Öffnungszeiten eintragen."
+
+#: apps/catalog/forms.py
+msgid "Vorlauf in Tagen"
+msgstr "Vorlauf in Tagen"
+
+#: apps/catalog/forms.py
+msgid "So viele Tage vor der Abholung muss bestellt werden. Leer = kein Vorlauf."
+msgstr "So viele Tage vor der Abholung muss bestellt werden. Leer = kein Vorlauf."
+
+#: apps/catalog/forms.py
+msgid "Vorbestellbar bis zu … Tagen"
+msgstr "Vorbestellbar bis zu … Tagen"
+
+#: apps/catalog/forms.py
+msgid "So weit im Voraus kann abgeholt werden. Leer = wie im Geschäft eingestellt."
+msgstr "So weit im Voraus kann abgeholt werden. Leer = wie im Geschäft eingestellt."
+
 #. FB-34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-fb34"
 msgstr "fb33-stack-anchor-fb34"
