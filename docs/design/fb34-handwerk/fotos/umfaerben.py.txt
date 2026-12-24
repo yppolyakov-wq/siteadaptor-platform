@@ -1,0 +1,77 @@
+# Macht aus EINEM Foto die Stände "vorher", "gespachtelt", "grundiert", "erster Anstrich", "nachher" (nur fürs Mockup, siehe QUELLEN.md).
+# Start: cp umfaerben.py.txt /tmp/u.py && uv run --no-project --with numpy --with pillow python /tmp/u.py
+import numpy as np
+from PIL import Image, ImageDraw, ImageFilter
+R = "/home/user/siteadaptor-platform"; Z = R + "/docs/design/fb34-handwerk/fotos/"
+def lade(n): return Image.open(f"{R}/static/demo/photos/{n}.webp").convert("RGB")
+def poly(size, ps, weg=()):
+    m = Image.new("L", size, 0); d = ImageDraw.Draw(m)
+    for p in ps: d.polygon(p, fill=255)
+    for p in weg: d.polygon(p, fill=0)
+    return np.asarray(m.filter(ImageFilter.GaussianBlur(.7)), float) / 255
+def rausch(h, w, s, k): # weiche Flecken 0..1
+    g = np.random.default_rng(k).random((max(2, h // s), max(2, w // s))) * 255
+    return np.asarray(Image.fromarray(g.astype("uint8")).resize((w, h), Image.BICUBIC), float) / 255
+def farbe(a, maske, c, ref):
+    lum = a.mean(2, keepdims=True) / ref
+    z = np.clip(lum * np.array(c, float), 0, 255)
+    return a * (1 - maske[..., None]) + z * maske[..., None]
+def flecken(size, xs, r=2):
+    """Spachtelzüge: kurze breite Striche einer Kelle, leicht gedreht."""
+    m = Image.new("L", size, 0); g = np.random.default_rng(4)
+    for x, y, b, h in xs:
+        k = Image.new("L", size, 0); d = ImageDraw.Draw(k)
+        for i in range(4):
+            u, v = g.normal(0, .16, 2); l = g.uniform(.6, 1)
+            d.rounded_rectangle((x + u * b - l * b / 2, y + (i - 1.5) * h / 4 + v * h * .3 - h / 7, x + u * b + l * b / 2, y + (i - 1.5) * h / 4 + v * h * .3 + h / 7), 3, fill=int(g.uniform(170, 235)))
+        k = k.rotate(g.uniform(-24, 24), center=(x, y), resample=Image.BICUBIC); m = Image.fromarray(np.maximum(np.asarray(m), np.asarray(k)))
+    return np.asarray(m.filter(ImageFilter.GaussianBlur(r / 2)), float) / 255
+def risse(size, linien):
+    m = Image.new("L", size, 0); d = ImageDraw.Draw(m); g = np.random.default_rng(8)
+    for x, y, dx, dy, n in linien:
+        p = [(x, y)]
+        for _ in range(n): p.append((p[-1][0] + dx + g.normal(0, 3), p[-1][1] + dy + g.normal(0, 3)))
+        d.line(p, fill=150, width=1)
+    return np.asarray(m.filter(ImageFilter.GaussianBlur(.5)), float) / 255
+def sichern(a, n, box=None):
+    im = Image.fromarray(np.clip(a, 0, 255).astype("uint8"))
+    im = im.crop(box) if box else im
+    im = im.resize((im.width * 2, im.height * 2), Image.LANCZOS) if im.width < 700 else im
+    im.save(Z + n + ".webp", quality=90)
+def staende(name, foto, alle, akzent, ref, alt, c1, c2, spots, bilder, spalten, box=None, AL=.09, bahn=38):
+    im = lade(foto); a = np.asarray(im, float); h, w = a.shape[:2]
+    alt_f = rausch(h, w, 90, 1)[..., None]; fein = rausch(h, w, 14, 2)[..., None]
+    v = farbe(a, alle, alt, ref); M = alle[..., None]
+    v = v * (1 - M * (AL * alt_f + .03 * fein))
+    for b in bilder: # helle Rechtecke, wo Bilder hingen
+        q = poly((w, h), [[(b[0], b[1]), (b[2], b[1]), (b[2], b[3]), (b[0], b[3])]])[..., None] * M; v = v * (1 + .09 * q)
+    ri = risse((w, h), spalten)[..., None] * M; sp = flecken((w, h), spots)[..., None] * M
+    lum = np.clip(a.mean(2, keepdims=True) / ref, 0, 1.1)
+    vorher = v * (1 - .5 * ri)
+    spachtel = v * (1 - sp) + np.clip(lum * np.array([246, 244, 239.]), 0, 255) * sp
+    grund = farbe(a, alle, (243, 241, 236), ref) * (1 - M * .035 * alt_f)
+    fertig = farbe(farbe(a, alle, c1, ref), akzent, c2, ref)
+    g = np.random.default_rng(6); x = np.arange(w); st = .62 + .3 * np.repeat(g.random(w // bahn + 2), bahn)[:w]
+    deck = np.clip(st[None, :] + .16 * rausch(h, w, 40, 5), 0, 1)[..., None]; A = akzent[..., None]
+    erst = grund * (1 - A * deck) + fertig * A * deck
+    for n, x in (("vorher", vorher), ("spachtel", spachtel), ("grund", grund), ("erst", erst), ("nachher", fertig)): sichern(x, f"{name}-{n}", box)
+# 1 Kursraum
+im = lade("yoga-studio"); a = np.asarray(im, float); W, H = im.size
+hell = np.asarray(Image.fromarray(((a.max(2) - a.min(2) < 40) & (a.mean(2) > 96)).astype("uint8") * 255).filter(ImageFilter.MedianFilter(5)).filter(ImageFilter.GaussianBlur(.8)), float) / 255
+rueck = poly((W, H), [[(309, 101), (1067, 99), (1067, 493), (309, 493)]], [[(490, 199), (869, 199), (869, 398), (490, 398)]]) * hell
+links = poly((W, H), [[(0, 0), (172, 0), (309, 101), (309, 494), (196, 520), (133, 540), (133, 0)], [(0, 0), (45, 0), (45, 480), (0, 480)], [(45, 0), (133, 0), (133, 540), (92, 545), (45, 480)]]) * hell
+rechts = poly((W, H), [[(1067, 99), (1208, 0), (1344, 0), (1344, 552), (1067, 496)]], [[(1238, 136), (1344, 92), (1344, 408), (1234, 404)], [(1222, 433), (1344, 440), (1344, 560), (1222, 535)], [(1114, 473), (1134, 473), (1134, 494), (1114, 494)]]) * hell
+staende("kursraum", "yoga-studio", np.clip(rueck + links + rechts, 0, 1), rueck, 205, (226, 214, 184), (238, 233, 224), (196, 112, 84),
+        [(400, 210, 60, 40), (960, 180, 70, 46), (930, 330, 44, 60), (420, 350, 50, 34), (700, 150, 90, 26), (225, 240, 40, 70), (1150, 260, 46, 60), (1010, 430, 60, 26)],
+        [(350, 160, 440, 280), (900, 210, 1010, 300)], [(500, 199, -9, -7, 9), (866, 398, 9, 6, 9), (640, 100, 5, 9, 9), (250, 90, -3, 11, 14)], (0, 0, 1344, 534))
+# 2 Wohnzimmer
+im = lade("painted-wall"); a = np.asarray(im, float); W, H = im.size
+rg, gb = a[..., 0] - a[..., 1], a[..., 1] - a[..., 2]; xx = np.arange(W)[None, :].repeat(H, 0); yy = np.arange(H)[:, None].repeat(W, 1)
+gelb = (a[..., 0] > 165) & (gb > 22) & (rg > -4) & (rg < np.where(xx < 82, 78, np.where(yy > 290, 40, 48))) & ((gb < 118) | (xx < 82))
+gelb = np.asarray(Image.fromarray(gelb.astype("uint8") * 255).filter(ImageFilter.MedianFilter(5)).filter(ImageFilter.GaussianBlur(.8)), float) / 255
+wand = poly((W, H), [[(20, 0), (576, 0), (576, 364), (22, 364)]], [[(172, 312), (246, 312), (246, 366), (172, 366)], [(326, 356), (390, 356), (390, 366), (326, 366)], [(420, 318), (490, 296), (490, 366), (420, 366)]]) * gelb
+staende("wohnzimmer", "painted-wall", wand, wand, 200, (203, 200, 190), (243, 240, 232), (132, 158, 146), [(200, 90, 50, 30), (420, 130, 60, 40), (330, 240, 40, 30), (520, 220, 30, 40), (120, 60, 30, 24)], [(250, 60, 380, 160)], [(300, 0, 3, 9, 12), (470, 40, 6, 5, 9)], (24, 0, 576, 288))
+# 3 Schlafzimmer
+im = lade("kids-room"); a = np.asarray(im, float); W, H = im.size
+wand = poly((W, H), [[(107, 88), (419, 88), (416, 235), (107, 235)]])
+staende("schlafzimmer", "kids-room", wand, wand, 208, (226, 216, 196), (240, 238, 232), (128, 146, 160), [(180, 130, 40, 26), (330, 120, 46, 24), (260, 200, 40, 20), (390, 190, 22, 34)], [(210, 118, 300, 178)], [(150, 88, 3, 7, 9), (380, 230, 3, -8, 6)], (0, 40, 576, 400))
