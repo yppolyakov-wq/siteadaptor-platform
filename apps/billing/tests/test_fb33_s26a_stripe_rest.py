@@ -18,6 +18,7 @@ import pytest
 
 from apps.billing import webhooks
 from apps.billing.state_machine import ACTIVE, PAST_DUE
+from apps.billing.tests.platform_fake import patch_subscriptions, sub
 from apps.tenants.tests.factories import TenantFactory
 
 CONNECT = Path(__file__).resolve().parents[1] / "connect.py"
@@ -51,53 +52,36 @@ def test_order_checkout_without_session_id_warns(caplog):
 
 
 @pytest.mark.django_db
-def test_subscription_updated_basil_period_end_in_items():
+def test_subscription_updated_basil_period_end_in_items(monkeypatch):
     tenant = TenantFactory(subscription_status=PAST_DUE, stripe_customer_id="cus_b")
-    webhooks.handle_event(
-        "customer.subscription.updated",
-        {
-            "customer": "cus_b",
-            "status": "active",
-            "items": {
-                "data": [
-                    {"current_period_end": 1893456000},
-                    {"current_period_end": 1893542400},
-                ]
-            },
-        },
-    )
+    items = {"data": [{"current_period_end": 1893456000}, {"current_period_end": 1893542400}]}
+    patch_subscriptions(monkeypatch, cus_b=[sub("active", items=items)])
+    webhooks.handle_event("customer.subscription.updated", {"customer": "cus_b"})
     tenant.refresh_from_db()
     assert tenant.subscription_status == ACTIVE
     assert tenant.subscription_ends_at == datetime.fromtimestamp(1893542400, tz=UTC)
 
 
 @pytest.mark.django_db
-def test_subscription_updated_top_level_period_end_wins():
+def test_subscription_updated_top_level_period_end_wins(monkeypatch):
     tenant = TenantFactory(subscription_status=PAST_DUE, stripe_customer_id="cus_c")
-    webhooks.handle_event(
-        "customer.subscription.updated",
-        {
-            "customer": "cus_c",
-            "status": "active",
-            "current_period_end": 1893456000,
-            "items": {"data": [{"current_period_end": 1893542400}]},
-        },
-    )
+    items = {"data": [{"current_period_end": 1893542400}]}
+    row = sub("active", current_period_end=1893456000, items=items)
+    patch_subscriptions(monkeypatch, cus_c=[row])
+    webhooks.handle_event("customer.subscription.updated", {"customer": "cus_c"})
     tenant.refresh_from_db()
     assert tenant.subscription_ends_at == datetime.fromtimestamp(1893456000, tz=UTC)
 
 
 @pytest.mark.django_db
-def test_subscription_updated_active_without_date_warns_and_keeps_date(caplog):
+def test_subscription_updated_active_without_date_warns_and_keeps_date(monkeypatch, caplog):
     old = datetime(2030, 1, 1, tzinfo=UTC)
     tenant = TenantFactory(
         subscription_status=PAST_DUE, stripe_customer_id="cus_d", subscription_ends_at=old
     )
+    patch_subscriptions(monkeypatch, cus_d=[sub("active", items={"data": [{}]})])
     with caplog.at_level(logging.WARNING, logger="billing"):
-        webhooks.handle_event(
-            "customer.subscription.updated",
-            {"customer": "cus_d", "status": "active", "items": {"data": [{}]}},
-        )
+        webhooks.handle_event("customer.subscription.updated", {"customer": "cus_d"})
     tenant.refresh_from_db()
     assert tenant.subscription_status == ACTIVE
     assert tenant.subscription_ends_at == old

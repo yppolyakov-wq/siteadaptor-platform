@@ -19,6 +19,7 @@ from apps.billing.state_machine import (
     TRIAL_EXPIRED,
     SubscriptionSM,
 )
+from apps.billing.tests.platform_fake import patch_subscriptions, sub
 from apps.core.fsm import IllegalTransition
 from apps.core.tests.test_fb33_s32abr_race import _env, _race  # noqa: F401 — фикстура
 from apps.tenants.models import Tenant
@@ -35,6 +36,12 @@ def reconciled(monkeypatch):
     calls = []
     monkeypatch.setattr(aggregator_tasks.reconcile_aggregator_schema, "delay", calls.append)
     return calls
+
+
+@pytest.fixture(autouse=True)
+def stripe_says(monkeypatch):
+    """34b: статус решает ответ Stripe; без оплаты в тесте — `customers["cus_d2"]` меняет он."""
+    return patch_subscriptions(monkeypatch, cus_d2=[sub("active")])
 
 
 def _tenant(**kw):
@@ -66,16 +73,18 @@ def test_payment_opens_the_shop_closed_while_it_waited(before, reconciled):
     assert reconciled == ["public"]
 
 
-def test_unpaid_shop_opened_while_the_pass_waited_is_closed():
+def test_unpaid_shop_opened_while_the_pass_waited_is_closed(stripe_says):
     """Обратный случай: оператор только открыл витрину, оплаты нет — приостановка её закрывает."""
+    stripe_says.customers["cus_d2"] = [sub("canceled")]
     tenant = _tenant(subscription_status=PAST_DUE, is_active=False)
     opened = _writes(tenant, is_active=True)
     assert _race(tenant, opened, lambda _t: tasks.roll_subscription_lifecycle())
     assert _state(tenant) == (SUSPENDED, False)
 
 
-def test_shop_made_active_while_the_pass_waited_stays_open():
+def test_shop_made_active_while_the_pass_waited_stays_open(stripe_says):
     """Защита: оператор поставил «оплачено» — проход не приостанавливает по старому статусу."""
+    stripe_says.customers["cus_d2"] = [sub("canceled")]
     tenant = _tenant(subscription_status=PAST_DUE, is_active=False)
     paid = _writes(tenant, subscription_status=ACTIVE, is_active=True)
     assert _race(tenant, paid, lambda _t: tasks.roll_subscription_lifecycle())

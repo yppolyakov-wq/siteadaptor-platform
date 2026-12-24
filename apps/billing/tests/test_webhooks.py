@@ -9,6 +9,7 @@ from django.test import RequestFactory
 from apps.aggregator.models import AggregatorListing
 from apps.billing import webhooks
 from apps.billing.state_machine import ACTIVE, PAST_DUE, TRIAL
+from apps.billing.tests.platform_fake import patch_subscriptions, sub
 from apps.tenants.tests.factories import TenantFactory
 
 pytestmark = pytest.mark.django_db
@@ -41,7 +42,8 @@ def test_resolve_tenant_by_client_reference_id():
     assert webhooks._tenant_from_object({"client_reference_id": str(tenant.id)}) == tenant
 
 
-def test_checkout_completed_activates():
+def test_checkout_completed_activates(monkeypatch):
+    patch_subscriptions(monkeypatch, cus_x=[sub("active")])
     tenant = TenantFactory(subscription_status=TRIAL, stripe_customer_id="cus_x")
     webhooks.handle_event(
         "checkout.session.completed", {"customer": "cus_x", "payment_status": "paid"}
@@ -50,14 +52,16 @@ def test_checkout_completed_activates():
     assert tenant.subscription_status == ACTIVE
 
 
-def test_payment_failed_marks_past_due():
+def test_payment_failed_marks_past_due(monkeypatch):
+    patch_subscriptions(monkeypatch, cus_x=[sub("past_due")])
     tenant = TenantFactory(subscription_status=ACTIVE, stripe_customer_id="cus_x")
     webhooks.handle_event("invoice.payment_failed", {"customer": "cus_x"})
     tenant.refresh_from_db()
     assert tenant.subscription_status == PAST_DUE
 
 
-def test_subscription_deleted_marks_past_due():
+def test_subscription_deleted_marks_past_due(monkeypatch):
+    patch_subscriptions(monkeypatch, cus_x=[sub("canceled")])
     tenant = TenantFactory(subscription_status=ACTIVE, stripe_customer_id="cus_x")
     webhooks.handle_event(
         "customer.subscription.deleted", {"customer": "cus_x", "status": "canceled"}
@@ -66,7 +70,8 @@ def test_subscription_deleted_marks_past_due():
     assert tenant.subscription_status == PAST_DUE
 
 
-def test_subscription_updated_active_sets_ends_at():
+def test_subscription_updated_active_sets_ends_at(monkeypatch):
+    patch_subscriptions(monkeypatch, cus_x=[sub("active", current_period_end=1893456000)])
     tenant = TenantFactory(subscription_status=PAST_DUE, stripe_customer_id="cus_x")
     webhooks.handle_event(
         "customer.subscription.updated",
@@ -158,8 +163,9 @@ def test_account_updated_unknown_account_is_noop():
     )
 
 
-def test_subscription_checkout_without_kind_still_activates():
+def test_subscription_checkout_without_kind_still_activates(monkeypatch):
     """Регрессия: подписочный checkout (без metadata.kind) активирует как раньше."""
+    patch_subscriptions(monkeypatch, cus_sub=[sub("active")])
     tenant = TenantFactory(subscription_status=TRIAL, stripe_customer_id="cus_sub")
     webhooks.handle_event(
         "checkout.session.completed",
@@ -182,6 +188,7 @@ def test_webhook_view_verifies_dispatches_and_dedupes(monkeypatch, settings):
         "data": {"object": {"customer": "cus_x", "payment_status": "paid"}},
     }
     cache.delete("stripe_evt:evt_dedup_unit")
+    fake = patch_subscriptions(monkeypatch, cus_x=[sub("active")])
     monkeypatch.setattr(stripe.Webhook, "construct_event", lambda payload, sig, secret: event)
 
     rf = RequestFactory()
@@ -208,3 +215,4 @@ def test_webhook_view_verifies_dispatches_and_dedupes(monkeypatch, settings):
     assert resp2.status_code == 200
     tenant.refresh_from_db()
     assert tenant.subscription_status == ACTIVE
+    assert fake.calls == [("list", "cus_x")], "повтор Stripe не спрашивает"

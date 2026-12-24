@@ -18,6 +18,7 @@ from apps.aggregator.models import AggregatorListing
 from apps.billing import connect, services, webhooks
 from apps.billing.plans import modules_for_tier
 from apps.billing.state_machine import ACTIVE, PAST_DUE, TRIAL
+from apps.billing.tests.platform_fake import patch_subscriptions, sub
 from apps.core.tests.test_fb33_s32abr_race import _env, _race  # noqa: F401 — фикстура
 from apps.tenants.models import Tenant
 from apps.tenants.tests.factories import TenantFactory
@@ -35,6 +36,12 @@ def reconciled(monkeypatch):
     calls = []
     monkeypatch.setattr(aggregator_tasks.reconcile_aggregator_schema, "delay", calls.append)
     return calls
+
+
+@pytest.fixture(autouse=True)
+def stripe_says(monkeypatch):
+    """34b: статус решает ответ Stripe, событие — только повод спросить."""
+    return patch_subscriptions(monkeypatch, cus_d3=[sub("active", end=ENDS)])
 
 
 def _tenant(**kw):
@@ -61,7 +68,7 @@ def _pay(_tenant=None):
 def _renew(_tenant=None):
     webhooks.handle_event(
         "customer.subscription.updated",
-        {"customer": "cus_d3", "status": "active", "current_period_end": int(ENDS.timestamp())},
+        {"customer": "cus_d3", "status": "active"},
     )
 
 
@@ -151,21 +158,25 @@ def test_caller_object_carries_the_result():
     assert tenant.subscription_ends_at == ENDS
 
 
-def test_failed_payment_counts_against_the_status_written_meanwhile():
+def test_failed_payment_counts_against_the_status_written_meanwhile(stripe_says):
+    stripe_says.customers["cus_d3"] = [sub("past_due")]
     tenant = _tenant(subscription_status=TRIAL)
     assert _race(tenant, _writes(tenant, subscription_status=ACTIVE), _payment_failed)
     assert _row(tenant).subscription_status == PAST_DUE
 
 
-def test_failed_payment_does_not_crash_when_the_status_left_active():
+def test_failed_payment_does_not_crash_when_the_status_left_active(stripe_says):
+    stripe_says.customers["cus_d3"] = [sub("past_due")]
     tenant = _tenant(subscription_status=ACTIVE)
     assert _race(tenant, _writes(tenant, subscription_status=TRIAL), _payment_failed)
     assert _row(tenant).subscription_status == TRIAL
 
 
 @pytest.mark.parametrize("event", [_renew, _payment_failed])
-def test_payment_does_not_wait_for_rows_that_reference_the_business(event):
+def test_payment_does_not_wait_for_rows_that_reference_the_business(event, stripe_says):
     """Вставка со ссылкой на бизнес держит `FOR KEY SHARE`: `FOR UPDATE` ждал бы её."""
+    if event is _payment_failed:
+        stripe_says.customers["cus_d3"] = [sub("past_due")]
     tenant = _tenant(subscription_status=TRIAL if event is _renew else ACTIVE, enabled_modules=[])
     held, done = threading.Event(), threading.Event()
 

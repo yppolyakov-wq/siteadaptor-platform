@@ -20,8 +20,9 @@ import stripe
 from django.db import connection
 from django.utils import timezone
 
-from apps.billing import connect, webhooks
+from apps.billing import connect, subscription_sync, webhooks
 from apps.billing.state_machine import ACTIVE, PAST_DUE
+from apps.billing.tests.platform_fake import patch_subscriptions, sub
 from apps.events import installments, payments
 from apps.events.models import Event, InstallmentPlan
 from apps.events.services import book_ticket
@@ -36,7 +37,7 @@ pytestmark = pytest.mark.django_db
 @pytest.mark.parametrize("raw", ["abc", 10**20, -(10**20), [1], {"x": 1}])
 def test_epoch_to_dt_garbage_is_none(raw, caplog):
     with caplog.at_level(logging.WARNING, logger="billing"):
-        assert webhooks._epoch_to_dt(raw) is None
+        assert subscription_sync._epoch_to_dt(raw) is None
     assert "current_period_end" in caplog.text
 
 
@@ -48,15 +49,14 @@ def test_epoch_to_dt_garbage_is_none(raw, caplog):
         {"items": {"data": [{"current_period_end": "1e400"}]}},
     ],
 )
-def test_subscription_updated_garbage_period_end_keeps_date(obj, caplog):
+def test_subscription_updated_garbage_period_end_keeps_date(obj, monkeypatch, caplog):
     old = datetime(2030, 1, 1, tzinfo=UTC)
     tenant = TenantFactory(
         subscription_status=PAST_DUE, stripe_customer_id="cus_g", subscription_ends_at=old
     )
+    patch_subscriptions(monkeypatch, cus_g=[sub("active", **obj)])
     with caplog.at_level(logging.WARNING, logger="billing"):
-        webhooks.handle_event(
-            "customer.subscription.updated", {"customer": "cus_g", "status": "active", **obj}
-        )
+        webhooks.handle_event("customer.subscription.updated", {"customer": "cus_g"})
     tenant.refresh_from_db()
     assert tenant.subscription_status == ACTIVE
     if "items" in obj and len(obj["items"]["data"]) == 2:
@@ -71,7 +71,9 @@ def test_subscription_updated_garbage_period_end_keeps_date(obj, caplog):
 
 
 @pytest.mark.parametrize("status", ["past_due", "unpaid"])
-def test_past_due_without_ends_at_warns(status, caplog):
+def test_past_due_without_ends_at_warns(status, monkeypatch, caplog):
+    """34b: предупреждение осталось, но отсрочка начинается — дата больше не пустая."""
+    patch_subscriptions(monkeypatch, cus_p=[sub(status)])
     tenant = TenantFactory(
         subscription_status=ACTIVE, stripe_customer_id="cus_p", subscription_ends_at=None
     )
@@ -81,10 +83,12 @@ def test_past_due_without_ends_at_warns(status, caplog):
         )
     tenant.refresh_from_db()
     assert tenant.subscription_status == PAST_DUE
+    assert tenant.subscription_ends_at is not None
     assert "subscription_ends_at" in caplog.text and str(tenant.pk) in caplog.text
 
 
-def test_past_due_with_ends_at_is_quiet(caplog):
+def test_past_due_with_ends_at_is_quiet(monkeypatch, caplog):
+    patch_subscriptions(monkeypatch, cus_q=[sub("past_due")])
     TenantFactory(
         subscription_status=ACTIVE,
         stripe_customer_id="cus_q",
