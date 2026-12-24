@@ -1,0 +1,152 @@
+exec(open("/home/user/siteadaptor-platform/docs/design/fb34-events-tours/basis.py.txt").read())
+# Wanderreisen „Höhenweg Reisen", Kempten: weiß, Gletscherblau, Wegweisergelb; Manrope + Inter. Das Höhenprofil führt durch die Seite.
+CSS = basis_css("Manrope", "manrope-latin-800", 800, "--i:#1c2c35;--m:#566872;--r:#ffd02e;--p:#e8f3f7;--bl:#1f6f91;--h:#c9e2eb;--l:#1c2c351a") + """<style>
+.b{display:inline-flex;align-items:center;justify-content:center;gap:10px;height:52px;padding:0 24px;border-radius:14px;background:var(--r);color:var(--i);font-weight:700;white-space:nowrap}.b.pa{background:var(--p)}.b.wt{background:#fff}.b.bl{background:var(--bl);color:#fff}
+.ws{position:relative;padding-right:40px;border-radius:14px 0 0 14px;clip-path:polygon(0 0,calc(100% - 20px) 0,100% 50%,calc(100% - 20px) 100%,0 100%)}
+.c{display:inline-flex;align-items:center;gap:10px;min-height:48px;padding:0 20px;border-radius:14px;background:var(--p);font-weight:650;white-space:nowrap}.c.on{background:var(--bl);color:#fff}
+a{color:var(--bl);font-weight:650;text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:2px}.lg{font-size:26px;letter-spacing:-.035em;white-space:nowrap}
+.nv{display:flex;gap:2px}.nv span{height:44px;display:flex;align-items:center;padding:0 16px;border-radius:14px;font-weight:600;white-space:nowrap}.nv .on{background:var(--h)}
+.k{border-radius:30px;padding:32px;background:var(--p)}.ft{margin-top:120px;background:var(--p);padding:64px 0 44px}.bar{display:none}.in{height:56px;border-radius:14px;background:var(--p);display:flex;align-items:center;padding:0 18px;margin-top:6px}
+.km{display:none}svg.hp{display:block;width:100%;height:auto;overflow:visible}.tg{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}.tg>div{border-radius:18px;padding:14px 16px;background:#fff;min-height:92px}.tg>div.on{background:var(--bl);color:#fff}
+.fk{display:flex;flex-wrap:wrap;gap:8px 30px}.fk b{font-size:19px}.pf{border-radius:50%;overflow:hidden;flex:none}.z{display:grid;gap:20px;align-items:center;min-height:76px;border-radius:18px;padding:12px 22px;background:var(--p)}.z.on{background:var(--bl);color:#fff}.z.on .mu{color:#fff}
+.et{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:64px;align-items:center;padding:52px 0}.ra{width:26px;height:26px;border-radius:50%;border:3px solid var(--bl);background:#fff}.on .ra{border:8px solid #fff;background:var(--bl)}
+.kl{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:18px}
+@media(max-width:500px){.km{display:block}.lg{font-size:20px}.w.fl.sp{gap:8px}.nv{overflow:hidden;padding:0 0 0 16px}.nv span{padding:0 14px;flex:none}.k{padding:22px 18px;border-radius:26px}.ft{margin-top:72px;padding:44px 0 120px}.tg{display:flex;overflow:hidden;margin-right:-16px}.tg>div{flex:0 0 132px}.et{grid-template-columns:minmax(0,1fr);gap:20px;padding:30px 0}.kl{display:flex;overflow:hidden;margin-right:-16px;gap:12px}.kl>div{flex:0 0 160px}.fk{gap:6px 20px}
+.z{grid-template-columns:26px minmax(0,1fr) auto!important;padding:14px 16px;gap:6px 14px}
+.bar{display:block;position:fixed;left:0;right:0;bottom:0;background:#fff;padding:10px 16px 14px;box-shadow:0 -8px 30px #1c2c3520;z-index:5}.bar .b{width:100%;height:56px;justify-content:space-between;padding:0 22px}}
+</style>"""
+TEL = "0831 555 01 29"
+NV = ["Alle Touren", "Termine", "Schaffe ich das?", "Packliste", "Gutscheine", "Bergführer"]
+
+
+def head(on=""):
+    n = "".join(f"<span class='{'on' if x == on else ''}'>{x}</span>" for x in NV)
+    return f"""<div class='w fl sp' style='height:88px'><div class='fl' style='gap:18px'><span class='b' style='height:50px;padding:0 20px'>{sv('m')}Menü</span><span class='lg'>Höhenweg Reisen</span></div><div class='nv de'>{n}</div><span class='sm de' style='text-align:right'><b>Beratung bis 18 Uhr</b><br><span class='mu'>{TEL}</span></span><span class='b pa mo' style='height:50px;width:50px;padding:0;flex:none'>{sv('f')}</span></div><div class='mo nv' style='padding-bottom:14px'>{n}</div>"""
+
+
+FT = f"""<div class='ft'><div class='w g g1' style='grid-template-columns:2fr 1fr 1fr 1fr'><div><span class='lg'>Höhenweg Reisen</span><p style='margin-top:10px'>Bahnhofstraße 27, 87435 Kempten<br>Mo bis Fr 9–18 Uhr<br>{TEL}</p></div><div>Alle Touren<br>Termine<br>Schaffe ich das?</div><div>Packliste<br>Gutscheine<br>Bergführer</div><div>Impressum<br>Datenschutz<br>Reisebedingungen</div></div><div class='w'><p class='sm mu' style='margin-top:36px'>Alle Preise sind Endpreise pro Person. Höhen, Strecken und Gehzeiten sind gerundet.</p></div></div>"""
+def bar(a, b): return f"<div class='bar'><span class='b'><span>{a}</span><span>{b}</span></span></div>"
+
+
+# Tage: Titel, hoch, runter, km, Stunden, Nacht, Text, Essen/Schlafen, Foto, Punkte (Anteil am Tag, Höhe)
+TA = [("Ins Tal und hinauf", 850, 50, 9, 4, "Kemptner Hütte", "Ab Oberstdorf im Bus bis ans Talende, dann gemütlich bergan. Nach der letzten Kehre steht die Hütte da.", "Lager oder Zimmer, Abendessen und Frühstück", "e-tal", [(0, 990), (.35, 1080), (.7, 1500), (1, 1844)]),
+      ("Über die Grenze", 1200, 850, 15, 7, "Memminger Hütte", "Am Mädelejoch steht man plötzlich in Tirol. Durch das Lechtal fahren wir ein Stück, danach geht es noch einmal kräftig hoch.", "Lager, Abendessen und Frühstück, Bergsee vor der Tür", "e-joch", [(0, 1844), (.1, 1973), (.42, 1114), (.6, 1430), (1, 2242)]),
+      ("Der lange Abstieg", 360, 1820, 14, 7, "Gasthof in Zams", "Morgens über die Seescharte, dann fast nur noch bergab. Stöcke mitnehmen, abends wartet eine Dusche.", "Doppelzimmer mit Bad, Frühstück", "e-abstieg", [(0, 2242), (.16, 2599), (.5, 1700), (1, 775)]),
+      ("Bahn, Alm, Gletscherblick", 1050, 1240, 13, 6, "Braunschweiger Hütte", "Die Bergbahn schenkt uns den ersten Anstieg. Mittags Kaiserschmarrn, am Nachmittag die höchste Nacht der Tour.", "Lager oder Zimmer, Abendessen und Frühstück", "e-gletscher", [(0, 775), (.09, 2208, 1), (.44, 970), (.55, 1736, 1), (1, 2759)]),
+      ("Übers Jöchl", 250, 1110, 12, 5, "Gasthof in Vent", "Der höchste Übergang bisher, oft mit Schneefeld bis in den Juli. Danach ein Panoramaweg, der kaum steigt.", "Doppelzimmer mit Bad, Frühstück", "e-panorama", [(0, 2759), (.14, 2996), (.45, 2350), (1, 1895)]),
+      ("Hinunter in den Süden", 1120, 1310, 16, 8, "Ankunft in Meran", "Der längste Tag und der schönste. Oben Eis, unten Weinberge. Der Bus bringt uns nach Meran, zurück geht es am Abend.", "Rückfahrt nach Oberstdorf inklusive", "e-sued", [(0, 1895), (.35, 2501), (.55, 3019), (1, 1711)])]
+
+
+def pfad(tage, W, H, pad=0, hmin=600, hmax=3150, breit=None):
+    """Punkte des Profils; jeder Tag so breit wie seine Kilometer. Liefert (Tagespunkte, Tagesgrenzen)."""
+    ges = breit or sum(t[3] for t in tage)
+    x, out, gr = pad, [], []
+    for t in tage:
+        b = (W - 2 * pad) * t[3] / ges
+        out.append([(x + b * a, H - (h - hmin) / (hmax - hmin) * H) for a, h, *_ in t[9]])
+        gr.append((x, x + b))
+        x += b
+    return out, gr
+
+
+def weich(p, fahrt=(), luecke=0):
+    """Weiche Linie; gefahrene Stücke (Bahn, Bus) gerade oder, mit luecke, ausgelassen."""
+    s = f"M {p[0][0]:.0f} {p[0][1]:.0f}"
+    for k, ((x0, y0), (x1, y1)) in enumerate(zip(p, p[1:]), 1):
+        if k in fahrt: s += f" {'M' if luecke else 'L'} {x1:.0f} {y1:.0f}"
+        else: s += f" C {x0 + (x1 - x0) * .45:.0f} {y0:.0f} {x1 - (x1 - x0) * .45:.0f} {y1:.0f} {x1:.0f} {y1:.0f}"
+    return s
+
+
+HT = "<path d='M-15 0v-17h30v17z' fill='#fff'/><path d='M-21-15 0-33 21-15z' fill='#1c2c35'/><path d='M-4 0v-10h8v10z' fill='#1c2c35'/>"
+def profil(tage, W, H, on=None, namen=True, breit=None, fs=17, oben=46, unten=0):
+    P, G = pfad(tage, W, H, breit=breit)
+    F = [[k for k, q in enumerate(t[9]) if len(q) > 2] for t in tage]
+    top = min(y for p in P for _, y in p) - oben
+    s = f"<svg class='hp' viewBox='0 {top:.0f} {W} {H + unten - top:.0f}' font-family='Inter' font-weight='650'>"
+    for i, (p, f) in enumerate(zip(P, F)):
+        hell = '#1f6f91' if i == on else ('#c9e2eb' if i % 2 == 0 else '#d8eaf1')
+        s += f"<path d='{weich(p, f)} L {p[-1][0]:.0f} {H} L {p[0][0]:.0f} {H} Z' fill='{hell}'/>"
+    for p, f in zip(P, F):
+        s += f"<path d='{weich(p, f, 1)}' fill='none' stroke='#1c2c35' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/>"
+        for k in f: s += f"<path d='M {p[k - 1][0]:.0f} {p[k - 1][1]:.0f} L {p[k][0]:.0f} {p[k][1]:.0f}' stroke='#1f6f91' stroke-width='4' stroke-dasharray='2 10' stroke-linecap='round'/>"
+    for i, (t, p) in enumerate(zip(tage, P)):
+        x, y = p[-1]
+        if i < len(tage) - 1: s += f"<g transform='translate({x:.0f},{y:.0f})'>{HT}</g>"
+        else: s += f"<circle cx='{x - 8:.0f}' cy='{y:.0f}' r='10' fill='#ffd02e' stroke='#1c2c35' stroke-width='5'/>"
+        if namen:
+            m = (G[i][0] + G[i][1]) / 2
+            s += f"<text x='{m:.0f}' y='{H - 44 + unten}' font-size='{fs}' text-anchor='middle' fill='{'#fff' if i == on and not unten else '#1c2c35'}'>Tag {i + 1}</text><text x='{m:.0f}' y='{H - 20 + unten}' font-size='{fs - 1}' font-weight='500' text-anchor='middle' fill='{'#fff' if i == on and not unten else '#1c2c35'}'>{t[3]} km, {t[4]} Std.</text>"
+    return s + "</svg>"
+
+
+def hm(u, d): return f"<span class='pr'>↑ {u:,} m</span> <span class='pr' style='margin-left:12px'>↓ {d:,} m</span>".replace(",", ".")
+AK = 1
+t = TA[AK]
+home = head("Alle Touren") + f"""<div style='background:linear-gradient(#fff,#f3f9fb)'><div class='w' style='padding-top:22px'><div class='g g1' style='grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:24px 60px'><div><h1 style='font-size:min(78px,11vw)'>Sechs Tage,<br>einmal über die Alpen</h1><p style='font-size:20px;margin-top:16px;max-width:640px'>Von Oberstdorf nach Meran. So sieht jeder Tag aus, Meter für Meter. Gepunktet heißt: Da fahren wir.</p></div><div class='de' style='text-align:right;padding-bottom:4px'><span class='n' style='font-size:44px'>1.090 €</span><p style='margin:2px 0 16px'>Hütten, Bergführer, Bergbahn und Rückfahrt</p><span class='b ws' style='height:60px;font-size:18px'>Termin wählen</span></div></div></div>
+<div class='de' style='margin-top:6px'>{profil(TA, 1600, 430, AK)}</div><div class='km' style='margin-top:14px;overflow:hidden'><div style='width:640px;margin-left:0'>{profil(TA, 1000, 430, AK, fs=21)}</div></div></div>
+<div class='w' style='padding-top:min(56px,8vw)'><div class='g g1' style='grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:64px;align-items:center'><div class='p' style='height:min(480px,66vw);border-radius:36px'>{im(t[8])}</div><div><span style='display:inline-block;background:var(--bl);color:#fff;font-weight:700;border-radius:12px;padding:7px 16px'>Tag 2</span><h2 style='margin:16px 0 12px'>{t[0]}</h2><p style='font-size:19px;margin-bottom:20px'>{t[6]}</p><div class='fk' style='margin-bottom:20px'><b>{hm(t[1], t[2])}</b><b>{t[4]} Stunden gehen</b></div><p><b>Nacht:</b> {t[5]}. {t[7]}.</p><p style='margin-top:20px'><a>Alle sechs Tage lesen</a></p></div></div></div>
+<div class='w sec'><div class='k' style='padding:min(48px,6vw)'><h2>Schaffe ich das?</h2><p style='margin:12px 0 28px;font-size:18px;max-width:760px'>Vergleichen Sie mit etwas, das Sie kennen. Dann wissen Sie, welche Tour passt.</p><div class='g g1' style='grid-template-columns:repeat(3,minmax(0,1fr));gap:20px'>{''.join(f"<div style='background:#fff;border-radius:22px;padding:26px'><h3>{a}</h3><p style='margin:8px 0 18px'>{b}</p><a>{c}</a></div>" for a, b, c in (("Zwei Stunden Spaziergang", "Danach ein Eis und alles ist gut. Eine Nacht oben reicht für den Anfang.", "Die erste Hüttennacht, 2 Tage"), ("Ein ganzer Tag im Mittelgebirge", "Rucksack auf, 600 Meter hoch und am nächsten Tag wieder Lust.", "Allgäuer Hüttenrunde, 4 Tage"), ("Drei Tage nacheinander, 1.000 Meter hoch", "Sie sind trittsicher und schlafen auch im Mehrbettlager.", "Einmal über die Alpen, 6 Tage")))}</div></div></div>
+<div class='w sec'><div class='g g1' style='grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:64px;align-items:center'><div><h2>Zu neunt, nie mehr</h2><p style='font-size:19px;margin:16px 0 24px'>Acht Gäste und eine Bergführerin oder ein Bergführer. Wir gehen so schnell wie der Langsamste und kehren um, wenn das Wetter es will.</p><div class='g g1' style='grid-template-columns:1fr 1fr;gap:18px 32px'><div><h3>Gepäck</h3><p class='mu'>Bis acht Kilo tragen Sie selbst. Eine Tasche bringen wir an Tag 3 und 5 ins Tal.</p></div><div><h3>Findet statt</h3><p class='mu'>Ab fünf Gästen. Spätestens 21 Tage vorher wissen Sie es sicher.</p></div></div></div><div class='p' style='height:min(440px,66vw);border-radius:36px'>{im('e-gruppe')}</div></div></div>""" + FT + bar("Termin wählen", "1.090 €")
+
+# ---- Alle Touren im selben Maßstab
+def T_(name, *roh): return [("", 0, 0, km, h, "", "", "", "", p) for km, h, p in roh]
+TO = [("Die erste Hüttennacht", "2 Tage", "leicht", "219 €", "ab 5. Juni, neun Termine", "Hinauf, schlafen, frühstücken, hinunter.", T_("", (8, 3, [(0, 900), (1, 1520)]), (8, 3, [(0, 1520), (.2, 1600), (1, 900)]))),
+      ("Von See zu See", "5 Tage", "leicht", "740 €", "ab 12. Juni, vier Termine", "Salzkammergut am Wasser entlang, Gasthöfe mit Bad, Gepäck fährt mit.", T_("", (14, 4, [(0, 710), (.5, 830), (1, 720)]), (15, 5, [(0, 720), (.4, 1010), (1, 740)]), (13, 4, [(0, 740), (.6, 860), (1, 730)]), (16, 5, [(0, 730), (.5, 1090), (1, 760)]), (10, 3, [(0, 760), (1, 720)]))),
+      ("Allgäuer Hüttenrunde", "4 Tage", "mittel", "620 €", "ab 19. Juni, sechs Termine", "Drei Hütten, ein Grat mit Aussicht und jeden Tag ein See zum Füße kühlen.", T_("", (10, 4, [(0, 820), (1, 1840)]), (11, 5, [(0, 1840), (.5, 2240), (1, 1960)]), (12, 6, [(0, 1960), (.4, 2300), (1, 1780)]), (11, 4, [(0, 1780), (1, 820)]))),
+      ("Einmal über die Alpen", "6 Tage", "anspruchsvoll", "1.090 €", "ab 26. Juni, sechs Termine", "Von Oberstdorf nach Meran, der Klassiker mit allem.", TA)]
+ST = {"leicht": 1, "mittel": 2, "anspruchsvoll": 3}
+def tour(x):
+    n, d, s, p, ter, tx, tg = x
+    km = sum(q[3] for q in tg)
+    pt = "".join(f"<i style='display:inline-block;width:14px;height:14px;border-radius:50%;margin-right:4px;background:{'var(--bl)' if i < ST[s] else 'var(--h)'}'></i>" for i in range(3))
+    P = profil(tg, 1536, 250, namen=False, breit=79)
+    Pm = profil(tg, 700, 230, namen=False, breit=79)
+    return f"""<div style='padding:34px 0 40px'><div class='g g1' style='grid-template-columns:minmax(0,1fr) auto auto;gap:14px 44px;align-items:end'><div><h2 style='font-size:min(38px,7.4vw)'>{n}</h2><p style='margin-top:6px;font-size:18px'>{tx}</p></div><div><b>{d}, {km} km</b><br><span style='white-space:nowrap'>{pt} {s}</span></div><div class='fl' style='gap:20px'><span style='line-height:1.35'><span class='n' style='font-size:28px'>{p}</span><br><span class='sm mu'>{ter}</span></span><span class='b {'ws' if s == 'anspruchsvoll' else 'pa ws'}'>Ansehen</span></div></div><div class='de' style='margin-top:8px;border-bottom:6px solid var(--h);border-radius:3px'>{P}</div><div class='km' style='margin-top:4px;border-bottom:4px solid var(--h)'>{Pm}</div></div>"""
+liste = head("Alle Touren") + f"""<div class='w' style='padding-top:22px'><h1 style='font-size:min(72px,11vw)'>Alle Touren, ein Maßstab</h1><p style='font-size:20px;margin:14px 0 24px;max-width:760px'>Je länger die Linie, desto weiter. Je höher, desto steiler. Die Häuschen sind die Nächte.</p><div class='fl' style='flex-wrap:wrap'><span class='c on'>Alle</span><span class='c'>leicht</span><span class='c'>mittel</span><span class='c'>anspruchsvoll</span><span class='c'>mit eigenem Bad</span></div>{''.join(tour(x) for x in TO)}</div>""" + FT + bar("4 Touren", "ab 219 €")
+
+# ---- Tag für Tag
+def tag(i):
+    t = TA[i]
+    seg = profil([t], 760, 250, 0, namen=False)
+    f = im(t[8]) if t[8] else ""
+    return f"""<div class='et' style='{'' if i % 2 == 0 else ''}'><div>{'<div class=p style=height:min(340px,62vw);border-radius:30px>' + f + '</div>' if i in (1, 3, 5) else '<div style="border-radius:30px;overflow:hidden;background:var(--p);padding-top:10px">' + seg + '</div>'}</div><div><div class='fl' style='gap:18px;margin-bottom:10px'><span class='n' style='font-size:min(76px,15vw);line-height:.9;color:var(--bl)'>{i + 1}</span><h2 style='font-size:min(36px,7vw)'>{t[0]}</h2></div><div class='fk' style='margin:14px 0'><b>{hm(t[1], t[2])}</b><b>{t[3]} km</b><b>{t[4]} Stunden</b></div><p style='font-size:18px;max-width:640px'>{t[6]}</p><p style='margin-top:12px'><b>{'' if i == 5 else 'Nacht: '}{t[5]}</b><br><span class='mu'>{t[7]}</span></p></div></div>"""
+tage = head("Alle Touren") + f"""<div class='w' style='padding-top:14px'><p class='fl sm' style='gap:6px;margin-bottom:14px'>{sv('l', 18)}<a>Alle Touren</a></p><div class='g g1' style='grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:20px'><h1 style='font-size:min(72px,11vw)'>Einmal über die Alpen</h1><div class='fk' style='padding-bottom:10px'><b>79 km</b><b>↑ 4.830 m</b><b>↓ 6.380 m</b><b>5 Nächte</b></div></div><div class='de' style='margin-top:-10px'>{profil(TA, 1536, 260, unten=66)}</div>
+<div class='g g1' style='grid-template-columns:minmax(0,1fr) 400px;gap:64px;align-items:start'><div>{''.join(tag(i) for i in range(6))}</div><div style='position:sticky;top:24px;padding-top:52px'><div class='k'><h3 style='font-size:26px'>Nächste Termine</h3>{''.join(f"<div class='fl sp' style='min-height:60px'><span style='line-height:1.35'><b>{a}</b><br><span class='sm mu'>{b}</span></span><span class='sm' style='font-weight:650'>{c}</span></div>" for a, b, c in (("26. Juni bis 1. Juli", "findet statt", "3 Plätze"), ("10. bis 15. Juli", "findet statt", "2 Plätze"), ("24. bis 29. Juli", "noch 2 Gäste nötig", "5 Plätze")))}<div class='fl sp' style='align-items:baseline;margin:14px 0'><span>pro Person</span><span class='n' style='font-size:40px'>1.090 €</span></div><span class='b ws' style='width:100%;height:60px;font-size:18px'>Termin wählen</span></div>
+<div style='padding:28px 32px 0'><h3>Im Preis drin</h3><p style='margin:8px 0 20px'>5 Nächte, 5 Frühstücke, 3 Abendessen, Bergführer, Bergbahn an Tag 4, alle Busse, Rückfahrt nach Oberstdorf</p><h3>Kommt dazu</h3><p style='margin-top:8px'>Mittagessen und Getränke, zusammen etwa 35 € am Tag</p></div></div></div></div>
+<div class='w' style='padding-top:40px'><h2 style='font-size:32px;margin-bottom:20px'>Leihen statt kaufen</h2><div class='kl'>{''.join(f"<div><div class='p' style='aspect-ratio:1;border-radius:20px'>{im(p, o)}</div><p style='margin-top:10px;line-height:1.35'><b>{a}</b><br><span class='pr'>{b}</span></p></div>" for a, b, p, o in (("Rucksack, 35 Liter", "24 €", "rucksack-grat-wandern", "center"), ("Stöcke, ein Paar", "12 €", "wanderstoecke-schritt-paar", "center"), ("Hüttenschlafsack", "9 €", "schlafsack-nacht-mumie", "center"), ("Trinkflasche", "zum Kaufen, 19 €", "flasche-quelle-stahl", "center"), ("Stirnlampe", "6 €", "campinglampe-docht-laterne", "center")) if a != "Stirnlampe")}</div></div>""" + FT + bar("Termin wählen", "1.090 €")
+
+# ---- Buchen
+TE = [("26. Juni bis 1. Juli", "Samstag bis Donnerstag", "findet statt", "3 Plätze", 1), ("10. bis 15. Juli", "Samstag bis Donnerstag", "findet statt", "2 Plätze", 0), ("24. bis 29. Juli", "Samstag bis Donnerstag", "noch 2 Gäste nötig", "5 Plätze", 0), ("7. bis 12. August", "Samstag bis Donnerstag", "ausgebucht", "Warteliste", 0), ("28. August bis 2. Sept.", "Samstag bis Donnerstag", "noch 4 Gäste nötig", "7 Plätze", 0)]
+def fi(a, b): return f"<div><h4>{a}</h4><div class='in'>{b}</div></div>"
+def wahl(a, b, c, on=0): return f"<div class='z {'on' if on else ''}' style='grid-template-columns:26px minmax(0,1fr) auto'><span class='ra'></span><span style='line-height:1.35'><b style='font-size:18px'>{a}</b><br><span class='sm mu'>{b}</span></span><b class='pr'>{c}</b></div>"
+buchen = head("Termine") + f"""<div class='w' style='padding-top:22px'><h1 style='font-size:min(68px,11vw);margin-bottom:34px'>Wann gehen wir los?</h1><div class='g g1' style='grid-template-columns:minmax(0,1fr) 520px;gap:64px;align-items:start'><div class='g' style='gap:50px'><div class='g' style='gap:10px'>{''.join(wahl(a, f'{b}, {c}', d, o) for a, b, c, d, o in TE)}</div>
+<div><h2 style='font-size:32px;margin-bottom:16px'>Wie möchten Sie schlafen?</h2><div class='g' style='gap:10px'>{wahl('Im Lager', 'auf drei Hütten mit bis zu zwölf Leuten, im Tal im Doppelzimmer', 'dabei', 0)}{wahl('Im Mehrbettzimmer', 'wo die Hütte eins hat, zu viert', '+ 75 €', 1)}</div></div>
+<div><h2 style='font-size:32px;margin-bottom:16px'>Wer kommt mit?</h2><div class='g g1' style='grid-template-columns:1fr 1fr;gap:18px'>{fi('Erste Person', 'Mareike Sander')}{fi('Zweite Person', 'Tobias Sander')}{fi('E-Mail', 'mareike@beispiel.de')}{fi('Handy', '0171 555 03 64')}</div><p class='mu' style='margin-top:12px'>Größe für den Leihrucksack und Essenswünsche fragen wir vier Wochen vorher.</p></div></div>
+<div><div style='border-radius:34px;overflow:hidden;background:#fff;box-shadow:0 24px 60px -20px #1c2c3550'><div style='background:var(--p);padding-top:14px'>{profil(TA, 520, 130, namen=False).replace("translate(", "scale(1) translate(")}</div><div style='padding:28px 34px 34px'><h2 style='font-size:30px'>26. Juni bis 1. Juli</h2><p style='margin:4px 0 18px'>Einmal über die Alpen, 2 Personen</p>{''.join(f"<div class='fl sp' style='padding:4px 0'><span>{a}</span><span class='pr'>{b}</span></div>" for a, b in (("2 mal Reise zu 1.090 €", "2.180 €"), ("2 mal Mehrbettzimmer", "150 €")))}<div class='fl sp' style='align-items:baseline;margin:12px 0 16px'><span class='n' style='font-size:22px'>Reisepreis</span><span class='n' style='font-size:40px'>2.330 €</span></div>
+<div class='g' style='grid-template-columns:1fr 1fr;gap:10px;margin-bottom:18px'><div class='k' style='padding:16px 18px;border-radius:18px;background:#fff5cf'><span class='sm'>heute, 20 %</span><br><b class='n' style='font-size:25px'>466 €</b></div><div class='k' style='padding:16px 18px;border-radius:18px'><span class='sm'>bis 27. Mai</span><br><b class='n' style='font-size:25px'>1.864 €</b></div></div>
+<p class='sm' style='margin-bottom:16px'>Der <a>Sicherungsschein</a> kommt vor der ersten Zahlung. Er schützt Ihr Geld, falls es uns nicht mehr geben sollte. Bitte lesen Sie vorher das <a>Formblatt zur Pauschalreise</a>.</p><span class='b' style='width:100%;height:62px;font-size:18px'>Zahlungspflichtig buchen</span><p class='sm mu' style='margin-top:14px'>Rücktritt ist jederzeit möglich. Bis 31 Tage vorher kostet er 20 %, danach steigt der Betrag, <a>zur Staffel</a>.</p></div></div></div></div></div>""" + FT + bar("Zahlungspflichtig buchen", "466 €")
+
+# ---- Bestätigung (gemeinsam für Reisen)
+PK = [("Feste Bergschuhe", "eingelaufen, knöchelhoch"), ("Regenjacke", "auch bei bester Vorhersage"), ("Hüttenschlafsack", "auf Hütten Pflicht"), ("Ausweis", "wir gehen durch drei Länder"), ("200 € bar", "oben gibt es selten Kartengeräte"), ("Blasenpflaster", "für Sie oder für Ihren Nachbarn")]
+ok = head("") + f"""<div class='w' style='padding-top:24px'><div class='g g1' style='grid-template-columns:minmax(0,1fr) 520px;gap:72px;align-items:start'><div><h1 style='font-size:min(72px,11vw)'>Wir gehen zusammen,<br>Familie Sander</h1><p style='font-size:20px;margin:18px 0 28px;max-width:640px'>Zwei Plätze sind Ihre. Reisebestätigung und Sicherungsschein liegen in Ihrem Postfach bei mareike@beispiel.de.</p><div class='fl' style='flex-wrap:wrap'><span class='b'>{sv('k')}In den Kalender</span><span class='b pa'>Unterlagen als PDF</span></div>
+<div style='padding-top:60px'><h2 style='font-size:36px;margin-bottom:22px'>In den Rucksack</h2><div class='g g1' style='grid-template-columns:1fr 1fr;gap:18px 40px'>{''.join(f"<div class='fl' style='gap:16px'><span style='width:44px;height:44px;border-radius:12px;background:var(--p);flex:none'></span><span style='line-height:1.35'><b style='font-size:18px'>{a}</b><br><span class='mu'>{b}</span></span></div>" for a, b in PK)}</div><p style='margin-top:20px'><a>Ganze Packliste zum Abhaken</a></p></div></div>
+<div class='k' style='padding:36px'><p class='mu sm'>Buchung HW-2606-041</p><h2 style='font-size:34px;margin:4px 0 22px'>26. Juni bis 1. Juli</h2>{''.join(f"<div style='display:grid;grid-template-columns:26px 1fr;gap:16px;padding-bottom:22px;position:relative'>{'' if i == 4 else '<span style=position:absolute;left:10px;top:20px;bottom:-6px;width:6px;background:var(--h)></span>'}<span style='position:relative;width:26px;height:26px;border-radius:50%;background:{'var(--bl)' if i == 0 else '#fff'};border:6px solid var(--bl)'></span><span style='line-height:1.4'><b>{a}</b><br>{b}</span></div>" for i, (a, b) in enumerate((("Heute, 9. März", "466 € Anzahlung sind da"), ("Bis 27. Mai", "1.864 € Restzahlung, wir erinnern Sie eine Woche vorher"), ("Ende Mai", "Wir fragen nach Leihsachen und Essen"), ("5. Juni", "Letzter Tag, an dem wir absagen dürften. Ihre Tour hat aber schon genug Gäste."), ("Samstag, 26. Juni, 10:30 Uhr", "Treffpunkt Bahnhof Oberstdorf, Haupteingang. Resi trägt den gelben Rucksack."))))}<div class='fl' style='gap:16px;margin-top:6px'><div class='pf' style='width:76px;height:76px'>{im('ayurveda-woman', '50% 20%')}</div><span style='line-height:1.4'><b>Resi Kohler führt Sie</b><br><span class='mu'>Bergführerin, 14 Sommer auf dieser Strecke</span></span></div></div></div></div>""" + FT
+
+# ---- Menü
+NM = NV + ["Eigene Gruppe"]
+def mt(x, m=0): return f"<div style='background:#fff;border-radius:22px;padding:18px {16 if m else 24}px 0;overflow:hidden'><div class='fl sp' style='align-items:baseline'><b style='font-size:{17 if m else 20}px'>{x[0]}</b><span class='pr'>{x[3]}</span></div><p class='sm mu'>{x[1]}, {x[2]}</p><div style='margin-top:8px'>{profil(x[6], 700, 110 if not m else 170, namen=False, breit=79)}</div></div>"
+menu_d = liste + f"""<div style='position:fixed;inset:0;background:#1c2c354d;z-index:2'></div><div style='position:fixed;z-index:3;left:16px;top:16px;bottom:16px;width:1240px;background:#fff;border-radius:34px;display:grid;grid-template-columns:410px 1fr;overflow:hidden'><div style='padding:16px 24px 32px;display:flex;flex-direction:column'><div class='fl sp' style='height:60px;margin-bottom:22px'><span class='b' style='height:50px;padding:0 20px'>{sv('x')}Schließen</span></div>{''.join(f"<div class='fl sp' style='height:66px;border-radius:16px;padding:0 20px;{'background:var(--h)' if i == 0 else ''}'><span class='n' style='font-size:28px;letter-spacing:-.03em'>{x}</span>{sv('r') if i in (0, 1, 5) else ''}</div>" for i, x in enumerate(NM))}<div style='margin-top:auto;padding:0 20px'><b>Beratung bis 18 Uhr</b><p class='mu'>{TEL}<br>Bahnhofstraße 27, 87435 Kempten</p></div></div>
+<div style='background:var(--p);padding:34px 40px;display:flex;flex-direction:column;gap:12px;overflow:hidden'><div class='fl sp' style='margin-bottom:6px'><h2 style='font-size:38px'>Touren</h2><a>Alle vergleichen</a></div>{''.join(mt(x) for x in TO)}</div></div>"""
+
+
+def menu_m(o):
+    r = ""
+    for i, x in enumerate(NM):
+        op = o and i == 0
+        r += f"<div class='fl sp' style='min-height:54px;border-radius:14px;padding:0 14px;{'background:var(--h)' if op else ''}'><span class='n' style='font-size:25px;letter-spacing:-.03em'>{x}</span>{sv('d' if op else 'r') if i in (0, 1, 5) else ''}</div>"
+        if op: r += "<div class='g' style='padding:10px;margin:8px 0;background:var(--p);border-radius:26px;gap:8px'>" + "".join(mt(x, 1) for x in TO) + "</div>"
+    return f"<div style='min-height:844px;padding:12px 16px 20px;display:flex;flex-direction:column'><div class='fl sp' style='margin-bottom:14px'><span class='b' style='height:50px;padding:0 18px'>{sv('x')}Schließen</span></div>{r}<div style='flex:1;min-height:20px'></div>" + ("" if o else f"<div style='background:var(--p);border-radius:26px;padding:20px 20px 0;overflow:hidden'><b style='font-size:18px'>Nächster Start: 26. Juni</b><p class='sm'>Einmal über die Alpen, 3 Plätze</p>{profil(TA, 700, 210, namen=False)}</div>") + f"<p class='sm' style='padding:18px 6px 0'><b>Beratung bis 18 Uhr</b><br>{TEL}</p></div>"
+
+
+run("E-hoehenweg", CSS, [("1-startseite", home), ("2-alle-touren", liste), ("3-tag-fuer-tag", tage), ("4-buchen", buchen), ("8-reise-bestaetigt", ok)], menu_d, [menu_m(0), menu_m(1)], rahmen="#c9e2eb")
