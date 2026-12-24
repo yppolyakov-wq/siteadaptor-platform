@@ -924,7 +924,9 @@ FB-33 стопка 20 (после выката, 2026-12-05):
 - `apps/promotions/price_layer.py` — ценовой слой акции, `deal_counts` (PL)
 - `apps/promotions/line_price.py` (`line_price`, `product_units`) — цена строки корзины, оформления, заказа и кабинета: лучшая из акции и скидки от количества; правило товара — `apps/catalog/quantity_price.py` (FB-34 D6)
 - `apps/orders/delivery_date.py` (`window`, `time_text`, `after_payment_text`, `soonest`) — срок доставки датой из способа доставки; снимок в заказ — `delivery_choice.snapshot_for` (Vorkasse — дни после оплаты) (FB-34 D7)
-- `apps/collections/scene.py` (`build`, `save_points`) — фото подборки с точками на товарах: показ и единственная запись точек (FB-34 D5)
+- `apps/orders/public_views.py::cart_price` — сумма на кнопке покупки «Katalog» (выбранное отдельно, той же функцией, что корзина);
+  факты у кнопки, набор и «Heute abholen» — теги `siteui.py::buy_facts, combo_with` (FB-34 D8)
+- `apps/collections/scene.py` (`build`, `save_points`, `change_photos`) — фото подборки с точками на товарах: показ и единственная запись точек (FB-34 D5)
 - `apps/promotions/promo_types.py` — реестр типов акций: свои рубрики + встроенные `sys:*`, один параметр `?gruppe=` (PT-1).
 - `apps/promotions/quick.py` (`publish_built`) — публикация акции одной формой (веб-ассистент, Telegram, быстрый старт).
 - `apps/promotions/quick.py` — ассистент «Schnell-Aktion», та же форма для `/aktion-starten/` (T-8.4/8.5).
