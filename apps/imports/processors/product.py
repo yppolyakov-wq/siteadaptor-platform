@@ -268,8 +268,9 @@ class ProductVariantProcessor(BaseProcessor):
             variant = ProductVariant(product=product)
         else:  # 33h3: нет колонки — поле варианта прежнее
             fields = sent_fields(fields, data)
-        if size or color:
-            variant.size, variant.color = size, color
+        if size or color:  # 33-DR: у найденного по названию ось без колонки прежняя
+            for axis, value in sent_fields({"size": size, "color": color}, data).items():
+                setattr(variant, axis, value)
         if label:
             variant.label = label
         for key, value in fields.items():

@@ -511,8 +511,12 @@ def variant_update(request, pk, vid):
     get_object_or_404(ProductVariant, pk=vid, product_id=pk)
     # файл — до блокировки: долгое хранилище не держит строку
     new_image = _uploaded_variant_image(request)
-    with transaction.atomic():
-        variant = _write_variant(request, pk, vid, new_image)
+    try:
+        with transaction.atomic():
+            variant = _write_variant(request, pk, vid, new_image)
+    except Exception:  # 33-DR: запись не удалась — новый файл не остаётся лишним
+        _drop_unused([new_image] if new_image else [])
+        raise
     if variant is None:  # FB-33 33h2: остаток меняли и владелец, и продажи — переспросить
         _drop_unused([new_image] if new_image else [])
         messages.error(request, RELOAD)
