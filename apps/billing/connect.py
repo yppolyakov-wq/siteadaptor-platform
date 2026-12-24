@@ -204,6 +204,17 @@ def _platform_client():
     )
 
 
+def _sync_client(timeout):
+    """FB-33 34b: клиент платформы для чтения подписок (`subscription_sync`): таймаут
+    (соединение, ответ) задаёт вызывающий по остатку общего времени, повторов библиотеки нет —
+    событие повторит сам Stripe."""
+    return stripe.StripeClient(
+        _secret() or None,
+        max_network_retries=0,
+        http_client=stripe.RequestsClient(timeout=timeout),
+    )
+
+
 def _require_account(connect_id: str) -> None:
     """FB-33 25a: вызов денег без connected account — явный отказ Stripe-исключением без
     запроса в сеть (раньше — `ValueError` библиотеки мимо `except StripeError`), а не платёж

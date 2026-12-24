@@ -33,8 +33,8 @@ def _secret(settings):
 
 
 def _event(event_type="ping", obj=None, **extra):
-    evt = {"id": f"evt_{uuid.uuid4().hex}", "type": event_type, "data": {"object": obj or {}}}
-    return {**evt, "livemode": False, **extra}
+    evt = {"id": f"evt_{uuid.uuid4().hex}", "object": "event", "type": event_type}
+    return {**evt, "data": {"object": obj or {}}, "livemode": False, **extra}
 
 
 def _send(event):

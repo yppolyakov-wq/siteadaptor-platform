@@ -16,6 +16,7 @@ from django.utils import timezone
 from apps.core.jobs import idempotent_task
 from apps.tenants.models import Tenant
 
+from . import subscription_sync
 from .state_machine import PAST_DUE, SUSPENDED, TRIAL, TRIAL_EXPIRED, SubscriptionSM
 
 logger = logging.getLogger(__name__)
@@ -33,6 +34,34 @@ def _apply_safely(sm, tenant, dst) -> bool:
         logger.exception("Подписка %s → %s: ошибка", tenant.schema_name, dst)
         return False
     return True
+
+
+#: 34b: Stripe не ответил столько раз подряд — остальных сегодня не спрашиваем (вопрос — до 10 с).
+_MAX_SYNC_FAILURES = 3
+
+
+class _PaidCheck:
+    """34b: перед приостановкой спросить Stripe. Закрываем, только если он ответил «не платит»."""
+
+    def __init__(self):
+        self.failures = 0
+
+    def may_suspend(self, tenant) -> bool:
+        if not tenant.stripe_customer_id:
+            return True  # у Stripe о бизнесе спрашивать нечего
+        if self.failures >= _MAX_SYNC_FAILURES:
+            logger.warning("Подписка %s: Stripe недоступен, не закрываем", tenant.schema_name)
+            return False
+        try:
+            verdict = subscription_sync.sync(tenant, closes=False)
+        except subscription_sync.SyncRetry:
+            self.failures += 1
+            return False
+        except Exception:  # noqa: BLE001 — SM11: один бизнес не останавливает обход
+            logger.exception("Подписка %s: сверка со Stripe не удалась", tenant.schema_name)
+            return False
+        self.failures = 0
+        return verdict in (subscription_sync.UNPAID, subscription_sync.PENDING)
 
 
 def roll_subscription_lifecycle(now=None) -> dict:
@@ -58,13 +87,14 @@ def roll_subscription_lifecycle(now=None) -> dict:
         if _apply_safely(sm, tenant, SUSPENDED):
             suspended += 1
 
-    # past_due дольше grace → suspended.
+    # past_due дольше grace → suspended, если Stripe подтвердил, что не платит (34b).
+    check = _PaidCheck()
     for tenant in Tenant.objects.filter(
         subscription_status=PAST_DUE,
         subscription_ends_at__isnull=False,
         subscription_ends_at__lte=now - grace,
     ):
-        if _apply_safely(sm, tenant, SUSPENDED):
+        if check.may_suspend(tenant) and _apply_safely(sm, tenant, SUSPENDED):
             suspended += 1
 
     return {"trial_expired": trial_expired, "suspended": suspended}

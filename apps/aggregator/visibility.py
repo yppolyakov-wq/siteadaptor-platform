@@ -91,5 +91,6 @@ def apply_visibility(tenant) -> str:
         if not listable(fresh):
             AggregatorListing.objects.filter(tenant_schema=schema).delete()
             return "removed"
-    transaction.on_commit(lambda: reconcile_aggregator_schema.delay(schema))
+    # 34b: брокер лежит — статус уже записан, событие Stripe не падает; листинги вернёт ночная сверка
+    transaction.on_commit(lambda: reconcile_aggregator_schema.delay(schema), robust=True)
     return "queued"

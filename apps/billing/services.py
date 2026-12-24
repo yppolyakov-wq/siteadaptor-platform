@@ -5,11 +5,14 @@ CI нет). Состояние подписки живёт на Tenant (см. st
 смена статуса — только через SM.apply().
 """
 
+import hashlib
+import json
 import logging
 
 import stripe
 from django.conf import settings
 from django.db import transaction
+from django.utils import timezone
 
 from apps.tenants.models import Tenant
 
@@ -39,7 +42,13 @@ def _client():
 
 
 def ensure_stripe_customer(tenant: Tenant) -> str:
-    """Вернуть stripe_customer_id, создав Stripe Customer при отсутствии."""
+    """Вернуть stripe_customer_id, создав Stripe Customer при отсутствии.
+
+    34b: второго клиента не заводим — перечитываем строку до запроса и пишем под блокировкой
+    только в пустое поле. Ключ идемпотентности — бизнес, параметры и час: без параметров смена
+    имени давала бы отказ, а без часа Stripe сутки повторял бы свой же ответ 500."""
+    if not tenant.stripe_customer_id:
+        tenant.refresh_from_db(fields=["stripe_customer_id"])
     if tenant.stripe_customer_id:
         return tenant.stripe_customer_id
     params = {
@@ -49,13 +58,20 @@ def ensure_stripe_customer(tenant: Tenant) -> str:
     email = tenant.public_email or tenant.owner_email
     if email:
         params["email"] = email
-    customer = _client().v1.customers.create(params=params)
+    digest = hashlib.sha256(json.dumps(params, sort_keys=True).encode()).hexdigest()[:16]
+    key = f"customer:{tenant.pk}:{digest}:{timezone.now():%Y%m%d%H}"
+    customer = _client().v1.customers.create(params=params, options={"idempotency_key": key})
     customer_id = _val(customer, "id")
     if not customer_id:
         raise stripe.error.APIError("Stripe customer without id")
-    tenant.stripe_customer_id = customer_id
-    tenant.save(update_fields=["stripe_customer_id", "updated_at"])
-    return customer_id
+    with transaction.atomic():
+        lock_tenant(tenant, "stripe_customer_id")
+        if not tenant.stripe_customer_id:
+            tenant.stripe_customer_id = customer_id
+            tenant.save(update_fields=["stripe_customer_id", "updated_at"])
+        elif tenant.stripe_customer_id != customer_id:
+            logger.warning("billing: spare Stripe customer %s, tenant=%s", customer_id, tenant.pk)
+    return tenant.stripe_customer_id
 
 
 def _partner_discounts(tenant: Tenant) -> dict:
@@ -273,8 +289,17 @@ def activate_subscription(tenant: Tenant, *, ends_at=None) -> None:
 
 
 @transaction.atomic
-def mark_past_due(tenant: Tenant) -> None:
-    """Неудачный платёж/отмена: active → past_due (далее suspend по grace в beat)."""
-    lock_tenant(tenant, "subscription_status")
+def mark_past_due(tenant: Tenant, *, unpaid_since=None) -> None:
+    """Неудачный платёж/отмена: active → past_due (далее suspend по grace в beat).
+
+    34b: `unpaid_since` пишется, только если даты конца нет, — от неё считается отсрочка."""
+    lock_tenant(tenant, "subscription_status", "subscription_ends_at")
     if tenant.subscription_status == ACTIVE:
         SubscriptionSM().apply(tenant, PAST_DUE)
+    if (
+        unpaid_since is not None
+        and tenant.subscription_status == PAST_DUE
+        and tenant.subscription_ends_at is None
+    ):
+        tenant.subscription_ends_at = unpaid_since
+        tenant.save(update_fields=["subscription_ends_at", "updated_at"])

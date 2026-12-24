@@ -80,7 +80,7 @@
 
 | Ключ | Кто ставит | Срок, смысл |
 |---|---|---|
-| `stripe_evt:{id}` | `apps/billing/webhooks.py::stripe_webhook` | `apps/billing/webhooks.py::_EVENT_TTL` (3 суток); снимается при падении обработки |
+| `stripe_evt:{id}` | `apps/billing/webhooks.py::stripe_webhook` | «в работе» — `apps/billing/webhooks.py::_BUSY_TTL` (200 с), «готово» после успеха — `apps/billing/webhooks.py::_EVENT_TTL` (3 суток); снимается при падении обработки |
 | `job_lock:{dedupe_key}` | `apps/core/jobs.py::idempotent_task` | `apps/core/jobs.py::DEFAULT_LOCK_TIMEOUT` (1 час); успех держит, сбой снимает |
 | `pay-inflight:{schema}:{kind}:{id}` | `apps/core/payment_holds.py::hold_while_processing` | «оплата в пути» у брони, номера, билета |
 | `order-sessions:{schema}:{pk}` | `apps/orders/payments.py::_remember_session` | открытые сессии Checkout заказа (до `apps/orders/payments.py::ORDER_SESSIONS_MAX`) |
@@ -215,6 +215,7 @@
 ### Стопка 33 (FB-33): новые имена
 
 - `apps/billing/state_machine.py::lock_tenant` (33d3) — строка бизнеса под блокировкой до решения об оплате.
+- `apps/billing/subscription_sync.py::sync` (34b) — статус подписки решает ответ Stripe; событие — только повод спросить.
 - `apps/tenants/admin.py::TenantAdminForm` (33d) — форма бизнеса: пишется только изменённое, встречная правка полей оплаты и модулей — отказ.
 - `apps/core/form_fields.py::SharedFieldsMixin`, `resolve_shared`, `as_shown`, `DATETIME_LOCAL_FMT`, `RELOAD` (33h, 33h2) — поля, которые меняют и продажи: отметка страницы и отказ при встречной правке.
 

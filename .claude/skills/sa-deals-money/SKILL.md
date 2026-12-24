@@ -69,6 +69,7 @@ metadata:
 **Stripe:**
 - вебхук — `apps/billing/webhooks.py::stripe_webhook, handle_event` (один эндпоинт на события
   платформы и connected-аккаунтов); замок секрета — `apps/billing/checks.py::stripe_webhook_secret_set`;
+  статус подписки — `apps/billing/subscription_sync.py::sync` (решает ответ Stripe, не событие; 34b);
 - Connect — `apps/billing/connect.py::connected_checkout_session, installment_checkout_session,
   refund, charge_off_session, application_fee_cents` (шов `payment_method_types` — там же);
 - оплата заказа — `apps/orders/payments.py::mark_order_paid, order_checkout_url` (там же

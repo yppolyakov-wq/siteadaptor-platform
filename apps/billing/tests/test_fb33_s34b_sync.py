@@ -449,9 +449,11 @@ def test_total_time_of_all_questions_is_capped(monkeypatch):
     assert _state(tenant) == (ACTIVE, OLD)
 
 
-def test_client_has_no_library_retries():
+def test_client_has_no_library_retries(settings):
     from apps.billing import connect
 
+    settings.STRIPE_LIVE_MODE = False
+    settings.STRIPE_TEST_SECRET_KEY = "sk_test_34b"
     client = connect._sync_client((3, 5))
     assert client._requestor._options.max_network_retries == 0
     assert client._requestor._client._timeout == (3, 5)

@@ -1,8 +1,8 @@
 """Stripe-вебхуки биллинга: верификация подписи + диспетчер на SubscriptionSM.
 
 Свой эндпоинт (не webhook-view dj-stripe) — полный контроль и тестируемость без
-внешних вызовов. Идемпотентность: по event.id (Redis cache.add) + сама SM
-(повтор статуса = no-op). Эндпоинт смонтирован на public-схеме (Stripe шлёт на
+внешних вызовов. Идемпотентность: по event.id (Redis: «в работе» → «готово» после успеха) + сама SM
+(повтор статуса = no-op). Статус подписки решает ответ Stripe (`subscription_sync`), не тело события. Эндпоинт смонтирован на public-схеме (Stripe шлёт на
 один URL — см. config/urls_public). Резолв арендатора — по stripe_customer_id
 или metadata.tenant_id / client_reference_id.
 """
@@ -10,7 +10,6 @@
 import json
 import logging
 import re
-from datetime import UTC, datetime
 
 import stripe
 from django.conf import settings
@@ -21,44 +20,19 @@ from django.views.decorators.http import require_POST
 
 from apps.tenants.models import Tenant
 
-from . import connect, featured, services
+from . import connect, featured, services, subscription_sync
 
 logger = logging.getLogger("billing")
 
 # Окно дедупликации event.id (Stripe ретраит вебхуки до 3 суток).
 _EVENT_TTL = 60 * 60 * 24 * 3
-
-
-def _epoch_to_dt(epoch):
-    """FB-33 27a: мусор от Stripe (строка, вне диапазона, не число) — WARNING и `None`, а не 500
-    вебхука (Stripe повторял бы событие трое суток)."""
-    if not epoch:
-        return None
-    try:
-        return datetime.fromtimestamp(int(epoch), tz=UTC)
-    except (ValueError, TypeError, OverflowError, OSError):
-        logger.warning("stripe webhook: unusable current_period_end %r — ignored", epoch)
-        return None
-
-
-def _period_end(obj: dict):
-    """FB-33 26a: конец оплаченного периода подписки. До API `2025-03-31.basil` — верхний
-    уровень `current_period_end`; с basil — у позиций `items.data[]` (берём самый поздний).
-    Версию задаёт эндпоинт вебхука в Dashboard, код читает оба формата. FB-33 27a: отдаёт
-    `datetime` или `None` (мусорные значения пропущены с WARNING)."""
-    top = _epoch_to_dt(obj.get("current_period_end"))
-    if top is not None:
-        return top
-    items = obj.get("items")
-    rows = (items.get("data") if isinstance(items, dict) else None) or []
-    ends = [
-        dt
-        for row in rows
-        if isinstance(row, dict) and row.get("current_period_end")
-        for dt in [_epoch_to_dt(row["current_period_end"])]
-        if dt is not None
-    ]
-    return max(ends) if ends else None
+#: 34b: отметка «в работе» живёт дольше таймаута gunicorn (180 с, docker-compose.prod.yml): процесс
+#: убит посреди события — отметка истечёт, и повтор Stripe обработается.
+_BUSY_TTL = 200
+_BUSY = "busy"
+_DONE = "done"
+#: `1` ставил прежний релиз; такие отметки живут ещё трое суток после деплоя.
+_DONE_MARKS = frozenset({_DONE, "1"})
 
 
 def _tenant_from_object(obj: dict) -> Tenant | None:
@@ -76,6 +50,25 @@ def _tenant_from_object(obj: dict) -> Tenant | None:
     if tenant_id:
         return qs.filter(id=tenant_id).first()
     return None
+
+
+#: 34b: события подписки. Открыть приостановленный бизнес может только событие об оплате.
+_OPENING = frozenset(
+    {
+        "checkout.session.completed",
+        "customer.subscription.created",
+        "customer.subscription.updated",
+    }
+)
+_CLOSING = frozenset({"invoice.payment_failed", "customer.subscription.deleted"})
+
+
+def _names_another_tenant(obj: dict, tenant: Tenant) -> bool:
+    """Клиент Stripe записан за одним бизнесом, а metadata называет другой, существующий."""
+    named = (obj.get("metadata") or {}).get("tenant_id") or obj.get("client_reference_id")
+    if not named or str(named) == str(tenant.pk):
+        return False
+    return Tenant.objects.filter(id=named).exists()
 
 
 # SEC-D1: виды событий, которые приходят ТОЛЬКО с connected-аккаунта бизнеса. Для них
@@ -416,55 +409,39 @@ def handle_event(event_type: str, obj: dict, account: str = "", event_id: str = 
     # Stripe Connect (P2.5): статус connected-аккаунта бизнеса. obj — это Account,
     # его id == Tenant.stripe_connect_id. Подписку не трогаем.
     if event_type == "account.updated":
-        connect.set_connect_status(obj.get("id", ""), bool(obj.get("charges_enabled")))
+        if not connect.set_connect_status(obj.get("id", ""), bool(obj.get("charges_enabled"))):
+            logger.warning("stripe webhook account.updated: unknown account %s", _log_id(account))
         return
 
+    if event_type not in _OPENING and event_type not in _CLOSING:
+        return
+    if event_type == "checkout.session.completed" and (
+        obj.get("payment_status") not in PAID_STATUSES
+    ):
+        # SEC-D3 (ревью волны 1): подписка по SEPA — после зачисления; включает её
+        # customer.subscription.updated, а не завершённый Checkout.
+        logger.info("stripe webhook subscription: payment pending — waiting")
+        return
     tenant = _tenant_from_object(obj)
     if tenant is None:
         logger.warning("stripe webhook %s: tenant not resolved", event_type)
         return
-
-    if event_type == "checkout.session.completed":
-        # SEC-D3 (ревью волны 1): подписка по SEPA — после зачисления; включает её
-        # customer.subscription.updated (status=active), а не завершённый Checkout.
-        if obj.get("payment_status") not in PAID_STATUSES:
-            logger.info("stripe webhook subscription: payment pending — waiting")
-            return
-        services.activate_subscription(tenant)
-    elif event_type == "invoice.payment_failed":
-        services.mark_past_due(tenant)
-    elif event_type in ("customer.subscription.updated", "customer.subscription.deleted"):
-        status = obj.get("status")
-        ends_at = _period_end(obj)
-        if event_type.endswith("deleted") or status in (
-            "past_due",
-            "unpaid",
-            "canceled",
-            "incomplete_expired",
-        ):
-            if status in ("past_due", "unpaid") and tenant.subscription_ends_at is None:
-                # FB-33 27a (ответ владельца 3): грейс считается от даты конца — без неё
-                # приостановка по beat не сработает; статус ставим, оператору — WARNING.
-                logger.warning(
-                    "stripe webhook %s: subscription %s is %s but tenant %s has no "
-                    "subscription_ends_at — grace period cannot start",
-                    event_type,
-                    obj.get("id") or "?",
-                    status,
-                    tenant.pk,
-                )
-            services.mark_past_due(tenant)
-        elif status in ("active", "trialing"):
-            if ends_at is None:
-                # FB-33 26a: дату конца не нашли ни в одном формате — прежнюю не трогаем
-                logger.warning(
-                    "stripe webhook %s: subscription %s without current_period_end — "
-                    "subscription_ends_at of tenant %s unchanged",
-                    event_type,
-                    obj.get("id") or "?",
-                    tenant.pk,
-                )
-            services.activate_subscription(tenant, ends_at=ends_at)
+    if _names_another_tenant(obj, tenant):
+        logger.error(
+            "stripe webhook %s: customer belongs to tenant %s, metadata names another "
+            "(event=%s) — dropped",
+            event_type,
+            tenant.pk,
+            _log_id(event_id),
+        )
+        return
+    # 34b: тело события говорит, о ком спросить; что записать — решает ответ Stripe.
+    subscription_sync.sync(
+        tenant,
+        customer=str(obj.get("customer") or ""),
+        opens=event_type in _OPENING,
+        deleted=event_type == "customer.subscription.deleted",
+    )
 
 
 def _webhook_secrets() -> list[str]:
@@ -516,10 +493,21 @@ def stripe_webhook(request):
     if event is None:
         return HttpResponseBadRequest("invalid signature")
 
-    # Дедупликация по event.id: первый приход выигрывает cache.add, повторы — no-op.
+    refused = _refuse_by_mode(event)
+    if refused is not None:
+        return refused
+
+    # 34b: «готово» — только ПОСЛЕ успеха. Повтор готового — 200; повтор того, что ещё в работе
+    # (или чей процесс убит), — 409: Stripe повторит позже.
     evt_key = f"stripe_evt:{event['id']}"
-    if not cache.add(evt_key, "1", timeout=_EVENT_TTL):
-        return HttpResponse(status=200)
+    try:
+        mine = cache.add(evt_key, _BUSY, timeout=_BUSY_TTL)
+        mark = None if mine else cache.get(evt_key)
+    except Exception:  # noqa: BLE001 — Redis лежит: не обрабатываем вслепую, Stripe повторит
+        logger.exception("stripe webhook: event mark is unavailable before processing")
+        return HttpResponse(status=503)
+    if not mine:
+        return HttpResponse(status=200 if mark in _DONE_MARKS else 409)
 
     try:
         handle_event(
@@ -528,9 +516,43 @@ def stripe_webhook(request):
             account=event.get("account") or "",
             event_id=str(event.get("id") or ""),
         )
+    except subscription_sync.SyncRetry:  # причина уже в журнале, ничего не записано
+        _clear_mark(evt_key)
+        return HttpResponse(status=503)
     except Exception:
         # Ревью silent-failure: ключ дедупа снят — повтор Stripe обработается заново,
         # иначе упавшая оплата никогда не попала бы в книгу.
-        cache.delete(evt_key)
+        _clear_mark(evt_key)
         raise
+    try:
+        cache.set(evt_key, _DONE, timeout=_EVENT_TTL)
+    except Exception:  # noqa: BLE001 — эффект уже записан; повтор переживёт (идемпотентен)
+        logger.exception("stripe webhook: event done, but its mark was not saved")
     return HttpResponse(status=200)
+
+
+def _clear_mark(evt_key: str) -> None:
+    try:
+        cache.delete(evt_key)
+    except Exception:  # noqa: BLE001 — отметка истечёт сама; исходную ошибку не заслоняем
+        logger.exception("stripe webhook: event mark was not cleared")
+
+
+def _refuse_by_mode(event: dict) -> HttpResponse | None:
+    """34b: событие чужого режима. Живое при выключенном live — 503 (забытая настройка не должна
+    терять настоящий платёж); тестовое на живой платформе — 200 без записи (их шлёт live-адрес Connect)."""
+    live = event.get("livemode")
+    if live is None:
+        logger.warning("stripe webhook: event %s without livemode", _log_id(event.get("id")))
+        return None
+    if live and not settings.STRIPE_LIVE_MODE:
+        logger.error(
+            "stripe webhook: LIVE event %s (%s) while STRIPE_LIVE_MODE is off — refused",
+            _log_id(event.get("id")),
+            _log_id(event.get("type")),
+        )
+        return HttpResponse(status=503)
+    if not live and settings.STRIPE_LIVE_MODE:
+        logger.info("stripe webhook: test event %s ignored", _log_id(event.get("id")))
+        return HttpResponse(status=200)
+    return None

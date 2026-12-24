@@ -19,7 +19,7 @@
    - Listen to: **Events on your account**
    - События: `checkout.session.completed`, `checkout.session.async_payment_succeeded`,
      `checkout.session.async_payment_failed`, `invoice.payment_failed`,
-     `customer.subscription.updated`, `customer.subscription.deleted`
+     `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`
    - Add endpoint → скопировать **Signing secret** (`whsec_...`).
 
 ## 2. В `.env.prod` на сервере (НЕ коммитить)
@@ -95,12 +95,21 @@ STRIPE_WEBHOOK_SECRET=whsec_...
 - **Версия API эндпоинтов вебхука (FB-33 26a, ops владельца):** Developers → Webhooks → эндпоинт →
   «API version» — вписать сюда для обоих эндпоинтов (платформа и Connected accounts): `…` (не сверено).
   В коде `api_version` не закреплён; с `2025-03-31.basil` `current_period_end` подписки живёт в
-  `items.data[]` — код читает оба формата (`apps/billing/webhooks.py::_period_end`), активная подписка
+  `items.data[]` — код читает оба формата (`apps/billing/subscription_sync.py::_period`), активная подписка
   без даты — WARNING в логе, `subscription_ends_at` не трогается. Увидели WARNING — сверить версию здесь.
 - Вебхук-эндпоинт живёт на основном домене (public-схема), не на субдомене:
   `https://siteadaptor.de/stripe/webhook/`. Должен быть доступен по HTTPS (Caddy).
 - **Live:** создать Product/Price в Live mode, затем `STRIPE_LIVE_MODE=True`,
   `STRIPE_LIVE_SECRET_KEY=sk_live_...`, live `STRIPE_PRICE_ID`, live
   `STRIPE_WEBHOOK_SECRET`.
-- Идемпотентность: повторные вебхуки с тем же `event.id` игнорируются; смена
+- **Статус подписки решает ответ Stripe (FB-33 34b):** событие — только повод спросить, статус и дату берём из подписок
+  клиента на сейчас (`apps/billing/subscription_sync.py::sync`). Ключу `sk_…` нужно право читать подписки; без него
+  события получают 503, статусы не меняются, в журнале ERROR.
+- **«Неудачные доставки» 409 и 503 — это нормально:** при оплате приходит 3–5 событий сразу, первое пишет статус, остальные
+  Stripe повторит сам. 503 — ещё и «Stripe не ответил нам». В live повторы идут до 3 суток; в тестовом режиме — три раза за
+  несколько часов, дальше — Resend вручную.
+- **Живое событие при `STRIPE_LIVE_MODE=False` — 503 и ERROR** (платёж не теряется: поправить настройку, Stripe повторит);
+  тестовое при `True` — 200 без записи.
+- **Бизнес «просрочен» перед закрытием:** суточный проход спрашивает Stripe; платит — снова `active`, не ответил — сегодня не закрываем.
+- Идемпотентность: событие отмечается обработанным после успеха, повтор того же `event.id` игнорируется; смена
   статуса идёт через SubscriptionSM (повтор статуса — no-op).
