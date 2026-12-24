@@ -1,0 +1,35 @@
+exec(open("/home/user/siteadaptor-platform/docs/design/fb34-hotel/basis.py.txt").read())
+# Thema Winzerhof auf Entwurf D (Anfrage statt Buchung): Winzerhof Brand, Leinsweiler, fünf Zimmer. Drei verschiedene erste Bildschirme.
+NV = ["Zimmer", "Unser Wein", "Hofladen", "Das Weinjahr", "Umgebung", "Anreise"]
+TEL, DAT = "06345 555 01 82", "Fr 10. bis So 12. September"
+B = "display:inline-flex;align-items:center;justify-content:center;gap:10px;font-weight:650;white-space:nowrap;"
+def nav(s="gap:30px"): return f"<div style='display:flex;{s};font-size:17.5px;white-space:nowrap'>" + "".join(f"<span>{x}</span>" for x in NV) + "</div>"
+def seite(css, h, bg="#fff"): return css + f"<div style='width:1600px;height:1000px;position:relative;overflow:hidden;background:{bg}'>{h}</div>"
+def kopf(f, r): return f"<div class='fl sp' style='position:absolute;left:48px;right:48px;top:24px;height:54px'><span class='fl' style='gap:20px'><span style='{B}height:54px;padding:0 24px;border-radius:{r}px;background:{f};color:#fff'>{sv('m')}Menü</span><span class='n' style='font-size:28px'>Winzerhof Brand</span></span>{nav()}<b>{TEL}</b></div>"
+
+# 1 Etikett: ein großes Foto, darauf ein weißes Flaschenetikett mit allem, was man braucht
+c1 = basis_css("Playfair Display", "playfair-display-latin-600", 600, "--i:#2d2c22;--m:#67655a")
+A1 = "#56592b"
+v1 = seite(c1, f"""<div style='position:absolute;inset:102px 0 0 0;overflow:hidden'>{im('weinglas-stiel-paar', '50% 62%')}</div>""" + kopf(A1, 2) + f"""<div style='position:absolute;left:120px;top:160px;width:640px;height:780px;background:#fff;padding:18px'><div style='height:100%;border:1px solid {A1};padding:44px 52px;text-align:center;display:flex;flex-direction:column;align-items:center'><p style='color:{A1};font-weight:650'>Leinsweiler, Südliche Weinstraße</p><h1 style='font-size:82px;letter-spacing:-.025em;line-height:1.02;margin:22px 0 20px'>Schlafen, wo der Wein wächst</h1><p style='font-size:19px'>Fünf Zimmer im alten Kelterhaus. Zu jedem gehört eine Flasche, die schon kalt steht.</p><div style='margin-top:auto;width:100%;border-top:1px solid {A1};padding-top:26px'><p class='n' style='font-size:29px;line-height:1.5'>Wir sind <u>zu zweit</u> und kämen<br>gern vom <u>10.</u> bis <u>12. September</u></p><span style='{B}height:62px;width:100%;border-radius:2px;background:{A1};color:#fff;font-size:18px;margin-top:22px'>Jule und Matthis fragen</span><p class='mu' style='margin-top:12px'>Antwort heute bis 20 Uhr</p></div></div></div>""")
+
+# 2 Weinjahr: die Reihen von oben, darunter zwölf Monate; der Gast sucht den Monat aus
+c2 = basis_css("Barlow Condensed", "barlow-condensed-latin-700", 700, "--i:#2f2519;--m:#6d6152")
+A2 = "#7a4a26"
+MO = [("Jan", "Schnitt", 0), ("Feb", "Schnitt", 0), ("März", "Binden", 1), ("April", "Austrieb", 1), ("Mai", "Hoffest", 1), ("Juni", "Blüte", 1), ("Juli", "Laub", 1), ("Aug", "Warten", 1), ("Sept", "Lese", 2), ("Okt", "Neuer Wein", 1), ("Nov", "Keller", 1), ("Dez", "Ruhe", 0)]
+v2 = seite(c2, kopf(A2, 27) + f"""<div style='position:absolute;left:0;top:102px;width:1600px;height:470px;overflow:hidden'>{im('farm-field', '50% 50%')}</div><div class='g' style='position:absolute;left:48px;right:48px;top:592px;grid-template-columns:repeat(12,1fr);gap:0'>{''.join(f"<div style='padding:14px 0 16px 12px;border-top:{'6px solid ' + A2 if z == 2 else '1px solid #2f251944;margin-top:5px'}'><span class='n' style='font-size:34px;{'color:' + A2 if z == 2 else 'color:#7b7063' if z == 0 else ''}'>{m}</span><br><span class='mu sm'>{t if z else 'geschlossen'}</span></div>" for m, t, z in MO)}</div>
+<div class='g' style='position:absolute;left:48px;right:48px;bottom:44px;grid-template-columns:1fr 520px;gap:80px;align-items:end'><div><h1 style='font-size:112px;letter-spacing:-.02em;line-height:.92'>Im September helfen Sie bei der Lese</h1></div><div><p style='font-size:19px'>Oder Sie schauen zu, mit Glas in der Hand. Fünf Zimmer, zwei davon sind <b><u>vom 10. bis 12.</u></b> noch frei.</p><span style='{B}height:64px;width:100%;border-radius:32px;background:{A2};color:#fff;font-size:18px;margin-top:20px'>Bei Familie Brand anfragen</span></div></div>""")
+
+# 3 Rund: alle Fotos sind Kreise wie Fassböden und Teller, sie rollen vom Rand herein
+c3 = basis_css("Space Grotesk", "space-grotesk-latin-700", 700, "--i:#22332b;--m:#5d6d64")
+A3 = "#2f5a45"
+def kr(x, y, d, n, p, z=None): return f"<div style='position:absolute;left:{x}px;top:{y}px;width:{d}px;height:{d}px;border-radius:50%;overflow:hidden'>{im(n, p, z)}</div>"
+v3 = seite(c3, kr(800, 128, 760, "cheese", "42% 50%") + kr(1330, 640, 420, "farm-field", "50% 50%") + kr(640, 690, 270, "weinglas-stiel-paar", "78% 60%") + kopf(A3, 27) + f"""<h1 style='position:absolute;left:48px;top:176px;width:760px;font-size:94px;letter-spacing:-.055em;line-height:.98'>Ein Bett, ein Tisch, acht Hektar Wein</h1><p style='position:absolute;left:48px;top:400px;width:560px;font-size:20px'>Jule und Matthis Brand vermieten fünf Zimmer im Kelterhaus. Abends sitzen alle im Hof.</p>
+<div style='position:absolute;left:48px;bottom:48px;width:540px;border-top:2px solid var(--i);padding-top:22px'><p style='font-size:22px;line-height:1.6'>Wir sind <b><u>zu zweit</u></b> und kämen gern vom<br><b><u>10.</u></b> bis <b><u>12. September</u></b>.</p><span style='{B}height:64px;padding:0 36px;border-radius:32px;background:{A3};color:#fff;font-size:18px;margin-top:20px'>Fragen, ob das geht</span><p class='mu' style='margin-top:10px'>Antwort heute bis 20 Uhr</p></div>""")
+
+OUT = S + "/varianten-winzerhof"; T = "/tmp/fb34-hotel/varianten8"; os.makedirs(T, exist_ok=True)
+from playwright.sync_api import sync_playwright
+with sync_playwright() as p:
+    b = p.chromium.launch(executable_path="/opt/pw-browsers/chromium")
+    for n, h in (("1-etikett", v1), ("2-weinjahr", v2), ("3-rund", v3)):
+        g = _go(b, T, n, HD + h, 1600, 1000)
+        print(n, g.evaluate(PRUEF)); g.screenshot(path=f"{OUT}/{n}.jpg", type="jpeg", quality=85)
