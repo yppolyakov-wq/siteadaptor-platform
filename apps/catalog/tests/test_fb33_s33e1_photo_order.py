@@ -352,6 +352,8 @@ OWNER = "apps/catalog/images.py"  # сами помощники
 DIRECT_OK = Counter(
     {
         ("apps/core/banner_views.py", "_drop_refused_upload"): 1,  # компенсация
+        ("apps/core/banners.py", "_drop_file"): 1,  # после коммита удаления баннера (33f)
+        ("apps/core/media_registry.py", "delete_unused"): 1,  # «Medien»: ссылок нет — спросит точка
         ("apps/core/views.py", "_drop_photo_file"): 1,  # строка записана
         ("apps/core/views.py", "site_cblock_photo_edit"): 2,  # новый файл, ссылок нет
         ("apps/promotions/quick.py", "drop_files"): 1,  # компенсация

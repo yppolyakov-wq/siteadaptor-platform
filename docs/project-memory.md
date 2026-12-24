@@ -865,6 +865,8 @@ FB-33 стопка 20 (после выката, 2026-12-05):
 - `siteconfig.KEEP_EMPTY_HOSTS` / `page_rows` (FB-33 M5a) — пустой ключ `page_blocks["not_found"]` хранится («задано пусто» ≠ «не задано»); `page_rows` считает умолчание (ключа нет → «Suche» + «Beliebt»), витрина читает через неё же.
 
 ### apps/catalog
+- `apps/catalog/images.py::delete_stored_image` (33f, 2026-12-24) — ЕДИНСТВЕННОЕ удаление файла фото вместе со строкой «Medien»; под блокировкой строки — через `delete_after_commit`.
+  Занят ли файл, решает `apps/core/media_registry.py::is_path_used`; занят или ошибка — файл цел. Товар в корзине фото держит. Модель-журнал с адресом фото — в `NOT_LIVE` с причиной.
 
 - `apps/catalog/images.py::photo_error` — единственный писатель ответа-ошибки патчей фото (JSON `{error}` 400; 29b).
 - apps/catalog/bulk_price.py — одна формула массовой правки цен (экран «Sortiment» и помощник, A-4d).
