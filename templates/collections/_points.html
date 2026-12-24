@@ -1,0 +1,51 @@
+{% load i18n %}{% comment %}FB-34 D5: точки на фото образа. Числа — рабочий путь без скриптов и с клавиатуры; со скриптом —
+выбрать товар и нажать на фото. Вход: `spots` (`pages._spots`), `col`.{% endcomment %}
+<section class="ui-card p-5 mt-5" aria-labelledby="col-points" data-col-points>
+  <h2 id="col-points" class="ui-h2">{% trans "Punkte auf dem Foto" %}</h2>
+  <p class="text-sm text-gray-600 mt-1 mb-4">{% trans "Artikel wählen und auf das Foto tippen – oder die Lage in Prozent eintragen. Leer = kein Punkt. Auf der Website: Block „Liste“ mit dieser Kollektion, Ausgabe „Foto mit Punkten“." %}</p>
+  <form method="post" class="grid gap-5 lg:grid-cols-2 lg:items-start">{% csrf_token %}
+    <input type="hidden" name="action" value="points"><input type="hidden" name="collection" value="{{ col.pk }}"><input type="hidden" name="image" value="{{ spots.photo.id }}">
+    <div class="relative" data-pt-photo>
+      <img src="{{ spots.photo.url }}" alt="{{ col.name }}" class="block h-auto w-full rounded-lg">
+      {% for r in spots.rows %}<span aria-hidden="true" data-pt-dot="{{ r.p.pk }}" class="pointer-events-none absolute flex h-7 w-7 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-indigo-700 text-sm font-bold text-white ring-2 ring-white" style="left: {{ r.x|default:0 }}%; top: {{ r.y|default:0 }}%;"{% if not r.x %} hidden{% endif %}>{{ r.n }}</span>{% endfor %}
+    </div>
+    <div class="space-y-2">
+      {% for r in spots.rows %}
+      <fieldset class="flex flex-wrap items-center gap-2 rounded-lg border border-gray-200 p-2" data-pt-row="{{ r.p.pk }}">
+        <legend class="sr-only">{{ r.p }}</legend>
+        <label class="flex min-h-[44px] min-w-0 flex-1 items-center gap-2 text-sm font-medium"><input type="radio" name="pt_active" value="{{ r.p.pk }}" class="border-gray-400" hidden{% if forloop.first %} checked{% endif %}><span>{{ r.n }}. {{ r.p }}</span></label>
+        <input type="text" inputmode="decimal" autocomplete="off" name="x_{{ r.p.pk }}" value="{{ r.x }}" class="ui-input w-20" aria-label="{{ r.p }}: {% trans 'von links, %' %}" placeholder="← %">
+        <input type="text" inputmode="decimal" autocomplete="off" name="y_{{ r.p.pk }}" value="{{ r.y }}" class="ui-input w-20" aria-label="{{ r.p }}: {% trans 'von oben, %' %}" placeholder="↑ %">
+      </fieldset>
+      {% endfor %}
+      {% if spots.more %}<p class="text-xs text-gray-600">{% trans "Es werden höchstens acht Artikel gezeigt." %}</p>{% endif %}
+      <div class="flex justify-end pt-2"><button class="ui-btn ui-btn-primary">{% trans "Save" %}</button></div>
+    </div>
+  </form>
+  <script>
+    (function () {
+      var box = document.querySelector("[data-col-points]"), photo = box.querySelector("[data-pt-photo]");
+      function row(pk) { return box.querySelector('[data-pt-row="' + pk + '"]'); }
+      function draw(pk) {
+        var f = row(pk).querySelectorAll('input[type="text"]'), dot = box.querySelector('[data-pt-dot="' + pk + '"]');
+        var x = parseFloat(f[0].value.replace(",", ".")), y = parseFloat(f[1].value.replace(",", "."));
+        dot.hidden = !(x >= 0 && x <= 100 && y >= 0 && y <= 100);
+        if (!dot.hidden) { dot.style.left = x + "%"; dot.style.top = y + "%"; }
+      }
+      box.querySelectorAll('input[type="radio"]').forEach(function (r) { r.hidden = false; });
+      photo.style.cursor = "crosshair";
+      photo.addEventListener("click", function (e) {
+        var on = box.querySelector('input[type="radio"]:checked');
+        if (!on) return;
+        var r = photo.getBoundingClientRect(), f = row(on.value).querySelectorAll('input[type="text"]');
+        f[0].value = ((e.clientX - r.left) / r.width * 100).toFixed(1);
+        f[1].value = ((e.clientY - r.top) / r.height * 100).toFixed(1);
+        draw(on.value);
+      });
+      box.addEventListener("input", function (e) {
+        var r = e.target.closest("[data-pt-row]");
+        if (r && e.target.type === "text") draw(r.dataset.ptRow);
+      });
+    })();
+  </script>
+</section>

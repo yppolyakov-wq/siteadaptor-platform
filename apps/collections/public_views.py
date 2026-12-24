@@ -14,6 +14,7 @@ from apps.catalog.models import Product
 from apps.core import page_settings
 from apps.tenants import siteconfig
 
+from . import scene
 from .models import Collection
 
 
@@ -42,6 +43,13 @@ def lookbook(request, slug):
     products = list(
         Product.objects.filter(is_active=True, collections=collection).order_by("name")[:60]
     )
+    # FB-34 D5: у фото есть точки — вместо первого кадра галереи стоит образ с товарами
+    looked = None
+    if (scene.photo_of(collection) or {}).get("points"):
+        from apps.promotions.price_layer import attach_promos
+
+        attach_promos(products[: scene.MAX_POINTS])
+        looked = scene.build(collection.slug, products)
     locale = get_language()
     return render(
         request,
@@ -51,6 +59,7 @@ def lookbook(request, slug):
             "collection_name": collection.name_localized(locale),
             "collection_description": collection.description_localized(locale),
             "products": products,
+            "scene": looked,
             # LAY-3a-2: раскладка сетки товаров образа (пусто → прежние классы).
             **siteconfig.page_layout_ctx(
                 siteconfig.normalize(page_settings.raw_config(request)),

@@ -342,7 +342,9 @@ _EVENT_CATEGORY_MAX = 30  # = Event.category max_length
 _TOUR_COUNTRY_MAX = 80  # = Tour.country max_length
 # Сортировки сверх провайдера: «empfohlene zuerst» — порядок секции товаров главной.
 LIST_EXTRA_SORTS = {"products": ("featured",), "reviews": ("best",)}
-LIST_OUTPUTS = ("grid", "slider")
+#: "szene" (FB-34 D5) — фото подборки с точками; действует у товаров с выбранной подборкой с фото,
+#: иначе блок рисует обычную сетку.
+LIST_OUTPUTS = ("grid", "slider", "szene")
 LIST_LIMIT_DEFAULT = 12  # как у блока PT-6
 LIST_LIMIT_MAX = 24
 #: FB-27 R5: источники, у которых состав блока можно набрать вручную («Einzeln»).

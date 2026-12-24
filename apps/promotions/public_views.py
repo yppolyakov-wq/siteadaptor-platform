@@ -1516,6 +1516,7 @@ def _facet_pills(facets: dict, chips: dict, badge_chips) -> list:
     labels = {
         "diet": {c["code"]: c["label"] for c in chips.get("diet_chips", [])},
         "badge": dict(badge_chips or []),
+        "kollektion": {c["slug"]: c["label"] for c in chips.get("collection_chips", [])},
     }
     pills = []
     for key in ("groesse", "farbe"):
@@ -2063,6 +2064,36 @@ def product_list(request, slug=None):
     if sort not in _sort_keys:
         sort = "newest"
     _field, _desc = _sort_keys[sort]
+    any_facet_active = bool(
+        diet
+        or badge
+        or price_min is not None
+        or price_max is not None
+        or only_available
+        or herkunft
+        or groesse
+        or farbe
+        or optionen
+        or only_sale
+        or only_heute
+        or kollektion
+        or bewertung
+        or zustand
+        or marke
+        or q
+    )
+    # FB-34 D3: плитка помощи занимает место товара — страница на один товар короче,
+    # иначе последний ряд кончался бы обрывком.
+    look = (cfg.get("design") or {}).get("look", "")
+    help_tile = grid_filler.help_tile(
+        look, request.tenant, plain=not any_facet_active and not request.GET.get("cursor")
+    )
+    if str(cfg["catalog_layout"]["preset"]).startswith("preisliste"):
+        help_tile, page_limit = None, PRICE_LIST_LIMIT
+    else:
+        page_limit = cfg["catalog_layout"].get("page_size") or (
+            20 if cfg["catalog_layout"]["cols"] == 5 else 24
+        )
     # DL-11: размер страницы кратен колонкам десктопа И планшета (24 делится на
     # 2/3/4/6; при 5 колонках — 20), иначе каждая страница кончалась бы обрывком.
     page = paginate(
@@ -2076,16 +2107,11 @@ def product_list(request, slug=None):
         # сам (колонки «Seite 1–2 von N»); серверная страница по 24 давала второй пейджер
         # поверх него, и первая страница меню показывала только последние добавленные
         # блюда одной категории. Прайс-вид получает всё меню целиком (с потолком).
-        limit=(
-            PRICE_LIST_LIMIT
-            if str(cfg["catalog_layout"]["preset"]).startswith("preisliste")
-            else (
-                cfg["catalog_layout"].get("page_size")
-                or (20 if cfg["catalog_layout"]["cols"] == 5 else 24)
-            )
-        ),
+        limit=page_limit - bool(help_tile),
         cursor=request.GET.get("cursor"),
     )
+    if len(page.items) < grid_filler.HELP_MIN_ITEMS:
+        help_tile = None
     # A1/A2: рейтинг ★ на карточке каталога — bulk-агрегат по видимой странице (без N+1
     # и без GROUP BY на keyset-запросе): один запрос на pk текущей страницы, навешиваем
     # review_avg/review_count атрибутами на инстансы (page.items — материализованный список).
@@ -2108,24 +2134,6 @@ def product_list(request, slug=None):
     # странице каталога без выбранной категории (чтобы не дублировать при пагинации/фильтре).
     from apps.catalog.combos import active_combos
 
-    any_facet_active = bool(
-        diet
-        or badge
-        or price_min is not None
-        or price_max is not None
-        or only_available
-        or herkunft
-        or groesse
-        or farbe
-        or optionen
-        or only_sale
-        or only_heute
-        or kollektion
-        or bewertung
-        or zustand
-        or marke
-        or q
-    )
     has_combos = orders_active(request.tenant) and active_combos().exists()
     combos_teaser = (
         list(active_combos()[:3])
@@ -2217,18 +2225,8 @@ def product_list(request, slug=None):
     ]
     # FB-34 D3: у дизайна «Katalog» подразделы — фишками с фото под заголовком (в колонке
     # остаётся только фильтр), а в сетке — плитка помощи.
-    look = (cfg.get("design") or {}).get("look", "")
-    photo_chips = (
-        list(subcategories if path_mode else categories)
-        if look in _PHOTO_CHIP_LOOKS and cat_style == "navigator"
-        else []
-    )
-    help_tile = grid_filler.help_tile(
-        look,
-        request.tenant,
-        len(page.items),
-        plain=not any_facet_active and not request.GET.get("cursor"),
-    )
+    chip_look = look in _PHOTO_CHIP_LOOKS and cat_style == "navigator"
+    photo_chips = list(subcategories if path_mode else categories) if chip_look else []
     from apps.core import banners as _banners
 
     _root_header_photo = cfg.get("hero_image") or _banners.first_image(cfg)
@@ -2292,6 +2290,9 @@ def product_list(request, slug=None):
             # DL-20: боковая колонка «Navigator» — фасеты и структура рядом с товарами.
             "category_side_nav": cat_style == "navigator",
             "photo_chips": photo_chips,
+            # заголовок — только имя раздела, и у раздела без подразделов тоже
+            "name_only_head": chip_look and category is not None,
+            "clear_qs": _carry_qs({"ansicht": ansicht, "preview": request.GET.get("preview")}),
             "help_tile": help_tile,
             "catalog_cells": len(page.items) + bool(help_tile),
             "side_nav_entries": []

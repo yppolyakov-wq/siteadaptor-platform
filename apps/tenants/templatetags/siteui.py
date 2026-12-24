@@ -307,21 +307,24 @@ def _mosaik_product() -> dict | None:
         (
             x
             for x in rows.order_by("-is_featured", "-created_at")[:12]
-            if x.primary_image and not x.price_on_request
+            if (x.primary_image or {}).get("url") and not x.price_on_request and x.in_stock
         ),
         None,
     )
     if p is None:
         return None
     attach_promos([p], with_lowest=False)
-    price = p.promo_price or (p.price_from if p.has_variants else p.base_price)
+    promo = p.promo_price is not None
+    price = p.promo_price if promo else (p.price_from if p.has_variants else p.base_price)
+    # базовая цена (PAngV) — от той цены, что показана
+    base = None if p.has_variants else (p.promo.grundpreis if promo else p.grundpreis)
     return {
         "obj": p,
         "url": p.get_absolute_url(),
         "image": p.primary_image["url"],
         "price": price,
         "from": p.has_variants and p.price_varies,
-        "base": None if p.has_variants or p.promo_price else p.grundpreis,
+        "base": base,
     }
 
 
@@ -330,9 +333,13 @@ def _mosaik_deal() -> dict | None:
     if deal is None:
         return None
     # процент объявляем только от законной цены сравнения (§ 11 PAngV) — как карточка акции
-    pct = deal.discount_percent_display if deal.has_discount else None
+    # и вместе с ценой за 30 дней; скрытую скидку (mystery) не раскрываем
+    shown = deal.has_discount and deal.discount_style != "mystery"
+    pct = deal.discount_percent_display if shown else None
     return {
         "obj": deal,
+        "title": deal.title_text,
+        "lowest": deal.lowest_30d_display if pct else None,
         "url": reverse("storefront-promotion", args=[deal.pk]),
         "percent": f"−{pct} %" if pct else "",
     }
@@ -345,13 +352,13 @@ def _mosaik_category() -> dict | None:
     tops = Category.objects.filter(is_active=True, parent__isnull=True).order_by(
         "sort_order", "slug"
     )
-    cat = next((c for c in tops[:12] if c.image_url), None)
+    cat = next((c for c in tops[:12] if c.tile_image_url), None)
     if cat is None:
         return None
     return {
         "obj": cat,
         "url": reverse("storefront-category", args=[cat.slug]),
-        "image": cat.image_url,
+        "image": cat.tile_image_url,
         "count": branch_counts().get(cat.slug, 0),
     }
 
@@ -365,6 +372,7 @@ def _mosaik_combo() -> dict | None:
         return None
     return {
         "obj": combo,
+        "title": combo.name_localized(),
         "url": reverse("storefront-combo", args=[combo.pk]),
         "image": combo.primary_image_url,
         "price": combo.price,
@@ -386,7 +394,8 @@ _MOSAIK_SPANS = {
     3: ("lg:col-span-3", "lg:col-span-2", "col-span-2 lg:col-span-5"),
     4: ("lg:col-span-3", "lg:col-span-2", "lg:col-span-2", "lg:col-span-3"),
 }
-_MOSAIK_HIGHLIGHT = "#ffffff"
+#: Плитка акции там, где у Look нет своего выделения: белая слилась бы с белой страницей.
+_MOSAIK_HIGHLIGHT = "#fde68a"
 
 
 @register.inclusion_tag("storefront/sections/_hero_mosaik.html", takes_context=True)
@@ -423,7 +432,8 @@ def hero_mosaik(context):
     family = sitetemplates.get_look_family((site.get("design") or {}).get("look")) or {}
     highlight = family.get("highlight") or _MOSAIK_HIGHLIGHT
     primary = context.get("primary_item")
-    cta_url = lead.get("href") or ""
+    # ссылка баннера — только со своей подписью (правило `_hero_cta.html`)
+    cta_url = (lead.get("href") or "") if lead.get("button_label") else ""
     landing = (
         primary.get("landing") if isinstance(primary, dict) else getattr(primary, "landing", "")
     )
@@ -433,14 +443,15 @@ def hero_mosaik(context):
         except NoReverseMatch:
             cta_url = ""
     label = primary.get("label") if isinstance(primary, dict) else getattr(primary, "label", "")
+    cta_label = lead.get("button_label") or label
     return {
         "request": request,  # inclusion_tag рендерит свой контекст
         "shop_name": getattr(tenant, "name", ""),
         "lead": lead,
         "photo": lead.get("image"),
         "tiles": tiles,
-        "cta_url": cta_url,
-        "cta_label": lead.get("button_label") or label,
+        "cta_url": cta_url if cta_label else "",
+        "cta_label": cta_label,
         "highlight": highlight,
         "highlight_ink": colors.ink_on(highlight),
     }

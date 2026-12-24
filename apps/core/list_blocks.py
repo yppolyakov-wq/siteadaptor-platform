@@ -926,7 +926,13 @@ def resolve(cfg: dict, data: dict, tenant=None) -> dict:
         cat_view = category_views.for_style(
             items, style, path_mode=bool(data.get("category")) and not pick
         )
+    scene = None
+    if source == "products" and data.get("out") == "szene" and not price_list:
+        from apps.collections import scene as scenes
+
+        scene = scenes.build(data.get("collection", ""), items)
     return {
+        "scene": scene,
         "cat_view": cat_view,
         "source": source,
         "items": items,

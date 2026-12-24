@@ -34,7 +34,7 @@ ST-7b: стили — "" карточка-полоса | plain — без кар
   </div>
   {% elif section_row.style == "kacheln" %}
   {% comment %}FB-34 D3: плитки обещаний дизайна «Katalog» — контурный значок слева, подпись и строка пояснения.{% endcomment %}
-  <ul class="grid grid-cols-2 gap-3 md:gap-4 {% if site.usp_bar|length == 3 %}lg:grid-cols-3{% else %}lg:grid-cols-4{% endif %}" data-usp-tiles>
+  <ul role="list" class="grid grid-cols-1 min-[360px]:grid-cols-2 gap-3 md:gap-4 {% if site.usp_bar|length == 3 %}lg:grid-cols-3{% else %}lg:grid-cols-4{% endif %}" data-usp-tiles>
     {% for u in site.usp_bar %}
     <li class="min-w-0 flex items-start gap-3 rounded-[20px] bg-gray-100 p-4">
       {% include "storefront/_usp_svg.html" with icon=u.icon %}

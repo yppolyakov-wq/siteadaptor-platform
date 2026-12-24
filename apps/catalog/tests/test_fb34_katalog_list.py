@@ -18,11 +18,12 @@ from apps.tenants.tests.factories import TenantFactory
 pytestmark = pytest.mark.django_db
 
 
-def _page(look="katalog", style="navigator", query=None, n=7):
+def _page(look="katalog", style="navigator", query=None, n=7, sub=True):
     top = Category.objects.create(slug="tisch", name={"de": "Tisch"})
-    Category.objects.create(
-        slug="becher", name={"de": "Becher"}, parent=top, images=[{"url": "/media/b.jpg"}]
-    )
+    if sub:
+        Category.objects.create(
+            slug="becher", name={"de": "Becher"}, parent=top, images=[{"url": "/media/b.jpg"}]
+        )
     for i in range(n):
         ProductFactory(category=top, brand="Alt" if i else "Neu")
     tenant = TenantFactory(
@@ -57,14 +58,36 @@ def test_help_tile_stands_after_the_third_card_and_not_in_a_filtered_list():
     assert html.count("data-help-tile") == 1
     before = html[: html.index("data-help-tile")]
     grid = before[before.rindex('data-grid="catalog"') :]
-    assert grid.count('data-card-form="katalog"') + grid.count("<h3") in (3, 6)
+    assert len(set(re.findall(r'href="(/sortiment/tisch/[^"#?/]+)', grid))) == 3
 
 
 def test_help_tile_needs_enough_goods_and_a_plain_list():
     tenant = SimpleNamespace(is_module_active=lambda m: False)
-    assert grid_filler.help_tile("katalog", tenant, 5) is None
-    assert grid_filler.help_tile("katalog", tenant, 9, plain=False) is None
-    assert grid_filler.help_tile("fokus", tenant, 9) is None
+    assert grid_filler.help_tile("katalog", tenant, plain=False) is None
+    assert grid_filler.help_tile("fokus", tenant) is None
+    assert "data-help-tile" not in _page(n=5)
+
+
+def test_help_tile_takes_the_place_of_a_product_so_rows_stay_full():
+    """24 места на странице: 23 товара и плитка — а не 25 ячеек с обрывком ряда."""
+    html = _page(n=30)
+    grid = html[html.index('data-grid="catalog"') :]
+    assert len(set(re.findall(r'href="(/sortiment/tisch/[^"#?/]+)', grid))) == 23
+
+
+def test_chosen_collection_is_named_not_shown_by_its_code():
+    pills = public_views._facet_pills(
+        {"kollektion": "geschenke"},
+        {"collection_chips": [{"slug": "geschenke", "label": "Zum Verschenken"}]},
+        [],
+    )
+    assert [p["label"] for p in pills] == ["Zum Verschenken"]
+
+
+def test_leaf_category_keeps_the_same_heading_and_path_back():
+    html = _page(sub=False)
+    assert "data-photo-chips" not in html
+    assert re.search(r"<h1[^>]*>Tisch</h1>", html)
 
 
 def test_brand_and_price_can_be_removed_one_by_one_and_all_at_once():

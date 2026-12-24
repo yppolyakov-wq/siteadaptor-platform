@@ -41931,3 +41931,59 @@ msgstr "Symbol links"
 #: apps/tenants/siteconfig.py
 msgid "Schild auf Foto"
 msgstr "Schild auf Foto"
+
+#: apps/catalog/forms.py
+msgid "Zahlen zum Produkt"
+msgstr "Zahlen zum Produkt"
+
+#: apps/catalog/forms.py
+msgid "Eine Zeile je Kachel: „320 ml | genug für einen großen Kaffee“. Höchstens vier. Leer = keine Kacheln."
+msgstr "Eine Zeile je Kachel: „320 ml | genug für einen großen Kaffee“. Höchstens vier. Leer = keine Kacheln."
+
+#: apps/catalog/forms.py
+msgid "Höchstens vier Zeilen."
+msgstr "Höchstens vier Zeilen."
+
+#: templates/storefront/products.html
+msgid "Alle Filter löschen"
+msgstr "Alle Filter löschen"
+
+#: apps/collections
+msgid "Foto mit Punkten"
+msgstr "Foto mit Punkten"
+
+#: apps/collections
+msgid "Punkte auf dem Foto"
+msgstr "Punkte auf dem Foto"
+
+#: apps/collections
+msgid "Artikel wählen und auf das Foto tippen – oder die Lage in Prozent eintragen. Leer = kein Punkt. Auf der Website: Block „Liste“ mit dieser Kollektion, Ausgabe „Foto mit Punkten“."
+msgstr "Artikel wählen und auf das Foto tippen – oder die Lage in Prozent eintragen. Leer = kein Punkt. Auf der Website: Block „Liste“ mit dieser Kollektion, Ausgabe „Foto mit Punkten“."
+
+#: apps/collections
+#, no-python-format
+msgid "von links, %"
+msgstr "von links, %"
+
+#: apps/collections
+#, no-python-format
+msgid "von oben, %"
+msgstr "von oben, %"
+
+#: apps/collections
+msgid "Es werden höchstens acht Artikel gezeigt."
+msgstr "Es werden höchstens acht Artikel gezeigt."
+
+#: apps/collections
+msgid "Nicht alle Artikel sind gerade erhältlich — bitte einzeln wählen."
+msgstr "Nicht alle Artikel sind gerade erhältlich — bitte einzeln wählen."
+
+#: apps/collections
+#, python-format
+msgid "Bitte je Punkt zwei Zahlen von 0 bis 100 angeben (höchstens %(n)s Punkte)."
+msgstr "Bitte je Punkt zwei Zahlen von 0 bis 100 angeben (höchstens %(n)s Punkte)."
+
+#: apps/collections
+#, python-format
+msgid "Alles zusammen · %(sum)s %(cur)s"
+msgstr "Alles zusammen · %(sum)s %(cur)s"

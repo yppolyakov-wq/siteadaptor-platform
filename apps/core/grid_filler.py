@@ -134,10 +134,11 @@ HELP_LOOKS = ("katalog",)
 HELP_MIN_ITEMS = 6
 
 
-def help_tile(look, tenant, count, plain=True):
+def help_tile(look, tenant, plain=True):
     """Плитка «Fragen? Wir helfen gern.» внутри сетки: заявка, если модуль включён, иначе контакты.
-    `plain` — первая страница без фильтров: в отобранном списке она мешала бы сравнивать."""
-    if look not in HELP_LOOKS or not plain or count < HELP_MIN_ITEMS:
+    `plain` — первая страница без фильтров: в отобранном списке она мешала бы сравнивать.
+    Порог `HELP_MIN_ITEMS` проверяет страница: число товаров известно после выборки."""
+    if look not in HELP_LOOKS or not plain:
         return None
     return _anfrage(tenant) or _contact(tenant)
 

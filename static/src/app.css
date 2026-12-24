@@ -308,8 +308,11 @@
 .dark a[data-sf-shop-link]:hover {
   background-color: #1f2937;
 }
-.dark :is([data-sf-search] button, [data-sf-shop-link], [data-card-form="katalog"] *, [data-combo-card], [data-hero-mosaik] a, [data-cat-schild]):focus-visible {
+.dark :is([data-sf-search] button, [data-sf-shop-link], [data-card-form="katalog"] *, [data-combo-card], [data-hero-mosaik] a, [data-cat-schild], [data-photo-chips] a, [data-home-chips] a):focus-visible {
   outline-color: #f3f4f6;
+}
+.dark [data-clear-filters]:hover {
+  color: #f3f4f6;
 }
 .dark [data-sf-accent-text] {
   color: #e5e7eb !important;
@@ -1528,6 +1531,12 @@ input[type="datetime-local"] {
 
 /* FB-34 D3: каталог дизайна «Katalog» — фильтр сбоку без карточки, группы через линию; выбранное
    тёмными фишками. Только каскад: разметка общая. */
+/* последняя из 3–4 плиток с цифрами — цвет выделения Look `katalog` (sitetemplates, "highlight") */
+[data-sf-look="katalog"] [data-product-facts] > div:nth-child(n + 3):last-child,
+[data-sf-look="katalog"] [data-product-facts] > div:nth-child(n + 3):last-child > * {
+  background-color: #d9f36b;
+  color: #111827;
+}
 [data-sf-look="katalog"] [data-active-filters] a.rounded-full {
   background-color: #111827;
   border-color: #111827;

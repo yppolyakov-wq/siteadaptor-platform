@@ -825,6 +825,42 @@ def cart_add(request):
     return _added_response(request)
 
 
+#: FB-34 D5: столько товаров кладёт «alles zusammen» за раз.
+ADD_MANY_MAX = 12
+
+
+@require_POST
+def cart_add_many(request):
+    """FB-34 D5: «alles zusammen» у фото с точками — по одной штуке каждого товара, всё или
+    ничего: половина образа в корзине хуже честного отказа."""
+    _require_orders_active(request)
+    from apps.catalog.models import Product
+    from apps.catalog.modifiers import validate_selection
+
+    ids = list(dict.fromkeys(request.POST.getlist("product")))[:ADD_MANY_MAX]
+    try:
+        found = {str(p.pk): p for p in Product.objects.filter(pk__in=ids, is_active=True)}
+    except (ValidationError, ValueError):
+        found = {}
+    products = [found[pk] for pk in ids if pk in found]
+    whole = bool(ids) and len(products) == len(ids)
+    for product in products:
+        whole = whole and product.in_stock and not product.has_variants
+        whole = whole and product.primary_action != "request"
+        whole = whole and not (product.has_modifiers and validate_selection(product, [])[1])
+    if not whole:
+        return _add_error(
+            request, _("Nicht alle Artikel sind gerade erhältlich — bitte einzeln wählen.")
+        )
+    cart = _cart(request)
+    for product in products:
+        key = _cart_key(product, None, [])
+        cart[key] = min(cart.get(key, 0) + 1, MAX_QTY)
+    request.session[CART_SESSION_KEY] = cart
+    _remember_attribution(request)
+    return _added_response(request)
+
+
 def _remember_attribution(request) -> None:
     """В5 V5-5: канал каталога города переживает многошаговую корзину — в ТОЙ ЖЕ сессии,
     которую и так пишет добавление в корзину (новой cookie нет)."""

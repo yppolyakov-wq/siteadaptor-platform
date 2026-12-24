@@ -113,6 +113,9 @@ main-колонка + правая колонка «Preis & Bestand»/«Kategori
         <p class="text-sm font-medium">{% trans "Marke & Zustand" %}</p>
         {% for field in form %}{% if field.name == 'brand' or field.name == 'condition' or field.name == 'condition_note' %}{% include "catalog/_pf_field.html" %}{% endif %}{% endfor %}
       </div>
+      <div class="border-t border-gray-100 pt-3" data-facts-field>
+        {% for field in form %}{% if field.name == 'facts' %}{% include "catalog/_pf_field.html" %}{% endif %}{% endfor %}
+      </div>
       {% comment %}FB-33 M6c4 (§9.3), M6c4.1 (решение 32): строка «Seite im Shop» внизу «Basics», как у услуги, номера и события (только у сохранённого товара, Y-21); структуру форма не пишет.{% endcomment %}
       {% if page_row %}{% include "tenant/_object_page_row.html" with row=page_row %}{% endif %}
     </div>
