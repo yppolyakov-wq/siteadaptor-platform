@@ -950,6 +950,8 @@ FB-33 стопка 20 (после выката, 2026-12-05):
 
 ### apps/stays
 
+- `apps/booking/team_link.py` — человек команды сайта ↔ мастер записи (`site_config["team"][i]["resource"]`): `link` — единственный
+  писатель (страница мастера), `members` — единственный читатель витрины (услуги, «frei ab»), тег `siteui.py::team_members` (FB-34.11).
 - `apps/stays/capacity.py` — ёмкость не ниже проданного.
 - `apps/stays/front_desk.py` (`today_lists`) — списки «Heute» и виджет.
 - `apps/stays/night_rates.py` — единственный писатель `NightRate`.

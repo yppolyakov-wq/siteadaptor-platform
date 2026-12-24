@@ -342,14 +342,26 @@ class _Invalid(Exception):
 
 def _update(request, resource):
     """Сохранить единую форму страницы ресурса: всё или ничего (под блокировкой строки)."""
-    from apps.booking import occupancy
-    from apps.core.permissions import has_perm
+    from apps.booking import occupancy, team_link
+    from apps.core import permissions
 
     from . import views
 
     post = request.POST
     tenant = getattr(request, "tenant", None)
     with transaction.atomic():
+        # FB-34.11: связь с командой сайта — первой: порядок блокировок «бизнес → остальное»
+        # (`config_write`); отказ ниже откатывает и её
+        if (
+            post.get("profil_present")
+            and "team_member" in post
+            and resource.type == Resource.TYPE_STAFF
+            and permissions.has_perm(request.user, "website.edit")
+        ):
+            try:
+                team_link.link(tenant, resource, post["team_member"])
+            except team_link.TeamChanged:
+                raise _Invalid("profil", team_link.changed_note()) from None
         resource = get_object_or_404(Resource.objects.select_for_update(), pk=resource.pk)
         fields = ["updated_at"]
         if post.get("basis_present"):
@@ -367,7 +379,7 @@ def _update(request, resource):
             resource.bookable_online = bool(post.get("bookable_online"))
             fields += ["capacity", "counts_party_size", "bookable_online"]
             # Решение D3: предоплата и ручная проверка — по праву цен (как у услуги, D2).
-            if has_perm(request.user, "preise.edit"):
+            if permissions.has_perm(request.user, "preise.edit"):
                 cents = views._deposit_cents_or_none(post.get("deposit_eur"))
                 if cents is None:
                     raise _Invalid("buchung", _("Bitte einen Betrag wie 25,00 angeben."))
@@ -425,10 +437,10 @@ def resource_edit(request, pk):
     """UX-D D3.1: страница ресурса — шапка со сводкой и вкладки."""
     from django.shortcuts import render
 
+    from apps.core import permissions
     from apps.core.i18n_input import i18n_inputs_for
-    from apps.core.permissions import has_perm
 
-    from . import hours_summary, views
+    from . import hours_summary, team_link, views
     from .models import Service
 
     resource = get_object_or_404(Resource.objects.prefetch_related("rules", "parts"), pk=pk)
@@ -489,7 +501,11 @@ def resource_edit(request, pk):
                 tenant,
                 ("name", "title", "bio") if resource.type == Resource.TYPE_STAFF else ("name",),
             ),
-            "can_edit_prices": has_perm(request.user, "preise.edit"),
+            "can_edit_prices": permissions.has_perm(request.user, "preise.edit"),
+            "team_choices": team_link.choices(tenant, resource)
+            if resource.type == Resource.TYPE_STAFF
+            else [],
+            "can_edit_site": permissions.has_perm(request.user, "website.edit"),
         },
     )
 

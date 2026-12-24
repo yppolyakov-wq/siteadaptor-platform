@@ -802,6 +802,15 @@ def _drop_empty_faq(blocks: list, page_key, site, context=None, raw=None) -> lis
 
 
 @register.simple_tag(takes_context=True)
+def team_members(context, team):
+    """FB-34.11: люди блока «Команда»; у связанного с мастером записи — `booking`
+    (услуги и «frei ab», `apps/booking/team_link.py`). Связей нет — тот же список."""
+    from apps.booking import team_link
+
+    return team_link.members(team, getattr(context.get("request"), "tenant", None))
+
+
+@register.simple_tag(takes_context=True)
 def form_field_modes(context, form):
     """FB-33 M2i: какие поля формы `form` спрашивать, какие обязательны и их подписи
     (`apps.core.form_spec.view`). Без настроек — прежний состав формы (замки M2i-0)."""

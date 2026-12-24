@@ -41816,6 +41816,47 @@ msgid_plural "%(n)s Minuten"
 msgstr[0] "%(n)s Minute"
 msgstr[1] "%(n)s Minuten"
 
+#. FB-34 «основа» — граница строк (в интерфейс не выводится)
+msgid "fb33-stack-anchor-fb34o"
+msgstr "fb33-stack-anchor-fb34o"
+
+#: templates/storefront/sections/_team_booking.html
+#, python-format
+msgid "Frei ab %(d)s, %(t)s Uhr"
+msgstr "Frei ab %(d)s, %(t)s Uhr"
+
+#: templates/storefront/sections/_team_booking.html
+#, python-format
+msgid "+ %(n)s weitere Leistung"
+msgid_plural "+ %(n)s weitere Leistungen"
+msgstr[0] "+ %(n)s weitere Leistung"
+msgstr[1] "+ %(n)s weitere Leistungen"
+
+#: templates/booking/resource_page.html
+msgid "Auf der Website im Team"
+msgstr "Auf der Website im Team"
+
+#: templates/booking/resource_page.html
+msgid "Nicht verknüpft"
+msgstr "Nicht verknüpft"
+
+#: templates/booking/resource_page.html
+#, python-format
+msgid "jetzt: %(name)s"
+msgstr "jetzt: %(name)s"
+
+#: templates/booking/resource_page.html
+msgid "Im Block „Team“ stehen dann die Leistungen dieser Person und ihr nächster freier Termin."
+msgstr "Im Block „Team“ stehen dann die Leistungen dieser Person und ihr nächster freier Termin."
+
+#: templates/booking/resource_page.html
+msgid "Das Team der Website ändern nur Personen mit dem Recht „Website gestalten“."
+msgstr "Das Team der Website ändern nur Personen mit dem Recht „Website gestalten“."
+
+#: apps/booking/team_link.py
+msgid "Das Team der Website wurde inzwischen geändert — bitte neu auswählen."
+msgstr "Das Team der Website wurde inzwischen geändert — bitte neu auswählen."
+
 #. FB-34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-fb34"
 msgstr "fb33-stack-anchor-fb34"

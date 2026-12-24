@@ -6472,9 +6472,12 @@ def _normalize_impl(config) -> dict:
             continue
         name = _s(item.get("name"))
         if name:
-            team.append(
-                {"name": name, "role": _s(item.get("role")), "photo": _s(item.get("photo"))}
-            )
+            member = {"name": name, "role": _s(item.get("role")), "photo": _s(item.get("photo"))}
+            # FB-34.11: мастер записи (`booking/team_link.py`); нет связи — нет ключа
+            master = clean_pick([item.get("resource")])
+            if master:
+                member["resource"] = master[0]
+            team.append(member)
         if len(team) >= _MAX_ITEMS:
             break
     normalized["team"] = team

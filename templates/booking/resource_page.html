@@ -142,6 +142,16 @@ resource_settings/resource_profile писали поля безусловно �
       {% include "catalog/_photo_add_tile.html" with target="photo" small=1 %}<input name="photo" type="file" accept="image/*" class="hidden" aria-label="{% trans "Photo" %}">
       {% if r.photo_url %}<label class="flex items-center gap-2 text-sm text-gray-700"><input type="checkbox" name="remove_photo" value="1" class="rounded"> {% trans "Remove photo" %}</label>{% endif %}
     </div>
+    {% if team_choices %}
+    <div class="max-w-md" data-resource-team>
+      <label class="block"><span class="block text-xs font-medium text-gray-600 mb-1">{% trans "Auf der Website im Team" %}</span>
+      <select name="team_member" class="ui-input" aria-describedby="res-team-hint"{% if not can_edit_site %} disabled{% endif %}>
+        <option value="">{% trans "Nicht verknüpft" %}</option>
+        {% for t in team_choices %}<option value="{{ t.value }}"{% if t.selected %} selected{% endif %}>{{ t.label }}{% if t.taken_by %} · {% blocktrans with name=t.taken_by %}jetzt: {{ name }}{% endblocktrans %}{% endif %}</option>{% endfor %}
+      </select></label>
+      <p id="res-team-hint" class="text-xs text-gray-600 mt-1">{% if can_edit_site %}{% trans "Im Block „Team“ stehen dann die Leistungen dieser Person und ihr nächster freier Termin." %}{% else %}{% trans "Das Team der Website ändern nur Personen mit dem Recht „Website gestalten“." %}{% endif %}</p>
+    </div>
+    {% endif %}
     <div class="text-sm" data-resource-offers>
       <h2 id="res-offers-h" class="text-xs font-medium text-gray-600 mb-1">{% trans "Leistungen" %}</h2>
       {% if offered %}<ul role="list" aria-labelledby="res-offers-h" class="flex flex-wrap gap-x-3 gap-y-1">{% for s in offered %}<li><a href="{% url 'booking:service-edit' s.pk %}?tab=grund" class="text-indigo-700 underline">{{ s.name }}</a></li>{% endfor %}</ul>{% else %}<p class="ui-muted">{% trans "Noch keine Leistungen." %}</p>{% endif %}

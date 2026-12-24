@@ -295,6 +295,14 @@ def _build(config: dict, key: str, raw: dict, tenant=None):
                 photos.setdefault(_s(m.get("name")), _s(m.get("photo")))
             for m in new:
                 m["photo"] = photos.get(m["name"], "")
+            # FB-34.11: связь с мастером едет за тем же именем, но достаётся одному человеку
+            masters = {}
+            for m in _items(config.get("team")):
+                if _s(m.get("resource")):
+                    masters.setdefault(_s(m.get("name")), _s(m.get("resource")))
+            for m in new:
+                if m["name"] in masters:
+                    m["resource"] = masters.pop(m["name"])
         return new
     if key == "archetypes":
         arch = copy.deepcopy(_dict(config.get("archetypes")))
