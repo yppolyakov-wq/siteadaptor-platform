@@ -1,8 +1,9 @@
-{% load i18n %}<div data-team-booking class="mt-2 space-y-1 text-xs">
-  {% comment %}FB-34.11: услуги мастера и ближайшее свободное время — `booking/team_link.py`.{% endcomment %}
+{% load i18n %}<div data-team-booking class="mt-2 space-y-1 text-xs [overflow-wrap:anywhere]">
+  {% comment %}FB-34.11: услуги мастера и ближайшее свободное время — `booking/team_link.py`. Имя человека и
+  услуги — в aria-label, не в sr-only: в ленте скрытый текст растягивает страницу.{% endcomment %}
   <ul role="list" class="space-y-0.5">
-    {% for s in b.services %}<li><a href="{% url 'storefront-service-slots' s.pk %}?resource={{ b.resource.pk }}" aria-label="{{ s.name_localized }} – {{ name }}" class="inline-flex min-h-[24px] items-center text-gray-700 hover:underline">{{ s.name_localized }}</a></li>{% endfor %}
-    {% if b.more %}<li class="text-gray-500">{% blocktrans count n=b.more %}+ {{ n }} weitere Leistung{% plural %}+ {{ n }} weitere Leistungen{% endblocktrans %}</li>{% endif %}
+    {% for s in b.services %}<li><a href="{% url 'storefront-service-slots' s.pk %}?resource={{ b.resource.pk }}" aria-label="{{ s.name_localized }} – {{ name }}" class="inline-flex max-w-full min-h-[24px] items-center text-gray-700 underline underline-offset-2">{{ s.name_localized }}</a></li>{% endfor %}
+    {% if b.more %}<li><a href="{% url 'storefront-termin' %}" class="inline-flex max-w-full min-h-[24px] items-center text-gray-700 underline underline-offset-2">{% blocktrans count n=b.more %}+ {{ n }} weitere Leistung{% plural %}+ {{ n }} weitere Leistungen{% endblocktrans %}</a></li>{% endif %}
   </ul>
-  {% if b.free and b.free_service %}<a href="{% url 'storefront-service-slots' b.free_service.pk %}?tag={{ b.free|date:'Y-m-d' }}&amp;resource={{ b.resource.pk }}" class="inline-flex min-h-[24px] items-center font-semibold text-indigo-600 hover:underline">{% blocktrans with d=b.free|date:"D, d.m." t=b.free|time:"H:i" %}Frei ab {{ d }}, {{ t }} Uhr{% endblocktrans %}</a>{% endif %}
+  {% if b.free and b.free_service %}{% blocktrans asvar free_text with d=b.free|date:"D, d.m." t=b.free|time:"H:i" %}Frei ab {{ d }}, {{ t }} Uhr{% endblocktrans %}<a href="{% url 'storefront-service-slots' b.free_service.pk %}?tag={{ b.free|date:'Y-m-d' }}&amp;resource={{ b.resource.pk }}" aria-label="{{ free_text }} – {{ b.free_service.name_localized }}, {{ name }}" class="inline-flex max-w-full min-h-[24px] items-center font-semibold text-indigo-600 hover:underline">{{ free_text }}</a>{% endif %}
 </div>

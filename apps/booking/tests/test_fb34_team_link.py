@@ -140,6 +140,11 @@ def test_linked_member_shows_services_and_next_free_time(style):
     assert f'href="{href}?resource={anna.pk}"' in html and "Schnitt" in html
     free = re.search(rf'href="{href}\?tag=(\d{{4}}-\d\d-\d\d)&amp;resource={anna.pk}"', html)
     assert free and free.group(1) <= tomorrow.isoformat()
+    # имя ссылки: видимый текст, услуга, человек
+    label = re.search(
+        r'\?tag=[^>]*aria-label="(Frei ab [^"]*Uhr) – Schnitt, Anna Beer"[^>]*>([^<]*)<', html
+    )
+    assert label and label.group(1) == label.group(2)
     # остальная разметка — та же, что без связи
     team_link.link(tenant, anna, "")
     bare = re.sub(r"<div data-team-booking.*?</div>", "", html, flags=re.S)
@@ -156,6 +161,7 @@ def test_only_services_the_master_offers():
     info = team_link.members(siteconfig.normalize(tenant.site_config)["team"], tenant)
     booking = info[0]["booking"]
     assert len(booking["services"]) == team_link.SHOWN_SERVICES and booking["more"] == 2
+    assert 'href="/termin/"' in _render(tenant)  # к остальным услугам есть путь
     assert "Massage" not in _render(tenant) and "Alt" not in _render(tenant)
     assert "booking" not in info[1]
 
@@ -299,6 +305,12 @@ def test_without_the_website_right_the_link_stays(monkeypatch):
     )
     _save(tenant, anna, monkeypatch, team_member="0:Anna Beer")
     assert _team(tenant) == TEAM
+
+
+def test_namesakes_are_told_apart_by_role():
+    team = [{"name": "Anna", "role": "Chefin"}, {"name": "Anna", "role": "Azubi"}, {"name": "Ben"}]
+    got = [c["label"] for c in team_link.choices(_tenant(team), _staff())]
+    assert got == ["Anna (Chefin)", "Anna (Azubi)", "Ben"]
 
 
 def test_empty_team_hides_the_choice(monkeypatch):

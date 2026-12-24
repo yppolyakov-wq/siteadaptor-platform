@@ -40,10 +40,14 @@ def choices(tenant, resource) -> list[dict]:
     names = {}
     if linked:
         names = {str(r.pk): r.name for r in Resource.objects.filter(pk__in=_uuids(linked))}
+    seen = [_name(m) for m in rows]
     return [
         {
             "value": f"{i}:{_name(m)}",
-            "label": _name(m),
+            # однофамильцев различает роль
+            "label": f"{_name(m)} ({m['role']})"
+            if seen.count(_name(m)) > 1 and m.get("role")
+            else _name(m),
             "selected": str(m.get("resource") or "") == str(resource.pk),
             "taken_by": names.get(str(m.get("resource") or ""), ""),
         }
