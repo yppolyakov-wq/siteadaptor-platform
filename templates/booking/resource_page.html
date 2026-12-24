@@ -144,6 +144,7 @@ resource_settings/resource_profile писали поля безусловно �
     </div>
     {% if team_choices %}
     <div class="max-w-md" data-resource-team>
+      <input type="hidden" name="team_member_was" value="{% for t in team_choices %}{% if t.selected %}{{ t.value }}{% endif %}{% endfor %}">
       <label class="block"><span class="block text-xs font-medium text-gray-600 mb-1">{% trans "Auf der Website im Team" %}</span>
       <select name="team_member" class="ui-input" aria-describedby="res-team-hint"{% if not can_edit_site %} disabled{% endif %}>
         <option value="">{% trans "Nicht verknüpft" %}</option>

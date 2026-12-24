@@ -349,19 +349,20 @@ def _update(request, resource):
 
     post = request.POST
     tenant = getattr(request, "tenant", None)
+    # FB-34.11: связь с командой сайта — только если выбор меняли здесь: старая вкладка чужую
+    # правку не отменит. Проверка — до записи, сама запись — после неё: строку бизнеса не держим
+    # под загрузкой фото (`config_write`)
+    member = post.get("team_member")
+    relink = (
+        bool(post.get("profil_present"))
+        and member is not None
+        and member != post.get("team_member_was")
+        and resource.type == Resource.TYPE_STAFF
+        and permissions.has_perm(request.user, "website.edit")
+    )
+    if relink and not team_link.exists(tenant, member):
+        raise _Invalid("profil", team_link.changed_note())
     with transaction.atomic():
-        # FB-34.11: связь с командой сайта — первой: порядок блокировок «бизнес → остальное»
-        # (`config_write`); отказ ниже откатывает и её
-        if (
-            post.get("profil_present")
-            and "team_member" in post
-            and resource.type == Resource.TYPE_STAFF
-            and permissions.has_perm(request.user, "website.edit")
-        ):
-            try:
-                team_link.link(tenant, resource, post["team_member"])
-            except team_link.TeamChanged:
-                raise _Invalid("profil", team_link.changed_note()) from None
         resource = get_object_or_404(Resource.objects.select_for_update(), pk=resource.pk)
         fields = ["updated_at"]
         if post.get("basis_present"):
@@ -429,6 +430,11 @@ def _update(request, resource):
         )
         fields += apply_i18n_overlay(resource, post, tenant, i18n_fields)
         resource.save(update_fields=list(dict.fromkeys(fields)))
+    if relink:
+        try:
+            team_link.link(tenant, resource, member)
+        except team_link.TeamChanged:  # команду изменили в ту же секунду
+            raise _Invalid("profil", team_link.changed_note()) from None
     messages.success(request, _("Saved."))
 
 

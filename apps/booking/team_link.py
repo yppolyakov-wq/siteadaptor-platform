@@ -56,6 +56,12 @@ def choices(tenant, resource) -> list[dict]:
     ]
 
 
+def exists(tenant, value: str) -> bool:
+    """Есть ли в команде человек `value`; пусто («не связан») — всегда можно."""
+    config = getattr(tenant, "site_config", None)
+    return not (value or "").strip() or _find(_rows(config), value.strip()) is not None
+
+
 def link(tenant, resource, value: str) -> bool:
     """Связать мастера с человеком `value` («место:имя» из `choices`), пусто — снять связь.
 

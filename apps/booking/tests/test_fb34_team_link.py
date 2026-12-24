@@ -107,6 +107,19 @@ def test_link_survives_the_text_form_of_the_team():
     assert "resource" not in config["team"][0]
 
 
+def test_namesakes_keep_their_own_links():
+    a, b = "0b0f4d0e-3c0a-4f7e-9f5a-0a1b2c3d4e5f", "1b0f4d0e-3c0a-4f7e-9f5a-0a1b2c3d4e5f"
+    for links in ([None, a], [a, b]):
+        rows = [{"name": "Anna", "role": r, "photo": ""} for r in ("Chefin", "Azubi")]
+        for row, link in zip(rows, links, strict=True):
+            if link:
+                row["resource"] = link
+        config = {"team": rows}
+        text = "Anna | Chefin\nAnna | Azubi"
+        home_texts.put(config, "team", lambda n, d=None, t=text: t if n == "team_text" else d)
+        assert [m.get("resource") for m in config["team"]] == links
+
+
 # --- витрина -------------------------------------------------------------------------
 
 
@@ -311,6 +324,46 @@ def test_namesakes_are_told_apart_by_role():
     team = [{"name": "Anna", "role": "Chefin"}, {"name": "Anna", "role": "Azubi"}, {"name": "Ben"}]
     got = [c["label"] for c in team_link.choices(_tenant(team), _staff())]
     assert got == ["Anna (Chefin)", "Anna (Azubi)", "Ben"]
+
+
+def test_untouched_choice_of_an_old_tab_changes_nothing(monkeypatch):
+    tenant, anna = _tenant(), _staff()
+    team_link.link(tenant, anna, "0:Anna Beer")  # связали в другой вкладке
+    _save(tenant, anna, monkeypatch, team_member="", team_member_was="", title="Neu")
+    assert _team(tenant)[0]["resource"] == str(anna.pk)
+    # человека переименовали, а в этой вкладке правят только должность — не отказ
+    was = "0:Anna Alt"
+    _r, msgs = _save(tenant, anna, monkeypatch, team_member=was, team_member_was=was, title="Neu 2")
+    anna.refresh_from_db()
+    assert anna.title == "Neu 2" and [level for level, _t in msgs] == ["success"]
+    html = _page_of(tenant, anna, monkeypatch)
+    assert 'name="team_member_was" value="0:Anna Beer"' in html
+
+
+def test_photo_upload_does_not_hold_the_business_row(monkeypatch):
+    from apps.booking import views
+
+    seen = []
+    real = team_link.link
+    monkeypatch.setattr(team_link, "link", lambda *a: (seen.append("link"), real(*a))[1])
+    monkeypatch.setattr(
+        views, "_uploaded_image_ref", lambda *a, **k: (seen.append("photo"), {"url": "/x.jpg"})[1]
+    )
+    from django.core.files.uploadedfile import SimpleUploadedFile
+
+    tenant, anna = _tenant(), _staff()
+    photo = SimpleUploadedFile("x.jpg", b"x", content_type="image/jpeg")
+    _save(tenant, anna, monkeypatch, team_member="0:Anna Beer", photo=photo)
+    assert seen == ["photo", "link"]
+
+
+def test_translated_name_keeps_the_link():
+    pk = "0b0f4d0e-3c0a-4f7e-9f5a-0a1b2c3d4e5f"
+    for translating, kept in ((True, pk), (False, None)):
+        config = {"team": [{**TEAM[0], "resource": pk}]}
+        get = lambda n, d=None: "Анна | Стилист" if n == "team_text" else d  # noqa: E731
+        home_texts.put(config, "team", get, translating=translating)
+        assert config["team"][0].get("resource") == kept
 
 
 def test_empty_team_hides_the_choice(monkeypatch):
