@@ -1,0 +1,49 @@
+exec(open("/home/user/siteadaptor-platform/docs/design/fb34-hotel/basis.py.txt").read())
+# Landhotel Haselgrund (Entwurf E, fertige Auszeiten): drei verschiedene erste Bildschirme, das Foto führt.
+NV = ["Auszeiten", "Zimmer", "Küche", "Sauna und Wald", "Verschenken", "Anreise"]
+B = "display:inline-flex;align-items:center;justify-content:center;gap:10px;font-weight:650;white-space:nowrap;"
+DAT = "Fr 12. bis So 14. März"
+def nav(s="gap:30px"): return f"<div style='display:flex;{s};font-size:17.5px;white-space:nowrap'>" + "".join(f"<span>{x}</span>" for x in NV) + "</div>"
+def seite(css, h, bg="#fff"): return css + f"<div style='width:1600px;height:1000px;position:relative;overflow:hidden;background:{bg}'>{h}</div>"
+
+# 1 Drei hohe Bilder: Freitag, Samstag, Sonntag stehen versetzt wie eine Treppe, Text darüber oder darunter
+c1 = basis_css("Playfair Display", "playfair-display-latin-600", 600, "--i:#22303f;--m:#647180")
+A1 = "#2f4f78"
+def tag1(x, w, t, h, foto, pos, r, name, zeilen, oben, z=None):
+    tx = f"<div style='width:{w}px'><h2 style='font-size:46px'>{name}</h2><p style='margin-top:6px;font-size:18px'>{zeilen}</p></div>"
+    return f"<div style='position:absolute;left:{x}px;top:{t}px;width:{w}px'>{tx if oben else ''}<div style='height:{h}px;overflow:hidden;border-radius:{r};margin:{'20px 0 0' if oben else '0 0 18px'}'>{im(foto, pos, z)}</div>{'' if oben else tx}</div>"
+v1 = seite(c1, f"""<div class='fl sp' style='position:absolute;left:48px;right:48px;top:28px'><span class='fl' style='gap:20px'><span style='{B}height:52px;padding:0 22px;border-radius:99px;background:{A1};color:#fff'>{sv('m')}Menü</span><span class='n' style='font-size:28px'>Haselgrund</span></span>{nav()}<b>02972 555 01 36</b></div>
+<h1 style='position:absolute;left:48px;top:134px;font-size:78px;line-height:1.02'>Zwei Nächte<br>nichts müssen</h1>
+{tag1(48, 440, 346, 420, 'red-wine', '80% 60%', '220px 220px 0 0', 'Freitag', 'Drei Gänge und ein Glas Wein', 0)}
+{tag1(600, 520, 128, 640, 'fruehstueck-im-bett', '60% 50%', '0', 'Samstag', 'Frühstück ans Bett, Wald, Sauna für zwei', 0)}
+{tag1(1168, 432, 128, 640, 'yoga-forest', '40% 50%', '0', 'Sonntag', 'Ausschlafen, Abreise um eins', 0)}
+<div style='position:absolute;left:0;right:0;bottom:0;height:96px;border-top:1px solid #22303f26;padding:0 48px;background:#fff' class='fl sp'><span class='fl' style='gap:28px'><b style='font-size:19px'>{DAT}</b><span class='mu'>Landhotel im Sauerland, noch drei Zimmer frei</span></span><span class='fl' style='gap:28px'><span><span class='n' style='font-size:38px'>410 €</span> <span class='mu'>für zwei, alles dabei</span></span><span style='{B}height:58px;padding:0 30px;border-radius:99px;background:{A1};color:#fff;font-size:18px'>Dieses Wochenende nehmen</span></span></div>""")
+
+# 2 Bild im Rahmen: ein breites Bild mitten auf warmem Papierton, die Überschrift liegt über seiner Kante
+c2 = basis_css("Cormorant Garamond", "cormorant-garamond-latin-600", 600, "--i:#33272b;--m:#75676b")
+A2 = "#7d3348"
+v2 = seite(c2, f"""<div class='fl sp' style='position:absolute;left:48px;right:48px;top:28px'><span style='{B}height:52px;padding:0 22px;border-radius:6px;background:{A2};color:#fff'>{sv('m')}Menü</span><span class='n' style='position:absolute;left:0;right:0;text-align:center;font-size:36px'>Landhotel Haselgrund</span><b>02972 555 01 36</b></div>
+<div style='position:absolute;left:0;right:0;top:102px;display:flex;justify-content:center'>{nav()}</div>
+<div style='position:absolute;left:200px;right:200px;top:236px;height:500px;overflow:hidden'>{im('fruehstueck-im-bett', '50% 42%')}</div>
+<h1 style='position:absolute;left:0;right:0;top:166px;text-align:center;font-size:119px;line-height:1;letter-spacing:-.03em'><span style='background:#f6f1ec;padding:0 34px 8px'>Zwei Nächte nichts müssen</span></h1>
+<div style='position:absolute;left:200px;right:200px;top:768px;display:grid;grid-template-columns:repeat(3,1fr) auto;gap:36px;align-items:start'>{''.join(f"<div><h3 style='font-size:33px'>{a}</h3><p>{b}</p></div>" for a, b in (("Freitag", "Bademantel und Tee, abends drei Gänge"), ("Samstag", "Frühstück ans Bett, Picknick im Wald, Sauna"), ("Sonntag", "Lange schlafen, um eins nach Hause")))}
+<div style='text-align:right'><span class='n' style='font-size:58px;line-height:1'>410 €</span><p class='mu'>für zwei, alles dabei</p></div></div>
+<div class='fl sp' style='position:absolute;left:200px;right:200px;bottom:40px'><span><b>{DAT}</b>, noch drei Zimmer frei</span><span style='{B}height:58px;padding:0 32px;border-radius:6px;background:{A2};color:#fff;font-size:18px'>Dieses Wochenende nehmen</span></div>""", "#f6f1ec")
+
+# 3 Filmstreifen: das Wochenende als eine Reihe Bilder in der Reihenfolge der Stunden, die Reihe läuft rechts aus dem Bild
+c3 = basis_css("Nunito", "nunito-latin-800", 800, "--i:#1f2f2f;--m:#5f7070")
+A3 = "#1f5f5c"
+FS = [(250, "Fr 16 Uhr", "Ankommen, Tee", "tee-nebel-sencha", "60% 60%"), (330, "19:30", "Drei Gänge", "wine-restaurant", "50% 50%"), (430, "Sa bis 11", "Frühstück ans Bett", "fruehstueck-im-bett", "60% 50%"), (270, "13 Uhr", "Waldrunde", "rucksack-grat-wandern", "50% 50%"), (300, "18 Uhr", "Sauna für zwei", "set-bad-regal", "50% 40%")]
+streif = "".join(f"<div style='flex:0 0 {w}px'><div style='height:430px;overflow:hidden;border-radius:20px'>{im(f, p)}</div><p style='margin-top:14px'><span class='n' style='font-size:22px;color:{A3}'>{a}</span><br><span style='font-size:18px'>{b}</span></p></div>" for w, a, b, f, p in FS)
+v3 = seite(c3, f"""<div class='fl sp' style='position:absolute;left:48px;right:48px;top:28px'><span class='fl' style='gap:20px'><span style='{B}height:52px;padding:0 22px;border-radius:18px;background:{A3};color:#fff'>{sv('m')}Menü</span><span class='n' style='font-size:26px'>Haselgrund</span></span>{nav()}<b>02972 555 01 36</b></div>
+<h1 style='position:absolute;left:48px;top:140px;font-size:84px;line-height:1.02'>Zwei Nächte nichts müssen</h1><p style='position:absolute;left:48px;top:246px;font-size:21px'>Ein Wochenende im Sauerland, Stunde für Stunde. Alles, was Sie sehen, ist drin.</p>
+<div style='position:absolute;left:48px;top:318px;display:flex;gap:14px'>{streif}</div>
+<div class='fl sp' style='position:absolute;left:48px;right:48px;bottom:40px'><div class='fl' style='gap:14px'>{''.join(f"<span style='line-height:1.35;padding:12px 22px;border-radius:18px;{'border:2px solid ' + A3 if i == 0 else 'border:1px solid #1f2f2f33'}'><b>{a}</b><br><span class='mu'>{b}</span></span>" for i, (a, b) in enumerate((("12. bis 14. März", "3 Zimmer frei"), ("19. bis 21. März", "7 Zimmer frei"), ("2. bis 4. April", "9 Zimmer frei"))))}</div><div class='fl' style='gap:30px'><div style='text-align:right'><span class='n' style='font-size:42px;line-height:1.1'>410 €</span><p class='mu'>für zwei Personen</p></div><span style='{B}height:62px;padding:0 32px;border-radius:18px;background:{A3};color:#fff;font-size:18px'>Dieses Wochenende nehmen</span></div></div>""")
+
+OUT = S + "/varianten-auszeit"; T = "/tmp/fb34-hotel/varianten4"; os.makedirs(T, exist_ok=True)
+from playwright.sync_api import sync_playwright
+with sync_playwright() as p:
+    b = p.chromium.launch(executable_path="/opt/pw-browsers/chromium")
+    for n, h in (("1-drei-hohe-bilder", v1), ("2-bild-im-rahmen", v2), ("3-filmstreifen", v3)):
+        g = _go(b, T, n, HD + h, 1600, 1000)
+        print(n, g.evaluate(PRUEF)); g.screenshot(path=f"{OUT}/{n}.jpg", type="jpeg", quality=85)
