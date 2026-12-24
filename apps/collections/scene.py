@@ -1,0 +1,110 @@
+"""FB-34 D5: образ подборки — фото с точками на товарах («Die Leseecke»).
+
+Точки лежат в записи самого фото: `Collection.images[n]["points"] = {pk товара: [x, y]}` —
+проценты от ширины и высоты фото. Удалили или заменили фото — точек нет (они были про него).
+Единственный писатель — `save_points`; показ — `build` (блок «Liste», вывод «Foto mit Punkten»,
+и страница Lookbook)."""
+
+from __future__ import annotations
+
+from decimal import Decimal, InvalidOperation
+
+from django.db import transaction
+
+from .models import Collection
+
+#: Столько товаров у одного фото: больше точек не разобрать, список не помещается рядом.
+MAX_POINTS = 8
+
+
+def photo_of(collection) -> dict | None:
+    """Фото образа — главное, иначе первое с адресом."""
+    rows = [i for i in (collection.images or []) if isinstance(i, dict) and i.get("url")]
+    return next((i for i in rows if i.get("is_primary")), rows[0] if rows else None)
+
+
+def available(slug: str) -> bool:
+    """Есть ли у подборки фото — предлагать ли «Foto mit Punkten» в окне блока."""
+    col = Collection.objects.filter(slug=slug, is_active=True).first() if slug else None
+    return bool(col and photo_of(col))
+
+
+def _direct(product) -> bool:
+    """Можно ли положить в корзину одной кнопкой: без выбора варианта и обязательных добавок."""
+    return (
+        product.in_stock
+        and product.primary_action != "request"
+        and not product.has_variants
+        and not product.has_modifiers
+    )
+
+
+def build(slug: str, products) -> dict | None:
+    """Данные образа; None — подборки или фото нет (блок остаётся обычным списком).
+
+    `products` — уже с ценами акций (`attach_promos`); точка есть не у каждого товара, но в
+    списке рядом с фото стоят все."""
+    col = Collection.objects.filter(slug=slug, is_active=True).first() if slug else None
+    photo = photo_of(col) if col else None
+    products = list(products)[:MAX_POINTS]
+    if photo is None or not products:
+        return None
+    points = photo.get("points") if isinstance(photo.get("points"), dict) else {}
+    rows = []
+    for p in products:
+        spot = points.get(str(p.pk))
+        # строкой: число в CSS не должно получить запятую текущего языка
+        x, y = (f"{v:g}" for v in spot) if spot else ("", "")
+        promo = getattr(p, "promo_price", None)
+        rows.append({"p": p, "x": x, "y": y, "price": p.base_price if promo is None else promo})
+    direct = len(rows) > 1 and all(_direct(r["p"]) for r in rows)
+    return {
+        "photo": photo["url"],
+        "alt": photo.get("alt") or "",
+        "title": col.name_localized(),
+        "text": col.description_localized(),
+        "rows": rows,
+        "total": sum((r["price"] for r in rows), Decimal("0")) if direct else None,
+        "together": [r["p"].pk for r in rows] if direct else [],
+        "currency": rows[0]["p"].currency,
+    }
+
+
+def _percent(raw: str) -> float | int | None:
+    try:
+        value = Decimal(raw.replace(",", "."))
+    except InvalidOperation:
+        return None
+    if not value.is_finite() or not 0 <= value <= 100:
+        return None
+    value = round(float(value), 1)
+    return int(value) if value == int(value) else value
+
+
+def parse_points(post, members) -> dict | None:
+    """{pk: [x, y]} из полей `x_<pk>`/`y_<pk>`; None — ввод неверен. Обе пустые — точки нет;
+    чужие товары не читаются."""
+    out = {}
+    for pk in map(str, members):
+        raw = [(post.get(f"{axis}_{pk}") or "").strip() for axis in ("x", "y")]
+        if not any(raw):
+            continue
+        spot = [_percent(v) for v in raw]
+        if None in spot:
+            return None
+        out[pk] = spot
+    return out if len(out) <= MAX_POINTS else None
+
+
+@transaction.atomic
+def save_points(collection, image_id: str, points: dict) -> bool:
+    """Записать точки фото под блокировкой строки (фото правит и другая вкладка)."""
+    col = Collection.objects.select_for_update().get(pk=collection.pk)
+    for img in col.images or []:
+        if isinstance(img, dict) and image_id and str(img.get("id")) == image_id:
+            img.pop("points", None)
+            if points:
+                img["points"] = points
+            col.save(update_fields=["images", "updated_at"])
+            return True
+    return False

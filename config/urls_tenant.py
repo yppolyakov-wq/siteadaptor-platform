@@ -740,6 +740,7 @@ urlpatterns = [
     # Click & Collect (Track D / D2a): корзина-сессия + оформление самовывоза.
     path("warenkorb/", _aktionen(orders_public.cart_view), name="storefront-cart"),
     path("warenkorb/add/", orders_public.cart_add, name="storefront-cart-add"),
+    path("warenkorb/zusammen/", orders_public.cart_add_many, name="storefront-cart-add-many"),
     path("warenkorb/quick/<uuid:pk>/", orders_public.quick_add_form, name="storefront-quick-add"),
     # M4-C: список отложенного (сессия, без аккаунта).
     path("merkzettel/", orders_public.wishlist_view, name="storefront-wishlist"),

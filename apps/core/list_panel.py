@@ -495,14 +495,14 @@ def groups(request, cfg: dict, data: dict, mode: str = "", scope: str | None = N
     inherit = f"{hint['layout_from']}: "
     # FB-32: у видов каталога своя раскладка — «Ausgabe», «Spalten», «Reihen» не действуют
     own_layout = source == "categories" and data.get("style") in CATALOG_VIEW_STYLES
-    how.append(
-        _select(
-            "out",
-            _("Ausgabe"),
-            data.get("out"),
-            [("", inherit + hint["mode"]), ("grid", _("Raster")), ("slider", _("Slider"))],
-        )
-    )
+    outs = [("", inherit + hint["mode"]), ("grid", _("Raster")), ("slider", _("Slider"))]
+    if source == "products" and data.get("collection"):
+        # FB-34 D5: фото подборки с точками — только там, где оно есть
+        from apps.collections import scene
+
+        if scene.available(data["collection"]):
+            outs.append(("szene", _("Foto mit Punkten")))
+    how.append(_select("out", _("Ausgabe"), data.get("out"), outs))
     how.append(
         _select(
             "cols",

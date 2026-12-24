@@ -42244,3 +42244,43 @@ msgstr "Не больше четырёх строк."
 #: templates/storefront/products.html
 msgid "Alle Filter löschen"
 msgstr "Сбросить все фильтры"
+
+#: apps/collections
+msgid "Foto mit Punkten"
+msgstr "Фото с точками"
+
+#: apps/collections
+msgid "Punkte auf dem Foto"
+msgstr "Точки на фото"
+
+#: apps/collections
+msgid "Artikel wählen und auf das Foto tippen – oder die Lage in Prozent eintragen. Leer = kein Punkt. Auf der Website: Block „Liste“ mit dieser Kollektion, Ausgabe „Foto mit Punkten“."
+msgstr "Выберите товар и нажмите на фото — или впишите место в процентах. Пусто — точки нет. На сайте: блок «Список» с этой подборкой, вывод «Фото с точками»."
+
+#: apps/collections
+#, no-python-format
+msgid "von links, %"
+msgstr "слева, %"
+
+#: apps/collections
+#, no-python-format
+msgid "von oben, %"
+msgstr "сверху, %"
+
+#: apps/collections
+msgid "Es werden höchstens acht Artikel gezeigt."
+msgstr "Показывается не больше восьми товаров."
+
+#: apps/collections
+msgid "Nicht alle Artikel sind gerade erhältlich — bitte einzeln wählen."
+msgstr "Сейчас доступны не все товары — выберите их по отдельности."
+
+#: apps/collections
+#, python-format
+msgid "Bitte je Punkt zwei Zahlen von 0 bis 100 angeben (höchstens %(n)s Punkte)."
+msgstr "Укажите для каждой точки два числа от 0 до 100 (не больше %(n)s точек)."
+
+#: apps/collections
+#, python-format
+msgid "Alles zusammen · %(sum)s %(cur)s"
+msgstr "Всё вместе · %(sum)s %(cur)s"

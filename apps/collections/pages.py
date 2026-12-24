@@ -21,6 +21,7 @@ from apps.core import drawer as drawer_mod
 from apps.core.i18n_input import apply_i18n_overlay, extra_locales, i18n_inputs_for
 from apps.core.owner_login import local_next
 
+from . import scene
 from .models import Collection
 from .views import _save_members, _shown_queryset, _unique_slug
 
@@ -89,7 +90,27 @@ def collection_new(request):
     return render(request, "collections/new.html", ctx)
 
 
-PAGE_ACTIONS = frozenset({"basis", "members", "photo", "toggle", "delete"})
+def _foreign_points(post, collection) -> bool:
+    """Прислана точка товара, которого в подборке нет (убрали в другой вкладке)."""
+    members = {str(pk) for pk in collection.products.values_list("pk", flat=True)}
+    return any(k[:2] == "x_" and v.strip() and k[2:] not in members for k, v in post.items())
+
+
+def _spots(collection) -> dict | None:
+    """FB-34 D5: редактор точек — главное фото и товары подборки; None — ставить нечего."""
+    photo = scene.photo_of(collection)
+    products = list(collection.products.filter(is_active=True).order_by("name"))
+    if not photo or not photo.get("id") or not products:
+        return None
+    points = photo.get("points") if isinstance(photo.get("points"), dict) else {}
+    rows = []
+    for n, p in enumerate(products[: scene.MAX_POINTS], 1):
+        x, y = (f"{v:g}" for v in points[str(p.pk)]) if str(p.pk) in points else ("", "")
+        rows.append({"p": p, "n": n, "x": x, "y": y})
+    return {"photo": photo, "rows": rows, "more": len(products) > len(rows)}
+
+
+PAGE_ACTIONS = frozenset({"basis", "members", "photo", "points", "toggle", "delete"})
 
 
 @login_required
@@ -137,6 +158,23 @@ def collection_edit(request, pk):
             if flags["has_catalog"] and request.POST.get("products_present"):
                 _save_members(request, collection.products, "products")
             messages.success(request, _("Collection saved."))
+        elif action == "points":
+            tab = "fotos"
+            if not flags["has_catalog"]:
+                raise Http404
+            points = scene.parse_points(
+                request.POST, collection.products.values_list("pk", flat=True)
+            )
+            if points is None or _foreign_points(request.POST, collection):
+                messages.error(
+                    request,
+                    _("Bitte je Punkt zwei Zahlen von 0 bis 100 angeben (höchstens %(n)s Punkte).")
+                    % {"n": scene.MAX_POINTS},
+                )
+            elif not scene.save_points(collection, request.POST.get("image") or "", points):
+                raise Http404
+            else:
+                messages.success(request, _("Collection saved."))
         else:  # photo
             from apps.catalog.images import apply_gallery_op
 
@@ -161,6 +199,7 @@ def collection_edit(request, pk):
     if tab not in tabs:
         tab = tabs[0]
     groups = []
+    spots = _spots(collection) if tab == "fotos" else None
     if tab == "inhalt":
         from django.apps import apps as django_apps
 
@@ -213,6 +252,7 @@ def collection_edit(request, pk):
             "tabs": tabs,
             "active_tab": tab,
             "groups": groups,
+            "spots": spots,
             "i18n_inputs": i18n_inputs_for(collection, tenant, fields=("name",)),
             "extra_locales": extra_locales(tenant),
             **flags,
