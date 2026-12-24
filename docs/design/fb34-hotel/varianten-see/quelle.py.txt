@@ -1,0 +1,39 @@
+exec(open("/home/user/siteadaptor-platform/docs/design/fb34-hotel/basis.py.txt").read())
+# Seehotel Uferblick, Schliersee (Entwurf B, 26 Zimmer, der Gast wählt den Blick): drei verschiedene erste Bildschirme, der See führt.
+# Seefoto: Demo-Foto pokhara-lake (nicht der Schliersee), 1200 px; echtes Foto liefert das Haus.
+NV = ["Zimmer mit Blick", "Am See", "Restaurant", "Angebote", "Über das Haus", "Anreise"]
+TEL, DAT = "08026 555 01 40", "Do 10. bis So 13. Juni"
+BL = [("Zum See", 156, 4), ("Zum Garten", 128, 7), ("Zum Hof", 104, 3)]  # je Nacht für zwei, mit Frühstück und Kurbeitrag
+SU = [p * 3 for _, p, _ in BL]
+B = "display:inline-flex;align-items:center;justify-content:center;gap:10px;font-weight:650;white-space:nowrap;"
+def nav(s="gap:30px"): return f"<div style='display:flex;{s};font-size:17.5px;white-space:nowrap'>" + "".join(f"<span>{x}</span>" for x in NV) + "</div>"
+def seite(css, h, bg="#fff"): return css + f"<div style='width:1600px;height:1000px;position:relative;overflow:hidden;background:{bg}'>{h}</div>"
+def kopf(f, r): return f"<div class='fl sp' style='position:absolute;left:48px;right:48px;top:24px;height:54px'><span class='fl' style='gap:20px'><span style='{B}height:54px;padding:0 24px;border-radius:{r}px;background:{f};color:#fff'>{sv('m')}Menü</span><span class='n' style='font-size:27px'>Seehotel Uferblick</span></span>{nav('gap:28px')}<b>{TEL}</b></div>"
+
+# 1 Minuten ab Haustür: der See von Rand zu Rand, darunter eine Linie, wie weit alles weg ist
+c1 = basis_css("Archivo", "archivo-latin-700", 700, "--i:#16282c;--m:#57686c")
+A1 = "#1f5c68"
+def mark(x, m, t, u): return f"<div style='position:absolute;left:{x}px;top:0;white-space:nowrap'><span style='position:absolute;left:0;top:-7px;width:14px;height:14px;border-radius:50%;background:{A1}'></span><p style='padding-top:22px;line-height:1.4'><span class='n' style='font-size:26px'>{m}</span><br><b>{t}</b><br><span class='mu sm'>{u}</span></p></div>"
+v1 = seite(c1, kopf(A1, 4) + f"""<div style='position:absolute;left:0;top:102px;width:1600px;height:458px;overflow:hidden'>{im('pokhara-lake', '50% 74%')}</div><h1 style='position:absolute;left:48px;top:590px;font-size:86px;letter-spacing:-.045em;line-height:1;white-space:nowrap'>Eine Minute bis zum Wasser</h1>
+<div style='position:absolute;left:48px;right:0;top:724px;height:2px;background:{A1}'>{mark(0, '1 Minute', 'Steg und Liegewiese', 'nur für Gäste')}{mark(270, '3 Minuten', 'Ruderboote', '12 € die Stunde')}{mark(560, '10 Minuten', 'Strandbad', 'mit Kiosk')}{mark(880, '25 Minuten', 'Alm mit Käse', 'bergauf')}{mark(1210, '2 Stunden', 'einmal um den See', 'fast eben')}</div>
+<div class='fl sp' style='position:absolute;left:48px;right:48px;bottom:26px'><span style='font-size:20px'><b><u>{DAT}</u></b>, <b><u>zu zweit</u></b><br><span class='mu'>drei Nächte mit Frühstück</span></span><span class='fl' style='gap:36px'>{''.join(f"<span style='text-align:right;line-height:1.35'>{a}<br><span class='n' style='font-size:26px'>{s} €</span></span>" for (a, _, _), s in zip(BL, SU))}<span style='{B}height:64px;padding:0 34px;border-radius:4px;background:{A1};color:#fff;font-size:18px'>Zimmer ansehen</span></span></div>""")
+
+# 2 Am Fenster: ein breites Fenster mit vier Flügeln, der See geht durch alle; darunter wählt man den Blick
+c2 = basis_css("Space Grotesk", "space-grotesk-latin-700", 700, "--i:#30261f;--m:#6e6158")
+A2 = "#80502f"
+fl = "".join(f"<div style='position:absolute;left:{48 + i * 378}px;top:102px;width:370px;height:560px;overflow:hidden'><div style='position:absolute;left:{-i * 378}px;top:0;width:1504px;height:560px'>{im('pokhara-lake', '50% 70%')}</div></div>" for i in range(4))
+v2 = seite(c2, kopf(A2, 27) + fl + f"""<div class='g' style='position:absolute;left:48px;right:48px;bottom:44px;grid-template-columns:748px 1fr;gap:56px;align-items:end'><div><h1 style='font-size:82px;letter-spacing:-.05em;line-height:1'>Wohin soll Ihr Fenster gehen?</h1><p style='font-size:20px;margin-top:18px'>26 Zimmer am Schliersee. <b><u>{DAT}</u></b>, <b><u>zu zweit</u></b>, mit Frühstück</p></div><div>{''.join(f"<div class='fl sp' style='height:62px;border-top:{'2px solid ' + A2 if i == 0 else '1px solid #30261f2e'};{'color:' + A2 if i == 0 else ''}'><span class='n' style='font-size:27px;flex:1'>{a}</span><span class='mu' style='width:130px'>noch {f} frei</span><span class='n' style='font-size:27px;width:110px;text-align:right'>{s} €</span></div>" for i, ((a, _, f), s) in enumerate(zip(BL, SU)))}<span style='{B}height:62px;width:100%;border-radius:31px;background:{A2};color:#fff;font-size:18px;margin-top:8px'>Zimmer zum See ansehen</span></div></div>""")
+
+# 3 Aus dem Nebel: der Himmel des Fotos wird zum Papier, die Schrift steht im Himmel
+c3 = basis_css("Quicksand", "quicksand-latin-700", 700, "--i:#23343a;--m:#5c6c72")
+A3 = "#33525a"
+v3 = seite(c3, f"""<div style='position:absolute;left:0;top:190px;width:1600px;height:810px;overflow:hidden;-webkit-mask-image:linear-gradient(transparent 6%,#000 62%)'>{im('pokhara-lake', '50% 100%')}</div>""" + kopf(A3, 14) + f"""<div style='position:absolute;left:0;right:0;top:150px;text-align:center'><h1 style='font-size:116px;letter-spacing:-.05em;line-height:1'>Morgens gehört<br>der See Ihnen</h1><p style='font-size:21px;margin-top:24px'>26 Zimmer am Schliersee, eine Minute bis zum Steg</p></div>
+<div class='fl sp' style='position:absolute;left:340px;width:920px;bottom:48px;background:#fff;border-radius:18px;padding:18px 18px 18px 34px'><span style='line-height:1.4'><span class='sm mu'>Wann</span><br><b style='font-size:19px'>{DAT}</b></span><span style='line-height:1.4'><span class='sm mu'>Wer</span><br><b style='font-size:19px'>zu zweit</b></span><span style='line-height:1.4'><span class='sm mu'>Drei Nächte zum See</span><br><b style='font-size:19px'>{SU[0]} € mit Frühstück</b></span><span style='{B}height:66px;padding:0 32px;border-radius:12px;background:{A3};color:#fff;font-size:18px'>Zimmer ansehen</span></div>""")
+
+OUT = S + "/varianten-see"; T = "/tmp/fb34-hotel/varianten7"; os.makedirs(T, exist_ok=True)
+from playwright.sync_api import sync_playwright
+with sync_playwright() as p:
+    b = p.chromium.launch(executable_path="/opt/pw-browsers/chromium")
+    for n, h in (("1-minuten-zum-wasser", v1), ("2-am-fenster", v2), ("3-aus-dem-nebel", v3)):
+        g = _go(b, T, n, HD + h, 1600, 1000)
+        print(n, g.evaluate(PRUEF)); g.screenshot(path=f"{OUT}/{n}.jpg", type="jpeg", quality=85)
