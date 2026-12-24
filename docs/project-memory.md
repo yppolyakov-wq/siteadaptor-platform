@@ -947,11 +947,11 @@ FB-33 стопка 20 (после выката, 2026-12-05):
 - `apps/booking/availability.py::next_free_map` (FB-34.10) — ближайшее время сразу по услугам и мастерам, число запросов
   постоянно; выборки `earliest_by_service`, `earliest_by_resource`; для показа — `apps/booking/next_free.py::current` (кэш 60 с,
   `NEXT_FREE_CACHE_TTL`). Сетка дня и «сколько мест» — только `_day_grid` и `_spots_left`. Подсказка, не бронь.
+- `apps/booking/team_link.py` — человек команды сайта ↔ мастер записи (`site_config["team"][i]["resource"]`): `link` — единственный
+  писатель (страница мастера), `members` — единственный читатель витрины (услуги, «frei ab»), тег `siteui.py::team_members` (FB-34.11).
 
 ### apps/stays
 
-- `apps/booking/team_link.py` — человек команды сайта ↔ мастер записи (`site_config["team"][i]["resource"]`): `link` — единственный
-  писатель (страница мастера), `members` — единственный читатель витрины (услуги, «frei ab»), тег `siteui.py::team_members` (FB-34.11).
 - `apps/stays/capacity.py` — ёмкость не ниже проданного.
 - `apps/stays/front_desk.py` (`today_lists`) — списки «Heute» и виджет.
 - `apps/stays/night_rates.py` — единственный писатель `NightRate`.
