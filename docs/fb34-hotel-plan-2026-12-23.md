@@ -32,7 +32,7 @@
 
 | | Фон и акцент | Заголовки (из `static/fonts`) | Название и город в макете |
 |---|---|---|---|
-| A | белый, мятный; кнопки сосново-зелёные, выбранные ночи — лимонные | Schibsted Grotesk | Hotel Nordhof, Münster (48 номеров) |
+| A | белый, мятный; кнопки сосново-зелёные, выбранные ночи — лимонные | Schibsted Grotesk | Hotel Immergrün, Münster (48 номеров) |
 | B | белый, туманно-голубой; кнопки глубокие синие, солнце — оранжевое | Archivo | Seehotel Uferblick, Schliersee (26) |
 | C | сливочно-жёлтый; кирпично-красный, свободные окна — тёпло-жёлтые | Nunito | Haus Elfchen, Quedlinburg (11) |
 | D | белый, розовато-шиповниковый; кнопки тёмно-лиственные | Cormorant Garamond | Gästehaus Ahlers, Ostfriesland (4) |
@@ -145,3 +145,4 @@ PR, `main`, force-push, код приложения, субагенты — не
 ## 9. Ход работы
 - 2026-12-23: план написан, показан владельцу.
 - 2026-12-24: план **УТВЕРЖДЁН** владельцем: пять дизайнов, темы Ferienwohnung, Winzerhof / Bauernhof, Campingplatz. Добавлено его слово о размерах — §2.1.
+- 2026-12-24: дизайн A «Direkt buchen» и подтверждение нарисованы (`docs/design/fb34-hotel/A-direkt-buchen/`), основа `basis.py.txt` готова; город сменён на Hotel Immergrün. Wikimedia отдаёт фото очень медленно (отказы 429), Openverse открывается около 14:00 UTC.
