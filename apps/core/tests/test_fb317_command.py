@@ -151,12 +151,14 @@ def test_review_public_is_refused_with_a_clear_message():
 
 
 def test_review_busy_row_is_retried_next_deploy_not_an_error(monkeypatch):
+    import psycopg
     from django.db import OperationalError
 
     t = _tenant({"page_styles": {"services": "kopfbild"}})
 
     def locked(*a, **k):
-        raise OperationalError("lock timeout")
+        # 33g: «занято» узнаётся по SQLSTATE — исключение как настоящее, с причиной
+        raise OperationalError("lock timeout") from psycopg.errors.LockNotAvailable("x")
 
     monkeypatch.setattr(pam, "_lock", locked)
     _out, err = _run("--schema", t.schema_name)
