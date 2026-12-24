@@ -7,3 +7,5 @@
 - `zimmer-zwei-betten` — номер с двумя кроватями, окно. Источник: https://commons.wikimedia.org/wiki/File:Room_at_the_President_Hotel_Auckland.jpg — Mx. Granger, CC0.
 - `zimmer-gelber-stuhl` — светлый номер со столом и жёлтым стулом; тёмный угол слева кадрировать. Источник: https://commons.wikimedia.org/wiki/File:Room_with_1_Queen_Bed_-_Sonder_Rose_(Rotterdam)_2024-12-01.jpg — Andy Li, CC0.
 - `zimmer-hell-schreibtisch` — светлая спальня со столом; на подушке надпись New York — кадрировать. Источник: https://commons.wikimedia.org/wiki/File:NY_loft_bedroom_(Unsplash).jpg — Gabriel Beaudry gbeaudry, CC0.
+- `zimmer-holz-lampen` (1280x960) — номер с широкой кроватью, деревянное изголовье, лампы, шторы. Источник: https://commons.wikimedia.org/wiki/File:Bed_in_hotel_room_2.jpg — Kurt Kaiser, CC0.
+- `zimmer-zwei-breite-betten` (1280x960) — номер с двумя широкими кроватями, серые стены. Источник: https://commons.wikimedia.org/wiki/File:Bed_in_hotel_room_3.jpg — Kurt Kaiser, CC0.
