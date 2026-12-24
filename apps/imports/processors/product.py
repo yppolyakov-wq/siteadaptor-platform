@@ -7,7 +7,7 @@ from django.utils import timezone
 from apps.catalog.models import Category, Product, ProductVariant
 from apps.core.csv_safe import csv_unsafe
 
-from .base import BaseProcessor
+from .base import BaseProcessor, merged_i18n, sent_fields
 
 _TRUE = {"1", "true", "yes", "y", "ja", "wahr", "on"}
 _FALSE = {"0", "false", "no", "n", "nein", "falsch", "off"}
@@ -165,6 +165,10 @@ class ProductProcessor(BaseProcessor):
             elif sku:  # по умолчанию — sku
                 existing = Product.objects.filter(sku=sku).first()
             if existing is not None:
+                # 33h3: gtin, brand, … попадают в fields только при значении в файле
+                fields = sent_fields(fields, data, {"category": "category_slug"})
+                fields["name"] = merged_i18n(existing.name, data, "name")
+                fields["description"] = merged_i18n(existing.description, data, "description")
                 for key, value in fields.items():
                     setattr(existing, key, value)
                 existing.sku = sku or existing.sku
@@ -262,6 +266,8 @@ class ProductVariantProcessor(BaseProcessor):
                 variant = ProductVariant.objects.filter(product=product, label=probe_label).first()
         if variant is None:
             variant = ProductVariant(product=product)
+        else:  # 33h3: нет колонки — поле варианта прежнее
+            fields = sent_fields(fields, data)
         if size or color:
             variant.size, variant.color = size, color
         if label:

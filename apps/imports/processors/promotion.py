@@ -8,7 +8,7 @@ from django.utils.dateparse import parse_date, parse_datetime
 from apps.catalog.models import Product
 from apps.promotions.models import Promotion
 
-from .base import BaseProcessor
+from .base import BaseProcessor, merged_i18n, sent_fields
 from .product import _parse_bool, _parse_decimal
 
 
@@ -99,6 +99,10 @@ class PromotionProcessor(BaseProcessor):
         if update_existing and match_field == "title_de" and title.get("de"):
             existing = Promotion.objects.filter(title__de=title["de"]).first()
             if existing is not None:
+                # 33h3: нет колонки — поле акции прежнее (остаток, сроки, цены, …)
+                fields = sent_fields(fields, data, {"product": "product_sku"})
+                fields["title"] = merged_i18n(existing.title, data, "title")
+                fields["description"] = merged_i18n(existing.description, data, "description")
                 for key, value in fields.items():
                     setattr(existing, key, value)
                 # 33h: статус и просмотры из раннего чтения импорт не пишет
