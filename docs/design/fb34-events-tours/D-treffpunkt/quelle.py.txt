@@ -1,0 +1,135 @@
+exec(open("/home/user/siteadaptor-platform/docs/design/fb34-events-tours/basis.py.txt").read())
+# Stadtrundgänge „Um drei Ecken", Celle: Sand, Parkgrün, Rubin; Schibsted Grotesk + Inter. Der Stadtplan ist die Startseite, jede Runde eine Linie.
+CSS = basis_css("Schibsted Grotesk", "schibsted-grotesk-latin-700", 700, "--i:#24302b;--m:#5f6a62;--r:#b3123f;--p:#f6f0e4;--g:#dcebd3;--a:#b3123f;--b:#1f5fbf;--c:#0d7d5c;--d:#c65a00;--ab:#f9dfe6;--bb:#dfe9fa;--cb:#d9f0e6;--db:#fde7d0") + """<style>
+.b{display:inline-flex;align-items:center;justify-content:center;gap:10px;height:52px;padding:0 24px;border-radius:18px;background:var(--r);color:#fff;font-weight:650;white-space:nowrap}.b.pa{background:var(--p);color:var(--i)}.b.wt{background:#fff;color:var(--i)}
+.c{display:inline-flex;flex-direction:column;align-items:flex-start;justify-content:center;min-height:64px;padding:8px 18px;border-radius:18px;background:var(--p);font-weight:650;line-height:1.3}.c small{font-size:14px;font-weight:450}.c.on{background:var(--r);color:#fff}
+a{color:var(--r);font-weight:650;text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:2px}.lg{font-size:28px;letter-spacing:-.035em;white-space:nowrap}
+.nv{display:flex;gap:2px}.nv span{height:44px;display:flex;align-items:center;padding:0 16px;border-radius:16px;font-weight:600;white-space:nowrap}.nv .on{background:var(--g)}
+.a_{--k:var(--a);--kb:var(--ab)}.b_{--k:var(--b);--kb:var(--bb)}.c_{--k:var(--c);--kb:var(--cb)}.d_{--k:var(--d);--kb:var(--db)}
+.kt{position:relative;height:800px;overflow:hidden}.km{display:none}svg.pl{position:absolute;inset:0;width:100%;height:100%}.ka{position:absolute;left:max(32px,calc(50vw - 768px));top:40px;width:470px;background:#fff;border-radius:34px;padding:36px;box-shadow:0 24px 60px -20px #24302b40}
+.tr{display:grid;grid-template-columns:14px minmax(0,1fr) auto;gap:16px;align-items:center;min-height:68px;border-radius:18px;padding:0 6px}.tr i{width:14px;height:44px;border-radius:7px;background:var(--k)}
+.k{border-radius:32px;padding:32px;background:var(--p)}.ft{margin-top:120px;background:var(--p);padding:64px 0 44px}.bar{display:none}.in{height:56px;border-radius:18px;background:var(--p);display:flex;align-items:center;padding:0 18px;margin-top:6px}
+.li{position:relative;height:16px;border-radius:8px;background:var(--k)}.li i{position:absolute;top:-6px;width:28px;height:28px;border-radius:50%;background:#fff;border:7px solid var(--k)}
+.fk{display:flex;flex-wrap:wrap;gap:8px 28px}.pf{border-radius:50%;overflow:hidden;flex:none}.st{display:grid;grid-template-columns:48px 44px 48px;align-items:center;text-align:center}.st i{width:48px;height:48px;border-radius:18px;display:grid;place-items:center;background:#fff;color:var(--r);font-style:normal;font-size:20px}.st b{font-size:22px}.st i.v{background:var(--r);color:#fff}
+.sn{display:grid;grid-template-columns:56px minmax(0,1fr);gap:0 26px;position:relative;padding-bottom:44px}.sn:not(:last-child):before{content:'';position:absolute;left:23px;top:28px;bottom:-28px;width:10px;background:var(--k)}.sn .nr{position:relative;width:56px;height:56px;border-radius:50%;background:#fff;border:10px solid var(--k);display:grid;place-items:center;font-size:19px}
+.kl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}
+@media(max-width:500px){.km{display:block}.lg{font-size:22px}.nv{overflow:hidden;padding:0 0 0 16px}.nv span{padding:0 14px;flex:none}.kt{height:430px}.ka{position:relative;left:0;top:0;width:auto;border-radius:32px 32px 0 0;margin-top:-34px;padding:28px 16px 6px;box-shadow:none}
+.k{padding:22px 18px;border-radius:28px}.ft{margin-top:72px;padding:44px 0 120px}.kl{display:flex;overflow:hidden;margin-right:-16px;gap:12px}.kl>div{flex:0 0 160px}.fk{gap:4px 18px}.li{height:10px}.li i{width:18px;height:18px;border-width:5px;top:-4px}.sn{gap:0 16px;padding-bottom:34px}
+.bar{display:block;position:fixed;left:0;right:0;bottom:0;background:#fff;padding:10px 16px 14px;box-shadow:0 -8px 30px #24302b20;z-index:5}.bar .b{width:100%;height:56px;justify-content:space-between;padding:0 22px}}
+</style>"""
+TEL = "05141 555 01 63"
+NV = ["Stadtplan", "Rundgänge", "Eigene Gruppe", "Schulklassen", "Gutscheine", "Unsere Guides"]
+
+
+def head(on=""):
+    n = "".join(f"<span class='{'on' if x == on else ''}'>{x}</span>" for x in NV)
+    return f"""<div class='w fl sp' style='height:88px'><div class='fl' style='gap:18px'><span class='b' style='height:50px;padding:0 20px'>{sv('m')}Menü</span><span class='lg'>Um drei Ecken</span></div><div class='nv de'>{n}</div><span class='sm de' style='text-align:right'><b>Fragen? Bis 18 Uhr</b><br><span class='mu'>{TEL}</span></span><span class='b pa mo' style='height:50px;width:50px;padding:0;flex:none'>{sv('f')}</span></div><div class='mo nv' style='padding-bottom:14px'>{n}</div>"""
+
+
+FT = f"""<div class='ft'><div class='w g g1' style='grid-template-columns:2fr 1fr 1fr 1fr'><div><span class='lg'>Um drei Ecken</span><p style='margin-top:10px'>Stadtrundgänge in Celle<br>Büro: Zöllnerstraße 41, 29221 Celle<br>{TEL}</p></div><div>Stadtplan<br>Rundgänge<br>Eigene Gruppe</div><div>Schulklassen<br>Gutscheine<br>Unsere Guides</div><div>Impressum<br>Datenschutz<br>AGB</div></div><div class='w'><p class='sm mu' style='margin-top:36px'>Alle Preise sind Endpreise pro Person. Der Plan ist vereinfacht gezeichnet.</p></div></div>"""
+def bar(a, b): return f"<div class='bar'><span class='b'><span>{a}</span><span>{b}</span></span></div>"
+
+
+# Runde: Schlüssel, Name, nächster Start, Treffpunkt, Minuten, km, Preis, Plätze, Text, Eigenschaften, Linie (Plan), Punkt, Stationen
+T = {"a": ("Fachwerk und Flüsterei", "heute 14 Uhr", "Marktbrunnen", 90, 2.1, 16, 7, "Enge Gassen, schiefe Balken und wer hier mit wem nicht geredet hat.", ("Kinderwagen geht", "keine Stufen", "bei Regen unter Arkaden"), "M 905 392 L 985 350 L 1062 372 L 1108 318 L 1040 262 L 962 276 L 905 318", (905, 392), 6),
+     "b": ("Nachtwächterrunde", "heute 20 Uhr", "Altes Stadttor", 75, 1.6, 14, 4, "Mit Laterne durchs dunkle Viertel. Ab acht Jahren, wer sich traut.", ("Kinderwagen geht", "12 Stufen", "auch bei Regen"), "M 1225 470 L 1150 440 L 1118 492 L 1030 520 L 985 462 L 1062 372", (1225, 470), 5),
+     "c": ("Einmal ums Schloss", "Mi 11 Uhr", "Schlossbrücke", 60, 1.2, 12, 11, "Kurz, eben und mit vielen Bänken. Gut mit kleinen Kindern und müden Knien.", ("Kinderwagen geht", "Rollstuhl geht", "keine Stufen"), "M 716 330 C 690 230 820 200 846 290 C 862 372 760 420 716 330", (716, 330), 4),
+     "d": ("Am Fluss entlang", "Sa 10:30 Uhr", "Alte Mühle", 120, 4.3, 18, 9, "Raus aus der Stadt, am Wasser hin, durch den Park zurück.", ("Hund darf mit", "Kieswege", "feste Schuhe"), "M 1290 205 C 1180 150 1040 160 940 135 C 840 110 700 110 610 175 C 545 240 590 420 640 520 C 700 610 860 640 985 590", (1290, 205), 7)}
+
+
+def plan(vb="0 0 1600 760", nur=None, schild=True, zahlen=False, stil=""):
+    """Vereinfachter Stadtplan als Zeichnung. nur = nur diese Linie kräftig, die anderen fehlen."""
+    ST_ = ["M 560 380 L 905 392 L 1062 372 L 1330 350 L 1620 330", "M 905 120 L 905 318 L 905 392 L 900 660 L 890 780", "M 1040 100 L 1040 262 L 985 350 L 985 462 L 1030 520 L 1040 780", "M 1108 318 L 1330 200 L 1620 120", "M 1118 492 L 1225 470 L 1420 560 L 1620 620",
+           "M 962 276 L 780 250", "M 1062 372 L 1150 440 L 1225 470", "M 700 560 L 985 590 L 1260 640 L 1500 780", "M 0 420 L 560 380", "M 300 780 L 420 560 L 560 380 L 640 230", "M 1330 0 L 1330 350 L 1225 470 L 1200 780", "M 0 620 L 420 560", "M 180 260 L 300 420 L 420 560", "M 1040 262 L 1108 318 L 1062 372", "M 905 318 L 985 350"]
+    hs = ""
+    import random
+    rn = random.Random(7)
+    for _ in range(330):
+        x, y = rn.randint(0, 1580), rn.randint(0, 740)
+        w, h = rn.randint(20, 44), rn.randint(16, 30)
+        q = ((x - 1010) / 330) ** 2 + ((y - 390) / 230) ** 2
+        if q > 1 and rn.random() < .45: continue
+        if (x - 780) ** 2 + (y - 305) ** 2 < 150 ** 2 or (y > 560 and 560 < x < 900) or (y < 215 and x > 560): continue
+        hs += f"<rect x='{x}' y='{y}' width='{w}' height='{h}' rx='4' transform='rotate({rn.choice((-12, -4, 6, 18, 74, 86))} {x} {y})' fill='{rn.choice(('#ecd9c4', '#e9cfbb', '#f0e2cd', '#e6d5bf'))}'/>"
+    s = f"<svg class='pl' style='{stil}' viewBox='{vb}' preserveAspectRatio='xMidYMid slice' xmlns='http://www.w3.org/2000/svg' font-family='Inter' font-weight='600'><rect x='-400' y='-400' width='2600' height='1800' fill='#f7f0e2'/>{hs}"
+    s += "<path d='M 480 470 C 560 520 640 560 720 640 C 820 700 920 680 960 790 L 300 800 C 330 640 400 520 480 470 Z' fill='#cfe5c1'/><circle cx='800' cy='305' r='158' fill='#cfe5c1'/><path d='M 1380 420 C 1460 380 1560 420 1600 470 L 1600 560 C 1500 560 1400 520 1380 420 Z' fill='#cfe5c1'/>"
+    s += "<path d='M 1640 60 C 1450 130 1330 90 1190 90 C 1020 90 900 60 760 60 C 600 60 520 150 480 280 C 450 390 260 380 120 480 C 60 520 0 560 -60 600' fill='none' stroke='#bcdcee' stroke-width='62' stroke-linecap='round'/>"
+    s += "".join(f"<path d='{d}' fill='none' stroke='#fff' stroke-width='{17 if i in (0, 1, 8, 10) else 12}' stroke-linejoin='round' stroke-linecap='round'/>" for i, d in enumerate(ST_))
+    s += "<ellipse cx='1015' cy='392' rx='290' ry='215' fill='none' stroke='#fff' stroke-width='16'/>"
+    s += "<circle cx='782' cy='305' r='76' fill='#bcdcee'/><circle cx='782' cy='305' r='54' fill='#cfe5c1'/><path d='M752 325v-38h12v-12h10v12h16v-12h10v12h12v38z' fill='#b98d6a'/><path d='M750 288l13-18 13 18zM788 288l13-18 13 18z' fill='#8f3b34'/>"
+    s += "<g transform='translate(948,322)'><path d='M0 32V8h20v24zM20 32V16h30v16z' fill='#c9a588'/><path d='M-2 8 10-22 22 8zM20 16l15-12 17 12z' fill='#8f3b34'/></g><g transform='translate(1262,166)'><path d='M4 34V10h26v24z' fill='#c9a588'/><path d='M0 11 17-6 34 11z' fill='#8f3b34'/><circle cx='38' cy='26' r='13' fill='none' stroke='#8a6a50' stroke-width='5'/></g><g transform='translate(1216,420)'><path d='M0 34V4h12v14h12V4h12v30z' fill='#c9a588'/></g>"
+    for tx, x, y, r in (("Schlosspark", 726, 446, 0), ("Aller", 1420, 88, -8), ("Stadtpark", 560, 650, 0), ("Markt", 830, 380, 0), ("Bahnhof", 390, 372, -5)):
+        s += f"<text x='{x}' y='{y}' font-size='19' fill='#6f7a6d' transform='rotate({r} {x} {y})'>{tx}</text>"
+    for k, t in T.items():
+        if nur and k != nur: continue
+        s += f"<path d='{t[9]}' fill='none' stroke='#fff' stroke-width='17' stroke-linecap='round' stroke-linejoin='round'/><path d='{t[9]}' fill='none' stroke='var(--{k})' stroke-width='10' stroke-linecap='round' stroke-linejoin='round'/>"
+    for k, t in T.items():
+        if nur and k != nur: continue
+        x, y = t[10]
+        s += f"<circle cx='{x}' cy='{y}' r='17' fill='#fff' stroke='var(--{k})' stroke-width='9'/>"
+        if schild:
+            dx, dy, br = {"a": (-30, 26, 208), "b": (-34, 34, 216), "c": (-116, 34, 186), "d": (-70, 32, 200)}[k]
+            s += f"<g transform='translate({x + dx},{y + dy})'><rect width='{br}' height='62' rx='20' fill='var(--{k})'/><text x='20' y='27' font-size='19' font-weight='700' fill='#fff'>{t[1][0].upper() + t[1][1:]}</text><text x='20' y='48' font-size='16' font-weight='500' fill='#fff'>{t[2]}</text></g>"
+    if zahlen:
+        for i, (x, y) in enumerate(((905, 392), (985, 350), (1062, 372), (1108, 318), (1040, 262), (905, 318))):
+            s += f"<circle cx='{x}' cy='{y}' r='15' fill='#fff' stroke='var(--a)' stroke-width='5'/><text x='{x}' y='{y + 6}' font-size='17' font-weight='800' text-anchor='middle' fill='#24302b'>{i + 1}</text>"
+    return s + "</svg>"
+
+
+def zl(k):
+    t = T[k]
+    return f"<div class='tr {k}_'><i></i><span style='line-height:1.35'><b style='font-size:18px'>{t[0]}</b><br><span class='mu sm'>{t[1][0].upper() + t[1][1:]}, {t[2]}</span></span><span class='pr' style='font-size:19px'>{t[5]} €</span></div>"
+
+
+home = head("Stadtplan") + f"""<div style='position:relative'><div class='kt de'>{plan()}</div><div class='kt km'>{plan('690 150 560 440')}</div>
+<div class='ka'><h1 style='font-size:min(56px,10.6vw)'>Heute um zwei am Marktbrunnen</h1><p style='margin:14px 0 18px'>Vier Rundgänge, vier Linien. Suchen Sie sich eine Farbe aus und kommen Sie zum Punkt.</p>{''.join(zl(k) for k in T)}<span class='b' style='width:100%;height:58px;margin-top:18px;font-size:18px'>Heute 14 Uhr mitgehen</span><p class='sm mu' style='margin-top:12px'>Noch 7 von 15 Plätzen. Kinder bis 6 laufen umsonst mit.</p></div></div>
+<div class='w sec'><div class='g g1' style='grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:64px;align-items:center'><div class='p' style='height:min(560px,70vw);border-radius:40px'>{im('city-tour', '50% 50%')}</div><div class='a_'><h2>Schiefe Balken,<br>gerade Geschichten</h2><p style='font-size:19px;margin:16px 0 22px'>Imke wohnt seit 31 Jahren in der dritten Gasse links. Sie weiß, warum in manchen Häusern oben mehr Platz ist als unten.</p><div class='fk' style='margin-bottom:26px'><span><b>90</b> Minuten</span><span><b>2,1</b> km</span><span><b>keine</b> Stufen</span><span><b>16 €</b></span></div><span class='b pa'>Fachwerk und Flüsterei {sv('r')}</span></div></div></div>
+<div class='sec'><div style='background:var(--g);padding:min(80px,14vw) 0'><div class='w'><h2 style='margin-bottom:30px'>Gut zu wissen, bevor Sie losgehen</h2><div class='g g1' style='grid-template-columns:repeat(4,minmax(0,1fr));gap:28px'>{''.join(f"<div><h3>{a}</h3><p style='margin-top:6px'>{b}</p></div>" for a, b in (("Uns erkennen", "Wir warten mit einem grünen Schirm, auch bei Sonne."), ("Zu spät dran?", "Rufen Sie an. Wir sagen Ihnen, an welcher Ecke wir gerade stehen."), ("Regen", "Wir gehen trotzdem. Nur bei Sturm und Gewitter sagen wir ab, dann gibt es das Geld zurück."), ("Englisch", "Samstags um 12 Uhr läuft die Fachwerkrunde auf Englisch.")))}</div></div></div></div>
+<div class='w sec'><div class='g g1' style='grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:24px'><div class='k' style='padding:40px'><h2 style='font-size:36px'>Nur Ihre Leute</h2><p style='margin:12px 0 22px'>Geburtstag, Verein, Betriebsausflug: Sie nennen Tag und Uhrzeit, wir kommen. Bis 15 Personen 149 €, auf Deutsch oder Englisch.</p><span class='b'>Wunschtermin anfragen</span></div><div class='g g1' style='grid-template-columns:1fr 1fr'>{''.join(f"<div class='k' style='display:flex;gap:20px;align-items:center;background:var({f})'><div class='pf' style='width:min(150px,28vw);height:min(150px,28vw)'>{im(p, '50% 20%')}</div><div><h3>{n}</h3><p class='sm' style='margin-top:6px'>{x}</p></div></div>" for n, p, x, f in (("Imke Brandes", "tour-guide-woman", "führt Rot und Grün, spricht Deutsch und Englisch", "--ab"), ("Joost Meiners", "tour-guide-man", "führt Blau und Orange, trägt nachts die Laterne", "--bb")))}</div></div></div>""" + FT + bar("Heute 14 Uhr, 7 Plätze", "16 €")
+
+# ---- Alle Runden: die Linie ist so lang wie der Weg
+def runde(k):
+    t = T[k]
+    n = t[11]
+    pts = "".join(f"<i style='left:calc({100 * i / (n - 1):.1f}% - {28 * i / (n - 1):.0f}px)'></i>" for i in range(n))
+    return f"""<div class='{k}_' style='padding:44px 0'><div class='fl sp' style='align-items:flex-end;gap:20px 40px;flex-wrap:wrap'><div style='max-width:760px'><h2 style='font-size:min(40px,7.6vw)'>{t[0]}</h2><p style='font-size:18px;margin-top:8px'>{t[7]}</p></div><div class='fl' style='gap:18px'><span class='mu de'>noch {t[6]} Plätze</span><span class='b' style='background:var(--k)'>{t[1][0].upper() + t[1][1:]}, {t[5]} €</span></div></div>
+<div class='li' style='width:{100 * t[4] / 4.3:.0f}%;min-width:104px;margin:30px 0 14px'>{pts}</div><div class='fk'><b>{t[2]}</b><span>{str(t[4]).replace('.', ',')} km</span><span>{t[3]} Minuten</span>{''.join(f"<span class='mu'>{x}</span>" for x in t[8])}</div></div>"""
+runden = head("Rundgänge") + f"""<div class='w' style='padding-top:22px'><h1>So weit gehen wir</h1><p style='font-size:20px;margin:14px 0 10px;max-width:720px'>Jede Linie ist so lang wie der Weg, jeder Punkt eine Station. Oben die kürzeste, unten die längste.</p>{''.join(runde(k) for k in 'cbad')}</div>
+<div class='w' style='padding-top:40px'><div class='k fl sp' style='padding:36px 40px;background:var(--g);flex-wrap:wrap;gap:20px'><div><h2 style='font-size:34px'>Keine Uhrzeit passt?</h2><p style='margin-top:8px'>Ab zwei Personen gehen wir jede Linie auch nur mit Ihnen, bis 15 Personen für 149 €.</p></div><span class='b'>Wunschtermin anfragen</span></div></div>""" + FT + bar("Heute 14 Uhr, 7 Plätze", "16 €")
+
+# ---- Eine Runde: Stationen an der Linie
+SA = [("0 Min.", "Marktbrunnen", "Treffpunkt. Imke zählt durch und verrät, warum der Brunnen zweimal umgezogen ist.", None), ("12 Min.", "Die schmale Gasse", "Einen Meter vierzig breit. Hier wurde früher geflüstert, weil die Fenster zuhörten.", ("old-town", "40% 60%")), ("26 Min.", "Alte Kanzlei", "Unter den Arkaden stehen wir trocken. Zeit für die Geschichte vom verschwundenen Siegel.", None), ("43 Min.", "Haus mit den Neidköpfen", "Elf Gesichter im Balken, eins davon lacht. Wer es zuerst findet, bekommt ein Bonbon.", ("city-tour", "20% 50%")), ("61 Min.", "Stadtkirche", "Von außen. Wer mag, steigt nach der Runde auf den Turm, der Eintritt ist extra.", None), ("78 Min.", "Hof der Tuchmacher", "Ende der Runde, zwei Minuten vom Markt. Die Kaffeerösterei nebenan hat bis 18 Uhr offen.", ("coffee-cafe", "50% 50%"))]
+def info(k="a"): return f"<div class='k' style='background:#fff;box-shadow:0 24px 60px -20px #24302b40;padding:32px'><h3 style='font-size:27px'>Heute, 14 bis 15:30 Uhr</h3><p style='margin:8px 0 18px'>Marktbrunnen, noch 7 von 15 Plätzen</p><div class='fl sp' style='align-items:baseline'><span>pro Person</span><span class='n' style='font-size:42px'>16 €</span></div><p class='sm mu' style='margin-bottom:18px'>Kinder 7 bis 14 Jahre 8 €, jüngere frei</p><span class='b' style='width:100%;height:60px;font-size:18px'>Plätze nehmen</span><h4 style='margin:24px 0 6px'>Ein anderer Tag</h4>{''.join(f"<div class='fl sp' style='min-height:44px'><a>{a}, {b}</a><span class='mu sm'>{c}</span></div>" for a, b, c in (("Do 11. März", "14 Uhr", "12 frei"), ("Fr 12. März", "16 Uhr", "15 frei"), ("Sa 13. März", "11 Uhr", "3 frei"), ("So 14. März", "14 Uhr", "10 frei")))}</div>"
+eine = head("Rundgänge") + f"""<div class='a_'><div style='position:relative' class='de'><div class='kt' style='height:560px'>{plan('520 170 900 315', 'a', False, True)}</div></div><div class='kt km' style='height:300px'>{plan('830 200 340 260', 'a', False, True)}</div>
+<div class='w' style='padding-top:36px'><div class='g g1' style='grid-template-columns:minmax(0,1fr) 440px;gap:72px;align-items:start'><div><p class='fl sm' style='gap:6px;margin-bottom:14px'>{sv('l', 18)}<a>Alle Rundgänge</a></p><h1 style='font-size:min(72px,10.6vw)'>Fachwerk und Flüsterei</h1><p style='font-size:20px;margin:16px 0 20px;max-width:700px'>Enge Gassen, schiefe Balken und wer hier mit wem nicht geredet hat. Sechs Stationen, höchstens fünfzehn Leute.</p><div class='fk' style='margin-bottom:52px'><span><b>90</b> Minuten</span><span><b>2,1</b> km</span><span>Kinderwagen geht</span><span>keine Stufen</span><span>Toilette an Station 3</span></div>
+{''.join(f"<div class='sn'><span class='nr n'>{i + 1}</span><div class='g g1' style='grid-template-columns:minmax(0,1fr) {'400px' if f else '0'};gap:14px 28px;align-items:start'><div><span class='sm' style='font-weight:650;color:var(--k)'>{m}</span><h3 style='font-size:26px;margin:2px 0 6px'>{n}</h3><p style='max-width:520px'>{x}</p></div>{f'<div class=p style=height:260px>{im(*f)}</div>' if f else ''}</div></div>" for i, (m, n, x, f) in enumerate(SA))}</div>
+<div style='position:sticky;top:24px;margin-top:-170px' class='iz'>{info()}<div class='k' style='margin-top:20px;background:var(--ab);display:flex;gap:18px;align-items:center;padding:24px'><div class='pf' style='width:96px;height:96px'>{im('tour-guide-woman', '50% 20%')}</div><div><h3>Imke führt heute</h3><p class='sm' style='margin-top:4px'>Grüner Schirm, blauer Schal. Deutsch und Englisch.</p></div></div></div></div></div></div>
+<div class='w sec'><h2 style='font-size:34px;margin-bottom:22px'>Lässt sich verbinden</h2><div class='kl'>{''.join(f"<div class='{k}_' style='background:var(--kb);border-radius:24px;padding:20px'><span style='display:block;width:{w}%;height:10px;border-radius:5px;background:var(--k);margin-bottom:14px'></span><h4 style='font-size:18px'>{a}</h4><p class='sm' style='margin-top:4px'>{b}</p></div>" for k, w, a, b in (("b", 38, "Nachtwächterrunde", "heute 20 Uhr, 14 €"), ("c", 28, "Einmal ums Schloss", "Mi 11 Uhr, 12 €"), ("d", 100, "Am Fluss entlang", "Sa 10:30 Uhr, 18 €"), ("a", 48, "Rundgang verschenken", "Gutschein ab 12 €")))}</div></div><style>@media(max-width:500px){{.iz{{margin-top:0!important}}}}</style>""" + FT + bar("Heute 14 Uhr, 7 Plätze", "16 €")
+
+# ---- Plätze nehmen
+def st(a, b, p, n): return f"<div class='fl sp' style='min-height:72px'><span style='line-height:1.35'><b style='font-size:18px'>{a}</b> <span class='pr' style='margin-left:6px'>{p}</span>{f'<br><span class=sm>{b}</span>' if b else ''}</span><span class='st'><i>−</i><b>{n}</b><i class='v'>+</i></span></div>"
+def fi(a, b): return f"<div><h4>{a}</h4><div class='in'>{b}</div></div>"
+TE = [("Heute", "14 Uhr", "7 frei", 1), ("Do 11. März", "14 Uhr", "12 frei", 0), ("Fr 12. März", "16 Uhr", "15 frei", 0), ("Sa 13. März", "11 Uhr", "3 frei", 0), ("Sa 13. März", "12 Uhr", "Englisch, 9 frei", 0), ("So 14. März", "14 Uhr", "10 frei", 0)]
+platz = head("") + f"""<div class='w' style='padding-top:22px'><h1 style='font-size:min(64px,10.6vw);margin-bottom:34px'>Fachwerk und Flüsterei</h1><div class='g g1' style='grid-template-columns:minmax(0,1fr) 560px;gap:64px;align-items:start'><div class='g' style='gap:48px'>
+<div><h2 style='font-size:32px;margin-bottom:16px'>Wann?</h2><div class='g g2' style='grid-template-columns:repeat(3,minmax(0,1fr));gap:10px'>{''.join(f"<span class='c {'on' if o else ''}'>{a}<span class='n' style='font-size:22px'>{b}</span><small>{c}</small></span>" for a, b, c, o in TE)}</div></div>
+<div><h2 style='font-size:32px;margin-bottom:12px'>Wie viele?</h2><div class='k' style='padding:14px 26px'>{st('Erwachsene', '', '16 €', 2)}{st('7 bis 14 Jahre', '', '8 €', 1)}{st('Bis 6 Jahre', 'zählen mit, kosten nichts', 'frei', 0)}</div></div>
+<div><h2 style='font-size:32px;margin-bottom:16px'>Für den Notfall</h2><div class='g g1' style='grid-template-columns:1fr 1fr;gap:18px'>{fi('Name', 'Lennart Voss')}{fi('Handy', '0160 555 02 18')}{fi('E-Mail für die Karte', 'lennart@beispiel.de')}</div><p class='mu' style='margin-top:12px'>Wir rufen nur an, wenn sich etwas ändert.</p></div></div>
+<div class='a_' style='border-radius:36px;overflow:hidden;box-shadow:0 24px 60px -20px #24302b50;background:#fff'><div style='height:300px;position:relative;overflow:hidden'>{plan('700 260 420 225', 'a', False)}</div><div style='padding:30px 34px 34px'><div class='fl' style='gap:16px;margin-bottom:20px'><div class='pf' style='width:76px;height:76px'>{im('tour-guide-woman', '50% 20%')}</div><span style='line-height:1.4'><b style='font-size:19px'>Treffpunkt Marktbrunnen</b><br>Imke mit dem grünen Schirm. Vom Bahnhof 12 Minuten zu Fuß.</span></div>
+<h3 style='font-size:26px;margin-bottom:12px'>Heute, 9. März, 14 Uhr</h3>{''.join(f"<div class='fl sp' style='padding:4px 0'><span>{a}</span><span class='pr'>{b}</span></div>" for a, b in (("2 Erwachsene zu 16 €", "32 €"), ("1 Kind", "8 €")))}<div class='fl sp' style='align-items:baseline;margin:12px 0 18px'><span class='n' style='font-size:22px'>Zusammen</span><span class='n' style='font-size:44px'>40 €</span></div><span class='b' style='width:100%;height:62px;font-size:18px'>Zahlungspflichtig buchen</span><p class='sm mu' style='margin-top:14px'>Sie zahlen online oder bar bei Imke. Absagen geht kostenlos bis eine Stunde vorher, heute also bis 13 Uhr. Das 14-tägige Widerrufsrecht gilt bei festen Terminen nicht.</p></div></div></div></div>""" + FT + bar("Zahlungspflichtig buchen", "40 €")
+
+# ---- Menü: rechts der Plan mit den nächsten Starts
+NM = NV + ["Häufige Fragen"]
+menu_d = runden + f"""<div style='position:fixed;inset:0;background:#24302b4d;z-index:2'></div><div style='position:fixed;z-index:3;left:16px;top:16px;bottom:16px;width:1240px;background:#fff;border-radius:36px;display:grid;grid-template-columns:400px 1fr;overflow:hidden'><div style='padding:16px 24px 32px;display:flex;flex-direction:column'><div class='fl sp' style='height:60px;margin-bottom:22px'><span class='b' style='height:50px;padding:0 20px'>{sv('x')}Schließen</span></div>{''.join(f"<div class='fl sp' style='height:66px;border-radius:20px;padding:0 20px;{'background:var(--g)' if i == 1 else ''}'><span class='n' style='font-size:29px;letter-spacing:-.03em'>{x}</span>{sv('r') if i in (0, 1, 2, 5) else ''}</div>" for i, x in enumerate(NM))}<div style='margin-top:auto;padding:0 20px'><b>Fragen? Heute bis 18 Uhr</b><p class='mu'>{TEL}<br>Zöllnerstraße 41, 29221 Celle</p></div></div>
+<div style='position:relative;display:flex;flex-direction:column;background:var(--p)'><div style='position:relative;flex:1;overflow:hidden'>{plan('600 40 830 720')}</div><div style='background:#fff;padding:22px 28px 26px;border-radius:32px 32px 0 0;margin-top:-30px;position:relative;display:grid;grid-template-columns:1fr 1fr;gap:4px 36px'>{''.join(zl(k) for k in T)}</div></div></div>"""
+
+
+def menu_m(o):
+    r = ""
+    for i, x in enumerate(NM):
+        op = o and i == 1
+        r += f"<div class='fl sp' style='min-height:54px;border-radius:18px;padding:0 14px;{'background:var(--g)' if op else ''}'><span class='n' style='font-size:26px;letter-spacing:-.03em'>{x}</span>{sv('d' if op else 'r') if i in (0, 1, 2, 5) else ''}</div>"
+        if op: r += "<div style='padding:8px 12px;margin:8px 0;background:var(--p);border-radius:24px'>" + "".join(zl(k) for k in T) + "</div>"
+    return f"<div style='min-height:844px;padding:12px 16px 20px;display:flex;flex-direction:column'><div class='fl sp' style='margin-bottom:14px'><span class='b' style='height:50px;padding:0 18px'>{sv('x')}Schließen</span></div>{r}<div style='flex:1;min-height:20px'></div>" + ("" if o else f"<div style='position:relative;height:230px;border-radius:28px;overflow:hidden'>{plan('800 270 330 215', 'a')}</div>") + f"<p class='sm' style='padding:18px 6px 0'><b>Fragen? Heute bis 18 Uhr</b><br>{TEL}</p></div>"
+
+
+run("D-treffpunkt", CSS, [("1-startseite", home), ("2-rundgaenge", runden), ("3-rundgang", eine), ("4-plaetze", platz)], menu_d, [menu_m(0), menu_m(1)], rahmen="#dcebd3")
