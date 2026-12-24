@@ -4043,13 +4043,14 @@ NESTED_TEXT_FIELDS = ["cta.title", "cta.text"]
 # "bento" — мозаика плиток (акция дня · категория · часы · Newsletter · рейтинг),
 # плитки без данных выпадают. Управление — селект «Banner» билдера (был чекбокс
 # hero_accent: Save безусловно писал accent/plain и затирал split любой сборки).
-HERO_STYLES = ("plain", "accent", "split", "fullscreen", "bento")
+HERO_STYLES = ("plain", "accent", "split", "fullscreen", "bento", "mosaik")
 HERO_STYLE_LABELS = (
     ("plain", _("Banner: Standard")),
     ("accent", _("Banner: Akzentfläche")),
     ("split", _("Banner: Text + Foto")),
     ("fullscreen", _("Banner: Vollbild-Foto")),
     ("bento", _("Banner: Bento-Kacheln")),
+    ("mosaik", _("Banner: Foto mit Kacheln")),
 )
 
 # Навигация витрины (M20 ④): пункты шапки, их порядок и стиль.
@@ -4090,8 +4091,11 @@ NAV_ITEMS = [
 _NAV_KNOWN = {key for key, _l, _u, _m in NAV_ITEMS}
 # Стиль шапки: classic (лого слева + ссылки справа, как было), centered (лого
 # по центру, ссылки под ним), minimal (только лого, всё меню в бургере), panel (FB-34.3:
-# кнопка «Menü», рядом строка разделов, всё меню — в выезжающей панели).
-NAV_STYLES = ("classic", "centered", "minimal", "panel")
+# кнопка «Menü», рядом строка разделов, всё меню — в выезжающей панели), shop (FB-34 D1: строка
+# о доставке, та же кнопка, большой поиск, разделы отдельной строкой).
+NAV_STYLES = ("classic", "centered", "minimal", "panel", "shop")
+#: Виды шапки, где всё меню живёт в выезжающей панели (`storefront/menu/_drawer.html`).
+PANEL_NAV_STYLES = ("panel", "shop")
 
 # S7: многоуровневое меню. Узел = {label, type, target, enabled, icon, children}.
 # type определяет, как строится ссылка (резолв — apps.tenants.menu):
@@ -5375,14 +5379,14 @@ SECTION_STYLES = {
     # ST-7b: стили простых секций — ключи-лейблы реюзятся из реестра выше.
     "cta": ("cards", "minimal", "left"),  # "" = акцент-band по центру
     "about": ("plain", "accent", "single"),  # "" = белая карточка
-    "usp_bar": ("plain", "cards", "compact", "pillars"),  # "" = карточка-полоса; GK-5
+    "usp_bar": ("plain", "cards", "compact", "pillars", "kacheln"),  # "" = карточка-полоса; GK-5
     "reviews": ("quotes", "list", "single"),  # "" = сетка карточек
     # Фидбэк 2026-08-07 («категории картинками + размер из Studio»): форма плитки
     # категории. Ширину даёт раскладка секции (колонки), высоту — этот стиль.
     # "" = 4:3, как рисовала секция главной до правки.
     # FB-32 S5b: + виды каталога «Regale», «Index», «Wegweiser» (один построитель
     # `apps/catalog/category_views.py`; «Reiter»/«Seitenspalte» — только в каталоге)
-    "categories": ("square", "tall", "wide", "compact", "regale", "index", "wegweiser"),
+    "categories": ("square", "tall", "wide", "schild", "compact", "regale", "index", "wegweiser"),
     # DS-3a (Fokus): вид вывода товаров — «прайс-лист» (группы по категориям,
     # строка с отточием и ценой; "" = сетка карточек, как было). DS-4b: у
     # категорий compact = строка-плитка «фото 46px + имя + ab-цена + стрелка».
@@ -5431,6 +5435,7 @@ CATEGORY_TILE_ASPECTS = {
     "square": "aspect-square",
     "tall": "aspect-[3/4]",
     "wide": "aspect-video",
+    "schild": "aspect-[6/7]",
 }
 # Лейблы вариантов для селекта билдера (DE — как прочий канва-контент).
 SECTION_STYLE_LABELS = {
@@ -5458,6 +5463,8 @@ SECTION_STYLE_LABELS = {
     "map_first": _("Karte zuerst"),
     # Формы плитки категории (2026-08-07).
     "pillars": _("Säulen"),  # GK-5: usp_bar — икона+заголовок+абзац
+    "kacheln": _("Symbol links"),  # FB-34 D3: usp_bar — плитка со значком слева
+    "schild": _("Schild auf Foto"),  # FB-34 D3: рубрика — белая подпись на фото
     "square": _("Quadratisch"),
     "tall": _("Hochformat"),
     "wide": _("Breitbild"),

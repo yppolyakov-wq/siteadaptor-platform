@@ -293,6 +293,42 @@
 .dark #sf-menu-open:focus-visible {
   outline-color: #f3f4f6;
 }
+/* FB-34 D1–D3 (ревью a11y): шапка `shop` и карточка «Katalog» в тёмной теме — поле в фокусе, подпись
+   кнопки, наведение и контур фокуса, которых нет в карте цветов выше. */
+.dark [data-sf-search] input:focus {
+  background-color: #1f2937;
+  border-color: #f3f4f6;
+  outline-color: #f3f4f6;
+}
+@media (min-width: 1024px) {
+  .dark [data-sf-search] button {
+    color: var(--accent-ink, #fff);
+  }
+}
+.dark a[data-sf-shop-link]:hover {
+  background-color: #1f2937;
+}
+.dark :is([data-sf-search] button, [data-sf-shop-link], [data-card-form="katalog"] *, [data-combo-card], [data-hero-mosaik] a, [data-cat-schild]):focus-visible {
+  outline-color: #f3f4f6;
+}
+.dark [data-sf-accent-text] {
+  color: #e5e7eb !important;
+}
+.dark [data-cat-schild] > span {
+  background-color: #1f2937;
+}
+/* Высокая липкая шапка `shop`: запас прокрутки — по её измеренной высоте; на низком экране не липнет. */
+:root:has([data-sf-nav="shop"].sticky) {
+  scroll-padding-top: calc(var(--sf-head-h, 8.5rem) + 8px) !important;
+}
+@media (max-height: 480px) {
+  [data-sf-nav="shop"].sticky {
+    position: static;
+  }
+  :root:has([data-sf-nav="shop"].sticky) {
+    scroll-padding-top: 0 !important;
+  }
+}
 /* Без JS стрелки и точки баннера портала не работают: `hidden` сильнее `flex`. */
 [data-slider-controls][hidden] {
   display: none;
@@ -1486,6 +1522,71 @@ input[type="datetime-local"] {
   /* кнопка «Фильтры» на десктопе лишняя — панель и так на виду */
   [data-cat-layout="navigator"] [data-filter-toggle],
   [data-sf-page="navigator"] [data-filter-toggle] {
+    display: none;
+  }
+}
+
+/* FB-34 D3: каталог дизайна «Katalog» — фильтр сбоку без карточки, группы через линию; выбранное
+   тёмными фишками. Только каскад: разметка общая. */
+[data-sf-look="katalog"] [data-active-filters] a.rounded-full {
+  background-color: #111827;
+  border-color: #111827;
+  color: #fff;
+  min-height: 36px;
+  padding-inline: 1rem 0.75rem;
+  font-weight: 600;
+}
+[data-sf-look="katalog"] [data-active-filters] a.rounded-full span[aria-hidden] {
+  color: inherit;
+}
+@media (min-width: 1024px) {
+  [data-sf-look="katalog"] [data-cat-layout="navigator"] {
+    grid-template-columns: 17rem minmax(0, 1fr);
+    column-gap: 2.75rem;
+  }
+  [data-sf-look="katalog"] [data-cat-side] [data-filter-panel] {
+    background: none;
+    box-shadow: none;
+    border-radius: 0;
+    padding: 0;
+    gap: 0;
+  }
+  /* фильтр длиннее экрана: не липнет и не прячет хвост в своей прокрутке */
+  [data-sf-look="katalog"] [data-cat-layout="navigator"] > [data-cat-side] {
+    position: static;
+  }
+  [data-sf-look="katalog"] [data-cat-side] [data-filter-panel] > :is(div, fieldset, label) {
+    border-top: 1px solid #e5e7eb;
+    padding-block: 1.1rem;
+  }
+  [data-sf-look="katalog"] [data-cat-side] [data-filter-panel] > div > label:first-child,
+  [data-sf-look="katalog"] [data-cat-side] [data-filter-panel] legend {
+    color: #111827;
+    font-size: 1rem;
+    font-weight: 700;
+    margin-bottom: 0.6rem;
+  }
+  [data-sf-look="katalog"] [data-cat-side] [data-filter-panel] fieldset legend {
+    float: left;
+    width: 100%;
+  }
+  [data-sf-look="katalog"] [data-cat-side] [data-filter-panel] legend + div {
+    clear: both;
+  }
+  [data-sf-look="katalog"] [data-cat-side] [data-filter-panel] button[type="submit"] {
+    min-height: 44px;
+    border-radius: 999px;
+    margin-top: 0.75rem;
+  }
+  .dark [data-sf-look="katalog"] [data-cat-side] [data-filter-panel] > div > label:first-child,
+  .dark [data-sf-look="katalog"] [data-cat-side] [data-filter-panel] legend {
+    color: #f3f4f6;
+  }
+  .dark [data-sf-look="katalog"] [data-cat-side] [data-filter-panel] > :is(div, fieldset, label) {
+    border-color: #374151;
+  }
+  /* фильтр уже виден сбоку — быстрые фильтры строки повторяли бы его */
+  [data-sf-look="katalog"] [data-cat-layout="navigator"] [data-quick-filters] {
     display: none;
   }
 }

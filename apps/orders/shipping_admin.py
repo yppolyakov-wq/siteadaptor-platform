@@ -320,6 +320,10 @@ def mirror_legacy(tenant) -> None:
     """Зеркало прежнего флага доставки для ещё не переведённых читателей (до SHP-5) и
     способы получения в каталоге города (SHP-6) — после коммита записи."""
     shipping.forget(tenant)
+    # FB-34 D1: доставка стоит в шапке каждой страницы (вид `shop`) — кэш страниц сбросить
+    from apps.core.pagecache import bump_storefront_cache
+
+    transaction.on_commit(lambda: bump_storefront_cache(tenant))
     on = any(m.kind != ShippingMethod.KIND_PICKUP for m in shipping.stored(tenant))
     if bool(getattr(tenant, "delivery_enabled", False)) != on:
         tenant.delivery_enabled = on

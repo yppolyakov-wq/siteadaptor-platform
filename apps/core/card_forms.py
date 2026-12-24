@@ -54,6 +54,12 @@ CARD_FORMS: list[tuple[str, object, object, tuple[str, ...]]] = [
         (PRODUCT, PROMO),
     ),
     (
+        "katalog",
+        _("Katalog"),
+        _("Rundes Foto ohne Rahmen, Plus-Knopf, Farben und Bewertung."),
+        (PRODUCT,),
+    ),
+    (
         "deal",
         _("Deal row"),
         _("Wide row: price, saving, condition and button at a glance."),

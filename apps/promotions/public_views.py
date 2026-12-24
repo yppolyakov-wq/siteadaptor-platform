@@ -1495,6 +1495,10 @@ def _quick_filters(facets: dict, sort: str, only_sale: bool) -> dict:
     }
 
 
+#: Дизайны, где подразделы каталога — фишки с фото, а не список в колонке.
+_PHOTO_CHIP_LOOKS = ("katalog",)
+
+
 def _facet_pills(facets: dict, chips: dict, badge_chips) -> list:
     """Пилюли активных фильтров: [{label, qs}], где `qs` — carry БЕЗ этого значения.
 
@@ -1529,6 +1533,12 @@ def _facet_pills(facets: dict, chips: dict, badge_chips) -> list:
         value = facets.get(key)
         if value:
             pills.append({"label": labels.get(key, {}).get(value, value), "qs": drop(key)})
+    if facets.get("zustand"):
+        names = {c["value"]: c["label"] for c in chips.get("condition_chips", [])}
+        value = facets["zustand"]
+        pills.append({"label": names.get(value, value), "qs": drop("zustand")})
+    if facets.get("marke"):
+        pills.append({"label": facets["marke"], "qs": drop("marke")})
     if facets.get("nur_verfuegbar"):
         pills.append({"label": _("Only available"), "qs": drop("nur_verfuegbar")})
     if facets.get("sale"):
@@ -1539,9 +1549,13 @@ def _facet_pills(facets: dict, chips: dict, badge_chips) -> list:
         from_label = _("from")
         pills.append({"label": f"{from_label} {facets['bewertung']} ★", "qs": drop("bewertung")})
     if facets.get("preis_von") or facets.get("preis_bis"):
-        lo, hi = facets.get("preis_von") or "0", facets.get("preis_bis") or "∞"
+        lo, hi = facets.get("preis_von"), facets.get("preis_bis")
+        if lo and hi:
+            label = f"{lo}–{hi} €"
+        else:
+            label = f"{_('from')} {lo} €" if lo else _("bis %(p)s €") % {"p": hi}
         rest = dict(facets, preis_von="", preis_bis="")
-        pills.append({"label": f"{lo}–{hi} €", "qs": _carry_qs(rest)})
+        pills.append({"label": label, "qs": _carry_qs(rest)})
     return pills
 
 
@@ -2201,6 +2215,20 @@ def product_list(request, slug=None):
         )
         if v
     ]
+    # FB-34 D3: у дизайна «Katalog» подразделы — фишками с фото под заголовком (в колонке
+    # остаётся только фильтр), а в сетке — плитка помощи.
+    look = (cfg.get("design") or {}).get("look", "")
+    photo_chips = (
+        list(subcategories if path_mode else categories)
+        if look in _PHOTO_CHIP_LOOKS and cat_style == "navigator"
+        else []
+    )
+    help_tile = grid_filler.help_tile(
+        look,
+        request.tenant,
+        len(page.items),
+        plain=not any_facet_active and not request.GET.get("cursor"),
+    )
     from apps.core import banners as _banners
 
     _root_header_photo = cfg.get("hero_image") or _banners.first_image(cfg)
@@ -2263,6 +2291,12 @@ def product_list(request, slug=None):
             "subcats_hidden": cat_style in ("regale", "tabs", "navigator", "kompakt"),
             # DL-20: боковая колонка «Navigator» — фасеты и структура рядом с товарами.
             "category_side_nav": cat_style == "navigator",
+            "photo_chips": photo_chips,
+            "help_tile": help_tile,
+            "catalog_cells": len(page.items) + bool(help_tile),
+            "side_nav_entries": []
+            if photo_chips
+            else _cat_views.entries(subcategories if path_mode else categories),
             # DL-21.1: корень — те же композиции над корневыми направлениями.
             "root_list_hidden": (
                 not path_mode and cat_style in ("regale", "tabs", "navigator", "kompakt")

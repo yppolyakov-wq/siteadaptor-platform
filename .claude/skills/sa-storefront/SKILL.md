@@ -96,7 +96,7 @@ promo_for_product, product_promo_map, promo_for_service, stay_promo, deal_counts
   робота сам `noindex`) — `<meta>` и `X-Robots-Tag`.
 - Писать многострочные `{# #}`; давать деталям кабинета голые имена классов (`.btn`, `.card`) —
   один `static/css/app.css` на кабинет, витрину, портал и Mini App.
-- Показывать бейджи и счётчики ниже порога («Verkauft N» только ≥ 5; `stock=None` ≠ ноль);
+- Писать цену доставки мимо `apps/orders/shipping.py::headline`; показывать бейджи и счётчики ниже порога («Verkauft N» только ≥ 5; `stock=None` ≠ ноль);
   раскрывать содержимое mystery-акции в показе цены.
 - Заводить второй слайдер (`templates/storefront/_slider_script.html`) и автопрокрутку по умолчанию.
 

@@ -558,6 +558,26 @@ class Product(SoftDeleteMixin, I18nMixin, OwnStructureMixin):
         return min(prices) if prices else self.base_price
 
     @property
+    def price_varies(self) -> bool:
+        """Цены активных вариантов разные — тогда у цены стоит «ab», у одинаковых его нет."""
+        return len({v.price_value for v in self.active_variants}) > 1
+
+    @property
+    def card_colors(self) -> list[dict]:
+        """FB-34 D2: цвета вариантов для кружков на карточке — [{name, hex}] без повторов.
+
+        Только цвета из словаря `option_styles` (угадывать нельзя); варианты — из предзагрузки."""
+        from .option_styles import color_hex
+
+        out, seen = [], set()
+        for v in self.active_variants:
+            hexa, key = color_hex(v.color), (v.color or "").strip().lower()
+            if hexa and key not in seen:
+                seen.add(key)
+                out.append({"name": v.color_localized, "hex": hexa})
+        return out
+
+    @property
     def stock_value(self):
         """T5: Bestandswert (Bestand × EK) товара без вариантов, или None
         (не учитывается / EK не задан). Вариантные товары считают Wert на вариантах."""

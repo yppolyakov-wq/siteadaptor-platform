@@ -52,7 +52,14 @@ def _promo(title, **kw):
 
 
 def test_hero_styles_registry_and_normalize():
-    assert siteconfig.HERO_STYLES == ("plain", "accent", "split", "fullscreen", "bento")
+    assert siteconfig.HERO_STYLES == (
+        "plain",
+        "accent",
+        "split",
+        "fullscreen",
+        "bento",
+        "mosaik",  # FB-34 D3
+    )
     assert [k for k, _ in siteconfig.HERO_STYLE_LABELS] == list(siteconfig.HERO_STYLES)
     for style in siteconfig.HERO_STYLES:
         assert siteconfig.normalize({"hero_style": style})["hero_style"] == style
