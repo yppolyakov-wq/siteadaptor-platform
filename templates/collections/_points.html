@@ -14,8 +14,8 @@
       <fieldset class="flex flex-wrap items-center gap-2 rounded-lg border border-gray-200 p-2" data-pt-row="{{ r.p.pk }}">
         <legend class="sr-only">{{ r.p }}</legend>
         <label class="flex min-h-[44px] min-w-0 flex-1 items-center gap-2 text-sm font-medium"><input type="radio" name="pt_active" value="{{ r.p.pk }}" class="border-gray-400" hidden{% if forloop.first %} checked{% endif %}><span>{{ r.n }}. {{ r.p }}</span></label>
-        <input type="text" inputmode="decimal" autocomplete="off" name="x_{{ r.p.pk }}" value="{{ r.x }}" class="ui-input w-20" aria-label="{{ r.p }}: {% trans 'von links, %' %}" placeholder="← %"{% if r.bad %} aria-invalid="true" aria-describedby="pt-err-{{ r.p.pk }}"{% endif %}>
-        <input type="text" inputmode="decimal" autocomplete="off" name="y_{{ r.p.pk }}" value="{{ r.y }}" class="ui-input w-20" aria-label="{{ r.p }}: {% trans 'von oben, %' %}" placeholder="↑ %"{% if r.bad %} aria-invalid="true" aria-describedby="pt-err-{{ r.p.pk }}"{% endif %}>
+        <input type="text" inputmode="decimal" autocomplete="off" name="x_{{ r.p.pk }}" value="{{ r.x }}" class="ui-input w-20" aria-label="{{ r.p }}: {% trans 'von links, Prozent' %}" placeholder="← %"{% if r.bad %} aria-invalid="true" aria-describedby="pt-err-{{ r.p.pk }}"{% endif %}>
+        <input type="text" inputmode="decimal" autocomplete="off" name="y_{{ r.p.pk }}" value="{{ r.y }}" class="ui-input w-20" aria-label="{{ r.p }}: {% trans 'von oben, Prozent' %}" placeholder="↑ %"{% if r.bad %} aria-invalid="true" aria-describedby="pt-err-{{ r.p.pk }}"{% endif %}>
         {% if r.bad %}<p id="pt-err-{{ r.p.pk }}" class="w-full text-sm text-red-700">{{ r.p }}: {% trans "Bitte je Punkt zwei Zahlen von 0 bis 100 angeben." %}</p>{% endif %}
       </fieldset>
       {% endfor %}

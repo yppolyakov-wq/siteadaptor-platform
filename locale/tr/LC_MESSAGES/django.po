@@ -41980,14 +41980,12 @@ msgid "Artikel wählen und auf das Foto tippen – oder die Lage in Prozent eint
 msgstr "Bir ürün seçip fotoğrafa dokunun ya da konumu yüzde olarak girin. Boş = nokta yok. Web sitesinde: bu koleksiyonla “Liste” bloğu, çıktı “Noktalı fotoğraf”."
 
 #: apps/collections
-#, no-python-format
-msgid "von links, %"
-msgstr "soldan, %"
+msgid "von links, Prozent"
+msgstr "soldan, yüzde"
 
 #: apps/collections
-#, no-python-format
-msgid "von oben, %"
-msgstr "üstten, %"
+msgid "von oben, Prozent"
+msgstr "üstten, yüzde"
 
 #: apps/collections
 msgid "Es werden höchstens acht Artikel gezeigt."

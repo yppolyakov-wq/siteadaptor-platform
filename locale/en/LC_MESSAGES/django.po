@@ -41833,14 +41833,12 @@ msgid "Artikel wählen und auf das Foto tippen – oder die Lage in Prozent eint
 msgstr "Choose an item and tap the photo – or enter the position in percent. Empty = no point. On the website: “List” block with this collection, output “Photo with points”."
 
 #: apps/collections
-#, no-python-format
-msgid "von links, %"
-msgstr "from the left, %"
+msgid "von links, Prozent"
+msgstr "from the left, percent"
 
 #: apps/collections
-#, no-python-format
-msgid "von oben, %"
-msgstr "from the top, %"
+msgid "von oben, Prozent"
+msgstr "from the top, percent"
 
 #: apps/collections
 msgid "Es werden höchstens acht Artikel gezeigt."

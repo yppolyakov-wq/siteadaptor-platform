@@ -42258,14 +42258,12 @@ msgid "Artikel wählen und auf das Foto tippen – oder die Lage in Prozent eint
 msgstr "Выберите товар и нажмите на фото — или впишите место в процентах. Пусто — точки нет. На сайте: блок «Список» с этой подборкой, вывод «Фото с точками»."
 
 #: apps/collections
-#, no-python-format
-msgid "von links, %"
-msgstr "слева, %"
+msgid "von links, Prozent"
+msgstr "слева, проценты"
 
 #: apps/collections
-#, no-python-format
-msgid "von oben, %"
-msgstr "сверху, %"
+msgid "von oben, Prozent"
+msgstr "сверху, проценты"
 
 #: apps/collections
 msgid "Es werden höchstens acht Artikel gezeigt."
