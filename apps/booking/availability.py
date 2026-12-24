@@ -358,7 +358,8 @@ def _first_free(jobs, from_day, max_days, *, any_one=False, tenant=None) -> dict
     if not jobs:
         return {}
     first = from_day or timezone.localdate()
-    last = first + timedelta(days=min(max_days, NEXT_FREE_SCAN_DAYS))
+    horizon = first + timedelta(days=min(max_days, NEXT_FREE_SCAN_DAYS))
+    jobs = sorted(jobs, key=lambda j: (j.length, j.buffer))  # короткие первыми — см. `_Board.first`
     resources = {j.resource.pk: j.resource for j in jobs}
     rules = {pk: [] for pk in resources}
     for rule in AvailabilityRule.objects.filter(resource_id__in=resources):
@@ -366,6 +367,7 @@ def _first_free(jobs, from_day, max_days, *, any_one=False, tenant=None) -> dict
     hours = _business_hours(tenant) if any(not r for r in rules.values()) else {}
     scopes = scope_map(resources.values())
     found = {}
+    last = min(horizon, max(j.last_day for j in jobs))
     chunk_start = first
     chunk_end = first + timedelta(days=_FIRST_CHUNK_DAYS - 1)
     while jobs and chunk_start <= last:
@@ -378,6 +380,8 @@ def _first_free(jobs, from_day, max_days, *, any_one=False, tenant=None) -> dict
         if any_one and found:
             break
         jobs = [j for j in jobs if j.key not in found and j.last_day > chunk_end]
+        # дальше горизонта оставшихся услуг брони не читаем
+        last = min(horizon, max((j.last_day for j in jobs), default=horizon))
         chunk_start, chunk_end = chunk_end + timedelta(days=1), last
     return found
 
@@ -443,16 +447,29 @@ class _Board:
         return self.near[key]
 
     def first(self, job):
-        """Первый свободный старт; услуги с одинаковыми условиями считаются один раз."""
-        key = (job.resource.pk, job.length, job.buffer, job.earliest, job.last_day)
-        if key not in self.answers:
-            self.answers[key] = self._search(job)
-        return self.answers[key]
+        """Первый свободный старт задания в периоде доски.
 
-    def _search(self, job):
+        Где не помещается короткий визит, не поместится и длинный: поиск продолжается с ответа
+        более лёгкого задания того же ресурса (`_first_free` подаёт их от коротких к длинным)."""
         now = _cutoff(job.earliest)
-        day = max(self.first_day, timezone.localtime(now).date())
         end = min(self.last_day, job.last_day)
+        known = self.answers.setdefault(job.resource.pk, [])
+        for length, buffer, since, until, answer in known:
+            if (
+                length <= job.length
+                and buffer <= job.buffer
+                and (since is None or (job.earliest is not None and since <= job.earliest))
+                and until >= end
+            ):
+                if answer is None:
+                    return None
+                now = max(now, answer - timedelta(microseconds=1))
+        start = self._search(job, now, end)
+        known.append((job.length, job.buffer, job.earliest, end, start))
+        return start
+
+    def _search(self, job, now, end):
+        day = max(self.first_day, timezone.localtime(now).date())
         while day <= end:
             windows = self._day_windows(job.resource, day)
             if windows:

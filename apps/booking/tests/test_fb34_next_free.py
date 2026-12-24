@@ -220,14 +220,54 @@ def test_days_when_the_clock_changes(month):
     assert availability.next_free_slot(svc, from_day=sunday) == want
 
 
-def test_services_with_the_same_terms_are_searched_once():
+def test_services_with_the_same_terms_share_the_answer():
     _week(_resource(type="staff"))
     svcs = [_service(duration_minutes=60, min_lead_minutes=90) for _ in range(5)]
     with mock.patch.object(
         availability._Board, "_search", autospec=True, side_effect=availability._Board._search
     ) as search:
         found = availability.next_free_map(svcs)
-    assert len(found) == 5 and search.call_count == 1
+    assert len(found) == 5
+    # остальные начинают с уже найденного ответа — дни заново не перебирают
+    assert {call.args[2] for call in search.call_args_list[1:]} == {
+        next(iter(found.values())) - timedelta(microseconds=1)
+    }
+
+
+def test_longer_visits_continue_from_the_shorter_answer():
+    """Занятый насквозь мастер: перебор дней — один раз, а не на каждую длительность."""
+    res = _resource(type="staff")
+    today = timezone.localdate()
+    _week(res)
+    for i in range(31):
+        _busy(res, _aware(today + timedelta(days=i), 9), 8 * 60)
+    svcs = [_service(name=f"S{m}", duration_minutes=m) for m in (90, 30, 45, 60)]
+    with mock.patch.object(
+        availability._Board, "_search", autospec=True, side_effect=availability._Board._search
+    ) as search:
+        assert availability.next_free_map(svcs) == {}
+    assert search.call_count == 2  # по одному на порцию
+
+
+def test_different_lengths_buffers_and_leads_equal_the_scan():
+    res = _resource(type="staff")
+    _week(res, "09:00", "13:00")
+    today = timezone.localdate()
+    for i in range(1, 6):
+        _busy(res, _aware(today + timedelta(days=i), 9 + i % 3), 45)
+    n = 0
+    for length in (30, 75, 120):
+        for buffer in (0, 45):
+            for lead in (0, 26 * 60, 50 * 60):
+                n += 1
+                _service(
+                    name=f"S{n}",
+                    duration_minutes=length,
+                    buffer_after_minutes=buffer,
+                    min_lead_minutes=lead,
+                    max_days_ahead=3 if n % 4 == 0 else 20,
+                )
+    _assert_same_as_slow(availability.next_free_map(list(Service.objects.all())))
 
 
 def test_scope_map_equals_scope_ids():
@@ -291,9 +331,10 @@ def _cached(settings):
     from apps.booking import next_free
 
     settings.NEXT_FREE_CACHE_TTL = 60
-    cache.delete(next_free.cache_key())
+    keys = [next_free.cache_key(), next_free.cache_key() + ":lock"]
+    cache.delete_many(keys)
     yield next_free
-    cache.delete(next_free.cache_key())
+    cache.delete_many(keys)
 
 
 def test_cache_is_off_in_tests_by_default(settings):
@@ -320,7 +361,7 @@ def test_past_time_from_cache_is_recomputed(_cached):
     _week(res)
     real = _cached.current()
     stale = {(svc.pk, res.pk): timezone.now() - timedelta(minutes=1)}
-    cache.set(_cached.cache_key(), stale, 60)
+    cache.set(_cached.cache_key(), (timezone.now(), stale), 60)
     assert _cached.current() == real
 
 
@@ -352,3 +393,18 @@ def test_stale_cached_time_is_refused_when_booking(_cached):
         services.book(
             resource=res, start=start, end=start + timedelta(hours=1), name="Neu", service=svc
         )
+
+
+def test_only_one_request_recomputes_a_stale_copy(_cached):
+    res, svc = _resource(type="staff"), _service(duration_minutes=60)
+    _week(res)
+    key = (svc.pk, res.pk)
+    old = {key: _aware(_future_day(3), 9), (svc.pk, "x"): timezone.now() - timedelta(minutes=1)}
+    cache.set(_cached.cache_key(), (timezone.now() - timedelta(minutes=2), old), 300)
+    cache.add(_cached.cache_key() + ":lock", 1, 30)  # другой запрос уже считает
+    with CaptureQueriesContext(connection) as ctx:
+        assert _cached.current() == {key: old[key]}  # прошлая копия без прошедшего времени
+    assert len(ctx) == 0
+    cache.delete(_cached.cache_key() + ":lock")
+    fresh = _cached.current()
+    assert fresh[key] != old[key] and _cached.current() == fresh
