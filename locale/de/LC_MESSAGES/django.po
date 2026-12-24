@@ -41911,6 +41911,42 @@ msgstr "Vorbestellbar bis zu … Tagen"
 msgid "So weit im Voraus kann abgeholt werden. Leer = wie im Geschäft eingestellt."
 msgstr "So weit im Voraus kann abgeholt werden. Leer = wie im Geschäft eingestellt."
 
+#: apps/tenants/siteconfig.py
+msgid "Wochenplan"
+msgstr "Wochenplan"
+
+#: apps/core/block_catalog.py
+msgid "Welches Produkt es an welchem Wochentag gibt"
+msgstr "Welches Produkt es an welchem Wochentag gibt"
+
+#: apps/core/site_schema.py
+msgid "Welche Produkte"
+msgstr "Welche Produkte"
+
+#: apps/core/site_schema.py
+msgid "Nur Produkte mit festen Tagen"
+msgstr "Nur Produkte mit festen Tagen"
+
+#: apps/core/site_schema.py
+msgid "Auch was es jeden Tag gibt"
+msgstr "Auch was es jeden Tag gibt"
+
+#: templates/storefront/sections/_block_week_plan.html
+msgid "Was es wann gibt"
+msgstr "Was es wann gibt"
+
+#: templates/storefront/sections/_block_week_plan.html
+msgid "Sortiment nach Wochentagen"
+msgstr "Sortiment nach Wochentagen"
+
+#: templates/storefront/sections/_block_week_plan.html
+msgid "Zum ganzen Sortiment"
+msgstr "Zum ganzen Sortiment"
+
+#: templates/storefront/sections/_block_week_plan.html
+msgid "Wochenplan: Noch kein Produkt mit festen Wochentagen — im Produkt unter „Nur an diesen Tagen“ eintragen."
+msgstr "Wochenplan: Noch kein Produkt mit festen Wochentagen — im Produkt unter „Nur an diesen Tagen“ eintragen."
+
 #. FB-34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-fb34"
 msgstr "fb33-stack-anchor-fb34"

@@ -42238,6 +42238,42 @@ msgstr "Можна замовити наперед на … днів"
 msgid "So weit im Voraus kann abgeholt werden. Leer = wie im Geschäft eingestellt."
 msgstr "На стільки днів наперед можна вибрати видачу. Порожньо — як у налаштуваннях магазину."
 
+#: apps/tenants/siteconfig.py
+msgid "Wochenplan"
+msgstr "План на тиждень"
+
+#: apps/core/block_catalog.py
+msgid "Welches Produkt es an welchem Wochentag gibt"
+msgstr "Який товар у який день тижня є"
+
+#: apps/core/site_schema.py
+msgid "Welche Produkte"
+msgstr "Які товари"
+
+#: apps/core/site_schema.py
+msgid "Nur Produkte mit festen Tagen"
+msgstr "Лише товари зі своїми днями"
+
+#: apps/core/site_schema.py
+msgid "Auch was es jeden Tag gibt"
+msgstr "І те, що є щодня"
+
+#: templates/storefront/sections/_block_week_plan.html
+msgid "Was es wann gibt"
+msgstr "Що в який день"
+
+#: templates/storefront/sections/_block_week_plan.html
+msgid "Sortiment nach Wochentagen"
+msgstr "Асортимент за днями тижня"
+
+#: templates/storefront/sections/_block_week_plan.html
+msgid "Zum ganzen Sortiment"
+msgstr "Весь асортимент"
+
+#: templates/storefront/sections/_block_week_plan.html
+msgid "Wochenplan: Noch kein Produkt mit festen Wochentagen — im Produkt unter „Nur an diesen Tagen“ eintragen."
+msgstr "План на тиждень: поки немає товарів зі своїми днями — вкажіть їх у товарі в полі «Лише в ці дні»."
+
 #. FB-34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-fb34"
 msgstr "fb33-stack-anchor-fb34"

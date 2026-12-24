@@ -41971,6 +41971,42 @@ msgstr "En fazla … gün önceden sipariş edilebilir"
 msgid "So weit im Voraus kann abgeholt werden. Leer = wie im Geschäft eingestellt."
 msgstr "Teslim alma en fazla bu kadar önceden planlanabilir. Boş = mağaza ayarı."
 
+#: apps/tenants/siteconfig.py
+msgid "Wochenplan"
+msgstr "Haftalık plan"
+
+#: apps/core/block_catalog.py
+msgid "Welches Produkt es an welchem Wochentag gibt"
+msgstr "Hangi ürün haftanın hangi günü var"
+
+#: apps/core/site_schema.py
+msgid "Welche Produkte"
+msgstr "Hangi ürünler"
+
+#: apps/core/site_schema.py
+msgid "Nur Produkte mit festen Tagen"
+msgstr "Yalnızca belirli günleri olan ürünler"
+
+#: apps/core/site_schema.py
+msgid "Auch was es jeden Tag gibt"
+msgstr "Her gün olanlar da"
+
+#: templates/storefront/sections/_block_week_plan.html
+msgid "Was es wann gibt"
+msgstr "Hangi gün ne var"
+
+#: templates/storefront/sections/_block_week_plan.html
+msgid "Sortiment nach Wochentagen"
+msgstr "Haftanın günlerine göre ürünler"
+
+#: templates/storefront/sections/_block_week_plan.html
+msgid "Zum ganzen Sortiment"
+msgstr "Tüm ürünlere git"
+
+#: templates/storefront/sections/_block_week_plan.html
+msgid "Wochenplan: Noch kein Produkt mit festen Wochentagen — im Produkt unter „Nur an diesen Tagen“ eintragen."
+msgstr "Haftalık plan: henüz belirli günleri olan ürün yok — üründe “Sadece bu günlerde” alanına girin."
+
 #. FB-34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-fb34"
 msgstr "fb33-stack-anchor-fb34"

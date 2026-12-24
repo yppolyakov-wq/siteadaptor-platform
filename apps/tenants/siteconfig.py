@@ -195,6 +195,8 @@ REPEATABLE_BLOCKS = (
     "promo_featured",
     "promo_ending",
     "promo_upcoming",
+    # FB-34.13: сетка «товар × день недели» (`apps/catalog/week_plan.py`)
+    "week_plan",
 )
 #: FB-33 стопка 21 (21d2): ключи полос; на хосте `promos` они — встроенные строки (одна на
 #: ключ, без id и данных), блоками там их не ставят (`banned_blocks`, ревью плана №11)
@@ -1100,6 +1102,10 @@ def _clean_cblock_own(key: str, d: dict) -> dict:
         return {}  # своих данных нет: карточка из настроек бизнеса; вид «Karte» помнится (ниже)
     if key in PROMO_STRIP_KEYS:
         return {}  # FB-33 21d2: своих данных нет — выборка общая (`promo_parts.strip_data`)
+    if key == "week_plan":
+        from apps.catalog import week_plan
+
+        return week_plan.clean(d)
     if key == RUECKRUF_BLOCK:
         return {}  # FB-33 21c2: своих данных нет — тексты формы общие, поля не настраиваются
     if key == "spacer":
@@ -1762,6 +1768,7 @@ CBLOCK_LABELS = {
     "textpage": _("Textseite"),
     "contact_card": _("Kontakt & Öffnungszeiten"),
     "visitenkarte": _("Visitenkarte"),  # FB-33 стопка 21 (21b)
+    "week_plan": _("Wochenplan"),  # FB-34.13
     "rueckruf": _("Rückruf"),  # FB-33 стопка 21 (21c2)
     "promo_featured": _("Empfohlen"),  # FB-33 стопка 21 (21d2)
     "promo_ending": _("Endet bald"),

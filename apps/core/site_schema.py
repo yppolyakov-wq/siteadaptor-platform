@@ -2068,6 +2068,10 @@ PANEL_FIELDS = {
     ),
     "contact_card": (("style", gettext_lazy("Darstellung"), "select"),),
     "quick_links": (("set", gettext_lazy("Welche Kacheln"), "select"),),  # FB-33 M2c
+    "week_plan": (  # FB-34.13
+        ("category", gettext_lazy("Kategorie"), "select"),
+        ("daily", gettext_lazy("Welche Produkte"), "select"),
+    ),
     # FB-33 M2b: блоки-ссылки на секции главной — свой вид (виды базовой секции)
     "faq_ref": (("style", gettext_lazy("Darstellung"), "select"),),
     "team_ref": (("style", gettext_lazy("Darstellung"), "select"),),
@@ -2732,6 +2736,21 @@ def fill_options(block: dict, host: str) -> None:
             ]
         }
         block["style_only"] = True
+    elif key == "week_plan":
+        from apps.catalog import week_plan
+        from apps.catalog.models import Category
+
+        options = {
+            "category": [
+                ("", _("Alle Kategorien")),
+                *((c.slug, str(c)) for c in Category.objects.filter(is_active=True)),
+            ],
+            "daily": [
+                ("", _("Nur Produkte mit festen Tagen")),
+                (week_plan.WITH_DAILY, _("Auch was es jeden Tag gibt")),
+            ],
+        }
+        block["style_only"] = True
     elif key in siteconfig.PAGE_REF_BLOCKS:
         options = {"style": _style_options(key[: -len("_ref")], host)}
         if key == "gallery_ref":
@@ -3179,7 +3198,7 @@ def row_numbers(layout: dict) -> dict[str, int]:
 
 
 #: FB-33 стопка 21 (21c2, Л10): блоки «+ Block», которым нужен модуль бизнеса — блок → модуль
-MODULE_BLOCKS = {"rueckruf": "jobs"}
+MODULE_BLOCKS = {"rueckruf": "jobs", "week_plan": "catalog"}
 
 
 def _module_off_blocks(tenant=None) -> frozenset:
@@ -3190,9 +3209,16 @@ def _module_off_blocks(tenant=None) -> frozenset:
 
     if tenant is None:
         return frozenset()
-    return frozenset(
+    off = {
         key for key, module in MODULE_BLOCKS.items() if not modules.is_module_active(tenant, module)
-    )
+    }
+    if "week_plan" not in off:
+        # FB-34.13: ни у одного товара нет своих дней — сетке нечего показать, пункт не предлагаем
+        from apps.catalog import week_plan
+
+        if not week_plan.limited().exists():
+            off.add("week_plan")
+    return frozenset(off)
 
 
 def _is_last_default_block(items: list[dict], item: dict, rows_host: str) -> bool:

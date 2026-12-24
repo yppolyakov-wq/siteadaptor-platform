@@ -35,6 +35,16 @@ MSGIDS = (
     "So viele Tage vor der Abholung muss bestellt werden. Leer = kein Vorlauf.",
     "Vorbestellbar bis zu … Tagen",
     "So weit im Voraus kann abgeholt werden. Leer = wie im Geschäft eingestellt.",
+    # 34.13 — «Wochenplan»
+    "Wochenplan",
+    "Welches Produkt es an welchem Wochentag gibt",
+    "Welche Produkte",
+    "Nur Produkte mit festen Tagen",
+    "Auch was es jeden Tag gibt",
+    "Was es wann gibt",
+    "Sortiment nach Wochentagen",
+    "Zum ganzen Sortiment",
+    "Wochenplan: Noch kein Produkt mit festen Wochentagen — im Produkt unter „Nur an diesen Tagen“ eintragen.",
 )
 
 

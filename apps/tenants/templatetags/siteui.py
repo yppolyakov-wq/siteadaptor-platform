@@ -89,6 +89,7 @@ CBLOCK_TEMPLATES = {
     "visitenkarte": "storefront/sections/_block_visitenkarte.html",  # FB-33 стопка 21 (21b)
     "rueckruf": "storefront/sections/_block_rueckruf.html",  # FB-33 стопка 21 (21c2)
     "quick_links": "storefront/sections/_block_quick_links.html",  # FB-33 M2c
+    "week_plan": "storefront/sections/_block_week_plan.html",  # FB-34.13
     "site_search": "storefront/sections/_block_site_search.html",  # FB-33 M5a
     # FB-33 стопка 21 (21d2): полосы страницы акций блоками
     "promo_featured": "storefront/sections/_block_promo_featured.html",
