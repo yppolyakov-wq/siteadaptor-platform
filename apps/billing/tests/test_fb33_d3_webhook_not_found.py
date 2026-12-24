@@ -168,7 +168,7 @@ def test_not_found_still_200_and_dedupe_kept(biz, monkeypatch, settings):
         )
     )
     assert resp.status_code == 200
-    assert cache.get("stripe_evt:evt_d3_200") == "1"
+    assert cache.get("stripe_evt:evt_d3_200") == webhooks._DONE
 
 
 # ───────────── повтор «same» ─────────────
