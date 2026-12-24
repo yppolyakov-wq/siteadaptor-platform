@@ -1,0 +1,65 @@
+exec(open("/home/user/siteadaptor-platform/docs/design/fb34-hotel/basis.py.txt").read())
+# Vier wirklich verschiedene erste Bildschirme derselben Wohnung (Owner 2026-12-24: «однообразные»). Gleicher Inhalt, gleiche Preise.
+NV = ["Die Wohnung", "Wochen", "Küche", "Strand", "Anreise", "Fragen"]
+WO = [("3.", "10. Juli", 966), ("10.", "17. Juli", 0), ("17.", "24. Juli", 1036), ("24.", "31. Juli", 1036), ("31.", "7. Aug.", 1036)]
+B = "display:inline-flex;align-items:center;justify-content:center;gap:10px;font-weight:650;white-space:nowrap;"
+def nav(st="", s="gap:30px"): return f"<div style='display:flex;{s};font-weight:550;{st}'>" + "".join(f"<span>{x}</span>" for x in NV) + "</div>"
+def seite(css, h): return css + f"<div style='width:1600px;height:1000px;position:relative;overflow:hidden'>{h}</div>"
+
+# 1 Ganz im Bild: ein Foto über den ganzen Bildschirm, die Wochen stehen als Abreißzettel davor
+c1 = basis_css("Schibsted Grotesk", "schibsted-grotesk-latin-700", 700, "--i:#17303a;--m:#4e636b")
+z = "".join(f"<div style='flex:{1.9 if i == 0 else 1};height:{270 if i == 0 else 176}px;background:{'#ff9d84' if i == 0 else '#ffffffeb' if p else '#ffffff9c'};padding:22px 24px;display:flex;flex-direction:column;justify-content:space-between;border-radius:{'22px 22px 0 0'}'><div><span class='n' style='font-size:{104 if i == 0 else 58}px;letter-spacing:-.05em;line-height:.9'>{a}</span><span style='margin-left:8px;font-weight:600'>bis {b}</span></div>" + (f"<div class='fl sp'><span class='n' style='font-size:34px'>{p} €</span><span style='{B}height:56px;padding:0 28px;border-radius:14px;background:#17303a;color:#fff'>Diese Woche buchen</span></div>" if i == 0 else f"<b style='font-size:20px'>{str(p) + ' €' if p else 'belegt'}</b>") + "</div>" for i, (a, b, p) in enumerate(WO))
+v1 = seite(c1, f"""<div style='position:absolute;inset:0'>{im('fruehstueck-im-bett', '50% 60%')}</div><div style='position:absolute;inset:0;background:linear-gradient(#0e2a3466,#0e2a3400 34%)'></div>
+<div class='fl sp' style='position:absolute;left:48px;right:48px;top:28px;color:#fff'><span style='{B}height:52px;padding:0 22px;background:#fff;color:#17303a;border-radius:14px'>{sv('m')}Menü</span>{nav('text-shadow:0 1px 10px #0008')}<span style='{B}height:52px;padding:0 22px;background:#fff;color:#17303a;border-radius:14px'>{sv('f')}038825 555 01 40</span></div>
+<div style='position:absolute;left:44px;top:128px;color:#fff;text-shadow:0 2px 26px #0b232c99'><div class='n' style='font-size:204px;letter-spacing:-.065em;line-height:.86'>Oberdeck 14</div><p style='font-size:25px;margin:26px 0 0 8px;font-weight:600'>Ganze Wohnung für vier, vier Minuten bis zum Strand von Boltenhagen</p></div>
+<div style='position:absolute;left:48px;right:48px;bottom:0;display:flex;gap:10px;align-items:flex-end'>{z}</div>""")
+
+# 2 Plakat: gemalte Ostsee, jede Welle ist eine Woche, die nächste liegt vorn
+c2 = basis_css("Archivo Black", "archivo-black-latin-400", 400, "--i:#143f47;--m:#143f47")
+YS = [(806, 210, "#ff8f73", 62), (706, 130, "#2f8f95", 42), (618, 120, "#58aeb0", 38), (546, 100, "#86c8c6", 32), (484, 90, "#b2dcd7", 27)]
+def welle(y, a, f):
+    n = 5 + (800 - y) // 70; s = 1700 / n
+    return f"<path d='M-60 {y}" + "".join(f"q{s / 4:.0f} {-a} {s / 2:.0f} 0t{s / 2:.0f} 0" for _ in range(n + 1)) + f"V1010H-60z' fill='{f}'/>"
+sv2 = "<circle cx='1010' cy='478' r='104' fill='#ff8f73'/>"
+for i in range(4, -1, -1):
+    y, h, f, g = YS[i]; a, b, p = WO[i]
+    sv2 += welle(y, 40 - i * 6, f)
+    if i == 4: sv2 += "<path d='M742 470h92l-16 22h-62z' fill='#fff'/><path d='M786 380v84h-44zM794 396v68h36z' fill='#fff'/>"
+    ty = y + (78 if i == 0 else 58 - i * 3); col = "#143f47" if i != 1 else "#d9eeec"
+    sv2 += f"<text x='64' y='{ty}' font-family='Archivo Black' font-size='{g}' fill='{col}'>{a} bis {b}</text><text x='{960 if i == 0 else 1536}' y='{ty}' text-anchor='{'start' if i == 0 else 'end'}' font-family='Archivo Black' font-size='{g}' fill='{col}'>{str(p) + ' €' if p else 'belegt'}</text>"
+v2 = seite(c2, f"""<svg viewBox='0 0 1600 1000' style='position:absolute;inset:0;width:1600px;height:1000px'><rect width='1600' height='1000' fill='#ffe1d3'/>{sv2}</svg>
+<div style='position:absolute;left:64px;top:36px;right:64px;display:flex;align-items:center;gap:44px'><span style='{B}height:56px;padding:0 26px;background:#143f47;color:#fff;border-radius:99px'>{sv('m')}Menü</span>{nav()}</div>
+<h1 style='position:absolute;left:60px;top:142px;font-size:122px;line-height:.93;letter-spacing:-.045em'>Ihre Welle,<br>Ihre Woche</h1><p style='position:absolute;left:66px;top:392px;font-size:20px;font-weight:600'>Oberdeck 14, Ferienwohnung in Boltenhagen</p>
+<div style='position:absolute;right:64px;top:36px;width:410px;height:410px;border-radius:50%;overflow:hidden;border:16px solid #fff'>{im('apartment-living', '50% 50%')}</div>
+<span style='position:absolute;right:64px;bottom:64px;{B}height:72px;padding:0 38px;background:#143f47;color:#fff;border-radius:99px;font-size:20px'>Diese Woche buchen</span><p style='position:absolute;left:66px;bottom:48px;font-size:19px;font-weight:600'>7 Nächte für vier, Reinigung, Wäsche und Kurabgabe sind drin</p>""")
+
+# 3 Ein Satz: keine Karten, keine Flächen; Fotos sitzen als Wörter im Text, das Menü steht links am Rand
+c3 = basis_css("Playfair Display", "playfair-display-latin-600", 600, "--i:#2b2a33;--m:#6b6874")
+def wort(n, w, pos="50% 50%"): return f"<span style='display:inline-block;width:{w}px;height:86px;border-radius:43px;overflow:hidden;vertical-align:-16px;margin:0 6px'>{im(n, pos)}</span>"
+v3 = seite(c3, f"""<div style='position:absolute;left:0;top:0;bottom:0;width:250px;padding:44px 0 44px 48px;display:flex;flex-direction:column'><span style='{B}height:52px;width:122px;background:#b3305a;color:#fff;border-radius:8px'>{sv('m')}Menü</span><div style='display:grid;gap:17px;margin-top:64px;font-size:18px'>{''.join(f"<span>{x}</span>" for x in NV)}</div><div style='margin-top:auto;line-height:1.6'><b>Familie Petersen</b><br>038825 555 01 40<br><span class='mu'>Dünenweg 14<br>Boltenhagen</span></div></div>
+<div style='position:absolute;left:298px;top:40px;right:56px'><div class='fl sp'><span class='n' style='font-size:27px'>Oberdeck 14</span><span class='mu'>Ferienwohnung an der Ostsee</span></div>
+<p class='n' style='font-size:76px;line-height:1.36;letter-spacing:-.025em;margin-top:36px;text-wrap:wrap'>Ein großes Bett {wort('kids-room', 190, '50% 80%')} und zwei kleine, {wort('zimmer-zwei-betten', 190, '50% 90%')} eine Küche, {wort('apartment-kitchen', 170, '50% 60%')} in der man kocht, ein Tisch für alle {wort('apartment-living', 210, '50% 62%')} und vier Minuten {wort('lake-view', 200, '50% 55%')} bis zum Wasser.</p></div>
+<div style='position:absolute;left:298px;right:56px;bottom:44px'><div style='display:grid;grid-template-columns:1.5fr 1fr 1fr 1fr 1fr;gap:0 30px;align-items:end'>{''.join(f"<div style='border-top:{'5px solid #b3305a' if i == 0 else '1px solid #2b2a3355'};padding-top:16px;height:178px;{'' if p else 'color:#8b8894'}'><span class='n' style='font-size:{33 if i == 0 else 24}px'>{a} bis {b}</span><br><span style='font-size:19px'>{str(p) + ' €' if p else 'schon vergeben'}{', alles inbegriffen' if i == 0 else ''}</span>" + (f"<br><span style='{B}height:54px;padding:0 26px;background:#b3305a;color:#fff;border-radius:8px;margin-top:16px'>Diese Woche buchen</span>" if i == 0 else "") + "</div>" for i, (a, b, p) in enumerate(WO))}</div></div>""")
+
+# 4 Grundriss: der Bildschirm ist die Wohnung, jedes Foto liegt dort, wo das Zimmer liegt; im Flur wird gebucht
+c4 = basis_css("Space Grotesk", "space-grotesk-latin-700", 700, "--i:#22334d;--m:#5b6a80")
+def raum(x, y, w, h, n, t, pos="50% 50%"): return f"<div style='position:absolute;left:{x}px;top:{y}px;width:{w}px;height:{h}px;overflow:hidden'>{im(n, pos)}<span style='position:absolute;left:0;bottom:0;background:#fff;padding:8px 16px 8px 14px;font-weight:650;border-radius:0 12px 0 0'>{t}</span></div>"
+def tuer(x, y, w, h): return f"<div style='position:absolute;left:{x}px;top:{y}px;width:{w}px;height:{h}px;background:#cfe0f7'></div>"
+def bogen(x, y, d): return f"<svg style='position:absolute;left:{x}px;top:{y}px' width='92' height='92' fill='none' stroke='#22334d' stroke-width='3'><path d='{d}'/></svg>"
+woch = "".join(f"<div class='fl sp' style='height:50px;padding:0 18px;border-radius:12px;{'background:#22334d;color:#fff' if i == 0 else '' if p else 'color:#5b6a80'}'><span style='font-weight:600'>{a} bis {b}</span><b>{str(p) + ' €' if p else 'belegt'}</b></div>" for i, (a, b, p) in enumerate(WO))
+v4 = seite(c4, f"""<div style='position:absolute;inset:0;background:#fff'></div><div class='fl sp' style='position:absolute;left:40px;right:40px;top:20px;height:56px'><div class='fl' style='gap:20px'><span style='{B}height:52px;padding:0 22px;border-radius:12px;background:#22334d;color:#fff'>{sv('m')}Menü</span><span class='n' style='font-size:25px'>Oberdeck 14</span></div>{nav()}<b>038825 555 01 40</b></div>
+<div style='position:absolute;left:40px;top:92px;width:1520px;height:880px;background:#22334d;border-radius:16px;overflow:hidden'>
+{raum(12, 12, 640, 500, 'apartment-living', 'Wohnzimmer, 20 m²', '50% 60%')}{raum(664, 12, 380, 330, 'apartment-kitchen', 'Küche, 11 m²', '50% 60%')}{raum(1056, 12, 452, 420, 'kids-room', 'Schlafzimmer, 14 m²', '50% 70%')}
+{raum(12, 524, 400, 344, 'zimmer-zwei-betten', 'Kinderzimmer, 9 m²', '30% 60%')}{raum(1056, 444, 452, 200, 'bathroom-renovation', 'Bad, 6 m²', '50% 72%')}{raum(1056, 656, 452, 212, 'lake-view', 'Vor der Tür: 4 Minuten zum Strand', '50% 60%')}
+<div style='position:absolute;left:424px;top:524px;width:620px;height:344px;background:#cfe0f7'></div><div style='position:absolute;left:664px;top:354px;width:380px;height:172px;background:#cfe0f7'></div>
+{tuer(652, 390, 12, 90)}{tuer(800, 342, 90, 12)}{tuer(1044, 370, 12, 56)}{tuer(412, 580, 12, 90)}{tuer(1044, 520, 12, 90)}{tuer(1044, 740, 12, 90)}
+<h1 style='position:absolute;left:690px;top:378px;font-size:41px;letter-spacing:-.035em'>Kommen Sie rein</h1><p style='position:absolute;left:692px;top:438px;font-size:18px'>Sie stehen im Flur. Alles, was Sie<br>sehen, gehört eine Woche Ihnen.</p>
+<div style='position:absolute;left:450px;top:548px;width:568px;display:grid;grid-template-columns:1fr 226px;gap:26px;align-items:end'><div style='display:grid;gap:2px;margin-left:-6px'>{woch}</div><div><b>3. bis 10. Juli, für vier</b><div class='n' style='font-size:60px;letter-spacing:-.04em'>966 €</div><p class='sm' style='margin-bottom:14px'>mit Reinigung, Wäsche und Kurabgabe</p><span style='{B}width:100%;height:58px;border-radius:12px;background:#e2553d;color:#fff'>Woche buchen</span></div></div></div>""")
+
+OUT = S + "/varianten-ferienwohnung"; T = "/tmp/fb34-hotel/varianten"; os.makedirs(T, exist_ok=True)
+from playwright.sync_api import sync_playwright
+with sync_playwright() as p:
+    b = p.chromium.launch(executable_path="/opt/pw-browsers/chromium")
+    for n, h in (("1-ganz-im-bild", v1), ("2-plakat", v2), ("3-ein-satz", v3), ("4-grundriss", v4)):
+        g = _go(b, T, n, HD + h, 1600, 1000)
+        print(n, g.evaluate(PRUEF)); g.screenshot(path=f"{OUT}/{n}.jpg", type="jpeg", quality=85)
