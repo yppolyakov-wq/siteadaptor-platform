@@ -1,0 +1,48 @@
+exec(open("/home/user/siteadaptor-platform/docs/design/fb34-hotel/basis.py.txt").read())
+# Stadthotel (Entwurf A): drei verschiedene erste Bildschirme, das Foto führt (Owner 2026-12-24: keine Zeichnungen, keine Farbflächen, keine fette Schrift).
+NV = ["Zimmer", "Preise", "Frühstück", "Lage", "Tagen", "Gutscheine"]
+B = "display:inline-flex;align-items:center;justify-content:center;gap:10px;font-weight:650;white-space:nowrap;"
+def nav(st="", s="gap:34px"): return f"<div style='display:flex;{s};font-size:18px;{st}'>" + "".join(f"<span>{x}</span>" for x in NV) + "</div>"
+def seite(css, h): return css + f"<div style='width:1600px;height:1000px;position:relative;overflow:hidden'>{h}</div>"
+P = {9: 98, 10: 98, 11: 92, 12: 104, 13: 104, 14: 79, 15: 98, 16: 98, 17: 98, 18: 92, 19: 104, 20: 104, 21: 79, 22: 98, 23: 98, 24: 98, 25: 92, 26: 124, 27: 124, 28: 99, 29: 98, 30: 98, 31: 98}
+assert P[18] + P[19] + P[20] + 15 == 315  # 15 € Stadtabgabe
+TG = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]
+
+# 1 Draußen und drinnen: zwei Fotos ohne Fuge über die ganze Breite, darunter vierzehn Nächte in einer Reihe
+c1 = basis_css("Schibsted Grotesk", "schibsted-grotesk-latin-700", 700, "--i:#1f2a33;--m:#5f6b74")
+A1 = "#8c3b2e"
+tage = "".join(f"<div style='flex:1;text-align:center;padding:14px 0 13px;{'background:' + A1 + ';color:#fff;' if d in (18, 19, 20) else ''}{'border-radius:16px 0 0 16px' if d == 18 else 'border-radius:0 16px 16px 0' if d == 20 else ''}'><span class='sm' style='{'' if d in (18, 19, 20) else 'color:var(--m)'}'>{TG[(d - 1) % 7]}</span><br><span style='font-size:27px;font-weight:600'>{d}</span><br><span class='sm'>{P[d]} €</span></div>" for d in range(13, 27))
+v1 = seite(c1, f"""<div style='position:absolute;left:0;top:0;width:840px;height:640px;overflow:hidden'>{im('city-tour', '45% 50%')}</div><div style='position:absolute;left:840px;right:0;top:0;height:640px;overflow:hidden'>{im('hotel-bed', '50% 60%')}</div><div style='position:absolute;left:0;right:0;top:0;height:640px;background:linear-gradient(#1118,#1110 26%,#1110 50%,#111a)'></div>
+<div class='fl sp' style='position:absolute;left:48px;right:48px;top:30px;color:#fff'><span class='fl' style='gap:22px'><span style='{B}height:52px;padding:0 22px;border-radius:12px;background:#fff;color:#1f2a33'>{sv('m')}Menü</span><span class='n' style='font-size:24px'>Hotel Immergrün</span></span>{nav()}<b>0251 555 01 48</b></div>
+<h1 style='position:absolute;left:48px;top:508px;color:#fff;font-size:78px;letter-spacing:-.035em'>Münster vor der Tür</h1><p style='position:absolute;right:48px;top:556px;color:#fff;font-size:20px;text-align:right'>48 Zimmer, sechs Minuten zum Prinzipalmarkt</p>
+<div style='position:absolute;left:48px;right:48px;top:672px'><div class='fl sp' style='margin-bottom:12px'><h3 style='font-size:28px'>Wann kommen Sie im März?</h3><span class='fl' style='gap:22px'><span>2 Erwachsene</span><span>1 Zimmer</span><span style='{B}width:48px;height:48px;border-radius:50%;border:1px solid #1f2a3344'>{sv('l')}</span><span style='{B}width:48px;height:48px;border-radius:50%;border:1px solid #1f2a3344'>{sv('r')}</span></span></div><div style='display:flex;border-top:1px solid #1f2a3326;border-bottom:1px solid #1f2a3326'>{tage}</div></div>
+<div class='fl sp' style='position:absolute;left:48px;right:48px;bottom:32px'><div><span class='n' style='font-size:32px'>Do 18. bis So 21. März</span><p class='mu'>kostenlos stornieren bis 16. März</p></div><div class='fl' style='gap:34px'><div style='text-align:right'><span class='n' style='font-size:38px'>ab 315 €</span><p class='mu'>zusammen, mit Stadtabgabe</p></div><span style='{B}height:62px;padding:0 32px;border-radius:12px;background:{A1};color:#fff;font-size:18px'>13 freie Zimmer ansehen</span></div></div>""")
+
+# 2 Blatt auf dem Bild: ein Foto füllt alles, rechts liegt ein weißes Blatt mit dem Monat
+c2 = basis_css("Playfair Display", "playfair-display-latin-600", 600, "--i:#26282b;--m:#666b70")
+A2 = "#1f4d57"
+zell = "".join(f"<span class='sm mu'>{x}</span>" for x in TG) + "".join(f"<div style='height:62px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.25;{'background:' + A2 + ';color:#fff;' if d in (18, 19, 20) else 'background:#dde8ea;' if d == 21 else ''}{'border-radius:31px 0 0 31px' if d == 18 else 'border-radius:0 31px 31px 0' if d == 21 else ''}'><span style='font-size:18px;{'font-weight:600' if d > 8 else 'color:#a3a7ab'}'>{d}</span>{f'<span style=font-size:13px>{P[d]} €</span>' if d > 8 and d != 21 else '<span style=font-size:13px>Abreise</span>' if d == 21 else ''}</div>" for d in range(1, 32))
+v2 = seite(c2, f"""<div style='position:absolute;inset:0'>{im('city-tour', '30% 50%')}</div><div style='position:absolute;inset:0;background:linear-gradient(90deg,#1c1713a6,#1c171300 60%)'></div>
+<div style='position:absolute;left:56px;top:34px;color:#fff' class='fl'><span style='{B}height:52px;padding:0 24px;border-radius:99px;background:#fff;color:#26282b'>{sv('m')}Menü</span>{nav('margin-left:22px', 'gap:26px')}</div>
+<div style='position:absolute;left:56px;bottom:64px;color:#fff;width:800px'><h1 style='font-size:104px;line-height:1'>Hotel<br>Immergrün</h1><p style='font-size:21px;margin-top:22px;max-width:560px'>Mitten in Münster und nachts trotzdem leise. 48 Zimmer.</p><div class='fl' style='gap:18px;margin-top:34px'><div style='width:210px;height:140px;border-radius:4px 4px 4px 40px;overflow:hidden'>{im('hotel-bed', '50% 60%')}</div><div style='width:210px;height:140px;border-radius:4px 4px 4px 40px;overflow:hidden'>{im('cafe-interior', '50% 60%')}</div></div></div>
+<div style='position:absolute;right:0;top:0;bottom:0;width:640px;background:#fff;border-radius:90px 0 0 0;padding:56px 56px 44px 64px;display:flex;flex-direction:column'><div class='fl sp'><h2 style='font-size:44px'>März 2027</h2><span class='fl'><span style='{B}width:48px;height:48px;border-radius:50%;border:1px solid #26282b44'>{sv('l')}</span><span style='{B}width:48px;height:48px;border-radius:50%;border:1px solid #26282b44'>{sv('r')}</span></span></div>
+<div style='display:grid;grid-template-columns:repeat(7,1fr);gap:6px 0;text-align:center;margin-top:24px'>{zell}</div><div style='margin-top:auto;border-top:1px solid #26282b26;padding-top:22px'><div class='fl sp'><span>2 Erwachsene, 1 Zimmer</span><a style='text-decoration:underline;text-underline-offset:5px'>ändern</a></div><div class='fl sp' style='margin:14px 0 20px;align-items:flex-end'><div><b>Do 18. bis So 21. März</b><p class='sm mu'>drei Nächte, mit Stadtabgabe</p></div><span class='n' style='font-size:46px'>ab 315 €</span></div><span style='{B}width:100%;height:62px;border-radius:99px;background:{A2};color:#fff;font-size:18px'>13 freie Zimmer ansehen</span></div></div>""")
+
+# 3 Drei Zimmer: Überschrift in der Mitte, Reisedaten als Zeile, darunter die freien Zimmer groß bis an die Kanten
+c3 = basis_css("Bricolage Grotesque", "bricolage-grotesque-latin-700", 700, "--i:#2a2430;--m:#6c6573")
+A3 = "#5b3a63"
+def feld(a, b): return f"<div style='padding:0 34px;border-right:1px solid #2a243022;text-align:left'><span class='sm mu'>{a}</span><br><b style='font-size:19px'>{b}</b></div>"
+def zi(x, w, n, pos, t, p, m): return f"<div style='position:absolute;left:{x}px;top:470px;width:{w}px'><div style='height:404px;overflow:hidden;border-radius:{'0 24px 24px 0' if x <= 0 else '24px 0 0 24px' if x > 1000 else '24px'}'>{im(n, pos)}</div><div class='fl sp' style='padding:16px {24 if x > 1000 else 4}px 0 {48 if x <= 0 else 4}px;align-items:flex-start'><div><h3>{t}</h3><p class='mu'>{m}</p></div><span class='n' style='font-size:27px'>{p} €</span></div></div>"
+v3 = seite(c3, f"""<div class='fl sp' style='position:absolute;left:48px;right:48px;top:30px'><span style='{B}height:52px;padding:0 22px;border-radius:16px;background:{A3};color:#fff'>{sv('m')}Menü</span><span class='n' style='font-size:27px;position:absolute;left:0;right:0;text-align:center'>Hotel Immergrün</span><span style='{B}height:52px;padding:0 22px;border-radius:16px;border:1px solid #2a243044'>Meine Buchung</span></div>
+<div style='position:absolute;left:0;right:0;top:106px;display:flex;justify-content:center'>{nav()}</div>
+<h1 style='position:absolute;left:0;right:0;top:184px;text-align:center;font-size:76px;letter-spacing:-.035em'>Drei Nächte in Münster</h1>
+<div style='position:absolute;left:0;right:0;top:304px;display:flex;justify-content:center'><div class='fl' style='gap:0;height:92px;border-radius:26px;background:#fff;box-shadow:0 10px 40px #2a24301f;padding:0 14px 0 0'>{feld('Anreise', 'Do 18. März')}{feld('Abreise', 'So 21. März')}{feld('Gäste', '2 Erwachsene')}<div style='padding:0 34px;text-align:left'><span class='sm mu'>zusammen</span><br><b style='font-size:19px'>ab 315 €</b></div><span style='{B}height:64px;padding:0 30px;border-radius:18px;background:{A3};color:#fff'>13 freie Zimmer</span></div></div>
+{zi(0, 440, 'zimmer-hell-schreibtisch', '30% 60%', "Kompakt", 315, "zum Hof")}{zi(464, 672, 'hotel-bed', '50% 60%', "Komfort", 366, "mit Balkon")}{zi(1160, 440, 'family-hotel-room', '50% 70%', "Familie", 489, "34 m², vier Schlafplätze")}""")
+
+OUT = S + "/varianten-stadthotel"; T = "/tmp/fb34-hotel/varianten3"; os.makedirs(T, exist_ok=True)
+from playwright.sync_api import sync_playwright
+with sync_playwright() as p:
+    b = p.chromium.launch(executable_path="/opt/pw-browsers/chromium")
+    for n, h in (("1-draussen-drinnen", v1), ("2-blatt-auf-dem-bild", v2), ("3-drei-zimmer", v3)):
+        g = _go(b, T, n, HD + h, 1600, 1000)
+        print(n, g.evaluate(PRUEF)); g.screenshot(path=f"{OUT}/{n}.jpg", type="jpeg", quality=85)
