@@ -20,8 +20,8 @@ O1 её не меняет, только закрывает замком случ
 ## 2. Срезы
 
 ### O1 — FB-34.10, ближайшее свободное время
-- `availability.next_free_map(services, resources=None, …)` → `{(service_pk, resource_pk): start}`; `next_free_for_services`,
-  `next_free_for_resources` — выборки из неё. Число запросов постоянно, от числа услуг, мастеров и дней не зависит.
+- `availability.next_free_map(services, …)` → `{(service_pk, resource_pk): start}`; `earliest_by_service`,
+  `earliest_by_resource` — выборки из неё. Число запросов постоянно, от числа услуг, мастеров и дней не зависит.
 - Правило свободного окна — одно: чистые функции «сетка» и «что занято», их зовут и `free_slots_with_spots`, и новый
   расчёт. Второй формулы нет; замок сравнивает новый расчёт с `next_free_slot` на разных данных.
 - Кэш — `apps/booking/next_free.py`, ключ со схемой, 60 с (`NEXT_FREE_CACHE_TTL`, в тестах 0); прошедшее время из кэша

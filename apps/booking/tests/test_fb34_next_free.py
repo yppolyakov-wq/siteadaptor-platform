@@ -3,7 +3,7 @@
 Эталон — прежний путь: день за днём через `service_slots`. Новый расчёт обязан дать то же
 самое, но числом запросов, которое не зависит от числа услуг, мастеров и дней."""
 
-from datetime import timedelta
+from datetime import date, timedelta
 from unittest import mock
 
 import pytest
@@ -108,8 +108,7 @@ def test_map_uses_business_hours_when_resource_has_no_rules():
     day = _future_day()
     tenant = TenantFactory.build(opening_hours_structured={str(day.weekday()): ["10:00", "12:00"]})
     res, svc = _resource(type="staff"), _service(duration_minutes=60)
-    with mock.patch.object(availability, "_business_hours", wraps=availability._business_hours):
-        found = availability.next_free_map([svc], tenant=tenant)
+    found = availability.next_free_map([svc], tenant=tenant)
     assert timezone.localtime(found[(svc.pk, res.pk)]).hour == 10
 
 
@@ -150,9 +149,85 @@ def test_buffer_over_midnight_and_booking_from_yesterday():
     day = timezone.localdate() + timedelta(days=1)
     ClosedDate.objects.create(date=timezone.localdate())
     _busy(room, _aware(day - timedelta(days=1), 22), 60, until=_aware(day, 3))  # буфер до 3 ночи
-    _busy(room, _aware(day, 4), 19 * 60)  # до 23:00
+    _busy(room, _aware(day, 4), 18 * 60 + 30)  # до 22:30
+    # визит 22:30–23:30 с уборкой до 1:30 упирается в бронь следующего дня
     _busy(room, _aware(day + timedelta(days=1), 1))
-    _assert_same_as_slow(availability.next_free_map([svc]))
+    found = availability.next_free_map([svc])
+    _assert_same_as_slow(found)
+    assert found[(svc.pk, room.pk)] == _aware(day + timedelta(days=1), 2)
+
+
+def test_overlapping_windows_give_the_earliest_start():
+    res, svc = _resource(type="staff"), _service(duration_minutes=60)
+    day = _future_day(3)
+    _rule(res, day, "09:00", "18:00", 60)
+    _rule(res, day, "09:30", "18:00", 30)
+    _busy(res, _aware(day, 9), 90)
+    found = availability.next_free_map([svc])
+    assert found[(svc.pk, res.pk)] == _aware(day, 10, 30)
+    assert availability.next_free_slot(svc) == _aware(day, 10, 30)
+
+
+def test_cancelled_booking_frees_and_own_active_status_blocks():
+    res, svc = _resource(type="staff"), _service(duration_minutes=60)
+    day = _future_day(3)
+    _rule(res, day, "09:00", "12:00", 60)
+    booking = _busy(res, _aware(day, 9))
+    Booking.objects.filter(pk=booking.pk).update(status="cancelled")
+    assert availability.next_free_map([svc])[(svc.pk, res.pk)] == _aware(day, 9)
+    Booking.objects.filter(pk=booking.pk).update(status="beim_waschen")
+    with mock.patch(
+        "apps.core.status_registry.active_statuses_for", return_value=("confirmed", "beim_waschen")
+    ):
+        assert availability.next_free_map([svc])[(svc.pk, res.pk)] == _aware(day, 10)
+
+
+def test_booking_across_the_chunk_border():
+    room, svc = _resource(type="room"), _service(duration_minutes=60)
+    today = timezone.localdate()
+    _rule(room, today, "00:00", "23:00", 60)
+    ClosedDate.objects.create(date=today)
+    # бронь с последнего дня первой порции (6-й) тянется в первый день второй (7-й)
+    _busy(room, _aware(today + timedelta(days=6), 20), 10 * 60)
+    found = availability.next_free_map([svc])
+    _assert_same_as_slow(found)
+    assert found[(svc.pk, room.pk)] == _aware(today + timedelta(days=7), 6)
+
+
+def test_from_day_in_past_and_future():
+    res, svc = _resource(type="staff"), _service(duration_minutes=60)
+    _week(res)
+    today = timezone.localdate()
+    assert availability.next_free_slot(svc, from_day=today - timedelta(days=5)) == (
+        availability.next_free_slot(svc)
+    )
+    later = today + timedelta(days=10)
+    assert availability.next_free_slot(svc, from_day=later) == _aware(later, 9)
+
+
+@pytest.mark.parametrize("month", [3, 10])
+def test_days_when_the_clock_changes(month):
+    """Последнее воскресенье марта и октября: ночь длиннее или короче на час."""
+    today = timezone.localdate()
+    year = today.year if today < date(today.year, month, 20) else today.year + 1
+    sunday = date(year, month, 31)
+    sunday -= timedelta(days=(sunday.weekday() + 1) % 7)
+    room = _resource(type="room")
+    _week(room, "00:00", "06:00")
+    svc = _service(duration_minutes=60, max_days_ahead=400)
+    _busy(room, _aware(sunday, 0), 4 * 60)
+    want = availability.service_slots(svc, sunday, resource=room)[0]
+    assert availability.next_free_slot(svc, from_day=sunday) == want
+
+
+def test_services_with_the_same_terms_are_searched_once():
+    _week(_resource(type="staff"))
+    svcs = [_service(duration_minutes=60, min_lead_minutes=90) for _ in range(5)]
+    with mock.patch.object(
+        availability._Board, "_search", autospec=True, side_effect=availability._Board._search
+    ) as search:
+        found = availability.next_free_map(svcs)
+    assert len(found) == 5 and search.call_count == 1
 
 
 def test_scope_map_equals_scope_ids():

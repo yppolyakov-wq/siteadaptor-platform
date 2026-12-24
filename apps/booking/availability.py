@@ -287,8 +287,8 @@ class _Job:
     last_day: date
 
 
-def _job(service, resource, duration_minutes=None) -> _Job:
-    earliest, last_day = booking_window(service)
+def _job(service, resource, duration_minutes=None, window=None) -> _Job:
+    earliest, last_day = window or booking_window(service)
     return _Job(
         key=(service.pk, resource.pk),
         resource=resource,
@@ -316,10 +316,17 @@ def next_free_map(services, *, from_day=None, max_days=NEXT_FREE_SCAN_DAYS, tena
         service_id__in=[s.pk for s in services]
     ).values_list("service_id", "resource_id"):
         skills.setdefault(service_pk, set()).add(resource_pk)
-    jobs = []
+    jobs, limits = [], {}
     for service in services:
+        # одинаковый срок записи — одна и та же граница: такие услуги `_Board` считает разом
+        terms = (service.min_lead_minutes, service.max_days_ahead)
+        window = limits.setdefault(terms, booking_window(service))
         only = skills.get(service.pk)  # не заданы — любой активный (как `_skill_pool`)
-        jobs += [_job(service, r) for pk, r in active.items() if only is None or pk in only]
+        jobs += [
+            _job(service, r, window=window)
+            for pk, r in active.items()
+            if only is None or pk in only
+        ]
     return _first_free(jobs, from_day, max_days, tenant=tenant)
 
 
@@ -387,7 +394,7 @@ class _Board:
             .filter(Q(resource_id__in=ids) | Q(resource__isnull=True))
             .values_list("resource_id", "date")
         )
-        self.windows = {}
+        self.windows, self.near, self.answers = {}, {}, {}
         self.busy = self._bookings(ids)
 
     def _bookings(self, ids) -> dict:
@@ -425,7 +432,24 @@ class _Board:
             self.windows[key] = [] if shut else _windows(self.rules[resource.pk], day, self.hours)
         return self.windows[key]
 
+    def _near(self, resource, day) -> list:
+        key = (resource.pk, day)
+        if key not in self.near:
+            near = {}  # по pk: одна бронь в двух днях — одна, две одинаковые — две
+            for pk in self.scopes[resource.pk]:
+                near.update(self.busy.get((pk, day), {}))
+                near.update(self.busy.get((pk, day + timedelta(days=1)), {}))
+            self.near[key] = list(near.values())
+        return self.near[key]
+
     def first(self, job):
+        """Первый свободный старт; услуги с одинаковыми условиями считаются один раз."""
+        key = (job.resource.pk, job.length, job.buffer, job.earliest, job.last_day)
+        if key not in self.answers:
+            self.answers[key] = self._search(job)
+        return self.answers[key]
+
+    def _search(self, job):
         now = _cutoff(job.earliest)
         day = max(self.first_day, timezone.localtime(now).date())
         end = min(self.last_day, job.last_day)
@@ -433,12 +457,10 @@ class _Board:
             windows = self._day_windows(job.resource, day)
             if windows:
                 # буфер последнего визита может перейти полночь — берём и брони завтрашнего дня
-                near = {}  # по pk: одна бронь в двух днях — одна, две одинаковые — две
-                for pk in self.scopes[job.resource.pk]:
-                    near.update(self.busy.get((pk, day), {}))
-                    near.update(self.busy.get((pk, day + timedelta(days=1)), {}))
-                for start, stop in _day_grid(windows, day, job.length, now):
-                    if _spots_left(job.resource, near.values(), start, stop + job.buffer) > 0:
+                near = self._near(job.resource, day)
+                # окна ресурса могут пересекаться — старты всех окон по порядку времени
+                for start, stop in sorted(_day_grid(windows, day, job.length, now)):
+                    if _spots_left(job.resource, near, start, stop + job.buffer) > 0:
                         return start
             day += timedelta(days=1)
         return None
