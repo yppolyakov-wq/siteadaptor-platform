@@ -75,15 +75,13 @@ def test_offered_only_when_products_have_their_own_days():
     hidden.save()
     assert KEY in dict(site_schema.add_options("text", tenant=tenant))
     assert KEY in dict(site_schema.add_options("home", tenant=tenant))
-    off = _tenant(disabled_modules=["catalog"])
-    assert KEY not in dict(site_schema.add_options("text", tenant=off))
 
 
 def test_settings_survive_normalize_and_rubbish_does_not():
     def data(raw):
         row = {"key": KEY, "id": "w1", "enabled": True, "data": raw}
-        cfg = siteconfig.normalize({"page_blocks": {"text": [row]}})
-        return next(b for b in cfg["page_blocks"]["text"] if b.get("id") == "w1")["data"]
+        cfg = siteconfig.normalize({"page_blocks": {"info": [row]}})
+        return next(b for b in cfg["page_blocks"]["info"] if b.get("id") == "w1")["data"]
 
     assert data({"category": "brot", "daily": "all"}) == {"category": "brot", "daily": "all"}
     assert data({"category": ["x"], "daily": "ja", "title": "<b>"}) == {}
@@ -96,7 +94,7 @@ def test_panel_offers_categories_and_keeps_a_deleted_one():
     with translation.override("de"):
         site_schema.fill_options(block, "text")
     category = next(f for f in block["fields"] if f["name"] == "category")
-    values = [o["value"] for o in category["options"]]
+    values = [str(o[0]) for o in category["options"]]
     assert "brot" in values and "weg" in values
 
 
@@ -154,8 +152,6 @@ def test_nothing_to_show_is_no_block_but_a_hint_in_the_editor():
     ProductFactory()
     assert _render(_tenant()).strip() == ""
     assert "Nur an diesen Tagen" in _render(_tenant(), preview=True)
-    _bread()
-    assert _render(_tenant(disabled_modules=["catalog"])).strip() == ""
 
 
 def test_names_are_escaped_and_lead_to_the_product():

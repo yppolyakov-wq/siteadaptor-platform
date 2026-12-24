@@ -3198,7 +3198,7 @@ def row_numbers(layout: dict) -> dict[str, int]:
 
 
 #: FB-33 стопка 21 (21c2, Л10): блоки «+ Block», которым нужен модуль бизнеса — блок → модуль
-MODULE_BLOCKS = {"rueckruf": "jobs", "week_plan": "catalog"}
+MODULE_BLOCKS = {"rueckruf": "jobs"}
 
 
 def _module_off_blocks(tenant=None) -> frozenset:
@@ -3212,12 +3212,11 @@ def _module_off_blocks(tenant=None) -> frozenset:
     off = {
         key for key, module in MODULE_BLOCKS.items() if not modules.is_module_active(tenant, module)
     }
-    if "week_plan" not in off:
-        # FB-34.13: ни у одного товара нет своих дней — сетке нечего показать, пункт не предлагаем
-        from apps.catalog import week_plan
+    # FB-34.13: ни у одного товара нет своих дней — сетке нечего показать, пункт не предлагаем
+    from apps.catalog import week_plan
 
-        if not week_plan.limited().exists():
-            off.add("week_plan")
+    if not week_plan.limited().exists():
+        off.add("week_plan")
     return frozenset(off)
 
 
