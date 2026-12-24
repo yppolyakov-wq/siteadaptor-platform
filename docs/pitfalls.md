@@ -216,6 +216,8 @@
 - **(2026-12-24, 33f) `contains` у `JSONField` — это `@>`, не вхождение:** текст внутри JSON искать через `Cast(…, TextField())`.
 - **(2026-12-24, 33f) Тесты идут в `public` с таблицами бизнеса:** «своя схема» включается подменой `connection.schema_name`; бизнес — `TenantFactory`, не `SimpleNamespace`, если
   код читает строку `Tenant` из базы. Действия после коммита — `TestCase.captureOnCommitCallbacks`, а не `transaction=True` (2 с против 100 с).
+- **(2026-12-24, 33f) `monkeypatch.setattr(default_storage, …)` протекал в следующий тест:** откат садился на новое хранилище (подменён `STORAGES`), `delete` молча
+  работал в чужой папке. Чистит `conftest.py::pytest_runtest_teardown`. Второй хук с тем же именем в файле молча заменяет первый — сначала `grep`.
 
 ### Из архива CLAUDE.md (перенесено 2026-11-13)
 

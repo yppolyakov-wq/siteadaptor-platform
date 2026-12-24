@@ -10,7 +10,7 @@ from datetime import timedelta
 import pytest
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
-from django.db import DatabaseError, connection, transaction
+from django.db import DatabaseError, connections, transaction
 from django.test import TestCase
 from django.utils import timezone
 
@@ -167,7 +167,7 @@ def test_unknown_answer_keeps_the_file(media, monkeypatch, caplog):
 def test_schema_without_a_business_row_keeps_the_file(media, monkeypatch, caplog):
     """`site_config` не прочитать — занят ли файл, неизвестно (HIGH-5)."""
     ref = _ref()
-    monkeypatch.setattr(connection, "schema_name", "t_gone")
+    monkeypatch.setattr(connections["default"], "schema_name", "t_gone")
     images.delete_stored_image(ref)
     assert _alive(ref) and "t_gone" in caplog.text
 
@@ -176,7 +176,7 @@ def test_own_business_is_read_fresh_by_schema(media, monkeypatch):
     ref = _ref()
     tenant = TenantFactory()
     Tenant.objects.filter(pk=tenant.pk).update(site_config={"hero_image": ref["url"]})
-    monkeypatch.setattr(connection, "schema_name", tenant.schema_name)
+    monkeypatch.setattr(connections["default"], "schema_name", tenant.schema_name)
     images.delete_stored_image(ref)
     assert _alive(ref)
 
