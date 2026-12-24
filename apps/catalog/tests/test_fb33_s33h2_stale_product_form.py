@@ -7,7 +7,7 @@ from types import SimpleNamespace
 import pytest
 from django.contrib.messages import get_messages
 from django.contrib.messages.storage.fallback import FallbackStorage
-from django.db import connection
+from django.db import DataError, connection, transaction
 from django.test import RequestFactory
 
 from apps.catalog import views, writers
@@ -253,6 +253,18 @@ def test_refused_variant_leaves_no_new_photo(product, variant, monkeypatch):
 
 
 # --- массовая правка и импорт ----------------------------------------------
+
+
+def test_failed_variant_save_leaves_no_new_photo(product, variant, monkeypatch):
+    """33-DR: запись не удалась — новый файл убран, ошибка видна."""
+    ref = {"id": "n", "path": "variants/n.jpg", "url": "/n.jpg"}
+    dropped = []
+    monkeypatch.setattr(views, "_uploaded_variant_image", lambda request: ref)
+    monkeypatch.setattr(views, "_drop_unused", dropped.extend)
+    data = {**_open_variant(variant), "sku": "x" * 101}
+    with pytest.raises(DataError), transaction.atomic():
+        views.variant_update(_request(data), pk=product.pk, vid=variant.pk)
+    assert dropped == [ref]
 
 
 def test_bulk_price_does_not_write_stock(product):

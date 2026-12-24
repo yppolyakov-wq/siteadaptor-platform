@@ -121,6 +121,32 @@ def test_variant_other_fields_survive_a_file_without_their_columns():
     )
 
 
+def test_variant_axis_survives_a_file_without_its_column():
+    """33-DR: нашли по названию — ось без колонки не стирается, ось с колонкой пишется."""
+    v = ProductVariant.objects.create(product=_product(), label="S Blau", size="S", color="Blau")
+    _import("product_variant", "product_sku,label,size", "B-1,S Blau,M")
+    v.refresh_from_db()
+    assert (v.label, v.size, v.color) == ("S Blau", "M", "Blau")
+
+
+def test_an_empty_axis_cell_still_clears_the_axis():
+    v = ProductVariant.objects.create(product=_product(), label="S Blau", size="S", color="Blau")
+    _import("product_variant", "product_sku,label,size,color", "B-1,S Blau,M,")
+    v.refresh_from_db()
+    assert (v.size, v.color) == ("M", "")
+
+
+def test_imported_price_refreshes_the_city_listing_of_a_running_promotion(monkeypatch):
+    """33-DR: цену акции «−20 %» каталог города считает от цены товара."""
+    from apps.aggregator import stock_sync
+
+    promo = _promo(product=_product(), discount_percent=20)
+    touched = []
+    monkeypatch.setattr(stock_sync, "touch_promotion", touched.append)
+    _import("product", "sku,name_de,base_price", "B-1,Brot,3.00")
+    assert touched == [promo.pk]
+
+
 def test_promotion_other_fields_survive_a_file_without_their_columns():
     now = timezone.now()
     a = _promo(
