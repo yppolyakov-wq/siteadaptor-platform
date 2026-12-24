@@ -602,3 +602,5 @@ def test_delivery_date_waits_for_the_cake(monkeypatch):
     options = delivery_choice.context(tenant, 5000, ready=ready)["shipping_options"]
     assert [o["time"] for o in options] == [text]
     assert delivery_date.soonest(tenant, product=cake) == text
+    prepaid = delivery_date.after_payment_text(method, tenant, not_before=ready)
+    assert prepaid != delivery_date.after_payment_text(method, tenant)  # и при Vorkasse

@@ -32,7 +32,7 @@ from . import (
 )
 from . import payments as order_payments
 from .models import Offer, Order
-from .services import EmptyOrder, OutOfStock, create_order
+from .services import EmptyOrder, OutOfStock, PriceChanged, create_order
 
 CART_SESSION_KEY = "cart"
 RL_LIMIT = 5  # оформлений на IP
@@ -165,11 +165,15 @@ def _goods_cents(items, lines) -> dict:
     return out
 
 
+#: Ключ «товары с наборами минус код» в поле `price_seen`; остальные ключи — pk товаров.
+SEEN_TOTAL = "sum"
+
+
 def _seen_cents(raw: str) -> dict:
     """Суммы, которые показала корзина (скрытое поле `price_seen`). Только для сверки: цену
     из них не берём, поэтому подмена ничего не даёт."""
     out = {}
-    for part in (raw or "").split(",")[:200]:
+    for part in (raw or "").split(",")[:500]:
         pk, _sep, cents = part.partition(":")
         if cents.isascii() and cents.isdigit() and len(cents) < 12:
             out[pk] = int(cents)
@@ -1003,9 +1007,12 @@ def cart_view(request):
         "rows": rows,
         "promo_seen": promo_seen,
         # FB-34 D6: показанные суммы — «Kaufen» не продаст дороже (ушла акция или скидка);
-        # корзине без скидок сверять нечего
-        "price_seen": ",".join(f"{pk}:{c}" for pk, c in _goods_cents(items, lines).items())
-        if any(ln.tier or ln.promo for ln in lines)
+        # или код); корзине без скидок сверять нечего
+        "price_seen": ",".join(
+            [f"{pk}:{c}" for pk, c in _goods_cents(items, lines).items()]
+            + [f"{SEEN_TOTAL}:{int((total - discount) * 100)}"]
+        )
+        if discount or any(ln.tier or ln.promo for ln in lines)
         else "",
         "combo_rows": combo_rows,
         # Бургер у строки набора — из общего источника: на магазине с рюкзаками
@@ -1367,6 +1374,7 @@ def checkout(request):
     # чьей суммы форма не прислала (открыта до обновления сайта).
     now_cents = _goods_cents(items, lines)
     shown = _seen_cents(request.POST.get("price_seen"))
+    shown_total = shown.pop(SEEN_TOTAL, None)
     if any(cents > shown[pk] for pk, cents in now_cents.items() if pk in shown):
         messages.error(request, _("Der Preis hat sich geändert – bitte prüfen Sie den Warenkorb."))
         return _refused(request, form_questions)
@@ -1544,7 +1552,7 @@ def checkout(request):
             fulfillment=Order.FULFILLMENT_DELIVERY if delivery else Order.FULFILLMENT_PICKUP,
             shipping_address=shipping_address,
             shipping_cents=shipping_cents,
-            shipping_snapshot=delivery_choice.snapshot_for(choice, chosen_method),
+            shipping_snapshot=delivery_choice.snapshot_for(choice, chosen_method, tenant),
             voucher_code=request.session.get(PROMO_SESSION_KEY, ""),
             payment_method=chosen_method,
             # SH-23: кто покупает + реквизиты фирмы (§14 UStG на счёте).
@@ -1564,6 +1572,7 @@ def checkout(request):
             expected_promos=pmap,
             # FB-34 D6: и ни одна строка не станет дороже только что посчитанного
             max_goods_cents=now_cents,
+            max_total_cents=shown_total,
             # AIS W4-5d: гейт готовности — только для продажи (корзина-смета — запрос).
             channel="" if quote_mode else "storefront",
             # FB-33 M2i-34: ответы на свои вопросы — снимок с подписью на момент заказа
@@ -1584,6 +1593,18 @@ def checkout(request):
             request,
             _("Dieses Zeitfenster ist gerade voll geworden. Bitte wählen Sie ein anderes."),
         )
+        return _refused(request, form_questions)
+    except PriceChanged as exc:
+        if exc.voucher:  # иначе повтор упёрся бы в тот же код
+            request.session.pop(PROMO_SESSION_KEY, None)
+            messages.error(
+                request,
+                _("Der Gutschein gilt nicht mehr – bitte prüfen Sie die neue Summe."),
+            )
+        else:
+            messages.error(
+                request, _("Der Preis hat sich geändert – bitte prüfen Sie den Warenkorb.")
+            )
         return _refused(request, form_questions)
     except PromoNotEligible:
         # KA-12 PR-5: правило клиента у акции — объяснить, а не «лимит исчерпан».
@@ -1795,7 +1816,7 @@ def offer_page(request, token):
                     fulfillment="delivery" if choice.delivery else "pickup",
                     shipping_cents=choice.shipping_cents,
                     shipping_address=choice.shipping_address,
-                    shipping_snapshot=delivery_choice.snapshot_for(choice, chosen),
+                    shipping_snapshot=delivery_choice.snapshot_for(choice, chosen, tenant),
                     pickup_slot=slot,
                     pickup_capacity=slot_capacity,
                 )
@@ -1914,9 +1935,7 @@ def shipping_info(request):
                 "m": method,
                 "icon": shipping_views.KIND_ICONS.get(method.kind, "📦"),
                 "label": shipping.label(method),
-                "time": method.delivery_time_localized()
-                if method.delivery_time
-                else delivery_date.duration(method),
+                "time": delivery_date.general_text(method),
                 "fee": shipping_views._eur(method.fee_cents),
                 "free": shipping_views._eur(method.free_from_cents),
                 "min": shipping_views._eur(method.min_order_cents),

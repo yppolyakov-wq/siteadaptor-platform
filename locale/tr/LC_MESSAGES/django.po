@@ -42293,10 +42293,10 @@ msgstr "ödeme ulaştıktan sonra %(days)s"
 
 #: apps/orders/delivery_date.py
 #, python-format
-msgid "%(d)s Werktag"
-msgid_plural "%(d)s Werktage"
-msgstr[0] "%(d)s iş günü"
-msgstr[1] "%(d)s iş günü"
+msgid "%(d)s Werktag (Mo–Fr)"
+msgid_plural "%(d)s Werktage (Mo–Fr)"
+msgstr[0] "%(d)s iş günü (Pzt–Cum)"
+msgstr[1] "%(d)s iş günü (Pzt–Cum)"
 
 #: apps/orders
 msgid "Der Preis hat sich geändert – bitte prüfen Sie den Warenkorb."
@@ -42306,3 +42306,9 @@ msgstr "Fiyat değişti – lütfen sepetinizi kontrol edin."
 #, python-format
 msgid "„%(item)s“: Der Mengenrabatt passt nicht mehr zur Stückzahl, der Preis blieb gleich. Zum Neuberechnen Position entfernen und neu hinzufügen."
 msgstr "“%(item)s”: miktar indirimi artık adede uymuyor, fiyat aynı kaldı. Yeniden hesaplamak için kalemi silip tekrar ekleyin."
+
+msgid "nach Zahlungseingang, nicht vor %(day)s"
+msgstr "ödeme geldikten sonra, en erken %(day)s"
+
+msgid "Der Gutschein gilt nicht mehr – bitte prüfen Sie die neue Summe."
+msgstr "Kupon artık geçerli değil – lütfen yeni tutarı kontrol edin."

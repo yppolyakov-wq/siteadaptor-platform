@@ -42575,12 +42575,12 @@ msgstr "%(days)s после поступления оплаты"
 
 #: apps/orders/delivery_date.py
 #, python-format
-msgid "%(d)s Werktag"
-msgid_plural "%(d)s Werktage"
-msgstr[0] "%(d)s рабочий день"
-msgstr[1] "%(d)s рабочих дня"
-msgstr[2] "%(d)s рабочих дней"
-msgstr[3] "%(d)s рабочих дней"
+msgid "%(d)s Werktag (Mo–Fr)"
+msgid_plural "%(d)s Werktage (Mo–Fr)"
+msgstr[0] "%(d)s рабочий день (пн–пт)"
+msgstr[1] "%(d)s рабочих дня (пн–пт)"
+msgstr[2] "%(d)s рабочих дней (пн–пт)"
+msgstr[3] "%(d)s рабочих дней (пн–пт)"
 
 #: apps/orders
 msgid "Der Preis hat sich geändert – bitte prüfen Sie den Warenkorb."
@@ -42590,3 +42590,9 @@ msgstr "Цена изменилась — проверьте корзину."
 #, python-format
 msgid "„%(item)s“: Der Mengenrabatt passt nicht mehr zur Stückzahl, der Preis blieb gleich. Zum Neuberechnen Position entfernen und neu hinzufügen."
 msgstr "«%(item)s»: скидка от количества больше не соответствует числу штук, цена осталась прежней. Чтобы пересчитать, удалите позицию и добавьте заново."
+
+msgid "nach Zahlungseingang, nicht vor %(day)s"
+msgstr "после поступления оплаты, не раньше %(day)s"
+
+msgid "Der Gutschein gilt nicht mehr – bitte prüfen Sie die neue Summe."
+msgstr "Промокод больше не действует – проверьте, пожалуйста, новую сумму."
