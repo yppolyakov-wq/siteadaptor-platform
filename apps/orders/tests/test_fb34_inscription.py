@@ -106,6 +106,28 @@ def test_old_cart_key_can_be_removed():
     req = _req(data={"item": f"{cake.pk}:"}, session={"cart": {str(cake.pk): 1}}, tenant=_tenant())
     public_views.cart_remove(req)
     assert req.session["cart"] == {}
+    req = _req(
+        data={"item": f"{cake.pk}:", "qty": "2"},
+        session={"cart": {str(cake.pk): 1}},
+        tenant=_tenant(),
+    )
+    public_views.cart_qty(req)
+    assert req.session["cart"] == {str(cake.pk): 2}
+
+
+def test_katalog_cart_shows_the_text_and_steps_its_own_row():
+    cart, _m = _add(_cake(), inscription=TEXT)
+    [key] = cart
+    row = {"product": _cake(), "key": key, "qty": 1, "inscription": TEXT}
+    html = render_to_string(
+        "storefront/katalog/_cart_row.html",
+        {"r": row, "currency": "EUR"},
+        request=_req("get", tenant=_tenant()),
+    )
+    assert f"„{TEXT}“" in html
+    req = _req(data={"item": key, "qty": "3"}, session={"cart": dict(cart)}, tenant=_tenant())
+    public_views.cart_qty(req)
+    assert req.session["cart"] == {key: 3}
 
 
 def test_number_of_texts_in_a_cart_is_limited(monkeypatch):

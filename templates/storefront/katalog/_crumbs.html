@@ -1,0 +1,5 @@
+{% load i18n %}{% comment %}FB-34 D8: путь к товару дизайна «Katalog» вместо «← Unsere Produkte». Вход: product.{% endcomment %}<nav aria-label="{% trans "Brotkrümel" %}" class="text-sm text-gray-600" data-kt-crumbs><ol role="list" class="flex flex-wrap items-center gap-x-1.5">
+  <li><a href="{% url 'storefront-home' %}" class="inline-flex min-h-[24px] items-center hover:underline">{% trans "Start" %}</a></li>
+  {% with c=product.category %}{% if c.is_active %}{% if c.parent.is_active %}<li class="inline-flex items-center gap-1.5"><span aria-hidden="true">/</span><a href="{% url 'storefront-category' c.parent.slug %}" class="inline-flex min-h-[24px] items-center hover:underline">{{ c.parent }}</a></li>{% endif %}
+  <li class="inline-flex items-center gap-1.5"><span aria-hidden="true">/</span><a href="{% url 'storefront-category' c.slug %}" class="inline-flex min-h-[24px] items-center hover:underline">{{ c }}</a></li>{% endif %}{% endwith %}
+</ol></nav>

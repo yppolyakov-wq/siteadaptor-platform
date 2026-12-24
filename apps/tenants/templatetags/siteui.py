@@ -2129,3 +2129,128 @@ def delivery_soonest(context, product=None) -> str:
 
     tenant = getattr(context.get("request"), "tenant", None)
     return delivery_date.soonest(tenant, product=product or None) if tenant else ""
+
+
+#: FB-34 D8: фишки «Menge» дизайна «Katalog»; сюда же встают пороги скидки товара.
+_QTY_CHIPS = (1, 2, 4, 6)
+
+
+@register.simple_tag
+def qty_chips(product) -> list[int]:
+    from apps.catalog import quantity_price
+
+    steps = set(_QTY_CHIPS) | {t["n"] for t in quantity_price.tiers(product)}
+    left = None if product.has_variants else product.stock_quantity
+    return [n for n in sorted(steps) if left is None or n <= left][:6]
+
+
+@register.simple_tag(takes_context=True)
+def buy_facts(context, product) -> list[dict]:
+    """FB-34 D8: строки серого блока у кнопки — [{icon, strong, text}] только из данных бизнеса."""
+    from django.utils.translation import gettext as _
+    from django.utils.translation import ngettext
+
+    from apps.orders import delivery_date, shipping
+    from apps.orders.models import ShippingMethod
+
+    tenant = getattr(context.get("request"), "tenant", None)
+    if tenant is None or not context.get("storefront_orders_enabled"):
+        return []
+    out = []
+    sells = product.in_stock and product.primary_action != "request"
+    if tenant.delivery_enabled and sells:
+        when = delivery_date.soonest(tenant, product=product)
+        out.append({"icon": "shipping", "strong": f"{_('Lieferung')} {when}".strip(), "text": ""})
+    if sells and any(m.kind == ShippingMethod.KIND_PICKUP for m in shipping.methods(tenant)):
+        left = None if product.has_variants else product.stock_quantity
+        text = ngettext("%(n)s Stück im Laden", "%(n)s Stück im Laden", left or 0) % {"n": left}
+        strong = _("Heute abholen") if _pickup_today(tenant, product) else _("Abholung im Laden")
+        row = {"icon": "local", "strong": strong, "text": text if left else ""}
+        if "instore" not in (context.get("product_detail_hidden") or ()):
+            row["address"] = tenant.address
+            row["hours"] = tenant.opening_hours_localized()
+        out.append(row)
+    for row in tenant.site_config.get("usp_bar") or []:
+        if isinstance(row, dict) and row.get("icon") == "returns":
+            out.append({"icon": "returns", "strong": _usp_text(tenant, row), "text": ""})
+            break
+    return out
+
+
+def _pickup_today(tenant, product) -> bool:
+    """«Heute abholen» — только если чекаут и правда даст забрать сегодня: блюдо в меню дня, у
+    бизнеса с окнами самовывоза осталось окно на сегодня, без окон — сейчас открыто."""
+    from django.utils import timezone
+
+    from apps.orders import pickup_slots
+
+    if not product.is_on_menu_today:
+        return False
+    if pickup_slots.config(tenant):
+        return any(d == timezone.localdate() for d, _w in pickup_slots.slots_for(tenant))
+    return bool((tenant.open_status() or {}).get("open"))
+
+
+def _usp_text(tenant, row) -> str:
+    """Подпись пункта «Rückgabe» полосы обещаний на языке посетителя."""
+    from django.utils.translation import get_language
+
+    from apps.tenants import siteconfig
+
+    rows = tenant.site_config["usp_bar"]
+    shown = siteconfig.localize(tenant.site_config, get_language()).get("usp_bar") or rows
+    index = rows.index(row)
+    return (shown[index] if index < len(shown) else row).get("label") or row.get("label", "")
+
+
+def _sellable_now(product) -> bool:
+    return product.deleted_at is None and product.in_stock and product.primary_action != "request"
+
+
+@register.simple_tag
+def combo_with(product):
+    """FB-34 D8: первый набор с этим товаром — {combo, names, single} или None. `single` — цена
+    тех же товаров по отдельности; считаем, только если состав твёрдый и так правда дешевле."""
+    from apps.catalog.models import Combo
+    from apps.promotions.price_layer import attach_promos
+
+    combo = (
+        Combo.objects.filter(
+            is_active=True,
+            free_pool=False,
+            price_per_person=False,
+            groups__is_active=True,
+            groups__options__is_active=True,
+            groups__options__product=product,
+        )
+        .prefetch_related("groups__options__product")
+        .distinct()
+        .order_by("sort_order", "pk")
+        .first()
+    )
+    if combo is None:
+        return None
+    parts, fixed = [], True
+    for group in combo.groups_active:
+        wanted = [o for o in group.options.all() if o.is_active]
+        options = [o for o in group.options_active if _sellable_now(o.product)]
+        if not options or (group.included and len(options) < len(wanted)):
+            return None  # набор в таком составе не купить — не обещаем его
+        fixed = fixed and group.included and not any(o.product.price_varies for o in options)
+        parts += [o.product for o in options]
+    # «statt einzeln» — нынешняя цена штуки (идущая акция учтена), а не обычная
+    shown = attach_promos(parts) if fixed else []
+    single = sum((p.price_from if p.promo_price is None else p.promo_price) for p in shown)
+    return {
+        "combo": combo,
+        "names": [str(p) for p in parts if p.pk != product.pk],
+        "single": single if single and single > combo.price else None,
+    }
+
+
+@register.simple_tag
+def product_story(product) -> str:
+    """FB-34 D8: последнее фото товара для «Gut zu wissen», если их несколько. Поля «Länge/Breite/
+    Höhe» сюда нельзя: это габариты посылки, а не товара."""
+    images = [i.get("url") if isinstance(i, dict) else i for i in product.images or []]
+    return images[-1] if len(images) > 1 else ""

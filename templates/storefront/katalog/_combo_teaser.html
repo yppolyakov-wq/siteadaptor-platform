@@ -1,0 +1,11 @@
+{% load i18n siteui %}{% comment %}FB-34 D8: набор, в который входит товар, строкой под блоком покупки. Вход: product.{% endcomment %}{% combo_with product as cw %}{% if cw %}
+<a href="{% url 'storefront-combo' cw.combo.pk %}" class="mt-4 flex items-center gap-4 rounded-[20px] border border-gray-200 p-4 hover:border-gray-400" data-kt-combo>
+  {% if cw.combo.primary_image_url %}<img src="{{ cw.combo.primary_image_url }}" alt="" loading="lazy" class="w-20 h-20 shrink-0 rounded-2xl object-cover">{% endif %}
+  <span class="min-w-0 flex-1">
+    <span class="block font-semibold text-gray-900">{{ cw.combo.name_localized }}</span>
+    <span class="block text-sm text-gray-600">{{ cw.names|join:", " }}</span>
+    <span class="block"><strong class="text-lg font-bold text-gray-900">{{ cw.combo.price|floatformat:2 }} {{ cw.combo.currency|cursym }}</strong>{% if cw.single %} <span class="text-sm text-gray-600">{% blocktrans with p=cw.single|floatformat:2 c=cw.combo.currency|cursym %}statt einzeln {{ p }} {{ c }}{% endblocktrans %}</span>{% endif %}</span>
+  </span>
+  <span aria-hidden="true" class="inline-flex w-11 h-11 shrink-0 items-center justify-center rounded-full text-white text-xl leading-none" style="background: var(--accent)">→</span>
+</a>
+{% endif %}

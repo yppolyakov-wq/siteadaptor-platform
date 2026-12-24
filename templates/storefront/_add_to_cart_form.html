@@ -30,13 +30,13 @@
     <input type="text" id="insc-{{ product.pk }}" name="inscription" pattern=".{0,{{ product.inscription_max }}}" title="{% blocktrans with n=product.inscription_max %}Höchstens {{ n }} Zeichen.{% endblocktrans %}" autocomplete="off" aria-describedby="insc-hint-{{ product.pk }}" class="w-full rounded-lg border border-gray-300 px-3 py-2.5">
     <p id="insc-hint-{{ product.pk }}" class="mt-1 text-xs text-gray-600">{% blocktrans with n=product.inscription_max %}Höchstens {{ n }} Zeichen.{% endblocktrans %}</p>
   </div>{% endif %}
-  <input type="number" name="qty" value="1" min="1" max="50" class="w-20 rounded-lg border border-gray-300 px-3 py-2.5" aria-label="{% trans 'Quantity' %}">
+  {% if storefront_look == 'katalog' %}{% include "storefront/katalog/_qty.html" %}{% endif %}<input type="number" name="qty" value="1" min="1" max="50" class="w-20 rounded-lg border border-gray-300 px-3 py-2.5" aria-label="{% trans 'Quantity' %}">
   {% if product.quantity_discounts %}{% with offers=product.quantity_offers %}{% if offers %}<ul role="list" class="w-full text-sm text-gray-700" data-quantity-tiers>{% for t in offers %}<li>{{ t.label }}{% if t.price is not None %} · {{ t.price|floatformat:2 }} {{ product.currency|cursym }} / {% trans "Stück" %}{% if t.grundpreis %} <span class="text-xs text-gray-600">({{ t.grundpreis.0 }} {{ product.currency|cursym }} / {{ t.grundpreis.1 }})</span>{% endif %}{% endif %}</li>{% endfor %}</ul>{% endif %}{% endwith %}{% endif %}
   {% comment %}2026-09-04: подпись кнопки следует ФАКТУ доставки. «Bestellung zur
   Abholung» — формулировка Click&Collect: у магазина с доставкой она обещает
   самовывоз ещё до того, как покупатель выбрал способ получения (выбор живёт на
   чекауте, SH-24). Лавке без доставки подпись остаётся прежней.{% endcomment %}
-  <button type="submit" class="flex-1 bg-indigo-600 text-white rounded-lg px-4 py-3 font-medium hover:bg-indigo-700">{% if request.tenant.delivery_enabled %}{% trans "Add to cart" %}{% else %}{% trans "Order for pickup" %}{% endif %}</button>
+  <button type="submit" class="flex-1 bg-indigo-600 text-white rounded-lg px-4 py-3 font-medium hover:bg-indigo-700">{% if storefront_look == 'katalog' %}{% trans "In den Warenkorb" %}{% elif request.tenant.delivery_enabled %}{% trans "Add to cart" %}{% else %}{% trans "Order for pickup" %}{% endif %}</button>
 </form>
 
 {% comment %}M4-A: подмена главного фото при выборе варианта с собственным фото

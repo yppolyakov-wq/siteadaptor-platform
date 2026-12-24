@@ -42583,3 +42583,41 @@ msgstr "після надходження оплати, не раніше %(day)
 
 msgid "Der Gutschein gilt nicht mehr – bitte prüfen Sie die neue Summe."
 msgstr "Промокод більше не діє – перевірте, будь ласка, нову суму."
+
+msgid "Andere Menge"
+msgstr "Інша кількість"
+
+msgid "Brotkrümel"
+msgstr "Шлях до сторінки"
+
+msgid "Gut zu wissen"
+msgstr "Корисно знати"
+
+msgid "Maße"
+msgstr "Розміри"
+
+msgid "Material & Pflege"
+msgstr "Матеріал і догляд"
+
+msgid "Versand & Rückgabe"
+msgstr "Доставка і повернення"
+
+#, python-format
+msgid "Mehr: %(name)s"
+msgstr "Більше: %(name)s"
+
+#, python-format
+msgid "Weniger: %(name)s"
+msgstr "Менше: %(name)s"
+
+#, python-format
+msgid "statt einzeln %(p)s %(c)s"
+msgstr "замість %(p)s %(c)s окремо"
+
+#, python-format
+msgid "%(n)s Stück im Laden"
+msgid_plural "%(n)s Stück im Laden"
+msgstr[0] "%(n)s шт. у магазині"
+msgstr[1] "%(n)s шт. у магазині"
+msgstr[2] "%(n)s шт. у магазині"
+msgstr[3] "%(n)s шт. у магазині"

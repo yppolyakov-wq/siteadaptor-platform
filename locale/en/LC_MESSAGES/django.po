@@ -42165,3 +42165,39 @@ msgstr "after payment is received, not before %(day)s"
 
 msgid "Der Gutschein gilt nicht mehr – bitte prüfen Sie die neue Summe."
 msgstr "The voucher is no longer valid – please check the new total."
+
+msgid "Andere Menge"
+msgstr "Other quantity"
+
+msgid "Brotkrümel"
+msgstr "Breadcrumbs"
+
+msgid "Gut zu wissen"
+msgstr "Good to know"
+
+msgid "Maße"
+msgstr "Dimensions"
+
+msgid "Material & Pflege"
+msgstr "Material & care"
+
+msgid "Versand & Rückgabe"
+msgstr "Shipping & returns"
+
+#, python-format
+msgid "Mehr: %(name)s"
+msgstr "More: %(name)s"
+
+#, python-format
+msgid "Weniger: %(name)s"
+msgstr "Less: %(name)s"
+
+#, python-format
+msgid "statt einzeln %(p)s %(c)s"
+msgstr "instead of %(p)s %(c)s separately"
+
+#, python-format
+msgid "%(n)s Stück im Laden"
+msgid_plural "%(n)s Stück im Laden"
+msgstr[0] "%(n)s in store"
+msgstr[1] "%(n)s in store"

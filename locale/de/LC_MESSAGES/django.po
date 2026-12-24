@@ -42252,3 +42252,39 @@ msgstr "nach Zahlungseingang, nicht vor %(day)s"
 
 msgid "Der Gutschein gilt nicht mehr – bitte prüfen Sie die neue Summe."
 msgstr "Der Gutschein gilt nicht mehr – bitte prüfen Sie die neue Summe."
+
+msgid "Andere Menge"
+msgstr "Andere Menge"
+
+msgid "Brotkrümel"
+msgstr "Brotkrümel"
+
+msgid "Gut zu wissen"
+msgstr "Gut zu wissen"
+
+msgid "Maße"
+msgstr "Maße"
+
+msgid "Material & Pflege"
+msgstr "Material & Pflege"
+
+msgid "Versand & Rückgabe"
+msgstr "Versand & Rückgabe"
+
+#, python-format
+msgid "Mehr: %(name)s"
+msgstr "Mehr: %(name)s"
+
+#, python-format
+msgid "Weniger: %(name)s"
+msgstr "Weniger: %(name)s"
+
+#, python-format
+msgid "statt einzeln %(p)s %(c)s"
+msgstr "statt einzeln %(p)s %(c)s"
+
+#, python-format
+msgid "%(n)s Stück im Laden"
+msgid_plural "%(n)s Stück im Laden"
+msgstr[0] "%(n)s Stück im Laden"
+msgstr[1] "%(n)s Stück im Laden"

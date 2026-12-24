@@ -11,11 +11,12 @@ import logging
 import stripe
 from django.contrib import messages
 from django.core.exceptions import ValidationError
-from django.http import Http404, HttpResponse
+from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils.formats import number_format
 from django.utils.translation import gettext as _
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_GET, require_POST
 
 from apps.catalog.combos import combo_labels
 from apps.core import closures, page_settings, ratelimit, readiness
@@ -81,6 +82,12 @@ def _split_key(key):
     # Разделитель опций — запятая (НЕ дефис: UUID содержит дефисы).
     opt_ids = parts[2].split(",") if len(parts) > 2 and parts[2] else []
     return pid, vid, opt_ids
+
+
+def _stored_key(cart, key):
+    """Ключ строки в сессии: старую корзину («pid») страница показывает в виде «pid:»."""
+    old = key.rstrip(":")
+    return old if key not in cart and key.count(":") == 1 and old in cart else key
 
 
 def _cart_key(product, variant, options, text="") -> str:
@@ -904,11 +911,74 @@ def _remember_attribution(request) -> None:
 def cart_remove(request):
     _require_orders_active(request)
     cart = _cart(request)
-    key = request.POST.get("item", "")
-    if cart.pop(key, None) is None and key.count(":") == 1:
-        cart.pop(key.rstrip(":"), None)  # ключ старого вида «pid»
+    cart.pop(_stored_key(cart, request.POST.get("item", "")), None)
     request.session[CART_SESSION_KEY] = cart
     return redirect("storefront-cart")
+
+
+@require_POST
+def cart_qty(request):
+    """FB-34 D8: «−»/«+» у строки корзины; 0 — убрать. Чужой или исчезнувший ключ — без ошибки."""
+    _require_orders_active(request)
+    cart = _cart(request)
+    key = _stored_key(cart, request.POST.get("item", ""))
+    try:
+        qty = min(int(request.POST.get("qty", "")), MAX_QTY)
+    except ValueError:
+        return redirect("storefront-cart")
+    if key in cart:
+        if qty > 0:
+            cart[key] = qty
+        else:
+            cart.pop(key)
+        request.session[CART_SESSION_KEY] = cart
+    return redirect("storefront-cart")
+
+
+def _step_up(product, variant, qty) -> int:
+    """«+» строки: не выше потолка позиции и остатка; дальше некуда — то же число."""
+    left = (variant or product).stock_quantity
+    return max(qty, min(qty + 1, MAX_QTY, MAX_QTY if left is None else left))
+
+
+@require_GET
+def cart_price(request):
+    """FB-34 D8: сумма выбранного для кнопки «In den Warenkorb · 36,00 €». Считает та же функция,
+    что корзина, но ТОЛЬКО выбранное: что уже лежит в корзине, не учтено (вместе цена бывает лишь
+    ниже — скидка от количества). Неполный выбор или товар без цены — пустая строка."""
+    _require_orders_active(request)
+    if ratelimit.hit("cart_price", ratelimit.client_ip(request), limit=300, window=RL_WINDOW):
+        return JsonResponse({"total": ""}, status=429)
+    from apps.catalog.models import Product
+    from apps.catalog.modifiers import options_delta, validate_selection
+    from apps.tenants.templatetags.siteui import cursym
+
+    empty = JsonResponse({"total": ""})
+    try:
+        product = Product.objects.filter(pk=request.GET.get("product"), is_active=True).first()
+        qty = min(int(request.GET.get("qty", "1")), MAX_QTY)
+        if product is None or qty < 1 or product.price_on_request:
+            return empty
+        variant = None
+        if product.has_variants:
+            vid = request.GET.get("variant") or None
+            variant = product.variants.filter(pk=vid, is_active=True).first() if vid else None
+            if variant is None:
+                return empty
+    except (ValidationError, ValueError):
+        return empty
+    options = []
+    if product.has_modifiers:
+        options, error = validate_selection(product, request.GET.getlist("mod"))
+        if error:
+            return empty
+    items = [(product, variant, options, qty)]
+    line = _cart_lines(items, _cart_promo_map(items), _cart_deals(items))[0]
+    total = line.total + options_delta(options) * qty
+    text = f"{number_format(total, 2)} {cursym(product.currency)}"
+    response = JsonResponse({"total": text})
+    response["Cache-Control"] = "private, no-store"
+    return response
 
 
 def cart_view(request):
@@ -935,6 +1005,8 @@ def cart_view(request):
                 # старый ключ «pid» показываем в нынешнем виде, `cart_remove` понимает оба
                 "key": key if ":" in key else f"{key}:",
                 "inscription": text,
+                "qty_less": qty - 1,
+                "qty_more": _step_up(product, variant, qty),
                 "unit_price": (ln.base if ln.conditional else ln.parts[0][1]) + delta,
                 "line_total": ln.total + delta * qty,
                 # SF-4b: строка по акции — зачёркнутая база + чип «Aktion» в шаблоне
@@ -1053,6 +1125,8 @@ def cart_view(request):
 
         in_cart_ids = {r["product"].pk for r in rows}
         limit = _up_lay.get("max", siteconfig.RELATED_MAX_DEFAULT) if _up_lay else 4
+        if not _up_lay and (_cfg.get("design") or {}).get("look") == "katalog":
+            limit = 5  # FB-34 D8: ряд мелких карточек, макет 4
         # FB-33 M2h: одна точка истины; у корзины-сметы и «nur auf Anfrage» уместен (MEN-9)
         ctx["upsell"] = upsell_products(
             in_cart_ids, limit, with_requests=_quote_cart(request.tenant)
