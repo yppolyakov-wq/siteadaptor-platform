@@ -428,6 +428,8 @@ CUSTOM_DOMAIN_TARGET_IP = env("CUSTOM_DOMAIN_TARGET_IP", default="")
 # Кэш публичной выдачи агрегатора/порталов, сек (apps.core.pagecache);
 # 0 — выключен (так в тестах, см. settings/test.py).
 PUBLIC_PAGE_CACHE_TTL = env.int("PUBLIC_PAGE_CACHE_TTL", default=120)
+# FB-34.10: «frei ab» — ближайшее свободное время по всем услугам (сек; 0 — без кэша).
+NEXT_FREE_CACHE_TTL = env.int("NEXT_FREE_CACHE_TTL", default=60)
 # T-8.26 п.3: разброс ночной сверки агрегатора между схемами, секунд на схему.
 AGG_RECONCILE_SPREAD_S = env.int("AGG_RECONCILE_SPREAD_S", default=20)
 ACCOUNT_LOGIN_METHODS = {"email"}

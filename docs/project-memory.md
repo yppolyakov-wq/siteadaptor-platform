@@ -942,6 +942,9 @@ FB-33 стопка 20 (после выката, 2026-12-05):
 - `apps/booking/occupancy.py` — область занятости и блокировки ресурсов (комбинации столов).
 - `apps/booking/services.py::book_many` — групповая бронь «всё или ничего» (HF-6c)
 - `apps/booking/services.py` (`create_manual`) — ядро ручной записи.
+- `apps/booking/availability.py::next_free_map` (FB-34.10) — ближайшее время сразу по услугам и мастерам, число запросов
+  постоянно; выборки `earliest_by_service`, `earliest_by_resource`; для показа — `apps/booking/next_free.py::current` (кэш 60 с,
+  `NEXT_FREE_CACHE_TTL`). Сетка дня и «сколько мест» — только `_day_grid` и `_spots_left`. Подсказка, не бронь.
 
 ### apps/stays
 

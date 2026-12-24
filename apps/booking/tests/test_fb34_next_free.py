@@ -17,10 +17,7 @@ from apps.booking.models import Booking, ClosedDate, Resource, Service
 from apps.booking.tests.test_services import _aware, _future_day, _resource, _rule, _service
 from apps.promotions.models import Customer
 
-pytestmark = [
-    pytest.mark.django_db,
-    pytest.mark.xfail(strict=True, reason="FB-34.10: код следующим коммитом"),
-]
+pytestmark = pytest.mark.django_db
 
 
 def _busy(resource, start, minutes=60, until=None, **kwargs):
@@ -131,6 +128,31 @@ def test_map_respects_table_combinations():
     _assert_same_as_slow(found)
     assert found[(svc.pk, b.pk)].date() == day
     assert found[(svc.pk, combo.pk)].date() > day
+
+
+def test_two_equal_bookings_take_two_places():
+    course = _resource(type="room", capacity=3)
+    tomorrow = timezone.localdate() + timedelta(days=1)
+    _rule(course, tomorrow, "18:00", "19:00", 60)
+    svc = _service(duration_minutes=60)
+    for _ in range(2):
+        _busy(course, _aware(tomorrow, 18))
+    assert availability.next_free_map([svc])[(svc.pk, course.pk)] == _aware(tomorrow, 18)
+    _busy(course, _aware(tomorrow, 18))
+    found = availability.next_free_map([svc])
+    assert found[(svc.pk, course.pk)] == _aware(tomorrow + timedelta(days=7), 18)
+
+
+def test_buffer_over_midnight_and_booking_from_yesterday():
+    room = _resource(type="room")
+    _week(room, "00:00", "23:30")
+    svc = _service(duration_minutes=60, buffer_after_minutes=120)
+    day = timezone.localdate() + timedelta(days=1)
+    ClosedDate.objects.create(date=timezone.localdate())
+    _busy(room, _aware(day - timedelta(days=1), 22), 60, until=_aware(day, 3))  # буфер до 3 ночи
+    _busy(room, _aware(day, 4), 19 * 60)  # до 23:00
+    _busy(room, _aware(day + timedelta(days=1), 1))
+    _assert_same_as_slow(availability.next_free_map([svc]))
 
 
 def test_scope_map_equals_scope_ids():

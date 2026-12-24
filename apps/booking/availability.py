@@ -6,14 +6,15 @@
 (атомарная проверка); слоты здесь — UI-подсказка, гонку закрывает сервис.
 """
 
-from datetime import datetime, timedelta
+from dataclasses import dataclass
+from datetime import date, datetime, time, timedelta
 
 from django.db import connection
 from django.db.models import Q
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 
-from .models import MAX_BUFFER_MINUTES, Booking, ClosedDate
+from .models import MAX_BUFFER_MINUTES, AvailabilityRule, Booking, ClosedDate, Service
 
 # Общий горизонт записи на витрине (услуга может задать свой `max_days_ahead`).
 DEFAULT_HORIZON_DAYS = 30
@@ -41,14 +42,19 @@ def day_windows(resource, day, tenant=None) -> list:
 
     О-4: правила ресурса сильнее; ресурс БЕЗ единого правила работает в часы бизнеса
     (раньше — ни одного слота, и витрина молча писала «keine freien Termine»)."""
+    rules = list(resource.rules.all())
+    return _windows(rules, day, None if rules else _business_hours(tenant))
+
+
+def _windows(rules, day, hours) -> list:
+    """Окна дня из уже прочитанных правил ресурса, без них — из часов бизнеса `hours`."""
     from apps.tenants import openinghours
 
-    rules = list(resource.rules.all())
     if rules:
         return [
             (r.start_time, r.end_time, r.slot_minutes) for r in rules if r.weekday == day.weekday()
         ]
-    rng = _business_hours(tenant).get(str(day.weekday()))
+    rng = (hours or {}).get(str(day.weekday()))
     if not rng:
         return []
     start, end = openinghours._parse_hhmm(rng[0]), openinghours._parse_hhmm(rng[1])
@@ -96,22 +102,9 @@ def free_slots_with_spots(
     if is_closed(resource, day):
         return []
 
-    tz = timezone.get_current_timezone()
-    now = timezone.now()
-    if earliest is not None and earliest > now:
-        now = earliest
+    now = _cutoff(earliest)
     buffer = timedelta(minutes=int(buffer_minutes or 0))
-    grid = []
-    for w_start, w_end, slot_minutes in day_windows(resource, day):
-        cursor = datetime.combine(day, w_start, tzinfo=tz)
-        window_end = datetime.combine(day, w_end, tzinfo=tz)
-        step = timedelta(minutes=slot_minutes)
-        length = timedelta(minutes=duration_minutes) if duration_minutes else step
-        while cursor + length <= window_end:
-            if cursor > now:  # прошедшие слоты сегодня не предлагаем
-                grid.append((cursor, cursor + length))
-            cursor += step
-
+    grid = list(_day_grid(day_windows(resource, day), day, duration_minutes, now))
     if not grid:
         return []
 
@@ -136,17 +129,43 @@ def free_slots_with_spots(
         .filter(busy_until__gt=day_start)
         .values_list("start", "busy_until", "party_size")
     )
-    by_party = resource.counts_party_size  # G9: места = сумма party_size
     result = []
     for start, end in grid:
-        taken = sum(
-            (party if by_party else 1)
-            for b_start, b_end, party in bookings
-            if b_start < end + buffer and b_end > start
-        )
-        if taken < resource.capacity:
-            result.append((start, end, resource.capacity - taken))
+        left = _spots_left(resource, bookings, start, end + buffer)
+        if left > 0:
+            result.append((start, end, left))
     return result
+
+
+def _cutoff(earliest=None) -> datetime:
+    """Раньше этого момента слоты не предлагаем: сейчас или минимальный срок записи."""
+    now = timezone.now()
+    return earliest if earliest is not None and earliest > now else now
+
+
+def _day_grid(windows, day, duration_minutes, now):
+    """(start, end) сетки дня по окнам — единственное место правила шага и длины слота."""
+    tz = timezone.get_current_timezone()
+    for w_start, w_end, slot_minutes in windows:
+        cursor = datetime.combine(day, w_start, tzinfo=tz)
+        window_end = datetime.combine(day, w_end, tzinfo=tz)
+        step = timedelta(minutes=slot_minutes)
+        length = timedelta(minutes=duration_minutes) if duration_minutes else step
+        while cursor + length <= window_end:
+            if cursor > now:  # прошедшие слоты сегодня не предлагаем
+                yield cursor, cursor + length
+            cursor += step
+
+
+def _spots_left(resource, bookings, start, busy_until) -> int:
+    """Сколько мест остаётся на [start, busy_until) при бронях [(start, busy_until, party)]."""
+    by_party = resource.counts_party_size  # G9: места = сумма party_size
+    taken = sum(
+        (party if by_party else 1)
+        for b_start, b_end, party in bookings
+        if b_start < busy_until and b_end > start
+    )
+    return resource.capacity - taken
 
 
 def free_slots(
@@ -245,19 +264,184 @@ def next_free_slot(service, from_day=None, max_days=60, resource=None, duration_
     от `from_day` (вкл.) до `max_days` дней. Возвращает datetime первого старта
     или None (нет свободных в горизонте). Перехват уходящего клиента в момент
     отказа (день без слотов → «ближайший свободный: …»)."""
-    start = from_day or timezone.localdate()
-    base = _skill_pool(service)
-    for i in range(min(max_days, NEXT_FREE_SCAN_DAYS) + 1):
-        slots = service_slots(
-            service,
-            start + timedelta(days=i),
-            resource=resource,
-            duration_minutes=duration_minutes,
-            base_pool=base,
+    pool = service_pool(service, resource)
+    found = _first_free(
+        [_job(service, r, duration_minutes) for r in pool], from_day, max_days, any_one=True
+    )
+    return min(found.values(), default=None)
+
+
+#: Первая порция скана: почти у всех свободное время есть уже на этой неделе.
+_FIRST_CHUNK_DAYS = 7
+
+
+@dataclass(frozen=True)
+class _Job:
+    """Что ищем: слот нужной длины на ресурсе не раньше `earliest` и не позже `last_day`."""
+
+    key: tuple
+    resource: object
+    length: int
+    buffer: timedelta
+    earliest: datetime | None
+    last_day: date
+
+
+def _job(service, resource, duration_minutes=None) -> _Job:
+    earliest, last_day = booking_window(service)
+    return _Job(
+        key=(service.pk, resource.pk),
+        resource=resource,
+        length=duration_minutes or service.duration_minutes,
+        buffer=timedelta(minutes=int(getattr(service, "buffer_after_minutes", 0) or 0)),
+        earliest=earliest,
+        last_day=last_day,
+    )
+
+
+def next_free_map(services, *, from_day=None, max_days=NEXT_FREE_SCAN_DAYS, tenant=None) -> dict:
+    """FB-34.10: {(service_pk, resource_pk): ближайший свободный старт} — сразу по всем
+    услугам и мастерам. Нет времени в горизонте — нет ключа.
+
+    То же, что `next_free_slot(service, resource=…)` для каждой пары, но число запросов не
+    зависит от числа услуг, мастеров и дней. Подсказка для показа: запись проверяет заново."""
+    from .models import Resource
+
+    services = list(services)
+    if not services:
+        return {}
+    active = {r.pk: r for r in Resource.objects.filter(is_active=True)}
+    skills = {}
+    for service_pk, resource_pk in Service.resources.through.objects.filter(
+        service_id__in=[s.pk for s in services]
+    ).values_list("service_id", "resource_id"):
+        skills.setdefault(service_pk, set()).add(resource_pk)
+    jobs = []
+    for service in services:
+        only = skills.get(service.pk)  # не заданы — любой активный (как `_skill_pool`)
+        jobs += [_job(service, r) for pk, r in active.items() if only is None or pk in only]
+    return _first_free(jobs, from_day, max_days, tenant=tenant)
+
+
+def earliest_by_service(found: dict) -> dict:
+    """{service_pk: самый ранний старт у любого мастера} из `next_free_map`."""
+    out = {}
+    for (service_pk, _resource_pk), start in found.items():
+        if service_pk not in out or start < out[service_pk]:
+            out[service_pk] = start
+    return out
+
+
+def earliest_by_resource(found: dict) -> dict:
+    """{resource_pk: (самый ранний старт, service_pk)} из `next_free_map` — «frei ab» мастера."""
+    out = {}
+    for (service_pk, resource_pk), start in found.items():
+        best = out.get(resource_pk)
+        if best is None or (start, str(service_pk)) < (best[0], str(best[1])):
+            out[resource_pk] = (start, service_pk)
+    return out
+
+
+def _first_free(jobs, from_day, max_days, *, any_one=False, tenant=None) -> dict:
+    """{job.key: первый свободный старт}. Правила, закрытые дни, области и брони читаются
+    пачкой на период: первая неделя, затем — только если кому-то не хватило — остаток.
+    `any_one` — хватит первого найденного (все задания — одна услуга)."""
+    from .occupancy import scope_map
+
+    if not jobs:
+        return {}
+    first = from_day or timezone.localdate()
+    last = first + timedelta(days=min(max_days, NEXT_FREE_SCAN_DAYS))
+    resources = {j.resource.pk: j.resource for j in jobs}
+    rules = {pk: [] for pk in resources}
+    for rule in AvailabilityRule.objects.filter(resource_id__in=resources):
+        rules[rule.resource_id].append(rule)
+    hours = _business_hours(tenant) if any(not r for r in rules.values()) else {}
+    scopes = scope_map(resources.values())
+    found = {}
+    chunk_start = first
+    chunk_end = first + timedelta(days=_FIRST_CHUNK_DAYS - 1)
+    while jobs and chunk_start <= last:
+        chunk_end = min(chunk_end, last)
+        board = _Board(resources, rules, hours, scopes, chunk_start, chunk_end)
+        for job in jobs:
+            start = board.first(job)
+            if start is not None:
+                found[job.key] = start
+        if any_one and found:
+            break
+        jobs = [j for j in jobs if j.key not in found and j.last_day > chunk_end]
+        chunk_start, chunk_end = chunk_end + timedelta(days=1), last
+    return found
+
+
+class _Board:
+    """Занятость и закрытые дни ресурсов на период — одним чтением."""
+
+    def __init__(self, resources, rules, hours, scopes, first, last):
+        self.rules, self.hours, self.scopes = rules, hours, scopes
+        self.first_day, self.last_day = first, last
+        ids = set().union(*scopes.values()) if scopes else set()
+        self.closed = set(
+            ClosedDate.objects.filter(date__range=(first, last))
+            .filter(Q(resource_id__in=ids) | Q(resource__isnull=True))
+            .values_list("resource_id", "date")
         )
-        if slots:
-            return slots[0]
-    return None
+        self.windows = {}
+        self.busy = self._bookings(ids)
+
+    def _bookings(self, ids) -> dict:
+        from apps.core import status_registry
+
+        tz = timezone.get_current_timezone()
+        begin = datetime.combine(self.first_day, time.min, tzinfo=tz)
+        finish = datetime.combine(self.last_day + timedelta(days=1), time.min, tzinfo=tz)
+        busy = {}
+        rows = (
+            Booking.objects.filter(
+                resource_id__in=ids,
+                status__in=status_registry.active_statuses_for("booking"),
+                start__lt=finish + timedelta(minutes=MAX_BUFFER_MINUTES),
+                end__gt=begin - timedelta(minutes=MAX_BUFFER_MINUTES),
+            )
+            .annotate(busy_until=Coalesce("occupied_until", "end"))
+            .filter(busy_until__gt=begin)
+            .values_list("pk", "resource_id", "start", "busy_until", "party_size")
+        )
+        for pk, resource_id, start, until, party in rows:
+            # бронь через полночь (и буфер за ней) — в каждый день, который она задевает
+            day, end_day = timezone.localtime(start).date(), timezone.localtime(until).date()
+            while day <= end_day:
+                busy.setdefault((resource_id, day), {})[pk] = (start, until, party)
+                day += timedelta(days=1)
+        return busy
+
+    def _day_windows(self, resource, day):
+        key = (resource.pk, day)
+        if key not in self.windows:
+            shut = (None, day) in self.closed or any(
+                (pk, day) in self.closed for pk in self.scopes[resource.pk]
+            )
+            self.windows[key] = [] if shut else _windows(self.rules[resource.pk], day, self.hours)
+        return self.windows[key]
+
+    def first(self, job):
+        now = _cutoff(job.earliest)
+        day = max(self.first_day, timezone.localtime(now).date())
+        end = min(self.last_day, job.last_day)
+        while day <= end:
+            windows = self._day_windows(job.resource, day)
+            if windows:
+                # буфер последнего визита может перейти полночь — берём и брони завтрашнего дня
+                near = {}  # по pk: одна бронь в двух днях — одна, две одинаковые — две
+                for pk in self.scopes[job.resource.pk]:
+                    near.update(self.busy.get((pk, day), {}))
+                    near.update(self.busy.get((pk, day + timedelta(days=1)), {}))
+                for start, stop in _day_grid(windows, day, job.length, now):
+                    if _spots_left(job.resource, near.values(), start, stop + job.buffer) > 0:
+                        return start
+            day += timedelta(days=1)
+        return None
 
 
 def assign_resource(service, start, resource=None, duration_minutes=None, exclude=None):
