@@ -13,13 +13,13 @@ from django.utils.translation import gettext_lazy as _
 
 from apps.catalog.models import Product
 from apps.core import card_forms, labels
-from apps.core.form_fields import MoneyField
+from apps.core.form_fields import DATETIME_LOCAL_FMT, MoneyField, SharedFieldsMixin
 from apps.core.i18n_input import DynamicI18nFormMixin, OverlayI18nFormMixin, extra_locales
 from apps.loyalty.models import LoyaltyProgram
 
 from .models import Promotion
 
-_DT_FMT = "%Y-%m-%dT%H:%M"
+_DT_FMT = DATETIME_LOCAL_FMT
 
 
 class _DateTimeLocal(forms.DateTimeField):
@@ -32,7 +32,7 @@ class _DateTimeLocal(forms.DateTimeField):
         )
 
 
-class PromotionForm(DynamicI18nFormMixin, forms.ModelForm):
+class PromotionForm(SharedFieldsMixin, DynamicI18nFormMixin, forms.ModelForm):
     # L3d.5: база (de) статическая, прочие локали — динамически (см. i18n_input).
     title_de = forms.CharField(label=_("Title (DE)"), max_length=200)
     description_de = forms.CharField(
@@ -44,6 +44,22 @@ class PromotionForm(DynamicI18nFormMixin, forms.ModelForm):
         ("title", {"label": _("Titel"), "max_length": 200}),
         ("description", {"label": _("Beschreibung"), "textarea": True, "rich": True}),
     )
+    #: FB-33 33h: эти поля, кроме владельца, пишут продажи, планировщик и FSM. Страница несёт
+    #: отметку `opened_<поле>` — что было при открытии (`SharedFieldsMixin`).
+    SHARED_FIELDS = ("available_quantity", "starts_at", "ends_at", "recurrence")
+    #: Столбцы, которые `save` собирает сам, мимо `Meta.fields`.
+    OWN_COLUMNS = (
+        "title",
+        "description",
+        "group_i18n",
+        "city_category",
+        "city_tags",
+        "metadata",
+        "empfohlen",
+        "target_rules",
+        "updated_at",
+    )
+
     starts_at = _DateTimeLocal(label=_("Starts at"))
     ends_at = _DateTimeLocal(label=_("Ends at"))
 
@@ -400,6 +416,7 @@ class PromotionForm(DynamicI18nFormMixin, forms.ModelForm):
 
     def clean(self):
         cleaned = super().clean()
+        self.keep_fresh(cleaned)
         starts, ends = cleaned.get("starts_at"), cleaned.get("ends_at")
         if starts and ends and ends <= starts:
             self.add_error("ends_at", _("End must be after start."))
@@ -653,7 +670,12 @@ class PromotionForm(DynamicI18nFormMixin, forms.ModelForm):
                     rules[key] = value
             promo.target_rules = rules
         if commit:
-            promo.save()
+            if promo._state.adding:
+                promo.save()
+            else:
+                # 33h: статус, просмотры, фото и прочее чужое форма не пишет
+                own = [n for n in self._meta.fields if n in self.fields]
+                promo.save(update_fields=[*own, *self.OWN_COLUMNS])
         return promo
 
 

@@ -48,7 +48,9 @@ class PromotionSM(StateMachine):
                 "tenant_schema": connection.schema_name,
                 "promotion_id": str(instance.id),
             }
-            transaction.on_commit(lambda: sync_aggregator_listing.delay(**kwargs))
+            # 33b1: robust — акция уже записана, отказ брокера не должен стать ошибкой 500 и
+            # отменить остальные колбэки (каналы ниже).
+            transaction.on_commit(lambda: sync_aggregator_listing.delay(**kwargs), robust=True)
 
             # Каналы публикации (S4.3): active → publish, ended/paused/archived → remove.
             from apps.publishing.services import on_promotion_transition

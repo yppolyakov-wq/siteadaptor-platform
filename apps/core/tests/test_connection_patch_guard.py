@@ -9,10 +9,33 @@
 import re
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[3]
+# любое имя заплатки (`monkeypatch`, `mp`, `m`, `patch.object`) и прокси из любого модуля
+# (`connection`, `db.connection`, `cmd.connection`); голый `setattr` прокси — тоже
 _PROXY_PATCH = re.compile(
-    r"(?:monkeypatch\.(?:setattr|delattr)|patch\.object)\(\s*(?:db\.)?connection\s*,"
+    r"\w\.(?:setattr|delattr|object)\(\s*(?:\w+\.)*connection\s*,"
+    r"|(?<![\w.])(?:setattr|delattr)\(\s*(?:\w+\.)*connection\s*,"
 )
+
+
+@pytest.mark.parametrize(
+    "call, caught",
+    [
+        ('monkeypatch.setattr({}, "commit", f)', True),
+        ('mp.delattr({}, "tenant")', True),
+        ('m.setattr(\n    cmd.{}, "set_tenant", f)', True),
+        ('mock.patch.object(db.{}, "commit")', True),
+        ('setattr({}, "tenant", None)', True),
+        ('monkeypatch.setattr(connections["default"], "commit", f)', False),
+        ('monkeypatch.setattr(module, "{}", fake)', False),
+        ('getattr({}, "tenant", None)', False),
+    ],
+)
+def test_guard_sees_any_spelling(call, caught):
+    # слово подставляется: иначе сторож нашёл бы примеры в этом файле
+    assert bool(_PROXY_PATCH.search(call.format("connection"))) is caught
 
 
 def test_tests_do_not_monkeypatch_the_connection_proxy():

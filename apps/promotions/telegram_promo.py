@@ -195,6 +195,10 @@ def _done_key(schema: str, token: str) -> str:
     return f"tgpromo:done:{schema}:{token}"
 
 
+def _attempt_key(schema: str, token: str) -> str:
+    return f"tgpromo:attempt:{schema}:{token}"
+
+
 def store_draft(schema: str, chat: str, data: dict) -> str:
     token = secrets.token_urlsafe(12)
     cache.set(_draft_key(schema, chat, token), data, DRAFT_TTL)
@@ -231,12 +235,68 @@ def mark_done(schema: str, token: str, pk) -> None:
 
 
 def claim(schema: str, token: str) -> bool:
-    """Атомарный замок публикации (общий для ✅ в Telegram и Save в веб-форме)."""
-    return cache.add(_done_key(schema, token), "pending", CLAIM_TTL)
+    """Атомарный замок публикации (общий для ✅ в Telegram и Save в веб-форме).
+
+    33b3: прошлая попытка могла записать акцию и не дойти до `mark_done` — спрашиваем базу. Записана →
+    черновик «готов»; база молчит → не публикуем и не запираем."""
+    from . import quick
+
+    claimed = cache.add(_done_key(schema, token), "pending", CLAIM_TTL)
+    if not claimed and done_value(schema, token) != "pending":
+        return False
+    pk = cache.get(_attempt_key(schema, token))
+    saved = quick.recorded(pk) if pk else False
+    if saved:
+        mark_done(schema, token, pk)
+        return False
+    if saved is None and claimed:
+        release(schema, token)
+        return False
+    return claimed
+
+
+def note_attempt(schema: str, token: str, pk) -> None:
+    """33b3: до записи акции — её pk; живёт дольше «pending», иначе повтор о ней не узнает."""
+    cache.set(_attempt_key(schema, token), str(pk), DONE_TTL)
+
+
+def settle(schema: str, token: str, saved_pk=None) -> bool:
+    """33b3: судьба захваченного черновика по ответу базы: акция записана → «готов», нет → свободен,
+    неизвестно → «pending» доживает свой срок. `saved_pk` — акция точно в базе, не спрашивать. Зовут и из
+    обработчиков ошибок, поэтому сбой кэша — в журнал (→ `False`): исходная ошибка
+    не подменяется, записанную акцию найдёт следующий `claim`."""
+    from . import quick
+
+    try:
+        if saved_pk:
+            mark_done(schema, token, saved_pk)
+            return True
+        if done_value(schema, token) != "pending":
+            return True
+        pk = cache.get(_attempt_key(schema, token))
+        saved = quick.recorded(pk) if pk else False
+        if saved:
+            mark_done(schema, token, pk)
+        elif saved is False:
+            release(schema, token)
+    except Exception as exc:  # noqa: BLE001 — Redis; без трейсбэка (замок test_sec_a_token_leak)
+        logger.error("tg promo draft not settled: %s", type(exc).__name__)
+        return False
+    return True
 
 
 def done_value(schema: str, token: str):
     return cache.get(_done_key(schema, token))
+
+
+def confirmed_pk(schema: str, token: str) -> str | None:
+    """33-BR: черновик снят после ✅, а веб-форма с его токеном ещё открыта → pk акции, если она есть."""
+    from .models import Promotion
+
+    value = done_value(schema, token) if TOKEN_RE.match(token or "") else None
+    if not value or value == "pending":
+        return None
+    return value if Promotion.objects.filter(pk=value).exists() else None
 
 
 def release(schema: str, token: str) -> None:
@@ -1104,9 +1164,8 @@ def _confirm(bot, tenant, schema, chat, token, message) -> str:
     try:
         return _confirm_claimed(bot, tenant, schema, chat, token, message)
     except BaseException:
-        # Любой сбой после claim — снять замок, иначе черновик «сохраняется» вечно.
-        if done_value(schema, token) == "pending":
-            release(schema, token)
+        # Любой сбой после claim: акции нет — снять замок, есть — «готов» (33b3).
+        settle(schema, token)
         raise
 
 
@@ -1125,6 +1184,7 @@ def _confirm_claimed(bot, tenant, schema, chat, token, message) -> str:
         release(schema, token)
         _send(bot, chat, _("Bitte im Formular prüfen (✏️)."))
         return "invalid"
+    promo = form.build()  # до фото: сбой сборки не оставляет файлов
     photo_bot = bot
     if draft.get("photo_ids") and draft.get("bot", "tenant") != _bot_kind(bot):
         from apps.telegram import bots
@@ -1143,19 +1203,21 @@ def _confirm_claimed(bot, tenant, schema, chat, token, message) -> str:
         wanted = [i for i in (getattr(source, "images", None) or []) if isinstance(i, dict)]
         failed = len(images) < len([i for i in wanted if i.get("path")])
     try:
+        note_attempt(schema, token, promo.pk)
         with transaction.atomic():
-            promo = form.build()
-            promo, activated = quick.publish_built(
-                form, promo, images, tenant=tenant, actor=owner_user(tenant)
-            )
-    except Exception:
-        from apps.catalog.images import delete_stored_image
-
-        for ref in images:
-            delete_stored_image(ref)  # откат транзакции — файлы не сироты
-        raise
-    mark_done(schema, token, promo.pk)
-    drop_draft(schema, chat, token)
+            quick.publish_built(form, promo, images, tenant=tenant, actor=owner_user(tenant))
+    except BaseException as exc:
+        if not quick.drop_unpublished(promo, images):
+            raise
+        # 33b2: акция записана, ошибка пришла после коммита — черновик «готов», ответ обычный
+        logger.error("tg promo %s: error after commit: %s", promo.pk, type(exc).__name__)
+        if not isinstance(exc, Exception):
+            settle(schema, token, promo.pk)
+            raise
+    activated = promo.status == "active"
+    # без отметки «готов» черновик остаётся: по нему веб-Save спросит базу, а не создаст вторую
+    if settle(schema, token, promo.pk):
+        drop_draft(schema, chat, token)
     services.edit_message_reply_markup(bot.token, chat, message.get("message_id"))
     lines = [_business_line()] if _business_line() else []
     markup = None

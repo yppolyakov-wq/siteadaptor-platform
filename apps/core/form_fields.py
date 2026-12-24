@@ -11,9 +11,17 @@ from decimal import Decimal
 
 from django import forms
 from django.core.exceptions import ValidationError
-from django.utils import formats
+from django.utils import formats, timezone
+from django.utils.translation import gettext_lazy as _
 
 from .money import parse_money
+
+DATETIME_LOCAL_FMT = "%Y-%m-%dT%H:%M"
+
+#: Отказ сохранить: значение изменилось, пока страница была открыта.
+RELOAD = _(
+    "Die Änderung wurde nicht gespeichert. Bitte die Seite neu laden und noch einmal versuchen."
+)
 
 
 def format_money(value) -> str:
@@ -52,3 +60,67 @@ class MoneyField(forms.DecimalField):
     def widget_attrs(self, widget):
         # step/min/max — только для числового поля; у текстового они бессмысленны.
         return forms.Field.widget_attrs(self, widget)
+
+
+def as_shown(value) -> str:
+    """Значение так, как его несёт поле формы (время — местное, до минуты)."""
+    if value is None:
+        return ""
+    if hasattr(value, "strftime"):
+        local = timezone.localtime(value) if timezone.is_aware(value) else value
+        return local.strftime(DATETIME_LOCAL_FMT)
+    return str(value)
+
+
+def resolve_shared(typed, opened: str | None, current):
+    """FB-33 33h, 33h2: поле, которое кроме владельца пишут продажи → (значение, отказ).
+
+    Владелец его не менял — остаётся `current` (база, со всеми продажами); меняли оба — отказ.
+    `opened` — отметка страницы, None — её нет (страница открыта до выкладки): расхождение с базой
+    тоже отказ. `current` читать под блокировкой строки."""
+    fresh, shown = as_shown(current), as_shown(typed)
+    if shown in (fresh, opened):
+        return current, False
+    return typed, opened != fresh
+
+
+class SharedFieldsMixin:
+    """Форма, открытая до продажи, не откатывает её: страница несёт отметки `opened_<поле>`
+    (`opened_marks` в шаблоне), `clean` формы зовёт `keep_fresh`."""
+
+    SHARED_FIELDS: tuple[str, ...] = ()
+    RELOAD = RELOAD
+
+    def opened_marks(self) -> list[tuple[str, str]]:
+        """Скрытые поля страницы правки. После ошибки отметка — прежняя: иначе второй Save
+        счёл бы правку владельца нетронутой."""
+        if self.instance._state.adding:
+            return []
+        marks = []
+        for name in self.SHARED_FIELDS:
+            key = f"opened_{name}"
+            if self.is_bound and key in self.data:
+                marks.append((key, self.data[key]))
+            elif not self.is_bound:
+                marks.append((key, as_shown(getattr(self.instance, name))))
+        return marks
+
+    def keep_fresh(self, cleaned) -> None:
+        """Отказ ставит в поле свежее значение и новую отметку — повтор уже осознанный.
+
+        Звать до `_post_clean`: в `instance` ещё строка базы, вьюха читает её под блокировкой."""
+        if self.instance._state.adding:
+            return
+        for name in self.SHARED_FIELDS:
+            if name not in cleaned:  # ошибка самого поля
+                continue
+            current = getattr(self.instance, name)
+            if name not in self.data:
+                cleaned[name] = current
+                continue
+            opened = self.data.get(f"opened_{name}")
+            cleaned[name], refused = resolve_shared(cleaned[name], opened, current)
+            if refused:
+                self.data = self.data.copy()
+                self.data[name] = self.data[f"opened_{name}"] = as_shown(current)
+                self.add_error(name, self.RELOAD)

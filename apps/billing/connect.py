@@ -21,6 +21,7 @@ from urllib.parse import urlencode
 
 import stripe
 from django.conf import settings
+from django.db import transaction
 
 logger = logging.getLogger("billing")
 
@@ -120,12 +121,14 @@ def set_connect_status(account_id: str, charges_enabled: bool) -> bool:
 
     if not account_id:
         return False
-    tenant = Tenant.objects.filter(stripe_connect_id=account_id).first()
-    if tenant is None:
-        return False
-    if tenant.payments_enabled != charges_enabled:
-        tenant.payments_enabled = charges_enabled
-        tenant.save(update_fields=["payments_enabled", "updated_at"])
+    with transaction.atomic():  # 33d3: сверка — со строкой под блокировкой
+        rows = Tenant.objects.select_for_update(no_key=True)
+        tenant = rows.filter(stripe_connect_id=account_id).first()
+        if tenant is None:
+            return False
+        if tenant.payments_enabled != charges_enabled:
+            tenant.payments_enabled = charges_enabled
+            tenant.save(update_fields=["payments_enabled", "updated_at"])
     return True
 
 

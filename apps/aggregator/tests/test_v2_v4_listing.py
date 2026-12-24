@@ -301,5 +301,7 @@ def test_stock_save_does_not_query_promotions(django_assert_num_queries):
         assert not touch.called
     _promo(product, cond=None)
     with mock.patch("apps.aggregator.stock_sync.touch_promotion") as touch:
-        tasks.resync_on_product_save(Product, product, update_fields=["condition"])
-        assert touch.called
+        for field in ("condition", "base_price", "images"):  # 33-DR: цена и фото — тоже
+            touch.reset_mock()
+            tasks.resync_on_product_save(Product, product, update_fields=[field])
+            assert touch.called, field

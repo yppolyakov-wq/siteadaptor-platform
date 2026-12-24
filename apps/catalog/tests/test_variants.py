@@ -86,7 +86,9 @@ def test_variant_update(user):
     product = ProductFactory()
     v = ProductVariant.objects.create(product=product, label="M", price=Decimal("5.00"))
     views.variant_update(
-        _post(user, {"price": "7,00", "stock": "3", "sort": "2"}), pk=product.pk, vid=v.pk
+        _post(user, {"price": "7,00", "stock": "3", "opened_stock": "", "sort": "2"}),
+        pk=product.pk,
+        vid=v.pk,
     )
     v.refresh_from_db()
     assert v.price == Decimal("7.00")

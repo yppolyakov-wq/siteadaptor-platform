@@ -7,7 +7,7 @@ from django.utils import timezone
 from apps.catalog.models import Category, Product, ProductVariant
 from apps.core.csv_safe import csv_unsafe
 
-from .base import BaseProcessor
+from .base import BaseProcessor, merged_i18n, sent_fields
 
 _TRUE = {"1", "true", "yes", "y", "ja", "wahr", "on"}
 _FALSE = {"0", "false", "no", "n", "nein", "falsch", "off"}
@@ -165,11 +165,19 @@ class ProductProcessor(BaseProcessor):
             elif sku:  # по умолчанию — sku
                 existing = Product.objects.filter(sku=sku).first()
             if existing is not None:
+                # 33h3: gtin, brand, … попадают в fields только при значении в файле
+                fields = sent_fields(fields, data, {"category": "category_slug"})
+                fields["name"] = merged_i18n(existing.name, data, "name")
+                fields["description"] = merged_i18n(existing.description, data, "description")
                 for key, value in fields.items():
                     setattr(existing, key, value)
                 existing.sku = sku or existing.sku
                 existing.confirmed_at = timezone.now()  # Г3: CSV-импорт подтверждает
-                existing.save()
+                # 33h2: чужие столбцы из раннего чтения (фото, вопросы, …) импорт не пишет
+                own = [*fields, "sku", "confirmed_at", "updated_at"]
+                if not existing.slug:
+                    own.append("slug")
+                existing.save(update_fields=own)
                 return existing
 
         return Product.objects.create(sku=sku, **fields)
@@ -258,8 +266,11 @@ class ProductVariantProcessor(BaseProcessor):
                 variant = ProductVariant.objects.filter(product=product, label=probe_label).first()
         if variant is None:
             variant = ProductVariant(product=product)
-        if size or color:
-            variant.size, variant.color = size, color
+        else:  # 33h3: нет колонки — поле варианта прежнее
+            fields = sent_fields(fields, data)
+        if size or color:  # 33-DR: у найденного по названию ось без колонки прежняя
+            for axis, value in sent_fields({"size": size, "color": color}, data).items():
+                setattr(variant, axis, value)
         if label:
             variant.label = label
         for key, value in fields.items():
@@ -267,5 +278,9 @@ class ProductVariantProcessor(BaseProcessor):
         weight = _parse_int(data.get("shipping_weight_g"))  # SHP-1b: пусто — не трогаем
         if weight is not None and 0 < weight <= 1_000_000:
             variant.shipping_weight_g = weight
-        variant.save()
+        if variant._state.adding:
+            variant.save()
+        else:  # 33h2: чужие столбцы (фото, закупка, …) импорт не пишет
+            own = [*fields, "size", "color", "label", "shipping_weight_g", "updated_at"]
+            variant.save(update_fields=own)
         return variant

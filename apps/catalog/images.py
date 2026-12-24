@@ -9,7 +9,8 @@ import uuid
 
 from django.core.exceptions import ValidationError
 from django.core.files.storage import default_storage
-from django.db import ProgrammingError, connection, transaction
+from django.db import DatabaseError, InterfaceError, ProgrammingError, connection, transaction
+from django.shortcuts import get_object_or_404
 from django.utils.translation import gettext as _
 from PIL import Image, UnidentifiedImageError
 from PIL.Image import DecompressionBombError
@@ -166,30 +167,65 @@ def _no_registry_here(exc: Exception) -> bool:
     return _schema_name() == "public" and MediaAsset._meta.db_table in str(exc)
 
 
-def delete_stored_image(file_ref: dict) -> None:
-    """Удаляет строку реестра (CM-4), затем файл из storage.
+def delete_stored_image(file_ref: dict) -> bool:
+    """Удаляет строку реестра (CM-4), затем файл из storage. True — файла больше нет.
+
+    33f: файлом пользуется кто-то ещё (`media_registry.is_path_used`) — файл и строка остаются;
+    проверка не ответила — тоже. Звать, когда ссылка вызывающего уже убрана из базы.
 
     FB-33 32e: порядок — как у уборки `cblock/` (`cleanup_cblock_orphans._delete`): сбой строки оставляет
     файл целым и пишется в журнал — лучше сирота, чем строка библиотеки на несуществующий файл.
     Сбой самого хранилища пробрасывается вызывающему и возвращает строку (32-ER): файл виден в
-    «Medien», удаление можно повторить."""
+    «Medien», удаление можно повторить.
+
+    33a: ошибка базы не выходит наружу и на границах своей транзакции — вызывающий часто сам
+    обрабатывает ошибку, его транзакция уже оборвана, и `atomic()` бросает на входе."""
     path = file_ref.get("path")
     if not path:
-        return
+        return False
+    from apps.core import media_registry
     from apps.core.models import MediaAsset
 
-    with transaction.atomic():
-        try:
-            with transaction.atomic():
-                MediaAsset.objects.filter(path=path).delete()
-        except Exception as exc:  # noqa: BLE001 — причина в журнале, файл остаётся
-            if not _no_registry_here(exc):
-                logger.exception(
-                    "media registry: row not deleted, file %s kept (%s)", path, _schema_name()
-                )
-                return
-        if default_storage.exists(path):
-            default_storage.delete(path)
+    file_gone = False
+    try:
+        with transaction.atomic():
+            try:
+                with transaction.atomic():
+                    if media_registry.is_path_used(path):
+                        logger.info("media registry: file %s still in use, kept", path)
+                        return False
+                    MediaAsset.objects.filter(path=path).delete()
+            except Exception as exc:  # noqa: BLE001 — причина в журнале, файл остаётся
+                if not _no_registry_here(exc):
+                    logger.exception(
+                        "media registry: row not deleted, file %s kept (%s)", path, _schema_name()
+                    )
+                    return False
+            if default_storage.exists(path):
+                default_storage.delete(path)
+            file_gone = True
+    except (DatabaseError, InterfaceError):  # хранилище таких не бросает — его сбой идёт наружу
+        if file_gone:
+            logger.exception(
+                "media registry: file %s already deleted, its row may remain (%s)",
+                path,
+                _schema_name(),
+            )
+        else:
+            logger.exception(
+                "media registry: no transaction, file %s kept (%s)", path, _schema_name()
+            )
+    return file_gone
+
+
+def delete_after_commit(file_ref: dict) -> None:
+    """FB-33 33e1: удалить файл фото, когда строка без него уже записана.
+
+    Вызывающий держит `transaction.atomic()` и `select_for_update()` вокруг «прочитать → изменить
+    список → `save()`»: отказ записи или откат отменяет и удаление. Сбой хранилища после коммита — в
+    журнал Django (`robust`), ответ владельцу обычный. Вне `atomic` файл уходит сразу — держит сканер
+    `test_fb33_s33e1_photo_order.py`."""
+    transaction.on_commit(lambda: delete_stored_image(file_ref), robust=True)
 
 
 # --- Пер-слайд управление галереей на канве (id-keyed) ---------------------------
@@ -200,7 +236,7 @@ def delete_stored_image(file_ref: dict) -> None:
 
 def gallery_replace(images, image_id, uploaded, *, folder="products") -> list:
     """Заменить фото новым файлом В МЕСТЕ (новый FileRef наследует is_primary/sort_order
-    старого, старый файл удаляется из storage):
+    старого, старый файл уходит из storage после коммита — `delete_after_commit`):
       • `image_id` задан и найден → меняем именно этот слайд (📷 на миниатюре);
       • `image_id` пуст → меняем ГЛАВНОЕ фото (📷 на карточке; для одиночного фото —
         честная замена без дубля-миниатюры);
@@ -221,7 +257,7 @@ def gallery_replace(images, image_id, uploaded, *, folder="products") -> list:
     old = images[target]
     new["is_primary"] = old.get("is_primary", target == 0)
     new["sort_order"] = old.get("sort_order", target)
-    delete_stored_image(old)  # не плодить осиротевшие файлы
+    delete_after_commit(old)  # не плодить осиротевшие файлы
     images[target] = new
     return images
 
@@ -235,18 +271,80 @@ def gallery_add(images, uploaded, *, folder="products") -> list:
 
 
 def gallery_remove(images, image_id) -> list:
-    """Удалить фото по id (файл — из storage); если убрали главное — назначить главным
+    """Удалить фото по id (файл — после коммита, `delete_after_commit`); если убрали главное — назначить главным
     первое оставшееся, чтобы галерея не осталась без primary."""
     images = list(images or [])
     kept = []
     for img in images:
         if img.get("id") == image_id:
-            delete_stored_image(img)
+            delete_after_commit(img)
             continue
         kept.append(img)
     if kept and not any(i.get("is_primary") for i in kept):
         kept[0]["is_primary"] = True
     return kept
+
+
+def append_photos(obj, refs, *, limit=None) -> int:
+    """FB-33 33e3: дописать сохранённые фото к `obj.images` → сколько вошло (`limit` — потолок списка).
+
+    Файлы вызывающий сохраняет ДО вызова: долгое хранилище не держит строку. Список — от строки под
+    блокировкой: соседняя вкладка могла его изменить. Блокировка — без ключа (`no_key`): полная ждала бы
+    заказ, который ссылается на строку, а он — её (33-CR). Запись не удалась — новые файлы убираются, не
+    вошедшие в потолок — тоже; `obj` получает записанный список."""
+    if not refs:
+        return 0
+    recorded = False
+    try:
+        with transaction.atomic():
+            rows = type(obj)._default_manager.select_for_update(no_key=True)
+            row = get_object_or_404(rows, pk=obj.pk)
+            images = list(row.images or [])
+            room = len(refs) if limit is None else max(0, limit - len(images))
+            for ref in refs[:room]:
+                has_primary = any(img.get("is_primary") for img in images)
+                primary = not images or (bool(ref.get("is_primary")) and not has_primary)
+                images.append({**ref, "is_primary": primary, "sort_order": len(images)})
+            row.images = images
+            row.save(update_fields=["images", "updated_at"])
+            recorded = True
+    except BaseException:
+        if not recorded:  # обрыв на самом COMMIT: записано или нет — неизвестно, файлы остаются
+            _drop_unused(refs)
+        raise
+    _drop_unused(refs[room:])
+    obj.images = images
+    return len(refs[:room])
+
+
+def _drop_unused(refs) -> None:
+    """Убрать новые файлы, на которые строка не ссылается. Сбой хранилища — в журнал: исходная ошибка
+    не подменяется, прочие файлы убираются."""
+    for ref in refs:
+        try:
+            delete_stored_image(ref)
+        except Exception:  # noqa: BLE001 — S3/сеть: файл останется сиротой
+            logger.exception("new photo %s not removed", ref.get("path"))
+
+
+def fresh_photos(obj) -> None:
+    """FB-33 33e3: список фото — как в базе, под блокировкой строки. Звать в `transaction.atomic()` перед
+    `ModelForm.save`: она пишет все столбцы и вернула бы фото, удалённое, пока форма сохранялась.
+    `no_key` — как в `append_photos`."""
+    if obj._state.adding:
+        return
+    rows = type(obj)._default_manager.select_for_update(no_key=True).filter(pk=obj.pk)
+    for (images,) in rows.values_list("images"):
+        obj.images = images
+
+
+def gallery_primary(images, image_id) -> list:
+    """Сделать фото главным. Фото уже нет (соседняя вкладка удалила) — главным остаётся прежнее."""
+    images = list(images or [])
+    if any(img.get("id") == image_id for img in images):
+        for img in images:
+            img["is_primary"] = img.get("id") == image_id
+    return images
 
 
 def apply_gallery_op(images, *, op, image_id, uploaded, folder) -> list:

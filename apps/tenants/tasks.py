@@ -13,6 +13,7 @@ import logging
 from celery import shared_task
 from django.contrib.auth import get_user_model
 from django.core.mail import send_mail
+from django.db import transaction
 from django_tenants.utils import tenant_context
 
 from apps.core.jobs import idempotent_task
@@ -114,18 +115,29 @@ def provision_quick_logic(tenant_id, email, promo) -> int | None:
                 return None
             promo_obj = form.build()
             images = list(promo.get("images") or [])
-            quick.attach_product(form, promo_obj, images)  # T-8.23d: акция от товара
-            promo_obj.save()
-            # Фото сохранены на публичном хосте, где медиатеки бизнеса нет — вносим
-            # их в неё здесь, в схеме тенанта (CM-4, fail-safe).
             from apps.catalog.images import _register_asset
 
-            for ref in images:
-                _register_asset(ref, "products" if promo_obj.product_id else "promotions")
             try:
-                limits.activate(promo_obj, tenant)
-            except limits.ActivationLimit:
-                pass
+                with transaction.atomic():  # 33b2: товар, акция и активация — вместе или никак
+                    quick.attach_product(form, promo_obj, images)  # T-8.23d: акция от товара
+                    promo_obj.save()
+                    # Фото сохранены на публичном хосте, где медиатеки бизнеса нет — вносим
+                    # их в неё здесь, в схеме тенанта (CM-4, fail-safe).
+                    for ref in images:
+                        _register_asset(ref, "products" if promo_obj.product_id else "promotions")
+                    try:
+                        limits.activate(promo_obj, tenant)
+                    except limits.ActivationLimit:
+                        pass
+            except Exception as exc:
+                if not quick.drop_unpublished(promo_obj, images):
+                    raise
+                # акция записана, ошибка пришла после коммита — владельца вести к ней
+                logger.error(
+                    "quick provisioning: promo %s, error after commit: %s",
+                    promo_obj.pk,
+                    type(exc).__name__,
+                )
         onboarding.mark_complete(tenant, source="quick")
     if first_run:
         from apps.core import owner_login

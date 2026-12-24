@@ -11,8 +11,10 @@ from types import SimpleNamespace
 
 import pytest
 
+from apps.catalog import images
 from apps.core import media_registry
 from apps.core.models import MediaAsset
+from apps.tenants.tests.factories import TenantFactory
 
 pytestmark = pytest.mark.django_db
 
@@ -25,7 +27,7 @@ def _assert_protected(path, tenant=None, monkeypatch=None):
     assert path in media_registry.used_paths(tenant)
     asset = MediaAsset.objects.create(path=path, url=f"/media/{path}")
     if monkeypatch is not None:
-        monkeypatch.setattr(media_registry.default_storage, "delete", lambda p: None)
+        monkeypatch.setattr(images.default_storage, "delete", lambda p: None)
     assert media_registry.delete_unused(asset, tenant) is False
     assert MediaAsset.objects.filter(pk=asset.pk).exists()
 
@@ -37,7 +39,7 @@ def _product():
 
 
 def test_logo_is_used(monkeypatch):
-    tenant = SimpleNamespace(site_config={}, logo_url="/media/logo/abc.webp")
+    tenant = TenantFactory(logo_url="/media/logo/abc.webp")  # 33f: занятость — по строке базы
     _assert_protected("logo/abc.webp", tenant, monkeypatch)
 
 
@@ -123,7 +125,7 @@ def test_delete_unused_refuses_nul_path(monkeypatch):
     """`\x00` в пути — `ValueError` локального хранилища (500 на «Löschen»); NUL в Postgres
     не сохранить, поэтому запись — заглушка."""
     calls = []
-    monkeypatch.setattr(media_registry.default_storage, "exists", lambda p: calls.append(p))
+    monkeypatch.setattr(images.default_storage, "exists", lambda p: calls.append(p))
     for bad in ("a\x00b.jpg", "a\nb.jpg", "a\x7fb.jpg", "a\tb.jpg"):
         asset = SimpleNamespace(path=bad, delete=lambda: calls.append("delete"))
         assert media_registry.delete_unused(asset) is False

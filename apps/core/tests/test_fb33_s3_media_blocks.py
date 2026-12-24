@@ -10,8 +10,10 @@ from types import SimpleNamespace
 
 import pytest
 
+from apps.catalog import images
 from apps.core import media_registry
 from apps.core.models import MediaAsset
+from apps.tenants.tests.factories import TenantFactory
 
 pytestmark = pytest.mark.django_db
 
@@ -42,8 +44,9 @@ def test_page_blocks_photo_is_used():
 def test_delete_unused_refuses_block_photo(tmp_path, settings):
     settings.MEDIA_ROOT = str(tmp_path)
     asset = MediaAsset.objects.create(path="blocks/a.jpg", url="/media/blocks/a.jpg")
-    tenant = _tenant({"home": [{"id": "b1", "key": "image", "data": {"url": asset.url}}]})
-    assert media_registry.delete_unused(asset, tenant) is False
+    blocks = {"home": [{"id": "b1", "key": "image", "data": {"url": asset.url}}]}
+    TenantFactory(site_config={"page_blocks": blocks})  # 33f: занятость — по строке базы
+    assert media_registry.delete_unused(asset) is False
     assert MediaAsset.objects.filter(pk=asset.pk).exists()
 
 
@@ -95,7 +98,7 @@ def test_backfill_ignores_content_page_img():
 
 def test_delete_unused_refuses_traversal_path(monkeypatch):
     calls = []
-    monkeypatch.setattr(media_registry.default_storage, "delete", lambda p: calls.append(p))
+    monkeypatch.setattr(images.default_storage, "delete", lambda p: calls.append(p))
     for bad in ("../x", "/etc/passwd", "a\\..\\b", "https://evil.example/x.jpg"):
         asset = MediaAsset.objects.create(path=bad, url="")
         assert media_registry.delete_unused(asset) is False

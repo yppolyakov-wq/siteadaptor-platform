@@ -589,12 +589,21 @@ ROLLED_BACK = "rolled_back"
 #: следующем деплое
 BUSY = "busy"
 LOCK_TIMEOUT = _cm.LOCK_TIMEOUT
+#: SQLSTATE «deadlock_detected»
+DEADLOCK_DETECTED = "40P01"
 _ATTEMPTS = 3
 
 
 def _lock(model, pk):
     """Строка под блокировкой — `config_migration.lock` (имя здесь: тесты подменяют его)."""
     return _cm.lock(model, pk)
+
+
+def _is_busy(exc) -> bool:
+    """33g: сайт занят — строка ждала дольше `LOCK_TIMEOUT` или блокировки встретились;
+    повтор на следующем деплое. Прочие ошибки базы сюда не входят."""
+    cause = getattr(exc, "__cause__", None)
+    return _cm.is_lock_timeout(exc) or getattr(cause, "sqlstate", None) == DEADLOCK_DETECTED
 
 
 def _object_index(tenant):
@@ -639,7 +648,9 @@ def apply_tenant(tenant, *, dry_run: bool = False) -> Report:
                 written = _write(tenant, before, new, objects=objects)
                 if transaction.get_rollback():  # ошибка БД внутри, пойманная ниже (32-ER)
                     raise DropRolledBack("транзакция помечена к откату")
-        except OperationalError:  # строка занята дольше lock_timeout
+        except OperationalError as exc:
+            if not _is_busy(exc):  # 33g: обрыв, диск, … — «ОШИБКА» и журнал команды
+                raise
             return Report(surfaces={"*": BUSY})
         if written is None:
             continue  # кабинет успел сохранить — считаем заново

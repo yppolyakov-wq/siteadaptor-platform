@@ -20,25 +20,24 @@ def add_unit_photos(unit, uploaded) -> tuple[int, list[str]]:
     """Сохранить фото номера. Первое — обложка, если фото ещё нет.
 
     Возвращает (сохранено, [причина по каждому несохранённому файлу])."""
-    from apps.catalog.images import save_product_image
+    from apps.catalog.images import append_photos, save_product_image
 
     if not uploaded:
         return 0, []
-    images = list(unit.images or [])
+    before = len(unit.images or [])
+    refs: list[dict] = []
     failed: list[str] = []
     files = list(uploaded)
     if len(files) > MAX_PER_UPLOAD:
         failed.append(_("Höchstens %(n)s Fotos auf einmal.") % {"n": MAX_PER_UPLOAD})
         files = files[:MAX_PER_UPLOAD]
-    saved = 0
+    full = _("Höchstens %(n)s Fotos je Zimmer.") % {"n": MAX_PER_UNIT}
     for f in files:
-        if len(images) >= MAX_PER_UNIT:
-            failed.append(_("Höchstens %(n)s Fotos je Zimmer.") % {"n": MAX_PER_UNIT})
+        if before + len(refs) >= MAX_PER_UNIT:
+            failed.append(full)
             break
         try:
-            ref = save_product_image(
-                f, is_primary=not images, sort_order=len(images), folder="stays"
-            )
+            refs.append(save_product_image(f, folder="stays"))
         except ValidationError as exc:
             failed.append(f"{getattr(f, 'name', '')}: {' '.join(exc.messages)}")
             continue
@@ -49,9 +48,7 @@ def add_unit_photos(unit, uploaded) -> tuple[int, list[str]]:
                 % {"name": getattr(f, "name", "")}
             )
             continue
-        images.append(ref)
-        saved += 1
-    if saved:
-        unit.images = images
-        unit.save(update_fields=["images", "updated_at"])
+    saved = append_photos(unit, refs, limit=MAX_PER_UNIT)
+    if saved < len(refs) and full not in failed:  # место заняла соседняя вкладка
+        failed.append(full)
     return saved, failed
