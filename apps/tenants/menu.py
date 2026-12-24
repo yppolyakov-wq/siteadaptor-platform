@@ -219,6 +219,7 @@ def _category_item(cat) -> dict:
     url = _reverse_args("storefront-category", cat.slug)
     return {
         "label": cat.get_i18n("name"),
+        "slug": cat.slug,
         "url": url,
         "icon": cat.icon or "",
         "image": cat.image_url,
@@ -293,6 +294,7 @@ def _category_children(tenant, parent_slug: str, nested: bool = False):
         out.append(
             {
                 "label": cat.get_i18n("name"),
+                "slug": cat.slug,
                 "url": url,
                 "icon": cat.icon or "",
                 "image": cat.image_url,
@@ -664,14 +666,18 @@ def _node_label(node: dict) -> str:
     return explicit or gettext(node["label"])
 
 
-def _resolve(tenant, node: dict, depth: int = 1, *, actions: bool = False):
+def _resolve(tenant, node: dict, depth: int = 1, *, actions: bool = False, panel: bool = False):
     if not node.get("enabled", True):
         return None
     # FB-30.14 (ревью): пункт-функция живёт только в нижней панели — в шапке и подвале
     # «открыть меню» вело бы в само меню; узел из импорта/правки конфига там пропускаем.
     if node.get("type") == "action" and not actions:
         return None
-    children = [c for c in (_resolve(tenant, k, depth + 1) for k in node.get("children", [])) if c]
+    children = [
+        c
+        for c in (_resolve(tenant, k, depth + 1, panel=panel) for k in node.get("children", []))
+        if c
+    ]
     # FB-23a: авто-подкатегории — у узла «Kategorien» всегда, у пункта-категории по
     # переключателю `auto`; 3-й уровень, только если до него хватает глубины.
     # 3-й уровень авто-категорий нужен только панелям «Mega»/«Spalten» — прочим меню
@@ -687,6 +693,14 @@ def _resolve(tenant, node: dict, depth: int = 1, *, actions: bool = False):
         # «картинками по наборам и категориям».
         if node.get("with_combos"):
             children = children + _combo_children(tenant, node["target"])
+    # FB-34.3: в панели раздел «Sortiment» без своих подпунктов показывает живые категории.
+    if (
+        panel
+        and not children
+        and (node["type"], node.get("target")) == ("archetype", "catalog")
+        and not _hidden_by_profile(tenant, node)
+    ):
+        children = _category_children(tenant, "")
     url = _node_url(tenant, node)
     if url is None and not children:
         return None
@@ -707,6 +721,8 @@ def _resolve(tenant, node: dict, depth: int = 1, *, actions: bool = False):
         out["desc"] = node["desc"]
     if node["type"] == "action":
         out["action"] = node["target"]
+    if panel and node["type"] == "category":
+        out["slug"] = node["target"]
     if depth == 1:
         out["layout"] = node.get("layout") or ("tiles" if out["has_images"] else "list")
     return out
@@ -721,13 +737,86 @@ def _menus_of(tenant, cfg=None) -> dict:
     return siteconfig.normalize(tenant.site_config)["menus"]
 
 
-def resolve_menu(tenant, side: str, cfg=None) -> list[dict]:
-    """Готовое дерево пунктов для стороны меню ('top' | 'bottom')."""
+def resolve_menu(tenant, side: str, cfg=None, *, panel: bool = False) -> list[dict]:
+    """Готовое дерево пунктов для стороны меню ('top' | 'bottom'); `panel` — для вида
+    шапки «Menü-Knopf»: с числами товаров у категорий."""
     side_cfg = _menus_of(tenant, cfg).get(side, {})
     items = side_cfg.get("items", [])
     if side == "top" and _derived_home_is_duplicate(tenant, cfg):
         items = [n for n in items if (n.get("type"), n.get("target")) not in LITE_DERIVED_SKIP]
-    return [r for r in (_resolve(tenant, n, actions=side == "bottom") for n in items) if r]
+    out = [
+        r for r in (_resolve(tenant, n, actions=side == "bottom", panel=panel) for n in items) if r
+    ]
+    return _with_counts(tenant, out) if panel else out
+
+
+#: FB-34.3: разделов в строке рядом с кнопкой (инструкция владельца: 4–6), остальные — в панели.
+PANEL_ROW_MAX = 6
+
+
+def _with_counts(tenant, items: list[dict]) -> list[dict]:
+    """Число товаров у каждой категории дерева — двумя запросами на всё меню. Узлы копируем:
+    дети категорий лежат в мемо тенанта."""
+    from apps.catalog.wegweiser import branch_counts
+
+    def _has(nodes):
+        return any(n.get("slug") or _has(n["children"]) for n in nodes)
+
+    if not _has(items):
+        return items
+    # Мемо — на тенанте запроса, как у категорий: меню рисуется и в вложенных рендерах.
+    counts = getattr(tenant, "_menu_counts_memo", None)
+    if counts is None:
+        counts = tenant._menu_counts_memo = branch_counts()
+
+    def _copy(node):
+        out = {**node, "children": [_copy(c) for c in node["children"]]}
+        if node.get("slug"):
+            out["count"] = counts.get(node["slug"], 0)
+        return out
+
+    return [_copy(n) for n in items]
+
+
+def mark_current(items: list[dict], full_path: str) -> list[dict]:
+    """Раздел, в котором находится страница `full_path` (`request.get_full_path()`): "page" — она
+    сама, "true" — внутри него. Якорь (`/#faq`) разделом не бывает, адрес с `?` — только целиком.
+
+    Побеждает самый точный адрес: на `/sortiment/licht/` это «Licht», а не «Sortiment»."""
+
+    path = full_path.split("?")[0]
+
+    def _own(node):
+        url = node.get("url") or ""
+        if "#" in url:
+            return 0
+        inside = len(url) > 1 and "?" not in url and path.startswith(url.rstrip("/") + "/")
+        return len(url) if url in (path, full_path) or inside else 0
+
+    def _score(node):
+        return max([_own(node), *(_score(c) for c in node["children"])])
+
+    scores = [_score(i) for i in items]
+    best = max(scores, default=0)
+    # поровну (раздел и чужой подпункт с тем же адресом) — текущий тот, чей адрес свой
+    own = [i for i, n in enumerate(items) if best and _own(n) == best]
+    at = own[0] if own else (scores.index(best) if best else -1)
+    return [
+        {
+            **n,
+            "current": ("page" if n.get("url") in (path, full_path) else "true") if i == at else "",
+        }
+        for i, n in enumerate(items)
+    ]
+
+
+def panel_row(items: list[dict]) -> list[dict]:
+    """Строка разделов: первые `PANEL_ROW_MAX`; текущий раздел в ней всегда."""
+    row = items[:PANEL_ROW_MAX]
+    current = next((i for i in items if i.get("current")), None)
+    if current is not None and current not in row:
+        row = [*row[:-1], current]
+    return row
 
 
 #: Пункты автоменю, которых нет в шапке лёгкой витрины (своё меню владелец не собирал):

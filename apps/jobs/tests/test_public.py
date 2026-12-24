@@ -1,6 +1,8 @@
 """G6 / F3: публичная заявка /anfrage/ + публичное Angebot /angebot/<token>/
 (онлайн-принятие/отклонение) + письмо клиенту со сметой."""
 
+import re
+
 import pytest
 from django.contrib.messages.middleware import MessageMiddleware
 from django.contrib.sessions.middleware import SessionMiddleware
@@ -384,6 +386,16 @@ def test_angebot_renders_with_lines():
     job = _quoted_job()
     body = public_views.angebot(_req(), token=job.public_token).content.decode()
     assert job.reference_code in body and "Arbeit" in body
+
+
+def test_angebot_price_cells_stay_on_one_line():
+    """FB-34.1: на телефоне «€» не отрывается от цены, количество не слипается с ней."""
+    job = _quoted_job()
+    path = f"/angebot/{job.public_token}/"
+    body = public_views.angebot(_req(path=path), token=job.public_token).content.decode()
+    cells = re.findall(r'<t[dh][^>]*class="([^"]*text-right[^"]*)"', body)
+    assert len(cells) >= 4
+    assert all("whitespace-nowrap" in c and "pl-3" in c for c in cells)
 
 
 def test_angebot_accept():

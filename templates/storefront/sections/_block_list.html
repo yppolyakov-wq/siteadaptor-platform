@@ -26,12 +26,12 @@ LB-3: `id="lb-<id блока>"` — цель чипа Sprungleiste страни�
 секции, а не на обёртке блока: у обёртки `display:contents` нет бокса, и прокрутка к
 ней не работает. «Demnächst» — карточки-превью (preview) без счётчика и покупки.
 На странице (тег page_blocks кладёт pb_page_key) блок идёт во всю ширину колонки
-страницы — свой контейнер `max-w-5xl` нужен только главной, где у секций нет общего;
+страницы — своего контейнера у блока нет: ширину даёт страница или обёртка `_section_block`;
 на листинге он сужал блоки относительно шапки и сетки самой страницы.{% endcomment %}
 {% load sellable_ui %}{% list_block block as lb %}
 {% if lb.items %}
 <section{% if block_id %} id="lb-{{ block_id }}"{% endif %} class="my-8 scroll-mt-28" data-sf-list="{{ lb.source }}"{% if lb.type %} data-sf-promo-type="{{ lb.type }}"{% endif %}>
-  <div class="{% if not pb_page_key %}max-w-5xl mx-auto px-4{% endif %}">
+  <div>
     <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 mb-4">
       <h2 class="text-xl md:text-2xl font-bold">{{ lb.label }}</h2>
       {% if lb.price_list %}{% include "storefront/_price_view_toggle.html" with pl_style=lb.style plv_key="lb-"|add:block_id %}{% endif %}
@@ -77,7 +77,7 @@ LB-3: `id="lb-<id блока>"` — цель чипа Sprungleiste страни�
 </section>
 {% elif is_preview %}
 <section class="my-8" data-sf-list="{{ lb.source }}">
-  <div class="{% if not pb_page_key %}max-w-5xl mx-auto px-4{% endif %}">
+  <div>
     <p class="rounded-2xl border border-dashed border-gray-300 p-6 text-sm text-gray-400">{% trans "Hier erscheint die Liste — sobald etwas zu den Einstellungen des Blocks passt." %}</p>
   </div>
 </section>

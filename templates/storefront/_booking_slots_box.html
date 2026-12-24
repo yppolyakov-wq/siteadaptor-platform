@@ -17,12 +17,12 @@
 {% endif %}
 {% comment %}SP-1 (фидбэк 2026-11-02 «выбор даты слева»): на lg+ календарь — левая колонка
 (липкая), день/времена/форма — правая; на телефоне по-прежнему друг под другом.{% endcomment %}
-<div class="lg:grid lg:grid-cols-[22rem_minmax(0,1fr)] lg:gap-10 lg:items-start max-w-6xl mx-auto" data-slots-layout>
-<div class="lg:sticky lg:top-24" data-slots-calendar>
-{% include "storefront/_booking_calendar.html" %}
+<div class="lg:grid lg:grid-cols-[minmax(0,32rem)_minmax(0,32rem)] lg:gap-10 lg:items-start lg:justify-center" data-slots-layout>
+<div class="w-full max-w-sm mx-auto lg:max-w-none lg:sticky lg:top-24" data-slots-calendar>
+{% include "storefront/_booking_calendar.html" with cal_wide=True %}
 </div>
 <div class="min-w-0" data-slots-day>
-<div class="flex items-center justify-between mb-4 max-w-md mx-auto lg:max-w-none lg:mx-0">
+<div class="flex items-center justify-between mb-4 max-w-sm mx-auto lg:max-w-none">
   {% if prev_day %}
     <a href="?tag={{ prev_day|date:'Y-m-d' }}{{ cal_qs }}{{ embed_qs }}" class="inline-flex min-h-[24px] items-center hover:underline text-sm" style="color: var(--accent);">← {{ prev_day|date:"D d.m." }}</a>
   {% else %}<span></span>{% endif %}
@@ -34,10 +34,10 @@
 
 {% if slots %}
 {% if group %}<p class="text-sm text-gray-500 mb-2">{% trans "Group course — pick a time, free spots are shown." %}</p>{% endif %}
-<div class="flex flex-wrap gap-2 mb-6 max-w-xl mx-auto lg:max-w-none lg:mx-0">
+<div class="grid {% if group %}grid-cols-2 sm:grid-cols-3{% else %}grid-cols-4 sm:grid-cols-5{% endif %} gap-2 mb-6 max-w-sm mx-auto lg:max-w-none" data-slot-grid>
   {% for start, end, spots in slots %}
     <a href="?tag={{ day|date:'Y-m-d' }}&slot={{ start.isoformat|urlencode }}{{ cal_qs }}{{ embed_qs }}"
-       class="px-4 py-2 rounded-lg text-sm font-medium border
+       class="px-2 py-2.5 text-center rounded-lg text-sm font-medium border
               {% if selected and selected.0 == start %}text-white border-transparent{% else %}bg-white border-gray-300 hover:border-gray-400{% endif %}"
        {% if selected and selected.0 == start %}style="background: var(--accent);" aria-current="true"{% endif %}>
       {{ start|time:"H:i" }}{% if group %} <span class="text-xs opacity-75">· {% blocktrans count n=spots %}{{ n }} spot{% plural %}{{ n }} spots{% endblocktrans %}</span>{% endif %}
@@ -45,11 +45,11 @@
   {% endfor %}
 </div>
 {% else %}
-<p class="text-gray-500 mb-6">{% trans "No free slots on this day — try another date." %}</p>
+<p class="text-gray-500 mb-6 max-w-sm mx-auto lg:max-w-none">{% trans "No free slots on this day — try another date." %}</p>
 {% endif %}
 
 {% if selected %}
-<form method="post" action="{% if book_url %}{{ book_url }}{% else %}{% url 'storefront-termin-book' resource.pk %}{% endif %}" class="bg-white rounded-2xl shadow-sm p-6 space-y-4 max-w-xl mx-auto lg:max-w-2xl lg:mx-0">
+<form method="post" action="{% if book_url %}{{ book_url }}{% else %}{% url 'storefront-termin-book' resource.pk %}{% endif %}" class="bg-white rounded-2xl shadow-sm p-6 space-y-4 max-w-xl mx-auto lg:max-w-none">
   {% csrf_token %}{% portal_attribution_fields %}
   {% if embed %}<input type="hidden" name="embed" value="1">{% endif %}
   <h2 class="font-semibold">{{ day|date:"d.m.Y" }} · {{ selected.0|time:"H:i" }}–{{ selected.1|time:"H:i" }}</h2>
@@ -109,7 +109,7 @@
   {% include "storefront/_privacy_note.html" %}
 </form>
 {% elif slots %}
-<p class="text-sm text-gray-400">{% trans "Pick a time to continue." %}</p>
+<p class="text-sm text-gray-400 max-w-sm mx-auto lg:max-w-none">{% trans "Pick a time to continue." %}</p>
 {% endif %}
 </div>
 </div>

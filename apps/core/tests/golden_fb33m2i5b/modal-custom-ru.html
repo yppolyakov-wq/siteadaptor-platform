@@ -9,9 +9,10 @@
       <h2 class="text-xl font-bold pr-10">Запрос без обязательств</h2>
       <p class="text-sm text-gray-500 mt-1">Мы вернёмся с предложением — бесплатно и без обязательств.</p>
     </div>
-<form method="post" action="/anfrage/" enctype="multipart/form-data" class="bg-white rounded-2xl shadow-sm p-6 space-y-4 max-w-2xl mx-auto">
+<form method="post" action="/anfrage/" enctype="multipart/form-data" class="sf-lane bg-white rounded-2xl shadow-sm p-6 space-y-4">
   <input type="hidden" name="csrfmiddlewaretoken" value="X">
   <input type="text" name="website" tabindex="-1" autocomplete="off" class="hidden" aria-hidden="true">
+  <p class="text-sm text-gray-700" data-required-legend>Поля, отмеченные *, обязательны.</p>
   <div>
     <label class="block text-sm font-medium mb-1" for="id_title">Что вам нужно?<span aria-hidden="true"> *</span><span class="sr-only"> (Обязательное поле)</span></label>
     <input id="id_title" name="title" type="text" required value="" placeholder="например, покрасить две комнаты" class="w-full rounded-lg border border-gray-300 px-3 py-2">

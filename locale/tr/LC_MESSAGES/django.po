@@ -22197,6 +22197,10 @@ msgstr "Dar sütun"
 msgid "Wie bisher"
 msgstr "Öncekiyle aynı"
 
+#: apps/core/page_settings.py
+msgid "Wie Seite"
+msgstr "Sayfa ile aynı"
+
 #: apps/core/views.py
 msgid "Auf der Website erreichbar"
 msgstr "Web sitesinden erişilebilir"
@@ -32110,6 +32114,9 @@ msgid "Seitenbreite"
 msgstr "Sayfa genişliği"
 
 #: templates/tenant/design.html
+msgid "Sehr breit (1760 px)"
+msgstr "Çok geniş (1760 px)"
+
 msgid "Breit (1536 px)"
 msgstr "Geniş (1536 px)"
 
@@ -41868,3 +41875,18 @@ msgid "%(n)s Minute"
 msgid_plural "%(n)s Minuten"
 msgstr[0] "%(n)s dakika"
 msgstr[1] "%(n)s dakika"
+
+#. FB-34 — граница стопки (в интерфейс не выводится)
+msgid "fb33-stack-anchor-fb34"
+msgstr "fb33-stack-anchor-fb34"
+
+#: templates/tenant/site_menu.html
+msgid "Menü-Knopf"
+msgstr "Menü düğmesi"
+
+#: templates/storefront/menu/_drawer.html
+#, python-format
+msgid "%(n)s Artikel"
+msgid_plural "%(n)s Artikel"
+msgstr[0] "%(n)s ürün"
+msgstr[1] "%(n)s ürün"

@@ -10,6 +10,7 @@ import re
 import secrets
 import time
 import zlib
+from decimal import Decimal
 
 import stripe
 from django import forms
@@ -775,7 +776,7 @@ def angebot(request, token):
             else "",
             "can_withdraw": withdrawal.can_withdraw(job),
             "withdrawal_deadline": withdrawal.deadline(job),
-            "deposit_eur": f"{job.deposit_cents / 100:.2f}".replace(".", ","),
+            "deposit_eur": Decimal(job.deposit_cents) / 100,
             # B1.6: инпут кода — только в простом accept-пути (без Anzahlung-Checkout).
             "voucher_allowed": job.gross > 0
             and not (

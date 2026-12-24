@@ -3,7 +3,7 @@
 {% block title %}{% trans "Order status" %} {{ job.reference_code }} — {{ request.tenant.name }}{% endblock %}
 
 {% block content %}
-<div class="max-w-xl mx-auto">
+<div>
   <a href="{% url 'storefront-anfrage' %}" class="text-sm text-gray-500 hover:underline">← {% trans "New request" %}</a>
   <h1 class="text-2xl md:text-3xl font-bold mt-1 mb-1">{% trans "Order status" %}</h1>
   <p class="text-gray-500 mb-6">{{ job.title }} · {% trans "Order no." %} {{ job.reference_code }}</p>
@@ -14,7 +14,7 @@
     <p class="font-medium text-gray-700">{{ status_label }}</p>
   </div>
   {% else %}
-  <ol class="bg-white rounded-2xl shadow-sm p-6 space-y-4">
+  <ol class="sf-lane bg-white rounded-2xl shadow-sm p-6 space-y-4">
     {% for s in steps %}
     <li class="flex items-center gap-3">
       <span class="flex-shrink-0 w-7 h-7 rounded-full flex items-center justify-center text-sm font-bold
@@ -31,7 +31,7 @@
   {% if protocol %}
   {% comment %}KA-12 A-5: акт сдачи-приёмки — пункты, заметки, фото «Nachher» и
   онлайн-подтверждение (один раз; статус заявки не меняется).{% endcomment %}
-  <section class="mt-6 bg-white rounded-2xl shadow-sm p-6" data-job-protocol>
+  <section class="sf-lane mt-6 bg-white rounded-2xl shadow-sm p-6" data-job-protocol>
     <h2 class="text-lg font-semibold">{% trans "Abnahmeprotokoll" %}</h2>
     <p class="text-sm text-gray-500">{{ protocol.date|date:"SHORT_DATE_FORMAT" }}</p>
     {% if protocol.items %}

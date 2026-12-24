@@ -337,11 +337,11 @@ def test_window_link_to_settings_respects_the_settings_right():
 
 
 def test_card_block_wrapper_is_the_contained_box_of_the_neighbours():
-    """MEDIUM (ревью): обёртка как у соседних C-блоков (`_block_text.html`) — контейнер ширины
-    с полями, без вложенного безымянного `<section>`."""
+    """MEDIUM (ревью): обёртка как у соседних C-блоков (`_block_text.html`) — `cb-box`
+    без своей ширины (FB-34.1: её даёт страница), без вложенного безымянного `<section>`."""
     tenant = _tenant(address="Hauptstr. 1", contact_phone="0212 1")
     html = _render(tenant, _BLOCK)
-    assert "max-w-3xl mx-auto px-4" in html
+    assert '<div class="my-8 cb-box">' in html and "max-w-" not in html
     assert html.count("<section") == 1  # только сама карточка — без безымянной обёртки
 
 

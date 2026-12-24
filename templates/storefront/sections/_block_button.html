@@ -1,7 +1,7 @@
 {# D.2 C-блок: CTA-кнопка по центру. Пусто → ничего. #}
 {% load siteui %}
 {% if block.label and block.url %}
-<div class="cb-box my-8 text-center max-w-3xl mx-auto">
+<div class="cb-box my-8 text-center">
   {% comment %}target=_top: ссылка может вести на ВНЕШНИЙ сайт; внутри канвы редактора (iframe)
   без него внешний URL грузится в кадр и ловит X-Frame-Options: DENY → chrome-error.
   На обычной витрине (не в кадре) _top === переход в том же окне — поведение не меняется.{% endcomment %}

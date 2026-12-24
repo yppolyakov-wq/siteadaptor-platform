@@ -169,3 +169,25 @@ def said(transcript: str, word: str) -> bool | None:
         and not re.search(r"^\s*нет\b", _norm(a))
         for q, a in value
     )
+
+
+#: T-71 (владелец, 2026-12-23): задача на анализ или проверку. Обычное «и проверь» в задании на код — не она.
+_ANALYSIS = re.compile(
+    r"(?<!без )\b(анализ\w*|проанализируй\w*|аудит\w*)\b|\b(полн\w+|провести|проведи) (\w+ )?проверк\w+"
+)
+
+
+def analysis_task(transcript: str) -> bool:
+    """Просил ли владелец в ЭТОЙ сессии анализ или проверку — по всем его сообщениям, не по последнему:
+    задача не кончается от его следующей реплики. Журнал не прочитать — False (потолок действует)."""
+    if not transcript:
+        return False
+    try:
+        with pathlib.Path(transcript).open(encoding="utf-8", errors="replace") as fh:
+            for line in fh:
+                found = _owner_row(line)
+                if found and found[0] == "text" and _ANALYSIS.search(_norm(found[1])):
+                    return True
+    except OSError:
+        return False
+    return False

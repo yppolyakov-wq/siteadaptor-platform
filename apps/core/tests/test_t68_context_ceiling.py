@@ -56,6 +56,12 @@ def _edit(path):
     return {"tool_name": "Edit", "tool_input": {"file_path": path}}
 
 
+@pytest.fixture(autouse=True)
+def _ceilings_on(monkeypatch):
+    """T-72: по слову владельца потолки сессий выключены; здесь проверяется механизм, когда он включён."""
+    monkeypatch.setenv("SA_SESSION_CEILINGS", "1")
+
+
 @pytest.fixture
 def child(monkeypatch):
     monkeypatch.setenv("CLAUDE_CODE_CHILD_SESSION", "1")

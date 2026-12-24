@@ -22,7 +22,7 @@ AggregateRating из отзывов — из контракта sellable, на �
 {% comment %}STU-15b: РАСКЛАДКА страницы детали ("" | tabs | breit). Разметка одна
 на все раскладки — «breit» задаёт каскад в app.css (кадр во всю ширину, тело шире),
 «tabs» собирает секции тела вкладками в самих наследниках.{% endcomment %}
-<div class="max-w-5xl mx-auto" data-stu-area="detail"{% if detail_layout %} data-detail-layout="{{ detail_layout }}"{% endif %}>
+<div data-stu-area="detail"{% if detail_layout %} data-detail-layout="{{ detail_layout }}"{% endif %}>
   {% block detail_back %}{% endblock %}
 
   {# Первый экран: галерея слева + sticky-карточка справа #}
@@ -34,11 +34,11 @@ AggregateRating из отзывов — из контракта sellable, на �
     <div class="lg:sticky lg:top-20">{% block detail_aside %}{% endblock %}</div>
   </div>
 
-  {% comment %}Тело — читаемая ширина, ВЫРОВНЕННАЯ по левому краю галереи.
+  {% comment %}FB-34: тело и каркас — в ширину сайта, края по шапке. Прежде: тело ВЫРОВНЕНО по левому краю галереи.
   Фидбэк владельца 2026-07-31 («описание съехало»): `mx-auto` центрировал блок
   внутри обёртки max-w-5xl, из-за чего описание начиналось на 128 px правее
   фотографии над ним и выглядело сдвинутым.{% endcomment %}
-  <div class="max-w-3xl">{% block detail_body %}{% endblock %}</div>
+  <div>{% block detail_body %}{% endblock %}</div>
 
   {# Полноширинные блоки (похожие товары и т. п.) #}
   {% block detail_wide %}{% endblock %}

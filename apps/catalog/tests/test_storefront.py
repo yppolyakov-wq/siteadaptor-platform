@@ -344,7 +344,8 @@ def test_product_detail_uses_unified_scaffold():
     body = public_views.product_detail(
         _req(f"/sortiment/{product.pk}/"), pk=product.pk
     ).content.decode()
-    assert "max-w-5xl" in body  # каркас detail.html
+    # каркас detail.html; свой предел ширины снят (FB-34.1), края даёт страница
+    assert 'data-stu-area="detail"' in body and "max-w-5xl" not in body
     assert "lg:sticky" in body and "lg:grid-cols-2" in body
 
 

@@ -146,7 +146,7 @@
      На публичной витрине атрибут инертен (его читает только редактор).{% endcomment %}
   <header data-sf-section="header" class="{% if storefront_nav_sticky %}sticky top-0 {% endif %}z-20 bg-white/90 backdrop-blur border-b border-gray-100">
     {% if style == 'centered' %}
-    <div class="{{ storefront_page_width|default:'max-w-none' }} mx-auto px-4 py-2 flex items-center flex-col gap-1">
+    <div class="{{ storefront_page_width|default:'max-w-screen-2xl' }} mx-auto px-4 py-2 flex items-center flex-col gap-1">
       <div class="w-full flex items-center justify-between sm:justify-center">
         {% include "storefront/_header_logo.html" %}
         <div class="flex items-center gap-2">{% include "storefront/_header_icons.html" %}</div>
@@ -156,9 +156,21 @@
         {% include "storefront/_header_nav.html" %}
       </nav>
     </div>
+    {% elif style == 'panel' %}
+    {% comment %}FB-34.3 (инструкция владельца, §6.3): кнопка с фоном слева, рядом строка главных
+    разделов; на телефоне строка уходит под шапку и листается. Панель — `menu/_drawer.html`.{% endcomment %}
+    <div class="{{ storefront_page_width|default:'max-w-screen-2xl' }} mx-auto px-4 pt-1.5 lg:py-2 flex flex-wrap items-center gap-x-3">
+      <a href="#sf-menu" id="sf-menu-open" data-sf-menu-open class="shrink-0 inline-flex items-center justify-center gap-2 min-h-[44px] min-w-[44px] px-3 sm:px-4 rounded-lg text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-900" style="background: var(--accent); color: var(--accent-ink, #fff)">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+        <span class="max-sm:sr-only">{% trans "Menu" %}</span>
+      </a>
+      <div class="flex-1 min-w-0 lg:flex-none">{% include "storefront/_header_logo.html" %}</div>
+      {% include "storefront/menu/_row.html" %}
+      <div class="flex items-center gap-1 sm:gap-2 shrink-0 ml-auto max-sm:[&>#sf-theme-toggle]:hidden [&>a]:min-w-[44px] [&>a]:min-h-[44px] [&>button]:min-w-[44px] [&>button]:min-h-[44px] [&_summary]:min-h-[44px]">{% include "storefront/_header_icons.html" %}</div>
+    </div>
     {% else %}
     {# NAV-v2 (референс UniTheme): classic/minimal — «лого | меню | иконки» одной строкой. #}
-    <div class="{{ storefront_page_width|default:'max-w-none' }} mx-auto px-4 {% if storefront_logo_size == 'xl' %}h-16 sm:h-20{% elif storefront_logo_size == 'l' %}h-14 sm:h-16{% else %}h-14{% endif %} flex items-center gap-2">
+    <div class="{{ storefront_page_width|default:'max-w-screen-2xl' }} mx-auto px-4 {% if storefront_logo_size == 'xl' %}h-16 sm:h-20{% elif storefront_logo_size == 'l' %}h-14 sm:h-16{% else %}h-14{% endif %} flex items-center gap-2">
       {% include "storefront/_header_logo.html" %}
       <nav id="sf-nav-desktop" class="text-sm {% if style == 'minimal' %}hidden{% else %}hidden sm:flex{% endif %} items-center gap-1 flex-1 min-w-0 overflow-hidden hover:overflow-visible focus-within:overflow-visible px-2">
         {% include "storefront/_header_nav.html" %}
@@ -169,7 +181,7 @@
     {% comment %}Раскрывающееся меню (мобильный + minimal-десктоп). FB-23b: аккордеон на
     3 уровня (<details> — без JS), иконки пунктов; ссылка самого раздела — первой строкой
     внутри («Alles in …»), чтобы раздел с подменю оставался кликабельным.{% endcomment %}
-    <nav id="sf-nav-mobile" class="hidden border-t border-gray-100 px-4 py-2 {% if style != 'minimal' %}sm:hidden{% endif %}">
+    {% if style != 'panel' %}<nav id="sf-nav-mobile" class="hidden border-t border-gray-100 px-4 py-2 {% if style != 'minimal' %}sm:hidden{% endif %}">
       {% for item in storefront_menu %}
         {% if item.children %}
         <details class="group/m border-b border-gray-50 last:border-0" data-menu-acc>
@@ -196,9 +208,9 @@
           <a href="{{ item.url }}" class="flex items-center gap-2 py-2 text-gray-700 hover:text-gray-900 font-medium">{% include "storefront/menu/_icon.html" with node=item %}{{ item.label }}</a>
         {% endif %}
       {% endfor %}
-    </nav>
+    </nav>{% endif %}
   </header>
-  {% include "storefront/menu/_strip.html" %}
+  {% if style == 'panel' %}{% include "storefront/menu/_drawer.html" %}{% else %}{% include "storefront/menu/_strip.html" %}{% endif %}
   {% endwith %}
   <script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
   (function () {
@@ -328,7 +340,7 @@
 
   {% include "storefront/_demo_banner.html" %}
   {% holiday_banner %}
-  <main class="flex-1 w-full {{ storefront_page_width|default:'max-w-none' }} mx-auto px-4 py-6 md:py-10">
+  <main class="flex-1 w-full {{ storefront_page_width|default:'max-w-screen-2xl' }} mx-auto px-4 py-6 md:py-10">
     {% block flash_messages %}{% if messages %}
       {% for m in messages %}
         <div role="{% if m.tags == 'error' %}alert{% else %}status{% endif %}" class="mb-4 rounded-xl px-4 py-3 text-sm {% if m.tags == 'error' %}bg-red-50 text-red-700{% else %}bg-green-50 text-green-800{% endif %}">{{ m }}</div>
@@ -341,7 +353,7 @@
   <footer data-sf-section="footer" class="border-t border-gray-100 bg-white">
     {% comment %}MA-L: data-sf-footer-inner — нижний запас на телефоне под плавающие кнопки и
     панель покупки задаёт app.css (иначе они закрывали ссылки права).{% endcomment %}
-    <div class="{{ storefront_page_width|default:'max-w-none' }} mx-auto px-4 py-6 text-xs text-gray-500 space-y-3" data-sf-footer-inner>
+    <div class="{{ storefront_page_width|default:'max-w-screen-2xl' }} mx-auto px-4 py-6 text-xs text-gray-500 space-y-3" data-sf-footer-inner>
       {% comment %}FB-23d: колонки ссылок из «Website › Menü › Fußzeile»; без колонок блока нет
       (подвал прежний). Правовая строка ниже остаётся всегда (Impressum — обязателен).{% endcomment %}
       {% if storefront_footer_menu %}

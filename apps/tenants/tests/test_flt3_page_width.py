@@ -20,11 +20,11 @@ def test_page_width_is_presence_minimal(raw, kept):
 
 
 def test_width_classes():
-    # M21.5 (решение владельца 2026-11-10): по умолчанию — на всю ширину у всех сайтов
-    assert siteconfig.PAGE_WIDTH_CLASSES[""] == "max-w-none"
-    assert siteconfig.PAGE_WIDTH_CLASSES["wide"] == "max-w-screen-2xl"  # прежние 1536 px
+    # FB-34 (владелец, 2026-12-23): 1536 px по умолчанию, на весь экран не растягиваем
+    assert siteconfig.PAGE_WIDTH_CLASSES[""] == "max-w-screen-2xl"
+    assert siteconfig.PAGE_WIDTH_CLASSES["wide"] == "max-w-screen-2xl"
     assert siteconfig.PAGE_WIDTH_CLASSES["normal"] == "max-w-7xl"
-    assert siteconfig.PAGE_WIDTH_CLASSES["full"] == "max-w-none"
+    assert siteconfig.PAGE_WIDTH_CLASSES["full"] == "max-w-[1760px]"
 
 
 def test_base_template_has_no_fixed_width_left():
@@ -32,4 +32,4 @@ def test_base_template_has_no_fixed_width_left():
 
     html = (Path(__file__).resolve().parents[3] / "templates/storefront/_base.html").read_text()
     assert "max-w-7xl" not in html
-    assert html.count("storefront_page_width") == 4  # верх шапки (2 вида), main, подвал
+    assert html.count("storefront_page_width") == 5  # верх шапки (3 вида, FB-34.3), main, подвал

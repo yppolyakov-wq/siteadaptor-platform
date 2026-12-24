@@ -1,0 +1,10 @@
+{% load i18n %}{% comment %}FB-34.3: строка главных разделов вида «Menü-Knopf». С lg — в шапке рядом с кнопкой
+(не поместившиеся прячет скрипт `_drawer.html`, они есть в панели); уже — листается под шапкой.
+Раздел без своей ссылки открывает панель на себе.{% endcomment %}
+<nav aria-label="{% trans "Hauptmenü" %}" data-sf-menu-row class="order-last lg:order-none basis-full lg:basis-0 grow min-w-0 -mx-4 px-4 mt-1.5 lg:m-0 lg:px-1 border-t border-gray-100 lg:border-0 overflow-x-auto lg:overflow-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+  <ul class="flex items-center gap-1 text-sm max-lg:-ml-3">
+    {% for item in storefront_menu_row %}
+    <li class="shrink-0"><a href="{{ item.url|default:'#sf-menu' }}"{% if not item.url %} data-sf-menu-open="{{ item.label }}"{% endif %}{% if item.current %} aria-current="{{ item.current }}"{% endif %} class="inline-flex min-h-[44px] items-center gap-1.5 whitespace-nowrap px-3 font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-gray-900 {% if item.current %}text-gray-900 font-semibold shadow-[inset_0_-3px_0_var(--accent-text,var(--accent))]{% else %}text-gray-700 hover:text-gray-900 hover:shadow-[inset_0_-3px_0_#d1d5db]{% endif %}">{{ item.label }}</a></li>
+    {% endfor %}
+  </ul>
+</nav>

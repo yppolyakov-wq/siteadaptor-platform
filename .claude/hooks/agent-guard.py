@@ -38,6 +38,12 @@ PreToolUse-перехватчик на Bash. Два правила, которы
    (вызвала `create_session` до первых 200 тыс. — `dispatcher_session`) тоже живёт по T-47: напоминание
    с 200 тыс., с 250 тыс. отказ на запуск агентов; её сбой перехватчика — пропуск, как у координатора.
    «продолжай» владельца снимает потолок.
+   T-71: владелец просил анализ или проверку (любое его сообщение сессии) — потолка нет ни у прогонов, ни у
+   агентов; правка файлов проекта вне `docs/` остаётся под потолком (`owner_word.analysis_task`).
+
+8. T-72 (владелец, 2026-12-23: «сними все ограничения для новых сессий, иначе куча пересчёта»): потолки и
+   напоминания СЕССИЙ из п. 6–7 выключены (`ceilings_on`); вернуть — `SA_SESSION_CEILINGS=1` в окружении.
+   Остаются: `--no-verify`, широкий pytest и потолок субагента (п. 1–4), ревьюер на младшей модели.
 
 Остальные команды проходят без ответа; сбой разбора или журнала работу не блокирует.
 """
@@ -290,6 +296,11 @@ WORKER_NEAR = (
 _EDIT_TOOLS = {"Edit", "Write", "MultiEdit", "NotebookEdit"}
 
 
+def ceilings_on() -> bool:
+    """T-72: действуют ли потолки контекста сессий (T-47, T-68). По слову владельца — нет."""
+    return os.environ.get("SA_SESSION_CEILINGS") == "1"
+
+
 def worker_session() -> bool:
     """Сессия создана другой сессией (`create_session`) — рабочая, у неё потолок T-68."""
     return os.environ.get("CLAUDE_CODE_CHILD_SESSION") == "1"
@@ -372,9 +383,24 @@ def _docs_path(path: str) -> bool:
         return False
 
 
+def _analysis_allows(payload: dict) -> bool:
+    """T-71 (владелец, 2026-12-23): анализ и проверка идут без потолка — повторный запуск дороже. Под
+    потолком остаётся правка файлов проекта вне `docs/` (сами `docs/` разрешены раньше)."""
+    if payload.get("tool_name") in _EDIT_TOOLS:
+        args = payload.get("tool_input") or {}
+        path = str(args.get("file_path") or args.get("notebook_path") or "")
+        root = _project().resolve()
+        try:
+            if not path or (root / path).resolve().is_relative_to(root):
+                return False
+        except (OSError, ValueError):
+            return False
+    return owner_word.analysis_task(str(payload.get("transcript_path") or ""))
+
+
 def _worker_over(payload: dict):
     """T-68: отказ рабочей сессии на всё, кроме сохранения и передачи; None — пропустить."""
-    if payload.get("agent_id") or not worker_session():
+    if not ceilings_on() or payload.get("agent_id") or not worker_session():
         return None
     sizes = main_contexts(payload)
     if not sizes or sizes[-1] < EXEC_SESSION_STOP:
@@ -393,6 +419,8 @@ def _worker_over(payload: dict):
         return None
     if owner_word.said(str(payload.get("transcript_path") or ""), "dalshe"):
         return None
+    if _analysis_allows(payload):  # T-71
+        return None
     reason = WORKER_OVER.format(now=sizes[-1] // 1000, stop=EXEC_SESSION_STOP // 1000)
     return "worker_over", _deny(reason)
 
@@ -400,7 +428,7 @@ def _worker_over(payload: dict):
 def _worker_near(payload: dict):
     """FB-33 30a (A2): одно напоминание рабочей сессии при пересечении `EXEC_SESSION_WARN`; не отказ.
     Сначала дешёвое пересечение, затем проход журнала `dispatcher_session` (§7.1 п. 18)."""
-    if payload.get("agent_id") or not worker_session():
+    if not ceilings_on() or payload.get("agent_id") or not worker_session():
         return None
     sizes = main_contexts(payload)
     if not sizes:
@@ -507,9 +535,10 @@ def _launch(payload: dict):
     reviewer = is_reviewer({"agent_type": kind})
     if reviewer and model in JUNIOR:
         return "junior", _deny(JUNIOR_REVIEW)
-    sizes = main_contexts(payload)
+    sizes = main_contexts(payload) if ceilings_on() else []
     if sizes and sizes[-1] >= STOP_AT:
-        if not owner_word.said(str(payload.get("transcript_path") or ""), "dalshe"):
+        log = str(payload.get("transcript_path") or "")
+        if not (owner_word.said(log, "dalshe") or owner_word.analysis_task(log)):
             return "coord_over", _deny(
                 COORD_OVER.format(now=sizes[-1] // 1000, stop=STOP_AT // 1000)
             )
@@ -1096,7 +1125,7 @@ def _decide_rest(payload: dict):
     if skips_hooks(command):
         return "no_verify", _deny(NO_VERIFY)
     if not payload.get("agent_id"):
-        sizes = main_contexts(payload)
+        sizes = main_contexts(payload) if ceilings_on() else []
         if sizes and _crossed(sizes):
             text = COORD_NEAR.format(now=sizes[-1] // 1000, stop=STOP_AT // 1000)
             return "coord_near", _hint(text)
@@ -1149,7 +1178,7 @@ def _over_ceiling(payload: dict) -> bool:
         sizes = contexts(payload)
         over = bool(sizes) and sizes[-1] >= STOP_AT
     else:
-        sizes = main_contexts(payload) if worker_session() else []
+        sizes = main_contexts(payload) if ceilings_on() and worker_session() else []
         over = bool(sizes) and sizes[-1] >= EXEC_SESSION_STOP
         if over and dispatcher_session(payload):  # T-68.5: диспетчер — как координатор, пропуск
             return False

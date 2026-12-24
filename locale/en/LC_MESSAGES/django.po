@@ -22067,6 +22067,10 @@ msgstr "Narrow column"
 msgid "Wie bisher"
 msgstr "As before"
 
+#: apps/core/page_settings.py
+msgid "Wie Seite"
+msgstr "Same as page"
+
 #: apps/core/views.py
 msgid "Auf der Website erreichbar"
 msgstr "Reachable from the website"
@@ -31964,6 +31968,9 @@ msgid "Seitenbreite"
 msgstr "Page width"
 
 #: templates/tenant/design.html
+msgid "Sehr breit (1760 px)"
+msgstr "Extra wide (1760 px)"
+
 msgid "Breit (1536 px)"
 msgstr "Wide (1536 px)"
 
@@ -41721,3 +41728,18 @@ msgid "%(n)s Minute"
 msgid_plural "%(n)s Minuten"
 msgstr[0] "%(n)s minute"
 msgstr[1] "%(n)s minutes"
+
+#. FB-34 — граница стопки (в интерфейс не выводится)
+msgid "fb33-stack-anchor-fb34"
+msgstr "fb33-stack-anchor-fb34"
+
+#: templates/tenant/site_menu.html
+msgid "Menü-Knopf"
+msgstr "Menu button"
+
+#: templates/storefront/menu/_drawer.html
+#, python-format
+msgid "%(n)s Artikel"
+msgid_plural "%(n)s Artikel"
+msgstr[0] "%(n)s item"
+msgstr[1] "%(n)s items"

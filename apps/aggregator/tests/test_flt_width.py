@@ -1,4 +1,6 @@
-"""FLT-1a: ширина портала — листинги 1536 px (4 колонки карточек на xl), чтение и формы 1024 px.
+"""FLT-1a → FB-34.2: ширина портала — 1536 px на всех страницах, как у сайтов (4 колонки карточек).
+
+Было: листинги 1536 px, чтение и формы 1024 px; с PH-11 — на всю ширину.
 
 Макет «Filter & Breite» утверждён владельцем 2026-11-04: на экране 1920 портал занимал 1024 px,
 по краям — пустые поля по ~450 px.
@@ -53,17 +55,17 @@ def test_portal_results_page_is_wide_with_four_column_cards():
     req.portal = portal
     html = portal_views.portal_home(req).content.decode()
     main = _main(html)
-    # PH-11 (фидбэк владельца 2026-11-08): шапка, main и подвал — на всю ширину.
-    assert "data-wide" in main and "max-w-" not in main
+    # FB-34.2 (владелец 2026-12-23): вместо «на всю ширину» (PH-11) — ширина сайтов, 1536 px
+    assert "data-wide" in main and "max-w-screen-2xl" in main
     # 2026-11-05: 4 колонки уже с lg (ряд = 4 карточки)
     assert "lg:group-data-[wide]:grid-cols-4" in html
-    assert "max-w-[1392px]" not in html and "max-w-screen-2xl" not in html
+    assert "max-w-[1392px]" not in html
 
 
 @override_settings(ROOT_URLCONF="config.urls_public")
-def test_offer_page_stays_readable_width():
+def test_offer_page_shares_the_listing_width():
     row = _listing()
     req = RequestFactory().get(f"/entdecken/angebot/{row.pk}/")
     req.portal = None
     main = _main(views.offer_page(req, row.pk).content.decode())
-    assert "max-w-5xl" in main and "data-wide" not in main
+    assert "max-w-screen-2xl" in main and "data-wide" in main

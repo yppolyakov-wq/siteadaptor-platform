@@ -3,8 +3,8 @@
 {% block title %}{% trans "Termin verwalten" %} — {{ request.tenant.name }}{% endblock %}
 
 {% block content %}
-<div class="max-w-xl mx-auto">
-  <div class="sf-card bg-white rounded-2xl shadow-sm p-6 md:p-8">
+<div>
+  <div class="sf-lane sf-card bg-white rounded-2xl shadow-sm p-6 md:p-8">
     <h1 class="text-2xl font-bold mb-2">{% trans "Termin verwalten" %}</h1>
     <p class="text-gray-700">{% if booking.service_id %}{{ booking.service_label }}{% endif %}</p>
     <p class="text-sm text-gray-500 mt-1">{{ booking.start|date:"l, d.m.Y" }} · {{ booking.start|time:"H:i" }}–{{ booking.end|time:"H:i" }} · {{ booking.reference_code }}</p>

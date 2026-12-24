@@ -3,7 +3,7 @@
 {% block title %}{% trans "Your quote" %} {{ job.reference_code }} — {{ request.tenant.name }}{% endblock %}
 
 {% block content %}
-<div class="max-w-2xl mx-auto">
+<div>
   {% if messages %}
     {% for m in messages %}
       <div role="{% if m.tags == 'error' %}alert{% else %}status{% endif %}" class="mb-3 rounded-lg px-4 py-2 text-sm {% if m.tags == 'error' %}bg-red-50 text-red-700{% else %}bg-green-50 text-green-800{% endif %}">{{ m }}</div>
@@ -24,22 +24,22 @@
     {% if lines %}
     <table class="w-full text-sm mt-4 mb-4">
       <thead class="text-gray-400 text-left border-b border-gray-100">
-        <tr><th scope="col" class="py-1">{% trans "Description" %}</th><th scope="col" class="py-1 text-right">{% trans "Qty" %}</th><th scope="col" class="py-1 text-right">{% trans "Price" %}</th></tr>
+        <tr><th scope="col" class="py-1">{% trans "Description" %}</th><th scope="col" class="py-1 pl-3 text-right whitespace-nowrap">{% trans "Qty" %}</th><th scope="col" class="py-1 pl-3 text-right whitespace-nowrap">{% trans "Price" %}</th></tr>
       </thead>
       <tbody>
         {% for ln in lines %}
-          <tr class="border-b border-gray-50"><td class="py-1.5">{{ ln.text }}{% if ln.sku %} <span class="text-xs text-gray-400">· {% trans "Art.-Nr." %} {{ ln.sku }}</span>{% endif %}</td><td class="py-1.5 text-right">{{ ln.qty }}</td><td class="py-1.5 text-right">{{ ln.line_total|floatformat:2 }} €</td></tr>
+          <tr class="border-b border-gray-50"><td class="py-1.5">{{ ln.text }}{% if ln.sku %} <span class="text-xs text-gray-400">· {% trans "Art.-Nr." %} {{ ln.sku }}</span>{% endif %}</td><td class="py-1.5 pl-3 text-right whitespace-nowrap">{{ ln.qty }}</td><td class="py-1.5 pl-3 text-right whitespace-nowrap">{{ ln.line_total|floatformat:"2g" }} €</td></tr>
         {% endfor %}
       </tbody>
     </table>
     <div class="text-sm text-right text-gray-600 space-y-0.5">
-      <p>{% trans "Net" %}: {{ job.net|floatformat:2 }} €</p>
+      <p>{% trans "Net" %}: {{ job.net|floatformat:"2g" }} €</p>
       {% comment %}VAT-1: разбивка по ставкам — клиент принимает смету, где
       налог показан так же, как в PDF и в карточке кабинета.{% endcomment %}
-      {% for row in vat_rows %}<p>{% trans "VAT" %} {{ row.rate|floatformat:0 }} %: {{ row.vat|floatformat:2 }} €</p>{% endfor %}
-      <p class="text-lg font-bold text-gray-900">{% trans "Total" %}: {{ job.gross|floatformat:2 }} €</p>
-      {% if job.discount_cents %}<p class="text-emerald-700">{% trans "Voucher" %} ({{ job.voucher_code }}): −{{ job.discount_eur|floatformat:2 }} € · <span class="font-semibold">{% trans "To pay" %}: {{ job.payable_gross|floatformat:2 }} €</span></p>{% endif %}
-      {% if job.deposit_cents %}<p class="text-sm text-gray-500">{% trans "Deposit on acceptance" %}: {{ deposit_eur }} €</p>{% endif %}
+      {% for row in vat_rows %}<p>{% trans "VAT" %} {{ row.rate|floatformat:0 }} %: {{ row.vat|floatformat:"2g" }} €</p>{% endfor %}
+      <p class="text-lg font-bold text-gray-900">{% trans "Total" %}: {{ job.gross|floatformat:"2g" }} €</p>
+      {% if job.discount_cents %}<p class="text-emerald-700">{% trans "Voucher" %} ({{ job.voucher_code }}): −{{ job.discount_eur|floatformat:"2g" }} € · <span class="font-semibold">{% trans "To pay" %}: {{ job.payable_gross|floatformat:"2g" }} €</span></p>{% endif %}
+      {% if job.deposit_cents %}<p class="text-sm text-gray-500">{% trans "Deposit on acceptance" %}: {{ deposit_eur|floatformat:"2g" }} €</p>{% endif %}
     </div>
     {% else %}
     <p class="text-gray-500 mt-4">{% trans "The quote is being prepared." %}</p>
@@ -57,8 +57,8 @@
       <div class="mt-2 whitespace-pre-line text-gray-600">{{ withdrawal_text }}</div>
     </details>
     {% endif %}
-    <div class="flex gap-3 mt-6">
-      <form method="post" class="flex-1">{% csrf_token %}
+    <div class="flex flex-col sm:flex-row sm:items-end gap-3 mt-6">
+      <form method="post" class="max-w-2xl flex-1">{% csrf_token %}
         <input type="hidden" name="action" value="accept">
         {% if withdrawal_applies %}
           <label class="flex items-start gap-2 text-sm text-gray-600 mb-3">
@@ -74,14 +74,14 @@
       </form>
       <form method="post">{% csrf_token %}
         <input type="hidden" name="action" value="decline">
-        <button class="border border-gray-300 rounded-lg px-4 py-3 text-gray-600 hover:border-red-300 hover:text-red-600">{% trans "Decline" %}</button>
+        <button class="w-full sm:w-auto border border-gray-300 rounded-lg px-4 py-3 text-gray-600 hover:border-red-300 hover:text-red-600">{% trans "Decline" %}</button>
       </form>
     </div>
     {% elif job.status == 'accepted' %}
     <p class="text-sm text-green-700 bg-green-50 rounded-lg px-3 py-2 mt-6">✓ {% trans "You accepted this quote. We'll be in touch." %}</p>
     {% if can_withdraw %}
     {% comment %}KA-12 A-7: функция отказа (§ 356a BGB) — до конца 14-дневного срока.{% endcomment %}
-    <form method="post" class="mt-4 rounded-lg border border-gray-200 px-4 py-3 text-sm" data-withdraw-form>{% csrf_token %}
+    <form method="post" class="max-w-2xl mt-4 rounded-lg border border-gray-200 px-4 py-3 text-sm" data-withdraw-form>{% csrf_token %}
       <input type="hidden" name="action" value="withdraw">
       <p class="font-medium text-gray-800">{% trans "Vertrag widerrufen" %}</p>
       <p class="text-gray-500 mt-1">{% blocktrans with d=withdrawal_deadline|date:"d.m.Y" %}Sie können diesen Vertrag bis zum {{ d }} ohne Angabe von Gründen widerrufen.{% endblocktrans %}</p>

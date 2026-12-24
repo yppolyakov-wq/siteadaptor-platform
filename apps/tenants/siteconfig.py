@@ -3358,16 +3358,16 @@ def section_visual(config, key) -> dict:
 
 
 # FLT-3a: ширина контейнера витрины (шапка, main, подвал) → класс Tailwind.
-# M21.5 (решение владельца 2026-11-10): по умолчанию — на всю ширину у всех сайтов;
-# прежние 1536 px — явное «wide», 1280 px — «normal». «full» = то же, что дефолт
-# (сохранённые конфиги с ним продолжают работать).
-PAGE_WIDTHS = ("normal", "wide", "full")
+# FB-34 (решение владельца 2026-12-23): 1536 px по умолчанию, ещё 1280 и 1760; на весь экран
+# сайт не растягивается. «full» — прежнее «Volle Breite»: читается как 1760, не предлагается.
+PAGE_WIDTHS = ("normal", "wide", "xwide", "full")
 LOGO_SIZES = ("l", "xl")
 PAGE_WIDTH_CLASSES = {
-    "": "max-w-none",
+    "": "max-w-screen-2xl",
     "wide": "max-w-screen-2xl",
     "normal": "max-w-7xl",
-    "full": "max-w-none",
+    "xwide": "max-w-[1760px]",
+    "full": "max-w-[1760px]",
 }
 
 
@@ -4089,8 +4089,9 @@ NAV_ITEMS = [
 ]
 _NAV_KNOWN = {key for key, _l, _u, _m in NAV_ITEMS}
 # Стиль шапки: classic (лого слева + ссылки справа, как было), centered (лого
-# по центру, ссылки под ним), minimal (только лого, всё меню в бургере).
-NAV_STYLES = ("classic", "centered", "minimal")
+# по центру, ссылки под ним), minimal (только лого, всё меню в бургере), panel (FB-34.3:
+# кнопка «Menü», рядом строка разделов, всё меню — в выезжающей панели).
+NAV_STYLES = ("classic", "centered", "minimal", "panel")
 
 # S7: многоуровневое меню. Узел = {label, type, target, enabled, icon, children}.
 # type определяет, как строится ссылка (резолв — apps.tenants.menu):

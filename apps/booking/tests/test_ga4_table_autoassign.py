@@ -175,7 +175,8 @@ def test_sp1_slots_calendar_left_of_times():
         _request("get", "/termin/tisch/", {"tag": DAY.isoformat(), "gaeste": "2"})
     ).content.decode()
     layout = body.split("data-slots-layout")[0].rsplit("<div", 1)[-1]
-    assert "lg:grid-cols-[22rem_minmax(0,1fr)]" in layout
+    # FB-34.1 (слово владельца): календарь и время — по 32rem рядом, по центру
+    assert "lg:grid-cols-[minmax(0,32rem)_minmax(0,32rem)]" in layout
     assert body.index("data-slots-calendar") < body.index("data-slots-day")
     picker = body.split("data-party-picker")[0].rsplit("<div", 1)[-1]
     assert "flex-wrap" in picker

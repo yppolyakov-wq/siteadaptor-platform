@@ -5,7 +5,7 @@
 {% block content %}
 {% comment %}T-8.6 «Melden»: жалоба на карточку каталога. Постмодерация — модератор
 платформы проверяет; три жалобы с разных адресов временно скрывают карточку.{% endcomment %}
-<div class="max-w-lg mx-auto px-4 py-8" data-report-page>
+<div class="sf-lane" data-report-page>
   <h1 class="text-xl font-bold">⚑ {% trans "Angebot melden" %}</h1>
   <p class="mt-1 text-sm text-gray-500">{{ listing.title_text }} · {{ listing.business_name }}</p>
   {% if sent %}

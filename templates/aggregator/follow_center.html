@@ -2,7 +2,7 @@
 {% load i18n %}
 {% block title %}{% trans "Benachrichtigungen auswählen" %}{% endblock %}
 {% block content %}
-<div class="max-w-3xl mx-auto px-4 py-8" data-follow-center>
+<div data-follow-center>
   <a href="{% if back_url %}{{ back_url }}{% elif user %}{% url 'portal-account' %}#folgen{% else %}{{ home_url }}{% endif %}" class="text-sm text-gray-500 hover:underline" data-follow-back>← {% trans "Zurück" %}</a>
   <h1 class="mt-2 text-xl font-bold">🔔 {% trans "Benachrichtigungen auswählen" %}</h1>
   <p class="mt-1 text-sm text-gray-600">{% trans "Wählen Sie, worüber wir Sie informieren: ganze Bereiche, einzelne Kategorien, Stadtteile, Merkmale oder Marken. Sie bekommen nur das, was Sie ausgewählt haben." %}</p>
@@ -16,7 +16,7 @@
     <section aria-labelledby="ft-bereiche">
       <h2 id="ft-bereiche" class="text-base font-semibold">{% trans "Bereiche und Kategorien" %}</h2>
       <p class="text-xs text-gray-500">{% trans "Ein ganzer Bereich enthält alle seine Kategorien." %}</p>
-      <div class="mt-3 grid gap-3 md:grid-cols-2">
+      <div class="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
         {% for node in tree %}
         <fieldset id="ft-s-{{ node.section.key }}" class="scroll-mt-28 rounded-2xl bg-white p-3 {% if node.section.key in preselected_sections %}border-2 border-indigo-600{% else %}border border-gray-200{% endif %}" data-ft-section="{{ node.section.key }}"{% if node.section.key in preselected_sections %} data-ft-preselected{% endif %}>
           <legend class="sr-only">{{ node.section.label }}</legend>
@@ -90,14 +90,14 @@
     <input type="hidden" name="stamp" value="{{ form.stamp.value|default:'' }}">
     <div class="hidden" aria-hidden="true"><label>Website<input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
     <label class="block text-sm font-medium">{% trans "E-Mail" %}
-      <input type="email" name="email" required autocomplete="email" class="mt-1 w-full max-w-sm rounded-lg border border-gray-300 px-3 py-2">
+      <input type="email" name="email" required autocomplete="email" class="mt-1 block w-full max-w-sm rounded-lg border border-gray-300 px-3 py-2">
     </label>
     <p class="text-xs text-gray-500">{% trans "Wir senden Ihnen einen Bestätigungslink. Erst nach dem Klick ist das Abonnement aktiv (Double-Opt-In). Abmeldung jederzeit mit einem Klick in jeder E-Mail." %}
       {% if platform_legal.datenschutz %}<a href="{{ platform_legal.datenschutz }}" class="underline">{% trans "Datenschutz" %}</a>{% endif %}</p>
     {% else %}
     <p class="text-sm text-gray-600">{{ user.email }}</p>
     {% endif %}
-    <div class="sticky bottom-0 bg-white/95 py-3">
+    <div class="sticky bottom-0 bg-gray-50/95 py-3">
       <button type="submit" class="rounded-lg px-5 py-2.5 text-sm font-medium text-white" style="background: var(--portal-color, #4f46e5)">{% if user %}{% trans "Speichern" %}{% else %}{% trans "Bestätigungslink senden" %}{% endif %}</button>
     </div>
   </form>

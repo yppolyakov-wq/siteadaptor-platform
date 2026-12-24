@@ -4,7 +4,7 @@ Für Unternehmen · Rechtliches; внизу © и языки. Ссылки то�
 portal_footer, кэш 5 минут). Здесь же единственные ссылки на страницы районов (сняты с главной). Отрасли («Branche») из
 подвала убраны по решению владельца 2026-11-09 — их страницы остаются в sitemap. Ссылок на чужие порталы нет (решение плана).{% endcomment %}
 <footer data-portal-footer class="bg-gray-900 text-gray-300 pb-24 sm:pb-0">
-  <div class="w-full px-4 md:px-6 lg:px-10 pt-11 pb-7 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-[1.4fr_repeat(4,minmax(0,1fr))] gap-0 sm:gap-8">
+  <div class="w-full {% portal_width %} mx-auto px-4 md:px-6 lg:px-10 pt-11 pb-7 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-[1.4fr_repeat(4,minmax(0,1fr))] gap-0 sm:gap-8">
     <div class="sm:col-span-2 md:col-span-3 xl:col-span-1 flex flex-col gap-3 max-sm:pb-5">
       <a href="{% url 'portal-home' %}" class="self-start text-[22px] font-extrabold tracking-tight text-white">{% if fwm.dark %}{{ fwm.dark }}{% endif %}<span class="text-orange-300">{{ fwm.accent }}</span></a>
       {% if portal.city %}<p class="text-sm leading-relaxed max-w-sm">{% blocktrans with city=portal.city %}Die lokale Plattform für Angebote, Termine und Geschäfte aus {{ city }}. Sie kaufen und bezahlen direkt beim Geschäft.{% endblocktrans %}</p>{% endif %}
@@ -51,10 +51,10 @@ portal_footer, кэш 5 минут). Здесь же единственные с
           </details>
     </nav>
   </div>
-  <div class="w-full px-4 md:px-6 lg:px-10 py-5 border-t border-white/10 flex flex-wrap items-center justify-between gap-3 text-xs text-gray-400">
+  <div class="w-full {% portal_width %} mx-auto px-4 md:px-6 lg:px-10 text-xs text-gray-400"><div class="py-5 border-t border-white/10 flex flex-wrap items-center justify-between gap-3">
     <span>© {% now "Y" %} {{ portal.title_text }} · siteadaptor</span>
     {% if ui_languages %}<span class="md:hidden">{% include "tenants/_lang_switch.html" %}</span>{% endif %}
-  </div>
+  </div></div>
   {% comment %}PH-13c (M5): на телефоне колонки подвала свёрнуты; без JS — раскрыты (details open).{% endcomment %}
   <script>if (window.matchMedia && matchMedia("(max-width: 767px)").matches) { document.querySelectorAll("[data-portal-footer] details[data-fold]").forEach(function (d) { d.open = false; }); }</script>
 </footer>

@@ -3,7 +3,7 @@
 {% embedded_page block as tp %}
 {% if tp %}
 <section class="my-8" data-block-textpage>
-  <div class="cb-box max-w-3xl mx-auto px-4">
+  <div class="cb-box">
     {% if tp.title %}<h2 class="text-xl md:text-2xl font-bold mb-3">{{ tp.title }}</h2>{% endif %}
     {% if tp.is_teaser %}
       {% if tp.teaser %}<p class="text-gray-700 leading-relaxed">{{ tp.teaser }}</p>{% endif %}

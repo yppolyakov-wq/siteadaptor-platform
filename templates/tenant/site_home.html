@@ -790,7 +790,7 @@
           {% comment %}Мокапы фикс-высоты (h-7) + центр — карточки выравниваются независимо
              от 1/2-строчной раскладки; метки центрированы и переносятся (break-words),
              чтобы длинные переводы (напр. «Минимальность») не обрезались.{% endcomment %}
-          <div class="grid grid-cols-3 gap-2">
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
             <button type="button" data-menu-preset data-nav-style="classic" data-nav-sticky="1"
               class="group text-center rounded-lg border border-gray-200 p-2 hover:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-300">
               <span class="flex items-center justify-between gap-1 h-7 bg-gray-100 rounded px-1.5 mb-1">
@@ -814,6 +814,15 @@
                 <span class="flex gap-0.5"><span class="h-1 w-3 rounded bg-gray-300"></span></span>
               </span>
               <span class="block text-xs leading-tight break-words text-gray-600 group-hover:text-indigo-700">{% trans "Minimal" %}</span>
+            </button>
+            <button type="button" data-menu-preset data-nav-style="panel" data-nav-sticky="1"
+              class="group text-center rounded-lg border border-gray-200 p-2 hover:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-300">
+              <span class="flex items-center justify-between gap-1 h-7 bg-gray-100 rounded px-1.5 mb-1">
+                <span class="h-2.5 w-4 rounded-sm bg-indigo-400"></span>
+                <span class="h-1.5 w-5 rounded bg-gray-400"></span>
+                <span class="flex gap-0.5"><span class="h-1 w-3 rounded bg-gray-400"></span><span class="h-1 w-3 rounded bg-gray-400"></span></span>
+              </span>
+              <span class="block text-xs leading-tight break-words text-gray-600 group-hover:text-indigo-700">{% trans "Menü-Knopf" %}</span>
             </button>
           </div>
         </div>

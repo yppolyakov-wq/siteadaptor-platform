@@ -169,11 +169,12 @@ def test_language_switch_in_header_is_a_dropdown():
     assert menu.count("/sprache/?lang=") >= 2 and 'aria-current="true"' in menu
 
 
-def test_portal_pages_are_full_width():
+def test_portal_pages_share_the_site_width():
     html = _html(_portal())
     main = re.search(r"<main [^>]*>", html).group(0)
     header = html.split("<header", 1)[1].split("</header>", 1)[0]
-    assert "max-w-" not in main and "max-w-[1392px]" not in header
+    # FB-34.2: ширина сайтов вместо «на всю ширину»
+    assert "max-w-screen-2xl" in main and "max-w-[1392px]" not in header
 
 
 def test_best_shows_full_rows_of_three():

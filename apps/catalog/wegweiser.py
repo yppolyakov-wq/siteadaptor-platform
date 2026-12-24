@@ -70,6 +70,33 @@ def departments(categories) -> list[dict]:
     return out if len(out) >= MIN_DEPARTMENTS else []
 
 
+def branch_counts() -> dict[str, int]:
+    """Слаг активной категории → число активных товаров в ней и во всех её активных
+    подкатегориях (как у страницы категории — `facets.branch_ids`). Два запроса."""
+    from .models import Category, Product
+
+    cats = {
+        pk: (slug, parent)
+        for pk, slug, parent in Category.objects.filter(is_active=True).values_list(
+            "id", "slug", "parent_id"
+        )
+    }
+    out = dict.fromkeys((slug for slug, _p in cats.values()), 0)
+    rows = (
+        Product.objects.filter(is_active=True, category_id__in=cats)
+        .values_list("category_id")
+        .annotate(n=Count("id"))
+        .order_by()
+    )
+    for pk, n in rows:
+        seen = set()
+        while pk in cats and pk not in seen:
+            seen.add(pk)
+            slug, pk = cats[pk]
+            out[slug] += n
+    return out
+
+
 def columns(n: int) -> int:
     """Колонки плиток на десктопе без неполного ряда (DL-11): первое из 5/6/4/3, на
     которое число направлений делится без остатка; иначе 5 (как в макете S1)."""

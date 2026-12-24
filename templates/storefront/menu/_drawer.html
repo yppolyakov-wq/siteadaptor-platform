@@ -1,0 +1,177 @@
+{% load i18n %}{% comment %}FB-34.3: выезжающая панель меню — как на портале (`aggregator/_portal_menu.html`). Слева
+разделы (пояснение, число), справа содержимое раздела с фото, внизу ссылки, часы, адрес. На телефоне — во весь
+экран, раздел раскрывается на месте. Содержимое раздела стоит в разметке сразу за ним: Tab идёт
+раздел → его подразделы. Без JS панель открывает `:target`, разделы — обычные ссылки.{% endcomment %}
+<dialog id="sf-menu" aria-labelledby="sf-menu-h" data-sf-menu class="m-0 p-0 max-w-none max-h-none w-full md:w-[min(960px,100vw)] h-[100dvh] bg-white text-gray-900 shadow-2xl backdrop:bg-gray-900/55 target:block target:fixed target:inset-0 target:z-50">
+  <div class="relative h-full md:w-[400px] md:border-r border-gray-200 flex flex-col">
+    <div class="flex items-center justify-between pl-5 pr-4 pt-4 pb-2">
+      <h2 id="sf-menu-h" class="text-2xl font-bold">{% trans "Menu" %}</h2>
+      <a href="#sf-menu-open" data-sf-menu-close role="button" aria-label="{% trans "Menü schließen" %}" class="w-11 h-11 rounded-full bg-gray-100 grid place-items-center hover:bg-gray-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-900"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></a>
+    </div>
+    <div data-sf-menu-scroll class="flex-1 min-h-0 overflow-y-auto overscroll-contain flex flex-col">
+    <nav aria-label="{% trans "Bereiche" %}" class="flex-[1_0_auto] px-2 pb-4">
+      <ul class="flex flex-col gap-0.5">
+        {% for s in storefront_menu %}
+        <li data-sf-menu-item="{{ s.label }}">
+          <a href="{{ s.url|default:'#sf-menu' }}" data-sf-menu-row-link{% if s.children %} data-sf-menu-has{% endif %}{% if not s.url %} data-sf-menu-nolink{% endif %}{% if s.current %} aria-current="{{ s.current }}"{% endif %} class="group/r flex items-center gap-3 min-h-[56px] px-3 py-2 rounded-xl hover:bg-gray-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-gray-900 data-[on]:bg-gray-100 aria-[current]:shadow-[inset_3px_0_0_var(--accent-text,var(--accent))]">
+            {% if s.image %}<img src="{{ s.image }}" alt="" loading="lazy" class="w-12 h-12 shrink-0 rounded-lg object-cover">{% elif s.icon %}<span aria-hidden="true" class="w-12 h-12 shrink-0 rounded-lg bg-gray-100 grid place-items-center text-xl">{{ s.icon }}</span>{% endif %}
+            <span class="flex-1 min-w-0">
+              <span class="block font-semibold text-base break-words">{{ s.label }}</span>
+              {% if s.desc %}<span class="block text-sm text-gray-600 break-words">{{ s.desc }}</span>{% elif s.children %}<span class="block text-sm text-gray-600 truncate">{% for c in s.children|slice:":3" %}{{ c.label }}{% if not forloop.last %}, {% endif %}{% endfor %}</span>{% endif %}
+            </span>
+            {% if s.count %}<span class="sr-only">{% blocktrans count n=s.count %}{{ n }} Artikel{% plural %}{{ n }} Artikel{% endblocktrans %}</span><span aria-hidden="true" class="text-sm font-semibold text-gray-600 tabular-nums">{{ s.count }}</span>{% endif %}
+            {% if s.children %}<svg class="shrink-0 text-gray-500 max-md:rotate-90 max-md:group-data-[on]/r:-rotate-90" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>{% endif %}
+          </a>
+          {% if s.children %}
+          <div data-sf-menu-pane id="sf-menu-pane-{{ forloop.counter }}" hidden class="px-3 pt-2 pb-4 md:absolute md:inset-y-0 md:left-[400px] md:w-[min(560px,calc(100vw-400px))] md:overflow-y-auto md:overscroll-contain md:p-7">
+            <p class="max-md:hidden text-3xl font-bold">{{ s.label }}</p>
+            {% if s.count %}<p class="max-md:hidden mt-1 text-gray-600">{% blocktrans count n=s.count %}{{ n }} Artikel{% plural %}{{ n }} Artikel{% endblocktrans %}</p>{% endif %}
+            <ul class="grid grid-cols-2 {% if s.has_images %}md:grid-cols-3 {% endif %}gap-3 md:mt-5">
+              {% for c in s.children %}
+              <li class="min-w-0">
+                <{% if c.url %}a href="{{ c.url }}"{% else %}span{% endif %} class="flex {% if s.has_images %}max-md:items-center max-md:gap-3 md:flex-col max-md:border {% else %}items-center border {% endif %}border-gray-200 rounded-xl {% if s.has_images %}max-md:p-2{% else %}px-3 py-2{% endif %} min-h-[44px] hover:border-gray-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-900">
+                  {% if s.has_images %}{% if c.image %}<img src="{{ c.image }}" alt="" loading="lazy" class="shrink-0 w-12 h-12 md:w-full md:h-auto md:aspect-[5/4] rounded-lg md:rounded-xl object-cover">{% else %}<span aria-hidden="true" class="shrink-0 w-12 h-12 md:w-full md:h-auto md:aspect-[5/4] rounded-lg md:rounded-xl bg-gray-100 grid place-items-center text-xl">{{ c.icon }}</span>{% endif %}{% endif %}
+                  <span class="min-w-0 flex-1 w-full {% if s.has_images %}md:pt-2 {% endif %}flex md:items-baseline max-md:flex-col md:justify-between md:gap-2">
+                    <span class="font-semibold text-sm md:text-base break-words [hyphens:auto]">{% if not s.has_images and c.icon %}<span aria-hidden="true">{{ c.icon }} </span>{% endif %}{{ c.label }}</span>
+                    {% if c.count %}<span class="sr-only">{% blocktrans count n=c.count %}{{ n }} Artikel{% plural %}{{ n }} Artikel{% endblocktrans %}</span><span aria-hidden="true" class="text-sm text-gray-600 tabular-nums">{{ c.count }}</span>{% endif %}
+                  </span>
+                </{% if c.url %}a{% else %}span{% endif %}>
+                {% if c.children %}<ul class="mt-1 text-sm">{% for g in c.children %}<li>{% if g.url %}<a href="{{ g.url }}" class="flex min-h-[44px] items-center px-3 rounded-lg text-gray-600 hover:text-gray-900 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-gray-900">{{ g.label }}</a>{% else %}<span class="flex min-h-[44px] items-center px-3 text-gray-600">{{ g.label }}</span>{% endif %}</li>{% endfor %}</ul>{% endif %}
+              </li>
+              {% endfor %}
+            </ul>
+            {% if s.url %}<a href="{{ s.url }}" class="inline-flex min-h-[44px] items-center gap-2 mt-3 md:mt-6 font-semibold max-md:underline max-md:underline-offset-4 md:px-5 md:rounded-lg md:[background:var(--accent)] md:[color:var(--accent-ink,#fff)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-900">{% if s.has_images or s.count %}{% blocktrans with label=s.label %}Alles in {{ label }}{% endblocktrans %}{% else %}{{ s.label }}{% endif %}<span aria-hidden="true">→</span></a>{% endif %}
+          </div>
+          {% endif %}
+        </li>
+        {% endfor %}
+      </ul>
+    </nav>
+    <div class="shrink-0 border-t border-gray-200 mx-3 px-2 py-3 text-sm text-gray-600">
+      <ul class="flex flex-wrap gap-2">
+        {% if storefront_account_enabled %}<li><a href="{% url 'account-home' %}" class="inline-flex min-h-[44px] items-center rounded-full border border-gray-300 px-4 font-semibold text-gray-900 hover:border-gray-500">{% trans "My account" %}</a></li>{% endif %}
+        {% if storefront_wishlist_enabled %}<li><a href="{% url 'storefront-wishlist' %}" class="inline-flex min-h-[44px] items-center rounded-full border border-gray-300 px-4 font-semibold text-gray-900 hover:border-gray-500">{% trans "Merkzettel" %}</a></li>{% endif %}
+        {% if request.tenant.public_phone %}<li><a href="tel:{{ request.tenant.public_phone }}" class="inline-flex min-h-[44px] items-center rounded-full border border-gray-300 px-4 font-semibold text-gray-900 hover:border-gray-500">{{ request.tenant.public_phone }}</a></li>{% endif %}
+        <li hidden data-sf-menu-theme class="sm:hidden"><button type="button" class="inline-flex min-h-[44px] items-center rounded-full border border-gray-300 px-4 font-semibold text-gray-900 hover:border-gray-500">{% trans "Toggle dark mode" %}</button></li>
+      </ul>
+      {% if request.tenant.address %}<p class="mt-2">{{ request.tenant.address }}</p>{% endif %}
+      {% if request.tenant.opening_hours %}<p class="mt-1 whitespace-pre-line">{{ request.tenant.opening_hours_localized }}</p>{% endif %}
+    </div>
+    </div>
+  </div>
+</dialog>
+<noscript><style>[data-sf-menu-pane] { display: block; position: static; width: auto; padding: 0 0.75rem 1rem; }</style></noscript>
+<script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
+(function () {
+  var menu = document.getElementById("sf-menu");
+  if (!menu || typeof menu.showModal !== "function") return;
+  var narrow = window.matchMedia("(max-width: 767px)");
+  var touch = window.matchMedia("(hover: none)");
+  var links = [].slice.call(menu.querySelectorAll("[data-sf-menu-has]"));
+  var opener = null;
+  function pane(link) { return link.parentNode.querySelector("[data-sf-menu-pane]"); }
+  function show(link) {
+    links.forEach(function (l) {
+      var on = l === link;
+      pane(l).hidden = !on;
+      l.toggleAttribute("data-on", on);
+      if (l.hasAttribute("aria-expanded")) l.setAttribute("aria-expanded", on ? "true" : "false");
+    });
+  }
+  function start(label) {
+    var hit = null;
+    links.forEach(function (l) {
+      if (label ? l.parentNode.getAttribute("data-sf-menu-item") === label : !hit && l.hasAttribute("aria-current")) hit = l;
+    });
+    show(hit || (narrow.matches ? null : links[0]));
+    return hit;
+  }
+  // Телефон, касание, раздел без адреса: раздел раскрывает содержимое — это кнопка; на компьютере — ссылка.
+  function asButton(l) { return narrow.matches || touch.matches || l.hasAttribute("data-sf-menu-nolink"); }
+  function roles() {
+    links.forEach(function (l) {
+      if (asButton(l)) {
+        l.setAttribute("role", "button");
+        l.setAttribute("aria-controls", pane(l).id);
+        l.setAttribute("aria-expanded", l.hasAttribute("data-on") ? "true" : "false");
+      } else {
+        ["role", "aria-controls", "aria-expanded"].forEach(function (a) { l.removeAttribute(a); });
+      }
+    });
+  }
+  function expanded(on) {
+    document.querySelectorAll("[data-sf-menu-open]").forEach(function (b) { b.setAttribute("aria-expanded", on ? "true" : "false"); });
+  }
+  function open(from, label) {
+    opener = from;
+    roles();
+    var hit = start(label);
+    menu.showModal();
+    expanded(true);
+    (hit || menu.querySelector("[data-sf-menu-row-link]") || menu.querySelector("[data-sf-menu-close]")).focus();
+  }
+  document.querySelectorAll("[data-sf-menu-open]").forEach(function (b) {
+    b.setAttribute("role", "button");
+    b.setAttribute("aria-haspopup", "dialog");
+    b.setAttribute("aria-expanded", "false");
+  });
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest("[data-sf-menu-open]");
+    if (!b) return;
+    e.preventDefault();
+    open(b, b.getAttribute("data-sf-menu-open"));
+  });
+  menu.addEventListener("click", function (e) {
+    if (e.target === menu || e.target.closest("[data-sf-menu-close]")) { e.preventDefault(); menu.close(); return; }
+    var l = e.target.closest("[data-sf-menu-has]");
+    if (l && asButton(l)) { e.preventDefault(); show(narrow.matches && l.hasAttribute("data-on") ? null : l); return; }
+    // Якорь на этой же странице: закрыть панель, перейти к месту даёт браузер
+    var a = e.target.closest("a[href]");
+    if (a && a.hash && a.pathname === location.pathname && a.search === location.search) { opener = null; menu.close(); }
+  });
+  ["mouseover", "focusin"].forEach(function (type) {
+    menu.addEventListener(type, function (e) {
+      if (narrow.matches || touch.matches) return;
+      var l = e.target.closest("[data-sf-menu-has]");
+      if (l) show(l);
+    });
+  });
+  // Ссылки-кнопки: Пробел нажимает, а не листает
+  document.addEventListener("keydown", function (e) {
+    var b = e.key === " " && e.target.closest && e.target.closest("[data-sf-menu-open][role=button], #sf-menu [role=button]");
+    if (b) { e.preventDefault(); b.click(); }
+  });
+  menu.addEventListener("close", function () {
+    expanded(false);
+    if (location.hash === "#sf-menu") location.replace("#sf-menu-open"); // иначе :target держит панель
+    if (opener) opener.focus();
+    opener = null;
+  });
+  function resized() {
+    if (!menu.open) return;
+    roles();
+    if (!narrow.matches && !menu.querySelector("[data-on]")) show(links[0]);
+  }
+  if (narrow.addEventListener) narrow.addEventListener("change", resized);
+  if (location.hash === "#sf-menu") { location.replace("#sf-menu-open"); open(document.getElementById("sf-menu-open")); }
+  // На телефоне кнопка тёмной темы — в панели (в шапке ей нет места)
+  var theme = document.getElementById("sf-theme-toggle"), li = menu.querySelector("[data-sf-menu-theme]");
+  if (theme && li) { li.hidden = false; li.firstElementChild.addEventListener("click", function () { theme.click(); }); }
+  // Строка разделов в шапке: не поместившиеся с конца прячем (они есть в панели).
+  var row = document.querySelector("[data-sf-menu-row]");
+  function fit() {
+    var items = [].slice.call(row.querySelectorAll("li"));
+    items.forEach(function (li) { li.hidden = false; });
+    if (!window.matchMedia("(min-width: 1024px)").matches) return;
+    for (var i = items.length - 1; i >= 0 && row.scrollWidth > row.clientWidth + 1; i--) {
+      if (!items[i].querySelector("[aria-current]")) items[i].hidden = true;
+    }
+  }
+  if (row) {
+    fit();
+    if (window.ResizeObserver) new ResizeObserver(fit).observe(row);
+    var cur = row.querySelector("[aria-current]");
+    if (cur && row.scrollWidth > row.clientWidth) row.scrollLeft = cur.offsetLeft - 16;
+  }
+})();
+</script>

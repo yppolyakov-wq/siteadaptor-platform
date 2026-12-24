@@ -34,5 +34,5 @@
 
   <a href="{% url 'storefront-home' %}" class="inline-block mt-6 text-indigo-600 hover:underline">{% trans "Back to offers" %}</a>
 </div>
-{% confirmation_after %}{% include "storefront/_problem_cta.html" with pc_kind="reservation" pc_id=reservation.reference_code %}
+{% confirmation_after %}{% include "storefront/_problem_cta.html" with pc_kind="reservation" pc_id=reservation.reference_code pc_center=True %}
 {% endblock %}

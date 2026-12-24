@@ -1,11 +1,12 @@
-<main class="flex-1 w-full max-w-none mx-auto px-4 py-6 md:py-10">
+<main class="flex-1 w-full max-w-screen-2xl mx-auto px-4 py-6 md:py-10">
 <div class="" data-anfrage-layout>
 <div class="min-w-0">
-<h1 class="max-w-2xl mx-auto text-2xl md:text-3xl font-bold mb-1">Angebot anfordern</h1>
-<p class="max-w-2xl mx-auto text-gray-600 mb-6 whitespace-pre-line">Teilen Sie uns Ihre Wünsche mit – wir senden Ihnen dann ein Angebot zu.</p>
-<form method="post" action="/anfrage/" enctype="multipart/form-data" class="bg-white rounded-2xl shadow-sm p-6 space-y-4 max-w-2xl mx-auto">
+<h1 class="text-2xl md:text-3xl font-bold mb-1">Angebot anfordern</h1>
+<p class="text-gray-600 mb-6 whitespace-pre-line">Teilen Sie uns Ihre Wünsche mit – wir senden Ihnen dann ein Angebot zu.</p>
+<form method="post" action="/anfrage/" enctype="multipart/form-data" class="sf-lane bg-white rounded-2xl shadow-sm p-6 space-y-4">
   <input type="hidden" name="csrfmiddlewaretoken" value="X">
   <input type="text" name="website" tabindex="-1" autocomplete="off" class="hidden" aria-hidden="true">
+  <p class="text-sm text-gray-700" data-required-legend>Mit * markierte Felder sind Pflichtfelder.</p>
   <div>
     <label class="block text-sm font-medium mb-1" for="id_title">Was brauchen Sie?<span aria-hidden="true"> *</span><span class="sr-only"> (Pflichtfeld)</span></label>
     <input id="id_title" name="title" type="text" required value="" placeholder="z. B. zwei Zimmer streichen" class="w-full rounded-lg border border-gray-300 px-3 py-2">
@@ -58,7 +59,7 @@
 <div data-sf-section="rr-anfrage"
      class="contents"
      style="">
-<section id="rueckruf" tabindex="-1" aria-labelledby="rueckruf.title" class="scroll-mt-24 bg-white rounded-2xl shadow-sm p-6 max-w-2xl mx-auto" data-callback>
+<section id="rueckruf" tabindex="-1" aria-labelledby="rueckruf.title" class="sf-lane scroll-mt-24 bg-white rounded-2xl shadow-sm p-6" data-callback>
   <h2 id="rueckruf.title" class="font-semibold">Möchten Sie lieber zurückgerufen werden?</h2>
   <p class="text-sm text-gray-500 mb-3">Hinterlassen Sie Ihre Telefonnummer – wir rufen Sie zurück.</p>
   <form method="post" action="/rueckruf/" class="grid sm:grid-cols-3 gap-3 items-end">

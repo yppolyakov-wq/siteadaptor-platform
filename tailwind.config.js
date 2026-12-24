@@ -26,7 +26,7 @@ module.exports = {
     // использованные классы, и первый перевод экрана молча остался бы без стиля.
     { pattern: /^ui-/ },
     // FLT-3a: ширина витрины приходит из Python (siteconfig.PAGE_WIDTH_CLASSES).
-    "max-w-7xl", "max-w-screen-2xl", "max-w-none",
+    "max-w-7xl", "max-w-screen-2xl", "max-w-[1760px]", "max-w-none",
   ],
   theme: { extend: {} },
   plugins: [],

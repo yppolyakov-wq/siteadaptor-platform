@@ -22297,6 +22297,10 @@ msgstr "Узкая колонка"
 msgid "Wie bisher"
 msgstr "Как было"
 
+#: apps/core/page_settings.py
+msgid "Wie Seite"
+msgstr "Как страница"
+
 #: apps/core/views.py
 msgid "Auf der Website erreichbar"
 msgstr "Доступно с сайта"
@@ -32259,6 +32263,9 @@ msgid "Seitenbreite"
 msgstr "Ширина страницы"
 
 #: templates/tenant/design.html
+msgid "Sehr breit (1760 px)"
+msgstr "Очень широкая (1760 px)"
+
 msgid "Breit (1536 px)"
 msgstr "Широкая (1536 px)"
 
@@ -42144,3 +42151,20 @@ msgstr[0] "%(n)s минута"
 msgstr[1] "%(n)s минуты"
 msgstr[2] "%(n)s минут"
 msgstr[3] "%(n)s минуты"
+
+#. FB-34 — граница стопки (в интерфейс не выводится)
+msgid "fb33-stack-anchor-fb34"
+msgstr "fb33-stack-anchor-fb34"
+
+#: templates/tenant/site_menu.html
+msgid "Menü-Knopf"
+msgstr "Кнопка меню"
+
+#: templates/storefront/menu/_drawer.html
+#, python-format
+msgid "%(n)s Artikel"
+msgid_plural "%(n)s Artikel"
+msgstr[0] "%(n)s товар"
+msgstr[1] "%(n)s товара"
+msgstr[2] "%(n)s товаров"
+msgstr[3] "%(n)s товаров"

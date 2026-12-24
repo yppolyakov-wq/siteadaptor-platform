@@ -7896,7 +7896,7 @@ msgstr "+ weitere Informationen unten"
 #: templates/storefront/stay_confirmation.html:25
 #, python-format
 msgid "incl. %(k)s € Kurtaxe"
-msgstr "incl. %(k)s € Kurtaxe"
+msgstr "inkl. %(k)s € Kurtaxe"
 
 #: templates/storefront/_buybox_stay_form.html:46
 msgid "incl. VAT"
@@ -22106,6 +22106,10 @@ msgstr ""
 msgid "Wie bisher"
 msgstr ""
 
+#: apps/core/page_settings.py
+msgid "Wie Seite"
+msgstr ""
+
 #: apps/core/views.py
 msgid "Auf der Website erreichbar"
 msgstr ""
@@ -32051,6 +32055,9 @@ msgid "Seitenbreite"
 msgstr "Seitenbreite"
 
 #: templates/tenant/design.html
+msgid "Sehr breit (1760 px)"
+msgstr "Sehr breit (1760 px)"
+
 msgid "Breit (1536 px)"
 msgstr "Breit (1536 px)"
 
@@ -41808,3 +41815,18 @@ msgid "%(n)s Minute"
 msgid_plural "%(n)s Minuten"
 msgstr[0] "%(n)s Minute"
 msgstr[1] "%(n)s Minuten"
+
+#. FB-34 — граница стопки (в интерфейс не выводится)
+msgid "fb33-stack-anchor-fb34"
+msgstr "fb33-stack-anchor-fb34"
+
+#: templates/tenant/site_menu.html
+msgid "Menü-Knopf"
+msgstr "Menü-Knopf"
+
+#: templates/storefront/menu/_drawer.html
+#, python-format
+msgid "%(n)s Artikel"
+msgid_plural "%(n)s Artikel"
+msgstr[0] "%(n)s Artikel"
+msgstr[1] "%(n)s Artikel"

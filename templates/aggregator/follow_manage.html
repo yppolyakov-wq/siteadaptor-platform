@@ -2,7 +2,7 @@
 {% load i18n %}
 {% block title %}{% trans "Meine Abonnements" %}{% endblock %}
 {% block content %}
-<div class="max-w-lg mx-auto px-4 py-8" data-follow-manage>
+<div class="sf-lane" data-follow-manage>
   <h1 class="text-xl font-bold">{% trans "Meine Abonnements" %}</h1>
   <p class="mt-1 text-sm text-gray-500">{{ user.email }}</p>
   {% include "aggregator/_follow_rows.html" with rows=rows action_url=request.path %}

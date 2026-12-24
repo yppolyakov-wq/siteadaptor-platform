@@ -78,6 +78,17 @@ def test_page_lists_active_methods_with_prices_tiers_zones_and_locations():
     assert 'data-shipping-row="carrier"' in body and "Hermes" not in body
 
 
+def test_methods_stand_two_in_a_row_only_when_there_are_several():
+    """FB-34.1 (слово владельца): во всю ширину сайта карточка способа почти пуста."""
+    tenant = _tenant()
+    ShippingMethod.objects.create(kind="pickup")
+    shipping.forget(tenant)
+    assert "md:grid-cols-2" not in public_views.shipping_info(_request(tenant)).content.decode()
+    ShippingMethod.objects.create(kind="courier", fee_cents=290)
+    shipping.forget(tenant)
+    assert "md:grid-cols-2" in public_views.shipping_info(_request(tenant)).content.decode()
+
+
 def test_page_is_404_without_orders(monkeypatch):
     tenant = _tenant()
     monkeypatch.setattr(tenant, "is_module_active", lambda key: False)
