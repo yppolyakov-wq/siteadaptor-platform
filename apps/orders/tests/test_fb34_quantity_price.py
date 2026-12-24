@@ -289,12 +289,12 @@ def test_product_page_hides_a_tier_worse_than_the_running_promo():
     p.unit, p.content_amount = "kg", D("0.5")
     assert p.quantity_offers[0]["grundpreis"] == (D("32.40"), "kg")
     p.promo_price = D("15.00")
-    assert p.quantity_offers == []
+    assert [t["price"] for t in p.quantity_offers] == [D("14.40")]  # «ab 6 −20 %» выгоднее акции
 
 
 def test_gift_is_not_counted_as_a_piece():
     p = _p()
-    gift = _promo(p, metadata={"gift": {"min_cents": 100}})
+    gift = _promo(p, metadata={"gift_min_order": "1.00"})
     order = order_services.create_order(items=[(p, 2)], name="K")
     order.items.create(product=p, title_snapshot="T", qty=1, unit_price=D("0"), promotion=gift)
     assert editing._units_of(order, p) == 2
