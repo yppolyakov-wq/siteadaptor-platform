@@ -23,3 +23,6 @@ Wikimedia Commons, CC0, просмотрены глазами. Только дл
 - `torte-streusel` — разноцветный торт в посыпке. Источник: https://commons.wikimedia.org/wiki/File:Colorful_Cake_%28Unsplash%29.jpg — Annie Spratt anniespratt, CC0
 - `toertchen-papaya` — маленький тортик на тарелке. Источник: https://commons.wikimedia.org/wiki/File:Coconut_and_Papaya_cake_%28Unsplash%29.jpg — Toa Heftiba heftiba, CC0
 - `tuete-gross` — вырезка из `tuete-hand`; `crepe-heidelbeere` — блин с голубикой: https://commons.wikimedia.org/wiki/File:Blueberry_Dessert_(Unsplash).jpg — CC0
+- `hochzeit-weiss`, `etage-1` … `etage-4` — белый торт в четыре яруса с сахарными розами и вырезки ярусов. Источник: https://stocksnap.io/photo/cake-wedding-SK0MVDCLRY — Jeremy Wong, CC0 (взят через Openverse)
+- `hochzeit-gold` — торт с золотом и розовыми цветами в зале. Источник: https://wordpress.org/photos/photo/46166ff03d/ — Corey Potter, CC0 (взят через Openverse)
+- `hochzeit-figuren` — фигурки пары на торте с малиной; надпись на торте размыта. Источник: https://commons.wikimedia.org/wiki/File:Food-couple-sweet-married_(24242390121).jpg — CC0
