@@ -111,7 +111,7 @@ def streifen(st, W=1000, mx=1350, H=30):
         s += belag([(x, H / 2 + 4), (x + b, H / 2 + 4)], a, H)
         x += b
     return f"<svg class='st' viewBox='0 0 {W} {H + 8}'>{s}</svg>"
-TO = [("Dolomiten, Pass für Pass", "5 Tage", 980, "14 Pässe", "1.190 €", "ab 7. Juni, vier Termine", "Eigenes Motorrad oder eins von uns. Jeden Abend im selben Hotel.", [("a", 980)], "e-panorama"),
+TO = [("Dolomiten, Pass für Pass", "5 Tage", 980, "14 Pässe", "1.190 €", "ab 7. Juni, vier Termine", "Eigenes Motorrad oder eins von uns. Jeden Abend im selben Hotel.", [("a", 980)], "dolomiten-abend"),
       ("Durch die Karpaten", "7 Tage", 1350, "5 Pässe", "1.690 €", "ab 21. Juni, zwei Termine", "Transfăgărășan, Schotter im Apuseni und sehr gutes Essen.", [("a", 520), ("s", 160), ("a", 390), ("s", 110), ("a", 170)], "mountain-pass"),
       ("Von Manali nach Leh", "12 Tage", 810, "6 Pässe", "3.490 €", "ab 5. Juli, vier Termine", "Royal Enfield, Zeltcamps und Luft wie auf dem Mont Blanc.", [("a", 130), ("s", 240), ("a", 440)], "himalaya-road"),
       ("Nepal, hinauf nach Mustang", "9 Tage", 620, "3 Pässe", "2.890 €", "ab 11. Oktober, ein Termin", "Leichte Enduro, Lodges, Klöster. Für alle, die Schotter suchen.", [("a", 110), ("s", 450), ("a", 60)], "nepal-mountains")]

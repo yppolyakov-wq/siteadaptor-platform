@@ -11,3 +11,12 @@
 | `c-haende` | File:Pottery and craft (Unsplash).jpg | Alex Jones | C |
 | `c-scheibe` | File:Pottery wheel (Unsplash).jpg | Quino Al | C |
 | `e-sued` | File:Province of Bolzano - South Tyrol, Italy (Unsplash).jpg | Wolfgang Lutz | E |
+| `e-tal` | File:Picturesque mountain valley (Unsplash).jpg | Gabriel Garcia Marengo | E |
+| `e-joch` | File:Hikers in the High Tatras (Unsplash).jpg | Katerina Bartosova | E |
+| `e-abstieg` | File:Hikers on a misty slope (Unsplash).jpg | Mario Klassen | E |
+| `e-gletscher` | File:Hiker on snow covered mountains in Similaun (Unsplash).jpg | Helmut Liebelt | E |
+| `e-panorama` | File:Hiking in the Dolomites (Unsplash).jpg | Joshua Earle | E |
+| `dolomiten-abend` | File:Countryside by the mountains in Schlern (Unsplash).jpg | Carl Cerstrand | тема «Motorradreisen» |
+| `f-tulpen` | File:Tulip Field (Unsplash).jpg | Peter Kasprzyk | F |
+| `b-picknick` | File:Picnic (Unsplash).jpg | Daiga Ellaby | B |
+| `e-gruppe` | File:Hikers at peak (Unsplash).jpg | Mathias Jensen | E |
