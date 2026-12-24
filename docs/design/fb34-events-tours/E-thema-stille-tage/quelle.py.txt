@@ -1,0 +1,146 @@
+exec(open("/home/user/siteadaptor-platform/docs/design/fb34-events-tours/basis.py.txt").read())
+import math
+# Yoga und Stille „Haus Moosgrund", Uckermark: weiß, Moos, Pflaume, Seehimmel; Quicksand + Inter. Eine Atemlinie statt der Berge.
+CSS = basis_css("Quicksand", "quicksand-latin-700", 700, "--i:#28332a;--m:#5d6b60;--r:#7d3a63;--p:#edf3e8;--h:#d5e3ca;--g:#5f8350;--se:#e2eff4;--rb:#f6e9f1;--l:#28332a1a") + """<style>
+.b{display:inline-flex;align-items:center;justify-content:center;gap:10px;height:54px;padding:0 28px;border-radius:27px;background:var(--r);color:#fff;font-weight:650;white-space:nowrap}.b.pa{background:var(--p);color:var(--i)}.b.wt{background:#fff;color:var(--i)}
+.c{display:inline-flex;align-items:center;gap:10px;min-height:48px;padding:0 22px;border-radius:24px;background:var(--p);font-weight:650;white-space:nowrap}.c.on{background:var(--r);color:#fff}
+a{color:var(--r);font-weight:650;text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:2px}.lg{font-size:27px;letter-spacing:-.02em;white-space:nowrap}
+h1{font-size:80px;letter-spacing:-.04em;line-height:1.04}
+.nv{display:flex;gap:2px}.nv span{height:44px;display:flex;align-items:center;padding:0 16px;border-radius:22px;font-weight:600;white-space:nowrap}.nv .on{background:var(--h)}
+.k{border-radius:36px;padding:32px;background:var(--p)}.ft{margin-top:120px;background:var(--p);padding:64px 0 44px}.bar{display:none}.in{height:56px;border-radius:28px;background:var(--p);display:flex;align-items:center;padding:0 22px;margin-top:6px}.km{display:none}
+.we{display:grid;grid-template-columns:230px minmax(0,1fr) 300px 190px;gap:40px;align-items:center;padding:26px 0}.pf{border-radius:50%;overflow:hidden;flex:none}svg.at{display:block;width:100%;height:auto}
+.st{display:grid;grid-template-columns:66px minmax(0,1fr);gap:4px 16px;border-radius:22px;padding:14px 20px;background:#fff}.st.s{background:var(--h)}.st.y{background:var(--r);color:#fff}
+.zi{display:grid;grid-template-columns:250px minmax(0,1fr) auto;gap:28px;align-items:center;border-radius:34px;padding:14px;background:var(--p)}.zi.on{background:var(--r);color:#fff}.zi .f{height:168px;border-radius:24px;overflow:hidden}
+@media(max-width:500px){.km{display:block}h1{font-size:43px}.lg{font-size:21px}.w.fl.sp{gap:8px}.nv{overflow:hidden;padding:0 0 0 16px}.nv span{padding:0 14px;flex:none}.k{padding:24px 20px;border-radius:28px}.ft{margin-top:72px;padding:44px 0 120px}
+.we{grid-template-columns:minmax(0,1fr);gap:12px;padding:24px 0}.zi{grid-template-columns:104px minmax(0,1fr);gap:16px;border-radius:26px;padding:10px 14px 10px 10px}.zi .f{height:124px;border-radius:18px}.zi .pr{grid-column:2;margin-top:-10px}
+.bar{display:block;position:fixed;left:0;right:0;bottom:0;background:#fff;padding:10px 16px 14px;box-shadow:0 -8px 30px #28332a20;z-index:5}.bar .b{width:100%;height:56px;justify-content:space-between;padding:0 24px}}
+</style>"""
+TEL = "03987 555 01 74"
+NV = ["Wochenenden", "Ein Tag bei uns", "Zimmer", "Küche", "Anreise"]
+
+
+def head(on=""):
+    n = "".join(f"<span class='{'on' if x == on else ''}'>{x}</span>" for x in NV)
+    return f"""<div class='w fl sp' style='height:88px'><div class='fl' style='gap:18px'><span class='b' style='height:50px;padding:0 22px'>{sv('m')}Menü</span><span class='lg'>Haus Moosgrund</span></div><div class='nv de'>{n}</div><span class='sm de' style='text-align:right'><b>Yoga und Stille am See</b><br><span class='mu'>{TEL}</span></span><span class='b pa mo' style='height:50px;width:50px;padding:0;flex:none'>{sv('f')}</span></div><div class='mo nv' style='padding-bottom:14px'>{n}</div>"""
+
+
+FT = f"""<div class='ft'><div class='w g g1' style='grid-template-columns:2fr 1fr 1fr 1fr'><div><span class='lg'>Haus Moosgrund</span><p style='margin-top:12px'>Am Fährsee 4, 17268 Templin<br>Anrufen Mo bis Do 10–15 Uhr<br>{TEL}</p></div><div>Wochenenden<br>Ein Tag bei uns<br>Zimmer</div><div>Küche<br>Anreise<br>Gutscheine</div><div>Impressum<br>Datenschutz<br>Reisebedingungen</div></div><div class='w'><p class='sm mu' style='margin-top:36px'>Alle Preise sind Endpreise pro Person mit Übernachtung, Essen und allen Yogastunden.</p></div></div>"""
+def bar(a, b): return f"<div class='bar'><span class='b'><span>{a}</span><span>{b}</span></span></div>"
+
+
+# Stunden: Tag, Zeit, Name, Art (y bewegt, t reden und essen, s still), Ausschlag 0..1, Breite
+W1 = [("Fr", "16:00", "Ankommen", "t", .5, 100), ("Fr", "18:00", "Abendessen", "t", .62, 110), ("Fr", "20:00", "Yoga", "y", 1, 130),
+      ("Sa", "7:30", "Yoga", "y", .9, 130), ("Sa", "9:00", "Frühstück", "s", .02, 104), ("Sa", "10:30", "Waldgang", "y", .55, 120), ("Sa", "13:00", "Mittag", "t", .4, 100), ("Sa", "15:00", "Stille bis zum Abend", "s", 0, 210), ("Sa", "19:30", "Ruhiges Yoga", "y", .36, 146),
+      ("So", "8:00", "Yoga", "y", .5, 120), ("So", "9:30", "Stille am See", "s", 0, 170), ("So", "12:30", "Essen, reden", "t", .5, 150)]
+FA = {"y": "#7d3a63", "t": "#a9b8a2", "s": "#5f8350"}
+
+
+def welle(seg, H, quer=False, breit=None, dick=5):
+    """Atemlinie; quer=True läuft nach unten (Handy). Ausschlag blendet an den Rändern weich über."""
+    tot = sum(s[-1] for s in seg)
+    f = (breit or tot) / tot
+    x, s = 0, ""
+    for i, q in enumerate(seg):
+        b = q[-1] * f
+        n = max(1, round(b / (22 if q[3] == "y" else 34)))
+        pts = []
+        for k in range(61):
+            u = k / 60
+            e = min(1, u * 5, (1 - u) * 5)
+            v = math.sin(u * n * 2 * math.pi) * q[4] * (H / 2 - 6) * e
+            pts.append((x + u * b, H / 2 - v))
+        if quer: pts = [(b_, a_) for a_, b_ in pts]
+        s += f"<path d='M {' L '.join(f'{a:.1f} {c:.1f}' for a, c in pts)}' fill='none' stroke='{FA[q[3]]}' stroke-width='{dick}' stroke-linecap='round' stroke-linejoin='round'/>"
+        x += b
+    return s
+
+
+def linie_gross():
+    H, y0 = 190, 54
+    s, x, vor = "", 0, None
+    for q in W1:
+        if q[0] != vor:
+            lang = {"Fr": "Freitag", "Sa": "Samstag", "So": "Sonntag"}[q[0]]
+            bt = sum(z[-1] for z in W1 if z[0] == q[0])
+            s += f"<rect x='{x + 3}' y='0' width='{bt - 6}' height='322' rx='34' fill='{'#f4f8f1' if q[0] != 'Sa' else '#edf3e8'}'/><text x='{x + 28}' y='42' font-family='Quicksand' font-weight='700' font-size='27' letter-spacing='-.6' fill='#28332a'>{lang}</text>"
+            vor = q[0]
+        s += f"<text x='{x + 28}' y='268' font-weight='650' font-size='17' fill='#28332a'>{q[1]}</text><text x='{x + 28}' y='291' font-size='16' fill='#4d5a50'>{q[2]}</text>"
+        x += q[-1]
+    return f"<svg class='at' viewBox='0 0 {x} 322' font-family='Inter'>{s}<g transform='translate(14,{y0})'>{welle(W1, H, breit=x - 28)}</g></svg>"
+
+
+def linie_handy():
+    Z, s, y, vor = 58, "", 0, None
+    for q in W1:
+        if q[0] != vor:
+            y += 44
+            s += f"<text x='0' y='{y - 14}' font-family='Quicksand' font-weight='700' font-size='24' fill='#28332a'>{ {'Fr': 'Freitag', 'Sa': 'Samstag', 'So': 'Sonntag'}[q[0]]}</text>"
+            tg = [z[:-1] + (Z,) for z in W1 if z[0] == q[0]]
+            s += f"<rect x='0' y='{y}' width='118' height='{len(tg) * Z}' rx='26' fill='#edf3e8'/><g transform='translate(9,{y + 8})'>{welle(tg, 100, True, len(tg) * Z - 16)}</g>"
+            vor = q[0]
+        s += f"<text x='140' y='{y + Z / 2 - 3}' font-weight='650' font-size='16' fill='#28332a'>{q[2]}</text><text x='140' y='{y + Z / 2 + 18}' font-size='15' fill='#5d6b60'>{q[1]} Uhr{', ohne Worte' if q[3] == 's' else ''}</text>"
+        y += Z
+    return f"<svg class='at' viewBox='0 0 358 {y + 4}' font-family='Inter'>{s}</svg>"
+
+
+# Wochenenden: Datum, Name, Text, Linie, Rest, ab
+def L(*a): return [("", "", "", k, h, b) for k, h, b in a]
+BEW = L(("t", .6, 1), ("y", 1, 2), ("y", .95, 2), ("s", 0, .8), ("y", 1, 2), ("t", .6, 1), ("y", .9, 2), ("t", .5, 1))
+HAL = L(("t", .6, 1), ("y", .9, 1.6), ("s", 0, 1.6), ("y", .7, 1.6), ("t", .5, .9), ("s", 0, 2.4), ("y", .5, 1.6), ("t", .5, 1))
+STI = L(("t", .45, 1), ("y", .5, 1.2), ("s", 0, 3.4), ("y", .35, 1.2), ("s", 0, 4), ("t", .4, 1))
+WE = [("19. bis 21. März", "Halb still", "Yoga am Morgen, nachmittags redet niemand", HAL, "noch 2 Betten", "290 €"), ("9. bis 11. April", "Viel Bewegung", "Fünfmal Yoga, einmal draußen im Wald", BEW, "noch 9 Betten", "290 €"), ("23. bis 25. April", "Halb still", "Mit offenem Bootshaus", HAL, "noch 6 Betten", "290 €"),
+      ("7. bis 9. Mai", "Ganz still", "Ab Freitag 21 Uhr spricht keiner mehr", STI, "noch 7 Betten", "310 €"), ("28. bis 30. Mai", "Viel Bewegung", "Morgens Yoga auf dem Steg", BEW, "noch 11 Betten", "290 €"), ("11. bis 13. Juni", "Ganz still", "Mit Nachtgang um den See", STI, "ausgebucht", "310 €")]
+def klein(l, h=74):
+    return f"<svg class='at' viewBox='0 0 560 {h}'>{welle([q[:-1] + (q[-1] * 50,) for q in l], h, breit=560, dick=4.5)}</svg>"
+def we(x):
+    voll = x[4] == "ausgebucht"
+    return f"<div class='we'><div><h3 style='font-size:26px'>{x[0]}</h3><p class='mu' style='margin-top:2px'>{x[4]}</p></div><div>{klein(x[3])}</div><div><b style='font-size:19px'>{x[1]}</b><p>{x[2]}</p></div><span class='b pa'>{'Warteliste' if voll else f'ab {x[5]}'}{'' if voll else sv('r')}</span></div>"
+
+
+home = head() + f"""<div class='w' style='padding-top:26px'><h1>Von Freitag bis Sonntag<br class='de'> wird es leiser</h1><p style='font-size:20px;margin:18px 0 34px;max-width:720px'>Wo die Linie schwingt, bewegen wir uns. Wo sie ruht, sagt niemand etwas. Auch nicht „Guten Morgen“.</p><div class='de'>{linie_gross()}</div><div class='km'>{linie_handy()}</div></div>
+<div class='w' style='padding-top:min(84px,14vw)'><h2>Die nächsten Wochenenden</h2><div style='margin-top:10px'>{''.join(we(x) for x in WE[:4])}</div><p style='margin-top:14px'><a>Alle Wochenenden bis Oktober</a></p></div>
+<div class='sec'><div class='w'><div style='height:min(620px,72vw);border-radius:44px;overflow:hidden'>{im('yoga-studio', '50% 70%')}</div><div class='g g1' style='grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:60px;padding-top:44px'><div><h2>Vierzehn Matten, eine alte Scheune</h2></div><div><p style='font-size:19px'>Holzboden, Fußbodenheizung, Blick in den Garten. Matten, Decken und Kissen liegen bereit. Sie müssen nichts können und nichts beweisen. Jede Übung gibt es auch im Sitzen.</p><div class='fl' style='margin-top:26px;gap:18px'><div class='pf' style='width:76px;height:76px'>{im('yoga-teacher-woman', '50% 20%')}</div><span style='line-height:1.4'><b>Mira Lenz</b><br><span class='mu'>Yogalehrerin, lebt im Haus</span></span></div></div></div></div></div>
+<div class='w sec'><div class='g g1' style='grid-template-columns:minmax(0,6fr) minmax(0,5fr);gap:22px'><div style='border-radius:40px;overflow:hidden;background:var(--se)'><div style='height:min(360px,66vw)'>{im('hotel-bed')}</div><div style='padding:min(36px,6vw)'><h2 style='font-size:min(36px,7.6vw)'>Acht Zimmer zum Garten</h2><p style='font-size:18px;margin:10px 0 18px'>Allein, zu zweit oder zu dritt. Mit dicken Decken und Blick ins Grüne.</p><a>Zimmer ansehen</a></div></div><div style='border-radius:40px;overflow:hidden;background:#fbefdc'><div style='height:min(360px,66vw)'>{im('pumpkin-soup')}</div><div style='padding:min(36px,6vw)'><h2 style='font-size:min(36px,7.6vw)'>Alle essen dasselbe</h2><p style='font-size:18px;margin:10px 0 18px'>Vegetarisch, warm, aus einem Topf. Vegan und glutenfrei geht auch.</p><a>Was es gibt</a></div></div></div></div>""" + FT + bar("Wochenende wählen", "ab 290 €")
+
+# ---- Wochenenden nach Stille
+def stufe(n, l, x, on=0): return f"<div style='border-radius:32px;padding:24px 28px;background:{'var(--r);color:#fff' if on else 'var(--p)'}'><h3 style='font-size:27px'>{n}</h3><div style='margin:16px 0'>{klein(l, 90) if not on else klein(l, 90).replace('#7d3a63', '#fff').replace('#a9b8a2', '#e3c6d7').replace('#5f8350', '#cfe3c2')}</div><p>{x}</p></div>"
+al = head("Wochenenden") + f"""<div class='w' style='padding-top:26px'><h1>Wie still darf es sein?</h1><div class='g g1' style='grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:36px'>{stufe('Viel Bewegung', BEW, 'Fünfmal Yoga. Geschwiegen wird nur beim Frühstück.')}{stufe('Halb still', HAL, 'Vormittags Yoga, nachmittags redet niemand. Gut fürs erste Mal.', 1)}{stufe('Ganz still', STI, 'Zwei Tage ohne ein Wort. Mira ist immer für Sie da.')}</div>
+<div class='fl sp' style='flex-wrap:wrap;margin-top:60px'><h2>Halb still, bis Juni</h2><span class='c'>Alle zeigen</span></div><div>{we(WE[0])}{we(WE[2])}</div><h2 style='font-size:min(34px,7.4vw);margin-top:46px'>Andere Wochenenden</h2><div>{we(WE[1])}{we(WE[3])}{we(WE[4])}{we(WE[5])}</div></div>
+<div class='w sec'><div class='g g1' style='grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:56px;align-items:center'><div style='height:min(420px,66vw);border-radius:40px;overflow:hidden'>{im('yoga-forest')}</div><div><h2>Halten Sie das aus?</h2><p style='font-size:19px;margin:16px 0 24px'>Die meisten fürchten sich vor dem Schweigen und vermissen am Sonntag das Reden nicht. Wenn es zu viel wird, gehen Sie in die Küche. Dort darf man immer sprechen.</p><span class='b pa'>Mira fragen</span></div></div></div>""" + FT + bar("19. bis 21. März", "noch 2 Betten")
+
+# ---- Ein Wochenende
+TG = [("Freitag, 23. April", [("16:00", "Ankommen", "Tee im Garten, Zimmer beziehen", ""), ("18:00", "Abendessen", "Alle an einem Tisch", ""), ("20:00", "Yoga", "Langsam, nach der Autobahn", "y"), ("21:30", "Handy in die Schublade", "Wer möchte. Für Notfälle gibt es unser Telefon", "s")]),
+      ("Samstag, 24. April", [("7:30", "Yoga", "90 Minuten, danach Hunger", "y"), ("9:00", "Frühstück", "ohne Worte", "s"), ("10:30", "Waldgang", "Fünf Kilometer um den Fährsee", "y"), ("13:00", "Mittagessen", "mit Reden", ""), ("15:00", "Stille", "Garten, Steg, Bett oder Bootshaus", "s"), ("19:30", "Ruhiges Yoga", "Auf Kissen, fast im Liegen", "y")]),
+      ("Sonntag, 25. April", [("8:00", "Yoga", "Alles, was Sie jetzt können", "y"), ("9:30", "Stille am See", "Frühstück im Korb", "s"), ("12:30", "Essen und reden", "Meistens wird es laut", ""), ("14:00", "Abfahrt", "Shuttle zum Bahnhof um 14:15 Uhr", "")])]
+def tag(t, z): return f"<div><h3 style='font-size:26px;margin-bottom:14px'>{t}</h3><div class='g' style='gap:8px'>" + "".join(f"<div class='st {k}'><b class='pr'>{u}</b><span><b>{n}</b><br><span class='sm'>{x}</span></span></div>" for u, n, x, k in z) + "</div></div>"
+de = head("Wochenenden") + f"""<div class='w' style='padding-top:14px'><p class='fl sm' style='gap:6px;margin-bottom:16px'>{sv('l', 18)}<a>Alle Wochenenden</a></p><div class='g g1' style='grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:56px;align-items:center'><div><h1>Halb still</h1><p style='font-size:21px;margin:16px 0 26px'>23. bis 25. April. Yoga am Morgen und am Abend, ein See und ein ganzer Nachmittag, an dem niemand etwas von Ihnen will.</p><div class='fl' style='gap:26px;flex-wrap:wrap'><span class='b' style='height:62px;font-size:18px;padding:0 34px'>Zimmer wählen</span><span style='line-height:1.35'><b class='n' style='font-size:30px'>ab 290 €</b><br><span class='mu'>noch 6 von 14 Betten</span></span></div></div><div style='height:min(430px,68vw);border-radius:44px;overflow:hidden'>{im('lake-forest', '40% 60%')}</div></div></div>
+<div style='background:var(--p);margin-top:min(84px,14vw);padding:min(72px,12vw) 0'><div class='w'><h2>Stunde für Stunde</h2><div class='fl' style='flex-wrap:wrap;gap:8px 26px;margin:14px 0 30px'><span class='fl' style='gap:8px'><i style='width:18px;height:18px;border-radius:50%;background:var(--r)'></i>wir bewegen uns</span><span class='fl' style='gap:8px'><i style='width:18px;height:18px;border-radius:50%;background:#b9d1a8'></i>niemand spricht</span><span class='fl' style='gap:8px'><i style='width:18px;height:18px;border-radius:50%;background:#fff'></i>alles andere</span></div><div class='g g1' style='grid-template-columns:repeat(3,minmax(0,1fr));gap:34px 26px;align-items:start'>{''.join(tag(*x) for x in TG)}</div></div></div>
+<div class='w' style='padding-top:min(84px,14vw)'><div class='g g1' style='grid-template-columns:repeat(3,minmax(0,1fr));gap:34px 56px'>{''.join(f"<div><h3 style='font-size:26px;margin-bottom:10px'>{a}</h3><p style='font-size:18px'>{b}</p></div>" for a, b in (("Dabei", "Zwei Nächte, alle Mahlzeiten, vier Yogastunden, der Waldgang, Matte, Decken, Tee rund um die Uhr."), ("Bitte einpacken", "Bequeme Hose, warme Socken, feste Schuhe, Regenjacke. Handtücher haben wir."), ("Anreise", "Regionalbahn bis Templin, dann holen wir Sie um 15:40 Uhr ab. Parken vor dem Haus.")))}</div><p class='mu' style='margin-top:34px'>Findet ab sechs Gästen statt. Acht sind schon angemeldet.</p></div>""" + FT + bar("Zimmer wählen", "ab 290 €")
+
+# ---- Zimmer und buchen
+def fi(a, b): return f"<div><h4>{a}</h4><div class='in'>{b}</div></div>"
+def zi(f, n, x, r, p, on=0): return f"<div class='zi {'on' if on else ''}'><div class='f'>{im(f)}</div><div><h3 style='font-size:min(27px,5.8vw)'>{n}</h3><p style='margin:4px 0'>{x}</p><b class='sm'>{r}</b></div><span class='pr n' style='font-size:28px;padding-right:18px'>{p}</span></div>"
+bu = head("Zimmer") + f"""<div class='w' style='padding-top:26px'><h1 style='font-size:min(72px,10.8vw)'>Wo möchten Sie schlafen?</h1><p style='font-size:20px;margin:14px 0 34px'>Halb still, 23. bis 25. April. Preise pro Person, alles inbegriffen.</p>
+<div class='g g1' style='grid-template-columns:minmax(0,1fr) 470px;gap:64px;align-items:start'><div class='g' style='gap:48px'><div class='g' style='gap:12px'>{zi('bettwaesche-halm-leinen', 'Allein', 'Einzelzimmer mit Bad', 'noch 1 Zimmer', '420 €')}{zi('hotel-bed', 'Zu zweit', 'Doppelzimmer mit Balkon und Bad', 'noch 2 Zimmer', '340 €', 1)}{zi('family-hotel-room', 'Zu dritt', 'Drei Betten, Bad auf dem Flur', 'noch 1 Bett bei zwei Frauen', '290 €')}</div>
+<div><h2 style='font-size:36px;margin-bottom:18px'>Mit wem teilen Sie?</h2><div class='fl' style='flex-wrap:wrap'><span class='c on'>{sv('c')}Ich bringe jemanden mit</span><span class='c'>Mit einer anderen Frau</span><span class='c'>Mit einem anderen Mann</span><span class='c'>Egal</span></div></div>
+<div><h2 style='font-size:36px;margin-bottom:18px'>Wer kommt?</h2><div class='g g1' style='grid-template-columns:1fr 1fr;gap:18px'>{fi('Ihr Name', 'Judith Kern')}{fi('Zweite Person', 'Anne Kern')}{fi('E-Mail', 'judith@beispiel.de')}{fi('Telefon', '0170 555 02 18')}</div></div>
+<div><h2 style='font-size:36px;margin-bottom:8px'>Müssen wir etwas wissen?</h2><p style='margin-bottom:18px'>Nur wenn Sie möchten. Es lesen Mira und die Küche.</p><div class='fl' style='flex-wrap:wrap'><span class='c'>vegan</span><span class='c on'>{sv('c')}ohne Gluten</span><span class='c'>ohne Nüsse</span><span class='c'>Knie oder Rücken</span></div></div></div>
+<div class='k' style='background:var(--se)'><h3 style='font-size:29px'>Halb still</h3><p style='margin:4px 0 18px'>Fr 23. April, 16 Uhr, bis So 25. April, 14 Uhr</p>{''.join(f"<div class='fl sp' style='padding:4px 0'><span>{a}</span><span class='pr'>{b}</span></div>" for a, b in (("Doppelzimmer, 2 Personen", "680 €"), ("Essen und Yoga", "dabei"), ("Abholung vom Bahnhof", "dabei")))}<div class='fl sp' style='align-items:baseline;margin:16px 0 4px'><span class='n' style='font-size:25px'>Zusammen</span><span class='n' style='font-size:46px'>680 €</span></div><p style='margin-bottom:20px'>Heute 136 € anzahlen, den Rest bis 26. März.</p><span class='b' style='width:100%;height:62px;font-size:18px'>Zahlungspflichtig buchen</span><p class='sm' style='margin-top:16px'>Bis 26. März sagen Sie kostenlos ab, danach behalten wir die Anzahlung. Jemand anders darf für Sie kommen. Mit der Buchung erhalten Sie den Sicherungsschein.</p></div></div></div>""" + FT + bar("Zahlungspflichtig buchen", "136 €")
+
+# ---- Menü
+NM = NV + ["Gutscheine", "Kontakt"]
+def mz(x): return f"<div style='background:#fff;border-radius:26px;padding:18px 24px'><div class='fl sp' style='align-items:baseline'><b class='n' style='font-size:22px'>{x[0]}</b><span class='sm mu' style='white-space:nowrap'>{x[4]}</span></div><div class='g' style='grid-template-columns:minmax(0,1fr) 128px;gap:18px;align-items:center'><div>{klein(x[3], 60)}</div><b class='sm'>{x[1]}</b></div></div>"
+menu_d = home + f"""<div style='position:fixed;inset:0;background:#28332a4d;z-index:2'></div><div style='position:fixed;z-index:3;left:16px;top:16px;bottom:16px;width:1240px;background:#fff;border-radius:44px;display:grid;grid-template-columns:410px 1fr;overflow:hidden'><div style='padding:16px 24px 32px;display:flex;flex-direction:column'><div class='fl sp' style='height:60px;margin-bottom:22px'><span class='b' style='height:50px;padding:0 22px'>{sv('x')}Schließen</span></div>{''.join(f"<div class='fl sp' style='height:66px;border-radius:33px;padding:0 24px;{'background:var(--h)' if i == 0 else ''}'><span class='n' style='font-size:30px;letter-spacing:-.03em'>{x}</span>{sv('r') if i in (0, 2) else ''}</div>" for i, x in enumerate(NM))}<div style='margin-top:auto;padding:0 24px'><b>Mo bis Do 10–15 Uhr</b><p class='mu'>{TEL}<br>Am Fährsee 4, 17268 Templin</p></div></div>
+<div style='background:var(--p);padding:34px 40px;display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:30px'><div class='g' style='gap:12px;align-content:start'><h2 style='font-size:40px;margin-bottom:8px'>Die nächsten Wochenenden</h2>{''.join(mz(x) for x in WE[:5])}<span class='b' style='justify-self:start;margin-top:10px'>Alle Wochenenden</span></div><div style='display:flex;flex-direction:column;gap:16px'><div class='p' style='flex:1;border-radius:32px'><div style='position:absolute;inset:0'>{im('yoga-forest', '38% 50%')}</div></div><div style='background:var(--r);color:#fff;border-radius:32px;padding:26px'><h3>Zum ersten Mal?</h3><p style='margin-top:6px'>Nehmen Sie „Halb still“. Reden darf man dort noch.</p></div></div></div></div>"""
+
+
+def menu_m(o):
+    r = ""
+    for i, x in enumerate(NM):
+        op = o and i == 0
+        r += f"<div class='fl sp' style='min-height:54px;border-radius:27px;padding:0 18px;{'background:var(--h)' if op else ''}'><span class='n' style='font-size:26px;letter-spacing:-.03em'>{x}</span>{sv('d' if op else 'r') if i in (0, 2) else ''}</div>"
+        if op: r += "<div class='g' style='padding:10px;margin:8px 0;background:var(--p);border-radius:32px;gap:8px'>" + "".join(mz(k) for k in WE[:4]) + "<span class='b'>Alle Wochenenden</span></div>"
+    return f"<div style='min-height:844px;padding:12px 16px 20px;display:flex;flex-direction:column'><div class='fl sp' style='margin-bottom:14px'><span class='b' style='height:50px;padding:0 20px'>{sv('x')}Schließen</span></div>{r}<div style='flex:1;min-height:20px'></div>" + ("" if o else f"<div style='background:var(--rb);border-radius:32px;overflow:hidden;display:grid;grid-template-columns:130px 1fr'><div style='height:136px'>{im('yoga-forest', '36% 50%')}</div><div style='padding:18px 20px;align-self:center'><h3 style='margin-bottom:4px'>Zum ersten Mal?</h3><p>Nehmen Sie „Halb still“.</p></div></div>") + f"<p class='sm' style='padding:18px 18px 0'><b>Mo bis Do 10–15 Uhr</b><br>{TEL}</p></div>"
+
+
+run("E-thema-stille-tage", CSS, [("1-startseite", home), ("2-wochenenden", al), ("3-wochenende", de), ("4-zimmer", bu)], menu_d, [menu_m(0), menu_m(1)], rahmen="#d5e3ca")
