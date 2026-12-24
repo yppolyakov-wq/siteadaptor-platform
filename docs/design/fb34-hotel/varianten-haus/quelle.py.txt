@@ -1,0 +1,62 @@
+exec(open("/home/user/siteadaptor-platform/docs/design/fb34-hotel/basis.py.txt").read())
+# Haus Elfchen (Entwurf C, elf Zimmer, der Gast nimmt eine Nummer): drei verschiedene erste Bildschirme, das Foto führt, das Haus bleibt der Wegweiser.
+NV = ["Das Haus", "Alle Zimmer", "Frühstück", "Quedlinburg", "Gutscheine", "Anreise"]
+TEL, DAT = "03946 555 01 11", "Fr 21. bis So 23. Mai"
+B = "display:inline-flex;align-items:center;justify-content:center;gap:10px;font-weight:650;white-space:nowrap;"
+ZI = {1: ("Kutscherstube", 19, 94, 0, "ganz still, zum Hof", "zimmer-graublau", "50% 60%"), 2: ("Apfelkammer", 16, 88, 1, "ohne Treppe, zum Garten", "set-sofaabend-decke", "50% 60%"),
+      3: ("Morgenstube", 20, 104, 0, "Morgensonne", "family-hotel-room", "50% 60%"), 4: ("Eckzimmer", 24, 118, 1, "Licht von zwei Seiten", "kids-room", "50% 60%"), 5: ("Schreibzimmer", 18, 98, 0, "Tisch am Fenster", "zimmer-hell-schreibtisch", "10% 60%"), 6: ("Kleine Sechs", 13, 72, 1, "für eine Person", "bettwaesche-halm-leinen", "50% 60%"),
+      7: ("Abendzimmer", 26, 124, 1, "Sonne bis zuletzt", "hotel-bed", "50% 60%"), 8: ("Zwillinge", 21, 104, 1, "zwei einzelne Betten", "zimmer-zwei-betten", "50% 60%"), 9: ("Katzenzimmer", 15, 86, 0, "Blick über die Dächer", "zimmer-gelber-stuhl", "70% 50%"), 10: ("Wannenzimmer", 22, 114, 0, "Badewanne am Fenster", "tiles-bathroom", "50% 50%"),
+      11: ("Unterm Dach", 34, 138, 1, "schräge Wände, viel Himmel", "decken-kissen-sofa", "50% 92%")}
+
+ZO = {5: (1.5, "12% 70%"), 9: (1.25, "100% 40%")}
+def zf(k): return im(ZI[k][5], ZI[k][6], ZO.get(k))
+def nav(s="gap:30px"): return f"<div style='display:flex;{s};font-size:17.5px;white-space:nowrap'>" + "".join(f"<span>{x}</span>" for x in NV) + "</div>"
+def seite(css, h, bg="#fff"): return css + f"<div style='width:1600px;height:1000px;position:relative;overflow:hidden;background:{bg}'>{h}</div>"
+def kopf(f, r, extra=""): return f"<div class='fl sp' style='position:absolute;left:48px;right:48px;top:26px;height:54px'><span class='fl' style='gap:20px'><span style='{B}height:54px;padding:0 24px;border-radius:{r}px;background:{f};color:#fff'>{sv('m')}Menü</span><span class='n' style='font-size:27px'>Haus Elfchen</span></span>{nav()}<b>{TEL}</b></div>"
+
+# 1 Haus aus Fotos: jedes Zimmerfoto liegt dort, wo das Zimmer im Haus liegt
+c1 = basis_css("Bricolage Grotesque", "bricolage-grotesque-latin-700", 700, "--i:#2b2028;--m:#6f626b")
+A1 = "#6b2f4d"
+def fach(k, x, y, w, h):
+    a, m, p, f, *_ = ZI[k]; on = k == 7
+    s = f"<div style='position:absolute;left:{x}px;top:{y}px;width:{w}px;height:{h}px;overflow:hidden;{'' if f else 'opacity:.34;filter:saturate(.2);'}'>{zf(k)}</div>"
+    if on: s += f"<div style='position:absolute;left:{x - 5}px;top:{y - 5}px;width:{w + 10}px;height:{h + 10}px;border:5px solid {A1}'></div>"
+    return s + f"<span style='{B}position:absolute;left:{x + 10}px;top:{y + h - 50}px;height:40px;padding:0 13px;border-radius:20px;background:{A1 if on else '#fff'};color:{'#fff' if on else 'var(--i)' if f else 'var(--m)'};font-size:16px'>{f'{k} &nbsp;{p} €' if f else f'{k} &nbsp;vergeben'}</span>"
+X = [600 + i * 240 for i in range(4)]
+v1 = seite(c1, kopf(A1, 27) + f"""<h1 style='position:absolute;left:48px;top:176px;width:520px;font-size:78px;letter-spacing:-.04em;line-height:1'>Welches Zimmer wird Ihres?</h1><p style='position:absolute;left:48px;top:434px;width:440px;font-size:20px'>Elf Zimmer, und jedes liegt hier so, wie es im Haus liegt. Blasse Bilder sind an Ihren Tagen vergeben.</p><p class='fl' style='position:absolute;left:48px;top:548px;gap:8px;font-size:18px'>{sv('k')}<span><b><u>{DAT}</u></b>, <b><u>zu zweit</u></b></span></p>
+<div style='position:absolute;left:48px;bottom:44px;width:456px;border-top:2px solid var(--i);padding-top:22px'><div class='fl sp' style='align-items:baseline'><h2 style='font-size:38px'>7 Abendzimmer</h2><span class='n' style='font-size:38px'>248 €</span></div><p style='font-size:18px;margin:6px 0 20px'>26 m², Sonne bis zuletzt.<br>Zwei Nächte für zwei, mit Frühstück.</p><span style='{B}height:64px;width:100%;border-radius:32px;background:{A1};color:#fff;font-size:18px'>Zimmer 7 ansehen</span></div>
+<div style='position:absolute;left:600px;top:108px;width:952px;height:262px;clip-path:polygon(50% 0,100% 100%,0 100%);overflow:hidden'>{zf(11)}</div><span style='{B}position:absolute;left:1020px;top:318px;height:40px;padding:0 15px;border-radius:20px;background:#fff;font-size:16px'>11 &nbsp;138 €</span>
+{''.join(fach(k, x, 378, 232, 206) for k, x in zip((7, 8, 9, 10), X))}{''.join(fach(k, x, 592, 232, 196) for k, x in zip((3, 4, 5, 6), X))}{fach(1, 600, 796, 352, 204)}{fach(2, 1200, 796, 352, 204)}<div style='position:absolute;left:960px;top:796px;width:232px;height:204px;overflow:hidden'>{im('old-town', '88% 60%', (1.5, '95% 65%'))}</div><span style='{B}position:absolute;left:1014px;top:950px;height:40px;padding:0 15px;border-radius:20px;background:#fff;font-size:16px'>Hereinspaziert</span>""")
+
+# 2 Großes Foto, dünner Plan: das Zimmer füllt den Bildschirm, das Haus steht daneben als feine Linie
+c2 = basis_css("Quicksand", "quicksand-latin-700", 700, "--i:#1f3035;--m:#5d6d72")
+A2 = "#1f5c68"
+def linie():
+    o = f"<svg viewBox='0 0 440 500' width='440' height='500' fill='none' stroke='var(--i)' stroke-width='1.6' stroke-linejoin='round'><path d='M4 172 220 6 436 172M28 154V496H412V154M28 172H412M28 284H412M28 396H412M196 496V424h48v72'/>"
+    P = {11: (220, 112)} | {k: (76 + i * 96, 228) for i, k in enumerate((7, 8, 9, 10))} | {k: (76 + i * 96, 340) for i, k in enumerate((3, 4, 5, 6))} | {1: (112, 446), 2: (328, 446)}
+    for k, (x, y) in P.items():
+        f = ZI[k][3]
+        o += f"<rect x='{x - 30}' y='{y - 34}' width='60' height='68' rx='4' {f"fill='{A2}' stroke='{A2}'" if k == 7 else "stroke-width='2.4'" if f else "stroke='#aebabd'"}/>" + ("" if f else f"<path d='M{x - 30} {y + 34}L{x + 30} {y - 34}' stroke='#aebabd'/>") + f"<text x='{x}' y='{y + 9}' text-anchor='middle' stroke='none' fill='{'#fff' if k == 7 else 'var(--i)' if f else '#7d8b8f'}' font-family='Quicksand' font-weight='700' font-size='26'>{k}</text>"
+    return o + "</svg>"
+v2 = seite(c2, f"""<div style='position:absolute;left:0;top:0;width:1050px;height:1000px;overflow:hidden'>{zf(7)}</div><div style='position:absolute;left:0;right:550px;top:0;height:190px;background:linear-gradient(#0f1d20c0,#0f1d2000)'></div>
+<div class='fl' style='position:absolute;left:48px;top:26px;gap:20px;color:#fff'><span style='{B}height:54px;padding:0 24px;border-radius:8px;background:#fff;color:{A2}'>{sv('m')}Menü</span><span class='n' style='font-size:28px'>Haus Elfchen</span></div>
+<div style='position:absolute;left:0;bottom:0;width:640px;background:#fff;padding:34px 48px 40px'><div class='fl' style='gap:26px;align-items:flex-start'><span class='n' style='font-size:150px;line-height:.8;color:{A2}'>7</span><div><h2 style='font-size:44px'>Abendzimmer</h2><p style='font-size:19px;margin-top:6px'>26 m² mit Balkon. Ab zwei Uhr kommt die Sonne und geht erst, wenn sie muss.</p></div></div></div>
+<div style='position:absolute;left:1050px;top:0;width:550px;height:1000px;padding:26px 48px 40px 56px;display:flex;flex-direction:column'><div style='display:grid;grid-template-columns:repeat(3,auto);gap:8px 24px;justify-content:space-between;font-size:17px;line-height:27px'>{''.join(f'<span>{x}</span>' for x in NV)}</div><h1 style='font-size:52px;letter-spacing:-.03em;margin:40px 0 8px'>Suchen Sie sich ein Fenster aus</h1><p style='margin-bottom:20px'>Durchgestrichen heißt: an Ihren Tagen vergeben.</p>{linie()}
+<div style='margin-top:auto'><div class='fl sp' style='align-items:baseline;margin-bottom:14px'><span><b><u>{DAT}</u></b><br>zwei Nächte für zwei, mit Frühstück</span><span class='n' style='font-size:42px'>248 €</span></div><span style='{B}height:62px;width:100%;border-radius:8px;background:{A2};color:#fff;font-size:18px'>Zimmer 7 ansehen</span></div></div>""")
+
+# 3 Treppe: vier Etagen steigen als große Fotos nach rechts oben
+c3 = basis_css("Space Grotesk", "space-grotesk-latin-700", 700, "--i:#25253a;--m:#66667c")
+A3 = "#4b4a80"
+def chip(k): return f"<span style='{B}width:46px;height:46px;border-radius:50%;font-size:18px;{f'background:{A3};color:#fff' if k == 7 else f'border:2px solid {A3};color:{A3}' if ZI[k][3] else 'color:#77778a;text-decoration:line-through'}'>{k}</span>"
+def stufe(i, k, name, st, ks): return f"<div style='position:absolute;left:{i * 400}px;top:{(624, 468, 312, 156)[i]}px;width:400px'><div style='height:286px;overflow:hidden'>{zf(k)}</div><div class='fl sp' style='padding:14px 22px 0 {48 if i == 0 else 22}px;align-items:flex-start'><span style='line-height:1.35'><b style='font-size:20px'>{name}</b><br><span class='mu'>{st}</span></span><span class='fl' style='gap:4px'>{''.join(chip(x) for x in ks)}</span></div></div>"
+v3 = seite(c3, kopf(A3, 6) + f"""<h1 style='position:absolute;left:48px;top:140px;width:740px;font-size:84px;letter-spacing:-.05em;line-height:1'>Elf Zimmer, 39 Stufen</h1><p style='position:absolute;left:48px;top:334px;width:640px;font-size:20px'>Unten ist es still, oben haben Sie die Dächer für sich.<br>Suchen Sie sich Ihre Nummer selbst aus.</p>
+{stufe(0, 2, 'Erdgeschoss', 'keine Stufe', (1, 2))}{stufe(1, 4, 'Erster Stock', '14 Stufen', (3, 4, 5, 6))}{stufe(2, 7, 'Zweiter Stock', '28 Stufen', (7, 8, 9, 10))}{stufe(3, 11, 'Dach', '39 Stufen', (11,))}
+<div style='position:absolute;left:822px;right:48px;top:734px;border-top:2px solid var(--i);padding-top:22px'><div class='fl sp' style='align-items:flex-start'><div><h2 style='font-size:42px'>7 Abendzimmer</h2><p style='font-size:18px;margin-top:8px'>26 m², Sonne bis zuletzt</p></div><div style='text-align:right'><span class='n' style='font-size:42px'>248 €</span><p style='margin-top:8px'>zwei Nächte für zwei, mit Frühstück</p></div></div><div class='fl sp' style='margin-top:24px'><span class='fl' style='font-size:18px;gap:8px'>{sv('k')}<b><u>{DAT}</u></b></span><span style='{B}height:62px;padding:0 36px;border-radius:6px;background:{A3};color:#fff;font-size:18px'>Zimmer 7 ansehen</span></div></div>""")
+
+OUT = S + "/varianten-haus"; T = "/tmp/fb34-hotel/varianten6"; os.makedirs(T, exist_ok=True)
+from playwright.sync_api import sync_playwright
+with sync_playwright() as p:
+    b = p.chromium.launch(executable_path="/opt/pw-browsers/chromium")
+    for n, h in (("1-haus-aus-fotos", v1), ("2-foto-und-plan", v2), ("3-treppe", v3)):
+        g = _go(b, T, n, HD + h, 1600, 1000)
+        print(n, g.evaluate(PRUEF)); g.screenshot(path=f"{OUT}/{n}.jpg", type="jpeg", quality=85)
