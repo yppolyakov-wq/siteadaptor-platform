@@ -42107,3 +42107,39 @@ msgstr "ödeme geldikten sonra, en erken %(day)s"
 
 msgid "Der Gutschein gilt nicht mehr – bitte prüfen Sie die neue Summe."
 msgstr "Kupon artık geçerli değil – lütfen yeni tutarı kontrol edin."
+
+msgid "Andere Menge"
+msgstr "Başka adet"
+
+msgid "Brotkrümel"
+msgstr "Sayfa yolu"
+
+msgid "Gut zu wissen"
+msgstr "Bilmekte fayda var"
+
+msgid "Maße"
+msgstr "Ölçüler"
+
+msgid "Material & Pflege"
+msgstr "Malzeme ve bakım"
+
+msgid "Versand & Rückgabe"
+msgstr "Kargo ve iade"
+
+#, python-format
+msgid "Mehr: %(name)s"
+msgstr "Artır: %(name)s"
+
+#, python-format
+msgid "Weniger: %(name)s"
+msgstr "Azalt: %(name)s"
+
+#, python-format
+msgid "statt einzeln %(p)s %(c)s"
+msgstr "ayrı ayrı %(p)s %(c)s yerine"
+
+#, python-format
+msgid "%(n)s Stück im Laden"
+msgid_plural "%(n)s Stück im Laden"
+msgstr[0] "Mağazada %(n)s adet"
+msgstr[1] "Mağazada %(n)s adet"

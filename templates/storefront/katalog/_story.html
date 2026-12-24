@@ -1,0 +1,10 @@
+{% load i18n siteui %}{% comment %}FB-34 D8: подробности товара рядом с фото — раскрывающимися строками. Вход: product, product_has_info.{% endcomment %}
+{% product_story product as photo %}{% if photo or product_has_info or storefront_orders_enabled %}
+<section class="mt-16 grid gap-8 {% if photo %}lg:grid-cols-2 lg:gap-14 items-center{% endif %}" data-kt-story data-sf-section="product_info">
+  {% if photo %}<img src="{{ photo }}" alt="" loading="lazy" class="w-full h-full max-h-[420px] min-h-[260px] rounded-[26px] object-cover">{% endif %}
+  <div>
+    <h2 class="text-2xl md:text-4xl font-bold mb-4">{% trans "Gut zu wissen" %}</h2>
+    {% if product_has_info %}<details open class="border-t border-gray-200 group"><summary class="flex min-h-[60px] cursor-pointer list-none items-center justify-between gap-3 text-lg font-semibold [&::-webkit-details-marker]:hidden">{% trans "Details" %}<span aria-hidden="true" class="text-2xl font-normal group-open:rotate-45 motion-safe:transition">+</span></summary><div class="pb-4">{% include "storefront/_product_info.html" %}</div></details>{% endif %}
+    {% if storefront_orders_enabled %}<details class="border-y border-gray-200 group"><summary class="flex min-h-[60px] cursor-pointer list-none items-center justify-between gap-3 text-lg font-semibold [&::-webkit-details-marker]:hidden">{% trans "Versand & Rückgabe" %}<span aria-hidden="true" class="text-2xl font-normal group-open:rotate-45 motion-safe:transition">+</span></summary><p class="pb-4 text-gray-700"><a class="inline-flex min-h-[24px] items-center underline" href="{% url 'storefront-shipping' %}">{% trans "Versandkosten" %}</a> · <a class="inline-flex min-h-[24px] items-center underline" href="{% url 'storefront-withdrawal' %}">{% trans "Widerruf" %}</a></p></details>{% endif %}
+  </div>
+</section>{% endif %}

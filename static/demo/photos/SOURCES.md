@@ -430,6 +430,7 @@ rawpixel/Wikimedia/WordPress-Fotoverzeichnis). AI-генерация для эт
 - `bags-collection.webp` — https://www.rawpixel.com/image/3305481/free-photo-image-briefcase-leather-bag — CC0 1.0 (rawpixel, автор: —)
 - `becher-faust-steinzeug.webp` — https://www.rawpixel.com/image/5965017/white-ceramic-mug — CC0 1.0 (rawpixel, автор: —)
 - `becher-glaeser-regal.webp` — https://www.rawpixel.com/image/3283727/free-photo-image-coffee-table-wooden — CC0 1.0 (rawpixel, автор: —)
+- `becher-faust-detail.webp` — https://www.rawpixel.com/image/3283727/free-photo-image-coffee-table-wooden — CC0 1.0 (rawpixel, автор: —) — фрагмент `becher-glaeser-regal.webp` (FB-34 D8)
 - `bereich-boots.webp` — https://www.rawpixel.com/image/3284270/free-photo-image-shoe-man-apparel-beauty — CC0 1.0 (rawpixel, автор: —)
 - `bereich-halbschuhe.webp` — https://stocksnap.io/photo/fashion-clothes-3WTQ3M15W8 — CC0 1.0 (stocksnap, автор: Terje Sollie)
 - `bereich-sandalen.webp` — https://www.rawpixel.com/image/5908527/image-background-public-domain-wooden — CC0 1.0 (rawpixel, автор: —)

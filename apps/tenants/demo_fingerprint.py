@@ -39,11 +39,16 @@ def _strings(value, out: set[str]) -> None:
             _strings(item, out)
 
 
+_OPTIONAL = ("featured",)
+
+
 def _payload(kit) -> object:
     # Ленивые строки (gettext_lazy) — текст базового языка: иначе отпечаток зависел бы
     # от языка процесса.
     with translation.override(settings.LANGUAGE_CODE):
         raw = dataclasses.asdict(kit) if dataclasses.is_dataclass(kit) else vars(kit)
+        # новое поле кита, пустое у остальных, не повод пересевать все демо (FB-34 D8)
+        raw = {k: v for k, v in raw.items() if k not in _OPTIONAL or v}
         return json.loads(json.dumps(raw, sort_keys=True, default=str))
 
 

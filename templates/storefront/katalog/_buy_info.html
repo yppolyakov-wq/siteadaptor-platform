@@ -1,0 +1,7 @@
+{% load i18n siteui %}{% comment %}FB-34 D8: серый блок под кнопкой — дата доставки, самовывоз сегодня, возврат. Только факты
+бизнеса: нет факта — нет строки, нет строк — нет блока. Вход: product.{% endcomment %}{% buy_facts product as facts %}{% if facts %}
+<ul role="list" class="mt-4 rounded-[20px] bg-gray-100 px-5 py-4 space-y-3 text-gray-900" data-kt-info>
+  {% for f in facts %}<li class="flex items-start gap-3">{% include "storefront/_usp_svg.html" with icon=f.icon %}<span class="min-w-0"><strong class="font-semibold">{{ f.strong }}</strong>{% if f.text %} · {{ f.text }}{% endif %}{% if f.address %}<span class="block text-sm text-gray-600">{{ f.address }}</span>{% endif %}{% if f.hours %}<span class="block text-sm text-gray-600">{{ f.hours|linebreaksbr }}</span>{% endif %}</span></li>
+  {% endfor %}
+</ul>
+{% endif %}

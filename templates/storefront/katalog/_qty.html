@@ -1,0 +1,80 @@
+{% load i18n siteui %}{% comment %}FB-34 D8: «Menge» фишками + живая сумма на кнопке. Поле `qty` — прежнее, фишки только
+ставят его значение (без JS их не видно). Сумму считает сервер (`storefront-cart-price`) той же
+функцией, что корзина. Вход: product.{% endcomment %}
+<div class="w-full" data-kt-qty data-price-url="{% url 'storefront-cart-price' %}" data-color="{% trans "Colour" %}" data-sum="{% trans "Summe" %}" hidden>
+  <p class="font-semibold text-gray-900 mb-2" id="kt-qty-{{ product.pk }}">{% trans "Menge" %}</p>
+  <div class="flex flex-wrap gap-2.5" role="group" aria-labelledby="kt-qty-{{ product.pk }}">
+    {% qty_chips product as chips %}{% for n in chips %}<button type="button" data-kt-n="{{ n }}" aria-pressed="false" class="inline-flex min-w-[44px] h-11 items-center justify-center rounded-full border border-gray-400 px-3 font-semibold text-gray-900">{{ n }}</button>{% endfor %}
+    <label data-kt-own>{% trans "Andere Menge" %} </label>
+  </div>
+</div>
+<span class="sr-only" role="status" data-kt-live></span>
+<script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
+(function () {
+  function init() {
+  document.querySelectorAll("[data-kt-qty]:not([data-init])").forEach(function (box) {
+    box.dataset.init = "1";
+    var form = box.closest("form"), qty = form.elements.qty, btn = form.querySelector("button[type=submit]");
+    if (!qty || !btn) return;
+    box.hidden = false;
+    box.querySelector("[data-kt-own]").appendChild(qty);
+    qty.removeAttribute("aria-label");  // имя — видимая подпись «Andere Menge»
+    var sum = document.createElement("span"), live = form.querySelector("[data-kt-live]");
+    sum.className = "whitespace-nowrap";
+    btn.appendChild(sum);
+    var bar = document.querySelector("[data-buybar] > span"), barText = bar && bar.textContent;
+    var timer, ctl, acted = false;
+    function show(text) {
+      sum.textContent = text ? " · " + text : "";
+      if (bar) bar.textContent = text || barText;
+      if (acted) live.textContent = text ? box.dataset.sum + ": " + text : "";
+    }
+    function paint() {
+      box.querySelectorAll("[data-kt-n]").forEach(function (b) {
+        b.setAttribute("aria-pressed", b.dataset.ktN === String(+qty.value) ? "true" : "false");
+      });
+    }
+    function load() {
+      paint();
+      if (ctl) ctl.abort();
+      ctl = window.AbortController ? new AbortController() : null;
+      var data = new URLSearchParams();
+      new FormData(form).forEach(function (v, k) { if (/^(product|variant|mod|qty)$/.test(k)) data.append(k, v); });
+      fetch(box.dataset.priceUrl + "?" + data, { signal: ctl ? ctl.signal : undefined, headers: { "X-Requested-With": "fetch" } })
+        .then(function (r) { return r.ok ? r.json() : { total: "" }; })
+        .then(function (d) { show(d.total || ""); })
+        .catch(function (e) { if (e.name !== "AbortError") show(""); });
+    }
+    function later() { acted = true; sum.textContent = ""; clearTimeout(timer); timer = setTimeout(load, 150); }
+    box.addEventListener("click", function (e) {
+      var b = e.target.closest("[data-kt-n]");
+      if (!b) return;
+      qty.value = b.dataset.ktN;
+      paint();
+      later();
+    });
+    form.addEventListener("change", later);
+    qty.addEventListener("input", function () { paint(); later(); });
+    var pick = form.querySelector("[data-pick-ui]"), sel = form.elements.variant;
+    if (pick && sel && pick.querySelector(".sf-swatch") && /^(color)?$/.test(pick.dataset.pickAxis || "")) {  // цвет словом, а не только кружком
+      var axis = pick.dataset.pickAxis, name = axis ? pick.previousElementSibling : document.createElement("p");
+      if (!axis) pick.before(name);
+      name.className = "w-full font-semibold text-gray-900 mb-1";
+      name.id = "kt-color-" + form.elements.product.value;
+      pick.setAttribute("role", "group");
+      pick.setAttribute("aria-labelledby", name.id);
+      pick.querySelectorAll("[data-pick][title]").forEach(function (b) { b.setAttribute("aria-label", b.title); });
+      var say = function () {
+        var o = sel.options[sel.selectedIndex];
+        name.textContent = box.dataset.color + ": " + (o ? o.dataset.color || o.textContent.split(" — ")[0] : "");
+      };
+      sel.addEventListener("change", say);
+      say();
+    }
+    load();
+  });
+  }
+  // кнопка «In den Warenkorb» стоит ниже этого скрипта
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
+})();
+</script>

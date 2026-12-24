@@ -2458,6 +2458,31 @@ def product_list(request, slug=None):
     )
 
 
+#: «Passt dazu» дизайна «Katalog»: столько карточек в ряду (макет 3).
+_RELATED_ROW = 6
+
+
+def _fill_related(product, related, limit=_RELATED_ROW) -> list:
+    """FB-34 D8: своей полки не хватает на ряд — добираем из соседних полок того же раздела."""
+    from apps.catalog.facets import branch_ids
+    from apps.catalog.models import Product
+
+    row = min(_RELATED_ROW, limit)  # «Höchstens» владельца сильнее ширины ряда
+    related = list(related)
+    parent = product.category.parent
+    if len(related) >= row or parent is None:
+        return related
+    from .price_layer import attach_promos
+
+    more = (
+        Product.objects.filter(is_active=True, category__in=branch_ids(parent.slug))
+        .select_related("category")
+        .exclude(pk__in=[product.pk, *(p.pk for p in related)])
+        .order_by("-is_featured", "-created_at")[: row - len(related)]
+    )
+    return related + list(attach_promos(more))
+
+
 def product_detail(request, pk=None, pslug=None, cslug=None):
     from apps.catalog.models import Product
 
@@ -2515,6 +2540,8 @@ def product_detail(request, pk=None, pslug=None, cslug=None):
         if product.category_id
         else []
     )
+    if (_cfg.get("design") or {}).get("look") == "katalog" and product.category_id:
+        related = _fill_related(product, related, limit)
     related_grid = siteconfig.grid_class_string(related_layout)
     # DL-16.6 (D4): «Automatisch» — похожих больше, чем колонок ряда → лента
     # [data-sf-slider]; в пределах ряда — сетка. «Slider» (scroll) отдаёт ленту движок
