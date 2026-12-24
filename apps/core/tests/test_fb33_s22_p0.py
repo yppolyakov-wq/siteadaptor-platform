@@ -502,7 +502,7 @@ SMALL_LINKS = (
     ("storefront/wishlist.html", 30),
     ("storefront/wishlist.html", 76),
     ("storefront/menu/_panel_columns.html", 15),
-    ("storefront/products.html", 145),
+    ("storefront/products.html", 147),
     ("storefront/finder.html", 43),
     ("storefront/termin_manage.html", 32),
     ("storefront/booking_index.html", 39),

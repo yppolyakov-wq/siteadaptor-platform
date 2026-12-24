@@ -1383,6 +1383,19 @@ def sf_grid_attrs(layout=None, cols="", tail="", count=0, default_tail="spread",
     )
 
 
+#: Сколько подборок показывать фишками над товарами главной (дизайн «Katalog»).
+HOME_CHIPS = 6
+
+
+@register.simple_tag
+def home_collection_chips() -> list:
+    """FB-34 D3: подборки с активными товарами — ссылками в каталог (`?kollektion=`)."""
+    from apps.catalog.models import Product
+    from apps.core.facets import collection_chips
+
+    return collection_chips("products", Product.objects.filter(is_active=True))[:HOME_CHIPS]
+
+
 @register.simple_tag(name="sf_slider_attrs")
 def sf_slider_attrs(layout=None):
     """LAY-7b: параметры слайдера для ГОТОВОЙ flex-ленты (не сетки).

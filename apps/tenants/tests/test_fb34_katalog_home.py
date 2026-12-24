@@ -79,3 +79,14 @@ def test_category_label_on_photo_and_plain_tile_without_photo():
     assert "data-cat-schild" not in render_to_string(tpl, {"c": c})
     c.images = []
     assert "data-cat-schild" not in render_to_string(tpl, {"c": c, "cat_schild": True})
+
+
+def test_collections_with_goods_become_chips_above_the_products():
+    from apps.collections.models import Collection
+
+    full = Collection.objects.create(name="Zum Verschenken", slug="geschenke")
+    Collection.objects.create(name="Leer", slug="leer")
+    full.products.add(ProductFactory())
+    assert siteui.home_collection_chips() == [
+        {"slug": "geschenke", "label": "Zum Verschenken", "lookbook": False}
+    ]

@@ -32,4 +32,4 @@ def test_base_template_has_no_fixed_width_left():
 
     html = (Path(__file__).resolve().parents[3] / "templates/storefront/_base.html").read_text()
     assert "max-w-7xl" not in html
-    assert html.count("storefront_page_width") == 5  # верх шапки (3 вида, FB-34.3), main, подвал
+    assert html.count("storefront_page_width") == 6  # верх шапки (4 вида, FB-34.D1), main, подвал
