@@ -1,0 +1,257 @@
+"""FB-34.10 (O1): ближайшее свободное время сразу по услугам и мастерам.
+
+Эталон — прежний путь: день за днём через `service_slots`. Новый расчёт обязан дать то же
+самое, но числом запросов, которое не зависит от числа услуг, мастеров и дней."""
+
+from datetime import timedelta
+from unittest import mock
+
+import pytest
+from django.core.cache import cache
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
+from django.utils import timezone
+
+from apps.booking import availability, occupancy, services
+from apps.booking.models import Booking, ClosedDate, Resource, Service
+from apps.booking.tests.test_services import _aware, _future_day, _resource, _rule, _service
+from apps.promotions.models import Customer
+
+pytestmark = [
+    pytest.mark.django_db,
+    pytest.mark.xfail(strict=True, reason="FB-34.10: код следующим коммитом"),
+]
+
+
+def _busy(resource, start, minutes=60, until=None, **kwargs):
+    customer = Customer.objects.create(name="Gast", email="gast@example.com")
+    return Booking.objects.create(
+        resource=resource,
+        customer=customer,
+        start=start,
+        end=start + timedelta(minutes=minutes),
+        occupied_until=until,
+        reference_code=f"T{Booking.objects.count():07d}",
+        status="confirmed",
+        **kwargs,
+    )
+
+
+def _slow(service, resource, max_days=availability.NEXT_FREE_SCAN_DAYS):
+    """Эталон: перебор дней прежней функцией слотов."""
+    today = timezone.localdate()
+    for i in range(max_days + 1):
+        slots = availability.service_slots(service, today + timedelta(days=i), resource=resource)
+        if slots:
+            return slots[0]
+    return None
+
+
+def _week(resource, start="09:00", end="17:00", slot=30):
+    for i in range(7):
+        _rule(resource, timezone.localdate() + timedelta(days=i), start, end, slot)
+
+
+def _assert_same_as_slow(found):
+    masters = list(Resource.objects.all())
+    for svc in Service.objects.filter(is_active=True):
+        for res in masters:
+            assert found.get((svc.pk, res.pk)) == _slow(svc, res), (svc.name, res.name)
+
+
+def _salon():
+    """Салон со всем, что меняет сетку: умения, буфер, срок записи, горизонт, закрытия, брони."""
+    today = timezone.localdate()
+    anna, ben, course = _resource(type="staff"), _resource(type="staff"), _resource(type="room")
+    course.capacity, course.counts_party_size = 4, True
+    course.save()
+    _week(anna)
+    _rule(ben, today + timedelta(days=5), "10:00", "12:00", 15)
+    _week(course, "18:00", "20:00", 60)
+    off = _resource(type="staff", is_active=False)
+    _week(off)
+    cut = _service(name="Schnitt", duration_minutes=45)
+    colour = _service(name="Farbe", duration_minutes=120, buffer_after_minutes=30)
+    late = _service(name="Beratung", duration_minutes=30, min_lead_minutes=3 * 24 * 60)
+    short = _service(name="Kurz", duration_minutes=30, max_days_ahead=2)
+    long = _service(name="Zu lang", duration_minutes=600)
+    colour.resources.set([ben, off])
+    short.resources.set([ben])
+    ClosedDate.objects.create(date=today + timedelta(days=1))
+    ClosedDate.objects.create(resource=anna, date=today + timedelta(days=2))
+    day = today + timedelta(days=3)
+    _busy(anna, _aware(day, 9), 180, until=_aware(day, 12, 30))
+    _busy(course, _aware(today + timedelta(days=2), 18), party_size=4)
+    _busy(course, _aware(today + timedelta(days=2), 19), party_size=3)
+    return {"cut": cut, "colour": colour, "late": late, "short": short, "long": long}, (
+        anna,
+        ben,
+        course,
+        off,
+    )
+
+
+def test_map_equals_day_by_day_scan():
+    svcs, (anna, ben, _course, off) = _salon()
+    found = availability.next_free_map(list(svcs.values()))
+    _assert_same_as_slow(found)
+    # и сам расклад — не пустышка
+    assert found[(svcs["colour"].pk, ben.pk)] == _aware(
+        timezone.localdate() + timedelta(days=5), 10
+    )
+    assert (svcs["colour"].pk, anna.pk) not in found  # не умеет
+    assert (svcs["short"].pk, ben.pk) not in found  # дальше своего горизонта
+    assert not [key for key in found if key[1] == off.pk]  # выключенный мастер
+    assert not [key for key in found if key[0] == svcs["long"].pk]
+
+
+def test_map_uses_business_hours_when_resource_has_no_rules():
+    from apps.tenants.tests.factories import TenantFactory
+
+    day = _future_day()
+    tenant = TenantFactory.build(opening_hours_structured={str(day.weekday()): ["10:00", "12:00"]})
+    res, svc = _resource(type="staff"), _service(duration_minutes=60)
+    with mock.patch.object(availability, "_business_hours", wraps=availability._business_hours):
+        found = availability.next_free_map([svc], tenant=tenant)
+    assert timezone.localtime(found[(svc.pk, res.pk)]).hour == 10
+
+
+def test_map_respects_table_combinations():
+    a, b = _resource(type="table", seats=2), _resource(type="table", seats=2)
+    combo = _resource(type="table")
+    for r in (a, b, combo):
+        _week(r)
+    occupancy.set_parts(combo, [str(a.pk), str(b.pk)])
+    day = timezone.localdate() + timedelta(days=1)
+    for hour in range(9, 17):  # стол занят весь день — занята и комбинация
+        _busy(a, _aware(day, hour))
+    ClosedDate.objects.create(date=timezone.localdate())
+    svc = _service(duration_minutes=60)
+    found = availability.next_free_map([svc])
+    _assert_same_as_slow(found)
+    assert found[(svc.pk, b.pk)].date() == day
+    assert found[(svc.pk, combo.pk)].date() > day
+
+
+def test_scope_map_equals_scope_ids():
+    tables = [_resource(type="table", seats=2) for _ in range(4)]
+    one, two = _resource(type="table"), _resource(type="table")
+    occupancy.set_parts(one, [str(tables[0].pk), str(tables[1].pk)])
+    occupancy.set_parts(two, [str(tables[1].pk), str(tables[2].pk)])
+    everyone = [*tables, one, two]
+    got = occupancy.scope_map(everyone)
+    assert got == {r.pk: occupancy.scope_ids(r) for r in everyone}
+
+
+def test_query_count_does_not_grow():
+    def cost():
+        svcs = list(Service.objects.filter(is_active=True))
+        with CaptureQueriesContext(
+            connection,
+        ) as ctx:
+            availability.next_free_map(svcs)
+        return len(ctx)
+
+    _week(_resource(type="staff"))
+    _service()
+    small = cost()
+    for _ in range(5):
+        _week(_resource(type="staff"))
+        _service()
+    svc = _service()
+    svc.resources.set(list(Resource.objects.all()[:3]))
+    assert cost() == small
+
+
+def test_next_free_slot_does_not_query_per_day():
+    svc = _service(duration_minutes=60, max_days_ahead=60)
+    res = _resource(type="staff")
+    _rule(res, _future_day(), "09:00", "09:30")  # час сюда не помещается ни в один день
+    with CaptureQueriesContext(connection) as ctx:
+        assert availability.next_free_slot(svc, max_days=60) is None
+    assert len(ctx) < 15
+
+
+def test_earliest_per_service_and_per_master():
+    svcs, (anna, ben, course, _off) = _salon()
+    found = availability.next_free_map(list(svcs.values()))
+    by_service = availability.earliest_by_service(found)
+    by_master = availability.earliest_by_resource(found)
+    assert by_service[svcs["cut"].pk] == min(
+        start for (svc, _res), start in found.items() if svc == svcs["cut"].pk
+    )
+    start, service_pk = by_master[ben.pk]
+    assert start == min(s for (_svc, res), s in found.items() if res == ben.pk)
+    assert found[(service_pk, ben.pk)] == start
+    assert set(by_master) == {anna.pk, ben.pk, course.pk}
+
+
+# --- кэш ---------------------------------------------------------------------------
+
+
+@pytest.fixture
+def _cached(settings):
+    from apps.booking import next_free
+
+    settings.NEXT_FREE_CACHE_TTL = 60
+    cache.delete(next_free.cache_key())
+    yield next_free
+    cache.delete(next_free.cache_key())
+
+
+def test_cache_is_off_in_tests_by_default(settings):
+    assert settings.NEXT_FREE_CACHE_TTL == 0
+
+
+def test_second_read_comes_from_cache(_cached):
+    _week(_resource(type="staff"))
+    _service()
+    first = _cached.current()
+    with CaptureQueriesContext(connection) as ctx:
+        assert _cached.current() == first
+    assert first and len(ctx) == 0
+
+
+def test_cache_key_is_per_schema(_cached):
+    with mock.patch.object(connection, "schema_name", "andere"):
+        other = _cached.cache_key()
+    assert other != _cached.cache_key()
+
+
+def test_past_time_from_cache_is_recomputed(_cached):
+    res, svc = _resource(type="staff"), _service()
+    _week(res)
+    real = _cached.current()
+    stale = {(svc.pk, res.pk): timezone.now() - timedelta(minutes=1)}
+    cache.set(_cached.cache_key(), stale, 60)
+    assert _cached.current() == real
+
+
+def test_broken_cache_does_not_break_the_page(_cached):
+    _week(_resource(type="staff"))
+    _service()
+    with (
+        mock.patch.object(_cached.cache, "get", side_effect=ConnectionError),
+        mock.patch.object(_cached.cache, "set", side_effect=ConnectionError),
+    ):
+        assert _cached.current()
+
+
+def test_inactive_service_is_not_offered(_cached):
+    _week(_resource(type="staff"))
+    _service(is_active=False)
+    assert _cached.current() == {}
+
+
+def test_stale_cached_time_is_refused_when_booking(_cached):
+    """Кэш — подсказка: пока он ещё показывает время, запись проверяет заново."""
+    res, svc = _resource(type="staff"), _service(duration_minutes=60)
+    _week(res)
+    start = _cached.current()[(svc.pk, res.pk)]
+    _busy(res, start)
+    assert _cached.current()[(svc.pk, res.pk)] == start  # подсказка ещё старая
+    assert availability.assign_resource(svc, start, resource=res) is None
+    with pytest.raises(services.SlotTaken):
+        services.book(
+            resource=res, start=start, end=start + timedelta(hours=1), name="Neu", service=svc
+        )
