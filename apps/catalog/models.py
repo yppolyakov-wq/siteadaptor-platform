@@ -581,14 +581,26 @@ class Product(SoftDeleteMixin, I18nMixin, OwnStructureMixin):
         """FB-34 D6: ступени для страницы товара — [{label, price}]; у разных цен вариантов
         цены штуки нет: какая подойдёт, решает выбор."""
         from . import quantity_price
+        from .pricing import grundpreis
 
-        return [
-            {
-                "label": quantity_price.label(t),
-                "price": None if self.has_variants else quantity_price.reduced(self.base_price, t),
-            }
-            for t in quantity_price.tiers(self)
-        ]
+        promo_price = getattr(self, "promo_price", None)  # навешивает `attach_promos`
+        out = []
+        for tier in quantity_price.tiers(self):
+            price = quantity_price.reduced(self.base_price, tier)
+            if promo_price is not None and price >= Decimal(str(promo_price)):
+                continue  # идущая акция выгоднее — корзина посчитает её
+            varied = self.has_variants
+            out.append(
+                {
+                    "label": quantity_price.label(tier),
+                    "price": None if varied else price,
+                    # цена за кг/л от сниженной цены — как у акции (PAngV)
+                    "grundpreis": None
+                    if varied
+                    else grundpreis(price, self.unit, self.content_amount),
+                }
+            )
+        return out
 
     @property
     def price_varies(self) -> bool:

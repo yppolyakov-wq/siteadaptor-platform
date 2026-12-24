@@ -3242,6 +3242,7 @@ def promotion_purchase(request, pk):
         messages.error(request, refused)
         return render(request, "storefront/promotion_detail.html", ctx)
 
+    pay_kwargs = _promo_payment_kwargs(request, shipping=choice.method)
     try:
         order = promo_services.purchase(
             promo,
@@ -3255,11 +3256,11 @@ def promotion_purchase(request, pk):
             fulfillment="delivery" if choice.delivery else "pickup",
             shipping_cents=choice.shipping_cents,
             shipping_address=choice.shipping_address,
-            shipping_snapshot=choice.snapshot,  # SHP-2
+            shipping_snapshot=delivery_choice.snapshot_for(choice, pay_kwargs["payment_method"]),
             # SH-23d: покупка по акции получила способ оплаты и тип покупателя —
             # раньше заказ по акции всегда шёл «payment_method=пусто» и ни Stripe,
             # ни Vorkasse, ни счёт юрлицу к ней не применялись.
-            **_promo_payment_kwargs(request, shipping=choice.method),
+            **pay_kwargs,
             pickup_slot=slot,
             pickup_capacity=slot_capacity,
             channel="storefront",  # AIS W4-5d: гейт готовности кассы

@@ -13,6 +13,7 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 
 from django.db import transaction
@@ -20,7 +21,7 @@ from django.utils.translation import gettext as _
 
 from apps.core.money import parse_amount, to_cents
 
-from . import carriers, shipping
+from . import carriers, delivery_date, shipping
 from .models import ShippingMethod
 
 MAX_FEE_CENTS = 100_000  # 1000 € — больше почти наверняка опечатка
@@ -168,12 +169,49 @@ def keep_legacy_rule(tenant, kind: str, values: dict) -> None:
         values["payment_methods"] = list(pm.METHODS)
 
 
+def _days(post, kind: str, parsed) -> None:
+    """FB-34 D7: поля срока датой. Ошибка — у поля словами, значения остаются в форме."""
+    v = parsed.values
+
+    def number(key):
+        raw = (post.get(key) or "").strip()
+        if not raw:
+            return None
+        if not (raw.isascii() and raw.isdigit() and int(raw[:4]) <= delivery_date.MAX_DAYS):
+            parsed.errors.append(
+                _("Liefertage: bitte ganze Zahlen von 0 bis %(max)s.")
+                % {"max": delivery_date.MAX_DAYS}
+            )
+            return None
+        return int(raw)
+
+    before = len(parsed.errors)
+    low, high, handling = number("days_min"), number("days_max"), number("handling_days")
+    if len(parsed.errors) == before:
+        if (low is None) != (high is None):
+            parsed.errors.append(_("Liefertage: bitte „von“ und „bis“ angeben."))
+        elif low is not None and low > high:
+            parsed.errors.append(_("Liefertage: „von“ darf nicht größer als „bis“ sein."))
+        elif low == 0 and kind == ShippingMethod.KIND_CARRIER:
+            parsed.errors.append(_("Ein Paket ist mindestens einen Werktag unterwegs."))
+    v["days_min"], v["days_max"], v["handling_days"] = low, high, handling or 0
+    cutoff = (post.get("cutoff") or "").strip()
+    if cutoff and not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", cutoff):
+        parsed.errors.append(_("Uhrzeit bitte als 14:00 angeben."))
+        cutoff = ""
+    v["cutoff"] = cutoff
+    region = (post.get("ship_region") or "").strip()
+    v["ship_region"] = region if re.fullmatch(r"[A-Z1-9]{1,2}", region) else ""
+
+
 def parse(post, kind: str) -> Parsed:
     """Поля способа из POST формы (без записи). Нерелевантные типу поля игнорируются."""
     parsed = Parsed()
     v = parsed.values
     v["name"] = (post.get("name") or "").strip()[:80]
     v["delivery_time"] = (post.get("delivery_time") or "").strip()[:60]
+    if post.get("sec_days") and kind != ShippingMethod.KIND_PICKUP:
+        _days(post, kind, parsed)
     v["min_order_cents"] = _money(post, "min_order", _("Mindestbestellwert"), parsed)
     v["fee_cents"] = _money(post, "fee", _("Preis"), parsed)
     v["free_from_cents"] = _money(post, "free_from", _("Kostenlos ab"), parsed)

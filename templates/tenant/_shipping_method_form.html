@@ -37,6 +37,28 @@ Paketdienst — компания, до двери/пункт выдачи, це�
     <label class="block"><span class="block text-xs ui-muted mb-1">{% trans "Lieferzeit (z. B. „2–4 Tage“)" %}</span>
       <input name="delivery_time" type="text" maxlength="60" value="{{ sv.delivery_time|default:'' }}" aria-describedby="ship-time-note" class="ui-input"></label>
     <p id="ship-time-note" class="text-xs ui-muted -mt-2">{% trans "Pflichtangabe im Online-Handel. Bitte ohne „ca.“ oder „voraussichtlich“." %}</p>
+    {% comment %}FB-34 D7: срок датой — «Do, 13. – Fr, 14. März» у товара, в корзине и в заказе.{% endcomment %}
+    <fieldset class="rounded-lg border border-gray-200 p-3 space-y-3" data-ship-days>
+      <legend class="px-1 text-sm font-medium">{% trans "Lieferdatum anzeigen" %}</legend>
+      <input type="hidden" name="sec_days" value="1">
+      <p id="ship-days-note" class="text-xs ui-muted">{% trans "Mit Tagen sieht der Kunde ein Datum statt der Lieferzeit. Gezählt wird Montag bis Freitag ohne Feiertage und Ihre Schließtage. Leer = kein Datum." %}</p>
+      <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+        <label class="block"><span class="block text-xs ui-muted mb-1">{% trans "Unterwegs von (Werktage)" %}</span>
+          <input name="days_min" type="text" inputmode="numeric" autocomplete="off" maxlength="2" value="{{ sv.days_min|default_if_none:'' }}" aria-describedby="ship-days-note" class="ui-input"></label>
+        <label class="block"><span class="block text-xs ui-muted mb-1">{% trans "bis (Werktage)" %}</span>
+          <input name="days_max" type="text" inputmode="numeric" autocomplete="off" maxlength="2" value="{{ sv.days_max|default_if_none:'' }}" aria-describedby="ship-days-note" class="ui-input"></label>
+        <label class="block"><span class="block text-xs ui-muted mb-1">{% trans "Packen (Werktage)" %}</span>
+          <input name="handling_days" type="text" inputmode="numeric" autocomplete="off" maxlength="2" value="{{ sv.handling_days|default_if_none:'' }}" placeholder="0" class="ui-input"></label>
+      </div>
+      <div class="grid sm:grid-cols-2 gap-3">
+        <label class="block"><span class="block text-xs ui-muted mb-1">{% trans "Bis zu dieser Uhrzeit bestellt = am selben Tag bearbeitet" %}</span>
+          <input name="cutoff" type="time" value="{{ sv.cutoff|default:'' }}" class="ui-input"></label>
+        <label class="block"><span class="block text-xs ui-muted mb-1">{% trans "Bundesland des Versands (für Feiertage)" %}</span>
+          <select name="ship_region" class="ui-input"><option value="">{% trans "nicht angegeben – alle Feiertage zählen" %}</option>
+            {% for code, name in region_options %}<option value="{{ code }}"{% if sv.ship_region == code %} selected{% endif %}>{{ name }}</option>{% endfor %}
+          </select></label>
+      </div>
+    </fieldset>
   {% endif %}
 
   {% if kind == "carrier" %}

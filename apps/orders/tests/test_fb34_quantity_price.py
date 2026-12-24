@@ -125,6 +125,76 @@ def test_vat_and_invoice_use_the_paid_price():
     assert any("ab 4 Stück" in t and "Aktion" not in t for t in texts)
 
 
+def _ip():
+    """Лимит оформлений считается по адресу — у каждой покупки теста свой."""
+    import random
+
+    return f"10.9.{random.randrange(250)}.{random.randrange(250)}"
+
+
+def _buy(p, qty, change):
+    """Корзина → что-то меняется → «Kaufen» с тем, что покупатель видел."""
+    import re
+    import uuid
+
+    from apps.orders.models import Order
+    from apps.promotions.tests.test_promo_cart import _req, _tenant
+
+    tenant = _tenant(f"t{uuid.uuid4().hex[:8]}")
+    req = _req(path="/warenkorb/", tenant=tenant)
+    req.session["cart"] = {f"{p.pk}:": qty}
+    body = public_views.cart_view(req).content.decode()
+    data = dict(re.findall(r'name="(promo_seen|price_seen)" value="([^"]*)"', body))
+    assert data["price_seen"]
+    change()
+    post = _req("post", "/", {"name": "K", "email": "k@example.com", **data}, tenant)
+    post.session = req.session
+    post.META["REMOTE_ADDR"] = _ip()
+    public_views.checkout(post)
+    return Order.objects.first()
+
+
+@pytest.mark.parametrize("conditional", [False, True])
+def test_never_dearer_than_shown_when_the_promo_ends(settings, conditional):
+    """Ревью D6 (HIGH): акция кончилась, а у товара есть ступень — заказ выходил дороже."""
+    settings.ROOT_URLCONF = "config.urls_tenant"
+    p = _p()
+    if conditional:
+        _promo(p, discount_percent=50, metadata={"price_condition": {"kind": "nth", "n": 2}})
+    else:
+        _promo(p, "15.00")
+    assert _buy(p, 4, lambda: Promotion.objects.update(status="ended")) is None
+
+
+def test_never_dearer_when_the_owner_changes_the_price_or_the_rule(settings):
+    settings.ROOT_URLCONF = "config.urls_tenant"
+    p = _p()
+    model = type(p).objects.filter(pk=p.pk)
+    assert _buy(p, 4, lambda: model.update(quantity_discounts=[])) is None
+    model.update(quantity_discounts=RULE)
+    assert _buy(p, 4, lambda: model.update(base_price=D("20.00"))) is None
+    model.update(base_price=D("18.00"))
+    order = _buy(p, 4, lambda: model.update(base_price=D("10.00")))  # дешевле — продаём
+    assert order.total == D("36.00")
+
+
+def test_order_itself_refuses_a_dearer_sum():
+    from apps.promotions.services import OutOfStock
+
+    p = _p()
+    with pytest.raises(OutOfStock):
+        order_services.create_order(items=[(p, 4)], name="K", max_goods_cents={str(p.pk): 6479})
+    order = order_services.create_order(items=[(p, 4)], name="K", max_goods_cents={str(p.pk): 6480})
+    assert order.total == D("64.80")
+
+
+def test_owner_learns_that_the_discount_no_longer_fits():
+    order = order_services.create_order(items=[(_p(), 4)], name="K")
+    assert editing.tier_mismatch(order) == []
+    editing.set_item_qty(order, order.items.get().pk, 1)
+    assert editing.tier_mismatch(order) == [order.items.get().title_snapshot]
+
+
 def test_owner_totals_name_the_reason():
     from apps.orders.totals import order_totals
 
@@ -157,6 +227,7 @@ def test_cart_page_and_checkout_agree(settings):
     assert body.count("data-quantity-tier") == 2 and "64,80" in body
     post = _req("post", "/", {"name": "K", "email": "k@example.com", "promo_seen": ""}, tenant)
     post.session = req.session
+    post.META["REMOTE_ADDR"] = _ip()
     public_views.checkout(post)
     assert Order.objects.get().total == D("64.80")
 
@@ -210,3 +281,38 @@ def test_product_form_saves_shows_and_does_not_wipe():
 def test_garbage_in_the_database_gives_no_discount():
     for raw in (None, "x", [1], [{"n": "4", "pct": 10}], [{"n": 4, "pct": 100}], [{"n": True}]):
         assert qp.clean(raw) == []
+
+
+def test_product_page_hides_a_tier_worse_than_the_running_promo():
+    """Ревью D6: «ab 4 Stück −10 % · 16,20 €» рядом с акцией 15,00 € — не скидка."""
+    p = _p()
+    p.unit, p.content_amount = "kg", D("0.5")
+    assert p.quantity_offers[0]["grundpreis"] == (D("32.40"), "kg")
+    p.promo_price = D("15.00")
+    assert p.quantity_offers == []
+
+
+def test_gift_is_not_counted_as_a_piece():
+    p = _p()
+    gift = _promo(p, metadata={"gift": {"min_cents": 100}})
+    order = order_services.create_order(items=[(p, 2)], name="K")
+    order.items.create(product=p, title_snapshot="T", qty=1, unit_price=D("0"), promotion=gift)
+    assert editing._units_of(order, p) == 2
+
+
+def test_percent_like_promo_name_keeps_its_own_row():
+    from apps.orders.totals import order_totals
+
+    p = _p()
+    order = order_services.create_order(items=[(p, 4)], name="K")
+    row = order.items.get()
+    order.items.create(
+        product=p,
+        title_snapshot="T",
+        qty=1,
+        unit_price=D("10"),
+        list_price=D("18"),
+        promo_label=row.promo_label,
+        promotion=_promo(p, "10.00"),
+    )
+    assert sorted(r["quantity"] for r in order_totals(order)["promo_rows"]) == [False, True]

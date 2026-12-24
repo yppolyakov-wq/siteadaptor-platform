@@ -21,7 +21,7 @@ import re
 
 from django.utils.translation import gettext as _
 
-from . import carriers, shipping
+from . import carriers, delivery_date, shipping
 from .models import ShippingMethod
 
 LEGACY_PICKUP, LEGACY_DELIVERY = "pickup", "delivery"
@@ -85,11 +85,11 @@ def _eur(cents: int) -> str:
     return f"{cents / 100:.2f}".replace(".", ",")
 
 
-def _snapshot(method, *, parcel=None, point=None) -> dict:
+def _snapshot(method, tenant, *, parcel=None, point=None) -> dict:
     # прежние настройки: подпись «Pickup/Delivery» ничего не добавляет к виду заказа и
     # застыла бы на языке момента заказа — не пишем (ревью SHP-2)
     label = "" if shipping.is_legacy(method) else shipping.label(method)
-    time = method.delivery_time_localized() if method.delivery_time and label else ""
+    time = delivery_date.time_text(method, tenant) if label else ""
     weight = parcel.weight_for(method) if parcel is not None else None
     snap = {
         "shipping_method_id": "" if shipping.is_legacy(method) else str(method.pk),
@@ -102,6 +102,19 @@ def _snapshot(method, *, parcel=None, point=None) -> dict:
     if point:
         snap.update(point)
     return snap
+
+
+def snapshot_for(choice, payment: str) -> dict:
+    """Снимок способа для заказа с этой оплатой. FB-34 D7: при Vorkasse срок идёт от
+    поступления денег — обещать дату в заказе нельзя."""
+    from apps.core import payment_methods as pm
+
+    method = choice.method
+    if payment != pm.VORKASSE or method is None or not delivery_date.has_days(method):
+        return choice.snapshot
+    label = shipping.label(method)
+    text = delivery_date.after_payment_text(method)
+    return {**choice.snapshot, "shipping_label": f"{label} · {text}"}
 
 
 def _clean(value, limit: int) -> str:
@@ -159,7 +172,7 @@ def resolve(post, tenant, subtotal_cents: int, parcel=None) -> DeliveryChoice:
                 error=_("Minimum order for pickup is %(min)s €.")
                 % {"min": _eur(quote["min_cents"])}
             )
-        return DeliveryChoice(method=method, snapshot=_snapshot(method, parcel=parcel))
+        return DeliveryChoice(method=method, snapshot=_snapshot(method, tenant, parcel=parcel))
 
     point = None
     if method.service == ShippingMethod.SERVICE_POINT:
@@ -190,11 +203,11 @@ def resolve(post, tenant, subtotal_cents: int, parcel=None) -> DeliveryChoice:
         shipping_cents=quote["fee_cents"],
         shipping_address=address,
         method=method,
-        snapshot=_snapshot(method, parcel=parcel, point=point),
+        snapshot=_snapshot(method, tenant, parcel=parcel, point=point),
     )
 
 
-def _option(method, subtotal_cents: int, parcel) -> dict | None:
+def _option(method, tenant, subtotal_cents: int, parcel) -> dict | None:
     quote = shipping.quote(method, subtotal_cents, parcel=parcel)
     if not quote["deliverable"] and method.kind != ShippingMethod.KIND_COURIER:
         return None  # не влезает/неизвестен вес/Sperrgut — не предлагаем (никогда 0 €)
@@ -211,7 +224,8 @@ def _option(method, subtotal_cents: int, parcel) -> dict | None:
         "key": key_of(method),
         "kind": method.kind,
         "label": shipping.label(method),
-        "time": method.delivery_time_localized() if method.delivery_time else "",
+        "time": delivery_date.time_text(method, tenant),
+        "dated": delivery_date.has_days(method),
         "fee_cents": fee,
         "fee_eur": f"{fee / 100:.2f}",
         # показ в списке — по-немецки, с запятой («3,99 €»)
@@ -237,7 +251,7 @@ def _with_payments(method, tenant, subtotal_cents: int, parcel) -> dict | None:
     чекауте не бывает (сервер отказывает и сам)."""
     from apps.core import payment_methods as pm
 
-    option = _option(method, subtotal_cents, parcel)
+    option = _option(method, tenant, subtotal_cents, parcel)
     if not option:
         return None
     allowed = pm.allowed_with(method, tenant)
@@ -270,6 +284,7 @@ def context(tenant, subtotal_cents: int = 0, parcel=None) -> dict:
     deliveries = [o for o in options if o["kind"] != ShippingMethod.KIND_PICKUP]
     ctx = {
         "shipping_options": options,
+        "ship_dated": any(o["dated"] for o in options),
         "delivery_enabled": bool(deliveries),
         "has_pickup": any(o["kind"] == ShippingMethod.KIND_PICKUP for o in options),
         # способы есть, но ни один не берёт эту корзину (вес/размер/Sperrgut) — честно сказать

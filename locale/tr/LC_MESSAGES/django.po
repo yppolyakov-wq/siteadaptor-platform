@@ -42023,3 +42023,81 @@ msgstr "Her satırda: adet, çizgi, yüzde indirim – örneğin “4 | 10”: 4
 #: apps/catalog/forms.py
 msgid "Bitte je Zeile „Stückzahl | Prozent“ angeben: ab 2 Stück, höchstens drei Zeilen, der Rabatt steigt mit der Menge."
 msgstr "Lütfen her satıra “adet | yüzde” yazın: en az 2 adet, en fazla üç satır, indirim miktarla artar."
+
+#: apps/orders
+msgid "Lieferdatum anzeigen"
+msgstr "Teslimat tarihini göster"
+
+#: apps/orders
+msgid "Mit Tagen sieht der Kunde ein Datum statt der Lieferzeit. Gezählt wird Montag bis Freitag ohne Feiertage und Ihre Schließtage. Leer = kein Datum."
+msgstr "Gün girilirse müşteri teslim süresi yerine tarih görür. Pazartesi–cuma sayılır; resmi tatiller ve kapalı günleriniz hariç. Boş = tarih yok."
+
+#: apps/orders
+msgid "Unterwegs von (Werktage)"
+msgstr "Yolda en az (iş günü)"
+
+#: apps/orders
+msgid "bis (Werktage)"
+msgstr "en çok (iş günü)"
+
+#: apps/orders
+msgid "Packen (Werktage)"
+msgstr "Paketleme (iş günü)"
+
+#: apps/orders
+msgid "Bis zu dieser Uhrzeit bestellt = am selben Tag bearbeitet"
+msgstr "Bu saate kadar sipariş = aynı gün işlenir"
+
+#: apps/orders
+msgid "Bundesland des Versands (für Feiertage)"
+msgstr "Gönderim eyaleti (resmi tatiller için)"
+
+#: apps/orders
+msgid "nicht angegeben – alle Feiertage zählen"
+msgstr "belirtilmedi – tüm resmi tatiller sayılır"
+
+#: apps/orders
+msgid "Bei Vorkasse beginnt die Lieferzeit mit dem Zahlungseingang."
+msgstr "Ön ödemede teslim süresi ödemenin ulaşmasıyla başlar."
+
+#: apps/orders
+#, python-format
+msgid "Liefertage: bitte ganze Zahlen von 0 bis %(max)s."
+msgstr "Teslim günleri: 0 ile %(max)s arasında tam sayı girin."
+
+#: apps/orders
+msgid "Liefertage: bitte „von“ und „bis“ angeben."
+msgstr "Teslim günleri: hem “en az” hem “en çok” girin."
+
+#: apps/orders
+msgid "Liefertage: „von“ darf nicht größer als „bis“ sein."
+msgstr "Teslim günleri: “en az”, “en çok”tan büyük olamaz."
+
+#: apps/orders
+msgid "Ein Paket ist mindestens einen Werktag unterwegs."
+msgstr "Bir paket en az bir iş günü yoldadır."
+
+#: apps/orders
+msgid "Uhrzeit bitte als 14:00 angeben."
+msgstr "Saati 14:00 biçiminde girin."
+
+#: apps/orders
+#, python-format
+msgid "%(days)s nach Zahlungseingang"
+msgstr "ödeme ulaştıktan sonra %(days)s"
+
+#: apps/orders/delivery_date.py
+#, python-format
+msgid "%(d)s Werktag"
+msgid_plural "%(d)s Werktage"
+msgstr[0] "%(d)s iş günü"
+msgstr[1] "%(d)s iş günü"
+
+#: apps/orders
+msgid "Der Preis hat sich geändert – bitte prüfen Sie den Warenkorb."
+msgstr "Fiyat değişti – lütfen sepetinizi kontrol edin."
+
+#: apps/orders
+#, python-format
+msgid "„%(item)s“: Der Mengenrabatt passt nicht mehr zur Stückzahl, der Preis blieb gleich. Zum Neuberechnen Position entfernen und neu hinzufügen."
+msgstr "“%(item)s”: miktar indirimi artık adede uymuyor, fiyat aynı kaldı. Yeniden hesaplamak için kalemi silip tekrar ekleyin."

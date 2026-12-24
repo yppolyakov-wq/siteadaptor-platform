@@ -96,8 +96,9 @@ def test_cart_total_equals_order_total():
     p = _product()
     _promo(p, {"kind": "nth", "n": 2}, pct=50)
     deals = public_views._cart_deals([(p, None, [], 4)])
-    total, deal = public_views._line_total(p, None, [], 4, {}, deals)
-    assert total == D("27.00") and deal[1] == D("9.00")
+    line = public_views._cart_lines([(p, None, [], 4)], {}, deals)[0]
+    total = line.total
+    assert total == D("27.00") and line.saved == D("9.00")
     order = order_services.create_order(items=[(p, 4)], name="K")
     assert order.total == total
 
