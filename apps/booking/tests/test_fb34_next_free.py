@@ -8,7 +8,7 @@ from unittest import mock
 
 import pytest
 from django.core.cache import cache
-from django.db import connection
+from django.db import connection, connections
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
@@ -310,7 +310,7 @@ def test_second_read_comes_from_cache(_cached):
 
 
 def test_cache_key_is_per_schema(_cached):
-    with mock.patch.object(connection, "schema_name", "andere"):
+    with mock.patch.object(connections["default"], "schema_name", "andere"):
         other = _cached.cache_key()
     assert other != _cached.cache_key()
 
