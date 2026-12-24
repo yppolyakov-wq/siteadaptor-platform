@@ -2281,102 +2281,6 @@ main:has(> [data-cd-pause]:not([hidden])) .w-screen.-mt-6 {
   margin-top: 1rem;
 }
 
-/* M21.10: разметка страниц сайта и правовых текстов (редактор «Seiten»). Только классы
-   белого списка richtext.PAGE_CLASS_SOURCE; без position/vw — пользовательский HTML не
-   выходит за свою колонку. На узком экране фото не обтекается (float снят). */
-.sf-page-body { display: flow-root; }
-.sf-page-body .sf-left, .rich-text .sf-left { text-align: left; }
-.sf-page-body .sf-center, .rich-text .sf-center { text-align: center; }
-.sf-page-body .sf-right, .rich-text .sf-right { text-align: right; }
-.sf-page-body hr, .rich-text hr { border: 0; border-top: 1px solid #e5e7eb; margin: 1.5rem 0; clear: both; }
-.sf-page-body h2, .sf-page-body h3, .rich-text h2, .rich-text h3 { clear: both; }
-.sf-page-body figure, .rich-text figure { margin: 1rem 0; max-width: 100%; }
-/* FB-29.6: у фото с шириной в пикселях (`sf-w-px`) ширину задаёт атрибут `width` картинки;
-   на узком экране оно не шире страницы. */
-.sf-page-body figure:not(.sf-w-px) img, .rich-text figure:not(.sf-w-px) img { display: block; width: 100%; height: auto; border-radius: .5rem; }
-.sf-page-body figure.sf-w-px, .rich-text figure.sf-w-px { width: fit-content; max-width: 100%; }
-.sf-page-body figure.sf-w-px img, .rich-text figure.sf-w-px img { display: block; max-width: 100%; height: auto; border-radius: .5rem; }
-.sf-page-body figcaption, .rich-text figcaption { margin-top: .4rem; font-size: .875rem; color: #4b5563; }
-.sf-page-body figure.sf-center, .rich-text figure.sf-center { margin-left: auto; margin-right: auto; }
-.sf-page-body .sf-img-sm, .rich-text .sf-img-sm { width: 25%; min-width: 120px; }
-.sf-page-body .sf-img-md, .rich-text .sf-img-md { width: 50%; }
-.sf-page-body .sf-img-lg, .rich-text .sf-img-lg { width: 75%; }
-.sf-page-body .sf-img-full, .rich-text .sf-img-full { width: 100%; }
-@media (min-width: 640px) {
-  .sf-page-body .sf-justify, .rich-text .sf-justify { text-align: justify; hyphens: auto; }
-  .sf-page-body figure.sf-float-left, .rich-text figure.sf-float-left { float: left; margin: .25rem 1.5rem 1rem 0; }
-  .sf-page-body figure.sf-float-right, .rich-text figure.sf-float-right { float: right; margin: .25rem 0 1rem 1.5rem; }
-}
-@media (max-width: 639px) {
-  .sf-page-body .sf-img-sm, .sf-page-body .sf-img-md, .rich-text .sf-img-sm, .rich-text .sf-img-md { width: 100%; }
-}
-.dark .sf-page-body figcaption, .dark .rich-text figcaption { color: #9ca3af; }
-.dark .sf-page-body hr, .dark .rich-text hr { border-top-color: #374151; }
-/* M21.11: ширина фото перетаскиванием угла (шаг 5 %). На телефоне узкое фото
-   вдвое шире (иначе текста рядом не видно), от 50 % — во всю ширину. */
-.sf-page-body .sf-w-10, .rich-text .sf-w-10 { width: 10%; }
-.sf-page-body .sf-w-15, .rich-text .sf-w-15 { width: 15%; }
-.sf-page-body .sf-w-20, .rich-text .sf-w-20 { width: 20%; }
-.sf-page-body .sf-w-25, .rich-text .sf-w-25 { width: 25%; }
-.sf-page-body .sf-w-30, .rich-text .sf-w-30 { width: 30%; }
-.sf-page-body .sf-w-35, .rich-text .sf-w-35 { width: 35%; }
-.sf-page-body .sf-w-40, .rich-text .sf-w-40 { width: 40%; }
-.sf-page-body .sf-w-45, .rich-text .sf-w-45 { width: 45%; }
-.sf-page-body .sf-w-50, .rich-text .sf-w-50 { width: 50%; }
-.sf-page-body .sf-w-55, .rich-text .sf-w-55 { width: 55%; }
-.sf-page-body .sf-w-60, .rich-text .sf-w-60 { width: 60%; }
-.sf-page-body .sf-w-65, .rich-text .sf-w-65 { width: 65%; }
-.sf-page-body .sf-w-70, .rich-text .sf-w-70 { width: 70%; }
-.sf-page-body .sf-w-75, .rich-text .sf-w-75 { width: 75%; }
-.sf-page-body .sf-w-80, .rich-text .sf-w-80 { width: 80%; }
-.sf-page-body .sf-w-85, .rich-text .sf-w-85 { width: 85%; }
-.sf-page-body .sf-w-90, .rich-text .sf-w-90 { width: 90%; }
-.sf-page-body .sf-w-95, .rich-text .sf-w-95 { width: 95%; }
-.sf-page-body .sf-w-100, .rich-text .sf-w-100 { width: 100%; }
-@media (max-width: 639px) {
-  .sf-page-body .sf-w-10, .rich-text .sf-w-10 { width: 20%; }
-  .sf-page-body .sf-w-15, .rich-text .sf-w-15 { width: 30%; }
-  .sf-page-body .sf-w-20, .rich-text .sf-w-20 { width: 40%; }
-  .sf-page-body .sf-w-25, .rich-text .sf-w-25 { width: 50%; }
-  .sf-page-body .sf-w-30, .rich-text .sf-w-30 { width: 60%; }
-  .sf-page-body .sf-w-35, .rich-text .sf-w-35 { width: 70%; }
-  .sf-page-body .sf-w-40, .rich-text .sf-w-40 { width: 80%; }
-  .sf-page-body .sf-w-45, .rich-text .sf-w-45 { width: 90%; }
-  .sf-page-body .sf-w-50, .rich-text .sf-w-50 { width: 100%; }
-  .sf-page-body .sf-w-55, .rich-text .sf-w-55 { width: 100%; }
-  .sf-page-body .sf-w-60, .rich-text .sf-w-60 { width: 100%; }
-  .sf-page-body .sf-w-65, .rich-text .sf-w-65 { width: 100%; }
-  .sf-page-body .sf-w-70, .rich-text .sf-w-70 { width: 100%; }
-  .sf-page-body .sf-w-75, .rich-text .sf-w-75 { width: 100%; }
-  .sf-page-body .sf-w-80, .rich-text .sf-w-80 { width: 100%; }
-  .sf-page-body .sf-w-85, .rich-text .sf-w-85 { width: 100%; }
-  .sf-page-body .sf-w-90, .rich-text .sf-w-90 { width: 100%; }
-  .sf-page-body .sf-w-95, .rich-text .sf-w-95 { width: 100%; }
-}
-
-/* M21.11 P5: стиль абзаца (вводный · мелкий · плашка) и три колонки. */
-.sf-page-body a.sf-btn, .rich-text a.sf-btn { display: inline-block; background: var(--accent, #4f46e5); color: var(--accent-ink, #fff); padding: .65rem 1.25rem; border-radius: .6rem; font-weight: 600; text-decoration: none; }
-.sf-page-body a.sf-btn:hover, .rich-text a.sf-btn:hover { opacity: .9; }
-.sf-page-body .sf-gallery, .rich-text .sf-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: .75rem; clear: both; }
-.sf-page-body .sf-gallery figure, .rich-text .sf-gallery figure { margin: 0; width: auto; }
-.sf-page-body .sf-gallery img, .rich-text .sf-gallery img { aspect-ratio: 4 / 3; object-fit: cover; }
-.sf-page-body details, .rich-text details { border: 1px solid #e5e7eb; border-radius: .75rem; padding: .75rem 1rem; }
-.sf-page-body summary, .rich-text summary { cursor: pointer; font-weight: 600; }
-.sf-page-body details[open] > summary, .rich-text details[open] > summary { margin-bottom: .5rem; }
-.dark .sf-page-body details, .dark .rich-text details { border-color: #374151; }
-.sf-page-body .sf-lead, .rich-text .sf-lead { font-size: 1.15rem; line-height: 1.6; color: #1f2937; }
-.sf-page-body .sf-small, .rich-text .sf-small { font-size: .875rem; color: #4b5563; }
-.sf-page-body .sf-note, .rich-text .sf-note { background: #f3f4f6; border-left: 4px solid var(--accent, #4f46e5); border-radius: .5rem; padding: .75rem 1rem; }
-.sf-page-body ul ul, .sf-page-body ol ol, .rich-text ul ul { margin-top: .25rem; }
-.sf-page-body .sf-grid3 > * + *, .rich-text .sf-grid3 > * + * { margin-top: 1.5rem; }
-@media (min-width: 768px) {
-  .sf-page-body .sf-grid3, .rich-text .sf-grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 2rem; }
-  .sf-page-body .sf-grid3 > * + *, .rich-text .sf-grid3 > * + * { margin-top: 0; }
-}
-.dark .sf-page-body .sf-lead, .dark .rich-text .sf-lead { color: #f3f4f6; }
-.dark .sf-page-body .sf-small, .dark .rich-text .sf-small { color: #9ca3af; }
-.dark .sf-page-body .sf-note, .dark .rich-text .sf-note { background: #1f2937; }
-
 /* FB-34 D8: товар и корзина дизайна «Katalog» (макеты 3 и 4). Разметка общая, где можно; свои куски —
    templates/storefront/katalog/. */
 @media (min-width: 1024px) {
@@ -2517,3 +2421,99 @@ body[data-sf-look="katalog"] [data-sf-section="items"] {
   padding-top: 3.5rem;
   padding-bottom: 2.5rem;
 }
+
+/* M21.10: разметка страниц сайта и правовых текстов (редактор «Seiten»). Только классы
+   белого списка richtext.PAGE_CLASS_SOURCE; без position/vw — пользовательский HTML не
+   выходит за свою колонку. На узком экране фото не обтекается (float снят). */
+.sf-page-body { display: flow-root; }
+.sf-page-body .sf-left, .rich-text .sf-left { text-align: left; }
+.sf-page-body .sf-center, .rich-text .sf-center { text-align: center; }
+.sf-page-body .sf-right, .rich-text .sf-right { text-align: right; }
+.sf-page-body hr, .rich-text hr { border: 0; border-top: 1px solid #e5e7eb; margin: 1.5rem 0; clear: both; }
+.sf-page-body h2, .sf-page-body h3, .rich-text h2, .rich-text h3 { clear: both; }
+.sf-page-body figure, .rich-text figure { margin: 1rem 0; max-width: 100%; }
+/* FB-29.6: у фото с шириной в пикселях (`sf-w-px`) ширину задаёт атрибут `width` картинки;
+   на узком экране оно не шире страницы. */
+.sf-page-body figure:not(.sf-w-px) img, .rich-text figure:not(.sf-w-px) img { display: block; width: 100%; height: auto; border-radius: .5rem; }
+.sf-page-body figure.sf-w-px, .rich-text figure.sf-w-px { width: fit-content; max-width: 100%; }
+.sf-page-body figure.sf-w-px img, .rich-text figure.sf-w-px img { display: block; max-width: 100%; height: auto; border-radius: .5rem; }
+.sf-page-body figcaption, .rich-text figcaption { margin-top: .4rem; font-size: .875rem; color: #4b5563; }
+.sf-page-body figure.sf-center, .rich-text figure.sf-center { margin-left: auto; margin-right: auto; }
+.sf-page-body .sf-img-sm, .rich-text .sf-img-sm { width: 25%; min-width: 120px; }
+.sf-page-body .sf-img-md, .rich-text .sf-img-md { width: 50%; }
+.sf-page-body .sf-img-lg, .rich-text .sf-img-lg { width: 75%; }
+.sf-page-body .sf-img-full, .rich-text .sf-img-full { width: 100%; }
+@media (min-width: 640px) {
+  .sf-page-body .sf-justify, .rich-text .sf-justify { text-align: justify; hyphens: auto; }
+  .sf-page-body figure.sf-float-left, .rich-text figure.sf-float-left { float: left; margin: .25rem 1.5rem 1rem 0; }
+  .sf-page-body figure.sf-float-right, .rich-text figure.sf-float-right { float: right; margin: .25rem 0 1rem 1.5rem; }
+}
+@media (max-width: 639px) {
+  .sf-page-body .sf-img-sm, .sf-page-body .sf-img-md, .rich-text .sf-img-sm, .rich-text .sf-img-md { width: 100%; }
+}
+.dark .sf-page-body figcaption, .dark .rich-text figcaption { color: #9ca3af; }
+.dark .sf-page-body hr, .dark .rich-text hr { border-top-color: #374151; }
+/* M21.11: ширина фото перетаскиванием угла (шаг 5 %). На телефоне узкое фото
+   вдвое шире (иначе текста рядом не видно), от 50 % — во всю ширину. */
+.sf-page-body .sf-w-10, .rich-text .sf-w-10 { width: 10%; }
+.sf-page-body .sf-w-15, .rich-text .sf-w-15 { width: 15%; }
+.sf-page-body .sf-w-20, .rich-text .sf-w-20 { width: 20%; }
+.sf-page-body .sf-w-25, .rich-text .sf-w-25 { width: 25%; }
+.sf-page-body .sf-w-30, .rich-text .sf-w-30 { width: 30%; }
+.sf-page-body .sf-w-35, .rich-text .sf-w-35 { width: 35%; }
+.sf-page-body .sf-w-40, .rich-text .sf-w-40 { width: 40%; }
+.sf-page-body .sf-w-45, .rich-text .sf-w-45 { width: 45%; }
+.sf-page-body .sf-w-50, .rich-text .sf-w-50 { width: 50%; }
+.sf-page-body .sf-w-55, .rich-text .sf-w-55 { width: 55%; }
+.sf-page-body .sf-w-60, .rich-text .sf-w-60 { width: 60%; }
+.sf-page-body .sf-w-65, .rich-text .sf-w-65 { width: 65%; }
+.sf-page-body .sf-w-70, .rich-text .sf-w-70 { width: 70%; }
+.sf-page-body .sf-w-75, .rich-text .sf-w-75 { width: 75%; }
+.sf-page-body .sf-w-80, .rich-text .sf-w-80 { width: 80%; }
+.sf-page-body .sf-w-85, .rich-text .sf-w-85 { width: 85%; }
+.sf-page-body .sf-w-90, .rich-text .sf-w-90 { width: 90%; }
+.sf-page-body .sf-w-95, .rich-text .sf-w-95 { width: 95%; }
+.sf-page-body .sf-w-100, .rich-text .sf-w-100 { width: 100%; }
+@media (max-width: 639px) {
+  .sf-page-body .sf-w-10, .rich-text .sf-w-10 { width: 20%; }
+  .sf-page-body .sf-w-15, .rich-text .sf-w-15 { width: 30%; }
+  .sf-page-body .sf-w-20, .rich-text .sf-w-20 { width: 40%; }
+  .sf-page-body .sf-w-25, .rich-text .sf-w-25 { width: 50%; }
+  .sf-page-body .sf-w-30, .rich-text .sf-w-30 { width: 60%; }
+  .sf-page-body .sf-w-35, .rich-text .sf-w-35 { width: 70%; }
+  .sf-page-body .sf-w-40, .rich-text .sf-w-40 { width: 80%; }
+  .sf-page-body .sf-w-45, .rich-text .sf-w-45 { width: 90%; }
+  .sf-page-body .sf-w-50, .rich-text .sf-w-50 { width: 100%; }
+  .sf-page-body .sf-w-55, .rich-text .sf-w-55 { width: 100%; }
+  .sf-page-body .sf-w-60, .rich-text .sf-w-60 { width: 100%; }
+  .sf-page-body .sf-w-65, .rich-text .sf-w-65 { width: 100%; }
+  .sf-page-body .sf-w-70, .rich-text .sf-w-70 { width: 100%; }
+  .sf-page-body .sf-w-75, .rich-text .sf-w-75 { width: 100%; }
+  .sf-page-body .sf-w-80, .rich-text .sf-w-80 { width: 100%; }
+  .sf-page-body .sf-w-85, .rich-text .sf-w-85 { width: 100%; }
+  .sf-page-body .sf-w-90, .rich-text .sf-w-90 { width: 100%; }
+  .sf-page-body .sf-w-95, .rich-text .sf-w-95 { width: 100%; }
+}
+
+/* M21.11 P5: стиль абзаца (вводный · мелкий · плашка) и три колонки. */
+.sf-page-body a.sf-btn, .rich-text a.sf-btn { display: inline-block; background: var(--accent, #4f46e5); color: var(--accent-ink, #fff); padding: .65rem 1.25rem; border-radius: .6rem; font-weight: 600; text-decoration: none; }
+.sf-page-body a.sf-btn:hover, .rich-text a.sf-btn:hover { opacity: .9; }
+.sf-page-body .sf-gallery, .rich-text .sf-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: .75rem; clear: both; }
+.sf-page-body .sf-gallery figure, .rich-text .sf-gallery figure { margin: 0; width: auto; }
+.sf-page-body .sf-gallery img, .rich-text .sf-gallery img { aspect-ratio: 4 / 3; object-fit: cover; }
+.sf-page-body details, .rich-text details { border: 1px solid #e5e7eb; border-radius: .75rem; padding: .75rem 1rem; }
+.sf-page-body summary, .rich-text summary { cursor: pointer; font-weight: 600; }
+.sf-page-body details[open] > summary, .rich-text details[open] > summary { margin-bottom: .5rem; }
+.dark .sf-page-body details, .dark .rich-text details { border-color: #374151; }
+.sf-page-body .sf-lead, .rich-text .sf-lead { font-size: 1.15rem; line-height: 1.6; color: #1f2937; }
+.sf-page-body .sf-small, .rich-text .sf-small { font-size: .875rem; color: #4b5563; }
+.sf-page-body .sf-note, .rich-text .sf-note { background: #f3f4f6; border-left: 4px solid var(--accent, #4f46e5); border-radius: .5rem; padding: .75rem 1rem; }
+.sf-page-body ul ul, .sf-page-body ol ol, .rich-text ul ul { margin-top: .25rem; }
+.sf-page-body .sf-grid3 > * + *, .rich-text .sf-grid3 > * + * { margin-top: 1.5rem; }
+@media (min-width: 768px) {
+  .sf-page-body .sf-grid3, .rich-text .sf-grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 2rem; }
+  .sf-page-body .sf-grid3 > * + *, .rich-text .sf-grid3 > * + * { margin-top: 0; }
+}
+.dark .sf-page-body .sf-lead, .dark .rich-text .sf-lead { color: #f3f4f6; }
+.dark .sf-page-body .sf-small, .dark .rich-text .sf-small { color: #9ca3af; }
+.dark .sf-page-body .sf-note, .dark .rich-text .sf-note { background: #1f2937; }
