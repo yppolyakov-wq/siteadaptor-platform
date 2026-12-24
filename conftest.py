@@ -331,7 +331,13 @@ def pytest_runtest_teardown(item, nextitem):
     Проверка — после разборки ВСЕХ фикстур теста (и monkeypatch), чтобы не ловить откаты.
     """
     result = yield
+    from django.core.files.storage import default_storage
     from django.db import connection
+
+    # 33f: `monkeypatch.setattr(default_storage, …)` вместе с подменой `STORAGES` — откат сажает метод
+    # прежнего хранилища на новое, и следующий тест «удаляет» файл в чужой папке
+    for name in ("delete", "exists", "save", "open", "url"):
+        getattr(default_storage._wrapped, "__dict__", {}).pop(name, None)
 
     tenant = getattr(connection, "tenant", None)
     leaked = connection.schema_name, getattr(tenant, "schema_name", "public")

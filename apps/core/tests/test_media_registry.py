@@ -9,6 +9,7 @@ import pytest
 from django.contrib.auth import get_user_model
 from django.contrib.messages.middleware import MessageMiddleware
 from django.contrib.sessions.middleware import SessionMiddleware
+from django.core.files.storage import default_storage
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import RequestFactory
 from PIL import Image as PILImage
@@ -88,9 +89,13 @@ def test_delete_unused_refuses_when_used(tmp_path, settings):
     asset = MediaAsset.objects.get(path=ref["path"])
     assert media_registry.delete_unused(asset) is False  # занят — отказ
     Product.objects.all().delete()
-    asset.refresh_from_db()
+    # 33f: товар в корзине держит своё фото — иначе возврат из корзины дал бы битую картинку
+    assert media_registry.delete_unused(asset) is False
+    assert default_storage.exists(ref["path"])
+    Product.all_objects.all().hard_delete()  # окончательно — файл больше никому не нужен
     assert media_registry.delete_unused(asset) is True
     assert not MediaAsset.objects.filter(path=ref["path"]).exists()
+    assert not default_storage.exists(ref["path"])
 
 
 def _req(method="get", data=None):

@@ -24,7 +24,9 @@ import re
 from urllib.parse import urlparse
 
 from django.apps import apps as django_apps
-from django.core.files.storage import default_storage
+from django.db import connection
+from django.db.models import Q, TextField
+from django.db.models.functions import Cast
 
 logger = logging.getLogger(__name__)
 
@@ -381,16 +383,119 @@ def _apply_alt(refs: list, path: str, alt: dict) -> bool:
     return changed
 
 
+#: виды колонок, где адреса быть не может; прочие, и неизвестные тоже, читаются как текст
+_NO_TEXT = frozenset(
+    "AutoField BigAutoField SmallAutoField BigIntegerField IntegerField SmallIntegerField "
+    "PositiveBigIntegerField PositiveIntegerField PositiveSmallIntegerField BooleanField "
+    "DateField DateTimeField TimeField DurationField DecimalField FloatField UUIDField "
+    "GenericIPAddressField BinaryField".split()
+)
+#: модели, чьё вхождение файл не держит: журналы фото не показывают и не возвращают
+NOT_LIVE = {
+    "core.MediaAsset": "реестр: строка есть у каждой загрузки, уходит вместе с файлом",
+    "core.AssistantTurn": "журнал разговора с помощником",
+    "core.AssistantChange": "журнал правок помощника: откат фото не возвращает",
+    "notifications.Notification": "журнал писем: иначе одно письмо держало бы файл вечно",
+}
+
+
+def _text_columns(model, length: int) -> list:
+    """Колонки, где поместится имя файла длиной `length`."""
+    return [
+        f.attname
+        for f in model._meta.concrete_fields
+        if not f.is_relation
+        and f.get_internal_type() not in _NO_TEXT
+        and (f.max_length is None or f.max_length >= length)
+    ]
+
+
+def live_columns(length: int):
+    """33f: (модель схемы бизнеса, её текстовые колонки). Списка моделей нет нарочно: такой список
+    трижды не видел живых ссылок (`cleanup_cblock_orphans`), новая модель входит сама."""
+    from django.conf import settings
+
+    names = set(settings.TENANT_APPS)
+    for config in django_apps.get_app_configs():
+        if config.name not in names:
+            continue
+        for model in config.get_models(include_auto_created=True):
+            meta = model._meta
+            if not meta.managed or meta.proxy or meta.label in NOT_LIVE:
+                continue
+            columns = _text_columns(model, length)
+            if columns:
+                yield model, columns
+
+
+def _mentions(rows, columns, name: str) -> bool:
+    """Есть ли `name` в тексте колонок. `Cast`: у `JSONField` `contains` — это `@>`, не вхождение."""
+    texts = {f"ref{i}text": Cast(column, TextField()) for i, column in enumerate(columns)}
+    found = Q()
+    for alias in texts:
+        found |= Q(**{f"{alias}__contains": name})
+    return rows.order_by().annotate(**texts).filter(found).exists()
+
+
+def _config_uses(name: str) -> bool:
+    """Строка бизнеса своей схемы — свежая: опубликованное, черновик, версии, лого — и снимок, по
+    которому ещё возможен откат. Строки нет — ответа нет: исключение, файл остаётся (HIGH-5)."""
+    from django_tenants.utils import get_public_schema_name
+
+    from apps.core.config_migration import config_hash
+    from apps.tenants.models import SiteConfigSnapshot, Tenant
+
+    tenants = Tenant.objects.all()
+    if connection.schema_name != get_public_schema_name():
+        tenants = tenants.filter(schema_name=connection.schema_name)
+        if not tenants.exists():
+            raise LookupError(f"no business for schema {connection.schema_name}")
+    if _mentions(tenants, _text_columns(Tenant, len(name)), name):
+        return True
+    snapshots = SiteConfigSnapshot.objects.filter(tenant__in=tenants, undone_at__isnull=True)
+    text = Cast("before", TextField())
+    rows = snapshots.order_by().annotate(text=text).filter(text__contains=name)
+    return any(
+        config_hash(config or {}) == after
+        for after, config in rows.values_list("after_hash", "tenant__site_config")
+    )
+
+
+def is_path_used(path: str) -> bool:
+    """33f: пользуется ли кто-нибудь файлом сейчас. Ищется ИМЯ файла (uuid) в любом тексте: черновик
+    поста, блок и баннер хранят адрес, а не путь (HIGH-6). Лишнее совпадение безвредно — файл останется.
+
+    Звать после фиксации записи, которая убрала ссылку, и без блокировок. Ошибка базы — наружу:
+    вызывающий (`catalog.images.delete_stored_image`, единственная точка удаления) файл оставляет.
+    Не видны: черновик Студии в сессии, ссылка «Teilen» в кэше."""
+    from django_tenants.utils import get_public_schema_name
+
+    from apps.core.models import MediaAsset
+
+    name = path.rsplit("/", 1)[-1]
+    if _config_uses(name):
+        return True
+    if connection.schema_name == get_public_schema_name():
+        with connection.cursor() as cursor:  # в public таблиц бизнеса нет (быстрая регистрация)
+            cursor.execute("SELECT to_regclass(%s) IS NULL", [MediaAsset._meta.db_table])
+            if cursor.fetchone()[0]:
+                return False
+    return any(
+        _mentions(model._base_manager.all(), columns, name)
+        for model, columns in live_columns(len(name))
+    )
+
+
 def delete_unused(asset, tenant=None) -> bool:
-    """Удалить файл+запись, ТОЛЬКО если path нигде не используется (защита от
-    битых ссылок). True — удалено. Небезопасный путь (`is_safe_path`) — отказ без исключения:
-    хранилище общее на всех бизнесов."""
-    if asset.path and not is_safe_path(asset.path):
+    """Удалить строку и файл, ТОЛЬКО если файл нигде не используется. True — удалено. Небезопасный
+    путь (`is_safe_path`) — отказ без исключения: хранилище общее на всех бизнесов. `tenant` не нужен
+    с 33f (бизнес — по схеме), оставлен для вызывающих."""
+    from apps.catalog.images import delete_stored_image
+
+    if not asset.path:
+        asset.delete()
+        return True
+    if not is_safe_path(asset.path):
         logger.warning("media registry: refused to delete unsafe path %r", asset.path)
         return False
-    if asset.path in used_paths(tenant):
-        return False
-    if asset.path and default_storage.exists(asset.path):
-        default_storage.delete(asset.path)
-    asset.delete()
-    return True
+    return delete_stored_image({"path": asset.path})

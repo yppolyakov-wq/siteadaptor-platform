@@ -19,6 +19,7 @@ from pathlib import Path
 
 import pytest
 from django.core.management import call_command
+from django.db import connections
 
 from apps.core import config_migration
 from apps.core import object_structure as os_
@@ -116,7 +117,7 @@ def test_o2_max_seconds_stops_between_schemas(site, sm, monkeypatch, capsys):
     monkeypatch.setattr(sm, "residue_schema", lambda tenant: sm.Report(schema=tenant.schema_name))
     second = type(site)(schema_name="o2_second", name="Zweite")
     monkeypatch.setattr(cmd.Command, "_tenants", lambda self, schema: [site, second])
-    monkeypatch.setattr(cmd.connection, "set_tenant", lambda tenant: None)
+    monkeypatch.setattr(connections["default"], "set_tenant", lambda tenant: None)
     monkeypatch.setattr(cmd.time, "monotonic", lambda: clock["now"])
     with pytest.raises(SystemExit) as exc:
         call_command("migrate_object_structures", max_seconds="60")

@@ -505,6 +505,10 @@ HTML всё равно пишет копию в откатываемой тра�
 - `apps/tenants/siteconfig.py::RUECKRUF_BLOCK` и `RUECKRUF_HOST`, `RUECKRUF_DEFAULT_ID`, `HOME_BANNED_BLOCKS`, `rueckruf_default_row`, `rueckruf_visible_row`, `PROMO_STRIP_KEYS`, `PROMO_STRIP_DEFAULT_ORDER`, `promo_strip_row`, `GALLERY_PHOTO_COUNTS`, `gallery_view_settings`, `LAYOUT_GAPS`, `LAYOUT_GAP_LABELS`, `CARD_COLUMN_HOSTS`, `EVENT_DATES_VIEW_KEY`, `EVENT_DATES_VIEWS`, `EVENT_DATES_VIEW_LABELS` — описано в карте `docs/codemap-storefront.md` (раздел «Стопка 21»).
 - `apps/tenants/templatetags/siteui.py::photos_limit` и `gap_class`, `mosaik_big` — описано в карте `docs/codemap-storefront.md` (раздел «Стопка 21»).
 
+### Стопка 33 (FB-33): новые имена
+
+- `apps/core/page_axes_migration.py::DEADLOCK_DETECTED` (33g) — код взаимной блокировки: «занято» — только она и `lock_timeout`, прочая ошибка базы — «ОШИБКА».
+
 ## 12. Чего в карте нет и что не проверено
 
 - Ничего не запускалось: ни тесты, ни стенды, ни команда переноса. Числа репетиций, стендов и

@@ -108,8 +108,8 @@ def test_file_used_by_a_text_page_stays(django_capture_on_commit_callbacks, monk
     from apps.core import media_registry
 
     name = default_storage.save("hero/fb29-page.jpg", ContentFile(b"x"))
-    monkeypatch.setattr(media_registry, "used_paths", lambda tenant=None: {name})
-    banners._drop_file(name, TenantFactory.build())
+    monkeypatch.setattr(media_registry, "is_path_used", lambda path: path == name)
+    banners._drop_file(name)
     assert default_storage.exists(name)
     default_storage.delete(name)
 
@@ -117,11 +117,11 @@ def test_file_used_by_a_text_page_stays(django_capture_on_commit_callbacks, monk
 def test_storage_failure_does_not_break_the_delete(monkeypatch):
     from apps.core import media_registry
 
-    def boom(tenant=None):
+    def boom(path):
         raise RuntimeError("s3 down")
 
-    monkeypatch.setattr(media_registry, "used_paths", boom)
-    banners._drop_file("hero/x.jpg", None)  # не бросает
+    monkeypatch.setattr(media_registry, "is_path_used", boom)
+    banners._drop_file("hero/x.jpg")  # не бросает
 
 
 # --- R7 ---

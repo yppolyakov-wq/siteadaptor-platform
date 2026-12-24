@@ -15,8 +15,11 @@ from .tasks import publish_to_channel, remove_from_channel
 
 
 def _enqueue(task, **kwargs) -> None:
-    """Поставить задачу публикации после коммита (вне транзакции — сразу)."""
-    transaction.on_commit(lambda: task.delay(**kwargs))
+    """Поставить задачу публикации после коммита (вне транзакции — сразу).
+
+    33b1: отказ брокера — в журнал. Ночной сверки у каналов нет: строка остаётся QUEUED до кнопки
+    «Jetzt überall veröffentlichen» (roadmap `33-publication-requeue`)."""
+    transaction.on_commit(lambda: task.delay(**kwargs), robust=True)
 
 
 def _attempt_key(pub, action: str) -> str:

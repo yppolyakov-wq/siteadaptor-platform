@@ -242,6 +242,20 @@ docs/t8-4-assistant-plan-2026-10-10.md §2). Без JS все шаги видн�
     if (e.target.name === "term") syncDate();
     if (e.target.name === "product" || e.target.name === "category") syncProduct();
   });
+  // 33-S: фото сохраняются секунды — второй тап создавал вторую такую же акцию (как в quick_start.html).
+  // На window — после обработчиков страницы: отменённую ими отправку отправленной не считаем.
+  var form = root.querySelector("form");
+  window.addEventListener("submit", function (e) {
+    if (e.target !== form || e.defaultPrevented) return;
+    if (form.dataset.sent) { e.preventDefault(); return; }
+    form.dataset.sent = "1";
+    form.setAttribute("aria-busy", "true");
+  });
+  window.addEventListener("pageshow", function (e) {
+    if (!e.persisted) return;  // «назад» из bfcache — форма снова живая
+    delete form.dataset.sent;
+    form.removeAttribute("aria-busy");
+  });
   syncDate();
   syncProduct();
   show(current);

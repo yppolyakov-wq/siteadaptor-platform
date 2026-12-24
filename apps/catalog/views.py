@@ -9,6 +9,7 @@ from decimal import Decimal
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
+from django.db import transaction
 from django.db.models import Count
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -18,13 +19,20 @@ from django.views.decorators.http import require_POST
 from apps.core import card_forms, freshness, object_structure, vat
 from apps.core.archetypes import FOOD_BUSINESS_TYPES as _FOOD_BUSINESS_TYPES
 from apps.core.csv_safe import csv_safe
+from apps.core.form_fields import RELOAD, resolve_shared
 from apps.core.i18n_input import apply_i18n_overlay, extra_locales, i18n_inputs_for
 from apps.core.richtext import clean_input
 from apps.inventory.services import log_catalog_change
 
 from . import form_flags, writers
 from .forms import CategoryForm, ProductForm, move_category_blocks
-from .images import delete_stored_image, save_product_image
+from .images import (
+    _drop_unused,
+    append_photos,
+    gallery_primary,
+    gallery_remove,
+    save_product_image,
+)
 from .models import (
     Category,
     Combo,
@@ -114,20 +122,17 @@ def _handle_uploads(request, obj, *, folder="products") -> None:
     files = request.FILES.getlist("images")
     if not files:
         return
-    images = list(obj.images or [])
-    has_primary = any(img.get("is_primary") for img in images)
+    has_primary = any(img.get("is_primary") for img in obj.images or [])
+    refs = []
     for f in files:
         try:
-            ref = save_product_image(
-                f, is_primary=not has_primary, sort_order=len(images), folder=folder
-            )
+            ref = save_product_image(f, is_primary=not has_primary, folder=folder)
         except ValidationError as exc:
             messages.error(request, f"{f.name}: {'; '.join(exc.messages)}")
             continue
         has_primary = True
-        images.append(ref)
-    obj.images = images
-    obj.save(update_fields=["images", "updated_at"])
+        refs.append(ref)
+    append_photos(obj, refs)
 
 
 def _uploaded_variant_image(request, field="image") -> dict | None:
@@ -222,30 +227,35 @@ def _faq_ctx(request, product) -> dict:
 
 @login_required
 def product_edit(request, pk):
-    product = get_object_or_404(Product, pk=pk)
-    old_stock = product.stock_quantity  # T1: до правки формы (для леджер-дельты)
-    form = ProductForm(
-        request.POST or None, instance=product, tenant=getattr(request, "tenant", None)
-    )
-    if request.method == "POST" and form.is_valid():
-        freshness.stamp(form.instance)  # Г3: Save владельца = «позиция актуальна»
-        from django.db import transaction
-
+    tenant = getattr(request, "tenant", None)
+    saved = False
+    if request.method == "POST":
         from apps.core import object_faq
 
         with transaction.atomic():
-            # FB-33 M2b-2b (ревью): `save` пишет все столбцы — свои вопросы свежие, под замком
-            object_faq.lock_fresh(form.instance, "product")
-            product = form.save()
+            # FB-33 33h2: проверка и запись — по строке под блокировкой: остаток, фото и свои
+            # вопросы свежие (`save` пишет все столбцы), продажа ждёт конца сохранения
+            rows = Product.objects.select_for_update(no_key=True)
+            product = get_object_or_404(rows, pk=pk)
+            old_stock = product.stock_quantity  # T1: до правки формы (для леджер-дельты)
+            form = ProductForm(request.POST, instance=product, tenant=tenant)
+            saved = form.is_valid()
+            if saved:
+                freshness.stamp(product)  # Г3: Save владельца = «позиция актуальна»
+                product = form.save()
+                # T1: правка остатка в каталоге пишет движение (не трогая счётчик) →
+                # счётчик и леджер сходятся, реконсиляция не «расходится сама».
+                log_catalog_change(
+                    product=product,
+                    old=old_stock,
+                    new=product.stock_quantity,
+                    actor=getattr(request.user, "username", ""),
+                )
+    else:
+        product = get_object_or_404(Product, pk=pk)
+        form = ProductForm(instance=product, tenant=tenant)
+    if saved:
         _save_product_overlays(product, request)  # Ф2: переводы origin/ingredients
-        # T1: правка остатка в каталоге пишет движение (не трогая счётчик) →
-        # счётчик и леджер сходятся, реконсиляция не «расходится сама».
-        log_catalog_change(
-            product=product,
-            old=old_stock,
-            new=product.stock_quantity,
-            actor=getattr(request.user, "username", ""),
-        )
         _handle_uploads(request, product)
         # FB-33 M6c4 (§9.3): вкладки «Seitenaufbau» нет — структуру страницы форма не пишет
         # (правится только на экране «Seitenaufbau»; поля `ps_*` не читаются).
@@ -498,11 +508,39 @@ def variant_color_photo(request, pk):
 @login_required
 @require_POST
 def variant_update(request, pk, vid):
-    variant = get_object_or_404(ProductVariant, pk=vid, product_id=pk)
+    get_object_or_404(ProductVariant, pk=vid, product_id=pk)
+    # файл — до блокировки: долгое хранилище не держит строку
+    new_image = _uploaded_variant_image(request)
+    try:
+        with transaction.atomic():
+            variant = _write_variant(request, pk, vid, new_image)
+    except Exception:  # 33-DR: запись не удалась — новый файл не остаётся лишним
+        _drop_unused([new_image] if new_image else [])
+        raise
+    if variant is None:  # FB-33 33h2: остаток меняли и владелец, и продажи — переспросить
+        _drop_unused([new_image] if new_image else [])
+        messages.error(request, RELOAD)
+    else:
+        freshness.confirm(variant.product)  # Г3: правка варианта подтверждает товар
+        messages.success(request, _("Variant updated."))
+    return redirect("catalog:product-edit", pk=pk)
+
+
+def _write_variant(request, pk, vid, new_image):
+    """Строка варианта из формы, под блокировкой; None — отказ, ничего не записано."""
+    # 33-DR: сначала товар — как смета и производство; иначе взаимная блокировка на COMMIT
+    get_object_or_404(Product.objects.select_for_update(no_key=True), pk=pk)
+    rows = ProductVariant.objects.select_for_update(no_key=True)
+    variant = get_object_or_404(rows, pk=vid, product_id=pk)
     old_stock = variant.stock_quantity  # T1: до правки (для леджер-дельты)
     variant.price = _parse_price(request.POST.get("price"))
     variant.content_amount = _parse_price(request.POST.get("content"))
-    variant.stock_quantity = _parse_int(request.POST.get("stock"))
+    if "stock" in request.POST:
+        variant.stock_quantity, refused = resolve_shared(
+            _parse_int(request.POST["stock"]), request.POST.get("opened_stock"), old_stock
+        )
+        if refused:
+            return None
     variant.cost_price = _parse_price(request.POST.get("cost"))  # T5
     variant.reorder_point = _parse_int(request.POST.get("reorder_point"))  # T5
     variant.reorder_target = _parse_int(request.POST.get("reorder_target"))  # T5
@@ -526,7 +564,6 @@ def variant_update(request, pk, vid):
     # M4-A довод (2026-08-01): фото варианта. Поле завели в M4-A и витрина
     # подменяет им главное фото, но загрузить его было НЕЧЕМ — заполнял только
     # демо-кит. Одно фото на вариант: галерея товара остаётся у товара.
-    new_image = _uploaded_variant_image(request)
     if new_image or request.POST.get("remove_image"):
         variant.images = [new_image] if new_image else []
         fields.append("images")
@@ -560,9 +597,7 @@ def variant_update(request, pk, vid):
         new=variant.stock_quantity,
         actor=getattr(request.user, "username", ""),
     )
-    freshness.confirm(variant.product)  # Г3: правка варианта подтверждает товар
-    messages.success(request, _("Variant updated."))
-    return redirect("catalog:product-edit", pk=pk)
+    return variant
 
 
 @login_required
@@ -699,19 +734,11 @@ def product_image_delete(request, pk, image_id):
     """Удаляет одну картинку товара (из списка и из storage)."""
     product = get_object_or_404(Product, pk=pk)
     if request.method == "POST":
-        images = list(product.images or [])
-        kept, removed_primary = [], False
-        for img in images:
-            if img.get("id") == image_id:
-                delete_stored_image(img)
-                removed_primary = img.get("is_primary", False)
-            else:
-                kept.append(img)
-        # если удалили главную — назначаем главной первую оставшуюся
-        if removed_primary and kept:
-            kept[0]["is_primary"] = True
-        product.images = kept
-        product.save(update_fields=["images", "updated_at"])
+        # Список — от строки под блокировкой: соседняя вкладка могла его изменить (33e1).
+        with transaction.atomic():
+            product = get_object_or_404(Product.objects.select_for_update(), pk=pk)
+            product.images = gallery_remove(product.images, image_id)
+            product.save(update_fields=["images", "updated_at"])
     return redirect("catalog:product-edit", pk=pk)
 
 
@@ -720,11 +747,11 @@ def product_image_primary(request, pk, image_id):
     """Делает выбранную картинку главной."""
     product = get_object_or_404(Product, pk=pk)
     if request.method == "POST":
-        images = list(product.images or [])
-        for img in images:
-            img["is_primary"] = img.get("id") == image_id
-        product.images = images
-        product.save(update_fields=["images", "updated_at"])
+        # Список — от строки под блокировкой: соседняя вкладка могла удалить фото (33e2).
+        with transaction.atomic():
+            product = get_object_or_404(Product.objects.select_for_update(), pk=pk)
+            product.images = gallery_primary(product.images, image_id)
+            product.save(update_fields=["images", "updated_at"])
     return redirect("catalog:product-edit", pk=pk)
 
 
@@ -1052,18 +1079,11 @@ def category_image_delete(request, pk, image_id):
     """FB-6: удаляет одну картинку категории (из списка и из storage)."""
     category = get_object_or_404(Category, pk=pk)
     if request.method == "POST":
-        images = list(category.images or [])
-        kept, removed_primary = [], False
-        for img in images:
-            if img.get("id") == image_id:
-                delete_stored_image(img)
-                removed_primary = img.get("is_primary", False)
-            else:
-                kept.append(img)
-        if removed_primary and kept:
-            kept[0]["is_primary"] = True
-        category.images = kept
-        category.save(update_fields=["images", "updated_at"])
+        # Список — от строки под блокировкой: соседняя вкладка могла его изменить (33e1).
+        with transaction.atomic():
+            category = get_object_or_404(Category.objects.select_for_update(), pk=pk)
+            category.images = gallery_remove(category.images, image_id)
+            category.save(update_fields=["images", "updated_at"])
     return redirect("catalog:category-edit", pk=pk)
 
 
@@ -1072,11 +1092,11 @@ def category_image_primary(request, pk, image_id):
     """FB-6: делает выбранную картинку категории главной (плитка витрины)."""
     category = get_object_or_404(Category, pk=pk)
     if request.method == "POST":
-        images = list(category.images or [])
-        for img in images:
-            img["is_primary"] = img.get("id") == image_id
-        category.images = images
-        category.save(update_fields=["images", "updated_at"])
+        # Список — от строки под блокировкой: соседняя вкладка могла удалить фото (33e2).
+        with transaction.atomic():
+            category = get_object_or_404(Category.objects.select_for_update(), pk=pk)
+            category.images = gallery_primary(category.images, image_id)
+            category.save(update_fields=["images", "updated_at"])
     return redirect("catalog:category-edit", pk=pk)
 
 
@@ -1268,17 +1288,11 @@ def combo_image_delete(request, pk, image_id):
     """MEN-2: удаляет одно фото набора (из списка и из storage) — как у категории."""
     combo = get_object_or_404(Combo, pk=pk)
     if request.method == "POST":
-        kept, removed_primary = [], False
-        for img in list(combo.images or []):
-            if img.get("id") == image_id:
-                delete_stored_image(img)
-                removed_primary = img.get("is_primary", False)
-            else:
-                kept.append(img)
-        if removed_primary and kept:
-            kept[0]["is_primary"] = True
-        combo.images = kept
-        combo.save(update_fields=["images", "updated_at"])
+        # Список — от строки под блокировкой: соседняя вкладка могла его изменить (33e1).
+        with transaction.atomic():
+            combo = get_object_or_404(Combo.objects.select_for_update(), pk=pk)
+            combo.images = gallery_remove(combo.images, image_id)
+            combo.save(update_fields=["images", "updated_at"])
     return redirect("catalog:combo-edit", pk=pk)
 
 
@@ -1287,11 +1301,11 @@ def combo_image_primary(request, pk, image_id):
     """MEN-2: делает фото набора главным (карточка/агрегатор)."""
     combo = get_object_or_404(Combo, pk=pk)
     if request.method == "POST":
-        images = list(combo.images or [])
-        for img in images:
-            img["is_primary"] = img.get("id") == image_id
-        combo.images = images
-        combo.save(update_fields=["images", "updated_at"])
+        # Список — от строки под блокировкой: соседняя вкладка могла удалить фото (33e2).
+        with transaction.atomic():
+            combo = get_object_or_404(Combo.objects.select_for_update(), pk=pk)
+            combo.images = gallery_primary(combo.images, image_id)
+            combo.save(update_fields=["images", "updated_at"])
     return redirect("catalog:combo-edit", pk=pk)
 
 

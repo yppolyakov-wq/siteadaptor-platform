@@ -11,6 +11,7 @@ from __future__ import annotations
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
+from django.db import transaction
 from django.db.models import Count, Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
@@ -142,17 +143,20 @@ def collection_edit(request, pk):
 
             tab = "fotos"
             try:
-                collection.images = apply_gallery_op(
-                    collection.images,
-                    op="remove" if request.POST.get("remove") else "add",
-                    image_id=request.POST.get("remove") or "",
-                    uploaded=request.FILES.get("photo"),
-                    folder="collections",
-                )
+                # Список — от строки под блокировкой: соседняя вкладка могла его изменить (33e2).
+                with transaction.atomic():
+                    collection = get_object_or_404(Collection.objects.select_for_update(), pk=pk)
+                    collection.images = apply_gallery_op(
+                        collection.images,
+                        op="remove" if request.POST.get("remove") else "add",
+                        image_id=request.POST.get("remove") or "",
+                        uploaded=request.FILES.get("photo"),
+                        folder="collections",
+                    )
+                    collection.save(update_fields=["images", "updated_at"])
             except ValidationError as exc:
                 messages.error(request, "; ".join(exc.messages))
             else:
-                collection.save(update_fields=["images", "updated_at"])
                 messages.success(request, _("Collection saved."))
         return redirect(page_url(collection, tab))
 
