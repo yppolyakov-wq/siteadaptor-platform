@@ -201,7 +201,10 @@
   // рисуется внутри скрытой панели/языковой группы и её никто не открывал.
   function revealServerError() {
     var err = document.querySelector("[data-field-error]");
-    if (err) { revealField(err); }
+    if (!err) return;
+    revealField(err);
+    // 33-S: поле может стоять ниже экрана (остаток товара на телефоне) — ошибку показать, а не искать
+    err.scrollIntoView({ block: "center" });
   }
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", revealServerError);

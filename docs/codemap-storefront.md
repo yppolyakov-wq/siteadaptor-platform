@@ -330,6 +330,11 @@ SE-5a.1 (2026-12-09): вход в кэш главной и портала — т
 - `apps/tenants/onboarding.py::change_state` (32b3) — состояние мастера от свежей строки; `form_step` (32-CR) — шаг из формы.
 - `apps/imports/cscart.py::DesignParts`, `DesignDone`, `DESIGN_COLUMNS`, `HOME_SECTIONS` (32b4) — перенос дизайна: сеть до блокировки, одна запись после.
 
+### Стопка 33 (FB-33): новые имена
+
+- `apps/catalog/images.py::delete_stored_image` (33f) — единственное удаление файла фото, спрашивает `media_registry.is_path_used`; `delete_after_commit` (33e1) — то же после записи
+  строки; `append_photos`, `fresh_photos` (33e3) — список фото от строки под блокировкой без ключа; `gallery_primary` (33e2) — выбор главного фото.
+
 ## 7. Замки, эталоны, стенды
 
 | Что стережёт | Тесты |

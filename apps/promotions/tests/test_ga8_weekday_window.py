@@ -39,10 +39,20 @@ def _form_data(**extra):
     return data
 
 
+def _marks(promo):
+    """33h: отметки «что было при открытии» — их несёт страница правки."""
+    return dict(PromotionForm(instance=promo).opened_marks())
+
+
 def test_form_saves_and_clears_window_keeping_other_rules():
     promo = PromotionFactory(target_rules={"resource_id": "abc"})
     form = PromotionForm(
-        _form_data(rule_weekdays=["0", "1", "2", "3", "4"], rule_hour_from="11", rule_hour_to="15"),
+        _form_data(
+            rule_weekdays=["0", "1", "2", "3", "4"],
+            rule_hour_from="11",
+            rule_hour_to="15",
+            **_marks(promo),
+        ),
         instance=promo,
     )
     assert form.is_valid(), form.errors
@@ -53,14 +63,14 @@ def test_form_saves_and_clears_window_keeping_other_rules():
         "hour_from": 11,
         "hour_to": 15,
     }
-    form = PromotionForm(_form_data(), instance=promo)
+    form = PromotionForm(_form_data(**_marks(promo)), instance=promo)
     assert form.is_valid(), form.errors
     assert form.save().target_rules == {"resource_id": "abc"}
 
 
 def test_form_without_sentinel_keeps_window():
     promo = PromotionFactory(target_rules={"weekdays": [0], "hour_from": 11})
-    data = _form_data()
+    data = _form_data(**_marks(promo))
     data.pop("rules_present")
     form = PromotionForm(data, instance=promo)
     assert form.is_valid(), form.errors

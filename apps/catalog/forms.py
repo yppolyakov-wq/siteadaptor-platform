@@ -5,13 +5,14 @@
 from decimal import Decimal
 
 from django import forms
+from django.db import transaction
 from django.utils.dates import WEEKDAYS_ABBR
 from django.utils.text import slugify
 from django.utils.translation import gettext_lazy as _
 
 from apps.core import card_forms
 from apps.core.archetypes import FOOD_BUSINESS_TYPES
-from apps.core.form_fields import MoneyField
+from apps.core.form_fields import MoneyField, SharedFieldsMixin
 from apps.core.i18n_input import DynamicI18nFormMixin, OverlayI18nFormMixin
 from apps.orders.inscription import MAX_LENGTH as INSCRIPTION_LENGTH
 from apps.orders.preorder import MAX_AHEAD_DAYS, MAX_LEAD_DAYS
@@ -179,7 +180,11 @@ class CategoryForm(OverlayI18nFormMixin, DynamicI18nFormMixin, forms.ModelForm):
             else None
         )
         if commit:
-            category.save()
+            from .images import fresh_photos
+
+            with transaction.atomic():
+                fresh_photos(category)  # 33e3: `save` пишет все столбцы, фото — из свежей строки
+                category.save()
             if old_slug and old_slug != category.slug:
                 move_category_blocks(old_slug, category.slug)
         return category
@@ -215,7 +220,7 @@ def _drop_dead_category_host(old_slug: str, new_slug: str) -> bool:
     import copy
     import logging
 
-    from django.db import connection, transaction
+    from django.db import connection
 
     from apps.core import content_pages
     from apps.tenants import siteconfig
@@ -254,8 +259,9 @@ def _drop_dead_category_host(old_slug: str, new_slug: str) -> bool:
     return True
 
 
-class ProductForm(OverlayI18nFormMixin, DynamicI18nFormMixin, forms.ModelForm):
+class ProductForm(SharedFieldsMixin, OverlayI18nFormMixin, DynamicI18nFormMixin, forms.ModelForm):
     overlay_i18n_fields = ("material", "care", "condition_note", "facts")  # E9.10
+    SHARED_FIELDS = ("stock_quantity",)  # FB-33 33h2: остаток пишут ещё продажи и склад
     # SR-2 (фидбэк владельца 2026-08-24): «если нет категории — добавить прямо
     # с карточки товара». Не модельное поле: создаётся при Save и назначается.
     new_category = forms.CharField(
@@ -663,6 +669,7 @@ class ProductForm(OverlayI18nFormMixin, DynamicI18nFormMixin, forms.ModelForm):
 
     def clean(self):
         cleaned = super().clean()
+        self.keep_fresh(cleaned)
         # KA-12 WR-4 (E3.8, PAngV): единица без количества даёт «Grundpreis» без числа —
         # владелец думает, что базовая цена указана, а витрина её не покажет.
         if cleaned.get("unit") and cleaned.get("content_amount") in (None, ""):

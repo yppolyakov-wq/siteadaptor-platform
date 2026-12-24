@@ -245,7 +245,8 @@ def home_kit(base):
         faq=[f for f in base.faq if "Größe" not in f[0]],
         gallery_kw=[],
         size_tables={"wohnen-textil": base.size_tables["wohnen-textil"]},
-        section_layouts={},
+        section_layouts={"categories": {"cols": 5}},  # пять разделов — полный ряд
+        team=[],
         section_data={},
         section_titles={"products": "Beliebt gerade", "categories": "Bereiche"},
         section_intros={},
@@ -265,12 +266,14 @@ def _menus() -> dict:
         return {"label": label, "type": "url", "target": url}
 
     top = [
-        category("Wohnen & Textil", "wohnen-textil"),
+        category("Wohnen", "wohnen-textil"),
         category("Küche & Tafel", "kueche-tafel"),
         category("Kaffee & Tee", "kaffee-tee"),
         category("Pflege & Bad", "pflege-bad"),
-        category("Papeterie & Büro", "papeterie-buero"),
+        category("Papeterie", "papeterie-buero"),
+        {"label": "Sets", "type": "page", "target": "combos"},
         {"label": "Sale", "type": "archetype", "target": "promotions"},
+        {"label": "Bewertungen", "type": "page", "target": "reviews"},
     ]
     return {
         "top": {"style": "shop", "sticky": True, "items": top},

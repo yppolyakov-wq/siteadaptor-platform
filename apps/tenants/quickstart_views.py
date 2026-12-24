@@ -38,7 +38,8 @@ STALE_AFTER = timedelta(minutes=15)
 SESSION_KEY = "quick_handoff"  # {slug: {"token": ..., "title": ..., "price": ...}}
 
 
-KEPT_PHOTOS_SALT = "quick-start-kept-photos"
+# 33c: новая соль — подписи прежнего кода указывают на файлы, которые бизнес уже мог получить.
+KEPT_PHOTOS_SALT = "quick-start-kept-photos-2"
 KEPT_PHOTOS_MAX_AGE = 3600
 
 
@@ -213,7 +214,9 @@ def _publish(request, form):
     uploads = cd.get("photo") or []
     kept = _kept_photos(request)
     if uploads and kept:
-        _drop_photos(kept)  # выбраны новые фото — прежние больше не нужны
+        # Выбраны новые фото — прежние больше не нужны. Живой акции среди них нет: бизнесу
+        # уходят копии (33c).
+        _drop_photos(kept)
         kept = []
     # Формат фото проверяем ДО лимита: исправимая ошибка не должна сжигать попытки.
     if uploads:
@@ -260,20 +263,32 @@ def _publish(request, form):
             _refund(hits)
             form.add_error("photo", "; ".join(exc.messages))
             return page(), None
-    elif kept:
-        promo["images"] = kept
 
     # Лимиты Telegram-регистрации — после проверки фото: неудачная попытка квоту не жжёт.
     tg = _telegram_gate(request, form, cd["email"])
     if tg is False:
         _refund(hits)
         # Окончательный отказ (лимит/Art. 18) — повтор не поможет, файлы не держим.
-        _drop_photos(promo.get("images"))
+        _drop_photos(kept or promo.get("images"))
         return page(), None
+    if tg:
+        hits += tg["hits"]
+    if kept:
+        # 33c: подпись `kept` живёт дольше защиты от повтора («Назад» после публикации) —
+        # бизнесу уходят копии, иначе два бизнеса делили бы один файл.
+        from apps.promotions.quick import copy_refs
+
+        try:
+            promo["images"] = copy_refs(kept, strict=True)
+        except Exception:  # noqa: BLE001 — файла нет или хранилище не ответило
+            logger.exception("quick-start: kept photos not copied")
+            _refund(hits)
+            form.add_error("photo", _("Das Foto konnte nicht gelesen werden."))
+            # Без `kept`: повтор той же формы упирался бы в тот же файл.
+            return page(), None
     if tg:
         from apps.platform_bot import signup
 
-        hits += tg["hits"]
         # Метка «создаётся» — до запуска (как в боте): Mini App сразу отвечает `pending`.
         signup.cache.set(signup._pending_key(tg["uid"]), 1, signup.PENDING_TTL)
     try:
@@ -297,9 +312,14 @@ def _publish(request, form):
         _clear_tg_pending(tg)
         form.add_error("subdomain", _("Diese Adresse ist schon vergeben."))
         # Исправимо (другой адрес) — фото уже сохранены, отдаём их обратно в форму.
-        signed = request.POST.get("photos_kept", "") if (kept and not uploads) else ""
-        return page(promo.get("images"), signed), None
+        if kept:
+            from apps.promotions.quick import drop_files
+
+            drop_files(promo["images"])  # копии ничьи; в форму возвращаются исходные
+            return page(kept, request.POST.get("photos_kept", "")), None
+        return page(promo.get("images")), None
     except Exception:
+        # Копии фото не трогаем: бизнес мог быть записан (ошибка после коммита).
         _clear_tg_pending(tg)  # иначе Mini App полчаса показывал бы «wird angelegt»
         raise
     request.session.pop("partner_ref", None)

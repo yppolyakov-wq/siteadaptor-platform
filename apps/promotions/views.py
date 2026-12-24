@@ -24,7 +24,13 @@ from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 from django.views.decorators.http import require_POST
 
-from apps.catalog.images import delete_stored_image, save_product_image
+from apps.catalog.images import (
+    append_photos,
+    fresh_photos,
+    gallery_primary,
+    gallery_remove,
+    save_product_image,
+)
 from apps.core import owner_login
 from apps.core.documents import document_language
 from apps.core.fsm import IllegalTransition
@@ -144,20 +150,17 @@ def _handle_promo_uploads(request, promo) -> None:
     files = request.FILES.getlist("images")
     if not files:
         return
-    images = list(promo.images or [])
-    has_primary = any(img.get("is_primary") for img in images)
+    has_primary = any(img.get("is_primary") for img in promo.images or [])
+    refs = []
     for f in files:
         try:
-            ref = save_product_image(
-                f, is_primary=not has_primary, sort_order=len(images), folder="promotions"
-            )
+            ref = save_product_image(f, is_primary=not has_primary, folder="promotions")
         except ValidationError as exc:
             messages.error(request, f"{f.name}: {'; '.join(exc.messages)}")
             continue
         has_primary = True
-        images.append(ref)
-    promo.images = images
-    promo.save(update_fields=["images", "updated_at"])
+        refs.append(ref)
+    append_photos(promo, refs)
 
 
 @login_required
@@ -725,10 +728,16 @@ def promotion_quick(request):
         form.is_valid()
         form.add_error(None, _("Dieser Vorschlag ist nicht mehr aktuell."))
     if request.method == "POST" and not stale_suggestion and form.is_valid():
+        schema = connection.schema_name
+        if entwurf and tg_draft is None:
+            # 33-BR: черновик уже подтверждён ✅ в Telegram — захватывать нечего, вторую акцию не создаём
+            confirmed = telegram_promo.confirmed_pk(schema, entwurf)
+            if confirmed:
+                messages.info(request, _("Dieser Entwurf ist nicht mehr verfügbar."))
+                return redirect("promotions:promotion-quick-done", pk=confirmed)
         promo = form.build()
         uploads = form.cleaned_data.get("photo") or []
         images: list[dict] = []
-        schema = connection.schema_name
         if tg_draft is not None and not telegram_promo.claim(schema, entwurf):
             # Замок ДО скачивания фото: два Save подряд не качают их дважды.
             done = telegram_promo.done_value(schema, entwurf)
@@ -777,30 +786,36 @@ def promotion_quick(request):
                 )
         if not form.errors:
             try:
-                quick.publish_built(
-                    form,
-                    promo,
-                    images,
-                    tenant=tenant,
-                    actor=request.user,
-                    publish=request.POST.get("publish") != "draft",
-                )
-            except BaseException:
-                for ref in images:
-                    delete_stored_image(ref)
                 if claimed:
-                    telegram_promo.release(schema, entwurf)
-                raise
+                    telegram_promo.note_attempt(schema, entwurf, promo.pk)
+                with transaction.atomic():
+                    quick.publish_built(
+                        form,
+                        promo,
+                        images,
+                        tenant=tenant,
+                        actor=request.user,
+                        publish=request.POST.get("publish") != "draft",
+                    )
+            except BaseException as exc:
+                saved = quick.drop_unpublished(promo, images)
+                if claimed:
+                    telegram_promo.settle(schema, entwurf, promo.pk if saved else None)
+                if not saved:
+                    raise
+                # 33b2: акция записана, ошибка пришла после коммита — повтор создал бы вторую
+                logger.exception("quick promotion %s: error after commit", promo.pk)
+                if not isinstance(exc, Exception):
+                    raise
             if claimed:
-                telegram_promo.mark_done(schema, entwurf, promo.pk)
+                telegram_promo.settle(schema, entwurf, promo.pk)
             # Использованная подсказка не висит на карточке до истечения кэша.
             if suggestion is not None:
                 today.dismiss(suggestion.key)
             elif source is not None:
                 today.dismiss(f"repeat:{source.pk}")
             return redirect("promotions:promotion-quick-done", pk=promo.pk)
-        for ref in images:
-            delete_stored_image(ref)  # форма вернулась с ошибкой — файлы не сироты
+        quick.drop_files(images)  # форма вернулась с ошибкой — файлы не сироты
         if claimed:
             telegram_promo.release(schema, entwurf)
     return render(
@@ -1109,15 +1124,18 @@ def promotion_quick_done(request, pk):
 @login_required
 def promotion_edit(request, pk):
     promo = get_object_or_404(Promotion, pk=pk)
-    form = PromotionForm(
-        request.POST or None,
-        request.FILES or None,
-        instance=promo,
-        tenant=getattr(request, "tenant", None),
-    )
+    tenant = getattr(request, "tenant", None)
     if request.method == "POST":
-        if form.is_valid():
-            promo = form.save()
+        with transaction.atomic():
+            # 33e3, 33h: проверка и запись — по строке под блокировкой: фото, остаток и статус
+            # свежие, продажа ждёт конца сохранения
+            fresh_photos(promo)
+            promo.refresh_from_db()
+            form = PromotionForm(request.POST, request.FILES, instance=promo, tenant=tenant)
+            saved = form.is_valid()
+            if saved:
+                promo = form.save()
+        if saved:
             _handle_promo_uploads(request, promo)
             # FB-33 21d1: правка (в т. ч. отметка «Empfohlen») сразу видна на витрине —
             # сброс кэша после фиксации, не раньше записи.
@@ -1133,6 +1151,8 @@ def promotion_edit(request, pk):
                     request,
                     _("Fotos gespeichert. Bitte die markierten Felder korrigieren."),
                 )
+    else:
+        form = PromotionForm(instance=promo, tenant=tenant)
     # атрибуция: брони по каналам привлечения
     channel_stats = list(
         promo.reservations.values("source_channel").annotate(n=Count("id")).order_by("-n")
@@ -1372,18 +1392,11 @@ def analytics_overview(request):
 def promotion_image_delete(request, pk, image_id):
     promo = get_object_or_404(Promotion, pk=pk)
     if request.method == "POST":
-        images = list(promo.images or [])
-        kept, removed_primary = [], False
-        for img in images:
-            if img.get("id") == image_id:
-                delete_stored_image(img)
-                removed_primary = img.get("is_primary", False)
-            else:
-                kept.append(img)
-        if removed_primary and kept:
-            kept[0]["is_primary"] = True
-        promo.images = kept
-        promo.save(update_fields=["images", "updated_at"])
+        # Список — от строки под блокировкой: соседняя вкладка могла его изменить (33e1).
+        with transaction.atomic():
+            promo = get_object_or_404(Promotion.objects.select_for_update(), pk=pk)
+            promo.images = gallery_remove(promo.images, image_id)
+            promo.save(update_fields=["images", "updated_at"])
     return redirect("promotions:promotion-edit", pk=pk)
 
 
@@ -1391,11 +1404,11 @@ def promotion_image_delete(request, pk, image_id):
 def promotion_image_primary(request, pk, image_id):
     promo = get_object_or_404(Promotion, pk=pk)
     if request.method == "POST":
-        images = list(promo.images or [])
-        for img in images:
-            img["is_primary"] = img.get("id") == image_id
-        promo.images = images
-        promo.save(update_fields=["images", "updated_at"])
+        # Список — от строки под блокировкой: соседняя вкладка могла удалить фото (33e2).
+        with transaction.atomic():
+            promo = get_object_or_404(Promotion.objects.select_for_update(), pk=pk)
+            promo.images = gallery_primary(promo.images, image_id)
+            promo.save(update_fields=["images", "updated_at"])
     return redirect("promotions:promotion-edit", pk=pk)
 
 

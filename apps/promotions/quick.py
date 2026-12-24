@@ -7,6 +7,7 @@
 
 from __future__ import annotations
 
+import logging
 from datetime import datetime, time, timedelta
 
 from django import forms
@@ -17,6 +18,8 @@ from django.utils.translation import gettext_lazy as _
 from apps.core.form_fields import MoneyField
 
 from . import response as promo_response
+
+logger = logging.getLogger(__name__)
 
 TERM_TODAY = "today"
 TERM_WEEKEND = "weekend"
@@ -135,7 +138,7 @@ class MultiplePhotoField(forms.FileField):
 
 def save_photos(files) -> list[dict]:
     """Сохранить фото по порядку (первое — главное). Ошибка одного — откат всех."""
-    from apps.catalog.images import delete_stored_image, save_product_image
+    from apps.catalog.images import save_product_image
 
     saved: list[dict] = []
     try:
@@ -144,9 +147,44 @@ def save_photos(files) -> list[dict]:
                 save_product_image(upload, is_primary=(i == 0), sort_order=i, folder="promotions")
             )
     except Exception:
-        for ref in saved:
-            delete_stored_image(ref)
+        drop_files(saved)
         raise
+    return saved
+
+
+def drop_files(images) -> None:
+    """33b2: убрать файлы, на которые ничто не ссылается. Зовут из обработчиков ошибок, поэтому сбой
+    одного файла — в журнал: остальные убираются, исходная ошибка не подменяется."""
+    from apps.catalog.images import delete_stored_image
+
+    for ref in images:
+        try:
+            delete_stored_image(ref)
+        except Exception:  # noqa: BLE001 — S3/сеть: файл останется сиротой
+            logger.exception("quick promotion: photo %s not removed", ref.get("path"))
+
+
+def recorded(pk, photos="") -> bool | None:
+    """33b3: есть ли акция в базе: да / нет / `None` — база не ответила (это не «нет»).
+    `photos` — пути файлов, которые из-за этого остаются: для журнала."""
+    from .models import Promotion
+
+    try:
+        return Promotion.all_objects.filter(pk=pk).exists()
+    except Exception:  # noqa: BLE001 — исходную ошибку пробрасывает вызывающий
+        logger.exception("quick promotion %s: saved or not is unknown, photos kept: %s", pk, photos)
+        return None
+
+
+def drop_unpublished(promo, images) -> bool | None:
+    """33b2: публикация бросила ошибку — убрать фото, только если акции в базе нет. → записана ли она
+    (`None` — неизвестно).
+
+    Ошибка могла прийти и ПОСЛЕ коммита (постановка задач) — тогда фото уже на сайте. База не ответила —
+    файлы остаются: сирота дешевле битой акции."""
+    saved = recorded(promo.pk, ", ".join(str(ref.get("path")) for ref in images))
+    if saved is False:
+        drop_files(images)
     return saved
 
 
@@ -327,7 +365,9 @@ class QuickPromotionForm(forms.Form):
 
 def publish_built(form, promo, images: list[dict], *, tenant, actor, publish: bool = True):
     """Общий хвост «Schnell-Aktion» (веб T-8.4 и Telegram T-8.10b): цель → сохранить →
-    активировать с учётом лимита Р-5. → (promo, activated)."""
+    активировать с учётом лимита Р-5. → (promo, activated).
+
+    Звать внутри `transaction.atomic()`, при ошибке — `drop_unpublished` (33b2)."""
     from . import limits
 
     if not apply_suggestion(form, promo, images):
@@ -461,16 +501,21 @@ def initial_for_product(product) -> dict:
 def copy_images(source) -> list[dict]:
     """Копии ВСЕХ фото акции отдельными файлами (удаление у одной не трогает другую).
 
-    Порядок прежний, главное — первое; битый/пропавший файл пропускается."""
+    Битый/пропавший файл пропускается."""
+    return copy_refs(source.images) if source is not None else []
+
+
+def copy_refs(refs, *, strict: bool = False) -> list[dict]:
+    """Копии фото по их ссылкам: порядок прежний, главное — первое.
+
+    ``strict`` (33c): копия не удалась — уже сделанные убираются, ошибка идёт наружу."""
     from django.core.files.base import ContentFile
     from django.core.files.storage import default_storage
 
     from apps.catalog.images import save_product_image
 
-    if source is None:
-        return []
     images = sorted(
-        (i for i in (source.images or []) if isinstance(i, dict) and i.get("path")),
+        (i for i in (refs or []) if isinstance(i, dict) and i.get("path")),
         key=lambda i: (not i.get("is_primary"), i.get("sort_order", 0)),
     )
     copies: list[dict] = []
@@ -485,6 +530,9 @@ def copy_images(source) -> list[dict]:
                 )
             )
         except Exception:  # noqa: BLE001 — нет файла/битый — без этого фото
+            if strict:
+                drop_files(copies)
+                raise
             continue
     return copies
 

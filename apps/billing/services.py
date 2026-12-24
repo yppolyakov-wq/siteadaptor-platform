@@ -9,13 +9,14 @@ import logging
 
 import stripe
 from django.conf import settings
+from django.db import transaction
 
 from apps.tenants.models import Tenant
 
 from . import connect
 from .connect import _val
 from .plans import modules_for_tier
-from .state_machine import ACTIVE, PAST_DUE, SubscriptionSM
+from .state_machine import ACTIVE, PAST_DUE, SubscriptionSM, lock_tenant
 
 logger = logging.getLogger(__name__)
 
@@ -200,6 +201,7 @@ def create_featured_checkout_session(
     return _url(session)
 
 
+@transaction.atomic
 def apply_featured_purchase(
     *,
     tenant_schema: str,
@@ -232,7 +234,9 @@ def apply_featured_purchase(
         lookup = {"promo_uuid": promo_uuid}
     else:
         return False
-    listing = AggregatorListing.objects.filter(tenant_schema=tenant_schema, **lookup).first()
+    # 33d3: под блокировкой — две оплаты разом складывают дни, один платёж дважды считается раз
+    rows = AggregatorListing.objects.select_for_update(no_key=True)
+    listing = rows.filter(tenant_schema=tenant_schema, **lookup).first()
     if listing is None:
         return False
     # тот же платёж уже применён (реплей вебхука при утрате Redis-дедупа) → no-op
@@ -247,8 +251,13 @@ def apply_featured_purchase(
     return True
 
 
+@transaction.atomic
 def activate_subscription(tenant: Tenant, *, ends_at=None) -> None:
-    """Оплата прошла → active: SM-переход + полный набор модулей (+ дата конца)."""
+    """Оплата прошла → active: SM-переход + полный набор модулей (+ дата конца).
+
+    33d3: одной транзакцией и по строке под блокировкой — модули, урезанные админкой, пока вебхук
+    ждал, иначе сошли бы за «уже полные». Пишутся только изменённые столбцы."""
+    lock_tenant(tenant, "enabled_modules", "subscription_ends_at")
     SubscriptionSM().apply(tenant, ACTIVE)
     fields = []
     full = modules_for_tier()
@@ -263,7 +272,9 @@ def activate_subscription(tenant: Tenant, *, ends_at=None) -> None:
         tenant.save(update_fields=fields)
 
 
+@transaction.atomic
 def mark_past_due(tenant: Tenant) -> None:
     """Неудачный платёж/отмена: active → past_due (далее suspend по grace в beat)."""
+    lock_tenant(tenant, "subscription_status")
     if tenant.subscription_status == ACTIVE:
         SubscriptionSM().apply(tenant, PAST_DUE)

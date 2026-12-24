@@ -28,6 +28,15 @@ SUSPENDED = "suspended"
 GATED_STATUSES = frozenset({TRIAL_EXPIRED, SUSPENDED})
 
 
+def lock_tenant(tenant, *fields):
+    """Взять строку бизнеса под блокировку до конца транзакции и перечитать `fields` в объект.
+
+    33d3: решения об оплате — только после этого вызова: прочитанное раньше устаревает, пока вебхук
+    ждёт админку. `no_key` — вставки со ссылкой на бизнес не ждут и не дают взаимной блокировки."""
+    rows = type(tenant)._base_manager.select_for_update(no_key=True)
+    tenant.refresh_from_db(fields=list(fields), from_queryset=rows)
+
+
 class SubscriptionSM(StateMachine):
     field = "subscription_status"
     transitions = [
@@ -40,6 +49,12 @@ class SubscriptionSM(StateMachine):
         Transition(PAST_DUE, SUSPENDED, "subscription.suspended"),
         Transition(SUSPENDED, ACTIVE, "subscription.activated"),
     ]
+
+    def _lock_and_refresh(self, instance):
+        # 33d2: `on_transition` решает по `is_active` — он читается под той же блокировкой, что и
+        # статус. Прочитанный раньше устаревает, пока вебхук ждёт админку: оплата оставляла бизнес
+        # `active` с закрытой витриной.
+        lock_tenant(instance, self.field, "is_active")
 
     def on_transition(self, instance, t, **kw):
         # suspended = мягкое отключение: дашборд read-only, publish/рассылки off,

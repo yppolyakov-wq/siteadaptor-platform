@@ -851,7 +851,8 @@ def resync_on_promotion_save(sender, instance, **kwargs):
             dedupe_key=dedupe,
             tenant_schema=schema,
             promotion_id=str(instance.id),
-        )
+        ),
+        robust=True,  # 33b1: см. `_on_commit_sync`
     )
 
 
@@ -1650,10 +1651,16 @@ def sync_aggregator_service(*, tenant_schema, service_id):
 def _on_commit_sync(task, dedupe, **kwargs):
     from django.db import transaction
 
-    transaction.on_commit(lambda: task.delay(dedupe_key=dedupe, **kwargs))
+    # 33b1: отказ брокера — в журнал, не в 500; листинг догонит `reconcile_aggregator_nightly`.
+    transaction.on_commit(lambda: task.delay(dedupe_key=dedupe, **kwargs), robust=True)
 
 
-_PRODUCT_CONDITION_FIELDS = frozenset({"condition", "condition_note", "condition_note_i18n"})
+#: поля товара, которые читает снимок акции на этот товар (`_snapshot`, `Promotion.old_price`,
+#: `primary_image`). 33-DR: цена и фото — тоже, иначе импорт цен и удаление фото доходили до ночи
+_PRODUCT_FIELDS_IN_PROMOTION = frozenset(
+    "base_price currency images category category_id diets brand "
+    "condition condition_note condition_note_i18n".split()
+)
 
 
 def resync_on_product_save(sender, instance, **kwargs):
@@ -1667,10 +1674,10 @@ def resync_on_product_save(sender, instance, **kwargs):
         tenant_schema=connection.schema_name,
         product_id=str(instance.id),
     )
-    # В4: состояние товара живёт и в листинге акции на этот товар. Сохранение без полей
-    # состояния (склад, импорт с update_fields) акции не трогает — без лишнего запроса.
+    # В4: цена, фото и состояние товара живут и в листинге акции на этот товар. Сохранение без
+    # этих полей (склад) акции не трогает — без лишнего запроса.
     update_fields = kwargs.get("update_fields")
-    if update_fields is not None and not (set(update_fields) & _PRODUCT_CONDITION_FIELDS):
+    if update_fields is not None and not (set(update_fields) & _PRODUCT_FIELDS_IN_PROMOTION):
         return
     from apps.promotions.models import Promotion
 

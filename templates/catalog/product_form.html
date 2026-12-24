@@ -57,6 +57,8 @@ main-колонка + правая колонка «Preis & Bestand»/«Kategori
   <div class="min-w-0">
   <form id="product-form" method="post" enctype="multipart/form-data" data-richtext-scope>
     {% csrf_token %}
+    {# 33h2: что было при открытии — старая страница не возвращает проданное #}
+    {% for name, value in form.opened_marks %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
 
     <div class="ui-card space-y-4 p-6" data-pf-hide-on="varianten">
     {# Panel: Basics — название/описание (per язык) + фото; категория/цена/видимость — в правой колонке #}
@@ -255,6 +257,7 @@ main-колонка + правая колонка «Preis & Bestand»/«Kategori
           <input name="content" type="text" inputmode="decimal" value="{{ v.content_amount|default_if_none:'' }}" placeholder="{% trans 'Content' %}" class="w-20 rounded-lg border border-gray-300 px-2 py-1.5" aria-label="{% trans 'Content' %}">
           <input type="hidden" name="weight_present" value="1">
           <input name="weight_g" type="text" inputmode="numeric" value="{{ v.shipping_weight_g|default_if_none:'' }}" placeholder="{% trans 'g' %}" class="w-16 rounded-lg border border-gray-300 px-2 py-1.5" aria-label="{% trans 'Versandgewicht (g)' %}" title="{% trans 'Versandgewicht (g)' %}">
+          <input type="hidden" name="opened_stock" value="{{ v.stock_quantity|default_if_none:'' }}">
           <input name="stock" type="number" value="{{ v.stock_quantity|default_if_none:'' }}" placeholder="∞" class="w-20 rounded-lg border border-gray-300 px-2 py-1.5" aria-label="{% trans 'Stock' %}">
           <input name="cost" type="text" inputmode="decimal" value="{{ v.cost_price|default_if_none:'' }}" placeholder="{% trans 'EK' %}" class="w-16 rounded-lg border border-gray-300 px-2 py-1.5" aria-label="{% trans 'Einkaufspreis' %}">
           <input name="reorder_point" type="number" value="{{ v.reorder_point|default_if_none:'' }}" placeholder="{% trans 'Meld.' %}" class="w-16 rounded-lg border border-gray-300 px-2 py-1.5" aria-label="{% trans 'Meldebestand' %}">
