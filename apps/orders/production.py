@@ -5,7 +5,7 @@ from __future__ import annotations
 import datetime
 from dataclasses import dataclass, field
 
-from django.db.models import Count, Max, Q, Sum
+from django.db.models import Count, F, Max, Q, Sum
 from django.utils import timezone
 
 from .models import Order, OrderItem
@@ -55,7 +55,9 @@ def production_list(day) -> list[Row]:
     )
     texts: dict = {}
     for item in (
-        lines.exclude(inscription="").select_related("order").order_by("order__pickup_slot")
+        lines.exclude(inscription="")
+        .select_related("order")
+        .order_by("order__pickup_slot", "order__created_at", "pk")
     ):
         key = (item.product_id, item.combo_id, item.variant_label)
         texts.setdefault(key, []).append(item)
@@ -102,15 +104,19 @@ def day_bounds(day: datetime.date):
     return start, end
 
 
-def unscheduled_texts() -> list:
-    """FB-34.14: позиции с надписью в открытых заказах без времени выдачи (доставка): в список
-    дня они не попадают, но торт без текста испечь нельзя."""
-    return list(
+def unscheduled_texts() -> tuple[list, int]:
+    """FB-34.14: (позиции с надписью в открытых заказах без времени выдачи, сколько не вошло).
+    В список дня доставка не попадает, но торт без текста испечь нельзя. Запрос цены — не заказ."""
+    items = (
         OrderItem.objects.filter(order__status__in=OPEN_STATUSES, order__pickup_slot__isnull=True)
         .exclude(inscription="")
+        .exclude(order__source_channel="quote")
         .select_related("order")
-        .order_by("order__ready_from", "order__created_at")[:MAX_TEXTS]
+        .order_by(F("order__ready_from").asc(nulls_first=True), "order__created_at", "pk")
     )
+    shown = list(items[: MAX_TEXTS + 1])
+    more = items.count() - MAX_TEXTS if len(shown) > MAX_TEXTS else 0
+    return shown[:MAX_TEXTS], more
 
 
 def unscheduled_open_orders() -> int:

@@ -60,6 +60,7 @@
   <section class="ui-card p-4 mt-4" data-unscheduled-texts>
     <h2 class="font-semibold mb-1">{% trans "Aufschriften ohne Abholzeit" %}</h2>
     <ul class="space-y-0.5 text-sm">{% for t in unscheduled_texts %}{% include "orders/_inscription_line.html" with name=t.title_snapshot %}{% endfor %}</ul>
+    {% if unscheduled_more %}<p class="mt-1 text-sm font-medium"><a href="{% url 'orders:order-list' %}" class="underline">{% blocktrans with n=unscheduled_more %}… und {{ n }} weitere{% endblocktrans %}</a></p>{% endif %}
   </section>
   {% endif %}
 

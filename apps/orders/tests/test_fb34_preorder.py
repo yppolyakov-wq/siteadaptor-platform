@@ -604,3 +604,48 @@ def test_delivery_date_waits_for_the_cake(monkeypatch):
     assert delivery_date.soonest(tenant, product=cake) == text
     prepaid = delivery_date.after_payment_text(method, tenant, not_before=ready)
     assert prepaid != delivery_date.after_payment_text(method, tenant)  # и при Vorkasse
+
+
+@pytest.fixture
+def ready_seen(monkeypatch):
+    """Какой день готовности дошёл до выбора доставки."""
+    from apps.orders import delivery_choice
+
+    seen = []
+    for name in ("context", "resolve"):
+        real = getattr(delivery_choice, name)
+
+        def spy(*a, _real=real, _name=name, **kw):
+            seen.append((_name, kw.get("ready")))
+            return _real(*a, **kw)
+
+        monkeypatch.setattr(delivery_choice, name, spy)
+    return seen
+
+
+def test_cart_and_checkout_tell_the_delivery_when_the_cake_is_ready(ready_seen):
+    cake, tenant = _cake(3), _tenant(hours=ALL_DAY)
+    req = _req("get", session={"cart": _cart_of(cake)}, tenant=tenant)
+    public_views.cart_view(req)
+    _checkout(tenant, cake)
+    assert ready_seen == [("context", _day(3)), ("resolve", _day(3))]
+
+
+def test_offer_and_promo_tell_it_too(ready_seen):
+    from apps.orders import offers
+    from apps.orders.tests.test_offer_page import _offer
+
+    offer = _offer()
+    line = offer.lines.first()
+    line.kind, line.ref_id = "product", str(_cake(5).pk)
+    line.save()
+    offer = type(offer).objects.get(pk=offer.pk)
+    assert offers.ready_day_of(offer) == _day(5)
+    line.ref_id = "kaputt"
+    line.save()
+    assert offers.ready_day_of(type(offer).objects.get(pk=offer.pk)) is None
+    promo = _promo()
+    promo.product = _cake(4)
+    promo.save()
+    _buy(promo, _tenant(hours=ALL_DAY))
+    assert ("resolve", _day(4)) in ready_seen

@@ -17,6 +17,10 @@ from reportlab.pdfgen import canvas
 
 from apps.core.documents import doc_date, fonts
 
+#: адресная этикетка внизу страницы — строки позиций выше неё
+LABEL_BOTTOM = 30 * mm
+LABEL_HEIGHT = 40 * mm
+
 _INK = (0.10, 0.10, 0.12)
 _MUTED = (0.42, 0.42, 0.48)
 
@@ -93,24 +97,36 @@ def _draw_delivery_note(c, order, tenant) -> None:
     y -= 2 * mm
     c.line(x, y, page_w - x, y)
     c.setFont(font, 9)
+    floor = LABEL_BOTTOM + LABEL_HEIGHT + 6 * mm
+
+    def step(height):
+        """Строкой ниже; места над этикеткой нет — новая страница (этикетка на последней)."""
+        nonlocal y
+        y -= height
+        if y < floor:
+            c.showPage()
+            c.setFont(font, 9)
+            c.setFillColorRGB(*_INK)
+            y = page_h - 25 * mm
+
     for item in order.items.all():
-        y -= 6 * mm
+        step(6 * mm)
         c.drawString(x, y, f"{item.qty}×")
         c.drawString(x + 25 * mm, y, _item_label(item)[:80])
         if item.inscription:  # своей строкой: длинное имя её не обрежет
             for line in textwrap.wrap(f"{_('Aufschrift')}: „{item.inscription}“", 50):
-                y -= 5 * mm
+                step(5 * mm)
                 c.drawString(x + 25 * mm, y, line)
     if order.note:
-        y -= 10 * mm
+        step(10 * mm)
         c.setFillColorRGB(*_MUTED)
         c.setFont(font, 8)
         label_note = _("Note")
         c.drawString(x, y, f"{label_note}: {order.note[:90]}")
 
     # Адресная этикетка (вырезать и наклеить на посылку).
-    box_h = 40 * mm
-    box_y = 30 * mm
+    box_h = LABEL_HEIGHT
+    box_y = LABEL_BOTTOM
     c.setStrokeColorRGB(*_MUTED)
     c.setDash(2, 2)
     c.rect(x, box_y, page_w - 2 * x, box_h)

@@ -259,6 +259,7 @@ def production(request):
     if abs((day - today).days) > 3660:  # ревью WR-7: 0001-01-01 ± 1 день → OverflowError
         day = today
     rows = prod.production_list(day)
+    unscheduled_texts, unscheduled_more = prod.unscheduled_texts()
     return render(
         request,
         "orders/production.html",
@@ -272,7 +273,8 @@ def production(request):
             "todo_total": sum(r.todo for r in rows),
             "done_total": sum(r.done for r in rows),
             "unscheduled": prod.unscheduled_open_orders(),
-            "unscheduled_texts": prod.unscheduled_texts(),
+            "unscheduled_texts": unscheduled_texts,
+            "unscheduled_more": unscheduled_more,
         },
     )
 

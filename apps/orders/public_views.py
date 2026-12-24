@@ -1775,6 +1775,7 @@ def offer_page(request, token):
                 tenant,
                 int(offer.total * 100),
                 parcel=offer_service.parcel_for_offer(offer),  # SHP-2: пределы способов
+                ready=offer_service.ready_day_of(offer),
             )
             if not choice:
                 messages.error(request, choice.error)
@@ -1870,7 +1871,10 @@ def offer_page(request, token):
             ),
             # SH-24: данные выбора «Abholung | Lieferung» для общего партиала.
             **delivery_choice.context(
-                tenant, int(offer.total * 100), parcel=offer_service.parcel_for_offer(offer)
+                tenant,
+                int(offer.total * 100),
+                parcel=offer_service.parcel_for_offer(offer),
+                ready=offer_service.ready_day_of(offer),
             ),
             **pickup_slots.context(tenant),
         },

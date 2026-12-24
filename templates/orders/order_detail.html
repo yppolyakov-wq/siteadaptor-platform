@@ -234,7 +234,7 @@ Netto. Теперь тот же общий партиал, что у остал�
         {% for item in return_items %}
         <li class="flex flex-wrap items-center gap-3 text-sm">
           <input type="hidden" name="seen_{{ item.pk }}" value="{{ item.returned_qty }}">
-          <span class="flex-1 min-w-[10rem]">{{ item.title_snapshot }}{% if item.variant_label %} · {{ item.variant_label }}{% endif %}
+          <span class="flex-1 min-w-[10rem]">{{ item.title_snapshot }}{% if item.variant_label %} · {{ item.variant_label }}{% endif %}{% if item.inscription %} · „{{ item.inscription }}“{% endif %}
             <span class="text-gray-500">({% blocktrans with n=item.qty r=item.returned_qty %}{{ n }} Stück, {{ r }} zurück{% endblocktrans %})</span></span>
           <label class="flex items-center gap-2">{% trans "Menge" %}
             <input type="number" name="qty_{{ item.pk }}" min="0" max="{{ item.returnable_qty }}" value="0" inputmode="numeric"

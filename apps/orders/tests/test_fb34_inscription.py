@@ -183,9 +183,36 @@ def test_baking_list_shows_the_text_under_its_cake():
     assert production.production_list(day - datetime.timedelta(days=1)) == []
 
 
-def test_text_reaches_every_place_of_the_order():
-    from apps.notifications.models import Notification
+def _drawn(monkeypatch, order):
+    """[(страница, высота, текст)] накладной."""
+    from reportlab.pdfgen.canvas import Canvas
+
     from apps.orders.pdf import build_delivery_note_pdf
+
+    out, draw = [], Canvas.drawString
+
+    def spy(self, x, y, text, *a, **kw):
+        out.append((self.getPageNumber(), y, text))
+        return draw(self, x, y, text, *a, **kw)
+
+    monkeypatch.setattr(Canvas, "drawString", spy)
+    assert build_delivery_note_pdf(order, _tenant())[:4] == b"%PDF"
+    return out
+
+
+def test_long_delivery_note_does_not_print_over_the_label(monkeypatch):
+    from apps.orders import pdf
+
+    items = [(_cake(80), None, 1, [], f"{'Alles Gute zum Fest ' * 3}{i}") for i in range(14)]
+    order = create_order(items=items, name="K")
+    rows = [(p, y, t) for p, y, t in _drawn(monkeypatch, order)]
+    lines = [(p, y) for p, y, t in rows if "Alles Gute" in t or t == "1×"]
+    assert min(y for _p, y in lines) > pdf.LABEL_BOTTOM + pdf.LABEL_HEIGHT
+    assert max(p for p, _y in lines) == max(p for p, _y, _t in rows) == 2
+
+
+def test_text_reaches_every_place_of_the_order(monkeypatch):
+    from apps.notifications.models import Notification
 
     order, _cake_, _day = _order()
     for mail in Notification.objects.all():
@@ -196,7 +223,13 @@ def test_text_reaches_every_place_of_the_order():
         assert TEXT in render_to_string(path, ctx, request=_req("get")), path
     req = _req("get", tenant=_tenant())
     assert TEXT in public_views.order_confirmation(req, order.reference_code).content.decode()
-    assert build_delivery_note_pdf(order, _tenant())[:4] == b"%PDF"
+    assert TEXT in " ".join(t for _p, _y, t in _drawn(monkeypatch, order))
+    from apps.orders import views
+    from apps.orders.tests.test_cabinet import _req as _cabinet_req
+
+    Order.objects.filter(pk=order.pk).update(status="picked_up")  # видна форма возврата
+    html = views.order_detail(_cabinet_req(path="/"), pk=order.pk).content.decode()
+    assert TEXT in html.split("data-order-return")[1] and TEXT in html.split("data-order-return")[0]
 
 
 def test_mail_text_is_not_html_escaped():
@@ -236,7 +269,7 @@ def test_delivered_cake_is_on_the_baking_page():
             "next_day": day,
             "today": day,
             "unscheduled": 1,
-            "unscheduled_texts": production.unscheduled_texts(),
+            "unscheduled_texts": production.unscheduled_texts()[0],
         },
         request=_req("get"),
     )
@@ -292,3 +325,58 @@ def test_owner_sets_the_length():
     _form(cake).save()  # форма без блока «Vorbestellung» длину не стирает
     assert Product.objects.get(pk=cake.pk).inscription_max == 40
     assert not _form(cake, preorder_present="1", inscription_max="81").is_valid()
+
+
+def test_owner_form_shows_the_field():
+    html = render_to_string(
+        "catalog/product_form.html",
+        {"form": _form(_cake()), "product": None},
+        request=_req("get", tenant=_tenant()),
+    )
+    assert 'name="inscription_max"' in html
+
+
+@pytest.mark.parametrize(
+    "path", ["storefront/_product_card.html", "storefront/cards/_product_katalog.html"]
+)
+def test_card_opens_the_choice_instead_of_adding_without_a_text(path):
+    def html(limit):
+        ctx = {"p": _cake(limit), "storefront_quick_add": True, "orders_enabled": True}
+        return render_to_string(path, ctx, request=_req("get", tenant=_tenant()))
+
+    assert "data-quick-url" in html(30) and "data-quick-url" not in html(0)
+
+
+def test_price_check_counts_all_rows_of_one_cake():
+    """«Показано = списано» (D6) — по товару: две надписи складываются."""
+    from apps.orders.services import PriceChanged
+
+    cake = _cake()
+    items = [(cake, None, 1, [], "Anna"), (cake, None, 1, [], "Tom")]
+    with pytest.raises(PriceChanged):
+        create_order(items=items, name="K", max_goods_cents={str(cake.pk): 5999})
+    assert create_order(items=items, name="K", max_goods_cents={str(cake.pk): 6000}).pk
+
+
+def test_texts_without_a_time_are_counted_when_cut(monkeypatch):
+    monkeypatch.setattr(production, "MAX_TEXTS", 2)
+    for i in range(3):
+        create_order(items=[(_cake(), None, 1, [], f"T{i}")], name="K")
+    create_order(items=[(_cake(), None, 1, [], "Q")], name="K", source_channel="quote")
+    shown, more = production.unscheduled_texts()
+    assert [t.inscription for t in shown] == ["T0", "T1"] and more == 1
+    req = _req("get", tenant=_tenant())
+    html = render_to_string(
+        "orders/production.html",
+        {
+            "rows": [],
+            "day": timezone.localdate(),
+            "prev_day": timezone.localdate(),
+            "next_day": timezone.localdate(),
+            "today": timezone.localdate(),
+            "unscheduled_texts": shown,
+            "unscheduled_more": more,
+        },
+        request=req,
+    )
+    assert "1 weitere" in html
