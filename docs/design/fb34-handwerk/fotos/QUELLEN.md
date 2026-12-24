@@ -20,3 +20,11 @@
 - `schublade-holz` — «Kitchen drawer (Unsplash)», Jarosław Ceborski. Для F.
 - `wohnraum-hell` — «Living room (Unsplash)», Jarosław Ceborski. Для F.
 Не взято: «Stacked wood planks», «Birch wood pile», «Kitchen table» — слишком тёмные; «Table in workroom» — синий сумрак.
+
+## Тема «Сад и участок» (Wikimedia Commons, все CC0, просмотрены глазами)
+Пары — снова из одного снимка, скрипт `umfaerben-garten.py.txt`: «после» — настоящий снимок (со лужайки убраны шары для игры), «до», «земля» и «всходы»
+нарисованы поверх. Это заглушка; на сайте бизнеса — только его снимки.
+- `rasen-*`, `hecke-*` — «Lawn - Monk's House - Rodmell, East Sussex, England - DSC05311.jpg», Daderot.
+- `buchs-*` — «Lawn - Monk's House - Rodmell, East Sussex, England - DSC05321.jpg», Daderot.
+- `garten-arbeit` — «Preparing raised flower-beds 1.jpg»; две чужие марки на ящике и тачке закрашены.
+- `garten-kunde` — «Richter House (front view) … Danbury, Connecticut.jpg»; в макете — фото клиента, видны только лужайка и угол дома.
