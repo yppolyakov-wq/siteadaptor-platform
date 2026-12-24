@@ -54,8 +54,10 @@ def order_totals(order, *, small_business=False) -> dict:
             continue
         label = item.promo_name
         promo_by_label[label] = promo_by_label.get(label, Decimal("0")) + amount
+    # FB-34 D6: скидка товара от количества — без слова «Aktion»
+    by_quantity = {i.promo_name for i in items if i.is_quantity_discount}
     promo_rows = [
-        {"label": label, "amount": _q(amount)}
+        {"label": label, "amount": _q(amount), "quantity": label in by_quantity}
         for label, amount in sorted(promo_by_label.items(), key=lambda kv: (-kv[1], kv[0]))
     ]
     discount = Decimal(order.discount_cents) / 100

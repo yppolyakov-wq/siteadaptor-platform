@@ -14,6 +14,7 @@ from apps.core.archetypes import FOOD_BUSINESS_TYPES
 from apps.core.form_fields import MoneyField
 from apps.core.i18n_input import DynamicI18nFormMixin, OverlayI18nFormMixin
 
+from . import quantity_price
 from .food import ADDITIVES, ALLERGENS, COURSES, DIETS
 from .models import Category, Product
 from .option_styles import VARIANT_STYLES
@@ -286,6 +287,16 @@ class ProductForm(OverlayI18nFormMixin, DynamicI18nFormMixin, forms.ModelForm):
         required=False,
         widget=forms.CheckboxSelectMultiple,
     )
+    # FB-34 D6: скидка от количества — строка на ступень («4 | 10»), хранится списком.
+    quantity_rules = forms.CharField(
+        label=_("Mengenrabatt"),
+        required=False,
+        widget=forms.Textarea(attrs={"rows": 2, "placeholder": "4 | 10"}),
+        help_text=_(
+            "Je Zeile: Stückzahl, Strich, Rabatt in Prozent – z. B. „4 | 10“ heißt: ab 4 Stück "
+            "10 Prozent. Varianten zählen zusammen. Läuft eine Aktion, gilt der bessere Preis."
+        ),
+    )
     # SH-4: ставка НДС — выбор из трёх законных ставок DACH, а не свободное число
     # (опечатка «1,9» стоила бы владельцу неверного счёта). Модельное поле
     # остаётся Decimal — choices живут в форме, миграции не требуют.
@@ -451,6 +462,9 @@ class ProductForm(OverlayI18nFormMixin, DynamicI18nFormMixin, forms.ModelForm):
 
     def __init__(self, *args, tenant=None, **kwargs):
         super().__init__(*args, **kwargs)
+        self.initial.setdefault(
+            "quantity_rules", quantity_price.to_text(self.instance.quantity_discounts)
+        )
         # живые категории в выпадашке
         self.fields["category"].queryset = Category.objects.all()
         # E9.5: штрихкод — цифровая клавиатура на телефоне (поле остаётся текстом:
@@ -589,6 +603,17 @@ class ProductForm(OverlayI18nFormMixin, DynamicI18nFormMixin, forms.ModelForm):
                 text = _("Je Zeile: Zahl, Strich, kurzer Text – höchstens 120 Zeichen.")
                 self.add_error("facts", text + (f" ({loc})" if loc else ""))
 
+    def clean_quantity_rules(self):
+        rules = quantity_price.parse(self.cleaned_data.get("quantity_rules"))
+        if rules is None:
+            raise forms.ValidationError(
+                _(
+                    "Bitte je Zeile „Stückzahl | Prozent“ angeben: ab 2 Stück, höchstens drei "
+                    "Zeilen, der Rabatt steigt mit der Menge."
+                )
+            )
+        return rules
+
     def clean_vat_rate(self):
         """Пустое поле = не менять: ставка остаётся у товара (или дефолт 19 %)."""
         value = self.cleaned_data.get("vat_rate")
@@ -665,6 +690,8 @@ class ProductForm(OverlayI18nFormMixin, DynamicI18nFormMixin, forms.ModelForm):
         product.additives = self.cleaned_data.get("additives", [])
         product.diets = self.cleaned_data.get("diets", [])
         # KA-12 GA-9: сентинел — форма без поля (мастер, импорт) не стирает расписание.
+        if "quantity_rules" in self.data:  # форма без поля (мастер, импорт) правило не стирает
+            product.quantity_discounts = self.cleaned_data.get("quantity_rules") or []
         if "weekdays_present" in self.data:
             days = sorted({int(d) for d in self.cleaned_data.get("available_weekdays") or []})
             product.available_weekdays = days if len(days) < 7 else []

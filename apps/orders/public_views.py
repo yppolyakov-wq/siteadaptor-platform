@@ -120,49 +120,33 @@ def _cart_items(request):
     return items
 
 
-def _line_price(product, variant, options=(), promo_map=None):
-    """Цена строки корзины. SF-4b: с promo_map (product_promo_map по позициям)
-    база заменяется промо-ценой применимой акции — ровно той же функцией
-    (`promo_line_price`), что применит create_order: «показано = списано»."""
-    from apps.catalog.modifiers import options_delta
+def _cart_lines(items, promo_map=None, deals=None) -> list:
+    """FB-34 D6: цена каждой строки корзины (`LinePrice`) — той же функцией, что create_order."""
+    from apps.promotions.line_price import line_price, product_units
 
-    base = variant.price_value if variant is not None else product.base_price
-    if promo_map:
-        from apps.promotions.price_layer import promo_line_price
-
-        promo_base = promo_line_price(promo_map.get(product.pk), product, variant)
-        if promo_base is not None:
-            base = promo_base
-    return base + options_delta(options)
+    units = product_units((p, q) for p, _v, _o, q in items)
+    return [
+        line_price(
+            product,
+            variant,
+            qty,
+            units=units[product.pk],
+            promo=(promo_map or {}).get(product.pk),
+            deals=(deals or {}).get(product.pk),
+        )
+        for product, variant, _options, qty in items
+    ]
 
 
 def _line_total(product, variant, options, qty, promo_map=None, deals=None):
-    """KA-12 PR-3: итог строки корзины и (акция, выгода) количественной акции.
-
-    Та же разбивка, что применит create_order (`quantity_deals.best_split`): обычная акция
-    сильнее условной, надбавки модификаторов — на каждую штуку поверх."""
-    from decimal import Decimal
-
+    """Итог одной строки и (акция, выгода, скидочная сумма) количественной акции или None.
+    Для корзины из нескольких строк — `_cart_lines`: штуки товара считаются вместе."""
     from apps.catalog.modifiers import options_delta
 
-    unit = _line_price(product, variant, options, promo_map=promo_map)
-    has_price_promo = unit < _line_price(product, variant, options)
-    if deals and not has_price_promo:
-        from apps.promotions.quantity_deals import best_split, savings
-
-        found = best_split(deals.get(product.pk), product, variant, qty)
-        if found is not None:
-            promo, parts = found
-            total = sum((price * units for units, price, _d in parts), Decimal("0"))
-            total += options_delta(options) * qty
-            # Третий элемент — сумма ТОЛЬКО скидочных штук (с надбавками опций), как
-            # её посчитает create_order: штуки по полной цене остаются базой промокода.
-            delta = options_delta(options)
-            discounted = sum(
-                ((price + delta) * units for units, price, disc in parts if disc), Decimal("0")
-            )
-            return total, (promo, savings(parts, product.base_price), discounted)
-    return unit * qty, None
+    ln = _cart_lines([(product, variant, options, qty)], promo_map, deals)[0]
+    delta = options_delta(options)
+    deal = (ln.promo, ln.saved, ln.discounted(delta)) if ln.conditional else None
+    return ln.total + delta * qty, deal
 
 
 def _cart_deals(items):
@@ -889,9 +873,14 @@ def cart_view(request):
     items = _cart_items(request)
     pmap = _cart_promo_map(items)
     deals = _cart_deals(items)  # KA-12 PR-3
+    from apps.catalog import quantity_price
+    from apps.catalog.modifiers import options_delta
+
     rows = []
-    for product, variant, options, qty in items:
-        line_total, deal = _line_total(product, variant, options, qty, pmap, deals)
+    for (product, variant, options, qty), ln in zip(
+        items, _cart_lines(items, pmap, deals), strict=True
+    ):
+        delta = options_delta(options)
         rows.append(
             {
                 "product": product,
@@ -899,24 +888,26 @@ def cart_view(request):
                 "options": options,
                 "qty": qty,
                 "key": _cart_key(product, variant, options),
-                "unit_price": _line_price(product, variant, options, promo_map=pmap),
-                "line_total": line_total,
+                "unit_price": (ln.base if ln.conditional else ln.parts[0][1]) + delta,
+                "line_total": ln.total + delta * qty,
                 # SF-4b: строка по акции — зачёркнутая база + чип «Aktion» в шаблоне
-                "base_unit_price": _line_price(product, variant, options),
+                "base_unit_price": ln.base + delta,
+                "is_promo": ln.promo is not None and not ln.conditional and ln.saved > 0,
+                "promo": ln.promo,
+                # FB-34 D6: скидка товара от количества — подпись вместо «Aktion»
+                "tier_label": quantity_price.label(ln.tier) if ln.tier else "",
                 # KA-12 PR-3: количественная акция — подпись и выгода строки
-                "deal_promo": deal[0] if deal else None,
-                "deal_savings": deal[1] if deal else None,
-                "deal_discounted": deal[2] if deal else Decimal("0"),
+                "deal_promo": ln.promo if ln.conditional else None,
+                "deal_savings": ln.saved if ln.conditional else None,
+                "discounted": ln.discounted(delta) if ln.saved > 0 else Decimal("0"),
             }
         )
-    for r in rows:
-        r["is_promo"] = r["unit_price"] < r["base_unit_price"]
     # SF-10: акции, по которым корзина показала цену, — чекаут сверит, что они ещё
     # в продаже (лимит мог кончиться между корзиной и «Kaufen»).
     # Пары «товар:акция» — чтобы удалённый в другой вкладке товар не давал ложного «vergriffen».
     promo_seen = ",".join(
         sorted(
-            {f"{r['product'].pk}:{pmap[r['product'].pk].pk}" for r in rows if r["is_promo"]}
+            {f"{r['product'].pk}:{r['promo'].pk}" for r in rows if r["is_promo"]}
             # KA-12 PR-3: и количественные акции, которые корзина применила
             | {f"{r['product'].pk}:{r['deal_promo'].pk}" for r in rows if r["deal_promo"]}
         )
@@ -955,10 +946,7 @@ def cart_view(request):
         else (combo_rows[0]["combo"].currency if combo_rows else "EUR")
     )
     # A4 промокод: скидка на subtotal (товары+комбо), итог к оплате.
-    promo_part = sum(
-        (r["line_total"] if r["is_promo"] else r["deal_discounted"] for r in rows),
-        start=Decimal("0"),
-    )
+    promo_part = sum((r["discounted"] for r in rows), start=Decimal("0"))
     voucher, discount = _cart_discount(request, total, promo_part)
     # KA-12 PR-4: подарок от суммы — та же функция, что create_order.
     from apps.promotions import gifts
@@ -1300,10 +1288,14 @@ def checkout(request):
     # KA-12 PR-3: количественная акция, которую показала корзина, тоже сверяется —
     # исчезла/лимит кончился → назад в корзину, а не молча полная цена.
     deals = _cart_deals(items)
-    for p, v, o, q in items:
-        deal = _line_total(p, v, o, q, pmap, deals)[1]
-        if deal is not None and str(p.pk) not in {str(pid) for pid in pmap}:
-            current[str(p.pk)] = str(deal[0].pk)
+    from apps.catalog.modifiers import options_delta
+
+    lines = _cart_lines(items, pmap, deals)
+    for (p, _v, _o, _q), ln in zip(items, lines, strict=True):
+        if ln.conditional and p.pk not in pmap:
+            current[str(p.pk)] = str(ln.promo.pk)
+        elif ln.tier:  # FB-34 D6: ушла акция или нет — действует более выгодная скидка товара
+            current.pop(str(p.pk), None)
     seen = (x.partition(":") for x in (request.POST.get("promo_seen") or "").split(",")[:200])
     if any(pid in current and current[pid] != promo_pk for pid, _sep, promo_pk in seen):
         messages.error(
@@ -1311,7 +1303,10 @@ def checkout(request):
             _("A promotional price has just sold out. Please check your cart."),
         )
         return redirect("storefront-cart")
-    subtotal = sum((_line_total(p, v, o, q, pmap, deals)[0] for p, v, o, q in items), Decimal("0"))
+    subtotal = sum(
+        (ln.total + options_delta(o) * q for (_p, _v, o, q), ln in zip(items, lines, strict=True)),
+        Decimal("0"),
+    )
     subtotal += sum((combo_price(c, o) * q for c, o, q in combo_items), Decimal("0"))
     subtotal += sum((pool_price(c, d) * q for c, d, q, _ok, _k in pool_items), Decimal("0"))
     subtotal_cents = int(subtotal * 100)

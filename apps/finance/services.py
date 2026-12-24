@@ -1084,9 +1084,14 @@ def invoice_from_order(order, tenant=None):
         lines.append(gross_line(item.title_snapshot, item.qty, unit, rate, sku=item.sku))
         if item.discount_per_unit:
             name = item.promo_name
-            text = (
-                str(_("Rabatt · Aktion „%(name)s“")) % {"name": name} if name else str(_("Rabatt"))
-            )
+            if item.is_quantity_discount:
+                text = f"{_('Mengenrabatt')} · {name}"
+            else:
+                text = (
+                    str(_("Rabatt · Aktion „%(name)s“")) % {"name": name}
+                    if name
+                    else str(_("Rabatt"))
+                )
             lines.append(gross_line(text, item.qty, -Decimal(str(item.discount_per_unit)), rate))
         by_rate[rate] = by_rate.get(rate, Decimal("0")) + item.line_total
     top = totals["rows"][0]["rate"] if totals["rows"] else Decimal("0")

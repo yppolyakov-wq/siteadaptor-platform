@@ -42011,3 +42011,15 @@ msgstr "Koleksiyondaki ürünler değişti – lütfen sayfayı yenileyin."
 #: apps/catalog/forms.py
 msgid "Je Zeile: Zahl, Strich, kurzer Text – höchstens 120 Zeichen."
 msgstr "Her satırda: sayı, çizgi, kısa metin – en fazla 120 karakter."
+
+#: apps/catalog/forms.py
+msgid "Mengenrabatt"
+msgstr "Miktar indirimi"
+
+#: apps/catalog/forms.py
+msgid "Je Zeile: Stückzahl, Strich, Rabatt in Prozent – z. B. „4 | 10“ heißt: ab 4 Stück 10 Prozent. Varianten zählen zusammen. Läuft eine Aktion, gilt der bessere Preis."
+msgstr "Her satırda: adet, çizgi, yüzde indirim – örneğin “4 | 10”: 4 adetten itibaren yüzde 10. Varyantlar birlikte sayılır. Kampanya varsa daha iyi fiyat geçerlidir."
+
+#: apps/catalog/forms.py
+msgid "Bitte je Zeile „Stückzahl | Prozent“ angeben: ab 2 Stück, höchstens drei Zeilen, der Rabatt steigt mit der Menge."
+msgstr "Lütfen her satıra “adet | yüzde” yazın: en az 2 adet, en fazla üç satır, indirim miktarla artar."

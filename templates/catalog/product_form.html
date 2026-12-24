@@ -425,6 +425,7 @@ main-колонка + правая колонка «Preis & Bestand»/«Kategori
         {# O-1: UVP — Streichpreis gegen die Herstellerempfehlung (Outlet). #}
         {# KA-12 WR-3: UVP — не у гастро (кроме уже заполненного); поле в DOM (W0). #}
         <div{% if not show_retail_fields and not form.instance.list_price %} class="hidden"{% endif %} data-list-price>{% for field in form %}{% if field.name == 'list_price' %}{% include "catalog/_pf_field.html" %}{% endif %}{% endfor %}</div>
+        {% for field in form %}{% if field.name == 'quantity_rules' %}{% include "catalog/_pf_field.html" %}{% endif %}{% endfor %}
         <div class="grid grid-cols-2 gap-3">
           {% for field in form %}{% if field.name == 'stock_quantity' or field.name == 'reorder_point' %}{% include "catalog/_pf_field.html" %}{% endif %}{% endfor %}
         </div>

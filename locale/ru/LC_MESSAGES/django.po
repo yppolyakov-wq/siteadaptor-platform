@@ -42289,3 +42289,15 @@ msgstr "Товары подборки изменились — обновите 
 #: apps/catalog/forms.py
 msgid "Je Zeile: Zahl, Strich, kurzer Text – höchstens 120 Zeichen."
 msgstr "В строке: число, черта, короткий текст — не больше 120 знаков."
+
+#: apps/catalog/forms.py
+msgid "Mengenrabatt"
+msgstr "Скидка от количества"
+
+#: apps/catalog/forms.py
+msgid "Je Zeile: Stückzahl, Strich, Rabatt in Prozent – z. B. „4 | 10“ heißt: ab 4 Stück 10 Prozent. Varianten zählen zusammen. Läuft eine Aktion, gilt der bessere Preis."
+msgstr "В строке: количество, черта, скидка в процентах — «4 | 10» значит 10 процентов от 4 штук. Варианты считаются вместе. Если идёт акция, действует лучшая цена."
+
+#: apps/catalog/forms.py
+msgid "Bitte je Zeile „Stückzahl | Prozent“ angeben: ab 2 Stück, höchstens drei Zeilen, der Rabatt steigt mit der Menge."
+msgstr "Укажите в строке «количество | процент»: от 2 штук, не больше трёх строк, скидка растёт с количеством."
