@@ -249,7 +249,7 @@ def _drop_dead_category_host(old_slug: str, new_slug: str) -> bool:
 
 
 class ProductForm(OverlayI18nFormMixin, DynamicI18nFormMixin, forms.ModelForm):
-    overlay_i18n_fields = ("material", "care", "condition_note")  # E9.10
+    overlay_i18n_fields = ("material", "care", "condition_note", "facts")  # E9.10
     # SR-2 (фидбэк владельца 2026-08-24): «если нет категории — добавить прямо
     # с карточки товара». Не модельное поле: создаётся при Save и назначается.
     new_category = forms.CharField(
@@ -344,6 +344,7 @@ class ProductForm(OverlayI18nFormMixin, DynamicI18nFormMixin, forms.ModelForm):
             "ingredients",
             "material",
             "care",
+            "facts",
             "course",
             # O-1 (Outlet/B-Ware): состояние, описание дефекта, марка, UVP.
             "condition",
@@ -379,6 +380,7 @@ class ProductForm(OverlayI18nFormMixin, DynamicI18nFormMixin, forms.ModelForm):
             # M1 Boutique: Textilkennzeichnung (EU 1007/2011) + Pflegehinweise.
             "material": _("Material / Zusammensetzung"),
             "care": _("Pflegehinweise"),
+            "facts": _("Zahlen zum Produkt"),
             "gtin": _("EAN / GTIN (barcode)"),
             "badge": _("Badge"),
             "variant_style": _("How to show the options"),
@@ -421,6 +423,10 @@ class ProductForm(OverlayI18nFormMixin, DynamicI18nFormMixin, forms.ModelForm):
                 "5 % Elasthan“ — Pflichtangabe bei Kleidung."
             ),
             "care": _("z. B. „30 °C Schonwäsche, nicht trocknergeeignet“ — optional."),
+            "facts": _(
+                "Eine Zeile je Kachel: „320 ml | genug für einen großen Kaffee“. "
+                "Höchstens vier. Leer = keine Kacheln."
+            ),
             # O-1: § 476 Abs. 2 BGB — bekannter Mangel MUSS benannt werden.
             "condition": _("Nur für Outlet-, Retouren- und Restposten-Ware. Leer = Neuware."),
             "condition_note": _(
@@ -553,6 +559,7 @@ class ProductForm(OverlayI18nFormMixin, DynamicI18nFormMixin, forms.ModelForm):
                 "ingredients",
                 "material",
                 "care",
+                "facts",
                 "brand",
                 "condition",
                 "condition_note",
@@ -564,6 +571,17 @@ class ProductForm(OverlayI18nFormMixin, DynamicI18nFormMixin, forms.ModelForm):
                 "card_style",
             ]
         )
+
+    def _check_facts(self, cleaned):
+        """FB-34 D4: не больше `Product.FACTS_MAX` строк — лишние страница бы молча не показала.
+
+        Ошибка перевода — у основного поля: поле перевода скрыто, пока его язык не выбран."""
+        for name in ["facts", *getattr(self.fields.get("facts"), "i18n_siblings", [])]:
+            rows = [r.strip() for r in (cleaned.get(name) or "").splitlines() if r.strip()]
+            cleaned[name] = "\n".join(rows)
+            if len(rows) > Product.FACTS_MAX:
+                loc = name.removeprefix("facts").strip("_").upper()
+                self.add_error("facts", _("Höchstens vier Zeilen.") + (f" ({loc})" if loc else ""))
 
     def clean_vat_rate(self):
         """Пустое поле = не менять: ставка остаётся у товара (или дефолт 19 %)."""
@@ -583,6 +601,7 @@ class ProductForm(OverlayI18nFormMixin, DynamicI18nFormMixin, forms.ModelForm):
                 "content_amount",
                 _("Bitte die Menge angeben (z. B. 250 bei 250 g) – sonst fehlt der Grundpreis."),
             )
+        self._check_facts(cleaned)
         return cleaned
 
     def clean_base_price(self):

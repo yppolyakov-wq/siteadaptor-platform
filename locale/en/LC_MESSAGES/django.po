@@ -41803,3 +41803,19 @@ msgstr "Icon on the left"
 #: apps/tenants/siteconfig.py
 msgid "Schild auf Foto"
 msgstr "Label on photo"
+
+#: apps/catalog/forms.py
+msgid "Zahlen zum Produkt"
+msgstr "Product figures"
+
+#: apps/catalog/forms.py
+msgid "Eine Zeile je Kachel: „320 ml | genug für einen großen Kaffee“. Höchstens vier. Leer = keine Kacheln."
+msgstr "One line per tile: “320 ml | enough for a large coffee”. Four at most. Empty = no tiles."
+
+#: apps/catalog/forms.py
+msgid "Höchstens vier Zeilen."
+msgstr "Four lines at most."
+
+#: templates/storefront/products.html
+msgid "Alle Filter löschen"
+msgstr "Clear all filters"

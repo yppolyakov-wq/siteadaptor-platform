@@ -50,6 +50,7 @@ def product_facts(obj) -> Facts:
         ("Material", getattr(obj, "material", "")),
         ("Care", getattr(obj, "care", "")),
         ("Condition", getattr(obj, "condition_note", "")),
+        ("Figures", getattr(obj, "facts", "")),
     ):
         if value:
             facts.lines.append(f"- {label}: {_one_line(value, 400)}")

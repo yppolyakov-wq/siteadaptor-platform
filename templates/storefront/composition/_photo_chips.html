@@ -1,7 +1,7 @@
 {% load i18n %}{% comment %}FB-34 D3 («Katalog»): подразделы фишками с круглым фото под заголовком — вместо списка в боковой
 колонке. Без фото — фишка с одной подписью. Вход: `chips` (категории), `carry` — хвост адреса.{% endcomment %}
 <nav class="mt-4" aria-label="{% trans 'Kategorien' %}" data-photo-chips>
-  <ul class="flex gap-2.5 overflow-x-auto md:flex-wrap md:overflow-visible -mx-4 px-4 md:mx-0 md:px-0 py-1">
+  <ul role="list" class="flex gap-2.5 overflow-x-auto md:flex-wrap md:overflow-visible -mx-4 px-4 md:mx-0 md:px-0 py-1">
     {% for c in chips %}
     <li class="shrink-0"><a href="{% url 'storefront-category' c.slug %}{{ carry }}" class="inline-flex min-h-[48px] items-center gap-2.5 rounded-full border border-gray-300 bg-white py-1.5 pr-4 {% if c.tile_image_url %}pl-1.5{% else %}pl-4{% endif %} font-semibold text-sm text-gray-900 whitespace-nowrap hover:border-gray-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-900">{% if c.tile_image_url %}<img src="{{ c.tile_image_url }}" alt="" loading="lazy" class="h-10 w-10 rounded-full object-cover">{% endif %}{{ c }}</a></li>
     {% endfor %}

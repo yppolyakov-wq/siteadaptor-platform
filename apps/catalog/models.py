@@ -345,6 +345,10 @@ class Product(SoftDeleteMixin, I18nMixin, OwnStructureMixin):
     care = models.CharField(max_length=255, blank=True)
     material_i18n = models.JSONField(default=dict, blank=True)
     care_i18n = models.JSONField(default=dict, blank=True)
+    # FB-34 D4: цифры о товаре плитками — строка «Wert | Erklärung» (как таблица размеров
+    # категории); переводы — тем же оверлеем. `db_default` — строки старых контейнеров.
+    facts = models.TextField(blank=True, default="", db_default="")
+    facts_i18n = models.JSONField(default=dict, db_default={}, blank=True)
 
     metadata = models.JSONField(default=dict, blank=True)
 
@@ -556,6 +560,19 @@ class Product(SoftDeleteMixin, I18nMixin, OwnStructureMixin):
         """Минимальная цена среди активных вариантов («ab X €») или base_price."""
         prices = [v.price_value for v in self.active_variants]
         return min(prices) if prices else self.base_price
+
+    #: FB-34 D4: сколько плиток с цифрами показывает страница товара
+    FACTS_MAX = 4
+
+    @property
+    def fact_tiles(self) -> list[dict]:
+        """[{value, text}] из `facts` на языке витрины; строка без «|» — одно значение."""
+        tiles = []
+        for line in (resolve_overlay(self.facts, self.facts_i18n) or "").splitlines():
+            value, _sep, text = line.partition("|")
+            if value.strip():
+                tiles.append({"value": value.strip(), "text": text.strip()})
+        return tiles[: self.FACTS_MAX]
 
     @property
     def price_varies(self) -> bool:

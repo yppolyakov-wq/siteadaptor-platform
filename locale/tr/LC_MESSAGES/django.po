@@ -41950,3 +41950,19 @@ msgstr "Simge solda"
 #: apps/tenants/siteconfig.py
 msgid "Schild auf Foto"
 msgstr "Fotoğraf üzerinde etiket"
+
+#: apps/catalog/forms.py
+msgid "Zahlen zum Produkt"
+msgstr "Ürün rakamları"
+
+#: apps/catalog/forms.py
+msgid "Eine Zeile je Kachel: „320 ml | genug für einen großen Kaffee“. Höchstens vier. Leer = keine Kacheln."
+msgstr "Her kutucuk için bir satır: “320 ml | büyük bir kahveye yeter”. En fazla dört. Boş = kutucuk yok."
+
+#: apps/catalog/forms.py
+msgid "Höchstens vier Zeilen."
+msgstr "En fazla dört satır."
+
+#: templates/storefront/products.html
+msgid "Alle Filter löschen"
+msgstr "Tüm filtreleri temizle"

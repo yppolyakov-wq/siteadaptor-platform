@@ -166,7 +166,7 @@
 </div>
 {% endblock %}
 
-{% block detail_body %}
+{% block detail_body %}{% if 'info' not in product_detail_hidden %}{% include "storefront/_product_facts.html" %}{% endif %}
 {% if product_detail_layout == "tabs" %}
 {% comment %}DL-16.6 (D2, Studio «Aufbau: Tabs»): описание / Kennzeichnung / отзывы — <details>-
 аккордеон на телефоне, на md+ JS строит табы поверх ТЕХ ЖЕ панелей (без JS — аккордеон

@@ -42215,3 +42215,19 @@ msgstr "Значок ліворуч"
 #: apps/tenants/siteconfig.py
 msgid "Schild auf Foto"
 msgstr "Підпис на фото"
+
+#: apps/catalog/forms.py
+msgid "Zahlen zum Produkt"
+msgstr "Цифри про товар"
+
+#: apps/catalog/forms.py
+msgid "Eine Zeile je Kachel: „320 ml | genug für einen großen Kaffee“. Höchstens vier. Leer = keine Kacheln."
+msgstr "Один рядок — одна плитка: «320 ml | вистачить на велику каву». Не більше чотирьох. Порожньо — плиток немає."
+
+#: apps/catalog/forms.py
+msgid "Höchstens vier Zeilen."
+msgstr "Не більше чотирьох рядків."
+
+#: templates/storefront/products.html
+msgid "Alle Filter löschen"
+msgstr "Скинути всі фільтри"

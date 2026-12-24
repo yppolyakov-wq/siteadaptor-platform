@@ -90,3 +90,62 @@ def test_collections_with_goods_become_chips_above_the_products():
     assert siteui.home_collection_chips() == [
         {"slug": "geschenke", "label": "Zum Verschenken", "lookbook": False}
     ]
+
+
+def _promo(**kw):
+    from apps.promotions.tests.factories import PromotionFactory
+
+    return PromotionFactory(status="active", **kw)
+
+
+def _render(out):
+    return render_to_string("storefront/sections/_hero_mosaik.html", out)
+
+
+def test_hidden_discount_stays_hidden_on_the_first_screen():
+    p = ProductFactory(images=IMG, base_price=Decimal("20.00"))
+    _promo(product=p, price_override=Decimal("10.00"), discount_style="mystery")
+    tiles, out = _tiles()
+    assert tiles["deal"]["percent"] == "" and tiles["deal"]["lowest"] is None
+    assert "50 %" not in _render(out)
+
+
+def test_percent_comes_with_the_lowest_price_of_30_days(monkeypatch):
+    """§ 11 PAngV: объявили снижение — рядом цена сравнения."""
+    p = ProductFactory(images=IMG, base_price=Decimal("20.00"))
+    from apps.promotions.models import Promotion
+
+    monkeypatch.setattr(Promotion, "prior_lowest_price", Decimal("16.00"))
+    _promo(product=p, price_override=Decimal("10.00"))
+    tiles, out = _tiles()
+    assert tiles["deal"]["percent"]
+    assert tiles["deal"]["lowest"] == Decimal("16.00")
+    assert "16" in _render(out).split('data-mosaik="deal"')[1].split("</a>")[0]
+
+
+def test_promo_price_keeps_its_own_base_price():
+    """§ 4 PAngV: базовая цена считается от показанной (акционной) цены."""
+    p = ProductFactory(
+        images=IMG, base_price=Decimal("8.00"), unit="g", content_amount=Decimal("250")
+    )
+    _promo(product=p, price_override=Decimal("6.00"))
+    tiles, _ = _tiles()
+    assert tiles["product"]["price"] == Decimal("6.00")
+    assert tiles["product"]["base"][0] == Decimal("24.00")
+
+
+def test_set_name_is_translated():
+    from django.utils import translation
+
+    Combo.objects.create(name="Set Tisch", name_i18n={"en": "Table set"}, price=62, images=IMG)
+    with translation.override("en"):
+        assert "Table set" in _render(_tiles()[1])
+
+
+def test_banner_link_needs_its_own_label():
+    tenant = TenantFactory(schema_name="public", disabled_modules=[])
+    ctx = {"tenant": tenant, "site": {}, "lead": {"title": "A", "href": "/p/x/"}}
+    out = siteui.hero_mosaik(ctx)
+    assert out["cta_url"] == "" and "data-hero-cta" not in _render(out)
+    ctx["lead"]["button_label"] = "Zur Aktion"
+    assert siteui.hero_mosaik(ctx)["cta_url"] == "/p/x/"

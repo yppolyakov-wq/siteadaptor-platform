@@ -41890,3 +41890,19 @@ msgstr "Symbol links"
 #: apps/tenants/siteconfig.py
 msgid "Schild auf Foto"
 msgstr "Schild auf Foto"
+
+#: apps/catalog/forms.py
+msgid "Zahlen zum Produkt"
+msgstr "Zahlen zum Produkt"
+
+#: apps/catalog/forms.py
+msgid "Eine Zeile je Kachel: „320 ml | genug für einen großen Kaffee“. Höchstens vier. Leer = keine Kacheln."
+msgstr "Eine Zeile je Kachel: „320 ml | genug für einen großen Kaffee“. Höchstens vier. Leer = keine Kacheln."
+
+#: apps/catalog/forms.py
+msgid "Höchstens vier Zeilen."
+msgstr "Höchstens vier Zeilen."
+
+#: templates/storefront/products.html
+msgid "Alle Filter löschen"
+msgstr "Alle Filter löschen"

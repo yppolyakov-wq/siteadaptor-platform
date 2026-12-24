@@ -42228,3 +42228,19 @@ msgstr "Значок слева"
 #: apps/tenants/siteconfig.py
 msgid "Schild auf Foto"
 msgstr "Подпись на фото"
+
+#: apps/catalog/forms.py
+msgid "Zahlen zum Produkt"
+msgstr "Цифры о товаре"
+
+#: apps/catalog/forms.py
+msgid "Eine Zeile je Kachel: „320 ml | genug für einen großen Kaffee“. Höchstens vier. Leer = keine Kacheln."
+msgstr "Одна строка — одна плитка: «320 ml | хватит на большой кофе». Не больше четырёх. Пусто — плиток нет."
+
+#: apps/catalog/forms.py
+msgid "Höchstens vier Zeilen."
+msgstr "Не больше четырёх строк."
+
+#: templates/storefront/products.html
+msgid "Alle Filter löschen"
+msgstr "Сбросить все фильтры"
