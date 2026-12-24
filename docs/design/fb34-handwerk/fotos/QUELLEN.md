@@ -10,3 +10,7 @@
 - `schlafzimmer-*` (1152) — из `kids-room.webp`.
 Источники исходных снимков — `static/demo/photos/SOURCES.md`.
 Не взято: `painter-wall` — у маляра сигарета, на ведре чужая марка; `hotel-room` — старый кондиционер, унылый кадр.
+
+## Найдено в сети (Wikimedia Commons, все CC0, просмотрены глазами, ширина 1280)
+- `lampe-decke` — «Bulb in white lamp and room (Unsplash)», Siarhei Horbach. Для B.
+Не взято: «Warm light in the dining room» — почти чёрный кадр.
