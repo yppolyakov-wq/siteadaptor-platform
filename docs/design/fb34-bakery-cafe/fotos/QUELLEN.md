@@ -22,3 +22,4 @@ Wikimedia Commons, CC0, просмотрены глазами. Только дл
 - `torte-prinzessin` — зелёный марципановый торт. Источник: https://commons.wikimedia.org/wiki/File:Princess_Cake_2025-Oct-02.jpg — MarcellusW, CC0
 - `torte-streusel` — разноцветный торт в посыпке. Источник: https://commons.wikimedia.org/wiki/File:Colorful_Cake_%28Unsplash%29.jpg — Annie Spratt anniespratt, CC0
 - `toertchen-papaya` — маленький тортик на тарелке. Источник: https://commons.wikimedia.org/wiki/File:Coconut_and_Papaya_cake_%28Unsplash%29.jpg — Toa Heftiba heftiba, CC0
+- `tuete-gross` — вырезка из `tuete-hand`; `crepe-heidelbeere` — блин с голубикой: https://commons.wikimedia.org/wiki/File:Blueberry_Dessert_(Unsplash).jpg — CC0
