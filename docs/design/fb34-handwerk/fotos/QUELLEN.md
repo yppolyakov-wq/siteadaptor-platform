@@ -14,3 +14,4 @@
 ## Найдено в сети (Wikimedia Commons, все CC0, просмотрены глазами, ширина 1280)
 - `lampe-decke` — «Bulb in white lamp and room (Unsplash)», Siarhei Horbach. Для B.
 Не взято: «Warm light in the dining room» — почти чёрный кадр.
+- `rad-sattel` — «Ready to Ride (Unsplash)», Milada Vigerova. Для E.
