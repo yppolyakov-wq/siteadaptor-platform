@@ -1,0 +1,163 @@
+exec(open("/home/user/siteadaptor-platform/docs/design/fb34-events-tours/basis.py.txt").read())
+import math
+# Motorradreisen „Passhöhe", Kempten: weiß, helles Petrol, Asphalt, Schotter; Archivo + Inter. Die Straße selbst führt durch die Reise.
+CSS = basis_css("Archivo", "archivo-latin-700", 700, "--i:#22292d;--m:#5e696f;--r:#0b6b63;--p:#e8f3f1;--h:#c8e3de;--as:#535d64;--sc:#dcb98a;--g:#f5b43a;--l:#22292d1a") + """<style>
+.b{display:inline-flex;align-items:center;justify-content:center;gap:10px;height:54px;padding:0 26px;border-radius:16px;background:var(--r);color:#fff;font-weight:650;white-space:nowrap}.b.pa{background:var(--p);color:var(--i)}.b.wt{background:#fff;color:var(--i)}
+.c{display:inline-flex;align-items:center;gap:10px;min-height:48px;padding:0 20px;border-radius:15px;background:var(--p);font-weight:650;white-space:nowrap}.c.on{background:var(--r);color:#fff}
+a{color:var(--r);font-weight:650;text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:2px}.lg{font-size:28px;letter-spacing:-.045em;white-space:nowrap}
+h1{font-size:80px;letter-spacing:-.045em;word-spacing:.07em;line-height:1}h2{letter-spacing:-.035em;word-spacing:.06em}h3{letter-spacing:-.02em;word-spacing:.03em}
+.nv{display:flex;gap:2px}.nv span{height:44px;display:flex;align-items:center;padding:0 16px;border-radius:14px;font-weight:600;white-space:nowrap}.nv .on{background:var(--h)}
+.k{border-radius:30px;padding:32px;background:var(--p)}.ft{margin-top:120px;background:var(--p);padding:64px 0 44px}.bar{display:none}.in{height:56px;border-radius:15px;background:var(--p);display:flex;align-items:center;padding:0 20px;margin-top:6px}.km{display:none}
+svg.st{display:block;width:100%;height:auto;overflow:visible}.ld{display:flex;flex-wrap:wrap;gap:8px 28px}.ld i{display:inline-block;width:44px;height:16px;border-radius:8px;margin-right:10px;vertical-align:-2px}
+.tr{display:grid;grid-template-columns:260px minmax(0,1fr) 190px;gap:44px;align-items:center;padding:30px 0}.tr .f{height:190px;border-radius:26px;overflow:hidden}
+.tg{display:grid;grid-template-columns:150px minmax(0,1fr) 420px;gap:44px;align-items:center;padding:26px 0}.tg .f{height:230px;border-radius:26px;overflow:hidden}
+.mo2{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}.mo2>div{border-radius:24px;padding:22px 24px;background:var(--p)}.mo2 .on{background:var(--r);color:#fff}
+.z{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:24px;align-items:center;min-height:74px;border-radius:20px;padding:12px 24px;background:var(--p)}.z.on{background:var(--r);color:#fff}
+@media(max-width:500px){.km{display:block}h1{font-size:43px}.lg{font-size:23px}.w.fl.sp{gap:8px}.nv{overflow:hidden;padding:0 0 0 16px}.nv span{padding:0 14px;flex:none}.k{padding:22px 18px;border-radius:24px}.ft{margin-top:72px;padding:44px 0 120px}
+.tr{grid-template-columns:minmax(0,1fr);gap:16px;padding:26px 0}.tr .kn{display:flex;justify-content:space-between;align-items:center;text-align:left!important}.tg{grid-template-columns:minmax(0,1fr);gap:12px;padding:22px 0}.mo2{grid-template-columns:minmax(0,1fr);gap:8px}.z{grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:12px 18px}.z span{grid-column:1/-1;grid-row:2}
+.bar{display:block;position:fixed;left:0;right:0;bottom:0;background:#fff;padding:10px 16px 14px;box-shadow:0 -8px 30px #22292d20;z-index:5}.bar .b{width:100%;height:56px;justify-content:space-between;padding:0 22px}}
+</style>"""
+TEL = "0831 555 02 47"
+NV = ["Touren", "Termine", "Motorräder", "Fahrkönnen", "Gruppe", "Packliste"]
+
+
+def head(on=""):
+    n = "".join(f"<span class='{'on' if x == on else ''}'>{x}</span>" for x in NV)
+    return f"""<div class='w fl sp' style='height:88px'><div class='fl' style='gap:18px'><span class='b' style='height:50px;padding:0 20px'>{sv('m')}Menü</span><span class='lg'>Passhöhe</span></div><div class='nv de'>{n}</div><span class='sm de' style='text-align:right'><b>Motorradreisen seit 2009</b><br><span class='mu'>{TEL}</span></span><span class='b pa mo' style='height:50px;width:50px;padding:0;flex:none'>{sv('f')}</span></div><div class='mo nv' style='padding-bottom:14px'>{n}</div>"""
+
+
+FT = f"""<div class='ft'><div class='w g g1' style='grid-template-columns:2fr 1fr 1fr 1fr'><div><span class='lg'>Passhöhe</span><p style='margin-top:12px'>Lindauer Straße 61, 87439 Kempten<br>Mo bis Fr 10–17 Uhr<br>{TEL}</p></div><div>Touren<br>Termine<br>Motorräder</div><div>Fahrkönnen<br>Packliste<br>Gutscheine</div><div>Impressum<br>Datenschutz<br>Reisebedingungen</div></div><div class='w'><p class='sm mu' style='margin-top:36px'>Alle Preise sind Endpreise pro Person. Strecken und Höhen sind gerundet.</p></div></div>"""
+def bar(a, b): return f"<div class='bar'><span class='b'><span>{a}</span><span>{b}</span></span></div>"
+
+
+AS, SC, IN = "#535d64", "#dcb98a", "#22292d"
+# Tage: Name, km, Belag (a, s, m gemischt, 0 kein Fahrtag), Pass, Text, Nacht, Foto
+TA = [("Manali", 0, "0", "", "Motorrad übernehmen, Lenker einstellen, eine Runde um den Block. Abends essen alle zusammen.", "Hotel", ""),
+      ("Einfahren im Kullu-Tal", 60, "a", "", "Linksverkehr üben, solange es noch nicht darauf ankommt. Kühe haben Vorfahrt.", "Hotel", "india-street"),
+      ("Über den Rohtang", 140, "m", "Rohtang La, 3.978 m", "Der erste große Pass. Hinten hinunter wird aus Asphalt Matsch, dann Schotter.", "Hotel in Jispa", ""),
+      ("Hinauf nach Sarchu", 90, "s", "Baralacha La, 4.890 m", "Kaum Verkehr, viel Himmel. Zwei Bäche laufen quer über die Piste. Alle fahren einzeln durch, einer hilft im Wasser.", "Zeltcamp", "himalaya-road"),
+      ("Zwei Pässe bis Pang", 80, "s", "Lachulung La, 5.060 m", "Kurze Strecke, dünne Luft. Alle zwanzig Minuten halten wir an und trinken.", "Zeltcamp", "motorcycle-camp"),
+      ("Der höchste Tag", 175, "a", "Tanglang La, 5.328 m", "Oben ein Foto und sofort wieder runter. Danach die beste Straße der Reise bis Leh.", "Hotel", ""),
+      ("Leh, Ruhetag", 0, "0", "", "Wäsche, Ölwechsel, Apfelkuchen.", "Hotel", "spiti-valley"),
+      ("Den Indus entlang", 115, "a", "", "Weite Kurven am Fluss. Mittags stehen wir in Lamayuru vor dem Kloster.", "Gästehaus", "himalaya-monastery"),
+      ("Fotu La und zurück", 150, "a", "Fotu La, 4.108 m", "Der letzte Pass, ganz ohne Schlaglöcher.", "Hotel in Leh", ""),
+      ("Tag für Sie", 0, "0", "", "Markt, Kloster oder noch eine Runde.", "Hotel", ""),
+      ("Abgeben, feiern", 0, "0", "", "Schlüssel zurück, Tisch auf der Dachterrasse.", "Hotel", ""),
+      ("Heimflug", 0, "0", "", "Wir bringen Sie um sechs zum Flughafen.", "", "")]
+
+
+def poly(p, w, c, x=""): return "<path d='M " + " L ".join(f"{a:.1f} {b:.1f}" for a, b in p) + f"' fill='none' stroke='{c}' stroke-width='{w}' stroke-linejoin='round' {x}/>"
+def belag(p, art, w):
+    """Ein Straßenstück: Asphalt mit Mittellinie, Schotter mit Steinen, gemischt halb und halb."""
+    if art == "m":
+        h = len(p) // 2
+        return belag(p[:h + 1], "a", w) + belag(p[h:], "s", w)
+    if art == "s":
+        return poly(p, w, SC) + poly(p, w * .12, "#a97f49", "stroke-dasharray='.1 17' stroke-linecap='round' transform='translate(4,-9)'" if w > 30 else "stroke-dasharray='.1 13' stroke-linecap='round'") + (poly(p, w * .13, "#b98d55", "stroke-dasharray='.1 23' stroke-linecap='round' transform='translate(-3,8)'") if w > 30 else "")
+    if art == "0": return poly(p, w, "#b4bec2") + poly(p, 3, "#fff", "stroke-dasharray='2 16' stroke-linecap='round'")
+    return poly(p, w, AS) + poly(p, max(2.5, w * .075), "#fff", f"stroke-dasharray='{w * .5:.0f} {w * .42:.0f}'")
+
+
+def strasse(an=3):
+    W, x0, x1, Y, rr = 1536, 110, 1426, (92, 290, 488), 99
+    P = [(x, Y[0]) for x in range(30, x1 + 1, 4)]
+    P += [(x1 + rr * math.sin(t / 40 * math.pi), Y[0] + rr - rr * math.cos(t / 40 * math.pi)) for t in range(1, 41)]
+    P += [(x, Y[1]) for x in range(x1 - 4, x0, -4)]
+    P += [(x0 - rr * math.sin(t / 40 * math.pi), Y[1] + rr - rr * math.cos(t / 40 * math.pi)) for t in range(0, 41)]
+    P += [(x, Y[2]) for x in range(x0 + 4, 1507, 4)]
+    HP = [(56, 0), (400, 0), (744, 0), (1088, 0), (1384, 1), (1040, 1), (696, 1), (352, 1), (160, 2), (504, 2), (848, 2), (1192, 2)]
+    ix = [min(range(len(P)), key=lambda k: (P[k][0] - x) ** 2 + (P[k][1] - Y[r]) ** 2) for x, r in HP]
+    s = belag(P[:ix[0] + 1], "0", 44)
+    for i in range(12):
+        s += belag(P[ix[i]:(ix[i + 1] if i < 11 else len(P) - 1) + 1], TA[i][2], 44)
+    for i, (x, r) in enumerate(HP):
+        t, y = TA[i], Y[r]
+        rev = r == 1
+        s += f"<circle cx='{x}' cy='{y}' r='{30 if i == an else 24}' fill='{'#f5b43a' if i == an else '#fff'}' stroke='{IN}' stroke-width='{5 if i == an else 4}'/><text x='{x}' y='{y + 8}' text-anchor='middle' font-family='Archivo' font-weight='700' font-size='23' fill='{IN}'>{i + 1}</text>"
+        anc, tx = ("end", x + 22) if rev else ("start", x - 22)
+        s += f"<text x='{tx}' y='{y + 58}' text-anchor='{anc}' font-weight='650' font-size='18' fill='{IN}'>{t[0]}</text>" + (f"<text x='{tx}' y='{y + 81}' text-anchor='{anc}' font-size='16' fill='#5e696f'>{t[1]} km</text>" if t[1] else "")
+    for x, y, n in ((916, 92, 2), (1420, 92, 3), (1212, 290, 4), (868, 290, 5), (332, 488, 8)):
+        nm, ho = TA[n][3].split(", ")
+        s += f"<path d='M{x} {y - 46}v24' stroke='{IN}' stroke-width='4'/><rect x='{x - 94}' y='{y - 86}' width='188' height='42' rx='11' fill='#0b6b63'/><text x='{x}' y='{y - 59}' text-anchor='middle' font-size='16' font-weight='650' fill='#fff'>{nm} {ho}</text>"
+    return f"<svg class='st' viewBox='0 0 {W} 580' font-family='Inter'>{s}</svg>"
+
+
+def strasse_m(an=3):
+    Z, s = 66, ""
+    P = [(58 + 34 * math.sin(y / 66 * math.pi * .72), y) for y in range(0, 12 * Z + 1, 3)]
+    n = Z // 3
+    for i in range(12): s += belag(P[i * n:(i + 1) * n + 1], TA[i][2], 30)
+    for i in range(12):
+        x, y = P[i * n + 9]
+        t = TA[i]
+        s += f"<circle cx='{x:.0f}' cy='{y}' r='21' fill='{'#f5b43a' if i == an else '#fff'}' stroke='{IN}' stroke-width='3.5'/><text x='{x:.0f}' y='{y + 6}' text-anchor='middle' font-family='Archivo' font-weight='700' font-size='18' fill='{IN}'>{i + 1}</text>"
+        s += f"<text x='128' y='{y - 1}' font-weight='650' font-size='16.5' fill='{IN}'>{t[0]}</text><text x='128' y='{y + 20}' font-size='15' fill='{'#0b6b63' if t[3] else '#5e696f'}' font-weight='{600 if t[3] else 400}'>{t[3] or (str(t[1]) + ' km' if t[1] else 'ohne Fahren')}</text>"
+    return f"<svg class='st' viewBox='0 0 358 {12 * Z}' font-family='Inter'>{s}</svg>"
+
+
+LD = f"<div class='ld'><span><i style='background:{AS}'></i>Asphalt</span><span><i style='background:{SC}'></i>Schotter</span><span><i style='background:#b4bec2'></i>kein Fahrtag</span></div>"
+t = TA[3]
+home = head("Touren") + f"""<div class='w' style='padding-top:22px'><div class='g g1' style='grid-template-columns:minmax(0,1fr) auto;gap:22px 60px;align-items:end'><div><h1>Von Manali nach Leh</h1><p style='font-size:20px;margin:16px 0 18px'>Zwölf Tage, 810 Kilometer, höchster Punkt 5.328 Meter.</p>{LD}</div><div class='fl' style='gap:24px'><span style='line-height:1.3;text-align:right'><b class='n' style='font-size:42px;white-space:nowrap'>3.490 €</b><br><span class='mu'>Motorrad und Sprit dabei</span></span><span class='b' style='height:62px;font-size:18px'>Termin wählen</span></div></div></div>
+<div class='w de' style='padding-top:36px'>{strasse()}</div><div class='w km' style='padding-top:26px'>{strasse_m()}</div>
+<div class='w' style='padding-top:min(48px,10vw)'><div style='background:var(--p);border-radius:40px;overflow:hidden' class='g g1'><div class='g g1' style='grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:0'><div style='height:min(520px,70vw)'>{im('himalaya-road')}</div><div style='padding:min(56px,6vw);align-self:center'><span style='display:inline-flex;align-items:center;justify-content:center;width:60px;height:60px;border-radius:50%;background:var(--g);border:5px solid var(--i)' class='n'><span style='font-size:26px'>4</span></span><h2 style='margin:16px 0 10px'>{t[0]}</h2><p style='font-size:18px'>{t[4]}</p><p style='margin-top:18px'><b>90 km Schotter, sechs Stunden</b><br>Nacht im Zeltcamp auf 4.290 Metern</p><p style='margin-top:18px'><a>Alle zwölf Tage lesen</a></p></div></div></div></div>
+<div class='w sec'><div class='g g1' style='grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:64px;align-items:center'><div style='height:min(560px,110vw);border-radius:36px;overflow:hidden'>{im('motorcycle-mountain', '50% 78%')}</div><div><h2>Acht Maschinen, ein Transporter</h2><p style='font-size:19px;margin:16px 0 30px'>Vorn fährt Vikram, hinten Anne mit dem Werkzeug. Der Transporter nimmt Ihr Gepäck, Ersatzteile und Sauerstoff mit. Und Sie selbst, wenn Sie einen Tag Pause brauchen.</p><div class='g g1' style='grid-template-columns:1fr 1fr;gap:22px 40px'><div><h3>Ihr Tempo</h3><p class='mu'>Niemand muss Kolonne fahren. An jeder Kreuzung wartet jemand.</p></div><div><h3>Höhe</h3><p class='mu'>Langsam hinauf, viel trinken. Wer Kopfweh hat, sagt es.</p></div></div></div></div></div>
+<div class='w sec'><div class='k' style='padding:min(48px,6vw)'><h2>Reicht mein Fahrkönnen?</h2><div class='g g1' style='grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-top:26px'>{''.join(f"<div style='background:#fff;border-radius:24px;padding:26px'><h3>{a}</h3><p style='margin:8px 0 18px'>{b}</p><a>{c}</a></div>" for a, b, c in (("Ich fahre am Wochenende", "Kehren machen Spaß, Schotter nur auf dem Parkplatz.", "Dolomiten, 5 Tage"), ("Ich war schon auf Schotter", "Im Stehen fahren klappt, und ein nasser Bach schreckt Sie nicht.", "Manali bis Leh, 12 Tage"), ("Ich suche Schotter", "Tiefer Sand, steile Auffahrten, leichte Enduro.", "Mustang, 9 Tage")))}</div></div></div>""" + FT + bar("Termin wählen", "3.490 €")
+
+# ---- Alle Touren als Straßenstücke, gleicher Maßstab
+def streifen(st, W=1000, mx=1350, H=30):
+    x, s = 0, ""
+    for a, km in st:
+        b = km / mx * W
+        s += belag([(x, H / 2 + 4), (x + b, H / 2 + 4)], a, H)
+        x += b
+    return f"<svg class='st' viewBox='0 0 {W} {H + 8}'>{s}</svg>"
+TO = [("Dolomiten, Pass für Pass", "5 Tage", 980, "14 Pässe", "1.190 €", "ab 7. Juni, vier Termine", "Eigenes Motorrad oder eins von uns. Jeden Abend im selben Hotel.", [("a", 980)], "e-panorama"),
+      ("Durch die Karpaten", "7 Tage", 1350, "5 Pässe", "1.690 €", "ab 21. Juni, zwei Termine", "Transfăgărășan, Schotter im Apuseni und sehr gutes Essen.", [("a", 520), ("s", 160), ("a", 390), ("s", 110), ("a", 170)], "mountain-pass"),
+      ("Von Manali nach Leh", "12 Tage", 810, "6 Pässe", "3.490 €", "ab 5. Juli, vier Termine", "Royal Enfield, Zeltcamps und Luft wie auf dem Mont Blanc.", [("a", 130), ("s", 240), ("a", 440)], "himalaya-road"),
+      ("Nepal, hinauf nach Mustang", "9 Tage", 620, "3 Pässe", "2.890 €", "ab 11. Oktober, ein Termin", "Leichte Enduro, Lodges, Klöster. Für alle, die Schotter suchen.", [("a", 110), ("s", 450), ("a", 60)], "nepal-mountains")]
+def tour(x):
+    n, d, km, p, pr, te, tx, st, f = x
+    sch = round(sum(b for a, b in st if a == "s") / km * 100)
+    return f"<div class='tr'><div class='f'>{im(f, '50% 60%')}</div><div><h2 style='font-size:min(36px,7.4vw)'>{n}</h2><p style='font-size:18px;margin:6px 0 18px'>{tx}</p>{streifen(st)}<p style='margin-top:12px'><b>{d}, {km:,} km, {p}</b>, {f'{sch} % Schotter' if sch else 'alles Asphalt'}</p></div><div class='kn' style='text-align:right'><span style='line-height:1.35'><b class='n' style='font-size:32px'>{pr}</b><br><span class='sm mu'>{te}</span></span><span class='b pa' style='margin-top:min(12px,1vw)'>Ansehen</span></div></div>".replace(f"{km:,}", f"{km:,}".replace(",", "."))
+al = head("Touren") + f"""<div class='w' style='padding-top:22px'><h1>Vier Reisen, vier Straßen</h1><p style='font-size:20px;margin:16px 0 26px'>Je länger das Band, desto mehr Kilometer. Sandfarben heißt Schotter.</p><div class='fl' style='flex-wrap:wrap;margin-bottom:12px'><span class='c on'>Alle</span><span class='c'>Nur Asphalt</span><span class='c'>Mit Schotter</span><span class='c'>Eigenes Motorrad</span><span class='c'>Mit Sozius</span></div>{''.join(tour(x) for x in TO)}</div>
+<div class='w sec'><div class='g g1' style='grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px'><div class='k' style='padding:min(40px,6vw)'><h2 style='font-size:min(36px,7.6vw)'>Schottertag im Allgäu</h2><p style='font-size:18px;margin:12px 0 22px'>Einen Samstag üben, bevor Sie sich entscheiden. Mit Anne, auf unseren Maschinen, 180 €.</p><span class='b wt'>Sa 24. April ansehen</span></div><div class='k' style='padding:min(40px,6vw);background:#f8eddd'><h2 style='font-size:min(36px,7.6vw)'>Allein oder zu zweit?</h2><p style='font-size:18px;margin:12px 0 22px'>Die Hälfte kommt ohne Begleitung. Wer hinten mitfährt, zahlt weniger.</p><span class='b wt'>Uns anrufen</span></div></div></div>""" + FT + bar("Touren ab Juni", "ab 1.190 €")
+
+# ---- Tag für Tag
+def tag(i):
+    n, km, bl, ps, tx, na, f = TA[i]
+    bz = {"a": "Asphalt", "s": "Schotter", "m": "halb Asphalt, halb Schotter", "0": ""}[bl]
+    st = streifen([(bl, km)] if bl != "m" else [("a", km / 2), ("s", km / 2)], 760, 175, 24) if km else ""
+    return f"<div class='tg'><div><span class='n' style='font-size:min(64px,13vw);letter-spacing:-.05em;line-height:1'>Tag {i + 1}</span></div><div><h3 style='font-size:min(30px,6.4vw)'>{n}</h3><p style='font-size:18px;margin:4px 0 {14 if km else 6}px'>{tx}</p>{st}<p style='margin-top:10px'>{f'<b>{km} km</b>, {bz}. ' if km else ''}{f'<b>{ps}</b>. ' if ps else ''}{f'Nacht: {na}.' if na else ''}</p></div>{f'<div class=f>{im(f)}</div>' if f else ''}</div>"
+de = head("Touren") + f"""<div class='w' style='padding-top:14px'><p class='fl sm' style='gap:6px;margin-bottom:16px'>{sv('l', 18)}<a>Alle Touren</a></p><div class='g g1' style='grid-template-columns:minmax(0,1fr) auto;gap:22px 50px;align-items:end'><div><h1>Zwölf Tage,<br>einer nach dem anderen</h1><p style='font-size:20px;margin-top:16px'>Von Manali nach Leh, 5. bis 16. Juli. Sieben Tage fahren, fünf ohne Motor.</p></div><div class='fl' style='gap:24px'><b class='n' style='font-size:min(44px,9vw);white-space:nowrap'>3.490 €</b><span class='b' style='height:62px;font-size:18px'>Termin wählen</span></div></div>
+<div style='margin-top:26px'>{''.join(tag(i) for i in range(9))}</div>
+<div class='k' style='margin-top:20px;padding:min(36px,6vw)'><div class='g g1' style='grid-template-columns:repeat(3,minmax(0,1fr));gap:20px 44px'>{''.join(f"<div><b>Tag {i + 1}</b><h3 style='margin:2px 0 4px'>{TA[i][0]}</h3><p>{TA[i][4]}</p></div>" for i in (9, 10, 11))}</div></div></div>
+<div class='w' style='padding-top:min(84px,14vw)'><div class='g g1' style='grid-template-columns:repeat(3,minmax(0,1fr));gap:34px 56px'>{''.join(f"<div><h3 style='font-size:26px;margin-bottom:10px'>{a}</h3><p style='font-size:18px'>{b}</p></div>" for a, b in (("Dabei", "Motorrad mit Sprit und Kasko, elf Nächte mit Frühstück, Essen in den Camps, Guide, Mechanikerin, Transporter, Genehmigungen, Sauerstoff."), ("Kommt dazu", "Flug nach Kullu und ab Leh, etwa 950 €. Visum, Mittagessen, Reisekrankenversicherung mit Rückholung."), ("Braucht jeder", "Führerschein A und internationalen Führerschein. Unterwegs prüft das die Polizei, vorher prüfen es wir.")))}</div></div>""" + FT + bar("Termin wählen", "3.490 €")
+
+# ---- Termin und Motorrad
+def fi(a, b): return f"<div><h4>{a}</h4><div class='in'>{b}</div></div>"
+def z(a, b, c, on=0): return f"<div class='z {'on' if on else ''}'><b class='n' style='font-size:min(23px,5vw)'>{a}</b><span>{b}</span><b class='pr'>{c}</b></div>"
+def mot(n, x, p, on=0): return f"<div class='{'on' if on else ''}'><div class='fl sp'><h3>{n}</h3>{sv('c') if on else ''}</div><p style='margin:8px 0 14px'>{x}</p><b>{p}</b></div>"
+bu = head("Termine") + f"""<div class='w' style='padding-top:22px'><h1 style='font-size:min(76px,11vw)'>Wann fahren Sie mit?</h1><p style='font-size:20px;margin:14px 0 32px'>Von Manali nach Leh. Acht Motorräder je Termin.</p>
+<div class='g g1' style='grid-template-columns:minmax(0,1fr) 480px;gap:64px;align-items:start'><div class='g' style='gap:50px'><div class='g' style='gap:10px'>{z('5. bis 16. Juli', 'noch 3 Motorräder', '3.490 €', 1)}{z('26. Juli bis 6. August', 'noch 6 Motorräder', '3.490 €')}{z('16. bis 27. August', 'ausgebucht', 'Warteliste')}{z('6. bis 17. September', 'noch 5 Motorräder, kalte Nächte', '3.290 €')}</div>
+<div><h2 style='font-size:36px;margin-bottom:18px'>Worauf sitzen Sie?</h2><div class='mo2'>{mot('Himalayan 411', 'Hoch, gutmütig, macht jeden Schotter mit. Sitzhöhe 80 cm.', 'dabei', 1)}{mot('Classic 350', 'Niedriger und schöner. Auf Schotter etwas langsamer. Sitzhöhe 80,5 cm.', 'dabei')}{mot('Hinten drauf', 'Auf der Maschine Ihrer Begleitung oder im Transporter.', '2.190 €')}</div></div>
+<div><h2 style='font-size:36px;margin-bottom:8px'>Wie fahren Sie?</h2><p style='margin-bottom:18px'>Ehrlich ist besser als mutig. Anne ruft Sie vor der Zusage kurz an.</p><div class='g g1' style='grid-template-columns:1fr 1fr;gap:18px'>{fi('Führerschein A seit', '2011')}{fi('Kilometer im Jahr', 'etwa 6.000')}</div><div class='fl' style='flex-wrap:wrap;margin-top:18px'><span class='c'>Noch nie Schotter</span><span class='c on'>{sv('c')}Ein paar Mal Schotter</span><span class='c'>Oft Schotter</span></div></div>
+<div><h2 style='font-size:36px;margin-bottom:18px'>Wer kommt mit?</h2><div class='g g1' style='grid-template-columns:1fr 1fr;gap:18px'>{fi('Name wie im Reisepass', 'Ruben Falk')}{fi('E-Mail', 'ruben@beispiel.de')}{fi('Handy', '0151 555 03 90')}{fi('Zimmer', 'Doppelzimmer, geteilt')}</div></div></div>
+<div class='k'><h3 style='font-size:29px'>Von Manali nach Leh</h3><p style='margin:4px 0 18px'>5. bis 16. Juli 2027</p>{''.join(f"<div class='fl sp' style='padding:4px 0'><span>{a}</span><span class='pr'>{b}</span></div>" for a, b in (("Reise mit Himalayan 411", "3.490 €"), ("Sprit und Kasko", "dabei"), ("Doppelzimmer, geteilt", "dabei")))}<div class='fl sp' style='align-items:baseline;margin:16px 0 4px'><span class='n' style='font-size:25px'>Zusammen</span><span class='n' style='font-size:46px'>3.490 €</span></div><p style='margin-bottom:20px'>Heute 698 € anzahlen, den Rest bis 7. Juni.</p><span class='b' style='width:100%;height:62px;font-size:18px'>Zahlungspflichtig buchen</span><p class='sm' style='margin-top:16px'>Sagt Anne nach dem Gespräch ab, bekommen Sie alles zurück. Die Reise findet ab fünf Motorrädern statt, fünf sind gebucht. Mit der Buchung erhalten Sie den Sicherungsschein.</p></div></div></div>""" + FT + bar("Zahlungspflichtig buchen", "698 €")
+
+# ---- Menü
+NM = NV + ["Kontakt"]
+def mz(x): return f"<div style='background:#fff;border-radius:22px;padding:18px 24px'><div class='fl sp' style='align-items:baseline'><b class='n' style='font-size:22px;letter-spacing:-.03em'>{x[0]}</b><b class='pr'>{x[4]}</b></div><div style='margin:12px 0 10px'>{streifen(x[7], 700, 1350, 22)}</div><p class='sm'>{x[1]}, {str(x[2]).replace('1350', '1.350')} km</p></div>"
+menu_d = home + f"""<div style='position:fixed;inset:0;background:#22292d4d;z-index:2'></div><div style='position:fixed;z-index:3;left:16px;top:16px;bottom:16px;width:1240px;background:#fff;border-radius:34px;display:grid;grid-template-columns:400px 1fr;overflow:hidden'><div style='padding:16px 24px 32px;display:flex;flex-direction:column'><div class='fl sp' style='height:60px;margin-bottom:22px'><span class='b' style='height:50px;padding:0 20px'>{sv('x')}Schließen</span></div>{''.join(f"<div class='fl sp' style='height:66px;border-radius:19px;padding:0 20px;{'background:var(--h)' if i == 0 else ''}'><span class='n' style='font-size:30px;letter-spacing:-.045em'>{x}</span>{sv('r') if i in (0, 2) else ''}</div>" for i, x in enumerate(NM))}<div style='margin-top:auto;padding:0 20px'><b>Mo bis Fr 10–17 Uhr</b><p class='mu'>{TEL}<br>Lindauer Straße 61, 87439 Kempten</p></div></div>
+<div style='background:var(--p);padding:34px 36px;display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:28px'><div class='g' style='gap:12px;align-content:start'><h2 style='font-size:40px;margin-bottom:8px'>Touren 2027</h2>{''.join(mz(x) for x in TO)}<span class='b' style='justify-self:start;margin-top:10px'>Alle Termine</span></div><div style='display:flex;flex-direction:column;gap:16px'><div class='p' style='flex:1;border-radius:26px'><div style='position:absolute;inset:0'>{im('motorcycle-mountain', '50% 70%')}</div></div><div style='background:#f8eddd;border-radius:26px;padding:26px'><b>Sa 24. April, 180 €</b><h3 style='margin-top:4px'>Schottertag im Allgäu</h3></div></div></div></div>"""
+
+
+def menu_m(o):
+    r = ""
+    for i, x in enumerate(NM):
+        op = o and i == 0
+        r += f"<div class='fl sp' style='min-height:54px;border-radius:17px;padding:0 16px;{'background:var(--h)' if op else ''}'><span class='n' style='font-size:27px;letter-spacing:-.045em'>{x}</span>{sv('d' if op else 'r') if i in (0, 2) else ''}</div>"
+        if op: r += "<div class='g' style='padding:10px;margin:8px 0;background:var(--p);border-radius:26px;gap:8px'>" + "".join(mz(k) for k in TO) + "<span class='b'>Alle Termine</span></div>"
+    return f"<div style='min-height:844px;padding:12px 16px 20px;display:flex;flex-direction:column'><div class='fl sp' style='margin-bottom:14px'><span class='b' style='height:50px;padding:0 18px'>{sv('x')}Schließen</span></div>{r}<div style='flex:1;min-height:20px'></div>" + ("" if o else f"<div style='background:#f8eddd;border-radius:26px;overflow:hidden;display:grid;grid-template-columns:130px 1fr'><div style='height:136px'>{im('motorcycle-mountain', '50% 76%')}</div><div style='padding:18px 20px;align-self:center'><b>Sa 24. April</b><h3 style='margin:2px 0'>Schottertag im Allgäu</h3><p>180 €</p></div></div>") + f"<p class='sm' style='padding:18px 16px 0'><b>Mo bis Fr 10–17 Uhr</b><br>{TEL}</p></div>"
+
+
+run("E-thema-passstrassen", CSS, [("1-startseite", home), ("2-touren", al), ("3-tag-fuer-tag", de), ("4-termin", bu)], menu_d, [menu_m(0), menu_m(1)], rahmen="#c8e3de")
