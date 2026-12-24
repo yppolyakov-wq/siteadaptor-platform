@@ -486,7 +486,9 @@ def _clean_list_block(d: dict) -> dict:
     if intro:
         out["intro"] = intro
     if d.get("out") in LIST_OUTPUTS:
-        out["out"] = d["out"]
+        # «Foto mit Punkten» — только у товаров подборки: у другого источника оси нет
+        if d["out"] != "szene" or (out.get("source") == "products" and out.get("collection")):
+            out["out"] = d["out"]
     cols = _int_in(d.get("cols"), 1, 6)
     if cols:
         out["cols"] = cols

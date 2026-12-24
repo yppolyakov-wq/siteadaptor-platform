@@ -48,8 +48,11 @@ def lookbook(request, slug):
     if (scene.photo_of(collection) or {}).get("points"):
         from apps.promotions.price_layer import attach_promos
 
-        attach_promos(products[: scene.MAX_POINTS])
+        attach_promos(products)
         looked = scene.build(collection.slug, products)
+        if looked:  # ниже — только остальные товары: дважды один товар не показываем
+            shown = {r["p"].pk for r in looked["rows"]}
+            products = [p for p in products if p.pk not in shown]
     locale = get_language()
     return render(
         request,

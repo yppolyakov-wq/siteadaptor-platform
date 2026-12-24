@@ -933,6 +933,7 @@ def resolve(cfg: dict, data: dict, tenant=None) -> dict:
         scene = scenes.build(data.get("collection", ""), items)
     return {
         "scene": scene,
+        "scene_more": url if scene and total > len(scene["rows"]) and not preview else "",
         "cat_view": cat_view,
         "source": source,
         "items": items,

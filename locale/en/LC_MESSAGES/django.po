@@ -41862,3 +41862,7 @@ msgstr "Please enter two numbers from 0 to 100 per point."
 #: apps/collections
 msgid "Die Artikel der Kollektion haben sich geändert – bitte neu laden."
 msgstr "The items of the collection have changed – please reload."
+
+#: apps/catalog/forms.py
+msgid "Je Zeile: Zahl, Strich, kurzer Text – höchstens 120 Zeichen."
+msgstr "Per line: number, bar, short text – at most 120 characters."

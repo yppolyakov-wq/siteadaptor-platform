@@ -41949,3 +41949,7 @@ msgstr "Bitte je Punkt zwei Zahlen von 0 bis 100 angeben."
 #: apps/collections
 msgid "Die Artikel der Kollektion haben sich geändert – bitte neu laden."
 msgstr "Die Artikel der Kollektion haben sich geändert – bitte neu laden."
+
+#: apps/catalog/forms.py
+msgid "Je Zeile: Zahl, Strich, kurzer Text – höchstens 120 Zeichen."
+msgstr "Je Zeile: Zahl, Strich, kurzer Text – höchstens 120 Zeichen."

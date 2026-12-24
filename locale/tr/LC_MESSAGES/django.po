@@ -42009,3 +42009,7 @@ msgstr "Lütfen her nokta için 0 ile 100 arasında iki sayı girin."
 #: apps/collections
 msgid "Die Artikel der Kollektion haben sich geändert – bitte neu laden."
 msgstr "Koleksiyondaki ürünler değişti – lütfen sayfayı yenileyin."
+
+#: apps/catalog/forms.py
+msgid "Je Zeile: Zahl, Strich, kurzer Text – höchstens 120 Zeichen."
+msgstr "Her satırda: sayı, çizgi, kısa metin – en fazla 120 karakter."

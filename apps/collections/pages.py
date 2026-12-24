@@ -101,9 +101,10 @@ def _spots(collection, post=None, bad=()) -> dict | None:
     `post` и `bad` — ввод с ошибкой: показываем введённое и помечаем неверные строки."""
     photo = scene.photo_of(collection)
     products = list(collection.products.filter(is_active=True).order_by("name"))
+    points = scene.points_of(photo) if photo else {}
+    products.sort(key=lambda p: str(p.pk) not in points)  # с точкой — первыми, как на витрине
     if not photo or not photo.get("id") or not products:
         return None
-    points = photo.get("points") if isinstance(photo.get("points"), dict) else {}
     rows = []
     for n, p in enumerate(products[: scene.MAX_POINTS], 1):
         x, y = (f"{v:g}" for v in points[str(p.pk)]) if str(p.pk) in points else ("", "")
@@ -180,21 +181,16 @@ def collection_edit(request, pk):
             else:
                 messages.success(request, _("Collection saved."))
         else:  # photo
-            from apps.catalog.images import apply_gallery_op
-
             tab = "fotos"
             try:
-                collection.images = apply_gallery_op(
-                    collection.images,
-                    op="remove" if request.POST.get("remove") else "add",
-                    image_id=request.POST.get("remove") or "",
+                scene.change_photos(
+                    collection,
+                    remove=request.POST.get("remove") or "",
                     uploaded=request.FILES.get("photo"),
-                    folder="collections",
                 )
             except ValidationError as exc:
                 messages.error(request, "; ".join(exc.messages))
             else:
-                collection.save(update_fields=["images", "updated_at"])
                 messages.success(request, _("Collection saved."))
         if spots is None:  # ошибка точек: рисуем форму с введённым, иначе числа пропали бы
             return redirect(page_url(collection, tab))

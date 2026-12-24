@@ -42287,3 +42287,7 @@ msgstr "Укажите для каждой точки два числа от 0 �
 #: apps/collections
 msgid "Die Artikel der Kollektion haben sich geändert – bitte neu laden."
 msgstr "Товары подборки изменились — обновите страницу."
+
+#: apps/catalog/forms.py
+msgid "Je Zeile: Zahl, Strich, kurzer Text – höchstens 120 Zeichen."
+msgstr "В строке: число, черта, короткий текст — не больше 120 знаков."
