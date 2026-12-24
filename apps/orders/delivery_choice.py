@@ -104,17 +104,23 @@ def _snapshot(method, tenant, *, parcel=None, point=None) -> dict:
     return snap
 
 
-def snapshot_for(choice, payment: str) -> dict:
+def snapshot_for(choice, payment: str, tenant) -> dict:
     """Снимок способа для заказа с этой оплатой. FB-34 D7: при Vorkasse срок идёт от
     поступления денег — обещать дату в заказе нельзя."""
     from apps.core import payment_methods as pm
 
     method = choice.method
-    if payment != pm.VORKASSE or method is None or not delivery_date.has_days(method):
+    if (
+        payment != pm.VORKASSE
+        or method is None
+        or method.kind == ShippingMethod.KIND_PICKUP
+        or shipping.is_legacy(method)
+        or not delivery_date.has_days(method)
+    ):
         return choice.snapshot
     label = shipping.label(method)
-    text = delivery_date.after_payment_text(method)
-    return {**choice.snapshot, "shipping_label": f"{label} · {text}"}
+    text = delivery_date.after_payment_text(method, tenant)
+    return {**choice.snapshot, "shipping_label": f"{label} · {text}" if text else label}
 
 
 def _clean(value, limit: int) -> str:
@@ -207,7 +213,9 @@ def resolve(post, tenant, subtotal_cents: int, parcel=None) -> DeliveryChoice:
     )
 
 
-def _option(method, tenant, subtotal_cents: int, parcel) -> dict | None:
+def _option(method, tenant, subtotal_cents: int, parcel, closed=None) -> dict | None:
+    from apps.core import payment_methods as pm
+
     quote = shipping.quote(method, subtotal_cents, parcel=parcel)
     if not quote["deliverable"] and method.kind != ShippingMethod.KIND_COURIER:
         return None  # не влезает/неизвестен вес/Sperrgut — не предлагаем (никогда 0 €)
@@ -220,12 +228,22 @@ def _option(method, tenant, subtotal_cents: int, parcel) -> dict | None:
         method.service == ShippingMethod.SERVICE_POINT
     )
     kinds = list(carrier.pickup_point) if (point and carrier) else []
+    pays = pm.available(tenant, "order", shipping=method)
+    time = delivery_date.text_for(method, tenant, pays, closed=closed)
+    dated = (
+        bool(time)
+        and delivery_date.has_days(method)
+        and delivery_date.binding(tenant)
+        and pays != [pm.VORKASSE]
+    )
     return {
         "key": key_of(method),
         "kind": method.kind,
         "label": shipping.label(method),
-        "time": delivery_date.time_text(method, tenant),
-        "dated": delivery_date.has_days(method),
+        "time": time,
+        "dated": dated,
+        # дата при выборе Vorkasse пойдёт от поступления денег — корзина говорит об этом
+        "vorkasse_note": dated and pm.VORKASSE in pays,
         "fee_cents": fee,
         "fee_eur": f"{fee / 100:.2f}",
         # показ в списке — по-немецки, с запятой («3,99 €»)
@@ -245,13 +263,13 @@ def _option(method, tenant, subtotal_cents: int, parcel) -> dict | None:
     }
 
 
-def _with_payments(method, tenant, subtotal_cents: int, parcel) -> dict | None:
+def _with_payments(method, tenant, subtotal_cents: int, parcel, closed=None) -> dict | None:
     """FB-30.13: опция способа + его правило оплаты (`pays` — коды через пробел, пусто —
     все). Способ, с которым нечем заплатить, не предлагается: ноль способов оплаты на
     чекауте не бывает (сервер отказывает и сам)."""
     from apps.core import payment_methods as pm
 
-    option = _option(method, tenant, subtotal_cents, parcel)
+    option = _option(method, tenant, subtotal_cents, parcel, closed)
     if not option:
         return None
     allowed = pm.allowed_with(method, tenant)
@@ -274,17 +292,17 @@ def context(tenant, subtotal_cents: int = 0, parcel=None) -> dict:
     до бесплатной доставки», итог)."""
     if tenant is None:
         return {"delivery_enabled": False, "shipping_options": []}
+    methods = shipping.methods(tenant)
+    closed = (
+        delivery_date.closed_ahead(tenant) if any(map(delivery_date.has_days, methods)) else None
+    )
     options = [
-        o
-        for o in (
-            _with_payments(m, tenant, subtotal_cents, parcel) for m in shipping.methods(tenant)
-        )
-        if o
+        o for o in (_with_payments(m, tenant, subtotal_cents, parcel, closed) for m in methods) if o
     ]
     deliveries = [o for o in options if o["kind"] != ShippingMethod.KIND_PICKUP]
     ctx = {
         "shipping_options": options,
-        "ship_dated": any(o["dated"] for o in options),
+        "ship_vorkasse_note": any(o["vorkasse_note"] for o in options),
         "delivery_enabled": bool(deliveries),
         "has_pickup": any(o["kind"] == ShippingMethod.KIND_PICKUP for o in options),
         # способы есть, но ни один не берёт эту корзину (вес/размер/Sperrgut) — честно сказать

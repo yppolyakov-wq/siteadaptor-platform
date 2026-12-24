@@ -3256,7 +3256,9 @@ def promotion_purchase(request, pk):
             fulfillment="delivery" if choice.delivery else "pickup",
             shipping_cents=choice.shipping_cents,
             shipping_address=choice.shipping_address,
-            shipping_snapshot=delivery_choice.snapshot_for(choice, pay_kwargs["payment_method"]),
+            shipping_snapshot=delivery_choice.snapshot_for(
+                choice, pay_kwargs["payment_method"], tenant
+            ),
             # SH-23d: покупка по акции получила способ оплаты и тип покупателя —
             # раньше заказ по акции всегда шёл «payment_method=пусто» и ни Stripe,
             # ни Vorkasse, ни счёт юрлицу к ней не применялись.

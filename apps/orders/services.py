@@ -29,6 +29,14 @@ class EmptyOrder(Exception):
     """Оформление пустой корзины."""
 
 
+class PriceChanged(Exception):
+    """Заказ вышел бы дороже показанного. `voucher` — потому что промокод уже не действует."""
+
+    def __init__(self, voucher=False):
+        self.voucher = voucher
+        super().__init__("voucher" if voucher else "price")
+
+
 class OutOfStock(Exception):
     """Не хватает остатка на товар/вариант (R3)."""
 
@@ -318,6 +326,7 @@ def create_order(
     apply_promotions=True,
     expected_promos=None,
     max_goods_cents=None,
+    max_total_cents=None,
     with_gift=False,
     channel="",
     shipping_snapshot=None,
@@ -452,9 +461,7 @@ def create_order(
         # FB-34 D6: `max_goods_cents` — {pk: центы}, посчитанные оформлением: между его расчётом
         # и этой транзакцией акция или скидка могла уйти. Дороже — отказ, а не тихая продажа.
         if any(cents > (max_goods_cents or {}).get(pk, cents) for pk, cents in spent.items()):
-            from apps.promotions.services import OutOfStock as PromoSoldOut
-
-            raise PromoSoldOut()
+            raise PriceChanged()
         norm = expanded
         # KA-12 PR-5: «nur Neukunden» / «einmal pro Kunde» — до списания лимита.
         if source_channel not in ("quote", "offer"):
@@ -682,6 +689,7 @@ def create_order(
     # Промокод (A4): скидка на сумму товаров+комбо (до доставки). Гашение под
     # блокировкой (redeem_voucher) — анти-двойное-списание; сбой → без скидки.
     discount = Decimal("0")
+    voucher_lost = False
     if voucher_code:
         from apps.promotions.services import VoucherError, spend_voucher
 
@@ -696,8 +704,13 @@ def create_order(
             # KA-12 B2-1: сертификат с остатком — оплата, промокод — Rabatt.
             if getattr(voucher, "balance_cents", None) is not None:
                 order.voucher_paid_cents = disc_cents
-        except VoucherError:
-            discount = Decimal("0")
+        except VoucherError as exc:
+            voucher_lost = True
+            logger.info("orders: voucher not applied (%s)", exc)
+    # Товары с наборами минус код — не больше, чем показала корзина: код мог истечь, и молча
+    # продать дороже нельзя. Заказа нет (откат), покупатель видит новую сумму.
+    if max_total_cents is not None and int((total - discount) * 100) > max_total_cents:
+        raise PriceChanged(voucher=voucher_lost)
     order.total = total - discount + Decimal(shipping) / 100  # G4: доставка в итог
     order.save(
         update_fields=[

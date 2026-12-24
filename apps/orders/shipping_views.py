@@ -99,10 +99,10 @@ def summary(method: ShippingMethod, tenant=None) -> str:
         parts.append(_("ab %(eur)s € Bestellwert") % {"eur": _eur(method.min_order_cents)})
     if method.kind == ShippingMethod.KIND_COURIER and method.zones:
         parts.append(_("%(n)s Liefergebiete") % {"n": len(method.zones)})
-    if method.delivery_time:
-        parts.append(method.delivery_time)
     if delivery_date.has_days(method):
-        parts.append(delivery_date.time_text(method, tenant))
+        parts.append(delivery_date.time_text(method, tenant) or delivery_date.duration(method))
+    elif method.delivery_time:
+        parts.append(method.delivery_time)
     if getattr(method, "payment_methods", None):
         from apps.core import payment_methods as pm
 

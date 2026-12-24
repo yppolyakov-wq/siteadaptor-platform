@@ -180,22 +180,21 @@ def _vat_kwargs(product, vat_rate):
     return {}
 
 
-def tier_mismatch(order) -> list[str]:
+def tier_mismatch(order, changed) -> list[str]:
     """FB-34 D6: товары, чья скидка от количества не соответствует нынешнему числу штук.
+    ``changed`` — pk товаров, у которых владелец изменил количество: остальные строки верны
+    как проданы (ступень могли завести позже, подарок и предложение — без скидки).
 
     Цена стоящей строки — снимок, правка количества её не меняет; владелец должен узнать."""
     from apps.catalog import quantity_price
     from apps.orders.services import _tier_label
 
-    items = [i for i in order.items.select_related("product") if i.product is not None]
-    units: dict = {}
-    for i in items:
-        units[i.product_id] = units.get(i.product_id, 0) + i.returnable_qty
+    items = [i for i in order.items.select_related("product") if i.product_id in changed]
     out = []
     for i in items:
         if i.promotion_id or (i.list_price is not None and not i.is_quantity_discount):
             continue
-        tier = quantity_price.tier_for(i.product, units[i.product_id])
+        tier = quantity_price.tier_for(i.product, _units_of(order, i.product))
         had = i.promo_label if i.is_quantity_discount else ""
         if had != (_tier_label(tier) if tier else "") and i.title_snapshot not in out:
             out.append(i.title_snapshot)

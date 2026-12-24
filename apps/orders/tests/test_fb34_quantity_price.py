@@ -132,7 +132,7 @@ def _ip():
     return f"10.9.{random.randrange(250)}.{random.randrange(250)}"
 
 
-def _buy(p, qty, change):
+def _buy(p, qty, change, code=""):
     """Корзина → что-то меняется → «Kaufen» с тем, что покупатель видел."""
     import re
     import uuid
@@ -143,6 +143,8 @@ def _buy(p, qty, change):
     tenant = _tenant(f"t{uuid.uuid4().hex[:8]}")
     req = _req(path="/warenkorb/", tenant=tenant)
     req.session["cart"] = {f"{p.pk}:": qty}
+    if code:
+        req.session["promo_code"] = code
     body = public_views.cart_view(req).content.decode()
     data = dict(re.findall(r'name="(promo_seen|price_seen)" value="([^"]*)"', body))
     assert data["price_seen"]
@@ -179,10 +181,9 @@ def test_never_dearer_when_the_owner_changes_the_price_or_the_rule(settings):
 
 
 def test_order_itself_refuses_a_dearer_sum():
-    from apps.promotions.services import OutOfStock
 
     p = _p()
-    with pytest.raises(OutOfStock):
+    with pytest.raises(order_services.PriceChanged):
         order_services.create_order(items=[(p, 4)], name="K", max_goods_cents={str(p.pk): 6479})
     order = order_services.create_order(items=[(p, 4)], name="K", max_goods_cents={str(p.pk): 6480})
     assert order.total == D("64.80")
@@ -190,9 +191,11 @@ def test_order_itself_refuses_a_dearer_sum():
 
 def test_owner_learns_that_the_discount_no_longer_fits():
     order = order_services.create_order(items=[(_p(), 4)], name="K")
-    assert editing.tier_mismatch(order) == []
+    pk = order.items.get().product_id
+    assert editing.tier_mismatch(order, {pk}) == []
     editing.set_item_qty(order, order.items.get().pk, 1)
-    assert editing.tier_mismatch(order) == [order.items.get().title_snapshot]
+    assert editing.tier_mismatch(order, {pk}) == [order.items.get().title_snapshot]
+    assert editing.tier_mismatch(order, set()) == []  # количество не трогали — молчим
 
 
 def test_owner_totals_name_the_reason():
@@ -316,3 +319,21 @@ def test_percent_like_promo_name_keeps_its_own_row():
         promotion=_promo(p, "10.00"),
     )
     assert sorted(r["quantity"] for r in order_totals(order)["promo_rows"]) == [False, True]
+
+
+def test_a_voucher_that_ended_does_not_silently_vanish(settings):
+    """Ревью D7 (HIGH): код истёк между корзиной и «Kaufen» — заказ уходил по полной цене."""
+    from apps.loyalty.models import Voucher
+    from apps.orders.models import Order
+
+    settings.ROOT_URLCONF = "config.urls_tenant"
+    voucher = Voucher.objects.create(code="ZEHN", discount_percent=10)
+
+    def used_up():
+        Voucher.objects.filter(pk=voucher.pk).update(is_active=False)
+
+    assert _buy(_p(rule=[]), 1, used_up, code="ZEHN") is None
+    assert not Order.objects.exists()
+    Voucher.objects.filter(pk=voucher.pk).update(is_active=True)
+    order = _buy(_p(rule=[]), 1, lambda: None, code="ZEHN")
+    assert order.total == D("16.20") and order.voucher_code == "ZEHN"

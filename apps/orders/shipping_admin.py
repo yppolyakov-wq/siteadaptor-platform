@@ -177,7 +177,12 @@ def _days(post, kind: str, parsed) -> None:
         raw = (post.get(key) or "").strip()
         if not raw:
             return None
-        if not (raw.isascii() and raw.isdigit() and int(raw[:4]) <= delivery_date.MAX_DAYS):
+        if not (
+            raw.isascii()
+            and raw.isdigit()
+            and int(raw[-9:]) <= delivery_date.MAX_DAYS
+            and len(raw) < 9
+        ):
             parsed.errors.append(
                 _("Liefertage: bitte ganze Zahlen von 0 bis %(max)s.")
                 % {"max": delivery_date.MAX_DAYS}

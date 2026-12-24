@@ -531,6 +531,7 @@ def order_edit(request, pk):
     try:
         if action == "items":
             # Количества всех позиций одной формой: qty_<pk> (0 = удалить).
+            changed = set()
             for item in list(order.items.all()):
                 raw = request.POST.get(f"qty_{item.pk}")
                 if raw is None:
@@ -540,9 +541,10 @@ def order_edit(request, pk):
                 except (TypeError, ValueError):
                     continue
                 if qty != item.qty:
+                    changed.add(item.product_id)
                     editing.set_item_qty(order, item.pk, qty, tenant=tenant)
             messages.success(request, _("Positionen aktualisiert."))
-            for title in editing.tier_mismatch(order):
+            for title in editing.tier_mismatch(order, changed):
                 messages.warning(
                     request,
                     _(

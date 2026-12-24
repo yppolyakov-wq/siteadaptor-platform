@@ -115,10 +115,16 @@ def test_order_snapshot_has_the_date_but_not_for_prepayment(monkeypatch):
     m = _m()
     with translation.override("de"):
         choice = delivery_choice.DeliveryChoice(method=m, snapshot=delivery_choice._snapshot(m, DE))
-        dated = delivery_choice.snapshot_for(choice, "stripe")["shipping_label"]
-        prepaid = delivery_choice.snapshot_for(choice, "vorkasse")["shipping_label"]
+        dated = delivery_choice.snapshot_for(choice, "stripe", DE)["shipping_label"]
+        prepaid = delivery_choice.snapshot_for(choice, "vorkasse", DE)["shipping_label"]
     assert dated.endswith("Do, 13. – Fr, 14. März")
-    assert prepaid.endswith("1–3 Werktage nach Zahlungseingang") and "März" not in prepaid
+    assert prepaid.endswith("1–3 Werktage (Mo–Fr) nach Zahlungseingang") and "März" not in prepaid
+
+
+def _product(**kw):
+    return SimpleNamespace(
+        **{"bulky": False, "shipping_weight_g": 100, "in_stock": True, "primary_action": "", **kw}
+    )
 
 
 def test_soonest_skips_pickup_and_methods_that_cannot_carry(monkeypatch):
@@ -127,7 +133,7 @@ def test_soonest_skips_pickup_and_methods_that_cannot_carry(monkeypatch):
     now = _at("2025-03-12")
     with translation.override("de"):
         assert delivery_date.soonest(DE, now=now) == "Do, 13. – Fr, 14. März"
-        bulky = SimpleNamespace(bulky=True, shipping_weight_g=100)
+        bulky = _product(bulky=True)
         assert "13." not in delivery_date.soonest(DE, product=bulky, now=now)
 
 
@@ -154,6 +160,7 @@ def test_owner_form():
         {"days_min": "0", "days_max": "2"},
         {"days_min": "x", "days_max": "2"},
         {"days_min": "1", "days_max": "31"},
+        {"days_min": "0", "days_max": "0000999999"},
         {"cutoff": "25:00"},
     ):
         assert _parse(**bad).errors, bad
@@ -174,3 +181,116 @@ def test_soonest_does_not_promise_the_city_courier_to_everyone(monkeypatch):
         assert delivery_date.soonest(DE, now=now) == "Do, 13. – Fr, 14. März"
         monkeypatch.setattr(shipping, "methods", lambda t: [courier])
         assert delivery_date.soonest(DE, now=now) == "Mi, 12. März"
+
+
+def _shop(**kw):
+    return SimpleNamespace(
+        **{"country": "DE", "vorkasse_enabled": True, "bank_iban": "DE00", "site_config": {}, **kw}
+    )
+
+
+def _render(tenant, method, monkeypatch):
+    from django.template.loader import render_to_string
+
+    monkeypatch.setattr(shipping, "methods", lambda t: [method])
+    monkeypatch.setattr(delivery_date.timezone, "localtime", lambda *a: _at("2025-03-12"))
+    with translation.override("de"):
+        ctx = delivery_choice.context(tenant, 1000)
+        return render_to_string(
+            "storefront/_fulfillment_choice.html",
+            {**ctx, "request": SimpleNamespace(tenant=tenant, csp_nonce="")},
+        )
+
+
+def test_one_method_also_says_that_prepayment_starts_later(monkeypatch):
+    html = _render(_shop(), _m(), monkeypatch)
+    assert "Do, 13. – Fr, 14. März" in html and "data-ship-date-note" in html
+    assert "data-ship-date-note" not in _render(_shop(bank_iban=""), _m(), monkeypatch)
+    only = _render(_shop(), _m(payment_methods=["vorkasse"]), monkeypatch)
+    assert "nach Zahlungseingang" in only and "März" not in only
+
+
+def test_a_request_cart_promises_no_date(monkeypatch):
+    shop = _shop(site_config={"quote_cart": True})
+    html = _render(shop, _m(), monkeypatch)
+    assert "März" not in html and "1–3 Werktage" in html
+    assert delivery_date.soonest(shop, now=_at("2025-03-12")) == ""
+
+
+def test_no_date_for_a_product_that_cannot_be_bought(monkeypatch):
+    monkeypatch.setattr(shipping, "methods", lambda t: [_m()])
+    now = _at("2025-03-12")
+    assert delivery_date.soonest(DE, product=_product(), now=now)
+    assert not delivery_date.soonest(DE, product=_product(in_stock=False), now=now)
+    assert not delivery_date.soonest(DE, product=_product(primary_action="request"), now=now)
+    monkeypatch.setattr(shipping, "methods", lambda t: [_m(payment_methods=["vorkasse"])])
+    assert not delivery_date.soonest(_shop(), product=_product(), now=now)
+
+
+def test_days_win_over_the_old_text_everywhere():
+    m = _m(delivery_time="2–4 Tage")
+    with translation.override("de"):
+        assert delivery_date.general_text(m) == "1–3 Werktage (Mo–Fr)"
+
+
+def test_closed_beyond_the_horizon_promises_nothing(monkeypatch):
+    day = dt.date(2027, 3, 9)
+    ever = {day + dt.timedelta(days=i): "" for i in range(400)}
+    monkeypatch.setattr(closures, "closed_days", lambda *a, **k: ever)
+    monkeypatch.setattr(delivery_date.timezone, "localtime", lambda *a: _at("2027-03-09"))
+    m = _m(delivery_time="2–4 Tage")
+    assert delivery_date.time_text(m, DE) == ""
+    assert delivery_date.after_payment_text(m, DE) == ""
+
+
+def test_prepayment_names_the_closure(monkeypatch):
+    closed = {dt.date(2025, 3, 12) + dt.timedelta(days=i): "" for i in range(9)}
+    monkeypatch.setattr(closures, "closed_days", lambda *a, **k: closed)
+    monkeypatch.setattr(delivery_date.timezone, "localtime", lambda *a: _at("2025-03-12"))
+    with translation.override("de"):
+        assert delivery_date.after_payment_text(_m(), DE) == (
+            "nach Zahlungseingang, nicht vor Mo, 24. März"
+        )
+
+
+@pytest.mark.parametrize(
+    "country,region,day",
+    [("DE", "BY", "2028-08-15"), ("DE", "SN", "2027-05-27")],
+)
+def test_holidays_of_a_part_of_the_region_count(country, region, day):
+    day = dt.date.fromisoformat(day)
+    assert day in delivery_date.public_holidays(country, region, day.year)
+
+
+def test_one_closure_query_for_all_methods(monkeypatch):
+    calls = []
+    monkeypatch.setattr(closures, "closed_days", lambda *a, **k: calls.append(1) or {})
+    monkeypatch.setattr(shipping, "methods", lambda t: [_m(), _m(), _m()])
+    delivery_choice.context(_shop(), 1000)
+    assert len(calls) == 1
+    delivery_date.soonest(_shop())
+    assert len(calls) == 2
+
+
+def test_own_courier_does_not_drive_during_the_closure(monkeypatch):
+    closed = {dt.date(2027, 3, 6) + dt.timedelta(days=i): "" for i in range(16)}
+    monkeypatch.setattr(closures, "closed_days", lambda *a, **k: closed)
+    now = _at("2027-03-05")
+    assert _iso(_m(kind="courier"), now) == ["2027-03-22", "2027-03-23"]
+    assert _iso(_m(), now)[0] == "2027-03-09"  # посылку везёт компания
+
+
+def test_unreadable_closures_mean_no_date(monkeypatch):
+    def broken(*a, strict=False, **k):
+        assert strict
+        raise RuntimeError
+
+    monkeypatch.setattr(closures, "closed_days", broken)
+    assert delivery_date.window(_m(), DE) is None
+    assert delivery_date.time_text(_m(delivery_time="2–4 Tage"), DE) == ""
+
+
+def test_parcel_without_days_keeps_the_courier_date_out(monkeypatch):
+    undated = _m(days_min=None, days_max=None)
+    monkeypatch.setattr(shipping, "methods", lambda t: [undated, _m(kind="courier", days_min=0)])
+    assert delivery_date.soonest(DE, now=_at("2025-03-12")) == ""
