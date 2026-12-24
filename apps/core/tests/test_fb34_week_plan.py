@@ -131,11 +131,50 @@ def test_today_and_closed_days():
     assert _marks(_render(_tenant(opening_hours_structured={})), "Sonntagsbrot")[6]
 
 
-def test_holidays_are_closed(monkeypatch):
-    _bread("Brot", (0, 1, 2))
-    monday = timezone.localdate() - timedelta(days=timezone.localdate().weekday())
-    monkeypatch.setattr(closures, "closed_days", lambda *a, **k: {monday: ""})
-    assert _marks(_render(_tenant()), "Brot")[:3] == [False, True, True]
+def test_holidays_of_the_coming_week_are_closed(monkeypatch):
+    """Столбец — ближайший такой день: вчерашний праздник не закрывает следующую неделю."""
+    today = timezone.localdate()
+    _bread("Brot", range(6))
+    seen = []
+
+    def closed(start, end, tenant):
+        seen.append((start, end))
+        return {today + timedelta(days=1): "", today - timedelta(days=1): ""}
+
+    monkeypatch.setattr(closures, "closed_days", closed)
+    marks = _marks(_render(_tenant(opening_hours_structured={})), "Brot")
+    tomorrow, yesterday = (today + timedelta(days=1)).weekday(), (today.weekday() - 1) % 7
+    assert not marks[tomorrow] and marks[yesterday] is (yesterday != 6)
+    assert seen == [(today, today + timedelta(days=6))]
+
+
+def test_sold_out_days_have_no_mark():
+    today = timezone.localdate()
+    _bread("Brot", range(6), sold_out_until=today + timedelta(days=30))
+    assert _marks(_render(_tenant()), "Brot") == [False] * 7
+
+
+def test_hidden_products_stay_hidden_with_the_daily_ones():
+    ProductFactory(name={"de": "Geheim"}, is_active=False)
+    ProductFactory(name={"de": "Brezel"})
+    html = _render(_tenant(), {"daily": "all"})
+    assert "Brezel" in html and "Geheim" not in html
+
+
+def test_the_cut_follows_the_shown_order(monkeypatch):
+    monkeypatch.setattr(week_plan, "MAX_ROWS", 4)
+    x, y = CategoryFactory(slug="x", sort_order=0), CategoryFactory(slug="y", sort_order=0)
+    for name, cat in (("D", y), ("C", x), ("B", y), ("A", x)):
+        _bread(name, category=cat)
+    _bread("Ohne", category=None)
+    rows = week_plan.grid(_tenant(), {})["rows"]
+    assert [str(r["product"]) for r in rows] == ["Ohne", "A", "C", "B"]
+
+
+def test_not_offered_on_the_page_of_one_product():
+    _bread()
+    for code in ("product", "stay", "event"):
+        assert KEY not in dict(site_schema.add_options(code, tenant=_tenant()))
 
 
 def test_category_includes_its_branch_and_a_deleted_one_shows_nothing():

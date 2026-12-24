@@ -21,6 +21,7 @@ from apps.promotions.models import Promotion
 pytestmark = pytest.mark.django_db
 
 TEXT = "Alles Gute, Anna: 50!"
+PLAIN = "Rock 'n' Roll & Co"  # письмо — простой текст: знаки доходят дословно
 
 
 @pytest.fixture(autouse=True)
@@ -50,6 +51,8 @@ def _html(view, cart, **kw):
         ("  Alles \r\n Gute\t ", "Alles Gute"),
         ("a\x00b", "a b"),
         ("\u202eannA\u200b", "annA"),
+        ("Geburts\u00adtag", "Geburtstag"),
+        ("\u200d\u3164\u2800", ""),
         ("👨\u200d👩\u200d👧", "👨\u200d👩\u200d👧"),
         (None, ""),
         (["x"], ""),
@@ -180,6 +183,26 @@ def test_text_reaches_every_place_of_the_order():
     req = _req("get", tenant=_tenant())
     assert TEXT in public_views.order_confirmation(req, order.reference_code).content.decode()
     assert build_delivery_note_pdf(order, _tenant())[:4] == b"%PDF"
+
+
+def test_mail_text_is_not_html_escaped():
+    from apps.notifications.models import Notification
+
+    create_order(items=[(_cake(), None, 1, [], PLAIN)], name="K", email="k@example.com")
+    bodies = [m.payload["body"] for m in Notification.objects.all()]
+    assert bodies and all(f"„{PLAIN}“\n" in body for body in bodies)
+
+
+def test_huge_text_is_cut_before_the_costly_part():
+    assert len(inscription.clean("x" * 3_000_000)) == inscription._MAX_RAW
+
+
+def test_order_again_keeps_the_limit(monkeypatch):
+    order, _c, _d = _order()
+    monkeypatch.setattr(inscription, "MAX_LINES", 0)
+    req = _req(session={}, tenant=_tenant())
+    public_views.reorder(req, order.reference_code)
+    assert not req.session["cart"] and list(get_messages(req))
 
 
 def test_order_again_brings_the_text_back():

@@ -3212,12 +3212,18 @@ def _module_off_blocks(tenant=None) -> frozenset:
     off = {
         key for key, module in MODULE_BLOCKS.items() if not modules.is_module_active(tenant, module)
     }
-    # FB-34.13: ни у одного товара нет своих дней — сетке нечего показать, пункт не предлагаем
-    from apps.catalog import week_plan
-
-    if not week_plan.limited().exists():
-        off.add("week_plan")
     return frozenset(off)
+
+
+def _week_plan_off(host: str, tenant) -> bool:
+    """FB-34.13: не предлагать сетку дней — на странице одного товара, номера или события она ни
+    к чему (и запроса там нет), а без товаров со своими днями ей нечего показать."""
+    from apps.catalog import week_plan
+    from apps.tenants import siteconfig
+
+    if host.endswith("_detail") or siteconfig.is_object_host(host):
+        return True
+    return tenant is not None and not week_plan.limited().exists()
 
 
 def _is_last_default_block(items: list[dict], item: dict, rows_host: str) -> bool:
@@ -3240,8 +3246,11 @@ def add_options(code: str, *, tenant=None) -> list[tuple[str, str]]:
         keys += list(siteconfig.PAGE_REF_BLOCKS)
     # FB-33 M2h-5 / M5a / стопка 14 E8: запреты хоста — тот же вопрос, что у normalize и показа
     # (на подтверждении и 404 — блоков с формами нет, «Suche» — только на 404)
-    banned = siteconfig.banned_blocks(_banned_host(code)) | _module_off_blocks(tenant)
+    host = _banned_host(code)
+    banned = siteconfig.banned_blocks(host) | _module_off_blocks(tenant)
     keys = [k for k in keys if k not in banned]
+    if "week_plan" in keys and _week_plan_off(host, tenant):
+        keys.remove("week_plan")
     # FB-33 M2e: подпись с семьёй («Text · Foto + Text»)
     return [(k, block_catalog.menu_label(k)) for k in keys]
 

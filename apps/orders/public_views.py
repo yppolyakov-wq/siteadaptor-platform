@@ -675,6 +675,11 @@ def reorder(request, code):
         key = f"{item.product_id}:{item.variant_id or ''}"
         if item.inscription:  # видна в корзине; уже не разрешена — касса скажет словами
             key += f"::{inscription.pack(item.inscription)}"
+            if inscription.too_many(cart, key):
+                messages.warning(
+                    request, _("Zu viele verschiedene Aufschriften in einem Warenkorb.")
+                )
+                break
         cart[key] = min(cart.get(key, 0) + item.qty, MAX_QTY)
         added += 1
     request.session[CART_SESSION_KEY] = cart
@@ -821,8 +826,7 @@ def cart_add(request):
         )
     key = _cart_key(product, variant, options, text)
     cart = _cart(request)
-    texts = sum(1 for k in cart if k.count(":") > 2)
-    if text and key not in cart and texts >= inscription.MAX_LINES:
+    if inscription.too_many(cart, key):
         return _add_error(request, _("Zu viele verschiedene Aufschriften in einem Warenkorb."))
     cart[key] = min(cart.get(key, 0) + qty, MAX_QTY)
     request.session[CART_SESSION_KEY] = cart

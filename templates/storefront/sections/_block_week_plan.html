@@ -19,7 +19,7 @@
   </table>
   </div>
   {% if wp.closed %}<p class="mt-3 px-3 text-sm text-gray-600" aria-hidden="true">– {% trans "geschlossen" %}</p>{% endif %}
-  {% if wp.more %}<p class="mt-3 px-3 text-sm"><a href="{% url 'storefront-products' %}" class="inline-flex min-h-[24px] items-center underline">{% trans "Zum ganzen Sortiment" %}</a></p>{% endif %}
+  {% if wp.more %}<p class="mt-3 px-3 text-sm"><a href="{% if wp.category %}{% url 'storefront-category' wp.category %}{% else %}{% url 'storefront-products' %}{% endif %}" class="inline-flex min-h-[24px] items-center underline">{% trans "Zum ganzen Sortiment" %}</a></p>{% endif %}
 </div></div></section>
 {% elif is_preview and block.category %}{% include "storefront/sections/_block_placeholder.html" with label=_("Wochenplan: In dieser Kategorie gibt es nichts zu zeigen — bitte eine andere wählen.") %}
 {% elif is_preview %}{% include "storefront/sections/_block_placeholder.html" with label=_("Wochenplan: Noch kein Produkt mit festen Wochentagen — im Produkt unter „Nur an diesen Tagen“ eintragen.") %}{% endif %}
