@@ -182,3 +182,40 @@ def test_queries_do_not_grow_with_products():
     for i in range(9):
         _bread(f"B{i}", category=CategoryFactory())
     assert count() == one
+
+
+def test_closed_day_is_seen_and_said_in_every_row():
+    _bread(days=(0, 6))
+    html = _render(_tenant())
+    row = next(r for r in html.split("<tr")[1:] if "Roggenbrot" in r)
+    sunday = row.split("<td")[7]
+    assert "–</span>" in sunday and "geschlossen" in sunday and "●" not in sunday
+    assert "geschlossen</p>" in html
+    assert "geschlossen" not in _render(_tenant(opening_hours_structured={}))
+
+
+def test_untranslated_name_carries_its_language():
+    _bread("Zwiebelkuchen")
+    ProductFactory(name={"de": "Brot", "ru": "Хлеб"}, available_weekdays=[1])
+    with translation.override("ru"):
+        rows = week_plan.grid(_tenant(), {})["rows"]
+    assert {str(r["product"].name["de"]): r["lang"] for r in rows} == {
+        "Zwiebelkuchen": "de",
+        "Brot": "",
+    }
+
+
+def test_choice_is_not_a_text_to_translate():
+    assert not siteconfig._is_translatable_field("daily")
+
+
+def test_empty_category_has_its_own_hint():
+    html = _render(_tenant(), {"category": "weg"}, preview=True)
+    assert "andere wählen" in html
+
+
+def test_today_is_readable_in_the_dark_theme():
+    from pathlib import Path
+
+    css = Path("static/css/app.css").read_text()
+    assert ".dark .bg-amber-50.text-amber-900" in css

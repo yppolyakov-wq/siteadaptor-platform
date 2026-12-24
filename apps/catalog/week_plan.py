@@ -8,6 +8,7 @@ from __future__ import annotations
 from datetime import timedelta
 
 from django.utils import timezone
+from django.utils.translation import get_language
 
 #: строк в сетке: дальше таблица перестаёт быть обозримой, остальное — в каталоге
 MAX_ROWS = 40
@@ -33,8 +34,16 @@ def clean(data: dict) -> dict:
     return out
 
 
+def _name_lang(product) -> str:
+    """Язык названия, когда перевода нет и показан исходник, — для голоса и переносов."""
+    names = product.name if isinstance(product.name, dict) else {}
+    if names.get((get_language() or "de")[:2]):
+        return ""
+    return next((code for code in ("de", "en") if names.get(code)), "")
+
+
 def grid(tenant, data: dict) -> dict:
-    """→ {"days": [{date, today, closed}], "rows": [{product, cells: [{day, on}]}], "more"} или {}.
+    """→ {"days": [{date, today, closed}], "rows": [{product, lang, cells: [{day, on}]}], "more", "closed"} или {}.
 
     Столбцы — текущая неделя с понедельника: дни закрытия по часам работы помечены. Товар,
     у которого в открытые дни нет ничего, остаётся: дни задал владелец. Два запроса плюс
@@ -77,8 +86,14 @@ def grid(tenant, data: dict) -> dict:
     rows = [
         {
             "product": product,
+            "lang": _name_lang(product),
             "cells": [{"day": d, "on": product.available_on(d["date"])} for d in days],
         }
         for product in shown
     ]
-    return {"days": days, "rows": rows, "more": len(found) > MAX_ROWS}
+    return {
+        "days": days,
+        "rows": rows,
+        "more": len(found) > MAX_ROWS,
+        "closed": any(d["closed"] for d in days),
+    }

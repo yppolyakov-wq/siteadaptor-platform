@@ -1,21 +1,25 @@
-{% load i18n week_plan %}{% comment %}FB-34.13: сетка «товар × день недели» (`apps/catalog/week_plan.py`). Настоящая таблица: заголовки строк и столбцов, «ja/nein» словом для скринридера. Помещается на 390 px без прокрутки: длинное имя переносится. Нечего показать — блока нет, в редакторе — заготовка.{% endcomment %}{% week_plan_grid block as wp %}
-{% if wp.rows %}<section class="my-8"><div class="cb-box">
-  <h2 class="text-2xl font-bold mb-4">{% trans "Was es wann gibt" %}</h2>
-  <table class="w-full bg-white rounded-2xl shadow-sm text-sm" data-week-plan>
+{% load i18n week_plan %}{% comment %}FB-34.13: сетка «товар × день недели» (`apps/catalog/week_plan.py`). Настоящая таблица: заголовки строк и столбцов, «ja/nein» словом для скринридера. Помещается на 390 px без прокрутки: длинное имя переносится по слогам (`lang`), в узкой колонке таблица прокручивается сама. Нечего показать — блока нет, в редакторе — заготовка.{% endcomment %}{% week_plan_grid block as wp %}
+{% if wp.rows %}<section class="my-8"><div class="cb-box"><div class="bg-white rounded-2xl shadow-sm py-4">
+  <h2 class="text-2xl font-bold mb-3 px-3">{% trans "Was es wann gibt" %}</h2>
+  <div class="relative overflow-x-auto">
+  <table class="w-full text-sm" data-week-plan>
     <caption class="sr-only">{% trans "Sortiment nach Wochentagen" %}</caption>
     <thead>
       <tr class="border-b border-gray-200">
-        <th scope="col" class="text-left font-medium px-3 py-2">{% trans "Artikel" %}</th>
-        {% for d in wp.days %}<th scope="col" class="w-8 sm:w-16 px-0 py-2 text-center {% if d.today %}font-bold bg-amber-50 text-amber-900{% elif d.closed %}font-normal text-gray-500{% else %}font-medium{% endif %}"{% if d.today %} aria-current="date"{% endif %}><abbr class="no-underline" title="{{ d.date|date:'l' }}">{{ d.date|date:"D" }}</abbr>{% if d.closed %}<span class="relative"><span class="sr-only"> ({% trans "geschlossen" %})</span></span>{% endif %}</th>{% endfor %}
+        <th scope="col" class="min-w-[5.5rem] text-left font-medium px-3 py-2">{% trans "Artikel" %}</th>
+        {% for d in wp.days %}<th scope="col" class="w-7 sm:w-10 lg:w-16 px-0 py-2 text-center {% if d.today %}font-bold bg-amber-50 text-amber-900{% elif d.closed %}font-normal text-gray-600{% else %}font-medium{% endif %}"{% if d.today %} aria-current="date"{% endif %}><span aria-hidden="true">{{ d.date|date:"D" }}</span><span class="sr-only">{{ d.date|date:"l" }}{% if d.today %}, {% trans "heute" %}{% endif %}{% if d.closed %} ({% trans "geschlossen" %}){% endif %}</span></th>{% endfor %}
       </tr>
     </thead>
     <tbody>
       {% for row in wp.rows %}<tr class="border-b border-gray-100 last:border-0">
-        <th scope="row" class="text-left font-normal px-3 py-1 break-words" style="overflow-wrap: anywhere;"><a href="{{ row.product.get_absolute_url }}" class="inline-flex min-h-[24px] items-center hover:underline">{{ row.product }}</a></th>
-        {% for c in row.cells %}<td class="relative px-0 py-1 text-center {% if c.day.today %}bg-amber-50 text-amber-900{% elif c.day.closed %}bg-gray-50 text-gray-500{% endif %}">{% if c.on and not c.day.closed %}<span aria-hidden="true">●</span><span class="sr-only">{% trans "Ja" %}</span>{% else %}<span class="sr-only">{% trans "Nein" %}</span>{% endif %}</td>{% endfor %}
+        <th scope="row" class="text-left font-normal px-3 py-1 hyphens-auto" style="overflow-wrap: anywhere;"{% if row.lang %} lang="{{ row.lang }}"{% endif %}><a href="{{ row.product.get_absolute_url }}" class="inline-block min-h-[24px] py-0.5 underline">{{ row.product }}</a></th>
+        {% for c in row.cells %}<td class="relative px-0 py-1 text-center {% if c.day.today %}bg-amber-50 text-amber-900{% elif c.day.closed %}bg-gray-50 text-gray-600{% endif %}">{% if c.day.closed %}<span aria-hidden="true">–</span><span class="sr-only">{% trans "geschlossen" %}</span>{% elif c.on %}<span aria-hidden="true">●</span><span class="sr-only">{% trans "Ja" %}</span>{% else %}<span class="sr-only">{% trans "Nein" %}</span>{% endif %}</td>{% endfor %}
       </tr>{% endfor %}
     </tbody>
   </table>
-  {% if wp.more %}<p class="mt-3 text-sm"><a href="{% url 'storefront-products' %}" class="inline-flex min-h-[24px] items-center underline">{% trans "Zum ganzen Sortiment" %}</a></p>{% endif %}
-</div></section>
+  </div>
+  {% if wp.closed %}<p class="mt-3 px-3 text-sm text-gray-600" aria-hidden="true">– {% trans "geschlossen" %}</p>{% endif %}
+  {% if wp.more %}<p class="mt-3 px-3 text-sm"><a href="{% url 'storefront-products' %}" class="inline-flex min-h-[24px] items-center underline">{% trans "Zum ganzen Sortiment" %}</a></p>{% endif %}
+</div></div></section>
+{% elif is_preview and block.category %}{% include "storefront/sections/_block_placeholder.html" with label=_("Wochenplan: In dieser Kategorie gibt es nichts zu zeigen — bitte eine andere wählen.") %}
 {% elif is_preview %}{% include "storefront/sections/_block_placeholder.html" with label=_("Wochenplan: Noch kein Produkt mit festen Wochentagen — im Produkt unter „Nur an diesen Tagen“ eintragen.") %}{% endif %}

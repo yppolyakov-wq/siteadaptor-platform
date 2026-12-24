@@ -430,7 +430,9 @@
 .dark .bg-amber-50 {
   background-color: #78350f;
 }
-.dark .text-amber-800 {
+.dark .text-amber-800,
+.dark .bg-amber-50.text-amber-900,
+.dark .bg-amber-50 .text-amber-900 {
   color: #fde68a;
 }
 /* Голый акцент-текст на тёмной карточке: цена/скидка/scarcity. */

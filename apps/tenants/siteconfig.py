@@ -4968,6 +4968,7 @@ NON_TRANSLATABLE_FIELDS = frozenset(
         "source",
         "endet",
         "phase",
+        "daily",  # FB-34.13: выбор «и то, что каждый день», не текст
         "category",
         "only",
         "sort",
