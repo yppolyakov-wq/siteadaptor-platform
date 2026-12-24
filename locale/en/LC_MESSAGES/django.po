@@ -41922,6 +41922,18 @@ msgstr "Please remove the item and add it to the cart again."
 msgid "Wochenplan: In dieser Kategorie gibt es nichts zu zeigen — bitte eine andere wählen."
 msgstr "Weekly plan: nothing to show in this category — please choose another one."
 
+#: apps/orders/public_views.py
+msgid "Bitte geben Sie die Aufschrift neu ein."
+msgstr "Please enter the inscription again."
+
+#: templates/orders/production.html
+msgid "Aufschriften ohne Abholzeit"
+msgstr "Inscriptions without a pickup time"
+
+#: templates/storefront/_buybox.html
+msgid "Mit Aufschrift? Bitte über die Produktseite bestellen."
+msgstr "With an inscription? Please order on the product page."
+
 #. FB-34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-fb34"
 msgstr "fb33-stack-anchor-fb34"

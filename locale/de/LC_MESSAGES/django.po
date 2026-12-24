@@ -42009,6 +42009,18 @@ msgstr "Bitte entfernen Sie den Artikel und legen Sie ihn neu in den Warenkorb."
 msgid "Wochenplan: In dieser Kategorie gibt es nichts zu zeigen — bitte eine andere wählen."
 msgstr "Wochenplan: In dieser Kategorie gibt es nichts zu zeigen — bitte eine andere wählen."
 
+#: apps/orders/public_views.py
+msgid "Bitte geben Sie die Aufschrift neu ein."
+msgstr "Bitte geben Sie die Aufschrift neu ein."
+
+#: templates/orders/production.html
+msgid "Aufschriften ohne Abholzeit"
+msgstr "Aufschriften ohne Abholzeit"
+
+#: templates/storefront/_buybox.html
+msgid "Mit Aufschrift? Bitte über die Produktseite bestellen."
+msgstr "Mit Aufschrift? Bitte über die Produktseite bestellen."
+
 #. FB-34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-fb34"
 msgstr "fb33-stack-anchor-fb34"

@@ -51,6 +51,9 @@ MSGIDS = (
     "Wochenplan: Noch kein Produkt mit festen Wochentagen — im Produkt unter „Nur an diesen Tagen“ eintragen.",
     "Wochenplan: In dieser Kategorie gibt es nichts zu zeigen — bitte eine andere wählen.",
     # 34.14 — надпись к позиции
+    "Bitte geben Sie die Aufschrift neu ein.",
+    "Aufschriften ohne Abholzeit",
+    "Mit Aufschrift? Bitte über die Produktseite bestellen.",
     "Aufschrift: höchstens … Zeichen",
     "Z. B. für Torten: Der Kunde schreibt den Text bei der Bestellung dazu. Höchstens 80, leer = ohne Aufschrift.",
     "Aufschrift (optional)",

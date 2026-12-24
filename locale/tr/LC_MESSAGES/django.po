@@ -42069,6 +42069,18 @@ msgstr "Lütfen ürünü kaldırıp sepete yeniden ekleyin."
 msgid "Wochenplan: In dieser Kategorie gibt es nichts zu zeigen — bitte eine andere wählen."
 msgstr "Haftalık plan: bu kategoride gösterilecek bir şey yok — lütfen başka birini seçin."
 
+#: apps/orders/public_views.py
+msgid "Bitte geben Sie die Aufschrift neu ein."
+msgstr "Lütfen yazıyı yeniden girin."
+
+#: templates/orders/production.html
+msgid "Aufschriften ohne Abholzeit"
+msgstr "Teslim saati olmayan yazılar"
+
+#: templates/storefront/_buybox.html
+msgid "Mit Aufschrift? Bitte über die Produktseite bestellen."
+msgstr "Yazılı mı istiyorsunuz? Lütfen ürün sayfasından sipariş verin."
+
 #. FB-34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-fb34"
 msgstr "fb33-stack-anchor-fb34"

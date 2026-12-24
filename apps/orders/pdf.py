@@ -8,6 +8,7 @@ I18N-7b: подписи переводятся, язык задаёт вьюха
 """
 
 import io
+import textwrap
 
 from django.utils.translation import gettext as _
 from reportlab.lib.pagesizes import A4
@@ -97,8 +98,9 @@ def _draw_delivery_note(c, order, tenant) -> None:
         c.drawString(x, y, f"{item.qty}×")
         c.drawString(x + 25 * mm, y, _item_label(item)[:80])
         if item.inscription:  # своей строкой: длинное имя её не обрежет
-            y -= 5 * mm
-            c.drawString(x + 25 * mm, y, f"{_('Aufschrift')}: „{item.inscription}“")
+            for line in textwrap.wrap(f"{_('Aufschrift')}: „{item.inscription}“", 50):
+                y -= 5 * mm
+                c.drawString(x + 25 * mm, y, line)
     if order.note:
         y -= 10 * mm
         c.setFillColorRGB(*_MUTED)

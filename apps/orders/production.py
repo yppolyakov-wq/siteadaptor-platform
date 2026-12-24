@@ -12,6 +12,8 @@ from .models import Order, OrderItem
 
 OPEN_STATUSES = (Order.STATUS_NEW, Order.STATUS_CONFIRMED)
 DONE_STATUSES = (Order.STATUS_READY,)
+#: надписей заказов без времени на странице
+MAX_TEXTS = 100
 
 
 @dataclass
@@ -56,14 +58,7 @@ def production_list(day) -> list[Row]:
         lines.exclude(inscription="").select_related("order").order_by("order__pickup_slot")
     ):
         key = (item.product_id, item.combo_id, item.variant_label)
-        texts.setdefault(key, []).append(
-            {
-                "qty": item.qty,
-                "text": item.inscription,
-                "order": item.order,
-                "done": item.order.status in DONE_STATUSES,
-            }
-        )
+        texts.setdefault(key, []).append(item)
     agg = (
         lines.values("product_id", "combo_id", "variant_label")
         .annotate(
@@ -105,6 +100,17 @@ def day_bounds(day: datetime.date):
         datetime.datetime.combine(day + datetime.timedelta(days=1), datetime.time.min), tz
     )
     return start, end
+
+
+def unscheduled_texts() -> list:
+    """FB-34.14: позиции с надписью в открытых заказах без времени выдачи (доставка): в список
+    дня они не попадают, но торт без текста испечь нельзя."""
+    return list(
+        OrderItem.objects.filter(order__status__in=OPEN_STATUSES, order__pickup_slot__isnull=True)
+        .exclude(inscription="")
+        .select_related("order")
+        .order_by("order__ready_from", "order__created_at")[:MAX_TEXTS]
+    )
 
 
 def unscheduled_open_orders() -> int:

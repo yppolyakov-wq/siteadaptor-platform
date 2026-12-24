@@ -48,12 +48,7 @@ FOOD_BUSINESS_TYPES = _FOOD_BUSINESS_TYPES
 def _product_form_flags(request):
     """W2: флаги вида формы товара. FB-33 M5d-8 (ревью M5): один источник —
     `apps/catalog/form_flags.py::product_form_flags` (его же читает окно «Inhalt»)."""
-    from apps.tenants import openinghours
-
-    tenant = getattr(request, "tenant", None)
-    hours = openinghours.normalize(getattr(tenant, "opening_hours_structured", None))
-    # FB-34.12: срок заказа без часов работы не оставит ни одного дня выдачи — сказать сразу
-    return {**form_flags.product_form_flags(tenant), "preorder_no_hours": not hours}
+    return form_flags.product_form_flags(getattr(request, "tenant", None))
 
 
 def _i18n_ctx(form, request):

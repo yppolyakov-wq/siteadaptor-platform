@@ -7,7 +7,10 @@ from __future__ import annotations
 
 import base64
 import binascii
+import logging
 import unicodedata
+
+log = logging.getLogger(__name__)
 
 #: больше на торт не помещается, и столько вмещает снимок `OrderItem.inscription`
 MAX_LENGTH = 80
@@ -57,4 +60,5 @@ def unpack(raw: str) -> str:
     try:
         return clean(base64.urlsafe_b64decode(raw + "=" * (-len(raw) % 4)).decode())
     except (ValueError, binascii.Error):
+        log.warning("cart key with a broken inscription")
         return ""

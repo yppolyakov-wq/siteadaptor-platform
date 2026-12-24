@@ -77,7 +77,7 @@ def test_two_texts_are_two_rows_and_plain_keys_stay():
     cart, _m = _add(cake, {"cart": cart}, inscription="Für Tom")
     cart, _m = _add(cake, {"cart": cart}, inscription=TEXT)
     cart, _m = _add(cake, {"cart": cart})
-    cart, _m = _add(bread, {"cart": cart}, inscription="подставлено")
+    cart, _m = _add(bread, {"cart": cart})
     assert sorted(cart.values()) == [1, 1, 1, 2]
     assert f"{cake.pk}:" in cart and f"{bread.pk}:" in cart
     html = _html(public_views.cart_view, cart)
@@ -92,6 +92,20 @@ def test_two_texts_are_two_rows_and_plain_keys_stay():
 def test_too_long_text_is_refused_not_cut():
     cart, msgs = _add(_cake(10), inscription="x" * 11)
     assert not cart and "10" in msgs[0]
+
+
+def test_text_for_a_cake_that_lost_it_is_refused_not_dropped():
+    """Страница открыта, владелец выключил надпись: торт без текста молча не кладём."""
+    cart, msgs = _add(_cake(0), inscription=TEXT)
+    assert not cart and "nicht mehr" in msgs[0]
+
+
+def test_old_cart_key_can_be_removed():
+    cake = _cake(0)
+    assert f'value="{cake.pk}:"' in _html(public_views.cart_view, {str(cake.pk): 1})
+    req = _req(data={"item": f"{cake.pk}:"}, session={"cart": {str(cake.pk): 1}}, tenant=_tenant())
+    public_views.cart_remove(req)
+    assert req.session["cart"] == {}
 
 
 def test_number_of_texts_in_a_cart_is_limited(monkeypatch):
@@ -197,19 +211,51 @@ def test_huge_text_is_cut_before_the_costly_part():
     assert len(inscription.clean("x" * 3_000_000)) == inscription._MAX_RAW
 
 
-def test_order_again_keeps_the_limit(monkeypatch):
-    order, _c, _d = _order()
-    monkeypatch.setattr(inscription, "MAX_LINES", 0)
-    req = _req(session={}, tenant=_tenant())
-    public_views.reorder(req, order.reference_code)
-    assert not req.session["cart"] and list(get_messages(req))
-
-
-def test_order_again_brings_the_text_back():
+def test_order_again_asks_for_the_text_anew():
     order, cake, _day = _order()
     req = _req(session={}, tenant=_tenant())
     public_views.reorder(req, order.reference_code)
-    assert req.session["cart"] == {public_views._cart_key(cake, None, [], TEXT): 1}
+    assert req.session["cart"] == {f"{cake.pk}:": 1}
+    assert any("Aufschrift" in str(m) for m in get_messages(req))
+
+
+def test_delivered_cake_is_on_the_baking_page():
+    order = create_order(
+        items=[(_cake(order_lead_days=3), None, 1, [], TEXT)],
+        name="K",
+        fulfillment=Order.FULFILLMENT_DELIVERY,
+        shipping_address="A",
+    )
+    day = timezone.localdate()
+    html = render_to_string(
+        "orders/production.html",
+        {
+            "rows": [],
+            "day": day,
+            "prev_day": day,
+            "next_day": day,
+            "today": day,
+            "unscheduled": 1,
+            "unscheduled_texts": production.unscheduled_texts(),
+        },
+        request=_req("get"),
+    )
+    assert TEXT in html and order.reference_code in html and "Frühestens fertig" in html
+    assert 'print:hidden" role="note' not in html
+
+
+def test_promo_page_says_where_to_order_a_text():
+    def html(style, limit, response="reserve"):
+        promo = Promotion(title={"de": "A"}, product=_cake(limit), discount_style=style)
+        ctx = {"promotion": promo, "promo_response": response, "form": []}
+        return render_to_string(
+            "storefront/_buybox.html", ctx, request=_req("get", tenant=_tenant())
+        )
+
+    assert "data-inscription-hint" in html("", 30)
+    assert "data-inscription-hint" in html("", 30, "buy")
+    assert "data-inscription-hint" not in html("", 0)
+    assert "data-inscription-hint" not in html("mystery", 30)
 
 
 def test_erasing_a_customer_erases_the_text():
@@ -229,7 +275,7 @@ def test_form_field_and_quick_choice_only_when_allowed():
             request=_req("get", tenant=_tenant()),
         )
 
-    assert 'name="inscription"' in form(_cake()) and 'maxlength="30"' in form(_cake())
+    assert 'name="inscription"' in form(_cake()) and 'pattern=".{0,30}"' in form(_cake())
     assert 'name="inscription"' not in form(_cake(0))
     for limit, quick in ((0, False), (30, True)):
         ctx = {"p": _cake(limit), "storefront_quick_add": True}

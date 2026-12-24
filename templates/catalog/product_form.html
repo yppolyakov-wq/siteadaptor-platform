@@ -124,7 +124,7 @@ main-колонка + правая колонка «Preis & Bestand»/«Kategori
         <div class="grid sm:grid-cols-2 gap-3 mt-3">
           {% for field in form %}{% if field.name == 'order_lead_days' or field.name == 'order_ahead_days' or field.name == 'inscription_max' %}{% include "catalog/_pf_field.html" %}{% endif %}{% endfor %}
         </div>
-        {% if preorder_no_hours %}<p class="text-sm text-amber-800 mt-2">{% trans "Ohne Öffnungszeiten gibt es keine Abholtage — bitte zuerst die Öffnungszeiten eintragen." %} <a href="{% url 'settings' %}#sec-zeiten" class="underline">{% trans "Öffnungszeiten des Betriebs" %}</a></p>{% endif %}
+        {% if preorder_no_hours %}<p class="text-sm text-amber-800 mt-2">{% trans "Ohne Öffnungszeiten gibt es keine Abholtage — bitte zuerst die Öffnungszeiten eintragen." %} {% if 'settings'|pkg_allowed:request.tenant %}<a href="{% url 'settings' %}#sec-zeiten" class="underline">{% trans "Öffnungszeiten des Betriebs" %}</a>{% endif %}</p>{% endif %}
       </details>
       {% if page_row %}{% include "tenant/_object_page_row.html" with row=page_row %}{% endif %}
     </div>

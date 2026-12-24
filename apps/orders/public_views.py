@@ -673,18 +673,14 @@ def reorder(request, code):
         if item.product_id is None:  # комбо-позиция — пропускаем
             continue
         key = f"{item.product_id}:{item.variant_id or ''}"
-        if item.inscription:  # видна в корзине; уже не разрешена — касса скажет словами
-            key += f"::{inscription.pack(item.inscription)}"
-            if inscription.too_many(cart, key):
-                messages.warning(
-                    request, _("Zu viele verschiedene Aufschriften in einem Warenkorb.")
-                )
-                break
         cart[key] = min(cart.get(key, 0) + item.qty, MAX_QTY)
         added += 1
     request.session[CART_SESSION_KEY] = cart
     if added:
         messages.success(request, _("Added to your order."))
+    if any(item.inscription and item.product_id for item in order.items.all()):
+        # FB-34.14: чужой или прошлогодний текст сам не переносим, но и не молчим
+        messages.warning(request, _("Bitte geben Sie die Aufschrift neu ein."))
     return redirect("storefront-cart")
 
 
@@ -816,14 +812,13 @@ def cart_add(request):
         qty = max(1, min(int(request.POST.get("qty", "1")), MAX_QTY))
     except (TypeError, ValueError):
         qty = 1
-    # FB-34.14: товару без надписи текст не нужен — подставленное поле не читаем
-    text = inscription.clean(request.POST.get("inscription")) if product.inscription_max else ""
-    if limit := inscription.problem(product, text):
-        return _add_error(
-            request,
-            _("Die Aufschrift ist zu lang: höchstens %(n)s Zeichen.") % {"n": limit},
-            product_pk=product.pk,
-        )
+    text = inscription.clean(request.POST.get("inscription"))
+    if (limit := inscription.problem(product, text)) is not None:
+        # и когда владелец только что выключил надпись: торт без текста молча не кладём
+        said = _("Die Aufschrift ist zu lang: höchstens %(n)s Zeichen.") % {"n": limit}
+        if not limit:
+            said = _("„%(item)s“ gibt es nicht mehr mit Aufschrift.") % {"item": product}
+        return _add_error(request, said, product_pk=product.pk)
     key = _cart_key(product, variant, options, text)
     cart = _cart(request)
     if inscription.too_many(cart, key):
@@ -886,7 +881,9 @@ def _remember_attribution(request) -> None:
 def cart_remove(request):
     _require_orders_active(request)
     cart = _cart(request)
-    cart.pop(request.POST.get("item", ""), None)
+    key = request.POST.get("item", "")
+    if cart.pop(key, None) is None and key.count(":") == 1:
+        cart.pop(key.rstrip(":"), None)  # ключ старого вида «pid»
     request.session[CART_SESSION_KEY] = cart
     return redirect("storefront-cart")
 
@@ -913,7 +910,8 @@ def cart_view(request):
                 "variant": variant,
                 "options": options,
                 "qty": qty,
-                "key": key,
+                # старый ключ «pid» показываем в нынешнем виде, `cart_remove` понимает оба
+                "key": key if ":" in key else f"{key}:",
                 "inscription": text,
                 "unit_price": (ln.base if ln.conditional else ln.parts[0][1]) + delta,
                 "line_total": ln.total + delta * qty,

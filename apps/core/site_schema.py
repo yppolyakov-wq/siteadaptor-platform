@@ -3217,13 +3217,17 @@ def _module_off_blocks(tenant=None) -> frozenset:
 
 def _week_plan_off(host: str, tenant) -> bool:
     """FB-34.13: не предлагать сетку дней — на странице одного товара, номера или события она ни
-    к чему (и запроса там нет), а без товаров со своими днями ей нечего показать."""
-    from apps.catalog import week_plan
+    к чему, дни недели в форме товара видит только пищевой бизнес (у прочих нет и запроса), а
+    без товаров со своими днями ей нечего показать."""
+    from apps.catalog import form_flags, week_plan
     from apps.tenants import siteconfig
 
     if host.endswith("_detail") or siteconfig.is_object_host(host):
         return True
-    return tenant is not None and not week_plan.limited().exists()
+    if tenant is None:
+        return False
+    food = form_flags.product_form_flags(tenant)["show_food_labeling"]
+    return not (food and week_plan.limited().exists())
 
 
 def _is_last_default_block(items: list[dict], item: dict, rows_host: str) -> bool:

@@ -25,9 +25,9 @@
       {% endfor %}
     </div>
   {% endif %}
-  {% if product.inscription_max %}<div class="w-full" data-inscription>
+  {% if product.inscription_max %}{% comment %}Предел — `pattern`, а не `maxlength`: тот молча обрезает вставленный текст.{% endcomment %}<div class="w-full" data-inscription>
     <label class="block text-sm font-medium mb-1" for="insc-{{ product.pk }}">{% trans "Aufschrift (optional)" %}</label>
-    <input type="text" id="insc-{{ product.pk }}" name="inscription" maxlength="{{ product.inscription_max }}" autocomplete="off" aria-describedby="insc-hint-{{ product.pk }}" class="w-full rounded-lg border border-gray-300 px-3 py-2.5">
+    <input type="text" id="insc-{{ product.pk }}" name="inscription" pattern=".{0,{{ product.inscription_max }}}" title="{% blocktrans with n=product.inscription_max %}Höchstens {{ n }} Zeichen.{% endblocktrans %}" autocomplete="off" aria-describedby="insc-hint-{{ product.pk }}" class="w-full rounded-lg border border-gray-300 px-3 py-2.5">
     <p id="insc-hint-{{ product.pk }}" class="mt-1 text-xs text-gray-600">{% blocktrans with n=product.inscription_max %}Höchstens {{ n }} Zeichen.{% endblocktrans %}</p>
   </div>{% endif %}
   <input type="number" name="qty" value="1" min="1" max="50" class="w-20 rounded-lg border border-gray-300 px-3 py-2.5" aria-label="{% trans 'Quantity' %}">

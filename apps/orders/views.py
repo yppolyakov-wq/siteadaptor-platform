@@ -272,6 +272,7 @@ def production(request):
             "todo_total": sum(r.todo for r in rows),
             "done_total": sum(r.done for r in rows),
             "unscheduled": prod.unscheduled_open_orders(),
+            "unscheduled_texts": prod.unscheduled_texts(),
         },
     )
 
