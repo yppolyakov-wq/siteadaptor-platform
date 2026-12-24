@@ -437,27 +437,20 @@ def delete(tenant, banner) -> None:
         banner.delete()
         if path:
             # файл баннера уходит вместе с ним — после записи в базе, не раньше
-            still = json.dumps(getattr(tenant, "site_config", None) or {}, default=str)
-            if path not in still:  # прежняя копия слайда (откат) ещё показывает этот файл
-                transaction.on_commit(lambda: _drop_file(path, tenant))
+            transaction.on_commit(lambda: _drop_file(path))
 
 
-def _drop_file(path: str, tenant=None) -> None:
-    """Удалить файл фото удалённого баннера, если им больше ничто не пользуется — по общему
-    реестру медиа (`media_registry.used_paths`: другие баннеры, страницы, товары, галерея).
-    Только свои загрузки (папка `hero/`). Удаление — попытка после фиксации записи: любая
-    ошибка хранилища или базы пишется в лог и удалению баннера не мешает."""
-    from django.core.files.storage import default_storage
-
-    from apps.core import media_registry
+def _drop_file(path: str) -> None:
+    """Удалить файл и строку «Medien» фото удалённого баннера. Занят ли файл — решает единственная
+    точка удаления (33f, `delete_stored_image`). Только свои загрузки (папка `hero/`). Попытка
+    после фиксации записи: ошибка хранилища — в журнал, удалению баннера не мешает."""
+    from apps.catalog.images import delete_stored_image
 
     if not path.startswith("hero/") or ".." in path:
         return
     try:
-        if path in media_registry.used_paths(tenant):
-            return
-        default_storage.delete(path)
-    except Exception:  # noqa: BLE001 — S3/сеть/база: файл останется, баннер уже удалён
+        delete_stored_image({"path": path})
+    except Exception:  # noqa: BLE001 — S3/сеть: файл останется, баннер уже удалён
         logging.getLogger(__name__).exception("banner delete: file %s not removed", path)
 
 

@@ -167,8 +167,11 @@ def _no_registry_here(exc: Exception) -> bool:
     return _schema_name() == "public" and MediaAsset._meta.db_table in str(exc)
 
 
-def delete_stored_image(file_ref: dict) -> None:
-    """Удаляет строку реестра (CM-4), затем файл из storage.
+def delete_stored_image(file_ref: dict) -> bool:
+    """Удаляет строку реестра (CM-4), затем файл из storage. True — файла больше нет.
+
+    33f: файлом пользуется кто-то ещё (`media_registry.is_path_used`) — файл и строка остаются;
+    проверка не ответила — тоже. Звать, когда ссылка вызывающего уже убрана из базы.
 
     FB-33 32e: порядок — как у уборки `cblock/` (`cleanup_cblock_orphans._delete`): сбой строки оставляет
     файл целым и пишется в журнал — лучше сирота, чем строка библиотеки на несуществующий файл.
@@ -179,7 +182,8 @@ def delete_stored_image(file_ref: dict) -> None:
     обрабатывает ошибку, его транзакция уже оборвана, и `atomic()` бросает на входе."""
     path = file_ref.get("path")
     if not path:
-        return
+        return False
+    from apps.core import media_registry
     from apps.core.models import MediaAsset
 
     file_gone = False
@@ -187,13 +191,16 @@ def delete_stored_image(file_ref: dict) -> None:
         with transaction.atomic():
             try:
                 with transaction.atomic():
+                    if media_registry.is_path_used(path):
+                        logger.info("media registry: file %s still in use, kept", path)
+                        return False
                     MediaAsset.objects.filter(path=path).delete()
             except Exception as exc:  # noqa: BLE001 — причина в журнале, файл остаётся
                 if not _no_registry_here(exc):
                     logger.exception(
                         "media registry: row not deleted, file %s kept (%s)", path, _schema_name()
                     )
-                    return
+                    return False
             if default_storage.exists(path):
                 default_storage.delete(path)
             file_gone = True
@@ -208,6 +215,7 @@ def delete_stored_image(file_ref: dict) -> None:
             logger.exception(
                 "media registry: no transaction, file %s kept (%s)", path, _schema_name()
             )
+    return file_gone
 
 
 def delete_after_commit(file_ref: dict) -> None:
