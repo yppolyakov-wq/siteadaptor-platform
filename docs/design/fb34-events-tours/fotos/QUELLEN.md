@@ -18,5 +18,5 @@
 | `e-panorama` | File:Hiking in the Dolomites (Unsplash).jpg | Joshua Earle | E |
 | `dolomiten-abend` | File:Countryside by the mountains in Schlern (Unsplash).jpg | Carl Cerstrand | тема «Motorradreisen» |
 | `f-tulpen` | File:Tulip Field (Unsplash).jpg | Peter Kasprzyk | F |
-| `b-picknick` | File:Picnic (Unsplash).jpg | Daiga Ellaby | B |
+| `b-picknick` | File:Picnic (Unsplash).jpg | Daiga Ellaby (логотип на кружке закрашен) | B |
 | `e-gruppe` | File:Hikers at peak (Unsplash).jpg | Mathias Jensen | E |
