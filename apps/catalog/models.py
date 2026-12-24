@@ -355,6 +355,8 @@ class Product(SoftDeleteMixin, I18nMixin, OwnStructureMixin):
     # категории); переводы — тем же оверлеем. `db_default` — строки старых контейнеров.
     facts = models.TextField(blank=True, default="", db_default="")
     facts_i18n = models.JSONField(default=dict, db_default={}, blank=True)
+    # FB-34 D6: скидка от количества — [{"n": 4, "pct": 10}]; читать через `quantity_price.tiers`.
+    quantity_discounts = models.JSONField(default=list, db_default=[], blank=True)
 
     metadata = models.JSONField(default=dict, blank=True)
 
@@ -579,6 +581,20 @@ class Product(SoftDeleteMixin, I18nMixin, OwnStructureMixin):
             if value.strip():
                 tiles.append({"value": value.strip(), "text": text.strip()})
         return tiles[: self.FACTS_MAX]
+
+    @property
+    def quantity_offers(self) -> list[dict]:
+        """FB-34 D6: ступени для страницы товара — [{label, price}]; у разных цен вариантов
+        цены штуки нет: какая подойдёт, решает выбор."""
+        from . import quantity_price
+
+        return [
+            {
+                "label": quantity_price.label(t),
+                "price": None if self.has_variants else quantity_price.reduced(self.base_price, t),
+            }
+            for t in quantity_price.tiers(self)
+        ]
 
     @property
     def price_varies(self) -> bool:

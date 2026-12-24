@@ -42057,3 +42057,15 @@ msgstr "The items of the collection have changed – please reload."
 #: apps/catalog/forms.py
 msgid "Je Zeile: Zahl, Strich, kurzer Text – höchstens 120 Zeichen."
 msgstr "Per line: number, bar, short text – at most 120 characters."
+
+#: apps/catalog/forms.py
+msgid "Mengenrabatt"
+msgstr "Quantity discount"
+
+#: apps/catalog/forms.py
+msgid "Je Zeile: Stückzahl, Strich, Rabatt in Prozent – z. B. „4 | 10“ heißt: ab 4 Stück 10 Prozent. Varianten zählen zusammen. Läuft eine Aktion, gilt der bessere Preis."
+msgstr "Per line: quantity, bar, discount in percent – e.g. “4 | 10” means 10 percent from 4 items. Variants count together. If a promotion is running, the better price applies."
+
+#: apps/catalog/forms.py
+msgid "Bitte je Zeile „Stückzahl | Prozent“ angeben: ab 2 Stück, höchstens drei Zeilen, der Rabatt steigt mit der Menge."
+msgstr "Please enter “quantity | percent” per line: from 2 items, at most three lines, the discount grows with the quantity."

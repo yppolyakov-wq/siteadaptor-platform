@@ -121,36 +121,6 @@ def _add_gift(order, subtotal):
         return None
 
 
-def _apply_quantity_deals(norm, line_promos, claim_totals):
-    """KA-12 PR-3: разбить позиции с условной акцией на подстроки (см. create_order).
-    → (строки, акции строк, номер исходной позиции у каждой строки)."""
-    from apps.promotions.quantity_deals import best_split, deal_map
-
-    deals = deal_map({p.pk for i, (p, _v, _q, _o) in enumerate(norm) if i not in line_promos})
-    if not deals:
-        return norm, line_promos, list(range(len(norm)))
-    expanded, new_promos, origin = [], {}, []
-    for idx, (product, variant, qty, options) in enumerate(norm):
-        found = (
-            None if idx in line_promos else best_split(deals.get(product.pk), product, variant, qty)
-        )
-        if found is None:
-            if idx in line_promos:
-                new_promos[len(expanded)] = line_promos[idx]
-            expanded.append((product, variant, qty, options))
-            origin.append(idx)
-            continue
-        promo, parts = found
-        for units, price, discounted in parts:
-            if discounted:
-                new_promos[len(expanded)] = (promo, price)
-                prev = claim_totals.get(promo.pk)
-                claim_totals[promo.pk] = (promo, (prev[1] if prev else 0) + units)
-            expanded.append((product, variant, units, options))
-            origin.append(idx)
-    return expanded, new_promos, origin
-
-
 class BadInscription(OutOfStock):
     """FB-34.14: надпись не подходит товару (владелец убрал её или уменьшил длину)."""
 
@@ -345,6 +315,17 @@ def _promo_title(promo) -> str:
     return str(title)[:200]
 
 
+def _tier_label(tier) -> str:
+    """FB-34 D6: причина скидки снимком — по-немецки, как название акции."""
+    from django.conf import settings
+    from django.utils import translation
+
+    from apps.catalog import quantity_price
+
+    with translation.override(settings.LANGUAGE_CODE):
+        return quantity_price.label(tier)
+
+
 @transaction.atomic
 def create_order(
     *,
@@ -467,42 +448,49 @@ def create_order(
     # {"promo": id} едет в OrderItem.modifiers — возврат лимита при отмене
     # (_restore_promo_limits) и аналитика (deal_counts) читают его без правок.
     # custom_lines не трогаем (promotions.purchase кладёт маркер сам).
-    line_promos: dict[int, tuple] = {}
+    line_discounts: dict[int, tuple] = {}  # строка → (акция или None, ступень, цена базы)
     if apply_promotions and norm:
-        from apps.promotions.price_layer import (
-            claim_units,
-            product_promo_map,
-            promo_line_price,
-        )
+        from apps.promotions.line_price import line_price, product_units
+        from apps.promotions.price_layer import claim_units, product_promo_map, promo_line_price
+        from apps.promotions.quantity_deals import deal_map
 
         promo_by_product = product_promo_map({p.pk for p, _v, _q, _o in norm})
+        # KA-12 PR-3: количественные акции («3 für 2», «2. Stück −50 %», «ab 3 Stück») делят
+        # позицию на подстроки. Цену выбирает одна функция с корзиной — `line_price`
+        # (FB-34 D6: выгоднейшая из акции и скидки товара от количества, не складываем).
+        # Лимит кампании — скидочными штуками; склад — по сумме подстрок.
+        deals = deal_map({p.pk for p, _v, _q, _o in norm})
+        units = product_units((p, q) for p, _v, q, _o in norm)
         claim_totals: dict = {}
-        for idx, (product, variant, qty, _options) in enumerate(norm):
-            promo = promo_by_product.get(product.pk)
+        expanded, split_texts = [], []
+        for (product, variant, qty, options), text in zip(norm, texts, strict=True):
+            ln = line_price(
+                product,
+                variant,
+                qty,
+                units=units[product.pk],
+                promo=promo_by_product.get(product.pk),
+                deals=deals.get(product.pk),
+            )
             # SF-10: вызывающий показал цену акции `expected` (корзина), а к этой
             # транзакции акция ушла с витрины (последнюю штуку купили) — не продаём
-            # молча по полной цене, а отдаём «лимит исчерпан», как claim_units.
+            # молча дороже, а отдаём «лимит исчерпан», как claim_units.
             expected = (expected_promos or {}).get(product.pk)
-            if (
-                expected is not None
-                and (promo is None or promo.pk != expected.pk)
-                and promo_line_price(expected, product, variant) is not None
-            ):
-                from apps.promotions.services import OutOfStock as PromoSoldOut
+            if expected is not None and (ln.promo is None or ln.promo.pk != expected.pk):
+                shown = promo_line_price(expected, product, variant)
+                if shown is not None and ln.total > Decimal(str(shown)) * qty:
+                    from apps.promotions.services import OutOfStock as PromoSoldOut
 
-                raise PromoSoldOut()
-            promo_base = promo_line_price(promo, product, variant)
-            if promo_base is None:
-                continue
-            line_promos[idx] = (promo, Decimal(str(promo_base)))
-            prev = claim_totals.get(promo.pk)
-            claim_totals[promo.pk] = (promo, (prev[1] if prev else 0) + qty)
-        # KA-12 PR-3: количественные акции («3 für 2», «2. Stück −50 %», «ab 3 Stück»)
-        # делят позицию на подстроки ТОЙ ЖЕ функцией, что корзина (показано = списано).
-        # Обычная акция (новая цена) сильнее условной — не суммируем. Лимит кампании —
-        # скидочными штуками; склад — по сумме подстрок (одна строка товара на подстроку).
-        norm, line_promos, origin = _apply_quantity_deals(norm, line_promos, claim_totals)
-        texts = [texts[i] for i in origin]
+                    raise PromoSoldOut()
+            for count, price, discounted in ln.parts:
+                if discounted:
+                    line_discounts[len(expanded)] = (ln.promo, ln.tier, price)
+                    if ln.promo is not None:
+                        prev = claim_totals.get(ln.promo.pk)
+                        claim_totals[ln.promo.pk] = (ln.promo, (prev[1] if prev else 0) + count)
+                expanded.append((product, variant, count, options))
+                split_texts.append(text)
+        norm, texts = expanded, split_texts
         # KA-12 PR-5: «nur Neukunden» / «einmal pro Kunde» — до списания лимита.
         if source_channel not in ("quote", "offer"):
             from apps.promotions import eligibility
@@ -597,10 +585,10 @@ def create_order(
         # A4b: надбавки модификаторов входят в unit_price; снимок — отдельно.
         deltas = sum((Decimal(str(o.price_delta)) for o in options), Decimal("0"))
         # SF-4b: применимая акция заменяет БАЗУ строки (дельты опций — поверх).
-        line_promo = line_promos.get(idx)
+        line_promo, tier, line_base = line_discounts.get(idx, (None, None, None))
         list_price = None
-        if line_promo is not None:
-            unit_price = line_promo[1] + deltas
+        if line_base is not None:
+            unit_price = line_base + deltas
             # SH-22: листовая цена той же строки (база каталога + те же опции) —
             # снимком, иначе показать выгоду позже нечем: цены акции живые.
             list_price = Decimal(str(base)) + deltas
@@ -621,7 +609,7 @@ def create_order(
         if line_promo is not None:
             # тот же dict-элемент, что кладёт promotions.services.purchase —
             # modifiers__contains матчит частично, возврат/аналитика едины.
-            modifiers.append({"promo": str(line_promo[0].pk), "label": "Aktion"})
+            modifiers.append({"promo": str(line_promo.pk), "label": "Aktion"})
         label = variant.label if variant is not None else ""
         title = f"{product} · {label}" if label else str(product)
         item = OrderItem.objects.create(
@@ -643,10 +631,10 @@ def create_order(
             cost_price=(variant.cost_value if variant is not None else product.cost_price),
             # SH-22: снимок скидки акции (листовая цена + кампания + её название).
             list_price=list_price,
-            promotion=(line_promo[0] if line_promo is not None else None),
-            promo_label=(_promo_title(line_promo[0]) if line_promo is not None else ""),
+            promotion=line_promo,
+            promo_label=_tier_label(tier) if tier else _promo_title(line_promo),
         )
-        if line_promo is not None:
+        if line_base is not None:
             promo_total += unit_price * qty
         # U-D3: залогировать списание в склад-леджер (append-only, в той же atomic
         # create_order, что и декремент _reserve_stock). Только учитываемый остаток

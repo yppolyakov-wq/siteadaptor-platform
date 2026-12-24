@@ -336,6 +336,15 @@ class OrderItem(TimestampedModel):
         return Decimal(str(base)) * self.qty
 
     @property
+    def is_quantity_discount(self) -> bool:
+        """FB-34 D6: скидка товара от количества, а не акция — слово «Aktion» не печатаем."""
+        return bool(
+            self.promo_label
+            and not self.promotion_id
+            and not any(isinstance(m, dict) and m.get("promo") for m in self.modifiers or [])
+        )
+
+    @property
     def promo_name(self) -> str:
         """Название акции для показа: снимок → живая кампания → пусто."""
         if self.promo_label:

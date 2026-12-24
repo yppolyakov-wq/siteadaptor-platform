@@ -6,7 +6,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ("catalog", "0051_fb34_12_order_lead_days"),
+        ("catalog", "0052_fb34_12_order_lead_days"),
     ]
 
     operations = [
