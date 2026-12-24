@@ -281,6 +281,8 @@ class OrderItem(TimestampedModel):
     # Снимок выбранных модификаторов/Extras (A4b): [{"label","delta"}]. Надбавка
     # уже включена в unit_price; список — для отображения в заказе/письмах.
     modifiers = models.JSONField(default=list, blank=True)
+    # FB-34.14: надпись покупателя к позиции — снимок (`apps/orders/inscription.py`)
+    inscription = models.CharField(max_length=80, blank=True, default="", db_default="")
 
     class Meta:
         ordering = ["created_at"]

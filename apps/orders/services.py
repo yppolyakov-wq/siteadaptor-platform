@@ -17,6 +17,7 @@ from django.db import transaction
 from apps.inventory.services import record_movement
 from apps.promotions.models import Customer
 
+from . import inscription
 from .models import Order, OrderItem
 
 logger = logging.getLogger(__name__)
@@ -121,13 +122,14 @@ def _add_gift(order, subtotal):
 
 
 def _apply_quantity_deals(norm, line_promos, claim_totals):
-    """KA-12 PR-3: разбить позиции с условной акцией на подстроки (см. create_order)."""
+    """KA-12 PR-3: разбить позиции с условной акцией на подстроки (см. create_order).
+    → (строки, акции строк, номер исходной позиции у каждой строки)."""
     from apps.promotions.quantity_deals import best_split, deal_map
 
     deals = deal_map({p.pk for i, (p, _v, _q, _o) in enumerate(norm) if i not in line_promos})
     if not deals:
-        return norm, line_promos
-    expanded, new_promos = [], {}
+        return norm, line_promos, list(range(len(norm)))
+    expanded, new_promos, origin = [], {}, []
     for idx, (product, variant, qty, options) in enumerate(norm):
         found = (
             None if idx in line_promos else best_split(deals.get(product.pk), product, variant, qty)
@@ -136,6 +138,7 @@ def _apply_quantity_deals(norm, line_promos, claim_totals):
             if idx in line_promos:
                 new_promos[len(expanded)] = line_promos[idx]
             expanded.append((product, variant, qty, options))
+            origin.append(idx)
             continue
         promo, parts = found
         for units, price, discounted in parts:
@@ -144,7 +147,16 @@ def _apply_quantity_deals(norm, line_promos, claim_totals):
                 prev = claim_totals.get(promo.pk)
                 claim_totals[promo.pk] = (promo, (prev[1] if prev else 0) + units)
             expanded.append((product, variant, units, options))
-    return expanded, new_promos
+            origin.append(idx)
+    return expanded, new_promos, origin
+
+
+class BadInscription(OutOfStock):
+    """FB-34.14: надпись не подходит товару (владелец убрал её или уменьшил длину)."""
+
+    def __init__(self, title="", limit=0):
+        super().__init__(title=title, available=0)
+        self.text_limit = limit
 
 
 def _check_menu_days(norm, pickup_slot):
@@ -370,7 +382,7 @@ def create_order(
     """Создать заказ из позиций со снимками цены/названия.
 
     items — кортежи (product, qty) ИЛИ (product, variant, qty) ИЛИ
-    (product, variant, qty, options); variant=None = товар без вариантов,
+    (product, variant, qty, options[, надпись]); variant=None = товар без вариантов,
     options — список ModifierOption (A4b, надбавка к цене позиции). Для доставки
     (fulfillment=delivery) total включает shipping_cents. Бросает EmptyOrder без
     позиций и ValueError при qty < 1.
@@ -392,15 +404,18 @@ def create_order(
 
         tenant = getattr(connection, "tenant", None)
         readiness.require_sell(tenant, readiness.goods_direction(tenant))
-    norm = []
+    norm, texts = [], []  # надписи — рядом: `norm` расходится по проверкам четвёрками
     for item in items:
-        if len(item) == 4:
-            product, variant, qty, options = item
+        texts.append(inscription.clean(item[4]) if len(item) == 5 else "")
+        if len(item) >= 4:
+            product, variant, qty, options = item[:4]
         elif len(item) == 3:
             product, variant, qty, options = item[0], item[1], item[2], []
         else:
             product, variant, qty, options = item[0], None, item[1], []
         norm.append((product, variant, int(qty), list(options)))
+        if (limit := inscription.problem(product, texts[-1])) is not None:
+            raise BadInscription(title=str(product), limit=limit)
     # Комбо-набор (A4): (combo, [options], qty). Снимок состава — в modifiers.
     combo_norm = [(c, list(opts), int(q)) for c, opts, q in combos]
     custom_norm = []
@@ -486,7 +501,8 @@ def create_order(
         # делят позицию на подстроки ТОЙ ЖЕ функцией, что корзина (показано = списано).
         # Обычная акция (новая цена) сильнее условной — не суммируем. Лимит кампании —
         # скидочными штуками; склад — по сумме подстрок (одна строка товара на подстроку).
-        norm, line_promos = _apply_quantity_deals(norm, line_promos, claim_totals)
+        norm, line_promos, origin = _apply_quantity_deals(norm, line_promos, claim_totals)
+        texts = [texts[i] for i in origin]
         # KA-12 PR-5: «nur Neukunden» / «einmal pro Kunde» — до списания лимита.
         if source_channel not in ("quote", "offer"):
             from apps.promotions import eligibility
@@ -619,6 +635,7 @@ def create_order(
             unit_price=unit_price,
             title_snapshot=title[:200],
             modifiers=modifiers,
+            inscription=texts[idx],
             # SH-4: снимок ставки НДС товара (документ не переписывается, если
             # ставку в каталоге потом поменяли).
             vat_rate=product.vat_rate,

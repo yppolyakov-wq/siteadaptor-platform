@@ -303,6 +303,8 @@ class Product(SoftDeleteMixin, I18nMixin, OwnStructureMixin):
     # расчёт — `apps/orders/preorder.py`.
     order_lead_days = models.PositiveSmallIntegerField(default=0, db_default=0)
     order_ahead_days = models.PositiveSmallIntegerField(null=True, blank=True)
+    # FB-34.14: сколько знаков может быть в надписи покупателя («Alles Gute» на торте); 0 — нет
+    inscription_max = models.PositiveSmallIntegerField(default=0, db_default=0)
     # T-8.27: адрес позиции на сайте владельца (импорт с сайта). У визитки «eintrag»
     # листинг каталога города ведёт сюда; иначе — справка «Original».
     external_url = models.URLField(max_length=500, blank=True, default="")

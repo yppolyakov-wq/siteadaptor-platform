@@ -118,11 +118,11 @@ main-колонка + правая колонка «Preis & Bestand»/«Kategori
       </div>
       {% comment %}FB-33 M6c4 (§9.3), M6c4.1 (решение 32): строка «Seite im Shop» внизу «Basics», как у услуги, номера и события (только у сохранённого товара, Y-21); структуру форма не пишет.{% endcomment %}
       {% comment %}FB-34.12: срок заказа — свёрнутым блоком у всех товаров (решение владельца 2026-12-24); сентинел: форма без блока срок не стирает.{% endcomment %}
-      <details class="border-t border-gray-100 pt-3" data-preorder{% if form.instance.order_lead_days or form.instance.order_ahead_days or form.order_lead_days.errors or form.order_ahead_days.errors %} open{% endif %}>
+      <details class="border-t border-gray-100 pt-3" data-preorder{% if form.instance.inscription_max or form.inscription_max.errors or form.instance.order_lead_days or form.instance.order_ahead_days or form.order_lead_days.errors or form.order_ahead_days.errors %} open{% endif %}>
         <summary class="cursor-pointer text-sm font-medium min-h-[24px]">{% trans "Vorbestellung" %}</summary>
         <input type="hidden" name="preorder_present" value="1">
         <div class="grid sm:grid-cols-2 gap-3 mt-3">
-          {% for field in form %}{% if field.name == 'order_lead_days' or field.name == 'order_ahead_days' %}{% include "catalog/_pf_field.html" %}{% endif %}{% endfor %}
+          {% for field in form %}{% if field.name == 'order_lead_days' or field.name == 'order_ahead_days' or field.name == 'inscription_max' %}{% include "catalog/_pf_field.html" %}{% endif %}{% endfor %}
         </div>
         {% if preorder_no_hours %}<p class="text-sm text-amber-800 mt-2">{% trans "Ohne Öffnungszeiten gibt es keine Abholtage — bitte zuerst die Öffnungszeiten eintragen." %} <a href="{% url 'settings' %}#sec-zeiten" class="underline">{% trans "Öffnungszeiten des Betriebs" %}</a></p>{% endif %}
       </details>

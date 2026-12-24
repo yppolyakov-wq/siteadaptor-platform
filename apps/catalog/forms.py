@@ -13,6 +13,7 @@ from apps.core import card_forms
 from apps.core.archetypes import FOOD_BUSINESS_TYPES
 from apps.core.form_fields import MoneyField
 from apps.core.i18n_input import DynamicI18nFormMixin, OverlayI18nFormMixin
+from apps.orders.inscription import MAX_LENGTH as INSCRIPTION_LENGTH
 from apps.orders.preorder import MAX_AHEAD_DAYS, MAX_LEAD_DAYS
 
 from .food import ADDITIVES, ALLERGENS, COURSES, DIETS
@@ -333,6 +334,17 @@ class ProductForm(OverlayI18nFormMixin, DynamicI18nFormMixin, forms.ModelForm):
         widget=forms.TextInput(attrs={"inputmode": "numeric"}),
         help_text=_("Der späteste Abholtag, gezählt ab heute. Leer = wie im Geschäft eingestellt."),
     )
+    # FB-34.14: надпись покупателя — тот же блок и тот же сентинел
+    inscription_max = forms.IntegerField(
+        label=_("Aufschrift: höchstens … Zeichen"),
+        required=False,
+        min_value=0,
+        max_value=INSCRIPTION_LENGTH,
+        widget=forms.TextInput(attrs={"inputmode": "numeric"}),
+        help_text=_(
+            "Z. B. für Torten: Der Kunde schreibt den Text bei der Bestellung dazu. Höchstens 80, leer = ohne Aufschrift."
+        ),
+    )
 
     class Meta:
         model = Product
@@ -544,6 +556,7 @@ class ProductForm(OverlayI18nFormMixin, DynamicI18nFormMixin, forms.ModelForm):
         )
         self.fields["order_lead_days"].initial = self.instance.order_lead_days or None
         self.fields["order_ahead_days"].initial = self.instance.order_ahead_days
+        self.fields["inscription_max"].initial = self.instance.inscription_max or None
         if self.instance and self.instance.pk:
             self.fields["allergens"].initial = list(self.instance.allergens or [])
             self.fields["additives"].initial = list(self.instance.additives or [])
@@ -581,6 +594,7 @@ class ProductForm(OverlayI18nFormMixin, DynamicI18nFormMixin, forms.ModelForm):
                 "available_weekdays",
                 "order_lead_days",
                 "order_ahead_days",
+                "inscription_max",
                 "origin",
                 "ingredients",
                 "material",
@@ -697,6 +711,7 @@ class ProductForm(OverlayI18nFormMixin, DynamicI18nFormMixin, forms.ModelForm):
         if "preorder_present" in self.data:
             product.order_lead_days = self.cleaned_data.get("order_lead_days") or 0
             product.order_ahead_days = self.cleaned_data.get("order_ahead_days")
+            product.inscription_max = self.cleaned_data.get("inscription_max") or 0
         if commit:
             product.save()
         return product

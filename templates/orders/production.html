@@ -36,7 +36,7 @@
     <tbody>
       {% for r in rows %}
       <tr>
-        <td data-cell="primary">{{ r.name }}{% if r.variant_label %} <span class="text-gray-500">· {{ r.variant_label }}</span>{% endif %}{% if r.sku %} <span class="text-xs text-gray-400">{{ r.sku }}</span>{% endif %}</td>
+        <td data-cell="primary">{{ r.name }}{% if r.variant_label %} <span class="text-gray-500">· {{ r.variant_label }}</span>{% endif %}{% if r.sku %} <span class="text-xs text-gray-400">{{ r.sku }}</span>{% endif %}{% if r.texts %}<ul class="mt-1 space-y-0.5 text-sm font-normal" data-inscriptions aria-label="{% trans 'Aufschrift' %}">{% for t in r.texts %}<li style="overflow-wrap: anywhere;">{{ t.qty }}× „{{ t.text }}“ <a href="{% url 'orders:order-detail' t.order.pk %}" class="text-xs text-gray-600 underline">{{ t.order.reference_code }}</a>{% if t.done %} <span class="text-xs text-gray-600">({% trans "Fertig" %})</span>{% endif %}</li>{% endfor %}</ul>{% endif %}</td>
         <td class="ui-num text-lg font-bold">{{ r.todo }}</td>
         <td class="ui-num ui-muted">{{ r.done }}</td>
         <td class="ui-num ui-muted">{{ r.orders }}</td>

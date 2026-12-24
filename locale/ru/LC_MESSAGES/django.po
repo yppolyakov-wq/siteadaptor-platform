@@ -42306,6 +42306,49 @@ msgstr "Это есть только: %(days)s."
 msgid "Später: %(n)s – der nächste am %(day)s"
 msgstr "Позже: %(n)s – ближайший %(day)s"
 
+#: apps/catalog/forms.py
+msgid "Aufschrift: höchstens … Zeichen"
+msgstr "Надпись: не больше … знаков"
+
+#: apps/catalog/forms.py
+msgid "Z. B. für Torten: Der Kunde schreibt den Text bei der Bestellung dazu. Höchstens 80, leer = ohne Aufschrift."
+msgstr "Например, для тортов: покупатель пишет текст при заказе. Не больше 80, пусто — без надписи."
+
+#: templates/storefront/_add_to_cart_form.html
+msgid "Aufschrift (optional)"
+msgstr "Надпись (необязательно)"
+
+#: templates/storefront/cart.html
+msgid "Aufschrift"
+msgstr "Надпись"
+
+#: apps/orders/public_views.py
+#, python-format
+msgid "Die Aufschrift ist zu lang: höchstens %(n)s Zeichen."
+msgstr "Надпись слишком длинная: не больше %(n)s знаков."
+
+#: apps/orders/public_views.py
+msgid "Zu viele verschiedene Aufschriften in einem Warenkorb."
+msgstr "Слишком много разных надписей в одной корзине."
+
+#: apps/orders/refusal.py
+#, python-format
+msgid "Die Aufschrift für „%(item)s“ ist zu lang: höchstens %(n)s Zeichen."
+msgstr "Надпись для «%(item)s» слишком длинная: не больше %(n)s знаков."
+
+#: apps/orders/refusal.py
+#, python-format
+msgid "„%(item)s“ gibt es nicht mehr mit Aufschrift."
+msgstr "«%(item)s» больше не делают с надписью."
+
+#: apps/orders/refusal.py
+msgid "Bitte entfernen Sie den Artikel und legen Sie ihn neu in den Warenkorb."
+msgstr "Удалите товар и положите его в корзину заново."
+
+#: templates/storefront/sections/_block_week_plan.html
+msgid "Wochenplan: In dieser Kategorie gibt es nichts zu zeigen — bitte eine andere wählen."
+msgstr "План недели: в этой категории показывать нечего — выберите другую."
+
 #. FB-34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-fb34"
 msgstr "fb33-stack-anchor-fb34"

@@ -42026,6 +42026,49 @@ msgstr "Bu yalnızca şu günlerde var: %(days)s."
 msgid "Später: %(n)s – der nächste am %(day)s"
 msgstr "Daha sonra: %(n)s – sıradaki %(day)s"
 
+#: apps/catalog/forms.py
+msgid "Aufschrift: höchstens … Zeichen"
+msgstr "Yazı: en fazla … karakter"
+
+#: apps/catalog/forms.py
+msgid "Z. B. für Torten: Der Kunde schreibt den Text bei der Bestellung dazu. Höchstens 80, leer = ohne Aufschrift."
+msgstr "Örneğin pastalar için: müşteri metni sipariş verirken yazar. En fazla 80, boş = yazı yok."
+
+#: templates/storefront/_add_to_cart_form.html
+msgid "Aufschrift (optional)"
+msgstr "Yazı (isteğe bağlı)"
+
+#: templates/storefront/cart.html
+msgid "Aufschrift"
+msgstr "Yazı"
+
+#: apps/orders/public_views.py
+#, python-format
+msgid "Die Aufschrift ist zu lang: höchstens %(n)s Zeichen."
+msgstr "Yazı çok uzun: en fazla %(n)s karakter."
+
+#: apps/orders/public_views.py
+msgid "Zu viele verschiedene Aufschriften in einem Warenkorb."
+msgstr "Bir sepette çok fazla farklı yazı var."
+
+#: apps/orders/refusal.py
+#, python-format
+msgid "Die Aufschrift für „%(item)s“ ist zu lang: höchstens %(n)s Zeichen."
+msgstr "“%(item)s” için yazı çok uzun: en fazla %(n)s karakter."
+
+#: apps/orders/refusal.py
+#, python-format
+msgid "„%(item)s“ gibt es nicht mehr mit Aufschrift."
+msgstr "“%(item)s” artık yazılı olarak sunulmuyor."
+
+#: apps/orders/refusal.py
+msgid "Bitte entfernen Sie den Artikel und legen Sie ihn neu in den Warenkorb."
+msgstr "Lütfen ürünü kaldırıp sepete yeniden ekleyin."
+
+#: templates/storefront/sections/_block_week_plan.html
+msgid "Wochenplan: In dieser Kategorie gibt es nichts zu zeigen — bitte eine andere wählen."
+msgstr "Haftalık plan: bu kategoride gösterilecek bir şey yok — lütfen başka birini seçin."
+
 #. FB-34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-fb34"
 msgstr "fb33-stack-anchor-fb34"

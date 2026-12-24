@@ -39,7 +39,7 @@ DL-19: `storefront_card_style` ниже — ДЕЙСТВУЮЩАЯ форма э
     </div>
   </a>
   {% if storefront_quick_add and p.in_stock and p.primary_action != "request" %}
-    {% if p.has_variants or p.has_modifiers %}
+    {% if p.has_variants or p.has_modifiers or p.inscription_max %}
       <button type="button" data-quick-url="{% url 'storefront-quick-add' p.pk %}"
               class="js-add-btn shrink-0 w-10 h-10 rounded-full bg-white ring-1 ring-gray-200 shadow hover:bg-gray-50 active:scale-90 transition flex items-center justify-center"
               style="color: var(--accent);" aria-label="{% trans 'Choose options' %}" title="{% trans 'Choose options' %}">
@@ -97,7 +97,7 @@ DL-19: `storefront_card_style` ниже — ДЕЙСТВУЮЩАЯ форма э
     </div>
   </a>
   {% if storefront_quick_add and p.in_stock and p.primary_action != "request" %}
-    {% if p.has_variants or p.has_modifiers %}
+    {% if p.has_variants or p.has_modifiers or p.inscription_max %}
       <button type="button" data-quick-url="{% url 'storefront-quick-add' p.pk %}"
               class="js-add-btn absolute bottom-3 right-3 z-10 w-10 h-10 rounded-full bg-white ring-1 ring-gray-200 shadow hover:bg-gray-50 active:scale-90 transition flex items-center justify-center"
               style="color: var(--accent);" aria-label="{% trans 'Choose options' %}" title="{% trans 'Choose options' %}">
@@ -193,7 +193,7 @@ DL-19: `storefront_card_style` ниже — ДЕЙСТВУЮЩАЯ форма э
       {% endif %}
     </div>
     {% if storefront_quick_add and p.in_stock and p.primary_action != "request" %}
-      {% if p.has_variants or p.has_modifiers %}
+      {% if p.has_variants or p.has_modifiers or p.inscription_max %}
         <button type="button" data-quick-url="{% url 'storefront-quick-add' p.pk %}"
                 class="js-add-btn shrink-0 {{ btn_size }} rounded-full bg-white ring-1 ring-gray-200 shadow hover:bg-gray-50 active:scale-90 transition flex items-center justify-center"
                 style="color: var(--accent);" {% if storefront_card_style == "nur_text" %}aria-label="{% trans 'Choose options' %}: {{ p }}"{% else %}aria-label="{% trans 'Choose options' %}" title="{% trans 'Choose options' %}"{% endif %}>

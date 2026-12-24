@@ -21,7 +21,7 @@ from apps.catalog.combos import combo_labels
 from apps.core import closures, page_settings, ratelimit, readiness
 from apps.core.storefront_state import orders_active
 
-from . import delivery_choice, pickup_slots, preorder, refusal, shipping
+from . import delivery_choice, inscription, pickup_slots, preorder, refusal, shipping
 from . import payments as order_payments
 from .models import Offer, Order
 from .services import EmptyOrder, OutOfStock, create_order
@@ -75,19 +75,25 @@ def _split_key(key):
     return pid, vid, opt_ids
 
 
-def _cart_key(product, variant, options) -> str:
-    """«pid:vid» или «pid:vid:o1-o2» — разные наборы Extras = разные позиции.
+def _cart_key(product, variant, options, text="") -> str:
+    """«pid:vid» или «pid:vid:o1-o2» — разные наборы Extras = разные позиции; четвёртый
+    сегмент — надпись (FB-34.14): торты с разным текстом — разные позиции.
 
     Без опций третий сегмент не добавляем (совместимость со старыми ключами).
     """
     base = f"{product.pk}:{variant.pk if variant else ''}"
-    if not options:
-        return base
-    return base + ":" + ",".join(sorted(str(o.pk) for o in options))
+    if options or text:
+        base += ":" + ",".join(sorted(str(o.pk) for o in options))
+    return f"{base}:{inscription.pack(text)}" if text else base
 
 
 def _cart_items(request):
-    """[(product, variant|None, [options], qty), …]; мёртвые позиции отбрасываем.
+    """[(product, variant|None, [options], qty), …] — позиции корзины без надписей."""
+    return [row[:4] for row in _cart_rows(request)]
+
+
+def _cart_rows(request):
+    """[(product, variant|None, [options], qty, надпись, ключ), …]; мёртвые позиции отбрасываем.
 
     Ключ корзины — «pid:vid:o1-o2» (vid пустой = без варианта; третий сегмент —
     выбранные опции модификаторов, A4b). Старые ключи «pid»/«pid:vid» читаются.
@@ -96,19 +102,19 @@ def _cart_items(request):
     from apps.catalog.modifiers import options_from_ids
 
     cart = _cart(request)
-    parsed = [(*_split_key(key), qty) for key, qty in cart.items()]
+    parsed = [(*_split_key(key), qty, key) for key, qty in cart.items()]
     products = {
         str(p.pk): p
         for p in Product.objects.filter(
-            pk__in={pid for pid, _v, _o, _q in parsed}, is_active=True
+            pk__in={row[0] for row in parsed}, is_active=True
         ).prefetch_related("modifier_groups__options")
     }
-    variant_ids = {vid for _p, vid, _o, _q in parsed if vid}
+    variant_ids = {row[1] for row in parsed if row[1]}
     variants = {
         str(v.pk): v for v in ProductVariant.objects.filter(pk__in=variant_ids, is_active=True)
     }
     items = []
-    for pid, vid, opt_ids, qty in parsed:
+    for pid, vid, opt_ids, qty, key in parsed:
         product = products.get(pid)
         if product is None:
             continue
@@ -116,7 +122,9 @@ def _cart_items(request):
         if vid and (variant is None or variant.product_id != product.pk):
             continue  # вариант исчез/чужой — позицию отбрасываем
         options = options_from_ids(product, opt_ids) if opt_ids else []
-        items.append((product, variant, options, qty))
+        packed = key.split(":", 3)[3:]
+        text = inscription.unpack(packed[0]) if packed else ""
+        items.append((product, variant, options, qty, text, key))
     return items
 
 
@@ -681,6 +689,8 @@ def reorder(request, code):
         if item.product_id is None:  # комбо-позиция — пропускаем
             continue
         key = f"{item.product_id}:{item.variant_id or ''}"
+        if item.inscription:  # видна в корзине; уже не разрешена — касса скажет словами
+            key += f"::{inscription.pack(item.inscription)}"
         cart[key] = min(cart.get(key, 0) + item.qty, MAX_QTY)
         added += 1
     request.session[CART_SESSION_KEY] = cart
@@ -817,8 +827,19 @@ def cart_add(request):
         qty = max(1, min(int(request.POST.get("qty", "1")), MAX_QTY))
     except (TypeError, ValueError):
         qty = 1
-    key = _cart_key(product, variant, options)
+    # FB-34.14: товару без надписи текст не нужен — подставленное поле не читаем
+    text = inscription.clean(request.POST.get("inscription")) if product.inscription_max else ""
+    if limit := inscription.problem(product, text):
+        return _add_error(
+            request,
+            _("Die Aufschrift ist zu lang: höchstens %(n)s Zeichen.") % {"n": limit},
+            product_pk=product.pk,
+        )
+    key = _cart_key(product, variant, options, text)
     cart = _cart(request)
+    texts = sum(1 for k in cart if k.count(":") > 2)
+    if text and key not in cart and texts >= inscription.MAX_LINES:
+        return _add_error(request, _("Zu viele verschiedene Aufschriften in einem Warenkorb."))
     cart[key] = min(cart.get(key, 0) + qty, MAX_QTY)
     request.session[CART_SESSION_KEY] = cart
     _remember_attribution(request)
@@ -886,11 +907,12 @@ def cart_view(request):
     _require_orders_active(request)
     from decimal import Decimal
 
-    items = _cart_items(request)
+    cart_rows = _cart_rows(request)
+    items = [row[:4] for row in cart_rows]
     pmap = _cart_promo_map(items)
     deals = _cart_deals(items)  # KA-12 PR-3
     rows = []
-    for product, variant, options, qty in items:
+    for product, variant, options, qty, text, key in cart_rows:
         line_total, deal = _line_total(product, variant, options, qty, pmap, deals)
         rows.append(
             {
@@ -898,7 +920,8 @@ def cart_view(request):
                 "variant": variant,
                 "options": options,
                 "qty": qty,
-                "key": _cart_key(product, variant, options),
+                "key": key,
+                "inscription": text,
                 "unit_price": _line_price(product, variant, options, promo_map=pmap),
                 "line_total": line_total,
                 # SF-4b: строка по акции — зачёркнутая база + чип «Aktion» в шаблоне
@@ -1433,7 +1456,7 @@ def checkout(request):
 
     # _cart_items даёт (product, variant, options, qty); create_order ждёт
     # (product, variant, qty, options) — переставляем.
-    order_items = [(p, v, q, o) for p, v, o, q in _cart_items(request)]
+    order_items = [(p, v, q, o, text) for p, v, o, q, text, _key in _cart_rows(request)]
     # SF-4b: класс промо-исключения нужен в except ниже — импорт ДО try (лениво
     # в теле вьюхи против модульных циклов orders ↔ promotions).
     from apps.promotions.eligibility import NOT_ELIGIBLE_MSG, PromoNotEligible

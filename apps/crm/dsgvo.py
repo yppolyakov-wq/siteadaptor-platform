@@ -491,6 +491,12 @@ def erase_customer(customer, tenant=None) -> dict:
             else:
                 count = 0
             stats[label] = count
+        # FB-34.14: надпись на торте — имя и повод праздника; висит на позиции, не на заказе
+        from apps.orders.models import OrderItem
+
+        OrderItem.objects.filter(order__customer=customer).exclude(inscription="").update(
+            inscription=""
+        )
         # KA-12 T-5: участники группы висят на билете, не на клиенте — имена и
         # анкету (вкл. здоровье) удаляем вместе с ответами билета.
         from apps.events.models import TicketParticipant

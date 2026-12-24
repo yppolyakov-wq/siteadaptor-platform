@@ -49,6 +49,17 @@ MSGIDS = (
     "Sortiment nach Wochentagen",
     "Zum ganzen Sortiment",
     "Wochenplan: Noch kein Produkt mit festen Wochentagen — im Produkt unter „Nur an diesen Tagen“ eintragen.",
+    "Wochenplan: In dieser Kategorie gibt es nichts zu zeigen — bitte eine andere wählen.",
+    # 34.14 — надпись к позиции
+    "Aufschrift: höchstens … Zeichen",
+    "Z. B. für Torten: Der Kunde schreibt den Text bei der Bestellung dazu. Höchstens 80, leer = ohne Aufschrift.",
+    "Aufschrift (optional)",
+    "Aufschrift",
+    "Die Aufschrift ist zu lang: höchstens %(n)s Zeichen.",
+    "Zu viele verschiedene Aufschriften in einem Warenkorb.",
+    "Die Aufschrift für „%(item)s“ ist zu lang: höchstens %(n)s Zeichen.",
+    "„%(item)s“ gibt es nicht mehr mit Aufschrift.",
+    "Bitte entfernen Sie den Artikel und legen Sie ihn neu in den Warenkorb.",
 )
 
 

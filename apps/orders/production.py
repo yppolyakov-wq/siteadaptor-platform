@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import datetime
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from django.db.models import Count, Max, Q, Sum
 from django.utils import timezone
@@ -22,6 +22,7 @@ class Row:
     todo: int
     done: int
     orders: int
+    texts: list = field(default_factory=list)  # FB-34.14: надписи — под своим товаром
 
     @property
     def total(self) -> int:
@@ -43,15 +44,28 @@ def production_list(day) -> list[Row]:
     from apps.catalog.models import Combo, Product
 
     start, end = day_bounds(day)
-    agg = (
-        OrderItem.objects.filter(
-            # Полуоткрытый диапазон по локальным полуночам (ревью WR-7): без каста
-            # колонки к дате — индексируемо, и сутки перехода на летнее время верной длины.
-            order__pickup_slot__gte=start,
-            order__pickup_slot__lt=end,
-            order__status__in=OPEN_STATUSES + DONE_STATUSES,
+    lines = OrderItem.objects.filter(
+        # Полуоткрытый диапазон по локальным полуночам (ревью WR-7): без каста
+        # колонки к дате — индексируемо, и сутки перехода на летнее время верной длины.
+        order__pickup_slot__gte=start,
+        order__pickup_slot__lt=end,
+        order__status__in=OPEN_STATUSES + DONE_STATUSES,
+    )
+    texts: dict = {}
+    for item in (
+        lines.exclude(inscription="").select_related("order").order_by("order__pickup_slot")
+    ):
+        key = (item.product_id, item.combo_id, item.variant_label)
+        texts.setdefault(key, []).append(
+            {
+                "qty": item.qty,
+                "text": item.inscription,
+                "order": item.order,
+                "done": item.order.status in DONE_STATUSES,
+            }
         )
-        .values("product_id", "combo_id", "variant_label")
+    agg = (
+        lines.values("product_id", "combo_id", "variant_label")
         .annotate(
             sku=Max("sku"),
             snapshot=Max("title_snapshot"),
@@ -75,6 +89,7 @@ def production_list(day) -> list[Row]:
             todo=a["todo"],
             done=a["done"],
             orders=a["orders"],
+            texts=texts.get((a["product_id"], a["combo_id"], a["variant_label"]), []),
         )
         for a in agg
     ]

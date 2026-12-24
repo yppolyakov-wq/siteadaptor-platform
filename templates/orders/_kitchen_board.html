@@ -21,7 +21,7 @@
         {% for it in o.items.all %}
           <li>
             <span class="font-semibold">{{ it.qty }}×</span> {{ it.title_snapshot }}{% if it.variant_label %} ({{ it.variant_label }}){% endif %}{% if it.sku %} <span class="text-xs text-gray-600">[{{ it.sku }}]</span>{% endif %}
-            {% if it.modifiers_label %}<span class="block text-xs text-gray-500 pl-5">+ {{ it.modifiers_label }}</span>{% endif %}
+            {% if it.modifiers_label %}<span class="block text-xs text-gray-500 pl-5">+ {{ it.modifiers_label }}</span>{% endif %}{% if it.inscription %}<span class="block font-medium pl-5" style="overflow-wrap: anywhere;" data-inscription>{% trans "Aufschrift" %}: „{{ it.inscription }}“</span>{% endif %}
           </li>
         {% endfor %}
       </ul>
