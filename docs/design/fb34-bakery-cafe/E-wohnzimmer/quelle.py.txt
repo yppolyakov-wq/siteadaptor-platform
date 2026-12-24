@@ -151,7 +151,7 @@ karte = head("Karte") + f"""<div style='background:var(--p);padding:28px 0 min(8
 <div class='fl sp' style='margin-top:32px;flex-wrap:wrap;gap:16px'><span><b>Noch keinen Platz im Kopf?</b> Um drei ist es dienstags belebt, ab fünf wieder ruhig.</span><span class='b'>Ecke aussuchen</span></div></div></div><style>.bl{{padding:60px 64px}}@media(max-width:500px){{.bl{{padding:30px 20px;margin:0 -6px;border-radius:32px!important}}.kt{{margin-bottom:-72px!important}}}}</style>""" + FT
 
 
-AB = [("Do", 11, "Jule Petersen liest", "Drei neue Kurzgeschichten, danach Fragen und Wein.", "Am Fenster", "19 Uhr", "6&nbsp;€", "Platz merken"),
+AB = [("Do", 11, "Jule Petersen liest", "Drei neue Kurzgeschichten, danach Fragen und Wein.", "Das ganze Haus", "19 Uhr", "6&nbsp;€", "Platz merken"),
       ("Di", 16, "Strickrunde", "Anfängerinnen und Anfänger willkommen, Nadeln sind da.", "Der große Tisch", "18 Uhr", "frei", "Platz merken"),
       ("Fr", 19, "Spieleabend", "Vierzig Spiele im Schrank. Wer allein kommt, wird verteilt.", "Das ganze Haus", "19 Uhr", "frei", "Platz merken"),
       ("Mi", 24, "Sprachcafé", "Deutsch üben bei Tee, ohne Lehrbuch.", "Der große Tisch", "17 Uhr", "frei", "Platz merken"),
