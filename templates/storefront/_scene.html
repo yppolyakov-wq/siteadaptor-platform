@@ -1,22 +1,25 @@
 {% load i18n siteui attribution %}{% comment %}FB-34 D5: фото с точками на товарах, рядом — список и «alles zusammen». Вход: `scene`
-(`apps/collections/scene.py::build`), `heading`, `text`. Фото — в своих пропорциях: при обрезке точки съехали бы.{% endcomment %}
+(`apps/collections/scene.py::build`), `heading`, `text`; `bare` — без заголовка (страница Lookbook ставит свой);
+`more_url`, `more_n` — ссылка на остальные товары. Фото — в своих пропорциях: при обрезке точки съехали бы.
+Точки — подсказка для мыши и пальца: те же ссылки с ценами стоят в списке, клавиатуре и чтению вслух хватает их.{% endcomment %}
 <div class="grid items-center overflow-hidden rounded-[26px] bg-gray-100 lg:grid-cols-[1.55fr_1fr]" data-scene>
   <div class="relative">
     <img src="{{ scene.photo }}" alt="{{ scene.alt|default:scene.title }}" loading="lazy" class="block h-auto w-full">
-    {% for r in scene.rows %}{% if r.x %}<a href="{{ r.p.get_absolute_url }}" class="group/pt absolute grid h-11 w-11 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-white/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-900" style="left: {{ r.x }}%; top: {{ r.y }}%;" aria-label="{{ r.p }}, {{ r.price|floatformat:2 }} {{ r.p.currency|cursym }}" title="{{ r.p }}" data-scene-point><span class="grid h-7 w-7 place-items-center rounded-full bg-white shadow motion-safe:transition group-hover/pt:scale-110"><span class="h-2.5 w-2.5 rounded-full" style="background: var(--accent, #4f46e5);"></span></span></a>{% endif %}{% endfor %}
+    {% for r in scene.rows %}{% if r.x %}<a href="{{ r.p.get_absolute_url }}" tabindex="-1" aria-hidden="true" class="group/pt absolute grid h-8 w-8 lg:h-11 lg:w-11 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-white/50 hover:z-10" style="left: {{ r.x }}%; top: {{ r.y }}%;" title="{{ r.p }}" data-scene-point><span class="grid h-7 w-7 place-items-center rounded-full bg-white ring-2 ring-gray-900/70 motion-safe:transition group-hover/pt:scale-110"><span class="h-2.5 w-2.5 rounded-full" style="background: var(--accent, #4f46e5);"></span></span></a>{% endif %}{% endfor %}
   </div>
   <div class="min-w-0 p-5 md:p-8 lg:p-10">
-    <h2 class="text-2xl md:text-4xl font-extrabold tracking-tight text-gray-900 break-words hyphens-auto">{{ heading|default:scene.title }}</h2>
-    {% firstof text scene.text as body %}{% if body %}<p class="mt-2 text-gray-600 whitespace-pre-line">{{ body }}</p>{% endif %}
+{% if not bare %}    <h2 class="text-2xl md:text-4xl font-extrabold tracking-tight text-gray-900 break-words hyphens-auto">{{ heading|default:scene.title }}</h2>
+    {% firstof text scene.text as body %}{% if body %}<p class="mt-2 text-gray-600 whitespace-pre-line">{{ body }}</p>{% endif %}{% endif %}
     <ul role="list" class="mt-5 divide-y divide-gray-300 border-t border-gray-300">
       {% for r in scene.rows %}{% with p=r.p %}
       <li class="flex items-center gap-3 py-4">
         {% with img=p.primary_image.url %}{% if img %}<img src="{{ img }}" alt="" loading="lazy" class="h-16 w-16 shrink-0 rounded-xl object-cover">{% endif %}{% endwith %}
         <div class="min-w-0 flex-1">
-          <a href="{{ p.get_absolute_url }}" class="inline-flex min-h-[24px] items-center font-bold leading-snug text-gray-900 hover:underline break-words">{{ p }}</a>
+          <a href="{{ p.get_absolute_url }}" class="inline-block max-w-full py-0.5 hyphens-auto font-bold leading-snug text-gray-900 hover:underline break-words">{{ p }}</a>
           <p class="text-gray-700 tabular-nums">{% if p.price_on_request %}{% include "storefront/_price_request.html" %}{% else %}{% if p.has_variants and p.price_varies %}{% trans "from" %} {% endif %}{% if p.has_variants %}{{ p.price_from|floatformat:2 }}{% else %}{{ r.price|floatformat:2 }}{% endif %} {{ p.currency|cursym }}{% if p.promo_old %} <s class="text-sm text-gray-600"><span class="sr-only">{% trans "statt" %} </span>{{ p.promo_old|floatformat:2 }} {{ p.currency|cursym }}</s>{% endif %}{% endif %}</p>
           {% if not p.has_variants and not p.price_on_request %}{% if p.promo_price is not None %}{% with gp=p.promo.grundpreis %}{% if gp %}<p class="text-sm text-gray-600">{{ gp.0 }} {{ p.currency|cursym }} / {{ gp.1 }}</p>{% endif %}{% endwith %}{% else %}{% with gp=p.grundpreis %}{% if gp %}<p class="text-sm text-gray-600">{{ gp.0 }} {{ p.currency|cursym }} / {{ gp.1 }}</p>{% endif %}{% endwith %}{% endif %}{% endif %}
           {% if p.promo_price is not None and p.promo_lowest is not None %}<p class="text-xs text-gray-600">{% blocktrans with p=p.promo_lowest %}Lowest price in the last 30 days: {{ p }} €{% endblocktrans %}</p>{% endif %}
+          {% if p.allergen_labels %}<p class="text-xs text-gray-600">{% trans 'Allergens' %}: {{ p.allergen_labels|join:', ' }}</p>{% endif %}{% include "storefront/_menu_days_badge.html" %}
           {% if not p.in_stock %}<p class="text-sm text-gray-600">{% trans "sold out" %}</p>{% endif %}
         </div>
         {% if storefront_quick_add and p.in_stock and p.primary_action != "request" %}{% if p.has_variants or p.has_modifiers %}<button type="button" data-quick-url="{% url 'storefront-quick-add' p.pk %}" class="js-add-btn grid h-11 w-11 shrink-0 place-items-center rounded-full text-2xl leading-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-900" style="background: var(--accent); color: var(--accent-ink, #fff);" aria-label="{% trans 'Choose options' %}: {{ p }}">+</button>{% else %}<form method="post" action="{% url 'storefront-cart-add' %}" class="js-add-form shrink-0">{% csrf_token %}{% portal_attribution_fields %}<input type="hidden" name="product" value="{{ p.pk }}"><input type="hidden" name="qty" value="1"><button type="submit" class="js-add-btn grid h-11 w-11 place-items-center rounded-full text-2xl leading-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-900" style="background: var(--accent); color: var(--accent-ink, #fff);" aria-label="{% trans 'Add to cart' %}: {{ p }}">+</button></form>{% endif %}{% endif %}
@@ -25,7 +28,8 @@
     </ul>
     {% if scene.together and storefront_quick_add %}
     <form method="post" action="{% url 'storefront-cart-add-many' %}" class="js-add-form mt-5">{% csrf_token %}{% portal_attribution_fields %}{% for pk in scene.together %}<input type="hidden" name="product" value="{{ pk }}">{% endfor %}
-      <button type="submit" class="inline-flex min-h-[52px] w-full items-center justify-center rounded-full px-6 text-center font-bold hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-900" style="background: var(--accent); color: var(--accent-ink, #fff);" data-scene-all>{% blocktrans with sum=scene.total|floatformat:2 cur=scene.currency|cursym %}Alles zusammen · {{ sum }} {{ cur }}{% endblocktrans %}</button>
+      <button type="submit" class="inline-flex min-h-[52px] w-full items-center justify-center rounded-full px-6 text-center font-bold hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-900" style="background: var(--accent); color: var(--accent-ink, #fff);" data-scene-all>{% blocktrans with sum=scene.total|floatformat:2 cur=scene.currency|cursym %}Alles zusammen · {{ sum }} {{ cur }}{% endblocktrans %}<span class="sr-only"> – {% trans "Add to cart" %}</span></button>
     </form>{% endif %}
+    {% if more_url %}<a href="{{ more_url }}" class="mt-4 inline-flex min-h-[24px] items-center font-semibold text-gray-900 underline">{% blocktrans with n=more_n %}Alle {{ n }}{% endblocktrans %} <span aria-hidden="true" class="ml-1">→</span></a>{% endif %}
   </div>
 </div>

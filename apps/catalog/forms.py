@@ -19,6 +19,9 @@ from .food import ADDITIVES, ALLERGENS, COURSES, DIETS
 from .models import Category, Product
 from .option_styles import VARIANT_STYLES
 
+#: FB-34 D4: длина строки плитки «Zahlen zum Produkt».
+FACT_LINE_MAX = 120
+
 
 class CategoryForm(OverlayI18nFormMixin, DynamicI18nFormMixin, forms.ModelForm):
     overlay_i18n_fields = ("size_table",)  # E9.10
@@ -602,9 +605,12 @@ class ProductForm(OverlayI18nFormMixin, DynamicI18nFormMixin, forms.ModelForm):
         for name in ["facts", *getattr(self.fields.get("facts"), "i18n_siblings", [])]:
             rows = [r.strip() for r in (cleaned.get(name) or "").splitlines() if r.strip()]
             cleaned[name] = "\n".join(rows)
+            loc = name.removeprefix("facts").strip("_").upper()
             if len(rows) > Product.FACTS_MAX:
-                loc = name.removeprefix("facts").strip("_").upper()
                 self.add_error("facts", _("Höchstens vier Zeilen.") + (f" ({loc})" if loc else ""))
+            elif any(not r.partition("|")[0].strip() or len(r) > FACT_LINE_MAX for r in rows):
+                text = _("Je Zeile: Zahl, Strich, kurzer Text – höchstens 120 Zeichen.")
+                self.add_error("facts", text + (f" ({loc})" if loc else ""))
 
     def clean_vat_rate(self):
         """Пустое поле = не менять: ставка остаётся у товара (или дефолт 19 %)."""

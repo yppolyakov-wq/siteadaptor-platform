@@ -20,6 +20,7 @@ from django.utils.translation import gettext as _
 
 from apps.core.i18n_input import apply_i18n_overlay, extra_locales
 
+from . import scene
 from .models import Collection
 
 
@@ -115,21 +116,16 @@ def collections_view(request):
                 _save_members(request, collection.products, "products")
             messages.success(request, _("Collection saved."))
         elif action == "photo":  # M4-B: фото образа (лукбук) — добавить/удалить
-            from apps.catalog.images import apply_gallery_op
-
             collection = get_object_or_404(Collection, pk=request.POST.get("collection"))
             try:
-                collection.images = apply_gallery_op(
-                    collection.images,
-                    op="remove" if request.POST.get("remove") else "add",
-                    image_id=request.POST.get("remove") or "",
+                scene.change_photos(
+                    collection,
+                    remove=request.POST.get("remove") or "",
                     uploaded=request.FILES.get("photo"),
-                    folder="collections",
                 )
             except ValidationError as exc:
                 messages.error(request, "; ".join(exc.messages))
             else:
-                collection.save(update_fields=["images", "updated_at"])
                 messages.success(request, _("Collection saved."))
         elif action == "toggle":
             collection = get_object_or_404(Collection, pk=request.POST.get("collection"))

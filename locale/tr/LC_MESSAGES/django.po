@@ -42130,14 +42130,12 @@ msgid "Artikel wählen und auf das Foto tippen – oder die Lage in Prozent eint
 msgstr "Bir ürün seçip fotoğrafa dokunun ya da konumu yüzde olarak girin. Boş = nokta yok. Web sitesinde: bu koleksiyonla “Liste” bloğu, çıktı “Noktalı fotoğraf”."
 
 #: apps/collections
-#, no-python-format
-msgid "von links, %"
-msgstr "soldan, %"
+msgid "von links, Prozent"
+msgstr "soldan, yüzde"
 
 #: apps/collections
-#, no-python-format
-msgid "von oben, %"
-msgstr "üstten, %"
+msgid "von oben, Prozent"
+msgstr "üstten, yüzde"
 
 #: apps/collections
 msgid "Es werden höchstens acht Artikel gezeigt."
@@ -42149,10 +42147,17 @@ msgstr "Şu anda tüm ürünler mevcut değil — lütfen tek tek seçin."
 
 #: apps/collections
 #, python-format
-msgid "Bitte je Punkt zwei Zahlen von 0 bis 100 angeben (höchstens %(n)s Punkte)."
-msgstr "Lütfen her nokta için 0 ile 100 arasında iki sayı girin (en fazla %(n)s nokta)."
-
-#: apps/collections
-#, python-format
 msgid "Alles zusammen · %(sum)s %(cur)s"
 msgstr "Hepsi birlikte · %(sum)s %(cur)s"
+
+#: apps/collections
+msgid "Bitte je Punkt zwei Zahlen von 0 bis 100 angeben."
+msgstr "Lütfen her nokta için 0 ile 100 arasında iki sayı girin."
+
+#: apps/collections
+msgid "Die Artikel der Kollektion haben sich geändert – bitte neu laden."
+msgstr "Koleksiyondaki ürünler değişti – lütfen sayfayı yenileyin."
+
+#: apps/catalog/forms.py
+msgid "Je Zeile: Zahl, Strich, kurzer Text – höchstens 120 Zeichen."
+msgstr "Her satırda: sayı, çizgi, kısa metin – en fazla 120 karakter."

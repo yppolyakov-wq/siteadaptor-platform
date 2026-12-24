@@ -2105,6 +2105,8 @@ def product_list(request, slug=None):
         )
     # DL-11: размер страницы кратен колонкам десктопа И планшета (24 делится на
     # 2/3/4/6; при 5 колонках — 20), иначе каждая страница кончалась бы обрывком.
+    if page_limit - 1 < grid_filler.HELP_MIN_ITEMS:
+        help_tile = None  # на короткой странице плитки не будет — место у товара не отнимаем
     page = paginate(
         products,
         order_field=_field,

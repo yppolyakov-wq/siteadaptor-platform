@@ -41983,14 +41983,12 @@ msgid "Artikel wählen und auf das Foto tippen – oder die Lage in Prozent eint
 msgstr "Choose an item and tap the photo – or enter the position in percent. Empty = no point. On the website: “List” block with this collection, output “Photo with points”."
 
 #: apps/collections
-#, no-python-format
-msgid "von links, %"
-msgstr "from the left, %"
+msgid "von links, Prozent"
+msgstr "from the left, percent"
 
 #: apps/collections
-#, no-python-format
-msgid "von oben, %"
-msgstr "from the top, %"
+msgid "von oben, Prozent"
+msgstr "from the top, percent"
 
 #: apps/collections
 msgid "Es werden höchstens acht Artikel gezeigt."
@@ -42002,10 +42000,17 @@ msgstr "Not all items are available right now — please choose them individuall
 
 #: apps/collections
 #, python-format
-msgid "Bitte je Punkt zwei Zahlen von 0 bis 100 angeben (höchstens %(n)s Punkte)."
-msgstr "Please enter two numbers from 0 to 100 per point (at most %(n)s points)."
-
-#: apps/collections
-#, python-format
 msgid "Alles zusammen · %(sum)s %(cur)s"
 msgstr "All together · %(sum)s %(cur)s"
+
+#: apps/collections
+msgid "Bitte je Punkt zwei Zahlen von 0 bis 100 angeben."
+msgstr "Please enter two numbers from 0 to 100 per point."
+
+#: apps/collections
+msgid "Die Artikel der Kollektion haben sich geändert – bitte neu laden."
+msgstr "The items of the collection have changed – please reload."
+
+#: apps/catalog/forms.py
+msgid "Je Zeile: Zahl, Strich, kurzer Text – höchstens 120 Zeichen."
+msgstr "Per line: number, bar, short text – at most 120 characters."

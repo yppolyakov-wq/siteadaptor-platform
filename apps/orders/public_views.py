@@ -836,10 +836,14 @@ def cart_add_many(request):
     _require_orders_active(request)
     from apps.catalog.models import Product
     from apps.catalog.modifiers import validate_selection
+    from apps.catalog.prefetch import prefetch_cards
 
-    ids = list(dict.fromkeys(request.POST.getlist("product")))[:ADD_MANY_MAX]
+    ids = list(dict.fromkeys(request.POST.getlist("product")))
+    if len(ids) > ADD_MANY_MAX:
+        ids = []  # всё или ничего: молча урезать список нельзя
     try:
-        found = {str(p.pk): p for p in Product.objects.filter(pk__in=ids, is_active=True)}
+        rows = prefetch_cards(list(Product.objects.filter(pk__in=ids, is_active=True)))
+        found = {str(p.pk): p for p in rows}
     except (ValidationError, ValueError):
         found = {}
     products = [found[pk] for pk in ids if pk in found]

@@ -43,6 +43,10 @@ def test_form_limits_the_number_of_lines():
     form = ProductForm({"facts": "\n".join(f"{n} | x" for n in range(5))})
     form.is_valid()
     assert "facts" in form.errors
+    for bad in (" | nur Text", "1 | " + "x" * 200):  # страница молча пропустила бы или порвалась
+        form = ProductForm({"facts": bad})
+        form.is_valid()
+        assert "facts" in form.errors
     form = ProductForm({"facts": " 1 | a \n\n2 | b"})
     form.is_valid()
     assert "facts" not in form.errors and form.cleaned_data["facts"] == "1 | a\n2 | b"
