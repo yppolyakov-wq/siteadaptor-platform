@@ -42205,11 +42205,6 @@ msgstr "Будет готово не раньше %(day)s."
 msgid "„%(item)s“ ist frühestens am %(day)s fertig."
 msgstr "«%(item)s» будет готово не раньше %(day)s."
 
-#: apps/orders/pickup_slots.py
-#, python-format
-msgid "Am %(day)s gibt es diese Uhrzeit nicht. Möglich: %(first)s–%(last)s Uhr."
-msgstr "%(day)s этого времени нет. Можно: %(first)s–%(last)s."
-
 #: templates/storefront/_pickup_slot_choice.html
 msgid "Abholtag"
 msgstr "День самовывоза"
@@ -42247,10 +42242,6 @@ msgstr "За столько дней до выдачи нужно сделать
 msgid "Vorbestellbar bis zu … Tagen"
 msgstr "Можно заказать вперёд на … дней"
 
-#: apps/catalog/forms.py
-msgid "So weit im Voraus kann abgeholt werden. Leer = wie im Geschäft eingestellt."
-msgstr "На столько дней вперёд можно выбрать выдачу. Пусто — как в настройках магазина."
-
 #: apps/tenants/siteconfig.py
 msgid "Wochenplan"
 msgstr "План на неделю"
@@ -42286,6 +42277,34 @@ msgstr "Весь ассортимент"
 #: templates/storefront/sections/_block_week_plan.html
 msgid "Wochenplan: Noch kein Produkt mit festen Wochentagen — im Produkt unter „Nur an diesen Tagen“ eintragen."
 msgstr "План на неделю: пока нет товаров со своими днями — укажите их в товаре в поле «Только в эти дни»."
+
+#: apps/catalog/forms.py
+msgid "Der späteste Abholtag, gezählt ab heute. Leer = wie im Geschäft eingestellt."
+msgstr "Самый поздний день выдачи, считая от сегодня. Пусто — как в настройках магазина."
+
+#: apps/catalog/forms.py
+msgid "Muss mindestens so groß sein wie der Vorlauf."
+msgstr "Не может быть меньше срока заказа."
+
+#: apps/orders/pickup_slots.py
+#, python-format
+msgid "Am %(day)s ist %(time)s Uhr nicht frei. Frei ist zum Beispiel: %(times)s."
+msgstr "%(day)s время %(time)s недоступно. Свободно, например: %(times)s."
+
+#: apps/orders/pickup_slots.py
+#, python-format
+msgid "Am %(day)s ist keine Abholung möglich. Nächster möglicher Tag: %(next)s."
+msgstr "%(day)s выдачи нет. Ближайший возможный день: %(next)s."
+
+#: apps/orders/refusal.py
+#, python-format
+msgid "Das gibt es nur %(days)s."
+msgstr "Это есть только: %(days)s."
+
+#: templates/orders/_auftragsbuch_body.html
+#, python-format
+msgid "Später: %(n)s – der nächste am %(day)s"
+msgstr "Позже: %(n)s – ближайший %(day)s"
 
 #. FB-34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-fb34"

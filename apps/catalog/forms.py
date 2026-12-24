@@ -328,7 +328,7 @@ class ProductForm(OverlayI18nFormMixin, DynamicI18nFormMixin, forms.ModelForm):
         min_value=1,
         max_value=MAX_AHEAD_DAYS,
         widget=forms.TextInput(attrs={"inputmode": "numeric"}),
-        help_text=_("So weit im Voraus kann abgeholt werden. Leer = wie im Geschäft eingestellt."),
+        help_text=_("Der späteste Abholtag, gezählt ab heute. Leer = wie im Geschäft eingestellt."),
     )
 
     class Meta:
@@ -625,6 +625,9 @@ class ProductForm(OverlayI18nFormMixin, DynamicI18nFormMixin, forms.ModelForm):
                 _("Bitte die Menge angeben (z. B. 250 bei 250 g) – sonst fehlt der Grundpreis."),
             )
         self._check_facts(cleaned)
+        lead, ahead = cleaned.get("order_lead_days") or 0, cleaned.get("order_ahead_days")
+        if ahead and ahead < lead:  # FB-34.12: такой товар нельзя было бы забрать ни в один день
+            self.add_error("order_ahead_days", _("Muss mindestens so groß sein wie der Vorlauf."))
         return cleaned
 
     def clean_base_price(self):

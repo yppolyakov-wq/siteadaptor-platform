@@ -55,6 +55,8 @@ def _candidates():
         # подарком не бывают — корзина не обещает того, чего заказ не добавит.
         if product.is_sold_out_today or product.has_variants:
             continue
+        if product.order_lead_days:  # FB-34.12: к дню выдачи подарок могут не успеть
+            continue
         if not rules_match(promo.target_rules, now):
             continue
         out.append((limit, promo))

@@ -28,7 +28,7 @@
         <option value="">{% trans "Abholzeit wählen" %}</option>
         {% for day, row in pickup_slot_days %}
           <optgroup label="{{ day|date:'l, d.m.' }}">
-            {% for slot, left in row %}<option value="{{ slot.isoformat }}">{{ slot|time:'H:i' }}{% if left == 1 %} · {% trans "noch 1 frei" %}{% endif %}</option>{% endfor %}
+            {% for slot, left in row %}<option value="{{ slot.isoformat }}"{% if checkout_input.pickup_slot and checkout_input.pickup_slot == slot.isoformat %} selected{% endif %}>{{ slot|time:'H:i' }}{% if left == 1 %} · {% trans "noch 1 frei" %}{% endif %}</option>{% endfor %}
           </optgroup>
         {% endfor %}
       </select>

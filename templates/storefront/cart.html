@@ -77,6 +77,7 @@
         {# Заказ в зале (QR-стол): свёрнутая корзина — без самовывоза/доставки/адреса. #}
         <input type="hidden" name="fulfillment" value="pickup">
         <p class="text-sm text-gray-600"><span aria-hidden="true">🪑</span> {% blocktrans with n=storefront_table %}Order for table {{ n }} — we'll bring it to you.{% endblocktrans %}</p>
+        {% if preorder_text %}<p class="text-sm rounded-lg bg-amber-50 border border-amber-200 text-amber-900 px-3 py-2" data-preorder-first-day>{{ preorder_text }}</p>{% endif %}
         {% if checkout_ff %}{% comment %}FB-33 M2i-34: поля по настройке «Felder» (у столика — заметка и свои вопросы){% endcomment %}{% with f=checkout_ff.note %}{% if f.on %}<div>
           <label class="block text-sm font-medium mb-1" for="id_note">{{ f.label }}{% if f.req %} {% include "storefront/_required_mark.html" %}{% endif %}</label>
           <textarea id="id_note" name="note" rows="2"{% if f.req %} required{% endif %} class="w-full rounded-lg border border-gray-300 px-3 py-2" placeholder="{% trans 'e.g. allergies, extra wishes' %}">{{ checkout_input.note|default:'' }}</textarea>

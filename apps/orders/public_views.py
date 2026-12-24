@@ -21,7 +21,7 @@ from apps.catalog.combos import combo_labels
 from apps.core import closures, page_settings, ratelimit, readiness
 from apps.core.storefront_state import orders_active
 
-from . import delivery_choice, pickup_slots, preorder, shipping
+from . import delivery_choice, pickup_slots, preorder, refusal, shipping
 from . import payments as order_payments
 from .models import Offer, Order
 from .services import EmptyOrder, OutOfStock, create_order
@@ -920,6 +920,7 @@ def cart_view(request):
     # Комбо-наборы (A4): отдельные строки корзины со снимком состава.
     from apps.catalog.combos import combo_price, pool_price
 
+    combo_items, pool_items = _combo_items(request), _pool_items(request)
     combo_rows = [
         {
             "combo": combo,
@@ -929,10 +930,10 @@ def cart_view(request):
             "unit_price": combo_price(combo, options),
             "line_total": combo_price(combo, options) * qty,
         }
-        for combo, options, qty in _combo_items(request)
+        for combo, options, qty in combo_items
     ]
     # MEN-4: свободные сборки — та же форма строки (labels = выбранные блюда).
-    for combo, dishes, qty, _complete, key in _pool_items(request):
+    for combo, dishes, qty, _complete, key in pool_items:
         combo_rows.append(
             {
                 "combo": combo,
@@ -1084,7 +1085,7 @@ def cart_view(request):
         pickup_slots.context(
             tenant,
             table=bool(request.session.get("table")),
-            products=preorder.cart_products(items, _combo_items(request), _pool_items(request)),
+            products=preorder.cart_products(items, combo_items, pool_items),
         )
     )
     # FB-33 M2i (ревью): введённое до ошибки оформления — один раз в поля формы
@@ -1199,9 +1200,9 @@ def _keep_checkout_input(request, questions=(), err_fields=()) -> None:
     }
     if answers:
         kept["answers"] = answers
-    for key in ("pickup_day", "pickup_time"):  # FB-34.12: день и время отдельными полями
+    for key in ("pickup_slot", "pickup_day", "pickup_time"):  # FB-34.12: выбранное время
         if request.POST.get(key):
-            kept[key] = request.POST[key][:20]
+            kept[key] = request.POST[key][:40]
     # 29f: порядок формы — встроенные поля, затем свои вопросы (только текущие вопросы формы)
     err = [k for k in CHECKOUT_ERR_FIELDS if k in set(err_fields)]
     err += [q["id"] for q in questions if q["id"] in set(err_fields)]
@@ -1541,19 +1542,7 @@ def checkout(request):
                 % {"item": exc.title},
             )
             return _refused(request, form_questions)
-        if getattr(exc, "first_day", None):  # FB-34.12: срок заказа не соблюдён
-            messages.error(request, preorder.first_day_text(exc.title, exc.first_day))
-            return _refused(request, form_questions)
-        if getattr(exc, "days", ""):  # KA-12 GA-9: Tageskarte — блюдо не в день выдачи
-            messages.error(
-                request,
-                _("„%(item)s“ gibt es nur %(days)s.") % {"item": exc.title, "days": exc.days},
-            )
-            return _refused(request, form_questions)
-        messages.error(
-            request,
-            _("Sorry, “%(item)s” is no longer available in this quantity.") % {"item": exc.title},
-        )
+        messages.error(request, refusal.text(exc))
         return _refused(request, form_questions)
     request.session[CART_SESSION_KEY] = {}
     request.session[COMBO_SESSION_KEY] = {}

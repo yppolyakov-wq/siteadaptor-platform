@@ -25,7 +25,6 @@ MSGIDS = (
     # 34.12 — срок заказа у товара
     "Frühestens am %(day)s fertig.",
     "„%(item)s“ ist frühestens am %(day)s fertig.",
-    "Am %(day)s gibt es diese Uhrzeit nicht. Möglich: %(first)s–%(last)s Uhr.",
     "Abholtag",
     "Uhrzeit wählen",
     "%(n)s Tag vorher bestellen",
@@ -34,7 +33,12 @@ MSGIDS = (
     "Vorlauf in Tagen",
     "So viele Tage vor der Abholung muss bestellt werden. Leer = kein Vorlauf.",
     "Vorbestellbar bis zu … Tagen",
-    "So weit im Voraus kann abgeholt werden. Leer = wie im Geschäft eingestellt.",
+    "Der späteste Abholtag, gezählt ab heute. Leer = wie im Geschäft eingestellt.",
+    "Muss mindestens so groß sein wie der Vorlauf.",
+    "Am %(day)s ist %(time)s Uhr nicht frei. Frei ist zum Beispiel: %(times)s.",
+    "Am %(day)s ist keine Abholung möglich. Nächster möglicher Tag: %(next)s.",
+    "Das gibt es nur %(days)s.",
+    "Später: %(n)s – der nächste am %(day)s",
     # 34.13 — «Wochenplan»
     "Wochenplan",
     "Welches Produkt es an welchem Wochentag gibt",

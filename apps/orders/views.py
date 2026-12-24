@@ -11,6 +11,7 @@ from decimal import Decimal, InvalidOperation
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.db.models import Count, Min
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -55,6 +56,10 @@ def auftragsbuch_context(request):
         .order_by("pickup_slot")
     )
     ohne = Order.objects.filter(pickup_slot__isnull=True, status__in=active)
+    # FB-34.12: торт заказывают и за месяцы — о заказах дальше окна книга говорит строкой
+    later = Order.objects.filter(
+        pickup_slot__date__gte=start + timedelta(days=window), status__in=active
+    ).aggregate(n=Count("pk"), first=Min("pickup_slot"))
     by_day = {d: [] for d in days}
     for o in qs:
         by_day[timezone.localtime(o.pickup_slot).date()].append(o)
@@ -67,6 +72,8 @@ def auftragsbuch_context(request):
         "ab_ohne": list(ohne.select_related("customer").order_by("-created_at")[:50]),
         # KA-12 E10 (L-3): число — по БД, а не длина среза («50» при любом большем).
         "ab_ohne_total": ohne.count(),
+        "ab_later": later["n"],
+        "ab_later_first": later["first"],
     }
 
 

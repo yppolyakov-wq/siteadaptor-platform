@@ -41927,11 +41927,6 @@ msgstr "En erken %(day)s tarihinde hazır olur."
 msgid "„%(item)s“ ist frühestens am %(day)s fertig."
 msgstr "“%(item)s” en erken %(day)s tarihinde hazır olur."
 
-#: apps/orders/pickup_slots.py
-#, python-format
-msgid "Am %(day)s gibt es diese Uhrzeit nicht. Möglich: %(first)s–%(last)s Uhr."
-msgstr "%(day)s tarihinde bu saat yok. Mümkün: %(first)s–%(last)s."
-
 #: templates/storefront/_pickup_slot_choice.html
 msgid "Abholtag"
 msgstr "Teslim alma günü"
@@ -41966,10 +41961,6 @@ msgstr "Teslim almadan bu kadar gün önce sipariş verilmelidir. Boş = süre y
 #: apps/catalog/forms.py
 msgid "Vorbestellbar bis zu … Tagen"
 msgstr "En fazla … gün önceden sipariş edilebilir"
-
-#: apps/catalog/forms.py
-msgid "So weit im Voraus kann abgeholt werden. Leer = wie im Geschäft eingestellt."
-msgstr "Teslim alma en fazla bu kadar önceden planlanabilir. Boş = mağaza ayarı."
 
 #: apps/tenants/siteconfig.py
 msgid "Wochenplan"
@@ -42006,6 +41997,34 @@ msgstr "Tüm ürünlere git"
 #: templates/storefront/sections/_block_week_plan.html
 msgid "Wochenplan: Noch kein Produkt mit festen Wochentagen — im Produkt unter „Nur an diesen Tagen“ eintragen."
 msgstr "Haftalık plan: henüz belirli günleri olan ürün yok — üründe “Sadece bu günlerde” alanına girin."
+
+#: apps/catalog/forms.py
+msgid "Der späteste Abholtag, gezählt ab heute. Leer = wie im Geschäft eingestellt."
+msgstr "Bugünden itibaren en geç teslim alma günü. Boş = mağaza ayarı."
+
+#: apps/catalog/forms.py
+msgid "Muss mindestens so groß sein wie der Vorlauf."
+msgstr "En az hazırlık süresi kadar olmalıdır."
+
+#: apps/orders/pickup_slots.py
+#, python-format
+msgid "Am %(day)s ist %(time)s Uhr nicht frei. Frei ist zum Beispiel: %(times)s."
+msgstr "%(day)s günü saat %(time)s boş değil. Örneğin şu saatler boş: %(times)s."
+
+#: apps/orders/pickup_slots.py
+#, python-format
+msgid "Am %(day)s ist keine Abholung möglich. Nächster möglicher Tag: %(next)s."
+msgstr "%(day)s günü teslim alma yok. En yakın uygun gün: %(next)s."
+
+#: apps/orders/refusal.py
+#, python-format
+msgid "Das gibt es nur %(days)s."
+msgstr "Bu yalnızca şu günlerde var: %(days)s."
+
+#: templates/orders/_auftragsbuch_body.html
+#, python-format
+msgid "Später: %(n)s – der nächste am %(day)s"
+msgstr "Daha sonra: %(n)s – sıradaki %(day)s"
 
 #. FB-34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-fb34"

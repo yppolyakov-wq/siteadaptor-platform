@@ -1,7 +1,8 @@
 """FB-34.12: срок заказа у товара («торт — за 3 дня») и выдача дальше обычных дней магазина.
 
 `Product.order_lead_days` — сколько календарных дней нужно до выдачи, `order_ahead_days` — на сколько
-дней вперёд можно заказать этот товар. Решает самый строгий товар корзины. Здесь — расчёт; окна
+дней вперёд можно заказать этот товар (предел). Решает самый строгий товар корзины: самый большой
+срок и самый близкий предел. Здесь — расчёт; окна
 выдачи строит `pickup_slots`, отказ до любых списаний — `services.create_order`."""
 
 from __future__ import annotations
@@ -16,6 +17,8 @@ MAX_LEAD_DAYS = 60
 MAX_AHEAD_DAYS = 180
 #: до стольких дней хватает одного списка времени; дальше — день и время двумя полями
 ONE_LIST_DAYS = 14
+#: сколько дней сверх горизонта искать первый рабочий день, если к сроку закрыто
+CLOSED_REACH_DAYS = 28
 #: окна выдачи товару со сроком нужны, даже если магазин их не включал
 DEFAULT_SLOTS = {"step": 30, "capacity": 0, "lead": 60, "days": 7}
 
@@ -36,10 +39,13 @@ def need(products) -> Need | None:
     """Требование корзины или None — тогда всё считается как у магазина без сроков."""
     lead, ahead, title = 0, 0, ""
     for product in products:
-        days = int(getattr(product, "order_lead_days", 0) or 0)
+        # пределы — и здесь: число в базе мог записать не только `ProductForm`
+        days = min(int(getattr(product, "order_lead_days", 0) or 0), MAX_LEAD_DAYS)
         if days > lead:
             lead, title = days, product
-        ahead = max(ahead, int(getattr(product, "order_ahead_days", None) or 0))
+        limit = min(int(getattr(product, "order_ahead_days", None) or 0), MAX_AHEAD_DAYS)
+        if limit:
+            ahead = min(ahead or limit, limit)
     return Need(lead, ahead, str(title)) if lead or ahead else None
 
 
@@ -59,16 +65,47 @@ def cart_products(items=(), combos=(), pools=()) -> list:
 
     `items` — [(product, …)], `combos` — [(combo, [option], …)], `pools` — [(combo, [product], …)]."""
     out = [row[0] for row in items]
-    out += [o.product for row in combos for o in row[1] if o.product_id]
+    for row in combos:
+        out += [o.product for o in row[1] if o.product_id]
+        # «Im Set enthalten»: гость эти блюда не выбирает, но печь их всё равно надо
+        out += [o.product for g in row[0].groups_active if g.included for o in g.options_active]
     out += [p for row in pools for p in row[1]]
     return out
 
 
 def slot_config(cfg: dict | None, wanted: Need | None) -> dict | None:
-    """Настройка окон с учётом требования: первый день и горизонт. Без требования — та же."""
-    if wanted is None or (not cfg and not wanted.lead):
+    """Настройка окон с учётом требования: первый день и горизонт. Без требования — та же.
+
+    Предел «bis zu N Tagen» — включительно. Предел одного товара раньше срока другого не
+    оставляет ни дня — тогда действует срок и обычные дни магазина."""
+    if wanted is None:
         return cfg
     cfg = dict(cfg or DEFAULT_SLOTS)
     cfg["first_day"] = wanted.first_day()
-    cfg["days"] = max(cfg["days"], wanted.ahead, wanted.lead + cfg["days"])
+    if wanted.ahead and wanted.ahead >= wanted.lead:
+        cfg["days"] = wanted.ahead + 1
+    else:
+        cfg["days"] += wanted.lead
     return cfg
+
+
+def combo_products(combo) -> list:
+    """Товары набора, состав которого не спрашивают (покупка по акции): входящие в набор — все,
+    из группы на выбор — блюдо с самым коротким сроком. Раньше этого набор не собрать никак."""
+    out = []
+    for group in combo.groups_active:
+        dishes = [o.product for o in group.options_active]
+        if group.included:
+            out += dishes
+        elif dishes and group.min_select:
+            out.append(min(dishes, key=lambda p: p.order_lead_days))
+    return out
+
+
+def promo_products(promo) -> list:
+    """Что продаёт акция: товар или состав набора — у них может быть срок."""
+    if promo is None:
+        return []
+    if promo.product_id:
+        return [promo.product]
+    return combo_products(promo.combo) if promo.combo_id else []

@@ -16,6 +16,7 @@
         {% if o.table_number %}· <span aria-hidden="true">🪑</span> {% trans "Table" %} {{ o.table_number }}{% elif o.is_delivery %}· <span aria-hidden="true">🚚</span> {% trans "Delivery" %}{% else %}· <span aria-hidden="true">🛍</span> {% trans "Pickup" %}{% endif %}
         {% if o.customer %}· {% if o.customer.name or not hide_contacts %}{{ o.customer.name|default:o.customer.email }}{% else %}{{ o.customer.email|mask_email }}{% endif %}{% endif %}
       </p>
+      {% if o.ready_from and not o.pickup_slot %}<p class="text-sm font-semibold text-amber-900 mb-1" data-ready-from>{% trans "Frühestens fertig" %}: {{ o.ready_from|date:"D d.m." }}</p>{% endif %}
       <ul class="text-sm space-y-1 mb-3 flex-1">
         {% for it in o.items.all %}
           <li>

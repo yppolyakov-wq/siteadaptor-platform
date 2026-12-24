@@ -22,6 +22,7 @@ Transaction, что у Liste); без него (письма/тесты) стр�
       <div class="min-w-0 flex-1">
         <a href="{% url 'orders:order-detail' o.pk %}" class="block text-sm font-medium truncate hover:text-indigo-700">{{ o.reference_code }}
           {% if o.is_delivery %}<span class="text-xs font-normal text-gray-400">· 🚚 {% trans "Delivery" %}</span>{% endif %}
+          {% if o.ready_from and not o.pickup_slot %}<span class="text-xs font-medium text-amber-800" data-ready-from>· {% trans "Frühestens fertig" %}: {{ o.ready_from|date:"D d.m." }}</span>{% endif %}
           {% if o.is_anprobe %}<span class="text-xs font-medium text-purple-600">· 🛍 {% trans "Anprobe bis" %} {{ o.reserve_expires_at|date:"d.m. H:i" }}</span>{% endif %}
           {% comment %}VK-8 (фидбэк владельца 2026-08-20): продажа по акции приходит
           ОБЫЧНЫМ заказом (волна PL) — но это должно быть видно в списке.

@@ -160,6 +160,8 @@ def _check_menu_days(norm, pickup_slot):
         day = pickup_slot.date()
     for product, _variant, _qty, _options in norm:
         if not product.available_on(day):
+            if pickup_slot is None and product.order_lead_days:
+                continue  # FB-34.12: сегодня его и не выдают — день доставки назовёт пекарня
             raise NotOnMenu(title=str(product), days=product.weekdays_label)
 
 
@@ -175,7 +177,8 @@ def _check_lead_days(products, pickup_slot, *, delivery):
         return None
     first = wanted.first_day()
     if not delivery:
-        day = timezone.localtime(pickup_slot).date() if pickup_slot else timezone.localdate()
+        slot = pickup_slot or timezone.now()
+        day = (timezone.localtime(slot) if timezone.is_aware(slot) else slot).date()
         if day < first:
             raise TooEarly(title=wanted.title, day=first)
     return first
