@@ -9,6 +9,7 @@ from django.contrib.messages import get_messages
 from django.contrib.messages.storage.fallback import FallbackStorage
 from django.db import DataError, connection, transaction
 from django.test import RequestFactory
+from django.test.utils import CaptureQueriesContext
 
 from apps.catalog import views, writers
 from apps.catalog.forms import ProductForm
@@ -252,9 +253,6 @@ def test_refused_variant_leaves_no_new_photo(product, variant, monkeypatch):
     assert dropped == [ref] and not _row(variant).images
 
 
-# --- массовая правка и импорт ----------------------------------------------
-
-
 def test_failed_variant_save_leaves_no_new_photo(product, variant, monkeypatch):
     """33-DR: запись не удалась — новый файл убран, ошибка видна."""
     ref = {"id": "n", "path": "variants/n.jpg", "url": "/n.jpg"}
@@ -265,6 +263,19 @@ def test_failed_variant_save_leaves_no_new_photo(product, variant, monkeypatch):
     with pytest.raises(DataError), transaction.atomic():
         views.variant_update(_request(data), pk=product.pk, vid=variant.pk)
     assert dropped == [ref]
+
+
+def test_variant_form_locks_the_product_first(product, variant):
+    """33-DR: смета и производство берут товар, потом его вариант; форма — тем же порядком, иначе на
+    COMMIT вариант ждёт товар, а товар — вариант (взаимная блокировка)."""
+    data = {**_open_variant(variant), "stock": "12"}
+    with CaptureQueriesContext(connection) as queries:
+        assert _save_variant(variant, data) == []
+    locks = [q["sql"] for q in queries if "FOR NO KEY UPDATE" in q["sql"]]
+    assert ['FROM "catalog_product"' in sql for sql in locks[:2]] == [True, False]
+
+
+# --- массовая правка и импорт ----------------------------------------------
 
 
 def test_bulk_price_does_not_write_stock(product):

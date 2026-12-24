@@ -528,6 +528,8 @@ def variant_update(request, pk, vid):
 
 def _write_variant(request, pk, vid, new_image):
     """Строка варианта из формы, под блокировкой; None — отказ, ничего не записано."""
+    # 33-DR: сначала товар — как смета и производство; иначе взаимная блокировка на COMMIT
+    get_object_or_404(Product.objects.select_for_update(no_key=True), pk=pk)
     rows = ProductVariant.objects.select_for_update(no_key=True)
     variant = get_object_or_404(rows, pk=vid, product_id=pk)
     old_stock = variant.stock_quantity  # T1: до правки (для леджер-дельты)
