@@ -15,3 +15,8 @@
 - `lampe-decke` — «Bulb in white lamp and room (Unsplash)», Siarhei Horbach. Для B.
 Не взято: «Warm light in the dining room» — почти чёрный кадр.
 - `rad-sattel` — «Ready to Ride (Unsplash)», Milada Vigerova. Для E.
+- `hobel-span` — «Shaving wood (Unsplash)», fireskystudios.com. Для F.
+- `tisch-eiche-raum` — «Wood table in front of white wall (Unsplash)», Crew. Для F.
+- `schublade-holz` — «Kitchen drawer (Unsplash)», Jarosław Ceborski. Для F.
+- `wohnraum-hell` — «Living room (Unsplash)», Jarosław Ceborski. Для F.
+Не взято: «Stacked wood planks», «Birch wood pile», «Kitchen table» — слишком тёмные; «Table in workroom» — синий сумрак.
