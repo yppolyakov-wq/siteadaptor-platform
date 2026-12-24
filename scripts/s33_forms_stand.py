@@ -552,6 +552,61 @@ class Stand:
             self.photos_live(sl.BASE_URL, f"/p/{rows[0][0]}/", rows[0][1], "5 быстрая акция")
         page.goto(sl.BASE_URL + "/promotions/schnell/")
 
+    def s5_second_tap(self):
+        """Второй тап, пока сервер ещё сохраняет первую отправку: таблицу акций держит чужая
+        транзакция. Товар выбран готовый — новый товар ловил бы повтор уникальным адресом."""
+        import threading
+
+        from django.db import connection, transaction
+
+        from apps.promotions.models import Promotion
+
+        page, title = self.page, f"S33 Doppelt {self.uid}"
+        pk = self.product()
+        self.go(f"/promotions/schnell/?product={pk}")
+        page.locator("[data-photo-input]").nth(1).set_input_files([png((9, 90, 9))])
+        page.locator("input[name=title]").fill(title)
+        page.locator("[data-quick-next]").click(position={"x": 8, "y": 20})
+        page.locator("input[name=new_price]").fill("4,90")
+        page.locator("[data-quick-next]").click(position={"x": 8, "y": 20})
+        go = page.locator("button[name=publish][value=now]")
+        page.wait_for_timeout(1000)  # подсказки проверки текста сдвигают кнопку
+        go.evaluate("e => e.scrollIntoView({block: 'center'})")  # не под нижней панелью телефона
+        box = go.bounding_box()
+        held = threading.Event()
+
+        def hold():
+            try:
+                with transaction.atomic(), connection.cursor() as cur:
+                    cur.execute(
+                        f"LOCK TABLE {SCHEMA}.promotions_promotion IN SHARE ROW EXCLUSIVE MODE"
+                    )
+                    held.set()
+                    time.sleep(2.5)
+            finally:
+                connection.close()
+
+        worker = threading.Thread(target=hold)
+        worker.start()
+        self.ok(held.wait(5), "5 второй тап: таблица придержана")
+        codes = []
+        page.on(
+            "response",
+            lambda r: codes.append(r.status) if r.request.method == "POST" else None,
+        )
+        for _ in range(2):
+            page.mouse.click(box["x"] + 20, box["y"] + 10)
+            sent = time.time()
+            page.wait_for_timeout(700)
+        busy = worker.is_alive()
+        worker.join()
+        self.ok(busy, f"5 второй тап пришёлся на сохранение ({time.time() - sent:.1f} с до конца)")
+        page.wait_for_url("**/fertig/", timeout=15000)
+        page.wait_for_timeout(800)
+        n = len(db(lambda: [p for p in Promotion.objects.all() if title in str(p.title)]))
+        self.ok(n == 1, f"5 второй тап во время сохранения: одна акция ({n})", "twice")
+        self.ok(not [c for c in codes if c >= 500], f"5 второй тап: без ошибки 500 ({codes})")
+
     def s5_signup(self):
         from django.db import connection
         from django_tenants.utils import tenant_context
@@ -609,10 +664,9 @@ class Stand:
         self.ok(n == 1, f"5 регистрация: один бизнес после двойного нажатия ({n})", "twice")
         if promos:
             base = f"http://{slug}.{sl.BASE_DOMAIN}:{PORT}"
-            for _ in range(20):  # акция уже в базе, витрину открывает конец той же задачи
-                if self.status(f"{base}/p/{promos[0][0]}/") != 503:
-                    break
-                time.sleep(1)
+            # гостю витрина закрыта (503) до подтверждения почты — письмо стенд не читает
+            connection.set_schema_to_public()
+            Tenant.objects.filter(pk=t.pk).update(email_pending=False)
             self.photos_live(base, f"/p/{promos[0][0]}/", promos[0][1], "5 регистрация")
             sl.shot(page, self.out, f"s33_5_registrierung_{self.w}")
 
@@ -806,7 +860,8 @@ SCENARIOS = {
     "2": ("s2_ended",),
     "3": ("s3_product",),
     "4": ("s4_admin",),
-    "5": ("s5_quick", "s5_signup"),
+    "5": ("s5_quick", "s5_second_tap", "s5_signup"),
+    "5t": ("s5_second_tap",),
     "6": ("s6_shared", "s6_kinds"),
     "7": ("s7_import",),
 }
