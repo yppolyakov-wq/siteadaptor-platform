@@ -41939,10 +41939,13 @@ msgstr "Nicht alle Artikel sind gerade erhältlich — bitte einzeln wählen."
 
 #: apps/collections
 #, python-format
-msgid "Bitte je Punkt zwei Zahlen von 0 bis 100 angeben (höchstens %(n)s Punkte)."
-msgstr "Bitte je Punkt zwei Zahlen von 0 bis 100 angeben (höchstens %(n)s Punkte)."
-
-#: apps/collections
-#, python-format
 msgid "Alles zusammen · %(sum)s %(cur)s"
 msgstr "Alles zusammen · %(sum)s %(cur)s"
+
+#: apps/collections
+msgid "Bitte je Punkt zwei Zahlen von 0 bis 100 angeben."
+msgstr "Bitte je Punkt zwei Zahlen von 0 bis 100 angeben."
+
+#: apps/collections
+msgid "Die Artikel der Kollektion haben sich geändert – bitte neu laden."
+msgstr "Die Artikel der Kollektion haben sich geändert – bitte neu laden."

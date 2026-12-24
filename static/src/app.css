@@ -308,8 +308,11 @@
 .dark a[data-sf-shop-link]:hover {
   background-color: #1f2937;
 }
-.dark :is([data-sf-search] button, [data-sf-shop-link], [data-card-form="katalog"] *, [data-combo-card], [data-hero-mosaik] a, [data-cat-schild], [data-photo-chips] a, [data-home-chips] a):focus-visible {
+.dark :is([data-sf-search] button, [data-sf-shop-link], [data-card-form="katalog"] *, [data-combo-card], [data-hero-mosaik] a, [data-cat-schild], [data-photo-chips] a, [data-home-chips] a, [data-scene] li button, [data-scene-all]):focus-visible {
   outline-color: #f3f4f6;
+}
+.dark [data-scene-point] > span {
+  background-color: #fff;
 }
 .dark [data-clear-filters]:hover {
   color: #f3f4f6;
@@ -1532,8 +1535,8 @@ input[type="datetime-local"] {
 /* FB-34 D3: каталог дизайна «Katalog» — фильтр сбоку без карточки, группы через линию; выбранное
    тёмными фишками. Только каскад: разметка общая. */
 /* последняя из 3–4 плиток с цифрами — цвет выделения Look `katalog` (sitetemplates, "highlight") */
-[data-sf-look="katalog"] [data-product-facts] > div:nth-child(n + 3):last-child,
-[data-sf-look="katalog"] [data-product-facts] > div:nth-child(n + 3):last-child > * {
+[data-sf-look="katalog"] [data-product-facts] > li:nth-child(n + 3):last-child,
+[data-sf-look="katalog"] [data-product-facts] > li:nth-child(n + 3):last-child > * {
   background-color: #d9f36b;
   color: #111827;
 }
@@ -2017,7 +2020,7 @@ input[type="datetime-local"] {
   .ui-bwin-pv-toggle[aria-expanded="true"] svg { transform: rotate(90deg); }
   .ui-bwin-pv-area[hidden] { display: none; }
   /* FB-33 C3m ревью: узлы «Menü» с `hidden` и классом `flex` — утилита перебивает `[hidden]` */
-  [data-fold-tools][hidden], [data-bottom-preview][hidden] { display: none; }
+  [data-fold-tools][hidden], [data-bottom-preview][hidden], [data-pt-dot][hidden] { display: none; }
   .ui-bwin-pv-missing { margin: 0 0 0.5rem; border-radius: 0.5rem; background: #FFFBEB; color: #78350F; padding: 0.5rem 0.75rem; font-size: 0.875rem; }
   .ui-bwin-pv-missing[hidden] { display: none; }
   .ui-bwin-pv-stage { position: relative; height: min(360px, 38dvh); overflow: hidden; border: 1px solid #D1D5DB; border-radius: 0.75rem; background: #FFFFFF; }

@@ -42264,10 +42264,13 @@ msgstr "Зараз доступні не всі товари — виберіт�
 
 #: apps/collections
 #, python-format
-msgid "Bitte je Punkt zwei Zahlen von 0 bis 100 angeben (höchstens %(n)s Punkte)."
-msgstr "Вкажіть для кожної точки два числа від 0 до 100 (не більше %(n)s точок)."
-
-#: apps/collections
-#, python-format
 msgid "Alles zusammen · %(sum)s %(cur)s"
 msgstr "Усе разом · %(sum)s %(cur)s"
+
+#: apps/collections
+msgid "Bitte je Punkt zwei Zahlen von 0 bis 100 angeben."
+msgstr "Вкажіть для кожної точки два числа від 0 до 100."
+
+#: apps/collections
+msgid "Die Artikel der Kollektion haben sich geändert – bitte neu laden."
+msgstr "Товари добірки змінилися — оновіть сторінку."

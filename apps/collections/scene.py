@@ -29,6 +29,16 @@ def available(slug: str) -> bool:
     return bool(col and photo_of(col))
 
 
+def _alt(raw) -> str:
+    """Описание фото на языке посетителя: `images.py` хранит словарь по языкам."""
+    from django.conf import settings
+    from django.utils.translation import get_language
+
+    if isinstance(raw, dict):
+        raw = raw.get(get_language()) or raw.get(settings.LANGUAGE_CODE)
+    return raw.strip() if isinstance(raw, str) else ""
+
+
 def _direct(product) -> bool:
     """Можно ли положить в корзину одной кнопкой: без выбора варианта и обязательных добавок."""
     return (
@@ -60,7 +70,7 @@ def build(slug: str, products) -> dict | None:
     direct = len(rows) > 1 and all(_direct(r["p"]) for r in rows)
     return {
         "photo": photo["url"],
-        "alt": photo.get("alt") or "",
+        "alt": _alt(photo.get("alt")),
         "title": col.name_localized(),
         "text": col.description_localized(),
         "rows": rows,
@@ -72,7 +82,7 @@ def build(slug: str, products) -> dict | None:
 
 def _percent(raw: str) -> float | int | None:
     try:
-        value = Decimal(raw.replace(",", "."))
+        value = Decimal(raw.replace("%", "").strip().replace(",", "."))
     except InvalidOperation:
         return None
     if not value.is_finite() or not 0 <= value <= 100:
@@ -81,19 +91,20 @@ def _percent(raw: str) -> float | int | None:
     return int(value) if value == int(value) else value
 
 
-def parse_points(post, members) -> dict | None:
-    """{pk: [x, y]} из полей `x_<pk>`/`y_<pk>`; None — ввод неверен. Обе пустые — точки нет;
-    чужие товары не читаются."""
-    out = {}
+def parse_points(post, members) -> tuple[dict, set]:
+    """({pk: [x, y]}, {pk с неверным вводом}) из полей `x_<pk>`/`y_<pk>`. Обе пустые — точки
+    нет; чужие товары не читаются."""
+    out, bad = {}, set()
     for pk in map(str, members):
         raw = [(post.get(f"{axis}_{pk}") or "").strip() for axis in ("x", "y")]
         if not any(raw):
             continue
         spot = [_percent(v) for v in raw]
         if None in spot:
-            return None
-        out[pk] = spot
-    return out if len(out) <= MAX_POINTS else None
+            bad.add(pk)
+        else:
+            out[pk] = spot
+    return out, bad
 
 
 @transaction.atomic

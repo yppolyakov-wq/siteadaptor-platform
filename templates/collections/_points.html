@@ -7,15 +7,16 @@
     <input type="hidden" name="action" value="points"><input type="hidden" name="collection" value="{{ col.pk }}"><input type="hidden" name="image" value="{{ spots.photo.id }}">
     <div class="relative" data-pt-photo>
       <img src="{{ spots.photo.url }}" alt="{{ col.name }}" class="block h-auto w-full rounded-lg">
-      {% for r in spots.rows %}<span aria-hidden="true" data-pt-dot="{{ r.p.pk }}" class="pointer-events-none absolute flex h-7 w-7 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-indigo-700 text-sm font-bold text-white ring-2 ring-white" style="left: {{ r.x|default:0 }}%; top: {{ r.y|default:0 }}%;"{% if not r.x %} hidden{% endif %}>{{ r.n }}</span>{% endfor %}
+      {% for r in spots.rows %}<span aria-hidden="true" data-pt-dot="{{ r.p.pk }}" class="pointer-events-none absolute flex h-7 w-7 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-indigo-700 text-sm font-bold text-white ring-2 ring-white" style="left: {{ r.x|default:0 }}%; top: {{ r.y|default:0 }}%;"{% if not r.x or r.bad %} hidden{% endif %}>{{ r.n }}</span>{% endfor %}
     </div>
     <div class="space-y-2">
       {% for r in spots.rows %}
       <fieldset class="flex flex-wrap items-center gap-2 rounded-lg border border-gray-200 p-2" data-pt-row="{{ r.p.pk }}">
         <legend class="sr-only">{{ r.p }}</legend>
         <label class="flex min-h-[44px] min-w-0 flex-1 items-center gap-2 text-sm font-medium"><input type="radio" name="pt_active" value="{{ r.p.pk }}" class="border-gray-400" hidden{% if forloop.first %} checked{% endif %}><span>{{ r.n }}. {{ r.p }}</span></label>
-        <input type="text" inputmode="decimal" autocomplete="off" name="x_{{ r.p.pk }}" value="{{ r.x }}" class="ui-input w-20" aria-label="{{ r.p }}: {% trans 'von links, %' %}" placeholder="← %">
-        <input type="text" inputmode="decimal" autocomplete="off" name="y_{{ r.p.pk }}" value="{{ r.y }}" class="ui-input w-20" aria-label="{{ r.p }}: {% trans 'von oben, %' %}" placeholder="↑ %">
+        <input type="text" inputmode="decimal" autocomplete="off" name="x_{{ r.p.pk }}" value="{{ r.x }}" class="ui-input w-20" aria-label="{{ r.p }}: {% trans 'von links, %' %}" placeholder="← %"{% if r.bad %} aria-invalid="true" aria-describedby="pt-err-{{ r.p.pk }}"{% endif %}>
+        <input type="text" inputmode="decimal" autocomplete="off" name="y_{{ r.p.pk }}" value="{{ r.y }}" class="ui-input w-20" aria-label="{{ r.p }}: {% trans 'von oben, %' %}" placeholder="↑ %"{% if r.bad %} aria-invalid="true" aria-describedby="pt-err-{{ r.p.pk }}"{% endif %}>
+        {% if r.bad %}<p id="pt-err-{{ r.p.pk }}" class="w-full text-sm text-red-700">{{ r.p }}: {% trans "Bitte je Punkt zwei Zahlen von 0 bis 100 angeben." %}</p>{% endif %}
       </fieldset>
       {% endfor %}
       {% if spots.more %}<p class="text-xs text-gray-600">{% trans "Es werden höchstens acht Artikel gezeigt." %}</p>{% endif %}
@@ -41,6 +42,10 @@
         f[0].value = ((e.clientX - r.left) / r.width * 100).toFixed(1);
         f[1].value = ((e.clientY - r.top) / r.height * 100).toFixed(1);
         draw(on.value);
+      });
+      box.addEventListener("focusin", function (e) {
+        var r = e.target.closest("[data-pt-row]");
+        if (r && e.target.type === "text") r.querySelector('input[type="radio"]').checked = true;
       });
       box.addEventListener("input", function (e) {
         var r = e.target.closest("[data-pt-row]");

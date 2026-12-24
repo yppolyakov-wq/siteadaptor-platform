@@ -41999,10 +41999,13 @@ msgstr "Şu anda tüm ürünler mevcut değil — lütfen tek tek seçin."
 
 #: apps/collections
 #, python-format
-msgid "Bitte je Punkt zwei Zahlen von 0 bis 100 angeben (höchstens %(n)s Punkte)."
-msgstr "Lütfen her nokta için 0 ile 100 arasında iki sayı girin (en fazla %(n)s nokta)."
-
-#: apps/collections
-#, python-format
 msgid "Alles zusammen · %(sum)s %(cur)s"
 msgstr "Hepsi birlikte · %(sum)s %(cur)s"
+
+#: apps/collections
+msgid "Bitte je Punkt zwei Zahlen von 0 bis 100 angeben."
+msgstr "Lütfen her nokta için 0 ile 100 arasında iki sayı girin."
+
+#: apps/collections
+msgid "Die Artikel der Kollektion haben sich geändert – bitte neu laden."
+msgstr "Koleksiyondaki ürünler değişti – lütfen sayfayı yenileyin."

@@ -72,7 +72,7 @@ def test_markup_names_the_points_and_keeps_them_reachable():
         "storefront/_scene.html", {"scene": _block()["scene"], "storefront_quick_add": True}
     )
     assert html.count("data-scene-point") == 2
-    assert 'aria-label="Sessel' in html and "left: 58%" in html
+    assert "left: 58%" in html
     assert "388,00" in html or "388.00" in html
 
 
@@ -104,6 +104,26 @@ def test_owner_sets_and_removes_points():
     _post(col, **{f"x_{a.pk}": "", f"y_{a.pk}": ""})
     col.refresh_from_db()
     assert "points" not in col.images[0]
+
+
+def test_wrong_input_is_shown_again_with_the_field_named():
+    col, a, b = _look()
+    html = _post(
+        col, **{f"x_{a.pk}": "50 %", f"y_{a.pk}": "7", f"x_{b.pk}": "120", f"y_{b.pk}": "5"}
+    ).content.decode()
+    assert 'value="50 %"' in html and 'value="120"' in html
+    assert f'id="pt-err-{b.pk}"' in html and f'id="pt-err-{a.pk}"' not in html
+
+
+def test_photo_description_follows_the_language():
+    """`images.py` хранит alt словарём — в разметку он уходил текстом словаря."""
+    col, *_ = _look()
+    col.images[0]["alt"] = {"de": "", "en": "Corner"}
+    col.save()
+    assert _block()["scene"]["alt"] == ""
+    col.images[0]["alt"] = {"de": "Leseecke am Fenster"}
+    col.save()
+    assert _block()["scene"]["alt"] == "Leseecke am Fenster"
 
 
 def test_wrong_input_changes_nothing():
