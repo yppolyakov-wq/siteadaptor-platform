@@ -1,0 +1,44 @@
+exec(open("/home/user/siteadaptor-platform/docs/design/fb34-hotel/basis.py.txt").read())
+# Gästehaus Ahlers (Entwurf D, vier Zimmer, Anfrage statt Buchung): drei verschiedene erste Bildschirme, das Foto führt.
+NV = ["Zimmer", "Unser Haus", "Frühstück", "Umgebung", "Anreise", "Über uns"]
+B = "display:inline-flex;align-items:center;justify-content:center;gap:10px;font-weight:650;white-space:nowrap;"
+TEL = "04926 555 01 22"
+MANN = ("tour-guide-man", "35% 20%", (1.25, "38% 18%"))
+def nav(s="gap:30px"): return f"<div style='display:flex;{s};font-size:17.5px;white-space:nowrap'>" + "".join(f"<span>{x}</span>" for x in NV) + "</div>"
+def seite(css, h, bg="#fff"): return css + f"<div style='width:1600px;height:1000px;position:relative;overflow:hidden;background:{bg}'>{h}</div>"
+
+# 1 Brief mit Bildern: ein großer Satz, die Fotos stehen zwischen den Worten; Menü als schmale Spalte links
+c1 = basis_css("Quicksand", "quicksand-latin-700", 700, "--i:#33293a;--m:#71667a")
+A1 = "#6a4b74"
+def wort(w, n, pos="50% 50%", z=None): return f"<span style='display:inline-block;width:{w}px;height:104px;border-radius:52px;overflow:hidden;vertical-align:-24px;margin:0 8px'>{im(n, pos, z)}</span>"
+def feld(x): return f"<span style='border-bottom:2px solid {A1};padding-bottom:3px;color:{A1};font-weight:650;white-space:nowrap'>{x}</span>"
+v1 = seite(c1, f"""<div style='position:absolute;left:0;top:0;bottom:0;width:236px;border-right:1px solid #33293a22;padding:30px 28px;display:flex;flex-direction:column'><span style='{B}height:54px;border-radius:27px;background:{A1};color:#fff'>{sv('m')}Menü</span><div style='margin-top:44px;display:grid;gap:20px;font-size:18.5px'>{''.join(f'<span>{x}</span>' for x in NV)}</div><p style='margin-top:auto'><b>Antje geht ran</b><br>{TEL}</p></div>
+<div style='position:absolute;left:296px;right:48px;top:36px' class='fl sp'><span class='n' style='font-size:27px'>Gästehaus Ahlers</span><span class='mu'>vier Zimmer hinterm Deich in Krummhörn</span></div>
+<h1 style='position:absolute;left:296px;right:40px;top:138px;font-size:80px;line-height:1.56;letter-spacing:-.035em;text-wrap:wrap'>Moin, der Tee {wort(210, 'tee-feldrand-kraeuter', '70% 60%')} ist fertig.<br>Wir sind Antje {wort(104, 'hotel-owner', '50% 15%', (1.3, '50% 25%'))} und Fokko {wort(104, *MANN)}<br>und haben vier Zimmer {wort(250, 'kids-room', '50% 65%')}<br>mit Garten und Hühnern {wort(140, 'eggs', '50% 60%', (1.25, '50% 60%'))}</h1>
+<div style='position:absolute;left:236px;right:0;bottom:0;padding:38px 48px 42px 60px;border-top:1px solid #33293a22' class='fl sp'><p style='font-size:28px;line-height:1.6'>Wir sind {feld('zu zweit')} und kämen gern<br>vom {feld('Do 22. April')} bis {feld('So 25. April')}.</p><div style='text-align:center'><span style='{B}height:66px;padding:0 40px;border-radius:33px;background:{A1};color:#fff;font-size:19px'>Fragen, ob das geht</span><p class='mu' style='margin-top:8px'>Antwort heute bis 20 Uhr</p></div></div>""")
+
+# 2 Küchentisch: Fotos liegen wie Abzüge auf hellem Leinen, die Begrüßung in der Mitte
+c2 = basis_css("Cormorant Garamond", "cormorant-garamond-latin-600", 600, "--i:#2c2d28;--m:#67665d")
+A2 = "#3f5a3c"
+def abzug(x, y, w, h, rot, n, pos, z=None): return f"<div style='position:absolute;left:{x}px;top:{y}px;width:{w}px;height:{h}px;background:#fff;padding:12px 12px 40px;box-shadow:0 12px 34px #2c2d2826;transform:rotate({rot}deg)'><div style='width:100%;height:100%;overflow:hidden'>{im(n, pos, z)}</div></div>"
+v2 = seite(c2, f"""{abzug(-40, 150, 390, 460, -4, 'kids-room', '45% 60%')}{abzug(232, 560, 300, 330, 3, 'eggs', '50% 60%')}{abzug(1216, 130, 420, 380, 3.5, 'tee-feldrand-kraeuter', '70% 60%')}{abzug(1090, 480, 320, 400, -3, 'decken-kissen-sofa', '50% 80%')}{abzug(1370, 560, 290, 330, 5, 'strawberry-cake', '55% 50%')}
+<div class='fl sp' style='position:absolute;left:48px;right:48px;top:28px'><span style='{B}height:52px;padding:0 24px;border-radius:4px;background:{A2};color:#fff'>{sv('m')}Menü</span>{nav()}<b>{TEL}</b></div>
+<div style='position:absolute;left:470px;width:660px;top:168px;text-align:center'><div class='fl' style='justify-content:center;gap:0'><span style='width:118px;height:118px;border-radius:50%;overflow:hidden;border:5px solid #f4f0e8'>{im('hotel-owner', '50% 20%')}</span><span style='width:118px;height:118px;border-radius:50%;overflow:hidden;border:5px solid #f4f0e8;margin-left:-22px'>{im(*MANN)}</span></div><h1 style='font-size:100px;line-height:.98;margin-top:18px'>Moin, der Tee<br>ist fertig</h1><p style='font-size:20px;margin:22px auto 0;max-width:540px'>Wir sind Antje und Fokko Ahlers. Unten wohnen wir, oben und zum Garten hin sind vier Zimmer für Gäste.</p></div>
+<div style='position:absolute;left:0;right:0;bottom:0;height:128px;background:#fff;padding:0 48px' class='fl sp'><span class='n' style='font-size:35px'>Wir sind <u>zu zweit</u> und kämen gern vom <u>Do 22.</u> bis <u>So 25. April</u>.</span><div class='fl' style='gap:24px'><span class='mu'>Antwort heute bis 20 Uhr</span><span style='{B}height:62px;padding:0 34px;border-radius:4px;background:{A2};color:#fff;font-size:18px'>Fragen, ob das geht</span></div></div>""", "#f4f0e8")
+
+# 3 Vier Türen: vier Zimmer als hohe Streifen nebeneinander, eins steht offen und erzählt
+c3 = basis_css("Bricolage Grotesque", "bricolage-grotesque-latin-700", 700, "--i:#1f2d33;--m:#5f6d73")
+A3 = "#24566b"
+def tuer(x, w, n, pos, name, preis, auf=0): return f"<div style='position:absolute;left:{x}px;top:300px;width:{w}px'><div style='height:470px;overflow:hidden;border-radius:18px'>{im(n, pos)}</div><div class='fl sp' style='margin-top:14px;align-items:baseline'><h3 style='font-size:{30 if auf else 24}px'>{name}</h3><span class='n' style='font-size:{26 if auf else 20}px'>{preis} €</span></div>{'<p style=font-size:18px>Vom gelben Sessel sehen Sie, ob Fokko schon die Hühner rausgelassen hat.</p>' if auf else ''}</div>"
+v3 = seite(c3, f"""<div class='fl sp' style='position:absolute;left:48px;right:48px;top:28px'><span class='fl' style='gap:20px'><span style='{B}height:52px;padding:0 22px;border-radius:14px;background:{A3};color:#fff'>{sv('m')}Menü</span><span class='n' style='font-size:26px'>Gästehaus Ahlers</span></span>{nav()}<b>{TEL}</b></div>
+<h1 style='position:absolute;left:48px;top:132px;font-size:82px;letter-spacing:-.04em'>Vier Zimmer hinterm Deich</h1><div class='fl' style='position:absolute;right:48px;top:140px;gap:18px'><p style='text-align:right;font-size:18px'>Vermietet von<br><b>Antje und Fokko Ahlers</b></p><span class='fl' style='gap:0'><span style='width:84px;height:84px;border-radius:50%;overflow:hidden'>{im('hotel-owner', '50% 20%')}</span><span style='width:84px;height:84px;border-radius:50%;overflow:hidden;margin-left:-14px;border:4px solid #fff'>{im(*MANN)}</span></span></div>
+{tuer(48, 680, 'family-hotel-room', '50% 65%', 'Gartenzimmer', 108, 1)}{tuer(752, 264, 'kids-room', '42% 60%', 'Morgenzimmer', 102)}{tuer(1040, 264, 'decken-kissen-sofa', '45% 60%', 'Lesezimmer', 96)}{tuer(1328, 224, 'set-sofaabend-decke', '40% 60%', 'Kammer', 60)}
+<div class='fl sp' style='position:absolute;left:752px;right:48px;bottom:38px'><p style='font-size:20px;line-height:1.5'>Wir sind <b><u>zu zweit</u></b> und kämen gern<br>vom <b><u>Do 22.</u></b> bis <b><u>So 25. April</u></b>.</p><div style='text-align:center'><span style='{B}height:62px;padding:0 32px;border-radius:14px;background:{A3};color:#fff;font-size:18px'>Fragen, ob das geht</span></div></div>""")
+
+OUT = S + "/varianten-gaestehaus"; T = "/tmp/fb34-hotel/varianten5"; os.makedirs(T, exist_ok=True)
+from playwright.sync_api import sync_playwright
+with sync_playwright() as p:
+    b = p.chromium.launch(executable_path="/opt/pw-browsers/chromium")
+    for n, h in (("1-brief-mit-bildern", v1), ("2-kuechentisch", v2), ("3-vier-tueren", v3)):
+        g = _go(b, T, n, HD + h, 1600, 1000)
+        print(n, g.evaluate(PRUEF)); g.screenshot(path=f"{OUT}/{n}.jpg", type="jpeg", quality=85)
