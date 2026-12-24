@@ -550,6 +550,15 @@ def order_edit(request, pk):
                 if qty != item.qty:
                     editing.set_item_qty(order, item.pk, qty, tenant=tenant)
             messages.success(request, _("Positionen aktualisiert."))
+            for title in editing.tier_mismatch(order):
+                messages.warning(
+                    request,
+                    _(
+                        "„%(item)s“: Der Mengenrabatt passt nicht mehr zur Stückzahl, der Preis "
+                        "blieb gleich. Zum Neuberechnen Position entfernen und neu hinzufügen."
+                    )
+                    % {"item": title},
+                )
         elif action == "add_item":
             raw = request.POST.get("part", "")
             title = (request.POST.get("title") or "").strip()

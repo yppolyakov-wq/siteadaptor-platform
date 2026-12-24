@@ -181,11 +181,42 @@ def _vat_kwargs(product, vat_rate):
     return {}
 
 
+def tier_mismatch(order) -> list[str]:
+    """FB-34 D6: товары, чья скидка от количества не соответствует нынешнему числу штук.
+
+    Цена стоящей строки — снимок, правка количества её не меняет; владелец должен узнать."""
+    from apps.catalog import quantity_price
+    from apps.orders.services import _tier_label
+
+    items = [i for i in order.items.select_related("product") if i.product is not None]
+    units: dict = {}
+    for i in items:
+        units[i.product_id] = units.get(i.product_id, 0) + i.returnable_qty
+    out = []
+    for i in items:
+        if i.promotion_id or (i.list_price is not None and not i.is_quantity_discount):
+            continue
+        tier = quantity_price.tier_for(i.product, units[i.product_id])
+        had = i.promo_label if i.is_quantity_discount else ""
+        if had != (_tier_label(tier) if tier else "") and i.title_snapshot not in out:
+            out.append(i.title_snapshot)
+    return out
+
+
+def _units_of(order, product) -> int:
+    """Купленные штуки товара в заказе; подарок в пороге скидки не участвует, как и в корзине."""
+    from apps.promotions.gifts import is_gift
+
+    rows = order.items.filter(product=product).select_related("promotion")
+    return sum(i.returnable_qty for i in rows if not (i.promotion and is_gift(i.promotion)))
+
+
 def _active_price_for(order, product, variant, qty):
     """Р-8 (решение владельца): кабинетное «Position hinzufügen» продаёт по
     ДЕЙСТВУЮЩЕЙ акции и двигает её лимит — как корзина (SF-4b). FB-34 D6: и по скидке
     товара от количества — штуки, уже стоящие в заказе, считаются; цены прежних строк
-    остаются снимком. Действует выгоднейшая, как в корзине.
+    остаются снимком. Действует выгоднейшая из них; акции с условием («2. Stück −50 %»)
+    кабинет, как и раньше, не применяет — их разбивка строки правкой не поддержана.
 
     Возвращает (цена, акция, подпись скидки) либо (None, None, ""): скидки нет, вариант со
     своей ценой, исчерпанный лимит — продаём по листовой, а не роняем форму владельца.
@@ -195,7 +226,7 @@ def _active_price_for(order, product, variant, qty):
     from apps.promotions.price_layer import claim_units, product_promo_map
     from apps.promotions.services import OutOfStock
 
-    units = qty + sum(i.returnable_qty for i in order.items.filter(product=product))
+    units = qty + _units_of(order, product)
     promo = product_promo_map({product.pk}).get(product.pk)
     ln = line_price(product, variant, qty, units=units, promo=promo)
     if ln.promo is not None:

@@ -2120,3 +2120,12 @@ def confirmation_after(context):
     ctx = {"cp_parts": parts, "cp_next": nxt, "cp_recommend": rec, "site": site}
     ctx["is_preview"] = bool(context.get("is_preview"))
     return mark_safe(render_to_string("storefront/_confirmation_after.html", ctx, request=request))
+
+
+@register.simple_tag(takes_context=True)
+def delivery_soonest(context, product=None) -> str:
+    """FB-34 D7: ближайшая дата доставки для полосы у кнопки покупки ("" — дни не заданы)."""
+    from apps.orders import delivery_date
+
+    tenant = getattr(context.get("request"), "tenant", None)
+    return delivery_date.soonest(tenant, product=product or None) if tenant else ""

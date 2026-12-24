@@ -528,6 +528,13 @@ class ShippingMethod(I18nMixin, TimestampedModel):
     # срок для покупателя (Art. 246a § 1 Nr. 7 EGBGB): «2–4 Tage», без «ca.»
     delivery_time = models.CharField(max_length=60, blank=True, default="")
     delivery_time_i18n = models.JSONField(default=dict, blank=True)
+    # FB-34 D7: срок датой (`orders.delivery_date`): дни в пути (пусто — даты нет), рабочие дни
+    # на сборку, час «сегодня ещё уйдёт» («14:00») и земля отправки (её праздники).
+    days_min = models.PositiveSmallIntegerField(null=True, blank=True)
+    days_max = models.PositiveSmallIntegerField(null=True, blank=True)
+    handling_days = models.PositiveSmallIntegerField(default=0, db_default=0)
+    cutoff = models.CharField(max_length=5, blank=True, default="", db_default="")
+    ship_region = models.CharField(max_length=2, blank=True, default="", db_default="")
     fee_cents = models.PositiveIntegerField(default=0)
     free_from_cents = models.PositiveIntegerField(default=0)  # 0 — без порога
     min_order_cents = models.PositiveIntegerField(default=0)  # 0 — без минимума

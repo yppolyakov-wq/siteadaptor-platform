@@ -36,6 +36,7 @@ CATEGORY_VIEWS: tuple[View, ...] = (
     View("square", _("Quadratisch"), "square", None, thumb_style="square"),
     View("tall", _("Hochformat"), "tall", None, thumb_style="tall"),
     View("wide", _("Breitbild"), "wide", None, thumb_style="wide"),
+    View("schild", _("Schild auf Foto"), "schild", None, thumb_style="schild"),  # FB-34 D3
     View("compact", _("Kompakt"), "compact", None, thumb_style="compact"),
     # FB-32 S5b: и на главной — тот же построитель (`apps/catalog/category_views.py`)
     View("regale", _("Regale"), "regale", "regale", thumb_style="regale", thumb_page="regale"),

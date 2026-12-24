@@ -70,7 +70,7 @@
     {% if closed_sale and not quote_cart %}{% include "storefront/_sell_closed.html" %}{% endif %}
     <form id="checkout-form" data-sf-section="form" method="post" action="{% url 'storefront-checkout' %}" class="sf-card bg-white rounded-2xl shadow-sm p-5 space-y-4">
       {% csrf_token %}{% portal_attribution_fields %}
-      {% if promo_seen %}<input type="hidden" name="promo_seen" value="{{ promo_seen }}">{% endif %}
+      {% if promo_seen %}<input type="hidden" name="promo_seen" value="{{ promo_seen }}">{% endif %}{% if price_seen %}<input type="hidden" name="price_seen" value="{{ price_seen }}">{% endif %}
       <input type="text" name="website" tabindex="-1" autocomplete="off" class="hidden" aria-hidden="true">
       {% if checkout_req_count > 1 %}{% include "storefront/_required_legend.html" %}{% endif %}
 

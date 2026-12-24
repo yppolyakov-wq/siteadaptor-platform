@@ -5,7 +5,7 @@ from django.db import migrations, models
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("orders", "0031_fb33_m2i2_custom_answers"),
+        ("orders", "0032_fb34_delivery_days"),
     ]
 
     operations = [

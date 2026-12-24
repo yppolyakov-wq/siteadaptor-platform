@@ -7,9 +7,11 @@
 
 from __future__ import annotations
 
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal
 
 from django.db import transaction
+
+from apps.core.money import parse_amount
 
 from .models import Collection
 
@@ -98,10 +100,10 @@ def build(slug: str, products) -> dict | None:
 
 def _percent(raw: str) -> float | int | None:
     try:
-        value = Decimal(raw.replace("%", "").strip().replace(",", "."))
-    except InvalidOperation:
+        value = parse_amount(raw.replace("%", "").strip(), max_value=100)
+    except ValueError:
         return None
-    if not value.is_finite() or not 0 <= value <= 100:
+    if value is None:
         return None
     value = round(float(value), 1)
     return int(value) if value == int(value) else value

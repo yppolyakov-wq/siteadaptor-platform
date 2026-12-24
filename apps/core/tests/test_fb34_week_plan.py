@@ -258,3 +258,13 @@ def test_today_is_readable_in_the_dark_theme():
 
     css = Path("static/css/app.css").read_text()
     assert ".dark .bg-amber-50.text-amber-900" in css
+
+
+def test_offered_only_where_the_weekday_field_is_seen():
+    """Дни недели в форме товара — у пищевых типов; прочим бизнесам блок не нужен и запроса нет."""
+    _bread()
+    assert KEY in dict(site_schema.add_options("home", tenant=_tenant()))
+    shop = TenantFactory.build(business_type="online_shop")
+    with CaptureQueriesContext(connections["default"]) as ctx:
+        assert KEY not in dict(site_schema.add_options("home", tenant=shop))
+    assert not [q for q in ctx.captured_queries if "available_weekdays" in q["sql"]]

@@ -22,6 +22,7 @@ from apps.orders.services import NotOnMenu, OutOfStock, TooEarly, create_order
 from apps.orders.tests.test_ka12_pickup_promo_offer import _buy, _promo
 from apps.orders.tests.test_pickup_slots import ALL_DAY, CFG, WEEKDAYS, _local, _req, _tenant
 from apps.promotions.models import Promotion
+from apps.tenants.tests.factories import TenantFactory
 
 pytestmark = pytest.mark.django_db
 
@@ -578,3 +579,26 @@ def test_delivery_day_is_shown_to_the_customer_and_the_owner():
 def test_new_products_have_no_lead():
     product = Product.objects.get(pk=ProductFactory().pk)
     assert product.order_lead_days == 0 and product.order_ahead_days is None
+
+
+def test_delivery_date_waits_for_the_cake(monkeypatch):
+    """Срок доставки датой (D7) не обещает торт раньше, чем он готов."""
+    from apps.core import closures
+    from apps.orders import delivery_choice, delivery_date
+    from apps.orders.models import ShippingMethod
+
+    monkeypatch.setattr(closures, "closed_days", lambda *a, **k: {})
+    method = ShippingMethod(kind="courier", days_min=0, days_max=1, cutoff="23:59")
+    cake = ProductFactory(order_lead_days=20)
+    ready = preorder.ready_day([ProductFactory(), cake])
+    assert ready == timezone.localdate() + timedelta(days=20)
+    assert preorder.ready_day([ProductFactory()]) is None
+    tenant = TenantFactory.build()
+    assert delivery_date.window(method, tenant)[0] < ready
+    first, _last = delivery_date.window(method, tenant, not_before=ready)
+    assert first >= ready
+    text = delivery_date.format_window(first, _last)
+    monkeypatch.setattr(delivery_choice.shipping, "methods", lambda _t: [method])
+    options = delivery_choice.context(tenant, 5000, ready=ready)["shipping_options"]
+    assert [o["time"] for o in options] == [text]
+    assert delivery_date.soonest(tenant, product=cake) == text

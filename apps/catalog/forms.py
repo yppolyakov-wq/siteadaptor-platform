@@ -293,6 +293,7 @@ class ProductForm(OverlayI18nFormMixin, DynamicI18nFormMixin, forms.ModelForm):
     quantity_rules = forms.CharField(
         label=_("Mengenrabatt"),
         required=False,
+        max_length=60,
         widget=forms.Textarea(attrs={"rows": 2, "placeholder": "4 | 10"}),
         help_text=_(
             "Je Zeile: Stückzahl, Strich, Rabatt in Prozent – z. B. „4 | 10“ heißt: ab 4 Stück "

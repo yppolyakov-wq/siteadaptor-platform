@@ -42497,3 +42497,83 @@ msgstr "У рядку: кількість, риска, знижка у відс�
 #: apps/catalog/forms.py
 msgid "Bitte je Zeile „Stückzahl | Prozent“ angeben: ab 2 Stück, höchstens drei Zeilen, der Rabatt steigt mit der Menge."
 msgstr "Вкажіть у рядку «кількість | відсоток»: від 2 штук, не більше трьох рядків, знижка зростає з кількістю."
+
+#: apps/orders
+msgid "Lieferdatum anzeigen"
+msgstr "Показувати дату доставки"
+
+#: apps/orders
+msgid "Mit Tagen sieht der Kunde ein Datum statt der Lieferzeit. Gezählt wird Montag bis Freitag ohne Feiertage und Ihre Schließtage. Leer = kein Datum."
+msgstr "Якщо дні вказано, покупець бачить дату замість строку. Рахуються понеділок–п’ятниця без свят і ваших вихідних. Порожньо — дати немає."
+
+#: apps/orders
+msgid "Unterwegs von (Werktage)"
+msgstr "У дорозі від (робочих днів)"
+
+#: apps/orders
+msgid "bis (Werktage)"
+msgstr "до (робочих днів)"
+
+#: apps/orders
+msgid "Packen (Werktage)"
+msgstr "Пакування (робочих днів)"
+
+#: apps/orders
+msgid "Bis zu dieser Uhrzeit bestellt = am selben Tag bearbeitet"
+msgstr "Замовлення до цієї години — у роботу того ж дня"
+
+#: apps/orders
+msgid "Bundesland des Versands (für Feiertage)"
+msgstr "Земля відправлення (для свят)"
+
+#: apps/orders
+msgid "nicht angegeben – alle Feiertage zählen"
+msgstr "не вказано — враховуються всі свята"
+
+#: apps/orders
+msgid "Bei Vorkasse beginnt die Lieferzeit mit dem Zahlungseingang."
+msgstr "За передоплати строк доставки відраховується від надходження грошей."
+
+#: apps/orders
+#, python-format
+msgid "Liefertage: bitte ganze Zahlen von 0 bis %(max)s."
+msgstr "Дні доставки: цілі числа від 0 до %(max)s."
+
+#: apps/orders
+msgid "Liefertage: bitte „von“ und „bis“ angeben."
+msgstr "Дні доставки: вкажіть і «від», і «до»."
+
+#: apps/orders
+msgid "Liefertage: „von“ darf nicht größer als „bis“ sein."
+msgstr "Дні доставки: «від» не може бути більше за «до»."
+
+#: apps/orders
+msgid "Ein Paket ist mindestens einen Werktag unterwegs."
+msgstr "Посилка в дорозі щонайменше один робочий день."
+
+#: apps/orders
+msgid "Uhrzeit bitte als 14:00 angeben."
+msgstr "Вкажіть час у вигляді 14:00."
+
+#: apps/orders
+#, python-format
+msgid "%(days)s nach Zahlungseingang"
+msgstr "%(days)s після надходження оплати"
+
+#: apps/orders/delivery_date.py
+#, python-format
+msgid "%(d)s Werktag"
+msgid_plural "%(d)s Werktage"
+msgstr[0] "%(d)s робочий день"
+msgstr[1] "%(d)s робочі дні"
+msgstr[2] "%(d)s робочих днів"
+msgstr[3] "%(d)s робочих днів"
+
+#: apps/orders
+msgid "Der Preis hat sich geändert – bitte prüfen Sie den Warenkorb."
+msgstr "Ціна змінилася — перевірте кошик."
+
+#: apps/orders
+#, python-format
+msgid "„%(item)s“: Der Mengenrabatt passt nicht mehr zur Stückzahl, der Preis blieb gleich. Zum Neuberechnen Position entfernen und neu hinzufügen."
+msgstr "«%(item)s»: знижка від кількості більше не відповідає числу штук, ціна лишилася. Щоб перерахувати, видаліть позицію й додайте знову."

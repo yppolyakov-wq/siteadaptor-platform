@@ -21,7 +21,15 @@ from apps.catalog.combos import combo_labels
 from apps.core import closures, page_settings, ratelimit, readiness
 from apps.core.storefront_state import orders_active
 
-from . import delivery_choice, inscription, pickup_slots, preorder, refusal, shipping
+from . import (
+    delivery_choice,
+    delivery_date,
+    inscription,
+    pickup_slots,
+    preorder,
+    refusal,
+    shipping,
+)
 from . import payments as order_payments
 from .models import Offer, Order
 from .services import EmptyOrder, OutOfStock, create_order
@@ -146,15 +154,26 @@ def _cart_lines(items, promo_map=None, deals=None) -> list:
     ]
 
 
-def _line_total(product, variant, options, qty, promo_map=None, deals=None):
-    """Итог одной строки и (акция, выгода, скидочная сумма) количественной акции или None.
-    Для корзины из нескольких строк — `_cart_lines`: штуки товара считаются вместе."""
+def _goods_cents(items, lines) -> dict:
+    """{pk товара: сумма его строк в центах} — «показано» корзины и «к списанию» оформления."""
     from apps.catalog.modifiers import options_delta
 
-    ln = _cart_lines([(product, variant, options, qty)], promo_map, deals)[0]
-    delta = options_delta(options)
-    deal = (ln.promo, ln.saved, ln.discounted(delta)) if ln.conditional else None
-    return ln.total + delta * qty, deal
+    out: dict = {}
+    for (product, _variant, options, qty), ln in zip(items, lines, strict=True):
+        cents = int((ln.total + options_delta(options) * qty) * 100)
+        out[str(product.pk)] = out.get(str(product.pk), 0) + cents
+    return out
+
+
+def _seen_cents(raw: str) -> dict:
+    """Суммы, которые показала корзина (скрытое поле `price_seen`). Только для сверки: цену
+    из них не берём, поэтому подмена ничего не даёт."""
+    out = {}
+    for part in (raw or "").split(",")[:200]:
+        pk, _sep, cents = part.partition(":")
+        if cents.isascii() and cents.isdigit() and len(cents) < 12:
+            out[pk] = int(cents)
+    return out
 
 
 def _cart_deals(items):
@@ -899,10 +918,9 @@ def cart_view(request):
     from apps.catalog import quantity_price
     from apps.catalog.modifiers import options_delta
 
+    lines = _cart_lines(items, pmap, deals)
     rows = []
-    for (product, variant, options, qty, text, key), ln in zip(
-        cart_rows, _cart_lines(items, pmap, deals), strict=True
-    ):
+    for (product, variant, options, qty, text, key), ln in zip(cart_rows, lines, strict=True):
         delta = options_delta(options)
         rows.append(
             {
@@ -984,6 +1002,11 @@ def cart_view(request):
         "gift_missing": gift_missing,
         "rows": rows,
         "promo_seen": promo_seen,
+        # FB-34 D6: показанные суммы — «Kaufen» не продаст дороже (ушла акция или скидка);
+        # корзине без скидок сверять нечего
+        "price_seen": ",".join(f"{pk}:{c}" for pk, c in _goods_cents(items, lines).items())
+        if any(ln.tier or ln.promo for ln in lines)
+        else "",
         "combo_rows": combo_rows,
         # Бургер у строки набора — из общего источника: на магазине с рюкзаками
         # он выглядел ошибкой (фидбэк 2026-09-04).
@@ -1039,7 +1062,15 @@ def cart_view(request):
     # SHP-2: способы получения — общий партиал и тот же разбор, что на чекауте; вес и
     # размеры корзины скрывают способы, которые её не повезут.
     _parcel = shipping.parcel_for((p, v, q) for p, v, _o, q in items)
-    ctx.update(delivery_choice.context(tenant, int((total - discount) * 100), parcel=_parcel))
+    lead_products = preorder.cart_products(items, combo_items, pool_items)
+    ctx.update(
+        delivery_choice.context(
+            tenant,
+            int((total - discount) * 100),
+            parcel=_parcel,
+            ready=preorder.ready_day(lead_products),
+        )
+    )
     ctx["pickup_points"] = next(
         (o["locations"] for o in ctx["shipping_options"] if o["kind"] == "pickup"), []
     )
@@ -1102,7 +1133,7 @@ def cart_view(request):
         pickup_slots.context(
             tenant,
             table=bool(request.session.get("table")),
-            products=preorder.cart_products(items, combo_items, pool_items),
+            products=lead_products,
         )
     )
     # FB-33 M2i (ревью): введённое до ошибки оформления — один раз в поля формы
@@ -1331,8 +1362,15 @@ def checkout(request):
     for (p, _v, _o, _q), ln in zip(items, lines, strict=True):
         if ln.conditional and p.pk not in pmap:
             current[str(p.pk)] = str(ln.promo.pk)
-        elif ln.tier:  # FB-34 D6: ушла акция или нет — действует более выгодная скидка товара
-            current.pop(str(p.pk), None)
+    # FB-34 D6: сверяем деньги — дороже показанного не продаём, что бы ни изменилось (ушла акция,
+    # владелец снял скидку от количества или поднял цену). Сверка акций ниже — для товаров,
+    # чьей суммы форма не прислала (открыта до обновления сайта).
+    now_cents = _goods_cents(items, lines)
+    shown = _seen_cents(request.POST.get("price_seen"))
+    if any(cents > shown[pk] for pk, cents in now_cents.items() if pk in shown):
+        messages.error(request, _("Der Preis hat sich geändert – bitte prüfen Sie den Warenkorb."))
+        return _refused(request, form_questions)
+    current = {pk: promo for pk, promo in current.items() if pk not in shown}
     seen = (x.partition(":") for x in (request.POST.get("promo_seen") or "").split(",")[:200])
     if any(pid in current and current[pid] != promo_pk for pid, _sep, promo_pk in seen):
         messages.error(
@@ -1352,7 +1390,14 @@ def checkout(request):
     # SHP-2: способ — из списка способов бизнеса; вес/размеры корзины решают, какие
     # способы вообще возможны (минимум для самовывоза проверяет тот же разбор).
     parcel = shipping.parcel_for((p, v, q) for p, v, _o, q in items)
-    choice = delivery_choice.resolve(request.POST, tenant, subtotal_cents, parcel=parcel)
+    lead_products = preorder.cart_products(items, combo_items, pool_items)
+    choice = delivery_choice.resolve(
+        request.POST,
+        tenant,
+        subtotal_cents,
+        parcel=parcel,
+        ready=preorder.ready_day(lead_products),
+    )
     if not choice:
         messages.error(request, choice.error)
         return redirect("storefront-cart")
@@ -1386,7 +1431,7 @@ def checkout(request):
         delivery=delivery,
         optional=bool((tenant.site_config or {}).get("quote_cart")),
         table=bool(request.session.get("table")),
-        products=preorder.cart_products(items, combo_items, pool_items),
+        products=lead_products,
     )
     if slot_error:
         messages.error(request, slot_error)
@@ -1499,7 +1544,7 @@ def checkout(request):
             fulfillment=Order.FULFILLMENT_DELIVERY if delivery else Order.FULFILLMENT_PICKUP,
             shipping_address=shipping_address,
             shipping_cents=shipping_cents,
-            shipping_snapshot=choice.snapshot,  # SHP-2
+            shipping_snapshot=delivery_choice.snapshot_for(choice, chosen_method),
             voucher_code=request.session.get(PROMO_SESSION_KEY, ""),
             payment_method=chosen_method,
             # SH-23: кто покупает + реквизиты фирмы (§14 UStG на счёте).
@@ -1517,6 +1562,8 @@ def checkout(request):
             # SF-10: цены акций, которые увидел покупатель, — create_order не
             # подменит их молча полной ценой, если акция ушла с витрины.
             expected_promos=pmap,
+            # FB-34 D6: и ни одна строка не станет дороже только что посчитанного
+            max_goods_cents=now_cents,
             # AIS W4-5d: гейт готовности — только для продажи (корзина-смета — запрос).
             channel="" if quote_mode else "storefront",
             # FB-33 M2i-34: ответы на свои вопросы — снимок с подписью на момент заказа
@@ -1748,7 +1795,7 @@ def offer_page(request, token):
                     fulfillment="delivery" if choice.delivery else "pickup",
                     shipping_cents=choice.shipping_cents,
                     shipping_address=choice.shipping_address,
-                    shipping_snapshot=choice.snapshot,  # SHP-2
+                    shipping_snapshot=delivery_choice.snapshot_for(choice, chosen),
                     pickup_slot=slot,
                     pickup_capacity=slot_capacity,
                 )
@@ -1867,7 +1914,9 @@ def shipping_info(request):
                 "m": method,
                 "icon": shipping_views.KIND_ICONS.get(method.kind, "📦"),
                 "label": shipping.label(method),
-                "time": method.delivery_time_localized() if method.delivery_time else "",
+                "time": method.delivery_time_localized()
+                if method.delivery_time
+                else delivery_date.duration(method),
                 "fee": shipping_views._eur(method.fee_cents),
                 "free": shipping_views._eur(method.free_from_cents),
                 "min": shipping_views._eur(method.min_order_cents),

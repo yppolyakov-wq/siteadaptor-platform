@@ -327,14 +327,6 @@
 :root:has([data-sf-nav="shop"].sticky) {
   scroll-padding-top: calc(var(--sf-head-h, 8.5rem) + 8px) !important;
 }
-@media (max-height: 480px) {
-  [data-sf-nav="shop"].sticky {
-    position: static;
-  }
-  :root:has([data-sf-nav="shop"].sticky) {
-    scroll-padding-top: 0 !important;
-  }
-}
 /* Без JS стрелки и точки баннера портала не работают: `hidden` сильнее `flex`. */
 [data-slider-controls][hidden] {
   display: none;
@@ -1915,6 +1907,15 @@ input[type="datetime-local"] {
   }
   [data-chat-fab], [data-sf-presence] { display: inline-flex; }
   [data-chat-fab], [data-sf-presence] { margin: 0.75rem 1rem; }
+}
+/* FB-34 D2: шапка магазина на низком экране тоже отлипает. */
+@media (max-height: 480px) {
+  [data-sf-nav="shop"].sticky {
+    position: static;
+  }
+  :root:has([data-sf-nav="shop"].sticky) {
+    scroll-padding-top: 0 !important;
+  }
 }
 
 /* SP-1: «карта меню» колонками — пунктирная линия между колонками, как у книги. */

@@ -915,6 +915,7 @@ FB-33 стопка 20 (после выката, 2026-12-05):
 - apps/promotions/price_layer.py (`promo_line_price`) — цена акции «показано = списано»; apps/promotions/facets.py (`PromoFacets`) — фасеты /aktionen/; apps/catalog/price_history.py (`lowest_price_30d_bulk`) — §11 PAngV.
 - `apps/promotions/price_layer.py` — ценовой слой акции, `deal_counts` (PL)
 - `apps/promotions/line_price.py` (`line_price`, `product_units`) — цена строки корзины, оформления, заказа и кабинета: лучшая из акции и скидки от количества; правило товара — `apps/catalog/quantity_price.py` (FB-34 D6)
+- `apps/orders/delivery_date.py` (`window`, `time_text`, `after_payment_text`, `soonest`) — срок доставки датой из способа доставки; снимок в заказ — `delivery_choice.snapshot_for` (Vorkasse — дни после оплаты) (FB-34 D7)
 - `apps/collections/scene.py` (`build`, `save_points`) — фото подборки с точками на товарах: показ и единственная запись точек (FB-34 D5)
 - `apps/promotions/promo_types.py` — реестр типов акций: свои рубрики + встроенные `sys:*`, один параметр `?gruppe=` (PT-1).
 - `apps/promotions/quick.py` (`publish_built`) — публикация акции одной формой (веб-ассистент, Telegram, быстрый старт).

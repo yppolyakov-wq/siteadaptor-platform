@@ -49,6 +49,12 @@ def need(products) -> Need | None:
     return Need(lead, ahead, str(title)) if lead or ahead else None
 
 
+def ready_day(products) -> date | None:
+    """Раньше этого дня заказ не отправить — для даты доставки; None — срока ни у кого нет."""
+    wanted = need(products)
+    return wanted.first_day() if wanted is not None and wanted.lead else None
+
+
 def first_day_text(title: str, day: date) -> str:
     """«„Torte“ ist frühestens am Sa., 27.12. fertig.» — корзина, отказ, акция."""
     from django.utils.formats import date_format

@@ -120,8 +120,8 @@ def test_cart_preview_matches_order_on_quantity_deal():
     )
     voucher = _code("NTH10")
     deals = public_views._cart_deals([(pizza, None, [], 2)])
-    total, deal = public_views._line_total(pizza, None, [], 2, {}, deals)
-    assert total == Decimal("15.00") and deal[2] == Decimal("5.00")
-    preview = preview_discount(voucher, int(total * 100), int(deal[2] * 100))
+    line = public_views._cart_lines([(pizza, None, [], 2)], {}, deals)[0]
+    assert line.total == Decimal("15.00") and line.discounted() == Decimal("5.00")
+    preview = preview_discount(voucher, int(line.total * 100), int(line.discounted() * 100))
     order = order_services.create_order(items=[(pizza, 2)], name="K", voucher_code="NTH10")
     assert preview == order.discount_cents == 100  # 10 % от 10 € полной цены

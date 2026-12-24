@@ -174,7 +174,7 @@ def _detail_ctx(request, promo, form) -> dict:
         related = list(others.filter(group=promo.group)[:8]) if promo.group else []
         if len(related) < 2:
             related = list(others[:8])
-    from apps.orders import delivery_choice
+    from apps.orders import delivery_choice, preorder
 
     # STU-15a: ШАБЛОН страницы этой акции — своё поле акции побеждает дефолт сайта.
     # Конфиг берём тем же путём, что обзор акций (_promo_page_config), чтобы выбор
@@ -209,7 +209,11 @@ def _detail_ctx(request, promo, form) -> dict:
         "form": form,
         "waitlist_form": WaitlistForm(),
         # SH-24: данные выбора «Abholung | Lieferung» для общего партиала.
-        **delivery_choice.context(getattr(request, "tenant", None), parcel=_promo_parcel(promo)),
+        **delivery_choice.context(
+            getattr(request, "tenant", None),
+            parcel=_promo_parcel(promo),
+            ready=preorder.ready_day(preorder.promo_products(promo)),
+        ),
         **_pickup_ctx(request, promo),
         # SH-23d: пикер способа оплаты и блок «Privat/Firma».
         **_pm_picker(getattr(request, "tenant", None)),
@@ -3202,7 +3206,7 @@ def promotion_purchase(request, pk):
 
     from apps.aggregator import conversions
     from apps.core import attribution
-    from apps.orders import delivery_choice
+    from apps.orders import delivery_choice, preorder
 
     found = attribution.resolve(request)
 
@@ -3215,7 +3219,11 @@ def promotion_purchase(request, pk):
 
     parcel = _promo_parcel(promo, qty)
     choice = delivery_choice.resolve(
-        request.POST, getattr(request, "tenant", None), subtotal_cents, parcel=parcel
+        request.POST,
+        getattr(request, "tenant", None),
+        subtotal_cents,
+        parcel=parcel,
+        ready=preorder.ready_day(preorder.promo_products(promo)),
     )
     if not choice:
         if token_key:
@@ -3256,6 +3264,7 @@ def promotion_purchase(request, pk):
         messages.error(request, refused)
         return render(request, "storefront/promotion_detail.html", ctx)
 
+    pay_kwargs = _promo_payment_kwargs(request, shipping=choice.method)
     try:
         order = promo_services.purchase(
             promo,
@@ -3269,11 +3278,11 @@ def promotion_purchase(request, pk):
             fulfillment="delivery" if choice.delivery else "pickup",
             shipping_cents=choice.shipping_cents,
             shipping_address=choice.shipping_address,
-            shipping_snapshot=choice.snapshot,  # SHP-2
+            shipping_snapshot=delivery_choice.snapshot_for(choice, pay_kwargs["payment_method"]),
             # SH-23d: покупка по акции получила способ оплаты и тип покупателя —
             # раньше заказ по акции всегда шёл «payment_method=пусто» и ни Stripe,
             # ни Vorkasse, ни счёт юрлицу к ней не применялись.
-            **_promo_payment_kwargs(request, shipping=choice.method),
+            **pay_kwargs,
             pickup_slot=slot,
             pickup_capacity=slot_capacity,
             channel="storefront",  # AIS W4-5d: гейт готовности кассы

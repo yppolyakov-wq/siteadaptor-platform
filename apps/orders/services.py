@@ -10,6 +10,7 @@ import logging
 import re
 import secrets
 import string
+from collections import Counter
 from decimal import Decimal
 
 from django.db import transaction
@@ -354,6 +355,7 @@ def create_order(
     reserve_expires_at=None,
     apply_promotions=True,
     expected_promos=None,
+    max_goods_cents=None,
     with_gift=False,
     channel="",
     shipping_snapshot=None,
@@ -463,6 +465,7 @@ def create_order(
         units = product_units((p, q) for p, _v, q, _o in norm)
         claim_totals: dict = {}
         expanded, split_texts = [], []
+        spent: Counter = Counter()
         for (product, variant, qty, options), text in zip(norm, texts, strict=True):
             ln = line_price(
                 product,
@@ -490,6 +493,14 @@ def create_order(
                         claim_totals[ln.promo.pk] = (ln.promo, (prev[1] if prev else 0) + count)
                 expanded.append((product, variant, count, options))
                 split_texts.append(text)
+            delta = sum((Decimal(str(o.price_delta)) for o in options), Decimal("0"))
+            spent[str(product.pk)] += int((ln.total + delta * qty) * 100)
+        # FB-34 D6: `max_goods_cents` — {pk: центы}, посчитанные оформлением: между его расчётом
+        # и этой транзакцией акция или скидка могла уйти. Дороже — отказ, а не тихая продажа.
+        if any(cents > (max_goods_cents or {}).get(pk, cents) for pk, cents in spent.items()):
+            from apps.promotions.services import OutOfStock as PromoSoldOut
+
+            raise PromoSoldOut()
         norm, texts = expanded, split_texts
         # KA-12 PR-5: «nur Neukunden» / «einmal pro Kunde» — до списания лимита.
         if source_channel not in ("quote", "offer"):

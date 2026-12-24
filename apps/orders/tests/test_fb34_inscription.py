@@ -247,7 +247,7 @@ def test_delivered_cake_is_on_the_baking_page():
 def test_promo_page_says_where_to_order_a_text():
     def html(style, limit, response="reserve"):
         promo = Promotion(title={"de": "A"}, product=_cake(limit), discount_style=style)
-        ctx = {"promotion": promo, "promo_response": response, "form": []}
+        ctx = {"buybox_mode": "reserve", "promotion": promo, "promo_response": response, "form": []}
         return render_to_string(
             "storefront/_buybox.html", ctx, request=_req("get", tenant=_tenant())
         )

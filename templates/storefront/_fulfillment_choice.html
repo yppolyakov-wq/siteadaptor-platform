@@ -33,6 +33,8 @@ Sperrgut) — честный текст, а не обещание самовыв
         </label>
       {% endfor %}
     </div>
+    {% if shipping_options|length == 2 %}{% for o in shipping_options %}{% if o.dated and o.time %}<p class="text-sm text-gray-700 mt-2" data-ship-date>{% trans "Lieferung" %}: <strong class="font-semibold">{{ o.time }}</strong></p>{% endif %}{% endfor %}{% endif %}
+    {% if ship_dated and request.tenant.vorkasse_enabled %}<p class="text-xs text-gray-600 mt-1" data-ship-date-note>{% trans "Bei Vorkasse beginnt die Lieferzeit mit dem Zahlungseingang." %}</p>{% endif %}
     {% if shipping_options|length == 2 and delivery_fee_eur %}<p id="ship-fee-note" class="text-xs text-gray-500 mt-1">{% blocktrans with f=delivery_fee_eur %}Delivery {{ f }} €{% endblocktrans %}{% if delivery_free_cents %} · {% blocktrans with f=delivery_free_eur %}free from {{ f }} €{% endblocktrans %}{% endif %}{% if delivery_min_cents %} · {% blocktrans with m=delivery_min_eur %}min. {{ m }} €{% endblocktrans %}{% endif %}</p>{% endif %}
   </fieldset>
 {% endif %}

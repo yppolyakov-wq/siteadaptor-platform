@@ -42081,3 +42081,81 @@ msgstr "Per line: quantity, bar, discount in percent – e.g. “4 | 10” means
 #: apps/catalog/forms.py
 msgid "Bitte je Zeile „Stückzahl | Prozent“ angeben: ab 2 Stück, höchstens drei Zeilen, der Rabatt steigt mit der Menge."
 msgstr "Please enter “quantity | percent” per line: from 2 items, at most three lines, the discount grows with the quantity."
+
+#: apps/orders
+msgid "Lieferdatum anzeigen"
+msgstr "Show delivery date"
+
+#: apps/orders
+msgid "Mit Tagen sieht der Kunde ein Datum statt der Lieferzeit. Gezählt wird Montag bis Freitag ohne Feiertage und Ihre Schließtage. Leer = kein Datum."
+msgstr "With days set, the customer sees a date instead of the delivery time. Counted are Monday to Friday without public holidays and your closing days. Empty = no date."
+
+#: apps/orders
+msgid "Unterwegs von (Werktage)"
+msgstr "In transit from (working days)"
+
+#: apps/orders
+msgid "bis (Werktage)"
+msgstr "to (working days)"
+
+#: apps/orders
+msgid "Packen (Werktage)"
+msgstr "Packing (working days)"
+
+#: apps/orders
+msgid "Bis zu dieser Uhrzeit bestellt = am selben Tag bearbeitet"
+msgstr "Ordered by this time = processed the same day"
+
+#: apps/orders
+msgid "Bundesland des Versands (für Feiertage)"
+msgstr "State you ship from (for public holidays)"
+
+#: apps/orders
+msgid "nicht angegeben – alle Feiertage zählen"
+msgstr "not set – all public holidays count"
+
+#: apps/orders
+msgid "Bei Vorkasse beginnt die Lieferzeit mit dem Zahlungseingang."
+msgstr "With prepayment, the delivery time starts when the payment is received."
+
+#: apps/orders
+#, python-format
+msgid "Liefertage: bitte ganze Zahlen von 0 bis %(max)s."
+msgstr "Delivery days: please enter whole numbers from 0 to %(max)s."
+
+#: apps/orders
+msgid "Liefertage: bitte „von“ und „bis“ angeben."
+msgstr "Delivery days: please enter both “from” and “to”."
+
+#: apps/orders
+msgid "Liefertage: „von“ darf nicht größer als „bis“ sein."
+msgstr "Delivery days: “from” must not be greater than “to”."
+
+#: apps/orders
+msgid "Ein Paket ist mindestens einen Werktag unterwegs."
+msgstr "A parcel is in transit for at least one working day."
+
+#: apps/orders
+msgid "Uhrzeit bitte als 14:00 angeben."
+msgstr "Please enter the time as 14:00."
+
+#: apps/orders
+#, python-format
+msgid "%(days)s nach Zahlungseingang"
+msgstr "%(days)s after payment is received"
+
+#: apps/orders/delivery_date.py
+#, python-format
+msgid "%(d)s Werktag"
+msgid_plural "%(d)s Werktage"
+msgstr[0] "%(d)s working day"
+msgstr[1] "%(d)s working days"
+
+#: apps/orders
+msgid "Der Preis hat sich geändert – bitte prüfen Sie den Warenkorb."
+msgstr "The price has changed – please check your cart."
+
+#: apps/orders
+#, python-format
+msgid "„%(item)s“: Der Mengenrabatt passt nicht mehr zur Stückzahl, der Preis blieb gleich. Zum Neuberechnen Position entfernen und neu hinzufügen."
+msgstr "“%(item)s”: the quantity discount no longer matches the quantity, the price stayed the same. To recalculate, remove the item and add it again."
