@@ -232,8 +232,8 @@ def test_refusal_takes_the_false_refunded_back_and_stops(name, refunds):  # noqa
     _age(obj)
     refunds.error = stripe.error.InvalidRequestError("no", None, code="charge_disputed")
     now = timezone.now()
-    for hour in range(0, 50, 5):
-        _pass(now + HOUR * hour)
+    confirmed = [_pass(now + HOUR * hour) for hour in range(0, 50, 5)]
+    assert sum(confirmed) == 0, "отказ — не «подтверждено»"
     assert _state(obj) in ("paid", "deposit", "installment")
     assert len(refunds.calls) == 1 and _letters(obj).count() == 1
     rows, charges = _money(obj)
@@ -263,3 +263,43 @@ def test_order_shows_the_refund_as_open_until_stripe_confirms(refunds):  # noqa:
     assert payments.refund_open(type(obj).objects.get(pk=obj.pk))
     assert _pass() == 1
     assert not payments.refund_open(type(obj).objects.get(pk=obj.pk))
+
+
+# --- пограничное -----------------------------------------------------------------------------
+
+
+def test_interrupted_refund_is_finished_whatever_happened_to_the_deal_later(refunds):  # noqa: F811
+    """Решение «вернуть» принято и начато: ни старая запись «оставлено», ни другой статус его не
+    отменяют — в кабинете уже стоит «возвращено»."""
+    from apps.finance.models import RevenueEntry
+
+    obj = _interrupted("stay", refunds)
+    RevenueEntry.objects.create(
+        source="stay", source_ref=f"{obj.pk}:retained", amount=1, date=timezone.localdate()
+    )
+    type(obj).objects.filter(pk=obj.pk).update(status="confirmed")
+    _age(obj)
+    assert _pass() == 1 and len(refunds.returned) == 1
+
+
+def test_old_deal_paid_partly_in_cash_keeps_the_cash_open(refunds):  # noqa: F811
+    """Сделка до книги платежей: депозит картой, остаток наличными. Карта вернулась — наличные в
+    книге не «возвращены»: их владелец отдаёт сам."""
+    obj = _paid("stay")
+    DealPayment.objects.filter(deal_id=obj.pk).delete()
+    type(obj).objects.filter(pk=obj.pk).update(payment_state="paid")
+    _apply("stay", type(obj).objects.get(pk=obj.pk))
+    rows, _charges = _money(obj)
+    assert rows == [("legacy", 3000, 3000), ("legacy", 13000, 0)]
+
+
+@pytest.mark.parametrize("name", ("booking", "installment"))
+def test_owner_hears_about_a_lost_connection(name, refunds):  # noqa: F811
+    """Бизнес отключил Stripe Connect до повтора: спросить некого — одно письмо, пометка открыта."""
+    obj = _interrupted(name, refunds)
+    _age(obj)
+    Tenant.objects.filter(schema_name=connection.schema_name).update(stripe_connect_id="")
+    now = timezone.now()
+    for hour in range(0, 32):
+        _pass(now + HOUR * hour)
+    assert refunds.calls == [] and _letters(obj).count() == 1

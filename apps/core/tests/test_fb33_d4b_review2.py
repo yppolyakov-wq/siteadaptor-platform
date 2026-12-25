@@ -110,7 +110,7 @@ def test_order_main_refund_crash_mails_after_exhaustion(monkeypatch):
 
     monkeypatch.setattr(refunds, "refund_payment", crash)
     now = timezone.now()
-    for step in range(40):
+    for step in range(120):  # попытки растянуты за сутки (34b3)
         tasks.retry_late_refunds(now + timedelta(minutes=15 * step))
     assert _mails("order", order.pk).count() == 1
 

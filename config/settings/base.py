@@ -817,13 +817,16 @@ STRIPE_CONNECT_CLIENT_ID = env("STRIPE_CONNECT_CLIENT_ID", default="")
 DJSTRIPE_FOREIGN_KEY_TO_FIELD = "id"
 
 # Тариф Standard (39 €/мес) и длительности жизненного цикла подписки.
-# trial_ends_at + BILLING_GRACE_DAYS = день перехода trial_expired → suspended.
+# trial_ends_at + BILLING_GRACE_DAYS = день перехода trial_expired → suspended (только пробный период).
+# BILLING_UNPAID_GRACE_DAYS (FB-33 34b3) — сколько дней от дня неоплаты продления открыт бизнес: past_due →
+# suspended. По умолчанию — столько же, сколько Stripe повторяет списание (умные повторы, 2 недели).
 STRIPE_PRICE_ID = env("STRIPE_PRICE_ID", default="")
 # D3: цена тарифа в € для внутренних расчётов (ревшара-сводка партнёра);
 # источник правды оплаты — Stripe Price, это только отображение.
 BILLING_PLAN_PRICE_EUR = env.int("BILLING_PLAN_PRICE_EUR", default=39)
 BILLING_TRIAL_DAYS = env.int("BILLING_TRIAL_DAYS", default=14)
 BILLING_GRACE_DAYS = env.int("BILLING_GRACE_DAYS", default=7)
+BILLING_UNPAID_GRACE_DAYS = env.int("BILLING_UNPAID_GRACE_DAYS", default=14)
 
 # Featured-продвижение листинга в агрегаторе (P2.4b): разовый Stripe-платёж.
 # Дни→центы; пусто = дефолты apps.billing.featured. Формат env:

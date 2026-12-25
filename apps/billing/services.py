@@ -8,6 +8,7 @@ CI нет). Состояние подписки живёт на Tenant (см. st
 import hashlib
 import json
 import logging
+from datetime import timedelta
 
 import stripe
 from django.conf import settings
@@ -235,10 +236,6 @@ def apply_featured_purchase(
     потерю кэша: тот же payment_intent не продлевает срок повторно). Листинг
     существует, только пока акция active (sync_listing); если его нет — no-op (False).
     """
-    from datetime import timedelta
-
-    from django.utils import timezone
-
     from apps.aggregator.models import AggregatorListing
 
     days = int(days or 0)
@@ -288,18 +285,29 @@ def activate_subscription(tenant: Tenant, *, ends_at=None) -> None:
         tenant.save(update_fields=fields)
 
 
-@transaction.atomic
-def mark_past_due(tenant: Tenant, *, unpaid_since=None) -> None:
-    """Неудачный платёж/отмена: active → past_due (далее suspend по grace в beat).
+#: 34b3: о неоплате узнали поздно (SEPA отказывает через две недели, событие потерялось, дата прежнего
+#: формата) — до закрытия всё равно остаётся не меньше стольких дней.
+UNPAID_NOTICE_DAYS = 7
 
-    34b: `unpaid_since` пишется, только если даты конца нет, — от неё считается отсрочка."""
+
+@transaction.atomic
+def mark_past_due(tenant: Tenant, *, unpaid_since=None, unpaid_period=False) -> None:
+    """Неудачный платёж/отмена: active → past_due (далее suspend по отсрочке в beat).
+
+    `subscription_ends_at` у просроченного — день, от которого идёт отсрочка
+    (`BILLING_UNPAID_GRACE_DAYS`). 34b3: `unpaid_period` — `unpaid_since` это начало неоплаченного
+    периода: дата в базе — конец этого же, ещё не оплаченного периода, и пишем вместо неё его
+    начало. Один раз: повторный отказ отсрочку не продлевает и не сокращает; дата просроченного,
+    лежащая впереди, — запись до 34b3, пересчитываем. Отменил сам (`unpaid_period=False`) —
+    оплаченный срок в силе, дату ставим, только если её нет."""
     lock_tenant(tenant, "subscription_status", "subscription_ends_at")
-    if tenant.subscription_status == ACTIVE:
+    failed_now = tenant.subscription_status == ACTIVE
+    if failed_now:
         SubscriptionSM().apply(tenant, PAST_DUE)
-    if (
-        unpaid_since is not None
-        and tenant.subscription_status == PAST_DUE
-        and tenant.subscription_ends_at is None
-    ):
-        tenant.subscription_ends_at = unpaid_since
+    if unpaid_since is None or tenant.subscription_status != PAST_DUE:
+        return
+    now, ends_at = timezone.now(), tenant.subscription_ends_at
+    if ends_at is None or (unpaid_period and (failed_now or ends_at > now)):
+        spent = max(settings.BILLING_UNPAID_GRACE_DAYS - UNPAID_NOTICE_DAYS, 0)
+        tenant.subscription_ends_at = max(unpaid_since, now - timedelta(days=spent))
         tenant.save(update_fields=["subscription_ends_at", "updated_at"])

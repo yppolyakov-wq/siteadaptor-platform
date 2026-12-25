@@ -19,7 +19,7 @@ def _overdue(customer):
     return TenantFactory(
         subscription_status=PAST_DUE,
         stripe_customer_id=customer,
-        subscription_ends_at=timezone.now() - timedelta(days=8),
+        subscription_ends_at=timezone.now() - timedelta(days=15),  # отсрочка — 14 дней (34b3)
     )
 
 

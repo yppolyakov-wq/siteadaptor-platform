@@ -374,7 +374,8 @@ def test_customer_is_created_with_a_key_of_business_params_and_hour(monkeypatch)
 
 
 def _overdue(**kw):
-    return _tenant(PAST_DUE, subscription_ends_at=timezone.now() - timedelta(days=8), **kw)
+    # отсрочка — 14 дней (34b3)
+    return _tenant(PAST_DUE, subscription_ends_at=timezone.now() - timedelta(days=15), **kw)
 
 
 def test_daily_pass_does_not_close_a_paying_business(monkeypatch):

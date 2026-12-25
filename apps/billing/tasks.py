@@ -11,6 +11,7 @@ from datetime import timedelta
 
 from django.conf import settings
 from django.core.mail import send_mail
+from django.db.models import Q
 from django.utils import timezone
 
 from apps.audit.models import AuditEvent
@@ -52,12 +53,12 @@ class _PaidCheck:
     def __init__(self):
         self.failures = 0
 
-    def ask(self, tenant) -> str | None:
+    def ask(self, tenant, *, closes=False) -> str | None:
         if self.failures >= _MAX_SYNC_FAILURES:
             logger.warning("Подписка %s: Stripe недоступен, пропускаем", tenant.schema_name)
             return None
         try:
-            verdict = subscription_sync.sync(tenant, closes=False)
+            verdict = subscription_sync.sync(tenant, closes=closes)
         except subscription_sync.SyncRetry as exc:
             # 34-AR: «нет такого клиента» — это ответ; три таких бизнеса не останавливают проход
             self.failures = 0 if exc.answered else self.failures + 1
@@ -100,14 +101,24 @@ def roll_subscription_lifecycle(now=None) -> dict:
         if check.may_suspend(tenant) and _apply_safely(sm, tenant, SUSPENDED):
             suspended += 1
 
-    # past_due дольше grace → suspended, если Stripe подтвердил, что не платит (34b).
+    # past_due дольше отсрочки → suspended, если Stripe подтвердил, что не платит (34b). Отсрочка —
+    # от дня неоплаты и своя, не пробного периода (34b3).
+    unpaid_grace = timedelta(days=settings.BILLING_UNPAID_GRACE_DAYS)
     for tenant in Tenant.objects.filter(
         subscription_status=PAST_DUE,
         subscription_ends_at__isnull=False,
-        subscription_ends_at__lte=now - grace,
+        subscription_ends_at__lte=now - unpaid_grace,
     ):
         if check.may_suspend(tenant) and _apply_safely(sm, tenant, SUSPENDED):
             suspended += 1
+
+    # 34b3: просроченные до этого среза — дата стоит на конце неоплаченного периода (у годовых —
+    # через год). Пересчитываем только по ответу Stripe; не ответил — дата прежняя.
+    for tenant in Tenant.objects.filter(
+        Q(subscription_ends_at__isnull=True) | Q(subscription_ends_at__gt=now),
+        subscription_status=PAST_DUE,
+    ).exclude(stripe_customer_id=""):
+        check.ask(tenant, closes=True)
 
     return {"trial_expired": trial_expired, "suspended": suspended}
 

@@ -449,7 +449,8 @@ class DealPayment(TimestampedModel):
     refunded_at = models.DateTimeField(null=True, blank=True)
     stripe_payment_intent = models.CharField(max_length=200, blank=True)
     # Откуда строка: webhook | manual | bank | invoice | delivery | legacy; `extra` и `late` —
-    # платежи Stripe, которые надо вернуть (`payment_holds.EXTRA_SOURCE`, `LATE_SOURCE`).
+    # платежи Stripe, которые надо вернуть (`payment_holds.EXTRA_SOURCE`, `LATE_SOURCE`). Знак `~`
+    # впереди — возврат начат, Stripe ещё не подтвердил (`folio.CLAIM_MARK`).
     source = models.CharField(max_length=12, blank=True)
 
     class Meta:

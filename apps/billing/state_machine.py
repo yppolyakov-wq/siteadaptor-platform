@@ -10,7 +10,7 @@ trial_ends_at) и Stripe-вебхуками (apps.billing.webhooks). Любая 
     trial ──(д14, нет оплаты)──► trial_expired ──(д21)──► suspended
       │                               │
       └──(оплата)──► active ◄──────────┘ (оплата)
-    active ──(stripe payment_failed)──► past_due ──(grace 7д)──► suspended
+    active ──(stripe payment_failed)──► past_due ──(14д от неоплаты)──► suspended
     past_due ──(оплата)──► active
     suspended ──(оплата)──► active
 """

@@ -200,7 +200,7 @@ def refund_open(order) -> bool:
     не прошёл ИЛИ (FB-33 D4a) у заказа есть платёж Stripe помимо главного с открытым
     остатком — второй платёж, возврат которого не состоялся (у заказа второй платёж
     всегда возвращается). +1 запрос, только у онлайн-заказа."""
-    from apps.core import folio
+    from apps.core import folio, payment_holds
 
     from .models import Order
 
@@ -208,6 +208,10 @@ def refund_open(order) -> bool:
         return True
     if order.payment_method != Order.METHOD_STRIPE or not order.stripe_payment_intent:
         return False
+    if order.payment_state == Order.PAYMENT_REFUNDED and payment_holds.late_refund_pending(
+        "order", order
+    ):
+        return True  # 34b3: «возвращено» записано, а Stripe не подтвердил (процесс убит)
     return folio.open_card_rows("order", order, exclude_intent=order.stripe_payment_intent).exists()
 
 

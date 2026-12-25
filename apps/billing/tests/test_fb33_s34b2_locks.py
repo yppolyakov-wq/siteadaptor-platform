@@ -98,7 +98,7 @@ def test_silent_stripe_keeps_refunded_and_mails_the_owner_once(name, refunds):  
     obj, _evt = _claimed(name, refunds)
     refunds.error = stripe.error.IdempotencyError("in progress")
     now = timezone.now()
-    for hour in range(1, 12):
+    for hour in range(1, 32):  # попытки растянуты за сутки (34b3)
         _retry(now + HOUR * hour)
     assert refunds.returned == [] and _owner_mails(obj) == 1
     assert len(refunds.calls) == payment_holds.EXTRA_RETRY_MAX

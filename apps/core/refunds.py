@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import logging
 from contextvars import ContextVar
+from datetime import timedelta
 from decimal import Decimal
 from enum import StrEnum
 
@@ -169,9 +170,20 @@ def refund_payment(kind: str, obj, tenant=None, *, once: str = "") -> RefundResu
             return _finish_other_rows(kind, obj, connect_id, intent, tenant)
         return RefundResult.NONE
     rest = _offline_rest(kind, obj)
-    claimed = model.objects.filter(
-        pk=obj.pk, payment_state=previous, stripe_payment_intent=intent
-    ).update(payment_state=model.PAYMENT_REFUNDED)
+    from apps.core import folio
+
+    # 34b3: «возвращено» и отметка «возврат начат» — одной транзакцией. Процесс убит до ответа
+    # Stripe — отметка осталась, и возврат доведёт `payment_holds.retry_late_payments`.
+    with transaction.atomic():
+        if kind in folio.FOLIO_KINDS:
+            folio.ensure_opening(kind, obj)  # сделка до книги платежей — отметку ставить некуда
+        claimed = model.objects.filter(
+            pk=obj.pk, payment_state=previous, stripe_payment_intent=intent
+        ).update(payment_state=model.PAYMENT_REFUNDED)
+        if claimed:
+            folio.claim_refund(kind, obj, intent=intent)
+        else:
+            transaction.set_rollback(True)
     if not claimed:
         obj.refresh_from_db(fields=["payment_state"])
         return RefundResult.ALREADY
@@ -199,8 +211,6 @@ def refund_payment(kind: str, obj, tenant=None, *, once: str = "") -> RefundResu
     except Exception:  # noqa: BLE001 — сбой не должен оставить ложное «возвращено»
         return _rollback(kind, obj, previous, tenant, once=once)
     obj.refresh_from_db(fields=["payment_state"])
-    from apps.core import folio
-
     folio.mark_refunded(kind, obj, intent=intent)  # KA-12 B2-3: книга знает о возврате
     # KA-12 B2-5: остаток, доплаченный онлайн отдельным платежом, — свой intent;
     # вернуть и его (иначе карта осталась бы списанной, а книга — «возвращено»).
@@ -216,6 +226,7 @@ def refund_payment(kind: str, obj, tenant=None, *, once: str = "") -> RefundResu
         # «в работе» у вебхука) — деньги могли уйти. Главный платёж уже возвращён, откат
         # «возвращено» был бы ложью; строка остаётся открытой, владельцу — «проверьте».
         logger.warning("refund of extra payment uncertain: %s %s", kind, obj.pk)
+        folio.release_refund(kind, obj)
         # письмо — одно на платёж, а не по минуте (повтор отмены не множит письма)
         _notify_owner_failed(
             kind, obj, tenant, once=duplicate_key(kind, obj.pk, failed), uncertain=True
@@ -233,22 +244,35 @@ def confirm_claimed(kind: str, obj, rows, tenant=None) -> RefundResult:
     же ключом: Stripe повторит свой ответ, а через сутки скажет `charge_already_refunded`, —
     второй раз деньги не уйдут. Отказал — снять «возвращено» и написать владельцу (одно письмо
     на платёж, с «возможно, уже возвращено»: при потере доступа деньги могли уйти, 34-AR); не
-    ответил или возврат ещё идёт — ничего не менять (повторит суточный проход)."""
+    ответил или возврат ещё идёт — ничего не менять (повторит проход). 34b3: так же доводится
+    прерванная обычная отмена; остаток после частичного возврата — только пока жив ключ."""
     connect_id = _connect_id(tenant)
     if not connect_id:
         return RefundResult.NONE
-    model, result = type(obj), RefundResult.ALREADY
+    result = RefundResult.ALREADY
     for row in rows:
+        if row.refunded_cents and row.updated_at < timezone.now() - STRIPE_KEY_LIFE:
+            # остаток уходит явной суммой: ключ мог умереть, и тот же вопрос вернул бы его снова
+            logger.warning("refund of %s %s: rest is too old to ask again", kind, obj.pk)
+            return RefundResult.UNCERTAIN
         outcome = _refund_row(kind, obj, row, connect_id)
         if outcome == ROW_UNCERTAIN:
             return RefundResult.UNCERTAIN
         if outcome == ROW_REFUSED:
-            deposit = getattr(model, "PAYMENT_DEPOSIT", model.PAYMENT_PAID)
-            paid = deposit if row.purpose == row.PURPOSE_DEPOSIT else model.PAYMENT_PAID
+            paid = _state_before_refund(kind, obj, row)
             once = "late-" + duplicate_key(kind, obj.pk, row.stripe_payment_intent)
             return _rollback(kind, obj, paid, tenant, once=once, uncertain=True)
         result = RefundResult.REFUNDED
     return result
+
+
+def _state_before_refund(kind: str, obj, row) -> str:
+    """Чем была сделка до «возвращено»: депозит — если кроме него ничего не получено."""
+    model = type(obj)
+    others = type(row).objects.filter(deal_kind=kind, deal_id=obj.pk).exclude(pk=row.pk)
+    if row.purpose == row.PURPOSE_DEPOSIT and not others.exists():
+        return getattr(model, "PAYMENT_DEPOSIT", model.PAYMENT_PAID)
+    return model.PAYMENT_PAID
 
 
 def _finish_other_rows(kind: str, obj, connect_id: str, main_intent: str, tenant):
@@ -270,6 +294,9 @@ def _finish_other_rows(kind: str, obj, connect_id: str, main_intent: str, tenant
         return RefundResult.UNCERTAIN
     return RefundResult.REFUNDED if cents else RefundResult.ALREADY
 
+
+#: 34b3: Stripe хранит ответ на ключ идемпотентности «не меньше 24 часов» — считаем меньше.
+STRIPE_KEY_LIFE = timedelta(hours=23)
 
 #: FB-33 D4a: исходы возврата одной строки книги (`_refund_row`).
 ROW_DONE = "done"  # Stripe вернул (или уже было возвращено) — строка закрыта
@@ -477,11 +504,12 @@ def _refund_installments(
     34b2: доля с отметкой `LATE_CHARGE` в «возвращено» — прерванный возврат: спросить Stripe тем
     же ключом; «не ответил» её не откатывает (возврат может идти в другом процессе). Отметка
     снимается последней и только с долей, чей возврат подтверждён ЗДЕСЬ (34-AR): захваченную
-    другим процессом доделает он или его повтор."""
+    другим процессом доделает он или его повтор. 34b3: у обычной отмены отметка своя
+    (`CLAIM_CHARGE`) — на всех оплаченных долях до первого вызова Stripe; отказ её снимает."""
     import stripe
 
     from apps.billing import connect
-    from apps.core.payment_holds import LATE_CHARGE
+    from apps.core.payment_holds import CLAIM_CHARGE, EXTRA_RETRY_MIN_AGE, LATE_CHARGE
     from apps.events.models import InstallmentCharge
 
     model = type(ticket)
@@ -489,15 +517,25 @@ def _refund_installments(
     if plan is None:
         return RefundResult.NONE
     confirmed, failed = [], False
-    paid = InstallmentCharge.STATUS_PAID
+    paid, refunded = InstallmentCharge.STATUS_PAID, InstallmentCharge.STATUS_REFUNDED
     from django.db.models import Q
 
-    interrupted = Q(status=InstallmentCharge.STATUS_REFUNDED, last_error=LATE_CHARGE)
+    now = timezone.now()
+    before = {}  # прежние пометки долей — вернуть при отказе
+    for charge in plan.charges.filter(status=paid).exclude(stripe_payment_intent=""):
+        if charge.last_error != LATE_CHARGE:
+            before[charge.pk] = "" if charge.last_error == CLAIM_CHARGE else charge.last_error
+    plan.charges.filter(pk__in=before, status=paid).update(last_error=CLAIM_CHARGE, updated_at=now)
+    interrupted = Q(status=refunded) & (
+        Q(last_error=LATE_CHARGE)
+        # захвачена только что — её ещё возвращает другой процесс
+        | Q(last_error=CLAIM_CHARGE, updated_at__lte=now - EXTRA_RETRY_MIN_AGE)
+    )
     open_charges = plan.charges.filter(Q(status=paid) | interrupted)
     for charge in open_charges.exclude(stripe_payment_intent=""):
-        resumed = charge.status == InstallmentCharge.STATUS_REFUNDED
+        resumed = charge.status == refunded
         claimed = resumed or InstallmentCharge.objects.filter(pk=charge.pk, status=paid).update(
-            status=InstallmentCharge.STATUS_REFUNDED
+            status=refunded
         )
         if not claimed:
             continue
@@ -523,22 +561,26 @@ def _refund_installments(
                 return RefundResult.UNCERTAIN
             failed = True
         if failed:
-            InstallmentCharge.objects.filter(
-                pk=charge.pk, status=InstallmentCharge.STATUS_REFUNDED
-            ).update(status=paid)
+            InstallmentCharge.objects.filter(pk=charge.pk, status=refunded).update(status=paid)
             logger.warning("refund failed: %s %s installment %s", kind, ticket.pk, charge.sequence)
             _notify_owner_failed(kind, ticket, tenant, once=once, uncertain=resumed)
             break
         confirmed.append(charge.pk)
-    any_refunded = plan.charges.filter(status=InstallmentCharge.STATUS_REFUNDED).exists()
+    any_refunded = plan.charges.filter(status=refunded).exists()
     if any_refunded and not plan.charges.filter(status=paid).exists():
         model.objects.filter(pk=ticket.pk).exclude(payment_state=model.PAYMENT_REFUNDED).exclude(
             payment_state=model.PAYMENT_NONE
         ).update(payment_state=model.PAYMENT_REFUNDED)
     ticket.refresh_from_db(fields=["payment_state"])
     if failed:
+        for pk, note in before.items():
+            plan.charges.filter(pk=pk, status=paid, last_error=CLAIM_CHARGE).update(last_error=note)
+        plan.charges.filter(status=paid, last_error=CLAIM_CHARGE).update(last_error="")
+        plan.charges.filter(pk__in=confirmed, last_error=CLAIM_CHARGE).update(last_error="")
         return RefundResult.FAILED
-    plan.charges.filter(interrupted, pk__in=confirmed).update(last_error="")
+    plan.charges.filter(
+        pk__in=confirmed, status=refunded, last_error__in=(LATE_CHARGE, CLAIM_CHARGE)
+    ).update(last_error="")
     if plan.charges.filter(status=paid, stripe_payment_intent="").exists():
         # Оплаченная доля без платежа Stripe (отмечена вручную) — автоматически не
         # вернуть: владелец возвращает сам (ревью: раньше выходило молчаливое NONE).
@@ -936,10 +978,14 @@ def _idempotency_key(kind: str, pk, intent: str) -> str:
 def _rollback(
     kind: str, obj, previous: str, tenant, *, once: str = "", uncertain: bool = False
 ) -> RefundResult:
+    from apps.core import folio
+
     model = type(obj)
-    model.objects.filter(pk=obj.pk, payment_state=model.PAYMENT_REFUNDED).update(
-        payment_state=previous
-    )
+    with transaction.atomic():
+        model.objects.filter(pk=obj.pk, payment_state=model.PAYMENT_REFUNDED).update(
+            payment_state=previous
+        )
+        folio.release_refund(kind, obj)  # 34b3: исход известен — владельцу пишем, повтора нет
     obj.refresh_from_db(fields=["payment_state"])
     logger.warning("refund failed: %s %s", kind, obj.pk)
     _notify_owner_failed(kind, obj, tenant, once=once, uncertain=uncertain)

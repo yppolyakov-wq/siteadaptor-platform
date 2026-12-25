@@ -93,21 +93,38 @@ def _period(obj: dict, key: str):
     return max((d for d in dates if d is not None), default=None)
 
 
-def _unpaid_since(subs: list[dict], now):
-    """С какого дня не оплачено — для отсрочки, когда у бизнеса нет даты конца.
+def _lost_to_non_payment(row: dict) -> bool:
+    """Stripe сам закончил подписку после всех попыток списать — последний период не оплачен."""
+    details = row.get("cancellation_details")
+    return isinstance(details, dict) and details.get("reason") == "payment_failed"
 
-    У `past_due` Stripe показывает период, за который счёт уже выставлен: конец впереди — не
-    оплачен период от его начала; конец прошёл — от конца. Дат нет — «сейчас», иначе отсрочка не
-    начнётся никогда."""
-    dates = []
+
+def _unpaid_since(subs: list[dict], now) -> tuple[datetime | None, bool]:
+    """(с какого дня не оплачено, известно ли это как неоплаченный период).
+
+    Stripe сдвигает период ДО оплаты, поэтому у `past_due` показан период, за который счёт
+    выставлен, но не оплачен: конец впереди — не оплачено от его начала; конец прошёл — от конца.
+    Второе значение `False` — подписку отменили сами (оплаченный срок в силе) или Stripe дат не
+    дал: дату, что уже записана, трогать нельзя."""
+    overdue, ended = [], []
     for row in subs:
+        start = _period(row, "current_period_start")
         if row.get("status") in _ENDED:
-            dates.append(_epoch_to_dt(row.get("ended_at"), "ended_at"))
+            ended_at = _epoch_to_dt(row.get("ended_at"), "ended_at")
+            if ended_at is not None:
+                lost = start is not None and _lost_to_non_payment(row)
+                ended.append((ended_at, start if lost else ended_at, lost))
             continue
         end = _period(row, "current_period_end")
-        past = end is not None and end <= now
-        dates.append(end if past else _period(row, "current_period_start"))
-    return min(max((d for d in dates if d is not None), default=now), now)
+        overdue.append(end if end is not None and end <= now else start)
+    known = [d for d in overdue if d is not None]
+    if known:
+        since, unpaid = max(known + [value for _at, value, _lost in ended]), True
+    elif ended and not overdue:
+        _at, since, unpaid = max(ended)
+    else:
+        since, unpaid = max((at for at, _v, _l in ended), default=None), False
+    return (min(since, now) if since is not None else None), unpaid
 
 
 # --- вопросы к Stripe -------------------------------------------------------------------------
@@ -254,16 +271,17 @@ def _write_paying(tenant, live: list[dict], *, opens: bool) -> None:
 
 
 def _write_unpaid(tenant, subs: list[dict]) -> None:
-    since = _unpaid_since(subs, timezone.now())
+    now = timezone.now()
+    since, unpaid = _unpaid_since(subs, now)
     if tenant.subscription_status == ACTIVE and tenant.subscription_ends_at is None:
         # FB-33 27a: без даты конца приостановка не сработала бы никогда
         logger.warning(
             "stripe sync: tenant %s is unpaid without subscription_ends_at — "
             "grace period starts at %s",
             tenant.pk,
-            since,
+            since or now,
         )
-    services.mark_past_due(tenant, unpaid_since=since)
+    services.mark_past_due(tenant, unpaid_since=since or now, unpaid_period=unpaid)
 
 
 def sync(tenant, *, customer="", opens=False, closes=True, deleted=False) -> str:

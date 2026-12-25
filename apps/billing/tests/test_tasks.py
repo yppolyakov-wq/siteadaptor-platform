@@ -47,10 +47,11 @@ def test_trial_expired_within_grace_untouched(settings):
 
 
 def test_past_due_suspends_after_grace(settings):
-    settings.BILLING_GRACE_DAYS = 7
+    """34b3 (решение владельца 2026-12-25): у неоплаченного продления своя отсрочка — 14 дней."""
+    settings.BILLING_UNPAID_GRACE_DAYS = 14
     now = timezone.now()
     tenant = TenantFactory(
-        subscription_status=PAST_DUE, subscription_ends_at=now - timedelta(days=8)
+        subscription_status=PAST_DUE, subscription_ends_at=now - timedelta(days=15)
     )
     tasks.roll_subscription_lifecycle(now)
     tenant.refresh_from_db()

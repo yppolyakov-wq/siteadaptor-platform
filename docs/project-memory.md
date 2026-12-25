@@ -32,6 +32,11 @@
   - оплаченные дни продвижения стоят на паузе всегда, пока предложения нет в портале (блокировка, снял сам, акция закончилась); скрыто модератором — дни идут; на другое предложение не переносятся;
   - запись об оплаченных днях удаляется вместе с бизнесом;
   - бизнес «оплачен», срок прошёл, у Stripe подписки нет — только сообщить владельцу платформы списком, статус не менять (34b, `apps/billing/tasks.py::check_paid_businesses`).
+- **Владелец, 2026-12-25 (передал диспетчер №18.1), срез 34b3:**
+  - неоплаченное продление подписки — отсрочка 14 дней ОТ ДНЯ НЕОПЛАТЫ (начало неоплаченного периода), а не от конца нового; пробный период — прежние 7 дней. Две настройки: `BILLING_UNPAID_GRACE_DAYS` и
+    `BILLING_GRACE_DAYS` (только пробный);
+  - никого не закрывать в первый же день без предупреждения: узнали о неоплате поздно — до закрытия не меньше 7 дней; уже просроченных пересчитывает суточный проход, только по ответу Stripe;
+  - возврат, прерванный посреди обычной отмены, доводится сам, общим механизмом 34b2.
 
 ### Решения владельца по процессу (2026-12-18, анализ стопки 29 T-69.1, «по рекомендации на все пять»)
 - **Потолок рабочей сессии 180 → 200 тыс., мягкий порог 150 тыс.** (однократное напоминание «запушь сделанное»), над
@@ -1016,6 +1021,7 @@ FB-33 стопка 20 (после выката, 2026-12-05):
 
 ### apps/billing
 
+- `apps/billing/services.py::mark_past_due` (34b3) — единственный писатель «просрочен» и дня, от которого идёт отсрочка (`Tenant.subscription_ends_at` у `past_due`); день считает `subscription_sync._unpaid_since`.
 - `apps/billing/connect.py` — `connected_checkout_session` (рядом `installment_checkout_session`), шов `payment_method_types` для всех продажных вызовов.
 
 ### apps/community
@@ -1110,6 +1116,8 @@ FB-33 стопка 20 (после выката, 2026-12-05):
 - `apps/core/payment_holds.py::is_new_payment, is_extra_payment, record_extra_payment, settle_extra_payment, settle_extra_safely, settle_late_safely, locked_deal, retry_extra_refunds, EXTRA_SOURCE` — второй платёж Stripe к оплаченной сделке: строка книги `source="extra"`, возврат одним intent, повтор только таких строк; блокировка `FOR UPDATE OF self`.
 - `apps/core/payment_holds.py::LATE_SOURCE, LATE_CHARGE, late_refund_pending, retry_late_payments` и `apps/core/refunds.py::confirm_claimed` (34b2) — поздняя оплата отменённой сделки: отметка «вернуть» той же транзакцией, что
   «оплачено» (`DealPayment.source="late"`; у рассрочки — `last_error` первой доли); возвращать повторно можно только по ней, оплату до отмены («nicht erstatten», KA-D3) — никогда. Стенд обрывов: `apps/billing/tests/killed_process.py`.
+- `apps/core/folio.py::CLAIM_MARK, claim_refund, release_refund, claimed_rows` и `apps/core/payment_holds.py::CLAIM_CHARGE, refund_interrupted, REFUND_RETRY_PAUSES` (34b3) — «возврат начат, Stripe не подтвердил»: знак `~`
+  перед `DealPayment.source` (у доли — `last_error`), ставится вместе с «возвращено», снимается, когда исход известен. Осталась — процесс убит, доводит `retry_late_payments`. Паузы повторов возврата — одно расписание на все проходы.
 - `apps/core/refunds.py::refund_intent, _refund_row` (исходы done/refused/uncertain), `_finish_other_rows(untouched_only)`; `apps/core/folio.py::has_payment, open_card_rows` — единственный отбор «прочие stripe-строки».
 - `apps/billing/connect.py::connected_checkout, expire_session, _session_client`; `apps/orders/payments.py::pay_state` (кнопка «Jetzt bezahlen» — один источник), `ExpirePass`, `remembered_sessions`.
 - `apps/orders/notifications.py::customer_dedupe_key, missing_customer_mails`; `apps/billing/webhooks.py::_money_not_booked, _log_id`; `apps/core/balance_pay.py::_notify_unbooked` — письмо в `schema_context`.

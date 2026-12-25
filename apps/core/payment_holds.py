@@ -809,6 +809,8 @@ EXTRA_SOURCE = "extra"
 LATE_SOURCE = "late"
 #: То же у рассрочки (в книге её долей нет): `last_error` первой доли, до подтверждения Stripe.
 LATE_CHARGE = "late-refund"
+#: 34b3: `last_error` доли, которую возвращает обычная отмена, — до ответа Stripe.
+CLAIM_CHARGE = "claim-refund"
 #: Повтор возврата второго платежа: попыток, срок после платежа, строк за проход, просмотр.
 EXTRA_RETRY_MAX = 4
 EXTRA_RETRY_DAYS = 3
@@ -816,7 +818,10 @@ EXTRA_RETRY_BATCH = 50
 EXTRA_SCAN_MAX = 500
 #: Строки моложе не повторяем: возврат того же платежа вебхуком ещё может идти.
 EXTRA_RETRY_MIN_AGE = timedelta(minutes=5)
-_EXTRA_RETRY_STEP = timedelta(minutes=15)
+#: 34b3: паузы между попытками. Stripe не меньше суток повторяет сохранённый ответ (отказ и 500) на
+#: тот же ключ, поэтому последняя попытка — позже суток после первой; раньше все укладывались в
+#: четыре часа и спрашивали впустую.
+REFUND_RETRY_PAUSES = (timedelta(minutes=15), timedelta(hours=2), timedelta(hours=24))
 #: Исход `_extra_retry_state`.
 RETRY_DUE, RETRY_WAIT, RETRY_EXHAUSTED, RETRY_BLIND = "due", "wait", "exhausted", "blind"
 
@@ -825,9 +830,14 @@ def _extra_retry_key(schema: str, kind: str, pk, intent: str) -> str:
     return f"extra-refund-retry:{schema}:{kind}:{pk}:{intent}"
 
 
+def refund_retry_pause(done: int) -> timedelta:
+    """Сколько ждать после попытки номер `done + 1` — одно расписание на все повторы возврата."""
+    return REFUND_RETRY_PAUSES[min(done, len(REFUND_RETRY_PAUSES) - 1)]
+
+
 def _extra_retry_state(schema: str, kind: str, pk, intent: str, now) -> str:
-    """Счётчик повтора на (сделка, платёж): не больше `EXTRA_RETRY_MAX` раз, пауза 15 мин ·
-    2ⁿ. Кэш недоступен — `RETRY_BLIND`: повторять вслепую нельзя (письма без предела), а
+    """Счётчик повтора на (сделка, платёж): не больше `EXTRA_RETRY_MAX` раз, паузы —
+    `REFUND_RETRY_PAUSES`. Кэш недоступен — `RETRY_BLIND`: повторять вслепую нельзя (письма без предела), а
     «ждать» вечно — тихая потеря; поэтому письмо владельцу."""
     from django.core.cache import cache
 
@@ -838,7 +848,7 @@ def _extra_retry_state(schema: str, kind: str, pk, intent: str, now) -> str:
             return RETRY_EXHAUSTED
         if now.timestamp() < state["next"]:
             return RETRY_WAIT
-        pause = _EXTRA_RETRY_STEP * (2 ** state["n"])
+        pause = refund_retry_pause(state["n"])
         cache.set(
             key,
             {"n": state["n"] + 1, "next": (now + pause).timestamp()},
@@ -974,28 +984,57 @@ def settle_extra_payment(kind: str, obj, *, intent: str):
     return result
 
 
-def late_rows(kind: str, obj=None):
-    """34b2: строки поздней оплаты, возврат которых Stripe ещё не подтвердил. Частичный возврат
-    владельца — его решение: такую строку автоматически не трогаем."""
+def _claim_settled():
+    """34b3: захват раньше этого — возврат уже не идёт в другом процессе."""
+    return timezone.now() - EXTRA_RETRY_MIN_AGE
+
+
+def late_rows(kind: str, obj):
+    """Строки сделки, возврат которых Stripe ещё не подтвердил: поздняя оплата (34b2; частичный
+    возврат владельца — его решение: такую автоматически не трогаем) и прерванная обычная отмена
+    (34b3: `folio.claim_refund`, решение «вернуть всё» уже принято)."""
+    from django.db.models import Q
+
     from apps.core import folio
 
-    return folio.open_card_rows(kind, obj).filter(source=LATE_SOURCE, refunded_cents=0)
+    late = Q(source=LATE_SOURCE, refunded_cents=0)
+    claimed = Q(pk__in=folio.claimed_rows(kind, obj).filter(updated_at__lte=_claim_settled()))
+    return folio.open_card_rows(kind, obj).filter(late | claimed)
 
 
 def late_charges():
-    """34b2: первые доли рассрочки, оплаченные к отменённому билету, — возврат не подтверждён."""
+    """Доли рассрочки, возврат которых не подтверждён: первая, оплаченная к отменённому билету
+    (34b2), и все доли прерванной обычной отмены (34b3)."""
+    from django.db.models import Q
+
     from apps.events.models import InstallmentCharge
 
-    return InstallmentCharge.objects.filter(sequence=1, last_error=LATE_CHARGE).exclude(
-        stripe_payment_intent=""
+    return InstallmentCharge.objects.filter(
+        Q(sequence=1, last_error=LATE_CHARGE)
+        | Q(last_error=CLAIM_CHARGE, updated_at__lte=_claim_settled())
+    ).exclude(stripe_payment_intent="")
+
+
+def refund_interrupted(kind: str, obj) -> bool:
+    """34b3: обычная отмена с возвратом оборвалась между захватом и ответом Stripe."""
+    from apps.core import folio
+
+    if folio.claimed_rows(kind, obj).filter(updated_at__lte=_claim_settled()).exists():
+        return True
+    return (
+        kind == "ticket"
+        and late_charges().filter(plan__ticket_id=obj.pk, last_error=CLAIM_CHARGE).exists()
     )
 
 
 def late_refund_pending(kind: str, obj) -> bool:
-    """34b2: поздняя оплата сделки помечена «вернуть», а возврат не подтверждён. Бизнес оставил
-    деньги себе (запись «{id}:retained», «nicht erstatten») — его решение, возвращать нечего."""
+    """Возврат начат или обязан начаться, а Stripe его не подтвердил: прерванная отмена (34b3) или
+    поздняя оплата (34b2). Поздняя, но бизнес оставил деньги себе (запись «{id}:retained»,
+    «nicht erstatten») — его решение, возвращать нечего."""
     from apps.finance.models import RevenueEntry
 
+    if refund_interrupted(kind, obj):
+        return True
     pending = late_rows(kind, obj).exists() or (
         kind == "ticket" and late_charges().filter(plan__ticket_id=obj.pk).exists()
     )
@@ -1006,31 +1045,43 @@ def late_refund_pending(kind: str, obj) -> bool:
 
 
 def _late_candidates(now) -> list[tuple]:
-    """(вид, id сделки, платёж) — поздние оплаты без подтверждённого возврата: свежие
-    (`EXTRA_RETRY_DAYS`), но не моложе `EXTRA_RETRY_MIN_AGE` — возврат вебхука ещё может идти."""
-    from django.db.models import F
+    """(вид, id сделки, платёж) — сделки с неподтверждённым возвратом, по одной строке на сделку:
+    свежие (`EXTRA_RETRY_DAYS`), но не моложе `EXTRA_RETRY_MIN_AGE` — возврат ещё может идти. Срок
+    поздней оплаты — от платежа, прерванной отмены — от захвата (`updated_at`)."""
+    from django.db.models import Q
 
+    from apps.core import folio
     from apps.core.models import DealPayment
 
-    window = {
-        "created_at__gte": now - timedelta(days=EXTRA_RETRY_DAYS),
-        "created_at__lte": now - EXTRA_RETRY_MIN_AGE,
-    }
-    rows = (
-        DealPayment.objects.filter(
-            source=LATE_SOURCE, refunded_cents=0, amount_cents__gt=F("refunded_cents"), **window
+    def window(field):
+        return Q(
+            **{
+                f"{field}__gte": now - timedelta(days=EXTRA_RETRY_DAYS),
+                f"{field}__lte": now - EXTRA_RETRY_MIN_AGE,
+            }
         )
+
+    late = Q(source=LATE_SOURCE, refunded_cents=0, amount_cents__gt=0) & window("created_at")
+    claimed = Q(pk__in=folio.claimed_rows()) & window("updated_at")
+    rows = (
+        DealPayment.objects.filter(late | claimed)
         .exclude(stripe_payment_intent="")
-        .order_by("-created_at")
+        .order_by("-created_at", "stripe_payment_intent")
         .values_list("deal_kind", "deal_id", "stripe_payment_intent")[:EXTRA_SCAN_MAX]
     )
     charges = (
         late_charges()
-        .filter(**window)
-        .order_by("-created_at")
+        .filter(
+            (Q(last_error=LATE_CHARGE) & window("created_at"))
+            | (Q(last_error=CLAIM_CHARGE) & window("updated_at"))
+        )
+        .order_by("-plan__created_at", "sequence")
         .values_list("plan__ticket_id", "stripe_payment_intent")[:EXTRA_SCAN_MAX]
     )
-    return list(rows) + [("ticket", pk, intent) for pk, intent in charges]
+    found = {}
+    for kind, pk, intent in [*rows, *(("ticket", pk, intent) for pk, intent in charges)]:
+        found.setdefault((kind, pk), intent)
+    return [(kind, pk, intent) for (kind, pk), intent in found.items()]
 
 
 def retry_late_payments(now=None) -> int:
@@ -1038,7 +1089,8 @@ def retry_late_payments(now=None) -> int:
     отказал) — все виды, текущая схема. Счётчик и пауза — как у второго платежа; исчерпано или
     счётчик недоступен — письмо владельцу, одно на платёж. Заказ «отменён · оплачен» повторяет
     `orders.tasks.retry_late_refunds`; здесь — его прерванный возврат («возвращено» записано, а
-    Stripe не подтвердил). → сколько подтверждено."""
+    Stripe не подтвердил). 34b3: тем же проходом — прерванная обычная отмена всех видов, вместе с
+    заявкой и рассрочкой. → сколько подтверждено."""
     from django_tenants.utils import get_tenant_model
 
     from apps.core import refunds
@@ -1056,9 +1108,12 @@ def retry_late_payments(now=None) -> int:
         obj = transactions.model_for(kind).objects.filter(pk=deal_id).first()
         if (
             obj is None
-            or obj.status not in status_registry.cancelled_statuses_for(kind, tenant)
-            or (kind == "order" and obj.payment_state != type(obj).PAYMENT_REFUNDED)
             or not late_refund_pending(kind, obj)
+            or not (
+                refund_interrupted(kind, obj)
+                or obj.status in status_registry.cancelled_statuses_for(kind, tenant)
+            )
+            or (kind == "order" and obj.payment_state != type(obj).PAYMENT_REFUNDED)
         ):
             continue
         state = _extra_retry_state(schema, kind, deal_id, intent, now)
@@ -1084,7 +1139,11 @@ def retry_late_payments(now=None) -> int:
         except Exception:  # noqa: BLE001 — одна сделка не роняет проход
             logger.exception("late-refund-retry %s: %s %s — сбой", schema, kind, deal_id)
             continue
-        done += not late_refund_pending(kind, obj)
+        obj.refresh_from_db(fields=["payment_state"])
+        # отказ снимает отметку прерванной отмены — это не «подтверждено»
+        done += obj.payment_state == type(obj).PAYMENT_REFUNDED and not late_refund_pending(
+            kind, obj
+        )
     return done
 
 
@@ -1112,7 +1171,10 @@ def settle_late_payment(kind: str, obj, *, newly_paid: bool, once: str = "") -> 
     tenant = get_tenant_model().objects.filter(schema_name=connection.schema_name).first()
     # Статус — из БД: снятие удержания могло пройти между загрузкой и сохранением.
     obj.refresh_from_db(fields=["status"])
-    if getattr(obj, "status", "") not in status_registry.cancelled_statuses_for(kind, tenant):
+    # 34b3: возврат прерванной отмены уже решён и начат — доводим при любом статусе.
+    if getattr(obj, "status", "") not in status_registry.cancelled_statuses_for(
+        kind, tenant
+    ) and not refund_interrupted(kind, obj):
         return
     obj.refresh_from_db(fields=["payment_state"])
     if obj.payment_state == type(obj).PAYMENT_REFUNDED and not refunds._has_installment_plan(obj):

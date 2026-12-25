@@ -290,7 +290,7 @@ def test_retry_extra_exhausted_mails_owner(biz, monkeypatch):
     order = _live_paid()
     _pay(order, "pi_second", amount=1000)
     now = timezone.now()
-    for step in range(1, 40):
+    for step in range(1, 120):  # попытки растянуты за сутки (34b3)
         tasks.retry_late_refunds(now + timedelta(minutes=15 * step))
     assert _dup_mails(order).count() == 1
 

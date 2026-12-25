@@ -97,7 +97,7 @@ def test_constant_refusal_does_not_flood_the_owner(name, refunds, monkeypatch): 
     refunds.error = stripe.error.CardError("no", None, "card_declined")
     assert deliver(evt)
     now = timezone.now()
-    for hour in range(1, 12):
+    for hour in range(1, 32):  # попытки растянуты за сутки (34b3)
         moment = now + timedelta(hours=hour)
         monkeypatch.setattr("django.utils.timezone.now", lambda moment=moment: moment)
         payment_holds.retry_late_payments(moment)
