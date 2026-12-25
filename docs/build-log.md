@@ -25820,3 +25820,5 @@ CRITICAL и HIGH в диффе нет. Исправлено: форма вари
 колонки, необязательная опция с одним вариантом — галочкой (поле то же, `mod`), под фото товара — три колонки. Демо
 `fashion_house` («Hallmann», `hallmann.`, `apps/tenants/demo_klassik.py`), тексты на пяти языках, фото — свои обрезки CC0
 `haus-*`. Без миграций. Замки — `apps/orders/tests/test_fb34_klassik_pages.py`. Снимки — `docs/design/fb34-width/klassik/`.
+
+Свод: дизайн A «Katalog» — в `main` 2026-12-25 (`3e419192f`, слово владельца «Своди»); «Klassik» в него не входит.
