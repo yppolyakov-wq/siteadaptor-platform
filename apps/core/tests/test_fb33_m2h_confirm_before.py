@@ -41,6 +41,8 @@ def test_order_confirmation_before():
 
     item = ProductFactory(base_price=Decimal("4.50"), name={"de": "Bauernbrot"})
     order = services.create_order(items=[(item, 2)], name="K", email="k@test.de", phone="+49 1")
+    # снимок — заказ без короткого номера (все заказы до FB-34.25); с номером — test_fb34_pickup_number
+    type(order).objects.filter(pk=order.pk).update(pickup_number=None)
     req = _req(path=f"/bestellung/{order.reference_code}/", tenant=_tenant())
     html = public_views.order_confirmation(req, code=order.reference_code).content.decode()
     _check("confirm-order", _snap(html, order.reference_code))

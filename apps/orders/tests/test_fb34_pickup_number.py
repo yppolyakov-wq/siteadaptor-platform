@@ -1,6 +1,7 @@
 """FB-34.25: короткий номер выдачи — у прилавка «Nr. 42», код остаётся в ссылке и оплате."""
 
 from pathlib import Path
+from uuid import uuid4
 
 import pytest
 from django.db import connection
@@ -92,3 +93,14 @@ def test_only_one_place_hands_out_numbers():
         if "tests" not in p.parts and "pickup_number.take(" in p.read_text(encoding="utf-8")
     ]
     assert users == ["orders/services.py"]
+
+
+def test_kitchen_shows_number_and_code():
+    from types import SimpleNamespace
+
+    base = {"pk": uuid4(), "status": "new", "reference_code": "O-7KQ2MX", "items": {"all": []}}
+    for number, delivery in ((42, False), (None, False), (42, True)):
+        order = SimpleNamespace(pickup_number=number, is_delivery=delivery, **base)
+        html = render_to_string("orders/_kitchen_board.html", {"orders": [order]})
+        assert "O-7KQ2MX" in html
+        assert (" 42 <" in html) is (number is not None and not delivery)
