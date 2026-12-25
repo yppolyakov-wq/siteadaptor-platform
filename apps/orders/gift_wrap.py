@@ -2,7 +2,7 @@
 
 Настройка — `site_config["gift_wrap"] = {"price_cents": N}` (`siteconfig.normalize_gift_wrap`), ключ есть
 = магазин предлагает. Выбор покупателя — в сессии, в заказе — одна свободная строка (`custom_lines`)
-и текст открытки ответом `gift_card` в `Order.custom_answers` (зашифровано, стирается по DSGVO).
+и текст открытки ответом `gift_card` в ответах заказа (зашифровано, стирается по DSGVO).
 """
 
 from __future__ import annotations
