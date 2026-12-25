@@ -1,4 +1,6 @@
-# FB-34.20.1–.5 · «Speisekarte»: основа и первый дизайн ресторана (план шагов, 2026-12-25)
+# FB-34.60.1–.5 · «Speisekarte»: основа и первый дизайн ресторана (план шагов, 2026-12-25)
+
+До 25.12 — FB-34.20.1–.5.
 
 Общий план — `docs/fb34-restaurant-code-plan-2026-12-25.md` (утверждён владельцем 2026-12-25 по рекомендациям §8). Макеты —
 `docs/design/fb34-restaurant/A-speisekarte/`, описание — `docs/fb34-designs-structures-2026-12-23.md` §7.1. База — `8973d48`.
@@ -33,11 +35,11 @@
 ## 3. Срезы
 | Срез | Зависит от | Свои файлы | Общие файлы | Эталоны | Ветка |
 |---|---|---|---|---|---|
-| FB-34.20.1 | — | `apps/tenants/sitetemplates.py`, `apps/tenants/siteconfig.py`, `apps/core/context.py`, `apps/core/design_page.py`, `apps/core/setup_steps.py`, `apps/core/views.py`, `apps/tenants/demo_kits.py`, `templates/storefront/_base.html` | — | 0 | |
-| FB-34.20.2 | FB-34.20.1 | `apps/catalog/food.py`, `apps/catalog/pdf.py`, `apps/tenants/templatetags/siteui.py`, `templates/storefront/_price_list.html`, `templates/storefront/_price_row_labels.html` | `static/css/app.css` | 0 | |
-| FB-34.20.3 | FB-34.20.2 | `templates/storefront/sections/_hero.html`, `templates/storefront/menu/_drawer.html`, `apps/booking/public_views.py`, `config/urls_tenant.py`, `+apps/booking/free_tables.py` | `static/css/app.css` | 0 | |
-| FB-34.20.4 | FB-34.20.3 | `templates/storefront/booking_slots.html`, `templates/storefront/product_detail.html`, `apps/booking/public_views.py` | `static/css/app.css` | 0 | |
-| FB-34.20.5 | FB-34.20.4 | `apps/tenants/demo_kits.py`, `+apps/tenants/demo_gasthaus.py` | — | 0 | |
+| FB-34.60.1 | — | `apps/tenants/sitetemplates.py`, `apps/tenants/siteconfig.py`, `apps/core/context.py`, `apps/core/design_page.py`, `apps/core/setup_steps.py`, `apps/core/views.py`, `apps/tenants/demo_kits.py`, `templates/storefront/_base.html` | — | 0 | |
+| FB-34.60.2 | FB-34.60.1 | `apps/catalog/food.py`, `apps/catalog/pdf.py`, `apps/tenants/templatetags/siteui.py`, `templates/storefront/_price_list.html`, `templates/storefront/_price_row_labels.html` | `static/css/app.css` | 0 | |
+| FB-34.60.3 | FB-34.60.2 | `templates/storefront/sections/_hero.html`, `templates/storefront/menu/_drawer.html`, `apps/booking/public_views.py`, `config/urls_tenant.py`, `+apps/booking/free_tables.py` | `static/css/app.css` | 0 | |
+| FB-34.60.4 | FB-34.60.3 | `templates/storefront/booking_slots.html`, `templates/storefront/product_detail.html`, `apps/booking/public_views.py` | `static/css/app.css` | 0 | |
+| FB-34.60.5 | FB-34.60.4 | `apps/tenants/demo_kits.py`, `+apps/tenants/demo_gasthaus.py` | — | 0 | |
 
 Эталоны буквы аллергенов (.2) — отдельно, только после слова владельца «эталоны меняй»; число уточняется прогоном.
 
