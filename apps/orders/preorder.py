@@ -8,7 +8,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date, datetime, time, timedelta
 
 from django.utils import timezone
 
@@ -53,6 +53,19 @@ def ready_day(products) -> date | None:
     """Раньше этого дня заказ не отправить — для даты доставки; None — срока ни у кого нет."""
     wanted = need(products)
     return wanted.first_day() if wanted is not None and wanted.lead else None
+
+
+def order_until(slot, products, cfg: dict | None):
+    """До какого момента заказ на окно `slot` ещё примут: окно минус срок магазина и конец дня
+    за столько дней, сколько просит самый долгий товар. None — окон нет."""
+    if not cfg or slot is None:
+        return None
+    until = timezone.localtime(slot - timedelta(minutes=cfg["lead"]))
+    wanted = need(products)
+    if wanted is None or not wanted.lead:
+        return until
+    last = timezone.localtime(slot).date() - timedelta(days=wanted.lead)
+    return min(until, timezone.make_aware(datetime.combine(last, time(23, 59))))
 
 
 def first_day_text(title: str, day: date) -> str:

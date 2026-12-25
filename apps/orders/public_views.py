@@ -26,6 +26,7 @@ from . import (
     delivery_choice,
     delivery_date,
     inscription,
+    pickup_choice,
     pickup_slots,
     preorder,
     refusal,
@@ -935,6 +936,21 @@ def cart_qty(request):
     return redirect("storefront-cart")
 
 
+@require_POST
+def pickup_choice_set(request):
+    """FB-34.20: гость выбрал день и час до товара. Окна нет в сетке (заняли, прошло, подставлено) —
+    прежний выбор остаётся, причина словами."""
+    from apps.core.owner_login import safe_next
+
+    _require_orders_active(request)
+    products = preorder.cart_products(_cart_items(request), _combo_items(request))
+    if not pickup_choice.remember(request, request.POST.get("pickup_slot"), products):
+        messages.error(request, _("Bitte wählen Sie eine Abholzeit."))
+    return redirect(
+        safe_next(request, request.POST.get("next"), default=reverse("storefront-cart"))
+    )
+
+
 def _step_up(product, variant, qty) -> int:
     """«+» строки: не выше потолка позиции и остатка; дальше некуда — то же число."""
     left = (variant or product).stock_quantity
@@ -1712,6 +1728,7 @@ def checkout(request):
         return _refused(request, form_questions)
     request.session[CART_SESSION_KEY] = {}
     request.session[COMBO_SESSION_KEY] = {}
+    request.session.pop(pickup_choice.SESSION_KEY, None)  # следующий заказ — новое время
     request.session.pop(PROMO_SESSION_KEY, None)
     # В5 V5-5: смета без цены — запрос, а не продажа → обращение
     action = "contact" if quote_mode else "deal"

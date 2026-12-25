@@ -753,6 +753,7 @@ urlpatterns = [
     ),
     path("warenkorb/preis/", orders_public.cart_price, name="storefront-cart-price"),
     path("warenkorb/menge/", orders_public.cart_qty, name="storefront-cart-qty"),
+    path("warenkorb/zeit/", orders_public.pickup_choice_set, name="storefront-pickup-choice"),
     path("warenkorb/remove/", orders_public.cart_remove, name="storefront-cart-remove"),
     path("warenkorb/combo-remove/", orders_public.combo_remove, name="storefront-combo-remove"),
     path("warenkorb/nochmal/<str:code>/", orders_public.reorder, name="storefront-reorder"),

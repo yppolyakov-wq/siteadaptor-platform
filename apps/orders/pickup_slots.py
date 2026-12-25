@@ -66,11 +66,12 @@ def _taken(tenant, start, end) -> Counter:
     return Counter(_utc(dt) for dt in rows)
 
 
-def slots_for(tenant, now=None, cfg=None) -> list[tuple]:
+def slots_for(tenant, now=None, cfg=None, *, with_full=False) -> list[tuple]:
     """[(date, [(aware_dt, remaining|None), …]), …] — только дни, где есть окна.
 
     Окно предлагается, если начинается не раньше now + lead и целиком лежит в часах
-    работы; полностью занятые окна не показываются. remaining=None — без лимита."""
+    работы; полностью занятые окна не показываются (`with_full` — показать с 0: «voll»; выбрать их всё
+    равно нельзя — проверка идёт по сетке без них). remaining=None — без лимита."""
     cfg = cfg if cfg is not None else config(tenant)
     if not cfg:
         return []
@@ -122,9 +123,9 @@ def slots_for(tenant, now=None, cfg=None) -> list[tuple]:
         for slot in day_slots:
             if capacity:
                 left = capacity - taken.get(slot, 0)
-                if left <= 0:
+                if left <= 0 and not with_full:
                     continue
-                row.append((slot, left))
+                row.append((slot, max(left, 0)))
             else:
                 row.append((slot, None))
         if row:
