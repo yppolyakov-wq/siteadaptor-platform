@@ -6,7 +6,7 @@
   {% for o in orders %}
     <div data-order-id="{{ o.pk }}"{% if o.status == 'new' and not o.kds_unpaid_online %} data-kds-new-order{% endif %} class="bg-white rounded-2xl shadow-sm border-l-4 {% if o.status == 'new' %}border-amber-400{% else %}border-sky-500{% endif %} p-4 flex flex-col">
       <div class="flex items-center justify-between mb-2">
-        <span class="font-bold text-lg">{{ o.reference_code }}</span>
+        <span class="font-bold text-lg">{% if o.pickup_number and not o.is_delivery %}{% trans "Nr." %} {{ o.pickup_number }}{% else %}{{ o.reference_code }}{% endif %}</span>
         <span class="text-xs px-2 py-0.5 rounded-full {% if o.status == 'new' %}bg-amber-100 text-amber-800{% else %}bg-sky-100 text-sky-800{% endif %}">
           {% if o.status == 'new' %}{% trans "New" %}{% else %}{% trans "In preparation" %}{% endif %}
         </span>

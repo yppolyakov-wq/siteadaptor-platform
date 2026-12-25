@@ -2,7 +2,8 @@
 
 {% trans "Ihre Bestellung ist abholbereit. Bitte zeigen Sie diesen Code im Laden vor:" %}
 
-{{ order.reference_code }}
+{% if order.pickup_number and not order.is_delivery %}{% trans "Abholnummer" %}: {% trans "Nr." %} {{ order.pickup_number }}
+{% endif %}{{ order.reference_code }}
 {% if order.pickup_slot and not order.is_delivery %}{% trans "Abholzeit" %}: {{ order.pickup_slot|date:"D d.m., H:i" }}
 {% endif %}
 {% trans "Bezahlt wird bei der Abholung." %}

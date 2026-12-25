@@ -42183,6 +42183,10 @@ msgstr "This time is no longer available. Please choose another one."
 msgid "Tag und Uhrzeit → Theke → Tüte"
 msgstr "Day and time → counter → bag"
 
+#: templates/emails/order_created.txt
+msgid "Abholnummer"
+msgstr "Pickup number"
+
 #. FB-34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-fb34"
 msgstr "fb33-stack-anchor-fb34"

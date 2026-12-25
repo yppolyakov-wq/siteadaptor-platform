@@ -537,7 +537,7 @@ def create_order(
         pickup_slot = None  # KA-W1: окно самовывоза у доставки не бывает
     # KA-W1: ёмкость окна — под advisory-блокировкой в этой же транзакции;
     # SlotFull откатывает и лимит акции, и (ниже не дошедшее) списание склада.
-    from . import pickup_slots
+    from . import pickup_number, pickup_slots
 
     # KA-12 GA-9: Tageskarte по дню выдачи — и у строк акций с товаром. Не действует на
     # запрос (quote — не продажа) и на предложение владельца (offer — он сам собрал состав).
@@ -570,6 +570,8 @@ def create_order(
     order = Order.objects.create(
         customer=customer,
         reference_code=_unique_order_code(),
+        # запрос (quote) — ещё не заказ, забирать нечего
+        pickup_number=pickup_number.take() if source_channel != "quote" else None,
         note=note,
         table_number=(table_number or "").strip()[:20],
         pickup_location="" if delivery else (pickup_location or "").strip()[:200],

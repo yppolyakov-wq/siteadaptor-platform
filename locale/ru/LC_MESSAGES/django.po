@@ -42613,6 +42613,10 @@ msgstr "Это время уже занято. Выберите другое."
 msgid "Tag und Uhrzeit → Theke → Tüte"
 msgstr "День и время → витрина → пакет"
 
+#: templates/emails/order_created.txt
+msgid "Abholnummer"
+msgstr "Номер выдачи"
+
 #. FB-34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-fb34"
 msgstr "fb33-stack-anchor-fb34"

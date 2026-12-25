@@ -42330,6 +42330,10 @@ msgstr "Bu saat artık uygun değil. Lütfen başka bir saat seçin."
 msgid "Tag und Uhrzeit → Theke → Tüte"
 msgstr "Gün ve saat → tezgâh → torba"
 
+#: templates/emails/order_created.txt
+msgid "Abholnummer"
+msgstr "Teslim alma numarası"
+
 #. FB-34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-fb34"
 msgstr "fb33-stack-anchor-fb34"
