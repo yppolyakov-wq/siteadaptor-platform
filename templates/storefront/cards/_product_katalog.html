@@ -11,7 +11,7 @@
   <div class="pt-3 flex items-start gap-3">
     <div class="min-w-0 flex-1">
       <h3 class="font-bold leading-snug break-words" data-edit-model="product" data-edit-pk="{{ p.pk }}" data-edit-field="name"><a href="{{ p.get_absolute_url }}" class="rounded hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-900"><span class="line-clamp-2">{{ p }}</span></a></h3>{% if storefront_look == 'klassik' and p.material %}
-      <p class="mt-0.5 text-sm text-gray-600 truncate">{{ p.material_localized }}</p>{% endif %}
+      <p class="mt-0.5 text-sm text-gray-600 line-clamp-2">{{ p.material_localized }}</p>{% endif %}
       {% if p.review_avg %}<p class="mt-0.5 text-sm text-gray-600"><span aria-hidden="true" style="color: var(--accent)">★</span> {{ p.review_avg|floatformat:1 }} ({{ p.review_count }}<span class="sr-only"> {% trans 'reviews' %}</span>)</p>{% endif %}
       {% if p.promo_badge %}<p class="sr-only">{{ p.promo_badge }}</p>{% elif p.badge_label %}<p class="sr-only">{{ p.badge_label }}</p>{% endif %}{% if not p.in_stock %}<p class="sr-only">{% trans "sold out" %}</p>{% endif %}
       {% if p.diet_badges %}<p class="mt-0.5 text-sm leading-none">{% for d in p.diet_badges %}<span title="{{ d.label }}"><span aria-hidden="true">{{ d.icon }}</span><span class="sr-only">{{ d.label }} </span></span>{% endfor %}</p>{% endif %}

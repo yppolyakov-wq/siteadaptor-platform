@@ -1,7 +1,8 @@
 {% load i18n %}{% comment %}FB-34 F2 (дизайн «Klassik»): описание, материал с уходом и отзывы — рядом колонками. Скрытый
-раздел колонки не занимает. Вход: product, product_has_info, product_detail_hidden, reviews.{% endcomment %}
+раздел колонки не занимает; свой блок владельца перед отзывами — отзывы уходят под него, вне
+колонок (product_detail.html). Вход: product, product_has_info, product_detail_hidden, reviews.{% endcomment %}
 <div class="mt-16 md:mt-20 grid gap-12 lg:grid-flow-col lg:auto-cols-fr lg:gap-14 items-start" data-kl-columns>
   {% if 'description' not in product_detail_hidden %}{% if product.description_text or is_preview %}<section data-sf-section="product_description"><h2 class="text-2xl md:text-3xl font-bold">{% trans "Beschreibung" %}</h2>{% include "storefront/_product_description.html" %}</section>{% endif %}{% endif %}
   {% if 'info' not in product_detail_hidden and product_has_info %}<section data-sf-section="product_info"><h2 class="text-2xl md:text-3xl font-bold">{% trans "Details" %}</h2>{% include "storefront/_product_info.html" %}</section>{% endif %}
-  {% if 'reviews' not in product_detail_hidden %}{% include "storefront/_product_reviews.html" with in_tabs=True %}{% endif %}
+  {% if 'reviews' not in product_detail_hidden and not detail_block_parts.lead and not detail_block_parts.lead_own %}{% include "storefront/_product_reviews.html" with in_tabs=True %}{% endif %}
 </div>
