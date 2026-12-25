@@ -129,3 +129,21 @@ def patch_subscriptions(monkeypatch, **customers):
 
     monkeypatch.setattr(connect, "_sync_client", build, raising=False)
     return fake
+
+
+def warned(tenant, at=None):
+    """34-BR: письмо о неоплате почта приняла (`at`; по умолчанию — в день неоплаты): без него за
+    неоплату не закрывают. → бизнес."""
+    from apps.billing import closing
+    from apps.notifications.models import Notification
+
+    tenant.refresh_from_db(fields=["subscription_ends_at"])
+    if closing.warned_at(tenant) is None:
+        Notification.objects.create(
+            dedupe_key=f"{closing._case(tenant)}first",
+            type="subscription_unpaid",
+            recipient="chef@example.de",
+            status="sent",
+            sent_at=at or tenant.subscription_ends_at,
+        )
+    return tenant

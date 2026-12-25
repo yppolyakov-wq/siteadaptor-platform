@@ -5,6 +5,7 @@ from django.utils import timezone
 
 from apps.billing import tasks
 from apps.billing.state_machine import ACTIVE, PAST_DUE, SUSPENDED, TRIAL, TRIAL_EXPIRED
+from apps.billing.tests.platform_fake import warned
 from apps.tenants.tests.factories import TenantFactory
 
 pytestmark = pytest.mark.django_db
@@ -50,8 +51,8 @@ def test_past_due_suspends_after_grace(settings):
     """34b3 (решение владельца 2026-12-25): у неоплаченного продления своя отсрочка — 14 дней."""
     settings.BILLING_UNPAID_GRACE_DAYS = 14
     now = timezone.now()
-    tenant = TenantFactory(
-        subscription_status=PAST_DUE, subscription_ends_at=now - timedelta(days=15)
+    tenant = warned(
+        TenantFactory(subscription_status=PAST_DUE, subscription_ends_at=now - timedelta(days=15))
     )
     tasks.roll_subscription_lifecycle(now)
     tenant.refresh_from_db()

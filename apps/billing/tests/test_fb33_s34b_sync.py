@@ -17,7 +17,7 @@ from apps.aggregator import tasks as aggregator_tasks
 from apps.billing import services, subscription_sync, tasks, webhooks
 from apps.billing.state_machine import ACTIVE, PAST_DUE, SUSPENDED, TRIAL, TRIAL_EXPIRED
 from apps.billing.subscription_sync import SyncRetry
-from apps.billing.tests.platform_fake import patch_platform, patch_subscriptions, sub
+from apps.billing.tests.platform_fake import patch_platform, patch_subscriptions, sub, warned
 from apps.core.tests.test_fb33_s32abr_race import _env  # noqa: F401 — фикстура
 from apps.tenants.models import Tenant
 from apps.tenants.tests.factories import TenantFactory
@@ -375,7 +375,8 @@ def test_customer_is_created_with_a_key_of_business_params_and_hour(monkeypatch)
 
 def _overdue(**kw):
     # отсрочка — 14 дней (34b3)
-    return _tenant(PAST_DUE, subscription_ends_at=timezone.now() - timedelta(days=15), **kw)
+    since = timezone.now() - timedelta(days=15)
+    return warned(_tenant(PAST_DUE, subscription_ends_at=since, **kw))
 
 
 def test_daily_pass_does_not_close_a_paying_business(monkeypatch):

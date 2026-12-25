@@ -9,7 +9,7 @@ import pytest
 
 from apps.billing import analytics, closing, tasks, webhooks
 from apps.billing.state_machine import ACTIVE, CANCELED, PAST_DUE, SUSPENDED, TRIAL
-from apps.billing.tests.platform_fake import patch_subscriptions, sub
+from apps.billing.tests.platform_fake import patch_subscriptions, sub, warned
 from apps.billing.tests.test_fb33_s34b3_grace import (
     DAY,
     DELETED,
@@ -161,6 +161,8 @@ def test_old_record_of_an_own_cancellation_is_recounted_ahead_of_the_paid_end(mo
 def test_the_pass_never_closes_before_the_announced_day(monkeypatch, clock, status, days):
     since = clock.renewal
     tenant = _tenant(status, subscription_ends_at=since, stripe_customer_id="")
+    if status == PAST_DUE:
+        warned(tenant)
     assert closing.closes_at(tenant) == since + DAY * days
     tasks.roll_subscription_lifecycle(clock(days) - timedelta(seconds=1))
     assert _state(tenant)[0] == status

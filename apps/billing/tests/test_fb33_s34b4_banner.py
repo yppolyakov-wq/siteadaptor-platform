@@ -19,6 +19,7 @@ from apps.billing.state_machine import (
     TRIAL,
     TRIAL_EXPIRED,
 )
+from apps.billing.tests.platform_fake import warned
 from apps.core.models import Membership
 from apps.tenants.tests.factories import TenantFactory
 
@@ -73,7 +74,10 @@ def test_who_may_not_open_the_subscription_does_not_see_it(role):
 @pytest.mark.parametrize("ends_at", [None, timezone.now() - timedelta(days=40)])
 def test_without_a_future_day_no_wrong_date(ends_at):
     """Дня нет или он прошёл (Stripe не ответил, не закрыли): текст без даты."""
-    html = _html(_tenant(subscription_ends_at=ends_at))
+    tenant = _tenant(subscription_ends_at=ends_at)
+    if ends_at:
+        warned(tenant)  # письмо ушло давно — срок и правда прошёл
+    html = _html(tenant)
     assert MARK in html and "nicht eingegangen" in html and "vor dem" not in html
 
 

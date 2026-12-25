@@ -54,6 +54,7 @@ _MAX_SYNC_FAILURES = 3
 _NOT_PAYING = frozenset({subscription_sync.UNPAID, subscription_sync.PENDING})
 #: Журнал: о каком бизнесе и сроке владельцу платформы уже написали (в админке — готовый список).
 _UNCONFIRMED = "subscription.unconfirmed"
+_UNWARNED = "subscription.unwarned"
 
 
 class _PaidCheck:
@@ -113,8 +114,12 @@ def roll_subscription_lifecycle(now=None) -> dict:
     # Просрочен или сам отменил дольше своей отсрочки → suspended, если Stripe подтвердил, что не
     # платит (34b). День закрытия — `closing.closes_at`, его же видят письма и плашка (34b4).
     for status in closing.CLOSING_STATUSES:
-        for tenant in Tenant.objects.filter(**closing.due(status, now)):
-            if check.may_suspend(tenant) and _apply_safely(sm, tenant, SUSPENDED):
+        for tenant in closing.overdue(status, now):
+            if (
+                _time_is_up(tenant, now)
+                and check.may_suspend(tenant)
+                and _apply_safely(sm, tenant, SUSPENDED)
+            ):
                 suspended += 1
 
     # 34b3: просроченные до этого среза — дата стоит на конце неоплаченного периода (у годовых —
@@ -126,6 +131,15 @@ def roll_subscription_lifecycle(now=None) -> dict:
         check.ask(tenant, closes=True)
 
     return {"trial_expired": trial_expired, "suspended": suspended}
+
+
+def _time_is_up(tenant, now) -> bool:
+    """34-BR: письмо о закрытии ушло и три дня прошли. Не узнать — не закрываем (SM11)."""
+    try:
+        return closing.closes_at(tenant, now) <= now
+    except Exception:  # noqa: BLE001
+        logger.exception("Подписка %s: день закрытия не прочитан", tenant.schema_name)
+        return False
 
 
 def queue_unpaid_notice(tenant) -> bool:
@@ -163,7 +177,7 @@ def send_unpaid_notice(*, tenant_id):
         key = closing.notice_key(tenant, now)
         if key is None:
             return {"skipped": True}
-        subject, body = _unpaid_letter(tenant, last=closing.is_last_notice(tenant, now))
+        subject, body = _unpaid_letter(tenant, now)
         with schema_context(tenant.schema_name):
             row = notify(
                 dedupe_key=key,
@@ -172,11 +186,13 @@ def send_unpaid_notice(*, tenant_id):
                 subject=subject,
                 body=body,
             )
-            sent = row is not None or requeue_given_up(key, recipient=tenant.owner_email)
+            sent = row is not None or requeue_given_up(
+                key, recipient=tenant.owner_email, subject=subject, body=body
+            )
     return {"queued": sent, "tenant_id": str(tenant_id)}
 
 
-def _unpaid_letter(tenant, *, last: bool) -> tuple[str, str]:
+def _unpaid_letter(tenant, now) -> tuple[str, str]:
     from django.template.loader import render_to_string
     from django.urls import reverse
     from django.utils import translation
@@ -185,8 +201,8 @@ def _unpaid_letter(tenant, *, last: bool) -> tuple[str, str]:
 
     ctx = {
         "business": tenant.name,
-        "day": closing.closes_on(tenant),
-        "last": last,
+        "day": closing.closes_on(tenant, now),
+        "last": closing.is_last_notice(tenant, now),
         "url": site_url_for(tenant) + reverse("billing"),
     }
     with translation.override(getattr(tenant, "default_locale", "") or "de"):
@@ -235,7 +251,8 @@ def check_paid_businesses(now=None) -> dict:
     """34b: бизнес числится оплаченным, а срок прошёл — спросить Stripe.
 
     Решение владельца (2026-12-24): подписки нет — только сообщить ему списком, статус не менять;
-    об одном бизнесе с одним сроком — один раз. Живая подписка — дату обновит `sync`."""
+    об одном бизнесе с одним сроком — один раз. Живая подписка — дату обновит `sync`. 34-BR: тем же
+    письмом — кого пора закрывать за неоплату, а предупредить не удаётся (остаётся открытым)."""
     from django_tenants.utils import get_public_schema_name
 
     now = now or timezone.now()
@@ -243,54 +260,81 @@ def check_paid_businesses(now=None) -> dict:
     for tenant in Tenant.objects.filter(
         subscription_status=ACTIVE, subscription_ends_at__lte=now
     ).exclude(schema_name=get_public_schema_name()):
-        if check.ask(tenant) in _NOT_PAYING and not _already_reported(tenant):
+        if check.ask(tenant) in _NOT_PAYING and not _already_reported(_UNCONFIRMED, tenant):
             found.append(tenant)
-    if found and _mail_unconfirmed(found):
-        for tenant in found:
-            audit_event(
-                action=_UNCONFIRMED,
-                resource_type="tenant",
-                resource_id=tenant.pk,
-                tenant_schema=tenant.schema_name,
-                context={"ends_at": tenant.subscription_ends_at.isoformat()},
-            )
-    return {"unconfirmed": len(found)}
+    unwarned = _unwarned(now)
+    if (found or unwarned) and _mail_platform(found, unwarned):
+        for action, tenants in ((_UNCONFIRMED, found), (_UNWARNED, unwarned)):
+            for tenant in tenants:
+                audit_event(
+                    action=action,
+                    resource_type="tenant",
+                    resource_id=tenant.pk,
+                    tenant_schema=tenant.schema_name,
+                    context={"ends_at": tenant.subscription_ends_at.isoformat()},
+                )
+    return {"unconfirmed": len(found), **({"unwarned": len(unwarned)} if unwarned else {})}
 
 
-def _already_reported(tenant) -> bool:
+def _unwarned(now) -> list:
+    found = []
+    for tenant in closing.overdue(PAST_DUE, now):
+        try:
+            if closing.cannot_be_warned(tenant, now) and not _already_reported(_UNWARNED, tenant):
+                found.append(tenant)
+        except Exception:  # noqa: BLE001 — SM11: один бизнес не останавливает обход
+            logger.exception("Подписка %s: письма о неоплате не прочитаны", tenant.schema_name)
+    return found
+
+
+def _already_reported(action, tenant) -> bool:
     return AuditEvent.objects.filter(
-        action=_UNCONFIRMED,
+        action=action,
         resource_type="tenant",
         resource_id=str(tenant.pk),
         context__ends_at=tenant.subscription_ends_at.isoformat(),
     ).exists()
 
 
-def _mail_unconfirmed(tenants) -> bool:
+def _mail_platform(unconfirmed, unwarned) -> bool:
     """Одно письмо владельцу платформы (внутреннее, по-русски). Не ушло — `False`: завтра попробуем снова."""
     from apps.support.services import one_line, platform_address, platform_url
 
-    lines = [
-        f"- {one_line(t.name)} ({t.schema_name}), {t.subscription_ends_at:%d.%m.%Y}: "
-        f"{platform_url()}/admin/tenants/tenant/{t.pk}/change/"
-        for t in tenants
-    ]
+    def rows(tenants):
+        return "\n".join(
+            f"- {one_line(t.name)} ({t.schema_name}), {t.subscription_ends_at:%d.%m.%Y}: "
+            f"{platform_url()}/admin/tenants/tenant/{t.pk}/change/"
+            for t in tenants
+        )
+
+    subjects, parts = [], []
+    if unconfirmed:
+        subjects.append(f"оплачены, но подписки у Stripe нет ({len(unconfirmed)})")
+        parts.append(
+            "Эти бизнесы числятся оплаченными, но оплаченный срок прошёл, а действующей "
+            "подписки у Stripe нет. Статус не менялся — решение за вами.\n\n" + rows(unconfirmed)
+        )
+    if unwarned:
+        subjects.append(f"не оплачены, предупредить не удаётся ({len(unwarned)})")
+        parts.append(
+            "Эти бизнесы не оплатили подписку, и срок закрытия прошёл, но письмо о закрытии не "
+            "уходит: адреса владельца нет или почта его не принимает. Сайты остаются открытыми, "
+            "пока письмо не уйдёт. Проверьте адрес или свяжитесь с владельцем иначе.\n\n"
+            + rows(unwarned)
+        )
     to = platform_address()
     if not to:
-        logger.error("Оплаченные без подписки у Stripe: %s — адрес платформы не задан", len(lines))
+        logger.error("Подписки — %s: адрес платформы не задан", "; ".join(subjects))
         return False
     try:
         send_mail(
-            subject=f"siteadaptor: оплачены, но подписки у Stripe нет ({len(lines)})",
-            message=(
-                "Эти бизнесы числятся оплаченными, но оплаченный срок прошёл, а действующей "
-                "подписки у Stripe нет. Статус не менялся — решение за вами.\n\n" + "\n".join(lines)
-            ),
+            subject="siteadaptor: " + "; ".join(subjects),
+            message="\n\n".join(parts),
             from_email=settings.DEFAULT_FROM_EMAIL,
             recipient_list=[to],
         )
     except Exception:  # noqa: BLE001 — письмо повторится завтра, проход не падает
-        logger.exception("Оплаченные без подписки у Stripe: письмо не ушло (%s)", len(lines))
+        logger.exception("Подписки — %s: письмо платформе не ушло", "; ".join(subjects))
         return False
     return True
 

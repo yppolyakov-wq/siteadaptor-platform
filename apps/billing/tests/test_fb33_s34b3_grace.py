@@ -11,7 +11,7 @@ from django.utils import timezone
 
 from apps.billing import tasks, webhooks
 from apps.billing.state_machine import ACTIVE, CANCELED, PAST_DUE, SUSPENDED, TRIAL_EXPIRED
-from apps.billing.tests.platform_fake import patch_subscriptions, sub
+from apps.billing.tests.platform_fake import patch_subscriptions, sub, warned
 from apps.core.tests.test_fb33_s32abr_race import _env  # noqa: F401 — фикстура
 from apps.tenants.models import Tenant
 from apps.tenants.tests.factories import TenantFactory
@@ -56,10 +56,15 @@ def _send(event, fake, *subs):
 
 
 def _closing_day(clock, tenant, upto=500):
+    """День закрытия; почта работает — письмо о неоплате уходит в ту же ночь (34-BR)."""
     for day in range(0, upto):
-        tasks.roll_subscription_lifecycle(clock(day))
-        if _state(tenant)[0] == SUSPENDED:
+        now = clock(day)
+        tasks.roll_subscription_lifecycle(now)
+        status, since = _state(tenant)
+        if status == SUSPENDED:
             return day
+        if status == PAST_DUE and since is not None:
+            warned(tenant, now)
     return None
 
 
@@ -154,6 +159,7 @@ def test_failure_learned_late_still_leaves_a_week(monkeypatch, clock):
     fake = patch_subscriptions(monkeypatch)
     _send(FAILED, fake, sub("past_due", start=start, end=start + DAY * 30))
     assert _state(tenant) == (PAST_DUE, now - DAY * 7)
+    warned(tenant, now)
     tasks.roll_subscription_lifecycle(clock(22))
     assert _state(tenant)[0] == PAST_DUE
     tasks.roll_subscription_lifecycle(clock(23))

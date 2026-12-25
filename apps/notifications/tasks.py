@@ -129,11 +129,11 @@ def gave_up(n, now=None) -> bool:
     )
 
 
-def requeue_given_up(dedupe_key: str, *, recipient: str) -> bool:
+def requeue_given_up(dedupe_key: str, *, recipient: str, subject: str, body: str) -> bool:
     """FB-33 34b4: важное письмо (закрытие сайта), от которого обычный повтор уже отказался, — ещё
     одна попытка той же строкой. Зовёт задача события, пока оно в силе (раз в сутки).
 
-    34-BR: на нынешний адрес — опечатку в прежнем владелец мог уже исправить."""
+    34-BR: с нынешними адресом и текстом — опечатку в адресе могли исправить, день в письме сдвинулся."""
     from django.db import connection, transaction
 
     from .models import Notification
@@ -151,9 +151,9 @@ def requeue_given_up(dedupe_key: str, *, recipient: str) -> bool:
         )
         if row.status == PENDING:
             NotificationSM().apply(row, FAILED)
-        if row.recipient != recipient:
-            row.recipient = recipient
-            row.save(update_fields=["recipient", "updated_at"])
+        row.recipient, row.subject = recipient, subject
+        row.payload = {**row.payload, "body": body}
+        row.save(update_fields=["recipient", "subject", "payload", "updated_at"])
         return _requeue_row(row)
 
 

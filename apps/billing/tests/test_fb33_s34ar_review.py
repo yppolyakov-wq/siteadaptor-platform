@@ -7,7 +7,7 @@ from django.utils import timezone
 
 from apps.billing import tasks
 from apps.billing.state_machine import PAST_DUE, SUSPENDED, TRIAL_EXPIRED
-from apps.billing.tests.platform_fake import patch_subscriptions, sub
+from apps.billing.tests.platform_fake import patch_subscriptions, sub, warned
 from apps.core.tests.test_fb33_s32abr_race import _env  # noqa: F401 — фикстура
 from apps.tenants.models import Tenant
 from apps.tenants.tests.factories import TenantFactory
@@ -16,10 +16,12 @@ pytestmark = pytest.mark.django_db
 
 
 def _overdue(customer):
-    return TenantFactory(
-        subscription_status=PAST_DUE,
-        stripe_customer_id=customer,
-        subscription_ends_at=timezone.now() - timedelta(days=15),  # отсрочка — 14 дней (34b3)
+    return warned(
+        TenantFactory(
+            subscription_status=PAST_DUE,
+            stripe_customer_id=customer,
+            subscription_ends_at=timezone.now() - timedelta(days=15),  # отсрочка — 14 дней (34b3)
+        )
     )
 
 
