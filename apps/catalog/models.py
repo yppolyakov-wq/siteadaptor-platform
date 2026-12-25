@@ -129,6 +129,10 @@ class Category(SoftDeleteMixin, I18nMixin, OwnStructureMixin):
         """
         return any((self.description or {}).values()) or bool(self.images)
 
+    def description_text(self) -> str:
+        """Описание раздела на языке страницы (как `Product.description_text`)."""
+        return self.get_i18n("description")
+
     @property
     def size_table_rows(self) -> list[list[str]]:
         """M2: разобранная Größentabelle — [[ячейки], …]; пусто при отсутствии.

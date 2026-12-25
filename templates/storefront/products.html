@@ -162,7 +162,7 @@
 нечем (только «Reset filters», сбрасывавший всё). Ссылка ведёт на ту же страницу
 с carry БЕЗ снятого значения.{% endcomment %}
 {% if active_filter_pills %}
-<div class="flex flex-wrap items-center gap-2 mb-5"{% if storefront_look == "katalog" %} role="group" aria-label="{% trans 'Filter' %}"{% endif %} data-active-filters>
+<div class="flex flex-wrap items-center gap-2 mb-5"{% if storefront_shop_page %} role="group" aria-label="{% trans 'Filter' %}"{% endif %} data-active-filters>
   {% for pill in active_filter_pills %}
   <a href="{% if current_category %}{% url 'storefront-category' current_category.slug %}{% else %}{% url 'storefront-products' %}{% endif %}{% if pill.qs %}?{{ pill.qs }}{% endif %}"
      class="inline-flex items-center gap-1.5 rounded-full border border-gray-300 bg-white pl-3 pr-2 py-1 text-sm text-gray-700 hover:border-gray-500">

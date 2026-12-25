@@ -42413,6 +42413,15 @@ msgstr[1] "%(n)s шт. у магазині"
 msgstr[2] "%(n)s шт. у магазині"
 msgstr[3] "%(n)s шт. у магазині"
 
+msgid "Klassik"
+msgstr "Класика"
+
+msgid "Für Mode und Fachgeschäft: Serifen auf Creme, Service im Mittelpunkt."
+msgstr "Для одягу та спеціалізованих магазинів: шрифт із зарубками на кремовому, у центрі — послуги."
+
+msgid "Banner → Bereiche → Klassiker → Service"
+msgstr "Банер → Розділи → Класика → Послуги"
+
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"
 msgstr "fb33-stack-anchor-s34"
