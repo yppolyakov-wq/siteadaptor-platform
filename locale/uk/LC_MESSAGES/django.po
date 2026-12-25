@@ -42621,3 +42621,12 @@ msgstr[0] "%(n)s шт. у магазині"
 msgstr[1] "%(n)s шт. у магазині"
 msgstr[2] "%(n)s шт. у магазині"
 msgstr[3] "%(n)s шт. у магазині"
+
+msgid "Wie eine gedruckte Karte: weißes Blatt, Lindgrün, klassische Schrift."
+msgstr "Як друковане меню: білий аркуш, липово-зелений колір, класичний шрифт."
+
+msgid "Gericht des Tages → Karte → Tisch → Anfahrt"
+msgstr "Страва дня → Меню → Стіл → Як дістатися"
+
+msgid "Aufbau der Seiten"
+msgstr "Будова сторінок"

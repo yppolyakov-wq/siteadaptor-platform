@@ -42288,3 +42288,12 @@ msgid "%(n)s Stück im Laden"
 msgid_plural "%(n)s Stück im Laden"
 msgstr[0] "%(n)s Stück im Laden"
 msgstr[1] "%(n)s Stück im Laden"
+
+msgid "Wie eine gedruckte Karte: weißes Blatt, Lindgrün, klassische Schrift."
+msgstr "Wie eine gedruckte Karte: weißes Blatt, Lindgrün, klassische Schrift."
+
+msgid "Gericht des Tages → Karte → Tisch → Anfahrt"
+msgstr "Gericht des Tages → Karte → Tisch → Anfahrt"
+
+msgid "Aufbau der Seiten"
+msgstr "Aufbau der Seiten"

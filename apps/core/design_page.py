@@ -231,6 +231,12 @@ def design_changes(tenant, key: str) -> list[dict] | None:
         font_label(before.get("font")),
         font_label(after.get("font")),
     )
+    # FB-34.20: другое устройство страниц — самое заметное, о нём говорим словами
+    add(
+        _("Aufbau der Seiten"),
+        sitetemplates.layout_label(sitetemplates.layout_of(before)) or str(_("Standard")),
+        sitetemplates.layout_label(sitetemplates.layout_of(after)) or str(_("Standard")),
+    )
     dark = {True: str(_("dunkel")), False: str(_("hell"))}
     add(_("Hintergrund"), dark[before.get("theme") == "dark"], dark[after.get("theme") == "dark"])
     sd_old, sd_new = before.get("site_defaults") or {}, after.get("site_defaults") or {}
@@ -437,7 +443,7 @@ def design_view(request):
             "bundles": shown_bundles,
             "bundles_total": len(all_bundles),
             "bundles_more": more_bundles,
-            "looks": sitetemplates.looks_for(tenant.business_type),
+            "looks": sitetemplates.looks_for(tenant.business_type, sitetemplates.layout_of(cfg)),
             "current_bundle": current.get("bundle", ""),
             "current_look": current.get("look", ""),
             "back_url": back_url,

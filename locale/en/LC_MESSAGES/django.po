@@ -42201,3 +42201,12 @@ msgid "%(n)s Stück im Laden"
 msgid_plural "%(n)s Stück im Laden"
 msgstr[0] "%(n)s in store"
 msgstr[1] "%(n)s in store"
+
+msgid "Wie eine gedruckte Karte: weißes Blatt, Lindgrün, klassische Schrift."
+msgstr "Like a printed menu: white sheet, linden green, classic lettering."
+
+msgid "Gericht des Tages → Karte → Tisch → Anfahrt"
+msgstr "Dish of the day → Menu → Table → Directions"
+
+msgid "Aufbau der Seiten"
+msgstr "Page structure"

@@ -207,7 +207,10 @@ def test_l5_bundle_places_its_tiles_and_writes_no_key(key, rebuild):
     _no_key(preview)
 
 
-@pytest.mark.parametrize("family", [f["key"] for f in sitetemplates.LOOK_FAMILIES])
+# FB-34.20: тема своего устройства без самого устройства не применяется (test_fb34_20_layout.py)
+@pytest.mark.parametrize(
+    "family", [f["key"] for f in sitetemplates.LOOK_FAMILIES if not f.get("layout")]
+)
 def test_l5_look_writes_no_key_and_keeps_the_block(family):
     tenant = TenantFactory(business_type="cafe", disabled_modules=[])
     owner = {"key": "quick_links", "id": "own", "enabled": True, "data": {"set": "gastro"}}

@@ -4071,7 +4071,9 @@ def home_builder_view(request):
             "accent": request.tenant.primary_color or "#4f46e5",
             # ST-1b: Look-карточки архетипа (клик выставляет контролы формы) +
             # текущая тема (hidden-input `theme` — round-trip при Save).
-            "looks": sitetemplates.looks_for(request.tenant.business_type),
+            "looks": sitetemplates.looks_for(
+                request.tenant.business_type, sitetemplates.layout_of(request.tenant.site_config)
+            ),
             "bundles": sitetemplates.bundles_for(
                 request.tenant.business_type, request.tenant
             ),  # DS-3c

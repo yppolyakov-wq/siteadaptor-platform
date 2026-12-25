@@ -556,6 +556,31 @@ LOOK_FAMILIES = [
         "highlight": "#d9f36b",
         "theme": "",
     },
+    # FB-34.20 (владелец, 2026-12-25): ресторан «Speisekarte» — белый лист карты на светло-липовом.
+    # `layout` — тема предлагается только под этим устройством страниц; `accent` — свой цвет темы
+    # (строки в ARCHETYPE_LOOK_ACCENTS ей не нужны).
+    {
+        "key": "speisekarte",
+        "label": _("Speisekarte"),
+        "description_de": _(
+            "Wie eine gedruckte Karte: weißes Blatt, Lindgrün, klassische Schrift."
+        ),
+        "font": "cormorant",
+        "typography": {"weight_head": 600, "line_height": 1.5},
+        "site_defaults": {
+            "card_radius": 16,
+            "card_shadow": False,
+            "card_bg": "#ffffff",
+            "card_padding": 0,
+            "page_bg": "#eff4e2",
+        },
+        "nav_style": "panel",
+        "hero_style": "split",
+        "layout": "speisekarte",
+        "accent": "#2f6b3f",
+        "highlight": "#f8e7b4",
+        "theme": "",
+    },
 ]
 
 _FAMILY_BY_KEY = {f["key"]: f for f in LOOK_FAMILIES}
@@ -958,14 +983,52 @@ def get_look_family(key):
 
 
 def look_accent(business_type, family_key) -> str:
-    """Акцент Look'а для архетипа (неизвестный тип → retail-палитра)."""
+    """Акцент Look'а для архетипа (неизвестный тип → retail-палитра). Свой цвет темы (`accent`,
+    FB-34.20) — один на все типы и раньше позиционной палитры."""
+    family = get_look_family(family_key)
+    if family and family.get("accent"):
+        return family["accent"]
     accents = ARCHETYPE_LOOK_ACCENTS.get(business_type, _DEFAULT_ACCENTS)
     idx = next((i for i, f in enumerate(LOOK_FAMILIES) if f["key"] == family_key), 0)
     return accents[idx]
 
 
-def looks_for(business_type) -> list[dict]:
+def layout_keys() -> frozenset:
+    """FB-34.20: устройства страниц — ровно те, что объявили сборки (`BUNDLES[…]["layout"]`)."""
+    return frozenset(b["layout"] for b in BUNDLES if b.get("layout"))
+
+
+def layout_of(config) -> str:
+    """Устройство страниц сайта ("" — прежние страницы)."""
+    design = (config or {}).get("design")
+    return (design.get("layout") or "") if isinstance(design, dict) else ""
+
+
+def layout_label(key: str) -> str:
+    """Имя устройства для владельца — имя сборки, которая его объявила."""
+    bundle = next((b for b in BUNDLES if key and b.get("layout") == key), None)
+    return str(bundle["label"]) if bundle else ""
+
+
+#: Темы, которые сами включают свои страницы (`storefront_look`): под чужим устройством страницы
+#: двух дизайнов смешались бы. «Katalog» уйдёт отсюда, когда получит своё `layout`.
+_LOOK_DRIVEN_PAGES = ("katalog",)
+
+
+def look_fits(family: dict | None, layout: str = "") -> bool:
+    """FB-34.20: подходит ли тема устройству. Единственное правило — его спрашивают списки тем,
+    применение и предпросмотр."""
+    if family is None:
+        return False
+    if family.get("layout"):
+        return family["layout"] == layout
+    return not (layout and family["key"] in _LOOK_DRIVEN_PAGES)
+
+
+def looks_for(business_type, layout: str = "") -> list[dict]:
     """ST-1: 3 Look-карточки архетипа для галереи (мастер/билдер).
+
+    FB-34.20: `layout` — устройство сайта; его темы первыми, неподходящие не предлагаются.
 
     Приёмка ТЗ «пекарь видит 3 пекарских Look'а первыми» выполняется по
     построению: каждый Look уже собран ПОД архетип (акцент+секции его шаблона).
@@ -983,7 +1046,8 @@ def looks_for(business_type) -> list[dict]:
             "site_defaults": dict(f["site_defaults"]),
             "typography": dict(f["typography"]),
         }
-        for f in LOOK_FAMILIES
+        for f in sorted(LOOK_FAMILIES, key=lambda f: not f.get("layout"))
+        if look_fits(f, layout)
     ]
 
 
@@ -1057,11 +1121,15 @@ def _bundle_sd_keys() -> frozenset:
 def _write(tenant, compute) -> None:
     """Единственная запись применения (FB-33 32b4): `compute(row) -> (конфиг, акцент)` считается от
     СВЕЖЕЙ строки под блокировкой (`config_write`) — правка соседней вкладки цела. Акцент → столбец
-    `primary_color` (его читает витрина для hero); пустой — цвет бизнеса не трогается."""
-    from apps.core.config_write import update_config
+    `primary_color` (его читает витрина для hero); пустой — цвет бизнеса не трогается.
+    `compute` вернул None — отказ, записи нет."""
+    from apps.core.config_write import SKIP, update_config
 
     def mutate(row):
-        row.site_config, accent = compute(row)
+        result = compute(row)
+        if result is None:
+            return SKIP
+        row.site_config, accent = result
         if accent:
             row.primary_color = accent
 
@@ -1183,7 +1251,17 @@ def apply_template(tenant, key) -> bool:
     template = get_template(key)
     if template is None:
         return False
-    _write(tenant, lambda row: (_applied(row.site_config, template), template.get("accent")))
+
+    def compute(row):
+        config = _applied(row.site_config, template)
+        if layout_of(config):  # шаблон — другая композиция: устройство снимается вместе со сборкой
+            design = {
+                k: v for k, v in config["design"].items() if k not in ("layout", "bundle", "look")
+            }
+            config = siteconfig.normalize({**config, "design": design})
+        return config, template.get("accent")
+
+    _write(tenant, compute)
     return True
 
 
@@ -1298,6 +1376,7 @@ COMPOSITIONS = {
     "bento": _("Bento: Kacheln-Mosaik als erster Bildschirm"),
     "boutique": _("Boutique: Kategorien → Neuheiten → Sale"),
     "katalog": _("Suche → Beliebt → Kategorien → Angebote"),
+    "speisekarte": _("Gericht des Tages → Karte → Tisch → Anfahrt"),
 }
 
 
@@ -2076,6 +2155,39 @@ BUNDLES = [
             "page_presets": {"cart": "vertrauen"},
         },
     },
+    {
+        # FB-34.20, дизайн A «Speisekarte» (владелец, 2026-12-25): главное — стол и печатная карта.
+        "key": "speisekarte",
+        "label": _("Speisekarte"),
+        "description_de": _(
+            "Wie eine gedruckte Karte: weißes Blatt, Lindgrün, klassische Schrift."
+        ),
+        "recommended_for": ("restaurant",),
+        "look": "speisekarte",
+        "layout": "speisekarte",  # устройство страниц: своя разметка, от темы не зависит
+        "composition": "speisekarte",
+        "config": {
+            "hero_style": "split",
+            "nav_style": "panel",
+            "nav_cta": True,
+            "hero_widget": "none",
+            "catalog_layout": {"preset": "preisliste_buch"},
+            "sections_on": ("hero", "products", "gallery", "team", "about", "contact"),
+            "sections_off": (
+                "archetypes",
+                "usp_bar",
+                "categories",
+                "promotions",
+                "before_after",
+                "process",
+                "testimonials",
+                "reviews",
+                "trust",
+            ),
+            "sections_order": ("hero", "products", "gallery", "team", "about", "contact"),
+            "section_styles": {"products": "preisliste_karte"},
+        },
+    },
 ]
 
 _BUNDLE_BY_KEY = {b["key"]: b for b in BUNDLES}
@@ -2084,6 +2196,15 @@ _BUNDLE_BY_KEY = {b["key"]: b for b in BUNDLES}
 def get_bundle(key):
     """DL-3: сборка по ключу (None — неизвестный) — для stateless-превью."""
     return _BUNDLE_BY_KEY.get(key)
+
+
+def design_of(bundle: dict, look: str | None = None) -> dict:
+    """FB-34.20: ключ `design` выбранной сборки — единственное место, где рождается `layout`:
+    сборка без него прежнее устройство снимает. `look` — действующая тема, если она не из сборки
+    (предпросмотр `?look=&bundle=`, демо-кит); "" — темы нет."""
+    look = bundle["look"] if look is None else look
+    design = {"look": look, "bundle": bundle["key"], "layout": bundle.get("layout", "")}
+    return {k: v for k, v in design.items() if v}
 
 
 def apply_preview_bundle(cfg, key):
@@ -2102,6 +2223,7 @@ def apply_preview_bundle(cfg, key):
     if isinstance(cfg.get("i18n"), dict):
         cfg["i18n"] = copy.deepcopy(cfg["i18n"])
     _apply_bundle_axes(cfg, bundle["config"])
+    cfg["design"] = design_of(bundle, look=(cfg.get("design") or {}).get("look", ""))
     # FB-33 M2c-3/M2c-4: превью = применение — плитки сборки блоком под баннером
     return siteconfig.normalize(_bundle_tiles(cfg, bundle["config"]))
 
@@ -2220,7 +2342,7 @@ def _bundle_config(raw, tenant, bundle: dict, *, rebuild_home: bool) -> tuple[di
             config["menus"] = {**menus, "top": top}
     _apply_bundle_axes(config, over)
     # DL-8a: запомнить выбранную сборку (бейдж «Aktiv» страницы Design).
-    config["design"] = {"look": bundle["look"], "bundle": bundle["key"]}
+    config["design"] = design_of(bundle)
     if rebuild_home:  # без перестройки главной — только вид, блоки раскладки на месте
         # сборка = композиция целиком: её набор плиток — блоком после баннера; «none» или
         # без оси — автоблоки прежней сборки снимаются
@@ -2309,13 +2431,24 @@ def _apply_bundle_axes(config: dict, over: dict) -> None:
 
 def apply_look(tenant, family_key) -> bool:
     """ST-1: применить Look (семейство × архетипный акцент × секции шаблона
-    архетипа). False — неизвестное семейство. Идемпотентно (двойной normalize);
-    чужие ключи конфига целы (_applied — полная копия)."""
+    архетипа). False — неизвестное семейство или тема не под устройство сайта (`look_fits`).
+    Идемпотентно (двойной normalize); чужие ключи конфига целы (_applied — полная копия)."""
     family = get_look_family(family_key)
-    if family is None:
-        return False
-    _write(tenant, lambda row: _look_config(row.site_config, row, family))
-    return True
+    applied = False
+
+    def compute(row):  # устройство — по свежей строке: соседняя вкладка могла его сменить
+        nonlocal applied
+        applied = look_fits(family, layout_of(siteconfig.normalize(row.site_config)))
+        return _look_config(row.site_config, row, family) if applied else None
+
+    if family is not None:
+        _write(tenant, compute)
+    return applied
+
+
+def theme_free_axes(config: dict) -> dict:
+    """Что тема не меняет, пока у сайта есть устройство страниц: шапка и баннер."""
+    return {key: config[key] for key in ("nav", "hero_style")}
 
 
 def _look_config(raw, tenant, family: dict, *, keep_owner_sd=True) -> tuple[dict, str]:
@@ -2332,5 +2465,8 @@ def _look_config(raw, tenant, family: dict, *, keep_owner_sd=True) -> tuple[dict
     # DL-8a: запомнить выбранную кожу (бейдж «Aktiv» страницы Design +
     # data-sf-look витрины). Прежний bundle-ключ сохраняется: Look меняет
     # только оптику, композиция сборки остаётся.
+    if keep_owner_sd and layout_of(config):
+        # FB-34.20: под устройством тема меняет цвет и шрифт; шапка и баннер — часть устройства
+        config.update(theme_free_axes(siteconfig.normalize(raw)))
     config["design"] = {**(config.get("design") or {}), "look": family["key"]}
     return siteconfig.normalize(config), look_accent(business_type, family["key"])

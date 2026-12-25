@@ -183,7 +183,11 @@ def _post_template(request):
     if bundle and sitetemplates.apply_bundle(request.tenant, bundle):
         return
     look = request.POST.get("look", "")
-    if look and sitetemplates.apply_look(request.tenant, look):
+    if look:
+        # FB-34.20: тема не под устройство сайта — отказ словами; к шаблону не идём, иначе
+        # отмеченная по умолчанию карточка молча перестроила бы главную
+        if not sitetemplates.apply_look(request.tenant, look):
+            messages.error(request, _("Dieses Design gibt es nicht."))
         return
     sitetemplates.apply_template(request.tenant, request.POST.get("template", ""))
 
@@ -544,7 +548,9 @@ def _ctx_template(request):
 
     return {
         "templates": sitetemplates.template_cards(request.tenant.business_type),
-        "looks": sitetemplates.looks_for(request.tenant.business_type),
+        "looks": sitetemplates.looks_for(
+            request.tenant.business_type, sitetemplates.layout_of(request.tenant.site_config)
+        ),
         # DS-3c: сборки (Startpakete) — карточки НАД Look-галереей.
         "bundles": sitetemplates.bundles_for(request.tenant.business_type, request.tenant),
     }
