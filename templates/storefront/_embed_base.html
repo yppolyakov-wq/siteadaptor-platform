@@ -11,11 +11,11 @@ G10: минимальный шаблон для встраивания брон�
   <title>{% block title %}{{ request.tenant.name|default:"" }}{% endblock %}</title>
   <link rel="stylesheet" href="{% static 'css/app.css' %}">
   <style>
-    :root { --accent: {{ storefront_accent|default:"#4f46e5" }}; }
+    :root { --accent: {{ storefront_accent|default:"#4f46e5" }}; --accent-ink: {{ storefront_accent_ink|default:"#ffffff" }}; --accent-text: {{ storefront_accent_text|default:"#4f46e5" }}; }
     body { font-family: ui-sans-serif, system-ui, sans-serif; background: transparent; }
   </style>
 </head>
-<body class="text-gray-900 antialiased">
+<body class="text-gray-900 antialiased"{% if storefront_layout %} data-sf-layout="{{ storefront_layout }}"{% endif %}>
   {% include "storefront/_demo_banner.html" %}
   <main class="max-w-3xl mx-auto p-4">
     {% block content %}{% endblock %}

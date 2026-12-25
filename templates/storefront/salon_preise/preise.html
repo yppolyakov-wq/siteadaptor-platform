@@ -1,0 +1,37 @@
+{% extends "storefront/service_index.html" %}
+{% load i18n siteui %}
+{% comment %}FB-34.50.2: услуги устройства «Preisliste» — прайс по разделам и «Ihr Besuch». Баннеры, свои
+блоки, абонементы, поиск и подборка из адреса — от service_index.html; своё только: шапка, снятие
+фильтров и сам прайс (`booking/price_menu.py`).{% endcomment %}
+{% block title %}{% page_title "services" as pt %}{% if pt.title %}{{ pt.seo_title }}{% else %}{% trans "Leistungen und Preise" %}{% endif %} — {{ request.tenant.name }}{% endblock %}
+{% block meta_description %}{% page_title "services" as pt %}{% if pt.intro %}{{ pt.seo_desc }}{% else %}{% blocktrans with name=request.tenant.name %}Alle Leistungen von {{ name }} mit Preis und Dauer. Termin online buchen.{% endblocktrans %}{% endif %}{% endblock %}
+
+{% block listing_header %}
+{% page_title "services" as pt %}
+<div class="sp-head"{% if pt.center %} style="text-align:center"{% endif %}>
+  <h1 class="sp-title"{% if is_preview %} data-edit="page_titles.services.title"{% endif %}>{% if pt.title %}{{ pt.title }}{% else %}{% trans "Alle Preise" %}{% endif %}</h1>
+  <p class="sp-intro"{% if is_preview %} data-edit="page_titles.services.intro"{% endif %}>{% if pt.intro %}{{ pt.intro }}{% else %}{% trans "Leistung antippen, Preis und Dauer sehen, Termin wählen." %}{% endif %}</p>
+</div>
+{% endblock %}
+
+{% comment %}Чипов подборок нет — подборки стоят разделами. Снять отбор, пришедший ссылкой или из
+поиска, и включить видео-услуги — здесь.{% endcomment %}
+{% block listing_facets %}
+{% if active_kollektion or active_video or q or video_available %}
+<div class="sp-pills">
+  {% if active_kollektion or active_video or q %}<a href="{{ price_all }}">{% trans "Alle Leistungen" %}</a>{% endif %}
+  {% if q %}<span class="sp-pill-on">„{{ q }}“</span>{% endif %}
+  {% for c in collection_chips %}{% if c.slug == active_kollektion %}<span class="sp-pill-on">{{ c.label }}</span>{% endif %}{% endfor %}
+  {% if active_video %}<span class="sp-pill-on">{% trans "Video-Beratung" %}</span>{% elif video_available %}<a href="{{ price_video }}">{% trans "Video-Beratung" %}</a>{% endif %}
+</div>
+{% endif %}
+{% endblock %}
+
+{% block listing_toolbar %}{% endblock %}
+
+{% block listing_grid %}
+<div id="sp-box" data-sf-section="services">{% include "storefront/salon_preise/_liste.html" %}</div>
+{% include "storefront/salon_preise/_script.html" %}
+{% endblock %}
+
+{% block listing_empty %}{% if not price_sections %}<p class="sp-muted">{% trans "Nothing found. Try a different search." %}</p>{% endif %}{% endblock %}

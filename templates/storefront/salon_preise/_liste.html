@@ -1,0 +1,25 @@
+{% load i18n %}{% comment %}FB-34.50.2: выбор длины, прайс по разделам и «Ihr Besuch». Отдаётся и куском (`?box=1`) — ссылки
+выбора меняют его на месте; без скрипта это обычные ссылки.{% endcomment %}
+<div class="sp-page">
+  <div class="min-w-0">
+    {% if price_lengths %}
+    <div class="sp-switch" role="group" aria-label="{% trans 'Preise anzeigen für' %}">
+      {% for o in price_lengths %}<a href="{{ o.href }}" data-sp-go id="sp-l-{{ forloop.counter }}"{% if o.selected %} aria-current="true"{% endif %}{% if o.lang %} lang="{{ o.lang }}"{% endif %}>{{ o.name }}</a>{% endfor %}
+    </div>
+    {% endif %}
+    {% for s in price_sections %}
+    <section class="sp-section" aria-labelledby="{{ s.anchor }}">
+      <div class="sp-section-head">
+        <h2 class="sp-section-title" id="{{ s.anchor }}"{% if s.name_lang %} lang="{{ s.name_lang }}"{% endif %}>{{ s.name }}</h2>
+        {% if s.text %}<p class="sp-muted"{% if s.text_lang %} lang="{{ s.text_lang }}"{% endif %}>{{ s.text }}</p>{% endif %}
+        {% if s.photo %}<img src="{{ s.photo }}" alt="" width="210" height="150"{% if not forloop.first %} loading="lazy"{% endif %} class="sp-photo">{% endif %}
+      </div>
+      <ul role="list" class="sp-rows">{% for r in s.rows %}{% include "storefront/salon_preise/_zeile.html" %}{% endfor %}</ul>
+    </section>
+    {% endfor %}
+  </div>
+  <div class="sp-side">{% include "storefront/salon_preise/_besuch.html" %}</div>
+</div>
+{% if visit %}
+<div class="sp-bar" data-buybar><a href="{% url 'storefront-service-slots' visit.service.pk %}{{ visit.query }}" class="sp-button"><span>{% trans "Termin wählen" %}</span><span>{{ visit.minutes }} {% trans "Min." %}{% if visit.price %} · {{ visit.price|floatformat:"-2" }} €{% endif %}</span></a></div>
+{% endif %}

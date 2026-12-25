@@ -42366,3 +42366,43 @@ msgstr "Fiyatlar → Randevu → Ekip → Yol tarifi"
 
 msgid "Die Preisliste ist die Startseite: Leistung antippen, Preis und Dauer sehen, Termin buchen."
 msgstr "Fiyat listesi ana sayfadır: hizmete dokunun, fiyatı ve süreyi görün, randevu alın."
+
+msgid "Leistungen und Preise"
+msgstr "Hizmetler ve fiyatlar"
+
+#, python-format
+msgid "Alle Leistungen von %(name)s mit Preis und Dauer. Termin online buchen."
+msgstr "%(name)s: tüm hizmetler, fiyatları ve süreleri. Randevunuzu çevrimiçi alın."
+
+msgid "Alle Preise"
+msgstr "Tüm fiyatlar"
+
+msgid "Leistung antippen, Preis und Dauer sehen, Termin wählen."
+msgstr "Hizmete dokunun, fiyatı ve süreyi görün, saati seçin."
+
+msgid "Preise anzeigen für"
+msgstr "Fiyatları şuna göre göster"
+
+msgid "Ihr Besuch"
+msgstr "Ziyaretiniz"
+
+msgid "Variante wählen"
+msgstr "Seçenek belirleyin"
+
+msgid "Wie viele Personen kommen, geben Sie bei der Buchung an."
+msgstr "Kaç kişi geleceğinizi rezervasyon sırasında belirtirsiniz."
+
+msgid "Tippen Sie auf das Plus neben einer Leistung. Preis und Dauer stehen dann hier."
+msgstr "Bir hizmetin yanındaki artıya dokunun. Fiyat ve süre burada görünür."
+
+msgid "Weitere Leistungen"
+msgstr "Diğer hizmetler"
+
+msgid "Aus dem Besuch nehmen"
+msgstr "Ziyaretten çıkar"
+
+msgid "Zum Besuch hinzufügen"
+msgstr "Ziyarete ekle"
+
+msgid "Preis für heute"
+msgstr "Bugünün fiyatı"

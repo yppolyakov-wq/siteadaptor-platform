@@ -42219,3 +42219,43 @@ msgstr "Prices → Appointment → Team → Directions"
 
 msgid "Die Preisliste ist die Startseite: Leistung antippen, Preis und Dauer sehen, Termin buchen."
 msgstr "The price list is the home page: tap a service, see price and duration, book a time."
+
+msgid "Leistungen und Preise"
+msgstr "Services and prices"
+
+#, python-format
+msgid "Alle Leistungen von %(name)s mit Preis und Dauer. Termin online buchen."
+msgstr "All services at %(name)s with price and duration. Book online."
+
+msgid "Alle Preise"
+msgstr "All prices"
+
+msgid "Leistung antippen, Preis und Dauer sehen, Termin wählen."
+msgstr "Tap a service, see price and duration, choose a time."
+
+msgid "Preise anzeigen für"
+msgstr "Show prices for"
+
+msgid "Ihr Besuch"
+msgstr "Your visit"
+
+msgid "Variante wählen"
+msgstr "Choose an option"
+
+msgid "Wie viele Personen kommen, geben Sie bei der Buchung an."
+msgstr "You enter the number of people when booking."
+
+msgid "Tippen Sie auf das Plus neben einer Leistung. Preis und Dauer stehen dann hier."
+msgstr "Tap the plus next to a service. Its price and duration will appear here."
+
+msgid "Weitere Leistungen"
+msgstr "More services"
+
+msgid "Aus dem Besuch nehmen"
+msgstr "Remove from your visit"
+
+msgid "Zum Besuch hinzufügen"
+msgstr "Add to your visit"
+
+msgid "Preis für heute"
+msgstr "Price for today"

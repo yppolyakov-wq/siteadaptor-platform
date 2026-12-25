@@ -42639,3 +42639,43 @@ msgstr "Ціни → Запис → Команда → Як дістатися"
 
 msgid "Die Preisliste ist die Startseite: Leistung antippen, Preis und Dauer sehen, Termin buchen."
 msgstr "Прайс і є головна: вибрати послугу, побачити ціну й час, записатися."
+
+msgid "Leistungen und Preise"
+msgstr "Послуги та ціни"
+
+#, python-format
+msgid "Alle Leistungen von %(name)s mit Preis und Dauer. Termin online buchen."
+msgstr "Усі послуги %(name)s з ціною та тривалістю. Запис онлайн."
+
+msgid "Alle Preise"
+msgstr "Усі ціни"
+
+msgid "Leistung antippen, Preis und Dauer sehen, Termin wählen."
+msgstr "Оберіть послугу, перегляньте ціну й тривалість, оберіть час."
+
+msgid "Preise anzeigen für"
+msgstr "Показати ціни для"
+
+msgid "Ihr Besuch"
+msgstr "Ваш візит"
+
+msgid "Variante wählen"
+msgstr "Оберіть варіант"
+
+msgid "Wie viele Personen kommen, geben Sie bei der Buchung an."
+msgstr "Скільки людей прийде, ви вкажете під час запису."
+
+msgid "Tippen Sie auf das Plus neben einer Leistung. Preis und Dauer stehen dann hier."
+msgstr "Натисніть плюс біля послуги. Ціна й тривалість з'являться тут."
+
+msgid "Weitere Leistungen"
+msgstr "Інші послуги"
+
+msgid "Aus dem Besuch nehmen"
+msgstr "Прибрати з візиту"
+
+msgid "Zum Besuch hinzufügen"
+msgstr "Додати до візиту"
+
+msgid "Preis für heute"
+msgstr "Ціна на сьогодні"

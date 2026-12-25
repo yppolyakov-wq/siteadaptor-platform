@@ -1,0 +1,12 @@
+{% load i18n %}<li class="sp-row{% if r.selected %} sp-on{% endif %}" id="l-{{ r.service.pk }}">
+  <div class="sp-what">
+    <a href="{% url 'storefront-service-detail' r.service.pk %}{{ r.query }}" class="sp-name"{% if r.name_lang %} lang="{{ r.name_lang }}"{% endif %}>{{ r.name }}</a>{% if r.service.badge_label %} <span class="sp-badge">{{ r.service.badge_label }}</span>{% endif %}{% if r.service.is_video %} <span class="sp-badge">{% trans "Video-Beratung" %}</span>{% endif %}
+    {% if r.text %}<p class="sp-text"{% if r.text_lang %} lang="{{ r.text_lang }}"{% endif %}>{{ r.text }}</p>{% endif %}
+  </div>
+  <span class="sp-min">{% if r.minutes_to and r.minutes_to != r.minutes %}{{ r.minutes }}–{{ r.minutes_to }}{% else %}{{ r.minutes }}{% endif %} {% trans "Min." %}</span>
+  <span class="sp-price">{% if r.cents %}{% if r.from %}{% trans "from" %} {% endif %}{{ r.price|floatformat:"-2" }} €{% if r.service.pricing_mode == "per_person" %}<small>{% trans "pro Person" %}</small>{% endif %}{% if r.season %}<small{% if r.season_lang %} lang="{{ r.season_lang }}"{% endif %}>{{ r.season }}</small>{% endif %}{% elif r.request %}<small>{% trans "Preis auf Anfrage" %}</small>{% endif %}</span>
+  {% if r.request %}<a href="{% url 'storefront-anfrage' %}?betreff={{ r.name|urlencode }}"{% if embed %} target="_top" rel="noopener"{% endif %} class="sp-ask">{% trans "Request a quote" %}<span class="sr-only">: <span{% if r.name_lang %} lang="{{ r.name_lang }}"{% endif %}>{{ r.name }}</span></span></a>
+  {% else %}<a href="{{ r.href }}" data-sp-go id="sp-a-{{ r.service.pk }}" class="sp-add"{% if r.selected %} aria-current="true"{% endif %}>
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{% if r.selected %}M6 12.5l4 4 8-9{% else %}M12 6v12M6 12h12{% endif %}"/></svg>
+    <span class="sr-only">{% if r.selected %}{% trans "Aus dem Besuch nehmen" %}{% else %}{% trans "Zum Besuch hinzufügen" %}{% endif %}: <span{% if r.name_lang %} lang="{{ r.name_lang }}"{% endif %}>{{ r.name }}</span></span></a>{% endif %}
+</li>

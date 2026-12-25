@@ -42652,3 +42652,43 @@ msgstr "Цены → Запись → Команда → Как добратьс
 
 msgid "Die Preisliste ist die Startseite: Leistung antippen, Preis und Dauer sehen, Termin buchen."
 msgstr "Прайс и есть главная: выбрать услугу, увидеть цену и время, записаться."
+
+msgid "Leistungen und Preise"
+msgstr "Услуги и цены"
+
+#, python-format
+msgid "Alle Leistungen von %(name)s mit Preis und Dauer. Termin online buchen."
+msgstr "Все услуги %(name)s с ценой и временем. Запись онлайн."
+
+msgid "Alle Preise"
+msgstr "Все цены"
+
+msgid "Leistung antippen, Preis und Dauer sehen, Termin wählen."
+msgstr "Выберите услугу, посмотрите цену и длительность, выберите время."
+
+msgid "Preise anzeigen für"
+msgstr "Показать цены для"
+
+msgid "Ihr Besuch"
+msgstr "Ваш визит"
+
+msgid "Variante wählen"
+msgstr "Выберите вариант"
+
+msgid "Wie viele Personen kommen, geben Sie bei der Buchung an."
+msgstr "Сколько человек придёт, вы укажете при записи."
+
+msgid "Tippen Sie auf das Plus neben einer Leistung. Preis und Dauer stehen dann hier."
+msgstr "Нажмите плюс рядом с услугой. Цена и время появятся здесь."
+
+msgid "Weitere Leistungen"
+msgstr "Другие услуги"
+
+msgid "Aus dem Besuch nehmen"
+msgstr "Убрать из визита"
+
+msgid "Zum Besuch hinzufügen"
+msgstr "Добавить в визит"
+
+msgid "Preis für heute"
+msgstr "Цена на сегодня"

@@ -1,0 +1,18 @@
+{% load i18n %}<section class="sp-visit" aria-labelledby="besuch" data-besuch>
+  <h2 id="besuch" class="sp-visit-title">{% trans "Ihr Besuch" %}</h2>
+  {% if visit %}
+  <div class="sp-line"><span{% if visit.name_lang %} lang="{{ visit.name_lang }}"{% endif %}>{{ visit.name }}</span>{% if visit.price %}<span class="sp-line-price">{{ visit.price|floatformat:"-2" }} €</span>{% endif %}</div>
+  <p class="sp-muted">{% if visit.variant_name and not visit.options %}<span{% if visit.variant_lang %} lang="{{ visit.variant_lang }}"{% endif %}>{{ visit.variant_name }}</span>, {% endif %}{{ visit.minutes }} {% trans "Min." %}{% if visit.season %}, <span{% if visit.season_lang %} lang="{{ visit.season_lang }}"{% endif %}>{{ visit.season }}</span>{% endif %}</p>
+  {% if visit.options %}
+  <div class="sp-options" role="group" aria-label="{% trans 'Variante wählen' %}">
+    {% for o in visit.options %}<a href="{{ o.href }}" data-sp-go id="sp-o-{{ forloop.counter }}"{% if o.selected %} aria-current="true"{% endif %}><span{% if o.variant_lang %} lang="{{ o.variant_lang }}"{% endif %}>{% if o.variant %}{{ o.variant_name }}{% else %}{% trans "Standard" %}{% endif %}</span><small>{{ o.minutes }} {% trans "Min." %}{% if o.price %} · {{ o.price|floatformat:"-2" }} €{% endif %}</small></a>{% endfor %}
+  </div>
+  {% endif %}
+  <p class="sp-total" data-besuch-status><span>{% blocktrans count n=visit.minutes %}{{ n }} Minute{% plural %}{{ n }} Minuten{% endblocktrans %}</span> {% if visit.price %}<span class="sp-total-price">{{ visit.price|floatformat:"-2" }} €{% if visit.per_person %}<small>{% trans "pro Person" %}</small>{% endif %}</span>{% endif %}</p>
+  <a href="{% url 'storefront-service-slots' visit.service.pk %}{{ visit.query }}" class="sp-button">{% trans "Termin wählen" %}</a>
+  {% if visit.per_person %}<p class="sp-muted">{% trans "Wie viele Personen kommen, geben Sie bei der Buchung an." %}</p>{% endif %}
+  <a href="{{ visit.remove }}" data-sp-go id="sp-remove" class="sp-remove">{% trans "Auswahl aufheben" %}</a>
+  {% else %}
+  <p class="sp-muted" data-besuch-status>{% trans "Tippen Sie auf das Plus neben einer Leistung. Preis und Dauer stehen dann hier." %}</p>
+  {% endif %}
+</section>

@@ -110,3 +110,30 @@ def test_body_carries_the_layout_only_after_the_choice():
     sitetemplates.apply_bundle(tenant, KEY)
     tenant.refresh_from_db()
     assert f' data-sf-layout="{KEY}"' in _home(tenant)
+
+
+def test_list_view_of_the_salon_leaves_with_its_design():
+    """Прайс услуг приносит дизайн — другой дизайн получает прежние карточки, а не чужой прайс."""
+    tenant = _salon()
+    for rebuild in (True, False):
+        sitetemplates.apply_bundle(tenant, KEY, rebuild_home=rebuild)
+        tenant.refresh_from_db()
+        assert tenant.site_config["service_index_layout"]["preset"] == "preisliste"
+        preview = sitetemplates.apply_preview_bundle(
+            siteconfig.normalize(tenant.site_config), "fokus"
+        )
+        assert "service_index_layout" not in preview
+        sitetemplates.apply_bundle(tenant, "fokus", rebuild_home=rebuild)
+        tenant.refresh_from_db()
+        assert "service_index_layout" not in tenant.site_config
+    # выбранный владельцем вид другой сборкой не снимается
+    tenant.site_config = {**tenant.site_config, "service_index_layout": {"preset": "cols3"}}
+    tenant.save()
+    sitetemplates.apply_bundle(tenant, "fokus")
+    tenant.refresh_from_db()
+    assert tenant.site_config["service_index_layout"]["preset"] == "cols3"
+
+
+def test_salon_theme_leaves_cards_to_the_dark_theme():
+    """Жёсткий белый фон карточки (`--sf-bg`) в тёмной теме прятал светлый текст акций."""
+    assert "card_bg" not in sitetemplates.get_look_family(KEY)["site_defaults"]

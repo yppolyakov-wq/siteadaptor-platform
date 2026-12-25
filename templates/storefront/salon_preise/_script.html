@@ -1,0 +1,42 @@
+{% load i18n %}{% comment %}FB-34.50.2: ссылки выбора меняют прайс на месте — страница не прыгает к началу. Сбой сети —
+обычный переход по той же ссылке.{% endcomment %}
+<div class="sr-only" role="status" data-besuch-live></div>
+<script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
+(function () {
+  var box = document.getElementById("sp-box"), live = document.querySelector("[data-besuch-live]"), last = 0;
+  if (!box || !window.fetch) return;
+  box.addEventListener("click", function (e) {
+    var a = e.target.closest && e.target.closest('a[data-sp-go]');
+    if (!a || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    // предпросмотр делает адреса ссылок полными — берём разобранный адрес, а не текст атрибута
+    var url = a.pathname + a.search, turn = ++last;
+    var stop = window.AbortController ? new AbortController() : null;
+    var timer = stop && setTimeout(function () { stop.abort(); }, 8000);
+    box.setAttribute("aria-busy", "true");
+    fetch(url + (a.search ? "&" : "?") + "box=1", { credentials: "same-origin", signal: stop ? stop.signal : undefined }).then(function (r) {
+      if (!r.ok || r.redirected) throw new Error(r.status);
+      return r.text();
+    }).then(function (html) {
+      clearTimeout(timer);
+      if (turn !== last) return; // гость уже нажал другое
+      box.removeAttribute("aria-busy");
+      box.innerHTML = html;
+      history.replaceState(null, "", url);
+      document.documentElement.style.removeProperty("--sf-buybar-h"); // полоса появилась или ушла
+      var twin = a.id && document.getElementById(a.id);
+      if (!twin) { twin = document.getElementById("besuch"); twin.setAttribute("tabindex", "-1"); }
+      twin.focus({ preventScroll: true });
+      twin.scrollIntoView({ block: "nearest" }); // не под нижней полосой
+      // без выбранной услуги сообщаем, для какой длины теперь цены
+      var set = a.closest(".sp-switch"), status = box.querySelector("[data-besuch-status]");
+      var said = set && !box.querySelector(".sp-on") ? set.getAttribute("aria-label") + ": " + a.textContent : status ? status.textContent : "";
+      live.textContent = "";
+      setTimeout(function () { if (turn === last) live.textContent = said.replace(/\s+/g, " ").trim(); }, 60);
+    }).catch(function () {
+      clearTimeout(timer);
+      if (turn === last) location.href = url;
+    });
+  });
+})();
+</script>

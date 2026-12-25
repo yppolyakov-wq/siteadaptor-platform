@@ -42306,3 +42306,43 @@ msgstr "Preise → Termin → Team → Anfahrt"
 
 msgid "Die Preisliste ist die Startseite: Leistung antippen, Preis und Dauer sehen, Termin buchen."
 msgstr "Die Preisliste ist die Startseite: Leistung antippen, Preis und Dauer sehen, Termin buchen."
+
+msgid "Leistungen und Preise"
+msgstr ""
+
+#, python-format
+msgid "Alle Leistungen von %(name)s mit Preis und Dauer. Termin online buchen."
+msgstr ""
+
+msgid "Alle Preise"
+msgstr ""
+
+msgid "Leistung antippen, Preis und Dauer sehen, Termin wählen."
+msgstr ""
+
+msgid "Preise anzeigen für"
+msgstr ""
+
+msgid "Ihr Besuch"
+msgstr ""
+
+msgid "Variante wählen"
+msgstr ""
+
+msgid "Wie viele Personen kommen, geben Sie bei der Buchung an."
+msgstr ""
+
+msgid "Tippen Sie auf das Plus neben einer Leistung. Preis und Dauer stehen dann hier."
+msgstr ""
+
+msgid "Weitere Leistungen"
+msgstr ""
+
+msgid "Aus dem Besuch nehmen"
+msgstr ""
+
+msgid "Zum Besuch hinzufügen"
+msgstr ""
+
+msgid "Preis für heute"
+msgstr ""

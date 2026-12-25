@@ -458,14 +458,53 @@ def termin_index(request):
                 )
             return out
 
+        # FB-34.50.2: у устройства «Preisliste» услуги — прайс с «Ihr Besuch». Другой вид списка,
+        # выбранный владельцем в Студии, остаётся прежней страницей. Подборки у прайса — разделы:
+        # вкладки, полки и указатель их бы повторили, остаётся только обложка.
+        from apps.tenants import sitetemplates
+
+        shown_cfg = sitetemplates.layout_config(request, siteconfig.normalize(raw_cfg))
+        view = (shown_cfg.get("service_index_layout") or {}).get("preset", "preisliste")
+        as_price_list = sitetemplates.layout_of(shown_cfg) == "salon_preise" and view.startswith(
+            "preisliste"
+        )
+
         comp = listing_composition.context(
             raw_cfg,
             "services",
-            entries=_entries,
-            shelves=_shelves,
+            entries=None if as_price_list else _entries,
+            shelves=None if as_price_list else _shelves,
             hero=lambda: listing_composition.hero_from_tenant(request.tenant, raw_cfg),
             kind="service",
         )
+        if as_price_list:
+            from . import price_menu
+
+            part = request.GET.get("box") == "1"
+            name = "_liste" if part else "preise"
+            return _render_embed(
+                request,
+                f"storefront/salon_preise/{name}.html",
+                {
+                    **price_menu.context(
+                        services_qs,
+                        services_base,
+                        request.tenant,
+                        request.GET,
+                        tail=_flow_qs(request, embed),
+                        only=kollektion,
+                        default_order=not sort,
+                    ),
+                    "has_pass_plans": has_pass_plans,
+                    "q": q,
+                    "collection_chips": collection_chips,
+                    "active_kollektion": kollektion,
+                    "video_available": presented["video_available"],
+                    "active_video": selected["video"],
+                    **comp,
+                },
+                embed,
+            )
         return _render_embed(
             request,
             "storefront/service_index.html",

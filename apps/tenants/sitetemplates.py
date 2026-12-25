@@ -591,7 +591,6 @@ LOOK_FAMILIES = [
         "site_defaults": {
             "card_radius": 16,
             "card_shadow": False,
-            "card_bg": "#ffffff",
             "card_padding": 0,
             "page_bg": "#ffffff",
         },
@@ -2241,6 +2240,8 @@ BUNDLES = [
             "nav_style": "panel",
             "nav_cta": True,
             "hero_widget": "none",
+            # прайс строками — и на странице услуг (FB-34.50.2)
+            "service_index_layout": {"preset": "preisliste"},
             "sections_on": ("hero", "services", "team", "about", "contact"),
             "sections_off": (
                 "archetypes",
@@ -2308,6 +2309,7 @@ def apply_preview_bundle(cfg, key):
     # переписались бы переводы тенанта/сессии
     if isinstance(cfg.get("i18n"), dict):
         cfg["i18n"] = copy.deepcopy(cfg["i18n"])
+    _drop_layout_axis(cfg, cfg)
     _apply_bundle_axes(cfg, bundle["config"])
     cfg["design"] = design_of(bundle, look=(cfg.get("design") or {}).get("look", ""))
     # FB-33 M2c-3/M2c-4: превью = применение — плитки сборки блоком под баннером
@@ -2375,6 +2377,7 @@ _BUNDLE_SKIN_AXES = frozenset(
     {
         "hero_style",
         "catalog_layout",
+        "service_index_layout",
         "media_shape",
         "card_style",
         "promo_card",
@@ -2426,6 +2429,7 @@ def _bundle_config(raw, tenant, bundle: dict, *, rebuild_home: bool) -> tuple[di
             else:
                 top.pop("style", None)
             config["menus"] = {**menus, "top": top}
+    _drop_layout_axis(config, was)
     _apply_bundle_axes(config, over)
     # DL-8a: запомнить выбранную сборку (бейдж «Aktiv» страницы Design).
     config["design"] = design_of(bundle)
@@ -2434,6 +2438,17 @@ def _bundle_config(raw, tenant, bundle: dict, *, rebuild_home: bool) -> tuple[di
         # без оси — автоблоки прежней сборки снимаются
         config = _bundle_tiles(config, bundle["config"])
     return siteconfig.normalize(config), accent
+
+
+def _drop_layout_axis(config: dict, was: dict) -> None:
+    """Вид списка услуг, который принёс прежний дизайн с устройством, уходит вместе с ним: у
+    остальных сборок этой оси нет, и сайт иначе остался бы с прайсом вместо карточек."""
+    key = layout_of(was)
+    brought = next((b["config"] for b in BUNDLES if key and b.get("layout") == key), {})
+    axis = brought.get("service_index_layout")
+    now = config.get("service_index_layout")
+    if axis and isinstance(now, dict) and now.get("preset") == axis["preset"]:
+        config.pop("service_index_layout")
 
 
 def _apply_bundle_axes(config: dict, over: dict) -> None:
@@ -2446,6 +2461,8 @@ def _apply_bundle_axes(config: dict, over: dict) -> None:
         config["nav"] = nav
     if over.get("catalog_layout"):
         config["catalog_layout"] = dict(over["catalog_layout"])
+    if over.get("service_index_layout"):
+        config["service_index_layout"] = dict(over["service_index_layout"])
     # DL-10b: форма кадра (круглые/широкие фото) — часть композиции шаблона.
     if over.get("media_shape"):
         sd = dict(config.get("site_defaults") or {})
