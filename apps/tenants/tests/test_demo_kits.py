@@ -1807,3 +1807,27 @@ def test_every_kit_slide_photo_is_accepted_by_the_banner_library():
         for i, hero in enumerate(kit.heroes or []):
             url = demo_kits.demo_image(hero.get("image_kw", ""), w=1600, h=600, lock=980 + i)
             assert _SAFE_IMAGE_URL.match(url), (key, url)
+
+
+def _named_items(node):
+    """Товары кита на любой глубине разделов."""
+    if isinstance(node, dict):
+        if "price" in node and isinstance(node.get("name"), str):
+            yield node
+        else:
+            for child in node.values():
+                yield from _named_items(child)
+    elif isinstance(node, (list, tuple)):
+        for child in node:
+            yield from _named_items(child)
+
+
+def test_facts_and_featured_names_survive_the_seeder():
+    """Сидер идёт мимо формы: пятая строка цифр пропала бы молча, опечатка в `featured` — тоже."""
+    for key, kit in demo_kits.KITS.items():
+        items = list(_named_items(kit.categories))
+        assert items or not kit.featured, key
+        assert set(kit.featured) <= {i["name"] for i in items}, key
+        for item in items:
+            rows = [r for r in (item.get("facts") or "").splitlines() if r.strip()]
+            assert len(rows) <= Product.FACTS_MAX, (key, item["name"])

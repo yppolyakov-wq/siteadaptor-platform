@@ -2297,3 +2297,12 @@ def product_story(product) -> str:
     Höhe» сюда нельзя: это габариты посылки, а не товара."""
     images = [i.get("url") if isinstance(i, dict) else i for i in product.images or []]
     return images[-1] if len(images) > 1 else ""
+
+
+@register.simple_tag
+def wordmark_width(name) -> int:
+    """FB-34 («Marke»): ширина имени при кегле 100 — по видам букв (замер Bricolage Grotesque).
+    Точную ширину держит `textLength`, оценка нужна, чтобы буквы не сплющило."""
+    narrow, wide = set("iIjlt.,'’ -|1"), set("MWmwШЩЖМЮшщжмю&@")
+    total = sum(30 if c in narrow else 92 if c in wide else 68 if c.isupper() else 58 for c in name)
+    return max(total - 5 * len(name), 1)

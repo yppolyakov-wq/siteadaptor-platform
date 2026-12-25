@@ -281,18 +281,17 @@ def _menus() -> dict:
         "top": {"style": "panel", "sticky": True, "items": top},
         "footer": {
             "columns": [
-                {
-                    "label": "Stücke",
-                    "items": [{k: v for k, v in i.items() if k != "auto"} for i in top[:3]],
-                },
-                {
-                    "label": "Service",
-                    "items": [
+                named(
+                    "Stücke", items=[{k: v for k, v in i.items() if k != "auto"} for i in top[:3]]
+                ),
+                named(
+                    "Service",
+                    items=[
                         link("Versand", "/versand/"),
                         link("Rückgabe", "/widerruf/"),
                         named("Werkstatt", type="page", target="gallery"),
                     ],
-                },
+                ),
             ]
         },
         "bottom": {

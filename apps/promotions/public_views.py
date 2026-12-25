@@ -2092,7 +2092,11 @@ def product_list(request, slug=None):
         help_tile, page_limit = None, PRICE_LIST_LIMIT
     else:
         page_limit = cfg["catalog_layout"].get("page_size") or (
-            20 if cfg["catalog_layout"]["cols"] == 5 else 24
+            20
+            if cfg["catalog_layout"]["cols"] == 5
+            # «Marke»: ряды по 2 и по 3 вещи — полная страница кратна пяти
+            or (look == "marke" and cfg["catalog_layout"]["cols"] == 3)
+            else 24
         )
     # DL-11: размер страницы кратен колонкам десктопа И планшета (24 делится на
     # 2/3/4/6; при 5 колонках — 20), иначе каждая страница кончалась бы обрывком.

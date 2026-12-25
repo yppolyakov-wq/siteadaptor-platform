@@ -1,4 +1,4 @@
-{% load i18n siteui %}{% comment %}FB-34, дизайн «Marke»: «как делаем» — слева первое фото из «Fotos», справа шаги с линиями. Нет фото — заголовок слева, шаги справа. Вход: site, section_row.{% endcomment %}
+{% load i18n siteui %}{% comment %}FB-34, дизайн «Marke»: «как делаем» — слева первое фото из «Fotos», справа шаги с линиями. Нет фото — заголовок слева, шаги справа. Только у стандартного вида блока: выбранный владельцем вид сильнее. Вход: site.{% endcomment %}
 <section data-reveal class="mb-10" data-mk-steps>
   {% if site.gallery.0.url %}<img src="{{ site.gallery.0.url }}" alt="{{ site.gallery.0.alt.de|default:'' }}" loading="lazy" class="block w-full object-cover">{% endif %}
   <div class="min-w-0">

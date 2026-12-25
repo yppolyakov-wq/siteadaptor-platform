@@ -14,6 +14,7 @@ from apps.orders.tests.test_fb34_lookbook_pages import _coat
 from apps.promotions import public_views as storefront
 from apps.promotions.tests.test_promo_cart import _req
 from apps.tenants import sitetemplates
+from apps.tenants.templatetags.siteui import wordmark_width
 
 pytestmark = pytest.mark.django_db
 MARKE = {"design": {"look": "marke"}}
@@ -108,3 +109,43 @@ def test_wordmark_is_decoration_and_skips_long_names(name, there):
     body = render_to_string("storefront/marke/_wordmark.html", ctx)
     assert ("data-mk-word" in body) is there
     assert not there or 'aria-hidden="true"' in body
+
+
+def _marke_css() -> str:
+    css = (Path(__file__).resolve().parents[3] / "static/src/app.css").read_text(encoding="utf-8")
+    start = css.index("дизайн «Marke»")
+    return css[start : css.index("/* M21.10: разметка страниц", start)]
+
+
+def test_staggered_home_grid_only_in_the_bundle_layout():
+    """Лента, список, другие колонки, «полные ряды» и узкая секция — без сдвигов."""
+    rules = [ln for ln in _marke_css().splitlines() if '[data-grid="products"]' in ln and "{" in ln]
+    assert rules
+    for rule in rules:
+        assert '[data-sf-cols="1/2/2"][data-sf-tail="trim"]' in rule
+        assert ':not([class*="md:w-"] *)' in rule
+
+
+def test_wordmark_width_is_fixed_for_any_letters():
+    ctx = {"request": SimpleNamespace(tenant=SimpleNamespace(name="MODEHAUS WIMMER GMBH"))}
+    body = render_to_string("storefront/marke/_wordmark.html", ctx)
+    width = re.search(r'viewBox="0 0 (\d+) 74"', body).group(1)
+    assert f'textLength="{width}"' in body and int(width) > wordmark_width("modehaus wimmer gmbh")
+
+
+def test_owner_choice_of_process_view_wins():
+    ctx = {
+        "site": {"process": [{"title": "Nähen", "text": "x"}]},
+        "section_row": {"style": "timeline"},
+        "storefront_look": "marke",
+    }
+    assert "data-mk-steps" not in render_to_string("storefront/sections/_process.html", ctx)
+
+
+@pytest.mark.parametrize("layout", ["", "tabs", "breit"])
+def test_facts_and_material_once_in_every_layout(layout):
+    bag = _bag(condition="ausstellung", condition_note="Kratzer am Boden")
+    config = {**MARKE, "product_detail": {"layout": layout}} if layout else MARKE
+    body = _detail(bag, config)
+    for text in ("Rind, pflanzlich gegerbt", "Leinen, gewachst", "Kratzer am Boden"):
+        assert body.count(text) == 1, text

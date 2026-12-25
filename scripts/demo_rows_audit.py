@@ -29,12 +29,15 @@ from apps.tenants import demo_kits, siteconfig  # noqa: E402
 def _count_products(kit) -> int:
     # Секция показывает только избранные («only»: «featured») — считаем их, а не весь каталог.
     data = (getattr(kit, "section_data", None) or {}).get("products") or {}
-    if data.get("only") == "featured" and kit.featured:
-        return len(kit.featured)
+    only = set(kit.featured) if data.get("only") == "featured" and kit.featured else None
     n = 0
     for cat in kit.categories:
         items = cat[2] if len(cat) > 2 and isinstance(cat[2], (list, tuple)) else ()
-        n += len(items)
+        n += (
+            len(items)
+            if only is None
+            else sum(1 for i in items if (i.get("name") if isinstance(i, dict) else None) in only)
+        )
     return n
 
 
