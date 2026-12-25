@@ -73,9 +73,13 @@ def _load_ci_state():
 def tip_conclusion(cwd, branch):
     """Итог последнего завершённого прогона CI верхушки ветки на origin (`ci_state`); None — не узнать.
 
-    FB-33 31a: верхушку даёт `ls-remote` — локальный `origin/<ветка>` не видит чужого пуша."""
+    FB-33 31a: верхушку даёт `ls-remote` — локальный `origin/<ветка>` не видит чужого пуша. 34a: у верхушки
+    из документов полного прогона нет — отвечает последний прогон ветки, иначе красный код под ней молчит."""
     out = _git(cwd, "ls-remote", "origin", f"refs/heads/{branch}") or ""
-    return _load_ci_state().last_completed(out.split()[0] if out else "")
+    if not out:
+        return None
+    ci = _load_ci_state()
+    return ci.last_completed(out.split()[0]) or ci.branch_conclusion(branch)
 
 
 def red_stack_branch(command, cwd):

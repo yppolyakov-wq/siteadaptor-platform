@@ -190,7 +190,13 @@ def draft(stack: int | str, branch: str, base: str) -> str:
     )
     try:
         runs = json.loads(
-            _out("gh", "api", f"repos/{REPO}/actions/runs?branch={branch}&per_page=100") or "{}"
+            # только полный прогон: короткий `ci-docs.yml` красных тестов кода не видит (FB-33 34a)
+            _out(
+                "gh",
+                "api",
+                f"repos/{REPO}/actions/workflows/ci.yml/runs?branch={branch}&per_page=100",
+            )
+            or "{}"
         ).get("workflow_runs", [])
     except ValueError:
         runs = []

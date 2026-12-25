@@ -1,0 +1,65 @@
+name: CI docs
+
+# FB-33 34a (решение владельца 2026-12-23): короткий прогон для пуша, где менялись документы. Полный прогон —
+# `ci.yml`: любой другой файл в пуше и всё, что идёт в `main`. Этот прогон полного НЕ заменяет: перехватчики
+# (`.claude/hooks/ci_state.py`) его не видят. Смешанный пуш запускает оба.
+on:
+  push:
+    branches: [main, "claude/**"]
+    paths: ["docs/**", "CLAUDE.md"]
+
+# Своя очередь: пуш документов не вытесняет ждущий полный прогон кода. Новые документы отменяют старый
+# короткий прогон — он проверяет дерево целиком, прежний итог не нужен.
+concurrency:
+  group: ci-docs-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  docs-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    env:
+      SECRET_KEY: ci-test-secret-key-not-for-production
+      DEBUG: "True"
+      ALLOWED_HOSTS: "*"
+      # Базы и Redis здесь нет: `preflight.docs_tests()` берёт только тесты, которым они не нужны.
+      DB_NAME: platform
+      DB_USER: platform
+      DB_PASSWORD: platform
+      DB_HOST: localhost
+      DB_PORT: "5432"
+      REDIS_URL: redis://localhost:6379/0
+      REDIS_CACHE_URL: redis://localhost:6379/1
+      REDIS_RESULT_URL: redis://localhost:6379/2
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Set up Python
+        run: uv python install 3.12
+
+      - name: Install dependencies
+        run: uv sync --locked --extra dev
+
+      - name: Ruff lint
+        run: uv run ruff check .
+
+      - name: Ruff format check
+        run: uv run ruff format --check .
+
+      - name: Run tests that read documents
+        # Список — не вручную: `docs_tests()` находит читателей документов сам. Пустой список — ошибка:
+        # `pytest` без аргументов пошёл бы по всем тестам.
+        run: |
+          TESTS="$(uv run python scripts/preflight.py --docs-tests)"
+          [ -n "$TESTS" ]
+          uv run pytest -ra -n auto --dist loadscope $TESTS

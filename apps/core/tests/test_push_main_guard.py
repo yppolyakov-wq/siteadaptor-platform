@@ -49,6 +49,8 @@ ASKS = [
     "git fetch origin main && git merge-base --is-ancestor origin/main HEAD && git push origin HEAD:main",
     "cd /home/user/siteadaptor-platform && git -C . push origin HEAD:main 2>&1 | tail -3",
     "git push --force-with-lease origin main",
+    "git push 2>/dev/null origin main",
+    "git push > /tmp/log 2>&1 origin HEAD:main",
     "gh api -X PATCH repos/o/r/git/refs/heads/main -f sha=abc",
     "gh api repos/o/r/merges -f base=main -f head=claude/x",
 ]

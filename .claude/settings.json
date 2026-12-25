@@ -58,12 +58,12 @@
           {
             "type": "command",
             "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/push-main-guard.py\"",
-            "timeout": 15
+            "timeout": 30
           },
           {
             "type": "command",
             "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/push-burst-guard.py\"",
-            "timeout": 15
+            "timeout": 30
           },
           {
             "type": "command",

@@ -103,7 +103,8 @@ django-storages (S3/Hetzner), Caddy 2 (on-demand TLS). Python 3.12, менедж
   батч-режима/локального гейта гоняем `uv run pytest <модули> -k <...> --reuse-db`.
   ⚠️ При изменении МИГРАЦИЙ — добавить `--create-db` (иначе стале-схема даст ложные
   падения). CI всегда на свежей БД (контейнер эфемерный) — там `--reuse-db` нейтрален.
-- CI (`.github/workflows/ci.yml`) гоняется на push в `main` и `claude/**` + на PR:
+- CI (`.github/workflows/ci.yml`) гоняется на push в `main` и `claude/**` + на PR
+  (пуш из одних документов — короткий `ci-docs.yml`; в `main` — только коммит с зелёным полным, 34a):
   `ruff check .`, `ruff format --check .`, `pytest -ra` на Postgres16 + Redis7.
 - **Рабочий цикл (по подзадачам):** крупную задачу разбиваем на подзадачи и
   показываем разбивку владельцу. Одна подзадача = один инкремент: ветка

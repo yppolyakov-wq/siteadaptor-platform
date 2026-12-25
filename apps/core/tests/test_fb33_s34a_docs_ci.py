@@ -111,8 +111,8 @@ def test_docs_tests_hold_the_known_readers_of_documents():
     }
     assert known <= set(found), known - set(found)
     assert found == sorted(found) and all((ROOT / f).is_file() for f in found)
-    # нужна база — остаётся полному прогону
-    assert "apps/crm/tests/test_fb33_s27h_inbox.py" not in found
+    # не ядро; базы не требует (план считал иначе — проверено запуском без Postgres)
+    assert "apps/crm/tests/test_fb33_s27h_inbox.py" in found
 
 
 @pytest.mark.parametrize(
@@ -122,7 +122,7 @@ def test_docs_tests_hold_the_known_readers_of_documents():
         ('X = open("docs/a.md").read()\n', True),
         ('X = Path("CLAUDE.md").read_text()\n', True),
         ('X = load(ROOT / "scripts" / "reader.py")\n', True),
-        ('"""План — docs/a.md."""\nX = Path("b").read_text()\n', False),
+        ('"""docs/a.md — план."""\nX = Path("b").read_text()\n', False),
         ('# docs/a.md\nX = Path("b").read_text()\n', False),
         ('X = Path("mydocs/a.md").read_text()\n', False),
         ('import pytest\n@pytest.mark.django_db\ndef test_a():\n    open("docs/a.md")\n', False),
@@ -304,7 +304,7 @@ def test_green_full_run_of_the_pushed_commit_lets_through(repo, tmp_path):
         ([_run_row("completed", "failure")], 0, "failure"),
         ([_run_row("in_progress")], 0, "in_progress"),
         ([_run_row("completed", "cancelled")], 0, "cancelled"),
-        ([], 1, "не узнать"),
+        ([], 1, "gh или сеть"),
     ],
     ids=["только документы", "красный", "идёт", "замещён", "gh не ответил"],
 )
@@ -354,9 +354,13 @@ def test_asked_about_exactly_the_commit_that_goes(repo, tmp_path, command, ref):
         # слияние на GitHub рождает новый коммит — прогона у него нет
         "OWNER_SAID_SVODI=1 gh api repos/o/r/merges -f base=main -f head=claude/x",
         "OWNER_SAID_SVODI=1 gh api -X PUT repos/o/r/pulls/5/merge",
+        "OWNER_SAID_SVODI=1 gh api -X PUT repos/o/r/pulls/5/merge -f sha=abc",
+        # два разных коммита одной командой
+        "OWNER_SAID_SVODI=1 git push origin HEAD~1:main; OWNER_SAID_SVODI=1 git push origin HEAD:main",
     ],
 )
 def test_unknown_commit_is_a_refusal(repo, tmp_path, command):
+    _git(repo, "branch", "main")  # своя `main` есть: удаление чужой — не свод её коммита
     gh = fake_gh(tmp_path)
     out = _push(repo, command, gh)
     assert _denied(out), out
@@ -364,11 +368,22 @@ def test_unknown_commit_is_a_refusal(repo, tmp_path, command):
     assert calls(gh) == []
 
 
-@pytest.mark.parametrize("command", ["git push 2>&1 | tail -3", "git push origin HEAD"])
+@pytest.mark.parametrize(
+    "command",
+    ["git push 2>&1 | tail -3", "git push origin 2>&1", "git push origin HEAD"],
+)
 def test_push_of_the_checked_out_main_is_seen(repo, tmp_path, command):
     _git(repo, "branch", "-m", "main")
     out = _push(repo, command, fake_gh(tmp_path))
     assert _denied(out), "перенаправление и `HEAD` прятали запись в main"
+
+
+def test_push_from_another_folder_is_judged_by_that_folder(repo, tmp_path):
+    _git(repo, "branch", "-m", "main")
+    gh = fake_gh(tmp_path)
+    assert _denied(_push(tmp_path, "git -C work push origin HEAD", gh))
+    out = _push(tmp_path, "OWNER_SAID_SVODI=1 git -C work push origin HEAD", gh)
+    assert not _denied(out) and _git(repo, "rev-parse", "HEAD") in calls(gh)[0]
 
 
 def test_crash_of_the_ci_check_is_a_refusal(monkeypatch):

@@ -10,6 +10,7 @@
     uv run python scripts/preflight.py --slice --verbose  # срез с полным выводом, как раньше
     uv run python scripts/preflight.py --jobs 0   # pytest в один процесс (по умолчанию 4)
     uv run python scripts/preflight.py --base origin/claude/x
+    uv run python scripts/preflight.py --docs-tests   # тесты, читающие документы (`ci-docs.yml`)
 
 Шаг, который нельзя выполнить (нет npm-пакетов и т.п.), считается НЕ пройденным: гейт не
 должен молча зеленеть. `msgfmt --check-format` и `i18n_gap.py` локально не запускаются
@@ -23,6 +24,7 @@
 """
 
 import argparse
+import ast
 import dataclasses
 import importlib.util
 import os
@@ -110,6 +112,45 @@ def golden_tests() -> set[str]:
 def script_tests(script: str) -> set[str]:
     """Тесты скрипта лежат в приложениях (`test_backup_script.py` и т.п.) — ищем по имени."""
     return _tests_mentioning(pathlib.PurePosixPath(script).name)
+
+
+# FB-33 34a: короткий прогон CI (`ci-docs.yml`) — тесты, которые читают документы. Список ищется, а не
+# ведётся: новый тест, читающий `docs/`, попадает сам. Имя в пояснении или комментарии — не чтение.
+_DOC_NAME = re.compile(r"(^|/)(docs|\.claude)(/|$)|CLAUDE\.md")
+_READS = re.compile(
+    r"read_text|read_bytes|\bopen\(|glob\(|iterdir|spec_from_file_location|import_module|subprocess"
+)
+
+
+def _strings(text: str) -> list[str]:
+    """Строки кода без пояснений (docstring и отдельно стоящих строк)."""
+    tree = ast.parse(text)
+    notes = {id(n.value) for n in ast.walk(tree) if isinstance(n, ast.Expr)}
+    return [
+        n.value
+        for n in ast.walk(tree)
+        if isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in notes
+    ]
+
+
+def docs_tests(root: pathlib.Path = ROOT) -> list[str]:
+    """Тесты, которые читают документы сами или зовут скрипт, который их называет. Кому нужна база
+    (`django_db`), остаётся полному прогону: в коротком базы нет."""
+    scripts = {
+        p.name
+        for p in root.glob("scripts/*.py")
+        if any(_DOC_NAME.search(s) for s in _strings(p.read_text(encoding="utf-8")))
+    }
+    out = []
+    for path in root.glob("apps/*/tests/test_*.py"):
+        text = path.read_text(encoding="utf-8")
+        if "django_db" in text:
+            continue
+        strings = _strings(text)
+        own = _READS.search(text) and any(_DOC_NAME.search(s) for s in strings)
+        if own or any(s.rsplit("/", 1)[-1] in scripts for s in strings):
+            out.append(path.relative_to(root).as_posix())
+    return sorted(out)
 
 
 def _apps() -> set[str]:
@@ -313,6 +354,7 @@ NOT_SCANNERS = {
     "apps/core/tests/test_fb33_m6b1_readers.py::test_m6_legacy_goldens_unchanged": "рендер эталонов (БД, минуты) — эталоны гоняет CI",
     "apps/core/tests/test_standlib.py::test_new_stands_must_use_standlib": "читает `scripts/*_stand.py`, не `apps/` — его берёт справка по скрипту",
     "apps/core/tests/test_fb33_s30b_stop_guard.py::test_every_caller_of_stack_close_knows_the_one_branch_mode": "читает `.claude/hooks` и `scripts`, не `apps/`",
+    "apps/core/tests/test_fb33_s34a_docs_ci.py::test_nobody_asks_all_workflows_for_the_state_of_ci": "читает перехватчики, `scripts` и скиллы, не `apps/`",
     "apps/core/tests/test_fb33_s30b_stop_guard.py::test_stack_branch_of_the_real_plans": "читает планы `docs/`, не `apps/`",
 }
 # FB-33 30b (A4): рендер-сторожа nonce/CSP — по файлу (§7.1 п. 15). Стопки 28–29: правка витрины и
@@ -542,7 +584,7 @@ def slice_plan(
 
 # FB-33 25-B: правка `.po` красила чужие замки блоков стопок (`test_fb33_s2*_p0.py`) — строка встала
 # в блок чужого якоря, а `--slice` эти замки не брал (красный CI `d69b0c1`, затем `0148eb5`).
-STACK_PO_LOCKS_GLOB = "apps/core/tests/test_fb33_s2*_p0.py"
+STACK_PO_LOCKS_GLOB = "apps/core/tests/test_fb33_s[2-9]*_p0.py"
 
 
 def stack_po_locks() -> list[str]:
@@ -760,8 +802,15 @@ def main() -> int:
     )
     # Ядро с импортёрами в один процесс идёт больше 20 минут (замер 2026-11-21) — по умолчанию
     # как в рабочей практике срезов: 4 процесса, у каждого своя тест-БД. `--jobs 0` — в один.
+    ap.add_argument(
+        "--docs-tests", action="store_true", help="напечатать тесты, читающие документы"
+    )
     ap.add_argument("--jobs", type=int, default=4, help="pytest -n N (0 — в один процесс)")
     args = ap.parse_args()
+
+    if args.docs_tests:
+        print("\n".join(docs_tests()))
+        return 0
 
     files = changed_files(args.base)
     p = slice_plan(files, related=related_tests) if args.slice else plan(files)
