@@ -13,7 +13,7 @@
   {% endwith %}
   </p>
   {% if nav != 'billing' and 'billing'|lite_allowed:request %}
-  <a href="{% url 'billing' %}" class="ui-btn ui-btn-primary mt-3">{% if subscription_closing.canceled %}{% trans "Neues Abo starten" %}{% else %}{% trans "Jetzt bezahlen" %}{% endif %}</a>
+  <a href="{% url 'billing' %}" class="ui-btn ui-btn-primary min-h-[44px] mt-3">{% if subscription_closing.canceled %}{% trans "Neues Abo starten" %}{% else %}{% trans "Jetzt bezahlen" %}{% endif %}</a>
   {% endif %}
 </div>
 {% endif %}

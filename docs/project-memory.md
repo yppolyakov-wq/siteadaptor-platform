@@ -1035,6 +1035,8 @@ FB-33 стопка 20 (после выката, 2026-12-05):
 
 - `apps/billing/featured_terms.py::pay, set_until, lock, drop, show, move, forget, pause_lost` (34c1, 34c2) — единственный писатель `FeaturedPayment`, `FeaturedTerm` и `AggregatorListing.featured_until` / `featured_payment_ref` (замок по исходникам); блокировки — `Tenant` → срок → листинг. **Удалять листинги — только `drop(выборка)`** (дни на паузу; замок по исходникам), создавать — `_upsert_listing` через `show` (закрытому бизнесу листинга и срока нет), смена ключа — `move`, удаление бизнеса — `forget` (сигнал `pre_delete`), показ паузы — `days_waiting`.
 - `apps/billing/services.py::mark_past_due` (34b3) — единственный писатель «просрочен» и дня, от которого идёт отсрочка (`Tenant.subscription_ends_at` у `past_due`); день считает `subscription_sync._unpaid_since`.
+- `apps/billing/closing.py::closes_at, closes_on, due, banner, notice_key` (34b4) — единственный источник дня закрытия без подписки: проход, письма и плашка читают его; отсрочка статуса — `_GRACE`. Своего «+14» не писать.
+- `apps/billing/services.py::mark_canceled` (34b4) — единственный писатель «отменил сам» (`canceled`); решает `subscription_sync._own_cancellation`. Письмо о неоплате — `billing/tasks.py::send_unpaid_notice`, ставит `queue_unpaid_notice` (после записи) и `remind_unpaid` (проход).
 - `apps/billing/connect.py` — `connected_checkout_session` (рядом `installment_checkout_session`), шов `payment_method_types` для всех продажных вызовов.
 
 ### apps/community
