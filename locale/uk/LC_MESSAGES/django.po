@@ -42155,3 +42155,33 @@ msgstr[0] "%(n)s товар"
 msgstr[1] "%(n)s товари"
 msgstr[2] "%(n)s товарів"
 msgstr[3] "%(n)s товарів"
+
+#. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
+msgid "fb33-stack-anchor-s34"
+msgstr "fb33-stack-anchor-s34"
+
+#. FB-33 стопка 34 — 34f: отказ формы (apps/core/form_fields.py)
+msgid "Die Änderung wurde nicht gespeichert. Bitte den Wert prüfen und noch einmal speichern."
+msgstr "Зміну не збережено. Перевірте значення та збережіть ще раз."
+
+#. FB-33 стопка 34 — 34e: итог импорта (templates/imports/_status_card.html)
+#, python-format
+msgid "Bei %(n)s Artikel wurde der deutsche Text geändert, die Übersetzungen sind noch die alten."
+msgid_plural "Bei %(n)s Artikeln wurde der deutsche Text geändert, die Übersetzungen sind noch die alten."
+msgstr[0] "У %(n)s товару змінено німецький текст, а переклади залишилися старими."
+msgstr[1] "У %(n)s товарів змінено німецький текст, а переклади залишилися старими."
+msgstr[2] "У %(n)s товарів змінено німецький текст, а переклади залишилися старими."
+msgstr[3] "У %(n)s товару змінено німецький текст, а переклади залишилися старими."
+
+#. FB-33 стопка 34 — 34c2: оплаченные дни продвижения на паузе
+#, python-format
+msgid "Beworben – pausiert, noch %(n)s Tag"
+msgid_plural "Beworben – pausiert, noch %(n)s Tage"
+msgstr[0] "Просування на паузі, залишився %(n)s день"
+msgstr[1] "Просування на паузі, залишилося %(n)s дні"
+msgstr[2] "Просування на паузі, залишилося %(n)s днів"
+msgstr[3] "Просування на паузі, залишилося %(n)s дня"
+
+#. FB-33 стопка 34 — 34c2: пояснение к паузе
+msgid "Die bezahlten Tage laufen weiter, sobald das Angebot wieder im Stadtportal steht."
+msgstr "Оплачені дні підуть далі, щойно пропозиція знову з’явиться на міському порталі."

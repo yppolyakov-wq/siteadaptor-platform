@@ -41890,3 +41890,29 @@ msgid "%(n)s Artikel"
 msgid_plural "%(n)s Artikel"
 msgstr[0] "%(n)s ürün"
 msgstr[1] "%(n)s ürün"
+
+#. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
+msgid "fb33-stack-anchor-s34"
+msgstr "fb33-stack-anchor-s34"
+
+#. FB-33 стопка 34 — 34f: отказ формы (apps/core/form_fields.py)
+msgid "Die Änderung wurde nicht gespeichert. Bitte den Wert prüfen und noch einmal speichern."
+msgstr "Değişiklik kaydedilmedi. Lütfen değeri kontrol edip yeniden kaydedin."
+
+#. FB-33 стопка 34 — 34e: итог импорта (templates/imports/_status_card.html)
+#, python-format
+msgid "Bei %(n)s Artikel wurde der deutsche Text geändert, die Übersetzungen sind noch die alten."
+msgid_plural "Bei %(n)s Artikeln wurde der deutsche Text geändert, die Übersetzungen sind noch die alten."
+msgstr[0] "%(n)s ürünün Almanca metni değişti, çevirileri ise hâlâ eski."
+msgstr[1] "%(n)s ürünün Almanca metni değişti, çevirileri ise hâlâ eski."
+
+#. FB-33 стопка 34 — 34c2: оплаченные дни продвижения на паузе
+#, python-format
+msgid "Beworben – pausiert, noch %(n)s Tag"
+msgid_plural "Beworben – pausiert, noch %(n)s Tage"
+msgstr[0] "Öne çıkarma duraklatıldı, %(n)s gün kaldı"
+msgstr[1] "Öne çıkarma duraklatıldı, %(n)s gün kaldı"
+
+#. FB-33 стопка 34 — 34c2: пояснение к паузе
+msgid "Die bezahlten Tage laufen weiter, sobald das Angebot wieder im Stadtportal steht."
+msgstr "Teklif şehir portalında yeniden göründüğünde ödenmiş günler kaldığı yerden devam eder."
