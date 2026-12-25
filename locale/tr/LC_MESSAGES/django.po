@@ -42143,3 +42143,12 @@ msgid "%(n)s Stück im Laden"
 msgid_plural "%(n)s Stück im Laden"
 msgstr[0] "Mağazada %(n)s adet"
 msgstr[1] "Mağazada %(n)s adet"
+
+msgid "Klassik"
+msgstr "Klasik"
+
+msgid "Für Mode und Fachgeschäft: Serifen auf Creme, Service im Mittelpunkt."
+msgstr "Moda ve uzman mağazalar için: krem üzerinde serifli yazı, odakta hizmet."
+
+msgid "Banner → Bereiche → Klassiker → Service"
+msgstr "Banner → Bölümler → Klasikler → Hizmet"

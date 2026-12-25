@@ -1650,7 +1650,7 @@ def product_list(request, slug=None):
                 return redirect("storefront-products")
     # M20U-7 (per-page): конфиг витрины. SE-2a-2: при ?preview=1 — черновик из сессии
     # (раскладка/сортировка/фильтры/подкатегории видны на канве сразу).
-    from apps.tenants import siteconfig
+    from apps.tenants import siteconfig, sitetemplates
 
     is_preview = request.GET.get("preview") == "1"
     # STU-19b: + `?tpl=` — cabinet preview of one page setting (nothing is stored)
@@ -2293,7 +2293,9 @@ def product_list(request, slug=None):
             "category_side_nav": cat_style == "navigator",
             "photo_chips": photo_chips,
             # заголовок — только имя раздела, и у раздела без подразделов тоже
-            "name_only_head": chip_look and category is not None,
+            "name_only_head": category is not None
+            and cat_style == "navigator"
+            and look in sitetemplates.SHOP_PAGE_LOOKS,
             "clear_qs": _carry_qs({"ansicht": ansicht, "preview": request.GET.get("preview")}),
             "help_tile": help_tile,
             "catalog_cells": len(page.items) + bool(help_tile),
@@ -2518,7 +2520,7 @@ def product_detail(request, pk=None, pslug=None, cslug=None):
         product = get_object_or_404(Product, slug=pslug, category__isnull=True, is_active=True)
     # При ?preview=1 — черновик из сессии (on-canvas правка видимости секций детальной).
     # STU-19b: draft or cabinet `?tpl=` override (see page_settings.preview_raw)
-    from apps.tenants import siteconfig
+    from apps.tenants import siteconfig, sitetemplates
 
     from .price_layer import attach_promos
 
@@ -2540,7 +2542,7 @@ def product_detail(request, pk=None, pslug=None, cslug=None):
         if product.category_id
         else []
     )
-    if (_cfg.get("design") or {}).get("look") == "katalog" and product.category_id:
+    if sitetemplates.is_shop_page(_cfg) and product.category_id:
         related = _fill_related(product, related, limit)
     related_grid = siteconfig.grid_class_string(related_layout)
     # DL-16.6 (D4): «Automatisch» — похожих больше, чем колонок ряда → лента

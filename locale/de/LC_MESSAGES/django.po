@@ -42083,3 +42083,12 @@ msgid "%(n)s Stück im Laden"
 msgid_plural "%(n)s Stück im Laden"
 msgstr[0] "%(n)s Stück im Laden"
 msgstr[1] "%(n)s Stück im Laden"
+
+msgid "Klassik"
+msgstr "Klassik"
+
+msgid "Für Mode und Fachgeschäft: Serifen auf Creme, Service im Mittelpunkt."
+msgstr "Für Mode und Fachgeschäft: Serifen auf Creme, Service im Mittelpunkt."
+
+msgid "Banner → Bereiche → Klassiker → Service"
+msgstr "Banner → Bereiche → Klassiker → Service"

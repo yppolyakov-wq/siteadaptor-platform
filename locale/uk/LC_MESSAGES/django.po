@@ -42412,3 +42412,12 @@ msgstr[0] "%(n)s шт. у магазині"
 msgstr[1] "%(n)s шт. у магазині"
 msgstr[2] "%(n)s шт. у магазині"
 msgstr[3] "%(n)s шт. у магазині"
+
+msgid "Klassik"
+msgstr "Класика"
+
+msgid "Für Mode und Fachgeschäft: Serifen auf Creme, Service im Mittelpunkt."
+msgstr "Для одягу та спеціалізованих магазинів: шрифт із зарубками на кремовому, у центрі — послуги."
+
+msgid "Banner → Bereiche → Klassiker → Service"
+msgstr "Банер → Розділи → Класика → Послуги"

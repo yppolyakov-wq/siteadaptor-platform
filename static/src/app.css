@@ -1539,7 +1539,7 @@ input[type="datetime-local"] {
   background-color: #d9f36b;
   color: #111827;
 }
-[data-sf-look="katalog"] [data-active-filters] a.rounded-full {
+[data-sf-shop] [data-active-filters] a.rounded-full {
   background-color: #111827;
   border-color: #111827;
   color: #fff;
@@ -1547,15 +1547,15 @@ input[type="datetime-local"] {
   padding-inline: 1rem 0.75rem;
   font-weight: 600;
 }
-[data-sf-look="katalog"] [data-active-filters] a.rounded-full span[aria-hidden] {
+[data-sf-shop] [data-active-filters] a.rounded-full span[aria-hidden] {
   color: inherit;
 }
 @media (min-width: 1024px) {
-  [data-sf-look="katalog"] [data-cat-layout="navigator"] {
+  [data-sf-shop] [data-cat-layout="navigator"] {
     grid-template-columns: 17rem minmax(0, 1fr);
     column-gap: 2.75rem;
   }
-  [data-sf-look="katalog"] [data-cat-side] [data-filter-panel] {
+  [data-sf-shop] [data-cat-side] [data-filter-panel] {
     background: none;
     box-shadow: none;
     border-radius: 0;
@@ -1563,41 +1563,41 @@ input[type="datetime-local"] {
     gap: 0;
   }
   /* фильтр длиннее экрана: не липнет и не прячет хвост в своей прокрутке */
-  [data-sf-look="katalog"] [data-cat-layout="navigator"] > [data-cat-side] {
+  [data-sf-shop] [data-cat-layout="navigator"] > [data-cat-side] {
     position: static;
   }
-  [data-sf-look="katalog"] [data-cat-side] [data-filter-panel] > :is(div, fieldset, label) {
+  [data-sf-shop] [data-cat-side] [data-filter-panel] > :is(div, fieldset, label) {
     border-top: 1px solid #e5e7eb;
     padding-block: 1.1rem;
   }
-  [data-sf-look="katalog"] [data-cat-side] [data-filter-panel] > div > label:first-child,
-  [data-sf-look="katalog"] [data-cat-side] [data-filter-panel] legend {
+  [data-sf-shop] [data-cat-side] [data-filter-panel] > div > label:first-child,
+  [data-sf-shop] [data-cat-side] [data-filter-panel] legend {
     color: #111827;
     font-size: 1rem;
     font-weight: 700;
     margin-bottom: 0.6rem;
   }
-  [data-sf-look="katalog"] [data-cat-side] [data-filter-panel] fieldset legend {
+  [data-sf-shop] [data-cat-side] [data-filter-panel] fieldset legend {
     float: left;
     width: 100%;
   }
-  [data-sf-look="katalog"] [data-cat-side] [data-filter-panel] legend + div {
+  [data-sf-shop] [data-cat-side] [data-filter-panel] legend + div {
     clear: both;
   }
-  [data-sf-look="katalog"] [data-cat-side] [data-filter-panel] button[type="submit"] {
+  [data-sf-shop] [data-cat-side] [data-filter-panel] button[type="submit"] {
     min-height: 44px;
     border-radius: 999px;
     margin-top: 0.75rem;
   }
-  .dark [data-sf-look="katalog"] [data-cat-side] [data-filter-panel] > div > label:first-child,
-  .dark [data-sf-look="katalog"] [data-cat-side] [data-filter-panel] legend {
+  .dark [data-sf-shop] [data-cat-side] [data-filter-panel] > div > label:first-child,
+  .dark [data-sf-shop] [data-cat-side] [data-filter-panel] legend {
     color: #f3f4f6;
   }
-  .dark [data-sf-look="katalog"] [data-cat-side] [data-filter-panel] > :is(div, fieldset, label) {
+  .dark [data-sf-shop] [data-cat-side] [data-filter-panel] > :is(div, fieldset, label) {
     border-color: #374151;
   }
   /* фильтр уже виден сбоку — быстрые фильтры строки повторяли бы его */
-  [data-sf-look="katalog"] [data-cat-layout="navigator"] [data-quick-filters] {
+  [data-sf-shop] [data-cat-layout="navigator"] [data-quick-filters] {
     display: none;
   }
 }
@@ -2284,7 +2284,7 @@ main:has(> [data-cd-pause]:not([hidden])) .w-screen.-mt-6 {
 /* FB-34 D8: товар и корзина дизайна «Katalog» (макеты 3 и 4). Разметка общая, где можно; свои куски —
    templates/storefront/katalog/. */
 @media (min-width: 1024px) {
-  [data-sf-look="katalog"] [data-stu-area="detail"] > .grid:first-of-type {
+  [data-sf-shop] [data-stu-area="detail"] > .grid:first-of-type {
     grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
     column-gap: 3.5rem;
   }
@@ -2313,28 +2313,28 @@ main:has(> [data-cd-pause]:not([hidden])) .w-screen.-mt-6 {
 [data-sf-look="katalog"] [data-media-thumbs] > div:has(> .js-media-thumb.ring-2) {
   display: none;
 }
-[data-sf-look="katalog"] #kaufen > h1 {
+[data-sf-shop] #kaufen > h1 {
   font-size: clamp(1.9rem, 1.2rem + 2.2vw, 3.1rem);
   line-height: 1.08;
 }
-[data-sf-look="katalog"] #kaufen > p:first-child {
+[data-sf-shop] #kaufen > p:first-child {
   color: #4b5563;
 }
-[data-sf-look="katalog"] [data-kt-buy] .js-add-form {
+[data-sf-shop] [data-kt-buy] .js-add-form {
   margin-top: 1.25rem;
   padding-top: 1.25rem;
   border-top: 1px solid #e5e7eb;
 }
-[data-sf-look="katalog"] [data-kt-buy] .js-add-form > button[type="submit"] {
+[data-sf-shop] [data-kt-buy] .js-add-form > button[type="submit"] {
   flex: 1 1 100%;
   min-height: 56px;
   border-radius: 9999px;
   font-size: 1.05rem;
 }
-[data-sf-look="katalog"] [data-kt-buy]:has([data-wish-btn]) .js-add-form > button[type="submit"] { margin-right: 4.25rem; }
+[data-sf-shop] [data-kt-buy]:has([data-wish-btn]) .js-add-form > button[type="submit"] { margin-right: 4.25rem; }
 /* без формы корзины («Anfragen») сердечко — под кнопкой, а не поверх неё */
-[data-sf-look="katalog"] [data-kt-buy]:not(:has(.js-add-form)) :is([data-wish-btn], [data-wish-form]) { position: static; margin-top: 0.75rem; }
-[data-sf-look="katalog"] [data-kt-buy] [data-wish-btn] {
+[data-sf-shop] [data-kt-buy]:not(:has(.js-add-form)) :is([data-wish-btn], [data-wish-form]) { position: static; margin-top: 0.75rem; }
+[data-sf-shop] [data-kt-buy] [data-wish-btn] {
   border: 1.5px solid #9ca3af;
   box-shadow: none;
 }
@@ -2353,45 +2353,45 @@ main:has(> [data-cd-pause]:not([hidden])) .w-screen.-mt-6 {
   border-radius: 9999px;
   text-align: center;
 }
-[data-sf-look="katalog"] .sf-swatch {
+[data-sf-shop] .sf-swatch {
   width: 2.75rem;
   height: 2.75rem;
   border-color: #6b7280;
 }
-.dark[data-sf-look="katalog"] .sf-swatch, .dark [data-sf-look="katalog"] .sf-swatch { border-color: #9ca3af; }
-.dark [data-sf-look="katalog"] [data-pick][aria-pressed="true"]:not(:focus-visible) { outline-color: #f9fafb; }
+.dark[data-sf-shop] .sf-swatch, .dark [data-sf-shop] .sf-swatch { border-color: #9ca3af; }
+.dark [data-sf-shop] [data-pick][aria-pressed="true"]:not(:focus-visible) { outline-color: #f9fafb; }
 /* «подходит к этому» — мелкие карточки: 6 в ряд у товара, 5 в корзине (§6.1) */
 @media (min-width: 1024px) {
-  [data-sf-look="katalog"] [data-related-strip] > div { width: calc((100% - 5rem) / 6); }
-  [data-sf-look="katalog"] [data-upsell-strip] > div { width: calc((100% - 4rem) / 5); }
-  [data-sf-look="katalog"] [data-sf-section="product_related"] > .grid { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 1rem; }
-  [data-sf-look="katalog"] [data-sf-section="upsell"] > .grid { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1rem; }
+  [data-sf-shop] [data-related-strip] > div { width: calc((100% - 5rem) / 6); }
+  [data-sf-shop] [data-upsell-strip] > div { width: calc((100% - 4rem) / 5); }
+  [data-sf-shop] [data-sf-section="product_related"] > .grid { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 1rem; }
+  [data-sf-shop] [data-sf-section="upsell"] > .grid { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1rem; }
 }
-[data-sf-look="katalog"] :is([data-sf-section="product_related"], [data-sf-section="upsell"], [data-sf-section="product_recent"]) > h2 {
+[data-sf-shop] :is([data-sf-section="product_related"], [data-sf-section="upsell"], [data-sf-section="product_recent"]) > h2 {
   font-size: clamp(1.5rem, 1.2rem + 1.2vw, 2.25rem);
 }
-[data-sf-look="katalog"] [data-kt-own] { display: inline-flex; align-items: center; gap: 0.5rem; color: #4b5563; font-size: 0.875rem; }
+[data-sf-shop] [data-kt-own] { display: inline-flex; align-items: center; gap: 0.5rem; color: #4b5563; font-size: 0.875rem; }
 /* корзина: строки через линию, без карточки; итог — на сером */
-body[data-sf-look="katalog"] [data-sf-section="items"] {
+body[data-sf-shop] [data-sf-section="items"] {
   background: transparent !important;
   box-shadow: none;
   border-radius: 0 !important;
   border-top: 1px solid #e5e7eb;
 }
-[data-sf-look="katalog"] aside[data-sf-section="summary"] > div {
+[data-sf-shop] aside[data-sf-section="summary"] > div {
   background-color: #f3f4f6 !important;
   border-radius: 26px !important;
   box-shadow: none;
 }
-.dark [data-sf-look="katalog"] aside[data-sf-section="summary"] > div { background-color: #1f2937 !important; }
+.dark [data-sf-shop] aside[data-sf-section="summary"] > div { background-color: #1f2937 !important; }
 /* белый фон карточек из набора дизайна (`--sf-bg`) в тёмной теме прятал текст формы заказа */
-.dark body[data-sf-look="katalog"] .sf-card:not([data-sf-section="items"]) { background: #1f2937 !important; }
-.dark body[data-sf-look="katalog"] :is([data-sf-section="items"], .js-add-form) { border-top-color: #374151; }
+.dark body[data-sf-shop] .sf-card:not([data-sf-section="items"]) { background: #1f2937 !important; }
+.dark body[data-sf-shop] :is([data-sf-section="items"], .js-add-form) { border-top-color: #374151; }
 .dark body[data-sf-look="katalog"] :is(a.text-indigo-600, button.text-indigo-600, .sf-seg:has(:checked)) { color: #a5c9c5 !important; }
-.dark [data-sf-look="katalog"] :is(#kaufen > p:first-child, [data-kt-own]) { color: #cbd5e1; }
-.dark [data-sf-look="katalog"] [data-kt-row] .text-rose-700 { color: #fda4af; }
+.dark [data-sf-shop] :is(#kaufen > p:first-child, [data-kt-own]) { color: #cbd5e1; }
+.dark [data-sf-shop] [data-kt-row] .text-rose-700 { color: #fda4af; }
 [data-kt-act][aria-disabled="true"] { opacity: 0.4; }
-[data-sf-look="katalog"] [data-grand-total] {
+[data-sf-shop] [data-grand-total] {
   font-size: 1.75rem;
   line-height: 1.2;
 }
@@ -2399,9 +2399,9 @@ body[data-sf-look="katalog"] [data-sf-section="items"] {
   border-radius: 9999px;
   min-height: 56px;
 }
-[data-sf-look="katalog"] [data-quantity-tier] { white-space: nowrap; }
+[data-sf-shop] [data-quantity-tier] { white-space: nowrap; }
 @media (max-width: 1023px) {
-  [data-sf-look="katalog"] [data-sf-section="upsell"] > .grid > :nth-child(5):last-child { display: none; }
+  [data-sf-shop] [data-sf-section="upsell"] > .grid > :nth-child(5):last-child { display: none; }
 }
 /* подвал — тёмный, колонками */
 [data-sf-look="katalog"] footer[data-sf-section="footer"] {
@@ -2421,6 +2421,124 @@ body[data-sf-look="katalog"] [data-sf-section="items"] {
   padding-top: 3.5rem;
   padding-bottom: 2.5rem;
 }
+
+/* FB-34 F1–F2: дизайн «Klassik» — белый и кремовый, скругления 12–20 px, ссылки коньячные. Общее с
+   «Katalog» — выше, под признаком [data-sf-shop]. */
+[data-sf-look="klassik"] {
+  --kl-cream: #f7f2e9;
+  --kl-link: #8a4a1f;
+}
+.dark[data-sf-look="klassik"], .dark [data-sf-look="klassik"] {
+  --kl-cream: #1f2937;
+  --kl-link: #e2b48c;
+}
+[data-sf-look="klassik"] [data-sf-info] {
+  background: var(--kl-cream) !important;
+  color: inherit !important;
+}
+[data-sf-look="klassik"] main :is(h1, h2) { letter-spacing: -0.005em; }
+[data-sf-look="klassik"] main section[data-sf-list] h2,
+[data-sf-look="klassik"] main section > div > h2,
+[data-sf-look="klassik"] main section > h2 { font-size: clamp(1.75rem, 1.3rem + 1.6vw, 2.75rem); line-height: 1.15; }
+/* баннер: кремовая плоскость, фото до края */
+[data-sf-look="klassik"] [data-hero-split] {
+  gap: 0;
+  align-items: stretch;
+  overflow: hidden;
+  border-radius: 20px;
+  background: var(--kl-cream);
+  margin-bottom: 4.5rem;
+}
+[data-sf-look="klassik"] [data-hero-split] > div:first-child { padding: 1.75rem 1.25rem; align-self: center; }
+[data-sf-look="klassik"] [data-hero-split] > div:first-child > p:first-child { display: none; }
+[data-sf-look="klassik"] [data-hero-split] > div:last-child { border-radius: 0; min-height: 20rem; }
+[data-sf-look="klassik"] [data-hero-split] h1 { font-size: clamp(2.6rem, 1.6rem + 3.4vw, 4.5rem); line-height: 1.1; }
+[data-sf-look="klassik"] [data-hero-split] h1 + p { font-size: 1.2rem; color: inherit; max-width: 34rem; }
+[data-sf-look="klassik"] [data-hero-cta] { border-radius: 12px; min-height: 54px; padding: 0.9rem 1.75rem; font-weight: 600; }
+@media (max-width: 767px) {
+  [data-sf-look="klassik"] [data-hero-split] > div:last-child { order: -1; }
+}
+@media (min-width: 768px) {
+  [data-sf-look="klassik"] [data-hero-split] { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); }
+  [data-sf-look="klassik"] [data-hero-split] > div:first-child { padding: 4rem; }
+  [data-sf-look="klassik"] [data-hero-split] > div:last-child { min-height: 37rem; }
+}
+[data-sf-look="klassik"] main > section,
+[data-sf-look="klassik"] main section[data-reveal] { margin-bottom: 5.5rem; }
+/* разделы: имя засечками, «Ansehen» — коньячной чертой */
+[data-sf-look="klassik"] :is([data-kl-name], [data-card-form="katalog"] h3, [data-kl-panel] h3) { font-family: var(--font-head); font-weight: 600; }
+[data-sf-look="klassik"] [data-kl-name] { font-size: clamp(1.5rem, 1.1rem + 1.3vw, 2.5rem); }
+[data-sf-look="klassik"] [data-kl-link] { color: var(--kl-link); font-weight: 600; text-decoration: underline; text-underline-offset: 5px; }
+[data-sf-look="klassik"] main section a.text-indigo-600 { color: var(--kl-link) !important; font-weight: 600; text-decoration: underline; text-underline-offset: 5px; }
+/* карточка товара: кадр 4:5, имя засечками, цвета справа от цены, без «+» */
+[data-sf-look="klassik"] [data-card-form="katalog"] > a { border-radius: 14px; }
+[data-sf-look="klassik"] [data-card-form="katalog"] > a > [data-sf-media-box] { aspect-ratio: 4 / 5; }
+[data-sf-look="klassik"] [data-card-form="katalog"] h3 { font-size: 1.3rem; line-height: 1.35; }
+/* полоса услуг и итог корзины — на кремовом */
+[data-sf-look="klassik"] [data-kl-panel] { background: var(--kl-cream); border-radius: 20px; padding: 1.75rem 1.25rem; }
+@media (min-width: 768px) {
+  [data-sf-look="klassik"] [data-kl-panel] { padding: 3.5rem; }
+}
+.dark [data-sf-look="klassik"] :is([data-kl-panel], [data-kl-cat], [data-hero-split]) .text-gray-600 { color: #cbd5e1; }
+[data-sf-look="klassik"] aside[data-sf-section="summary"] > div { background-color: var(--kl-cream) !important; border-radius: 20px !important; }
+[data-sf-look="klassik"] [data-kt-info] { background: none; padding: 0; margin-top: 1.25rem; }
+.dark [data-sf-look="klassik"] [data-kt-info], .dark [data-sf-look="klassik"] [data-kt-info] .text-gray-600 { color: #e5e7eb; }
+/* товар: миниатюры слева, большое фото, колонка покупки */
+[data-sf-look="klassik"] .js-media-zoom { aspect-ratio: 1; border-radius: 18px; }
+@media (min-width: 1024px) {
+  [data-sf-look="klassik"] [data-media-thumbs] { width: 6.5rem; }
+}
+[data-sf-look="klassik"] .js-media-thumb { aspect-ratio: 5 / 6; border-radius: 14px; }
+[data-sf-look="klassik"] [data-kl-columns] h2 { font-size: clamp(1.5rem, 1.2rem + 1vw, 2.1rem); margin-bottom: 0.75rem; }
+[data-sf-look="klassik"] [data-kl-columns] [data-sf-section="product_reviews"] ul { grid-template-columns: minmax(0, 1fr); gap: 0; }
+[data-sf-look="klassik"] [data-kl-columns] [data-sf-section="product_reviews"] li { border: 0; border-top: 1px solid #e5e7eb; border-radius: 0; padding: 1rem 0; background: none; }
+[data-sf-look="klassik"] :is([data-kt-buy] .js-add-form > button[type="submit"], button[form="checkout-form"]) { border-radius: 12px; }
+[data-sf-look="klassik"] :is([data-kt-n], [data-pick]:not(.sf-swatch)) { border-radius: 10px; }
+/* подвал — кремовый, как и строка над шапкой */
+[data-sf-look="klassik"] footer[data-sf-section="footer"] { background-color: var(--kl-cream); border-color: transparent; margin-top: 5rem; }
+[data-sf-look="klassik"] footer[data-sf-section="footer"] :is(p, a, span, div, summary, li, button, nav, details) { color: inherit; }
+[data-sf-look="klassik"] footer[data-sf-section="footer"] summary { font-family: var(--font-head); font-size: 1.125rem; }
+[data-sf-look="klassik"] footer[data-sf-section="footer"] [data-sf-footer-inner] { padding-top: 3.5rem; padding-bottom: 2.5rem; }
+
+/* шапка: «Menü» без заливки, имя магазина засечками, разделы по центру */
+[data-sf-look="klassik"] #sf-menu-open { background: none !important; color: inherit !important; padding-inline: 0.25rem; }
+[data-sf-look="klassik"] header a[data-sf-media-slot="logo"] > span { font-family: var(--font-head); font-size: clamp(1.4rem, 1.1rem + 1vw, 2.1rem); font-weight: 600; line-height: 1.2; }
+@media (min-width: 1024px) {
+  [data-sf-look="klassik"] header [data-sf-menu-row] > ul { justify-content: center; font-size: 1rem; }
+}
+/* карточка: цвета справа от цены; покупка — на странице товара (размер выбирают там) */
+[data-sf-look="klassik"] [data-card-form="katalog"] .js-add-btn { display: none; }
+[data-sf-look="klassik"] [data-card-form="katalog"] > div:last-child > div { display: flex; flex-wrap: wrap; align-items: center; }
+[data-sf-look="klassik"] [data-card-form="katalog"] > div:last-child > div > * { flex: 0 0 100%; }
+[data-sf-look="klassik"] [data-card-form="katalog"] > div:last-child > div > p.text-lg { order: 1; flex: 1 1 0; }
+[data-sf-look="klassik"] [data-card-form="katalog"] > div:last-child > div > p.text-lg ~ p { order: 3; }
+[data-sf-look="klassik"] [data-card-form="katalog"] > div:last-child > div > p:has([data-card-color]) { order: 2; flex: 0 0 auto; }
+/* покупка: размеры кнопками в четыре колонки, доплата портного — кремовой плашкой */
+[data-sf-look="klassik"] [data-kt-buy] p:has(+ [data-pick-axis]) { flex: 0 0 100%; width: 100%; font-size: 1rem; font-weight: 600; color: inherit; margin-bottom: 0.35rem; }
+[data-sf-look="klassik"] [data-kt-buy] [data-pick-axis] { flex: 0 0 100%; width: 100%; }
+[data-sf-look="klassik"] [data-kt-buy] [data-pick-axis]:not(:has(.sf-swatch)) { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.6rem; }
+[data-sf-look="klassik"] [data-kt-buy] [data-pick-axis] [data-pick]:not(.sf-swatch) { min-height: 48px; font-size: 1rem; }
+[data-sf-look="klassik"] [data-kt-buy] [data-pick]:not(.sf-swatch)[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink, #fff); }
+[data-sf-look="klassik"] [data-kt-buy] fieldset { flex: 0 0 100%; }
+[data-sf-look="klassik"] [data-kt-buy] fieldset label:has(input[name="mod"]) { background: var(--kl-cream); border-radius: 14px; padding: 0.9rem 1.1rem; min-height: 56px; font-size: 1rem; color: inherit; }
+[data-sf-look="klassik"] [data-kt-buy] fieldset label > span { margin-left: auto; font-weight: 600; color: inherit; white-space: nowrap; }
+[data-sf-look="klassik"] [data-kt-buy] fieldset label > input { width: 1.25rem; height: 1.25rem; accent-color: var(--accent); flex: none; }
+/* сведения о товаре — строками через черту */
+[data-sf-look="klassik"] [data-kl-columns] [data-sf-section="product_info"] > div { background: none; border: 0; border-radius: 0; padding: 0; margin: 0; font-size: 1rem; }
+[data-sf-look="klassik"] [data-kl-columns] [data-sf-section="product_info"] > div > p { display: flex; justify-content: space-between; gap: 1rem; margin: 0; padding: 0.85rem 0; border-top: 1px solid #e5e7eb; }
+[data-sf-look="klassik"] [data-kl-columns] [data-sf-section="product_info"] > div > p > span { font-weight: 400; color: #4b5563; flex: none; }
+.dark [data-sf-look="klassik"] [data-kl-columns] [data-sf-section="product_info"] > div > p > span { color: #cbd5e1; }
+.dark [data-sf-look="klassik"] [data-kl-columns] :is(p, li) { border-color: #374151; }
+/* каталог: заголовок как на главной, подразделы внутри страницы — по четыре */
+[data-sf-look="klassik"] [data-cat-head] h1 { font-size: clamp(2.2rem, 1.6rem + 2vw, 3.6rem); }
+[data-sf-look="klassik"] [data-cat-head] h1 { line-height: 1.2; margin-block: 0.5rem 0.75rem; }
+[data-sf-look="klassik"] [data-cat-side] > nav { background: none; box-shadow: none; border: 0; border-radius: 0; padding: 0 0 1.25rem; }
+[data-sf-look="klassik"] [data-cat-side] [data-filter-panel] button[type="submit"] { background: var(--accent); color: var(--accent-ink, #fff); border-radius: 12px; }
+[data-sf-look="klassik"] .js-media-thumb[aria-current="true"], [data-sf-look="klassik"] .js-media-thumb.ring-2 { --tw-ring-color: var(--accent); }
+[data-sf-look="klassik"] main > [data-sf-section] > section { margin-bottom: 5.5rem; }
+/* текст с фото: без рамки, фото от края */
+[data-sf-look="klassik"] .cb-box { padding: 0; background: none; box-shadow: none; border: 0; }
+[data-sf-look="klassik"] .cb-box :is(h2, h3) { font-size: clamp(1.75rem, 1.3rem + 1.6vw, 2.75rem); }
 
 /* M21.10: разметка страниц сайта и правовых текстов (редактор «Seiten»). Только классы
    белого списка richtext.PAGE_CLASS_SOURCE; без position/vw — пользовательский HTML не
