@@ -193,7 +193,7 @@ def test_letter_whose_delivery_was_lost_is_sent_by_the_pass(monkeypatch, clock, 
     """34-BR: процесс убит до доставки — строка навсегда `pending`, обычный повтор её не берёт."""
     _failed(monkeypatch, clock, post)
     mail.outbox.clear()
-    Notification.objects.update(status="pending", attempts=0, updated_at=clock(0))
+    Notification.objects.update(status="pending", attempts=0, sent_at=None, updated_at=clock(0))
     _night(clock, post, 1)
     assert len(mail.outbox) == 1 and Notification.objects.get().status == SENT
 
@@ -337,5 +337,5 @@ def test_day_in_the_letter_is_berlin(clock):
 
 def test_daily_task_calls_the_reminder(monkeypatch, clock):
     called = []
-    monkeypatch.setattr(tasks, "remind_unpaid", lambda now: called.append(now) or 3)
+    monkeypatch.setattr(tasks, "remind_unpaid", lambda now, **kw: called.append(now) or 3)
     assert tasks.roll_subscriptions()["unpaid_notices"] == 3 and len(called) == 1

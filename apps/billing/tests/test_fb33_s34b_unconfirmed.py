@@ -124,7 +124,7 @@ def test_only_paid_businesses_with_a_past_date_are_asked(monkeypatch):
 def test_daily_pass_runs_the_check_and_survives_its_failure(monkeypatch):
     calls = []
 
-    def broken(now=None):
+    def broken(now=None, **kw):
         calls.append(now)
         raise RuntimeError("boom")
 

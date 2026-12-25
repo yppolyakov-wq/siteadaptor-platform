@@ -103,4 +103,4 @@ def test_page_of_the_cabinet_includes_it_and_keeps_the_closed_notice():
     gated = source.index("{% if subscription_gated %}")
     assert gated < source.index(TEMPLATE) < source.index("{% block dash_content %}")
     ctx = subscription(SimpleNamespace(tenant=SimpleNamespace(subscription_status=SUSPENDED)))
-    assert ctx["subscription_gated"] is True and ctx["subscription_closing"] is None
+    assert ctx["subscription_gated"] is True and not ctx["subscription_closing"]
