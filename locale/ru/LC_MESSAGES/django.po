@@ -42796,3 +42796,18 @@ msgstr "Сократите, пожалуйста: не больше %(n)s сим
 #: FB-34.20.4
 msgid "Das Formular folgt."
 msgstr "Дальше — форма."
+
+#: FB-34.20.5
+#, python-format
+msgid "%(section)s auf der Speisekarte von %(name)s, mit Preisen und Allergenen."
+msgstr "%(section)s в меню «%(name)s»: цены и аллергены."
+
+#: FB-34.20.5
+#, python-format
+msgid "Speisekarte von %(name)s mit Preisen und Allergenen."
+msgstr "Меню «%(name)s» с ценами и аллергенами."
+
+#: FB-34.20.5
+#, python-format
+msgid "Tisch bei %(name)s online reservieren: Tag und Uhrzeit wählen, ohne Konto."
+msgstr "Бронь столика в «%(name)s» онлайн: выберите день и время, без аккаунта."

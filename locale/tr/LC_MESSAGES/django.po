@@ -42504,3 +42504,18 @@ msgstr "Lütfen kısaltın: en fazla %(n)s karakter."
 #: FB-34.20.4
 msgid "Das Formular folgt."
 msgstr "Form aşağıda."
+
+#: FB-34.20.5
+#, python-format
+msgid "%(section)s auf der Speisekarte von %(name)s, mit Preisen und Allergenen."
+msgstr "%(name)s menüsünde %(section)s: fiyatlar ve alerjenler."
+
+#: FB-34.20.5
+#, python-format
+msgid "Speisekarte von %(name)s mit Preisen und Allergenen."
+msgstr "%(name)s menüsü, fiyatlar ve alerjenlerle."
+
+#: FB-34.20.5
+#, python-format
+msgid "Tisch bei %(name)s online reservieren: Tag und Uhrzeit wählen, ohne Konto."
+msgstr "%(name)s için çevrimiçi masa ayırtın: gün ve saat seçin, hesap gerekmez."

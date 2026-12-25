@@ -267,3 +267,14 @@ def test_stale_time_in_a_link_is_said_aloud():
     query = f"?tag={_day():%Y-%m-%d}&gaeste=2&slot={_day():%Y-%m-%d}T03:00:00%2B01:00"
     html = public_views.tisch_slots(_req("/termin/tisch/" + query, _tenant())).content.decode()
     assert 'class="sk-alert" role="alert"' in html
+
+
+def test_table_page_names_the_house_for_search():
+    tenant = _tenant()
+    tenant.city = "Hilden"
+    _table()
+    html = _page(tenant)
+    title = re.search(r"<title>(.*?)</title>", html, re.S)[1]
+    assert title == f"Tisch reservieren — {tenant.name}, Hilden"
+    assert "online reservieren" in re.search(r'name="description" content="(.*?)"', html)[1]
+    assert 'href="?tag' in html and not re.search(r'<a href="\?tag', html)

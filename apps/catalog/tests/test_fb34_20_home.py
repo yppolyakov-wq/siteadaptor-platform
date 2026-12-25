@@ -404,3 +404,12 @@ def test_excerpt_is_short_and_leads_to_the_card():
     assert part.count("sk-excerpt-title") == menu_card.EXCERPT_SECTIONS
     assert part.count('class="sk-row') <= menu_card.EXCERPT_SECTIONS * menu_card.EXCERPT_ROWS
     assert Product.objects.count() == 24
+
+
+def test_first_screen_photo_is_the_dish_and_has_no_rival():
+    tenant = _tenant(hero_image="/media/saal.webp")
+    dish = _today_dish("Kotelett")
+    Product.objects.filter(pk=dish.pk).update(images=[{"url": "/media/kotelett.webp"}])
+    html = _home(tenant)
+    assert 'src="/media/kotelett.webp" alt="Kotelett" fetchpriority="high"' in html
+    assert 'rel="preload" as="image"' not in html

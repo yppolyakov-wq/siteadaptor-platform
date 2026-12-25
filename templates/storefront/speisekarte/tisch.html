@@ -2,6 +2,8 @@
 {% load i18n siteui %}{% comment %}FB-34.20.4: «Tisch reservieren» устройства «Speisekarte» — всё на одной странице:
 гости, день, время, пожелания, итог словами. Без JS работает ссылками; с JS коробка меняется на
 месте, набранное в полях остаётся (`_tisch_box_script.html`). После отказа форма приходит заполненной.{% endcomment %}
+{% block title %}{% trans "Tisch reservieren" %} — {{ request.tenant.name }}{% if request.tenant.city %}, {{ request.tenant.city }}{% endif %}{% endblock %}
+{% block meta_description %}{% blocktrans with name=request.tenant.name %}Tisch bei {{ name }} online reservieren: Tag und Uhrzeit wählen, ohne Konto.{% endblocktrans %}{% endblock %}
 {% block content %}
 <header class="mb-8">
   <h1 class="sk-title">{% trans "Tisch reservieren" %}</h1>

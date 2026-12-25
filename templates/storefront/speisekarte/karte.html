@@ -4,6 +4,8 @@
 блоки, пагинация и пустое состояние — от products.html; своё только: шапка, указатель слева,
 листы. Раскладка листов — `catalog/menu_card.py` (`menu_sheets` вьюхи).{% endcomment %}
 
+{% block meta_description %}{% if current_category %}{% blocktrans with section=current_category name=request.tenant.name %}{{ section }} auf der Speisekarte von {{ name }}, mit Preisen und Allergenen.{% endblocktrans %}{% else %}{% blocktrans with name=request.tenant.name %}Speisekarte von {{ name }} mit Preisen und Allergenen.{% endblocktrans %}{% endif %}{% endblock %}
+
 {% block listing_header %}
 <div class="sk-head">
   <div class="min-w-0">
@@ -57,7 +59,7 @@
       <section class="sk-section" aria-labelledby="{{ s.anchor }}">
         <div class="sk-section-head">
           <h2 class="sk-section-title" id="{{ s.anchor }}"{% if s.lang %} lang="{{ s.lang }}"{% endif %}>{{ s.name }}</h2>
-          {% if s.photo %}<img src="{{ s.photo }}" alt="" loading="lazy" class="sk-photo">{% endif %}
+          {% if s.photo %}<img src="{{ s.photo }}" alt=""{% if forloop.first and forloop.parentloop.first %} fetchpriority="high"{% else %} loading="lazy"{% endif %} class="sk-photo">{% endif %}
         </div>
         {% if s.volumes %}{% include "storefront/speisekarte/_getraenke.html" %}{% else %}
         <ul role="list">{% for r in s.rows %}{% include "storefront/speisekarte/_gericht.html" with p=r.product %}{% endfor %}</ul>

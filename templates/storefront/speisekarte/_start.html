@@ -10,7 +10,7 @@
         {% lang_name p as named %}<h1 class="sk-title">{% blocktrans with dish=named %}Heute gibt es {{ dish }}{% endblocktrans %}</h1>
         {% if p.description_text %}<p class="sk-intro"{% if today.dish.desc_lang %} lang="{{ today.dish.desc_lang }}"{% endif %}>{{ p.description_text|striptags|truncatechars:120 }}</p>{% endif %}
         {% if lead.text %}<p class="sk-intro whitespace-pre-line"{% if not lead.from_banner and "hero" not in sample_wrapped %} data-edit="hero_text"{% endif %}>{{ lead.text }}</p>{% endif %}
-        {% if p.primary_image.url or lead.image %}<div class="sk-lead-photo"><img src="{{ p.primary_image.url|default:lead.image }}" alt="" fetchpriority="high"></div>{% endif %}
+        {% if p.primary_image.url or lead.image %}<div class="sk-lead-photo"><img src="{{ p.primary_image.url|default:lead.image }}" alt="{% if p.primary_image.url %}{{ p }}{% endif %}" fetchpriority="high"></div>{% endif %}
         {% endwith %}{% else %}
         <h1 class="sk-title"{% if not lead.from_banner %} data-edit="hero_title"{% endif %}>{{ lead.title|default:request.tenant.name }}</h1>
         {% if lead.text %}<p class="sk-intro whitespace-pre-line"{% if not lead.from_banner and "hero" not in sample_wrapped %} data-edit="hero_text"{% endif %}>{{ lead.text }}</p>{% endif %}
