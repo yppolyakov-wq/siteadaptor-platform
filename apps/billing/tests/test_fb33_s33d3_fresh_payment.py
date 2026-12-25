@@ -262,7 +262,12 @@ def test_connect_status_is_compared_with_the_row_written_meanwhile():
 
 def _buy(ref):
     return services.apply_featured_purchase(
-        tenant_schema="public", listing_kind="stay", source_ref="unit-1", days=7, payment_ref=ref
+        tenant_id=Tenant.objects.get(schema_name="public").pk,
+        tenant_schema="public",
+        listing_kind="stay",
+        source_ref="unit-1",
+        days=7,
+        payment_ref=ref,
     )
 
 

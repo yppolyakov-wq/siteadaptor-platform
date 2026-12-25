@@ -7,8 +7,9 @@ import pytest
 from django.utils import timezone
 
 from apps.aggregator.models import AggregatorListing
-from apps.billing import featured, services
+from apps.billing import featured, featured_terms, services
 from apps.billing.tests.platform_fake import patch_platform
+from apps.tenants.models import Tenant
 from apps.tenants.tests.factories import TenantFactory
 
 pytestmark = pytest.mark.django_db
@@ -112,13 +113,22 @@ def test_create_featured_checkout_rejects_unknown_plan(monkeypatch):
 # --- применение покупки к листингу ----------------------------------------
 
 
+def _buy(*, tenant_schema="t1", payment_ref="", **kw):
+    """Оплата своего бизнеса; без номера в вызове — новый платёж."""
+    tenant = Tenant.objects.filter(schema_name="t1").first() or TenantFactory(schema_name="t1")
+    return services.apply_featured_purchase(
+        tenant_id=tenant.pk,
+        tenant_schema=tenant_schema,
+        payment_ref=payment_ref or f"pi_{uuid.uuid4().hex}",
+        **kw,
+    )
+
+
 def test_apply_featured_sets_until_from_now():
     listing = _listing()
     before = timezone.now()
-    ok = services.apply_featured_purchase(
-        tenant_schema=listing.tenant_schema, promo_uuid=str(listing.promo_uuid), days=7
-    )
-    assert ok is True
+    ok = _buy(promo_uuid=str(listing.promo_uuid), days=7)
+    assert ok == featured_terms.BOOKED
     listing.refresh_from_db()
     delta = listing.featured_until - before
     assert timedelta(days=6, hours=23) < delta < timedelta(days=7, hours=1)
@@ -127,9 +137,7 @@ def test_apply_featured_sets_until_from_now():
 def test_apply_featured_extends_from_existing_future():
     until = timezone.now() + timedelta(days=5)
     listing = _listing(featured_until=until)
-    services.apply_featured_purchase(
-        tenant_schema=listing.tenant_schema, promo_uuid=str(listing.promo_uuid), days=7
-    )
+    _buy(promo_uuid=str(listing.promo_uuid), days=7)
     listing.refresh_from_db()
     # продлено от будущей даты (≈12 дней), а не сброшено к now+7
     assert listing.featured_until > until + timedelta(days=6)
@@ -139,9 +147,7 @@ def test_apply_featured_ignores_expired_base():
     past = timezone.now() - timedelta(days=2)
     listing = _listing(featured_until=past)
     before = timezone.now()
-    services.apply_featured_purchase(
-        tenant_schema=listing.tenant_schema, promo_uuid=str(listing.promo_uuid), days=7
-    )
+    _buy(promo_uuid=str(listing.promo_uuid), days=7)
     listing.refresh_from_db()
     # истёкший срок — считаем от now, не от прошлого
     assert listing.featured_until > before + timedelta(days=6)
@@ -150,22 +156,20 @@ def test_apply_featured_ignores_expired_base():
 def test_apply_featured_same_payment_ref_is_idempotent():
     # реплей того же платежа (напр. потеря Redis-дедупа) не продлевает срок повторно
     listing = _listing()
-    ok1 = services.apply_featured_purchase(
-        tenant_schema=listing.tenant_schema,
+    ok1 = _buy(
         promo_uuid=str(listing.promo_uuid),
         days=7,
         payment_ref="pi_123",
     )
-    assert ok1 is True
+    assert ok1 == featured_terms.BOOKED
     listing.refresh_from_db()
     until_after_first = listing.featured_until
-    ok2 = services.apply_featured_purchase(
-        tenant_schema=listing.tenant_schema,
+    ok2 = _buy(
         promo_uuid=str(listing.promo_uuid),
         days=7,
         payment_ref="pi_123",
     )
-    assert ok2 is False  # тот же платёж — no-op
+    assert ok2 == featured_terms.DUPLICATE  # тот же платёж — no-op
     listing.refresh_from_db()
     assert listing.featured_until == until_after_first  # срок не сдвинулся
 
@@ -173,40 +177,31 @@ def test_apply_featured_same_payment_ref_is_idempotent():
 def test_apply_featured_different_payment_ref_extends():
     # новый платёж (другой payment_intent) — легитимно продлевает
     listing = _listing()
-    services.apply_featured_purchase(
-        tenant_schema=listing.tenant_schema,
+    _buy(
         promo_uuid=str(listing.promo_uuid),
         days=7,
         payment_ref="pi_a",
     )
     listing.refresh_from_db()
     first = listing.featured_until
-    ok = services.apply_featured_purchase(
-        tenant_schema=listing.tenant_schema,
+    ok = _buy(
         promo_uuid=str(listing.promo_uuid),
         days=7,
         payment_ref="pi_b",
     )
-    assert ok is True
+    assert ok == featured_terms.BOOKED
     listing.refresh_from_db()
     assert listing.featured_until > first  # второй платёж продлил
 
 
-def test_apply_featured_missing_listing_is_noop():
-    ok = services.apply_featured_purchase(
-        tenant_schema="nope", promo_uuid=str(uuid.uuid4()), days=7
-    )
-    assert ok is False
+def test_apply_featured_foreign_schema_is_noop():
+    ok = _buy(tenant_schema="nope", promo_uuid=str(uuid.uuid4()), days=7)
+    assert ok == featured_terms.REFUSED
 
 
 def test_apply_featured_rejects_nonpositive_days():
     listing = _listing()
-    assert (
-        services.apply_featured_purchase(
-            tenant_schema=listing.tenant_schema, promo_uuid=str(listing.promo_uuid), days=0
-        )
-        is False
-    )
+    assert _buy(promo_uuid=str(listing.promo_uuid), days=0) == featured_terms.REFUSED
 
 
 # --- D2.4: generic-адресация (listing_kind, source_ref) --------------------
@@ -218,20 +213,19 @@ def test_apply_featured_by_kind_and_source_ref():
         listing_kind=AggregatorListing.KIND_STAY,
         source_ref="unit-1",
     )
-    ok = services.apply_featured_purchase(
-        tenant_schema="t1",
+    ok = _buy(
         listing_kind=AggregatorListing.KIND_STAY,
         source_ref="unit-1",
         days=7,
     )
-    assert ok is True
+    assert ok == featured_terms.BOOKED
     listing.refresh_from_db()
     assert listing.featured_until is not None
 
 
 def test_apply_featured_without_any_key_is_noop():
     _listing()
-    assert services.apply_featured_purchase(tenant_schema="t1", days=7) is False
+    assert _buy(days=7) == featured_terms.REFUSED
 
 
 def test_checkout_requires_some_listing_key(monkeypatch):

@@ -93,12 +93,15 @@ def test_unknown_tenant_is_noop():
 def test_featured_checkout_sets_featured_until():
     promo_uuid = uuid.uuid4()
     listing = _listing(promo_uuid)
+    tenant = TenantFactory(schema_name="shop1")
     webhooks.handle_event(
         "checkout.session.completed",
         {
             "payment_status": "paid",
+            "payment_intent": "pi_1",
             "metadata": {
                 "kind": "featured",
+                "tenant_id": str(tenant.pk),
                 "tenant_schema": "shop1",
                 "promo_uuid": str(promo_uuid),
                 "days": "7",
