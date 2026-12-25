@@ -136,7 +136,10 @@ def _categories(p) -> list:
             "Zweiteilig, halb gefüttert. Wir stecken ihn ab und ändern ihn im Haus.",
             "haus-herren-jacken",
             variants=_axes("449.00", ("Navy",), ("46", "48", "50", "52", "54", "56")),
-            modifiers=[_SLEEVE, _HEM],
+            modifiers=[
+                {**_SLEEVE, "name": "Schneiderei: Ärmel"},
+                {**_HEM, "name": "Schneiderei: Hose"},
+            ],
             material="100 % Schurwolle Super 110",
             care="Reinigung",
             origin="Italien",

@@ -8,6 +8,7 @@ from django.template.loader import render_to_string
 
 from apps.catalog.models import Category, ModifierGroup
 from apps.catalog.tests.factories import ProductFactory
+from apps.core.tests.test_fb33_m6a2_support import text_block
 from apps.orders import public_views
 from apps.orders.tests.test_fb34_katalog_pages import _detail, _t
 from apps.promotions import public_views as storefront
@@ -129,3 +130,48 @@ def test_category_page_has_a_plain_heading_and_the_list_in_the_column():
         assert (re.search(r"<h1[^>]*>Herren</h1>", html) is not None) is plain
         aside = re.search(r"<aside data-cat-side>.*?</aside>", html, re.S).group(0)
         assert "Hemden" in aside
+
+
+def test_department_link_is_found_by_the_word_on_screen():
+    """Ревью a11y: голосовая команда «Ansehen» обязана найти ссылку раздела."""
+    c = Category.objects.create(
+        slug="damen", name={"de": "Damen"}, images=[{"url": "/media/d.jpg"}]
+    )
+    html = render_to_string("storefront/klassik/_category.html", {"c": c})
+    assert "data-kl-link" in html
+    assert 'aria-hidden="true"' not in html
+
+
+def test_own_block_above_the_reviews_stays_above_them():
+    """Ревью M1: блок владельца «перед отзывами» уезжал под колонку отзывов."""
+    rows = [text_block("pflege1", "Pflegehinweise"), {"key": "reviews", "enabled": True}]
+    cfg = {**KLASSIK, "page_blocks": {"product_detail": rows}}
+    html = _detail(_shirt(), siteconfig.normalize(cfg))
+    assert html.count('data-sf-section="product_reviews"') == 1
+    assert html.index("Pflegehinweise") < html.index('data-sf-section="product_reviews"')
+
+
+def test_department_photo_keeps_the_owners_height():
+    """Ревью M4: высота фото из Студии молча не действовала."""
+    c = Category.objects.create(
+        slug="schuhe", name={"de": "Schuhe"}, images=[{"url": "/media/s.jpg"}]
+    )
+    ctx = {"c": c, "storefront_look": "klassik"}
+    html = render_to_string("storefront/_category_tile.html", {**ctx, "cat_img_h": 220})
+    assert "data-kl-cat" in html and "height: 220px" in html and "aspect-" not in html
+    assert "aspect-" in render_to_string("storefront/_category_tile.html", ctx)
+
+
+def test_legal_product_data_stays_on_page_and_card():
+    p = _shirt(
+        material="", unit="g", content_amount=D("500"), base_price=D("5.00"), allergens=["eier"]
+    )
+    label = str(p.allergen_labels[0])
+    unit_price = str(p.grundpreis["price"] if isinstance(p.grundpreis, dict) else p.grundpreis)
+    assert unit_price and unit_price != "None"
+    html = _detail(p, KLASSIK)
+    assert label in html and "10,00" in html.replace("10.00", "10,00")
+    card = render_to_string(
+        "storefront/cards/_product_katalog.html", {"p": p, "storefront_look": "klassik"}
+    )
+    assert label in card and "10,00" in card.replace("10.00", "10,00")
