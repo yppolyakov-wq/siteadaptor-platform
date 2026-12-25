@@ -558,7 +558,33 @@ LOOK_FAMILIES = [
     },
 ]
 
-_FAMILY_BY_KEY = {f["key"]: f for f in LOOK_FAMILIES}
+#: FB-34.21: дизайны в работе — `normalize` их хранит, галерея и мастер не предлагают; готовый
+#: переезжает в LOOK_FAMILIES. Акцент — свой: таблица ARCHETYPE_LOOK_ACCENTS позиционная.
+PREPARED_FAMILIES = [
+    # дизайн пекарни A «Theke» (утверждён 2026-12-23): сначала день и час, потом товар; белый,
+    # сливочный, выбранное — цвета масла, кнопки тёмно-синие
+    {
+        "key": "theke",
+        "label": _("Tüte"),
+        "description_de": _("Erst Tag und Uhrzeit, dann die Tüte füllen: für Vorbestellungen."),
+        "font": "archivo_black",
+        "typography": {"weight_head": 400, "line_height": 1.5},
+        "site_defaults": {
+            "card_radius": 22,
+            "card_shadow": False,
+            "card_bg": "#ffffff",
+            "card_padding": 0,
+            "page_bg": "#ffffff",
+        },
+        "nav_style": "panel",
+        "hero_style": "split",
+        "highlight": "#ffdb7a",
+        "accent": "#20307a",
+        "theme": "",
+    },
+]
+
+_FAMILY_BY_KEY = {f["key"]: f for f in LOOK_FAMILIES + PREPARED_FAMILIES}
 
 # Акценты per-архетип: {business_type: (klar, warm, nacht, fein, natur,
 # prospekt, frisch, neon, blatt, smart, monochrom, pastell, retro, nobel, foto,
@@ -959,6 +985,8 @@ def get_look_family(key):
 
 def look_accent(business_type, family_key) -> str:
     """Акцент Look'а для архетипа (неизвестный тип → retail-палитра)."""
+    if any(f["key"] == family_key for f in PREPARED_FAMILIES):
+        return _FAMILY_BY_KEY[family_key]["accent"]
     accents = ARCHETYPE_LOOK_ACCENTS.get(business_type, _DEFAULT_ACCENTS)
     idx = next((i for i, f in enumerate(LOOK_FAMILIES) if f["key"] == family_key), 0)
     return accents[idx]

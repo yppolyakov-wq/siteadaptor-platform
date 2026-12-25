@@ -1,0 +1,11 @@
+{% load i18n %}{% comment %}FB-34.22: день и час до товара. Дни — радио, у каждого своя панель времени (видимость — CSS `:has`,
+скрипт не нужен); время — кнопка формы. Полное окно видно словом «voll». Вход: tk_days, next.{% endcomment %}<form method="post" action="{% url 'storefront-pickup-choice' %}" class="tk-pick" id="wann" data-tk-pick>{% csrf_token %}
+  <input type="hidden" name="next" value="{{ next|default:request.path }}">
+  <fieldset><legend class="sr-only">{% trans "Abholtag" %}</legend>
+    <div class="tk-days">{% for d in tk_days %}<input type="radio" name="tk_day" value="{{ d.date|date:'Y-m-d' }}" id="tk-day-{{ forloop.counter }}" class="sr-only"{% if d.chosen %} checked{% endif %}><label for="tk-day-{{ forloop.counter }}" class="tk-chip"><span class="font-head">{{ d.date|date:"D" }}</span><small>{% if d.date == tk_today %}{% trans "heute" %}{% else %}{{ d.date|date:"j.n." }}{% endif %}</small></label>{% endfor %}</div>
+  </fieldset>
+  {% for d in tk_days %}<div class="tk-times" data-tk-times="{{ forloop.counter }}" role="group" aria-label="{{ d.date|date:'l, j. E' }}">
+    <div class="tk-times-row">{% for t in d.times %}{% include "storefront/theke/_time.html" %}{% endfor %}</div>
+    {% if d.later %}<details{% for t in d.later %}{% if t.chosen %} open{% endif %}{% endfor %}><summary>{% trans "später" %}</summary><div class="tk-times-row">{% for t in d.later %}{% include "storefront/theke/_time.html" %}{% endfor %}</div></details>{% endif %}
+  </div>{% endfor %}
+</form>

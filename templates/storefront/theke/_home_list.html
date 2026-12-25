@@ -1,0 +1,9 @@
+{% load i18n siteui %}{% comment %}FB-34.22: «Was darf es sein?» — секция «Produkte» главной строками с пакетом под ними.{% endcomment %}<section class="mb-10" id="theke" data-tk-home>
+  {% section_title site 'products' as st %}{% section_intro site 'products' as si %}
+  <h2 class="tk-h2" data-edit="section_titles.products">{{ st|default:_("Was darf es sein?") }}</h2>
+  {% if si or is_preview %}<p class="mb-4 whitespace-pre-line max-w-2xl" data-edit="section_intros.products">{{ si }}</p>{% endif %}
+  {% if tk_when %}{% include "storefront/theke/_when.html" %}{% elif bag_slot %}<p class="tk-mute mb-2">{% blocktrans with day=tk_day|date:"l, j. E" %}Das gibt es am {{ day }}.{% endblocktrans %}</p>{% endif %}
+  <div class="tk-two">{% for p in tk_rows %}{% include "storefront/theke/_row.html" %}{% endfor %}</div>
+  {% if tk_order %}<div class="tk-wide">{% include "storefront/theke/_bag.html" %}</div>{% endif %}
+  <p class="mt-6"><a href="{% url 'storefront-products' %}" class="tk-link">{% trans "Zum ganzen Sortiment" %}</a></p>
+</section>{% if tk_order %}{% include "storefront/theke/_phone_bar.html" %}{% include "storefront/theke/_script.html" %}{% endif %}

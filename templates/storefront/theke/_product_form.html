@@ -1,0 +1,40 @@
+{% load i18n siteui attribution %}{% comment %}FB-34.23: «Wie viel?», нарезка и кнопка. Радио группы — `mod-<группа>` (`modifiers.posted_ids`): общее имя
+`mod` слило бы группы в одну. Сумму на кнопке считает сервер той же функцией, что корзину.{% endcomment %}<form method="post" action="{% url 'storefront-cart-add' %}" class="js-add-form tk-form" data-tk-buy data-price-url="{% url 'storefront-cart-price' %}" data-sum="{% trans "Summe" %}">
+  {% csrf_token %}{% portal_attribution_fields %}<input type="hidden" name="product" value="{{ product.pk }}">
+  {% if tk_variants %}<fieldset><legend>{% trans "Wie viel?" %}</legend><div class="tk-opts">
+    {% for v in tk_variants %}<div><input type="radio" class="sr-only" name="variant" value="{{ v.pk }}" id="tk-v-{{ forloop.counter }}" required{% if v == tk_first %} checked{% endif %}{% if not v.in_stock %} disabled{% endif %}><label class="tk-opt" for="tk-v-{{ forloop.counter }}"><span>{{ v.label_localized }}</span>{% if v.content_amount or v.grundpreis %}<small>{% if v.content_amount and product.unit %}{{ v.content_amount|floatformat:"-3" }} {{ product.unit }}{% endif %}{% with gp=v.grundpreis %}{% if gp %}{% if v.content_amount %} · {% endif %}{{ gp.0 }} {{ product.currency|cursym }}/{{ gp.1 }}{% endif %}{% endwith %}</small>{% endif %}<b>{{ v.price_value }} {{ product.currency|cursym }}</b>{% if not v.in_stock %}<small>{% trans "sold out" %}</small>{% endif %}</label></div>{% endfor %}
+  </div></fieldset>{% endif %}
+  {% if product.has_modifiers %}{% for g in product.modifier_groups_active %}{% if g.is_multi %}{% include "storefront/_modifier_group.html" with g=g %}{% else %}<fieldset><legend>{{ g.name_localized }}{% if g.is_required %} {% include "storefront/_required_mark.html" %}{% endif %}</legend><div class="tk-opts">
+    {% if not g.is_required %}<div><input type="radio" class="sr-only" name="mod-{{ g.pk }}" value="" id="tk-m-{{ g.pk }}-0" checked><label class="tk-opt" for="tk-m-{{ g.pk }}-0"><span>{% trans "none" %}</span></label></div>{% endif %}
+    {% for o in g.active_options %}<div><input type="radio" class="sr-only" name="mod-{{ g.pk }}" value="{{ o.pk }}" id="tk-m-{{ o.pk }}"{% if g.is_required %} required{% endif %}><label class="tk-opt" for="tk-m-{{ o.pk }}"><span>{{ o.label_localized }}</span>{% if o.price_delta %}<small>+{{ o.price_delta }} {{ product.currency|cursym }}</small>{% endif %}</label></div>{% endfor %}
+  </div></fieldset>{% endif %}{% endfor %}{% endif %}
+  {% if product.inscription_max %}<div data-inscription><label class="font-semibold" for="insc-{{ product.pk }}">{% trans "Aufschrift (optional)" %}</label><input type="text" id="insc-{{ product.pk }}" name="inscription" pattern=".{0,{{ product.inscription_max }}}" title="{% blocktrans with n=product.inscription_max %}Höchstens {{ n }} Zeichen.{% endblocktrans %}" autocomplete="off" aria-describedby="insc-hint-{{ product.pk }}" class="tk-input"><p id="insc-hint-{{ product.pk }}" class="tk-mute text-sm">{% blocktrans with n=product.inscription_max %}Höchstens {{ n }} Zeichen.{% endblocktrans %}</p></div>{% endif %}
+  <div class="tk-buy"><div class="tk-qty"><button type="button" data-tk-q="-1" aria-label="{% trans "eins weniger" %}" hidden>−</button><input type="number" name="qty" value="1" min="1" max="50" inputmode="numeric" aria-label="{% trans "Quantity" %}"><button type="button" data-tk-q="1" aria-label="{% trans "eins mehr" %}" hidden>+</button></div><button type="submit" class="tk-btn">{% trans "In die Tüte" %}<span data-tk-price></span></button></div>
+  {% if product.quantity_discounts %}{% with offers=product.quantity_offers %}{% if offers %}<ul role="list" class="text-sm" data-quantity-tiers>{% for t in offers %}<li>{{ t.label }}{% if t.price is not None %} · {{ t.price|floatformat:2 }} {{ product.currency|cursym }} / {% trans "Stück" %}{% if t.grundpreis %} <span class="tk-mute">({{ t.grundpreis.0 }} {{ product.currency|cursym }} / {{ t.grundpreis.1 }})</span>{% endif %}{% endif %}</li>{% endfor %}</ul>{% endif %}{% endwith %}{% endif %}
+  <span class="sr-only" role="status" data-tk-say></span>
+</form>
+<script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
+(function () {
+  var form = document.querySelector("[data-tk-buy]"), qty = form.elements.qty, out = form.querySelector("[data-tk-price]"), live = form.querySelector("[data-tk-say]");
+  var timer, ctl, acted = false;
+  function show(text) { out.textContent = text ? "· " + text : ""; if (acted) live.textContent = text ? form.dataset.sum + ": " + text : ""; }
+  function load() {
+    if (ctl) ctl.abort();
+    ctl = new AbortController();
+    var data = new URLSearchParams();
+    new FormData(form).forEach(function (v, k) { if (/^(product|variant|qty|mod.*)$/.test(k) && v) data.append(k, v); });
+    fetch(form.dataset.priceUrl + "?" + data, { signal: ctl.signal, headers: { "X-Requested-With": "fetch" } })
+      .then(function (r) { return r.ok ? r.json() : { total: "" }; })
+      .then(function (d) { show(d.total || ""); })
+      .catch(function (e) { if (e.name !== "AbortError") show(""); });
+  }
+  function later() { acted = true; out.textContent = ""; clearTimeout(timer); timer = setTimeout(load, 150); }
+  form.querySelectorAll("[data-tk-q]").forEach(function (b) {
+    b.hidden = false;
+    b.addEventListener("click", function () { qty.value = Math.min(+qty.max, Math.max(1, (+qty.value || 1) + +b.dataset.tkQ)); later(); });
+  });
+  form.addEventListener("change", later);
+  qty.addEventListener("input", later);
+  load();
+})();
+</script>

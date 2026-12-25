@@ -1,0 +1,59 @@
+{% load i18n %}{% comment %}FB-34.21: «+»/«−» без перезагрузки. Клики идут по очереди: корзина лежит в сессии, и два запроса сразу
+затёрли бы друг друга. Сбой сети — обычная отправка формы.{% endcomment %}<p class="sr-only" role="status" data-tk-live></p>
+<script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
+(function () {
+  var URL = "{% url 'storefront-cart-bag' %}", head = { "X-Requested-With": "fetch" }, queue = Promise.resolve();
+  var all = function (sel, box) { return Array.prototype.slice.call((box || document).querySelectorAll(sel)); };
+  var watch = window.MutationObserver ? new MutationObserver(function () { later(function () { return refresh(true); }); }) : null;
+  function later(job) { queue = queue.then(job, job); return queue; }
+  function say(text) { var el = document.querySelector("[data-tk-live]"); el.textContent = ""; setTimeout(function () { el.textContent = text; }, 60); }
+  function step(box, s) {
+    var had = document.activeElement, inside = box.contains(had);
+    var less = box.querySelector("[data-tk-less]"), several = box.querySelector("[data-tk-several]"), n = box.querySelector("[data-tk-n]"), plus = box.querySelector("[data-tk-plus]");
+    box.toggleAttribute("data-on", !!s);
+    less.hidden = !(s && s.key);
+    several.hidden = !(s && !s.key);
+    n.hidden = !s;
+    n.textContent = s ? s.qty : 0;
+    if (s && s.key) { less.elements.item.value = s.key; less.elements.qty.value = s.less; }
+    if (plus.tagName === "BUTTON") {
+      if (s && !s.more) plus.setAttribute("aria-disabled", "true"); else plus.removeAttribute("aria-disabled");
+    }
+    if (inside && had.offsetParent === null) plus.focus();
+  }
+  function show(d, quiet) {
+    all("[data-tk-bag]").forEach(function (el) {
+      var box = document.createElement("div");
+      box.innerHTML = d.bag;
+      var inside = el.contains(document.activeElement);
+      el.replaceWith(box.firstElementChild);
+      if (inside) { var a = document.querySelector("[data-tk-bag] a"); if (a) a.focus(); }
+    });
+    all("[data-tk-step]").forEach(function (box) { step(box, d.steps[box.dataset.tkStep]); });
+    all("[data-tk-total]").forEach(function (el) { el.textContent = d.total; });
+    all("[data-tk-bar]").forEach(function (el) { el.hidden = !d.count; });
+    all("[data-cart-badge]").forEach(function (b) { b.textContent = d.count; b.classList.toggle("hidden", !d.count); });
+    if (watch) watch.takeRecords();
+    if (!quiet) say(d.say);
+  }
+  function json(r) { return r.json().then(function (d) { return d; }); }
+  function refresh(quiet) { return fetch(URL, { headers: head, credentials: "same-origin" }).then(json).then(function (d) { if (d.ok) show(d, quiet); }).catch(function () {}); }
+  document.addEventListener("submit", function (e) {
+    var form = e.target.closest("form[data-tk-form]");
+    if (!form) return;
+    e.preventDefault();
+    if (form.querySelector('[aria-disabled="true"]')) return;
+    later(function () {
+      if (form.hidden) return;
+      return fetch(form.action, { method: "POST", body: new FormData(form), headers: head, credentials: "same-origin" })
+        .then(json)
+        .then(function (d) { if (!d.ok) { say(d.error || ""); return refresh(true); } return d.bag ? show(d) : refresh(); })
+        .catch(function () { form.submit(); });
+    });
+  });
+  // окно быстрого заказа кладёт товар само и меняет счётчик шапки — пакет догоняет
+  if (watch) all("[data-cart-badge]").forEach(function (b) { watch.observe(b, { childList: true }); });
+  // «назад» браузера показывает старую страницу
+  window.addEventListener("pageshow", function (e) { if (e.persisted) refresh(true); });
+})();
+</script>

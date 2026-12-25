@@ -1,7 +1,9 @@
 """FB-34.20: что есть в выбранный день и когда товар будет снова («wieder am Mittwoch»).
 
 Правила — те же, что у заказа (`orders/services.py`): дни товара, «ausverkauft», срок и предел
-заказа. «Ausverkauft» сегодня заказ не принимает ни на какой день — и здесь день не обещаем."""
+заказа. «Ausverkauft» сегодня заказ не принимает ни на какой день — и здесь день не обещаем.
+Отвечает «пекут и успевают», а не «есть свободное время»: окна выдачи (горизонт, срок магазина,
+занятость) знает `orders/pickup_slots`; остаток на складе — `Product.in_stock`."""
 
 from __future__ import annotations
 
@@ -19,12 +21,12 @@ class DayRange:
 
     def __init__(self, tenant, today: date | None = None):
         from apps.core import closures
-        from apps.orders.preorder import MAX_LEAD_DAYS
+        from apps.orders.preorder import MAX_AHEAD_DAYS
         from apps.tenants import openinghours
 
         self.today = today or timezone.localdate()
         self._hours = openinghours.normalize(getattr(tenant, "opening_hours_structured", None))
-        end = self.today + timedelta(days=MAX_LEAD_DAYS + LOOK_AHEAD)
+        end = self.today + timedelta(days=MAX_AHEAD_DAYS + LOOK_AHEAD)
         self._closed = closures.closed_days(self.today, end, tenant)
 
     def is_open(self, day: date) -> bool:
@@ -33,17 +35,23 @@ class DayRange:
             return False
         return not self._hours or str(day.weekday()) in self._hours
 
+    def _sold_out(self, product) -> bool:
+        return bool(product.sold_out_until and product.sold_out_until >= self.today)
+
     def has(self, product, day: date) -> bool:
         """Можно ли забрать товар в этот день."""
         from apps.orders import preorder
 
-        if day < self.today or not self.is_open(day) or product.is_sold_out_today:
+        if day < self.today or not self.is_open(day) or self._sold_out(product):
             return False
         wanted = preorder.need([product])
         if wanted is not None:
             if day < wanted.first_day(self.today):
                 return False
-            if wanted.ahead and day > self.today + timedelta(days=wanted.ahead):
+            # предел раньше срока не оставил бы ни дня — его не слушает и `slot_config`
+            if wanted.ahead >= max(wanted.lead, 1) and day > self.today + timedelta(
+                days=wanted.ahead
+            ):
                 return False
         return product.available_on(day)
 
@@ -51,7 +59,7 @@ class DayRange:
         """Ближайший день после `after`, когда товар можно забрать; None — не нашли."""
         from apps.orders import preorder
 
-        if product.is_sold_out_today:
+        if self._sold_out(product):
             return None
         wanted = preorder.need([product])
         first = max(after + timedelta(days=1), self.today)

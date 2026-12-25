@@ -42021,6 +42021,222 @@ msgstr "Aufschriften ohne Abholzeit"
 msgid "Mit Aufschrift? Bitte über die Produktseite bestellen."
 msgstr "Mit Aufschrift? Bitte über die Produktseite bestellen."
 
+#. FB-34 «Theke» — граница строк (в интерфейс не выводится)
+msgid "fb33-stack-anchor-fb34t"
+msgstr "fb33-stack-anchor-fb34t"
+
+#: apps/tenants/sitetemplates.py
+msgid "Tüte"
+msgstr "Tüte"
+
+#: apps/tenants/sitetemplates.py
+msgid "Erst Tag und Uhrzeit, dann die Tüte füllen: für Vorbestellungen."
+msgstr "Erst Tag und Uhrzeit, dann die Tüte füllen: für Vorbestellungen."
+
+#: apps/orders/public_views.py
+msgid "Diese Menge geht nicht."
+msgstr "Diese Menge geht nicht."
+
+#: apps/orders/bag.py
+#, python-format
+msgid "%(n)s Teil"
+msgid_plural "%(n)s Teile"
+msgstr[0] "%(n)s Teil"
+msgstr[1] "%(n)s Teile"
+
+#: apps/orders/bag.py
+msgid "Ihre Tüte"
+msgstr "Ihre Tüte"
+
+#: apps/orders/bag.py
+msgid "Ihre Tüte ist leer."
+msgstr "Ihre Tüte ist leer."
+
+#: templates/storefront/theke/_bag.html
+#, python-format
+msgid "und %(n)s weitere Position"
+msgid_plural "und %(n)s weitere Positionen"
+msgstr[0] "und %(n)s weitere Position"
+msgstr[1] "und %(n)s weitere Positionen"
+
+#: templates/storefront/theke/_bag.html
+msgid "Weiter zur Abholung"
+msgstr "Weiter zur Abholung"
+
+#: templates/storefront/theke/_bag.html
+msgid "Noch leer. Tippen Sie auf „+“, um etwas hineinzulegen."
+msgstr "Noch leer. Tippen Sie auf „+“, um etwas hineinzulegen."
+
+#: templates/storefront/theke/_stepper.html
+#, python-format
+msgid "%(name)s: eins weniger"
+msgstr "%(name)s: eins weniger"
+
+#: templates/storefront/theke/_stepper.html
+#, python-format
+msgid "%(name)s: in der Tüte ändern"
+msgstr "%(name)s: in der Tüte ändern"
+
+#: templates/storefront/theke/_stepper.html
+#, python-format
+msgid "%(name)s: auswählen"
+msgstr "%(name)s: auswählen"
+
+#: templates/storefront/theke/_stepper.html
+#, python-format
+msgid "%(name)s: in die Tüte"
+msgstr "%(name)s: in die Tüte"
+
+#: templates/storefront/theke/_phone_bar.html
+#, python-format
+msgid "%(t)s Uhr abholen"
+msgstr "%(t)s Uhr abholen"
+
+#: templates/storefront/theke/_phone_bar.html
+msgid "Zur Tüte"
+msgstr "Zur Tüte"
+
+#: templates/storefront/theke/_hero.html
+msgid "Tüte fertig."
+msgstr "Tüte fertig."
+
+#: templates/storefront/theke/_hero.html
+msgid "Wann holen Sie ab?"
+msgstr "Wann holen Sie ab?"
+
+#: templates/storefront/theke/_hero.html
+msgid "Tag und Uhrzeit wählen, Tüte füllen, abholen. Ohne Schlange."
+msgstr "Tag und Uhrzeit wählen, Tüte füllen, abholen. Ohne Schlange."
+
+#: templates/storefront/theke/_hero.html
+msgid "Reserviert ist die Zeit erst mit der Bestellung."
+msgstr "Reserviert ist die Zeit erst mit der Bestellung."
+
+#: templates/storefront/theke/listing.html
+msgid "Sie sehen, was es an diesem Tag gibt."
+msgstr "Sie sehen, was es an diesem Tag gibt."
+
+#: templates/storefront/theke/listing.html
+msgid "Weitere Produkte"
+msgstr "Weitere Produkte"
+
+#: templates/storefront/theke/listing.html
+msgid "Alle Produkte als Liste"
+msgstr "Alle Produkte als Liste"
+
+#: templates/storefront/theke/_home_list.html
+#, python-format
+msgid "Das gibt es am %(day)s."
+msgstr "Das gibt es am %(day)s."
+
+#: templates/storefront/theke/_time.html
+msgid "voll"
+msgstr "voll"
+
+#: templates/storefront/theke/_day_picker.html
+msgid "später"
+msgstr "später"
+
+#: templates/storefront/theke/_row.html
+msgid "Allergene: bitte im Laden erfragen"
+msgstr "Allergene: bitte im Laden erfragen"
+
+#: templates/storefront/theke/_row.html
+msgid "an diesem Tag nicht"
+msgstr "an diesem Tag nicht"
+
+#: templates/storefront/theke/_row.html
+#, python-format
+msgid "wieder am %(day)s"
+msgstr "wieder am %(day)s"
+
+#: templates/storefront/theke/listing.html
+#, python-format
+msgid "%(n)s weiteres Produkt"
+msgid_plural "%(n)s weitere Produkte"
+msgstr[0] "%(n)s weiteres Produkt"
+msgstr[1] "%(n)s weitere Produkte"
+
+#: templates/storefront/theke/_product.html
+msgid "Was drin ist"
+msgstr "Was drin ist"
+
+#: templates/storefront/theke/_product.html
+#, python-format
+msgid "Bestellen bis %(day)s, %(t)s Uhr."
+msgstr "Bestellen bis %(day)s, %(t)s Uhr."
+
+#: templates/storefront/theke/_product_form.html
+msgid "Wie viel?"
+msgstr "Wie viel?"
+
+#: templates/storefront/theke/_product_form.html
+msgid "eins weniger"
+msgstr "eins weniger"
+
+#: templates/storefront/theke/_product_form.html
+msgid "eins mehr"
+msgstr "eins mehr"
+
+#: templates/storefront/theke/_product_form.html
+msgid "In die Tüte"
+msgstr "In die Tüte"
+
+#: templates/storefront/cart.html
+msgid "Wann kommen Sie?"
+msgstr "Wann kommen Sie?"
+
+#: templates/storefront/theke/_checkout_form.html
+msgid "Auf welchen Namen?"
+msgstr "Auf welchen Namen?"
+
+#: templates/storefront/cart.html
+msgid "Kein Konto nötig."
+msgstr "Kein Konto nötig."
+
+#: templates/storefront/cart.html
+#, python-format
+msgid "Etwas ändern? Rufen Sie an: %(tel)s."
+msgstr "Etwas ändern? Rufen Sie an: %(tel)s."
+
+#: templates/storefront/theke/_confirmation.html
+#, python-format
+msgid "Bis %(day)s!"
+msgstr "Bis %(day)s!"
+
+#: templates/storefront/theke/_confirmation.html
+#, python-format
+msgid "Ihre Bestellung ist da. Abholung: %(day)s, %(t)s Uhr."
+msgstr "Ihre Bestellung ist da. Abholung: %(day)s, %(t)s Uhr."
+
+#: templates/storefront/theke/_confirmation.html
+msgid "An der Kasse"
+msgstr "An der Kasse"
+
+#: templates/storefront/theke/_confirmation.html
+msgid "Nummer oder Namen sagen."
+msgstr "Nummer oder Namen sagen."
+
+#: templates/storefront/theke/_confirmation.html
+msgid "Bezahlen"
+msgstr "Bezahlen"
+
+#: templates/storefront/theke/_confirmation.html
+msgid "Etwas ändern?"
+msgstr "Etwas ändern?"
+
+#: templates/storefront/theke/_confirmation.html
+msgid "Kurz anrufen:"
+msgstr "Kurz anrufen:"
+
+#: templates/storefront/theke/_confirmation.html
+msgid "Ihre Abholnummer"
+msgstr "Ihre Abholnummer"
+
+#: templates/storefront/theke/_home_list.html
+msgid "Was darf es sein?"
+msgstr "Was darf es sein?"
+
 #. FB-34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-fb34"
 msgstr "fb33-stack-anchor-fb34"

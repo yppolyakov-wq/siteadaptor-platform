@@ -80,3 +80,32 @@ def test_products_cost_no_queries():
             r.has(p, SAT)
             r.next_day(p, SAT)
     assert len(seen) == 0
+
+
+def test_reads_closures_as_far_as_an_order_may_go(monkeypatch):
+    asked = {}
+    monkeypatch.setattr(
+        closures, "closed_days", lambda start, end, tenant=None: asked.update(end=end) or {}
+    )
+    DayRange(SimpleNamespace(opening_hours_structured=WEEK), TUE)
+    assert asked["end"] >= TUE + timedelta(days=180)
+
+
+def test_next_day_is_after_the_asked_one_and_looks_four_weeks(monkeypatch):
+    r = _range(monkeypatch)
+    assert r.next_day(ProductFactory.build(), TUE) == WED
+    shut = [TUE + timedelta(days=i) for i in range(20)]
+    far = _range(monkeypatch, closed=shut)
+    assert far.next_day(ProductFactory.build(), TUE) == TUE + timedelta(days=20)
+
+
+def test_limit_shorter_than_the_lead_is_ignored_like_in_the_grid(monkeypatch):
+    odd = ProductFactory.build(order_lead_days=4, order_ahead_days=2)
+    assert _range(monkeypatch).has(odd, SAT)
+
+
+def test_today_is_one_for_the_whole_page(monkeypatch):
+    r = _range(monkeypatch)
+    monkeypatch.setattr("django.utils.timezone.localdate", lambda *a, **k: SAT)
+    assert not r.has(ProductFactory.build(sold_out_until=TUE), SAT)
+    assert r.has(ProductFactory.build(order_lead_days=1), WED)

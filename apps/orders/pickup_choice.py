@@ -16,12 +16,19 @@ SESSION_KEY = "pickup_choice"
 
 
 def remember(request, raw, products=()) -> bool:
-    """Запомнить окно, если оно есть в сетке магазина (с учётом срока товаров корзины)."""
+    """Запомнить окно, если оно есть в сетке магазина (с учётом срока товаров корзины).
+
+    Окна у магазина выключены — выбирать заранее нечего, даже если товар со сроком потом
+    попросит день: `current` такой выбор не прочитал бы."""
     from . import preorder
 
     tenant = getattr(request, "tenant", None)
-    cfg = preorder.slot_config(pickup_slots.config(tenant), preorder.need(products))
-    slot = pickup_slots.validate(tenant, raw, cfg=cfg) if cfg else None
+    cfg = pickup_slots.config(tenant)
+    if cfg is None:
+        return False
+    slot = pickup_slots.validate(
+        tenant, raw, cfg=preorder.slot_config(cfg, preorder.need(products))
+    )
     if slot is None:
         return False
     request.session[SESSION_KEY] = slot.isoformat()

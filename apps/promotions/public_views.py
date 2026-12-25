@@ -449,10 +449,14 @@ def storefront_home(request):
     from apps.catalog.models import Product as _Product
 
     has_products = bool(products_preview) or _Product.objects.filter(is_active=True).exists()
+    from apps.catalog import theke_page
+
     response = render(
         request,
         "storefront/home.html",
         {
+            # FB-34.22: дизайн «Theke» — день и час, строки с пакетом; чужому дизайну — пусто
+            **theke_page.home(request, site, [] if products_are_samples else products_preview),
             "products_are_samples": products_are_samples,
             "sample_sections": sample_sections,
             "sample_promotions": sample_promotions,
@@ -2245,10 +2249,21 @@ def product_list(request, slug=None):
     from apps.core import banners as _banners
 
     _root_header_photo = cfg.get("hero_image") or _banners.first_image(cfg)
+    from apps.catalog import theke_page
+
+    theke = theke_page.listing(
+        request,
+        cfg,
+        category,
+        narrowed=bool(
+            any_facet_active or q or ansicht or any(k in request.GET for k in ("sort", "cursor"))
+        ),
+    )
     return render(
         request,
-        "storefront/products.html",
+        "storefront/theke/listing.html" if theke else "storefront/products.html",
         {
+            **theke,
             "page": page,
             # FB-29.8b: пустой каталог в предпросмотре дизайна — товары-примеры.
             "sample_products": (
@@ -2475,20 +2490,22 @@ def product_list(request, slug=None):
 _RELATED_ROW = 6
 
 
-def _fill_related(product, related, limit=_RELATED_ROW) -> list:
-    """FB-34 D8: своей полки не хватает на ряд — добираем из соседних полок того же раздела."""
+def _fill_related(product, related, limit=_RELATED_ROW, *, anywhere=False) -> list:
+    """FB-34 D8: своей полки не хватает на ряд — добираем из соседних полок того же раздела.
+    `anywhere` («Theke»): раздела выше нет — из всего прилавка (к хлебу — масло)."""
     from apps.catalog.facets import branch_ids
     from apps.catalog.models import Product
 
     row = min(_RELATED_ROW, limit)  # «Höchstens» владельца сильнее ширины ряда
     related = list(related)
     parent = product.category.parent
-    if len(related) >= row or parent is None:
+    if len(related) >= row or (parent is None and not anywhere):
         return related
     from .price_layer import attach_promos
 
+    near = {"category__in": branch_ids(parent.slug)} if parent else {}
     more = (
-        Product.objects.filter(is_active=True, category__in=branch_ids(parent.slug))
+        Product.objects.filter(is_active=True, **near)
         .select_related("category")
         .exclude(pk__in=[product.pk, *(p.pk for p in related)])
         .order_by("-is_featured", "-created_at")[: row - len(related)]
@@ -2553,8 +2570,9 @@ def product_detail(request, pk=None, pslug=None, cslug=None):
         if product.category_id
         else []
     )
-    if (_cfg.get("design") or {}).get("look") == "katalog" and product.category_id:
-        related = _fill_related(product, related, limit)
+    look = (_cfg.get("design") or {}).get("look")
+    if look in ("katalog", "theke") and product.category_id:
+        related = _fill_related(product, related, limit, anywhere=look == "theke")
     related_grid = siteconfig.grid_class_string(related_layout)
     # DL-16.6 (D4): «Automatisch» — похожих больше, чем колонок ряда → лента
     # [data-sf-slider]; в пределах ряда — сетка. «Slider» (scroll) отдаёт ленту движок
@@ -2564,6 +2582,7 @@ def product_detail(request, pk=None, pslug=None, cslug=None):
         # R7: «Höchstens N» в сетке — показать все N, неполный ряд не обрезать (DL-11)
         related_layout = {**related_layout, "tail": "show"}
     from apps.catalog import reviews as product_reviews
+    from apps.catalog import theke_page
     from apps.core.sellable import sellable_for
 
     from .price_layer import mystery_promo_for_product, promo_for_product
@@ -2574,6 +2593,8 @@ def product_detail(request, pk=None, pslug=None, cslug=None):
         {
             "product": product,
             "own_page": own_page,
+            # FB-34.23: дизайн «Theke» — день, «Bestellen bis», плитки; чужому дизайну — пусто
+            **theke_page.product(request, _cfg, product, related),
             # P6 «ценовой слой»: активная акция на ЭТОТ товар — баннер с промо-ценой
             # и ссылкой на акцию (чекаут по промо-цене — там, /p/<uuid>/kaufen/).
             "target_promo": (target_promo := promo_for_product(product)),

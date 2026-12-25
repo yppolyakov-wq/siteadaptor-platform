@@ -79,7 +79,8 @@ def slots_for(tenant, now=None, cfg=None, *, with_full=False) -> list[tuple]:
     if not hours:
         return []
     now = timezone.localtime(now or timezone.now())
-    earliest = now + timedelta(minutes=cfg["lead"])
+    # срок — в абсолютных минутах: настенная арифметика ошиблась бы на час в ночь перевода часов
+    earliest = _utc(now) + timedelta(minutes=cfg["lead"])
     step = timedelta(minutes=cfg["step"])
     capacity = cfg["capacity"]
     grid = []
