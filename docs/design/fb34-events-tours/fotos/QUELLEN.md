@@ -20,3 +20,9 @@
 | `f-tulpen` | File:Tulip Field (Unsplash).jpg | Peter Kasprzyk | F |
 | `b-picknick` | File:Picnic (Unsplash).jpg | Daiga Ellaby (логотип на кружке закрашен) | B |
 | `e-gruppe` | File:Hikers at peak (Unsplash).jpg | Mathias Jensen | E |
+| `f-koeln` | File:Cologne, Germany (Unsplash WS8YsaDhjn0).jpg | Atilla Taskiran | F |
+| `f-tulpen-nah` | File:Tulip season (Unsplash).jpg | Sylwia Forysińska | F |
+| `f-bluete` | File:Blossom-austria-spring (Unsplash).jpg | Markus Clemens | F |
+| `f-meer` | File:Blue and white beach huts (Unsplash).jpg | Photo Design Lab | F |
+| `f-see` | File:Boat's bow on a lake (Unsplash).jpg | Aaron Burden | F |
+| `f-weihnacht` | File:Christmas ornaments on tree (Unsplash).jpg | Alisa Anton | F |
