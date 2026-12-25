@@ -6,7 +6,7 @@ import pytest
 from django.utils import timezone
 
 from apps.billing import tasks
-from apps.billing.state_machine import PAST_DUE, SUSPENDED
+from apps.billing.state_machine import PAST_DUE, SUSPENDED, TRIAL_EXPIRED
 from apps.billing.tests.platform_fake import patch_subscriptions, sub
 from apps.core.tests.test_fb33_s32abr_race import _env  # noqa: F401 — фикстура
 from apps.tenants.models import Tenant
@@ -34,3 +34,18 @@ def test_unknown_customers_do_not_stop_the_daily_pass(monkeypatch):
     assert Tenant.objects.get(pk=unpaid.pk).subscription_status == SUSPENDED
     for tenant in gone:
         assert Tenant.objects.get(pk=tenant.pk).subscription_status == PAST_DUE
+
+
+@pytest.mark.parametrize("status, closed", [("active", False), ("canceled", True)])
+def test_expired_trial_that_already_pays_is_not_closed(monkeypatch, status, closed):
+    """Событие об оплате потерялось: в базе «пробный истёк», у Stripe подписка живая. Перед
+    закрытием спрашиваем и здесь — как у просроченных."""
+    tenant = TenantFactory(
+        subscription_status=TRIAL_EXPIRED,
+        stripe_customer_id="cus_x",
+        trial_ends_at=timezone.now() - timedelta(days=30),
+    )
+    patch_subscriptions(monkeypatch, cus_x=[sub(status)])
+    tasks.roll_subscription_lifecycle()
+    expected = SUSPENDED if closed else TRIAL_EXPIRED
+    assert Tenant.objects.get(pk=tenant.pk).subscription_status == expected

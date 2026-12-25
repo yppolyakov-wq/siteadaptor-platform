@@ -1079,7 +1079,8 @@ def retry_late_payments(now=None) -> int:
             continue
         tried += 1
         try:
-            settle_late_payment(kind, obj, newly_paid=True)
+            once = "late-" + refunds.duplicate_key(kind, obj.pk, intent)
+            settle_late_payment(kind, obj, newly_paid=True, once=once)
         except Exception:  # noqa: BLE001 — одна сделка не роняет проход
             logger.exception("late-refund-retry %s: %s %s — сбой", schema, kind, deal_id)
             continue
@@ -1087,7 +1088,7 @@ def retry_late_payments(now=None) -> int:
     return done
 
 
-def settle_late_payment(kind: str, obj, *, newly_paid: bool) -> None:
+def settle_late_payment(kind: str, obj, *, newly_paid: bool, once: str = "") -> None:
     """Оплата пришла, а сделка уже снята (удержание истекло, отменили вручную):
     деньги не должны остаться у бизнеса за отменённую бронь — возвращаем сразу.
     Ошибка Stripe → `refund_payment` откатывает состояние и пишет владельцу.
@@ -1098,7 +1099,8 @@ def settle_late_payment(kind: str, obj, *, newly_paid: bool) -> None:
     по его решению.
 
     34b2: «возвращено» записано, а Stripe не подтвердил (процесс убит между захватом и ответом) —
-    `refunds.confirm_claimed`: тот же вопрос тем же ключом."""
+    `refunds.confirm_claimed`: тот же вопрос тем же ключом. `once` — ключ письма о сбое: проход
+    `retry_late_payments` пишет владельцу одно на платёж, а не по письму на попытку (34-AR)."""
     from apps.core import refunds
 
     if not newly_paid:
@@ -1116,7 +1118,7 @@ def settle_late_payment(kind: str, obj, *, newly_paid: bool) -> None:
     if obj.payment_state == type(obj).PAYMENT_REFUNDED and not refunds._has_installment_plan(obj):
         result = refunds.confirm_claimed(kind, obj, late_rows(kind, obj), tenant)
     else:
-        result = refunds.refund_payment(kind, obj, tenant)
+        result = refunds.refund_payment(kind, obj, tenant, once=once)
     logger.warning("late payment on cancelled %s %s → %s", kind, obj.pk, result)
     if result == refunds.RefundResult.NONE:
         _mail_not_refundable(kind, obj, tenant)

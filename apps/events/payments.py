@@ -131,11 +131,13 @@ def create_installment_plan(
             payment_method_id=payment_method_id,
             tenant=tenant,
         )
-        from apps.core import payment_holds
+        from apps.core import payment_holds, status_registry
 
         pending = payment_holds.late_refund_pending("ticket", ticket)
-        # билет отменён, доля вернётся — «собирайте доли вручную» владельцу не пишем
-        if answered_without_mandate and not pending and not installments.has_mandate(plan):
+        # билет отменён — «собирайте доли вручную» владельцу не пишем: доля вернётся или уже
+        # вернулась (34-AR: на повторе события отметки «вернуть» больше нет)
+        cancelled = ticket.status in status_registry.cancelled_statuses_for("ticket", tenant)
+        if answered_without_mandate and not cancelled and not installments.has_mandate(plan):
             _mark_no_mandate_safely(plan, tenant_schema)
         # SEC (ревью волны 1): первая доля пришла на уже отменённый билет (отменили, пока
         # была открыта вкладка оплаты) — возвращаем, как у депозитов броней.

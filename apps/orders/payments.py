@@ -166,11 +166,12 @@ def _late_refund_open(order, tenant=None, *, statuses=None) -> bool:
       оплату, значит возврат не прошёл;
     - любой СВОЙ статус роли cancelled (в т. ч. «ohne Erstattung») и `returned` — только при
       ФАКТЕ сбоя возврата (`refunds.refund_failure_open`: письмо владельцу о сбое новее
-      последнего возврата по книге). Иначе правка своих статусов задним числом (роль →
+      последнего возврата по книге) либо (34-AR) при отметке «вернуть» (`LATE_SOURCE`): деньги
+      пришли уже к отменённому, а процесс убит до возврата — письма о сбое нет. Иначе правка своих статусов задним числом (роль →
       cancelled, снятие «ohne Erstattung») вернула бы заказ, оставленный бизнесу.
     `tenant` — если уже прочитан (иначе по схеме); `statuses` — набор ролей cancelled, уже
     прочитанный за проход (`tasks._late_refunds_due`, ревью D3, круг 3): тенант не ищется."""
-    from apps.core import refunds, status_registry
+    from apps.core import payment_holds, refunds, status_registry
 
     from .models import Order
 
@@ -188,7 +189,10 @@ def _late_refund_open(order, tenant=None, *, statuses=None) -> bool:
         statuses = status_registry.cancelled_statuses_for("order", tenant)
     if order.status not in statuses:
         return False
-    return refunds.refund_failure_open("order", order)
+    return (
+        refunds.refund_failure_open("order", order)
+        or payment_holds.late_rows("order", order).exists()
+    )
 
 
 def refund_open(order) -> bool:

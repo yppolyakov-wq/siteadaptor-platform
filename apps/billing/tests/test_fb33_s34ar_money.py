@@ -112,3 +112,37 @@ def test_no_mandate_letter_is_not_sent_for_a_returned_ticket(refunds, monkeypatc
     assert deliver(evt)
     assert len(refunds.returned) == 1
     assert not Notification.objects.filter(type="installment_no_mandate_owner").exists()
+
+
+def test_pass_returns_late_money_of_an_order_in_an_own_cancelled_status(
+    refunds,  # noqa: F811
+    monkeypatch,
+):
+    """Процесс убит между «оплачено» и возвратом: письма о сбое не было, но отметка «вернуть» —
+    факт. Раньше заказ в СВОЁМ статусе отмены не брал ни один из двух проходов."""
+    from apps.core import status_registry
+    from apps.orders import tasks
+
+    real = status_registry.cancelled_statuses_for
+    monkeypatch.setattr(
+        status_registry,
+        "cancelled_statuses_for",
+        lambda kind, tenant=None: real(kind, tenant) + (("abgesagt",) if tenant else ()),
+    )
+    order, evt = killed._make("order", late=False)
+    type(order).objects.filter(pk=order.pk).update(status="abgesagt")
+    with monkeypatch.context() as patch:
+        patch.setattr(payment_holds, "settle_late_safely", lambda *a, **kw: None)
+        assert deliver(evt)
+    assert refunds.returned == []
+    assert tasks.retry_late_refunds(timezone.now() + timedelta(hours=1)) == 1
+    assert len(refunds.returned) == 1
+    assert type(order).objects.get(pk=order.pk).payment_state == "refunded"
+
+
+def test_cancel_from_a_stale_screen_after_the_webhook_finished_returns_it(refunds):  # noqa: F811
+    obj, evt = killed._make("booking", late=False)
+    stale = type(obj).objects.get(pk=obj.pk)
+    assert deliver(evt)
+    result = transactions.apply_action("booking", stale, "cancelled", tenant=_tenant())
+    assert result == core_refunds.RefundResult.REFUNDED and len(refunds.returned) == 1

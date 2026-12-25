@@ -54,7 +54,16 @@ _clock = time.monotonic
 
 
 class SyncRetry(Exception):
-    """Решить сейчас нельзя: ничего не записано, событие нужно повторить. Причина уже в журнале."""
+    """Решить сейчас нельзя: ничего не записано, событие нужно повторить. Причина уже в журнале.
+
+    `answered` — Stripe ответил, но решать по ответу нельзя (нет такого клиента): сервис жив, и
+    суточный проход спрашивает дальше."""
+
+    answered = False
+
+
+class SyncRefused(SyncRetry):
+    answered = True
 
 
 # --- даты периода -----------------------------------------------------------------------------
@@ -204,7 +213,7 @@ def _ask(tenant_id, own: str, named: str, *, deleted: bool) -> tuple[str, list[d
     if ask.missing and (extra or not deleted):
         # Чужой ключ ответил бы «нет такого клиента» всем: закрываем только по событию об удалении.
         logger.error("stripe sync: no such customer (tenant=%s) — nothing written", tenant_id)
-        raise SyncRetry
+        raise SyncRefused
     statuses = {str(row.get("status")) for row in subs}
     unknown = statuses - _WAITING - _OVERDUE - _ENDED
     if unknown:

@@ -58,8 +58,9 @@ class _PaidCheck:
             return None
         try:
             verdict = subscription_sync.sync(tenant, closes=False)
-        except subscription_sync.SyncRetry:
-            self.failures += 1
+        except subscription_sync.SyncRetry as exc:
+            # 34-AR: «нет такого клиента» — это ответ; три таких бизнеса не останавливают проход
+            self.failures = 0 if exc.answered else self.failures + 1
             return None
         except Exception:  # noqa: BLE001 — SM11: один бизнес не останавливает обход
             logger.exception("Подписка %s: сверка со Stripe не удалась", tenant.schema_name)
@@ -88,17 +89,18 @@ def roll_subscription_lifecycle(now=None) -> dict:
         if _apply_safely(sm, tenant, TRIAL_EXPIRED):
             trial_expired += 1
 
-    # trial_expired без оплаты дольше grace → suspended (день 21).
+    # trial_expired без оплаты дольше grace → suspended (день 21), если Stripe подтвердил, что не
+    # платит (34-AR: событие об оплате могло потеряться; открывает такой бизнес только событие).
+    check = _PaidCheck()
     for tenant in Tenant.objects.filter(
         subscription_status=TRIAL_EXPIRED,
         trial_ends_at__isnull=False,
         trial_ends_at__lte=now - grace,
     ):
-        if _apply_safely(sm, tenant, SUSPENDED):
+        if check.may_suspend(tenant) and _apply_safely(sm, tenant, SUSPENDED):
             suspended += 1
 
     # past_due дольше grace → suspended, если Stripe подтвердил, что не платит (34b).
-    check = _PaidCheck()
     for tenant in Tenant.objects.filter(
         subscription_status=PAST_DUE,
         subscription_ends_at__isnull=False,
