@@ -445,7 +445,7 @@ def translate_tenant_content(tenant, locales) -> None:
         # немецким на всех локалях (замок test_every_overlay_field_is_reachable).
         char_changed = [
             f
-            for f in ("origin", "ingredients", "material", "care", "condition_note")
+            for f in ("origin", "ingredients", "material", "care", "condition_note", "facts")
             if _fill_overlay(prod, f, f"{f}_i18n", locales)
         ]
         if char_changed:

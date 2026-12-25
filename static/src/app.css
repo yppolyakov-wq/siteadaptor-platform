@@ -293,6 +293,40 @@
 .dark #sf-menu-open:focus-visible {
   outline-color: #f3f4f6;
 }
+/* FB-34 D1–D3 (ревью a11y): шапка `shop` и карточка «Katalog» в тёмной теме — поле в фокусе, подпись
+   кнопки, наведение и контур фокуса, которых нет в карте цветов выше. */
+.dark [data-sf-search] input:focus {
+  background-color: #1f2937;
+  border-color: #f3f4f6;
+  outline-color: #f3f4f6;
+}
+@media (min-width: 1024px) {
+  .dark [data-sf-search] button {
+    color: var(--accent-ink, #fff);
+  }
+}
+.dark a[data-sf-shop-link]:hover {
+  background-color: #1f2937;
+}
+.dark :is([data-sf-search] button, [data-sf-shop-link], [data-card-form="katalog"] *, [data-combo-card], [data-hero-mosaik] a, [data-cat-schild], [data-photo-chips] a, [data-home-chips] a, [data-scene] li button, [data-scene-all]):focus-visible {
+  outline-color: #f3f4f6;
+}
+.dark [data-scene-point] > span {
+  background-color: #fff;
+}
+.dark [data-clear-filters]:hover {
+  color: #f3f4f6;
+}
+.dark [data-sf-accent-text] {
+  color: #e5e7eb !important;
+}
+.dark [data-cat-schild] > span {
+  background-color: #1f2937;
+}
+/* Высокая липкая шапка `shop`: запас прокрутки — по её измеренной высоте; на низком экране не липнет. */
+:root:has([data-sf-nav="shop"].sticky) {
+  scroll-padding-top: calc(var(--sf-head-h, 8.5rem) + 8px) !important;
+}
 /* Без JS стрелки и точки баннера портала не работают: `hidden` сильнее `flex`. */
 [data-slider-controls][hidden] {
   display: none;
@@ -875,6 +909,13 @@ input[type="datetime-local"] {
   outline: 2px solid var(--sf-primary, #4f46e5);
   outline-offset: 2px;
 }
+/* фокус отличим от выбранного: у выбранного свой контур перебивал контур браузера */
+[data-pick]:focus-visible {
+  outline: 3px solid #111827;
+  outline-offset: 5px;
+  box-shadow: 0 0 0 3px var(--sf-primary, #4f46e5);
+}
+.dark [data-pick]:focus-visible { outline-color: #f9fafb; }
 [data-pick][disabled] {
   opacity: 0.35;
   cursor: not-allowed;
@@ -1490,6 +1531,77 @@ input[type="datetime-local"] {
   }
 }
 
+/* FB-34 D3: каталог дизайна «Katalog» — фильтр сбоку без карточки, группы через линию; выбранное
+   тёмными фишками. Только каскад: разметка общая. */
+/* последняя из 3–4 плиток с цифрами — цвет выделения Look `katalog` (sitetemplates, "highlight") */
+[data-sf-look="katalog"] [data-product-facts] > li:nth-child(n + 3):last-child,
+[data-sf-look="katalog"] [data-product-facts] > li:nth-child(n + 3):last-child > * {
+  background-color: #d9f36b;
+  color: #111827;
+}
+[data-sf-look="katalog"] [data-active-filters] a.rounded-full {
+  background-color: #111827;
+  border-color: #111827;
+  color: #fff;
+  min-height: 36px;
+  padding-inline: 1rem 0.75rem;
+  font-weight: 600;
+}
+[data-sf-look="katalog"] [data-active-filters] a.rounded-full span[aria-hidden] {
+  color: inherit;
+}
+@media (min-width: 1024px) {
+  [data-sf-look="katalog"] [data-cat-layout="navigator"] {
+    grid-template-columns: 17rem minmax(0, 1fr);
+    column-gap: 2.75rem;
+  }
+  [data-sf-look="katalog"] [data-cat-side] [data-filter-panel] {
+    background: none;
+    box-shadow: none;
+    border-radius: 0;
+    padding: 0;
+    gap: 0;
+  }
+  /* фильтр длиннее экрана: не липнет и не прячет хвост в своей прокрутке */
+  [data-sf-look="katalog"] [data-cat-layout="navigator"] > [data-cat-side] {
+    position: static;
+  }
+  [data-sf-look="katalog"] [data-cat-side] [data-filter-panel] > :is(div, fieldset, label) {
+    border-top: 1px solid #e5e7eb;
+    padding-block: 1.1rem;
+  }
+  [data-sf-look="katalog"] [data-cat-side] [data-filter-panel] > div > label:first-child,
+  [data-sf-look="katalog"] [data-cat-side] [data-filter-panel] legend {
+    color: #111827;
+    font-size: 1rem;
+    font-weight: 700;
+    margin-bottom: 0.6rem;
+  }
+  [data-sf-look="katalog"] [data-cat-side] [data-filter-panel] fieldset legend {
+    float: left;
+    width: 100%;
+  }
+  [data-sf-look="katalog"] [data-cat-side] [data-filter-panel] legend + div {
+    clear: both;
+  }
+  [data-sf-look="katalog"] [data-cat-side] [data-filter-panel] button[type="submit"] {
+    min-height: 44px;
+    border-radius: 999px;
+    margin-top: 0.75rem;
+  }
+  .dark [data-sf-look="katalog"] [data-cat-side] [data-filter-panel] > div > label:first-child,
+  .dark [data-sf-look="katalog"] [data-cat-side] [data-filter-panel] legend {
+    color: #f3f4f6;
+  }
+  .dark [data-sf-look="katalog"] [data-cat-side] [data-filter-panel] > :is(div, fieldset, label) {
+    border-color: #374151;
+  }
+  /* фильтр уже виден сбоку — быстрые фильтры строки повторяли бы его */
+  [data-sf-look="katalog"] [data-cat-layout="navigator"] [data-quick-filters] {
+    display: none;
+  }
+}
+
 /* DL-21.2: «Navigator» обзорной страницы акций — та же двухколоночная схема из
    корня листинга; шапка страницы (h1/Kopfbild) — первый ребёнок, тянется на обе. */
 @media (min-width: 1024px) {
@@ -1801,6 +1913,15 @@ input[type="datetime-local"] {
   [data-chat-fab], [data-sf-presence] { display: inline-flex; }
   [data-chat-fab], [data-sf-presence] { margin: 0.75rem 1rem; }
 }
+/* FB-34 D2: шапка магазина на низком экране тоже отлипает. */
+@media (max-height: 480px) {
+  [data-sf-nav="shop"].sticky {
+    position: static;
+  }
+  :root:has([data-sf-nav="shop"].sticky) {
+    scroll-padding-top: 0 !important;
+  }
+}
 
 /* SP-1: «карта меню» колонками — пунктирная линия между колонками, как у книги. */
 @media (min-width: 768px) {
@@ -1907,7 +2028,7 @@ input[type="datetime-local"] {
   .ui-bwin-pv-toggle[aria-expanded="true"] svg { transform: rotate(90deg); }
   .ui-bwin-pv-area[hidden] { display: none; }
   /* FB-33 C3m ревью: узлы «Menü» с `hidden` и классом `flex` — утилита перебивает `[hidden]` */
-  [data-fold-tools][hidden], [data-bottom-preview][hidden] { display: none; }
+  [data-fold-tools][hidden], [data-bottom-preview][hidden], [data-pt-dot][hidden] { display: none; }
   .ui-bwin-pv-missing { margin: 0 0 0.5rem; border-radius: 0.5rem; background: #FFFBEB; color: #78350F; padding: 0.5rem 0.75rem; font-size: 0.875rem; }
   .ui-bwin-pv-missing[hidden] { display: none; }
   .ui-bwin-pv-stage { position: relative; height: min(360px, 38dvh); overflow: hidden; border: 1px solid #D1D5DB; border-radius: 0.75rem; background: #FFFFFF; }
@@ -2158,6 +2279,147 @@ section#termine, section[id^="land-"] { scroll-margin-top: 6rem; }
    накрывал её, оставляя обрезанную рамку. Есть кнопка — баннер начинается под ней. */
 main:has(> [data-cd-pause]:not([hidden])) .w-screen.-mt-6 {
   margin-top: 1rem;
+}
+
+/* FB-34 D8: товар и корзина дизайна «Katalog» (макеты 3 и 4). Разметка общая, где можно; свои куски —
+   templates/storefront/katalog/. */
+@media (min-width: 1024px) {
+  [data-sf-look="katalog"] [data-stu-area="detail"] > .grid:first-of-type {
+    grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+    column-gap: 3.5rem;
+  }
+}
+/* галерея: большое фото и остальные под ним по два; показанное сейчас внизу не повторяем */
+[data-sf-look="katalog"] [data-media-gallery] > div:has(> .js-media-zoom) {
+  flex-direction: column;
+  align-items: stretch;
+}
+[data-sf-look="katalog"] .js-media-zoom {
+  flex: none;
+  width: 100%;
+  aspect-ratio: 7 / 5;
+  border-radius: 26px;
+}
+[data-sf-look="katalog"] [data-media-thumbs] {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+  width: 100%;
+}
+[data-sf-look="katalog"] [data-media-thumbs] .js-media-thumb {
+  aspect-ratio: 6 / 5;
+  border-radius: 26px;
+}
+[data-sf-look="katalog"] [data-media-thumbs] > div:has(> .js-media-thumb.ring-2) {
+  display: none;
+}
+[data-sf-look="katalog"] #kaufen > h1 {
+  font-size: clamp(1.9rem, 1.2rem + 2.2vw, 3.1rem);
+  line-height: 1.08;
+}
+[data-sf-look="katalog"] #kaufen > p:first-child {
+  color: #4b5563;
+}
+[data-sf-look="katalog"] [data-kt-buy] .js-add-form {
+  margin-top: 1.25rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid #e5e7eb;
+}
+[data-sf-look="katalog"] [data-kt-buy] .js-add-form > button[type="submit"] {
+  flex: 1 1 100%;
+  min-height: 56px;
+  border-radius: 9999px;
+  font-size: 1.05rem;
+}
+[data-sf-look="katalog"] [data-kt-buy]:has([data-wish-btn]) .js-add-form > button[type="submit"] { margin-right: 4.25rem; }
+/* без формы корзины («Anfragen») сердечко — под кнопкой, а не поверх неё */
+[data-sf-look="katalog"] [data-kt-buy]:not(:has(.js-add-form)) :is([data-wish-btn], [data-wish-form]) { position: static; margin-top: 0.75rem; }
+[data-sf-look="katalog"] [data-kt-buy] [data-wish-btn] {
+  border: 1.5px solid #9ca3af;
+  box-shadow: none;
+}
+[data-kt-n][aria-pressed="true"] {
+  background-color: #111827;
+  border-color: #111827;
+  color: #fff;
+}
+.dark [data-kt-n][aria-pressed="true"] {
+  background-color: #f9fafb;
+  border-color: #f9fafb;
+  color: #111827;
+}
+[data-kt-own] > input {
+  height: 44px;
+  border-radius: 9999px;
+  text-align: center;
+}
+[data-sf-look="katalog"] .sf-swatch {
+  width: 2.75rem;
+  height: 2.75rem;
+  border-color: #6b7280;
+}
+.dark[data-sf-look="katalog"] .sf-swatch, .dark [data-sf-look="katalog"] .sf-swatch { border-color: #9ca3af; }
+.dark [data-sf-look="katalog"] [data-pick][aria-pressed="true"]:not(:focus-visible) { outline-color: #f9fafb; }
+/* «подходит к этому» — мелкие карточки: 6 в ряд у товара, 5 в корзине (§6.1) */
+@media (min-width: 1024px) {
+  [data-sf-look="katalog"] [data-related-strip] > div { width: calc((100% - 5rem) / 6); }
+  [data-sf-look="katalog"] [data-upsell-strip] > div { width: calc((100% - 4rem) / 5); }
+  [data-sf-look="katalog"] [data-sf-section="product_related"] > .grid { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 1rem; }
+  [data-sf-look="katalog"] [data-sf-section="upsell"] > .grid { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1rem; }
+}
+[data-sf-look="katalog"] :is([data-sf-section="product_related"], [data-sf-section="upsell"], [data-sf-section="product_recent"]) > h2 {
+  font-size: clamp(1.5rem, 1.2rem + 1.2vw, 2.25rem);
+}
+[data-sf-look="katalog"] [data-kt-own] { display: inline-flex; align-items: center; gap: 0.5rem; color: #4b5563; font-size: 0.875rem; }
+/* корзина: строки через линию, без карточки; итог — на сером */
+body[data-sf-look="katalog"] [data-sf-section="items"] {
+  background: transparent !important;
+  box-shadow: none;
+  border-radius: 0 !important;
+  border-top: 1px solid #e5e7eb;
+}
+[data-sf-look="katalog"] aside[data-sf-section="summary"] > div {
+  background-color: #f3f4f6 !important;
+  border-radius: 26px !important;
+  box-shadow: none;
+}
+.dark [data-sf-look="katalog"] aside[data-sf-section="summary"] > div { background-color: #1f2937 !important; }
+/* белый фон карточек из набора дизайна (`--sf-bg`) в тёмной теме прятал текст формы заказа */
+.dark body[data-sf-look="katalog"] .sf-card:not([data-sf-section="items"]) { background: #1f2937 !important; }
+.dark body[data-sf-look="katalog"] :is([data-sf-section="items"], .js-add-form) { border-top-color: #374151; }
+.dark body[data-sf-look="katalog"] :is(a.text-indigo-600, button.text-indigo-600, .sf-seg:has(:checked)) { color: #a5c9c5 !important; }
+.dark [data-sf-look="katalog"] :is(#kaufen > p:first-child, [data-kt-own]) { color: #cbd5e1; }
+.dark [data-sf-look="katalog"] [data-kt-row] .text-rose-700 { color: #fda4af; }
+[data-kt-act][aria-disabled="true"] { opacity: 0.4; }
+[data-sf-look="katalog"] [data-grand-total] {
+  font-size: 1.75rem;
+  line-height: 1.2;
+}
+[data-sf-look="katalog"] :is(button[form="checkout-form"]) {
+  border-radius: 9999px;
+  min-height: 56px;
+}
+[data-sf-look="katalog"] [data-quantity-tier] { white-space: nowrap; }
+@media (max-width: 1023px) {
+  [data-sf-look="katalog"] [data-sf-section="upsell"] > .grid > :nth-child(5):last-child { display: none; }
+}
+/* подвал — тёмный, колонками */
+[data-sf-look="katalog"] footer[data-sf-section="footer"] {
+  background-color: #0c2f2d;
+  border-color: #0c2f2d;
+  margin-top: 4rem;
+}
+[data-sf-look="katalog"] footer[data-sf-section="footer"] :is(p, a, span, div, summary, li, button, nav, details) {
+  color: #d9e4e2;
+  border-color: #2b4f4c;
+}
+[data-sf-look="katalog"] footer[data-sf-section="footer"] summary {
+  color: #fff;
+  font-size: 1.125rem;
+}
+[data-sf-look="katalog"] footer[data-sf-section="footer"] [data-sf-footer-inner] {
+  padding-top: 3.5rem;
+  padding-bottom: 2.5rem;
 }
 
 /* M21.10: разметка страниц сайта и правовых текстов (редактор «Seiten»). Только классы

@@ -19,7 +19,7 @@
   {% endfor %}
 {% endif %}
 
-{% if rows or combo_rows %}
+{% if storefront_look == 'katalog' %}{% include "storefront/katalog/_cart_script.html" %}{% endif %}{% if rows or combo_rows %}
 {% comment %}R4: прогресс-степпер C&C-воронки (Warenkorb → Versand → Bestätigt).
 Комбинированная страница корзина+оформление = шаг 1; подтверждение = шаг 3.{% endcomment %}
 {% funnel_steps "order" 1 %}
@@ -27,14 +27,14 @@
 <div class="lg:grid lg:grid-cols-3 lg:gap-6 lg:items-start">
   {# Левая колонка: позиции + форма оформления #}
   <div class="lg:col-span-2 space-y-4">
-    <div class="sf-card bg-white rounded-2xl shadow-sm divide-y divide-gray-100" data-sf-section="items">
-      {% for r in rows %}
+    <div class="sf-card bg-white rounded-2xl shadow-sm divide-y divide-gray-100" data-sf-section="items"{% if storefront_look == 'katalog' %} role="list"{% endif %}>
+      {% for r in rows %}{% if storefront_look == 'katalog' %}{% include "storefront/katalog/_cart_row.html" %}{% else %}
         <div class="flex items-center justify-between gap-3 px-4 py-2.5">
           <div class="min-w-0">
             <p class="font-medium truncate">{{ r.product }}{% if r.variant %} · {{ r.variant.label_localized }}{% endif %}</p>
             {% firstof r.variant.sku r.product.sku as artno %}{% if artno %}<p class="text-[11px] text-gray-500" data-artno>{% trans "Art.-Nr." %}: {{ artno }}</p>{% endif %}{% include "storefront/_menu_days_badge.html" with p=r.product %}
             {% if r.options %}<p class="text-xs text-gray-500">{% for o in r.options %}{{ o.label_localized }}{% if not forloop.last %}, {% endif %}{% endfor %}</p>{% endif %}
-            <p class="text-xs text-gray-500">{{ r.qty }}× {{ r.unit_price }} {{ currency|cursym }}{% if r.is_promo %} <span class="line-through">{{ r.base_unit_price }} {{ currency|cursym }}</span> <span class="text-rose-600 font-medium">{% trans "Aktion" %}</span>{% endif %}</p>
+            <p class="text-xs text-gray-500">{{ r.qty }}× {{ r.unit_price }} {{ currency|cursym }}{% if r.is_promo %} <span class="line-through">{{ r.base_unit_price }} {{ currency|cursym }}</span> <span class="text-rose-600 font-medium">{% trans "Aktion" %}</span>{% elif r.tier_label %} <span class="line-through">{{ r.base_unit_price }} {{ currency|cursym }}</span> <span class="text-rose-600 font-medium" data-quantity-tier>{{ r.tier_label }}</span>{% endif %}</p>
             {% if r.deal_promo %}<p class="text-xs text-rose-600 font-medium" data-quantity-deal>{% blocktrans with label=r.deal_promo.price_condition_label s=r.deal_savings|floatformat:2 c=currency|cursym %}Aktion {{ label }}: −{{ s }} {{ c }}{% endblocktrans %}</p>{% endif %}
           </div>
           <div class="flex items-center gap-3 shrink-0">
@@ -45,7 +45,7 @@
             </form>
           </div>
         </div>
-      {% endfor %}
+      {% endif %}{% endfor %}
       {% for cr in combo_rows %}
         <div class="flex items-center justify-between gap-3 px-4 py-2.5">
           <div class="min-w-0">
@@ -69,7 +69,7 @@
     {% if closed_sale and not quote_cart %}{% include "storefront/_sell_closed.html" %}{% endif %}
     <form id="checkout-form" data-sf-section="form" method="post" action="{% url 'storefront-checkout' %}" class="sf-card bg-white rounded-2xl shadow-sm p-5 space-y-4">
       {% csrf_token %}{% portal_attribution_fields %}
-      {% if promo_seen %}<input type="hidden" name="promo_seen" value="{{ promo_seen }}">{% endif %}
+      {% if promo_seen %}<input type="hidden" name="promo_seen" value="{{ promo_seen }}">{% endif %}{% if price_seen %}<input type="hidden" name="price_seen" value="{{ price_seen }}">{% endif %}
       <input type="text" name="website" tabindex="-1" autocomplete="off" class="hidden" aria-hidden="true">
       {% if checkout_req_count > 1 %}{% include "storefront/_required_legend.html" %}{% endif %}
 

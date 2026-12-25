@@ -13,7 +13,6 @@ import uuid
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
-from django.db import transaction
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.text import slugify
@@ -21,6 +20,7 @@ from django.utils.translation import gettext as _
 
 from apps.core.i18n_input import apply_i18n_overlay, extra_locales
 
+from . import scene
 from .models import Collection
 
 
@@ -116,22 +116,13 @@ def collections_view(request):
                 _save_members(request, collection.products, "products")
             messages.success(request, _("Collection saved."))
         elif action == "photo":  # M4-B: фото образа (лукбук) — добавить/удалить
-            from apps.catalog.images import apply_gallery_op
-
+            collection = get_object_or_404(Collection, pk=request.POST.get("collection"))
             try:
-                # Список — от строки под блокировкой: соседняя вкладка могла его изменить (33e2).
-                with transaction.atomic():
-                    collection = get_object_or_404(
-                        Collection.objects.select_for_update(), pk=request.POST.get("collection")
-                    )
-                    collection.images = apply_gallery_op(
-                        collection.images,
-                        op="remove" if request.POST.get("remove") else "add",
-                        image_id=request.POST.get("remove") or "",
-                        uploaded=request.FILES.get("photo"),
-                        folder="collections",
-                    )
-                    collection.save(update_fields=["images", "updated_at"])
+                scene.change_photos(
+                    collection,
+                    remove=request.POST.get("remove") or "",
+                    uploaded=request.FILES.get("photo"),
+                )
             except ValidationError as exc:
                 messages.error(request, "; ".join(exc.messages))
             else:

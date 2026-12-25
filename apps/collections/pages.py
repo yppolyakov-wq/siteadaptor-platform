@@ -11,7 +11,6 @@ from __future__ import annotations
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
-from django.db import transaction
 from django.db.models import Count, Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
@@ -22,6 +21,7 @@ from apps.core import drawer as drawer_mod
 from apps.core.i18n_input import apply_i18n_overlay, extra_locales, i18n_inputs_for
 from apps.core.owner_login import local_next
 
+from . import scene
 from .models import Collection
 from .views import _save_members, _shown_queryset, _unique_slug
 
@@ -90,7 +90,31 @@ def collection_new(request):
     return render(request, "collections/new.html", ctx)
 
 
-PAGE_ACTIONS = frozenset({"basis", "members", "photo", "toggle", "delete"})
+def _foreign_points(post, collection) -> bool:
+    """Прислана точка товара, которого в подборке нет (убрали в другой вкладке)."""
+    members = {str(pk) for pk in collection.products.values_list("pk", flat=True)}
+    return any(k[:2] == "x_" and v.strip() and k[2:] not in members for k, v in post.items())
+
+
+def _spots(collection, post=None, bad=()) -> dict | None:
+    """FB-34 D5: редактор точек — главное фото и товары подборки; None — ставить нечего.
+    `post` и `bad` — ввод с ошибкой: показываем введённое и помечаем неверные строки."""
+    photo = scene.photo_of(collection)
+    products = list(collection.products.filter(is_active=True).order_by("name"))
+    points = scene.points_of(photo) if photo else {}
+    products.sort(key=lambda p: str(p.pk) not in points)  # с точкой — первыми, как на витрине
+    if not photo or not photo.get("id") or not products:
+        return None
+    rows = []
+    for n, p in enumerate(products[: scene.MAX_POINTS], 1):
+        x, y = (f"{v:g}" for v in points[str(p.pk)]) if str(p.pk) in points else ("", "")
+        if post is not None:
+            x, y = post.get(f"x_{p.pk}", ""), post.get(f"y_{p.pk}", "")
+        rows.append({"p": p, "n": n, "x": x, "y": y, "bad": str(p.pk) in bad})
+    return {"photo": photo, "rows": rows, "more": len(products) > len(rows)}
+
+
+PAGE_ACTIONS = frozenset({"basis", "members", "photo", "points", "toggle", "delete"})
 
 
 @login_required
@@ -103,7 +127,7 @@ def collection_edit(request, pk):
         # Страница правит только СВОЮ подборку: чужой pk в POST — 404, не тихая правка.
         if action not in PAGE_ACTIONS or request.POST.get("collection") != str(collection.pk):
             raise Http404
-        tab = "basis"
+        tab, spots = "basis", None
         if action == "delete":
             collection.delete()
             messages.success(request, _("Collection deleted."))
@@ -138,33 +162,47 @@ def collection_edit(request, pk):
             if flags["has_catalog"] and request.POST.get("products_present"):
                 _save_members(request, collection.products, "products")
             messages.success(request, _("Collection saved."))
+        elif action == "points":
+            tab = "fotos"
+            if not flags["has_catalog"]:
+                raise Http404
+            points, bad = scene.parse_points(
+                request.POST, collection.products.values_list("pk", flat=True)
+            )
+            if bad:
+                spots = _spots(collection, request.POST, bad)
+                messages.error(request, _("Bitte je Punkt zwei Zahlen von 0 bis 100 angeben."))
+            elif len(points) > scene.MAX_POINTS or _foreign_points(request.POST, collection):
+                messages.error(
+                    request, _("Die Artikel der Kollektion haben sich geändert – bitte neu laden.")
+                )
+            elif not scene.save_points(collection, request.POST.get("image") or "", points):
+                raise Http404
+            else:
+                messages.success(request, _("Collection saved."))
         else:  # photo
-            from apps.catalog.images import apply_gallery_op
-
             tab = "fotos"
             try:
-                # Список — от строки под блокировкой: соседняя вкладка могла его изменить (33e2).
-                with transaction.atomic():
-                    collection = get_object_or_404(Collection.objects.select_for_update(), pk=pk)
-                    collection.images = apply_gallery_op(
-                        collection.images,
-                        op="remove" if request.POST.get("remove") else "add",
-                        image_id=request.POST.get("remove") or "",
-                        uploaded=request.FILES.get("photo"),
-                        folder="collections",
-                    )
-                    collection.save(update_fields=["images", "updated_at"])
+                scene.change_photos(
+                    collection,
+                    remove=request.POST.get("remove") or "",
+                    uploaded=request.FILES.get("photo"),
+                )
             except ValidationError as exc:
                 messages.error(request, "; ".join(exc.messages))
             else:
                 messages.success(request, _("Collection saved."))
-        return redirect(page_url(collection, tab))
+        if spots is None:  # ошибка точек: рисуем форму с введённым, иначе числа пропали бы
+            return redirect(page_url(collection, tab))
+    else:
+        tab, spots = request.GET.get("tab"), None
 
     tabs = tuple(t for t in TABS if t != "fotos" or flags["has_catalog"])
-    tab = request.GET.get("tab")
     if tab not in tabs:
         tab = tabs[0]
     groups = []
+    if tab == "fotos" and spots is None:
+        spots = _spots(collection)
     if tab == "inhalt":
         from django.apps import apps as django_apps
 
@@ -217,6 +255,7 @@ def collection_edit(request, pk):
             "tabs": tabs,
             "active_tab": tab,
             "groups": groups,
+            "spots": spots,
             "i18n_inputs": i18n_inputs_for(collection, tenant, fields=("name",)),
             "extra_locales": extra_locales(tenant),
             **flags,

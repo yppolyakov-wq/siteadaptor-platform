@@ -383,6 +383,7 @@ NOT_NONCE_GUARDS = {
     "apps/finance/tests/test_b2_7c_manual_credit.py": "`credit_nonce` формы — защита от повтора, не CSP",
     "apps/jobs/tests/test_fb33_s21c1_rueckruf.py": "nonce подписанного токена заявки, не CSP",
     "apps/promotions/tests/test_fb31p3_promo_golden.py": "эталон снимает nonce перед сравнением",
+    "apps/orders/tests/test_fb34_delivery_date.py": "пустой csp_nonce в рендере партиала, не сторож",
     "apps/publishing/tests/test_oauth.py": "OAuth state nonce, не CSP",
 }
 NONCE_SOURCES = (

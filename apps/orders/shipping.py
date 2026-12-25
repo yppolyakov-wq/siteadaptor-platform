@@ -204,6 +204,51 @@ def label(method: ShippingMethod) -> str:
     return str(method.get_kind_display())
 
 
+def _eur_short(cents: int) -> str:
+    """«3,90», но «60» без копеек — сумма внутри фразы."""
+    return f"{cents // 100}" if cents % 100 == 0 else f"{cents / 100:.2f}".replace(".", ",")
+
+
+def _has_bulky() -> bool:
+    from apps.catalog.models import Product
+
+    return Product.objects.filter(is_active=True, bulky=True).exists()
+
+
+def headline(tenant) -> dict:
+    """Факты для строки над шапкой: {shipping: {fee, from, free} | None, pickup: адрес}.
+
+    Только то, что верно для ЛЮБОГО заказа (UWG § 5). «Versand» — это посылка: курьер возит лишь
+    по своему району, его цену строка не называет. Цена по весу и зонам — тоже нет. Есть условие
+    (минимальная сумма, предел веса или длины, громоздкий товар) — «ab» и без «kostenlos»."""
+    active = methods(tenant)
+    send = [m for m in active if m.kind == ShippingMethod.KIND_CARRIER]
+    ship = None
+    if send and all(m.pricing == ShippingMethod.PRICING_FLAT and not m.zones for m in send):
+        fees = {int(m.fee_cents or 0) for m in send}
+        lowest = min(fees)
+        limited = any(m.min_order_cents or m.max_weight_g or m.max_length_cm for m in send)
+        limited = limited or (not all(m.bulky_ok for m in send) and _has_bulky())
+        uncertain = limited or len(fees) > 1
+        free = 0 if limited or len(send) > 1 or not lowest else int(send[0].free_from_cents or 0)
+        if lowest or not uncertain:
+            ship = {
+                "fee": _eur_short(lowest) if lowest else "",
+                "from": uncertain,
+                "free": _eur_short(free) if free else "",
+            }
+    pickup = next((m for m in active if m.kind == ShippingMethod.KIND_PICKUP), None)
+    address = ""
+    if pickup is not None:
+        places = [p for p in pickup.locations or [] if isinstance(p, dict) and p.get("name")]
+        if len(places) == 1:
+            address = places[0].get("address") or ""
+        elif not places:
+            address = tenant.address or ""
+    lines = [" ".join(line.split()).rstrip(",") for line in address.splitlines()]
+    return {"shipping": ship, "pickup": ", ".join(line for line in lines if line)}
+
+
 def _zone(zones, plz: str):
     """Зона с самым длинным совпавшим PLZ-префиксом (как `services._zone_for_plz`)."""
     from .services import _plz_prefixes  # лениво: services позже позовёт этот модуль

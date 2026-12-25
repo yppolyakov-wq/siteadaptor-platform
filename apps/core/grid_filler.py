@@ -129,6 +129,20 @@ _RESOLVERS = {
 }
 
 
+#: FB-34 D3: дизайны, у которых в сетке каталога стоит плитка помощи; меньше товаров — не ставим.
+HELP_LOOKS = ("katalog",)
+HELP_MIN_ITEMS = 6
+
+
+def help_tile(look, tenant, plain=True):
+    """Плитка «Fragen? Wir helfen gern.» внутри сетки: заявка, если модуль включён, иначе контакты.
+    `plain` — первая страница без фильтров: в отобранном списке она мешала бы сравнивать.
+    Порог `HELP_MIN_ITEMS` проверяет страница: число товаров известно после выборки."""
+    if look not in HELP_LOOKS or not plain:
+        return None
+    return _anfrage(tenant) or _contact(tenant)
+
+
 def filler_for(kind, tenant, exclude=()):
     """Первая подходящая подсказка для страницы `kind`; `exclude` — ключи, которые на
     этой странице не нужны (напр. "catalog" на самом каталоге)."""

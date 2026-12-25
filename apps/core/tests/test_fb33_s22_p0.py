@@ -497,12 +497,12 @@ def test_22d_reduced_motion_block_and_finite_ping():
 
 
 SMALL_LINKS = (
-    ("storefront/_fulfillment_choice.html", 72),
-    ("storefront/lookbook.html", 34),
+    ("storefront/_fulfillment_choice.html", 75),
+    ("storefront/lookbook.html", 35),
     ("storefront/wishlist.html", 30),
     ("storefront/wishlist.html", 76),
     ("storefront/menu/_panel_columns.html", 15),
-    ("storefront/products.html", 145),
+    ("storefront/products.html", 147),
     ("storefront/finder.html", 43),
     ("storefront/termin_manage.html", 32),
     ("storefront/booking_index.html", 39),

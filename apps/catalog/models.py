@@ -345,6 +345,12 @@ class Product(SoftDeleteMixin, I18nMixin, OwnStructureMixin):
     care = models.CharField(max_length=255, blank=True)
     material_i18n = models.JSONField(default=dict, blank=True)
     care_i18n = models.JSONField(default=dict, blank=True)
+    # FB-34 D4: цифры о товаре плитками — строка «Wert | Erklärung» (как таблица размеров
+    # категории); переводы — тем же оверлеем. `db_default` — строки старых контейнеров.
+    facts = models.TextField(blank=True, default="", db_default="")
+    facts_i18n = models.JSONField(default=dict, db_default={}, blank=True)
+    # FB-34 D6: скидка от количества — [{"n": 4, "pct": 10}]; читать через `quantity_price.tiers`.
+    quantity_discounts = models.JSONField(default=list, db_default=[], blank=True)
 
     metadata = models.JSONField(default=dict, blank=True)
 
@@ -556,6 +562,65 @@ class Product(SoftDeleteMixin, I18nMixin, OwnStructureMixin):
         """Минимальная цена среди активных вариантов («ab X €») или base_price."""
         prices = [v.price_value for v in self.active_variants]
         return min(prices) if prices else self.base_price
+
+    #: FB-34 D4: сколько плиток с цифрами показывает страница товара
+    FACTS_MAX = 4
+
+    @property
+    def fact_tiles(self) -> list[dict]:
+        """[{value, text}] из `facts` на языке витрины; строка без «|» — одно значение."""
+        tiles = []
+        for line in (resolve_overlay(self.facts, self.facts_i18n) or "").splitlines():
+            value, _sep, text = line.partition("|")
+            if value.strip():
+                tiles.append({"value": value.strip(), "text": text.strip()})
+        return tiles[: self.FACTS_MAX]
+
+    @property
+    def quantity_offers(self) -> list[dict]:
+        """FB-34 D6: ступени для страницы товара — [{label, price}]; у разных цен вариантов
+        цены штуки нет: какая подойдёт, решает выбор."""
+        from . import quantity_price
+        from .pricing import grundpreis
+
+        promo_price = getattr(self, "promo_price", None)  # навешивает `attach_promos`
+        out = []
+        for tier in quantity_price.tiers(self):
+            price = quantity_price.reduced(self.base_price, tier)
+            if promo_price is not None and price >= Decimal(str(promo_price)):
+                continue  # идущая акция выгоднее — корзина посчитает её
+            varied = self.has_variants
+            out.append(
+                {
+                    "label": quantity_price.label(tier),
+                    "price": None if varied else price,
+                    # цена за кг/л от сниженной цены — как у акции (PAngV)
+                    "grundpreis": None
+                    if varied
+                    else grundpreis(price, self.unit, self.content_amount),
+                }
+            )
+        return out
+
+    @property
+    def price_varies(self) -> bool:
+        """Цены активных вариантов разные — тогда у цены стоит «ab», у одинаковых его нет."""
+        return len({v.price_value for v in self.active_variants}) > 1
+
+    @property
+    def card_colors(self) -> list[dict]:
+        """FB-34 D2: цвета вариантов для кружков на карточке — [{name, hex}] без повторов.
+
+        Только цвета из словаря `option_styles` (угадывать нельзя); варианты — из предзагрузки."""
+        from .option_styles import color_hex
+
+        out, seen = [], set()
+        for v in self.active_variants:
+            hexa, key = color_hex(v.color), (v.color or "").strip().lower()
+            if hexa and key not in seen:
+                seen.add(key)
+                out.append({"name": v.color_localized, "hex": hexa})
+        return out
 
     @property
     def stock_value(self):

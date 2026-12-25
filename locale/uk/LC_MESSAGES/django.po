@@ -42156,6 +42156,263 @@ msgstr[1] "%(n)s товари"
 msgstr[2] "%(n)s товарів"
 msgstr[3] "%(n)s товарів"
 
+#: templates/storefront/_header_info.html
+msgid "Versand kostenlos"
+msgstr "Доставка безкоштовна"
+
+#: templates/storefront/_header_info.html
+#, python-format
+msgid "Versand %(fee)s €, ab %(free)s € kostenlos"
+msgstr "Доставка %(fee)s €, від %(free)s € безкоштовно"
+
+#: templates/storefront/_header_info.html
+#, python-format
+msgid "Versand ab %(fee)s €"
+msgstr "Доставка від %(fee)s €"
+
+#: templates/storefront/_header_info.html
+#, python-format
+msgid "Versand %(fee)s €"
+msgstr "Доставка %(fee)s €"
+
+#: templates/storefront/_header_info.html
+#, python-format
+msgid "Abholung im Laden: %(address)s"
+msgstr "Самовивіз із магазину: %(address)s"
+
+#: templates/storefront/_header_search.html
+msgid "Suche im Sortiment"
+msgstr "Пошук серед товарів"
+
+#: templates/storefront/_header_search.html
+msgid "Wonach suchen Sie?"
+msgstr "Що ви шукаєте?"
+
+#: templates/tenant/site_menu.html
+msgid "Suche groß"
+msgstr "Великий пошук"
+
+#: apps/tenants/sitetemplates.py
+msgid "Für viel Auswahl: große Suche, ruhige Karten, runde Formen."
+msgstr "Для великого вибору: великий пошук, спокійні картки, м’які форми."
+
+#: apps/core/card_forms.py
+msgid "Rundes Foto ohne Rahmen, Plus-Knopf, Farben und Bewertung."
+msgstr "Заокруглене фото без рамки, кнопка «плюс», кольори та оцінка."
+
+#: apps/tenants/sitetemplates.py
+msgid "Suche → Beliebt → Kategorien → Angebote"
+msgstr "Пошук → Популярне → Категорії → Акції"
+
+#: apps/tenants/siteconfig.py
+msgid "Banner: Foto mit Kacheln"
+msgstr "Банер: фото з плитками"
+
+#: apps/tenants/siteconfig.py
+msgid "Symbol links"
+msgstr "Значок ліворуч"
+
+#: apps/tenants/siteconfig.py
+msgid "Schild auf Foto"
+msgstr "Підпис на фото"
+
+#: apps/catalog/forms.py
+msgid "Zahlen zum Produkt"
+msgstr "Цифри про товар"
+
+#: apps/catalog/forms.py
+msgid "Eine Zeile je Kachel: „320 ml | genug für einen großen Kaffee“. Höchstens vier. Leer = keine Kacheln."
+msgstr "Один рядок — одна плитка: «320 ml | вистачить на велику каву». Не більше чотирьох. Порожньо — плиток немає."
+
+#: apps/catalog/forms.py
+msgid "Höchstens vier Zeilen."
+msgstr "Не більше чотирьох рядків."
+
+#: templates/storefront/products.html
+msgid "Alle Filter löschen"
+msgstr "Скинути всі фільтри"
+
+#: apps/collections
+msgid "Foto mit Punkten"
+msgstr "Фото з точками"
+
+#: apps/collections
+msgid "Punkte auf dem Foto"
+msgstr "Точки на фото"
+
+#: apps/collections
+msgid "Artikel wählen und auf das Foto tippen – oder die Lage in Prozent eintragen. Leer = kein Punkt. Auf der Website: Block „Liste“ mit dieser Kollektion, Ausgabe „Foto mit Punkten“."
+msgstr "Виберіть товар і натисніть на фото — або впишіть місце у відсотках. Порожньо — точки немає. На сайті: блок «Список» із цією добіркою, вивід «Фото з точками»."
+
+#: apps/collections
+msgid "von links, Prozent"
+msgstr "зліва, відсотки"
+
+#: apps/collections
+msgid "von oben, Prozent"
+msgstr "зверху, відсотки"
+
+#: apps/collections
+msgid "Es werden höchstens acht Artikel gezeigt."
+msgstr "Показується не більше восьми товарів."
+
+#: apps/collections
+msgid "Nicht alle Artikel sind gerade erhältlich — bitte einzeln wählen."
+msgstr "Зараз доступні не всі товари — виберіть їх окремо."
+
+#: apps/collections
+#, python-format
+msgid "Alles zusammen · %(sum)s %(cur)s"
+msgstr "Усе разом · %(sum)s %(cur)s"
+
+#: apps/collections
+msgid "Bitte je Punkt zwei Zahlen von 0 bis 100 angeben."
+msgstr "Вкажіть для кожної точки два числа від 0 до 100."
+
+#: apps/collections
+msgid "Die Artikel der Kollektion haben sich geändert – bitte neu laden."
+msgstr "Товари добірки змінилися — оновіть сторінку."
+
+#: apps/catalog/forms.py
+msgid "Je Zeile: Zahl, Strich, kurzer Text – höchstens 120 Zeichen."
+msgstr "У рядку: число, риска, короткий текст — не більше 120 знаків."
+
+#: apps/catalog/forms.py
+msgid "Mengenrabatt"
+msgstr "Знижка від кількості"
+
+#: apps/catalog/forms.py
+msgid "Je Zeile: Stückzahl, Strich, Rabatt in Prozent – z. B. „4 | 10“ heißt: ab 4 Stück 10 Prozent. Varianten zählen zusammen. Läuft eine Aktion, gilt der bessere Preis."
+msgstr "У рядку: кількість, риска, знижка у відсотках — «4 | 10» означає 10 відсотків від 4 штук. Варіанти рахуються разом. Якщо триває акція, діє краща ціна."
+
+#: apps/catalog/forms.py
+msgid "Bitte je Zeile „Stückzahl | Prozent“ angeben: ab 2 Stück, höchstens drei Zeilen, der Rabatt steigt mit der Menge."
+msgstr "Вкажіть у рядку «кількість | відсоток»: від 2 штук, не більше трьох рядків, знижка зростає з кількістю."
+
+#: apps/orders
+msgid "Lieferdatum anzeigen"
+msgstr "Показувати дату доставки"
+
+#: apps/orders
+msgid "Mit Tagen sieht der Kunde ein Datum statt der Lieferzeit. Gezählt wird Montag bis Freitag ohne Feiertage und Ihre Schließtage. Leer = kein Datum."
+msgstr "Якщо дні вказано, покупець бачить дату замість строку. Рахуються понеділок–п’ятниця без свят і ваших вихідних. Порожньо — дати немає."
+
+#: apps/orders
+msgid "Unterwegs von (Werktage)"
+msgstr "У дорозі від (робочих днів)"
+
+#: apps/orders
+msgid "bis (Werktage)"
+msgstr "до (робочих днів)"
+
+#: apps/orders
+msgid "Packen (Werktage)"
+msgstr "Пакування (робочих днів)"
+
+#: apps/orders
+msgid "Bis zu dieser Uhrzeit bestellt = am selben Tag bearbeitet"
+msgstr "Замовлення до цієї години — у роботу того ж дня"
+
+#: apps/orders
+msgid "Bundesland des Versands (für Feiertage)"
+msgstr "Земля відправлення (для свят)"
+
+#: apps/orders
+msgid "nicht angegeben – alle Feiertage zählen"
+msgstr "не вказано — враховуються всі свята"
+
+#: apps/orders
+msgid "Bei Vorkasse beginnt die Lieferzeit mit dem Zahlungseingang."
+msgstr "За передоплати строк доставки відраховується від надходження грошей."
+
+#: apps/orders
+#, python-format
+msgid "Liefertage: bitte ganze Zahlen von 0 bis %(max)s."
+msgstr "Дні доставки: цілі числа від 0 до %(max)s."
+
+#: apps/orders
+msgid "Liefertage: bitte „von“ und „bis“ angeben."
+msgstr "Дні доставки: вкажіть і «від», і «до»."
+
+#: apps/orders
+msgid "Liefertage: „von“ darf nicht größer als „bis“ sein."
+msgstr "Дні доставки: «від» не може бути більше за «до»."
+
+#: apps/orders
+msgid "Ein Paket ist mindestens einen Werktag unterwegs."
+msgstr "Посилка в дорозі щонайменше один робочий день."
+
+#: apps/orders
+msgid "Uhrzeit bitte als 14:00 angeben."
+msgstr "Вкажіть час у вигляді 14:00."
+
+#: apps/orders
+#, python-format
+msgid "%(days)s nach Zahlungseingang"
+msgstr "%(days)s після надходження оплати"
+
+#: apps/orders/delivery_date.py
+#, python-format
+msgid "%(d)s Werktag (Mo–Fr)"
+msgid_plural "%(d)s Werktage (Mo–Fr)"
+msgstr[0] "%(d)s робочий день (пн–пт)"
+msgstr[1] "%(d)s робочі дні (пн–пт)"
+msgstr[2] "%(d)s робочих днів (пн–пт)"
+msgstr[3] "%(d)s робочих днів (пн–пт)"
+
+#: apps/orders
+msgid "Der Preis hat sich geändert – bitte prüfen Sie den Warenkorb."
+msgstr "Ціна змінилася — перевірте кошик."
+
+#: apps/orders
+#, python-format
+msgid "„%(item)s“: Der Mengenrabatt passt nicht mehr zur Stückzahl, der Preis blieb gleich. Zum Neuberechnen Position entfernen und neu hinzufügen."
+msgstr "«%(item)s»: знижка від кількості більше не відповідає числу штук, ціна лишилася. Щоб перерахувати, видаліть позицію й додайте знову."
+
+msgid "nach Zahlungseingang, nicht vor %(day)s"
+msgstr "після надходження оплати, не раніше %(day)s"
+
+msgid "Der Gutschein gilt nicht mehr – bitte prüfen Sie die neue Summe."
+msgstr "Промокод більше не діє – перевірте, будь ласка, нову суму."
+
+msgid "Andere Menge"
+msgstr "Інша кількість"
+
+msgid "Brotkrümel"
+msgstr "Шлях до сторінки"
+
+msgid "Gut zu wissen"
+msgstr "Корисно знати"
+
+msgid "Maße"
+msgstr "Розміри"
+
+msgid "Material & Pflege"
+msgstr "Матеріал і догляд"
+
+msgid "Versand & Rückgabe"
+msgstr "Доставка і повернення"
+
+#, python-format
+msgid "Mehr: %(name)s"
+msgstr "Більше: %(name)s"
+
+#, python-format
+msgid "Weniger: %(name)s"
+msgstr "Менше: %(name)s"
+
+#, python-format
+msgid "statt einzeln %(p)s %(c)s"
+msgstr "замість %(p)s %(c)s окремо"
+
+#, python-format
+msgid "%(n)s Stück im Laden"
+msgid_plural "%(n)s Stück im Laden"
+msgstr[0] "%(n)s шт. у магазині"
+msgstr[1] "%(n)s шт. у магазині"
+msgstr[2] "%(n)s шт. у магазині"
+msgstr[3] "%(n)s шт. у магазині"
+
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"
 msgstr "fb33-stack-anchor-s34"

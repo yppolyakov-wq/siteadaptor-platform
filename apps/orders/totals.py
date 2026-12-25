@@ -47,16 +47,19 @@ def order_totals(order, *, small_business=False) -> dict:
     list_items = sum((i.list_total for i in items), Decimal("0"))
     # Скидки акций — по КАМПАНИИ (в заказе их может быть несколько): ключ =
     # снимок названия, чтобы переименование кампании не переписало документ.
-    promo_by_label: dict[str, Decimal] = {}
+    # Скидка товара от количества (FB-34 D6) — отдельным ключом: без слова «Aktion».
+    promo_by_label: dict[tuple, Decimal] = {}
     for item in items:
         amount = item.discount_total
         if amount <= 0:
             continue
-        label = item.promo_name
-        promo_by_label[label] = promo_by_label.get(label, Decimal("0")) + amount
+        key = (item.promo_name, item.is_quantity_discount)
+        promo_by_label[key] = promo_by_label.get(key, Decimal("0")) + amount
     promo_rows = [
-        {"label": label, "amount": _q(amount)}
-        for label, amount in sorted(promo_by_label.items(), key=lambda kv: (-kv[1], kv[0]))
+        {"label": label, "amount": _q(amount), "quantity": quantity}
+        for (label, quantity), amount in sorted(
+            promo_by_label.items(), key=lambda kv: (-kv[1], kv[0])
+        )
     ]
     discount = Decimal(order.discount_cents) / 100
     shipping = Decimal(order.shipping_cents) / 100 if order.is_delivery else Decimal("0")

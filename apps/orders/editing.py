@@ -180,29 +180,62 @@ def _vat_kwargs(product, vat_rate):
     return {}
 
 
-def _active_promo_for(product, variant, qty):
-    """Р-8 (решение владельца): кабинетное «Position hinzufügen» продаёт по
-    ДЕЙСТВУЮЩЕЙ акции и двигает её лимит — как корзина (SF-4b). Раньше владелец
-    добавлял позицию по листовой цене, и лимит кампании не списывался: заказ
-    из кабинета и заказ с сайта расходились в деньгах и в остатке акции.
+def tier_mismatch(order, changed) -> list[str]:
+    """FB-34 D6: товары, чья скидка от количества не соответствует нынешнему числу штук.
+    ``changed`` — pk товаров, у которых владелец изменил количество: остальные строки верны
+    как проданы (ступень могли завести позже, подарок и предложение — без скидки).
 
-    Возвращает (промо-цена, акция) либо (None, None): нет акции, вариант со своей
-    ценой, исчерпанный лимит — продаём по листовой, а не роняем форму владельца.
+    Цена стоящей строки — снимок, правка количества её не меняет; владелец должен узнать."""
+    from apps.catalog import quantity_price
+    from apps.orders.services import _tier_label
+
+    items = [i for i in order.items.select_related("product") if i.product_id in changed]
+    out = []
+    for i in items:
+        if i.promotion_id or (i.list_price is not None and not i.is_quantity_discount):
+            continue
+        tier = quantity_price.tier_for(i.product, _units_of(order, i.product))
+        had = i.promo_label if i.is_quantity_discount else ""
+        if had != (_tier_label(tier) if tier else "") and i.title_snapshot not in out:
+            out.append(i.title_snapshot)
+    return out
+
+
+def _units_of(order, product) -> int:
+    """Купленные штуки товара в заказе; подарок в пороге скидки не участвует, как и в корзине."""
+    from apps.promotions.gifts import is_gift
+
+    rows = order.items.filter(product=product).select_related("promotion")
+    return sum(i.returnable_qty for i in rows if not (i.promotion and is_gift(i.promotion)))
+
+
+def _active_price_for(order, product, variant, qty):
+    """Р-8 (решение владельца): кабинетное «Position hinzufügen» продаёт по
+    ДЕЙСТВУЮЩЕЙ акции и двигает её лимит — как корзина (SF-4b). FB-34 D6: и по скидке
+    товара от количества — штуки, уже стоящие в заказе, считаются; цены прежних строк
+    остаются снимком. Действует выгоднейшая из них; акции с условием («2. Stück −50 %»)
+    кабинет, как и раньше, не применяет — их разбивка строки правкой не поддержана.
+
+    Возвращает (цена, акция, подпись скидки) либо (None, None, ""): скидки нет, вариант со
+    своей ценой, исчерпанный лимит — продаём по листовой, а не роняем форму владельца.
     """
-    if product is None:
-        return None, None
-    from apps.promotions.price_layer import claim_units, product_promo_map, promo_line_price
+    from apps.orders.services import _promo_title, _tier_label
+    from apps.promotions.line_price import line_price
+    from apps.promotions.price_layer import claim_units, product_promo_map
     from apps.promotions.services import OutOfStock
 
+    units = qty + _units_of(order, product)
     promo = product_promo_map({product.pk}).get(product.pk)
-    price = promo_line_price(promo, product, variant)
-    if price is None:
-        return None, None
-    try:
-        claim_units(promo, qty)
-    except OutOfStock:
-        return None, None
-    return Decimal(str(price)), promo
+    ln = line_price(product, variant, qty, units=units, promo=promo)
+    if ln.promo is not None:
+        try:
+            claim_units(ln.promo, qty)
+        except OutOfStock:
+            ln = line_price(product, variant, qty, units=units)
+    if ln.promo is None and ln.tier is None:
+        return None, None, ""
+    label = _tier_label(ln.tier) if ln.tier else _promo_title(ln.promo)
+    return ln.parts[0][1], ln.promo, label
 
 
 # ВНИМАНИЕ: декоратор относится к `add_item`. Хелпер, вставленный между
@@ -230,14 +263,14 @@ def add_item(
     _require_editable(order, tenant)
     qty = max(int(qty), 1)
     list_price = None
-    promo = None
+    promo, promo_label = None, ""
     if product is not None:
         base = variant.price_value if variant is not None else product.base_price
         price = Decimal(str(unit_price)) if unit_price is not None else Decimal(str(base))
         # Р-8: своя цена владельца сильнее акции (осознанный ввод); без неё —
         # действующая акция и её лимит (SH-22 снимок листовой цены).
         if unit_price is None:
-            promo_price, promo = _active_promo_for(product, variant, qty)
+            promo_price, promo, promo_label = _active_price_for(order, product, variant, qty)
             if promo_price is not None:
                 list_price, price = price, promo_price
         label = variant.label if variant is not None else ""
@@ -248,8 +281,6 @@ def add_item(
             raise ValueError("free line needs title and price")
         price, label, name, sku = Decimal(str(unit_price)), "", title, ""
     _move_stock(product=product, variant=variant, delta=-qty, order=order, title=name)
-    from apps.orders.services import _promo_title
-
     OrderItem.objects.create(
         order=order,
         product=product,
@@ -273,7 +304,7 @@ def add_item(
         # заказа и правка количества возвращают лимит кампании (SF-4b).
         list_price=list_price,
         promotion=promo,
-        promo_label=_promo_title(promo),
+        promo_label=promo_label,
         modifiers=([{"promo": str(promo.pk), "label": "Aktion"}] if promo is not None else []),
     )
     return recalc_total(order)

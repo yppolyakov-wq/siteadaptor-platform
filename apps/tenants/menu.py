@@ -721,8 +721,10 @@ def _resolve(tenant, node: dict, depth: int = 1, *, actions: bool = False, panel
         out["desc"] = node["desc"]
     if node["type"] == "action":
         out["action"] = node["target"]
-    if panel and node["type"] == "category":
-        out["slug"] = node["target"]
+    if panel:
+        out["kind"] = node["type"]
+        if node["type"] == "category":
+            out["slug"] = node["target"]
     if depth == 1:
         out["layout"] = node.get("layout") or ("tiles" if out["has_images"] else "list")
     return out
@@ -810,9 +812,19 @@ def mark_current(items: list[dict], full_path: str) -> list[dict]:
     ]
 
 
-def panel_row(items: list[dict]) -> list[dict]:
-    """Строка разделов: первые `PANEL_ROW_MAX`; текущий раздел в ней всегда."""
-    row = items[:PANEL_ROW_MAX]
+#: FB-34 D1: у вида `shop` строка разделов во всю ширину — лишнее прячет скрипт панели.
+SHOP_ROW_MAX = 10
+
+
+def is_category_menu(items: list[dict]) -> bool:
+    """Меню состоит в основном из категорий — кнопка зовётся «Kategorien», а не «Menü»."""
+    n = sum(1 for i in items if i.get("kind") == "category")
+    return n >= 3 and n * 2 > len(items)
+
+
+def panel_row(items: list[dict], limit: int = PANEL_ROW_MAX) -> list[dict]:
+    """Строка разделов: первые `limit`; текущий раздел в ней всегда."""
+    row = items[:limit]
     current = next((i for i in items if i.get("current")), None)
     if current is not None and current not in row:
         row = [*row[:-1], current]

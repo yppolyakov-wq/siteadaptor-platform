@@ -115,6 +115,9 @@ main-колонка + правая колонка «Preis & Bestand»/«Kategori
         <p class="text-sm font-medium">{% trans "Marke & Zustand" %}</p>
         {% for field in form %}{% if field.name == 'brand' or field.name == 'condition' or field.name == 'condition_note' %}{% include "catalog/_pf_field.html" %}{% endif %}{% endfor %}
       </div>
+      <div class="border-t border-gray-100 pt-3" data-facts-field>
+        {% for field in form %}{% if field.name == 'facts' %}{% include "catalog/_pf_field.html" %}{% endif %}{% endfor %}
+      </div>
       {% comment %}FB-33 M6c4 (§9.3), M6c4.1 (решение 32): строка «Seite im Shop» внизу «Basics», как у услуги, номера и события (только у сохранённого товара, Y-21); структуру форма не пишет.{% endcomment %}
       {% if page_row %}{% include "tenant/_object_page_row.html" with row=page_row %}{% endif %}
     </div>
@@ -425,6 +428,7 @@ main-колонка + правая колонка «Preis & Bestand»/«Kategori
         {# O-1: UVP — Streichpreis gegen die Herstellerempfehlung (Outlet). #}
         {# KA-12 WR-3: UVP — не у гастро (кроме уже заполненного); поле в DOM (W0). #}
         <div{% if not show_retail_fields and not form.instance.list_price %} class="hidden"{% endif %} data-list-price>{% for field in form %}{% if field.name == 'list_price' %}{% include "catalog/_pf_field.html" %}{% endif %}{% endfor %}</div>
+        {% for field in form %}{% if field.name == 'quantity_rules' %}{% include "catalog/_pf_field.html" %}{% endif %}{% endfor %}
         <div class="grid grid-cols-2 gap-3">
           {% for field in form %}{% if field.name == 'stock_quantity' or field.name == 'reorder_point' %}{% include "catalog/_pf_field.html" %}{% endif %}{% endfor %}
         </div>

@@ -15,9 +15,13 @@ from apps.core.archetypes import FOOD_BUSINESS_TYPES
 from apps.core.form_fields import MoneyField, SharedFieldsMixin
 from apps.core.i18n_input import DynamicI18nFormMixin, OverlayI18nFormMixin
 
+from . import quantity_price
 from .food import ADDITIVES, ALLERGENS, COURSES, DIETS
 from .models import Category, Product
 from .option_styles import VARIANT_STYLES
+
+#: FB-34 D4: длина строки плитки «Zahlen zum Produkt».
+FACT_LINE_MAX = 120
 
 
 class CategoryForm(OverlayI18nFormMixin, DynamicI18nFormMixin, forms.ModelForm):
@@ -254,7 +258,7 @@ def _drop_dead_category_host(old_slug: str, new_slug: str) -> bool:
 
 
 class ProductForm(SharedFieldsMixin, OverlayI18nFormMixin, DynamicI18nFormMixin, forms.ModelForm):
-    overlay_i18n_fields = ("material", "care", "condition_note")  # E9.10
+    overlay_i18n_fields = ("material", "care", "condition_note", "facts")  # E9.10
     SHARED_FIELDS = ("stock_quantity",)  # FB-33 33h2: остаток пишут ещё продажи и склад
     # SR-2 (фидбэк владельца 2026-08-24): «если нет категории — добавить прямо
     # с карточки товара». Не модельное поле: создаётся при Save и назначается.
@@ -288,6 +292,17 @@ class ProductForm(SharedFieldsMixin, OverlayI18nFormMixin, DynamicI18nFormMixin,
         choices=ADDITIVES,
         required=False,
         widget=forms.CheckboxSelectMultiple,
+    )
+    # FB-34 D6: скидка от количества — строка на ступень («4 | 10»), хранится списком.
+    quantity_rules = forms.CharField(
+        label=_("Mengenrabatt"),
+        required=False,
+        max_length=60,
+        widget=forms.Textarea(attrs={"rows": 2, "placeholder": "4 | 10"}),
+        help_text=_(
+            "Je Zeile: Stückzahl, Strich, Rabatt in Prozent – z. B. „4 | 10“ heißt: ab 4 Stück "
+            "10 Prozent. Varianten zählen zusammen. Läuft eine Aktion, gilt der bessere Preis."
+        ),
     )
     # SH-4: ставка НДС — выбор из трёх законных ставок DACH, а не свободное число
     # (опечатка «1,9» стоила бы владельцу неверного счёта). Модельное поле
@@ -350,6 +365,7 @@ class ProductForm(SharedFieldsMixin, OverlayI18nFormMixin, DynamicI18nFormMixin,
             "ingredients",
             "material",
             "care",
+            "facts",
             "course",
             # O-1 (Outlet/B-Ware): состояние, описание дефекта, марка, UVP.
             "condition",
@@ -385,6 +401,7 @@ class ProductForm(SharedFieldsMixin, OverlayI18nFormMixin, DynamicI18nFormMixin,
             # M1 Boutique: Textilkennzeichnung (EU 1007/2011) + Pflegehinweise.
             "material": _("Material / Zusammensetzung"),
             "care": _("Pflegehinweise"),
+            "facts": _("Zahlen zum Produkt"),
             "gtin": _("EAN / GTIN (barcode)"),
             "badge": _("Badge"),
             "variant_style": _("How to show the options"),
@@ -427,6 +444,10 @@ class ProductForm(SharedFieldsMixin, OverlayI18nFormMixin, DynamicI18nFormMixin,
                 "5 % Elasthan“ — Pflichtangabe bei Kleidung."
             ),
             "care": _("z. B. „30 °C Schonwäsche, nicht trocknergeeignet“ — optional."),
+            "facts": _(
+                "Eine Zeile je Kachel: „320 ml | genug für einen großen Kaffee“. "
+                "Höchstens vier. Leer = keine Kacheln."
+            ),
             # O-1: § 476 Abs. 2 BGB — bekannter Mangel MUSS benannt werden.
             "condition": _("Nur für Outlet-, Retouren- und Restposten-Ware. Leer = Neuware."),
             "condition_note": _(
@@ -448,6 +469,9 @@ class ProductForm(SharedFieldsMixin, OverlayI18nFormMixin, DynamicI18nFormMixin,
 
     def __init__(self, *args, tenant=None, **kwargs):
         super().__init__(*args, **kwargs)
+        self.initial.setdefault(
+            "quantity_rules", quantity_price.to_text(self.instance.quantity_discounts)
+        )
         # живые категории в выпадашке
         self.fields["category"].queryset = Category.objects.all()
         # E9.5: штрихкод — цифровая клавиатура на телефоне (поле остаётся текстом:
@@ -559,6 +583,7 @@ class ProductForm(SharedFieldsMixin, OverlayI18nFormMixin, DynamicI18nFormMixin,
                 "ingredients",
                 "material",
                 "care",
+                "facts",
                 "brand",
                 "condition",
                 "condition_note",
@@ -570,6 +595,31 @@ class ProductForm(SharedFieldsMixin, OverlayI18nFormMixin, DynamicI18nFormMixin,
                 "card_style",
             ]
         )
+
+    def _check_facts(self, cleaned):
+        """FB-34 D4: не больше `Product.FACTS_MAX` строк — лишние страница бы молча не показала.
+
+        Ошибка перевода — у основного поля: поле перевода скрыто, пока его язык не выбран."""
+        for name in ["facts", *getattr(self.fields.get("facts"), "i18n_siblings", [])]:
+            rows = [r.strip() for r in (cleaned.get(name) or "").splitlines() if r.strip()]
+            cleaned[name] = "\n".join(rows)
+            loc = name.removeprefix("facts").strip("_").upper()
+            if len(rows) > Product.FACTS_MAX:
+                self.add_error("facts", _("Höchstens vier Zeilen.") + (f" ({loc})" if loc else ""))
+            elif any(not r.partition("|")[0].strip() or len(r) > FACT_LINE_MAX for r in rows):
+                text = _("Je Zeile: Zahl, Strich, kurzer Text – höchstens 120 Zeichen.")
+                self.add_error("facts", text + (f" ({loc})" if loc else ""))
+
+    def clean_quantity_rules(self):
+        rules = quantity_price.parse(self.cleaned_data.get("quantity_rules"))
+        if rules is None:
+            raise forms.ValidationError(
+                _(
+                    "Bitte je Zeile „Stückzahl | Prozent“ angeben: ab 2 Stück, höchstens drei "
+                    "Zeilen, der Rabatt steigt mit der Menge."
+                )
+            )
+        return rules
 
     def clean_vat_rate(self):
         """Пустое поле = не менять: ставка остаётся у товара (или дефолт 19 %)."""
@@ -590,6 +640,7 @@ class ProductForm(SharedFieldsMixin, OverlayI18nFormMixin, DynamicI18nFormMixin,
                 "content_amount",
                 _("Bitte die Menge angeben (z. B. 250 bei 250 g) – sonst fehlt der Grundpreis."),
             )
+        self._check_facts(cleaned)
         return cleaned
 
     def clean_base_price(self):
@@ -647,6 +698,8 @@ class ProductForm(SharedFieldsMixin, OverlayI18nFormMixin, DynamicI18nFormMixin,
         product.additives = self.cleaned_data.get("additives", [])
         product.diets = self.cleaned_data.get("diets", [])
         # KA-12 GA-9: сентинел — форма без поля (мастер, импорт) не стирает расписание.
+        if "quantity_rules" in self.data:  # форма без поля (мастер, импорт) правило не стирает
+            product.quantity_discounts = self.cleaned_data.get("quantity_rules") or []
         if "weekdays_present" in self.data:
             days = sorted({int(d) for d in self.cleaned_data.get("available_weekdays") or []})
             product.available_weekdays = days if len(days) < 7 else []

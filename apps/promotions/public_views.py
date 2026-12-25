@@ -1495,6 +1495,10 @@ def _quick_filters(facets: dict, sort: str, only_sale: bool) -> dict:
     }
 
 
+#: Дизайны, где подразделы каталога — фишки с фото, а не список в колонке.
+_PHOTO_CHIP_LOOKS = ("katalog",)
+
+
 def _facet_pills(facets: dict, chips: dict, badge_chips) -> list:
     """Пилюли активных фильтров: [{label, qs}], где `qs` — carry БЕЗ этого значения.
 
@@ -1512,6 +1516,7 @@ def _facet_pills(facets: dict, chips: dict, badge_chips) -> list:
     labels = {
         "diet": {c["code"]: c["label"] for c in chips.get("diet_chips", [])},
         "badge": dict(badge_chips or []),
+        "kollektion": {c["slug"]: c["label"] for c in chips.get("collection_chips", [])},
     }
     pills = []
     for key in ("groesse", "farbe"):
@@ -1529,6 +1534,12 @@ def _facet_pills(facets: dict, chips: dict, badge_chips) -> list:
         value = facets.get(key)
         if value:
             pills.append({"label": labels.get(key, {}).get(value, value), "qs": drop(key)})
+    if facets.get("zustand"):
+        names = {c["value"]: c["label"] for c in chips.get("condition_chips", [])}
+        value = facets["zustand"]
+        pills.append({"label": names.get(value, value), "qs": drop("zustand")})
+    if facets.get("marke"):
+        pills.append({"label": facets["marke"], "qs": drop("marke")})
     if facets.get("nur_verfuegbar"):
         pills.append({"label": _("Only available"), "qs": drop("nur_verfuegbar")})
     if facets.get("sale"):
@@ -1539,9 +1550,13 @@ def _facet_pills(facets: dict, chips: dict, badge_chips) -> list:
         from_label = _("from")
         pills.append({"label": f"{from_label} {facets['bewertung']} ★", "qs": drop("bewertung")})
     if facets.get("preis_von") or facets.get("preis_bis"):
-        lo, hi = facets.get("preis_von") or "0", facets.get("preis_bis") or "∞"
+        lo, hi = facets.get("preis_von"), facets.get("preis_bis")
+        if lo and hi:
+            label = f"{lo}–{hi} €"
+        else:
+            label = f"{_('from')} {lo} €" if lo else _("bis %(p)s €") % {"p": hi}
         rest = dict(facets, preis_von="", preis_bis="")
-        pills.append({"label": f"{lo}–{hi} €", "qs": _carry_qs(rest)})
+        pills.append({"label": label, "qs": _carry_qs(rest)})
     return pills
 
 
@@ -2049,8 +2064,40 @@ def product_list(request, slug=None):
     if sort not in _sort_keys:
         sort = "newest"
     _field, _desc = _sort_keys[sort]
+    any_facet_active = bool(
+        diet
+        or badge
+        or price_min is not None
+        or price_max is not None
+        or only_available
+        or herkunft
+        or groesse
+        or farbe
+        or optionen
+        or only_sale
+        or only_heute
+        or kollektion
+        or bewertung
+        or zustand
+        or marke
+        or q
+    )
+    # FB-34 D3: плитка помощи занимает место товара — страница на один товар короче,
+    # иначе последний ряд кончался бы обрывком.
+    look = (cfg.get("design") or {}).get("look", "")
+    help_tile = grid_filler.help_tile(
+        look, request.tenant, plain=not any_facet_active and not request.GET.get("cursor")
+    )
+    if str(cfg["catalog_layout"]["preset"]).startswith("preisliste"):
+        help_tile, page_limit = None, PRICE_LIST_LIMIT
+    else:
+        page_limit = cfg["catalog_layout"].get("page_size") or (
+            20 if cfg["catalog_layout"]["cols"] == 5 else 24
+        )
     # DL-11: размер страницы кратен колонкам десктопа И планшета (24 делится на
     # 2/3/4/6; при 5 колонках — 20), иначе каждая страница кончалась бы обрывком.
+    if page_limit - 1 < grid_filler.HELP_MIN_ITEMS:
+        help_tile = None  # на короткой странице плитки не будет — место у товара не отнимаем
     page = paginate(
         products,
         order_field=_field,
@@ -2062,16 +2109,11 @@ def product_list(request, slug=None):
         # сам (колонки «Seite 1–2 von N»); серверная страница по 24 давала второй пейджер
         # поверх него, и первая страница меню показывала только последние добавленные
         # блюда одной категории. Прайс-вид получает всё меню целиком (с потолком).
-        limit=(
-            PRICE_LIST_LIMIT
-            if str(cfg["catalog_layout"]["preset"]).startswith("preisliste")
-            else (
-                cfg["catalog_layout"].get("page_size")
-                or (20 if cfg["catalog_layout"]["cols"] == 5 else 24)
-            )
-        ),
+        limit=page_limit - bool(help_tile),
         cursor=request.GET.get("cursor"),
     )
+    if len(page.items) < grid_filler.HELP_MIN_ITEMS:
+        help_tile = None
     # A1/A2: рейтинг ★ на карточке каталога — bulk-агрегат по видимой странице (без N+1
     # и без GROUP BY на keyset-запросе): один запрос на pk текущей страницы, навешиваем
     # review_avg/review_count атрибутами на инстансы (page.items — материализованный список).
@@ -2094,24 +2136,6 @@ def product_list(request, slug=None):
     # странице каталога без выбранной категории (чтобы не дублировать при пагинации/фильтре).
     from apps.catalog.combos import active_combos
 
-    any_facet_active = bool(
-        diet
-        or badge
-        or price_min is not None
-        or price_max is not None
-        or only_available
-        or herkunft
-        or groesse
-        or farbe
-        or optionen
-        or only_sale
-        or only_heute
-        or kollektion
-        or bewertung
-        or zustand
-        or marke
-        or q
-    )
     has_combos = orders_active(request.tenant) and active_combos().exists()
     combos_teaser = (
         list(active_combos()[:3])
@@ -2201,6 +2225,10 @@ def product_list(request, slug=None):
         )
         if v
     ]
+    # FB-34 D3: у дизайна «Katalog» подразделы — фишками с фото под заголовком (в колонке
+    # остаётся только фильтр), а в сетке — плитка помощи.
+    chip_look = look in _PHOTO_CHIP_LOOKS and cat_style == "navigator"
+    photo_chips = list(subcategories if path_mode else categories) if chip_look else []
     from apps.core import banners as _banners
 
     _root_header_photo = cfg.get("hero_image") or _banners.first_image(cfg)
@@ -2263,6 +2291,15 @@ def product_list(request, slug=None):
             "subcats_hidden": cat_style in ("regale", "tabs", "navigator", "kompakt"),
             # DL-20: боковая колонка «Navigator» — фасеты и структура рядом с товарами.
             "category_side_nav": cat_style == "navigator",
+            "photo_chips": photo_chips,
+            # заголовок — только имя раздела, и у раздела без подразделов тоже
+            "name_only_head": chip_look and category is not None,
+            "clear_qs": _carry_qs({"ansicht": ansicht, "preview": request.GET.get("preview")}),
+            "help_tile": help_tile,
+            "catalog_cells": len(page.items) + bool(help_tile),
+            "side_nav_entries": []
+            if photo_chips
+            else _cat_views.entries(subcategories if path_mode else categories),
             # DL-21.1: корень — те же композиции над корневыми направлениями.
             "root_list_hidden": (
                 not path_mode and cat_style in ("regale", "tabs", "navigator", "kompakt")
@@ -2421,6 +2458,31 @@ def product_list(request, slug=None):
     )
 
 
+#: «Passt dazu» дизайна «Katalog»: столько карточек в ряду (макет 3).
+_RELATED_ROW = 6
+
+
+def _fill_related(product, related, limit=_RELATED_ROW) -> list:
+    """FB-34 D8: своей полки не хватает на ряд — добираем из соседних полок того же раздела."""
+    from apps.catalog.facets import branch_ids
+    from apps.catalog.models import Product
+
+    row = min(_RELATED_ROW, limit)  # «Höchstens» владельца сильнее ширины ряда
+    related = list(related)
+    parent = product.category.parent
+    if len(related) >= row or parent is None:
+        return related
+    from .price_layer import attach_promos
+
+    more = (
+        Product.objects.filter(is_active=True, category__in=branch_ids(parent.slug))
+        .select_related("category")
+        .exclude(pk__in=[product.pk, *(p.pk for p in related)])
+        .order_by("-is_featured", "-created_at")[: row - len(related)]
+    )
+    return related + list(attach_promos(more))
+
+
 def product_detail(request, pk=None, pslug=None, cslug=None):
     from apps.catalog.models import Product
 
@@ -2478,6 +2540,8 @@ def product_detail(request, pk=None, pslug=None, cslug=None):
         if product.category_id
         else []
     )
+    if (_cfg.get("design") or {}).get("look") == "katalog" and product.category_id:
+        related = _fill_related(product, related, limit)
     related_grid = siteconfig.grid_class_string(related_layout)
     # DL-16.6 (D4): «Automatisch» — похожих больше, чем колонок ряда → лента
     # [data-sf-slider]; в пределах ряда — сетка. «Slider» (scroll) отдаёт ленту движок
@@ -3205,6 +3269,7 @@ def promotion_purchase(request, pk):
         messages.error(request, refused)
         return render(request, "storefront/promotion_detail.html", ctx)
 
+    pay_kwargs = _promo_payment_kwargs(request, shipping=choice.method)
     try:
         order = promo_services.purchase(
             promo,
@@ -3218,11 +3283,13 @@ def promotion_purchase(request, pk):
             fulfillment="delivery" if choice.delivery else "pickup",
             shipping_cents=choice.shipping_cents,
             shipping_address=choice.shipping_address,
-            shipping_snapshot=choice.snapshot,  # SHP-2
+            shipping_snapshot=delivery_choice.snapshot_for(
+                choice, pay_kwargs["payment_method"], tenant
+            ),
             # SH-23d: покупка по акции получила способ оплаты и тип покупателя —
             # раньше заказ по акции всегда шёл «payment_method=пусто» и ни Stripe,
             # ни Vorkasse, ни счёт юрлицу к ней не применялись.
-            **_promo_payment_kwargs(request, shipping=choice.method),
+            **pay_kwargs,
             pickup_slot=slot,
             pickup_capacity=slot_capacity,
             channel="storefront",  # AIS W4-5d: гейт готовности кассы

@@ -31,7 +31,7 @@ LB-3: `id="lb-<id блока>"` — цель чипа Sprungleiste страни�
 {% load sellable_ui %}{% list_block block as lb %}
 {% if lb.items %}
 <section{% if block_id %} id="lb-{{ block_id }}"{% endif %} class="my-8 scroll-mt-28" data-sf-list="{{ lb.source }}"{% if lb.type %} data-sf-promo-type="{{ lb.type }}"{% endif %}>
-  <div>
+  {% if lb.scene %}{% include "storefront/_scene.html" with scene=lb.scene heading=block.title text=block.intro more_n=lb.total more_url=lb.scene_more %}{% else %}<div>
     <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 mb-4">
       <h2 class="text-xl md:text-2xl font-bold">{{ lb.label }}</h2>
       {% if lb.price_list %}{% include "storefront/_price_view_toggle.html" with pl_style=lb.style plv_key="lb-"|add:block_id %}{% endif %}
@@ -73,7 +73,7 @@ LB-3: `id="lb-<id блока>"` — цель чипа Sprungleiste страни�
       {% endfor %}
     </div>
     {% endif %}
-  </div>
+  </div>{% endif %}
 </section>
 {% elif is_preview %}
 <section class="my-8" data-sf-list="{{ lb.source }}">

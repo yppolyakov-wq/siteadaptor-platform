@@ -20,6 +20,7 @@ Sperrgut) — честный текст, а не обещание самовыв
     <p class="flex flex-wrap items-center gap-x-2 text-sm font-medium text-gray-700 rounded-lg bg-gray-50 border border-gray-200 px-3 py-2">
       {% if o.kind == "pickup" %}<span aria-hidden="true">🛍</span> {% trans "Pickup in store" %}{% if request.tenant.address %} <span class="font-normal text-gray-500">· {{ request.tenant.address }}</span>{% endif %}{% else %}<span aria-hidden="true">{% if o.kind == "courier" %}🚚{% else %}📦{% endif %}</span> {{ o.label }}{% if o.time %} <span class="font-normal text-gray-500">· {{ o.time }}</span>{% endif %} <span class="font-normal text-gray-500">· {% if o.fee_cents %}{{ o.fee_text }} €{% else %}{% trans "free" %}{% endif %}{% if o.free_cents %} · {% blocktrans with f=o.free_text %}free from {{ f }} €{% endblocktrans %}{% endif %}</span>{% endif %}
     </p>
+    {% if ship_vorkasse_note %}<p class="text-xs text-gray-600 mt-1" data-ship-date-note>{% trans "Bei Vorkasse beginnt die Lieferzeit mit dem Zahlungseingang." %}</p>{% endif %}
   {% endwith %}
 {% else %}
   <fieldset>
@@ -33,6 +34,8 @@ Sperrgut) — честный текст, а не обещание самовыв
         </label>
       {% endfor %}
     </div>
+    {% if shipping_options|length == 2 %}{% for o in shipping_options %}{% if o.dated and o.time %}<p class="text-sm text-gray-700 mt-2" data-ship-date>{% trans "Lieferung" %}: <strong class="font-semibold">{{ o.time }}</strong></p>{% endif %}{% endfor %}{% endif %}
+    {% if ship_vorkasse_note %}<p class="text-xs text-gray-600 mt-1" data-ship-date-note>{% trans "Bei Vorkasse beginnt die Lieferzeit mit dem Zahlungseingang." %}</p>{% endif %}
     {% if shipping_options|length == 2 and delivery_fee_eur %}<p id="ship-fee-note" class="text-xs text-gray-500 mt-1">{% blocktrans with f=delivery_fee_eur %}Delivery {{ f }} €{% endblocktrans %}{% if delivery_free_cents %} · {% blocktrans with f=delivery_free_eur %}free from {{ f }} €{% endblocktrans %}{% endif %}{% if delivery_min_cents %} · {% blocktrans with m=delivery_min_eur %}min. {{ m }} €{% endblocktrans %}{% endif %}</p>{% endif %}
   </fieldset>
 {% endif %}

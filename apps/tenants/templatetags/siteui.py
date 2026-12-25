@@ -4,7 +4,9 @@ import logging
 import re
 
 from django import template
+from django.db import transaction
 from django.template.loader import render_to_string
+from django.urls import NoReverseMatch, reverse
 from django.utils.safestring import mark_safe
 from django.utils.translation import get_language
 from django.utils.translation import gettext as _
@@ -292,6 +294,167 @@ def hero_bento(context):
     out["brand_cols"] = 3 if n == 0 else (2 if n == 1 else 1)
     out["last_wide"] = n == 3
     return out
+
+
+def _mosaik_product() -> dict | None:
+    """Плитка товара: популярный с фото, иначе самый новый; цена — та же, что в карточке."""
+    from apps.catalog.models import Product
+    from apps.promotions.price_layer import attach_promos
+
+    rows = Product.objects.filter(is_active=True).select_related("category")
+    # фото — в JSON: берём небольшой запас свежих и выбираем первый с картинкой
+    p = next(
+        (
+            x
+            for x in rows.order_by("-is_featured", "-created_at")[:12]
+            if (x.primary_image or {}).get("url") and not x.price_on_request and x.in_stock
+        ),
+        None,
+    )
+    if p is None:
+        return None
+    attach_promos([p], with_lowest=False)
+    promo = p.promo_price is not None
+    price = p.promo_price if promo else (p.price_from if p.has_variants else p.base_price)
+    # базовая цена (PAngV) — от той цены, что показана
+    base = None if p.has_variants else (p.promo.grundpreis if promo else p.grundpreis)
+    return {
+        "obj": p,
+        "url": p.get_absolute_url(),
+        "image": p.primary_image["url"],
+        "price": price,
+        "from": p.has_variants and p.price_varies,
+        "base": base,
+    }
+
+
+def _mosaik_deal() -> dict | None:
+    deal = deal_of_day()
+    if deal is None:
+        return None
+    # процент объявляем только от законной цены сравнения (§ 11 PAngV) — как карточка акции
+    # и вместе с ценой за 30 дней; скрытую скидку (mystery) не раскрываем
+    shown = deal.has_discount and deal.discount_style != "mystery"
+    pct = deal.discount_percent_display if shown else None
+    return {
+        "obj": deal,
+        "title": deal.title_text,
+        "lowest": deal.lowest_30d_display if pct else None,
+        "url": reverse("storefront-promotion", args=[deal.pk]),
+        "percent": f"−{pct} %" if pct else "",
+    }
+
+
+def _mosaik_category() -> dict | None:
+    from apps.catalog.models import Category
+    from apps.catalog.wegweiser import branch_counts
+
+    tops = Category.objects.filter(is_active=True, parent__isnull=True).order_by(
+        "sort_order", "slug"
+    )
+    cat = next((c for c in tops[:12] if c.tile_image_url), None)
+    if cat is None:
+        return None
+    return {
+        "obj": cat,
+        "url": reverse("storefront-category", args=[cat.slug]),
+        "image": cat.tile_image_url,
+        "count": branch_counts().get(cat.slug, 0),
+    }
+
+
+def _mosaik_combo() -> dict | None:
+    from apps.catalog.models import Combo
+
+    rows = Combo.objects.filter(is_active=True, price__gt=0).order_by("sort_order", "name")
+    combo = next((c for c in rows[:12] if c.primary_image_url), None)
+    if combo is None:
+        return None
+    return {
+        "obj": combo,
+        "title": combo.name_localized(),
+        "url": reverse("storefront-combo", args=[combo.pk]),
+        "image": combo.primary_image_url,
+        "price": combo.price,
+        "per_person": combo.price_per_person,
+    }
+
+
+#: Плитки мозаики по порядку: вид → модуль, без которого её нет.
+_MOSAIK_TILES = (
+    ("product", "catalog"),
+    ("deal", "promotions"),
+    ("category", "catalog"),
+    ("combo", "orders"),
+)
+#: Ширина плиток (из 5 колонок справа от заголовка) по их числу: 4 — два ряда 3+2 / 2+3.
+_MOSAIK_SPANS = {
+    1: ("col-span-2 lg:col-span-5 lg:row-span-2",),
+    2: ("lg:col-span-5",) * 2,
+    3: ("lg:col-span-3", "lg:col-span-2", "col-span-2 lg:col-span-5"),
+    4: ("lg:col-span-3", "lg:col-span-2", "lg:col-span-2", "lg:col-span-3"),
+}
+#: Плитка акции там, где у Look нет своего выделения: белая слилась бы с белой страницей.
+_MOSAIK_HIGHLIGHT = "#fde68a"
+
+
+@register.inclusion_tag("storefront/sections/_hero_mosaik.html", takes_context=True)
+def hero_mosaik(context):
+    """FB-34 D3: первый экран «Mosaik» — фото с заголовком и до четырёх плиток из данных.
+    Сбой одной плитки не роняет главную: она выпадает, причина — в журнале."""
+    from apps.core import colors, modules
+    from apps.tenants import sitetemplates
+
+    request = context.get("request")
+    tenant = getattr(request, "tenant", None) or context.get("tenant")
+    site, lead = context.get("site") or {}, context.get("lead") or {}
+    tiles = []
+    # ссылка на функцию — при вызове: сборка плиток видна тестам и правится в одном месте
+    makers = {
+        "product": _mosaik_product,
+        "deal": _mosaik_deal,
+        "category": _mosaik_category,
+        "combo": _mosaik_combo,
+    }
+    for kind, module in _MOSAIK_TILES:
+        if tenant is None or not modules.is_module_active(tenant, module):
+            continue
+        try:
+            with transaction.atomic():
+                tile = makers[kind]()
+        except Exception:
+            logger.warning("mosaik: плитка %s не собралась", kind, exc_info=True)
+            continue
+        if tile:
+            tiles.append({"kind": kind, **tile})
+    for tile, span in zip(tiles, _MOSAIK_SPANS.get(len(tiles), ()), strict=True):
+        tile["span"] = span
+    family = sitetemplates.get_look_family((site.get("design") or {}).get("look")) or {}
+    highlight = family.get("highlight") or _MOSAIK_HIGHLIGHT
+    primary = context.get("primary_item")
+    # ссылка баннера — только со своей подписью (правило `_hero_cta.html`)
+    cta_url = (lead.get("href") or "") if lead.get("button_label") else ""
+    landing = (
+        primary.get("landing") if isinstance(primary, dict) else getattr(primary, "landing", "")
+    )
+    if not cta_url and landing:
+        try:
+            cta_url = reverse(landing)
+        except NoReverseMatch:
+            cta_url = ""
+    label = primary.get("label") if isinstance(primary, dict) else getattr(primary, "label", "")
+    cta_label = lead.get("button_label") or label
+    return {
+        "request": request,  # inclusion_tag рендерит свой контекст
+        "shop_name": getattr(tenant, "name", ""),
+        "lead": lead,
+        "photo": lead.get("image"),
+        "tiles": tiles,
+        "cta_url": cta_url if cta_label else "",
+        "cta_label": cta_label,
+        "highlight": highlight,
+        "highlight_ink": colors.ink_on(highlight),
+    }
 
 
 @register.inclusion_tag("storefront/_funnel_steps.html")
@@ -1231,6 +1394,19 @@ def sf_grid_attrs(layout=None, cols="", tail="", count=0, default_tail="spread",
     )
 
 
+#: Сколько подборок показывать фишками над товарами главной (дизайн «Katalog»).
+HOME_CHIPS = 6
+
+
+@register.simple_tag
+def home_collection_chips() -> list:
+    """FB-34 D3: подборки с активными товарами — ссылками в каталог (`?kollektion=`)."""
+    from apps.catalog.models import Product
+    from apps.core.facets import collection_chips
+
+    return collection_chips("products", Product.objects.filter(is_active=True))[:HOME_CHIPS]
+
+
 @register.simple_tag(name="sf_slider_attrs")
 def sf_slider_attrs(layout=None):
     """LAY-7b: параметры слайдера для ГОТОВОЙ flex-ленты (не сетки).
@@ -1934,3 +2110,137 @@ def confirmation_after(context):
     ctx = {"cp_parts": parts, "cp_next": nxt, "cp_recommend": rec, "site": site}
     ctx["is_preview"] = bool(context.get("is_preview"))
     return mark_safe(render_to_string("storefront/_confirmation_after.html", ctx, request=request))
+
+
+@register.simple_tag(takes_context=True)
+def delivery_soonest(context, product=None) -> str:
+    """FB-34 D7: ближайшая дата доставки для полосы у кнопки покупки ("" — дни не заданы)."""
+    from apps.orders import delivery_date
+
+    tenant = getattr(context.get("request"), "tenant", None)
+    return delivery_date.soonest(tenant, product=product or None) if tenant else ""
+
+
+#: FB-34 D8: фишки «Menge» дизайна «Katalog»; сюда же встают пороги скидки товара.
+_QTY_CHIPS = (1, 2, 4, 6)
+
+
+@register.simple_tag
+def qty_chips(product) -> list[int]:
+    from apps.catalog import quantity_price
+
+    steps = set(_QTY_CHIPS) | {t["n"] for t in quantity_price.tiers(product)}
+    left = None if product.has_variants else product.stock_quantity
+    return [n for n in sorted(steps) if left is None or n <= left][:6]
+
+
+@register.simple_tag(takes_context=True)
+def buy_facts(context, product) -> list[dict]:
+    """FB-34 D8: строки серого блока у кнопки — [{icon, strong, text}] только из данных бизнеса."""
+    from django.utils.translation import gettext as _
+    from django.utils.translation import ngettext
+
+    from apps.orders import delivery_date, shipping
+    from apps.orders.models import ShippingMethod
+
+    tenant = getattr(context.get("request"), "tenant", None)
+    if tenant is None or not context.get("storefront_orders_enabled"):
+        return []
+    out = []
+    sells = product.in_stock and product.primary_action != "request"
+    if tenant.delivery_enabled and sells:
+        when = delivery_date.soonest(tenant, product=product)
+        out.append({"icon": "shipping", "strong": f"{_('Lieferung')} {when}".strip(), "text": ""})
+    if sells and any(m.kind == ShippingMethod.KIND_PICKUP for m in shipping.methods(tenant)):
+        left = None if product.has_variants else product.stock_quantity
+        text = ngettext("%(n)s Stück im Laden", "%(n)s Stück im Laden", left or 0) % {"n": left}
+        strong = _("Heute abholen") if _pickup_today(tenant, product) else _("Abholung im Laden")
+        row = {"icon": "local", "strong": strong, "text": text if left else ""}
+        if "instore" not in (context.get("product_detail_hidden") or ()):
+            row["address"] = tenant.address
+            row["hours"] = tenant.opening_hours_localized()
+        out.append(row)
+    for row in tenant.site_config.get("usp_bar") or []:
+        if isinstance(row, dict) and row.get("icon") == "returns":
+            out.append({"icon": "returns", "strong": _usp_text(tenant, row), "text": ""})
+            break
+    return out
+
+
+def _pickup_today(tenant, product) -> bool:
+    """«Heute abholen» — только если чекаут и правда даст забрать сегодня: блюдо в меню дня, у
+    бизнеса с окнами самовывоза осталось окно на сегодня, без окон — сейчас открыто."""
+    from django.utils import timezone
+
+    from apps.orders import pickup_slots
+
+    if not product.is_on_menu_today:
+        return False
+    if pickup_slots.config(tenant):
+        return any(d == timezone.localdate() for d, _w in pickup_slots.slots_for(tenant))
+    return bool((tenant.open_status() or {}).get("open"))
+
+
+def _usp_text(tenant, row) -> str:
+    """Подпись пункта «Rückgabe» полосы обещаний на языке посетителя."""
+    from django.utils.translation import get_language
+
+    from apps.tenants import siteconfig
+
+    rows = tenant.site_config["usp_bar"]
+    shown = siteconfig.localize(tenant.site_config, get_language()).get("usp_bar") or rows
+    index = rows.index(row)
+    return (shown[index] if index < len(shown) else row).get("label") or row.get("label", "")
+
+
+def _sellable_now(product) -> bool:
+    return product.deleted_at is None and product.in_stock and product.primary_action != "request"
+
+
+@register.simple_tag
+def combo_with(product):
+    """FB-34 D8: первый набор с этим товаром — {combo, names, single} или None. `single` — цена
+    тех же товаров по отдельности; считаем, только если состав твёрдый и так правда дешевле."""
+    from apps.catalog.models import Combo
+    from apps.promotions.price_layer import attach_promos
+
+    combo = (
+        Combo.objects.filter(
+            is_active=True,
+            free_pool=False,
+            price_per_person=False,
+            groups__is_active=True,
+            groups__options__is_active=True,
+            groups__options__product=product,
+        )
+        .prefetch_related("groups__options__product")
+        .distinct()
+        .order_by("sort_order", "pk")
+        .first()
+    )
+    if combo is None:
+        return None
+    parts, fixed = [], True
+    for group in combo.groups_active:
+        wanted = [o for o in group.options.all() if o.is_active]
+        options = [o for o in group.options_active if _sellable_now(o.product)]
+        if not options or (group.included and len(options) < len(wanted)):
+            return None  # набор в таком составе не купить — не обещаем его
+        fixed = fixed and group.included and not any(o.product.price_varies for o in options)
+        parts += [o.product for o in options]
+    # «statt einzeln» — нынешняя цена штуки (идущая акция учтена), а не обычная
+    shown = attach_promos(parts) if fixed else []
+    single = sum((p.price_from if p.promo_price is None else p.promo_price) for p in shown)
+    return {
+        "combo": combo,
+        "names": [str(p) for p in parts if p.pk != product.pk],
+        "single": single if single and single > combo.price else None,
+    }
+
+
+@register.simple_tag
+def product_story(product) -> str:
+    """FB-34 D8: последнее фото товара для «Gut zu wissen», если их несколько. Поля «Länge/Breite/
+    Höhe» сюда нельзя: это габариты посылки, а не товара."""
+    images = [i.get("url") if isinstance(i, dict) else i for i in product.images or []]
+    return images[-1] if len(images) > 1 else ""

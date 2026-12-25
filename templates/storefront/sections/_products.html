@@ -20,6 +20,10 @@
   </div>
   {% section_intro site 'products' as si %}
   {% if si or is_preview %}<p class="mb-4 text-gray-600 whitespace-pre-line max-w-2xl" data-edit="section_intros.products">{{ si }}</p>{% endif %}
+  {% if storefront_look == "katalog" and not products_are_samples %}{% home_collection_chips as home_chips %}{% if home_chips %}
+  <ul class="mb-5 flex gap-2.5 overflow-x-auto md:flex-wrap md:overflow-visible -mx-4 px-4 md:mx-0 md:px-0 py-1" role="list" aria-label="{% trans 'Kollektionen' %}" data-home-chips>
+    {% for c in home_chips %}<li class="shrink-0"><a href="{{ products_url }}?kollektion={{ c.slug|urlencode }}" class="inline-flex min-h-[40px] items-center rounded-full border border-gray-400 bg-white px-4 text-sm font-semibold text-gray-900 hover:border-gray-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-900">{{ c.label }}</a></li>{% endfor %}
+  </ul>{% endif %}{% endif %}
   {% comment %}DS-5c: все прайс-виды начинаются с "preisliste" — префикс-гейт
   (slice ":10" == "preisliste"), внутри партиал ветвится по pl_style.{% endcomment %}
   {% if section_row.style|slice:":10" == "preisliste" %}

@@ -16,7 +16,7 @@ from django.views.decorators.http import require_POST
 
 from apps.core import drawer as drawer_mod
 
-from . import carriers, shipping, shipping_admin
+from . import carriers, delivery_date, shipping, shipping_admin
 from .models import ShippingMethod
 
 KIND_ICONS = {"pickup": "🛍", "courier": "🚚", "carrier": "📦"}
@@ -41,6 +41,11 @@ def form_values(method: ShippingMethod) -> dict:
     return {
         "name": method.name,
         "delivery_time": method.delivery_time,
+        "days_min": "" if method.days_min is None else method.days_min,
+        "days_max": "" if method.days_max is None else method.days_max,
+        "handling_days": method.handling_days or "",
+        "cutoff": method.cutoff,
+        "ship_region": method.ship_region,
         "fee": _eur(method.fee_cents),
         "free_from": _eur(method.free_from_cents),
         "min_order": _eur(method.min_order_cents),
@@ -78,7 +83,7 @@ def form_values(method: ShippingMethod) -> dict:
     }
 
 
-def summary(method: ShippingMethod) -> str:
+def summary(method: ShippingMethod, tenant=None) -> str:
     """Короткая строка для списка: цена, срок, зоны/пункты."""
     parts = []
     if method.kind == ShippingMethod.KIND_PICKUP:
@@ -94,7 +99,9 @@ def summary(method: ShippingMethod) -> str:
         parts.append(_("ab %(eur)s € Bestellwert") % {"eur": _eur(method.min_order_cents)})
     if method.kind == ShippingMethod.KIND_COURIER and method.zones:
         parts.append(_("%(n)s Liefergebiete") % {"n": len(method.zones)})
-    if method.delivery_time:
+    if delivery_date.has_days(method):
+        parts.append(delivery_date.time_text(method, tenant) or delivery_date.duration(method))
+    elif method.delivery_time:
         parts.append(method.delivery_time)
     if getattr(method, "payment_methods", None):
         from apps.core import payment_methods as pm
@@ -115,7 +122,7 @@ def list_context(tenant) -> dict:
                 "label": shipping.label(method)
                 if not shipping.is_legacy(method)
                 else method.get_kind_display(),
-                "summary": summary(method),
+                "summary": summary(method, tenant),
             }
         )
     # «прежние настройки» — по тем же строкам, что показаны (ревью SHP-3: живой запрос мог
@@ -161,6 +168,9 @@ def _ctx(request, method, values, kind, errors=()):
         "kind": kind,
         "kind_label": dict(ShippingMethod.KINDS).get(kind, ""),
         "sv": values,
+        "region_options": delivery_date.region_options(
+            delivery_date.country_of(getattr(request, "tenant", None))
+        ),
         # FB-30.11: строки отдельными полями (заполненные + запасные пустые)
         "tier_rows": shipping_admin.form_rows(values, "weight_tiers"),
         "zone_rows": shipping_admin.form_rows(values, "zones"),

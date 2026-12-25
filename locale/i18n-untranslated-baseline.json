@@ -96,7 +96,6 @@
   "Abholung und Bezahlung vor Ort möglich — Ihre Bestellung liegt zur vereinbarten Zeit für Sie bereit.",
   "Bildunterschrift — klicken und ersetzen",
   "Fragen zur Bestellung?",
-  "Gut zu wissen",
   "Qualität, Regionalität, Handwerk: Beschreiben Sie in zwei bis drei Sätzen, wofür Ihr Geschäft steht.",
   "Rufen Sie uns an oder schreiben Sie uns — wir helfen gern weiter.",
   "Stellen Sie hier die Menschen hinter Ihrem Geschäft vor — Namen, Rollen und was Ihre Kundschaft an ihnen schätzt.",
@@ -116,13 +115,6 @@
  ],
  "apps/events/landing.py": [
   "Johanna | Köln | Hat mich geerdet. | /media/…/foto.jpg | 5"
- ],
- "apps/events/public_views.py": [
-  "März"
- ],
- "apps/events/registration.py": [
-  "Kindermenü",
-  "Über 20.000 km"
  ],
  "apps/events/taxonomy.py": [
   "Deutsch",
@@ -215,6 +207,36 @@
  ],
  "apps/stays/public_views.py": [
   "?von={arrival}&bis={departure}&erw={adults}"
+ ],
+ "apps/tenants/demo_home.py": [
+  "1,2 l | reicht für vier Becher\n40 min | bleibt der Tee heiß\n5 Jahre | gibt es den Deckel nach\n24 × 15 × 16 cm | Breite, Tiefe, Höhe",
+  "100 % | Lambswool aus einer Weberei\n1,4 kg | schwer und warm\n150 × 200 | groß genug für zwei",
+  "30 Tage Rückgabe",
+  "350 ml | genug für einen großen Kaffee\n1.250 °C | gebrannt, daher sehr hart\n410 g | liegt satt in der Hand\n2 Jahre | Ersatz, wenn er springt",
+  "45 h | Brenndauer\n220 g | Rapswachs, nachfüllbar",
+  "Abholen in der Ackerstraße",
+  "Becher",
+  "Becher und Kanne zusammen — in einem Karton.",
+  "Bräter „Sonntag“ 4,5 l",
+  "Bräter „Sonntag“ −18 %",
+  "Dinge fürs Zuhause, die lange bleiben",
+  "Dinge fürs Zuhause, die lange bleiben.",
+  "Duftet, ohne aufdringlich zu sein.",
+  "Geschirr, Textilien, Licht und Papier. Versand in 1–2 Tagen oder heute im Laden abholen.",
+  "Größentabellen",
+  "Jede Woche ein Stück aus Wohnen & Textil reduziert.",
+  "Kanne",
+  "Kissenhülle „Grasnarbe“",
+  "Korb „Seegras“, groß",
+  "Küche & Tafel",
+  "Liegt gut in der Hand.",
+  "Rechnung und Vorkasse",
+  "Schneidebrett „Scheibe“ −15 %",
+  "Schwer und warm.",
+  "Tropft nicht.",
+  "Versand in 1–2 Tagen",
+  "Weitwerk Zuhause",
+  "Wolldecke „Fjord“ −20 %"
  ],
  "apps/tenants/google_places.py": [
   "Google Places nicht konfiguriert: GOOGLE_PLACES_API_KEY fehlt"
@@ -357,8 +379,7 @@
   "12 | Jahre Erfahrung&#10;500+ | zufriedene Kunden&#10;4,9 ★ | Bewertung"
  ],
  "templates/tenant/_section_fields.html": [
-  "Maria Rossi | Küchenchefin",
-  "shipping | Versand ab 4,90 €&#10;bio | 100 % Bio | Zutaten von Höfen aus der Region&#10;payment | Sichere Zahlung"
+  "Maria Rossi | Küchenchefin"
  ],
  "templates/tenants/legal_agb.html": [
   "3. Testphase, Vertragslaufzeit, Kündigung",

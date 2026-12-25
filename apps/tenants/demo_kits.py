@@ -100,6 +100,8 @@ class DemoKit:
     # event_types/free_pool; у группы — included/min/max; элемент products может
     # быть кортежем ("Имя", "надбавка").
     combos: list = field(default_factory=list)
+    #: Имена товаров «Empfohlen»; пусто — первые три (FB-34 D8).
+    featured: tuple = ()
     # MEN-6: тип подачи (Gang) блюдам — {"Имя товара": "hauptgang"}; питает
     # «свободную сборку» меню и группировку PDF-Speisekarte.
     product_courses: dict = field(default_factory=dict)
@@ -24781,6 +24783,16 @@ def _city_kits() -> dict:
 KITS.update(_city_kits())
 
 
+def _home_kit() -> DemoKit:
+    """FB-34 D8: «магазин для дома» собирается из кита `online_shop` (импорт здесь — как у DCC)."""
+    from .demo_home import home_kit
+
+    return home_kit(ONLINE_SHOP)
+
+
+KITS["home_shop"] = _home_kit()
+
+
 #: Бюджет ширины строки меню в пикселях. Контейнер шапки — `max-w-7xl`, и на меню
 #: приходится ~788 px на широком экране (замер 1280/1440/1920), но на 1024 px
 #: остаётся заметно меньше. Берём с запасом, чтобы `fitNav` не уводил хвост в
@@ -24861,6 +24873,19 @@ def _swap_sections(rows: list, swap: dict) -> list:
         if 0 <= idx < len(rows):
             rows[idx]["enabled"] = False
         rows.insert(idx + 1, {"key": new, "enabled": True})
+    return rows
+
+
+def _pin_blocks(kit: DemoKit, rows: list) -> list:
+    """FB-34 D8: блок кита с `pin` возвращается за свою секцию — порядок сборки увёл его в конец."""
+    for i, spec in enumerate(kit.home_blocks):
+        if not spec.get("pin"):
+            continue
+        row = next((r for r in rows if r.get("id") == f"demo-block-{i + 1}"), None)
+        keys = [r.get("key") for r in rows if r is not row]
+        if row is not None and spec.get("after") in keys:
+            rows = [r for r in rows if r is not row]
+            rows.insert(keys.index(spec["after"]) + 1, row)
     return rows
 
 
@@ -25296,7 +25321,12 @@ def apply_kit(tenant, key: str, busy: list | None = None) -> bool:
             brand=item.get("brand", ""),
             list_price=(Decimal(str(item["uvp"])) if item.get("uvp") else None),
             is_active=True,
-            is_featured=(len(created_products) < 3),
+            is_featured=(
+                item["name"] in kit.featured if kit.featured else len(created_products) < 3
+            ),
+            # FB-34 D4/D6: цифры о товаре, скидка от количества
+            facts=item.get("facts", ""),
+            quantity_discounts=item.get("quantity_discounts", []),
             metadata={"demo": True},
         )
         lock += 1
@@ -25846,6 +25876,7 @@ def apply_kit(tenant, key: str, busy: list | None = None) -> bool:
         from apps.tenants import sitetemplates as _sitetemplates
 
         _sitetemplates.apply_bundle_config(cfg, kit.bundle)
+        cfg["sections"] = _pin_blocks(kit, cfg.get("sections") or [])
     if kit.section_swap:
         cfg["sections"] = _swap_sections(cfg.get("sections") or [], kit.section_swap)
     # DL-8a: ключ `design` — не украшение. По нему витрина ставит
@@ -26556,6 +26587,13 @@ def _seed_kit_modules(tenant, kit: DemoKit, refs: dict) -> None:
                     }
                     for n, kw in enumerate(photos)
                 ]
+                points = {
+                    prod_ids[idx]: spot
+                    for idx, spot in (members.get("points") or {}).items()
+                    if idx < len(prod_ids)
+                }
+                if points:  # FB-34 D5: точки на первом фото
+                    col.images[0]["points"] = points
                 col.save(update_fields=["images", "updated_at"])
             refs["collections"].append(str(col.pk))
     if (

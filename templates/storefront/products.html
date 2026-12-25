@@ -28,7 +28,7 @@
   </nav>
   {% endif %}
   {# H1.2: заголовок каталога — кастомный (catalog_title) с инлайн-правкой; суффикс категории вне маркера. #}
-  <h1 class="text-2xl md:text-3xl font-bold mt-1"><span data-edit="catalog_title">{{ catalog_head_title }}</span>{% if current_category %} · {{ current_category }}{% endif %}</h1>
+  <h1 class="text-2xl md:text-3xl font-bold mt-1">{% if name_only_head %}{{ current_category }}{% else %}<span data-edit="catalog_title">{{ catalog_head_title }}</span>{% if current_category %} · {{ current_category }}{% endif %}{% endif %}</h1>
   {# H1.2: интро каталога — правится инлайн; пустое скрыто на публичной, видно/правится в редакторе (?preview=1). #}
   {% if catalog_intro or is_preview %}<p class="mt-2 text-gray-600 whitespace-pre-line max-w-2xl" data-edit="catalog_intro">{{ catalog_intro }}</p>{% endif %}
   {# GK-13: печатная Speisekarte из живого каталога (гастро-типы, непустой каталог) #}
@@ -42,7 +42,8 @@
   остаётся компактная ссылка, а сами карточки — под сеткой товаров.{% endcomment %}
   {% if has_combos %}
     <a href="{% url 'storefront-combos' %}" class="inline-block mt-2 text-sm font-medium" style="color: var(--accent);">{{ combos_teaser_icon }} {{ combos_teaser_label }} &rarr;</a>
-  {% endif %}
+  {% endif %}{% if photo_chips %}
+  {% include "storefront/composition/_photo_chips.html" with chips=photo_chips carry=comp_carry %}{% endif %}
 </div>
 {% if show_category_header %}{% include "storefront/_category_header.html" %}{% elif show_root_header %}{% include "storefront/category/_root_header.html" %}{% endif %}
 {% comment %}Фидбэк владельца 2026-08-27: «блюда по 6 и НАД НИМИ перенести
@@ -75,7 +76,7 @@
 в разметке важна. Указатель подкатегорий «Kompakt» идёт над фильтрами.{% endcomment %}
 {% comment %}STU-18d (d-pre): обе композиции вынесены в переиспользуемые партиалы —
 под-сущности приходят контрактом (`side_entries`), фасеты — параметром.{% endcomment %}
-{% if category_side_nav %}{% include "storefront/composition/_side_nav.html" with entries=side_entries carry=comp_carry facets_template="storefront/_catalog_filters.html" %}{% endif %}
+{% if category_side_nav %}{% include "storefront/composition/_side_nav.html" with entries=side_nav_entries carry=comp_carry facets_template="storefront/_catalog_filters.html" %}{% endif %}
 {% if category_page_style == "kompakt" %}{% include "storefront/composition/_index.html" with entries=side_entries carry=comp_carry %}{% endif %}
 {% if categories %}
 {% comment %}Фидбэк владельца 2026-08-07: «категории сделай картинками». Когда у
@@ -85,7 +86,8 @@
 Фидбэк 2026-08-18 (моб. стенд владельца): ВНУТРИ категории верхний список
 категорий НЕ повторяем (та же сетка плиток была и на /sortiment/, и на каждой
 странице категории) — остаются «← Alle» и подкатегории (блок ниже).{% endcomment %}
-{% if current_category %}
+{% if name_only_head and catalog_breadcrumbs %}{% comment %}FB-34 D3: путь назад — крошки в шапке{% endcomment %}
+{% elif current_category %}
 <div class="mb-6">
   <a href="{% url 'storefront-products' %}{% if ansicht %}?ansicht={{ ansicht }}{% endif %}" class="inline-block text-sm text-indigo-600 hover:underline">← {% trans "All" %}</a>
 </div>
@@ -133,10 +135,10 @@
   всё, кроме самой подборки) — раньше ссылка собиралась с нуля и клик по чипу
   молча сбрасывал цену, размер, поиск и вид.{% endcomment %}
   <a href="{% if current_category %}{% url 'storefront-category' current_category.slug %}{% else %}{% url 'storefront-products' %}{% endif %}{% if kollektion_base_qs %}?{{ kollektion_base_qs }}{% endif %}"
-     class="px-3 py-1.5 rounded-full text-sm border {% if not active_kollektion %}bg-gray-900 text-white border-gray-900{% else %}bg-white border-gray-200 text-gray-600 hover:border-gray-400{% endif %}">{% trans "All collections" %}</a>
+     class="px-3 py-1.5 rounded-full text-sm border {% if not active_kollektion %}bg-gray-900 text-white border-gray-900{% else %}bg-white border-gray-200 text-gray-600 hover:border-gray-400{% endif %}"{% if not active_kollektion %} aria-current="true"{% endif %}>{% trans "All collections" %}</a>
   {% for c in collection_chips %}
     <a href="{% if current_category %}{% url 'storefront-category' current_category.slug %}{% else %}{% url 'storefront-products' %}{% endif %}?kollektion={{ c.slug }}{% if kollektion_base_qs %}&amp;{{ kollektion_base_qs }}{% endif %}"
-       class="px-3 py-1.5 rounded-full text-sm border {% if active_kollektion == c.slug %}bg-gray-900 text-white border-gray-900{% else %}bg-white border-gray-200 text-gray-600 hover:border-gray-400{% endif %}">{{ c.label }}</a>
+       class="px-3 py-1.5 rounded-full text-sm border {% if active_kollektion == c.slug %}bg-gray-900 text-white border-gray-900{% else %}bg-white border-gray-200 text-gray-600 hover:border-gray-400{% endif %}"{% if active_kollektion == c.slug %} aria-current="true"{% endif %}>{{ c.label }}</a>
   {% endfor %}
 </div>
 {% comment %}Аудит 2026-08-06: страница образа /lookbook/<slug>/ существовала, но
@@ -160,14 +162,15 @@
 нечем (только «Reset filters», сбрасывавший всё). Ссылка ведёт на ту же страницу
 с carry БЕЗ снятого значения.{% endcomment %}
 {% if active_filter_pills %}
-<div class="flex flex-wrap items-center gap-2 mb-5" data-active-filters>
+<div class="flex flex-wrap items-center gap-2 mb-5"{% if storefront_look == "katalog" %} role="group" aria-label="{% trans 'Filter' %}"{% endif %} data-active-filters>
   {% for pill in active_filter_pills %}
   <a href="{% if current_category %}{% url 'storefront-category' current_category.slug %}{% else %}{% url 'storefront-products' %}{% endif %}{% if pill.qs %}?{{ pill.qs }}{% endif %}"
      class="inline-flex items-center gap-1.5 rounded-full border border-gray-300 bg-white pl-3 pr-2 py-1 text-sm text-gray-700 hover:border-gray-500">
     {{ pill.label }}<span aria-hidden="true" class="text-gray-400">✕</span>
     <span class="sr-only">{% trans "Remove filter" %}</span>
   </a>
-  {% endfor %}
+  {% endfor %}{% if active_filter_pills|length > 1 %}
+  <a href="{% if current_category %}{% url 'storefront-category' current_category.slug %}{% else %}{% url 'storefront-products' %}{% endif %}{% if clear_qs %}?{{ clear_qs }}{% endif %}" class="inline-flex min-h-[24px] items-center text-sm underline text-gray-700 hover:text-gray-900" data-clear-filters>{% trans "Alle Filter löschen" %}</a>{% endif %}
 </div>
 {% endif %}
 
@@ -264,7 +267,8 @@ MEN-22 остаётся механикой главной. Мобильный «
 {% if category_page_style == "schaufenster" and not any_facet_active %}
   {% with p=page.items.0 %}{% include "storefront/category/_hero_product.html" %}{% endwith %}
 {% endif %}
-<div data-grid="catalog" data-sf-section="catalog" class="{{ catalog_grid|default:'grid grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6' }}" {% sf_grid_attrs catalog_layout count=page.items|length %}{% if category_page_style == "mosaik" %} data-cat-bento{% endif %}>
+{% if name_only_head %}<h2 class="sr-only">{% trans "Our products" %}</h2>{% endif %}
+<div data-grid="catalog" data-sf-section="catalog" class="{{ catalog_grid|default:'grid grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6' }}" {% sf_grid_attrs catalog_layout count=catalog_cells %}{% if category_page_style == "mosaik" %} data-cat-bento{% endif %}>
   {% for p in page.items %}
     {% if category_page_style == "schaufenster" and forloop.first and not any_facet_active %}{% comment %}уже показан героем{% endcomment %}
     {% elif category_page_style == "magazin" %}
@@ -276,7 +280,8 @@ MEN-22 остаётся механикой главной. Мобильный «
       </div>
     {% else %}
       {% include "storefront/_product_card.html" %}
-    {% endif %}
+    {% endif %}{% if help_tile and forloop.counter == 3 %}
+      {% include "storefront/composition/_help_tile.html" with tile=help_tile %}{% endif %}
   {% endfor %}
   {# DL-11: плитка-подсказка добивает неполный последний ряд (CSS по data-sf-cols) #}
   {% include "storefront/_grid_filler.html" %}

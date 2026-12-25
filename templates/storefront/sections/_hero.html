@@ -62,6 +62,8 @@
 текст/CTA, всегда) · акция дня · категория с фото · часы работы · Newsletter ·
 рейтинг. Плитки без данных выпадают, сетка уплотняется (тег hero_bento).{% endcomment %}
 {% hero_bento %}
+{% elif site.hero_style == "mosaik" %}
+{% hero_mosaik %}
 {% elif slides %}
 {% include "storefront/sections/_hero_slider.html" %}
 {% elif lead.own_image %}

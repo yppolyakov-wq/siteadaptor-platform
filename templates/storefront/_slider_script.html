@@ -150,6 +150,8 @@ window.__sfSliderInit — повторная инициализация посл
     var prev = mk("sf-cimg-arrow sf-cimg-prev", "‹"), next = mk("sf-cimg-arrow sf-cimg-next", "›");
     prev.addEventListener("click", stopper(function () { show(i - 1); }));
     next.addEventListener("click", stopper(function () { show(i + 1); }));
+    // фото — ссылка-дубль, скрытая от чтеца (карточка «Katalog»): её стрелки не должны ловить Tab
+    if (box.closest('[aria-hidden="true"]')) prev.tabIndex = next.tabIndex = -1;
     var wrap = document.createElement("span"); wrap.className = "sf-cimg-dots";
     urls.forEach(function (_, k) { var d = document.createElement("i"); if (k === 0) d.className = "is-on"; d.addEventListener("click", stopper(function () { show(k); })); wrap.appendChild(d); dots.push(d); });
     box.appendChild(prev); box.appendChild(next); box.appendChild(wrap);

@@ -23,7 +23,7 @@ Zwischensumme → Rabatt → Netto → MwSt. → Gesamt. ОДИН партиал
   список пуст — блок молчит.{% endcomment %}
   {% for row in deal_promo_rows %}
     <div class="flex items-center justify-between text-rose-700" data-promo-row>
-      <span>🏷 {% trans "Rabatt" %}{% if row.label %} · {% blocktrans with name=row.label %}Aktion „{{ name }}“{% endblocktrans %}{% endif %}</span>
+      <span>🏷 {% trans "Rabatt" %}{% if row.quantity %} · {{ row.label }}{% elif row.label %} · {% blocktrans with name=row.label %}Aktion „{{ name }}“{% endblocktrans %}{% endif %}</span>
       <span class="tabular-nums">−{{ row.amount|floatformat:2 }} €</span>
     </div>
   {% endfor %}

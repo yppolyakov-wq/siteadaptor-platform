@@ -28,6 +28,11 @@ square — 1:1, tall — 3:4, wide — 16:9. Колонки берутся из 
          title="{% trans 'Edit category' %}" class="text-indigo-600 hover:text-indigo-800 text-sm">✎</a>
     </span>
   </div>
+{% elif cat_schild and c.tile_image_url %}
+  <a href="{% url 'storefront-category' c.slug %}" data-cat-schild class="group relative block overflow-hidden rounded-[26px] bg-gray-100 {{ cat_aspect|default:'aspect-[6/7]' }} focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-900">
+    <img src="{{ c.tile_image_url }}" alt="" loading="lazy" class="absolute inset-0 w-full h-full object-cover motion-safe:group-hover:scale-[1.03] motion-safe:transition">
+    <span class="absolute inset-x-3 bottom-3 flex items-center justify-between gap-2 rounded-2xl bg-white px-4 py-3 text-gray-900"><span class="min-w-0 font-bold leading-tight break-words hyphens-auto">{{ c }}</span><svg class="shrink-0" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+  </a>
 {% else %}
   {% comment %}DS-7a: лендинг направления вместо фильтра — когда включён тумблер
   и у категории есть контент (описание/фото).{% endcomment %}

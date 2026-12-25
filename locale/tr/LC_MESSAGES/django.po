@@ -41891,6 +41891,259 @@ msgid_plural "%(n)s Artikel"
 msgstr[0] "%(n)s ürün"
 msgstr[1] "%(n)s ürün"
 
+#: templates/storefront/_header_info.html
+msgid "Versand kostenlos"
+msgstr "Ücretsiz kargo"
+
+#: templates/storefront/_header_info.html
+#, python-format
+msgid "Versand %(fee)s €, ab %(free)s € kostenlos"
+msgstr "Kargo %(fee)s €, %(free)s € üzeri ücretsiz"
+
+#: templates/storefront/_header_info.html
+#, python-format
+msgid "Versand ab %(fee)s €"
+msgstr "Kargo %(fee)s € tutarından itibaren"
+
+#: templates/storefront/_header_info.html
+#, python-format
+msgid "Versand %(fee)s €"
+msgstr "Kargo %(fee)s €"
+
+#: templates/storefront/_header_info.html
+#, python-format
+msgid "Abholung im Laden: %(address)s"
+msgstr "Mağazadan teslim: %(address)s"
+
+#: templates/storefront/_header_search.html
+msgid "Suche im Sortiment"
+msgstr "Ürünlerde ara"
+
+#: templates/storefront/_header_search.html
+msgid "Wonach suchen Sie?"
+msgstr "Ne arıyorsunuz?"
+
+#: templates/tenant/site_menu.html
+msgid "Suche groß"
+msgstr "Büyük arama"
+
+#: apps/tenants/sitetemplates.py
+msgid "Für viel Auswahl: große Suche, ruhige Karten, runde Formen."
+msgstr "Geniş ürün yelpazesi için: büyük arama, sade kartlar, yuvarlak hatlar."
+
+#: apps/core/card_forms.py
+msgid "Rundes Foto ohne Rahmen, Plus-Knopf, Farben und Bewertung."
+msgstr "Çerçevesiz yuvarlak fotoğraf, artı düğmesi, renkler ve puan."
+
+#: apps/tenants/sitetemplates.py
+msgid "Suche → Beliebt → Kategorien → Angebote"
+msgstr "Arama → Popüler → Kategoriler → Fırsatlar"
+
+#: apps/tenants/siteconfig.py
+msgid "Banner: Foto mit Kacheln"
+msgstr "Banner: karolu fotoğraf"
+
+#: apps/tenants/siteconfig.py
+msgid "Symbol links"
+msgstr "Simge solda"
+
+#: apps/tenants/siteconfig.py
+msgid "Schild auf Foto"
+msgstr "Fotoğraf üzerinde etiket"
+
+#: apps/catalog/forms.py
+msgid "Zahlen zum Produkt"
+msgstr "Ürün rakamları"
+
+#: apps/catalog/forms.py
+msgid "Eine Zeile je Kachel: „320 ml | genug für einen großen Kaffee“. Höchstens vier. Leer = keine Kacheln."
+msgstr "Her kutucuk için bir satır: “320 ml | büyük bir kahveye yeter”. En fazla dört. Boş = kutucuk yok."
+
+#: apps/catalog/forms.py
+msgid "Höchstens vier Zeilen."
+msgstr "En fazla dört satır."
+
+#: templates/storefront/products.html
+msgid "Alle Filter löschen"
+msgstr "Tüm filtreleri temizle"
+
+#: apps/collections
+msgid "Foto mit Punkten"
+msgstr "Noktalı fotoğraf"
+
+#: apps/collections
+msgid "Punkte auf dem Foto"
+msgstr "Fotoğraftaki noktalar"
+
+#: apps/collections
+msgid "Artikel wählen und auf das Foto tippen – oder die Lage in Prozent eintragen. Leer = kein Punkt. Auf der Website: Block „Liste“ mit dieser Kollektion, Ausgabe „Foto mit Punkten“."
+msgstr "Bir ürün seçip fotoğrafa dokunun ya da konumu yüzde olarak girin. Boş = nokta yok. Web sitesinde: bu koleksiyonla “Liste” bloğu, çıktı “Noktalı fotoğraf”."
+
+#: apps/collections
+msgid "von links, Prozent"
+msgstr "soldan, yüzde"
+
+#: apps/collections
+msgid "von oben, Prozent"
+msgstr "üstten, yüzde"
+
+#: apps/collections
+msgid "Es werden höchstens acht Artikel gezeigt."
+msgstr "En fazla sekiz ürün gösterilir."
+
+#: apps/collections
+msgid "Nicht alle Artikel sind gerade erhältlich — bitte einzeln wählen."
+msgstr "Şu anda tüm ürünler mevcut değil — lütfen tek tek seçin."
+
+#: apps/collections
+#, python-format
+msgid "Alles zusammen · %(sum)s %(cur)s"
+msgstr "Hepsi birlikte · %(sum)s %(cur)s"
+
+#: apps/collections
+msgid "Bitte je Punkt zwei Zahlen von 0 bis 100 angeben."
+msgstr "Lütfen her nokta için 0 ile 100 arasında iki sayı girin."
+
+#: apps/collections
+msgid "Die Artikel der Kollektion haben sich geändert – bitte neu laden."
+msgstr "Koleksiyondaki ürünler değişti – lütfen sayfayı yenileyin."
+
+#: apps/catalog/forms.py
+msgid "Je Zeile: Zahl, Strich, kurzer Text – höchstens 120 Zeichen."
+msgstr "Her satırda: sayı, çizgi, kısa metin – en fazla 120 karakter."
+
+#: apps/catalog/forms.py
+msgid "Mengenrabatt"
+msgstr "Miktar indirimi"
+
+#: apps/catalog/forms.py
+msgid "Je Zeile: Stückzahl, Strich, Rabatt in Prozent – z. B. „4 | 10“ heißt: ab 4 Stück 10 Prozent. Varianten zählen zusammen. Läuft eine Aktion, gilt der bessere Preis."
+msgstr "Her satırda: adet, çizgi, yüzde indirim – örneğin “4 | 10”: 4 adetten itibaren yüzde 10. Varyantlar birlikte sayılır. Kampanya varsa daha iyi fiyat geçerlidir."
+
+#: apps/catalog/forms.py
+msgid "Bitte je Zeile „Stückzahl | Prozent“ angeben: ab 2 Stück, höchstens drei Zeilen, der Rabatt steigt mit der Menge."
+msgstr "Lütfen her satıra “adet | yüzde” yazın: en az 2 adet, en fazla üç satır, indirim miktarla artar."
+
+#: apps/orders
+msgid "Lieferdatum anzeigen"
+msgstr "Teslimat tarihini göster"
+
+#: apps/orders
+msgid "Mit Tagen sieht der Kunde ein Datum statt der Lieferzeit. Gezählt wird Montag bis Freitag ohne Feiertage und Ihre Schließtage. Leer = kein Datum."
+msgstr "Gün girilirse müşteri teslim süresi yerine tarih görür. Pazartesi–cuma sayılır; resmi tatiller ve kapalı günleriniz hariç. Boş = tarih yok."
+
+#: apps/orders
+msgid "Unterwegs von (Werktage)"
+msgstr "Yolda en az (iş günü)"
+
+#: apps/orders
+msgid "bis (Werktage)"
+msgstr "en çok (iş günü)"
+
+#: apps/orders
+msgid "Packen (Werktage)"
+msgstr "Paketleme (iş günü)"
+
+#: apps/orders
+msgid "Bis zu dieser Uhrzeit bestellt = am selben Tag bearbeitet"
+msgstr "Bu saate kadar sipariş = aynı gün işlenir"
+
+#: apps/orders
+msgid "Bundesland des Versands (für Feiertage)"
+msgstr "Gönderim eyaleti (resmi tatiller için)"
+
+#: apps/orders
+msgid "nicht angegeben – alle Feiertage zählen"
+msgstr "belirtilmedi – tüm resmi tatiller sayılır"
+
+#: apps/orders
+msgid "Bei Vorkasse beginnt die Lieferzeit mit dem Zahlungseingang."
+msgstr "Ön ödemede teslim süresi ödemenin ulaşmasıyla başlar."
+
+#: apps/orders
+#, python-format
+msgid "Liefertage: bitte ganze Zahlen von 0 bis %(max)s."
+msgstr "Teslim günleri: 0 ile %(max)s arasında tam sayı girin."
+
+#: apps/orders
+msgid "Liefertage: bitte „von“ und „bis“ angeben."
+msgstr "Teslim günleri: hem “en az” hem “en çok” girin."
+
+#: apps/orders
+msgid "Liefertage: „von“ darf nicht größer als „bis“ sein."
+msgstr "Teslim günleri: “en az”, “en çok”tan büyük olamaz."
+
+#: apps/orders
+msgid "Ein Paket ist mindestens einen Werktag unterwegs."
+msgstr "Bir paket en az bir iş günü yoldadır."
+
+#: apps/orders
+msgid "Uhrzeit bitte als 14:00 angeben."
+msgstr "Saati 14:00 biçiminde girin."
+
+#: apps/orders
+#, python-format
+msgid "%(days)s nach Zahlungseingang"
+msgstr "ödeme ulaştıktan sonra %(days)s"
+
+#: apps/orders/delivery_date.py
+#, python-format
+msgid "%(d)s Werktag (Mo–Fr)"
+msgid_plural "%(d)s Werktage (Mo–Fr)"
+msgstr[0] "%(d)s iş günü (Pzt–Cum)"
+msgstr[1] "%(d)s iş günü (Pzt–Cum)"
+
+#: apps/orders
+msgid "Der Preis hat sich geändert – bitte prüfen Sie den Warenkorb."
+msgstr "Fiyat değişti – lütfen sepetinizi kontrol edin."
+
+#: apps/orders
+#, python-format
+msgid "„%(item)s“: Der Mengenrabatt passt nicht mehr zur Stückzahl, der Preis blieb gleich. Zum Neuberechnen Position entfernen und neu hinzufügen."
+msgstr "“%(item)s”: miktar indirimi artık adede uymuyor, fiyat aynı kaldı. Yeniden hesaplamak için kalemi silip tekrar ekleyin."
+
+msgid "nach Zahlungseingang, nicht vor %(day)s"
+msgstr "ödeme geldikten sonra, en erken %(day)s"
+
+msgid "Der Gutschein gilt nicht mehr – bitte prüfen Sie die neue Summe."
+msgstr "Kupon artık geçerli değil – lütfen yeni tutarı kontrol edin."
+
+msgid "Andere Menge"
+msgstr "Başka adet"
+
+msgid "Brotkrümel"
+msgstr "Sayfa yolu"
+
+msgid "Gut zu wissen"
+msgstr "Bilmekte fayda var"
+
+msgid "Maße"
+msgstr "Ölçüler"
+
+msgid "Material & Pflege"
+msgstr "Malzeme ve bakım"
+
+msgid "Versand & Rückgabe"
+msgstr "Kargo ve iade"
+
+#, python-format
+msgid "Mehr: %(name)s"
+msgstr "Artır: %(name)s"
+
+#, python-format
+msgid "Weniger: %(name)s"
+msgstr "Azalt: %(name)s"
+
+#, python-format
+msgid "statt einzeln %(p)s %(c)s"
+msgstr "ayrı ayrı %(p)s %(c)s yerine"
+
+#, python-format
+msgid "%(n)s Stück im Laden"
+msgid_plural "%(n)s Stück im Laden"
+msgstr[0] "Mağazada %(n)s adet"
+msgstr[1] "Mağazada %(n)s adet"
+
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"
 msgstr "fb33-stack-anchor-s34"
