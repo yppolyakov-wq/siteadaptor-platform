@@ -2229,6 +2229,12 @@ def product_list(request, slug=None):
     # остаётся только фильтр), а в сетке — плитка помощи.
     chip_look = look in _PHOTO_CHIP_LOOKS and cat_style == "navigator"
     photo_chips = list(subcategories if path_mode else categories) if chip_look else []
+    # FB-34 («Lookbook»): разделы — фишками под заголовком; у раздела без подразделов — соседи.
+    look_chips = (
+        list(subcategories or categories)
+        if look == "lookbook" and cat_style in ("", "standard")
+        else []
+    )
     from apps.core import banners as _banners
 
     _root_header_photo = cfg.get("hero_image") or _banners.first_image(cfg)
@@ -2288,13 +2294,15 @@ def product_list(request, slug=None):
             "category_tabs": category_tabs,
             # DL-20: «Navigator» уводит подкатегории в боковую колонку, «Kompakt» —
             # в компактный указатель; плитки в общем потоке в обоих случаях лишние.
-            "subcats_hidden": cat_style in ("regale", "tabs", "navigator", "kompakt"),
+            "subcats_hidden": bool(look_chips)
+            or cat_style in ("regale", "tabs", "navigator", "kompakt"),
             # DL-20: боковая колонка «Navigator» — фасеты и структура рядом с товарами.
             "category_side_nav": cat_style == "navigator",
             "photo_chips": photo_chips,
+            "look_chips": look_chips,
             # заголовок — только имя раздела, и у раздела без подразделов тоже
             "name_only_head": category is not None
-            and cat_style == "navigator"
+            and (cat_style == "navigator" or bool(look_chips))
             and look in sitetemplates.SHOP_PAGE_LOOKS,
             "clear_qs": _carry_qs({"ansicht": ansicht, "preview": request.GET.get("preview")}),
             "help_tile": help_tile,
@@ -2303,9 +2311,8 @@ def product_list(request, slug=None):
             if photo_chips
             else _cat_views.entries(subcategories if path_mode else categories),
             # DL-21.1: корень — те же композиции над корневыми направлениями.
-            "root_list_hidden": (
-                not path_mode and cat_style in ("regale", "tabs", "navigator", "kompakt")
-            )
+            "root_list_hidden": bool(look_chips)
+            or (not path_mode and cat_style in ("regale", "tabs", "navigator", "kompakt"))
             # Wegweiser: направления уже стоят плитками выше — второй список не рисуем
             or bool(wegweiser_departments),
             "wegweiser_departments": wegweiser_departments,
@@ -2464,20 +2471,25 @@ def product_list(request, slug=None):
 _RELATED_ROW = 6
 
 
-def _fill_related(product, related, limit=_RELATED_ROW) -> list:
-    """FB-34 D8: своей полки не хватает на ряд — добираем из соседних полок того же раздела."""
+def _fill_related(product, related, limit=_RELATED_ROW, *, whole=False) -> list:
+    """FB-34 D8: своей полки не хватает на ряд — добираем из соседних полок того же раздела;
+    `whole` («Lookbook»: бутик без подразделов) — у раздела верхнего уровня из всего магазина."""
     from apps.catalog.facets import branch_ids
     from apps.catalog.models import Product
 
     row = min(_RELATED_ROW, limit)  # «Höchstens» владельца сильнее ширины ряда
     related = list(related)
     parent = product.category.parent
-    if len(related) >= row or parent is None:
+    if len(related) >= row or (parent is None and not whole):
         return related
     from .price_layer import attach_promos
 
     more = (
-        Product.objects.filter(is_active=True, category__in=branch_ids(parent.slug))
+        (
+            Product.objects.filter(is_active=True, category__in=branch_ids(parent.slug))
+            if parent
+            else Product.objects.filter(is_active=True)
+        )
         .select_related("category")
         .exclude(pk__in=[product.pk, *(p.pk for p in related)])
         .order_by("-is_featured", "-created_at")[: row - len(related)]
@@ -2543,7 +2555,8 @@ def product_detail(request, pk=None, pslug=None, cslug=None):
         else []
     )
     if sitetemplates.is_shop_page(_cfg) and product.category_id:
-        related = _fill_related(product, related, limit)
+        whole = (_cfg.get("design") or {}).get("look") == "lookbook"
+        related = _fill_related(product, related, limit, whole=whole)
     related_grid = siteconfig.grid_class_string(related_layout)
     # DL-16.6 (D4): «Automatisch» — похожих больше, чем колонок ряда → лента
     # [data-sf-slider]; в пределах ряда — сетка. «Slider» (scroll) отдаёт ленту движок

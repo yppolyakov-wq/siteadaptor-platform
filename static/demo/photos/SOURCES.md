@@ -764,3 +764,9 @@ Slots ohne ehrliches Foto behalten den thematischen SVG-Platzhalter.
 - `haus-wallet.webp` — https://wordpress.org/photos/photo/2036a1d3e5/ — CC0 1.0 (Rashed Hossain) — свой кадр (обрезка) демо `fashion_house`
 - `haus-watch-leather.webp` — https://www.rawpixel.com/image/5967643/wood-and-leather-watches — CC0 1.0 — свой кадр (обрезка) демо `fashion_house`
 - `haus-herren-jacken.webp` — https://stocksnap.io/photo/suit-jacket-J18ZCO3IPA — CC0 1.0 (Olu Eletu) — свой кадр (обрезка) демо `fashion_house`
+- `mar-kleid-feld.webp` — https://www.rawpixel.com/image/3284308/free-photo-image-fashion-flower-dress — CC0 1.0 — свой кадр (обрезка) демо `lookbook_boutique`
+- `mar-mantel-revers.webp` — https://www.rawpixel.com/image/6039258/photo-image-public-domain-pink-pattern — CC0 1.0 — свой кадр (обрезка) демо `lookbook_boutique`
+- `mar-mantel-knopf.webp` — https://www.rawpixel.com/image/6039264/jacket-hanger-free-public-domain-cc0-photo — CC0 1.0 — свой кадр (обрезка) демо `lookbook_boutique`
+- `mar-shorts-hell.webp` — https://stocksnap.io/photo/fashion-waist-PCVPBKR7XG — CC0 1.0 (Matt Moloney) — свой кадр (обрезка) демо `lookbook_boutique`
+- `mar-look-rosa.webp` — https://www.rawpixel.com/image/6039264/jacket-hanger-free-public-domain-cc0-photo — CC0 1.0 — свой кадр (обрезка) демо `lookbook_boutique`
+- `mar-look-feld.webp` — https://www.rawpixel.com/image/3284308/free-photo-image-fashion-flower-dress — CC0 1.0 — свой кадр (обрезка) демо `lookbook_boutique`

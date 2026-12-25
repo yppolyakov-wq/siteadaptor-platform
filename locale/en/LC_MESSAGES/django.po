@@ -42005,3 +42005,28 @@ msgstr "For fashion and specialist shops: serifs on cream, service at the centre
 
 msgid "Banner → Bereiche → Klassiker → Service"
 msgstr "Banner → Departments → Classics → Service"
+
+#: apps/tenants/sitetemplates.py
+msgid "Für Boutique und Mode: Fotos im Bogen, ganze Looks, zarte Farben."
+msgstr "For boutiques and fashion: arched photos, complete looks, soft colours."
+
+#: apps/tenants/sitetemplates.py
+msgid "Bögen → Looks → Neuheiten → Farben"
+msgstr "Arches → Looks → New in → Colours"
+
+#: templates/storefront/lookbook/_colors.html
+msgid "Nach Farbe stöbern"
+msgstr "Browse by colour"
+
+#: templates/storefront/lookbook/_look.html
+msgid "So tragen wir es"
+msgstr "How we wear it"
+
+#: templates/storefront/_scene.html
+#, python-format
+msgid "Ganzer Look · %(sum)s %(cur)s"
+msgstr "Complete look · %(sum)s %(cur)s"
+
+#: templates/storefront/_scene.html
+msgid "Ganzen Look ansehen"
+msgstr "See the complete look"

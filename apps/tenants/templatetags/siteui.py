@@ -398,6 +398,20 @@ _MOSAIK_SPANS = {
 _MOSAIK_HIGHLIGHT = "#fde68a"
 
 
+def _lookbook_sides(taken: str) -> list[dict]:
+    """FB-34 («Lookbook»): два товара с фото по бокам арки. Первый ряд товаров стоит ниже на той же
+    странице, поэтому берём следующих за ним; фото баннера не повторяем."""
+    from apps.catalog.models import Product
+
+    rows = Product.objects.filter(is_active=True).select_related("category")
+    out = []
+    for p in rows.order_by("-is_featured", "-created_at")[:12]:
+        image = (p.primary_image or {}).get("url")
+        if image and image != taken:
+            out.append({"obj": p, "url": p.get_absolute_url(), "image": image})
+    return out[4:6] if len(out) > 5 else out[:2]
+
+
 @register.inclusion_tag("storefront/sections/_hero_mosaik.html", takes_context=True)
 def hero_mosaik(context):
     """FB-34 D3: первый экран «Mosaik» — фото с заголовком и до четырёх плиток из данных.
@@ -408,6 +422,8 @@ def hero_mosaik(context):
     request = context.get("request")
     tenant = getattr(request, "tenant", None) or context.get("tenant")
     site, lead = context.get("site") or {}, context.get("lead") or {}
+    look = (site.get("design") or {}).get("look", "")
+    sides = _lookbook_sides(lead.get("image") or "") if look == "lookbook" and tenant else []
     tiles = []
     # ссылка на функцию — при вызове: сборка плиток видна тестам и правится в одном месте
     makers = {
@@ -417,7 +433,7 @@ def hero_mosaik(context):
         "combo": _mosaik_combo,
     }
     for kind, module in _MOSAIK_TILES:
-        if tenant is None or not modules.is_module_active(tenant, module):
+        if look == "lookbook" or tenant is None or not modules.is_module_active(tenant, module):
             continue
         try:
             with transaction.atomic():
@@ -429,7 +445,7 @@ def hero_mosaik(context):
             tiles.append({"kind": kind, **tile})
     for tile, span in zip(tiles, _MOSAIK_SPANS.get(len(tiles), ()), strict=True):
         tile["span"] = span
-    family = sitetemplates.get_look_family((site.get("design") or {}).get("look")) or {}
+    family = sitetemplates.get_look_family(look) or {}
     highlight = family.get("highlight") or _MOSAIK_HIGHLIGHT
     primary = context.get("primary_item")
     # ссылка баннера — только со своей подписью (правило `_hero_cta.html`)
@@ -449,6 +465,8 @@ def hero_mosaik(context):
         "shop_name": getattr(tenant, "name", ""),
         "lead": lead,
         "photo": lead.get("image"),
+        "look": look,
+        "sides": sides,
         "tiles": tiles,
         "cta_url": cta_url if cta_label else "",
         "cta_label": cta_label,
@@ -1405,6 +1423,28 @@ def home_collection_chips() -> list:
     from apps.core.facets import collection_chips
 
     return collection_chips("products", Product.objects.filter(is_active=True))[:HOME_CHIPS]
+
+
+#: Сколько цветов показывать на главной (дизайн «Lookbook»).
+HOME_COLORS = 8
+
+
+@register.simple_tag
+def home_colors() -> list:
+    """FB-34 («Lookbook»): цвета активных товаров — те же, что в фильтре каталога (`?farbe=`)."""
+    from apps.catalog.facets import CatalogFacets
+    from apps.catalog.models import Product
+
+    chips = CatalogFacets._color_chips(Product.objects.filter(is_active=True))
+    return [{**c, "label": c["value"]} for c in chips if c["hex"]][:HOME_COLORS]
+
+
+@register.simple_tag
+def product_look(product):
+    """FB-34 («Lookbook»): образ, в котором есть товар, — первая подборка с фото; иначе None."""
+    from apps.collections import scene
+
+    return scene.of_product(product)
 
 
 @register.simple_tag(name="sf_slider_attrs")

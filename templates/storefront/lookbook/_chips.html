@@ -1,0 +1,8 @@
+{% load i18n %}{% comment %}FB-34, дизайн «Lookbook»: разделы каталога фишками по центру под заголовком. Вход: `chips`
+(категории), `current_category`, `carry` — хвост адреса.{% endcomment %}
+<nav class="mt-5" aria-label="{% trans 'Kategorien' %}" data-lb-chips>
+  <ul role="list" class="flex gap-2 overflow-x-auto md:flex-wrap md:justify-center md:overflow-visible -mx-4 px-4 md:mx-0 md:px-0 py-1">
+    <li class="shrink-0"><a href="{% url 'storefront-products' %}{{ carry }}"{% if not current_category %} aria-current="page"{% endif %}>{% trans "Alles" %}</a></li>
+    {% for c in chips %}<li class="shrink-0"><a href="{% url 'storefront-category' c.slug %}{{ carry }}"{% if current_category.pk == c.pk %} aria-current="page"{% endif %}>{{ c }}</a></li>{% endfor %}
+  </ul>
+</nav>

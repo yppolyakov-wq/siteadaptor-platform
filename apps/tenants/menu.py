@@ -780,6 +780,30 @@ def _with_counts(tenant, items: list[dict]) -> list[dict]:
     return [_copy(n) for n in items]
 
 
+def with_goods(tenant, items: list[dict]) -> list[dict]:
+    """FB-34 («Lookbook»): пункту-категории без подразделов — два его товара (`goods`).
+    Мемо — на тенанте запроса; сбой меню не роняет — раздел остаётся ссылкой."""
+    import logging
+
+    from django.db import DatabaseError, transaction
+
+    from apps.catalog.wegweiser import menu_goods
+
+    slugs = [n["slug"] for n in items if n.get("slug") and not n["children"]]
+    if not slugs:
+        return items
+    goods = getattr(tenant, "_menu_goods_memo", None)
+    if goods is None:
+        try:
+            with transaction.atomic():
+                goods = menu_goods(slugs)
+        except DatabaseError:
+            logging.getLogger(__name__).warning("menu: товары разделов не собрались", exc_info=True)
+            goods = {}
+        tenant._menu_goods_memo = goods
+    return [{**n, "goods": goods.get(n.get("slug")) or []} for n in items]
+
+
 def mark_current(items: list[dict], full_path: str) -> list[dict]:
     """Раздел, в котором находится страница `full_path` (`request.get_full_path()`): "page" — она
     сама, "true" — внутри него. Якорь (`/#faq`) разделом не бывает, адрес с `?` — только целиком.

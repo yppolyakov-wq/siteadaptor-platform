@@ -1,0 +1,9 @@
+{% load i18n siteui %}{% comment %}FB-34, дизайн «Lookbook»: «Nach Farbe stöbern» — цвета товаров кругами, каждый ведёт в каталог с
+этим цветом. Цвет без оттенка в реестре (`COLOR_HEX`) не показываем: пустой круг ни о чём не говорит.{% endcomment %}
+{% home_colors as colors %}{% if colors %}
+<section class="mb-16 text-center" aria-labelledby="lb-colors-h" data-lb-colors>
+  <h2 id="lb-colors-h" class="font-bold">{% trans "Nach Farbe stöbern" %}</h2>
+  <ul role="list" class="mt-6 flex flex-wrap justify-center gap-x-5 gap-y-5 md:gap-x-8">
+    {% for c in colors %}<li><a href="{% url 'storefront-products' %}?farbe={{ c.value|urlencode }}" rel="nofollow" class="group block w-20 md:w-28 rounded-2xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gray-900"><span aria-hidden="true" class="mx-auto block aspect-square w-16 md:w-24 rounded-full border border-gray-400 motion-safe:transition motion-safe:group-hover:scale-105" style="background: {{ c.hex }}"></span><span class="mt-2 block text-sm break-words group-hover:underline">{{ c.label }}</span></a></li>{% endfor %}
+  </ul>
+</section>{% endif %}

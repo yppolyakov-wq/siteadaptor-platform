@@ -42,7 +42,8 @@
   остаётся компактная ссылка, а сами карточки — под сеткой товаров.{% endcomment %}
   {% if has_combos %}
     <a href="{% url 'storefront-combos' %}" class="inline-block mt-2 text-sm font-medium" style="color: var(--accent);">{{ combos_teaser_icon }} {{ combos_teaser_label }} &rarr;</a>
-  {% endif %}{% if photo_chips %}
+  {% endif %}{% if look_chips %}
+  {% include "storefront/lookbook/_chips.html" with chips=look_chips carry=comp_carry %}{% endif %}{% if photo_chips %}
   {% include "storefront/composition/_photo_chips.html" with chips=photo_chips carry=comp_carry %}{% endif %}
 </div>
 {% if show_category_header %}{% include "storefront/_category_header.html" %}{% elif show_root_header %}{% include "storefront/category/_root_header.html" %}{% endif %}

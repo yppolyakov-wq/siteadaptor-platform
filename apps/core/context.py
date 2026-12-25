@@ -425,11 +425,14 @@ def modules_nav(request):
     # Панель — лениво: кабинет её не рисует и чисел товаров не считает.
     storefront_menu_row = []
     if nav_style in siteconfig.PANEL_NAV_STYLES:
-        storefront_menu = SimpleLazyObject(
-            lambda: menu_mod.mark_current(
-                menu_mod.resolve_menu(tenant, "top", _menu_cfg, panel=True), request.get_full_path()
-            )
-        )
+
+        def _panel_menu():
+            items = menu_mod.resolve_menu(tenant, "top", _menu_cfg, panel=True)
+            if (cfg.get("design") or {}).get("look") == "lookbook":
+                items = menu_mod.with_goods(tenant, items)
+            return menu_mod.mark_current(items, request.get_full_path())
+
+        storefront_menu = SimpleLazyObject(_panel_menu)
         storefront_menu_row = SimpleLazyObject(
             lambda: menu_mod.panel_row(
                 storefront_menu,

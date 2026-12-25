@@ -42092,3 +42092,28 @@ msgstr "Für Mode und Fachgeschäft: Serifen auf Creme, Service im Mittelpunkt."
 
 msgid "Banner → Bereiche → Klassiker → Service"
 msgstr "Banner → Bereiche → Klassiker → Service"
+
+#: apps/tenants/sitetemplates.py
+msgid "Für Boutique und Mode: Fotos im Bogen, ganze Looks, zarte Farben."
+msgstr "Für Boutique und Mode: Fotos im Bogen, ganze Looks, zarte Farben."
+
+#: apps/tenants/sitetemplates.py
+msgid "Bögen → Looks → Neuheiten → Farben"
+msgstr "Bögen → Looks → Neuheiten → Farben"
+
+#: templates/storefront/lookbook/_colors.html
+msgid "Nach Farbe stöbern"
+msgstr "Nach Farbe stöbern"
+
+#: templates/storefront/lookbook/_look.html
+msgid "So tragen wir es"
+msgstr "So tragen wir es"
+
+#: templates/storefront/_scene.html
+#, python-format
+msgid "Ganzer Look · %(sum)s %(cur)s"
+msgstr "Ganzer Look · %(sum)s %(cur)s"
+
+#: templates/storefront/_scene.html
+msgid "Ganzen Look ansehen"
+msgstr "Ganzen Look ansehen"

@@ -42434,3 +42434,28 @@ msgstr "Для одежды и специализированных магази
 
 msgid "Banner → Bereiche → Klassiker → Service"
 msgstr "Баннер → Разделы → Классика → Услуги"
+
+#: apps/tenants/sitetemplates.py
+msgid "Für Boutique und Mode: Fotos im Bogen, ganze Looks, zarte Farben."
+msgstr "Для бутика и моды: фото аркой, образы целиком, нежные цвета."
+
+#: apps/tenants/sitetemplates.py
+msgid "Bögen → Looks → Neuheiten → Farben"
+msgstr "Арки → образы → новинки → цвета"
+
+#: templates/storefront/lookbook/_colors.html
+msgid "Nach Farbe stöbern"
+msgstr "Выбрать по цвету"
+
+#: templates/storefront/lookbook/_look.html
+msgid "So tragen wir es"
+msgstr "Как мы это носим"
+
+#: templates/storefront/_scene.html
+#, python-format
+msgid "Ganzer Look · %(sum)s %(cur)s"
+msgstr "Весь образ · %(sum)s %(cur)s"
+
+#: templates/storefront/_scene.html
+msgid "Ganzen Look ansehen"
+msgstr "Посмотреть весь образ"

@@ -56,6 +56,36 @@ def _direct(product) -> bool:
     )
 
 
+def _fixed_price(product) -> bool:
+    """Одна цена при любом выборе: иначе сумма образа обещала бы то, чего нет."""
+    return bool(
+        product.in_stock
+        and product.primary_action != "request"
+        and not product.price_on_request
+        and not (product.has_variants and (product.price_varies or getattr(product, "promo", None)))
+        and not product.has_modifiers
+    )
+
+
+def of_product(product) -> dict | None:
+    """Образ, в котором есть этот товар (первая активная подборка с фото), или None."""
+    from apps.promotions.price_layer import attach_promos
+
+    for col in product.collections.filter(is_active=True).order_by("sort_order", "name")[:10]:
+        if not photo_of(col):
+            continue
+        rows = list(
+            col.products.filter(is_active=True).select_related("category")[: MAX_POINTS * 2]
+        )
+        if len(rows) < 2:
+            continue
+        # сам товар — первым: страница про него
+        rows.sort(key=lambda p: p.pk != product.pk)
+        attach_promos(rows)
+        return build(col.slug, rows)
+    return None
+
+
 def build(slug: str, products) -> dict | None:
     """Данные образа; None — подборки или фото нет (блок остаётся обычным списком).
 
@@ -83,8 +113,10 @@ def build(slug: str, products) -> dict | None:
         # строкой: число в CSS не должно получить запятую текущего языка
         x, y = (f"{v:g}" for v in spot) if spot else ("", "")
         promo = getattr(p, "promo_price", None)
-        rows.append({"p": p, "x": x, "y": y, "price": p.base_price if promo is None else promo})
+        price = p.price_from if p.has_variants else p.base_price
+        rows.append({"p": p, "x": x, "y": y, "price": price if promo is None else promo})
     direct = len(rows) > 1 and all(_direct(r["p"]) for r in rows)
+    fixed = len(rows) > 1 and all(_fixed_price(r["p"]) for r in rows)
     return {
         "photo": photo["url"],
         "alt": _alt(photo.get("alt")),
@@ -92,6 +124,9 @@ def build(slug: str, products) -> dict | None:
         "text": col.description_localized(),
         "rows": rows,
         "total": sum((r["price"] for r in rows), Decimal("0")) if direct else None,
+        "slug": col.slug,
+        # сумма образа: «zum Look» показывает её и там, где размеры ещё надо выбрать
+        "look_total": sum((r["price"] for r in rows), Decimal("0")) if fixed else None,
         "together": [r["p"].pk for r in rows] if direct else [],
         "currency": rows[0]["p"].currency,
     }

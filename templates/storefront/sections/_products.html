@@ -44,4 +44,4 @@
   </div>
   {% endif %}
 </section>
-{% endif %}
+{% if storefront_look == "lookbook" and not products_are_samples %}{% include "storefront/lookbook/_colors.html" %}{% endif %}{% endif %}

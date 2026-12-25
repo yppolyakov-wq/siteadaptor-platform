@@ -42152,3 +42152,28 @@ msgstr "Moda ve uzman mağazalar için: krem üzerinde serifli yazı, odakta hiz
 
 msgid "Banner → Bereiche → Klassiker → Service"
 msgstr "Banner → Bölümler → Klasikler → Hizmet"
+
+#: apps/tenants/sitetemplates.py
+msgid "Für Boutique und Mode: Fotos im Bogen, ganze Looks, zarte Farben."
+msgstr "Butik ve moda için: kemerli fotoğraflar, komple kombinler, yumuşak renkler."
+
+#: apps/tenants/sitetemplates.py
+msgid "Bögen → Looks → Neuheiten → Farben"
+msgstr "Kemerler → kombinler → yeniler → renkler"
+
+#: templates/storefront/lookbook/_colors.html
+msgid "Nach Farbe stöbern"
+msgstr "Renge göre göz at"
+
+#: templates/storefront/lookbook/_look.html
+msgid "So tragen wir es"
+msgstr "Biz böyle giyiyoruz"
+
+#: templates/storefront/_scene.html
+#, python-format
+msgid "Ganzer Look · %(sum)s %(cur)s"
+msgstr "Komple kombin · %(sum)s %(cur)s"
+
+#: templates/storefront/_scene.html
+msgid "Ganzen Look ansehen"
+msgstr "Komple kombini gör"

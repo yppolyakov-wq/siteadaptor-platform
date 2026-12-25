@@ -24803,6 +24803,16 @@ def _klassik_kit() -> DemoKit:
 KITS["fashion_house"] = _klassik_kit()
 
 
+def _lookbook_kit() -> DemoKit:
+    """FB-34: бутик «Marlene» — витрина дизайна «Lookbook»."""
+    from .demo_lookbook import lookbook_kit
+
+    return lookbook_kit(DemoKit, _p)
+
+
+KITS["lookbook_boutique"] = _lookbook_kit()
+
+
 #: Бюджет ширины строки меню в пикселях. Контейнер шапки — `max-w-7xl`, и на меню
 #: приходится ~788 px на широком экране (замер 1280/1440/1920), но на 1024 px
 #: остаётся заметно меньше. Берём с запасом, чтобы `fitNav` не уводил хвост в

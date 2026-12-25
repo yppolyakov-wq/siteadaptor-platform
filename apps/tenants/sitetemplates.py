@@ -577,11 +577,30 @@ LOOK_FAMILIES = [
         "hero_style": "split",
         "theme": "",
     },
+    # FB-34, дизайн D (владелец, 2026-12-23): «Lookbook» — бутик: Cormorant Garamond, фото аркой,
+    # розовый / шалфей / сирень, образы целиком.
+    {
+        "key": "lookbook",
+        "label": _("Lookbook"),
+        "description_de": _("Für Boutique und Mode: Fotos im Bogen, ganze Looks, zarte Farben."),
+        "font": "cormorant",
+        "typography": {"weight_head": 600, "line_height": 1.6},
+        "site_defaults": {
+            "card_radius": 22,
+            "card_shadow": False,
+            "card_bg": "#ffffff",
+            "card_padding": 0,
+            "page_bg": "#ffffff",
+        },
+        "nav_style": "panel",
+        "hero_style": "mosaik",
+        "theme": "",
+    },
 ]
 
 #: FB-34: дизайны с магазинной страницей товара и корзины (`templates/storefront/katalog/`):
 #: число кнопками, сумма на кнопке, правка корзины на месте. Новый дизайн магазина — строка здесь.
-SHOP_PAGE_LOOKS = ("katalog", "klassik")
+SHOP_PAGE_LOOKS = ("katalog", "klassik", "lookbook")
 
 
 def is_shop_page(cfg) -> bool:
@@ -624,6 +643,8 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#7c2d12",
         # FB-34: klassik
         "#5b3a1e",
+        # FB-34: lookbook
+        "#8a4b2a",
     ),
     "butcher": (
         "#b91c1c",
@@ -651,6 +672,8 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#7f1d1d",
         # FB-34: klassik
         "#6b1f24",
+        # FB-34: lookbook
+        "#8b2f3a",
     ),
     "grocery": (
         "#15803d",
@@ -678,6 +701,8 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#14532d",
         # FB-34: klassik
         "#1f4a36",
+        # FB-34: lookbook
+        "#3f6b45",
     ),
     "clothing": (
         "#111827",
@@ -705,6 +730,8 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#1f2937",
         # FB-34: klassik
         "#2c4a7c",
+        # FB-34: lookbook
+        "#8b2f52",
     ),
     "restaurant": (
         "#b45309",
@@ -732,6 +759,8 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#44403c",
         # FB-34: klassik
         "#4a2f27",
+        # FB-34: lookbook
+        "#8a3b2f",
     ),
     "cafe": (
         "#92400e",
@@ -759,6 +788,8 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#6b4423",
         # FB-34: klassik
         "#5a3d2b",
+        # FB-34: lookbook
+        "#7d4a3a",
     ),
     "retail": (
         "#4f46e5",
@@ -786,6 +817,8 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#334155",
         # FB-34: klassik
         "#2c4a7c",
+        # FB-34: lookbook
+        "#7a3b6b",
     ),
     "online_shop": (
         "#4f46e5",
@@ -813,6 +846,8 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#0d4f49",
         # FB-34: klassik
         "#2c4a7c",
+        # FB-34: lookbook
+        "#8b2f52",
     ),
     "tour_operator": (
         "#0e7490",
@@ -840,6 +875,8 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#155e75",
         # FB-34: klassik
         "#1f4b5e",
+        # FB-34: lookbook
+        "#2f6470",
     ),
     "hotel": (
         "#0e7490",
@@ -867,6 +904,8 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#1e3a5f",
         # FB-34: klassik
         "#22406b",
+        # FB-34: lookbook
+        "#44567f",
     ),
     "friseur": (
         "#0f766e",
@@ -894,6 +933,8 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#4c1d3d",
         # FB-34: klassik
         "#5a2f4a",
+        # FB-34: lookbook
+        "#8b2f52",
     ),
     "handwerker": (
         "#ea580c",
@@ -921,6 +962,8 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#3f3f46",
         # FB-34: klassik
         "#3d4654",
+        # FB-34: lookbook
+        "#7a4a30",
     ),
     "werkstatt": (
         "#1e40af",
@@ -948,6 +991,8 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#312e2b",
         # FB-34: klassik
         "#2f3f5a",
+        # FB-34: lookbook
+        "#4a5578",
     ),
     "events": (
         "#7c3aed",
@@ -975,6 +1020,8 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#4c1d95",
         # FB-34: klassik
         "#3f2f6b",
+        # FB-34: lookbook
+        "#6f3a86",
     ),
     # GK-1: frisch/bio-грин + тёплый warm
     "catering": (
@@ -1003,6 +1050,8 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#3f4a3a",
         # FB-34: klassik
         "#2f4a3a",
+        # FB-34: lookbook
+        "#4f6b3f",
     ),
     # fmt: on
 }
@@ -1359,6 +1408,7 @@ COMPOSITIONS = {
     "boutique": _("Boutique: Kategorien → Neuheiten → Sale"),
     "katalog": _("Suche → Beliebt → Kategorien → Angebote"),
     "klassik": _("Banner → Bereiche → Klassiker → Service"),
+    "lookbook": _("Bögen → Looks → Neuheiten → Farben"),
 }
 
 
@@ -2174,6 +2224,43 @@ BUNDLES = [
                 "contact",
             ),
             "section_layouts": {"products": {"preset": "cols4"}, "categories": {"preset": "cols2"}},
+            "page_presets": {"cart": "vertrauen"},
+        },
+    },
+    {
+        # FB-34, дизайн D «Lookbook» (владелец, 2026-12-23): продаёт образ, а не список.
+        "key": "lookbook",
+        "label": _("Lookbook"),
+        "description_de": _("Für Boutique und Mode: Fotos im Bogen, ganze Looks, zarte Farben."),
+        "recommended_for": ("clothing",),
+        "look": "lookbook",
+        "composition": "lookbook",
+        "config": {
+            "hero_style": "mosaik",
+            "nav_style": "panel",
+            "hero_widget": "none",
+            "card_style": "katalog",
+            "catalog_layout": {"preset": "cols3"},
+            "sections_on": ("hero", "products", "reviews", "contact"),
+            "sections_off": (
+                "archetypes",
+                "categories",
+                "team",
+                "gallery",
+                "before_after",
+                "process",
+                "testimonials",
+                "trust",
+                "usp_bar",
+            ),
+            "sections_order": (
+                "hero",
+                "products",
+                "promotions",
+                "reviews",
+                "contact",
+            ),
+            "section_layouts": {"products": {"preset": "cols4"}},
             "page_presets": {"cart": "vertrauen"},
         },
     },

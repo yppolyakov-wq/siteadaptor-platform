@@ -627,6 +627,14 @@ class Product(SoftDeleteMixin, I18nMixin, OwnStructureMixin):
         return out
 
     @property
+    def card_sizes(self) -> str:
+        """FB-34 (дизайн «Lookbook»): размеры вариантов для карточки — «XS–XL»; один — сам по себе.
+
+        Порядок — владельца (`ProductVariant.sort_order`), варианты — из предзагрузки."""
+        sizes = list(dict.fromkeys(v.size_localized for v in self.active_variants if v.size))
+        return sizes[0] if len(sizes) == 1 else f"{sizes[0]}–{sizes[-1]}" if sizes else ""
+
+    @property
     def stock_value(self):
         """T5: Bestandswert (Bestand × EK) товара без вариантов, или None
         (не учитывается / EK не задан). Вариантные товары считают Wert на вариантах."""

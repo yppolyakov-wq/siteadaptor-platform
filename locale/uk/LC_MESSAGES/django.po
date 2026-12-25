@@ -42421,3 +42421,28 @@ msgstr "Для одягу та спеціалізованих магазинів
 
 msgid "Banner → Bereiche → Klassiker → Service"
 msgstr "Банер → Розділи → Класика → Послуги"
+
+#: apps/tenants/sitetemplates.py
+msgid "Für Boutique und Mode: Fotos im Bogen, ganze Looks, zarte Farben."
+msgstr "Для бутика та моди: фото аркою, цілі образи, ніжні кольори."
+
+#: apps/tenants/sitetemplates.py
+msgid "Bögen → Looks → Neuheiten → Farben"
+msgstr "Арки → образи → новинки → кольори"
+
+#: templates/storefront/lookbook/_colors.html
+msgid "Nach Farbe stöbern"
+msgstr "Обрати за кольором"
+
+#: templates/storefront/lookbook/_look.html
+msgid "So tragen wir es"
+msgstr "Як ми це носимо"
+
+#: templates/storefront/_scene.html
+#, python-format
+msgid "Ganzer Look · %(sum)s %(cur)s"
+msgstr "Увесь образ · %(sum)s %(cur)s"
+
+#: templates/storefront/_scene.html
+msgid "Ganzen Look ansehen"
+msgstr "Переглянути весь образ"
