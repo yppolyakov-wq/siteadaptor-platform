@@ -125,7 +125,7 @@ for _name in (
     "about anfrage blog_index booking_index booking_slots cart combos "
     "event_calendar event_index finder gallery gift_voucher lehrer_index lookbook loyalty "
     "message_contact not_found passes reviews service_index shipping_info stay_index team "
-    "tour_index wishlist"
+    "speisekarte/tisch tour_index wishlist"
 ).split():
     C[f"templates/storefront/{_name}.html"] = _FIXED
 

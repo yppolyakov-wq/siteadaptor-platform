@@ -185,6 +185,37 @@ def free_slots(
     ]
 
 
+def free_slots_many(resources, first, last=None) -> dict:
+    """{день: {pk: [(start, end), …]}} — `free_slots` сразу для многих ресурсов и дней:
+    закрытые дни, области занятости и брони читаются один раз, сколько бы столов ни было.
+    Правило то же (замок `test_free_slots_many_equals_free_slots`)."""
+    from django.db.models import prefetch_related_objects
+
+    from .occupancy import scope_map
+
+    last = last or first
+    days = [first + timedelta(days=n) for n in range((last - first).days + 1)]
+    resources = {r.pk: r for r in resources}
+    if not resources:
+        return {day: {} for day in days}
+    prefetch_related_objects(list(resources.values()), "rules")
+    rules = {pk: list(r.rules.all()) for pk, r in resources.items()}
+    hours = _business_hours() if any(not r for r in rules.values()) else {}
+    board = _Board(resources, rules, hours, scope_map(resources.values()), first, last)
+    now = _cutoff()
+    return {
+        day: {
+            pk: [
+                (start, end)
+                for start, end in _day_grid(board._day_windows(r, day), day, None, now)
+                if _spots_left(r, board._near(r, day), start, end) > 0
+            ]
+            for pk, r in resources.items()
+        }
+        for day in days
+    }
+
+
 def booking_window(service):
     """KA-12 E4.4a: (earliest, last_day) записи на витрине — минимальный срок и
     горизонт услуги. None — без ограничения."""

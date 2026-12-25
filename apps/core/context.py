@@ -589,6 +589,19 @@ def modules_nav(request):
                 storefront_nav_cta = {"label": _pi["label"], "url": reverse(_pi["landing"])}
             except NoReverseMatch:
                 storefront_nav_cta = None
+        # FB-34.20.4: у «Speisekarte» кнопка шапки ведёт сразу к столу, если он есть онлайн
+        if (cfg.get("design") or {}).get("layout") == "speisekarte" and modules.is_module_active(
+            tenant, "booking"
+        ):
+            from django.utils.translation import gettext
+
+            from apps.booking import table_rules
+
+            if table_rules.online_tables().exists():
+                storefront_nav_cta = {
+                    "label": gettext("Tisch reservieren"),
+                    "url": reverse("storefront-tisch"),
+                }
     # DS-6/DS-10: глобальный поиск в шапке. Ведёт в листинг ГЛАВНОГО модуля
     # архетипа (номера у отеля, услуги у салона, события у организатора, иначе
     # каталог) — DS-10 убрал поле поиска из тулбаров листингов, и жёсткая

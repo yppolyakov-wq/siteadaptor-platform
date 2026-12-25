@@ -1,0 +1,37 @@
+{% extends "storefront/booking_slots.html" %}
+{% load i18n siteui %}{% comment %}FB-34.20.4: «Tisch reservieren» устройства «Speisekarte» — всё на одной странице:
+гости, день, время, пожелания, итог словами. Без JS работает ссылками; с JS коробка меняется на
+месте (`_svc_box_script.html`), набранное в полях скрипт ниже возвращает.{% endcomment %}
+{% block content %}
+<header class="mb-8">
+  <h1 class="sk-title">{% trans "Tisch reservieren" %}</h1>
+  <p class="sk-intro">{% if table_rule.instant_max %}{% blocktrans with n=table_rule.instant_max %}Bis {{ n }} Personen sofort bestätigt.{% endblocktrans %} {% endif %}{% trans "Ohne Konto." %}</p>
+</header>
+{% page_flow "booking_slots" as pf %}{% for it in pf.page_flow %}{% if it.part %}{% page_blocks "booking_slots" it.part %}{% endif %}{% endfor %}
+{% for m in messages %}<div role="{% if m.tags == 'error' %}alert{% else %}status{% endif %}" class="mb-3 rounded-lg px-4 py-2 text-sm {% if m.tags == 'error' %}bg-red-50 text-red-700{% else %}bg-green-50 text-green-800{% endif %}">{{ m }}</div>{% endfor %}
+<div id="svc-box">
+{% include "storefront/speisekarte/_tisch_box.html" %}
+</div>
+{% include "storefront/_svc_box_script.html" %}
+<script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
+(function () {
+  var box = document.getElementById("svc-box"), kept = {};
+  if (!box || !window.MutationObserver) return;
+  function each(fn) {
+    box.querySelectorAll("form[data-sk-book] input, form[data-sk-book] textarea, form[data-sk-book] select").forEach(function (el) {
+      if (el.type !== "hidden" && el.name && el.name !== "website") fn(el, el.name + "|" + (/checkbox|radio/.test(el.type) ? el.value : ""));
+    });
+  }
+  function keep() { each(function (el, key) { kept[key] = /checkbox|radio/.test(el.type) ? el.checked : el.value; }); }
+  box.addEventListener("input", keep);
+  box.addEventListener("change", keep);
+  new MutationObserver(function () {
+    each(function (el, key) {
+      if (!(key in kept)) return;
+      if (/checkbox|radio/.test(el.type)) el.checked = kept[key]; else el.value = kept[key];
+    });
+  }).observe(box, { childList: true });
+})();
+</script>
+{% if pf.page_flow %}{% page_blocks "booking_slots" pf.tail_part %}{% else %}{% page_blocks "booking_slots" %}{% endif %}
+{% endblock %}

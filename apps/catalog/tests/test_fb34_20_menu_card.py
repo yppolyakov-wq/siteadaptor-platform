@@ -194,6 +194,60 @@ def test_diet_filter_is_a_link_and_can_be_taken_off():
     _dish("Gulasch", cat)
     tenant = _tenant()
     html = _page(tenant)
-    assert 'href="?diet=vegan"' in html
+    assert '?diet=vegan"' in html
     on = _page(tenant, "?diet=vegan")
     assert "Gulasch" not in on and 'href="/sortiment/" aria-current="true"' in on
+
+
+def test_filters_keep_the_rest_of_the_selection():
+    """Ревью a11y .2: «Nur zeigen» не роняет поиск и второй отбор, снимает только своё."""
+    chips = [{"code": "vegan", "label": "Vegan"}]
+    today, vegan = public_views._menu_filters({"heute": "1", "diet": "", "q": "Suppe"}, chips, 3)
+    assert today["on"] and today["qs"] == "q=Suppe"
+    assert not vegan["on"] and set(vegan["qs"].split("&")) == {"heute=1", "q=Suppe", "diet=vegan"}
+
+
+def test_volume_without_price_is_still_shown(monkeypatch):
+    """Цены скрыты — какие объёмы есть, всё равно видно; пропуск назван словом."""
+    tenant = _tenant(menu_show_prices=False)
+    monkeypatch.setattr("apps.core.modules.is_module_active", lambda _t, key: key != "orders")
+    wein = _category("Wein")
+    _wine("Riesling", wein)
+    _wine("Silvaner", wein, prices=(("0.2", "6.50"),))
+    html = public_views.product_list(_req("/sortiment/", tenant)).content.decode()
+    table = html[html.index('class="sk-drinks"') : html.index("</table>")]
+    assert table.count(">erhältlich<") == 3 and table.count(">nicht erhältlich<") == 1
+    assert "€" not in table
+
+
+def test_untranslated_dish_names_its_language():
+    from django.utils import translation
+
+    _dish("Kotelett", _category("Grill"))
+    with translation.override("ru"):
+        row = _sheets(*Product.objects.all())[0][0]["rows"][0]
+    assert row["lang"] == "de"
+    assert _sheets(*Product.objects.all())[0][0]["rows"][0]["lang"] == ""
+
+
+def test_chip_rows_do_not_stretch_a_narrow_page():
+    """Скрытый текст внутри прокручиваемой ленты держит сама лента — иначе страница шире экрана."""
+    from pathlib import Path
+
+    css = Path("static/src/app.css").read_text(encoding="utf-8")
+    rule = next(ln for ln in css.splitlines() if ln.startswith(".sk-index, .sk-only { "))
+    assert "position: relative" in rule and "overflow-x: auto" in rule
+
+
+def test_offer_reaches_a_variant_without_its_own_price():
+    from apps.promotions.tests.factories import PromotionFactory
+
+    dish = _dish("Schnitzel", _category("Grill"), "20.00")
+    ProductVariant.objects.create(product=dish, label="normal")
+    PromotionFactory(product=dish, discount_percent=50, status="active")
+    from apps.promotions.price_layer import attach_promos
+
+    products = [Product.objects.get(pk=dish.pk)]
+    attach_promos(products)
+    row = menu_card.sheets([{"name": "Grill", "items": products}])[0][0]["rows"][0]
+    assert row["price"] == Decimal("10.00")

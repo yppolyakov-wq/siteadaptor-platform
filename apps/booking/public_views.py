@@ -33,7 +33,7 @@ from apps.core import (
 from apps.core.fsm import IllegalTransition
 from apps.promotions.services import OutOfStock as PromoSoldOut
 
-from . import availability, payments, pricing, services, table_rules
+from . import availability, payments, pricing, services, table_rules, table_wishes
 from .models import Booking, Pass, Resource, Service
 from .state_machine import BookingSM
 
@@ -1561,11 +1561,17 @@ def tisch_slots(request):
     from apps.core import extras as extras_engine
 
     max_day = today + timedelta(days=MAX_DAYS_AHEAD)
-    cal = _slot_month(
-        lambda d: table_rules.has_table_slot(d, party, fitting),
-        _cal_first(request, day),
-        today,
-        max_day,
+    embed = _is_embed(request)
+    sheet = not embed and _is_menu_layout(request)
+
+    def has_slots(d):
+        return table_rules.has_table_slot(d, party, fitting)
+
+    # FB-34.20.4: у «Speisekarte» дни идут полосой — месяц не считаем
+    cal = (
+        _day_strip(fitting, day, today, max_day)
+        if sheet
+        else _slot_month(has_slots, _cal_first(request, day), today, max_day)
     )
     # Депозит — первого стола подбора (его и пробуем первым).
     deposit = fitting[0].deposit_cents if fitting else 0
@@ -1593,11 +1599,20 @@ def tisch_slots(request):
         "cal_qs": f"&gaeste={party}",
         **cal,
     }
-    embed = _is_embed(request)
+    box, page = "storefront/_booking_slots_box.html", "storefront/booking_slots.html"
+    if sheet:
+        box, page = "storefront/speisekarte/_tisch_box.html", "storefront/speisekarte/tisch.html"
+        ctx.update(
+            wishes=table_wishes.WISHES,
+            slot_groups=[
+                (_("Mittags"), [s for s in slots if timezone.localtime(s[0]).hour < EVENING_HOUR]),
+                (_("Abends"), [s for s in slots if timezone.localtime(s[0]).hour >= EVENING_HOUR]),
+            ],
+        )
     if request.GET.get("box") == "1":
         return render(
             request,
-            "storefront/_booking_slots_box.html",
+            box,
             {
                 **ctx,
                 "embed": embed,
@@ -1605,7 +1620,36 @@ def tisch_slots(request):
                 "attr": attribution.context(request),
             },
         )
-    return _render_embed(request, "storefront/booking_slots.html", ctx, embed)
+    return _render_embed(request, page, ctx, embed)
+
+
+#: Полоса дней «Speisekarte»: сколько дней видно сразу; с какого часа время — вечернее.
+STRIP_DAYS = 10
+EVENING_HOUR = 15
+
+
+def _is_menu_layout(request) -> bool:
+    from apps.tenants import siteconfig, sitetemplates
+
+    cfg = siteconfig.normalize(getattr(request.tenant, "site_config", None))
+    return sitetemplates.layout_of(sitetemplates.layout_config(request, cfg)) == "speisekarte"
+
+
+def _day_strip(fitting, day, today, max_day) -> dict:
+    """Десять дней подряд, в которых лежит выбранный; полоса стоит на месте, пока гость
+    выбирает внутри неё."""
+    first = today + timedelta(days=(day - today).days // STRIP_DAYS * STRIP_DAYS)
+    after = first + timedelta(days=STRIP_DAYS)
+    last = min(after - timedelta(days=1), max_day)
+    free = table_rules.free_days(first, last, fitting)
+    days = [first + timedelta(days=n) for n in range((last - first).days + 1)]
+    return {
+        "strip": [{"day": d, "has_slots": d in free} for d in days],
+        "strip_prev": first - timedelta(days=STRIP_DAYS) if first > today else None,
+        "strip_next": after if after <= max_day else None,
+        "today": today,
+        "max_day": max_day,
+    }
 
 
 def tisch_heute(request):
@@ -1619,7 +1663,7 @@ def tisch_heute(request):
     # Дороже обычной страницы (слоты каждого стола) и без логина — свой лимит, мягче не нужен.
     if ratelimit.hit("tisch_heute", ratelimit.client_ip(request), limit=60, window=60):
         return HttpResponse(status=429)
-    choices = free_tables.party_choices(request.tenant, tables)
+    choices = free_tables.party_choices(request.tenant)
     party = min(_party_from(request.GET.get("gaeste"), free_tables.DEFAULT_PARTY), choices[-1])
     response = render(
         request,
@@ -1791,7 +1835,9 @@ def _termin_book_core(request, candidates, *, back, cancel_url, embed):
                     # E6.4c: при правиле «created» — только по окончательному исходу
                     # (иначе гонка карты → депозит слала бы письмо дважды).
                     notify=no_show.kind == "none",
-                    note=request.POST.get("note", "").strip()[:2000],
+                    note=table_wishes.note_with_wishes(
+                        request.POST.getlist("wunsch"), request.POST.get("note", "")
+                    ),
                     source_channel=found.channel[:50],
                     extras=extras_snap,
                     # KA-12 GA-1: «Sofort bestätigen» — только без депозита и без правила

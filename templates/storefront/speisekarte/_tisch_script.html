@@ -1,19 +1,29 @@
 {% comment %}FB-34.20.3: времена на сегодня — отдельным запросом, когда полоса видна (панель меню —
-при открытии). Сбой или лимит: место пустое, форма и ссылка на бронь работают сами.{% endcomment %}<script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
+при открытии). Сбой или лимит: короткая фраза, форма и ссылка на бронь работают сами.{% endcomment %}<script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
 (function () {
   if (window.skTisch) return;
   window.skTisch = true;
-  function load(box) {
+  function load(box, asked) {
     var out = box.querySelector("[data-tisch-zeiten]"), sel = box.querySelector("select");
     var url = box.getAttribute("data-tisch-heute") + "?gaeste=" + (sel ? sel.value : 2);
     box.skUrl = url;
+    var say = box.querySelector("[data-tisch-status]"), fail = box.getAttribute("data-tisch-fehler");
+    if (say) say.textContent = "";
+    out.textContent = ""; // времена прежнего числа гостей — неверные ссылки
+    out.setAttribute("aria-busy", "true");
     fetch(url, { credentials: "same-origin" }).then(function (r) {
       if (!r.ok || r.redirected) throw new Error(r.status);
       return r.text();
     }).then(function (html) {
-      if (box.skUrl === url) out.innerHTML = html; // ответ на прежнее число гостей не нужен
+      if (box.skUrl !== url) return; // ответ на прежнее число гостей не нужен
+      out.innerHTML = html;
+      out.removeAttribute("aria-busy");
+      if (asked && say) say.textContent = out.textContent.replace(/\s+/g, " ").trim();
     }).catch(function () {
-      if (box.skUrl === url) out.textContent = "";
+      if (box.skUrl !== url) return;
+      out.textContent = fail;
+      out.removeAttribute("aria-busy");
+      if (asked && say) say.textContent = fail;
     });
   }
   function init() {
@@ -24,7 +34,7 @@
     boxes.forEach(function (box) {
       if (seen) seen.observe(box); else load(box);
       var sel = box.querySelector("select");
-      if (sel) sel.addEventListener("change", function () { load(box); });
+      if (sel) sel.addEventListener("change", function () { load(box, true); });
     });
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();

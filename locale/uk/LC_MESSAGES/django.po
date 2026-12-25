@@ -42689,3 +42689,88 @@ msgstr[0] "%(n)s особа"
 msgstr[1] "%(n)s особи"
 msgstr[2] "%(n)s осіб"
 msgstr[3] "%(n)s особи"
+
+msgid "Weitere Gerichte auf der Karte"
+msgstr "Інші страви меню"
+
+msgid "Davor auf der Karte"
+msgstr "Попередня в меню"
+
+msgid "Danach auf der Karte"
+msgstr "Наступна в меню"
+
+msgid "Ohne Konto."
+msgstr "Без реєстрації."
+
+msgid "Wie viele Gäste?"
+msgstr "Скільки гостей?"
+
+msgid "Welcher Tag?"
+msgstr "Який день?"
+
+msgid "Um wie viel Uhr?"
+msgstr "О котрій годині?"
+
+#, python-format
+msgid "Mehr als %(n)s? Rufen Sie uns bitte an:"
+msgstr "Більше ніж %(n)s? Зателефонуйте нам:"
+
+msgid "nichts frei"
+msgstr "немає місць"
+
+msgid "Frühere Tage"
+msgstr "Попередні дні"
+
+msgid "Spätere Tage"
+msgstr "Наступні дні"
+
+msgid "Mittags"
+msgstr "Вдень"
+
+msgid "Abends"
+msgstr "Увечері"
+
+msgid "Dürfen wir etwas vorbereiten?"
+msgstr "Що підготувати до вашого приходу?"
+
+msgid "Wer kommt?"
+msgstr "Хто прийде?"
+
+msgid "Kinderstuhl"
+msgstr "Дитячий стілець"
+
+msgid "Hund kommt mit"
+msgstr "Прийдемо з собакою"
+
+msgid "Platz für Rollstuhl"
+msgstr "Місце для інвалідного візка"
+
+#, python-format
+msgid "Der Tisch gehört Ihnen bis %(t)s Uhr."
+msgstr "Стіл ваш до %(t)s."
+
+msgid "Mit E-Mail-Adresse bekommen Sie eine Bestätigung."
+msgstr "Вкажіть пошту, і ми надішлемо підтвердження."
+
+msgid "Wählen Sie noch eine Uhrzeit."
+msgstr "Залишилося вибрати час."
+
+msgid "erhältlich"
+msgstr "є"
+
+msgid "nicht erhältlich"
+msgstr "немає"
+
+msgid "Was die Buchstaben bedeuten"
+msgstr "Що означають літери"
+
+msgid "Die Zeiten konnten nicht geladen werden."
+msgstr "Не вдалося завантажити час."
+
+#, python-format
+msgid "%(n)s Gericht"
+msgid_plural "%(n)s Gerichte"
+msgstr[0] "%(n)s страва"
+msgstr[1] "%(n)s страви"
+msgstr[2] "%(n)s страв"
+msgstr[3] "%(n)s страви"

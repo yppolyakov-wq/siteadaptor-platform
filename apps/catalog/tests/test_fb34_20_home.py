@@ -116,6 +116,43 @@ def test_lead_dish_is_always_on_the_sheet():
     assert "Tagesgericht" in [str(r["product"]) for r in card["rows"]]
 
 
+def test_dishes_of_other_days_do_not_push_out_the_dish_of_today():
+    """Срез берётся после отбора: 20 блюд других дней не прячут сегодняшнее."""
+    grill, last = _category("Grill"), _category("Zuletzt", 9)
+    tomorrow = (TODAY().weekday() + 1) % 7
+    for n in range(20):
+        _today_dish(f"Morgen {n}", grill, available_weekdays=[tomorrow])
+        _dish(f"Heute {n}", grill, available_weekdays=[TODAY().weekday()])
+    _today_dish("Tagesgericht", last)
+    card = menu_card.today()
+    assert str(card["dish"]["product"]) == "Tagesgericht"
+    assert card["count"] == len(card["rows"]) == menu_card.TODAY_ROWS
+
+
+def test_a_dish_of_all_seven_days_is_an_ordinary_dish():
+    _dish("Immer", _category("Grill"), available_weekdays=list(range(7)))
+    assert menu_card.today() is None
+
+
+def test_no_day_card_on_the_closed_day():
+    tenant = _tenant(hero_title="Willkommen")
+    _today_dish("Kotelett")
+    hours = {str(d): ["11:00", "22:00"] for d in range(7) if d != TODAY().weekday()}
+    tenant.opening_hours_structured = hours
+    tenant.save(update_fields=["opening_hours_structured"])
+    assert "Heute gibt es" not in _home(tenant)
+
+
+def test_panel_link_opens_the_day_card_itself():
+    tenant = _tenant()
+    grill = _category("Grill")
+    _today_dish("Kotelett", grill)
+    _dish("Immer", grill)
+    html = _home(tenant)
+    assert 'href="/#sk-day"' in html and 'id="sk-day"' in html
+    assert "heute 1 Gericht<" in html and "?heute=1" not in html
+
+
 def test_other_designs_keep_their_first_screen():
     tenant = _tenant()
     _today_dish()
@@ -149,6 +186,71 @@ def test_lowest_price_counts_variants_and_skips_hidden_dishes():
     ProductVariant.objects.create(product=glass, label="0,2", price=Decimal("6.80"))
     ProductVariant.objects.create(product=glass, label="weg", price=Decimal("1"), is_active=False)
     assert menu_card.lowest_prices() == {"grill": Decimal("7.90"), "wein": Decimal("6.80")}
+
+
+def test_lowest_price_of_a_section_includes_its_subsections():
+    drinks = _category("Getraenke")
+    _dish("Wasser", drinks, "4.00")
+    _dish("Pils", _category("Bier", parent=drinks), "3.50")
+    assert menu_card.lowest_prices() == {"getraenke": Decimal("3.50"), "bier": Decimal("3.50")}
+
+
+def test_panel_index_keeps_subsections():
+    from django.template import Context, Template
+
+    children = [
+        {
+            "label": "Getränke",
+            "url": "/g/",
+            "slug": "g",
+            "children": [{"label": "Bier", "url": "/bier/"}],
+        }
+    ]
+    html = Template('{% include "storefront/speisekarte/_menue.html" %}').render(
+        Context({"request": _req("/", _tenant()), "s": {"label": "Karte", "children": children}})
+    )
+    assert 'href="/bier/"' in html
+
+
+@pytest.mark.parametrize(
+    "broken",
+    [
+        "apps.booking.free_tables.party_choices",
+        "apps.catalog.menu_card.today",
+        "apps.catalog.menu_card.lowest_prices",
+        "apps.catalog.menu_card.excerpt",
+        "apps.catalog.combos.active_combos",
+    ],
+)
+def test_a_broken_part_does_not_take_the_page_down(monkeypatch, caplog, broken):
+    """Ошибка БД внутри транзакции: страница рисуется, причина — в журнале."""
+    tenant = _tenant()
+    if not broken.endswith("today"):
+        _today_dish()
+    _table()
+
+    def boom(*_a, **_kw):
+        with connection.cursor() as cursor:
+            cursor.execute("select no_such_column")
+
+    monkeypatch.setattr(broken, boom)
+    assert "</html>" in _home(tenant)
+    assert "menu card part failed" in caplog.text
+
+
+def test_panel_cost_on_a_page_is_bounded():
+    """Панель есть на каждой странице: лист дня, цены разделов и числа гостей — семь чтений."""
+    from django.template import Context, Template
+
+    tenant = _tenant()
+    _today_dish("Eins")
+    _table()
+    children = [{"label": "Grill", "url": "/g/", "slug": "grill"}]
+    page = Template('{% include "storefront/speisekarte/_menue.html" %}')
+    context = Context({"request": _req("/", tenant), "s": {"label": "Karte", "children": children}})
+    with CaptureQueriesContext(connection) as seen:
+        page.render(context)
+    assert len([q for q in seen if "SAVEPOINT" not in q["sql"]]) <= 7
 
 
 def test_panel_cost_does_not_grow_with_the_card():
@@ -207,7 +309,7 @@ def test_strip_shows_free_times_as_links(morning):
     _table(seats=4)
     response = _strip(tenant, "?gaeste=3")
     html = response.content.decode()
-    assert ">18:00</a>" in html and "gaeste=3" in html
+    assert ">18:00<" in html and "gaeste=3" in html
     assert f"tag={TODAY().isoformat()}" in html
     assert response["Cache-Control"] == "private, no-store"
 
@@ -218,7 +320,7 @@ def test_taken_table_is_not_offered(morning):
     tenant = _tenant()
     table = _table(seats=2, start=time(18, 0), end=time(19, 0))
     start = datetime.combine(TODAY(), time(18, 0), tzinfo=timezone.get_current_timezone())
-    assert ">18:00</a>" in _strip(tenant).content.decode()
+    assert ">18:00<" in _strip(tenant).content.decode()
     services.book(
         resource=table,
         start=start,
@@ -227,6 +329,45 @@ def test_taken_table_is_not_offered(morning):
         email="a@example.com",
     )
     assert "Heute ist online kein Tisch mehr frei." in _strip(tenant).content.decode()
+
+
+def test_strip_cost_does_not_grow_with_the_tables(morning):
+    tenant = _tenant()
+
+    def cost():
+        with CaptureQueriesContext(connection) as seen:
+            _strip(tenant)
+        return len(seen)
+
+    _table()
+    cost()  # прогрев: разовые запросы процесса
+    first = cost()
+    for _n in range(12):
+        _table()
+    assert cost() == first
+
+
+def test_home_stays_cached_and_the_strip_stays_fresh(settings, monkeypatch, morning):
+    from django.contrib.sessions.backends.cache import SessionStore
+
+    settings.PUBLIC_PAGE_CACHE_TTL = 60
+    tenant = _tenant()
+    dish = _today_dish("Kotelett")
+    _table()
+
+    def home():
+        request = _req("/", tenant)
+        request.session = SessionStore()  # гость без сессии — только он попадает в кэш
+        request.META["HTTP_HOST"] = f"{tenant.slug}.siteadaptor.de"
+        return public_views.storefront_home(request).content.decode()
+
+    assert "Heute gibt es Kotelett" in home()
+    Product.objects.filter(pk=dish.pk).update(name={"de": "Lachs"})
+    html = home()
+    assert "Heute gibt es Kotelett" in html and "18:00" not in html
+    assert ">18:00<" in _strip(tenant).content.decode()
+    AvailabilityRule.objects.all().delete()
+    assert ">18:00<" not in _strip(tenant).content.decode()
 
 
 def test_party_is_clamped(morning):

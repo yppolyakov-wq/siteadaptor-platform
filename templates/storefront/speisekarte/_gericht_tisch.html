@@ -1,0 +1,1 @@
+{% load i18n siteui %}{% comment %}FB-34.20.4: на странице блюда рядом с заказом — стол.{% endcomment %}{% table_party_choices as parties %}{% if parties %}<p class="mt-4"><a href="{% url 'storefront-tisch' %}" class="sk-btn sk-btn-ghost w-full">{% trans "Tisch reservieren" %}</a></p>{% endif %}

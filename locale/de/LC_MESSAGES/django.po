@@ -42352,3 +42352,86 @@ msgid "%(n)s Person"
 msgid_plural "%(n)s Personen"
 msgstr[0] "%(n)s Person"
 msgstr[1] "%(n)s Personen"
+
+msgid "Weitere Gerichte auf der Karte"
+msgstr "Weitere Gerichte auf der Karte"
+
+msgid "Davor auf der Karte"
+msgstr "Davor auf der Karte"
+
+msgid "Danach auf der Karte"
+msgstr "Danach auf der Karte"
+
+msgid "Ohne Konto."
+msgstr "Ohne Konto."
+
+msgid "Wie viele Gäste?"
+msgstr "Wie viele Gäste?"
+
+msgid "Welcher Tag?"
+msgstr "Welcher Tag?"
+
+msgid "Um wie viel Uhr?"
+msgstr "Um wie viel Uhr?"
+
+#, python-format
+msgid "Mehr als %(n)s? Rufen Sie uns bitte an:"
+msgstr "Mehr als %(n)s? Rufen Sie uns bitte an:"
+
+msgid "nichts frei"
+msgstr "nichts frei"
+
+msgid "Frühere Tage"
+msgstr "Frühere Tage"
+
+msgid "Spätere Tage"
+msgstr "Spätere Tage"
+
+msgid "Mittags"
+msgstr "Mittags"
+
+msgid "Abends"
+msgstr "Abends"
+
+msgid "Dürfen wir etwas vorbereiten?"
+msgstr "Dürfen wir etwas vorbereiten?"
+
+msgid "Wer kommt?"
+msgstr "Wer kommt?"
+
+msgid "Kinderstuhl"
+msgstr "Kinderstuhl"
+
+msgid "Hund kommt mit"
+msgstr "Hund kommt mit"
+
+msgid "Platz für Rollstuhl"
+msgstr "Platz für Rollstuhl"
+
+#, python-format
+msgid "Der Tisch gehört Ihnen bis %(t)s Uhr."
+msgstr "Der Tisch gehört Ihnen bis %(t)s Uhr."
+
+msgid "Mit E-Mail-Adresse bekommen Sie eine Bestätigung."
+msgstr "Mit E-Mail-Adresse bekommen Sie eine Bestätigung."
+
+msgid "Wählen Sie noch eine Uhrzeit."
+msgstr "Wählen Sie noch eine Uhrzeit."
+
+msgid "erhältlich"
+msgstr "erhältlich"
+
+msgid "nicht erhältlich"
+msgstr "nicht erhältlich"
+
+msgid "Was die Buchstaben bedeuten"
+msgstr "Was die Buchstaben bedeuten"
+
+msgid "Die Zeiten konnten nicht geladen werden."
+msgstr "Die Zeiten konnten nicht geladen werden."
+
+#, python-format
+msgid "%(n)s Gericht"
+msgid_plural "%(n)s Gerichte"
+msgstr[0] "%(n)s Gericht"
+msgstr[1] "%(n)s Gerichte"

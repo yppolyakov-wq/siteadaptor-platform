@@ -42412,3 +42412,86 @@ msgid "%(n)s Person"
 msgid_plural "%(n)s Personen"
 msgstr[0] "%(n)s kişi"
 msgstr[1] "%(n)s kişi"
+
+msgid "Weitere Gerichte auf der Karte"
+msgstr "Menüdeki diğer yemekler"
+
+msgid "Davor auf der Karte"
+msgstr "Menüde önceki"
+
+msgid "Danach auf der Karte"
+msgstr "Menüde sonraki"
+
+msgid "Ohne Konto."
+msgstr "Hesap gerekmez."
+
+msgid "Wie viele Gäste?"
+msgstr "Kaç kişi?"
+
+msgid "Welcher Tag?"
+msgstr "Hangi gün?"
+
+msgid "Um wie viel Uhr?"
+msgstr "Saat kaçta?"
+
+#, python-format
+msgid "Mehr als %(n)s? Rufen Sie uns bitte an:"
+msgstr "%(n)s kişiden fazla mı? Lütfen bizi arayın:"
+
+msgid "nichts frei"
+msgstr "boş yer yok"
+
+msgid "Frühere Tage"
+msgstr "Önceki günler"
+
+msgid "Spätere Tage"
+msgstr "Sonraki günler"
+
+msgid "Mittags"
+msgstr "Öğlen"
+
+msgid "Abends"
+msgstr "Akşam"
+
+msgid "Dürfen wir etwas vorbereiten?"
+msgstr "Bir şey hazırlayalım mı?"
+
+msgid "Wer kommt?"
+msgstr "Kim geliyor?"
+
+msgid "Kinderstuhl"
+msgstr "Mama sandalyesi"
+
+msgid "Hund kommt mit"
+msgstr "Köpeğimiz de geliyor"
+
+msgid "Platz für Rollstuhl"
+msgstr "Tekerlekli sandalye için yer"
+
+#, python-format
+msgid "Der Tisch gehört Ihnen bis %(t)s Uhr."
+msgstr "Masa saat %(t)s'e kadar sizindir."
+
+msgid "Mit E-Mail-Adresse bekommen Sie eine Bestätigung."
+msgstr "E-posta adresi bırakırsanız onay göndeririz."
+
+msgid "Wählen Sie noch eine Uhrzeit."
+msgstr "Şimdi bir saat seçin."
+
+msgid "erhältlich"
+msgstr "var"
+
+msgid "nicht erhältlich"
+msgstr "yok"
+
+msgid "Was die Buchstaben bedeuten"
+msgstr "Harfler ne anlama geliyor"
+
+msgid "Die Zeiten konnten nicht geladen werden."
+msgstr "Saatler yüklenemedi."
+
+#, python-format
+msgid "%(n)s Gericht"
+msgid_plural "%(n)s Gerichte"
+msgstr[0] "%(n)s yemek"
+msgstr[1] "%(n)s yemek"

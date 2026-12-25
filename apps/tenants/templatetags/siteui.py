@@ -1784,23 +1784,44 @@ def allergen_legend(groups):
         return []
 
 
+def _menu_part(read, empty=None):
+    """Кусок карты или панели меню: сбой не роняет страницу, но виден в журнале. Внутри
+    чужой транзакции — под точкой сохранения, иначе упал бы следующий запрос страницы."""
+    from django.db import connection, transaction
+
+    try:
+        if connection.in_atomic_block:
+            with transaction.atomic():
+                return read()
+        return read()
+    except Exception:  # noqa: BLE001 — панель есть на каждой странице
+        logger.exception("menu card part failed: %s", getattr(read, "__qualname__", read))
+        return empty
+
+
 @register.simple_tag(takes_context=True)
 def menu_today(context):
     """FB-34.20.3: «Tageskarte» сегодня (`menu_card.today`); на запрос считается один раз —
-    её показывают и главная, и панель меню. Сбой витрину не роняет, но виден в журнале."""
+    её показывают и главная, и панель меню. В выходной день карты дня нет."""
     request = context.get("request")
     memo = getattr(request, "_menu_today", None)
     if memo is None:
         from apps.catalog import menu_card
 
-        try:
-            memo = (menu_card.today(),)
-        except Exception:  # noqa: BLE001 — панель есть на каждой странице
-            logger.exception("menu card of the day failed")
-            memo = (None,)
+        memo = (None if _closed_today(request) else _menu_part(menu_card.today),)
         if request is not None:
             request._menu_today = memo
     return memo[0]
+
+
+def _closed_today(request) -> bool:
+    """Ruhetag по часам работы бизнеса; часы не заданы — не знаем, значит открыто."""
+    from django.utils import timezone
+
+    from apps.tenants import openinghours
+
+    hours = getattr(getattr(request, "tenant", None), "opening_hours_structured", None)
+    return openinghours.open_on(hours, timezone.localdate()) is False
 
 
 @register.simple_tag
@@ -1808,7 +1829,7 @@ def menu_excerpt(groups):
     """FB-34.20.3: выдержка карты для главной (`menu_card.excerpt`)."""
     from apps.catalog import menu_card
 
-    return menu_card.excerpt(groups)
+    return _menu_part(lambda: menu_card.excerpt(groups), [])
 
 
 @register.simple_tag(takes_context=True)
@@ -1826,16 +1847,18 @@ def card_prices_shown(context) -> bool:
 
 @register.simple_tag
 def menu_index(children):
-    """FB-34.20.3: разделы карты в панели меню — [{label, url, low}], «ab» — низшая цена."""
+    """FB-34.20.3: разделы карты в панели меню — [{label, url, low, children}], «ab» — низшая
+    цена раздела вместе с подразделами."""
     from apps.catalog import menu_card
 
-    try:
-        low = menu_card.lowest_prices()
-    except Exception:  # noqa: BLE001 — панель есть на каждой странице
-        logger.exception("menu index prices failed")
-        low = {}
+    low = _menu_part(menu_card.lowest_prices, {})
     return [
-        {"label": c["label"], "url": c["url"], "low": low.get(c.get("slug"))}
+        {
+            "label": c["label"],
+            "url": c["url"],
+            "low": low.get(c.get("slug")),
+            "children": c.get("children") or [],
+        }
         for c in children or []
     ]
 
@@ -1843,7 +1866,7 @@ def menu_index(children):
 @register.simple_tag(takes_context=True)
 def table_party_choices(context):
     """FB-34.20.3: числа гостей для «Tisch für heute»; [] — столов онлайн нет, полосы нет."""
-    from apps.booking import free_tables, table_rules
+    from apps.booking import free_tables
     from apps.core import modules
 
     request = context.get("request")
@@ -1852,10 +1875,18 @@ def table_party_choices(context):
         return []
     memo = getattr(request, "_table_party_choices", None)
     if memo is None:
-        tables = list(table_rules.online_tables())
-        memo = free_tables.party_choices(tenant, tables) if tables else []
+        memo = _menu_part(lambda: free_tables.party_choices(tenant), [])
         request._table_party_choices = memo
     return memo
+
+
+@register.simple_tag
+def menu_neighbours(product):
+    """FB-34.20.4: «Davor/Danach auf der Karte» (`menu_card.neighbours`)."""
+    from apps.catalog import menu_card
+
+    before, after = _menu_part(lambda: menu_card.neighbours(product), (None, None))
+    return {"before": before, "after": after}
 
 
 @register.simple_tag(takes_context=True)
@@ -1867,7 +1898,7 @@ def menu_set_of_the_day(context):
     tenant = getattr(context.get("request"), "tenant", None)
     if tenant is None or not modules.is_module_active(tenant, "orders"):
         return None
-    return active_combos().prefetch_related(None).first()
+    return _menu_part(lambda: active_combos().prefetch_related(None).first())
 
 
 @register.simple_tag

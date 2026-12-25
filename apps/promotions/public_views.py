@@ -1464,6 +1464,23 @@ def loyalty_page(request):
 # descending) для keyset-пагинации (paginate сам ставит order_by(field, pk)).
 
 
+def _menu_filters(facets, diet_chips, heute_count) -> list[dict]:
+    """FB-34.20.2: «Nur zeigen» печатной карты — [{label, on, qs}]; остальной отбор и поиск
+    остаются, повторное нажатие снимает только своё."""
+    from django.utils.translation import gettext
+
+    options = [("heute", "1", gettext("Heute auf der Karte"))] if heute_count else []
+    options += [("diet", chip["code"], chip["label"]) for chip in diet_chips]
+    return [
+        {
+            "label": label,
+            "on": facets.get(key) == value,
+            "qs": _carry_qs({**facets, key: "" if facets.get(key) == value else value}),
+        }
+        for key, value, label in options
+    ]
+
+
 def _carry_qs(params: dict) -> str:
     """urlencode непустых параметров (для «Show more»/диет-чипов/скрытых полей).
 
@@ -2463,6 +2480,9 @@ def product_list(request, slug=None):
             # а не только первую страницу (пагинация каталога — курсорная).
             "result_count": products.count(),
             "menu_sheets": menu_sheets,
+            "menu_filters": _menu_filters(_facets, chips["diet_chips"], chips.get("heute_count"))
+            if menu_sheets
+            else [],
             "menu_section_count": sum(len(sheet) for sheet in menu_sheets),
             # Carry-over для формы сорта и ссылки «Show more».
             "filter_hidden": filter_hidden,

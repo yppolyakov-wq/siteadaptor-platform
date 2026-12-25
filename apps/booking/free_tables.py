@@ -5,6 +5,7 @@
 
 from datetime import timedelta
 
+from django.db.models import Max
 from django.utils import timezone
 
 from . import table_rules
@@ -15,9 +16,12 @@ STEP = timedelta(minutes=30)
 DEFAULT_PARTY = 2
 
 
-def party_choices(tenant, tables) -> list[int]:
-    """Числа гостей, как на странице брони: до большего онлайн-стола и не дальше правила."""
-    biggest = max((t.seats for t in tables), default=0)
+def party_choices(tenant) -> list[int]:
+    """Числа гостей, как на странице брони: до большего онлайн-стола и не дальше правила;
+    [] — столов онлайн нет."""
+    biggest = table_rules.online_tables().aggregate(top=Max("seats"))["top"]
+    if not biggest:
+        return []
     top = min(biggest, table_rules.rules(tenant).get("online_max", biggest), 12)
     return list(range(1, max(1, top) + 1))
 

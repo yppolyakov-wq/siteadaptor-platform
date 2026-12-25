@@ -9,6 +9,7 @@ from django.utils.formats import number_format
 
 from . import food
 from .pricing import grundpreis
+from .week_plan import text_lang
 
 #: Напиток колонками: больше объёмов в ряд не помещается на телефоне — раздел останется строками.
 MAX_VOLUMES = 3
@@ -58,6 +59,17 @@ def _marks(product) -> str:
     return " · ".join(part for part in (letters, numbers) if part)
 
 
+def _row(product) -> dict:
+    variants = list(product.active_variants)
+    return {
+        "product": product,
+        "lang": text_lang(product.name),
+        "desc_lang": text_lang(product.description),
+        "marks": _marks(product),
+        "price": min(_price(product, v) for v in variants or [None]),
+    }
+
+
 def _section(group: dict) -> dict:
     products = group["items"]
     category = getattr(products[0], "category", None)
@@ -65,6 +77,7 @@ def _section(group: dict) -> dict:
     photo = next((i.get("url") for i in images if isinstance(i, dict) and i.get("url")), "")
     section = {
         "name": group["name"],
+        "lang": text_lang(category.name) if category is not None else "",
         "anchor": f"karte-{category.slug if category is not None else 'weitere'}",
         "photo": photo,
         "count": len(products),
@@ -76,15 +89,14 @@ def _section(group: dict) -> dict:
         section["volumes"] = [f"{number_format(v.normalize())} l" for v in litres]
     section["rows"] = [
         {
-            "product": p,
-            "marks": _marks(p),
-            "price": _price(p) if not p.has_variants else p.price_from,
+            **_row(p),
             "cells": [_cell(p, v, m[v]) if v in m else None for v in litres]
             if section["volumes"]
             else [],
         }
         for p, m in zip(products, maps, strict=True)
     ]
+    section["items"] = products
     return section
 
 
@@ -122,34 +134,36 @@ def _with_prices(products) -> list:
     from apps.promotions.price_layer import attach_promos
 
     products = list(products)
-    attach_promos(products)
+    attach_promos([p for p in products if "promo" not in p.__dict__])  # главная уже могла
     return products
-
-
-def _row(product) -> dict:
-    return {
-        "product": product,
-        "marks": _marks(product),
-        "price": product.price_from if product.has_variants else _price(product),
-    }
 
 
 def today(day=None) -> dict | None:
     """«Tageskarte»: блюда, назначенные на этот день, и «Tagesgericht»; `dish` — блюдо для
-    заголовка. None — на сегодня ничего своего нет, главная остаётся с обычным заголовком."""
-    from django.db.models import Q
+    заголовка. None — на сегодня ничего своего нет, главная остаётся с обычным заголовком.
+    Блюдо со всеми семью днями — обычное: оно есть всегда. Отбор — в запросе, до среза."""
+    from django.db.models import Case, IntegerField, Q, Value, When
     from django.utils import timezone
 
     from .models import Product
 
     day = day or timezone.localdate()
+    named = Q(badge="tagesgericht")
+    planned = Q(available_weekdays__contains=[day.weekday()])
     found = (
         Product.objects.filter(is_active=True)
-        .filter(Q(badge="tagesgericht") | Q(available_weekdays__contains=[day.weekday()]))
+        .filter(
+            named & (planned | Q(available_weekdays=[]))
+            | planned & ~Q(available_weekdays__contains=list(range(7)))
+        )
+        .exclude(sold_out_until__gte=day)
         .select_related("category")
-        .order_by("category__sort_order", "-is_featured", "created_at")[: TODAY_ROWS * 3]
+        .annotate(
+            first=Case(When(named, then=Value(0)), default=1, output_field=IntegerField()),
+        )
+        .order_by("first", "category__sort_order", "-is_featured", "created_at")[: TODAY_ROWS * 3]
     )
-    dishes = [p for p in found if p.available_on(day) and not p.is_sold_out_today]
+    dishes = sorted(found, key=lambda p: getattr(p.category, "sort_order", 0))
     if not dishes:
         return None
     lead = max(
@@ -164,11 +178,13 @@ def today(day=None) -> dict | None:
     shown = dishes[:TODAY_ROWS]
     if lead not in shown:
         shown[-1] = lead
+    shown = _with_prices(shown)
     return {
         "day": day,
-        "rows": [_row(p) for p in _with_prices(shown)],
+        "rows": [_row(p) for p in shown],
+        "groups": [{"items": shown}],
         "dish": _row(lead),
-        "count": len(dishes),
+        "count": len(shown),
     }
 
 
@@ -191,7 +207,7 @@ def lowest_prices() -> dict:
         Product.objects.filter(is_active=True, category__isnull=False, base_price__gt=0)
         .exclude(Exists(active.filter(product=OuterRef("pk"))))
         .order_by()
-        .values_list("category__slug")
+        .values_list("category__slug", "category__parent__slug")
         .annotate(low=Min("base_price"))
     )
     varied = (
@@ -203,10 +219,40 @@ def lowest_prices() -> dict:
         .annotate(shown=Coalesce(F("price"), F("product__base_price")))
         .filter(shown__gt=0)
         .order_by()
-        .values_list("product__category__slug")
+        .values_list("product__category__slug", "product__category__parent__slug")
         .annotate(low=Min("shown"))
     )
     out: dict = {}
-    for slug, low in [*plain, *varied]:
-        out[slug] = min(low, out.get(slug, low))
+    for *slugs, low in [*plain, *varied]:
+        for slug in filter(None, slugs):  # подраздел входит и в «ab» своего раздела
+            out[slug] = min(low, out.get(slug, low))
     return out
+
+
+# --- страница блюда (FB-34.20.4) --------------------------------------------------------------
+
+
+def neighbours(product) -> tuple:
+    """(до, после) — соседние блюда в порядке карты: разделы по `sort_order`, внутри
+    раздела — новые первыми, как на самой карте. Только имена и адреса: один запрос."""
+    from .models import Product
+
+    if not product.category_id:
+        return None, None
+    order = ("category__sort_order", "category__slug", "-created_at", "-pk")
+    ids = list(
+        Product.objects.filter(is_active=True, category__is_active=True)
+        .order_by(*order)
+        .values_list("pk", flat=True)
+    )
+    if product.pk not in ids:
+        return None, None
+    at = ids.index(product.pk)
+    wanted = [ids[at - 1] if at else None, ids[at + 1] if at + 1 < len(ids) else None]
+    found = {
+        p.pk: p
+        for p in Product.objects.filter(pk__in=[pk for pk in wanted if pk]).select_related(
+            "category"
+        )
+    }
+    return found.get(wanted[0]), found.get(wanted[1])

@@ -1,0 +1,194 @@
+"""FB-34.20.4 · «Speisekarte»: страница блюда и бронь стола на одной странице."""
+
+import re
+from datetime import datetime, time, timedelta
+
+import pytest
+from django.contrib.messages.middleware import MessageMiddleware
+from django.contrib.sessions.middleware import SessionMiddleware
+from django.test import RequestFactory
+from django.utils import timezone, translation
+
+from apps.booking import public_views, table_wishes
+from apps.booking.models import AvailabilityRule, Booking, Resource
+from apps.catalog import menu_card
+from apps.catalog.tests.test_fb34_20_menu_card import _category, _dish, _tenant
+from apps.promotions import public_views as shop_views
+from apps.tenants import siteconfig
+from apps.tenants.tests.factories import TenantFactory
+from apps.tenants.tests.test_fb34_20_layout import _req
+
+pytestmark = pytest.mark.django_db
+
+
+def _day():
+    return timezone.localdate() + timedelta(days=7)
+
+
+@pytest.fixture(autouse=True)
+def _setup(settings, monkeypatch):
+    settings.ROOT_URLCONF = "config.urls_tenant"
+    monkeypatch.setattr("apps.core.ratelimit.hit", lambda *a, **kw: False)
+
+
+def _table(seats=8, **kw):
+    table = Resource.objects.create(
+        name="Tisch", type=Resource.TYPE_TABLE, capacity=1, seats=seats, **kw
+    )
+    AvailabilityRule.objects.create(
+        resource=table,
+        weekday=_day().weekday(),
+        start_time=time(12, 0),
+        end_time=time(20, 0),
+        slot_minutes=120,
+    )
+    return table
+
+
+def _start(hour):
+    return datetime.combine(_day(), time(hour, 0), tzinfo=timezone.get_current_timezone())
+
+
+def _page(tenant, query=""):
+    return public_views.tisch_slots(
+        _req(f"/termin/tisch/?tag={_day().isoformat()}{query}", tenant)
+    ).content.decode()
+
+
+def _book(tenant, **data):
+    request = RequestFactory().post(
+        "/termin/tisch/buchen/",
+        {
+            "start": _start(18).isoformat(),
+            "end": _start(20).isoformat(),
+            "party_size": "4",
+            "name": "Vogt",
+            **data,
+        },
+    )
+    request.tenant = tenant
+    SessionMiddleware(lambda r: None).process_request(request)
+    MessageMiddleware(lambda r: None).process_request(request)
+    return public_views.tisch_book(request)
+
+
+def test_everything_is_on_one_page():
+    tenant = _tenant()
+    _table()
+    html = _page(tenant, f"&gaeste=4&slot={_start(18).isoformat().replace('+', '%2B')}")
+    assert "data-sk-book" in html and 'name="wunsch"' in html
+    assert "Der Tisch gehört Ihnen bis 20:00 Uhr." in html
+    assert re.search(r'<button type="submit" form="sk-book"', html)
+    # те же поля, что у общей страницы брони
+    for name in ("start", "end", "party_size", "name", "phone", "email", "note", "marketing"):
+        assert f'name="{name}"' in html, name
+    assert not re.search(r'name="marketing"[^>]*checked', html)
+
+
+def test_times_are_split_into_lunch_and_evening():
+    tenant = _tenant()
+    _table()
+    html = _page(tenant)
+    assert (
+        html.index("Mittags") < html.index(">12:00<") < html.index("Abends") < html.index(">18:00<")
+    )
+    assert 'id="sk-book"' not in html and "Wählen Sie noch eine Uhrzeit." in html
+
+
+def test_day_strip_stands_still_and_marks_days_without_tables():
+    tenant = _tenant()
+    _table()
+    html = _page(tenant)
+    strip = html[html.index('class="sk-days"') : html.index('class="sk-daynav"')]
+    assert strip.count("<li>") == public_views.STRIP_DAYS
+    assert strip.count("nichts frei") == public_views.STRIP_DAYS - strip.count("<a ")
+    assert timezone.localdate().strftime("%-d.") in strip  # начинается с сегодня
+
+
+@pytest.mark.parametrize("raw", ["2000-01-01", "2999-01-01", "abc"])
+def test_strip_survives_any_day(raw):
+    tenant = _tenant()
+    _table()
+    response = public_views.tisch_slots(_req(f"/termin/tisch/?tag={raw}", tenant))
+    assert response.status_code == 200
+
+
+def test_box_answer_is_the_same_layout():
+    tenant = _tenant()
+    _table()
+    html = _page(tenant, "&box=1")
+    assert "sk-book-grid" in html and "<html" not in html
+
+
+def test_other_sites_and_the_widget_keep_the_old_page():
+    _table()
+    plain = TenantFactory(business_type="restaurant")
+    assert "sk-book" not in _page(plain) and "data-slots-calendar" in _page(plain)
+    tenant = _tenant()
+    assert "data-slots-calendar" in _page(tenant, "&embed=1")
+
+
+def test_wishes_go_into_the_note_in_german():
+    tenant = _tenant()
+    _table()
+    with translation.override("ru"):
+        _book(tenant, wunsch=["geburtstag", "kinderstuhl", "<b>"], note="Fensterplatz")
+    booking = Booking.objects.get()
+    assert booking.note == "Kinderstuhl, Geburtstag\nFensterplatz"
+
+
+def test_note_without_wishes_is_unchanged_and_limited():
+    assert table_wishes.note_with_wishes([], " Hallo ") == "Hallo"
+    assert table_wishes.note_with_wishes(["hund"], "") == "Hund kommt mit"
+    assert len(table_wishes.note_with_wishes(["hund"], "x" * 5000)) == table_wishes.NOTE_MAX
+
+
+@pytest.mark.parametrize("party,status", [("4", "confirmed"), ("6", "pending")])
+def test_instant_limit_is_the_same(party, status):
+    tenant = _tenant(booking={"tables": {"instant_max": 4, "online_max": 8}})
+    assert siteconfig.normalize(tenant.site_config)["booking"]["tables"]["instant_max"] == 4
+    _table()
+    _book(tenant, party_size=party)
+    assert Booking.objects.get().status == status
+
+
+# ── страница блюда ───────────────────────────────────────────────────────────
+
+
+def _detail(tenant, product):
+    return shop_views.product_detail(
+        _req(f"/sortiment/{product.pk}/", tenant), pk=product.pk
+    ).content.decode()
+
+
+def test_neighbours_follow_the_card():
+    first, second = _category("Vorspeisen", 0), _category("Grill", 1)
+    a, b = _dish("A", first), _dish("B", second)
+    c = _dish("C", second)
+    _dish("Weg", second, is_active=False)
+    # на карте новые первыми: A | C B
+    assert menu_card.neighbours(a) == (None, c)
+    assert menu_card.neighbours(c) == (a, b)
+    assert menu_card.neighbours(b) == (c, None)
+    assert menu_card.neighbours(_dish("Ohne", None)) == (None, None)
+
+
+def test_dish_page_offers_a_table_and_the_next_dish():
+    tenant = _tenant()
+    grill = _category("Grill")
+    _dish("Schnitzel", grill)
+    dish = _dish("Kotelett", grill)
+    html = _detail(tenant, dish)
+    assert "Danach auf der Karte" in html and "sk-btn-ghost w-full" not in html
+    _table()
+    assert "sk-btn-ghost w-full" in _detail(tenant, dish)
+    plain = TenantFactory(business_type="restaurant")
+    assert "auf der Karte" not in _detail(plain, dish)
+
+
+def test_header_button_leads_to_the_table():
+    tenant = _tenant()
+    dish = _dish("Kotelett", _category("Grill"))
+    assert not re.search(r'href="/termin/tisch/"[^>]*data-nav-cta', _detail(tenant, dish))
+    _table()
+    assert re.search(r'href="/termin/tisch/"[^>]*data-nav-cta', _detail(tenant, dish))

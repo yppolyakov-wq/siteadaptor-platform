@@ -1,8 +1,9 @@
 {% load i18n siteui %}{% comment %}FB-34.20.3: «Aus unserer Karte» — первые разделы колонками; вся карта — на своей странице.{% endcomment %}{% menu_labels_active as show_labels %}{% menu_excerpt price_groups as parts %}
 <div class="sk-excerpt" data-sk-excerpt>
   {% for s in parts %}<section aria-labelledby="start-{{ s.anchor }}">
-    <h3 class="sk-excerpt-title" id="start-{{ s.anchor }}">{{ s.name }}</h3>
-    <ul>{% for r in s.rows %}{% include "storefront/speisekarte/_gericht.html" with p=r.product %}{% endfor %}</ul>
+    <h3 class="sk-excerpt-title" id="start-{{ s.anchor }}"{% if s.lang %} lang="{{ s.lang }}"{% endif %}>{{ s.name }}</h3>
+    <ul role="list">{% for r in s.rows %}{% include "storefront/speisekarte/_gericht.html" with p=r.product %}{% endfor %}</ul>
   </section>{% endfor %}
 </div>
+{% if show_labels %}{% include "storefront/speisekarte/_legende.html" with price_groups=parts %}{% endif %}
 <p class="mt-6"><a href="{{ all_url }}" class="sk-btn sk-btn-ghost">{% trans "Speisekarte öffnen" %}</a></p>

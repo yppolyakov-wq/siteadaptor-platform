@@ -3,7 +3,7 @@
 {% block title %}{{ product }} — {{ request.tenant.name }}{% endblock %}
 {% block meta_description %}{{ product.description_text|striptags|default:product|truncatechars:160 }}{% endblock %}
 
-{% block detail_back %}{% if storefront_look == 'katalog' %}{% include "storefront/katalog/_crumbs.html" %}{% else %}<a href="{% url 'storefront-products' %}" class="text-sm text-gray-500 hover:underline">← {% trans "Our products" %}</a>{% endif %}{% endblock %}
+{% block detail_back %}{% if storefront_look == 'katalog' %}{% include "storefront/katalog/_crumbs.html" %}{% else %}<a href="{% url 'storefront-products' %}" class="text-sm text-gray-500 hover:underline">← {% if storefront_layout == "speisekarte" %}{% trans "Speisekarte" %}{% else %}{% trans "Our products" %}{% endif %}</a>{% endif %}{% endblock %}
 
 {% block detail_gallery %}
   {% comment %}В превью редактора рендерим партиал и для photoless-товара — у него своя
@@ -110,7 +110,7 @@
   {% sold_badge sellable.kind sellable.pk %}
   {% if storefront_look == 'katalog' %}<div class="relative" data-kt-buy>{% endif %}{% include "storefront/_buybox.html" %}{% if storefront_look == 'katalog' %}{% include "storefront/_wish_heart.html" with p=product pos="absolute right-0 bottom-0" heart_size="w-14 h-14 text-2xl" heart_idle="text-gray-900" %}</div>{% endif %}
   {# DL-16.6 (D3): полоса доверия под buy-box — Abholung/Lieferung/часы сегодня из данных #}
-  {% if 'trust' not in product_detail_hidden %}<div data-sf-section="product_trust">{% if storefront_look == 'katalog' %}{% include "storefront/katalog/_buy_info.html" %}{% else %}{% include "storefront/_trust_strip.html" %}{% endif %}</div>{% endif %}{% if storefront_look == 'katalog' %}{% include "storefront/katalog/_combo_teaser.html" %}{% endif %}
+  {% if 'trust' not in product_detail_hidden %}<div data-sf-section="product_trust">{% if storefront_look == 'katalog' %}{% include "storefront/katalog/_buy_info.html" %}{% else %}{% include "storefront/_trust_strip.html" %}{% endif %}</div>{% endif %}{% if storefront_look == 'katalog' %}{% include "storefront/katalog/_combo_teaser.html" %}{% endif %}{% if storefront_layout == "speisekarte" %}{% include "storefront/speisekarte/_gericht_tisch.html" %}{% endif %}
   {% comment %}M4-C: «отложить» на детали — под кнопкой покупки, статичной
   строкой (не абсолютным сердечком, как на карточке).{% endcomment %}
   {% if storefront_look != 'katalog' %}{% include "storefront/_wish_heart.html" with p=product pos="mt-3 inline-flex" %}{% endif %}
@@ -155,7 +155,7 @@
       </form>
     </details>
   {% endif %}{% endif %}
-  {% if 'instore' not in product_detail_hidden and storefront_look != 'katalog' %}<div data-sf-section="product_instore"><p class="mt-6 text-sm text-gray-500">
+  {% if 'instore' not in product_detail_hidden and storefront_look != 'katalog' and storefront_layout != "speisekarte" %}<div data-sf-section="product_instore"><p class="mt-6 text-sm text-gray-500">
     {% trans "Available in store." %}
     {% if request.tenant.opening_hours %}<br>{{ request.tenant.opening_hours|linebreaksbr }}{% endif %}
   </p>
@@ -205,7 +205,7 @@
 {% block detail_wide %}
 {% if 'related' not in product_detail_hidden and related %}
 <div class="mt-12" data-sf-section="product_related">
-  <h2 class="text-xl font-bold mb-4">{% if storefront_look == 'katalog' %}{% trans "Passt dazu" %}{% else %}{% trans "More from this category" %}{% endif %}</h2>
+  <h2 class="text-xl font-bold mb-4">{% if storefront_look == 'katalog' or storefront_layout == "speisekarte" %}{% trans "Passt dazu" %}{% else %}{% trans "More from this category" %}{% endif %}</h2>
   {% if related_strip %}
   {% comment %}DL-16.6 (D4): похожих больше, чем колонок ряда → горизонтальная лента со
   слайдером-примитивом (стрелки при наведении, точки, свайп) вместо второго ряда из
@@ -256,7 +256,7 @@
     }).catch(function () {});
 })();
 </script>{% endif %}
-{% endblock %}
+{% if storefront_layout == "speisekarte" %}{% include "storefront/speisekarte/_nachbarn.html" %}{% endif %}{% endblock %}
 
 {% block detail_buybar %}
 {# M20U-4: мобильная липкая панель покупки (только когда заказ доступен и в наличии) #}

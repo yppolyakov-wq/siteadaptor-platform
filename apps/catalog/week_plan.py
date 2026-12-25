@@ -35,9 +35,10 @@ def clean(data: dict) -> dict:
     return out
 
 
-def _name_lang(product) -> str:
-    """Язык названия, когда перевода нет и показан исходник, — для голоса и переносов."""
-    names = product.name if isinstance(product.name, dict) else {}
+def text_lang(names) -> str:
+    """Язык текста {язык: строка}, когда перевода нет и показан исходник, — для голоса и
+    переносов; "" — текст на языке страницы."""
+    names = names if isinstance(names, dict) else {}
     if names.get((get_language() or "de")[:2]):
         return ""
     return next((code for code in ("de", "en") if names.get(code)), "")
@@ -101,7 +102,7 @@ def grid(tenant, data: dict) -> dict:
     rows = [
         {
             "product": product,
-            "lang": _name_lang(product),
+            "lang": text_lang(product.name),
             "cells": [{"day": d, "on": _baked(product, d["date"])} for d in days],
         }
         for product in shown
