@@ -98,7 +98,7 @@ Redis (не база): карта хостов порталов, счётчик�
 | `search_vector`, `search_text` | `apps/aggregator/search_index.py::refresh_listing` (сырой UPDATE) | `AggregatorListing.save()`; `apps/aggregator/search_index.py::refresh` — из `refresh_tenant_fields` и команды `rebuild_search_index` |
 | Удаление всех листингов бизнеса | `apps/aggregator/visibility.py::apply_visibility` | `apps/billing/state_machine.py`, `apps/tenants/admin.py`, `apps/tenants/onboarding.py`, `apps/core/owner_login.py` |
 | Удаление устаревших листингов вида | `apps/aggregator/tasks.py::reconcile_schema` (exclude по живым id) и сами `sync_*` при негодном источнике | beat, команда, `apply_visibility` |
-| `featured_until`, `featured_payment_ref` | `apps/billing/services.py::apply_featured_purchase` | вебхук Stripe (featured-checkout, `apps/aggregator/featuring.py`) |
+| `featured_until`, `featured_payment_ref` | `apps/billing/featured_terms.py::pay`, `apps/billing/featured_terms.py::set_until` (отражение `FeaturedTerm`, 34c1) | вебхук Stripe (featured-checkout, `apps/aggregator/featuring.py`); админка листингов |
 | `featured_impressions`, `featured_clicks` | `apps/aggregator/views.py::split_featured`, `apps/aggregator/views.py::featured_click` (F-инкремент) | лента, клик |
 | `fulfilment` | `apps/aggregator/tasks.py::refresh_fulfilment` | `apps/orders/shipping_admin.py` |
 | `FollowSubscription` | `apps/aggregator/follow.py::_upsert` | `apps/aggregator/follow.py::confirm` (после DOI), `apps/aggregator/follow.py::follow_now` (вошедший житель и кнопка бота портала `apps/aggregator/portal_bot.py`) |
@@ -335,7 +335,7 @@ Redis (не база): карта хостов порталов, счётчик�
 | Своя структура объекта | codemap-object-structure | Структура карточки товара на снимок не влияет; влияет только то, что читают `_product_snapshot` и `_service_snapshot` в `apps/aggregator/tasks.py`. Массовая запись разделов через `.update()` — ловушка 1. |
 | Редактор страниц | codemap-page-editor | Не пересекается: у портала нет черновика и блоков редактора; главная портала — `apps/aggregator/portal_home_blocks.py`. |
 | Переводы | codemap-i18n | Снимок хранит i18n-JSON источника как есть (`title`, `teaser`); индекс поиска строится по всем языкам. Язык портала — общий переключатель платформы. |
-| Сделки и деньги | codemap-deals-money | Портал сделок не создаёт: переход к продавцу, оплата featured — `apps/billing/services.py::apply_featured_purchase`. Действия MCP создают бронь/купон через сервисы акций в схеме бизнеса после подтверждения письмом. |
+| Сделки и деньги | codemap-deals-money | Портал сделок не создаёт: переход к продавцу, оплата featured — `apps/billing/featured_terms.py::pay`. Действия MCP создают бронь/купон через сервисы акций в схеме бизнеса после подтверждения письмом. |
 | Склад | codemap-inventory | Склад пишет `StockMovement` → `apps/aggregator/stock_sync.py::resync_on_stock_movement` → `availability`/`remaining` снимка. Обратной связи нет. |
 | Кабинет | codemap-cabinet | Кабинет читает снимок своей схемы (`apps/promotions/where.py`, `apps/aggregator/owner_stats.py`) и зовёт `refresh_tenant_fields` при правке адреса (`apps/core/lite_cabinet.py`). Согласие `in_city_catalog` правит кабинет, эффект — `apply_visibility`. |
 | Ядро | `docs/codemap-core.md` | `apps/core/pagecache.py`, `apps/core/freshness.py::is_stale` («показано = проверено»), `apps/core/jobs.py` (`idempotent_task`). |
@@ -355,7 +355,7 @@ Redis (не база): карта хостов порталов, счётчик�
   синонимов — не разобраны; указан только набор полей.
 - **Гео и карта** (`apps/aggregator/geo.py`), **поиск отелей по датам** (`apps/aggregator/hotel_search.py`),
   **shortlist**, **Finder платформы** (`apps/aggregator/finder.py`), **рекомендации** — только названы.
-- **Featured-checkout** прослежен до писателя `apply_featured_purchase`; путь вебхука Stripe и
+- **Featured-checkout** прослежен до писателя `apps/billing/featured_terms.py::pay`; путь вебхука Stripe и
   `apps/aggregator/featuring.py` не читал — это область сделок и денег.
 - **`apps/platform_bot/`** — это бот **владельцев бизнеса** и Mini App, а не жителей портала; с
   порталом его связывают только общий Telegram-слой и правило «один бот — один хозяин». Его сценарии

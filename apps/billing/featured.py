@@ -3,8 +3,8 @@
 Featured-листинг (P2.4a) поднимается наверх выдачи порталов/агрегатора с бейджем
 «★ Empfohlen». Здесь — самообслуживание: владелец акции из кабинета покупает
 продвижение на N дней разовым Checkout-платежом (mode="payment"). Срок ставит
-вебхук на public-схеме (apps.billing.webhooks → services.apply_featured_purchase),
-поле то же — AggregatorListing.featured_until (миграций не нужно).
+вебхук на public-схеме (apps.billing.webhooks → services.apply_featured_purchase →
+featured_terms — единственный писатель срока, 34c1).
 
 Без заведения Price в Stripe-дашборде: суммы передаём inline price_data
 (минимум настройки). Цены — в коде с дефолтами; оверрайд через .env

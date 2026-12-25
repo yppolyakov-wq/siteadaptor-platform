@@ -75,7 +75,7 @@ django-storages (S3/Hetzner), Caddy 2 (on-demand TLS). Python 3.12, менедж
 - **Открытое, ops и решения владельца** — `docs/project-memory.md` §1, §2, §5.
 - **Миграции к деплою (гипотеза до сверки; истина — `python manage.py migration_state`,
   шаг встроен в `deploy.sh`).** Последняя подтверждённая сверка «всё применено» —
-  2026-12-22 (133 схемы, стопка 31 `d2ab73013`). После неё новых миграций нет. После деплоя с
+  2026-12-22 (133 схемы, стопка 31 `d2ab73013`). После неё — миграции FB-34 (`main`) и `billing/0002` стопки 34 (34c1 только вместе с 34c2).
   миграциями: `sync_aggregator` → `rebuild_search_index` → `seed_demo_tenants --group all --changed --jobs 3`.
 - Срез истории §3 до 2026-11-11 дословно — `docs/claude-md-archive-2026-11-11.md`.
 

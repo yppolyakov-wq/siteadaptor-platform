@@ -12,6 +12,7 @@ from pathlib import Path
 import pytest
 from django.apps import apps as django_apps
 from django.conf import settings as django_settings
+from django.contrib import admin as django_admin
 from django.contrib.admin.sites import AdminSite
 from django.contrib.contenttypes.models import ContentType
 from django.db import IntegrityError, connection, transaction
@@ -443,6 +444,19 @@ def test_admin_form_without_opening_marks_is_refused(admin, tenant):
     listing = _listing(hidden_reason="alt")
     data = {k: v for k, v in page(listing).items() if not k.startswith("initial-")}
     assert post(listing, data)
+
+
+def test_admin_page_carries_the_opening_marks(tenant, admin_user, settings):
+    """Настоящая страница Unfold несёт скрытое «что было»; без него отказ получал бы каждый Save."""
+    settings.ROOT_URLCONF = "config.urls_public"
+    listing = _listing(featured_until=timezone.now() + 2 * DAY)
+    request = RequestFactory().get("/")
+    request.user = admin_user
+    model_admin = django_admin.site.get_model_admin(AggregatorListing)
+    page = model_admin.change_view(request, str(listing.pk)).render().content.decode()
+    for name in ("featured_until_0", "featured_until_1", "hidden_reason"):
+        assert f'name="initial-{name}"' in page
+        assert f'name="{name}"' in page
 
 
 def test_admin_can_end_a_term(admin, tenant):

@@ -20,7 +20,7 @@ from django.views.decorators.http import require_POST
 
 from apps.tenants.models import Tenant
 
-from . import connect, featured, services, subscription_sync
+from . import connect, featured, featured_terms, services, subscription_sync
 
 logger = logging.getLogger("billing")
 
@@ -250,19 +250,20 @@ def handle_event(event_type: str, obj: dict, account: str = "", event_id: str = 
         if plan is None:
             logger.error("stripe webhook featured: days %r not a plan — dropped", meta.get("days"))
             return
-        ok = services.apply_featured_purchase(
+        outcome = services.apply_featured_purchase(
+            tenant_id=meta.get("tenant_id") or "",
             tenant_schema=meta.get("tenant_schema", ""),
             promo_uuid=meta.get("promo_uuid", ""),
             listing_kind=meta.get("listing_kind", ""),
             source_ref=meta.get("source_ref", ""),
             days=plan.days,
-            payment_ref=obj.get("payment_intent") or obj.get("id", ""),
+            payment_ref=obj.get("payment_intent") or obj.get("id") or "",
         )
-        if not ok:
+        # 34c1: повтор учтённого платежа (`DUPLICATE`) — не потерянные деньги
+        if outcome == featured_terms.REFUSED:
             # платёж платформе (не бизнесу) — без письма владельцу
-            _money_not_booked(
-                "featured", meta, obj, id_key="promo_uuid", event_id=event_id, notify=False
-            )
+            id_key = "promo_uuid" if meta.get("promo_uuid") else "source_ref"
+            _money_not_booked("featured", meta, obj, id_key=id_key, event_id=event_id, notify=False)
         return
 
     # Депозит за бронь (P2.5b): Checkout на connected account → бронь оплачена.

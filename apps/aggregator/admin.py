@@ -11,13 +11,16 @@ from datetime import timedelta
 
 from django import forms
 from django.contrib import admin, messages
+from django.core.exceptions import ValidationError
 from django.db.models import F, Sum
 from django.http import HttpResponse
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from unfold.admin import ModelAdmin
 
+from apps.billing import featured_terms
 from apps.core.csv_safe import csv_safe
+from apps.tenants.admin import TenantAdminForm, _OpenedBoundField
 
 from .models import (
     AggregatorListing,
@@ -48,13 +51,36 @@ class HiddenFilter(admin.SimpleListFilter):
         return queryset
 
 
+class ListingAdminForm(forms.ModelForm):
+    """FB-33 34c1: страница листинга, открытая до оплаты, не возвращает прежний срок (образец — 33d).
+
+    Изменённое считается от ОТКРЫТОЙ страницы (`show_hidden_initial`); срок, который за это время
+    поменяла оплата, — отказ, а не перезапись."""
+
+    bound_field_class = _OpenedBoundField
+
+    def clean(self):
+        cleaned = super().clean()
+        if any(part not in self.data for name in self.fields for part in self[name].hidden_parts()):
+            raise ValidationError(TenantAdminForm.RELOAD)
+        if "featured_until" in self.changed_data:
+            row = featured_terms.lock(self.instance)
+            now = type(self)(instance=row)["featured_until"].initial if row else None
+            opened = self["featured_until"].opening_value()
+            if row is None or self.fields["featured_until"].has_changed(now, opened):
+                self.add_error("featured_until", TenantAdminForm.RELOAD)
+        return cleaned
+
+
 @admin.register(AggregatorListing)
 class AggregatorListingAdmin(ModelAdmin):
     """Листинги: продажа продвижения вручную (P2.4a) — выставить featured_until.
 
-    Карточные поля редактировать незачем — их перезаписывает sync_listing;
-    featured_until синк не трогает.
+    Карточные поля редактировать незачем — их перезаписывает sync_listing. Срок пишет только
+    `billing.featured_terms` (34c1).
     """
+
+    form = ListingAdminForm
 
     list_display = (
         "business_name",
@@ -82,6 +108,21 @@ class AggregatorListingAdmin(ModelAdmin):
 
     def has_add_permission(self, request):
         return False  # листинги создаёт только sync_listing
+
+    def formfield_for_dbfield(self, db_field, request, **kwargs):
+        field = super().formfield_for_dbfield(db_field, request, **kwargs)
+        if field is not None:
+            field.show_hidden_initial = True
+        return field
+
+    def save_model(self, request, obj, form, change):
+        # `obj` прочитан при отправке формы: полный `save()` вернул бы срок и счётчики, записанные рядом
+        changed = set(form.changed_data)
+        fields = [f for f in form.fields if f in changed and f != "featured_until"]
+        if fields:
+            obj.save(update_fields=[*fields, "updated_at"])
+        if "featured_until" in changed:
+            featured_terms.set_until(obj, form.cleaned_data["featured_until"], actor=request.user)
 
     @admin.display(description=_("Offene Meldungen"))
     def open_reports(self, obj):

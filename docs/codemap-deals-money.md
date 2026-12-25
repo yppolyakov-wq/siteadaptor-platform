@@ -215,6 +215,7 @@
 ### Стопка 33 (FB-33): новые имена
 
 - `apps/billing/state_machine.py::lock_tenant` (33d3) — строка бизнеса под блокировкой до решения об оплате.
+- `apps/billing/featured_terms.py::pay, set_until, lock` (34c1) — платежи и сроки продвижения листингов: платёж учитывается один раз, без листинга дни ждут.
 - `apps/billing/subscription_sync.py::sync` (34b) — статус подписки решает ответ Stripe; событие — только повод спросить.
 - `apps/tenants/admin.py::TenantAdminForm` (33d) — форма бизнеса: пишется только изменённое, встречная правка полей оплаты и модулей — отказ.
 - `apps/core/form_fields.py::SharedFieldsMixin`, `resolve_shared`, `as_shown`, `DATETIME_LOCAL_FMT`, `RELOAD` (33h, 33h2) — поля, которые меняют и продажи: отметка страницы и отказ при встречной правке.

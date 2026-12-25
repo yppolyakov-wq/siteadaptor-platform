@@ -8,6 +8,7 @@ CI нет). Состояние подписки живёт на Tenant (см. st
 import hashlib
 import json
 import logging
+import uuid
 from datetime import timedelta
 
 import stripe
@@ -17,7 +18,7 @@ from django.utils import timezone
 
 from apps.tenants.models import Tenant
 
-from . import connect
+from . import connect, featured_terms
 from .connect import _val
 from .plans import modules_for_tier
 from .state_machine import ACTIVE, PAST_DUE, SubscriptionSM, lock_tenant
@@ -171,7 +172,7 @@ def create_featured_checkout_session(
     """Разовый Checkout (mode="payment") за продвижение листинга (P2.4b/D2.4).
 
     Сумму передаём inline price_data (без заведения Price в Stripe). Эффект —
-    в metadata: вебхук на public-схеме проставит featured_until нужному листингу.
+    в metadata: вебхук на public-схеме запишет срок нужному листингу (`featured_terms`).
     Адресация листинга: (listing_kind, source_ref) — generic (D2.4: stays/events);
     promo_uuid — легаси-ключ акций (эквивалент kind=promotion, source_ref=uuid).
     Привязываем к Customer арендатора, чтобы платёж попал в его историю/чеки.
@@ -218,50 +219,34 @@ def create_featured_checkout_session(
     return _url(session)
 
 
-@transaction.atomic
 def apply_featured_purchase(
     *,
+    tenant_id,
     tenant_schema: str,
     promo_uuid: str = "",
     listing_kind: str = "",
     source_ref: str = "",
     days,
-    payment_ref: str = "",
-) -> bool:
-    """Оплата прошла → продлить featured_until листинга (public-схема, P2.4b).
-
-    Срок продлеваем от max(now, текущий) — повторная покупка добавляет дни, а не
-    сбрасывает. Идемпотентность одного платежа — двухуровневая: дедуп вебхука по
-    event.id (Redis) + персистентный `featured_payment_ref` на листинге (переживает
-    потерю кэша: тот же payment_intent не продлевает срок повторно). Листинг
-    существует, только пока акция active (sync_listing); если его нет — no-op (False).
-    """
+    payment_ref: str,
+) -> str:
+    """Оплата прошла → дни продвижения листинга (P2.4b): ключ листинга из metadata и запись через
+    `featured_terms.pay` (34c1). → `BOOKED` | `DUPLICATE` | `REFUSED`."""
     from apps.aggregator.models import AggregatorListing
 
-    days = int(days or 0)
-    if days <= 0:
-        return False
-    if listing_kind and source_ref:  # D2.4: generic-адресация (stay/event/…)
-        lookup = {"listing_kind": listing_kind, "source_ref": str(source_ref)}
-    elif promo_uuid:  # легаси-metadata незакрытых сессий
-        lookup = {"promo_uuid": promo_uuid}
-    else:
-        return False
-    # 33d3: под блокировкой — две оплаты разом складывают дни, один платёж дважды считается раз
-    rows = AggregatorListing.objects.select_for_update(no_key=True)
-    listing = rows.filter(tenant_schema=tenant_schema, **lookup).first()
-    if listing is None:
-        return False
-    # тот же платёж уже применён (реплей вебхука при утрате Redis-дедупа) → no-op
-    if payment_ref and listing.featured_payment_ref == payment_ref:
-        return False
-    now = timezone.now()
-    base = listing.featured_until if listing.is_featured_now else now
-    listing.featured_until = base + timedelta(days=days)
-    if payment_ref:
-        listing.featured_payment_ref = payment_ref
-    listing.save(update_fields=["featured_until", "featured_payment_ref", "updated_at"])
-    return True
+    kind, ref = listing_kind, str(source_ref or "")
+    if not (kind and ref):  # акции адресуются uuid: тот же листинг, что (promotion, uuid)
+        try:
+            kind, ref = AggregatorListing.KIND_PROMOTION, str(uuid.UUID(str(promo_uuid)))
+        except ValueError:
+            return featured_terms.REFUSED
+    return featured_terms.pay(
+        tenant_id=tenant_id,
+        tenant_schema=tenant_schema,
+        kind=kind,
+        source_ref=ref,
+        days=int(days or 0),
+        payment_ref=payment_ref,
+    )
 
 
 @transaction.atomic
