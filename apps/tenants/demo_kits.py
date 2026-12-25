@@ -25888,11 +25888,12 @@ def apply_kit(tenant, key: str, busy: list | None = None) -> bool:
     # визуал выше берётся из kit.look) и композицию сборки.
     from apps.tenants import sitetemplates as _st
 
-    design = {}
-    if kit.look and _st.get_look_family(kit.look) is not None:
-        design["look"] = kit.look
-    if kit.bundle and _st.get_bundle(kit.bundle) is not None:
-        design["bundle"] = kit.bundle
+    look = kit.look if kit.look and _st.get_look_family(kit.look) is not None else ""
+    bundle = _st.get_bundle(kit.bundle) if kit.bundle else None
+    if bundle is not None:
+        design = _st.design_of(bundle, look=look)
+    else:
+        design = {"look": look} if look else {}
     if design:
         cfg["design"] = design
     if kit.config_patch:  # DS-4 (Fokus): точечные оси сборки поверх look-оверлея

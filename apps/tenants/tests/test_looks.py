@@ -20,7 +20,8 @@ ARCHETYPES = [k for k, _ in Tenant.BUSINESS_TYPES if k != "other"]
 def test_registry_shape_ten_looks_per_archetype():
     # DS-1: +Fein/Natur; DL-2 (2026-09-01): +5 «акционных» семейств —
     # 10 семейств × 15 типов = 150 Look'ов.
-    assert len(sitetemplates.LOOK_FAMILIES) == 19  # DL-13: +6; +atelier; +lager; +katalog (FB-34)
+    # DL-13: +6; +atelier; +lager; +katalog (FB-34); +speisekarte (FB-34.20)
+    assert len(sitetemplates.LOOK_FAMILIES) == 20
     keys = [f["key"] for f in sitetemplates.LOOK_FAMILIES]
     assert keys == [
         "klar",
@@ -46,11 +47,13 @@ def test_registry_shape_ten_looks_per_archetype():
         "lager",
         # FB-34 D1: магазин с большим выбором.
         "katalog",
+        # FB-34.20: тема устройства «Speisekarte» — предлагается только под ним.
+        "speisekarte",
     ]
     assert len(ARCHETYPES) == 15
     for bt in ARCHETYPES:
         looks = sitetemplates.looks_for(bt)
-        assert [lk["key"] for lk in looks] == keys
+        assert [lk["key"] for lk in looks] == [k for k in keys if k != "speisekarte"]
         for lk in looks:
             assert lk["accent"].startswith("#")
     # Кортежи акцентов индексируются позицией семейства — у КАЖДОГО типа
@@ -85,8 +88,9 @@ def test_normalize_theme_presence_minimal():
 @pytest.mark.parametrize("business_type", ARCHETYPES)
 def test_every_look_survives_apply_and_normalize(business_type):
     """Адверсариальный замок: apply → значения семейства в конфиге 1:1, normalize
-    идемпотентен, тёмная тема только у nacht, чужие ключи целы."""
-    for family in sitetemplates.LOOK_FAMILIES:
+    идемпотентен, тёмная тема только у nacht, чужие ключи целы. Темы своего устройства
+    (FB-34.20) сами по себе не применяются — их сторож `test_fb34_20_layout.py`."""
+    for family in (f for f in sitetemplates.LOOK_FAMILIES if not f.get("layout")):
         tenant = TenantFactory(
             business_type=business_type,
             site_config={
@@ -216,7 +220,10 @@ def test_wizard_stil_slide_looks_gallery_and_apply():
         return request
 
     ctx = setup_steps._ctx_template(_req())
-    assert [lk["key"] for lk in ctx["looks"]] == [f["key"] for f in sitetemplates.LOOK_FAMILIES]
+    # FB-34.20: темы устройства страниц без самого устройства не предлагаются
+    assert [lk["key"] for lk in ctx["looks"]] == [
+        f["key"] for f in sitetemplates.LOOK_FAMILIES if not f.get("layout")
+    ]
 
     # POST с look → применяется семейство (serif у warm), template игнорируется.
     setup_steps._post_template(_req("post", {"look": "warm", "template": "laden"}))

@@ -42348,3 +42348,12 @@ msgid "%(n)s Stück im Laden"
 msgid_plural "%(n)s Stück im Laden"
 msgstr[0] "Mağazada %(n)s adet"
 msgstr[1] "Mağazada %(n)s adet"
+
+msgid "Wie eine gedruckte Karte: weißes Blatt, Lindgrün, klassische Schrift."
+msgstr "Basılı menü gibi: beyaz sayfa, ıhlamur yeşili, klasik yazı."
+
+msgid "Gericht des Tages → Karte → Tisch → Anfahrt"
+msgstr "Günün yemeği → Menü → Masa → Yol tarifi"
+
+msgid "Aufbau der Seiten"
+msgstr "Sayfa düzeni"

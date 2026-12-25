@@ -17,26 +17,29 @@
 1. Хранение: `site_config["design"]["layout"]`. Пустого ключа нет.
 2. Значение объявляет сборка: поле `layout` записи `BUNDLES`. Допустимые значения — из `BUNDLES` (`sitetemplates.layout_keys()`),
    второго списка нет. Проверка в `normalize` рядом с `look`/`bundle`.
-3. Пишет одна функция `sitetemplates.design_of(bundle)`: её зовут `_bundle_config`, превью (`apply_preview_bundle`) и демо-кит.
-   Сборка без `layout` ключ снимает. Галочка «Startseite neu aufbauen» на устройство не влияет: устройство — вид страниц, а
-   порядок блоков главной остаётся владельцу.
-4. `apply_look` ключ не трогает.
+3. Пишет одна функция `sitetemplates.design_of(bundle, look=None)`: её зовут `_bundle_config`, превью (`apply_preview_bundle`) и
+   демо-кит (два последних передают свою тему — она главнее темы сборки). Сборка без `layout` ключ снимает; выбор «Layout-Vorlage»
+   (`apply_template`) — тоже: это другая композиция. Галочка «Startseite neu aufbauen» на устройство не влияет; без неё шапка и
+   состав главной — владельца, поэтому страницы устройства обязаны работать с любой шапкой.
+4. `apply_look` ключ не трогает, а под устройством не трогает шапку и баннер (`theme_free_axes`); предпросмотр темы — так же.
 5. Шаблоны: `storefront_layout`, `<body data-sf-layout="…">`; без ключа атрибута нет — байт в байт.
-6. Тема под устройством: поле семьи `layout` — такая тема предлагается только под своим устройством. Темы без поля
-   предлагаются всем, кроме `katalog` при заданном устройстве: «Katalog» пока сам включает свои страницы, два устройства смешались бы.
-   Один отбор — `sitetemplates.looks_for(business_type, layout=…)`; экран «Design» по нему же проверяет присланное.
+6. Тема под устройством: поле семьи `layout` — такая тема предлагается только под своим устройством. Темы без поля предлагаются
+   всем, кроме `katalog` при заданном устройстве: «Katalog» пока сам включает свои страницы, два устройства смешались бы.
+   Одно правило — `sitetemplates.look_fits`; его спрашивают списки тем, `apply_look` (отказ — False, записи нет), предпросмотр и мастер.
 7. Свой цвет темы — поле семьи `accent`; строки в `ARCHETYPE_LOOK_ACCENTS` не нужны (там позиционный порядок на 16 типов).
 8. «Das ändert sich» называет смену устройства отдельной строкой.
 9. Записи `speisekarte` (семья и сборка) — в конец списков.
 
 ## 3. Срезы
-| ID | Срез | Зависит от | Свои файлы | Эталоны | Ветка |
+| Срез | Зависит от | Свои файлы | Общие файлы | Эталоны | Ветка |
 |---|---|---|---|---|---|
-| FB-34.20.1 | основа | — | `apps/tenants/sitetemplates.py`, `apps/tenants/siteconfig.py`, `apps/core/context.py`, `apps/core/design_page.py`, `apps/core/setup_steps.py`, `apps/core/views.py`, `apps/tenants/demo_kits.py`, `templates/storefront/_base.html` | 0 | — |
-| FB-34.20.2 | карта | FB-34.20.1 | `apps/catalog/food.py`, `apps/catalog/pdf.py`, `apps/tenants/templatetags/siteui.py`, `templates/storefront/_price_list.html`, `templates/storefront/_price_row_labels.html`, `+templates/storefront/speisekarte/_karte.html` | только буквы — после слова «эталоны меняй» | — |
-| FB-34.20.3 | главная и меню | FB-34.20.2 | `templates/storefront/sections/_hero.html`, `templates/storefront/menu/_drawer.html`, `apps/booking/public_views.py`, `config/urls_tenant.py`, `+apps/booking/free_tables.py`, `+templates/storefront/speisekarte/_tageskarte.html` | 0 | — |
-| FB-34.20.4 | блюдо и бронь | FB-34.20.3 | `templates/storefront/booking_slots.html`, `templates/storefront/product_detail.html`, `apps/booking/public_views.py` | 0 | — |
-| FB-34.20.5 | демо и приёмка | FB-34.20.4 | `apps/tenants/demo_kits.py`, `+apps/tenants/demo_gasthaus.py` | 0 | — |
+| FB-34.20.1 | — | `apps/tenants/sitetemplates.py`, `apps/tenants/siteconfig.py`, `apps/core/context.py`, `apps/core/design_page.py`, `apps/core/setup_steps.py`, `apps/core/views.py`, `apps/tenants/demo_kits.py`, `templates/storefront/_base.html` | — | 0 | |
+| FB-34.20.2 | FB-34.20.1 | `apps/catalog/food.py`, `apps/catalog/pdf.py`, `apps/tenants/templatetags/siteui.py`, `templates/storefront/_price_list.html`, `templates/storefront/_price_row_labels.html` | `static/css/app.css` | 0 | |
+| FB-34.20.3 | FB-34.20.2 | `templates/storefront/sections/_hero.html`, `templates/storefront/menu/_drawer.html`, `apps/booking/public_views.py`, `config/urls_tenant.py`, `+apps/booking/free_tables.py` | `static/css/app.css` | 0 | |
+| FB-34.20.4 | FB-34.20.3 | `templates/storefront/booking_slots.html`, `templates/storefront/product_detail.html`, `apps/booking/public_views.py` | `static/css/app.css` | 0 | |
+| FB-34.20.5 | FB-34.20.4 | `apps/tenants/demo_kits.py`, `+apps/tenants/demo_gasthaus.py` | — | 0 | |
+
+Эталоны буквы аллергенов (.2) — отдельно, только после слова владельца «эталоны меняй»; число уточняется прогоном.
 
 ## 4. Замки шага .1
 - сайт без ключа: главная, каталог, товар, корзина — одинаковы до и после (эталоны витрины не меняются; атрибута `data-sf-layout` нет);
@@ -46,7 +49,14 @@
 - `katalog` под устройством не предлагается и присланный отклоняется; чужая тема устройства тоже;
 - панель «Das ändert sich» называет смену устройства; показ панели и «Abbrechen» ничего не пишут.
 
-## 5. ECC-прогоны
+## 5. Ревью плана (`planner`, 2026-12-25)
+HIGH: тема кита и `?look=` не затираются темой сборки; тема под устройством не меняет шапку и баннер; `look_accent` не падает на
+семье без строки палитры — внесено в §2 и в замки. MEDIUM: мастер и шаблон — внесено. Отложено:
+- вьюхи читают сохранённый конфиг без предпросмотра — `layout_for(request, cfg)` заводится в .2 вместе с первой вьюхой, которой он нужен;
+- «вернуть прежний дизайн одной кнопкой» (снимок в историю перед применением) — `docs/roadmap-next-sprints.md`;
+- недоделанный дизайн виден в списке сразу: ветку не сводить в `main` до приёмки .5.
+
+## 6. ECC-прогоны
 | Шаг | Скиллы до кода | Агенты |
 |---|---|---|
 | .1 | `sa-storefront`, `sa-block-editor`, `django-tdd` | `planner` (этот план), `django-reviewer`, `silent-failure-hunter` |

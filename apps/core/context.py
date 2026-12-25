@@ -391,7 +391,14 @@ def modules_nav(request):
 
         _bundle = sitetemplates.get_bundle(_ov_bundle_key)
         _fam = sitetemplates.get_look_family(_ov_look_key or (_bundle["look"] if _bundle else ""))
+        # FB-34.20: предпросмотр = применение — тема не под это устройство не показывается, а
+        # под устройством тема не трогает шапку и баннер (`theme_free_axes`)
+        _layout = _bundle.get("layout", "") if _bundle is not None else sitetemplates.layout_of(cfg)
+        if not sitetemplates.look_fits(_fam, _layout):
+            _fam = sitetemplates.get_look_family(_bundle["look"]) if _bundle else None
         if _fam is not None:
+            _kept = sitetemplates.theme_free_axes(cfg) if _layout and _bundle is None else {}
+            _kept_nav_style = nav_style
             cfg = dict(cfg)
             cfg["font"] = _fam["font"]
             cfg["typography"] = siteconfig.normalize_typography(_fam["typography"])
@@ -411,6 +418,9 @@ def modules_nav(request):
             cfg["nav"] = _nav
             nav_style = _fam["nav_style"]  # top_meta считан выше — переопределяем
             cfg["hero_style"] = _fam["hero_style"]
+            if _kept:
+                cfg.update(_kept)
+                nav_style = _kept_nav_style
             if _fam["theme"] == "dark":
                 cfg["theme"] = "dark"
             else:
@@ -741,6 +751,8 @@ def modules_nav(request):
         # DL-8b: семейство выбранного Look'а (body data-sf-look — фирменные
         # бейджи/цены варианта CSS-каскадом); в превью — из GET-оверлея (ниже).
         "storefront_look": (cfg.get("design") or {}).get("look", ""),
+        # FB-34.20: устройство страниц (body data-sf-layout) — от темы не зависит; "" = прежние.
+        "storefront_layout": (cfg.get("design") or {}).get("layout", ""),
         # DL-8e: пилюля «Design testen» — только на демо-тенантах.
         "storefront_demo_design": _demo_design_ctx(request, tenant),
         # O-2: дефолтный вид выбора вариантов ("" = выпадающий список). Товар

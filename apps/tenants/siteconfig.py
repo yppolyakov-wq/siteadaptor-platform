@@ -6308,12 +6308,13 @@ def _normalize_impl(config) -> dict:
     # (kacheln = дефолт → ключ не материализуется, golden-паритет).
     if config.get("sortiment_view") == "liste":
         normalized["sortiment_view"] = "liste"
-    # DL-8a: выбранный дизайн ({look, bundle}) — пишут apply_look/apply_bundle;
+    # DL-8a: выбранный дизайн ({look, bundle, layout}) — пишут apply_look/apply_bundle;
+    # `layout` (FB-34.20) — устройство страниц, его пишет только выбор сборки;
     # питает бейдж «Aktiv» страницы Design и data-sf-look витрины. Валидация
     # по реестрам — ленивый импорт (siteconfig не импортирует sitetemplates
     # на уровне модуля: тот сам импортирует siteconfig). Presence-minimal.
     dsg = config.get("design")
-    if isinstance(dsg, dict) and (dsg.get("look") or dsg.get("bundle")):
+    if isinstance(dsg, dict) and (dsg.get("look") or dsg.get("bundle") or dsg.get("layout")):
         from apps.tenants import sitetemplates as _st
 
         clean = {}
@@ -6321,6 +6322,8 @@ def _normalize_impl(config) -> dict:
             clean["look"] = str(dsg["look"])
         if _st.get_bundle(str(dsg.get("bundle") or "")) is not None:
             clean["bundle"] = str(dsg["bundle"])
+        if isinstance(dsg.get("layout"), str) and dsg["layout"] in _st.layout_keys():
+            clean["layout"] = dsg["layout"]
         if clean:
             normalized["design"] = clean
     # FD-1: Finder («вопросы → 3 предложения»); ключ ТОЛЬКО при непустом.
