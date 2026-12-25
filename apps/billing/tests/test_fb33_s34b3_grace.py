@@ -10,7 +10,7 @@ import stripe
 from django.utils import timezone
 
 from apps.billing import tasks, webhooks
-from apps.billing.state_machine import ACTIVE, PAST_DUE, SUSPENDED, TRIAL_EXPIRED
+from apps.billing.state_machine import ACTIVE, CANCELED, PAST_DUE, SUSPENDED, TRIAL_EXPIRED
 from apps.billing.tests.platform_fake import patch_subscriptions, sub
 from apps.core.tests.test_fb33_s32abr_race import _env  # noqa: F401 — фикстура
 from apps.tenants.models import Tenant
@@ -116,7 +116,7 @@ def test_second_failure_after_a_payment_counts_anew(monkeypatch, clock):
 
 
 def test_cancelled_subscription_never_closes_before_the_paid_end(monkeypatch, clock):
-    """Отменил сам и сразу: у Stripe подписка закончилась сегодня, оплачено ещё на 20 дней."""
+    """Отменил сам и сразу: подписка закончилась сегодня, оплачено ещё на 20 дней; затем 7 дней (34b4)."""
     paid = clock.renewal + DAY * 20
     tenant = _tenant(subscription_ends_at=paid)
     now = int(clock.renewal.timestamp())
@@ -124,11 +124,11 @@ def test_cancelled_subscription_never_closes_before_the_paid_end(monkeypatch, cl
     row = sub("canceled", start=clock.renewal - DAY * 10, end=paid, ended_at=now)
     row["cancellation_details"] = {"reason": "cancellation_requested"}
     _send(DELETED, fake, row)
-    assert _state(tenant) == (PAST_DUE, paid)
-    for day in range(0, 34):
+    assert _state(tenant) == (CANCELED, paid)
+    for day in range(0, 27):
         tasks.roll_subscription_lifecycle(clock(day))
-    assert _state(tenant) == (PAST_DUE, paid)
-    tasks.roll_subscription_lifecycle(clock(34))
+    assert _state(tenant) == (CANCELED, paid)
+    tasks.roll_subscription_lifecycle(clock(27))
     assert _state(tenant)[0] == SUSPENDED
 
 
