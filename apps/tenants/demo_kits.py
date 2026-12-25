@@ -24793,6 +24793,26 @@ def _home_kit() -> DemoKit:
 KITS["home_shop"] = _home_kit()
 
 
+def _klassik_kit() -> DemoKit:
+    """FB-34 F3: дом одежды «Hallmann» — витрина дизайна «Klassik»."""
+    from .demo_klassik import klassik_kit
+
+    return klassik_kit(DemoKit, _p)
+
+
+KITS["fashion_house"] = _klassik_kit()
+
+
+def _theke_kit() -> DemoKit:
+    """FB-34.26: пекарня «Wittkorn» — витрина дизайна «Theke»."""
+    from .demo_theke import theke_kit
+
+    return theke_kit(DemoKit, _p)
+
+
+KITS["bakery_counter"] = _theke_kit()
+
+
 def _gasthaus_kit() -> DemoKit:
     """FB-34.20.5: `restaurant` — гастхаус дизайна «Speisekarte» поверх «Bella Vista»."""
     from .demo_gasthaus import gasthaus_kit

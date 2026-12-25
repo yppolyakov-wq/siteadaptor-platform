@@ -20,8 +20,8 @@ ARCHETYPES = [k for k, _ in Tenant.BUSINESS_TYPES if k != "other"]
 def test_registry_shape_ten_looks_per_archetype():
     # DS-1: +Fein/Natur; DL-2 (2026-09-01): +5 «акционных» семейств —
     # 10 семейств × 15 типов = 150 Look'ов.
-    # DL-13: +6; +atelier; +lager; +katalog (FB-34); +speisekarte (FB-34.20)
-    assert len(sitetemplates.LOOK_FAMILIES) == 20
+    # DL-13: +6; +atelier; +lager; +katalog, klassik, theke, speisekarte (FB-34)
+    assert len(sitetemplates.LOOK_FAMILIES) == 22
     keys = [f["key"] for f in sitetemplates.LOOK_FAMILIES]
     assert keys == [
         "klar",
@@ -47,6 +47,10 @@ def test_registry_shape_ten_looks_per_archetype():
         "lager",
         # FB-34 D1: магазин с большим выбором.
         "katalog",
+        # FB-34 F1: дом одежды.
+        "klassik",
+        # FB-34.26: пекарня «Theke».
+        "theke",
         # FB-34.20: тема устройства «Speisekarte» — предлагается только под ним.
         "speisekarte",
     ]
@@ -59,7 +63,7 @@ def test_registry_shape_ten_looks_per_archetype():
     # Кортежи акцентов индексируются позицией семейства — у КАЖДОГО типа
     # ровно 10 колонок (рассинхрон дал бы IndexError/чужой акцент молча).
     for bt, accents in sitetemplates.ARCHETYPE_LOOK_ACCENTS.items():
-        assert len(accents) == 19, bt  # DL-13: +6; +atelier; +lager; +katalog
+        assert len(accents) == 21, bt  # DL-13: +6; +atelier; +lager; +katalog, klassik, theke
     # DL-2: у каждого семейства полный набор ключей, который _apply читает
     # без гардов (KeyError на проде — незабываемый способ узнать об опечатке).
     for fam in sitetemplates.LOOK_FAMILIES:

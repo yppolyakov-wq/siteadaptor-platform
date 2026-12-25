@@ -1,0 +1,109 @@
+exec(open("/home/user/siteadaptor-platform/docs/design/fb34-bakery-cafe/basis.py.txt").read())
+# Thema „Hochzeitstorten“ (zu Entwurf C): Jede Etage schmeckt anders. Erst Samstag und Etagen, dann ein Probetermin am Tisch.
+# Beispiel: Tortenatelier Hella Brandt, Wuppertal. Heute: Dienstag, 9. März 2027. Hochzeit Samstag, 19. Juni, 120 Gäste.
+CSS = basis_css("Schibsted Grotesk", "schibsted-grotesk-latin-700", 700, "--i:#33302f;--m:#6b6461;--r:#f7b267;--p:#fdeedd;--g:#f6f4f2") + """<style>
+h1{font-size:84px;line-height:1.02;letter-spacing:-.04em}h2{font-size:52px;letter-spacing:-.035em}h3{font-size:24px;letter-spacing:-.02em}
+a{color:var(--i);font-weight:650;text-decoration:underline;text-underline-offset:5px;text-decoration-color:var(--r);text-decoration-thickness:3px}
+.b{display:inline-flex;align-items:center;justify-content:center;gap:10px;height:54px;padding:0 26px;border-radius:27px;background:var(--r);color:var(--i);font-weight:650;white-space:nowrap}.b.wt{background:#fff}.b.hl{background:var(--p)}.b.gr{height:68px;border-radius:34px;font-size:19px;padding:0 34px}
+.lg{font-size:25px;letter-spacing:-.03em;white-space:nowrap}.nv{display:flex;gap:4px}.nv span{height:44px;display:flex;align-items:center;padding:0 16px;border-radius:22px;font-weight:600;white-space:nowrap}.nv .on{background:var(--p)}
+.nr{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--r);font:700 18px/1 'Schibsted Grotesk';flex:none}
+.c{height:56px;display:inline-flex;align-items:center;justify-content:center;padding:0 26px;border-radius:28px;font-weight:650;font-size:18px;background:var(--g);white-space:nowrap}.c.on{background:var(--r)}
+.k{border-radius:50%;overflow:hidden;flex:none;aspect-ratio:1}.ft{margin-top:120px;background:var(--g);padding:56px 0 48px}.bar{display:none}
+@media(max-width:500px){h1{font-size:46px}h2{font-size:34px}.lg{font-size:21px}.nv{overflow:hidden}.nv span{padding:0 12px}.ft{margin-top:68px;padding:44px 0 120px}.c{padding:0 18px;font-size:17px}
+.bar{display:block;position:fixed;left:0;right:0;bottom:0;background:#fff;padding:10px 16px 14px;box-shadow:0 -8px 30px #33302f1f;z-index:5}.bar .b{width:100%;height:60px;border-radius:30px;justify-content:space-between;font-size:17px;padding:0 24px}}</style>"""
+
+
+def eu(x): return f"{x:,.2f}".replace(",", " ").replace(".", ",") + " €"
+
+
+# Etage von oben: (Durchmesser, Stücke, Füllung, Beschreibung, Foto, Lage, Zoom, Allergene, Höhe der Mitte im Foto 960×1440, rechte Kante)
+STUECK = 6.5
+E = [(15, 10, "Zitrone", "Zitronencreme, dünner Boden", "cake", "50% 60%", (1.2, "50% 60%"), "Weizen, Ei, Milch", 350, 612), (20, 20, "Erdbeere", "frische Erdbeeren, Sahne", "strawberry-cake", "50% 50%", (1.1, "50% 60%"), "Weizen, Ei, Milch", 585, 688),
+     (25, 35, "Schokolade", "dunkel, mit Ganache", "chocolate-cake", "45% 55%", (1.15, "45% 55%"), "Weizen, Ei, Milch, Soja", 830, 735), (30, 55, "Vanille und Mandel", "Vanillecreme, Mandeln geröstet", "bee-sting-cake", "50% 40%", (1.2, "50% 40%"), "Weizen, Ei, Milch, Mandel", 1050, 800)]
+GAESTE = [(30, 2), (65, 3), (120, 4)]
+for g, n in GAESTE:
+    assert sum(e[1] for e in E[:n]) == g
+TORTE = sum(e[1] for e in E) * STUECK
+LIEF, BLUM, PROBE = 60, 45, 30
+SUMME = TORTE + LIEF + BLUM
+assert (eu(TORTE), eu(SUMME)) == ("780,00 €", "885,00 €")
+
+
+def fuell(e, w): return f"<div class='k' style='width:{w}px'>{im(e[4], e[5], e[6])}</div>"
+
+
+NV = ["Torten", "Etagen", "Freie Samstage", "Lieferung", "Das Atelier"]
+def nav(on): return "".join(f"<span class='{'on' if x == on else ''}'>{x}</span>" for x in NV)
+def kopf(on="", re="Dienstag bis Samstag 10–18 Uhr"): return f"<div class='w fl sp' style='height:96px;position:relative;z-index:2'><div class='fl' style='gap:18px'><span class='b hl'>{sv('m')}Menü</span><span class='lg'>Hella Brandt</span></div><div class='nv de'>{nav(on)}</div><span class='de' style='font-weight:600'>{re}</span></div><div class='mo'><div class='nv' style='padding:0 0 10px 4px'>{nav(on)}</div></div>"
+def bar(a, b=""): return f"<div class='bar'><span class='b' style='{'' if b else 'justify-content:center'}'><span>{a}</span>{f'<span>{b}</span>' if b else ''}</span></div>"
+
+
+FT = "<div class='ft'><div class='w g g1' style='grid-template-columns:1.4fr 1fr 1fr'><div><span class='lg'>Tortenatelier Hella Brandt</span><p style='margin-top:10px'>Friedrichstraße 40, 42105 Wuppertal<br>0202 555 01 27</p></div><div><b>Dienstag bis Samstag</b><br>10–18 Uhr, Proben nach Termin</div><div style='display:grid;gap:6px;justify-items:start'><span>Allergene</span><span>Impressum</span><span>Datenschutz</span><span>AGB und Widerruf</span></div></div><div class='w'><p class='sm mu' style='margin-top:30px'>Alle Preise inklusive Mehrwertsteuer. In unserer Backstube verarbeiten wir auch Nüsse und Erdnüsse.</p></div></div>"
+
+# Startseite: Foto links bis an den Rand, 960 hoch; Maßstab 0,729, oben 8 px weg
+M, OBEN = 0.729, 8
+def yy(e): return round(e[8] * M - OBEN)
+marken = "".join(f"<span class='nr' style='position:absolute;left:{480 * M - 20:.0f}px;top:{yy(e) - 20}px'>{i}</span>" for i, e in enumerate(E, 1))
+linien = "".join(f"<div class='de' style='position:absolute;left:{e[9] * M + 6:.0f}px;width:{728 - e[9] * M - 6:.0f}px;top:{yy(e)}px;height:2px;background:var(--r)'></div><div class='de' style='position:absolute;left:740px;top:{yy(e) - 38}px;width:290px;line-height:1.35'><b class='n' style='font-size:25px;letter-spacing:-.02em'>{e[2]}</b><br><span class='mu'>{e[3]}</span><br><span class='sm'>{e[1]} Stücke, {e[0]} cm</span></div>" for e in E)
+MON = [("Mai", (8, 15, 22, 29), (8, 22)), ("Juni", (5, 12, 19, 26), (12, 26)), ("Juli", (3, 10, 17, 24, 31), (10, 17)), ("August", (7, 14, 21, 28), (14,)), ("September", (4, 11, 18, 25), (4, 11))]
+def samstage(sel=19): return "".join(f"<div class='mz'><b class='n'>{m}</b><div class='fl' style='gap:8px;flex-wrap:wrap'>{''.join(f"<span class='tg {'zu' if t in z else 'on' if (m, t) == ('Juni', sel) else ''}'>{t}.</span>" for t in ts)}</div></div>" for m, ts, z in MON)
+
+
+home = f"""<div class='he'><div class='hf'>{im('hochzeit-weiss', '50% 9%')}{marken}</div>{linien}<div class='hk'>{kopf()}</div><div class='hi'><h1>Jede Etage schmeckt anders</h1><p style='font-size:19px;margin:22px 0 30px'>Wie viele Gäste kommen?</p><div class='fl' style='gap:10px'>{''.join(f"<span class='c {'on' if g == 120 else ''}'>{g}</span>" for g, _ in GAESTE)}</div><p style='margin-top:26px;font-size:19px'><span class='n' style='font-size:46px'>{eu(TORTE)}</span><br>vier Etagen, 6,50 € das Stück</p><span class='b gr de' style='margin-top:28px;display:inline-flex'>Füllungen aussuchen</span></div>
+<div class='mo' style='padding:22px 16px 0;display:grid!important;gap:14px'>{''.join(f"<div class='fl' style='gap:14px'><span class='nr'>{i}</span><span style='line-height:1.35'><b>{e[2]}</b>, {e[1]} Stücke<br><span class='sm mu'>{e[3]}</span></span></div>" for i, e in enumerate(E, 1))}</div></div>
+<div class='w sec'><div class='g g1' style='grid-template-columns:minmax(0,5fr) minmax(0,8fr);gap:88px;align-items:start'><div><h2>Ist Ihr Samstag noch frei?</h2><p style='font-size:19px;margin:18px 0 0'>Drei Hochzeiten schaffen wir an einem Tag. Danach streichen wir ihn hier durch.</p><p style='margin-top:18px' class='mu'>Freitags und im Winter ist fast immer Platz, rufen Sie einfach an.</p></div><div>{samstage()}</div></div></div>
+<div class='sec'><div class='pb'><div class='pf'>{im('toertchen-papaya', '60% 50%')}</div><div class='pt'><h2>Erst probieren, dann entscheiden</h2><p style='font-size:19px;margin:16px 0 24px'>Eine Stunde am Tisch, sechs Füllungen auf kleinen Tellern, Kaffee dazu. Das kostet 30 € für zwei und wird bei der Torte abgezogen.</p><span class='b wt'>{sv('k')}Probetermin wählen</span></div></div></div>
+<div class='w sec'><div class='g g1' style='grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:88px;align-items:center'><div class='p' style='height:min(620px,92vw);border-radius:0 160px 0 0;margin-left:-32px'>{im('hochzeit-gold', '50% 72%')}</div><div><h2>Zwei Stunden vor dem Fest steht sie im Saal</h2><p style='font-size:19px;margin:18px 0 26px'>Hella fährt jede Torte selbst und setzt die Etagen erst vor Ort aufeinander. Den Ständer holt sie am Montag wieder ab.</p><p><b>Bis 30 km um Wuppertal</b><br>60 € für Fahrt und Aufbau</p></div></div></div>{FT}{bar('Füllungen aussuchen', eu(TORTE))}
+<style>.he{{position:relative;height:960px}}.hf{{position:absolute;left:0;top:0;width:700px;height:960px;overflow:hidden;border-radius:0 0 200px 0}}.hk{{position:relative}}.hk .w>span.de{{display:none}}.hk .lg{{background:#fff;border-radius:27px;height:54px;padding:0 24px;display:flex;align-items:center}}.hk .b.hl{{background:#fff}}.hi{{position:absolute;right:32px;top:176px;width:480px}}.hi .c{{min-width:92px}}
+.mz{{display:grid;grid-template-columns:170px 1fr;align-items:center;padding:13px 0;font-size:24px}}.tg{{width:76px;height:56px;border-radius:28px;display:grid;place-items:center;background:var(--g);font-weight:650;font-size:19px}}.tg.on{{background:var(--r)}}.tg.zu{{background:none;color:#8b8380;text-decoration:line-through;font-weight:500}}
+.pb{{position:relative;height:680px;background:#f3f3f4;overflow:hidden}}.pf{{position:absolute;inset:0}}.pt{{position:absolute;left:32px;top:50%;transform:translateY(-50%);width:500px;background:var(--p);border-radius:44px;padding:42px}}
+@media(max-width:500px){{.he{{height:auto;display:flex;flex-direction:column}}.hf{{position:relative;width:390px;height:535px;order:2;border-radius:0 0 100px 0}}.hf img{{height:585px;margin-top:-4px}}.hf .nr{{zoom:.557}}.hk{{order:1}}.hk .b.hl{{background:var(--p)}}.hk .lg{{padding:0}}.he>.mo{{order:4}}.hi{{position:static;width:auto;order:3;padding:26px 16px 0}}
+.mz{{grid-template-columns:1fr;gap:8px;font-size:20px;padding:10px 0}}.tg{{width:64px;height:48px;font-size:17px}}.pb{{height:auto;background:var(--p)}}.pf{{position:static;height:270px}}.pt{{position:static;transform:none;width:auto;border-radius:0;padding:28px 16px 34px}}}}</style>"""
+
+STIL = [("Weiß mit Perlen", "hochzeit-weiss", "50% 22%", 6.5, "Fondant, Perlen und Rosen aus Zucker. Behält auch im warmen Saal die Form."), ("Gold und Blüten", "hochzeit-gold", "50% 62%", 8.2, "Jede Paillette von Hand gesetzt. Braucht vier Wochen Vorlauf."),
+        ("Ohne Mantel", "torte-blutorange", "50% 62%", 5.2, "Böden und Creme bleiben sichtbar, Früchte obenauf. Für warme Tage im Freien."), ("Beeren und Zweige", "torte-brombeere", "50% 80%", 5.6, "Weiche Buttercreme, dazu, was im Garten wächst.")]
+def stil(i, h):
+    a, f, p, pr, t = STIL[i]
+    return f"<div><div class='p' style='height:min({h}px,112vw);border-radius:{('0 160px 0 0', '160px 0 0 0')[i % 2]}'>{im(f, p)}</div><div class='fl sp' style='align-items:baseline;margin-top:20px'><h3 style='font-size:min(34px,7.4vw)'>{a}</h3><span class='pr'>{eu(pr)} das Stück</span></div><p style='margin-top:6px;max-width:560px'>{t}</p></div>"
+
+
+torten = f"""{kopf('Torten')}<div class='w' style='padding-top:20px'><h1 class='mo' style='margin-bottom:24px'>Wie soll sie aussehen?</h1><div class='g g1' style='grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:72px;align-items:start'><div>{stil(0, 860)}<div style='height:min(88px,14vw)'></div>{stil(2, 640)}</div><div><h1 class='de' style='font-size:min(76px,11.6vw);margin-bottom:20px'>Wie soll sie aussehen?</h1><p class='de' style='font-size:19px;margin-bottom:min(72px,12vw)'>Vier Arten, Torten zu machen. Farbe der Blüten, Zahl der Etagen und Füllungen bestimmen Sie danach.</p>{stil(1, 700)}<div style='height:min(88px,14vw)'></div>{stil(3, 560)}</div></div></div>
+<div class='w sec'><div class='fu'><div class='fg'>{im('hochzeit-figuren', '50% 40%')}</div><div><h2 style='font-size:min(44px,8.6vw)'>Zwei Figuren obendrauf?</h2><p style='font-size:19px;margin:12px 0 22px;max-width:560px'>Bringen Sie Ihre eigenen mit oder schicken Sie uns ein Bild von einer Torte, die Ihnen gefällt. Wir sagen ehrlich, was davon stehen bleibt.</p><span class='b hl'>Bild schicken</span></div></div></div>{FT}{bar('Weiß mit Perlen wählen', eu(6.5))}
+<style>.fu{{display:grid;grid-template-columns:420px 1fr;gap:64px;align-items:center}}.fg{{height:300px;border-radius:150px;overflow:hidden}}@media(max-width:500px){{.fu{{grid-template-columns:1fr;gap:24px}}.fg{{height:220px;border-radius:110px}}}}</style>"""
+
+BREIT = (64, 76, 88, 100)
+etagen = f"""{kopf('Etagen')}<div class='w' style='padding-top:20px'><div class='g g1' style='grid-template-columns:480px minmax(0,1fr);gap:72px;align-items:start'><div class='de'><div class='p' style='height:720px;border-radius:0 160px 0 0;margin-left:-32px;width:512px'>{im('hochzeit-weiss', '50% 40%')}{''.join(f"<span class='nr' style='position:absolute;left:{e[9] * .5333 - 20:.0f}px;top:{e[8] * .5333 - 44:.0f}px'>{i}</span>" for i, e in enumerate(E, 1))}</div><p style='margin-top:18px'><b>Weiß mit Perlen</b>, 6,50 € das Stück<br><a>Andere Art ansehen</a></p></div>
+<div><h1 style='font-size:min(76px,11.6vw)'>Was kommt in welche Etage?</h1><div class='fl gz' style='gap:12px;margin:28px 0 34px'><b style='font-size:18px'>Gäste</b>{''.join(f"<span class='c {'on' if g == 120 else ''}'>{g}</span>" for g, _ in GAESTE)}</div>
+<div class='py'>{''.join(f"<div class='et' style='--b:{BREIT[i - 1]}%'><span class='nr'>{i}</span>{fuell(e, 92)}<span style='flex:1;line-height:1.4'><b class='n' style='font-size:22px'>{e[2]}</b><br><span class='sm'>{e[1]} Stücke, {e[0]} cm</span><br><span class='sm mu'>enthält {e[7]}</span></span><span class='re'><span class='pr'>{eu(e[1] * STUECK)}</span><a class='sm'>Tauschen</a></span></div>" for i, e in enumerate(E, 1))}</div>
+<div class='au'><span><b>Außerdem im Atelier</b><br>Schwarzwälder Kirsch, mit Kirschwasser<br>Heidelbeere vegan, ohne Milch und Ei gebacken</span><span class='fl' style='gap:22px'><span class='n' style='font-size:46px;white-space:nowrap'>{eu(TORTE)}</span><span class='b gr de'>Weiter zum Probieren</span></span></div></div></div></div>{FT}{bar('Weiter zum Probieren', eu(TORTE))}
+<style>.py{{display:grid;gap:8px;justify-items:center}}.et{{width:var(--b);display:flex;align-items:center;gap:20px;background:var(--g);border-radius:62px;padding:15px 30px 15px 20px}}.et:nth-child(4){{background:var(--p)}}.re{{display:grid;justify-items:end;gap:4px;font-size:19px}}.au{{display:flex;justify-content:space-between;align-items:center;gap:24px;margin-top:36px}}
+@media(max-width:500px){{.et{{width:100%;gap:12px;padding:12px 18px 12px 12px;border-radius:44px}}.et .k{{width:64px!important}}.et .nr{{width:30px;height:30px;font-size:15px}}.re{{font-size:16px}}.et .n{{font-size:18px!important}}.au{{display:block}}.au .fl{{margin-top:20px}}}}</style>"""
+
+
+def feld(a, b): return f"<div><b>{a}</b><div style='min-height:60px;border-radius:30px;background:var(--g);display:flex;align-items:center;padding:0 24px;margin-top:6px;font-size:17px'>{b}</div></div>"
+def zl(a, b, s=""): return f"<div class='fl sp' style='padding:9px 0;align-items:baseline'><span>{a}{f'<br><span class="sm mu">{s}</span>' if s else ''}</span><span class='pr'>{b}</span></div>"
+
+
+probe = f"""{kopf()}<div class='w' style='padding-top:20px'><div class='g g1' style='grid-template-columns:minmax(0,1fr) 540px;gap:88px;align-items:start'><div><h1 style='font-size:min(76px,11.6vw)'>Kommen Sie kosten</h1><p style='font-size:19px;margin:16px 0 30px;max-width:620px'>Eine Stunde für zwei, sechs Füllungen, Kaffee oder Tee. Erst danach entscheiden Sie über die Torte.</p>
+<div class='fl tz'>{''.join(f"<span class='c {'on' if a == 'Do 18.' else ''}'>{a}</span>" for a in ('Mi 17.', 'Do 18.', 'Fr 19.', 'Di 23.', 'Mi 24.'))}<b class='de' style='margin-left:8px'>März</b></div><div class='fl tz' style='margin-top:12px'>{''.join(f"<span class='c {'on' if a == '16 Uhr' else ''}'>{a}</span>" for a in ('11 Uhr', '14 Uhr', '16 Uhr'))}</div>
+<h2 style='font-size:min(38px,8vw);margin:min(56px,11vw) 0 18px'>Für welches Fest?</h2><div class='g g1' style='grid-template-columns:repeat(2,minmax(0,1fr));gap:18px'>{feld('Hochzeit am', 'Samstag, 19. Juni 2027')}{feld('Wohin mit der Torte', 'Gut Eichenhof, Sprockhövel')}{feld('Ihre Namen', 'Lena und Tom Richter')}{feld('E-Mail', 'lena@beispiel.de')}</div><div style='margin-top:18px'>{feld('Was sollten wir wissen?', 'Eine Tante verträgt keine Nüsse.')}</div><p class='sm mu' style='margin-top:12px'>Im Atelier liegen Nüsse offen. Ganz ausschließen können wir Spuren nicht, darüber sprechen wir am Tisch.</p></div>
+<div class='st'><div class='sf'>{im('toertchen-papaya', '58% 55%', (1.5, '56% 55%'))}</div><div style='padding:28px 34px 34px'><h2 style='font-size:32px'>Probieren am 18. März, 16 Uhr</h2><p style='margin-top:6px'>Friedrichstraße 40, 1. Etage</p><div class='fl sp' style='margin-top:18px'><b style='font-size:19px'>Heute zahlen Sie</b><span class='n' style='font-size:44px;white-space:nowrap'>{eu(PROBE)}</span></div><span class='b gr de' style='width:100%;margin-top:14px;background:var(--r);display:flex'>Zahlungspflichtig buchen</span><p class='sm' style='margin-top:14px'>Wird Ihre Torte bei uns bestellt, ziehen wir die 30 € ab. Den 19. Juni halten wir bis zum 1. April frei.</p>
+<div style='background:#fff;border-radius:30px;padding:18px 24px;margin-top:22px'><b class='n' style='font-size:20px'>So viel kostet Ihre Torte</b>{zl('Vier Etagen, 120 Stücke', eu(TORTE), 'Zitrone, Erdbeere, Schokolade, Mandel')}{zl('Rosen aus Zucker', eu(BLUM))}{zl('Fahrt und Aufbau', eu(LIEF), 'Sprockhövel, bis 30 km')}{zl('<b>Zusammen</b>', eu(SUMME))}</div></div></div></div></div>{FT}{bar('Zahlungspflichtig buchen', eu(PROBE))}
+<style>.tz{{gap:10px;flex-wrap:wrap}}.st{{background:var(--p);border-radius:0 160px 44px 44px;overflow:hidden}}.sf{{height:270px;overflow:hidden}}@media(max-width:500px){{.st{{border-radius:0 90px 34px 34px}}.st>div+div{{padding:24px 20px!important}}.sf{{height:200px}}}}</style>"""
+
+PUNKTE = [("Torten", "vier Arten, ab 5,20 € das Stück"), ("Etagen", "zwei, drei oder vier, jede anders gefüllt"), ("Freie Samstage", "Mai bis September 2027"), ("Lieferung", "30 km um Wuppertal, mit Aufbau"), ("Das Atelier", "Friedrichstraße 40, Probieren nach Termin")]
+def kl(): return "".join(f"<div class='fl' style='gap:14px;padding:7px 0'>{f'<div class=k style=width:72px>{im(s[1], s[2])}</div>'}<span style='line-height:1.35'><b>{s[0]}</b><br><span class='sm mu'>{eu(s[3])} das Stück</span></span></div>" for s in STIL)
+
+
+menu_d = f"""<div style='height:1000px;overflow:hidden;position:relative'>{home}<div style='position:absolute;inset:0;background:#33302f40;z-index:3'></div><div style='position:absolute;z-index:4;left:0;top:0;width:1080px;background:#fff;border-radius:0 0 160px 0;padding:21px 72px 56px 32px'><div class='fl' style='gap:18px'><span class='b hl'>{sv('x')}Schließen</span><span class='lg'>Hella Brandt</span></div><div class='g' style='grid-template-columns:minmax(0,1fr) 330px;gap:56px;margin-top:40px'><div>{''.join(f"<div style='padding:13px 0'><span class='n' style='font-size:44px;letter-spacing:-.035em'>{a}</span><br><span class='mu'>{b}</span></div>" for a, b in PUNKTE)}</div><div><h3 style='margin-bottom:12px'>Vier Arten</h3>{kl()}<span class='b gr' style='width:100%;margin-top:26px'>Probetermin wählen</span></div></div></div></div>"""
+
+
+def menu_m(op):
+    r = ""
+    for i, (a, b) in enumerate(PUNKTE):
+        auf = op and i == 0
+        r += f"<div style='{'background:var(--g);border-radius:0 60px 32px 32px;padding:4px 14px 14px;margin:0 -6px 8px' if auf else ''}'><div class='fl' style='min-height:80px'><span style='flex:1;line-height:1.35'><span class='n' style='font-size:30px;letter-spacing:-.035em'>{a}</span><br><span class='sm mu'>{b}</span></span>{sv('n' if auf else 'd' if i < 1 else 'r')}</div>{kl() if auf else ''}</div>"
+    return f"<div style='min-height:844px;padding:18px 16px 24px'><div class='fl sp' style='margin-bottom:14px'><span class='b hl'>{sv('x')}Schließen</span><span class='lg'>Hella Brandt</span></div>{r}<span class='b gr' style='width:100%;margin-top:22px'>Probetermin wählen</span></div>"
+
+
+run("themen/hochzeit", CSS, [("1-startseite", home), ("2-torten", torten), ("3-etagen", etagen), ("4-probieren", probe)], menu_d, [menu_m(0), menu_m(1)], rahmen="#f3dcc2")

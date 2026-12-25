@@ -335,7 +335,8 @@ def modules_nav(request):
         if table:
             request.session["table"] = table
         storefront_table = request.session.get("table", "")
-    from apps.tenants import siteconfig
+    from apps.catalog import theke_page
+    from apps.tenants import siteconfig, sitetemplates
 
     # M20 live-preview: под ?preview=1 владелец видит несохранённый черновик из
     # конструктора (тот же источник, что и storefront_home) — значит и дизайн
@@ -385,17 +386,12 @@ def modules_nav(request):
     from apps.core import demo_switch as _demo_switch
 
     _ov_bundle_key = _demo_switch.overlay_bundle_key(request)
-    _ov_look_key = request.GET.get("look", "") if request.GET.get("preview") == "1" else ""
+    _ov_look_key = _demo_switch.overlay_look(request)
     if _ov_look_key or _ov_bundle_key:
-        from apps.tenants import sitetemplates
-
         _bundle = sitetemplates.get_bundle(_ov_bundle_key)
-        _fam = sitetemplates.get_look_family(_ov_look_key or (_bundle["look"] if _bundle else ""))
-        # FB-34.20: предпросмотр = применение — тема не под это устройство не показывается, а
-        # под устройством тема не трогает шапку и баннер (`theme_free_axes`)
+        _fam = sitetemplates.get_look_family(_ov_look_key)
+        # FB-34.60: под устройством тема не трогает шапку и баннер (`theme_free_axes`)
         _layout = _bundle.get("layout", "") if _bundle is not None else sitetemplates.layout_of(cfg)
-        if not sitetemplates.look_fits(_fam, _layout):
-            _fam = sitetemplates.get_look_family(_bundle["look"]) if _bundle else None
         if _fam is not None:
             _kept = sitetemplates.theme_free_axes(cfg) if _layout and _bundle is None else {}
             _kept_nav_style = nav_style
@@ -768,6 +764,9 @@ def modules_nav(request):
         "storefront_look": (cfg.get("design") or {}).get("look", ""),
         # FB-34.20: устройство страниц (body data-sf-layout) — от темы не зависит; "" = прежние.
         "storefront_layout": (cfg.get("design") or {}).get("layout", ""),
+        "storefront_shop_page": sitetemplates.is_shop_page(cfg),
+        # FB-34.26: время и сумма в шапке «Theke» — считает только её шаблон
+        "storefront_tk_head": lambda: theke_page.head(request, _cart_count(request)),
         # DL-8e: пилюля «Design testen» — только на демо-тенантах.
         "storefront_demo_design": _demo_design_ctx(request, tenant),
         # O-2: дефолтный вид выбора вариантов ("" = выпадающий список). Товар

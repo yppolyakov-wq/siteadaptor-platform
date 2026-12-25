@@ -428,3 +428,27 @@ def test_speisekarte_look_survives_apply_and_normalize():
     for part in ("site_defaults", "typography"):
         for key, value in (look.get(part) or {}).items():
             assert cfg[part].get(key) == value, (part, key)
+
+
+@pytest.mark.parametrize("key", ["katalog", "klassik", "theke"])
+def test_looks_with_their_own_pages_stay_away_from_the_menu_card(key):
+    """Стык с `main`: темы, которые сами включают свои страницы, под «Speisekarte» не встают —
+    ни в списке, ни в предпросмотре."""
+    from types import SimpleNamespace
+
+    from apps.core import demo_switch
+
+    assert not sitetemplates.look_fits(sitetemplates.get_look_family(key), "speisekarte")
+    assert sitetemplates.look_fits(sitetemplates.get_look_family(key), "")
+
+    def seen(design):
+        return demo_switch.overlay_look(
+            SimpleNamespace(
+                GET={"preview": "1", "look": key},
+                session={},
+                tenant=SimpleNamespace(site_config={"design": design}, is_demo=False),
+            )
+        )
+
+    assert seen({"layout": "speisekarte", "look": "speisekarte"}) == ""
+    assert seen({}) == key

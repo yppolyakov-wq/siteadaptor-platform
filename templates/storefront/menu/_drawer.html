@@ -13,14 +13,14 @@
       <ul class="flex flex-col gap-0.5">
         {% for s in storefront_menu %}
         <li data-sf-menu-item="{{ s.label }}">
-          <a href="{{ s.url|default:'#sf-menu' }}" data-sf-menu-row-link{% if s.children %} data-sf-menu-has{% endif %}{% if not s.url %} data-sf-menu-nolink{% endif %}{% if s.current %} aria-current="{{ s.current }}"{% endif %} class="group/r flex items-center gap-3 min-h-[56px] px-3 py-2 rounded-xl hover:bg-gray-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-gray-900 data-[on]:bg-gray-100 aria-[current]:shadow-[inset_3px_0_0_var(--accent-text,var(--accent))]">
+          <a href="{{ s.url|default:'#sf-menu' }}" data-sf-menu-row-link{% if s.children or storefront_look == 'theke' and s.slug and storefront_orders_enabled %} data-sf-menu-has{% endif %}{% if not s.url %} data-sf-menu-nolink{% endif %}{% if s.current %} aria-current="{{ s.current }}"{% endif %} class="group/r flex items-center gap-3 min-h-[56px] px-3 py-2 rounded-xl hover:bg-gray-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-gray-900 data-[on]:bg-gray-100 aria-[current]:shadow-[inset_3px_0_0_var(--accent-text,var(--accent))]">
             {% if s.image %}<img src="{{ s.image }}" alt="" loading="lazy" class="w-12 h-12 shrink-0 rounded-lg object-cover">{% elif s.icon %}<span aria-hidden="true" class="w-12 h-12 shrink-0 rounded-lg bg-gray-100 grid place-items-center text-xl">{{ s.icon }}</span>{% endif %}
             <span class="flex-1 min-w-0">
               <span class="block font-semibold text-base break-words">{{ s.label }}</span>
               {% if s.desc %}<span class="block text-sm text-gray-600 break-words">{{ s.desc }}</span>{% elif s.children %}<span class="block text-sm text-gray-600 truncate">{% for c in s.children|slice:":3" %}{{ c.label }}{% if not forloop.last %}, {% endif %}{% endfor %}</span>{% endif %}
             </span>
             {% if s.count %}<span class="sr-only">{% blocktrans count n=s.count %}{{ n }} Artikel{% plural %}{{ n }} Artikel{% endblocktrans %}</span><span aria-hidden="true" class="text-sm font-semibold text-gray-600 tabular-nums">{{ s.count }}</span>{% endif %}
-            {% if s.children %}<svg class="shrink-0 text-gray-500 max-md:rotate-90 max-md:group-data-[on]/r:-rotate-90" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>{% endif %}
+            {% if s.children or storefront_look == 'theke' and s.slug and storefront_orders_enabled %}<svg class="shrink-0 text-gray-500 max-md:rotate-90 max-md:group-data-[on]/r:-rotate-90" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>{% endif %}
           </a>
           {% if s.children %}
           <div data-sf-menu-pane id="sf-menu-pane-{{ forloop.counter }}" hidden class="px-3 pt-2 pb-4 md:absolute md:inset-y-0 md:left-[400px] md:w-[min(560px,calc(100vw-400px))] md:overflow-y-auto md:overscroll-contain md:p-7">
@@ -42,6 +42,7 @@
             </ul>
             {% if s.url %}<a href="{{ s.url }}" class="inline-flex min-h-[44px] items-center gap-2 mt-3 md:mt-6 font-semibold max-md:underline max-md:underline-offset-4 md:px-5 md:rounded-lg md:[background:var(--accent)] md:[color:var(--accent-ink,#fff)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-900">{% if s.has_images or s.count %}{% blocktrans with label=s.label %}Alles in {{ label }}{% endblocktrans %}{% else %}{{ s.label }}{% endif %}<span aria-hidden="true">→</span></a>{% endif %}{% endif %}
           </div>
+          {% elif storefront_look == 'theke' and s.slug and storefront_orders_enabled %}{% include "storefront/theke/_menu_pane.html" with n=forloop.counter %}
           {% endif %}
         </li>
         {% endfor %}
@@ -60,7 +61,7 @@
     </div>
     </div>
   </div>
-</dialog>
+{% if storefront_look == 'theke' and storefront_orders_enabled %}<p class="sr-only" role="status" data-tk-live></p><p class="tk-warn" role="alert" data-tk-warn></p>{% endif %}</dialog>
 <noscript><style>[data-sf-menu-pane] { display: block; position: static; width: auto; padding: 0 0.75rem 1rem; }</style></noscript>
 <script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
 (function () {

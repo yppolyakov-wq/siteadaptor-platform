@@ -26,6 +26,7 @@ from . import (
     delivery_choice,
     delivery_date,
     inscription,
+    pickup_choice,
     pickup_slots,
     preorder,
     refusal,
@@ -833,9 +834,9 @@ def cart_add(request):
     # Модификаторы/Extras (A4b): валидируем выбор по правилам групп на сервере.
     options = []
     if product.has_modifiers:
-        from apps.catalog.modifiers import validate_selection
+        from apps.catalog.modifiers import posted_ids, validate_selection
 
-        options, error = validate_selection(product, request.POST.getlist("mod"))
+        options, error = validate_selection(product, posted_ids(request.POST))
         if error:
             return _add_error(request, error, product_pk=product.pk)
     try:
@@ -856,6 +857,10 @@ def cart_add(request):
     cart[key] = min(cart.get(key, 0) + qty, MAX_QTY)
     request.session[CART_SESSION_KEY] = cart
     _remember_attribution(request)
+    if request.headers.get(
+        "X-Tk-Bag"
+    ):  # «Theke»: новый пакет — тем же ответом, без второго запроса
+        return _bag_response(request)
     return _added_response(request)
 
 
@@ -896,6 +901,10 @@ def cart_add_many(request):
         cart[key] = min(cart.get(key, 0) + 1, MAX_QTY)
     request.session[CART_SESSION_KEY] = cart
     _remember_attribution(request)
+    if request.headers.get(
+        "X-Tk-Bag"
+    ):  # «Theke»: новый пакет — тем же ответом, без второго запроса
+        return _bag_response(request)
     return _added_response(request)
 
 
@@ -925,14 +934,101 @@ def cart_qty(request):
     try:
         qty = min(int(request.POST.get("qty", "")), MAX_QTY)
     except ValueError:
-        return redirect("storefront-cart")
+        return (
+            _add_error(request, _("Diese Menge geht nicht."))
+            if _is_ajax(request)
+            else redirect("storefront-cart")
+        )
     if key in cart:
         if qty > 0:
             cart[key] = qty
         else:
             cart.pop(key)
         request.session[CART_SESSION_KEY] = cart
+    if _is_ajax(request):  # FB-34.21: «−» у строки витрины — новый пакет вместо перехода
+        return _bag_response(request)
     return redirect("storefront-cart")
+
+
+@require_GET
+def cart_bag(request):
+    """FB-34.21: пакет «Ihre Tüte» и числа у строк — после «+»/«−» без перезагрузки."""
+    _require_orders_active(request)
+    if ratelimit.hit("cart_bag", ratelimit.client_ip(request), limit=300, window=RL_WINDOW):
+        return JsonResponse({}, status=429)
+    return _bag_response(request)
+
+
+@require_GET
+def cart_menu(request, slug):
+    """FB-34.26: товары раздела на выбранный день — в панель меню дизайна «Theke»."""
+    from apps.catalog import theke_page
+    from apps.catalog.models import Category
+
+    _require_orders_active(request)
+    if not theke_page.is_on(page_settings.raw_config(request), request):
+        raise Http404
+    if ratelimit.hit("cart_menu", ratelimit.client_ip(request), limit=300, window=RL_WINDOW):
+        return HttpResponse(status=429)
+    category = get_object_or_404(Category, slug=slug, is_active=True)
+    response = render(
+        request, "storefront/theke/_menu_rows.html", theke_page.menu(request, category)
+    )
+    response["Cache-Control"] = "private, no-store"
+    return response
+
+
+def _bag_response(request):
+    from django.template.loader import render_to_string
+
+    from apps.catalog import theke_page
+
+    from . import bag
+
+    summed = cart_sum(request)
+    ctx = bag.context(request, summed, slot=theke_page.slot_for(request, summed))
+    response = JsonResponse(
+        {
+            "ok": True,
+            "bag": render_to_string("storefront/theke/_bag.html", ctx, request=request),
+            "steps": ctx["bag_steps"],
+            "count": ctx["bag_count"],
+            "total": ctx["bag_total_text"],
+            "say": ctx["bag_say"],
+        }
+    )
+    response["Cache-Control"] = "private, no-store"
+    return response
+
+
+@require_POST
+def pickup_choice_set(request):
+    """FB-34.20: гость выбрал день и час до товара. Окна нет в сетке (заняли, прошло, подставлено) —
+    прежний выбор остаётся, причина словами."""
+    from apps.core.owner_login import safe_next
+
+    _require_orders_active(request)
+    raw = request.POST.get("pickup_slot")
+    if ratelimit.hit("pickup_choice", ratelimit.client_ip(request), limit=300, window=RL_WINDOW):
+        raw = None
+    done = False
+    if pickup_slots.parse(raw):  # мусор — без чтения корзины
+        products = preorder.cart_products(
+            _cart_items(request), _combo_items(request), _pool_items(request)
+        )
+        done = pickup_choice.remember(request, raw, products)
+    if _is_ajax(request):  # отметка в форме заказа: «✕» и промокод перезагружают страницу
+        return JsonResponse({"ok": done})
+    if not done:
+        messages.error(
+            request,
+            _("Diese Zeit ist nicht mehr frei. Bitte wählen Sie eine andere.")
+            if pickup_slots.parse(raw)
+            else _("Bitte wählen Sie eine Abholzeit."),
+        )
+    target = safe_next(request, request.POST.get("next"), default=reverse("storefront-cart"))
+    # отказ виден вверху страницы: якорь увёл бы гостя мимо него
+    return redirect(target if done else target.split("#")[0])
 
 
 def _step_up(product, variant, qty) -> int:
@@ -950,7 +1046,7 @@ def cart_price(request):
     if ratelimit.hit("cart_price", ratelimit.client_ip(request), limit=300, window=RL_WINDOW):
         return JsonResponse({"total": ""}, status=429)
     from apps.catalog.models import Product
-    from apps.catalog.modifiers import options_delta, validate_selection
+    from apps.catalog.modifiers import options_delta, posted_ids, validate_selection
     from apps.tenants.templatetags.siteui import cursym
 
     empty = JsonResponse({"total": ""})
@@ -969,7 +1065,7 @@ def cart_price(request):
         return empty
     options = []
     if product.has_modifiers:
-        options, error = validate_selection(product, request.GET.getlist("mod"))
+        options, error = validate_selection(product, posted_ids(request.GET))
         if error:
             return empty
     items = [(product, variant, options, qty)]
@@ -981,8 +1077,9 @@ def cart_price(request):
     return response
 
 
-def cart_view(request):
-    _require_orders_active(request)
+def cart_sum(request) -> dict:
+    """Строки, наборы, скидка и итог корзины — один подсчёт для страницы корзины и пакета
+    «Ihre Tüte» (FB-34.21): показанные суммы не могут разойтись."""
     from decimal import Decimal
 
     cart_rows = _cart_rows(request)
@@ -1021,16 +1118,6 @@ def cart_view(request):
                 "discounted": ln.discounted(delta) if ln.saved > 0 else Decimal("0"),
             }
         )
-    # SF-10: акции, по которым корзина показала цену, — чекаут сверит, что они ещё
-    # в продаже (лимит мог кончиться между корзиной и «Kaufen»).
-    # Пары «товар:акция» — чтобы удалённый в другой вкладке товар не давал ложного «vergriffen».
-    promo_seen = ",".join(
-        sorted(
-            {f"{r['product'].pk}:{r['promo'].pk}" for r in rows if r["is_promo"]}
-            # KA-12 PR-3: и количественные акции, которые корзина применила
-            | {f"{r['product'].pk}:{r['deal_promo'].pk}" for r in rows if r["deal_promo"]}
-        )
-    )
     # Комбо-наборы (A4): отдельные строки корзины со снимком состава.
     from apps.catalog.combos import combo_price, pool_price
 
@@ -1059,7 +1146,6 @@ def cart_view(request):
             }
         )
     total = sum((r["line_total"] for r in rows + combo_rows), start=Decimal("0"))
-    tenant = getattr(request, "tenant", None)
     currency = (
         items[0][0].currency
         if items
@@ -1068,6 +1154,41 @@ def cart_view(request):
     # A4 промокод: скидка на subtotal (товары+комбо), итог к оплате.
     promo_part = sum((r["discounted"] for r in rows), start=Decimal("0"))
     voucher, discount = _cart_discount(request, total, promo_part)
+    return {
+        "items": items,
+        "lines": lines,
+        "rows": rows,
+        "combo_items": combo_items,
+        "pool_items": pool_items,
+        "combo_rows": combo_rows,
+        "total": total,
+        "promo_part": promo_part,
+        "voucher": voucher,
+        "discount": discount,
+        "currency": currency,
+    }
+
+
+def cart_view(request):
+    _require_orders_active(request)
+
+    summed = cart_sum(request)
+    items, lines, rows = summed["items"], summed["lines"], summed["rows"]
+    combo_items, pool_items = summed["combo_items"], summed["pool_items"]
+    combo_rows, currency = summed["combo_rows"], summed["currency"]
+    total, promo_part = summed["total"], summed["promo_part"]
+    voucher, discount = summed["voucher"], summed["discount"]
+    # SF-10: акции, по которым корзина показала цену, — чекаут сверит, что они ещё
+    # в продаже (лимит мог кончиться между корзиной и «Kaufen»).
+    # Пары «товар:акция» — чтобы удалённый в другой вкладке товар не давал ложного «vergriffen».
+    promo_seen = ",".join(
+        sorted(
+            {f"{r['product'].pk}:{r['promo'].pk}" for r in rows if r["is_promo"]}
+            # KA-12 PR-3: и количественные акции, которые корзина применила
+            | {f"{r['product'].pk}:{r['deal_promo'].pk}" for r in rows if r["deal_promo"]}
+        )
+    )
+    tenant = getattr(request, "tenant", None)
     # KA-12 PR-4: подарок от суммы — та же функция, что create_order.
     from apps.promotions import gifts
 
@@ -1113,7 +1234,7 @@ def cart_view(request):
     }
     # Заголовок/примечание корзины + кросс-селл — правятся на канве. При ?preview=1
     # читаем черновик (тумблер кросс-селла виден в превью вживую).
-    from apps.tenants import siteconfig
+    from apps.tenants import siteconfig, sitetemplates
 
     _raw = page_settings.raw_config(request)
     _cfg = siteconfig.normalize(_raw)
@@ -1125,7 +1246,7 @@ def cart_view(request):
 
         in_cart_ids = {r["product"].pk for r in rows}
         limit = _up_lay.get("max", siteconfig.RELATED_MAX_DEFAULT) if _up_lay else 4
-        if not _up_lay and (_cfg.get("design") or {}).get("look") == "katalog":
+        if not _up_lay and sitetemplates.is_shop_page(_cfg):
             limit = 5  # FB-34 D8: ряд мелких карточек, макет 4
         # FB-33 M2h: одна точка истины; у корзины-сметы и «nur auf Anfrage» уместен (MEN-9)
         ctx["upsell"] = upsell_products(
@@ -1240,6 +1361,19 @@ def cart_view(request):
         if ctx.get("pickup_slot_days") and not ctx["quote_cart"]
         else 0,
     )
+    # FB-34.24: дизайн «Theke» — плитки дня и часа, состав в пакете; чужому дизайну — пусто
+    from apps.catalog import theke_page
+
+    ctx.update(
+        theke_page.checkout(
+            request,
+            _cfg,
+            summed,
+            two_fields=bool(ctx.get("pickup_dates")),
+            table=bool(request.session.get("table")),
+            kept=kept if isinstance(kept, dict) else None,
+        )
+    )
     return render(request, "storefront/cart.html", ctx)
 
 
@@ -1311,7 +1445,7 @@ def _valid_email(raw) -> bool:
 
 
 #: FB-33 28e: поля корзины, у которых шаблон показывает свою ошибку (`aria-invalid`, текст рядом).
-CHECKOUT_ERR_FIELDS = ("name", "email", "phone", "note")
+CHECKOUT_ERR_FIELDS = ("name", "email", "phone", "note", "pickup_slot")
 
 
 def _keep_checkout_input(request, questions=(), err_fields=()) -> None:
@@ -1517,7 +1651,7 @@ def checkout(request):
     )
     if slot_error:
         messages.error(request, slot_error)
-        return _refused(request, form_questions)
+        return _refused(request, form_questions, ("pickup_slot",))
     if pickup_slot is None and not (tenant.site_config or {}).get("quote_cart"):
         # KA-12 О-3 (корзина-запрос MEN-9 — это Anfrage, она в каникулы работает): в Betriebsferien заказ «как можно скорее» некому выдать; время
         # из сетки — можно (сетка дни закрытия уже исключает).
@@ -1667,7 +1801,7 @@ def checkout(request):
             request,
             _("Dieses Zeitfenster ist gerade voll geworden. Bitte wählen Sie ein anderes."),
         )
-        return _refused(request, form_questions)
+        return _refused(request, form_questions, ("pickup_slot",))
     except PriceChanged as exc:
         if exc.voucher:  # иначе повтор упёрся бы в тот же код
             request.session.pop(PROMO_SESSION_KEY, None)
@@ -1712,6 +1846,7 @@ def checkout(request):
         return _refused(request, form_questions)
     request.session[CART_SESSION_KEY] = {}
     request.session[COMBO_SESSION_KEY] = {}
+    pickup_choice.forget(request)  # следующий заказ — новое время
     request.session.pop(PROMO_SESSION_KEY, None)
     # В5 V5-5: смета без цены — запрос, а не продажа → обращение
     action = "contact" if quote_mode else "deal"
@@ -1801,13 +1936,18 @@ def order_confirmation(request, code):
     ):
         return HttpResponse(status=429)
     order = get_object_or_404(Order, reference_code=code)
+    from apps.catalog import theke_page
     from apps.telegram.notify import deep_link_for_page
+    from apps.tenants import siteconfig
 
     return render(
         request,
         "storefront/order_confirmation.html",
         {
             "order": order,
+            **theke_page.confirmation(
+                request, order, siteconfig.normalize(page_settings.raw_config(request))
+            ),
             "just_paid": request.GET.get("paid") == "1",
             # FB-33 D4a: кнопка «Jetzt bezahlen» и тексты вместо неё — одно условие.
             "pay_state": order_payments.pay_state(order, getattr(request, "tenant", None)),

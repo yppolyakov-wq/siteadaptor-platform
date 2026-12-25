@@ -27,4 +27,6 @@ def text(exc, *, secret: bool = False) -> str:
         return _("„%(item)s“ gibt es nur %(days)s.") % {"item": title, "days": exc.days}
     if not title:
         return _("Leider ausverkauft.")
+    if getattr(exc, "sold_out_today", False):
+        return _("„%(item)s“ ist heute ausverkauft.") % {"item": title}
     return _("Sorry, “%(item)s” is no longer available in this quantity.") % {"item": title}

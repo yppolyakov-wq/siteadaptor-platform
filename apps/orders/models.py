@@ -69,6 +69,8 @@ class Order(TimestampedModel):
     # (DSGVO-стирание анонимизирует Customer, не удаляя записи).
     customer = models.ForeignKey(Customer, on_delete=models.PROTECT, related_name="orders")
     reference_code = models.CharField(max_length=12, unique=True)  # "O-XXXXXX"
+    # FB-34.25: «Nr. 42» для прилавка — `orders/pickup_number.py`; у запроса и старых заказов пусто
+    pickup_number = models.PositiveSmallIntegerField(null=True, blank=True)
     status = models.CharField(max_length=20, choices=STATUSES, default=STATUS_NEW)
     # Желаемое время самовывоза (свободный выбор клиента); слоты/календарь — D3.
     pickup_slot = models.DateTimeField(null=True, blank=True)

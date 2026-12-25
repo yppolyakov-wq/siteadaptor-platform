@@ -3,32 +3,32 @@
 {% block title %}{% trans "Your order" %} — {{ request.tenant.name }}{% endblock %}
 
 {% block content %}
-<div class="flex items-center justify-between mb-4">
+{% if theke and tk_slots %}<h1 class="tk-h1 mb-6"><span data-edit="cart_title">{% if cart_title %}{{ cart_title }}{% else %}{% trans "Wann kommen Sie?" %}{% endif %}</span></h1>{% else %}<div class="flex items-center justify-between mb-4">
   <h1 class="text-2xl md:text-3xl font-bold"><span data-edit="cart_title">{% if cart_title %}{{ cart_title }}{% else %}{% trans "Your order" %}{% endif %}</span></h1>
   <a href="{% url 'storefront-products' %}" class="inline-flex min-h-[44px] items-center text-sm font-medium" style="color: var(--accent-text, var(--accent));">+ {% trans "Add more" %}</a>
-</div>
+</div>{% endif %}
 {% if cart_note or is_preview %}<p class="-mt-2 mb-4 text-gray-600 whitespace-pre-line max-w-2xl" data-edit="cart_note">{{ cart_note }}</p>{% endif %}
 
 {% if storefront_table %}
   <div class="mb-4 rounded-lg bg-amber-50 text-amber-900 px-4 py-2 text-sm font-medium"><span aria-hidden="true">🪑</span> {% trans "Order for table" %} {{ storefront_table }}</div>
 {% endif %}
 
-{% if messages %}
+{% if messages and not theke %}
   {% for m in messages %}
     <div role="{% if m.tags == 'error' %}alert{% else %}status{% endif %}" class="mb-3 rounded-lg px-4 py-2 text-sm {% if m.tags == 'error' %}bg-red-50 text-red-700{% else %}bg-green-50 text-green-800{% endif %}">{{ m }}</div>
   {% endfor %}
 {% endif %}
 
-{% if storefront_look == 'katalog' %}{% include "storefront/katalog/_cart_script.html" %}{% endif %}{% if rows or combo_rows %}
+{% if storefront_shop_page %}{% include "storefront/katalog/_cart_script.html" %}{% endif %}{% if rows or combo_rows %}
 {% comment %}R4: прогресс-степпер C&C-воронки (Warenkorb → Versand → Bestätigt).
 Комбинированная страница корзина+оформление = шаг 1; подтверждение = шаг 3.{% endcomment %}
-{% funnel_steps "order" 1 %}
+{% if not theke %}{% funnel_steps "order" 1 %}{% endif %}
 {% if cart_parts.top %}{% page_blocks "cart" cart_parts.top %}{% endif %}
-<div class="lg:grid lg:grid-cols-3 lg:gap-6 lg:items-start">
+<div class="lg:grid lg:grid-cols-3 lg:gap-6 lg:items-start"{% if theke %} data-tk-cart{% endif %}>
   {# Левая колонка: позиции + форма оформления #}
   <div class="lg:col-span-2 space-y-4">
-    <div class="sf-card bg-white rounded-2xl shadow-sm divide-y divide-gray-100" data-sf-section="items"{% if storefront_look == 'katalog' %} role="list"{% endif %}>
-      {% for r in rows %}{% if storefront_look == 'katalog' %}{% include "storefront/katalog/_cart_row.html" %}{% else %}
+{% if not theke %}    <div class="sf-card bg-white rounded-2xl shadow-sm divide-y divide-gray-100" data-sf-section="items"{% if storefront_shop_page %} role="list"{% endif %}>
+      {% for r in rows %}{% if storefront_shop_page %}{% include "storefront/katalog/_cart_row.html" %}{% else %}
         <div class="flex items-center justify-between gap-3 px-4 py-2.5">
           <div class="min-w-0">
             <p class="font-medium truncate">{{ r.product }}{% if r.variant %} · {{ r.variant.label_localized }}{% endif %}</p>
@@ -63,7 +63,7 @@
           </div>
         </div>
       {% endfor %}
-    </div>
+    </div>{% endif %}
 
     {% if cart_parts.hint %}{% page_blocks "cart" cart_parts.hint %}{% endif %}
     {% sell_closed "goods" as closed_sale %}
@@ -89,7 +89,7 @@
           <textarea id="id_note" name="note" rows="2" class="w-full rounded-lg border border-gray-300 px-3 py-2" placeholder="{% trans 'e.g. allergies, extra wishes' %}"></textarea>
         </div>
         {% endif %}
-      {% else %}
+      {% elif theke %}{% include "storefront/theke/_checkout_form.html" %}{% else %}
         {% comment %}SHP-2: способы получения — общий партиал (корзина, акция, предложение):
         список способов бизнеса, адрес/пункт выдачи по выбранному способу.{% endcomment %}
         {% include "storefront/_fulfillment_choice.html" %}
@@ -97,23 +97,7 @@
         {# E7-2: выбор оплаты — при >1 способа (первый — дефолт); FB-30.13: один — строкой. #}
         {% comment %}SH-23: «кто покупает» — перед способом оплаты (счёт только фирме).{% endcomment %}
         {% include "storefront/_billing_party.html" %}
-        {% if payment_methods %}
-          <div class="{% if delivery_enabled %}border-t border-gray-100 pt-4{% endif %}">
-            <h2 class="font-semibold mb-2">{% trans "How would you like to pay?" %}</h2>
-            <p class="sr-only" role="status" aria-live="polite" data-pay-live data-msg="{% trans "Diese Zahlungsart passt nicht zur gewählten Versandart. Gewählt:" %}"></p>
-            <div class="grid gap-2">
-              {% for m in payment_methods %}
-                <label class="flex items-center gap-2 text-sm rounded-lg border border-gray-200 px-3 py-2 cursor-pointer" data-pay="{{ m.code }}"><input type="radio" name="payment" value="{{ m.code }}" {% if forloop.first %}checked{% endif %}> {{ m.label }}</label>
-              {% endfor %}
-            </div>
-          </div>
-        {% elif payment_single %}
-          {% comment %}FB-30.13: один способ — строкой, без выбора (поле не нужно: сервер берёт единственный).{% endcomment %}
-          <div data-pay-single class="{% if delivery_enabled %}border-t border-gray-100 pt-4{% endif %}">
-            <h2 class="font-semibold mb-2">{% trans "How would you like to pay?" %}</h2>
-            <p class="text-sm text-gray-700 rounded-lg bg-gray-50 border border-gray-200 px-3 py-2">{{ payment_single.label }}</p>
-          </div>
-        {% endif %}
+{% include "storefront/_checkout_payment.html" %}
 
         {% if pickup_points|length > 1 %}
           {# Несколько точек самовывоза — выбор «откуда забрать» (скрыт при доставке). #}
@@ -127,43 +111,7 @@
 
         {% include "storefront/_pickup_slot_choice.html" %}
 
-        <div class="grid sm:grid-cols-2 gap-3 {% if delivery_enabled %}border-t border-gray-100 pt-4{% endif %}">
-          <div class="sm:col-span-2">
-            <label class="block text-sm font-medium mb-1" for="id_name">{% trans "Name" %} {% include "storefront/_required_mark.html" %}</label>
-            <input autocomplete="name" id="id_name" name="name" type="text" required{% if "name" in checkout_err %} aria-invalid="true" aria-describedby="cart-name-err"{% if checkout_err.0 == "name" %} autofocus{% endif %}{% endif %} value="{% firstof checkout_input.name account_customer.name '' %}" class="w-full rounded-lg border {% if "name" in checkout_err %}border-red-600{% else %}border-gray-300{% endif %} px-3 py-2">
-            {% if "name" in checkout_err %}<p id="cart-name-err" class="mt-1 text-sm text-red-700">{% trans "Please tell us your name." %}</p>{% endif %}
-          </div>
-          {% if checkout_ff %}{% with f=checkout_ff.email %}{% if f.on %}<div>
-            <label class="block text-sm font-medium mb-1" for="id_email">{{ f.label }}{% if f.req %} {% include "storefront/_required_mark.html" %}{% endif %}</label>
-            <input autocomplete="email" id="id_email" name="email" type="email"{% if f.req %} required{% endif %}{% if "email" in checkout_err %} aria-invalid="true" aria-describedby="cart-email-err"{% if checkout_err.0 == "email" %} autofocus{% endif %}{% endif %} value="{% firstof checkout_input.email account_customer.email '' %}" class="w-full rounded-lg border {% if "email" in checkout_err %}border-red-600{% else %}border-gray-300{% endif %} px-3 py-2">
-            {% if "email" in checkout_err %}<p id="cart-email-err" class="mt-1 text-sm text-red-700">{% if checkout_input.email %}{% trans "Bitte geben Sie eine gültige E-Mail-Adresse an." %}{% else %}{% blocktrans with fields=f.label %}Please fill in: {{ fields }}.{% endblocktrans %}{% endif %}</p>{% endif %}
-          </div>{% endif %}{% endwith %}
-          {% with f=checkout_ff.phone %}{% if f.on %}<div>
-            <label class="block text-sm font-medium mb-1" for="id_phone">{{ f.label }}{% if f.req %} {% include "storefront/_required_mark.html" %}{% endif %}</label>
-            <input autocomplete="tel" id="id_phone" name="phone" type="tel"{% if f.req %} required{% endif %}{% if "phone" in checkout_err %} aria-invalid="true" aria-describedby="cart-phone-err"{% if checkout_err.0 == "phone" %} autofocus{% endif %}{% endif %} value="{% firstof checkout_input.phone account_customer.phone '' %}" class="w-full rounded-lg border {% if "phone" in checkout_err %}border-red-600{% else %}border-gray-300{% endif %} px-3 py-2">
-            {% if "phone" in checkout_err %}<p id="cart-phone-err" class="mt-1 text-sm text-red-700">{% blocktrans with fields=f.label %}Please fill in: {{ fields }}.{% endblocktrans %}</p>{% endif %}
-          </div>{% endif %}{% endwith %}
-          {% with f=checkout_ff.note %}{% if f.on %}<div class="sm:col-span-2">
-            <label class="block text-sm font-medium mb-1" for="id_note">{{ f.label }}{% if f.req %} {% include "storefront/_required_mark.html" %}{% endif %}</label>
-            <textarea id="id_note" name="note" rows="2"{% if f.req %} required{% endif %}{% if "note" in checkout_err %} aria-invalid="true" aria-describedby="cart-note-err"{% if checkout_err.0 == "note" %} autofocus{% endif %}{% endif %} class="w-full rounded-lg border {% if "note" in checkout_err %}border-red-600{% else %}border-gray-300{% endif %} px-3 py-2">{{ checkout_input.note|default:'' }}</textarea>
-            {% if "note" in checkout_err %}<p id="cart-note-err" class="mt-1 text-sm text-red-700">{% blocktrans with fields=f.label %}Please fill in: {{ fields }}.{% endblocktrans %}</p>{% endif %}
-          </div>{% endif %}{% endwith %}
-          {% else %}
-          <div>
-            <label class="block text-sm font-medium mb-1" for="id_email">{% trans "Email" %}</label>
-            <input autocomplete="email" id="id_email" name="email" type="email"{% if "email" in checkout_err %} aria-invalid="true" aria-describedby="cart-email-err"{% if checkout_err.0 == "email" %} autofocus{% endif %}{% endif %} value="{% firstof checkout_input.email account_customer.email '' %}" class="w-full rounded-lg border {% if "email" in checkout_err %}border-red-600{% else %}border-gray-300{% endif %} px-3 py-2">
-            {% if "email" in checkout_err %}<p id="cart-email-err" class="mt-1 text-sm text-red-700">{% trans "Bitte geben Sie eine gültige E-Mail-Adresse an." %}</p>{% endif %}
-          </div>
-          <div>
-            <label class="block text-sm font-medium mb-1" for="id_phone">{% trans "Phone" %}</label>
-            <input autocomplete="tel" id="id_phone" name="phone" type="tel" value="{% firstof checkout_input.phone account_customer.phone '' %}" class="w-full rounded-lg border border-gray-300 px-3 py-2">
-          </div>
-          <div class="sm:col-span-2">
-            <label class="block text-sm font-medium mb-1" for="id_note">{% trans "Note (optional)" %}</label>
-            <textarea id="id_note" name="note" rows="2" class="w-full rounded-lg border border-gray-300 px-3 py-2">{{ checkout_input.note|default:'' }}</textarea>
-          </div>
-          {% endif %}
-        </div>
+{% include "storefront/_checkout_fields.html" %}
       {% endif %}
       {% if checkout_ff.custom %}{% include "storefront/_form_questions.html" with ff=checkout_ff %}{% endif %}
       {% include "storefront/_privacy_note.html" %}
@@ -173,7 +121,7 @@
   {# Правая колонка: липкая сводка заказа + промокод + CTA #}
   <aside class="mt-4 lg:mt-0 lg:sticky lg:top-24" data-sf-section="summary">
     <div class="sf-card bg-white rounded-2xl shadow-sm p-5 space-y-4">
-      {# промокод #}
+{% if theke %}{% include "storefront/theke/_checkout_bag.html" %}{% endif %}      {# промокод #}
       {% if promo_code and discount %}
         <form method="post" action="{% url 'storefront-cart-code-remove' %}" class="flex items-center justify-between gap-3 text-sm">
           {% csrf_token %}
@@ -229,7 +177,7 @@
       {% else %}
       {# E-2/§312j BGB: кнопка заказа обязана явно называть платёжную обязанность. #}
       <button type="submit" form="checkout-form" class="w-full text-white rounded-lg px-4 py-3 font-semibold shadow-sm" style="background: var(--accent);">{% trans "Zahlungspflichtig bestellen" %}</button>
-      <p class="text-xs text-gray-600 text-center"><span aria-hidden="true">🔒</span> {% trans "Secure order — your data stays private." %}</p>
+      <p class="text-xs text-gray-600 text-center"><span aria-hidden="true">🔒</span> {% trans "Secure order — your data stays private." %}</p>{% if theke %}<p class="tk-mute text-sm text-center">{% trans "Kein Konto nötig." %}{% if request.tenant.public_phone %} {% blocktrans with tel=request.tenant.public_phone %}Etwas ändern? Rufen Sie an: {{ tel }}.{% endblocktrans %}{% endif %}</p>{% endif %}
       {% endif %}
       {% if delivery_enabled and not storefront_table %}
         <script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>

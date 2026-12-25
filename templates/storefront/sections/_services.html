@@ -8,7 +8,7 @@ A3: блок «Leistungen & Preise» — услуги (Service) с ценой/д
 {% if services_preview %}
 {% if 'services' in sample_sections %}{% comment %}FB-29: примеры в предпросмотре дизайна — не кликаются, на сайте их нет.{% endcomment %}
 <p class="mb-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900" role="note" data-sample-note>{% trans "Beispiele – nur in dieser Vorschau. Auf Ihrer Website erscheinen sie nicht." %}</p>{% endif %}
-<section data-reveal class="mb-10{% if 'services' in sample_sections %} rounded-xl border border-dashed border-gray-400 p-2 select-none{% endif %}"{% if 'services' in sample_sections %} inert data-sample-section="services"{% endif %}>
+<section data-reveal{% if storefront_look == 'klassik' %} data-kl-panel{% endif %} class="mb-10{% if 'services' in sample_sections %} rounded-xl border border-dashed border-gray-400 p-2 select-none{% endif %}"{% if 'services' in sample_sections %} inert data-sample-section="services"{% endif %}>
   <div class="flex items-end justify-between mb-4">
     {% section_title site 'services' as st %}
     <h2 class="text-xl md:text-2xl font-bold" data-edit="section_titles.services">{% if st %}{{ st }}{% else %}{% trans "Services & prices" %}{% endif %}</h2>
@@ -20,7 +20,7 @@ A3: блок «Leistungen & Preise» — услуги (Service) с ценой/д
   {% comment %}UB1-2: карточка — единый партиал _sellable_card.html (горизонтальный
   вариант; ссылка на слот-пикер, CTA-пилюля, Festpreis-бейдж при активном jobs —
   A9/A7 сигнал доверия «прозрачные фикс-цены»).{% endcomment %}
-  <div data-grid="services" class="{% grid_classes site 'services' %}" {% grid_attrs site 'services' count=services_preview|length more=True %}>
+{% if storefront_look == 'klassik' %}{% include "storefront/klassik/_services.html" %}{% else %}  <div data-grid="services" class="{% grid_classes site 'services' %}" {% grid_attrs site 'services' count=services_preview|length more=True %}>
     {% trans "Fixed price" as festpreis_label %}
     {% row_card section_row as row_card_style %}{% with storefront_card_style=row_card_style %}
     {% for s in services_preview %}
@@ -31,5 +31,5 @@ A3: блок «Leistungen & Preise» — услуги (Service) с ценой/д
     {% endwith %}
     {% include "storefront/_grid_more.html" %}
   </div>
-</section>
+{% endif %}</section>
 {% endif %}

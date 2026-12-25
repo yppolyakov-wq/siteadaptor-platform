@@ -752,3 +752,16 @@ Slots ohne ehrliches Foto behalten den thematischen SVG-Platzhalter.
 - `ol-cat-haushalt.webp` — https://commons.wikimedia.org/w/index.php?curid=94226242 — CC0 1.0 (Yapparina)
 - `ol-sub-damen-oberteile.webp` — https://stocksnap.io/photo/clothes-sweaters-OA0AFM3HYZ — CC0 1.0 (Michal Kulesza)
 - `ol-sub-pflege.webp` — https://www.rawpixel.com/image/5902320/photo-image-background-public-domain-free — CC0 1.0
+- `haus-bag-shopper.webp` — https://www.rawpixel.com/image/5921479/photo-image-public-domain-shadow-black — CC0 1.0 — свой кадр (обрезка) демо `fashion_house`
+- `haus-herren.webp` — https://www.rawpixel.com/image/5925818/photo-image-public-domain-fashion-free — CC0 1.0 — свой кадр (обрезка) демо `fashion_house`
+- `haus-m-shirt-linen.webp` — https://www.rawpixel.com/image/6029979/white-tome-shirts-free-public-domain-cc0-photo — CC0 1.0 — свой кадр (обрезка) демо `fashion_house`
+- `haus-shoes-derby.webp` — обрезка `ol-shoes-derby.webp` (источник там же), демо `fashion_house`
+- `haus-shoes-loafer.webp` — https://wordpress.org/photos/photo/45168aff86/ — CC0 1.0 (Alina Kakshapati) — свой кадр (обрезка) демо `fashion_house`
+- `haus-business-schuhe.webp` — https://www.rawpixel.com/image/3291877/free-photo-image-apparel-cc0-clothing — CC0 1.0 — свой кадр (обрезка) демо `fashion_house`
+- `haus-herren-hemden.webp` — https://www.rawpixel.com/image/5924394/photo-image-public-domain-shirt-free — CC0 1.0 — свой кадр (обрезка) демо `fashion_house`
+- `haus-herren-strick.webp` — https://www.rawpixel.com/image/5921020/photo-image-public-domain-fashion-free — CC0 1.0 — свой кадр (обрезка) демо `fashion_house`
+- `haus-taschen.webp` — https://www.rawpixel.com/image/3305481/free-photo-image-briefcase-leather-bag — CC0 1.0 — свой кадр (обрезка) демо `fashion_house`
+- `haus-w-dress.webp` — https://www.rawpixel.com/image/3284308/free-photo-image-fashion-flower-dress — CC0 1.0 — свой кадр (обрезка) демо `fashion_house`
+- `haus-wallet.webp` — https://wordpress.org/photos/photo/2036a1d3e5/ — CC0 1.0 (Rashed Hossain) — свой кадр (обрезка) демо `fashion_house`
+- `haus-watch-leather.webp` — https://www.rawpixel.com/image/5967643/wood-and-leather-watches — CC0 1.0 — свой кадр (обрезка) демо `fashion_house`
+- `haus-herren-jacken.webp` — https://stocksnap.io/photo/suit-jacket-J18ZCO3IPA — CC0 1.0 (Olu Eletu) — свой кадр (обрезка) демо `fashion_house`
