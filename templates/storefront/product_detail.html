@@ -166,7 +166,7 @@
 </div>
 {% endblock %}
 
-{% block detail_body %}{% if storefront_look == 'lookbook' and 'related' not in product_detail_hidden %}{% include "storefront/lookbook/_look.html" %}{% endif %}{% if 'info' not in product_detail_hidden %}{% include "storefront/_product_facts.html" %}{% if storefront_shop_page and storefront_look != 'klassik' and storefront_look != 'lookbook' and product_detail_layout != 'tabs' %}{% include "storefront/katalog/_story.html" %}{% endif %}{% endif %}{% if storefront_look == 'klassik' and product_detail_layout != 'tabs' %}{% include "storefront/klassik/_columns.html" %}{% endif %}
+{% block detail_body %}{% if storefront_look == 'lookbook' and 'related' not in product_detail_hidden %}{% include "storefront/lookbook/_look.html" %}{% endif %}{% if 'info' not in product_detail_hidden and storefront_look == 'marke' and product_detail_layout != 'tabs' %}{% include "storefront/marke/_passport.html" %}{% elif 'info' not in product_detail_hidden %}{% include "storefront/_product_facts.html" %}{% if storefront_shop_page and storefront_look != 'klassik' and storefront_look != 'lookbook' and product_detail_layout != 'tabs' %}{% include "storefront/katalog/_story.html" %}{% endif %}{% endif %}{% if storefront_look == 'klassik' and product_detail_layout != 'tabs' %}{% include "storefront/klassik/_columns.html" %}{% endif %}
 {% if product_detail_layout == "tabs" %}
 {% comment %}DL-16.6 (D2, Studio «Aufbau: Tabs»): описание / Kennzeichnung / отзывы — <details>-
 аккордеон на телефоне, на md+ JS строит табы поверх ТЕХ ЖЕ панелей (без JS — аккордеон

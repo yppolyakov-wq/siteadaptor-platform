@@ -24813,6 +24813,16 @@ def _lookbook_kit() -> DemoKit:
 KITS["lookbook_boutique"] = _lookbook_kit()
 
 
+def _marke_kit() -> DemoKit:
+    """FB-34: кожаная мастерская «Nahtwerk» — витрина дизайна «Marke»."""
+    from .demo_marke import marke_kit
+
+    return marke_kit(DemoKit, _p)
+
+
+KITS["leather_workshop"] = _marke_kit()
+
+
 #: Бюджет ширины строки меню в пикселях. Контейнер шапки — `max-w-7xl`, и на меню
 #: приходится ~788 px на широком экране (замер 1280/1440/1920), но на 1024 px
 #: остаётся заметно меньше. Берём с запасом, чтобы `fitNav` не уводил хвост в

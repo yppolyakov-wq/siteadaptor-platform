@@ -428,7 +428,7 @@ def modules_nav(request):
 
         def _panel_menu():
             items = menu_mod.resolve_menu(tenant, "top", _menu_cfg, panel=True)
-            if (cfg.get("design") or {}).get("look") == "lookbook":
+            if (cfg.get("design") or {}).get("look") in ("lookbook", "marke"):
                 items = menu_mod.with_goods(tenant, items)
             return menu_mod.mark_current(items, request.get_full_path())
 

@@ -1,0 +1,86 @@
+"""FB-34, дизайн «Marke»: паспорт вещи, мастерская, имя марки в подвале — только у него."""
+
+from decimal import Decimal as D
+from types import SimpleNamespace
+
+import pytest
+from django.template.loader import render_to_string
+
+from apps.catalog.tests.factories import ProductFactory
+from apps.orders.tests.test_fb34_katalog_pages import _detail, _t
+from apps.orders.tests.test_fb34_lookbook_pages import _coat
+from apps.promotions import public_views as storefront
+from apps.promotions.tests.test_promo_cart import _req
+from apps.tenants import sitetemplates
+
+pytestmark = pytest.mark.django_db
+MARKE = {"design": {"look": "marke"}}
+OTHER = {"design": {"look": "katalog"}}
+
+
+@pytest.fixture(autouse=True)
+def _urls(settings):
+    settings.ROOT_URLCONF = "config.urls_tenant"
+
+
+def _bag(**kw):
+    data = {
+        "name": {"de": "Kontor"},
+        "base_price": D("289.00"),
+        "material": "Rind, pflanzlich gegerbt",
+        "facts": "Garn | Leinen, gewachst",
+    }
+    return ProductFactory(**{**data, **kw})
+
+
+def test_look_bundle_and_composition_are_registered():
+    assert sitetemplates.is_shop_page(MARKE)
+    bundle = next(b for b in sitetemplates.BUNDLES if b["key"] == "marke")
+    assert bundle["look"] == bundle["composition"] == "marke"
+    for kind in sitetemplates.ARCHETYPE_LOOK_ACCENTS:
+        assert sitetemplates.look_accent(kind, "marke").startswith("#")
+
+
+def test_passport_joins_facts_and_material_once():
+    bag = _bag()
+    body = _detail(bag, MARKE)
+    assert body.count("data-mk-passport") == 1 and "data-product-facts" not in body
+    assert body.count("Rind, pflanzlich gegerbt") == 1 and body.count("Leinen, gewachst") == 1
+    other = _detail(bag, OTHER)
+    assert "data-mk-passport" not in other and "data-product-facts" in other
+
+
+def test_no_empty_passport():
+    assert "data-mk-passport" not in _detail(_bag(material="", facts=""), MARKE)
+
+
+def test_catalog_shows_sections_as_text_links_only_here():
+    _coat(slug="taschen")
+    for look, there in ((MARKE, True), (OTHER, False)):
+        req = _req(path="/sortiment/", tenant=_t(config=look))
+        body = storefront.product_list(req).content.decode()
+        assert ("data-lb-chips" in body) is there
+
+
+def _steps(look, **site):
+    ctx = {
+        "site": {"process": [{"title": "Nähen", "text": "Mit zwei Nadeln"}], **site},
+        "section_row": {"style": ""},
+        "storefront_look": look,
+    }
+    return render_to_string("storefront/sections/_process.html", ctx)
+
+
+def test_workshop_block_takes_the_first_gallery_photo():
+    body = _steps("marke", gallery=[{"url": "/media/w.jpg", "alt": "Werkbank"}])
+    assert "data-mk-steps" in body and '"/media/w.jpg"' in body and "<ol>" in body
+    assert "<img" not in _steps("marke") and "Nähen" in _steps("marke")
+    assert "data-mk-steps" not in _steps("katalog")
+
+
+@pytest.mark.parametrize("name,there", [("Nahtwerk", True), ("", False), ("x" * 25, False)])
+def test_wordmark_is_decoration_and_skips_long_names(name, there):
+    ctx = {"request": SimpleNamespace(tenant=SimpleNamespace(name=name))}
+    body = render_to_string("storefront/marke/_wordmark.html", ctx)
+    assert ("data-mk-word" in body) is there
+    assert not there or 'aria-hidden="true"' in body

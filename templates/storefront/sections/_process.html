@@ -1,7 +1,7 @@
 {% load i18n siteui %}
 {% comment %}Секция «Как мы работаем» (P4): шаги из site_config. UC6-6d2: 5 видов по
 section_row.style — "" карточки с кружками (текущий) | timeline | row | minimal | twocol. Стопка 16 T6 (a11y №14): шаг без перевода на язык посетителя — с lang="de" (тег item_lang).{% endcomment %}
-{% if site.process %}
+{% if site.process and storefront_look == "marke" %}{% include "storefront/marke/_process.html" %}{% elif site.process %}
 <section data-reveal class="mb-10">
   <h2 class="text-xl md:text-2xl font-bold mb-6">{% trans "How it works" %}</h2>
   {% if section_row.style == "timeline" %}

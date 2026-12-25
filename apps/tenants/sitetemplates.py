@@ -596,11 +596,32 @@ LOOK_FAMILIES = [
         "hero_style": "mosaik",
         "theme": "",
     },
+    # FB-34, дизайн B (владелец, 2026-12-23, «смягчить»): «Marke» — мастерская с немногими вещами:
+    # Bricolage Grotesque, небесный голубой, скруглённые углы, рассказ важнее поиска.
+    {
+        "key": "marke",
+        "label": _("Marke"),
+        "description_de": _(
+            "Für Werkstatt und kleine Marke: wenige Stücke, große Worte, viel Handwerk."
+        ),
+        "font": "bricolage",
+        "typography": {"weight_head": 700, "line_height": 1.6},
+        "site_defaults": {
+            "card_radius": 16,
+            "card_shadow": False,
+            "card_bg": "#ffffff",
+            "card_padding": 0,
+            "page_bg": "#ffffff",
+        },
+        "nav_style": "panel",
+        "hero_style": "split",
+        "theme": "",
+    },
 ]
 
 #: FB-34: дизайны с магазинной страницей товара и корзины (`templates/storefront/katalog/`):
 #: число кнопками, сумма на кнопке, правка корзины на месте. Новый дизайн магазина — строка здесь.
-SHOP_PAGE_LOOKS = ("katalog", "klassik", "lookbook")
+SHOP_PAGE_LOOKS = ("katalog", "klassik", "lookbook", "marke")
 
 
 def is_shop_page(cfg) -> bool:
@@ -645,6 +666,8 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#5b3a1e",
         # FB-34: lookbook
         "#8a4b2a",
+        # FB-34: marke
+        "#312721",
     ),
     "butcher": (
         "#b91c1c",
@@ -674,6 +697,8 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#6b1f24",
         # FB-34: lookbook
         "#8b2f3a",
+        # FB-34: marke
+        "#371e23",
     ),
     "grocery": (
         "#15803d",
@@ -703,6 +728,8 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#1f4a36",
         # FB-34: lookbook
         "#3f6b45",
+        # FB-34: marke
+        "#1c2d29",
     ),
     "clothing": (
         "#111827",
@@ -732,6 +759,8 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#2c4a7c",
         # FB-34: lookbook
         "#8b2f52",
+        # FB-34: marke
+        "#212d42",
     ),
     "restaurant": (
         "#b45309",
@@ -761,6 +790,8 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#4a2f27",
         # FB-34: lookbook
         "#8a3b2f",
+        # FB-34: marke
+        "#2b2324",
     ),
     "cafe": (
         "#92400e",
@@ -790,6 +821,8 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#5a3d2b",
         # FB-34: lookbook
         "#7d4a3a",
+        # FB-34: marke
+        "#312825",
     ),
     "retail": (
         "#4f46e5",
@@ -819,6 +852,8 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#2c4a7c",
         # FB-34: lookbook
         "#7a3b6b",
+        # FB-34: marke
+        "#1b1d22",
     ),
     "online_shop": (
         "#4f46e5",
@@ -848,6 +883,8 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#2c4a7c",
         # FB-34: lookbook
         "#8b2f52",
+        # FB-34: marke
+        "#1b1d22",
     ),
     "tour_operator": (
         "#0e7490",
@@ -877,6 +914,8 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#1f4b5e",
         # FB-34: lookbook
         "#2f6470",
+        # FB-34: marke
+        "#1c2d37",
     ),
     "hotel": (
         "#0e7490",
@@ -906,6 +945,8 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#22406b",
         # FB-34: lookbook
         "#44567f",
+        # FB-34: marke
+        "#1d293c",
     ),
     "friseur": (
         "#0f766e",
@@ -935,6 +976,8 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#5a2f4a",
         # FB-34: lookbook
         "#8b2f52",
+        # FB-34: marke
+        "#312330",
     ),
     "handwerker": (
         "#ea580c",
@@ -964,6 +1007,8 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#3d4654",
         # FB-34: lookbook
         "#7a4a30",
+        # FB-34: marke
+        "#272b34",
     ),
     "werkstatt": (
         "#1e40af",
@@ -993,6 +1038,8 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#2f3f5a",
         # FB-34: lookbook
         "#4a5578",
+        # FB-34: marke
+        "#222936",
     ),
     "events": (
         "#7c3aed",
@@ -1022,6 +1069,8 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#3f2f6b",
         # FB-34: lookbook
         "#6f3a86",
+        # FB-34: marke
+        "#28233c",
     ),
     # GK-1: frisch/bio-грин + тёплый warm
     "catering": (
@@ -1052,6 +1101,8 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#2f4a3a",
         # FB-34: lookbook
         "#4f6b3f",
+        # FB-34: marke
+        "#222d2a",
     ),
     # fmt: on
 }
@@ -1409,6 +1460,7 @@ COMPOSITIONS = {
     "katalog": _("Suche → Beliebt → Kategorien → Angebote"),
     "klassik": _("Banner → Bereiche → Klassiker → Service"),
     "lookbook": _("Bögen → Looks → Neuheiten → Farben"),
+    "marke": _("Versprechen → wenige Stücke → Werkstatt → Stimme"),
 }
 
 
@@ -2261,6 +2313,45 @@ BUNDLES = [
                 "contact",
             ),
             "section_layouts": {"products": {"preset": "cols4"}},
+            "page_presets": {"cart": "vertrauen"},
+        },
+    },
+    {
+        # FB-34, дизайн B «Marke» (владелец, 2026-12-23): немного вещей и рассказ, как их делают.
+        "key": "marke",
+        "label": _("Marke"),
+        "description_de": _(
+            "Für Werkstatt und kleine Marke: wenige Stücke, große Worte, viel Handwerk."
+        ),
+        "recommended_for": ("online_shop", "handwerker"),
+        "look": "marke",
+        "composition": "marke",
+        "config": {
+            "hero_style": "split",
+            "nav_style": "panel",
+            "hero_widget": "none",
+            "card_style": "katalog",
+            "catalog_layout": {"preset": "cols3"},
+            "sections_on": ("hero", "products", "process", "reviews", "contact"),
+            "sections_off": (
+                "archetypes",
+                "categories",
+                "team",
+                "gallery",
+                "before_after",
+                "testimonials",
+                "trust",
+                "usp_bar",
+            ),
+            "sections_order": (
+                "hero",
+                "products",
+                "promotions",
+                "process",
+                "reviews",
+                "contact",
+            ),
+            "section_layouts": {"products": {"preset": "cols2"}},
             "page_presets": {"cart": "vertrauen"},
         },
     },

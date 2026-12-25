@@ -42214,3 +42214,12 @@ msgstr "Fiyata KDV dahildir. Müşteriler kart için bir metin yazabilir; metni 
 
 msgid "Bitte einen Preis eintragen, z. B. 4,90 – oder 0 für kostenlos."
 msgstr "Lütfen bir fiyat girin, örn. 4,90 – ücretsizse 0 yazın."
+
+msgid "Was drinsteckt"
+msgstr "İçinde ne var"
+
+msgid "Für Werkstatt und kleine Marke: wenige Stücke, große Worte, viel Handwerk."
+msgstr "Atölye ve küçük marka için: az parça, büyük sözler, bol el işçiliği."
+
+msgid "Versprechen → wenige Stücke → Werkstatt → Stimme"
+msgstr "Söz → az parça → atölye → bir ses"

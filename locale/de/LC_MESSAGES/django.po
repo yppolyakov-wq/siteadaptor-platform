@@ -42154,3 +42154,12 @@ msgstr "Der Preis enthält die MwSt. Kunden können einen Text für die Karte sc
 
 msgid "Bitte einen Preis eintragen, z. B. 4,90 – oder 0 für kostenlos."
 msgstr "Bitte einen Preis eintragen, z. B. 4,90 – oder 0 für kostenlos."
+
+msgid "Was drinsteckt"
+msgstr "Was drinsteckt"
+
+msgid "Für Werkstatt und kleine Marke: wenige Stücke, große Worte, viel Handwerk."
+msgstr "Für Werkstatt und kleine Marke: wenige Stücke, große Worte, viel Handwerk."
+
+msgid "Versprechen → wenige Stücke → Werkstatt → Stimme"
+msgstr "Versprechen → wenige Stücke → Werkstatt → Stimme"

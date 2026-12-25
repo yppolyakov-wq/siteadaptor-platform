@@ -24,10 +24,10 @@
   фото). На публичной — при >1 фото; в редакторе (is_preview+edit_pk) столбик ВСЕГДА, чтобы
   у каждого слайда были пер-слайд контролы 📷/🗑 + плитка «＋» (даже для одного фото).{% endcomment %}
   <div class="{% if images|length > 1 %}hidden md:flex{% else %}flex{% endif %} gap-3 items-start">
-{% if storefront_look != 'katalog' and storefront_look != 'lookbook' %}{% include "storefront/_media_thumbs.html" %}{% endif %}    <button type="button" class="js-media-zoom block flex-1 min-w-0 aspect-[4/3] rounded-2xl overflow-hidden bg-gray-100 cursor-zoom-in" data-sf-place="detail" aria-label="{% trans 'Enlarge photo' %}">
+{% if storefront_look != 'katalog' and storefront_look != 'lookbook' and storefront_look != 'marke' %}{% include "storefront/_media_thumbs.html" %}{% endif %}    <button type="button" class="js-media-zoom block flex-1 min-w-0 aspect-[4/3] rounded-2xl overflow-hidden bg-gray-100 cursor-zoom-in" data-sf-place="detail" aria-label="{% trans 'Enlarge photo' %}">
       <img class="js-media-main w-full h-full object-cover" src="{{ images.0.url|default:images.0 }}" alt="{{ alt|default:'' }}">
     </button>
-{% if storefront_look == 'katalog' or storefront_look == 'lookbook' %}{% include "storefront/_media_thumbs.html" %}{% endif %}  </div>
+{% if storefront_look == 'katalog' or storefront_look == 'lookbook' or storefront_look == 'marke' %}{% include "storefront/_media_thumbs.html" %}{% endif %}  </div>
 
   {# Полноэкранный лайтбокс (скрыт; один на галерею). #}
   <div class="js-lb fixed inset-0 z-50 hidden items-center justify-center bg-black/90 p-4" role="dialog" aria-modal="true">

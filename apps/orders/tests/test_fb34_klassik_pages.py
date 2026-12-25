@@ -49,7 +49,7 @@ def _alteration(product, *, n=1, minimum=0):
 def test_shop_pages_belong_to_the_shop_looks_only():
     assert sitetemplates.is_shop_page(KLASSIK)
     assert sitetemplates.is_shop_page({"design": {"look": "katalog"}})
-    assert sitetemplates.SHOP_PAGE_LOOKS == ("katalog", "klassik", "lookbook")
+    assert sitetemplates.SHOP_PAGE_LOOKS == ("katalog", "klassik", "lookbook", "marke")
     assert not sitetemplates.is_shop_page(OTHER)
     assert not sitetemplates.is_shop_page({})
 

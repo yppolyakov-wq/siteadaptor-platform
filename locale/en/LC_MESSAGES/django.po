@@ -42067,3 +42067,12 @@ msgstr "The price includes VAT. Customers can write a text for the card; you see
 
 msgid "Bitte einen Preis eintragen, z. B. 4,90 – oder 0 für kostenlos."
 msgstr "Please enter a price, e.g. 4.90 – or 0 for free."
+
+msgid "Was drinsteckt"
+msgstr "What it is made of"
+
+msgid "Für Werkstatt und kleine Marke: wenige Stücke, große Worte, viel Handwerk."
+msgstr "For a workshop or small brand: few pieces, big words, plenty of craft."
+
+msgid "Versprechen → wenige Stücke → Werkstatt → Stimme"
+msgstr "Promise → a few pieces → workshop → a voice"

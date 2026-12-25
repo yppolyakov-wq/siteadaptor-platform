@@ -166,8 +166,8 @@
         <span class="max-sm:sr-only">{% trans "Menu" %}</span>
       </a>
       <div class="flex-1 min-w-0 lg:flex-none">{% include "storefront/_header_logo.html" %}</div>
-      {% if storefront_look != 'lookbook' %}{% include "storefront/menu/_row.html" %}{% endif %}
-      <div class="flex items-center gap-1 sm:gap-2 shrink-0 ml-auto max-sm:[&>#sf-theme-toggle]:hidden [&>a]:min-w-[44px] [&>a]:min-h-[44px] [&>button]:min-w-[44px] [&>button]:min-h-[44px] [&_summary]:min-h-[44px]">{% include "storefront/_header_icons.html" %}</div>{% if storefront_look == 'lookbook' %}{% include "storefront/menu/_row.html" %}{% endif %}
+      {% if storefront_look != 'lookbook' and storefront_look != 'marke' %}{% include "storefront/menu/_row.html" %}{% endif %}
+      <div class="flex items-center gap-1 sm:gap-2 shrink-0 ml-auto max-sm:[&>#sf-theme-toggle]:hidden [&>a]:min-w-[44px] [&>a]:min-h-[44px] [&>button]:min-w-[44px] [&>button]:min-h-[44px] [&_summary]:min-h-[44px]">{% include "storefront/_header_icons.html" %}</div>{% if storefront_look == 'lookbook' or storefront_look == 'marke' %}{% include "storefront/menu/_row.html" %}{% endif %}
     </div>
     {% elif style == 'shop' %}
     {% comment %}FB-34 D1 (дизайн «Katalog»): кнопка, логотип, большой поиск, значки; разделы — своей
@@ -437,7 +437,7 @@
         {% gift_link_active as gift_on %}{% if gift_on %}<a href="{% url 'storefront-gutschein' %}" class="inline-flex min-h-[24px] items-center hover:underline">🎁 {% trans "Gift voucher" %}</a>{% endif %}
         {% city_portal_link as cp %}{% if cp %}<a href="{{ cp.url }}" class="inline-flex min-h-[24px] items-center hover:underline" data-city-portal-link>🏙 {% blocktrans with city=cp.city %}Auch im Stadtportal {{ city }}{% endblocktrans %}</a>{% endif %}
       </div>
-    </div>
+    </div>{% if storefront_look == 'marke' %}{% include "storefront/marke/_wordmark.html" %}{% endif %}
   </footer>
 
   {% include "storefront/_action_bar.html" %}

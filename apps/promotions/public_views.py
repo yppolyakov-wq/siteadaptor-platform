@@ -2231,7 +2231,7 @@ def product_list(request, slug=None):
     photo_chips = list(subcategories if path_mode else categories) if chip_look else []
     # FB-34 («Lookbook»): разделы — фишками под заголовком; у раздела без подразделов — соседи.
     look_chips = []
-    if look == "lookbook" and cat_style in ("", "standard"):
+    if look in ("lookbook", "marke") and cat_style in ("", "standard"):
         look_chips = list(subcategories)
         if not look_chips and category is not None and category.parent_id:
             peers = Category.objects.filter(parent_id=category.parent_id, is_active=True)

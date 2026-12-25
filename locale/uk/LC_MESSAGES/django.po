@@ -42483,3 +42483,12 @@ msgstr "Ціна містить ПДВ. Покупець може написат
 
 msgid "Bitte einen Preis eintragen, z. B. 4,90 – oder 0 für kostenlos."
 msgstr "Вкажіть ціну, наприклад 4,90, — або 0, якщо безкоштовно."
+
+msgid "Was drinsteckt"
+msgstr "З чого зроблено"
+
+msgid "Für Werkstatt und kleine Marke: wenige Stücke, große Worte, viel Handwerk."
+msgstr "Для майстерні й невеликої марки: мало речей, великі слова, багато ремесла."
+
+msgid "Versprechen → wenige Stücke → Werkstatt → Stimme"
+msgstr "Обіцянка → трохи речей → майстерня → відгук"
