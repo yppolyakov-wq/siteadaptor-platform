@@ -1,0 +1,21 @@
+{% load i18n siteui %}{% comment %}FB-34.D3: «Als Geschenk einpacken» над суммой корзины. Переключатель — своя форма (без JS), текст открытки —
+поле формы заказа (`form="checkout-form"`). Вход: gift_wrap {price, cents, on, card_max}, currency, checkout_input. `data-kt-row` —
+`katalog/_cart_script.html` возвращает введённое и фокус после перезагрузки.{% endcomment %}
+<div class="sf-gift-wrap rounded-2xl border border-gray-200 bg-white px-4 py-3" data-gift-wrap data-kt-row data-say="{% if gift_wrap.on %}{% trans "Geschenkverpackung hinzugefügt" %}{% else %}{% trans "Geschenkverpackung entfernt" %}{% endif %}">
+  <form method="post" action="{% url 'storefront-cart-gift-wrap' %}">
+    {% csrf_token %}<input type="hidden" name="item" value="gift-wrap">
+    <button type="submit" name="on" value="{% if gift_wrap.on %}0{% else %}1{% endif %}" role="checkbox" aria-checked="{% if gift_wrap.on %}true{% else %}false{% endif %}" data-kt-act="wrap" class="flex w-full min-h-[44px] items-start gap-3 text-left">
+      <span class="mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md border-2 border-gray-500 text-sm font-bold leading-none" aria-hidden="true">{% if gift_wrap.on %}✓{% endif %}</span>
+      <span class="min-w-0"><span class="block font-semibold text-gray-900">{% trans "Als Geschenk einpacken" %}</span>
+      <span class="block text-sm text-gray-600">{% trans "Mit Karte" %} · {% if gift_wrap.cents %}{{ gift_wrap.price|floatformat:2 }} {{ currency|cursym }}{% else %}{% trans "kostenlos" %}{% endif %}</span></span>
+    </button>
+  </form>
+  {% if gift_wrap.on %}
+    <div class="mt-3">
+      <label for="id_gift_card" class="block text-sm font-medium mb-1">{% trans "Text für die Karte (optional)" %}</label>
+      <textarea id="id_gift_card" name="gift_card" form="checkout-form" rows="3" maxlength="{{ gift_wrap.card_max }}" aria-describedby="gift-card-hint" class="w-full rounded-lg border border-gray-500 bg-white px-3 py-2 text-gray-900">{{ checkout_input.gift_card|default:'' }}</textarea>
+      <p id="gift-card-hint" class="mt-1 text-xs text-gray-600">{% blocktrans with n=gift_wrap.card_max %}Höchstens {{ n }} Zeichen.{% endblocktrans %}</p>
+      <input type="hidden" name="gift_wrap_seen" value="{{ gift_wrap.cents }}" form="checkout-form">
+    </div>
+  {% endif %}
+</div>

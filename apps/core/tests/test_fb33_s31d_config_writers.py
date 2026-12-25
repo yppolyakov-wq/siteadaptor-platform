@@ -113,6 +113,7 @@ ALLOWED = {
     "apps/inventory/views.py::_write_config_key": "складской ключ, значение проверяет вьюха",
     "apps/jobs/views.py::anfrage_form_settings": "ключ anfrage: поля формы",
     "apps/orders/views.py::save_pickup_slots": "ключ pickup_slots",
+    "apps/orders/views.py::save_gift_wrap": "ключ gift_wrap: цена",
     "apps/platform_bot/links.py::_write_mirror": "ключ notify: привязка чата",
     "apps/platform_bot/links.py::bind": "копия записанного _write_mirror",
     "apps/platform_bot/links.py::unbind": "копия записанного _write_mirror",

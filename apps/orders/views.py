@@ -935,6 +935,29 @@ def save_pickup_slots(tenant, request) -> None:
     update_config(tenant, lambda row: put(row.site_config, cfg, "pickup_slots"))
 
 
+def save_gift_wrap(tenant, request) -> list[str]:
+    """FB-34.D3: «Geschenkverpackung» — ключ `gift_wrap`; выключено → ключ снят, пустая цена → 0 €.
+    Негодная цена — ошибка, прежняя настройка цела."""
+    from apps.core.config_write import put, update_config
+    from apps.tenants import siteconfig
+
+    cfg = None
+    if request.POST.get("gift_wrap_on"):
+        limit = Decimal(siteconfig.GIFT_WRAP_MAX_CENTS) / 100
+        try:
+            price = parse_amount(request.POST.get("gift_wrap_price", ""), max_value=limit)
+        except ValueError:
+            return [
+                _(
+                    "Geschenkverpackung: Bitte einen Preis von 0 bis %(max)s € eintragen, z. B. 4,90."
+                )
+                % {"max": int(limit)}
+            ]
+        cfg = {"price_cents": to_cents(price or Decimal("0"))}
+    update_config(tenant, lambda row: put(row.site_config, cfg, "gift_wrap"))
+    return []
+
+
 def save_vorkasse(tenant, request) -> list[str]:
     """W4-3: сохранить Vorkasse/Überweisung + банковские реквизиты. IBAN нормализуем
     (без пробелов, верхний регистр); включение без IBAN не активирует способ на витрине

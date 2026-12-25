@@ -198,7 +198,7 @@
             <div class="h-full rounded-full bg-emerald-500" style="width: {{ delivery_free_progress }}%"></div>
           </div>
         </div>
-      {% endif %}
+      {% endif %}{% if gift_wrap %}{% include "storefront/_gift_wrap.html" %}{% endif %}
 
       <div id="order-summary" class="space-y-1.5 border-t border-gray-100 pt-4 text-sm"
            data-grand-cents="{{ grand_cents }}" data-fee-cents="{{ delivery_fee_cents|default:0 }}"
@@ -206,7 +206,7 @@
         {# FB-33 ст.23 23k (ответ №6: A): свой заголовок итога — только при своём тексте (окно «Zusammenfassung») #}
         {% if cart_summary.title %}<h2 class="text-base font-bold text-gray-900" data-cart-summary-title{% if cart_summary.title_lang %} lang="{{ cart_summary.title_lang }}"{% endif %}>{{ cart_summary.title }}</h2>{% endif %}
         {# 23v (S23k-legal-note): «Hinweis» бизнеса — над «Subtotal»; между «inkl. MwSt.» и кнопкой § 312j текста бизнеса нет #}
-        {% if cart_summary.note %}<p class="text-sm text-gray-700 whitespace-pre-line" data-cart-summary-note{% if cart_summary.note_lang %} lang="{{ cart_summary.note_lang }}"{% endif %}>{{ cart_summary.note }}</p>{% endif %}
+        {% if cart_summary.note %}<p class="text-sm text-gray-700 whitespace-pre-line" data-cart-summary-note{% if cart_summary.note_lang %} lang="{{ cart_summary.note_lang }}"{% endif %}>{{ cart_summary.note }}</p>{% endif %}{% if gift_wrap.on %}<div class="flex items-center justify-between text-gray-600" data-gift-wrap-line><span>{% trans "Geschenkverpackung" %}</span><span>{% if gift_wrap.cents %}{{ gift_wrap.price|floatformat:2 }} {{ currency|cursym }}{% else %}{% trans "kostenlos" %}{% endif %}</span></div>{% endif %}
         <div class="flex items-center justify-between text-gray-600"><span>{% trans "Subtotal" %}</span><span>{{ total }} {{ currency|cursym }}</span></div>
         {% if discount %}<div class="flex items-center justify-between text-green-700"><span>{% trans "Discount" %}</span><span>−{{ discount }} {{ currency|cursym }}</span></div>{% endif %}
         {% if gift %}<div class="flex items-center justify-between text-rose-700" data-cart-gift><span><span aria-hidden="true">🎁</span> {% blocktrans with name=gift.product %}Gratis dazu: {{ name }}{% endblocktrans %}</span><span>0,00 {{ currency|cursym }}</span></div>{% endif %}

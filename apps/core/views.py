@@ -1561,6 +1561,7 @@ def save_payment_settings(request) -> list[str]:
     from apps.billing.views import save_stripe_methods
     from apps.orders.views import (
         save_delivery,
+        save_gift_wrap,
         save_invoice_b2b,
         save_pickup_slots,
         save_prepay,
@@ -1583,6 +1584,8 @@ def save_payment_settings(request) -> list[str]:
     # KA-W1: время самовывоза — свой сентинел (секция доставки не затирает его).
     if request.POST.get("sec_pickup_slots"):
         save_pickup_slots(tenant, request)
+    if request.POST.get("sec_gift_wrap"):  # FB-34.D3
+        errors += save_gift_wrap(tenant, request)
     # FB-30.12b: подвид «оплаты на месте» и «auch bei Lieferung».
     if request.POST.get("sec_on_site"):
         save_on_site(tenant, request)
@@ -1644,7 +1647,9 @@ def payment_settings_context(request) -> dict:
         return f"{(cents or 0) / 100:.2f}"
 
     from apps.orders import shipping_views as _ship_views
+    from apps.tenants import siteconfig
 
+    wrap = siteconfig.normalize_gift_wrap((tenant.site_config or {}).get("gift_wrap"))
     return {
         # SHP-3: способы доставки (список на вкладке «Lieferung & Abholung»)
         **_ship_views.list_context(request.tenant),
@@ -1681,6 +1686,8 @@ def payment_settings_context(request) -> dict:
         # KA-W1: время самовывоза — сохранённая настройка (None = выключено) и
         # предупреждение «без часов работы окон нет».
         "pickup_slots": _pickup_slots_ctx(tenant),
+        "gift_wrap": wrap,  # FB-34.D3
+        "gift_wrap_eur": f"{wrap['price_cents'] / 100:.2f}".replace(".", ",") if wrap else "",
         "delivery_restrict_to_zones": tenant.delivery_restrict_to_zones,
         "delivery_zone_rows": _zone_rows(tenant),
         "pickup_locations_text": "\n".join(

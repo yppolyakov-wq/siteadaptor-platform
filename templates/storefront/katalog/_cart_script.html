@@ -36,7 +36,7 @@
     var next = row || all[Math.min(was.at, all.length - 1)];
     var to = next && next.querySelector('[data-kt-act="' + (row && was.act ? was.act : "remove") + '"]');
     if (!to) { to = document.querySelector("main h1"); if (to) to.tabIndex = -1; }
-    if (to && !document.querySelector("[autofocus]")) to.focus();
+    if (to && !document.querySelector("#checkout-form [autofocus]")) to.focus();
     setTimeout(function () { if (row) document.querySelector("[data-kt-cart-live]").textContent = row.dataset.say; }, 150);
   });
 })();

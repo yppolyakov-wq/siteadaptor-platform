@@ -42030,3 +42030,37 @@ msgstr "See the complete look · %(sum)s %(cur)s"
 #: templates/storefront/_scene.html
 msgid "Ganzen Look ansehen"
 msgstr "See the complete look"
+
+msgid "Die Geschenkverpackung hat sich geändert – bitte prüfen Sie den Warenkorb."
+msgstr "Gift wrapping has changed – please check your cart."
+
+#, python-format
+msgid "Geschenkverpackung: Bitte einen Preis von 0 bis %(max)s € eintragen, z. B. 4,90."
+msgstr "Gift wrapping: please enter a price from 0 to %(max)s €, e.g. 4.90."
+
+msgid "Geschenkverpackung hinzugefügt"
+msgstr "Gift wrapping added"
+
+msgid "Geschenkverpackung entfernt"
+msgstr "Gift wrapping removed"
+
+msgid "Als Geschenk einpacken"
+msgstr "Wrap as a gift"
+
+msgid "Mit Karte"
+msgstr "With a card"
+
+msgid "Text für die Karte (optional)"
+msgstr "Text for the card (optional)"
+
+msgid "Geschenkverpackung"
+msgstr "Gift wrapping"
+
+msgid "Im Warenkorb „Als Geschenk einpacken“ anbieten"
+msgstr "Offer “Wrap as a gift” in the cart"
+
+msgid "Preis je Bestellung (€, 0 = kostenlos)"
+msgstr "Price per order (€, 0 = free)"
+
+msgid "Der Preis enthält die MwSt. Kunden können einen Text für die Karte schreiben; Sie sehen ihn in der Bestellung."
+msgstr "The price includes VAT. Customers can write a text for the card; you see it in the order."

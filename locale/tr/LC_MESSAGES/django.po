@@ -42177,3 +42177,37 @@ msgstr "Kombinin tamamını gör · %(sum)s %(cur)s"
 #: templates/storefront/_scene.html
 msgid "Ganzen Look ansehen"
 msgstr "Komple kombini gör"
+
+msgid "Die Geschenkverpackung hat sich geändert – bitte prüfen Sie den Warenkorb."
+msgstr "Hediye paketi değişti – lütfen sepetinizi kontrol edin."
+
+#, python-format
+msgid "Geschenkverpackung: Bitte einen Preis von 0 bis %(max)s € eintragen, z. B. 4,90."
+msgstr "Hediye paketi: lütfen 0 ile %(max)s € arasında bir fiyat girin, örn. 4,90."
+
+msgid "Geschenkverpackung hinzugefügt"
+msgstr "Hediye paketi eklendi"
+
+msgid "Geschenkverpackung entfernt"
+msgstr "Hediye paketi kaldırıldı"
+
+msgid "Als Geschenk einpacken"
+msgstr "Hediye olarak paketle"
+
+msgid "Mit Karte"
+msgstr "Kartla birlikte"
+
+msgid "Text für die Karte (optional)"
+msgstr "Kart metni (isteğe bağlı)"
+
+msgid "Geschenkverpackung"
+msgstr "Hediye paketi"
+
+msgid "Im Warenkorb „Als Geschenk einpacken“ anbieten"
+msgstr "Sepette “Hediye olarak paketle” seçeneğini sun"
+
+msgid "Preis je Bestellung (€, 0 = kostenlos)"
+msgstr "Sipariş başına fiyat (€, 0 = ücretsiz)"
+
+msgid "Der Preis enthält die MwSt. Kunden können einen Text für die Karte schreiben; Sie sehen ihn in der Bestellung."
+msgstr "Fiyata KDV dahildir. Müşteriler kart için bir metin yazabilir; metni siparişte görürsünüz."

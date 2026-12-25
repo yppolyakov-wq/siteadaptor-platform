@@ -302,7 +302,7 @@ def lookbook_kit(kit_cls, product):
             "invoice_b2b": True,
         },
         section_titles={"products": "Neu im Laden"},
-        section_layouts={"products": {"preset": "cols4", "rows": 1}},
+        section_layouts={"products": {"preset": "cols4", "rows": 1}, "categories": {"cols": 3}},
         section_styles={"reviews": "quotes"},
         collections=[
             (
@@ -380,7 +380,7 @@ def lookbook_kit(kit_cls, product):
             "maentel": "Größe | Brust (cm) | Länge (cm) | Ärmel (cm)\nXS | 98 | 100 | 59\n"
             "S | 102 | 102 | 60\nM | 106 | 104 | 61\nL | 112 | 106 | 62\nXL | 118 | 108 | 63",
         },
-        config_patch={"catalog_title": "Kollektion"},
+        config_patch={"catalog_title": "Kollektion", "gift_wrap": {"price_cents": 490}},
         sections_off=["promotions"],
         menus=_menus(),
         seed_records=True,
@@ -402,6 +402,7 @@ def _menus() -> dict:
         category("Taschen & Tücher", "accessoires"),
         category("Schmuck", "schmuck"),
         {"label": "Anprobe", "type": "archetype", "target": "booking"},
+        {"label": "Stimmen", "type": "page", "target": "reviews"},
     ]
     return {
         "top": {"style": "panel", "sticky": True, "items": top},

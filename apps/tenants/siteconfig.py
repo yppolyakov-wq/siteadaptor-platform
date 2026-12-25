@@ -6234,6 +6234,18 @@ def normalize_pickup_slots(raw) -> dict | None:
     }
 
 
+GIFT_WRAP_MAX_CENTS = 100_00
+
+
+def normalize_gift_wrap(raw) -> dict | None:
+    """FB-34.D3: {"price_cents": 0…GIFT_WRAP_MAX_CENTS} — магазин упаковывает в подарок; мусор → None
+    (не «бесплатно»: битая цена не должна дарить работу магазина)."""
+    cents = raw.get("price_cents") if isinstance(raw, dict) else None
+    if type(cents) is not int or not 0 <= cents <= GIFT_WRAP_MAX_CENTS:
+        return None
+    return {"price_cents": cents}
+
+
 PAYMENT_ON_SITE_KINDS = ("", "cash", "card", "both")
 
 
@@ -6583,6 +6595,9 @@ def _normalize_impl(config) -> dict:
     _slots = normalize_pickup_slots(config.get("pickup_slots"))
     if _slots:
         normalized["pickup_slots"] = _slots
+    _wrap = normalize_gift_wrap(config.get("gift_wrap"))  # FB-34.D3, presence-minimal
+    if _wrap:
+        normalized["gift_wrap"] = _wrap
     _on_site = normalize_payment_on_site(config.get("payment_on_site"))
     if _on_site is not None:
         normalized["payment_on_site"] = _on_site

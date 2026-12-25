@@ -154,6 +154,9 @@
   "Plattform-Bot: Verarbeitung eingeschränkt",
   "kein aktiver Telegram-Bot"
  ],
+ "apps/orders/gift_wrap.py": [
+  "Text für die Karte"
+ ],
  "apps/platform_bot/config.py": [
   "Benutzername des Plattform-Bots",
   "Token des Plattform-Bots (BotFather)",
@@ -355,6 +358,7 @@
   "Schlicht und leicht, 3 cm Durchmesser.",
   "Schmaler Ring mit einer Reihe klarer Steine.",
   "Sie suchen bis zu fünf Stücke aus, wir legen sie zurück. Kaufen müssen Sie nichts.",
+  "Stimmen",
   "Taschen & Tücher",
   "Vergleichen Sie Ihre Maße mit der Größentabelle beim Artikel. Zwischen zwei Größen nehmen Sie bei Mänteln die größere.",
   "Vergoldet und versilbert",

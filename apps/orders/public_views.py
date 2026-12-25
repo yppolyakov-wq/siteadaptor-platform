@@ -22,7 +22,7 @@ from apps.catalog.combos import combo_labels
 from apps.core import closures, page_settings, ratelimit, readiness
 from apps.core.storefront_state import orders_active
 
-from . import delivery_choice, delivery_date, pickup_slots, shipping
+from . import delivery_choice, delivery_date, gift_wrap, pickup_slots, shipping
 from . import payments as order_payments
 from .models import Offer, Order
 from .services import EmptyOrder, OutOfStock, PriceChanged, create_order
@@ -901,6 +901,14 @@ def cart_qty(request):
     return redirect("storefront-cart")
 
 
+@require_POST
+def cart_gift_wrap(request):
+    """FB-34.D3: «Als Geschenk einpacken» — включить или снять (`on` = 1 / 0)."""
+    _require_orders_active(request)
+    gift_wrap.choose(request, request.POST.get("on") == "1")
+    return redirect("storefront-cart")
+
+
 def _step_up(product, variant, qty) -> int:
     """«+» строки: не выше потолка позиции и остатка; дальше некуда — то же число."""
     left = (variant or product).stock_quantity
@@ -1021,6 +1029,10 @@ def cart_view(request):
             }
         )
     total = sum((r["line_total"] for r in rows + combo_rows), start=Decimal("0"))
+    # FB-34.D3: выбранная упаковка — строка заказа: входит в сумму, код и порог доставки
+    wrap_ctx = gift_wrap.cart_context(request, has_goods=bool(rows or combo_rows))
+    if wrap_ctx["gift_wrap"] and wrap_ctx["gift_wrap"]["on"]:
+        total += wrap_ctx["gift_wrap"]["price"]
     tenant = getattr(request, "tenant", None)
     currency = (
         items[0][0].currency
@@ -1035,6 +1047,7 @@ def cart_view(request):
 
     gift, gift_next, gift_missing = gifts.pick(total) if rows or combo_rows else (None, None, None)
     ctx = {
+        **wrap_ctx,
         "gift": gift,
         "gift_next": gift_next,
         "gift_missing": gift_missing,
@@ -1275,6 +1288,9 @@ def _keep_checkout_input(request, questions=(), err_fields=()) -> None:
     }
     if answers:
         kept["answers"] = answers
+    card = gift_wrap.card_text(request.POST.get(gift_wrap.CARD_FIELD))
+    if card:
+        kept[gift_wrap.CARD_FIELD] = card
     # 29f: порядок формы — встроенные поля, затем свои вопросы (только текущие вопросы формы)
     err = [k for k in CHECKOUT_ERR_FIELDS if k in set(err_fields)]
     err += [q["id"] for q in questions if q["id"] in set(err_fields)]
@@ -1395,6 +1411,11 @@ def checkout(request):
     if any(cents > shown[pk] for pk, cents in now_cents.items() if pk in shown):
         messages.error(request, _("Der Preis hat sich geändert – bitte prüfen Sie den Warenkorb."))
         return _refused(request, form_questions)
+    if gift_wrap.changed(request):  # FB-34.D3: ни тихой доплаты, ни подарка без упаковки
+        messages.error(
+            request, _("Die Geschenkverpackung hat sich geändert – bitte prüfen Sie den Warenkorb.")
+        )
+        return _refused(request, form_questions)
     current = {pk: promo for pk, promo in current.items() if pk not in shown}
     seen = (x.partition(":") for x in (request.POST.get("promo_seen") or "").split(",")[:200])
     if any(pid in current and current[pid] != promo_pk for pid, _sep, promo_pk in seen):
@@ -1409,6 +1430,10 @@ def checkout(request):
     )
     subtotal += sum((combo_price(c, o) * q for c, o, q in combo_items), Decimal("0"))
     subtotal += sum((pool_price(c, d) * q for c, d, q, _ok, _k in pool_items), Decimal("0"))
+    # FB-34.D3: заказа из одной упаковки не бывает
+    wrap_cents = gift_wrap.chosen_cents(request) if items or combo_items or pool_items else None
+    if wrap_cents is not None:
+        subtotal += Decimal(wrap_cents) / 100
     subtotal_cents = int(subtotal * 100)
     # SH-24: разбор «Abholung | Lieferung» — общий с покупкой по акции и
     # принятием предложения (тексты ошибок и правила прежние, замки доставки целы).
@@ -1539,6 +1564,10 @@ def checkout(request):
             )
             for combo, dishes, qty, _ok, _k in pool_items
         ]
+        if wrap_cents is not None:
+            rates = [p.vat_rate for p, _v, _q, _o in order_items]
+            rates += [c.vat_rate for c, *_rest in combo_items + pool_items]
+            pool_lines.append(gift_wrap.order_line(wrap_cents, rates))
         from apps.aggregator import conversions
         from apps.core import attribution
 
@@ -1586,9 +1615,12 @@ def checkout(request):
             channel="" if quote_mode else "storefront",
             # FB-33 M2i-34: ответы на свои вопросы — снимок с подписью на момент заказа
             # (основной язык); суммы ответы не трогают; D1 — с пометкой `stale`
-            custom_answers=form_answers.answers_for_deal(
-                form_questions, request.POST, kind="order", next_id=form_next_id
-            ),
+            custom_answers={
+                **form_answers.answers_for_deal(
+                    form_questions, request.POST, kind="order", next_id=form_next_id
+                ),
+                **(gift_wrap.card_answer(request.POST) if wrap_cents is not None else {}),
+            },
         )
     except readiness.SellBlocked:
         messages.error(request, readiness.NEUTRAL_MESSAGE)  # корзина остаётся в сессии
@@ -1656,6 +1688,7 @@ def checkout(request):
     request.session[CART_SESSION_KEY] = {}
     request.session[COMBO_SESSION_KEY] = {}
     request.session.pop(PROMO_SESSION_KEY, None)
+    request.session.pop(gift_wrap.SESSION_KEY, None)
     # В5 V5-5: смета без цены — запрос, а не продажа → обращение
     action = "contact" if quote_mode else "deal"
     conversions.count(request, action, "order", order, attribution=found)

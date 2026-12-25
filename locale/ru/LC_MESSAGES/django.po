@@ -42459,3 +42459,37 @@ msgstr "Посмотреть весь образ · %(sum)s %(cur)s"
 #: templates/storefront/_scene.html
 msgid "Ganzen Look ansehen"
 msgstr "Посмотреть весь образ"
+
+msgid "Die Geschenkverpackung hat sich geändert – bitte prüfen Sie den Warenkorb."
+msgstr "Подарочная упаковка изменилась — пожалуйста, проверьте корзину."
+
+#, python-format
+msgid "Geschenkverpackung: Bitte einen Preis von 0 bis %(max)s € eintragen, z. B. 4,90."
+msgstr "Подарочная упаковка: укажите цену от 0 до %(max)s €, например 4,90."
+
+msgid "Geschenkverpackung hinzugefügt"
+msgstr "Подарочная упаковка добавлена"
+
+msgid "Geschenkverpackung entfernt"
+msgstr "Подарочная упаковка убрана"
+
+msgid "Als Geschenk einpacken"
+msgstr "Упаковать в подарок"
+
+msgid "Mit Karte"
+msgstr "С открыткой"
+
+msgid "Text für die Karte (optional)"
+msgstr "Текст для открытки (необязательно)"
+
+msgid "Geschenkverpackung"
+msgstr "Подарочная упаковка"
+
+msgid "Im Warenkorb „Als Geschenk einpacken“ anbieten"
+msgstr "Предлагать в корзине «Упаковать в подарок»"
+
+msgid "Preis je Bestellung (€, 0 = kostenlos)"
+msgstr "Цена за заказ (€, 0 = бесплатно)"
+
+msgid "Der Preis enthält die MwSt. Kunden können einen Text für die Karte schreiben; Sie sehen ihn in der Bestellung."
+msgstr "Цена включает НДС. Покупатель может написать текст для открытки — вы увидите его в заказе."
