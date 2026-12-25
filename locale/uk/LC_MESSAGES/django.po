@@ -42774,3 +42774,10 @@ msgstr[0] "Після %(n)s позначки:"
 msgstr[1] "Після %(n)s позначок:"
 msgstr[2] "Після %(n)s позначок:"
 msgstr[3] "Після %(n)s позначок:"
+
+#, python-format
+msgid "„%(name)s“: niemand, der sie anbietet, ist online buchbar."
+msgstr "«%(name)s»: до жодного, хто надає послугу, не можна записатися онлайн."
+
+msgid "Online ist diese Leistung gerade nicht buchbar. Bitte rufen Sie uns an."
+msgstr "На цю послугу зараз не можна записатися онлайн. Будь ласка, зателефонуйте нам."

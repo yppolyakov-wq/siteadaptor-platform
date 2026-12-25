@@ -135,7 +135,7 @@ def members(team, tenant, *, with_free=True, bookable_only=False) -> list:
 
 
 def _booking(master, services, by_pk, free):
-    # навыков у услуги нет — её оказывает любой мастер (как `availability._skill_pool`)
+    # навыков у услуги нет — её оказывает любой мастер (как `availability.providers`)
     offered = [
         s for s in services if not (ids := {r.pk for r in s.resources.all()}) or master.pk in ids
     ]

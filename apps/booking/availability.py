@@ -228,21 +228,33 @@ def service_slots(
     return sorted(starts)
 
 
-def service_pool(service, resource=None, base=None) -> list:
-    """KA-12 E4.2a: ресурсы, которые оказывают услугу.
+def service_pool(service, resource=None, base=None, own=None) -> list:
+    """KA-12 E4.2a: ресурсы, которые оказывают услугу и доступны для записи НА САЙТЕ.
 
     Навыков не задано — все активные (паритет со старыми услугами). Заданы — только
     активные из них; все выключены → пусто (fail-closed: владелец явно ограничил
     услугу, отпуск мастера не открывает её мастерам без квалификации).
     `resource` задан — только он, и только если он в пуле (чужой мастер → пусто).
-    `base` — уже посчитанный пул (страница слотов зовёт по дню месяца — без N+1)."""
-    pool = base if base is not None else _skill_pool(service)
+    `base` — уже посчитанный пул (страница слотов зовёт по дню месяца — без N+1).
+    FB-34.50.40 (владелец, 2026-12-25): без отметки «Online buchbar» на сайте не записывают;
+    кабинет спрашивает `has_skill` и её не смотрит. `own` — мастер уже сделанной записи: гость
+    переносит время у него же."""
+    if base is not None:
+        pool = base
+    else:
+        pool = [
+            r
+            for r in providers(service)
+            if r.bookable_online or (own is not None and r.pk == own.pk)
+        ]
     if resource is not None:
         return [r for r in pool if r.pk == resource.pk]
     return pool
 
 
-def _skill_pool(service) -> list:
+def providers(service) -> list:
+    """Все, кто оказывает услугу, — и те, к кому записывают только в салоне. Для показа людей
+    и для кабинета; что предложить для записи на сайте — `service_pool`."""
     from .models import Resource
 
     if service is not None and getattr(service, "pk", None):
@@ -253,10 +265,10 @@ def _skill_pool(service) -> list:
 
 
 def has_skill(service, resource) -> bool:
-    """Ресурс оказывает услугу — по тому же пулу, что предлагает витрина."""
+    """Ресурс оказывает услугу; запись через сайт у него может быть выключена (`service_pool`)."""
     if service is None or resource is None or not getattr(service, "pk", None):
         return True
-    return any(r.pk == resource.pk for r in _skill_pool(service))
+    return any(r.pk == resource.pk for r in providers(service))
 
 
 def next_free_slot(service, from_day=None, max_days=60, resource=None, duration_minutes=None):
@@ -284,8 +296,7 @@ def service_days(service, first, last, *, duration_minutes=None, tenant=None) ->
     на сегодня прошло · `short` — визит длиннее окна · `full` — всё занято."""
     from .occupancy import scope_map
 
-    # мастер «только в салоне» свободным на сайте не показывается (план §4.1 п. 6)
-    pool = [r for r in service_pool(service) if r.bookable_online]
+    pool = service_pool(service)
     days = [first + timedelta(days=n) for n in range((last - first).days + 1)]
     if not pool:
         return {day: {"starts": [], "state": "closed"} for day in days}
@@ -353,7 +364,7 @@ def next_free_map(services, *, from_day=None, max_days=NEXT_FREE_SCAN_DAYS, tena
     services = list(services)
     if not services:
         return {}
-    active = {r.pk: r for r in Resource.objects.filter(is_active=True)}
+    active = {r.pk: r for r in Resource.objects.filter(is_active=True, bookable_online=True)}
     skills = {}
     for service_pk, resource_pk in Service.resources.through.objects.filter(
         service_id__in=[s.pk for s in services]
@@ -364,7 +375,7 @@ def next_free_map(services, *, from_day=None, max_days=NEXT_FREE_SCAN_DAYS, tena
         # одинаковый срок записи — одна и та же граница: такие услуги `_Board` считает разом
         terms = (service.min_lead_minutes, service.max_days_ahead)
         window = limits.setdefault(terms, booking_window(service))
-        only = skills.get(service.pk)  # не заданы — любой активный (как `_skill_pool`)
+        only = skills.get(service.pk)  # не заданы — любой активный (как `service_pool`)
         jobs += [
             _job(service, r, window=window)
             for pk, r in active.items()

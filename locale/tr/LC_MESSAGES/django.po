@@ -42497,3 +42497,10 @@ msgid "Nach %(n)s Stempel:"
 msgid_plural "Nach %(n)s Stempeln:"
 msgstr[0] "%(n)s damgadan sonra:"
 msgstr[1] "%(n)s damgadan sonra:"
+
+#, python-format
+msgid "„%(name)s“: niemand, der sie anbietet, ist online buchbar."
+msgstr "“%(name)s”: bunu sunan hiç kimse çevrimiçi rezervasyona açık değil."
+
+msgid "Online ist diese Leistung gerade nicht buchbar. Bitte rufen Sie uns an."
+msgstr "Bu hizmet şu anda çevrimiçi rezerve edilemiyor. Lütfen bizi arayın."

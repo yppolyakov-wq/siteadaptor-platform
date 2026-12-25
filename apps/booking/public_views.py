@@ -758,6 +758,8 @@ def service_slots(request, pk):
         "sellable": sellable_for("service", service, buybox_ready=bool(booking_slots)),
         "day": day,
         "starts": starts,
+        # FB-34.50.40: услугу оказывают, но записаться можно только у нас
+        "nobody_online": not resources and bool(availability.providers(service)),
         "next_free": next_free,  # R3: ближайший свободный старт (empty-state)
         "selected": selected,
         # HF-6c: мультивыбор — список выбранных стартов этого дня + с других дней.
@@ -922,8 +924,8 @@ def _service_rich_context(request, service, tenant) -> dict:
     одну и ту же услугу, и расхождение содержимого между ними было бы багом по
     построению. Выбор слота сюда НЕ входит — он остаётся частью слот-страницы.
     """
-    # KA-12 E4.2a: «Team» услуги — её мастера (навыки), иначе все.
-    resources = availability.service_pool(service)
+    # KA-12 E4.2a: «Team» услуги — её мастера (навыки), иначе все; и те, к кому только в салоне.
+    resources = availability.providers(service)
     from apps.core import archetypes, detail_parts, detail_sections
     from apps.core.sellable import sellable_for
     from apps.reviews import services as review_services
@@ -2191,7 +2193,11 @@ def termin_manage(request, token):
         slots = [
             s
             for s in availability.service_slots(
-                booking.service, day, duration_minutes=minutes, exclude=booking.pk
+                booking.service,
+                day,
+                duration_minutes=minutes,
+                base_pool=availability.service_pool(booking.service, own=booking.resource),
+                exclude=booking.pk,
             )
             if s != booking.start
         ]

@@ -101,7 +101,7 @@
   <div class="mb-6"></div>
 {% endif %}
 {% else %}
-<p class="text-gray-500 mb-3">{% trans "No free times on this day — try another date." %}</p>
+<p class="text-gray-500 mb-3">{% if nobody_online %}{% trans "Online ist diese Leistung gerade nicht buchbar. Bitte rufen Sie uns an." %}{% else %}{% trans "No free times on this day — try another date." %}{% endif %}</p>
 {% comment %}R3 empty-state: перехват уходящего клиента — прямая ссылка на
 ближайший свободный день/старт (вместо тупика «нет слотов»).{% endcomment %}
 {% if next_free %}

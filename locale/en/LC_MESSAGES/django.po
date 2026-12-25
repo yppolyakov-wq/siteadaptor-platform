@@ -42350,3 +42350,10 @@ msgid "Nach %(n)s Stempel:"
 msgid_plural "Nach %(n)s Stempeln:"
 msgstr[0] "After %(n)s stamp:"
 msgstr[1] "After %(n)s stamps:"
+
+#, python-format
+msgid "„%(name)s“: niemand, der sie anbietet, ist online buchbar."
+msgstr "“%(name)s”: nobody who offers it can be booked online."
+
+msgid "Online ist diese Leistung gerade nicht buchbar. Bitte rufen Sie uns an."
+msgstr "This service can't be booked online right now. Please call us."

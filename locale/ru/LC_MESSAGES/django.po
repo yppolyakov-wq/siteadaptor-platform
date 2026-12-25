@@ -42787,3 +42787,10 @@ msgstr[0] "После %(n)s отметки:"
 msgstr[1] "После %(n)s отметок:"
 msgstr[2] "После %(n)s отметок:"
 msgstr[3] "После %(n)s отметок:"
+
+#, python-format
+msgid "„%(name)s“: niemand, der sie anbietet, ist online buchbar."
+msgstr "«%(name)s»: ни к кому, кто оказывает услугу, нельзя записаться онлайн."
+
+msgid "Online ist diese Leistung gerade nicht buchbar. Bitte rufen Sie uns an."
+msgstr "На эту услугу сейчас нельзя записаться онлайн. Пожалуйста, позвоните нам."
