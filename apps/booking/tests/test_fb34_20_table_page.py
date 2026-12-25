@@ -45,6 +45,10 @@ def _table(seats=8, **kw):
     return table
 
 
+#: видимая фраза «время заняли» (плашка сбоя сети — та же, но с `hidden`)
+GONE = '<p class="sk-alert" role="alert">'
+
+
 def _start(hour):
     return datetime.combine(_day(), time(hour, 0), tzinfo=timezone.get_current_timezone())
 
@@ -266,7 +270,22 @@ def test_stale_time_in_a_link_is_said_aloud():
     _table()
     query = f"?tag={_day():%Y-%m-%d}&gaeste=2&slot={_day():%Y-%m-%d}T03:00:00%2B01:00"
     html = public_views.tisch_slots(_req("/termin/tisch/" + query, _tenant())).content.decode()
-    assert 'class="sk-alert" role="alert"' in html
+    assert GONE in html
+    assert GONE not in _page(_tenant())
+
+
+def test_refusal_keeps_paid_extras_and_names_a_lost_time():
+    from apps.core.models import Extra
+
+    tenant = _tenant()
+    _table()
+    extra = Extra.objects.create(label="Blumen", price_cents=500, scope="all")
+    html = _send(tenant, name=" ", extra=str(extra.pk)).content.decode()
+    assert re.search(rf'value="{extra.pk}"[^>]* checked', html)
+    assert GONE not in html
+    lost = _send(tenant, name=" ", start=_start(3).isoformat(), end=_start(5).isoformat())
+    # времени уже нет — сервер говорит о нём, а не о поле, которого не видно
+    assert "nicht mehr verfügbar" in lost.content.decode() and not Booking.objects.exists()
 
 
 def test_table_page_names_the_house_for_search():

@@ -1,7 +1,6 @@
 {% load i18n %}{% comment %}FB-34.20.4: ссылки выбора (гости, день, время) меняют коробку на месте. Набранное в полях
 переживает подмену и отказ сервера; при сбое сети страница с набранным остаётся, фраза — на экране.{% endcomment %}
 <div class="sr-only" role="status" data-box-live></div>
-<p class="sk-alert" role="alert" data-box-fail hidden></p>
 <script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
 (function () {
   var box = document.getElementById("svc-box"), kept = {}, last = 0, touched = false;
@@ -34,14 +33,29 @@
     e.preventDefault();
     var href = a.getAttribute("href"), url = location.pathname + href, turn = ++last;
     fail.hidden = true;
-    fetch(url + "&box=1", { headers: { "X-Requested-With": "fetch" }, credentials: "same-origin" }).then(function (r) {
+    box.setAttribute("aria-busy", "true");
+    var stop = window.AbortController ? new AbortController() : null;
+    var timer = stop && setTimeout(function () { stop.abort(); }, 8000); // зависшая сеть — тоже сбой
+    fetch(url + "&box=1", { headers: { "X-Requested-With": "fetch" }, credentials: "same-origin", signal: stop ? stop.signal : undefined }).then(function (r) {
       if (!r.ok || r.redirected) throw new Error(r.status);
       return r.text();
     }).then(function (html) {
+      clearTimeout(timer);
       if (turn !== last) return; // гость уже нажал другое
+      box.removeAttribute("aria-busy");
+      if (wrong && !box.contains(wrong)) wrong.remove(); // отказ уже исправляют
+      wrong = null;
       box.innerHTML = html;
       restore();
       history.replaceState(null, "", url);
+      live.textContent = "";
+      var gone = box.querySelector(".sk-alert");
+      if (gone) { // время заняли: причина важнее места, где стоял гость
+        gone.setAttribute("tabindex", "-1");
+        gone.focus({ preventScroll: true });
+        gone.scrollIntoView({ block: "center" });
+        return;
+      }
       // у дня и числа гостей адреса совпадают — двойника ищем в своём шаге
       var step = a.closest("section"), same = step && box.querySelector('[aria-labelledby="' + step.getAttribute("aria-labelledby") + '"]');
       var twin = [].slice.call((same || box).querySelectorAll('a[href^="?"]')).filter(function (el) { return el.getAttribute("href") === href; })[0];
@@ -51,10 +65,11 @@
       twin.focus({ preventScroll: true });
       if (form && twin.closest("[data-slot-grid]")) form.scrollIntoView({ behavior: calm() ? "auto" : "smooth", block: "start" });
       var said = box.querySelector("[data-box-status]");
-      live.textContent = "";
-      setTimeout(function () { live.textContent = said ? said.textContent : ""; }, 60);
+      setTimeout(function () { if (turn === last) live.textContent = said ? said.textContent : ""; }, 60);
     }).catch(function () {
+      clearTimeout(timer);
       if (turn !== last) return;
+      box.removeAttribute("aria-busy");
       if (!touched) { location.href = url; return; }
       fail.textContent = fails;
       fail.hidden = false;

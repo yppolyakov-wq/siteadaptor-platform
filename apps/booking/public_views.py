@@ -1550,6 +1550,7 @@ def _sent_fields(post) -> dict:
         "sent": {key: post.get(key, "")[:2000] for key in _SENT_TEXT},
         "sent_wishes": post.getlist("wunsch"),
         "sent_kept": kept,
+        "event_input": {"extras": post.getlist("extra")},  # `_extras.html`: услуги и без скриптов
     }
 
 

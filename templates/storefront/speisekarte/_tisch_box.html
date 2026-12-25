@@ -1,12 +1,12 @@
 {% load i18n attribution %}{% comment %}FB-34.20.4: бронь стола на одной странице. Поля формы и адрес — те же, что в
 `_booking_slots_box.html` (общая страница брони); здесь другой только вид и пожелания кнопками.{% endcomment %}
-<p class="sr-only" data-box-status>{{ day|date:"l, j. E" }}{% if selected %}, {{ selected.0|time:"H:i" }}{% endif %}, {% blocktrans count n=party %}{{ n }} Person{% plural %}{{ n }} Personen{% endblocktrans %}. {% if selected %}{% trans "Das Formular folgt." %}{% elif not slots %}{% trans "No free slots on this day — try another date." %}{% else %}{% trans "Wählen Sie noch eine Uhrzeit." %}{% endif %}</p>
+<p hidden data-box-status>{{ day|date:"l, j. E" }}{% if selected %}, {{ selected.0|time:"H:i" }}{% endif %}, {% blocktrans count n=party %}{{ n }} Person{% plural %}{{ n }} Personen{% endblocktrans %}. {% if selected %}{% trans "Das Formular folgt." %}{% elif not slots %}{% trans "No free slots on this day — try another date." %}{% else %}{% trans "Wählen Sie noch eine Uhrzeit." %}{% endif %}</p>
 {% if slot_gone %}<p class="sk-alert" role="alert">{% trans "This slot is no longer available. Please pick another." %}</p>{% endif %}
 <div class="sk-book-grid">
 <div class="sk-sheet sk-book">
   <section aria-labelledby="sk-guests">
     <h2 class="sk-step" id="sk-guests">{% trans "Wie viele Gäste?" %}</h2>
-    <ul class="sk-chips" role="list">{% for n in party_choices %}<li><a rel="nofollow" href="?tag={{ day|date:'Y-m-d' }}&amp;gaeste={{ n }}{% if selected %}&amp;slot={{ selected.0.isoformat|urlencode }}{% endif %}{{ embed_qs }}" class="sk-chip"{% if n == party %} aria-current="true"{% endif %}>{{ n }}<span class="sr-only"> {% trans "Personen" %}</span></a></li>{% endfor %}</ul>
+    <ul class="sk-chips" role="list">{% for n in party_choices %}<li><a rel="nofollow" href="?tag={{ day|date:'Y-m-d' }}&amp;gaeste={{ n }}{% if selected %}&amp;slot={{ selected.0.isoformat|urlencode }}{% endif %}{{ embed_qs }}" class="sk-chip"{% if n == party %} aria-current="true"{% endif %}><span aria-hidden="true">{{ n }}</span><span class="sr-only">{% blocktrans count n=n %}{{ n }} Person{% plural %}{{ n }} Personen{% endblocktrans %}</span></a></li>{% endfor %}</ul>
     {% if table_rule and party_max > table_rule.instant_max %}<p class="sk-note">{% blocktrans with n=party_max %}Größere Gruppen bis {{ n }} Personen als Anfrage.{% endblocktrans %}</p>{% endif %}
     {% if request.tenant.public_phone %}<p class="sk-note">{% blocktrans with n=party_max %}Mehr als {{ n }}? Rufen Sie uns bitte an:{% endblocktrans %} <a href="tel:{{ request.tenant.public_phone }}" class="sk-link">{{ request.tenant.public_phone }}</a></p>{% endif %}
   </section>

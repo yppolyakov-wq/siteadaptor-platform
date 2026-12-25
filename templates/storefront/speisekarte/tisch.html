@@ -10,6 +10,7 @@
   <p class="sk-intro">{% if table_rule.instant_max %}{% blocktrans with n=table_rule.instant_max %}Bis {{ n }} Personen sofort bestätigt.{% endblocktrans %} {% endif %}{% trans "Ohne Konto." %}</p>
 </header>
 {% page_flow "booking_slots" as pf %}{% for it in pf.page_flow %}{% if it.part %}{% page_blocks "booking_slots" it.part %}{% endif %}{% endfor %}
+<p class="sk-alert" role="alert" data-box-fail hidden></p>
 <div id="svc-box">
 {% include "storefront/speisekarte/_tisch_box.html" %}
 </div>

@@ -1885,6 +1885,14 @@ def online_party_choices(request) -> list:
 
 
 @register.simple_tag
+def desc_lang(obj) -> str:
+    """Язык описания с оверлеем `description_i18n`, если перевода на язык гостя нет."""
+    from apps.catalog.week_plan import text_lang
+
+    return text_lang({"de": obj.description, **(obj.description_i18n or {})})
+
+
+@register.simple_tag
 def lang_name(obj):
     """FB-34.20.4: имя объекта; не переведённое на язык гостя — с `lang` (читает верный голос)."""
     from django.utils.html import format_html
