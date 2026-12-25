@@ -290,6 +290,10 @@ def confirmation(request, order, cfg) -> dict:
         "theke": True,
         "tk_open": is_open,
         "tk_wait": is_open and slot is not None and slot >= timezone.now(),
+        "tk_soon": is_open
+        and slot is not None
+        and slot >= timezone.now()
+        and timezone.localdate(slot) == timezone.localdate(),
         "tk_cancelled": order.status == "cancelled"
         or bool(found and found.role == "cancelled" and not found.builtin),
         "tk_status": (found.label if found else "") or order.get_status_display(),

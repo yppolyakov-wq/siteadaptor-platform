@@ -954,6 +954,8 @@ def cart_qty(request):
 def cart_bag(request):
     """FB-34.21: пакет «Ihre Tüte» и числа у строк — после «+»/«−» без перезагрузки."""
     _require_orders_active(request)
+    if ratelimit.hit("cart_bag", ratelimit.client_ip(request), limit=300, window=RL_WINDOW):
+        return JsonResponse({}, status=429)
     return _bag_response(request)
 
 
@@ -966,6 +968,8 @@ def cart_menu(request, slug):
     _require_orders_active(request)
     if not theke_page.is_on(page_settings.raw_config(request), request):
         raise Http404
+    if ratelimit.hit("cart_menu", ratelimit.client_ip(request), limit=300, window=RL_WINDOW):
+        return HttpResponse(status=429)
     category = get_object_or_404(Category, slug=slug, is_active=True)
     response = render(
         request, "storefront/theke/_menu_rows.html", theke_page.menu(request, category)

@@ -282,3 +282,27 @@ def test_only_available_filter_follows_the_same_rule(slots_shop):
 
     bread = _sold_out()
     assert bread in CatalogFacets._only_available(Product.objects.all())
+
+
+def test_todays_pickup_is_not_called_by_its_weekday():
+    now = timezone.localtime()
+    soon = min(now + timedelta(hours=1), now.replace(hour=23, minute=59, second=59))
+    title = _done(_order(pickup_slot=soon)).split("<h1", 1)[1].split("</h1>")[0]
+    assert "Bis später!" in title
+
+
+@pytest.mark.parametrize("look", ["", "katalog"])
+def test_product_page_says_sold_out_today_and_still_sells(slots_shop, look):
+    slots_shop.site_config.pop("design", None)
+    if look:
+        slots_shop.site_config["design"] = {"look": look}
+    html = _page(slots_shop, _sold_out())
+    assert "data-sold-out-today" in html and ADD in html
+    assert "data-sold-out-today" not in _page(slots_shop, _bread(name={"de": "Zopf"}))
+
+
+def test_bag_and_menu_are_rate_limited(monkeypatch):
+    monkeypatch.setattr(public_views.ratelimit, "hit", lambda *a, **kw: True)
+    tenant = _tenant()
+    assert _call(public_views.cart_bag, tenant)[1].status_code == 429
+    assert _call(public_views.cart_menu, tenant, slug="brote")[1].status_code == 429

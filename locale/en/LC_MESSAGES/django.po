@@ -42187,6 +42187,10 @@ msgstr "Day and time → counter → bag"
 msgid "Abholnummer"
 msgstr "Pickup number"
 
+#: templates/storefront/theke/_confirmation.html
+msgid "Bis später!"
+msgstr "See you soon!"
+
 #. FB-34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-fb34"
 msgstr "fb33-stack-anchor-fb34"

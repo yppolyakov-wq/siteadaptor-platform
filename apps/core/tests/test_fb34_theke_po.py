@@ -67,6 +67,7 @@ MSGIDS = (
     "Diese Zeit ist nicht mehr frei. Bitte wählen Sie eine andere.",
     "Tag und Uhrzeit → Theke → Tüte",
     "Abholnummer",
+    "Bis später!",
 )
 
 

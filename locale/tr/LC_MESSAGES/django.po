@@ -42334,6 +42334,10 @@ msgstr "Gün ve saat → tezgâh → torba"
 msgid "Abholnummer"
 msgstr "Teslim alma numarası"
 
+#: templates/storefront/theke/_confirmation.html
+msgid "Bis später!"
+msgstr "Görüşmek üzere!"
+
 #. FB-34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-fb34"
 msgstr "fb33-stack-anchor-fb34"

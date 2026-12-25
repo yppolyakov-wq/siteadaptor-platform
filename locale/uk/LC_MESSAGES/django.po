@@ -42604,6 +42604,10 @@ msgstr "День і час → вітрина → пакет"
 msgid "Abholnummer"
 msgstr "Номер видачі"
 
+#: templates/storefront/theke/_confirmation.html
+msgid "Bis später!"
+msgstr "До зустрічі!"
+
 #. FB-34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-fb34"
 msgstr "fb33-stack-anchor-fb34"
