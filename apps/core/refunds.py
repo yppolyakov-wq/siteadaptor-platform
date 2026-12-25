@@ -225,6 +225,28 @@ def refund_payment(kind: str, obj, tenant=None) -> RefundResult:
     return RefundResult.REFUNDED
 
 
+def confirm_claimed(kind: str, obj, rows, tenant=None) -> RefundResult:
+    """34b2: у сделки стоит «возвращено», а строки книги `rows` открыты: процесс убит между
+    захватом (`refund_payment`) и ответом Stripe — ушли деньги или нет, неизвестно. Спросить тем
+    же ключом: Stripe повторит свой ответ, а через сутки скажет `charge_already_refunded`, —
+    второй раз деньги не уйдут. Отказал — снять ложное «возвращено» и написать владельцу; не
+    ответил или возврат ещё идёт — ничего не менять (повторит суточный проход)."""
+    connect_id = _connect_id(tenant)
+    if not connect_id:
+        return RefundResult.NONE
+    model, result = type(obj), RefundResult.ALREADY
+    for row in rows:
+        outcome = _refund_row(kind, obj, row, connect_id)
+        if outcome == ROW_UNCERTAIN:
+            return RefundResult.UNCERTAIN
+        if outcome == ROW_REFUSED:
+            deposit = getattr(model, "PAYMENT_DEPOSIT", model.PAYMENT_PAID)
+            paid = deposit if row.purpose == row.PURPOSE_DEPOSIT else model.PAYMENT_PAID
+            return _rollback(kind, obj, paid, tenant)
+        result = RefundResult.REFUNDED
+    return result
+
+
 def _finish_other_rows(kind: str, obj, connect_id: str, main_intent: str, tenant):
     """Сделка уже «возвращено»: вернуть оставшиеся открытыми прочие строки Stripe."""
     cents, outcome, failed = _refund_other_card_rows(
@@ -444,10 +466,15 @@ def _notify_owner_rest(kind: str, obj, rest: Decimal, tenant) -> None:
 def _refund_installments(kind: str, ticket, connect_id: str, tenant) -> RefundResult:
     """Вернуть каждую оплаченную долю рассрочки (R10). Захват доли — условным
     UPDATE paid→refunded, ключ идемпотентности — на платёж доли; сбой Stripe
-    откатывает только эту долю. Сделка «возвращена» — когда оплаченных долей нет."""
+    откатывает только эту долю. Сделка «возвращена» — когда оплаченных долей нет.
+
+    34b2: доля с отметкой `LATE_CHARGE` в «возвращено» — прерванный возврат: спросить Stripe тем
+    же ключом; «не ответил» её не откатывает (возврат может идти в другом процессе). Отметка
+    снимается последней."""
     import stripe
 
     from apps.billing import connect
+    from apps.core.payment_holds import LATE_CHARGE
     from apps.events.models import InstallmentCharge
 
     model = type(ticket)
@@ -456,8 +483,13 @@ def _refund_installments(kind: str, ticket, connect_id: str, tenant) -> RefundRe
         return RefundResult.NONE
     refunded_any = failed = False
     paid = InstallmentCharge.STATUS_PAID
-    for charge in plan.charges.filter(status=paid).exclude(stripe_payment_intent=""):
-        claimed = InstallmentCharge.objects.filter(pk=charge.pk, status=paid).update(
+    from django.db.models import Q
+
+    interrupted = Q(status=InstallmentCharge.STATUS_REFUNDED, last_error=LATE_CHARGE)
+    open_charges = plan.charges.filter(Q(status=paid) | interrupted)
+    for charge in open_charges.exclude(stripe_payment_intent=""):
+        resumed = charge.status == InstallmentCharge.STATUS_REFUNDED
+        claimed = resumed or InstallmentCharge.objects.filter(pk=charge.pk, status=paid).update(
             status=InstallmentCharge.STATUS_REFUNDED
         )
         if not claimed:
@@ -473,7 +505,15 @@ def _refund_installments(kind: str, ticket, connect_id: str, tenant) -> RefundRe
         except stripe.error.InvalidRequestError as exc:
             if getattr(exc, "code", "") != "charge_already_refunded":
                 failed = True
-        except Exception:  # noqa: BLE001 — сбой доли не должен оставить ложное «возвращено»
+        except Exception as exc:  # noqa: BLE001 — сбой доли не должен оставить ложное «возвращено»
+            refused = (
+                stripe.error.CardError,
+                stripe.error.PermissionError,
+                stripe.error.AuthenticationError,
+            )
+            if resumed and not isinstance(exc, refused):
+                logger.warning("refund uncertain: %s %s installment", kind, ticket.pk)
+                return RefundResult.UNCERTAIN
             failed = True
         if failed:
             InstallmentCharge.objects.filter(
@@ -491,6 +531,7 @@ def _refund_installments(kind: str, ticket, connect_id: str, tenant) -> RefundRe
     ticket.refresh_from_db(fields=["payment_state"])
     if failed:
         return RefundResult.FAILED
+    plan.charges.filter(interrupted).update(last_error="")
     if plan.charges.filter(status=paid, stripe_payment_intent="").exists():
         # Оплаченная доля без платежа Stripe (отмечена вручную) — автоматически не
         # вернуть: владелец возвращает сам (ревью: раньше выходило молчаливое NONE).

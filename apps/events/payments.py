@@ -129,14 +129,18 @@ def create_installment_plan(
             payment_intent=payment_intent,
             customer_id=customer_id,
             payment_method_id=payment_method_id,
+            tenant=tenant,
         )
-        if answered_without_mandate and plan is not None and not installments.has_mandate(plan):
+        from apps.core import payment_holds
+
+        pending = payment_holds.late_refund_pending("ticket", ticket)
+        # билет отменён, доля вернётся — «собирайте доли вручную» владельцу не пишем
+        if answered_without_mandate and not pending and not installments.has_mandate(plan):
             _mark_no_mandate_safely(plan, tenant_schema)
         # SEC (ревью волны 1): первая доля пришла на уже отменённый билет (отменили, пока
         # была открыта вкладка оплаты) — возвращаем, как у депозитов броней.
-        from apps.core import payment_holds
-
-        payment_holds.settle_late_safely("ticket", ticket, newly_paid=not existed)
+        # 34b2: повтор доделывает возврат по отметке `LATE_CHARGE`.
+        payment_holds.settle_late_safely("ticket", ticket, newly_paid=not existed or pending)
     return True
 
 

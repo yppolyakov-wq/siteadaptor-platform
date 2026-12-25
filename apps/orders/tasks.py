@@ -488,6 +488,10 @@ def retry_late_refunds(now=None) -> int:
     except Exception:  # noqa: BLE001
         logger.exception("refund-retry %s: повтор вторых платежей упал", schema)
     try:
+        done += payment_holds.retry_late_payments(now)  # 34b2: записи, номера, билеты
+    except Exception:  # noqa: BLE001
+        logger.exception("refund-retry %s: повтор поздних оплат упал", schema)
+    try:
         due = _late_refunds_due(now, tenant)
     except Exception:  # noqa: BLE001 — битые настройки статусов не роняют beat
         logger.exception("refund-retry %s: отбор заказов упал", schema)

@@ -459,7 +459,12 @@ def refund_open(kind: str, obj, tenant=None) -> bool:
     other_rows = folio.open_card_rows(kind, obj, exclude_intent=main)
     if cancelled_unrefunded(lambda: paid or other_rows.exists()):
         return True
-    return other_rows.filter(source=EXTRA_SOURCE).exists()
+    if other_rows.filter(source=EXTRA_SOURCE).exists():
+        return True
+    # 34b2: поздняя оплата помечена «вернуть», а Stripe ещё не подтвердил (письма могло не быть)
+    return status in status_registry.cancelled_statuses_for(kind, tenant) and late_refund_pending(
+        kind, obj
+    )
 
 
 def deposit_target(obj) -> str:
@@ -640,7 +645,7 @@ def mark_deal_paid(
     2026-11-24: и у неотменённой) — строкой книги на `amount_cents` и назад только он
     (`settle_extra_payment`); главный intent не перезаписывается, у номера с «nicht
     erstatten» главный остаётся у бизнеса."""
-    from django_tenants.utils import schema_context
+    from django_tenants.utils import get_tenant_model, schema_context
 
     from apps.core import folio
     from apps.core.fsm import IllegalTransition
@@ -648,7 +653,10 @@ def mark_deal_paid(
     if not tenant_schema or not deal_id:
         return False
     model = transactions.model_for(kind)
+    # свои статусы отмены бизнеса (SM-3) под schema_context не видны — тенант заранее
+    tenant = get_tenant_model().objects.filter(schema_name=tenant_schema).first()
     with schema_context(tenant_schema):
+        cancelled = status_registry.cancelled_statuses_for(kind, tenant)
         with transaction.atomic():
             obj = locked_deal(model, deal_id)
             if obj is None:
@@ -659,6 +667,9 @@ def mark_deal_paid(
             # Уже полностью оплаченную (стойка) сделку вебхук не понижает.
             newly = obj.payment_state not in (state, model.PAYMENT_PAID, model.PAYMENT_REFUNDED)
             extra = is_extra_payment(kind, obj, payment_intent, newly_paid=newly)
+            # 34b2: деньги пришли к уже отменённой сделке. Решение — здесь, под блокировкой, и
+            # записывается вместе с «оплачено»: процесс убит до возврата — его доделает повтор.
+            late = newly and obj.status in cancelled
             if newly:
                 obj.payment_state = state
                 fields.append("payment_state")
@@ -682,12 +693,13 @@ def mark_deal_paid(
                 # KA-12 B2-3: платёж в фолио ДО записи состояния (opening легаси);
                 # новый intent пишется и у уже «оплаченной» сделки (поздний вебхук
                 # после кассы) — иначе онлайн-деньги выпали бы из книги.
-                folio.record_online(kind, obj, intent=payment_intent)
+                source = LATE_SOURCE if late else "webhook"
+                folio.record_online(kind, obj, intent=payment_intent, source=source)
             if fields:
                 fields.append("updated_at")
                 obj.save(update_fields=fields)
         # ревью H3: возвраты, FSM и синк предоплаты — после блокировки строки
-        settle_late_safely(kind, obj, newly_paid="payment_state" in fields)
+        settle_late_safely(kind, obj, newly_paid=late or late_refund_pending(kind, obj))
         if extra:
             settle_extra_safely(kind, obj, intent=payment_intent)
         # FB-33 25e/25f: адрес плательщика — в пустой адрес клиента; письма, не ушедшие без
@@ -791,6 +803,12 @@ EXTRA_FLAGGED_KINDS = ("order",)
 #: FB-33 D4a: `DealPayment.source` строки второго платежа, записанной новым путём. Повтор
 #: возврата трогает только их: прежние двойные оплаты задним числом не возвращаем.
 EXTRA_SOURCE = "extra"
+#: 34b2: `source` строки поздней оплаты — деньги пришли к уже отменённой сделке и должны уйти
+#: назад. Ставится той же транзакцией, что «оплачено»; строка с открытым остатком — возврат не
+#: подтверждён. «Nicht erstatten» владельца (KA-D3) — оплата ДО отмены, такой отметки у неё нет.
+LATE_SOURCE = "late"
+#: То же у рассрочки (в книге её долей нет): `last_error` первой доли, до подтверждения Stripe.
+LATE_CHARGE = "late-refund"
 #: Повтор возврата второго платежа: попыток, срок после платежа, строк за проход, просмотр.
 EXTRA_RETRY_MAX = 4
 EXTRA_RETRY_DAYS = 3
@@ -956,14 +974,131 @@ def settle_extra_payment(kind: str, obj, *, intent: str):
     return result
 
 
+def late_rows(kind: str, obj=None):
+    """34b2: строки поздней оплаты, возврат которых Stripe ещё не подтвердил. Частичный возврат
+    владельца — его решение: такую строку автоматически не трогаем."""
+    from apps.core import folio
+
+    return folio.open_card_rows(kind, obj).filter(source=LATE_SOURCE, refunded_cents=0)
+
+
+def late_charges():
+    """34b2: первые доли рассрочки, оплаченные к отменённому билету, — возврат не подтверждён."""
+    from apps.events.models import InstallmentCharge
+
+    return InstallmentCharge.objects.filter(sequence=1, last_error=LATE_CHARGE).exclude(
+        stripe_payment_intent=""
+    )
+
+
+def late_refund_pending(kind: str, obj) -> bool:
+    """34b2: поздняя оплата сделки помечена «вернуть», а возврат не подтверждён. Бизнес оставил
+    деньги себе (запись «{id}:retained», «nicht erstatten») — его решение, возвращать нечего."""
+    from apps.finance.models import RevenueEntry
+
+    pending = late_rows(kind, obj).exists() or (
+        kind == "ticket" and late_charges().filter(plan__ticket_id=obj.pk).exists()
+    )
+    return (
+        pending
+        and not RevenueEntry.objects.filter(source=kind, source_ref=f"{obj.pk}:retained").exists()
+    )
+
+
+def _late_candidates(now) -> list[tuple]:
+    """(вид, id сделки, платёж) — поздние оплаты без подтверждённого возврата: свежие
+    (`EXTRA_RETRY_DAYS`), но не моложе `EXTRA_RETRY_MIN_AGE` — возврат вебхука ещё может идти."""
+    from django.db.models import F
+
+    from apps.core.models import DealPayment
+
+    window = {
+        "created_at__gte": now - timedelta(days=EXTRA_RETRY_DAYS),
+        "created_at__lte": now - EXTRA_RETRY_MIN_AGE,
+    }
+    rows = (
+        DealPayment.objects.filter(
+            source=LATE_SOURCE, refunded_cents=0, amount_cents__gt=F("refunded_cents"), **window
+        )
+        .exclude(stripe_payment_intent="")
+        .order_by("-created_at")
+        .values_list("deal_kind", "deal_id", "stripe_payment_intent")[:EXTRA_SCAN_MAX]
+    )
+    charges = (
+        late_charges()
+        .filter(**window)
+        .order_by("-created_at")
+        .values_list("plan__ticket_id", "stripe_payment_intent")[:EXTRA_SCAN_MAX]
+    )
+    return list(rows) + [("ticket", pk, intent) for pk, intent in charges]
+
+
+def retry_late_payments(now=None) -> int:
+    """34b2: довести до конца возврат поздней оплаты (процесс убит, Stripe не ответил или
+    отказал) — все виды, текущая схема. Счётчик и пауза — как у второго платежа; исчерпано или
+    счётчик недоступен — письмо владельцу, одно на платёж. Заказ «отменён · оплачен» повторяет
+    `orders.tasks.retry_late_refunds`; здесь — его прерванный возврат («возвращено» записано, а
+    Stripe не подтвердил). → сколько подтверждено."""
+    from django_tenants.utils import get_tenant_model
+
+    from apps.core import refunds
+
+    now = now or timezone.now()
+    schema = connection.schema_name
+    candidates = _late_candidates(now)
+    if not candidates:
+        return 0
+    tenant = get_tenant_model().objects.filter(schema_name=schema).first()
+    done = tried = 0
+    for kind, deal_id, intent in candidates:
+        if tried >= EXTRA_RETRY_BATCH:
+            break
+        obj = transactions.model_for(kind).objects.filter(pk=deal_id).first()
+        if (
+            obj is None
+            or obj.status not in status_registry.cancelled_statuses_for(kind, tenant)
+            or (kind == "order" and obj.payment_state != type(obj).PAYMENT_REFUNDED)
+            or not late_refund_pending(kind, obj)
+        ):
+            continue
+        state = _extra_retry_state(schema, kind, deal_id, intent, now)
+        if state == RETRY_WAIT:
+            continue
+        if state == RETRY_EXHAUSTED and _exhausted_mailed(schema, kind, deal_id, intent):
+            continue
+        if state != RETRY_DUE:
+            sent = refunds._notify_owner_failed(
+                kind,
+                obj,
+                tenant,
+                once="late-" + refunds.duplicate_key(kind, obj.pk, intent),
+                uncertain=True,
+            )
+            if sent and state == RETRY_EXHAUSTED:
+                _mark_mailed(schema, kind, deal_id, intent)
+            continue
+        tried += 1
+        try:
+            settle_late_payment(kind, obj, newly_paid=True)
+        except Exception:  # noqa: BLE001 — одна сделка не роняет проход
+            logger.exception("late-refund-retry %s: %s %s — сбой", schema, kind, deal_id)
+            continue
+        done += not late_refund_pending(kind, obj)
+    return done
+
+
 def settle_late_payment(kind: str, obj, *, newly_paid: bool) -> None:
     """Оплата пришла, а сделка уже снята (удержание истекло, отменили вручную):
     деньги не должны остаться у бизнеса за отменённую бронь — возвращаем сразу.
     Ошибка Stripe → `refund_payment` откатывает состояние и пишет владельцу.
 
-    `newly_paid` — именно этот вебхук перевёл оплату в «оплачено». Повтор вебхука по
-    уже оплаченной сделке (Stripe повторяет доставку) НЕ возвращает: владелец мог
-    отменить с «nicht erstatten» (KA-D3) — деньги остаются по его решению."""
+    `newly_paid` — именно этот вебхук перевёл оплату в «оплачено», или (34b2) платёж помечен
+    `LATE_SOURCE` и его возврат не подтверждён. Повтор вебхука по уже оплаченной сделке без
+    отметки НЕ возвращает: владелец мог отменить с «nicht erstatten» (KA-D3) — деньги остаются
+    по его решению.
+
+    34b2: «возвращено» записано, а Stripe не подтвердил (процесс убит между захватом и ответом) —
+    `refunds.confirm_claimed`: тот же вопрос тем же ключом."""
     from apps.core import refunds
 
     if not newly_paid:
@@ -977,7 +1112,11 @@ def settle_late_payment(kind: str, obj, *, newly_paid: bool) -> None:
     obj.refresh_from_db(fields=["status"])
     if getattr(obj, "status", "") not in status_registry.cancelled_statuses_for(kind, tenant):
         return
-    result = refunds.refund_payment(kind, obj, tenant)
+    obj.refresh_from_db(fields=["payment_state"])
+    if obj.payment_state == type(obj).PAYMENT_REFUNDED and not refunds._has_installment_plan(obj):
+        result = refunds.confirm_claimed(kind, obj, late_rows(kind, obj), tenant)
+    else:
+        result = refunds.refund_payment(kind, obj, tenant)
     logger.warning("late payment on cancelled %s %s → %s", kind, obj.pk, result)
     if result == refunds.RefundResult.NONE:
         _mail_not_refundable(kind, obj, tenant)

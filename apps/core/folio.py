@@ -145,15 +145,15 @@ def mark_refunded(kind: str, obj, *, intent: str) -> None:
     forget(obj)
 
 
-def has_payment(kind: str, obj, intent: str) -> bool:
-    """FB-33 D4a: платёж Stripe с этим intent уже есть в книге сделки (повтор вебхука)."""
+def has_payment(kind: str, obj, intent: str, *, source: str = "") -> bool:
+    """FB-33 D4a: платёж Stripe с этим intent уже есть в книге сделки (повтор вебхука);
+    `source` — только строка с этой отметкой."""
     from apps.core.models import DealPayment
 
     if not intent:
         return False
-    return DealPayment.objects.filter(
-        deal_kind=kind, deal_id=obj.pk, stripe_payment_intent=intent
-    ).exists()
+    found = DealPayment.objects.filter(deal_kind=kind, deal_id=obj.pk, stripe_payment_intent=intent)
+    return (found.filter(source=source) if source else found).exists()
 
 
 def open_card_rows(kind: str, obj=None, *, exclude_intent: str = ""):
@@ -175,8 +175,9 @@ def open_card_rows(kind: str, obj=None, *, exclude_intent: str = ""):
     return qs
 
 
-def record_online(kind: str, obj, *, intent: str = ""):
-    """Вебхук Stripe: записать онлайн-платёж (депозит или всё — как `_online_paid`)."""
+def record_online(kind: str, obj, *, intent: str = "", source: str = "webhook"):
+    """Вебхук Stripe: записать онлайн-платёж (депозит или всё — как `_online_paid`).
+    `source` — `payment_holds.LATE_SOURCE` у платежа, который надо вернуть (34b2)."""
     if kind not in FOLIO_KINDS:
         return None
     from apps.core import money_contract
@@ -190,7 +191,7 @@ def record_online(kind: str, obj, *, intent: str = ""):
         amount_cents=int((online * 100).to_integral_value()),
         purpose=purpose,
         method="stripe",
-        source="webhook",
+        source=source,
         intent=intent,
     )
 
