@@ -226,13 +226,14 @@ def _notice_wanted(tenant, now) -> bool:
     return row is None or gave_up(row, now)
 
 
-def remind_unpaid(now=None) -> int:
+def remind_unpaid(now=None, *, queued=None) -> int:
     """34b4: суточный проход писем о неоплате — второе письмо и то, что не ушло сразу.
 
     Перед письмом спрашиваем Stripe: платит (событие потерялось) — `sync` вернёт статус, письма нет;
-    не ответил — завтра; «сам отменил», записанный до 34b4 просроченным, — разберёт `sync`."""
+    не ответил — завтра; «сам отменил», записанный до 34b4 просроченным, — разберёт `sync`.
+    `queued` — сюда складываем, кому письмо поставлено. → сколько таких."""
     now = now or timezone.now()
-    check, queued = _PaidCheck(), 0
+    check, queued = _PaidCheck(), set() if queued is None else queued
     for tenant in Tenant.objects.filter(
         subscription_status=PAST_DUE, is_active=True, is_demo=False
     ).exclude(owner_email=""):
@@ -241,13 +242,14 @@ def remind_unpaid(now=None) -> int:
                 continue
             if tenant.stripe_customer_id and check.ask(tenant, closes=True) not in _NOT_PAYING:
                 continue
-            queued += queue_unpaid_notice(tenant)
+            if queue_unpaid_notice(tenant):
+                queued.add(tenant.pk)
         except Exception:  # noqa: BLE001 — SM11: один бизнес не останавливает обход
             logger.exception("Подписка %s: письмо о неоплате не поставлено", tenant.schema_name)
-    return queued
+    return len(queued)
 
 
-def check_paid_businesses(now=None) -> dict:
+def check_paid_businesses(now=None, *, queued=frozenset()) -> dict:
     """34b: бизнес числится оплаченным, а срок прошёл — спросить Stripe.
 
     Решение владельца (2026-12-24): подписки нет — только сообщить ему списком, статус не менять;
@@ -262,7 +264,7 @@ def check_paid_businesses(now=None) -> dict:
     ).exclude(schema_name=get_public_schema_name()):
         if check.ask(tenant) in _NOT_PAYING and not _already_reported(_UNCONFIRMED, tenant):
             found.append(tenant)
-    unwarned = _unwarned(now)
+    unwarned = _unwarned(now, queued)
     if (found or unwarned) and _mail_platform(found, unwarned):
         for action, tenants in ((_UNCONFIRMED, found), (_UNWARNED, unwarned)):
             for tenant in tenants:
@@ -276,11 +278,13 @@ def check_paid_businesses(now=None) -> dict:
     return {"unconfirmed": len(found), **({"unwarned": len(unwarned)} if unwarned else {})}
 
 
-def _unwarned(now) -> list:
+def _unwarned(now, queued) -> list:
     found = []
     for tenant in closing.overdue(PAST_DUE, now):
         try:
-            if closing.cannot_be_warned(tenant, now) and not _already_reported(_UNWARNED, tenant):
+            if closing.cannot_be_warned(
+                tenant, now, queued=tenant.pk in queued
+            ) and not _already_reported(_UNWARNED, tenant):
                 found.append(tenant)
         except Exception:  # noqa: BLE001 — SM11: один бизнес не останавливает обход
             logger.exception("Подписка %s: письма о неоплате не прочитаны", tenant.schema_name)
@@ -318,7 +322,8 @@ def _mail_platform(unconfirmed, unwarned) -> bool:
         subjects.append(f"не оплачены, предупредить не удаётся ({len(unwarned)})")
         parts.append(
             "Эти бизнесы не оплатили подписку, и срок закрытия прошёл, но письмо о закрытии не "
-            "уходит: адреса владельца нет или почта его не принимает. Сайты остаются открытыми, "
+            "уходит: адреса владельца нет, почта его не принимает или Stripe не отвечает о подписке "
+            "(подробности — в журнале). Сайты остаются открытыми, "
             "пока письмо не уйдёт. Проверьте адрес или свяжитесь с владельцем иначе.\n\n"
             + rows(unwarned)
         )
@@ -388,12 +393,13 @@ def roll_subscriptions():
     now = timezone.now()
     result = roll_subscription_lifecycle(now)
     result["reminders"] = enqueue_trial_reminders(now)
+    queued = set()
     try:
-        result["unpaid_notices"] = remind_unpaid(now)
+        result["unpaid_notices"] = remind_unpaid(now, queued=queued)
     except Exception:  # noqa: BLE001 — письма не отменяют сделанное проходом
         logger.exception("Письма о неоплате подписки не поставлены")
     try:
-        result.update(check_paid_businesses(now))
+        result.update(check_paid_businesses(now, queued=queued))
     except Exception:  # noqa: BLE001 — сверка не отменяет сделанное проходом
         logger.exception("Сверка оплаченных бизнесов со Stripe не удалась")
     return result

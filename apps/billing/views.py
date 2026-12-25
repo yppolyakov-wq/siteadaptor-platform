@@ -20,7 +20,6 @@ from django.utils.translation import pgettext_lazy
 from django.views.decorators.http import require_POST
 
 from . import connect, services, subscription_sync
-from .state_machine import ACTIVE
 
 logger = logging.getLogger(__name__)
 
@@ -51,10 +50,13 @@ def _stripe_failed(request, exc):
             type(exc).__name__,
             getattr(exc, "code", None) or "-",
         )
-    messages.error(
-        request,
-        _("Stripe antwortet gerade nicht. Bitte versuchen Sie es in ein paar Minuten noch einmal."),
-    )
+    if getattr(exc, "answered", False):  # Stripe ответил, но платить негде: повтор не поможет
+        text = _("Die Zahlung lässt sich gerade nicht öffnen. Bitte schreiben Sie uns.")
+    else:
+        text = _(
+            "Stripe antwortet gerade nicht. Bitte versuchen Sie es in ein paar Minuten noch einmal."
+        )
+    messages.error(request, text)
     return redirect("billing")
 
 
@@ -88,7 +90,8 @@ def _already_paying(request):
     tenant = request.tenant
     subscription_sync.sync(tenant)
     tenant.refresh_from_db(fields=["subscription_status", "is_active"])
-    if tenant.subscription_status == ACTIVE and tenant.is_active:
+    if tenant.is_active:
+        # пробный: событие об оплате ещё в пути — статус поставит оно
         messages.success(request, _("Ihr Abo ist bezahlt. Sie müssen nichts weiter tun."))
     else:
         logger.error("billing: tenant=%s pays at Stripe but stays closed", tenant.pk)

@@ -5,6 +5,7 @@ middleware; здесь добавляем число оставшихся дне
 """
 
 from django.utils import timezone
+from django.utils.functional import SimpleLazyObject
 
 from . import closing
 from .state_machine import GATED_STATUSES, TRIAL
@@ -58,5 +59,8 @@ def subscription(request):
         "trial_days_left": trial_days_left,
         "show_trial_notice": show_trial_notice,
         # 34b4: не оплачена или отменена — плашка с днём закрытия (`tenant/_subscription_closing.html`)
-        "subscription_closing": closing.banner(tenant) if tenant is not None else None,
+        "subscription_closing": (
+            # лениво: за неоплату читаем отправленное письмо, а процессор работает и на витрине
+            SimpleLazyObject(lambda: closing.banner(tenant)) if tenant is not None else None
+        ),
     }

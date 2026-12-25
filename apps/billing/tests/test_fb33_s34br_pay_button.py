@@ -90,6 +90,17 @@ def test_paid_but_closed_business_is_told_to_write_to_us(monkeypatch, clock, pla
     assert [r for r in caplog.records if r.levelname == "ERROR" and str(tenant.pk) in r.message]
 
 
+@pytest.mark.parametrize("status", [TRIAL, TRIAL_EXPIRED])
+def test_second_press_before_the_payment_event_arrived(
+    monkeypatch, clock, platform, caplog, status
+):
+    """Оплатил на пробном сроке, вебхук в пути, нажал ещё раз: не вторая подписка и не «отключён»."""
+    patch_subscriptions(monkeypatch, cus_x=[sub("active", end=clock.renewal + DAY * 30)])
+    _url, [note] = _press(_tenant(status))
+    assert platform == [] and "abgeschaltet" not in note
+    assert not [r for r in caplog.records if r.levelname == "ERROR"]
+
+
 def test_subscription_of_another_stripe_customer_is_found(monkeypatch, clock, platform):
     """Платил другим клиентом Stripe — портал открывается на него."""
     tenant = _tenant(PAST_DUE)
@@ -124,6 +135,13 @@ def test_unknown_stripe_status_opens_nothing(monkeypatch, clock, platform):
     patch_subscriptions(monkeypatch, cus_x=[sub("new_status")])
     url, notes = _press(_tenant(PAST_DUE))
     assert url == "/dashboard/billing/" and len(notes) == 1 and platform == []
+
+
+def test_customer_unknown_to_stripe_is_told_to_write_to_us(monkeypatch, clock, platform):
+    """«Попробуйте позже» здесь не поможет никогда."""
+    patch_subscriptions(monkeypatch).missing = {"cus_x"}
+    url, [note] = _press(_tenant(PAST_DUE))
+    assert url == "/dashboard/billing/" and "schreiben" in note and platform == []
 
 
 def test_portal_needs_no_price(monkeypatch, clock, platform, settings):

@@ -41,6 +41,7 @@ S34_MSGIDS = (
     "Stripe antwortet gerade nicht. Bitte versuchen Sie es in ein paar Minuten noch einmal.",
     "Ihr Abo ist bezahlt. Sie müssen nichts weiter tun.",
     "Ihr Abo ist bezahlt, aber Ihre Website ist noch abgeschaltet. Bitte schreiben Sie uns.",
+    "Die Zahlung lässt sich gerade nicht öffnen. Bitte schreiben Sie uns.",
 )
 PLURALS = {
     LAGS: "Bei %(n)s Artikeln wurde der deutsche Text geändert, die Übersetzungen sind noch die alten.",

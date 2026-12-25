@@ -199,3 +199,14 @@ def test_three_days_count_from_the_sending(monkeypatch, clock):
     assert closing.closes_at(tenant) == now + DAY * 3
     Notification.objects.filter(pk=row.pk).update(sent_at=now - timedelta(days=9))
     assert closing.closes_at(tenant) == clock.renewal + DAY * 14
+
+
+def test_platform_owner_hears_when_stripe_does_not_know_the_customer(monkeypatch, clock, night):
+    """Письмо ни разу не поставлено (Stripe: «нет такого клиента») — бизнес открыт, но не молча."""
+    tenant = _overdue(monkeypatch, clock, name="Hof Nord")
+    patch_subscriptions(monkeypatch).missing = {"cus_x"}
+    for n in range(3):
+        night(n)
+    assert _state(tenant)[0] == PAST_DUE and not _to("chef@example.de")
+    [letter] = _to(PLATFORM)
+    assert "Hof Nord" in letter.body

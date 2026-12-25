@@ -274,7 +274,7 @@ def payable_customer(tenant) -> tuple[str, str]:
         return UNPAID, ""
     verdict, subs = _ask(tenant.pk, tenant.stripe_customer_id, "", deleted=False)
     if verdict == HELD:
-        raise SyncRetry
+        raise SyncRefused
     for statuses in (_LIVE, _OVERDUE, _WAITING):
         for row in subs:
             if row.get("status") in statuses:

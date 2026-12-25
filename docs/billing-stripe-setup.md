@@ -120,7 +120,14 @@ STRIPE_WEBHOOK_SECRET=whsec_...
   бизнесу пишем мы (34b4, ниже); «Send emails when card payments fail» в Stripe (там же, Emails) оставить выключенным — иначе
   бизнес получит два разных письма об одном.
 - **Письма о неоплате (FB-33 34b4):** одно сразу и одно за 3 дня до закрытия, на `owner_email`, языком бизнеса; в кабинете — плашка с
-  тем же днём (`apps/billing/closing.py`). Не ушло — журнал, ERROR «not delivered»; суточный проход пробует снова.
+  тем же днём (`apps/billing/closing.py`). Не ушло — журнал, ERROR «not delivered»; суточный проход пробует снова,
+  на нынешний адрес и с новым днём.
+- **Без письма не закрываем (FB-33 34-BR):** бизнес закрывается за неоплату, только когда почта приняла письмо с днём закрытия, и не раньше 3 дней после.
+  Не уходит или адреса нет — сайт открыт, а вам — письмо (один раз на случай; журнал — `subscription.unwarned`).
+- **Кнопка «Jetzt bezahlen» / «Neues Abo starten» (FB-33 34-BR):** спрашивает Stripe: подписка не закрыта (`past_due`, `unpaid`, `incomplete`, `paused`) → портал; все
+  закончились → новая. В портале должны быть включены счета и смена карты. **Включить:** Settings → Checkout and Payment Links → «Limit customers to one
+  subscription» (`docs.stripe.com/payments/checkout/limit-subscriptions`) — иначе две заранее открытые вкладки оплаты дадут две подписки.
+  **При переходе на live** очистить тестовые `cus_…` у бизнесов (`Tenant.stripe_customer_id`): live-ключ их не знает, и заплатить будет нельзя.
 - **Бизнес отменил подписку сам (FB-33 34b4):** статус `canceled`, сайт открыт `BILLING_CANCELED_GRACE_DAYS` (7) дней после оплаченного
   срока, без писем. «Сам» — это `cancellation_details.reason = cancellation_requested`: **и ваша отмена в Dashboard тоже** (Stripe их не
   различает). Отмена самим Stripe после неудачных списаний (`payment_failed`) — неоплата, 14 дней.

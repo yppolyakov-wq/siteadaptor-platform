@@ -89,8 +89,9 @@ def overdue(status: str, now):
     )
 
 
-def cannot_be_warned(tenant, now) -> bool:
-    """Отсрочка вышла, а предупредить не удаётся: адреса нет или письмо не уходит дольше суток."""
+def cannot_be_warned(tenant, now, *, queued=False) -> bool:
+    """Отсрочка вышла, а предупредить не удаётся: адреса нет, письмо не уходит дольше суток или его и
+    не поставить (Stripe не знает клиента, очередь лежит). `queued` — поставлено в этот проход."""
     from django_tenants.utils import schema_context
 
     if not _is_open(tenant) or warned_at(tenant) is not None:
@@ -98,7 +99,8 @@ def cannot_be_warned(tenant, now) -> bool:
     if not tenant.owner_email:
         return True
     with schema_context(tenant.schema_name):
-        return notices(tenant).filter(created_at__lte=now - UNSENT_AFTER).exists()
+        since = notices(tenant).order_by("created_at").values_list("created_at", flat=True).first()
+    return since <= now - UNSENT_AFTER if since else not queued
 
 
 def _is_open(tenant) -> bool:

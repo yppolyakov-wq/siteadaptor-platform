@@ -121,7 +121,7 @@ def gave_up(n, now=None) -> bool:
     сутки вышли, отказ постоянный. 34-BR: и `pending`, чья доставка пропала (процесс убит)."""
     now = now or timezone.now()
     if n.status == PENDING:
-        return n.updated_at < now - STUCK_AFTER
+        return n.sent_at is None and n.updated_at < now - STUCK_AFTER
     return n.status == FAILED and (
         n.attempts >= MAX_ATTEMPTS
         or n.updated_at < now - RETRY_WINDOW

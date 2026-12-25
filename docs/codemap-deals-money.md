@@ -217,7 +217,7 @@
 - `apps/billing/state_machine.py::lock_tenant` (33d3) — строка бизнеса под блокировкой до решения об оплате.
 - `apps/billing/featured_terms.py::pay, set_until, lock, drop, show, move, forget, pause_lost, days_waiting` (34c1, 34c2) — платежи и сроки продвижения листингов: платёж учитывается один раз; нет листинга в портале — дни стоят, вернулся — идут дальше.
 - `apps/billing/subscription_sync.py::sync` (34b) — статус подписки решает ответ Stripe; событие — только повод спросить.
-- `apps/billing/closing.py::closes_at, closes_on, due, banner, notice_key` (34b4) — день закрытия без подписки: по нему закрывает проход, его показывают письма (`apps/billing/tasks.py::send_unpaid_notice`) и плашка `templates/tenant/_subscription_closing.html`.
+- `apps/billing/closing.py::closes_at, closes_on, overdue, banner, notice_key` (34b4) — день закрытия без подписки (за неоплату — не раньше 3 дней после ушедшего письма, 34-BR): по нему закрывает проход, его показывают письма (`apps/billing/tasks.py::send_unpaid_notice`) и плашка `templates/tenant/_subscription_closing.html`.
 - `apps/tenants/admin.py::TenantAdminForm` (33d) — форма бизнеса: пишется только изменённое, встречная правка полей оплаты и модулей — отказ.
 - `apps/core/form_fields.py::SharedFieldsMixin`, `resolve_shared`, `as_shown`, `DATETIME_LOCAL_FMT`, `RELOAD` (33h, 33h2) — поля, которые меняют и продажи: отметка страницы и отказ при встречной правке.
 

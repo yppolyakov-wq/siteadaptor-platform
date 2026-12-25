@@ -42184,3 +42184,7 @@ msgstr "Ihr Abo ist bezahlt. Sie müssen nichts weiter tun."
 #. FB-33 стопка 34 — 34-BR, кнопка оплаты: оплачено, но сайт закрыт
 msgid "Ihr Abo ist bezahlt, aber Ihre Website ist noch abgeschaltet. Bitte schreiben Sie uns."
 msgstr "Ihr Abo ist bezahlt, aber Ihre Website ist noch abgeschaltet. Bitte schreiben Sie uns."
+
+#. FB-33 стопка 34 — 34-BR, кнопка оплаты: платить негде
+msgid "Die Zahlung lässt sich gerade nicht öffnen. Bitte schreiben Sie uns."
+msgstr "Die Zahlung lässt sich gerade nicht öffnen. Bitte schreiben Sie uns."

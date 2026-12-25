@@ -104,6 +104,8 @@ metadata:
 
 ## Грабли
 Stripe и вебхуки:
+- «Заплатить за подписку» ведёт туда, куда скажет Stripe (`subscription_sync.payable_customer`): портал закончившуюся не
+  возобновит, а новая рядом с просроченной — двойное списание; закрывать — только по `closing.closes_at` · посл. 2026-12-25.
 - Мандат рассрочки — одно правило `installments.has_mandate` (customer И pm) для прохода, писателя и
   показа; плашка «вручную» — только по отметке `plan.no_mandate`; окончательный отказ Stripe — только
   `InvalidRequestError` c `code=resource_missing`; дочитанный intent сверять с билетом и `succeeded`; «повтор» — только для
