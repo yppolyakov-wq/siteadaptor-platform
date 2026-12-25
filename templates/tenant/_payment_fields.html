@@ -149,7 +149,6 @@
   {% comment %}FB-34.D3: подарочная упаковка — свой сентинел sec_gift_wrap (один ключ site_config).{% endcomment %}
   <fieldset class="ui-card p-6 space-y-3" data-gift-wrap-settings>
     <legend class="font-semibold mb-1"><span aria-hidden="true">🎁</span> {% trans "Geschenkverpackung" %}</legend>
-    <input type="hidden" name="sec_gift_wrap" value="1">
     <label class="flex min-h-[44px] items-center gap-2 text-sm font-medium">
       <input type="checkbox" name="gift_wrap_on"{% if gift_wrap or gift_wrap_input is not None %} checked{% endif %}>
       {% trans "Im Warenkorb „Als Geschenk einpacken“ anbieten" %}
@@ -158,6 +157,7 @@
     <input name="gift_wrap_price" type="text" inputmode="decimal" value="{% if gift_wrap_input is not None %}{{ gift_wrap_input }}{% elif gift_wrap %}{{ gift_wrap_eur }}{% endif %}" aria-describedby="{% if gift_wrap_input is not None %}gift-wrap-err {% endif %}gift-wrap-hint"{% if gift_wrap_input is not None %} aria-invalid="true"{% endif %} class="ui-input sm:w-1/3"></label>
     {% if gift_wrap_input is not None %}<p id="gift-wrap-err" class="text-sm text-red-700">{% trans "Bitte einen Preis eintragen, z. B. 4,90 – oder 0 für kostenlos." %}</p>{% endif %}
     <p id="gift-wrap-hint" class="text-xs text-gray-500">{% trans "Der Preis enthält die MwSt. Kunden können einen Text für die Karte schreiben; Sie sehen ihn in der Bestellung." %}</p>
+    <input type="hidden" name="sec_gift_wrap" value="1">
   </fieldset>
   {% endif %}
 {% endif %}{% endif %}

@@ -334,3 +334,10 @@ def test_card_text_waits_while_the_field_is_not_on_the_page():
 def test_card_text_has_no_order_changing_marks_or_stretching_gaps():
     raw = "A\u202eB\u2066C\u0085D\ud800E\n\n\n\n \n\nF 👩\u200d👧"
     assert gift_wrap.card_text(raw) == "A B C D E\n\nF 👩\u200d👧"
+
+
+def test_no_hidden_field_right_after_a_card_legend():
+    """`fieldset.ui-card > legend + *` снимает обтекание: скрытое поле первым — и подпись галочки
+    уезжала вправо за край карточки."""
+    html = open("templates/tenant/_payment_fields.html", encoding="utf8").read()
+    assert not re.search(r'</legend>\s*<input type="hidden"', html)
