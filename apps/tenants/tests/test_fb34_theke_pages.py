@@ -67,7 +67,7 @@ def test_home_starts_with_day_and_time():
     _bread()
     _r, html = _get(public_views.storefront_home, _tenant())
     assert "data-tk-pick" in html and 'action="/warenkorb/zeit/"' in html
-    assert "data-tk-row" in html and "data-tk-bag" in html
+    assert "data-tk-row>" in html and "data-tk-bag" in html
     assert 'aria-pressed="true"' not in html.split("data-tk-pick", 1)[1].split("</form>")[0]
 
 
@@ -96,7 +96,7 @@ def test_other_designs_do_not_render_theke(look):
 def test_shop_without_slots_still_sells():
     _bread()
     _r, html = _get(public_views.storefront_home, _tenant(slots=None))
-    assert "data-tk-pick" not in html and "data-tk-row" in html and "data-tk-bag" in html
+    assert "data-tk-pick" not in html and "data-tk-row>" in html and "data-tk-bag" in html
 
 
 def test_not_baked_that_day_is_grey_and_names_the_next_day():
@@ -127,7 +127,7 @@ def test_listing_groups_and_shows_what_the_law_wants():
 def test_search_and_filter_fall_back_to_the_normal_listing(query):
     _bread()
     _r, html = _get(public_views.product_list, _tenant(), "/sortiment/" + query)
-    assert "data-tk-row" not in html and "data-listing-root" in html
+    assert "data-tk-row>" not in html and "data-listing-root" in html
 
 
 def test_category_page_shows_only_its_own_goods():

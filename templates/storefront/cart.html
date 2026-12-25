@@ -13,7 +13,7 @@
   <div class="mb-4 rounded-lg bg-amber-50 text-amber-900 px-4 py-2 text-sm font-medium"><span aria-hidden="true">🪑</span> {% trans "Order for table" %} {{ storefront_table }}</div>
 {% endif %}
 
-{% if messages %}
+{% if messages and not theke %}
   {% for m in messages %}
     <div role="{% if m.tags == 'error' %}alert{% else %}status{% endif %}" class="mb-3 rounded-lg px-4 py-2 text-sm {% if m.tags == 'error' %}bg-red-50 text-red-700{% else %}bg-green-50 text-green-800{% endif %}">{{ m }}</div>
   {% endfor %}
@@ -177,7 +177,7 @@
       {% else %}
       {# E-2/§312j BGB: кнопка заказа обязана явно называть платёжную обязанность. #}
       <button type="submit" form="checkout-form" class="w-full text-white rounded-lg px-4 py-3 font-semibold shadow-sm" style="background: var(--accent);">{% trans "Zahlungspflichtig bestellen" %}</button>
-      <p class="text-xs text-gray-600 text-center"><span aria-hidden="true">🔒</span> {% trans "Secure order — your data stays private." %}</p>{% if theke %}<p class="tk-mute text-sm text-center">{% trans "Kein Konto nötig." %}{% if request.tenant.contact_phone %} {% blocktrans with tel=request.tenant.contact_phone %}Etwas ändern? Rufen Sie an: {{ tel }}.{% endblocktrans %}{% endif %}</p>{% endif %}
+      <p class="text-xs text-gray-600 text-center"><span aria-hidden="true">🔒</span> {% trans "Secure order — your data stays private." %}</p>{% if theke %}<p class="tk-mute text-sm text-center">{% trans "Kein Konto nötig." %}{% if request.tenant.public_phone %} {% blocktrans with tel=request.tenant.public_phone %}Etwas ändern? Rufen Sie an: {{ tel }}.{% endblocktrans %}{% endif %}</p>{% endif %}
       {% endif %}
       {% if delivery_enabled and not storefront_table %}
         <script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>

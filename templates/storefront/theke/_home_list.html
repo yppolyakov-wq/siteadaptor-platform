@@ -6,4 +6,4 @@
   <div class="tk-two">{% for p in tk_rows %}{% include "storefront/theke/_row.html" %}{% endfor %}</div>
   {% if tk_order %}<div class="tk-wide">{% include "storefront/theke/_bag.html" %}</div>{% endif %}
   <p class="mt-6"><a href="{% url 'storefront-products' %}" class="tk-link">{% trans "Zum ganzen Sortiment" %}</a></p>
-</section>{% if tk_order %}{% include "storefront/theke/_phone_bar.html" %}{% include "storefront/theke/_script.html" %}{% endif %}
+</section>{% if tk_order %}{% include "storefront/theke/_phone_bar.html" %}{% endif %}

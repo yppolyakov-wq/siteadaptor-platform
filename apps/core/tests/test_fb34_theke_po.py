@@ -57,6 +57,15 @@ MSGIDS = (
     "Etwas ändern?",
     "Kurz anrufen:",
     "Ihre Abholnummer",
+    # 34.26 — меню, отказы, сборка
+    "Hier ist gerade nichts.",
+    "Mehr ansehen",
+    "Uhrzeit aufgehoben. Bitte neu wählen.",
+    "%(day)s, %(t)s Uhr ist nicht mehr frei. Bitte neu wählen.",
+    "Das hat nicht geklappt. Bitte prüfen Sie Ihre Tüte.",
+    "Mehr ist gerade nicht da.",
+    "Diese Zeit ist nicht mehr frei. Bitte wählen Sie eine andere.",
+    "Tag und Uhrzeit → Theke → Tüte",
 )
 
 

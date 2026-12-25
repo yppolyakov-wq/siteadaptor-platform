@@ -18,6 +18,8 @@ TIMES_SHOWN = 8
 #: строк в разделе и всего на странице; дальше — ссылка на раздел
 SECTION_ROWS = 24
 PAGE_ROWS = 240
+#: столько товаров раздела видно в панели меню
+MENU_ROWS = 6
 
 
 def is_on(cfg) -> bool:
@@ -25,9 +27,12 @@ def is_on(cfg) -> bool:
 
 
 def _cart(request) -> dict:
+    """Корзина запроса — один раз: её читают и страница, и фишки шапки."""
     from apps.orders import public_views
 
-    return public_views.cart_sum(request)
+    if not hasattr(request, "_tk_cart"):
+        request._tk_cart = public_views.cart_sum(request)
+    return request._tk_cart
 
 
 def _days(request, summed, chosen, *, every=False) -> list[dict]:
@@ -76,6 +81,11 @@ def _days(request, summed, chosen, *, every=False) -> list[dict]:
     return out
 
 
+def _free(days) -> bool:
+    """Стоит ли выбранное время в сетке и есть ли в нём место."""
+    return any(t["chosen"] and not t["full"] for d in days for t in (*d["times"], *d["later"]))
+
+
 def _base(request) -> dict:
     """Общее для страниц: выбор дня, пакет, день показа."""
     from apps.core.storefront_state import orders_active
@@ -90,10 +100,16 @@ def _base(request) -> dict:
     ctx = bag.context(request, summed)
     slot = ctx["bag_slot"]
     days = _days(request, summed, slot)
+    # время заняли, оно прошло или торту нужно дольше — не выдаём его за выбранное
+    lost = slot if slot and not _free(days) else None
+    if lost:
+        slot = ctx["bag_slot"] = None
+    request._tk_slot = slot
     first = next((d["date"] for d in days if d["chosen"]), today)
     return {
         **ctx,
         "tk_order": True,
+        "tk_lost": lost,
         "tk_days": days,
         "tk_today": today,
         "tk_day": slot.date() if slot else first,
@@ -122,6 +138,34 @@ def home(request, site, products) -> dict:
     hero = any(s.get("key") == "hero" and s.get("enabled") for s in site.get("sections") or [])
     # приветственный экран выключен — день и час выбирают над списком
     return {**base, "theke": True, "tk_when": not hero, "tk_rows": _mark(list(products), base)}
+
+
+def head(request, count: int) -> dict:
+    """Фишки шапки: выбранное время и сумма пакета. Пустая корзина — без единого запроса."""
+    from apps.orders import bag, pickup_choice
+
+    # страница уже сверила время с сеткой — в шапке то же, что на ней
+    slot = request._tk_slot if hasattr(request, "_tk_slot") else pickup_choice.current(request)
+    out = {"slot": slot, "count": 0, "total": ""}
+    if count:
+        ctx = bag.context(request, _cart(request))
+        out.update(count=ctx["bag_count"], total=ctx["bag_total_text"])
+    return out
+
+
+def menu(request, category) -> dict:
+    """Раздел в панели меню: первые товары раздела на выбранный день."""
+    from apps.promotions.price_layer import attach_promos
+
+    found = _found(category, MENU_ROWS + 1)
+    base = _base(request)
+    attach_promos(found)
+    return {
+        **base,
+        "category": category,
+        "tk_rows": _mark(found[:MENU_ROWS], base),
+        "tk_more": len(found) > MENU_ROWS,
+    }
 
 
 def product(request, cfg, item, related) -> dict:
@@ -157,19 +201,54 @@ def checkout(request, cfg, summed, *, two_fields=False, table=False, kept=None) 
     out = {"theke": True, "tk_today": timezone.localdate()}
     if table:
         return out
-    slot = pickup_choice.current(request)
-    if kept and kept.get("pickup_slot"):
-        slot = pickup_slots.parse(kept["pickup_slot"]) or slot
+    # после отказа решает форма: выбор из сессии вернул бы день, от которого гость ушёл
+    sent = pickup_slots.parse(kept.get("pickup_slot")) if kept is not None else None
+    slot = sent if kept is not None else pickup_choice.current(request)
     slot = timezone.localtime(slot) if slot else None
-    out["bag_slot"] = slot
     if not two_fields:
         out["tk_slots"] = _days(request, summed, slot, every=True)
+        out["tk_lost"] = slot if slot and not _free(out["tk_slots"]) else None
+        slot = request._tk_slot = None if out["tk_lost"] else slot
+        out["bag_slot"] = slot
     elif slot and kept is None:
         out["checkout_input"] = {
             "pickup_day": slot.date().isoformat(),
             "pickup_time": slot.strftime("%H:%M"),
         }
     return out
+
+
+def confirmation(order, cfg, tenant) -> dict:
+    """Подтверждение: ждём ли гостя и что говорить об оплате. Стадия — из реестра статусов: после
+    выдачи и после отмены «Bis Samstag!» и просьба заплатить были бы неправдой."""
+    if not is_on(cfg):
+        return {}
+    from apps.core.status_registry import stage_of
+
+    stage = stage_of("order", order.status, tenant)
+    is_open = stage in ("intake", "in_progress")
+    by_transfer = order.payment_method in ("invoice", "vorkasse", "stripe")
+    return {
+        "theke": True,
+        "tk_open": is_open,
+        "tk_done": stage == "done",
+        "tk_pay": is_open or order.payment_state == "paid" or (stage == "done" and by_transfer),
+    }
+
+
+def _found(category, limit) -> list:
+    """Товары раздела с подразделами (None — всего каталога) в порядке разделов."""
+    from .facets import branch_ids
+    from .models import Product
+
+    items = Product.objects.filter(is_active=True).select_related("category")
+    if category is not None:
+        items = items.filter(category_id__in=branch_ids(category.slug))
+    return list(
+        items.order_by(
+            F("category__sort_order").asc(nulls_last=True), "category__slug", "name__de", "pk"
+        )[:limit]
+    )
 
 
 def listing(request, cfg, category, *, narrowed: bool) -> dict:
@@ -179,17 +258,7 @@ def listing(request, cfg, category, *, narrowed: bool) -> dict:
         return {}
     from apps.promotions.price_layer import attach_promos
 
-    from .facets import branch_ids
-    from .models import Product
-
-    items = Product.objects.filter(is_active=True).select_related("category")
-    if category is not None:
-        items = items.filter(category_id__in=branch_ids(category.slug))
-    found = list(
-        items.order_by(
-            F("category__sort_order").asc(nulls_last=True), "category__slug", "name__de", "pk"
-        )[: PAGE_ROWS + 1]
-    )
+    found = _found(category, PAGE_ROWS + 1)
     if not found:
         return {}
     base = _base(request)

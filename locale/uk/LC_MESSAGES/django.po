@@ -42567,6 +42567,39 @@ msgstr "Ваш номер для отримання"
 msgid "Was darf es sein?"
 msgstr "Що візьмете?"
 
+#: templates/storefront/theke/_menu_rows.html
+msgid "Hier ist gerade nichts."
+msgstr "Зараз тут порожньо."
+
+#: templates/storefront/theke/_menu_rows.html
+msgid "Mehr ansehen"
+msgstr "Показати ще"
+
+#: templates/storefront/theke/_slot_tiles.html
+msgid "Uhrzeit aufgehoben. Bitte neu wählen."
+msgstr "Час скинуто. Оберіть знову."
+
+#: templates/storefront/theke/_slot_tiles.html
+#, python-format
+msgid "%(day)s, %(t)s Uhr ist nicht mehr frei. Bitte neu wählen."
+msgstr "%(day)s, %(t)s — цей час уже зайнятий. Оберіть знову."
+
+#: templates/storefront/theke/_script.html
+msgid "Das hat nicht geklappt. Bitte prüfen Sie Ihre Tüte."
+msgstr "Не вийшло. Перевірте, що в пакеті."
+
+#: templates/storefront/theke/_script.html
+msgid "Mehr ist gerade nicht da."
+msgstr "Більше зараз немає."
+
+#: apps/orders/public_views.py
+msgid "Diese Zeit ist nicht mehr frei. Bitte wählen Sie eine andere."
+msgstr "Цей час уже зайнятий. Оберіть інший."
+
+#: apps/tenants/sitetemplates.py
+msgid "Tag und Uhrzeit → Theke → Tüte"
+msgstr "День і час → вітрина → пакет"
+
 #. FB-34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-fb34"
 msgstr "fb33-stack-anchor-fb34"

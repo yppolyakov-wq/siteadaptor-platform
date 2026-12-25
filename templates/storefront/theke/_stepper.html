@@ -5,8 +5,8 @@
     <button type="submit" aria-label="{% blocktrans with name=p %}{{ name }}: eins weniger{% endblocktrans %}">−</button>
   </form>
   <a href="{% url 'storefront-cart' %}" data-tk-several aria-label="{% blocktrans with name=p %}{{ name }}: in der Tüte ändern{% endblocktrans %}"{% if not step or step.key %} hidden{% endif %}>−</a>
-  <output data-tk-n{% if not step %} hidden{% endif %}>{{ step.qty|default:0 }}</output>
-  {% if tk_stop %}<span aria-hidden="true" class="tk-gap"></span>{% elif p.has_variants or p.has_modifiers or p.inscription_max %}<a href="{{ p.get_absolute_url }}" data-quick-url="{% url 'storefront-quick-add' p.pk %}" data-tk-plus aria-label="{% blocktrans with name=p %}{{ name }}: auswählen{% endblocktrans %}">+</a>{% else %}<form method="post" action="{% url 'storefront-cart-add' %}" data-tk-form data-tk-more>{% csrf_token %}{% portal_attribution_fields %}
+  <span class="tk-n" data-tk-n{% if not step %} hidden{% endif %}>{{ step.qty|default:0 }}</span>
+  {% if tk_stop %}<span aria-hidden="true" class="tk-gap"></span>{% elif p.has_variants or p.has_modifiers or p.inscription_max %}<a href="{{ p.get_absolute_url }}"{% if not tk_in_menu %} data-quick-url="{% url 'storefront-quick-add' p.pk %}"{% endif %} data-tk-plus aria-label="{% blocktrans with name=p %}{{ name }}: auswählen{% endblocktrans %}">+</a>{% else %}<form method="post" action="{% url 'storefront-cart-add' %}" data-tk-form data-tk-more>{% csrf_token %}{% portal_attribution_fields %}
     <input type="hidden" name="product" value="{{ p.pk }}"><input type="hidden" name="qty" value="1">
     <button type="submit" data-tk-plus aria-label="{% blocktrans with name=p %}{{ name }}: in die Tüte{% endblocktrans %}"{% if step and not step.more %} aria-disabled="true"{% endif %}>+</button>
   </form>{% endif %}

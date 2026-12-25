@@ -857,6 +857,10 @@ def cart_add(request):
     cart[key] = min(cart.get(key, 0) + qty, MAX_QTY)
     request.session[CART_SESSION_KEY] = cart
     _remember_attribution(request)
+    if request.headers.get(
+        "X-Tk-Bag"
+    ):  # «Theke»: новый пакет — тем же ответом, без второго запроса
+        return _bag_response(request)
     return _added_response(request)
 
 
@@ -897,6 +901,10 @@ def cart_add_many(request):
         cart[key] = min(cart.get(key, 0) + 1, MAX_QTY)
     request.session[CART_SESSION_KEY] = cart
     _remember_attribution(request)
+    if request.headers.get(
+        "X-Tk-Bag"
+    ):  # «Theke»: новый пакет — тем же ответом, без второго запроса
+        return _bag_response(request)
     return _added_response(request)
 
 
@@ -949,6 +957,23 @@ def cart_bag(request):
     return _bag_response(request)
 
 
+@require_GET
+def cart_menu(request, slug):
+    """FB-34.26: товары раздела на выбранный день — в панель меню дизайна «Theke»."""
+    from apps.catalog import theke_page
+    from apps.catalog.models import Category
+
+    _require_orders_active(request)
+    if not theke_page.is_on(page_settings.raw_config(request)):
+        raise Http404
+    category = get_object_or_404(Category, slug=slug, is_active=True)
+    response = render(
+        request, "storefront/theke/_menu_rows.html", theke_page.menu(request, category)
+    )
+    response["Cache-Control"] = "private, no-store"
+    return response
+
+
 def _bag_response(request):
     from django.template.loader import render_to_string
 
@@ -986,10 +1011,15 @@ def pickup_choice_set(request):
         )
         done = pickup_choice.remember(request, raw, products)
     if not done:
-        messages.error(request, _("Bitte wählen Sie eine Abholzeit."))
-    return redirect(
-        safe_next(request, request.POST.get("next"), default=reverse("storefront-cart"))
-    )
+        messages.error(
+            request,
+            _("Diese Zeit ist nicht mehr frei. Bitte wählen Sie eine andere.")
+            if pickup_slots.parse(raw)
+            else _("Bitte wählen Sie eine Abholzeit."),
+        )
+    target = safe_next(request, request.POST.get("next"), default=reverse("storefront-cart"))
+    # отказ виден вверху страницы: якорь увёл бы гостя мимо него
+    return redirect(target if done else target.split("#")[0])
 
 
 def _step_up(product, variant, qty) -> int:
@@ -1406,7 +1436,7 @@ def _valid_email(raw) -> bool:
 
 
 #: FB-33 28e: поля корзины, у которых шаблон показывает свою ошибку (`aria-invalid`, текст рядом).
-CHECKOUT_ERR_FIELDS = ("name", "email", "phone", "note")
+CHECKOUT_ERR_FIELDS = ("name", "email", "phone", "note", "pickup_slot")
 
 
 def _keep_checkout_input(request, questions=(), err_fields=()) -> None:
@@ -1612,7 +1642,7 @@ def checkout(request):
     )
     if slot_error:
         messages.error(request, slot_error)
-        return _refused(request, form_questions)
+        return _refused(request, form_questions, ("pickup_slot",))
     if pickup_slot is None and not (tenant.site_config or {}).get("quote_cart"):
         # KA-12 О-3 (корзина-запрос MEN-9 — это Anfrage, она в каникулы работает): в Betriebsferien заказ «как можно скорее» некому выдать; время
         # из сетки — можно (сетка дни закрытия уже исключает).
@@ -1762,7 +1792,7 @@ def checkout(request):
             request,
             _("Dieses Zeitfenster ist gerade voll geworden. Bitte wählen Sie ein anderes."),
         )
-        return _refused(request, form_questions)
+        return _refused(request, form_questions, ("pickup_slot",))
     except PriceChanged as exc:
         if exc.voucher:  # иначе повтор упёрся бы в тот же код
             request.session.pop(PROMO_SESSION_KEY, None)
@@ -1906,7 +1936,9 @@ def order_confirmation(request, code):
         "storefront/order_confirmation.html",
         {
             "order": order,
-            "theke": theke_page.is_on(siteconfig.normalize(page_settings.raw_config(request))),
+            **theke_page.confirmation(
+                order, siteconfig.normalize(page_settings.raw_config(request)), request.tenant
+            ),
             "just_paid": request.GET.get("paid") == "1",
             # FB-33 D4a: кнопка «Jetzt bezahlen» и тексты вместо неё — одно условие.
             "pay_state": order_payments.pay_state(order, getattr(request, "tenant", None)),

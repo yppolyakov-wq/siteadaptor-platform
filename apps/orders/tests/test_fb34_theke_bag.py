@@ -138,9 +138,9 @@ def test_product_with_choice_opens_the_window_instead():
     assert f"/warenkorb/quick/{p.pk}/" in html and 'action="/warenkorb/add/"' not in html
 
 
-def test_prepared_look_is_kept_but_not_offered():
+def test_the_look_is_kept_and_offered():
     clean = siteconfig.normalize({"design": {"look": "theke"}})
     assert clean["design"]["look"] == "theke"
-    assert "theke" not in {f["key"] for f in sitetemplates.looks_for("bakery")}
+    assert "theke" in {f["key"] for f in sitetemplates.looks_for("bakery")}
     assert sitetemplates.look_accent("bakery", "theke") == "#20307a"
     assert sitetemplates.look_accent("bakery", "katalog") != "#20307a"

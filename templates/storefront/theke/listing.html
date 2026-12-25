@@ -18,6 +18,6 @@
   </section>{% endfor %}
   {% if tk_cut %}<p class="mt-6"><a href="?sort=name" class="tk-link">{% trans "Alle Produkte als Liste" %}</a></p>{% endif %}</div>
   {% if tk_order %}<aside class="tk-side">{% include "storefront/theke/_bag.html" %}</aside>{% endif %}
-</div>{% if tk_order %}{% include "storefront/theke/_phone_bar.html" %}{% include "storefront/theke/_script.html" %}{% endif %}{% endblock %}
+</div>{% if tk_order %}{% include "storefront/theke/_phone_bar.html" %}{% endif %}{% endblock %}
 {% block listing_pagination %}{% endblock %}
 {% block listing_empty %}{% endblock %}

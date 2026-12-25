@@ -952,6 +952,7 @@ FB-33 стопка 20 (после выката, 2026-12-05):
 - `apps/orders/offers.py` — Sofort-Angebot (LS-3)
 - `apps/orders/pickup_slots.py` — окна и ёмкость самовывоза.
 - `apps/orders/pickup_choice.py` — день и час, выбранные до товара (сессия, пишет только POST); `apps/catalog/day_range.py` — «есть в этот день», «wieder am …» (FB-34.20).
+- `apps/catalog/theke_page.py` — всё, что дизайн «Theke» (`look="theke"`) кладёт на страницы: главная, витрина, товар, корзина, подтверждение, панель меню, шапка; `apps/orders/bag.py` — пакет «Ihre Tüte» (денег не считает, берёт `public_views.cart_sum`); `apps/catalog/modifiers.py::posted_ids` — выбранные опции из формы (`mod` и `mod-<группа>`) (FB-34.21–34.26).
 - `apps/orders/inscription.py` — надпись к позиции (`Product.inscription_max`, `OrderItem.inscription`): чистка, предел, часть ключа корзины; `apps/orders/refusal.py::text` — тексты отказов кассы и акции; `apps/catalog/week_plan.py::grid` — сетка «товар × день».
 - `apps/orders/preorder.py` — срок заказа у товара (`Product.order_lead_days`, `order_ahead_days`): `need` — самый строгий товар корзины, `slot_config` — окна с первым днём и горизонтом, `first_day_text` — текст отказа; отказ до списаний — `services.TooEarly`, `Order.ready_from` — «не раньше» для доставки (FB-34.12).
 - apps/orders/shipping_admin.py — единственный писатель способов доставки (под advisory-блокировкой, SHP).

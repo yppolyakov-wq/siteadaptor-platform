@@ -157,3 +157,37 @@ def test_unlisted_day_after_the_choice_expired():
     slot, _s = _choice(tenant)
     old = {"pickup_choice": (slot - timedelta(days=9)).isoformat()}
     assert _checked(_cart(tenant, old)) == []
+
+
+def test_after_a_refusal_without_an_hour_the_old_day_does_not_return():
+    """Гость сменил день и забыл час: отметить прежний день — заказ ушёл бы на него."""
+    tenant = _tenant()
+    _slot, session = _choice(tenant)
+    html = _cart(tenant, session, checkout_input={"name": "Miriam", "_err": ["pickup_slot"]})
+    assert _checked(html) == []
+    assert 'id="pickup-slot-err"' in html and 'aria-invalid="true"' in html
+
+
+def test_a_lost_hour_is_not_shown_next_to_the_button():
+    tenant = _tenant(slots={**SLOTS, "capacity": 1})
+    slot, session = _choice(tenant)
+    Order.objects.create(
+        customer=Customer.objects.create(name="Anna"),
+        fulfillment=Order.FULFILLMENT_PICKUP,
+        pickup_slot=slot,
+    )
+    html = _cart(tenant, session)
+    line = html.split("data-tk-when>", 1)[1].split("</p>")[0]
+    assert line.strip() == "" and "nicht mehr frei" in html
+
+
+@pytest.mark.parametrize("status", ["picked_up", "returned", "cancelled"])
+def test_a_closed_order_neither_waits_nor_asks_for_money(status):
+    main = _done(_order(status=status)).split("<main", 1)[1].split("</main>")[0]
+    for text in ("Bis ", "An der Kasse", "Bezahlung im Gesch"):
+        assert text not in main, text
+
+
+def test_cancelled_transfer_shows_no_bank_details():
+    order = _order(status="cancelled", payment_method="vorkasse")
+    assert "IBAN" not in _done(order).split("<main", 1)[1].split("</main>")[0]
