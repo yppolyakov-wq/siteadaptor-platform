@@ -35,8 +35,7 @@ def _categories(p) -> list:
             facts="Leder | 2,4 mm stark, mit der Zeit immer weicher\n"
             "Garn | Leinen, gewachst, 0,8 mm\n"
             "Beschläge | Messing massiv, ohne Beschichtung\n"
-            "Maße | 40 × 30 × 11 cm, 1,6 kg, Laptop bis 15 Zoll\n"
-            "Genäht von | Lena Brandt, sie signiert innen neben der Schnalle",
+            "Maße | 40 × 30 × 11 cm, 1,6 kg, Laptop bis 15 Zoll",
         ),
         item(
             "Wochenende",

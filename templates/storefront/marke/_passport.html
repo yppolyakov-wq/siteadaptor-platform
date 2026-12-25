@@ -3,7 +3,7 @@
 <section class="mt-16 md:mt-24" data-sf-section="product_info" data-mk-passport>
   <h2 class="font-bold">{% trans "Was drinsteckt" %}</h2>
   <div class="min-w-0">
-    {% if tiles %}<dl>{% for t in tiles %}<div><dt>{{ t.value }}</dt><dd>{{ t.text }}</dd></div>{% endfor %}</dl>{% endif %}
+    {% if tiles %}<dl>{% for t in tiles %}<div><dt{% if not t.text %} data-alone{% endif %}>{{ t.value }}</dt><dd>{{ t.text }}</dd></div>{% endfor %}</dl>{% endif %}
     {% if product_has_info %}{% include "storefront/_product_info.html" %}{% endif %}
   </div>
 </section>

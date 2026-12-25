@@ -1,9 +1,9 @@
 {% load i18n siteui %}{% comment %}FB-34, дизайн «Marke»: «как делаем» — слева первое фото из «Fotos», справа шаги с линиями. Нет фото — заголовок слева, шаги справа. Вход: site, section_row.{% endcomment %}
 <section data-reveal class="mb-10" data-mk-steps>
-  {% if site.gallery.0.url %}<img src="{{ site.gallery.0.url }}" alt="{{ site.gallery.0.alt|default:'' }}" loading="lazy" class="block w-full object-cover">{% endif %}
+  {% if site.gallery.0.url %}<img src="{{ site.gallery.0.url }}" alt="{{ site.gallery.0.alt.de|default:'' }}" loading="lazy" class="block w-full object-cover">{% endif %}
   <div class="min-w-0">
     <h2 class="font-bold">{% trans "How it works" %}</h2>
-    <ol>
+    <ol role="list">
       {% for step in site.process %}<li class="flex gap-6"><span class="shrink-0 w-6 text-xl font-bold" aria-hidden="true">{{ forloop.counter }}</span>
         <div class="min-w-0"><h3 class="text-xl font-bold"{% item_lang "process" forloop.counter0 "title" %}>{{ step.title }}</h3>{% if step.text %}<p class="whitespace-pre-line"{% item_lang "process" forloop.counter0 "text" %}>{{ step.text }}</p>{% endif %}</div></li>{% endfor %}
     </ol>

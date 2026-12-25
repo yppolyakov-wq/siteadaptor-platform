@@ -1,6 +1,8 @@
 """FB-34, дизайн «Marke»: паспорт вещи, мастерская, имя марки в подвале — только у него."""
 
+import re
 from decimal import Decimal as D
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -72,10 +74,32 @@ def _steps(look, **site):
 
 
 def test_workshop_block_takes_the_first_gallery_photo():
-    body = _steps("marke", gallery=[{"url": "/media/w.jpg", "alt": "Werkbank"}])
-    assert "data-mk-steps" in body and '"/media/w.jpg"' in body and "<ol>" in body
+    body = _steps("marke", gallery=[{"url": "/media/w.jpg", "alt": {"de": "Werkbank"}}])
+    assert "data-mk-steps" in body and '"/media/w.jpg"' in body and "<ol" in body
+    assert 'alt="Werkbank"' in body  # подпись — словарь по языкам, не строка
+    empty = _steps("marke", gallery=[{"url": "/media/w.jpg", "alt": {"de": "", "en": ""}}])
+    assert 'alt=""' in empty
     assert "<img" not in _steps("marke") and "Nähen" in _steps("marke")
     assert "data-mk-steps" not in _steps("katalog")
+
+
+def test_small_text_on_sky_and_dark_focus_are_readable():
+    """Ревью a11y: мелкий текст на небесном ≥ 4,5:1; кольцо фокуса чата в тёмной теме не перебито."""
+    css = (Path(__file__).resolve().parents[3] / "static/src/app.css").read_text(encoding="utf-8")
+    start = css.index("дизайн «Marke»")
+    block = css[start : css.index("/* M21.10: разметка страниц", start)]
+
+    def lum(code):
+        rgb = [int(code[i : i + 2], 16) / 255 for i in (1, 3, 5)]
+        r, g, b = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in rgb]
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+    sky = lum(re.search(r"--mk-sky: (#\w{6})", block)[1])
+    small = re.findall(r'summary"\].*?\{ color: (#\w{6}); \}', block)
+    assert len(small) == 4
+    assert all((sky + 0.05) / (lum(c) + 0.05) >= 4.5 for c in small), small
+    ring = [ln for ln in block.splitlines() if "box-shadow: inset 0 0 0 1.5px" in ln]
+    assert ring and not re.search(r":is\([^)]*#sf-menu-open", ring[0])
 
 
 @pytest.mark.parametrize("name,there", [("Nahtwerk", True), ("", False), ("x" * 25, False)])
