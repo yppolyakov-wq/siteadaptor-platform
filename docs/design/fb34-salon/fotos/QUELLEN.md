@@ -32,6 +32,7 @@
 - `oel-kiwi` — флакон масла и половина киви. Источник: https://stocksnap.io/photo/cosmeticoil-essentialoil-W3LQTILJNT — Marina Pershina, CC0.
 - `steine-kerze-hoch` — камни, орхидея, свеча, вид сверху, вертикальный. Источник: https://stocksnap.io/photo/flatlay-spa-2HEUUNACGX — Healthy Living, CC0.
 - `haende-orchidee` — ладони с орхидеей, вертикальный. Источник: https://stocksnap.io/photo/hands-spa-HOCHOH7BHJ — Healthy Living, CC0.
+- `naegel-lackieren-kirsche` (1280x853) — тот же `naegel-lackieren`, цвет лака сдвинут к вишнёвому нами.
 - `naegel-malerei` (960x960) — тонкая кисть рисует цветок на образце ногтя. Источник: https://commons.wikimedia.org/wiki/File%3ANail-art-in-progress-by-diamond-nails.jpg — Piroscacsaba, CC0.
 - `naegel-natur-bluete` (960x640) — рука с короткими натуральными ногтями и розовыми лепестками. Источник: https://commons.wikimedia.org/wiki/File%3AFlowers_on_Fingers_%28Unsplash%29.jpg — Roman Kraft romankraft, CC0.
 - `naegel-rot-haende` (960x540) — скрещённые руки с короткими красными ногтями, белая рубашка. Источник: https://commons.wikimedia.org/wiki/File%3ACrossed_hands_%28Unsplash%29.jpg — Giulia Bertelli unpeusauvage, CC0.
