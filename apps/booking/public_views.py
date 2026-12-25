@@ -1789,12 +1789,12 @@ ONCE_TTL = 3600
 ONCE_WAITS, ONCE_PAUSE = 10, 0.2
 
 
-def _once(request, embed, back, book):
+def _once(request, embed, back, attempt):
     """Одна форма — одна бронь: автоподбор на двойное нажатие отдал бы второй стол. Ключ —
     токен показа и сами данные: поправленная форма (другое время, имя) — новая бронь."""
     token = request.POST.get("form_token", "")
     if not re.fullmatch(r"[0-9a-f]{32}", token):
-        return book()
+        return attempt()
     fields = ("start", "party_size", "name", "phone", "email")
     data = "\n".join(request.POST.get(key, "") for key in fields)
     key = f"tisch_once:{token}:{hashlib.sha256(data.encode()).hexdigest()}"
@@ -1810,7 +1810,7 @@ def _once(request, embed, back, book):
         time.sleep(ONCE_PAUSE)
     code = ""
     try:
-        response = book()
+        response = attempt()
         code = getattr(request, "booked_code", "")
     finally:
         if code:
