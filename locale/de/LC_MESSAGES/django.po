@@ -42111,8 +42111,8 @@ msgstr "So tragen wir es"
 
 #: templates/storefront/_scene.html
 #, python-format
-msgid "Ganzer Look · %(sum)s %(cur)s"
-msgstr "Ganzer Look · %(sum)s %(cur)s"
+msgid "Ganzen Look ansehen · %(sum)s %(cur)s"
+msgstr "Ganzen Look ansehen · %(sum)s %(cur)s"
 
 #: templates/storefront/_scene.html
 msgid "Ganzen Look ansehen"

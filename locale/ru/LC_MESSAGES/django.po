@@ -42453,8 +42453,8 @@ msgstr "Как мы это носим"
 
 #: templates/storefront/_scene.html
 #, python-format
-msgid "Ganzer Look · %(sum)s %(cur)s"
-msgstr "Весь образ · %(sum)s %(cur)s"
+msgid "Ganzen Look ansehen · %(sum)s %(cur)s"
+msgstr "Посмотреть весь образ · %(sum)s %(cur)s"
 
 #: templates/storefront/_scene.html
 msgid "Ganzen Look ansehen"

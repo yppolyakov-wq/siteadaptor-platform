@@ -1,3 +1,4 @@
 {% load i18n siteui %}{% comment %}FB-34, дизайн «Lookbook»: «So tragen wir es» — образ (подборка с фото), в котором есть этот товар.
-Вход: product.{% endcomment %}{% product_look product as look %}{% if look %}
+Вход: product.
+Скрыт вместе с «Passt dazu»: владелец, убравший другие товары со страницы, не хочет и этих.{% endcomment %}{% product_look product as look %}{% if look %}
 <section class="mt-16 md:mt-24" data-lb-look>{% trans "So tragen wir es" as look_title %}{% include "storefront/_scene.html" with scene=look heading=look_title %}</section>{% endif %}

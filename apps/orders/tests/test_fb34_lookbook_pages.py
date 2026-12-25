@@ -2,13 +2,15 @@
 
 import re
 from decimal import Decimal as D
+from pathlib import Path
 
 import pytest
 from django.db import connection
 from django.template.loader import render_to_string
 from django.test.utils import CaptureQueriesContext
+from django.utils import translation
 
-from apps.catalog.models import Category, ProductVariant
+from apps.catalog.models import Category, Product, ProductVariant
 from apps.catalog.tests.factories import ProductFactory
 from apps.catalog.wegweiser import menu_goods
 from apps.collections import scene
@@ -17,6 +19,7 @@ from apps.orders.tests.test_fb34_katalog_pages import _detail, _t
 from apps.promotions import public_views as storefront
 from apps.promotions.tests.test_promo_cart import _req
 from apps.tenants import menu, sitetemplates
+from apps.tenants.templatetags.siteui import home_colors
 
 pytestmark = pytest.mark.django_db
 LOOKBOOK = {"design": {"look": "lookbook"}}
@@ -49,10 +52,11 @@ def _sizes(product, sizes, *, price=D("189.00"), color="Rosa"):
     return type(product).objects.get(pk=product.pk)
 
 
-def _look(*products, slug="rosa", **kw):
-    col = Collection.objects.create(
-        name={"de": "Rosa"}, slug=slug, images=[{"url": "/media/look.jpg"}], **kw
-    )
+def _look(*products, slug="rosa", points=True, **kw):
+    photo = {"url": "/media/look.jpg"}
+    if points:
+        photo["points"] = {str(products[0].pk): [40, 50]}
+    col = Collection.objects.create(name="Rosa", slug=slug, images=[photo], **kw)
     col.products.set(products)
     return col
 
@@ -189,3 +193,95 @@ def test_look_stands_above_the_reviews():
     _look(coat, _coat(slug="hosen"))
     html = _detail(coat, LOOKBOOK)
     assert html.index("data-lb-look") < html.index('data-sf-section="product_reviews"')
+
+
+CSS = Path(__file__).resolve().parents[3] / "static/src/app.css"
+
+
+def test_banner_without_a_photo_keeps_its_words_on_the_screen():
+    """Ревью a11y H1: сдвиг на половину без фото уводил текст за край полосы."""
+    rules = [r for r in CSS.read_text().splitlines() if '"lookbook"] [data-banner-block]' in r]
+    shifted = [r for r in rules if "margin" in r or "padding: 0" in r]
+    assert shifted and all('bg-cover[style*="background-image"]' in r for r in shifted)
+    assert any('bg-cover:not([style*="background-image"])' in r for r in rules)
+
+
+def test_new_links_have_a_visible_focus_in_the_dark():
+    rule = next(
+        r for r in CSS.read_text().splitlines() if r.startswith(".dark :is([data-sf-search]")
+    )
+    for part in ("[data-lb-hero] a", "[data-lb-colors] a", "[data-lb-whole]"):
+        assert part in rule
+
+
+def test_look_link_says_it_opens_a_page():
+    """Ревью a11y M1: «Ganzer Look · 268 €» выглядел кнопкой покупки."""
+    coat = _coat()
+    _look(coat, _coat(slug="hosen", base_price=D("79.00")))
+    ctx = {"scene": scene.of_product(coat), "storefront_look": "lookbook"}
+    html = render_to_string("storefront/_scene.html", ctx)
+    assert re.search(r"Ganzen Look ansehen · 268[.,]00 €", html)
+
+
+def test_colour_names_follow_the_language():
+    p = _sizes(_coat(), ("S",))
+    ProductVariant.objects.create(product=p, label="Gelb S", size="S", color="Gelb", price=D("1"))
+    ProductVariant.objects.filter(color="Rosa").update(color_i18n={"en": "Pink"})
+    with translation.override("en"):
+        assert {c["label"] for c in home_colors()} == {"Pink", "Gelb"}
+        assert {c["value"] for c in home_colors()} == {"Rosa", "Gelb"}
+
+
+def test_menu_does_not_read_the_whole_catalogue():
+    """Ревью H1: срез стоял после предзагрузки — каждая страница поднимала весь каталог."""
+    for i in range(9):
+        _coat(slug="neu", name={"de": f"Neu {i}"})
+    _coat(slug="alt", name={"de": "Alt"})
+    Product.objects.filter(category__slug="alt").update(created_at="2020-01-01T00:00:00Z")
+    with CaptureQueriesContext(connection) as ctx:
+        goods = menu_goods(["neu", "alt"])
+    assert len(goods["neu"]) == 2 and len(goods["alt"]) == 1  # старый раздел не вытеснен новым
+    rows = [q["sql"] for q in ctx if 'FROM "catalog_product"' in q["sql"]]
+    assert rows and all("ROW_NUMBER" in sql for sql in rows)
+
+
+def test_menu_price_is_silent_for_variants_sold_by_weight():
+    p = _sizes(_coat(slug="tee", unit="g", content_amount=D("500")), ("S",))
+    assert p.active_variants[0].grundpreis
+    assert menu_goods(["tee"])["tee"][0].menu_price is None
+
+
+def test_sum_is_silent_when_the_look_is_longer_than_the_list():
+    """Ревью H2: сумма восьми вещей из двадцати выдавалась за цену всего образа."""
+    goods = [_coat(slug="hosen", name={"de": f"Hose {i}"}, base_price=D("10")) for i in range(9)]
+    coat = _coat(base_price=D("10"))
+    _look(goods[0], *goods[1:], coat)
+    look = scene.of_product(coat)
+    assert look["look_total"] is None
+    assert look["rows"][0]["p"] == coat and len(look["rows"]) == scene.MAX_POINTS
+
+
+def test_a_collection_without_points_is_not_a_look():
+    """«Sale» с обложкой — не «So tragen wir es»."""
+    coat = _coat()
+    _look(coat, _coat(slug="hosen"), points=False)
+    assert scene.of_product(coat) is None
+
+
+def test_look_hides_together_with_the_other_goods():
+    coat = _coat()
+    _look(coat, _coat(slug="hosen"))
+    hidden = {**LOOKBOOK, "product_detail": {"hidden": ["related"]}}
+    assert "data-lb-look" in _detail(coat, LOOKBOOK)
+    assert "data-lb-look" not in _detail(coat, hidden)
+
+
+def test_chips_of_a_leaf_section_are_its_neighbours():
+    root = Category.objects.create(slug="damen", name={"de": "Damen"})
+    for slug in ("roecke", "blusen"):
+        Category.objects.create(slug=slug, name={"de": slug.title()}, parent=root)
+    _coat(slug="roecke")
+    req = _req(path="/sortiment/roecke/", tenant=_t(config=LOOKBOOK))
+    html = storefront.product_list(req, slug="roecke").content.decode()
+    nav = re.search(r"<nav[^>]*data-lb-chips.*?</nav>", html, re.S).group(0)
+    assert "Blusen" in nav and re.search(r'aria-current="page">Roecke<', nav)

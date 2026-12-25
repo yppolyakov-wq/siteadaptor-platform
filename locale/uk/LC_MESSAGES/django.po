@@ -42440,8 +42440,8 @@ msgstr "Як ми це носимо"
 
 #: templates/storefront/_scene.html
 #, python-format
-msgid "Ganzer Look · %(sum)s %(cur)s"
-msgstr "Увесь образ · %(sum)s %(cur)s"
+msgid "Ganzen Look ansehen · %(sum)s %(cur)s"
+msgstr "Переглянути весь образ · %(sum)s %(cur)s"
 
 #: templates/storefront/_scene.html
 msgid "Ganzen Look ansehen"

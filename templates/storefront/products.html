@@ -268,7 +268,7 @@ MEN-22 остаётся механикой главной. Мобильный «
 {% if category_page_style == "schaufenster" and not any_facet_active %}
   {% with p=page.items.0 %}{% include "storefront/category/_hero_product.html" %}{% endwith %}
 {% endif %}
-{% if name_only_head %}<h2 class="sr-only">{% trans "Our products" %}</h2>{% endif %}
+{% if name_only_head or look_chips %}<h2 class="sr-only">{% trans "Our products" %}</h2>{% endif %}
 <div data-grid="catalog" data-sf-section="catalog" class="{{ catalog_grid|default:'grid grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6' }}" {% sf_grid_attrs catalog_layout count=catalog_cells %}{% if category_page_style == "mosaik" %} data-cat-bento{% endif %}>
   {% for p in page.items %}
     {% if category_page_style == "schaufenster" and forloop.first and not any_facet_active %}{% comment %}уже показан героем{% endcomment %}

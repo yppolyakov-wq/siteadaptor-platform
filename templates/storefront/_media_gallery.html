@@ -57,7 +57,7 @@
     thumbs.forEach(function (t) {
       t.addEventListener('click', function () {
         selectThumb(+t.dataset.index);
-        if (!t.offsetParent) g.querySelector('.js-media-zoom').focus({ preventScroll: true });
+        if (!t.offsetParent) g.querySelector('.js-media-zoom').focus({% if storefront_look != 'lookbook' %}{ preventScroll: true }{% endif %});
       });
     });
     // DL-16.6 (D1): кадр мобильной ленты → тот же лайтбокс с этого кадра

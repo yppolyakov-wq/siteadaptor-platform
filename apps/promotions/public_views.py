@@ -2230,11 +2230,13 @@ def product_list(request, slug=None):
     chip_look = look in _PHOTO_CHIP_LOOKS and cat_style == "navigator"
     photo_chips = list(subcategories if path_mode else categories) if chip_look else []
     # FB-34 («Lookbook»): разделы — фишками под заголовком; у раздела без подразделов — соседи.
-    look_chips = (
-        list(subcategories or categories)
-        if look == "lookbook" and cat_style in ("", "standard")
-        else []
-    )
+    look_chips = []
+    if look == "lookbook" and cat_style in ("", "standard"):
+        look_chips = list(subcategories)
+        if not look_chips and category is not None and category.parent_id:
+            peers = Category.objects.filter(parent_id=category.parent_id, is_active=True)
+            look_chips = list(peers.order_by("sort_order", "slug"))
+        look_chips = look_chips or list(categories)
     from apps.core import banners as _banners
 
     _root_header_photo = cfg.get("hero_image") or _banners.first_image(cfg)

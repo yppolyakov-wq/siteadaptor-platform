@@ -42024,8 +42024,8 @@ msgstr "How we wear it"
 
 #: templates/storefront/_scene.html
 #, python-format
-msgid "Ganzer Look · %(sum)s %(cur)s"
-msgstr "Complete look · %(sum)s %(cur)s"
+msgid "Ganzen Look ansehen · %(sum)s %(cur)s"
+msgstr "See the complete look · %(sum)s %(cur)s"
 
 #: templates/storefront/_scene.html
 msgid "Ganzen Look ansehen"

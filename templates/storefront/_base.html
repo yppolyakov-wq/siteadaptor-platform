@@ -166,8 +166,8 @@
         <span class="max-sm:sr-only">{% trans "Menu" %}</span>
       </a>
       <div class="flex-1 min-w-0 lg:flex-none">{% include "storefront/_header_logo.html" %}</div>
-      {% include "storefront/menu/_row.html" %}
-      <div class="flex items-center gap-1 sm:gap-2 shrink-0 ml-auto max-sm:[&>#sf-theme-toggle]:hidden [&>a]:min-w-[44px] [&>a]:min-h-[44px] [&>button]:min-w-[44px] [&>button]:min-h-[44px] [&_summary]:min-h-[44px]">{% include "storefront/_header_icons.html" %}</div>
+      {% if storefront_look != 'lookbook' %}{% include "storefront/menu/_row.html" %}{% endif %}
+      <div class="flex items-center gap-1 sm:gap-2 shrink-0 ml-auto max-sm:[&>#sf-theme-toggle]:hidden [&>a]:min-w-[44px] [&>a]:min-h-[44px] [&>button]:min-w-[44px] [&>button]:min-h-[44px] [&_summary]:min-h-[44px]">{% include "storefront/_header_icons.html" %}</div>{% if storefront_look == 'lookbook' %}{% include "storefront/menu/_row.html" %}{% endif %}
     </div>
     {% elif style == 'shop' %}
     {% comment %}FB-34 D1 (дизайн «Katalog»): кнопка, логотип, большой поиск, значки; разделы — своей

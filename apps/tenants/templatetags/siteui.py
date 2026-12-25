@@ -423,7 +423,13 @@ def hero_mosaik(context):
     tenant = getattr(request, "tenant", None) or context.get("tenant")
     site, lead = context.get("site") or {}, context.get("lead") or {}
     look = (site.get("design") or {}).get("look", "")
-    sides = _lookbook_sides(lead.get("image") or "") if look == "lookbook" and tenant else []
+    sides = []
+    if look == "lookbook" and tenant:
+        try:
+            with transaction.atomic():
+                sides = _lookbook_sides(lead.get("image") or "")
+        except Exception:  # noqa: BLE001 — арки по бокам не роняют главную
+            logger.exception("hero_mosaik: боковые фото не собрались")
     tiles = []
     # ссылка на функцию — при вызове: сборка плиток видна тестам и правится в одном месте
     makers = {
@@ -1433,10 +1439,17 @@ HOME_COLORS = 8
 def home_colors() -> list:
     """FB-34 («Lookbook»): цвета активных товаров — те же, что в фильтре каталога (`?farbe=`)."""
     from apps.catalog.facets import CatalogFacets
-    from apps.catalog.models import Product
+    from apps.catalog.models import Product, ProductVariant
+    from apps.core.models import resolve_overlay
 
     chips = CatalogFacets._color_chips(Product.objects.filter(is_active=True))
-    return [{**c, "label": c["value"]} for c in chips if c["hex"]][:HOME_COLORS]
+    chips = [c for c in chips if c["hex"]][:HOME_COLORS]
+    names = dict(
+        ProductVariant.objects.filter(color__in=[c["value"] for c in chips])
+        .exclude(color_i18n={})
+        .values_list("color", "color_i18n")
+    )
+    return [{**c, "label": resolve_overlay(c["value"], names.get(c["value"]))} for c in chips]
 
 
 @register.simple_tag

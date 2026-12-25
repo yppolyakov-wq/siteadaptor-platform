@@ -97,18 +97,22 @@ def branch_counts() -> dict[str, int]:
     return out
 
 
-#: FB-34 («Lookbook»): товаров с фото у раздела в панели меню; запас выборки на все разделы.
-MENU_GOODS, _MENU_POOL = 2, 80
+#: FB-34 («Lookbook»): товаров с фото у раздела в панели меню; запас на категорию — вдруг запись
+#: фото без адреса.
+MENU_GOODS, _MENU_SPARE = 2, 2
 
 
 def menu_goods(slugs) -> dict[str, list]:
-    """Слаг раздела → до двух его товаров с фото (популярные, затем новые) — тремя запросами
-    на всё меню. `price` — только простая: с акцией или базовой ценой она требует приписок
-    (PAngV), для них в меню места нет."""
+    """Слаг раздела → до двух его товаров с фото (популярные, затем новые) — число запросов
+    от числа разделов не зависит, из базы берётся по нескольку товаров на категорию.
+    `menu_price` — только простая: с акцией или базовой ценой она требует приписок (PAngV), для
+    них в меню места нет."""
+    from django.db.models import F, Window
+    from django.db.models.functions import RowNumber
+
     from apps.promotions.price_layer import attach_promos
 
     from .models import Category, Product
-    from .prefetch import prefetch_cards
 
     wanted = set(slugs)
     cats = {
@@ -117,29 +121,40 @@ def menu_goods(slugs) -> dict[str, list]:
             "id", "slug", "parent_id"
         )
     }
-    if not wanted & {slug for slug, _p in cats.values()}:
+    # категория → разделы меню, в которых её товары стоят (сама и предки)
+    homes: dict = {}
+    for start in cats:
+        pk, seen = start, set()
+        while pk in cats and pk not in seen:
+            seen.add(pk)
+            slug, pk = cats[pk]
+            if slug in wanted:
+                homes.setdefault(start, []).append(slug)
+    if not homes:
         return {}
-    pool = prefetch_cards(
-        Product.objects.filter(is_active=True, category_id__in=cats)
+    order = ("-is_featured", "-created_at", "pk")
+    pool = (
+        Product.objects.filter(is_active=True, category_id__in=homes)
+        .exclude(images=[])
+        .annotate(place=Window(RowNumber(), partition_by=F("category_id"), order_by=order))
+        .filter(place__lte=MENU_GOODS + _MENU_SPARE)
         .select_related("category")
-        .order_by("-is_featured", "-created_at")
-    )[:_MENU_POOL]
+        .order_by(*order)
+    )
     out: dict[str, list] = {}
     for p in pool:
         if not (p.primary_image or {}).get("url"):
             continue
-        pk, seen = p.category_id, set()
-        while pk in cats and pk not in seen:
-            seen.add(pk)
-            slug, pk = cats[pk]
-            if slug in wanted and len(out.setdefault(slug, [])) < MENU_GOODS:
+        for slug in homes[p.category_id]:
+            if len(out.setdefault(slug, [])) < MENU_GOODS:
                 out[slug].append(p)
     shown = list({p.pk: p for rows in out.values() for p in rows}.values())
     attach_promos(shown, with_lowest=False)
     for p in shown:
         plain = p.promo is None and not p.price_on_request
         price = p.price_from if p.has_variants else p.base_price
-        p.menu_price = price if plain and (p.has_variants or not p.grundpreis) else None
+        per_unit = any(v.grundpreis for v in p.active_variants) if p.has_variants else p.grundpreis
+        p.menu_price = price if plain and not per_unit else None
     return out
 
 

@@ -6,3 +6,9 @@
     {% for c in chips %}<li class="shrink-0"><a href="{% url 'storefront-category' c.slug %}{{ carry }}"{% if current_category.pk == c.pk %} aria-current="page"{% endif %}>{{ c }}</a></li>{% endfor %}
   </ul>
 </nav>
+<script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
+(function () {
+  var ul = document.querySelector("[data-lb-chips] ul"), cur = ul && ul.querySelector("[aria-current]");
+  if (cur && ul.scrollWidth > ul.clientWidth) ul.scrollLeft = cur.offsetLeft - ul.offsetLeft - 16;
+})();
+</script>

@@ -42171,8 +42171,8 @@ msgstr "Biz böyle giyiyoruz"
 
 #: templates/storefront/_scene.html
 #, python-format
-msgid "Ganzer Look · %(sum)s %(cur)s"
-msgstr "Komple kombin · %(sum)s %(cur)s"
+msgid "Ganzen Look ansehen · %(sum)s %(cur)s"
+msgstr "Kombinin tamamını gör · %(sum)s %(cur)s"
 
 #: templates/storefront/_scene.html
 msgid "Ganzen Look ansehen"
