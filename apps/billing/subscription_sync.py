@@ -2,7 +2,7 @@
 
 События Stripe приходят не по порядку и повторно, поэтому тело события говорит только, О КОМ
 спросить; что записать — решает `sync` по подпискам клиента на сейчас. Писатели статуса прежние:
-`services.activate_subscription` и `services.mark_past_due`.
+`services.activate_subscription`, `services.mark_past_due` и `services.mark_canceled`.
 
 - Один замок на платформу: порядок записи = порядок чтения. Строку `Tenant`, пока ждём сеть, не держим.
 - Stripe не ответил или отказал — ничего не пишем, `SyncRetry`: вебхук отвечает 503, Stripe повторит.
@@ -23,7 +23,7 @@ from psycopg.errors import LockNotAvailable
 from apps.tenants.models import Tenant
 
 from . import connect, services
-from .state_machine import ACTIVE, PAST_DUE, lock_tenant
+from .state_machine import ACTIVE, CANCELED, PAST_DUE, lock_tenant
 
 logger = logging.getLogger("billing")
 
@@ -93,10 +93,33 @@ def _period(obj: dict, key: str):
     return max((d for d in dates if d is not None), default=None)
 
 
+def _end_reason(row: dict) -> str:
+    details = row.get("cancellation_details")
+    return str(details.get("reason") or "") if isinstance(details, dict) else ""
+
+
 def _lost_to_non_payment(row: dict) -> bool:
     """Stripe сам закончил подписку после всех попыток списать — последний период не оплачен."""
-    details = row.get("cancellation_details")
-    return isinstance(details, dict) and details.get("reason") == "payment_failed"
+    return _end_reason(row) == "payment_failed"
+
+
+def _own_cancellation(subs: list[dict]) -> dict | None:
+    """34b4: подписка, которую отменили по просьбе (портал или Dashboard), если решила она: ни одной
+    просроченной нет, закончилась последней. Спор, другая причина или нет даты — непонятно, `None`."""
+    if any(row.get("status") in _OVERDUE for row in subs):
+        return None
+    ended = [
+        (_epoch_to_dt(row.get("ended_at"), "ended_at"), _end_reason(row), row)
+        for row in subs
+        if row.get("status") == "canceled"
+    ]
+    if not ended or any(at is None for at, _reason, _row in ended):
+        return None
+    last = max(at for at, _reason, _row in ended)
+    rows = [(reason, row) for at, reason, row in ended if at == last]
+    if any(reason != "cancellation_requested" for reason, _row in rows):
+        return None
+    return rows[0][1]
 
 
 def _unpaid_since(subs: list[dict], now) -> tuple[datetime | None, bool]:
@@ -105,7 +128,8 @@ def _unpaid_since(subs: list[dict], now) -> tuple[datetime | None, bool]:
     Stripe сдвигает период ДО оплаты, поэтому у `past_due` показан период, за который счёт
     выставлен, но не оплачен: конец впереди — не оплачено от его начала; конец прошёл — от конца.
     Второе значение `False` — подписку отменили сами (оплаченный срок в силе) или Stripe дат не
-    дал: дату, что уже записана, трогать нельзя."""
+    дал: дату, что уже записана, трогать нельзя. «Отменил сам» до сюда доходит, только когда в базе
+    уже стоит неоплата (`_own_cancellation`, `services.mark_canceled`)."""
     overdue, ended = [], []
     for row in subs:
         start = _period(row, "current_period_start")
@@ -250,7 +274,7 @@ def _lock_platform() -> None:
 
 def _write_paying(tenant, live: list[dict], *, opens: bool) -> None:
     status, is_open = tenant.subscription_status, tenant.is_active
-    if not opens and not (status == ACTIVE or (status == PAST_DUE and is_open)):
+    if not opens and not (status == ACTIVE or (status in (PAST_DUE, CANCELED) and is_open)):
         logger.warning(
             "stripe sync: tenant=%s pays but is %s (is_active=%s) — a refusal does not open it",
             tenant.pk,
@@ -272,6 +296,11 @@ def _write_paying(tenant, live: list[dict], *, opens: bool) -> None:
 
 def _write_unpaid(tenant, subs: list[dict]) -> None:
     now = timezone.now()
+    own = _own_cancellation(subs)
+    if own is not None and services.mark_canceled(
+        tenant, paid_until=_period(own, "current_period_end")
+    ):
+        return
     since, unpaid = _unpaid_since(subs, now)
     if tenant.subscription_status == ACTIVE and tenant.subscription_ends_at is None:
         # FB-33 27a: без даты конца приостановка не сработала бы никогда

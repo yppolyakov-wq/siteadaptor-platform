@@ -46,6 +46,7 @@
         <div class="flex justify-between py-2"><dt class="text-gray-500">Trial</dt><dd class="font-medium">{{ m.counts.trial }}</dd></div>
         <div class="flex justify-between py-2"><dt class="text-green-700">Active</dt><dd class="font-semibold">{{ m.counts.active }}</dd></div>
         <div class="flex justify-between py-2"><dt class="text-amber-700">Past due</dt><dd class="font-medium">{{ m.counts.past_due }}</dd></div>
+        <div class="flex justify-between py-2"><dt class="text-gray-500">Canceled</dt><dd class="font-medium">{{ m.counts.canceled }}</dd></div>
         <div class="flex justify-between py-2"><dt class="text-gray-500">Trial expired</dt><dd class="font-medium">{{ m.counts.trial_expired }}</dd></div>
         <div class="flex justify-between py-2"><dt class="text-red-700">Suspended</dt><dd class="font-medium">{{ m.counts.suspended }}</dd></div>
         <div class="flex justify-between py-2"><dt class="font-medium">{% trans "Total" %}</dt><dd class="font-semibold">{{ m.total }} · {{ m.active_pct }} % {% trans "active" %}</dd></div>

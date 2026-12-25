@@ -42451,3 +42451,57 @@ msgstr[3] "Просування на паузі, залишилося %(n)s дн
 #. FB-33 стопка 34 — 34c2: пояснение к паузе
 msgid "Die bezahlten Tage laufen weiter, sobald das Angebot wieder im Stadtportal steht."
 msgstr "Оплачені дні підуть далі, щойно пропозиція знову з’явиться на міському порталі."
+
+#. FB-33 стопка 34 — 34b4, плашка: сам отменил
+#, python-format
+msgid "Ihr Abo ist beendet. Möchten Sie Ihre Website behalten? Dann starten Sie bitte vor dem %(day)s ein neues Abo, sonst schalten wir sie ab."
+msgstr "Ваша підписка закінчилася. Хочете зберегти сайт? Тоді оформіть нову підписку до %(day)s, інакше ми його вимкнемо."
+
+#. FB-33 стопка 34 — 34b4, плашка: сам отменил, день наступил
+msgid "Ihr Abo ist beendet. Möchten Sie Ihre Website behalten? Dann starten Sie bitte jetzt ein neues Abo, sonst schalten wir sie ab."
+msgstr "Ваша підписка закінчилася. Хочете зберегти сайт? Тоді оформіть нову підписку зараз, інакше ми його вимкнемо."
+
+#. FB-33 стопка 34 — 34b4, плашка: не оплачено
+#, python-format
+msgid "Die Zahlung für Ihr Abo ist nicht eingegangen. Bitte bezahlen Sie vor dem %(day)s, sonst schalten wir Ihre Website ab."
+msgstr "Оплата за вашу підписку не надійшла. Будь ласка, оплатіть до %(day)s, інакше ми вимкнемо ваш сайт."
+
+#. FB-33 стопка 34 — 34b4, плашка: не оплачено, день наступил
+msgid "Die Zahlung für Ihr Abo ist nicht eingegangen. Bitte bezahlen Sie jetzt, sonst schalten wir Ihre Website ab."
+msgstr "Оплата за вашу підписку не надійшла. Будь ласка, оплатіть зараз, інакше ми вимкнемо ваш сайт."
+
+#. FB-33 стопка 34 — 34b4, плашка: кнопка
+msgid "Neues Abo starten"
+msgstr "Оформити нову підписку"
+
+#. FB-33 стопка 34 — 34b4, письмо 2: тема
+#, python-format
+msgid "Erinnerung: Bitte bezahlen Sie Ihr Abo vor dem %(day)s"
+msgstr "Нагадування: оплатіть підписку до %(day)s"
+
+#. FB-33 стопка 34 — 34b4, письмо 1: тема
+msgid "Die Zahlung für Ihr Abo ist nicht eingegangen"
+msgstr "Оплата за вашу підписку не надійшла"
+
+#. FB-33 стопка 34 — 34b4, письмо 2
+#, python-format
+msgid "Die Zahlung für das Abo von %(business)s ist noch offen."
+msgstr "Підписку %(business)s досі не оплачено."
+
+#. FB-33 стопка 34 — 34b4, письмо 1
+#, python-format
+msgid "Die Zahlung für das Abo von %(business)s ist nicht eingegangen."
+msgstr "Оплата за підписку %(business)s не надійшла."
+
+#. FB-33 стопка 34 — 34b4, письма: срок
+#, python-format
+msgid "Bitte bezahlen Sie vor dem %(day)s. Bis dahin läuft Ihre Website weiter. Ohne Zahlung schalten wir sie danach ab. Ihre Daten löschen wir dabei nicht."
+msgstr "Будь ласка, оплатіть до %(day)s. До цього дня ваш сайт працює. Без оплати ми його потім вимкнемо. Ваші дані при цьому не видаляємо."
+
+#. FB-33 стопка 34 — 34b4, письма: куда идти
+msgid "Zur Zahlung: Melden Sie sich an und öffnen Sie „Abo & Rechnung“."
+msgstr "Як оплатити: увійдіть і відкрийте розділ «Підписка й рахунки»."
+
+#. FB-33 стопка 34 — 34b4, письма: уже оплатили
+msgid "Haben Sie inzwischen bezahlt? Dann brauchen Sie nichts mehr zu tun."
+msgstr "Уже оплатили? Тоді більше нічого робити не потрібно."

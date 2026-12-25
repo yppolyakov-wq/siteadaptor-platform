@@ -10,6 +10,8 @@ trial_ends_at) и Stripe-вебхуками (apps.billing.webhooks). Любая 
     trial ──(д14, нет оплаты)──► trial_expired ──(д21)──► suspended
       │                               │
       └──(оплата)──► active ◄──────────┘ (оплата)
+    active ──(отменил сам)──► canceled ──(7д после оплаченного срока)──► suspended
+    canceled ──(оплата)──► active
     active ──(stripe payment_failed)──► past_due ──(14д от неоплаты)──► suspended
     past_due ──(оплата)──► active
     suspended ──(оплата)──► active
@@ -22,6 +24,8 @@ TRIAL = "trial"
 ACTIVE = "active"
 TRIAL_EXPIRED = "trial_expired"
 PAST_DUE = "past_due"
+#: 34b4: бизнес сам отменил подписку (не неоплата) — своя отсрочка и свой текст плашки.
+CANCELED = "canceled"
 SUSPENDED = "suspended"
 
 # Статусы, при которых дашборд read-only (middleware блокирует запись).
@@ -47,6 +51,12 @@ class SubscriptionSM(StateMachine):
         Transition(ACTIVE, PAST_DUE, "subscription.past_due"),
         Transition(PAST_DUE, ACTIVE, "subscription.activated"),
         Transition(PAST_DUE, SUSPENDED, "subscription.suspended"),
+        Transition(ACTIVE, CANCELED, "subscription.canceled"),
+        # записи до 34b4: «сам отменил» лежит как «просрочен»
+        Transition(PAST_DUE, CANCELED, "subscription.canceled"),
+        Transition(CANCELED, ACTIVE, "subscription.activated"),
+        Transition(CANCELED, PAST_DUE, "subscription.past_due"),
+        Transition(CANCELED, SUSPENDED, "subscription.suspended"),
         Transition(SUSPENDED, ACTIVE, "subscription.activated"),
     ]
 

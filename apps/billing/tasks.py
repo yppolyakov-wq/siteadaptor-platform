@@ -11,6 +11,7 @@ from datetime import timedelta
 
 from django.conf import settings
 from django.core.mail import send_mail
+from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 
@@ -19,8 +20,16 @@ from apps.audit.services import audit_event
 from apps.core.jobs import idempotent_task
 from apps.tenants.models import Tenant
 
-from . import subscription_sync
-from .state_machine import ACTIVE, PAST_DUE, SUSPENDED, TRIAL, TRIAL_EXPIRED, SubscriptionSM
+from . import closing, subscription_sync
+from .state_machine import (
+    ACTIVE,
+    PAST_DUE,
+    SUSPENDED,
+    TRIAL,
+    TRIAL_EXPIRED,
+    SubscriptionSM,
+    lock_tenant,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -101,16 +110,12 @@ def roll_subscription_lifecycle(now=None) -> dict:
         if check.may_suspend(tenant) and _apply_safely(sm, tenant, SUSPENDED):
             suspended += 1
 
-    # past_due дольше отсрочки → suspended, если Stripe подтвердил, что не платит (34b). Отсрочка —
-    # от дня неоплаты и своя, не пробного периода (34b3).
-    unpaid_grace = timedelta(days=settings.BILLING_UNPAID_GRACE_DAYS)
-    for tenant in Tenant.objects.filter(
-        subscription_status=PAST_DUE,
-        subscription_ends_at__isnull=False,
-        subscription_ends_at__lte=now - unpaid_grace,
-    ):
-        if check.may_suspend(tenant) and _apply_safely(sm, tenant, SUSPENDED):
-            suspended += 1
+    # Просрочен или сам отменил дольше своей отсрочки → suspended, если Stripe подтвердил, что не
+    # платит (34b). День закрытия — `closing.closes_at`, его же видят письма и плашка (34b4).
+    for status in closing.CLOSING_STATUSES:
+        for tenant in Tenant.objects.filter(**closing.due(status, now)):
+            if check.may_suspend(tenant) and _apply_safely(sm, tenant, SUSPENDED):
+                suspended += 1
 
     # 34b3: просроченные до этого среза — дата стоит на конце неоплаченного периода (у годовых —
     # через год). Пересчитываем только по ответу Stripe; не ответил — дата прежняя.
@@ -121,6 +126,109 @@ def roll_subscription_lifecycle(now=None) -> dict:
         check.ask(tenant, closes=True)
 
     return {"trial_expired": trial_expired, "suspended": suspended}
+
+
+def queue_unpaid_notice(tenant) -> bool:
+    """34b4: поставить письмо о неоплате, если оно сейчас положено. Очередь недоступна — в журнал:
+    вебхук не падает, письмо поставит суточный проход."""
+    try:
+        key = closing.notice_key(tenant, timezone.now())
+        if key is None:
+            return False
+        send_unpaid_notice.delay(dedupe_key=key, tenant_id=tenant.pk)
+    except Exception:  # noqa: BLE001 — любой отказ очереди
+        logger.exception("Подписка %s: unpaid notice not queued", tenant.schema_name)
+        return False
+    return True
+
+
+@idempotent_task()
+def send_unpaid_notice(*, tenant_id):
+    """34b4 (решение владельца 2026-12-25): письмо бизнесу «подписка не оплачена» — первое или, за
+    `closing.LAST_NOTICE_DAYS` дня до закрытия, последнее; какое — решает день закрытия сейчас.
+
+    По одному на случай — уникальный ключ `Notification` в схеме бизнеса. Статус перечитан под
+    блокировкой: оплатил, пока письмо стояло в очереди, — не пишем."""
+    from django_tenants.utils import schema_context
+
+    from apps.notifications.services import notify
+    from apps.notifications.tasks import requeue_given_up
+
+    tenant = Tenant.objects.filter(pk=tenant_id).first()
+    if tenant is None:
+        return {"skipped": True}
+    with transaction.atomic():
+        lock_tenant(tenant, "subscription_status", "subscription_ends_at", "is_active")
+        now = timezone.now()
+        key = closing.notice_key(tenant, now)
+        if key is None:
+            return {"skipped": True}
+        subject, body = _unpaid_letter(tenant, last=closing.is_last_notice(tenant, now))
+        with schema_context(tenant.schema_name):
+            row = notify(
+                dedupe_key=key,
+                type="subscription_unpaid",
+                recipient=tenant.owner_email,
+                subject=subject,
+                body=body,
+            )
+            sent = row is not None or requeue_given_up(key)
+    return {"queued": sent, "tenant_id": str(tenant_id)}
+
+
+def _unpaid_letter(tenant, *, last: bool) -> tuple[str, str]:
+    from django.template.loader import render_to_string
+    from django.urls import reverse
+    from django.utils import translation
+
+    from apps.tenants.services import site_url_for
+
+    ctx = {
+        "business": tenant.name,
+        "day": closing.closes_on(tenant),
+        "last": last,
+        "url": site_url_for(tenant) + reverse("billing"),
+    }
+    with translation.override(getattr(tenant, "default_locale", "") or "de"):
+        subject = render_to_string("emails/subscription_unpaid_subject.txt", ctx)
+        body = render_to_string("emails/subscription_unpaid.txt", ctx)
+    return " ".join(subject.split()), body
+
+
+def _notice_wanted(tenant, now) -> bool:
+    """Письмо положено и ещё не ушло: строки нет либо доставка исчерпала попытки."""
+    from django_tenants.utils import schema_context
+
+    from apps.notifications.models import Notification
+    from apps.notifications.tasks import gave_up
+
+    key = closing.notice_key(tenant, now)
+    if key is None:
+        return False
+    with schema_context(tenant.schema_name):
+        row = Notification.objects.filter(dedupe_key=key).first()
+    return row is None or gave_up(row, now)
+
+
+def remind_unpaid(now=None) -> int:
+    """34b4: суточный проход писем о неоплате — второе письмо и то, что не ушло сразу.
+
+    Перед письмом спрашиваем Stripe: платит (событие потерялось) — `sync` вернёт статус, письма нет;
+    не ответил — завтра; «сам отменил», записанный до 34b4 просроченным, — разберёт `sync`."""
+    now = now or timezone.now()
+    check, queued = _PaidCheck(), 0
+    for tenant in Tenant.objects.filter(
+        subscription_status=PAST_DUE, is_active=True, is_demo=False
+    ).exclude(owner_email=""):
+        try:
+            if not _notice_wanted(tenant, now):
+                continue
+            if tenant.stripe_customer_id and check.ask(tenant, closes=True) not in _NOT_PAYING:
+                continue
+            queued += queue_unpaid_notice(tenant)
+        except Exception:  # noqa: BLE001 — SM11: один бизнес не останавливает обход
+            logger.exception("Подписка %s: письмо о неоплате не поставлено", tenant.schema_name)
+    return queued
 
 
 def check_paid_businesses(now=None) -> dict:
@@ -236,6 +344,10 @@ def roll_subscriptions():
     now = timezone.now()
     result = roll_subscription_lifecycle(now)
     result["reminders"] = enqueue_trial_reminders(now)
+    try:
+        result["unpaid_notices"] = remind_unpaid(now)
+    except Exception:  # noqa: BLE001 — письма не отменяют сделанное проходом
+        logger.exception("Письма о неоплате подписки не поставлены")
     try:
         result.update(check_paid_businesses(now))
     except Exception:  # noqa: BLE001 — сверка не отменяет сделанное проходом

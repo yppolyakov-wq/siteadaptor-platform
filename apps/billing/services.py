@@ -21,7 +21,7 @@ from apps.tenants.models import Tenant
 from . import connect, featured_terms
 from .connect import _val
 from .plans import modules_for_tier
-from .state_machine import ACTIVE, PAST_DUE, SubscriptionSM, lock_tenant
+from .state_machine import ACTIVE, CANCELED, PAST_DUE, SubscriptionSM, lock_tenant
 
 logger = logging.getLogger(__name__)
 
@@ -277,16 +277,18 @@ UNPAID_NOTICE_DAYS = 7
 
 @transaction.atomic
 def mark_past_due(tenant: Tenant, *, unpaid_since=None, unpaid_period=False) -> None:
-    """Неудачный платёж/отмена: active → past_due (далее suspend по отсрочке в beat).
+    """Неудачный платёж: active → past_due (далее suspend по отсрочке в beat).
 
     `subscription_ends_at` у просроченного — день, от которого идёт отсрочка
     (`BILLING_UNPAID_GRACE_DAYS`). 34b3: `unpaid_period` — `unpaid_since` это начало неоплаченного
     периода: дата в базе — конец этого же, ещё не оплаченного периода, и пишем вместо неё его
     начало. Один раз: повторный отказ отсрочку не продлевает и не сокращает; дата просроченного,
-    лежащая впереди, — запись до 34b3, пересчитываем. Отменил сам (`unpaid_period=False`) —
-    оплаченный срок в силе, дату ставим, только если её нет."""
+    лежащая впереди, — запись до 34b3, пересчитываем. Почему подписка закончилась, непонятно
+    (`unpaid_period=False`) — оплаченный срок в силе, дату ставим, только если её нет; «отменил
+    сам» пишет `mark_canceled`. 34b4: новый день неоплаты — письмо бизнесу после записи."""
     lock_tenant(tenant, "subscription_status", "subscription_ends_at")
-    failed_now = tenant.subscription_status == ACTIVE
+    status = tenant.subscription_status
+    failed_now = status == ACTIVE or (status == CANCELED and unpaid_period)
     if failed_now:
         SubscriptionSM().apply(tenant, PAST_DUE)
     if unpaid_since is None or tenant.subscription_status != PAST_DUE:
@@ -296,3 +298,30 @@ def mark_past_due(tenant: Tenant, *, unpaid_since=None, unpaid_period=False) -> 
         spent = max(settings.BILLING_UNPAID_GRACE_DAYS - UNPAID_NOTICE_DAYS, 0)
         tenant.subscription_ends_at = max(unpaid_since, now - timedelta(days=spent))
         tenant.save(update_fields=["subscription_ends_at", "updated_at"])
+        failed_now = True
+    if failed_now:
+        from .tasks import queue_unpaid_notice
+
+        transaction.on_commit(lambda: queue_unpaid_notice(tenant))
+
+
+@transaction.atomic
+def mark_canceled(tenant: Tenant, *, paid_until=None) -> bool:
+    """34b4: бизнес сам отменил подписку → `canceled`. → `False`: в базе неоплата, это не «сам».
+
+    `subscription_ends_at` — день, от которого идёт `BILLING_CANCELED_GRACE_DAYS`: конец оплаченного
+    срока (в базе или по Stripe, что позже), но не раньше дня, когда узнали. Пишется один раз."""
+    lock_tenant(tenant, "subscription_status", "subscription_ends_at")
+    status, ends_at = tenant.subscription_status, tenant.subscription_ends_at
+    if status == PAST_DUE and ends_at is not None:
+        # У неоплаты дата — начало неоплаченного периода, раньше конца периода по Stripe: человек
+        # отменил уже неоплаченное. Дата на конце периода — «сам отменил», записанное до 34b4.
+        if paid_until is None or ends_at < paid_until - timedelta(days=1):
+            return False
+    if status not in (ACTIVE, PAST_DUE) and not (status == CANCELED and ends_at is None):
+        return True
+    SubscriptionSM().apply(tenant, CANCELED)
+    known = [d for d in (ends_at, paid_until, timezone.now()) if d is not None]
+    tenant.subscription_ends_at = max(known)
+    tenant.save(update_fields=["subscription_ends_at", "updated_at"])
+    return True

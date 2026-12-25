@@ -1,0 +1,19 @@
+{% load i18n cabinet %}
+{% comment %}FB-33 34b4: подписка не оплачена или отменена — день закрытия (`billing/closing.py`, тот же, по
+которому закрывает суточный проход) и путь к оплате. Видят те, кому открыт экран «Abo & Rechnung».{% endcomment %}
+{% if subscription_closing and 'billing'|pkg_allowed:request.tenant and 'billing'|can_open:request %}
+<div class="mb-4 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 px-4 py-3 text-sm" role="status" data-subscription-closing>
+  <p>
+  {% with day=subscription_closing.day|date:"d.m.Y" %}
+    {% if subscription_closing.canceled %}
+      {% if day %}{% blocktrans %}Ihr Abo ist beendet. Möchten Sie Ihre Website behalten? Dann starten Sie bitte vor dem {{ day }} ein neues Abo, sonst schalten wir sie ab.{% endblocktrans %}{% else %}{% trans "Ihr Abo ist beendet. Möchten Sie Ihre Website behalten? Dann starten Sie bitte jetzt ein neues Abo, sonst schalten wir sie ab." %}{% endif %}
+    {% else %}
+      {% if day %}{% blocktrans %}Die Zahlung für Ihr Abo ist nicht eingegangen. Bitte bezahlen Sie vor dem {{ day }}, sonst schalten wir Ihre Website ab.{% endblocktrans %}{% else %}{% trans "Die Zahlung für Ihr Abo ist nicht eingegangen. Bitte bezahlen Sie jetzt, sonst schalten wir Ihre Website ab." %}{% endif %}
+    {% endif %}
+  {% endwith %}
+  </p>
+  {% if nav != 'billing' and 'billing'|lite_allowed:request %}
+  <a href="{% url 'billing' %}" class="ui-btn ui-btn-primary mt-3">{% if subscription_closing.canceled %}{% trans "Neues Abo starten" %}{% else %}{% trans "Jetzt bezahlen" %}{% endif %}</a>
+  {% endif %}
+</div>
+{% endif %}

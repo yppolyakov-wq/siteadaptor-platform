@@ -116,6 +116,32 @@ def retry_failed(*, now=None, limit=200) -> int:
     return requeued
 
 
+def gave_up(n, now=None) -> bool:
+    """FB-33 34b4: доставка окончательно не удалась — `retry_failed` эту строку больше не возьмёт."""
+    now = now or timezone.now()
+    return n.status == FAILED and (n.attempts >= MAX_ATTEMPTS or n.updated_at < now - RETRY_WINDOW)
+
+
+def requeue_given_up(dedupe_key: str) -> bool:
+    """FB-33 34b4: важное письмо (закрытие сайта), от которого обычный повтор уже отказался, — ещё
+    одна попытка той же строкой. Зовёт задача события, пока оно в силе (раз в сутки)."""
+    from django.db import connection
+
+    from .models import Notification
+
+    row = Notification.objects.filter(dedupe_key=dedupe_key).first()
+    if row is None or not gave_up(row):
+        return False
+    logger.error(
+        "notification %s (%s) not delivered after %s attempts in schema %s — trying again",
+        row.pk,
+        row.type,
+        row.attempts,
+        connection.schema_name,
+    )
+    return _requeue_row(row)
+
+
 def _requeue_row(n) -> bool:
     """Вернуть упавшую строку в очередь → поставлена ли доставка.
 

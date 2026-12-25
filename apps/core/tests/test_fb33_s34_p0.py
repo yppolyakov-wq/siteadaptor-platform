@@ -24,6 +24,19 @@ S34_MSGIDS = (
     LAGS,
     PAUSED,
     "Die bezahlten Tage laufen weiter, sobald das Angebot wieder im Stadtportal steht.",
+    # 34b4: письма и плашка о неоплате подписки
+    "Ihr Abo ist beendet. Möchten Sie Ihre Website behalten? Dann starten Sie bitte vor dem %(day)s ein neues Abo, sonst schalten wir sie ab.",
+    "Ihr Abo ist beendet. Möchten Sie Ihre Website behalten? Dann starten Sie bitte jetzt ein neues Abo, sonst schalten wir sie ab.",
+    "Die Zahlung für Ihr Abo ist nicht eingegangen. Bitte bezahlen Sie vor dem %(day)s, sonst schalten wir Ihre Website ab.",
+    "Die Zahlung für Ihr Abo ist nicht eingegangen. Bitte bezahlen Sie jetzt, sonst schalten wir Ihre Website ab.",
+    "Neues Abo starten",
+    "Erinnerung: Bitte bezahlen Sie Ihr Abo vor dem %(day)s",
+    "Die Zahlung für Ihr Abo ist nicht eingegangen",
+    "Die Zahlung für das Abo von %(business)s ist noch offen.",
+    "Die Zahlung für das Abo von %(business)s ist nicht eingegangen.",
+    "Bitte bezahlen Sie vor dem %(day)s. Bis dahin läuft Ihre Website weiter. Ohne Zahlung schalten wir sie danach ab. Ihre Daten löschen wir dabei nicht.",
+    "Zur Zahlung: Melden Sie sich an und öffnen Sie „Abo & Rechnung“.",
+    "Haben Sie inzwischen bezahlt? Dann brauchen Sie nichts mehr zu tun.",
 )
 PLURALS = {
     LAGS: "Bei %(n)s Artikeln wurde der deutsche Text geändert, die Übersetzungen sind noch die alten.",

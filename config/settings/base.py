@@ -827,6 +827,9 @@ BILLING_PLAN_PRICE_EUR = env.int("BILLING_PLAN_PRICE_EUR", default=39)
 BILLING_TRIAL_DAYS = env.int("BILLING_TRIAL_DAYS", default=14)
 BILLING_GRACE_DAYS = env.int("BILLING_GRACE_DAYS", default=7)
 BILLING_UNPAID_GRACE_DAYS = env.int("BILLING_UNPAID_GRACE_DAYS", default=14)
+# FB-33 34b4 (решение владельца 2026-12-25): бизнес сам отменил подписку — сколько дней после оплаченного
+# срока открыт сайт.
+BILLING_CANCELED_GRACE_DAYS = env.int("BILLING_CANCELED_GRACE_DAYS", default=7)
 
 # Featured-продвижение листинга в агрегаторе (P2.4b): разовый Stripe-платёж.
 # Дни→центы; пусто = дефолты apps.billing.featured. Формат env:
