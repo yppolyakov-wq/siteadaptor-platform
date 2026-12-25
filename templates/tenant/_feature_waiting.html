@@ -1,0 +1,6 @@
+{% load i18n %}{% comment %}34c2: оплаченные дни продвижения стоят, пока предложения нет в портале. Контекст: days_waiting.{% endcomment %}{% if days_waiting %}
+      <p class="mt-3 text-sm font-medium text-amber-700">
+        {% blocktrans count n=days_waiting %}Beworben – pausiert, noch {{ n }} Tag{% plural %}Beworben – pausiert, noch {{ n }} Tage{% endblocktrans %}
+      </p>
+      <p class="text-xs text-gray-500">{% trans "Die bezahlten Tage laufen weiter, sobald das Angebot wieder im Stadtportal steht." %}</p>
+{% endif %}

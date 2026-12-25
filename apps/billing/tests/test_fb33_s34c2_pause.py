@@ -324,8 +324,10 @@ def test_untouched_old_term_survives_the_removal(tenant, clock):
     assert _state() == (2, None)
 
 
-def test_expired_old_payment_is_remembered_after_the_removal(tenant, clock):
-    _listing(featured_until=clock.now - DAY, featured_payment_ref="pi_alt")
+@pytest.mark.parametrize("ended", ["expired", "by_hand"])
+def test_ended_old_payment_is_remembered_after_the_removal(tenant, clock, ended):
+    until = clock.now - DAY if ended == "expired" else None
+    _listing(featured_until=until, featured_payment_ref="pi_alt")
     featured_terms.drop(AggregatorListing.objects.all())
     _listing()
     _pay(tenant, "pi_alt")

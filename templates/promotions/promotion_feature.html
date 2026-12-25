@@ -35,6 +35,7 @@
       </p>
       <p class="text-xs text-gray-500">{% trans "Ein weiterer Kauf verlängert die Laufzeit." %}</p>
     {% endif %}
+    {% include "tenant/_feature_waiting.html" %}
     {# D2.3: эффект продвижения — суммарно по всем оплаченным окнам #}
     {% if listing and listing.featured_impressions %}
       <p class="mt-2 text-xs text-gray-500">

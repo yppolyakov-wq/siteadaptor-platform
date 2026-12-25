@@ -1255,7 +1255,10 @@ def promotion_share(request, pk):
 @login_required
 def promotion_feature(request, pk):
     """Страница продвижения акции в агрегаторе (P2.4b): планы, цена, статус."""
+    from django.db import connection
+
     from apps.billing import featured as billing_featured
+    from apps.billing import featured_terms
 
     promo = get_object_or_404(Promotion, pk=pk)
     listing = _featured_listing(promo)
@@ -1268,6 +1271,9 @@ def promotion_feature(request, pk):
             "plans": billing_featured.get_plans(),
             "featured_enabled": billing_featured.is_enabled(),
             "is_listed": promo.status == "active" and listing is not None,
+            "days_waiting": featured_terms.days_waiting(
+                connection.schema_name, "promotion", str(promo.pk)
+            ),
             "checkout_status": request.GET.get("status", ""),
             "nav": "promotions",
         },

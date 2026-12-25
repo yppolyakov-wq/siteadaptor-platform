@@ -75,11 +75,12 @@ def apply_visibility(tenant) -> str:
     Не listable — все листинги схемы удаляются (все виды разом); listable — фоновая
     реконсиляция всех видов (акции, номера, события, меню). → "removed" | "queued".
 
-    33d3: решает строка базы под блокировкой, а не переданный объект: он мог устареть, а с
-    листингом удаляется и оплаченное продвижение (`featured_until`).
+    33d3: решает строка базы под блокировкой, а не переданный объект: он мог устареть.
+    34c2: оплаченные дни продвижения удалённых листингов стоят на паузе.
     """
     from django.db import transaction
 
+    from apps.billing import featured_terms
     from apps.tenants.models import Tenant
 
     from .models import AggregatorListing
@@ -89,8 +90,15 @@ def apply_visibility(tenant) -> str:
     with transaction.atomic():
         fresh = Tenant.objects.select_for_update(no_key=True).filter(pk=tenant.pk).first()
         if not listable(fresh):
-            AggregatorListing.objects.filter(tenant_schema=schema).delete()
+            featured_terms.drop(AggregatorListing.objects.filter(tenant_schema=schema))
             return "removed"
     # 34b: брокер лежит — статус уже записан, событие Stripe не падает; листинги вернёт ночная сверка
     transaction.on_commit(lambda: reconcile_aggregator_schema.delay(schema), robust=True)
     return "queued"
+
+
+def forget_deleted_business(sender, instance, **kwargs) -> None:
+    """pre_delete Tenant (34c2): листинги удаляемого бизнеса уходят вместе с ним."""
+    from apps.billing import featured_terms
+
+    featured_terms.forget(instance)

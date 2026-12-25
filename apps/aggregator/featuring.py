@@ -33,11 +33,15 @@ def render_feature_page(
     back_url: str,
     checkout_url: str,
     nav: str,
+    group_ref: str = "",
 ):
-    """Страница продвижения (generic-зеркало promotion_feature)."""
-    from apps.billing import featured as billing_featured
+    """Страница продвижения (generic-зеркало promotion_feature).
 
-    listing = _listing(kind, source_ref)
+    `group_ref` — событие показано в портале карточкой тура или серии: оплаченные дни — на ней."""
+    from apps.billing import featured as billing_featured
+    from apps.billing import featured_terms
+
+    listing = _listing(kind, group_ref or source_ref)
     return render(
         request,
         "tenant/listing_feature.html",
@@ -46,7 +50,10 @@ def render_feature_page(
             "listing": listing,
             "plans": billing_featured.get_plans(),
             "featured_enabled": billing_featured.is_enabled(),
-            "is_listed": listable and listing is not None,
+            "is_listed": listable and listing is not None and not group_ref,
+            "days_waiting": featured_terms.days_waiting(
+                connection.schema_name, kind, group_ref or source_ref
+            ),
             "not_listed_hint": not_listed_hint,
             "back_url": back_url,
             "checkout_url": checkout_url,

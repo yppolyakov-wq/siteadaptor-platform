@@ -124,6 +124,13 @@ class AggregatorListingAdmin(ModelAdmin):
         if "featured_until" in changed:
             featured_terms.set_until(obj, form.cleaned_data["featured_until"], actor=request.user)
 
+    def delete_model(self, request, obj):
+        featured_terms.drop(AggregatorListing.objects.filter(pk=obj.pk))
+
+    def delete_queryset(self, request, queryset):
+        pks = list(queryset.values_list("pk", flat=True))
+        featured_terms.drop(AggregatorListing.objects.filter(pk__in=pks))
+
     @admin.display(description=_("Offene Meldungen"))
     def open_reports(self, obj):
         return obj.reports.filter(status=ListingReport.STATUS_OPEN).count()

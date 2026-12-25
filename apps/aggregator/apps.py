@@ -9,7 +9,7 @@ class AggregatorConfig(AppConfig):
     def ready(self):
         # D2b-2: регистрация задачи ИИ-модерации (Celery-воркер должен её знать).
         # Сброс кэша резолвера host→портал при изменении AggregatorPortal.
-        from django.db.models.signals import post_delete, post_save
+        from django.db.models.signals import post_delete, post_save, pre_delete
 
         from . import (  # noqa: F401 — T-8.34d: и расширение запроса
             ai_expand,
@@ -24,6 +24,15 @@ class AggregatorConfig(AppConfig):
         )
         post_delete.connect(
             clear_portal_cache, sender=AggregatorPortal, dispatch_uid="agg_portal_cache_delete"
+        )
+
+        # 34c2: связи с бизнесом у листинга нет — с удалением бизнеса его убирает сигнал.
+        from apps.tenants.models import Tenant
+
+        from .visibility import forget_deleted_business
+
+        pre_delete.connect(
+            forget_deleted_business, sender=Tenant, dispatch_uid="agg_forget_deleted_business"
         )
 
         # Ресинк листинга при правке активной акции (фото/цены/тексты) — SM-хук

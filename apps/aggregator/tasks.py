@@ -13,6 +13,7 @@ from celery import shared_task
 from django.conf import settings
 from django_tenants.utils import schema_context
 
+from apps.billing import featured_terms
 from apps.core.jobs import idempotent_task
 
 logger = logging.getLogger(__name__)
@@ -311,13 +312,33 @@ def _upsert_listing(key: dict, defaults: dict) -> bool:
     Если строка есть и КАЖДОЕ поле уже равно новому значению — не пишем вовсе: иначе
     ночная сверка переписывала бы весь снимок, сдвигая `updated_at` (lastmod sitemap, даты
     фида, порядок «новые») и плодя мёртвые кортежи с перестройкой GIN-индексов поиска.
+    34c2: пишет под `featured_terms.show` — стоявшие оплаченные дни идут дальше, а бизнесу,
+    закрытому после чтения, листинг не создаётся.
     Возвращает True, если запись создана или изменена."""
     from .models import AggregatorListing
 
-    obj = AggregatorListing.objects.filter(**key).first()
-    if obj is not None and all(getattr(obj, f) == v for f, v in defaults.items()):
+    rows = AggregatorListing.objects.filter(**key)
+
+    def same(obj) -> bool:
+        return obj is not None and all(getattr(obj, f) == v for f, v in defaults.items())
+
+    obj = rows.annotate(days_wait=featured_terms.waits()).first()
+    if same(obj) and not obj.days_wait:
         return False
-    obj, _created = AggregatorListing.objects.update_or_create(**key, defaults=defaults)
+    changed = False
+
+    def write():
+        nonlocal changed
+        # срок мог ждать рядом с листингом, где менять нечего
+        row = rows.select_for_update(no_key=True).first()
+        if same(row):
+            return row
+        changed = True
+        return AggregatorListing.objects.update_or_create(**key, defaults=defaults)[0]
+
+    obj = featured_terms.show(**key, write=write)
+    if obj is None or not changed:
+        return False
     # Демо не модерируем (сидинг 79 китов не должен ставить задачи); v1 — только акции.
     if not obj.is_demo and obj.listing_kind == AggregatorListing.KIND_PROMOTION:
         _enqueue_moderation(obj.pk)
@@ -418,7 +439,7 @@ def sync_listing(tenant_schema, promotion_id) -> str:
 
     # Нет акции/тенанта или акция неактивна → листинга в агрегаторе быть не должно.
     if snap is None or tenant is None or _withheld(tenant) or snap["status"] != "active":
-        AggregatorListing.objects.filter(**key).delete()
+        featured_terms.drop(AggregatorListing.objects.filter(**key))
         return "removed"
 
     _upsert_listing(
@@ -496,7 +517,7 @@ def sync_stay_listing(tenant_schema, unit_id) -> str:
     }
     # Юнит исчез/выключен, нет тенанта или модуль stays неактивен → нет листинга.
     if snap is None or tenant is None or _withheld(tenant) or not tenant.is_module_active("stays"):
-        AggregatorListing.objects.filter(**key).delete()
+        featured_terms.drop(AggregatorListing.objects.filter(**key))
         return "removed"
 
     _upsert_listing(
@@ -587,6 +608,26 @@ def _event_group_ref(event) -> str:
     return ""
 
 
+def _move_grouped_events(tenant_schema) -> None:
+    """34c2: оплаченные дни событий, чьё событие уже в туре или серии, — на ключ группы.
+
+    Обычно их переносит синк события; здесь — оплата, пришедшая на прежний ключ после переноса, и
+    событие, которое сверка синкает сразу группой."""
+    from apps.events.models import Event
+
+    from .models import AggregatorListing
+
+    kind = AggregatorListing.KIND_EVENT
+    paid = [ref for ref in featured_terms.paid_refs(tenant_schema, kind) if ":" not in ref]
+    if not paid:
+        return
+    with schema_context(tenant_schema):
+        rows = Event.objects.filter(pk__in=paid).only("id", "tour_id", "series_id")
+        refs = {str(e.pk): group for e in rows if (group := _event_group_ref(e))}
+    if refs:
+        featured_terms.move(tenant_schema=tenant_schema, kind=kind, refs=refs)
+
+
 def sync_event_group_listing(tenant_schema, group_ref) -> str:
     """6c: upsert/remove ГРУППОВОГО листинга (заезды тура / серия = одна карточка).
 
@@ -633,7 +674,7 @@ def sync_event_group_listing(tenant_schema, group_ref) -> str:
             )
 
     if snap is None or tenant is None or _withheld(tenant) or not tenant.is_module_active("events"):
-        AggregatorListing.objects.filter(**key).delete()
+        featured_terms.drop(AggregatorListing.objects.filter(**key))
         return "removed"
     detail = (
         f"{_site(tenant)}/tour/{tour_slug}/"
@@ -688,11 +729,12 @@ def sync_event_listing(tenant_schema, event_id) -> str:
         snap = _event_snapshot(event_id)
 
     if group_ref:
-        AggregatorListing.objects.filter(
+        # 34c2: ключ листинга сменился — оплаченные дни идут за событием
+        featured_terms.move(
             tenant_schema=tenant_schema,
-            listing_kind=AggregatorListing.KIND_EVENT,
-            source_ref=str(event_id),
-        ).delete()
+            kind=AggregatorListing.KIND_EVENT,
+            refs={str(event_id): group_ref},
+        )
         return sync_event_group_listing(tenant_schema, group_ref)
 
     tenant = Tenant.objects.filter(schema_name=tenant_schema).first()
@@ -702,7 +744,7 @@ def sync_event_listing(tenant_schema, event_id) -> str:
         "source_ref": str(event_id),
     }
     if snap is None or tenant is None or _withheld(tenant) or not tenant.is_module_active("events"):
-        AggregatorListing.objects.filter(**key).delete()
+        featured_terms.drop(AggregatorListing.objects.filter(**key))
         return "removed"
 
     _upsert_listing(
@@ -978,9 +1020,11 @@ def reconcile_schema(tenant_schema) -> int:
         ]
     for promo_id in promo_ids:
         sync_listing(tenant_schema, promo_id)
-    AggregatorListing.objects.filter(
-        tenant_schema=tenant_schema, listing_kind=AggregatorListing.KIND_PROMOTION
-    ).exclude(source_ref__in=promo_ids).delete()
+    featured_terms.drop(
+        AggregatorListing.objects.filter(
+            tenant_schema=tenant_schema, listing_kind=AggregatorListing.KIND_PROMOTION
+        ).exclude(source_ref__in=promo_ids)
+    )
     total += len(promo_ids)
 
     # --- размещения (stays) — только если модуль активен ---
@@ -995,14 +1039,17 @@ def reconcile_schema(tenant_schema) -> int:
             ]
         for unit_id in stay_ids:
             sync_stay_listing(tenant_schema, unit_id)
-    AggregatorListing.objects.filter(
-        tenant_schema=tenant_schema, listing_kind=AggregatorListing.KIND_STAY
-    ).exclude(source_ref__in=stay_ids).delete()
+    featured_terms.drop(
+        AggregatorListing.objects.filter(
+            tenant_schema=tenant_schema, listing_kind=AggregatorListing.KIND_STAY
+        ).exclude(source_ref__in=stay_ids)
+    )
     total += len(stay_ids)
 
     # --- события (events) — опубликованные будущие, если модуль активен ---
     # 6c: событие группы (tour/series) живёт ГРУППОВОЙ записью — в allowed идёт
     # ref группы, per-event строки групповых чистятся exclude'ом.
+    _move_grouped_events(tenant_schema)
     event_refs = []
     if tenant is not None and tenant.is_module_active("events"):
         from django.utils import timezone
@@ -1023,9 +1070,11 @@ def reconcile_schema(tenant_schema) -> int:
                 sync_event_group_listing(tenant_schema, ref)
             else:
                 sync_event_listing(tenant_schema, ref)
-    AggregatorListing.objects.filter(
-        tenant_schema=tenant_schema, listing_kind=AggregatorListing.KIND_EVENT
-    ).exclude(source_ref__in=event_refs).delete()
+    featured_terms.drop(
+        AggregatorListing.objects.filter(
+            tenant_schema=tenant_schema, listing_kind=AggregatorListing.KIND_EVENT
+        ).exclude(source_ref__in=event_refs)
+    )
     total += len(event_refs)
 
     # --- MEN-5: наборы меню (Combo) — каталог core, гейт как в sync_menu_listing ---
@@ -1040,14 +1089,17 @@ def reconcile_schema(tenant_schema) -> int:
             ]
         for combo_id in menu_ids:
             sync_menu_listing(tenant_schema, combo_id)
-    AggregatorListing.objects.filter(
-        tenant_schema=tenant_schema, listing_kind=AggregatorListing.KIND_MENU
-    ).exclude(source_ref__in=menu_ids).delete()
+    featured_terms.drop(
+        AggregatorListing.objects.filter(
+            tenant_schema=tenant_schema, listing_kind=AggregatorListing.KIND_MENU
+        ).exclude(source_ref__in=menu_ids)
+    )
     total += len(menu_ids)
 
     # --- T-8.11: товары, услуги и карточка предприятия ---
     total += _reconcile_city_kinds(tenant_schema, tenant)
 
+    featured_terms.pause_lost(tenant_schema)
     return total
 
 
@@ -1119,7 +1171,7 @@ def sync_menu_listing(tenant_schema, combo_id) -> str:
         or _withheld(tenant)
         or not tenant.is_module_active("catalog")
     ):
-        AggregatorListing.objects.filter(**key).delete()
+        featured_terms.drop(AggregatorListing.objects.filter(**key))
         return "removed"
 
     _upsert_listing(
@@ -1412,7 +1464,7 @@ def sync_product_listing(tenant_schema, product_id) -> str:
         or (is_aktionen(tenant) and not external)
         or _stale(tenant, snap)
     ):
-        AggregatorListing.objects.filter(**key).delete()
+        featured_terms.drop(AggregatorListing.objects.filter(**key))
         return "removed"
     _upsert_listing(
         key,
@@ -1495,7 +1547,7 @@ def sync_service_listing(tenant_schema, service_id) -> str:
         or not tenant.is_module_active("booking")
         or _stale(tenant, snap)
     ):
-        AggregatorListing.objects.filter(**key).delete()
+        featured_terms.drop(AggregatorListing.objects.filter(**key))
         return "removed"
     _upsert_listing(
         key,
@@ -1549,7 +1601,7 @@ def sync_business_listing(tenant_schema) -> str:
         "source_ref": "business",
     }
     if tenant is None or _withheld(tenant):
-        AggregatorListing.objects.filter(**key).delete()
+        featured_terms.drop(AggregatorListing.objects.filter(**key))
         return "removed"
     hero = (tenant.site_config or {}).get("hero_image") or ""
     image = {"url": hero} if hero else _logo_image(tenant)
@@ -1617,9 +1669,11 @@ def _reconcile_city_kinds(tenant_schema, tenant) -> int:
         (AggregatorListing.KIND_PRODUCT, kept_products),
         (AggregatorListing.KIND_SERVICE, kept_services),
     ):
-        AggregatorListing.objects.filter(tenant_schema=tenant_schema, listing_kind=kind).exclude(
-            source_ref__in=kept
-        ).delete()
+        featured_terms.drop(
+            AggregatorListing.objects.filter(
+                tenant_schema=tenant_schema, listing_kind=kind
+            ).exclude(source_ref__in=kept)
+        )
         total += len(kept)
     if sync_business_listing(tenant_schema) == "upserted":
         total += 1

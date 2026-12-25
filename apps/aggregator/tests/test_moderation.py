@@ -14,6 +14,7 @@ from django.utils import timezone
 
 from apps.aggregator import moderation, reports, tasks
 from apps.aggregator.models import AggregatorListing, ListingReport
+from apps.tenants.tests.factories import TenantFactory
 
 pytestmark = pytest.mark.django_db
 
@@ -160,6 +161,7 @@ def test_inactive_or_old_duplicates_ignored():
 
 
 def test_changed_listing_enqueues_moderation_on_commit(django_capture_on_commit_callbacks):
+    TenantFactory(schema_name="t_q")
     with mock.patch.object(tasks.moderate_listing, "apply_async") as delay:
         with django_capture_on_commit_callbacks(execute=True):
             changed = tasks._upsert_listing(
@@ -180,6 +182,7 @@ def test_changed_listing_enqueues_moderation_on_commit(django_capture_on_commit_
 
 
 def test_unchanged_upsert_does_not_enqueue(django_capture_on_commit_callbacks):
+    TenantFactory(schema_name="t_q2")
     key = {"tenant_schema": "t_q2", "listing_kind": "promotion", "source_ref": "x"}
     defaults = {
         "tenant_slug": "q2",
@@ -189,7 +192,7 @@ def test_unchanged_upsert_does_not_enqueue(django_capture_on_commit_callbacks):
         "detail_url": "https://q2.siteadaptor.de/p/1/",
     }
     with mock.patch.object(tasks.moderate_listing, "apply_async"):
-        tasks._upsert_listing(key, defaults)
+        assert tasks._upsert_listing(key, defaults) is True
     with mock.patch.object(tasks.moderate_listing, "apply_async") as delay:
         with django_capture_on_commit_callbacks(execute=True):
             assert tasks._upsert_listing(key, defaults) is False
@@ -264,6 +267,7 @@ def test_only_promotions_are_moderated_in_v1():
 
 
 def test_non_promotion_upsert_does_not_enqueue(django_capture_on_commit_callbacks):
+    TenantFactory(schema_name="t_p")
     with mock.patch.object(tasks.moderate_listing, "apply_async") as send:
         with django_capture_on_commit_callbacks(execute=True):
             tasks._upsert_listing(

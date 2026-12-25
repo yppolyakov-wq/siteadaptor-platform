@@ -252,6 +252,7 @@ SOURCE_SCANNERS = (
     "apps/ai/tests/test_registered_at_startup.py::test_every_ai_task_module_is_imported_at_startup",
     "apps/billing/tests/test_25a_stripe_event_dict.py::test_construct_event_result_is_never_read",
     "apps/billing/tests/test_fb33_s34c1_terms.py::test_only_featured_terms_writes_the_term",
+    "apps/billing/tests/test_fb33_s34c2_pause.py::test_only_featured_terms_removes_listings",
     "apps/booking/tests/test_ga1_table_rules.py::test_manual_confirm_flag_read_only_in_table_rules",
     "apps/catalog/tests/test_fb33_s33e1_photo_order.py::"
     "test_scanner_every_photo_removal_is_written_first",

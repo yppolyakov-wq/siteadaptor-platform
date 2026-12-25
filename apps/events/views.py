@@ -1223,6 +1223,7 @@ def event_feature(request, pk):
 
     from apps.aggregator import featuring
     from apps.aggregator.models import AggregatorListing
+    from apps.aggregator.tasks import _event_group_ref
 
     event = get_object_or_404(Event, pk=pk)
     listable = event.is_published and not has_started(event)  # FB-33 26c
@@ -1239,6 +1240,7 @@ def event_feature(request, pk):
         back_url=reverse("events:detail", args=[event.pk]),
         checkout_url=reverse("events:feature-checkout", args=[event.pk]),
         nav="events",
+        group_ref=_event_group_ref(event),
     )
 
 
