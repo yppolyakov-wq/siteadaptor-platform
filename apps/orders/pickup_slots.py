@@ -19,6 +19,8 @@ from django.utils import timezone
 
 from apps.tenants import openinghours
 
+from . import preorder
+
 
 class SlotFull(Exception):
     """Окно самовывоза заполнилось, пока покупатель оформлял заказ."""
@@ -64,11 +66,12 @@ def _taken(tenant, start, end) -> Counter:
     return Counter(_utc(dt) for dt in rows)
 
 
-def slots_for(tenant, now=None, cfg=None) -> list[tuple]:
+def slots_for(tenant, now=None, cfg=None, *, with_full=False) -> list[tuple]:
     """[(date, [(aware_dt, remaining|None), …]), …] — только дни, где есть окна.
 
     Окно предлагается, если начинается не раньше now + lead и целиком лежит в часах
-    работы; полностью занятые окна не показываются. remaining=None — без лимита."""
+    работы; полностью занятые окна не показываются (`with_full` — показать с 0: «voll»; выбрать их всё
+    равно нельзя — проверка идёт по сетке без них). remaining=None — без лимита."""
     cfg = cfg if cfg is not None else config(tenant)
     if not cfg:
         return []
@@ -76,7 +79,8 @@ def slots_for(tenant, now=None, cfg=None) -> list[tuple]:
     if not hours:
         return []
     now = timezone.localtime(now or timezone.now())
-    earliest = now + timedelta(minutes=cfg["lead"])
+    # срок — в абсолютных минутах: настенная арифметика ошиблась бы на час в ночь перевода часов
+    earliest = _utc(now) + timedelta(minutes=cfg["lead"])
     step = timedelta(minutes=cfg["step"])
     capacity = cfg["capacity"]
     grid = []
@@ -84,9 +88,16 @@ def slots_for(tenant, now=None, cfg=None) -> list[tuple]:
 
     # KA-12 E4.1a: в Betriebsferien окна выдачи не предлагаются (validate отвергнет
     # выбор сам — он сверяет с этой же сеткой).
-    holidays = closures.closed_days(now.date(), now.date() + timedelta(days=cfg["days"]), tenant)
-    for offset in range(cfg["days"]):  # календарные дни, начиная с сегодня
+    first_day = cfg.get("first_day")  # FB-34.12: срок заказа у товара корзины
+    # к сроку магазин может быть закрыт (выходной, каникулы) — ищем первый рабочий день дальше
+    last = cfg["days"] + (preorder.CLOSED_REACH_DAYS if first_day else 0)
+    holidays = closures.closed_days(now.date(), now.date() + timedelta(days=last), tenant)
+    for offset in range(last):  # календарные дни, начиная с сегодня
+        if offset >= cfg["days"] and grid:
+            break
         day = (now + timedelta(days=offset)).date()
+        if first_day and day < first_day:
+            continue
         rng = hours.get(str(day.weekday()))
         if not rng or day in holidays:
             continue
@@ -113,9 +124,9 @@ def slots_for(tenant, now=None, cfg=None) -> list[tuple]:
         for slot in day_slots:
             if capacity:
                 left = capacity - taken.get(slot, 0)
-                if left <= 0:
+                if left <= 0 and not with_full:
                     continue
-                row.append((slot, left))
+                row.append((slot, max(left, 0)))
             else:
                 row.append((slot, None))
         if row:
@@ -130,19 +141,23 @@ def parse(raw):
         return None
     try:
         dt = datetime.fromisoformat(value)
-    except ValueError:
+        if timezone.is_naive(dt):
+            dt = timezone.make_aware(dt)
+        return _utc(dt)
+    except (ValueError, OverflowError):  # и «0001-01-01T00:00» — дата за краем календаря
         return None
-    if timezone.is_naive(dt):
-        dt = timezone.make_aware(dt)
-    return _utc(dt)
 
 
 def validate(tenant, raw, now=None, cfg=None):
     """Выбор покупателя → aware datetime из текущей сетки, иначе None (fail-closed)."""
+    return _in_grid(slots_for(tenant, now=now, cfg=cfg), raw) if parse(raw) else None
+
+
+def _in_grid(grid, raw):
     chosen = parse(raw)
     if chosen is None:
         return None
-    for _day, row in slots_for(tenant, now=now, cfg=cfg):
+    for _day, row in grid:
         for slot, _left in row:
             if slot == chosen:
                 return slot
@@ -202,22 +217,31 @@ def claim(slot, capacity, tenant=None) -> None:
         raise SlotFull()
 
 
-def resolve_from_post(tenant, post, *, delivery=False, optional=False, table=False):
+def resolve_from_post(tenant, post, *, delivery=False, optional=False, table=False, products=()):
     """KA-12 E2.7: общий разбор выбранного времени самовывоза (корзина, покупка по
     акции, принятие предложения). → (slot | None, capacity, error | "").
 
-    Опция выключена / доставка / заказ за столиком → (None, 0, "") — форма прежняя."""
+    Опция выключена / доставка / заказ за столиком → (None, 0, "") — форма прежняя.
+    `products` — товары корзины: их срок заказа отодвигает первый день (FB-34.12)."""
     from django.utils.translation import gettext as _
 
-    cfg = None if delivery or table else config(tenant)
+    cfg = (
+        None if delivery or table else preorder.slot_config(config(tenant), preorder.need(products))
+    )
     if not cfg:
         return None, 0, ""
     raw = post.get("pickup_slot", "")
-    slot = validate(tenant, raw, cfg=cfg)
-    if slot is None and (raw or not optional):
-        if not slots_for(tenant, cfg=cfg):
+    day, clock = post.get("pickup_day", "").strip(), post.get("pickup_time", "").strip()
+    grid = slots_for(tenant, cfg=cfg)
+    two_fields = not raw and day and clock and cfg["days"] > preorder.ONE_LIST_DAYS
+    if two_fields:
+        raw = f"{day}T{clock}"
+    slot = _in_grid(grid, raw)
+    if slot is None and (raw or day or clock or not optional):
+        if not grid:
             return None, 0, _("Zurzeit keine Abholzeiten verfügbar.")
-        return None, 0, _("Bitte wählen Sie eine Abholzeit.")
+        said = _two_fields_hint(grid, raw) if two_fields else ""
+        return None, 0, said or _("Bitte wählen Sie eine Abholzeit.")
     capacity = cfg["capacity"]
     if (
         slot
@@ -232,10 +256,59 @@ def resolve_from_post(tenant, post, *, delivery=False, optional=False, table=Fal
     return slot, capacity, ""
 
 
-def context(tenant, *, table=False) -> dict:
-    """Данные партиала `_pickup_slot_choice.html` (корзина/акция/предложение)."""
-    cfg = None if table else config(tenant)
-    return {
-        "pickup_slot_enabled": bool(cfg),
-        "pickup_slot_days": slots_for(tenant, cfg=cfg) if cfg else [],
+def _two_fields_hint(grid, raw) -> str:
+    """FB-34.12: день и время выбраны, но вместе не подходят — назвать ближайшее возможное
+    (время закрыто или уже занято — покупателю всё равно)."""
+    from django.utils.formats import date_format
+    from django.utils.translation import gettext as _
+
+    chosen = parse(raw)
+    if chosen is None:
+        return ""
+    wanted = timezone.localtime(chosen)
+    row = next((row for day, row in grid if day == wanted.date()), None)
+    if row is None:
+        near = min(grid, key=lambda pair: abs(pair[0] - wanted.date()))[0]
+        return _("Am %(day)s ist keine Abholung möglich. Nächster möglicher Tag: %(next)s.") % {
+            "day": date_format(wanted, "d.m."),
+            "next": date_format(near, "D, d.m."),
+        }
+    near = sorted(sorted((s for s, _left in row), key=lambda s: abs(s - chosen))[:3])
+    return _("Am %(day)s ist %(time)s Uhr nicht frei. Frei ist zum Beispiel: %(times)s.") % {
+        "day": date_format(wanted, "d.m."),
+        "time": wanted.strftime("%H:%M"),
+        "times": ", ".join(timezone.localtime(s).strftime("%H:%M") for s in near),
     }
+
+
+def _clock_times(grid) -> list[str]:
+    """Все времена сетки «HH:MM» без повторов. Сдвиг пояса берём раз на день: `localtime` на
+    каждое из тысяч окон съедал две трети времени страницы (ревью БД)."""
+    minutes = set()
+    for _day, row in grid:
+        first, last = (timezone.localtime(row[i][0]).utcoffset() for i in (0, -1))
+        if first != last:  # день перевода часов — честно по одному
+            local = (timezone.localtime(slot) for slot, _left in row)
+            minutes |= {t.hour * 60 + t.minute for t in local}
+            continue
+        shift = int(last.total_seconds() // 60)
+        minutes |= {(slot.hour * 60 + slot.minute + shift) % 1440 for slot, _left in row}
+    return [f"{m // 60:02d}:{m % 60:02d}" for m in sorted(minutes)]
+
+
+def context(tenant, *, table=False, products=(), secret=False) -> dict:
+    """Данные партиала `_pickup_slot_choice.html` (корзина/акция/предложение).
+    `secret` — не называть товар (акция-сюрприз)."""
+    # за столиком дня не выбирают, но узнать о сроке гость должен до отправки
+    wanted = preorder.need(products)
+    cfg = None if table else preorder.slot_config(config(tenant), wanted)
+    days = slots_for(tenant, cfg=cfg) if cfg else []
+    out = {"pickup_slot_enabled": bool(cfg), "pickup_slot_days": days}
+    if wanted is not None and wanted.lead:
+        # первый день, который можно выбрать: к сроку магазин может быть закрыт
+        first = days[0][0] if days else wanted.first_day()
+        out["preorder_text"] = preorder.first_day_text("" if secret else wanted.title, first)
+    if wanted is not None and days and cfg["days"] > preorder.ONE_LIST_DAYS:
+        out["pickup_dates"] = [day for day, _row in days]
+        out["pickup_times"] = _clock_times(days)
+    return out

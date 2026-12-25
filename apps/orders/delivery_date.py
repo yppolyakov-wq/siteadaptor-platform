@@ -115,9 +115,14 @@ def closed_ahead(tenant, now=None) -> dict | None:
         return None
 
 
-def window(method, tenant, now=None, *, closed=None) -> tuple[dt.date, dt.date] | None:
+def window(
+    method, tenant, now=None, *, closed=None, not_before=None
+) -> tuple[dt.date, dt.date] | None:
     """(самый ранний, самый поздний день доставки); None — дни не заданы или закрыто дольше
-    горизонта. ``closed`` — закрытия из `closed_ahead`, если способов несколько."""
+    горизонта. ``closed`` — закрытия из `closed_ahead`, если способов несколько.
+
+    FB-34.12: ``not_before`` — день, когда готов товар со сроком заказа (`preorder.ready_day`):
+    сборка кончается не раньше его, путь считается после."""
     if not has_days(method):
         return None
     if closed is None:
@@ -143,6 +148,9 @@ def window(method, tenant, now=None, *, closed=None) -> tuple[dt.date, dt.date] 
     if not (cutoff and now.time() < cutoff and shop(today)):
         start = _after(today, 1, shop)
     ready = _after(start, method.handling_days or 0, shop) if start else None
+    if ready and not_before and not_before > ready:
+        # первый рабочий день магазина, начиная с дня готовности
+        ready = _after(not_before - dt.timedelta(days=1), 1, shop)
     first = _after(ready, method.days_min, transit) if ready else None
     last = _after(ready, method.days_max, transit) if ready else None
     return (first, last) if first and last else None
@@ -174,21 +182,21 @@ def general_text(method) -> str:
     return duration(method) or (method.delivery_time_localized() if method.delivery_time else "")
 
 
-def time_text(method, tenant, now=None, *, closed=None) -> str:
+def time_text(method, tenant, now=None, *, closed=None, not_before=None) -> str:
     """Срок способа для покупателя: дата, иначе срок без даты; "" — закрыто дольше горизонта."""
     if not has_days(method) or not binding(tenant):
         return general_text(method)
-    found = window(method, tenant, now, closed=closed)
+    found = window(method, tenant, now, closed=closed, not_before=not_before)
     return format_window(*found) if found else ""
 
 
-def after_payment_text(method, tenant, now=None, *, closed=None) -> str:
+def after_payment_text(method, tenant, now=None, *, closed=None, not_before=None) -> str:
     """Срок при Vorkasse: дата зависит от поступления денег — обещаем дни, а не число. Закрытие
-    бизнеса, которое сдвигает доставку, называем днём, раньше которого она не придёт."""
+    бизнеса или срок товара, которые сдвигают доставку, называем днём, раньше которого она не придёт."""
     if not has_days(method):
         return general_text(method)
     closed = closed_ahead(tenant, now) if closed is None else closed
-    found = window(method, tenant, now, closed=closed)
+    found = window(method, tenant, now, closed=closed, not_before=not_before)
     if not found:
         return ""
     if found != window(method, tenant, now, closed={}):
@@ -196,13 +204,13 @@ def after_payment_text(method, tenant, now=None, *, closed=None) -> str:
     return _("%(days)s nach Zahlungseingang") % {"days": duration(method)}
 
 
-def text_for(method, tenant, methods, *, closed=None) -> str:
+def text_for(method, tenant, methods, *, closed=None, not_before=None) -> str:
     """Срок при доступных способах оплаты: осталась только Vorkasse — дату не обещаем."""
     from apps.core import payment_methods as pm
 
     if binding(tenant) and list(methods) == [pm.VORKASSE]:
-        return after_payment_text(method, tenant, closed=closed)
-    return time_text(method, tenant, closed=closed)
+        return after_payment_text(method, tenant, closed=closed, not_before=not_before)
+    return time_text(method, tenant, closed=closed, not_before=not_before)
 
 
 def soonest(tenant, *, product=None, now=None) -> str:
@@ -212,13 +220,14 @@ def soonest(tenant, *, product=None, now=None) -> str:
     Курьер ездит не ко всем, адреса здесь ещё нет — его срок берём, только если посылок нет."""
     from apps.core import payment_methods as pm
 
-    from . import shipping
+    from . import preorder, shipping
     from .models import ShippingMethod
 
     if product is not None and (not product.in_stock or product.primary_action == "request"):
         return ""
     if not binding(tenant):
         return ""
+    not_before = preorder.ready_day([product]) if product is not None else None
     closed = None
     by_parcel = False
     parcel = shipping.parcel_for([(product, None, 1)]) if product is not None else None
@@ -236,7 +245,7 @@ def soonest(tenant, *, product=None, now=None) -> str:
             continue  # дата зависит от поступления денег
         if closed is None:
             closed = closed_ahead(tenant, now)
-        days = window(method, tenant, now, closed=closed)
+        days = window(method, tenant, now, closed=closed, not_before=not_before)
         if days:
             found.setdefault(method.kind, []).append(days)
     dates = found.get(ShippingMethod.KIND_CARRIER if by_parcel else ShippingMethod.KIND_COURIER)

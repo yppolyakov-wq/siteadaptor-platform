@@ -4,8 +4,8 @@
 
 {% block content %}
 <div>
-  {% funnel_steps "order" 3 %}{% confirmation_lead %}
-  <div class="sf-lane sf-card bg-white rounded-2xl shadow-sm p-6 md:p-8" data-sf-section="summary">
+  {% if not theke %}{% funnel_steps "order" 3 %}{% endif %}{% confirmation_lead %}
+{% if theke and not order.is_quote %}{% include "storefront/theke/_confirmation.html" %}{% else %}  <div class="sf-lane sf-card bg-white rounded-2xl shadow-sm p-6 md:p-8" data-sf-section="summary">
     {% if order.is_quote %}
     {% comment %}MEN-9: заказ-ЗАПРОС (кейтеринг) — благодарим за анфрагу, а не за покупку: платёжной обязанности нет, дальше владелец присылает предложение.{% endcomment %}
     <h1 class="text-2xl font-bold mb-2">{% trans "Danke! Ihre Anfrage ist da." %} 🎉</h1>
@@ -14,12 +14,12 @@
     <h1 class="text-2xl font-bold mb-2">{% trans "Thank you! Your order is in." %} 🎉</h1>
     <p class="text-gray-600 mb-4">{% if order.is_delivery %}{% trans "Your order reference:" %}{% else %}{% trans "Show this code when you pick up:" %}{% endif %}</p>
     {% endif %}
-    <p class="text-3xl font-mono font-bold tracking-wider mb-6">{{ order.reference_code }}</p>
+    {% if order.pickup_number and not order.is_delivery %}<p class="text-3xl font-bold" data-pickup-number>{% trans "Nr." %} {{ order.pickup_number }}</p><p class="text-sm text-gray-600 font-mono mb-6">{{ order.reference_code }}</p>{% else %}<p class="text-3xl font-mono font-bold tracking-wider mb-6">{{ order.reference_code }}</p>{% endif %}
 
     <div class="divide-y divide-gray-100 border-y border-gray-100 mb-4">
       {% for item in order.items.all %}
         <div class="flex items-center justify-between py-2 text-sm">
-          <span>{{ item.qty }}× {{ item.title_snapshot }}{% if item.sku %} <span class="text-gray-400">· Art.-Nr. {{ item.sku }}</span>{% endif %}{% if item.modifiers_label %} <span class="text-gray-400">({{ item.modifiers_label }})</span>{% endif %}{% comment %}SH-22: «показано = списано» — выгода видна и в подтверждении.{% endcomment %}{% if item.discount_per_unit %} <span class="text-rose-600">· −{{ item.discount_total|floatformat:2 }} {{ order.currency|cursym }}{% if item.is_quantity_discount %} {{ item.promo_name }}{% elif item.promo_name %} {% blocktrans with name=item.promo_name %}Aktion „{{ name }}“{% endblocktrans %}{% endif %}</span>{% endif %}</span>
+          <span>{{ item.qty }}× {{ item.title_snapshot }}{% if item.sku %} <span class="text-gray-400">· Art.-Nr. {{ item.sku }}</span>{% endif %}{% if item.modifiers_label %} <span class="text-gray-400">({{ item.modifiers_label }})</span>{% endif %}{% if item.inscription %}<span class="block text-gray-600" style="overflow-wrap: anywhere;" data-inscription>{% trans "Aufschrift" %}: „{{ item.inscription }}“</span>{% endif %}{% comment %}SH-22: «показано = списано» — выгода видна и в подтверждении.{% endcomment %}{% if item.discount_per_unit %} <span class="text-rose-600">· −{{ item.discount_total|floatformat:2 }} {{ order.currency|cursym }}{% if item.is_quantity_discount %} {{ item.promo_name }}{% elif item.promo_name %} {% blocktrans with name=item.promo_name %}Aktion „{{ name }}“{% endblocktrans %}{% endif %}</span>{% endif %}</span>
           <span class="shrink-0 whitespace-nowrap pl-3">{% if item.discount_per_unit %}<s class="text-gray-400">{{ item.list_total|floatformat:2 }} {{ order.currency|cursym }}</s> {% endif %}{{ item.line_total|floatformat:2 }} {{ order.currency|cursym }}</span>
         </div>
       {% endfor %}
@@ -43,45 +43,9 @@
     {% elif order.pickup_location %}
       <p class="text-sm text-gray-600 mb-2">📍 {% trans "Pick up at" %}: <span class="font-medium">{{ order.pickup_location }}</span></p>
     {% endif %}
-    {% if order.pickup_slot and not order.is_delivery %}<p class="text-sm text-gray-600 mb-2" data-pickup-slot>🕒 {% trans "Abholzeit" %}: <span class="font-medium">{{ order.pickup_slot|date:"l, d.m., H:i" }}</span></p>{% endif %}
+    {% if order.ready_from and not order.pickup_slot %}<p class="text-sm text-gray-600 mb-2" data-ready-from>{% trans "Frühestens fertig" %}: <span class="font-medium">{{ order.ready_from|date:"l, d.m." }}</span></p>{% endif %}{% if order.pickup_slot and not order.is_delivery %}<p class="text-sm text-gray-600 mb-2" data-pickup-slot>🕒 {% trans "Abholzeit" %}: <span class="font-medium">{{ order.pickup_slot|date:"l, d.m., H:i" }}</span></p>{% endif %}
     {% if order.tracking_code %}<p class="text-sm text-gray-600 mb-2">{% trans "Tracking" %}: {% if order.tracking_url %}<a href="{{ order.tracking_url }}" target="_blank" rel="noopener" class="font-mono underline">{{ order.tracking_code }}</a>{% else %}<span class="font-mono">{{ order.tracking_code }}</span>{% endif %}</p>{% endif %}
-    {% if order.payment_state == 'paid' %}
-      <p class="text-sm text-green-700 bg-green-50 rounded-lg px-3 py-2">✓ {% trans "Paid online." %}</p>
-    {% elif just_paid %}
-      <p class="text-sm text-amber-700 bg-amber-50 rounded-lg px-3 py-2">{% trans "Payment received — we'll confirm shortly." %}</p>
-    {% elif order.payment_method == 'invoice' %}
-      {# SH-23 (Р-1/Р-2): счёт юрлицу — выставляется автоматически, платёж по сроку. #}
-      <div class="text-sm text-sky-900 bg-sky-50 rounded-lg px-3 py-2 space-y-0.5">
-        <p class="font-medium">{% trans "You will receive an invoice by e-mail." %}</p>
-        {% if order.payment_due_at %}<p>{% blocktrans with due=order.payment_due_at|date:"d.m.Y" %}Payable by {{ due }}{% endblocktrans %}</p>{% endif %}
-        <p>{% trans "Reference" %} (Verwendungszweck): <span class="font-mono font-medium">{{ order.reference_code }}</span></p>
-      </div>
-    {% elif order.payment_method == 'vorkasse' %}
-      {# E7-2: Vorkasse — реквизиты для перевода (Verwendungszweck = код заказа). #}
-      <div class="text-sm text-sky-900 bg-sky-50 rounded-lg px-3 py-2 space-y-0.5">
-        <p class="font-medium">{% trans "Please transfer the total in advance:" %}</p>
-        {% if request.tenant.bank_holder %}<p>{% trans "Account holder" %}: {{ request.tenant.bank_holder }}</p>{% endif %}
-        <p>IBAN: <span class="font-mono">{{ request.tenant.bank_iban }}</span></p>
-        {% if request.tenant.bank_bic %}<p>BIC: <span class="font-mono">{{ request.tenant.bank_bic }}</span></p>{% endif %}
-        <p>{% trans "Reference" %} (Verwendungszweck): <span class="font-mono font-medium">{{ order.reference_code }}</span></p>
-        <p>{% trans "Amount" %}: <span class="font-medium">{{ order.total|floatformat:2 }} {{ order.currency|cursym }}</span></p>
-      </div>
-    {% elif pay_state == 'open' %}
-      {# B2.1: незавершённая онлайн-оплата — повторный Stripe Checkout на лету; FB-33 D4a: условие одно с /bezahlen/ (payments.pay_state). #}
-      <a href="{% url 'storefront-order-pay' order.reference_code %}" class="inline-block text-white rounded-lg px-4 py-2.5 text-sm font-semibold shadow-sm" style="background: var(--accent);">{% trans "Jetzt bezahlen" %}</a>
-    {% elif pay_state == 'processing' %}
-      <p class="text-sm text-amber-700 bg-amber-50 rounded-lg px-3 py-2" data-pay-state="processing">{% trans "Ihre Zahlung wird bereits verarbeitet." %}</p>
-    {% elif pay_state == 'closed' %}
-      <p class="text-sm text-gray-600 bg-gray-50 rounded-lg px-3 py-2" data-pay-state="closed">{% trans "Diese Bestellung kann nicht mehr online bezahlt werden. Bitte bestellen Sie neu." %}</p>
-    {% elif pay_state == 'unavailable' %}
-      <p class="text-sm text-gray-600 bg-gray-50 rounded-lg px-3 py-2" data-pay-state="unavailable">{% trans "Payment is temporarily unavailable. Please try again later." %}</p>
-    {% elif pay_state == 'cancelled' %}
-      <p class="text-sm text-gray-600 bg-gray-50 rounded-lg px-3 py-2" data-pay-state="cancelled">{% trans "Bestellung storniert" %}</p>
-    {% elif order.is_delivery %}
-      <p class="text-sm text-gray-500">{% trans "Pay on delivery." %}</p>
-    {% else %}
-      <p class="text-sm text-gray-500">{% trans "Pay in store at pickup." %}</p>
-    {% endif %}{% if order.payment_method == 'stripe' and order.status != 'cancelled' and not order.customer.email %}<p class="text-sm text-gray-500 mt-2" data-payer-email-hint>{% trans "Die Bestätigung senden wir an die E-Mail-Adresse aus der Zahlung." %}</p>{% endif %}
+{% include "storefront/_order_payment_state.html" %}
     {% if request.tenant.opening_hours or request.tenant.address %}
     <div class="mt-4 pt-3 border-t border-gray-200 text-sm text-gray-600 space-y-1" data-shop-contact>
       <p class="font-semibold text-gray-900">{{ request.tenant.name }}</p>
@@ -89,7 +53,7 @@
       {% if request.tenant.opening_hours %}<p>{% trans "Öffnungszeiten" %}: {{ request.tenant.opening_hours_localized|linebreaksbr }}</p>{% endif %}
     </div>
     {% endif %}
-  </div>
+  </div>{% endif %}
 
   {% confirmation_after %}{% include "storefront/_telegram_cta.html" %}
   {% include "storefront/_problem_cta.html" with pc_kind="order" pc_id=order.reference_code %}

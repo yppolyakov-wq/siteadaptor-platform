@@ -1,0 +1,120 @@
+# Gemeinsame Grundlage der Salon-Entwürfe (FB-34 B4): Fotos, Symbole, Grundmaße, Aufnahme in Teilen.
+# Benutzung in <Entwurf>/quelle.py.txt:
+#   exec(open("/home/user/siteadaptor-platform/docs/design/fb34-salon/basis.py.txt").read())
+#   CSS = basis_css("Manrope", "manrope-latin-800", 800, farben) + "<style>…eigenes…</style>"
+#   run("A-preisliste", CSS, seiten=[("1-startseite", html), …], menue=html, menue_handy=[html, html], rahmen="#d5dcf5")
+# Start: cp quelle.py.txt /tmp/a.py && uv run --no-project --with playwright==1.55.0 python /tmp/a.py [0 1 2 menu …]
+#   ohne Zusatz: alle Seiten gleichzeitig (je ein eigener Prozess), danach 5-handy.jpg.
+import os, sys
+from concurrent.futures import ProcessPoolExecutor
+
+R = "/home/user/siteadaptor-platform"
+S = R + "/docs/design/fb34-salon"
+
+
+def im(n, pos="center", z=None):
+    """Foto nach Namen: zuerst fb34-salon/fotos, dann static/demo/photos. z=(Zoom, 'x% y%')."""
+    p = next((q for q in (f"{S}/fotos/{n}.webp", f"{S}/fotos/{n}.jpg", f"{R}/static/demo/photos/{n}.webp") if os.path.exists(q)), None)
+    if not p:
+        raise SystemExit("Foto fehlt: " + n)
+    zoom = f"transform:scale({z[0]});transform-origin:{z[1]}" if z else ""
+    return f"<img src='file://{p}' alt='' style='object-position:{pos};{zoom}'>"
+
+
+IC = {"m": "M4 7h16M4 12h16M4 17h16", "x": "M6 6l12 12M18 6 6 18", "d": "M6 9l6 6 6-6", "r": "M9 6l6 6-6 6", "l": "M15 6l-6 6 6 6",
+      "c": "M5 12l5 5 9-10", "p": "M12 5v14M5 12h14", "k": "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4", "t": "M12 7v5l3 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z",
+      "o": "M12 21s7-6 7-11a7 7 0 0 0-14 0c0 5 7 11 7 11zM12 8a2 2 0 1 0 0 4 2 2 0 0 0 0-4z",
+      "f": "M6 3h3l2 5-2.5 1.5a11 11 0 0 0 6 6L16 13l5 2v3a3 3 0 0 1-3 3A15 15 0 0 1 3 6a3 3 0 0 1 3-3z"}
+
+
+def sv(k, s=20):
+    return (f"<svg width='{s}' height='{s}' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' "
+            f"stroke-linejoin='round' style='flex:none'><path d='{IC[k]}'/></svg>")
+
+
+def basis_css(name, datei, dicke, farben):
+    """Grundmaße: Inhalt 1536 (Rand 32), Handy 390 (Rand 16), Ziele ab 44 px. farben = CSS-Variablen als Text."""
+    return f"""<style>@font-face{{font-family:'{name}';src:url(file://{R}/static/fonts/{datei}.woff2);font-weight:{dicke}}}
+:root{{{farben}}}*{{box-sizing:border-box;margin:0}}body{{font:17px/1.55 Inter,system-ui,Arial;color:var(--i);background:#fff}}
+img{{display:block;width:100%;height:100%;object-fit:cover}}h1,h2,h3,.lg,.n{{font-family:'{name}';font-weight:{dicke};line-height:1.12;text-wrap:balance}}
+h1{{font-size:72px;letter-spacing:-.03em}}h2{{font-size:44px;letter-spacing:-.025em}}h3{{font-size:23px;letter-spacing:-.01em}}h4{{font-size:16px;font-weight:650}}
+.w{{max-width:1600px;margin:0 auto;padding:0 32px}}.fl{{display:flex;align-items:center;gap:12px}}.sp{{justify-content:space-between}}.g{{display:grid;gap:24px}}.g>*{{min-width:0}}
+.mu{{color:var(--m)}}.sm{{font-size:15px;line-height:1.45}}.pr{{white-space:nowrap;font-variant-numeric:tabular-nums;font-weight:650}}.p{{overflow:hidden;position:relative;border-radius:24px}}
+.sec{{padding-top:112px}}.mo{{display:none!important}}
+@media(max-width:500px){{body{{font-size:16px}}.w{{padding:0 16px}}h1{{font-size:40px}}h2{{font-size:31px}}h3{{font-size:20px}}.de{{display:none!important}}.mo{{display:flex!important}}
+.sec{{padding-top:68px}}.g1{{grid-template-columns:minmax(0,1fr)!important}}.g2{{grid-template-columns:repeat(2,minmax(0,1fr))!important}}}}</style>"""
+
+
+HD = "<!doctype html><html lang=de><meta charset=utf-8><meta name=viewport content='width=device-width'>"
+
+
+def _go(b, T, name, html, w, h, dp=2):
+    with open(f"{T}/{name}.html", "w") as f:
+        f.write(html)
+    g = b.new_page(viewport={"width": w, "height": h}, device_scale_factor=dp)
+    g.goto(f"file://{T}/{name}.html")
+    g.evaluate("document.fonts.ready")
+    g.wait_for_timeout(200)
+    return g
+
+
+# Prüfung: Seitenbreite, fehlende Bilder, zu kleine Schaltflächen (.b/.c unter 44 px), abgeschnittener Text in Schaltflächen
+PRUEF = """()=>({breite:document.documentElement.scrollWidth,ohneBild:[...document.images].filter(i=>!i.naturalWidth).length,
+klein:[...document.querySelectorAll('.b,.c')].filter(e=>e.offsetParent&&e.offsetHeight<44).length,
+eng:[...document.querySelectorAll('.b,.c')].filter(e=>e.offsetParent&&e.scrollWidth>e.clientWidth+1).map(e=>e.innerText).slice(0,4)})"""
+
+
+def _teil(a):
+    from playwright.sync_api import sync_playwright
+    OUT, T, css, was, daten, rahmen, hoehe = a
+    log = []
+    with sync_playwright() as p:
+        b = p.chromium.launch(executable_path="/opt/pw-browsers/chromium")
+
+        def view(n):
+            _go(b, T, "v-" + n, f"<body style='margin:0'><img style='width:1000px;display:block' src='file://{OUT}/{n}.jpg'>", 1000, 600, 1).screenshot(path=f"{T}/v-{n}.jpg", type="jpeg", quality=75, full_page=True)
+
+        def streifen(n, namen):
+            x = "".join(f"<img style='width:390px;height:auto;border-radius:36px;border:9px solid {rahmen};box-sizing:content-box' src='file://{T}/{f}.jpg'>" for f in namen)
+            _go(b, T, "s" + n, f"<body style='margin:40px;background:#f7f7fa;display:flex;gap:40px;align-items:flex-start'>{x}", 80 + len(namen) * 448 - 40, 600).screenshot(path=f"{OUT}/{n}.jpg", type="jpeg", quality=80, full_page=True)
+            view(n)
+
+        if was == "seite":
+            n, h = daten
+            g = _go(b, T, n, HD + css + h, 1600, 1000)
+            log.append((n, 1600, g.evaluate(PRUEF)))
+            g.screenshot(path=f"{OUT}/{n}.jpg", type="jpeg", quality=80, full_page=True)
+            view(n)
+            g = _go(b, T, n + "-m", HD + css + h, 390, 844)
+            log.append((n, 390, g.evaluate(PRUEF)))
+            g.set_viewport_size({"width": 390, "height": min(hoehe, g.evaluate("document.body.scrollHeight"))})
+            g.screenshot(path=f"{T}/{n}-m.jpg", type="jpeg", quality=85)
+        elif was == "menue":
+            d, m = daten
+            g = _go(b, T, "md", HD + css + d, 1600, 1000)
+            log.append(("6-menue", 1600, g.evaluate(PRUEF)))
+            g.screenshot(path=f"{OUT}/6-menue.jpg", type="jpeg", quality=82)
+            view("6-menue")
+            for i, h in enumerate(m):
+                g = _go(b, T, f"mm{i}", HD + css + h, 390, 844)
+                log.append((f"7-menue-handy {i}", 390, g.evaluate(PRUEF)))
+                g.screenshot(path=f"{T}/mm{i}.jpg", type="jpeg", quality=85, full_page=True)
+            streifen("7-menue-handy", [f"mm{i}" for i in range(len(m))])
+        else:
+            streifen("5-handy", daten)
+        b.close()
+    return log
+
+
+def run(ordner, css, seiten, menue, menue_handy, rahmen="#d5dcf5", hoehe=2500):
+    OUT, T = f"{S}/{ordner}", "/tmp/fb34-salon/" + ordner.replace("/", "-")
+    os.makedirs(OUT, exist_ok=True)
+    os.makedirs(T, exist_ok=True)
+    w = sys.argv[1:]
+    jobs = [("seite", s) for i, s in enumerate(seiten) if not w or str(i) in w]
+    if menue and (not w or "menu" in w):
+        jobs.append(("menue", (menue, menue_handy)))
+    with ProcessPoolExecutor(4) as ex:
+        for log in ex.map(_teil, [(OUT, T, css, a, d, rahmen, hoehe) for a, d in jobs]):
+            print(*log, sep="\n")
+    _teil((OUT, T, css, "handy", [n + "-m" for n, _ in seiten], rahmen, hoehe))

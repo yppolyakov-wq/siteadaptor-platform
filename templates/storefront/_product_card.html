@@ -24,7 +24,7 @@ DL-19: `storefront_card_style` ниже — ДЕЙСТВУЮЩАЯ форма э
         {% if img %}<img src="{{ img.url }}" alt="{{ p }}" loading="lazy" decoding="async" class="w-full h-full object-cover">
         {% else %}<div class="w-full h-full flex items-center justify-center text-gray-300" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg></div>{% endif %}
       {% endwith %}
-      {% if not p.in_stock %}<span class="absolute inset-x-0 bottom-0 bg-gray-800/80 text-white text-[10px] font-bold text-center py-0.5">{% trans "sold out" %}</span>{% endif %}
+      {% if not p.in_stock %}<span class="absolute inset-x-0 bottom-0 bg-gray-800/80 text-white text-[10px] font-bold text-center py-0.5">{% trans "sold out" %}</span>{% elif p.is_sold_out_today %}<span class="absolute inset-x-0 bottom-0 bg-gray-800/80 text-white text-[10px] font-bold text-center py-0.5">{% trans "Heute ausverkauft" %}</span>{% endif %}
     </div>
     <div class="min-w-0 flex-1">
       {% if p.category %}<p class="text-xs text-gray-400 truncate">{{ p.category }}</p>{% endif %}
@@ -39,7 +39,7 @@ DL-19: `storefront_card_style` ниже — ДЕЙСТВУЮЩАЯ форма э
     </div>
   </a>
   {% if storefront_quick_add and p.in_stock and p.primary_action != "request" %}
-    {% if p.has_variants or p.has_modifiers %}
+    {% if p.has_variants or p.has_modifiers or p.inscription_max %}
       <button type="button" data-quick-url="{% url 'storefront-quick-add' p.pk %}"
               class="js-add-btn shrink-0 w-10 h-10 rounded-full bg-white ring-1 ring-gray-200 shadow hover:bg-gray-50 active:scale-90 transition flex items-center justify-center"
               style="color: var(--accent);" aria-label="{% trans 'Choose options' %}" title="{% trans 'Choose options' %}">
@@ -82,7 +82,7 @@ DL-19: `storefront_card_style` ниже — ДЕЙСТВУЮЩАЯ форма э
       {% if p.promo_badge %}<span class="absolute top-3 {{ badge_x }} bg-rose-600 text-white text-sm font-bold px-3 py-1 rounded-full shadow">{{ p.promo_badge }}</span>
       {% elif p.badge_label %}<span class="absolute top-3 {{ badge_x }} bg-amber-400 text-amber-950 text-xs font-bold px-2.5 py-1 rounded-full shadow">{{ p.badge_label }}</span>
       {% elif p.is_featured %}<span class="absolute top-3 {{ badge_x }} bg-amber-400 text-amber-950 text-xs font-bold px-2.5 py-1 rounded-full shadow">★</span>{% endif %}
-      {% if not p.in_stock %}<span class="absolute top-3 right-3 bg-gray-800/80 text-white text-xs font-bold px-2.5 py-1 rounded-full">{% trans "sold out" %}</span>{% endif %}
+      {% if not p.in_stock %}<span class="absolute top-3 right-3 bg-gray-800/80 text-white text-xs font-bold px-2.5 py-1 rounded-full">{% trans "sold out" %}</span>{% elif p.is_sold_out_today %}<span class="absolute top-3 right-3 bg-gray-800/80 text-white text-xs font-bold px-2.5 py-1 rounded-full">{% trans "Heute ausverkauft" %}</span>{% endif %}
       {% comment %}Фидбэк владельца 2026-08-01 («контент наплывает один на один»):
       круглая кнопка добавления живёт в правом нижнем углу поверх этого текста и
       срезала название с ценой. Резервируем под неё место справа.{% endcomment %}
@@ -97,7 +97,7 @@ DL-19: `storefront_card_style` ниже — ДЕЙСТВУЮЩАЯ форма э
     </div>
   </a>
   {% if storefront_quick_add and p.in_stock and p.primary_action != "request" %}
-    {% if p.has_variants or p.has_modifiers %}
+    {% if p.has_variants or p.has_modifiers or p.inscription_max %}
       <button type="button" data-quick-url="{% url 'storefront-quick-add' p.pk %}"
               class="js-add-btn absolute bottom-3 right-3 z-10 w-10 h-10 rounded-full bg-white ring-1 ring-gray-200 shadow hover:bg-gray-50 active:scale-90 transition flex items-center justify-center"
               style="color: var(--accent);" aria-label="{% trans 'Choose options' %}" title="{% trans 'Choose options' %}">
@@ -132,7 +132,7 @@ DL-19: `storefront_card_style` ниже — ДЕЙСТВУЮЩАЯ форма э
      title="{% trans 'Replace photo' %}" aria-label="{% trans 'Replace photo' %}">📷</button>{% endif %}
   {% if storefront_card_style != "nur_text" %}{% include "storefront/_wish_heart.html" with p=p pos=heart_pos heart_size=heart_size %}{% endif %}
   <a href="{{ p.get_absolute_url }}" class="block focus:outline-none focus:ring-2 focus:ring-inset focus:ring-indigo-500">
-    {% if storefront_card_style == "nur_text" %}{% if p.promo_badge or p.badge_label or p.is_featured or not p.in_stock %}<div class="flex flex-wrap gap-1.5 px-3 pt-3 md:px-4{% if storefront_wishlist_enabled %} pr-14 md:pr-14{% endif %}" data-nur-text-chips>{% if p.promo_badge %}<span class="bg-rose-700 text-white text-xs font-bold px-2.5 py-1 rounded-full">{{ p.promo_badge }}</span>{% elif p.badge_label %}<span class="bg-amber-400 text-amber-950 text-xs font-bold px-2.5 py-1 rounded-full">{{ p.badge_label }}</span>{% elif p.is_featured %}<span class="bg-amber-400 text-amber-950 text-xs font-bold px-2.5 py-1 rounded-full">★</span>{% endif %}{% if not p.in_stock %}<span class="bg-gray-800 text-white text-xs font-bold px-2.5 py-1 rounded-full">{% trans "sold out" %}</span>{% endif %}</div>{% endif %}{% else %}<div class="relative aspect-square bg-gray-100" data-sf-media-box data-sf-place="product"{% if storefront_card_slider and p.images|length > 1 %} data-card-imgs="{% for im in p.images %}{{ im.url }}{% if not forloop.last %}|{% endif %}{% endfor %}"{% endif %}>
+    {% if storefront_card_style == "nur_text" %}{% if p.promo_badge or p.badge_label or p.is_featured or not p.in_stock or p.is_sold_out_today %}<div class="flex flex-wrap gap-1.5 px-3 pt-3 md:px-4{% if storefront_wishlist_enabled %} pr-14 md:pr-14{% endif %}" data-nur-text-chips>{% if p.promo_badge %}<span class="bg-rose-700 text-white text-xs font-bold px-2.5 py-1 rounded-full">{{ p.promo_badge }}</span>{% elif p.badge_label %}<span class="bg-amber-400 text-amber-950 text-xs font-bold px-2.5 py-1 rounded-full">{{ p.badge_label }}</span>{% elif p.is_featured %}<span class="bg-amber-400 text-amber-950 text-xs font-bold px-2.5 py-1 rounded-full">★</span>{% endif %}{% if not p.in_stock %}<span class="bg-gray-800 text-white text-xs font-bold px-2.5 py-1 rounded-full">{% trans "sold out" %}</span>{% elif p.is_sold_out_today %}<span class="bg-gray-800 text-white text-xs font-bold px-2.5 py-1 rounded-full">{% trans "Heute ausverkauft" %}</span>{% endif %}</div>{% endif %}{% else %}<div class="relative aspect-square bg-gray-100" data-sf-media-box data-sf-place="product"{% if storefront_card_slider and p.images|length > 1 %} data-card-imgs="{% for im in p.images %}{{ im.url }}{% if not forloop.last %}|{% endif %}{% endfor %}"{% endif %}>
       {% with img=p.primary_image %}
         {% if img %}
           <img src="{{ img.url }}" alt="{{ p }}" loading="lazy" decoding="async"
@@ -156,6 +156,8 @@ DL-19: `storefront_card_style` ниже — ДЕЙСТВУЮЩАЯ форма э
       {% endif %}
       {% if not p.in_stock %}
         <span class="absolute {% if storefront_card_style == "etikett" %}bottom-3 right-3{% else %}top-3 right-3{% endif %} bg-gray-800/80 text-white text-xs font-bold px-2.5 py-1 rounded-full">{% trans "sold out" %}</span>
+      {% elif p.is_sold_out_today %}
+        <span class="absolute {% if storefront_card_style == "etikett" %}bottom-3 right-3{% else %}top-3 right-3{% endif %} bg-gray-800/80 text-white text-xs font-bold px-2.5 py-1 rounded-full">{% trans "Heute ausverkauft" %}</span>
       {% endif %}
       {% if storefront_card_style == "etikett" %}
       {% comment %}DL-16.4 (P1 «Etikett»): плашка-ценник в углу фото — цена первой (R3), под
@@ -193,7 +195,7 @@ DL-19: `storefront_card_style` ниже — ДЕЙСТВУЮЩАЯ форма э
       {% endif %}
     </div>
     {% if storefront_quick_add and p.in_stock and p.primary_action != "request" %}
-      {% if p.has_variants or p.has_modifiers %}
+      {% if p.has_variants or p.has_modifiers or p.inscription_max %}
         <button type="button" data-quick-url="{% url 'storefront-quick-add' p.pk %}"
                 class="js-add-btn shrink-0 {{ btn_size }} rounded-full bg-white ring-1 ring-gray-200 shadow hover:bg-gray-50 active:scale-90 transition flex items-center justify-center"
                 style="color: var(--accent);" {% if storefront_card_style == "nur_text" %}aria-label="{% trans 'Choose options' %}: {{ p }}"{% else %}aria-label="{% trans 'Choose options' %}" title="{% trans 'Choose options' %}"{% endif %}>

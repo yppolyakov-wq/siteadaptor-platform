@@ -42152,6 +42152,480 @@ msgstr[1] "%(n)s минуты"
 msgstr[2] "%(n)s минут"
 msgstr[3] "%(n)s минуты"
 
+#. FB-34 «основа» — граница строк (в интерфейс не выводится)
+msgid "fb33-stack-anchor-fb34o"
+msgstr "fb33-stack-anchor-fb34o"
+
+#: templates/storefront/sections/_team_booking.html
+#, python-format
+msgid "Frei ab %(d)s, %(t)s Uhr"
+msgstr "Свободно с %(d)s, %(t)s"
+
+#: templates/storefront/sections/_team_booking.html
+#, python-format
+msgid "+ %(n)s weitere Leistung"
+msgid_plural "+ %(n)s weitere Leistungen"
+msgstr[0] "ещё %(n)s услуга"
+msgstr[1] "ещё %(n)s услуги"
+msgstr[2] "ещё %(n)s услуг"
+msgstr[3] "ещё %(n)s услуги"
+
+#: templates/booking/resource_page.html
+msgid "Auf der Website im Team"
+msgstr "На сайте в команде"
+
+#: templates/booking/resource_page.html
+msgid "Nicht verknüpft"
+msgstr "Не связано"
+
+#: templates/booking/resource_page.html
+#, python-format
+msgid "jetzt: %(name)s"
+msgstr "сейчас: %(name)s"
+
+#: templates/booking/resource_page.html
+msgid "Im Block „Team“ stehen dann die Leistungen dieser Person und ihr nächster freier Termin."
+msgstr "В блоке «Команда» появятся услуги этого человека и ближайшее свободное время."
+
+#: templates/booking/resource_page.html
+msgid "Das Team der Website ändern nur Personen mit dem Recht „Website gestalten“."
+msgstr "Команду на сайте меняют только люди с правом «Оформление сайта»."
+
+#: apps/booking/team_link.py
+msgid "Das Team der Website wurde inzwischen geändert — bitte neu auswählen."
+msgstr "Команда на сайте тем временем изменилась — выберите человека ещё раз."
+
+#: apps/orders/preorder.py
+#, python-format
+msgid "Frühestens am %(day)s fertig."
+msgstr "Будет готово не раньше %(day)s."
+
+#: apps/orders/preorder.py
+#, python-format
+msgid "„%(item)s“ ist frühestens am %(day)s fertig."
+msgstr "«%(item)s» будет готово не раньше %(day)s."
+
+#: templates/storefront/_pickup_slot_choice.html
+msgid "Abholtag"
+msgstr "День самовывоза"
+
+#: templates/storefront/_pickup_slot_choice.html
+msgid "Uhrzeit wählen"
+msgstr "Выберите время"
+
+#: templates/storefront/_menu_days_badge.html
+#, python-format
+msgid "%(n)s Tag vorher bestellen"
+msgid_plural "%(n)s Tage vorher bestellen"
+msgstr[0] "Заказать за %(n)s день"
+msgstr[1] "Заказать за %(n)s дня"
+msgstr[2] "Заказать за %(n)s дней"
+msgstr[3] "Заказать за %(n)s дня"
+
+#: templates/orders/order_detail.html
+msgid "Frühestens fertig"
+msgstr "Готово не раньше"
+
+#: templates/catalog/product_form.html
+msgid "Ohne Öffnungszeiten gibt es keine Abholtage — bitte zuerst die Öffnungszeiten eintragen."
+msgstr "Без часов работы дней самовывоза не будет — сначала укажите часы работы."
+
+#: apps/catalog/forms.py
+msgid "Vorlauf in Tagen"
+msgstr "Срок заказа в днях"
+
+#: apps/catalog/forms.py
+msgid "So viele Tage vor der Abholung muss bestellt werden. Leer = kein Vorlauf."
+msgstr "За столько дней до выдачи нужно сделать заказ. Пусто — срока нет."
+
+#: apps/catalog/forms.py
+msgid "Vorbestellbar bis zu … Tagen"
+msgstr "Можно заказать вперёд на … дней"
+
+#: apps/tenants/siteconfig.py
+msgid "Wochenplan"
+msgstr "План на неделю"
+
+#: apps/core/block_catalog.py
+msgid "Welches Produkt es an welchem Wochentag gibt"
+msgstr "Какой товар в какой день недели есть"
+
+#: apps/core/site_schema.py
+msgid "Welche Produkte"
+msgstr "Какие товары"
+
+#: apps/core/site_schema.py
+msgid "Nur Produkte mit festen Tagen"
+msgstr "Только товары со своими днями"
+
+#: apps/core/site_schema.py
+msgid "Auch was es jeden Tag gibt"
+msgstr "И то, что есть каждый день"
+
+#: templates/storefront/sections/_block_week_plan.html
+msgid "Was es wann gibt"
+msgstr "Что в какой день"
+
+#: templates/storefront/sections/_block_week_plan.html
+msgid "Sortiment nach Wochentagen"
+msgstr "Ассортимент по дням недели"
+
+#: templates/storefront/sections/_block_week_plan.html
+msgid "Zum ganzen Sortiment"
+msgstr "Весь ассортимент"
+
+#: templates/storefront/sections/_block_week_plan.html
+msgid "Wochenplan: Noch kein Produkt mit festen Wochentagen — im Produkt unter „Nur an diesen Tagen“ eintragen."
+msgstr "План на неделю: пока нет товаров со своими днями — укажите их в товаре в поле «Только в эти дни»."
+
+#: apps/catalog/forms.py
+msgid "Der späteste Abholtag, gezählt ab heute. Leer = wie im Geschäft eingestellt."
+msgstr "Самый поздний день выдачи, считая от сегодня. Пусто — как в настройках магазина."
+
+#: apps/catalog/forms.py
+msgid "Muss mindestens so groß sein wie der Vorlauf."
+msgstr "Не может быть меньше срока заказа."
+
+#: apps/orders/pickup_slots.py
+#, python-format
+msgid "Am %(day)s ist %(time)s Uhr nicht frei. Frei ist zum Beispiel: %(times)s."
+msgstr "%(day)s время %(time)s недоступно. Свободно, например: %(times)s."
+
+#: apps/orders/pickup_slots.py
+#, python-format
+msgid "Am %(day)s ist keine Abholung möglich. Nächster möglicher Tag: %(next)s."
+msgstr "%(day)s выдачи нет. Ближайший возможный день: %(next)s."
+
+#: apps/orders/refusal.py
+#, python-format
+msgid "Das gibt es nur %(days)s."
+msgstr "Это есть только: %(days)s."
+
+#: templates/orders/_auftragsbuch_body.html
+#, python-format
+msgid "Später: %(n)s – der nächste am %(day)s"
+msgstr "Позже: %(n)s – ближайший %(day)s"
+
+#: apps/catalog/forms.py
+msgid "Aufschrift: höchstens … Zeichen"
+msgstr "Надпись: не больше … знаков"
+
+#: apps/catalog/forms.py
+msgid "Z. B. für Torten: Der Kunde schreibt den Text bei der Bestellung dazu. Höchstens 80, leer = ohne Aufschrift."
+msgstr "Например, для тортов: покупатель пишет текст при заказе. Не больше 80, пусто — без надписи."
+
+#: templates/storefront/_add_to_cart_form.html
+msgid "Aufschrift (optional)"
+msgstr "Надпись (необязательно)"
+
+#: templates/storefront/cart.html
+msgid "Aufschrift"
+msgstr "Надпись"
+
+#: apps/orders/public_views.py
+#, python-format
+msgid "Die Aufschrift ist zu lang: höchstens %(n)s Zeichen."
+msgstr "Надпись слишком длинная: не больше %(n)s знаков."
+
+#: apps/orders/public_views.py
+msgid "Zu viele verschiedene Aufschriften in einem Warenkorb."
+msgstr "Слишком много разных надписей в одной корзине."
+
+#: apps/orders/refusal.py
+#, python-format
+msgid "Die Aufschrift für „%(item)s“ ist zu lang: höchstens %(n)s Zeichen."
+msgstr "Надпись для «%(item)s» слишком длинная: не больше %(n)s знаков."
+
+#: apps/orders/refusal.py
+#, python-format
+msgid "„%(item)s“ gibt es nicht mehr mit Aufschrift."
+msgstr "«%(item)s» больше не делают с надписью."
+
+#: apps/orders/refusal.py
+msgid "Bitte entfernen Sie den Artikel und legen Sie ihn neu in den Warenkorb."
+msgstr "Удалите товар и положите его в корзину заново."
+
+#: templates/storefront/sections/_block_week_plan.html
+msgid "Wochenplan: In dieser Kategorie gibt es nichts zu zeigen — bitte eine andere wählen."
+msgstr "План недели: в этой категории показывать нечего — выберите другую."
+
+#: apps/orders/public_views.py
+msgid "Bitte geben Sie die Aufschrift neu ein."
+msgstr "Введите надпись заново."
+
+#: templates/orders/production.html
+msgid "Aufschriften ohne Abholzeit"
+msgstr "Надписи без времени выдачи"
+
+#: templates/storefront/_buybox.html
+msgid "Mit Aufschrift? Bitte über die Produktseite bestellen."
+msgstr "Нужна надпись? Закажите на странице товара."
+
+#. FB-34 «Theke» — граница строк (в интерфейс не выводится)
+msgid "fb33-stack-anchor-fb34t"
+msgstr "fb33-stack-anchor-fb34t"
+
+#: apps/tenants/sitetemplates.py
+msgid "Tüte"
+msgstr "Пакет"
+
+#: apps/tenants/sitetemplates.py
+msgid "Erst Tag und Uhrzeit, dann die Tüte füllen: für Vorbestellungen."
+msgstr "Сначала день и время, потом наполнить пакет: для предзаказов."
+
+#: apps/orders/public_views.py
+msgid "Diese Menge geht nicht."
+msgstr "Такое количество невозможно."
+
+#: apps/orders/bag.py
+#, python-format
+msgid "%(n)s Teil"
+msgid_plural "%(n)s Teile"
+msgstr[0] "%(n)s штука"
+msgstr[1] "%(n)s штуки"
+msgstr[2] "%(n)s штук"
+
+#: apps/orders/bag.py
+msgid "Ihre Tüte"
+msgstr "Ваш пакет"
+
+#: apps/orders/bag.py
+msgid "Ihre Tüte ist leer."
+msgstr "Ваш пакет пуст."
+
+#: templates/storefront/theke/_bag.html
+#, python-format
+msgid "und %(n)s weitere Position"
+msgid_plural "und %(n)s weitere Positionen"
+msgstr[0] "и ещё %(n)s позиция"
+msgstr[1] "и ещё %(n)s позиции"
+msgstr[2] "и ещё %(n)s позиций"
+
+#: templates/storefront/theke/_bag.html
+msgid "Weiter zur Abholung"
+msgstr "Дальше к получению"
+
+#: templates/storefront/theke/_bag.html
+msgid "Noch leer. Tippen Sie auf „+“, um etwas hineinzulegen."
+msgstr "Пока пусто. Нажмите «+», чтобы что-нибудь положить."
+
+#: templates/storefront/theke/_stepper.html
+#, python-format
+msgid "%(name)s: eins weniger"
+msgstr "%(name)s: на одну меньше"
+
+#: templates/storefront/theke/_stepper.html
+#, python-format
+msgid "%(name)s: in der Tüte ändern"
+msgstr "%(name)s: изменить в пакете"
+
+#: templates/storefront/theke/_stepper.html
+#, python-format
+msgid "%(name)s: auswählen"
+msgstr "%(name)s: выбрать"
+
+#: templates/storefront/theke/_stepper.html
+#, python-format
+msgid "%(name)s: in die Tüte"
+msgstr "%(name)s: в пакет"
+
+#: templates/storefront/theke/_phone_bar.html
+#, python-format
+msgid "%(t)s Uhr abholen"
+msgstr "Забрать %(t)s"
+
+#: templates/storefront/theke/_phone_bar.html
+msgid "Zur Tüte"
+msgstr "К пакету"
+
+#: templates/storefront/theke/_hero.html
+msgid "Tüte fertig."
+msgstr "Пакет готов."
+
+#: templates/storefront/theke/_hero.html
+msgid "Wann holen Sie ab?"
+msgstr "Когда заберёте?"
+
+#: templates/storefront/theke/_hero.html
+msgid "Tag und Uhrzeit wählen, Tüte füllen, abholen. Ohne Schlange."
+msgstr "Выберите день и время, соберите пакет и заберите. Без очереди."
+
+#: templates/storefront/theke/_hero.html
+msgid "Reserviert ist die Zeit erst mit der Bestellung."
+msgstr "Время закрепляется за вами только после заказа."
+
+#: templates/storefront/theke/listing.html
+msgid "Sie sehen, was es an diesem Tag gibt."
+msgstr "Здесь то, что есть в этот день."
+
+#: templates/storefront/theke/listing.html
+msgid "Weitere Produkte"
+msgstr "Другие товары"
+
+#: templates/storefront/theke/listing.html
+msgid "Alle Produkte als Liste"
+msgstr "Все товары списком"
+
+#: templates/storefront/theke/_home_list.html
+#, python-format
+msgid "Das gibt es am %(day)s."
+msgstr "Вот что есть: %(day)s."
+
+#: templates/storefront/theke/_time.html
+msgid "voll"
+msgstr "занято"
+
+#: templates/storefront/theke/_day_picker.html
+msgid "später"
+msgstr "позже"
+
+#: templates/storefront/theke/_row.html
+msgid "Allergene: bitte im Laden erfragen"
+msgstr "Аллергены: спросите в магазине"
+
+#: templates/storefront/theke/_row.html
+msgid "an diesem Tag nicht"
+msgstr "не в этот день"
+
+#: templates/storefront/theke/_row.html
+#, python-format
+msgid "wieder am %(day)s"
+msgstr "снова: %(day)s"
+
+#: templates/storefront/theke/listing.html
+#, python-format
+msgid "%(n)s weiteres Produkt"
+msgid_plural "%(n)s weitere Produkte"
+msgstr[0] "ещё %(n)s товар"
+msgstr[1] "ещё %(n)s товара"
+msgstr[2] "ещё %(n)s товаров"
+
+#: templates/storefront/theke/_product.html
+msgid "Was drin ist"
+msgstr "Что внутри"
+
+#: templates/storefront/theke/_product.html
+#, python-format
+msgid "Bestellen bis %(day)s, %(t)s Uhr."
+msgstr "Заказать до: %(day)s, %(t)s."
+
+#: templates/storefront/theke/_product_form.html
+msgid "Wie viel?"
+msgstr "Сколько?"
+
+#: templates/storefront/theke/_product_form.html
+msgid "eins weniger"
+msgstr "на один меньше"
+
+#: templates/storefront/theke/_product_form.html
+msgid "eins mehr"
+msgstr "на один больше"
+
+#: templates/storefront/theke/_product_form.html
+msgid "In die Tüte"
+msgstr "В пакет"
+
+#: templates/storefront/cart.html
+msgid "Wann kommen Sie?"
+msgstr "Когда придёте?"
+
+#: templates/storefront/theke/_checkout_form.html
+msgid "Auf welchen Namen?"
+msgstr "На чьё имя?"
+
+#: templates/storefront/cart.html
+msgid "Kein Konto nötig."
+msgstr "Регистрация не нужна."
+
+#: templates/storefront/cart.html
+#, python-format
+msgid "Etwas ändern? Rufen Sie an: %(tel)s."
+msgstr "Нужно что-то изменить? Позвоните: %(tel)s."
+
+#: templates/storefront/theke/_confirmation.html
+#, python-format
+msgid "Bis %(day)s!"
+msgstr "До встречи: %(day)s!"
+
+#: templates/storefront/theke/_confirmation.html
+#, python-format
+msgid "Ihre Bestellung ist da. Abholung: %(day)s, %(t)s Uhr."
+msgstr "Ваш заказ у нас. Забрать: %(day)s, %(t)s."
+
+#: templates/storefront/theke/_confirmation.html
+msgid "An der Kasse"
+msgstr "На кассе"
+
+#: templates/storefront/theke/_confirmation.html
+msgid "Nummer oder Namen sagen."
+msgstr "Назовите номер или имя."
+
+#: templates/storefront/theke/_confirmation.html
+msgid "Bezahlen"
+msgstr "Оплата"
+
+#: templates/storefront/theke/_confirmation.html
+msgid "Etwas ändern?"
+msgstr "Нужно что-то изменить?"
+
+#: templates/storefront/theke/_confirmation.html
+msgid "Kurz anrufen:"
+msgstr "Позвоните:"
+
+#: templates/storefront/theke/_confirmation.html
+msgid "Ihre Abholnummer"
+msgstr "Ваш номер для получения"
+
+#: templates/storefront/theke/_home_list.html
+msgid "Was darf es sein?"
+msgstr "Что возьмёте?"
+
+#: templates/storefront/theke/_menu_rows.html
+msgid "Hier ist gerade nichts."
+msgstr "Сейчас здесь пусто."
+
+#: templates/storefront/theke/_menu_rows.html
+msgid "Mehr ansehen"
+msgstr "Показать ещё"
+
+#: templates/storefront/theke/_slot_tiles.html
+msgid "Uhrzeit aufgehoben. Bitte neu wählen."
+msgstr "Время сброшено. Выберите заново."
+
+#: templates/storefront/theke/_slot_tiles.html
+#, python-format
+msgid "%(day)s, %(t)s Uhr ist nicht mehr frei. Bitte neu wählen."
+msgstr "%(day)s, %(t)s — это время уже занято. Выберите заново."
+
+#: templates/storefront/theke/_script.html
+msgid "Das hat nicht geklappt. Bitte prüfen Sie Ihre Tüte."
+msgstr "Не получилось. Проверьте, что в пакете."
+
+#: templates/storefront/theke/_script.html
+msgid "Mehr ist gerade nicht da."
+msgstr "Больше сейчас нет."
+
+#: apps/orders/public_views.py
+msgid "Diese Zeit ist nicht mehr frei. Bitte wählen Sie eine andere."
+msgstr "Это время уже занято. Выберите другое."
+
+#: apps/tenants/sitetemplates.py
+msgid "Tag und Uhrzeit → Theke → Tüte"
+msgstr "День и время → витрина → пакет"
+
+#: templates/emails/order_created.txt
+msgid "Abholnummer"
+msgstr "Номер выдачи"
+
+#: templates/storefront/theke/_confirmation.html
+msgid "Bis später!"
+msgstr "До встречи!"
+
+#: apps/orders/refusal.py
+#, python-format
+msgid "„%(item)s“ ist heute ausverkauft."
+msgstr "«%(item)s» сегодня распродано."
+
 #. FB-34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-fb34"
 msgstr "fb33-stack-anchor-fb34"

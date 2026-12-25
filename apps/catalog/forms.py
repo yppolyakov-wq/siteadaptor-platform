@@ -14,6 +14,8 @@ from apps.core import card_forms
 from apps.core.archetypes import FOOD_BUSINESS_TYPES
 from apps.core.form_fields import MoneyField, SharedFieldsMixin
 from apps.core.i18n_input import DynamicI18nFormMixin, OverlayI18nFormMixin
+from apps.orders.inscription import MAX_LENGTH as INSCRIPTION_LENGTH
+from apps.orders.preorder import MAX_AHEAD_DAYS, MAX_LEAD_DAYS
 
 from . import quantity_price
 from .food import ADDITIVES, ALLERGENS, COURSES, DIETS
@@ -332,6 +334,35 @@ class ProductForm(SharedFieldsMixin, OverlayI18nFormMixin, DynamicI18nFormMixin,
         widget=forms.CheckboxSelectMultiple,
         help_text=_("Leer lassen = jeden Tag auf der Karte."),
     )
+    # FB-34.12: срок заказа и горизонт — `apps/orders/preorder.py`. Поля не модельные: пишет
+    # их `save` по сентинелу, форма без блока «Vorbestellung» срок не стирает
+    order_lead_days = forms.IntegerField(
+        label=_("Vorlauf in Tagen"),
+        required=False,
+        min_value=0,
+        max_value=MAX_LEAD_DAYS,
+        widget=forms.TextInput(attrs={"inputmode": "numeric"}),
+        help_text=_("So viele Tage vor der Abholung muss bestellt werden. Leer = kein Vorlauf."),
+    )
+    order_ahead_days = forms.IntegerField(
+        label=_("Vorbestellbar bis zu … Tagen"),
+        required=False,
+        min_value=1,
+        max_value=MAX_AHEAD_DAYS,
+        widget=forms.TextInput(attrs={"inputmode": "numeric"}),
+        help_text=_("Der späteste Abholtag, gezählt ab heute. Leer = wie im Geschäft eingestellt."),
+    )
+    # FB-34.14: надпись покупателя — тот же блок и тот же сентинел
+    inscription_max = forms.IntegerField(
+        label=_("Aufschrift: höchstens … Zeichen"),
+        required=False,
+        min_value=0,
+        max_value=INSCRIPTION_LENGTH,
+        widget=forms.TextInput(attrs={"inputmode": "numeric"}),
+        help_text=_(
+            "Z. B. für Torten: Der Kunde schreibt den Text bei der Bestellung dazu. Höchstens 80, leer = ohne Aufschrift."
+        ),
+    )
 
     class Meta:
         model = Product
@@ -544,6 +575,9 @@ class ProductForm(SharedFieldsMixin, OverlayI18nFormMixin, DynamicI18nFormMixin,
             choices=[("", _("— kein Gang —"))] + list(COURSES),
             help_text=_("Für Menü-Baukasten und Speisekarte: Vorspeise, Hauptgericht …"),
         )
+        self.fields["order_lead_days"].initial = self.instance.order_lead_days or None
+        self.fields["order_ahead_days"].initial = self.instance.order_ahead_days
+        self.fields["inscription_max"].initial = self.instance.inscription_max or None
         if self.instance and self.instance.pk:
             self.fields["allergens"].initial = list(self.instance.allergens or [])
             self.fields["additives"].initial = list(self.instance.additives or [])
@@ -579,6 +613,9 @@ class ProductForm(SharedFieldsMixin, OverlayI18nFormMixin, DynamicI18nFormMixin,
                 "additives",
                 "diets",
                 "available_weekdays",
+                "order_lead_days",
+                "order_ahead_days",
+                "inscription_max",
                 "origin",
                 "ingredients",
                 "material",
@@ -641,6 +678,9 @@ class ProductForm(SharedFieldsMixin, OverlayI18nFormMixin, DynamicI18nFormMixin,
                 _("Bitte die Menge angeben (z. B. 250 bei 250 g) – sonst fehlt der Grundpreis."),
             )
         self._check_facts(cleaned)
+        lead, ahead = cleaned.get("order_lead_days") or 0, cleaned.get("order_ahead_days")
+        if ahead and ahead < lead:  # FB-34.12: такой товар нельзя было бы забрать ни в один день
+            self.add_error("order_ahead_days", _("Muss mindestens so groß sein wie der Vorlauf."))
         return cleaned
 
     def clean_base_price(self):
@@ -703,6 +743,10 @@ class ProductForm(SharedFieldsMixin, OverlayI18nFormMixin, DynamicI18nFormMixin,
         if "weekdays_present" in self.data:
             days = sorted({int(d) for d in self.cleaned_data.get("available_weekdays") or []})
             product.available_weekdays = days if len(days) < 7 else []
+        if "preorder_present" in self.data:
+            product.order_lead_days = self.cleaned_data.get("order_lead_days") or 0
+            product.order_ahead_days = self.cleaned_data.get("order_ahead_days")
+            product.inscription_max = self.cleaned_data.get("inscription_max") or 0
         if commit:
             product.save()
         return product

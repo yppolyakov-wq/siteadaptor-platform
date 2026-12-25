@@ -1,0 +1,4 @@
+{% load i18n %}{% comment %}FB-34.21: закреплённая кнопка телефона — ведёт к пакету; «Zahlungspflichtig bestellen» только рядом с
+составом и суммой (§ 312j BGB).{% endcomment %}<div class="tk-bar md:hidden" data-tk-bar data-buybar{% if not bag_count %} hidden{% endif %}>
+  <a href="{% url 'storefront-cart' %}" class="tk-btn"><span>{% if bag_slot %}{% blocktrans with t=bag_slot|date:"D G:i" %}{{ t }} Uhr abholen{% endblocktrans %}{% else %}{% trans "Zur Tüte" %}{% endif %}</span><span class="tk-num" data-tk-total>{{ bag_total_text }}</span></a>
+</div>

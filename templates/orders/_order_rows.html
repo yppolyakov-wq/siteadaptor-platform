@@ -20,8 +20,9 @@ Transaction, что у Liste); без него (письма/тесты) стр�
       {% if bulk_kind %}<input type="checkbox" name="ids" value="{{ o.pk }}" form="bulk-form" data-bulk-row data-bulk-targets="{% for a in o.row_actions %}{{ a.target }} {% endfor %}" aria-label="{% trans 'Auswählen' %}" class="shrink-0 h-5 w-5 rounded border-gray-300">{% endif %}
       <span class="w-6 shrink-0 text-xs tabular-nums text-gray-300">{% if page %}{{ forloop.counter|add:page.offset }}{% else %}{{ forloop.counter }}{% endif %}</span>
       <div class="min-w-0 flex-1">
-        <a href="{% url 'orders:order-detail' o.pk %}" class="block text-sm font-medium truncate hover:text-indigo-700">{{ o.reference_code }}
+        <a href="{% url 'orders:order-detail' o.pk %}" class="block text-sm font-medium truncate hover:text-indigo-700">{% if o.pickup_number and not o.is_delivery %}{% trans "Nr." %} {{ o.pickup_number }} · {% endif %}{{ o.reference_code }}
           {% if o.is_delivery %}<span class="text-xs font-normal text-gray-400">· 🚚 {% trans "Delivery" %}</span>{% endif %}
+          {% if o.ready_from and not o.pickup_slot %}<span class="text-xs font-medium text-amber-800" data-ready-from>· {% trans "Frühestens fertig" %}: {{ o.ready_from|date:"D d.m." }}</span>{% endif %}
           {% if o.is_anprobe %}<span class="text-xs font-medium text-purple-600">· 🛍 {% trans "Anprobe bis" %} {{ o.reserve_expires_at|date:"d.m. H:i" }}</span>{% endif %}
           {% comment %}VK-8 (фидбэк владельца 2026-08-20): продажа по акции приходит
           ОБЫЧНЫМ заказом (волна PL) — но это должно быть видно в списке.
@@ -29,7 +30,7 @@ Transaction, что у Liste); без него (письма/тесты) стр�
           {% if o.source_channel == "promo" %}<span class="text-xs font-medium text-rose-600">· 🏷 {% trans "Aktion" %}</span>{% endif %}
         </a>
         <p class="text-xs text-gray-500 truncate">👤 {{ o.customer }}<span class="text-gray-400"> ·
-          {% for item in o.items.all %}{{ item.qty }}× {{ item.title_snapshot }}{% if item.sku %} [{{ item.sku }}]{% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}</span>
+          {% for item in o.items.all %}{{ item.qty }}× {{ item.title_snapshot }}{% if item.inscription %} „{{ item.inscription }}“{% endif %}{% if item.sku %} [{{ item.sku }}]{% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}</span>
         </p>
       </div>
       <div class="flex items-center gap-2 shrink-0">

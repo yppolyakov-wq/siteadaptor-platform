@@ -1,5 +1,5 @@
 {% load i18n siteui %}{# Секция «Команда» (P4): имя/роль/фото из site_config. #}
-{% if site.team %}
+{% if site.team %}{% team_members site.team as team %}
 <section data-reveal class="mb-10">
   {% comment %}ST-8: на странице /team/ (as_page=True) шапка секции не нужна —
   заголовок уже стоит выше, а ссылка вела бы на эту же страницу.{% endcomment %}
@@ -12,11 +12,11 @@
   {% comment %}UC6-6f/UC6-8: 5 видов по section_row.style — "" карточки | circles |
      list | compact | duo (широкие карточки, фото сбоку). FB-33 стопка 21 (21e): karussell —
      карточки лентой в общем слайдере витрины (`data-sf-slider`, `_slider_script.html`):
-     стрелки и свайп, без автохода; без JS — горизонтальная прокрутка. Слайды не
-     интерактивны (ни ссылок, ни кнопок) — скрытые не попадают в порядок Tab.{% endcomment %}
+     стрелки и свайп, без автохода; без JS — горизонтальная прокрутка. Ссылки в
+     слайде есть только у связанного с мастером (FB-34.11): фокус сам прокручивает ленту.{% endcomment %}
   {% if section_row.style == "karussell" %}
   <div class="flex gap-4 overflow-x-auto snap-x snap-mandatory pb-2" role="region" aria-label="{% trans 'Our team' %}" tabindex="0" data-sf-slider>
-    {% for m in site.team %}
+    {% for m in team %}
       <figure class="snap-start shrink-0 w-40 sm:w-44 bg-white rounded-2xl shadow-sm overflow-hidden text-center">
         <div class="aspect-square bg-gray-100">
           {% if m.photo %}
@@ -27,14 +27,14 @@
         </div>
         <figcaption class="p-3">
           <p class="font-semibold leading-tight">{{ m.name }}</p>
-          {% if m.role %}<p class="text-xs text-gray-500 mt-0.5"{% item_lang "team" forloop.counter0 "role" %}>{{ m.role }}</p>{% endif %}
+          {% if m.role %}<p class="text-xs text-gray-500 mt-0.5"{% item_lang "team" forloop.counter0 "role" %}>{{ m.role }}</p>{% endif %}{% if m.booking %}{% include "storefront/sections/_team_booking.html" with b=m.booking name=m.name only %}{% endif %}
         </figcaption>
       </figure>
     {% endfor %}
   </div>
   {% elif section_row.style == "duo" %}
   <div class="grid md:grid-cols-2 gap-4">
-    {% for m in site.team %}
+    {% for m in team %}
       <figure class="flex items-center gap-4 bg-white rounded-2xl shadow-sm p-4">
         <div class="w-20 h-20 rounded-full overflow-hidden bg-gray-100 shrink-0">
           {% if m.photo %}
@@ -45,14 +45,14 @@
         </div>
         <figcaption>
           <p class="font-semibold leading-tight">{{ m.name }}</p>
-          {% if m.role %}<p class="text-sm text-gray-500 mt-0.5"{% item_lang "team" forloop.counter0 "role" %}>{{ m.role }}</p>{% endif %}
+          {% if m.role %}<p class="text-sm text-gray-500 mt-0.5"{% item_lang "team" forloop.counter0 "role" %}>{{ m.role }}</p>{% endif %}{% if m.booking %}{% include "storefront/sections/_team_booking.html" with b=m.booking name=m.name only %}{% endif %}
         </figcaption>
       </figure>
     {% endfor %}
   </div>
   {% elif section_row.style == "circles" %}
   <div class="flex flex-wrap justify-center gap-8">
-    {% for m in site.team %}
+    {% for m in team %}
       <figure class="text-center w-32">
         <div class="w-28 h-28 mx-auto rounded-full overflow-hidden bg-gray-100">
           {% if m.photo %}
@@ -63,14 +63,14 @@
         </div>
         <figcaption class="mt-2">
           <p class="font-semibold leading-tight text-sm">{{ m.name }}</p>
-          {% if m.role %}<p class="text-xs text-gray-500 mt-0.5"{% item_lang "team" forloop.counter0 "role" %}>{{ m.role }}</p>{% endif %}
+          {% if m.role %}<p class="text-xs text-gray-500 mt-0.5"{% item_lang "team" forloop.counter0 "role" %}>{{ m.role }}</p>{% endif %}{% if m.booking %}{% include "storefront/sections/_team_booking.html" with b=m.booking name=m.name only %}{% endif %}
         </figcaption>
       </figure>
     {% endfor %}
   </div>
   {% elif section_row.style == "list" %}
   <div class="space-y-3 max-w-2xl">
-    {% for m in site.team %}
+    {% for m in team %}
       <figure class="flex items-center gap-4">
         <div class="w-14 h-14 rounded-full overflow-hidden bg-gray-100 shrink-0">
           {% if m.photo %}
@@ -81,14 +81,14 @@
         </div>
         <figcaption>
           <p class="font-semibold leading-tight">{{ m.name }}</p>
-          {% if m.role %}<p class="text-xs text-gray-500 mt-0.5"{% item_lang "team" forloop.counter0 "role" %}>{{ m.role }}</p>{% endif %}
+          {% if m.role %}<p class="text-xs text-gray-500 mt-0.5"{% item_lang "team" forloop.counter0 "role" %}>{{ m.role }}</p>{% endif %}{% if m.booking %}{% include "storefront/sections/_team_booking.html" with b=m.booking name=m.name only %}{% endif %}
         </figcaption>
       </figure>
     {% endfor %}
   </div>
   {% elif section_row.style == "compact" %}
   <div class="{% grid_classes site 'team' %}" {% grid_attrs site 'team' count=site.team|length %}>
-    {% for m in site.team %}
+    {% for m in team %}
       <figure class="text-center">
         <div class="aspect-square rounded-xl overflow-hidden bg-gray-100">
           {% if m.photo %}
@@ -99,14 +99,14 @@
         </div>
         <figcaption class="pt-2">
           <p class="font-semibold leading-tight text-sm">{{ m.name }}</p>
-          {% if m.role %}<p class="text-xs text-gray-500 mt-0.5"{% item_lang "team" forloop.counter0 "role" %}>{{ m.role }}</p>{% endif %}
+          {% if m.role %}<p class="text-xs text-gray-500 mt-0.5"{% item_lang "team" forloop.counter0 "role" %}>{{ m.role }}</p>{% endif %}{% if m.booking %}{% include "storefront/sections/_team_booking.html" with b=m.booking name=m.name only %}{% endif %}
         </figcaption>
       </figure>
     {% endfor %}
   </div>
   {% else %}
   <div class="{% grid_classes site 'team' %}" {% grid_attrs site 'team' count=site.team|length %}>
-    {% for m in site.team %}
+    {% for m in team %}
       <figure class="bg-white rounded-2xl shadow-sm overflow-hidden text-center">
         <div class="aspect-square bg-gray-100">
           {% if m.photo %}
@@ -117,7 +117,7 @@
         </div>
         <figcaption class="p-3">
           <p class="font-semibold leading-tight">{{ m.name }}</p>
-          {% if m.role %}<p class="text-xs text-gray-500 mt-0.5"{% item_lang "team" forloop.counter0 "role" %}>{{ m.role }}</p>{% endif %}
+          {% if m.role %}<p class="text-xs text-gray-500 mt-0.5"{% item_lang "team" forloop.counter0 "role" %}>{{ m.role }}</p>{% endif %}{% if m.booking %}{% include "storefront/sections/_team_booking.html" with b=m.booking name=m.name only %}{% endif %}
         </figcaption>
       </figure>
     {% endfor %}

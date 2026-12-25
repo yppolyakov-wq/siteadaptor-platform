@@ -335,6 +335,7 @@ def modules_nav(request):
         if table:
             request.session["table"] = table
         storefront_table = request.session.get("table", "")
+    from apps.catalog import theke_page
     from apps.tenants import siteconfig, sitetemplates
 
     # M20 live-preview: под ?preview=1 владелец видит несохранённый черновик из
@@ -385,10 +386,10 @@ def modules_nav(request):
     from apps.core import demo_switch as _demo_switch
 
     _ov_bundle_key = _demo_switch.overlay_bundle_key(request)
-    _ov_look_key = request.GET.get("look", "") if request.GET.get("preview") == "1" else ""
+    _ov_look_key = _demo_switch.overlay_look(request)
     if _ov_look_key or _ov_bundle_key:
         _bundle = sitetemplates.get_bundle(_ov_bundle_key)
-        _fam = sitetemplates.get_look_family(_ov_look_key or (_bundle["look"] if _bundle else ""))
+        _fam = sitetemplates.get_look_family(_ov_look_key)
         if _fam is not None:
             cfg = dict(cfg)
             cfg["font"] = _fam["font"]
@@ -740,6 +741,8 @@ def modules_nav(request):
         # бейджи/цены варианта CSS-каскадом); в превью — из GET-оверлея (ниже).
         "storefront_look": (cfg.get("design") or {}).get("look", ""),
         "storefront_shop_page": sitetemplates.is_shop_page(cfg),
+        # FB-34.26: время и сумма в шапке «Theke» — считает только её шаблон
+        "storefront_tk_head": lambda: theke_page.head(request, _cart_count(request)),
         # DL-8e: пилюля «Design testen» — только на демо-тенантах.
         "storefront_demo_design": _demo_design_ctx(request, tenant),
         # O-2: дефолтный вид выбора вариантов ("" = выпадающий список). Товар

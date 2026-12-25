@@ -278,6 +278,18 @@ def _read(key: str, get, current: dict, notes: list | None) -> dict | None:
     return out
 
 
+def _links_by_place(old: list, new: list) -> None:
+    """FB-34.11: на языке перевода имя может быть переведено («Анна») — связь с мастером тогда
+    узнаём по месту. В основном языке новое имя — новый человек, чужой календарь ему не отдаём."""
+    if len(old) != len(new):
+        return
+    taken = {m["resource"] for m in new if m.get("resource")}
+    for was, now in zip(old, new, strict=True):
+        master = _s(was.get("resource"))
+        if master and master not in taken and not now.get("resource"):
+            now["resource"] = master
+
+
 def _build(config: dict, key: str, raw: dict, tenant=None):
     """Новое значение `site_config` секции из полей формы."""
     from apps.tenants import siteconfig
@@ -295,6 +307,16 @@ def _build(config: dict, key: str, raw: dict, tenant=None):
                 photos.setdefault(_s(m.get("name")), _s(m.get("photo")))
             for m in new:
                 m["photo"] = photos.get(m["name"], "")
+            # FB-34.11: связь с мастером едет за тем же именем; у тёзок — по порядку (второй
+            # Anne — связь второй). Переименование связь снимает, как и фото
+            masters = {}
+            for m in _items(config.get("team")):
+                masters.setdefault(_s(m.get("name")), []).append(_s(m.get("resource")))
+            for m in new:
+                left = masters.get(m["name"])
+                master = left.pop(0) if left else ""
+                if master:
+                    m["resource"] = master
         return new
     if key == "archetypes":
         arch = copy.deepcopy(_dict(config.get("archetypes")))
@@ -428,6 +450,8 @@ def put(
             logger.warning("home_texts: %s window item translations without items — skipped", key)
         return ABSENT
     new = _build(config, key, raw, tenant)
+    if key == "team" and translating:
+        _links_by_place(_items(config.get("team")), new)
     if key in SCALAR_KEYS:
         old = {name: config.get(name) for name in names(key)}
         if not translating:

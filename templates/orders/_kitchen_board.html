@@ -6,7 +6,7 @@
   {% for o in orders %}
     <div data-order-id="{{ o.pk }}"{% if o.status == 'new' and not o.kds_unpaid_online %} data-kds-new-order{% endif %} class="bg-white rounded-2xl shadow-sm border-l-4 {% if o.status == 'new' %}border-amber-400{% else %}border-sky-500{% endif %} p-4 flex flex-col">
       <div class="flex items-center justify-between mb-2">
-        <span class="font-bold text-lg">{{ o.reference_code }}</span>
+        <span class="font-bold text-lg">{% if o.pickup_number and not o.is_delivery %}{% trans "Nr." %} {{ o.pickup_number }} <span class="text-xs font-normal text-gray-500">{{ o.reference_code }}</span>{% else %}{{ o.reference_code }}{% endif %}</span>
         <span class="text-xs px-2 py-0.5 rounded-full {% if o.status == 'new' %}bg-amber-100 text-amber-800{% else %}bg-sky-100 text-sky-800{% endif %}">
           {% if o.status == 'new' %}{% trans "New" %}{% else %}{% trans "In preparation" %}{% endif %}
         </span>
@@ -16,11 +16,12 @@
         {% if o.table_number %}· <span aria-hidden="true">🪑</span> {% trans "Table" %} {{ o.table_number }}{% elif o.is_delivery %}· <span aria-hidden="true">🚚</span> {% trans "Delivery" %}{% else %}· <span aria-hidden="true">🛍</span> {% trans "Pickup" %}{% endif %}
         {% if o.customer %}· {% if o.customer.name or not hide_contacts %}{{ o.customer.name|default:o.customer.email }}{% else %}{{ o.customer.email|mask_email }}{% endif %}{% endif %}
       </p>
+      {% if o.ready_from and not o.pickup_slot %}<p class="text-sm font-semibold text-amber-900 mb-1" data-ready-from>{% trans "Frühestens fertig" %}: {{ o.ready_from|date:"D d.m." }}</p>{% endif %}
       <ul class="text-sm space-y-1 mb-3 flex-1">
         {% for it in o.items.all %}
           <li>
             <span class="font-semibold">{{ it.qty }}×</span> {{ it.title_snapshot }}{% if it.variant_label %} ({{ it.variant_label }}){% endif %}{% if it.sku %} <span class="text-xs text-gray-600">[{{ it.sku }}]</span>{% endif %}
-            {% if it.modifiers_label %}<span class="block text-xs text-gray-500 pl-5">+ {{ it.modifiers_label }}</span>{% endif %}
+            {% if it.modifiers_label %}<span class="block text-xs text-gray-500 pl-5">+ {{ it.modifiers_label }}</span>{% endif %}{% if it.inscription %}<span class="block font-medium pl-5" style="overflow-wrap: anywhere;" data-inscription>{% trans "Aufschrift" %}: „{{ it.inscription }}“</span>{% endif %}
           </li>
         {% endfor %}
       </ul>

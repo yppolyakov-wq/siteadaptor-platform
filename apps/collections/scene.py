@@ -53,6 +53,7 @@ def _direct(product) -> bool:
         and product.primary_action != "request"
         and not product.has_variants
         and not product.has_modifiers
+        and not product.inscription_max
     )
 
 

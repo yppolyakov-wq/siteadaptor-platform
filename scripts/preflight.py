@@ -325,6 +325,7 @@ SOURCE_SCANNERS = (
     "apps/core/tests/test_w8_nav_registry.py::test_every_view_nav_key_has_sidebar_anchor",
     "apps/imports/tests/test_views.py::test_upload_rename_is_the_only_way_a_job_gets_a_file",
     "apps/notifications/tests/test_fb33_d5_payload_retention.py::test_owner_mail_keys_registry_covers_code",
+    "apps/orders/tests/test_fb34_pickup_number.py::test_only_one_place_hands_out_numbers",
     "apps/platform_bot/tests/test_i18n_bot.py::test_every_bot_string_is_translated",
     "apps/promotions/tests/test_ka12_e66_abuse.py::test_no_direct_activation_outside_limits",
     "apps/stays/tests/test_z3_night_rates_service.py::test_nightrate_access_stays_in_allowed_modules",

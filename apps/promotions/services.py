@@ -6,7 +6,7 @@ ReservationSM. Возврат остатка при отмене/истечен�
 """
 
 import secrets
-from datetime import timedelta
+from datetime import datetime, time, timedelta
 
 from django.conf import settings
 from django.db import transaction
@@ -237,7 +237,19 @@ def full_hold_until(promotion, start):
     until = start + timedelta(hours=promotion.reservation_ttl_hours)
     if promotion.ends_at and start < promotion.ends_at < until:
         until = promotion.ends_at
-    return until
+    return max(until, _ready_until(promotion, start) or until)
+
+
+def _ready_until(promotion, start):
+    """FB-34.12: товар со сроком заказа отложен не меньше чем до конца дня, когда он готов
+    (иначе резерв истёк бы раньше, чем его можно забрать). Без срока — None."""
+    from apps.orders import preorder
+
+    wanted = preorder.need(preorder.promo_products(promotion))
+    if wanted is None or not wanted.lead:
+        return None
+    ready = wanted.first_day(timezone.localtime(start).date())
+    return timezone.make_aware(datetime.combine(ready + timedelta(days=1), time.min))
 
 
 def _stock_target(promotion):
@@ -393,6 +405,7 @@ def purchase(
         raise OutOfStock()
 
     # (2) стандартный заказ с замороженной промо-ценой; склад — штатно.
+    from apps.orders import preorder
     from apps.orders import services as order_services
 
     title = promotion.title.get("de") or next(iter(promotion.title.values()), "Aktion")
@@ -422,6 +435,8 @@ def purchase(
         # KA-12 E2.7: время самовывоза — та же ёмкость окна, что у корзины.
         pickup_slot=pickup_slot,
         pickup_capacity=pickup_capacity,
+        # FB-34.12: набор со своим сроком внутри (у товара акции он уже в строке заказа)
+        composed_of=[] if promotion.product_id else preorder.promo_products(promotion),
         custom_lines=[
             (
                 line_title,

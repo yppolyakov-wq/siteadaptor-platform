@@ -195,6 +195,8 @@ REPEATABLE_BLOCKS = (
     "promo_featured",
     "promo_ending",
     "promo_upcoming",
+    # FB-34.13: сетка «товар × день недели» (`apps/catalog/week_plan.py`)
+    "week_plan",
 )
 #: FB-33 стопка 21 (21d2): ключи полос; на хосте `promos` они — встроенные строки (одна на
 #: ключ, без id и данных), блоками там их не ставят (`banned_blocks`, ревью плана №11)
@@ -1102,6 +1104,10 @@ def _clean_cblock_own(key: str, d: dict) -> dict:
         return {}  # своих данных нет: карточка из настроек бизнеса; вид «Karte» помнится (ниже)
     if key in PROMO_STRIP_KEYS:
         return {}  # FB-33 21d2: своих данных нет — выборка общая (`promo_parts.strip_data`)
+    if key == "week_plan":
+        from apps.catalog import week_plan
+
+        return week_plan.clean(d)
     if key == RUECKRUF_BLOCK:
         return {}  # FB-33 21c2: своих данных нет — тексты формы общие, поля не настраиваются
     if key == "spacer":
@@ -1764,6 +1770,7 @@ CBLOCK_LABELS = {
     "textpage": _("Textseite"),
     "contact_card": _("Kontakt & Öffnungszeiten"),
     "visitenkarte": _("Visitenkarte"),  # FB-33 стопка 21 (21b)
+    "week_plan": _("Wochenplan"),  # FB-34.13
     "rueckruf": _("Rückruf"),  # FB-33 стопка 21 (21c2)
     "promo_featured": _("Empfohlen"),  # FB-33 стопка 21 (21d2)
     "promo_ending": _("Endet bald"),
@@ -4262,6 +4269,14 @@ def _clean_menu_node(raw, depth: int):
     desc = _s(raw.get("desc"))[:_MENU_DESC_MAX]
     if desc:
         node["desc"] = desc
+        tr = raw.get("desc_i18n")  # FB-34.26: как label_i18n; без подписи перевод не нужен
+        tr = {
+            loc: _s(text)[:_MENU_DESC_MAX]
+            for loc, text in (tr.items() if isinstance(tr, dict) else ())
+            if loc in _menu_locales() and _s(text)
+        }
+        if tr:
+            node["desc_i18n"] = tr
     if ntype == "category" and raw.get("auto"):
         node["auto"] = True
     if depth == 1 and raw.get("layout") in MENU_LAYOUTS:
@@ -4961,6 +4976,7 @@ NON_TRANSLATABLE_FIELDS = frozenset(
         "source",
         "endet",
         "phase",
+        "daily",  # FB-34.13: выбор «и то, что каждый день», не текст
         "category",
         "only",
         "sort",
@@ -6476,9 +6492,12 @@ def _normalize_impl(config) -> dict:
             continue
         name = _s(item.get("name"))
         if name:
-            team.append(
-                {"name": name, "role": _s(item.get("role")), "photo": _s(item.get("photo"))}
-            )
+            member = {"name": name, "role": _s(item.get("role")), "photo": _s(item.get("photo"))}
+            # FB-34.11: мастер записи (`booking/team_link.py`); нет связи — нет ключа
+            master = clean_pick([item.get("resource")])
+            if master:
+                member["resource"] = master[0]
+            team.append(member)
         if len(team) >= _MAX_ITEMS:
             break
     normalized["team"] = team
