@@ -595,9 +595,9 @@ def modules_nav(request):
         ):
             from django.utils.translation import gettext
 
-            from apps.booking import table_rules
+            from apps.tenants.templatetags.siteui import online_party_choices
 
-            if table_rules.online_tables().exists():
+            if online_party_choices(request):
                 storefront_nav_cta = {
                     "label": gettext("Tisch reservieren"),
                     "url": reverse("storefront-tisch"),

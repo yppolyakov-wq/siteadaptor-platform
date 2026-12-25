@@ -11,14 +11,20 @@
     if (say) say.textContent = "";
     out.textContent = ""; // времена прежнего числа гостей — неверные ссылки
     out.setAttribute("aria-busy", "true");
-    fetch(url, { credentials: "same-origin" }).then(function (r) {
+    var stop = window.AbortController && new AbortController();
+    if (stop) setTimeout(function () { stop.abort(); }, 8000);
+    fetch(url, { credentials: "same-origin", signal: stop ? stop.signal : undefined }).then(function (r) {
       if (!r.ok || r.redirected) throw new Error(r.status);
       return r.text();
     }).then(function (html) {
       if (box.skUrl !== url) return; // ответ на прежнее число гостей не нужен
       out.innerHTML = html;
       out.removeAttribute("aria-busy");
-      if (asked && say) say.textContent = out.textContent.replace(/\s+/g, " ").trim();
+      if (asked && say) {
+        var times = [].slice.call(out.querySelectorAll("a")).map(function (a) { return a.firstChild.textContent.trim(); });
+        var lead = out.querySelector(".sk-times-label");
+        say.textContent = times.length ? (lead ? lead.textContent + " " : "") + times.join(", ") : out.textContent.trim();
+      }
     }).catch(function () {
       if (box.skUrl !== url) return;
       out.textContent = fail;

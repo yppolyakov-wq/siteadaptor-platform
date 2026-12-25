@@ -7,7 +7,7 @@
     <div class="sk-start-grid">
       <div class="sk-lead">
         {% if today %}{% with p=today.dish.product %}
-        <h1 class="sk-title">{% blocktrans with dish=p %}Heute gibt es {{ dish }}{% endblocktrans %}</h1>
+        {% lang_name p as named %}<h1 class="sk-title">{% blocktrans with dish=named %}Heute gibt es {{ dish }}{% endblocktrans %}</h1>
         {% if p.description_text %}<p class="sk-intro"{% if today.dish.desc_lang %} lang="{{ today.dish.desc_lang }}"{% endif %}>{{ p.description_text|striptags|truncatechars:120 }}</p>{% endif %}
         {% if lead.text %}<p class="sk-intro whitespace-pre-line"{% if not lead.from_banner and "hero" not in sample_wrapped %} data-edit="hero_text"{% endif %}>{{ lead.text }}</p>{% endif %}
         {% if p.primary_image.url or lead.image %}<div class="sk-lead-photo"><img src="{{ p.primary_image.url|default:lead.image }}" alt="" fetchpriority="high"></div>{% endif %}
@@ -22,7 +22,7 @@
         <p class="sk-day-date">{{ today.day|date:"l, j. E" }}</p>
         <h2 class="sk-section-title" id="sk-day">{% trans "Tageskarte" %}</h2>
         <ul role="list">{% for r in today.rows %}{% include "storefront/speisekarte/_gericht.html" with p=r.product hide_days=True %}{% endfor %}</ul>
-        {% menu_set_of_the_day as c %}{% if c %}<a href="{% url 'storefront-combo' c.pk %}" class="sk-set"><span class="sk-line"><span class="sk-name">{{ c.name_localized }}</span><span class="flex-1"></span><span class="sk-price">{{ c.price|floatformat:2 }} {{ c.currency|cursym }}{% if c.price_per_person %} {% trans "pro Person" %}{% endif %}</span></span>{% if c.description_localized %}<span class="block">{{ c.description_localized|striptags|truncatechars:90 }}</span>{% endif %}</a>{% endif %}
+        {% menu_set_of_the_day as c %}{% if c %}<a href="{% url 'storefront-combo' c.pk %}" class="sk-set"><span class="sk-line"><span class="sk-name">{% lang_name c %}</span><span class="flex-1"></span><span class="sk-price">{{ c.price|floatformat:2 }} {{ c.currency|cursym }}{% if c.price_per_person %} {% trans "pro Person" %}{% endif %}</span></span>{% if c.description_localized %}<span class="block">{{ c.description_localized|striptags|truncatechars:90 }}</span>{% endif %}</a>{% endif %}
         <p class="sk-day-foot"><a href="{% url 'storefront-products' %}" class="sk-link">{% trans "Ganze Karte lesen" %}</a>{% if show_labels %}<span class="sk-note">{% trans "A bis N: Allergene" %}</span>{% endif %}</p>{% if show_labels %}{% include "storefront/speisekarte/_legende.html" with price_groups=today.groups %}{% endif %}
       </section>
       {% elif lead.image %}

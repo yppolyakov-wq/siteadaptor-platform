@@ -2096,6 +2096,8 @@ def product_list(request, slug=None):
     if sort not in _sort_keys:
         sort = "newest"
     _field, _desc = _sort_keys[sort]
+    if sort == "newest" and sitetemplates.layout_of(cfg) == "speisekarte":
+        _desc = False  # печатная карта: блюда в порядке, как их завели, — как на главной
     any_facet_active = bool(
         diet
         or badge

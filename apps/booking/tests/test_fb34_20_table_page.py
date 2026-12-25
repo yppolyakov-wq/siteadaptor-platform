@@ -55,7 +55,7 @@ def _page(tenant, query=""):
     ).content.decode()
 
 
-def _book(tenant, **data):
+def _book(tenant, view=public_views.tisch_book, **data):
     request = RequestFactory().post(
         "/termin/tisch/buchen/",
         {
@@ -69,7 +69,7 @@ def _book(tenant, **data):
     request.tenant = tenant
     SessionMiddleware(lambda r: None).process_request(request)
     MessageMiddleware(lambda r: None).process_request(request)
-    return public_views.tisch_book(request)
+    return view(request)
 
 
 def test_everything_is_on_one_page():
@@ -166,18 +166,40 @@ def test_neighbours_follow_the_card():
     a, b = _dish("A", first), _dish("B", second)
     c = _dish("C", second)
     _dish("Weg", second, is_active=False)
-    # на карте новые первыми: A | C B
-    assert menu_card.neighbours(a) == (None, c)
-    assert menu_card.neighbours(c) == (a, b)
-    assert menu_card.neighbours(b) == (c, None)
+    html = shop_views.product_list(_req("/sortiment/", _tenant())).content.decode()
+    assert html.index(">A<") < html.index(">B<") < html.index(">C<")
+    assert menu_card.neighbours(a) == (None, b)
+    assert menu_card.neighbours(b) == (a, c)
+    assert menu_card.neighbours(c) == (b, None)
     assert menu_card.neighbours(_dish("Ohne", None)) == (None, None)
+
+
+@pytest.mark.parametrize("sort", ["newest", "price_asc", "price_desc"])
+def test_neighbours_match_the_card_when_sections_are_unsorted(sort):
+    """Разделы без своего порядка: соседи сверяются с самой выдачей карты."""
+    late, early = _category("Z"), _category("A")
+    dishes = {
+        name: _dish(name, category, price)
+        for name, category, price in (
+            ("Zett", late, "9.00"),
+            ("Anna", early, "12.00"),
+            ("Bernd", early, "7.00"),
+            ("Yann", late, "11.00"),
+        )
+    }
+    tenant = _tenant(catalog_sort=sort)
+    html = shop_views.product_list(_req("/sortiment/", tenant)).content.decode()
+    shown = sorted(dishes, key=lambda name: html.index(f">{name}<"))
+    for at, name in enumerate(shown[:-1]):
+        after = menu_card.neighbours(dishes[name], sort)[1]
+        assert str(after) == shown[at + 1], shown
 
 
 def test_dish_page_offers_a_table_and_the_next_dish():
     tenant = _tenant()
     grill = _category("Grill")
-    _dish("Schnitzel", grill)
     dish = _dish("Kotelett", grill)
+    _dish("Schnitzel", grill)
     html = _detail(tenant, dish)
     assert "Danach auf der Karte" in html and "sk-btn-ghost w-full" not in html
     _table()
@@ -192,3 +214,56 @@ def test_header_button_leads_to_the_table():
     assert not re.search(r'href="/termin/tisch/"[^>]*data-nav-cta', _detail(tenant, dish))
     _table()
     assert re.search(r'href="/termin/tisch/"[^>]*data-nav-cta', _detail(tenant, dish))
+
+
+def _send(tenant, **data):
+    """Отправка формы «Speisekarte» — на адрес самой страницы."""
+    return _book(tenant, view=public_views.tisch_slots, **data)
+
+
+@pytest.mark.parametrize(
+    ("bad", "field"),
+    [
+        ({"name": "  "}, "name"),
+        ({"name": "x" * 201}, "name"),
+        ({"phone": "0" * 41}, "phone"),
+        ({"email": "eva@"}, "email"),
+    ],
+)
+def test_refusal_keeps_everything_the_guest_typed(bad, field):
+    _table()
+    data = {"phone": "0212 555", "note": "Fenster & Nüsse", "wunsch": "hund", **bad}
+    response = _send(_tenant(), **data)
+    html = response.content.decode()
+    assert response.status_code == 200 and not Booking.objects.exists()
+    assert "data-sk-book" in html and "Fenster &amp; Nüsse" in html
+    assert 'value="hund" checked' in html
+    assert re.search(rf'name="{field}"[^>]*aria-invalid="true"', html)
+    assert 'id="sk-error"' in html and 'id="sk-kept"' in html
+    if field != "phone":
+        assert 'value="0212 555"' in html
+
+
+def test_taken_table_brings_the_page_back_with_the_wishes():
+    tenant = _tenant()
+    _table()
+    first = _send(tenant)
+    assert first.status_code == 302 and Booking.objects.count() == 1
+    html = _send(tenant, wunsch="rollstuhl", note="Tür").content.decode()
+    kept = html.split('id="sk-kept"')[1].split("</script>")[0]
+    assert "wunsch|rollstuhl" in kept and "T\\u00fcr" in kept
+    assert Booking.objects.count() == 1
+
+
+def test_too_many_attempts_do_not_wipe_the_page(monkeypatch):
+    _table()
+    monkeypatch.setattr(public_views.ratelimit, "hit", lambda name, *_a, **_kw: name == "termin")
+    response = _send(_tenant(), note="Bleibt")
+    assert response.status_code == 429 and "Bleibt" in response.content.decode()
+
+
+def test_stale_time_in_a_link_is_said_aloud():
+    _table()
+    query = f"?tag={_day():%Y-%m-%d}&gaeste=2&slot={_day():%Y-%m-%d}T03:00:00%2B01:00"
+    html = public_views.tisch_slots(_req("/termin/tisch/" + query, _tenant())).content.decode()
+    assert 'class="sk-alert" role="alert"' in html

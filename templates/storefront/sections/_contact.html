@@ -37,7 +37,7 @@ compact: плоская строка без карточки и карты. Ге
       <div>
         <p class="font-medium text-gray-700 mb-1">{% trans "Opening hours" %}</p>
         {% if request.tenant.open_status %}<p>{% trans "Today" %}: {{ request.tenant.todays_hours }}</p>{% endif %}
-        {% if request.tenant.opening_hours %}<p class="whitespace-pre-line">{{ request.tenant.opening_hours }}</p>{% endif %}
+        {% if request.tenant.opening_hours %}<p class="whitespace-pre-line">{{ request.tenant.opening_hours_localized }}</p>{% endif %}
       </div>
     {% endif %}
     {% if section_row.style == "split" and request.tenant.latitude and request.tenant.longitude %}

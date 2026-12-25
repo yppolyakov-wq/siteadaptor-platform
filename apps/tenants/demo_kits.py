@@ -24793,6 +24793,16 @@ def _home_kit() -> DemoKit:
 KITS["home_shop"] = _home_kit()
 
 
+def _gasthaus_kit() -> DemoKit:
+    """FB-34.20.5: `restaurant` — гастхаус дизайна «Speisekarte» поверх «Bella Vista»."""
+    from .demo_gasthaus import gasthaus_kit
+
+    return gasthaus_kit(RESTAURANT)
+
+
+KITS["restaurant"] = _gasthaus_kit()
+
+
 #: Бюджет ширины строки меню в пикселях. Контейнер шапки — `max-w-7xl`, и на меню
 #: приходится ~788 px на широком экране (замер 1280/1440/1920), но на 1024 px
 #: остаётся заметно меньше. Берём с запасом, чтобы `fitNav` не уводил хвост в
@@ -25289,6 +25299,7 @@ def apply_kit(tenant, key: str, busy: list | None = None) -> bool:
             available_weekdays=item.get("weekdays", []),  # KA-12 GA-9: Tageskarte
             faq=item.get("faq", []),  # FB-33 M2b-2b: свои вопросы FAQ товара
             badge=item.get("badge", ""),
+            additives=item.get("additives", []),  # FB-34.20.5: номера добавок на карте
             unit=item.get("unit", ""),  # R2 Grundpreis
             content_amount=Decimal(str(content)) if content is not None else None,
             stock_quantity=stock,  # R3 остаток (None = без учёта)
@@ -26315,8 +26326,11 @@ def _seed_kit_modules(tenant, kit: DemoKit, refs: dict) -> None:
 
         refs["resources"] = []
         for ri, r in enumerate(kit.resources):
-            sh, sm = (int(x) for x in r["start"].split(":"))
-            eh, em = (int(x) for x in r["end"].split(":"))
+            # FB-34.20.5: `windows` — несколько окон в день (обед и вечер); иначе start/end
+            windows = [
+                (time.fromisoformat(a), time.fromisoformat(b))
+                for a, b in r.get("windows") or [(r["start"], r["end"])]
+            ]
             # A3: профиль мастера — title/bio/photo_kw (для type=staff).
             photo_kw = r.get("photo_kw", "")
             photo = (
@@ -26341,13 +26355,14 @@ def _seed_kit_modules(tenant, kit: DemoKit, refs: dict) -> None:
                 is_active=True,
             )
             for wd in r.get("weekdays", range(0, 7)):
-                AvailabilityRule.objects.create(
-                    resource=resource,
-                    weekday=wd,
-                    start_time=time(sh, sm),
-                    end_time=time(eh, em),
-                    slot_minutes=r.get("slot", 30),
-                )
+                for opens, closes in windows:
+                    AvailabilityRule.objects.create(
+                        resource=resource,
+                        weekday=wd,
+                        start_time=opens,
+                        end_time=closes,
+                        slot_minutes=r.get("slot", 30),
+                    )
             refs["resources"].append(str(resource.pk))
         # KA-12 GA-7: комбинации столов — вторым проходом, единственным писателем состава.
         combos = [r for r in kit.resources if r.get("parts")]

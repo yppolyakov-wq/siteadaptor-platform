@@ -10,7 +10,7 @@
     {% if catalog_breadcrumbs %}<nav aria-label="Breadcrumb" class="sk-crumbs" data-breadcrumbs>
       {% for name, url in catalog_breadcrumbs %}{% if not forloop.first %}<span aria-hidden="true">›</span>{% endif %}{% if url %}<a href="{{ url }}">{{ name }}</a>{% else %}<span aria-current="page">{{ name }}</span>{% endif %}{% endfor %}
     </nav>{% endif %}
-    <h1 class="sk-title">{% if current_category %}{{ current_category }}{% else %}<span data-edit="catalog_title">{{ catalog_head_title }}</span>{% endif %}</h1>
+    <h1 class="sk-title">{% if current_category %}{% lang_name current_category %}{% else %}<span data-edit="catalog_title">{{ catalog_head_title }}</span>{% endif %}</h1>
     {% if catalog_intro and not current_category or is_preview %}<p class="sk-intro" data-edit="catalog_intro">{{ catalog_intro }}</p>{% endif %}
     {% rich_block category_description css="sk-intro" %}
     {% if has_combos %}<a href="{% url 'storefront-combos' %}" class="sk-link">{{ combos_teaser_label }} <span aria-hidden="true">→</span></a>{% endif %}

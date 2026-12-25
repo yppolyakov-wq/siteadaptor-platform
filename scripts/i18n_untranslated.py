@@ -84,6 +84,9 @@ TECHNICAL = re.compile(r"^[a-z0-9_.:/#?=&%-]+$|^https?://|^\{|^<|^%|^\.[a-z-]+$"
 # словарями demo_i18n_*, а не каталогами) и осознанное исключение гейта I18N-9.
 SKIP_FILES = (
     "apps/tenants/demo_kits.py",
+    # FB-34.20.5: тексты кита `restaurant`; переводы на 4 языка держит замок
+    # `test_fb34_20_gasthaus.py::test_demo_speaks_every_language`.
+    "apps/tenants/demo_gasthaus.py",
     "apps/tenants/demo.py",
     "apps/tenants/demo_i18n.py",
     "apps/tenants/archetype_pages.py",

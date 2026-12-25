@@ -1,0 +1,65 @@
+{% load i18n %}{% comment %}FB-34.20.4: ссылки выбора (гости, день, время) меняют коробку на месте. Набранное в полях
+переживает подмену и отказ сервера; при сбое сети страница с набранным остаётся, фраза — на экране.{% endcomment %}
+<div class="sr-only" role="status" data-box-live></div>
+<p class="sk-alert" role="alert" data-box-fail hidden></p>
+<script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
+(function () {
+  var box = document.getElementById("svc-box"), kept = {}, last = 0, touched = false;
+  var live = document.querySelector("[data-box-live]"), fail = document.querySelector("[data-box-fail]");
+  var fails = "{% filter escapejs %}{% trans "Die Zeiten konnten nicht geladen werden." %}{% endfilter %}";
+  var seed = document.getElementById("sk-kept");
+  if (!box || !window.fetch) return;
+  if (seed) { kept = JSON.parse(seed.textContent); touched = true; }
+  function each(fn) {
+    box.querySelectorAll("form[data-sk-book] input, form[data-sk-book] textarea, form[data-sk-book] select").forEach(function (el) {
+      if (el.type !== "hidden" && el.name && el.name !== "website") fn(el, el.name + "|" + (/checkbox|radio/.test(el.type) ? el.value : ""));
+    });
+  }
+  function keep() { touched = true; each(function (el, key) { kept[key] = /checkbox|radio/.test(el.type) ? el.checked : el.value; }); }
+  function restore() {
+    each(function (el, key) {
+      if (!(key in kept)) return;
+      if (/checkbox|radio/.test(el.type)) el.checked = kept[key]; else el.value = kept[key];
+    });
+  }
+  function calm() { return window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches; }
+  restore();
+  var wrong = box.querySelector("[aria-invalid]") || document.querySelector('[role="alert"]:not([hidden])');
+  if (wrong) { if (!wrong.matches("input")) wrong.setAttribute("tabindex", "-1"); wrong.focus(); }
+  box.addEventListener("input", keep);
+  box.addEventListener("change", keep);
+  box.addEventListener("click", function (e) {
+    var a = e.target.closest && e.target.closest('a[href^="?"]');
+    if (!a || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    e.preventDefault();
+    var href = a.getAttribute("href"), url = location.pathname + href, turn = ++last;
+    fail.hidden = true;
+    fetch(url + "&box=1", { headers: { "X-Requested-With": "fetch" }, credentials: "same-origin" }).then(function (r) {
+      if (!r.ok || r.redirected) throw new Error(r.status);
+      return r.text();
+    }).then(function (html) {
+      if (turn !== last) return; // гость уже нажал другое
+      box.innerHTML = html;
+      restore();
+      history.replaceState(null, "", url);
+      // у дня и числа гостей адреса совпадают — двойника ищем в своём шаге
+      var step = a.closest("section"), same = step && box.querySelector('[aria-labelledby="' + step.getAttribute("aria-labelledby") + '"]');
+      var twin = [].slice.call((same || box).querySelectorAll('a[href^="?"]')).filter(function (el) { return el.getAttribute("href") === href; })[0];
+      var form = href.indexOf("slot=") !== -1 && box.querySelector("form[data-sk-book]");
+      var picked = box.querySelector('.sk-days [aria-current]') || box;
+      if (!twin) { twin = picked; twin.setAttribute("tabindex", "-1"); }
+      twin.focus({ preventScroll: true });
+      if (form && twin.closest("[data-slot-grid]")) form.scrollIntoView({ behavior: calm() ? "auto" : "smooth", block: "start" });
+      var said = box.querySelector("[data-box-status]");
+      live.textContent = "";
+      setTimeout(function () { live.textContent = said ? said.textContent : ""; }, 60);
+    }).catch(function () {
+      if (turn !== last) return;
+      if (!touched) { location.href = url; return; }
+      fail.textContent = fails;
+      fail.hidden = false;
+      fail.scrollIntoView({ block: "center" });
+    });
+  });
+})();
+</script>

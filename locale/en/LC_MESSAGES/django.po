@@ -42348,3 +42348,12 @@ msgid "%(n)s Gericht"
 msgid_plural "%(n)s Gerichte"
 msgstr[0] "%(n)s dish"
 msgstr[1] "%(n)s dishes"
+
+#: FB-34.20.4
+#, python-format
+msgid "Bitte kürzen: höchstens %(n)s Zeichen."
+msgstr "Please shorten this: %(n)s characters at most."
+
+#: FB-34.20.4
+msgid "Das Formular folgt."
+msgstr "The form follows."

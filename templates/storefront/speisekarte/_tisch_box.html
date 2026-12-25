@@ -1,23 +1,25 @@
 {% load i18n attribution %}{% comment %}FB-34.20.4: бронь стола на одной странице. Поля формы и адрес — те же, что в
 `_booking_slots_box.html` (общая страница брони); здесь другой только вид и пожелания кнопками.{% endcomment %}
+<p class="sr-only" data-box-status>{{ day|date:"l, j. E" }}{% if selected %}, {{ selected.0|time:"H:i" }}{% endif %}, {% blocktrans count n=party %}{{ n }} Person{% plural %}{{ n }} Personen{% endblocktrans %}. {% if selected %}{% trans "Das Formular folgt." %}{% elif not slots %}{% trans "No free slots on this day — try another date." %}{% else %}{% trans "Wählen Sie noch eine Uhrzeit." %}{% endif %}</p>
+{% if slot_gone %}<p class="sk-alert" role="alert">{% trans "This slot is no longer available. Please pick another." %}</p>{% endif %}
 <div class="sk-book-grid">
 <div class="sk-sheet sk-book">
   <section aria-labelledby="sk-guests">
     <h2 class="sk-step" id="sk-guests">{% trans "Wie viele Gäste?" %}</h2>
-    <ul class="sk-chips">{% for n in party_choices %}<li><a href="?tag={{ day|date:'Y-m-d' }}&amp;gaeste={{ n }}{{ embed_qs }}" class="sk-chip"{% if n == party %} aria-current="true"{% endif %}>{{ n }}</a></li>{% endfor %}</ul>
-    {% if table_rule %}<p class="sk-note">{% blocktrans with n=table_rule.online_max %}Größere Gruppen bis {{ n }} Personen als Anfrage.{% endblocktrans %}</p>{% endif %}
+    <ul class="sk-chips" role="list">{% for n in party_choices %}<li><a href="?tag={{ day|date:'Y-m-d' }}&amp;gaeste={{ n }}{% if selected %}&amp;slot={{ selected.0.isoformat|urlencode }}{% endif %}{{ embed_qs }}" class="sk-chip"{% if n == party %} aria-current="true"{% endif %}>{{ n }}<span class="sr-only"> {% trans "Personen" %}</span></a></li>{% endfor %}</ul>
+    {% if table_rule and party_max > table_rule.instant_max %}<p class="sk-note">{% blocktrans with n=party_max %}Größere Gruppen bis {{ n }} Personen als Anfrage.{% endblocktrans %}</p>{% endif %}
     {% if request.tenant.public_phone %}<p class="sk-note">{% blocktrans with n=party_max %}Mehr als {{ n }}? Rufen Sie uns bitte an:{% endblocktrans %} <a href="tel:{{ request.tenant.public_phone }}" class="sk-link">{{ request.tenant.public_phone }}</a></p>{% endif %}
   </section>
   <section aria-labelledby="sk-days">
     <h2 class="sk-step" id="sk-days">{% trans "Welcher Tag?" %}</h2>
-    <ul class="sk-days">{% for c in strip %}<li>{% if c.has_slots %}<a href="?tag={{ c.day|date:'Y-m-d' }}&amp;gaeste={{ party }}{{ embed_qs }}" class="sk-daybox"{% if c.day == day %} aria-current="date"{% endif %}><span>{{ c.day|date:"D" }}</span><b>{{ c.day|date:"j." }}</b><span>{{ c.day|date:"M" }}</span></a>{% else %}<span class="sk-daybox sk-off"><span>{{ c.day|date:"D" }}</span><b>{{ c.day|date:"j." }}</b><span>{{ c.day|date:"M" }}</span><span class="sr-only">{% trans "nichts frei" %}</span></span>{% endif %}</li>{% endfor %}</ul>
+    <ul class="sk-days" role="list">{% for c in strip %}<li>{% if c.has_slots %}<a href="?tag={{ c.day|date:'Y-m-d' }}&amp;gaeste={{ party }}{{ embed_qs }}" class="sk-daybox"{% if c.day == day %} aria-current="true"{% endif %}><span class="sr-only">{{ c.day|date:"l, j. E" }}</span><span aria-hidden="true">{{ c.day|date:"D" }}</span><b aria-hidden="true">{{ c.day|date:"j." }}</b><span aria-hidden="true">{{ c.day|date:"M" }}</span></a>{% else %}<span class="sk-daybox sk-off"{% if c.day == day %} aria-current="true"{% endif %}><span class="sr-only">{{ c.day|date:"l, j. E" }}, {% trans "nichts frei" %}</span><span aria-hidden="true">{{ c.day|date:"D" }}</span><b aria-hidden="true">{{ c.day|date:"j." }}</b><span aria-hidden="true">{{ c.day|date:"M" }}</span></span>{% endif %}</li>{% endfor %}</ul>
     <p class="sk-daynav">{% if strip_prev %}<a href="?tag={{ strip_prev|date:'Y-m-d' }}&amp;gaeste={{ party }}{{ embed_qs }}" class="sk-link">‹ {% trans "Frühere Tage" %}</a>{% endif %}{% if strip_next %}<a href="?tag={{ strip_next|date:'Y-m-d' }}&amp;gaeste={{ party }}{{ embed_qs }}" class="sk-link">{% trans "Spätere Tage" %} ›</a>{% endif %}</p>
   </section>
   <section aria-labelledby="sk-hours">
     <h2 class="sk-step" id="sk-hours">{% trans "Um wie viel Uhr?" %}</h2>
     <p class="sk-note" data-day-label>{{ day|date:"l, j. E" }}</p>
     {% if slots %}<div class="sk-parts">{% for label, group_slots in slot_groups %}{% if group_slots %}<div><h3 class="sk-part">{{ label }}</h3>
-      <ul class="sk-chips" data-slot-grid>{% for start, end, spots in group_slots %}<li><a href="?tag={{ day|date:'Y-m-d' }}&amp;gaeste={{ party }}&amp;slot={{ start.isoformat|urlencode }}{{ embed_qs }}" class="sk-chip"{% if selected and selected.0 == start %} aria-current="true"{% endif %}>{{ start|time:"H:i" }}</a></li>{% endfor %}</ul></div>{% endif %}{% endfor %}</div>
+      <ul class="sk-chips" role="list" data-slot-grid>{% for start, end, spots in group_slots %}<li><a href="?tag={{ day|date:'Y-m-d' }}&amp;gaeste={{ party }}&amp;slot={{ start.isoformat|urlencode }}{{ embed_qs }}" class="sk-chip"{% if selected and selected.0 == start %} aria-current="true"{% endif %}>{{ start|time:"H:i" }}</a></li>{% endfor %}</ul></div>{% endif %}{% endfor %}</div>
     {% else %}<p>{% trans "No free slots on this day — try another date." %}</p>{% endif %}
   </section>
   {% if selected %}
@@ -28,24 +30,25 @@
     <input type="hidden" name="party_size" value="{{ party }}">
     <input type="text" name="website" tabindex="-1" autocomplete="off" class="hidden" aria-hidden="true">
     <fieldset>
-      <legend class="sk-step">{% trans "Dürfen wir etwas vorbereiten?" %}</legend>
-      <div class="sk-chips">{% for key, label in wishes %}<label class="sk-chip sk-wish"><input type="checkbox" name="wunsch" value="{{ key }}">{{ label }}</label>{% endfor %}</div>
+      <legend><h2 class="sk-step">{% trans "Dürfen wir etwas vorbereiten?" %}</h2></legend>
+      <div class="sk-chips">{% for key, label in wishes %}<label class="sk-chip sk-wish"><input type="checkbox" name="wunsch" value="{{ key }}"{% if key in sent_wishes %} checked{% endif %}>{{ label }}</label>{% endfor %}</div>
       <label class="sk-label mt-4" for="id_note">{% trans "Note (optional)" %}</label>
-      <textarea id="id_note" name="note" rows="2" maxlength="1900" class="sk-input"></textarea>
+      <textarea id="id_note" name="note" rows="2" maxlength="1900" class="sk-input">{{ sent.note }}</textarea>
     </fieldset>
     <fieldset>
-      <legend class="sk-step">{% trans "Wer kommt?" %}</legend>
-      {% if no_show_terms %}{% include "storefront/_required_legend.html" %}{% endif %}
+      <legend><h2 class="sk-step">{% trans "Wer kommt?" %}</h2></legend>
+      {% include "storefront/_required_legend.html" %}
       <div class="sk-fields">
-        <div><label class="sk-label" for="id_name">{% trans "Name" %} {% include "storefront/_required_mark.html" %}</label><input id="id_name" name="name" type="text" required autocomplete="name" class="sk-input"></div>
-        <div><label class="sk-label" for="id_phone">{% trans "Phone" %}</label><input id="id_phone" name="phone" type="tel" autocomplete="tel" class="sk-input"></div>
-        <div><label class="sk-label" for="id_email">{% trans "Email" %}{% if no_show_terms %} {% include "storefront/_required_mark.html" %}{% endif %}</label><input id="id_email" name="email" type="email" autocomplete="email"{% if no_show_terms %} required{% endif %} class="sk-input"></div>
+        <div><label class="sk-label" for="id_name">{% trans "Name" %} {% include "storefront/_required_mark.html" %}</label><input id="id_name" name="name" type="text" required maxlength="200" autocomplete="name" value="{{ sent.name }}"{% if error_field == "name" %} aria-invalid="true" aria-describedby="sk-error"{% endif %} class="sk-input">{% if error_field == "name" %}<p class="sk-error" id="sk-error">{{ error_text }}</p>{% endif %}</div>
+        <div><label class="sk-label" for="id_phone">{% trans "Phone" %}</label><input id="id_phone" name="phone" type="tel" maxlength="40" autocomplete="tel" value="{{ sent.phone }}"{% if error_field == "phone" %} aria-invalid="true" aria-describedby="sk-error"{% endif %} class="sk-input">{% if error_field == "phone" %}<p class="sk-error" id="sk-error">{{ error_text }}</p>{% endif %}</div>
+        <div><label class="sk-label" for="id_email">{% trans "Email" %}{% if no_show_terms %} {% include "storefront/_required_mark.html" %}{% endif %}</label><input id="id_email" name="email" type="email" maxlength="254" autocomplete="email" value="{{ sent.email }}"{% if no_show_terms %} required{% endif %}{% if error_field == "email" %} aria-invalid="true" aria-describedby="sk-error"{% endif %} class="sk-input">{% if error_field == "email" %}<p class="sk-error" id="sk-error">{{ error_text }}</p>{% endif %}</div>
       </div>
-      {% if passes_enabled %}<div class="mt-4"><label class="sk-label" for="id_pass">{% trans "Pass code (optional)" %}</label><input id="id_pass" name="pass_code" type="text" placeholder="K-XXXXXX" aria-describedby="sk-pass" class="sk-input"><p class="sk-note" id="sk-pass">{% trans "Have a multi-visit pass? Enter the code to redeem one visit." %}</p></div>{% endif %}
+      {% if passes_enabled %}<div class="mt-4"><label class="sk-label" for="id_pass">{% trans "Pass code (optional)" %}</label><input id="id_pass" name="pass_code" type="text" placeholder="K-XXXXXX" value="{{ sent.pass_code }}" aria-describedby="sk-pass" class="sk-input"><p class="sk-note" id="sk-pass">{% trans "Have a multi-visit pass? Enter the code to redeem one visit." %}</p></div>{% endif %}
     </fieldset>
     {% include "storefront/_extras.html" %}
     {% comment %}PMS-B1 (UWG §7): согласие не предотмечено, подтверждается Double-Opt-In.{% endcomment %}
     <label class="sk-consent"><input type="checkbox" name="marketing" value="on"><span>{% trans "Email me news and offers (optional) — a confirmation email follows, unsubscribe anytime." %}</span></label>
+    <div class="mt-3">{% include "storefront/_privacy_note.html" %}</div>
   </form>
   {% endif %}
 </div>
@@ -60,7 +63,6 @@
   {% if no_show_terms %}<p class="sk-note" data-no-show-terms>{% trans "Nach wiederholtem Nichterscheinen bitten wir bei Online-Buchungen um eine Anzahlung." %}</p>{% endif %}
   {% if deposit_required %}<p class="text-sm text-amber-700 bg-amber-50 rounded-lg px-3 py-2 mt-3">{% blocktrans %}A deposit of {{ deposit_eur }} € is required — you'll pay securely in the next step.{% endblocktrans %}</p>{% endif %}
   <button type="submit" form="sk-book" class="sk-btn w-full mt-5">{% if deposit_required %}{% trans "Zahlungspflichtig buchen" %}{% else %}{% trans "Tisch reservieren" %}{% endif %}</button>
-  <div class="mt-3">{% include "storefront/_privacy_note.html" %}</div>
   {% else %}
   <h2 class="sk-sum-title" id="sk-sum">{% blocktrans count n=party %}{{ n }} Person{% plural %}{{ n }} Personen{% endblocktrans %}</h2>
   <p class="sk-sum-line">{{ day|date:"l, j. E" }}</p>

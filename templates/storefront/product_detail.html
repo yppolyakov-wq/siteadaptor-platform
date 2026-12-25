@@ -157,7 +157,7 @@
   {% endif %}{% endif %}
   {% if 'instore' not in product_detail_hidden and storefront_look != 'katalog' and storefront_layout != "speisekarte" %}<div data-sf-section="product_instore"><p class="mt-6 text-sm text-gray-500">
     {% trans "Available in store." %}
-    {% if request.tenant.opening_hours %}<br>{{ request.tenant.opening_hours|linebreaksbr }}{% endif %}
+    {% if request.tenant.opening_hours %}<br>{{ request.tenant.opening_hours_localized|linebreaksbr }}{% endif %}
   </p>
   {% if request.tenant.address %}<p class="mt-2 text-sm text-gray-500">{{ request.tenant.address }}</p>{% endif %}</div>{% endif %}
   {% if 'question' not in product_detail_hidden and storefront_inbox_enabled %}

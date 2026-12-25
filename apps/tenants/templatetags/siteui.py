@@ -1866,10 +1866,14 @@ def menu_index(children):
 @register.simple_tag(takes_context=True)
 def table_party_choices(context):
     """FB-34.20.3: числа гостей для «Tisch für heute»; [] — столов онлайн нет, полосы нет."""
+    return online_party_choices(context.get("request"))
+
+
+def online_party_choices(request) -> list:
+    """Числа гостей онлайн-столов, один раз на запрос (шапка, панель меню, главная)."""
     from apps.booking import free_tables
     from apps.core import modules
 
-    request = context.get("request")
     tenant = getattr(request, "tenant", None)
     if tenant is None or not modules.is_module_active(tenant, "booking"):
         return []
@@ -1881,11 +1885,28 @@ def table_party_choices(context):
 
 
 @register.simple_tag
-def menu_neighbours(product):
+def lang_name(obj):
+    """FB-34.20.4: имя объекта; не переведённое на язык гостя — с `lang` (читает верный голос)."""
+    from django.utils.html import format_html
+
+    from apps.catalog.week_plan import text_lang
+
+    if hasattr(obj, "name_localized"):  # набор: база — поле, переводы — рядом
+        text, names = obj.name_localized(), {"de": obj.name, **(obj.name_i18n or {})}
+    else:
+        text, names = str(obj), getattr(obj, "name", None)
+    lang = text_lang(names) if isinstance(names, dict) else ""
+    return format_html('<span lang="{}">{}</span>', lang, text) if lang else text
+
+
+@register.simple_tag(takes_context=True)
+def menu_neighbours(context, product):
     """FB-34.20.4: «Davor/Danach auf der Karte» (`menu_card.neighbours`)."""
     from apps.catalog import menu_card
 
-    before, after = _menu_part(lambda: menu_card.neighbours(product), (None, None))
+    tenant = getattr(context.get("request"), "tenant", None)
+    sort = (getattr(tenant, "site_config", None) or {}).get("catalog_sort", "")
+    before, after = _menu_part(lambda: menu_card.neighbours(product, sort), (None, None))
     return {"before": before, "after": after}
 
 

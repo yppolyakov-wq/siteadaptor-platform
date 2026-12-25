@@ -107,6 +107,7 @@ license=cc0,pdm) и Wikimedia Commons (haswbstatement CC0/Public domain);
 - `pizza-salami.webp` — https://www.rawpixel.com/image/5928294/pizza-salami-grass — CC0 1.0 (rawpixel)
 - `pizza-vegetables.webp` — https://www.flickr.com/photos/41284017@N08/51667267962 — Public Domain Mark (flickr, автор: USDAgov)
 - `pork-schnitzel.webp` — https://commons.wikimedia.org/w/index.php?curid=15095979 — CC0 1.0 (wikimedia, автор: Brücke-Osteuropa)
+- `schnitzel-zitrone.webp` — обрезка `pork-schnitzel.webp` (тот же источник, CC0 1.0): без края тарелки с чужим именем
 - `potatoes.webp` — https://commons.wikimedia.org/w/index.php?curid=55891248 — CC0 1.0 (wikimedia, автор: Aurus Sy)
 - `pretzel.webp` — https://commons.wikimedia.org/w/index.php?curid=24501386 — CC0 1.0 (wikimedia, автор: Vinchenzo8)
 - `red-wine.webp` — https://stocksnap.io/photo/red-wine-3T4TRK0WXS — CC0 1.0 (stocksnap, автор: Jamie Street)

@@ -84,6 +84,15 @@ def test_menu_page_is_a_printed_card():
     assert "7,90 €" in html or "7.90 €" in html
 
 
+def test_dishes_keep_the_order_of_the_card():
+    """Карта — в порядке, как блюда завели (так же, как на главной), а не «новые сверху»."""
+    soups = _category("Suppen")
+    for name in ("Erste", "Zweite", "Dritte"):
+        _dish(name, soups)
+    html = _page(_tenant())
+    assert html.index("Erste<") < html.index("Zweite<") < html.index("Dritte<")
+
+
 def test_other_views_keep_the_ordinary_page():
     _dish("Schnitzel", _category("Hauptgerichte"))
     plain = TenantFactory(business_type="restaurant")
@@ -244,10 +253,11 @@ def test_offer_reaches_a_variant_without_its_own_price():
 
     dish = _dish("Schnitzel", _category("Grill"), "20.00")
     ProductVariant.objects.create(product=dish, label="normal")
+    ProductVariant.objects.create(product=dish, label="eigen", price="20.00")
     PromotionFactory(product=dish, discount_percent=50, status="active")
     from apps.promotions.price_layer import attach_promos
 
     products = [Product.objects.get(pk=dish.pk)]
     attach_promos(products)
     row = menu_card.sheets([{"name": "Grill", "items": products}])[0][0]["rows"][0]
-    assert row["price"] == Decimal("10.00")
+    assert row["price"] == Decimal("10.00") and row["varies"]  # «ab»: свой вариант — 20 €

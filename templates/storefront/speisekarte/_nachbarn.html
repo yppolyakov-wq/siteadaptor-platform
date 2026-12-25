@@ -1,5 +1,5 @@
 {% load i18n siteui %}{% menu_neighbours product as next_to %}{% if next_to.before or next_to.after %}
 <nav class="sk-next" aria-label="{% trans "Weitere Gerichte auf der Karte" %}">
-  {% if next_to.before %}<a href="{{ next_to.before.get_absolute_url }}" rel="prev"><span aria-hidden="true">‹</span><span><span class="sk-note">{% trans "Davor auf der Karte" %}</span> <span class="sk-name">{{ next_to.before }}</span></span></a>{% endif %}
-  {% if next_to.after %}<a href="{{ next_to.after.get_absolute_url }}" rel="next" class="sk-next-after"><span><span class="sk-note">{% trans "Danach auf der Karte" %}</span> <span class="sk-name">{{ next_to.after }}</span></span><span aria-hidden="true">›</span></a>{% endif %}
+  {% if next_to.before %}<a href="{{ next_to.before.get_absolute_url }}" rel="prev"><span aria-hidden="true">‹</span><span><span class="sk-note">{% trans "Davor auf der Karte" %}</span> <span class="sk-name">{% lang_name next_to.before %}</span></span></a>{% endif %}
+  {% if next_to.after %}<a href="{{ next_to.after.get_absolute_url }}" rel="next" class="sk-next-after"><span><span class="sk-note">{% trans "Danach auf der Karte" %}</span> <span class="sk-name">{% lang_name next_to.after %}</span></span><span aria-hidden="true">›</span></a>{% endif %}
 </nav>{% endif %}

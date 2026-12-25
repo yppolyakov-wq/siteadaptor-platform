@@ -60,13 +60,14 @@ def _marks(product) -> str:
 
 
 def _row(product) -> dict:
-    variants = list(product.active_variants)
+    prices = {_price(product, v) for v in list(product.active_variants) or [None]}
     return {
         "product": product,
         "lang": text_lang(product.name),
         "desc_lang": text_lang(product.description),
         "marks": _marks(product),
-        "price": min(_price(product, v) for v in variants or [None]),
+        "price": min(prices),
+        "varies": len(prices) > 1,  # «ab»: с акцией цены вариантов расходятся и у равных цен
     }
 
 
@@ -232,19 +233,25 @@ def lowest_prices() -> dict:
 # --- страница блюда (FB-34.20.4) --------------------------------------------------------------
 
 
-def neighbours(product) -> tuple:
-    """(до, после) — соседние блюда в порядке карты: разделы по `sort_order`, внутри
-    раздела — новые первыми, как на самой карте. Только имена и адреса: один запрос."""
+#: порядок блюд внутри раздела карты по настройке «Sortierung»; обычный — как завели
+_ORDERS = {"price_asc": ("base_price", "pk"), "price_desc": ("-base_price", "-pk")}
+
+
+def neighbours(product, sort: str = "") -> tuple:
+    """(до, после) — соседние блюда в порядке карты: разделы по `sort_order`, а равные — в том
+    порядке, в каком на карте встретились их блюда (`siteui._price_group_rows`)."""
     from .models import Product
 
     if not product.category_id:
         return None, None
-    order = ("category__sort_order", "category__slug", "-created_at", "-pk")
-    ids = list(
+    groups: dict = {}
+    for pk, category, order in (
         Product.objects.filter(is_active=True, category__is_active=True)
-        .order_by(*order)
-        .values_list("pk", flat=True)
-    )
+        .order_by(*_ORDERS.get(sort, ("created_at", "pk")))
+        .values_list("pk", "category_id", "category__sort_order")
+    ):
+        groups.setdefault(category, (order, []))[1].append(pk)
+    ids = [pk for _order, dishes in sorted(groups.values(), key=lambda g: g[0]) for pk in dishes]
     if product.pk not in ids:
         return None, None
     at = ids.index(product.pk)

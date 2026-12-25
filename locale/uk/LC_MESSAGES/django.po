@@ -42774,3 +42774,12 @@ msgstr[0] "%(n)s страва"
 msgstr[1] "%(n)s страви"
 msgstr[2] "%(n)s страв"
 msgstr[3] "%(n)s страви"
+
+#: FB-34.20.4
+#, python-format
+msgid "Bitte kürzen: höchstens %(n)s Zeichen."
+msgstr "Скоротіть, будь ласка: не більше %(n)s символів."
+
+#: FB-34.20.4
+msgid "Das Formular folgt."
+msgstr "Далі — форма."
