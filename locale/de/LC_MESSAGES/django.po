@@ -42134,11 +42134,11 @@ msgstr "Geschenkverpackung entfernt"
 msgid "Als Geschenk einpacken"
 msgstr "Als Geschenk einpacken"
 
-msgid "Mit Karte"
-msgstr "Mit Karte"
+msgid "Mit Grußkarte"
+msgstr "Mit Grußkarte"
 
-msgid "Text für die Karte (optional)"
-msgstr "Text für die Karte (optional)"
+msgid "Text für die Grußkarte (optional)"
+msgstr "Text für die Grußkarte (optional)"
 
 msgid "Geschenkverpackung"
 msgstr "Geschenkverpackung"
@@ -42151,3 +42151,6 @@ msgstr "Preis je Bestellung (€, 0 = kostenlos)"
 
 msgid "Der Preis enthält die MwSt. Kunden können einen Text für die Karte schreiben; Sie sehen ihn in der Bestellung."
 msgstr "Der Preis enthält die MwSt. Kunden können einen Text für die Karte schreiben; Sie sehen ihn in der Bestellung."
+
+msgid "Bitte einen Preis eintragen, z. B. 4,90 – oder 0 für kostenlos."
+msgstr "Bitte einen Preis eintragen, z. B. 4,90 – oder 0 für kostenlos."

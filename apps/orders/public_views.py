@@ -16,6 +16,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.formats import number_format
 from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy as _lazy
 from django.views.decorators.http import require_GET, require_POST
 
 from apps.catalog.combos import combo_labels
@@ -901,11 +902,17 @@ def cart_qty(request):
     return redirect("storefront-cart")
 
 
+GIFT_WRAP_CHANGED = _lazy(
+    "Die Geschenkverpackung hat sich geändert – bitte prüfen Sie den Warenkorb."
+)
+
+
 @require_POST
 def cart_gift_wrap(request):
     """FB-34.D3: «Als Geschenk einpacken» — включить или снять (`on` = 1 / 0)."""
     _require_orders_active(request)
-    gift_wrap.choose(request, request.POST.get("on") == "1")
+    if not gift_wrap.choose(request, request.POST.get("on") == "1"):
+        messages.error(request, GIFT_WRAP_CHANGED)
     return redirect("storefront-cart")
 
 
@@ -1182,6 +1189,11 @@ def cart_view(request):
     kept = request.session.pop(CHECKOUT_INPUT_KEY, None)
     if isinstance(kept, dict):
         ctx["checkout_input"] = kept
+    card = gift_wrap.keep_card(
+        request, ctx.get("gift_wrap"), kept if isinstance(kept, dict) else None
+    )
+    if card:
+        ctx["checkout_input"] = {**(ctx.get("checkout_input") or {}), gift_wrap.CARD_FIELD: card}
     # FB-33 M2i-34: поля оформления по настройке «Felder» (без настройки — прежняя форма)
     ctx["checkout_ff"] = _checkout_fields(_cfg, table=bool(request.session.get("table")), kept=kept)
     if isinstance(kept, dict):
@@ -1365,12 +1377,14 @@ def checkout(request):
             messages.error(
                 request, _("Please review your selection — some dishes are unavailable.")
             )
+            _keep_checkout_input(request, form_questions)
             return redirect("storefront-combo", pk=combo.pk)
         if combo.min_persons and qty < combo.min_persons:
             messages.error(
                 request,
                 _("Minimum for this set: %(n)s persons.") % {"n": combo.min_persons},
             )
+            _keep_checkout_input(request, form_questions)
             return redirect("storefront-combo", pk=combo.pk)
     # MEN-3 (предохранитель плана §2): ревалидация состава на чекауте — между
     # add и checkout опция могла умереть/группа измениться; options_from_ids
@@ -1380,12 +1394,14 @@ def checkout(request):
         _sel, sel_error = validate_selection(combo, [str(o.pk) for o in options])
         if sel_error:
             messages.error(request, sel_error)
+            _keep_checkout_input(request, form_questions)
             return redirect("storefront-combo", pk=combo.pk)
         if combo.min_persons and qty < combo.min_persons:
             messages.error(
                 request,
                 _("Minimum for this set: %(n)s persons.") % {"n": combo.min_persons},
             )
+            _keep_checkout_input(request, form_questions)
             return redirect("storefront-combo", pk=combo.pk)
     # SF-4b: минимумы доставки/итог считаем по тем же промо-ценам, что спишет заказ
     pmap = _cart_promo_map(items)
@@ -1412,9 +1428,7 @@ def checkout(request):
         messages.error(request, _("Der Preis hat sich geändert – bitte prüfen Sie den Warenkorb."))
         return _refused(request, form_questions)
     if gift_wrap.changed(request):  # FB-34.D3: ни тихой доплаты, ни подарка без упаковки
-        messages.error(
-            request, _("Die Geschenkverpackung hat sich geändert – bitte prüfen Sie den Warenkorb.")
-        )
+        messages.error(request, GIFT_WRAP_CHANGED)
         return _refused(request, form_questions)
     current = {pk: promo for pk, promo in current.items() if pk not in shown}
     seen = (x.partition(":") for x in (request.POST.get("promo_seen") or "").split(",")[:200])
@@ -1423,7 +1437,7 @@ def checkout(request):
             request,
             _("A promotional price has just sold out. Please check your cart."),
         )
-        return redirect("storefront-cart")
+        return _refused(request, form_questions)
     subtotal = sum(
         (ln.total + options_delta(o) * q for (_p, _v, o, q), ln in zip(items, lines, strict=True)),
         Decimal("0"),
@@ -1443,7 +1457,7 @@ def checkout(request):
     choice = delivery_choice.resolve(request.POST, tenant, subtotal_cents, parcel=parcel)
     if not choice:
         messages.error(request, choice.error)
-        return redirect("storefront-cart")
+        return _refused(request, form_questions)
     delivery = choice.delivery
     shipping_cents = choice.shipping_cents
     shipping_address = choice.shipping_address
@@ -1460,7 +1474,7 @@ def checkout(request):
             valid = {p["name"] for p in points}
             if chosen not in valid:
                 messages.error(request, _("Please choose where to pick up."))
-                return redirect("storefront-cart")
+                return _refused(request, form_questions)
             pickup_location = chosen
         elif len(points) == 1:
             pickup_location = points[0]["name"]
@@ -1477,14 +1491,14 @@ def checkout(request):
     )
     if slot_error:
         messages.error(request, slot_error)
-        return redirect("storefront-cart")
+        return _refused(request, form_questions)
     if pickup_slot is None and not (tenant.site_config or {}).get("quote_cart"):
         # KA-12 О-3 (корзина-запрос MEN-9 — это Anfrage, она в каникулы работает): в Betriebsferien заказ «как можно скорее» некому выдать; время
         # из сетки — можно (сетка дни закрытия уже исключает).
         closed = closures.closed_now_message(tenant)
         if closed:
             messages.error(request, closed)
-            return redirect("storefront-cart")
+            return _refused(request, form_questions)
 
     # E7-2: способ оплаты — из пикера (radio `payment`); без/с невалидным POST —
     # первый доступный (= прежнее поведение: stripe при сконфигурированной
@@ -1517,7 +1531,7 @@ def checkout(request):
     # Корзина-запрос (MEN-9) ничего не оплачивает — правило пары к ней не относится.
     if refused and not quote_mode:
         messages.error(request, refused)
-        return redirect("storefront-cart")
+        return _refused(request, form_questions)
     if chosen_method not in methods:
         chosen_method = methods[0] if methods else Order.METHOD_ON_SITE
     if quote_mode:
@@ -1540,7 +1554,7 @@ def checkout(request):
 
     # _cart_items даёт (product, variant, options, qty); create_order ждёт
     # (product, variant, qty, options) — переставляем.
-    order_items = [(p, v, q, o) for p, v, o, q in _cart_items(request)]
+    order_items = [(p, v, q, o) for p, v, o, q in items]
     # SF-4b: класс промо-исключения нужен в except ниже — импорт ДО try (лениво
     # в теле вьюхи против модульных циклов orders ↔ promotions).
     from apps.promotions.eligibility import NOT_ELIGIBLE_MSG, PromoNotEligible
@@ -1688,7 +1702,7 @@ def checkout(request):
     request.session[CART_SESSION_KEY] = {}
     request.session[COMBO_SESSION_KEY] = {}
     request.session.pop(PROMO_SESSION_KEY, None)
-    request.session.pop(gift_wrap.SESSION_KEY, None)
+    gift_wrap.forget(request)
     # В5 V5-5: смета без цены — запрос, а не продажа → обращение
     action = "contact" if quote_mode else "deal"
     conversions.count(request, action, "order", order, attribution=found)

@@ -155,7 +155,7 @@
   "kein aktiver Telegram-Bot"
  ],
  "apps/orders/gift_wrap.py": [
-  "Text für die Karte"
+  "Text für die Grußkarte"
  ],
  "apps/platform_bot/config.py": [
   "Benutzername des Plattform-Bots",

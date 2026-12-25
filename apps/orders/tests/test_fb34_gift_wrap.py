@@ -5,6 +5,7 @@ import uuid
 from decimal import Decimal
 
 import pytest
+from django.contrib.auth.models import AnonymousUser
 from django.contrib.messages import get_messages
 from django.contrib.messages.middleware import MessageMiddleware
 from django.contrib.sessions.middleware import SessionMiddleware
@@ -91,7 +92,7 @@ def test_owner_switches_it_on_with_a_price_and_off():
     assert _save(tenant, gift_wrap_on="1", gift_wrap_price="4,90") == []
     tenant.refresh_from_db()
     assert tenant.site_config == {"about_text": "Wir", "gift_wrap": {"price_cents": 490}}
-    assert _save(tenant, gift_wrap_on="1", gift_wrap_price="") == []
+    assert _save(tenant, gift_wrap_on="1", gift_wrap_price="0") == []
     tenant.refresh_from_db()
     assert tenant.site_config["gift_wrap"] == {"price_cents": 0}
     assert _save(tenant, gift_wrap_price="4,90") == []
@@ -101,7 +102,7 @@ def test_owner_switches_it_on_with_a_price_and_off():
 
 def test_broken_price_is_an_error_and_keeps_the_old_one():
     tenant = TenantFactory(site_config={"gift_wrap": {"price_cents": 490}})
-    for raw in ("vier", "-1", "4,905", "100000"):
+    for raw in ("", "vier", "-1", "4,905", "100000"):
         assert _save(tenant, gift_wrap_on="1", gift_wrap_price=raw)
         tenant.refresh_from_db()
         assert tenant.site_config["gift_wrap"] == {"price_cents": 490}
@@ -134,7 +135,7 @@ def test_offer_names_the_price_and_does_not_charge_yet():
     assert 'data-grand-cents="2000"' in body
     assert 'name="gift_card"' not in body
     body, _ = _page(_shop(0), _cart())
-    assert "kostenlos" in body[body.index("data-gift-wrap") :][:2500]
+    assert "kostenlos" in body[body.index("data-gift-wrap data-kt-row") :][:2500]
 
 
 def test_toggle_adds_the_price_to_the_sum_and_opens_the_card_field():
@@ -266,3 +267,70 @@ def test_focus_returns_unless_the_order_form_itself_asks_for_it():
     """Стенд: `autofocus` окна поиска выключал возврат фокуса после «+», «−» и упаковки."""
     script = open("templates/storefront/katalog/_cart_script.html", encoding="utf8").read()
     assert '"#checkout-form [autofocus]"' in script and '"[autofocus]"' not in script
+
+
+# --- находки ревью ---
+
+
+def test_refused_price_stays_in_the_owners_form():
+    """Пустая цена — не подарок, а ошибка; введённое и галочка ждут владельца один раз."""
+    from apps.core.views import payment_settings_context, save_payment_settings
+
+    tenant = TenantFactory(site_config={})
+    req = _req(
+        data={"sec_gift_wrap": "1", "gift_wrap_on": "1", "gift_wrap_price": "vier"}, tenant=tenant
+    )
+    req.user = AnonymousUser()
+    assert save_payment_settings(req)
+    req.method = "GET"
+    ctx = payment_settings_context(req)
+    assert ctx["gift_wrap_input"] == "vier"
+    assert payment_settings_context(req)["gift_wrap_input"] is None
+
+
+@pytest.mark.parametrize("cents,there", [(490, True), (None, False)])
+def test_any_design_with_wrapping_gets_the_script_that_keeps_the_form(cents, there):
+    body, _ = _page(_shop(cents), _cart())
+    assert ("data-kt-cart-live" in body) is there
+
+
+def test_choosing_what_the_shop_no_longer_offers_is_said():
+    req = _req(data={"on": "1"}, session=_cart(), tenant=_shop(None))
+    public_views.cart_gift_wrap(req)
+    assert _errors(req) and gift_wrap.SESSION_KEY not in req.session
+
+
+def test_every_refusal_of_the_order_keeps_what_was_typed(monkeypatch):
+    """Отказ доставки (адрес не введён): имя и текст открытки ждут в корзине."""
+    tenant = _shop()
+    tenant.delivery_enabled = True
+    _, req = _buy(tenant, _wrapped(), fulfillment="delivery", gift_wrap_seen="490", gift_card="Oma")
+    assert not Order.objects.exists() and _errors(req)
+    kept = req.session[public_views.CHECKOUT_INPUT_KEY]
+    assert kept["gift_card"] == "Oma" and kept["name"] == "Eva"
+
+
+def test_no_bare_redirect_after_the_form_was_read():
+    import inspect
+
+    body = inspect.getsource(public_views.checkout)
+    body = body[body.index("items = _cart_items(request)") : body.index("create_order(")]
+    assert 'redirect("storefront-cart")' not in body
+    for at in re.finditer(r'redirect\("storefront-combo"', body):
+        assert "_keep_checkout_input(" in body[at.start() - 160 : at.start()]
+
+
+def test_card_text_waits_while_the_field_is_not_on_the_page():
+    kept = {public_views.CHECKOUT_INPUT_KEY: {"name": "Eva", "gift_card": "Oma"}}
+    _, req = _page(_shop(), {**_cart(), **kept})
+    draft = {gift_wrap.CARD_SESSION_KEY: "Oma"}
+    assert req.session[gift_wrap.CARD_SESSION_KEY] == "Oma"
+    body, req = _page(_shop(), {**_wrapped(), **draft})
+    assert ">Oma</textarea>" in body and gift_wrap.CARD_SESSION_KEY not in req.session
+    _, req = _page(_shop(), draft)  # пустая корзина не хранит
+    assert gift_wrap.CARD_SESSION_KEY not in req.session
+
+
+def test_card_text_has_no_order_changing_marks_or_stretching_gaps():
+    raw = "A\u202eB\u2066C\u0085D\ud800E\n\n\n\n \n\nF 👩\u200d👧"
+    assert gift_wrap.card_text(raw) == "A B C D E\n\nF 👩\u200d👧"

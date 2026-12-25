@@ -2,18 +2,19 @@
 фокус на ту же кнопку и сказать новое количество. Поля лежат в sessionStorage вкладки один переход.{% endcomment %}<p class="sr-only" role="status" data-kt-cart-live></p>
 <script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
 (function () {
-  var KEY = "kt-cart", rows = function () { return Array.prototype.slice.call(document.querySelectorAll("[data-kt-row]")); };
+  var KEY = "kt-cart", REST = "kt-cart-rest", rows = function () { return Array.prototype.slice.call(document.querySelectorAll("[data-kt-row]")); };
   var fields = function () {
     var f = document.getElementById("checkout-form");
     return f ? Array.prototype.filter.call(f.elements, function (el) { return el.name && !/^(hidden|submit|button|file|password)$/.test(el.type); }) : [];
   };
   document.addEventListener("submit", function (e) {
     var row = e.target.closest("[data-kt-row]");
-    if (!row) return;
+    if (e.target.id === "checkout-form") { try { sessionStorage.removeItem(REST); } catch (err) { /* закрыто */ } return; }
+    if (!row && !e.target.closest('[data-sf-section="summary"]')) return;
     var btn = e.submitter || document.activeElement;
     try {
       sessionStorage.setItem(KEY, JSON.stringify({
-        item: row.querySelector("[name=item]").value, at: rows().indexOf(row), act: btn && btn.dataset ? btn.dataset.ktAct : "",
+        item: row ? row.querySelector("[name=item]").value : "", at: rows().indexOf(row), act: btn && btn.dataset ? btn.dataset.ktAct : "",
         form: fields().map(function (el) { return [el.name, el.value, /^(radio|checkbox)$/.test(el.type) ? el.checked : null]; })
       }));
     } catch (err) { /* хранилище закрыто — просто без возврата */ }
@@ -22,22 +23,34 @@
     var was = null;
     try { was = JSON.parse(sessionStorage.getItem(KEY)); sessionStorage.removeItem(KEY); } catch (err) { return; }
     if (!was) return;
-    var used = [];
-    (was.form || []).forEach(function (v) {
+    var used = [], rest = [];
+    // Поля, которых на странице сейчас нет (сняли упаковку), ждут в REST: вернулось поле — вернулся текст.
+    try { rest = JSON.parse(sessionStorage.getItem(REST)) || []; sessionStorage.removeItem(REST); } catch (err) { rest = []; }
+    var typed = was.form || [];
+    rest = rest.filter(function (r) { return !typed.some(function (v) { return v[0] === r[0]; }); });
+    var lost = [];
+    typed.concat(rest).forEach(function (v) {
       var el = fields().filter(function (x) {
         return used.indexOf(x) < 0 && x.name === v[0] && (v[2] === null || x.value === v[1]);
       })[0];
-      if (!el) return;
+      if (!el) { if (v[2] === null && v[1]) lost.push(v); return; }
       used.push(el);
       if (v[2] === null) { if (el.value !== v[1]) { el.value = v[1]; el.dispatchEvent(new Event("change", { bubbles: true })); } }
       else if (el.checked !== v[2]) { el.checked = v[2]; if (v[2] || el.type === "checkbox") el.dispatchEvent(new Event("change", { bubbles: true })); }
     });
+    try { if (lost.length) sessionStorage.setItem(REST, JSON.stringify(lost)); } catch (err) { /* закрыто */ }
+    if (!was.item) return;  // промокод: форма цела, о результате говорит сама страница
     var all = rows(), row = all.filter(function (r) { return r.querySelector("[name=item]").value === was.item; })[0];
-    var next = row || all[Math.min(was.at, all.length - 1)];
+    var goods = all.filter(function (r) { return r.querySelector('[data-kt-act="remove"]'); });
+    var next = row || goods[Math.min(was.at, goods.length - 1)];
     var to = next && next.querySelector('[data-kt-act="' + (row && was.act ? was.act : "remove") + '"]');
     if (!to) { to = document.querySelector("main h1"); if (to) to.tabIndex = -1; }
     if (to && !document.querySelector("#checkout-form [autofocus]")) to.focus();
-    setTimeout(function () { if (row) document.querySelector("[data-kt-cart-live]").textContent = row.dataset.say; }, 150);
+    setTimeout(function () { 
+      if (!row) return;
+      var sum = row.hasAttribute("data-gift-wrap") && document.querySelector("[data-grand-total]");
+      document.querySelector("[data-kt-cart-live]").textContent = row.dataset.say + (sum ? ", " + sum.parentNode.firstElementChild.textContent + " " + sum.textContent : "");
+    }, 150);
   });
 })();
 </script>

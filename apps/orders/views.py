@@ -935,25 +935,33 @@ def save_pickup_slots(tenant, request) -> None:
     update_config(tenant, lambda row: put(row.site_config, cfg, "pickup_slots"))
 
 
+GIFT_WRAP_INPUT_KEY = "gift_wrap_input"
+
+
 def save_gift_wrap(tenant, request) -> list[str]:
-    """FB-34.D3: «Geschenkverpackung» — ключ `gift_wrap`; выключено → ключ снят, пустая цена → 0 €.
-    Негодная цена — ошибка, прежняя настройка цела."""
+    """FB-34.D3: «Geschenkverpackung» — ключ `gift_wrap`; выключено → ключ снят.
+    Пустая или негодная цена — ошибка (бесплатно — только явный «0»): прежняя настройка цела,
+    введённое один раз ждёт владельца в форме (`GIFT_WRAP_INPUT_KEY`)."""
     from apps.core.config_write import put, update_config
     from apps.tenants import siteconfig
 
     cfg = None
     if request.POST.get("gift_wrap_on"):
         limit = Decimal(siteconfig.GIFT_WRAP_MAX_CENTS) / 100
+        raw = request.POST.get("gift_wrap_price", "")
         try:
-            price = parse_amount(request.POST.get("gift_wrap_price", ""), max_value=limit)
+            price = parse_amount(raw, max_value=limit)
         except ValueError:
+            price = None
+        if price is None:
+            request.session[GIFT_WRAP_INPUT_KEY] = raw.strip()[:20]
             return [
                 _(
                     "Geschenkverpackung: Bitte einen Preis von 0 bis %(max)s € eintragen, z. B. 4,90."
                 )
                 % {"max": int(limit)}
             ]
-        cfg = {"price_cents": to_cents(price or Decimal("0"))}
+        cfg = {"price_cents": to_cents(price)}
     update_config(tenant, lambda row: put(row.site_config, cfg, "gift_wrap"))
     return []
 

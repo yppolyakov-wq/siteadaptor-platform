@@ -5,7 +5,7 @@ from __future__ import annotations
 import datetime
 from dataclasses import dataclass
 
-from django.db.models import Count, Max, Q, Sum
+from django.db.models import Case, CharField, Count, F, Max, Q, Sum, Value, When
 from django.utils import timezone
 
 from .models import Order, OrderItem
@@ -51,7 +51,15 @@ def production_list(day) -> list[Row]:
             order__pickup_slot__lt=end,
             order__status__in=OPEN_STATUSES + DONE_STATUSES,
         )
-        .values("product_id", "combo_id", "variant_label")
+        # Строка без товара и набора (упаковка, свободная сборка, позиция сметы) — по своему названию.
+        .annotate(
+            own_name=Case(
+                When(product_id=None, combo_id=None, then=F("title_snapshot")),
+                default=Value(""),
+                output_field=CharField(),
+            )
+        )
+        .values("product_id", "combo_id", "variant_label", "own_name")
         .annotate(
             sku=Max("sku"),
             snapshot=Max("title_snapshot"),
@@ -68,7 +76,8 @@ def production_list(day) -> list[Row]:
     rows = [
         Row(
             name=_name(
-                combos.get(a["combo_id"]) if a["combo_id"] else products.get(a["product_id"])
+                combos.get(a["combo_id"]) if a["combo_id"] else products.get(a["product_id"]),
+                a["snapshot"] or "",
             ),
             variant_label=a["variant_label"],
             sku=a["sku"],

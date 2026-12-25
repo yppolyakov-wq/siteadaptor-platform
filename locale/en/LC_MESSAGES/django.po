@@ -42047,11 +42047,11 @@ msgstr "Gift wrapping removed"
 msgid "Als Geschenk einpacken"
 msgstr "Wrap as a gift"
 
-msgid "Mit Karte"
-msgstr "With a card"
+msgid "Mit Grußkarte"
+msgstr "With a greeting card"
 
-msgid "Text für die Karte (optional)"
-msgstr "Text for the card (optional)"
+msgid "Text für die Grußkarte (optional)"
+msgstr "Text for the greeting card (optional)"
 
 msgid "Geschenkverpackung"
 msgstr "Gift wrapping"
@@ -42064,3 +42064,6 @@ msgstr "Price per order (€, 0 = free)"
 
 msgid "Der Preis enthält die MwSt. Kunden können einen Text für die Karte schreiben; Sie sehen ihn in der Bestellung."
 msgstr "The price includes VAT. Customers can write a text for the card; you see it in the order."
+
+msgid "Bitte einen Preis eintragen, z. B. 4,90 – oder 0 für kostenlos."
+msgstr "Please enter a price, e.g. 4.90 – or 0 for free."

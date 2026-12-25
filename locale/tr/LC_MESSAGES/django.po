@@ -42194,11 +42194,11 @@ msgstr "Hediye paketi kaldırıldı"
 msgid "Als Geschenk einpacken"
 msgstr "Hediye olarak paketle"
 
-msgid "Mit Karte"
-msgstr "Kartla birlikte"
+msgid "Mit Grußkarte"
+msgstr "Tebrik kartıyla"
 
-msgid "Text für die Karte (optional)"
-msgstr "Kart metni (isteğe bağlı)"
+msgid "Text für die Grußkarte (optional)"
+msgstr "Tebrik kartı metni (isteğe bağlı)"
 
 msgid "Geschenkverpackung"
 msgstr "Hediye paketi"
@@ -42211,3 +42211,6 @@ msgstr "Sipariş başına fiyat (€, 0 = ücretsiz)"
 
 msgid "Der Preis enthält die MwSt. Kunden können einen Text für die Karte schreiben; Sie sehen ihn in der Bestellung."
 msgstr "Fiyata KDV dahildir. Müşteriler kart için bir metin yazabilir; metni siparişte görürsünüz."
+
+msgid "Bitte einen Preis eintragen, z. B. 4,90 – oder 0 für kostenlos."
+msgstr "Lütfen bir fiyat girin, örn. 4,90 – ücretsizse 0 yazın."

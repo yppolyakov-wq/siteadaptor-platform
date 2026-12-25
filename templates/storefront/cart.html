@@ -19,7 +19,7 @@
   {% endfor %}
 {% endif %}
 
-{% if storefront_shop_page %}{% include "storefront/katalog/_cart_script.html" %}{% endif %}{% if rows or combo_rows %}
+{% if storefront_shop_page or gift_wrap %}{% include "storefront/katalog/_cart_script.html" %}{% endif %}{% if rows or combo_rows %}
 {% comment %}R4: прогресс-степпер C&C-воронки (Warenkorb → Versand → Bestätigt).
 Комбинированная страница корзина+оформление = шаг 1; подтверждение = шаг 3.{% endcomment %}
 {% funnel_steps "order" 1 %}

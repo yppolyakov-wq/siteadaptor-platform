@@ -1639,7 +1639,7 @@ def payment_settings_context(request) -> dict:
     from apps.core import iban as iban_mod
     from apps.core import modules as _mod
     from apps.core.roles import is_owner
-    from apps.orders.views import _zone_rows
+    from apps.orders.views import GIFT_WRAP_INPUT_KEY, _zone_rows
 
     tenant = request.tenant
 
@@ -1687,6 +1687,10 @@ def payment_settings_context(request) -> dict:
         # предупреждение «без часов работы окон нет».
         "pickup_slots": _pickup_slots_ctx(tenant),
         "gift_wrap": wrap,  # FB-34.D3
+        # Непринятая цена — один раз обратно в поле (None — ошибки не было).
+        "gift_wrap_input": (
+            request.session.pop(GIFT_WRAP_INPUT_KEY, None) if request.method == "GET" else None
+        ),
         "gift_wrap_eur": f"{wrap['price_cents'] / 100:.2f}".replace(".", ",") if wrap else "",
         "delivery_restrict_to_zones": tenant.delivery_restrict_to_zones,
         "delivery_zone_rows": _zone_rows(tenant),
