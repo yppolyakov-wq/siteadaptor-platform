@@ -478,10 +478,17 @@ def termin_index(request):
             kind="service",
         )
         if as_price_list:
-            from . import price_menu
+            from . import price_menu, salon_start
 
             part = request.GET.get("box") == "1"
-            name = "_liste" if part else "preise"
+            if part and request.GET.get("start") == "1":  # кусок главной (FB-34.50.3)
+                data = salon_start.context(request, tail=_flow_qs(request, embed))
+                if data is None:
+                    raise Http404
+                return _render_embed(
+                    request, "storefront/salon_preise/_start_teile.html", {"sp": data}, embed
+                )
+            name = "_teil" if part else "preise"
             return _render_embed(
                 request,
                 f"storefront/salon_preise/{name}.html",
@@ -494,6 +501,8 @@ def termin_index(request):
                         tail=_flow_qs(request, embed),
                         only=kollektion,
                         default_order=not sort,
+                        # касса записи закрыта — времени не обещаем
+                        with_times=salon_start.times_allowed(request),
                     ),
                     "has_pass_plans": has_pass_plans,
                     "q": q,
@@ -1564,6 +1573,42 @@ def _party_from(raw, default=2) -> int:
         return max(1, min(int(raw), 50))
     except (TypeError, ValueError):
         return default
+
+
+def wer_frei(request):
+    """FB-34.50.3: кусок «кто свободен» для главной и панели меню — мимо кэша страниц."""
+    from django.utils.translation import get_language
+
+    from apps.core import page_settings
+    from apps.tenants import siteconfig
+
+    from . import salon_start
+
+    _require_booking_active(request)
+    if ratelimit.hit("wer_frei", ratelimit.client_ip(request), limit=60, window=60):
+        return HttpResponse(status=429)
+    site = siteconfig.localize(
+        siteconfig.normalize(page_settings.raw_config(request)), get_language()
+    )
+    people = salon_start.people(site.get("team"), request.tenant)
+    today = timezone.localdate()
+    response = render(
+        request,
+        "storefront/salon_preise/_wer_frei.html",
+        {
+            "people": people,
+            "today": today,
+            "tomorrow": today + timedelta(days=1),
+            "today_people": [
+                m
+                for m in people
+                if m["booking"]["free"] and timezone.localtime(m["booking"]["free"]).date() == today
+            ],
+        },
+    )
+    response["Cache-Control"] = "private, no-store"
+    response["X-Robots-Tag"] = "noindex"
+    return response
 
 
 def tisch_slots(request):

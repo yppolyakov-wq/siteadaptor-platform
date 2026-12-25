@@ -3,9 +3,9 @@
 {% block title %}{% page_title "services" as pt %}{% if pt.title %}{{ pt.seo_title }} — {{ request.tenant.name }}{% else %}{% trans "Book a service" %} — {{ request.tenant.name }}{% endif %}{% endblock %}{% block meta_description %}{% page_title "services" as pt %}{% if pt.intro %}{{ pt.seo_desc }}{% else %}{{ block.super }}{% endif %}{% endblock %}
 
 {% block listing_header %}
-{% funnel_steps "service" 1 %}
-{% page_title "services" as pt %}<h1 class="text-2xl md:text-3xl font-bold mb-1{% if pt.center %} text-center{% endif %}"{% if is_preview %} data-edit="page_titles.services.title"{% endif %}>{% if pt.title %}{{ pt.title }}{% else %}{% trans "Book a service" %}{% endif %}</h1>
-<p class="text-gray-600 mb-6 whitespace-pre-line{% if pt.center %} text-center{% endif %}"{% if is_preview %} data-edit="page_titles.services.intro"{% endif %}>{% if pt.intro %}{{ pt.intro }}{% else %}{% trans "Pick a service and a time." %}{% endif %}</p>
+{% block services_steps %}{% funnel_steps "service" 1 %}{% endblock %}
+{% page_title "services" as pt %}<h1 class="{% block services_h1_class %}text-2xl md:text-3xl font-bold mb-1{% endblock %}{% if pt.center %} text-center{% endif %}"{% if is_preview %} data-edit="page_titles.services.title"{% endif %}>{% if pt.title %}{{ pt.title }}{% else %}{% block services_h1 %}{% trans "Book a service" %}{% endblock %}{% endif %}</h1>
+<p class="text-gray-600 mb-6 whitespace-pre-line{% block services_intro_class %}{% endblock %}{% if pt.center %} text-center{% endif %}"{% if is_preview %} data-edit="page_titles.services.intro"{% endif %}>{% if pt.intro %}{{ pt.intro }}{% else %}{% block services_intro %}{% trans "Pick a service and a time." %}{% endblock %}{% endif %}</p>
 {% endblock %}
 
 {% block listing_facets %}

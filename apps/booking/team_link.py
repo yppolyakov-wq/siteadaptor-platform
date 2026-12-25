@@ -96,10 +96,11 @@ def _find(rows, value):
     return same[0] if len(same) == 1 else None  # людей переставили — имя ещё однозначно
 
 
-def members(team, tenant) -> list:
+def members(team, tenant, *, with_free=True) -> list:
     """Люди команды для показа: у связанных добавлен `booking` — услуги и «frei ab».
 
-    Связей нет — возвращается сам `team`, без запросов."""
+    Связей нет — возвращается сам `team`, без запросов. `with_free=False` — без времени:
+    страница уходит в кэш, время придёт отдельно (FB-34.50.3)."""
     rows = team if isinstance(team, list) else []
     wanted = _uuids({m.get("resource") for m in rows if isinstance(m, dict) and m.get("resource")})
     if not wanted or not booking_active(tenant):
@@ -117,7 +118,7 @@ def members(team, tenant) -> list:
             Prefetch("resources", queryset=Resource.objects.only("pk"))
         )
     )
-    free = _free(tenant)
+    free = _free(tenant) if with_free else {}
     by_pk = {s.pk: s for s in services}
     out = []
     for m in rows:

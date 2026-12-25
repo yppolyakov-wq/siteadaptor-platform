@@ -3,17 +3,19 @@
 выбор гостя живёт в адресе (`laenge`, `leistung`, `variante`), правил записи здесь нет."""
 
 from collections import defaultdict
+from urllib.parse import urlencode
 from uuid import UUID
 
 from django.conf import settings
 from django.db.models import Prefetch
 from django.utils import timezone
+from django.utils.formats import date_format
 from django.utils.translation import get_language
 from django.utils.translation import gettext as _
 
 from apps.core.archetypes import primary_service_action
 
-from . import pricing
+from . import free_days, pricing
 
 #: Общий выбор длины — только если одно имя варианта есть хотя бы у стольких услуг.
 SHARED_MIN = 2
@@ -45,17 +47,15 @@ def _lang(obj, field: str) -> str:
     return base
 
 
-def _with_menu_data(services, day):
-    """Подборки и сезон дня — без запроса на строку (варианты выдача листинга уже несёт)."""
+def _with_menu_data(services, today):
+    """Подборки и нынешние с будущими сезонами — без запроса на строку (варианты выдача листинга уже несёт)."""
     from .models import ServiceSeasonRate
 
     return services.prefetch_related(
         "collections",  # порядок — владельца (Meta), выключенные отсеивает `_sections`
         Prefetch(
             "season_rates",
-            queryset=ServiceSeasonRate.objects.filter(
-                start_date__lte=day, end_date__gte=day
-            ).order_by("start_date"),
+            queryset=ServiceSeasonRate.objects.filter(end_date__gte=today).order_by("start_date"),
         ),
     )
 
@@ -116,13 +116,20 @@ def _amounts(service, variant, day) -> dict:
     }
 
 
-def _season(service) -> dict:
-    """Цена сезонная — говорим, что она на сегодня: в другой день спишется другая."""
-    rate = next(iter(service.season_rates.all()), None)
+def _season(service, day) -> dict:
+    """Цена сезонная — говорим, на какой она день: в другой спишется другая."""
+    rates = service.season_rates.all()
+    rate = next((r for r in rates if r.start_date <= day <= r.end_date), None)
     if rate is None:
         return {"season": "", "season_lang": ""}
+    today = day == timezone.localdate()
+    when = (
+        _("Preis für heute")
+        if today
+        else _("Preis für den %(d)s") % {"d": date_format(day, "j.n.")}
+    )
     return {
-        "season": rate.label or _("Preis für heute"),
+        "season": rate.label or when,
         "season_lang": _lang(rate, "label") if rate.label else "",
     }
 
@@ -136,7 +143,7 @@ def _row(service, tenant, day, length_key: str, shared: set) -> dict:
         "text": service.description_localized(),
         "text_lang": _lang(service, "description"),
         "request": primary_service_action(service, tenant) == "request",
-        **_season(service),
+        **_season(service, day),
         "from": False,
         **_amounts(service, _variant_for(service, length_key, shared), day),
     }
@@ -157,10 +164,17 @@ def _choices(variants) -> list:
     return list(variants) if any(_plain(v) for v in variants) else [None, *variants]
 
 
+def lowest(service, day) -> tuple[int, bool]:
+    """(низшая цена услуги в центах, бывает ли дороже) — для «ab» в меню."""
+    cents = {_amounts(service, v, day)["cents"] for v in _choices(pricing.active_variants(service))}
+    return min(cents), len(cents) > 1
+
+
 def _link(params, **changes) -> str:
     """Адрес этой же страницы: чужие параметры сохраняем, пустое значение убирает свой."""
     q = params.copy()
     q.pop("box", None)
+    q.pop("start", None)
     for name, value in changes.items():
         q.pop(name, None)
         if value:
@@ -168,10 +182,13 @@ def _link(params, **changes) -> str:
     return "?" + q.urlencode()
 
 
-def _query(variant, tail: str) -> str:
-    """Хвост ссылки на страницу услуги: показанный вариант + `embed` и `ch/cl` (`_flow_qs`)."""
-    own = f"variante={variant.pk}" if variant is not None else ""
-    query = (own + tail).lstrip("&")
+def _query(variant, tail: str, slot=None) -> str:
+    """Хвост ссылки на страницу услуги: показанный вариант, выбранное время, `embed` и `ch/cl`
+    (`_flow_qs`)."""
+    own = {"variante": str(variant.pk)} if variant is not None else {}
+    if slot is not None:
+        own.update(tag=timezone.localtime(slot).date().isoformat(), slot=slot.isoformat())
+    query = (urlencode(own) + tail).lstrip("&")
     return "?" + query if query else ""
 
 
@@ -230,8 +247,8 @@ def _picked_service(services, services_base, raw, day):
     return _with_menu_data(pricing.with_active_variants(services_base.filter(pk=pk)), day).first()
 
 
-def _visit(service, tenant, params, day, length_key: str, shared: set) -> dict | None:
-    """«Ihr Besuch»: одна выбранная услуга, её вариант и цена, с которой гость идёт ко времени."""
+def _visit(service, tenant, params, length_key: str, shared: set, *, with_times: bool):
+    """«Ihr Besuch»: выбранная услуга, её вариант, день и время — и цена ИМЕННО на них."""
     if service is None or primary_service_action(service, tenant) == "request":
         return None
     variants = pricing.active_variants(service)
@@ -239,6 +256,16 @@ def _visit(service, tenant, params, day, length_key: str, shared: set) -> dict |
     variant = pricing.resolve_variant(service, raw)[0]
     if variant is None and raw != PLAIN:
         variant = _variant_for(service, length_key, shared)
+    when = None
+    if with_times:
+        when = free_days.choice(
+            service,
+            pricing.effective_minutes(service, variant),
+            day=params.get("tag"),
+            slot=params.get("slot"),
+            tenant=tenant,
+        )
+    day = when["day"] if when else timezone.localdate()
     own = [v for v in variants if _key(v.name) not in shared]
     options = [
         {
@@ -246,35 +273,74 @@ def _visit(service, tenant, params, day, length_key: str, shared: set) -> dict |
             "selected": v == variant,
             "price": pricing.variant_price_cents(service, day, v, service.season_rates.all()) / 100,
             # вариант из общего выбора меняет длину всего прайса, свой — только этот визит
-            "href": _link(params, laenge=_key(v.name), variante="")
+            "href": _link(params, laenge=_key(v.name), variante="", slot="")
             if v is not None and _key(v.name) in shared
-            else _link(params, variante=str(v.pk) if v is not None else PLAIN),
+            else _link(params, variante=str(v.pk) if v is not None else PLAIN, slot=""),
         }
         for v in (_choices(variants) if own else [])
     ]
     data = _amounts(service, variant, day)
-    return {
+    visit = {
         **data,
         "service": service,
         "name": service.name_localized(),
         "name_lang": _lang(service, "name"),
         "price": data["cents"] / 100,
         "per_person": service.pricing_mode == "per_person",
-        **_season(service),
+        **_season(service, day),
+        "day": day,
         "options": options,
-        "remove": _link(params, leistung="", variante=""),
+        "when": when,
+        "asked_times": with_times,
+        "remove": _link(params, leistung="", variante="", tag="", slot=""),
     }
+    if when:
+        for d in when["days"]:
+            d["href"] = _link(params, tag=d["day"].isoformat(), slot="")
+        when["times"] = [
+            {
+                "start": t,
+                "selected": t == when["slot"],
+                "href": _link(params, tag=day.isoformat(), slot=t.isoformat()),
+            }
+            for t in when["times"]
+        ]
+        if when["later"]:
+            when["later"] = _link(params, tag=when["later"].isoformat(), slot="")
+        when["back"] = "" if when["from_start"] else _link(params, tag="", slot="")
+        visit.update(_promo(service, variant, when["slot"], data["cents"]))
+    return visit
+
+
+def _promo(service, variant, start, cents: int) -> dict:
+    """Акция на выбранное время — как на странице времени: мастера гость ещё не выбирал, акции
+    «только у этого мастера» не обещаем."""
+    from apps.promotions.price_layer import promo_for_service, service_promos
+
+    hit = promo_for_service(service, start, None, promos=service_promos(service))
+    price = pricing.promo_with_variant(hit, variant)
+    if price is None or price >= cents:
+        return {}
+    return {"price": price / 100, "old_price": cents / 100, "promo": hit[0].title_text}
 
 
 def context(
-    services, services_base, tenant, params, *, tail="", only="", default_order=True
+    services,
+    services_base,
+    tenant,
+    params,
+    *,
+    tail="",
+    only="",
+    default_order=True,
+    with_times=True,
 ) -> dict:
     """Всё для страницы прайса. `services` — выдача листинга (поиск и фильтры уже применены),
     `services_base` — все активные услуги: выбор длины и визит от поиска не зависят."""
-    day = timezone.localdate()
+    today = timezone.localdate()
     if default_order:  # своего порядка у услуг нет: как владелец их завёл, а не по алфавиту
         services = services.order_by("created_at", "name", "id")
-    services = list(_with_menu_data(services, day))
+    services = list(_with_menu_data(services, today))
     options = lengths(tenant)
     shared = {o["key"] for o in options}
     plain = next((o["key"] for o in options if o["plain"]), "")
@@ -284,15 +350,19 @@ def context(
     if options and not plain:
         options = [{"key": "", "name": _("Standard"), "lang": ""}, *options]
     visit = _visit(
-        _picked_service(services, services_base, params.get("leistung"), day),
+        _picked_service(services, services_base, params.get("leistung"), today),
         tenant,
         params,
-        day,
         length_key,
         shared,
+        with_times=with_times,
     )
+    # день выбран — весь прайс на него: цена строки не разойдётся с «Ihr Besuch»
+    day = visit["day"] if visit is not None else today
     if visit is not None:
+        when = visit["when"]
         visit["query"] = _query(visit["variant"], tail)
+        visit["book"] = _query(visit["variant"], tail, when and when["slot"])
     rows = []
     for service in services:
         row = _row(service, tenant, day, length_key, shared)
@@ -300,11 +370,12 @@ def context(
         row["selected"] = visit is not None and visit["service"].pk == service.pk
         if row["selected"]:  # отмеченная строка показывает то же, что «Ihr Besuch»
             row.update({k: visit[k] for k in ("cents", "minutes", "price", "query")})
+            row["old_price"] = visit.get("old_price")
             row.update({"from": False, "minutes_to": 0})
         row["href"] = (
             visit["remove"]
             if row["selected"]
-            else _link(params, leistung=str(service.pk), variante="")
+            else _link(params, leistung=str(service.pk), variante="", slot="")
         )
         rows.append(row)
     return {
@@ -316,7 +387,9 @@ def context(
             {
                 **o,
                 "selected": o["key"] == length_key,
-                "href": _link(params, laenge=o["key"] if o["key"] != plain else "", variante=""),
+                "href": _link(
+                    params, laenge=o["key"] if o["key"] != plain else "", variante="", slot=""
+                ),
             }
             for o in options
         ],

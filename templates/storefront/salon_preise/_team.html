@@ -1,0 +1,7 @@
+{% load i18n siteui %}{% comment %}FB-34.50.3: «Wer als Nächstes frei ist» — люди, к которым можно записаться. Время досылает
+`_frei_script.html`: страница лежит в кэше, а занятый час обещать нельзя.{% endcomment %}
+<section data-reveal class="sp-block" aria-labelledby="sp-team">
+  <div class="sp-block-head"><h2 class="sp-h2" id="sp-team">{% trans "Wer als Nächstes frei ist" %}</h2><a href="{% url 'storefront-team' %}" class="sp-remove">{% trans "Unser Team" %}</a></div>
+  <div data-frei="team">{% include "storefront/salon_preise/_leute.html" %}</div>
+</section>
+{% include "storefront/salon_preise/_frei_script.html" %}

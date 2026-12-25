@@ -42679,3 +42679,98 @@ msgstr "Додати до візиту"
 
 msgid "Preis für heute"
 msgstr "Ціна на сьогодні"
+
+msgid "Statt"
+msgstr "Замість"
+
+msgid "Wann passt es?"
+msgstr "Коли зручно?"
+
+msgid "voll"
+msgstr "зайнято"
+
+msgid "zu früh"
+msgstr "зарано"
+
+msgid "zu kurz"
+msgstr "замало часу"
+
+msgid "Zum nächsten freien Tag"
+msgstr "До найближчого вільного дня"
+
+msgid "Spätere Tage"
+msgstr "Наступні дні"
+
+msgid "Alle Uhrzeiten"
+msgstr "Увесь час на цей день"
+
+msgid "Online ist gerade kein Termin frei. Rufen Sie uns gern an."
+msgstr "Зараз онлайн немає вільного часу. Зателефонуйте нам."
+
+#, python-format
+msgid "Heute um %(t)s Uhr buchen"
+msgstr "Записатися сьогодні на %(t)s"
+
+#, python-format
+msgid "%(d)s um %(t)s Uhr buchen"
+msgstr "Записатися: %(d)s, %(t)s"
+
+#, python-format
+msgid "Fertig um %(t)s Uhr."
+msgstr "Закінчимо о %(t)s."
+
+#, python-format
+msgid "Preis für den %(d)s"
+msgstr "Ціна на %(d)s"
+
+msgid "Wer als Nächstes frei ist"
+msgstr "Хто звільниться раніше"
+
+msgid "Zeiten"
+msgstr "Час запису"
+
+#, python-format
+msgid "heute %(t)s"
+msgstr "сьогодні %(t)s"
+
+#, python-format
+msgid "morgen %(t)s"
+msgstr "завтра %(t)s"
+
+msgid "Heute noch frei"
+msgstr "Сьогодні ще вільно"
+
+msgid "Alle Preise ansehen"
+msgstr "Переглянути всі ціни"
+
+msgid "So geht die Stempelkarte"
+msgstr "Як працює картка"
+
+msgid "Einen Besuch verschenken"
+msgstr "Подарувати візит"
+
+msgid "Als Betrag, den Sie selbst wählen. Der Gutschein kommt per E-Mail."
+msgstr "Суму ви обираєте самі. Сертифікат надійде на пошту."
+
+#, python-format
+msgid "Gutschein ab %(n)s €"
+msgstr "Сертифікат від %(n)s €"
+
+msgid "Weg zum Salon"
+msgstr "Як дістатися"
+
+#, python-format
+msgid "%(n)s Leistung mit Preis"
+msgid_plural "Alle %(n)s Leistungen mit Preis"
+msgstr[0] "%(n)s послуга з ціною"
+msgstr[1] "Усі %(n)s послуги з цінами"
+msgstr[2] "Усі %(n)s послуг з цінами"
+msgstr[3] "Усі послуги з цінами: %(n)s"
+
+#, python-format
+msgid "Nach %(n)s Stempel: %(reward)s."
+msgid_plural "Nach %(n)s Stempeln: %(reward)s."
+msgstr[0] "Після %(n)s позначки: %(reward)s."
+msgstr[1] "Після %(n)s позначок: %(reward)s."
+msgstr[2] "Після %(n)s позначок: %(reward)s."
+msgstr[3] "Після %(n)s позначок: %(reward)s."

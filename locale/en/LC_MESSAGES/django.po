@@ -42259,3 +42259,94 @@ msgstr "Add to your visit"
 
 msgid "Preis für heute"
 msgstr "Price for today"
+
+msgid "Statt"
+msgstr "Instead of"
+
+msgid "Wann passt es?"
+msgstr "When suits you?"
+
+msgid "voll"
+msgstr "full"
+
+msgid "zu früh"
+msgstr "too soon"
+
+msgid "zu kurz"
+msgstr "too short"
+
+msgid "Zum nächsten freien Tag"
+msgstr "To the next free day"
+
+msgid "Spätere Tage"
+msgstr "Later days"
+
+msgid "Alle Uhrzeiten"
+msgstr "All times"
+
+msgid "Online ist gerade kein Termin frei. Rufen Sie uns gern an."
+msgstr "No appointment is free online right now. Please give us a call."
+
+#, python-format
+msgid "Heute um %(t)s Uhr buchen"
+msgstr "Book today at %(t)s"
+
+#, python-format
+msgid "%(d)s um %(t)s Uhr buchen"
+msgstr "Book %(d)s at %(t)s"
+
+#, python-format
+msgid "Fertig um %(t)s Uhr."
+msgstr "Done at %(t)s."
+
+#, python-format
+msgid "Preis für den %(d)s"
+msgstr "Price for %(d)s"
+
+msgid "Wer als Nächstes frei ist"
+msgstr "Who is free next"
+
+msgid "Zeiten"
+msgstr "Times"
+
+#, python-format
+msgid "heute %(t)s"
+msgstr "today %(t)s"
+
+#, python-format
+msgid "morgen %(t)s"
+msgstr "tomorrow %(t)s"
+
+msgid "Heute noch frei"
+msgstr "Still free today"
+
+msgid "Alle Preise ansehen"
+msgstr "See all prices"
+
+msgid "So geht die Stempelkarte"
+msgstr "How the stamp card works"
+
+msgid "Einen Besuch verschenken"
+msgstr "Give a visit as a gift"
+
+msgid "Als Betrag, den Sie selbst wählen. Der Gutschein kommt per E-Mail."
+msgstr "For an amount you choose. The voucher arrives by email."
+
+#, python-format
+msgid "Gutschein ab %(n)s €"
+msgstr "Voucher from %(n)s €"
+
+msgid "Weg zum Salon"
+msgstr "Get directions"
+
+#, python-format
+msgid "%(n)s Leistung mit Preis"
+msgid_plural "Alle %(n)s Leistungen mit Preis"
+msgstr[0] "%(n)s service with price"
+msgstr[1] "All %(n)s services with prices"
+
+#, python-format
+msgid "Nach %(n)s Stempel: %(reward)s."
+msgid_plural "Nach %(n)s Stempeln: %(reward)s."
+msgstr[0] "After %(n)s stamp: %(reward)s."
+msgstr[1] "After %(n)s stamps: %(reward)s."

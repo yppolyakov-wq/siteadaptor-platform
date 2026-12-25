@@ -1,0 +1,36 @@
+{% comment %}FB-34.50.3: «кто свободен» — один запрос на страницу: команда — когда видна, меню — при
+открытии. Сбой: остаются ссылки «Zeiten» и кнопка записи.{% endcomment %}<script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
+(function () {
+  if (window.spFrei || !window.fetch) return;
+  window.spFrei = true;
+  var asked = false;
+  function load() {
+    if (asked) return;
+    asked = true;
+    fetch("{% url 'storefront-wer-frei' %}" + (location.search.indexOf("preview=1") > 0 ? "?preview=1" : ""), { credentials: "same-origin" }).then(function (r) {
+      if (!r.ok || r.redirected) throw new Error(r.status);
+      return r.text();
+    }).then(function (html) {
+      var got = new DOMParser().parseFromString(html, "text/html");
+      document.querySelectorAll("[data-frei]").forEach(function (box) {
+        var fresh = got.querySelector('[data-frei="' + box.getAttribute("data-frei") + '"]');
+        // человек уже стоит на ссылке — не выдёргиваем её из-под пальца
+        if (fresh && fresh.children.length && !box.contains(document.activeElement)) box.innerHTML = fresh.innerHTML;
+      });
+    }).catch(function () { asked = false; });
+  }
+  function init() {
+    var team = document.querySelector('[data-frei="team"]');
+    if (team && window.IntersectionObserver) {
+      var seen = new IntersectionObserver(function (es) {
+        if (es.some(function (e) { return e.isIntersecting; })) { seen.disconnect(); load(); }
+      }, { rootMargin: "300px" });
+      seen.observe(team);
+    } else if (team) load();
+    document.addEventListener("click", function (e) {
+      if (e.target.closest && e.target.closest("[data-sf-menu-open]")) load();
+    });
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
+})();
+</script>

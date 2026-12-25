@@ -813,6 +813,81 @@ def _drop_empty_faq(blocks: list, page_key, site, context=None, raw=None) -> lis
     ]
 
 
+def _salon_layout(context) -> bool:
+    return context.get("storefront_layout") == "salon_preise" and context.get("request") is not None
+
+
+@register.simple_tag(takes_context=True)
+def salon_prices(context, site):
+    """FB-34.50.3: прайс главной для первого экрана и блока услуг — один расчёт на страницу.
+    None — другое устройство, записи или услуг нет: блоки рисуются как обычно."""
+    from apps.booking import salon_start
+    from apps.core.storefront_state import booking_active
+
+    if not _salon_layout(context):
+        return None
+    request = context["request"]
+    if not hasattr(request, "_salon_prices"):
+        hero = any(s.get("key") == "hero" and s.get("enabled") for s in site.get("sections") or [])
+        with_start = hero and site.get("hero_style") == "split"
+        active = booking_active(request.tenant)
+        data = salon_start.context(request, with_start=with_start) if active else None
+        request._salon_prices = data
+    return request._salon_prices
+
+
+@register.simple_tag(takes_context=True)
+def salon_menu(context, item):
+    """FB-34.50.3: содержимое раздела меню, который ведёт на прайс; у других разделов — None."""
+    from django.urls import reverse
+
+    if not _salon_layout(context) or item.get("url") != reverse("storefront-termin"):
+        return None
+    from apps.booking import salon_start
+    from apps.core.storefront_state import booking_active
+
+    tenant = context["request"].tenant
+    return salon_start.menu(tenant) if booking_active(tenant) else None
+
+
+@register.simple_tag(takes_context=True)
+def salon_people(context, team):
+    """FB-34.50.3: люди команды с записью — без времён: страница уходит в кэш."""
+    from apps.booking import team_link
+
+    if not _salon_layout(context):
+        return None
+    rows = team_link.members(team, context["request"].tenant, with_free=False) or []
+    return [m for m in rows if m.get("booking")]
+
+
+@register.simple_tag(takes_context=True)
+def salon_cards(context):
+    """FB-34.50.3: карточки «штампы» и «сертификат» — только то, что у бизнеса включено."""
+    if not _salon_layout(context):
+        return None
+    from apps.core import modules
+    from apps.loyalty import gift
+    from apps.loyalty.models import LoyaltyProgram
+    from apps.loyalty.public_views import gift_purchase_active
+
+    tenant = context["request"].tenant
+    program = None
+    if modules.is_module_active(tenant, "loyalty"):
+        program = LoyaltyProgram.objects.filter(is_active=True).order_by("label").first()
+    gift_from = gift.MIN_CENTS // 100 if gift_purchase_active(tenant) else 0
+    if program is None and not gift_from:
+        return None
+    return {
+        "program": program,
+        # больше дюжины клеток не рисуем — число стоит в тексте
+        "cells": range(1, program.stamps_required + 1)
+        if program is not None and program.stamps_required <= 12
+        else [],
+        "gift_from": gift_from,
+    }
+
+
 @register.simple_tag(takes_context=True)
 def team_members(context, team):
     """FB-34.11: люди блока «Команда»; у связанного с мастером записи — `booking`

@@ -6,13 +6,11 @@
 {% block title %}{% page_title "services" as pt %}{% if pt.title %}{{ pt.seo_title }}{% else %}{% trans "Leistungen und Preise" %}{% endif %} — {{ request.tenant.name }}{% endblock %}
 {% block meta_description %}{% page_title "services" as pt %}{% if pt.intro %}{{ pt.seo_desc }}{% else %}{% blocktrans with name=request.tenant.name %}Alle Leistungen von {{ name }} mit Preis und Dauer. Termin online buchen.{% endblocktrans %}{% endif %}{% endblock %}
 
-{% block listing_header %}
-{% page_title "services" as pt %}
-<div class="sp-head"{% if pt.center %} style="text-align:center"{% endif %}>
-  <h1 class="sp-title"{% if is_preview %} data-edit="page_titles.services.title"{% endif %}>{% if pt.title %}{{ pt.title }}{% else %}{% trans "Alle Preise" %}{% endif %}</h1>
-  <p class="sp-intro"{% if is_preview %} data-edit="page_titles.services.intro"{% endif %}>{% if pt.intro %}{{ pt.intro }}{% else %}{% trans "Leistung antippen, Preis und Dauer sehen, Termin wählen." %}{% endif %}</p>
-</div>
-{% endblock %}
+{% block services_steps %}{% endblock %}
+{% block services_h1_class %}sp-title{% endblock %}
+{% block services_h1 %}{% trans "Alle Preise" %}{% endblock %}
+{% block services_intro_class %} sp-intro{% endblock %}
+{% block services_intro %}{% trans "Leistung antippen, Preis und Dauer sehen, Termin wählen." %}{% endblock %}
 
 {% comment %}Чипов подборок нет — подборки стоят разделами. Снять отбор, пришедший ссылкой или из
 поиска, и включить видео-услуги — здесь.{% endcomment %}
@@ -30,7 +28,7 @@
 {% block listing_toolbar %}{% endblock %}
 
 {% block listing_grid %}
-<div id="sp-box" data-sf-section="services">{% include "storefront/salon_preise/_liste.html" %}</div>
+<div id="sp-box" class="sp-box" data-sp-part="liste" data-sf-section="services">{% include "storefront/salon_preise/_liste.html" %}</div>
 {% include "storefront/salon_preise/_script.html" %}
 {% endblock %}
 

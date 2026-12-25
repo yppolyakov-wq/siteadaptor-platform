@@ -1,0 +1,1 @@
+{% load i18n %}{% if b.free|date:"Y-m-d" == today|date:"Y-m-d" %}{% blocktrans with t=b.free|date:"H:i" %}heute {{ t }}{% endblocktrans %}{% elif b.free|date:"Y-m-d" == tomorrow|date:"Y-m-d" %}{% blocktrans with t=b.free|date:"H:i" %}morgen {{ t }}{% endblocktrans %}{% else %}{{ b.free|date:"D j.n., H:i" }}{% endif %}

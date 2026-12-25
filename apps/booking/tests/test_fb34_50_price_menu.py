@@ -329,6 +329,7 @@ def test_queries_do_not_grow_with_the_list():
             _html(params)
         return len(seen)
 
+    _rule(_resource(), timezone.localdate() + timedelta(days=1))
     picked = fill(2, "a")
     pages = ({}, {"leistung": str(picked.pk)}, {"kollektion": "ac1"}, {"q": "a", "box": "1"})
     _html()  # прогрев
@@ -336,4 +337,6 @@ def test_queries_do_not_grow_with_the_list():
     fill(6, "b")
     # подборки, сезоны и варианты — пачкой; число запросов от числа услуг не зависит
     assert [count(p) for p in pages] == few
-    assert few[1] == few[0]  # выбранная услуга — из той же выдачи
+    # выбранная услуга — из той же выдачи; сверху только её расклад времени
+    # (мастера, правила, области, закрытые дни, брони, акции) — от списка не зависит
+    assert few[1] - few[0] <= 9

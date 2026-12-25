@@ -3,34 +3,45 @@
 <div class="sr-only" role="status" data-besuch-live></div>
 <script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
 (function () {
-  var box = document.getElementById("sp-box"), live = document.querySelector("[data-besuch-live]"), last = 0;
-  if (!box || !window.fetch) return;
-  box.addEventListener("click", function (e) {
+  var live = document.querySelector("[data-besuch-live]"), last = 0;
+  var from = "{{ sp_from|default:'' }}"; // главная: кусок считает страница прайса, адрес остаётся её
+  if (!window.fetch || !window.DOMParser) return;
+  function parts() { return [].slice.call(document.querySelectorAll("[data-sp-part]")); }
+  function busy(on) { parts().forEach(function (p) { p.toggleAttribute("aria-busy", on); if (on) p.setAttribute("aria-busy", "true"); }); }
+  document.addEventListener("click", function (e) {
     var a = e.target.closest && e.target.closest('a[data-sp-go]');
-    if (!a || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    if (!a || !a.closest("[data-sp-part]") || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
     // предпросмотр делает адреса ссылок полными — берём разобранный адрес, а не текст атрибута
     var url = a.pathname + a.search, turn = ++last;
     var stop = window.AbortController ? new AbortController() : null;
     var timer = stop && setTimeout(function () { stop.abort(); }, 8000);
-    box.setAttribute("aria-busy", "true");
-    fetch(url + (a.search ? "&" : "?") + "box=1", { credentials: "same-origin", signal: stop ? stop.signal : undefined }).then(function (r) {
+    var set = a.closest(".sp-switch"); // дальше ссылка уйдёт со страницы
+    var fromMore = !!a.closest('[data-sp-part="bereiche"]');
+    busy(true);
+    fetch((from || a.pathname) + (a.search ? a.search + "&" : "?") + "box=1" + (from ? "&start=1" : ""), { credentials: "same-origin", signal: stop ? stop.signal : undefined }).then(function (r) {
       if (!r.ok || r.redirected) throw new Error(r.status);
       return r.text();
     }).then(function (html) {
       clearTimeout(timer);
       if (turn !== last) return; // гость уже нажал другое
-      box.removeAttribute("aria-busy");
-      box.innerHTML = html;
+      var got = new DOMParser().parseFromString(html, "text/html");
+      var fresh = parts().map(function (p) { return got.querySelector('[data-sp-part="' + p.getAttribute("data-sp-part") + '"]'); });
+      if (!fresh.some(Boolean)) throw new Error("empty");
+      busy(false);
+      parts().forEach(function (p, i) { if (fresh[i]) p.innerHTML = fresh[i].innerHTML; });
       history.replaceState(null, "", url);
       document.documentElement.style.removeProperty("--sf-buybar-h"); // полоса появилась или ушла
       var twin = a.id && document.getElementById(a.id);
+      // раздел ниже первого экрана: на компьютере «Ihr Besuch» остался наверху — показываем его
+      var bar = document.querySelector(".sp-bar");
+      if (fromMore && document.querySelector(".sp-on") && !(bar && bar.offsetHeight)) twin = null;
       if (!twin) { twin = document.getElementById("besuch"); twin.setAttribute("tabindex", "-1"); }
       twin.focus({ preventScroll: true });
       twin.scrollIntoView({ block: "nearest" }); // не под нижней полосой
       // без выбранной услуги сообщаем, для какой длины теперь цены
-      var set = a.closest(".sp-switch"), status = box.querySelector("[data-besuch-status]");
-      var said = set && !box.querySelector(".sp-on") ? set.getAttribute("aria-label") + ": " + a.textContent : status ? status.textContent : "";
+      var status = document.querySelector("[data-besuch-status]");
+      var said = set && !document.querySelector(".sp-on") ? set.getAttribute("aria-label") + ": " + a.textContent : status ? status.textContent : "";
       live.textContent = "";
       setTimeout(function () { if (turn === last) live.textContent = said.replace(/\s+/g, " ").trim(); }, 60);
     }).catch(function () {

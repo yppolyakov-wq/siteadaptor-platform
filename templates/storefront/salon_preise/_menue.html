@@ -1,0 +1,13 @@
+{% load i18n %}{% comment %}FB-34.50.3: раздел меню «Preise» — разделы прайса с ценами; на телефоне — строки «сколько услуг,
+от какой цены». Свободные времена на сегодня приходят при открытии панели.{% endcomment %}
+{% url 'storefront-termin' as prices_url %}
+<div class="sp-menu">
+  <div class="sp-block-head"><p class="sp-h2 max-md:hidden">{{ s.label }}</p><a href="{{ prices_url }}" class="sp-remove max-md:hidden">{% trans "Alle Leistungen" %}</a></div>
+  <ul role="list" class="sp-menu-grid">{% for c in price_menu.sections %}<li>
+    <a href="{{ prices_url }}#{{ c.anchor }}" class="sp-menu-head">{% if c.photo %}<img src="{{ c.photo }}" alt="" width="104" height="104" loading="lazy">{% endif %}<span class="min-w-0"><span class="sp-menu-name"{% if c.name_lang %} lang="{{ c.name_lang }}"{% endif %}>{{ c.name }}</span><span class="sp-muted md:hidden">{% blocktrans count n=c.count %}{{ n }} Leistung{% plural %}{{ n }} Leistungen{% endblocktrans %}{% if c.low %}, {% if c.low_from %}{% trans "from" %} {% endif %}{{ c.low|floatformat:"-2" }} €{% endif %}</span></span></a>
+    <ul role="list" class="max-md:hidden">{% for r in c.rows %}<li><a href="{% url 'storefront-service-detail' r.service.pk %}" class="sp-menu-row"><span{% if r.name_lang %} lang="{{ r.name_lang }}"{% endif %}>{{ r.name }}</span>{% if r.low %}<span class="sp-line-price">{% if r.low_from %}{% trans "from" %} {% endif %}{{ r.low|floatformat:"-2" }} €</span>{% endif %}</a></li>{% endfor %}</ul>
+  </li>{% endfor %}</ul>
+  <a href="{{ prices_url }}" class="sp-button md:hidden">{% trans "Alle Preise ansehen" %}</a>
+  <div class="sp-menu-free" data-frei="menu"></div>
+</div>
+{% include "storefront/salon_preise/_frei_script.html" %}

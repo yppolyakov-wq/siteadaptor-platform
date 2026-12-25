@@ -3,7 +3,8 @@
 карта снизу | split: карта третьей колонкой | map_first: карта сверху |
 compact: плоская строка без карточки и карты. Гейт заполненности — снаружи
 вариантов.{% endcomment %}
-{% if request.tenant.address or request.tenant.opening_hours or request.tenant.public_phone or request.tenant.public_email or request.tenant.open_status or request.tenant.latitude %}
+{% if storefront_layout == "salon_preise" and not section_row.style %}{% load siteui %}{% hero_slides site.heroes site.hero_banners as slides %}{% hero_lead site slides as lead %}{% include "storefront/salon_preise/_kontakt.html" with photo=lead.image own_photo=lead.own_image %}
+{% elif request.tenant.address or request.tenant.opening_hours or request.tenant.public_phone or request.tenant.public_email or request.tenant.open_status or request.tenant.latitude %}
 {% if section_row.style == "compact" %}
 <section data-reveal class="mb-10">
   <div class="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-gray-600">

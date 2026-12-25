@@ -275,6 +275,48 @@ def next_free_slot(service, from_day=None, max_days=60, resource=None, duration_
 _FIRST_CHUNK_DAYS = 7
 
 
+def service_days(service, first, last, *, duration_minutes=None, tenant=None) -> dict:
+    """FB-34.50.3: {день: {"starts": […], "state": …}} на период — то же, что `service_slots` по
+    каждому дню (замок `test_fb34_50_free_days.py`), но одним чтением на весь период.
+
+    `starts` — разные времена, а не сумма по мастерам. `state`: `free` · `closed` — никто не
+    работает · `early` — записаться можно было раньше (срок записи) · `over` — рабочее время
+    на сегодня прошло · `short` — визит длиннее окна · `full` — всё занято."""
+    from .occupancy import scope_map
+
+    pool = service_pool(service)
+    days = [first + timedelta(days=n) for n in range((last - first).days + 1)]
+    if not pool:
+        return {day: {"starts": [], "state": "closed"} for day in days}
+    rules = {r.pk: [] for r in pool}
+    for rule in AvailabilityRule.objects.filter(resource_id__in=rules):
+        rules[rule.resource_id].append(rule)
+    hours = _business_hours(tenant) if any(not r for r in rules.values()) else {}
+    resources = {r.pk: r for r in pool}
+    board = _Board(resources, rules, hours, scope_map(pool), first, last)
+    window = booking_window(service)
+    jobs = [_job(service, r, duration_minutes, window) for r in pool]
+    out = {}
+    for day in days:
+        starts = sorted({s for job in jobs for s in board.starts(job, day)})
+        out[day] = {"starts": starts, "state": "free" if starts else _why_not(board, jobs, day)}
+    return out
+
+
+def _why_not(board, jobs, day) -> str:
+    """Почему в дне нет времени — чтобы «voll» значило «занято», а не «закрыто»."""
+    windows = [w for job in jobs for w in board._day_windows(job.resource, day)]
+    if not windows or day > jobs[0].last_day:
+        return "closed"
+    long_ago = datetime.min.replace(tzinfo=timezone.get_current_timezone())
+    grid = [start for start, _stop in _day_grid(windows, day, jobs[0].length, long_ago)]
+    if not grid:
+        return "short"
+    if max(grid) <= timezone.now():
+        return "over"
+    return "early" if max(grid) <= _cutoff(jobs[0].earliest) else "full"
+
+
 @dataclass(frozen=True)
 class _Job:
     """Что ищем: слот нужной длины на ресурсе не раньше `earliest` и не позже `last_day`."""
@@ -445,6 +487,18 @@ class _Board:
                 near.update(self.busy.get((pk, day + timedelta(days=1)), {}))
             self.near[key] = list(near.values())
         return self.near[key]
+
+    def starts(self, job, day) -> list:
+        """Все свободные старты задания в этот день — то же правило, что у `_search`."""
+        if day > job.last_day:
+            return []
+        near, now = self._near(job.resource, day), _cutoff(job.earliest)
+        grid = _day_grid(self._day_windows(job.resource, day), day, job.length, now)
+        return [
+            start
+            for start, stop in grid
+            if _spots_left(job.resource, near, start, stop + job.buffer) > 0
+        ]
 
     def first(self, job):
         """Первый свободный старт задания в периоде доски.

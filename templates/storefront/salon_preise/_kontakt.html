@@ -1,0 +1,29 @@
+{% load i18n siteui %}{% comment %}FB-34.50.3: штампы и сертификат (что включено), ниже — фото салона, адрес, часы, телефон.{% endcomment %}
+{% salon_cards as cards %}{% if cards %}
+<div class="sp-cards sp-block">
+  {% if cards.program %}{% with p=cards.program %}<section class="sp-card sp-card-warm" aria-labelledby="sp-stempel">
+    <h2 class="sp-h3" id="sp-stempel">{{ p.label_localized }}</h2>
+    <p>{% blocktrans count n=p.stamps_required with reward=p.reward_localized %}Nach {{ n }} Stempel: {{ reward }}.{% plural %}Nach {{ n }} Stempeln: {{ reward }}.{% endblocktrans %}</p>
+    {% if cards.cells %}<p class="sp-stamps" aria-hidden="true">{% for n in cards.cells %}<span>{{ n }}</span>{% endfor %}</p>{% endif %}
+    <a href="{% url 'storefront-loyalty' %}" class="sp-chip">{% trans "So geht die Stempelkarte" %}</a>
+  </section>{% endwith %}{% endif %}
+  {% if cards.gift_from %}<section class="sp-card" aria-labelledby="sp-gutschein">
+    <h2 class="sp-h3" id="sp-gutschein">{% trans "Einen Besuch verschenken" %}</h2>
+    <p>{% trans "Als Betrag, den Sie selbst wählen. Der Gutschein kommt per E-Mail." %}</p>
+    <a href="{% url 'storefront-gutschein' %}" class="sp-chip">{% blocktrans with n=cards.gift_from %}Gutschein ab {{ n }} €{% endblocktrans %}</a>
+  </section>{% endif %}
+</div>
+{% endif %}
+{% with t=request.tenant %}{% if t.address or t.opening_hours or t.public_phone or t.open_status or t.public_email %}
+<section data-reveal class="sp-block sp-place{% if not photo %} sp-feature-plain{% endif %}" aria-labelledby="sp-ort">
+  {% if photo %}<img src="{{ photo }}" alt="" width="940" height="500" loading="lazy" class="sp-place-photo"{% if own_photo %} data-sf-media-slot="hero"{% endif %}>{% endif %}
+  <div class="min-w-0">
+    <h2 class="sp-h2" id="sp-ort">{% trans "So finden Sie uns" %}</h2>
+    {% if t.address %}<p class="sp-lead whitespace-pre-line">{{ t.address }}</p>{% endif %}
+    {% if t.opening_hours_week %}<ul role="list" class="sp-hours">{% for line in t.opening_hours_week %}<li>{{ line }}</li>{% endfor %}</ul>{% elif t.opening_hours %}<p class="sp-hours whitespace-pre-line">{{ t.opening_hours_localized }}</p>{% endif %}
+    {% if t.public_phone %}<p><a href="tel:{{ t.public_phone }}" class="sp-remove">{{ t.public_phone }}</a></p>{% endif %}
+    {% if t.public_email %}<p><a href="mailto:{{ t.public_email }}" class="sp-remove">{{ t.public_email }}</a></p>{% endif %}
+    {% if t.map_url %}<a href="{{ t.map_url }}" rel="noopener" class="sp-soft-button">{% trans "Weg zum Salon" %}</a>{% endif %}
+  </div>
+</section>
+{% endif %}{% endwith %}

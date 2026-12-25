@@ -1,0 +1,4 @@
+{% load i18n %}{% with price_lengths=sp.price_lengths %}{% include "storefront/salon_preise/_schalter.html" %}{% endwith %}
+<h2 class="sr-only" id="start-{{ sp.start.anchor }}"{% if sp.start.name_lang %} lang="{{ sp.start.name_lang }}"{% endif %}>{{ sp.start.name }}</h2>
+<ul role="list" class="sp-rows" aria-labelledby="start-{{ sp.start.anchor }}">{% for r in sp.start.rows %}{% include "storefront/salon_preise/_zeile.html" %}{% endfor %}</ul>
+<a href="{% url 'storefront-termin' %}" class="sp-soft-button">{% blocktrans count n=sp.price_total %}{{ n }} Leistung mit Preis{% plural %}Alle {{ n }} Leistungen mit Preis{% endblocktrans %}</a>

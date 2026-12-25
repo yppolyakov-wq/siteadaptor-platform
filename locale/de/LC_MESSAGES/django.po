@@ -42346,3 +42346,94 @@ msgstr ""
 
 msgid "Preis für heute"
 msgstr ""
+
+msgid "Statt"
+msgstr "Statt"
+
+msgid "Wann passt es?"
+msgstr "Wann passt es?"
+
+msgid "voll"
+msgstr "voll"
+
+msgid "zu früh"
+msgstr "zu früh"
+
+msgid "zu kurz"
+msgstr "zu kurz"
+
+msgid "Zum nächsten freien Tag"
+msgstr "Zum nächsten freien Tag"
+
+msgid "Spätere Tage"
+msgstr "Spätere Tage"
+
+msgid "Alle Uhrzeiten"
+msgstr "Alle Uhrzeiten"
+
+msgid "Online ist gerade kein Termin frei. Rufen Sie uns gern an."
+msgstr "Online ist gerade kein Termin frei. Rufen Sie uns gern an."
+
+#, python-format
+msgid "Heute um %(t)s Uhr buchen"
+msgstr "Heute um %(t)s Uhr buchen"
+
+#, python-format
+msgid "%(d)s um %(t)s Uhr buchen"
+msgstr "%(d)s um %(t)s Uhr buchen"
+
+#, python-format
+msgid "Fertig um %(t)s Uhr."
+msgstr "Fertig um %(t)s Uhr."
+
+#, python-format
+msgid "Preis für den %(d)s"
+msgstr "Preis für den %(d)s"
+
+msgid "Wer als Nächstes frei ist"
+msgstr "Wer als Nächstes frei ist"
+
+msgid "Zeiten"
+msgstr "Zeiten"
+
+#, python-format
+msgid "heute %(t)s"
+msgstr "heute %(t)s"
+
+#, python-format
+msgid "morgen %(t)s"
+msgstr "morgen %(t)s"
+
+msgid "Heute noch frei"
+msgstr "Heute noch frei"
+
+msgid "Alle Preise ansehen"
+msgstr "Alle Preise ansehen"
+
+msgid "So geht die Stempelkarte"
+msgstr "So geht die Stempelkarte"
+
+msgid "Einen Besuch verschenken"
+msgstr "Einen Besuch verschenken"
+
+msgid "Als Betrag, den Sie selbst wählen. Der Gutschein kommt per E-Mail."
+msgstr "Als Betrag, den Sie selbst wählen. Der Gutschein kommt per E-Mail."
+
+#, python-format
+msgid "Gutschein ab %(n)s €"
+msgstr "Gutschein ab %(n)s €"
+
+msgid "Weg zum Salon"
+msgstr "Weg zum Salon"
+
+#, python-format
+msgid "%(n)s Leistung mit Preis"
+msgid_plural "Alle %(n)s Leistungen mit Preis"
+msgstr[0] "%(n)s Leistung mit Preis"
+msgstr[1] "Alle %(n)s Leistungen mit Preis"
+
+#, python-format
+msgid "Nach %(n)s Stempel: %(reward)s."
+msgid_plural "Nach %(n)s Stempeln: %(reward)s."
+msgstr[0] "Nach %(n)s Stempel: %(reward)s."
+msgstr[1] "Nach %(n)s Stempeln: %(reward)s."

@@ -1,0 +1,5 @@
+{% load i18n %}{% if price_lengths %}
+<div class="sp-switch" role="group" aria-label="{% trans 'Preise anzeigen für' %}">
+  {% for o in price_lengths %}<a href="{{ o.href }}" data-sp-go rel="nofollow" id="sp-l-{{ forloop.counter }}"{% if o.selected %} aria-current="true"{% endif %}{% if o.lang %} lang="{{ o.lang }}"{% endif %}>{{ o.name }}</a>{% endfor %}
+</div>
+{% endif %}

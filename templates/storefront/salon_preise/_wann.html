@@ -1,0 +1,1 @@
+{% load i18n %}{% now "Y-m-d" as heute %}{% with w=visit.when %}{% if w.day|date:"Y-m-d" == heute %}{% blocktrans with t=w.slot|date:"H:i" %}Heute um {{ t }} Uhr buchen{% endblocktrans %}{% else %}{% blocktrans with d=w.slot|date:"D j.n." t=w.slot|date:"H:i" %}{{ d }} um {{ t }} Uhr buchen{% endblocktrans %}{% endif %}{% endwith %}

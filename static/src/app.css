@@ -2424,6 +2424,184 @@ body[data-sf-look="katalog"] [data-sf-section="items"] {
   padding-bottom: 2.5rem;
 }
 
+/* ============================================================
+   FB-34.50.2: устройство «Preisliste» салона (templates/storefront/salon_preise/).
+   ============================================================ */
+[data-sf-layout="salon_preise"] {
+  --sp-ink: #1b2342;
+  --sp-muted: #59617f;
+  --sp-soft: color-mix(in srgb, var(--accent, #3450c6) 9%, #fff);
+  --sp-pick: #ffd6ad;
+  --sp-paper: #fff;
+  --sp-link: var(--accent-text, #3450c6);
+}
+.dark [data-sf-layout="salon_preise"] {
+  --sp-ink: #f3f4f6;
+  --sp-muted: #a3abc2;
+  --sp-soft: color-mix(in srgb, var(--accent, #3450c6) 22%, #111827);
+  --sp-pick: #5b3a17;
+  --sp-paper: #1f2937;
+  --sp-link: color-mix(in srgb, var(--accent, #3450c6) 40%, #fff);
+}
+.sp-title { color: var(--sp-ink); font-weight: var(--fw-head, 800); font-size: clamp(2.5rem, 5vw, 4rem); line-height: 1.05; letter-spacing: -.035em; overflow-wrap: anywhere; hyphens: auto; }
+.sp-intro { margin-top: .75rem; font-size: 1.1875rem; white-space: pre-line; }
+.sp-muted { font-size: .9375rem; line-height: 1.45; color: var(--sp-muted); }
+.sp-pills { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1.25rem; }
+.sp-pills > * { display: inline-flex; align-items: center; min-height: 44px; padding: 0 1rem; border-radius: 14px; background: var(--sp-soft); color: var(--sp-link); font-weight: 600; }
+.sp-pills > .sp-pill-on { background: var(--sp-pick); color: var(--sp-ink); }
+.sp-pills > a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.sp-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2.5rem; color: var(--sp-ink); }
+.sp-box { container-type: inline-size; } /* встройка на чужой сайт уже окна: колонки — по ширине страницы */
+[data-sp-part][aria-busy] { cursor: progress; }
+.sp-switch { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 6px; max-width: 620px; padding: 6px; border-radius: 20px; background: var(--sp-soft); }
+.sp-switch a { display: flex; align-items: center; justify-content: center; min-height: 52px; padding: .25rem .5rem; border-radius: 14px; font-weight: 600; text-align: center; line-height: 1.25; overflow-wrap: anywhere; }
+.sp-switch a:hover { color: var(--sp-link); }
+.sp-switch a[aria-current] { background: var(--sp-paper); color: var(--sp-link); }
+.sp-section { padding-top: 3rem; }
+.sp-section:first-child { padding-top: 0; }
+.sp-section-head { min-width: 0; margin-bottom: 1rem; }
+.sp-section-title { font-weight: var(--fw-head, 800); font-size: 2.125rem; line-height: 1.1; letter-spacing: -.03em; overflow-wrap: anywhere; hyphens: auto; }
+.sp-section-head .sp-muted { margin-top: .5rem; }
+.sp-photo { display: none; }
+.sp-rows { display: grid; gap: 2px; min-width: 0; align-content: start; }
+.sp-row { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto 46px; grid-template-areas: "what price add" "what min add"; column-gap: 10px; align-items: center; min-height: 70px; padding: 9px 8px 9px 12px; border-radius: 18px; }
+.sp-row:hover { background: var(--sp-soft); }
+.sp-row.sp-on { background: var(--sp-pick); }
+.sp-what { grid-area: what; min-width: 0; line-height: 1.35; }
+.sp-name { position: relative; z-index: 1; display: inline-block; padding-block: .1875rem; font-size: 1.125rem; font-weight: 700; overflow-wrap: anywhere; }
+.sp-name:hover { color: var(--sp-link); text-decoration: underline; text-underline-offset: 4px; }
+.sp-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: .9375rem; color: var(--sp-muted); }
+.sp-badge { display: inline-block; padding: 0 .5rem; border-radius: 8px; background: var(--sp-soft); color: var(--sp-link); font-size: .8125rem; font-weight: 600; line-height: 1.6; }
+.sp-min { grid-area: min; align-self: start; font-size: .875rem; color: var(--sp-muted); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sp-price { grid-area: price; align-self: end; font-size: 1.1875rem; font-weight: 700; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sp-price small { max-width: 9rem; }
+.sp-price small, .sp-total small { display: block; font-size: .8125rem; font-weight: 400; letter-spacing: 0; color: var(--sp-muted); white-space: normal; }
+.sp-on .sp-name:hover { color: var(--sp-ink); }
+.sp-on :is(.sp-text, .sp-min, .sp-price small) { color: var(--sp-ink); }
+.sp-add { grid-area: add; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 14px; background: var(--sp-soft); color: var(--sp-link); }
+.sp-add::after { content: ""; position: absolute; inset: 0; border-radius: 18px; } /* плюс ловит всю строку, имя — над ним */
+.sp-row:hover .sp-add { background: var(--sp-paper); }
+.sp-on .sp-add, .sp-on:hover .sp-add { background: var(--accent, #3450c6); color: var(--accent-ink, #fff); }
+.sp-ask { grid-column: 1 / -1; justify-self: start; display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; color: var(--sp-link); text-decoration: underline; text-underline-offset: 5px; }
+.sp-side { min-width: 0; }
+.sp-visit { border-radius: 26px; padding: 1.375rem 1.125rem; background: var(--sp-soft); }
+.sp-visit-title { font-weight: var(--fw-head, 800); margin-bottom: .875rem; font-size: 2rem; line-height: 1.1; letter-spacing: -.03em; }
+.sp-visit-title:focus-visible { outline: 3px solid var(--sp-link); outline-offset: 4px; }
+.sp-line, .sp-total { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
+.sp-line > :first-child { min-width: 0; overflow-wrap: anywhere; }
+.sp-line-price { font-weight: 700; white-space: nowrap; }
+.sp-total { margin: 1rem 0 1.25rem; font-family: var(--font-head); font-weight: var(--fw-head, 800); font-size: 1.5rem; letter-spacing: -.02em; }
+.sp-total-price { font-size: 2.5rem; line-height: 1; text-align: right; white-space: nowrap; }
+.sp-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin-top: .875rem; }
+.sp-options a { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 56px; padding: .375rem .5rem; border-radius: 14px; background: var(--sp-paper); font-weight: 600; text-align: center; line-height: 1.3; overflow-wrap: anywhere; }
+.sp-options small { font-weight: 400; }
+.sp-options a[aria-current] { background: var(--accent, #3450c6); color: var(--accent-ink, #fff); }
+.sp-when { margin: 1.25rem 0 .625rem; font-size: 1rem; font-weight: 700; }
+.sp-days { display: grid; grid-template-columns: repeat(auto-fit, minmax(66px, 1fr)); gap: 8px; }
+.sp-times { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
+.sp-days li > *, .sp-times a { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 48px; height: 100%; padding: .25rem .375rem; border-radius: 14px; background: var(--sp-paper); font-weight: 600; line-height: 1.25; text-align: center; font-variant-numeric: tabular-nums; }
+.sp-days li > * { min-height: 60px; }
+.sp-days small { font-size: .8125rem; font-weight: 400; }
+.sp-days .sp-day-off { background: transparent; color: var(--sp-muted); font-weight: 400; }
+:is(.sp-days, .sp-times) a:hover { box-shadow: inset 0 0 0 2px var(--sp-link); }
+:is(.sp-days, .sp-times) a[aria-current] { background: var(--accent, #3450c6); color: var(--accent-ink, #fff); }
+.sp-more { display: flex; flex-wrap: wrap; gap: 0 1.25rem; margin-bottom: .75rem; }
+.sp-more a { display: inline-flex; align-items: center; min-height: 44px; font-size: .9375rem; font-weight: 600; color: var(--sp-link); text-decoration: underline; text-underline-offset: 5px; }
+:is(.sp-price, .sp-line-price) s { font-weight: 400; font-size: .9375rem; color: var(--sp-muted); }
+.sp-on .sp-price s { color: var(--sp-ink); }
+.sp-button { display: flex; align-items: center; justify-content: center; min-height: 60px; padding: .5rem 1.25rem; border-radius: 16px; background: var(--accent, #3450c6); color: var(--accent-ink, #fff); font-size: 1.125rem; font-weight: 600; text-align: center; }
+.sp-button:hover { filter: brightness(.93); }
+.sp-button + .sp-muted { margin-top: .875rem; }
+.sp-remove { display: inline-flex; align-items: center; min-height: 44px; margin-top: .375rem; font-weight: 600; color: var(--sp-link); text-decoration: underline; text-underline-offset: 5px; }
+.sp-bar { position: sticky; bottom: 0; z-index: 20; margin: 1.5rem -1rem 0; padding: 10px 1rem calc(14px + env(safe-area-inset-bottom)); background: var(--sp-paper); box-shadow: 0 -8px 30px rgb(27 35 66 / .13); }
+.sp-bar[data-buybar] { bottom: var(--sf-nav-h, 0px); }
+.sp-bar .sp-button { min-height: 56px; justify-content: space-between; gap: 1rem; font-size: 1rem; }
+[data-sf-layout="salon_preise"] :is(.sp-page, .sp-pills, .sp-bar) a:focus-visible { outline: 3px solid var(--sp-link); outline-offset: 2px; }
+@container (min-width: 600px) {
+  .sp-row { grid-template-columns: minmax(0, 1fr) auto auto 46px; grid-template-areas: "what min price add"; column-gap: 16px; padding: 9px 12px 9px 20px; }
+  .sp-min { align-self: center; min-width: 74px; font-size: 1rem; }
+  .sp-price { align-self: center; min-width: 74px; }
+  .sp-ask { grid-column: 1 / -1; }
+}
+.sp-start-rows { margin-top: 1.75rem; }
+.sp-home .sp-switch { margin-bottom: 1.375rem; }
+.sp-soft-button, .sp-chip { display: inline-flex; align-items: center; justify-content: center; min-height: 52px; padding: .5rem 1.375rem; border-radius: 16px; background: var(--sp-soft); color: var(--sp-link); font-weight: 600; line-height: 1.25; text-align: center; }
+.sp-soft-button { margin-top: 1.25rem; }
+.sp-chip { min-height: 48px; padding: .375rem 1rem; border-radius: 14px; font-variant-numeric: tabular-nums; }
+.sp-chip small { font-size: .8125rem; font-weight: 400; color: var(--sp-muted); }
+:is(.sp-soft-button, .sp-chip):hover { text-decoration: underline; text-underline-offset: 4px; }
+.sp-block { margin-block: 4.5rem; color: var(--sp-ink); }
+.sp-block-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .25rem 1.5rem; margin-bottom: 1.25rem; }
+.sp-h2 { font-family: var(--font-head); font-weight: var(--fw-head, 800); font-size: clamp(2rem, 3.4vw, 2.75rem); line-height: 1.1; letter-spacing: -.03em; overflow-wrap: anywhere; hyphens: auto; }
+.sp-h3 { font-weight: var(--fw-head, 800); font-size: clamp(1.75rem, 2.8vw, 2.25rem); line-height: 1.1; letter-spacing: -.03em; overflow-wrap: anywhere; hyphens: auto; }
+.sp-lead { margin-top: .75rem; max-width: 34rem; font-size: 1.0625rem; line-height: 1.55; }
+.sp-feature { display: grid; gap: 1.5rem; margin-block: 4.5rem; align-items: center; color: var(--sp-ink); }
+.sp-feature .sp-rows { margin-top: 1.25rem; }
+.sp-feature-photo, .sp-place-photo { width: 100%; object-fit: cover; border-radius: 28px; aspect-ratio: 1.05; }
+.sp-place-photo { aspect-ratio: 1.6; }
+.sp-people { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 1.25rem 1.5rem; }
+.sp-person { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 1rem; }
+.sp-person img, .sp-person-letter { width: 80px; height: 80px; border-radius: 50%; object-fit: cover; }
+.sp-person-letter { display: grid; place-items: center; background: var(--sp-soft); color: var(--sp-link); font-size: 1.75rem; font-weight: 700; }
+.sp-person h3 { font-size: 1.375rem; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
+.sp-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); gap: 1.5rem; }
+.sp-card { display: flex; flex-direction: column; align-items: flex-start; gap: .875rem; padding: 2rem; border-radius: 28px; background: var(--sp-soft); }
+.sp-card .sp-chip { background: var(--sp-paper); margin-top: auto; }
+.sp-card-warm { background: color-mix(in srgb, var(--sp-pick) 45%, var(--sp-paper)); }
+.sp-stamps { display: flex; flex-wrap: wrap; gap: 6px; }
+.sp-stamps span { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 14px; background: var(--sp-paper); font-weight: 600; font-variant-numeric: tabular-nums; }
+.sp-stamps span:last-child { background: var(--sp-pick); }
+.sp-place { display: grid; gap: 1.75rem; align-items: center; }
+.sp-hours { margin-block: 1rem .5rem; line-height: 1.8; font-variant-numeric: tabular-nums; }
+@media (min-width: 900px) {
+  .sp-feature { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 4.5rem; }
+  .sp-place { grid-template-columns: minmax(0, 7fr) minmax(0, 4fr); gap: 4rem; }
+  .sp-feature-plain { grid-template-columns: minmax(0, 1fr); }
+}
+.sp-menu { color: var(--sp-ink); }
+.sp-menu-grid { display: grid; gap: .5rem; margin-block: .25rem 1rem; }
+.sp-menu-head { display: flex; align-items: center; gap: .875rem; min-height: 72px; border-radius: 16px; }
+.sp-menu-head img { width: 60px; height: 60px; flex: none; border-radius: 16px; object-fit: cover; }
+.sp-menu-name { display: block; font-size: 1.125rem; font-weight: 700; overflow-wrap: anywhere; }
+.sp-menu-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 44px; }
+.sp-menu-row > :first-child { min-width: 0; overflow-wrap: anywhere; }
+:is(.sp-menu-head, .sp-menu-row):hover :is(.sp-menu-name, span:first-child) { text-decoration: underline; text-underline-offset: 4px; }
+.sp-menu-title { margin-bottom: .625rem; font-weight: 700; }
+.sp-menu-free:not(:empty) { margin-top: 1.5rem; }
+.sp-chips { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.sp-chips .sp-chip { flex-direction: column; width: 100%; min-height: 56px; background: var(--sp-paper); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sp-link) 25%, transparent); overflow-wrap: anywhere; }
+@media (min-width: 768px) {
+  .sp-menu-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.75rem 2.5rem; }
+  .sp-menu-name { font-size: 1.375rem; }
+}
+/* главная: полоса нужна на всей странице, а не только в первом экране; вне .sp-box — иначе `fixed` считался бы от него */
+.sp-home-bar .sp-bar { position: fixed; inset-inline: 0; margin: 0; }
+@media (min-width: 962px) { .sp-home-bar .sp-bar { display: none; } }
+[data-sf-layout="salon_preise"] :is(.sp-home, .sp-home-bar, .sp-feature, .sp-block, .sp-menu) a:focus-visible { outline: 3px solid var(--sp-link); outline-offset: 2px; }
+@container (min-width: 930px) {
+  .sp-page { grid-template-columns: minmax(0, 1fr) minmax(340px, 460px); gap: 4rem; align-items: start; }
+  .sp-side { position: sticky; top: 6.5rem; }
+  .sp-visit { border-radius: 32px; padding: 2rem; }
+  .sp-section { padding-top: 3.625rem; }
+  .sp-switch + .sp-section { padding-top: 3.625rem; }
+  .sp-bar { display: none; }
+}
+@container (min-width: 1180px) {
+  .sp-section { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 1.25rem 2.125rem; }
+  .sp-photo { display: block; width: 100%; height: 150px; margin-top: 1rem; object-fit: cover; border-radius: 20px; }
+}
+@media (min-width: 1024px) and (max-height: 760px) { .sp-side { position: static !important; } }
+@media (max-width: 1023.98px) {
+  :root:has(.sp-bar) { --sf-buybar-h: 5.25rem; }
+  :root:has(.sp-bar) [data-sf-footer-inner] { padding-bottom: calc(1.5rem + var(--sf-fab-room, 0px)); }
+}
+.dark :is(.sp-switch, .sp-options, .sp-days, .sp-times) a[aria-current] { box-shadow: inset 0 0 0 2px var(--sp-link); }
+@media (forced-colors: active) {
+  .sp-switch a[aria-current], .sp-options a[aria-current], :is(.sp-days, .sp-times) a[aria-current], .sp-on { outline: 2px solid Highlight; }
+  .sp-button, .sp-add { border: 1px solid ButtonText; }
+  .sp-bar { border-top: 1px solid CanvasText; }
+}
+
 /* M21.10: разметка страниц сайта и правовых текстов (редактор «Seiten»). Только классы
    белого списка richtext.PAGE_CLASS_SOURCE; без position/vw — пользовательский HTML не
    выходит за свою колонку. На узком экране фото не обтекается (float снят). */
@@ -2519,114 +2697,3 @@ body[data-sf-look="katalog"] [data-sf-section="items"] {
 .dark .sf-page-body .sf-lead, .dark .rich-text .sf-lead { color: #f3f4f6; }
 .dark .sf-page-body .sf-small, .dark .rich-text .sf-small { color: #9ca3af; }
 .dark .sf-page-body .sf-note, .dark .rich-text .sf-note { background: #1f2937; }
-
-/* ============================================================
-   FB-34.50.2: устройство «Preisliste» салона (templates/storefront/salon_preise/).
-   ============================================================ */
-[data-sf-layout="salon_preise"] {
-  --sp-ink: #1b2342;
-  --sp-muted: #59617f;
-  --sp-soft: color-mix(in srgb, var(--accent, #3450c6) 9%, #fff);
-  --sp-pick: #ffd6ad;
-  --sp-paper: #fff;
-  --sp-link: var(--accent-text, #3450c6);
-}
-.dark [data-sf-layout="salon_preise"] {
-  --sp-ink: #f3f4f6;
-  --sp-muted: #a3abc2;
-  --sp-soft: color-mix(in srgb, var(--accent, #3450c6) 22%, #111827);
-  --sp-pick: #5b3a17;
-  --sp-paper: #1f2937;
-  --sp-link: color-mix(in srgb, var(--accent, #3450c6) 40%, #fff);
-}
-.sp-head { margin-bottom: 1.5rem; color: var(--sp-ink); }
-.sp-title { font-weight: var(--fw-head, 800); font-size: clamp(2.5rem, 5vw, 4rem); line-height: 1.05; letter-spacing: -.035em; overflow-wrap: anywhere; hyphens: auto; }
-.sp-intro { margin-top: .75rem; font-size: 1.1875rem; white-space: pre-line; }
-.sp-muted { font-size: .9375rem; line-height: 1.45; color: var(--sp-muted); }
-.sp-pills { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1.25rem; }
-.sp-pills > * { display: inline-flex; align-items: center; min-height: 44px; padding: 0 1rem; border-radius: 14px; background: var(--sp-soft); color: var(--sp-link); font-weight: 600; }
-.sp-pills > .sp-pill-on { background: var(--sp-pick); color: var(--sp-ink); }
-.sp-pills > a:hover { text-decoration: underline; text-underline-offset: 4px; }
-.sp-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2.5rem; color: var(--sp-ink); }
-#sp-box { container-type: inline-size; } /* встройка на чужой сайт уже окна: колонки — по ширине страницы */
-#sp-box[aria-busy] { cursor: progress; }
-.sp-switch { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 6px; max-width: 620px; padding: 6px; border-radius: 20px; background: var(--sp-soft); }
-.sp-switch a { display: flex; align-items: center; justify-content: center; min-height: 52px; padding: .25rem .5rem; border-radius: 14px; font-weight: 600; text-align: center; line-height: 1.25; overflow-wrap: anywhere; }
-.sp-switch a:hover { color: var(--sp-link); }
-.sp-switch a[aria-current] { background: var(--sp-paper); color: var(--sp-link); }
-.sp-section { padding-top: 3rem; }
-.sp-section:first-child { padding-top: 0; }
-.sp-section-head { min-width: 0; margin-bottom: 1rem; }
-.sp-section-title { font-weight: var(--fw-head, 800); font-size: 2.125rem; line-height: 1.1; letter-spacing: -.03em; overflow-wrap: anywhere; hyphens: auto; }
-.sp-section-head .sp-muted { margin-top: .5rem; }
-.sp-photo { display: none; }
-.sp-rows { display: grid; gap: 2px; min-width: 0; align-content: start; }
-.sp-row { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto 46px; grid-template-areas: "what price add" "what min add"; column-gap: 10px; align-items: center; min-height: 70px; padding: 9px 8px 9px 12px; border-radius: 18px; }
-.sp-row:hover { background: var(--sp-soft); }
-.sp-row.sp-on { background: var(--sp-pick); }
-.sp-what { grid-area: what; min-width: 0; line-height: 1.35; }
-.sp-name { position: relative; z-index: 1; display: inline-block; padding-block: .1875rem; font-size: 1.125rem; font-weight: 700; overflow-wrap: anywhere; }
-.sp-name:hover { color: var(--sp-link); text-decoration: underline; text-underline-offset: 4px; }
-.sp-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: .9375rem; color: var(--sp-muted); }
-.sp-badge { display: inline-block; padding: 0 .5rem; border-radius: 8px; background: var(--sp-soft); color: var(--sp-link); font-size: .8125rem; font-weight: 600; line-height: 1.6; }
-.sp-min { grid-area: min; align-self: start; font-size: .875rem; color: var(--sp-muted); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.sp-price { grid-area: price; align-self: end; font-size: 1.1875rem; font-weight: 700; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.sp-price small { max-width: 9rem; }
-.sp-price small, .sp-total small { display: block; font-size: .8125rem; font-weight: 400; letter-spacing: 0; color: var(--sp-muted); white-space: normal; }
-.sp-on .sp-name:hover { color: var(--sp-ink); }
-.sp-on :is(.sp-text, .sp-min, .sp-price small) { color: var(--sp-ink); }
-.sp-add { grid-area: add; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 14px; background: var(--sp-soft); color: var(--sp-link); }
-.sp-add::after { content: ""; position: absolute; inset: 0; border-radius: 18px; } /* плюс ловит всю строку, имя — над ним */
-.sp-row:hover .sp-add { background: var(--sp-paper); }
-.sp-on .sp-add, .sp-on:hover .sp-add { background: var(--accent, #3450c6); color: var(--accent-ink, #fff); }
-.sp-ask { grid-column: 1 / -1; justify-self: start; display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; color: var(--sp-link); text-decoration: underline; text-underline-offset: 5px; }
-.sp-side { min-width: 0; }
-.sp-visit { border-radius: 26px; padding: 1.375rem 1.125rem; background: var(--sp-soft); }
-.sp-visit-title { font-weight: var(--fw-head, 800); margin-bottom: .875rem; font-size: 2rem; line-height: 1.1; letter-spacing: -.03em; }
-.sp-visit-title:focus-visible { outline: 3px solid var(--sp-link); outline-offset: 4px; }
-.sp-line, .sp-total { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
-.sp-line > :first-child { min-width: 0; overflow-wrap: anywhere; }
-.sp-line-price { font-weight: 700; white-space: nowrap; }
-.sp-total { margin: 1rem 0 1.25rem; font-family: var(--font-head); font-weight: var(--fw-head, 800); font-size: 1.5rem; letter-spacing: -.02em; }
-.sp-total-price { font-size: 2.5rem; line-height: 1; text-align: right; white-space: nowrap; }
-.sp-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin-top: .875rem; }
-.sp-options a { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 56px; padding: .375rem .5rem; border-radius: 14px; background: var(--sp-paper); font-weight: 600; text-align: center; line-height: 1.3; overflow-wrap: anywhere; }
-.sp-options small { font-weight: 400; }
-.sp-options a[aria-current] { background: var(--accent, #3450c6); color: var(--accent-ink, #fff); }
-.sp-button { display: flex; align-items: center; justify-content: center; min-height: 60px; padding: .5rem 1.25rem; border-radius: 16px; background: var(--accent, #3450c6); color: var(--accent-ink, #fff); font-size: 1.125rem; font-weight: 600; text-align: center; }
-.sp-button:hover { filter: brightness(.93); }
-.sp-button + .sp-muted { margin-top: .875rem; }
-.sp-remove { display: inline-flex; align-items: center; min-height: 44px; margin-top: .375rem; font-weight: 600; color: var(--sp-link); text-decoration: underline; text-underline-offset: 5px; }
-.sp-bar { position: sticky; bottom: 0; z-index: 20; margin: 1.5rem -1rem 0; padding: 10px 1rem calc(14px + env(safe-area-inset-bottom)); background: var(--sp-paper); box-shadow: 0 -8px 30px rgb(27 35 66 / .13); }
-.sp-bar[data-buybar] { bottom: var(--sf-nav-h, 0px); }
-.sp-bar .sp-button { min-height: 56px; justify-content: space-between; gap: 1rem; font-size: 1rem; }
-[data-sf-layout="salon_preise"] :is(.sp-page, .sp-pills, .sp-bar) a:focus-visible { outline: 3px solid var(--sp-link); outline-offset: 2px; }
-@container (min-width: 600px) {
-  .sp-row { grid-template-columns: minmax(0, 1fr) auto auto 46px; grid-template-areas: "what min price add"; column-gap: 16px; padding: 9px 12px 9px 20px; }
-  .sp-min { align-self: center; min-width: 74px; font-size: 1rem; }
-  .sp-price { align-self: center; min-width: 74px; }
-  .sp-ask { grid-column: 1 / -1; }
-}
-@container (min-width: 930px) {
-  .sp-page { grid-template-columns: minmax(0, 1fr) minmax(340px, 460px); gap: 4rem; align-items: start; }
-  .sp-side { position: sticky; top: 6.5rem; }
-  .sp-visit { border-radius: 32px; padding: 2rem; }
-  .sp-section { padding-top: 3.625rem; }
-  .sp-switch + .sp-section { padding-top: 3.625rem; }
-  .sp-bar { display: none; }
-}
-@container (min-width: 1180px) {
-  .sp-section { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 1.25rem 2.125rem; }
-  .sp-photo { display: block; width: 100%; height: 150px; margin-top: 1rem; object-fit: cover; border-radius: 20px; }
-}
-@media (min-width: 1024px) and (max-height: 760px) { .sp-side { position: static !important; } }
-@media (max-width: 1023.98px) {
-  :root:has(.sp-bar) { --sf-buybar-h: 5.25rem; }
-  :root:has(.sp-bar) [data-sf-footer-inner] { padding-bottom: calc(1.5rem + var(--sf-fab-room, 0px)); }
-}
-.dark :is(.sp-switch, .sp-options) a[aria-current] { box-shadow: inset 0 0 0 2px var(--sp-link); }
-@media (forced-colors: active) {
-  .sp-switch a[aria-current], .sp-options a[aria-current], .sp-on { outline: 2px solid Highlight; }
-  .sp-button, .sp-add { border: 1px solid ButtonText; }
-  .sp-bar { border-top: 1px solid CanvasText; }
-}

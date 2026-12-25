@@ -1,0 +1,14 @@
+{% load i18n siteui %}{% comment %}FB-34.50.3: первый экран устройства «Preisliste» — заголовок владельца, начало прайса, «Ihr
+Besuch». Без выбранной услуги времён нет (страница в кэше); выбор — адрес главной с `?leistung=`.{% endcomment %}
+<section class="sp-box sp-home mb-10" data-hero-split>
+  <div class="sp-page">
+    <div class="min-w-0">
+      <h1 class="sp-title"{% if not lead.from_banner %} data-edit="hero_title"{% endif %}>{{ lead.title|default:request.tenant.name }}</h1>
+      {% if lead.text %}<p class="sp-intro"{% if not lead.from_banner and "hero" not in sample_wrapped %} data-edit="hero_text"{% endif %}>{{ lead.text }}</p>{% endif %}
+      <div class="sp-start-rows" data-sp-part="zeilen">{% include "storefront/salon_preise/_start_zeilen.html" %}</div>
+    </div>
+    <div class="sp-side" data-sp-part="besuch">{% with visit=sp.visit %}{% include "storefront/salon_preise/_besuch.html" %}{% endwith %}</div>
+  </div>
+</section>
+<div class="sp-home-bar" data-sp-part="leiste">{% with visit=sp.visit %}{% include "storefront/salon_preise/_leiste.html" %}{% endwith %}</div>
+{% url 'storefront-termin' as sp_from %}{% include "storefront/salon_preise/_script.html" %}

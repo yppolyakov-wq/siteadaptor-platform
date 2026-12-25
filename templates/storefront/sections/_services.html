@@ -5,7 +5,9 @@ A3: блок «Leistungen & Preise» — услуги (Service) с ценой/д
 Рендерится только при активном модуле booking и непустом services_preview. Карточка
 ведёт к выбору времени для услуги; «Alle ansehen» — на /termin/.
 {% endcomment %}
-{% if services_preview %}
+{% if not section_row.style and "services" not in sample_sections %}{% salon_prices site as sp %}{% endif %}
+{% if sp %}<div class="sp-box" data-sp-part="bereiche">{% include "storefront/salon_preise/_bereiche.html" %}</div>
+{% elif services_preview %}
 {% if 'services' in sample_sections %}{% comment %}FB-29: примеры в предпросмотре дизайна — не кликаются, на сайте их нет.{% endcomment %}
 <p class="mb-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900" role="note" data-sample-note>{% trans "Beispiele – nur in dieser Vorschau. Auf Ihrer Website erscheinen sie nicht." %}</p>{% endif %}
 <section data-reveal class="mb-10{% if 'services' in sample_sections %} rounded-xl border border-dashed border-gray-400 p-2 select-none{% endif %}"{% if 'services' in sample_sections %} inert data-sample-section="services"{% endif %}>

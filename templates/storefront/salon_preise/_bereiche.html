@@ -1,0 +1,9 @@
+{% load i18n %}{% for s in sp.more %}
+<section class="sp-feature{% if not s.photo %} sp-feature-plain{% endif %}" aria-labelledby="start-{{ s.anchor }}">
+  {% if s.photo %}<img src="{{ s.photo }}" alt="" width="640" height="540" loading="lazy" class="sp-feature-photo">{% endif %}
+  <div class="min-w-0">
+    <h2 class="sp-h2" id="start-{{ s.anchor }}"{% if s.name_lang %} lang="{{ s.name_lang }}"{% endif %}>{{ s.name }}</h2>
+    {% if s.text %}<p class="sp-lead"{% if s.text_lang %} lang="{{ s.text_lang }}"{% endif %}>{{ s.text }}</p>{% endif %}
+    <ul role="list" class="sp-rows">{% for r in s.rows %}{% include "storefront/salon_preise/_zeile.html" %}{% endfor %}</ul>
+  </div>
+</section>{% endfor %}

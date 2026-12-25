@@ -42406,3 +42406,94 @@ msgstr "Ziyarete ekle"
 
 msgid "Preis für heute"
 msgstr "Bugünün fiyatı"
+
+msgid "Statt"
+msgstr "Yerine"
+
+msgid "Wann passt es?"
+msgstr "Ne zaman uygun?"
+
+msgid "voll"
+msgstr "dolu"
+
+msgid "zu früh"
+msgstr "çok erken"
+
+msgid "zu kurz"
+msgstr "süre yetmiyor"
+
+msgid "Zum nächsten freien Tag"
+msgstr "Bir sonraki boş güne"
+
+msgid "Spätere Tage"
+msgstr "Sonraki günler"
+
+msgid "Alle Uhrzeiten"
+msgstr "Tüm saatler"
+
+msgid "Online ist gerade kein Termin frei. Rufen Sie uns gern an."
+msgstr "Şu anda çevrimiçi boş randevu yok. Bizi arayabilirsiniz."
+
+#, python-format
+msgid "Heute um %(t)s Uhr buchen"
+msgstr "Bugün saat %(t)s için ayırt"
+
+#, python-format
+msgid "%(d)s um %(t)s Uhr buchen"
+msgstr "%(d)s saat %(t)s için ayırt"
+
+#, python-format
+msgid "Fertig um %(t)s Uhr."
+msgstr "Bitiş: %(t)s."
+
+#, python-format
+msgid "Preis für den %(d)s"
+msgstr "%(d)s için fiyat"
+
+msgid "Wer als Nächstes frei ist"
+msgstr "Sırada kim boş"
+
+msgid "Zeiten"
+msgstr "Saatler"
+
+#, python-format
+msgid "heute %(t)s"
+msgstr "bugün %(t)s"
+
+#, python-format
+msgid "morgen %(t)s"
+msgstr "yarın %(t)s"
+
+msgid "Heute noch frei"
+msgstr "Bugün hâlâ boş"
+
+msgid "Alle Preise ansehen"
+msgstr "Tüm fiyatları gör"
+
+msgid "So geht die Stempelkarte"
+msgstr "Damga kartı nasıl işler"
+
+msgid "Einen Besuch verschenken"
+msgstr "Bir ziyaret hediye edin"
+
+msgid "Als Betrag, den Sie selbst wählen. Der Gutschein kommt per E-Mail."
+msgstr "Tutarı siz seçersiniz. Kupon e-postayla gelir."
+
+#, python-format
+msgid "Gutschein ab %(n)s €"
+msgstr "%(n)s € ve üzeri kupon"
+
+msgid "Weg zum Salon"
+msgstr "Yol tarifi"
+
+#, python-format
+msgid "%(n)s Leistung mit Preis"
+msgid_plural "Alle %(n)s Leistungen mit Preis"
+msgstr[0] "%(n)s hizmet ve fiyatı"
+msgstr[1] "%(n)s hizmetin tümü, fiyatlarıyla"
+
+#, python-format
+msgid "Nach %(n)s Stempel: %(reward)s."
+msgid_plural "Nach %(n)s Stempeln: %(reward)s."
+msgstr[0] "%(n)s damgadan sonra: %(reward)s."
+msgstr[1] "%(n)s damgadan sonra: %(reward)s."
