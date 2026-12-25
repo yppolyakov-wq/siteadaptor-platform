@@ -84,7 +84,7 @@
 | `job_lock:{dedupe_key}` | `apps/core/jobs.py::idempotent_task` | `apps/core/jobs.py::DEFAULT_LOCK_TIMEOUT` (1 час); успех держит, сбой снимает |
 | `pay-inflight:{schema}:{kind}:{id}` | `apps/core/payment_holds.py::hold_while_processing` | «оплата в пути» у брони, номера, билета |
 | `order-sessions:{schema}:{pk}` | `apps/orders/payments.py::_remember_session` | открытые сессии Checkout заказа (до `apps/orders/payments.py::ORDER_SESSIONS_MAX`) |
-| `extra-refund-retry:{…}` | `apps/core/payment_holds.py::retry_extra_refunds` | счётчик повторов возврата второго платежа (`apps/core/payment_holds.py::EXTRA_RETRY_MAX`) |
+| `extra-refund-retry:{…}` | `apps/core/payment_holds.py::retry_extra_refunds` | счётчик повторов возврата второго платежа и поздней оплаты (`apps/core/payment_holds.py::retry_late_payments`), предел `apps/core/payment_holds.py::EXTRA_RETRY_MAX` |
 
 ## 3. Единственные писатели
 
@@ -198,7 +198,7 @@
 | Задача | Что делает |
 |---|---|
 | `apps/core/tasks.py::expire_payment_holds` | снимает неоплаченные удержания (`apps/core/payment_holds.py::expire_overdue`, виды `apps/core/payment_holds.py::HOLD_KINDS`) через машину |
-| `apps/orders/tasks.py::expire_abandoned_online_orders` | автоотмена брошенного онлайн-заказа (`apps/orders/tasks.py::expire_abandoned_online`), затем `apps/orders/tasks.py::retry_late_refunds` — он же зовёт `retry_extra_refunds` для всех видов с книгой |
+| `apps/orders/tasks.py::expire_abandoned_online_orders` | автоотмена брошенного онлайн-заказа (`apps/orders/tasks.py::expire_abandoned_online`), затем `apps/orders/tasks.py::retry_late_refunds` — он же зовёт `retry_extra_refunds` для всех видов с книгой и `apps/core/payment_holds.py::retry_late_payments` (поздняя оплата отменённой сделки) |
 | `apps/promotions/tasks.py::expire_reservations`, `apps/orders/tasks.py::expire_anprobe_reservations` | истечение резерваций |
 | `apps/events/tasks.py::charge_installments` | списание долей рассрочки (`apps/events/payments.py::charge_due_installments`) |
 | `apps/stays/tasks.py::auto_fulfil_stays` | выехавшие → исполнено (выручка) |

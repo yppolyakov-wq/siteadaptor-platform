@@ -243,3 +243,14 @@ def test_two_deliveries_at_once_have_one_effect(name, refunds):  # noqa: F811
         assert out["cards"] == 1 and out["mails"] == ["pass_issued"] and len(out["revenue"]) == 1
     else:
         assert len(out["charges"]) == 3 and out["status"] == "confirmed"
+
+
+def test_card_issued_without_its_mail_gets_it_on_the_repeat(refunds):  # noqa: F811
+    """Карта без письма (её оставил прежний код): повтор досылает письмо, второй карты нет."""
+    plan, evt = killed._make("pass", late=False)
+    snap = killed.Snap(plan, refunds)
+    assert deliver(evt)
+    whole = snap.take()
+    Notification.objects.filter(type="pass_issued").delete()
+    assert deliver(evt)
+    assert snap.take() == whole and whole["cards"] == 1
