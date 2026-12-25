@@ -152,6 +152,12 @@ def attach_promos(products, *, with_lowest=True):
         # страницу; нужна и без `with_lowest` — `has_discount` читает её всегда.
         from . import reference_price
 
+        for (
+            p
+        ) in products:  # у акции — тот же товар с готовыми вариантами, а не свой запрос на акцию
+            promo = pmap.get(p.pk)
+            if promo is not None and promo.product_id == p.pk:
+                promo.product = p
         reference_price.attach(list(pmap.values()))
     for p in products:
         # W4-6b: у «nur auf Anfrage» нет цены корзины — ни бейджа, ни «−10 % von 0».

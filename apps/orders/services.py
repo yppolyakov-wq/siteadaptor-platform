@@ -175,13 +175,21 @@ def _check_lead_days(products, pickup_slot, *, delivery):
     return first
 
 
-def _reserve_stock(norm):
+def _slot_day(slot):
+    from django.utils import timezone
+
+    return (timezone.localtime(slot) if timezone.is_aware(slot) else slot).date()
+
+
+def _reserve_stock(norm, day=None):
     """Атомарно списать остаток по позициям (R3, паттерн anti-oversell).
 
     Блокируем строку товара/варианта (select_for_update), проверяем и списываем.
     null = без учёта (не трогаем). Вызывается внутри транзакции create_order;
     при нехватке бросает OutOfStock → заказ не создаётся (откат).
     """
+    from django.utils import timezone
+
     from apps.catalog.models import Product, ProductVariant
 
     # Стабильный порядок блокировок — меньше шанс дедлока при конкуренции.
@@ -194,8 +202,9 @@ def _reserve_stock(norm):
         else:
             row = Product.objects.select_for_update().get(pk=product.pk)
             title = str(product)
-        # KA-12 E3.4: «Heute ausverkauft» — заказ не принимается, даже без учёта остатка.
-        if product.sold_out_until and product.is_sold_out_today:
+        # KA-12 E3.4: «Heute ausverkauft» — заказ на этот день не принимается, даже без учёта
+        # остатка. FB-34.27: `day` — день выдачи; None — сегодня.
+        if product.sold_out_until and product.sold_out_until >= (day or timezone.localdate()):
             raise OutOfStock(title=title, available=0)
         if row.stock_quantity is None:
             continue  # без учёта остатка
@@ -545,7 +554,11 @@ def create_order(
             delivery=delivery,
         )
     pickup_slots.claim(pickup_slot, pickup_capacity)
-    _reserve_stock(norm + custom_reserve)
+    from .preorder import day_is_chosen
+
+    # день выдачи — для «ausverkauft»; магазин без окон продаёт «на сейчас»
+    day = _slot_day(pickup_slot) if pickup_slot else ready_from
+    _reserve_stock(norm + custom_reserve, day if day_is_chosen() else None)
     customer = _get_or_create_customer(name=name, email=email, phone=phone)
     shipping = int(shipping_cents) if delivery else 0
     if norm:

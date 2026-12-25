@@ -31,7 +31,14 @@
           }
           tabs.hidden = false;
           tabs.addEventListener("click", function (e) { var b = e.target.closest("[data-tk-tab]"); if (b) open(b.dataset.tkTab); });
-          box.addEventListener("change", function () { live.textContent = ""; say(); });
+          box.addEventListener("change", function (e) {
+            live.textContent = ""; say();
+            // время помнит и сессия: «✕» у товара и промокод перезагружают страницу
+            var form = e.target.form, csrf = form && form.querySelector("[name=csrfmiddlewaretoken]");
+            if (e.target.name !== "pickup_slot" || !csrf) return;
+            var body = new FormData(); body.append("pickup_slot", e.target.value); body.append("csrfmiddlewaretoken", csrf.value);
+            fetch("{% url 'storefront-pickup-choice' %}", { method: "POST", body: body, credentials: "same-origin", headers: { "X-Requested-With": "fetch" } }).catch(function () {});
+          });
           open((tabs.querySelector('[aria-pressed="true"]') || tabs.querySelector("[data-tk-tab]")).dataset.tkTab, true);
           document.addEventListener("DOMContentLoaded", function () { setTimeout(say); });
           window.addEventListener("pageshow", function () { setTimeout(sync); });

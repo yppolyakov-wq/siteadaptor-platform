@@ -231,17 +231,17 @@ class CatalogFacets(FacetProvider):
 
         active_var = ProductVariant.objects.filter(product=OuterRef("pk"), is_active=True)
         in_stock_var = active_var.filter(Q(stock_quantity__isnull=True) | Q(stock_quantity__gt=0))
-        return (
-            items.annotate(
-                _has_var=Exists(active_var),
-                _has_stock_var=Exists(in_stock_var),
-            )
-            .filter(
-                Q(_has_var=True, _has_stock_var=True)
-                | (Q(_has_var=False) & (Q(stock_quantity__isnull=True) | Q(stock_quantity__gt=0)))
-            )
-            .exclude(sold_out_until__gte=_today())
-        )  # KA-12 E3.4
+        from apps.orders.preorder import day_is_chosen
+
+        if not day_is_chosen():  # KA-12 E3.4; где день выбирают, закрыто только сегодня
+            items = items.exclude(sold_out_until__gte=_today())
+        return items.annotate(
+            _has_var=Exists(active_var),
+            _has_stock_var=Exists(in_stock_var),
+        ).filter(
+            Q(_has_var=True, _has_stock_var=True)
+            | (Q(_has_var=False) & (Q(stock_quantity__isnull=True) | Q(stock_quantity__gt=0)))
+        )
 
     @staticmethod
     def _discounted_ids(items):

@@ -35,12 +35,35 @@ class Need:
         return (today or timezone.localdate()) + timedelta(days=self.lead)
 
 
-def need(products) -> Need | None:
-    """Требование корзины или None — тогда всё считается как у магазина без сроков."""
+def day_is_chosen(tenant=None) -> bool:
+    """FB-34.27: у магазина есть окна выдачи — покупатель называет день, и «Heute ausverkauft»
+    закрывает только сегодня. Без окон заказ всегда на сейчас: отметка закрывает товар."""
+    from . import pickup_slots
+
+    if tenant is None:
+        from django.db import connection
+
+        tenant = getattr(connection, "tenant", None)
+    return pickup_slots.config(tenant) is not None
+
+
+def sold_out_days(product, today: date | None = None) -> int:
+    """Сколько дней ждать товара, отмеченного «ausverkauft» (0 — не отмечен или дня не выбирают)."""
+    until = getattr(product, "sold_out_until", None)
+    left = (until - (today or timezone.localdate())).days + 1 if until else 0
+    return left if left > 0 and day_is_chosen() else 0
+
+
+def need(products, *, sold_out=True) -> Need | None:
+    """Требование корзины или None — тогда всё считается как у магазина без сроков.
+
+    `sold_out=False` — только срок заказа: «ausverkauft» сегодня не значит «заказать накануне»."""
     lead, ahead, title = 0, 0, ""
     for product in products:
         # пределы — и здесь: число в базе мог записать не только `ProductForm`
         days = min(int(getattr(product, "order_lead_days", 0) or 0), MAX_LEAD_DAYS)
+        if sold_out:
+            days = max(days, sold_out_days(product))
         if days > lead:
             lead, title = days, product
         limit = min(int(getattr(product, "order_ahead_days", None) or 0), MAX_AHEAD_DAYS)
@@ -61,7 +84,7 @@ def order_until(slot, products, cfg: dict | None):
     if not cfg or slot is None:
         return None
     until = timezone.localtime(slot.astimezone(UTC) - timedelta(minutes=cfg["lead"]))
-    wanted = need(products)
+    wanted = need(products, sold_out=False)
     if wanted is None or not wanted.lead:
         return until
     last = timezone.localtime(slot).date() - timedelta(days=wanted.lead)

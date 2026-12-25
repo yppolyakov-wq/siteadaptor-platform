@@ -1,7 +1,7 @@
 """FB-34.20: что есть в выбранный день и когда товар будет снова («wieder am Mittwoch»).
 
 Правила — те же, что у заказа (`orders/services.py`): дни товара, «ausverkauft», срок и предел
-заказа. «Ausverkauft» сегодня заказ не принимает ни на какой день — и здесь день не обещаем.
+заказа. «Ausverkauft» закрывает сегодня (FB-34.27), без окон выдачи — все дни.
 Отвечает «пекут и успевают», а не «есть свободное время»: окна выдачи (горизонт, срок магазина,
 занятость) знает `orders/pickup_slots`; остаток на складе — `Product.in_stock`."""
 
@@ -21,10 +21,11 @@ class DayRange:
 
     def __init__(self, tenant, today: date | None = None):
         from apps.core import closures
-        from apps.orders.preorder import MAX_AHEAD_DAYS
+        from apps.orders.preorder import MAX_AHEAD_DAYS, day_is_chosen
         from apps.tenants import openinghours
 
         self.today = today or timezone.localdate()
+        self._by_day = day_is_chosen(tenant)
         self._hours = openinghours.normalize(getattr(tenant, "opening_hours_structured", None))
         end = self.today + timedelta(days=MAX_AHEAD_DAYS + LOOK_AHEAD)
         self._closed = closures.closed_days(self.today, end, tenant)
@@ -36,7 +37,9 @@ class DayRange:
         return not self._hours or str(day.weekday()) in self._hours
 
     def _sold_out(self, product) -> bool:
-        return bool(product.sold_out_until and product.sold_out_until >= self.today)
+        """Отметка закрывает все дни; где день выбирают, ждёт только до её конца (`preorder.need`)."""
+        until = product.sold_out_until
+        return bool(until and until >= self.today and not self._by_day)
 
     def has(self, product, day: date) -> bool:
         """Можно ли забрать товар в этот день."""

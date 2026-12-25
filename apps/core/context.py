@@ -386,10 +386,10 @@ def modules_nav(request):
     from apps.core import demo_switch as _demo_switch
 
     _ov_bundle_key = _demo_switch.overlay_bundle_key(request)
-    _ov_look_key = request.GET.get("look", "") if request.GET.get("preview") == "1" else ""
+    _ov_look_key = _demo_switch.overlay_look(request)
     if _ov_look_key or _ov_bundle_key:
         _bundle = sitetemplates.get_bundle(_ov_bundle_key)
-        _fam = sitetemplates.get_look_family(_ov_look_key or (_bundle["look"] if _bundle else ""))
+        _fam = sitetemplates.get_look_family(_ov_look_key)
         if _fam is not None:
             cfg = dict(cfg)
             cfg["font"] = _fam["font"]

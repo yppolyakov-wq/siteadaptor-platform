@@ -518,6 +518,13 @@ class Product(SoftDeleteMixin, I18nMixin, OwnStructureMixin):
 
         return self.sold_out_until >= timezone.localdate()
 
+    @property
+    def is_sold_out(self) -> bool:
+        """FB-34.27: отметка закрывает товар целиком — только там, где день не выбирают."""
+        from apps.orders.preorder import day_is_chosen
+
+        return self.is_sold_out_today and not day_is_chosen()
+
     def available_on(self, day) -> bool:
         """KA-12 GA-9: есть ли блюдо в этот день (Tageskarte). [] — каждый день; мусор в
         списке игнорируется (не делает блюдо недоступным навсегда)."""
@@ -548,7 +555,7 @@ class Product(SoftDeleteMixin, I18nMixin, OwnStructureMixin):
     def in_stock(self) -> bool:
         """Доступен ли к заказу (R3). Untracked (null) → всегда True. С вариантами
         — есть ли хоть один доступный вариант."""
-        if self.is_sold_out_today:
+        if self.is_sold_out:
             return False
         if self.has_variants:
             return any(v.in_stock for v in self.active_variants)
@@ -879,7 +886,7 @@ class ProductVariant(TimestampedModel):
 
     @property
     def in_stock(self) -> bool:
-        if self.product.is_sold_out_today:  # KA-12 E3.4: «Heute ausverkauft» у товара
+        if self.product.is_sold_out:  # KA-12 E3.4: «Heute ausverkauft» у товара
             return False
         return self.stock_quantity is None or self.stock_quantity > 0
 

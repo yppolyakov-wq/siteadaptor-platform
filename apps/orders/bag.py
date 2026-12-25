@@ -9,8 +9,6 @@ from django.utils.formats import number_format
 from django.utils.translation import gettext as _
 from django.utils.translation import ngettext
 
-from . import pickup_choice
-
 #: столько строк видно в пакете, остальное — «und N weitere»
 MAX_LINES = 12
 
@@ -45,7 +43,7 @@ def steps(rows) -> dict:
     return out
 
 
-def context(request, summed: dict) -> dict:
+def context(request, summed: dict, *, slot=None) -> dict:
     """Данные партиалов `storefront/theke/_bag.html`, `_stepper.html`, `_phone_bar.html`."""
     from apps.tenants.templatetags.siteui import cursym
 
@@ -75,6 +73,6 @@ def context(request, summed: dict) -> dict:
         "bag_currency": summed["currency"],
         "bag_total_text": text,
         "bag_steps": steps(summed["rows"]),
-        "bag_slot": pickup_choice.current(request),
+        "bag_slot": slot,
         "bag_say": f"{_('Ihre Tüte')}: {said}, {text}" if count else _("Ihre Tüte ist leer."),
     }

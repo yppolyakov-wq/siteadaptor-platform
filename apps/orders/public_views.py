@@ -964,7 +964,7 @@ def cart_menu(request, slug):
     from apps.catalog.models import Category
 
     _require_orders_active(request)
-    if not theke_page.is_on(page_settings.raw_config(request)):
+    if not theke_page.is_on(page_settings.raw_config(request), request):
         raise Http404
     category = get_object_or_404(Category, slug=slug, is_active=True)
     response = render(
@@ -977,9 +977,12 @@ def cart_menu(request, slug):
 def _bag_response(request):
     from django.template.loader import render_to_string
 
+    from apps.catalog import theke_page
+
     from . import bag
 
-    ctx = bag.context(request, cart_sum(request))
+    summed = cart_sum(request)
+    ctx = bag.context(request, summed, slot=theke_page.slot_for(request, summed))
     response = JsonResponse(
         {
             "ok": True,
@@ -1010,6 +1013,8 @@ def pickup_choice_set(request):
             _cart_items(request), _combo_items(request), _pool_items(request)
         )
         done = pickup_choice.remember(request, raw, products)
+    if _is_ajax(request):  # отметка в форме заказа: «✕» и промокод перезагружают страницу
+        return JsonResponse({"ok": done})
     if not done:
         messages.error(
             request,
@@ -1937,7 +1942,7 @@ def order_confirmation(request, code):
         {
             "order": order,
             **theke_page.confirmation(
-                order, siteconfig.normalize(page_settings.raw_config(request)), request.tenant
+                request, order, siteconfig.normalize(page_settings.raw_config(request))
             ),
             "just_paid": request.GET.get("paid") == "1",
             # FB-33 D4a: кнопка «Jetzt bezahlen» и тексты вместо неё — одно условие.

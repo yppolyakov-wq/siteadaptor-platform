@@ -2,6 +2,7 @@
 
 from datetime import timedelta
 from importlib import import_module
+from random import randrange
 
 import pytest
 from django.conf import settings as dj_settings
@@ -24,7 +25,8 @@ def _urlconf(settings):
 
 
 def _call(view, tenant, session=None, post=None, **kwargs):
-    rf = RequestFactory()
+    # свой адрес на вызов: подтверждение считает заходы, повторный прогон получил бы 429
+    rf = RequestFactory(HTTP_X_FORWARDED_FOR=f"10.{randrange(256)}.{randrange(256)}.1")
     req = rf.get("/warenkorb/") if post is None else rf.post("/warenkorb/", post)
     req.tenant = tenant
     req.user = AnonymousUser()
