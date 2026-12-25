@@ -16,7 +16,8 @@ from datetime import UTC, timedelta
 from math import ceil
 
 from django.db import transaction
-from django.db.models import Exists, OuterRef, Q
+from django.db.models import Exists, OuterRef, Q, Value
+from django.db.models.functions import Greatest
 from django.utils import timezone
 
 from apps.tenants.models import Tenant
@@ -167,13 +168,15 @@ def show(*, tenant_schema: str, listing_kind: str, source_ref: str, write):
 
 
 def waits():
-    """Аннотация выборки листингов: у листинга стоят оплаченные дни."""
+    """Аннотация выборки листингов: оплаченные дни стоят — или идут, а листинг их не показывает
+    (34-BR: его пересоздал прежний релиз во время выката). И те и другие запускает `show`."""
+    shown = Greatest(OuterRef("featured_until"), Value(timezone.now()))  # NULL не участвует
     return Exists(
         FeaturedTerm.objects.filter(
+            Q(left__isnull=False) | Q(until__gt=shown),
             tenant__schema_name=OuterRef("tenant_schema"),
             listing_kind=OuterRef("listing_kind"),
             source_ref=OuterRef("source_ref"),
-            left__isnull=False,
         )
     )
 
@@ -228,7 +231,8 @@ def pause_lost(tenant_schema: str) -> None:
         term = FeaturedTerm.objects.select_for_update(no_key=True).get(pk=pk, tenant=tenant)
         term.until, term.left = None, _rest(term, now)
         term.save(update_fields=["until", "left", "updated_at"])
-        _journal("featured.paused", term, term.left)
+        if term.left:  # срок мог кончиться, пока ждали бизнес
+            _journal("featured.paused", term, term.left)
 
 
 @transaction.atomic

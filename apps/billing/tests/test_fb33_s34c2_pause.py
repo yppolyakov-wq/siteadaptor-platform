@@ -258,6 +258,34 @@ def test_running_term_without_a_listing_is_paused_at_night(tenant, clock):
     assert _state() == (None, 6)
 
 
+def test_term_hidden_by_the_previous_release_is_shown_again(tenant, clock):
+    """34-BR: старый процесс во время выката снял и создал листинг заново — без даты. Срок идёт, а
+    показа нет; карточка не менялась, но первый же синк возвращает дату."""
+    unit = _paid_unit(tenant)
+    until = _term().until
+    AggregatorListing.objects.filter(source_ref=str(unit.pk)).update(
+        featured_until=None, featured_payment_ref=""
+    )
+    _sync(unit)
+    assert _at(str(unit.pk)).featured_until == until and _term().until == until
+
+
+def test_term_that_ran_out_while_the_pass_waited(tenant, clock, monkeypatch):
+    """34-BR: срок кончился между выборкой и блокировкой — сверка не падает, дней на паузе нет."""
+    _paid_unit(tenant)
+    AggregatorListing.objects.all().delete()
+    whole = featured_terms._lock_tenant
+
+    def slow(**kw):
+        row = whole(**kw)
+        clock.skip(8)
+        return row
+
+    monkeypatch.setattr(featured_terms, "_lock_tenant", slow)
+    featured_terms.pause_lost(tenant.schema_name)
+    assert not _term().left
+
+
 def test_pause_and_return_are_in_the_journal(tenant, clock):
     unit = _paid_unit(tenant)
     clock.skip(2)
