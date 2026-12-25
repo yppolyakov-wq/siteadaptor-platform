@@ -831,7 +831,13 @@ def salon_prices(context, site):
         hero = any(s.get("key") == "hero" and s.get("enabled") for s in site.get("sections") or [])
         with_start = hero and site.get("hero_style") == "split"
         active = booking_active(request.tenant)
-        data = salon_start.context(request, with_start=with_start) if active else None
+        data = None
+        if active:
+            from apps.booking.public_views import _flow_qs
+
+            data = salon_start.context(
+                request, tail=_flow_qs(request, False), with_start=with_start
+            )
         request._salon_prices = data
     return request._salon_prices
 
@@ -843,22 +849,26 @@ def salon_menu(context, item):
 
     if not _salon_layout(context) or item.get("url") != reverse("storefront-termin"):
         return None
+    # свои подпункты владельца важнее; второй такой же пункт — обычная ссылка
+    if item.get("children") or getattr(context["request"], "_salon_menu_shown", False):
+        return None
     from apps.booking import salon_start
     from apps.core.storefront_state import booking_active
 
     tenant = context["request"].tenant
-    return salon_start.menu(tenant) if booking_active(tenant) else None
+    found = salon_start.menu(tenant) if booking_active(tenant) else None
+    context["request"]._salon_menu_shown = found is not None
+    return found
 
 
 @register.simple_tag(takes_context=True)
 def salon_people(context, team):
     """FB-34.50.3: люди команды с записью — без времён: страница уходит в кэш."""
-    from apps.booking import team_link
+    from apps.booking import salon_start
 
     if not _salon_layout(context):
         return None
-    rows = team_link.members(team, context["request"].tenant, with_free=False) or []
-    return [m for m in rows if m.get("booking")]
+    return salon_start.people(team, context["request"].tenant, with_free=False)
 
 
 @register.simple_tag(takes_context=True)
@@ -878,8 +888,12 @@ def salon_cards(context):
     gift_from = gift.MIN_CENTS // 100 if gift_purchase_active(tenant) else 0
     if program is None and not gift_from:
         return None
+    from apps.booking.price_menu import lang_of
+
     return {
         "program": program,
+        "label_lang": lang_of(program, "label") if program is not None else "",
+        "reward_lang": lang_of(program, "reward_label") if program is not None else "",
         # больше дюжины клеток не рисуем — число стоит в тексте
         "cells": range(1, program.stamps_required + 1)
         if program is not None and program.stamps_required <= 12

@@ -2,8 +2,8 @@
 {% salon_cards as cards %}{% if cards %}
 <div class="sp-cards sp-block">
   {% if cards.program %}{% with p=cards.program %}<section class="sp-card sp-card-warm" aria-labelledby="sp-stempel">
-    <h2 class="sp-h3" id="sp-stempel">{{ p.label_localized }}</h2>
-    <p>{% blocktrans count n=p.stamps_required with reward=p.reward_localized %}Nach {{ n }} Stempel: {{ reward }}.{% plural %}Nach {{ n }} Stempeln: {{ reward }}.{% endblocktrans %}</p>
+    <h2 class="sp-h3" id="sp-stempel"{% if cards.label_lang %} lang="{{ cards.label_lang }}"{% endif %}>{{ p.label_localized }}</h2>
+    <p>{% blocktrans count n=p.stamps_required %}Nach {{ n }} Stempel:{% plural %}Nach {{ n }} Stempeln:{% endblocktrans %} <span{% if cards.reward_lang %} lang="{{ cards.reward_lang }}"{% endif %}>{{ p.reward_localized }}</span></p>
     {% if cards.cells %}<p class="sp-stamps" aria-hidden="true">{% for n in cards.cells %}<span>{{ n }}</span>{% endfor %}</p>{% endif %}
     <a href="{% url 'storefront-loyalty' %}" class="sp-chip">{% trans "So geht die Stempelkarte" %}</a>
   </section>{% endwith %}{% endif %}

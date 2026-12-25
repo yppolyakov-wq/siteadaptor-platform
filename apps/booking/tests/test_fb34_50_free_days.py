@@ -244,3 +244,47 @@ def test_too_many_requests_still_get_the_page_but_no_times(monkeypatch):
     params = {"leistung": str(cut.pk)}
     assert "Wann passt es?" in _html(params)
     assert "Wann passt es?" not in _html(params) and "Termin wählen" in _html(params)
+
+
+def test_later_days_are_reachable_behind_a_busy_gap():
+    """Ревью: отпуск во вторую неделю возвращал «Spätere Tage» к началу."""
+    anna = _resource()
+    for n in range(1, 8):
+        _rule(anna, _day(n))
+    cut = _service(duration_minutes=60)
+    ClosedDate.objects.bulk_create(ClosedDate(date=_day(n)) for n in range(7, 20))
+    first = free_days.choice(cut, 60)
+    later = free_days.choice(cut, 60, day=first["later"].isoformat())
+    if later["day"] < _day(20):  # второй пятёркой — остаток недели до отпуска
+        later = free_days.choice(cut, 60, day=later["later"].isoformat())
+    assert later["day"] == _day(20)
+    # за последним свободным днём — он сам, и дальше не зовём
+    ClosedDate.objects.bulk_create(ClosedDate(date=_day(n)) for n in range(21, 70))
+    end = free_days.choice(cut, 60, day=_day(25).isoformat())
+    assert end["day"] == _day(20) and end["later"] is None
+
+
+def test_place_taken_meanwhile_is_not_an_error(monkeypatch):
+    _rule(_resource(), _day(1))
+    cut = _service(duration_minutes=60)
+    monkeypatch.setattr(availability._Board, "starts", lambda self, job, day: [])
+    assert free_days.choice(cut, 60) is None
+
+
+def test_same_moment_in_another_zone_becomes_the_page_time():
+    from datetime import UTC
+
+    _rule(_resource(), _day(1))
+    slot = _aware(_day(1), 11)
+    found = free_days.choice(
+        _service(duration_minutes=60), 60, slot=slot.astimezone(UTC).isoformat()
+    )
+    assert found["slot"].isoformat() == slot.isoformat()
+
+
+def test_master_who_works_only_in_the_salon_is_not_offered():
+    _rule(_resource(bookable_online=False), _day(1))
+    cut = _service(duration_minutes=60)
+    assert free_days.choice(cut, 60) is None
+    _rule(_resource(), _day(2))
+    assert free_days.choice(cut, 60)["day"] == _day(2)

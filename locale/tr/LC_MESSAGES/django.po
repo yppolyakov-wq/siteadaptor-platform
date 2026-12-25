@@ -42493,7 +42493,7 @@ msgstr[0] "%(n)s hizmet ve fiyatı"
 msgstr[1] "%(n)s hizmetin tümü, fiyatlarıyla"
 
 #, python-format
-msgid "Nach %(n)s Stempel: %(reward)s."
-msgid_plural "Nach %(n)s Stempeln: %(reward)s."
-msgstr[0] "%(n)s damgadan sonra: %(reward)s."
-msgstr[1] "%(n)s damgadan sonra: %(reward)s."
+msgid "Nach %(n)s Stempel:"
+msgid_plural "Nach %(n)s Stempeln:"
+msgstr[0] "%(n)s damgadan sonra:"
+msgstr[1] "%(n)s damgadan sonra:"

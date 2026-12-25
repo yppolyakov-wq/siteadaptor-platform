@@ -212,7 +212,7 @@ def test_stamps_and_vouchers_only_when_they_exist(salon):
     )
     with mock.patch("apps.core.modules.is_module_active", return_value=True):
         html = _home(salon)
-    assert "Nach 10 Stempeln: Schnitt gratis." in html
+    assert "Nach 10 Stempeln: <span>Schnitt gratis</span>" in html
     assert "Gutschein ab" not in html  # онлайн-оплаты нет — сертификат не продать
     with mock.patch("apps.loyalty.public_views.gift_purchase_active", return_value=True):
         assert "Gutschein ab 10 €" in _home(salon)
@@ -284,3 +284,60 @@ def test_home_queries_do_not_grow(salon):
     few = count()
     fill(9, "b")
     assert count() == few
+
+
+def test_plus_without_the_first_screen_leads_to_the_price_page(salon):
+    """Ревью: при другом баннере «+» перезагружал главную, а «Ihr Besuch» там нет."""
+    from django.urls import reverse
+
+    cut = _service(name="Schnitt")
+    _set(salon, hero_style="accent")
+    tag = re.search(rf'<a [^>]*id="sp-a-{cut.pk}"[^>]*>', _home(salon)).group(0)
+    assert f'href="{reverse("storefront-termin")}?' in tag and "data-sp-go" not in tag
+
+
+def test_source_of_the_guest_survives_the_choice(salon):
+    _week(_resource())
+    cut = _service(name="Schnitt")
+    html = _home(salon, {"leistung": str(cut.pk), "ch": "portal"})
+    book = re.search(r'<a href="([^"]+)" class="sp-button"', html).group(1)
+    assert "slot=" in book and "ch=portal" in book
+
+
+def test_people_never_promise_a_request_service(salon):
+    mara = _resource(type="staff")
+    _week(mara)
+    _service(name="Beratung", primary_action="request", duration_minutes=15)
+    _set(salon, team=[{"name": "Mara", "role": "Schnitt", "resource": str(mara.pk)}])
+    team = salon.site_config["team"]
+    assert salon_start.people(team, salon) == []
+    cut = _service(name="Schnitt")
+    (row,) = salon_start.people(team, salon)
+    assert row["booking"]["free_service"] == cut and row["booking"]["services"] == [cut]
+    # роль без перевода помечена языком
+    with translation.override("ru"):
+        html = booking_views.wer_frei(_request(salon, "/termin/frei/")).content.decode()
+    assert re.search(r'class="sp-muted" lang="de">Schnitt<', html)
+
+
+def test_closed_till_shows_people_without_times(salon):
+    mara = _resource(type="staff")
+    _week(mara)
+    _service(name="Schnitt")
+    _set(salon, team=[{"name": "Mara", "resource": str(mara.pk)}])
+    with mock.patch("apps.core.readiness.sell_allowed", return_value=False):
+        html = booking_views.wer_frei(_request(salon, "/termin/frei/")).content.decode()
+    assert "Mara" in html and "tag=" not in html
+
+
+def test_menu_keeps_owner_children_and_is_drawn_once(salon):
+    from django.urls import reverse
+
+    from apps.tenants.templatetags import siteui
+
+    _service(name="Schnitt")
+    url = reverse("storefront-termin")
+    ctx = {"storefront_layout": KEY, "request": _request(salon)}
+    assert siteui.salon_menu(ctx, {"url": url, "children": [{"label": "Eigenes"}]}) is None
+    assert siteui.salon_menu(ctx, {"url": url, "children": []})
+    assert siteui.salon_menu(ctx, {"url": url, "children": []}) is None

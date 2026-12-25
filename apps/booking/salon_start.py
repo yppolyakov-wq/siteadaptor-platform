@@ -30,7 +30,7 @@ def times_allowed(request) -> bool:
     if not request.GET.get("leistung"):
         return True
     return not ratelimit.hit(
-        "besuch", ratelimit.client_ip(request), limit=TIMES_LIMIT, window=TIMES_WINDOW
+        "besuch", ratelimit.client_net(request), limit=TIMES_LIMIT, window=TIMES_WINDOW
     )
 
 
@@ -54,6 +54,7 @@ def context(request, *, tail="", with_start=True) -> dict | None:
     rest = sections[1:] if with_start else sections
     return {
         **data,
+        "with_start": with_start,
         "start": {**first, "rows": first["rows"][:START_ROWS]},
         "more": [{**s, "rows": s["rows"][:MORE_ROWS]} for s in rest[:MORE_SECTIONS]],
         "price_total": sum(len(s["rows"]) for s in sections),
@@ -90,9 +91,19 @@ def menu(tenant) -> dict | None:
     return {"sections": out, "total": sum(s["count"] for s in out)}
 
 
-def people(team, tenant) -> list[dict]:
+def people(team, tenant, *, with_free=True) -> list[dict]:
     """Люди команды, к которым можно записаться, — кто раньше свободен, тот выше; без
     свободного времени — в конце. Связи с мастером ни у кого нет — пустой список."""
-    rows = [m for m in team_link.members(team, tenant) or [] if m.get("booking")]
+    # место в команде владельца — по нему ищется перевод роли (`item_lang`)
+    team = [{**m, "pos": i} for i, m in enumerate(team or []) if isinstance(m, dict)]
+    rows = []
+    for m in team_link.members(team, tenant, with_free=with_free, bookable_only=True):
+        info = m.get("booking")
+        if info:
+            service = info["free_service"]
+            lang = price_menu.lang_of(service, "name") if service is not None else ""
+            rows.append({**m, "booking": {**info, "free_lang": lang}})
+    if not with_free:
+        return rows
     far = timezone.now() + timedelta(days=3650)
     return sorted(rows, key=lambda m: m["booking"]["free"] or far)

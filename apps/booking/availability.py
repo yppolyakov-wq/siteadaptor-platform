@@ -284,7 +284,8 @@ def service_days(service, first, last, *, duration_minutes=None, tenant=None) ->
     на сегодня прошло · `short` — визит длиннее окна · `full` — всё занято."""
     from .occupancy import scope_map
 
-    pool = service_pool(service)
+    # мастер «только в салоне» свободным на сайте не показывается (план §4.1 п. 6)
+    pool = [r for r in service_pool(service) if r.bookable_online]
     days = [first + timedelta(days=n) for n in range((last - first).days + 1)]
     if not pool:
         return {day: {"starts": [], "state": "closed"} for day in days}

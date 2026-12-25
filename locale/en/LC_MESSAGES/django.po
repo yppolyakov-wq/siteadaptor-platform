@@ -42346,7 +42346,7 @@ msgstr[0] "%(n)s service with price"
 msgstr[1] "All %(n)s services with prices"
 
 #, python-format
-msgid "Nach %(n)s Stempel: %(reward)s."
-msgid_plural "Nach %(n)s Stempeln: %(reward)s."
-msgstr[0] "After %(n)s stamp: %(reward)s."
-msgstr[1] "After %(n)s stamps: %(reward)s."
+msgid "Nach %(n)s Stempel:"
+msgid_plural "Nach %(n)s Stempeln:"
+msgstr[0] "After %(n)s stamp:"
+msgstr[1] "After %(n)s stamps:"

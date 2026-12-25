@@ -1,6 +1,6 @@
-{% load i18n %}<ul role="list" class="sp-people">{% for m in people %}{% with b=m.booking %}<li class="sp-person">
+{% load i18n siteui %}<ul role="list" class="sp-people">{% for m in people %}{% with b=m.booking %}<li class="sp-person">
   {% if m.photo %}<img src="{{ m.photo }}" alt="" width="92" height="92" loading="lazy">{% else %}<span class="sp-person-letter" aria-hidden="true">{{ m.name|first }}</span>{% endif %}
-  <div class="min-w-0"><h3>{{ m.name }}</h3>{% if m.role %}<p class="sp-muted">{{ m.role }}</p>{% endif %}</div>
-  {% if b.free and b.free_service %}<a href="{% url 'storefront-service-slots' b.free_service.pk %}?tag={{ b.free|date:'Y-m-d' }}&amp;resource={{ b.resource.pk }}" class="sp-chip" rel="nofollow">{% include "storefront/salon_preise/_wann_frei.html" %}<span class="sr-only">: {{ b.free_service.name_localized }}, {{ m.name }}</span></a>
+  <div class="min-w-0"><h3>{{ m.name }}</h3>{% if m.role %}<p class="sp-muted"{% item_lang "team" m.pos "role" %}>{{ m.role }}</p>{% endif %}</div>
+  {% if b.free and b.free_service %}<a href="{% url 'storefront-service-slots' b.free_service.pk %}?tag={{ b.free|date:'Y-m-d' }}&amp;resource={{ b.resource.pk }}" class="sp-chip" rel="nofollow">{% include "storefront/salon_preise/_wann_frei.html" %}<span class="sr-only">: <span{% if b.free_lang %} lang="{{ b.free_lang }}"{% endif %}>{{ b.free_service.name_localized }}</span>, {{ m.name }}</span></a>
   {% elif b.services %}<a href="{% url 'storefront-service-slots' b.services.0.pk %}?resource={{ b.resource.pk }}" class="sp-chip">{% trans "Zeiten" %}<span class="sr-only">: {{ m.name }}</span></a>{% endif %}
 </li>{% endwith %}{% endfor %}</ul>

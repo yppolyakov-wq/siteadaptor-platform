@@ -1585,12 +1585,17 @@ def wer_frei(request):
     from . import salon_start
 
     _require_booking_active(request)
-    if ratelimit.hit("wer_frei", ratelimit.client_ip(request), limit=60, window=60):
+    if ratelimit.hit("wer_frei", ratelimit.client_net(request), limit=60, window=60):
         return HttpResponse(status=429)
     site = siteconfig.localize(
         siteconfig.normalize(page_settings.raw_config(request)), get_language()
     )
-    people = salon_start.people(site.get("team"), request.tenant)
+    # касса записи закрыта — людей показываем, времени не обещаем
+    people = salon_start.people(
+        site.get("team"),
+        request.tenant,
+        with_free=readiness.sell_allowed(request.tenant, "termine"),
+    )
     today = timezone.localdate()
     response = render(
         request,

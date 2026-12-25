@@ -31,7 +31,11 @@
       busy(false);
       parts().forEach(function (p, i) { if (fresh[i]) p.innerHTML = fresh[i].innerHTML; });
       history.replaceState(null, "", url);
-      document.documentElement.style.removeProperty("--sf-buybar-h"); // полоса появилась или ушла
+      // полосу заменили: наблюдатель страницы смотрит на прежнюю — ставим высоту сами, после его кадра
+      requestAnimationFrame(function () { requestAnimationFrame(function () {
+        var now = document.querySelector(".sp-bar"), root = document.documentElement.style;
+        if (now) root.setProperty("--sf-buybar-h", now.offsetHeight + "px"); else root.removeProperty("--sf-buybar-h");
+      }); });
       var twin = a.id && document.getElementById(a.id);
       // раздел ниже первого экрана: на компьютере «Ihr Besuch» остался наверху — показываем его
       var bar = document.querySelector(".sp-bar");
@@ -42,6 +46,8 @@
       // без выбранной услуги сообщаем, для какой длины теперь цены
       var status = document.querySelector("[data-besuch-status]");
       var said = set && !document.querySelector(".sp-on") ? set.getAttribute("aria-label") + ": " + a.textContent : status ? status.textContent : "";
+      var when = document.querySelector("[data-besuch-when]");
+      if (when && status && !(set && !document.querySelector(".sp-on"))) said += ", " + when.textContent;
       live.textContent = "";
       setTimeout(function () { if (turn === last) live.textContent = said.replace(/\s+/g, " ").trim(); }, 60);
     }).catch(function () {

@@ -34,7 +34,7 @@ def _plain(variant) -> bool:
     return not variant.price_delta_cents and not variant.duration_delta_minutes
 
 
-def _lang(obj, field: str) -> str:
+def lang_of(obj, field: str) -> str:
     """Язык базы, если перевода на язык гостя нет (для `lang` в разметке); иначе ""."""
     base = settings.LANGUAGE_CODE.split("-")[0]
     now = (get_language() or base).split("-")[0]
@@ -87,7 +87,7 @@ def lengths(tenant) -> list[dict]:
         {
             "key": key,
             "name": vs[0].name_localized(),
-            "lang": _lang(vs[0], "name"),
+            "lang": lang_of(vs[0], "name"),
             "plain": all(_plain(v) for v in vs),
         }
         for key, vs in found.items()
@@ -110,7 +110,7 @@ def _amounts(service, variant, day) -> dict:
     return {
         "variant": variant,
         "variant_name": variant.name_localized() if variant is not None else "",
-        "variant_lang": _lang(variant, "name") if variant is not None else "",
+        "variant_lang": lang_of(variant, "name") if variant is not None else "",
         "cents": pricing.variant_price_cents(service, day, variant, seasons),
         "minutes": pricing.effective_minutes(service, variant),
     }
@@ -130,7 +130,7 @@ def _season(service, day) -> dict:
     )
     return {
         "season": rate.label or when,
-        "season_lang": _lang(rate, "label") if rate.label else "",
+        "season_lang": lang_of(rate, "label") if rate.label else "",
     }
 
 
@@ -139,9 +139,9 @@ def _row(service, tenant, day, length_key: str, shared: set) -> dict:
     row = {
         "service": service,
         "name": service.name_localized(),
-        "name_lang": _lang(service, "name"),
+        "name_lang": lang_of(service, "name"),
         "text": service.description_localized(),
-        "text_lang": _lang(service, "description"),
+        "text_lang": lang_of(service, "description"),
         "request": primary_service_action(service, tenant) == "request",
         **_season(service, day),
         "from": False,
@@ -212,9 +212,9 @@ def _sections(rows, only: str) -> list[dict]:
             {
                 "anchor": f"preise-{col.slug}",
                 "name": col.name_localized(),
-                "name_lang": _lang(col, "name"),
+                "name_lang": lang_of(col, "name"),
                 "text": col.description_localized(),
-                "text_lang": _lang(col, "description"),
+                "text_lang": lang_of(col, "description"),
                 "photo": photos[0] if photos else _first_photo(items),
                 "rows": items,
             }
@@ -284,7 +284,7 @@ def _visit(service, tenant, params, length_key: str, shared: set, *, with_times:
         **data,
         "service": service,
         "name": service.name_localized(),
-        "name_lang": _lang(service, "name"),
+        "name_lang": lang_of(service, "name"),
         "price": data["cents"] / 100,
         "per_person": service.pricing_mode == "per_person",
         **_season(service, day),
