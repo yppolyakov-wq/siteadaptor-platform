@@ -51,6 +51,11 @@ ASKS = [
     "git push --force-with-lease origin main",
     "git push 2>/dev/null origin main",
     "git push > /tmp/log 2>&1 origin HEAD:main",
+    # 34-BR: `<`/`>` внутри кавычек — слово, а не перенаправление
+    "git -c user.name='Claude <noreply@anthropic.com>' push origin HEAD:main",
+    "git push -o '<x>' origin main",
+    "git push origin --push-option='a>b' main",
+    "git -C '/tmp/a>b' push origin main",
     "gh api -X PATCH repos/o/r/git/refs/heads/main -f sha=abc",
     "gh api repos/o/r/merges -f base=main -f head=claude/x",
 ]
