@@ -117,7 +117,6 @@ def send_offer(conversation, *, lines, valid_until=None, note="", author=None):
     return offer
 
 
-@transaction.atomic
 def parcel_for_offer(offer):
     """SHP-2: профиль посылки предложения — вес товаров из строк с товаром; свободные строки
     считаются «вес неизвестен» (способы с пределом веса/Sperrgut их не повезут)."""
@@ -143,6 +142,9 @@ def parcel_for_offer(offer):
     return parcel_for(items)
 
 
+# Декоратор — вплотную к `accept_offer`: вставленный между ними хелпер забрал его себе, и
+# «Annehmen» у клиента падало 500 (`select_for_update` вне транзакции). Хелперы — выше.
+@transaction.atomic
 def accept_offer(
     offer,
     *,
