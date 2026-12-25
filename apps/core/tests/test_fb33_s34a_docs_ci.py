@@ -108,6 +108,8 @@ def test_docs_tests_hold_the_known_readers_of_documents():
         "apps/core/tests/test_plan_check.py",
         # документы читает не сам тест, а скрипт, который он зовёт
         "apps/core/tests/test_stack_close_merged.py",
+        # `django_db` здесь — только слово в строке, метки нет
+        "apps/core/tests/test_fb33_s34a_docs_ci.py",
     }
     assert known <= set(found), known - set(found)
     assert found == sorted(found) and all((ROOT / f).is_file() for f in found)

@@ -121,6 +121,8 @@ _READS = re.compile(
     r"read_text|read_bytes|\bopen\(|glob\(|iterdir|spec_from_file_location|import_module|subprocess"
 )
 
+_NEEDS_DB = re.compile(r"^\s*(@|pytestmark\b.*)pytest\.mark\.django_db", re.M)
+
 
 def _strings(text: str) -> list[str]:
     """Строки кода без пояснений (docstring и отдельно стоящих строк)."""
@@ -144,7 +146,7 @@ def docs_tests(root: pathlib.Path = ROOT) -> list[str]:
     out = []
     for path in root.glob("apps/*/tests/test_*.py"):
         text = path.read_text(encoding="utf-8")
-        if "django_db" in text:
+        if _NEEDS_DB.search(text):
             continue
         strings = _strings(text)
         own = _READS.search(text) and any(_DOC_NAME.search(s) for s in strings)
