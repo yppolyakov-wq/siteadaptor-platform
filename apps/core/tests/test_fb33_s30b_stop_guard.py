@@ -295,7 +295,7 @@ def test_31a_unreachable_origin_for_the_branch_is_a_failed_fetch(monkeypatch, tm
 
 def test_31a_unknown_ci_holds_except_while_waiting_for_the_etalon_word(monkeypatch, tmp_path):
     reason = _reason(monkeypatch, tmp_path, ci=("unknown", ""))
-    assert "CI не узнать" in reason and "actions/runs?head_sha=" in reason
+    assert "CI не узнать" in reason and "actions/workflows/ci.yml/runs?head_sha=" in reason
     assert _reason(monkeypatch, tmp_path / "2", ci=("unknown", ""), text=WAIT) == ""
 
 

@@ -13,19 +13,24 @@ from pathlib import Path
 
 import pytest
 
+from apps.core.tests.fake_gh import fake_gh
+
 ROOT = Path(__file__).resolve().parents[3]
 HOOK = ROOT / ".claude" / "hooks" / "push-main-guard.py"
 SETTINGS = ROOT / ".claude" / "settings.json"
 
 
-def _decision(command, branch="claude/x"):
+def _decision(command, branch="claude/x", gh=None):
     payload = {"tool_name": "Bash", "tool_input": {"command": command}}
     done = subprocess.run(
         [sys.executable, str(HOOK)],
         input=json.dumps(payload),
         capture_output=True,
         text=True,
-        env={"PATH": "/usr/bin:/bin", "PUSH_MAIN_GUARD_BRANCH": branch},
+        env={
+            "PATH": f"{gh}:/usr/bin:/bin" if gh else "/usr/bin:/bin",
+            "PUSH_MAIN_GUARD_BRANCH": branch,
+        },
         timeout=20,
         check=False,
     )
@@ -71,8 +76,12 @@ def test_write_to_main_denied_without_owner_word(command):
     assert "OWNER_SAID_SVODI=1" in out["permissionDecisionReason"]
 
 
-def test_owner_word_mark_lets_push_through_and_is_shown():
-    out = _decision("git fetch origin main && OWNER_SAID_SVODI=1 git push origin HEAD:main")
+def test_owner_word_mark_lets_push_through_and_is_shown(tmp_path):
+    # 34a: слово — и зелёный полный прогон коммита (подставной `gh`)
+    out = _decision(
+        "git fetch origin main && OWNER_SAID_SVODI=1 git push origin HEAD:main",
+        gh=fake_gh(tmp_path),
+    )
     assert "hookSpecificOutput" not in out
     assert "своди" in out["systemMessage"]
 
