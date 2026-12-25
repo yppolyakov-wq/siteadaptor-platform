@@ -42085,3 +42085,15 @@ msgstr "To pay: sign in and open “Subscription & billing”."
 #. FB-33 стопка 34 — 34b4, письма: уже оплатили
 msgid "Haben Sie inzwischen bezahlt? Dann brauchen Sie nichts mehr zu tun."
 msgstr "Have you paid in the meantime? Then there is nothing left to do."
+
+#. FB-33 стопка 34 — 34-BR, кнопка оплаты: Stripe не ответил
+msgid "Stripe antwortet gerade nicht. Bitte versuchen Sie es in ein paar Minuten noch einmal."
+msgstr "Stripe is not responding right now. Please try again in a few minutes."
+
+#. FB-33 стопка 34 — 34-BR, кнопка оплаты: уже оплачено
+msgid "Ihr Abo ist bezahlt. Sie müssen nichts weiter tun."
+msgstr "Your subscription is paid. There is nothing more you need to do."
+
+#. FB-33 стопка 34 — 34-BR, кнопка оплаты: оплачено, но сайт закрыт
+msgid "Ihr Abo ist bezahlt, aber Ihre Website ist noch abgeschaltet. Bitte schreiben Sie uns."
+msgstr "Your subscription is paid, but your website is still switched off. Please write to us."

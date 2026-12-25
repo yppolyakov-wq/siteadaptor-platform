@@ -247,6 +247,8 @@ def _ask(tenant_id, own: str, named: str, *, deleted: bool) -> tuple[str, list[d
     if live:
         if extra:
             logger.warning("stripe sync: tenant=%s pays as another Stripe customer", tenant_id)
+        if len(live) > 1:
+            logger.error("stripe sync: tenant=%s pays %s subscriptions", tenant_id, len(live))
         return PAYING, live
     if ask.partial:
         logger.error("stripe sync: tenant=%s has unread pages — nothing written", tenant_id)
@@ -261,6 +263,25 @@ def _ask(tenant_id, own: str, named: str, *, deleted: bool) -> tuple[str, list[d
         logger.error("stripe sync: tenant=%s unknown status %s", tenant_id, sorted(unknown))
         return HELD, subs
     return (PENDING if statuses & _WAITING else UNPAID), subs
+
+
+def payable_customer(tenant) -> tuple[str, str]:
+    """34-BR: где бизнесу платить — `(ответ Stripe, клиент Stripe с незакрытой подпиской)`.
+
+    Клиент пуст — все подписки закончились, нужна новая; иначе новая стала бы второй. Ничего не
+    пишет. `SyncRetry` — не узнать: новую не открываем."""
+    if not tenant.stripe_customer_id:
+        return UNPAID, ""
+    verdict, subs = _ask(tenant.pk, tenant.stripe_customer_id, "", deleted=False)
+    if verdict == HELD:
+        raise SyncRetry
+    for statuses in (_LIVE, _OVERDUE, _WAITING):
+        for row in subs:
+            if row.get("status") in statuses:
+                customer = row.get("customer")
+                customer = customer.get("id") if isinstance(customer, dict) else customer
+                return verdict, customer or tenant.stripe_customer_id
+    return verdict, ""
 
 
 # --- запись -----------------------------------------------------------------------------------

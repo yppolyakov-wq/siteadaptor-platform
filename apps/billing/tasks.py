@@ -172,7 +172,7 @@ def send_unpaid_notice(*, tenant_id):
                 subject=subject,
                 body=body,
             )
-            sent = row is not None or requeue_given_up(key)
+            sent = row is not None or requeue_given_up(key, recipient=tenant.owner_email)
     return {"queued": sent, "tenant_id": str(tenant_id)}
 
 

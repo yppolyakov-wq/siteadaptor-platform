@@ -42232,3 +42232,15 @@ msgstr "Ödeme için: Giriş yapın ve “Abonelik ve fatura” bölümünü aç
 #. FB-33 стопка 34 — 34b4, письма: уже оплатили
 msgid "Haben Sie inzwischen bezahlt? Dann brauchen Sie nichts mehr zu tun."
 msgstr "Bu arada ödediniz mi? O zaman başka bir şey yapmanıza gerek yok."
+
+#. FB-33 стопка 34 — 34-BR, кнопка оплаты: Stripe не ответил
+msgid "Stripe antwortet gerade nicht. Bitte versuchen Sie es in ein paar Minuten noch einmal."
+msgstr "Stripe şu anda yanıt vermiyor. Lütfen birkaç dakika sonra yeniden deneyin."
+
+#. FB-33 стопка 34 — 34-BR, кнопка оплаты: уже оплачено
+msgid "Ihr Abo ist bezahlt. Sie müssen nichts weiter tun."
+msgstr "Aboneliğiniz ödendi. Başka bir şey yapmanıza gerek yok."
+
+#. FB-33 стопка 34 — 34-BR, кнопка оплаты: оплачено, но сайт закрыт
+msgid "Ihr Abo ist bezahlt, aber Ihre Website ist noch abgeschaltet. Bitte schreiben Sie uns."
+msgstr "Aboneliğiniz ödendi, ancak web siteniz hâlâ kapalı. Lütfen bize yazın."

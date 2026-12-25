@@ -27,25 +27,28 @@
     </p>
   {% endif %}
 
-  {% if subscription_status == 'active' or subscription_status == 'past_due' %}
-    <form method="post" action="{% url 'billing-portal' %}">
-      {% csrf_token %}
-      <button type="submit" class="ui-btn ui-btn-primary">
-        {% trans "Manage subscription" %}
-      </button>
-    </form>
-    <p class="text-xs text-gray-500 mt-2">{% trans "Update your card, view invoices or cancel in the Stripe portal." %}</p>
-  {% else %}
+  {% comment %}FB-33 34-BR: оплата — одна кнопка, куда она ведёт, решает ответ Stripe (`views.checkout`);
+  портал — карта, счета и отмена.{% endcomment %}
+  {% if subscription_status != 'active' %}
     <form method="post" action="{% url 'billing-checkout' %}">
       {% csrf_token %}
-      <button type="submit" {% if not price_configured %}disabled{% endif %}
-              class="ui-btn ui-btn-primary disabled:opacity-50">
-        {% trans "Activate subscription — €39/mo" %}
+      <button type="submit" {% if not price_configured and subscription_status != 'past_due' %}disabled{% endif %}
+              class="ui-btn ui-btn-primary min-h-[44px] disabled:opacity-50">
+        {% if subscription_status == 'past_due' %}{% trans "Jetzt bezahlen" %}{% elif subscription_status == 'canceled' %}{% trans "Neues Abo starten" %}{% else %}{% trans "Activate subscription — €39/mo" %}{% endif %}
       </button>
     </form>
     {% if not price_configured %}
       <p class="text-xs text-red-600 mt-2">{% trans "Billing is not configured yet (missing Stripe price)." %}</p>
     {% endif %}
+  {% endif %}
+  {% if subscription_status == 'active' or subscription_status == 'past_due' or subscription_status == 'canceled' %}
+    <form method="post" action="{% url 'billing-portal' %}"{% if subscription_status != 'active' %} class="mt-4"{% endif %}>
+      {% csrf_token %}
+      <button type="submit" class="ui-btn {% if subscription_status == 'active' %}ui-btn-primary{% else %}ui-btn-secondary{% endif %}">
+        {% trans "Manage subscription" %}
+      </button>
+    </form>
+    <p class="text-xs text-gray-500 mt-2">{% trans "Update your card, view invoices or cancel in the Stripe portal." %}</p>
   {% endif %}
 </div>
 

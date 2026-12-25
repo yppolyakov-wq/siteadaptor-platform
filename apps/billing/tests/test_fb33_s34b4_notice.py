@@ -19,6 +19,7 @@ from apps.billing.tests.test_fb33_s34b3_grace import (
     DELETED,
     FAILED,
     UPDATED,
+    _closing_day,
     _send,
     _state,
     _tenant,
@@ -186,6 +187,41 @@ def test_mail_still_being_retried_is_left_to_the_usual_retry(monkeypatch, clock,
     Notification.objects.update(status=MAIL_FAILED, attempts=1, updated_at=clock(1))
     _night(clock, post, 1)
     assert not mail.outbox
+
+
+def test_letter_whose_delivery_was_lost_is_sent_by_the_pass(monkeypatch, clock, post):
+    """34-BR: процесс убит до доставки — строка навсегда `pending`, обычный повтор её не берёт."""
+    _failed(monkeypatch, clock, post)
+    mail.outbox.clear()
+    Notification.objects.update(status="pending", attempts=0, updated_at=clock(0))
+    _night(clock, post, 1)
+    assert len(mail.outbox) == 1 and Notification.objects.get().status == SENT
+
+
+def test_refused_address_corrected_by_the_owner_gets_the_letter(monkeypatch, clock, post):
+    """34-BR: постоянный отказ — исчерпан сразу, а не через сутки; повтор — на нынешний адрес."""
+    tenant, _fake = _failed(monkeypatch, clock, post)
+    mail.outbox.clear()
+    Notification.objects.update(
+        status=MAIL_FAILED, attempts=1, last_error="Invalid email", updated_at=clock(1)
+    )
+    type(tenant).objects.filter(pk=tenant.pk).update(owner_email="richtig@example.de")
+    _night(clock, post, 1)
+    assert [m.to for m in mail.outbox] == [["richtig@example.de"]]
+    assert Notification.objects.get().recipient == "richtig@example.de"
+
+
+@pytest.mark.parametrize("reason", ["payment_disputed", None])
+def test_long_expired_business_is_warned_a_week_before_closing(monkeypatch, clock, post, reason):
+    """34-BR: события терялись, срок прошёл 20 дней назад, причина конца непонятна — не закрываем
+    первой же ночью без письма."""
+    tenant = _tenant(subscription_ends_at=clock.renewal - DAY * 20, owner_email="chef@example.de")
+    row = sub("canceled", end=clock.renewal - DAY * 20, ended_at=int(clock.renewal.timestamp()))
+    row["cancellation_details"] = {"reason": reason}
+    post(_send, DELETED, patch_subscriptions(monkeypatch), row)
+    assert _state(tenant) == (PAST_DUE, clock.renewal - DAY * 7)
+    assert len(mail.outbox) == 1
+    assert _closing_day(clock, tenant) == 7
 
 
 def test_stripe_silent_no_letter_today(monkeypatch, clock, post):

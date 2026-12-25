@@ -247,8 +247,12 @@ def handle_event(event_type: str, obj: dict, account: str = "", event_id: str = 
             plan = featured.get_plan(int(meta.get("days") or 0))
         except (TypeError, ValueError):
             plan = None
+        # платёж платформе (не бизнесу) — без письма владельцу; по журналу его надо найти
+        id_key = "promo_uuid" if meta.get("promo_uuid") else "source_ref"
+        lost = {"id_key": id_key, "event_id": event_id, "notify": False}
         if plan is None:
-            logger.error("stripe webhook featured: days %r not a plan — dropped", meta.get("days"))
+            logger.error("stripe webhook featured: days %r not a plan", _log_id(meta.get("days")))
+            _money_not_booked("featured", meta, obj, **lost)
             return
         outcome = services.apply_featured_purchase(
             tenant_id=meta.get("tenant_id") or "",
@@ -261,9 +265,7 @@ def handle_event(event_type: str, obj: dict, account: str = "", event_id: str = 
         )
         # 34c1: повтор учтённого платежа (`DUPLICATE`) — не потерянные деньги
         if outcome == featured_terms.REFUSED:
-            # платёж платформе (не бизнесу) — без письма владельцу
-            id_key = "promo_uuid" if meta.get("promo_uuid") else "source_ref"
-            _money_not_booked("featured", meta, obj, id_key=id_key, event_id=event_id, notify=False)
+            _money_not_booked("featured", meta, obj, **lost)
         return
 
     # Депозит за бронь (P2.5b): Checkout на connected account → бронь оплачена.

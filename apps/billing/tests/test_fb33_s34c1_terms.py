@@ -636,3 +636,10 @@ def test_services_is_a_thin_address(tenant):
     assert services.apply_featured_purchase(**kw) == featured_terms.BOOKED
     assert services.apply_featured_purchase(**kw) == featured_terms.DUPLICATE
     assert Tenant.objects.get(pk=tenant.pk).updated_at == tenant.updated_at
+
+
+def test_payment_with_an_unknown_plan_can_be_found_by_the_log(tenant, caplog):
+    """34-BR: тариф сменили, пока шёл SEPA, — дней нет, но бизнес и платёж в журнале есть."""
+    webhooks.handle_event("checkout.session.completed", _event(tenant, days=8))
+    assert "payment NOT booked" in caplog.text
+    assert tenant.schema_name in caplog.text and "pi_1" in caplog.text

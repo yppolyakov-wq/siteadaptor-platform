@@ -19,7 +19,8 @@ from django.utils.translation import gettext as _
 from django.utils.translation import pgettext_lazy
 from django.views.decorators.http import require_POST
 
-from . import connect, services
+from . import connect, services, subscription_sync
+from .state_machine import ACTIVE
 
 logger = logging.getLogger(__name__)
 
@@ -41,18 +42,63 @@ def _absolute(request, name: str) -> str:
     return request.build_absolute_uri(reverse(name))
 
 
+def _stripe_failed(request, exc):
+    """Stripe не ответил или отказал: сообщение на экране подписки, а не 500 (`27c-checkout-500`)."""
+    if isinstance(exc, stripe.error.StripeError):
+        logger.error(
+            "billing: Stripe refused (tenant=%s, %s, code=%s)",
+            request.tenant.pk,
+            type(exc).__name__,
+            getattr(exc, "code", None) or "-",
+        )
+    messages.error(
+        request,
+        _("Stripe antwortet gerade nicht. Bitte versuchen Sie es in ein paar Minuten noch einmal."),
+    )
+    return redirect("billing")
+
+
 @login_required
 @require_POST
 def checkout(request):
-    if not settings.STRIPE_PRICE_ID:
-        messages.error(request, _("Billing is not configured yet."))
-        return redirect("billing")
-    url = services.create_checkout_session(
-        request.tenant,
-        success_url=_absolute(request, "billing") + "?status=success",
-        cancel_url=_absolute(request, "billing") + "?status=cancel",
-    )
+    """«Оплатить подписку». Куда — решает ответ Stripe (34-BR, `subscription_sync.payable_customer`):
+    незакрытая подписка → портал, все закончились → новая, живая есть → платить нечего."""
+    tenant, page = request.tenant, _absolute(request, "billing")
+    try:
+        verdict, customer = subscription_sync.payable_customer(tenant)
+        if verdict == subscription_sync.PAYING:
+            return _already_paying(request)
+        if customer:
+            url = services.create_billing_portal_session(tenant, return_url=page, customer=customer)
+        elif not settings.STRIPE_PRICE_ID:
+            messages.error(request, _("Billing is not configured yet."))
+            return redirect("billing")
+        else:
+            url = services.create_checkout_session(
+                tenant, success_url=page + "?status=success", cancel_url=page + "?status=cancel"
+            )
+    except (subscription_sync.SyncRetry, stripe.error.StripeError) as exc:
+        return _stripe_failed(request, exc)
     return redirect(url)
+
+
+def _already_paying(request):
+    """У Stripe подписка живая, а кабинет просит платить: событие потерялось. Статус догоняет ответ;
+    закрытый бизнес открывает только событие об оплате, поэтому о нём — в журнал и человеку."""
+    tenant = request.tenant
+    subscription_sync.sync(tenant)
+    tenant.refresh_from_db(fields=["subscription_status", "is_active"])
+    if tenant.subscription_status == ACTIVE and tenant.is_active:
+        messages.success(request, _("Ihr Abo ist bezahlt. Sie müssen nichts weiter tun."))
+    else:
+        logger.error("billing: tenant=%s pays at Stripe but stays closed", tenant.pk)
+        messages.error(
+            request,
+            _(
+                "Ihr Abo ist bezahlt, aber Ihre Website ist noch abgeschaltet. Bitte schreiben Sie uns."
+            ),
+        )
+    return redirect("billing")
 
 
 @login_required
@@ -61,9 +107,12 @@ def portal(request):
     if not request.tenant.stripe_customer_id:
         messages.error(request, _("No billing account yet — start a subscription first."))
         return redirect("billing")
-    url = services.create_billing_portal_session(
-        request.tenant, return_url=_absolute(request, "billing")
-    )
+    try:
+        url = services.create_billing_portal_session(
+            request.tenant, return_url=_absolute(request, "billing")
+        )
+    except stripe.error.StripeError as exc:
+        return _stripe_failed(request, exc)
     return redirect(url)
 
 

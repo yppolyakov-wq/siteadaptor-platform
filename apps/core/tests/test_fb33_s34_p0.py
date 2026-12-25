@@ -37,6 +37,10 @@ S34_MSGIDS = (
     "Bitte bezahlen Sie vor dem %(day)s. Bis dahin läuft Ihre Website weiter. Ohne Zahlung schalten wir sie danach ab. Ihre Daten löschen wir dabei nicht.",
     "Zur Zahlung: Melden Sie sich an und öffnen Sie „Abo & Rechnung“.",
     "Haben Sie inzwischen bezahlt? Dann brauchen Sie nichts mehr zu tun.",
+    # 34-BR: кнопка оплаты подписки
+    "Stripe antwortet gerade nicht. Bitte versuchen Sie es in ein paar Minuten noch einmal.",
+    "Ihr Abo ist bezahlt. Sie müssen nichts weiter tun.",
+    "Ihr Abo ist bezahlt, aber Ihre Website ist noch abgeschaltet. Bitte schreiben Sie uns.",
 )
 PLURALS = {
     LAGS: "Bei %(n)s Artikeln wurde der deutsche Text geändert, die Übersetzungen sind noch die alten.",

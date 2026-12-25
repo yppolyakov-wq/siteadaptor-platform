@@ -122,9 +122,10 @@ def create_checkout_session(tenant: Tenant, *, success_url: str, cancel_url: str
     return _url(session)
 
 
-def create_billing_portal_session(tenant: Tenant, *, return_url: str) -> str:
-    """Customer Portal (карта/отмена/инвойсы). Возвращает URL портала."""
-    customer_id = ensure_stripe_customer(tenant)
+def create_billing_portal_session(tenant: Tenant, *, return_url: str, customer: str = "") -> str:
+    """Customer Portal (карта/отмена/инвойсы). Возвращает URL портала. `customer` — клиент Stripe,
+    чью подписку платить (`subscription_sync.payable_customer`); пусто — клиент бизнеса."""
+    customer_id = customer or ensure_stripe_customer(tenant)
     session = _client().v1.billing_portal.sessions.create(
         params={"customer": customer_id, "return_url": return_url}
     )
@@ -294,9 +295,15 @@ def mark_past_due(tenant: Tenant, *, unpaid_since=None, unpaid_period=False) -> 
     if unpaid_since is None or tenant.subscription_status != PAST_DUE:
         return
     now, ends_at = timezone.now(), tenant.subscription_ends_at
+    spent = max(settings.BILLING_UNPAID_GRACE_DAYS - UNPAID_NOTICE_DAYS, 0)
+    earliest, since = now - timedelta(days=spent), None
     if ends_at is None or (unpaid_period and (failed_now or ends_at > now)):
-        spent = max(settings.BILLING_UNPAID_GRACE_DAYS - UNPAID_NOTICE_DAYS, 0)
-        tenant.subscription_ends_at = max(unpaid_since, now - timedelta(days=spent))
+        since = max(unpaid_since, earliest)
+    elif failed_now and ends_at < earliest:
+        # 34-BR: срок давно прошёл, а конец подписки непонятен — без этого закрыли бы без письма
+        since = earliest
+    if since is not None:
+        tenant.subscription_ends_at = since
         tenant.save(update_fields=["subscription_ends_at", "updated_at"])
         failed_now = True
     if failed_now:

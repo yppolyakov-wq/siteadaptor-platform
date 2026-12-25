@@ -42505,3 +42505,15 @@ msgstr "Як оплатити: увійдіть і відкрийте розді
 #. FB-33 стопка 34 — 34b4, письма: уже оплатили
 msgid "Haben Sie inzwischen bezahlt? Dann brauchen Sie nichts mehr zu tun."
 msgstr "Уже оплатили? Тоді більше нічого робити не потрібно."
+
+#. FB-33 стопка 34 — 34-BR, кнопка оплаты: Stripe не ответил
+msgid "Stripe antwortet gerade nicht. Bitte versuchen Sie es in ein paar Minuten noch einmal."
+msgstr "Stripe зараз не відповідає. Спробуйте ще раз за кілька хвилин."
+
+#. FB-33 стопка 34 — 34-BR, кнопка оплаты: уже оплачено
+msgid "Ihr Abo ist bezahlt. Sie müssen nichts weiter tun."
+msgstr "Вашу підписку оплачено. Більше нічого робити не потрібно."
+
+#. FB-33 стопка 34 — 34-BR, кнопка оплаты: оплачено, но сайт закрыт
+msgid "Ihr Abo ist bezahlt, aber Ihre Website ist noch abgeschaltet. Bitte schreiben Sie uns."
+msgstr "Вашу підписку оплачено, але сайт ще вимкнено. Будь ласка, напишіть нам."
