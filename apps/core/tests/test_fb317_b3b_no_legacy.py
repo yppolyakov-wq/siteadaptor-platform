@@ -53,10 +53,11 @@ def test_undo_refuses_after_b3b_with_a_hint():
 
 
 @pytest.mark.parametrize("kit", ["aktionsmarkt", "clothing", "outlet", "pranasy"])
-def test_demo_kit_pages_render_the_same_with_and_without_old_codes(settings, kit):
+def test_demo_kit_pages_render_the_same_with_and_without_old_codes(settings, monkeypatch, kit):
     """Главный замок B3b: витрина кита без чтения кодов — байт-в-байт та же, что с кодами
     (каталог, обзор акций, все категории, группы акций)."""
     from django.urls import reverse
+    from django.utils import timezone
     from django_tenants.utils import schema_context
 
     from apps.core import page_axes_objects as pao
@@ -77,6 +78,10 @@ def test_demo_kit_pages_render_the_same_with_and_without_old_codes(settings, kit
         *(pao.page_url("categories", r.slug) for r in idx.categories),
         *(pao.page_url("promo_groups", g) for g in idx.groups),
     ]
+    # FB-34.20.12: «сейчас» одно на оба показа — кольцо акции (`Promotion.time_left_pct`) убывает
+    # само, и переход процента между двумя показами давал случайный красный тест
+    now = timezone.now()
+    monkeypatch.setattr(timezone, "now", lambda: now)
     for path in paths:
         with pam.legacy_view(True):
             before = render.at(cfg, path)
