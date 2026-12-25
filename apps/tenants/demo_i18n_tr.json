@@ -5682,8 +5682,7 @@
  "Hose in zwei Tagen gekürzt, sitzt genau.": "Pantolon iki günde kısaltıldı, tam oturuyor.",
  "Kragenweite (cm) | Brust (cm) | Ärmel (cm)\n38 | 94–97 | 64\n39 | 98–101 | 65\n40 | 102–105 | 65\n41 | 106–109 | 66\n42 | 110–113 | 66\n43 | 114–117 | 67\n44 | 118–121 | 67\n45 | 122–125 | 68": "Yaka (cm) | Göğüs (cm) | Kol (cm)\n38 | 94–97 | 64\n39 | 98–101 | 65\n40 | 102–105 | 65\n41 | 106–109 | 66\n42 | 110–113 | 66\n43 | 114–117 | 67\n44 | 118–121 | 67\n45 | 122–125 | 68",
  "Schals": "Atkılar",
- "Wittkorn": "Wittkorn",
- "Bäckerei in Merscheid.": "Merscheid'de fırın.",
+ "Bäckerei in Haan.": "Haan'da fırın.",
  "Außen knusprig, innen weich.": "Dışı çıtır, içi yumuşak.",
  "Körnerbrötchen": "Tohumlu ekmekçik",
  "Mit Kürbiskern und Sesam.": "Kabak çekirdekli ve susamlı.",
@@ -5700,7 +5699,6 @@
  "Halb": "Yarım",
  "Schneiden? Kostet nichts.": "Dilimleyelim mi? Ücretsiz.",
  "Am Stück": "Dilimlenmemiş",
- "Normal, 11 mm": "Normal, 11 mm",
  "Dick, 15 mm": "Kalın, 15 mm",
  "Weizenmehl, Roggenmehl, Wasser, Sauerteig, Salz, Hefe": "Buğday unu, çavdar unu, su, ekşi maya, tuz, maya",
  "Roggenmischbrot": "Çavdarlı karışık ekmek",
@@ -5748,5 +5746,6 @@
  "Laden": "Dükkân",
  "Kontakt": "İletişim",
  "Tüte": "Torba",
- "Halb drei: Der Sauerteig vom Vortag kommt in die Brote.\nVier Uhr: Croissants gehen in den Ofen.\nHalb sechs: Die ersten Brötchen sind fertig.\nSechs Uhr: Wir schließen auf.": "İki buçuk: Dünkü ekşi maya ekmeklere giriyor.\nSaat dört: Kruvasanlar fırına giriyor.\nBeş buçuk: İlk ekmekçikler hazır.\nSaat altı: Kapıyı açıyoruz."
+ "Halb drei: Der Sauerteig vom Vortag kommt in die Brote.\nVier Uhr: Croissants gehen in den Ofen.\nHalb sechs: Die ersten Brötchen sind fertig.\nSechs Uhr: Wir schließen auf.": "İki buçuk: Dünkü ekşi maya ekmeklere giriyor.\nSaat dört: Kruvasanlar fırına giriyor.\nBeş buçuk: İlk ekmekçikler hazır.\nSaat altı: Kapıyı açıyoruz.",
+ "Rettertüte ab 17 Uhr": "Kurtarma paketi saat 17'den itibaren"
 }

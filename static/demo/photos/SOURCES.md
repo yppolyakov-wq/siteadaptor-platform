@@ -382,13 +382,19 @@ rawpixel/Wikimedia/WordPress-Fotoverzeichnis). AI-генерация для эт
 
 - `markt-aepfel.webp` — CC0, «A close-up of fresh apples in shades of red and green, piled together » / Bigul Malayi — https://wordpress.org/photos/photo/91069293e7/
 - `markt-backtuete.webp` — CC0, «Assortment of bread» / Markus Spiske — https://www.rawpixel.com/image/432562/free-photo-image-bread-spelt-assortment
+- `theke-korb.webp` — CC0, «Assortment of bread» / Markus Spiske — https://www.rawpixel.com/image/432562/free-photo-image-bread-spelt-assortment
 - `markt-backwaren.webp` — CC0, «Composition Bread Wicker Basket» / unbekannt — https://www.rawpixel.com/image/5965204/composition-with-bread-wicker-basket
+- `theke-mischbrot.webp` — CC0, «Composition Bread Wicker Basket» / unbekannt — https://www.rawpixel.com/image/5965204/composition-with-bread-wicker-basket
 - `markt-bauernbrot.webp` — CC0, «Free close fresh homemade bread» / unbekannt — https://www.rawpixel.com/image/5917980/image-public-domain-wood-kitchen
+- `theke-bauernbrot.webp` — CC0, «Free close fresh homemade bread» / unbekannt — https://www.rawpixel.com/image/5917980/image-public-domain-wood-kitchen
 - `markt-bergkaese.webp` — CC0, «Meule du Plateau cheese wheels in the ripening cellar, Terre de fromag» / DimiTalen — https://commons.wikimedia.org/w/index.php?curid=178503892
 - `markt-broetchen.webp` — CC0, «A woven basket filled with several soft, golden-brown bread rolls.» / Vishnu Chandra — https://wordpress.org/photos/photo/8269bbadd7/
+- `theke-broetchen.webp` — CC0, «A woven basket filled with several soft, golden-brown bread rolls.» / Vishnu Chandra — https://wordpress.org/photos/photo/8269bbadd7/
 - `markt-croissant.webp` — CC0, «Original public domain image Wikimedia» / unbekannt — https://www.rawpixel.com/image/3294516/free-photo-image-bakery-baking-bread
+- `theke-croissant.webp` — CC0, «Original public domain image Wikimedia» / unbekannt — https://www.rawpixel.com/image/3294516/free-photo-image-bakery-baking-bread
 - `markt-galerie-angebote.webp` — CC0, «Local summer fruit market» / Jakub Kapusnak — https://www.rawpixel.com/image/448400/free-photo-image-fruit-farmers-market-summer
 - `markt-galerie-backwaren.webp` — CC0, «Free bread loaf bakery's display» / unbekannt — https://www.rawpixel.com/image/5914820/image-public-domain-free-menu
+- `theke-koerner.webp` — CC0, «Free bread loaf bakery's display» / unbekannt — https://www.rawpixel.com/image/5914820/image-public-domain-free-menu
 - `markt-galerie-einkauf.webp` — CC0, «Free vegetables basket image» / unbekannt — https://www.rawpixel.com/image/5916958/image-public-domain-plant-greens
 - `markt-galerie-gemuese.webp` — CC0, «» / unbekannt — https://www.rawpixel.com/image/5951649/free-public-domain-cc0-photo
 - `markt-galerie-markt.webp` — CC0, «Radishes vine-ripened tomatoes vegetable stand» / unbekannt — https://www.rawpixel.com/image/3303930/free-photo-image-chalk-salad-blur-background

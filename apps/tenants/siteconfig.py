@@ -4269,6 +4269,14 @@ def _clean_menu_node(raw, depth: int):
     desc = _s(raw.get("desc"))[:_MENU_DESC_MAX]
     if desc:
         node["desc"] = desc
+        tr = raw.get("desc_i18n")  # FB-34.26: как label_i18n; без подписи перевод не нужен
+        tr = {
+            loc: _s(text)[:_MENU_DESC_MAX]
+            for loc, text in (tr.items() if isinstance(tr, dict) else ())
+            if loc in _menu_locales() and _s(text)
+        }
+        if tr:
+            node["desc_i18n"] = tr
     if ntype == "category" and raw.get("auto"):
         node["auto"] = True
     if depth == 1 and raw.get("layout") in MENU_LAYOUTS:

@@ -151,3 +151,29 @@ def test_styles_of_the_design_are_built():
         )
     ):
         assert f".{name}" in css, name
+
+
+def test_demo_menu_speaks_the_language_of_the_guest():
+    top = KITS["bakery_counter"].menus["top"]["items"]
+    assert [node["label_i18n"]["ru"] for node in top[:2]] == ["Витрина", "Хлеб"]
+    kept = siteconfig.normalize({"menus": KITS["bakery_counter"].menus})["menus"]
+    for node in kept["top"]["items"]:
+        assert set(node["label_i18n"]) == {"en", "tr", "ru", "uk"}, node["label"]
+
+
+def test_menu_line_under_an_item_is_translated_and_bounded():
+    node = {"label": "Brote", "type": "archetype", "target": "catalog", "desc": "Halb"}
+    tr = {"ru": "Половина", "xx": "?", "en": " "}
+    cfg = siteconfig.normalize({"menus": {"top": {"items": [{**node, "desc_i18n": tr}]}}})
+    assert cfg["menus"]["top"]["items"][0]["desc_i18n"] == {"ru": "Половина"}
+    plain = siteconfig.normalize({"menus": {"top": {"items": [{**node, "desc_i18n": "x"}]}}})
+    # новая подпись в кабинете снимает переводы прежней
+    assert "delete n.desc_i18n" in Path("templates/tenant/site_menu.html").read_text()
+    assert "desc_i18n" not in plain["menus"]["top"]["items"][0]  # старое меню не раздуваем
+
+
+def test_demo_sections_have_real_photos():
+    from apps.tenants.demo_images import photo_static_name
+
+    for category in KITS["bakery_counter"].categories:
+        assert photo_static_name(category[6]), category[0]

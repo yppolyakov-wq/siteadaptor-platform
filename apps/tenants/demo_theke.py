@@ -5,7 +5,7 @@
 
 from __future__ import annotations
 
-_ADDRESS = "Merscheider Weg 8, 42699 Solingen"
+_ADDRESS = "Dieker Straße 8, 42781 Haan"
 _CUT = {
     "name": "Schneiden? Kostet nichts.",
     "min": 1,
@@ -48,7 +48,7 @@ def _categories(p) -> list:
             "Brötchen",
             "0.45",
             "Außen knusprig, innen weich.",
-            "markt-broetchen",
+            "theke-broetchen",
             55,
             ["gluten"],
         ),
@@ -57,7 +57,7 @@ def _categories(p) -> list:
             "Körnerbrötchen",
             "0.95",
             "Mit Kürbiskern und Sesam.",
-            "markt-galerie-backwaren",
+            "theke-koerner",
             80,
             ["gluten", "sesam"],
         ),
@@ -78,7 +78,7 @@ def _categories(p) -> list:
             p,
             "Bauernbrot",
             "Weizen und Roggen mit Sauerteig. Kräftige Kruste, innen locker.",
-            "markt-bauernbrot",
+            "theke-bauernbrot",
             "2.80",
             "5.40",
             1000,
@@ -89,7 +89,7 @@ def _categories(p) -> list:
             p,
             "Roggenmischbrot",
             "Mit Sauerteig, saftige Krume.",
-            "markt-backwaren",
+            "theke-mischbrot",
             "2.40",
             "4.50",
             750,
@@ -126,7 +126,7 @@ def _categories(p) -> list:
             "Croissant",
             "1.60",
             "Drei Tage geführt, mit Butter.",
-            "markt-croissant",
+            "theke-croissant",
             70,
             ["gluten", "milch", "eier"],
         ),
@@ -173,10 +173,26 @@ def _categories(p) -> list:
         ),
     ]
     return [
-        ("Brötchen", "broetchen", rolls, [], "Ab 6 Uhr, bis zum Mittag mehrmals frisch."),
-        ("Brote", "brote", breads, [], "Halb geht bei jedem Brot. Schneiden auch."),
-        ("Süßes", "suesses", sweets, [], "Croissants am besten vor zehn."),
-        ("Dazu", "dazu", extras, [], "Damit der Tisch voll wird."),
+        (
+            "Brötchen",
+            "broetchen",
+            rolls,
+            [],
+            "Ab 6 Uhr, bis zum Mittag mehrmals frisch.",
+            "",
+            "bread-rolls",
+        ),
+        (
+            "Brote",
+            "brote",
+            breads,
+            [],
+            "Halb geht bei jedem Brot. Schneiden auch.",
+            "",
+            "bread-loaf",
+        ),
+        ("Süßes", "suesses", sweets, [], "Croissants am besten vor zehn.", "", "croissant"),
+        ("Dazu", "dazu", extras, [], "Damit der Tisch voll wird.", "", "butter"),
     ]
 
 
@@ -193,10 +209,10 @@ def theke_kit(kit_cls, product):
         subdomain="wittkorn",
         look="theke",
         bundle="theke",
-        hero_image_kw="markt-backtuete",
+        hero_image_kw="theke-korb",
         hero_title="Wittkorn",
-        hero_text="Bäckerei in Merscheid.",
-        heroes=[{"image_kw": "markt-backtuete", "title": "", "text": ""}],
+        hero_text="Bäckerei in Haan.",
+        heroes=[{"image_kw": "theke-korb", "title": "", "text": ""}],
         nav_style="panel",
         categories=categories,
         featured=(
@@ -224,7 +240,7 @@ def theke_kit(kit_cls, product):
             }
         ],
         address=_ADDRESS,
-        city="Solingen",
+        city="Haan",
         opening_hours_text="Mo–Fr 6:00–18:00 · Sa 6:00–13:00 · So 8:00–11:00",
         opening_hours={
             **{d: ("06:00", "18:00") for d in range(5)},
@@ -238,7 +254,7 @@ def theke_kit(kit_cls, product):
                 "pin": True,
                 "key": "image_text",
                 "data": {
-                    "url": "/static/demo/photos/markt-bauernbrot.webp",
+                    "url": "/static/demo/photos/theke-bauernbrot.webp",
                     "title": "Halb, ganz oder geschnitten",
                     "body": "Unser Bauernbrot wiegt ein Kilo. Wer allein frühstückt, nimmt das "
                     "halbe. Schneiden kostet nichts.",
@@ -276,9 +292,25 @@ def theke_kit(kit_cls, product):
             "pickup_slots": {"on": True, "step": 30, "capacity": 12, "lead": 60, "days": 7}
         },
         sections_off=["reviews"],
-        menus=_menus(),
+        menus=_translated(_menus()),
         seed_records=True,
     )
+
+
+def _translated(node):
+    """Подписи меню на языках демо: меню читает `label_i18n`, словари демо — нет."""
+    from .demo_i18n import t
+
+    if isinstance(node, list):
+        return [_translated(item) for item in node]
+    if not isinstance(node, dict):
+        return node
+    out = {key: _translated(value) for key, value in node.items()}
+    for key in ("label", "desc"):
+        if node.get(key):
+            words = {loc: t(node[key], loc) for loc in ("en", "tr", "ru", "uk")}
+            out[f"{key}_i18n"] = {loc: word for loc, word in words.items() if word}
+    return out
 
 
 def _menus() -> dict:
@@ -292,6 +324,12 @@ def _menus() -> dict:
         category("Brötchen", "broetchen", "Ab 6 Uhr"),
         category("Süßes", "suesses", "Croissants und Kuchen"),
         category("Dazu", "dazu", "Butter, Honig, Marmelade"),
+        {
+            "label": "Angebote",
+            "type": "archetype",
+            "target": "promotions",
+            "desc": "Rettertüte ab 17 Uhr",
+        },
         {"label": "Unser Laden", "type": "page", "target": "about", "desc": "Weg und Zeiten"},
     ]
     return {

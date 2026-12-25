@@ -5610,8 +5610,7 @@
  "Hose in zwei Tagen gekürzt, sitzt genau.": "Trousers shortened in two days, perfect fit.",
  "Kragenweite (cm) | Brust (cm) | Ärmel (cm)\n38 | 94–97 | 64\n39 | 98–101 | 65\n40 | 102–105 | 65\n41 | 106–109 | 66\n42 | 110–113 | 66\n43 | 114–117 | 67\n44 | 118–121 | 67\n45 | 122–125 | 68": "Collar (cm) | Chest (cm) | Sleeve (cm)\n38 | 94–97 | 64\n39 | 98–101 | 65\n40 | 102–105 | 65\n41 | 106–109 | 66\n42 | 110–113 | 66\n43 | 114–117 | 67\n44 | 118–121 | 67\n45 | 122–125 | 68",
  "Schals": "Scarves",
- "Wittkorn": "Wittkorn",
- "Bäckerei in Merscheid.": "Bakery in Merscheid.",
+ "Bäckerei in Haan.": "Bakery in Haan.",
  "Außen knusprig, innen weich.": "Crisp outside, soft inside.",
  "Körnerbrötchen": "Seeded roll",
  "Mit Kürbiskern und Sesam.": "With pumpkin seeds and sesame.",
@@ -5641,7 +5640,6 @@
  "Aus Hefeteig, nur wenig süß.": "Yeast dough, only slightly sweet.",
  "Weizenmehl, Milch, Rosinen, Butter, Hefe, Zucker, Salz": "Wheat flour, milk, raisins, butter, yeast, sugar, salt",
  "Halb geht bei jedem Brot. Schneiden auch.": "Every bread comes as a half too. Sliced as well.",
- "Croissant": "Croissant",
  "Drei Tage geführt, mit Butter.": "Three-day dough, with butter.",
  "In der Form gebacken.": "Baked in the tin.",
  "Vanillecreme, Mandeldecke.": "Vanilla cream, almond topping.",
@@ -5649,7 +5647,6 @@
  "Biskuit, Sahne, Erdbeeren.": "Sponge, cream, strawberries.",
  "Croissants am besten vor zehn.": "Croissants are best before ten.",
  "Dazu": "Extras",
- "Butter": "Butter",
  "Aus dem Bergischen.": "From the Bergisches Land.",
  "Erdbeermarmelade": "Strawberry jam",
  "Selbst gekocht.": "Home-made.",
@@ -5677,5 +5674,6 @@
  "Laden": "Shop",
  "Kontakt": "Contact",
  "Tüte": "Bag",
- "Halb drei: Der Sauerteig vom Vortag kommt in die Brote.\nVier Uhr: Croissants gehen in den Ofen.\nHalb sechs: Die ersten Brötchen sind fertig.\nSechs Uhr: Wir schließen auf.": "Half past two: Yesterday's sourdough goes into the breads.\nFour o'clock: Croissants go into the oven.\nHalf past five: The first rolls are ready.\nSix o'clock: We open the door."
+ "Halb drei: Der Sauerteig vom Vortag kommt in die Brote.\nVier Uhr: Croissants gehen in den Ofen.\nHalb sechs: Die ersten Brötchen sind fertig.\nSechs Uhr: Wir schließen auf.": "Half past two: Yesterday's sourdough goes into the breads.\nFour o'clock: Croissants go into the oven.\nHalf past five: The first rolls are ready.\nSix o'clock: We open the door.",
+ "Rettertüte ab 17 Uhr": "Rescue bag from 5 pm"
 }
