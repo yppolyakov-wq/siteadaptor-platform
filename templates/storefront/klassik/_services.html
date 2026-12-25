@@ -7,5 +7,5 @@
       <p class="mt-2 font-semibold tabular-nums">{% if s.price_cents %}{% blocktrans with p=s.price_eur|floatformat:2 %}{{ p }} €{% endblocktrans %}{% else %}{% trans "free" %}{% endif %}</p>
     </a></li>
     {% endfor %}
-    {% include "storefront/_grid_more.html" %}
+    {% include "storefront/_grid_more.html" with more_url=more_url %}
   </ul>
