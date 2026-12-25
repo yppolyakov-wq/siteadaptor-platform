@@ -42210,3 +42210,12 @@ msgstr "Dish of the day → Menu → Table → Directions"
 
 msgid "Aufbau der Seiten"
 msgstr "Page structure"
+
+msgid "Weiß und Kornblau, Gewähltes in Aprikose, kräftige runde Schrift."
+msgstr "White and cornflower blue, your choice in apricot, bold rounded type."
+
+msgid "Preise → Termin → Team → Anfahrt"
+msgstr "Prices → Appointment → Team → Directions"
+
+msgid "Die Preisliste ist die Startseite: Leistung antippen, Preis und Dauer sehen, Termin buchen."
+msgstr "The price list is the home page: tap a service, see price and duration, book a time."

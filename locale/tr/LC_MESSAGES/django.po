@@ -42357,3 +42357,12 @@ msgstr "Günün yemeği → Menü → Masa → Yol tarifi"
 
 msgid "Aufbau der Seiten"
 msgstr "Sayfa düzeni"
+
+msgid "Weiß und Kornblau, Gewähltes in Aprikose, kräftige runde Schrift."
+msgstr "Beyaz ve peygamber çiçeği mavisi, seçilenler kayısı renginde, güçlü yuvarlak yazı."
+
+msgid "Preise → Termin → Team → Anfahrt"
+msgstr "Fiyatlar → Randevu → Ekip → Yol tarifi"
+
+msgid "Die Preisliste ist die Startseite: Leistung antippen, Preis und Dauer sehen, Termin buchen."
+msgstr "Fiyat listesi ana sayfadır: hizmete dokunun, fiyatı ve süreyi görün, randevu alın."

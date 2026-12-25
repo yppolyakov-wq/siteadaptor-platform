@@ -42630,3 +42630,12 @@ msgstr "Страва дня → Меню → Стіл → Як дістатис�
 
 msgid "Aufbau der Seiten"
 msgstr "Будова сторінок"
+
+msgid "Weiß und Kornblau, Gewähltes in Aprikose, kräftige runde Schrift."
+msgstr "Білий і волошковий, вибране — абрикосове, великий округлий шрифт."
+
+msgid "Preise → Termin → Team → Anfahrt"
+msgstr "Ціни → Запис → Команда → Як дістатися"
+
+msgid "Die Preisliste ist die Startseite: Leistung antippen, Preis und Dauer sehen, Termin buchen."
+msgstr "Прайс і є головна: вибрати послугу, побачити ціну й час, записатися."

@@ -20,8 +20,8 @@ ARCHETYPES = [k for k, _ in Tenant.BUSINESS_TYPES if k != "other"]
 def test_registry_shape_ten_looks_per_archetype():
     # DS-1: +Fein/Natur; DL-2 (2026-09-01): +5 «акционных» семейств —
     # 10 семейств × 15 типов = 150 Look'ов.
-    # DL-13: +6; +atelier; +lager; +katalog (FB-34); +speisekarte (FB-34.20)
-    assert len(sitetemplates.LOOK_FAMILIES) == 20
+    # DL-13: +6; +atelier; +lager; +katalog (FB-34); +speisekarte (FB-34.20); +salon_preise (FB-34.50)
+    assert len(sitetemplates.LOOK_FAMILIES) == 21
     keys = [f["key"] for f in sitetemplates.LOOK_FAMILIES]
     assert keys == [
         "klar",
@@ -49,11 +49,15 @@ def test_registry_shape_ten_looks_per_archetype():
         "katalog",
         # FB-34.20: тема устройства «Speisekarte» — предлагается только под ним.
         "speisekarte",
+        # FB-34.50: тема устройства «Preisliste» салона — тоже только под ним.
+        "salon_preise",
     ]
     assert len(ARCHETYPES) == 15
     for bt in ARCHETYPES:
         looks = sitetemplates.looks_for(bt)
-        assert [lk["key"] for lk in looks] == [k for k in keys if k != "speisekarte"]
+        assert [lk["key"] for lk in looks] == [
+            k for k in keys if k not in ("speisekarte", "salon_preise")
+        ]
         for lk in looks:
             assert lk["accent"].startswith("#")
     # Кортежи акцентов индексируются позицией семейства — у КАЖДОГО типа

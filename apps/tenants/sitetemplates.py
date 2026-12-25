@@ -581,6 +581,27 @@ LOOK_FAMILIES = [
         "highlight": "#f8e7b4",
         "theme": "",
     },
+    # FB-34.50 (владелец, 2026-12-25): салон «Preisliste» — белый лист цен, васильковый, абрикос.
+    {
+        "key": "salon_preise",
+        "label": _("Preisliste"),
+        "description_de": _("Weiß und Kornblau, Gewähltes in Aprikose, kräftige runde Schrift."),
+        "font": "manrope",
+        "typography": {"weight_head": 800, "line_height": 1.5},
+        "site_defaults": {
+            "card_radius": 16,
+            "card_shadow": False,
+            "card_bg": "#ffffff",
+            "card_padding": 0,
+            "page_bg": "#ffffff",
+        },
+        "nav_style": "panel",
+        "hero_style": "split",
+        "layout": "salon_preise",
+        "accent": "#3450c6",
+        "highlight": "#ffd6ad",
+        "theme": "",
+    },
 ]
 
 _FAMILY_BY_KEY = {f["key"]: f for f in LOOK_FAMILIES}
@@ -1006,6 +1027,17 @@ def layout_of(config) -> str:
     return key if isinstance(key, str) and key in layout_keys() else ""
 
 
+def layout_config(request, cfg: dict) -> dict:
+    """Конфиг, каким его показывает ЭТОТ рендер: выбранный в предпросмотре или в демо дизайн с
+    устройством (или вместо устройства) — для вьюх, которым устройство меняет страницу."""
+    from apps.core.demo_switch import overlay_bundle_key
+
+    bundle = get_bundle(overlay_bundle_key(request))
+    if bundle is not None and (bundle.get("layout") or layout_of(cfg)):
+        return apply_preview_bundle(cfg, bundle["key"])
+    return cfg
+
+
 def layout_label(key: str) -> str:
     """Имя устройства для владельца — имя сборки, которая его объявила."""
     bundle = next((b for b in BUNDLES if key and b.get("layout") == key), None)
@@ -1381,6 +1413,7 @@ COMPOSITIONS = {
     "boutique": _("Boutique: Kategorien → Neuheiten → Sale"),
     "katalog": _("Suche → Beliebt → Kategorien → Angebote"),
     "speisekarte": _("Gericht des Tages → Karte → Tisch → Anfahrt"),
+    "salon_preise": _("Preise → Termin → Team → Anfahrt"),
 }
 
 
@@ -2190,6 +2223,55 @@ BUNDLES = [
             ),
             "sections_order": ("hero", "products", "gallery", "team", "about", "contact"),
             "section_styles": {"products": "preisliste_karte"},
+        },
+    },
+    {
+        # FB-34.50, дизайн A «Preisliste» салона: сначала цена, потом время.
+        "key": "salon_preise",
+        "label": _("Preisliste"),
+        "description_de": _(
+            "Die Preisliste ist die Startseite: Leistung antippen, Preis und Dauer sehen, Termin buchen."
+        ),
+        "recommended_for": ("friseur",),
+        "look": "salon_preise",
+        "layout": "salon_preise",
+        "composition": "salon_preise",
+        "config": {
+            "hero_style": "split",
+            "nav_style": "panel",
+            "nav_cta": True,
+            "hero_widget": "none",
+            "sections_on": ("hero", "services", "team", "about", "contact"),
+            "sections_off": (
+                "archetypes",
+                "finder",
+                "stay_search",
+                "stay_rooms",
+                "events",
+                "tours",
+                "usp_bar",
+                "categories",
+                "products",
+                "promotions",
+                "before_after",
+                "gallery",
+                "process",
+                "testimonials",
+                "reviews",
+                "trust",
+            ),
+            # заявка, блог, вопросы и призыв — как решил владелец, но до контактов
+            "sections_order": (
+                "hero",
+                "services",
+                "team",
+                "about",
+                "anfrage",
+                "blog",
+                "faq",
+                "cta",
+                "contact",
+            ),
         },
     },
 ]

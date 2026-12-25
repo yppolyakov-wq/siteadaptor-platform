@@ -42297,3 +42297,12 @@ msgstr "Gericht des Tages → Karte → Tisch → Anfahrt"
 
 msgid "Aufbau der Seiten"
 msgstr "Aufbau der Seiten"
+
+msgid "Weiß und Kornblau, Gewähltes in Aprikose, kräftige runde Schrift."
+msgstr "Weiß und Kornblau, Gewähltes in Aprikose, kräftige runde Schrift."
+
+msgid "Preise → Termin → Team → Anfahrt"
+msgstr "Preise → Termin → Team → Anfahrt"
+
+msgid "Die Preisliste ist die Startseite: Leistung antippen, Preis und Dauer sehen, Termin buchen."
+msgstr "Die Preisliste ist die Startseite: Leistung antippen, Preis und Dauer sehen, Termin buchen."
