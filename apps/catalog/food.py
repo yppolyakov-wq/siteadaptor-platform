@@ -104,11 +104,12 @@ def diet_badges(codes) -> list[dict]:
 
 
 def allergen_letters() -> dict[str, str]:
-    """MEN-24a: позиционный буквенный код аллергена (a..n, порядок ALLERGENS).
+    """MEN-24a: позиционный буквенный код аллергена (A..N, порядок ALLERGENS).
 
     Единая схема для PDF-Speisekarte (GK-13) и сносок в витринном прайс-листе —
-    буквы у блюда обязаны совпадать с легендой печатной карты."""
-    return {code: chr(ord("a") + i) for i, (code, _label) in enumerate(ALLERGENS)}
+    буквы у блюда обязаны совпадать с легендой печатной карты. Заглавные — решение владельца
+    (FB-34.20.2): строчные «acg» в сноске почти не читались."""
+    return {code: chr(ord("A") + i) for i, (code, _label) in enumerate(ALLERGENS)}
 
 
 def additive_numbers() -> dict[str, int]:
@@ -126,6 +127,6 @@ def additive_number_str(codes) -> str:
 
 
 def allergen_letter_str(codes) -> str:
-    """Сноска позиции: коды → компактная строка букв («acg»); неизвестные отброшены."""
+    """Сноска позиции: коды → компактная строка букв («A, C, G»); неизвестные отброшены."""
     letters = allergen_letters()
-    return "".join(sorted(letters[a] for a in (codes or []) if a in letters))
+    return ", ".join(sorted(letters[a] for a in (codes or []) if a in letters))

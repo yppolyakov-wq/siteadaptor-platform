@@ -24,7 +24,7 @@
           </a>
           {% if s.children %}
           <div data-sf-menu-pane id="sf-menu-pane-{{ forloop.counter }}" hidden class="px-3 pt-2 pb-4 md:absolute md:inset-y-0 md:left-[400px] md:w-[min(560px,calc(100vw-400px))] md:overflow-y-auto md:overscroll-contain md:p-7">
-            <p class="max-md:hidden text-3xl font-bold">{{ s.label }}</p>
+            {% if storefront_layout == "speisekarte" and s.children.0.slug %}{% include "storefront/speisekarte/_menue.html" %}{% else %}<p class="max-md:hidden text-3xl font-bold">{{ s.label }}</p>
             {% if s.count %}<p class="max-md:hidden mt-1 text-gray-600">{% blocktrans count n=s.count %}{{ n }} Artikel{% plural %}{{ n }} Artikel{% endblocktrans %}</p>{% endif %}
             <ul class="grid grid-cols-2 {% if s.has_images %}md:grid-cols-3 {% endif %}gap-3 md:mt-5">
               {% for c in s.children %}
@@ -40,7 +40,7 @@
               </li>
               {% endfor %}
             </ul>
-            {% if s.url %}<a href="{{ s.url }}" class="inline-flex min-h-[44px] items-center gap-2 mt-3 md:mt-6 font-semibold max-md:underline max-md:underline-offset-4 md:px-5 md:rounded-lg md:[background:var(--accent)] md:[color:var(--accent-ink,#fff)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-900">{% if s.has_images or s.count %}{% blocktrans with label=s.label %}Alles in {{ label }}{% endblocktrans %}{% else %}{{ s.label }}{% endif %}<span aria-hidden="true">→</span></a>{% endif %}
+            {% if s.url %}<a href="{{ s.url }}" class="inline-flex min-h-[44px] items-center gap-2 mt-3 md:mt-6 font-semibold max-md:underline max-md:underline-offset-4 md:px-5 md:rounded-lg md:[background:var(--accent)] md:[color:var(--accent-ink,#fff)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-900">{% if s.has_images or s.count %}{% blocktrans with label=s.label %}Alles in {{ label }}{% endblocktrans %}{% else %}{{ s.label }}{% endif %}<span aria-hidden="true">→</span></a>{% endif %}{% endif %}
           </div>
           {% endif %}
         </li>

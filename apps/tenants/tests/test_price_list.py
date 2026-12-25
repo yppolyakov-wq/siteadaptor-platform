@@ -456,8 +456,8 @@ def test_menu_labels_render_with_key_and_food_type_only():
     }
     html = _render_home(TenantFactory.build(business_type="catering", site_config=cfg))
     assert "🌱" in html  # эмодзи диеты (title = метка)
-    assert "<sup" in html and ">ac</sup>" in html  # буквы gluten=a, eier=c
-    assert "a</b> = " in html  # легенда «a = Glutenhaltiges Getreide …»
+    assert "<sup" in html and ">A, C</sup>" in html  # буквы gluten=A, eier=C
+    assert "A</b> = " in html  # легенда «A = Glutenhaltiges Getreide …»
 
     # без ключа — чисто (дефолт ВЫКЛ)
     off = dict(cfg)

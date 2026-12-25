@@ -1,0 +1,12 @@
+{% load i18n siteui %}{% comment %}FB-34.20.3: содержимое раздела «Speisekarte» в панели меню — оглавление карты с низшими
+ценами, блюдо дня, свободные столы на сегодня.{% endcomment %}{% menu_today as today %}{% menu_index s.children as idx %}{% card_prices_shown as prices %}
+<div class="sk-sheet sk-menu-card">
+  <p class="sk-section-title max-md:hidden">{{ s.label }}</p>
+  <ul>
+    {% if today %}<li><a href="{% url 'storefront-products' %}?heute=1" class="sk-line"><span class="sk-name">{% trans "Tageskarte" %}</span><span class="sk-dots" aria-hidden="true"></span><span class="sk-menu-price">{% blocktrans count n=today.count %}heute {{ n }} Gericht{% plural %}heute {{ n }} Gerichte{% endblocktrans %}</span></a></li>{% endif %}
+    {% for c in idx %}<li><a href="{{ c.url }}" class="sk-line"><span class="sk-name">{{ c.label }}</span>{% if prices and c.low %}<span class="sk-dots" aria-hidden="true"></span><span class="sk-menu-price">{% trans "from" %} {{ c.low|floatformat:2 }} €</span>{% endif %}</a></li>{% endfor %}
+  </ul>
+  {% if s.url %}<p class="text-center mt-4"><a href="{{ s.url }}" class="sk-btn">{% trans "Ganze Karte lesen" %}</a></p>{% endif %}
+</div>
+{% if today %}{% with r=today.dish p=today.dish.product %}<a href="{{ p.get_absolute_url }}" class="sk-menu-dish">{% if p.primary_image.url %}<img src="{{ p.primary_image.url }}" alt="" loading="lazy">{% endif %}<span><span class="sk-note">{% trans "Heute auf der Tageskarte" %}</span><span class="sk-name">{{ p }}</span>{% if prices and not p.price_on_request %}<span class="sk-price">{{ r.price|floatformat:2 }} {{ p.currency|cursym }}</span>{% endif %}</span></a>{% endwith %}{% endif %}
+{% table_party_choices as parties %}{% if parties %}<div class="sk-menu-times" data-tisch-heute="{% url 'storefront-tisch-heute' %}"><p class="sk-strip-title">{% trans "Tisch für heute" %}</p><div class="sk-times" data-tisch-zeiten></div></div>{% include "storefront/speisekarte/_tisch_script.html" %}{% endif %}

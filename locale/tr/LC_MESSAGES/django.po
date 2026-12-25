@@ -42357,3 +42357,58 @@ msgstr "Günün yemeği → Menü → Masa → Yol tarifi"
 
 msgid "Aufbau der Seiten"
 msgstr "Sayfa düzeni"
+
+msgid "Karte als PDF"
+msgstr "Menü (PDF)"
+
+msgid "Allergene"
+msgstr "Alerjenler"
+
+msgid "Zusatzstoffe"
+msgstr "Katkı maddeleri"
+
+msgid "Bei einer starken Allergie sprechen Sie uns bitte vor dem Bestellen an."
+msgstr "Ciddi bir alerjiniz varsa lütfen sipariş vermeden önce bizimle konuşun."
+
+msgid "Tageskarte"
+msgstr "Günün menüsü"
+
+msgid "Ganze Karte lesen"
+msgstr "Tüm menüyü gör"
+
+msgid "A bis N: Allergene"
+msgstr "A–N: alerjenler"
+
+msgid "Tisch für heute"
+msgstr "Bugün için masa"
+
+msgid "Anderen Tag wählen"
+msgstr "Başka gün seç"
+
+msgid "Noch frei:"
+msgstr "Boş saatler:"
+
+msgid "Heute ist online kein Tisch mehr frei."
+msgstr "Bugün için internetten boş masa kalmadı."
+
+msgid "Speisekarte öffnen"
+msgstr "Menüyü aç"
+
+msgid "Heute auf der Tageskarte"
+msgstr "Bugünün menüsünde"
+
+#, python-format
+msgid "Heute gibt es %(dish)s"
+msgstr "Bugün: %(dish)s"
+
+#, python-format
+msgid "heute %(n)s Gericht"
+msgid_plural "heute %(n)s Gerichte"
+msgstr[0] "bugün %(n)s yemek"
+msgstr[1] "bugün %(n)s yemek"
+
+#, python-format
+msgid "%(n)s Person"
+msgid_plural "%(n)s Personen"
+msgstr[0] "%(n)s kişi"
+msgstr[1] "%(n)s kişi"

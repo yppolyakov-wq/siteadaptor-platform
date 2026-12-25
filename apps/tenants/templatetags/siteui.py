@@ -1784,6 +1784,92 @@ def allergen_legend(groups):
         return []
 
 
+@register.simple_tag(takes_context=True)
+def menu_today(context):
+    """FB-34.20.3: «Tageskarte» сегодня (`menu_card.today`); на запрос считается один раз —
+    её показывают и главная, и панель меню. Сбой витрину не роняет, но виден в журнале."""
+    request = context.get("request")
+    memo = getattr(request, "_menu_today", None)
+    if memo is None:
+        from apps.catalog import menu_card
+
+        try:
+            memo = (menu_card.today(),)
+        except Exception:  # noqa: BLE001 — панель есть на каждой странице
+            logger.exception("menu card of the day failed")
+            memo = (None,)
+        if request is not None:
+            request._menu_today = memo
+    return memo[0]
+
+
+@register.simple_tag
+def menu_excerpt(groups):
+    """FB-34.20.3: выдержка карты для главной (`menu_card.excerpt`)."""
+    from apps.catalog import menu_card
+
+    return menu_card.excerpt(groups)
+
+
+@register.simple_tag(takes_context=True)
+def card_prices_shown(context) -> bool:
+    """FB-34.20.3: показывать ли цены карты вне её страницы (панель меню есть всюду, а `site` —
+    нет). Правило прежнее (DS-7): при продаже цена обязательна, иначе — выбор владельца."""
+    from apps.core import modules
+
+    tenant = getattr(context.get("request"), "tenant", None)
+    config = getattr(tenant, "site_config", None) or {}
+    return tenant is not None and (
+        modules.is_module_active(tenant, "orders") or config.get("menu_show_prices") is not False
+    )
+
+
+@register.simple_tag
+def menu_index(children):
+    """FB-34.20.3: разделы карты в панели меню — [{label, url, low}], «ab» — низшая цена."""
+    from apps.catalog import menu_card
+
+    try:
+        low = menu_card.lowest_prices()
+    except Exception:  # noqa: BLE001 — панель есть на каждой странице
+        logger.exception("menu index prices failed")
+        low = {}
+    return [
+        {"label": c["label"], "url": c["url"], "low": low.get(c.get("slug"))}
+        for c in children or []
+    ]
+
+
+@register.simple_tag(takes_context=True)
+def table_party_choices(context):
+    """FB-34.20.3: числа гостей для «Tisch für heute»; [] — столов онлайн нет, полосы нет."""
+    from apps.booking import free_tables, table_rules
+    from apps.core import modules
+
+    request = context.get("request")
+    tenant = getattr(request, "tenant", None)
+    if tenant is None or not modules.is_module_active(tenant, "booking"):
+        return []
+    memo = getattr(request, "_table_party_choices", None)
+    if memo is None:
+        tables = list(table_rules.online_tables())
+        memo = free_tables.party_choices(tenant, tables) if tables else []
+        request._table_party_choices = memo
+    return memo
+
+
+@register.simple_tag(takes_context=True)
+def menu_set_of_the_day(context):
+    """FB-34.20.3: первый набор («Mittags in drei Gängen») на лист дня; только при заказах."""
+    from apps.catalog.combos import active_combos
+    from apps.core import modules
+
+    tenant = getattr(context.get("request"), "tenant", None)
+    if tenant is None or not modules.is_module_active(tenant, "orders"):
+        return None
+    return active_combos().prefetch_related(None).first()
+
+
 @register.simple_tag
 def additive_legend(groups):
     """KA-12 WR-2 (E3.12): легенда номеров Zusatzstoffe по фактически встреченным

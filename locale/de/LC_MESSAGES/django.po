@@ -42297,3 +42297,58 @@ msgstr "Gericht des Tages → Karte → Tisch → Anfahrt"
 
 msgid "Aufbau der Seiten"
 msgstr "Aufbau der Seiten"
+
+msgid "Karte als PDF"
+msgstr "Karte als PDF"
+
+msgid "Allergene"
+msgstr "Allergene"
+
+msgid "Zusatzstoffe"
+msgstr "Zusatzstoffe"
+
+msgid "Bei einer starken Allergie sprechen Sie uns bitte vor dem Bestellen an."
+msgstr "Bei einer starken Allergie sprechen Sie uns bitte vor dem Bestellen an."
+
+msgid "Tageskarte"
+msgstr "Tageskarte"
+
+msgid "Ganze Karte lesen"
+msgstr "Ganze Karte lesen"
+
+msgid "A bis N: Allergene"
+msgstr "A bis N: Allergene"
+
+msgid "Tisch für heute"
+msgstr "Tisch für heute"
+
+msgid "Anderen Tag wählen"
+msgstr "Anderen Tag wählen"
+
+msgid "Noch frei:"
+msgstr "Noch frei:"
+
+msgid "Heute ist online kein Tisch mehr frei."
+msgstr "Heute ist online kein Tisch mehr frei."
+
+msgid "Speisekarte öffnen"
+msgstr "Speisekarte öffnen"
+
+msgid "Heute auf der Tageskarte"
+msgstr "Heute auf der Tageskarte"
+
+#, python-format
+msgid "Heute gibt es %(dish)s"
+msgstr "Heute gibt es %(dish)s"
+
+#, python-format
+msgid "heute %(n)s Gericht"
+msgid_plural "heute %(n)s Gerichte"
+msgstr[0] "heute %(n)s Gericht"
+msgstr[1] "heute %(n)s Gerichte"
+
+#, python-format
+msgid "%(n)s Person"
+msgid_plural "%(n)s Personen"
+msgstr[0] "%(n)s Person"
+msgstr[1] "%(n)s Personen"

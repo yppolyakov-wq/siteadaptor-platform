@@ -42630,3 +42630,62 @@ msgstr "Страва дня → Меню → Стіл → Як дістатис�
 
 msgid "Aufbau der Seiten"
 msgstr "Будова сторінок"
+
+msgid "Karte als PDF"
+msgstr "Меню в PDF"
+
+msgid "Allergene"
+msgstr "Алергени"
+
+msgid "Zusatzstoffe"
+msgstr "Добавки"
+
+msgid "Bei einer starken Allergie sprechen Sie uns bitte vor dem Bestellen an."
+msgstr "Якщо у вас сильна алергія, будь ласка, скажіть нам до замовлення."
+
+msgid "Tageskarte"
+msgstr "Меню дня"
+
+msgid "Ganze Karte lesen"
+msgstr "Усе меню"
+
+msgid "A bis N: Allergene"
+msgstr "A–N: алергени"
+
+msgid "Tisch für heute"
+msgstr "Стіл на сьогодні"
+
+msgid "Anderen Tag wählen"
+msgstr "Обрати інший день"
+
+msgid "Noch frei:"
+msgstr "Вільно:"
+
+msgid "Heute ist online kein Tisch mehr frei."
+msgstr "На сьогодні вільних столів онлайн більше немає."
+
+msgid "Speisekarte öffnen"
+msgstr "Відкрити меню"
+
+msgid "Heute auf der Tageskarte"
+msgstr "Сьогодні в меню дня"
+
+#, python-format
+msgid "Heute gibt es %(dish)s"
+msgstr "Сьогодні: %(dish)s"
+
+#, python-format
+msgid "heute %(n)s Gericht"
+msgid_plural "heute %(n)s Gerichte"
+msgstr[0] "сьогодні %(n)s страва"
+msgstr[1] "сьогодні %(n)s страви"
+msgstr[2] "сьогодні %(n)s страв"
+msgstr[3] "сьогодні %(n)s страви"
+
+#, python-format
+msgid "%(n)s Person"
+msgid_plural "%(n)s Personen"
+msgstr[0] "%(n)s особа"
+msgstr[1] "%(n)s особи"
+msgstr[2] "%(n)s осіб"
+msgstr[3] "%(n)s особи"

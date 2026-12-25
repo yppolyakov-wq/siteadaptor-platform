@@ -1,0 +1,43 @@
+{% load i18n siteui %}{% comment %}FB-34.20.3: первый экран устройства «Speisekarte» — заголовок из блюда дня, лист
+«Tageskarte», полоса «Tisch für heute». Нет блюда дня — обычный баннер владельца. Полоса —
+форма (без JS ведёт на бронь), времена досылает `_tisch_script.html` мимо кэша главной.{% endcomment %}
+{% menu_today as today %}{% menu_labels_active as show_labels %}
+<section class="sk-start{% if not today %} sk-start-plain{% endif %}"{% if storefront_page_bg %} style="--sk-ground: {{ storefront_page_bg }};"{% endif %} data-hero-split data-sk-start>
+  <div class="sk-start-in {{ storefront_page_width }} mx-auto px-4">
+    <div class="sk-start-grid">
+      <div class="sk-lead">
+        {% if today %}{% with p=today.dish.product %}
+        <h1 class="sk-title">{% blocktrans with dish=p %}Heute gibt es {{ dish }}{% endblocktrans %}</h1>
+        <p class="sk-intro">{% if p.description_text %}{{ p.description_text|striptags|truncatechars:120 }}{% endif %}</p>
+        {% if lead.text %}<p class="sk-intro whitespace-pre-line"{% if not lead.from_banner and "hero" not in sample_wrapped %} data-edit="hero_text"{% endif %}>{{ lead.text }}</p>{% endif %}
+        {% if p.primary_image.url or lead.image %}<div class="sk-lead-photo"><img src="{{ p.primary_image.url|default:lead.image }}" alt="" fetchpriority="high"></div>{% endif %}
+        {% endwith %}{% else %}
+        <h1 class="sk-title"{% if not lead.from_banner %} data-edit="hero_title"{% endif %}>{{ lead.title|default:request.tenant.name }}</h1>
+        {% if lead.text %}<p class="sk-intro whitespace-pre-line"{% if not lead.from_banner and "hero" not in sample_wrapped %} data-edit="hero_text"{% endif %}>{{ lead.text }}</p>{% endif %}
+        <div class="sk-actions">{% include "storefront/sections/_hero_cta.html" with cta_label=lead.button_label cta_href=lead.href %}{% if has_products %}<a href="{% url 'storefront-products' %}" class="sk-btn sk-btn-ghost mt-5">{% trans "Ganze Karte lesen" %}</a>{% endif %}</div>
+        {% endif %}
+      </div>
+      {% if today %}
+      <section class="sk-sheet sk-day" aria-labelledby="sk-day">
+        <p class="sk-day-date">{{ today.day|date:"l, j. E" }}</p>
+        <h2 class="sk-section-title" id="sk-day">{% trans "Tageskarte" %}</h2>
+        <ul>{% for r in today.rows %}{% include "storefront/speisekarte/_gericht.html" with p=r.product hide_days=True %}{% endfor %}</ul>
+        {% menu_set_of_the_day as c %}{% if c %}<a href="{% url 'storefront-combo' c.pk %}" class="sk-set"><span class="sk-line"><span class="sk-name">{{ c.name_localized }}</span><span class="flex-1"></span><span class="sk-price">{{ c.price|floatformat:2 }} {{ c.currency|cursym }}{% if c.price_per_person %} {% trans "pro Person" %}{% endif %}</span></span>{% if c.description_localized %}<span class="block">{{ c.description_localized|striptags|truncatechars:90 }}</span>{% endif %}</a>{% endif %}
+        <p class="sk-day-foot"><a href="{% url 'storefront-products' %}" class="sk-link">{% trans "Ganze Karte lesen" %}</a>{% if show_labels %}<span class="sk-note">{% trans "A bis N: Allergene" %}</span>{% endif %}</p>
+      </section>
+      {% elif lead.image %}
+      <div class="sk-lead-photo"><img src="{{ lead.image }}" alt="" fetchpriority="high"{% if not lead.from_banner %} data-sf-media-slot="hero"{% endif %}></div>
+      {% endif %}
+    </div>
+    {% table_party_choices as parties %}{% if parties %}
+    <form method="get" action="{% url 'storefront-tisch' %}" class="sk-strip" aria-labelledby="sk-strip" data-tisch-heute="{% url 'storefront-tisch-heute' %}">
+      <h2 id="sk-strip" class="sk-strip-title">{% trans "Tisch für heute" %}</h2>
+      <label class="sr-only" for="sk-party">{% trans "Personen" %}</label>
+      <select id="sk-party" name="gaeste" class="sk-select">{% for n in parties %}<option value="{{ n }}"{% if n == 2 %} selected{% endif %}>{% blocktrans count n=n %}{{ n }} Person{% plural %}{{ n }} Personen{% endblocktrans %}</option>{% endfor %}</select>
+      <div class="sk-times" data-tisch-zeiten role="status"></div>
+      <button type="submit" class="sk-btn">{% trans "Anderen Tag wählen" %}</button>
+    </form>
+    {% include "storefront/speisekarte/_tisch_script.html" %}
+    {% endif %}
+  </div>
+</section>

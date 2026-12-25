@@ -42210,3 +42210,58 @@ msgstr "Dish of the day → Menu → Table → Directions"
 
 msgid "Aufbau der Seiten"
 msgstr "Page structure"
+
+msgid "Karte als PDF"
+msgstr "Menu as PDF"
+
+msgid "Allergene"
+msgstr "Allergens"
+
+msgid "Zusatzstoffe"
+msgstr "Additives"
+
+msgid "Bei einer starken Allergie sprechen Sie uns bitte vor dem Bestellen an."
+msgstr "If you have a severe allergy, please talk to us before you order."
+
+msgid "Tageskarte"
+msgstr "Today's menu"
+
+msgid "Ganze Karte lesen"
+msgstr "See the full menu"
+
+msgid "A bis N: Allergene"
+msgstr "A to N: allergens"
+
+msgid "Tisch für heute"
+msgstr "Table for today"
+
+msgid "Anderen Tag wählen"
+msgstr "Choose another day"
+
+msgid "Noch frei:"
+msgstr "Still free:"
+
+msgid "Heute ist online kein Tisch mehr frei."
+msgstr "No more tables online today."
+
+msgid "Speisekarte öffnen"
+msgstr "Open the menu"
+
+msgid "Heute auf der Tageskarte"
+msgstr "On today's menu"
+
+#, python-format
+msgid "Heute gibt es %(dish)s"
+msgstr "Today: %(dish)s"
+
+#, python-format
+msgid "heute %(n)s Gericht"
+msgid_plural "heute %(n)s Gerichte"
+msgstr[0] "%(n)s dish today"
+msgstr[1] "%(n)s dishes today"
+
+#, python-format
+msgid "%(n)s Person"
+msgid_plural "%(n)s Personen"
+msgstr[0] "%(n)s person"
+msgstr[1] "%(n)s people"

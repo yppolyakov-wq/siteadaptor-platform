@@ -1,0 +1,32 @@
+{% comment %}FB-34.20.3: времена на сегодня — отдельным запросом, когда полоса видна (панель меню —
+при открытии). Сбой или лимит: место пустое, форма и ссылка на бронь работают сами.{% endcomment %}<script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
+(function () {
+  if (window.skTisch) return;
+  window.skTisch = true;
+  function load(box) {
+    var out = box.querySelector("[data-tisch-zeiten]"), sel = box.querySelector("select");
+    var url = box.getAttribute("data-tisch-heute") + "?gaeste=" + (sel ? sel.value : 2);
+    box.skUrl = url;
+    fetch(url, { credentials: "same-origin" }).then(function (r) {
+      if (!r.ok || r.redirected) throw new Error(r.status);
+      return r.text();
+    }).then(function (html) {
+      if (box.skUrl === url) out.innerHTML = html; // ответ на прежнее число гостей не нужен
+    }).catch(function () {
+      if (box.skUrl === url) out.textContent = "";
+    });
+  }
+  function init() {
+    var boxes = [].slice.call(document.querySelectorAll("[data-tisch-heute]"));
+    var seen = window.IntersectionObserver && new IntersectionObserver(function (es) {
+      es.forEach(function (e) { if (e.isIntersecting) { seen.unobserve(e.target); load(e.target); } });
+    });
+    boxes.forEach(function (box) {
+      if (seen) seen.observe(box); else load(box);
+      var sel = box.querySelector("select");
+      if (sel) sel.addEventListener("change", function () { load(box); });
+    });
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
+})();
+</script>

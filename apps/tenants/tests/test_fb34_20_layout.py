@@ -385,3 +385,46 @@ def test_every_demo_kit_pairs_a_fitting_theme_and_layout():
 def test_stale_layout_key_is_no_layout():
     assert sitetemplates.layout_of({"design": {"layout": "gibt-es-nicht"}}) == ""
     assert sitetemplates.layout_of({"design": {"layout": ["x"]}}) == ""
+
+
+def test_both_screens_pass_the_layout_to_the_theme_list():
+    """Ревью .1: устройство в список тем передают сами экраны, а не только функция."""
+    from apps.core import setup_steps
+
+    def offered(tenant):
+        html = design_page.design_view(
+            _req("/dashboard/design/?tab=fertig&alle=1", tenant)
+        ).content.decode()
+        wizard = _keys(setup_steps._ctx_template(_req("/dashboard/setup/", tenant))["looks"])
+        return html, wizard
+
+    tenant = _restaurant()
+    html, wizard = offered(tenant)
+    assert (
+        'type="hidden" name="look" value="speisekarte"' not in html and "speisekarte" not in wizard
+    )
+    sitetemplates.apply_bundle(tenant, "speisekarte")
+    tenant.refresh_from_db()
+    html, wizard = offered(tenant)
+    assert 'type="hidden" name="look" value="speisekarte"' in html and wizard[0] == "speisekarte"
+    assert 'type="hidden" name="look" value="katalog"' not in html and "katalog" not in wizard
+
+
+def test_theme_is_checked_against_the_stored_layout():
+    """Ревью .1: соседняя вкладка сменила устройство — решает строка в базе, не старый объект."""
+    stale = _restaurant()
+    sitetemplates.apply_bundle(Tenant.objects.get(pk=stale.pk), "speisekarte")
+    assert stale.site_config.get("design") is None
+    assert sitetemplates.apply_look(stale, "katalog") is False
+    assert _design(Tenant.objects.get(pk=stale.pk))["look"] == "speisekarte"
+
+
+def test_speisekarte_look_survives_apply_and_normalize():
+    tenant = _restaurant()
+    sitetemplates.apply_bundle(tenant, "speisekarte")
+    tenant.refresh_from_db()
+    cfg = siteconfig.normalize(tenant.site_config)
+    look = sitetemplates.get_look_family("speisekarte")
+    for part in ("site_defaults", "typography"):
+        for key, value in (look.get(part) or {}).items():
+            assert cfg[part].get(key) == value, (part, key)

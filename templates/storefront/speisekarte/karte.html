@@ -1,0 +1,76 @@
+{% extends "storefront/products.html" %}
+{% load i18n siteui richtext %}
+{% comment %}FB-34.20.2: каталог устройства «Speisekarte» — печатная карта. Каркас, баннеры, свои
+блоки, пагинация и пустое состояние — от products.html; своё только: шапка, указатель слева,
+листы. Раскладка листов — `catalog/menu_card.py` (`menu_sheets` вьюхи).{% endcomment %}
+
+{% block listing_header %}
+<div class="sk-head">
+  <div class="min-w-0">
+    {% if catalog_breadcrumbs %}<nav aria-label="Breadcrumb" class="sk-crumbs" data-breadcrumbs>
+      {% for name, url in catalog_breadcrumbs %}{% if not forloop.first %}<span aria-hidden="true">›</span>{% endif %}{% if url %}<a href="{{ url }}">{{ name }}</a>{% else %}<span aria-current="page">{{ name }}</span>{% endif %}{% endfor %}
+    </nav>{% endif %}
+    <h1 class="sk-title">{% if current_category %}{{ current_category }}{% else %}<span data-edit="catalog_title">{{ catalog_head_title }}</span>{% endif %}</h1>
+    {% if catalog_intro and not current_category or is_preview %}<p class="sk-intro" data-edit="catalog_intro">{{ catalog_intro }}</p>{% endif %}
+    {% rich_block category_description css="sk-intro" %}
+    {% if has_combos %}<a href="{% url 'storefront-combos' %}" class="sk-link">{{ combos_teaser_label }} <span aria-hidden="true">→</span></a>{% endif %}
+  </div>
+  {% if menu_pdf_available %}<a href="{% url 'storefront-speisekarte-pdf' %}" target="_blank" rel="noopener" class="sk-pdf">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>
+    {% trans "Karte als PDF" %}</a>{% endif %}
+</div>
+{% endblock %}
+
+{% comment %}Указатель и «Nur zeigen» стоят рядом с листами (listing_grid); здесь — только снятие
+фильтров, пришедших ссылкой или из поиска.{% endcomment %}
+{% block listing_facets %}
+{% if active_filter_pills %}
+<div class="sk-pills" role="group" aria-label="{% trans 'Filter' %}" data-active-filters>
+  {% for pill in active_filter_pills %}<a href="{% if current_category %}{% url 'storefront-category' current_category.slug %}{% else %}{% url 'storefront-products' %}{% endif %}{% if pill.qs %}?{{ pill.qs }}{% endif %}">{{ pill.label }}<span aria-hidden="true">✕</span><span class="sr-only">{% trans "Remove filter" %}</span></a>{% endfor %}
+</div>
+{% endif %}
+{% endblock %}
+
+{% block listing_toolbar %}{% endblock %}
+
+{% block listing_grid %}
+{% if menu_sheets %}
+{% menu_labels_active as show_labels %}
+{% price_groups_from page.items as price_groups %}
+<div class="sk-page" data-sf-section="catalog" data-speisekarte>
+  <div class="sk-side">
+    {% if menu_section_count > 1 %}<nav aria-label="{% trans 'Abschnitte' %}">
+      <ul class="sk-index">{% for sheet in menu_sheets %}{% for s in sheet %}<li><a href="#{{ s.anchor }}"><span>{{ s.name }}</span> <span class="sk-count">{{ s.count }}</span></a></li>{% endfor %}{% endfor %}</ul>
+    </nav>{% endif %}
+    {% if catalog_show_filters and diet_chips or catalog_show_filters and heute_count %}
+    <h2 class="sk-only-title" id="sk-only">{% trans "Nur zeigen" %}</h2>
+    <ul class="sk-only" aria-labelledby="sk-only">
+      {% if heute_count %}<li><a href="{% if only_heute %}{{ request.path }}{% else %}?heute=1{% endif %}"{% if only_heute %} aria-current="true"{% endif %}><span class="sk-box" aria-hidden="true"></span>{% trans "Heute auf der Karte" %}</a></li>{% endif %}
+      {% for d in diet_chips %}<li><a href="{% if active_diet == d.code %}{{ request.path }}{% else %}?diet={{ d.code }}{% endif %}"{% if active_diet == d.code %} aria-current="true"{% endif %}><span class="sk-box" aria-hidden="true"></span>{{ d.label }}</a></li>{% endfor %}
+    </ul>
+    {% endif %}
+    {% if show_labels %}<p class="sk-note">{% trans "Bei einer starken Allergie sprechen Sie uns bitte vor dem Bestellen an." %}</p>{% endif %}
+  </div>
+  <div class="min-w-0">
+    {% for sheet in menu_sheets %}
+    <div class="sk-sheet">
+      {% for s in sheet %}
+      <section class="sk-section" aria-labelledby="{{ s.anchor }}">
+        <div class="sk-section-head">
+          <h2 class="sk-section-title" id="{{ s.anchor }}">{{ s.name }}</h2>
+          {% if s.photo %}<img src="{{ s.photo }}" alt="" loading="lazy" class="sk-photo">{% endif %}
+        </div>
+        {% if s.volumes %}{% include "storefront/speisekarte/_getraenke.html" %}{% else %}
+        <ul>{% for r in s.rows %}{% include "storefront/speisekarte/_gericht.html" with p=r.product %}{% endfor %}</ul>
+        {% endif %}
+      </section>
+      {% endfor %}
+    </div>
+    {% endfor %}
+    {% if show_labels %}{% allergen_legend price_groups as al %}{% additive_legend price_groups as adl %}
+    {% if al %}<p class="sk-legend" data-allergen-legend><b>{% trans "Allergene" %}:</b> {% for letter, label in al %}<span><b>{{ letter }}</b> {{ label }}</span> {% endfor %}</p>{% endif %}
+    {% if adl %}<p class="sk-legend" data-additive-legend><b>{% trans "Zusatzstoffe" %}:</b> {% for num, label in adl %}<span><b>{{ num }}</b> {{ label }}</span> {% endfor %}</p>{% endif %}{% endif %}
+  </div>
+</div>
+{% else %}{{ block.super }}{% endif %}
+{% endblock %}

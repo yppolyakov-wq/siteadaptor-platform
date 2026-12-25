@@ -1608,6 +1608,33 @@ def tisch_slots(request):
     return _render_embed(request, "storefront/booking_slots.html", ctx, embed)
 
 
+def tisch_heute(request):
+    """FB-34.20.3: кусок «свободно сегодня» для главной и панели меню — мимо кэша страниц."""
+    from . import free_tables
+
+    _require_booking_active(request)
+    tables = list(table_rules.online_tables())
+    if not tables:
+        raise Http404
+    # Дороже обычной страницы (слоты каждого стола) и без логина — свой лимит, мягче не нужен.
+    if ratelimit.hit("tisch_heute", ratelimit.client_ip(request), limit=60, window=60):
+        return HttpResponse(status=429)
+    choices = free_tables.party_choices(request.tenant, tables)
+    party = min(_party_from(request.GET.get("gaeste"), free_tables.DEFAULT_PARTY), choices[-1])
+    response = render(
+        request,
+        "storefront/speisekarte/_freie_zeiten.html",
+        {
+            "times": free_tables.today_times(party, tables),
+            "party": party,
+            "today": timezone.localdate(),
+        },
+    )
+    response["Cache-Control"] = "private, no-store"
+    response["X-Robots-Tag"] = "noindex"
+    return response
+
+
 def tisch_book(request):
     """KA-12 GA-4: бронь автоподбором — годные столы (наименьший первым) по очереди."""
     _require_booking_active(request)

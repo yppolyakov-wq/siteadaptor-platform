@@ -24,7 +24,7 @@ _BOTTOM = 25 * mm
 
 
 def _allergen_letters():
-    """Стабильная карта аллерген-код → буква сноски (a..n по реестру LMIV).
+    """Стабильная карта аллерген-код → буква сноски (A..N по реестру LMIV).
 
     MEN-24a: источник поднят в food.allergen_letters — те же буквы у витринного
     прайс-листа; здесь остаётся тонкая обёртка ради существующих колл-сайтов."""
@@ -62,7 +62,7 @@ def build_menu_pdf(tenant, groups) -> bytes:
     letters = _allergen_letters()
     used_allergens = set()
     # KA-H5: Zusatzstoffe (LMIV/ZZulV) — номером у блюда + легендой, как аллергены.
-    from apps.catalog.food import additive_number_str, additive_numbers
+    from apps.catalog.food import additive_number_str, additive_numbers, allergen_letter_str
 
     add_numbers = additive_numbers()
     used_additives = set()
@@ -107,7 +107,7 @@ def build_menu_pdf(tenant, groups) -> bytes:
         for p in products:
             ensure(14 * mm)
             name = p.get_i18n("name")
-            codes = "".join(sorted(letters[a] for a in (p.allergens or []) if a in letters))
+            codes = allergen_letter_str(p.allergens)
             used_allergens.update(a for a in (p.allergens or []) if a in letters)
             additives = additive_number_str(getattr(p, "additives", None))
             used_additives.update(

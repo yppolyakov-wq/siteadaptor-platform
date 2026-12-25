@@ -1676,7 +1676,9 @@ def product_list(request, slug=None):
     if category is not None and path_mode:
         own_page = detail_parts.object_page(request, raw_cfg, "category", category)
         raw_cfg = detail_parts.request_page_config(request, raw_cfg, own_page)
-    cfg = siteconfig.normalize(raw_cfg)
+    from apps.tenants import sitetemplates
+
+    cfg = sitetemplates.layout_config(request, siteconfig.normalize(raw_cfg))
     from django.utils.translation import get_language
 
     from apps.core import page_title
@@ -2245,9 +2247,22 @@ def product_list(request, slug=None):
     from apps.core import banners as _banners
 
     _root_header_photo = cfg.get("hero_image") or _banners.first_image(cfg)
+    # FB-34.20.2: у устройства «Speisekarte» прайс-вид каталога — печатная карта. Другой вид
+    # (выбор посетителя, своя композиция раздела) остаётся прежней страницей.
+    template, menu_sheets = "storefront/products.html", []
+    if (
+        sitetemplates.layout_of(cfg) == "speisekarte"
+        and str(cfg["catalog_layout"]["preset"]).startswith("preisliste")
+        and cat_style in ("", "preisliste")
+    ):
+        from apps.catalog import menu_card
+        from apps.tenants.templatetags.siteui import price_groups_from
+
+        template = "storefront/speisekarte/karte.html"
+        menu_sheets = menu_card.sheets(price_groups_from(page.items))
     return render(
         request,
-        "storefront/products.html",
+        template,
         {
             "page": page,
             # FB-29.8b: пустой каталог в предпросмотре дизайна — товары-примеры.
@@ -2447,6 +2462,8 @@ def product_list(request, slug=None):
             # 2026-09-03: число найденного — покупатель видит объём выдачи,
             # а не только первую страницу (пагинация каталога — курсорная).
             "result_count": products.count(),
+            "menu_sheets": menu_sheets,
+            "menu_section_count": sum(len(sheet) for sheet in menu_sheets),
             # Carry-over для формы сорта и ссылки «Show more».
             "filter_hidden": filter_hidden,
             "filter_qs": filter_qs,

@@ -33,7 +33,7 @@
     ниже меняет подпись на «Mehr anzeigen» — тот же URL полного меню.{% endcomment %}
     {% comment %}FB-30.10: в предпросмотре дизайна прайс-лист пустого магазина — из товаров-примеров (раньше секция была пустой).{% endcomment %}
     {% if products_are_samples %}{% sample_price_groups products_preview as price_groups %}{% else %}{% price_list_groups rows=section_row.rows|default:0 row=section_row as price_groups %}{% endif %}
-    {% include "storefront/lists/_price_list_box.html" with pl_style=section_row.style plv_key="products" plv_cols=section_row.layout.cols plv_mobile=section_row.layout.mobile %}
+    {% if storefront_layout == "speisekarte" and section_row.style == "preisliste_karte" %}{% include "storefront/speisekarte/_auszug.html" %}{% else %}{% include "storefront/lists/_price_list_box.html" with pl_style=section_row.style plv_key="products" plv_cols=section_row.layout.cols plv_mobile=section_row.layout.mobile %}{% endif %}
   {% else %}
   {% builtin_all_url section_row products_url as more_url %}{% row_card section_row as row_card_style %}
   <div data-grid="products" class="{% grid_classes site 'products' %}" {% grid_attrs site 'products' count=products_preview|length more=True %}>

@@ -1006,6 +1006,17 @@ def layout_of(config) -> str:
     return key if isinstance(key, str) and key in layout_keys() else ""
 
 
+def layout_config(request, cfg: dict) -> dict:
+    """Конфиг, каким его показывает ЭТОТ рендер: выбранный в предпросмотре или в демо дизайн с
+    устройством (или вместо устройства) — для вьюх, которым устройство меняет страницу."""
+    from apps.core.demo_switch import overlay_bundle_key
+
+    bundle = get_bundle(overlay_bundle_key(request))
+    if bundle is not None and (bundle.get("layout") or layout_of(cfg)):
+        return apply_preview_bundle(cfg, bundle["key"])
+    return cfg
+
+
 def layout_label(key: str) -> str:
     """Имя устройства для владельца — имя сборки, которая его объявила."""
     bundle = next((b for b in BUNDLES if key and b.get("layout") == key), None)
