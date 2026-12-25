@@ -1001,7 +1001,9 @@ def layout_keys() -> frozenset:
 def layout_of(config) -> str:
     """Устройство страниц сайта ("" — прежние страницы)."""
     design = (config or {}).get("design")
-    return (design.get("layout") or "") if isinstance(design, dict) else ""
+    key = design.get("layout") if isinstance(design, dict) else ""
+    # сырой конфиг с устаревшим ключом — то же, что скажет normalize
+    return key if isinstance(key, str) and key in layout_keys() else ""
 
 
 def layout_label(key: str) -> str:
@@ -1255,9 +1257,11 @@ def apply_template(tenant, key) -> bool:
     def compute(row):
         config = _applied(row.site_config, template)
         if layout_of(config):  # шаблон — другая композиция: устройство снимается вместе со сборкой
-            design = {
-                k: v for k, v in config["design"].items() if k not in ("layout", "bundle", "look")
-            }
+            design = {k: v for k, v in config["design"].items() if k not in ("layout", "bundle")}
+            if not look_fits(
+                get_look_family(design.get("look")), ""
+            ):  # тема была только под устройство
+                design.pop("look", None)
             config = siteconfig.normalize({**config, "design": design})
         return config, template.get("accent")
 

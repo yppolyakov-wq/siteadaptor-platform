@@ -324,3 +324,64 @@ def test_confirmation_names_the_new_page_structure_and_cancel_writes_nothing():
     tenant.refresh_from_db()
     assert row("speisekarte") is None
     assert row("deal_neon")["new"] == "Standard"
+
+
+def _wizard(tenant, **data):
+    from apps.core import setup_steps
+
+    request = _req("/dashboard/setup/", tenant, "post", data)
+    return setup_steps._post_template(request), [str(m) for m in get_messages(request)]
+
+
+def test_wizard_keeps_a_chosen_design_when_nothing_is_picked():
+    """«Weiter» на слайде «Stil» без выбора не снимает дизайн: ни один шаблон не отмечен."""
+    from django.template.loader import render_to_string
+
+    from apps.core import setup_steps
+
+    tenant = _restaurant()
+
+    def checked():
+        request = _req("/dashboard/setup/", tenant)
+        ctx = {"step": "stil", **setup_steps._ctx_template(request)}
+        return render_to_string("tenant/setup/_step_stil.html", ctx, request).count(" checked ")
+
+    assert checked() == 1  # новый сайт: первый шаблон предложен, как прежде
+    sitetemplates.apply_bundle(tenant, "speisekarte")
+    tenant.refresh_from_db()
+    assert checked() == 0
+    before = Tenant.objects.get(pk=tenant.pk).site_config
+    assert _wizard(tenant) == (None, [])
+    assert Tenant.objects.get(pk=tenant.pk).site_config == before
+
+
+@pytest.mark.parametrize("name", ["bundle", "look", "template"])
+def test_wizard_stays_on_the_slide_when_the_choice_is_refused(name):
+    tenant = _restaurant()
+    before = Tenant.objects.get(pk=tenant.pk).site_config
+    data = {"template": "gastro", name: "gibt-es-nicht"}
+    assert _wizard(tenant, **data) == (False, ["Dieses Design gibt es nicht."])
+    assert _wizard(tenant, **data, action="live") == (False, [])  # превью сообщения не копит
+    assert Tenant.objects.get(pk=tenant.pk).site_config == before
+
+
+def test_site_template_keeps_a_theme_that_fits_without_the_layout():
+    tenant = _restaurant()
+    sitetemplates.apply_bundle(tenant, "speisekarte")
+    sitetemplates.apply_look(tenant, "warm")
+    sitetemplates.apply_template(tenant, "gastro")
+    assert _design(tenant) == {"look": "warm"}
+
+
+def test_every_demo_kit_pairs_a_fitting_theme_and_layout():
+    for key, kit in demo_kits.KITS.items():
+        bundle = sitetemplates.get_bundle(kit.bundle) if kit.bundle else None
+        look = kit.look or (bundle or {}).get("look")
+        if look:
+            layout = (bundle or {}).get("layout", "")
+            assert sitetemplates.look_fits(sitetemplates.get_look_family(look), layout), key
+
+
+def test_stale_layout_key_is_no_layout():
+    assert sitetemplates.layout_of({"design": {"layout": "gibt-es-nicht"}}) == ""
+    assert sitetemplates.layout_of({"design": {"layout": ["x"]}}) == ""
