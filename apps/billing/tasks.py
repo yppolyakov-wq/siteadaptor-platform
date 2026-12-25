@@ -13,11 +13,13 @@ from django.conf import settings
 from django.core.mail import send_mail
 from django.utils import timezone
 
+from apps.audit.models import AuditEvent
+from apps.audit.services import audit_event
 from apps.core.jobs import idempotent_task
 from apps.tenants.models import Tenant
 
 from . import subscription_sync
-from .state_machine import PAST_DUE, SUSPENDED, TRIAL, TRIAL_EXPIRED, SubscriptionSM
+from .state_machine import ACTIVE, PAST_DUE, SUSPENDED, TRIAL, TRIAL_EXPIRED, SubscriptionSM
 
 logger = logging.getLogger(__name__)
 
@@ -38,30 +40,38 @@ def _apply_safely(sm, tenant, dst) -> bool:
 
 #: 34b: Stripe не ответил столько раз подряд — остальных сегодня не спрашиваем (вопрос — до 10 с).
 _MAX_SYNC_FAILURES = 3
+#: Stripe ответил полностью, и живой подписки нет.
+_NOT_PAYING = frozenset({subscription_sync.UNPAID, subscription_sync.PENDING})
+#: Журнал: о каком бизнесе и сроке владельцу платформы уже написали (в админке — готовый список).
+_UNCONFIRMED = "subscription.unconfirmed"
 
 
 class _PaidCheck:
-    """34b: перед приостановкой спросить Stripe. Закрываем, только если он ответил «не платит»."""
+    """34b: вопросы суточного прохода к Stripe. Неответ — `None`: решать по нему нельзя."""
 
     def __init__(self):
         self.failures = 0
 
-    def may_suspend(self, tenant) -> bool:
-        if not tenant.stripe_customer_id:
-            return True  # у Stripe о бизнесе спрашивать нечего
+    def ask(self, tenant) -> str | None:
         if self.failures >= _MAX_SYNC_FAILURES:
-            logger.warning("Подписка %s: Stripe недоступен, не закрываем", tenant.schema_name)
-            return False
+            logger.warning("Подписка %s: Stripe недоступен, пропускаем", tenant.schema_name)
+            return None
         try:
             verdict = subscription_sync.sync(tenant, closes=False)
         except subscription_sync.SyncRetry:
             self.failures += 1
-            return False
+            return None
         except Exception:  # noqa: BLE001 — SM11: один бизнес не останавливает обход
             logger.exception("Подписка %s: сверка со Stripe не удалась", tenant.schema_name)
-            return False
+            return None
         self.failures = 0
-        return verdict in (subscription_sync.UNPAID, subscription_sync.PENDING)
+        return verdict
+
+    def may_suspend(self, tenant) -> bool:
+        """Закрываем, только если Stripe ответил «не платит»."""
+        if not tenant.stripe_customer_id:
+            return True  # у Stripe о бизнесе спрашивать нечего
+        return self.ask(tenant) in _NOT_PAYING
 
 
 def roll_subscription_lifecycle(now=None) -> dict:
@@ -98,6 +108,70 @@ def roll_subscription_lifecycle(now=None) -> dict:
             suspended += 1
 
     return {"trial_expired": trial_expired, "suspended": suspended}
+
+
+def check_paid_businesses(now=None) -> dict:
+    """34b: бизнес числится оплаченным, а срок прошёл — спросить Stripe.
+
+    Решение владельца (2026-12-24): подписки нет — только сообщить ему списком, статус не менять;
+    об одном бизнесе с одним сроком — один раз. Живая подписка — дату обновит `sync`."""
+    from django_tenants.utils import get_public_schema_name
+
+    now = now or timezone.now()
+    check, found = _PaidCheck(), []
+    for tenant in Tenant.objects.filter(
+        subscription_status=ACTIVE, subscription_ends_at__lte=now
+    ).exclude(schema_name=get_public_schema_name()):
+        if check.ask(tenant) in _NOT_PAYING and not _already_reported(tenant):
+            found.append(tenant)
+    if found and _mail_unconfirmed(found):
+        for tenant in found:
+            audit_event(
+                action=_UNCONFIRMED,
+                resource_type="tenant",
+                resource_id=tenant.pk,
+                tenant_schema=tenant.schema_name,
+                context={"ends_at": tenant.subscription_ends_at.isoformat()},
+            )
+    return {"unconfirmed": len(found)}
+
+
+def _already_reported(tenant) -> bool:
+    return AuditEvent.objects.filter(
+        action=_UNCONFIRMED,
+        resource_type="tenant",
+        resource_id=str(tenant.pk),
+        context__ends_at=tenant.subscription_ends_at.isoformat(),
+    ).exists()
+
+
+def _mail_unconfirmed(tenants) -> bool:
+    """Одно письмо владельцу платформы (внутреннее, по-русски). Не ушло — `False`: завтра попробуем снова."""
+    from apps.support.services import one_line, platform_address, platform_url
+
+    lines = [
+        f"- {one_line(t.name)} ({t.schema_name}), {t.subscription_ends_at:%d.%m.%Y}: "
+        f"{platform_url()}/admin/tenants/tenant/{t.pk}/change/"
+        for t in tenants
+    ]
+    to = platform_address()
+    if not to:
+        logger.error("Оплаченные без подписки у Stripe: %s — адрес платформы не задан", len(lines))
+        return False
+    try:
+        send_mail(
+            subject=f"siteadaptor: оплачены, но подписки у Stripe нет ({len(lines)})",
+            message=(
+                "Эти бизнесы числятся оплаченными, но оплаченный срок прошёл, а действующей "
+                "подписки у Stripe нет. Статус не менялся — решение за вами.\n\n" + "\n".join(lines)
+            ),
+            from_email=settings.DEFAULT_FROM_EMAIL,
+            recipient_list=[to],
+        )
+    except Exception:  # noqa: BLE001 — письмо повторится завтра, проход не падает
+        logger.exception("Оплаченные без подписки у Stripe: письмо не ушло (%s)", len(lines))
+        return False
+    return True
 
 
 @idempotent_task()
@@ -149,6 +223,10 @@ def roll_subscriptions():
     now = timezone.now()
     result = roll_subscription_lifecycle(now)
     result["reminders"] = enqueue_trial_reminders(now)
+    try:
+        result.update(check_paid_businesses(now))
+    except Exception:  # noqa: BLE001 — сверка не отменяет сделанное проходом
+        logger.exception("Сверка оплаченных бизнесов со Stripe не удалась")
     return result
 
 
@@ -162,7 +240,6 @@ def bill_usage_fees():
     """
     from django_tenants.utils import get_public_schema_name
 
-    from .state_machine import ACTIVE
     from .usage import bill_tenant, previous_period
 
     period = previous_period()
