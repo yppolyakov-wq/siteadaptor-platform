@@ -68,6 +68,7 @@ MSGIDS = (
     "Tag und Uhrzeit → Theke → Tüte",
     "Abholnummer",
     "Bis später!",
+    "„%(item)s“ ist heute ausverkauft.",
 )
 
 

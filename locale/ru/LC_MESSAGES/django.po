@@ -42621,6 +42621,11 @@ msgstr "Номер выдачи"
 msgid "Bis später!"
 msgstr "До встречи!"
 
+#: apps/orders/refusal.py
+#, python-format
+msgid "„%(item)s“ ist heute ausverkauft."
+msgstr "«%(item)s» сегодня распродано."
+
 #. FB-34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-fb34"
 msgstr "fb33-stack-anchor-fb34"

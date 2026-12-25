@@ -248,9 +248,71 @@ def test_sold_out_does_not_mean_order_the_day_before(slots_shop):
     )
 
 
-def test_delivery_is_ready_after_the_sold_out_day(slots_shop):
-    order = create_order(items=[(_sold_out(), 1)], name="K", fulfillment="delivery")
-    assert order.ready_from == timezone.localdate() + timedelta(days=1)
+def test_delivery_does_not_move_dinner_to_tomorrow(slots_shop):
+    """Доставка дня не выбирает: распродано — значит сегодня не привезут, и это сказано сразу."""
+    with pytest.raises(OutOfStock) as caught:
+        create_order(items=[(_sold_out(), 1)], name="K", fulfillment="delivery")
+    assert "ausverkauft" in refusal_text(caught.value)
+    assert preorder.ready_day([_sold_out()]) is None
+
+
+def test_cake_with_a_lead_is_delivered_though_sold_out_today(slots_shop):
+    cake = _sold_out(order_lead_days=2)
+    order = create_order(items=[(cake, 1)], name="K", fulfillment="delivery")
+    assert order.ready_from == timezone.localdate() + timedelta(days=2)
+
+
+def _set(*dishes, included=True):
+    combo = Combo.objects.create(name={"de": "Set"}, price=Decimal("9"), is_active=True)
+    group = ComboGroup.objects.create(
+        combo=combo, label="G", included=included, min_select=0 if included else 1
+    )
+    return combo, [ComboOption.objects.create(group=group, product=d) for d in dishes]
+
+
+@pytest.mark.parametrize("windows", [False, True])
+def test_set_with_a_sold_out_dish_is_not_sold_for_today(request, windows):
+    shop_now = request.getfixturevalue("slots_shop") if windows else None
+    combo, options = _set(_sold_out())
+    with pytest.raises(OutOfStock):
+        create_order(items=[], combos=[(combo, options, 1)], name="K")
+    if windows:
+        later = pickup_slots.slots_for(shop_now)[-1][1][0][0]
+        assert create_order(
+            items=[], combos=[(combo, options, 1)], name="K", pickup_slot=later
+        ).pickup_slot
+
+
+def test_promo_set_takes_the_dish_that_is_there(slots_shop):
+    there = _bread(name={"de": "Zopf"})
+    combo, _options = _set(_sold_out(), there, included=False)
+    assert preorder.combo_products(combo) == [there]
+
+
+def test_request_without_a_day_is_accepted(slots_shop):
+    assert create_order(items=[(_sold_out(), 1)], name="K", source_channel="quote").pk
+
+
+def test_schema_context_reads_the_real_shop(monkeypatch):
+    """Портал читает товар под `schema_context`: там у соединения нет настроек магазина."""
+    from django_tenants.utils import schema_context
+
+    from apps.tenants.models import Tenant
+
+    tenant = _tenant()
+    asked = []
+
+    class Found:
+        def first(self):
+            return tenant
+
+    monkeypatch.setattr(
+        Tenant.objects, "filter", lambda **kw: asked.append(kw["schema_name"]) or Found()
+    )
+    bread = _sold_out()
+    with schema_context(connection.schema_name):
+        assert bread.in_stock and bread.in_stock
+    assert len(asked) == 1
 
 
 def test_shop_without_windows_stays_closed_for_the_item():

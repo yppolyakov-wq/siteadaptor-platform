@@ -44,6 +44,13 @@ def day_is_chosen(tenant=None) -> bool:
         from django.db import connection
 
         tenant = getattr(connection, "tenant", None)
+        if tenant is not None and not hasattr(tenant, "site_config"):
+            # `schema_context` (портал, задачи) даёт только имя схемы — настройки читаем один раз
+            if not hasattr(tenant, "_day_tenant"):
+                from apps.tenants.models import Tenant
+
+                tenant._day_tenant = Tenant.objects.filter(schema_name=tenant.schema_name).first()
+            tenant = tenant._day_tenant
     return pickup_slots.config(tenant) is not None
 
 
@@ -73,8 +80,11 @@ def need(products, *, sold_out=True) -> Need | None:
 
 
 def ready_day(products) -> date | None:
-    """Раньше этого дня заказ не отправить — для даты доставки; None — срока ни у кого нет."""
-    wanted = need(products)
+    """Раньше этого дня заказ не отправить — для даты доставки; None — срока ни у кого нет.
+
+    Только срок заказа: доставка дня не выбирает, и «ausverkauft» закрывает ей товар целиком —
+    иначе ужин с одним распроданным блюдом молча приехал бы завтра."""
+    wanted = need(products, sold_out=False)
     return wanted.first_day() if wanted is not None and wanted.lead else None
 
 
@@ -131,6 +141,10 @@ def slot_config(cfg: dict | None, wanted: Need | None) -> dict | None:
     return cfg
 
 
+def _days(product) -> int:
+    return max(int(product.order_lead_days or 0), sold_out_days(product))
+
+
 def combo_products(combo) -> list:
     """Товары набора, состав которого не спрашивают (покупка по акции): входящие в набор — все,
     из группы на выбор — блюдо с самым коротким сроком. Раньше этого набор не собрать никак."""
@@ -140,7 +154,7 @@ def combo_products(combo) -> list:
         if group.included:
             out += dishes
         elif dishes and group.min_select:
-            out.append(min(dishes, key=lambda p: p.order_lead_days))
+            out.append(min(dishes, key=lambda p: (p.is_sold_out, _days(p))))
     return out
 
 

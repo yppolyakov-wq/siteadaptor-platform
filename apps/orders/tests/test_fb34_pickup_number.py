@@ -37,8 +37,11 @@ def test_numbers_follow_each_other_and_go_round():
     assert _new().pickup_number == 1
 
 
-def test_request_gets_no_number():
-    assert _new(source_channel="quote").pickup_number is None
+@pytest.mark.parametrize(
+    "kw", [{"source_channel": "quote"}, {"fulfillment": "delivery"}, {"table_number": "7"}]
+)
+def test_only_what_is_picked_up_gets_a_number(kw):
+    assert _new(**kw).pickup_number is None
 
 
 @pytest.mark.parametrize("look", ["", "katalog", "theke"])

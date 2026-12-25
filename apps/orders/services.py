@@ -14,6 +14,7 @@ from collections import Counter
 from decimal import Decimal
 
 from django.db import transaction
+from django.utils import timezone
 
 from apps.inventory.services import record_movement
 from apps.promotions.models import Customer
@@ -96,6 +97,7 @@ def _add_gift(order, subtotal):
     try:
         with transaction.atomic():
             claim_units(gift, 1)
+            _check_sold_out([product], timezone.localdate())
             _reserve_stock([(product, None, 1, [])])
             item = OrderItem.objects.create(
                 order=order,
@@ -138,11 +140,25 @@ class BadInscription(OutOfStock):
         self.text_limit = limit
 
 
+class SoldOutToday(OutOfStock):
+    """KA-12 E3.4: владелец отметил «Heute ausverkauft», а заказ — на этот день."""
+
+    sold_out_today = True
+
+    def __init__(self, title=""):
+        super().__init__(title=title, available=0)
+
+
+def _check_sold_out(products, day):
+    """`day` — день выдачи. Склад здесь ни при чём: отметка действует и без учёта остатка."""
+    for product in products:
+        if product.sold_out_until and product.sold_out_until >= day:
+            raise SoldOutToday(title=str(product))
+
+
 def _check_menu_days(norm, pickup_slot):
     """KA-12 GA-9: каждое блюдо должно быть в меню в день выдачи (слот → его локальная
     дата; без слота — сегодня). Проверка ДО списания склада и ёмкости окна."""
-    from django.utils import timezone
-
     if pickup_slot is None:
         day = timezone.localdate()
     elif timezone.is_aware(pickup_slot):
@@ -159,11 +175,9 @@ def _check_menu_days(norm, pickup_slot):
 def _check_lead_days(products, pickup_slot, *, delivery):
     """FB-34.12: товар со сроком нельзя забрать раньше срока. → день, раньше которого заказ
     не готов (для показа), или None. Доставка дня не выбирает — ей этот день только называют."""
-    from django.utils import timezone
-
     from . import preorder
 
-    wanted = preorder.need(products)
+    wanted = preorder.need(products, sold_out=not delivery)
     if wanted is None or not wanted.lead:
         return None
     first = wanted.first_day()
@@ -176,20 +190,16 @@ def _check_lead_days(products, pickup_slot, *, delivery):
 
 
 def _slot_day(slot):
-    from django.utils import timezone
-
     return (timezone.localtime(slot) if timezone.is_aware(slot) else slot).date()
 
 
-def _reserve_stock(norm, day=None):
+def _reserve_stock(norm):
     """Атомарно списать остаток по позициям (R3, паттерн anti-oversell).
 
     Блокируем строку товара/варианта (select_for_update), проверяем и списываем.
     null = без учёта (не трогаем). Вызывается внутри транзакции create_order;
     при нехватке бросает OutOfStock → заказ не создаётся (откат).
     """
-    from django.utils import timezone
-
     from apps.catalog.models import Product, ProductVariant
 
     # Стабильный порядок блокировок — меньше шанс дедлока при конкуренции.
@@ -202,10 +212,6 @@ def _reserve_stock(norm, day=None):
         else:
             row = Product.objects.select_for_update().get(pk=product.pk)
             title = str(product)
-        # KA-12 E3.4: «Heute ausverkauft» — заказ на этот день не принимается, даже без учёта
-        # остатка. FB-34.27: `day` — день выдачи; None — сегодня.
-        if product.sold_out_until and product.sold_out_until >= (day or timezone.localdate()):
-            raise OutOfStock(title=title, available=0)
         if row.stock_quantity is None:
             continue  # без учёта остатка
         if row.stock_quantity < qty:
@@ -537,28 +543,25 @@ def create_order(
         pickup_slot = None  # KA-W1: окно самовывоза у доставки не бывает
     # KA-W1: ёмкость окна — под advisory-блокировкой в этой же транзакции;
     # SlotFull откатывает и лимит акции, и (ниже не дошедшее) списание склада.
-    from . import pickup_number, pickup_slots
+    from . import pickup_number, pickup_slots, preorder
 
     # KA-12 GA-9: Tageskarte по дню выдачи — и у строк акций с товаром. Не действует на
     # запрос (quote — не продажа) и на предложение владельца (offer — он сам собрал состав).
     if source_channel not in ("quote", "offer"):
         _check_menu_days(norm + custom_reserve, pickup_slot)
+    all_products = preorder.cart_products(norm + custom_reserve, combo_norm) + list(composed_of)
     # FB-34.12: срок заказа — у продажи; запрос, предложение владельца и Anprobe его не ждут
     ready_from = None
     if source_channel not in ("quote", "offer") and reserve_expires_at is None:
-        from . import preorder
-
-        ready_from = _check_lead_days(
-            preorder.cart_products(norm + custom_reserve, combo_norm) + list(composed_of),
-            pickup_slot,
-            delivery=delivery,
-        )
+        ready_from = _check_lead_days(all_products, pickup_slot, delivery=delivery)
+    # «Heute ausverkauft» — на день выдачи; магазин без окон продаёт «на сейчас». Запросу без дня
+    # отметка не мешает: день назовёт владелец.
+    by_day = preorder.day_is_chosen()
+    if source_channel != "quote" or pickup_slot or not by_day:
+        day = _slot_day(pickup_slot) if pickup_slot else ready_from
+        _check_sold_out(all_products, day if day and by_day else timezone.localdate())
     pickup_slots.claim(pickup_slot, pickup_capacity)
-    from .preorder import day_is_chosen
-
-    # день выдачи — для «ausverkauft»; магазин без окон продаёт «на сейчас»
-    day = _slot_day(pickup_slot) if pickup_slot else ready_from
-    _reserve_stock(norm + custom_reserve, day if day_is_chosen() else None)
+    _reserve_stock(norm + custom_reserve)
     customer = _get_or_create_customer(name=name, email=email, phone=phone)
     shipping = int(shipping_cents) if delivery else 0
     if norm:
@@ -570,8 +573,10 @@ def create_order(
     order = Order.objects.create(
         customer=customer,
         reference_code=_unique_order_code(),
-        # запрос (quote) — ещё не заказ, забирать нечего
-        pickup_number=pickup_number.take() if source_channel != "quote" else None,
+        # номер — тому, что забирают у прилавка: не доставке, не столику, не запросу (quote)
+        pickup_number=pickup_number.take()
+        if source_channel != "quote" and not delivery and not (table_number or "").strip()
+        else None,
         note=note,
         table_number=(table_number or "").strip()[:20],
         pickup_location="" if delivery else (pickup_location or "").strip()[:200],

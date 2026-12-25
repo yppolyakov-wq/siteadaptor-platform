@@ -42191,6 +42191,11 @@ msgstr "Pickup number"
 msgid "Bis später!"
 msgstr "See you soon!"
 
+#: apps/orders/refusal.py
+#, python-format
+msgid "„%(item)s“ ist heute ausverkauft."
+msgstr "“%(item)s” is sold out today."
+
 #. FB-34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-fb34"
 msgstr "fb33-stack-anchor-fb34"

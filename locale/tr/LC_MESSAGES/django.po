@@ -42338,6 +42338,11 @@ msgstr "Teslim alma numarası"
 msgid "Bis später!"
 msgstr "Görüşmek üzere!"
 
+#: apps/orders/refusal.py
+#, python-format
+msgid "„%(item)s“ ist heute ausverkauft."
+msgstr "“%(item)s” bugün tükendi."
+
 #. FB-34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-fb34"
 msgstr "fb33-stack-anchor-fb34"
