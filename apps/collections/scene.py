@@ -63,7 +63,17 @@ def _fixed_price(product) -> bool:
         product.in_stock
         and product.primary_action != "request"
         and not product.price_on_request
-        and not (product.has_variants and (product.price_varies or getattr(product, "promo", None)))
+        and not (
+            product.has_variants
+            and (
+                product.price_varies
+                # акция есть, но на размер со своей ценой не действует — цена зависит от выбора
+                or (
+                    getattr(product, "promo", None)
+                    and getattr(product, "promo_price", None) is None
+                )
+            )
+        )
         and not product.has_modifiers
     )
 

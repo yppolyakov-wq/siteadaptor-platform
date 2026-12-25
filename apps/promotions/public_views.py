@@ -2602,7 +2602,16 @@ def product_detail(request, pk=None, pslug=None, cslug=None):
     from apps.catalog import theke_page
     from apps.core.sellable import sellable_for
 
-    from .price_layer import mystery_promo_for_product, promo_for_product
+    from .price_layer import (
+        mystery_promo_for_product,
+        one_price,
+        promo_for_product,
+        promo_line_price,
+    )
+
+    target_promo = promo_for_product(product)
+    # цена, которую возьмёт корзина: размеры и ступени «ab N Stück» сверяются с ней
+    product.promo_price = promo_line_price(target_promo, product) if one_price(product) else None
 
     return render(
         request,
@@ -2614,7 +2623,7 @@ def product_detail(request, pk=None, pslug=None, cslug=None):
             **theke_page.product(request, _cfg, product, related),
             # P6 «ценовой слой»: активная акция на ЭТОТ товар — баннер с промо-ценой
             # и ссылкой на акцию (чекаут по промо-цене — там, /p/<uuid>/kaufen/).
-            "target_promo": (target_promo := promo_for_product(product)),
+            "target_promo": target_promo,
             # SF-3 (§11 PAngV): референс низшей цены — и под rose-тизером акции
             # (зачёркнутая цена в баннере тоже «Bekanntgabe» снижения).
             "target_promo_lowest": (
