@@ -1912,8 +1912,7 @@ def menu_neighbours(context, product):
     """FB-34.20.4: «Davor/Danach auf der Karte» (`menu_card.neighbours`)."""
     from apps.catalog import menu_card
 
-    tenant = getattr(context.get("request"), "tenant", None)
-    sort = (getattr(tenant, "site_config", None) or {}).get("catalog_sort", "")
+    sort = context.get("card_sort") or ""  # порядок карты — от вьюхи товара
     before, after = _menu_part(lambda: menu_card.neighbours(product, sort), (None, None))
     return {"before": before, "after": after}
 

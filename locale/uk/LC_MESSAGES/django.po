@@ -42786,15 +42786,19 @@ msgstr "Далі — форма."
 
 #: FB-34.20.5
 #, python-format
-msgid "%(section)s auf der Speisekarte von %(name)s, mit Preisen und Allergenen."
-msgstr "%(section)s у меню «%(name)s»: ціни й алергени."
+msgid "%(section)s auf der Speisekarte von %(name)s."
+msgstr "%(section)s у меню «%(name)s»."
 
 #: FB-34.20.5
 #, python-format
-msgid "Speisekarte von %(name)s mit Preisen und Allergenen."
-msgstr "Меню «%(name)s» з цінами й алергенами."
+msgid "Speisekarte von %(name)s online lesen."
+msgstr "Меню «%(name)s» онлайн."
 
 #: FB-34.20.5
 #, python-format
 msgid "Tisch bei %(name)s online reservieren: Tag und Uhrzeit wählen, ohne Konto."
 msgstr "Бронювання столика в «%(name)s» онлайн: оберіть день і час, без акаунта."
+
+#: FB-34.20.5
+msgid "Ihre Reservierung wird gerade gespeichert. Einen Moment."
+msgstr "Ваше бронювання зберігається. Хвилинку."

@@ -4,7 +4,7 @@
 блоки, пагинация и пустое состояние — от products.html; своё только: шапка, указатель слева,
 листы. Раскладка листов — `catalog/menu_card.py` (`menu_sheets` вьюхи).{% endcomment %}
 
-{% block meta_description %}{% if current_category %}{% blocktrans with section=current_category name=request.tenant.name %}{{ section }} auf der Speisekarte von {{ name }}, mit Preisen und Allergenen.{% endblocktrans %}{% else %}{% blocktrans with name=request.tenant.name %}Speisekarte von {{ name }} mit Preisen und Allergenen.{% endblocktrans %}{% endif %}{% endblock %}
+{% block meta_description %}{% if current_category %}{% blocktrans with section=current_category name=request.tenant.name %}{{ section }} auf der Speisekarte von {{ name }}.{% endblocktrans %}{% else %}{% blocktrans with name=request.tenant.name %}Speisekarte von {{ name }} online lesen.{% endblocktrans %}{% endif %}{% endblock %}
 
 {% block listing_header %}
 <div class="sk-head">

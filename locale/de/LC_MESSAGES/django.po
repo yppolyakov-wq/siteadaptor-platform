@@ -42447,15 +42447,19 @@ msgstr "Das Formular folgt."
 
 #: FB-34.20.5
 #, python-format
-msgid "%(section)s auf der Speisekarte von %(name)s, mit Preisen und Allergenen."
-msgstr "%(section)s auf der Speisekarte von %(name)s, mit Preisen und Allergenen."
+msgid "%(section)s auf der Speisekarte von %(name)s."
+msgstr "%(section)s auf der Speisekarte von %(name)s."
 
 #: FB-34.20.5
 #, python-format
-msgid "Speisekarte von %(name)s mit Preisen und Allergenen."
-msgstr "Speisekarte von %(name)s mit Preisen und Allergenen."
+msgid "Speisekarte von %(name)s online lesen."
+msgstr "Speisekarte von %(name)s online lesen."
 
 #: FB-34.20.5
 #, python-format
 msgid "Tisch bei %(name)s online reservieren: Tag und Uhrzeit wählen, ohne Konto."
 msgstr "Tisch bei %(name)s online reservieren: Tag und Uhrzeit wählen, ohne Konto."
+
+#: FB-34.20.5
+msgid "Ihre Reservierung wird gerade gespeichert. Einen Moment."
+msgstr "Ihre Reservierung wird gerade gespeichert. Einen Moment."

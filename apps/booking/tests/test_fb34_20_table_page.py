@@ -2,10 +2,12 @@
 
 import re
 from datetime import datetime, time, timedelta
+from urllib.parse import quote
 
 import pytest
 from django.contrib.messages.middleware import MessageMiddleware
 from django.contrib.sessions.middleware import SessionMiddleware
+from django.http import Http404
 from django.test import RequestFactory
 from django.utils import timezone, translation
 
@@ -31,9 +33,9 @@ def _setup(settings, monkeypatch):
     monkeypatch.setattr("apps.core.ratelimit.hit", lambda *a, **kw: False)
 
 
-def _table(seats=8, **kw):
+def _table(seats=8, name="Tisch", **kw):
     table = Resource.objects.create(
-        name="Tisch", type=Resource.TYPE_TABLE, capacity=1, seats=seats, **kw
+        name=name, type=Resource.TYPE_TABLE, capacity=1, seats=seats, **kw
     )
     AvailabilityRule.objects.create(
         resource=table,
@@ -175,7 +177,10 @@ def test_neighbours_follow_the_card():
     assert menu_card.neighbours(a) == (None, b)
     assert menu_card.neighbours(b) == (a, c)
     assert menu_card.neighbours(c) == (b, None)
-    assert menu_card.neighbours(_dish("Ohne", None)) == (None, None)
+    loose = _dish("Ohne", None)  # блюдо без раздела стоит на карте последним, в «Weitere»
+    html = shop_views.product_list(_req("/sortiment/", _tenant())).content.decode()
+    assert html.index(">C<") < html.index(">Ohne<")
+    assert menu_card.neighbours(c) == (b, loose) and menu_card.neighbours(loose) == (c, None)
 
 
 @pytest.mark.parametrize("sort", ["newest", "price_asc", "price_desc"])
@@ -297,3 +302,39 @@ def test_table_page_names_the_house_for_search():
     assert title == f"Tisch reservieren — {tenant.name}, Hilden"
     assert "online reservieren" in re.search(r'name="description" content="(.*?)"', html)[1]
     assert 'href="?tag' in html and not re.search(r'<a href="\?tag', html)
+
+
+def test_sending_the_form_twice_books_one_table():
+    tenant = _tenant()
+    _table()
+    _table(name="Zweiter")
+    html = _page(tenant, "&gaeste=4&slot=" + quote(_start(18).isoformat()))
+    token = re.search(r'name="form_token" value="([0-9a-f]{32})"', html)[1]
+    first = _send(tenant, form_token=token)
+    again = _send(tenant, form_token=token)
+    assert first.status_code == again.status_code == 302 and first.url == again.url
+    assert Booking.objects.count() == 1
+    # другая компания и та же форма с другим именем — своя бронь
+    assert _send(tenant, form_token=token, name="Klein").status_code == 302
+    assert Booking.objects.count() == 2
+
+
+def test_refused_form_can_be_sent_again_with_the_same_token(monkeypatch):
+    tenant, token = _tenant(), "a" * 32
+    _table()
+    with monkeypatch.context() as patch:
+        patch.setattr(public_views.availability, "free_slots", lambda *_a: [])
+        assert _send(tenant, form_token=token).status_code == 200
+    assert _send(tenant, form_token=token).status_code == 302
+
+
+def test_design_changed_while_typing_does_not_lose_the_booking():
+    _table()
+    response = _send(TenantFactory(business_type="restaurant"))
+    assert response.status_code == 302 and Booking.objects.count() == 1
+
+
+def test_nul_byte_is_refused_not_a_crash():
+    _table()
+    with pytest.raises(Http404):
+        _send(_tenant(), note="a\x00b")

@@ -101,3 +101,18 @@ def test_menu_and_hours_follow_the_language(linde, rf):
     labels = {n["label"] for n in top} | {c["label"] for c in columns}
     assert labels.isdisjoint({"Menüs", "Feiern", "Gasthaus", "Bei uns"}), labels
     assert "Montag Ruhetag" not in contact and "понедельник" in contact
+
+
+def test_day_off_has_a_banner_and_no_guests(linde, monkeypatch):
+    """Засев в понедельник: брони уходят на рабочие дни, первый экран — баннер с кнопкой."""
+    from apps.booking.models import Booking
+
+    assert [h["button_url"] for h in KIT.heroes] == ["/termin/tisch/"] and not KIT.hero_widget
+    Booking.objects.all().delete()
+    today = timezone.localdate()
+    monday = today + timedelta(days=7 - today.weekday())
+    monkeypatch.setattr(timezone, "localdate", lambda *_a, **_kw: monday)
+    demo_kits._seed_table_bookings(KIT)
+    days = {timezone.localtime(b.start).date() for b in Booking.objects.all()}
+    assert days == {monday + timedelta(days=1), monday + timedelta(days=2)}
+    assert Booking.objects.count() == len(KIT.table_bookings)

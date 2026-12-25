@@ -400,6 +400,9 @@ def _menus() -> dict:
     }
 
 
+_WARM = "Warme Küche mittags bis 14 Uhr und abends bis 21 Uhr. Montag ist Ruhetag."
+
+
 def gasthaus_kit(base):
     """Кит гастхауса поверх `demo_kits.RESTAURANT` (тот же ключ и поддомен)."""
     from .demo_kits import demo_image
@@ -423,9 +426,17 @@ def gasthaus_kit(base):
         },
         hero_image_kw="restaurant-interior",
         hero_title="Gasthaus Zur Linde",
-        hero_text="Warme Küche mittags bis 14 Uhr und abends bis 21 Uhr. Montag ist Ruhetag.",
-        heroes=[],
-        hero_widget="",
+        hero_text=_WARM,
+        # выходной без блюда дня: первый экран — этот баннер с кнопкой брони
+        heroes=[
+            {
+                "image_kw": "restaurant-interior",
+                "title": "Gasthaus Zur Linde",
+                "text": _WARM,
+                "button_label": "Tisch reservieren",
+                "button_url": "/termin/tisch/",
+            }
+        ],
         nav_style="panel",
         about_title="Seit 1962 in der Familie",
         about_text="Unsere Großeltern haben das Gasthaus mit sechs Tischen eröffnet. Heute kochen "
@@ -565,6 +576,6 @@ def gasthaus_kit(base):
             (0, "19:30", "Tisch 3+4", "Geburtstag Becker", 7, False),
             (0, "20:00", "Tisch 5", "Lena Brandt", 5, False),
             (1, "18:00", "Tisch 6", "Mia Schulz", 3, False),
-            (1, "19:30", "Tisch 7", "Firmenfeier Nord", 6, True),
+            (1, "19:30", "Tisch 3+4", "Firmenfeier Nord", 10, True),
         ],
     )

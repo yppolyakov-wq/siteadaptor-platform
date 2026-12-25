@@ -42360,15 +42360,19 @@ msgstr "The form follows."
 
 #: FB-34.20.5
 #, python-format
-msgid "%(section)s auf der Speisekarte von %(name)s, mit Preisen und Allergenen."
-msgstr "%(section)s on the menu of %(name)s, with prices and allergens."
+msgid "%(section)s auf der Speisekarte von %(name)s."
+msgstr "%(section)s on the menu of %(name)s."
 
 #: FB-34.20.5
 #, python-format
-msgid "Speisekarte von %(name)s mit Preisen und Allergenen."
-msgstr "Menu of %(name)s with prices and allergens."
+msgid "Speisekarte von %(name)s online lesen."
+msgstr "Read the menu of %(name)s online."
 
 #: FB-34.20.5
 #, python-format
 msgid "Tisch bei %(name)s online reservieren: Tag und Uhrzeit wählen, ohne Konto."
 msgstr "Book a table at %(name)s online: choose day and time, no account needed."
+
+#: FB-34.20.5
+msgid "Ihre Reservierung wird gerade gespeichert. Einen Moment."
+msgstr "Your reservation is being saved. One moment."

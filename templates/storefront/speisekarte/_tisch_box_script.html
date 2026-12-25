@@ -27,6 +27,9 @@
   if (wrong) { if (!wrong.matches("input")) wrong.setAttribute("tabindex", "-1"); wrong.focus(); }
   box.addEventListener("input", keep);
   box.addEventListener("change", keep);
+  var sent = false; // двойное нажатие — одна отправка; возврат кнопкой «Назад» снимает запрет
+  box.addEventListener("submit", function (e) { if (sent) e.preventDefault(); sent = true; });
+  window.addEventListener("pageshow", function () { sent = false; });
   box.addEventListener("click", function (e) {
     var a = e.target.closest && e.target.closest('a[href^="?"]');
     if (!a || e.ctrlKey || e.metaKey || e.shiftKey) return;

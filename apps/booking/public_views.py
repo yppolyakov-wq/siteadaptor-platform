@@ -6,13 +6,17 @@
 закрывает services.book (anti-double-book). Модуль booking выключен → 404.
 """
 
+import hashlib
 import logging
+import re
+import time
 import uuid
 from datetime import date, datetime, timedelta
 from types import SimpleNamespace
 
 import stripe
 from django.contrib import messages
+from django.core.cache import cache
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -1531,13 +1535,14 @@ def _party_from(raw, default=2) -> int:
 def tisch_slots(request):
     """KA-12 GA-4: «Tisch reservieren» без выбора стола — гость задаёт день и число
     гостей, видит объединённые свободные времена; стол подбирается при брони."""
-    if request.method == "POST" and _is_menu_layout(request) and not _is_embed(request):
-        # FB-34.20.4: форма «Speisekarte» шлёт сюда же — после отказа та же страница с набранным
-        return tisch_book(request, here=True)
+    if request.method == "POST":
+        # FB-34.20.4: форма «Speisekarte» шлёт сюда же — после отказа та же страница с набранным.
+        # Дизайн сменили, пока гость писал, — бронь всё равно принимаем, а не теряем молча.
+        return tisch_book(request, here=_is_menu_layout(request) and not _is_embed(request))
     return _tisch_page(request)
 
 
-#: что гость набрал и что вернуть ему после отказа; согласие и ключи защиты — не сюда
+#: что гость набрал и отметил сам (вместе с галкой рассылки) — вернуть после отказа
 _SENT_TEXT = ("name", "phone", "email", "note", "pass_code")
 _SENT_CHOICE = ("wunsch", "extra", "marketing")
 
@@ -1637,6 +1642,7 @@ def _tisch_page(request, status=200):
         ctx.update(
             wishes=table_wishes.WISHES,
             book_url=reverse("storefront-tisch"),
+            form_token=uuid.uuid4().hex,  # повторная отправка — та же бронь (`_once`)
             # время из ссылки уже заняли — сказать, а не молча снять выбор
             slot_gone=bool(raw_slot) and selected is None and sent is None,
             error_field=wrong[0],
@@ -1760,16 +1766,57 @@ def tisch_book(request, here=False):
             % {"n": party},
         )
         return back()
-    response = _termin_book_core(
+    response = _once(
         request,
-        candidates,
-        back=back,
-        cancel_url=request.build_absolute_uri(back_url),
-        embed=embed,
+        embed,
+        back,
+        lambda: _termin_book_core(
+            request,
+            candidates,
+            back=back,
+            cancel_url=request.build_absolute_uri(back_url),
+            embed=embed,
+        ),
     )
     if here and response.status_code == 429:  # пустая белая страница стёрла бы набранное
         messages.error(request, _("Zu viele Versuche. Bitte später erneut."))
         return _tisch_page(request, status=429)
+    return response
+
+
+#: Повторная отправка формы стола: сколько помнить бронь и сколько ждать первую отправку.
+ONCE_TTL = 3600
+ONCE_WAITS, ONCE_PAUSE = 10, 0.2
+
+
+def _once(request, embed, back, book):
+    """Одна форма — одна бронь: автоподбор на двойное нажатие отдал бы второй стол. Ключ —
+    токен показа и сами данные: поправленная форма (другое время, имя) — новая бронь."""
+    token = request.POST.get("form_token", "")
+    if not re.fullmatch(r"[0-9a-f]{32}", token):
+        return book()
+    fields = ("start", "party_size", "name", "phone", "email")
+    data = "\n".join(request.POST.get(key, "") for key in fields)
+    key = f"tisch_once:{token}:{hashlib.sha256(data.encode()).hexdigest()}"
+    for wait in range(ONCE_WAITS + 1):
+        if cache.add(key, "", ONCE_TTL):
+            break
+        code = cache.get(key)
+        if code:
+            return _embed_redirect("storefront-termin-ok", embed, request=request, code=code)
+        if wait == ONCE_WAITS:
+            messages.info(request, _("Ihre Reservierung wird gerade gespeichert. Einen Moment."))
+            return back()
+        time.sleep(ONCE_PAUSE)
+    code = ""
+    try:
+        response = book()
+        code = getattr(request, "booked_code", "")
+    finally:
+        if code:
+            cache.set(key, code, ONCE_TTL)
+        else:
+            cache.delete(key)  # отказ или сбой: ту же форму можно отправить снова
     return response
 
 
@@ -1816,6 +1863,8 @@ def _termin_book_core(request, candidates, *, back, cancel_url, embed):
     пробуется по очереди: стол, занятый между показом и POST, уступает следующему."""
     if request.POST.get("website"):  # honeypot
         return back()
+    if any("\x00" in value for value in request.POST.values()):
+        raise Http404  # NUL Postgres не хранит: это не набор с клавиатуры
     if ratelimit.hit("termin", ratelimit.client_ip(request), limit=RL_LIMIT, window=RL_WINDOW):
         return HttpResponse(status=429)
 
@@ -1947,6 +1996,7 @@ def _termin_book_core(request, candidates, *, back, cancel_url, embed):
         )
         return back()
 
+    request.booked_code = booking.reference_code  # `_once`: повтор ведёт к этой брони
     resource = booking.resource  # GA-4: депозит/возврат — по назначенному столу
 
     def after_deal():

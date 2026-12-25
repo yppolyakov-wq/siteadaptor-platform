@@ -85,12 +85,16 @@ def test_menu_page_is_a_printed_card():
 
 
 def test_dishes_keep_the_order_of_the_card():
-    """Карта — в порядке, как блюда завели (так же, как на главной), а не «новые сверху»."""
+    """Карта — в порядке, как блюда завели а не «новые сверху»; другой вид и явный выбор
+    посетителя — обычная сортировка."""
     soups = _category("Suppen")
     for name in ("Erste", "Zweite", "Dritte"):
         _dish(name, soups)
     html = _page(_tenant())
     assert html.index("Erste<") < html.index("Zweite<") < html.index("Dritte<")
+    for query in ("?ansicht=cols3", "?ansicht=cols3&sort=newest", "?sort=newest"):
+        other = _page(_tenant(), query)
+        assert other.index("Dritte") < other.index("Zweite") < other.index("Erste"), query
 
 
 def test_other_views_keep_the_ordinary_page():

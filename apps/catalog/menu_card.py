@@ -242,15 +242,14 @@ def neighbours(product, sort: str = "") -> tuple:
     порядке, в каком на карте встретились их блюда (`siteui._price_group_rows`)."""
     from .models import Product
 
-    if not product.category_id:
-        return None, None
     groups: dict = {}
     for pk, category, order in (
-        Product.objects.filter(is_active=True, category__is_active=True)
+        Product.objects.filter(is_active=True)
         .order_by(*_ORDERS.get(sort, ("created_at", "pk")))
         .values_list("pk", "category_id", "category__sort_order")
     ):
-        groups.setdefault(category, (order, []))[1].append(pk)
+        # блюда без раздела — последним листом «Weitere», как у `_price_group_rows`
+        groups.setdefault(category, (order if category else 10**6, []))[1].append(pk)
     ids = [pk for _order, dishes in sorted(groups.values(), key=lambda g: g[0]) for pk in dishes]
     if product.pk not in ids:
         return None, None

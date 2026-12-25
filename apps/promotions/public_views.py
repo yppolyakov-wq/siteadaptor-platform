@@ -2096,8 +2096,15 @@ def product_list(request, slug=None):
     if sort not in _sort_keys:
         sort = "newest"
     _field, _desc = _sort_keys[sort]
-    if sort == "newest" and sitetemplates.layout_of(cfg) == "speisekarte":
-        _desc = False  # печатная карта: блюда в порядке, как их завели, — как на главной
+    # FB-34.20.2: у устройства «Speisekarte» прайс-вид каталога — печатная карта. Другой вид
+    # (выбор посетителя, своя композиция раздела) остаётся прежней страницей.
+    is_menu_card = (
+        sitetemplates.layout_of(cfg) == "speisekarte"
+        and str(cfg["catalog_layout"]["preset"]).startswith("preisliste")
+        and cat_style in ("", "preisliste")
+    )
+    if is_menu_card and sort == "newest" and not request.GET.get("sort"):
+        _desc = False  # на карте блюда стоят, как их завели, а не «новые сверху»
     any_facet_active = bool(
         diet
         or badge
@@ -2266,14 +2273,8 @@ def product_list(request, slug=None):
     from apps.core import banners as _banners
 
     _root_header_photo = cfg.get("hero_image") or _banners.first_image(cfg)
-    # FB-34.20.2: у устройства «Speisekarte» прайс-вид каталога — печатная карта. Другой вид
-    # (выбор посетителя, своя композиция раздела) остаётся прежней страницей.
     template, menu_sheets = "storefront/products.html", []
-    if (
-        sitetemplates.layout_of(cfg) == "speisekarte"
-        and str(cfg["catalog_layout"]["preset"]).startswith("preisliste")
-        and cat_style in ("", "preisliste")
-    ):
+    if is_menu_card:
         from apps.catalog import menu_card
         from apps.tenants.templatetags.siteui import price_groups_from
 
@@ -2655,6 +2656,7 @@ def product_detail(request, pk=None, pslug=None, cslug=None):
             "reviews": list(product_reviews.published_for(product)),
             "review_summary": product_reviews.summary(product),
             "review_form_token": uuid.uuid4().hex,
+            "card_sort": _cfg.get("catalog_sort", ""),  # соседи блюда — в порядке карты
             # Скрытые опц. секции детальной товара (билдер: group=catalog_detail).
             # FB-33 M2f (LMIV): у еды «Zutaten/Allergene» не скрывается ничем
             "product_detail_hidden": object_structure.effective_hidden(_cfg, "catalog", product)

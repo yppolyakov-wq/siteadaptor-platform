@@ -12,7 +12,7 @@
 маркировка для очистки. Категории — со слагом ``demo-…``.
 """
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import timedelta
 from decimal import Decimal
 
@@ -24797,7 +24797,8 @@ def _gasthaus_kit() -> DemoKit:
     """FB-34.20.5: `restaurant` — гастхаус дизайна «Speisekarte» поверх «Bella Vista»."""
     from .demo_gasthaus import gasthaus_kit
 
-    return gasthaus_kit(RESTAURANT)
+    # плиток «Schnellzugriff» у гастхауса нет: первый экран — блюдо дня, карта и стол
+    return gasthaus_kit(replace(RESTAURANT, hero_widget=""))
 
 
 KITS["restaurant"] = _gasthaus_kit()
@@ -27331,11 +27332,14 @@ def _seed_table_bookings(kit: DemoKit) -> None:
     log = logging.getLogger(__name__)
     for day_offset, hhmm, table, who, party, large in kit.table_bookings:
         hh, mm = (int(x) for x in hhmm.split(":"))
-        day = timezone.localdate() + timedelta(days=day_offset)
-        start = timezone.make_aware(datetime.combine(day, time(hh, mm)))
         res = Resource.objects.filter(name=table).first()
         if res is None:
             continue
+        # день сдвига считаем по рабочим дням стола: в Ruhetag гостей нет
+        open_days = set(res.rules.values_list("weekday", flat=True)) or set(range(7))
+        days = [timezone.localdate() + timedelta(days=n) for n in range(7 * (day_offset + 1))]
+        day = [d for d in days if d.weekday() in open_days][day_offset]
+        start = timezone.make_aware(datetime.combine(day, time(hh, mm)))
         slug = who.split()[-1].lower()
         try:
             book(
