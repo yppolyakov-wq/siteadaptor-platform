@@ -1195,7 +1195,7 @@ def cart_view(request):
     }
     # Заголовок/примечание корзины + кросс-селл — правятся на канве. При ?preview=1
     # читаем черновик (тумблер кросс-селла виден в превью вживую).
-    from apps.tenants import siteconfig
+    from apps.tenants import siteconfig, sitetemplates
 
     _raw = page_settings.raw_config(request)
     _cfg = siteconfig.normalize(_raw)
@@ -1207,7 +1207,7 @@ def cart_view(request):
 
         in_cart_ids = {r["product"].pk for r in rows}
         limit = _up_lay.get("max", siteconfig.RELATED_MAX_DEFAULT) if _up_lay else 4
-        if not _up_lay and (_cfg.get("design") or {}).get("look") == "katalog":
+        if not _up_lay and sitetemplates.is_shop_page(_cfg):
             limit = 5  # FB-34 D8: ряд мелких карточек, макет 4
         # FB-33 M2h: одна точка истины; у корзины-сметы и «nur auf Anfrage» уместен (MEN-9)
         ctx["upsell"] = upsell_products(

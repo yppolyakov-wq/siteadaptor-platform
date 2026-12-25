@@ -556,6 +556,27 @@ LOOK_FAMILIES = [
         "highlight": "#d9f36b",
         "theme": "",
     },
+    # FB-34 F1 (владелец, 2026-12-23): «Klassik» — дом одежды: белый и кремовый, Playfair Display,
+    # небольшие скругления, кнопка меню и разделы одной строкой.
+    {
+        "key": "klassik",
+        "label": _("Klassik"),
+        "description_de": _(
+            "Für Mode und Fachgeschäft: Serifen auf Creme, Service im Mittelpunkt."
+        ),
+        "font": "editorial",
+        "typography": {"weight_head": 600, "line_height": 1.6},
+        "site_defaults": {
+            "card_radius": 14,
+            "card_shadow": False,
+            "card_bg": "#ffffff",
+            "card_padding": 0,
+            "page_bg": "#ffffff",
+        },
+        "nav_style": "panel",
+        "hero_style": "split",
+        "theme": "",
+    },
 ]
 
 #: FB-34.21: дизайны в работе — `normalize` их хранит, галерея и мастер не предлагают; готовый
@@ -583,6 +604,15 @@ PREPARED_FAMILIES = [
         "theme": "",
     },
 ]
+
+#: FB-34: дизайны с магазинной страницей товара и корзины (`templates/storefront/katalog/`):
+#: число кнопками, сумма на кнопке, правка корзины на месте. Новый дизайн магазина — строка здесь.
+SHOP_PAGE_LOOKS = ("katalog", "klassik")
+
+
+def is_shop_page(cfg) -> bool:
+    return (cfg.get("design") or {}).get("look") in SHOP_PAGE_LOOKS
+
 
 _FAMILY_BY_KEY = {f["key"]: f for f in LOOK_FAMILIES + PREPARED_FAMILIES}
 
@@ -618,6 +648,8 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#b45309",
         # FB-34: katalog
         "#7c2d12",
+        # FB-34: klassik
+        "#5b3a1e",
     ),
     "butcher": (
         "#b91c1c",
@@ -643,6 +675,8 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#b91c1c",
         # FB-34: katalog
         "#7f1d1d",
+        # FB-34: klassik
+        "#6b1f24",
     ),
     "grocery": (
         "#15803d",
@@ -668,6 +702,8 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#dc2626",
         # FB-34: katalog
         "#14532d",
+        # FB-34: klassik
+        "#1f4a36",
     ),
     "clothing": (
         "#111827",
@@ -693,6 +729,8 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#111827",
         # FB-34: katalog
         "#1f2937",
+        # FB-34: klassik
+        "#2c4a7c",
     ),
     "restaurant": (
         "#b45309",
@@ -718,6 +756,8 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#c2410c",
         # FB-34: katalog
         "#44403c",
+        # FB-34: klassik
+        "#4a2f27",
     ),
     "cafe": (
         "#92400e",
@@ -743,6 +783,8 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#a16207",
         # FB-34: katalog
         "#6b4423",
+        # FB-34: klassik
+        "#5a3d2b",
     ),
     "retail": (
         "#4f46e5",
@@ -768,6 +810,8 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#e11d48",
         # FB-34: katalog
         "#334155",
+        # FB-34: klassik
+        "#2c4a7c",
     ),
     "online_shop": (
         "#4f46e5",
@@ -793,6 +837,8 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#e11d48",
         # FB-34: katalog
         "#0d4f49",
+        # FB-34: klassik
+        "#2c4a7c",
     ),
     "tour_operator": (
         "#0e7490",
@@ -818,6 +864,8 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#0f766e",
         # FB-34: katalog
         "#155e75",
+        # FB-34: klassik
+        "#1f4b5e",
     ),
     "hotel": (
         "#0e7490",
@@ -843,6 +891,8 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#1e3a5f",
         # FB-34: katalog
         "#1e3a5f",
+        # FB-34: klassik
+        "#22406b",
     ),
     "friseur": (
         "#0f766e",
@@ -868,6 +918,8 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#9d174d",
         # FB-34: katalog
         "#4c1d3d",
+        # FB-34: klassik
+        "#5a2f4a",
     ),
     "handwerker": (
         "#ea580c",
@@ -893,6 +945,8 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#c2410c",
         # FB-34: katalog
         "#3f3f46",
+        # FB-34: klassik
+        "#3d4654",
     ),
     "werkstatt": (
         "#1e40af",
@@ -918,6 +972,8 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#1d4ed8",
         # FB-34: katalog
         "#312e2b",
+        # FB-34: klassik
+        "#2f3f5a",
     ),
     "events": (
         "#7c3aed",
@@ -943,6 +999,8 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#7c3aed",
         # FB-34: katalog
         "#4c1d95",
+        # FB-34: klassik
+        "#3f2f6b",
     ),
     # GK-1: frisch/bio-грин + тёплый warm
     "catering": (
@@ -969,6 +1027,8 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#15803d",
         # FB-34: katalog
         "#3f4a3a",
+        # FB-34: klassik
+        "#2f4a3a",
     ),
     # fmt: on
 }
@@ -1326,6 +1386,7 @@ COMPOSITIONS = {
     "bento": _("Bento: Kacheln-Mosaik als erster Bildschirm"),
     "boutique": _("Boutique: Kategorien → Neuheiten → Sale"),
     "katalog": _("Suche → Beliebt → Kategorien → Angebote"),
+    "klassik": _("Banner → Bereiche → Klassiker → Service"),
 }
 
 
@@ -2101,6 +2162,46 @@ BUNDLES = [
             ),
             "section_styles": {"usp_bar": "kacheln", "categories": "schild"},
             "section_layouts": {"products": {"preset": "cols4"}, "categories": {"preset": "cols4"}},
+            "page_presets": {"cart": "vertrauen"},
+        },
+    },
+    {
+        # FB-34, дизайн F «Klassik» (владелец, 2026-12-23): меньше товаров, сервис и магазин на месте.
+        "key": "klassik",
+        "label": _("Klassik"),
+        "description_de": _(
+            "Für Mode und Fachgeschäft: Serifen auf Creme, Service im Mittelpunkt."
+        ),
+        "recommended_for": ("clothing", "retail"),
+        "look": "klassik",
+        "composition": "klassik",
+        "config": {
+            "hero_style": "split",
+            "nav_style": "panel",
+            "hero_widget": "none",
+            "card_style": "katalog",
+            "catalog_layout": {"preset": "cols3"},
+            "sections_on": ("hero", "categories", "products", "services", "contact"),
+            "sections_off": (
+                "archetypes",
+                "team",
+                "gallery",
+                "before_after",
+                "process",
+                "testimonials",
+                "trust",
+                "usp_bar",
+            ),
+            "sections_order": (
+                "hero",
+                "categories",
+                "products",
+                "services",
+                "promotions",
+                "reviews",
+                "contact",
+            ),
+            "section_layouts": {"products": {"preset": "cols4"}, "categories": {"preset": "cols2"}},
             "page_presets": {"cart": "vertrauen"},
         },
     },

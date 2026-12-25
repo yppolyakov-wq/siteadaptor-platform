@@ -335,7 +335,7 @@ def modules_nav(request):
         if table:
             request.session["table"] = table
         storefront_table = request.session.get("table", "")
-    from apps.tenants import siteconfig
+    from apps.tenants import siteconfig, sitetemplates
 
     # M20 live-preview: под ?preview=1 владелец видит несохранённый черновик из
     # конструктора (тот же источник, что и storefront_home) — значит и дизайн
@@ -387,8 +387,6 @@ def modules_nav(request):
     _ov_bundle_key = _demo_switch.overlay_bundle_key(request)
     _ov_look_key = request.GET.get("look", "") if request.GET.get("preview") == "1" else ""
     if _ov_look_key or _ov_bundle_key:
-        from apps.tenants import sitetemplates
-
         _bundle = sitetemplates.get_bundle(_ov_bundle_key)
         _fam = sitetemplates.get_look_family(_ov_look_key or (_bundle["look"] if _bundle else ""))
         if _fam is not None:
@@ -741,6 +739,7 @@ def modules_nav(request):
         # DL-8b: семейство выбранного Look'а (body data-sf-look — фирменные
         # бейджи/цены варианта CSS-каскадом); в превью — из GET-оверлея (ниже).
         "storefront_look": (cfg.get("design") or {}).get("look", ""),
+        "storefront_shop_page": sitetemplates.is_shop_page(cfg),
         # DL-8e: пилюля «Design testen» — только на демо-тенантах.
         "storefront_demo_design": _demo_design_ctx(request, tenant),
         # O-2: дефолтный вид выбора вариантов ("" = выпадающий список). Товар
