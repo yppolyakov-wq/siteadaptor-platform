@@ -655,3 +655,11 @@ def test_s30b_nonce_guard_registry_is_complete():
 def test_s30b_slice_runs_tests_only_under_apps(path):
     targets = _mod().slice_plan([path], exists=lambda p: True).pytest_targets
     assert not [t for t in targets if not t.startswith("apps/")], targets
+
+
+def test_css_source_change_runs_the_tests_that_read_it():
+    """FB-34.50.7: блок стилей лёг после блока пользовательских страниц — поймал только CI."""
+    guard = "apps/core/tests/test_m21_10_text_pages_hub.py"
+    assert guard in _plan("static/src/app.css").pytest_targets
+    assert guard in _mod().slice_plan(["static/src/app.css"]).pytest_targets
+    assert guard not in _mod().slice_plan(["templates/storefront/x.html"]).pytest_targets

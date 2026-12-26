@@ -54,6 +54,8 @@ LOCKS = {
 
 # Источники сборки Tailwind (tailwind.config.js: content + сам конфиг).
 CSS_SOURCES = ("tailwind.config.js", "package.json", "package-lock.json", "static/src/")
+# Исходник стилей читают тесты разных приложений: связи по импорту у них нет (FB-34.50.7).
+APP_CSS = "static/src/app.css"
 
 
 @dataclasses.dataclass
@@ -152,6 +154,8 @@ def plan(
             targets.update(goldens())
         if f.startswith(("templates/storefront/", "static/js/", "static/src/")):
             notes.append(OWNER_WALK)
+        if f == APP_CSS:
+            targets.update(_tests_mentioning("app.css"))
 
         if parts[0] == "apps" and len(parts) > 2 and parts[1] in apps:
             targets.add(f"apps/{parts[1]}")
@@ -521,6 +525,8 @@ def slice_plan(
     if any(f.startswith("apps/") and f.endswith(".py") for f in files):
         targets.update(SOURCE_SCANNERS)
     targets.update(importing_tests([f for f in files if _is_test_file(f) and exists(f)]))
+    if APP_CSS in files:
+        targets.update(_tests_mentioning("app.css"))
     if any(f.startswith(WINDOW_SOURCES) for f in files):
         targets.update(window_goldens())
     if any(_nonce_source(f) for f in files):
