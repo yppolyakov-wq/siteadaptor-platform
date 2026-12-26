@@ -100,11 +100,11 @@ def _silent(*args, **kw):
     raise stripe.error.APIConnectionError("down")
 
 
-def _buy(view, pk, monkeypatch, settings):
+def _buy(view, pk, monkeypatch, settings, days="7"):
     settings.ROOT_URLCONF = "config.urls_tenant"
     settings.STRIPE_TEST_SECRET_KEY = "sk_test_x"  # noqa: S105
     monkeypatch.setattr("apps.billing.services.create_featured_checkout_session", _silent)
-    request = RequestFactory().post("/x/", {"days": "7"})
+    request = RequestFactory().post("/x/", {"days": days})
     request.user = get_user_model().objects.create_user(username="o", email="o@example.de")
     request.tenant, request.session = TenantFactory(), SessionStore()
     request._messages = FallbackStorage(request)
@@ -128,3 +128,41 @@ def test_silent_stripe_is_a_message_on_the_promote_page(kind, monkeypatch, setti
         response, said = _buy(view, row.pk, monkeypatch, settings)
     assert (response.status_code, response["Location"]) == (302, url)
     assert said and "Stripe antwortet gerade nicht" in said[0]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "error",
+    [
+        stripe.error.InvalidRequestError("No such customer", "customer"),
+        stripe.error.AuthenticationError("bad key"),
+        stripe.error.PermissionError("not allowed"),
+    ],
+)
+def test_a_refusal_of_stripe_does_not_ask_to_try_again(error, monkeypatch, settings):
+    """34-Z: Stripe ответил отказом (клиент удалён, ключ) — повтор не поможет, просим написать нам."""
+    monkeypatch.setattr("apps.aggregator.tasks.sync_listing", lambda *a: "")
+    row = Promotion.objects.create(title={"de": "A"}, status="active", starts_at=timezone.now())
+
+    def refuse(*args, **kw):
+        raise error
+
+    with translation.override("de"):
+        monkeypatch.setattr(f"{__name__}._silent", refuse)
+        _, said = _buy(promotion_feature_checkout, row.pk, monkeypatch, settings)
+    assert said == ["Die Zahlung lässt sich gerade nicht öffnen. Bitte schreiben Sie uns."]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("kind", ["promotion", "event"])
+def test_forged_days_are_a_message_not_a_crash(kind, monkeypatch, settings):
+    """34-Z: «²» проходит `isdigit`, а `int` на нём падает."""
+    now = timezone.now()
+    if kind == "promotion":
+        row = Promotion.objects.create(title={"de": "A"}, status="active", starts_at=now)
+        view = promotion_feature_checkout
+    else:
+        row = Event.objects.create(title="F", status="published", starts_at=now + timedelta(days=9))
+        view = event_feature_checkout
+    response, said = _buy(view, row.pk, monkeypatch, settings, days="²")
+    assert response.status_code == 302 and len(said) == 1

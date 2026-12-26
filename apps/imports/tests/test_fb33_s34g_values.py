@@ -239,6 +239,33 @@ def test_an_excel_date_cell_without_a_time_ends_that_day(fmt, clock):
 
 
 @pytest.mark.django_db
+def test_a_column_named_by_an_excel_date_keeps_its_name():
+    """34-Z: заголовок-дата («остаток на 01.12.») звался по-разному при сопоставлении и при чтении
+    строк: колонка терялась молча, остаток становился «не ограничен»."""
+    from openpyxl import Workbook
+
+    from apps.imports import xlsxutil
+
+    book = Workbook()
+    book.active.append(["sku", "name_de", "base_price", dt.date(2026, 12, 1)])
+    book.active.append(["B-1", "Brot", 3, 5])
+    buf = io.BytesIO()
+    book.save(buf)
+    p = _product(stock_quantity=9)
+    job = _job("product", ["sku", "name_de", "base_price"], kind="xlsx")
+    job.source_file.save("a.xlsx", SimpleUploadedFile("a.xlsx", buf.getvalue()), save=False)
+    headers = xlsxutil.read_headers(job.source_file)
+    assert headers == list(next(xlsxutil.read_rows(job.source_file)))
+    fields = ["sku", "name_de", "base_price", "stock_quantity"]
+    job.column_mapping = dict(zip(headers, fields, strict=True))
+    job.status = "mapped"
+    job.save()
+    _run(_preview(job))
+    p.refresh_from_db()
+    assert p.stock_quantity == 5
+
+
+@pytest.mark.django_db
 def test_a_csv_promotion_without_times_runs_through_its_last_day():
     header = ["title_de", "starts_at", "ends_at"]
     _run(_job("promotion", header, ["A", "1.12.2026", "31.12.2026"]))
