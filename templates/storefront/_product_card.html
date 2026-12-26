@@ -176,7 +176,7 @@ DL-19: `storefront_card_style` ниже — ДЕЙСТВУЮЩАЯ форма э
       виден только при наличии опубликованных отзывов (атрибуты навешаны во вьюхе).{% endcomment %}
       {% if p.review_avg %}<p class="text-xs leading-none mt-0.5" title="{{ p.review_count }} {% trans 'reviews' %}"><span class="text-amber-700">★</span> <span class="text-gray-600 font-medium">{{ p.review_avg|floatformat:1 }}</span> <span class="{{ muted }}">({{ p.review_count }})</span></p>{% endif %}
       {% comment %}A4: диет-иконки (vegan/vegetarisch/glutenfrei/…) — видны при наличии.{% endcomment %}
-      {% if p.diet_badges %}<p class="text-xs leading-none mt-0.5">{% for d in p.diet_badges %}<span title="{{ d.label }}">{{ d.icon }}</span>{% endfor %}</p>{% endif %}
+      {% if p.diet_badges %}<p class="text-xs leading-none mt-0.5">{% for d in p.diet_badges %}{% if storefront_layout == "lieferung" %}<b class="sk-diet{% if d.code == "roh" %} sk-raw{% endif %}">{{ d.label }}</b> {% else %}<span title="{{ d.label }}">{{ d.icon }}</span>{% endif %}{% endfor %}</p>{% endif %}
       {% comment %}A4/LMIV: компактная строка аллергенов на карточке меню — видна только
       если у товара заданы аллергены (естественно — гастро); полный список на детальной.{% endcomment %}
       {% if p.allergen_labels %}<p class="text-[11px] {{ muted }} leading-tight truncate mt-0.5" title="{% trans 'Allergens' %}: {{ p.allergen_labels|join:', ' }}">{% trans 'Allergens' %}: {{ p.allergen_labels|join:', ' }}</p>{% endif %}{% if storefront_card_style == "nur_text" and p.description_text %}<p class="text-sm text-gray-600 mt-1 line-clamp-3">{{ p.description_text|plain_text|truncatewords:32 }}</p>{% endif %}

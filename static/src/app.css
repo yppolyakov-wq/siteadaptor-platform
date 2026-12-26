@@ -3112,6 +3112,11 @@ html:not(.dark) [data-sf-layout="speisekarte"][data-stu-page="home"] { backgroun
   --lf-title: var(--lf-red);
 }
 .dark [data-sf-layout="lieferung"]:is([data-sf-look="burger"], [data-sf-look="sushi"], [data-sf-look="falafel"]) { --lf-title: var(--lf-ink); --lf-cart: #fff; }
+/* ссылки и подписи акцентом в общих блоках: тёмный акцент темы на тёмном фоне не читается */
+.dark [data-sf-layout="lieferung"] :is(.text-indigo-600:not(.bg-indigo-600), [style*="color: var(--accent"]:not([style*="background"])) { color: var(--lf-red) !important; }
+.dark [data-sf-look="sushi"][data-sf-layout="lieferung"] :is(button, a)[style*="background: var(--accent"] { background: var(--lf-btn) !important; color: var(--lf-btn-ink) !important; }
+/* блок с фото: белая подложка страницы под светлым текстом */
+.dark body[data-sf-layout="lieferung"] .cb-box { background: none; box-shadow: none; border: 0; }
 /* чёрная кнопка темы на тёмном фоне не видна */
 .dark [data-sf-look="sushi"][data-sf-layout="lieferung"] { --lf-btn: #ff8f70; --lf-btn-ink: #17211f; --lf-red: #ffb39c; }
 .dark [data-sf-layout="lieferung"] { --sf-card-bg: #111827; }
@@ -3215,6 +3220,7 @@ html:not(.dark) [data-sf-layout="lieferung"][data-stu-page="home"] header[data-s
 .lf-box { position: relative; flex: none; width: 20px; height: 20px; border: 1.5px solid var(--lf-muted); border-radius: 6px; background: var(--lf-paper); }
 .lf-only a[aria-current] { font-weight: 700; }
 .lf-only a[aria-current] .lf-box { border: 6px solid var(--lf-pick); }
+:is([data-sf-look="burger"], [data-sf-look="sushi"], [data-sf-look="falafel"]) .lf-only a[aria-current] .lf-box { box-shadow: 0 0 0 1.5px var(--lf-ink); }
 .lf-sections { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2.5rem 2rem; margin-top: 1.5rem; }
 .lf-tiles, .lf-rows { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
 .lf-dish { display: grid; align-content: start; min-width: 0; }
@@ -3228,8 +3234,8 @@ html:not(.dark) [data-sf-layout="lieferung"][data-stu-page="home"] header[data-s
 .lf-dish-marks { font-size: .875rem; color: var(--lf-muted); }
 .lf-dish-marks .sk-diet { display: inline-block; padding: 0 .5rem; border-radius: 999px; background: #dcfce7; color: #14532d; font-weight: 700; }
 .dark .lf-dish-marks .sk-diet { background: #14532d; color: #dcfce7; }
-:is(.lf-dish-marks, .lf-chip, main) .sk-raw { display: inline-block; padding: 0 .5rem; border-radius: 999px; background: #ffe0d5; color: #7a2a12; font-size: .875rem; font-weight: 700; }
-.dark :is(.lf-dish-marks, .lf-chip, main) .sk-raw { background: #5c2110; color: #ffe0d5; }
+:is(.lf-dish-marks, .lf-chip, main, [role="dialog"]) .sk-raw { display: inline-block; padding: 0 .5rem; border-radius: 999px; background: #ffe0d5; color: #7a2a12; font-size: .875rem; font-weight: 700; }
+.dark :is(.lf-dish-marks, .lf-chip, main, [role="dialog"]) .sk-raw { background: #5c2110; color: #ffe0d5; }
 .lf-dish-foot { display: flex; align-items: center; justify-content: space-between; gap: .75rem; min-height: 48px; margin-top: .5rem; }
 .lf-dish-price { font-size: 1.125rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .lf-dish-old { font-size: .875rem; font-weight: 400; color: var(--lf-muted); }
@@ -3344,7 +3350,8 @@ html:not(.dark) [data-sf-layout="lieferung"][data-stu-page="cart"] { background-
 [data-sf-layout="lieferung"] #checkout-form :is(legend, h2) { font-family: var(--font-head, inherit); font-weight: var(--fw-head, 700); font-size: 1.5rem; line-height: 1.15; margin-bottom: .75rem; }
 [data-sf-layout="lieferung"] #checkout-form label { font-size: 1rem; }
 [data-sf-layout="lieferung"] #checkout-form .sf-seg { min-height: 56px; border-radius: 16px; border-color: transparent; background: var(--lf-sky); font-weight: 600; }
-[data-sf-layout="lieferung"] #checkout-form .sf-seg:has(input:checked) { background: var(--lf-paper); color: var(--lf-red); box-shadow: inset 0 0 0 2px var(--accent, #c8291d); }
+[data-sf-layout="lieferung"] #checkout-form .sf-seg:has(input:checked) { background: var(--lf-paper); color: var(--lf-red); box-shadow: inset 0 0 0 2px var(--lf-red); }
+[data-sf-layout="lieferung"] #checkout-form .sf-seg:has(input:focus-visible) { outline-color: var(--lf-ink); }
 [data-sf-layout="lieferung"] button[form="checkout-form"] { min-height: 60px; border-radius: 16px; font-size: 1.125rem; color: var(--accent-ink, #fff); }
 [data-sf-layout="lieferung"] [data-sf-section="summary"] input[name="code"] { min-height: 48px; border-radius: 14px; border-color: var(--lf-line); }
 .lf-pay-lines { display: grid; gap: 1rem; margin-bottom: 1rem; }
@@ -3371,6 +3378,8 @@ html:not(.dark) [data-sf-layout="lieferung"][data-stu-page="cart"] { background-
   [data-sf-layout="lieferung"] #sf-menu [data-sf-menu-pane] li img { aspect-ratio: 1; border-radius: 50%; }
   [data-sf-layout="lieferung"] #sf-menu [data-sf-menu-pane] li:has(img) span { justify-content: center; text-align: center; }
 }
+/* телефон: кнопки «Liste/Raster» у категорий скрыты, а отступ заголовка держался на них */
+[data-sf-layout="lieferung"] [data-sf-section="categories"] h2 { margin-right: auto; padding-right: 1rem; }
 /* темы на том же устройстве (FB-34.60.8): своя величина заголовков; фото первого экрана — без круга,
    вырезанное видно целиком, обычное становится прямоугольником со скруглением */
 :is([data-sf-look="burger"], [data-sf-look="sushi"], [data-sf-look="falafel"]) .lf-title { font-size: clamp(2.75rem, 6vw, 5.75rem); line-height: 1; letter-spacing: -.045em; text-wrap: balance; }
@@ -3384,8 +3393,8 @@ html:not(.dark) [data-sf-layout="lieferung"][data-stu-page="cart"] { background-
 /* фото блюда с вырезанным фоном: под ним цвет темы, а не белый */
 [data-sf-look="burger"][data-sf-layout="lieferung"] :is(.lf-dish-photo, .js-media-gallery) img { background: var(--lf-hero); }
 [data-sf-look="sushi"][data-sf-layout="lieferung"] :is(.lf-dish-photo, .js-media-gallery) img { background: #eeefed; }
-/* жёлтая луна на жёлтой шапке не видна */
-[data-sf-look="burger"][data-stu-page="home"] #sf-theme-toggle { filter: grayscale(1) brightness(0.25); }
+/* жёлтая луна на цветной шапке не видна */
+html:not(.dark) :is([data-sf-look="burger"], [data-sf-look="sushi"], [data-sf-look="falafel"])[data-sf-layout="lieferung"] #sf-theme-toggle:not(:focus-visible) { filter: grayscale(1) brightness(0.25); }
 @media (min-width: 1024px) {
   :is([data-sf-look="burger"], [data-sf-look="sushi"], [data-sf-look="falafel"]) .lf-tiles.lf-tiles-big { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }

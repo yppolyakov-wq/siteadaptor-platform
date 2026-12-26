@@ -328,6 +328,8 @@ def burger_kit(kit_cls):
 
 
 def _sushi_categories() -> list:
+    from .demo_kits import _mg
+
     def nigiri(name, price, desc, allergens, mark, img="", **kw):
         return dish(name, price, desc, img, allergens, diet=mark, **kw)
 
@@ -348,7 +350,7 @@ def _sushi_categories() -> list:
                 nigiri("Nigiri Lachs", "5.50", two, "fisch", "roh"),
                 nigiri("Nigiri Thunfisch", "6.80", two, "fisch", "roh"),
                 nigiri("Nigiri Garnele", "5.60", two, "krebstiere", "gegart"),
-                nigiri("Nigiri Omelett", "4.40", two, "eier soja", "gegart"),
+                nigiri("Nigiri Omelett", "4.40", two, "eier gluten soja", "gegart"),
             ],
             "sushi-lachs-dreierlei",
         ),
@@ -375,11 +377,13 @@ def _sushi_categories() -> list:
                     "gluten krebstiere fisch soja sesam",
                     diet="roh",
                     modifiers=[
-                        _choice(
+                        # одно из двух или ничего: роллы с сырым лососем остаются в любом случае
+                        _mg(
                             "Nigiri tauschen?",
-                            ("nicht tauschen", "0.00"),
-                            ("nur Garnele, gegart", "0.00"),
-                            ("nur Thunfisch, roh", "1.50"),
+                            [
+                                ("Nigiri nur mit Garnele, Rollen bleiben roh", "0.00"),
+                                ("Nigiri nur mit Thunfisch, roh", "1.50"),
+                            ],
                         ),
                         _extras("Was legen wir dazu?", ("Ingwer", "0.00"), ("Sojasauce", "0.00")),
                     ],
@@ -444,7 +448,7 @@ def _sushi_categories() -> list:
                     "Warme Sojabohnen in der Schote, mit grobem Salz.",
                     "sushi-edamame",
                     "soja",
-                    diet="vegan",
+                    diet="vegan gegart",
                 )
             ],
             "sushi-edamame",

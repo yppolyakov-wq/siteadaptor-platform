@@ -37,12 +37,12 @@ def _extras() -> list[dict]:
 
 
 def dish(name, price, desc, img, allergens="", *, diet="", additives="", **kw):
-    """Блюдо кухни навынос: 7 % НДС, аллергены и добавки — через пробел; diet — код или veg."""
+    """Блюдо кухни навынос: 7 % НДС, аллергены и добавки — через пробел; diet — коды через пробел (veg — вегетарианское)."""
     from .demo_kits import _p
 
     item = _p(name, price, desc, img, allergens=allergens.split(), vat=_FOOD, **kw)
-    marks = {"vegan": ["vegan", "vegetarisch"], "veg": ["vegetarisch"], "": []}
-    item["diets"] = marks.get(diet, [diet])
+    marks = {"vegan": ["vegan", "vegetarisch"], "veg": ["vegetarisch"]}
+    item["diets"] = [mark for code in diet.split() for mark in marks.get(code, [code])]
     item["additives"] = additives.split()
     return item
 

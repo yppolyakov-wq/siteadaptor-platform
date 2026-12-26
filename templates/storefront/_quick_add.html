@@ -10,7 +10,7 @@
         <img src="{{ img.url }}" alt="{{ product }}" class="w-16 h-16 rounded-xl object-cover" decoding="async">
       {% endif %}{% endwith %}
       <div>
-        <h3 class="font-bold leading-tight">{{ product }}</h3>
+        <h3 class="font-bold leading-tight">{{ product }}</h3>{% if "roh" in product.diets %}<p class="mt-0.5"><b class="sk-diet sk-raw">{% trans "Roh" %}</b></p>{% endif %}
         <p class="text-sm font-semibold mt-0.5">{% if product.has_variants %}{% trans "from" %} {{ product.price_from }}{% elif product.promo_price %}<span class="text-rose-600">{{ product.promo_price }}</span>{% if product.promo_old %} <span class="text-xs font-normal text-gray-400 line-through">{{ product.promo_old }}</span>{% endif %}{% else %}{{ product.base_price }}{% endif %} {{ product.currency|cursym }}</p>
       </div>
     </div>

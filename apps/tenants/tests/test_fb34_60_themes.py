@@ -110,6 +110,39 @@ def test_raw_fish_is_named_before_the_order(seeded):
 
 
 @pytest.mark.parametrize("seeded", ["sushi"], indirect=True)
+def test_raw_is_named_in_the_order_window_and_without_menu_labels(seeded):
+    from django.template.loader import render_to_string
+
+    from apps.catalog.models import Product
+
+    box = Product.objects.get(name__de="Box mit 20 Stück")
+    assert "sk-raw" in render_to_string("storefront/_quick_add.html", {"product": box})
+    marks = render_to_string("storefront/speisekarte/_marks.html", {"p": box, "show_labels": False})
+    assert "sk-raw" in marks and "Allergene" not in marks
+
+
+@pytest.mark.parametrize("seeded", ["sushi"], indirect=True)
+def test_the_portal_keeps_raw_of_a_set_with_one_raw_dish(seeded):
+    from apps.aggregator import tasks
+    from apps.catalog.models import Combo
+
+    assert tasks._menu_snapshot(Combo.objects.get().pk)["diets"] == ["roh"]
+
+
+@pytest.mark.parametrize("seeded", ["sushi"], indirect=True)
+def test_a_required_choice_is_made_by_the_guest(seeded):
+    """Соус с молоком не выбирается за гостя: обязательная группа без отметки."""
+    from apps.catalog.models import ModifierGroup, ModifierOption, Product
+
+    dish = Product.objects.get(name__de="Edamame")
+    group = ModifierGroup.objects.create(product=dish, name="Soße", min_select=1, max_select=1)
+    option = ModifierOption.objects.create(group=group, label="Joghurt", price_delta=0)
+    page = _page(seeded, public_views.product_detail, dish.get_absolute_url(), pk=dish.pk)
+    field = re.search(rf'<input[^>]*value="{option.pk}"[^>]*>', page)[0]
+    assert "required" in field and "checked" not in field
+
+
+@pytest.mark.parametrize("seeded", ["sushi"], indirect=True)
 def test_a_dish_without_a_photo_is_a_row_and_not_a_coloured_square(seeded):
     from apps.catalog.models import Product
 
@@ -150,8 +183,8 @@ CHOICE_ALLERGENS = {
     "Spiegelei": "eier",
     "Röstzwiebeln": "gluten",
     "Mayonnaise": "eier",
-    "nur Garnele, gegart": "krebstiere",
-    "nur Thunfisch, roh": "fisch",
+    "Nigiri nur mit Garnele, Rollen bleiben roh": "krebstiere",
+    "Nigiri nur mit Thunfisch, roh": "fisch",
     "Sojasauce": "soja",
     "im Fladenbrot": "gluten",
 }
