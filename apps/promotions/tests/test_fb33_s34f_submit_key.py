@@ -177,6 +177,14 @@ def test_other_photo_is_a_new_promotion(send, what):
     assert Promotion.objects.count() == 2
 
 
+def test_other_photo_with_the_same_name_and_size_is_a_new_promotion(send):
+    """34-CR: телефон называет каждое фото «image.jpg»."""
+    body = _png("image.png").read()
+    for tail in (b"\0", b"\1"):
+        send({"photo": [SimpleUploadedFile("image.png", body + tail, content_type="image/png")]})
+    assert Promotion.objects.count() == 2
+
+
 def test_deleted_promotion_is_not_shown_again(send):
     """Удалённую акцию экран «Fertig» не откроет (404) — та же форма публикует заново."""
     send()
@@ -220,6 +228,26 @@ def test_first_request_takes_too_long(send, user):  # noqa: F811
     assert response.status_code == 302 and response.url == "/promotions/"
     assert [str(m) for m in get_messages(req)] == ["Wird gerade gespeichert …"]
     assert not Promotion.objects.exists()
+
+
+def test_only_one_request_of_a_business_waits(send, monkeypatch):
+    """34-CR: ожидание держит воркер, а их три на все бизнесы. Второй ждущий — сразу «busy»."""
+    first, other = _token(send), _token(send, title="Andere")
+    assert tp.claim("public", first) and tp.claim("public", other)
+    seen, waits = [], []
+
+    def sleep(_seconds):
+        waits.append(1)
+        if len(waits) == 1:
+            seen.extend([tp.claim_submit("public", first), tp.claim_submit("public", other)])
+            seen.append(len(waits))
+
+    monkeypatch.setattr(tp.time, "sleep", sleep)
+    assert tp.claim_submit("public", first) == "busy"
+    assert seen == ["busy", "busy", 1], "вложенные запросы не ждали"
+    # ждавший ушёл — место свободно
+    monkeypatch.setattr(tp.time, "sleep", lambda s: tp.release("public", other))
+    assert tp.claim_submit("public", other) == "mine"
 
 
 # --- отказ формы не запирает ---------------------------------------------------------------

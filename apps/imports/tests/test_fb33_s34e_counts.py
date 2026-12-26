@@ -169,6 +169,7 @@ def test_a_bad_variant_stock_is_a_preview_error():
         ("max_per_customer", "zwei"),
         ("max_per_customer", "40000"),  # столбец базы — до 32767
         ("reservation_ttl_hours", "48 Std."),
+        ("reservation_ttl_hours", "2000000000"),  # срок резерва не помещался в дату — 500
         ("discount_percent", "-5"),
         ("discount_percent", "40000"),
     ],
@@ -266,6 +267,37 @@ def test_a_parent_deleted_after_the_preview_is_a_row_error_not_a_failed_import()
     _run(job)
     assert (job.ok_rows, job.error_rows, job.processed_rows) == (1, 1, 1)
     assert ProductVariant.objects.get().product.sku == "B-2"
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("raw", ["101", "150"])
+def test_a_discount_above_100_percent_is_a_row_error(raw):
+    """34-CR: «150» давало отрицательную цену."""
+    header = ["title_de", "discount_percent"]
+    job = _job("promotion", header, ["Zu viel", raw], ["Gratis", "100"], match_field="title_de")
+    assert job.rows.get(line_no=1).errors == ["discount_percent must be between 0 and 100"]
+    _run(job)
+    assert [p.discount_percent for p in Promotion.objects.all()] == [100]
+
+
+@pytest.mark.django_db
+def test_the_result_names_the_refused_rows():
+    """34-CR: отказ при запуске был виден только числом — какая строка и почему, не узнать."""
+    job = _job("product", PRODUCT, ["B-1", "Brot", "3.00", "12 Stk"], ["B-2", "Neu", "1.00", "4"])
+    job.rows.update(status="ok", errors=[])
+    ImportJob.objects.filter(pk=job.pk).update(ok_rows=2, error_rows=0)
+    html = render_to_string("imports/_status_card.html", {"job": _run(job)})
+    assert "stock_quantity is not a valid number" in html
+    assert html.count("data-error-row") == 1
+
+
+@pytest.mark.django_db
+def test_a_lagged_translation_is_not_shown_as_an_error():
+    _product(name={"de": "Brot", "en": "Bread"})
+    job = _run(_job("product", ["sku", "name_de", "base_price"], ["B-1", "Neu", "1"]))
+    html = render_to_string("imports/_status_card.html", {"job": job})
+    assert job.rows.get().errors == ["i18n_lagged"]
+    assert "data-error-row" not in html and "i18n_lagged" not in html
 
 
 # --- отставший перевод ---------------------------------------------------------------------
