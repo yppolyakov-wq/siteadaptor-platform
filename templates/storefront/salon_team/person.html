@@ -1,0 +1,44 @@
+{% extends "storefront/_base.html" %}
+{% load i18n siteui %}
+{% comment %}FB-34.50.8: страница мастера — кто это, что умеет, когда свободен. Выбор живёт в адресе (`leistung`,
+`slot`, `tag`), запись — страница времени той же услуги с этим мастером.{% endcomment %}
+{% block title %}{{ person.name }}{% if person.role or person.title %} – {{ person.role|default:person.title }}{% endif %} — {{ request.tenant.name }}{% endblock %}
+{% block meta_description %}{% if person.text %}{{ person.text|truncatechars:155 }}{% else %}{% blocktrans with name=person.name salon=request.tenant.name %}Termin bei {{ name }}, {{ salon }}: Leistungen, Preise und freie Zeiten.{% endblocktrans %}{% endif %}{% endblock %}
+{% block content %}
+<div class="st-person st-tone-{{ person.tone }}">
+<a href="{% url 'storefront-team' %}" class="sp-back">← {% trans "Das ganze Team" %}</a>
+<section class="st-hero" aria-labelledby="st-wer">
+  <div class="st-hero-photo">{% include "storefront/salon_team/_bild.html" with p=person size=640 eager=True %}</div>
+  <div class="st-hero-body">
+    <h1 class="st-hero-name" id="st-wer">{{ person.name }}</h1>
+    {% include "storefront/salon_team/_rolle.html" with p=person %}
+    {% if person.text %}<p class="st-text whitespace-pre-line"{% if person.text_lang %} lang="{{ person.text_lang }}"{% endif %}>{{ person.text }}</p>{% endif %}
+    {% if works %}<p class="st-facts"><span>{% trans "Im Salon" %}</span> <strong>{{ works|join:", " }}</strong></p>{% endif %}
+    {% if slot %}<p class="st-actions"><a href="{{ book_url }}{{ slot.query }}" class="st-button" rel="nofollow">{% blocktrans with d=slot.day t=slot.time %}{{ d }}, {{ t }} Uhr buchen{% endblocktrans %}</a><a href="#zeiten" class="st-time">{% trans "Andere Zeiten" %}</a></p>
+    <p class="st-for"{% if picked.name_lang %} lang="{{ picked.name_lang }}"{% endif %}>{{ picked.name }}</p>{% endif %}
+  </div>
+</section>
+{% if picked %}{% lang_span picked.name picked.name_lang as what %}
+<section class="sp-block" aria-labelledby="zeiten">
+  <h2 class="sp-h2" id="zeiten" tabindex="-1">{% trans "Was darf es sein?" %}</h2>
+  {% if lost %}<p class="sp-alert" role="status">{% trans "Diese Uhrzeit ist nicht mehr frei" %}. {% trans "Bitte wählen Sie eine andere Uhrzeit." %}</p>{% endif %}
+  <p class="sp-lead">{% trans "Tippen Sie eine Leistung an, dann passen sich die freien Zeiten an ihre Dauer an." %}</p>
+  <ul role="list" class="st-pills st-pills-tone">{% for r in person.services %}<li><a href="?leistung={{ r.service.pk }}{{ tail }}#zeiten" rel="nofollow" class="st-pill"{% if r.service.pk == picked.service.pk %} aria-current="true"{% endif %}><strong{% if r.name_lang %} lang="{{ r.name_lang }}"{% endif %}>{{ r.name }}</strong> <small>{% include "storefront/salon_team/_preis.html" %}</small></a></li>{% endfor %}</ul>
+  {% if calendar %}
+  <ul role="list" class="st-days">{% for d in calendar.days %}<li class="st-day{% if not d.starts %} st-day-off{% endif %}">
+    <h3>{{ d.day|date:"D j." }} <small>{{ d.day|date:"E" }}</small></h3>
+    {% if d.starts %}<ul role="list" class="st-day-times">{% for t in d.times %}<li><a href="{{ book_url }}{{ t.query }}" rel="nofollow" class="st-time"{% if t.start == slot.start %} aria-current="true"{% endif %}>{{ t.start|date:"H:i" }}<span class="sr-only">, {{ d.day|date:"j. E" }}</span></a></li>{% endfor %}{% if d.more %}<li><a href="{{ book_url }}{{ d.query }}" rel="nofollow" class="st-link">{% blocktrans with n=d.more %}+ {{ n }} weitere{% endblocktrans %}<span class="sr-only">, {{ d.day|date:"j. E" }}</span></a></li>{% endif %}</ul>{% else %}<p>{% if d.state == "full" %}{% trans "Ausgebucht" %}{% else %}{% trans "Zeit zu kurz" %}{% endif %}</p>{% endif %}
+  </li>{% endfor %}</ul>
+  <div class="st-foot"><p class="sp-muted">{% blocktrans with name=what m=minutes %}Freie Zeiten für „{{ name }}“, {{ m }} Minuten.{% endblocktrans %}</p>
+    <p class="sp-more">{% if not calendar.from_start %}<a href="?leistung={{ picked.service.pk }}{{ tail }}#zeiten" rel="nofollow">{% trans "Zum nächsten freien Tag" %}</a>{% endif %}{% if calendar.later %}<a href="?leistung={{ picked.service.pk }}&amp;tag={{ calendar.later|date:'Y-m-d' }}{{ tail }}#zeiten" rel="nofollow">{% trans "Spätere Tage" %}</a>{% endif %}</p></div>
+  {% else %}<div class="sp-visit sp-none"><p>{% if busy %}{% trans "Gerade fragen sehr viele nach Zeiten. Bitte laden Sie die Seite in einer Minute neu." %}{% elif not till_open %}{% trans "Online ist diese Leistung gerade nicht buchbar. Bitte rufen Sie uns an." %}{% else %}{% blocktrans with name=person.name %}Bei {{ name }} ist online gerade nichts frei.{% endblocktrans %}{% endif %}</p>{% if request.tenant.public_phone %}<p><a href="tel:{{ request.tenant.public_phone }}" class="sp-remove">{{ request.tenant.public_phone }}</a></p>{% endif %}</div>{% endif %}
+</section>
+{% endif %}
+{% if others %}{% lang_span picked.name picked.name_lang as what %}<section class="sp-block" aria-labelledby="st-frueher">
+  <h2 class="sp-h2" id="st-frueher">{% trans "Geht es auch früher?" %}</h2>
+  <p class="sp-lead">{% blocktrans with name=what %}„{{ name }}“ bekommen Sie auch hier.{% endblocktrans %}</p>
+  <ul role="list" class="st-others">{% for p in others %}<li class="st-other st-tone-{{ p.tone }}">{% include "storefront/salon_team/_bild.html" with size=64 %}<div class="min-w-0"><h3>{{ p.name }}</h3><p>{{ p.free.day }}, {{ p.free.time }}</p></div><a href="{% url 'storefront-team-member' p.resource.pk %}?leistung={{ picked.service.pk }}{{ tail }}#zeiten" rel="nofollow" class="st-time">{% blocktrans with name=p.name %}Zu {{ name }}{% endblocktrans %}</a></li>{% endfor %}</ul>
+</section>{% endif %}
+</div>
+{% if slot %}<div class="sp-home-bar"><div class="sp-bar" data-buybar><a href="{{ book_url }}{{ slot.query }}" class="sp-button" rel="nofollow">{% if person.photo %}<img src="{{ person.photo }}" alt="" width="40" height="40" class="st-bar-face">{% endif %}<span>{{ slot.day }}, {{ slot.time }}</span> <span>{% trans "Termin wählen" %}</span></a></div></div>{% endif %}
+{% endblock %}

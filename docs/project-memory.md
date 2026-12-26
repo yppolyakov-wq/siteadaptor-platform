@@ -972,6 +972,8 @@ FB-33 стопка 20 (после выката, 2026-12-05):
   `NEXT_FREE_CACHE_TTL`). Сетка дня и «сколько мест» — только `_day_grid` и `_spots_left`. Подсказка, не бронь.
 - `apps/booking/team_link.py` — человек команды сайта ↔ мастер записи (`site_config["team"][i]["resource"]`): `link` — единственный
   писатель (страница мастера), `members` — единственный читатель витрины (услуги, «frei ab»), тег `siteui.py::team_members` (FB-34.11).
+- `apps/booking/salon_team.py` — устройство «Team»: люди с цветом, «кто что умеет», страница мастера (`home`, `fresh`, `page`,
+  `member`, `week_table`); своих правил цены и времени не заводить (FB-34.50.8).
 
 ### apps/stays
 

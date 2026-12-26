@@ -144,6 +144,7 @@ def _booking(master, services, by_pk, free):
     start, service_pk = free.get(master.pk, (None, None))
     return {
         "resource": master,
+        "offered": {s.pk for s in offered},
         "services": offered[:SHOWN_SERVICES],
         "more": max(0, len(offered) - SHOWN_SERVICES),
         "free": start,

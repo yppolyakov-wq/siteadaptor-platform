@@ -42666,3 +42666,107 @@ msgstr[1] "%(n)s more times"
 #, python-format
 msgid "nicht bei %(name)s"
 msgstr "not with %(name)s"
+
+msgid "Team im Mittelpunkt"
+msgstr "Team first"
+
+msgid "Weiß und Tannengrün, jede Person in ihrer eigenen Pastellfarbe."
+msgstr "White and fir green, each person in their own pastel colour."
+
+msgid "Team → Leistung → Termin → Anfahrt"
+msgstr "Team → Service → Appointment → Directions"
+
+msgid "Das Team ist die Startseite: Person wählen, freie Zeit sehen, Termin buchen."
+msgstr "The team is the home page: pick a person, see free times, book."
+
+msgid "Zu wem möchten Sie?"
+msgstr "Who would you like to see?"
+
+msgid "Unter jedem Gesicht steht der nächste freie Termin."
+msgstr "Below each face is their next free appointment."
+
+msgid "Sie wissen nur, was?"
+msgstr "Only know what you need?"
+
+msgid "Dann sehen Sie hier, wer es kann. Vorn steht, wer zuerst Zeit hat."
+msgstr "Here is who can do it. Whoever is free first comes first."
+
+msgid "frei ab"
+msgstr "free from"
+
+msgid "Frei ab"
+msgstr "Free from"
+
+#, python-format
+msgid "+ %(n)s weitere"
+msgstr "+ %(n)s more"
+
+#, python-format
+msgid "Zu %(name)s"
+msgstr "To %(name)s"
+
+#, python-format
+msgid "Mehr über %(name)s"
+msgstr "More about %(name)s"
+
+msgid "Wer kann was?"
+msgstr "Who does what?"
+
+msgid "Wer ist wann da?"
+msgstr "Who is in when?"
+
+msgid "So arbeiten wir in einer gewöhnlichen Woche. Freie Zeiten stehen bei jeder Person."
+msgstr "This is a usual week. Free times are shown for each person."
+
+msgid "da"
+msgstr "in"
+
+msgid "nicht da"
+msgstr "not in"
+
+msgid "Wer was macht, was es kostet und wann Platz ist."
+msgstr "Who does what, what it costs and when there is a free slot."
+
+msgid "Das ganze Team"
+msgstr "The whole team"
+
+msgid "Im Salon"
+msgstr "At the salon"
+
+#, python-format
+msgid "%(d)s, %(t)s Uhr buchen"
+msgstr "Book %(d)s, %(t)s"
+
+msgid "Andere Zeiten"
+msgstr "Other times"
+
+msgid "Tippen Sie eine Leistung an, dann passen sich die freien Zeiten an ihre Dauer an."
+msgstr "Tap a service and the free times adjust to its length."
+
+msgid "Ausgebucht"
+msgstr "Fully booked"
+
+msgid "Zeit zu kurz"
+msgstr "Not enough time"
+
+#, python-format
+msgid "Freie Zeiten für „%(name)s“, %(m)s Minuten."
+msgstr "Free times for “%(name)s”, %(m)s minutes."
+
+#, python-format
+msgid "Bei %(name)s ist online gerade nichts frei."
+msgstr "%(name)s has no free times online right now."
+
+msgid "Geht es auch früher?"
+msgstr "Is there anything sooner?"
+
+#, python-format
+msgid "„%(name)s“ bekommen Sie auch hier."
+msgstr "“%(name)s” is also available here."
+
+#, python-format
+msgid "Termin bei %(name)s, %(salon)s: Leistungen, Preise und freie Zeiten."
+msgstr "Appointment with %(name)s, %(salon)s: services, prices and free times."
+
+msgid "Freie Zeiten stehen auf der Seite der Person."
+msgstr "Free times are on each person's page."

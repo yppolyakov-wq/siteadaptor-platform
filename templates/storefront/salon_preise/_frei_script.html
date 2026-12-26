@@ -14,13 +14,17 @@
       var got = new DOMParser().parseFromString(html, "text/html");
       document.querySelectorAll("[data-frei]").forEach(function (box) {
         var fresh = got.querySelector('[data-frei="' + box.getAttribute("data-frei") + '"]');
-        // человек уже стоит на ссылке — не выдёргиваем её из-под пальца
-        if (fresh && fresh.children.length && !box.contains(document.activeElement)) box.innerHTML = fresh.innerHTML;
+        if (!fresh || !fresh.children.length) return;
+        // человек уже стоит на ссылке — не выдёргиваем её из-под пальца: заменим, когда уйдёт
+        (function put() {
+          if (!box.contains(document.activeElement)) box.innerHTML = fresh.innerHTML;
+          else box.addEventListener("focusout", function () { setTimeout(put, 0); }, { once: true });
+        })();
       });
     }).catch(function () { asked = false; });
   }
   function init() {
-    var team = document.querySelector('[data-frei="team"]');
+    var team = document.querySelector('[data-frei]:not([data-frei="menu"])');
     if (team && window.IntersectionObserver) {
       var seen = new IntersectionObserver(function (es) {
         if (es.some(function (e) { return e.isIntersecting; })) { seen.disconnect(); load(); }

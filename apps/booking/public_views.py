@@ -1731,7 +1731,7 @@ def wer_frei(request):
     from apps.core import page_settings
     from apps.tenants import siteconfig, sitetemplates
 
-    from . import salon_start, today_free
+    from . import salon_start, salon_team, today_free
 
     _require_booking_active(request)
     if ratelimit.hit("wer_frei", ratelimit.client_net(request), limit=60, window=60):
@@ -1744,6 +1744,9 @@ def wer_frei(request):
     people = salon_start.people(site.get("team"), request.tenant, with_free=allowed)
     menu_board = None
     shown = sitetemplates.layout_config(request, site)
+    board = None
+    if sitetemplates.layout_of(shown) == "salon_team":
+        board = salon_team.fresh(site.get("team"), request.tenant, with_times=allowed)
     if allowed and sitetemplates.layout_of(shown) == "salon_heute" and today_free.on_home(shown):
         menu_board = today_free.board(request.tenant, QueryDict())
     today = timezone.localdate()
@@ -1753,6 +1756,8 @@ def wer_frei(request):
         {
             "people": people,
             "menu_board": menu_board,
+            "st": board,
+            "fresh": allowed,
             "today": today,
             "tomorrow": today + timedelta(days=1),
             "today_people": [
@@ -1765,6 +1770,53 @@ def wer_frei(request):
     response["Cache-Control"] = "private, no-store"
     response["X-Robots-Tag"] = "noindex"
     return response
+
+
+def team_member(request, pk):
+    """FB-34.50.8: страница мастера. 404 — сразу, как только человек снят с команды, выключен,
+    «только в салоне» или это не человек: страница не кэшируется, запасного показа нет."""
+    from urllib.parse import urlencode
+
+    from django.utils.translation import get_language
+
+    from apps.tenants import siteconfig
+
+    from . import salon_start, salon_team
+
+    _require_booking_active(request)
+    if _salon_pages(request, False) != "salon_team":
+        raise Http404
+    tenant = request.tenant
+    site = siteconfig.localize(
+        siteconfig.normalize(page_settings.raw_config(request)), get_language()
+    )
+    shown = salon_team.people(site.get("team"), tenant)
+    person = next((p for p in shown if p["resource"].pk == pk), None)
+    if person is None:
+        raise Http404
+    till_open = readiness.sell_allowed(tenant, "termine")
+    busy = till_open and not salon_start.times_allowed(request, picked=True)
+    data = salon_team.member(person, shown, tenant, request.GET, with_times=till_open and not busy)
+    tail = _flow_qs(request, False)
+
+    def query(day, start=None):
+        own = {"resource": str(pk), "tag": day.isoformat()}
+        if start is not None:
+            own["slot"] = start.isoformat()
+        return "?" + urlencode(own) + tail
+
+    for d in (data["calendar"] or {}).get("days", ()):
+        d["query"] = query(d["day"])
+        d["times"] = [{"start": s, "query": query(d["day"], s)} for s in d["times"]]
+    if data["slot"]:
+        data["slot"]["query"] = query(data["slot"]["date"], data["slot"]["start"])
+    if data["picked"]:
+        data["book_url"] = reverse("storefront-service-slots", args=[data["picked"]["service"].pk])
+    return render(
+        request,
+        "storefront/salon_team/person.html",
+        {**data, "busy": busy, "till_open": till_open, "tail": tail},
+    )
 
 
 def heute_frei(request):

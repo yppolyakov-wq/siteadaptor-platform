@@ -43107,3 +43107,107 @@ msgstr[3] "ещё %(n)s окна"
 #, python-format
 msgid "nicht bei %(name)s"
 msgstr "не у мастера %(name)s"
+
+msgid "Team im Mittelpunkt"
+msgstr "Главное — команда"
+
+msgid "Weiß und Tannengrün, jede Person in ihrer eigenen Pastellfarbe."
+msgstr "Белый и тёмно-зелёный, у каждого человека свой пастельный цвет."
+
+msgid "Team → Leistung → Termin → Anfahrt"
+msgstr "Команда → Услуга → Запись → Как добраться"
+
+msgid "Das Team ist die Startseite: Person wählen, freie Zeit sehen, Termin buchen."
+msgstr "Главная страница — команда: выбрать человека, увидеть свободное время, записаться."
+
+msgid "Zu wem möchten Sie?"
+msgstr "К кому вы хотите?"
+
+msgid "Unter jedem Gesicht steht der nächste freie Termin."
+msgstr "Под каждым портретом — ближайшее свободное время."
+
+msgid "Sie wissen nur, was?"
+msgstr "Знаете только, что нужно?"
+
+msgid "Dann sehen Sie hier, wer es kann. Vorn steht, wer zuerst Zeit hat."
+msgstr "Здесь видно, кто это делает. Первым стоит тот, кто раньше свободен."
+
+msgid "frei ab"
+msgstr "свободно с"
+
+msgid "Frei ab"
+msgstr "Свободно"
+
+#, python-format
+msgid "+ %(n)s weitere"
+msgstr "ещё %(n)s"
+
+#, python-format
+msgid "Zu %(name)s"
+msgstr "Перейти: %(name)s"
+
+#, python-format
+msgid "Mehr über %(name)s"
+msgstr "Подробнее: %(name)s"
+
+msgid "Wer kann was?"
+msgstr "Кто что умеет?"
+
+msgid "Wer ist wann da?"
+msgstr "Кто когда работает?"
+
+msgid "So arbeiten wir in einer gewöhnlichen Woche. Freie Zeiten stehen bei jeder Person."
+msgstr "Так мы работаем в обычную неделю. Свободное время указано у каждого."
+
+msgid "da"
+msgstr "работает"
+
+msgid "nicht da"
+msgstr "не работает"
+
+msgid "Wer was macht, was es kostet und wann Platz ist."
+msgstr "Кто что делает, сколько это стоит и когда есть место."
+
+msgid "Das ganze Team"
+msgstr "Вся команда"
+
+msgid "Im Salon"
+msgstr "В салоне"
+
+#, python-format
+msgid "%(d)s, %(t)s Uhr buchen"
+msgstr "Записаться: %(d)s, %(t)s"
+
+msgid "Andere Zeiten"
+msgstr "Другое время"
+
+msgid "Tippen Sie eine Leistung an, dann passen sich die freien Zeiten an ihre Dauer an."
+msgstr "Нажмите на услугу — свободное время подстроится под её длительность."
+
+msgid "Ausgebucht"
+msgstr "Всё занято"
+
+msgid "Zeit zu kurz"
+msgstr "Не хватает времени"
+
+#, python-format
+msgid "Freie Zeiten für „%(name)s“, %(m)s Minuten."
+msgstr "Свободное время для «%(name)s», %(m)s мин."
+
+#, python-format
+msgid "Bei %(name)s ist online gerade nichts frei."
+msgstr "Онлайн сейчас нет свободного времени: %(name)s."
+
+msgid "Geht es auch früher?"
+msgstr "Можно ли раньше?"
+
+#, python-format
+msgid "„%(name)s“ bekommen Sie auch hier."
+msgstr "«%(name)s» делают и здесь."
+
+#, python-format
+msgid "Termin bei %(name)s, %(salon)s: Leistungen, Preise und freie Zeiten."
+msgstr "Запись к мастеру %(name)s, %(salon)s: услуги, цены и свободное время."
+
+msgid "Freie Zeiten stehen auf der Seite der Person."
+msgstr "Свободное время — на странице человека."

@@ -1,0 +1,24 @@
+{% load i18n siteui %}{% comment %}FB-34.50.8: страница команды — человек полосой: что делает, сколько стоит, когда свободен.
+Страница не кэшируется, время в ней настоящее.{% endcomment %}
+{% if tp.skills %}<nav class="st-skills" aria-label="{% trans 'Wer kann was?' %}"><a href="{% url 'storefront-team' %}"{% if tp.all %} aria-current="true"{% endif %}>{% trans "Alle" %} <small>{{ tp.total }}</small><span class="sr-only"> {% trans "Personen" %}</span></a>{% for s in tp.skills %}<a href="?kann={{ s.slug|urlencode }}" rel="nofollow"{% if s.selected %} aria-current="true"{% endif %}><span{% if s.name_lang %} lang="{{ s.name_lang }}"{% endif %}>{{ s.name }}</span> <small>{{ s.count }}</small><span class="sr-only"> {% trans "Personen" %}</span></a>{% endfor %}</nav>{% endif %}
+{% if not times_known %}<p class="sp-muted">{% trans "Freie Zeiten stehen auf der Seite der Person." %}</p>{% endif %}
+<ul role="list" class="st-bands">{% for p in tp.people %}<li class="st-band st-tone-{{ p.tone }}{% if not p.services %} st-band-short{% endif %}">
+  <div class="st-band-photo">{% include "storefront/salon_team/_bild.html" with size=480 %}</div>
+  <div class="st-band-body">
+    <h2 class="st-name">{{ p.name }}</h2>
+    {% include "storefront/salon_team/_rolle.html" %}
+    {% if p.text %}<p class="st-text"{% if p.text_lang %} lang="{{ p.text_lang }}"{% endif %}>{{ p.text }}</p>{% endif %}
+    {% if p.services %}<ul role="list" class="st-pills">{% for r in p.shown %}<li><a href="{% url 'storefront-team-member' p.resource.pk %}?leistung={{ r.service.pk }}#zeiten" rel="nofollow" class="st-pill"><strong{% if r.name_lang %} lang="{{ r.name_lang }}"{% endif %}>{{ r.name }}</strong> <small>{% include "storefront/salon_team/_preis.html" %}</small></a></li>{% endfor %}{% if p.more %}<li><a href="{% url 'storefront-team-member' p.resource.pk %}#zeiten" class="st-link">{% blocktrans with n=p.more %}+ {{ n }} weitere{% endblocktrans %}<span class="sr-only">: {{ p.name }}</span></a></li>{% endif %}</ul>{% endif %}
+  </div>
+  {% if p.services %}{% url 'storefront-team-member' p.resource.pk as url %}<div class="st-band-side">
+    {% if p.times %}<p class="st-when">{% trans "Frei ab" %}</p>
+    <div class="st-times">{% for t in p.times %}<a href="{{ url }}?leistung={{ t.service }}&amp;slot={{ t.start.isoformat|urlencode:'' }}#zeiten" rel="nofollow" class="st-time{% if forloop.first %} st-time-on{% endif %}">{{ t.day }} {{ t.time }}<span class="sr-only">, {{ p.name }}</span></a>{% endfor %}</div>
+    {% elif times_known %}<p class="st-when">{% trans "gerade nichts frei" %}</p>{% endif %}
+    <a href="{{ url }}" class="st-link">{% blocktrans with name=p.name %}Mehr über {{ name }}{% endblocktrans %}</a>
+  </div>{% endif %}
+</li>{% endfor %}</ul>
+{% if tp.week and tp.all %}<section class="sp-block st-week" aria-labelledby="st-woche">
+  <div><h2 class="sp-h2" id="st-woche">{% trans "Wer ist wann da?" %}</h2><p class="sp-lead">{% trans "So arbeiten wir in einer gewöhnlichen Woche. Freie Zeiten stehen bei jeder Person." %}</p></div>
+  <table class="st-table" aria-labelledby="st-woche"><thead><tr><td></td>{% for d in tp.week.days %}<th scope="col"><span aria-hidden="true">{{ d.short }}</span><span class="sr-only">{{ d.name }}</span></th>{% endfor %}</tr></thead>
+    <tbody>{% for p in tp.week.rows %}<tr class="st-tone-{{ p.tone }}"><th scope="row">{{ p.name }}</th>{% for w in p.works %}<td{% if w %} class="st-in"{% endif %}><span aria-hidden="true">{% if w %}✓{% else %}–{% endif %}</span><span class="sr-only">{% if w %}{% trans "da" %}{% else %}{% trans "nicht da" %}{% endif %}</span></td>{% endfor %}</tr>{% endfor %}</tbody></table>
+</section>{% endif %}

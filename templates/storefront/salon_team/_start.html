@@ -1,0 +1,11 @@
+{% load i18n siteui %}{% comment %}FB-34.50.8: первый экран «Team» — «Zu wem möchten Sie?». Страница лежит в кэше, поэтому время
+досылает `_frei_script.html` (`public_views.wer_frei`); без JS каждый портрет ведёт на страницу человека.{% endcomment %}
+<section class="st-start sp-home" data-hero-split>
+  <div class="st-head">
+    <h1 class="sp-title"{% if not lead.from_banner %} data-edit="hero_title"{% endif %}>{% if lead.title %}{{ lead.title }}{% else %}{% trans "Zu wem möchten Sie?" %}{% endif %}</h1>
+    <p class="sp-intro st-intro"{% if not lead.from_banner and lead.text and "hero" not in sample_wrapped %} data-edit="hero_text"{% endif %}>{% if lead.text %}{{ lead.text }}{% else %}{% trans "Unter jedem Gesicht steht der nächste freie Termin." %}{% endif %}</p>
+  </div>
+  <div data-frei="gesichter">{% include "storefront/salon_team/_gesichter.html" with people=st.people %}</div>
+</section>
+<div class="sp-home-bar" data-frei="leiste"></div>
+{% include "storefront/salon_preise/_frei_script.html" %}

@@ -42813,3 +42813,107 @@ msgstr[1] "%(n)s saat daha"
 #, python-format
 msgid "nicht bei %(name)s"
 msgstr "%(name)s ile değil"
+
+msgid "Team im Mittelpunkt"
+msgstr "Önce ekip"
+
+msgid "Weiß und Tannengrün, jede Person in ihrer eigenen Pastellfarbe."
+msgstr "Beyaz ve çam yeşili, her kişi kendi pastel renginde."
+
+msgid "Team → Leistung → Termin → Anfahrt"
+msgstr "Ekip → Hizmet → Randevu → Yol tarifi"
+
+msgid "Das Team ist die Startseite: Person wählen, freie Zeit sehen, Termin buchen."
+msgstr "Ana sayfa ekiptir: kişiyi seçin, boş saati görün, randevu alın."
+
+msgid "Zu wem möchten Sie?"
+msgstr "Kime gelmek istersiniz?"
+
+msgid "Unter jedem Gesicht steht der nächste freie Termin."
+msgstr "Her yüzün altında ilk boş randevu yazar."
+
+msgid "Sie wissen nur, was?"
+msgstr "Yalnızca ne istediğinizi mi biliyorsunuz?"
+
+msgid "Dann sehen Sie hier, wer es kann. Vorn steht, wer zuerst Zeit hat."
+msgstr "Kimin yaptığını burada görün. Önce boş olan başta yer alır."
+
+msgid "frei ab"
+msgstr "ilk boş"
+
+msgid "Frei ab"
+msgstr "İlk boş saatler"
+
+#, python-format
+msgid "+ %(n)s weitere"
+msgstr "+ %(n)s diğer"
+
+#, python-format
+msgid "Zu %(name)s"
+msgstr "%(name)s sayfasına"
+
+#, python-format
+msgid "Mehr über %(name)s"
+msgstr "%(name)s hakkında"
+
+msgid "Wer kann was?"
+msgstr "Kim ne yapıyor?"
+
+msgid "Wer ist wann da?"
+msgstr "Kim ne zaman burada?"
+
+msgid "So arbeiten wir in einer gewöhnlichen Woche. Freie Zeiten stehen bei jeder Person."
+msgstr "Olağan bir haftada böyle çalışırız. Boş saatler her kişinin yanında yazar."
+
+msgid "da"
+msgstr "burada"
+
+msgid "nicht da"
+msgstr "burada değil"
+
+msgid "Wer was macht, was es kostet und wann Platz ist."
+msgstr "Kim ne yapar, ne kadar tutar ve ne zaman yer var."
+
+msgid "Das ganze Team"
+msgstr "Tüm ekip"
+
+msgid "Im Salon"
+msgstr "Salonda"
+
+#, python-format
+msgid "%(d)s, %(t)s Uhr buchen"
+msgstr "%(d)s, %(t)s için randevu al"
+
+msgid "Andere Zeiten"
+msgstr "Diğer saatler"
+
+msgid "Tippen Sie eine Leistung an, dann passen sich die freien Zeiten an ihre Dauer an."
+msgstr "Bir hizmete dokunun, boş saatler süresine göre değişir."
+
+msgid "Ausgebucht"
+msgstr "Dolu"
+
+msgid "Zeit zu kurz"
+msgstr "Süre yetmiyor"
+
+#, python-format
+msgid "Freie Zeiten für „%(name)s“, %(m)s Minuten."
+msgstr "“%(name)s” için boş saatler, %(m)s dakika."
+
+#, python-format
+msgid "Bei %(name)s ist online gerade nichts frei."
+msgstr "%(name)s için şu anda çevrim içi boş saat yok."
+
+msgid "Geht es auch früher?"
+msgstr "Daha erken olur mu?"
+
+#, python-format
+msgid "„%(name)s“ bekommen Sie auch hier."
+msgstr "“%(name)s” hizmetini burada da alabilirsiniz."
+
+#, python-format
+msgid "Termin bei %(name)s, %(salon)s: Leistungen, Preise und freie Zeiten."
+msgstr "%(name)s ile randevu, %(salon)s: hizmetler, fiyatlar ve boş saatler."
+
+msgid "Freie Zeiten stehen auf der Seite der Person."
+msgstr "Boş saatler kişinin sayfasında yazar."

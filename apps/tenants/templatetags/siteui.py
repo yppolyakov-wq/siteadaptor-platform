@@ -894,6 +894,49 @@ def salon_heute(context, site):
     return {"heute": today_free.page(request, tail=tail) if asked else None, "tail": tail}
 
 
+@register.simple_tag(takes_context=True)
+def salon_team(context, site):
+    """FB-34.50.8: люди и «кто что умеет» для главной «Team» — без времени, один расчёт на
+    страницу. None — другое устройство или записаться не к кому: блоки рисуются как обычно."""
+    if not _salon_layout(context, "salon_team"):
+        return None
+    from apps.booking import salon_team as engine
+    from apps.core.storefront_state import booking_active
+
+    request = context["request"]
+    if not hasattr(request, "_salon_team"):
+        active = booking_active(request.tenant)
+        request._salon_team = engine.home(site.get("team"), request.tenant) if active else None
+    return request._salon_team
+
+
+@register.simple_tag(takes_context=True)
+def salon_team_page(context, site):
+    """FB-34.50.8: страница команды «Team»; вид, который выбрал владелец, сильнее."""
+    if not _salon_layout(context, "salon_team") or (context.get("section_row") or {}).get("style"):
+        return None
+    from apps.booking import salon_start
+    from apps.booking import salon_team as engine
+    from apps.core.storefront_state import booking_active
+
+    request = context["request"]
+    if not booking_active(request.tenant):
+        return None
+    known = salon_start.times_allowed(request, picked=True)
+    data = engine.page(
+        site.get("team"), request.tenant, request.GET.get("kann", ""), with_times=known
+    )
+    return {**data, "times_known": known} if data["bookable"] else None
+
+
+@register.simple_tag
+def lang_span(text, lang=""):
+    """Имя внутри переведённой фразы с пометкой языка: в `blocktrans` разметку не вложить."""
+    from django.utils.html import format_html
+
+    return format_html('<span lang="{}">{}</span>', lang, text) if lang else text
+
+
 @register.simple_tag
 def salon_dial(times):
     """FB-34.50.7: циферблат рядом со временем — только рисунок: выбирают в списке."""

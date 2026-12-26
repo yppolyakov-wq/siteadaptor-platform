@@ -621,6 +621,26 @@ LOOK_FAMILIES = [
         "highlight": "#ffd63b",
         "theme": "",
     },
+    # FB-34.50 (владелец, 2026-12-25): салон «Team» — белый, мята, у каждого человека свой цвет.
+    {
+        "key": "salon_team",
+        "label": _("Team im Mittelpunkt"),
+        "description_de": _("Weiß und Tannengrün, jede Person in ihrer eigenen Pastellfarbe."),
+        "font": "bricolage",
+        "typography": {"weight_head": 700, "line_height": 1.5},
+        "site_defaults": {
+            "card_radius": 28,
+            "card_shadow": False,
+            "card_padding": 0,
+            "page_bg": "#ffffff",
+        },
+        "nav_style": "panel",
+        "hero_style": "split",
+        "layout": "salon_team",
+        "accent": "#14584a",
+        "highlight": "#d3eadf",
+        "theme": "",
+    },
 ]
 
 _FAMILY_BY_KEY = {f["key"]: f for f in LOOK_FAMILIES}
@@ -1039,7 +1059,7 @@ def layout_keys() -> frozenset:
 
 
 #: Устройства салона: страницы услуги, записи и подтверждения у них общие, отличается вид.
-SALON_LAYOUTS = ("salon_preise", "salon_heute")
+SALON_LAYOUTS = ("salon_preise", "salon_heute", "salon_team")
 
 
 def layout_of(config) -> str:
@@ -1438,6 +1458,7 @@ COMPOSITIONS = {
     "speisekarte": _("Gericht des Tages → Karte → Tisch → Anfahrt"),
     "salon_preise": _("Preise → Termin → Team → Anfahrt"),
     "salon_heute": _("Freie Zeiten → Leistung → Team → Anfahrt"),
+    "salon_team": _("Team → Leistung → Termin → Anfahrt"),
 }
 
 
@@ -2320,6 +2341,59 @@ BUNDLES = [
             "service_index_layout": {"preset": "preisliste"},
             "sections_on": ("hero", "services", "team", "about", "contact"),
             "sections_off": (
+                "archetypes",
+                "finder",
+                "stay_search",
+                "stay_rooms",
+                "events",
+                "tours",
+                "usp_bar",
+                "categories",
+                "products",
+                "promotions",
+                "before_after",
+                "gallery",
+                "process",
+                "testimonials",
+                "reviews",
+                "trust",
+            ),
+            # заявка, блог, вопросы и призыв — как решил владелец, но до контактов
+            "sections_order": (
+                "hero",
+                "services",
+                "team",
+                "about",
+                "anfrage",
+                "blog",
+                "faq",
+                "cta",
+                "contact",
+            ),
+        },
+    },
+    {
+        # FB-34.50, дизайн B «Team» салона: сначала человек. Люди стоят на первом экране —
+        # второй раз блоком «Team» их не повторяем.
+        "key": "salon_team",
+        "label": _("Team im Mittelpunkt"),
+        "description_de": _(
+            "Das Team ist die Startseite: Person wählen, freie Zeit sehen, Termin buchen."
+        ),
+        "recommended_for": ("friseur",),
+        "look": "salon_team",
+        "layout": "salon_team",
+        "composition": "salon_team",
+        "config": {
+            "hero_style": "split",
+            "nav_style": "panel",
+            "nav_cta": True,
+            "hero_widget": "none",
+            # прайс строками — и на странице услуг (FB-34.50.2)
+            "service_index_layout": {"preset": "preisliste"},
+            "sections_on": ("hero", "services", "about", "contact"),
+            "sections_off": (
+                "team",
                 "archetypes",
                 "finder",
                 "stay_search",

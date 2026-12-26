@@ -677,6 +677,7 @@ urlpatterns = [
         name="storefront-speisekarte-pdf",
     ),
     path("team/", public_views.team_page, name="storefront-team"),
+    path("team/<uuid:pk>/", booking_public.team_member, name="storefront-team-member"),
     path("bewertungen/", public_views.reviews_page, name="storefront-reviews"),
     # FD-1: Finder «вопросы → 3 предложения» (опция; 404 пока не включён).
     path("finder/", public_views.finder_page, name="storefront-finder"),

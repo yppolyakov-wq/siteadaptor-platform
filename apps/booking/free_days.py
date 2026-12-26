@@ -27,9 +27,10 @@ def _date(raw) -> date | None:
 def _start(raw) -> datetime | None:
     try:
         found = datetime.fromisoformat(str(raw or ""))
-    except ValueError:
+        # в местный пояс — здесь: у края календаря дата в него не помещается
+        return timezone.localtime(found) if timezone.is_aware(found) else None
+    except (ValueError, OverflowError):
         return None
-    return found if timezone.is_aware(found) else None
 
 
 def choice(

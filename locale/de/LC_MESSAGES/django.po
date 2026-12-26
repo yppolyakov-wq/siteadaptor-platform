@@ -42753,3 +42753,107 @@ msgstr[1] "%(n)s weitere Zeiten"
 #, python-format
 msgid "nicht bei %(name)s"
 msgstr "nicht bei %(name)s"
+
+msgid "Team im Mittelpunkt"
+msgstr "Team im Mittelpunkt"
+
+msgid "Weiß und Tannengrün, jede Person in ihrer eigenen Pastellfarbe."
+msgstr "Weiß und Tannengrün, jede Person in ihrer eigenen Pastellfarbe."
+
+msgid "Team → Leistung → Termin → Anfahrt"
+msgstr "Team → Leistung → Termin → Anfahrt"
+
+msgid "Das Team ist die Startseite: Person wählen, freie Zeit sehen, Termin buchen."
+msgstr "Das Team ist die Startseite: Person wählen, freie Zeit sehen, Termin buchen."
+
+msgid "Zu wem möchten Sie?"
+msgstr "Zu wem möchten Sie?"
+
+msgid "Unter jedem Gesicht steht der nächste freie Termin."
+msgstr "Unter jedem Gesicht steht der nächste freie Termin."
+
+msgid "Sie wissen nur, was?"
+msgstr "Sie wissen nur, was?"
+
+msgid "Dann sehen Sie hier, wer es kann. Vorn steht, wer zuerst Zeit hat."
+msgstr "Dann sehen Sie hier, wer es kann. Vorn steht, wer zuerst Zeit hat."
+
+msgid "frei ab"
+msgstr "frei ab"
+
+msgid "Frei ab"
+msgstr "Frei ab"
+
+#, python-format
+msgid "+ %(n)s weitere"
+msgstr "+ %(n)s weitere"
+
+#, python-format
+msgid "Zu %(name)s"
+msgstr "Zu %(name)s"
+
+#, python-format
+msgid "Mehr über %(name)s"
+msgstr "Mehr über %(name)s"
+
+msgid "Wer kann was?"
+msgstr "Wer kann was?"
+
+msgid "Wer ist wann da?"
+msgstr "Wer ist wann da?"
+
+msgid "So arbeiten wir in einer gewöhnlichen Woche. Freie Zeiten stehen bei jeder Person."
+msgstr "So arbeiten wir in einer gewöhnlichen Woche. Freie Zeiten stehen bei jeder Person."
+
+msgid "da"
+msgstr "da"
+
+msgid "nicht da"
+msgstr "nicht da"
+
+msgid "Wer was macht, was es kostet und wann Platz ist."
+msgstr "Wer was macht, was es kostet und wann Platz ist."
+
+msgid "Das ganze Team"
+msgstr "Das ganze Team"
+
+msgid "Im Salon"
+msgstr "Im Salon"
+
+#, python-format
+msgid "%(d)s, %(t)s Uhr buchen"
+msgstr "%(d)s, %(t)s Uhr buchen"
+
+msgid "Andere Zeiten"
+msgstr "Andere Zeiten"
+
+msgid "Tippen Sie eine Leistung an, dann passen sich die freien Zeiten an ihre Dauer an."
+msgstr "Tippen Sie eine Leistung an, dann passen sich die freien Zeiten an ihre Dauer an."
+
+msgid "Ausgebucht"
+msgstr "Ausgebucht"
+
+msgid "Zeit zu kurz"
+msgstr "Zeit zu kurz"
+
+#, python-format
+msgid "Freie Zeiten für „%(name)s“, %(m)s Minuten."
+msgstr "Freie Zeiten für „%(name)s“, %(m)s Minuten."
+
+#, python-format
+msgid "Bei %(name)s ist online gerade nichts frei."
+msgstr "Bei %(name)s ist online gerade nichts frei."
+
+msgid "Geht es auch früher?"
+msgstr "Geht es auch früher?"
+
+#, python-format
+msgid "„%(name)s“ bekommen Sie auch hier."
+msgstr "„%(name)s“ bekommen Sie auch hier."
+
+#, python-format
+msgid "Termin bei %(name)s, %(salon)s: Leistungen, Preise und freie Zeiten."
+msgstr "Termin bei %(name)s, %(salon)s: Leistungen, Preise und freie Zeiten."
+
+msgid "Freie Zeiten stehen auf der Seite der Person."
+msgstr "Freie Zeiten stehen auf der Seite der Person."

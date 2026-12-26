@@ -1,16 +1,16 @@
 {% extends "storefront/_base.html" %}
-{% load siteui %}
-{% block title %}{% page_title "team" as pt %}{% if pt.title %}{{ pt.seo_title }} — {{ request.tenant.name }}{% else %}{{ block.super }}{% endif %}{% endblock %}{% block meta_description %}{% page_title "team" as pt %}{% if pt.intro %}{{ pt.seo_desc }}{% else %}{{ block.super }}{% endif %}{% endblock %}{% load i18n siteui %}
+{% load i18n siteui %}
+{% block title %}{% page_title "team" as pt %}{% if pt.title %}{{ pt.seo_title }} — {{ request.tenant.name }}{% elif storefront_layout == "salon_team" %}{% trans "Unser Team" %} — {{ request.tenant.name }}{% else %}{{ block.super }}{% endif %}{% endblock %}{% block meta_description %}{% page_title "team" as pt %}{% if pt.intro %}{{ pt.seo_desc }}{% elif storefront_layout == "salon_team" %}{% trans "Wer was macht, was es kostet und wann Platz ist." %}{% else %}{{ block.super }}{% endif %}{% endblock %}{% load i18n siteui %}
 {% comment %}ST-8: отдельная страница команды/мастеров.{% endcomment %}
-{% block content %}
+{% block content %}{% salon_team_page site as tp %}
 <div class="{% text_width_class default="none" %}">
 <div class="mb-6">
-  {% page_title "team" as pt %}<h1 class="text-2xl md:text-3xl font-bold{% if pt.center %} text-center{% endif %}"{% if is_preview %} data-edit="page_titles.team.title"{% endif %}>{% if pt.title %}{{ pt.title }}{% else %}{% trans "Unser Team" %}{% endif %}</h1>
-  <p class="text-gray-600 mt-1 whitespace-pre-line{% if pt.center %} text-center{% endif %}"{% if is_preview %} data-edit="page_titles.team.intro"{% endif %}>{% if pt.intro %}{{ pt.intro }}{% else %}{% trans "Die Menschen, die Sie bei uns betreuen." %}{% endif %}</p>
+  {% page_title "team" as pt %}<h1 class="{% if tp %}sp-title{% else %}text-2xl md:text-3xl font-bold{% endif %}{% if pt.center %} text-center{% endif %}"{% if is_preview %} data-edit="page_titles.team.title"{% endif %}>{% if pt.title %}{{ pt.title }}{% else %}{% trans "Unser Team" %}{% endif %}</h1>
+  <p class="{% if tp %}sp-intro{% else %}text-gray-600 mt-1{% endif %} whitespace-pre-line{% if pt.center %} text-center{% endif %}"{% if is_preview %} data-edit="page_titles.team.intro"{% endif %}>{% if pt.intro %}{{ pt.intro }}{% elif tp %}{% trans "Wer was macht, was es kostet und wann Platz ist." %}{% else %}{% trans "Die Menschen, die Sie bei uns betreuen." %}{% endif %}</p>
 </div>
 {% page_blocks "team" part="before" %}
 {% comment %}FB-31 P4 R8: ★ страницы — цель перетаскивания блока на канве (как у листингов).{% endcomment %}
-<div data-pb-main>{% include "storefront/sections/_team.html" %}</div>
+<div data-pb-main>{% if tp %}{% include "storefront/salon_team/_team.html" with times_known=tp.times_known %}{% else %}{% include "storefront/sections/_team.html" %}{% endif %}</div>
 </div>
   {% page_blocks "team" %}
 {% endblock %}
