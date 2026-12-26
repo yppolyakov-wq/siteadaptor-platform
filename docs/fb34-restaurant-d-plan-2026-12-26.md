@@ -80,5 +80,17 @@
   Эталоны 1527 + 986 — без изменений; стенд 1440/390, светлая и тёмная — просмотрены.
 - .9a: тема `vegan`, строка «Was sollen wir ausblenden?» (`?ohne=`), демо «Erbsenzeit» (`erbsenzeit.`), 5 языков — код и тесты
   есть, на стенде НЕ смотрели.
-- Не сделано: ревью (django, security, silent-failure, a11y) остановлено до результата — запустить заново; эталоны и `preflight`
+- Не сделано: ревью django, security, silent-failure остановлено до результата (a11y пришло, находки ниже) — запустить заново; эталоны и `preflight`
   после .9a; проверка без JS; снимки приёмки D и .9a; `build-log`, `task-catalog`, журнал находок.
+
+Ревью a11y по `e3ccee08b` (CRITICAL 0, HIGH 0), НЕ исправлено — сначала замок, потом правка:
+- M1 «Roh» красится зелёным, как «Vegan»: `.mi-marks .sk-diet` сильнее `.sk-raw` → `:not(.sk-raw)`, и в тёмной паре.
+- M2 «Wochenkarte» на телефоне (и при зуме 200 %) прячет прошедшие дни, а из разделов их блюда тоже убраны → компактные строки
+  или `<details>` «Schon vorbei».
+- M3 блюдо без фото: в `.mi-menu` и `.mi-others > li` текст попадает в колонку фото → вариант без фото.
+- M4 выбранный день (`.mi-days [aria-current]`) отличим только оттенком 1,44:1 → рамка, жирный, forced-colors.
+- M5 «день уже нельзя» (`_wann.html`): `role=status` при первой отрисовке не звучит → `aria-describedby` у `fieldset`.
+- LOW: день в `h2` недели (sr-only); день в `legend` и `aria-describedby` кнопки главной; «ausgewählt» у «Mitnehmen»; фокус меню на
+  «Diese Woche»; «ausverkauft» у дня в меню; якорь `?tag=` на время; `.mi-sec` в исключения отступа якоря; перенос `.mi-facts`;
+  forced-colors у времени и дней; `summary` 44 px в форме блюда; `lang` у `h1` блюда и карты штампов; `h1` «Speisekarte» против
+  «Wochenkarte»; контраст своего акцента на `--lf-sky`; имя tr «Bestellen».
