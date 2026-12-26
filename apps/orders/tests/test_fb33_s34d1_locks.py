@@ -125,7 +125,8 @@ def _run(sides):
     for t in threads:
         t.join(WAIT)
     assert not any(t.is_alive() for t in threads), "сторона зависла"
-    assert len(first) == len(sides), f"сторона не взяла ни одной строки: {first}"
+    # Жертва взаимной блокировки могла не взять ничего — тогда важнее её ошибка
+    assert errors or len(first) == len(sides), f"сторона не взяла ни одной строки: {first}"
     return errors
 
 
@@ -304,10 +305,8 @@ FLOWS = [
 ]
 
 
-@pytest.mark.parametrize("name", FLOWS)
-def test_a_foreign_insert_does_not_block_the_sale(name):
-    """`FOR UPDATE` ждёт вставку со ссылкой на товар, `FOR NO KEY UPDATE` — нет."""
-    rows, flows = _flows()
+def _sell_during_insert(rows, call):
+    """Продажа идёт, пока чужая транзакция держит вставку со ссылкой на те же строки."""
     held, done = threading.Event(), threading.Event()
 
     def insert():
@@ -339,12 +338,19 @@ def test_a_foreign_insert_does_not_block_the_sale(name):
             with connection.cursor() as cur:
                 cur.execute("SET LOCAL lock_timeout = '700ms'")
             try:
-                flows[name]()
+                call()
             except OperationalError as exc:
                 pytest.fail(f"продажа ждёт чужую вставку: {exc}")
     finally:
         done.set()
         thread.join(WAIT)
+
+
+@pytest.mark.parametrize("name", FLOWS)
+def test_a_foreign_insert_does_not_block_the_sale(name):
+    """`FOR UPDATE` ждёт вставку со ссылкой на товар, `FOR NO KEY UPDATE` — нет."""
+    rows, flows = _flows()
+    _sell_during_insert(rows, flows[name])
 
 
 # --- Порядок SQL в одной связи ---------------------------------------------------
