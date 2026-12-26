@@ -191,6 +191,14 @@
 
 - `apps/tenants/siteconfig.py::RUECKRUF_BLOCK` и `RUECKRUF_HOST`, `RUECKRUF_DEFAULT_ID`, `HOME_BANNED_BLOCKS`, `rueckruf_default_row`, `rueckruf_visible_row`, `PROMO_STRIP_KEYS`, `PROMO_STRIP_DEFAULT_ORDER`, `promo_strip_row`, `GALLERY_PHOTO_COUNTS`, `gallery_view_settings`, `LAYOUT_GAPS`, `LAYOUT_GAP_LABELS`, `CARD_COLUMN_HOSTS`, `EVENT_DATES_VIEW_KEY`, `EVENT_DATES_VIEWS`, `EVENT_DATES_VIEW_LABELS` — описано в карте `docs/codemap-storefront.md` (раздел «Стопка 21»).
 
+### Стопка 34 (FB-33): новые имена (map_drift при закрытии стопки)
+
+- `apps/core/sale_locks.py::lock_for_sale, update_in_order` — порядок «акции → товары → варианты»; массовый `UPDATE` товаров в нём же.
+- `apps/core/option_trackers.py::lock_options, lock_sold, change_options` — складские опции: захват, возврат нескольких сделок разом, правка состава из кабинета.
+- `apps/imports/processors/base.py::parse_count, parse_flag, parse_moment, cell_text, MAX_COUNT, MAX_SMALL_COUNT` — разбор ячейки; `apps/imports/processors/base.py::cell_errors, count_errors, amount_errors, flag_errors, moment_errors, length_errors` — ошибки строки; `apps/imports/processors/base.py::i18n_lags` — перевод отстал.
+- `apps/imports/tasks.py::PREVIEW_MARK, PREVIEW_FAILED, RUN_FAILED, I18N_LAGGED` — метка сопоставления, коды сбоя, пометка строки; `apps/imports/views.py::STARTED` — статусы, где превью уже не ждут.
+- `apps/imports/xlsxutil.py::read_headers, read_rows` — имя колонки в обоих одно и то же (заголовок-дата, 34-Z): по нему хранится сопоставление.
+
 ## 7. Замки и эталоны
 
 | Что стережёт | Файл |

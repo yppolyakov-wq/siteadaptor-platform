@@ -221,6 +221,23 @@
 - `apps/tenants/admin.py::TenantAdminForm` (33d) — форма бизнеса: пишется только изменённое, встречная правка полей оплаты и модулей — отказ.
 - `apps/core/form_fields.py::SharedFieldsMixin`, `resolve_shared`, `as_shown`, `DATETIME_LOCAL_FMT`, `RELOAD` (33h, 33h2) — поля, которые меняют и продажи: отметка страницы и отказ при встречной правке.
 
+### Стопка 34 (FB-33): новые имена (map_drift при закрытии стопки)
+
+- `apps/billing/closing.py::CLOSING_STATUSES, LAST_NOTICE_DAYS, WARNED_DAYS, UNSENT_AFTER, grace, notices, warned_at, cannot_be_warned, is_last_notice` — сроки закрытия и писем: второе письмо за 3 дня, 3 дня открыт после принятого письма, через 20 часов без отправки узнаёт владелец платформы.
+- `apps/billing/featured_terms.py::BOOKED, DUPLICATE, REFUSED, DAY` — исходы `pay`; `apps/billing/featured_terms.py::waits` — аннотация «дни стоят или не показаны», `apps/billing/featured_terms.py::paid_refs` — ключи, за которые бизнес платил.
+- `apps/billing/state_machine.py::CANCELED`, `apps/billing/services.py::mark_canceled, UNPAID_NOTICE_DAYS` — «отменил сам» и «не меньше 7 дней предупреждения»; сроки — `config/settings/base.py::BILLING_UNPAID_GRACE_DAYS, BILLING_CANCELED_GRACE_DAYS`.
+- `apps/billing/subscription_sync.py::PAYING, UNPAID, PENDING, HELD, SyncRetry, SyncRefused, payable_customer` — ответ Stripe о бизнесе и «решить сейчас нельзя»; потолки вопроса — `apps/billing/subscription_sync.py::LOCK_KEY, LOCK_WAIT, TOTAL_SECONDS, CONNECT_SECONDS, READ_SECONDS, MIN_SECONDS, PAGE`.
+- `apps/billing/tasks.py::check_paid_businesses, queue_unpaid_notice, remind_unpaid` — «оплачен, а срок прошёл» письмом владельцу платформы; письма о неоплате сразу и из суточного прохода.
+- `apps/billing/views.py::STATUS_LABELS, stripe_failed` — статус словом; сбой или отказ Stripe — сообщение на экране, а не 500 (отказ — «напишите нам», молчание — «попробуйте позже»).
+- `apps/core/folio.py::CLAIM_MARK, claim_refund, claimed_rows, release_refund` — отметка «возврат начат» у строк книги.
+- `apps/core/payment_holds.py::LATE_SOURCE, LATE_CHARGE, CLAIM_CHARGE, REFUND_RETRY_PAUSES, refund_retry_pause, late_rows, late_charges, late_refund_pending, refund_interrupted` — что ещё не подтвердил Stripe и когда повторить.
+- `apps/core/refunds.py::STRIPE_KEY_LIFE, confirm_claimed` — спросить Stripe об оборванном возврате тем же ключом.
+- `apps/core/money.py::MAX_COLUMN_AMOUNT, parse_cell_amount` — сумма из ячейки файла.
+- `apps/jobs/services.py::lock_lines`, `apps/stays/services.py::lock_units` — товары сметы и номера под блокировкой в общем порядке.
+- `apps/notifications/tasks.py::gave_up, requeue_given_up` — важное письмо, от которого обычный повтор отказался, — ещё одна попытка той же строкой.
+- `apps/promotions/models.py::MAX_DISCOUNT_PERCENT` — потолок скидки, форма и импорт.
+- `scripts/preflight.py::docs_tests` — тесты короткого прогона CI (34a).
+
 ### Стопка 27 (FB-33): новые имена (map_drift при закрытии стопки)
 
 - `apps/core/money.py::FORM_ERROR` — текст ошибки формы для мусорной суммы или лишних знаков (ответ владельца 11): запись не меняется, пустое — как было (FB-33 27e–27f; сторож `replace(",", ".")` — `apps/core/tests/test_fb33_s27_money_guard.py`).

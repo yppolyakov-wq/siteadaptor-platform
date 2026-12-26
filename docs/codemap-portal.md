@@ -242,6 +242,12 @@ Redis (не база): карта хостов порталов, счётчик�
 - `apps/core/pagecache.py::NOT_FOUND_LOCK_TTL` — описано в карте `docs/codemap-storefront.md` (раздел «Стопка 20»).
 - `apps/core/pagecache.py::CSRF_SLOT`, `NONCE_SLOT`, `SLOT_RE`, `PAGE_WARN_EVERY` — метки CSRF-токена и nonce в кэше портала и витрины (SE-5a.1); описано в карте `docs/codemap-storefront.md` (§4.3).
 
+### Стопка 34 (FB-33): новые имена (map_drift при закрытии стопки)
+
+- `apps/aggregator/admin.py::ListingAdminForm` — страница листинга, открытая до оплаты, прежний срок не возвращает: отказ, а не перезапись.
+- `apps/aggregator/management/commands/orphan_listings.py::Command` — листинги без бизнеса, только чтение.
+- `apps/billing/featured_terms.py` — сроки продвижения; имена — `docs/codemap-deals-money.md` (раздел «Стопка 34»).
+
 ## 7. Замки и эталоны
 
 Тесты области — `apps/aggregator/tests/` (≈120 файлов), `apps/platform_bot/tests/`,

@@ -44,6 +44,8 @@
   - за неоплату не закрывать, пока письмо с датой закрытия не принято почтой (`Notification.sent_at`), и ещё не меньше 3 дней после; сдвигается и дата на плашке. Не ушло или нет адреса — бизнес открыт, владелец
     платформы узнаёт один раз на случай. Сам отменил — без писем, 7 дней;
   - листинги портала без бизнеса пока только перечислить; удалять — отдельным решением.
+- **Ждёт ответа владельца (34-AR, 34-BR; спросить при своде стопки 34):** пробный срок истёк, Stripe подтверждает оплату, а событие потеряно — открывать кабинет по кнопке «Jetzt bezahlen»? Рекомендация — да.
+  Сейчас нет: бизнес не закрывается, но кабинет остаётся только для чтения, пока не придёт событие.
 
 ### Решения владельца по процессу (2026-12-18, анализ стопки 29 T-69.1, «по рекомендации на все пять»)
 - **Потолок рабочей сессии 180 → 200 тыс., мягкий порог 150 тыс.** (однократное напоминание «запушь сделанное»), над
@@ -489,13 +491,28 @@ FB-33 стопка 23 (ответы владельца 2026-12-09, план `doc
     `total_run_count` ≥ 1 — уборка уже отработала: сверить не только баннеры, но и фото событий, туров, блога, коллекций.
   - **Включить** — только после деплоя 32c и 32d, когда их вернут; порядок запишет та стопка (заготовка — план стопки 32, §2, волна D).
     Считать сирот можно и сейчас, без удаления: `python manage.py cleanup_cblock_orphans --dry-run`.
-- **Листинги портала без бизнеса (34-BR, только чтение):**
-  `docker compose --env-file .env.prod -f docker-compose.prod.yml --profile single exec -T web python manage.py orphan_listings` — схема, вид, название, ссылка, оплаченный срок; последняя строка — итог. Ничего не удаляет; вывод — владельцу, решать, удалять ли.
-- **⚠️ Откат кода со стопки 34 (34-BR, ревью):** прежний код не знает статуса `canceled` — оплата такого бизнеса даст 500 вебхуку, а проход его не закроет. До отката: `Tenant.objects.filter(subscription_status="canceled")` → `past_due`
-  (прежняя отсрочка короче — сначала посмотреть список). Миграцию `billing/0002` не откатывать (сотрёт учёт платежей и дни на паузе); бизнес со строками `billing_featuredterm`/`billing_featuredpayment` прежний код не удалит (`IntegrityError`).
-- **⚠️ Stripe → Settings → Checkout → «Limit customers to one subscription»: включить** (34-BR): две вкладки оплаты, открытые до первой, иначе дают две подписки. Нужна включённая ссылка входа в портал. Две живые подписки — ERROR «pays 2 subscriptions».
-- **⚠️ Стопка 34, миграция `billing/0002` (только public, только добавляет две таблицы):** 34c1 и 34c2 выкатываются вместе (оба в ветке стопки): по отдельности оплаченные дни встали бы на паузу, а запустить их некому. Шага данных нет: действующий срок переходит в таблицу при первой оплате, правке или удалении листинга.
-  Шага данных нет: прежние сроки переходят в таблицы при первом обращении. Открытые до выката страницы листингов в админке — перезагрузить.
+- **FB-33 стопка 34 — выкат** (полный порядок — передача §61): `git pull origin main && ./scripts/deploy.sh single`. Миграция `billing/0002` — только public, только добавляет две таблицы, идёт сама в `deploy.sh`; шага данных нет:
+  прежние сроки продвижения переходят в таблицы при первом обращении. Из-за стопки 34 `sync_aggregator`, `rebuild_search_index` и пересев демо **не нужны** (листинг, поиск и демо-киты она не меняла). Если тем же выкатом впервые приходят
+  миграции FB-34 (`catalog/0050`–`0053`, `orders/0032`–`0035`) — три команды из `CLAUDE.md` §3 один раз, из-за FB-34. Открытые до выката страницы листингов в админке — перезагрузить.
+- **Стопка 34 — посмотреть после выката (только чтение, ничего не меняют):**
+  - листинги портала, чьего бизнеса больше нет (последняя строка — итог; удалять ли — решает владелец):
+    `docker compose --env-file .env.prod -f docker-compose.prod.yml --profile single exec -T web python manage.py orphan_listings`
+  - «оплачен, но закрыт» (открывает владелец, по каждому):
+    `docker compose --env-file .env.prod -f docker-compose.prod.yml --profile single exec -T web python manage.py shell -c 'from apps.tenants.models import Tenant; rows = Tenant.objects.filter(subscription_status="active", is_active=False); [print(t.schema_name, t.name, t.subscription_ends_at, "Stripe" if t.stripe_customer_id else "без Stripe", sep=" | ") for t in rows]; print("Итого:", len(rows))'`
+- **⚠️ Откат кода со стопки 34 опасен:** прежний код не знает статуса `canceled` — оплата такого бизнеса даст 500 вебхуку, проход его не закроет; а у «просрочен» прежняя отсрочка — 7 дней вместо 14 и без письма: первая же ночь закрыла бы тех, у кого
+  их прошло больше семи. Порядок:
+  1. остановить фоновые задачи: `docker compose --env-file .env.prod -f docker-compose.prod.yml --profile single stop beat worker`;
+  2. посмотреть список: `docker compose --env-file .env.prod -f docker-compose.prod.yml --profile single exec -T web python manage.py shell -c 'from apps.tenants.models import Tenant; rows = Tenant.objects.filter(subscription_status__in=["canceled", "past_due"]); [print(t.schema_name, t.name, t.subscription_status, t.subscription_ends_at, sep=" | ") for t in rows]; print("Итого:", len(rows))'`
+  3. перевести всех в «просрочен», отсчёт — не раньше сегодняшнего дня (у каждого минимум 7 дней): `docker compose --env-file .env.prod -f docker-compose.prod.yml --profile single exec -T web python manage.py shell -c 'from django.db.models.functions import Greatest, Now; from apps.tenants.models import Tenant; print("Изменено:", Tenant.objects.filter(subscription_status__in=["canceled", "past_due"]).update(subscription_status="past_due", subscription_ends_at=Greatest("subscription_ends_at", Now())))'`
+  4. выкатить прежний код; сразу после — шаг 2 ещё раз: `canceled` в списке быть не должно (мог появиться, пока шла сборка), появился — повторить шаг 3.
+  Миграцию `billing/0002` не откатывать: сотрёт учёт платежей и дни на паузе. Бизнес со строками `billing_featuredterm`/`billing_featuredpayment` прежний код не удалит (`IntegrityError`). Стопка снова выкачена — статус и дату вернёт ответ Stripe.
+  Возвраты, прерванные в миг отката (`DealPayment.source` с «~» или `late`), прежний код сам не доведёт — сверить в Stripe.
+- **⚠️ Stripe до живых платежей (стопка 34; подробно — `docs/billing-stripe-setup.md`):**
+  - Settings → Checkout and Payment Links → «Limit customers to one subscription» — включить (нужна включённая ссылка входа в портал): иначе две вкладки оплаты дают две подписки (ERROR «pays 2 subscriptions»);
+  - при переходе на live очистить тестовые `cus_…` у бизнесов (`Tenant.stripe_customer_id`): живой ключ их не знает, оплата подписки и продвижения откажет;
+  - события платформенного адреса `/stripe/webhook/`: `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `invoice.payment_failed`, `customer.subscription.created` (**новое**),
+    `customer.subscription.updated`, `customer.subscription.deleted`; адреса Connect: те же три `checkout.session.*` и `account.updated`;
+  - ключу `sk_…` нужно право читать подписки; «Send emails when card payments fail» оставить выключенным — о неоплате пишем мы.
 - **После деплоя стопки 33** (без миграций): `git pull origin main && ./scripts/deploy.sh single`, других команд нет. Открытые до выката страницы товара, акции и бизнеса в админке — перезагрузить.
   Уборка `cblock/` остаётся выключенной.
 - **После деплоя стопки 32** (без миграций): `git pull origin main && ./scripts/deploy.sh single`, затем отчёт об испорченных немецких текстах событий и туров —
