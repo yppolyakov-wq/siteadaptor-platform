@@ -7,6 +7,7 @@
 import logging
 import re
 
+import stripe
 from django.conf import settings as dj_settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -1321,6 +1322,7 @@ def promotion_feature_checkout(request, pk):
     """Разовый Stripe-Checkout за продвижение акции → редирект на оплату (P2.4b)."""
     from apps.billing import featured as billing_featured
     from apps.billing import services as billing_services
+    from apps.billing.views import stripe_failed
 
     promo = get_object_or_404(Promotion, pk=pk)
     days_raw = request.POST.get("days", "")
@@ -1341,14 +1343,17 @@ def promotion_feature_checkout(request, pk):
     sync_listing(connection.schema_name, str(promo.id))
 
     base = request.build_absolute_uri(reverse("promotions:promotion-feature", args=[promo.pk]))
-    url = billing_services.create_featured_checkout_session(
-        request.tenant,
-        promo_uuid=str(promo.id),
-        days=plan.days,
-        title=promo.get_i18n("title") or "Aktion",
-        success_url=f"{base}?status=success",
-        cancel_url=f"{base}?status=cancel",
-    )
+    try:
+        url = billing_services.create_featured_checkout_session(
+            request.tenant,
+            promo_uuid=str(promo.id),
+            days=plan.days,
+            title=promo.get_i18n("title") or "Aktion",
+            success_url=f"{base}?status=success",
+            cancel_url=f"{base}?status=cancel",
+        )
+    except stripe.error.StripeError as exc:
+        return stripe_failed(request, exc, reverse("promotions:promotion-feature", args=[promo.pk]))
     return redirect(url)
 
 

@@ -10,6 +10,7 @@
   <a href="{% url 'imports:website' %}" class="text-sm text-indigo-700 hover:underline">{% trans "Neuer Import" %}</a>
 </div>
 
+{% include "tenant/_settings_messages.html" %}
 <div class="ui-card p-6 mb-6" data-site-run-status="{{ run.status }}">
   <p class="text-sm font-medium">{% include "imports/_site_run_status.html" with run=run %}</p>
   {% if run.status == "failed" %}

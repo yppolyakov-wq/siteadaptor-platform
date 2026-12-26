@@ -6,6 +6,7 @@
 зовут эти два хелпера — логика/шаблон одни.
 """
 
+import stripe
 from django.contrib import messages
 from django.db import connection
 from django.shortcuts import redirect, render
@@ -81,6 +82,7 @@ def start_feature_checkout(
     """
     from apps.billing import featured as billing_featured
     from apps.billing import services as billing_services
+    from apps.billing.views import stripe_failed
 
     days_raw = request.POST.get("days", "")
     plan = billing_featured.get_plan(int(days_raw)) if days_raw.isdigit() else None
@@ -94,13 +96,16 @@ def start_feature_checkout(
     sync(connection.schema_name, str(source_ref))
 
     base = request.build_absolute_uri(feature_page_url)
-    url = billing_services.create_featured_checkout_session(
-        request.tenant,
-        listing_kind=kind,
-        source_ref=str(source_ref),
-        days=plan.days,
-        title=title,
-        success_url=f"{base}?status=success",
-        cancel_url=f"{base}?status=cancel",
-    )
+    try:
+        url = billing_services.create_featured_checkout_session(
+            request.tenant,
+            listing_kind=kind,
+            source_ref=str(source_ref),
+            days=plan.days,
+            title=title,
+            success_url=f"{base}?status=success",
+            cancel_url=f"{base}?status=cancel",
+        )
+    except stripe.error.StripeError as exc:
+        return stripe_failed(request, exc, feature_page_url)
     return redirect(url)

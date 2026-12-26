@@ -28,8 +28,7 @@ logger = logging.getLogger(__name__)
 
 def _url(session) -> str:
     """Адрес страницы Stripe из ответа SDK; без адреса — `StripeError`, а не `None` в
-    редирект. Кабинетные вызывающие (`billing/views.py` checkout/portal, «Empfehlung») его пока
-    не ловят — 500; roadmap `27c-checkout-500`."""
+    редирект. Кабинетные вызывающие ловят и показывают сообщение (`billing/views.py::stripe_failed`)."""
     url = _val(session, "url")
     if not url:
         raise stripe.error.APIError("Stripe session without url")

@@ -120,7 +120,10 @@ class Stand:
         self.tag = f"{w} {lang}"
         self.page = sl.open_page(browser, w, h, lang=lang)
         self.page.on("dialog", lambda d: d.accept())
-        self.uid = f"{w}{lang}{int(time.time())}"
+        # буквами: цифры подряд проверка текста акции считает телефоном, и подсказка двигает кнопку
+        self.uid = f"{w}{lang}{int(time.time())}".translate(
+            str.maketrans("0123456789", "abcdefghij")
+        )
 
     def ok(self, cond, label, code="other"):
         return self.rep.check(cond, f"{self.tag}: {label}", code=code)
@@ -734,10 +737,16 @@ class Stand:
             conn.getresponse().read()
             conn.close()
             route.abort("connectionreset")
+            cut.append(1)
 
+        cut = []
         page.route("**/promotions/schnell/**", lost)
         go.click(no_wait_after=True)
-        page.wait_for_timeout(1500)
+        for _ in range(100):  # до 20 с: на занятой машине сервер пишет дольше
+            page.wait_for_timeout(200)
+            if cut:
+                break
+        page.wait_for_timeout(500)  # страница сбоя
         page.unroute("**/promotions/schnell/**")
         self.ok(len(self.named(title)) == 1, "8 обрыв: сервер акцию записал")
         self.ok(page.locator("input[name=title]").count() == 0, "8 обрыв: у человека страница сбоя")
