@@ -1870,9 +1870,10 @@ def order_bag(context):
     request = context.get("request")
     if request is None or not context.get("storefront_orders_enabled"):
         return None
-    from apps.orders import bag, public_views
+    from apps.catalog import theke_page
+    from apps.orders import bag
 
-    return bag.context(request, public_views.cart_sum(request), look="lieferung")
+    return bag.context(request, theke_page._cart(request), look="lieferung")
 
 
 @register.simple_tag

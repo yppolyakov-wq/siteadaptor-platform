@@ -202,8 +202,6 @@ def size_choices(product) -> list[dict]:
             {
                 "variant": v,
                 "price": price,
-                # зачёркивать можно только разрешённое акции (SF-7, § 11 PAngV)
-                "old": None if own else product.promo_old,
                 "per": v.grundpreis if own else grundpreis(price, product.unit, amount),
                 "chosen": first is not None and v.pk == first.pk,
             }

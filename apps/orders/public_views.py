@@ -1174,7 +1174,7 @@ def cart_sum(request) -> dict:
 def cart_view(request):
     _require_orders_active(request)
 
-    summed = cart_sum(request)
+    summed = request._tk_cart = cart_sum(request)  # шапка корзину заново не считает
     items, lines, rows = summed["items"], summed["lines"], summed["rows"]
     combo_items, pool_items = summed["combo_items"], summed["pool_items"]
     combo_rows, currency = summed["combo_rows"], summed["currency"]

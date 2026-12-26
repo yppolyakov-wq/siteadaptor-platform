@@ -126,15 +126,15 @@ def test_sold_out_pizza_keeps_its_photo():
     assert [r["chosen"] for r in menu_card.rings(pizza)] == [True, False, False]
 
 
-@pytest.mark.parametrize("old", [None, Decimal("7.50")])
-def test_struck_price_is_only_what_the_promotion_may_announce(monkeypatch, old):
-    """SF-7, § 11 PAngV: размер без своей цены берёт акцию; старая цена — та, что разрешена."""
-    pizza = _dish("Margherita", _category("Pizza"), "8.50", images=PHOTO)
-    ProductVariant.objects.create(product=pizza, label="26 cm")
-    monkeypatch.setattr(menu_card, "_price", lambda product, variant=None: Decimal("6.00"))
-    pizza.promo, pizza.promo_old = None, old
-    [size] = menu_card.size_choices(pizza)
-    assert (size["price"], size["old"]) == (Decimal("6.00"), old)
+def test_checkout_shows_unit_price_and_article_number():
+    """Прежняя корзина показывала их — сверить заказ до кнопки можно и здесь (§ 312j)."""
+    dish = _dish("Lasagne", _category("Pasta"), "12.90", sku="PAS-3")
+    request = _cart_req({str(dish.pk): 3})
+    request.tenant = TenantFactory(business_type="restaurant")
+    sitetemplates.apply_bundle(request.tenant, "lieferung")
+    page = public_views.cart_view(request).content.decode()
+    assert "3 × 12,90 €" in page or "3 × 12.90 €" in page
+    assert "PAS-3" in page
 
 
 def test_other_designs_keep_the_common_form():

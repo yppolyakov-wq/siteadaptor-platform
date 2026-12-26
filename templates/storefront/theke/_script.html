@@ -16,6 +16,7 @@
     if (!text) return;
     if (menu && menu.open) { all("[data-tk-warn]", menu).forEach(function (el) { el.textContent = text; }); return; }
     if (!t) return say(text);
+    clearTimeout(warn.on);
     t.textContent = text; t.classList.add("show");
     clearTimeout(warn.off); warn.off = setTimeout(function () { t.classList.remove("show"); }, 5000);
   }
@@ -40,6 +41,7 @@
   var known = document.getElementById("tk-steps"), steps = known ? JSON.parse(known.textContent) : {};
   function show(d, quiet) {
     steps = d.steps || {};
+    clearTimeout(warn.on);
     all("[data-tk-bag]").forEach(function (el) {
       var box = document.createElement("div");
       box.innerHTML = d.bag;
@@ -56,7 +58,7 @@
     // пакета на странице не видно — ответ показываем тостом (он сам живая область)
     var toast = document.getElementById("sf-toast");
     if (!SHOWN || !toast || document.querySelector("[data-tk-bag]")) return say(d.say);
-    toast.textContent = ""; setTimeout(function () { toast.textContent = d.say; }, 60); // тот же текст подряд иначе не прочтут
+    toast.textContent = ""; warn.on = setTimeout(function () { toast.textContent = d.say; }, 60); // тот же текст подряд иначе не прочтут
     toast.classList.add("show");
     clearTimeout(warn.off); warn.off = setTimeout(function () { toast.classList.remove("show"); }, 2500);
   }
@@ -82,7 +84,7 @@
       // пакет мог приехать новым, пока клик ждал очереди: шлём живую форму с нынешним числом
       if (id) { var now = document.getElementById(id); if (!now) return; form = now.form; }
       if (form.hidden) return;
-      var s = form.elements.product && !form.elements.variant && steps[form.elements.product.value];
+      var s = form.elements.product && !form.elements.variant && !form.querySelector('[name^="mod"]') && steps[form.elements.product.value];
       if (s && !s.more) return warn(T.limit);
       if (form.querySelector('[aria-disabled="true"]')) return warn(T.limit);
       return ask(form.action, { method: "POST", body: new FormData(form), headers: head }).then(function (d) {
