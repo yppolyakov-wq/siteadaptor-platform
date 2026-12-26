@@ -4,9 +4,25 @@
 есть (числа/даты остаются нативными типами) — конвертация в процессоре.
 """
 
+import datetime as dt
 import io
+import re
 
 from openpyxl import load_workbook
+
+# В формате ячейки «h» и «s» — часы и секунды; в кавычках, скобках и после «\» — просто текст.
+_FORMAT_TEXT = re.compile(r'"[^"]*"|\[[^\]]*\]|[\\_*].')
+
+
+def _value(cell):
+    """Значение ячейки. Дату без времени Excel отдаёт как 00:00 — 34-S: если время в ячейке и не
+    показано, это «2026-12-31», а не «2026-12-31 00:00:00» (конец акции — весь этот день)."""
+    value = cell.value
+    if isinstance(value, dt.datetime) and value.time() == dt.time():
+        shown = _FORMAT_TEXT.sub("", (cell.number_format or "").split(";")[0]).lower()
+        if "h" not in shown and "s" not in shown:
+            return value.date()
+    return value
 
 
 def _cell(value):
@@ -57,7 +73,8 @@ def read_rows(django_file):
         if ws is None:
             return
         headers: list[str] | None = None
-        for row in ws.iter_rows(values_only=True):
+        for cells in ws.iter_rows():
+            row = [_value(cell) for cell in cells]
             if headers is None:
                 headers = [str(_cell(c)).strip() for c in row]
                 continue

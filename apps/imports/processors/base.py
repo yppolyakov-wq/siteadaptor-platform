@@ -97,11 +97,20 @@ def parse_flag(value, *, default: bool) -> bool:
     raise ValueError("not a yes or no")
 
 
-def parse_moment(value) -> dt.datetime | None:
+def _is_iso_date(text: str) -> bool:
+    try:
+        dt.date.fromisoformat(text)
+    except ValueError:
+        return False
+    return True
+
+
+def parse_moment(value, *, end_of_day: bool = False) -> dt.datetime | None:
     """FB-33 34g: дата ячейки, при желании со временем; без пояса — время бизнеса. Пусто → None.
 
     ISO (так же выглядит дата Excel) и «31.12.2026 18:00». «03/04/2026» — ValueError: это
-    3 апреля или 4 марта; раньше непонятная дата делала акцию бессрочной."""
+    3 апреля или 4 марта; раньше непонятная дата делала акцию бессрочной.
+    `end_of_day` (34-S, конец срока): дата без времени — 23:59 этого дня, а не его начало."""
     text = "" if value is None else str(value).strip()
     if not text:
         return None
@@ -109,10 +118,14 @@ def parse_moment(value) -> dt.datetime | None:
     if german:
         day, month, year, *clock = (int(part or 0) for part in german.groups())
         moment = dt.datetime(year if year > 99 else 2000 + year, month, day, *clock)
+        date_only = german.group(4) is None
     else:
         moment = parse_datetime(text)
+        date_only = _is_iso_date(text)
     if moment is None or moment.year < _FIRST_YEAR:
         raise ValueError("not a date")
+    if end_of_day and date_only:
+        moment = moment.replace(hour=23, minute=59)
     try:
         if timezone.is_naive(moment):
             moment = timezone.make_aware(moment)

@@ -105,7 +105,7 @@ class PromotionProcessor(BaseProcessor):
             "reservation_ttl_hours": parse_count(data.get("reservation_ttl_hours")) or 24,
             "auto_confirm": parse_flag(data.get("auto_confirm"), default=False),
             "starts_at": parse_moment(data.get("starts_at")),
-            "ends_at": parse_moment(data.get("ends_at")),
+            "ends_at": parse_moment(data.get("ends_at"), end_of_day=True),
         }
 
         if update_existing:

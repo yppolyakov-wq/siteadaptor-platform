@@ -19,7 +19,7 @@ from apps.catalog.models import Category, Product, ProductVariant
 from apps.core import money
 from apps.imports.models import ImportJob
 from apps.imports.processors import base
-from apps.imports.tests.test_fb33_s34e_counts import _job, _product, _run
+from apps.imports.tests.test_fb33_s34e_counts import _job, _preview, _product, _run
 from apps.promotions.models import Promotion
 
 NBSP, NNBSP = "\u00a0", "\u202f"
@@ -171,6 +171,8 @@ MOMENTS = [
     ("31.12.2026 18:00 Uhr", (2026, 12, 31, 18, 0)),
     ("1.2.2026 9:05", (2026, 2, 1, 9, 5)),
     ("31.12.26", (2026, 12, 31, 0, 0)),
+    ("1.2.2026", (2026, 2, 1, 0, 0)),
+    ("20261231", (2026, 12, 31, 0, 0)),
     ("9999-12-31", (9999, 12, 31, 0, 0)),
 ]
 
@@ -180,6 +182,69 @@ def test_moment_is_read(raw, value):
     got = base.parse_moment(raw)
     assert timezone.is_aware(got)
     assert timezone.localtime(got).replace(tzinfo=None) == dt.datetime(*value)
+
+
+DATES_ONLY = ("31.12.2026", "1.2.2026", "31.12.26", "2026-12-31", "20261231", "9999-12-31")
+
+
+@pytest.mark.parametrize(("raw", "value"), MOMENTS, ids=[r for r, _ in MOMENTS])
+def test_an_end_without_a_time_is_the_end_of_that_day(raw, value):
+    """34-S: «Ende 31.12.2026» — весь день 31-го; время указано, даже 00:00, — как указано."""
+    got = timezone.localtime(base.parse_moment(raw, end_of_day=True)).replace(tzinfo=None)
+    clock = (23, 59) if raw in DATES_ONLY else value[3:]
+    assert got == dt.datetime(*value[:3], *clock)
+
+
+@pytest.mark.parametrize("raw", ["31.12.2026 00:00", "2026-12-31 00:00:00", "2026-12-31T00:00"])
+def test_an_end_with_a_given_midnight_stays_midnight(raw):
+    got = timezone.localtime(base.parse_moment(raw, end_of_day=True)).replace(tzinfo=None)
+    assert got == dt.datetime(2026, 12, 31)
+
+
+def test_the_end_of_a_day_follows_summer_time():
+    ends = [base.parse_moment(d, end_of_day=True) for d in ("28.3.2026", "29.3.2026")]
+    assert [e.astimezone(dt.UTC).hour for e in ends] == [22, 21]
+
+
+@pytest.mark.parametrize(
+    ("fmt", "clock"),
+    [
+        ("mm-dd-yy", (23, 59)),  # «Datum, kurz» Excel
+        ("DD.MM.YYYY", (23, 59)),
+        ('[$-407]d. mmmm yyyy" (Schluss)";@', (23, 59)),
+        ("yyyy-mm-dd h:mm:ss", (0, 0)),
+        ("DD.MM.YYYY HH:MM", (0, 0)),
+    ],
+)
+@pytest.mark.django_db
+def test_an_excel_date_cell_without_a_time_ends_that_day(fmt, clock):
+    """34-S: Excel хранит дату и дату с 00:00 одинаково — различает их формат ячейки."""
+    from openpyxl import Workbook
+
+    book = Workbook()
+    book.active.append(["title_de", "starts_at", "ends_at"])
+    book.active.append(["A", dt.datetime(2026, 12, 1), dt.datetime(2026, 12, 31)])
+    for cell in book.active[2][1:]:
+        cell.number_format = fmt
+    buf = io.BytesIO()
+    book.save(buf)
+    job = _job("promotion", ["title_de", "starts_at", "ends_at"], kind="xlsx")
+    job.source_file.save("a.xlsx", SimpleUploadedFile("a.xlsx", buf.getvalue()), save=False)
+    job.status = "mapped"
+    job.save()
+    _run(_preview(job))
+    a = Promotion.objects.get()
+    local = [timezone.localtime(m).replace(tzinfo=None) for m in (a.starts_at, a.ends_at)]
+    assert local == [dt.datetime(2026, 12, 1), dt.datetime(2026, 12, 31, *clock)]
+
+
+@pytest.mark.django_db
+def test_a_csv_promotion_without_times_runs_through_its_last_day():
+    header = ["title_de", "starts_at", "ends_at"]
+    _run(_job("promotion", header, ["A", "1.12.2026", "31.12.2026"]))
+    a = Promotion.objects.get()
+    local = [timezone.localtime(m).replace(tzinfo=None) for m in (a.starts_at, a.ends_at)]
+    assert local == [dt.datetime(2026, 12, 1), dt.datetime(2026, 12, 31, 23, 59)]
 
 
 @pytest.mark.parametrize("raw", [None, "", "  "], ids=repr)
@@ -347,7 +412,7 @@ def test_excel_dates_flags_and_prices_are_read():
     _run(_job("promotion", header, row, kind="xlsx", match_field="title_de"))
     a = Promotion.objects.get()
     local = [timezone.localtime(m).replace(tzinfo=None) for m in (a.starts_at, a.ends_at)]
-    assert local == [dt.datetime(2026, 12, 1, 9, 30), dt.datetime(2026, 12, 31)]
+    assert local == [dt.datetime(2026, 12, 1, 9, 30), dt.datetime(2026, 12, 31, 23, 59)]
     assert (a.product, a.price_override, a.auto_confirm) == (p, Decimal("11.77"), True)
     header = [*PRODUCT, "is_active", "gtin", "currency"]
     row = [4711.0, "Brot", 1200, False, 4006381333931.0, "€"]
