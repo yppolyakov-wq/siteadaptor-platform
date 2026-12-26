@@ -8,17 +8,25 @@ from django.utils.dateparse import parse_date, parse_datetime
 from apps.catalog.models import Product
 from apps.promotions.models import Promotion
 
-from .base import BaseProcessor, merged_i18n, sent_fields
+from .base import (
+    MAX_COUNT,
+    MAX_SMALL_COUNT,
+    BaseProcessor,
+    cell_text,
+    count_errors,
+    i18n_lags,
+    merged_i18n,
+    parse_count,
+    sent_fields,
+)
 from .product import _parse_bool, _parse_decimal
 
-
-def _parse_int(value):
-    if value is None or str(value).strip() == "":
-        return None
-    try:
-        return int(str(value).strip())
-    except (ValueError, TypeError):
-        return None
+_COUNTS = {
+    "discount_percent": MAX_SMALL_COUNT,
+    "available_quantity": MAX_COUNT,
+    "max_per_customer": MAX_SMALL_COUNT,
+    "reservation_ttl_hours": MAX_COUNT,
+}
 
 
 def _parse_dt(value):
@@ -42,15 +50,10 @@ class PromotionProcessor(BaseProcessor):
     def validate(self, data: dict) -> list[str]:
         errors: list[str] = []
 
-        title_de = (data.get("title_de") or "").strip() if data.get("title_de") else ""
-        if not title_de:
+        if not cell_text(data.get("title_de")):
             errors.append("title_de is required")
 
-        if (
-            data.get("discount_percent") not in (None, "")
-            and _parse_int(data.get("discount_percent")) is None
-        ):
-            errors.append("discount_percent is not a valid number")
+        errors += count_errors(data, _COUNTS)
         for key in ("price_override", "compare_at_price"):
             if data.get(key) not in (None, "") and _parse_decimal(data.get(key)) is None:
                 errors.append(f"{key} is not a valid number")
@@ -85,12 +88,12 @@ class PromotionProcessor(BaseProcessor):
             "description": description,
             "product": product,
             "promo_type": promo_type,
-            "discount_percent": _parse_int(data.get("discount_percent")),
+            "discount_percent": parse_count(data.get("discount_percent")),
             "price_override": _parse_decimal(data.get("price_override")),
             "compare_at_price": _parse_decimal(data.get("compare_at_price")),
-            "available_quantity": _parse_int(data.get("available_quantity")),
-            "max_per_customer": _parse_int(data.get("max_per_customer")) or 1,
-            "reservation_ttl_hours": _parse_int(data.get("reservation_ttl_hours")) or 24,
+            "available_quantity": parse_count(data.get("available_quantity")),
+            "max_per_customer": parse_count(data.get("max_per_customer")) or 1,
+            "reservation_ttl_hours": parse_count(data.get("reservation_ttl_hours")) or 24,
             "auto_confirm": _parse_bool(data.get("auto_confirm"), default=False),
             "starts_at": _parse_dt(data.get("starts_at")),
             "ends_at": _parse_dt(data.get("ends_at")),
@@ -101,12 +104,16 @@ class PromotionProcessor(BaseProcessor):
             if existing is not None:
                 # 33h3: нет колонки — поле акции прежнее (остаток, сроки, цены, …)
                 fields = sent_fields(fields, data, {"product": "product_sku"})
+                titles, texts = existing.title, existing.description
                 fields["title"] = merged_i18n(existing.title, data, "title")
                 fields["description"] = merged_i18n(existing.description, data, "description")
                 for key, value in fields.items():
                     setattr(existing, key, value)
                 # 33h: статус и просмотры из раннего чтения импорт не пишет
                 existing.save(update_fields=[*fields, "updated_at"])
+                existing.import_i18n_lagged = i18n_lags(
+                    titles, fields["title"], data, "title"
+                ) or i18n_lags(texts, fields["description"], data, "description")
                 return existing
 
         # новые акции — в статусе draft, владелец активирует вручную

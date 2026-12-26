@@ -18,6 +18,9 @@ from .processors import get_processor
 from .tabular import apply_mapping, read_rows
 
 BATCH_SIZE = 500
+# 34e: пометка записанной строки (не ошибка, статус «ok»): немецкий текст изменён, а перевод
+# прежний. На строке, а не счётчиком в памяти: повтор прерванного импорта разницы уже не видит.
+I18N_LAGGED = "i18n_lagged"
 logger = logging.getLogger(__name__)
 
 
@@ -49,6 +52,28 @@ def _mark_failed(schema_name, job_id, exc):
                 job.save(update_fields=["status", "error_summary", "updated_at"])
     except Exception:  # noqa: BLE001 — не маскируем исходную ошибку падением here
         pass
+
+
+def _count_lagged(job) -> None:
+    """Сколько товаров или акций с отставшим переводом — для итога импорта (по одному разу)."""
+    marked = job.rows.filter(errors__contains=[I18N_LAGGED])
+    count = marked.order_by().values("created_object_id").distinct().count()
+    job.options = {**(job.options or {}), I18N_LAGGED: count}
+
+
+def _write_row(processor, row, job, *, update_existing, match_field) -> bool:
+    """Записать строку. False — строка негодна сейчас, что бы ни говорило превью: оно могло
+    быть посчитано до выката, а родитель варианта — удалён после него (34e)."""
+    data = apply_mapping(row.raw, job.column_mapping)
+    errors = processor.validate(data)
+    if errors:
+        row.status, row.errors = "error", errors
+        return False
+    obj = processor.create_or_update(data, update_existing=update_existing, match_field=match_field)
+    row.created_object_id = str(obj.pk)
+    if getattr(obj, "import_i18n_lagged", False):
+        row.errors = [I18N_LAGGED]
+    return True
 
 
 @idempotent_task()
@@ -85,12 +110,14 @@ def preview_import(dedupe_key=None, schema_name=None, job_id=None):
             job.total_rows = total
             job.ok_rows = ok
             job.error_rows = error
+            job.options = {k: v for k, v in (job.options or {}).items() if k != I18N_LAGGED}
             job.status = "previewed"
             job.save(
                 update_fields=[
                     "total_rows",
                     "ok_rows",
                     "error_rows",
+                    "options",
                     "status",
                     "updated_at",
                 ]
@@ -115,20 +142,34 @@ def run_import(dedupe_key=None, schema_name=None, job_id=None):
             job.save(update_fields=["status", "processed_rows", "updated_at"])
 
             ok_rows = list(job.rows.filter(status="ok").order_by("line_no"))
-            processed = 0
             for start in range(0, len(ok_rows), BATCH_SIZE):
                 batch = ok_rows[start : start + BATCH_SIZE]
                 with transaction.atomic():
-                    for row in batch:
-                        data = apply_mapping(row.raw, job.column_mapping)
-                        obj = processor.create_or_update(
-                            data, update_existing=update_existing, match_field=match_field
+                    written = sum(
+                        _write_row(
+                            processor,
+                            row,
+                            job,
+                            update_existing=update_existing,
+                            match_field=match_field,
                         )
-                        row.created_object_id = str(obj.pk)
-                    ImportRow.objects.bulk_update(batch, ["created_object_id"])
-                processed += len(batch)
-                job.processed_rows = processed
-                job.save(update_fields=["processed_rows", "updated_at"])
+                        for row in batch
+                    )
+                    ImportRow.objects.bulk_update(batch, ["created_object_id", "status", "errors"])
+                    refused = len(batch) - written
+                    job.processed_rows += written
+                    job.ok_rows -= refused
+                    job.error_rows += refused
+                    _count_lagged(job)
+                    job.save(
+                        update_fields=[
+                            "processed_rows",
+                            "ok_rows",
+                            "error_rows",
+                            "options",
+                            "updated_at",
+                        ]
+                    )
 
             job.status = "completed"
             job.save(update_fields=["status", "updated_at"])

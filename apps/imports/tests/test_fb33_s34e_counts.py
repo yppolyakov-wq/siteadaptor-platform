@@ -313,6 +313,13 @@ def test_a_language_with_its_own_column_does_not_lag():
 
 
 @pytest.mark.django_db
+def test_a_product_description_alone_can_lag():
+    _product(description={"de": "Alt", "tr": "Eski"})
+    header = ["sku", "name_de", "base_price", "description_de"]
+    assert _lagged(_run(_job("product", header, ["B-1", "Brot", "1", "Neu"]))) == 1
+
+
+@pytest.mark.django_db
 def test_a_promotion_description_can_lag():
     Promotion.objects.create(
         title={"de": "Aktion", "en": "Deal"}, description={"de": "Alt", "en": "Old"}

@@ -7,8 +7,18 @@ from django.utils import timezone
 from apps.catalog.models import Category, Product, ProductVariant
 from apps.core.csv_safe import csv_unsafe
 
-from .base import BaseProcessor, merged_i18n, sent_fields
+from .base import (
+    MAX_COUNT,
+    BaseProcessor,
+    cell_text,
+    count_errors,
+    i18n_lags,
+    merged_i18n,
+    parse_count,
+    sent_fields,
+)
 
+_COUNTS = {"stock_quantity": MAX_COUNT}  # у товара и у варианта
 _TRUE = {"1", "true", "yes", "y", "ja", "wahr", "on"}
 _FALSE = {"0", "false", "no", "n", "nein", "falsch", "off"}
 
@@ -67,8 +77,7 @@ class ProductProcessor(BaseProcessor):
     def validate(self, data: dict) -> list[str]:
         errors: list[str] = []
 
-        name_de = (data.get("name_de") or "").strip() if data.get("name_de") else ""
-        if not name_de:
+        if not cell_text(data.get("name_de")):
             errors.append("name_de is required")
 
         raw_price = data.get("base_price")
@@ -86,7 +95,7 @@ class ProductProcessor(BaseProcessor):
         if raw_vat not in (None, "") and _parse_vat(raw_vat) is None:
             errors.append("vat_rate must be 0, 7 or 19")
 
-        return errors
+        return errors + count_errors(data, _COUNTS)
 
     def create_or_update(self, data: dict, *, update_existing: bool, match_field: str = "sku"):
         data = {key: _uncsv(value) for key, value in data.items()}
@@ -106,14 +115,6 @@ class ProductProcessor(BaseProcessor):
         base_price = _parse_decimal(data.get("base_price")) or Decimal("0")
         currency = (str(data["currency"]).strip() if data.get("currency") else "") or "EUR"
 
-        stock_quantity = None
-        raw_stock = data.get("stock_quantity")
-        if raw_stock is not None and str(raw_stock).strip() != "":
-            try:
-                stock_quantity = int(str(raw_stock).strip())
-            except (ValueError, TypeError):
-                stock_quantity = None
-
         is_active = _parse_bool(data.get("is_active"), default=True)
 
         category = None
@@ -127,7 +128,7 @@ class ProductProcessor(BaseProcessor):
             "description": description,
             "base_price": base_price,
             "currency": currency,
-            "stock_quantity": stock_quantity,
+            "stock_quantity": parse_count(data.get("stock_quantity")),
             "is_active": is_active,
             "category": category,
         }
@@ -151,7 +152,7 @@ class ProductProcessor(BaseProcessor):
             ("width_cm", 10_000),
             ("height_cm", 10_000),
         ):
-            number = _parse_int(data.get(key))
+            number = _parse_measure(data.get(key))
             if number is not None and 0 < number <= cap:
                 fields[key] = number
         if str(data.get("bulky") or "").strip():
@@ -167,6 +168,7 @@ class ProductProcessor(BaseProcessor):
             if existing is not None:
                 # 33h3: gtin, brand, … попадают в fields только при значении в файле
                 fields = sent_fields(fields, data, {"category": "category_slug"})
+                names, texts = existing.name, existing.description
                 fields["name"] = merged_i18n(existing.name, data, "name")
                 fields["description"] = merged_i18n(existing.description, data, "description")
                 for key, value in fields.items():
@@ -178,17 +180,19 @@ class ProductProcessor(BaseProcessor):
                 if not existing.slug:
                     own.append("slug")
                 existing.save(update_fields=own)
+                existing.import_i18n_lagged = i18n_lags(
+                    names, fields["name"], data, "name"
+                ) or i18n_lags(texts, fields["description"], data, "description")
                 return existing
 
         return Product.objects.create(sku=sku, **fields)
 
 
-def _parse_int(value):
-    if value is None or str(value).strip() == "":
-        return None
+def _parse_measure(value):
+    """Вес и размеры (SHP-1b): непонятное пропускаем, поле прежнее — без отказа строки."""
     try:
-        return int(str(value).strip())
-    except (ValueError, TypeError):
+        return parse_count(value)
+    except ValueError:
         return None
 
 
@@ -221,22 +225,16 @@ class ProductVariantProcessor(BaseProcessor):
 
     def validate(self, data: dict) -> list[str]:
         errors: list[str] = []
-        if not (
-            (data.get("product_sku") or "").strip() or (data.get("product_name_de") or "").strip()
-        ):
+        if not (cell_text(data.get("product_sku")) or cell_text(data.get("product_name_de"))):
             errors.append("product_sku or product_name_de is required")
         elif _find_parent_product(data) is None:
             errors.append("parent product not found")
-        if not (
-            (data.get("label") or "").strip()
-            or (data.get("size") or "").strip()
-            or (data.get("color") or "").strip()
-        ):
+        if not any(cell_text(data.get(key)) for key in ("label", "size", "color")):
             errors.append("label or size/color is required")
         raw_price = data.get("price")
         if raw_price not in (None, "") and _parse_decimal(raw_price) is None:
             errors.append("price is not a valid number")
-        return errors
+        return errors + count_errors(data, _COUNTS)
 
     def create_or_update(self, data: dict, *, update_existing: bool, match_field: str = "label"):
         product = _find_parent_product(data)
@@ -251,7 +249,7 @@ class ProductVariantProcessor(BaseProcessor):
             "gtin": (str(data["gtin"]).strip() if data.get("gtin") else "") or "",
             "price": _parse_decimal(data.get("price")),  # None → наследует base_price
             "content_amount": _parse_decimal(data.get("content_amount")),
-            "stock_quantity": _parse_int(data.get("stock_quantity")),
+            "stock_quantity": parse_count(data.get("stock_quantity")),
             "is_active": _parse_bool(data.get("is_active"), default=True),
         }
 
@@ -275,7 +273,7 @@ class ProductVariantProcessor(BaseProcessor):
             variant.label = label
         for key, value in fields.items():
             setattr(variant, key, value)
-        weight = _parse_int(data.get("shipping_weight_g"))  # SHP-1b: пусто — не трогаем
+        weight = _parse_measure(data.get("shipping_weight_g"))  # SHP-1b: пусто — не трогаем
         if weight is not None and 0 < weight <= 1_000_000:
             variant.shipping_weight_g = weight
         if variant._state.adding:

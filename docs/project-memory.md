@@ -739,6 +739,7 @@ FB-33 стопка 20 (после выката, 2026-12-05):
 - `apps/core/modules.py` — реестр модулей (REGISTRY, recommended_for). (`apps/tenants/modules.py` — нет в коде.)
 - apps/core/money.py — `parse_amount`, один разбор сумм во всех формах кабинета (D6.0b).
 - `apps/core/money.py` — разбор сумм из форм (`MoneyField`).
+- `apps/imports/processors/base.py::parse_count`, `count_errors`, `cell_text` (34e) — целые числа и текст ячейки в импорте CSV и Excel: непонятное число — ошибка строки в превью. Там же `i18n_lags` — перевод отстал от нового немецкого текста.
 - `apps/core/money_contract.py` — одно чтение денег сделки (итог, оплачено, возвращено, ждём, проведено), карты состояний оплаты, `settle_payment`.
 - apps/core/nav_registry.py — единый реестр навигации кабинета (сайдбар, подпункты `sidebar_children`, палитра, подсветка, EXPECTED_UNLISTED-инвариант в apps/core/tests/test_x0_x7_locks.py).
 - `apps/core/nav_registry.py` — единый реестр навигации; `HUB_TABS` в `apps/core/templatetags/cabinet.py` — производная. (`apps/tenants/cabinet.py` — нет в коде.)
