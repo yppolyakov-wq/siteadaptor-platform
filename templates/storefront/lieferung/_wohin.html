@@ -1,7 +1,7 @@
 {% load i18n %}{% comment %}FB-34.60.6b: карточка «Liefern / Selbst abholen». Вход: start (`orders/delivery_start.py`). У полей нет имён, которые
 читает сервер: индекс остаётся в браузере (`_zone_pick.html`), корзина берёт его оттуда.{% endcomment %}
 {% url 'storefront-products' as menu_url %}{% with first=start.first %}
-<form method="get" action="{{ menu_url }}" class="lf-card" data-lf-card data-couriers="{{ start.couriers_json }}" data-pickup="{{ start.pickup.key }}">
+<form method="get" action="{{ menu_url }}" class="lf-card" id="lf-wohin" data-lf-card data-couriers="{{ start.couriers_json }}" data-pickup="{{ start.pickup.key }}">
   {% if first and start.pickup %}<fieldset class="lf-seg" data-lf-js hidden disabled>
     <legend class="sr-only">{% trans "Wie möchten Sie Ihr Essen bekommen?" %}</legend>
     <label><input type="radio" name="weg" value="courier" checked><span>{% trans "Liefern" %}</span></label>
@@ -22,9 +22,8 @@
   {% if start.pickup %}<div data-lf-panel="pickup"{% if first %} hidden{% endif %}>
     {% if not first %}<p class="lf-label">{% trans "Selbst abholen" %}</p>{% endif %}
     <dl class="lf-facts lf-facts-wide">
-      {% with place=start.pickup.locations.0 %}{% firstof place.address place.name request.tenant.address as where %}{% if where %}<div><dt>{% trans "Abholort" %}</dt><dd class="whitespace-pre-line">{{ where }}</dd></div>{% endif %}{% endwith %}
+      {% if start.pickup.locations %}<div><dt>{% trans "Abholort" %}</dt>{% for place in start.pickup.locations %}<dd class="whitespace-pre-line">{% firstof place.address place.name %}</dd>{% endfor %}</div>{% elif request.tenant.address %}<div><dt>{% trans "Abholort" %}</dt><dd class="whitespace-pre-line">{{ request.tenant.address }}</dd></div>{% endif %}
       {% if start.pickup.min_cents %}<div><dt>{% trans "Mindestbestellwert" %}</dt><dd>{{ start.pickup.min_text }}</dd></div>{% endif %}
-      {% if start.pickup.fee_cents %}<div><dt>{% trans "Preis" %}</dt><dd>{{ start.pickup.fee_text }} €</dd></div>{% endif %}
     </dl>
   </div>{% endif %}
   <button type="submit" class="lf-btn">{% trans "Jetzt bestellen" %}</button>
@@ -40,17 +39,7 @@
   function way() { var r = form.querySelector("input[name=weg]:checked"); return r ? r.value : couriers.length ? "courier" : "pickup"; }
   function put(el, text) { if (el && el.textContent !== text) el.textContent = text; }
   function digits() { return plz ? plz.value.replace(/\D/g, "").slice(0, 5) : ""; }
-  // первый по порядку владельца курьер, который туда возит
-  function find(code) {
-    var out = { known: false, hit: null, courier: couriers[0] };
-    for (var i = 0; i < couriers.length && !out.hit; i++) {
-      if (!knownPlz(couriers[i].prices, code)) continue;
-      out.known = true;
-      var hit = pickZone(couriers[i].prices, code);
-      if (hit) { out.hit = hit; out.courier = couriers[i]; }
-    }
-    return out;
-  }
+  {% include "storefront/lieferung/_find.html" %}
   function show() {
     var by = way();
     form.querySelectorAll("[data-lf-panel]").forEach(function (p) { p.hidden = p.dataset.lfPanel !== by; });
@@ -75,7 +64,7 @@
   }
   form.querySelectorAll("[data-lf-js]").forEach(function (el) { el.hidden = false; el.disabled = false; });
   form.addEventListener("input", function () { show(); keep(); });
-  form.addEventListener("submit", function (e) { e.preventDefault(); keep(); location.assign(form.action); });
+  form.addEventListener("submit", function (e) { e.preventDefault(); if (!readStart()) keep(); location.assign(form.action); });
   window.addEventListener("pageshow", restore);
   restore();
 })();

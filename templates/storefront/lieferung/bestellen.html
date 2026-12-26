@@ -1,0 +1,50 @@
+{% extends "storefront/products.html" %}
+{% load i18n siteui richtext %}
+{% comment %}FB-34.60.6c: каталог устройства «Lieferung» — «Bestellen»: разделы плитками и корзина рядом. Каркас, баннеры, свои блоки и
+пустое состояние — от products.html. Разделы — `catalog/menu_card.py::tiles`, корзина — `orders/bag.py`.{% endcomment %}
+
+{% block listing_header %}
+<div class="lf-head"><div class="min-w-0">
+  {% if current_category and catalog_breadcrumbs %}<nav aria-label="Breadcrumb" class="lf-crumbs" data-breadcrumbs>
+    {% for name, url in catalog_breadcrumbs %}{% if not forloop.first %}<span aria-hidden="true">›</span>{% endif %}{% if url %}<a href="{{ url }}" class="lf-link">{{ name }}</a>{% else %}<span aria-current="page">{% if current_category %}{% lang_name current_category %}{% else %}{{ name }}{% endif %}</span>{% endif %}{% endfor %}
+  </nav>{% endif %}
+  <h1 class="lf-title-2">{% if current_category %}{% lang_name current_category %}{% else %}<span data-edit="catalog_title">{{ catalog_head_title }}</span>{% endif %}</h1>
+  {% if catalog_intro and not current_category or is_preview %}<p class="lf-intro" data-edit="catalog_intro">{{ catalog_intro }}</p>{% endif %}
+  {% rich_block category_description css="lf-intro" %}
+  {% if has_combos %}<a href="{% url 'storefront-combos' %}" class="lf-link">{{ combos_teaser_label }} <span aria-hidden="true">→</span></a>{% endif %}
+  </div>{% delivery_start as start %}{% if start and menu_sheets.0 %}{% include "storefront/lieferung/_bag_way.html" %}{% endif %}
+</div>
+{% endblock %}
+
+{% block listing_facets %}
+{% if active_filter_pills %}<div class="lf-pills" role="group" aria-label="{% trans 'Filter' %}" data-active-filters>
+  {% for pill in active_filter_pills %}<a href="{% if current_category %}{% url 'storefront-category' current_category.slug %}{% else %}{% url 'storefront-products' %}{% endif %}{% if pill.qs %}?{{ pill.qs }}{% endif %}">{{ pill.label }} <span aria-hidden="true">✕</span><span class="sr-only">{% trans "Remove filter" %}</span></a>{% endfor %}
+</div>{% endif %}
+{% endblock %}
+
+{% block listing_toolbar %}{% endblock %}
+
+{% block listing_grid %}
+{% if menu_sheets.0 %}
+{% menu_labels_active as show_labels %}{% price_groups_from page.items as price_groups %}{% order_bag as bag %}
+<div class="lf-order{% if bag %} lf-order-two{% endif %}" data-sf-section="catalog" data-lf-order>
+  <div class="min-w-0">
+    {% if menu_section_count > 1 %}<nav aria-label="{% trans 'Abschnitte' %}"><ul role="list" class="lf-jump">{% for s in menu_sheets.0 %}<li><a href="#{{ s.anchor }}"{% if s.lang %} lang="{{ s.lang }}"{% endif %}>{{ s.name }}</a></li>{% endfor %}</ul></nav>{% endif %}
+    {% if catalog_show_filters and menu_filters %}<ul role="list" class="lf-only" aria-label="{% trans 'Nur zeigen' %}">
+      {% for f in menu_filters %}<li><a href="{{ request.path }}{% if f.qs %}?{{ f.qs }}{% endif %}"{% if f.on %} aria-current="true"{% endif %}><span class="lf-box" aria-hidden="true"></span>{{ f.label }}{% if f.on %}<span class="sr-only">, {% trans "Remove filter" %}</span>{% endif %}</a></li>{% endfor %}
+    </ul>{% endif %}
+    <div class="lf-sections">{% for s in menu_sheets.0 %}
+      <section class="lf-section{% if s.rows_only %} lf-section-rows{% endif %}" aria-labelledby="{{ s.anchor }}">
+        <h2 class="lf-h2" id="{{ s.anchor }}"{% if s.lang %} lang="{{ s.lang }}"{% endif %}>{{ s.name }}</h2>
+        <ul role="list" class="{% if s.rows_only %}lf-rows{% else %}lf-tiles{% if s.big %} lf-tiles-big{% endif %}{% endif %}">{% for r in s.rows %}{% include "storefront/lieferung/_kachel.html" with p=r.product %}{% endfor %}</ul>
+      </section>{% endfor %}
+    </div>
+    {% if show_labels %}<div id="karte-legende" class="lf-legends"><p>{% trans "Bei einer starken Allergie sprechen Sie uns bitte vor dem Bestellen an." %}</p>{% include "storefront/speisekarte/_legende.html" %}</div>{% endif %}
+    {% if menu_pdf_available %}<p class="mt-4"><a href="{% url 'storefront-speisekarte-pdf' %}" target="_blank" rel="noopener" class="lf-link">{% trans "Karte als PDF" %}<span class="sr-only"> ({% trans "neuer Tab" %})</span></a></p>{% endif %}
+  </div>
+  {% if bag %}{% delivery_start as start %}<aside class="lf-side" aria-label="{% trans "Warenkorb" %}" data-lf-side>{% include "storefront/lieferung/_bag.html" with bag_lines=bag.bag_lines bag_more=bag.bag_more bag_discount=bag.bag_discount bag_currency=bag.bag_currency bag_total_text=bag.bag_total_text bag_goods_cents=bag.bag_goods_cents %}</aside>{% if start %}{% include "storefront/lieferung/_bag_way_script.html" %}{% endif %}{% endif %}
+</div>
+{% if bag %}<div class="lf-bar" data-tk-bar data-buybar{% if not bag.bag_count %} hidden{% endif %}><a href="{% url 'storefront-cart' %}" class="lf-btn"><span>{% trans "Warenkorb" %}</span><span class="lf-num" data-tk-total>{{ bag.bag_total_text }}</span></a></div>
+{% include "storefront/theke/_script.html" with bag_look="lieferung" %}{% endif %}
+{% else %}{{ block.super }}{% endif %}
+{% endblock %}

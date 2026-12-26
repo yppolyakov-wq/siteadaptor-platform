@@ -123,6 +123,28 @@ def sheets(groups) -> list[list[dict]]:
     return out
 
 
+#: С фото меньше половины блюд раздела или в нём всего пара блюд — строки вместо плиток.
+TILES_MIN = 3
+
+
+def tiles(groups) -> list[dict]:
+    """«Bestellen» («Lieferung»): те же разделы, но вид — плитки или строки (напитки, пара блюд,
+    раздел без фото). Первый раздел плитками — крупнее."""
+    out, big = [], True
+    for group in groups or []:
+        if not group.get("items"):
+            continue
+        section = _section(group)
+        items = section["items"]
+        photos = sum(1 for p in items if p.primary_image)
+        drinks = all(_volumes(p) for p in items)
+        section["rows_only"] = drinks or len(items) < TILES_MIN or photos * 2 < len(items)
+        section["big"] = big and not section["rows_only"]
+        big = big and section["rows_only"]
+        out.append(section)
+    return out
+
+
 # --- главная и панель меню (FB-34.20.3) -------------------------------------------------------
 
 #: Строк на листе «Tageskarte» и в разделе выдержки; разделов в выдержке.
@@ -267,12 +289,14 @@ def neighbours(product, sort: str = "") -> tuple:
 def lead_dish(lead: dict, products) -> dict | None:
     """FB-34.60.6b: блюдо рядом с фото первого экрана. У фото владельца — только то, на которое
     ведёт его баннер (иначе подпись назвала бы не то, что на снимке); своего фото нет — первое
-    блюдо главной с фотографией."""
+    блюдо главной с фотографией, которое сегодня можно заказать; нет такого — подписи нет."""
     if lead.get("image"):
         product = _product_by_path(lead.get("href") or "")
     else:
-        product = next((p for p in products or () if getattr(p, "primary_image", None)), None)
-    if product is None:
+        product = next(
+            (p for p in products or () if getattr(p, "primary_image", None) and p.in_stock), None
+        )
+    if product is None or not product.in_stock or not product.is_on_menu_today:
         return None
     return _row(_with_prices([product])[0])
 

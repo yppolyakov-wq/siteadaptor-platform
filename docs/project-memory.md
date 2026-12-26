@@ -971,7 +971,8 @@ FB-33 стопка 20 (после выката, 2026-12-05):
 - **Устройство страниц ≠ тема (FB-34.60):** `apps/tenants/sitetemplates.py::layout_of` — какое устройство у сайта
   (`site_config["design"]["layout"]`), `layout_config` — то же для запроса с предпросмотром, `design_of`, `look_fits` — какие темы
   подходят дизайну. Новый дизайн — строка реестра, а не проверка темы в шаблоне.
-- `apps/catalog/menu_card.py` (FB-34.60) — печатная карта «Speisekarte»: листы и колонки напитков (`sheets`), блюда дня (`today`),
+- `apps/orders/delivery_start.py` (FB-34.60) — «liefern oder abholen» до корзины; цена по индексу в браузере — только `templates/storefront/_zone_pick.html`; оформления корзины рядом с меню — `apps/orders/bag.py::LOOKS`.
+- `apps/catalog/menu_card.py` (FB-34.60) — печатная карта «Speisekarte», плитки «Bestellen» (`tiles`): листы и колонки напитков (`sheets`), блюда дня (`today`),
   выдержка на главную (`excerpt`), «ab» разделов (`lowest_prices`), соседи блюда (`neighbours`).
 - `apps/booking/availability.py::free_slots_many` — свободные окна многих ресурсов и дней одним чтением; столы — через
   `table_rules.py::table_slots, free_days`; полоса «Tisch für heute» — `free_tables.py`, пожелания брони — `table_wishes.py`.

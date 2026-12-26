@@ -1,0 +1,36 @@
+{% comment %}FB-34.60.6c: выбор гостя рядом с корзиной (`_bag_way.html`) — после корзины, индекс знает только браузер.{% endcomment %}<script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
+(function () {
+  {% include "storefront/_zone_pick.html" %}
+  var way = document.querySelector("[data-lf-way]"), say = way.dataset, couriers = JSON.parse(say.couriers);
+  var side = document.querySelector("[data-lf-side]");
+  {% include "storefront/lieferung/_find.html" %}
+  function put(el, text) { if (el && el.textContent !== text) el.textContent = text; }
+  function paint() {
+    var bag = side.querySelector("[data-tk-bag]"), start = readStart();
+    var goods = +bag.dataset.goods, row = bag.querySelector("[data-lf-way-row]"), hint = "", min = 0, fee = "", text = "";
+    if (start && say.pickup && start.key === say.pickup) { text = say.self; min = +say.pickupMin; }
+    else if (start && start.plz && couriers.length) {
+      var f = find(start.plz);
+      if (f.known && !f.hit) text = fill(say.none, { plz: start.plz });
+      if (f.hit) {
+        var free = !f.hit.fee || (f.hit.free && goods >= f.hit.free);
+        text = fill(say.to, { plz: start.plz });
+        min = f.hit.min;
+        fee = free ? say.free : euro(f.hit.fee);
+        if (!free && f.hit.free) hint = fill(say.more, { gap: euro(f.hit.free - goods) });
+      }
+    }
+    if (min && goods < min) hint = fill(say.gap, { gap: euro(min - goods), min: euro(min) });
+    way.hidden = !text;
+    put(way.querySelector("[data-lf-way-text]"), text);
+    if (!row) return;
+    row.hidden = !fee;
+    put(row.querySelector("[data-lf-way-fee]"), fee);
+    put(bag.querySelector("[data-lf-way-hint]"), hint);
+  }
+  // корзина приходит новым куском после каждого «+» и «−»
+  if (window.MutationObserver) new MutationObserver(paint).observe(side, { childList: true });
+  window.addEventListener("pageshow", paint);
+  paint();
+})();
+</script>

@@ -12,6 +12,18 @@ from django.utils.translation import ngettext
 #: столько строк видно в пакете, остальное — «und N weitere»
 MAX_LINES = 12
 
+#: оформления пакета: шаблон, нужно ли окно выдачи. Ключ приходит заголовком `X-Tk-Bag`.
+LOOKS = {
+    "theke": {"template": "storefront/theke/_bag.html", "slot": True},
+    "lieferung": {"template": "storefront/lieferung/_bag.html", "slot": False},
+}
+
+
+def look_of(request) -> str:
+    """Чей пакет просит страница; пусто и чужое — «Theke» (её скрипт шлёт «1»)."""
+    asked = request.headers.get("X-Tk-Bag", "")
+    return asked if asked in LOOKS else "theke"
+
 
 def _detail(row) -> str:
     """«ganz, geschnitten» — вариант, опции и надпись одной строкой."""
@@ -43,12 +55,20 @@ def steps(rows) -> dict:
     return out
 
 
-def context(request, summed: dict, *, slot=None) -> dict:
+def context(request, summed: dict, *, slot=None, look="theke") -> dict:
     """Данные партиалов `storefront/theke/_bag.html`, `_stepper.html`, `_phone_bar.html`."""
     from apps.tenants.templatetags.siteui import cursym
 
     lines = [
-        {"title": str(r["product"]), "detail": _detail(r), "qty": r["qty"], "sum": r["line_total"]}
+        {
+            "title": str(r["product"]),
+            "detail": _detail(r),
+            "qty": r["qty"],
+            "sum": r["line_total"],
+            "key": r["key"],
+            "less": r["qty_less"],
+            "more": r["qty_more"] if r["qty_more"] > r["qty"] else 0,
+        }
         for r in summed["rows"]
     ]
     lines += [
@@ -64,6 +84,9 @@ def context(request, summed: dict, *, slot=None) -> dict:
     total = summed["total"] - summed["discount"]
     text = f"{number_format(total, 2)} {cursym(summed['currency'])}"
     said = ngettext("%(n)s Teil", "%(n)s Teile", count) % {"n": count}
+    name, empty = _("Ihre Tüte"), _("Ihre Tüte ist leer.")
+    if look == "lieferung":
+        name, empty = _("Ihre Bestellung"), _("Ihre Bestellung ist noch leer.")
     return {
         "bag_lines": lines[:MAX_LINES],
         "bag_more": max(len(lines) - MAX_LINES, 0),
@@ -74,5 +97,6 @@ def context(request, summed: dict, *, slot=None) -> dict:
         "bag_total_text": text,
         "bag_steps": steps(summed["rows"]),
         "bag_slot": slot,
-        "bag_say": f"{_('Ihre Tüte')}: {said}, {text}" if count else _("Ihre Tüte ist leer."),
+        "bag_say": f"{name}: {said}, {text}" if count else empty,
+        "bag_goods_cents": int(total * 100),
     }

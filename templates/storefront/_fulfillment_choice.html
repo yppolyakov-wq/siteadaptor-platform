@@ -195,6 +195,7 @@ Sperrgut) — честный текст, а не обещание самовыв
         var next = opts.filter(function (opt) { return allows(opt, code); })[0];
         if (!next) return;
         next.checked = true;
+        keepStart();
         var live = document.querySelector("[data-ship-live]");
         if (live) live.textContent = live.dataset.msg + " " + next.closest("label").textContent.trim();
         sync();

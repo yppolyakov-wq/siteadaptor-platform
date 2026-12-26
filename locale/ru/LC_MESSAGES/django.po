@@ -43169,3 +43169,36 @@ msgstr "Как вы хотите получить заказ?"
 #, python-format
 msgid "%(name)s: in den Warenkorb"
 msgstr "%(name)s: в корзину"
+
+msgid "Ihre Bestellung ist noch leer."
+msgstr "В заказе пока ничего нет."
+
+msgid "Das hat nicht geklappt. Bitte prüfen Sie Ihre Bestellung."
+msgstr "Не получилось. Проверьте, пожалуйста, ваш заказ."
+
+#, python-format
+msgid "%(name)s: einmal weniger"
+msgstr "%(name)s: на одну меньше"
+
+#, python-format
+msgid "%(name)s: einmal mehr"
+msgstr "%(name)s: ещё одну"
+
+#, python-format
+msgid "%(name)s: entfernen"
+msgstr "%(name)s: убрать"
+
+msgid "Lieferung nach {plz}"
+msgstr "Доставка в {plz}"
+
+msgid "Noch {gap} bis zum Mindestbestellwert von {min}."
+msgstr "До минимальной суммы {min} не хватает {gap}."
+
+msgid "Noch {gap}, dann liefern wir kostenlos."
+msgstr "Ещё {gap} — и доставим бесплатно."
+
+msgid "Ihre Bestellung"
+msgstr "Ваш заказ"
+
+msgid "Zur Kasse"
+msgstr "Оформить"

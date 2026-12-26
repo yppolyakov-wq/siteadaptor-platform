@@ -8,7 +8,10 @@ from decimal import Decimal
 import pytest
 from django.contrib.messages.middleware import MessageMiddleware
 from django.contrib.sessions.middleware import SessionMiddleware
+from django.core.cache import cache
+from django.db import connection
 from django.test import RequestFactory
+from django.test.utils import CaptureQueriesContext
 from django.utils import translation
 
 from apps.catalog import menu_card
@@ -126,3 +129,33 @@ def test_dish_beside_the_photo_is_the_one_on_the_photo():
     assert menu_card.lead_dish(linked, [shown])["product"] == plain
     for href in ("https://x.de/sortiment/", "//x.de/", "/sortiment/", "/gibt-es-nicht/", "junk"):
         assert menu_card.lead_dish({**own, "href": href}, [shown]) is None
+
+
+def test_dish_that_is_not_there_today_is_not_named():
+    gone = ProductFactory(images=[{"url": "/m/a.webp"}], stock_quantity=0)
+    there = ProductFactory(images=[{"url": "/m/b.webp"}])
+    assert menu_card.lead_dish({"image": ""}, [gone, there])["product"] == there
+    own = {"image": "/m/raum.webp", "href": gone.get_absolute_url()}
+    assert menu_card.lead_dish(own, []) is None
+
+
+def test_free_text_of_the_hours_stays_beside_the_week():
+    page = _home(
+        _tenant(
+            opening_hours="Feiertage geschlossen",
+            opening_hours_structured={str(d): ["09:00", "18:00"] for d in range(7)},
+        )
+    )
+    assert "Feiertage geschlossen" in page and "09:00" in page
+
+
+def test_second_visitor_gets_the_home_page_from_the_cache(settings):
+    settings.PUBLIC_PAGE_CACHE_TTL = 60
+    cache.clear()
+    _courier()
+    tenant = _tenant()
+    first = _home(tenant)
+    with CaptureQueriesContext(connection) as queries:
+        assert "data-lf-card" in _home(tenant)
+    assert "data-lf-card" in first and not queries.captured_queries
+    cache.clear()

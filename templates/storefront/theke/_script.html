@@ -1,10 +1,10 @@
 {% load i18n %}{% comment %}FB-34.21: «+»/«−» без перезагрузки. Клики идут по очереди: корзина лежит в сессии, и два запроса сразу
-затёрли бы друг друга.{% endcomment %}<p class="sr-only" role="status" data-tk-live></p>
+затёрли бы друг друга. Вход: bag_look — чей пакет (пусто — «Theke»).{% endcomment %}<p class="sr-only" role="status" data-tk-live></p>
 <script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
 (function () {
   var URL = "{% url 'storefront-cart-bag' %}", CART = "{% url 'storefront-cart' %}", LIMIT = 15000;
-  var T = { failed: "{% trans "Das hat nicht geklappt. Bitte prüfen Sie Ihre Tüte." as t %}{{ t|escapejs }}", limit: "{% trans "Mehr ist gerade nicht da." as t %}{{ t|escapejs }}" };
-  var head = { "X-Requested-With": "fetch", "X-Tk-Bag": "1" }, queue = Promise.resolve();
+  var T = { failed: "{% if bag_look %}{% trans "Das hat nicht geklappt. Bitte prüfen Sie Ihre Bestellung." as t %}{% else %}{% trans "Das hat nicht geklappt. Bitte prüfen Sie Ihre Tüte." as t %}{% endif %}{{ t|escapejs }}", limit: "{% trans "Mehr ist gerade nicht da." as t %}{{ t|escapejs }}" };
+  var head = { "X-Requested-With": "fetch", "X-Tk-Bag": "{{ bag_look|default:"1" }}" }, queue = Promise.resolve();
   var all = function (sel, box) { return Array.prototype.slice.call((box || document).querySelectorAll(sel)); };
   var watch = window.MutationObserver ? new MutationObserver(function () { later(function () { return refresh(true); }); }) : null;
   function later(job) { queue = queue.then(job, job); return queue; }
@@ -40,9 +40,9 @@
     all("[data-tk-bag]").forEach(function (el) {
       var box = document.createElement("div");
       box.innerHTML = d.bag;
-      var inside = el.contains(document.activeElement);
+      var inside = el.contains(document.activeElement), id = inside && document.activeElement.id;
       el.replaceWith(box.firstElementChild);
-      if (inside) { var a = document.querySelector("[data-tk-bag] a"); if (a) a.focus(); }
+      if (inside) { var a = id && document.getElementById(id) || document.querySelector("[data-tk-bag] a"); if (a) a.focus(); }
     });
     all("[data-tk-step]").forEach(function (box) { step(box, d.steps[box.dataset.tkStep]); });
     all("[data-tk-total]").forEach(function (el) { el.textContent = d.total; });

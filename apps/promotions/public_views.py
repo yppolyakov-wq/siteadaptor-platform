@@ -2101,8 +2101,9 @@ def product_list(request, slug=None):
     _field, _desc = _sort_keys[sort]
     # FB-34.20.2: у устройства «Speisekarte» прайс-вид каталога — печатная карта. Другой вид
     # (выбор посетителя, своя композиция раздела) остаётся прежней страницей.
+    # FB-34.60.6c: у «Lieferung» — «Bestellen»: разделы плитками и корзина рядом.
     is_menu_card = (
-        sitetemplates.layout_of(cfg) == "speisekarte"
+        sitetemplates.layout_of(cfg) in ("speisekarte", "lieferung")
         and str(cfg["catalog_layout"]["preset"]).startswith("preisliste")
         and cat_style in ("", "preisliste")
     )
@@ -2281,8 +2282,12 @@ def product_list(request, slug=None):
         from apps.catalog import menu_card
         from apps.tenants.templatetags.siteui import price_groups_from
 
-        template = "storefront/speisekarte/karte.html"
-        menu_sheets = menu_card.sheets(price_groups_from(page.items))
+        if sitetemplates.layout_of(cfg) == "lieferung":
+            template = "storefront/lieferung/bestellen.html"
+            menu_sheets = [menu_card.tiles(price_groups_from(page.items))]
+        else:
+            template = "storefront/speisekarte/karte.html"
+            menu_sheets = menu_card.sheets(price_groups_from(page.items))
     from apps.catalog import theke_page
 
     theke = theke_page.listing(

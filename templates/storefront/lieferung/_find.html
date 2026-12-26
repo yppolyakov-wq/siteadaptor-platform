@@ -1,0 +1,12 @@
+{% comment %}FB-34.60.6: тело скрипта — включается после `_zone_pick.html`; нужен `couriers`.{% endcomment %}
+// первый по порядку владельца курьер, который туда возит; он ещё ждёт пятую цифру — цену следующего не показываем
+function find(code) {
+  var out = { known: false, hit: null, courier: couriers[0] };
+  for (var i = 0; i < couriers.length && !out.hit; i++) {
+    if (!knownPlz(couriers[i].prices, code)) return { known: false, hit: null, courier: couriers[i] };
+    out.known = true;
+    var hit = pickZone(couriers[i].prices, code);
+    if (hit) { out.hit = hit; out.courier = couriers[i]; }
+  }
+  return out;
+}

@@ -986,11 +986,13 @@ def _bag_response(request):
     from . import bag
 
     summed = cart_sum(request)
-    ctx = bag.context(request, summed, slot=theke_page.slot_for(request, summed))
+    look = bag.look_of(request)
+    slot = theke_page.slot_for(request, summed) if bag.LOOKS[look]["slot"] else None
+    ctx = bag.context(request, summed, slot=slot, look=look)
     response = JsonResponse(
         {
             "ok": True,
-            "bag": render_to_string("storefront/theke/_bag.html", ctx, request=request),
+            "bag": render_to_string(bag.LOOKS[look]["template"], ctx, request=request),
             "steps": ctx["bag_steps"],
             "count": ctx["bag_count"],
             "total": ctx["bag_total_text"],

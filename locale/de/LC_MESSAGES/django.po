@@ -42814,3 +42814,36 @@ msgstr "Wie möchten Sie Ihr Essen bekommen?"
 #, python-format
 msgid "%(name)s: in den Warenkorb"
 msgstr "%(name)s: in den Warenkorb"
+
+msgid "Ihre Bestellung ist noch leer."
+msgstr "Ihre Bestellung ist noch leer."
+
+msgid "Das hat nicht geklappt. Bitte prüfen Sie Ihre Bestellung."
+msgstr "Das hat nicht geklappt. Bitte prüfen Sie Ihre Bestellung."
+
+#, python-format
+msgid "%(name)s: einmal weniger"
+msgstr "%(name)s: einmal weniger"
+
+#, python-format
+msgid "%(name)s: einmal mehr"
+msgstr "%(name)s: einmal mehr"
+
+#, python-format
+msgid "%(name)s: entfernen"
+msgstr "%(name)s: entfernen"
+
+msgid "Lieferung nach {plz}"
+msgstr "Lieferung nach {plz}"
+
+msgid "Noch {gap} bis zum Mindestbestellwert von {min}."
+msgstr "Noch {gap} bis zum Mindestbestellwert von {min}."
+
+msgid "Noch {gap}, dann liefern wir kostenlos."
+msgstr "Noch {gap}, dann liefern wir kostenlos."
+
+msgid "Ihre Bestellung"
+msgstr "Ihre Bestellung"
+
+msgid "Zur Kasse"
+msgstr "Zur Kasse"

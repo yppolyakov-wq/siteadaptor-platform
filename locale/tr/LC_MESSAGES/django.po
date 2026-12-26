@@ -42874,3 +42874,36 @@ msgstr "Yemeğinizi nasıl almak istersiniz?"
 #, python-format
 msgid "%(name)s: in den Warenkorb"
 msgstr "%(name)s: sepete ekle"
+
+msgid "Ihre Bestellung ist noch leer."
+msgstr "Siparişiniz henüz boş."
+
+msgid "Das hat nicht geklappt. Bitte prüfen Sie Ihre Bestellung."
+msgstr "Bu işe yaramadı. Lütfen siparişinizi kontrol edin."
+
+#, python-format
+msgid "%(name)s: einmal weniger"
+msgstr "%(name)s: bir azalt"
+
+#, python-format
+msgid "%(name)s: einmal mehr"
+msgstr "%(name)s: bir artır"
+
+#, python-format
+msgid "%(name)s: entfernen"
+msgstr "%(name)s: kaldır"
+
+msgid "Lieferung nach {plz}"
+msgstr "{plz} bölgesine teslimat"
+
+msgid "Noch {gap} bis zum Mindestbestellwert von {min}."
+msgstr "{min} minimum sipariş tutarına {gap} kaldı."
+
+msgid "Noch {gap}, dann liefern wir kostenlos."
+msgstr "{gap} daha ekleyin, teslimat ücretsiz olsun."
+
+msgid "Ihre Bestellung"
+msgstr "Siparişiniz"
+
+msgid "Zur Kasse"
+msgstr "Ödemeye geç"

@@ -1,0 +1,18 @@
+{% load i18n siteui %}{% comment %}FB-34.60.6c: «Ihre Bestellung» рядом с меню. Данные — `orders/bag.py::context`; приходит и со страницей, и ответом
+`storefront-cart-bag`. Доставку дописывает скрипт (`_bag_way.html`): индекс знает только браузер.{% endcomment %}<section class="lf-bag" data-tk-bag data-goods="{{ bag_goods_cents|stringformat:"d" }}" aria-labelledby="lf-bag-title">
+  <h2 id="lf-bag-title" class="lf-bag-title">{% trans "Ihre Bestellung" %}</h2>
+  {% if bag_lines %}<ul class="lf-bag-lines">{% for line in bag_lines %}
+    <li><div class="lf-bag-top"><span class="min-w-0"><b>{{ line.title }}</b></span><span class="lf-num">{{ line.sum|floatformat:2 }} {{ bag_currency|cursym }}</span></div>
+      <div class="lf-bag-top"><span class="lf-muted min-w-0">{{ line.detail }}</span>{% if line.key %}<div class="lf-step">
+        <form method="post" action="{% url 'storefront-cart-qty' %}" data-tk-form>{% csrf_token %}<input type="hidden" name="item" value="{{ line.key }}"><input type="hidden" name="qty" value="{{ line.less|stringformat:"d" }}"><button type="submit" id="lf-less-{{ line.key }}" aria-label="{% if line.less %}{% blocktrans with name=line.title %}{{ name }}: einmal weniger{% endblocktrans %}{% else %}{% blocktrans with name=line.title %}{{ name }}: entfernen{% endblocktrans %}{% endif %}"><span aria-hidden="true">−</span></button></form>
+        <span class="lf-num"><span class="sr-only">{% trans "Menge" %} </span>{{ line.qty }}</span>
+        <form method="post" action="{% url 'storefront-cart-qty' %}" data-tk-form>{% csrf_token %}<input type="hidden" name="item" value="{{ line.key }}"><input type="hidden" name="qty" value="{% if line.more %}{{ line.more|stringformat:"d" }}{% else %}{{ line.qty|stringformat:"d" }}{% endif %}"><button type="submit" id="lf-more-{{ line.key }}"{% if not line.more %} aria-disabled="true"{% endif %} aria-label="{% blocktrans with name=line.title %}{{ name }}: einmal mehr{% endblocktrans %}"><span aria-hidden="true">+</span></button></form>
+      </div>{% else %}<span class="lf-num">{{ line.qty }} ×</span>{% endif %}</div></li>{% endfor %}
+    {% if bag_more %}<li class="lf-muted">{% blocktrans count n=bag_more %}und {{ n }} weitere Position{% plural %}und {{ n }} weitere Positionen{% endblocktrans %}</li>{% endif %}
+  </ul>
+  {% if bag_discount %}<p class="lf-bag-top"><span>{% trans "Rabatt" %}</span><span class="lf-num">−{{ bag_discount|floatformat:2 }} {{ bag_currency|cursym }}</span></p>{% endif %}
+  <p class="lf-bag-top lf-bag-sum"><span>{% trans "Zwischensumme" %}</span><strong class="lf-num" data-tk-total>{{ bag_total_text }}</strong></p>
+  <p class="lf-bag-top" data-lf-way-row hidden><span>{% trans "Lieferung" %}</span><span class="lf-num" data-lf-way-fee></span></p>
+  <a href="{% url 'storefront-cart' %}" class="lf-btn">{% trans "Zur Kasse" %}</a>
+  <p class="lf-bag-hint" data-lf-way-hint></p>{% else %}<p class="lf-muted">{% trans "Noch leer. Tippen Sie auf „+“, um etwas hineinzulegen." %}</p>{% endif %}
+</section>

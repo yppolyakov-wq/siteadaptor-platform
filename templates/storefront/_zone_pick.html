@@ -26,4 +26,4 @@ function readStart() {
     return d && typeof d === "object" ? { key: String(d.key || ""), plz: String(d.plz || "").replace(/\D/g, "").slice(0, 5) } : null;
   } catch (e) { return null; }
 }
-function writeStart(d) { try { sessionStorage.setItem("sf-lieferung", JSON.stringify(d)); } catch (e) {} }
+function writeStart(d) { d.plz = String(d.plz || "").replace(/\D/g, "").slice(0, 5); try { sessionStorage.setItem("sf-lieferung", JSON.stringify(d)); } catch (e) {} }

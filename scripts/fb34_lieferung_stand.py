@@ -19,6 +19,7 @@ import standlib as sl
 
 QUOTES = Path(tempfile.gettempdir()) / "fb34_lieferung_quotes.json"
 HOME = "/?preview=1&bundle=lieferung"
+MENU = "/sortiment/?preview=1&bundle=lieferung"
 CODES = ("42651", "42653", "42655", "42699", "50667", "29221", "42 651", "4265")
 ZONES = [
     {"plz": "42651, 42653", "fee_cents": 990, "free_cents": 5000, "min_cents": 1500},
@@ -101,6 +102,26 @@ def _cart(rep, page, tag, quotes) -> None:
     rep.check(kind == "pickup", f"{tag}: корзина приняла самовывоз ({kind})", code="cart")
 
 
+def _menu(rep, page, tag) -> None:
+    """Корзина рядом: «+» у блюда и «−» в корзине меняют сумму без перехода, фокус остаётся."""
+    before = page.inner_text("[data-tk-bag] [data-tk-total]")
+    page.locator(".lf-dish .js-add-form button").nth(1).click()
+    changed = "t => document.querySelector('[data-tk-bag] [data-tk-total]').textContent !== t"
+    page.wait_for_function(changed, arg=before)
+    total = page.inner_text("[data-tk-bag] [data-tk-total]")
+    more = page.locator("[id^=lf-more-]").first
+    name = more.get_attribute("id")
+    more.focus()
+    page.keyboard.press("Enter")
+    page.wait_for_function(changed, arg=total)
+    rep.check(
+        page.evaluate("document.activeElement.id") == name, f"{tag}: фокус на «+»", code="focus"
+    )
+    total = page.inner_text("[data-tk-bag] [data-tk-total]")
+    page.goto(sl.BASE_URL + "/warenkorb/")
+    rep.check(total in page.inner_text("main"), f"{tag}: в корзине та же сумма {total}", code="sum")
+
+
 def main(out: str) -> None:
     quotes = json.loads(QUOTES.read_text())
     rep = sl.Report()
@@ -129,6 +150,14 @@ def main(out: str) -> None:
                     f"{tag}: кнопка есть",
                     code="nojs",
                 )
+            page.goto(sl.BASE_URL + MENU)
+            sl.settle(page, js, rep)
+            over = sl.overflow(page)
+            rep.check(over <= 0, f"{tag}: «Bestellen» без гор. скролла ({over}px)", code="overflow")
+            sl.a11y_check(rep, page, f"{tag} «Bestellen»", scope="[data-lf-order]", minimum=24)
+            sl.shot(page, out, f"bestellen_{w}_{lang}_{'js' if js else 'nojs'}")
+            if js and w >= 1024:
+                _menu(rep, page, tag)
             rep.check(not page.js_errors, f"{tag}: без ошибок JS ({page.js_errors[:2]})")
             page.context.close()
     rep.finish()

@@ -1840,6 +1840,17 @@ def delivery_start(context):
     return memo[0]
 
 
+@register.simple_tag(takes_context=True)
+def order_bag(context):
+    """FB-34.60.6c: корзина рядом с меню «Lieferung» (`orders/bag.py`); None — заказов нет."""
+    request = context.get("request")
+    if request is None or not context.get("storefront_orders_enabled"):
+        return None
+    from apps.orders import bag, public_views
+
+    return bag.context(request, public_views.cart_sum(request), look="lieferung")
+
+
 @register.simple_tag
 def lead_dish(lead, products):
     """FB-34.60.6b: блюдо у фото первого экрана (`menu_card.lead_dish`)."""
