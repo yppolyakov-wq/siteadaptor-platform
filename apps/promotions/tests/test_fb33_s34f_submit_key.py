@@ -226,7 +226,11 @@ def test_first_request_takes_too_long(send, user):  # noqa: F811
     )
     response = views.promotion_quick(_attach(req, user, send.tenant))
     assert response.status_code == 302 and response.url == "/promotions/"
-    assert [str(m) for m in get_messages(req)] == ["Wird gerade gespeichert …"]
+    # 34g: первая отправка могла и упасть — «сейчас сохраняется» было бы неправдой
+    assert [str(m) for m in get_messages(req)] == [
+        "Das Speichern dauert länger als sonst. Bitte prüfen Sie die Liste: Fehlt Ihre Aktion, "
+        "senden Sie sie bitte noch einmal ab."
+    ]
     assert not Promotion.objects.exists()
 
 

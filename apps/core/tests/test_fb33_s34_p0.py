@@ -42,6 +42,9 @@ S34_MSGIDS = (
     "Ihr Abo ist bezahlt. Sie müssen nichts weiter tun.",
     "Ihr Abo ist bezahlt, aber Ihre Website ist noch abgeschaltet. Bitte schreiben Sie uns.",
     "Die Zahlung lässt sich gerade nicht öffnen. Bitte schreiben Sie uns.",
+    # 34g: быстрая акция — первая отправка не ответила; сбой импорта
+    "Das Speichern dauert länger als sonst. Bitte prüfen Sie die Liste: Fehlt Ihre Aktion, senden Sie sie bitte noch einmal ab.",
+    "Der Import wurde abgebrochen. Ein Teil der Zeilen ist vielleicht schon gespeichert. Bitte prüfen Sie Ihre Liste, bevor Sie die Datei erneut hochladen.",
 )
 PLURALS = {
     LAGS: "Bei %(n)s Artikeln wurde der deutsche Text geändert, die Übersetzungen sind noch die alten.",
