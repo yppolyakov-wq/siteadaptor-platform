@@ -149,7 +149,7 @@ def tiles(groups) -> list[dict]:
 
 
 #: Кольца размеров: «26 cm» в подписи варианта; больше четырёх колец на фото не прочесть.
-_CM = re.compile(r"(\d{1,3}(?:[.,]\d)?)\s*cm\b", re.IGNORECASE)
+_CM = re.compile(r"(\d{1,3}(?:[.,]\d)?)\s*(?:cm|см)\b", re.IGNORECASE)
 RINGS_MAX = 4
 
 

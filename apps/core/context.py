@@ -587,10 +587,11 @@ def modules_nav(request):
                 storefront_nav_cta = {"label": _pi["label"], "url": reverse(_pi["landing"])}
             except NoReverseMatch:
                 storefront_nav_cta = None
-        # FB-34.20.4: у «Speisekarte» кнопка шапки ведёт сразу к столу, если он есть онлайн
-        if (cfg.get("design") or {}).get("layout") == "speisekarte" and modules.is_module_active(
-            tenant, "booking"
-        ):
+        # FB-34.20.4: у дизайнов ресторана кнопка шапки ведёт сразу к столу, если он есть онлайн
+        if (cfg.get("design") or {}).get("layout") in (
+            "speisekarte",
+            "lieferung",
+        ) and modules.is_module_active(tenant, "booking"):
             from django.utils.translation import gettext
 
             from apps.tenants.templatetags.siteui import online_party_choices

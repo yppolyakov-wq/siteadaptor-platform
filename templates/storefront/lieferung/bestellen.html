@@ -45,6 +45,6 @@
   {% if bag %}{% delivery_start as start %}<aside class="lf-side" aria-label="{% trans "Warenkorb" %}" data-lf-side>{% include "storefront/lieferung/_bag.html" with bag_lines=bag.bag_lines bag_more=bag.bag_more bag_discount=bag.bag_discount bag_currency=bag.bag_currency bag_total_text=bag.bag_total_text bag_goods_cents=bag.bag_goods_cents %}</aside>{% if start and not request.session.table %}{% include "storefront/lieferung/_bag_way_script.html" %}{% endif %}{% endif %}
 </div>
 {% if bag %}<div class="lf-bar" data-tk-bar data-buybar{% if not bag.bag_count %} hidden{% endif %}><a href="{% url 'storefront-cart' %}" class="lf-btn"><span>{% trans "Warenkorb" %}</span><span class="lf-num" data-tk-total>{{ bag.bag_total_text }}</span></a></div>
-{% include "storefront/theke/_script.html" with bag_look="lieferung" %}{% endif %}
+{% endif %}
 {% else %}{{ block.super }}{% endif %}
 {% endblock %}

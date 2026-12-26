@@ -173,8 +173,20 @@ def _dish(rep, page, tag, out, w, lang) -> None:
     sl.shot(page, out, f"gericht_{w}_{lang}")
     with page.expect_response("**/warenkorb/add/"):  # счётчик уже не ноль: корзина с прошлых шагов
         page.click(".lf-form button[type=submit]")
-    page.goto(sl.BASE_URL + "/warenkorb/")
+    page.goto(sl.BASE_URL + "/warenkorb/?preview=1&bundle=lieferung")
     rep.check("11,10" in page.inner_text("main"), f"{tag}: в корзине 11,10", code="sum")
+    said = page.locator(".lf-cart").inner_text()
+    want = page.locator("[data-grand-total]").inner_text() if w >= 640 else ""
+    rep.check(want in said, f"{tag}: сумма в шапке — «{said}»", code="head-sum")
+    over = sl.overflow(page)
+    rep.check(over <= 0, f"{tag}: касса без гор. скролла ({over}px)", code="overflow")
+    for scope in ("header", "main", "footer"):
+        sl.a11y_check(rep, page, f"{tag} касса {scope}", scope=scope, minimum=24)
+    sl.shot(page, out, f"kasse_{w}_{lang}")
+    page.locator("#sf-menu-open").click()
+    page.wait_for_timeout(600)
+    sl.a11y_check(rep, page, f"{tag} меню", scope="#sf-menu", minimum=24)
+    sl.shot(page, out, f"menue_{w}_{lang}")
 
 
 def main(out: str) -> None:

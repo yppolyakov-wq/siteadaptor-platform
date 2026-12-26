@@ -43208,3 +43208,6 @@ msgstr "Какой размер?"
 
 msgid "Größen im Vergleich"
 msgstr "Размеры в сравнении"
+
+msgid "Fast geschafft"
+msgstr "Почти готово"

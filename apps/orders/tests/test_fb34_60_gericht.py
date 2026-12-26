@@ -111,3 +111,37 @@ def test_goes_with_takes_other_sections_in_turn():
 def test_other_designs_keep_the_common_form():
     page = _page(_pizza(), bundle="speisekarte")
     assert "lf-" not in page and "data-variant-select" in page
+
+
+def _cart_page(cart, bundle="lieferung"):
+    request = _cart_req(cart)
+    request.tenant = TenantFactory(business_type="restaurant")
+    sitetemplates.apply_bundle(request.tenant, bundle)
+    request.tenant.refresh_from_db()
+    return public_views.cart_view(request).content.decode()
+
+
+def test_checkout_names_the_order_right_above_the_button():
+    dish = _dish("Lasagne", _category("Pasta"), "12.90", images=PHOTO)
+    page = _cart_page({f"{dish.pk}:": 2})
+    assert "Fast geschafft" in page and page.count('data-sf-section="items"') == 1
+    summary = page[page.index('data-sf-section="summary"') :]
+    items, button = summary.index('data-sf-section="items"'), summary.index('form="checkout-form"')
+    assert items < summary.index("25,80") < summary.index("data-grand-total") < button
+    # § 312j: между суммой с налогом и кнопкой — ничего
+    tail = summary[summary.index("data-shipping-note") if "data-shipping-note" in summary else 0 :]
+    assert "lf-" not in tail[: tail.index('form="checkout-form"')].split("data-grand-total")[-1]
+    head = page[: page.index("<main")]
+    assert 'class="lf-cart"' in head and "25,80" in head
+    assert page.count("X-Tk-Bag") == 1  # скрипт корзины один
+
+
+def test_empty_cart_is_not_almost_done():
+    page = _cart_page({})
+    assert "Fast geschafft" not in page
+
+
+def test_checkout_of_other_designs_is_untouched():
+    dish = _dish("Lasagne", _category("Pasta"), "12.90")
+    page = _cart_page({f"{dish.pk}:": 1}, bundle="speisekarte")
+    assert "Fast geschafft" not in page and "lf-" not in page and "X-Tk-Bag" not in page

@@ -3078,6 +3078,9 @@ html:not(.dark) [data-sf-layout="speisekarte"][data-stu-page="home"] { backgroun
   --lf-line: rgb(243 244 246 / 0.55);
   --lf-shadow: none;
 }
+.dark [data-sf-layout="lieferung"] { --sf-card-bg: #111827; }
+.dark [data-sf-layout="lieferung"] .sf-card { background-color: var(--lf-paper) !important; }
+.dark [data-sf-layout="lieferung"] footer[data-sf-section="footer"] * { border-color: rgb(243 244 246 / 0.16) !important; }
 html:not(.dark) [data-sf-layout="lieferung"][data-stu-page="home"] header[data-sf-section="header"] { background: var(--lf-sky); border-color: transparent; }
 .lf-start { position: relative; left: 50%; width: 100vw; margin: -1.5rem 0 3.5rem -50vw; background: var(--lf-sky); color: var(--lf-ink); overflow: hidden; }
 .lf-start-in { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2rem; padding-top: 1.75rem; padding-bottom: 2.25rem; }
@@ -3273,6 +3276,47 @@ html:not(.dark) [data-sf-layout="lieferung"][data-stu-page="home"] header[data-s
 @media (min-width: 768px) { .lf-tiles-six { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (min-width: 1024px) { .lf-tiles.lf-tiles-six { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
 @media (forced-colors: active) { .lf-pick input:checked + span { outline: 2px solid CanvasText; outline-offset: -2px; } }
+/* шапка, касса, панель меню, подвал (FB-34.60.7b) */
+.lf-cart { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 46px; padding: 0 1rem; border-radius: 14px; background: #ffd95a; color: #23283f; font-weight: 700; white-space: nowrap; }
+.lf-cart:hover { background: #ffcf33; }
+.lf-cart [hidden], .lf-cart .hidden { display: none; }
+[data-sf-layout="lieferung"] header [data-nav-cta] { background: var(--lf-sky) !important; color: var(--lf-ink) !important; border-radius: 14px; min-height: 46px; }
+[data-sf-layout="lieferung"] header #sf-menu-open { border-radius: 14px; }
+html:not(.dark) [data-sf-layout="lieferung"][data-stu-page="cart"] { background-color: var(--lf-sky); }
+[data-sf-layout="lieferung"][data-stu-page="cart"] main .sf-card { border-radius: 26px !important; box-shadow: var(--lf-shadow) !important; }
+[data-sf-layout="lieferung"] #checkout-form { padding: 1.25rem; }
+[data-sf-layout="lieferung"] #checkout-form :is(input:not([type="radio"], [type="checkbox"], [type="hidden"]), select, textarea) { min-height: 54px; padding: .625rem 1rem; border: 1.5px solid var(--lf-line); border-radius: 14px; font-size: 1.0625rem; }
+[data-sf-layout="lieferung"] #checkout-form :is(input, select, textarea):focus-visible { outline: 2px solid var(--lf-ink); outline-offset: 2px; }
+[data-sf-layout="lieferung"] #checkout-form :is(legend, h2) { font-family: var(--font-head, inherit); font-weight: var(--fw-head, 700); font-size: 1.5rem; line-height: 1.15; margin-bottom: .75rem; }
+[data-sf-layout="lieferung"] #checkout-form label { font-size: 1rem; }
+[data-sf-layout="lieferung"] #checkout-form .sf-seg { min-height: 56px; border-radius: 16px; border-color: transparent; background: var(--lf-sky); font-weight: 600; }
+[data-sf-layout="lieferung"] #checkout-form .sf-seg:has(input:checked) { background: var(--lf-paper); color: var(--lf-red); box-shadow: inset 0 0 0 2px var(--accent, #c8291d); }
+[data-sf-layout="lieferung"] button[form="checkout-form"] { min-height: 60px; border-radius: 16px; font-size: 1.125rem; color: var(--accent-ink, #fff); }
+[data-sf-layout="lieferung"] [data-sf-section="summary"] input[name="code"] { min-height: 48px; border-radius: 14px; border-color: var(--lf-line); }
+.lf-pay-lines { display: grid; gap: 1rem; margin-bottom: 1rem; }
+.lf-pay-lines > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .25rem .875rem; align-items: start; overflow-wrap: anywhere; }
+.lf-pay-lines > li:has(.lf-pay-photo) { grid-template-columns: 56px minmax(0, 1fr) auto; }
+.lf-pay-photo { width: 56px; height: 56px; border-radius: 14px; object-fit: cover; }
+.lf-pay-act { display: flex; align-items: center; gap: .25rem; font-weight: 700; }
+.lf-x { display: inline-flex; align-items: center; justify-content: center; min-width: 36px; min-height: 36px; border-radius: 10px; color: var(--lf-muted); }
+.lf-x:hover { background: var(--lf-sky); color: var(--lf-ink); }
+.lf-x:focus-visible { outline: 2px solid var(--lf-ink); outline-offset: 2px; }
+[data-sf-layout="lieferung"] footer[data-sf-section="footer"] { background: var(--lf-sky); border-color: transparent; }
+[data-sf-layout="lieferung"] footer[data-sf-section="footer"] [data-sf-footer-inner] { padding-top: 2.5rem; padding-bottom: 2rem; }
+[data-sf-layout="lieferung"] footer[data-sf-section="footer"] :is(a, p, span, summary, li, div) { color: var(--lf-ink) !important; }
+[data-sf-layout="lieferung"] footer[data-sf-section="footer"] * { border-color: rgb(35 40 63 / 0.14); }
+[data-sf-layout="lieferung"][data-stu-page="cart"] footer[data-sf-section="footer"] { background: var(--lf-paper); }
+[data-sf-layout="lieferung"] #sf-menu [data-sf-menu-row-link] .font-semibold { font-family: var(--font-head); font-weight: var(--fw-head, 700); font-size: 1.5rem; line-height: 1.15; }
+[data-sf-layout="lieferung"] #sf-menu [data-sf-menu-row-link] { border-radius: 18px; }
+[data-sf-layout="lieferung"] #sf-menu [data-sf-menu-row-link]:is([data-on], [aria-current]) { background: var(--lf-sky); color: var(--lf-red); }
+[data-sf-layout="lieferung"] #sf-menu [data-sf-menu-pane] { background: var(--lf-sky); }
+[data-sf-layout="lieferung"] #sf-menu [data-sf-menu-pane] > p:first-child { font-family: var(--font-head); font-weight: var(--fw-head, 700); }
+[data-sf-layout="lieferung"] #sf-menu [data-sf-menu-pane] > a { border-radius: 16px; min-height: 54px; }
+@media (min-width: 640px) { [data-sf-layout="lieferung"] #checkout-form { padding: 2rem; } }
+@media (min-width: 768px) {
+  [data-sf-layout="lieferung"] #sf-menu [data-sf-menu-pane] li img { aspect-ratio: 1; border-radius: 50%; }
+  [data-sf-layout="lieferung"] #sf-menu [data-sf-menu-pane] li:has(img) span { justify-content: center; text-align: center; }
+}
 [class^="lf-"] a:focus-visible, .lf-btn:focus-visible, .lf-link:focus-visible, .lf-plus:focus-visible { outline: 2px solid var(--lf-ink); outline-offset: 2px; }
 @media (forced-colors: active) { .lf-seg input:checked + span { outline: 2px solid CanvasText; outline-offset: -2px; } .lf-btn, .lf-plus { border: 1px solid ButtonText; } }
 

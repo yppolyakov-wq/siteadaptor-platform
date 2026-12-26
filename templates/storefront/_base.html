@@ -885,6 +885,6 @@
   }, true);
 })();
 </script>
-{% endif %}{% endif %}{% if storefront_look == 'theke' and storefront_orders_enabled %}{% include "storefront/theke/_script.html" %}{% endif %}
+{% endif %}{% endif %}{% if storefront_look == 'theke' and storefront_orders_enabled %}{% include "storefront/theke/_script.html" %}{% elif storefront_layout == 'lieferung' and storefront_orders_enabled %}{% include "storefront/theke/_script.html" with bag_look="lieferung" %}{% endif %}
 </body>
 </html>

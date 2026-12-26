@@ -42913,3 +42913,6 @@ msgstr "Hangi boy?"
 
 msgid "Größen im Vergleich"
 msgstr "Boyların karşılaştırması"
+
+msgid "Fast geschafft"
+msgstr "Neredeyse tamam"

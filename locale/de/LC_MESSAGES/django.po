@@ -42853,3 +42853,6 @@ msgstr "Welche Größe?"
 
 msgid "Größen im Vergleich"
 msgstr "Größen im Vergleich"
+
+msgid "Fast geschafft"
+msgstr "Fast geschafft"

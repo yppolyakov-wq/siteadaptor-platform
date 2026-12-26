@@ -3,10 +3,10 @@
 {% block title %}{% trans "Your order" %} — {{ request.tenant.name }}{% endblock %}
 
 {% block content %}
-{% if theke and tk_slots %}<h1 class="tk-h1 mb-6"><span data-edit="cart_title">{% if cart_title %}{{ cart_title }}{% else %}{% trans "Wann kommen Sie?" %}{% endif %}</span></h1>{% else %}<div class="flex items-center justify-between mb-4">
+{% if theke and tk_slots %}<h1 class="tk-h1 mb-6"><span data-edit="cart_title">{% if cart_title %}{{ cart_title }}{% else %}{% trans "Wann kommen Sie?" %}{% endif %}</span></h1>{% else %}{% if storefront_layout == "lieferung" and rows or storefront_layout == "lieferung" and combo_rows %}<div class="mb-6"><h1 class="lf-title-2"><span data-edit="cart_title">{% if cart_title %}{{ cart_title }}{% else %}{% trans "Fast geschafft" %}{% endif %}</span></h1><p class="mt-1">{% trans "Kein Konto nötig." %}</p></div>{% else %}<div class="flex items-center justify-between mb-4">
   <h1 class="text-2xl md:text-3xl font-bold"><span data-edit="cart_title">{% if cart_title %}{{ cart_title }}{% else %}{% trans "Your order" %}{% endif %}</span></h1>
   <a href="{% url 'storefront-products' %}" class="inline-flex min-h-[44px] items-center text-sm font-medium" style="color: var(--accent-text, var(--accent));">+ {% trans "Add more" %}</a>
-</div>{% endif %}
+</div>{% endif %}{% endif %}
 {% if cart_note or is_preview %}<p class="-mt-2 mb-4 text-gray-600 whitespace-pre-line max-w-2xl" data-edit="cart_note">{{ cart_note }}</p>{% endif %}
 
 {% if storefront_table %}
@@ -22,12 +22,12 @@
 {% if storefront_shop_page %}{% include "storefront/katalog/_cart_script.html" %}{% endif %}{% if rows or combo_rows %}
 {% comment %}R4: прогресс-степпер C&C-воронки (Warenkorb → Versand → Bestätigt).
 Комбинированная страница корзина+оформление = шаг 1; подтверждение = шаг 3.{% endcomment %}
-{% if not theke %}{% funnel_steps "order" 1 %}{% endif %}
+{% if not theke and storefront_layout != "lieferung" %}{% funnel_steps "order" 1 %}{% endif %}
 {% if cart_parts.top %}{% page_blocks "cart" cart_parts.top %}{% endif %}
 <div class="lg:grid lg:grid-cols-3 lg:gap-6 lg:items-start"{% if theke %} data-tk-cart{% endif %}>
   {# Левая колонка: позиции + форма оформления #}
   <div class="lg:col-span-2 space-y-4">
-{% if not theke %}    <div class="sf-card bg-white rounded-2xl shadow-sm divide-y divide-gray-100" data-sf-section="items"{% if storefront_shop_page %} role="list"{% endif %}>
+{% if not theke and storefront_layout != "lieferung" %}    <div class="sf-card bg-white rounded-2xl shadow-sm divide-y divide-gray-100" data-sf-section="items"{% if storefront_shop_page %} role="list"{% endif %}>
       {% for r in rows %}{% if storefront_shop_page %}{% include "storefront/katalog/_cart_row.html" %}{% else %}
         <div class="flex items-center justify-between gap-3 px-4 py-2.5">
           <div class="min-w-0">
@@ -121,7 +121,7 @@
   {# Правая колонка: липкая сводка заказа + промокод + CTA #}
   <aside class="mt-4 lg:mt-0 lg:sticky lg:top-24" data-sf-section="summary">
     <div class="sf-card bg-white rounded-2xl shadow-sm p-5 space-y-4">
-{% if theke %}{% include "storefront/theke/_checkout_bag.html" %}{% endif %}      {# промокод #}
+{% if theke %}{% include "storefront/theke/_checkout_bag.html" %}{% elif storefront_layout == "lieferung" %}{% include "storefront/lieferung/_checkout_bag.html" %}{% endif %}      {# промокод #}
       {% if promo_code and discount %}
         <form method="post" action="{% url 'storefront-cart-code-remove' %}" class="flex items-center justify-between gap-3 text-sm">
           {% csrf_token %}
