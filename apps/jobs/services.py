@@ -12,6 +12,7 @@ from decimal import Decimal
 
 from django.db import transaction
 
+from apps.core.sale_locks import lock_for_sale
 from apps.promotions.models import Customer
 
 from .models import Job, JobLine
@@ -182,6 +183,12 @@ def set_lines(job, lines, *, vat_rate=None, small_business=False) -> Job:
     return job
 
 
+def lock_lines(job) -> None:
+    """Товары сметы под блокировкой, в порядке продажи. Кто принимает смету с промокодом, зовёт
+    раньше кода (34-CR): код везде берут последним, после товаров."""
+    lock_for_sale(targets=job.lines.values_list("product_id", "variant_id"))
+
+
 def commit_stock(job) -> None:
     """G11/VF-13: списать остаток за расходники сметы (Teile) — один раз.
 
@@ -203,13 +210,15 @@ def commit_stock(job) -> None:
         locked = Job.objects.select_for_update().get(pk=job.pk)
         if locked.stock_committed:
             return
-        for line in locked.lines.all():
+        lines = list(locked.lines.all())
+        lock_lines(locked)
+        for line in lines:
             if line.variant_id:
-                row = ProductVariant.objects.select_for_update().get(pk=line.variant_id)
+                row = ProductVariant.objects.select_for_update(no_key=True).get(pk=line.variant_id)
                 prod, var = row.product, row
             elif line.product_id:
                 # all_objects: списываем и со снятого с витрины (soft-deleted) товара.
-                row = Product.all_objects.select_for_update().get(pk=line.product_id)
+                row = Product.all_objects.select_for_update(no_key=True).get(pk=line.product_id)
                 prod, var = row, None
             else:
                 continue  # свободная строка (Arbeit) — склад не трогаем
@@ -240,6 +249,13 @@ def commit_stock(job) -> None:
     job.stock_committed = True
 
 
+def _reserve_movements(job):
+    """Списания резерва сметы по леджеру — по ним идёт возврат."""
+    from apps.inventory.models import StockMovement
+
+    return StockMovement.objects.filter(source="job", kind="commit", note=job.reference_code)
+
+
 def release_stock(job) -> None:
     """VF-13: вернуть зарезервированное по смете при отмене (Storno/Abgelehnt).
 
@@ -255,16 +271,14 @@ def release_stock(job) -> None:
     from django.db.models import F
 
     from apps.catalog.models import Product, ProductVariant
-    from apps.inventory.models import StockMovement
     from apps.inventory.services import record_movement, restore_fefo
 
     with transaction.atomic():
         locked = Job.objects.select_for_update().get(pk=job.pk)
         if not locked.stock_committed:
             return
-        movements = StockMovement.objects.filter(
-            source="job", kind="commit", note=locked.reference_code
-        )
+        movements = list(_reserve_movements(locked))
+        lock_for_sale(targets=[(mv.product_id, mv.variant_id) for mv in movements])
         for mv in movements:
             qty = -mv.delta
             if qty <= 0:
@@ -303,10 +317,17 @@ def _resync_reserved_stock(job) -> None:
     """
     from apps.core import status_registry
 
-    desc = status_registry.resolve("job", job.status)
-    if desc is None or desc.role != "active" or not job.stock_committed:
-        return
     with transaction.atomic():
+        # 34d2: возврат старого и списание нового берут разные товары — сначала сделка, потом
+        # все её товары разом, в общем порядке с продажей
+        locked = Job.objects.select_for_update().get(pk=job.pk)
+        # 34-CR: решает строка базы — смету могли отменить, пока страница была открыта
+        desc = status_registry.resolve("job", locked.status)
+        if desc is None or desc.role != "active" or not locked.stock_committed:
+            return
+        moved = _reserve_movements(locked).values_list("product_id", "variant_id")
+        lines = locked.lines.values_list("product_id", "variant_id")
+        lock_for_sale(targets=[*moved, *lines])
         release_stock(job)
         commit_stock(job)
 

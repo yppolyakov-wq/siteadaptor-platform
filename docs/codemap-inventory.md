@@ -93,13 +93,13 @@
 счётчик сами и рядом пишут леджер):
 
 1. `apps/inventory/services.py::apply_manual_movement` — рука, закупка, производство, списание партии.
-2. `apps/orders/services.py::_reserve_stock` (списание при создании заказа; леджер пишет `create_order` позже в той же atomic).
+2. `apps/orders/services.py::_reserve_stock` (списание при создании заказа; леджер пишет `create_order` позже в той же atomic). Строки до списания берёт `apps/core/sale_locks.py::lock_for_sale` (34d1).
 3. `apps/orders/state_machine.py::_restore_stock`, `apps/orders/returns.py::_restock`, `apps/orders/editing.py::_move_stock`.
-4. `apps/jobs/services.py::commit_stock` / `apps/jobs/services.py::release_stock` (смета Handwerker).
+4. `apps/jobs/services.py::commit_stock` / `apps/jobs/services.py::release_stock` (смета Handwerker); товары сметы — разом, `lock_for_sale` (34d2).
 5. `apps/promotions/services.py::hold_product_stock` / `apps/promotions/services.py::release_product_stock`.
-6. `apps/core/option_trackers.py::_commit_stock_option` / `apps/core/option_trackers.py::_release_stock_option` (опции брони, проживания, билета).
+6. `apps/core/option_trackers.py::_commit_stock_option` / `apps/core/option_trackers.py::_release_stock_option` (опции брони, проживания, билета); строки до движения — `apps/core/option_trackers.py::lock_options` (34d2).
 7. Каталог напрямую: `apps/catalog/forms.py::ProductForm`, вьюхи вариантов `apps/catalog/views.py::variant_add`, `apps/catalog/views.py::variant_generate`, `apps/catalog/views.py::variant_update`, слияние `apps/catalog/merge.py::merge_products`, ИИ-создание `apps/catalog/writers.py::after_product_created` — каждый после записи зовёт `log_catalog_change`.
-8. **Импорт — мимо леджера:** `apps/imports/processors/product.py::ProductProcessor`, `apps/imports/processors/product.py::ProductVariantProcessor`, `apps/imports/cscart.py::_save_product`, `apps/imports/cscart.py::_save_variants` пишут счётчик и `log_catalog_change` не зовут (в `apps/imports/` нет ни одного импорта из inventory).
+8. **Импорт — мимо леджера:** `apps/imports/processors/product.py::ProductProcessor`, `apps/imports/processors/product.py::ProductVariantProcessor`, `apps/imports/cscart.py::_save_product`, `apps/imports/cscart.py::_save_variants` пишут счётчик и `log_catalog_change` не зовут (в `apps/imports/` нет ни одного импорта из inventory). Число остатка у мастера читает `apps/imports/processors/base.py::parse_count` (34e): непонятное — ошибка строки, остаток прежний.
 9. Демо-киты `apps/tenants/demo_kits.py`.
 
 **Второй писатель `StockMovement`:** `apps/inventory/locations.py::transfer` создаёт пару движений
@@ -191,6 +191,14 @@
 
 - `apps/tenants/siteconfig.py::RUECKRUF_BLOCK` и `RUECKRUF_HOST`, `RUECKRUF_DEFAULT_ID`, `HOME_BANNED_BLOCKS`, `rueckruf_default_row`, `rueckruf_visible_row`, `PROMO_STRIP_KEYS`, `PROMO_STRIP_DEFAULT_ORDER`, `promo_strip_row`, `GALLERY_PHOTO_COUNTS`, `gallery_view_settings`, `LAYOUT_GAPS`, `LAYOUT_GAP_LABELS`, `CARD_COLUMN_HOSTS`, `EVENT_DATES_VIEW_KEY`, `EVENT_DATES_VIEWS`, `EVENT_DATES_VIEW_LABELS` — описано в карте `docs/codemap-storefront.md` (раздел «Стопка 21»).
 
+### Стопка 34 (FB-33): новые имена (map_drift при закрытии стопки)
+
+- `apps/core/sale_locks.py::lock_for_sale, update_in_order` — порядок «акции → товары → варианты»; массовый `UPDATE` товаров в нём же.
+- `apps/core/option_trackers.py::lock_options, lock_sold, change_options` — складские опции: захват, возврат нескольких сделок разом, правка состава из кабинета.
+- `apps/imports/processors/base.py::parse_count, parse_flag, parse_moment, cell_text, MAX_COUNT, MAX_SMALL_COUNT` — разбор ячейки; `apps/imports/processors/base.py::cell_errors, count_errors, amount_errors, flag_errors, moment_errors, length_errors` — ошибки строки; `apps/imports/processors/base.py::i18n_lags` — перевод отстал.
+- `apps/imports/tasks.py::PREVIEW_MARK, PREVIEW_FAILED, RUN_FAILED, I18N_LAGGED` — метка сопоставления, коды сбоя, пометка строки; `apps/imports/views.py::STARTED` — статусы, где превью уже не ждут.
+- `apps/imports/xlsxutil.py::read_headers, read_rows` — имя колонки в обоих одно и то же (заголовок-дата, 34-Z): по нему хранится сопоставление.
+
 ## 7. Замки и эталоны
 
 | Что стережёт | Файл |
@@ -206,7 +214,7 @@
 | Экраны кабинета, форма «Buchen», настройки | `apps/inventory/tests/test_stock_cabinet.py`, `apps/inventory/tests/test_d6_stock_book.py`, `apps/core/tests/test_d6_hotfixes.py` |
 | Bestellvorschläge | `apps/inventory/tests/test_reorder.py` |
 | Сделки ↔ склад | `apps/orders/tests/test_stock.py`, `apps/orders/tests/test_order_editing.py`, `apps/orders/tests/test_wr8_returns.py`, `apps/jobs/tests/test_stock_reserve.py`, `apps/promotions/tests/test_reservation_stock.py`, `apps/core/tests/test_option_trackers.py` |
-| Импорт | `apps/imports/tests/test_processor.py`, `apps/imports/tests/test_variant_processor.py`, `apps/imports/tests/test_cscart.py` |
+| Импорт | `apps/imports/tests/test_processor.py`, `apps/imports/tests/test_variant_processor.py`, `apps/imports/tests/test_fb33_s34e_counts.py`, `apps/imports/tests/test_cscart.py` |
 | Права маршрутов и навигация | `apps/core/tests/test_x0_x7_locks.py` (реестры экранов), сам реестр — `apps/core/view_perms.py` |
 | Эта карта | `apps/core/tests/test_area_maps.py` |
 

@@ -13,7 +13,7 @@ from django.conf import settings
 from django.db.models import Count, Sum
 from django.utils import timezone
 
-_STATUSES = ("trial", "active", "trial_expired", "past_due", "suspended")
+_STATUSES = ("trial", "active", "trial_expired", "past_due", "canceled", "suspended")
 
 
 def platform_metrics() -> dict:

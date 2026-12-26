@@ -46,9 +46,11 @@ def confirm_all(schema: str) -> int:
     from apps.aggregator.tasks import reconcile_city_catalog
     from apps.booking.models import Service
     from apps.catalog.models import Product
+    from apps.core.sale_locks import update_in_order
 
     now = timezone.now()
-    n = Product.objects.filter(is_active=True, hide_in_city=False).update(confirmed_at=now)
+    shown = Product.objects.filter(is_active=True, hide_in_city=False)
+    n = update_in_order(shown, confirmed_at=now)
     n += Service.objects.filter(is_active=True, hide_in_city=False).update(confirmed_at=now)
     stamp_key = int(now.timestamp()) // 60  # ревью: одна реконсиляция в минуту на схему
     transaction.on_commit(

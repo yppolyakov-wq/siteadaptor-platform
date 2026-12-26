@@ -25,7 +25,7 @@
 Запуск (сервер стенда уже работает, демо засеяны):
 
     python manage.py runserver 0.0.0.0:8000 --settings=config.settings.stand
-    uv run --with playwright==1.55.0 python scripts/golden_paths.py
+    uv run --with playwright python scripts/golden_paths.py
 
 Хосты демо (`*.siteadaptor.de`) направляются на локальный сервер правилом
 резолвера Chromium — без правки /etc/hosts. Сценарий НЕ входит в CI (там нет
@@ -43,7 +43,7 @@ from datetime import date, timedelta
 
 from playwright.sync_api import sync_playwright
 
-CHROME = "/opt/pw-browsers/chromium-1194/chrome-linux/chrome"
+CHROME = "/opt/pw-browsers/chromium"  # путь без номера версии, как в `standlib`
 BASE = "siteadaptor.de"
 
 
@@ -411,11 +411,11 @@ def gp7_gastro(run, ctx, port):
     page = ctx.new_page()
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
-    host = f"http://restaurant.{BASE}:{port}"
+    host = f"http://restaurant-demo.{BASE}:{port}"
     resp = page.goto(f"{host}/termin/")
     run.check(resp and resp.ok, "/termin/ открывается")
     _page_health(run, page, errors, "/termin/")
-    if not re.search(r"/termin/[0-9a-f-]{36}/", page.url):
+    if not re.search(r"/termin/(tisch|[0-9a-f-]{36})/", page.url):
         hrefs = page.locator("a[href*='/termin/']").evaluate_all(
             "els => els.map(e => e.getAttribute('href'))"
         )
@@ -445,7 +445,8 @@ def gp7_gastro(run, ctx, port):
     page.wait_for_load_state()
     tag = uuid.uuid4().hex[:6]
     page.locator("input[name='name']").first.fill(f"GP Gast {tag}")
-    page.locator("input[name='party_size']").first.fill("2")
+    if page.locator("input[name='party_size']").first.is_visible():  # «Tisch»: гости выбраны выше
+        page.locator("input[name='party_size']").first.fill("2")
     page.locator("input[name='email']").first.fill(f"gp-{tag}@example.com")
     for box in page.locator("input[type='checkbox'][required]").all():
         if box.is_visible():
@@ -456,7 +457,7 @@ def gp7_gastro(run, ctx, port):
     run.check(bool(m), f"подтверждение /t/<code>/ ({page.url})")
     _page_health(run, page, errors, "подтверждение брони стола")
     if m:
-        run.check(_db_has("booking.Booking", m.group(1), "restaurant"), "бронь стола в БД")
+        run.check(_db_has("booking.Booking", m.group(1), "restaurant_demo"), "бронь стола в БД")
 
 
 def main():

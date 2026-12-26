@@ -7,7 +7,11 @@ application_fee=0). Подтверждение оплаты ставит веб�
 quoted→accepted.
 """
 
+import logging
+
 from apps.billing import connect
+
+logger = logging.getLogger(__name__)
 
 
 def deposit_checkout_url(job, tenant, *, success_url: str, cancel_url: str) -> str:
@@ -26,6 +30,17 @@ def deposit_checkout_url(job, tenant, *, success_url: str, cancel_url: str) -> s
         business_type=getattr(tenant, "business_type", ""),
         payment_method_types=getattr(tenant, "stripe_payment_methods", None),
     )
+
+
+def _known_payment(job, intent: str) -> bool:
+    """Платёж уже записан: главный у заявки или строкой дат (`folio.record_job_payment`)."""
+    from apps.core import folio
+
+    if job.payment_state == job.PAYMENT_REFUNDED and not job.stripe_payment_intent:
+        # номер возвращённого платежа не записан — отличить повтор нечем (ревью A-7: тихо)
+        logger.warning("job %s: payment on a refunded job, its own payment is unknown", job.pk)
+        return True
+    return job.stripe_payment_intent == intent or folio.has_payment("job", job, intent)
 
 
 def mark_deposit_paid(*, tenant_schema: str, job_id: str, payment_intent: str = "") -> bool:
@@ -51,7 +66,11 @@ def mark_deposit_paid(*, tenant_schema: str, job_id: str, payment_intent: str = 
             Job.STATUS_CANCELLED,
             Job.STATUS_DECLINED,
         ):
-            return True
+            # 34b2: НОВЫЕ деньги к закрытой заявке не записаны никуда — False: вебхук пишет
+            # ERROR и письмо владельцу. Известный платёж (повтор) — тихо.
+            if job.payment_state not in (Job.PAYMENT_REFUNDED, Job.PAYMENT_PAID):
+                return False
+            return not payment_intent or _known_payment(job, payment_intent)
         fields = []
         if job.payment_state != Job.PAYMENT_PAID:
             from apps.core import folio

@@ -273,7 +273,7 @@ def test_refund_retries_are_bounded(biz, monkeypatch):
     tasks.expire_abandoned_online()
     _event(order, intent="pi_late")
     now = timezone.now()
-    for step in range(1, 40):
+    for step in range(1, 120):  # попытки растянуты за сутки (34b3)
         tasks.retry_late_refunds(now + timedelta(minutes=15 * step))
     assert len(calls) == 1 + tasks.REFUND_RETRY_MAX  # первая попытка + ограниченные повторы
     order.refresh_from_db()

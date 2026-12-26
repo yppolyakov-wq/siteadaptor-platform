@@ -8,6 +8,7 @@
   <h1 class="ui-h1">{% nav_title _("Von der Website importieren") %}</h1>
 </div>
 
+{% include "tenant/_settings_messages.html" %}
 <div class="ui-card p-6 mb-8 max-w-xl">
   <p class="text-sm text-gray-600 mb-4">{% trans "Wir lesen bis zu 20 Seiten Ihrer Website und schlagen Ihnen Artikel, Preise, Öffnungszeiten und Kontaktdaten vor. Nichts wird veröffentlicht, bevor Sie es geprüft haben." %}</p>
   <form method="post" class="space-y-4">

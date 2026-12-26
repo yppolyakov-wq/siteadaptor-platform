@@ -28,6 +28,24 @@
   - импорт: нет колонки — поле прежнее (пустая ячейка стирает); перевод, отставший от нового немецкого текста, — оставить, но предупредить;
   - вебхук Stripe — отметка «обработано» после успеха и вопрос к Stripe перед записью, первым в стопке 34;
   - короткий CI для правок только в документах — **согласен 2026-12-23**; полный прогон для кода и перед `main` остаётся (стопка 34).
+- **Владелец, 2026-12-24 (план стопки 34 §8, передал диспетчер №18.1):**
+  - оплаченные дни продвижения стоят на паузе всегда, пока предложения нет в портале (блокировка, снял сам, акция закончилась); скрыто модератором — дни идут; на другое предложение не переносятся;
+  - запись об оплаченных днях удаляется вместе с бизнесом;
+  - бизнес «оплачен», срок прошёл, у Stripe подписки нет — только сообщить владельцу платформы списком, статус не менять (34b, `apps/billing/tasks.py::check_paid_businesses`).
+- **Владелец, 2026-12-25 (передал диспетчер №18.1), срез 34b3:**
+  - неоплаченное продление подписки — отсрочка 14 дней ОТ ДНЯ НЕОПЛАТЫ (начало неоплаченного периода), а не от конца нового; пробный период — прежние 7 дней. Две настройки: `BILLING_UNPAID_GRACE_DAYS` и
+    `BILLING_GRACE_DAYS` (только пробный);
+  - никого не закрывать в первый же день без предупреждения: узнали о неоплате поздно — до закрытия не меньше 7 дней; уже просроченных пересчитывает суточный проход, только по ответу Stripe;
+  - возврат, прерванный посреди обычной отмены, доводится сам, общим механизмом 34b2.
+- **Владелец, 2026-12-25 (передал диспетчер №18.1), срез 34b4:**
+  - оплата подписки не прошла → наше письмо сразу и ещё одно за 3 дня до закрытия, в кабинете — плашка с датой закрытия и кнопкой оплаты; на языке владельца бизнеса;
+  - бизнес сам отменил подписку → сайт открыт 7 дней после оплаченного срока; при неоплате — прежние 14 дней от дня неоплаты и не меньше 7 дней предупреждения.
+- **Владелец, 2026-12-25 (передал диспетчер №18.1), 34-BR:**
+  - за неоплату не закрывать, пока письмо с датой закрытия не принято почтой (`Notification.sent_at`), и ещё не меньше 3 дней после; сдвигается и дата на плашке. Не ушло или нет адреса — бизнес открыт, владелец
+    платформы узнаёт один раз на случай. Сам отменил — без писем, 7 дней;
+  - листинги портала без бизнеса пока только перечислить; удалять — отдельным решением.
+- **Ждёт ответа владельца (34-AR, 34-BR; спросить при своде стопки 34):** пробный срок истёк, Stripe подтверждает оплату, а событие потеряно — открывать кабинет по кнопке «Jetzt bezahlen»? Рекомендация — да.
+  Сейчас нет: бизнес не закрывается, но кабинет остаётся только для чтения, пока не придёт событие.
 
 ### Решения владельца по процессу (2026-12-18, анализ стопки 29 T-69.1, «по рекомендации на все пять»)
 - **Потолок рабочей сессии 180 → 200 тыс., мягкий порог 150 тыс.** (однократное напоминание «запушь сделанное»), над
@@ -474,6 +492,28 @@ FB-33 стопка 23 (ответы владельца 2026-12-09, план `doc
     `total_run_count` ≥ 1 — уборка уже отработала: сверить не только баннеры, но и фото событий, туров, блога, коллекций.
   - **Включить** — только после деплоя 32c и 32d, когда их вернут; порядок запишет та стопка (заготовка — план стопки 32, §2, волна D).
     Считать сирот можно и сейчас, без удаления: `python manage.py cleanup_cblock_orphans --dry-run`.
+- **FB-33 стопка 34 — выкат** (полный порядок — передача §61): `git pull origin main && ./scripts/deploy.sh single`. Миграция `billing/0002` — только public, только добавляет две таблицы, идёт сама в `deploy.sh`; шага данных нет:
+  прежние сроки продвижения переходят в таблицы при первом обращении. Из-за стопки 34 `sync_aggregator`, `rebuild_search_index` и пересев демо **не нужны** (листинг, поиск и демо-киты она не меняла). Если тем же выкатом впервые приходят
+  миграции FB-34 (`catalog/0050`–`0053`, `orders/0032`–`0035`) — три команды из `CLAUDE.md` §3 один раз, из-за FB-34. Открытые до выката страницы листингов в админке — перезагрузить.
+- **Стопка 34 — посмотреть после выката (только чтение, ничего не меняют):**
+  - листинги портала, чьего бизнеса больше нет (последняя строка — итог; удалять ли — решает владелец):
+    `docker compose --env-file .env.prod -f docker-compose.prod.yml --profile single exec -T web python manage.py orphan_listings`
+  - «оплачен, но закрыт» (открывает владелец, по каждому):
+    `docker compose --env-file .env.prod -f docker-compose.prod.yml --profile single exec -T web python manage.py shell -c 'from apps.tenants.models import Tenant; rows = Tenant.objects.filter(subscription_status="active", is_active=False); [print(t.schema_name, t.name, t.subscription_ends_at, "Stripe" if t.stripe_customer_id else "без Stripe", sep=" | ") for t in rows]; print("Итого:", len(rows))'`
+- **⚠️ Откат кода со стопки 34 опасен:** прежний код не знает статуса `canceled` — оплата такого бизнеса даст 500 вебхуку, проход его не закроет; а у «просрочен» прежняя отсрочка — 7 дней вместо 14 и без письма: первая же ночь закрыла бы тех, у кого
+  их прошло больше семи. Порядок:
+  1. остановить фоновые задачи: `docker compose --env-file .env.prod -f docker-compose.prod.yml --profile single stop beat worker`;
+  2. посмотреть список: `docker compose --env-file .env.prod -f docker-compose.prod.yml --profile single exec -T web python manage.py shell -c 'from apps.tenants.models import Tenant; rows = Tenant.objects.filter(subscription_status__in=["canceled", "past_due"]); [print(t.schema_name, t.name, t.subscription_status, t.subscription_ends_at, sep=" | ") for t in rows]; print("Итого:", len(rows))'`
+  3. перевести всех в «просрочен», отсчёт — не раньше сегодняшнего дня (у каждого минимум 7 дней): `docker compose --env-file .env.prod -f docker-compose.prod.yml --profile single exec -T web python manage.py shell -c 'from django.db.models.functions import Greatest, Now; from apps.tenants.models import Tenant; print("Изменено:", Tenant.objects.filter(subscription_status__in=["canceled", "past_due"]).update(subscription_status="past_due", subscription_ends_at=Greatest("subscription_ends_at", Now())))'`
+  4. выкатить прежний код; сразу после — шаг 2 ещё раз: `canceled` в списке быть не должно (мог появиться, пока шла сборка), появился — повторить шаг 3.
+  Миграцию `billing/0002` не откатывать: сотрёт учёт платежей и дни на паузе. Бизнес со строками `billing_featuredterm`/`billing_featuredpayment` прежний код не удалит (`IntegrityError`). Стопка снова выкачена — статус и дату вернёт ответ Stripe.
+  Возвраты, прерванные в миг отката (`DealPayment.source` с «~» или `late`), прежний код сам не доведёт — сверить в Stripe.
+- **⚠️ Stripe до живых платежей (стопка 34; подробно — `docs/billing-stripe-setup.md`):**
+  - Settings → Checkout and Payment Links → «Limit customers to one subscription» — включить (нужна включённая ссылка входа в портал): иначе две вкладки оплаты дают две подписки (ERROR «pays 2 subscriptions»);
+  - при переходе на live очистить тестовые `cus_…` у бизнесов (`Tenant.stripe_customer_id`): живой ключ их не знает, оплата подписки и продвижения откажет;
+  - события платформенного адреса `/stripe/webhook/`: `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `invoice.payment_failed`, `customer.subscription.created` (**новое**),
+    `customer.subscription.updated`, `customer.subscription.deleted`; адреса Connect: те же три `checkout.session.*` и `account.updated`;
+  - ключу `sk_…` нужно право читать подписки; «Send emails when card payments fail» оставить выключенным — о неоплате пишем мы.
 - **После деплоя стопки 33** (без миграций): `git pull origin main && ./scripts/deploy.sh single`, других команд нет. Открытые до выката страницы товара, акции и бизнеса в админке — перезагрузить.
   Уборка `cblock/` остаётся выключенной.
 - **После деплоя стопки 32** (без миграций): `git pull origin main && ./scripts/deploy.sh single`, затем отчёт об испорченных немецких текстах событий и туров —
@@ -717,6 +757,9 @@ FB-33 стопка 20 (после выката, 2026-12-05):
 - `apps/core/modules.py` — реестр модулей (REGISTRY, recommended_for). (`apps/tenants/modules.py` — нет в коде.)
 - apps/core/money.py — `parse_amount`, один разбор сумм во всех формах кабинета (D6.0b).
 - `apps/core/money.py` — разбор сумм из форм (`MoneyField`).
+- `apps/imports/processors/base.py::parse_count`, `count_errors`, `cell_text` (34e) — целые числа и текст ячейки в импорте CSV и Excel: непонятное число — ошибка строки в превью. Там же `i18n_lags` — перевод отстал от нового немецкого текста.
+- `apps/core/money.py::parse_cell_amount` (34g) — сумма из ячейки файла (импорт, прайс-лист, `update_prices`) поверх `parse_money`: «1.200» — ошибка, число Excel — всегда число. Рядом с `parse_count` — `parse_flag` (да/нет), `parse_moment` (дата), `length_errors`.
+- `apps/imports/tasks.py::PREVIEW_MARK` (34g) — метка сопоставления колонок: по ней ключи задач превью и запуска; обогнанное превью не пишет. `ImportJob.error_summary` — только код, подробности сбоя — в журнале.
 - `apps/core/money_contract.py` — одно чтение денег сделки (итог, оплачено, возвращено, ждём, проведено), карты состояний оплаты, `settle_payment`.
 - apps/core/nav_registry.py — единый реестр навигации кабинета (сайдбар, подпункты `sidebar_children`, палитра, подсветка, EXPECTED_UNLISTED-инвариант в apps/core/tests/test_x0_x7_locks.py).
 - `apps/core/nav_registry.py` — единый реестр навигации; `HUB_TABS` в `apps/core/templatetags/cabinet.py` — производная. (`apps/tenants/cabinet.py` — нет в коде.)
@@ -893,7 +936,14 @@ FB-33 стопка 20 (после выката, 2026-12-05):
 ### apps/catalog
 - `apps/core/form_fields.py::SharedFieldsMixin` (33h, 33h2) — форма с полем, которое кроме владельца пишут продажи: `SHARED_FIELDS`, отметки `opened_marks` в шаблоне, `keep_fresh` в `clean` под блокировкой
   строки. Новое такое поле — сюда, не своей сверкой; правило — `resolve_shared`.
+- `apps/core/sale_locks.py::lock_for_sale` (34d1) — общий порядок блокировок при продаже: акции с лимитом → товары → варианты, по ключу, `FOR NO KEY UPDATE`; партии — под строкой своего
+  товара. Путь, который двигает лимит и остаток или несколько товаров, зовёт его до первого списания; своих `select_for_update()` по этим строкам без `no_key=True` не заводить.
+- `apps/core/option_trackers.py::lock_options` (34d2) — то же для складских опций записи, номера, билета. Вокруг товаров порядок: номер (`stays.services.lock_units`) → акции → опции → товары → варианты → партии →
+  промокод (`spend_voucher`, `unredeem_voucher`): в отменах промокод возвращать после склада.
+- `apps/core/sale_locks.py::update_in_order` (34-CR) — массовый `UPDATE` товаров; импорт запирает пачку сам: `rows_to_lock` процессора → `imports/tasks.py::_lock_batch`. Правка допов записи и билета —
+  `option_trackers.change_options`; товары сметы до промокода — `jobs/services.py::lock_lines`.
 - `apps/billing/state_machine.py::lock_tenant` (33d3) — строка бизнеса под блокировкой (`no_key`) и свежие поля; любое решение об оплате — после неё. Порядок блокировок: `Tenant` → листинг.
+- `apps/billing/subscription_sync.py::sync` (34b) — единственное место, которое решает статус подписки по Stripe (вебхук и суточный проход); тело события — только «о ком спросить». Замок: общий на платформу → `Tenant`. `SyncRetry` — ничего не записано, вебхук отвечает 503.
 - `apps/catalog/images.py::delete_stored_image` (33f, 2026-12-24) — ЕДИНСТВЕННОЕ удаление файла фото вместе со строкой «Medien»; под блокировкой строки — через `delete_after_commit`.
   Занят ли файл, решает `apps/core/media_registry.py::is_path_used`; занят или ошибка — файл цел. Товар в корзине фото держит. Модель-журнал с адресом фото — в `NOT_LIVE` с причиной.
 
@@ -935,6 +985,7 @@ FB-33 стопка 20 (после выката, 2026-12-05):
   факты у кнопки, набор и «Heute abholen» — теги `siteui.py::buy_facts, combo_with` (FB-34 D8)
 - `apps/collections/scene.py` (`build`, `save_points`, `change_photos`) — фото подборки с точками на товарах: показ и единственная запись точек (FB-34 D5)
 - `apps/promotions/promo_types.py` — реестр типов акций: свои рубрики + встроенные `sys:*`, один параметр `?gruppe=` (PT-1).
+- `apps/promotions/telegram_promo.py::submit_token, claim_submit, sent_before` (34f) — повтор веб-формы быстрой акции; замок общий с черновиком Telegram (`claim`, `note_attempt`, `settle`), срок памяти — `_keep_for`.
 - `apps/promotions/quick.py` (`publish_built`) — публикация акции одной формой (веб-ассистент, Telegram, быстрый старт).
 - `apps/promotions/quick.py` — ассистент «Schnell-Aktion», та же форма для `/aktion-starten/` (T-8.4/8.5).
 - `apps/promotions/response.py` — одна точка истины отклика акции (booking/buy/reserve/inquire/show) (T-8.2).
@@ -1036,6 +1087,11 @@ FB-33 стопка 20 (после выката, 2026-12-05):
 
 ### apps/billing
 
+- `apps/billing/featured_terms.py::pay, set_until, lock, drop, show, move, forget, pause_lost` (34c1, 34c2) — единственный писатель `FeaturedPayment`, `FeaturedTerm` и `AggregatorListing.featured_until` / `featured_payment_ref` (замок по исходникам); блокировки — `Tenant` → срок → листинг. **Удалять листинги — только `drop(выборка)`** (дни на паузу; замок по исходникам), создавать — `_upsert_listing` через `show` (закрытому бизнесу листинга и срока нет), смена ключа — `move`, удаление бизнеса — `forget` (сигнал `pre_delete`), показ паузы — `days_waiting`.
+- `apps/billing/services.py::mark_past_due` (34b3) — единственный писатель «просрочен» и дня, от которого идёт отсрочка (`Tenant.subscription_ends_at` у `past_due`); день считает `subscription_sync._unpaid_since`.
+- `apps/billing/closing.py::closes_at, closes_on, overdue, banner, notice_key` (34b4, 34-BR) — единственный источник дня закрытия без подписки: проход, письма и плашка читают его; отсрочка статуса — `_GRACE`, за неоплату ещё «письмо ушло (`warned_at`) + 3 дня». Своего «+14» не писать; `overdue` — только кандидаты, закрывать по `closes_at`.
+- `apps/billing/subscription_sync.py::payable_customer` (34-BR) — где бизнесу платить: портал при незакрытой подписке, новая — только когда все закончились. Checkout подписки мимо `billing/views.py::checkout` не открывать.
+- `apps/billing/services.py::mark_canceled` (34b4) — единственный писатель «отменил сам» (`canceled`); решает `subscription_sync._own_cancellation`. Письмо о неоплате — `billing/tasks.py::send_unpaid_notice`, ставит `queue_unpaid_notice` (после записи) и `remind_unpaid` (проход).
 - `apps/billing/connect.py` — `connected_checkout_session` (рядом `installment_checkout_session`), шов `payment_method_types` для всех продажных вызовов.
 
 ### apps/community
@@ -1128,6 +1184,10 @@ FB-33 стопка 20 (после выката, 2026-12-05):
 - `apps/core/form_answers.py::answers_for_deal, dropped` — единственный снимок ответов сделки (корзина и заявка): удалённый вопрос (`stale="removed"`, только `≤ next_id`) и вариант вне списка (`stale="changed"`); показ — только `rows`. `apps/core/form_spec.py::next_id` — тонкий читатель номера.
 - `apps/orders/views.py::KDS_MAX_ORDERS` — потолок доски кухни.
 - `apps/core/payment_holds.py::is_new_payment, is_extra_payment, record_extra_payment, settle_extra_payment, settle_extra_safely, settle_late_safely, locked_deal, retry_extra_refunds, EXTRA_SOURCE` — второй платёж Stripe к оплаченной сделке: строка книги `source="extra"`, возврат одним intent, повтор только таких строк; блокировка `FOR UPDATE OF self`.
+- `apps/core/payment_holds.py::LATE_SOURCE, LATE_CHARGE, late_refund_pending, retry_late_payments` и `apps/core/refunds.py::confirm_claimed` (34b2) — поздняя оплата отменённой сделки: отметка «вернуть» той же транзакцией, что
+  «оплачено» (`DealPayment.source="late"`; у рассрочки — `last_error` первой доли); возвращать повторно можно только по ней, оплату до отмены («nicht erstatten», KA-D3) — никогда. Стенд обрывов: `apps/billing/tests/killed_process.py`.
+- `apps/core/folio.py::CLAIM_MARK, claim_refund, release_refund, claimed_rows` и `apps/core/payment_holds.py::CLAIM_CHARGE, refund_interrupted, REFUND_RETRY_PAUSES` (34b3) — «возврат начат, Stripe не подтвердил»: знак `~`
+  перед `DealPayment.source` (у доли — `last_error`), ставится вместе с «возвращено», снимается, когда исход известен. Осталась — процесс убит, доводит `retry_late_payments`. Паузы повторов возврата — одно расписание на все проходы.
 - `apps/core/refunds.py::refund_intent, _refund_row` (исходы done/refused/uncertain), `_finish_other_rows(untouched_only)`; `apps/core/folio.py::has_payment, open_card_rows` — единственный отбор «прочие stripe-строки».
 - `apps/billing/connect.py::connected_checkout, expire_session, _session_client`; `apps/orders/payments.py::pay_state` (кнопка «Jetzt bezahlen» — один источник), `ExpirePass`, `remembered_sessions`.
 - `apps/orders/notifications.py::customer_dedupe_key, missing_customer_mails`; `apps/billing/webhooks.py::_money_not_booked, _log_id`; `apps/core/balance_pay.py::_notify_unbooked` — письмо в `schema_context`.

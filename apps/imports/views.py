@@ -5,14 +5,18 @@
 tenant-контекста.
 """
 
+import logging
+import secrets
 import uuid
+from datetime import timedelta
 from pathlib import Path
 
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.db import connection
+from django.db import connection, transaction
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from apps.ai.api import AI_LABEL
@@ -20,8 +24,32 @@ from apps.core.roles import is_owner
 
 from .forms import ImportUploadForm
 from .models import ImportJob
-from .tabular import read_headers
-from .tasks import preview_import, run_import
+from .tabular import UNREADABLE, read_headers
+from .tasks import PREVIEW_MARK, preview_import, run_import
+
+STARTED = ("running", "completed")  # превью больше не ждут
+STUCK_AFTER = timedelta(minutes=30)  # пачка пишется секунды: дольше — воркер убит
+
+
+def _may_map(job) -> bool:
+    """34g: сопоставлять колонки заново нельзя, пока импорт пишет строки или уже завершён."""
+    stuck = job.status == "running" and job.updated_at < timezone.now() - STUCK_AFTER
+    return stuck or job.status not in STARTED
+
+
+def _unreadable(request, job):
+    logger.warning("import %s: unreadable file", job.pk, exc_info=True)
+    messages.error(
+        request,
+        _(
+            "Die Datei lässt sich nicht lesen. Bitte speichern Sie sie in Excel als „CSV UTF-8“ "
+            "oder als .xlsx und laden Sie sie erneut hoch."
+        ),
+    )
+    return redirect("imports:start")
+
+
+logger = logging.getLogger(__name__)
 
 # логические поля товара для маппинга колонок
 PRODUCT_FIELDS = [
@@ -211,31 +239,47 @@ def import_map(request, pk):
         delimiter = request.POST.get("delimiter", "auto")
         mapping = {}
         # заголовки читаем уже выбранным разделителем
-        for header in read_headers(job.source_file, delimiter_key=delimiter):
+        try:
+            headers = read_headers(job.source_file, delimiter_key=delimiter)
+        except UNREADABLE:
+            return _unreadable(request, job)
+        for header in headers:
             logical = request.POST.get(f"map__{header}", "").strip()
             if logical:
                 mapping[header] = logical
-        job.column_mapping = mapping
         default_match = RESOURCE_DEFAULT_MATCH.get(job.resource_type, "sku")
-        job.options = {
-            **(job.options or {}),
-            "delimiter": delimiter,
-            "update_existing": bool(request.POST.get("update_existing"))
-            or job.resource_type == "price_list",
-            "match_field": request.POST.get("match_field") or default_match,
-        }
-        job.status = "mapped"
-        job.save(update_fields=["column_mapping", "options", "status", "updated_at"])
+        # 34g: своя метка у каждого сопоставления — повторное превью не «дубль» первого.
+        mark = secrets.token_hex(8)
+        with transaction.atomic():
+            job = get_object_or_404(ImportJob.objects.select_for_update(), pk=pk)
+            if not _may_map(job):  # импорт уже пишет строки по прежнему сопоставлению
+                return redirect("imports:status", pk=job.pk)
+            job.column_mapping = mapping
+            job.options = {
+                **(job.options or {}),
+                "delimiter": delimiter,
+                "update_existing": bool(request.POST.get("update_existing"))
+                or job.resource_type == "price_list",
+                "match_field": request.POST.get("match_field") or default_match,
+                PREVIEW_MARK: mark,
+            }
+            job.status = "mapped"
+            job.error_summary = ""
+            job.total_rows = job.ok_rows = job.error_rows = job.processed_rows = 0
+            job.save()
 
         preview_import.delay(
-            dedupe_key=f"preview:{job.id}",
+            dedupe_key=f"preview:{job.id}:{mark}",
             schema_name=connection.schema_name,
             job_id=str(job.id),
         )
         return redirect("imports:preview", pk=job.pk)
 
     # GET: показываем заголовки по авто-определённому разделителю
-    headers = read_headers(job.source_file)
+    try:
+        headers = read_headers(job.source_file)
+    except UNREADABLE:
+        return _unreadable(request, job)
     return render(
         request,
         "imports/import_map.html",
@@ -256,20 +300,22 @@ def import_map(request, pk):
 def import_preview(request, pk):
     job = get_object_or_404(ImportJob, pk=pk)
 
-    if request.method == "POST":
+    if request.method == "POST" and job.status == "previewed":
+        mark = (job.options or {}).get(PREVIEW_MARK, "")
         run_import.delay(
-            dedupe_key=f"run:{job.id}",
+            # метка — и в ключе: запуск, пропущенный из-за нового превью, не съест следующий
+            dedupe_key=f"run:{job.id}:{mark}",
+            mark=mark,
             schema_name=connection.schema_name,
             job_id=str(job.id),
         )
         return redirect("imports:status", pk=job.pk)
 
-    error_rows = job.rows.filter(status="error")[:50]
-    return render(
-        request,
-        "imports/import_preview.html",
-        {"job": job, "error_rows": error_rows, "nav": "imports"},
-    )
+    if request.method == "POST" and job.status not in STARTED:
+        return redirect("imports:preview", pk=job.pk)  # старая вкладка: превью ещё нет
+    if job.status in STARTED:  # 34-CR: иначе страница вечно ждала бы превью
+        return redirect("imports:status", pk=job.pk)
+    return render(request, "imports/import_preview.html", {"job": job, "nav": "imports"})
 
 
 @login_required

@@ -5,6 +5,7 @@ from django.test import RequestFactory
 
 from apps.billing import connect, services, views
 from apps.billing.state_machine import ACTIVE, TRIAL
+from apps.billing.tests.platform_fake import patch_subscriptions
 from apps.tenants.tests.factories import TenantFactory
 
 
@@ -29,6 +30,7 @@ def test_billing_page_renders():
 def test_checkout_redirects_to_stripe(monkeypatch, settings):
     settings.STRIPE_PRICE_ID = "price_123"
     tenant = TenantFactory.build(subscription_status=TRIAL, stripe_customer_id="cus_1")
+    patch_subscriptions(monkeypatch)  # 34-BR: перед новой подпиской Stripe спрашивают о прежней
     monkeypatch.setattr(services, "create_checkout_session", lambda t, **kw: "https://checkout/s")
     resp = views.checkout(_request("post", "/dashboard/billing/checkout/", tenant))
     assert resp.status_code == 302

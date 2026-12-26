@@ -172,6 +172,8 @@
         <div class="mb-4 rounded-lg bg-red-50 border border-red-200 text-red-800 px-4 py-3 text-sm">
           {% trans "Your subscription is inactive — the dashboard is read-only. Please activate it to continue." %}
         </div>
+      {% elif subscription_closing %}
+        {% include "tenant/_subscription_closing.html" %}
       {% elif subscription_status == 'trial' and trial_days_left is not None and nav == 'billing' %}
         {% comment %}VK-7 (фидбэк владельца 2026-08-20): постоянная плашка триала
         осталась только там, где это рабочая информация — экран «Abo & Rechnung».

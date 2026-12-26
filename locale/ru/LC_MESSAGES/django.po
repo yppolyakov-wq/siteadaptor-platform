@@ -42979,3 +42979,115 @@ msgstr "Для мастерской и небольшой марки: мало �
 
 msgid "Versprechen → wenige Stücke → Werkstatt → Stimme"
 msgstr "Обещание → немного вещей → мастерская → отзыв"
+
+#. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
+msgid "fb33-stack-anchor-s34"
+msgstr "fb33-stack-anchor-s34"
+
+#. FB-33 стопка 34 — 34f: отказ формы (apps/core/form_fields.py)
+msgid "Die Änderung wurde nicht gespeichert. Bitte den Wert prüfen und noch einmal speichern."
+msgstr "Изменение не сохранено. Проверьте значение и сохраните ещё раз."
+
+#. FB-33 стопка 34 — 34e: итог импорта (templates/imports/_status_card.html)
+#, python-format
+msgid "Bei %(n)s Artikel wurde der deutsche Text geändert, die Übersetzungen sind noch die alten."
+msgid_plural "Bei %(n)s Artikeln wurde der deutsche Text geändert, die Übersetzungen sind noch die alten."
+msgstr[0] "У %(n)s товара изменён немецкий текст, а переводы остались старыми."
+msgstr[1] "У %(n)s товаров изменён немецкий текст, а переводы остались старыми."
+msgstr[2] "У %(n)s товаров изменён немецкий текст, а переводы остались старыми."
+msgstr[3] "У %(n)s товара изменён немецкий текст, а переводы остались старыми."
+
+#. FB-33 стопка 34 — 34c2: оплаченные дни продвижения на паузе
+#, python-format
+msgid "Beworben – pausiert, noch %(n)s Tag"
+msgid_plural "Beworben – pausiert, noch %(n)s Tage"
+msgstr[0] "Продвижение на паузе, остался %(n)s день"
+msgstr[1] "Продвижение на паузе, осталось %(n)s дня"
+msgstr[2] "Продвижение на паузе, осталось %(n)s дней"
+msgstr[3] "Продвижение на паузе, осталось %(n)s дня"
+
+#. FB-33 стопка 34 — 34c2: пояснение к паузе
+msgid "Die bezahlten Tage laufen weiter, sobald das Angebot wieder im Stadtportal steht."
+msgstr "Оплаченные дни пойдут дальше, как только предложение снова появится на городском портале."
+
+#. FB-33 стопка 34 — 34b4, плашка: сам отменил
+#, python-format
+msgid "Ihr Abo ist beendet. Möchten Sie Ihre Website behalten? Dann starten Sie bitte vor dem %(day)s ein neues Abo, sonst schalten wir sie ab."
+msgstr "Ваша подписка закончилась. Хотите сохранить сайт? Тогда оформите новую подписку до %(day)s, иначе мы его отключим."
+
+#. FB-33 стопка 34 — 34b4, плашка: сам отменил, день наступил
+msgid "Ihr Abo ist beendet. Möchten Sie Ihre Website behalten? Dann starten Sie bitte jetzt ein neues Abo, sonst schalten wir sie ab."
+msgstr "Ваша подписка закончилась. Хотите сохранить сайт? Тогда оформите новую подписку сейчас, иначе мы его отключим."
+
+#. FB-33 стопка 34 — 34b4, плашка: не оплачено
+#, python-format
+msgid "Die Zahlung für Ihr Abo ist nicht eingegangen. Bitte bezahlen Sie vor dem %(day)s, sonst schalten wir Ihre Website ab."
+msgstr "Оплата за вашу подписку не поступила. Пожалуйста, оплатите до %(day)s, иначе мы отключим ваш сайт."
+
+#. FB-33 стопка 34 — 34b4, плашка: не оплачено, день наступил
+msgid "Die Zahlung für Ihr Abo ist nicht eingegangen. Bitte bezahlen Sie jetzt, sonst schalten wir Ihre Website ab."
+msgstr "Оплата за вашу подписку не поступила. Пожалуйста, оплатите сейчас, иначе мы отключим ваш сайт."
+
+#. FB-33 стопка 34 — 34b4, плашка: кнопка
+msgid "Neues Abo starten"
+msgstr "Оформить новую подписку"
+
+#. FB-33 стопка 34 — 34b4, письмо 2: тема
+#, python-format
+msgid "Erinnerung: Bitte bezahlen Sie Ihr Abo vor dem %(day)s"
+msgstr "Напоминание: оплатите подписку до %(day)s"
+
+#. FB-33 стопка 34 — 34b4, письмо 1: тема
+msgid "Die Zahlung für Ihr Abo ist nicht eingegangen"
+msgstr "Оплата за вашу подписку не поступила"
+
+#. FB-33 стопка 34 — 34b4, письмо 2
+#, python-format
+msgid "Die Zahlung für das Abo von %(business)s ist noch offen."
+msgstr "Подписка %(business)s всё ещё не оплачена."
+
+#. FB-33 стопка 34 — 34b4, письмо 1
+#, python-format
+msgid "Die Zahlung für das Abo von %(business)s ist nicht eingegangen."
+msgstr "Оплата за подписку %(business)s не поступила."
+
+#. FB-33 стопка 34 — 34b4, письма: срок
+#, python-format
+msgid "Bitte bezahlen Sie vor dem %(day)s. Bis dahin läuft Ihre Website weiter. Ohne Zahlung schalten wir sie danach ab. Ihre Daten löschen wir dabei nicht."
+msgstr "Пожалуйста, оплатите до %(day)s. До этого дня ваш сайт работает. Без оплаты мы его потом отключим. Ваши данные при этом не удаляем."
+
+#. FB-33 стопка 34 — 34b4, письма: куда идти
+msgid "Zur Zahlung: Melden Sie sich an und öffnen Sie „Abo & Rechnung“."
+msgstr "Как оплатить: войдите и откройте раздел «Подписка и счета»."
+
+#. FB-33 стопка 34 — 34b4, письма: уже оплатили
+msgid "Haben Sie inzwischen bezahlt? Dann brauchen Sie nichts mehr zu tun."
+msgstr "Уже оплатили? Тогда больше ничего делать не нужно."
+
+#. FB-33 стопка 34 — 34-BR, кнопка оплаты: Stripe не ответил
+msgid "Stripe antwortet gerade nicht. Bitte versuchen Sie es in ein paar Minuten noch einmal."
+msgstr "Stripe сейчас не отвечает. Попробуйте ещё раз через несколько минут."
+
+#. FB-33 стопка 34 — 34-BR, кнопка оплаты: уже оплачено
+msgid "Ihr Abo ist bezahlt. Sie müssen nichts weiter tun."
+msgstr "Ваша подписка оплачена. Больше ничего делать не нужно."
+
+#. FB-33 стопка 34 — 34-BR, кнопка оплаты: оплачено, но сайт закрыт
+msgid "Ihr Abo ist bezahlt, aber Ihre Website ist noch abgeschaltet. Bitte schreiben Sie uns."
+msgstr "Ваша подписка оплачена, но сайт ещё отключён. Пожалуйста, напишите нам."
+
+#. FB-33 стопка 34 — 34-BR, кнопка оплаты: платить негде
+msgid "Die Zahlung lässt sich gerade nicht öffnen. Bitte schreiben Sie uns."
+msgstr "Страницу оплаты сейчас не открыть. Пожалуйста, напишите нам."
+
+#. FB-33 стопка 34 — 34g, быстрая акция: первая отправка не ответила
+msgid "Das Speichern dauert länger als sonst. Bitte prüfen Sie die Liste: Fehlt Ihre Aktion, senden Sie sie bitte noch einmal ab."
+msgstr "Сохранение идёт дольше обычного. Проверьте список: если вашей акции там нет, отправьте её ещё раз."
+
+#. FB-33 стопка 34 — 34g, сбой импорта
+msgid "Der Import wurde abgebrochen. Ein Teil der Zeilen ist vielleicht schon gespeichert. Bitte prüfen Sie Ihre Liste, bevor Sie die Datei erneut hochladen."
+msgstr "Импорт прервался. Часть строк, возможно, уже сохранена. Проверьте список, прежде чем загружать файл ещё раз."
+
+#. FB-33 стопка 34 — 34g, файл импорта не читается
+msgid "Die Datei lässt sich nicht lesen. Bitte speichern Sie sie in Excel als „CSV UTF-8“ oder als .xlsx und laden Sie sie erneut hoch."
+msgstr "Файл не читается. Сохраните его в Excel как «CSV UTF-8» или .xlsx и загрузите ещё раз."

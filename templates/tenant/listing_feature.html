@@ -37,6 +37,7 @@ is_listed, not_listed_hint, checkout_url, checkout_status, nav.{% endcomment %}
       </p>
       <p class="text-xs text-gray-500">{% trans "Ein weiterer Kauf verlängert die Laufzeit." %}</p>
     {% endif %}
+    {% include "tenant/_feature_waiting.html" %}
     {% if listing and listing.featured_impressions %}
       <p class="mt-2 text-xs text-gray-500">
         {% blocktrans with views=listing.featured_impressions clicks=listing.featured_clicks %}Bisher: {{ views }} Aufrufe · {{ clicks }} Klicks{% endblocktrans %}

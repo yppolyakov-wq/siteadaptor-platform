@@ -364,12 +364,11 @@ def expire_cancelled_order_sessions(*, tenant_schema, order_id):
 #: Повторы возврата поздней оплаты: сколько раз и за какой срок после платежа.
 REFUND_RETRY_MAX = 4
 REFUND_RETRY_DAYS = 3
-_REFUND_RETRY_STEP = timezone.timedelta(minutes=15)
 
 
 def _refund_retry_state(schema: str, pk, now) -> str:
-    """Пора ли повторить возврат: не больше `REFUND_RETRY_MAX` раз, с растущей паузой
-    (15 мин · 2ⁿ). Исходы — как у второго платежа (`payment_holds.RETRY_*`): due · wait ·
+    """Пора ли повторить возврат: не больше `REFUND_RETRY_MAX` раз, паузы — общие
+    (`payment_holds.REFUND_RETRY_PAUSES`). Исходы — как у второго платежа (`payment_holds.RETRY_*`): due · wait ·
     exhausted · blind (кэш недоступен — повторять вслепую нельзя, а молчать — потеря денег:
     письмо владельцу, FB-33 §10.8)."""
     from django.core.cache import cache
@@ -383,7 +382,7 @@ def _refund_retry_state(schema: str, pk, now) -> str:
             return ph.RETRY_EXHAUSTED
         if now.timestamp() < state["next"]:
             return ph.RETRY_WAIT
-        pause = _REFUND_RETRY_STEP * (2 ** state["n"])
+        pause = ph.refund_retry_pause(state["n"])
         cache.set(
             key,
             {"n": state["n"] + 1, "next": (now + pause).timestamp()},
@@ -487,6 +486,10 @@ def retry_late_refunds(now=None) -> int:
         done = payment_holds.retry_extra_refunds(now)  # все виды с книгой
     except Exception:  # noqa: BLE001
         logger.exception("refund-retry %s: повтор вторых платежей упал", schema)
+    try:
+        done += payment_holds.retry_late_payments(now)  # 34b2: записи, номера, билеты
+    except Exception:  # noqa: BLE001
+        logger.exception("refund-retry %s: повтор поздних оплат упал", schema)
     try:
         due = _late_refunds_due(now, tenant)
     except Exception:  # noqa: BLE001 — битые настройки статусов не роняют beat

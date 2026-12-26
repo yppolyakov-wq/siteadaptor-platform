@@ -568,6 +568,8 @@ def stay_action(request, pk):
         room_taken = False
         try:
             with transaction.atomic():
+                # Номер — раньше брони (как перетаскивание, 34-CR) и раньше опций (34d2)
+                services.lock_units(booking, target_unit)
                 # Гости/заметка — ДО move_stay: перерасчёт (Kurtaxe по adults) увидит
                 # свежие значения.
                 booking.adults = adults

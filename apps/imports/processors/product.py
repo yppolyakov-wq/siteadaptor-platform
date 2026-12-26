@@ -1,43 +1,44 @@
 """Процессоры импорта товаров (catalog.Product) и их вариантов (ProductVariant)."""
 
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal
 
 from django.utils import timezone
 
 from apps.catalog.models import Category, Product, ProductVariant
 from apps.core.csv_safe import csv_unsafe
+from apps.core.money import parse_cell_amount, parse_money
 
-from .base import BaseProcessor, merged_i18n, sent_fields
+from .base import (
+    MAX_COUNT,
+    BaseProcessor,
+    amount_errors,
+    cell_errors,
+    cell_text,
+    count_errors,
+    flag_errors,
+    i18n_lags,
+    length_errors,
+    merged_i18n,
+    parse_count,
+    parse_flag,
+    sent_fields,
+)
 
-_TRUE = {"1", "true", "yes", "y", "ja", "wahr", "on"}
-_FALSE = {"0", "false", "no", "n", "nein", "falsch", "off"}
+_COUNTS = {"stock_quantity": MAX_COUNT}  # у товара и у варианта
+# «Inhalt» — столбец с тремя знаками после запятой
+_CONTENT = {"places": 3, "max_value": Decimal("9999999.999")}
+_LENGTHS = {"sku": 100, "gtin": 14, "brand": 120}
+_VARIANT_LENGTHS = {"label": 100, "size": 40, "color": 40, "sku": 100, "gtin": 14}
 
 
-def _parse_bool(value, default=True):
-    if value is None or value == "":
-        return default
-    if isinstance(value, bool):
-        return value
-    text = str(value).strip().lower()
-    if text in _TRUE:
-        return True
-    if text in _FALSE:
-        return False
-    return default
-
-
-def _parse_decimal(value):
-    """Вернуть Decimal или None если распарсить нельзя."""
-    if value is None or value == "":
-        return None
-    text = str(value).strip().replace(" ", "")
-    # допускаем запятую как десятичный разделитель (de-формат)
-    if "," in text and "." not in text:
-        text = text.replace(",", ".")
-    try:
-        return Decimal(text)
-    except (InvalidOperation, ValueError):
-        return None
+def _parse_currency(value) -> str:
+    """34g: код валюты. Пусто → EUR; не код («Taler») — ValueError, раньше падала вся пачка."""
+    text = cell_text(value).upper()
+    if text in ("", "€", "EURO"):
+        return "EUR"
+    if len(text) != 3 or not (text.isascii() and text.isalpha()):
+        raise ValueError("not a currency")
+    return text
 
 
 _VAT_RATES = (Decimal("0.00"), Decimal("7.00"), Decimal("19.00"))
@@ -47,11 +48,11 @@ def _parse_vat(value):
     """«7», «7,00», «7 %» → Decimal("7.00"); не 0/7/19 или мусор → None."""
     if value in (None, ""):
         return None
-    rate = _parse_decimal(str(value).replace("%", ""))
-    if rate is None:
+    try:  # «19.000» здесь понятно: ставок только три
+        rate = parse_money(str(value).replace("%", ""))
+    except ValueError:
         return None
-    rate = rate.quantize(Decimal("0.01"))
-    return rate if rate in _VAT_RATES else None
+    return next((known for known in _VAT_RATES if known == rate), None)
 
 
 def _uncsv(value):
@@ -65,28 +66,41 @@ class ProductProcessor(BaseProcessor):
     model = Product
 
     def validate(self, data: dict) -> list[str]:
+        data = {key: _uncsv(value) for key, value in data.items()}  # как при записи
         errors: list[str] = []
 
-        name_de = (data.get("name_de") or "").strip() if data.get("name_de") else ""
-        if not name_de:
+        if not cell_text(data.get("name_de")):
             errors.append("name_de is required")
 
         raw_price = data.get("base_price")
         if raw_price is None or str(raw_price).strip() == "":
             errors.append("base_price is required")
-        else:
-            price = _parse_decimal(raw_price)
-            if price is None:
-                errors.append("base_price is not a valid number")
-            elif price < 0:
-                errors.append("base_price must be >= 0")
+        errors += amount_errors(data, "base_price", "list_price", "cost_price")
 
         # KA-12 WR-6: ставка НДС — только законные 0 / 7 / 19 %.
         raw_vat = data.get("vat_rate")
         if raw_vat not in (None, "") and _parse_vat(raw_vat) is None:
             errors.append("vat_rate must be 0, 7 or 19")
 
+        errors += count_errors(data, _COUNTS) + flag_errors(data, "is_active", "bulky")
+        errors += length_errors(data, _LENGTHS)
+        errors += cell_errors(data, ("currency",), _parse_currency, "is not valid")
+        # Адрес удалённой категории пишет наша же выгрузка — он, как раньше, «без категории».
+        slug = cell_text(data.get("category_slug"))
+        if slug and not Category.all_objects.filter(slug=slug).exists():
+            errors.append("category_slug not found")
         return errors
+
+    def _existing(self, data, match_field):
+        """Товар, который обновит строка, — по полю синхронизации (по умолчанию sku)."""
+        name = cell_text(_uncsv(data.get("name_de")))
+        if match_field == "name_de" and name:
+            return Product.objects.filter(name__de=name).first()
+        sku = cell_text(_uncsv(data.get("sku")))
+        return Product.objects.filter(sku=sku).first() if sku else None
+
+    def rows_to_lock(self, data, *, update_existing, match_field):
+        return [], [(self._existing(data, match_field), None)] if update_existing else []
 
     def create_or_update(self, data: dict, *, update_existing: bool, match_field: str = "sku"):
         data = {key: _uncsv(value) for key, value in data.items()}
@@ -102,22 +116,14 @@ class ProductProcessor(BaseProcessor):
         if data.get("description_en"):
             description["en"] = str(data["description_en"]).strip()
 
-        sku = (str(data["sku"]).strip() if data.get("sku") else "") or ""
-        base_price = _parse_decimal(data.get("base_price")) or Decimal("0")
-        currency = (str(data["currency"]).strip() if data.get("currency") else "") or "EUR"
+        sku = cell_text(data.get("sku"))
+        base_price = parse_cell_amount(data.get("base_price")) or Decimal("0")
+        currency = _parse_currency(data.get("currency"))
 
-        stock_quantity = None
-        raw_stock = data.get("stock_quantity")
-        if raw_stock is not None and str(raw_stock).strip() != "":
-            try:
-                stock_quantity = int(str(raw_stock).strip())
-            except (ValueError, TypeError):
-                stock_quantity = None
-
-        is_active = _parse_bool(data.get("is_active"), default=True)
+        is_active = parse_flag(data.get("is_active"), default=True)
 
         category = None
-        slug = (str(data["category_slug"]).strip() if data.get("category_slug") else "") or ""
+        slug = cell_text(data.get("category_slug"))
         if slug:
             # связываем с существующей категорией; не создаём новую
             category = Category.objects.filter(slug=slug).first()
@@ -127,19 +133,18 @@ class ProductProcessor(BaseProcessor):
             "description": description,
             "base_price": base_price,
             "currency": currency,
-            "stock_quantity": stock_quantity,
+            "stock_quantity": parse_count(data.get("stock_quantity")),
             "is_active": is_active,
             "category": category,
         }
         # KA-12 WR-6 (E3.2): новые колонки — только если в файле есть значение (пустая
         # колонка не стирает EAN/UVP/EK/марку при повторном импорте).
-        if str(data.get("gtin") or "").strip():
-            fields["gtin"] = str(data["gtin"]).strip()[:14]
-        if str(data.get("brand") or "").strip():
-            fields["brand"] = str(data["brand"]).strip()[:120]
+        for key in ("gtin", "brand"):
+            if cell_text(data.get(key)):
+                fields[key] = cell_text(data[key])
         for key in ("list_price", "cost_price"):
-            value = _parse_decimal(data.get(key))
-            if value is not None and value >= 0:
+            value = parse_cell_amount(data.get(key))
+            if value is not None:
                 fields[key] = value
         vat = _parse_vat(data.get("vat_rate"))
         if vat is not None:
@@ -151,22 +156,18 @@ class ProductProcessor(BaseProcessor):
             ("width_cm", 10_000),
             ("height_cm", 10_000),
         ):
-            number = _parse_int(data.get(key))
+            number = _parse_measure(data.get(key))
             if number is not None and 0 < number <= cap:
                 fields[key] = number
-        if str(data.get("bulky") or "").strip():
-            fields["bulky"] = _parse_bool(data.get("bulky"), default=False)
+        if data.get("bulky") not in (None, ""):  # `False` и 0 из Excel — это «нет», а не пусто
+            fields["bulky"] = parse_flag(data.get("bulky"), default=False)
 
         if update_existing:
-            # Поле синхронизации: по нему ищем существующий товар.
-            existing = None
-            if match_field == "name_de" and name.get("de"):
-                existing = Product.objects.filter(name__de=name["de"]).first()
-            elif sku:  # по умолчанию — sku
-                existing = Product.objects.filter(sku=sku).first()
+            existing = self._existing(data, match_field)
             if existing is not None:
                 # 33h3: gtin, brand, … попадают в fields только при значении в файле
                 fields = sent_fields(fields, data, {"category": "category_slug"})
+                names, texts = existing.name, existing.description
                 fields["name"] = merged_i18n(existing.name, data, "name")
                 fields["description"] = merged_i18n(existing.description, data, "description")
                 for key, value in fields.items():
@@ -178,28 +179,30 @@ class ProductProcessor(BaseProcessor):
                 if not existing.slug:
                     own.append("slug")
                 existing.save(update_fields=own)
+                existing.import_i18n_lagged = i18n_lags(
+                    names, fields["name"], data, "name"
+                ) or i18n_lags(texts, fields["description"], data, "description")
                 return existing
 
         return Product.objects.create(sku=sku, **fields)
 
 
-def _parse_int(value):
-    if value is None or str(value).strip() == "":
-        return None
+def _parse_measure(value):
+    """Вес и размеры (SHP-1b): непонятное пропускаем, поле прежнее — без отказа строки."""
     try:
-        return int(str(value).strip())
-    except (ValueError, TypeError):
+        return parse_count(value)
+    except ValueError:
         return None
 
 
 def _find_parent_product(data: dict):
     """Найти родительский товар по product_sku или product_name_de (sku в приоритете)."""
-    psku = (str(data["product_sku"]).strip() if data.get("product_sku") else "") or ""
+    psku = cell_text(data.get("product_sku"))
     if psku:
         product = Product.objects.filter(sku=psku).first()
         if product is not None:
             return product
-    pname = (str(data["product_name_de"]).strip() if data.get("product_name_de") else "") or ""
+    pname = cell_text(data.get("product_name_de"))
     if pname:
         return Product.objects.filter(name__de=pname).first()
     return None
@@ -221,40 +224,33 @@ class ProductVariantProcessor(BaseProcessor):
 
     def validate(self, data: dict) -> list[str]:
         errors: list[str] = []
-        if not (
-            (data.get("product_sku") or "").strip() or (data.get("product_name_de") or "").strip()
-        ):
+        if not (cell_text(data.get("product_sku")) or cell_text(data.get("product_name_de"))):
             errors.append("product_sku or product_name_de is required")
         elif _find_parent_product(data) is None:
             errors.append("parent product not found")
-        if not (
-            (data.get("label") or "").strip()
-            or (data.get("size") or "").strip()
-            or (data.get("color") or "").strip()
-        ):
+        if not any(cell_text(data.get(key)) for key in ("label", "size", "color")):
             errors.append("label or size/color is required")
-        raw_price = data.get("price")
-        if raw_price not in (None, "") and _parse_decimal(raw_price) is None:
-            errors.append("price is not a valid number")
-        return errors
+        else:
+            errors += self._label_errors(data)
+        errors += amount_errors(data, "price")
+        errors += amount_errors(data, "content_amount", **_CONTENT)
+        errors += count_errors(data, _COUNTS) + flag_errors(data, "is_active")
+        return errors + length_errors(data, _VARIANT_LENGTHS)
 
-    def create_or_update(self, data: dict, *, update_existing: bool, match_field: str = "label"):
+    def _label_errors(self, data) -> list[str]:
+        """34g: строка нашла вариант по размеру и цвету, а название занято соседним — база
+        отказала бы (`variant_product_label_uniq`), и вся пачка осталась бы незаписанной."""
         product = _find_parent_product(data)
-        if product is None:  # validate уже отсеял; страховка на гонку
-            raise ValueError("parent product not found")
-        label = (str(data["label"]).strip() if data.get("label") else "") or ""
-        size = (str(data["size"]).strip() if data.get("size") else "") or ""
-        color = (str(data["color"]).strip() if data.get("color") else "") or ""
+        axes = [cell_text(data.get(key)) for key in ("label", "size", "color")]
+        if product is None or not axes[0]:
+            return []
+        own = self._existing(product, *axes)
+        others = ProductVariant.objects.filter(product=product, label=axes[0])
+        if own is not None and others.exclude(pk=own.pk).exists():
+            return ["label is already used by another variant"]
+        return []
 
-        fields = {
-            "sku": (str(data["sku"]).strip() if data.get("sku") else "") or "",
-            "gtin": (str(data["gtin"]).strip() if data.get("gtin") else "") or "",
-            "price": _parse_decimal(data.get("price")),  # None → наследует base_price
-            "content_amount": _parse_decimal(data.get("content_amount")),
-            "stock_quantity": _parse_int(data.get("stock_quantity")),
-            "is_active": _parse_bool(data.get("is_active"), default=True),
-        }
-
+    def _existing(self, product, label, size, color):
         variant = None
         if size or color:
             variant = ProductVariant.objects.filter(product=product, size=size, color=color).first()
@@ -264,6 +260,31 @@ class ProductVariantProcessor(BaseProcessor):
             probe_label = label or ProductVariant(size=size, color=color).axis_label()
             if probe_label:
                 variant = ProductVariant.objects.filter(product=product, label=probe_label).first()
+        return variant
+
+    def rows_to_lock(self, data, *, update_existing, match_field):
+        product = _find_parent_product(data)
+        if product is None:
+            return [], []
+        axes = [cell_text(data.get(key)) for key in ("label", "size", "color")]
+        return [], [(product, self._existing(product, *axes))]
+
+    def create_or_update(self, data: dict, *, update_existing: bool, match_field: str = "label"):
+        product = _find_parent_product(data)
+        if product is None:  # validate уже отсеял; страховка на гонку
+            raise ValueError("parent product not found")
+        label, size, color = (cell_text(data.get(key)) for key in ("label", "size", "color"))
+
+        fields = {
+            "sku": cell_text(data.get("sku")),
+            "gtin": cell_text(data.get("gtin")),
+            "price": parse_cell_amount(data.get("price")),  # None → наследует base_price
+            "content_amount": parse_cell_amount(data.get("content_amount"), **_CONTENT),
+            "stock_quantity": parse_count(data.get("stock_quantity")),
+            "is_active": parse_flag(data.get("is_active"), default=True),
+        }
+
+        variant = self._existing(product, label, size, color)
         if variant is None:
             variant = ProductVariant(product=product)
         else:  # 33h3: нет колонки — поле варианта прежнее
@@ -275,7 +296,7 @@ class ProductVariantProcessor(BaseProcessor):
             variant.label = label
         for key, value in fields.items():
             setattr(variant, key, value)
-        weight = _parse_int(data.get("shipping_weight_g"))  # SHP-1b: пусто — не трогаем
+        weight = _parse_measure(data.get("shipping_weight_g"))  # SHP-1b: пусто — не трогаем
         if weight is not None and 0 < weight <= 1_000_000:
             variant.shipping_weight_g = weight
         if variant._state.adding:

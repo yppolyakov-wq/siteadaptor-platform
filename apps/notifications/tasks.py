@@ -116,6 +116,47 @@ def retry_failed(*, now=None, limit=200) -> int:
     return requeued
 
 
+def gave_up(n, now=None) -> bool:
+    """FB-33 34b4: сама эта строка уже не уйдёт — `retry_failed` её больше не возьмёт: попытки или
+    сутки вышли, отказ постоянный. 34-BR: и `pending`, чья доставка пропала (процесс убит)."""
+    now = now or timezone.now()
+    if n.status == PENDING:
+        return n.sent_at is None and n.updated_at < now - STUCK_AFTER
+    return n.status == FAILED and (
+        n.attempts >= MAX_ATTEMPTS
+        or n.updated_at < now - RETRY_WINDOW
+        or any(marker in n.last_error for marker in _PERMANENT_MARKERS)
+    )
+
+
+def requeue_given_up(dedupe_key: str, *, recipient: str, subject: str, body: str) -> bool:
+    """FB-33 34b4: важное письмо (закрытие сайта), от которого обычный повтор уже отказался, — ещё
+    одна попытка той же строкой. Зовёт задача события, пока оно в силе (раз в сутки).
+
+    34-BR: с нынешними адресом и текстом — опечатку в адресе могли исправить, день в письме сдвинулся."""
+    from django.db import connection, transaction
+
+    from .models import Notification
+
+    with transaction.atomic():
+        row = Notification.objects.select_for_update().filter(dedupe_key=dedupe_key).first()
+        if row is None or not gave_up(row):
+            return False
+        logger.error(
+            "notification %s (%s) not delivered after %s attempts in schema %s — trying again",
+            row.pk,
+            row.type,
+            row.attempts,
+            connection.schema_name,
+        )
+        if row.status == PENDING:
+            NotificationSM().apply(row, FAILED)
+        row.recipient, row.subject = recipient, subject
+        row.payload = {**row.payload, "body": body}
+        row.save(update_fields=["recipient", "subject", "payload", "updated_at"])
+        return _requeue_row(row)
+
+
 def _requeue_row(n) -> bool:
     """Вернуть упавшую строку в очередь → поставлена ли доставка.
 

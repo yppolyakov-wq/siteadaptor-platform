@@ -93,21 +93,60 @@ def first_installment_cents(event, total_cents, today=None) -> int:
     return split_amounts(total_cents, int(event.installment_count or 1))[0]
 
 
-def create_plan(ticket, *, payment_intent="", customer_id="", payment_method_id="", today=None):
+def create_plan(
+    ticket, *, payment_intent="", customer_id="", payment_method_id="", today=None, tenant=None
+):
     """R10b: создать план рассрочки для билета (идемпотентно). Первая доля = оплачена.
 
     Строит график по конфигу события и `ticket.payable_cents`, создаёт
     `InstallmentPlan` + `InstallmentCharge`-ы, помечает 1-ю долю paid (с её
     payment_intent), сохраняет мандат. Ставит `ticket.payment_state=installment`.
-    Повторный вызов вернёт существующий план (вебхук-дедуп)."""
+    Повторный вызов вернёт существующий план (вебхук-дедуп) и доделает подтверждение.
+
+    34b2: план, доли и состояние билета — одной транзакцией под блокировкой билета. Билет уже
+    отменён — первая доля получает отметку «вернуть» (`payment_holds.LATE_CHARGE`)."""
+    from django.db import transaction
+
+    from .models import InstallmentPlan, Ticket
+
+    with transaction.atomic():
+        Ticket.objects.select_for_update(of=("self",)).filter(pk=ticket.pk).first()
+        ticket.refresh_from_db(fields=["status", "payment_state", "stripe_payment_intent"])
+        plan = InstallmentPlan.objects.filter(ticket=ticket).first()
+        if plan is None:
+            plan = _write_plan(
+                ticket, payment_intent, customer_id, payment_method_id, today, tenant
+            )
+    # Первая доля оплачена → место за гостем (авто-подтверждение, если не ручное). После
+    # транзакции: отказ машины не должен отменить план — деньги уже пришли.
+    received = ticket.payment_state in (Ticket.PAYMENT_INSTALLMENT, Ticket.PAYMENT_PAID)
+    if (
+        received
+        and not ticket.event.require_manual_confirm
+        and ticket.status == Ticket.STATUS_PENDING
+    ):
+        from apps.core.fsm import IllegalTransition
+
+        from .state_machine import TicketSM
+
+        try:
+            TicketSM().apply(ticket, Ticket.STATUS_CONFIRMED)
+        except IllegalTransition:
+            pass
+    return plan
+
+
+def _write_plan(ticket, payment_intent, customer_id, payment_method_id, today, tenant):
+    """Строки плана — под блокировкой билета, в транзакции `create_plan`."""
     from django.utils import timezone
+
+    from apps.core import payment_holds, status_registry
 
     from .models import InstallmentCharge, InstallmentPlan, Ticket
 
-    existing = InstallmentPlan.objects.filter(ticket=ticket).first()
-    if existing is not None:
-        return existing
-
+    late = bool(payment_intent) and ticket.status in status_registry.cancelled_statuses_for(
+        "ticket", tenant
+    )
     today = today or timezone.localdate()
     total = ticket.payable_cents
     schedule = build_schedule(ticket.event, total, today, ticket.event.starts_at.date())
@@ -128,21 +167,12 @@ def create_plan(ticket, *, payment_intent="", customer_id="", payment_method_id=
             amount_cents=row["amount_cents"],
             status=InstallmentCharge.STATUS_PAID if first else InstallmentCharge.STATUS_SCHEDULED,
             stripe_payment_intent=payment_intent if first else "",
+            last_error=payment_holds.LATE_CHARGE if first and late else "",
         )
     ticket.payment_state = Ticket.PAYMENT_INSTALLMENT
     if payment_intent and not ticket.stripe_payment_intent:
         ticket.stripe_payment_intent = payment_intent
     ticket.save(update_fields=["payment_state", "stripe_payment_intent", "updated_at"])
-    # Первая доля оплачена → место за гостем (авто-подтверждение, если не ручное).
-    if not ticket.event.require_manual_confirm and ticket.status == Ticket.STATUS_PENDING:
-        from apps.core.fsm import IllegalTransition
-
-        from .state_machine import TicketSM
-
-        try:
-            TicketSM().apply(ticket, Ticket.STATUS_CONFIRMED)
-        except IllegalTransition:
-            pass
     return plan
 
 
@@ -182,11 +212,13 @@ def mark_no_mandate(plan) -> bool:
     """FB-33 26b: отметить план «мандата нет» (на первой доле). True — отметили сейчас."""
     from django.utils import timezone
 
+    from apps.core.payment_holds import LATE_CHARGE
+
     from .models import InstallmentCharge
 
     return bool(
         InstallmentCharge.objects.filter(plan=plan, sequence=1)
-        .exclude(last_error=NO_MANDATE)
+        .exclude(last_error__in=(NO_MANDATE, LATE_CHARGE))  # отметку «вернуть» не затираем
         .update(last_error=NO_MANDATE, updated_at=timezone.now())
     )
 

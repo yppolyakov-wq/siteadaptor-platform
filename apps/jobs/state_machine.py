@@ -40,13 +40,6 @@ class JobSM(StateMachine):
                 accepted_at=instance.accepted_at
             )
 
-        # B1.4/B1.6: отмена → вернуть использование/остаток Gutschein (однократно —
-        # FSM не даёт второй переход в cancelled).
-        if t.dst == "cancelled" and getattr(instance, "voucher_code", ""):
-            from apps.promotions.services import unredeem_voucher, voucher_return_cents
-
-            unredeem_voucher(instance.voucher_code, amount_cents=voucher_return_cents(instance))
-
         # VF-13: резерв Teile при принятии сметы (Beauftragt) — commit_stock
         # (кламп, идемпотентно); витрина не продаст заложенное под заявку.
         if t.dst == "accepted":
@@ -63,6 +56,13 @@ class JobSM(StateMachine):
             from apps.finance.advance import cancel_unpaid_for_deal
 
             cancel_unpaid_for_deal("job", instance)
+
+        # B1.4/B1.6: отмена → вернуть использование/остаток Gutschein (однократно —
+        # FSM не даёт второй переход в cancelled). После склада (34d2): заказ берёт товар раньше кода.
+        if t.dst == "cancelled" and getattr(instance, "voucher_code", ""):
+            from apps.promotions.services import unredeem_voucher, voucher_return_cents
+
+            unredeem_voucher(instance.voucher_code, amount_cents=voucher_return_cents(instance))
 
         # G11: расходники (Teile) списаны не позже erledigt (обычно уже при
         # Beauftragt — VF-13; повтор идемпотентен).

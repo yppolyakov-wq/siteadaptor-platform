@@ -72,11 +72,16 @@ def _in_tenant(tenant, fn):
         return fn()
 
 
-def notify_platform(thread) -> None:
-    """Письмо поддержке платформы: кто и о чём (текст обращения — только в админке)."""
-    to = getattr(settings, "SUPPORT_NOTIFY_EMAIL", "") or getattr(
+def platform_address() -> str:
+    """Куда платформе приходят её служебные письма."""
+    return getattr(settings, "SUPPORT_NOTIFY_EMAIL", "") or getattr(
         settings, "PLATFORM_CONTACT_EMAIL", ""
     )
+
+
+def notify_platform(thread) -> None:
+    """Письмо поддержке платформы: кто и о чём (текст обращения — только в админке)."""
+    to = platform_address()
     if not to:
         return
     try:
@@ -90,7 +95,7 @@ def notify_platform(thread) -> None:
                 "betreff": one_line(thread.subject),
             }
             body = _("Antworten Sie in der Verwaltung: %(url)s") % {
-                "url": f"{_platform_url()}/admin/support/supportthread/{thread.pk}/change/"
+                "url": f"{platform_url()}/admin/support/supportthread/{thread.pk}/change/"
             }
         sent = _in_tenant(
             tenant,
@@ -141,6 +146,6 @@ def notify_owner(thread, message) -> None:
         logger.exception("support: owner notification failed for thread %s", thread.pk)
 
 
-def _platform_url() -> str:
+def platform_url() -> str:
     scheme = "http" if getattr(settings, "DEBUG", False) else "https"
     return f"{scheme}://{getattr(settings, 'TENANT_DOMAIN_BASE', 'siteadaptor.de')}"

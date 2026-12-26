@@ -15,7 +15,6 @@ ALLOWED = {
     "apps/core/money.py": (2, "сам разбор"),
     "apps/finance/bank.py": (1, "выписка банка: своё правило тысяч до замены"),
     "apps/orders/offers.py": (1, "своё правило тысяч до замены"),
-    "apps/imports/processors/product.py": (1, "импорт"),
     "apps/imports/management/commands/import_cscart.py": (1, "импорт"),
     "apps/imports/site/structured.py": (2, "импорт"),
     "apps/imports/cscart.py": (1, "импорт"),

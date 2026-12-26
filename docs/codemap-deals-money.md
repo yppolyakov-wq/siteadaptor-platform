@@ -80,11 +80,11 @@
 
 | Ключ | Кто ставит | Срок, смысл |
 |---|---|---|
-| `stripe_evt:{id}` | `apps/billing/webhooks.py::stripe_webhook` | `apps/billing/webhooks.py::_EVENT_TTL` (3 суток); снимается при падении обработки |
+| `stripe_evt:{id}` | `apps/billing/webhooks.py::stripe_webhook` | «в работе» — `apps/billing/webhooks.py::_BUSY_TTL` (200 с), «готово» после успеха — `apps/billing/webhooks.py::_EVENT_TTL` (3 суток); снимается при падении обработки |
 | `job_lock:{dedupe_key}` | `apps/core/jobs.py::idempotent_task` | `apps/core/jobs.py::DEFAULT_LOCK_TIMEOUT` (1 час); успех держит, сбой снимает |
 | `pay-inflight:{schema}:{kind}:{id}` | `apps/core/payment_holds.py::hold_while_processing` | «оплата в пути» у брони, номера, билета |
 | `order-sessions:{schema}:{pk}` | `apps/orders/payments.py::_remember_session` | открытые сессии Checkout заказа (до `apps/orders/payments.py::ORDER_SESSIONS_MAX`) |
-| `extra-refund-retry:{…}` | `apps/core/payment_holds.py::retry_extra_refunds` | счётчик повторов возврата второго платежа (`apps/core/payment_holds.py::EXTRA_RETRY_MAX`) |
+| `extra-refund-retry:{…}` | `apps/core/payment_holds.py::retry_extra_refunds` | счётчик повторов возврата второго платежа и поздней оплаты (`apps/core/payment_holds.py::retry_late_payments`), предел `apps/core/payment_holds.py::EXTRA_RETRY_MAX` |
 
 ## 3. Единственные писатели
 
@@ -198,7 +198,7 @@
 | Задача | Что делает |
 |---|---|
 | `apps/core/tasks.py::expire_payment_holds` | снимает неоплаченные удержания (`apps/core/payment_holds.py::expire_overdue`, виды `apps/core/payment_holds.py::HOLD_KINDS`) через машину |
-| `apps/orders/tasks.py::expire_abandoned_online_orders` | автоотмена брошенного онлайн-заказа (`apps/orders/tasks.py::expire_abandoned_online`), затем `apps/orders/tasks.py::retry_late_refunds` — он же зовёт `retry_extra_refunds` для всех видов с книгой |
+| `apps/orders/tasks.py::expire_abandoned_online_orders` | автоотмена брошенного онлайн-заказа (`apps/orders/tasks.py::expire_abandoned_online`), затем `apps/orders/tasks.py::retry_late_refunds` — он же зовёт `retry_extra_refunds` для всех видов с книгой и `apps/core/payment_holds.py::retry_late_payments` (поздняя оплата отменённой сделки) |
 | `apps/promotions/tasks.py::expire_reservations`, `apps/orders/tasks.py::expire_anprobe_reservations` | истечение резерваций |
 | `apps/events/tasks.py::charge_installments` | списание долей рассрочки (`apps/events/payments.py::charge_due_installments`) |
 | `apps/stays/tasks.py::auto_fulfil_stays` | выехавшие → исполнено (выручка) |
@@ -215,8 +215,28 @@
 ### Стопка 33 (FB-33): новые имена
 
 - `apps/billing/state_machine.py::lock_tenant` (33d3) — строка бизнеса под блокировкой до решения об оплате.
+- `apps/billing/featured_terms.py::pay, set_until, lock, drop, show, move, forget, pause_lost, days_waiting` (34c1, 34c2) — платежи и сроки продвижения листингов: платёж учитывается один раз; нет листинга в портале — дни стоят, вернулся — идут дальше.
+- `apps/billing/subscription_sync.py::sync` (34b) — статус подписки решает ответ Stripe; событие — только повод спросить.
+- `apps/billing/closing.py::closes_at, closes_on, overdue, banner, notice_key` (34b4) — день закрытия без подписки (за неоплату — не раньше 3 дней после ушедшего письма, 34-BR): по нему закрывает проход, его показывают письма (`apps/billing/tasks.py::send_unpaid_notice`) и плашка `templates/tenant/_subscription_closing.html`.
 - `apps/tenants/admin.py::TenantAdminForm` (33d) — форма бизнеса: пишется только изменённое, встречная правка полей оплаты и модулей — отказ.
 - `apps/core/form_fields.py::SharedFieldsMixin`, `resolve_shared`, `as_shown`, `DATETIME_LOCAL_FMT`, `RELOAD` (33h, 33h2) — поля, которые меняют и продажи: отметка страницы и отказ при встречной правке.
+
+### Стопка 34 (FB-33): новые имена (map_drift при закрытии стопки)
+
+- `apps/billing/closing.py::CLOSING_STATUSES, LAST_NOTICE_DAYS, WARNED_DAYS, UNSENT_AFTER, grace, notices, warned_at, cannot_be_warned, is_last_notice` — сроки закрытия и писем: второе письмо за 3 дня, 3 дня открыт после принятого письма, через 20 часов без отправки узнаёт владелец платформы.
+- `apps/billing/featured_terms.py::BOOKED, DUPLICATE, REFUSED, DAY` — исходы `pay`; `apps/billing/featured_terms.py::waits` — аннотация «дни стоят или не показаны», `apps/billing/featured_terms.py::paid_refs` — ключи, за которые бизнес платил.
+- `apps/billing/state_machine.py::CANCELED`, `apps/billing/services.py::mark_canceled, UNPAID_NOTICE_DAYS` — «отменил сам» и «не меньше 7 дней предупреждения»; сроки — `config/settings/base.py::BILLING_UNPAID_GRACE_DAYS, BILLING_CANCELED_GRACE_DAYS`.
+- `apps/billing/subscription_sync.py::PAYING, UNPAID, PENDING, HELD, SyncRetry, SyncRefused, payable_customer` — ответ Stripe о бизнесе и «решить сейчас нельзя»; потолки вопроса — `apps/billing/subscription_sync.py::LOCK_KEY, LOCK_WAIT, TOTAL_SECONDS, CONNECT_SECONDS, READ_SECONDS, MIN_SECONDS, PAGE`.
+- `apps/billing/tasks.py::check_paid_businesses, queue_unpaid_notice, remind_unpaid` — «оплачен, а срок прошёл» письмом владельцу платформы; письма о неоплате сразу и из суточного прохода.
+- `apps/billing/views.py::STATUS_LABELS, stripe_failed` — статус словом; сбой или отказ Stripe — сообщение на экране, а не 500 (отказ — «напишите нам», молчание — «попробуйте позже»).
+- `apps/core/folio.py::CLAIM_MARK, claim_refund, claimed_rows, release_refund` — отметка «возврат начат» у строк книги.
+- `apps/core/payment_holds.py::LATE_SOURCE, LATE_CHARGE, CLAIM_CHARGE, REFUND_RETRY_PAUSES, refund_retry_pause, late_rows, late_charges, late_refund_pending, refund_interrupted` — что ещё не подтвердил Stripe и когда повторить.
+- `apps/core/refunds.py::STRIPE_KEY_LIFE, confirm_claimed` — спросить Stripe об оборванном возврате тем же ключом.
+- `apps/core/money.py::MAX_COLUMN_AMOUNT, parse_cell_amount` — сумма из ячейки файла.
+- `apps/jobs/services.py::lock_lines`, `apps/stays/services.py::lock_units` — товары сметы и номера под блокировкой в общем порядке.
+- `apps/notifications/tasks.py::gave_up, requeue_given_up` — важное письмо, от которого обычный повтор отказался, — ещё одна попытка той же строкой.
+- `apps/promotions/models.py::MAX_DISCOUNT_PERCENT` — потолок скидки, форма и импорт.
+- `scripts/preflight.py::docs_tests` — тесты короткого прогона CI (34a).
 
 ### Стопка 27 (FB-33): новые имена (map_drift при закрытии стопки)
 

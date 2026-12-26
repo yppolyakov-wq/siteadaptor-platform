@@ -31,9 +31,13 @@ def pass_checkout_url(plan, tenant, *, name, email, success_url, cancel_url) -> 
 
 def purchase_pass(*, tenant_schema, plan_id, name, email, payment_intent="") -> bool:
     """Вебхук: оплата абонемента → выпустить Pass + письмо с кодом. Кросс-схемно,
-    идемпотентно (по payment_intent)."""
+    идемпотентно (по payment_intent).
+
+    34b2: карта и выручка — одной транзакцией; повтор догоняет письмо. Две доставки сразу
+    ждут друг друга на строке тарифа: у платежа тариф один, своей строки до карты у него нет."""
     from datetime import timedelta
 
+    from django.db import transaction
     from django.utils import timezone
     from django_tenants.utils import schema_context
 
@@ -42,10 +46,13 @@ def purchase_pass(*, tenant_schema, plan_id, name, email, payment_intent="") -> 
 
     if not tenant_schema or not plan_id:
         return False
-    with schema_context(tenant_schema):
-        if payment_intent and Pass.objects.filter(stripe_payment_intent=payment_intent).exists():
-            return True  # уже выпущен (повтор вебхука)
-        plan = PassPlan.objects.filter(id=plan_id).select_related("service").first()
+    with schema_context(tenant_schema), transaction.atomic():
+        plan = PassPlan.objects.select_for_update(no_key=True).filter(id=plan_id).first()
+        if payment_intent:
+            issued = Pass.objects.filter(stripe_payment_intent=payment_intent).first()
+            if issued is not None:
+                _email_code(issued)  # уже выпущен (повтор вебхука); дубль письма гасит ключ
+                return True
         if plan is None:
             return False
         valid_until = (
