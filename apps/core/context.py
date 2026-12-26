@@ -454,7 +454,8 @@ def modules_nav(request):
     # Только если секция hero включена (иначе зря тянем картинку).
     hero_enabled = any(s["key"] == "hero" and s["enabled"] for s in cfg["sections"])
     hero_preload = cfg["hero_image"] if hero_enabled else ""
-    if (cfg.get("design") or {}).get("layout") == "speisekarte":
+    layout = (cfg.get("design") or {}).get("layout")
+    if layout == "speisekarte" or layout == "lieferung" and cfg.get("hero_style") == "split":
         hero_preload = ""  # первый экран — фото блюда дня: оно само в HTML с высоким приоритетом
     # S3: «обложка» раздела — интро/hero над лендингом архетипа (по текущему
     # url_name). Рендерится один раз в _base.html, поверх любого лендинга.

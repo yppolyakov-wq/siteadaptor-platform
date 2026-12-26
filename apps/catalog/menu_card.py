@@ -8,6 +8,8 @@ from decimal import Decimal
 
 from django.utils.formats import number_format
 
+from apps.core.money import parse_amount
+
 from . import food
 from .pricing import grundpreis
 from .week_plan import text_lang
@@ -155,7 +157,7 @@ RINGS_MAX = 4
 
 def _cm(label: str):
     found = _CM.search(label or "")
-    return (Decimal(found[1].replace(",", ".")), found[0]) if found else None
+    return (parse_amount(found[1]), found[0]) if found else None
 
 
 def rings(product) -> list[dict]:
@@ -170,13 +172,13 @@ def rings(product) -> list[dict]:
     if len({size[0] for size, _v in sizes}) != len(sizes):
         return []
     big = max(size[0] for size, _v in sizes)
-    first = first_variant(product)
+    first = first_variant(product) or min(sizes, key=lambda pair: pair[0][0])[1]
     return [
         {
             "pk": str(v.pk),
             "label": size[1],
             "pct": int(size[0] * 100 / big),
-            "chosen": first is not None and v.pk == first.pk,
+            "chosen": v.pk == first.pk,
         }
         for size, v in sorted(sizes, key=lambda pair: pair[0][0])
     ]
@@ -200,7 +202,8 @@ def size_choices(product) -> list[dict]:
             {
                 "variant": v,
                 "price": price,
-                "old": None if own else v.price_value,
+                # зачёркивать можно только разрешённое акции (SF-7, § 11 PAngV)
+                "old": None if own else product.promo_old,
                 "per": v.grundpreis if own else grundpreis(price, product.unit, amount),
                 "chosen": first is not None and v.pk == first.pk,
             }
@@ -221,14 +224,21 @@ def goes_with(product, limit: int) -> list:
     другого раздела по кругу, порядок разделов — как в меню."""
     from itertools import chain, zip_longest
 
+    from django.db.models import F, Window
+    from django.db.models.functions import RowNumber
+
     from .models import Product
     from .prefetch import prefetch_cards
 
+    first = ("-is_featured", "created_at", "pk")
+    place = Window(RowNumber(), partition_by=F("category_id"), order_by=first)
     found = (
-        Product.objects.filter(is_active=True, category__isnull=False)
+        Product.objects.filter(is_active=True, category__is_active=True)
         .exclude(category=product.category_id)
         .select_related("category")
-        .order_by("category__sort_order", "category_id", "-is_featured", "created_at")[: limit * 10]
+        .annotate(place=place)
+        .filter(place__lte=limit * 2)  # запас на распроданные и «не сегодня»
+        .order_by("category__sort_order", "category_id", *first)
     )
     by_section: dict = {}
     for dish in prefetch_cards(found):

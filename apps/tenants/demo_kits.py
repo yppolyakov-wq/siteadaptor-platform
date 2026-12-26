@@ -24824,6 +24824,16 @@ def _gasthaus_kit() -> DemoKit:
 KITS["restaurant"] = _gasthaus_kit()
 
 
+def _pizzeria_kit() -> DemoKit:
+    """FB-34.60.7c: пиццерия с доставкой «Nonna Pia» — витрина дизайна «Lieferung»."""
+    from .demo_pizzeria import pizzeria_kit
+
+    return pizzeria_kit(DemoKit)
+
+
+KITS["pizza_delivery"] = _pizzeria_kit()
+
+
 #: Бюджет ширины строки меню в пикселях. Контейнер шапки — `max-w-7xl`, и на меню
 #: приходится ~788 px на широком экране (замер 1280/1440/1920), но на 1024 px
 #: остаётся заметно меньше. Берём с запасом, чтобы `fitNav` не уводил хвост в
@@ -24984,6 +24994,8 @@ def _kit_sections(kit: DemoKit) -> list[dict]:
         what = kit.section_data.get(s["key"])
         if what:
             s["data"] = dict(what)  # LB-4d-3: «Neu im Sortiment» — новинки, а не избранное
+            if "limit" in what:
+                s["limit"] = s["data"].pop("limit")  # число карточек — ключ самой секции
         lay = kit.section_layouts.get(s["key"])
         if lay:
             s["layout"] = dict(lay)  # фидбэк 2026-08-27: число колонок секции

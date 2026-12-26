@@ -109,7 +109,9 @@ def _home(rep, page, tag, quotes) -> None:
 
 
 def _cart(rep, page, tag, quotes) -> None:
-    page.evaluate("document.querySelector('[data-grid=products] .js-add-form button').click()")
+    page.evaluate(
+        "document.querySelector('[data-grid=products] form[data-tk-form] button').click()"
+    )
     page.wait_for_function(
         "[...document.querySelectorAll('[data-cart-badge]')].some(b => +b.textContent > 0)"
     )

@@ -15,7 +15,7 @@
     «Alle anzeigen» прилипала к заголовку.{% endcomment %}
     <span class="flex flex-wrap items-center justify-end gap-2 sm:gap-3">
       {% url 'storefront-products' as products_url %}{% builtin_all_url section_row products_url as all_url %}{% section_show_all site 'products' as sa %}{% if sa %}<a href="{{ all_url }}" class="inline-flex min-h-[24px] items-center text-sm font-medium text-indigo-600 hover:underline">{% trans "View all" %} →</a>{% endif %}
-      {% if section_row.style|slice:":10" != "preisliste" %}{% include "storefront/_grid_view.html" with grid_key="products" %}{% else %}{% include "storefront/_price_view_toggle.html" with pl_style=section_row.style plv_key="products" %}{% endif %}
+      {% if storefront_layout == "lieferung" and not products_are_samples and not section_row.style %}{% elif section_row.style|slice:":10" != "preisliste" %}{% include "storefront/_grid_view.html" with grid_key="products" %}{% else %}{% include "storefront/_price_view_toggle.html" with pl_style=section_row.style plv_key="products" %}{% endif %}
     </span>
   </div>
   {% section_intro site 'products' as si %}
@@ -37,9 +37,9 @@
   {% else %}
   {% builtin_all_url section_row products_url as more_url %}{% row_card section_row as row_card_style %}
   <div data-grid="products" class="{% grid_classes site 'products' %}" {% grid_attrs site 'products' count=products_preview|length more=True %}>
-    {% for p in products_preview %}
+    {% if storefront_layout == "lieferung" and not products_are_samples and not row_card_style %}{% menu_labels_active as show_labels %}{% dish_rows products_preview as rows %}{% for r in rows %}{% include "storefront/lieferung/_kachel.html" with p=r.product tag="div" %}{% endfor %}{% else %}{% for p in products_preview %}
       {% include "storefront/_product_card.html" with storefront_card_style=row_card_style %}
-    {% endfor %}
+    {% endfor %}{% endif %}
   {% include "storefront/_grid_more.html" %}
   </div>
   {% endif %}

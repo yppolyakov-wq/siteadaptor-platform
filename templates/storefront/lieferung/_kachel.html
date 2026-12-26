@@ -1,4 +1,4 @@
-{% load i18n siteui %}{% comment %}FB-34.60.6c: блюдо плиткой или строкой (вид — у раздела). Вход: r (`menu_card._row`), p, show_labels.{% endcomment %}<li class="lf-dish">
+{% load i18n siteui %}{% comment %}FB-34.60.6c: блюдо плиткой или строкой (вид — у раздела). Вход: tag (пусто — li), r (`menu_card._row`), p, show_labels.{% endcomment %}<{{ tag|default:"li" }} class="lf-dish">
   {% if p.primary_image %}<a href="{{ p.get_absolute_url }}" class="lf-dish-photo" tabindex="-1" aria-hidden="true">{% include "storefront/cards/_photo.html" with ratio="" %}</a>{% endif %}
   <div class="lf-dish-text">
     <h3 class="lf-dish-name"><a href="{{ p.get_absolute_url }}"{% if r.lang %} lang="{{ r.lang }}"{% endif %}>{{ p }}</a></h3>
@@ -11,4 +11,4 @@
     {% if p.promo_price and p.promo_lowest is not None %}<p class="lf-dish-per">{% blocktrans with p=p.promo_lowest %}Lowest price in the last 30 days: {{ p }} €{% endblocktrans %}</p>{% endif %}</div>{% endif %}
     {% if not p.in_stock %}<p class="lf-dish-out">{% trans "sold out" %}</p>{% else %}{% include "storefront/lieferung/_plus.html" %}{% endif %}
   </div>
-</li>
+</{{ tag|default:"li" }}>

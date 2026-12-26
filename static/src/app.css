@@ -3093,7 +3093,7 @@ html:not(.dark) [data-sf-layout="lieferung"][data-stu-page="home"] header[data-s
 .lf-seg label { position: relative; flex: 1 1 0; min-width: 0; cursor: pointer; }
 .lf-seg input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 .lf-seg span { display: flex; align-items: center; justify-content: center; min-height: 48px; padding: .25rem .5rem; border-radius: 12px; text-align: center; font-weight: 550; }
-.lf-seg input:checked + span { background: var(--lf-paper); color: var(--lf-red); font-weight: 700; box-shadow: 0 2px 8px rgb(35 40 63 / 0.12); }
+.lf-seg input:checked + span { background: var(--lf-paper); color: var(--lf-red); font-weight: 700; box-shadow: inset 0 0 0 2px var(--lf-red); }
 .lf-seg input:focus-visible + span { outline: 2px solid var(--lf-ink); outline-offset: 2px; }
 .lf-label { display: block; margin-bottom: .375rem; font-weight: 650; }
 .lf-input { width: 100%; min-height: 56px; padding: 0 1.125rem; border: 1.5px solid var(--lf-line); border-radius: 14px; background: var(--lf-paper); color: inherit; font-size: 1.125rem; font-variant-numeric: tabular-nums; }
@@ -3262,7 +3262,8 @@ html:not(.dark) [data-sf-layout="lieferung"][data-stu-page="home"] header[data-s
 .lf-pick > span { flex: 1; min-height: 48px; padding: .75rem 1.125rem; border-radius: 14px; background: var(--lf-sky); overflow-wrap: anywhere; }
 .lf-sizes .lf-pick > span { display: grid; align-content: center; justify-items: center; gap: .125rem; padding: .75rem .5rem; border-radius: 18px; text-align: center; }
 .lf-pick input:checked + span { background: var(--accent, #c8291d); color: var(--accent-ink, #fff); }
-.lf-pick input[type="checkbox"]:checked + span::before { content: "✓ " / ""; }
+.lf-pick input:checked + span::before { content: "✓ " / ""; }
+.lf-sizes .lf-pick input:checked + span::before { position: absolute; top: .5rem; left: .75rem; }
 .lf-pick input:focus-visible + span { outline: 2px solid var(--lf-ink); outline-offset: 2px; }
 .lf-pick input:disabled + span { opacity: .55; cursor: not-allowed; }
 .lf-buy { display: flex; flex-wrap: wrap; gap: .75rem; }
@@ -3276,6 +3277,19 @@ html:not(.dark) [data-sf-layout="lieferung"][data-stu-page="home"] header[data-s
 @media (min-width: 768px) { .lf-tiles-six { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (min-width: 1024px) { .lf-tiles.lf-tiles-six { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
 @media (forced-colors: active) { .lf-pick input:checked + span { outline: 2px solid CanvasText; outline-offset: -2px; } }
+.lf-order { margin-bottom: 3.5rem; }
+.lf-cta, .dark .lf-cta { --lf-ink: #23283f; }
+.lf-way .lf-link { color: var(--lf-ink); }
+.lf-cta { padding: 1.75rem; border-radius: 32px; background: #fff3c9; color: #23283f; }
+.lf-cta .lf-h2 { margin-bottom: .75rem; color: inherit; }
+.lf-cta .lf-intro { margin-top: 0; }
+@media (min-width: 768px) { .lf-cta { padding: 3.5rem; } }
+@media (max-width: 639px) {
+  :is(.lf-tiles:not(.lf-tiles-six), [data-grid="products"]) > .lf-dish:has(> .lf-dish-photo) { grid-template-columns: 6rem minmax(0, 1fr); gap: 0 1rem; }
+  :is(.lf-tiles:not(.lf-tiles-six), [data-grid="products"]) > .lf-dish > .lf-dish-photo { grid-row: 1 / 3; }
+  :is(.lf-tiles:not(.lf-tiles-six), [data-grid="products"]) > .lf-dish > .lf-dish-photo > div { aspect-ratio: 1; }
+  :is(.lf-tiles:not(.lf-tiles-six), [data-grid="products"]) > .lf-dish > .lf-dish-photo ~ .lf-dish-text { padding-top: 0; }
+}
 /* шапка, касса, панель меню, подвал (FB-34.60.7b) */
 .lf-cart { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 46px; padding: 0 1rem; border-radius: 14px; background: #ffd95a; color: #23283f; font-weight: 700; white-space: nowrap; }
 .lf-cart:hover { background: #ffcf33; }
@@ -3317,7 +3331,8 @@ html:not(.dark) [data-sf-layout="lieferung"][data-stu-page="cart"] { background-
   [data-sf-layout="lieferung"] #sf-menu [data-sf-menu-pane] li img { aspect-ratio: 1; border-radius: 50%; }
   [data-sf-layout="lieferung"] #sf-menu [data-sf-menu-pane] li:has(img) span { justify-content: center; text-align: center; }
 }
-[class^="lf-"] a:focus-visible, .lf-btn:focus-visible, .lf-link:focus-visible, .lf-plus:focus-visible { outline: 2px solid var(--lf-ink); outline-offset: 2px; }
+[class^="lf-"] a:focus-visible, .lf-btn:focus-visible, .lf-link:focus-visible, .lf-plus:focus-visible, .lf-cart:focus-visible, #lf-bag-title:focus-visible { outline: 2px solid var(--lf-ink); outline-offset: 2px; }
+@media (max-width: 359px) { .lf-pay-lines .lf-pay-act { grid-column: 1 / -1; justify-content: flex-end; } }
 @media (forced-colors: active) { .lf-seg input:checked + span { outline: 2px solid CanvasText; outline-offset: -2px; } .lf-btn, .lf-plus { border: 1px solid ButtonText; } }
 
 /* M21.10: разметка страниц сайта и правовых текстов (редактор «Seiten»). Только классы

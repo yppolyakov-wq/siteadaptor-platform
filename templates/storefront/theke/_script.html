@@ -2,14 +2,14 @@
 затёрли бы друг друга. Вход: bag_look — чей пакет (пусто — «Theke»).{% endcomment %}<p class="sr-only" role="status" data-tk-live></p>
 <script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
 (function () {
-  var URL = "{% url 'storefront-cart-bag' %}", CART = "{% url 'storefront-cart' %}", LIMIT = 15000;
+  var URL = "{% url 'storefront-cart-bag' %}", CART = "{% url 'storefront-cart' %}", LIMIT = 15000, SHOWN = {% if bag_look %}true{% else %}false{% endif %};
   var T = { failed: "{% if bag_look %}{% trans "Das hat nicht geklappt. Bitte prüfen Sie Ihre Bestellung." as t %}{% else %}{% trans "Das hat nicht geklappt. Bitte prüfen Sie Ihre Tüte." as t %}{% endif %}{{ t|escapejs }}", limit: "{% trans "Mehr ist gerade nicht da." as t %}{{ t|escapejs }}" };
   var head = { "X-Requested-With": "fetch", "X-Tk-Bag": "{{ bag_look|default:"1" }}" }, queue = Promise.resolve();
   var all = function (sel, box) { return Array.prototype.slice.call((box || document).querySelectorAll(sel)); };
   var watch = window.MutationObserver ? new MutationObserver(function () { later(function () { return refresh(true); }); }) : null;
   function later(job) { queue = queue.then(job, job); return queue; }
   // живая область есть и в панели меню: открытая панель делает остальную страницу недоступной
-  function say(text) { all("[data-tk-live]").forEach(function (el) { el.textContent = ""; setTimeout(function () { el.textContent = text; }, 60); }); }
+  function say(text) { all("[data-tk-live]").forEach(function (el) { el.textContent = ""; setTimeout(function () { var hint = document.querySelector("[data-tk-bag] [data-lf-way-hint]"); el.textContent = text + (hint && hint.textContent ? " " + hint.textContent : ""); }, 60); }); }
   // отказ видят все: тост страницы сам живая область; панель меню перекрывает страницу — там голосом и строкой
   function warn(text) {
     var t = document.getElementById("sf-toast"), menu = document.getElementById("sf-menu");
@@ -36,7 +36,8 @@
       if (to) to.focus();
     }
   }
-  var steps = {};
+  // сколько ещё можно положить: со страницей — из пакета, дальше — из ответов
+  var known = document.getElementById("tk-steps"), steps = known ? JSON.parse(known.textContent) : {};
   function show(d, quiet) {
     steps = d.steps || {};
     all("[data-tk-bag]").forEach(function (el) {
@@ -44,14 +45,20 @@
       box.innerHTML = d.bag;
       var inside = el.contains(document.activeElement), id = inside && document.activeElement.id;
       el.replaceWith(box.firstElementChild);
-      if (inside) { var a = id && document.getElementById(id) || document.querySelector("[data-tk-bag] a"); if (a) a.focus(); }
+      if (inside) { var a = id && document.getElementById(id) || document.querySelector('[data-tk-bag] [tabindex="-1"]') || document.querySelector("[data-tk-bag] a"); if (a) a.focus(); }
     });
     all("[data-tk-step]").forEach(function (box) { step(box, d.steps[box.dataset.tkStep]); });
     all("[data-tk-total]").forEach(function (el) { el.textContent = d.total; });
     all("[data-tk-bar]").forEach(function (el) { el.hidden = !d.count; });
     all("[data-cart-badge]").forEach(function (b) { b.textContent = d.count; b.classList.toggle("hidden", !d.count); });
     if (watch) watch.takeRecords();
-    if (!quiet) say(d.say);
+    if (quiet) return;
+    // пакета на странице не видно — ответ показываем тостом (он сам живая область)
+    var toast = document.getElementById("sf-toast");
+    if (!SHOWN || !toast || document.querySelector("[data-tk-bag]")) return say(d.say);
+    toast.textContent = ""; setTimeout(function () { toast.textContent = d.say; }, 60); // тот же текст подряд иначе не прочтут
+    toast.classList.add("show");
+    clearTimeout(warn.off); warn.off = setTimeout(function () { toast.classList.remove("show"); }, 2500);
   }
   // зависший запрос не держит очередь: через LIMIT мс — сбой
   function ask(url, opt) {
@@ -60,7 +67,8 @@
     return fetch(url, opt).then(function (r) { return r.json(); }).finally(function () { clearTimeout(timer); });
   }
   function bag() { return ask(URL, { headers: head }).then(function (d) { if (!d.ok) throw 0; return d; }); }
-  function refresh(quiet) { return bag().then(function (d) { show(d, quiet); }, function () { warn(T.failed); }); }
+  // told: причину отказа уже сказали — сбой обновления её не затирает
+  function refresh(quiet, told) { return bag().then(function (d) { show(d, quiet); }, function () { if (!told) warn(T.failed); }); }
   // Ответа нет — неизвестно, лёг ли товар: не шлём второй раз, а показываем, что в пакете на сервере
   function check() {
     return bag().then(function (d) { show(d, true); warn(T.failed); }, function () { location.assign(CART); });
@@ -69,18 +77,18 @@
     var form = e.target.closest("form[data-tk-form]");
     if (!form) return;
     e.preventDefault();
-    var id = e.submitter && e.submitter.id;
+    var by = e.submitter || document.activeElement, id = by && form.contains(by) && by.id;
     later(function () {
       // пакет мог приехать новым, пока клик ждал очереди: шлём живую форму с нынешним числом
       if (id) { var now = document.getElementById(id); if (!now) return; form = now.form; }
       if (form.hidden) return;
-      var s = form.elements.product && steps[form.elements.product.value];
+      var s = form.elements.product && !form.elements.variant && steps[form.elements.product.value];
       if (s && !s.more) return warn(T.limit);
       if (form.querySelector('[aria-disabled="true"]')) return warn(T.limit);
       return ask(form.action, { method: "POST", body: new FormData(form), headers: head }).then(function (d) {
         if (d.ok && d.bag) return show(d);
         warn(d.error || T.failed);
-        return refresh(true);
+        return refresh(true, true);
       }, check);
     });
   });

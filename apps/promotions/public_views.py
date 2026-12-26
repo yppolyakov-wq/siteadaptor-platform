@@ -2625,7 +2625,7 @@ def product_detail(request, pk=None, pslug=None, cslug=None):
     if layout == "lieferung" and product.category_id:
         from apps.catalog import menu_card
 
-        related = attach_promos(menu_card.goes_with(product, limit)) or related
+        related = attach_promos(menu_card.goes_with(product, min(limit, 6))) or related
     related_grid = siteconfig.grid_class_string(related_layout)
     # DL-16.6 (D4): «Automatisch» — похожих больше, чем колонок ряда → лента
     # [data-sf-slider]; в пределах ряда — сетка. «Slider» (scroll) отдаёт ленту движок

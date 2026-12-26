@@ -1,6 +1,6 @@
 {% load i18n siteui %}{% comment %}FB-34.60.6c: «Ihre Bestellung» рядом с меню. Данные — `orders/bag.py::context`; приходит и со страницей, и ответом
 `storefront-cart-bag`. Доставку дописывает скрипт (`_bag_way.html`): индекс знает только браузер.{% endcomment %}<section class="lf-bag" data-tk-bag data-goods="{{ bag_goods_cents|stringformat:"d" }}" aria-labelledby="lf-bag-title">
-  <h2 id="lf-bag-title" class="lf-bag-title">{% trans "Ihre Bestellung" %}</h2>
+  <h2 id="lf-bag-title" tabindex="-1" class="lf-bag-title">{% trans "Ihre Bestellung" %}</h2>
   {% if bag_lines %}<ul class="lf-bag-lines">{% for line in bag_lines %}
     <li><div class="lf-bag-top"><span class="min-w-0"><b>{{ line.title }}</b></span><span class="lf-num">{{ line.sum|floatformat:2 }} {{ bag_currency|cursym }}</span></div>
       <div class="lf-bag-top"><span class="lf-muted min-w-0">{{ line.detail }}</span>{% if line.key %}<div class="lf-step">

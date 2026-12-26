@@ -155,7 +155,7 @@
       </form>
     </details>
   {% endif %}{% endif %}
-  {% if 'instore' not in product_detail_hidden and storefront_look != 'katalog' and not theke and storefront_layout != "speisekarte" and storefront_layout != "lieferung" %}<div data-sf-section="product_instore"><p class="mt-6 text-sm text-gray-500">
+  {% if 'instore' not in product_detail_hidden and storefront_look != 'katalog' and not theke and storefront_layout != "speisekarte" and storefront_layout != "lieferung" or storefront_layout == "lieferung" and not storefront_orders_active and 'instore' not in product_detail_hidden %}<div data-sf-section="product_instore"><p class="mt-6 text-sm text-gray-500">
     {% trans "Available in store." %}
     {% if request.tenant.opening_hours %}<br>{{ request.tenant.opening_hours_localized|linebreaksbr }}{% endif %}
   </p>

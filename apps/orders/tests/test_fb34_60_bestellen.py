@@ -55,6 +55,7 @@ def test_menu_is_tiles_with_the_cart_beside():
     # «+» идёт через очередь корзины; второй обработчик положил бы блюдо дважды
     assert 'class="js-add-form"' not in page
     assert page.count('action="/warenkorb/add/" data-tk-form') == 3
+    assert 'id="tk-steps"' in page
 
 
 def test_rows_for_drinks_few_dishes_and_no_photos():

@@ -108,6 +108,35 @@ def test_goes_with_takes_other_sections_in_turn():
     assert "lf-tiles-six" in page and "Kuchen" in page
 
 
+def test_crowded_section_leaves_room_for_the_others():
+    pizza, pasta, drinks = _pizza(), _category("Pasta", 2), _category("Drinks", 3)
+    for number in range(30):
+        _dish(f"Pasta {number}", pasta)
+    cola = _dish("Cola", drinks)
+    hidden = _category("Alt", 4)
+    old = _dish("Altes", hidden)
+    type(hidden).objects.filter(pk=hidden.pk).update(is_active=False)
+    got = menu_card.goes_with(pizza, 2)
+    assert cola in got and old not in menu_card.goes_with(pizza, 40)
+
+
+def test_sold_out_pizza_keeps_its_photo():
+    pizza = _pizza()
+    pizza.variants.update(stock_quantity=0)
+    assert [r["chosen"] for r in menu_card.rings(pizza)] == [True, False, False]
+
+
+@pytest.mark.parametrize("old", [None, Decimal("7.50")])
+def test_struck_price_is_only_what_the_promotion_may_announce(monkeypatch, old):
+    """SF-7, § 11 PAngV: размер без своей цены берёт акцию; старая цена — та, что разрешена."""
+    pizza = _dish("Margherita", _category("Pizza"), "8.50", images=PHOTO)
+    ProductVariant.objects.create(product=pizza, label="26 cm")
+    monkeypatch.setattr(menu_card, "_price", lambda product, variant=None: Decimal("6.00"))
+    pizza.promo, pizza.promo_old = None, old
+    [size] = menu_card.size_choices(pizza)
+    assert (size["price"], size["old"]) == (Decimal("6.00"), old)
+
+
 def test_other_designs_keep_the_common_form():
     page = _page(_pizza(), bundle="speisekarte")
     assert "lf-" not in page and "data-variant-select" in page
@@ -145,3 +174,15 @@ def test_checkout_of_other_designs_is_untouched():
     dish = _dish("Lasagne", _category("Pasta"), "12.90")
     page = _cart_page({f"{dish.pk}:": 1}, bundle="speisekarte")
     assert "Fast geschafft" not in page and "lf-" not in page and "X-Tk-Bag" not in page
+
+
+def test_first_screen_photo_is_not_fetched_on_other_pages():
+    """Круглое фото первого экрана само просит высокий приоритет; на блюде его нет вовсе."""
+    pizza = _pizza()
+    request = _cart_req({})
+    request.tenant = TenantFactory(business_type="restaurant")
+    sitetemplates.apply_bundle(request.tenant, "lieferung")
+    request.tenant.site_config["hero_image"] = "/m/hero.webp"
+    request.tenant.save(update_fields=["site_config"])
+    response = storefront.product_detail(request, pslug=pizza.slug, cslug=pizza.category.slug)
+    assert "/m/hero.webp" not in response.content.decode()
