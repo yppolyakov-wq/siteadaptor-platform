@@ -193,25 +193,33 @@
             var totEl = sum.querySelector("[data-grand-total]");
             var grand = +sum.dataset.grandCents, fee = +sum.dataset.feeCents;
             var free = +sum.dataset.freeCents, sym = sum.dataset.sym;
+            // порог «бесплатно от» — по товарам до кода, как в заказе
+            var goods = {{ ship_subtotal_cents|default:0|stringformat:"d" }};
             function eur(c) { return (c / 100).toFixed(2).replace(".", ",") + " " + sym; }
+            // живая область итога: тот же текст второй раз не писать
+            function put(el, text) { if (el.textContent !== text) el.textContent = text; }
             function apply() {
               // SHP-2: сбор и порог — у выбранного способа (партиал способов кладёт их в data-*)
               var d = document.querySelector('[data-ship-option]:checked') || document.querySelector('input[type=hidden][data-ship-option]');
               var delivery = !!d && d.dataset.kind !== "pickup";
               if (d) { fee = +d.dataset.feeCents || 0; free = +d.dataset.freeCents || 0; }
-              var f = delivery ? (free && grand >= free ? 0 : fee) : 0;
+              var f = delivery ? (free && goods >= free ? 0 : fee) : 0;
               line.classList.toggle("hidden", !delivery);
               line.classList.toggle("flex", delivery);
               // M4-D: подсказка «ещё X € до бесплатной доставки» — только при доставке.
               var hint = document.getElementById("free-shipping-hint");
               // SHP-2: подсказка — порог ТОГО способа, к которому она посчитана
               if (hint) hint.classList.toggle("hidden", !delivery || +hint.dataset.freeCents !== free);
-              if (delivery) feeEl.textContent = f ? eur(f) : "{% trans 'free' %}";
-              totEl.textContent = eur(grand + f);
+              // курьер с зонами: до индекса цена — «ab», вне зон доставки нет
+              var zone = (delivery && d.dataset.zoneState) || "";
+              var from = zone === "open" ? "{% trans 'ab' %} " : "";
+              if (delivery) put(feeEl, zone === "none" ? "{% trans 'nicht möglich' %}" : f || from ? from + eur(f) : "{% trans 'free' %}");
+              put(totEl, from + eur(grand + f));
             }
             document.querySelectorAll('input[name=fulfillment]').forEach(function (r) {
               r.addEventListener("change", apply);
             });
+            document.addEventListener("ship:fee", apply);
             apply();
           })();
         </script>

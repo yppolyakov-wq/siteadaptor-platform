@@ -43076,3 +43076,43 @@ msgstr "Для одягу та спеціалізованих магазинів
 
 msgid "Banner → Bereiche → Klassiker → Service"
 msgstr "Банер → Розділи → Класика → Послуги"
+
+msgid "Preis je nach Postleitzahl"
+msgstr "Ціна залежить від індексу"
+
+msgid "Der Lieferpreis hängt von Ihrer Postleitzahl ab."
+msgstr "Ціна доставки залежить від вашого індексу."
+
+msgid "Lieferung nach {plz}: {fee}."
+msgstr "Доставка в {plz}: {fee}."
+
+msgid "Ab {free} kostenlos."
+msgstr "Безкоштовно від {free}."
+
+msgid "Mindestbestellwert {min}."
+msgstr "Мінімальне замовлення {min}."
+
+msgid "Mindestbestellwert {min}, es fehlen noch {gap}."
+msgstr "Мінімальне замовлення {min}, бракує {gap}."
+
+msgid "Nach {plz} liefern wir leider nicht."
+msgstr "У {plz} ми, на жаль, не доставляємо."
+
+msgid "Liefergebiete und Preise"
+msgstr "Зони доставки та ціни"
+
+msgid "Übrige Orte"
+msgstr "Інші місця"
+
+#, python-format
+msgid "Die Lieferung nach %(plz)s kostet jetzt %(fee)s €. Bitte prüfen Sie den Betrag und bestellen Sie noch einmal."
+msgstr "Доставка в %(plz)s тепер коштує %(fee)s €. Перевірте суму та оформіть замовлення ще раз."
+
+msgid "Bezahlt wird bei der Lieferung."
+msgstr "Оплата під час доставки."
+
+msgid "nicht möglich"
+msgstr "недоступна"
+
+msgid "Bitte geben Sie Ihre vollständige Postleitzahl ein, dann sehen Sie den genauen Lieferpreis."
+msgstr "Введіть індекс повністю, і ви побачите точну ціну доставки."

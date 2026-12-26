@@ -1,0 +1,11 @@
+{% load i18n %}{% comment %}FB-34.60.6: цены курьера по зонам (`shipping.zone_prices`). Таблица работает без JS (при нескольких способах без JS — на странице «Versandkosten», как и адрес); со скриптом строка над ней называет цену для введённого индекса, `zone_fee_seen` — сбор, который гость видел (сервер сверит). Текст — партиал `_fulfillment_choice.html`.{% endcomment %}
+<div class="{% if shipping_options|length != 1 %}hidden {% endif %}text-sm" data-ship-zones="{{ o.key }}" data-zones="{{ o.zones }}" data-from="{{ o.fee_cents|stringformat:"d" }}" data-goods="{{ ship_subtotal_cents|default:0|stringformat:"d" }}">
+  <input type="hidden" name="zone_fee_seen" value="" data-zone-seen{% if shipping_options|length != 1 %} disabled{% endif %}>
+  <p class="text-gray-700" role="status" id="zone-note-{{ o.key }}" data-zone-note data-ask="{% trans "Der Lieferpreis hängt von Ihrer Postleitzahl ab." %}" data-price="{% trans "Lieferung nach {plz}: {fee}." %}" data-free="{% trans "kostenlos" %}" data-more="{% trans "Ab {free} kostenlos." %}" data-min="{% trans "Mindestbestellwert {min}." %}" data-gap="{% trans "Mindestbestellwert {min}, es fehlen noch {gap}." %}" data-none="{% trans "Nach {plz} liefern wir leider nicht." %}">{% trans "Der Lieferpreis hängt von Ihrer Postleitzahl ab." %}</p>
+  <details class="mt-1">
+    <summary class="inline-flex min-h-[44px] cursor-pointer items-center gap-1 underline"><span aria-hidden="true">▾</span> {% trans "Liefergebiete und Preise" %}</summary>
+    <ul role="list" class="mt-1 space-y-1 text-gray-700">
+      {% for z in o.zone_rows %}<li>{% include "storefront/_zone_row.html" %}</li>{% endfor %}
+    </ul>
+  </details>
+</div>

@@ -42647,3 +42647,43 @@ msgstr "For fashion and specialist shops: serifs on cream, service at the centre
 
 msgid "Banner → Bereiche → Klassiker → Service"
 msgstr "Banner → Departments → Classics → Service"
+
+msgid "Preis je nach Postleitzahl"
+msgstr "Price depends on postcode"
+
+msgid "Der Lieferpreis hängt von Ihrer Postleitzahl ab."
+msgstr "The delivery price depends on your postcode."
+
+msgid "Lieferung nach {plz}: {fee}."
+msgstr "Delivery to {plz}: {fee}."
+
+msgid "Ab {free} kostenlos."
+msgstr "Free from {free}."
+
+msgid "Mindestbestellwert {min}."
+msgstr "Minimum order {min}."
+
+msgid "Mindestbestellwert {min}, es fehlen noch {gap}."
+msgstr "Minimum order {min}, {gap} to go."
+
+msgid "Nach {plz} liefern wir leider nicht."
+msgstr "Sorry, we do not deliver to {plz}."
+
+msgid "Liefergebiete und Preise"
+msgstr "Delivery areas and prices"
+
+msgid "Übrige Orte"
+msgstr "All other areas"
+
+#, python-format
+msgid "Die Lieferung nach %(plz)s kostet jetzt %(fee)s €. Bitte prüfen Sie den Betrag und bestellen Sie noch einmal."
+msgstr "Delivery to %(plz)s now costs €%(fee)s. Please check the amount and place your order again."
+
+msgid "Bezahlt wird bei der Lieferung."
+msgstr "Payment is due on delivery."
+
+msgid "nicht möglich"
+msgstr "not available"
+
+msgid "Bitte geben Sie Ihre vollständige Postleitzahl ein, dann sehen Sie den genauen Lieferpreis."
+msgstr "Please enter your full postcode to see the exact delivery price."

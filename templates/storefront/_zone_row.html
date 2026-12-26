@@ -1,0 +1,1 @@
+{% load i18n %}{% if z.plz %}{% trans "PLZ" %} {{ z.plz }}{% else %}{% trans "Übrige Orte" %}{% endif %}: {% if z.fee %}{{ z.fee }} €{% else %}{% trans "kostenlos" %}{% endif %}{% if z.free %} · {% blocktrans with eur=z.free %}kostenlos ab {{ eur }} €{% endblocktrans %}{% endif %}{% if z.min %} · {% trans "Mindestbestellwert" %} {{ z.min }} €{% endif %}

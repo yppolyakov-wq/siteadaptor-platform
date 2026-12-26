@@ -366,7 +366,7 @@ def mirror_legacy(tenant) -> None:
     # FB-34 D1: доставка стоит в шапке каждой страницы (вид `shop`) — кэш страниц сбросить
     from apps.core.pagecache import bump_storefront_cache
 
-    transaction.on_commit(lambda: bump_storefront_cache(tenant))
+    transaction.on_commit(lambda: bump_storefront_cache(tenant.schema_name))
     on = any(m.kind != ShippingMethod.KIND_PICKUP for m in shipping.stored(tenant))
     if bool(getattr(tenant, "delivery_enabled", False)) != on:
         tenant.delivery_enabled = on

@@ -18,7 +18,7 @@ Sperrgut) — честный текст, а не обещание самовыв
   {% with o=shipping_options.0 %}
     <input type="hidden" name="fulfillment" value="{{ o.key }}" data-ship-option data-kind="{{ o.kind }}" data-fee-cents="{{ o.fee_cents }}" data-free-cents="{{ o.free_cents }}" data-address="{% if o.needs_address %}1{% endif %}" data-point="{% if o.point %}1{% endif %}" data-pays="{{ o.pays }}">
     <p class="flex flex-wrap items-center gap-x-2 text-sm font-medium text-gray-700 rounded-lg bg-gray-50 border border-gray-200 px-3 py-2">
-      {% if o.kind == "pickup" %}<span aria-hidden="true">🛍</span> {% trans "Pickup in store" %}{% if request.tenant.address %} <span class="font-normal text-gray-500">· {{ request.tenant.address }}</span>{% endif %}{% else %}<span aria-hidden="true">{% if o.kind == "courier" %}🚚{% else %}📦{% endif %}</span> {{ o.label }}{% if o.time %} <span class="font-normal text-gray-500">· {{ o.time }}</span>{% endif %} <span class="font-normal text-gray-500">· {% if o.fee_cents %}{{ o.fee_text }} €{% else %}{% trans "free" %}{% endif %}{% if o.free_cents %} · {% blocktrans with f=o.free_text %}free from {{ f }} €{% endblocktrans %}{% endif %}</span>{% endif %}
+      {% if o.kind == "pickup" %}<span aria-hidden="true">🛍</span> {% trans "Pickup in store" %}{% if request.tenant.address %} <span class="font-normal text-gray-500">· {{ request.tenant.address }}</span>{% endif %}{% else %}<span aria-hidden="true">{% if o.kind == "courier" %}🚚{% else %}📦{% endif %}</span> {{ o.label }}{% if o.time %} <span class="font-normal text-gray-500">· {{ o.time }}</span>{% endif %} <span class="font-normal text-gray-500">· {% if o.zones %}{% trans "ab" %} {{ o.fee_text }} €{% elif o.fee_cents %}{{ o.fee_text }} €{% else %}{% trans "free" %}{% endif %}{% if o.free_cents and not o.zones %} · {% blocktrans with f=o.free_text %}free from {{ f }} €{% endblocktrans %}{% endif %}</span>{% endif %}
     </p>
     {% if ship_vorkasse_note %}<p class="text-xs text-gray-600 mt-1" data-ship-date-note>{% trans "Bei Vorkasse beginnt die Lieferzeit mit dem Zahlungseingang." %}</p>{% endif %}
   {% endwith %}
@@ -30,13 +30,13 @@ Sperrgut) — честный текст, а не обещание самовыв
       {% for o in shipping_options %}
         <label class="sf-seg flex items-center {% if shipping_options|length == 2 %}justify-center text-center{% endif %} gap-2 text-sm font-medium rounded-lg border border-gray-200 px-3 py-2.5 cursor-pointer">
           <input type="radio" name="fulfillment" value="{{ o.key }}" class="sr-only" {% if forloop.first %}checked{% endif %}{% if shipping_options|length == 2 and o.kind != "pickup" %} aria-describedby="ship-fee-note"{% endif %} data-ship-option data-kind="{{ o.kind }}" data-fee-cents="{{ o.fee_cents }}" data-free-cents="{{ o.free_cents }}" data-address="{% if o.needs_address %}1{% endif %}" data-point="{% if o.point %}1{% endif %}" data-pays="{{ o.pays }}">
-          <span><span aria-hidden="true">{% if o.kind == "pickup" %}🛍{% elif o.kind == "courier" %}🚚{% else %}📦{% endif %}</span> {{ o.label }}{% if shipping_options|length > 2 %}<span class="block text-xs font-normal text-gray-500">{% if o.time %}{{ o.time }} · {% endif %}{% if o.kind == "pickup" %}{% trans "free" %}{% elif o.fee_cents %}{{ o.fee_text }} €{% else %}{% trans "free" %}{% endif %}{% if o.free_cents and o.kind != "pickup" %} · {% blocktrans with f=o.free_text %}free from {{ f }} €{% endblocktrans %}{% endif %}</span>{% endif %}</span>
+          <span><span aria-hidden="true">{% if o.kind == "pickup" %}🛍{% elif o.kind == "courier" %}🚚{% else %}📦{% endif %}</span> {{ o.label }}{% if shipping_options|length > 2 %}<span class="block text-xs font-normal text-gray-500">{% if o.time %}{{ o.time }} · {% endif %}{% if o.kind == "pickup" %}{% trans "free" %}{% elif o.zones %}{% trans "ab" %} {{ o.fee_text }} €{% elif o.fee_cents %}{{ o.fee_text }} €{% else %}{% trans "free" %}{% endif %}{% if o.free_cents and o.kind != "pickup" and not o.zones %} · {% blocktrans with f=o.free_text %}free from {{ f }} €{% endblocktrans %}{% endif %}</span>{% endif %}</span>
         </label>
       {% endfor %}
     </div>
     {% if shipping_options|length == 2 %}{% for o in shipping_options %}{% if o.dated and o.time %}<p class="text-sm text-gray-700 mt-2" data-ship-date>{% trans "Lieferung" %}: <strong class="font-semibold">{{ o.time }}</strong></p>{% endif %}{% endfor %}{% endif %}
     {% if ship_vorkasse_note %}<p class="text-xs text-gray-600 mt-1" data-ship-date-note>{% trans "Bei Vorkasse beginnt die Lieferzeit mit dem Zahlungseingang." %}</p>{% endif %}
-    {% if shipping_options|length == 2 and delivery_fee_eur %}<p id="ship-fee-note" class="text-xs text-gray-500 mt-1">{% blocktrans with f=delivery_fee_eur %}Delivery {{ f }} €{% endblocktrans %}{% if delivery_free_cents %} · {% blocktrans with f=delivery_free_eur %}free from {{ f }} €{% endblocktrans %}{% endif %}{% if delivery_min_cents %} · {% blocktrans with m=delivery_min_eur %}min. {{ m }} €{% endblocktrans %}{% endif %}</p>{% endif %}
+    {% if shipping_options|length == 2 and delivery_fee_eur %}<p id="ship-fee-note" class="text-xs text-gray-500 mt-1">{% if delivery_zoned %}{% trans "Delivery" %} {% trans "ab" %} {{ delivery_fee_text }} € · {% trans "Preis je nach Postleitzahl" %}{% else %}{% blocktrans with f=delivery_fee_eur %}Delivery {{ f }} €{% endblocktrans %}{% if delivery_free_cents %} · {% blocktrans with f=delivery_free_eur %}free from {{ f }} €{% endblocktrans %}{% endif %}{% if delivery_min_cents %} · {% blocktrans with m=delivery_min_eur %}min. {{ m }} €{% endblocktrans %}{% endif %}{% endif %}</p>{% endif %}
   </fieldset>
 {% endif %}
 {% if delivery_enabled %}
@@ -48,14 +48,14 @@ Sperrgut) — честный текст, а не обещание самовыв
     </div>
     <div>
       <label class="block text-sm font-medium mb-1" for="ff-plz">{% trans "Postal code" %}</label>
-      <input id="ff-plz" name="plz" type="text" inputmode="numeric" autocomplete="postal-code" class="w-full rounded-lg border border-gray-300 px-3 py-2">
+      <input id="ff-plz" name="plz" type="text" inputmode="numeric" maxlength="10" autocomplete="postal-code" class="w-full rounded-lg border border-gray-300 px-3 py-2">
     </div>
     <div>
       <label class="block text-sm font-medium mb-1" for="ff-city">{% trans "City" %}</label>
       <input id="ff-city" name="city" type="text" autocomplete="address-level2" class="w-full rounded-lg border border-gray-300 px-3 py-2">
     </div>
   </div>
-  {% for o in shipping_options %}{% if o.point %}
+  {% for o in shipping_options %}{% if o.zones %}{% include "storefront/_zone_prices.html" %}{% endif %}{% endfor %}{% for o in shipping_options %}{% if o.point %}
     {# Пункт выдачи компании (Packstation, Postfiliale, PaketShop) — поля, без карты (v1). #}
     <fieldset id="point-{{ o.key }}" class="{% if shipping_options|length != 1 %}hidden {% endif %}grid sm:grid-cols-2 gap-3 border-t border-gray-100 pt-4" data-ship-point="{{ o.key }}">
       <legend class="sr-only">{{ o.label }}</legend>
@@ -95,6 +95,68 @@ Sperrgut) — честный текст, а не обещание самовыв
     // пунктов выдачи выключены (disabled), чтобы в POST ушли поля ровно одного способа.
     // Делегирование на document: партиал может приехать fetch-свопом (урок HF).
     (function () {
+      // FB-34.60.6: курьер с зонами — сбор по индексу, самый длинный совпавший префикс (как
+      // `orders.shipping._zone`). До индекса — «ab» и самая низкая цена. Индекс никуда не уходит.
+      function euro(c) { return (c / 100).toFixed(2).replace(".", ",") + "\u00a0€"; }
+      function fill(text, map) {
+        return text.replace(/\{(\w+)\}/g, function (all, k) { return k in map ? map[k] : all; });
+      }
+      var zoneSay = null;
+      function syncZone(o) {
+        var field = document.getElementById("ff-plz");
+        if (field) { field.removeAttribute("aria-describedby"); field.removeAttribute("aria-invalid"); }
+        document.querySelectorAll("[data-ship-zones]").forEach(function (box) {
+          var on = box.dataset.shipZones === o.value;
+          var seen = box.querySelector("[data-zone-seen]");
+          box.classList.toggle("hidden", !on);
+          seen.disabled = !on;
+          if (!on) return;
+          var plz = ((field && field.value) || "").replace(/\D/g, "");
+          var prices = JSON.parse(box.dataset.zones);
+          var note = box.querySelector("[data-zone-note]"), text = note.dataset.ask;
+          var hit = null, size = 0;
+          // четыре цифры — целый индекс в AT и CH, а в DE — ещё не весь: ждём пятую, если зоны её знают
+          var known = plz.length >= 5 || (plz.length === 4 && !prices.zones.some(function (z) {
+            return z.p.some(function (p) { return p.length > 4 && p.indexOf(plz) === 0; });
+          }));
+          prices.zones.forEach(function (z) {
+            z.p.forEach(function (p) {
+              if (plz.indexOf(p) === 0 && p.length > size) { hit = z; size = p.length; }
+            });
+          });
+          hit = hit || prices.rest;
+          var goods = +box.dataset.goods || 0;
+          var free = !!hit && (!hit.fee || (goods && hit.free && goods >= hit.free));
+          // сервер сверит: дороже показанного не спишет, без точной цены не продаст
+          seen.value = !known ? "open" : hit ? (free ? 0 : hit.fee) : "";
+          o.dataset.zoneState = !known ? "open" : hit ? "" : "none";
+          o.dataset.feeCents = !known ? box.dataset.from : hit ? hit.fee : 0;
+          o.dataset.freeCents = known && hit ? hit.free : 0;
+          if (field) {
+            field.setAttribute("aria-describedby", note.id);
+            if (known && !hit) field.setAttribute("aria-invalid", "true");
+          }
+          ["bg-amber-50", "text-amber-900", "rounded-lg", "px-3", "py-2"].forEach(function (c) {
+            note.classList.toggle(c, known && !hit);
+          });
+          note.classList.toggle("text-gray-700", !(known && !hit));
+          if (known && !hit) text = fill(note.dataset.none, { plz: plz });
+          if (known && hit) {
+            text = fill(note.dataset.price, { plz: plz, fee: free ? note.dataset.free : euro(hit.fee) });
+            if (!free && hit.free) text += " " + fill(note.dataset.more, { free: euro(hit.free) });
+            if (hit.min && goods < hit.min) {
+              text += " " + (goods ? fill(note.dataset.gap, { min: euro(hit.min), gap: euro(hit.min - goods) })
+                                   : fill(note.dataset.min, { min: euro(hit.min) }));
+            }
+          }
+          // живая область — после паузы в наборе, сумма и данные — сразу
+          clearTimeout(zoneSay);
+          zoneSay = setTimeout(function () {
+            if (note.textContent !== text) note.textContent = text;
+          }, 500);
+        });
+        document.dispatchEvent(new Event("ship:fee"));
+      }
       function sync() {
         var o = document.querySelector('[data-ship-option]:checked') || document.querySelector('input[type=hidden][data-ship-option]');
         if (!o) return;
@@ -111,6 +173,7 @@ Sperrgut) — честный текст, а не обещание самовыв
           if (el) el.classList.toggle("hidden", !pickup);
         });
         syncPays(o);
+        syncZone(o);
       }
       // FB-30.13: «оплата ↔ доставка» в обе стороны. У способа доставки — data-pays (коды
       // через пробел, пусто — все), у строки оплаты — data-pay. Доставка прячет неподходящую
@@ -156,6 +219,12 @@ Sperrgut) — честный текст, а не обещание самовыв
           if (e.target.name === "fulfillment") sync();
           if (e.target.name === "payment") syncShips(e.target.value);
         });
+        ["input", "change"].forEach(function (type) {
+          document.addEventListener(type, function (e) {
+            if (e.target && e.target.id === "ff-plz") sync();
+          });
+        });
+        window.addEventListener("pageshow", sync);
       }
       sync();
       // блоки самовывоза (#pickup-select, #pickup-slot) стоят в корзине НИЖЕ партиала —

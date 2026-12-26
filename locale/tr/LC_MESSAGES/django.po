@@ -42794,3 +42794,43 @@ msgstr "Moda ve uzman mağazalar için: krem üzerinde serifli yazı, odakta hiz
 
 msgid "Banner → Bereiche → Klassiker → Service"
 msgstr "Banner → Bölümler → Klasikler → Hizmet"
+
+msgid "Preis je nach Postleitzahl"
+msgstr "Fiyat posta koduna göre değişir"
+
+msgid "Der Lieferpreis hängt von Ihrer Postleitzahl ab."
+msgstr "Teslimat ücreti posta kodunuza bağlıdır."
+
+msgid "Lieferung nach {plz}: {fee}."
+msgstr "{plz} bölgesine teslimat: {fee}."
+
+msgid "Ab {free} kostenlos."
+msgstr "{free} ve üzeri ücretsiz."
+
+msgid "Mindestbestellwert {min}."
+msgstr "Minimum sipariş tutarı {min}."
+
+msgid "Mindestbestellwert {min}, es fehlen noch {gap}."
+msgstr "Minimum sipariş tutarı {min}, {gap} eksik."
+
+msgid "Nach {plz} liefern wir leider nicht."
+msgstr "Maalesef {plz} bölgesine teslimat yapmıyoruz."
+
+msgid "Liefergebiete und Preise"
+msgstr "Teslimat bölgeleri ve fiyatlar"
+
+msgid "Übrige Orte"
+msgstr "Diğer yerler"
+
+#, python-format
+msgid "Die Lieferung nach %(plz)s kostet jetzt %(fee)s €. Bitte prüfen Sie den Betrag und bestellen Sie noch einmal."
+msgstr "%(plz)s bölgesine teslimat artık %(fee)s €. Lütfen tutarı kontrol edip yeniden sipariş verin."
+
+msgid "Bezahlt wird bei der Lieferung."
+msgstr "Ödeme teslimat sırasında yapılır."
+
+msgid "nicht möglich"
+msgstr "mümkün değil"
+
+msgid "Bitte geben Sie Ihre vollständige Postleitzahl ein, dann sehen Sie den genauen Lieferpreis."
+msgstr "Kesin teslimat ücretini görmek için lütfen posta kodunuzu eksiksiz girin."

@@ -271,6 +271,58 @@ def _int(value, fallback: int) -> int:
         return fallback
 
 
+def fits(method: ShippingMethod, parcel) -> bool:
+    """Берёт ли курьер или Paketdienst такую посылку (вес, длина, Sperrgut) — без зоны и цены."""
+    if parcel is None:
+        return True
+    if parcel.bulky and not method.bulky_ok:
+        return False
+    # вес не определить, а предел задан — честно «не предлагаем» (никогда наугад)
+    weight = parcel.weight_for(method)
+    if method.max_weight_g and (weight is None or weight > method.max_weight_g):
+        return False
+    return not (method.max_length_cm and parcel.longest_cm > method.max_length_cm)
+
+
+def _terms(method: ShippingMethod, zone) -> tuple[int, int, int]:
+    """(сбор, «бесплатно от», минимум) курьера в зоне: пустое поле зоны — общее значение способа."""
+    zone = zone or {}
+    return tuple(
+        _int(zone[key], int(common or 0)) if zone.get(key) not in (None, "") else int(common or 0)
+        for key, common in (
+            ("fee_cents", method.fee_cents),
+            ("free_cents", method.free_from_cents),
+            ("min_cents", method.min_order_cents),
+        )
+    )
+
+
+def zone_prices(method: ShippingMethod) -> dict | None:
+    """FB-34.60.6: цены курьера по зонам для показа до заказа — те же условия, что возьмёт `quote`.
+
+    {"zones": [{"p": [префиксы], "fee", "free", "min"}], "rest": {...} | None}; ``rest`` — прочие
+    индексы, None — туда не возим. Зон нет — None: у способа одна цена. Действует самый длинный
+    совпавший префикс (`_zone`)."""
+    from .services import _plz_prefixes
+
+    if method.kind != ShippingMethod.KIND_COURIER:
+        return None
+
+    def row(zone):
+        fee, free, minimum = _terms(method, zone)
+        return {"fee": fee, "free": free, "min": minimum}
+
+    zones = []
+    for zone in method.zones or []:
+        prefixes = _plz_prefixes(zone.get("plz", "")) if isinstance(zone, dict) else []
+        if prefixes:
+            zones.append({"p": prefixes, **row(zone)})
+    closed = bool(method.zones and method.restrict_to_zones)
+    if not zones and not closed:
+        return None
+    return {"zones": zones, "rest": None if closed else row(None)}
+
+
 def weight_fee(method: ShippingMethod, weight_g: int) -> int | None:
     """Цена по весу: первая строка, где вес ≤ max_g; тяжелее всех строк — None."""
     tiers = []
@@ -302,15 +354,9 @@ def quote(method: ShippingMethod, subtotal_cents: int, plz: str = "", *, parcel=
             "min_cents": int(method.min_order_cents or 0),
             "free_cents": free,
         }
+    if not fits(method, parcel):
+        return dict(_NONE)
     weight = parcel.weight_for(method) if parcel is not None else None
-    if parcel is not None:
-        if parcel.bulky and not method.bulky_ok:
-            return dict(_NONE)
-        # вес не определить, а предел задан — честно «не предлагаем» (никогда наугад)
-        if method.max_weight_g and (weight is None or weight > method.max_weight_g):
-            return dict(_NONE)
-        if method.max_length_cm and parcel.longest_cm > method.max_length_cm:
-            return dict(_NONE)
     fee = int(method.fee_cents or 0)
     free = int(method.free_from_cents or 0)
     minimum = int(method.min_order_cents or 0)
@@ -318,13 +364,7 @@ def quote(method: ShippingMethod, subtotal_cents: int, plz: str = "", *, parcel=
         zone = _zone(method.zones, plz)
         if zone is None and method.zones and method.restrict_to_zones:
             return dict(_NONE)
-        if zone is not None:
-            if zone.get("fee_cents") not in (None, ""):
-                fee = _int(zone["fee_cents"], fee)
-            if zone.get("free_cents") not in (None, ""):
-                free = _int(zone["free_cents"], free)
-            if zone.get("min_cents") not in (None, ""):
-                minimum = _int(zone["min_cents"], minimum)
+        fee, free, minimum = _terms(method, zone)
     elif method.pricing == ShippingMethod.PRICING_WEIGHT:
         if weight is None:
             return dict(_NONE)

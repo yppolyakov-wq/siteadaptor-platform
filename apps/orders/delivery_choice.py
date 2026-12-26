@@ -17,6 +17,7 @@ Fail-closed: способ берётся ТОЛЬКО из списка вклю
 
 from __future__ import annotations
 
+import json
 import re
 
 from django.utils.translation import gettext as _
@@ -24,6 +25,8 @@ from django.utils.translation import gettext as _
 from . import carriers, delivery_date, shipping
 from .models import ShippingMethod
 
+#: `zone_fee_seen`, пока индекс неполный; пусто — страница без скрипта (`_fulfillment_choice.html`)
+ZONE_OPEN = "open"
 LEGACY_PICKUP, LEGACY_DELIVERY = "pickup", "delivery"
 POINT_LABELS = {
     carriers.PACKSTATION: "Packstation",
@@ -211,6 +214,25 @@ def resolve(post, tenant, subtotal_cents: int, parcel=None, ready=None) -> Deliv
         return DeliveryChoice(
             error=_("Diese Versandart ist für Ihre Bestellung leider nicht möglich.")
         )
+    seen = _clean(post.get("zone_fee_seen"), 9)
+    if seen and shipping.zone_prices(method):
+        if seen == ZONE_OPEN:  # страница ещё писала «ab»: точной цены гость не видел
+            return DeliveryChoice(
+                error=_(
+                    "Bitte geben Sie Ihre vollständige Postleitzahl ein, dann sehen Sie den "
+                    "genauen Lieferpreis."
+                )
+            )
+        # показанный сбор (уже с «бесплатно от») с тех пор вырос — сказать, а не списать больше
+        fee = quote["fee_cents"]
+        if seen.isdecimal() and fee > int(seen):
+            return DeliveryChoice(
+                error=_(
+                    "Die Lieferung nach %(plz)s kostet jetzt %(fee)s €. Bitte prüfen Sie den "
+                    "Betrag und bestellen Sie noch einmal."
+                )
+                % {"plz": plz, "fee": _eur(fee)}
+            )
     if quote["min_cents"] and subtotal_cents < quote["min_cents"]:
         return DeliveryChoice(
             error=_("Minimum order for delivery is %(min)s €.") % {"min": _eur(quote["min_cents"])}
@@ -225,16 +247,39 @@ def resolve(post, tenant, subtotal_cents: int, parcel=None, ready=None) -> Deliv
     )
 
 
+def zone_rows(prices: dict) -> list[dict]:
+    """Таблица зон словами: индексы, цена, порог, минимум; последней — «остальные», если возим."""
+    rows = [{"plz": ", ".join(z["p"]), **z} for z in prices["zones"]]
+    if prices["rest"]:
+        rows.append({"plz": "", **prices["rest"]})
+    return [
+        {
+            "plz": r["plz"],
+            "fee": _eur(r["fee"]) if r["fee"] else "",
+            "free": _eur(r["free"]) if r["free"] and r["fee"] else "",
+            "min": _eur(r["min"]) if r["min"] else "",
+        }
+        for r in rows
+    ]
+
+
 def _option(method, tenant, subtotal_cents: int, parcel, closed=None, ready=None) -> dict | None:
     from apps.core import payment_methods as pm
 
     quote = shipping.quote(method, subtotal_cents, parcel=parcel)
     if not quote["deliverable"] and method.kind != ShippingMethod.KIND_COURIER:
         return None  # не влезает/неизвестен вес/Sperrgut — не предлагаем (никогда 0 €)
+    if method.kind == ShippingMethod.KIND_COURIER and not shipping.fits(method, parcel):
+        return None  # то же у курьера; «вне зоны» решает индекс, его страница ещё не знает
     # показ — сбор ДО порога «frei ab» (порог применяет JS/сервер к итогу); у цены по весу
     # — сбор за вес этой корзины
     base = shipping.quote(method, 0, parcel=parcel)
     fee = base["fee_cents"] if base["deliverable"] else method.fee_cents
+    prices = shipping.zone_prices(method)
+    if prices:
+        # цена зависит от индекса: до него показываем самую низкую, с «ab»
+        every = prices["zones"] + ([prices["rest"]] if prices["rest"] else [])
+        fee = min((z["fee"] for z in every), default=fee)
     carrier = carriers.get(method.carrier)
     point = method.kind == ShippingMethod.KIND_CARRIER and (
         method.service == ShippingMethod.SERVICE_POINT
@@ -252,6 +297,8 @@ def _option(method, tenant, subtotal_cents: int, parcel, closed=None, ready=None
         "key": key_of(method),
         "kind": method.kind,
         "label": shipping.label(method),
+        "zones": json.dumps(prices) if prices else "",
+        "zone_rows": zone_rows(prices) if prices else [],
         "time": time,
         "dated": dated,
         # дата при выборе Vorkasse пойдёт от поступления денег — корзина говорит об этом
@@ -320,6 +367,7 @@ def context(tenant, subtotal_cents: int = 0, parcel=None, ready=None) -> dict:
         "shipping_options": options,
         "ship_vorkasse_note": any(o["vorkasse_note"] for o in options),
         "delivery_enabled": bool(deliveries),
+        "ship_subtotal_cents": subtotal_cents,
         "has_pickup": any(o["kind"] == ShippingMethod.KIND_PICKUP for o in options),
         # способы есть, но ни один не берёт эту корзину (вес/размер/Sperrgut) — честно сказать
         "no_shipping_possible": not options,
@@ -334,6 +382,8 @@ def context(tenant, subtotal_cents: int = 0, parcel=None, ready=None) -> dict:
                 "delivery_free_eur": first["free_eur"],
                 "delivery_min_cents": first["min_cents"],
                 "delivery_min_eur": first["min_eur"],
+                "delivery_zoned": bool(first["zones"]),
+                "delivery_fee_text": first["fee_text"],
             }
         )
     return ctx

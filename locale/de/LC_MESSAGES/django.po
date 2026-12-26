@@ -42734,3 +42734,43 @@ msgstr "Für Mode und Fachgeschäft: Serifen auf Creme, Service im Mittelpunkt."
 
 msgid "Banner → Bereiche → Klassiker → Service"
 msgstr "Banner → Bereiche → Klassiker → Service"
+
+msgid "Preis je nach Postleitzahl"
+msgstr "Preis je nach Postleitzahl"
+
+msgid "Der Lieferpreis hängt von Ihrer Postleitzahl ab."
+msgstr "Der Lieferpreis hängt von Ihrer Postleitzahl ab."
+
+msgid "Lieferung nach {plz}: {fee}."
+msgstr "Lieferung nach {plz}: {fee}."
+
+msgid "Ab {free} kostenlos."
+msgstr "Ab {free} kostenlos."
+
+msgid "Mindestbestellwert {min}."
+msgstr "Mindestbestellwert {min}."
+
+msgid "Mindestbestellwert {min}, es fehlen noch {gap}."
+msgstr "Mindestbestellwert {min}, es fehlen noch {gap}."
+
+msgid "Nach {plz} liefern wir leider nicht."
+msgstr "Nach {plz} liefern wir leider nicht."
+
+msgid "Liefergebiete und Preise"
+msgstr "Liefergebiete und Preise"
+
+msgid "Übrige Orte"
+msgstr "Übrige Orte"
+
+#, python-format
+msgid "Die Lieferung nach %(plz)s kostet jetzt %(fee)s €. Bitte prüfen Sie den Betrag und bestellen Sie noch einmal."
+msgstr "Die Lieferung nach %(plz)s kostet jetzt %(fee)s €. Bitte prüfen Sie den Betrag und bestellen Sie noch einmal."
+
+msgid "Bezahlt wird bei der Lieferung."
+msgstr "Bezahlt wird bei der Lieferung."
+
+msgid "nicht möglich"
+msgstr "nicht möglich"
+
+msgid "Bitte geben Sie Ihre vollständige Postleitzahl ein, dann sehen Sie den genauen Lieferpreis."
+msgstr "Bitte geben Sie Ihre vollständige Postleitzahl ein, dann sehen Sie den genauen Lieferpreis."

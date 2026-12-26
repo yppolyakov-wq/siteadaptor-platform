@@ -5,7 +5,9 @@
 {% for item in items %}{{ item.qty }}× {{ item.title_snapshot }}{% if item.sku %} [Art.-Nr. {{ item.sku }}]{% endif %}{% if item.modifiers_label %} ({{ item.modifiers_label }}){% endif %} — {{ item.line_total }} {{ order.currency }}{% if item.discount_per_unit %}
    {% blocktrans with amount=item.discount_total|floatformat:2 cur=order.currency name=item.promo_name %}Rabatt „{{ name }}“: −{{ amount }} {{ cur }}{% endblocktrans %}{% endif %}{% if item.inscription %}
   {% trans "Aufschrift" %}: {# только text/plain; при html-паре вернуть экранирование #}{% autoescape off %}„{{ item.inscription }}“{% endautoescape %}{% endif %}
-{% endfor %}{% trans "Gesamt" %}: {{ order.total }} {{ order.currency }}
+{% endfor %}{% if order.discount_cents and order.is_delivery %}{% trans "Rabatt" %}: −{{ order.discount_eur|floatformat:2 }} {{ order.currency }}
+{% endif %}{% if order.is_delivery %}{% trans "Lieferung" %}: {% if order.shipping_cents %}{{ order.shipping_eur|floatformat:2 }} {{ order.currency }}{% else %}{% trans "kostenlos" %}{% endif %}
+{% endif %}{% trans "Gesamt" %}: {{ order.total }} {{ order.currency }}
 {% if order.pickup_number and not order.is_delivery %}{% trans "Abholnummer" %}: {% trans "Nr." %} {{ order.pickup_number }}
 {% endif %}{% trans "Abhol-Code" %}: {{ order.reference_code }}
 {% if order.ready_from and not order.pickup_slot %}{% trans "Frühestens fertig" %}: {{ order.ready_from|date:"D d.m." }}
@@ -20,6 +22,7 @@
 {% if bank_bic %}BIC: {{ bank_bic }}
 {% endif %}{% trans "Verwendungszweck" %}: {{ order.reference_code }}
 {% elif order.payment_method == 'stripe' %}{% trans "Die Zahlung erfolgt online." %}
+{% elif order.is_delivery %}{% trans "Bezahlt wird bei der Lieferung." %}
 {% else %}{% trans "Bezahlt wird bei der Abholung im Laden." %}
 {% endif %}
 
