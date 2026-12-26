@@ -1912,6 +1912,27 @@ def lunch_rest(context, sections):
 
 
 @register.simple_tag(takes_context=True)
+def lunch_without(context):
+    """FB-34.60.9a: «Was sollen wir ausblenden?» (`lunch_week.without`), один раз на запрос."""
+    from apps.catalog import lunch_week as weeks
+
+    request = context["request"]
+    if not hasattr(request, "_lunch_without"):
+        request._lunch_without = _menu_part(
+            lambda: weeks.without(request.GET.get("ohne"), request.path)
+        )
+    return request._lunch_without
+
+
+@register.simple_tag
+def lunch_hidden(product, off):
+    """FB-34.60.9a: чем блюдо не подошло гостю — подписи аллергенов (`lunch_week.hidden_by`)."""
+    from apps.catalog import lunch_week as weeks
+
+    return weeks.hidden_by(product, off["codes"]) if off and product else []
+
+
+@register.simple_tag(takes_context=True)
 def lunch_daily(context, products):
     """FB-34.60.9: «Immer da» — столько блюд, сколько владелец выбрал карточек секции."""
     from apps.catalog import lunch_week as weeks

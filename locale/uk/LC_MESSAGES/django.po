@@ -43325,6 +43325,28 @@ msgstr "Зараз немає вільного часу для самовиво�
 msgid "Diese Woche"
 msgstr "Цього тижня"
 
+msgid "Veganes Mittagessen"
+msgstr "Веганські обіди"
+
+msgid "Erbsengrün und Karotte, sehr kräftige Schrift, runde Knöpfe."
+msgstr "Горошковий зелений і морква, дуже щільний шрифт, круглі кнопки."
+
+msgid "Hier ist alles vegan"
+msgstr "Тут усе веганське"
+
+msgid "Was sollen wir ausblenden?"
+msgstr "Що прибрати?"
+
+msgid "Wir blenden aus, was bei uns eingetragen ist. Ohne Buchstaben heißt: keine Angabe. In der Küche arbeiten wir mit allen genannten Zutaten, bei einer starken Allergie sprechen Sie uns bitte an."
+msgstr "Прибираємо те, що в нас позначено. Немає літер — отже, немає відомостей. На кухні працюють з усіма названими продуктами; за сильної алергії поговоріть з нами."
+
+#, python-format
+msgid "enthält %(names)s"
+msgstr "містить: %(names)s"
+
+msgid "Allergene: keine Angabe"
+msgstr "Алергени: немає відомостей"
+
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"
 msgstr "fb33-stack-anchor-s34"

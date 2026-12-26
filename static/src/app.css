@@ -3418,13 +3418,31 @@ html:not(.dark) :is([data-sf-look="burger"], [data-sf-look="sushi"], [data-sf-lo
   --mi-today: color-mix(in srgb, var(--accent, #0b5d5f) 16%, #fff);
 }
 [data-sf-look="mittagstisch"] { --lf-sky: #e6f3f0; --mi-sun: #ffc02e; --mi-today: #fff0c2; }
+[data-sf-look="vegan"] {
+  --lf-sky: #f2f6df; --lf-ink: #232a12; --lf-title: #232a12; --lf-muted: #59613f; --lf-line: rgb(35 42 18 / 0.6); --lf-red: #232a12;
+  --lf-r: 99px; --lf-plus-r: 50%; --mi-sun: #fff; --mi-sun-ink: #232a12; --mi-today: #dcee8c; --mi-r: 99px;
+}
 .dark [data-sf-layout="mittagstisch"] {
   --lf-sky: #16302f; --lf-ink: #f3f4f6; --lf-title: #f3f4f6; --lf-muted: #b5c6c4; --lf-line: rgb(243 244 246 / 0.55);
   --lf-red: color-mix(in srgb, var(--accent, #0b5d5f) 40%, #fff);
   --lf-cart: var(--lf-sky); --lf-cart-home: var(--lf-sky); --lf-cart-ink: var(--lf-ink); --lf-cta: var(--lf-sky); --lf-cta-ink: var(--lf-ink);
   --lf-btn: #8fd3cc; --lf-btn-ink: #0d2625; --mi-today: #3a3318;
 }
+.dark [data-sf-layout="mittagstisch"][data-sf-look="vegan"] {
+  --lf-sky: #262d16; --lf-muted: #c3cba9; --lf-red: #dcee8c; --lf-btn: var(--accent, #ff8138); --lf-btn-ink: #232a12; --mi-today: #36410f;
+}
 [data-sf-layout="mittagstisch"] main { color: var(--lf-ink); }
+/* Archivo Black — одна толщина и без кириллицы (как у «Theke»): ru/uk — жирный шрифт текста */
+[data-sf-look="vegan"] :is(h1, h2, h3, .mi-name, .mi-dow-name, .mi-facts b) { font-synthesis: none; }
+:root:is(:lang(ru), :lang(uk)):has([data-sf-look="vegan"]) { --font-head: "Inter", ui-sans-serif, system-ui, sans-serif; --fw-head: 800; }
+[data-sf-look="vegan"] :is(.mi-seg, .mi-seg > *, .mi-time span, .mi-pre, .mi-now, .mi-days a, .lf-btn) { border-radius: var(--mi-r); }
+[data-sf-look="vegan"] :is(.mi-name, .mi-dow-name) { font-size: 1.25rem; }
+[data-sf-look="vegan"] .mi-dow-name { font-size: 1.875rem; }
+[data-sf-look="vegan"] :is(.lf-link, .mi-also a, .mi-second) { text-decoration-color: var(--accent, #ff8138); text-decoration-thickness: 2.5px; }
+/* штампы — горошины в двух стручках */
+[data-sf-look="vegan"] .mi-stamps { gap: 1.25rem .5rem; }
+[data-sf-look="vegan"] .mi-stamps span { border-radius: 50%; background: var(--lf-sky); box-shadow: 0 0 0 .5rem var(--lf-paper); }
+[data-sf-look="vegan"] .mi-stamps span:last-child { background: #8fb52a; }
 .mi-start { margin-bottom: clamp(4rem, 7vw, 7rem); }
 .mi-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: .75rem 2.25rem; margin-bottom: 1.75rem; }
 .mi-title { font-size: clamp(2.75rem, 6vw, 5.5rem); line-height: 1.04; letter-spacing: -.03em; color: var(--lf-title); text-wrap: balance; overflow-wrap: anywhere; hyphens: auto; }
@@ -3502,6 +3520,15 @@ html:not(.dark) :is([data-sf-look="burger"], [data-sf-look="sushi"], [data-sf-lo
 .mi-stamps { display: grid; grid-template-columns: repeat(5, minmax(0, 4rem)); gap: .5rem; }
 .mi-stamps span { aspect-ratio: 1; border-radius: 16px; background: var(--lf-paper); }
 .mi-stamps span:last-child { background: var(--mi-sun); }
+.mi-without { display: grid; gap: .875rem 1.75rem; margin-top: .75rem; padding: 1.25rem 1.5rem; border-radius: 28px; background: var(--lf-sky); scroll-margin-top: 8.5rem; }
+.mi-without ul { display: flex; flex-wrap: wrap; gap: .5rem; }
+.mi-without a { display: inline-flex; align-items: center; gap: .5rem; min-height: 44px; padding: 0 1rem; border-radius: 99px; background: var(--lf-paper); font-weight: 600; }
+.mi-without a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.mi-without a[aria-current] { background: var(--lf-btn); color: var(--lf-btn-ink); }
+.mi-letter { font-size: .875rem; font-weight: 500; }
+@media (min-width: 1024px) { .mi-without { grid-template-columns: minmax(0, 1fr) auto; align-items: center; } }
+.mi-off :is(.mi-day-photo, .mi-card-photo, .mi-row-photo) { opacity: .35; }
+.mi-why { font-weight: 650; }
 .mi-alert { margin-bottom: 1rem; padding: .75rem 1rem; border-radius: 16px; background: var(--mi-today); }
 .mi-days { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: .75rem; }
 .mi-days a { display: flex; align-items: center; min-height: 44px; padding: 0 .875rem; border-radius: 14px; background: var(--lf-sky); font-weight: 600; }

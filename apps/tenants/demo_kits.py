@@ -24849,10 +24849,10 @@ KITS.update({kit.key: kit for kit in _kuechen_kits()})
 
 
 def _mittag_kits() -> list[DemoKit]:
-    """FB-34.60.9: обеденная кухня «Rasoi» — витрина дизайна «Mittagstisch»."""
-    from .demo_mittag import rasoi_kit
+    """FB-34.60.9: обеденные кухни «Rasoi» и «Erbsenzeit» — дизайн «Mittagstisch» и его тема."""
+    from .demo_mittag import erbsen_kit, rasoi_kit
 
-    return [rasoi_kit(DemoKit)]
+    return [rasoi_kit(DemoKit), erbsen_kit(DemoKit)]
 
 
 KITS.update({kit.key: kit for kit in _mittag_kits()})

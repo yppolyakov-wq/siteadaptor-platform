@@ -233,3 +233,46 @@ def other_days(week, product, day, limit: int = 2) -> list[dict]:
         for d in (week or {}).get("days", ())
         if d["order"] and d["date"] != day and d["dish"]["product"].pk != product.pk
     ][:limit]
+
+
+def without(raw, path: str) -> dict | None:
+    """«Was sollen wir ausblenden?» на главной: {options: [{letter, label, on, url}], codes, vegan}.
+
+    Варианты — аллергены, которые в меню есть; `raw` — `?ohne=soja,senf`, коды не из реестра
+    отбрасываются. Это показ, а не обещание: блюдо приглушено, заказать его можно, а блюдо без
+    отметок подписано «keine Angabe» — отсутствие отметки ничего не значит. `vegan` — веганское
+    каждое активное блюдо. None — ни один аллерген не отмечен."""
+    from . import food
+    from .models import Combo, Product
+
+    named = Product.objects.filter(is_active=True).values_list("allergens", "diets")
+    listed, vegan = set(), not Combo.objects.filter(is_active=True).exists()
+    for allergens, diets in named.iterator():
+        listed.update(allergens or ())
+        vegan = vegan and "vegan" in (diets or ())
+    letters = food.allergen_letters()
+    present = [(code, label) for code, label in food.ALLERGENS if code in listed]
+    if not present:
+        return None
+    asked = set(str(raw or "")[:200].split(","))
+    codes = [code for code, _label in present if code in asked]
+    options = []
+    for code, label in present:
+        rest = [c for c, _l in present if (c in codes) != (c == code)]
+        query = f"?ohne={','.join(rest)}" if rest else ""
+        options.append(
+            {
+                "letter": letters[code],
+                "label": label,
+                "on": code in codes,
+                "url": f"{path}{query}#ohne",
+            }
+        )
+    return {"options": options, "codes": codes, "vegan": vegan}
+
+
+def hidden_by(product, codes) -> list[str]:
+    """Какие из убранных гостем аллергенов отмечены у блюда."""
+    from . import food
+
+    return food.allergen_labels([c for c in codes if c in (product.allergens or ())])

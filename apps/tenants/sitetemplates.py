@@ -729,6 +729,27 @@ LOOK_FAMILIES = [
         "highlight": "#ffc02e",
         "theme": "",
     },
+    # FB-34.60.9a: веганская кухня — тема устройства «Mittagstisch».
+    {
+        "key": "vegan",
+        "label": _("Veganes Mittagessen"),
+        "description_de": _("Erbsengrün und Karotte, sehr kräftige Schrift, runde Knöpfe."),
+        "font": "archivo_black",
+        "typography": {"weight_head": 400, "line_height": 1.5},
+        "site_defaults": {
+            "card_radius": 20,
+            "card_shadow": False,
+            "card_bg": "#ffffff",
+            "card_padding": 0,
+            "page_bg": "#ffffff",
+        },
+        "nav_style": "panel",
+        "hero_style": "split",
+        "layout": "mittagstisch",
+        "accent": "#ff8138",
+        "highlight": "#dcee8c",
+        "theme": "",
+    },
 ]
 
 #: FB-34: дизайны с магазинной страницей товара и корзины (`templates/storefront/katalog/`):
@@ -2542,15 +2563,15 @@ BUNDLES = [
 ]
 
 
-def _delivery_theme(key: str) -> dict:
-    """FB-34.60.8: сборка темы на устройстве «Lieferung» — оси те же, своя только тема."""
-    base = next(b for b in BUNDLES if b["key"] == "lieferung")
+def _theme_of(layout: str, key: str) -> dict:
+    """FB-34.60.8: сборка темы готового устройства — оси те же, своя только тема."""
+    base = next(b for b in BUNDLES if b["key"] == layout)
     fam = next(f for f in LOOK_FAMILIES if f["key"] == key)
     named = {name: fam[name] for name in ("label", "description_de")}
     return {**base, **named, "key": key, "look": key, "config": copy.deepcopy(base["config"])}
 
 
-BUNDLES += [_delivery_theme(key) for key in ("burger", "sushi", "falafel")]
+BUNDLES += [_theme_of("lieferung", key) for key in ("burger", "sushi", "falafel")]
 BUNDLES += [
     {
         # FB-34.60.9, дизайн D «Mittagstisch» (владелец, 2026-12-25): главное — блюдо дня и время.
@@ -2587,6 +2608,8 @@ BUNDLES += [
         },
     },
 ]
+
+BUNDLES += [_theme_of("mittagstisch", "vegan")]
 
 _BUNDLE_BY_KEY = {b["key"]: b for b in BUNDLES}
 

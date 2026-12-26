@@ -43043,6 +43043,28 @@ msgstr "Şu anda boş teslim alma saati yok."
 msgid "Diese Woche"
 msgstr "Bu hafta"
 
+msgid "Veganes Mittagessen"
+msgstr "Vegan öğle yemeği"
+
+msgid "Erbsengrün und Karotte, sehr kräftige Schrift, runde Knöpfe."
+msgstr "Bezelye yeşili ve havuç, çok kalın yazı, yuvarlak düğmeler."
+
+msgid "Hier ist alles vegan"
+msgstr "Burada her şey vegan"
+
+msgid "Was sollen wir ausblenden?"
+msgstr "Neyi gizleyelim?"
+
+msgid "Wir blenden aus, was bei uns eingetragen ist. Ohne Buchstaben heißt: keine Angabe. In der Küche arbeiten wir mit allen genannten Zutaten, bei einer starken Allergie sprechen Sie uns bitte an."
+msgstr "Bizde kayıtlı olanları gizleriz. Harf yoksa bilgi yok demektir. Mutfağımızda belirtilen tüm malzemeler kullanılır; ciddi bir alerjiniz varsa lütfen bizimle konuşun."
+
+#, python-format
+msgid "enthält %(names)s"
+msgstr "%(names)s içerir"
+
+msgid "Allergene: keine Angabe"
+msgstr "Alerjenler: bilgi yok"
+
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"
 msgstr "fb33-stack-anchor-s34"

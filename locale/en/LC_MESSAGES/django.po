@@ -42896,6 +42896,28 @@ msgstr "There is no pickup time available right now."
 msgid "Diese Woche"
 msgstr "This week"
 
+msgid "Veganes Mittagessen"
+msgstr "Vegan lunch"
+
+msgid "Erbsengrün und Karotte, sehr kräftige Schrift, runde Knöpfe."
+msgstr "Pea green and carrot, very bold type, round buttons."
+
+msgid "Hier ist alles vegan"
+msgstr "Everything here is vegan"
+
+msgid "Was sollen wir ausblenden?"
+msgstr "What should we hide?"
+
+msgid "Wir blenden aus, was bei uns eingetragen ist. Ohne Buchstaben heißt: keine Angabe. In der Küche arbeiten wir mit allen genannten Zutaten, bei einer starken Allergie sprechen Sie uns bitte an."
+msgstr "We hide what is recorded with us. No letters means: no information. Our kitchen works with all the ingredients listed; if you have a severe allergy, please talk to us."
+
+#, python-format
+msgid "enthält %(names)s"
+msgstr "contains %(names)s"
+
+msgid "Allergene: keine Angabe"
+msgstr "Allergens: no information"
+
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"
 msgstr "fb33-stack-anchor-s34"
