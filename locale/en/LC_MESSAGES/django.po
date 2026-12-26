@@ -42877,3 +42877,27 @@ msgstr "The import was interrupted. Some of the rows may already be saved. Pleas
 #. FB-33 стопка 34 — 34g, файл импорта не читается
 msgid "Die Datei lässt sich nicht lesen. Bitte speichern Sie sie in Excel als „CSV UTF-8“ oder als .xlsx und laden Sie sie erneut hoch."
 msgstr "The file cannot be read. Please save it in Excel as “CSV UTF-8” or as .xlsx and upload it again."
+
+msgid "Burger"
+msgstr "Burger"
+
+msgid "Cheddargelb und Himbeere, große Schrift und freigestellte Fotos."
+msgstr "Cheddar yellow and raspberry, large type and cut-out photos."
+
+msgid "Sushi"
+msgstr "Sushi"
+
+msgid "Helles Grau, Schwarz und Lachs; ruhig, mit runden Knöpfen."
+msgstr "Light grey, black and salmon; calm, with round buttons."
+
+msgid "Falafel und Kebab"
+msgstr "Falafel and kebab"
+
+msgid "Türkis und Aubergine, kräftige Schrift, runde Fotos."
+msgstr "Turquoise and aubergine, bold type, round photos."
+
+msgid "Roh"
+msgstr "Raw"
+
+msgid "Gegart"
+msgstr "Cooked"

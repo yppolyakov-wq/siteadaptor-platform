@@ -36,7 +36,9 @@ def demo_image(keyword: str, *, w: int = 800, h: int = 600, lock: int = 1, cap: 
 
 def _product_images(img, lock: int, alt: str) -> list[dict]:
     """DL-16.4: `img` — ключ фото или СПИСОК ключей (первое главное; lock смещается,
-    чтобы кадры отличались)."""
+    чтобы кадры отличались). Пустой ключ — блюдо без фото (карта показывает его строкой)."""
+    if not img:
+        return []
     keys = list(img) if isinstance(img, (list, tuple)) else [img]
     out = []
     for i, kw in enumerate(keys):
@@ -24834,6 +24836,16 @@ def _pizzeria_kit() -> DemoKit:
 
 
 KITS["pizza_delivery"] = _pizzeria_kit()
+
+
+def _kuechen_kits() -> list[DemoKit]:
+    """FB-34.60.8: бургерная, суши и фалафель — три темы устройства «Lieferung»."""
+    from .demo_kuechen import burger_kit, falafel_kit, sushi_kit
+
+    return [burger_kit(DemoKit), sushi_kit(DemoKit), falafel_kit(DemoKit)]
+
+
+KITS.update({kit.key: kit for kit in _kuechen_kits()})
 
 
 #: Бюджет ширины строки меню в пикселях. Контейнер шапки — `max-w-7xl`, и на меню

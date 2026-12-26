@@ -43024,3 +43024,27 @@ msgstr "İçe aktarma yarıda kesildi. Satırların bir kısmı kaydedilmiş ola
 #. FB-33 стопка 34 — 34g, файл импорта не читается
 msgid "Die Datei lässt sich nicht lesen. Bitte speichern Sie sie in Excel als „CSV UTF-8“ oder als .xlsx und laden Sie sie erneut hoch."
 msgstr "Dosya okunamıyor. Lütfen Excel'de “CSV UTF-8” veya .xlsx olarak kaydedip yeniden yükleyin."
+
+msgid "Burger"
+msgstr "Burger"
+
+msgid "Cheddargelb und Himbeere, große Schrift und freigestellte Fotos."
+msgstr "Çedar sarısı ve ahududu, büyük yazı ve arka plansız fotoğraflar."
+
+msgid "Sushi"
+msgstr "Suşi"
+
+msgid "Helles Grau, Schwarz und Lachs; ruhig, mit runden Knöpfen."
+msgstr "Açık gri, siyah ve somon; sakin, yuvarlak düğmeli."
+
+msgid "Falafel und Kebab"
+msgstr "Falafel ve kebap"
+
+msgid "Türkis und Aubergine, kräftige Schrift, runde Fotos."
+msgstr "Turkuaz ve patlıcan moru, güçlü yazı, yuvarlak fotoğraflar."
+
+msgid "Roh"
+msgstr "Çiğ"
+
+msgid "Gegart"
+msgstr "Pişmiş"

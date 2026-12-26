@@ -36,25 +36,31 @@ def _extras() -> list[dict]:
     ]
 
 
-def _categories() -> list:
+def dish(name, price, desc, img, allergens="", *, diet="", additives="", **kw):
+    """Блюдо кухни навынос: 7 % НДС, аллергены и добавки — через пробел; diet — код или veg."""
     from .demo_kits import _p
 
-    def dish(name, price, desc, img, allergens="", *, diet="", additives="", **kw):
-        item = _p(name, price, desc, img, allergens=allergens.split(), vat=_FOOD, **kw)
-        item["diets"] = {"vegan": ["vegan", "vegetarisch"], "veg": ["vegetarisch"]}.get(diet, [])
-        item["additives"] = additives.split()
-        return item
+    item = _p(name, price, desc, img, allergens=allergens.split(), vat=_FOOD, **kw)
+    marks = {"vegan": ["vegan", "vegetarisch"], "veg": ["vegetarisch"], "": []}
+    item["diets"] = marks.get(diet, [diet])
+    item["additives"] = additives.split()
+    return item
 
+
+def drink(name, price, litres, img, additives=""):
+    from .demo_kits import _p
+
+    item = _p(name, price, "", img, unit="l", content=litres, vat=_DRINK)
+    item["additives"] = additives.split()
+    return item
+
+
+def _categories() -> list:
     def pizza(name, prices, desc, img, allergens="gluten milch", **kw):
         sizes = list(zip(("26 cm", "32 cm", "40 cm"), prices, strict=True))
         return dish(
             name, prices[0], desc, img, allergens, variants=sizes, modifiers=_extras(), **kw
         )
-
-    def drink(name, price, litres, img, additives=""):
-        item = _p(name, price, "", img, unit="l", content=litres, vat=_DRINK)
-        item["additives"] = additives.split()
-        return item
 
     cured = "konservierungsstoff antioxidationsmittel"
     return [
@@ -219,29 +225,32 @@ def _categories() -> list:
     ]
 
 
-def _tables() -> list[dict]:
-    room = [("11:30", "13:30"), ("17:30", "21:30")]
+_NOON, _EVENING = ("11:30", "13:30"), ("17:30", "21:30")
+
+
+def tables(room=(_NOON, _EVENING), weekdays=range(1, 7)) -> list[dict]:
     return [
         {
             "name": f"Tisch {number}",
             "type": "table",
             "seats": seats,
             "zone": "Gastraum",
-            "windows": room,
+            "windows": list(room),
             "slot": 120,
-            "weekdays": range(1, 7),
+            "weekdays": weekdays,
         }
         for number, seats in enumerate((2, 2, 4, 4, 4, 6), 1)
     ]
 
 
-def _menus() -> dict:
+def menus(offers_label="Angebote", icon="🍕") -> dict:
     order = {"label": "Bestellen", "type": "archetype", "target": "catalog"}
-    offers = {"label": "Angebote", "type": "page", "target": "combos"}
+    offers = {"label": offers_label, "type": "page", "target": "combos"}
     table = {"label": "Tisch reservieren", "type": "url", "target": "/termin/tisch/"}
     about = {"label": "Über uns", "type": "page", "target": "about"}
     contact = {"label": "Anfahrt", "type": "anchor", "target": "/#kontakt"}
-    for node in (order, table):
+    own = (order, table) if offers_label == "Angebote" else (order, offers, table)
+    for node in own:
         node["label_i18n"] = _translations(node["label"])
     return {
         "top": {
@@ -258,7 +267,7 @@ def _menus() -> dict:
         "bottom": {
             "enabled": True,
             "items": [
-                {**order, "icon": "🍕"},
+                {**order, "icon": icon},
                 {**table, "label": "Tisch", "icon": "📅"},
                 {"label": "Korb", "type": "archetype", "target": "orders", "icon": "🧺"},
             ],
@@ -296,7 +305,7 @@ def pizzeria_kit(kit_cls):
             }
         ],
         nav_style="panel",
-        menus=_menus(),
+        menus=menus(),
         categories=_categories(),
         featured=(_SALAMI, _AVO, _LASAGNE, "Spaghetti Carbonara"),
         promo_count=0,
@@ -382,6 +391,6 @@ def pizzeria_kit(kit_cls):
             "booking": {"tables": {"instant_max": 6, "online_max": 6}},
         },
         sections_off=["reviews", "promotions", "gallery", "team"],
-        resources=_tables(),
+        resources=tables(),
         seed_records=True,
     )

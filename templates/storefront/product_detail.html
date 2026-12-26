@@ -28,7 +28,7 @@
       <span class="font-semibold">{{ review_summary.avg }}</span>
       <span class="text-gray-400">({{ review_summary.count }})</span>
     </a>
-  {% endif %}
+  {% endif %}{% if "roh" in product.diets %}<p class="mt-2"><b class="sk-diet sk-raw">{% trans "Roh" %}</b></p>{% endif %}
   <div class="mt-3 text-2xl font-bold">
     {% comment %}SF-4b (вариант A): активная акция-цель — промо-цена крупно,
     база зачёркнута. data-price-edit остаётся на элементе ТОЛЬКО с базовой

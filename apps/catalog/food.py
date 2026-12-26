@@ -39,6 +39,9 @@ DIETS: list[tuple[str, str, str]] = [
     ("laktosefrei", _("Laktosefrei"), "🥛"),
     ("halal", _("Halal"), "☪️"),
     ("bio", _("Bio"), "🍃"),
+    # FB-34.60.8b: у рыбы гость должен видеть это до заказа
+    ("roh", _("Roh"), "🍣"),
+    ("gegart", _("Gegart"), "♨️"),
 ]
 _DIET_LABELS = {code: label for code, label, _icon in DIETS}
 _DIET_ICONS = {code: icon for code, _label, icon in DIETS}

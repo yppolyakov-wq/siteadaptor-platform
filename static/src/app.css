@@ -3067,8 +3067,39 @@ html:not(.dark) [data-sf-layout="speisekarte"][data-stu-page="home"] { backgroun
   --lf-red: var(--accent-text, #c8291d);
   --lf-line: rgb(35 40 63 / 0.55);
   --lf-shadow: 0 20px 50px -20px rgb(35 40 63 / 0.22), 0 2px 8px rgb(35 40 63 / 0.08);
+  /* что меняет тема (FB-34.60.8): первый экран, полоса набора, корзина, «+», выбранное, углы, форма фото */
+  --lf-hero: var(--lf-sky);
+  --lf-title: var(--lf-red);
+  --lf-cta: #fff3c9;
+  --lf-cta-ink: #23283f;
+  --lf-cart: #ffd95a;
+  --lf-cart-home: var(--lf-cart);
+  --lf-cart-ink: #23283f;
+  --lf-btn: var(--accent, #c8291d);
+  --lf-btn-ink: var(--accent-ink, #fff);
+  --lf-pick: var(--lf-btn);
+  --lf-pick-ink: var(--lf-btn-ink);
+  --lf-r: 16px;
+  --lf-plus-r: 16px;
+  --lf-round-r: 50%;
+  --lf-photo: 16 / 9;
 }
 [data-sf-look="lieferung"] { --lf-sky: #e1edf7; }
+[data-sf-look="burger"] {
+  --lf-sky: #f4f3f1; --lf-hero: #ffc233; --lf-ink: #2b1b14; --lf-title: #2b1b14; --lf-muted: #67584f; --lf-line: rgb(43 27 20 / 0.6);
+  --lf-cta: #ffc233; --lf-cta-ink: #2b1b14; --lf-cart: var(--lf-sky); --lf-cart-home: #fff; --lf-cart-ink: #2b1b14;
+  --lf-r: 12px; --lf-plus-r: 12px; --lf-photo: 4 / 3; --lf-round-r: 50% 50% 16% 16% / 62% 62% 18% 18%;
+}
+[data-sf-look="sushi"] {
+  --lf-sky: #eeefed; --lf-ink: #17211f; --lf-title: #17211f; --lf-muted: #58625f; --lf-line: rgb(23 33 31 / 0.6);
+  --lf-cta: #eeefed; --lf-cta-ink: #17211f; --lf-cart: var(--lf-sky); --lf-cart-home: #fff; --lf-cart-ink: #17211f;
+  --lf-pick: #ff8f70; --lf-pick-ink: #17211f; --lf-r: 28px; --lf-plus-r: 50%; --lf-photo: 4 / 3;
+}
+[data-sf-look="falafel"] {
+  --lf-sky: #e9f5f7; --lf-hero: #a9dfe4; --lf-ink: #3b1230; --lf-title: #3b1230; --lf-muted: #6a5264; --lf-line: rgb(59 18 48 / 0.6);
+  --lf-cta: #a9dfe4; --lf-cta-ink: #3b1230; --lf-cart: var(--lf-sky); --lf-cart-home: #fff; --lf-cart-ink: #3b1230;
+  --lf-r: 12px; --lf-plus-r: 50%; --lf-photo: 4 / 3;
+}
 .dark [data-sf-layout="lieferung"] {
   --lf-sky: #1b2740;
   --lf-paper: #111827;
@@ -3077,14 +3108,19 @@ html:not(.dark) [data-sf-layout="speisekarte"][data-stu-page="home"] { backgroun
   --lf-red: color-mix(in srgb, var(--accent, #c8291d) 45%, #fff);
   --lf-line: rgb(243 244 246 / 0.55);
   --lf-shadow: none;
+  --lf-hero: var(--lf-sky);
+  --lf-title: var(--lf-red);
 }
+.dark [data-sf-layout="lieferung"]:is([data-sf-look="burger"], [data-sf-look="sushi"], [data-sf-look="falafel"]) { --lf-title: var(--lf-ink); --lf-cart: #fff; }
+/* чёрная кнопка темы на тёмном фоне не видна */
+.dark [data-sf-look="sushi"][data-sf-layout="lieferung"] { --lf-btn: #ff8f70; --lf-btn-ink: #17211f; --lf-red: #ffb39c; }
 .dark [data-sf-layout="lieferung"] { --sf-card-bg: #111827; }
 .dark [data-sf-layout="lieferung"] .sf-card { background-color: var(--lf-paper) !important; }
 .dark [data-sf-layout="lieferung"] footer[data-sf-section="footer"] * { border-color: rgb(243 244 246 / 0.16) !important; }
-html:not(.dark) [data-sf-layout="lieferung"][data-stu-page="home"] header[data-sf-section="header"] { background: var(--lf-sky); border-color: transparent; }
-.lf-start { position: relative; left: 50%; width: 100vw; margin: -1.5rem 0 3.5rem -50vw; background: var(--lf-sky); color: var(--lf-ink); overflow: hidden; }
+html:not(.dark) [data-sf-layout="lieferung"][data-stu-page="home"] header[data-sf-section="header"] { background: var(--lf-hero); border-color: transparent; }
+.lf-start { position: relative; left: 50%; width: 100vw; margin: -1.5rem 0 3.5rem -50vw; background: var(--lf-hero); color: var(--lf-ink); overflow: hidden; }
 .lf-start-in { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2rem; padding-top: 1.75rem; padding-bottom: 2.25rem; }
-.lf-title { font-size: clamp(2.5rem, 5.2vw, 4.625rem); line-height: 1.08; letter-spacing: 0; color: var(--lf-red); overflow-wrap: anywhere; hyphens: auto; }
+.lf-title { font-size: clamp(2.5rem, 5.2vw, 4.625rem); line-height: 1.08; letter-spacing: 0; color: var(--lf-title); overflow-wrap: anywhere; hyphens: auto; }
 .lf-intro { margin-top: 1rem; max-width: 34rem; font-size: 1.1875rem; }
 .lf-h2 { font-size: clamp(1.875rem, 3vw, 2.625rem); line-height: 1.1; letter-spacing: 0; margin-bottom: 1.25rem; scroll-margin-top: 7rem; overflow-wrap: anywhere; }
 .lf-card { margin-top: 1.75rem; max-width: 41rem; padding: 1.25rem; border-radius: 26px; background: var(--lf-paper); box-shadow: var(--lf-shadow); }
@@ -3106,7 +3142,7 @@ html:not(.dark) [data-sf-layout="lieferung"][data-stu-page="home"] header[data-s
 .lf-note:empty { display: none; }
 .lf-note-none { padding: .625rem 1rem; border-radius: 12px; background: #fef3c7; color: #78350f; }
 .dark .lf-note-none { background: #451a03; color: #fde68a; }
-.lf-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 54px; padding: .5rem 1.625rem; border-radius: 16px; background: var(--accent, #c8291d); color: var(--accent-ink, #fff); font-weight: 650; text-align: center; }
+.lf-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 54px; padding: .5rem 1.625rem; border-radius: var(--lf-r); background: var(--lf-btn); color: var(--lf-btn-ink); font-weight: 650; text-align: center; }
 .lf-btn:hover, .lf-plus:hover { filter: brightness(0.92); }
 .lf-card .lf-btn { width: 100%; min-height: 60px; margin-top: 1.25rem; font-size: 1.125rem; }
 .lf-btn-ghost { background: var(--lf-paper); color: var(--lf-red); box-shadow: inset 0 0 0 2px currentColor; }
@@ -3115,7 +3151,7 @@ html:not(.dark) [data-sf-layout="lieferung"][data-stu-page="home"] header[data-s
 .lf-muted { color: var(--lf-muted); }
 .lf-marks { font-size: .875rem; }
 .lf-price { color: var(--lf-ink); white-space: nowrap; font-variant-numeric: tabular-nums; }
-.lf-plus { display: flex; flex: none; align-items: center; justify-content: center; width: 48px; height: 48px; border-radius: 16px; background: var(--accent, #c8291d); color: var(--accent-ink, #fff); }
+.lf-plus { display: flex; flex: none; align-items: center; justify-content: center; width: 48px; height: 48px; border-radius: var(--lf-plus-r); background: var(--lf-pick); color: var(--lf-pick-ink); }
 .lf-round-box { position: relative; min-height: 320px; margin-bottom: -4.5rem; }
 .lf-round { width: min(100%, 24rem); margin: 0 -1.5rem 0 auto; aspect-ratio: 1; border-radius: 50%; overflow: hidden; background: var(--lf-paper); }
 .lf-round img { width: 100%; height: 100%; object-fit: cover; }
@@ -3139,7 +3175,7 @@ html:not(.dark) [data-sf-layout="lieferung"][data-stu-page="home"] header[data-s
 [data-sf-layout="lieferung"] main h3 { font-family: var(--font-body, inherit); font-weight: 700; letter-spacing: 0; }
 /* разделы — круглые фото с подписью, без рамки карточки */
 [data-sf-layout="lieferung"] [data-grid="categories"] .sf-card { background: none !important; border-color: transparent !important; box-shadow: none !important; border-radius: 22px; overflow: visible; }
-[data-sf-layout="lieferung"] [data-grid="categories"] [data-sf-media-box] { width: min(100%, 11rem); height: auto !important; aspect-ratio: 1 !important; margin: 0 auto; border-radius: 50%; overflow: hidden; }
+[data-sf-layout="lieferung"] [data-grid="categories"] [data-sf-media-box] { width: min(100%, 11rem); height: auto !important; aspect-ratio: 1 !important; margin: 0 auto; border-radius: var(--lf-round-r); overflow: hidden; }
 [data-sf-layout="lieferung"] [data-grid="categories"] .sf-card .font-medium { font-weight: 700; font-size: 1.0625rem; }
 [data-sf-layout="lieferung"] [data-grid="categories"] a.sf-card:hover .font-medium { text-decoration: underline; text-underline-offset: 4px; }
 @media (min-width: 640px) {
@@ -3173,17 +3209,17 @@ html:not(.dark) [data-sf-layout="lieferung"][data-stu-page="home"] header[data-s
 .lf-jump, .lf-only, .lf-pills { position: relative; display: flex; gap: .5rem; overflow-x: auto; margin: 0 -1rem; padding: .25rem 1rem; scrollbar-width: none; }
 .lf-jump > li, .lf-only > li, .lf-pills > a { flex: none; }
 .lf-jump a, .lf-pills a { display: inline-flex; align-items: center; gap: .375rem; min-height: 46px; padding: 0 1rem; border-radius: 14px; background: var(--lf-sky); font-weight: 550; }
-.lf-jump a:hover { background: var(--accent, #c8291d); color: var(--accent-ink, #fff); }
+.lf-jump a:hover { background: var(--lf-pick); color: var(--lf-pick-ink); }
 .lf-only { gap: 1.25rem; margin-top: .5rem; }
 .lf-only a { display: inline-flex; align-items: center; gap: .5rem; min-height: 40px; }
 .lf-box { position: relative; flex: none; width: 20px; height: 20px; border: 1.5px solid var(--lf-muted); border-radius: 6px; background: var(--lf-paper); }
 .lf-only a[aria-current] { font-weight: 700; }
-.lf-only a[aria-current] .lf-box { border: 6px solid var(--accent, #c8291d); }
+.lf-only a[aria-current] .lf-box { border: 6px solid var(--lf-pick); }
 .lf-sections { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2.5rem 2rem; margin-top: 1.5rem; }
 .lf-tiles, .lf-rows { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
 .lf-dish { display: grid; align-content: start; min-width: 0; }
 .lf-dish-photo { overflow: hidden; border-radius: 22px; }
-.lf-dish-photo > div { aspect-ratio: 16 / 9; }
+.lf-dish-photo > div { aspect-ratio: var(--lf-photo); }
 .lf-dish-text { min-width: 0; padding-top: .75rem; }
 [data-sf-layout="lieferung"] main h3.lf-dish-name { font-size: 1.1875rem; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
 .lf-dish-name a { display: inline-flex; min-height: 24px; align-items: center; }
@@ -3192,6 +3228,8 @@ html:not(.dark) [data-sf-layout="lieferung"][data-stu-page="home"] header[data-s
 .lf-dish-marks { font-size: .875rem; color: var(--lf-muted); }
 .lf-dish-marks .sk-diet { display: inline-block; padding: 0 .5rem; border-radius: 999px; background: #dcfce7; color: #14532d; font-weight: 700; }
 .dark .lf-dish-marks .sk-diet { background: #14532d; color: #dcfce7; }
+:is(.lf-dish-marks, .lf-chip, main) .sk-raw { display: inline-block; padding: 0 .5rem; border-radius: 999px; background: #ffe0d5; color: #7a2a12; font-size: .875rem; font-weight: 700; }
+.dark :is(.lf-dish-marks, .lf-chip, main) .sk-raw { background: #5c2110; color: #ffe0d5; }
 .lf-dish-foot { display: flex; align-items: center; justify-content: space-between; gap: .75rem; min-height: 48px; margin-top: .5rem; }
 .lf-dish-price { font-size: 1.125rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .lf-dish-old { font-size: .875rem; font-weight: 400; color: var(--lf-muted); }
@@ -3251,7 +3289,7 @@ html:not(.dark) [data-sf-layout="lieferung"][data-stu-page="home"] header[data-s
 .lf-ring b { position: absolute; left: 50%; top: 0; padding: .125rem .75rem; border-radius: 999px; background: var(--lf-paper); color: var(--lf-red); white-space: nowrap; transform: translate(-50%, -50%); }
 /* соседние размеры близко: подписи по очереди сверху и снизу */
 .lf-ring:nth-of-type(even) b { top: 100%; }
-.lf-ring[data-on] b { background: var(--accent, #c8291d); color: var(--accent-ink, #fff); }
+.lf-ring[data-on] b { background: var(--lf-btn); color: var(--lf-btn-ink); }
 .lf-form { display: grid; gap: 1.5rem; margin-top: 1.5rem; }
 .lf-form fieldset { min-width: 0; }
 .lf-form legend { margin-bottom: .625rem; font-size: 1.1875rem; font-weight: 700; }
@@ -3261,7 +3299,7 @@ html:not(.dark) [data-sf-layout="lieferung"][data-stu-page="home"] header[data-s
 .lf-pick input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: inherit; }
 .lf-pick > span { flex: 1; min-height: 48px; padding: .75rem 1.125rem; border-radius: 14px; background: var(--lf-sky); overflow-wrap: anywhere; }
 .lf-sizes .lf-pick > span { display: grid; align-content: center; justify-items: center; gap: .125rem; padding: .75rem .5rem; border-radius: 18px; text-align: center; }
-.lf-pick input:checked + span { background: var(--accent, #c8291d); color: var(--accent-ink, #fff); }
+.lf-pick input:checked + span { background: var(--lf-pick); color: var(--lf-pick-ink); }
 .lf-pick input:checked + span::before { content: "✓ " / ""; }
 .lf-sizes .lf-pick input:checked + span::before { position: absolute; top: .5rem; left: .75rem; }
 .lf-pick input:focus-visible + span { outline: 2px solid var(--lf-ink); outline-offset: 2px; }
@@ -3278,9 +3316,9 @@ html:not(.dark) [data-sf-layout="lieferung"][data-stu-page="home"] header[data-s
 @media (min-width: 1024px) { .lf-tiles.lf-tiles-six { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
 @media (forced-colors: active) { .lf-pick input:checked + span { outline: 2px solid CanvasText; outline-offset: -2px; } }
 .lf-order { margin-bottom: 3.5rem; }
-.lf-cta, .dark .lf-cta { --lf-ink: #23283f; }
+.lf-cta, .dark .lf-cta { --lf-ink: var(--lf-cta-ink); }
 .lf-way .lf-link { color: var(--lf-ink); }
-.lf-cta { padding: 1.75rem; border-radius: 32px; background: #fff3c9; color: #23283f; }
+.lf-cta { padding: 1.75rem; border-radius: 32px; background: var(--lf-cta); color: var(--lf-cta-ink); }
 .lf-cta .lf-h2 { margin-bottom: .75rem; color: inherit; }
 .lf-cta .lf-intro { margin-top: 0; }
 @media (min-width: 768px) { .lf-cta { padding: 3.5rem; } }
@@ -3291,11 +3329,13 @@ html:not(.dark) [data-sf-layout="lieferung"][data-stu-page="home"] header[data-s
   :is(.lf-tiles:not(.lf-tiles-six), [data-grid="products"]) > .lf-dish > .lf-dish-photo ~ .lf-dish-text { padding-top: 0; }
 }
 /* шапка, касса, панель меню, подвал (FB-34.60.7b) */
-.lf-cart { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 46px; padding: 0 1rem; border-radius: 14px; background: #ffd95a; color: #23283f; font-weight: 700; white-space: nowrap; }
-.lf-cart:hover { background: #ffcf33; }
+.lf-cart { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 46px; padding: 0 1rem; border-radius: 14px; background: var(--lf-cart); color: var(--lf-cart-ink); font-weight: 700; white-space: nowrap; }
+.lf-cart:hover { filter: brightness(0.96); }
+[data-stu-page="home"] .lf-cart { background: var(--lf-cart-home); }
+.dark [data-stu-page="home"] .lf-cart { background: var(--lf-cart); }
 .lf-cart [hidden], .lf-cart .hidden { display: none; }
 [data-sf-layout="lieferung"] header [data-nav-cta] { background: var(--lf-sky) !important; color: var(--lf-ink) !important; border-radius: 14px; min-height: 46px; }
-[data-sf-layout="lieferung"] header #sf-menu-open { border-radius: 14px; }
+[data-sf-layout="lieferung"] header #sf-menu-open { border-radius: min(var(--lf-r), 24px); }
 html:not(.dark) [data-sf-layout="lieferung"][data-stu-page="cart"] { background-color: var(--lf-sky); }
 [data-sf-layout="lieferung"][data-stu-page="cart"] main .sf-card { border-radius: 26px !important; box-shadow: var(--lf-shadow) !important; }
 [data-sf-layout="lieferung"] #checkout-form { padding: 1.25rem; }
@@ -3330,6 +3370,24 @@ html:not(.dark) [data-sf-layout="lieferung"][data-stu-page="cart"] { background-
 @media (min-width: 768px) {
   [data-sf-layout="lieferung"] #sf-menu [data-sf-menu-pane] li img { aspect-ratio: 1; border-radius: 50%; }
   [data-sf-layout="lieferung"] #sf-menu [data-sf-menu-pane] li:has(img) span { justify-content: center; text-align: center; }
+}
+/* темы на том же устройстве (FB-34.60.8): своя величина заголовков; фото первого экрана — без круга,
+   вырезанное видно целиком, обычное становится прямоугольником со скруглением */
+:is([data-sf-look="burger"], [data-sf-look="sushi"], [data-sf-look="falafel"]) .lf-title { font-size: clamp(2.75rem, 6vw, 5.75rem); line-height: 1; letter-spacing: -.045em; text-wrap: balance; }
+:is([data-sf-look="burger"], [data-sf-look="sushi"], [data-sf-look="falafel"]) :is(.lf-h2, .lf-title-2, .lf-bag-title) { letter-spacing: -.03em; }
+:is([data-sf-look="burger"], [data-sf-look="sushi"], [data-sf-look="falafel"])[data-sf-layout="lieferung"] main { color: var(--lf-ink); }
+:is([data-sf-look="burger"], [data-sf-look="sushi"]) .lf-round { aspect-ratio: auto; border-radius: 0; background: none; overflow: visible; }
+:is([data-sf-look="burger"], [data-sf-look="sushi"]) .lf-round img { height: auto; max-height: 36rem; object-fit: contain; border-radius: 28px; }
+:is([data-sf-look="burger"], [data-sf-look="sushi"]) .lf-round-box { min-height: 0; margin-bottom: 0; }
+:is([data-sf-look="burger"], [data-sf-look="sushi"]) .lf-chip { position: relative; bottom: auto; justify-content: space-between; margin-top: -1.25rem; }
+[data-sf-look="sushi"] .lf-chip { margin-top: -3.75rem; }
+/* фото блюда с вырезанным фоном: под ним цвет темы, а не белый */
+[data-sf-look="burger"][data-sf-layout="lieferung"] :is(.lf-dish-photo, .js-media-gallery) img { background: var(--lf-hero); }
+[data-sf-look="sushi"][data-sf-layout="lieferung"] :is(.lf-dish-photo, .js-media-gallery) img { background: #eeefed; }
+/* жёлтая луна на жёлтой шапке не видна */
+[data-sf-look="burger"][data-stu-page="home"] #sf-theme-toggle { filter: grayscale(1) brightness(0.25); }
+@media (min-width: 1024px) {
+  :is([data-sf-look="burger"], [data-sf-look="sushi"], [data-sf-look="falafel"]) .lf-tiles.lf-tiles-big { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 [class^="lf-"] a:focus-visible, .lf-btn:focus-visible, .lf-link:focus-visible, .lf-plus:focus-visible, .lf-cart:focus-visible, #lf-bag-title:focus-visible { outline: 2px solid var(--lf-ink); outline-offset: 2px; }
 @media (max-width: 359px) { .lf-pay-lines .lf-pay-act { grid-column: 1 / -1; justify-content: flex-end; } }

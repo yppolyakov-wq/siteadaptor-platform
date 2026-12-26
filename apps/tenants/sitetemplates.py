@@ -645,6 +645,67 @@ LOOK_FAMILIES = [
         "highlight": "#ffd95a",
         "theme": "",
     },
+    # FB-34.60.8: темы того же устройства — кухня меняет цвета, шрифт и форму фото, а не разметку.
+    {
+        "key": "burger",
+        "label": _("Burger"),
+        "description_de": _("Cheddargelb und Himbeere, große Schrift und freigestellte Fotos."),
+        "font": "space",
+        "typography": {"weight_head": 700, "line_height": 1.5},
+        "site_defaults": {
+            "card_radius": 18,
+            "card_shadow": False,
+            "card_bg": "#ffffff",
+            "card_padding": 0,
+            "page_bg": "#ffffff",
+        },
+        "nav_style": "panel",
+        "hero_style": "split",
+        "layout": "lieferung",
+        "accent": "#c4175f",
+        "highlight": "#ffc233",
+        "theme": "",
+    },
+    {
+        "key": "sushi",
+        "label": _("Sushi"),
+        "description_de": _("Helles Grau, Schwarz und Lachs; ruhig, mit runden Knöpfen."),
+        "font": "manrope",
+        "typography": {"weight_head": 800, "line_height": 1.5},
+        "site_defaults": {
+            "card_radius": 18,
+            "card_shadow": False,
+            "card_bg": "#ffffff",
+            "card_padding": 0,
+            "page_bg": "#ffffff",
+        },
+        "nav_style": "panel",
+        "hero_style": "split",
+        "layout": "lieferung",
+        "accent": "#17211f",
+        "highlight": "#ffe0d5",
+        "theme": "",
+    },
+    {
+        "key": "falafel",
+        "label": _("Falafel und Kebab"),
+        "description_de": _("Türkis und Aubergine, kräftige Schrift, runde Fotos."),
+        "font": "schibsted",
+        "typography": {"weight_head": 700, "line_height": 1.5},
+        "site_defaults": {
+            "card_radius": 18,
+            "card_shadow": False,
+            "card_bg": "#ffffff",
+            "card_padding": 0,
+            "page_bg": "#ffffff",
+        },
+        "nav_style": "panel",
+        "hero_style": "split",
+        "layout": "lieferung",
+        "accent": "#6b1a52",
+        "highlight": "#a9dfe4",
+        "theme": "",
+    },
 ]
 
 #: FB-34: дизайны с магазинной страницей товара и корзины (`templates/storefront/katalog/`):
@@ -2451,6 +2512,17 @@ BUNDLES = [
         },
     },
 ]
+
+
+def _delivery_theme(key: str) -> dict:
+    """FB-34.60.8: сборка темы на устройстве «Lieferung» — оси те же, своя только тема."""
+    base = next(b for b in BUNDLES if b["key"] == "lieferung")
+    fam = next(f for f in LOOK_FAMILIES if f["key"] == key)
+    named = {name: fam[name] for name in ("label", "description_de")}
+    return {**base, **named, "key": key, "look": key, "config": copy.deepcopy(base["config"])}
+
+
+BUNDLES += [_delivery_theme(key) for key in ("burger", "sushi", "falafel")]
 
 _BUNDLE_BY_KEY = {b["key"]: b for b in BUNDLES}
 

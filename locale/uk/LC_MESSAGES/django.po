@@ -43310,3 +43310,27 @@ msgstr "Імпорт перервався. Частину рядків, можл
 #. FB-33 стопка 34 — 34g, файл импорта не читается
 msgid "Die Datei lässt sich nicht lesen. Bitte speichern Sie sie in Excel als „CSV UTF-8“ oder als .xlsx und laden Sie sie erneut hoch."
 msgstr "Файл не вдається прочитати. Збережіть його в Excel як «CSV UTF-8» або .xlsx і завантажте ще раз."
+
+msgid "Burger"
+msgstr "Бургери"
+
+msgid "Cheddargelb und Himbeere, große Schrift und freigestellte Fotos."
+msgstr "Жовтий чеддер і малина, великий шрифт, фото без тла."
+
+msgid "Sushi"
+msgstr "Суші"
+
+msgid "Helles Grau, Schwarz und Lachs; ruhig, mit runden Knöpfen."
+msgstr "Світло-сірий, чорний і лососевий; спокійно, круглі кнопки."
+
+msgid "Falafel und Kebab"
+msgstr "Фалафель і кебаб"
+
+msgid "Türkis und Aubergine, kräftige Schrift, runde Fotos."
+msgstr "Бірюза й баклажан, великий шрифт, круглі фото."
+
+msgid "Roh"
+msgstr "Сире"
+
+msgid "Gegart"
+msgstr "Приготовано"
