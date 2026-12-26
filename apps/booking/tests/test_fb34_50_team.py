@@ -459,3 +459,56 @@ def test_team_demo_stands_in_this_design():
     assert "Balayage" in html and "Kurz &amp; Gut" not in html and "Gutschein" not in html
     keys = [kit.subdomain or key for key, kit in demo_kits.KITS.items()]
     assert keys.count("fuenferlei") == 1
+
+
+def _section(html, title):
+    return html.split(title)[1].split("</section>")[0]
+
+
+def test_switch_link_opens_the_time_it_names(salon, leonie, milan):
+    """Ревью: «Milan — morgen, 10:00» вело на прежний день гостя."""
+    cut = _service(name="Schnitt", duration_minutes=60, price_cents=3900)
+    html = _booking(salon, cut, f"?resource={leonie.pk}&tag={_day(3)}")
+    link = re.search(r'href="([^"]*)"', _section(html, "Lieber jemand anderes?"))[1]
+    assert f"tag={_day(1)}" in link and f"slot={_day(1)}T10%3A00" in link
+
+
+def test_colleague_missing_in_the_team_list_can_be_chosen(salon, leonie):
+    """Ревью: мастер не показан в команде сайта, но услугу делает — тупика быть не должно."""
+    ben = Resource.objects.create(name="Ben", type="staff")
+    _rule(ben, _day(2), "09:00", "12:00")
+    cut = _service(name="Schnitt", duration_minutes=60, price_cents=3900)
+    cut.resources.set([leonie, ben])
+    part = _section(_booking(salon, cut, f"?resource={leonie.pk}"), "Lieber jemand anderes?")
+    assert "Ben" in part and "Egal, wer zuerst frei ist" in part
+
+
+def test_changing_the_service_keeps_extras_and_length(salon, leonie):
+    """Ревью: доплата терялась, а цена текущей услуги была не той длины."""
+    from apps.booking.models import ServiceVariant
+    from apps.core.models import Extra
+
+    color = _service(name="Farbe", duration_minutes=60, price_cents=5200)
+    _service(name="Schnitt", duration_minutes=150, price_cents=3900)
+    long = ServiceVariant.objects.create(
+        service=color, name="Lang", price_delta_cents=2000, duration_delta_minutes=30
+    )
+    extra = Extra.objects.create(label="Haarkur", price_cents=1800, minutes=60, scope="booking")
+    slot = _aware(_day(3), 9).isoformat().replace("+", "%2B")
+    query = f"?resource={leonie.pk}&tag={_day(3)}&slot={slot}&variante={long.pk}"
+    what = _section(_booking(salon, color, query), "Was machen wir?")
+    assert "72 €" in what and "90 Min." in what and "andere Zeit" not in what
+    what = _section(_booking(salon, color, f"{query}&extra={extra.pk}"), "Was machen wir?")
+    assert f"extra={extra.pk}" in what
+    assert "andere Zeit" in what  # 150 + 60 минут в девять уже не помещаются
+
+
+def test_booking_speaks_the_language_of_the_guest(salon, leonie):
+    cut = _service(name="Schnitt", duration_minutes=60, price_cents=3900)
+    config = salon.site_config
+    config["i18n"] = {"ru": {"team": [{"name": "Леони"}]}}
+    Tenant.objects.filter(pk=salon.pk).update(site_config=config)
+    salon.refresh_from_db()
+    with translation.override("ru"):
+        html = _booking(salon, cut, f"?resource={leonie.pk}")
+    assert "Леони" in html

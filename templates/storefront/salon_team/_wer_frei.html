@@ -1,4 +1,4 @@
 <div data-frei="gesichter">{% include "storefront/salon_team/_gesichter.html" %}</div>
 <div data-frei="koennen">{% include "storefront/salon_team/_koennen.html" %}</div>
 <div data-frei="leiste">{% include "storefront/salon_team/_leiste.html" %}</div>
-<div data-frei="menu-leute">{% include "storefront/salon_team/_menue_leute.html" %}</div>
+<div data-frei="menu-leute">{% include "storefront/salon_team/_menue_leute.html" with people=people|dictsort:"pos" %}</div>

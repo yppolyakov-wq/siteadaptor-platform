@@ -395,9 +395,10 @@ def sentence(visit, tenant, *, people: bool, chosen=None, tail="", with_times=Tr
     }
 
 
-def _others(service, when, tenant, tail, chosen=None) -> list[dict]:
+def _others(service, when, tenant, tail, chosen=None, *, longer=0) -> list[dict]:
     """Другие услуги для фразы: день остаётся, время — если услуга в него помещается, выбранный
-    мастер — если он её делает (`without` — не делает, и это сказано до нажатия)."""
+    мастер — если он её делает (`without` — не делает, и это сказано до нажатия). `longer` —
+    минуты уже выбранных доплат."""
     offers = _offers(tenant, timezone.localdate())
     offers.pop(service.pk, None)
     skills = {}
@@ -414,7 +415,7 @@ def _others(service, when, tenant, tail, chosen=None) -> list[dict]:
             [o["service"] for o in offers.values()],
             day,
             day,
-            minutes={pk: o["minutes"] for pk, o in offers.items()},
+            minutes={pk: o["minutes"] + longer for pk, o in offers.items()},
             tenant=tenant,
         )
         for (service_pk, resource_pk), starts in grid.get(day, {}).items():

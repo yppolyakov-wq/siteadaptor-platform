@@ -42788,3 +42788,7 @@ msgstr "Anyone, whoever is free first"
 
 msgid "Ihr Termin bei"
 msgstr "Your appointment with"
+
+#, python-format
+msgid "Zu %(name)s wechseln"
+msgstr "Switch to %(name)s"

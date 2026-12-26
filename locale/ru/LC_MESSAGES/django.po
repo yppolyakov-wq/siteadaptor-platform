@@ -43229,3 +43229,7 @@ msgstr "Неважно, кто раньше свободен"
 
 msgid "Ihr Termin bei"
 msgstr "Ваша запись к мастеру"
+
+#, python-format
+msgid "Zu %(name)s wechseln"
+msgstr "Выбрать: %(name)s"

@@ -42935,3 +42935,7 @@ msgstr "Fark etmez, ilk boş olan"
 
 msgid "Ihr Termin bei"
 msgstr "Randevunuz:"
+
+#, python-format
+msgid "Zu %(name)s wechseln"
+msgstr "%(name)s ile devam et"

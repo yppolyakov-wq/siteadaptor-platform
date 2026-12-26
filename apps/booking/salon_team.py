@@ -8,6 +8,7 @@ from datetime import date, timedelta
 from uuid import UUID
 
 from django.http import QueryDict
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.formats import date_format
 from django.utils.translation import gettext as _
@@ -397,9 +398,9 @@ def member(person, shown, tenant, params, *, with_times=True) -> dict:
     return data
 
 
-def visit(data, team, tenant, chosen, tail="") -> dict | None:
+def visit(data, team, tenant, chosen) -> dict | None:
     """Страница записи, когда мастер уже выбран: его услуги на то же время и кто ещё делает эту.
-    `data` — `salon_termin.context`. None — мастера нет или он не из команды: обычный выбор."""
+    `data` — `salon_termin.context`, `team` — команда на языке показа. None — мастера нет или он не из команды: обычный выбор."""
     if chosen is None:
         return None
     prices = _prices(tenant)[0]
@@ -408,26 +409,52 @@ def visit(data, team, tenant, chosen, tail="") -> dict | None:
     if person is None:
         return None
     service, when, day = data["service"], data["visit"]["when"], data["visit"]["day"]
-    links = {}
+    params = data["choice"]
+    same = {}
     if data["visit"]["asked_times"]:
-        for o in today_free._others(service, when, tenant, tail, chosen):
-            links[o["service"].pk] = o
+        longer = sum(e["minutes"] for e in data["visit"]["extras"])  # доплаты остаются выбранными
+        for o in today_free._others(service, when, tenant, "", chosen, longer=longer):
+            same[o["service"].pk] = o["same"]
     services = []
     for r in person["services"]:
         pk = r["service"].pk
-        if pk == service.pk or pk in links:
-            own = links.get(pk) or {"href": "", "same": True}
-            services.append({**_on_day(r, day), "href": own["href"], "same": own["same"]})
-    others = [
-        {**shown[p["resource"].pk], "free": _when(p["free"]), "href": p["href"]}
-        for p in data["people"]
-        if p["resource"] and p["free"] and p["resource"].pk in shown and not p["selected"]
-    ]
+        if pk == service.pk:  # цена и минуты — выбранной длины, как в итоге
+            now = price_menu.amounts(service, data["variant"], day)
+            now = {**r, **now, "price": now["cents"] / 100, "from": False, "minutes_to": None}
+            services.append({**now, "href": "", "same": True})
+        elif pk in same:
+            keep = {"variante": "", "tag": day.isoformat(), "resource": str(chosen.pk)}
+            keep["slot"] = when["slot"].isoformat() if same[pk] else ""
+            address = reverse("storefront-service-slots", args=[pk])
+            href = address + price_menu.link(params, **keep)
+            services.append({**_on_day(r, day), "href": href, "same": same[pk]})
+    others, able = [], [p["resource"] for p in data["people"] if p["resource"]]
+    for n, p in enumerate(p for p in data["people"] if p["resource"] and not p["selected"]):
+        if not p["free"]:
+            continue
+        master = p["resource"]
+        # на сайте в команде его может не быть, но услугу он делает — выбрать можно
+        known = shown.get(master.pk) or _unlisted(master, len(shown) + n)
+        free = _when(p["free"])
+        ask = {"tag": free["date"].isoformat(), "slot": p["free"].isoformat()}
+        href = reverse("storefront-service-slots", args=[service.pk])
+        href += price_menu.link(params, resource=str(master.pk), **ask)
+        others.append({**known, "free": free, "href": href})
     return {
         "person": person,
         "services": services if len(services) > 1 else [],
         "others": sorted(others, key=lambda p: p["free"]["start"]),
-        "anyone": next((p["href"] for p in data["people"] if p["resource"] is None), ""),
+        "anyone": data["people"][0]["href"] if len(able) > 1 else "",
+    }
+
+
+def _unlisted(master, pos: int) -> dict:
+    return {
+        "pos": pos,
+        "tone": _tone(pos),
+        "resource": master,
+        "name": master.name_localized(),
+        "photo": master.photo_url,
     }
 
 

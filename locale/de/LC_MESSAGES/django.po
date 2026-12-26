@@ -42875,3 +42875,7 @@ msgstr "Egal, wer zuerst frei ist"
 
 msgid "Ihr Termin bei"
 msgstr "Ihr Termin bei"
+
+#, python-format
+msgid "Zu %(name)s wechseln"
+msgstr "Zu %(name)s wechseln"

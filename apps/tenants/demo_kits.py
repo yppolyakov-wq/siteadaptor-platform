@@ -25401,7 +25401,7 @@ _TEAM_PEOPLE = [  # (Name, Schwerpunkt, Satz, Foto, Tage, von, bis)
     (
         "Britta",
         "Schnitt und graues Haar",
-        "Hat den Salon eröffnet und steht noch jeden Tag am Stuhl.",
+        "Hat den Salon eröffnet und steht noch selbst am Stuhl.",
         "ayurveda-woman",
         (1, 2, 3, 4),
         "09:00",
@@ -25455,6 +25455,7 @@ def _team_kit() -> DemoKit:
         opening_hours={**{d: ("09:00", "19:00") for d in range(1, 5)}, 5: _SA},
         services=_TEAM_SERVICES,
         collections=_TEAM_COLLECTIONS,
+        section_layouts={"team": {"preset": "cols5"}},
         resources=[
             {
                 "name": name,

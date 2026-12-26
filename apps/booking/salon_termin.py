@@ -241,6 +241,7 @@ def context(
             )
     return {
         "service": service,
+        "choice": params,  # выбор гостя из адреса — для ссылок других частей страницы
         "visit": visit,
         "lost_master": lost_master,
         # предоплата не больше цены записи — по той же цене, что спишет `service_book`

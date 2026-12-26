@@ -992,10 +992,7 @@ def _salon_service(
     if not detail and _salon_pages(request, False) == "salon_team":  # FB-34.50.9: мастер выбран
         from . import salon_team
 
-        site = page_settings.raw_config(request)
-        data["team"] = salon_team.visit(
-            data, site.get("team"), tenant, chosen, _flow_qs(request, False)
-        )
+        data["bei"] = salon_team.visit(data, _shown_team(request), tenant, chosen)
     name = ("leistung" if detail else "termin") + (
         "_teile" if request.GET.get("box") == "1" and typed is None else ""
     )
@@ -1779,14 +1776,20 @@ def wer_frei(request):
     return response
 
 
+def _shown_team(request) -> list:
+    """Команда сайта на языке показа — те же места (и цвета людей), что на главной и в меню."""
+    from django.utils.translation import get_language
+
+    from apps.tenants import siteconfig
+
+    config = siteconfig.normalize(page_settings.raw_config(request))
+    return siteconfig.localize(config, get_language()).get("team")
+
+
 def team_member(request, pk):
     """FB-34.50.8: страница мастера. 404 — сразу, как только человек снят с команды, выключен,
     «только в салоне» или это не человек: страница не кэшируется, запасного показа нет."""
     from urllib.parse import urlencode
-
-    from django.utils.translation import get_language
-
-    from apps.tenants import siteconfig
 
     from . import salon_start, salon_team
 
@@ -1794,10 +1797,7 @@ def team_member(request, pk):
     if _salon_pages(request, False) != "salon_team":
         raise Http404
     tenant = request.tenant
-    site = siteconfig.localize(
-        siteconfig.normalize(page_settings.raw_config(request)), get_language()
-    )
-    shown = salon_team.people(site.get("team"), tenant)
+    shown = salon_team.people(_shown_team(request), tenant)
     person = next((p for p in shown if p["resource"].pk == pk), None)
     if person is None:
         raise Http404

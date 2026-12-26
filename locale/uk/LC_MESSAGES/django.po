@@ -43216,3 +43216,7 @@ msgstr "Байдуже, хто раніше вільний"
 
 msgid "Ihr Termin bei"
 msgstr "Ваш запис до майстра"
+
+#, python-format
+msgid "Zu %(name)s wechseln"
+msgstr "Обрати: %(name)s"
