@@ -2068,6 +2068,10 @@ PANEL_FIELDS = {
     ),
     "contact_card": (("style", gettext_lazy("Darstellung"), "select"),),
     "quick_links": (("set", gettext_lazy("Welche Kacheln"), "select"),),  # FB-33 M2c
+    "week_plan": (  # FB-34.13
+        ("category", gettext_lazy("Kategorie"), "select"),
+        ("daily", gettext_lazy("Welche Produkte"), "select"),
+    ),
     # FB-33 M2b: блоки-ссылки на секции главной — свой вид (виды базовой секции)
     "faq_ref": (("style", gettext_lazy("Darstellung"), "select"),),
     "team_ref": (("style", gettext_lazy("Darstellung"), "select"),),
@@ -2732,6 +2736,21 @@ def fill_options(block: dict, host: str) -> None:
             ]
         }
         block["style_only"] = True
+    elif key == "week_plan":
+        from apps.catalog import week_plan
+        from apps.catalog.models import Category
+
+        options = {
+            "category": [
+                ("", _("Alle Kategorien")),
+                *((c.slug, str(c)) for c in Category.objects.filter(is_active=True)),
+            ],
+            "daily": [
+                ("", _("Nur Produkte mit festen Tagen")),
+                (week_plan.WITH_DAILY, _("Auch was es jeden Tag gibt")),
+            ],
+        }
+        block["style_only"] = True
     elif key in siteconfig.PAGE_REF_BLOCKS:
         options = {"style": _style_options(key[: -len("_ref")], host)}
         if key == "gallery_ref":
@@ -3190,9 +3209,25 @@ def _module_off_blocks(tenant=None) -> frozenset:
 
     if tenant is None:
         return frozenset()
-    return frozenset(
+    off = {
         key for key, module in MODULE_BLOCKS.items() if not modules.is_module_active(tenant, module)
-    )
+    }
+    return frozenset(off)
+
+
+def _week_plan_off(host: str, tenant) -> bool:
+    """FB-34.13: не предлагать сетку дней — на странице одного товара, номера или события она ни
+    к чему, дни недели в форме товара видит только пищевой бизнес (у прочих нет и запроса), а
+    без товаров со своими днями ей нечего показать."""
+    from apps.catalog import form_flags, week_plan
+    from apps.tenants import siteconfig
+
+    if host.endswith("_detail") or siteconfig.is_object_host(host):
+        return True
+    if tenant is None:
+        return False
+    food = form_flags.product_form_flags(tenant)["show_food_labeling"]
+    return not (food and week_plan.limited().exists())
 
 
 def _is_last_default_block(items: list[dict], item: dict, rows_host: str) -> bool:
@@ -3215,8 +3250,11 @@ def add_options(code: str, *, tenant=None) -> list[tuple[str, str]]:
         keys += list(siteconfig.PAGE_REF_BLOCKS)
     # FB-33 M2h-5 / M5a / стопка 14 E8: запреты хоста — тот же вопрос, что у normalize и показа
     # (на подтверждении и 404 — блоков с формами нет, «Suche» — только на 404)
-    banned = siteconfig.banned_blocks(_banned_host(code)) | _module_off_blocks(tenant)
+    host = _banned_host(code)
+    banned = siteconfig.banned_blocks(host) | _module_off_blocks(tenant)
     keys = [k for k in keys if k not in banned]
+    if "week_plan" in keys and _week_plan_off(host, tenant):
+        keys.remove("week_plan")
     # FB-33 M2e: подпись с семьёй («Text · Foto + Text»)
     return [(k, block_catalog.menu_label(k)) for k in keys]
 

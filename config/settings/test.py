@@ -26,6 +26,7 @@ TENANT_TEMPLATE_SCHEMA = ""
 # Кэш публичной выдачи выключен: тесты вьюх иначе перекрёстно загрязняются
 # отрендеренным HTML (общий Redis). Сам кэш тестируется с override_settings.
 PUBLIC_PAGE_CACHE_TTL = 0
+NEXT_FREE_CACHE_TTL = 0
 
 # Все tenant-приложения видны и как shared → их таблицы создаются в public.
 SHARED_APPS = list(SHARED_APPS) + [a for a in TENANT_APPS if a not in SHARED_APPS]

@@ -1,0 +1,5 @@
+{% load i18n %}{% comment %}FB-34.26: раздел в панели меню. Товары на выбранный день приходят, когда раздел открыли; без скриптов и при
+сбое сети остаётся ссылка на раздел. Вход: s (узел меню), n.{% endcomment %}<div data-sf-menu-pane id="sf-menu-pane-{{ n }}" hidden class="tk-menu px-3 pt-2 pb-4 md:absolute md:inset-y-0 md:left-[400px] md:w-[min(560px,calc(100vw-400px))] md:overflow-y-auto md:overscroll-contain md:p-7">
+            <div class="flex items-baseline justify-between gap-4"><p class="max-md:hidden tk-menu-title">{{ s.label }}</p><a href="{{ s.url }}" class="tk-link">{% blocktrans with label=s.label %}Alles in {{ label }}{% endblocktrans %}</a></div>
+            <div data-tk-menu="{% url 'storefront-cart-menu' s.slug %}"></div>
+          </div>

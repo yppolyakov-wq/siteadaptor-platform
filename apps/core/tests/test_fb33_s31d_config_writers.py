@@ -52,6 +52,7 @@ GUARDS = {
 
 #: «путь::функция» → почему писателю правило адреса фото не нужно
 ALLOWED = {
+    "apps/booking/team_link.py::link": "id мастера у человека команды (FB-34.11); не фото",
     "apps/booking/views.py::no_show_rule_save": "ключ booking: числа и флаги",
     "apps/booking/views.py::table_rules_save": "ключ booking: правила столов",
     "apps/catalog/forms.py::_drop_dead_category_host": "только удаляет хост удалённой категории",

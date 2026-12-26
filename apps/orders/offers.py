@@ -117,6 +117,21 @@ def send_offer(conversation, *, lines, valid_until=None, note="", author=None):
     return offer
 
 
+def ready_day_of(offer):
+    """FB-34.12: день готовности самого долгого товара предложения — дата доставки не раньше."""
+    from django.core.exceptions import ValidationError
+
+    from apps.catalog.models import Product
+
+    from . import preorder
+
+    refs = [line.ref_id for line in offer.lines.all() if line.kind == "product" and line.ref_id]
+    try:
+        return preorder.ready_day(Product.objects.filter(pk__in=refs) if refs else [])
+    except (ValueError, ValidationError):  # ref_id — строка без FK, как в `parcel_for_offer`
+        return None
+
+
 def parcel_for_offer(offer):
     """SHP-2: профиль посылки предложения — вес товаров из строк с товаром; свободные строки
     считаются «вес неизвестен» (способы с пределом веса/Sperrgut их не повезут)."""

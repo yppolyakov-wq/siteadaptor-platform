@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import datetime
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from django.db.models import Case, CharField, Count, F, Max, Q, Sum, Value, When
 from django.utils import timezone
@@ -12,6 +12,8 @@ from .models import Order, OrderItem
 
 OPEN_STATUSES = (Order.STATUS_NEW, Order.STATUS_CONFIRMED)
 DONE_STATUSES = (Order.STATUS_READY,)
+#: надписей заказов без времени на странице
+MAX_TEXTS = 100
 
 
 @dataclass
@@ -22,6 +24,7 @@ class Row:
     todo: int
     done: int
     orders: int
+    texts: list = field(default_factory=list)  # FB-34.14: надписи — под своим товаром
 
     @property
     def total(self) -> int:
@@ -43,16 +46,24 @@ def production_list(day) -> list[Row]:
     from apps.catalog.models import Combo, Product
 
     start, end = day_bounds(day)
+    lines = OrderItem.objects.filter(
+        # Полуоткрытый диапазон по локальным полуночам (ревью WR-7): без каста
+        # колонки к дате — индексируемо, и сутки перехода на летнее время верной длины.
+        order__pickup_slot__gte=start,
+        order__pickup_slot__lt=end,
+        order__status__in=OPEN_STATUSES + DONE_STATUSES,
+    )
+    texts: dict = {}
+    for item in (
+        lines.exclude(inscription="")
+        .select_related("order")
+        .order_by("order__pickup_slot", "order__created_at", "pk")
+    ):
+        key = (item.product_id, item.combo_id, item.variant_label)
+        texts.setdefault(key, []).append(item)
     agg = (
-        OrderItem.objects.filter(
-            # Полуоткрытый диапазон по локальным полуночам (ревью WR-7): без каста
-            # колонки к дате — индексируемо, и сутки перехода на летнее время верной длины.
-            order__pickup_slot__gte=start,
-            order__pickup_slot__lt=end,
-            order__status__in=OPEN_STATUSES + DONE_STATUSES,
-        )
         # Строка без товара и набора (упаковка, свободная сборка, позиция сметы) — по своему названию.
-        .annotate(
+        lines.annotate(
             own_name=Case(
                 When(product_id=None, combo_id=None, then=F("title_snapshot")),
                 default=Value(""),
@@ -84,6 +95,7 @@ def production_list(day) -> list[Row]:
             todo=a["todo"],
             done=a["done"],
             orders=a["orders"],
+            texts=texts.get((a["product_id"], a["combo_id"], a["variant_label"]), []),
         )
         for a in agg
     ]
@@ -99,6 +111,21 @@ def day_bounds(day: datetime.date):
         datetime.datetime.combine(day + datetime.timedelta(days=1), datetime.time.min), tz
     )
     return start, end
+
+
+def unscheduled_texts() -> tuple[list, int]:
+    """FB-34.14: (позиции с надписью в открытых заказах без времени выдачи, сколько не вошло).
+    В список дня доставка не попадает, но торт без текста испечь нельзя. Запрос цены — не заказ."""
+    items = (
+        OrderItem.objects.filter(order__status__in=OPEN_STATUSES, order__pickup_slot__isnull=True)
+        .exclude(inscription="")
+        .exclude(order__source_channel="quote")
+        .select_related("order")
+        .order_by(F("order__ready_from").asc(nulls_first=True), "order__created_at", "pk")
+    )
+    shown = list(items[: MAX_TEXTS + 1])
+    more = items.count() - MAX_TEXTS if len(shown) > MAX_TEXTS else 0
+    return shown[:MAX_TEXTS], more
 
 
 def unscheduled_open_orders() -> int:

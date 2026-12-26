@@ -1,0 +1,23 @@
+{% extends "storefront/products.html" %}
+{% load i18n siteui richtext %}
+{% comment %}FB-34.22: каталог дизайна «Theke» — разделы строками и пакет сбоку. SEO, крошки и блоки владельца — прежние
+(родитель); фильтр, сортировка, поиск ведут на обычный листинг (`catalog/theke_page.py::listing`).{% endcomment %}
+{% block listing_header %}<div class="mb-6">
+  {% if catalog_breadcrumbs %}<nav aria-label="Breadcrumb" class="mb-2 text-sm flex flex-wrap items-center gap-1" data-breadcrumbs>{% for name, url in catalog_breadcrumbs %}{% if not forloop.first %}<span aria-hidden="true">›</span>{% endif %}{% if url %}<a href="{{ url }}" class="tk-link inline-flex min-h-[24px] items-center">{{ name }}</a>{% else %}<span aria-current="page">{{ name }}</span>{% endif %}{% endfor %}</nav>{% endif %}
+  <h1 class="tk-h1"{% if not current_category %} data-edit="catalog_title"{% endif %}>{% if current_category %}{{ current_category }}{% else %}{{ catalog_head_title }}{% endif %}</h1>
+  {% if catalog_intro and not current_category %}<p class="mt-2 whitespace-pre-line max-w-2xl" data-edit="catalog_intro">{{ catalog_intro }}</p>{% endif %}
+  {% include "storefront/theke/_when.html" %}
+</div>{% endblock %}
+{% block listing_facets %}{% endblock %}
+{% block listing_toolbar %}{% endblock %}
+{% block listing_grid %}<div class="{% if tk_order %}tk-split{% endif %}">
+  <div class="min-w-0">{% for g in tk_groups %}<section class="tk-group"{% if g.category %} id="{{ g.category.slug }}"{% endif %}>
+    {% if g.category and g.category != current_category %}<div class="tk-group-head"><h2 class="tk-h2">{{ g.category }}</h2>{% with note=g.note %}{% if note %}<p class="tk-mute">{{ note|plain_text|truncatechars:80 }}</p>{% endif %}{% endwith %}</div>{% else %}<h2 class="sr-only">{% if g.category %}{{ g.category }}{% else %}{% trans "Weitere Produkte" %}{% endif %}</h2>{% endif %}
+    {% for p in g.rows %}{% include "storefront/theke/_row.html" %}{% endfor %}
+    {% if g.more and g.category %}<p class="mt-3"><a href="{% url 'storefront-category' g.category.slug %}?sort=name" class="tk-link">{% blocktrans count n=g.more %}{{ n }} weiteres Produkt{% plural %}{{ n }} weitere Produkte{% endblocktrans %}</a></p>{% endif %}
+  </section>{% endfor %}
+  {% if tk_cut %}<p class="mt-6"><a href="?sort=name" class="tk-link">{% trans "Alle Produkte als Liste" %}</a></p>{% endif %}</div>
+  {% if tk_order %}<aside class="tk-side">{% include "storefront/theke/_bag.html" %}</aside>{% endif %}
+</div>{% if tk_order %}{% include "storefront/theke/_phone_bar.html" %}{% endif %}{% endblock %}
+{% block listing_pagination %}{% endblock %}
+{% block listing_empty %}{% endblock %}

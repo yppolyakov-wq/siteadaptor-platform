@@ -423,7 +423,9 @@
 .dark .bg-amber-50 {
   background-color: #78350f;
 }
-.dark .text-amber-800 {
+.dark .text-amber-800,
+.dark .bg-amber-50.text-amber-900,
+.dark .bg-amber-50 .text-amber-900 {
   color: #fde68a;
 }
 /* Голый акцент-текст на тёмной карточке: цена/скидка/scarcity. */
@@ -2856,6 +2858,272 @@ html:not(.dark) [data-sf-look="marke"] aside[data-sf-section="summary"] :is(.tex
 @media (max-width: 639px) {
   [data-sf-look="marke"] main :is(h1, h2, h3) { hyphens: auto; hyphenate-limit-chars: 12 5 4; }
   [data-sf-look="marke"] [data-card-form="katalog"] > div:last-child > div > :is(h3, p.text-lg) { flex: 0 0 100%; }
+}
+/* FB-34.21: дизайн пекарни «Theke» — пакет и счётчик (templates/storefront/theke/) */
+[data-sf-look="theke"] { --tk-paper: #fff5df; --tk-butter: #ffdb7a; --tk-soft: #f1f3fa; --tk-mute: #5a6180; --tk-on: #1a2347; }
+/* Archivo Black — одна толщина: браузер не «дожирняет» чужие заголовки; якорь — под шапкой */
+[data-sf-look="theke"] :is(h1, h2, h3) { font-synthesis: none; }
+/* в Archivo Black нет кириллицы: ru/uk — жирный шрифт текста, иначе буквы тонкие, а цифры жирные */
+:root:is(:lang(ru), :lang(uk)):has([data-sf-look="theke"]) { --font-head: "Inter", ui-sans-serif, system-ui, sans-serif; --fw-head: 800; --tk-head: 800; }
+.dark [data-sf-look="theke"] :is(a, button).text-indigo-600 { color: #ffdb7a; }
+[data-sf-look="theke"] #theke { scroll-margin-top: 8.5rem; }
+.dark [data-sf-look="theke"] { --tk-paper: #2f2a1c; --tk-soft: #283042; --tk-mute: #b6bdd3; }
+.tk-mute { color: var(--tk-mute); }
+.tk-num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tk-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.625rem; min-height: 54px;
+  padding: 0.5rem 1.5rem; border-radius: 27px; background: var(--accent); color: var(--accent-ink, #fff); font-weight: 600;
+}
+.tk-btn:hover { opacity: 0.92; }
+.tk-bag { position: relative; margin-top: 1rem; padding: 1.625rem 2rem 2rem; border-radius: 0 0 32px 32px; background: var(--tk-paper); }
+.tk-bag::before {
+  content: ""; position: absolute; inset: -15px 0 auto; height: 16px;
+  background: conic-gradient(from 135deg at top, var(--tk-paper) 90deg, #0000 0) 0 0 / 28px 16px repeat-x;
+}
+.tk-bag-title { margin: 0.25rem 0 0.875rem; font-size: 2.125rem; line-height: 1.1; }
+.tk-bag-lines li, .tk-bag-off, .tk-bag-sum { display: flex; justify-content: space-between; align-items: baseline; gap: 0.875rem; padding: 0.375rem 0; overflow-wrap: anywhere; }
+.tk-bag-sum { margin: 1rem 0 1.25rem; font-weight: 700; }
+.tk-bag-sum strong { font-family: var(--font-head); font-size: 2.25rem; font-weight: var(--tk-head, 400); line-height: 1; }
+.tk-step { display: flex; align-items: center; justify-content: space-between; min-height: 48px; border-radius: 24px; width: 138px; font-weight: 700; }
+.tk-step :is(button, a) { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 24px; font-size: 1.375rem; line-height: 1; }
+.tk-step [hidden] { display: none; }
+.tk-step[data-on] { background: var(--accent); color: var(--accent-ink, #fff); }
+.tk-step:not([data-on]) { justify-content: flex-end; }
+.tk-step:not([data-on]) [data-tk-plus] { background: var(--tk-soft); color: var(--accent); }
+.dark .tk-step:not([data-on]) [data-tk-plus] { color: #f9fafb; }
+.tk-step [aria-disabled="true"] { opacity: 0.45; cursor: not-allowed; }
+.tk-step :is(button, a):focus-visible, .tk-btn:focus-visible { outline: 3px solid var(--tk-focus, #1a2347); outline-offset: 2px; }
+.dark :is(.tk-step :is(button, a), .tk-btn):focus-visible { outline-color: #ffdb7a; }
+.tk-bar { position: fixed; left: 0; right: 0; z-index: 30; padding: 0.625rem 1rem; background: #fff; box-shadow: 0 -8px 30px #1a234720; }
+.dark .tk-bar { background: #111827; }
+.tk-bar .tk-btn { width: 100%; justify-content: space-between; }
+@media (max-width: 767px) {
+  .tk-bag { padding: 1.25rem 1.25rem 1.5rem; }
+  .tk-step { width: 112px; }
+  .tk-step:not([data-on]) { width: 48px; }
+  .tk-step[data-on] :is(button, a) { width: 44px; }
+}
+/* FB-34.22: день и час, строки витрины, первый экран */
+.tk-h1 { font-size: clamp(2.625rem, 5vw, 4.5rem); line-height: 1.02; overflow-wrap: anywhere; }
+.tk-h2 { margin-bottom: 0.75rem; font-size: clamp(1.875rem, 3vw, 2.625rem); line-height: 1.08; overflow-wrap: anywhere; }
+.tk-link { color: var(--accent-text, var(--accent)); font-weight: 600; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; }
+.dark .tk-link { color: #ffdb7a; }
+.tk-hero {
+  display: grid; gap: 2rem 4rem; margin: -1.5rem 0 3rem; padding: 2.5rem 0 3rem; background: var(--tk-paper);
+  box-shadow: 0 0 0 100vmax var(--tk-paper); clip-path: inset(0 -100vmax);
+}
+.tk-hero h1 { font-size: clamp(2.625rem, 5vw, 5rem); line-height: 1.02; overflow-wrap: anywhere; }
+.tk-lead { margin: 1rem 0 1.5rem; font-size: 1.1875rem; }
+.tk-hero-photo { position: relative; min-height: 240px; overflow: hidden; border-radius: 36px; }
+.tk-hero-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+/* сверху экран прижат к шапке; кнопка паузы отсчётов (WCAG 2.2.2) стоит первой — тогда не прижимаем */
+main:has([data-cd-pause]:not([hidden])) .tk-hero { margin-top: 0; }
+@media (min-width: 768px) { .tk-hero { margin-top: -2.5rem; } }
+@media (min-width: 1024px) {
+  .tk-hero { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .tk-hero-photo { border-radius: 0 0 0 72px; margin: -2.5rem 0 -3rem; }
+}
+.tk-days { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(3.4rem, 100%), 1fr)); gap: 0.5rem; }
+.tk-chip {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 50px; padding: 0.3125rem 0.375rem;
+  border-radius: 18px; background: #fff; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.25; text-align: center; cursor: pointer;
+}
+.tk-chip small { color: var(--tk-mute); font-size: 0.875rem; font-weight: 400; }
+.dark .tk-chip { background: #1f2937; }
+.tk-days .tk-chip { min-height: 64px; }
+.tk-chip:hover { box-shadow: inset 0 0 0 2px var(--accent); }
+:is(.tk-days input:checked + .tk-chip, .tk-chip[aria-pressed="true"], .tk-chip[aria-current="true"]), .dark :is(.tk-days input:checked + .tk-chip, .tk-chip[aria-pressed="true"], .tk-chip[aria-current="true"]) { background: var(--tk-butter); color: var(--tk-on); box-shadow: inset 0 0 0 2px var(--tk-on); }
+:is(.tk-days input:checked + .tk-chip, .tk-chip[aria-pressed="true"], .tk-chip[aria-current="true"]) small { color: var(--tk-on); }
+.tk-chip[disabled] { background: transparent; color: var(--tk-mute); font-weight: 400; cursor: not-allowed; box-shadow: none; }
+:is(.tk-days input:focus-visible + .tk-chip, .tk-chip:focus-visible, .tk-when summary:focus-visible, .tk-times summary:focus-visible) { outline: 3px solid #1a2347; outline-offset: 2px; }
+.dark :is(.tk-days input:focus-visible + .tk-chip, .tk-chip:focus-visible, .tk-when summary:focus-visible, .tk-times summary:focus-visible) { outline-color: #ffdb7a; }
+.tk-times { margin-top: 0.5rem; }
+.tk-times-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(4.25rem, 100%), 1fr)); gap: 0.5rem; }
+@media (min-width: 1440px) { .tk-times-row { grid-template-columns: repeat(8, minmax(0, 1fr)); } }
+.tk-times summary { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; text-decoration: underline; text-underline-offset: 5px; cursor: pointer; }
+/* панель времени — у выбранного дня; браузер без :has показывает все дни подряд */
+@supports selector(:has(*)) {
+  .tk-pick .tk-times { display: none; }
+  .tk-pick:has(#tk-day-1:checked) [data-tk-times="1"], .tk-pick:has(#tk-day-2:checked) [data-tk-times="2"],
+  .tk-pick:has(#tk-day-3:checked) [data-tk-times="3"], .tk-pick:has(#tk-day-4:checked) [data-tk-times="4"],
+  .tk-pick:has(#tk-day-5:checked) [data-tk-times="5"], .tk-pick:has(#tk-day-6:checked) [data-tk-times="6"] { display: block; }
+}
+.tk-when { margin-top: 1.25rem; padding: 0.875rem 0.875rem 0.875rem 1.625rem; border-radius: 28px; background: var(--tk-paper); }
+.tk-when summary { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; border-radius: 20px; list-style: none; cursor: pointer; }
+.tk-when summary::-webkit-details-marker { display: none; }
+.tk-when form { padding: 1rem 0.75rem 0.5rem 0; }
+.tk-btn-light { min-height: 48px; background: #fff; color: var(--accent); }
+.dark .tk-btn-light { background: #1f2937; color: #f9fafb; }
+.tk-row { display: grid; grid-template-columns: 112px minmax(0, 1fr) auto 138px; align-items: center; gap: 1.25rem; padding: 0.75rem 0; }
+.tk-row h3 { font-size: 1.375rem; line-height: 1.2; overflow-wrap: break-word; hyphens: auto; }
+.tk-photo { display: block; overflow: hidden; border-radius: 22px; }
+.tk-price { text-align: right; }
+.tk-price strong { font-size: 1.1875rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tk-act { display: flex; flex-direction: column; align-items: flex-end; gap: 0.375rem; text-align: right; }
+.tk-off { color: var(--tk-mute); }
+.tk-off img { filter: grayscale(1); opacity: 0.55; }
+.tk-group { padding-top: 2.5rem; }
+.tk-group:first-child { padding-top: 0.5rem; }
+.tk-group-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.25rem 1.25rem; }
+@media (min-width: 1024px) {
+  .tk-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.25rem 4.5rem; }
+  .tk-split { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 4.5rem; align-items: start; }
+  .tk-side { position: sticky; top: 6rem; }
+}
+.tk-wide { margin-top: 2.75rem; }
+@media (min-width: 768px) {
+  .tk-wide .tk-bag:has(.tk-bag-end) { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0.5rem 2.75rem; }
+  .tk-wide .tk-bag-lines li { justify-content: flex-start; padding: 0.125rem 0; }
+  .tk-wide .tk-bag-end { display: grid; grid-template-columns: auto auto; align-items: center; gap: 0.25rem 2rem; }
+  .tk-wide .tk-bag-off { grid-column: 1 / -1; }
+  .tk-wide .tk-bag-end .tk-btn { width: auto; }
+  .tk-wide .tk-bag-sum { margin: 0; flex-direction: column; align-items: flex-end; gap: 0.25rem; }
+}
+@media (max-width: 767px) {
+  .tk-row { grid-template-columns: 76px minmax(0, 1fr) auto; gap: 0.25rem 0.75rem; padding: 0.625rem 0; }
+  .tk-row h3 { font-size: 1.0625rem; }
+  .tk-row .tk-photo { grid-row: span 2; border-radius: 18px; align-self: start; }
+  .tk-row .tk-photo { order: -1; }
+  .tk-row .tk-hint { display: none; }
+  .tk-row .tk-price { grid-column: 2; grid-row: 2; text-align: left; }
+  .tk-row .tk-act { grid-column: 3; grid-row: 1 / span 2; }
+  .tk-days { gap: 0.375rem; }
+}
+
+/* FB-34.23: «Theke», страница хлеба. */
+.tk-h1 { font-size: 2.375rem; line-height: 1.05; overflow-wrap: break-word; hyphens: auto; }
+.tk-lead > div { margin-top: 0.75rem; color: inherit; font-size: 1.125rem; line-height: 1.6; }
+.tk-sum { margin-top: 1rem; font-family: var(--font-head); font-weight: var(--tk-head, 400); font-size: 1.75rem; line-height: 1.2; }
+.tk-form { display: grid; gap: 1.375rem; margin-top: 1.5rem; }
+.tk-form legend { padding: 0; margin-bottom: 0.625rem; font-weight: 600; }
+.tk-opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 0.5rem; }
+.tk-opts > div { display: grid; position: relative; }
+.tk-opt { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 60px; padding: 0.625rem 0.75rem; border-radius: 22px; background: var(--tk-soft); font-weight: 600; line-height: 1.3; text-align: center; cursor: pointer; overflow-wrap: anywhere; }
+.tk-opt small { font-size: 0.8125rem; font-weight: 400; color: var(--tk-mute); }
+.tk-opt b { margin-top: 0.125rem; font-family: var(--font-head); font-weight: var(--tk-head, 400); font-size: 1.375rem; }
+.tk-opts input:checked + .tk-opt { background: var(--tk-butter); color: var(--tk-on); box-shadow: inset 0 0 0 2px var(--tk-on); }
+.tk-opts input:checked + .tk-opt small { color: var(--tk-on); }
+.tk-opts input:disabled + .tk-opt { background: transparent; box-shadow: inset 0 0 0 1px var(--tk-mute); color: var(--tk-mute); cursor: not-allowed; }
+.tk-opts input:focus-visible + .tk-opt, .tk-qty :is(button, input):focus-visible { outline: 3px solid #1a2347; outline-offset: 2px; }
+.dark :is(.tk-opts input:focus-visible + .tk-opt, .tk-qty :is(button, input):focus-visible) { outline-color: #ffdb7a; }
+.tk-buy { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+.tk-buy .tk-btn { flex: 1 1 200px; width: auto; min-height: 58px; }
+.tk-qty { display: inline-flex; align-items: center; min-height: 58px; border-radius: 999px; background: var(--tk-soft); }
+.tk-qty button { width: 48px; height: 58px; border-radius: 999px; font-size: 1.375rem; font-weight: 600; }
+.tk-qty button[hidden] { display: none; }
+.tk-qty input { width: 3.25rem; height: 44px; border: 0; border-radius: 12px; background: transparent; text-align: center; font-weight: 600; appearance: textfield; -moz-appearance: textfield; }
+.tk-qty input::-webkit-inner-spin-button { appearance: none; margin: 0; }
+.tk-input { width: 100%; min-height: 52px; margin-top: 0.5rem; padding: 0.75rem 1.25rem; border: 1px solid var(--tk-mute); border-radius: 18px; background: transparent; }
+.tk-day { margin-top: 1rem; }
+.tk-card { margin-top: 1.5rem; padding: 1.375rem 1.625rem; border-radius: 32px; background: var(--tk-paper); }
+.tk-card h2 { margin-bottom: 0.375rem; font-size: 1.25rem; }
+.tk-card > div { margin: 0; padding: 0; border: 0; background: transparent; }
+.tk-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2rem 1.25rem; }
+.tk-tile { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.625rem 0.5rem; align-items: start; }
+.tk-tile .tk-photo { grid-column: 1 / -1; border-radius: 28px; overflow: hidden; }
+.tk-tile h3 { font-family: inherit; font-size: 1rem; font-weight: 600; overflow-wrap: anywhere; }
+[data-sf-look="theke"] [data-stu-area="detail"] .js-media-zoom { border-radius: 32px; }
+.tk-buy .tk-btn { gap: 0.375rem; }
+.tk-tile { align-content: start; }
+.tk-tile .tk-step[data-on] { grid-column: 1 / -1; width: 100%; }
+.tk-tile .tk-step:not([data-on]) { width: 48px; }
+@media (min-width: 768px) { .tk-h1 { font-size: 3.75rem; } .tk-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 1024px) { .tk-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (min-width: 1440px) {
+  .tk-tiles { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  [data-sf-look="theke"] [data-stu-area="detail"] > .grid { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 4.5rem; }
+  [data-sf-look="theke"] [data-stu-area="detail"] .js-media-zoom { border-radius: 44px; }
+}
+
+/* FB-34.24: «Theke», оформление и подтверждение. */
+/* !important: свой фон карточек сайта (`--sf-bg` в _base.html) тоже с !important */
+[data-tk-cart] .sf-card { background: transparent !important; box-shadow: none !important; border: 0; }
+[data-tk-cart] [data-pay-single] p { padding: 1rem 1.25rem; border: 0; border-radius: 22px; background: var(--tk-soft); font-size: 1rem; font-weight: 600; color: inherit; }
+[data-tk-cart] #checkout-form { padding: 0; }
+[data-tk-cart] #checkout-form > * + * { margin-top: 1.5rem; }
+[data-tk-cart] #checkout-form .tk-h2 { margin: 2.5rem 0 -0.75rem; }
+[data-tk-cart] .tk-pay { margin-top: 2.5rem; }
+[data-tk-cart] .tk-pay h2 { margin-bottom: 1rem; font-size: 1.75rem; }
+[data-tk-cart] #checkout-form > .grid, [data-tk-cart] .tk-pay > div { border: 0; padding-top: 0; }
+[data-tk-cart] #checkout-form :is(input:not([type="radio"]):not([type="checkbox"]):not([type="hidden"]), select, textarea) { min-height: 52px; padding: 0.75rem 1.25rem; border: 1px solid #7b8198; border-radius: 18px; background: var(--tk-soft); }
+[data-tk-cart] #checkout-form :is(input, select, textarea)[aria-invalid="true"] { border: 2px solid #b91c1c; }
+[data-tk-cart] #checkout-form label[data-pay] { min-height: 60px; padding: 0.75rem 1.25rem; border: 0; border-radius: 22px; background: var(--tk-soft); font-size: 1rem; font-weight: 600; }
+[data-tk-cart] #checkout-form label[data-pay]:has(input:checked) { background: var(--tk-butter); color: var(--tk-on); }
+[data-tk-cart] label[data-pay] input { width: 1.375rem; height: 1.375rem; accent-color: var(--accent); }
+[data-tk-cart] aside > .sf-card { position: relative; margin-top: 1rem; padding: 1.625rem 2rem 2rem !important; border-radius: 0 0 32px 32px !important; background: var(--tk-paper) !important; }
+[data-tk-cart] aside > .sf-card::before {
+  content: ""; position: absolute; inset: -15px 0 auto; height: 16px;
+  background: conic-gradient(from 135deg at top, var(--tk-paper) 90deg, #0000 0) 0 0 / 28px 16px repeat-x;
+}
+[data-tk-cart] aside button[form="checkout-form"] { min-height: 58px; border-radius: 999px; font-size: 1.0625rem; }
+[data-tk-cart] aside [data-grand-total] { font-family: var(--font-head); font-weight: var(--tk-head, 400); font-size: 2rem; }
+[data-tk-cart] aside #order-summary { border-color: #e6d9b8; }
+[data-tk-cart] aside :is(.text-gray-500, .text-gray-600) { color: var(--tk-mute); }
+.tk-bag-act { display: inline-flex; align-items: center; gap: 0.125rem; flex-shrink: 0; margin-right: -0.75rem; }
+.tk-x { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 999px; }
+.tk-note { padding: 0.75rem 1.25rem; border-radius: 18px; background: var(--tk-paper); }
+.tk-slots { min-width: 0; margin: 0; padding: 1.125rem; border: 0; border-radius: 32px; background: var(--tk-soft); }
+.tk-slots .tk-days { grid-template-columns: repeat(auto-fill, minmax(4.75rem, 1fr)); margin-bottom: 1rem; }
+.tk-slots .tk-days[hidden], .tk-slot-day[hidden] { display: none; }
+.tk-slot-day + .tk-slot-day { margin-top: 1.25rem; }
+.tk-slot-day > p { margin: 0 0 0.625rem 0.375rem; }
+.tk-slots .tk-times-row > div { display: grid; position: relative; }
+.tk-slots input:checked + .tk-chip, .dark .tk-slots input:checked + .tk-chip { background: var(--tk-butter); color: var(--tk-on); box-shadow: inset 0 0 0 2px var(--tk-on); }
+.tk-slots input:disabled + .tk-chip { background: transparent; box-shadow: none; color: var(--tk-mute); font-weight: 400; cursor: not-allowed; }
+.tk-slots input:focus-visible + .tk-chip { outline: 3px solid #1a2347; outline-offset: 2px; }
+.dark .tk-slots input:focus-visible + .tk-chip { outline-color: #ffdb7a; }
+.tk-done { display: grid; gap: 2.5rem; margin-bottom: 3rem; }
+.tk-facts { display: grid; gap: 1.5rem; margin-top: 2.25rem; }
+.tk-facts h2 { margin-bottom: 0.25rem; font-size: 1.25rem; }
+.tk-ticket { --tk-paper: var(--tk-butter); color: var(--tk-on); align-self: start; }
+.tk-ticket.tk-bag { background: var(--tk-butter); }
+.tk-ticket.tk-bag::before { background: conic-gradient(from 135deg at top, var(--tk-butter) 90deg, #0000 0) 0 0 / 28px 16px repeat-x; }
+.tk-code { font-family: var(--font-head); font-weight: var(--tk-head, 400); font-size: clamp(2.25rem, 7vw, 3.5rem); line-height: 1.1; overflow-wrap: anywhere; }
+.tk-when-line { margin: 0.25rem 0 1rem; font-family: var(--font-head); font-weight: var(--tk-head, 400); font-size: 1.25rem; }
+@media (min-width: 768px) { .tk-facts { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); } [data-tk-cart] .tk-pay .grid { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); } }
+@media (min-width: 1024px) { .tk-done { grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr); gap: 5rem; } [data-tk-cart] { gap: 3.5rem; } }
+@media (max-width: 767px) { [data-tk-cart] aside { margin-top: 2.5rem; } .tk-slots { padding: 0.75rem; border-radius: 24px; } }
+
+/* FB-34.26: «Theke», шапка и панель меню. */
+[data-sf-look="theke"] #sf-menu-open { min-height: 48px; border-radius: 999px; padding-inline: 1.25rem; }
+.tk-pill { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 44px; padding: 0 1.125rem; border-radius: 999px; background: var(--tk-soft, #eff2fa); font-weight: 600; white-space: nowrap; }
+.tk-pill-bag { background: #ffdb7a; color: #1a2347; }
+/* телефон: сумма уже стоит в нижней панели, место нужнее имени пекарни */
+@media (max-width: 479.98px) { .tk-pill-bag { padding: 0 0.8125rem; } .tk-pill-bag .tk-num { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
+.tk-pill:focus-visible { outline: 3px solid #1a2347; outline-offset: 2px; }
+.dark .tk-pill:focus-visible { outline-color: #ffdb7a; }
+[data-sf-look="theke"] #sf-menu :is(h2, .tk-menu-title, [data-sf-menu-row-link] .font-semibold.text-base) { font-family: var(--font-head); font-weight: var(--tk-head, 400); }
+[data-sf-look="theke"] #sf-menu [data-sf-menu-row-link] { border-radius: 24px; padding-block: 0.875rem; }
+[data-sf-look="theke"] #sf-menu [data-sf-menu-row-link] .font-semibold.text-base { font-size: 1.375rem; }
+[data-sf-look="theke"] #sf-menu [data-sf-menu-row-link][data-on] { background: #ffdb7a; color: #1a2347; }
+[data-sf-look="theke"] #sf-menu [data-sf-menu-row-link][data-on] :is(.text-gray-600, .text-gray-500) { color: #1a2347; }
+.tk-menu-title { font-size: 1.875rem; }
+.tk-menu .tk-row { grid-template-columns: 88px minmax(0, 1fr) auto; gap: 0.25rem 1rem; }
+.tk-menu .tk-row h3 { font-size: 1.125rem; }
+.tk-menu .tk-row .tk-photo { grid-row: span 2; align-self: start; border-radius: 18px; }
+.tk-menu .tk-row .tk-hint { display: none; }
+.tk-menu .tk-row .tk-price { grid-column: 2; grid-row: 2; text-align: left; }
+.tk-menu .tk-row .tk-act { grid-column: 3; grid-row: 1 / span 2; }
+@media (min-width: 768px) { [data-sf-look="theke"] #sf-menu[open] { border-radius: 0 44px 44px 0; } }
+
+/* FB-34.24, ревью доступности: контраст, узкий экран, режим высокой контрастности. */
+.dark [data-sf-look="theke"] .sf-seg:has(input:checked), .dark[data-sf-look="theke"] .sf-seg:has(input:checked) { color: #ffdb7a; border-color: #ffdb7a; }
+.dark [data-sf-look="theke"] .sf-seg:has(input:focus-visible), .dark[data-sf-look="theke"] .sf-seg:has(input:focus-visible) { outline-color: #ffdb7a; }
+.dark [data-tk-cart] #checkout-form :is(input, select, textarea)[aria-invalid="true"] { border-color: #fca5a5; }
+[data-tk-cart] aside input[name="code"] { min-height: 44px; border-color: #7b8198; }
+.tk-bag .tk-link, [data-tk-cart] aside .tk-link { color: inherit; }
+.tk-legend { float: left; width: 100%; margin-bottom: 0.75rem; font-weight: 600; }
+.tk-legend + * { clear: both; }
+.tk-err { margin-bottom: 0.75rem; color: #b91c1c; font-weight: 600; }
+.dark .tk-err { color: #fca5a5; }
+.tk-warn:not(:empty) { position: absolute; inset: auto 1rem 1rem; padding: 0.875rem 1.25rem; border-radius: 18px; background: #1a2347; color: #fff; }
+.tk-bag-sum { flex-wrap: wrap; }
+@media (max-width: 374px) {
+  .tk-row { grid-template-columns: 76px minmax(0, 1fr); }
+  .tk-row .tk-act { grid-column: 2; grid-row: 3; align-items: flex-start; text-align: left; }
+}
+@media (forced-colors: active) {
+  :is(.tk-days, .tk-slots, .tk-opts) input:checked + :is(.tk-chip, .tk-opt), .tk-chip:is([aria-pressed="true"], [aria-current="true"]) { outline: 3px solid Highlight; outline-offset: -3px; }
 }
 
 /* M21.10: разметка страниц сайта и правовых текстов (редактор «Seiten»). Только классы

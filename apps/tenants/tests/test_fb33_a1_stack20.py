@@ -45,7 +45,7 @@ def test_base_error_message_has_alert_role():
 
 
 def test_cart_name_label_announces_required():
-    src = _src("storefront/cart.html")
+    src = _src("storefront/_checkout_fields.html")
     label = re.search(r'<label[^>]*for="id_name"[^>]*>(.*?)</label>', src, re.S).group(1)
     # 22f1: «*» — общий _required_mark (aria-hidden), вслух обязательность даёт атрибут required
     assert "_required_mark.html" in label and "sr-only" not in label

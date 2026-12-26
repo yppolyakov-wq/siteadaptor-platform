@@ -6,6 +6,7 @@
 """
 
 from apps.core.archetypes import FOOD_BUSINESS_TYPES
+from apps.tenants import openinghours
 
 # M1 Boutique: типы с текстильной маркировкой (Textilkennzeichnung EU 1007/2011).
 TEXTILE_BUSINESS_TYPES = frozenset({"clothing"})
@@ -28,8 +29,9 @@ FIELD_FLAGS = {
 def product_form_flags(tenant) -> dict:
     """W2: флаги вида формы товара — гейт пищевой секции. M1 Boutique: текстильная маркировка
     (material/care) — вкладка Kennzeichnung видна и одежде (W0-инвариант: поля всегда в DOM,
-    скрытие CSS). Без запросов: только `tenant.business_type`."""
+    скрытие CSS). Без запросов: только поля `tenant`."""
     bt = getattr(tenant, "business_type", "") or ""
+    hours = openinghours.normalize(getattr(tenant, "opening_hours_structured", None))
     show_food = bt in FOOD_BUSINESS_TYPES
     show_textile = bt in TEXTILE_BUSINESS_TYPES
     return {
@@ -39,6 +41,8 @@ def product_form_flags(tenant) -> dict:
         # KA-12 WR-3 (E3.11): «Marke & Zustand» и UVP — товарная розница/аутлет, не кухня.
         # Заполненное значение у гастро всё равно видно (шаблон), поля всегда в DOM (W0).
         "show_retail_fields": not show_food,
+        # FB-34.12: срок заказа без часов работы не оставит ни одного дня выдачи — сказать сразу
+        "preorder_no_hours": not hours,
     }
 
 

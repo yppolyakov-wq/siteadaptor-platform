@@ -58,6 +58,29 @@ def scope_ids(resource) -> set:
     return base | combos
 
 
+def scope_map(resources) -> dict:
+    """{pk: scope_ids(ресурса)} сразу для многих — одним запросом (правило то же, замок
+    `test_scope_map_equals_scope_ids`)."""
+    pks = {_pk_of(r) for r in resources} - {None}
+    if not pks:
+        return {}
+    parts_of, combos_of = {}, {}
+    # связей — десятки на бизнес (комбинации столов), читаем все: вторая ступень
+    # («комбинация делит со мной стол») иначе потребовала бы ещё одного запроса
+    for combo, part in Resource.parts.through.objects.values_list(
+        "from_resource_id", "to_resource_id"
+    ):
+        parts_of.setdefault(combo, set()).add(part)
+        combos_of.setdefault(part, set()).add(combo)
+    out = {}
+    for pk in pks:
+        parts = parts_of.get(pk, set())
+        out[pk] = {pk} | parts | combos_of.get(pk, set())
+        for part in parts:
+            out[pk] |= combos_of.get(part, set())
+    return out
+
+
 def lock_scope(*resources):
     """select_for_update всей области одним запросом в порядке pk (без встречного
     дедлока с `book`/`book_many`/`move`/самопереносом/`set_parts`).

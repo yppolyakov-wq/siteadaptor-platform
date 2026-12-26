@@ -24823,6 +24823,16 @@ def _marke_kit() -> DemoKit:
 KITS["leather_workshop"] = _marke_kit()
 
 
+def _theke_kit() -> DemoKit:
+    """FB-34.26: пекарня «Wittkorn» — витрина дизайна «Theke»."""
+    from .demo_theke import theke_kit
+
+    return theke_kit(DemoKit, _p)
+
+
+KITS["bakery_counter"] = _theke_kit()
+
+
 #: Бюджет ширины строки меню в пикселях. Контейнер шапки — `max-w-7xl`, и на меню
 #: приходится ~788 px на широком экране (замер 1280/1440/1920), но на 1024 px
 #: остаётся заметно меньше. Берём с запасом, чтобы `fitNav` не уводил хвост в

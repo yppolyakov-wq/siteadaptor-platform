@@ -617,6 +617,26 @@ LOOK_FAMILIES = [
         "hero_style": "split",
         "theme": "",
     },
+    # дизайн пекарни A «Theke» (утверждён 2026-12-23): сначала день и час, потом товар; белый,
+    # сливочный, выбранное — цвета масла, кнопки тёмно-синие
+    {
+        "key": "theke",
+        "label": _("Tüte"),
+        "description_de": _("Erst Tag und Uhrzeit, dann die Tüte füllen: für Vorbestellungen."),
+        "font": "archivo_black",
+        "typography": {"weight_head": 400, "line_height": 1.5},
+        "site_defaults": {
+            "card_radius": 22,
+            "card_shadow": False,
+            "card_bg": "#ffffff",
+            "card_padding": 0,
+            "page_bg": "#ffffff",
+        },
+        "nav_style": "panel",
+        "hero_style": "split",
+        "highlight": "#ffdb7a",
+        "theme": "",
+    },
 ]
 
 #: FB-34: дизайны с магазинной страницей товара и корзины (`templates/storefront/katalog/`):
@@ -668,6 +688,8 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#8a4b2a",
         # FB-34: marke
         "#312721",
+        # FB-34: theke
+        "#20307a",
     ),
     "butcher": (
         "#b91c1c",
@@ -699,6 +721,8 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#8b2f3a",
         # FB-34: marke
         "#371e23",
+        # FB-34: theke
+        "#20307a",
     ),
     "grocery": (
         "#15803d",
@@ -730,6 +754,8 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#3f6b45",
         # FB-34: marke
         "#1c2d29",
+        # FB-34: theke
+        "#20307a",
     ),
     "clothing": (
         "#111827",
@@ -761,6 +787,8 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#8b2f52",
         # FB-34: marke
         "#212d42",
+        # FB-34: theke
+        "#20307a",
     ),
     "restaurant": (
         "#b45309",
@@ -792,6 +820,8 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#8a3b2f",
         # FB-34: marke
         "#2b2324",
+        # FB-34: theke
+        "#20307a",
     ),
     "cafe": (
         "#92400e",
@@ -823,6 +853,8 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#7d4a3a",
         # FB-34: marke
         "#312825",
+        # FB-34: theke
+        "#20307a",
     ),
     "retail": (
         "#4f46e5",
@@ -854,6 +886,8 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#7a3b6b",
         # FB-34: marke
         "#1b1d22",
+        # FB-34: theke
+        "#20307a",
     ),
     "online_shop": (
         "#4f46e5",
@@ -885,6 +919,8 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#8b2f52",
         # FB-34: marke
         "#1b1d22",
+        # FB-34: theke
+        "#20307a",
     ),
     "tour_operator": (
         "#0e7490",
@@ -916,6 +952,8 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#2f6470",
         # FB-34: marke
         "#1c2d37",
+        # FB-34: theke
+        "#20307a",
     ),
     "hotel": (
         "#0e7490",
@@ -947,6 +985,8 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#44567f",
         # FB-34: marke
         "#1d293c",
+        # FB-34: theke
+        "#20307a",
     ),
     "friseur": (
         "#0f766e",
@@ -978,6 +1018,8 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#8b2f52",
         # FB-34: marke
         "#312330",
+        # FB-34: theke
+        "#20307a",
     ),
     "handwerker": (
         "#ea580c",
@@ -1009,6 +1051,8 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#7a4a30",
         # FB-34: marke
         "#272b34",
+        # FB-34: theke
+        "#20307a",
     ),
     "werkstatt": (
         "#1e40af",
@@ -1040,6 +1084,8 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#4a5578",
         # FB-34: marke
         "#222936",
+        # FB-34: theke
+        "#20307a",
     ),
     "events": (
         "#7c3aed",
@@ -1071,6 +1117,8 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#6f3a86",
         # FB-34: marke
         "#28233c",
+        # FB-34: theke
+        "#20307a",
     ),
     # GK-1: frisch/bio-грин + тёплый warm
     "catering": (
@@ -1103,6 +1151,8 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#4f6b3f",
         # FB-34: marke
         "#222d2a",
+        # FB-34: theke
+        "#20307a",
     ),
     # fmt: on
 }
@@ -1461,6 +1511,7 @@ COMPOSITIONS = {
     "klassik": _("Banner → Bereiche → Klassiker → Service"),
     "lookbook": _("Bögen → Looks → Neuheiten → Farben"),
     "marke": _("Versprechen → wenige Stücke → Werkstatt → Stimme"),
+    "theke": _("Tag und Uhrzeit → Theke → Tüte"),
 }
 
 
@@ -2353,6 +2404,40 @@ BUNDLES = [
             ),
             "section_layouts": {"products": {"preset": "cols2"}},
             "page_presets": {"cart": "vertrauen"},
+        },
+    },
+    {
+        # FB-34.26, дизайн пекарни A «Theke» (владелец, 2026-12-23): сначала день и час, потом товар.
+        "key": "theke",
+        "label": _("Tüte"),
+        "description_de": _("Erst Tag und Uhrzeit, dann die Tüte füllen: für Vorbestellungen."),
+        "recommended_for": ("bakery",),
+        "look": "theke",
+        "composition": "theke",
+        "config": {
+            "hero_style": "split",
+            "nav_style": "panel",
+            "hero_widget": "none",
+            # выбор дня и часа живёт в приветственном экране, список — в секции «Produkte»
+            "sections_on": ("hero", "products", "contact"),
+            "sections_off": (
+                "archetypes",
+                "categories",
+                "team",
+                "gallery",
+                "before_after",
+                "testimonials",
+                "trust",
+                "usp_bar",
+            ),
+            "sections_order": (
+                "hero",
+                "products",
+                "promotions",
+                "process",
+                "reviews",
+                "contact",
+            ),
         },
     },
 ]

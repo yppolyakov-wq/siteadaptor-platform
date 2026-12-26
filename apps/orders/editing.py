@@ -23,6 +23,7 @@ from django.utils.translation import gettext as _
 
 from apps.core import status_registry
 
+from . import preorder
 from .models import Order, OrderItem
 from .services import OutOfStock
 
@@ -307,6 +308,10 @@ def add_item(
         promo_label=promo_label,
         modifiers=([{"promo": str(promo.pk), "label": "Aktion"}] if promo is not None else []),
     )
+    wanted = preorder.need([product], sold_out=False) if product is not None else None
+    if wanted is not None and wanted.lead:  # FB-34.12: владельцу не запрещаем, день — называем
+        order.ready_from = max(filter(None, [order.ready_from, wanted.first_day()]))
+        order.save(update_fields=["ready_from", "updated_at"])
     return recalc_total(order)
 
 

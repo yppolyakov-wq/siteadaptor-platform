@@ -89,6 +89,7 @@ FAMILIES: tuple[Family, ...] = (
     ),
     Family("anfrage", _("Anfrage-Formular"), (("anfrage", SECTION), ("anfrage_ref", REF))),
     Family("message", _("Kontaktformular"), (("message_ref", REF),)),
+    Family("week_plan", _("Wochenplan"), (("week_plan", CBLOCK),)),  # FB-34.13
     Family("rueckruf", _("Rückruf"), (("rueckruf", CBLOCK),)),  # FB-33 стопка 21 (21c2)
     # FB-33 стопка 21 (21d2): полосы страницы акций — у каждой своя семья из одного члена
     Family("promo_featured", _("Empfohlen"), (("promo_featured", CBLOCK),)),
@@ -243,6 +244,15 @@ LIBRARY: tuple[LibraryEntry, ...] = (
     LibraryEntry("promo_featured", "⭐", "", "listen", studio=False),
     LibraryEntry("promo_ending", "⏳", "", "listen", studio=False),
     LibraryEntry("promo_upcoming", "🗓", "", "listen", studio=False),
+    # FB-34.13: «что печём по дням»; предлагается, когда у товаров есть свои дни недели
+    # (`site_schema._module_off_blocks`)
+    LibraryEntry(
+        "week_plan",
+        "📅",
+        _("Welches Produkt es an welchem Wochentag gibt"),
+        "listen",
+        studio=False,
+    ),
     # FB-33 M5a: поле поиска — блок страницы 404 (где он есть — `siteconfig.banned_blocks`)
     LibraryEntry("site_search", "🔎", "", "inhalt", studio=False),
 )

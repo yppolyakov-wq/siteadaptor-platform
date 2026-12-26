@@ -1,0 +1,8 @@
+{% load i18n %}{% comment %}FB-34.24: порядок оформления «Theke» — когда, на чьё имя, чем платить. Поля и их имена прежние (общие партиалы).{% endcomment %}
+        {% include "storefront/_fulfillment_choice.html" %}
+        {% if pickup_points|length > 1 %}<div id="pickup-select"><label class="block font-semibold mb-1" for="id_pickup">{% trans "Pick up at" %}</label><select id="id_pickup" name="pickup_location" class="w-full">{% for p in pickup_points %}<option value="{{ p.name }}">{{ p.name }}{% if p.address %} — {{ p.address }}{% endif %}</option>{% endfor %}</select></div>{% endif %}
+        {% if tk_slots %}{% include "storefront/theke/_slot_tiles.html" %}{% else %}{% include "storefront/_pickup_slot_choice.html" %}{% endif %}
+        <h2 class="tk-h2">{% trans "Auf welchen Namen?" %}</h2>
+        {% include "storefront/_checkout_fields.html" %}
+        {% include "storefront/_billing_party.html" %}
+        <div class="tk-pay">{% include "storefront/_checkout_payment.html" %}</div>

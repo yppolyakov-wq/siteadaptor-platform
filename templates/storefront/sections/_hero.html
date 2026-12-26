@@ -2,7 +2,7 @@
 {% hero_slides site.heroes site.hero_banners as slides %}
 {% hero_lead site slides as lead %}
 {% with hero_photo=lead.image %}
-{% if site.hero_banners.pick and slides|length > 1 %}
+{% if theke %}{% include "storefront/theke/_hero.html" %}{% elif site.hero_banners.pick and slides|length > 1 %}
 {% comment %}FB-29.2 S4: несколько баннеров из библиотеки — слайдер при любом виде баннера. FB-30.1: один выбранный баннер рисуется выбранным видом, его заголовок, текст, кнопка и фото — из `lead`.{% endcomment %}
 {% include "storefront/sections/_hero_slider.html" %}
 {% elif site.hero_style == "split" %}

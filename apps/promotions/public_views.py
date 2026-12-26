@@ -87,15 +87,24 @@ def _promo_parcel(promo, qty: int = 1):
     return _shipping.Parcel(unknown_qty=qty)
 
 
-def _pickup_ctx(request) -> dict:
+def _pickup_ctx(request, promo=None) -> dict:
     """KA-12 E2.7: окна самовывоза для buy-box акции (опция выключена → пусто)."""
-    from apps.orders import pickup_slots
+    from apps.orders import pickup_slots, preorder
 
     tenant = getattr(request, "tenant", None)
-    try:
-        return pickup_slots.context(tenant) if tenant is not None else {}
-    except Exception:  # noqa: BLE001 — витрина не падает из-за окон
+    if tenant is None:
         return {}
+    try:
+        return pickup_slots.context(
+            tenant,
+            products=preorder.promo_products(promo),
+            secret=getattr(promo, "discount_style", "") == "mystery",
+        )
+    except Exception:
+        # Витрина не падает из-за окон, но и не молчит: «Zurzeit keine Abholzeiten», а не
+        # форма без поля времени, которую сервер всё равно не примет
+        logger.exception("pickup slots of promotion %s failed", getattr(promo, "pk", None))
+        return {"pickup_slot_enabled": True, "pickup_slot_days": []}
 
 
 def _detail_ctx(request, promo, form) -> dict:
@@ -165,7 +174,7 @@ def _detail_ctx(request, promo, form) -> dict:
         related = list(others.filter(group=promo.group)[:8]) if promo.group else []
         if len(related) < 2:
             related = list(others[:8])
-    from apps.orders import delivery_choice
+    from apps.orders import delivery_choice, preorder
 
     # STU-15a: ШАБЛОН страницы этой акции — своё поле акции побеждает дефолт сайта.
     # Конфиг берём тем же путём, что обзор акций (_promo_page_config), чтобы выбор
@@ -200,8 +209,12 @@ def _detail_ctx(request, promo, form) -> dict:
         "form": form,
         "waitlist_form": WaitlistForm(),
         # SH-24: данные выбора «Abholung | Lieferung» для общего партиала.
-        **delivery_choice.context(getattr(request, "tenant", None), parcel=_promo_parcel(promo)),
-        **_pickup_ctx(request),
+        **delivery_choice.context(
+            getattr(request, "tenant", None),
+            parcel=_promo_parcel(promo),
+            ready=preorder.ready_day(preorder.promo_products(promo)),
+        ),
+        **_pickup_ctx(request, promo),
         # SH-23d: пикер способа оплаты и блок «Privat/Firma».
         **_pm_picker(getattr(request, "tenant", None)),
         "share_url": share_url,
@@ -436,10 +449,14 @@ def storefront_home(request):
     from apps.catalog.models import Product as _Product
 
     has_products = bool(products_preview) or _Product.objects.filter(is_active=True).exists()
+    from apps.catalog import theke_page
+
     response = render(
         request,
         "storefront/home.html",
         {
+            # FB-34.22: дизайн «Theke» — день и час, строки с пакетом; чужому дизайну — пусто
+            **theke_page.home(request, site, [] if products_are_samples else products_preview),
             "products_are_samples": products_are_samples,
             "sample_sections": sample_sections,
             "sample_promotions": sample_promotions,
@@ -2244,10 +2261,21 @@ def product_list(request, slug=None):
     from apps.core import banners as _banners
 
     _root_header_photo = cfg.get("hero_image") or _banners.first_image(cfg)
+    from apps.catalog import theke_page
+
+    theke = theke_page.listing(
+        request,
+        cfg,
+        category,
+        narrowed=bool(
+            any_facet_active or q or ansicht or any(k in request.GET for k in ("sort", "cursor"))
+        ),
+    )
     return render(
         request,
-        "storefront/products.html",
+        "storefront/theke/listing.html" if theke else "storefront/products.html",
         {
+            **theke,
             "page": page,
             # FB-29.8b: пустой каталог в предпросмотре дизайна — товары-примеры.
             "sample_products": (
@@ -2477,25 +2505,22 @@ def product_list(request, slug=None):
 _RELATED_ROW = 6
 
 
-def _fill_related(product, related, limit=_RELATED_ROW, *, whole=False) -> list:
-    """FB-34 D8: своей полки не хватает на ряд — добираем из соседних полок того же раздела;
-    `whole` («Lookbook»: бутик без подразделов) — у раздела верхнего уровня из всего магазина."""
+def _fill_related(product, related, limit=_RELATED_ROW, *, anywhere=False) -> list:
+    """FB-34 D8: своей полки не хватает на ряд — добираем из соседних полок того же раздела.
+    `anywhere` («Theke»): раздела выше нет — из всего прилавка (к хлебу — масло)."""
     from apps.catalog.facets import branch_ids
     from apps.catalog.models import Product
 
     row = min(_RELATED_ROW, limit)  # «Höchstens» владельца сильнее ширины ряда
     related = list(related)
     parent = product.category.parent
-    if len(related) >= row or (parent is None and not whole):
+    if len(related) >= row or (parent is None and not anywhere):
         return related
     from .price_layer import attach_promos
 
+    near = {"category__in": branch_ids(parent.slug)} if parent else {}
     more = (
-        (
-            Product.objects.filter(is_active=True, category__in=branch_ids(parent.slug))
-            if parent
-            else Product.objects.filter(is_active=True)
-        )
+        Product.objects.filter(is_active=True, **near)
         .select_related("category")
         .exclude(pk__in=[product.pk, *(p.pk for p in related)])
         .order_by("-is_featured", "-created_at")[: row - len(related)]
@@ -2560,9 +2585,11 @@ def product_detail(request, pk=None, pslug=None, cslug=None):
         if product.category_id
         else []
     )
-    if sitetemplates.is_shop_page(_cfg) and product.category_id:
-        whole = (_cfg.get("design") or {}).get("look") == "lookbook"
-        related = _fill_related(product, related, limit, whole=whole)
+    look = (_cfg.get("design") or {}).get("look")
+    theke = look == "theke"
+    if (theke or sitetemplates.is_shop_page(_cfg)) and product.category_id:
+        anywhere = theke or look == "lookbook"  # бутик без подразделов — тоже из всего магазина
+        related = _fill_related(product, related, limit, anywhere=anywhere)
     related_grid = siteconfig.grid_class_string(related_layout)
     # DL-16.6 (D4): «Automatisch» — похожих больше, чем колонок ряда → лента
     # [data-sf-slider]; в пределах ряда — сетка. «Slider» (scroll) отдаёт ленту движок
@@ -2572,6 +2599,7 @@ def product_detail(request, pk=None, pslug=None, cslug=None):
         # R7: «Höchstens N» в сетке — показать все N, неполный ряд не обрезать (DL-11)
         related_layout = {**related_layout, "tail": "show"}
     from apps.catalog import reviews as product_reviews
+    from apps.catalog import theke_page
     from apps.core.sellable import sellable_for
 
     from .price_layer import mystery_promo_for_product, promo_for_product
@@ -2582,6 +2610,8 @@ def product_detail(request, pk=None, pslug=None, cslug=None):
         {
             "product": product,
             "own_page": own_page,
+            # FB-34.23: дизайн «Theke» — день, «Bestellen bis», плитки; чужому дизайну — пусто
+            **theke_page.product(request, _cfg, product, related),
             # P6 «ценовой слой»: активная акция на ЭТОТ товар — баннер с промо-ценой
             # и ссылкой на акцию (чекаут по промо-цене — там, /p/<uuid>/kaufen/).
             "target_promo": (target_promo := promo_for_product(product)),
@@ -3241,7 +3271,7 @@ def promotion_purchase(request, pk):
 
     from apps.aggregator import conversions
     from apps.core import attribution
-    from apps.orders import delivery_choice
+    from apps.orders import delivery_choice, preorder
 
     found = attribution.resolve(request)
 
@@ -3254,7 +3284,11 @@ def promotion_purchase(request, pk):
 
     parcel = _promo_parcel(promo, qty)
     choice = delivery_choice.resolve(
-        request.POST, getattr(request, "tenant", None), subtotal_cents, parcel=parcel
+        request.POST,
+        getattr(request, "tenant", None),
+        subtotal_cents,
+        parcel=parcel,
+        ready=preorder.ready_day(preorder.promo_products(promo)),
     )
     if not choice:
         if token_key:
@@ -3262,11 +3296,16 @@ def promotion_purchase(request, pk):
         messages.error(request, choice.error)
         return render(request, "storefront/promotion_detail.html", ctx)
     # KA-12 E2.7: время самовывоза — тот же разбор, что в корзине.
-    from apps.orders import pickup_slots
+    from apps.orders import pickup_slots, preorder, refusal
+    from apps.orders.services import OutOfStock as OrderOutOfStock
+
+    # выбранное время — обратно в форму при любом отказе ниже
+    keys = ("pickup_slot", "pickup_day", "pickup_time")
+    ctx["checkout_input"] = {k: request.POST.get(k, "")[:40] for k in keys}
 
     tenant = getattr(request, "tenant", None)
     slot, slot_capacity, slot_error = pickup_slots.resolve_from_post(
-        tenant, request.POST, delivery=choice.delivery
+        tenant, request.POST, delivery=choice.delivery, products=preorder.promo_products(promo)
     )
     if slot_error:
         if token_key:
@@ -3330,6 +3369,12 @@ def promotion_purchase(request, pk):
         if token_key:
             cache.delete(token_key)
         messages.error(request, _("Leider ausverkauft."))
+        return render(request, "storefront/promotion_detail.html", ctx)
+    except OrderOutOfStock as exc:
+        # отказ заказа, а не акции: кончился склад, день недели или срок заказа (FB-34.12)
+        if token_key:
+            cache.delete(token_key)
+        messages.error(request, refusal.text(exc, secret=promo.discount_style == "mystery"))
         return render(request, "storefront/promotion_detail.html", ctx)
     except pickup_slots.SlotFull:
         # purchase атомарен: лимит кампании откатился вместе с заказом.

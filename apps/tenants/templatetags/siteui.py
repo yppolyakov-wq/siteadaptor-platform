@@ -89,6 +89,7 @@ CBLOCK_TEMPLATES = {
     "visitenkarte": "storefront/sections/_block_visitenkarte.html",  # FB-33 стопка 21 (21b)
     "rueckruf": "storefront/sections/_block_rueckruf.html",  # FB-33 стопка 21 (21c2)
     "quick_links": "storefront/sections/_block_quick_links.html",  # FB-33 M2c
+    "week_plan": "storefront/sections/_block_week_plan.html",  # FB-34.13
     "site_search": "storefront/sections/_block_site_search.html",  # FB-33 M5a
     # FB-33 стопка 21 (21d2): полосы страницы акций блоками
     "promo_featured": "storefront/sections/_block_promo_featured.html",
@@ -834,6 +835,15 @@ def _drop_empty_faq(blocks: list, page_key, site, context=None, raw=None) -> lis
     return [
         b for b in blocks if b.get("key") != "faq_ref" or object_faq.is_object_source(b.get("data"))
     ]
+
+
+@register.simple_tag(takes_context=True)
+def team_members(context, team):
+    """FB-34.11: люди блока «Команда»; у связанного с мастером записи — `booking`
+    (услуги и «frei ab», `apps/booking/team_link.py`). Связей нет — тот же список."""
+    from apps.booking import team_link
+
+    return team_link.members(team, getattr(context.get("request"), "tenant", None))
 
 
 @register.simple_tag(takes_context=True)

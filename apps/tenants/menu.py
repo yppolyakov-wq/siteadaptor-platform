@@ -718,7 +718,9 @@ def _resolve(tenant, node: dict, depth: int = 1, *, actions: bool = False, panel
     if node.get("image"):
         out["image"] = node["image"]
     if node.get("desc"):
-        out["desc"] = node["desc"]
+        from django.utils.translation import get_language
+
+        out["desc"] = (node.get("desc_i18n") or {}).get(get_language() or "de") or node["desc"]
     if node["type"] == "action":
         out["action"] = node["target"]
     if panel:

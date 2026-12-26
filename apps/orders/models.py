@@ -69,9 +69,13 @@ class Order(TimestampedModel):
     # (DSGVO-стирание анонимизирует Customer, не удаляя записи).
     customer = models.ForeignKey(Customer, on_delete=models.PROTECT, related_name="orders")
     reference_code = models.CharField(max_length=12, unique=True)  # "O-XXXXXX"
+    # FB-34.25: «Nr. 42» для прилавка — `orders/pickup_number.py`; у запроса и старых заказов пусто
+    pickup_number = models.PositiveSmallIntegerField(null=True, blank=True)
     status = models.CharField(max_length=20, choices=STATUSES, default=STATUS_NEW)
     # Желаемое время самовывоза (свободный выбор клиента); слоты/календарь — D3.
     pickup_slot = models.DateTimeField(null=True, blank=True)
+    # FB-34.12: товар со сроком заказа — раньше этого дня заказ не готов (снимок при создании)
+    ready_from = models.DateField(null=True, blank=True)
     note = models.TextField(blank=True)
     # FB-33 M2i-2: ответы на свои вопросы оформления (M2i-4) — снимок {id: {label, value}};
     # ПДн клиента — зашифровано, стирается по DSGVO
@@ -279,6 +283,8 @@ class OrderItem(TimestampedModel):
     # Снимок выбранных модификаторов/Extras (A4b): [{"label","delta"}]. Надбавка
     # уже включена в unit_price; список — для отображения в заказе/письмах.
     modifiers = models.JSONField(default=list, blank=True)
+    # FB-34.14: надпись покупателя к позиции — снимок (`apps/orders/inscription.py`)
+    inscription = models.CharField(max_length=80, blank=True, default="", db_default="")
 
     class Meta:
         ordering = ["created_at"]

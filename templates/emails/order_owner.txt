@@ -1,10 +1,13 @@
 {% load i18n %}{% trans "Neue Click-&-Collect-Bestellung!" %}
 
 {% trans "Kunde" %}: {{ customer.name }}{% if customer.phone %} · {{ customer.phone }}{% endif %}{% if customer.email %} · {{ customer.email }}{% endif %}
-{% for item in items %}{{ item.qty }}× {{ item.title_snapshot }}{% if item.sku %} [Art.-Nr. {{ item.sku }}]{% endif %}{% if item.modifiers_label %} ({{ item.modifiers_label }}){% endif %} — {{ item.line_total }} {{ order.currency }}
+{% for item in items %}{{ item.qty }}× {{ item.title_snapshot }}{% if item.sku %} [Art.-Nr. {{ item.sku }}]{% endif %}{% if item.modifiers_label %} ({{ item.modifiers_label }}){% endif %} — {{ item.line_total }} {{ order.currency }}{% if item.inscription %}
+  {% trans "Aufschrift" %}: {# только text/plain; при html-паре вернуть экранирование #}{% autoescape off %}„{{ item.inscription }}“{% endautoescape %}{% endif %}
 {% endfor %}{% trans "Gesamt" %}: {{ order.total }} {{ order.currency }}
-{% trans "Code" %}: {{ order.reference_code }}
-{% if order.pickup_slot and not order.is_delivery %}{% trans "Abholzeit" %}: {{ order.pickup_slot|date:"D d.m., H:i" }}
+{% if order.pickup_number and not order.is_delivery %}{% trans "Abholnummer" %}: {% trans "Nr." %} {{ order.pickup_number }}
+{% endif %}{% trans "Code" %}: {{ order.reference_code }}
+{% if order.ready_from and not order.pickup_slot %}{% trans "Frühestens fertig" %}: {{ order.ready_from|date:"D d.m." }}
+{% endif %}{% if order.pickup_slot and not order.is_delivery %}{% trans "Abholzeit" %}: {{ order.pickup_slot|date:"D d.m., H:i" }}
 {% endif %}{% if order.table_number %}{% trans "Tisch" %}: {{ order.table_number }}{% endif %}
 {% if order.pickup_location %}{% trans "Abholort" %}: {{ order.pickup_location }}{% endif %}
 {# только text/plain; при html-паре вернуть экранирование #}{% autoescape off %}{% if order.note %}{% trans "Notiz" %}: {{ order.note }}{% endif %}

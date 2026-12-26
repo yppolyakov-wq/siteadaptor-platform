@@ -35,7 +35,15 @@ POINT_LABELS = {
 class DeliveryChoice:
     """Результат разбора POST: способ получения, стоимость, адрес, снимок, ошибка."""
 
-    __slots__ = ("delivery", "shipping_cents", "shipping_address", "error", "method", "snapshot")
+    __slots__ = (
+        "delivery",
+        "shipping_cents",
+        "shipping_address",
+        "error",
+        "method",
+        "snapshot",
+        "ready",
+    )
 
     def __init__(
         self,
@@ -46,6 +54,7 @@ class DeliveryChoice:
         error="",
         method=None,
         snapshot=None,
+        ready=None,
     ):
         self.delivery = delivery
         self.shipping_cents = shipping_cents
@@ -53,6 +62,7 @@ class DeliveryChoice:
         self.error = error
         self.method = method
         self.snapshot = snapshot or {}
+        self.ready = ready  # день готовности самого долгого товара (FB-34.12)
 
     def __bool__(self) -> bool:  # «выбор пригоден» = ошибки нет
         return not self.error
@@ -85,11 +95,11 @@ def _eur(cents: int) -> str:
     return f"{cents / 100:.2f}".replace(".", ",")
 
 
-def _snapshot(method, tenant, *, parcel=None, point=None) -> dict:
+def _snapshot(method, tenant, *, parcel=None, point=None, ready=None) -> dict:
     # прежние настройки: подпись «Pickup/Delivery» ничего не добавляет к виду заказа и
     # застыла бы на языке момента заказа — не пишем (ревью SHP-2)
     label = "" if shipping.is_legacy(method) else shipping.label(method)
-    time = delivery_date.time_text(method, tenant) if label else ""
+    time = delivery_date.time_text(method, tenant, not_before=ready) if label else ""
     weight = parcel.weight_for(method) if parcel is not None else None
     snap = {
         "shipping_method_id": "" if shipping.is_legacy(method) else str(method.pk),
@@ -119,7 +129,7 @@ def snapshot_for(choice, payment: str, tenant) -> dict:
     ):
         return choice.snapshot
     label = shipping.label(method)
-    text = delivery_date.after_payment_text(method, tenant)
+    text = delivery_date.after_payment_text(method, tenant, not_before=choice.ready)
     return {**choice.snapshot, "shipping_label": f"{label} · {text}" if text else label}
 
 
@@ -164,9 +174,10 @@ def _point(post, method) -> tuple[dict | None, str, str]:
     return fields, "\n".join(lines), ""
 
 
-def resolve(post, tenant, subtotal_cents: int, parcel=None) -> DeliveryChoice:
+def resolve(post, tenant, subtotal_cents: int, parcel=None, ready=None) -> DeliveryChoice:
     """Разобрать выбор способа из POST (см. модуль). ``parcel`` — профиль посылки
-    корзины (`shipping.parcel_for`); None — без проверок веса/размеров."""
+    корзины (`shipping.parcel_for`); None — без проверок веса/размеров. ``ready`` — день,
+    когда готов самый долгий товар (`preorder.ready_day`): дата доставки — не раньше."""
     options = shipping.methods(tenant)
     method = _pick(options, (post.get("fulfillment") or "").strip())
     if method is None:
@@ -209,11 +220,12 @@ def resolve(post, tenant, subtotal_cents: int, parcel=None) -> DeliveryChoice:
         shipping_cents=quote["fee_cents"],
         shipping_address=address,
         method=method,
-        snapshot=_snapshot(method, tenant, parcel=parcel, point=point),
+        snapshot=_snapshot(method, tenant, parcel=parcel, point=point, ready=ready),
+        ready=ready,
     )
 
 
-def _option(method, tenant, subtotal_cents: int, parcel, closed=None) -> dict | None:
+def _option(method, tenant, subtotal_cents: int, parcel, closed=None, ready=None) -> dict | None:
     from apps.core import payment_methods as pm
 
     quote = shipping.quote(method, subtotal_cents, parcel=parcel)
@@ -229,7 +241,7 @@ def _option(method, tenant, subtotal_cents: int, parcel, closed=None) -> dict | 
     )
     kinds = list(carrier.pickup_point) if (point and carrier) else []
     pays = pm.available(tenant, "order", shipping=method)
-    time = delivery_date.text_for(method, tenant, pays, closed=closed)
+    time = delivery_date.text_for(method, tenant, pays, closed=closed, not_before=ready)
     dated = (
         bool(time)
         and delivery_date.has_days(method)
@@ -263,13 +275,15 @@ def _option(method, tenant, subtotal_cents: int, parcel, closed=None) -> dict | 
     }
 
 
-def _with_payments(method, tenant, subtotal_cents: int, parcel, closed=None) -> dict | None:
+def _with_payments(
+    method, tenant, subtotal_cents: int, parcel, closed=None, ready=None
+) -> dict | None:
     """FB-30.13: опция способа + его правило оплаты (`pays` — коды через пробел, пусто —
     все). Способ, с которым нечем заплатить, не предлагается: ноль способов оплаты на
     чекауте не бывает (сервер отказывает и сам)."""
     from apps.core import payment_methods as pm
 
-    option = _option(method, tenant, subtotal_cents, parcel, closed)
+    option = _option(method, tenant, subtotal_cents, parcel, closed, ready)
     if not option:
         return None
     allowed = pm.allowed_with(method, tenant)
@@ -283,7 +297,7 @@ def _with_payments(method, tenant, subtotal_cents: int, parcel, closed=None) -> 
     return option
 
 
-def context(tenant, subtotal_cents: int = 0, parcel=None) -> dict:
+def context(tenant, subtotal_cents: int = 0, parcel=None, ready=None) -> dict:
     """Данные для партиала `storefront/_fulfillment_choice.html`.
 
     ``shipping_options`` — включённые способы, которые подходят корзине (слишком тяжёлое/
@@ -297,7 +311,9 @@ def context(tenant, subtotal_cents: int = 0, parcel=None) -> dict:
         delivery_date.closed_ahead(tenant) if any(map(delivery_date.has_days, methods)) else None
     )
     options = [
-        o for o in (_with_payments(m, tenant, subtotal_cents, parcel, closed) for m in methods) if o
+        o
+        for o in (_with_payments(m, tenant, subtotal_cents, parcel, closed, ready) for m in methods)
+        if o
     ]
     deliveries = [o for o in options if o["kind"] != ShippingMethod.KIND_PICKUP]
     ctx = {
