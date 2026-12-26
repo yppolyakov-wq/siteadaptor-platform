@@ -43211,3 +43211,21 @@ msgstr "Запись к мастеру %(name)s, %(salon)s: услуги, цен
 
 msgid "Freie Zeiten stehen auf der Seite der Person."
 msgstr "Свободное время — на странице человека."
+
+msgid "Zu wem?"
+msgstr "К кому?"
+
+msgid "Oder nach Wunsch"
+msgstr "Или по желанию"
+
+msgid "Was machen wir?"
+msgstr "Что делаем?"
+
+msgid "Lieber jemand anderes?"
+msgstr "Лучше кто-то другой?"
+
+msgid "Egal, wer zuerst frei ist"
+msgstr "Неважно, кто раньше свободен"
+
+msgid "Ihr Termin bei"
+msgstr "Ваша запись к мастеру"

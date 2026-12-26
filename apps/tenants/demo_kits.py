@@ -25323,6 +25323,175 @@ def _barber_kit() -> DemoKit:
 KITS["barber"] = _barber_kit()
 
 
+_TEAM_SERVICES = [  # (Name, Minuten, Preis, Text, Foto, {"skills": wer es kann})
+    ("Schnitt kurz", 45, "39", "Waschen ist dabei.", "", {"skills": ["Milan", "Henrik", "Britta"]}),
+    (
+        "Schnitt mittel und lang",
+        60,
+        "54",
+        "Waschen und Föhnen sind dabei.",
+        "",
+        {"skills": ["Milan", "Paula", "Britta"]},
+    ),
+    ("Kinder bis 10 Jahre", 30, "21", "Trocken geschnitten.", "", {"skills": ["Milan"]}),
+    (
+        "Locken schneiden",
+        75,
+        "68",
+        "Trocken geschnitten, danach gewaschen.",
+        "",
+        {"skills": ["Milan"]},
+    ),
+    ("Ansatz färben", 75, "52", "Bis 3 cm.", "", {"skills": ["Leonie", "Paula", "Britta"]}),
+    ("Tönung", 45, "38", "Wäscht sich nach und nach aus.", "", {"skills": ["Leonie", "Britta"]}),
+    ("Strähnen", 120, "89", "Mit Abmattieren.", "", {"skills": ["Leonie"]}),
+    ("Balayage", 180, "165", "Von Hand gemalt.", "", {"skills": ["Leonie"]}),
+    ("Hochsteckfrisur", 75, "72", "Bringen Sie gern ein Foto mit.", "", {"skills": ["Paula"]}),
+    ("Flechtfrisur", 45, "36", "Für Feiern und für den Alltag.", "", {"skills": ["Paula"]}),
+    ("Bart formen", 30, "22", "Kürzen und Kontur.", "", {"skills": ["Henrik"]}),
+    ("Haare und Bart", 75, "58", "Beides in einem Termin.", "", {"skills": ["Henrik"]}),
+]
+
+_TEAM_COLLECTIONS = [
+    ("Schnitt", {"services": [0, 1, 2], "photos": ["hairdresser"]}),
+    ("Locken", {"services": [3]}),
+    ("Farbe", {"services": [4, 5, 6, 7], "photos": ["hair-color"]}),
+    ("Hochstecken", {"services": [8, 9], "photos": ["hairstyle"]}),
+    ("Bart", {"services": [10, 11]}),
+]
+
+_SA = ("09:00", "14:00")
+_TEAM_PEOPLE = [  # (Name, Schwerpunkt, Satz, Foto, Tage, von, bis)
+    (
+        "Milan",
+        "Locken und Kinder",
+        "Schneidet Locken trocken, damit man sieht, wie sie später fallen.",
+        "waiter-man",
+        (1, 2, 3, 4),
+        "10:00",
+        "19:00",
+    ),
+    (
+        "Leonie",
+        "Farbe und Balayage",
+        "Malt Balayage von Hand und mischt jeden Kupferton selbst.",
+        "hair-colorist",
+        (2, 3, 4, 5),
+        "09:00",
+        "17:00",
+    ),
+    (
+        "Henrik",
+        "Bart und Kurzhaar",
+        "Klare Kanten, weiche Übergänge. Den Bart gibt es auch einzeln.",
+        "barber-man",
+        (1, 3, 4, 5),
+        "10:00",
+        "19:00",
+    ),
+    (
+        "Paula",
+        "Flechten und Hochstecken",
+        "Steckt hoch, was einen Abend lang halten soll. Gern mit Probe vorab.",
+        "receptionist-woman",
+        (2, 3, 4, 5),
+        "09:00",
+        "18:00",
+    ),
+    (
+        "Britta",
+        "Schnitt und graues Haar",
+        "Hat den Salon eröffnet und steht noch jeden Tag am Stuhl.",
+        "ayurveda-woman",
+        (1, 2, 3, 4),
+        "09:00",
+        "19:00",
+    ),
+]
+
+
+def _team_menus() -> dict:
+    items = [
+        {"label": "Team", "type": "page", "target": "team"},
+        {"label": "Preise", "type": "archetype", "target": "booking"},
+        {"label": "Kontakt", "type": "page", "target": "contact"},
+    ]
+    return {
+        "top": {"style": "panel", "sticky": True, "items": items},
+        "bottom": {
+            "enabled": True,
+            "items": [
+                {"label": "Team", "type": "page", "target": "team", "icon": "👥"},
+                {"label": "Preise", "type": "archetype", "target": "booking", "icon": "✂️"},
+                {"label": "Kontakt", "type": "page", "target": "contact", "icon": "📍"},
+            ],
+        },
+    }
+
+
+def _team_kit() -> DemoKit:
+    """FB-34.50.9: салон «Fünferlei» в устройстве «Team» — на своём адресе.
+
+    Макет — `docs/design/fb34-salon/B-team/`; люди, цены и часы придуманы. «Jobs», «Gutscheine»,
+    картотеки и фото работ нет: данных для них в демо нет."""
+    return replace(
+        KITS["barber"],
+        key="fuenferlei",
+        label="Fünferlei",
+        subdomain="fuenferlei",
+        look="salon_team",
+        bundle="salon_team",
+        accent="#14584a",
+        city="Münster",
+        address="Hammer Straße 48, 48153 Münster",
+        phone="0171 3920046",
+        hero_title="Zu wem möchten Sie?",
+        hero_text="Fünf Menschen, fünf Handschriften. Unter jedem Gesicht steht der nächste "
+        "freie Termin.",
+        about_title="Einmal wechseln? Das nimmt hier niemand übel.",
+        about_text="Jede Leistung kostet bei allen gleich viel. Sie können bei jedem Termin neu "
+        "wählen, zu wem Sie möchten.",
+        opening_hours_text="Di–Fr 9:00–19:00, Sa 9:00–14:00",
+        opening_hours={**{d: ("09:00", "19:00") for d in range(1, 5)}, 5: _SA},
+        services=_TEAM_SERVICES,
+        collections=_TEAM_COLLECTIONS,
+        resources=[
+            {
+                "name": name,
+                "type": "staff",
+                "capacity": 1,
+                "start": start,
+                "end": end,
+                "slot": 15,
+                "weekdays": days,
+                "hours": {5: _SA},
+                "title": title,
+                "bio": bio,
+                "photo_kw": photo,
+            }
+            for name, title, bio, photo, days, start, end in _TEAM_PEOPLE
+        ],
+        team=[(name, title, photo) for name, title, _bio, photo, *_rest in _TEAM_PEOPLE],
+        extras=[("Haarkur mit Kopfmassage", "18", "booking", False, None, 20)],
+        categories=[],
+        faq=[
+            (
+                "Wie buche ich?",
+                "Tippen Sie auf ein Gesicht, dann auf die Leistung und die Uhrzeit.",
+            ),
+            (
+                "Kann ich mir jemanden aussuchen?",
+                "Ja. Und beim nächsten Mal gern jemand anderen.",
+            ),
+        ],
+        enable_modules=["booking", "customer_account"],
+        menus=_team_menus(),
+    )
+
+
+KITS["fuenferlei"] = _team_kit()
+
+
 #: Бюджет ширины строки меню в пикселях. Контейнер шапки — `max-w-7xl`, и на меню
 #: приходится ~788 px на широком экране (замер 1280/1440/1920), но на 1024 px
 #: остаётся заметно меньше. Берём с запасом, чтобы `fitNav` не уводил хвост в

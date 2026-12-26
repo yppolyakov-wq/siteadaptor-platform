@@ -42917,3 +42917,21 @@ msgstr "%(name)s ile randevu, %(salon)s: hizmetler, fiyatlar ve boş saatler."
 
 msgid "Freie Zeiten stehen auf der Seite der Person."
 msgstr "Boş saatler kişinin sayfasında yazar."
+
+msgid "Zu wem?"
+msgstr "Kime?"
+
+msgid "Oder nach Wunsch"
+msgstr "Ya da isteğinize göre"
+
+msgid "Was machen wir?"
+msgstr "Ne yapıyoruz?"
+
+msgid "Lieber jemand anderes?"
+msgstr "Başka birini mi istersiniz?"
+
+msgid "Egal, wer zuerst frei ist"
+msgstr "Fark etmez, ilk boş olan"
+
+msgid "Ihr Termin bei"
+msgstr "Randevunuz:"

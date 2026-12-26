@@ -1,0 +1,5 @@
+{% load i18n %}<section class="sp-step" aria-labelledby="st-lieber">
+  <h2 class="sp-h3" id="st-lieber">{% trans "Lieber jemand anderes?" %}</h2>
+  <ul role="list" class="st-others">{% for p in team.others %}<li class="st-other st-tone-{{ p.tone }}">{% include "storefront/salon_team/_bild.html" with size=64 %}<div class="min-w-0"><h3>{{ p.name }}</h3><p>{{ p.free.day }}, {{ p.free.time }}</p></div><a href="{{ p.href }}" data-sp-go rel="nofollow" id="st-l-{{ p.pos }}" class="st-time">{% blocktrans with name=p.name %}Zu {{ name }}{% endblocktrans %}</a></li>{% endfor %}</ul>
+  {% if team.anyone %}<p class="sp-more"><a href="{{ team.anyone }}" data-sp-go rel="nofollow" id="st-l-egal">{% trans "Egal, wer zuerst frei ist" %}</a></p>{% endif %}
+</section>

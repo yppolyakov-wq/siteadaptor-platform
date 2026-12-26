@@ -24,7 +24,7 @@
     }).catch(function () { asked = false; });
   }
   function init() {
-    var team = document.querySelector('[data-frei]:not([data-frei="menu"])');
+    var team = document.querySelector('[data-frei]:not([data-frei^="menu"])');
     if (team && window.IntersectionObserver) {
       var seen = new IntersectionObserver(function (es) {
         if (es.some(function (e) { return e.isIntersecting; })) { seen.disconnect(); load(); }

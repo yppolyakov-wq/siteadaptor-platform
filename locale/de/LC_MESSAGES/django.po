@@ -42857,3 +42857,21 @@ msgstr "Termin bei %(name)s, %(salon)s: Leistungen, Preise und freie Zeiten."
 
 msgid "Freie Zeiten stehen auf der Seite der Person."
 msgstr "Freie Zeiten stehen auf der Seite der Person."
+
+msgid "Zu wem?"
+msgstr "Zu wem?"
+
+msgid "Oder nach Wunsch"
+msgstr "Oder nach Wunsch"
+
+msgid "Was machen wir?"
+msgstr "Was machen wir?"
+
+msgid "Lieber jemand anderes?"
+msgstr "Lieber jemand anderes?"
+
+msgid "Egal, wer zuerst frei ist"
+msgstr "Egal, wer zuerst frei ist"
+
+msgid "Ihr Termin bei"
+msgstr "Ihr Termin bei"

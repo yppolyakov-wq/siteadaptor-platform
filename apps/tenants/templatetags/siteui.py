@@ -850,7 +850,11 @@ def salon_menu(context, item):
     """FB-34.50.3: содержимое раздела меню, который ведёт на прайс; у других разделов — None."""
     from django.urls import reverse
 
-    if not _salon_layout(context) or item.get("url") != reverse("storefront-termin"):
+    if not _salon_layout(context):
+        return None
+    if item.get("url") == reverse("storefront-team"):
+        return _salon_menu_team(context, item)
+    if item.get("url") != reverse("storefront-termin"):
         return None
     # свои подпункты владельца важнее; второй такой же пункт — обычная ссылка
     if item.get("children") or getattr(context["request"], "_salon_menu_shown", False):
@@ -861,6 +865,27 @@ def salon_menu(context, item):
     tenant = context["request"].tenant
     found = salon_start.menu(tenant) if booking_active(tenant) else None
     context["request"]._salon_menu_shown = found is not None
+    return found
+
+
+def _salon_menu_team(context, item):
+    """FB-34.50.9: раздел «Team» в панели — люди и «кто что умеет»; только в устройстве «Team»."""
+    request = context["request"]
+    if not _salon_layout(context, "salon_team") or item.get("children"):
+        return None
+    if getattr(request, "_salon_menu_team_shown", False):
+        return None
+    from django.utils.translation import get_language
+
+    from apps.booking import salon_team as engine
+    from apps.core.storefront_state import booking_active
+    from apps.tenants import siteconfig
+
+    if not booking_active(request.tenant):
+        return None
+    site = siteconfig.localize(siteconfig.normalize(_shown_raw(request)), get_language())
+    found = engine.menu(site.get("team"), request.tenant)
+    request._salon_menu_team_shown = found is not None
     return found
 
 

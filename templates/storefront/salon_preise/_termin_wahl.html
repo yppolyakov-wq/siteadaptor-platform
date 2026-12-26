@@ -2,6 +2,7 @@
 контакты при замене куска остаются.{% endcomment %}
 {% if lost_master and not typed %}<p class="sp-alert" role="status">{% trans "Die gewünschte Person ist online nicht buchbar. Bitte wählen Sie neu." %}</p>{% endif %}
 {% if satz %}{% include "storefront/salon_heute/_satz.html" %}
+{% elif team %}{% include "storefront/salon_team/_wahl.html" %}
 {% elif people %}
 <section class="sp-step" aria-labelledby="sp-wer">
   <h2 class="sp-h3" id="sp-wer">{% trans "Bei wem?" %}</h2>
@@ -27,3 +28,4 @@
 {% endwith %}{% else %}
 <div class="sp-step sp-visit sp-none"><p data-besuch-when>{% if busy %}{% trans "Gerade fragen sehr viele nach Zeiten. Bitte laden Sie die Seite in einer Minute neu." %}{% elif visit.nobody_online %}{% trans "Online ist diese Leistung gerade nicht buchbar. Bitte rufen Sie uns an." %}{% elif chosen_resource %}{% trans "Hier ist online gerade nichts frei. Wählen Sie jemand anderen oder rufen Sie uns an." %}{% else %}{% trans "Online ist gerade kein Termin frei. Rufen Sie uns gern an." %}{% endif %}</p>{% if request.tenant.public_phone %}<p><a href="tel:{{ request.tenant.public_phone }}" class="sp-remove">{{ request.tenant.public_phone }}</a></p>{% endif %}</div>
 {% endif %}
+{% if team.others and not satz %}{% include "storefront/salon_team/_lieber.html" %}{% endif %}

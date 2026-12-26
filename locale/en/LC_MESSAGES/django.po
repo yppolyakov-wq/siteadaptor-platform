@@ -42770,3 +42770,21 @@ msgstr "Appointment with %(name)s, %(salon)s: services, prices and free times."
 
 msgid "Freie Zeiten stehen auf der Seite der Person."
 msgstr "Free times are on each person's page."
+
+msgid "Zu wem?"
+msgstr "Who with?"
+
+msgid "Oder nach Wunsch"
+msgstr "Or by what you want"
+
+msgid "Was machen wir?"
+msgstr "What shall we do?"
+
+msgid "Lieber jemand anderes?"
+msgstr "Prefer someone else?"
+
+msgid "Egal, wer zuerst frei ist"
+msgstr "Anyone, whoever is free first"
+
+msgid "Ihr Termin bei"
+msgstr "Your appointment with"

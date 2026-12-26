@@ -43198,3 +43198,21 @@ msgstr "Запис до майстра %(name)s, %(salon)s: послуги, ці
 
 msgid "Freie Zeiten stehen auf der Seite der Person."
 msgstr "Вільний час — на сторінці людини."
+
+msgid "Zu wem?"
+msgstr "До кого?"
+
+msgid "Oder nach Wunsch"
+msgstr "Або за бажанням"
+
+msgid "Was machen wir?"
+msgstr "Що робимо?"
+
+msgid "Lieber jemand anderes?"
+msgstr "Краще хтось інший?"
+
+msgid "Egal, wer zuerst frei ist"
+msgstr "Байдуже, хто раніше вільний"
+
+msgid "Ihr Termin bei"
+msgstr "Ваш запис до майстра"

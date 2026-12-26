@@ -989,6 +989,13 @@ def _salon_service(
             tail=_flow_qs(request, False),
             with_times=till_open and not busy,
         )
+    if not detail and _salon_pages(request, False) == "salon_team":  # FB-34.50.9: мастер выбран
+        from . import salon_team
+
+        site = page_settings.raw_config(request)
+        data["team"] = salon_team.visit(
+            data, site.get("team"), tenant, chosen, _flow_qs(request, False)
+        )
     name = ("leistung" if detail else "termin") + (
         "_teile" if request.GET.get("box") == "1" and typed is None else ""
     )

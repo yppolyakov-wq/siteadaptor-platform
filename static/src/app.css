@@ -2681,7 +2681,7 @@ body[data-sf-look="katalog"] [data-sf-section="items"] {
   .sp-bar { border-top: 1px solid CanvasText; }
   :is(.sh-button, .sh-soft, .sh-time, .sh-service, .sh-chip, .sh-dayround, .sh-choice summary) { border: 1px solid ButtonText; }
   :is(.sh-time, .sh-service)[aria-current] { outline: 2px solid Highlight; }
-  :is(.st-button, .st-soft, .st-time, .st-pill, .st-chip, .st-skills a) { border: 1px solid ButtonText; }
+  :is(.st-button, .st-soft, .st-wish, .st-time, .st-pill, .st-chip, .st-skills a) { border: 1px solid ButtonText; }
   :is(.st-time, .st-pill, .st-skills a)[aria-current]:not(:focus-visible) { outline: 2px solid Highlight; }
 }
 
@@ -2977,7 +2977,29 @@ a.st-time:hover, .st-pill:hover, .st-chip:hover { box-shadow: inset 0 0 0 2px #1
 :is(.st-face, .st-band, .st-hero, .st-day, .st-other, .st-pills, .st-can) a:not(.st-cover):focus-visible { outline: 3px solid var(--sp-link); outline-offset: 2px; }
 :is(.st-face, .st-band, .st-hero, .st-day, .st-other) a:not(.st-cover):focus-visible { outline-color: #1c2b26; }
 :is(.st-skills a, .st-soft, .st-person .sp-back):focus-visible { outline: 3px solid var(--sp-link); outline-offset: 2px; }
+.st-menu-people { display: grid; gap: 8px; margin-block: .25rem 1.25rem; }
+.st-menu .st-chip { min-height: 68px; padding-inline: .5rem 1.25rem; }
+.st-menu .st-chip :is(.st-photo, .st-letter) { width: 54px; height: 54px; }
+.st-menu .st-role { font-size: .875rem; }
+.st-menu-free { margin-inline-start: auto; font-weight: 600; text-align: end; font-variant-numeric: tabular-nums; }
+.st-wish { display: flex; align-items: center; gap: .625rem; min-height: 48px; padding: .25rem .375rem .25rem 1rem; border-radius: 999px; background: var(--sp-soft); color: var(--sp-ink); }
+.st-wish strong { font-weight: 600; }
+.st-wish:hover { text-decoration: underline; text-underline-offset: 4px; }
+.st-stack { display: flex; padding-inline-start: 8px; }
+.st-stack :is(.st-photo, .st-letter) { width: 36px; height: 36px; margin-inline-start: -8px; border: 2px solid var(--sp-paper); border-radius: 50%; font-size: 1rem; }
+.st-menu > .sp-button { margin-top: 1.25rem; }
+.st-with { width: fit-content; max-width: 100%; margin-bottom: 1.5rem; }
+.st-with small { display: block; }
+@media (min-width: 1024px) { .st-with { display: none; } }
+.sp-visit.st-sum { overflow: hidden; background: var(--st-tone); --sp-ink: #1c2b26; --sp-muted: #3d4c46; --sp-link: #1c2b26; --sp-paper: #fff; color: #1c2b26; }
+.st-sum-photo { display: none; }
+.st-sum-name { margin-bottom: .5rem; font-family: var(--font-head); font-size: 2.25rem; font-weight: 700; line-height: 1.1; letter-spacing: -.02em; overflow-wrap: anywhere; }
+.st-sum-name small { display: block; font-family: var(--font-body, inherit); font-size: 1rem; font-weight: 400; letter-spacing: 0; }
+@media (min-width: 1024px) and (min-height: 901px) {
+  .st-sum-photo { display: block; height: 15rem; margin: -2rem -2rem 1.25rem; }
+}
 [data-sf-layout="salon_team"] :is(.sp-chip, .sp-soft-button, .sp-button) { border-radius: 999px; }
+[data-sf-layout="salon_team"] :is(.sp-masters a, .sp-lengths a, .sp-extra) { border-radius: 26px; }
 [data-sf-layout="salon_team"] :is(.sp-visit .sp-remove, .sp-chip, .sp-soft-button) { color: var(--sp-ink); }
 [data-sf-layout="salon_team"] :is(.sp-place-photo, .sp-card, .sp-visit) { border-radius: 34px; }
 @container (min-width: 760px) {

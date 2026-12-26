@@ -1,0 +1,6 @@
+{% load i18n %}{% comment %}FB-34.50.9: человек уже выбран — сразу его услуги; время остаётся, если услуга в него помещается.{% endcomment %}
+<p class="st-chip st-with st-tone-{{ team.person.tone }}">{% include "storefront/salon_team/_bild.html" with p=team.person size=64 eager=True %}<span class="min-w-0"><small>{% trans "Ihr Termin bei" %}</small> <strong>{{ team.person.name }}</strong></span></p>
+{% if team.services %}<section class="sp-step st-tone-{{ team.person.tone }}" aria-labelledby="st-was-wir">
+  <h2 class="sp-h3" id="st-was-wir">{% trans "Was machen wir?" %}</h2>
+  <ul role="list" class="st-pills st-pills-tone">{% for r in team.services %}<li>{% if r.href %}<a href="{{ r.href }}" data-sp-go data-sp-whole rel="nofollow" class="st-pill">{% else %}<span class="st-pill" aria-current="true">{% endif %}<strong{% if r.name_lang %} lang="{{ r.name_lang }}"{% endif %}>{{ r.name }}</strong> <small>{% include "storefront/salon_team/_preis.html" %}{% if r.href and visit.when.slot and not r.same %}, {% trans "andere Zeit" %}{% endif %}</small>{% if r.href %}</a>{% else %}</span>{% endif %}</li>{% endfor %}</ul>
+</section>{% endif %}

@@ -1,0 +1,9 @@
+{% load i18n %}{% comment %}FB-34.50.9: раздел «Team» в меню — к кому и когда; время приходит при открытии панели.{% endcomment %}
+<div class="sp-menu st-menu">
+  <div class="sp-block-head max-md:hidden"><p class="sp-h2">{% trans "Zu wem?" %}</p><a href="{% url 'storefront-team' %}" class="sp-remove">{% trans "Das ganze Team" %}</a></div>
+  <div data-frei="menu-leute">{% include "storefront/salon_team/_menue_leute.html" with people=price_menu.people %}</div>
+  {% if price_menu.skills %}<p class="sp-menu-title" id="st-m-wunsch">{% trans "Oder nach Wunsch" %}</p>
+  <ul role="list" class="st-pills" aria-labelledby="st-m-wunsch">{% for s in price_menu.skills %}<li><a href="{% url 'storefront-team' %}?kann={{ s.slug|urlencode }}" rel="nofollow" class="st-wish"><strong{% if s.name_lang %} lang="{{ s.name_lang }}"{% endif %}>{{ s.name }}</strong><span class="st-stack">{% for p in s.people|slice:":4" %}<span class="st-tone-{{ p.tone }}">{% include "storefront/salon_team/_bild.html" with size=36 %}</span>{% endfor %}</span><span class="sr-only">: {% for p in s.people %}{{ p.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</span></a></li>{% endfor %}</ul>{% endif %}
+  <a href="{% url 'storefront-team' %}" class="sp-button md:hidden">{% trans "Das ganze Team" %}</a>
+</div>
+{% include "storefront/salon_preise/_frei_script.html" %}

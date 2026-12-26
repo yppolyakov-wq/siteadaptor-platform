@@ -365,3 +365,97 @@ def test_chosen_time_wins_over_the_day(salon, leonie):
     slot = _aware(_day(3), 10, 30).isoformat().replace("+", "%2B")
     html = _member_html(salon, leonie, f"?tag={_day(10)}&slot={slot}")
     assert "ist nicht mehr frei" not in html and 'aria-current="true"' in html
+
+
+# --- FB-34.50.9: запись с выбранным мастером, меню «Team», демо ---
+
+
+def _booking(tenant, service, query=""):
+    path = reverse("storefront-service-slots", args=[service.pk])
+    response = _get(booking_views.service_slots, tenant, path, query, pk=service.pk)
+    return _no_js(response.content.decode())
+
+
+def _menu(tenant, path="/"):
+    request = RequestFactory().get(path)
+    request.tenant = tenant
+    from django.template import Context, Template
+
+    template = Template(
+        "{% load siteui %}{% salon_menu item as price_menu %}"
+        '{% if price_menu %}{% include "storefront/salon_preise/_menue.html" %}{% endif %}'
+    )
+    item = {"label": "Team", "url": "/team/"}
+    layout = sitetemplates.layout_of(tenant.site_config)
+    context = {"request": request, "item": item, "storefront_layout": layout}
+    return template.render(Context(context))
+
+
+def test_booking_with_a_person_offers_their_services_and_colleagues(salon, leonie, milan):
+    color = _service(name="Farbe", duration_minutes=60, price_cents=5200)
+    color.resources.set([leonie])
+    both = _service(name="Schnitt", duration_minutes=60, price_cents=3900)
+    beard = _service(name="Bart", duration_minutes=30, price_cents=2200)
+    beard.resources.set([milan])
+    slot = _aware(_day(3), 9).isoformat().replace("+", "%2B")
+    html = _booking(salon, both, f"?resource={leonie.pk}&tag={_day(3)}&slot={slot}")
+    assert "Ihr Termin bei" in html and "Bei wem?" not in html
+    what = html.split("Was machen wir?")[1].split("</section>")[0]
+    assert "Farbe" in what and "Bart" not in what
+    # услуга меняется, а человек и время остаются
+    link = re.search(rf'href="([^"]*{color.pk}[^"]*)"', what)[1]
+    assert f"resource={leonie.pk}" in link and "slot=" in link
+    other = html.split("Lieber jemand anderes?")[1].split("</section>")[0]
+    assert "Milan" in other and "Leonie" not in other and f"resource={milan.pk}" in other
+    assert "Egal, wer zuerst frei ist" in other
+
+
+def test_colleague_who_cannot_do_it_is_not_offered(salon, leonie, milan):
+    color = _service(name="Farbe", duration_minutes=60, price_cents=5200)
+    color.resources.set([leonie])
+    html = _booking(salon, color, f"?resource={leonie.pk}")
+    assert "Ihr Termin bei" in html
+    assert "Lieber jemand anderes?" not in html and "Milan" not in html
+
+
+def test_booking_without_a_person_keeps_the_usual_choice(salon, leonie, milan):
+    cut = _service(name="Schnitt", duration_minutes=60, price_cents=3900)
+    html = _booking(salon, cut)
+    assert "Bei wem?" in html and "Ihr Termin bei" not in html
+
+
+def test_menu_shows_people_and_skills_without_times(salon, leonie, milan):
+    color = _service(name="Farbe", duration_minutes=60, price_cents=5200)
+    color.resources.set([leonie])
+    cut = _service(name="Schnitt", duration_minutes=60, price_cents=3900)
+    Collection.objects.create(name="Farbe", slug="farbe").services.add(color)
+    Collection.objects.create(name="Schnitt", slug="schnitt").services.add(cut)
+    html = _menu(salon)
+    assert "Zu wem?" in html and 'data-frei="menu-leute"' in html
+    assert "frei ab" not in html  # меню лежит в общем кэше — времени в нём быть не должно
+    assert "?kann=farbe" in html and "Oder nach Wunsch" in html
+    fresh = _wer(salon)
+    assert "frei ab" in fresh.split('data-frei="menu-leute"')[1]
+
+
+def test_team_menu_is_only_for_this_design(salon, leonie, milan):
+    _service(name="Schnitt", duration_minutes=60, price_cents=3900)
+    assert "Zu wem?" in _menu(salon)
+    sitetemplates.apply_bundle(salon, "salon_preise")
+    assert "Zu wem?" not in _menu(Tenant.objects.get(pk=salon.pk))
+
+
+def test_team_demo_stands_in_this_design():
+    from apps.tenants import demo_kits
+
+    tenant = TenantFactory(business_type="friseur")
+    assert demo_kits.apply_kit(tenant, "fuenferlei")
+    tenant.refresh_from_db()
+    assert sitetemplates.layout_of(tenant.site_config) == KEY
+    assert Resource.objects.filter(is_active=True).count() == 5
+    html = _team(tenant)
+    for name in ("Milan", "Leonie", "Henrik", "Paula", "Britta"):
+        assert name in html
+    assert "Balayage" in html and "Kurz &amp; Gut" not in html and "Gutschein" not in html
+    keys = [kit.subdomain or key for key, kit in demo_kits.KITS.items()]
+    assert keys.count("fuenferlei") == 1

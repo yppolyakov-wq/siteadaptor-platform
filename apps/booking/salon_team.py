@@ -12,7 +12,16 @@ from django.utils import timezone
 from django.utils.formats import date_format
 from django.utils.translation import gettext as _
 
-from . import availability, free_days, next_free, price_menu, pricing, salon_start, salon_termin
+from . import (
+    availability,
+    free_days,
+    next_free,
+    price_menu,
+    pricing,
+    salon_start,
+    salon_termin,
+    today_free,
+)
 from .models import AvailabilityRule, Service
 
 #: Пастельных цветов людей; шестой человек получает цвет первого.
@@ -221,22 +230,10 @@ def page(team, tenant, skill="", *, with_times=True) -> dict:
         for pos, m in enumerate(team or [])
         if isinstance(m, dict)
     ]
-    skills, only, wanted = [], None, set()
-    for s in sections:
-        services = {r["service"].pk for r in s["rows"]}
-        who = {
-            pos
-            for pos, p in able.items()
-            if any(r["service"].pk in services for r in p["services"])
-        }
-        if who and s.get("slug"):
-            chosen = s["slug"] == skill
-            only = who if chosen else only
-            wanted = services if chosen else wanted
-            skills.append(
-                {k: s[k] for k in ("name", "name_lang", "slug")}
-                | {"count": len(who), "selected": chosen}
-            )
+    skills = _skills(list(able.values()), sections)
+    chosen = next((s for s in skills if s["slug"] == skill), None)
+    only = {p["pos"] for p in chosen["people"]} if chosen else None
+    wanted = chosen["services"] if chosen else ()
     return {
         "people": [
             {
@@ -251,7 +248,7 @@ def page(team, tenant, skill="", *, with_times=True) -> dict:
             if only is None or p["pos"] in only
         ],
         "total": len(rows),
-        "skills": skills if len(skills) > 1 else [],
+        "skills": [{**s, "selected": s is chosen} for s in skills] if len(skills) > 1 else [],
         "all": only is None,
         "bookable": bool(able),
         "week": week_table(list(able.values()), tenant),
@@ -398,6 +395,63 @@ def member(person, shown, tenant, params, *, with_times=True) -> dict:
         person, service, minutes, shown, tenant, calendar and calendar["nearest"]
     )
     return data
+
+
+def visit(data, team, tenant, chosen, tail="") -> dict | None:
+    """Страница записи, когда мастер уже выбран: его услуги на то же время и кто ещё делает эту.
+    `data` — `salon_termin.context`. None — мастера нет или он не из команды: обычный выбор."""
+    if chosen is None:
+        return None
+    prices = _prices(tenant)[0]
+    shown = {p["resource"].pk: p for p in people(team, tenant, prices)}
+    person = shown.get(chosen.pk)
+    if person is None:
+        return None
+    service, when, day = data["service"], data["visit"]["when"], data["visit"]["day"]
+    links = {}
+    if data["visit"]["asked_times"]:
+        for o in today_free._others(service, when, tenant, tail, chosen):
+            links[o["service"].pk] = o
+    services = []
+    for r in person["services"]:
+        pk = r["service"].pk
+        if pk == service.pk or pk in links:
+            own = links.get(pk) or {"href": "", "same": True}
+            services.append({**_on_day(r, day), "href": own["href"], "same": own["same"]})
+    others = [
+        {**shown[p["resource"].pk], "free": _when(p["free"]), "href": p["href"]}
+        for p in data["people"]
+        if p["resource"] and p["free"] and p["resource"].pk in shown and not p["selected"]
+    ]
+    return {
+        "person": person,
+        "services": services if len(services) > 1 else [],
+        "others": sorted(others, key=lambda p: p["free"]["start"]),
+        "anyone": next((p["href"] for p in data["people"] if p["resource"] is None), ""),
+    }
+
+
+def menu(team, tenant) -> dict | None:
+    """Раздел «Team» в панели меню: люди без времени и «Oder nach Wunsch» — раздел прайса и кто
+    его умеет."""
+    prices, sections, _total = _prices(tenant)
+    shown = [p for p in people(team, tenant, prices) if p["services"]]
+    if not shown:
+        return None
+    skills = _skills(shown, sections)
+    return {"people": shown, "skills": skills if len(skills) > 1 else []}
+
+
+def _skills(shown, sections) -> list[dict]:
+    """Разделы прайса, которые можно назвать в адресе, и люди, что их оказывают."""
+    out = []
+    for s in sections:
+        services = {r["service"].pk for r in s["rows"]}
+        who = [p for p in shown if any(r["service"].pk in services for r in p["services"])]
+        if who and s.get("slug"):
+            named = {k: s[k] for k in ("name", "name_lang", "slug")}
+            out.append({**named, "people": who, "count": len(who), "services": services})
+    return out
 
 
 def _on_day(row, day) -> dict:
