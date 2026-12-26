@@ -42995,3 +42995,11 @@ msgstr "Вашу підписку оплачено, але сайт ще вим�
 #. FB-33 стопка 34 — 34-BR, кнопка оплаты: платить негде
 msgid "Die Zahlung lässt sich gerade nicht öffnen. Bitte schreiben Sie uns."
 msgstr "Сторінку оплати зараз не відкрити. Будь ласка, напишіть нам."
+
+#. FB-33 стопка 34 — 34g, быстрая акция: первая отправка не ответила
+msgid "Das Speichern dauert länger als sonst. Bitte prüfen Sie die Liste: Fehlt Ihre Aktion, senden Sie sie bitte noch einmal ab."
+msgstr "Збереження триває довше, ніж зазвичай. Перевірте список: якщо вашої акції там немає, надішліть її ще раз."
+
+#. FB-33 стопка 34 — 34g, сбой импорта
+msgid "Der Import wurde abgebrochen. Ein Teil der Zeilen ist vielleicht schon gespeichert. Bitte prüfen Sie Ihre Liste, bevor Sie die Datei erneut hochladen."
+msgstr "Імпорт перервався. Частину рядків, можливо, вже збережено. Перевірте список, перш ніж завантажувати файл ще раз."

@@ -40,8 +40,9 @@
   <p class="mt-4 text-sm text-amber-800" data-i18n-lagged>{% blocktrans count counter=job.options.i18n_lagged with n=job.options.i18n_lagged trimmed %}Bei {{ n }} Artikel wurde der deutsche Text geändert, die Übersetzungen sind noch die alten.{% plural %}Bei {{ n }} Artikeln wurde der deutsche Text geändert, die Übersetzungen sind noch die alten.{% endblocktrans %}</p>
   {% endif %}
 
-  {% if job.error_summary %}
-  <pre class="mt-4 text-xs text-red-600 whitespace-pre-wrap">{{ job.error_summary }}</pre>
+  {% comment %}34g: код сбоя, а не его текст — подробности в журнале, старые трассировки не показываем.{% endcomment %}
+  {% if job.status == "failed" %}
+  <p class="mt-4 text-sm text-red-700" role="alert" data-import-failed>{% if job.error_summary == "preview_failed" %}{% trans "Die Prüfung ist fehlgeschlagen. Bitte laden Sie die Datei erneut hoch oder wenden Sie sich an den Support." %}{% else %}{% trans "Der Import wurde abgebrochen. Ein Teil der Zeilen ist vielleicht schon gespeichert. Bitte prüfen Sie Ihre Liste, bevor Sie die Datei erneut hochladen." %}{% endif %}</p>
   {% endif %}
   {% if job.status == "completed" %}<div class="mt-6">{% include "imports/_error_rows.html" %}</div>{% endif %}
 </div>

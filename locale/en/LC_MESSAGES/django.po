@@ -42568,3 +42568,11 @@ msgstr "Your subscription is paid, but your website is still switched off. Pleas
 #. FB-33 стопка 34 — 34-BR, кнопка оплаты: платить негде
 msgid "Die Zahlung lässt sich gerade nicht öffnen. Bitte schreiben Sie uns."
 msgstr "The payment page cannot be opened right now. Please write to us."
+
+#. FB-33 стопка 34 — 34g, быстрая акция: первая отправка не ответила
+msgid "Das Speichern dauert länger als sonst. Bitte prüfen Sie die Liste: Fehlt Ihre Aktion, senden Sie sie bitte noch einmal ab."
+msgstr "Saving is taking longer than usual. Please check the list: if your promotion is missing, please submit it again."
+
+#. FB-33 стопка 34 — 34g, сбой импорта
+msgid "Der Import wurde abgebrochen. Ein Teil der Zeilen ist vielleicht schon gespeichert. Bitte prüfen Sie Ihre Liste, bevor Sie die Datei erneut hochladen."
+msgstr "The import was interrupted. Some of the rows may already be saved. Please check your list before you upload the file again."

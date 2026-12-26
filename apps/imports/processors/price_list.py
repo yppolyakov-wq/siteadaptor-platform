@@ -14,7 +14,7 @@ def _row(data: dict):
     return (
         str(data.get("sku") or ""),
         str(data.get("size") or ""),
-        str(data.get("price") or ""),
+        data.get("price"),  # как есть: число Excel однозначно, текст «1.200» — нет (34g)
         str(data.get("action") or ""),
     )
 

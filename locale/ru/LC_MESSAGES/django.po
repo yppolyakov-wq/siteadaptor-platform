@@ -43008,3 +43008,11 @@ msgstr "Ваша подписка оплачена, но сайт ещё отк�
 #. FB-33 стопка 34 — 34-BR, кнопка оплаты: платить негде
 msgid "Die Zahlung lässt sich gerade nicht öffnen. Bitte schreiben Sie uns."
 msgstr "Страницу оплаты сейчас не открыть. Пожалуйста, напишите нам."
+
+#. FB-33 стопка 34 — 34g, быстрая акция: первая отправка не ответила
+msgid "Das Speichern dauert länger als sonst. Bitte prüfen Sie die Liste: Fehlt Ihre Aktion, senden Sie sie bitte noch einmal ab."
+msgstr "Сохранение идёт дольше обычного. Проверьте список: если вашей акции там нет, отправьте её ещё раз."
+
+#. FB-33 стопка 34 — 34g, сбой импорта
+msgid "Der Import wurde abgebrochen. Ein Teil der Zeilen ist vielleicht schon gespeichert. Bitte prüfen Sie Ihre Liste, bevor Sie die Datei erneut hochladen."
+msgstr "Импорт прервался. Часть строк, возможно, уже сохранена. Проверьте список, прежде чем загружать файл ещё раз."

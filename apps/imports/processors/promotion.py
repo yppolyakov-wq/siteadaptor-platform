@@ -1,25 +1,25 @@
 """Процессор импорта акций (promotions.Promotion)."""
 
-from datetime import datetime
-
-from django.utils import timezone
-from django.utils.dateparse import parse_date, parse_datetime
-
 from apps.catalog.models import Product
+from apps.core.money import parse_cell_amount
 from apps.promotions.models import MAX_DISCOUNT_PERCENT, Promotion
 
 from .base import (
     MAX_COUNT,
     MAX_SMALL_COUNT,
     BaseProcessor,
+    amount_errors,
     cell_text,
     count_errors,
+    flag_errors,
     i18n_lags,
     merged_i18n,
+    moment_errors,
     parse_count,
+    parse_flag,
+    parse_moment,
     sent_fields,
 )
-from .product import _parse_bool, _parse_decimal
 
 _COUNTS = {
     "discount_percent": MAX_SMALL_COUNT,
@@ -30,19 +30,7 @@ _COUNTS = {
 }
 
 
-def _parse_dt(value):
-    """ISO либо 'YYYY-MM-DD[ HH:MM]'. Возвращает aware-datetime или None."""
-    if value is None or str(value).strip() == "":
-        return None
-    text = str(value).strip()
-    dt = parse_datetime(text)
-    if dt is None:
-        d = parse_date(text)
-        if d is not None:
-            dt = datetime(d.year, d.month, d.day)
-    if dt is not None and timezone.is_naive(dt):
-        dt = timezone.make_aware(dt)
-    return dt
+_PROMO_TYPES = (Promotion.RESERVATION, Promotion.DISCOUNT)
 
 
 class PromotionProcessor(BaseProcessor):
@@ -58,9 +46,14 @@ class PromotionProcessor(BaseProcessor):
         errors += counts
         if not counts and (parse_count(data.get("discount_percent")) or 0) > MAX_DISCOUNT_PERCENT:
             errors.append(f"discount_percent must be between 0 and {MAX_DISCOUNT_PERCENT}")
-        for key in ("price_override", "compare_at_price"):
-            if data.get(key) not in (None, "") and _parse_decimal(data.get(key)) is None:
-                errors.append(f"{key} is not a valid number")
+        errors += amount_errors(data, "price_override", "compare_at_price")
+        errors += moment_errors(data, "starts_at", "ends_at") + flag_errors(data, "auto_confirm")
+        if cell_text(data.get("promo_type")).lower() not in ("", *_PROMO_TYPES):
+            errors.append("promo_type must be reservation or discount")
+        # 34g: опечатка в артикуле отвязывала товар от акции
+        sku = cell_text(data.get("product_sku"))
+        if sku and not Product.objects.filter(sku=sku).exists():
+            errors.append("product_sku not found")
         return errors
 
     def _existing(self, data, match_field):
@@ -87,15 +80,11 @@ class PromotionProcessor(BaseProcessor):
             description["en"] = str(data["description_en"]).strip()
 
         product = None
-        psku = (str(data["product_sku"]).strip() if data.get("product_sku") else "") or ""
+        psku = cell_text(data.get("product_sku"))
         if psku:
             product = Product.objects.filter(sku=psku).first()
 
-        promo_type = (
-            str(data["promo_type"]).strip().lower() if data.get("promo_type") else ""
-        ) or "reservation"
-        if promo_type not in ("reservation", "discount"):
-            promo_type = "reservation"
+        promo_type = cell_text(data.get("promo_type")).lower() or Promotion.RESERVATION
 
         fields = {
             "title": title,
@@ -103,14 +92,14 @@ class PromotionProcessor(BaseProcessor):
             "product": product,
             "promo_type": promo_type,
             "discount_percent": parse_count(data.get("discount_percent")),
-            "price_override": _parse_decimal(data.get("price_override")),
-            "compare_at_price": _parse_decimal(data.get("compare_at_price")),
+            "price_override": parse_cell_amount(data.get("price_override")),
+            "compare_at_price": parse_cell_amount(data.get("compare_at_price")),
             "available_quantity": parse_count(data.get("available_quantity")),
             "max_per_customer": parse_count(data.get("max_per_customer")) or 1,
             "reservation_ttl_hours": parse_count(data.get("reservation_ttl_hours")) or 24,
-            "auto_confirm": _parse_bool(data.get("auto_confirm"), default=False),
-            "starts_at": _parse_dt(data.get("starts_at")),
-            "ends_at": _parse_dt(data.get("ends_at")),
+            "auto_confirm": parse_flag(data.get("auto_confirm"), default=False),
+            "starts_at": parse_moment(data.get("starts_at")),
+            "ends_at": parse_moment(data.get("ends_at")),
         }
 
         if update_existing:

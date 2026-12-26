@@ -42715,3 +42715,11 @@ msgstr "Aboneliğiniz ödendi, ancak web siteniz hâlâ kapalı. Lütfen bize ya
 #. FB-33 стопка 34 — 34-BR, кнопка оплаты: платить негде
 msgid "Die Zahlung lässt sich gerade nicht öffnen. Bitte schreiben Sie uns."
 msgstr "Ödeme sayfası şu anda açılamıyor. Lütfen bize yazın."
+
+#. FB-33 стопка 34 — 34g, быстрая акция: первая отправка не ответила
+msgid "Das Speichern dauert länger als sonst. Bitte prüfen Sie die Liste: Fehlt Ihre Aktion, senden Sie sie bitte noch einmal ab."
+msgstr "Kaydetme her zamankinden uzun sürüyor. Lütfen listeyi kontrol edin: Kampanyanız listede yoksa lütfen yeniden gönderin."
+
+#. FB-33 стопка 34 — 34g, сбой импорта
+msgid "Der Import wurde abgebrochen. Ein Teil der Zeilen ist vielleicht schon gespeichert. Bitte prüfen Sie Ihre Liste, bevor Sie die Datei erneut hochladen."
+msgstr "İçe aktarma yarıda kesildi. Satırların bir kısmı kaydedilmiş olabilir. Dosyayı yeniden yüklemeden önce lütfen listenizi kontrol edin."

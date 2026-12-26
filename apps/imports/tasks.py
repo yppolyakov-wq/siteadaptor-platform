@@ -6,7 +6,6 @@ schema_context(schema_name). Идемпотентность — через idemp
 """
 
 import logging
-import traceback
 
 from django.db import transaction
 from django_tenants.utils import schema_context
@@ -22,6 +21,11 @@ BATCH_SIZE = 500
 # 34e: пометка записанной строки (не ошибка, статус «ok»): немецкий текст изменён, а перевод
 # прежний. На строке, а не счётчиком в памяти: повтор прерванного импорта разницы уже не видит.
 I18N_LAGGED = "i18n_lagged"
+# 34g: метка сопоставления колонок в `job.options` — по ней превью узнаёт, что его обогнали.
+PREVIEW_MARK = "preview"
+# Коды в `error_summary` — текст по ним даёт шаблон, подробности сбоя — в журнале.
+PREVIEW_FAILED = "preview_failed"
+RUN_FAILED = "run_failed"
 logger = logging.getLogger(__name__)
 
 
@@ -42,17 +46,24 @@ def drop_source_file(job) -> bool:
     return True
 
 
-def _mark_failed(schema_name, job_id, exc):
-    """Пометить job как failed с текстом ошибки (best-effort)."""
+def _mark(job) -> str:
+    return (job.options or {}).get(PREVIEW_MARK, "")
+
+
+def _mark_failed(schema_name, job_id, code, mark=None):
+    """Пометить job как failed кодом причины (best-effort). Вызывать из `except`: трассировка
+    — в журнал, владельцу бизнеса её не показываем. `mark` — превью, которое упало: колонки
+    уже сопоставили заново → задание ведёт новое превью, его не трогаем."""
+    logger.exception("import %s (%s): %s", job_id, schema_name, code)
     try:
-        with schema_context(schema_name):
-            job = ImportJob.objects.filter(id=job_id).first()
-            if job is not None:
+        with schema_context(schema_name), transaction.atomic():
+            job = ImportJob.objects.select_for_update().filter(id=job_id).first()
+            if job is not None and mark in (None, _mark(job)):
                 job.status = "failed"
-                job.error_summary = (str(exc) or repr(exc))[:5000]
+                job.error_summary = code
                 job.save(update_fields=["status", "error_summary", "updated_at"])
     except Exception:  # noqa: BLE001 — не маскируем исходную ошибку падением here
-        pass
+        logger.exception("import %s (%s): not marked as failed", job_id, schema_name)
 
 
 def _count_lagged(job) -> None:
@@ -87,54 +98,52 @@ def _lock_batch(processor, batch, job, **how) -> None:
     lock_for_sale(promo_ids, targets)
 
 
+def _preview_row(processor, job, line_no, raw) -> ImportRow:
+    errors = processor.validate(apply_mapping(raw, job.column_mapping))
+    status = "error" if errors else "ok"
+    return ImportRow(job=job, line_no=line_no, raw=raw, status=status, errors=errors)
+
+
 @idempotent_task()
 def preview_import(dedupe_key=None, schema_name=None, job_id=None):
-    """Dry-run: прогнать все строки через validate() без записи в БД."""
+    """Dry-run: прогнать все строки через validate() без записи в каталог.
+
+    Строки задания подменяются в конце одной транзакцией (34g): превью, которое обогнали
+    новое сопоставление или запуск, не пишет ничего, а два подряд не задваивают строки."""
+    mark = None
     try:
         with schema_context(schema_name):
             job = ImportJob.objects.get(id=job_id)
+            mark = _mark(job)
             processor = get_processor(job.resource_type)
-
-            # перезапуск превью не должен задваивать строки
-            job.rows.all().delete()
-
             delimiter = (job.options or {}).get("delimiter")
-            total = ok = error = 0
-            for line_no, raw in enumerate(
-                read_rows(job.source_file, delimiter_key=delimiter), start=1
-            ):
-                data = apply_mapping(raw, job.column_mapping)
-                errors = processor.validate(data)
-                ImportRow.objects.create(
-                    job=job,
-                    line_no=line_no,
-                    raw=raw,
-                    status="error" if errors else "ok",
-                    errors=errors,
-                )
-                total += 1
-                if errors:
-                    error += 1
-                else:
-                    ok += 1
+            source = read_rows(job.source_file, delimiter_key=delimiter)
+            rows = [_preview_row(processor, job, n, raw) for n, raw in enumerate(source, start=1)]
 
-            job.total_rows = total
-            job.ok_rows = ok
-            job.error_rows = error
-            job.options = {k: v for k, v in (job.options or {}).items() if k != I18N_LAGGED}
-            job.status = "previewed"
-            job.save(
-                update_fields=[
-                    "total_rows",
-                    "ok_rows",
-                    "error_rows",
-                    "options",
-                    "status",
-                    "updated_at",
-                ]
-            )
-    except Exception as exc:  # noqa: BLE001
-        _mark_failed(schema_name, job_id, f"{exc}\n{traceback.format_exc()}")
+            with transaction.atomic():
+                job = ImportJob.objects.select_for_update().get(id=job_id)
+                if _mark(job) != mark or job.status in ("running", "completed"):
+                    logger.info("import %s: preview overtaken, dropped", job_id)
+                    return {"skipped": True, "reason": "overtaken"}
+                job.rows.all().delete()
+                ImportRow.objects.bulk_create(rows, batch_size=BATCH_SIZE)
+                job.total_rows = len(rows)
+                job.error_rows = sum(row.status == "error" for row in rows)
+                job.ok_rows = job.total_rows - job.error_rows
+                job.options = {k: v for k, v in (job.options or {}).items() if k != I18N_LAGGED}
+                job.status = "previewed"
+                job.save(
+                    update_fields=[
+                        "total_rows",
+                        "ok_rows",
+                        "error_rows",
+                        "options",
+                        "status",
+                        "updated_at",
+                    ]
+                )
+    except Exception:  # noqa: BLE001
+        _mark_failed(schema_name, job_id, PREVIEW_FAILED, mark)
         raise
 
 
@@ -143,14 +152,17 @@ def run_import(dedupe_key=None, schema_name=None, job_id=None):
     """Запись валидных строк батчами (транзакция на батч)."""
     try:
         with schema_context(schema_name):
-            job = ImportJob.objects.get(id=job_id)
+            with transaction.atomic():
+                job = ImportJob.objects.select_for_update().get(id=job_id)
+                if job.status == "mapped":  # 34g: колонки сопоставили заново, превью ещё нет
+                    logger.info("import %s: run dropped, no preview yet", job_id)
+                    return {"skipped": True, "reason": "no preview"}
+                job.status = "running"
+                job.processed_rows = 0
+                job.save(update_fields=["status", "processed_rows", "updated_at"])
             processor = get_processor(job.resource_type)
             update_existing = bool(job.options.get("update_existing", False))
             match_field = (job.options or {}).get("match_field") or "sku"
-
-            job.status = "running"
-            job.processed_rows = 0
-            job.save(update_fields=["status", "processed_rows", "updated_at"])
 
             ok_rows = list(job.rows.filter(status="ok").order_by("line_no"))
             for start in range(0, len(ok_rows), BATCH_SIZE):
@@ -195,8 +207,8 @@ def run_import(dedupe_key=None, schema_name=None, job_id=None):
             # загрузку клиента в общем /media/ бессрочно. Статус записан ДО
             # удаления: сбой storage не откатывает состоявшийся импорт.
             drop_source_file(job)
-    except Exception as exc:  # noqa: BLE001
-        _mark_failed(schema_name, job_id, f"{exc}\n{traceback.format_exc()}")
+    except Exception:  # noqa: BLE001
+        _mark_failed(schema_name, job_id, RUN_FAILED)
         raise
 
 

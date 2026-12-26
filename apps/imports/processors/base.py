@@ -4,7 +4,13 @@
 create_or_update() (запись). Реестр по resource_type — в processors/__init__.py.
 """
 
+import datetime as dt
 import re
+
+from django.utils import timezone
+from django.utils.dateparse import parse_datetime
+
+from apps.core.money import parse_cell_amount
 
 # Потолки — столбцы базы: IntegerField и PositiveSmallIntegerField.
 MAX_COUNT = 2_147_483_647
@@ -65,8 +71,98 @@ def count_errors(data: dict, limits: dict) -> list[str]:
     return errors
 
 
+# 34g: языки кабинета; «x» — обычная отметка в таблице. `HAYIR`.lower() даёт «hayir».
+_TRUE = frozenset("1 true yes y ja j wahr on x aktiv active да evet так".split())
+_FALSE = frozenset(
+    "0 false no n nein falsch off inaktiv inactive нет hayır hayir ні".split()  # i18n: ввод
+)
+_GERMAN_MOMENT = re.compile(
+    r"([0-9]{1,2})\.([0-9]{1,2})\.([0-9]{4}|[0-9]{2})"
+    r"(?:,? +([0-9]{1,2}):([0-9]{2})(?::([0-9]{2}))?(?: Uhr)?)?"
+)
+_FIRST_YEAR = 1900
+
+
+def parse_flag(value, *, default: bool) -> bool:
+    """FB-33 34g: да/нет ячейки. Пусто → `default`; непонятное («nö») — ValueError."""
+    if isinstance(value, float) and value.is_integer():
+        value = int(value)  # Excel: 1.0
+    text = "" if value is None else str(value).strip().lower()
+    if not text:
+        return default
+    if text in _TRUE:
+        return True
+    if text in _FALSE:
+        return False
+    raise ValueError("not a yes or no")
+
+
+def parse_moment(value) -> dt.datetime | None:
+    """FB-33 34g: дата ячейки, при желании со временем; без пояса — время бизнеса. Пусто → None.
+
+    ISO (так же выглядит дата Excel) и «31.12.2026 18:00». «03/04/2026» — ValueError: это
+    3 апреля или 4 марта; раньше непонятная дата делала акцию бессрочной."""
+    text = "" if value is None else str(value).strip()
+    if not text:
+        return None
+    german = _GERMAN_MOMENT.fullmatch(text)
+    if german:
+        day, month, year, *clock = (int(part or 0) for part in german.groups())
+        moment = dt.datetime(year if year > 99 else 2000 + year, month, day, *clock)
+    else:
+        moment = parse_datetime(text)
+    if moment is None or moment.year < _FIRST_YEAR:
+        raise ValueError("not a date")
+    try:
+        if timezone.is_naive(moment):
+            moment = timezone.make_aware(moment)
+        moment.astimezone(dt.UTC)
+        timezone.localtime(moment)
+    except OverflowError as exc:  # край календаря
+        raise ValueError("not a date") from exc
+    return moment
+
+
+def cell_errors(data: dict, fields: tuple, parse, problem: str) -> list[str]:
+    """34g: ошибки колонок `fields`, которые `parse` не понял."""
+    errors = []
+    for key in fields:
+        try:
+            parse(data.get(key))
+        except ValueError:
+            errors.append(f"{key} {problem}")
+    return errors
+
+
+def amount_errors(data: dict, *fields: str, **limits) -> list[str]:
+    return cell_errors(
+        data, fields, lambda raw: parse_cell_amount(raw, **limits), "is not a valid number"
+    )
+
+
+def flag_errors(data: dict, *fields: str) -> list[str]:
+    return cell_errors(
+        data, fields, lambda raw: parse_flag(raw, default=False), "must be yes or no"
+    )
+
+
+def moment_errors(data: dict, *fields: str) -> list[str]:
+    return cell_errors(data, fields, parse_moment, "is not a valid date")
+
+
+def length_errors(data: dict, limits: dict) -> list[str]:
+    """34g: текст длиннее столбца; `limits` — поле → столбец. Раньше такая ячейка роняла пачку."""
+    return [
+        f"{key} is too long (max. {maximum})"
+        for key, maximum in limits.items()
+        if len(cell_text(data.get(key))) > maximum
+    ]
+
+
 def cell_text(value) -> str:
     """Текст ячейки: артикул 4711 или размер 38 приходят из Excel числом. Пусто и 0 → ''."""
+    if isinstance(value, float) and value.is_integer():
+        value = int(value)  # 34g: 4006381333931.0
     return str(value).strip() if value else ""
 
 

@@ -750,7 +750,14 @@ def promotion_quick(request):
         if tg_draft is None:
             sent = telegram_promo.claim_submit(schema, submit)
             if sent == "busy":
-                messages.info(request, _("Wird gerade gespeichert …"))
+                # 34g: первая отправка могла и упасть — судить человеку по списку
+                messages.info(
+                    request,
+                    _(
+                        "Das Speichern dauert länger als sonst. Bitte prüfen Sie die Liste: "
+                        "Fehlt Ihre Aktion, senden Sie sie bitte noch einmal ab."
+                    ),
+                )
                 return redirect("promotions:promotion-list")
             if sent and sent != "mine":
                 return redirect("promotions:promotion-quick-done", pk=sent)

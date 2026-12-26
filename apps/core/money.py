@@ -88,6 +88,55 @@ def parse_amount(raw, *, max_value=MAX_FORM_AMOUNT, allow_negative=False) -> Dec
     return value
 
 
+# --- 34g: сумма из ячейки файла (импорт, прайс-лист) ---------------------------------------
+
+MAX_COLUMN_AMOUNT = Decimal("99999999.99")  # столбцы цен — numeric(10, 2)
+_CELL_CURRENCY = re.compile(r"^(?:€|EUR) ?| ?(?:€|EUR)$")
+# «1.200»: тысяча двести или один и двадцать. «0,500» и «1234.567» — только дробь.
+_CELL_UNCLEAR = re.compile(r"[1-9][0-9]{0,2}[.,][0-9]{3}")
+_CELL_SPACED = re.compile(r"[0-9]{1,3}(?: [0-9]{3})+(?:[.,][0-9]+)?")
+_CELL_ENGLISH = re.compile(r"[0-9]{1,3}(?:,[0-9]{3})+\.[0-9]+|[0-9]{1,3}(?:,[0-9]{3}){2,}")
+_CELL_MAX_LENGTH = 40
+
+
+def parse_cell_amount(
+    raw, *, places: int = 2, max_value: Decimal = MAX_COLUMN_AMOUNT
+) -> Decimal | None:
+    """FB-33 34g: сумма ячейки CSV или Excel, округлённая до столбца. Пусто → None.
+
+    Файл приходит из чужих программ: сверх `parse_money` понятны «1,200.00», «12,5000»,
+    «12,50 EUR», а число Excel — всегда число (формула 11,7691 → 11,77). Неясное («1.200»,
+    «1 2»), отрицательное, не число и больше столбца — ValueError: строка идёт в ошибки."""
+    if raw is None:
+        return None
+    if isinstance(raw, bool):
+        raise ValueError(raw)
+    if isinstance(raw, float):
+        value = Decimal(repr(raw))
+    else:
+        text = re.sub(r"[ \u00a0\u202f]", " ", str(raw)).strip()
+        if not text:
+            return None
+        text = _CELL_CURRENCY.sub("", text, count=1).removeprefix("+")
+        if len(text) > _CELL_MAX_LENGTH or not text.isascii() or _CELL_UNCLEAR.fullmatch(text):
+            raise ValueError(raw)
+        if _CELL_SPACED.fullmatch(text):
+            text = text.replace(" ", "")
+        elif _CELL_ENGLISH.fullmatch(text):
+            text = text.replace(",", "")
+        if " " in text:
+            raise ValueError(raw)
+        if text[:1] in (".", ","):
+            text = f"0{text}"
+        value = parse_money(text)
+    if value is None or not value.is_finite() or value < 0 or value > max_value:
+        raise ValueError(raw)
+    amount = value.quantize(Decimal(1).scaleb(-places), rounding=ROUND_HALF_UP)
+    if amount > max_value or (value and not amount):  # «0,004» стало бы бесплатным
+        raise ValueError(raw)
+    return amount
+
+
 def to_cents(value: Decimal) -> int:
     """Сумма с ≤ 2 знаками → центы (без округления: знаки уже проверены)."""
     return int((value * 100).to_integral_value())

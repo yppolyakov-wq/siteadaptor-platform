@@ -5,13 +5,14 @@
 tenant-контекста.
 """
 
+import secrets
 import uuid
 from pathlib import Path
 
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.db import connection
+from django.db import connection, transaction
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.translation import gettext_lazy as _
 
@@ -21,7 +22,9 @@ from apps.core.roles import is_owner
 from .forms import ImportUploadForm
 from .models import ImportJob
 from .tabular import read_headers
-from .tasks import preview_import, run_import
+from .tasks import PREVIEW_MARK, preview_import, run_import
+
+STARTED = ("running", "completed")  # колонки больше не сопоставляют, превью не ждут
 
 # логические поля товара для маппинга колонок
 PRODUCT_FIELDS = [
@@ -215,20 +218,29 @@ def import_map(request, pk):
             logical = request.POST.get(f"map__{header}", "").strip()
             if logical:
                 mapping[header] = logical
-        job.column_mapping = mapping
         default_match = RESOURCE_DEFAULT_MATCH.get(job.resource_type, "sku")
-        job.options = {
-            **(job.options or {}),
-            "delimiter": delimiter,
-            "update_existing": bool(request.POST.get("update_existing"))
-            or job.resource_type == "price_list",
-            "match_field": request.POST.get("match_field") or default_match,
-        }
-        job.status = "mapped"
-        job.save(update_fields=["column_mapping", "options", "status", "updated_at"])
+        # 34g: своя метка у каждого сопоставления — повторное превью не «дубль» первого.
+        mark = secrets.token_hex(8)
+        with transaction.atomic():
+            job = get_object_or_404(ImportJob.objects.select_for_update(), pk=pk)
+            if job.status in STARTED:  # импорт уже пишет строки по прежнему сопоставлению
+                return redirect("imports:status", pk=job.pk)
+            job.column_mapping = mapping
+            job.options = {
+                **(job.options or {}),
+                "delimiter": delimiter,
+                "update_existing": bool(request.POST.get("update_existing"))
+                or job.resource_type == "price_list",
+                "match_field": request.POST.get("match_field") or default_match,
+                PREVIEW_MARK: mark,
+            }
+            job.status = "mapped"
+            job.error_summary = ""
+            job.total_rows = job.ok_rows = job.error_rows = job.processed_rows = 0
+            job.save()
 
         preview_import.delay(
-            dedupe_key=f"preview:{job.id}",
+            dedupe_key=f"preview:{job.id}:{mark}",
             schema_name=connection.schema_name,
             job_id=str(job.id),
         )
@@ -256,15 +268,18 @@ def import_map(request, pk):
 def import_preview(request, pk):
     job = get_object_or_404(ImportJob, pk=pk)
 
-    if request.method == "POST":
+    if request.method == "POST" and job.status == "previewed":
         run_import.delay(
-            dedupe_key=f"run:{job.id}",
+            # метка — и здесь: запуск, пропущенный из-за нового превью, не съест следующий
+            dedupe_key=f"run:{job.id}:{(job.options or {}).get(PREVIEW_MARK, '')}",
             schema_name=connection.schema_name,
             job_id=str(job.id),
         )
         return redirect("imports:status", pk=job.pk)
 
-    if job.status in ("running", "completed"):  # 34-CR: иначе страница вечно ждала бы превью
+    if request.method == "POST" and job.status not in STARTED:
+        return redirect("imports:preview", pk=job.pk)  # старая вкладка: превью ещё нет
+    if job.status in STARTED:  # 34-CR: иначе страница вечно ждала бы превью
         return redirect("imports:status", pk=job.pk)
     return render(request, "imports/import_preview.html", {"job": job, "nav": "imports"})
 
