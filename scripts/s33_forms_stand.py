@@ -1042,6 +1042,8 @@ SCENARIOS = {
     "7": ("s7_import",),
     "8": ("s8_repeat", "s8_offline", "s8_nojs"),
 }
+#: полный обход — без «5t»: это повтор шага из «5», он нашёл бы его же акцию
+FULL = [num for num in SCENARIOS if num != "5t"]
 #: ru — тексты отказов и кнопки быстрой акции
 RU = ("1", "3", "4", "8")
 
@@ -1076,4 +1078,4 @@ if __name__ == "__main__":
     else:
         args = [a for a in sys.argv[1:] if not a.startswith("--")]
         langs = [a.removeprefix("--lang=") for a in sys.argv[1:] if a.startswith("--lang=")]
-        run(args[0] if args else "/tmp/s33", args[1:] or list(SCENARIOS), langs or sl.LANGS)
+        run(args[0] if args else "/tmp/s33", args[1:] or FULL, langs or sl.LANGS)
