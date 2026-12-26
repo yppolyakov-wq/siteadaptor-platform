@@ -3039,6 +3039,141 @@ a.st-time:hover, a.st-pill:hover, a.st-chip:hover { box-shadow: inset 0 0 0 2px 
   .st-day-times { grid-template-columns: minmax(0, 1fr); }
 }
 
+/* ============================================================
+   FB-34.50.10: устройство «Auszeit» салона (templates/storefront/salon_auszeit/). Кружок — час, закрашен по
+   длительности; ширина карточки в списке — тоже длительность (1, 2 и 3 четверти ряда).
+   ============================================================ */
+[data-sf-layout="salon_auszeit"] {
+  --sp-ink: #0c3442;
+  --sp-muted: #456069;
+  --sp-soft: #e4f6f7;
+  --sp-pick: #ade3e8;
+  --sp-paper: #fff;
+  --sp-link: var(--accent-text, #0a5670);
+  --sa-gift: #fff0e8;
+}
+.dark [data-sf-layout="salon_auszeit"] {
+  --sp-ink: #e4f6f7;
+  --sp-muted: #a5c0c8;
+  --sp-soft: #12303a;
+  --sp-pick: #17495a;
+  --sp-paper: #1f2937;
+  --sp-link: color-mix(in srgb, var(--accent, #0a5670) 35%, #fff);
+  --sa-gift: #3a2a24;
+}
+[data-sf-layout="salon_auszeit"] :is(.sp-chip, .sp-soft-button, .sp-button) { border-radius: 999px; }
+[data-sf-layout="salon_auszeit"] :is(.sp-place-photo, .sp-card, .sp-visit) { border-radius: 40px; }
+.sa-start { container-type: inline-size; margin-bottom: 4.5rem; padding: 1.25rem; border-radius: 40px; background: var(--sp-pick); color: var(--sp-ink); }
+.sa-head { min-width: 0; }
+.sa-for { display: inline-flex; flex-wrap: wrap; gap: 4px; max-width: 100%; margin-bottom: 1.5rem; padding: 5px; border-radius: 34px; background: var(--sp-paper); }
+.sa-for > * { display: inline-flex; align-items: center; min-height: 48px; padding: .375rem 1.375rem; border-radius: 28px; color: var(--sp-ink); font-weight: 600; }
+.sa-for > [aria-current] { background: var(--accent, #0a5670); color: var(--accent-ink, #fff); }
+.sa-for a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.sa-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(5.75rem, 1fr)); gap: 8px; max-width: 40rem; margin-top: 1.75rem; }
+.sa-step { display: flex; flex-direction: column; justify-content: space-between; gap: .375rem; height: 100%; min-height: 7.25rem; padding: .875rem; border-radius: 26px; background: var(--sp-paper); color: var(--sp-ink); line-height: 1.25; }
+.sa-step strong { font-family: var(--font-head); font-size: 1.75rem; line-height: 1.05; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.sa-step small { font-size: .875rem; }
+.sa-step:hover { box-shadow: inset 0 0 0 2px var(--sp-link); }
+.sa-step[aria-current] { background: var(--accent, #0a5670); color: var(--accent-ink, #fff); }
+.sa-dots { display: inline-flex; gap: 5px; }
+.sa-dots i { width: 1.25rem; height: 1.25rem; border-radius: 50%; border: 1px solid currentColor; background: conic-gradient(currentColor var(--p), transparent 0); }
+.sa-clock { position: relative; width: min(100%, 26rem); aspect-ratio: 1; margin: 1.75rem auto 0; }
+.sa-clock svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); fill: none; stroke: var(--sp-link); stroke-linecap: round; }
+.sa-clock img { position: absolute; inset: 9%; width: 82%; height: 82%; border-radius: 50%; object-fit: cover; }
+.sa-bar .sp-button { flex: 1; justify-content: center; }
+.sa-bar { display: flex; gap: 10px; }
+.sa-gift-button { background: #ffcdb5; color: #0c3442; }
+.sa-fits { scroll-margin-top: 7rem; }
+.sa-min { display: inline-flex; align-items: center; gap: .5rem; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sa-min .sa-dots { color: var(--sp-link); }
+.sa-card { position: relative; display: flex; flex-direction: column; overflow: hidden; border-radius: 34px; background: var(--sp-soft); color: var(--sp-ink); }
+.sa-card.sa-lang { background: var(--sp-pick); }
+.sa-photo { width: 100%; aspect-ratio: 1.45; object-fit: cover; filter: brightness(.96); } /* белый фон снимка виден на белой странице */
+.sa-text { display: flex; flex: 1; flex-direction: column; align-items: flex-start; gap: .5rem; min-width: 0; padding: 1.25rem 1.375rem 1.375rem; }
+.sa-card h3 { max-width: 100%; font-size: 1.5rem; font-weight: 700; line-height: 1.2; letter-spacing: -.02em; overflow-wrap: anywhere; hyphens: auto; }
+.sa-card h3 a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.sa-lang h3 { font-size: 1.875rem; }
+.sa-about { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; max-width: 34rem; }
+.sa-end { width: 100%; margin-top: auto; padding-top: .75rem; }
+.sa-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem .75rem; }
+.sa-price { font-family: var(--font-head); font-size: 1.625rem; font-weight: 700; letter-spacing: -.02em; }
+.sa-price small { font-family: var(--font-body, inherit); font-size: .875rem; font-weight: 400; letter-spacing: 0; }
+.sa-chip { display: inline-flex; align-items: center; gap: .375rem; min-height: 48px; padding: .375rem 1.125rem; border-radius: 999px; background: var(--sp-paper); color: var(--sp-ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+.sa-chip small { font-weight: 400; }
+.sa-chip:hover { box-shadow: inset 0 0 0 2px var(--sp-link); }
+.sa-main, .sa-rest, .sa-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.sa-rest { margin-top: 14px; }
+.sa-side { min-width: 0; padding: 1.375rem; border-radius: 34px; background: var(--sp-soft); color: var(--sp-ink); }
+.sa-side-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .25rem 1rem; margin-bottom: .75rem; }
+.sa-side-head h3 { font-size: 1.5rem; font-weight: 700; letter-spacing: -.02em; }
+.sa-row { display: flex; align-items: center; gap: .875rem; min-height: 64px; padding-block: .375rem; color: var(--sp-ink); }
+.sa-row img { flex: none; width: 56px; height: 56px; border-radius: 50%; object-fit: cover; }
+.sa-row strong { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; hyphens: auto; }
+.sa-row:hover strong { text-decoration: underline; text-underline-offset: 4px; }
+.sa-row-price { font-weight: 600; text-align: end; }
+.sa-row-price small { font-weight: 400; }
+.sa-gift { display: grid; gap: 2rem; padding: 1.75rem 1.375rem; border-radius: 40px; background: var(--sa-gift); color: var(--sp-ink); }
+.sa-gift .sp-button { margin-top: 1.25rem; }
+.sa-voucher { display: grid; gap: .75rem; align-content: space-between; width: min(100%, 24rem); min-height: 13rem; padding: 1.75rem; border-radius: 34px; background: #ffcdb5; color: #0c3442; }
+.sa-voucher strong { font-family: var(--font-head); font-size: 2rem; line-height: 1.1; letter-spacing: -.03em; }
+.sa-voucher .sa-dots { color: #0a5670; }
+.sa-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; margin-block: 1.25rem 1.5rem; }
+.sa-tools .sa-for { margin: 0; background: var(--sp-soft); }
+.sa-filter { display: flex; flex-wrap: wrap; gap: 8px; }
+.sa-filter a { display: inline-flex; align-items: center; min-height: 48px; padding: .375rem 1.125rem; border-radius: 999px; background: var(--sp-soft); color: var(--sp-ink); font-weight: 600; }
+.sa-filter a:hover { box-shadow: inset 0 0 0 2px var(--sp-link); }
+.sa-filter a[aria-current] { background: var(--accent, #0a5670); color: var(--accent-ink, #fff); }
+.sa-filter a[aria-current] .sa-dots { color: inherit; }
+.sa-ask ul { display: grid; gap: 1.5rem; }
+.sa-ask h3 { font-size: 1.25rem; font-weight: 700; }
+:is(.sa-start, .sa-fits, .sa-card, .sa-gift, .sa-tools, .sa-ask) a:focus-visible { outline: 3px solid var(--sp-link); outline-offset: 2px; }
+/* телефон: короткая процедура — низкая карточка, фото сбоку */
+.sa-grid .sa-kurz:not(.sa-plain) { flex-direction: row; }
+.sa-grid .sa-kurz .sa-photo { width: 32%; aspect-ratio: auto; }
+.sa-grid .sa-lang .sa-photo { aspect-ratio: 1.1; }
+@container (min-width: 620px) {
+  .sa-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sa-grid :is(.sa-mittel, .sa-lang) { grid-column: 1 / -1; }
+  .sa-grid :is(.sa-mittel, .sa-lang):not(.sa-plain) { flex-direction: row; }
+  .sa-grid :is(.sa-mittel, .sa-lang) .sa-photo { width: 50%; aspect-ratio: auto; min-height: 20rem; }
+}
+@container (min-width: 1000px) {
+  .sa-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; }
+  .sa-grid .sa-card { min-height: 25rem; border-radius: 40px; }
+  .sa-grid .sa-kurz:not(.sa-plain) { flex-direction: column; }
+  .sa-grid .sa-kurz .sa-photo { width: 100%; height: 13rem; }
+  .sa-grid .sa-mittel { grid-column: span 2; }
+  .sa-grid .sa-lang { grid-column: span 3; }
+  .sa-grid .sa-mittel .sa-photo { width: 46%; }
+  .sa-grid .sa-lang .sa-photo { width: 58%; }
+  .sa-grid .sa-lang h3 { font-size: 2.5rem; }
+}
+@media (min-width: 900px) {
+  .sa-start { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 34rem); gap: 2.5rem; align-items: center; padding: 2.75rem 2.75rem 2.75rem 4rem; border-radius: 56px; }
+  .sa-start:not(:has(.sa-clock)) { grid-template-columns: minmax(0, 1fr); }
+  .sa-clock { width: 100%; margin: 0; }
+  .sa-step { min-height: 8.25rem; padding: 1.125rem 1.25rem; border-radius: 32px; }
+  .sa-main, .sa-rest { gap: 22px; }
+  .sa-rest { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 22px; }
+  .sa-rest > :only-child { grid-column: 1 / -1; }
+  .sa-side { padding: 2rem 2.125rem; border-radius: 40px; }
+  .sa-main .sa-card { border-radius: 40px; }
+  .sa-main-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sa-main-3 { grid-template-columns: minmax(0, 7fr) minmax(0, 10fr); grid-template-rows: 1fr 1fr; }
+  .sa-main-3 > :first-child { grid-row: 1 / 3; }
+  .sa-main-3 > :first-child .sa-photo { flex: 1; aspect-ratio: auto; min-height: 20rem; height: 20rem; }
+  .sa-main-3 > :first-child .sa-text { flex: none; }
+  .sa-main-3 > :not(:first-child, .sa-plain), .sa-main-1 > :not(.sa-plain) { flex-direction: row; }
+  .sa-main-3 > :not(:first-child) .sa-photo, .sa-main-1 .sa-photo { width: 48%; aspect-ratio: auto; min-height: 18rem; }
+  .sa-gift { grid-template-columns: minmax(0, 1fr) auto; align-items: center; padding: 4rem; border-radius: 56px; }
+  .sa-voucher { width: 24rem; }
+}
+@media (forced-colors: active) {
+  .sa-dots i { forced-color-adjust: none; color: CanvasText; }
+  :is(.sa-step, .sa-chip, .sa-filter a, .sa-for > *, .sa-card, .sa-side) { border: 1px solid ButtonText; }
+  :is(.sa-step, .sa-filter a, .sa-for > *)[aria-current] { outline: 3px solid Highlight; outline-offset: -3px; }
+}
+
 /* M21.10: разметка страниц сайта и правовых текстов (редактор «Seiten»). Только классы
    белого списка richtext.PAGE_CLASS_SOURCE; без position/vw — пользовательский HTML не
    выходит за свою колонку. На узком экране фото не обтекается (float снят). */

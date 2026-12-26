@@ -42792,3 +42792,83 @@ msgstr "Your appointment with"
 #, python-format
 msgid "Zu %(name)s wechseln"
 msgstr "Switch to %(name)s"
+
+msgid "Auszeit"
+msgstr "Time out"
+
+msgid "Weiß und Aqua mit weichen Formen, Geschenke in Pfirsich."
+msgstr "White and aqua with soft shapes, gifts in peach."
+
+msgid "Zeit → Behandlung → Team → Anfahrt"
+msgstr "Time → treatment → team → directions"
+
+msgid "Der Gast sagt, wie viel Zeit er hat, und sieht, was hineinpasst."
+msgstr "Guests say how much time they have and see what fits."
+
+msgid "Für mich"
+msgstr "For me"
+
+msgid "Zum Verschenken"
+msgstr "As a gift"
+
+msgid "Zeit nur für Sie"
+msgstr "Time just for you"
+
+msgid "Wie viel Zeit haben Sie? Wir zeigen Ihnen, was hineinpasst."
+msgstr "How much time do you have? We will show you what fits."
+
+msgid "Wie viel Zeit haben Sie?"
+msgstr "How much time do you have?"
+
+#, python-format
+msgid "Das passt in %(a)s bis %(b)s Minuten"
+msgstr "What fits into %(a)s to %(b)s minutes"
+
+#, python-format
+msgid "Das passt in %(n)s Minuten"
+msgstr "What fits into %(n)s minutes"
+
+msgid "Das passt in eine Stunde"
+msgstr "What fits into an hour"
+
+msgid "Weniger Zeit?"
+msgstr "Less time?"
+
+msgid "Lieber länger?"
+msgstr "Rather longer?"
+
+msgid "Zeit kann man verschenken"
+msgstr "You can give time as a gift"
+
+msgid "Sie wählen den Betrag und schreiben den Gruß. Der Gutschein kommt per E-Mail zu Ihnen."
+msgstr "You choose the amount and write the message. The voucher comes to you by email."
+
+msgid "Gutschein gestalten"
+msgstr "Create a voucher"
+
+msgid "Zeit für dich"
+msgstr "Time for you"
+
+msgid "Je größer die Karte, desto länger dauert die Behandlung."
+msgstr "The bigger the card, the longer the treatment."
+
+msgid "Nach Dauer"
+msgstr "By duration"
+
+msgid "Behandlungen"
+msgstr "Treatments"
+
+msgid "Verschenken"
+msgstr "Give as a gift"
+
+#, python-format
+msgid "%(n)s Behandlung ansehen"
+msgid_plural "Alle %(n)s Behandlungen"
+msgstr[0] "See %(n)s treatment"
+msgstr[1] "All %(n)s treatments"
+
+#, python-format
+msgid "%(n)s weitere Behandlung"
+msgid_plural "%(n)s weitere Behandlungen"
+msgstr[0] "%(n)s more treatment"
+msgstr[1] "%(n)s more treatments"

@@ -1,0 +1,12 @@
+{% load i18n siteui seo %}{% comment %}FB-34.50.10: первый экран «Auszeit» — сколько у гостя времени. Выбор — ссылка на ту же страницу
+(`?zeit=`), без JS работает так же.{% endcomment %}{% gift_link_active as gift %}
+<section class="sa-start sp-home" data-hero-split>
+  <div class="sa-head">
+    {% if gift %}{% include "storefront/salon_auszeit/_wahl.html" %}{% endif %}
+    <h1 class="sp-title"{% if not lead.from_banner %} data-edit="hero_title"{% endif %}>{% if lead.title %}{{ lead.title }}{% else %}{% trans "Zeit nur für Sie" %}{% endif %}</h1>
+    <p class="sp-intro"{% if not lead.from_banner and lead.text and "hero" not in sample_wrapped %} data-edit="hero_text"{% endif %}>{% if lead.text %}{{ lead.text }}{% else %}{% trans "Wie viel Zeit haben Sie? Wir zeigen Ihnen, was hineinpasst." %}{% endif %}</p>
+    {% if sa.steps|length > 1 %}<ul role="list" class="sa-steps" aria-label="{% trans "Wie viel Zeit haben Sie?" %}">{% for r in sa.steps %}<li><a href="?zeit={{ r.key }}{{ sa.tail }}#sa-passt" rel="nofollow" class="sa-step"{% if r.selected %} aria-current="true"{% endif %}><span class="sa-dots" aria-hidden="true">{% for c in r.circles %}<i style="--p: {{ c }}%"></i>{% endfor %}</span><span><strong>{{ r.minutes }}{% if r.minutes_to %}–{{ r.minutes_to }}{% endif %}</strong> {% trans "Min." %}</span>{% if r.price is not None %}<small>{% if r.from %}{% trans "from" %} {% endif %}{{ r.price|floatformat:"-2" }} €</small>{% endif %}</a></li>{% endfor %}</ul>{% endif %}
+  </div>
+  {% firstof lead.image sa.photo as photo %}{% if photo %}<div class="sa-clock"><svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="95" pathLength="60" stroke-width="5.5" stroke-dasharray="0 1"/><circle cx="100" cy="100" r="95" pathLength="12" stroke-width="8" stroke-dasharray="0 1"/></svg><img src="{{ photo }}" alt="" width="520" height="520" fetchpriority="high"></div>{% endif %}
+</section>
+<div class="sp-home-bar"><div class="sp-bar sa-bar" data-buybar><a href="{% url 'storefront-termin' %}{% if sa.tail %}?{{ sa.tail|slice:"1:" }}{% endif %}" class="sp-button">{% trans "Termin" %}</a>{% if gift %}<a href="{% url 'storefront-gutschein' %}" class="sp-button sa-gift-button">{% trans "Verschenken" %}</a>{% endif %}</div></div>

@@ -1,0 +1,16 @@
+{% extends "storefront/salon_preise/preise.html" %}
+{% load i18n seo %}
+{% comment %}FB-34.50.10: услуги «Auszeit» — ширина карточки и есть длительность, отбор по времени. Шапка, отбор из адреса,
+абонементы и свои блоки — от прайса «Preisliste».{% endcomment %}
+{% block services_h1 %}{% trans "Wie viel Zeit haben Sie?" %}{% endblock %}
+{% block services_intro %}{% trans "Je größer die Karte, desto länger dauert die Behandlung." %}{% endblock %}
+{% block listing_facets %}{{ block.super }}{% if not embed %}{% gift_link_active as gift %}{% endif %}
+{% if zeit.filters or gift %}<div class="sa-tools">{% if zeit.filters %}<ul role="list" class="sa-filter" aria-label="{% trans "Nach Dauer" %}"><li><a href="{{ zeit.all }}"{% if not zeit.chosen %} aria-current="true"{% endif %}>{% trans "Alle" %}</a></li>{% for r in zeit.filters %}<li><a href="{{ r.href }}" rel="nofollow"{% if r.selected %} aria-current="true"{% endif %}>{% include "storefront/salon_auszeit/_minuten.html" %}</a></li>{% endfor %}</ul>{% endif %}{% if gift %}{% include "storefront/salon_auszeit/_wahl.html" %}{% endif %}</div>{% endif %}
+{% endblock %}
+{% block listing_grid %}
+<div class="sp-box" data-sf-section="services">
+  {% if zeit.cards %}<h2 class="sr-only">{% trans "Behandlungen" %}</h2><ul role="list" class="sa-grid">{% for r in zeit.cards %}{% include "storefront/salon_auszeit/_karte.html" %}{% endfor %}</ul>{% endif %}
+  {% if zeit.requests %}<section class="sp-block sa-ask" aria-labelledby="sa-anfrage"><h2 class="sp-h2" id="sa-anfrage">{% trans "Auf Anfrage" %}</h2>
+    <ul role="list">{% for r in zeit.requests %}<li><h3{% if r.name_lang %} lang="{{ r.name_lang }}"{% endif %}>{{ r.name }}</h3>{% if r.text %}<p class="sa-about"{% if r.text_lang %} lang="{{ r.text_lang }}"{% endif %}>{{ r.text }}</p>{% endif %}<a href="{% url 'storefront-anfrage' %}?betreff={{ r.name|urlencode }}"{% if embed %} target="_top" rel="noopener"{% endif %} class="sp-remove">{% trans "Request a quote" %}<span class="sr-only">: {{ r.name }}</span></a></li>{% endfor %}</ul></section>{% endif %}
+</div>
+{% endblock %}

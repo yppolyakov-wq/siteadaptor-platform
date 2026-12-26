@@ -480,7 +480,8 @@ def termin_index(request):
         if as_price_list:
             from . import price_menu, salon_start
 
-            by_time = layout == "salon_heute"  # FB-34.50.7: услуги по минутам, выбора на месте нет
+            # FB-34.50.7, .10: услуги по минутам — выбора на месте нет
+            by_time = layout in ("salon_heute", "salon_auszeit")
             part = request.GET.get("box") == "1" and not by_time
             if part and request.GET.get("start") == "1":  # кусок главной (FB-34.50.3)
                 data = salon_start.context(request, tail=_flow_qs(request, embed))
@@ -508,17 +509,29 @@ def termin_index(request):
                 default_order=not sort,
                 with_times=with_times,
             )
-            if by_time:
+            page_name = f"storefront/salon_preise/{name}.html"
+            if layout == "salon_auszeit":
+                from . import salon_time
+
+                page_name = "storefront/salon_auszeit/leistungen.html"
+                prices["zeit"] = salon_time.page(
+                    prices["price_sections"],
+                    request.tenant,
+                    params,
+                    tail=tail,
+                    with_times=with_times,
+                )
+            elif by_time:
                 from . import today_free
+
+                page_name = "storefront/salon_heute/leistungen.html"
 
                 prices["minuten"] = today_free.by_minutes(
                     prices["price_sections"], request.tenant, tail=tail, with_times=with_times
                 )
             return _render_embed(
                 request,
-                "storefront/salon_heute/leistungen.html"
-                if by_time
-                else f"storefront/salon_preise/{name}.html",
+                page_name,
                 {
                     **prices,
                     "has_pass_plans": has_pass_plans,
@@ -1735,7 +1748,7 @@ def wer_frei(request):
     from apps.core import page_settings
     from apps.tenants import siteconfig, sitetemplates
 
-    from . import salon_start, salon_team, today_free
+    from . import salon_start, salon_team, salon_time, today_free
 
     _require_booking_active(request)
     if ratelimit.hit("wer_frei", ratelimit.client_net(request), limit=60, window=60):
@@ -1751,6 +1764,9 @@ def wer_frei(request):
     board = None
     if sitetemplates.layout_of(shown) == "salon_team":
         board = salon_team.fresh(site.get("team"), request.tenant, with_times=allowed)
+    cards = []
+    if sitetemplates.layout_of(shown) == "salon_auszeit":
+        cards = salon_time.fresh(request.tenant, with_times=allowed)
     if allowed and sitetemplates.layout_of(shown) == "salon_heute" and today_free.on_home(shown):
         menu_board = today_free.board(request.tenant, QueryDict())
     today = timezone.localdate()
@@ -1761,6 +1777,7 @@ def wer_frei(request):
             "people": people,
             "menu_board": menu_board,
             "st": board,
+            "zeit_cards": cards,
             "fresh": allowed,
             "today": today,
             "tomorrow": today + timedelta(days=1),

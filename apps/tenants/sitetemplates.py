@@ -641,6 +641,26 @@ LOOK_FAMILIES = [
         "highlight": "#d3eadf",
         "theme": "",
     },
+    # FB-34.50 (владелец, 2026-12-25): салон «Auszeit» — белый и аква, подарок — персиковый.
+    {
+        "key": "salon_auszeit",
+        "label": _("Auszeit"),
+        "description_de": _("Weiß und Aqua mit weichen Formen, Geschenke in Pfirsich."),
+        "font": "quicksand",
+        "typography": {"weight_head": 700, "line_height": 1.5},
+        "site_defaults": {
+            "card_radius": 40,
+            "card_shadow": False,
+            "card_padding": 0,
+            "page_bg": "#ffffff",
+        },
+        "nav_style": "panel",
+        "hero_style": "split",
+        "layout": "salon_auszeit",
+        "accent": "#0a5670",
+        "highlight": "#ade3e8",
+        "theme": "",
+    },
 ]
 
 _FAMILY_BY_KEY = {f["key"]: f for f in LOOK_FAMILIES}
@@ -1059,7 +1079,7 @@ def layout_keys() -> frozenset:
 
 
 #: Устройства салона: страницы услуги, записи и подтверждения у них общие, отличается вид.
-SALON_LAYOUTS = ("salon_preise", "salon_heute", "salon_team")
+SALON_LAYOUTS = ("salon_preise", "salon_heute", "salon_team", "salon_auszeit")
 
 
 def layout_of(config) -> str:
@@ -1459,6 +1479,7 @@ COMPOSITIONS = {
     "salon_preise": _("Preise → Termin → Team → Anfahrt"),
     "salon_heute": _("Freie Zeiten → Leistung → Team → Anfahrt"),
     "salon_team": _("Team → Leistung → Termin → Anfahrt"),
+    "salon_auszeit": _("Zeit → Behandlung → Team → Anfahrt"),
 }
 
 
@@ -2417,6 +2438,55 @@ BUNDLES = [
                 "services",
                 "team",
                 "about",
+                "anfrage",
+                "blog",
+                "faq",
+                "cta",
+                "contact",
+            ),
+        },
+    },
+    {
+        # FB-34.50, дизайн E «Auszeit» салона: сначала время, потом процедура.
+        "key": "salon_auszeit",
+        "label": _("Auszeit"),
+        "description_de": _("Der Gast sagt, wie viel Zeit er hat, und sieht, was hineinpasst."),
+        "recommended_for": ("friseur",),
+        "look": "salon_auszeit",
+        "layout": "salon_auszeit",
+        "composition": "salon_auszeit",
+        "config": {
+            "hero_style": "split",
+            "nav_style": "panel",
+            "nav_cta": True,
+            "hero_widget": "none",
+            # прайс строками — и на странице услуг (FB-34.50.2)
+            "service_index_layout": {"preset": "preisliste"},
+            "sections_on": ("hero", "services", "about", "team", "contact"),
+            "sections_off": (
+                "archetypes",
+                "finder",
+                "stay_search",
+                "stay_rooms",
+                "events",
+                "tours",
+                "usp_bar",
+                "categories",
+                "products",
+                "promotions",
+                "before_after",
+                "gallery",
+                "process",
+                "testimonials",
+                "reviews",
+                "trust",
+            ),
+            # заявка, блог, вопросы и призыв — как решил владелец, но до контактов
+            "sections_order": (
+                "hero",
+                "services",
+                "about",
+                "team",
                 "anfrage",
                 "blog",
                 "faq",

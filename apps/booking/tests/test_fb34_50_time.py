@@ -1,0 +1,209 @@
+"""FB-34.50.10: устройство «Auszeit» — вход через время: ступени, главная и список."""
+
+import re
+from datetime import timedelta
+from types import SimpleNamespace
+
+import pytest
+from django.contrib.sessions.middleware import SessionMiddleware
+from django.test import RequestFactory
+from django.utils import timezone, translation
+
+from apps.booking import public_views as booking_views
+from apps.booking import salon_time
+from apps.booking.models import Resource, ServiceSeasonRate, ServiceVariant
+from apps.booking.tests.test_services import _rule, _service
+from apps.promotions import public_views
+from apps.tenants import sitetemplates
+from apps.tenants.models import Tenant
+from apps.tenants.tests.factories import TenantFactory
+
+pytestmark = pytest.mark.django_db
+
+KEY = "salon_auszeit"
+
+
+@pytest.fixture(autouse=True)
+def _env(settings):
+    settings.ROOT_URLCONF = "config.urls_tenant"
+    settings.NEXT_FREE_CACHE_TTL = 0
+    with translation.override("de"):
+        yield
+
+
+def _day(n):
+    return timezone.localdate() + timedelta(days=n)
+
+
+@pytest.fixture
+def doris():
+    r = Resource.objects.create(name="Doris", type="staff")
+    _rule(r, _day(1), "10:00", "14:00")
+    return r
+
+
+@pytest.fixture
+def salon(doris):
+    tenant = TenantFactory(business_type="friseur", contact_phone="0171 3920027")
+    tenant.save()
+    sitetemplates.apply_bundle(tenant, KEY)
+    return Tenant.objects.get(pk=tenant.pk)
+
+
+@pytest.fixture
+def menu():
+    """Три ступени: 30, 45–60 и 90 минут."""
+    return [
+        _service(name="Kurz frisch", duration_minutes=30, price_cents=3900),
+        _service(name="Honig", duration_minutes=60, price_cents=7800),
+        _service(name="Rücken", duration_minutes=45, price_cents=6900),
+        _service(name="Lange Pause", duration_minutes=90, price_cents=11800),
+    ]
+
+
+def _get(view, tenant, path="/", query="", **kwargs):
+    request = RequestFactory().get(path + query)
+    SessionMiddleware(lambda r: None).process_request(request)
+    request.user = SimpleNamespace(is_authenticated=False)
+    request.tenant = tenant
+    return view(request, **kwargs)
+
+
+def _html(response):
+    return re.sub(r"<(script|style).*?</\1>", "", response.content.decode(), flags=re.S)
+
+
+def _home(tenant, query=""):
+    return _html(_get(public_views.storefront_home, tenant, "/", query))
+
+
+def _list(tenant, query=""):
+    return _html(_get(booking_views.termin_index, tenant, "/termin/", query))
+
+
+def _names(html):
+    return re.findall(r"<h3><a[^>]*>([^<]+)</a></h3>", html)
+
+
+def test_design_brings_its_layout_and_theme(salon):
+    assert salon.site_config["design"] == {"look": KEY, "bundle": KEY, "layout": KEY}
+
+
+@pytest.mark.parametrize(
+    "minutes,step", [(20, "kurz"), (30, "kurz"), (45, "mittel"), (60, "mittel"), (75, "lang")]
+)
+def test_other_lengths_fall_into_a_step(minutes, step):
+    assert salon_time.step_of(minutes) == step
+
+
+def test_circles_show_the_hour():
+    assert salon_time.circles(30) == [50]
+    assert salon_time.circles(60) == [100]
+    assert salon_time.circles(90) == [100, 50]
+    assert len(salon_time.circles(600)) == salon_time.MAX_CIRCLES
+
+
+def test_home_starts_with_an_hour_and_real_minutes(salon, menu):
+    html = _home(salon)
+    steps = html.split('class="sa-steps"')[1].split("</ul>")[0]
+    assert "45–60" in steps and "ab 69 €" in steps and "39 €" in steps
+    assert steps.count('aria-current="true"') == 1
+    assert _names(html) == ["Honig", "Rücken"]
+    assert "Weniger Zeit?" in html and "Lieber länger?" in html
+    assert "Alle 4 Behandlungen" in html
+
+
+def test_home_shows_what_fits_into_the_asked_time(salon, menu):
+    html = _home(salon, "?zeit=lang")
+    assert _names(html) == ["Lange Pause"] and "Das passt in 90 Minuten" in html
+    assert "Lieber länger?" not in html
+    assert _names(_home(salon, "?zeit=<script>")) == ["Honig", "Rücken"]
+
+
+def test_cached_home_promises_no_times(salon, menu):
+    """Главная лежит в кэше: время приходит отдельным запросом, без него остаётся «Zeit wählen»."""
+    html = _home(salon)
+    assert "10:00" not in html and "Zeit wählen" in html
+    fresh = _get(booking_views.wer_frei, salon, "/termin/frei/").content.decode()
+    box = fresh.split(f'data-frei="s-{menu[1].pk}"')[1].split("</div></div>")[0]
+    assert "morgen" in box and "10:00" in box and "slot=" in box
+
+
+def test_no_times_when_booking_is_closed(salon, menu, monkeypatch):
+    monkeypatch.setattr(booking_views.readiness, "sell_allowed", lambda *a, **k: False)
+    fresh = _get(booking_views.wer_frei, salon, "/termin/frei/").content.decode()
+    assert "10:00" not in fresh
+    html = _list(salon)
+    assert "Honig" in html and "10:00" not in html
+
+
+def test_list_fills_rows_and_keeps_every_service(salon, menu):
+    rows = [{"step": s, "n": n} for n, s in enumerate(("lang", "lang", "kurz", "mittel", "kurz"))]
+    assert [r["n"] for r in salon_time._packed(rows)] == [0, 2, 1, 4, 3]
+    assert sorted(_names(_list(salon))) == ["Honig", "Kurz frisch", "Lange Pause", "Rücken"]
+
+
+def test_list_filter_by_time(salon, menu):
+    html = _list(salon, "?zeit=mittel")
+    assert _names(html) == ["Honig", "Rücken"]
+    assert 'aria-current="true"' in html.split('class="sa-filter"')[1].split("</ul>")[0]
+    assert len(_names(_list(salon, "?zeit=quatsch"))) == 4
+
+
+def test_price_belongs_to_the_named_day(salon, menu):
+    """Цена карточки — на день показанного времени, а не на сегодня."""
+    ServiceSeasonRate.objects.create(
+        service=menu[1], start_date=_day(1), end_date=_day(5), price_cents=9900
+    )
+    card = _list(salon).split("Honig</a>")[1].split("</li>")[0]
+    assert "99 €" in card and "78 €" not in card
+
+
+def test_variants_say_from(salon, menu):
+    ServiceVariant.objects.create(
+        service=menu[0], name="Mit Maske", price_delta_cents=1000, duration_delta_minutes=10
+    )
+    card = _list(salon).split("Kurz frisch</a>")[1].split("</li>")[0]
+    assert "39 €" in card and "ab" in card
+
+
+def test_gift_is_offered_only_when_it_can_be_bought(salon, menu, monkeypatch):
+    assert "/gutschein/" not in _home(salon) and "/gutschein/" not in _list(salon)
+    from apps.loyalty import public_views as loyalty_views
+
+    monkeypatch.setattr(loyalty_views, "gift_purchase_active", lambda tenant: True)
+    html = _home(salon)
+    assert "Zum Verschenken" in html and "Zeit kann man verschenken" in html
+    assert "Zum Verschenken" in _list(salon)
+
+
+def test_home_without_services_stays_usual(salon):
+    html = _home(salon)
+    assert "sa-steps" not in html and "sa-passt" not in html
+
+
+def test_other_salon_designs_are_untouched(salon, menu):
+    sitetemplates.apply_bundle(salon, "salon_preise")
+    other = Tenant.objects.get(pk=salon.pk)
+    assert "sa-steps" not in _home(other) and "sa-grid" not in _list(other)
+    fresh = _get(booking_views.wer_frei, other, "/termin/frei/").content.decode()
+    assert 'data-frei="s-' not in fresh
+
+
+def test_time_demo_stands_in_this_design():
+    from apps.tenants import demo_kits
+
+    tenant = TenantFactory(business_type="friseur")
+    assert demo_kits.apply_kit(tenant, "feineweile")
+    tenant.refresh_from_db()
+    assert sitetemplates.layout_of(tenant.site_config) == KEY
+    names = _names(_list(tenant))
+    assert len(names) == 9 and "Honig und Wärme" in names
+    assert "Milan" not in _home(tenant) and "Münster" not in _home(tenant)
+    keys = [kit.subdomain or key for key, kit in demo_kits.KITS.items()]
+    assert keys.count("feineweile") == 1
+    # фото — только с записью об источнике
+    sources = open("static/demo/photos/SOURCES.md", encoding="utf-8").read()
+    kit = demo_kits.KITS["feineweile"]
+    for photo in {s[4] for s in kit.services if len(s) > 4 and s[4]}:
+        assert f"`{photo}.webp`" in sources, photo

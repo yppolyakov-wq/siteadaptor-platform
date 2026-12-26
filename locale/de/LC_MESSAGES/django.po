@@ -42879,3 +42879,83 @@ msgstr "Ihr Termin bei"
 #, python-format
 msgid "Zu %(name)s wechseln"
 msgstr "Zu %(name)s wechseln"
+
+msgid "Auszeit"
+msgstr "Auszeit"
+
+msgid "Weiß und Aqua mit weichen Formen, Geschenke in Pfirsich."
+msgstr "Weiß und Aqua mit weichen Formen, Geschenke in Pfirsich."
+
+msgid "Zeit → Behandlung → Team → Anfahrt"
+msgstr "Zeit → Behandlung → Team → Anfahrt"
+
+msgid "Der Gast sagt, wie viel Zeit er hat, und sieht, was hineinpasst."
+msgstr "Der Gast sagt, wie viel Zeit er hat, und sieht, was hineinpasst."
+
+msgid "Für mich"
+msgstr "Für mich"
+
+msgid "Zum Verschenken"
+msgstr "Zum Verschenken"
+
+msgid "Zeit nur für Sie"
+msgstr "Zeit nur für Sie"
+
+msgid "Wie viel Zeit haben Sie? Wir zeigen Ihnen, was hineinpasst."
+msgstr "Wie viel Zeit haben Sie? Wir zeigen Ihnen, was hineinpasst."
+
+msgid "Wie viel Zeit haben Sie?"
+msgstr "Wie viel Zeit haben Sie?"
+
+#, python-format
+msgid "Das passt in %(a)s bis %(b)s Minuten"
+msgstr "Das passt in %(a)s bis %(b)s Minuten"
+
+#, python-format
+msgid "Das passt in %(n)s Minuten"
+msgstr "Das passt in %(n)s Minuten"
+
+msgid "Das passt in eine Stunde"
+msgstr "Das passt in eine Stunde"
+
+msgid "Weniger Zeit?"
+msgstr "Weniger Zeit?"
+
+msgid "Lieber länger?"
+msgstr "Lieber länger?"
+
+msgid "Zeit kann man verschenken"
+msgstr "Zeit kann man verschenken"
+
+msgid "Sie wählen den Betrag und schreiben den Gruß. Der Gutschein kommt per E-Mail zu Ihnen."
+msgstr "Sie wählen den Betrag und schreiben den Gruß. Der Gutschein kommt per E-Mail zu Ihnen."
+
+msgid "Gutschein gestalten"
+msgstr "Gutschein gestalten"
+
+msgid "Zeit für dich"
+msgstr "Zeit für dich"
+
+msgid "Je größer die Karte, desto länger dauert die Behandlung."
+msgstr "Je größer die Karte, desto länger dauert die Behandlung."
+
+msgid "Nach Dauer"
+msgstr "Nach Dauer"
+
+msgid "Behandlungen"
+msgstr "Behandlungen"
+
+msgid "Verschenken"
+msgstr "Verschenken"
+
+#, python-format
+msgid "%(n)s Behandlung ansehen"
+msgid_plural "Alle %(n)s Behandlungen"
+msgstr[0] "%(n)s Behandlung ansehen"
+msgstr[1] "Alle %(n)s Behandlungen"
+
+#, python-format
+msgid "%(n)s weitere Behandlung"
+msgid_plural "%(n)s weitere Behandlungen"
+msgstr[0] "%(n)s weitere Behandlung"
+msgstr[1] "%(n)s weitere Behandlungen"

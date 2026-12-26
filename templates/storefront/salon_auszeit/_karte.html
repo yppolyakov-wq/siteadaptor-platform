@@ -1,0 +1,8 @@
+{% load i18n %}{% comment %}FB-34.50.10: процедура карточкой. На главной время досылает `wer_frei`, в списке оно уже есть.{% endcomment %}
+<li class="sa-card sa-{{ r.step }}{% if not r.photo %} sa-plain{% endif %}">{% if r.photo %}<img src="{{ r.photo }}" alt="" width="640" height="480" loading="lazy" class="sa-photo">{% endif %}
+  <div class="sa-text">{% include "storefront/salon_auszeit/_minuten.html" %}
+    <h3><a href="{% url 'storefront-service-detail' r.service.pk %}{{ r.query }}"{% if r.name_lang %} lang="{{ r.name_lang }}"{% endif %}>{{ r.name }}</a></h3>
+    {% if r.service.badge_label or r.service.is_video %}<p>{% if r.service.badge_label %}<span class="sp-badge">{{ r.service.badge_label }}</span> {% endif %}{% if r.service.is_video %}<span class="sp-badge">{% trans "Video-Beratung" %}</span>{% endif %}</p>{% endif %}
+    {% if r.text %}<p class="sa-about"{% if r.text_lang %} lang="{{ r.text_lang }}"{% endif %}>{{ r.text }}</p>{% endif %}
+    <div class="sa-end"{% if spaeter %} data-frei="s-{{ r.service.pk }}"{% endif %}>{% include "storefront/salon_auszeit/_fuss.html" %}</div>
+  </div></li>

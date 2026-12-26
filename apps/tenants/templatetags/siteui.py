@@ -936,6 +936,26 @@ def salon_team(context, site):
 
 
 @register.simple_tag(takes_context=True)
+def salon_auszeit(context, site):
+    """FB-34.50.10: ступени времени и что в них помещается — без свободных часов, один расчёт на
+    страницу. None — другое устройство или записаться не на что."""
+    if not _salon_layout(context, "salon_auszeit"):
+        return None
+    from apps.booking import salon_time
+    from apps.booking.public_views import _flow_qs
+    from apps.core.storefront_state import booking_active
+
+    request = context["request"]
+    if not hasattr(request, "_salon_auszeit"):
+        asked, tail = request.GET.get("zeit", ""), _flow_qs(request, False)
+        active = booking_active(request.tenant)
+        request._salon_auszeit = (
+            salon_time.home(request.tenant, asked, tail=tail) if active else None
+        )
+    return request._salon_auszeit
+
+
+@register.simple_tag(takes_context=True)
 def salon_team_page(context, site):
     """FB-34.50.8: страница команды «Team»; вид, который выбрал владелец, сильнее."""
     if not _salon_layout(context, "salon_team") or (context.get("section_row") or {}).get("style"):

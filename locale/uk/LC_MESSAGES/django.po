@@ -43220,3 +43220,87 @@ msgstr "Ваш запис до майстра"
 #, python-format
 msgid "Zu %(name)s wechseln"
 msgstr "Обрати: %(name)s"
+
+msgid "Auszeit"
+msgstr "Перепочинок"
+
+msgid "Weiß und Aqua mit weichen Formen, Geschenke in Pfirsich."
+msgstr "Білий і аква з м'якими формами, подарунки персикові."
+
+msgid "Zeit → Behandlung → Team → Anfahrt"
+msgstr "Час → процедура → команда → як дістатися"
+
+msgid "Der Gast sagt, wie viel Zeit er hat, und sieht, was hineinpasst."
+msgstr "Гість обирає, скільки має часу, і бачить, що в нього вміщується."
+
+msgid "Für mich"
+msgstr "Для себе"
+
+msgid "Zum Verschenken"
+msgstr "У подарунок"
+
+msgid "Zeit nur für Sie"
+msgstr "Час лише для вас"
+
+msgid "Wie viel Zeit haben Sie? Wir zeigen Ihnen, was hineinpasst."
+msgstr "Скільки у вас часу? Покажемо, що в нього вміщується."
+
+msgid "Wie viel Zeit haben Sie?"
+msgstr "Скільки у вас часу?"
+
+#, python-format
+msgid "Das passt in %(a)s bis %(b)s Minuten"
+msgstr "Що вміститься в %(a)s–%(b)s хвилин"
+
+#, python-format
+msgid "Das passt in %(n)s Minuten"
+msgstr "Що вміститься в %(n)s хвилин"
+
+msgid "Das passt in eine Stunde"
+msgstr "Що вміститься в годину"
+
+msgid "Weniger Zeit?"
+msgstr "Менше часу?"
+
+msgid "Lieber länger?"
+msgstr "Хочеться довше?"
+
+msgid "Zeit kann man verschenken"
+msgstr "Час можна подарувати"
+
+msgid "Sie wählen den Betrag und schreiben den Gruß. Der Gutschein kommt per E-Mail zu Ihnen."
+msgstr "Ви обираєте суму й пишете привітання. Сертифікат прийде вам на пошту."
+
+msgid "Gutschein gestalten"
+msgstr "Оформити сертифікат"
+
+msgid "Zeit für dich"
+msgstr "Час для тебе"
+
+msgid "Je größer die Karte, desto länger dauert die Behandlung."
+msgstr "Що більша картка, то довша процедура."
+
+msgid "Nach Dauer"
+msgstr "За тривалістю"
+
+msgid "Behandlungen"
+msgstr "Процедури"
+
+msgid "Verschenken"
+msgstr "Подарувати"
+
+#, python-format
+msgid "%(n)s Behandlung ansehen"
+msgid_plural "Alle %(n)s Behandlungen"
+msgstr[0] "Усі процедури: %(n)s"
+msgstr[1] "Усі процедури: %(n)s"
+msgstr[2] "Усі процедури: %(n)s"
+msgstr[3] "Усі процедури: %(n)s"
+
+#, python-format
+msgid "%(n)s weitere Behandlung"
+msgid_plural "%(n)s weitere Behandlungen"
+msgstr[0] "Ще %(n)s процедура"
+msgstr[1] "Ще %(n)s процедури"
+msgstr[2] "Ще %(n)s процедур"
+msgstr[3] "Ще %(n)s процедури"

@@ -42939,3 +42939,83 @@ msgstr "Randevunuz:"
 #, python-format
 msgid "Zu %(name)s wechseln"
 msgstr "%(name)s ile devam et"
+
+msgid "Auszeit"
+msgstr "Mola"
+
+msgid "Weiß und Aqua mit weichen Formen, Geschenke in Pfirsich."
+msgstr "Yumuşak hatlarla beyaz ve su yeşili, hediyeler şeftali rengi."
+
+msgid "Zeit → Behandlung → Team → Anfahrt"
+msgstr "Süre → bakım → ekip → yol tarifi"
+
+msgid "Der Gast sagt, wie viel Zeit er hat, und sieht, was hineinpasst."
+msgstr "Misafir ne kadar vakti olduğunu seçer ve neyin sığdığını görür."
+
+msgid "Für mich"
+msgstr "Benim için"
+
+msgid "Zum Verschenken"
+msgstr "Hediye olarak"
+
+msgid "Zeit nur für Sie"
+msgstr "Sadece size ait zaman"
+
+msgid "Wie viel Zeit haben Sie? Wir zeigen Ihnen, was hineinpasst."
+msgstr "Ne kadar vaktiniz var? Neyin sığdığını gösterelim."
+
+msgid "Wie viel Zeit haben Sie?"
+msgstr "Ne kadar vaktiniz var?"
+
+#, python-format
+msgid "Das passt in %(a)s bis %(b)s Minuten"
+msgstr "%(a)s–%(b)s dakikaya sığanlar"
+
+#, python-format
+msgid "Das passt in %(n)s Minuten"
+msgstr "%(n)s dakikaya sığanlar"
+
+msgid "Das passt in eine Stunde"
+msgstr "Bir saate sığanlar"
+
+msgid "Weniger Zeit?"
+msgstr "Daha az vaktiniz mi var?"
+
+msgid "Lieber länger?"
+msgstr "Daha uzun mu olsun?"
+
+msgid "Zeit kann man verschenken"
+msgstr "Zaman hediye edilebilir"
+
+msgid "Sie wählen den Betrag und schreiben den Gruß. Der Gutschein kommt per E-Mail zu Ihnen."
+msgstr "Tutarı seçer, mesajı yazarsınız. Hediye çeki size e-postayla gelir."
+
+msgid "Gutschein gestalten"
+msgstr "Hediye çeki hazırla"
+
+msgid "Zeit für dich"
+msgstr "Sana zaman"
+
+msgid "Je größer die Karte, desto länger dauert die Behandlung."
+msgstr "Kart ne kadar büyükse bakım o kadar uzun."
+
+msgid "Nach Dauer"
+msgstr "Süreye göre"
+
+msgid "Behandlungen"
+msgstr "Bakımlar"
+
+msgid "Verschenken"
+msgstr "Hediye et"
+
+#, python-format
+msgid "%(n)s Behandlung ansehen"
+msgid_plural "Alle %(n)s Behandlungen"
+msgstr[0] "%(n)s bakımı gör"
+msgstr[1] "%(n)s bakımın tümü"
+
+#, python-format
+msgid "%(n)s weitere Behandlung"
+msgid_plural "%(n)s weitere Behandlungen"
+msgstr[0] "%(n)s bakım daha"
+msgstr[1] "%(n)s bakım daha"

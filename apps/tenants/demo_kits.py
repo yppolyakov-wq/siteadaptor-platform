@@ -25493,6 +25493,180 @@ def _team_kit() -> DemoKit:
 KITS["fuenferlei"] = _team_kit()
 
 
+_TIME_SERVICES = [  # (Name, Minuten, Preis, Text, Foto, {"skills": wer es kann})
+    (
+        "Die lange Pause",
+        90,
+        "118",
+        "Gesicht, Hände und Nacken: Gesichtspflege mit Maske, die Hände in warmen Tüchern, zum "
+        "Schluss der Nacken.",
+        "handtuecher-stapel-frottee",
+        {"skills": ["Miriam", "Doris"]},
+    ),
+    (
+        "Kurz frisch",
+        30,
+        "39",
+        "Gesichtsreinigung mit Kräuterdampf. Danach zurück ins Büro.",
+        "gesicht-koerper-oel",
+        {"skills": ["Miriam", "Doris"]},
+    ),
+    (
+        "Honig und Wärme",
+        60,
+        "78",
+        "Gesichtspflege mit Honigmaske. Zwanzig Minuten liegt die Maske auf, und niemand will "
+        "etwas von Ihnen.",
+        "honey",
+        {"skills": ["Miriam", "Doris"]},
+    ),
+    (
+        "Wacher Rücken",
+        60,
+        "69",
+        "Rücken gebürstet und geölt: erst die trockene Bürste, dann warmes Mandelöl.",
+        "kerze-zeder-salz",
+        {"skills": ["Doris"]},
+    ),
+    (
+        "Weiche Hände",
+        30,
+        "34",
+        "Handbad, Peeling und Creme.",
+        "seife-salzluft-stueck",
+        {"skills": ["Carla"]},
+    ),
+    (
+        "Einmal alles",
+        90,
+        "129",
+        "Gesicht, Hände und Füße nacheinander. Bademantel an, Telefon aus.",
+        "set-bad-regal",
+        {"skills": ["Carla"]},
+    ),
+    (
+        "Leichte Füße",
+        60,
+        "62",
+        "Kosmetische Fußpflege: Fußbad, Bimsstein, Nägel, Creme. Auf Wunsch mit Lack.",
+        "pflege-bad-uebersicht",
+        {"skills": ["Carla"]},
+    ),
+    (
+        "Lippen und Brauen",
+        30,
+        "29",
+        "Zupfen, färben, pflegen.",
+        "",
+        {"skills": ["Carla"]},
+    ),
+    (
+        "Eine halbe Stunde nach Wunsch",
+        30,
+        "36",
+        "Sie buchen nur die Zeit. Was wir daraus machen, besprechen wir beim Tee.",
+        "tea-ceremony",
+        {"skills": ["Miriam", "Carla", "Doris"]},
+    ),
+]
+
+_TIME_COLLECTIONS = [
+    ("Gesicht", {"services": [1, 2], "photos": ["honey"]}),
+    ("Hände und Füße", {"services": [4, 6], "photos": ["pflege-bad-uebersicht"]}),
+    ("Rücken", {"services": [3], "photos": ["kerze-zeder-salz"]}),
+    ("Von allem etwas", {"services": [0, 5, 7, 8], "photos": ["handtuecher-stapel-frottee"]}),
+]
+
+_TIME_PEOPLE = [  # (Name, Schwerpunkt, Satz, Foto)
+    ("Miriam", "Gesicht", "Hat die Feine Weile eröffnet.", "yoga-teacher-woman"),
+    ("Carla", "Hände, Füße, Brauen", "Lackiert, ohne zu wackeln.", "receptionist-woman"),
+    ("Doris", "Gesicht und Rücken", "Redet nur, wenn Sie reden.", "ayurveda-woman"),
+]
+
+
+def _time_menus() -> dict:
+    items = [
+        {"label": "Behandlungen", "type": "archetype", "target": "booking"},
+        {"label": "Team", "type": "page", "target": "team"},
+        {"label": "Kontakt", "type": "page", "target": "contact"},
+    ]
+    return {
+        "top": {"style": "panel", "sticky": True, "items": items},
+        "bottom": {
+            "enabled": True,
+            "items": [
+                {"label": "Behandlungen", "type": "archetype", "target": "booking", "icon": "🌿"},
+                {"label": "Team", "type": "page", "target": "team", "icon": "👥"},
+                {"label": "Kontakt", "type": "page", "target": "contact", "icon": "📍"},
+            ],
+        },
+    }
+
+
+def _time_kit() -> DemoKit:
+    """FB-34.50.10: косметический кабинет «Feine Weile» в устройстве «Auszeit» — на своём адресе.
+
+    Макет — `docs/design/fb34-salon/E-auszeit/`; имена, цены и часы придуманы. Тексты описывают
+    ход процедуры, а не результат (HWG). Подарка нет: сертификат продаётся только с онлайн-оплатой."""
+    sat = ("10:00", "16:00")
+    return replace(
+        KITS["fuenferlei"],
+        key="feineweile",
+        label="Feine Weile",
+        subdomain="feineweile",
+        look="salon_auszeit",
+        bundle="salon_auszeit",
+        accent="#0a5670",
+        city="Regensburg",
+        address="Wollwirkergasse 9, 93047 Regensburg",
+        phone="0171 3920073",
+        hero_title="Eine Stunde nur für mich",
+        hero_text="Wie viel Zeit haben Sie? Wir sagen Ihnen, was hineinpasst. Kosmetik in "
+        "Regensburg, ohne Eile und ohne Verkaufsgespräch.",
+        hero_image_kw="set-bad-regal",
+        about_title="Erst mal ankommen",
+        about_text="Kommen Sie ruhig zehn Minuten früher. Der Tee steht bereit, und Ihr Telefon "
+        "schläft im Schließfach.",
+        opening_hours_text="Di–Fr 10:00–19:00, Sa 10:00–16:00",
+        opening_hours={**{d: ("10:00", "19:00") for d in range(1, 5)}, 5: sat},
+        services=_TIME_SERVICES,
+        collections=_TIME_COLLECTIONS,
+        section_layouts={},
+        resources=[
+            {
+                "name": name,
+                "type": "staff",
+                "capacity": 1,
+                "start": "10:00",
+                "end": "19:00",
+                "slot": 30,
+                "weekdays": range(1, 6),
+                "hours": {5: sat},
+                "title": title,
+                "bio": bio,
+                "photo_kw": photo,
+            }
+            for name, title, bio, photo in _TIME_PEOPLE
+        ],
+        team=[(name, title, photo) for name, title, _bio, photo in _TIME_PEOPLE],
+        extras=[("Warmes Nackenkissen", "6", "booking", False, None, 0)],
+        faq=[
+            (
+                "Ich habe Allergien oder bin schwanger. Was nun?",
+                "Bitte rufen Sie vor dem Buchen kurz an. Schreiben Sie nichts dazu ins Formular.",
+            ),
+            (
+                "Zählt das Umziehen zur Zeit?",
+                "Nein. Die Minuten beginnen, wenn Sie liegen.",
+            ),
+        ],
+        menus=_time_menus(),
+    )
+
+
+KITS["feineweile"] = _time_kit()
+
+
 #: Бюджет ширины строки меню в пикселях. Контейнер шапки — `max-w-7xl`, и на меню
 #: приходится ~788 px на широком экране (замер 1280/1440/1920), но на 1024 px
 #: остаётся заметно меньше. Берём с запасом, чтобы `fitNav` не уводил хвост в

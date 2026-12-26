@@ -1,0 +1,183 @@
+"""FB-34.50.10: устройство «Auszeit» — вход через время: сколько минут есть у гостя и что в них
+помещается. Только показ: цена и минуты — `price_menu`, свободное время — `availability`."""
+
+from datetime import timedelta
+
+from django.http import QueryDict
+from django.utils import timezone
+
+from . import availability, price_menu, pricing
+from .models import Service
+
+#: Ступени: (ключ, минут меньше чем). У другого салона будут 45 и 75 минут — они попадают в среднюю
+#: и длинную; на экране стоят настоящие минуты услуг, а не 30 / 60 / 90.
+STEPS = (("kurz", 45), ("mittel", 75), ("lang", None))
+#: Ширина карточки в четвертях ряда: длительность видна раньше, чем прочитана.
+SPAN = {"kurz": 1, "mittel": 2, "lang": 3}
+ROW = 4
+#: Сколько услуг ступени стоит на главной: выбранной — карточками, остальных — строками.
+HOME_CARDS = 3
+HOME_ROWS = 3
+#: Больше кружков рядом с минутами не рисуем: три часа и пять часов глаз не различает.
+MAX_CIRCLES = 3
+
+
+def step_of(minutes: int) -> str:
+    return next(key for key, below in STEPS if below is None or minutes < below)
+
+
+def circles(minutes: int) -> list[int]:
+    """Час — полный кружок, остаток — его доля в процентах: 90 минут → [100, 50]."""
+    hours, rest = divmod(minutes, 60)
+    return ([100] * hours + ([round(rest / 60 * 100)] if rest else []))[:MAX_CIRCLES]
+
+
+def _shown(row, day) -> dict:
+    """Строка прайса карточкой: у услуги с вариантами — «ab» и минуты от и до."""
+    span = price_menu.price_range(row["service"], day)
+    if span["minutes_to"] == span["minutes"]:
+        span["minutes_to"] = 0
+    return {
+        **row,
+        **price_menu.season_of(row["service"], day),
+        **span,
+        "step": step_of(pricing.effective_minutes(row["service"], row["variant"])),
+        "circles": circles(span["minutes"]),
+        "photo": row["service"].image_url,
+    }
+
+
+def _steps(rows) -> list[dict]:
+    """Ступени, в которых есть услуги, от короткой к длинной."""
+    out = []
+    for key, _below in STEPS:
+        own = [r for r in rows if r["step"] == key]
+        if not own:
+            continue
+        low = min(r["minutes"] for r in own)
+        high = max(r["minutes_to"] or r["minutes"] for r in own)
+        priced = [r["cents"] for r in own if r["cents"]]
+        out.append(
+            {
+                "key": key,
+                "rows": own,
+                "minutes": low,
+                "minutes_to": high if high != low else 0,
+                "circles": circles(low),
+                "price": min(priced) / 100 if len(priced) == len(own) else None,
+                "from": len(set(priced)) > 1 or any(r["from"] for r in own),
+            }
+        )
+    return out
+
+
+def _price_rows(tenant, tail="") -> list[dict]:
+    base = Service.objects.filter(is_active=True)
+    data = price_menu.context(
+        pricing.with_active_variants(base), base, tenant, QueryDict(), tail=tail, with_times=False
+    )
+    return [r for s in data["price_sections"] for r in s["rows"]]
+
+
+def home(tenant, asked="", *, tail="") -> dict | None:
+    """Главная без времени (она лежит в кэше): ступени и что помещается в выбранную. None — услуг,
+    на которые можно записаться, нет."""
+    today = timezone.localdate()
+    rows = _price_rows(tenant, tail)
+    steps = _steps([_shown(r, today) for r in rows if not r["request"]])
+    if not steps:
+        return None
+    chosen = next((s for s in steps if s["key"] == asked), None)
+    if chosen is None:  # ничего не выбрано: час, а где его нет — ступень, где услуг больше
+        chosen = next((s for s in steps if s["key"] == "mittel"), None)
+        chosen = chosen or max(steps, key=lambda s: len(s["rows"]))
+    place = steps.index(chosen)
+    return {
+        "steps": [{**s, "selected": s is chosen} for s in steps],
+        "chosen": {**chosen, "rows": chosen["rows"][:HOME_CARDS]},
+        "rest": [
+            {
+                **s,
+                "shorter": n < place,
+                "rows": s["rows"][:HOME_ROWS],
+                "more": len(s["rows"]) - HOME_ROWS,
+            }
+            for n, s in enumerate(steps)
+            if s is not chosen
+        ],
+        "total": len(rows),
+        "photo": next((r["photo"] for s in (chosen, *steps) for r in s["rows"] if r["photo"]), ""),
+        "tail": tail,
+    }
+
+
+def _with_free(rows, tenant) -> list[dict]:
+    """Ближайшее время каждой услуги и цена на его день — подпись и ссылка из одного значения."""
+    timed = [r for r in rows if not r["request"]]
+    found = availability.earliest_by_service(
+        availability.next_free_map([r["service"] for r in timed], tenant=tenant)
+    )
+    today, out = timezone.localdate(), []
+    for r in rows:
+        start = None if r["request"] else found.get(r["service"].pk)
+        day = timezone.localtime(start).date() if start else today
+        out.append(
+            {
+                **_shown(r, day),
+                "free": start,
+                "today": day == today,
+                "tomorrow": day == today + timedelta(days=1),
+            }
+        )
+    return out
+
+
+def fresh(tenant, *, with_times=True, tail="") -> list[dict]:
+    """Для главной после кэша: услуги с ценой и временем (`public_views.wer_frei`)."""
+    if not with_times:
+        return []
+    rows = [r for r in _price_rows(tenant, tail) if not r["request"]]
+    return _linked(_with_free(rows, tenant), tail)
+
+
+def _linked(rows, tail) -> list[dict]:
+    for r in rows:
+        r["book"] = price_menu._query(r["variant"], tail, r.get("free"))
+    return rows
+
+
+def page(sections, tenant, params, *, tail="", with_times=True) -> dict:
+    """Страница услуг: карточки, ширина которых — длительность, и отбор по ступени."""
+    rows = [r for s in sections for r in s["rows"]]
+    today = timezone.localdate()
+    rows = _with_free(rows, tenant) if with_times else [_shown(r, today) for r in rows]
+    timed = [r for r in rows if not r["request"]]
+    steps = _steps(timed)
+    chosen = next((s["key"] for s in steps if s["key"] == params.get("zeit")), "")
+    shown = [r for r in timed if not chosen or r["step"] == chosen]
+    return {
+        "cards": _packed(_linked(shown, tail)),
+        "requests": [] if chosen else [r for r in rows if r["request"]],
+        "filters": [
+            {**s, "selected": s["key"] == chosen, "href": price_menu.link(params, zeit=s["key"])}
+            for s in steps
+        ]
+        if len(steps) > 1
+        else [],
+        "all": price_menu.link(params, zeit=""),
+        "chosen": chosen,
+    }
+
+
+def _packed(rows) -> list[dict]:
+    """Порядок владельца, но ряд полный: в остаток ряда встаёт первая услуга, которая влезает."""
+    rest, out, left = list(rows), [], ROW
+    while rest:
+        fit = next((r for r in rest if SPAN[r["step"]] <= left), None)
+        if fit is None:
+            left = ROW
+            continue
+        rest.remove(fit)
+        out.append(fit)
+        left = (left - SPAN[fit["step"]]) or ROW
+    return out
