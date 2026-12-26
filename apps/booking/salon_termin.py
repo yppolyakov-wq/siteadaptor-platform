@@ -64,6 +64,7 @@ def _extras(service, picked, link) -> list[dict]:
                 "photo": e.image_url,
                 "cents": e.price_cents,
                 "price": e.price_cents / 100,
+                "minutes": e.minutes,
                 "selected": key in on,
                 "href": link(extra=rest),
             }
@@ -166,7 +167,10 @@ def context(
         return here + price_menu.link(params, **changes)
 
     variant = variant or default_variant(service)
-    minutes = pricing.effective_minutes(service, variant)
+    extras = _extras(service, params.getlist("extra"), link)
+    picked = [e for e in extras if e["selected"]]
+    base_minutes = pricing.effective_minutes(service, variant)
+    minutes = base_minutes + sum(e["minutes"] for e in picked)  # свободное время — под весь визит
     when = None
     if with_times:
         when = free_days.choice(
@@ -181,10 +185,10 @@ def context(
     day = when["day"] if when else timezone.localdate()
     slot = when["slot"] if when else None
     data = price_menu.amounts(service, variant, day)
-    extras = _extras(service, params.getlist("extra"), link)
-    picked = [e for e in extras if e["selected"]]
     visit = {
         **data,
+        "minutes": minutes,
+        "base_minutes": base_minutes,
         "service": service,
         "name": service.name_localized(),
         "name_lang": price_menu.lang_of(service, "name"),
@@ -257,17 +261,24 @@ def confirmation(booking) -> dict:
     start = timezone.localtime(booking.start)
     master = booking.resource
     service = booking.service
+    length = int((booking.end - booking.start).total_seconds() // 60)
+    added = extras_engine.total_minutes(booking.extras)
+    split = added < length  # в кабинете длину могли поменять — тогда только общая
     return {
         "over": booking.end < timezone.now(),
         "discount": (booking.discount_cents or 0) / 100,
         "day_word": {0: _("heute"), 1: _("morgen")}.get((start.date() - today).days, ""),
-        "minutes": int((booking.end - booking.start).total_seconds() // 60),
+        "minutes": length - added if split else length,
         "name": service.name_localized() if service else master.name_localized(),
         "name_lang": price_menu.lang_of(service or master, "name"),
         "master": master if service and (master.photo_url or master.title or master.bio) else None,
         "title_lang": price_menu.lang_of(master, "title"),
         "extras": [
-            {"label": e.get("label", ""), "price": (e.get("price_cents") or 0) / 100}
+            {
+                "label": e.get("label", ""),
+                "price": (e.get("price_cents") or 0) / 100,
+                "minutes": e.get("minutes") if split else 0,
+            }
             for e in booking.extras or []
             if isinstance(e, dict)
         ],

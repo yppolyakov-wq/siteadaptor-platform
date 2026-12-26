@@ -42591,3 +42591,22 @@ msgstr "Wie viele Personen?"
 
 msgid "Zu viele Versuche. Bitte warten Sie einige Minuten oder rufen Sie uns an."
 msgstr "Zu viele Versuche. Bitte warten Sie einige Minuten oder rufen Sie uns an."
+
+msgid "Zusätzliche Minuten"
+msgstr "Zusätzliche Minuten"
+
+msgid "Nur bei Leistungen mit Termin: So viel länger dauert er."
+msgstr "Nur bei Leistungen mit Termin: So viel länger dauert er."
+
+msgid "Mit der Zusatzleistung dauert der Termin länger — dafür reicht diese Uhrzeit nicht. Bitte wählen Sie eine andere."
+msgstr "Mit der Zusatzleistung dauert der Termin länger — dafür reicht diese Uhrzeit nicht. Bitte wählen Sie eine andere."
+
+msgid "Mit dieser Zusatzleistung dauert der Termin länger — danach ist nicht genug frei. Verschieben Sie ihn zuerst."
+msgstr "Mit dieser Zusatzleistung dauert der Termin länger — danach ist nicht genug frei. Verschieben Sie ihn zuerst."
+
+msgid "Hinweis: Der Termin endet jetzt außerhalb der Arbeitszeit."
+msgstr "Hinweis: Der Termin endet jetzt außerhalb der Arbeitszeit."
+
+#, python-format
+msgid "Der Termin endet jetzt um %(t)s Uhr."
+msgstr "Der Termin endet jetzt um %(t)s Uhr."

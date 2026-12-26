@@ -42504,3 +42504,22 @@ msgstr "How many people?"
 
 msgid "Zu viele Versuche. Bitte warten Sie einige Minuten oder rufen Sie uns an."
 msgstr "Too many attempts. Please wait a few minutes or call us."
+
+msgid "Zusätzliche Minuten"
+msgstr "Additional minutes"
+
+msgid "Nur bei Leistungen mit Termin: So viel länger dauert er."
+msgstr "Only for services with an appointment: it takes this much longer."
+
+msgid "Mit der Zusatzleistung dauert der Termin länger — dafür reicht diese Uhrzeit nicht. Bitte wählen Sie eine andere."
+msgstr "With the extra, the appointment takes longer — this time slot is too short. Please choose another."
+
+msgid "Mit dieser Zusatzleistung dauert der Termin länger — danach ist nicht genug frei. Verschieben Sie ihn zuerst."
+msgstr "With this extra, the appointment takes longer — there isn't enough free time after it. Move it first."
+
+msgid "Hinweis: Der Termin endet jetzt außerhalb der Arbeitszeit."
+msgstr "Note: the appointment now ends outside working hours."
+
+#, python-format
+msgid "Der Termin endet jetzt um %(t)s Uhr."
+msgstr "The appointment now ends at %(t)s."

@@ -601,6 +601,52 @@ def move(booking, *, start, end, resource=None, override_hours=False):
     return booking
 
 
+@transaction.atomic
+def change_extras(booking, snap):
+    """FB-34.50.33: новый состав доплат записи — время, учёт опций и снимок одной операцией.
+
+    Минуты в снимке — те, что запись действительно занимает: у оставшейся доплаты они прежние
+    (правка доплаты в кабинете чужую запись не удлиняет), у добавленной к начавшемуся визиту их
+    нет — его конец не двигаем, меняется только сумма. Длиннее — через `move` (та же проверка
+    занятости; часы не держат, решает стойка), короче — всегда можно. SlotTaken /
+    ResourceClosed / NotMovable / PoolFull / OptionOutOfStock откатывают всё."""
+    from apps.core import extras as extras_engine
+    from apps.core import option_trackers, status_registry
+
+    from .occupancy import lock_scope
+
+    # порядок блокировок как у `move`: область ресурса, затем строка записи
+    lock_scope(booking.resource)
+    fresh = Booking.objects.select_for_update().get(pk=booking.pk)
+    if (
+        fresh.resource_id != booking.resource_id
+        or fresh.status not in status_registry.active_statuses_for("booking")
+    ):
+        raise NotMovable()
+    booking = fresh
+    old = {str(e.get("id")): e for e in booking.extras or [] if isinstance(e, dict)}
+    started = booking.start <= timezone.now()
+    rows = []
+    for row in snap:
+        before = old.get(row["id"])
+        minutes = before.get("minutes") if before else None if started else row.get("minutes")
+        row = {k: v for k, v in row.items() if k != "minutes"}
+        rows.append({**row, "minutes": minutes} if minutes else row)
+    delta = extras_engine.total_minutes(rows) - extras_engine.total_minutes(booking.extras)
+    end = booking.end + timedelta(minutes=delta)
+    fields = ["extras", "updated_at"]
+    if delta > 0:
+        move(booking, start=booking.start, end=end, override_hours=True)
+    elif delta < 0 and not started and end > booking.start:
+        booking.end = end
+        booking.occupied_until = occupied_end(booking.service, end, fresh=True)
+        fields += ["end", "occupied_until"]
+    option_trackers.sync_options(booking.extras, rows, kind="booking", deal=booking)
+    booking.extras = rows
+    booking.save(update_fields=fields)
+    return booking
+
+
 class ManualBookingRefused(Exception):
     """KA-12 A-4: ручную запись нельзя поставить — текст причины для владельца.
 

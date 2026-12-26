@@ -42651,3 +42651,22 @@ msgstr "Kaç kişi?"
 
 msgid "Zu viele Versuche. Bitte warten Sie einige Minuten oder rufen Sie uns an."
 msgstr "Çok fazla deneme. Lütfen birkaç dakika bekleyin veya bizi arayın."
+
+msgid "Zusätzliche Minuten"
+msgstr "Ek dakika"
+
+msgid "Nur bei Leistungen mit Termin: So viel länger dauert er."
+msgstr "Yalnızca randevulu hizmetlerde: randevu bu kadar uzun sürer."
+
+msgid "Mit der Zusatzleistung dauert der Termin länger — dafür reicht diese Uhrzeit nicht. Bitte wählen Sie eine andere."
+msgstr "Ek hizmetle randevu daha uzun sürüyor — bu saat yetmiyor. Lütfen başka bir saat seçin."
+
+msgid "Mit dieser Zusatzleistung dauert der Termin länger — danach ist nicht genug frei. Verschieben Sie ihn zuerst."
+msgstr "Bu ek hizmetle randevu daha uzun sürer — sonrasında yeterli boşluk yok. Önce randevuyu taşıyın."
+
+msgid "Hinweis: Der Termin endet jetzt außerhalb der Arbeitszeit."
+msgstr "Not: Randevu artık çalışma saatleri dışında bitiyor."
+
+#, python-format
+msgid "Der Termin endet jetzt um %(t)s Uhr."
+msgstr "Randevu artık saat %(t)s'de bitiyor."

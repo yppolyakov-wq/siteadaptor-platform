@@ -42928,3 +42928,22 @@ msgstr "Скільки осіб?"
 
 msgid "Zu viele Versuche. Bitte warten Sie einige Minuten oder rufen Sie uns an."
 msgstr "Забагато спроб. Зачекайте кілька хвилин або зателефонуйте нам."
+
+msgid "Zusätzliche Minuten"
+msgstr "Додаткові хвилини"
+
+msgid "Nur bei Leistungen mit Termin: So viel länger dauert er."
+msgstr "Лише для послуг за записом: на стільки довше триває візит."
+
+msgid "Mit der Zusatzleistung dauert der Termin länger — dafür reicht diese Uhrzeit nicht. Bitte wählen Sie eine andere."
+msgstr "З додатковою послугою запис триває довше — цього часу замало. Виберіть інший."
+
+msgid "Mit dieser Zusatzleistung dauert der Termin länger — danach ist nicht genug frei. Verschieben Sie ihn zuerst."
+msgstr "З цією доплатою запис триває довше — після нього замало вільного часу. Спершу перенесіть його."
+
+msgid "Hinweis: Der Termin endet jetzt außerhalb der Arbeitszeit."
+msgstr "Увага: запис тепер закінчується поза робочим часом."
+
+#, python-format
+msgid "Der Termin endet jetzt um %(t)s Uhr."
+msgstr "Запис тепер закінчується о %(t)s."

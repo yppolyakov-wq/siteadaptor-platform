@@ -469,10 +469,27 @@ def booking_action(request, pk):
             entity_id=str(booking.service_id) if booking.service_id else "",
         )
         # MX-2e: трекеры при правке — вернуть убранное, провести добавленное.
+        from apps.booking import availability
         from apps.core import option_trackers
 
+        old_end = booking.end
         try:
-            option_trackers.sync_options(booking.extras, new_snap, kind="booking", deal=booking)
+            booking = services.change_extras(booking, new_snap)
+        except services.NotMovable:
+            messages.error(request, _("This step is not possible in the current status."))
+            return redirect(back)
+        except services.ResourceClosed:
+            messages.error(request, _("Closed on this date."))
+            return redirect(back)
+        except services.SlotTaken:
+            messages.error(
+                request,
+                _(
+                    "Mit dieser Zusatzleistung dauert der Termin länger — danach ist nicht "
+                    "genug frei. Verschieben Sie ihn zuerst."
+                ),
+            )
+            return redirect(back)
         except option_trackers.PoolFull as exc:
             messages.error(
                 request,
@@ -486,9 +503,19 @@ def booking_action(request, pk):
                 _("„%(label)s“ ist leider nicht mehr verfügbar.") % {"label": exc.label},
             )
             return redirect(back)
-        booking.extras = new_snap
-        booking.save(update_fields=["extras", "updated_at"])
         messages.success(request, _("Booking updated."))
+        if booking.end != old_end:
+            messages.info(
+                request,
+                _("Der Termin endet jetzt um %(t)s Uhr.")
+                % {"t": timezone.localtime(booking.end).strftime("%H:%M")},
+            )
+        if booking.end > old_end and not availability.within_hours(
+            booking.resource, booking.start, booking.end
+        ):
+            messages.warning(
+                request, _("Hinweis: Der Termin endet jetzt außerhalb der Arbeitszeit.")
+            )
         if (
             booking.payment_state in (Booking.PAYMENT_PAID, Booking.PAYMENT_DEPOSIT)
             and booking.total_cents != old_total

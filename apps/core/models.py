@@ -286,6 +286,8 @@ class Extra(I18nMixin, TimestampedModel):
     # v2-рецепт: сколько единиц Вещи расходует ОДНА продажа опции (×ночи у
     # per_night-stay — как множатся деньги снимка). 1 = прежнее поведение.
     consume_qty = models.PositiveSmallIntegerField(default=1)
+    # FB-34.50.33: на столько минут дольше запись на услугу; у столов, номеров и билетов не действует.
+    minutes = models.PositiveSmallIntegerField(default=0)
     # Своя ставка НДС опции (завтрак 19 % в брони 7 %); NULL = ставка сделки.
     vat_rate = models.DecimalField(max_digits=4, decimal_places=2, null=True, blank=True)
     # Для stays: цена за ночь (× кол-во ночей), иначе разовая за бронь.

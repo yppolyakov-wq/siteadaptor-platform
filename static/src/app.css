@@ -2581,6 +2581,9 @@ body[data-sf-look="katalog"] [data-sf-section="items"] {
 .sp-extra .sp-add { flex: none; background: var(--sp-paper); }
 .sp-extra:hover { box-shadow: inset 0 0 0 2px var(--sp-link); }
 .sp-line-extra { margin-top: .5rem; }
+.sp-extra-min { color: var(--sp-muted); font-size: .875rem; font-weight: 400; white-space: nowrap; }
+.sp-price .sp-extra-min { display: block; text-align: right; }
+.sp-line-extra .sp-extra-min { flex: 1; align-self: center; }
 .sp-media { margin-bottom: 1.5rem; }
 .sp-media img { border-radius: 26px; }
 .sp-step { margin-bottom: 3.25rem; }

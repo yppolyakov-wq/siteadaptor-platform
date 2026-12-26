@@ -1,2 +1,2 @@
-{% for e in visit.extras %}<div class="sp-line sp-line-extra"><span{% if e.lang %} lang="{{ e.lang }}"{% endif %}>{{ e.label }}</span><span class="sp-line-price">{{ e.price|floatformat:"-2" }} €</span></div>
+{% load i18n %}{% for e in visit.extras %}<div class="sp-line sp-line-extra"><span{% if e.lang %} lang="{{ e.lang }}"{% endif %}>{{ e.label }}</span>{% if e.minutes %}<small class="sp-extra-min">+ {{ e.minutes }} {% trans "Min." %}</small>{% endif %}<span class="sp-line-price">{{ e.price|floatformat:"-2" }} €</span></div>
 {% endfor %}

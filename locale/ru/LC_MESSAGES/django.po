@@ -42941,3 +42941,22 @@ msgstr "Сколько человек?"
 
 msgid "Zu viele Versuche. Bitte warten Sie einige Minuten oder rufen Sie uns an."
 msgstr "Слишком много попыток. Подождите несколько минут или позвоните нам."
+
+msgid "Zusätzliche Minuten"
+msgstr "Дополнительные минуты"
+
+msgid "Nur bei Leistungen mit Termin: So viel länger dauert er."
+msgstr "Только для услуг по записи: на столько дольше длится визит."
+
+msgid "Mit der Zusatzleistung dauert der Termin länger — dafür reicht diese Uhrzeit nicht. Bitte wählen Sie eine andere."
+msgstr "С дополнительной услугой запись длится дольше — этого времени не хватает. Выберите другое."
+
+msgid "Mit dieser Zusatzleistung dauert der Termin länger — danach ist nicht genug frei. Verschieben Sie ihn zuerst."
+msgstr "С этой доплатой запись длится дольше — после неё не хватает свободного времени. Сначала перенесите её."
+
+msgid "Hinweis: Der Termin endet jetzt außerhalb der Arbeitszeit."
+msgstr "Внимание: запись теперь заканчивается вне рабочего времени."
+
+#, python-format
+msgid "Der Termin endet jetzt um %(t)s Uhr."
+msgstr "Запись теперь заканчивается в %(t)s."

@@ -46,7 +46,7 @@ storefront/_buybox.html при sellable.buybox_ready (= выбранный ?slot
       <input id="id_voucher" name="voucher_code" type="text" class="w-full rounded-lg border border-gray-300 px-3 py-2 uppercase">
     </div>
   {% endif %}
-  {% include "storefront/_extras.html" %}
+  {% include "storefront/_extras.html" with with_minutes=1 %}
   {% comment %}Личные данные — общий хвост (в попапе или инлайном, см.
   _buybox_contact.html). Выбор времени, абонемент, промокод и Extras — выше.{% endcomment %}
   {% comment %}KA-12 B6: условия отмены ДО брони (снимок этих правил уйдёт в запись).{% endcomment %}

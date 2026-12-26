@@ -1373,15 +1373,36 @@ def service_book(request, pk):
             persons = 1
     # Каждое время ре-валидируем по живой сетке и назначаем ему свой ресурс:
     # разные периоды может обслуживать разный мастер.
+    from apps.core import extras as extras_engine
+
+    # MX-2: тот же фильтр адресности, что в GET — чужую опцию не подсунуть формой.
+    extras_snap = extras_engine.snapshot(
+        request.POST.getlist("extra"), "booking", entity_kind="service", entity_id=str(service.pk)
+    )
+    too_short = _(
+        "Mit der Zusatzleistung dauert der Termin länger — dafür reicht diese Uhrzeit nicht. "
+        "Bitte wählen Sie eine andere."
+    )
     slot_plan = []
     for one in picked_starts:
+        # доплаты набора несёт первая запись — ей и их минуты (FB-34.50.33)
+        added = 0 if slot_plan else extras_engine.total_minutes(extras_snap)
+        length = total_minutes + added
         if one not in availability.service_slots(
-            service, one.date(), resource=chosen, duration_minutes=total_minutes
+            service, one.date(), resource=chosen, duration_minutes=length
         ):
-            messages.error(request, _("This time is no longer available. Please pick another."))
+            fits_without = added and one in availability.service_slots(
+                service, one.date(), resource=chosen, duration_minutes=total_minutes
+            )
+            messages.error(
+                request,
+                too_short
+                if fits_without
+                else _("This time is no longer available. Please pick another."),
+            )
             return refuse()
         one_resource = availability.assign_resource(
-            service, one, resource=chosen, duration_minutes=total_minutes
+            service, one, resource=chosen, duration_minutes=length
         )
         if one_resource is None:
             messages.error(request, _("This time is no longer available. Please pick another."))
@@ -1390,7 +1411,7 @@ def service_book(request, pk):
             (
                 one_resource,
                 one,
-                one + timedelta(minutes=total_minutes),
+                one + timedelta(minutes=length),
                 pricing.variant_price_cents(service, one.date(), variant, seasons)
                 * units
                 * persons,
@@ -1420,12 +1441,6 @@ def service_book(request, pk):
         return refuse()
     if early is not None:
         return early
-    from apps.core import extras as extras_engine
-
-    # MX-2: тот же фильтр адресности, что в GET — чужую опцию не подсунуть формой.
-    extras_snap = extras_engine.snapshot(
-        request.POST.getlist("extra"), "booking", entity_kind="service", entity_id=str(service.pk)
-    )
     # P5 «ценовой слой»: акция услуги применяется АВТОМАТИЧЕСКИ в штатной записи
     # (как авто-скидки stays) — одиночная бронь; для группы (HF-6c) v1 без промо.
     promo = None
@@ -1474,7 +1489,12 @@ def service_book(request, pk):
         messages.error(request, _("This voucher code is not valid."))
         return refuse()
     except (services.SlotTaken, services.ResourceClosed):
-        messages.error(request, _("This time is no longer available. Please pick another."))
+        # времена подряд: доплата удлинила первую запись, и вторая на неё наехала
+        packed = len(slot_plan) > 1 and extras_engine.total_minutes(extras_snap)
+        messages.error(
+            request,
+            too_short if packed else _("This time is no longer available. Please pick another."),
+        )
         return refuse()
     except option_trackers.PoolFull as exc:
         messages.error(
