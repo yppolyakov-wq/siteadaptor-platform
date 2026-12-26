@@ -3098,7 +3098,7 @@ a.st-time:hover, a.st-pill:hover, a.st-chip:hover { box-shadow: inset 0 0 0 2px 
 .sa-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem .75rem; }
 .sa-price { font-family: var(--font-head); font-size: 1.625rem; font-weight: 700; letter-spacing: -.02em; }
 .sa-price small { font-family: var(--font-body, inherit); font-size: .875rem; font-weight: 400; letter-spacing: 0; }
-.sa-chip { display: inline-flex; align-items: center; gap: .375rem; min-height: 48px; padding: .375rem 1.125rem; border-radius: 999px; background: var(--sp-paper); color: var(--sp-ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+.sa-chip { display: inline-flex; flex-wrap: wrap; align-items: center; column-gap: .375rem; line-height: 1.25; min-height: 48px; padding: .375rem 1.125rem; border-radius: 999px; background: var(--sp-paper); color: var(--sp-ink); font-weight: 600; font-variant-numeric: tabular-nums; }
 .sa-chip small { font-weight: 400; }
 .sa-chip:hover { box-shadow: inset 0 0 0 2px var(--sp-link); }
 .sa-main, .sa-rest, .sa-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
@@ -3129,11 +3129,9 @@ a.st-time:hover, a.st-pill:hover, a.st-chip:hover { box-shadow: inset 0 0 0 2px 
 :is(.sa-start, .sa-fits, .sa-card, .sa-gift, .sa-tools, .sa-ask) a:focus-visible { outline: 3px solid var(--sp-link); outline-offset: 2px; }
 /* телефон: короткая процедура — низкая карточка, фото сбоку */
 .sa-grid .sa-kurz:not(.sa-plain) { flex-direction: row; }
-.sa-grid .sa-kurz .sa-photo { width: 32%; aspect-ratio: auto; }
+.sa-grid .sa-kurz .sa-photo { width: 28%; aspect-ratio: auto; }
 .sa-grid .sa-lang .sa-photo { aspect-ratio: 1.1; }
 @container (min-width: 620px) {
-  .sa-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .sa-grid :is(.sa-mittel, .sa-lang) { grid-column: 1 / -1; }
   .sa-grid :is(.sa-mittel, .sa-lang):not(.sa-plain) { flex-direction: row; }
   .sa-grid :is(.sa-mittel, .sa-lang) .sa-photo { width: 50%; aspect-ratio: auto; min-height: 20rem; }
 }
