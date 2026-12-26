@@ -637,11 +637,32 @@ LOOK_FAMILIES = [
         "highlight": "#ffdb7a",
         "theme": "",
     },
+    # FB-34, дизайн C (владелец, 2026-12-23): «Outlet» — магазин находок: вход по цене, жёлтый и
+    # малиновый, пастель, Nunito, скидка круглой наклейкой.
+    {
+        "key": "outlet",
+        "label": _("Outlet"),
+        "description_de": _(
+            "Für Restposten und Schnäppchen: Einstieg nach Preis, runde Formen, Bonbonfarben."
+        ),
+        "font": "organic",
+        "typography": {"weight_head": 800, "line_height": 1.5},
+        "site_defaults": {
+            "card_radius": 26,
+            "card_shadow": False,
+            "card_bg": "#ffffff",
+            "card_padding": 0,
+            "page_bg": "#ffffff",
+        },
+        "nav_style": "shop",
+        "hero_style": "split",
+        "theme": "",
+    },
 ]
 
 #: FB-34: дизайны с магазинной страницей товара и корзины (`templates/storefront/katalog/`):
 #: число кнопками, сумма на кнопке, правка корзины на месте. Новый дизайн магазина — строка здесь.
-SHOP_PAGE_LOOKS = ("katalog", "klassik", "lookbook", "marke")
+SHOP_PAGE_LOOKS = ("katalog", "klassik", "lookbook", "marke", "outlet")
 
 
 def is_shop_page(cfg) -> bool:
@@ -690,6 +711,8 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#312721",
         # FB-34: theke
         "#20307a",
+        # FB-34: outlet
+        "#c2410c",
     ),
     "butcher": (
         "#b91c1c",
@@ -723,6 +746,8 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#371e23",
         # FB-34: theke
         "#20307a",
+        # FB-34: outlet
+        "#b91c1c",
     ),
     "grocery": (
         "#15803d",
@@ -756,6 +781,8 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#1c2d29",
         # FB-34: theke
         "#20307a",
+        # FB-34: outlet
+        "#15803d",
     ),
     "clothing": (
         "#111827",
@@ -789,6 +816,8 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#212d42",
         # FB-34: theke
         "#20307a",
+        # FB-34: outlet
+        "#be185d",
     ),
     "restaurant": (
         "#b45309",
@@ -822,6 +851,8 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#2b2324",
         # FB-34: theke
         "#20307a",
+        # FB-34: outlet
+        "#c2410c",
     ),
     "cafe": (
         "#92400e",
@@ -855,6 +886,8 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#312825",
         # FB-34: theke
         "#20307a",
+        # FB-34: outlet
+        "#b4232a",
     ),
     "retail": (
         "#4f46e5",
@@ -888,6 +921,8 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#1b1d22",
         # FB-34: theke
         "#20307a",
+        # FB-34: outlet
+        "#d81b60",
     ),
     "online_shop": (
         "#4f46e5",
@@ -921,6 +956,8 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#1b1d22",
         # FB-34: theke
         "#20307a",
+        # FB-34: outlet
+        "#d81b60",
     ),
     "tour_operator": (
         "#0e7490",
@@ -954,6 +991,8 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#1c2d37",
         # FB-34: theke
         "#20307a",
+        # FB-34: outlet
+        "#0369a1",
     ),
     "hotel": (
         "#0e7490",
@@ -987,6 +1026,8 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#1d293c",
         # FB-34: theke
         "#20307a",
+        # FB-34: outlet
+        "#1d4ed8",
     ),
     "friseur": (
         "#0f766e",
@@ -1020,6 +1061,8 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#312330",
         # FB-34: theke
         "#20307a",
+        # FB-34: outlet
+        "#be185d",
     ),
     "handwerker": (
         "#ea580c",
@@ -1053,6 +1096,8 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#272b34",
         # FB-34: theke
         "#20307a",
+        # FB-34: outlet
+        "#1d4ed8",
     ),
     "werkstatt": (
         "#1e40af",
@@ -1086,6 +1131,8 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#222936",
         # FB-34: theke
         "#20307a",
+        # FB-34: outlet
+        "#b91c1c",
     ),
     "events": (
         "#7c3aed",
@@ -1119,6 +1166,8 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#28233c",
         # FB-34: theke
         "#20307a",
+        # FB-34: outlet
+        "#7c3aed",
     ),
     # GK-1: frisch/bio-грин + тёплый warm
     "catering": (
@@ -1153,6 +1202,8 @@ ARCHETYPE_LOOK_ACCENTS = {
         "#222d2a",
         # FB-34: theke
         "#20307a",
+        # FB-34: outlet
+        "#be123c",
     ),
     # fmt: on
 }
@@ -1512,6 +1563,7 @@ COMPOSITIONS = {
     "lookbook": _("Bögen → Looks → Neuheiten → Farben"),
     "marke": _("Versprechen → wenige Stücke → Werkstatt → Stimme"),
     "theke": _("Tag und Uhrzeit → Theke → Tüte"),
+    "outlet": _("Fund der Woche → nach Preis → Neues → letzte Stücke"),
 }
 
 
@@ -2438,6 +2490,39 @@ BUNDLES = [
                 "reviews",
                 "contact",
             ),
+        },
+    },
+    {
+        # FB-34, дизайн C «Outlet» (владелец, 2026-12-23): находки по цене, честный остаток.
+        "key": "outlet",
+        "label": _("Outlet"),
+        "description_de": _(
+            "Für Restposten und Schnäppchen: Einstieg nach Preis, runde Formen, Bonbonfarben."
+        ),
+        "recommended_for": ("online_shop", "retail"),
+        "look": "outlet",
+        "composition": "outlet",
+        "config": {
+            "hero_style": "split",
+            "nav_style": "shop",
+            "hero_widget": "none",
+            "media_shape": "square",
+            "card_style": "katalog",
+            "catalog_layout": {"cols": 5},
+            "sections_on": ("hero", "products", "process", "contact"),
+            "sections_off": (
+                "archetypes",
+                "categories",
+                "team",
+                "gallery",
+                "before_after",
+                "testimonials",
+                "trust",
+                "usp_bar",
+            ),
+            "sections_order": ("hero", "products", "promotions", "process", "reviews", "contact"),
+            "section_layouts": {"products": {"cols": 5, "rows": 2}},
+            "page_presets": {"cart": "vertrauen"},
         },
     },
 ]

@@ -42630,3 +42630,35 @@ msgstr "Für Werkstatt und kleine Marke: wenige Stücke, große Worte, viel Hand
 
 msgid "Versprechen → wenige Stücke → Werkstatt → Stimme"
 msgstr "Versprechen → wenige Stücke → Werkstatt → Stimme"
+
+msgid "Alles bis"
+msgstr "Alles bis"
+
+msgid "Fund der Woche"
+msgstr "Fund der Woche"
+
+msgid "Fund der Woche → nach Preis → Neues → letzte Stücke"
+msgstr "Fund der Woche → nach Preis → Neues → letzte Stücke"
+
+#, python-format
+msgid "Fund der Woche, bis %(d)s"
+msgstr "Fund der Woche, bis %(d)s"
+
+msgid "Für Restposten und Schnäppchen: Einstieg nach Preis, runde Formen, Bonbonfarben."
+msgstr "Für Restposten und Schnäppchen: Einstieg nach Preis, runde Formen, Bonbonfarben."
+
+msgid "Größe wählen"
+msgstr "Größe wählen"
+
+msgid "Nach Preis"
+msgstr "Nach Preis"
+
+msgid "Nur noch ein paar"
+msgstr "Nur noch ein paar"
+
+msgid "Outlet"
+msgstr "Outlet"
+
+#, python-format
+msgid "Sie sparen %(eur)s %(c)s"
+msgstr "Sie sparen %(eur)s %(c)s"

@@ -25856,6 +25856,12 @@ CRITICAL и HIGH в диффе нет. Исправлено: форма вари
   (`apps/catalog/facets.py::sale_prices`), товар с размерами без своей цены показывает цену акции на карточке, в выборе размера и
   на странице товара (раньше — старую цену, а корзина брала меньше), Grundpreis — от показанной цены (PAngV). Общее для всех
   магазинов, без миграций. Замки — `apps/catalog/tests/test_fb34_price_filter.py`.
+- **2026-12-26 · FB-34.C2–C5** — дизайн «Outlet» (план §19), к проверке владельцем: товар недели с настоящей скидкой, вход
+  «Alles bis 5/10/20/50 €» (только ступени с товаром, число = страница за ссылкой), «Nur noch ein paar» — настоящий остаток,
+  «ab» в меню — низшая цена к оплате, «Sie sparen» — только против цены сравнения (§ 11 PAngV). Логика — `apps/catalog/bargains.py`,
+  своё — `templates/storefront/outlet/`. Заголовок блока «Ablauf» — `section_titles["process"]`. Демо `bargain_shop`
+  («Glücksgriff», `gluecksgriff.`, `apps/tenants/demo_outlet.py`), 5 языков, без миграций. Замки —
+  `apps/orders/tests/test_fb34_outlet_pages.py`. Снимки — `docs/design/fb34-width/outlet/`.
 
 ## 2026-12-24 — FB-34.10 и FB-34.11: свободное время и мастера в команде сайта
 

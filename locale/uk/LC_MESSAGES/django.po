@@ -42966,3 +42966,35 @@ msgstr "Для майстерні й невеликої марки: мало р�
 
 msgid "Versprechen → wenige Stücke → Werkstatt → Stimme"
 msgstr "Обіцянка → трохи речей → майстерня → відгук"
+
+msgid "Alles bis"
+msgstr "Усе до"
+
+msgid "Fund der Woche"
+msgstr "Знахідка тижня"
+
+msgid "Fund der Woche → nach Preis → Neues → letzte Stücke"
+msgstr "Знахідка тижня → за ціною → новинки → останні штуки"
+
+#, python-format
+msgid "Fund der Woche, bis %(d)s"
+msgstr "Знахідка тижня, до %(d)s"
+
+msgid "Für Restposten und Schnäppchen: Einstieg nach Preis, runde Formen, Bonbonfarben."
+msgstr "Для залишків і вигідних знахідок: вхід за ціною, круглі форми, цукеркові кольори."
+
+msgid "Größe wählen"
+msgstr "Обрати розмір"
+
+msgid "Nach Preis"
+msgstr "За ціною"
+
+msgid "Nur noch ein paar"
+msgstr "Залишилось трохи"
+
+msgid "Outlet"
+msgstr "Аутлет"
+
+#, python-format
+msgid "Sie sparen %(eur)s %(c)s"
+msgstr "Ви заощаджуєте %(eur)s %(c)s"

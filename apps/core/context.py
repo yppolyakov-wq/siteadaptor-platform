@@ -429,8 +429,11 @@ def modules_nav(request):
 
         def _panel_menu():
             items = menu_mod.resolve_menu(tenant, "top", _menu_cfg, panel=True)
-            if (cfg.get("design") or {}).get("look") in ("lookbook", "marke"):
+            look = (cfg.get("design") or {}).get("look")
+            if look in ("lookbook", "marke", "outlet"):
                 items = menu_mod.with_goods(tenant, items)
+            if look == "outlet":
+                items = menu_mod.with_low_prices(tenant, items)
             return menu_mod.mark_current(items, request.get_full_path())
 
         storefront_menu = SimpleLazyObject(_panel_menu)

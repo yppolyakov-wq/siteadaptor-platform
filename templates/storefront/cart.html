@@ -142,7 +142,7 @@
         выбранной доставке (JS ниже) — при самовывозе строка вводила бы в
         заблуждение; при PLZ-зонах порог может отличаться → оговорка.{% endcomment %}
         <div id="free-shipping-hint" class="hidden rounded-xl bg-emerald-50 border border-emerald-100 px-3 py-2" data-free-cents="{{ delivery_free_cents|default:0 }}">
-          <p class="text-sm text-emerald-800"><span aria-hidden="true">🚚</span> {% blocktrans with amount=delivery_free_gap_eur %}Nur noch {{ amount }} € bis zum kostenlosen Versand{% endblocktrans %}
+          <p class="text-sm text-emerald-800"><span aria-hidden="true">🚚</span> {% blocktrans with amount=delivery_free_gap_eur|floatformat:2 %}Nur noch {{ amount }} € bis zum kostenlosen Versand{% endblocktrans %}
             <span class="text-emerald-800 text-xs">({% trans "Standardversand" %})</span></p>
           <div class="mt-1.5 h-1.5 rounded-full bg-emerald-100 overflow-hidden">
             <div class="h-full rounded-full bg-emerald-500" style="width: {{ delivery_free_progress }}%"></div>
@@ -158,7 +158,7 @@
         {# 23v (S23k-legal-note): «Hinweis» бизнеса — над «Subtotal»; между «inkl. MwSt.» и кнопкой § 312j текста бизнеса нет #}
         {% if cart_summary.note %}<p class="text-sm text-gray-700 whitespace-pre-line" data-cart-summary-note{% if cart_summary.note_lang %} lang="{{ cart_summary.note_lang }}"{% endif %}>{{ cart_summary.note }}</p>{% endif %}{% if gift_wrap.on %}<div class="flex items-center justify-between text-gray-600" data-gift-wrap-line><span>{% trans "Geschenkverpackung" %}</span><span>{% if gift_wrap.cents %}{{ gift_wrap.price|floatformat:2 }} {{ currency|cursym }}{% else %}{% trans "kostenlos" %}{% endif %}</span></div>{% endif %}
         <div class="flex items-center justify-between text-gray-600"><span>{% trans "Subtotal" %}</span><span>{{ total }} {{ currency|cursym }}</span></div>
-        {% if discount %}<div class="flex items-center justify-between text-green-700"><span>{% trans "Discount" %}</span><span>−{{ discount }} {{ currency|cursym }}</span></div>{% endif %}
+        {% if discount %}<div class="flex items-center justify-between text-green-700"><span>{% trans "Discount" %}</span><span>−{{ discount }} {{ currency|cursym }}</span></div>{% endif %}{% if storefront_look == "outlet" and cart_savings %}<p data-ou-saved>{% blocktrans with eur=cart_savings|floatformat:2 c=currency|cursym %}Sie sparen {{ eur }} {{ c }}{% endblocktrans %}</p>{% endif %}
         {% if gift %}<div class="flex items-center justify-between text-rose-700" data-cart-gift><span><span aria-hidden="true">🎁</span> {% blocktrans with name=gift.product %}Gratis dazu: {{ name }}{% endblocktrans %}</span><span>0,00 {{ currency|cursym }}</span></div>{% endif %}
         {% if gift_next %}<p class="text-xs text-gray-500" data-cart-gift-next>{% blocktrans with eur=gift_missing|floatformat:2 c=currency|cursym name=gift_next.product %}Noch {{ eur }} {{ c }} bis zum Geschenk: {{ name }}{% endblocktrans %}</p>{% endif %}
         <div id="summary-delivery" class="hidden items-center justify-between text-gray-600"><span><span aria-hidden="true">🚚</span> {% trans "Delivery" %}</span><span data-delivery-fee></span></div>

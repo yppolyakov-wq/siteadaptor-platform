@@ -226,6 +226,34 @@ def hero_deal_card(context):
     return {"deal": deal_of_day()}
 
 
+@register.simple_tag(takes_context=True)
+def outlet_prices(context) -> list:
+    """FB-34 «Outlet»: ступени «Alles bis N €»; на странице спрашивают трижды — помним в запросе."""
+    from apps.catalog.bargains import price_steps
+
+    request = context.get("request")
+    steps = getattr(request, "_outlet_prices", None)
+    if steps is None:
+        steps = price_steps()
+        if request is not None:
+            request._outlet_prices = steps
+    return steps
+
+
+@register.simple_tag
+def outlet_find() -> dict | None:
+    from apps.catalog.bargains import find_of_the_week
+
+    return find_of_the_week()
+
+
+@register.simple_tag
+def outlet_few() -> list:
+    from apps.catalog.bargains import few_left
+
+    return few_left()
+
+
 @register.inclusion_tag("storefront/sections/_hero_bento.html", takes_context=True)
 def hero_bento(context):
     """DL-13 C2: плитки Bento-hero. Бренд-плитка (заголовок/текст/CTA) — всегда;

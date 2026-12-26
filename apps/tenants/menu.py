@@ -806,6 +806,34 @@ def with_goods(tenant, items: list[dict]) -> list[dict]:
     return [{**n, "goods": goods.get(n.get("slug")) or []} for n in items]
 
 
+def with_low_prices(tenant, items: list[dict]) -> list[dict]:
+    """FB-34 («Outlet»): разделу — низшая цена к оплате («ab 5,90 €») вместо числа и его фото."""
+    import logging
+
+    from django.db import DatabaseError, transaction
+
+    from apps.catalog.bargains import menu_extras
+
+    slugs = [n["slug"] for n in items if n.get("slug")]
+    if not slugs:
+        return items
+    extras = getattr(tenant, "_menu_low_memo", None)
+    if extras is None:
+        try:
+            with transaction.atomic():
+                extras = menu_extras(slugs)
+        except DatabaseError:
+            logging.getLogger(__name__).warning("menu: цены разделов не собрались", exc_info=True)
+            extras = {}
+        tenant._menu_low_memo = extras
+    out = []
+    for node in items:
+        extra = extras.get(node.get("slug")) or {}
+        image = node.get("image") or extra.get("image") or ""
+        out.append({**node, "low_price": extra.get("low_price"), "image": image})
+    return out
+
+
 def mark_current(items: list[dict], full_path: str) -> list[dict]:
     """Раздел, в котором находится страница `full_path` (`request.get_full_path()`): "page" — она
     сама, "true" — внутри него. Якорь (`/#faq`) разделом не бывает, адрес с `?` — только целиком.

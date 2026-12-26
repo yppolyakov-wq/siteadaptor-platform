@@ -106,9 +106,12 @@ def kit_triplet(kit, key: str) -> tuple[int, int, int]:
 
 def audit(kit) -> list[dict]:
     rows = []
-    styles, _layouts = kit_styles_layouts(kit)
+    styles, layouts = kit_styles_layouts(kit)
     for key, n in kit_sections(kit).items():
         m, s, lg = kit_triplet(kit, key)
+        rows_cap = (layouts.get(key) or {}).get("rows")
+        if key == "products" and rows_cap:  # «рядов: N» — сервер берёт ряды × колонки
+            n = min(_count_products(kit), rows_cap * lg)
         count = n
         if key == "promotions" and styles.get("promotions") in ("spotlight", "banner"):
             # spotlight: featured + 2 плитки сбоку, сетка — с 4-й; banner — с 2-й
