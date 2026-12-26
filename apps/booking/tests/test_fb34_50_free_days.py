@@ -123,7 +123,7 @@ def test_fully_booked_fortnight_jumps_to_the_first_free_day():
 
 def test_panel_leads_to_the_chosen_time():
     anna = _resource()
-    for n in range(1, 8):
+    for n in range(1, 7):  # сегодня без часов: иначе ответ зависит от часа прогона
         _rule(anna, _day(n))
     cut = _service(name="Schneiden", duration_minutes=60, price_cents=5200)
     html = _html({"leistung": str(cut.pk)})
