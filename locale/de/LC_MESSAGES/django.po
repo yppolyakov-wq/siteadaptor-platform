@@ -42881,6 +42881,10 @@ msgstr "Roh"
 msgid "Gegart"
 msgstr "Gegart"
 
+#, python-format
+msgid "„%(item)s“ gibt es am %(day)s nicht. Eine Bestellung gilt für einen Tag – bitte bestellen Sie es getrennt."
+msgstr "„%(item)s“ gibt es am %(day)s nicht. Eine Bestellung gilt für einen Tag – bitte bestellen Sie es getrennt."
+
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"
 msgstr "fb33-stack-anchor-s34"

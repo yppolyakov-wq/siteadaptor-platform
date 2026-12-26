@@ -854,8 +854,19 @@ def cart_add(request):
     cart = _cart(request)
     if inscription.too_many(cart, key):
         return _add_error(request, _("Zu viele verschiedene Aufschriften in einem Warenkorb."))
+    # FB-34.60.9.3: время, выбранное у блюда; не подошло — ни корзина, ни прежний выбор не меняются
+    slot = None
+    if raw_slot := request.POST.get("pickup_slot"):
+        there = preorder.cart_products(
+            _cart_items(request), _combo_items(request), _pool_items(request)
+        )
+        slot, error = pickup_choice.check(request, raw_slot, [product, *there])
+        if error:
+            return _add_error(request, error, product_pk=product.pk)
     cart[key] = min(cart.get(key, 0) + qty, MAX_QTY)
     request.session[CART_SESSION_KEY] = cart
+    if slot is not None:
+        request.session[pickup_choice.SESSION_KEY] = slot.isoformat()
     _remember_attribution(request)
     if request.headers.get(
         "X-Tk-Bag"
@@ -1376,6 +1387,10 @@ def cart_view(request):
             kept=kept if isinstance(kept, dict) else None,
         )
     )
+    if not ctx.get("theke") and not isinstance(kept, dict) and not request.session.get("table"):
+        chosen = pickup_choice.as_input(request)
+        if chosen:
+            ctx["checkout_input"] = chosen
     return render(request, "storefront/cart.html", ctx)
 
 

@@ -43236,6 +43236,10 @@ msgstr "Сырое"
 msgid "Gegart"
 msgstr "Приготовлено"
 
+#, python-format
+msgid "„%(item)s“ gibt es am %(day)s nicht. Eine Bestellung gilt für einen Tag – bitte bestellen Sie es getrennt."
+msgstr "«%(item)s» %(day)s не готовят. Один заказ — на один день, закажите это блюдо отдельно."
+
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"
 msgstr "fb33-stack-anchor-s34"
