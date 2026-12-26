@@ -27,7 +27,7 @@ def _categories(p) -> list:
             "Kontor",
             "289.00",
             "Aktentasche für Laptop, Ordner und Butterbrot. Wird mit jedem Jahr dunkler und schöner.",
-            ["ol-sub-taschen", "ol-duffel"],
+            ["nw-aktentasche", "nw-reisetasche"],
             variants=_colors("289.00", "Cognac", "Schwarz", "Oliv"),
             material=_LEDER,
             care="Zweimal im Jahr fetten, eine Dose liegt bei",
@@ -41,7 +41,7 @@ def _categories(p) -> list:
             "Wochenende",
             "389.00",
             "Reisetasche für zwei bis drei Tage. Passt ins Gepäckfach.",
-            "ol-duffel",
+            "nw-reisetasche",
             variants=_colors("389.00", "Cognac", "Schwarz"),
             material=_LEDER,
             care="Zweimal im Jahr fetten",
@@ -96,7 +96,7 @@ def _categories(p) -> list:
             "Zeit",
             "45.00",
             "Uhrenband mit gerader Naht, passt an die meisten Uhren.",
-            "ol-watch-leather",
+            "nw-uhrenband",
             variants=_sizes("45.00", ("18 mm", "20 mm")),
             material=_LEDER,
             origin="Düsseldorf",
@@ -104,7 +104,7 @@ def _categories(p) -> list:
         ),
     ]
     return [
-        ("Taschen", "taschen", taschen, [], "Zum Arbeiten und Reisen", "", "ol-sub-taschen"),
+        ("Taschen", "taschen", taschen, [], "Zum Arbeiten und Reisen", "", "nw-aktentasche"),
         ("Gürtel", "guertel", guertel, [], "In Ihrer Länge", "", "guertel-tau"),
         ("Kleines", "kleines", kleines, [], "Geldbörse und Uhrenband", "", "wallets-shelf"),
     ]
@@ -125,12 +125,12 @@ def marke_kit(kit_cls, product):
         bundle="marke",
         card_style="katalog",
         variant_style="axes",
-        hero_image_kw="ol-duffel",
+        hero_image_kw="nw-reisetasche",
         hero_title="Gemacht, um repariert zu werden.",
         hero_text="Taschen und Gürtel aus einem Leder, einer Werkstatt, sieben Paar Händen.",
         heroes=[
             {
-                "image_kw": "ol-duffel",
+                "image_kw": "nw-reisetasche",
                 "title": "Gemacht, um repariert zu werden.",
                 "text": "Taschen und Gürtel aus einem Leder, einer Werkstatt, sieben Paar Händen.",
                 "button_label": "Die sieben Stücke ansehen",
@@ -168,7 +168,7 @@ def marke_kit(kit_cls, product):
             "bank_bic": "DUSSDEDDXXX",
             "invoice_b2b": True,
         },
-        gallery_kw=["shop-atelier-werkstatt", "shop-atelier-versand", "ol-sub-taschen"],
+        gallery_kw=["shop-atelier-werkstatt", "shop-atelier-versand", "nw-aktentasche"],
         process=[
             ("Zuschneiden", "Aus einer Haut werden zwei Taschen. Reste werden Schlüsselbänder."),
             ("Nähen", "Sattlerstich mit zwei Nadeln. Reißt ein Faden, hält der andere."),
@@ -207,7 +207,7 @@ def marke_kit(kit_cls, product):
                 (
                     "image_text",
                     {
-                        "url": "/static/demo/photos/ol-duffel.webp",
+                        "url": "/static/demo/photos/nw-reisetasche.webp",
                         "title": "So altert unser Leder",
                         "body": "Diese Reisetasche ist elf Jahre alt. Sonne, Regen und Hände haben "
                         "sie gefärbt. Kratzer verschwinden beim Fetten, der Rest bleibt als "

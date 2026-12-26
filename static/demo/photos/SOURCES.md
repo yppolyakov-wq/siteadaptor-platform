@@ -770,3 +770,6 @@ Slots ohne ehrliches Foto behalten den thematischen SVG-Platzhalter.
 - `mar-shorts-hell.webp` — https://stocksnap.io/photo/fashion-waist-PCVPBKR7XG — CC0 1.0 (Matt Moloney) — свой кадр (обрезка) демо `lookbook_boutique`
 - `mar-look-rosa.webp` — https://www.rawpixel.com/image/6039264/jacket-hanger-free-public-domain-cc0-photo — CC0 1.0 — свой кадр (обрезка) демо `lookbook_boutique`
 - `mar-look-feld.webp` — https://www.rawpixel.com/image/3284308/free-photo-image-fashion-flower-dress — CC0 1.0 — свой кадр (обрезка) демо `lookbook_boutique`
+- `nw-reisetasche.webp` — https://www.rawpixel.com/image/3286872/free-photo-image-vintage-bag-luggage — CC0 1.0 — тот же кадр, что `ol-duffel`, своим именем для демо `leather_workshop`
+- `nw-aktentasche.webp` — https://www.rawpixel.com/image/3305481/free-photo-image-briefcase-leather-bag — CC0 1.0 — тот же кадр, что `ol-sub-taschen`, своим именем для демо `leather_workshop`
+- `nw-uhrenband.webp` — https://www.rawpixel.com/image/5967643/wood-and-leather-watches — CC0 1.0 — тот же кадр, что `ol-watch-leather`, своим именем для демо `leather_workshop`

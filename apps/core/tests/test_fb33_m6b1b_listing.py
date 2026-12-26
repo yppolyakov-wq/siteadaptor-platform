@@ -415,6 +415,7 @@ SETTING_READERS = {
     "apps/core/site_schema.py": "экран «Seitenaufbau»: строки настроек типа",
     "apps/core/setup_steps.py": "мастер: готовность каталога",
     "apps/tenants/demo_kits.py": "сидер китов (M6b4)",
+    "apps/tenants/demo_marke.py": "данные кита, пишет сидер `demo_kits`",
     "apps/tenants/sitetemplates.py": "готовые дизайны пишут настройки типа",
     "templates/tenant/site_home.html": "главная сайта в кабинете",
 }

@@ -92,6 +92,7 @@ _FIXED = "только фикс-хост типа страницы через т
 C = {
     "apps/imports/cscart.py": "пишет только хост типа `info`; `ContentPage` рождается наследующей (план стопки 19 §2а)",
     "apps/core/structure_migration.py": "ядро переноса (M6b3): читает старое хранилище ради `candidate` (18d-10)",
+    "apps/tenants/demo_marke.py": "данные кита: блоки фикс-хоста типа, пишет сидер `demo_kits`",
     "apps/tenants/onboarding.py": "общие хосты типов при создании сайта",
     "apps/tenants/sitetemplates.py": "общие хосты типов при создании сайта",
     "apps/core/page_axes_migration.py": "FB-31.7 по индексу `build_index` (фильтр `{}` — А-24)",
