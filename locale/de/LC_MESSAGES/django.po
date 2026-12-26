@@ -42857,6 +42857,30 @@ msgstr "Größen im Vergleich"
 msgid "Fast geschafft"
 msgstr "Fast geschafft"
 
+msgid "Burger"
+msgstr "Burger"
+
+msgid "Cheddargelb und Himbeere, große Schrift und freigestellte Fotos."
+msgstr "Cheddargelb und Himbeere, große Schrift und freigestellte Fotos."
+
+msgid "Sushi"
+msgstr "Sushi"
+
+msgid "Helles Grau, Schwarz und Lachs; ruhig, mit runden Knöpfen."
+msgstr "Helles Grau, Schwarz und Lachs; ruhig, mit runden Knöpfen."
+
+msgid "Falafel und Kebab"
+msgstr "Falafel und Kebab"
+
+msgid "Türkis und Aubergine, kräftige Schrift, runde Fotos."
+msgstr "Türkis und Aubergine, kräftige Schrift, runde Fotos."
+
+msgid "Roh"
+msgstr "Roh"
+
+msgid "Gegart"
+msgstr "Gegart"
+
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"
 msgstr "fb33-stack-anchor-s34"
@@ -42964,27 +42988,3 @@ msgstr "Der Import wurde abgebrochen. Ein Teil der Zeilen ist vielleicht schon g
 #. FB-33 стопка 34 — 34g, файл импорта не читается
 msgid "Die Datei lässt sich nicht lesen. Bitte speichern Sie sie in Excel als „CSV UTF-8“ oder als .xlsx und laden Sie sie erneut hoch."
 msgstr "Die Datei lässt sich nicht lesen. Bitte speichern Sie sie in Excel als „CSV UTF-8“ oder als .xlsx und laden Sie sie erneut hoch."
-
-msgid "Burger"
-msgstr "Burger"
-
-msgid "Cheddargelb und Himbeere, große Schrift und freigestellte Fotos."
-msgstr "Cheddargelb und Himbeere, große Schrift und freigestellte Fotos."
-
-msgid "Sushi"
-msgstr "Sushi"
-
-msgid "Helles Grau, Schwarz und Lachs; ruhig, mit runden Knöpfen."
-msgstr "Helles Grau, Schwarz und Lachs; ruhig, mit runden Knöpfen."
-
-msgid "Falafel und Kebab"
-msgstr "Falafel und Kebab"
-
-msgid "Türkis und Aubergine, kräftige Schrift, runde Fotos."
-msgstr "Türkis und Aubergine, kräftige Schrift, runde Fotos."
-
-msgid "Roh"
-msgstr "Roh"
-
-msgid "Gegart"
-msgstr "Gegart"
