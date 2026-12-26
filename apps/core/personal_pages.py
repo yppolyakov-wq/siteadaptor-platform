@@ -34,6 +34,7 @@ PERSONAL_ROUTES = frozenset(
         "storefront-auftrag",
         # запись по времени
         "storefront-termin-ok",
+        "storefront-termin-ics",
         "storefront-termin-pay",
         "storefront-termin-manage",
         # номер (по датам)

@@ -22,12 +22,12 @@ MENU_ROWS = 5
 TIMES_LIMIT, TIMES_WINDOW = 120, 60
 
 
-def times_allowed(request) -> bool:
+def times_allowed(request, *, picked=None) -> bool:
     """Показывать ли дни и времена: касса записи открыта и посетитель не перебирает адреса.
     Сверх предела страница остаётся — без времён, с кнопкой «Termin wählen»."""
     if not readiness.sell_allowed(request.tenant, "termine"):
         return False
-    if not request.GET.get("leistung"):
+    if not (request.GET.get("leistung") if picked is None else picked):
         return True
     return not ratelimit.hit(
         "besuch", ratelimit.client_net(request), limit=TIMES_LIMIT, window=TIMES_WINDOW

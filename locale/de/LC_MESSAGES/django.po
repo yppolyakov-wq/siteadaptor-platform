@@ -42444,3 +42444,150 @@ msgstr "„%(name)s“: niemand, der sie anbietet, ist online buchbar."
 
 msgid "Online ist diese Leistung gerade nicht buchbar. Bitte rufen Sie uns an."
 msgstr "Online ist diese Leistung gerade nicht buchbar. Bitte rufen Sie uns an."
+
+#, python-format
+msgid "%(a)s bis %(b)s Uhr"
+msgstr "%(a)s bis %(b)s Uhr"
+
+#, python-format
+msgid "%(d)s um %(t)s"
+msgstr "%(d)s um %(t)s"
+
+#, python-format
+msgid "%(name)s dazunehmen"
+msgstr "%(name)s dazunehmen"
+
+msgid "Abend"
+msgstr "Abend"
+
+#, python-format
+msgid "Anzahlung jetzt online: %(d)s €. Den Rest zahlen Sie im Salon."
+msgstr "Anzahlung jetzt online: %(d)s €. Den Rest zahlen Sie im Salon."
+
+msgid "Bei wem?"
+msgstr "Bei wem?"
+
+#, python-format
+msgid "Bis %(d)s um %(t)s Uhr"
+msgstr "Bis %(d)s um %(t)s Uhr"
+
+#, python-format
+msgid "Bis %(w)s um %(t)s Uhr"
+msgstr "Bis %(w)s um %(t)s Uhr"
+
+msgid "Bitte wählen Sie eine andere Uhrzeit."
+msgstr "Bitte wählen Sie eine andere Uhrzeit."
+
+msgid "Danke für Ihren Besuch"
+msgstr "Danke für Ihren Besuch"
+
+msgid "Der Code wird beim Buchen geprüft und abgezogen."
+msgstr "Der Code wird beim Buchen geprüft und abgezogen."
+
+msgid "Der Platz ist für Sie vorgemerkt."
+msgstr "Der Platz ist für Sie vorgemerkt."
+
+msgid "Der Preis gilt pro Person."
+msgstr "Der Preis gilt pro Person."
+
+msgid "Die Bestätigung kommt per E-Mail. Über den Link darin können Sie verschieben oder absagen."
+msgstr "Die Bestätigung kommt per E-Mail. Über den Link darin können Sie verschieben oder absagen."
+
+msgid "Diese Uhrzeit ist nicht mehr frei"
+msgstr "Diese Uhrzeit ist nicht mehr frei"
+
+msgid "Dieser Termin ist abgesagt"
+msgstr "Dieser Termin ist abgesagt"
+
+msgid "Ein Konto brauchen Sie nicht."
+msgstr "Ein Konto brauchen Sie nicht."
+
+msgid "Gleich dazunehmen"
+msgstr "Gleich dazunehmen"
+
+msgid "Gutschein oder Mehrfachkarte einlösen"
+msgstr "Gutschein oder Mehrfachkarte einlösen"
+
+msgid "Hier ist online gerade nichts frei. Wählen Sie jemand anderen oder rufen Sie uns an."
+msgstr "Hier ist online gerade nichts frei. Wählen Sie jemand anderen oder rufen Sie uns an."
+
+msgid "Ihre Anfrage ist da"
+msgstr "Ihre Anfrage ist da"
+
+msgid "Ihr Termin steht."
+msgstr "Ihr Termin steht."
+
+msgid "In den Kalender"
+msgstr "In den Kalender"
+
+msgid "Leistung ändern"
+msgstr "Leistung ändern"
+
+msgid "Leistung ändern oder etwas dazunehmen"
+msgstr "Leistung ändern oder etwas dazunehmen"
+
+msgid "Nachmittag"
+msgstr "Nachmittag"
+
+msgid "Vormittag"
+msgstr "Vormittag"
+
+msgid "Nichts frei."
+msgstr "Nichts frei."
+
+msgid "Sie zahlen im Salon."
+msgstr "Sie zahlen im Salon."
+
+msgid "Wann möchten Sie kommen?"
+msgstr "Wann möchten Sie kommen?"
+
+msgid "Welche Uhrzeit?"
+msgstr "Welche Uhrzeit?"
+
+msgid "Welcher Tag?"
+msgstr "Welcher Tag?"
+
+msgid "Wie erreichen wir Sie?"
+msgstr "Wie erreichen wir Sie?"
+
+msgid "gerade nichts frei"
+msgstr "gerade nichts frei"
+
+msgid "morgen"
+msgstr "morgen"
+
+msgid "wer zuerst frei ist"
+msgstr "wer zuerst frei ist"
+
+msgid "zuerst frei"
+msgstr "zuerst frei"
+
+msgid "Zusammen"
+msgstr "Zusammen"
+
+msgid "Das hat gerade nicht geklappt. Bitte tippen Sie noch einmal."
+msgstr "Das hat gerade nicht geklappt. Bitte tippen Sie noch einmal."
+
+msgid "Die gewünschte Person ist online nicht buchbar. Bitte wählen Sie neu."
+msgstr "Die gewünschte Person ist online nicht buchbar. Bitte wählen Sie neu."
+
+msgid "Eine Person mehr"
+msgstr "Eine Person mehr"
+
+msgid "Eine Person weniger"
+msgstr "Eine Person weniger"
+
+msgid "Gerade fragen sehr viele nach Zeiten. Bitte laden Sie die Seite in einer Minute neu."
+msgstr "Gerade fragen sehr viele nach Zeiten. Bitte laden Sie die Seite in einer Minute neu."
+
+msgid "Hier ist online nichts mehr frei. Bitte wählen Sie neu."
+msgstr "Hier ist online nichts mehr frei. Bitte wählen Sie neu."
+
+msgid "Ihr Termin"
+msgstr "Ihr Termin"
+
+msgid "Wie viele Personen?"
+msgstr "Wie viele Personen?"
+
+msgid "Zu viele Versuche. Bitte warten Sie einige Minuten oder rufen Sie uns an."
+msgstr "Zu viele Versuche. Bitte warten Sie einige Minuten oder rufen Sie uns an."

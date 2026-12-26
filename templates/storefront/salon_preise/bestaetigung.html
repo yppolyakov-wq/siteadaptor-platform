@@ -1,0 +1,31 @@
+{% extends "storefront/booking_confirmation.html" %}
+{% load i18n siteui deal_pay %}
+{% comment %}FB-34.50.4: подтверждение устройства «Preisliste». Имени, почты и ссылки «перенести/отменить» здесь нет:
+страница открывается по короткому коду, а эта ссылка — только в письме гостю.{% endcomment %}
+{% block title %}{% trans "Ihr Termin" %} — {{ request.tenant.name }}{% endblock %}
+{% block confirm_steps %}{% endblock %}
+{% block confirm_card %}<div class="sp-box sp-done"><div class="sp-page">
+  <div class="min-w-0">
+    <span class="sp-tick" aria-hidden="true"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="{% if booking.status == 'cancelled' %}M6 6l12 12M18 6L6 18{% else %}M5 12.5l4.5 4.5L19 7.5{% endif %}"/></svg></span>
+    <h1 class="sp-title">{% with t=booking.start|time:"H:i" d=booking.start|date:"l" %}{% if booking.status == "cancelled" %}{% trans "Dieser Termin ist abgesagt" %}{% elif booking.status == "no_show" %}{% trans "Ihr Termin" %}{% elif visit.over %}{% trans "Danke für Ihren Besuch" %}{% elif booking.status == "pending" %}{% trans "Ihre Anfrage ist da" %}{% elif visit.day_word %}{% blocktrans with w=visit.day_word %}Bis {{ w }} um {{ t }} Uhr{% endblocktrans %}{% else %}{% blocktrans %}Bis {{ d }} um {{ t }} Uhr{% endblocktrans %}{% endif %}{% endwith %}</h1>
+    {% if booking.status != "cancelled" and not visit.over %}
+    <p class="sp-lead">{% if booking.status == "pending" %}{% trans "Der Platz ist für Sie vorgemerkt." %}{% else %}{% trans "Ihr Termin steht." %}{% endif %}{% if booking.customer.email %} {% trans "Die Bestätigung kommt per E-Mail. Über den Link darin können Sie verschieben oder absagen." %}{% endif %}</p>
+    <a href="{% url 'storefront-termin-ics' booking.reference_code %}" class="sp-soft-button">{% trans "In den Kalender" %}</a>
+    {% endif %}
+    {% if booking.status != "cancelled" %}{% block confirm_state %}{{ block.super }}{% endblock %}{% endif %}
+  </div>
+  <div class="sp-side">
+    <section class="sp-visit" aria-labelledby="sp-was">
+      <p class="sp-muted">{% trans "Your reference code:" %} <strong class="sp-code">{{ booking.reference_code }}</strong></p>
+      <h2 class="sp-h3" id="sp-was">{% if group_bookings %}{% for g in group_bookings %}{{ g.start|date:"l, j. E" }} <br>{% blocktrans with a=g.start|time:"H:i" b=g.end|time:"H:i" %}{{ a }} bis {{ b }} Uhr{% endblocktrans %}{% if not forloop.last %}<br>{% endif %}{% endfor %}{% else %}{{ booking.start|date:"l, j. E" }} <br>{% blocktrans with a=booking.start|time:"H:i" b=booking.end|time:"H:i" %}{{ a }} bis {{ b }} Uhr{% endblocktrans %}{% endif %}</h2>
+      {% if visit.master %}{% with m=visit.master %}<p class="sp-master">{% if m.photo_url %}<img src="{{ m.photo_url }}" alt="" width="52" height="52">{% endif %}<span><strong>{{ m.name_localized }}</strong>{% if m.title %}<span class="sp-muted"{% if visit.title_lang %} lang="{{ visit.title_lang }}"{% endif %}>{{ m.title_localized }}</span>{% endif %}</span></p>{% endwith %}{% endif %}
+      <div class="sp-line"><span{% if visit.name_lang %} lang="{{ visit.name_lang }}"{% endif %}>{{ visit.name }}</span>{% if booking.price_cents and not group_bookings %}<span class="sp-line-price">{{ booking.price_eur|floatformat:"-2" }} €</span>{% endif %}</div>
+      <p class="sp-muted">{% if booking.variant_label %}{{ booking.variant_label }}, {% endif %}{{ visit.minutes }} {% trans "Min." %}{% if booking.party_size > 1 %}, {% blocktrans with n=booking.party_size %}{{ n }} guests{% endblocktrans %}{% endif %}</p>
+      {% include "storefront/salon_preise/_dazu.html" %}
+      {% if booking.discount_cents and not group_bookings %}<div class="sp-line sp-line-extra"><span>{% trans "Gutschein" %}</span><span class="sp-line-price">− {{ visit.discount|floatformat:"-2" }} €</span></div>{% endif %}
+      {% if booking.price_cents or booking.extras %}{% with grand=group_total_eur|default:booking.total_eur %}<p class="sp-total"><span>{% trans "Zusammen" %}</span> <span class="sp-total-price">{{ grand|floatformat:"-2" }} €</span></p>{% endwith %}{% endif %}
+    </section>
+    {% if request.tenant.address %}<p class="sp-done-place"><strong class="whitespace-pre-line">{{ request.tenant.address }}</strong>{% if request.tenant.public_phone %}<a href="tel:{{ request.tenant.public_phone }}" class="sp-remove">{{ request.tenant.public_phone }}</a>{% endif %}{% if request.tenant.map_url %}<a href="{{ request.tenant.map_url }}" rel="noopener" class="sp-remove">{% trans "Weg zum Salon" %}</a>{% endif %}</p>{% endif %}
+  </div>
+</div></div>
+{% endblock %}

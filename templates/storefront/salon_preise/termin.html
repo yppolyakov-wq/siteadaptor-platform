@@ -1,0 +1,36 @@
+{% extends "storefront/_base.html" %}
+{% load i18n siteui attribution %}
+{% comment %}FB-34.50.4: страница записи устройства «Preisliste» — мастер, день, время и контакты на одной странице,
+справа итог словами. Отправка — прежняя `service_book`; после отказа та же страница с набранным.{% endcomment %}
+{% block title %}{% if typed %}{% trans "Bitte prüfen" %}: {% endif %}{% trans "Wann möchten Sie kommen?" %} — {{ request.tenant.name }}{% endblock %}
+{% block robots %}<meta name="robots" content="noindex, follow">{% endblock %}
+{% block flash_messages %}{% if messages %}<div class="sp-alert" role="alert" tabindex="-1"{% if typed %} autofocus{% endif %}>{% for m in messages %}<p>{{ m }}</p>{% endfor %}</div>{% endif %}{% endblock %}
+{% block content %}
+<h1 class="sp-title">{% trans "Wann möchten Sie kommen?" %}</h1>
+{% if not till_open %}{% include "storefront/_sell_closed.html" %}{% else %}
+<form id="buybox-form" method="post" action="{% url 'storefront-service-book' service.pk %}" class="sp-box sp-form">
+  {% csrf_token %}{% portal_attribution_fields %}
+  <div class="sp-page">
+    <div class="min-w-0">
+      <div data-sp-part="wahl">{% include "storefront/salon_preise/_termin_wahl.html" %}</div>
+      <section class="sp-step sp-contact" aria-labelledby="sp-kontakt">
+        <h2 class="sp-h3" id="sp-kontakt">{% trans "Wie erreichen wir Sie?" %}</h2>
+        {% include "storefront/_buybox_contact_fields.html" with submit_elsewhere=True %}
+        {% if passes_enabled or service.price_cents %}<details class="sp-codes"{% if typed.voucher_code or typed.pass_code %} open{% endif %}>
+          <summary>{% trans "Gutschein oder Mehrfachkarte einlösen" %}</summary>
+          {% if service.price_cents %}<label for="id_voucher">{% trans "Voucher code (optional)" %}</label>
+          <input id="id_voucher" name="voucher_code" type="text" autocomplete="off" value="{{ typed.voucher_code }}">{% endif %}
+          {% if passes_enabled %}<label for="id_pass">{% trans "Pass code (optional)" %}</label>
+          <input id="id_pass" name="pass_code" type="text" placeholder="K-XXXXXX" autocomplete="off" value="{{ typed.pass_code }}">
+          <p class="sp-muted">{% trans "Have a multi-visit pass? Enter the code to redeem one visit." %}</p>{% endif %}
+          <p class="sp-muted">{% trans "Der Code wird beim Buchen geprüft und abgezogen." %}</p>
+        </details>{% endif %}
+      </section>
+    </div>
+    <div class="sp-side" data-sp-part="besuch">{% include "storefront/salon_preise/_termin_summe.html" %}</div>
+  </div>
+</form>
+<p class="sp-alert" data-sp-fail hidden>{% trans "Das hat gerade nicht geklappt. Bitte tippen Sie noch einmal." %}</p>
+{% include "storefront/salon_preise/_script.html" %}
+{% endif %}
+{% endblock %}

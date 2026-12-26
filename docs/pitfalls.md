@@ -869,6 +869,7 @@
   подложка получают один системный цвет, точки пропадают (1:1), различие остаётся только шириной. Метки состояния без
   текста — `forced-color-adjust: none` + `CanvasText`/`Highlight`; проверять стендом `standlib.open_page(…, forced_colors="active")`
   (`scripts/fb33_s22_a11y_stand.py`), а не по CSS. Замок `test_22s_slider_dots_visible_in_forced_colors`.
+- `{% firstof a b as x %}` превращает число в строку по местному формату («76,0»), и `x|floatformat` на немецком печатает пустоту без ошибки — для чисел `{% with x=a|default:b %}`. (FB-34.50.4)
 
 ## 6. Процесс и CI
 

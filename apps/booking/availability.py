@@ -287,7 +287,9 @@ def next_free_slot(service, from_day=None, max_days=60, resource=None, duration_
 _FIRST_CHUNK_DAYS = 7
 
 
-def service_days(service, first, last, *, duration_minutes=None, tenant=None) -> dict:
+def service_days(
+    service, first, last, *, duration_minutes=None, tenant=None, resource=None
+) -> dict:
     """FB-34.50.3: {день: {"starts": […], "state": …}} на период — то же, что `service_slots` по
     каждому дню (замок `test_fb34_50_free_days.py`), но одним чтением на весь период.
 
@@ -296,7 +298,7 @@ def service_days(service, first, last, *, duration_minutes=None, tenant=None) ->
     на сегодня прошло · `short` — визит длиннее окна · `full` — всё занято."""
     from .occupancy import scope_map
 
-    pool = service_pool(service)
+    pool = service_pool(service, resource)
     days = [first + timedelta(days=n) for n in range((last - first).days + 1)]
     if not pool:
         return {day: {"starts": [], "state": "closed"} for day in days}
@@ -391,6 +393,14 @@ def earliest_by_service(found: dict) -> dict:
         if service_pk not in out or start < out[service_pk]:
             out[service_pk] = start
     return out
+
+
+def first_free(service, resources, *, duration_minutes=None, tenant=None) -> dict:
+    """{resource_pk: ближайший старт} для визита этой длины — одним чтением на всех."""
+    window = booking_window(service)
+    jobs = [_job(service, r, duration_minutes, window) for r in resources]
+    found = _first_free(jobs, None, NEXT_FREE_SCAN_DAYS, tenant=tenant)
+    return {resource_pk: start for (_service, resource_pk), start in found.items()}
 
 
 def earliest_by_resource(found: dict) -> dict:

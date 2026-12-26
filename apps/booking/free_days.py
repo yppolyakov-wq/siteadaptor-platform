@@ -32,11 +32,23 @@ def _start(raw) -> datetime | None:
     return found if timezone.is_aware(found) else None
 
 
-def choice(service, minutes: int, *, day="", slot="", tenant=None) -> dict | None:
+def choice(
+    service,
+    minutes: int,
+    *,
+    day="",
+    slot="",
+    tenant=None,
+    resource=None,
+    shown_days=SHOWN_DAYS,
+    shown_times=SHOWN_TIMES,
+    strict=False,
+) -> dict | None:
     """Дни, выбранный день и время; None — свободного времени в горизонте нет.
 
     `day`/`slot` — из адреса: чужое, занятое или прошедшее заменяется ближайшим свободным, а не
-    ошибкой. Дни идут пятёрками, чтобы строка не ехала под пальцем при выборе дня."""
+    ошибкой. Дни идут порциями, чтобы строка не ехала под пальцем при выборе дня.
+    `strict` — страница записи: занятое время не подменяем другим, `slot` тогда None."""
     today = timezone.localdate()
     last_day = availability.booking_window(service)[1]
     want = _date(day)
@@ -45,7 +57,7 @@ def choice(service, minutes: int, *, day="", slot="", tenant=None) -> dict | Non
     def scan(first, days):
         last = max(first, min(last_day, first + timedelta(days=days - 1)))
         return availability.service_days(
-            service, first, last, duration_minutes=minutes, tenant=tenant
+            service, first, last, duration_minutes=minutes, tenant=tenant, resource=resource
         )
 
     near = today if want < today + timedelta(days=SCAN_DAYS) else want
@@ -60,13 +72,14 @@ def choice(service, minutes: int, *, day="", slot="", tenant=None) -> dict | Non
     # позже ничего нет — последний свободный день, а не прыжок к началу
     picked = next((d for d in free if d >= want), free[-1])
     open_days = [d for d, info in grid.items() if info["state"] not in ("closed", "over")]
-    page = open_days.index(picked) // SHOWN_DAYS * SHOWN_DAYS
-    shown = open_days[page : page + SHOWN_DAYS]
+    page = open_days.index(picked) // shown_days * shown_days
+    shown = open_days[page : page + shown_days]
     starts = grid[picked]["starts"]
     asked = _start(slot)
     # берём запись из расклада: то же мгновение в чужом поясе страница времени не узнает
-    chosen = next((s for s in starts if s == asked), starts[0])
-    place = starts.index(chosen) // SHOWN_TIMES * SHOWN_TIMES
+    lost = strict and bool(slot)
+    chosen = next((s for s in starts if s == asked), None if lost else starts[0])
+    place = starts.index(chosen) // shown_times * shown_times if chosen and shown_times else 0
     later = shown[-1] + timedelta(days=1)
     ahead = any(d >= later for d in free) or max(grid) < min(last_day, today + timedelta(FAR_DAYS))
     return {
@@ -80,9 +93,9 @@ def choice(service, minutes: int, *, day="", slot="", tenant=None) -> dict | Non
             for d in shown
         ],
         "day": picked,
-        "times": starts[place : place + SHOWN_TIMES],
+        "times": starts[place : place + shown_times] if shown_times else starts,
         "slot": chosen,
-        "end": chosen + timedelta(minutes=minutes),
+        "end": chosen + timedelta(minutes=minutes) if chosen else None,
         "count": len(starts),
         "later": later if ahead else None,
         "from_start": page == 0 and today in grid,

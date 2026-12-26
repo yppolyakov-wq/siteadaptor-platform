@@ -1,0 +1,26 @@
+{% load i18n %}<section class="sp-visit sp-sum" aria-labelledby="besuch">
+  {% if visit.when.slot %}{% with w=visit.when %}
+  <h2 id="besuch" class="sp-h3" data-besuch-when>{{ w.slot|date:"l, j. E" }} <br>{% blocktrans with a=w.slot|date:"H:i" b=w.end|date:"H:i" %}{{ a }} bis {{ b }} Uhr{% endblocktrans %}</h2>
+  {% endwith %}{% elif visit.when %}
+  <h2 id="besuch" class="sp-h3" data-besuch-when>{% trans "Diese Uhrzeit ist nicht mehr frei" %}</h2>
+  <p class="sp-muted">{% trans "Bitte wählen Sie eine andere Uhrzeit." %}</p>
+  {% else %}<h2 id="besuch" class="sp-h3">{% trans "Ihr Besuch" %}</h2>{% endif %}
+  {% if visit.master %}{% with m=visit.master %}<p class="sp-master">{% if m.photo_url %}<img src="{{ m.photo_url }}" alt="" width="52" height="52">{% endif %}<span><strong>{{ m.name_localized }}</strong>{% if not chosen_resource %}<span class="sp-muted">{% trans "zuerst frei" %}</span>{% endif %}</span></p>{% endwith %}{% endif %}
+  <div class="sp-line"><span{% if visit.name_lang %} lang="{{ visit.name_lang }}"{% endif %}>{{ visit.name }}</span>{% if visit.price %}<span class="sp-line-price">{% if visit.old_price %}<s><span class="sr-only">{% trans "Statt" %} </span>{{ visit.old_price|floatformat:"-2" }} €</s> {% endif %}{{ visit.price|floatformat:"-2" }} €</span>{% endif %}</div>
+  <p class="sp-muted">{% if visit.variant_name %}<span{% if visit.variant_lang %} lang="{{ visit.variant_lang }}"{% endif %}>{{ visit.variant_name }}</span>, {% endif %}{{ visit.minutes }} {% trans "Min." %}{% if visit.season %}, <span{% if visit.season_lang %} lang="{{ visit.season_lang }}"{% endif %}>{{ visit.season }}</span>{% endif %}{% if visit.promo %}, {{ visit.promo }}{% endif %}{% if visit.per_person %}, {% trans "pro Person" %} × {{ visit.persons }}{% endif %}</p>
+  {% include "storefront/salon_preise/_dazu.html" %}
+  <a href="{{ change_url }}" class="sp-remove">{% if extras and not visit.extras %}{% trans "Leistung ändern oder etwas dazunehmen" %}{% else %}{% trans "Leistung ändern" %}{% endif %}</a>
+  {% if visit.total %}<p class="sp-total" data-besuch-status><span>{% trans "Zusammen" %}</span> <span class="sp-total-price">{% with summe=visit.total|default:visit.price %}{{ summe|floatformat:"-2" }}{% endwith %} €</span></p>{% else %}<p class="sr-only" data-besuch-status>{{ visit.name }}</p>{% endif %}
+  {% if visit.when.slot %}
+  <input type="hidden" name="start" value="{{ visit.when.slot.isoformat }}">
+  {% if variant %}<input type="hidden" name="variante" value="{{ variant.pk }}">{% endif %}
+  {% if chosen_resource %}<input type="hidden" name="resource" value="{{ chosen_resource.pk }}">{% endif %}
+  {% if visit.per_person %}<input type="hidden" name="personen" value="{{ visit.persons }}">{% endif %}
+  {% for e in visit.extras %}<input type="hidden" name="extra" value="{{ e.id }}">{% endfor %}
+  {% if deposit_required %}<p class="sp-muted sp-terms">{% blocktrans with d=deposit|floatformat:2 %}Anzahlung jetzt online: {{ d }} €. Den Rest zahlen Sie im Salon.{% endblocktrans %}</p>
+  <p class="sp-muted" data-cancel-terms>{% blocktrans with h=service.cancel_window_hours %}Kostenlos stornierbar bis {{ h }} Std. vorher{% endblocktrans %}{% if service.late_cancel == "keep_deposit" %} · {% trans "danach Anzahlung einbehalten" %}{% else %} · {% trans "danach erstattet" %}{% endif %}.</p>{% endif %}
+  {% if no_show_terms %}<p class="sp-muted" data-no-show-terms>{% trans "Nach wiederholtem Nichterscheinen bitten wir bei Online-Buchungen um eine Anzahlung." %}</p>{% endif %}
+  <button type="submit" class="sp-button">{% if visit.total or deposit_required %}{% trans "Zahlungspflichtig buchen" %}{% else %}{% trans "Book now" %}{% endif %}</button>
+  <p class="sp-muted">{% if not deposit_required and visit.total %}{% trans "Sie zahlen im Salon." %} {% endif %}{% trans "Ein Konto brauchen Sie nicht." %}</p>
+  {% endif %}
+</section>

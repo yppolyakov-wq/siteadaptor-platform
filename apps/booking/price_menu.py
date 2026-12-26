@@ -29,7 +29,7 @@ def _key(name: str) -> str:
     return " ".join(str(name or "").casefold().split())
 
 
-def _plain(variant) -> bool:
+def plain_variant(variant) -> bool:
     """Вариант без доплаты и без лишних минут — это и есть сама услуга."""
     return not variant.price_delta_cents and not variant.duration_delta_minutes
 
@@ -88,7 +88,7 @@ def lengths(tenant) -> list[dict]:
             "key": key,
             "name": vs[0].name_localized(),
             "lang": lang_of(vs[0], "name"),
-            "plain": all(_plain(v) for v in vs),
+            "plain": all(plain_variant(v) for v in vs),
         }
         for key, vs in found.items()
         if len({v.service_id for v in vs}) >= SHARED_MIN
@@ -102,10 +102,10 @@ def _variant_for(service, length_key: str, shared: set):
         for v in variants:
             if _key(v.name) == length_key:
                 return v
-    return next((v for v in variants if _plain(v)), None)
+    return next((v for v in variants if plain_variant(v)), None)
 
 
-def _amounts(service, variant, day) -> dict:
+def amounts(service, variant, day) -> dict:
     seasons = service.season_rates.all()
     return {
         "variant": variant,
@@ -116,7 +116,7 @@ def _amounts(service, variant, day) -> dict:
     }
 
 
-def _season(service, day) -> dict:
+def season_of(service, day) -> dict:
     """Цена сезонная — говорим, на какой она день: в другой спишется другая."""
     rates = service.season_rates.all()
     rate = next((r for r in rates if r.start_date <= day <= r.end_date), None)
@@ -143,14 +143,14 @@ def _row(service, tenant, day, length_key: str, shared: set) -> dict:
         "text": service.description_localized(),
         "text_lang": lang_of(service, "description"),
         "request": primary_service_action(service, tenant) == "request",
-        **_season(service, day),
+        **season_of(service, day),
         "from": False,
-        **_amounts(service, _variant_for(service, length_key, shared), day),
+        **amounts(service, _variant_for(service, length_key, shared), day),
     }
     # Свои варианты услуги в общий выбор не попали: строка честно говорит «ab»,
     # сам вариант гость выбирает в «Ihr Besuch».
     if variants and not any(_key(v.name) in shared for v in variants):
-        offers = [_amounts(service, v, day) for v in _choices(variants)]
+        offers = [amounts(service, v, day) for v in choices(variants)]
         low = min(offers, key=lambda o: o["cents"])
         row.update({"from": len({o["cents"] for o in offers}) > 1, "cents": low["cents"]})
         row["minutes"] = min(o["minutes"] for o in offers)
@@ -159,25 +159,27 @@ def _row(service, tenant, day, length_key: str, shared: set) -> dict:
     return row
 
 
-def _choices(variants) -> list:
+def choices(variants) -> list:
     """Что можно выбрать у услуги: без варианта — только если нет варианта без доплаты."""
-    return list(variants) if any(_plain(v) for v in variants) else [None, *variants]
+    return list(variants) if any(plain_variant(v) for v in variants) else [None, *variants]
 
 
 def lowest(service, day) -> tuple[int, bool]:
     """(низшая цена услуги в центах, бывает ли дороже) — для «ab» в меню."""
-    cents = {_amounts(service, v, day)["cents"] for v in _choices(pricing.active_variants(service))}
+    cents = {amounts(service, v, day)["cents"] for v in choices(pricing.active_variants(service))}
     return min(cents), len(cents) > 1
 
 
-def _link(params, **changes) -> str:
+def link(params, **changes) -> str:
     """Адрес этой же страницы: чужие параметры сохраняем, пустое значение убирает свой."""
     q = params.copy()
     q.pop("box", None)
     q.pop("start", None)
     for name, value in changes.items():
         q.pop(name, None)
-        if value:
+        if isinstance(value, list):
+            q.setlist(name, value)
+        elif value:
             q[name] = value
     return "?" + q.urlencode()
 
@@ -269,17 +271,17 @@ def _visit(service, tenant, params, length_key: str, shared: set, *, with_times:
     own = [v for v in variants if _key(v.name) not in shared]
     options = [
         {
-            **_amounts(service, v, day),
+            **amounts(service, v, day),
             "selected": v == variant,
             "price": pricing.variant_price_cents(service, day, v, service.season_rates.all()) / 100,
             # вариант из общего выбора меняет длину всего прайса, свой — только этот визит
-            "href": _link(params, laenge=_key(v.name), variante="", slot="")
+            "href": link(params, laenge=_key(v.name), variante="", slot="")
             if v is not None and _key(v.name) in shared
-            else _link(params, variante=str(v.pk) if v is not None else PLAIN, slot=""),
+            else link(params, variante=str(v.pk) if v is not None else PLAIN, slot=""),
         }
-        for v in (_choices(variants) if own else [])
+        for v in (choices(variants) if own else [])
     ]
-    data = _amounts(service, variant, day)
+    data = amounts(service, variant, day)
     visit = {
         **data,
         "service": service,
@@ -287,37 +289,37 @@ def _visit(service, tenant, params, length_key: str, shared: set, *, with_times:
         "name_lang": lang_of(service, "name"),
         "price": data["cents"] / 100,
         "per_person": service.pricing_mode == "per_person",
-        **_season(service, day),
+        **season_of(service, day),
         "day": day,
         "options": options,
         "when": when,
         "asked_times": with_times,
-        "remove": _link(params, leistung="", variante="", tag="", slot=""),
+        "remove": link(params, leistung="", variante="", tag="", slot=""),
     }
     if when:
         for d in when["days"]:
-            d["href"] = _link(params, tag=d["day"].isoformat(), slot="")
+            d["href"] = link(params, tag=d["day"].isoformat(), slot="")
         when["times"] = [
             {
                 "start": t,
                 "selected": t == when["slot"],
-                "href": _link(params, tag=day.isoformat(), slot=t.isoformat()),
+                "href": link(params, tag=day.isoformat(), slot=t.isoformat()),
             }
             for t in when["times"]
         ]
         if when["later"]:
-            when["later"] = _link(params, tag=when["later"].isoformat(), slot="")
-        when["back"] = "" if when["from_start"] else _link(params, tag="", slot="")
-        visit.update(_promo(service, variant, when["slot"], data["cents"]))
+            when["later"] = link(params, tag=when["later"].isoformat(), slot="")
+        when["back"] = "" if when["from_start"] else link(params, tag="", slot="")
+        visit.update(promo_of(service, variant, when["slot"], data["cents"]))
     return visit
 
 
-def _promo(service, variant, start, cents: int) -> dict:
-    """Акция на выбранное время — как на странице времени: мастера гость ещё не выбирал, акции
+def promo_of(service, variant, start, cents: int, resource_pk=None) -> dict:
+    """Акция на выбранное время — как на странице времени: мастера гость не выбрал — акции
     «только у этого мастера» не обещаем."""
     from apps.promotions.price_layer import promo_for_service, service_promos
 
-    hit = promo_for_service(service, start, None, promos=service_promos(service))
+    hit = promo_for_service(service, start, resource_pk, promos=service_promos(service))
     price = pricing.promo_with_variant(hit, variant)
     if price is None or price >= cents:
         return {}
@@ -375,19 +377,19 @@ def context(
         row["href"] = (
             visit["remove"]
             if row["selected"]
-            else _link(params, leistung=str(service.pk), variante="", slot="")
+            else link(params, leistung=str(service.pk), variante="", slot="")
         )
         rows.append(row)
     return {
         "price_sections": _sections(rows, only),
         # снять отбор или включить видео — выбор гостя и хвост адреса остаются
-        "price_all": _link(params, q="", kollektion="", video=""),
-        "price_video": _link(params, video="1"),
+        "price_all": link(params, q="", kollektion="", video=""),
+        "price_video": link(params, video="1"),
         "price_lengths": [
             {
                 **o,
                 "selected": o["key"] == length_key,
-                "href": _link(
+                "href": link(
                     params, laenge=o["key"] if o["key"] != plain else "", variante="", slot=""
                 ),
             }

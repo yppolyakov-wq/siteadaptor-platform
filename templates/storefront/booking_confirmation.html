@@ -4,8 +4,8 @@
 
 {% block content %}
 <div>
-  {% funnel_steps "service" 3 %}{% confirmation_lead %}
-  <div class="sf-lane sf-card bg-white rounded-2xl shadow-sm p-6 md:p-8">
+  {% block confirm_steps %}{% funnel_steps "service" 3 %}{% endblock %}{% confirmation_lead %}
+{% block confirm_card %}  <div class="sf-lane sf-card bg-white rounded-2xl shadow-sm p-6 md:p-8">
     <h1 class="text-2xl font-bold mb-2">{% trans "Thank you! Your booking is in." %} 🎉</h1>
     {% comment %}Цена: у группы — итог по ВСЕМ периодам (иначе страница называла N
     времён и стоимость одного); одиночная бронь — как раньше.{% endcomment %}
@@ -24,12 +24,12 @@
       <ul class="text-sm text-gray-600 mt-3">
         {% for e in booking.extras %}<li>+ {{ e.label }}</li>{% endfor %}
       </ul>
-      {% firstof group_total_eur booking.total_eur as grand %}
-      <p class="text-sm font-semibold mt-2">{% blocktrans with t=grand|floatformat:2 %}Total: {{ t }} €{% endblocktrans %}</p>
+      {% comment %}Не firstof: он отдаёт СТРОКУ «76,0», и floatformat на немецком печатал пустоту.{% endcomment %}
+      <p class="text-sm font-semibold mt-2">{% with grand=group_total_eur|default:booking.total_eur %}{% blocktrans with t=grand|floatformat:2 %}Total: {{ t }} €{% endblocktrans %}{% endwith %}</p>
     {% endif %}
     <p class="text-sm text-gray-500 mt-4">{% trans "Your reference code:" %}</p>
     <p class="text-2xl font-mono font-bold tracking-wider">{{ booking.reference_code }}</p>
-    {% if booking.payment_state == 'paid' %}
+{% block confirm_state %}    {% if booking.payment_state == 'paid' %}
       <p class="text-sm text-green-700 bg-green-50 rounded-lg px-3 py-2 mt-4">✓ {% trans "Deposit paid." %}</p>
     {% elif booking.payment_state == 'deposit' %}
       <p class="text-sm text-green-700 bg-green-50 rounded-lg px-3 py-2 mt-4">✓ {% trans "Deposit paid." %} {% blocktrans with eur=booking.balance_eur|floatformat:2 %}Restbetrag vor Ort: {{ eur }} €{% endblocktrans %}</p>
@@ -46,9 +46,9 @@
       <p class="text-sm text-amber-700 bg-amber-50 rounded-lg px-3 py-2 mt-4">{% trans "We'll confirm your booking shortly." %}</p>
       {% endif %}
     {% endif %}
-    {% if request.tenant.address %}<p class="text-sm text-gray-500 mt-4">{{ request.tenant.address }}</p>{% endif %}
+{% endblock %}    {% if request.tenant.address %}<p class="text-sm text-gray-500 mt-4">{{ request.tenant.address }}</p>{% endif %}
   </div>
-  {% confirmation_after %}{% include "storefront/_telegram_cta.html" %}
+{% endblock %}  {% confirmation_after %}{% include "storefront/_telegram_cta.html" %}
   {% include "storefront/_problem_cta.html" with pc_kind="booking" pc_id=booking.reference_code %}
 </div>
 {% endblock %}

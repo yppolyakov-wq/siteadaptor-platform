@@ -42781,3 +42781,150 @@ msgstr "«%(name)s»: до жодного, хто надає послугу, н�
 
 msgid "Online ist diese Leistung gerade nicht buchbar. Bitte rufen Sie uns an."
 msgstr "На цю послугу зараз не можна записатися онлайн. Будь ласка, зателефонуйте нам."
+
+#, python-format
+msgid "%(a)s bis %(b)s Uhr"
+msgstr "%(a)s – %(b)s"
+
+#, python-format
+msgid "%(d)s um %(t)s"
+msgstr "%(d)s, %(t)s"
+
+#, python-format
+msgid "%(name)s dazunehmen"
+msgstr "Додати: %(name)s"
+
+msgid "Abend"
+msgstr "Вечір"
+
+#, python-format
+msgid "Anzahlung jetzt online: %(d)s €. Den Rest zahlen Sie im Salon."
+msgstr "Передоплата зараз онлайн: %(d)s €. Решту — у салоні."
+
+msgid "Bei wem?"
+msgstr "До кого?"
+
+#, python-format
+msgid "Bis %(d)s um %(t)s Uhr"
+msgstr "Чекаємо на вас: %(d)s, %(t)s"
+
+#, python-format
+msgid "Bis %(w)s um %(t)s Uhr"
+msgstr "Чекаємо на вас %(w)s о %(t)s"
+
+msgid "Bitte wählen Sie eine andere Uhrzeit."
+msgstr "Виберіть, будь ласка, інший час."
+
+msgid "Danke für Ihren Besuch"
+msgstr "Дякуємо за візит"
+
+msgid "Der Code wird beim Buchen geprüft und abgezogen."
+msgstr "Код перевіряється та віднімається під час запису."
+
+msgid "Der Platz ist für Sie vorgemerkt."
+msgstr "Місце за вами закріплено."
+
+msgid "Der Preis gilt pro Person."
+msgstr "Ціна за одну особу."
+
+msgid "Die Bestätigung kommt per E-Mail. Über den Link darin können Sie verschieben oder absagen."
+msgstr "Підтвердження надійде поштою. За посиланням у листі можна перенести або скасувати запис."
+
+msgid "Diese Uhrzeit ist nicht mehr frei"
+msgstr "Цей час уже зайнято"
+
+msgid "Dieser Termin ist abgesagt"
+msgstr "Цей запис скасовано"
+
+msgid "Ein Konto brauchen Sie nicht."
+msgstr "Акаунт не потрібен."
+
+msgid "Gleich dazunehmen"
+msgstr "Додати до візиту"
+
+msgid "Gutschein oder Mehrfachkarte einlösen"
+msgstr "Використати сертифікат або абонемент"
+
+msgid "Hier ist online gerade nichts frei. Wählen Sie jemand anderen oder rufen Sie uns an."
+msgstr "Тут онлайн зараз нічого вільного. Виберіть іншого майстра або зателефонуйте нам."
+
+msgid "Ihre Anfrage ist da"
+msgstr "Вашу заявку отримано"
+
+msgid "Ihr Termin steht."
+msgstr "Вас записано."
+
+msgid "In den Kalender"
+msgstr "До календаря"
+
+msgid "Leistung ändern"
+msgstr "Змінити послугу"
+
+msgid "Leistung ändern oder etwas dazunehmen"
+msgstr "Змінити послугу або щось додати"
+
+msgid "Nachmittag"
+msgstr "День"
+
+msgid "Vormittag"
+msgstr "Ранок"
+
+msgid "Nichts frei."
+msgstr "Нічого вільного."
+
+msgid "Sie zahlen im Salon."
+msgstr "Оплата в салоні."
+
+msgid "Wann möchten Sie kommen?"
+msgstr "Коли вам зручно прийти?"
+
+msgid "Welche Uhrzeit?"
+msgstr "О котрій?"
+
+msgid "Welcher Tag?"
+msgstr "Якого дня?"
+
+msgid "Wie erreichen wir Sie?"
+msgstr "Як з вами зв'язатися?"
+
+msgid "gerade nichts frei"
+msgstr "зараз нічого вільного"
+
+msgid "morgen"
+msgstr "завтра"
+
+msgid "wer zuerst frei ist"
+msgstr "хто раніше звільниться"
+
+msgid "zuerst frei"
+msgstr "вільний раніше за всіх"
+
+msgid "Zusammen"
+msgstr "Разом"
+
+msgid "Das hat gerade nicht geklappt. Bitte tippen Sie noch einmal."
+msgstr "Зараз не вийшло. Натисніть ще раз."
+
+msgid "Die gewünschte Person ist online nicht buchbar. Bitte wählen Sie neu."
+msgstr "До цього майстра не можна записатися онлайн. Виберіть знову."
+
+msgid "Eine Person mehr"
+msgstr "На одну особу більше"
+
+msgid "Eine Person weniger"
+msgstr "На одну особу менше"
+
+msgid "Gerade fragen sehr viele nach Zeiten. Bitte laden Sie die Seite in einer Minute neu."
+msgstr "Зараз дуже багато запитів. Оновіть сторінку за хвилину."
+
+msgid "Hier ist online nichts mehr frei. Bitte wählen Sie neu."
+msgstr "Тут онлайн більше нічого вільного. Виберіть знову."
+
+msgid "Ihr Termin"
+msgstr "Ваш запис"
+
+msgid "Wie viele Personen?"
+msgstr "Скільки осіб?"
+
+msgid "Zu viele Versuche. Bitte warten Sie einige Minuten oder rufen Sie uns an."
+msgstr "Забагато спроб. Зачекайте кілька хвилин або зателефонуйте нам."

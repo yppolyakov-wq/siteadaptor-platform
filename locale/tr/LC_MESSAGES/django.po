@@ -42504,3 +42504,150 @@ msgstr "“%(name)s”: bunu sunan hiç kimse çevrimiçi rezervasyona açık de
 
 msgid "Online ist diese Leistung gerade nicht buchbar. Bitte rufen Sie uns an."
 msgstr "Bu hizmet şu anda çevrimiçi rezerve edilemiyor. Lütfen bizi arayın."
+
+#, python-format
+msgid "%(a)s bis %(b)s Uhr"
+msgstr "%(a)s – %(b)s"
+
+#, python-format
+msgid "%(d)s um %(t)s"
+msgstr "%(d)s, %(t)s"
+
+#, python-format
+msgid "%(name)s dazunehmen"
+msgstr "%(name)s ekle"
+
+msgid "Abend"
+msgstr "Akşam"
+
+#, python-format
+msgid "Anzahlung jetzt online: %(d)s €. Den Rest zahlen Sie im Salon."
+msgstr "Şimdi çevrimiçi ön ödeme: %(d)s €. Kalanı salonda ödersiniz."
+
+msgid "Bei wem?"
+msgstr "Kiminle?"
+
+#, python-format
+msgid "Bis %(d)s um %(t)s Uhr"
+msgstr "Görüşmek üzere: %(d)s, %(t)s"
+
+#, python-format
+msgid "Bis %(w)s um %(t)s Uhr"
+msgstr "Görüşmek üzere: %(w)s, %(t)s"
+
+msgid "Bitte wählen Sie eine andere Uhrzeit."
+msgstr "Lütfen başka bir saat seçin."
+
+msgid "Danke für Ihren Besuch"
+msgstr "Ziyaretiniz için teşekkürler"
+
+msgid "Der Code wird beim Buchen geprüft und abgezogen."
+msgstr "Kod, rezervasyon sırasında kontrol edilir ve düşülür."
+
+msgid "Der Platz ist für Sie vorgemerkt."
+msgstr "Yeriniz sizin için ayrıldı."
+
+msgid "Der Preis gilt pro Person."
+msgstr "Fiyat kişi başınadır."
+
+msgid "Die Bestätigung kommt per E-Mail. Über den Link darin können Sie verschieben oder absagen."
+msgstr "Onay e-posta ile gelir. İçindeki bağlantıyla erteleyebilir veya iptal edebilirsiniz."
+
+msgid "Diese Uhrzeit ist nicht mehr frei"
+msgstr "Bu saat artık boş değil"
+
+msgid "Dieser Termin ist abgesagt"
+msgstr "Bu randevu iptal edildi"
+
+msgid "Ein Konto brauchen Sie nicht."
+msgstr "Hesap açmanız gerekmez."
+
+msgid "Gleich dazunehmen"
+msgstr "Ziyaretinize ekleyin"
+
+msgid "Gutschein oder Mehrfachkarte einlösen"
+msgstr "Hediye çeki veya çoklu kart kullan"
+
+msgid "Hier ist online gerade nichts frei. Wählen Sie jemand anderen oder rufen Sie uns an."
+msgstr "Burada şu anda çevrimiçi boş yer yok. Başka birini seçin veya bizi arayın."
+
+msgid "Ihre Anfrage ist da"
+msgstr "Talebiniz bize ulaştı"
+
+msgid "Ihr Termin steht."
+msgstr "Randevunuz kesinleşti."
+
+msgid "In den Kalender"
+msgstr "Takvime ekle"
+
+msgid "Leistung ändern"
+msgstr "Hizmeti değiştir"
+
+msgid "Leistung ändern oder etwas dazunehmen"
+msgstr "Hizmeti değiştir veya ekleme yap"
+
+msgid "Nachmittag"
+msgstr "Öğleden sonra"
+
+msgid "Vormittag"
+msgstr "Sabah"
+
+msgid "Nichts frei."
+msgstr "Boş yer yok."
+
+msgid "Sie zahlen im Salon."
+msgstr "Ödemeyi salonda yaparsınız."
+
+msgid "Wann möchten Sie kommen?"
+msgstr "Ne zaman gelmek istersiniz?"
+
+msgid "Welche Uhrzeit?"
+msgstr "Saat kaçta?"
+
+msgid "Welcher Tag?"
+msgstr "Hangi gün?"
+
+msgid "Wie erreichen wir Sie?"
+msgstr "Size nasıl ulaşabiliriz?"
+
+msgid "gerade nichts frei"
+msgstr "şu anda boş yer yok"
+
+msgid "morgen"
+msgstr "yarın"
+
+msgid "wer zuerst frei ist"
+msgstr "ilk boş olan"
+
+msgid "zuerst frei"
+msgstr "ilk boş olan"
+
+msgid "Zusammen"
+msgstr "Toplam"
+
+msgid "Das hat gerade nicht geklappt. Bitte tippen Sie noch einmal."
+msgstr "Şu anda olmadı. Lütfen tekrar dokunun."
+
+msgid "Die gewünschte Person ist online nicht buchbar. Bitte wählen Sie neu."
+msgstr "İstediğiniz kişi çevrimiçi rezerve edilemiyor. Lütfen yeniden seçin."
+
+msgid "Eine Person mehr"
+msgstr "Bir kişi fazla"
+
+msgid "Eine Person weniger"
+msgstr "Bir kişi az"
+
+msgid "Gerade fragen sehr viele nach Zeiten. Bitte laden Sie die Seite in einer Minute neu."
+msgstr "Şu anda çok kişi saat soruyor. Lütfen sayfayı bir dakika sonra yenileyin."
+
+msgid "Hier ist online nichts mehr frei. Bitte wählen Sie neu."
+msgstr "Burada artık çevrimiçi boş yer yok. Lütfen yeniden seçin."
+
+msgid "Ihr Termin"
+msgstr "Randevunuz"
+
+msgid "Wie viele Personen?"
+msgstr "Kaç kişi?"
+
+msgid "Zu viele Versuche. Bitte warten Sie einige Minuten oder rufen Sie uns an."
+msgstr "Çok fazla deneme. Lütfen birkaç dakika bekleyin veya bizi arayın."

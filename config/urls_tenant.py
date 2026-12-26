@@ -804,6 +804,7 @@ urlpatterns = [
         name="storefront-service-review",
     ),
     path("t/<str:code>/", booking_public.termin_confirmation, name="storefront-termin-ok"),
+    path("t/<str:code>/termin.ics", booking_public.termin_ics, name="storefront-termin-ics"),
     # KA-12 B6: гостевая ссылка «Termin verwalten» (подписанный токен) — отмена/перенос.
     path(
         "termin/verwalten/<str:token>/",

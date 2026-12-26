@@ -42357,3 +42357,150 @@ msgstr "“%(name)s”: nobody who offers it can be booked online."
 
 msgid "Online ist diese Leistung gerade nicht buchbar. Bitte rufen Sie uns an."
 msgstr "This service can't be booked online right now. Please call us."
+
+#, python-format
+msgid "%(a)s bis %(b)s Uhr"
+msgstr "%(a)s to %(b)s"
+
+#, python-format
+msgid "%(d)s um %(t)s"
+msgstr "%(d)s at %(t)s"
+
+#, python-format
+msgid "%(name)s dazunehmen"
+msgstr "Add %(name)s"
+
+msgid "Abend"
+msgstr "Evening"
+
+#, python-format
+msgid "Anzahlung jetzt online: %(d)s €. Den Rest zahlen Sie im Salon."
+msgstr "Deposit online now: %(d)s €. You pay the rest at the salon."
+
+msgid "Bei wem?"
+msgstr "With whom?"
+
+#, python-format
+msgid "Bis %(d)s um %(t)s Uhr"
+msgstr "See you on %(d)s at %(t)s"
+
+#, python-format
+msgid "Bis %(w)s um %(t)s Uhr"
+msgstr "See you %(w)s at %(t)s"
+
+msgid "Bitte wählen Sie eine andere Uhrzeit."
+msgstr "Please choose another time."
+
+msgid "Danke für Ihren Besuch"
+msgstr "Thank you for your visit"
+
+msgid "Der Code wird beim Buchen geprüft und abgezogen."
+msgstr "The code is checked and deducted when you book."
+
+msgid "Der Platz ist für Sie vorgemerkt."
+msgstr "Your place is being held for you."
+
+msgid "Der Preis gilt pro Person."
+msgstr "The price is per person."
+
+msgid "Die Bestätigung kommt per E-Mail. Über den Link darin können Sie verschieben oder absagen."
+msgstr "The confirmation comes by email. Use the link in it to reschedule or cancel."
+
+msgid "Diese Uhrzeit ist nicht mehr frei"
+msgstr "This time is no longer free"
+
+msgid "Dieser Termin ist abgesagt"
+msgstr "This appointment is cancelled"
+
+msgid "Ein Konto brauchen Sie nicht."
+msgstr "You don't need an account."
+
+msgid "Gleich dazunehmen"
+msgstr "Add to your visit"
+
+msgid "Gutschein oder Mehrfachkarte einlösen"
+msgstr "Redeem a voucher or multi-visit pass"
+
+msgid "Hier ist online gerade nichts frei. Wählen Sie jemand anderen oder rufen Sie uns an."
+msgstr "Nothing is free online here right now. Choose someone else or call us."
+
+msgid "Ihre Anfrage ist da"
+msgstr "We have your request"
+
+msgid "Ihr Termin steht."
+msgstr "Your appointment is set."
+
+msgid "In den Kalender"
+msgstr "Add to calendar"
+
+msgid "Leistung ändern"
+msgstr "Change service"
+
+msgid "Leistung ändern oder etwas dazunehmen"
+msgstr "Change the service or add something"
+
+msgid "Nachmittag"
+msgstr "Afternoon"
+
+msgid "Vormittag"
+msgstr "Morning"
+
+msgid "Nichts frei."
+msgstr "Nothing free."
+
+msgid "Sie zahlen im Salon."
+msgstr "You pay at the salon."
+
+msgid "Wann möchten Sie kommen?"
+msgstr "When would you like to come?"
+
+msgid "Welche Uhrzeit?"
+msgstr "What time?"
+
+msgid "Welcher Tag?"
+msgstr "Which day?"
+
+msgid "Wie erreichen wir Sie?"
+msgstr "How can we reach you?"
+
+msgid "gerade nichts frei"
+msgstr "nothing free right now"
+
+msgid "morgen"
+msgstr "tomorrow"
+
+msgid "wer zuerst frei ist"
+msgstr "whoever is free first"
+
+msgid "zuerst frei"
+msgstr "free first"
+
+msgid "Zusammen"
+msgstr "Total"
+
+msgid "Das hat gerade nicht geklappt. Bitte tippen Sie noch einmal."
+msgstr "That didn't work just now. Please tap again."
+
+msgid "Die gewünschte Person ist online nicht buchbar. Bitte wählen Sie neu."
+msgstr "The person you wanted can't be booked online. Please choose again."
+
+msgid "Eine Person mehr"
+msgstr "One person more"
+
+msgid "Eine Person weniger"
+msgstr "One person fewer"
+
+msgid "Gerade fragen sehr viele nach Zeiten. Bitte laden Sie die Seite in einer Minute neu."
+msgstr "Many people are asking for times right now. Please reload the page in a minute."
+
+msgid "Hier ist online nichts mehr frei. Bitte wählen Sie neu."
+msgstr "Nothing is free online here any more. Please choose again."
+
+msgid "Ihr Termin"
+msgstr "Your appointment"
+
+msgid "Wie viele Personen?"
+msgstr "How many people?"
+
+msgid "Zu viele Versuche. Bitte warten Sie einige Minuten oder rufen Sie uns an."
+msgstr "Too many attempts. Please wait a few minutes or call us."

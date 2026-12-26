@@ -1,0 +1,35 @@
+{% load i18n %}{% comment %}FB-34.50.4: у кого, в какой день, в какое время. Всё — ссылки: выбор живёт в адресе, набранные
+контакты при замене куска остаются.{% endcomment %}
+{% if lost_master and not typed %}<p class="sp-alert" role="status">{% trans "Die gewünschte Person ist online nicht buchbar. Bitte wählen Sie neu." %}</p>{% endif %}
+{% if people %}
+<section class="sp-step" aria-labelledby="sp-wer">
+  <h2 class="sp-h3" id="sp-wer">{% trans "Bei wem?" %}</h2>
+  <ul role="list" class="sp-masters">{% for p in people %}<li><a href="{{ p.href }}" data-sp-go rel="nofollow" id="sp-r-{{ forloop.counter }}"{% if p.selected %} aria-current="true"{% endif %}>
+    {% if p.resource %}{% if p.resource.photo_url %}<img src="{{ p.resource.photo_url }}" alt="" width="64" height="64">{% else %}<span class="sp-person-letter" aria-hidden="true">{{ p.resource.name_localized|slice:":1" }}</span>{% endif %}
+    <span class="min-w-0"><strong>{{ p.resource.name_localized }}</strong>{% if p.resource.title %}<span class="sp-muted"{% if p.title_lang %} lang="{{ p.title_lang }}"{% endif %}>{{ p.resource.title_localized }}</span>{% endif %}
+    {% else %}<span class="sp-person-letter" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
+    <span class="min-w-0"><strong>{% trans "Egal" %}</strong><span class="sp-muted">{% trans "wer zuerst frei ist" %}</span>
+    {% endif %}<span class="sp-free">{% if p.free %}{% blocktrans with d=p.free|date:"D j.n." t=p.free|date:"H:i" %}{{ d }} um {{ t }}{% endblocktrans %}{% else %}{% trans "gerade nichts frei" %}{% endif %}</span></span></a></li>{% endfor %}</ul>
+</section>
+{% endif %}
+{% if visit.per_person %}
+<section class="sp-step" aria-labelledby="sp-leute">
+  <h2 class="sp-h3" id="sp-leute">{% trans "Wie viele Personen?" %}</h2>
+  <p class="sp-count">{% if visit.fewer %}<a href="{{ visit.fewer }}" data-sp-go rel="nofollow" id="sp-minus" class="sp-add"><span aria-hidden="true">−</span><span class="sr-only">{% trans "Eine Person weniger" %}</span></a>{% endif %}<strong>{{ visit.persons }}</strong>{% if visit.more %}<a href="{{ visit.more }}" data-sp-go rel="nofollow" id="sp-plus" class="sp-add"><span aria-hidden="true">+</span><span class="sr-only">{% trans "Eine Person mehr" %}</span></a>{% endif %}</p>
+</section>
+{% endif %}
+{% if visit.when %}{% with w=visit.when %}
+<section class="sp-step" aria-labelledby="sp-tag">
+  <h2 class="sp-h3" id="sp-tag">{% trans "Welcher Tag?" %}</h2>
+  <ul role="list" class="sp-days sp-days-wide" aria-labelledby="sp-tag">{% for d in w.days %}<li>{% if d.free %}<a href="{{ d.href }}" id="sp-d-{{ d.day|date:'Y-m-d' }}" data-sp-go rel="nofollow"{% if d.selected %} aria-current="true"{% endif %}><span>{{ d.day|date:"D" }}</span> <strong>{{ d.day|date:"j." }}<span class="sr-only"> {{ d.day|date:"F" }}</span></strong> <small>{% blocktrans count n=d.free %}{{ n }} frei{% plural %}{{ n }} frei{% endblocktrans %}</small></a>{% else %}<span class="sp-day-off"><span>{{ d.day|date:"D" }}</span> <strong>{{ d.day|date:"j." }}<span class="sr-only"> {{ d.day|date:"F" }}</span></strong> <small>{% if d.state == "full" %}{% trans "voll" %}{% elif d.state == "early" %}{% trans "zu früh" %}{% else %}{% trans "zu kurz" %}{% endif %}</small></span>{% endif %}</li>{% endfor %}</ul>
+  <p class="sp-muted sp-months">{{ w.months }}</p>
+  <p class="sp-more">{% if w.back %}<a href="{{ w.back }}" id="sp-back" data-sp-go rel="nofollow">{% trans "Zum nächsten freien Tag" %}</a>{% endif %}{% if w.later %}<a href="{{ w.later }}" id="sp-later" data-sp-go rel="nofollow">{% trans "Spätere Tage" %}</a>{% endif %}</p>
+</section>
+<section class="sp-step" aria-labelledby="sp-zeit">
+  <h2 class="sp-h3" id="sp-zeit">{% trans "Welche Uhrzeit?" %}</h2>
+  {% if not w.slot %}<p class="sp-alert">{% trans "Diese Uhrzeit ist nicht mehr frei" %}. {% trans "Bitte wählen Sie eine andere Uhrzeit." %}</p>{% endif %}
+  <div class="sp-parts">{% for p in parts %}<div class="sp-daypart"><h3 id="sp-{{ p.key }}">{{ p.name }}</h3>{% if p.times %}<ul role="list" class="sp-times" aria-labelledby="sp-{{ p.key }}">{% for t in p.times %}<li><a href="{{ t.href }}" id="sp-t-{{ t.start|date:'Hi' }}" data-sp-go rel="nofollow"{% if t.selected %} aria-current="true"{% endif %}>{{ t.start|date:"H:i" }}</a></li>{% endfor %}</ul>{% else %}<p class="sp-muted">{% trans "Nichts frei." %}</p>{% endif %}</div>{% endfor %}</div>
+</section>
+{% endwith %}{% else %}
+<div class="sp-step sp-visit sp-none"><p data-besuch-when>{% if busy %}{% trans "Gerade fragen sehr viele nach Zeiten. Bitte laden Sie die Seite in einer Minute neu." %}{% elif visit.nobody_online %}{% trans "Online ist diese Leistung gerade nicht buchbar. Bitte rufen Sie uns an." %}{% elif chosen_resource %}{% trans "Hier ist online gerade nichts frei. Wählen Sie jemand anderen oder rufen Sie uns an." %}{% else %}{% trans "Online ist gerade kein Termin frei. Rufen Sie uns gern an." %}{% endif %}</p>{% if request.tenant.public_phone %}<p><a href="tel:{{ request.tenant.public_phone }}" class="sp-remove">{{ request.tenant.public_phone }}</a></p>{% endif %}</div>
+{% endif %}
