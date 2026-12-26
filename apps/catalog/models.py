@@ -915,9 +915,14 @@ class ProductVariant(TimestampedModel):
     @property
     def shown_price(self):
         """Цена для покупателя: у варианта без своей цены — акция товара, если витрина её
-        навесила (`price_layer.attach_promos`); корзина возьмёт столько же."""
-        promo = getattr(self.product, "promo_price", None) if self.price is None else None
-        return self.price_value if promo is None else promo
+        навесила (`product.promo`); считает та же функция, что у корзины."""
+        promo = getattr(self.product, "promo", None)
+        if promo is None:
+            return self.price_value
+        from apps.promotions.price_layer import promo_line_price
+
+        paid = promo_line_price(promo, self.product, self)
+        return self.price_value if paid is None else paid
 
 
 class OptionType(TimestampedModel):

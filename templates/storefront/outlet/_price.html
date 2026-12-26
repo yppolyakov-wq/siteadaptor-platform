@@ -1,6 +1,6 @@
 {% load i18n siteui %}{% comment %}FB-34, дизайн «Outlet»: цена товара по акции крупно, рядом «statt» и низшая цена 30 дней (§ 11 PAngV), скидка наклейкой. Вход: p, promo, low.{% endcomment %}
 <div class="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2" data-ou-pay>
   <p><span class="sr-only">{% trans "Aktionspreis" %} </span><b data-ou-price>{{ p.promo_price|floatformat:2 }} {{ p.currency|cursym }}</b></p>
-  <p>{% trans "statt" %} {{ promo.old_price|floatformat:2 }} {{ p.currency|cursym }}{% if low is not None %}<span class="block text-sm">{% blocktrans with p=low %}Lowest price in the last 30 days: {{ p }} €{% endblocktrans %}</span>{% endif %}{% if promo.ends_at %}<span class="block text-sm">{% blocktrans with d=promo.ends_at|date:"j. F" %}bis {{ d }}{% endblocktrans %}</span>{% endif %}</p>
+  <p>{% trans "statt" %} {{ promo.old_price|floatformat:2 }} {{ p.currency|cursym }}{% if low is not None %}<span class="block text-sm">{% blocktrans with p=low %}Lowest price in the last 30 days: {{ p }} €{% endblocktrans %}</span>{% endif %}{% if promo.target_rules %}<a href="{% url 'storefront-promotion' promo.pk %}" class="block text-sm underline underline-offset-4">{% trans "Zum Angebot" %}</a>{% elif promo.ends_at %}<span class="block text-sm">{% blocktrans with d=promo|last_day|date:"j. F" %}bis {{ d }}{% endblocktrans %}</span>{% endif %}</p>
   {% if promo.discount_percent_display %}<span data-ou-badge>−{{ promo.discount_percent_display }} %</span>{% endif %}
 </div>

@@ -433,7 +433,10 @@ def modules_nav(request):
             if look in ("lookbook", "marke", "outlet"):
                 items = menu_mod.with_goods(tenant, items)
             if look == "outlet":
-                items = menu_mod.with_low_prices(tenant, items)
+                shown = modules.is_module_active(tenant, "orders") or (
+                    cfg.get("menu_show_prices") is not False
+                )
+                items = menu_mod.with_low_prices(tenant, items, prices=shown)
             return menu_mod.mark_current(items, request.get_full_path())
 
         storefront_menu = SimpleLazyObject(_panel_menu)

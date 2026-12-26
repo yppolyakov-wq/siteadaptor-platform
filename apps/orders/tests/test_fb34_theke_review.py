@@ -2,6 +2,7 @@
 пакет показывает всё, что продают, «ausverkauft» закрывает только сегодня."""
 
 import json
+import re
 from datetime import timedelta
 from decimal import Decimal
 
@@ -150,6 +151,24 @@ def test_promo_price_and_lowest_price_reach_the_rows():
     row = html.split("data-tk-row>", 1)[1].split("</article>")[0]
     assert "4,00" in row and "5,40" in row and "Lowest price" not in row
     assert "30 Tage" in row or "30 days" in row
+
+
+def test_promo_price_of_a_sized_bread_reaches_row_and_tile():
+    """Размеры без своей цены: корзина возьмёт цену акции — её и показываем, не «ab» обычной."""
+    from apps.catalog.models import ProductVariant
+    from apps.promotions.tests.test_price_layer import _promo
+
+    bread = _bread(base_price=Decimal("5.40"))
+    ProductVariant.objects.create(product=bread, size="500 g", price=None)
+    _promo(product=bread, price="4.00")
+    row = _get(shop.product_list, _tenant(), "/sortiment/")[1].split("data-tk-row>", 1)[1]
+    row = row.split("</article>")[0]
+    assert "4,00" in row and re.search(r"<s [^>]*>5,40", row)
+    other = _bread(name={"de": "Semmel"})
+    type(other).objects.filter(pk=other.pk).update(category=bread.category)
+    other.refresh_from_db()
+    tile = _page(_tenant(), other).split('data-sf-section="product_related"', 1)[1]
+    assert "4,00" in tile and re.search(r"<s [^>]*>5,40", tile)
 
 
 def test_promos_add_no_query_per_row():

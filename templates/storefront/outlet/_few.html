@@ -7,5 +7,5 @@
     <span class="min-w-0"><span class="block font-bold break-words" data-ou-name>{{ p }}</span>
       <span class="block"><b data-ou-price>{% if p.promo_price is not None %}{{ p.promo_price|floatformat:2 }}{% else %}{{ p.base_price|floatformat:2 }}{% endif %} {{ p.currency|cursym }}</b>{% if p.promo_old %} <span class="text-sm">{% trans "statt" %} {{ p.promo_old|floatformat:2 }} {{ p.currency|cursym }}</span>{% endif %}</span>
       {% with gp=p.grundpreis %}{% if gp %}<span class="block text-sm">{{ gp.0 }} {{ p.currency|cursym }} / {{ gp.1 }}</span>{% endif %}{% endwith %}{% if p.promo_old and p.promo_lowest is not None %}<span class="block text-xs">{% blocktrans with p=p.promo_lowest %}Lowest price in the last 30 days: {{ p }} €{% endblocktrans %}</span>{% endif %}
-      <span data-ou-left>{% blocktrans with n=p.stock_quantity %}Nur noch {{ n }} Stück{% endblocktrans %}</span></span></a></li>{% endfor %}</ul>
+      <span data-ou-left>{% blocktrans with n=p.few_left %}Nur noch {{ n }} Stück{% endblocktrans %}</span></span></a></li>{% endfor %}</ul>
 </div>{% endif %}

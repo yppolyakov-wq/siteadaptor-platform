@@ -72,23 +72,38 @@ def _multi(params, name) -> list:
 
 
 def sale_prices(items) -> dict:
-    """{pk: цена акции} товаров выборки, которым корзина снизит цену — той же функцией, что у
-    карточки. Размер со своей ценой и «nur auf Anfrage» корзина не снижает: их здесь нет."""
-    from apps.catalog.models import ProductVariant
+    """{pk: цена акции} товаров выборки — той же функцией, что у карточки. «Nur auf Anfrage»
+    корзина не снижает; размер со своей ценой — тоже, это решает вызывающий."""
     from apps.promotions.price_layer import product_promo_map
 
     promos = product_promo_map(items.values_list("pk", flat=True))
     if not promos:
         return {}
-    own = set(
-        ProductVariant.objects.filter(
-            product__in=list(promos), is_active=True, price__isnull=False
-        ).values_list("product_id", flat=True)
-    )
-    own |= set(
+    request = set(
         items.filter(pk__in=list(promos), primary_action="request").values_list("pk", flat=True)
     )
-    return {pk: promo.new_price for pk, promo in promos.items() if pk not in own}
+    return {pk: promo.new_price for pk, promo in promos.items() if pk not in request}
+
+
+def lowest_paid(items) -> dict:
+    """{pk: наименьшая цена, за которую товар правда можно купить} — «ab N €»: у размера своя
+    цена или цена товара, цена товара — уже с акцией."""
+    from apps.catalog.models import ProductVariant
+
+    out = dict(items.values_list("pk", "base_price"))
+    out.update(sale_prices(items))
+    sizes: dict = {}
+    for pk, own in ProductVariant.objects.filter(product__in=items, is_active=True).values_list(
+        "product_id", "price"
+    ):
+        if pk in out:
+            sizes.setdefault(pk, []).append(out[pk] if own is None else own)
+    out.update({pk: min(prices) for pk, prices in sizes.items()})
+    return out
+
+
+#: потолок поля `base_price` (max_digits=10): больше цен не бывает, а базе такое число — ошибка
+MAX_PRICE = Decimal("99999999.99")
 
 
 def _money(raw):
@@ -97,7 +112,9 @@ def _money(raw):
         value = Decimal(str(raw).replace(",", ".").strip())
     except (InvalidOperation, AttributeError):
         return None
-    return value if value >= 0 else None
+    if not value.is_finite():  # «NaN», «Infinity» — тоже Decimal
+        return None
+    return value if 0 <= value <= MAX_PRICE else None
 
 
 BRANCH_MAX_DEPTH = 6  # предохранитель от петли в дереве (parent → потомок)
@@ -242,23 +259,32 @@ class CatalogFacets(FacetProvider):
     @staticmethod
     def _in_price_range(items, low, high):
         """FB-34.C1: диапазон — по цене, которую платят: товар по акции за 19,90 € стоит в
-        «bis 20 €», хотя обычно 39,90 €."""
-        from django.db.models import Q
+        «bis 20 €», хотя обычно 39,90 €. У размеров со своей ценой решает она: товар подходит,
+        если подходит хотя бы один размер."""
+        from django.db.models import Exists, OuterRef, Q
 
-        span = Q()
-        if low is not None:
-            span &= Q(base_price__gte=low)
-        if high is not None:
-            span &= Q(base_price__lte=high)
+        from apps.catalog.models import ProductVariant
+
+        def span(field):
+            q = Q()
+            if low is not None:
+                q &= Q(**{f"{field}__gte": low})
+            if high is not None:
+                q &= Q(**{f"{field}__lte": high})
+            return q
+
         paid = sale_prices(items)
-        if not paid:
-            return items.filter(span)
         inside = [
             pk
             for pk, price in paid.items()
             if (low is None or price >= low) and (high is None or price <= high)
         ]
-        return items.filter(Q(pk__in=inside) | (span & ~Q(pk__in=list(paid))))
+        basic = Q(pk__in=inside) | (span("base_price") & ~Q(pk__in=list(paid)))
+        sizes = ProductVariant.objects.filter(product=OuterRef("pk"), is_active=True)
+        # цена товара действует, пока он без размеров или есть размер без своей цены
+        plain = ~Exists(sizes) | Exists(sizes.filter(price__isnull=True))
+        own = Exists(sizes.filter(span("price"), price__isnull=False))
+        return items.filter(Q(own) | (Q(plain) & basic))
 
     @staticmethod
     def _only_available(items):

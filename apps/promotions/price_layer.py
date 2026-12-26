@@ -167,7 +167,7 @@ def attach_promos(products, *, with_lowest=True):
         # W4-6b: у «nur auf Anfrage» нет цены корзины — ни бейджа, ни «−10 % von 0».
         promo = None if getattr(p, "primary_action", "") == "request" else pmap.get(p.pk)
         p.promo = promo
-        p.promo_price = promo_line_price(promo, p) if one_price(p) else None
+        p.promo_price = promo_line_price(promo, p) if promo and one_price(p) else None
         # SF-7 (§11 PAngV): объявлять снижение — только от цены сравнения. Акция,
         # чья цена не ниже минимума 30 дней, продаёт по своей цене, но без
         # зачёркнутой цены, процента и «Sie sparen».

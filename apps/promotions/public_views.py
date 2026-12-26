@@ -2611,7 +2611,10 @@ def product_detail(request, pk=None, pslug=None, cslug=None):
 
     target_promo = promo_for_product(product)
     # цена, которую возьмёт корзина: размеры и ступени «ab N Stück» сверяются с ней
-    product.promo_price = promo_line_price(target_promo, product) if one_price(product) else None
+    product.promo = target_promo
+    product.promo_price = (
+        promo_line_price(target_promo, product) if target_promo and one_price(product) else None
+    )
 
     return render(
         request,

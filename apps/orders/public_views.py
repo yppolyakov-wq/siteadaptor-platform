@@ -1107,6 +1107,10 @@ def cart_sum(request) -> dict:
     from apps.catalog.modifiers import options_delta
 
     lines = _cart_lines(items, pmap, deals)
+    from apps.promotions import reference_price
+
+    # цена сравнения — одним запросом на корзину, а не по запросу на строку
+    reference_price.attach([ln.promo for ln in lines if ln.promo and not ln.conditional])
     rows = []
     for (product, variant, options, qty, text, key), ln in zip(cart_rows, lines, strict=True):
         delta = options_delta(options)
@@ -1126,6 +1130,10 @@ def cart_sum(request) -> dict:
                 # SF-4b: строка по акции — зачёркнутая база + чип «Aktion» в шаблоне
                 "base_unit_price": ln.base + delta,
                 "is_promo": ln.promo is not None and not ln.conditional and ln.saved > 0,
+                # § 11 PAngV: зачёркиваем цену сравнения (минимум 30 дней), а не обычную
+                "old_unit_price": (
+                    ln.promo.old_price + delta if ln.promo and ln.promo.has_discount else None
+                ),
                 "promo": ln.promo,
                 # FB-34 D6: скидка товара от количества — подпись вместо «Aktion»
                 "tier_label": quantity_price.label(ln.tier) if ln.tier else "",

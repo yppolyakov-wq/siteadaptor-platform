@@ -806,31 +806,23 @@ def with_goods(tenant, items: list[dict]) -> list[dict]:
     return [{**n, "goods": goods.get(n.get("slug")) or []} for n in items]
 
 
-def with_low_prices(tenant, items: list[dict]) -> list[dict]:
-    """FB-34 («Outlet»): разделу — низшая цена к оплате («ab 5,90 €») вместо числа и его фото."""
-    import logging
+def with_low_prices(tenant, items: list[dict], *, prices: bool = True) -> list[dict]:
+    """FB-34 («Outlet»): разделу — низшая цена к оплате («ab 5,90 €») вместо числа и его фото.
 
-    from django.db import DatabaseError, transaction
+    `prices=False` — витрина без заказов, где владелец скрыл цены: остаётся только фото."""
+    from apps.catalog.bargains import menu_extras, quietly
 
-    from apps.catalog.bargains import menu_extras
-
-    slugs = [n["slug"] for n in items if n.get("slug")]
-    if not slugs:
+    if not any(n.get("slug") for n in items):
         return items
     extras = getattr(tenant, "_menu_low_memo", None)
     if extras is None:
-        try:
-            with transaction.atomic():
-                extras = menu_extras(slugs)
-        except DatabaseError:
-            logging.getLogger(__name__).warning("menu: цены разделов не собрались", exc_info=True)
-            extras = {}
-        tenant._menu_low_memo = extras
+        extras = tenant._menu_low_memo = quietly(menu_extras, {})
     out = []
     for node in items:
         extra = extras.get(node.get("slug")) or {}
         image = node.get("image") or extra.get("image") or ""
-        out.append({**node, "low_price": extra.get("low_price"), "image": image})
+        low = extra.get("low_price") if prices else None
+        out.append({**node, "low_price": low, "image": image})
     return out
 
 
