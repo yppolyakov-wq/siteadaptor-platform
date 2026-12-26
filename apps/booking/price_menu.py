@@ -143,20 +143,33 @@ def _row(service, tenant, day, length_key: str, shared: set) -> dict:
         "text": service.description_localized(),
         "text_lang": lang_of(service, "description"),
         "request": primary_service_action(service, tenant) == "request",
-        **season_of(service, day),
         "from": False,
-        **amounts(service, _variant_for(service, length_key, shared), day),
+        **price_on(service, _variant_for(service, length_key, shared), day),
     }
     # Свои варианты услуги в общий выбор не попали: строка честно говорит «ab»,
     # сам вариант гость выбирает в «Ihr Besuch».
     if variants and not any(_key(v.name) in shared for v in variants):
-        offers = [amounts(service, v, day) for v in choices(variants)]
-        low = min(offers, key=lambda o: o["cents"])
-        row.update({"from": len({o["cents"] for o in offers}) > 1, "cents": low["cents"]})
-        row["minutes"] = min(o["minutes"] for o in offers)
-        row["minutes_to"] = max(o["minutes"] for o in offers)
-    row["price"] = row["cents"] / 100
+        row.update(price_range(service, day))
     return row
+
+
+def price_on(service, variant, day) -> dict:
+    """Цена, минуты и подпись сезона варианта на этот день."""
+    data = amounts(service, variant, day)
+    return {**season_of(service, day), **data, "price": data["cents"] / 100}
+
+
+def price_range(service, day) -> dict:
+    """«ab» по всем вариантам услуги: низшая цена, минуты от и до."""
+    offers = [amounts(service, v, day) for v in choices(pricing.active_variants(service))]
+    cents = min(o["cents"] for o in offers)
+    return {
+        "from": len({o["cents"] for o in offers}) > 1,
+        "cents": cents,
+        "price": cents / 100,
+        "minutes": min(o["minutes"] for o in offers),
+        "minutes_to": max(o["minutes"] for o in offers),
+    }
 
 
 def choices(variants) -> list:

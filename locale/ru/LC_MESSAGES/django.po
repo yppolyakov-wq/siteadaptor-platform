@@ -43044,3 +43044,66 @@ msgstr "Это ближайший свободный день."
 
 msgid "Weitere Zeiten stehen bei jeder Leistung"
 msgstr "Остальное время указано у каждой услуги"
+
+#, python-format
+msgid "%(service)s %(day)s um %(time)s bei %(master)s"
+msgstr "%(service)s %(day)s в %(time)s у мастера %(master)s"
+
+#, python-format
+msgid "%(service)s %(day)s um %(time)s"
+msgstr "%(service)s %(day)s в %(time)s"
+
+#, python-format
+msgid "auch um %(t)s"
+msgstr "можно и в %(t)s"
+
+msgid "andere Zeit"
+msgstr "другое время"
+
+#, python-format
+msgid "Fertig um %(t)s Uhr. Antippen, was anders sein soll."
+msgstr "Закончим в %(t)s. Нажмите на то, что хотите изменить."
+
+msgid "Was machen wir heute?"
+msgstr "Что делаем сегодня?"
+
+msgid "Was darf es sein?"
+msgstr "Что будем делать?"
+
+msgid "Nach Minuten sortiert."
+msgstr "По длительности."
+
+msgid "Darunter steht, wann es heute noch geht."
+msgstr "Ниже — когда ещё можно сегодня."
+
+#, python-format
+msgid "Darunter stehen freie Zeiten für %(d)s"
+msgstr "Ниже — свободное время на %(d)s"
+
+msgid "Auf Anfrage"
+msgstr "По запросу"
+
+#, python-format
+msgctxt "Tag im Satz"
+msgid "am %(d)s"
+msgstr "%(d)s"
+
+#, python-format
+msgid "<strong>%(n)s</strong> Minute"
+msgid_plural "<strong>%(n)s</strong> Minuten"
+msgstr[0] "<strong>%(n)s</strong> минута"
+msgstr[1] "<strong>%(n)s</strong> минуты"
+msgstr[2] "<strong>%(n)s</strong> минут"
+msgstr[3] "<strong>%(n)s</strong> минуты"
+
+#, python-format
+msgid "%(n)s weitere Zeit"
+msgid_plural "%(n)s weitere Zeiten"
+msgstr[0] "ещё %(n)s окно"
+msgstr[1] "ещё %(n)s окна"
+msgstr[2] "ещё %(n)s окон"
+msgstr[3] "ещё %(n)s окна"
+
+#, python-format
+msgid "nicht bei %(name)s"
+msgstr "не у мастера %(name)s"

@@ -19,7 +19,8 @@
     var set = a.closest(".sp-switch"); // дальше ссылка уйдёт со страницы
     var fromMore = !!a.closest('[data-sp-part="bereiche"]');
     busy(true);
-    fetch((from || a.pathname) + (a.search ? a.search + "&" : "?") + "box=1" + (from ? "&start=1" : ""), { credentials: "same-origin", signal: stop ? stop.signal : undefined }).then(function (r) {
+    var whole = a.hasAttribute("data-sp-whole"); // другая услуга: у неё свой адрес формы и свои условия
+    fetch(whole ? url : (from || a.pathname) + (a.search ? a.search + "&" : "?") + "box=1" + (from ? "&start=1" : ""), { credentials: "same-origin", signal: stop ? stop.signal : undefined }).then(function (r) {
       if (!r.ok || r.redirected) throw new Error(r.status);
       return r.text();
     }).then(function (html) {
@@ -28,6 +29,20 @@
       var got = new DOMParser().parseFromString(html, "text/html");
       var fresh = parts().map(function (p) { return got.querySelector('[data-sp-part="' + p.getAttribute("data-sp-part") + '"]'); });
       if (!fresh.some(Boolean)) throw new Error("empty");
+      var form = document.getElementById("buybox-form"), other = whole && got.getElementById("buybox-form");
+      if (whole) {
+        var mine = form && form.querySelector(".sp-contact"), next = other && other.querySelector(".sp-contact");
+        if (!mine || !next) throw new Error("form");
+        next = document.importNode(next, true);
+        [].forEach.call(mine.querySelectorAll("[name]"), function (f) { // набранное остаётся
+          [].forEach.call(next.querySelectorAll('[name="' + f.name + '"]'), function (n) {
+            if (f.type !== "checkbox" && f.type !== "radio") n.value = f.value; else if (n.value === f.value) n.checked = f.checked;
+          });
+        });
+        mine.replaceWith(next);
+        form.setAttribute("action", other.getAttribute("action"));
+      }
+      var word = a.closest(".sh-choice"); word = word && word.querySelector("summary").id; // пока старый кусок на месте
       busy(false);
       var gone = document.querySelector("[data-sp-fail]"); if (gone) gone.hidden = true;
       parts().forEach(function (p, i) { if (fresh[i]) p.innerHTML = fresh[i].innerHTML; });
@@ -42,6 +57,10 @@
       var bar = document.querySelector(".sp-bar");
       if (fromMore && document.querySelector(".sp-on") && !(bar && bar.offsetHeight)) twin = null;
       if (!twin && a.closest(".sp-more")) twin = document.querySelector(".sp-days a[aria-current]"); // «Spätere Tage» ушла вместе с кнопкой
+      var shut = twin && twin.closest("details:not([open])"); // выбор ушёл в закрытый список фразы
+      if (shut && a.closest(".sp-more")) shut.open = true; // листает дни — список остаётся открытым
+      else if (shut) twin = shut.querySelector("summary");
+      if (!twin && word) twin = document.getElementById(word);
       if (!twin) { twin = document.getElementById("besuch"); twin.setAttribute("tabindex", "-1"); }
       twin.focus({ preventScroll: true });
       twin.scrollIntoView({ block: "nearest" }); // не под нижней полосой

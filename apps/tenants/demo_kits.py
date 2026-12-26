@@ -25181,6 +25181,148 @@ def _salon_kit() -> DemoKit:
 KITS["friseur"] = _salon_kit()
 
 
+_BARBER_SERVICES = [
+    ("Bart", 20, "19", "Kürzen, Kontur, warmes Tuch, Öl."),
+    ("Maschinenschnitt", 20, "19", "Eine oder zwei Längen, Nacken sauber."),
+    ("Haarschnitt", 30, "29", "Schere und Maschine, Waschen inklusive.", "fade-profil"),
+    ("Nassrasur", 30, "28", "Heißes Tuch, Schaum, frische Klinge."),
+    ("Kinder bis 12", 30, "21", "Mit Sitzkissen und Zeit zum Zappeln."),
+    (
+        "Schnitt und Bart",
+        50,
+        "46",
+        "Einmal komplett, von oben bis unten. Waschen ist dabei, das warme Tuch auch.",
+        "fade-herz",
+    ),
+]
+
+_BARBER_TEAM = [  # (Name, Schwerpunkt, Foto, von, bis)
+    ("Konrad", "Schnitt mit der Schere, Nassrasur", "butcher-man", "10:00", "19:00"),
+    ("Emil", "Fade, Muster, Kinder", "craftsman-man", "11:00", "20:00"),
+    ("Matteo", "Bart und Kontur", "barber-man", "10:00", "20:00"),
+]
+
+
+def _barber_menus() -> dict:
+    items = [
+        {"label": "Heute frei", "type": "url", "target": "/termin/heute/"},
+        {"label": "Leistungen", "type": "archetype", "target": "booking"},
+        {"label": "Team", "type": "page", "target": "team"},
+        {"label": "Pflegeprodukte", "type": "archetype", "target": "catalog"},
+        {"label": "Anfahrt", "type": "page", "target": "contact"},
+    ]
+    return {
+        "top": {"style": "panel", "sticky": True, "items": items},
+        "bottom": {
+            "enabled": True,
+            "items": [
+                {"label": "Heute frei", "type": "url", "target": "/termin/heute/", "icon": "🕐"},
+                {"label": "Leistungen", "type": "archetype", "target": "booking", "icon": "✂️"},
+                {"label": "Produkte", "type": "archetype", "target": "catalog", "icon": "🛍"},
+            ],
+        },
+    }
+
+
+def _barber_kit() -> DemoKit:
+    """FB-34.50.7: барбершоп «Kurz & Gut» в устройстве «Heute frei» — на своём адресе.
+
+    Макет — `docs/design/fb34-salon/D-heute-frei/`; имена, цены и часы придуманы, отзывов и
+    акций нет, как и в макете. «Gutscheine» нет по той же причине, что у `friseur`."""
+    return replace(
+        KITS["friseur"],
+        key="barber",
+        label="Kurz & Gut",
+        subdomain="barber",
+        look="salon_heute",
+        bundle="salon_heute",
+        hero_widget_override="",
+        accent="#c23414",
+        city="Leipzig",
+        address="Karl-Heine-Straße 71, 04229 Leipzig",
+        phone="0171 3920027",
+        whatsapp_number="",
+        presence_mode="",
+        seed_inbox=False,
+        hero_title="Heute frei",
+        hero_text="Zeit antippen, Leistung wählen, fertig.",
+        about_title="Bei uns kostet es, was dran steht",
+        about_text="Drei Stühle, sechs Leistungen, ein Preis für alle. Alle drei schneiden alles: "
+        "Wer frei ist, nimmt Sie dran. Wenn Sie jemanden lieber mögen, sagen Sie es beim Buchen.",
+        opening_hours_text="Di–Fr 10:00–20:00, Sa 9:00–16:00",
+        opening_hours={**{d: ("10:00", "20:00") for d in range(1, 5)}, 5: ("09:00", "16:00")},
+        services=_BARBER_SERVICES,
+        collections=[],
+        resources=[
+            {
+                "name": name,
+                "type": "staff",
+                "capacity": 1,
+                "start": start,
+                "end": end,
+                "slot": 10,
+                "weekdays": range(1, 6),
+                "hours": {5: ("09:00", "16:00")},
+                "title": title,
+                "photo_kw": photo,
+            }
+            for name, title, photo, start, end in _BARBER_TEAM
+        ],
+        team=[(name, title, photo) for name, title, photo, _start, _end in _BARBER_TEAM],
+        extras=[("Kopfmassage", "7", "booking", False, None, 10)],
+        categories=[
+            (
+                "Pflege",
+                "pflege",
+                [
+                    _p(
+                        "Bartseife",
+                        "8.90",
+                        "Wäscht den Bart, ohne ihn auszutrocknen.",
+                        "seife-dusche-stueck",
+                        unit="g",
+                        content="80",
+                    ),
+                    _p(
+                        "Haarwachs, matt",
+                        "12.90",
+                        "Hält, ohne zu glänzen.",
+                        "gesicht-koerper-oel",
+                        unit="g",
+                        content="100",
+                    ),
+                ],
+                "gesicht-koerper-oel",
+            )
+        ],
+        faq=[
+            (
+                "Wie buche ich?",
+                "Auf «Heute frei» tippen Sie auf eine Zeit, dann auf die Leistung.",
+            ),
+            (
+                "Kann ich mir jemanden aussuchen?",
+                "Ja. Tippen Sie im Satz auf den Namen und wählen Sie, wer frei ist.",
+            ),
+        ],
+        testimonials=[],
+        reviews_seed=[],
+        service_reviews=[],
+        product_reviews=[],
+        process=[],
+        trust={},
+        service_history=[],
+        promotions_spec=[],
+        loyalty={},
+        pass_plans=[],
+        enable_modules=["booking", "orders", "customer_account"],
+        menus=_barber_menus(),
+    )
+
+
+KITS["barber"] = _barber_kit()
+
+
 #: Бюджет ширины строки меню в пикселях. Контейнер шапки — `max-w-7xl`, и на меню
 #: приходится ~788 px на широком экране (замер 1280/1440/1920), но на 1024 px
 #: остаётся заметно меньше. Берём с запасом, чтобы `fitNav` не уводил хвост в

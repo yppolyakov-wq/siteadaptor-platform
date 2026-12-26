@@ -1,6 +1,6 @@
 {% load i18n %}<section class="sp-visit sp-sum" aria-labelledby="besuch">
   {% if visit.when.slot %}{% with w=visit.when %}
-  <h2 id="besuch" class="sp-h3" data-besuch-when>{{ w.slot|date:"l, j. E" }} <br>{% blocktrans with a=w.slot|date:"H:i" b=w.end|date:"H:i" %}{{ a }} bis {{ b }} Uhr{% endblocktrans %}</h2>
+  <h2 id="besuch" class="sp-h3" data-besuch-when>{% include "storefront/salon_heute/_tag.html" with d=w.slot %} <br>{% blocktrans with a=w.slot|date:"H:i" b=w.end|date:"H:i" %}{{ a }} bis {{ b }} Uhr{% endblocktrans %}</h2>
   {% endwith %}{% elif visit.when %}
   <h2 id="besuch" class="sp-h3" data-besuch-when>{% trans "Diese Uhrzeit ist nicht mehr frei" %}</h2>
   <p class="sp-muted">{% trans "Bitte wählen Sie eine andere Uhrzeit." %}</p>

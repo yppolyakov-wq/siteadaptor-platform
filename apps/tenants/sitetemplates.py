@@ -1038,6 +1038,10 @@ def layout_keys() -> frozenset:
     return frozenset(b["layout"] for b in BUNDLES if b.get("layout"))
 
 
+#: Устройства салона: страницы услуги, записи и подтверждения у них общие, отличается вид.
+SALON_LAYOUTS = ("salon_preise", "salon_heute")
+
+
 def layout_of(config) -> str:
     """Устройство страниц сайта ("" — прежние страницы)."""
     design = (config or {}).get("design")

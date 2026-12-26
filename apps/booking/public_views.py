@@ -466,9 +466,8 @@ def termin_index(request):
 
         shown_cfg = sitetemplates.layout_config(request, siteconfig.normalize(raw_cfg))
         view = (shown_cfg.get("service_index_layout") or {}).get("preset", "preisliste")
-        as_price_list = sitetemplates.layout_of(shown_cfg) == "salon_preise" and view.startswith(
-            "preisliste"
-        )
+        layout = sitetemplates.layout_of(shown_cfg) if view.startswith("preisliste") else ""
+        as_price_list = layout in sitetemplates.SALON_LAYOUTS
 
         comp = listing_composition.context(
             raw_cfg,
@@ -481,7 +480,8 @@ def termin_index(request):
         if as_price_list:
             from . import price_menu, salon_start
 
-            part = request.GET.get("box") == "1"
+            by_time = layout == "salon_heute"  # FB-34.50.7: услуги по минутам, выбора на месте нет
+            part = request.GET.get("box") == "1" and not by_time
             if part and request.GET.get("start") == "1":  # кусок главной (FB-34.50.3)
                 data = salon_start.context(request, tail=_flow_qs(request, embed))
                 if data is None:
@@ -490,21 +490,37 @@ def termin_index(request):
                     request, "storefront/salon_preise/_start_teile.html", {"sp": data}, embed
                 )
             name = "_teil" if part else "preise"
+            tail = _flow_qs(request, embed)
+            # касса записи закрыта — времени не обещаем
+            with_times = salon_start.times_allowed(request, picked=by_time or None)
+            params = request.GET
+            if by_time:  # выбора на месте нет: у карточки обычная длина, поиск и хвост остаются
+                params = request.GET.copy()
+                for name_ in ("leistung", "variante", "laenge", "tag", "slot"):
+                    params.pop(name_, None)
+            prices = price_menu.context(
+                services_qs,
+                services_base,
+                request.tenant,
+                params,
+                tail=tail,
+                only=kollektion,
+                default_order=not sort,
+                with_times=with_times,
+            )
+            if by_time:
+                from . import today_free
+
+                prices["minuten"] = today_free.by_minutes(
+                    prices["price_sections"], request.tenant, tail=tail, with_times=with_times
+                )
             return _render_embed(
                 request,
-                f"storefront/salon_preise/{name}.html",
+                "storefront/salon_heute/leistungen.html"
+                if by_time
+                else f"storefront/salon_preise/{name}.html",
                 {
-                    **price_menu.context(
-                        services_qs,
-                        services_base,
-                        request.tenant,
-                        request.GET,
-                        tail=_flow_qs(request, embed),
-                        only=kollektion,
-                        default_order=not sort,
-                        # касса записи закрыта — времени не обещаем
-                        with_times=salon_start.times_allowed(request),
-                    ),
+                    **prices,
                     "has_pass_plans": has_pass_plans,
                     "q": q,
                     "collection_chips": collection_chips,
@@ -927,14 +943,16 @@ def service_slots(request, pk, detail=False):
     return _render_embed(request, "storefront/service_slots.html", ctx, embed)
 
 
-def _salon_pages(request, embed) -> bool:
-    """Показывать ли страницы услуги видом «Preisliste». Встройка на чужой сайт — прежняя форма."""
+def _salon_pages(request, embed) -> str:
+    """Устройство салона, видом которого показать страницы услуги; "" — обычные страницы.
+    Встройка на чужой сайт — прежняя форма."""
     from apps.tenants import siteconfig, sitetemplates
 
     if embed:
-        return False
+        return ""
     cfg = siteconfig.normalize(page_settings.raw_config(request))
-    return sitetemplates.layout_of(sitetemplates.layout_config(request, cfg)) == "salon_preise"
+    layout = sitetemplates.layout_of(sitetemplates.layout_config(request, cfg))
+    return layout if layout in sitetemplates.SALON_LAYOUTS else ""
 
 
 def _salon_service(
@@ -960,6 +978,17 @@ def _salon_service(
     )
     data["busy"] = busy
     data["visit"]["nobody_online"] = not resources
+    if not detail and _salon_pages(request, False) == "salon_heute":  # FB-34.50.7: запись фразой
+        from . import today_free
+
+        data["satz"] = today_free.sentence(
+            data["visit"],
+            tenant,
+            people=bool(data["people"]),
+            chosen=chosen,
+            tail=_flow_qs(request, False),
+            with_times=till_open and not busy,
+        )
     name = ("leistung" if detail else "termin") + (
         "_teile" if request.GET.get("box") == "1" and typed is None else ""
     )

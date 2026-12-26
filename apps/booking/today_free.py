@@ -4,11 +4,16 @@
 цена и минуты — `price_menu`/`pricing`, как спишет `service_book`. Подсказка для показа: запись
 проверяет время заново. Выбор гостя живёт в адресе (`tag`, `slot`, `leistung`)."""
 
+import math
+import re
 from datetime import timedelta
 from urllib.parse import urlencode
 
+from django.urls import reverse
 from django.utils import timezone
+from django.utils.formats import date_format
 from django.utils.translation import gettext as _
+from django.utils.translation import pgettext
 
 from apps.core.archetypes import primary_service_action
 
@@ -288,3 +293,167 @@ def features(tenant) -> list[dict]:
             }
         )
     return out
+
+
+def by_minutes(sections, tenant, *, tail="", with_times=True) -> dict:
+    """FB-34.50.7: строки прайса группами по длительности, у каждой — времена ближайшего дня;
+    цена — на день этих времён, минуты — того варианта, который откроет ссылка. Выбора длины на
+    странице нет, поэтому у услуги с вариантами цена «ab» и минуты «от — до»."""
+    rows = [r for s in sections for r in s["rows"]]
+    length = {r["service"].pk: pricing.effective_minutes(r["service"], r["variant"]) for r in rows}
+    timed = [r for r in rows if not r["request"]]
+    grid, today = {}, timezone.localdate()
+    if with_times and timed:
+        services = [r["service"] for r in timed]
+        last = today + timedelta(days=SCAN_DAYS - 1)
+        grid = availability.day_starts(
+            services, today, last, minutes=length, tenant=tenant, limit=OTHER_DAYS + 1
+        )
+    day = min(grid, default=None)
+    # не помещается в общий день — у услуги свой ближайший
+    own_day, starts = {}, {}
+    for d in sorted(grid):
+        for (service_pk, _resource), found in grid[d].items():
+            if own_day.setdefault(service_pk, d) == d:
+                starts.setdefault(service_pk, set()).update(found)
+    groups = {}
+    for r in rows:
+        service = r["service"]
+        free = sorted(starts.get(service.pk, ()))
+        shown = _apart(free)
+        when = own_day.get(service.pk, day or today)
+        span = price_menu.price_range(service, when)
+        groups.setdefault(None if r["request"] else length[service.pk], []).append(
+            {
+                **r,
+                **price_menu.season_of(service, when),
+                **span,
+                "span": (span["minutes"], span["minutes_to"])
+                if span["minutes"] != span["minutes_to"]
+                else None,
+                "times": [
+                    {"start": t, "query": price_menu._query(r["variant"], tail, t)} for t in shown
+                ],
+                "more": len(free) - len(shown),
+                "other_day": when if free and when != day else None,
+            }
+        )
+    order = sorted(groups, key=lambda m: (m is None, m or 0))  # «по запросу» — в конце
+    return {
+        "groups": [{"minutes": m, "rows": groups[m]} for m in order],
+        "day": day,
+        "today": day == today,
+    }
+
+
+def _apart(starts) -> list:
+    """Первые времена дня не ближе часа друг к другу."""
+    out = []
+    for start in starts:
+        if not out or start >= out[-1] + timedelta(minutes=MAX_STEP):
+            out.append(start)
+        if len(out) == PER_PART:
+            break
+    return out
+
+
+def _day_word(day) -> str:
+    """День внутри фразы: сегодня и завтра — словом."""
+    ahead = (day - timezone.localdate()).days
+    if ahead in (0, 1):
+        return _("morgen") if ahead else _("heute")
+    return pgettext("Tag im Satz", "am %(d)s") % {"d": date_format(day, "D j.n.")}
+
+
+def sentence(visit, tenant, *, people: bool, chosen=None, tail="", with_times=True) -> dict:
+    """FB-34.50.7: запись одной фразой. Переводится фраза целиком — порядок слов у языков свой;
+    места в ней заполняют услуга, день, время и мастер, каждое меняется отдельно."""
+    when = visit["when"]
+    slot = when["slot"] if when else None
+    words = {"service": visit["name"]}
+    if when:
+        words["day"] = _day_word(when["day"])
+        words["time"] = date_format(timezone.localtime(slot), "H:i") if slot else _("Zeit wählen")
+    if people:
+        master = visit.get("master") or chosen  # времени ещё нет — мастер всё равно назван
+        words["master"] = master.name_localized() if master else _("Egal")
+    if slot is None:
+        text = " ".join(f"%({key})s" for key in words)
+    elif people:
+        text = _("%(service)s %(day)s um %(time)s bei %(master)s")
+    else:
+        text = _("%(service)s %(day)s um %(time)s")
+    parts = []
+    for n, piece in enumerate(re.split(r"%\((\w+)\)s", text)):
+        if n % 2:
+            parts.append({"key": piece, "word": words.get(piece, "")})
+        elif piece.strip():
+            parts.append({"text": piece.strip()})
+    return {
+        "parts": parts,
+        "services": _others(visit["service"], when, tenant, tail, chosen) if with_times else [],
+    }
+
+
+def _others(service, when, tenant, tail, chosen=None) -> list[dict]:
+    """Другие услуги для фразы: день остаётся, время — если услуга в него помещается, выбранный
+    мастер — если он её делает (`without` — не делает, и это сказано до нажатия)."""
+    offers = _offers(tenant, timezone.localdate())
+    offers.pop(service.pk, None)
+    skills = {}
+    if chosen is not None:
+        for service_pk, resource_pk in Service.resources.through.objects.filter(
+            service_id__in=list(offers)
+        ).values_list("service_id", "resource_id"):
+            skills.setdefault(service_pk, set()).add(resource_pk)
+    keeps = {pk for pk in offers if chosen is not None and chosen.pk in skills.get(pk, {chosen.pk})}
+    fits = {}
+    if when and offers:
+        day = when["day"]
+        grid = availability.day_starts(
+            [o["service"] for o in offers.values()],
+            day,
+            day,
+            minutes={pk: o["minutes"] for pk, o in offers.items()},
+            tenant=tenant,
+        )
+        for (service_pk, resource_pk), starts in grid.get(day, {}).items():
+            if service_pk not in keeps or resource_pk == chosen.pk:
+                fits.setdefault(service_pk, set()).update(starts)
+    out = []
+    for pk, o in offers.items():
+        same = bool(when and when["slot"] in fits.get(pk, ()))
+        query = {"tag": when["day"].isoformat()} if pk in fits else {}
+        if same:
+            query["slot"] = when["slot"].isoformat()
+        if pk in keeps:
+            query["resource"] = str(chosen.pk)
+        address = reverse("storefront-service-slots", args=[pk])
+        out.append(
+            {
+                **o,
+                "same": same,
+                "without": chosen.name_localized() if chosen and pk not in keeps else "",
+                "href": address + "?" + (urlencode(query) + tail).lstrip("&"),
+            }
+        )
+    return out
+
+
+def dial(times) -> dict | None:
+    """Точки циферблата (12 часов, поле 200×200): часы по кругу и времена на ободе."""
+    if not times:
+        return None
+
+    def at(minutes, radius):
+        angle = math.radians(minutes / 2 - 90)
+        return {
+            "x": round(100 + radius * math.cos(angle), 1),
+            "y": round(100 + radius * math.sin(angle), 1),
+        }
+
+    marks = []
+    for t in times:
+        local = timezone.localtime(t["start"])
+        marks.append({**at(local.hour % 12 * 60 + local.minute, 86), "selected": t.get("selected")})
+    return {"hours": [{"n": n, **at(n * 60, 62)} for n in range(1, 13)], "marks": marks}

@@ -42694,3 +42694,62 @@ msgstr "Das ist der nächste freie Tag."
 
 msgid "Weitere Zeiten stehen bei jeder Leistung"
 msgstr "Weitere Zeiten stehen bei jeder Leistung"
+
+#, python-format
+msgid "%(service)s %(day)s um %(time)s bei %(master)s"
+msgstr "%(service)s %(day)s um %(time)s bei %(master)s"
+
+#, python-format
+msgid "%(service)s %(day)s um %(time)s"
+msgstr "%(service)s %(day)s um %(time)s"
+
+#, python-format
+msgid "auch um %(t)s"
+msgstr "auch um %(t)s"
+
+msgid "andere Zeit"
+msgstr "andere Zeit"
+
+#, python-format
+msgid "Fertig um %(t)s Uhr. Antippen, was anders sein soll."
+msgstr "Fertig um %(t)s Uhr. Antippen, was anders sein soll."
+
+msgid "Was machen wir heute?"
+msgstr "Was machen wir heute?"
+
+msgid "Was darf es sein?"
+msgstr "Was darf es sein?"
+
+msgid "Nach Minuten sortiert."
+msgstr "Nach Minuten sortiert."
+
+msgid "Darunter steht, wann es heute noch geht."
+msgstr "Darunter steht, wann es heute noch geht."
+
+#, python-format
+msgid "Darunter stehen freie Zeiten für %(d)s"
+msgstr "Darunter stehen freie Zeiten für %(d)s"
+
+msgid "Auf Anfrage"
+msgstr "Auf Anfrage"
+
+#, python-format
+msgctxt "Tag im Satz"
+msgid "am %(d)s"
+msgstr "am %(d)s"
+
+#, python-format
+msgid "<strong>%(n)s</strong> Minute"
+msgid_plural "<strong>%(n)s</strong> Minuten"
+msgstr[0] "<strong>%(n)s</strong> Minute"
+msgstr[1] "<strong>%(n)s</strong> Minuten"
+
+#, python-format
+msgid "%(n)s weitere Zeit"
+msgid_plural "%(n)s weitere Zeiten"
+msgstr[0] "%(n)s weitere Zeit"
+msgstr[1] "%(n)s weitere Zeiten"
+
+#, python-format
+msgid "nicht bei %(name)s"
+msgstr "nicht bei %(name)s"

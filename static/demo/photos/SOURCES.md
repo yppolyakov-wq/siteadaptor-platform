@@ -751,3 +751,7 @@ Slots ohne ehrliches Foto behalten den thematischen SVG-Platzhalter.
 - `ol-cat-haushalt.webp` — https://commons.wikimedia.org/w/index.php?curid=94226242 — CC0 1.0 (Yapparina)
 - `ol-sub-damen-oberteile.webp` — https://stocksnap.io/photo/clothes-sweaters-OA0AFM3HYZ — CC0 1.0 (Michal Kulesza)
 - `ol-sub-pflege.webp` — https://www.rawpixel.com/image/5902320/photo-image-background-public-domain-free — CC0 1.0
+
+FB-34.50.7 (2026-12-26, демо «Kurz & Gut»): кадрировано до головы, 600×600.
+- `fade-profil.webp` — https://commons.wikimedia.org/wiki/File:Mid-fade_07.jpg — CC0 1.0 (wikimedia, автор: Classic Barbers)
+- `fade-herz.webp` — https://commons.wikimedia.org/wiki/File:Mid-fade_01.jpg — CC0 1.0 (wikimedia, автор: Classic Barbers)

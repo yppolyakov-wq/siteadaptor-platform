@@ -813,11 +813,9 @@ def _drop_empty_faq(blocks: list, page_key, site, context=None, raw=None) -> lis
     ]
 
 
-#: Устройства страниц салона: люди, штампы, сертификат и адрес у них общие.
-SALON_LAYOUTS = ("salon_preise", "salon_heute")
-
-
 def _salon_layout(context, *only) -> bool:
+    from apps.tenants.sitetemplates import SALON_LAYOUTS
+
     layouts = only or SALON_LAYOUTS
     return context.get("storefront_layout") in layouts and context.get("request") is not None
 
@@ -894,6 +892,14 @@ def salon_heute(context, site):
     tail = _flow_qs(request, False)
     asked = any(request.GET.get(name) for name in ("tag", "slot", "zeiten"))
     return {"heute": today_free.page(request, tail=tail) if asked else None, "tail": tail}
+
+
+@register.simple_tag
+def salon_dial(times):
+    """FB-34.50.7: циферблат рядом со временем — только рисунок: выбирают в списке."""
+    from apps.booking import today_free
+
+    return today_free.dial(times)
 
 
 @register.simple_tag(takes_context=True)

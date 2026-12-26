@@ -42754,3 +42754,62 @@ msgstr "Sıradaki boş gün bu."
 
 msgid "Weitere Zeiten stehen bei jeder Leistung"
 msgstr "Diğer saatler her hizmette yazıyor"
+
+#, python-format
+msgid "%(service)s %(day)s um %(time)s bei %(master)s"
+msgstr "%(service)s %(day)s saat %(time)s %(master)s ile"
+
+#, python-format
+msgid "%(service)s %(day)s um %(time)s"
+msgstr "%(service)s %(day)s saat %(time)s"
+
+#, python-format
+msgid "auch um %(t)s"
+msgstr "%(t)s da uygun"
+
+msgid "andere Zeit"
+msgstr "başka saat"
+
+#, python-format
+msgid "Fertig um %(t)s Uhr. Antippen, was anders sein soll."
+msgstr "Bitiş: %(t)s. Değiştirmek istediğinize dokunun."
+
+msgid "Was machen wir heute?"
+msgstr "Bugün ne yapalım?"
+
+msgid "Was darf es sein?"
+msgstr "Ne istersiniz?"
+
+msgid "Nach Minuten sortiert."
+msgstr "Dakikaya göre sıralı."
+
+msgid "Darunter steht, wann es heute noch geht."
+msgstr "Altında bugün hâlâ uygun saatler yazıyor."
+
+#, python-format
+msgid "Darunter stehen freie Zeiten für %(d)s"
+msgstr "Altında %(d)s için boş saatler var"
+
+msgid "Auf Anfrage"
+msgstr "Talep üzerine"
+
+#, python-format
+msgctxt "Tag im Satz"
+msgid "am %(d)s"
+msgstr "%(d)s"
+
+#, python-format
+msgid "<strong>%(n)s</strong> Minute"
+msgid_plural "<strong>%(n)s</strong> Minuten"
+msgstr[0] "<strong>%(n)s</strong> dakika"
+msgstr[1] "<strong>%(n)s</strong> dakika"
+
+#, python-format
+msgid "%(n)s weitere Zeit"
+msgid_plural "%(n)s weitere Zeiten"
+msgstr[0] "%(n)s saat daha"
+msgstr[1] "%(n)s saat daha"
+
+#, python-format
+msgid "nicht bei %(name)s"
+msgstr "%(name)s ile değil"

@@ -1,0 +1,7 @@
+{% load i18n %}{% comment %}FB-34.50.7: один список на страницу записи «Preisliste» и на фразу «Heute frei».{% endcomment %}
+<ul role="list" class="sp-masters">{% for p in people %}<li><a href="{{ p.href }}" data-sp-go rel="nofollow" id="sp-r-{{ forloop.counter }}"{% if p.selected %} aria-current="true"{% endif %}>
+    {% if p.resource %}{% if p.resource.photo_url %}<img src="{{ p.resource.photo_url }}" alt="" width="64" height="64">{% else %}<span class="sp-person-letter" aria-hidden="true">{{ p.resource.name_localized|slice:":1" }}</span>{% endif %}
+    <span class="min-w-0"><strong>{{ p.resource.name_localized }}</strong>{% if p.resource.title %}<span class="sp-muted"{% if p.title_lang %} lang="{{ p.title_lang }}"{% endif %}>{{ p.resource.title_localized }}</span>{% endif %}
+    {% else %}<span class="sp-person-letter" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
+    <span class="min-w-0"><strong>{% trans "Egal" %}</strong><span class="sp-muted">{% trans "wer zuerst frei ist" %}</span>
+    {% endif %}<span class="sp-free">{% if p.free %}{% blocktrans with d=p.free|date:"D j.n." t=p.free|date:"H:i" %}{{ d }} um {{ t }}{% endblocktrans %}{% else %}{% trans "gerade nichts frei" %}{% endif %}</span></span></a></li>{% endfor %}</ul>
