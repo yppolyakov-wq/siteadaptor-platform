@@ -44,4 +44,4 @@
   </div>
   {% endif %}
 </section>
-{% if storefront_look == "lookbook" and not products_are_samples %}{% include "storefront/lookbook/_colors.html" %}{% endif %}{% endif %}
+{% if storefront_look == "lookbook" and not products_are_samples %}{% include "storefront/lookbook/_colors.html" %}{% endif %}{% if storefront_look == "outlet" and not products_are_samples %}{% include "storefront/outlet/_few.html" %}{% endif %}{% endif %}

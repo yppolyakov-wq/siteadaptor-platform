@@ -668,10 +668,14 @@ class Product(SoftDeleteMixin, I18nMixin, OwnStructureMixin):
 
     @property
     def grundpreis(self):
-        """PAngV (value, ref) или None — для товара без вариантов."""
+        """PAngV (value, ref) или None — для товара без вариантов; от цены, что показана: с
+        навешенной акцией (`attach_promos`) — от цены акции."""
         from .pricing import grundpreis
 
-        return grundpreis(self.base_price, self.unit, self.content_amount)
+        promo = getattr(self, "promo_price", None)
+        return grundpreis(
+            self.base_price if promo is None else promo, self.unit, self.content_amount
+        )
 
     @property
     def modifier_groups_active(self):
@@ -906,7 +910,14 @@ class ProductVariant(TimestampedModel):
         content = (
             self.content_amount if self.content_amount is not None else self.product.content_amount
         )
-        return grundpreis(self.price_value, self.product.unit, content)
+        return grundpreis(self.shown_price, self.product.unit, content)
+
+    @property
+    def shown_price(self):
+        """Цена для покупателя: у варианта без своей цены — акция товара, если витрина её
+        навесила (`price_layer.attach_promos`); корзина возьмёт столько же."""
+        promo = getattr(self.product, "promo_price", None) if self.price is None else None
+        return self.price_value if promo is None else promo
 
 
 class OptionType(TimestampedModel):

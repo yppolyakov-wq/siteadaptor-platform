@@ -180,7 +180,7 @@
       <div class="flex-1 min-w-0 lg:flex-none [&_span]:text-xl lg:[&_span]:text-2xl">{% include "storefront/_header_logo.html" %}</div>
       {% include "storefront/_header_search.html" %}
       <div class="flex items-center gap-1 sm:gap-2 shrink-0 ml-auto [&>#sf-theme-toggle]:hidden [&>a]:min-w-[44px] [&>a]:min-h-[44px] [&>button]:min-w-[44px] [&>button]:min-h-[44px] [&_summary]:min-h-[44px]">{% include "storefront/_header_icons.html" %}</div>
-      {% include "storefront/menu/_row.html" with own_line=True %}
+      {% if storefront_look != 'outlet' %}{% include "storefront/menu/_row.html" with own_line=True %}{% endif %}
     </div>
     {% else %}
     {# NAV-v2 (референс UniTheme): classic/minimal — «лого | меню | иконки» одной строкой. #}

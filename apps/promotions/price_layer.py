@@ -134,10 +134,15 @@ def promo_line_price(promo, product, variant=None):
     return promo.new_price
 
 
+def one_price(product) -> bool:
+    """Цена акции одна при любом выборе: варианта со своей ценой нет (его корзина не снижает)."""
+    return all(v.price is None for v in getattr(product, "active_variants", ()))
+
+
 def attach_promos(products, *, with_lowest=True):
     """SF-4b: bulk-атрибуты промо для карточных поверхностей (каталог/главная/
-    related/upsell/wishlist/quick-add): `promo`, `promo_price` (None у товара
-    с вариантами — «from …» с промо врал бы), `promo_badge`, `promo_lowest`
+    related/upsell/wishlist/quick-add): `promo`, `promo_price` (None, если
+    у варианта своя цена — «from …» с промо врал бы), `promo_badge`, `promo_lowest`
     (§11 PAngV: карточка с промо-ценой анонсирует снижение — референс рядом).
 
     Один запрос акций + один батч PriceLog; без акций — ноль лишних запросов."""
@@ -162,7 +167,7 @@ def attach_promos(products, *, with_lowest=True):
         # W4-6b: у «nur auf Anfrage» нет цены корзины — ни бейджа, ни «−10 % von 0».
         promo = None if getattr(p, "primary_action", "") == "request" else pmap.get(p.pk)
         p.promo = promo
-        p.promo_price = None if getattr(p, "has_variants", False) else promo_line_price(promo, p)
+        p.promo_price = promo_line_price(promo, p) if one_price(p) else None
         # SF-7 (§11 PAngV): объявлять снижение — только от цены сравнения. Акция,
         # чья цена не ниже минимума 30 дней, продаёт по своей цене, но без
         # зачёркнутой цены, процента и «Sie sparen».

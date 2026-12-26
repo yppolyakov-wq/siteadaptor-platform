@@ -19,6 +19,7 @@ from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 from django.views.decorators.http import require_GET, require_POST
 
+from apps.catalog.bargains import savings
 from apps.catalog.combos import combo_labels
 from apps.core import closures, page_settings, ratelimit, readiness
 from apps.core.storefront_state import orders_active
@@ -1210,6 +1211,8 @@ def cart_view(request):
         )
     )
     tenant = getattr(request, "tenant", None)
+    # FB-34 «Outlet»: «Sie sparen» — сумма снижений против цены сравнения (§ 11 PAngV)
+    cart_savings = savings(rows)
     # KA-12 PR-4: подарок от суммы — та же функция, что create_order.
     from apps.promotions import gifts
 
@@ -1221,6 +1224,7 @@ def cart_view(request):
         "gift_missing": gift_missing,
         "rows": rows,
         "promo_seen": promo_seen,
+        "cart_savings": cart_savings,
         # FB-34 D6: показанные суммы — «Kaufen» не продаст дороже (ушла акция или скидка);
         # или код); корзине без скидок сверять нечего
         "price_seen": ",".join(

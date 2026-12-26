@@ -71,6 +71,26 @@ def _multi(params, name) -> list:
     return out
 
 
+def sale_prices(items) -> dict:
+    """{pk: цена акции} товаров выборки, которым корзина снизит цену — той же функцией, что у
+    карточки. Размер со своей ценой и «nur auf Anfrage» корзина не снижает: их здесь нет."""
+    from apps.catalog.models import ProductVariant
+    from apps.promotions.price_layer import product_promo_map
+
+    promos = product_promo_map(items.values_list("pk", flat=True))
+    if not promos:
+        return {}
+    own = set(
+        ProductVariant.objects.filter(
+            product__in=list(promos), is_active=True, price__isnull=False
+        ).values_list("product_id", flat=True)
+    )
+    own |= set(
+        items.filter(pk__in=list(promos), primary_action="request").values_list("pk", flat=True)
+    )
+    return {pk: promo.new_price for pk, promo in promos.items() if pk not in own}
+
+
 def _money(raw):
     """Decimal из пользовательского ввода цены («12,50» тоже); мусор/минус → None."""
     try:
@@ -170,10 +190,7 @@ class CatalogFacets(FacetProvider):
         if sel["preis_von"] is not None or sel["preis_bis"] is not None:
             # W4-6b: «Preis auf Anfrage» (0 = нет цены) в ценовой диапазон не попадает.
             items = items.exclude(_on_request_q())
-        if sel["preis_von"] is not None:
-            items = items.filter(base_price__gte=sel["preis_von"])
-        if sel["preis_bis"] is not None:
-            items = items.filter(base_price__lte=sel["preis_bis"])
+            items = self._in_price_range(items, sel["preis_von"], sel["preis_bis"])
         if sel["nur_verfuegbar"]:
             items = self._only_available(items)
         if sel["herkunft"]:
@@ -221,6 +238,27 @@ class CatalogFacets(FacetProvider):
         if sel["sale"]:
             items = items.filter(pk__in=self._discounted_ids(items))
         return items
+
+    @staticmethod
+    def _in_price_range(items, low, high):
+        """FB-34.C1: диапазон — по цене, которую платят: товар по акции за 19,90 € стоит в
+        «bis 20 €», хотя обычно 39,90 €."""
+        from django.db.models import Q
+
+        span = Q()
+        if low is not None:
+            span &= Q(base_price__gte=low)
+        if high is not None:
+            span &= Q(base_price__lte=high)
+        paid = sale_prices(items)
+        if not paid:
+            return items.filter(span)
+        inside = [
+            pk
+            for pk, price in paid.items()
+            if (low is None or price >= low) and (high is None or price <= high)
+        ]
+        return items.filter(Q(pk__in=inside) | (span & ~Q(pk__in=list(paid))))
 
     @staticmethod
     def _only_available(items):

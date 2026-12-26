@@ -24833,6 +24833,16 @@ def _theke_kit() -> DemoKit:
 KITS["bakery_counter"] = _theke_kit()
 
 
+def _outlet_kit() -> DemoKit:
+    """FB-34: магазин находок «Glücksgriff» — витрина дизайна «Outlet»."""
+    from .demo_outlet import outlet_kit
+
+    return outlet_kit(DemoKit, _p)
+
+
+KITS["bargain_shop"] = _outlet_kit()
+
+
 #: Бюджет ширины строки меню в пикселях. Контейнер шапки — `max-w-7xl`, и на меню
 #: приходится ~788 px на широком экране (замер 1280/1440/1920), но на 1024 px
 #: остаётся заметно меньше. Берём с запасом, чтобы `fitNav` не уводил хвост в
@@ -25389,7 +25399,9 @@ def apply_kit(tenant, key: str, busy: list | None = None) -> bool:
                 # Цена варианта необязательна: у одежды все размеры одного цвета
                 # стоят как товар, и дублировать её пятнадцать раз — только шанс
                 # разъехаться. Своя цена нужна лишь там, где размер её меняет.
-                vprice = Decimal(str(v.get("price", item["price"])))
+                # `price: None` — размер без своей цены: платит цену товара, значит и акцию (FB-34.C).
+                own = v.get("price", item["price"])
+                vprice = Decimal(str(item["price"] if own is None else own))
                 vstock = v.get("stock")
                 # M4-A: оси размер/цвет (label собирается моделью, если не задан)
                 # + фото варианта (подмена главного фото при выборе).
@@ -25403,7 +25415,7 @@ def apply_kit(tenant, key: str, busy: list | None = None) -> bool:
                     size=v.get("size", ""),
                     color=v.get("color", ""),
                     images=vimages,
-                    price=vprice,
+                    price=None if own is None else vprice,
                     content_amount=Decimal(str(vc)) if vc is not None else None,
                     stock_quantity=vstock,
                     # T5: EK ≈ 55 % VK + Meldebestand/Sollbestand (демо)

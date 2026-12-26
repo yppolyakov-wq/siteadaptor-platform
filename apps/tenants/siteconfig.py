@@ -3248,6 +3248,8 @@ SECTION_TITLE_KEYS = {
     "stay_rooms",
     "services",
     "blog",
+    # FB-34 («Outlet»): «Warum so günstig?» вместо «So funktioniert's»
+    "process",
 }
 _SECTION_TITLE_MAX = 80
 # FB-33 E5: заголовки, которые хранит `normalize`, но не правит канва и Студия: общий заголовок

@@ -88,7 +88,7 @@ def test_small_text_on_sky_and_dark_focus_are_readable():
     """Ревью a11y: мелкий текст на небесном ≥ 4,5:1; кольцо фокуса чата в тёмной теме не перебито."""
     css = (Path(__file__).resolve().parents[3] / "static/src/app.css").read_text(encoding="utf-8")
     start = css.index("дизайн «Marke»")
-    block = css[start : css.index("/* M21.10: разметка страниц", start)]
+    block = css[start : css.index("/* FB-34.21: дизайн пекарни", start)]
 
     def lum(code):
         rgb = [int(code[i : i + 2], 16) / 255 for i in (1, 3, 5)]

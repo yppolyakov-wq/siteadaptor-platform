@@ -43091,3 +43091,35 @@ msgstr "Импорт прервался. Часть строк, возможно
 #. FB-33 стопка 34 — 34g, файл импорта не читается
 msgid "Die Datei lässt sich nicht lesen. Bitte speichern Sie sie in Excel als „CSV UTF-8“ oder als .xlsx und laden Sie sie erneut hoch."
 msgstr "Файл не читается. Сохраните его в Excel как «CSV UTF-8» или .xlsx и загрузите ещё раз."
+
+msgid "Alles bis"
+msgstr "Всё до"
+
+msgid "Fund der Woche"
+msgstr "Находка недели"
+
+msgid "Fund der Woche → nach Preis → Neues → letzte Stücke"
+msgstr "Находка недели → по цене → новинки → последние штуки"
+
+#, python-format
+msgid "Fund der Woche, bis %(d)s"
+msgstr "Находка недели, до %(d)s"
+
+msgid "Für Restposten und Schnäppchen: Einstieg nach Preis, runde Formen, Bonbonfarben."
+msgstr "Для остатков и выгодных находок: вход по цене, круглые формы, конфетные цвета."
+
+msgid "Größe wählen"
+msgstr "Выбрать размер"
+
+msgid "Nach Preis"
+msgstr "По цене"
+
+msgid "Nur noch ein paar"
+msgstr "Осталось немного"
+
+msgid "Outlet"
+msgstr "Аутлет"
+
+#, python-format
+msgid "Sie sparen %(eur)s %(c)s"
+msgstr "Вы экономите %(eur)s %(c)s"
