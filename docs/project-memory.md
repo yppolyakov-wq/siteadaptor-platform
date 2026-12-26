@@ -962,6 +962,7 @@ FB-33 стопка 20 (после выката, 2026-12-05):
   факты у кнопки, набор и «Heute abholen» — теги `siteui.py::buy_facts, combo_with` (FB-34 D8)
 - `apps/collections/scene.py` (`build`, `save_points`, `change_photos`) — фото подборки с точками на товарах: показ и единственная запись точек (FB-34 D5)
 - `apps/promotions/promo_types.py` — реестр типов акций: свои рубрики + встроенные `sys:*`, один параметр `?gruppe=` (PT-1).
+- `apps/promotions/telegram_promo.py::submit_token, claim_submit, sent_before` (34f) — повтор веб-формы быстрой акции; замок общий с черновиком Telegram (`claim`, `note_attempt`, `settle`), срок памяти — `_keep_for`.
 - `apps/promotions/quick.py` (`publish_built`) — публикация акции одной формой (веб-ассистент, Telegram, быстрый старт).
 - `apps/promotions/quick.py` — ассистент «Schnell-Aktion», та же форма для `/aktion-starten/` (T-8.4/8.5).
 - `apps/promotions/response.py` — одна точка истины отклика акции (booking/buy/reserve/inquire/show) (T-8.2).

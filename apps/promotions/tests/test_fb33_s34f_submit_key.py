@@ -177,6 +177,13 @@ def test_other_photo_is_a_new_promotion(send, what):
     assert Promotion.objects.count() == 2
 
 
+def test_deleted_promotion_is_not_shown_again(send):
+    """Удалённую акцию экран «Fertig» не откроет (404) — та же форма публикует заново."""
+    send()
+    Promotion.objects.get().delete()
+    _goes_to(send(), Promotion.objects.get())
+
+
 # --- первая отправка ещё идёт --------------------------------------------------------------
 
 
@@ -295,6 +302,13 @@ def test_every_opened_page_has_its_own_key(send, user):  # noqa: F811
     assert first != second and tp.TOKEN_RE.match(first)
 
 
+def test_back_button_brings_the_key_back(send):
+    """«Назад» запрашивает страницу заново с новым ключом. Вживую — `scripts/s33_forms_stand.py` (8)."""
+    script = send(title="").content.decode().split("<script>")[-1]
+    assert "if (kept.submitKey) key.value = kept.submitKey;" in script
+    assert "submitKey: key.value" in script
+
+
 def test_telegram_draft_keeps_its_own_lock(tg, photo_draft, user):  # noqa: F811
     """Черновик Telegram — одна акция при любых правках в форме, как и до ключа."""
     form = {**FORM, "entwurf": photo_draft}
@@ -308,7 +322,7 @@ def test_telegram_draft_keeps_its_own_lock(tg, photo_draft, user):  # noqa: F811
 
 
 def test_step_buttons_leave_room_for_the_assistant_button(send):
-    """Телефон: «Weiter» и кнопки шага 3 не под ✨. Вживую — `scripts/s33_forms_stand.py` (5)."""
+    """Телефон: «Weiter» и кнопки шага 3 не под ✨. Вживую — `scripts/s33_forms_stand.py` (8)."""
     html = send(title="").content.decode()
     rows = re.findall(r'<div class="([^"]*)" data-quick-(?:nav|submit)', html)
     assert len(rows) == 2

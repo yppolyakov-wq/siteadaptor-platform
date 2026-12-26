@@ -244,6 +244,12 @@ docs/t8-4-assistant-plan-2026-10-10.md §2). Без JS все шаги видн�
     if (e.target.name === "term") syncDate();
     if (e.target.name === "product" || e.target.name === "category") syncProduct();
   });
+  // 34f: «Назад» без bfcache запрашивает страницу заново, и сервер даёт новый ключ — та же форма стала бы
+  // второй акцией. Ключ живёт в записи истории: открытая по ссылке страница — новая запись и новый ключ.
+  var key = root.querySelector('input[name="submit_key"]');
+  var kept = history.state || {};
+  if (kept.submitKey) key.value = kept.submitKey;
+  else history.replaceState(Object.assign({}, kept, { submitKey: key.value }), "");
   // 33-S: фото сохраняются секунды — второй тап создавал вторую такую же акцию (как в quick_start.html).
   // На window — после обработчиков страницы: отменённую ими отправку отправленной не считаем.
   var form = root.querySelector("form");

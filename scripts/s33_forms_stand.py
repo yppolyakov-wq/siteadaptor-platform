@@ -5,7 +5,8 @@
 
 1 акция: остаток · 2 акция закончилась при открытой форме · 3 товар и вариант: остаток · 4 админка платформы ·
 5 быстрая акция и быстрая регистрация с двумя фото · 6 общее фото, фото события, тура, номера, подборки ·
-7 импорт CSV без колонки остатка.
+7 импорт CSV без колонки остатка · 8 (34f) быстрая акция: повтор без JS, «Назад» и снова, обрыв связи, правка
+после «Назад», ✨ не закрывает кнопки шагов.
 
 Запуск (своя стенд-БД и свои базы Redis; стенд сам ходит в базу, поэтому окружение проекта, без `--no-project`):
     export DB_NAME=<стенд-БД> DB_CONN_MAX_AGE=0 REDIS_CACHE_URL=redis://localhost:6379/6 \\
@@ -15,7 +16,7 @@
     uv run python scripts/s33_forms_stand.py --setup
     uv run python manage.py runserver 0.0.0.0:8000 --settings=config.settings.stand --noreload
     DJANGO_SETTINGS_MODULE=config.settings.stand uv run celery -A config worker -c 1
-    uv run --with playwright python scripts/s33_forms_stand.py <папка> [номера сценариев: 1 2 …]
+    uv run --with playwright python scripts/s33_forms_stand.py <папка> [номера сценариев: 1 2 …] [--lang=de]
 Итог: «N ✓, M ✗». Не входит в CI (там нет браузера). Быстрая регистрация создаёт бизнес `s33q…` на прогон.
 """
 
@@ -607,6 +608,172 @@ class Stand:
         self.ok(n == 1, f"5 второй тап во время сохранения: одна акция ({n})", "twice")
         self.ok(not [c for c in codes if c >= 500], f"5 второй тап: без ошибки 500 ({codes})")
 
+    # --- 8 (34f): повтор быстрой акции и место под ✨ ------------------------------------------
+    @contextlib.contextmanager
+    def table_held(self, seconds=2.0):
+        """Сервер «сохраняет»: таблицу акций держит чужая транзакция."""
+        import threading
+
+        from django.db import connection, transaction
+
+        held = threading.Event()
+
+        def hold():
+            try:
+                with transaction.atomic(), connection.cursor() as cur:
+                    cur.execute(
+                        f"LOCK TABLE {SCHEMA}.promotions_promotion IN SHARE ROW EXCLUSIVE MODE"
+                    )
+                    held.set()
+                    time.sleep(seconds)
+            finally:
+                connection.close()
+
+        worker = threading.Thread(target=hold)
+        worker.start()
+        self.ok(held.wait(5), "8 таблица акций придержана")
+        try:
+            yield worker
+        finally:
+            worker.join()
+
+    def named(self, title):
+        from apps.promotions.models import Promotion
+
+        return db(lambda: [str(p.pk) for p in Promotion.objects.all() if title in str(p.title)])
+
+    def room(self, name):
+        """Ни одна кнопка шага не под ✨ (на телефоне — при любой прокрутке: сбоку от неё)."""
+        rows = self.page.evaluate(
+            """() => { const f = document.querySelector("[data-assistant-fab]").getBoundingClientRect();
+              return [...document.querySelectorAll("[data-quick-nav] button, [data-quick-submit] button")]
+                .filter(b => b.checkVisibility({visibilityProperty: true}))
+                .map(b => { const r = b.getBoundingClientRect();
+                  return [b.innerText.trim(), Math.round(f.left - r.right), r.height]; }); }"""
+        )
+        self.ok(rows, f"{name}: кнопки шага на месте")
+        if self.w < 768:
+            bad = [r for r in rows if r[1] < 0]
+            self.ok(not bad, f"{name}: кнопки не под ✨, зазор {[r[1] for r in rows]}", "fab")
+        self.ok(all(r[2] < 60 for r in rows), f"{name}: подписи кнопок в одну строку")
+
+    def walk(self, name=""):
+        """Все шаги до «Veröffentlichen»; клик Playwright требует, чтобы кнопку ничто не закрывало."""
+        go = self.page.locator("button[name=publish][value=now]")
+        for _ in range(3):
+            step = self.page.locator("[data-quick-step]:visible").get_attribute("data-quick-step")
+            if name:
+                self.room(f"{name}, шаг {step}")
+                self.look(f"{name}_schritt{step}")
+            if go.is_visible():
+                break
+            self.page.locator("[data-quick-next]").click()
+        return go
+
+    def again(self, title, price):
+        """После «Назад»: поля с `autocomplete=off` браузер очищает (без bfcache) — человек вписывает их снова."""
+        page = self.page
+        if page.locator("[data-photo-input]").nth(1).evaluate("e => !e.files.length"):
+            page.locator("[data-photo-input]").nth(1).set_input_files([png((9, 90, 9))])
+        page.fill("input[name=title]", title)
+        page.locator("[data-quick-next]").click()
+        page.fill("input[name=new_price]", price)
+        with page.expect_navigation():
+            self.walk().click()
+
+    def s8_repeat(self):
+        page, title = self.page, f"S34 Nochmal {self.uid}"
+        pk = self.product()
+        self.go(f"/promotions/schnell/?product={pk}")
+        page.locator("[data-photo-input]").nth(1).set_input_files([png((9, 90, 9))])
+        page.fill("input[name=title]", title)
+        self.room("8_schnell, шаг 1")
+        self.look("8_schnell_schritt1")
+        page.locator("[data-quick-next]").click()
+        page.fill("input[name=new_price]", "4,90")
+        go = self.walk("8_schnell")
+        with page.expect_navigation():
+            go.click()
+        first = page.url
+        self.ok("/fertig/" in first, "8 акция создана")
+        page.go_back()
+        sl.settle(page, True, self.rep)
+        self.again(title, "4,90")
+        self.ok(page.url == first, f"8 «Назад» и снова: та же акция ({page.url[-50:]})", "twice")
+        self.ok(len(self.named(title)) == 1, f"8 акция одна ({len(self.named(title))})", "twice")
+        self.look("8_nochmal_gesendet")
+        page.go_back()
+        sl.settle(page, True, self.rep)
+        self.again(title, "3,90")
+        self.ok("/fertig/" in page.url and page.url != first, "8 другая цена — новая акция")
+        self.ok(len(self.named(title)) == 2, f"8 теперь две ({len(self.named(title))})", "twice")
+
+    def s8_offline(self):
+        """Связь оборвалась, когда сервер уже сохранил: со страницы сбоя форма уходит ещё раз."""
+        page, title = self.page, f"S34 Funkloch {self.uid}"
+        self.go(f"/promotions/schnell/?product={self.product()}")
+        page.fill("input[name=title]", title)
+        page.locator("[data-quick-next]").click()
+        page.fill("input[name=new_price]", "4,90")
+        go = self.walk()
+
+        def lost(route):  # сервер отправку получил и записал, ответ до телефона не дошёл
+            if route.request.method != "POST":
+                return route.fallback()
+            req, parts = (
+                route.request,
+                urlsplit(route.request.url),
+            )  # имя хоста знает только Chromium
+            conn = http.client.HTTPConnection("127.0.0.1", parts.port or 80, timeout=30)
+            conn.request(
+                "POST",
+                f"{parts.path}?{parts.query}",
+                body=req.post_data_buffer,
+                headers={**req.all_headers(), "Host": parts.netloc},
+            )
+            conn.getresponse().read()
+            conn.close()
+            route.abort("connectionreset")
+
+        page.route("**/promotions/schnell/**", lost)
+        go.click(no_wait_after=True)
+        page.wait_for_timeout(1500)
+        page.unroute("**/promotions/schnell/**")
+        self.ok(len(self.named(title)) == 1, "8 обрыв: сервер акцию записал")
+        self.ok(page.locator("input[name=title]").count() == 0, "8 обрыв: у человека страница сбоя")
+        with page.expect_navigation():
+            page.reload()  # «Seite neu laden» на странице сбоя шлёт ту же форму ещё раз
+        n = len(self.named(title))
+        self.ok(n == 1 and "/fertig/" in page.url, f"8 обрыв и повтор: одна акция ({n})", "twice")
+
+    def s8_nojs(self):
+        """Без JS второй тап уходит на сервер: первую отправку браузер бросает, ответ — на вторую."""
+        title = f"S34 OhneJS {self.uid}"
+        pk = self.product()
+        page = sl.open_page(self.browser, self.w, 844, js=False, lang=self.lang)
+        try:
+            sl.login(page, sl.BASE_URL, sl.EMAIL, sl.PASSWORD)
+            page.goto(f"{sl.BASE_URL}/promotions/schnell/?product={pk}")
+            page.fill("input[name=title]", title)
+            page.fill("input[name=new_price]", "4,90")
+            posts = []
+            page.on("request", lambda r: posts.append(r.url) if r.method == "POST" else None)
+            go = page.locator("button[name=publish][value=now]")
+            go.scroll_into_view_if_needed()
+            box = go.bounding_box()
+            with self.table_held():
+                for _ in range(2):  # мышью: `click` ждал бы конца первой отправки
+                    page.mouse.click(box["x"] + 20, box["y"] + 10)
+                    page.wait_for_timeout(500)
+            page.wait_for_url("**/fertig/", timeout=15000)
+            n = len(self.named(title))
+            self.ok(len(posts) == 2, f"8 без JS: ушли обе отправки ({len(posts)})")
+            self.ok(n == 1, f"8 без JS, двойное нажатие: одна акция ({n})", "twice")
+            self.ok(self.named(title)[0] in page.url, "8 без JS: человек видит эту акцию")
+            sl.shot(page, self.out, f"s33_8_ohne_js_{self.w}_{self.lang}")
+        finally:
+            page.context.close()
+
     def s5_signup(self):
         from django.db import connection
         from django_tenants.utils import tenant_context
@@ -864,16 +1031,17 @@ SCENARIOS = {
     "5t": ("s5_second_tap",),
     "6": ("s6_shared", "s6_kinds"),
     "7": ("s7_import",),
+    "8": ("s8_repeat", "s8_offline", "s8_nojs"),
 }
-#: ru — только тексты отказов
-RU = ("1", "3", "4")
+#: ru — тексты отказов и кнопки быстрой акции
+RU = ("1", "3", "4", "8")
 
 
-def run(out: str, only) -> None:
+def run(out: str, only, langs=sl.LANGS) -> None:
     rep = sl.Report()
     hosts = f"MAP *.{sl.BASE_DOMAIN} 127.0.0.1, MAP {sl.BASE_DOMAIN} 127.0.0.1"
     with sl.launch(args=[f"--host-resolver-rules={hosts}"]) as browser:
-        for lang in sl.LANGS:
+        for lang in langs:
             for w, h in sl.SIZES:
                 st = Stand(rep, browser, out, w, h, lang)
                 if not st.ok(sl.login(st.page, sl.BASE_URL, sl.EMAIL, sl.PASSWORD), "вход"):
@@ -898,4 +1066,5 @@ if __name__ == "__main__":
         setup()
     else:
         args = [a for a in sys.argv[1:] if not a.startswith("--")]
-        run(args[0] if args else "/tmp/s33", args[1:] or list(SCENARIOS))
+        langs = [a.removeprefix("--lang=") for a in sys.argv[1:] if a.startswith("--lang=")]
+        run(args[0] if args else "/tmp/s33", args[1:] or list(SCENARIOS), langs or sl.LANGS)

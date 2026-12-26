@@ -874,6 +874,8 @@
   подложка получают один системный цвет, точки пропадают (1:1), различие остаётся только шириной. Метки состояния без
   текста — `forced-color-adjust: none` + `CanvasText`/`Highlight`; проверять стендом `standlib.open_page(…, forced_colors="active")`
   (`scripts/fb33_s22_a11y_stand.py`), а не по CSS. Замок `test_22s_slider_dots_visible_in_forced_colors`.
+- «Назад» без bfcache запрашивает страницу заново: одноразовый ключ в скрытом поле будет новым, а поля с `autocomplete="off"` — пустыми. Ключ хранить в `history.state` (34f, быстрая акция). Playwright bfcache
+  выключает — этот путь стенд видит, тесты вьюх нет · посл. 2026-12-26.
 
 ## 6. Процесс и CI
 
