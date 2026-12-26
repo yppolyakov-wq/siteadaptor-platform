@@ -213,6 +213,7 @@ def _sections(rows, only: str) -> list[dict]:
         out.append(
             {
                 "anchor": f"preise-{col.slug}",
+                "slug": col.slug,
                 "name": col.name_localized(),
                 "name_lang": lang_of(col, "name"),
                 "text": col.description_localized(),
@@ -314,12 +315,13 @@ def _visit(service, tenant, params, length_key: str, shared: set, *, with_times:
     return visit
 
 
-def promo_of(service, variant, start, cents: int, resource_pk=None) -> dict:
+def promo_of(service, variant, start, cents: int, resource_pk=None, promos=None) -> dict:
     """Акция на выбранное время — как на странице времени: мастера гость не выбрал — акции
     «только у этого мастера» не обещаем."""
     from apps.promotions.price_layer import promo_for_service, service_promos
 
-    hit = promo_for_service(service, start, resource_pk, promos=service_promos(service))
+    promos = service_promos(service) if promos is None else promos
+    hit = promo_for_service(service, start, resource_pk, promos=promos)
     price = pricing.promo_with_variant(hit, variant)
     if price is None or price >= cents:
         return {}

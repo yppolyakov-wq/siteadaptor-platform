@@ -42966,3 +42966,81 @@ msgstr "Цены"
 
 msgid "Stempelkarte"
 msgstr "Штамп-карта"
+
+msgid "Heute frei"
+msgstr "Свободно сегодня"
+
+msgid "Tippen Sie auf Ihre Zeit. Je länger das Feld, desto mehr passt hinein."
+msgstr "Нажмите на своё время. Чем длиннее поле, тем больше поместится."
+
+msgid "Freie Zeiten ansehen"
+msgstr "Посмотреть свободное время"
+
+msgid "Ihre Zeit"
+msgstr "Ваше время"
+
+msgid "alles möglich"
+msgstr "подойдёт любая услуга"
+
+msgid "auch"
+msgstr "также"
+
+#, python-format
+msgid "Um %(t)s Uhr bei %(name)s. Was darf es sein?"
+msgstr "%(t)s, %(name)s. Что будем делать?"
+
+#, python-format
+msgid "Um %(t)s Uhr. Was darf es sein?"
+msgstr "%(t)s. Что будем делать?"
+
+msgid "Heute klappt es nicht?"
+msgstr "Сегодня не получается?"
+
+msgid "Lieber an einem anderen Tag?"
+msgstr "Лучше в другой день?"
+
+msgid "Hier sehen Sie, ab wann wir an anderen Tagen Platz haben."
+msgstr "Здесь видно, с какого часа свободно в другие дни."
+
+msgid "als Erstes frei"
+msgstr "первое свободное"
+
+msgid "Online ist gerade nichts frei."
+msgstr "Сейчас онлайн свободного времени нет."
+
+msgid "Rufen Sie uns an, wir finden eine Zeit."
+msgstr "Позвоните нам, найдём время."
+
+msgid "Weiß, Sonnengelb und Tomatenrot, runde freundliche Schrift."
+msgstr "Белый, солнечно-жёлтый и томатный, круглый приветливый шрифт."
+
+msgid "Freie Zeiten → Leistung → Team → Anfahrt"
+msgstr "Свободное время → услуга → команда → как добраться"
+
+msgid "Die freien Zeiten sind die Startseite: Zeit antippen, Leistung wählen, Termin buchen."
+msgstr "Главная — это свободное время: нажать на время, выбрать услугу, записаться."
+
+#, python-format
+msgctxt "Mitarbeiter"
+msgid "bei %(name)s"
+msgstr "%(name)s"
+
+msgid "Als Nächstes frei"
+msgstr "Ближайшее свободное время"
+
+#, python-format
+msgid "bis %(n)s Min."
+msgstr "до %(n)s мин"
+
+msgid "Oder an einem anderen Tag"
+msgstr "Или в другой день"
+
+#, python-format
+msgid "ab %(t)s"
+msgstr "с %(t)s"
+
+msgid "Das ist der nächste freie Tag."
+msgstr "Это ближайший свободный день."
+
+msgid "Weitere Zeiten stehen bei jeder Leistung"
+msgstr "Остальное время указано у каждой услуги"

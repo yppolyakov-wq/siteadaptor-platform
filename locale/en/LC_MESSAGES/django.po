@@ -42529,3 +42529,81 @@ msgstr "Prices"
 
 msgid "Stempelkarte"
 msgstr "Stamp card"
+
+msgid "Heute frei"
+msgstr "Free today"
+
+msgid "Tippen Sie auf Ihre Zeit. Je länger das Feld, desto mehr passt hinein."
+msgstr "Tap your time. The longer the field, the more fits in."
+
+msgid "Freie Zeiten ansehen"
+msgstr "See free times"
+
+msgid "Ihre Zeit"
+msgstr "Your time"
+
+msgid "alles möglich"
+msgstr "anything fits"
+
+msgid "auch"
+msgstr "also"
+
+#, python-format
+msgid "Um %(t)s Uhr bei %(name)s. Was darf es sein?"
+msgstr "%(t)s with %(name)s. What would you like?"
+
+#, python-format
+msgid "Um %(t)s Uhr. Was darf es sein?"
+msgstr "%(t)s. What would you like?"
+
+msgid "Heute klappt es nicht?"
+msgstr "Can't make it today?"
+
+msgid "Lieber an einem anderen Tag?"
+msgstr "Prefer another day?"
+
+msgid "Hier sehen Sie, ab wann wir an anderen Tagen Platz haben."
+msgstr "Here you can see when we have room on other days."
+
+msgid "als Erstes frei"
+msgstr "first free time"
+
+msgid "Online ist gerade nichts frei."
+msgstr "Nothing is free online right now."
+
+msgid "Rufen Sie uns an, wir finden eine Zeit."
+msgstr "Call us and we'll find a time."
+
+msgid "Weiß, Sonnengelb und Tomatenrot, runde freundliche Schrift."
+msgstr "White, sunny yellow and tomato red, round friendly type."
+
+msgid "Freie Zeiten → Leistung → Team → Anfahrt"
+msgstr "Free times → service → team → directions"
+
+msgid "Die freien Zeiten sind die Startseite: Zeit antippen, Leistung wählen, Termin buchen."
+msgstr "Free times are the home page: tap a time, choose a service, book."
+
+#, python-format
+msgctxt "Mitarbeiter"
+msgid "bei %(name)s"
+msgstr "with %(name)s"
+
+msgid "Als Nächstes frei"
+msgstr "Next free"
+
+#, python-format
+msgid "bis %(n)s Min."
+msgstr "up to %(n)s min"
+
+msgid "Oder an einem anderen Tag"
+msgstr "Or on another day"
+
+#, python-format
+msgid "ab %(t)s"
+msgstr "from %(t)s"
+
+msgid "Das ist der nächste freie Tag."
+msgstr "This is the next free day."
+
+msgid "Weitere Zeiten stehen bei jeder Leistung"
+msgstr "More times are listed with each service"

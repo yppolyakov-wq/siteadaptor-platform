@@ -813,8 +813,13 @@ def _drop_empty_faq(blocks: list, page_key, site, context=None, raw=None) -> lis
     ]
 
 
-def _salon_layout(context) -> bool:
-    return context.get("storefront_layout") == "salon_preise" and context.get("request") is not None
+#: Устройства страниц салона: люди, штампы, сертификат и адрес у них общие.
+SALON_LAYOUTS = ("salon_preise", "salon_heute")
+
+
+def _salon_layout(context, *only) -> bool:
+    layouts = only or SALON_LAYOUTS
+    return context.get("storefront_layout") in layouts and context.get("request") is not None
 
 
 @register.simple_tag(takes_context=True)
@@ -824,7 +829,7 @@ def salon_prices(context, site):
     from apps.booking import salon_start
     from apps.core.storefront_state import booking_active
 
-    if not _salon_layout(context):
+    if not _salon_layout(context, "salon_preise"):
         return None
     request = context["request"]
     if not hasattr(request, "_salon_prices"):
@@ -859,6 +864,42 @@ def salon_menu(context, item):
     found = salon_start.menu(tenant) if booking_active(tenant) else None
     context["request"]._salon_menu_shown = found is not None
     return found
+
+
+def _salon_heute(context, site) -> list:
+    """Услуги под доской — один расчёт на страницу; пусто — доски на этой главной нет."""
+    from apps.booking import today_free
+    from apps.core.storefront_state import booking_active
+
+    if not _salon_layout(context, "salon_heute") or not today_free.on_home(site):
+        return []
+    request = context["request"]
+    if not hasattr(request, "_salon_heute"):
+        active = booking_active(request.tenant)
+        request._salon_heute = today_free.features(request.tenant) if active else []
+    return request._salon_heute
+
+
+@register.simple_tag(takes_context=True)
+def salon_heute(context, site):
+    """FB-34.50.6: первый экран «Heute frei»: {"heute": доска или None, "tail": метка портала}.
+    Доска — только для адреса с выбором: он обходит кэш. None — другое устройство или записывать
+    не на что."""
+    if not _salon_heute(context, site):
+        return None
+    from apps.booking import today_free
+    from apps.booking.public_views import _flow_qs
+
+    request = context["request"]
+    tail = _flow_qs(request, False)
+    asked = any(request.GET.get(name) for name in ("tag", "slot", "zeiten"))
+    return {"heute": today_free.page(request, tail=tail) if asked else None, "tail": tail}
+
+
+@register.simple_tag(takes_context=True)
+def salon_features(context, site):
+    """FB-34.50.6: услуги под доской; пусто — другое устройство."""
+    return _salon_heute(context, site)
 
 
 @register.simple_tag(takes_context=True)

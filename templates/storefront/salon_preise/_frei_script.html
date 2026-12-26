@@ -7,7 +7,7 @@
   function load() {
     if (asked) return;
     asked = true;
-    fetch("{% url 'storefront-wer-frei' %}" + (location.search.indexOf("preview=1") > 0 ? "?preview=1" : ""), { credentials: "same-origin" }).then(function (r) {
+    fetch("{% url 'storefront-wer-frei' %}" + (location.search.indexOf("preview=1") > 0 ? location.search : ""), { credentials: "same-origin" }).then(function (r) {
       if (!r.ok || r.redirected) throw new Error(r.status);
       return r.text();
     }).then(function (html) {

@@ -601,6 +601,26 @@ LOOK_FAMILIES = [
         "highlight": "#ffd6ad",
         "theme": "",
     },
+    # FB-34.50 (владелец, 2026-12-25): салон «Heute frei» — белый, солнечно-жёлтый, томатный.
+    {
+        "key": "salon_heute",
+        "label": _("Heute frei"),
+        "description_de": _("Weiß, Sonnengelb und Tomatenrot, runde freundliche Schrift."),
+        "font": "organic",
+        "typography": {"weight_head": 800, "line_height": 1.5},
+        "site_defaults": {
+            "card_radius": 28,
+            "card_shadow": False,
+            "card_padding": 0,
+            "page_bg": "#ffffff",
+        },
+        "nav_style": "panel",
+        "hero_style": "split",
+        "layout": "salon_heute",
+        "accent": "#c23414",
+        "highlight": "#ffd63b",
+        "theme": "",
+    },
 ]
 
 _FAMILY_BY_KEY = {f["key"]: f for f in LOOK_FAMILIES}
@@ -1413,6 +1433,7 @@ COMPOSITIONS = {
     "katalog": _("Suche → Beliebt → Kategorien → Angebote"),
     "speisekarte": _("Gericht des Tages → Karte → Tisch → Anfahrt"),
     "salon_preise": _("Preise → Termin → Team → Anfahrt"),
+    "salon_heute": _("Freie Zeiten → Leistung → Team → Anfahrt"),
 }
 
 
@@ -2235,6 +2256,57 @@ BUNDLES = [
         "look": "salon_preise",
         "layout": "salon_preise",
         "composition": "salon_preise",
+        "config": {
+            "hero_style": "split",
+            "nav_style": "panel",
+            "nav_cta": True,
+            "hero_widget": "none",
+            # прайс строками — и на странице услуг (FB-34.50.2)
+            "service_index_layout": {"preset": "preisliste"},
+            "sections_on": ("hero", "services", "team", "about", "contact"),
+            "sections_off": (
+                "archetypes",
+                "finder",
+                "stay_search",
+                "stay_rooms",
+                "events",
+                "tours",
+                "usp_bar",
+                "categories",
+                "products",
+                "promotions",
+                "before_after",
+                "gallery",
+                "process",
+                "testimonials",
+                "reviews",
+                "trust",
+            ),
+            # заявка, блог, вопросы и призыв — как решил владелец, но до контактов
+            "sections_order": (
+                "hero",
+                "services",
+                "team",
+                "about",
+                "anfrage",
+                "blog",
+                "faq",
+                "cta",
+                "contact",
+            ),
+        },
+    },
+    {
+        # FB-34.50, дизайн D «Heute frei» салона: сначала время, потом услуга.
+        "key": "salon_heute",
+        "label": _("Heute frei"),
+        "description_de": _(
+            "Die freien Zeiten sind die Startseite: Zeit antippen, Leistung wählen, Termin buchen."
+        ),
+        "recommended_for": ("friseur",),
+        "look": "salon_heute",
+        "layout": "salon_heute",
+        "composition": "salon_heute",
         "config": {
             "hero_style": "split",
             "nav_style": "panel",

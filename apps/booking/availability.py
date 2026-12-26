@@ -361,11 +361,54 @@ def next_free_map(services, *, from_day=None, max_days=NEXT_FREE_SCAN_DAYS, tena
 
     То же, что `next_free_slot(service, resource=…)` для каждой пары, но число запросов не
     зависит от числа услуг, мастеров и дней. Подсказка для показа: запись проверяет заново."""
+    return _first_free(_online_jobs(services), from_day, max_days, tenant=tenant)
+
+
+def day_starts(services, first, last, *, minutes=None, tenant=None, limit=None) -> dict:
+    """FB-34.50.6: {день: {(service_pk, resource_pk): [старты]}} — все времена всех услуг у всех
+    мастеров одним чтением; то же, что `service_slots(…, resource=…)` для каждой тройки. Дня или
+    пары без времени в ответе нет. `minutes` — {service_pk: длина визита}, `limit` — хватит
+    стольких дней со временем. Услуги одной длины и условий считаются один раз на мастера."""
+    from .occupancy import scope_map
+
+    jobs = _online_jobs(services, minutes)
+    if not jobs:
+        return {}
+    resources = {j.resource.pk: j.resource for j in jobs}
+    rules = {pk: [] for pk in resources}
+    for rule in AvailabilityRule.objects.filter(resource_id__in=resources):
+        rules[rule.resource_id].append(rule)
+    hours = _business_hours(tenant) if any(not r for r in rules.values()) else {}
+    board = _Board(resources, rules, hours, scope_map(resources.values()), first, last)
+    same = {}
+    for job in jobs:
+        # старты стоят на целых минутах: срок с точностью до минуты даёт тот же ответ
+        since = job.earliest and job.earliest.replace(second=0, microsecond=0)
+        same.setdefault((job.resource.pk, job.length, job.buffer, since, job.last_day), []).append(
+            job
+        )
+    out = {}
+    for n in range((last - first).days + 1):
+        day = first + timedelta(days=n)
+        found = {}
+        for group in same.values():
+            starts = sorted(set(board.starts(group[0], day)))
+            if starts:
+                found.update((job.key, starts) for job in group)
+        if found:
+            out[day] = found
+            if limit and len(out) >= limit:
+                break
+    return out
+
+
+def _online_jobs(services, minutes=None) -> list:
+    """Пары «услуга — мастер, к которому записывают на сайте» с условиями записи услуги."""
     from .models import Resource
 
     services = list(services)
     if not services:
-        return {}
+        return []
     active = {r.pk: r for r in Resource.objects.filter(is_active=True, bookable_online=True)}
     skills = {}
     for service_pk, resource_pk in Service.resources.through.objects.filter(
@@ -379,11 +422,11 @@ def next_free_map(services, *, from_day=None, max_days=NEXT_FREE_SCAN_DAYS, tena
         window = limits.setdefault(terms, booking_window(service))
         only = skills.get(service.pk)  # не заданы — любой активный (как `service_pool`)
         jobs += [
-            _job(service, r, window=window)
+            _job(service, r, (minutes or {}).get(service.pk), window)
             for pk, r in active.items()
             if only is None or pk in only
         ]
-    return _first_free(jobs, from_day, max_days, tenant=tenant)
+    return jobs
 
 
 def earliest_by_service(found: dict) -> dict:

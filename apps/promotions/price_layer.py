@@ -323,6 +323,16 @@ def service_promos(service):
     ]
 
 
+def service_promos_map(service_pks) -> dict:
+    """{service_pk: [акции]} — `service_promos` для многих услуг одним запросом."""
+    out = {}
+    rows = Promotion.objects.filter(Promotion.on_sale_q(), service_id__in=list(service_pks))
+    for p in rows.exclude(discount_style="mystery"):
+        if p.new_price is not None and not p.price_condition:
+            out.setdefault(p.service_id, []).append(p)
+    return out
+
+
 def promo_for_service(service, start, resource_id=None, promos=None):
     """Активная акция на услугу, действующая в момент `start` у мастера.
 

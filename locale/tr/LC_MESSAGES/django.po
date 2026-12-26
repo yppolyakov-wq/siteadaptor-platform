@@ -42676,3 +42676,81 @@ msgstr "Fiyatlar"
 
 msgid "Stempelkarte"
 msgstr "Damga kartı"
+
+msgid "Heute frei"
+msgstr "Bugün boş"
+
+msgid "Tippen Sie auf Ihre Zeit. Je länger das Feld, desto mehr passt hinein."
+msgstr "Saatinize dokunun. Alan ne kadar uzunsa o kadar çok şey sığar."
+
+msgid "Freie Zeiten ansehen"
+msgstr "Boş saatleri gör"
+
+msgid "Ihre Zeit"
+msgstr "Sizin saatiniz"
+
+msgid "alles möglich"
+msgstr "hepsi mümkün"
+
+msgid "auch"
+msgstr "ayrıca"
+
+#, python-format
+msgid "Um %(t)s Uhr bei %(name)s. Was darf es sein?"
+msgstr "%(t)s, %(name)s. Ne istersiniz?"
+
+#, python-format
+msgid "Um %(t)s Uhr. Was darf es sein?"
+msgstr "%(t)s. Ne istersiniz?"
+
+msgid "Heute klappt es nicht?"
+msgstr "Bugün olmuyor mu?"
+
+msgid "Lieber an einem anderen Tag?"
+msgstr "Başka bir gün mü?"
+
+msgid "Hier sehen Sie, ab wann wir an anderen Tagen Platz haben."
+msgstr "Diğer günlerde ne zaman yerimiz olduğunu burada görebilirsiniz."
+
+msgid "als Erstes frei"
+msgstr "ilk boş saat"
+
+msgid "Online ist gerade nichts frei."
+msgstr "Şu anda çevrimiçi boş saat yok."
+
+msgid "Rufen Sie uns an, wir finden eine Zeit."
+msgstr "Bizi arayın, bir saat buluruz."
+
+msgid "Weiß, Sonnengelb und Tomatenrot, runde freundliche Schrift."
+msgstr "Beyaz, güneş sarısı ve domates kırmızısı, yuvarlak sıcak yazı."
+
+msgid "Freie Zeiten → Leistung → Team → Anfahrt"
+msgstr "Boş saatler → hizmet → ekip → yol tarifi"
+
+msgid "Die freien Zeiten sind die Startseite: Zeit antippen, Leistung wählen, Termin buchen."
+msgstr "Ana sayfa boş saatlerdir: saate dokunun, hizmet seçin, randevu alın."
+
+#, python-format
+msgctxt "Mitarbeiter"
+msgid "bei %(name)s"
+msgstr "%(name)s"
+
+msgid "Als Nächstes frei"
+msgstr "Sıradaki boş saatler"
+
+#, python-format
+msgid "bis %(n)s Min."
+msgstr "%(n)s dk'ya kadar"
+
+msgid "Oder an einem anderen Tag"
+msgstr "Ya da başka bir gün"
+
+#, python-format
+msgid "ab %(t)s"
+msgstr "%(t)s itibarıyla"
+
+msgid "Das ist der nächste freie Tag."
+msgstr "Sıradaki boş gün bu."
+
+msgid "Weitere Zeiten stehen bei jeder Leistung"
+msgstr "Diğer saatler her hizmette yazıyor"

@@ -42616,3 +42616,81 @@ msgstr "Preise"
 
 msgid "Stempelkarte"
 msgstr "Stempelkarte"
+
+msgid "Heute frei"
+msgstr "Heute frei"
+
+msgid "Tippen Sie auf Ihre Zeit. Je länger das Feld, desto mehr passt hinein."
+msgstr "Tippen Sie auf Ihre Zeit. Je länger das Feld, desto mehr passt hinein."
+
+msgid "Freie Zeiten ansehen"
+msgstr "Freie Zeiten ansehen"
+
+msgid "Ihre Zeit"
+msgstr "Ihre Zeit"
+
+msgid "alles möglich"
+msgstr "alles möglich"
+
+msgid "auch"
+msgstr "auch"
+
+#, python-format
+msgid "Um %(t)s Uhr bei %(name)s. Was darf es sein?"
+msgstr "Um %(t)s Uhr bei %(name)s. Was darf es sein?"
+
+#, python-format
+msgid "Um %(t)s Uhr. Was darf es sein?"
+msgstr "Um %(t)s Uhr. Was darf es sein?"
+
+msgid "Heute klappt es nicht?"
+msgstr "Heute klappt es nicht?"
+
+msgid "Lieber an einem anderen Tag?"
+msgstr "Lieber an einem anderen Tag?"
+
+msgid "Hier sehen Sie, ab wann wir an anderen Tagen Platz haben."
+msgstr "Hier sehen Sie, ab wann wir an anderen Tagen Platz haben."
+
+msgid "als Erstes frei"
+msgstr "als Erstes frei"
+
+msgid "Online ist gerade nichts frei."
+msgstr "Online ist gerade nichts frei."
+
+msgid "Rufen Sie uns an, wir finden eine Zeit."
+msgstr "Rufen Sie uns an, wir finden eine Zeit."
+
+msgid "Weiß, Sonnengelb und Tomatenrot, runde freundliche Schrift."
+msgstr "Weiß, Sonnengelb und Tomatenrot, runde freundliche Schrift."
+
+msgid "Freie Zeiten → Leistung → Team → Anfahrt"
+msgstr "Freie Zeiten → Leistung → Team → Anfahrt"
+
+msgid "Die freien Zeiten sind die Startseite: Zeit antippen, Leistung wählen, Termin buchen."
+msgstr "Die freien Zeiten sind die Startseite: Zeit antippen, Leistung wählen, Termin buchen."
+
+#, python-format
+msgctxt "Mitarbeiter"
+msgid "bei %(name)s"
+msgstr "bei %(name)s"
+
+msgid "Als Nächstes frei"
+msgstr "Als Nächstes frei"
+
+#, python-format
+msgid "bis %(n)s Min."
+msgstr "bis %(n)s Min."
+
+msgid "Oder an einem anderen Tag"
+msgstr "Oder an einem anderen Tag"
+
+#, python-format
+msgid "ab %(t)s"
+msgstr "ab %(t)s"
+
+msgid "Das ist der nächste freie Tag."
+msgstr "Das ist der nächste freie Tag."
+
+msgid "Weitere Zeiten stehen bei jeder Leistung"
+msgstr "Weitere Zeiten stehen bei jeder Leistung"

@@ -14,7 +14,7 @@ from types import SimpleNamespace
 import stripe
 from django.contrib import messages
 from django.core.exceptions import ValidationError
-from django.http import Http404, HttpResponse
+from django.http import Http404, HttpResponse, QueryDict
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -1700,9 +1700,9 @@ def wer_frei(request):
     from django.utils.translation import get_language
 
     from apps.core import page_settings
-    from apps.tenants import siteconfig
+    from apps.tenants import siteconfig, sitetemplates
 
-    from . import salon_start
+    from . import salon_start, today_free
 
     _require_booking_active(request)
     if ratelimit.hit("wer_frei", ratelimit.client_net(request), limit=60, window=60):
@@ -1711,17 +1711,19 @@ def wer_frei(request):
         siteconfig.normalize(page_settings.raw_config(request)), get_language()
     )
     # касса записи закрыта — людей показываем, времени не обещаем
-    people = salon_start.people(
-        site.get("team"),
-        request.tenant,
-        with_free=readiness.sell_allowed(request.tenant, "termine"),
-    )
+    allowed = readiness.sell_allowed(request.tenant, "termine")
+    people = salon_start.people(site.get("team"), request.tenant, with_free=allowed)
+    menu_board = None
+    shown = sitetemplates.layout_config(request, site)
+    if allowed and sitetemplates.layout_of(shown) == "salon_heute" and today_free.on_home(shown):
+        menu_board = today_free.board(request.tenant, QueryDict())
     today = timezone.localdate()
     response = render(
         request,
         "storefront/salon_preise/_wer_frei.html",
         {
             "people": people,
+            "menu_board": menu_board,
             "today": today,
             "tomorrow": today + timedelta(days=1),
             "today_people": [
@@ -1730,6 +1732,21 @@ def wer_frei(request):
                 if m["booking"]["free"] and timezone.localtime(m["booking"]["free"]).date() == today
             ],
         },
+    )
+    response["Cache-Control"] = "private, no-store"
+    response["X-Robots-Tag"] = "noindex"
+    return response
+
+
+def heute_frei(request):
+    """FB-34.50.6: доска «Heute frei» для главной — мимо кэша страниц."""
+    from . import today_free
+
+    _require_booking_active(request)
+    response = render(
+        request,
+        "storefront/salon_heute/_heute.html",
+        {"heute": today_free.page(request, tail=_flow_qs(request, False))},
     )
     response["Cache-Control"] = "private, no-store"
     response["X-Robots-Tag"] = "noindex"

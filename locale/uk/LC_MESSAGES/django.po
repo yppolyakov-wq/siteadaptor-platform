@@ -42953,3 +42953,81 @@ msgstr "Ціни"
 
 msgid "Stempelkarte"
 msgstr "Штамп-картка"
+
+msgid "Heute frei"
+msgstr "Вільно сьогодні"
+
+msgid "Tippen Sie auf Ihre Zeit. Je länger das Feld, desto mehr passt hinein."
+msgstr "Натисніть на свій час. Що довше поле, то більше вміститься."
+
+msgid "Freie Zeiten ansehen"
+msgstr "Переглянути вільний час"
+
+msgid "Ihre Zeit"
+msgstr "Ваш час"
+
+msgid "alles möglich"
+msgstr "підійде будь-яка послуга"
+
+msgid "auch"
+msgstr "також"
+
+#, python-format
+msgid "Um %(t)s Uhr bei %(name)s. Was darf es sein?"
+msgstr "%(t)s, %(name)s. Що робитимемо?"
+
+#, python-format
+msgid "Um %(t)s Uhr. Was darf es sein?"
+msgstr "%(t)s. Що робитимемо?"
+
+msgid "Heute klappt es nicht?"
+msgstr "Сьогодні не виходить?"
+
+msgid "Lieber an einem anderen Tag?"
+msgstr "Краще іншого дня?"
+
+msgid "Hier sehen Sie, ab wann wir an anderen Tagen Platz haben."
+msgstr "Тут видно, з якої години вільно в інші дні."
+
+msgid "als Erstes frei"
+msgstr "перший вільний час"
+
+msgid "Online ist gerade nichts frei."
+msgstr "Зараз онлайн вільного часу немає."
+
+msgid "Rufen Sie uns an, wir finden eine Zeit."
+msgstr "Зателефонуйте нам, знайдемо час."
+
+msgid "Weiß, Sonnengelb und Tomatenrot, runde freundliche Schrift."
+msgstr "Білий, сонячно-жовтий і томатний, круглий привітний шрифт."
+
+msgid "Freie Zeiten → Leistung → Team → Anfahrt"
+msgstr "Вільний час → послуга → команда → як дістатися"
+
+msgid "Die freien Zeiten sind die Startseite: Zeit antippen, Leistung wählen, Termin buchen."
+msgstr "Головна — це вільний час: натиснути на час, вибрати послугу, записатися."
+
+#, python-format
+msgctxt "Mitarbeiter"
+msgid "bei %(name)s"
+msgstr "%(name)s"
+
+msgid "Als Nächstes frei"
+msgstr "Найближчий вільний час"
+
+#, python-format
+msgid "bis %(n)s Min."
+msgstr "до %(n)s хв"
+
+msgid "Oder an einem anderen Tag"
+msgstr "Або іншого дня"
+
+#, python-format
+msgid "ab %(t)s"
+msgstr "з %(t)s"
+
+msgid "Das ist der nächste freie Tag."
+msgstr "Це найближчий вільний день."
+
+msgid "Weitere Zeiten stehen bei jeder Leistung"
+msgstr "Решта часу вказана біля кожної послуги"
