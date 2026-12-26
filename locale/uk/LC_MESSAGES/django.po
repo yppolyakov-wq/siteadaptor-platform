@@ -43116,3 +43116,43 @@ msgstr "недоступна"
 
 msgid "Bitte geben Sie Ihre vollständige Postleitzahl ein, dann sehen Sie den genauen Lieferpreis."
 msgstr "Введіть індекс повністю, і ви побачите точну ціну доставки."
+
+msgid "Lieferdienst"
+msgstr "Служба доставки"
+
+msgid "Für Lieferdienste: Tomatenrot und Hellblau, kräftige Überschriften, runde Fotos."
+msgstr "Для служб доставки: томатно-червоний і світло-блакитний, великі заголовки, круглі фото."
+
+msgid "Postleitzahl → Bereiche → Beliebt → Liefergebiet"
+msgstr "Індекс → Розділи → Популярне → Зона доставки"
+
+msgid "Liefern"
+msgstr "Доставка"
+
+msgid "Selbst abholen"
+msgstr "Самовивіз"
+
+msgid "Ihre Postleitzahl"
+msgstr "Ваш індекс"
+
+msgid "Jetzt bestellen"
+msgstr "Замовити"
+
+msgid "Hierhin liefern wir"
+msgstr "Куди ми доставляємо"
+
+msgid "Zum Abholen bestellen"
+msgstr "Замовити на самовивіз"
+
+msgid "keiner"
+msgstr "немає"
+
+msgid "je nach Ort"
+msgstr "залежить від місця"
+
+msgid "Wie möchten Sie Ihr Essen bekommen?"
+msgstr "Як ви хочете отримати замовлення?"
+
+#, python-format
+msgid "%(name)s: in den Warenkorb"
+msgstr "%(name)s: у кошик"

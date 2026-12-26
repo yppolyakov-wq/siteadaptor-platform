@@ -622,6 +622,29 @@ LOOK_FAMILIES = [
         "highlight": "#f8e7b4",
         "theme": "",
     },
+    # FB-34.60.6: доставка «Lieferung» — томатный на белом, светло-голубые поля, жёлтая корзина.
+    {
+        "key": "lieferung",
+        "label": _("Lieferdienst"),
+        "description_de": _(
+            "Für Lieferdienste: Tomatenrot und Hellblau, kräftige Überschriften, runde Fotos."
+        ),
+        "font": "alfaslab",
+        "typography": {"weight_head": 400, "line_height": 1.5},
+        "site_defaults": {
+            "card_radius": 22,
+            "card_shadow": False,
+            "card_bg": "#ffffff",
+            "card_padding": 0,
+            "page_bg": "#ffffff",
+        },
+        "nav_style": "panel",
+        "hero_style": "split",
+        "layout": "lieferung",
+        "accent": "#c8291d",
+        "highlight": "#ffd95a",
+        "theme": "",
+    },
 ]
 
 #: FB-34: дизайны с магазинной страницей товара и корзины (`templates/storefront/katalog/`):
@@ -1504,6 +1527,7 @@ COMPOSITIONS = {
     "klassik": _("Banner → Bereiche → Klassiker → Service"),
     "theke": _("Tag und Uhrzeit → Theke → Tüte"),
     "speisekarte": _("Gericht des Tages → Karte → Tisch → Anfahrt"),
+    "lieferung": _("Postleitzahl → Bereiche → Beliebt → Liefergebiet"),
 }
 
 
@@ -2387,6 +2411,43 @@ BUNDLES = [
             ),
             "sections_order": ("hero", "products", "gallery", "team", "about", "contact"),
             "section_styles": {"products": "preisliste_karte"},
+        },
+    },
+    {
+        # FB-34.60.6, дизайн B «Lieferung» (владелец, 2026-12-25): главное — адрес, цена доставки и заказ.
+        "key": "lieferung",
+        "label": _("Lieferdienst"),
+        "description_de": _(
+            "Für Lieferdienste: Tomatenrot und Hellblau, kräftige Überschriften, runde Fotos."
+        ),
+        "recommended_for": ("restaurant",),
+        "look": "lieferung",
+        "layout": "lieferung",
+        "composition": "lieferung",
+        "config": {
+            "hero_style": "split",
+            "nav_style": "panel",
+            "hero_widget": "none",
+            "catalog_layout": {"preset": "preisliste"},
+            "sections_on": ("hero", "categories", "products", "contact", "about"),
+            "sections_off": (
+                "archetypes",
+                "usp_bar",
+                "promotions",
+                "gallery",
+                "team",
+                "before_after",
+                "process",
+                "testimonials",
+                "reviews",
+                "trust",
+            ),
+            "sections_order": ("hero", "categories", "products", "contact", "about"),
+            "section_styles": {"categories": "square", "products": ""},
+            "section_layouts": {
+                "categories": {"preset": "custom", "cols": 6, "mobile": 2},
+                "products": {"preset": "custom", "cols": 4, "mobile": 1},
+            },
         },
     },
 ]

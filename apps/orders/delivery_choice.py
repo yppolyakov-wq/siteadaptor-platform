@@ -98,6 +98,11 @@ def _eur(cents: int) -> str:
     return f"{cents / 100:.2f}".replace(".", ",")
 
 
+def eur_text(cents: int) -> str:
+    """Сумма для показа — «1,50 €»."""
+    return f"{_eur(cents)}\u00a0€"
+
+
 def _snapshot(method, tenant, *, parcel=None, point=None, ready=None) -> dict:
     # прежние настройки: подпись «Pickup/Delivery» ничего не добавляет к виду заказа и
     # застыла бы на языке момента заказа — не пишем (ревью SHP-2)
@@ -312,6 +317,7 @@ def _option(method, tenant, subtotal_cents: int, parcel, closed=None, ready=None
         "free_eur": f"{method.free_from_cents / 100:.2f}",
         "min_cents": method.min_order_cents,
         "min_eur": f"{method.min_order_cents / 100:.2f}",
+        "min_text": eur_text(method.min_order_cents),
         "needs_address": method.kind != ShippingMethod.KIND_PICKUP and not point,
         "point": point,
         "point_types": [(k, POINT_LABELS.get(k, k)) for k in kinds],

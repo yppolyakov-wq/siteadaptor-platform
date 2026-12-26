@@ -1,0 +1,29 @@
+{% comment %}FB-34.60.6: тело скрипта, не страница — включается ВНУТРЬ <script> корзины и первого экрана «Lieferung».
+Одно правило цены по индексу на обе страницы (как `orders.shipping._zone`: самый длинный совпавший префикс).{% endcomment %}
+function euro(c) { return (c / 100).toFixed(2).replace(".", ",") + "\u00a0€"; }
+function fill(text, map) {
+  return text.replace(/\{(\w+)\}/g, function (all, k) { return k in map ? map[k] : all; });
+}
+// четыре цифры — целый индекс в AT и CH, а в DE — ещё не весь: ждём пятую, если зоны её знают
+function knownPlz(prices, plz) {
+  return plz.length >= 5 || (plz.length === 4 && !prices.zones.some(function (z) {
+    return z.p.some(function (p) { return p.length > 4 && p.indexOf(plz) === 0; });
+  }));
+}
+function pickZone(prices, plz) {
+  var hit = null, size = 0;
+  prices.zones.forEach(function (z) {
+    z.p.forEach(function (p) {
+      if (plz.indexOf(p) === 0 && p.length > size) { hit = z; size = p.length; }
+    });
+  });
+  return hit || prices.rest;
+}
+// выбор гостя живёт до закрытия вкладки и на сервер не уходит (частный режим — просто нет памяти)
+function readStart() {
+  try {
+    var d = JSON.parse(sessionStorage.getItem("sf-lieferung"));
+    return d && typeof d === "object" ? { key: String(d.key || ""), plz: String(d.plz || "").replace(/\D/g, "").slice(0, 5) } : null;
+  } catch (e) { return null; }
+}
+function writeStart(d) { try { sessionStorage.setItem("sf-lieferung", JSON.stringify(d)); } catch (e) {} }

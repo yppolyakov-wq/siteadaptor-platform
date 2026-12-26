@@ -42687,3 +42687,43 @@ msgstr "not available"
 
 msgid "Bitte geben Sie Ihre vollständige Postleitzahl ein, dann sehen Sie den genauen Lieferpreis."
 msgstr "Please enter your full postcode to see the exact delivery price."
+
+msgid "Lieferdienst"
+msgstr "Delivery service"
+
+msgid "Für Lieferdienste: Tomatenrot und Hellblau, kräftige Überschriften, runde Fotos."
+msgstr "For delivery services: tomato red and light blue, bold headings, round photos."
+
+msgid "Postleitzahl → Bereiche → Beliebt → Liefergebiet"
+msgstr "Postcode → Sections → Popular → Delivery area"
+
+msgid "Liefern"
+msgstr "Delivery"
+
+msgid "Selbst abholen"
+msgstr "Pickup"
+
+msgid "Ihre Postleitzahl"
+msgstr "Your postcode"
+
+msgid "Jetzt bestellen"
+msgstr "Order now"
+
+msgid "Hierhin liefern wir"
+msgstr "Where we deliver"
+
+msgid "Zum Abholen bestellen"
+msgstr "Order for collection"
+
+msgid "keiner"
+msgstr "none"
+
+msgid "je nach Ort"
+msgstr "depends on the area"
+
+msgid "Wie möchten Sie Ihr Essen bekommen?"
+msgstr "How would you like to get your food?"
+
+#, python-format
+msgid "%(name)s: in den Warenkorb"
+msgstr "%(name)s: add to cart"

@@ -323,6 +323,12 @@ def zone_prices(method: ShippingMethod) -> dict | None:
     return {"zones": zones, "rest": None if closed else row(None)}
 
 
+def flat_prices(method: ShippingMethod) -> dict:
+    """Курьер без зон в том же виде, что `zone_prices`: одна цена на все индексы."""
+    fee, free, minimum = _terms(method, None)
+    return {"zones": [], "rest": {"fee": fee, "free": free, "min": minimum}}
+
+
 def weight_fee(method: ShippingMethod, weight_g: int) -> int | None:
     """Цена по весу: первая строка, где вес ≤ max_g; тяжелее всех строк — None."""
     tiers = []

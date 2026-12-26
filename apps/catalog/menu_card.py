@@ -262,3 +262,41 @@ def neighbours(product, sort: str = "") -> tuple:
         )
     }
     return found.get(wanted[0]), found.get(wanted[1])
+
+
+def lead_dish(lead: dict, products) -> dict | None:
+    """FB-34.60.6b: блюдо рядом с фото первого экрана. У фото владельца — только то, на которое
+    ведёт его баннер (иначе подпись назвала бы не то, что на снимке); своего фото нет — первое
+    блюдо главной с фотографией."""
+    if lead.get("image"):
+        product = _product_by_path(lead.get("href") or "")
+    else:
+        product = next((p for p in products or () if getattr(p, "primary_image", None)), None)
+    if product is None:
+        return None
+    return _row(_with_prices([product])[0])
+
+
+def _product_by_path(href: str):
+    """Товар по адресу его страницы на этом сайте (uuid или слаг); иначе None."""
+    from urllib.parse import urlsplit
+
+    from django.urls import Resolver404, resolve
+
+    from .models import Product
+
+    if not href.startswith("/") or href.startswith("//"):
+        return None
+    try:
+        found = resolve(urlsplit(href).path)
+    except Resolver404:
+        return None
+    if found.url_name == "storefront-product":
+        where = {"pk": found.kwargs["pk"]}
+    elif found.url_name == "storefront-product-slug":
+        where = {"slug": found.kwargs["pslug"], "category__isnull": True}
+    elif found.url_name == "storefront-product-seo":
+        where = {"slug": found.kwargs["pslug"], "category__slug": found.kwargs["cslug"]}
+    else:
+        return None
+    return Product.objects.filter(is_active=True, **where).first()

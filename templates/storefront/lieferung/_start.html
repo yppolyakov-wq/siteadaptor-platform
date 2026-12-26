@@ -1,0 +1,16 @@
+{% load i18n siteui %}{% comment %}FB-34.60.6b: первый экран «Lieferung» — слева заголовок и карточка «Liefern / Selbst abholen», справа фото
+кругом. Переключатель и индекс появляются со скриптом; без него — цены «ab», кнопка и таблица зон ниже.{% endcomment %}
+{% delivery_start as start %}{% lead_dish lead products_preview as dish %}{% firstof lead.image dish.product.primary_image.url as photo %}
+<section class="lf-start" data-hero-split data-lf-start>
+  <div class="lf-start-in {{ storefront_page_width }} mx-auto px-4{% if photo %} lf-start-two{% endif %}">
+    <div class="min-w-0">
+      <h1 class="lf-title"{% if not lead.from_banner %} data-edit="hero_title"{% endif %}>{{ lead.title|default:request.tenant.name }}</h1>
+      {% if lead.text %}<p class="lf-intro whitespace-pre-line"{% if not lead.from_banner and "hero" not in sample_wrapped %} data-edit="hero_text"{% endif %}>{{ lead.text }}</p>{% endif %}
+      {% if start %}{% include "storefront/lieferung/_wohin.html" %}{% else %}<div class="lf-actions">{% include "storefront/sections/_hero_cta.html" with cta_label=lead.button_label cta_href=lead.href %}</div>{% endif %}
+    </div>
+    {% if photo %}<div class="lf-round-box">
+      <div class="lf-round"><img src="{{ photo }}" alt="" fetchpriority="high"{% if lead.image and not lead.from_banner %} data-sf-media-slot="hero"{% endif %}></div>
+      {% if dish %}{% with p=dish.product %}{% menu_labels_active as show_labels %}<div class="lf-chip"><div class="min-w-0"><p class="lf-chip-name"><a href="{{ p.get_absolute_url }}"{% if dish.lang %} lang="{{ dish.lang }}"{% endif %}>{{ p }}</a></p><p class="lf-muted">{% if p.price_on_request %}{% include "storefront/_price_request.html" %}{% elif storefront_orders_active or site.menu_show_prices != False %}{% if dish.varies %}{% trans "from" %} {% endif %}<b class="lf-price">{{ dish.price|floatformat:2 }} {{ p.currency|cursym }}</b>{% endif %}{% if show_labels and dish.marks %} <span class="lf-marks"><span aria-hidden="true">{{ dish.marks }}</span><span class="sr-only">{% if p.allergen_labels %}{% trans "Allergene" %}: {{ p.allergen_labels|join:", " }}. {% endif %}{% if p.additive_labels %}{% trans "Zusatzstoffe" %}: {{ p.additive_labels|join:", " }}.{% endif %}</span></span>{% endif %}</p></div>{% include "storefront/lieferung/_plus.html" %}</div>{% endwith %}{% endif %}
+    </div>{% endif %}
+  </div>
+</section>

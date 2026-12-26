@@ -3046,6 +3046,115 @@ html:not(.dark) [data-sf-layout="speisekarte"][data-stu-page="home"] { backgroun
 .dark [data-sf-layout="speisekarte"] .sf-card { background-color: var(--sk-paper) !important; }
 .dark [data-sf-layout="speisekarte"] :is(a, button, span, p)[style*="color: var(--accent"]:not([style*="background"]), .dark [data-sf-layout="speisekarte"] a.text-indigo-600 { color: var(--sk-title) !important; }
 
+/* ───────────────────────────────────────────────────────────────────────────
+   FB-34.60.6: устройство «Lieferung» (templates/storefront/lieferung/). Поля — от темы:
+   своя голубая у темы «Lieferdienst», у чужих — светлый оттенок их цвета (пара .dark).
+   ─────────────────────────────────────────────────────────────────────────── */
+[data-sf-layout="lieferung"] {
+  --lf-sky: color-mix(in srgb, var(--accent, #c8291d) 10%, #fff);
+  --lf-paper: #fff;
+  --lf-ink: #23283f;
+  --lf-muted: #565d76;
+  --lf-red: var(--accent-text, #c8291d);
+  --lf-line: rgb(35 40 63 / 0.55);
+  --lf-shadow: 0 20px 50px -20px rgb(35 40 63 / 0.22), 0 2px 8px rgb(35 40 63 / 0.08);
+}
+[data-sf-look="lieferung"] { --lf-sky: #e1edf7; }
+.dark [data-sf-layout="lieferung"] {
+  --lf-sky: #1b2740;
+  --lf-paper: #111827;
+  --lf-ink: #f3f4f6;
+  --lf-muted: #b6bccb;
+  --lf-red: color-mix(in srgb, var(--accent, #c8291d) 45%, #fff);
+  --lf-line: rgb(243 244 246 / 0.55);
+  --lf-shadow: none;
+}
+html:not(.dark) [data-sf-layout="lieferung"][data-stu-page="home"] header[data-sf-section="header"] { background: var(--lf-sky); border-color: transparent; }
+.lf-start { position: relative; left: 50%; width: 100vw; margin: -1.5rem 0 3.5rem -50vw; background: var(--lf-sky); color: var(--lf-ink); overflow: hidden; }
+.lf-start-in { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2rem; padding-top: 1.75rem; padding-bottom: 2.25rem; }
+.lf-title { font-size: clamp(2.5rem, 5.2vw, 4.625rem); line-height: 1.08; letter-spacing: 0; color: var(--lf-red); overflow-wrap: anywhere; hyphens: auto; }
+.lf-intro { margin-top: 1rem; max-width: 34rem; font-size: 1.1875rem; }
+.lf-h2 { font-size: clamp(1.875rem, 3vw, 2.625rem); line-height: 1.1; letter-spacing: 0; margin-bottom: 1.25rem; scroll-margin-top: 7rem; overflow-wrap: anywhere; }
+.lf-card { margin-top: 1.75rem; max-width: 41rem; padding: 1.25rem; border-radius: 26px; background: var(--lf-paper); box-shadow: var(--lf-shadow); }
+.lf-card [hidden] { display: none; }
+.lf-seg { display: flex; gap: .25rem; margin-bottom: 1.25rem; padding: 5px; border-radius: 16px; background: var(--lf-sky); }
+.lf-seg label { position: relative; flex: 1 1 0; min-width: 0; cursor: pointer; }
+.lf-seg input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.lf-seg span { display: flex; align-items: center; justify-content: center; min-height: 48px; padding: .25rem .5rem; border-radius: 12px; text-align: center; font-weight: 550; }
+.lf-seg input:checked + span { background: var(--lf-paper); color: var(--lf-red); font-weight: 700; box-shadow: 0 2px 8px rgb(35 40 63 / 0.12); }
+.lf-seg input:focus-visible + span { outline: 2px solid var(--lf-ink); outline-offset: 2px; }
+.lf-label { display: block; margin-bottom: .375rem; font-weight: 650; }
+.lf-input { width: 100%; min-height: 56px; padding: 0 1.125rem; border: 1.5px solid var(--lf-line); border-radius: 14px; background: var(--lf-paper); color: inherit; font-size: 1.125rem; font-variant-numeric: tabular-nums; }
+.lf-input:focus-visible { outline: 2px solid var(--lf-ink); outline-offset: 2px; }
+.lf-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr)); gap: .75rem 1rem; margin-top: 1.25rem; }
+.lf-facts-wide { grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); }
+.lf-facts dt { font-size: .9375rem; color: var(--lf-muted); hyphens: auto; }
+.lf-facts dd { font-weight: 700; font-variant-numeric: tabular-nums; }
+.lf-note { margin-top: .75rem; }
+.lf-note:empty { display: none; }
+.lf-note-none { padding: .625rem 1rem; border-radius: 12px; background: #fef3c7; color: #78350f; }
+.dark .lf-note-none { background: #451a03; color: #fde68a; }
+.lf-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 54px; padding: .5rem 1.625rem; border-radius: 16px; background: var(--accent, #c8291d); color: var(--accent-ink, #fff); font-weight: 650; text-align: center; }
+.lf-btn:hover, .lf-plus:hover { filter: brightness(0.92); }
+.lf-card .lf-btn { width: 100%; min-height: 60px; margin-top: 1.25rem; font-size: 1.125rem; }
+.lf-btn-ghost { background: var(--lf-paper); color: var(--lf-red); box-shadow: inset 0 0 0 2px currentColor; }
+.lf-actions { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 1.25rem; }
+.lf-link { display: inline-flex; min-height: 24px; align-items: center; font-weight: 650; color: var(--lf-red); text-decoration: underline; text-underline-offset: 5px; overflow-wrap: anywhere; }
+.lf-muted { color: var(--lf-muted); }
+.lf-marks { font-size: .875rem; }
+.lf-price { color: var(--lf-ink); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.lf-plus { display: flex; flex: none; align-items: center; justify-content: center; width: 48px; height: 48px; border-radius: 16px; background: var(--accent, #c8291d); color: var(--accent-ink, #fff); }
+.lf-round-box { position: relative; min-height: 320px; margin-bottom: -4.5rem; }
+.lf-round { width: min(100%, 24rem); margin: 0 -1.5rem 0 auto; aspect-ratio: 1; border-radius: 50%; overflow: hidden; background: var(--lf-paper); }
+.lf-round img { width: 100%; height: 100%; object-fit: cover; }
+.lf-chip { position: absolute; left: 0; bottom: 6rem; display: flex; align-items: center; gap: 1.25rem; max-width: 100%; padding: .875rem .875rem .875rem 1.25rem; border-radius: 22px; background: var(--lf-paper); box-shadow: var(--lf-shadow); }
+.lf-chip-name { font-size: 1.1875rem; font-weight: 700; line-height: 1.3; }
+.lf-chip-name a:hover { text-decoration: underline; }
+.lf-where { display: grid; grid-template-columns: minmax(0, 1fr); gap: 3rem 4rem; margin-bottom: clamp(3.5rem, 6vw, 6rem); }
+.lf-courier { margin-bottom: 1rem; }
+.lf-zones { display: grid; gap: .625rem; margin-bottom: .75rem; }
+.lf-zone { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem 1rem; align-items: center; padding: 1rem 1.25rem; border-radius: 18px; background: var(--lf-sky); font-variant-numeric: tabular-nums; }
+.lf-zone-name { grid-column: 1 / -1; font-weight: 700; overflow-wrap: anywhere; }
+.lf-under { display: block; font-size: .9375rem; hyphens: auto; }
+.lf-hours { margin-top: .75rem; font-variant-numeric: tabular-nums; }
+.lf-hours li { padding: .25rem 0; }
+.lf-contacts { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; margin-top: .75rem; }
+.lf-open:empty { display: none; }
+[data-sf-layout="lieferung"][data-stu-page="home"] main section[data-reveal] { margin-bottom: clamp(3.5rem, 6vw, 6rem); }
+[data-sf-layout="lieferung"][data-stu-page="home"] main section h2:not(.lf-h2) { font-size: clamp(1.875rem, 3vw, 2.625rem); line-height: 1.1; letter-spacing: 0; }
+/* шрифт темы бывает одной толщины: жирность — темы, а не утилиты; названия блюд — обычным шрифтом */
+[data-sf-layout="lieferung"] :is(h1, h2) { font-weight: var(--fw-head, 700); }
+[data-sf-layout="lieferung"] main h3 { font-family: var(--font-body, inherit); font-weight: 700; letter-spacing: 0; }
+/* разделы — круглые фото с подписью, без рамки карточки */
+[data-sf-layout="lieferung"] [data-grid="categories"] .sf-card { background: none !important; border-color: transparent !important; box-shadow: none !important; border-radius: 22px; overflow: visible; }
+[data-sf-layout="lieferung"] [data-grid="categories"] [data-sf-media-box] { width: min(100%, 11rem); height: auto !important; aspect-ratio: 1 !important; margin: 0 auto; border-radius: 50%; overflow: hidden; }
+[data-sf-layout="lieferung"] [data-grid="categories"] .sf-card .font-medium { font-weight: 700; font-size: 1.0625rem; }
+[data-sf-layout="lieferung"] [data-grid="categories"] a.sf-card:hover .font-medium { text-decoration: underline; text-underline-offset: 4px; }
+@media (min-width: 640px) {
+  .lf-card { padding: 1.75rem; }
+  .lf-zone { grid-template-columns: 1.5fr 1fr 1fr; padding: 1.125rem 1.5rem; }
+  .lf-zone-time { grid-template-columns: 1.5fr 1fr 1fr 1fr; }
+  .lf-zone-name { grid-column: auto; }
+}
+@media (max-width: 639px) {
+  [data-sf-layout="lieferung"][data-stu-page="home"] [data-grid="categories"] { display: flex !important; gap: .75rem; overflow-x: auto; margin-inline: -1rem; padding-inline: 1rem; scrollbar-width: none; }
+  [data-sf-layout="lieferung"][data-stu-page="home"] [data-grid="categories"] > * { flex: 0 0 8.25rem; }
+  [data-sf-layout="lieferung"][data-stu-page="home"] [data-grid="categories"] .p-3 { padding-inline: 0; }
+  [data-sf-layout="lieferung"][data-stu-page="home"] [data-grid-key="categories"] { display: none; }
+}
+@media (min-width: 768px) { .lf-start { margin-top: -2.5rem; } }
+@media (min-width: 1024px) {
+  .lf-start-two { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3.5rem; align-items: center; }
+  .lf-start-in { padding-top: 2rem; padding-bottom: 4rem; }
+  .lf-round-box { min-height: 0; margin-bottom: 0; padding-left: 2.5rem; }
+  .lf-round { width: min(100%, 40rem); margin: 0 0 0 auto; }
+  .lf-chip { bottom: .75rem; }
+  .lf-where-two { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); }
+  .lf-map { grid-column: 1 / -1; }
+}
+[class^="lf-"] a:focus-visible, .lf-btn:focus-visible, .lf-link:focus-visible, .lf-plus:focus-visible { outline: 2px solid var(--lf-ink); outline-offset: 2px; }
+@media (forced-colors: active) { .lf-seg input:checked + span { outline: 2px solid CanvasText; outline-offset: -2px; } .lf-btn, .lf-plus { border: 1px solid ButtonText; } }
+
 /* M21.10: разметка страниц сайта и правовых текстов (редактор «Seiten»). Только классы
    белого списка richtext.PAGE_CLASS_SOURCE; без position/vw — пользовательский HTML не
    выходит за свою колонку. На узком экране фото не обтекается (float снят). */

@@ -97,10 +97,7 @@ Sperrgut) — честный текст, а не обещание самовыв
     (function () {
       // FB-34.60.6: курьер с зонами — сбор по индексу, самый длинный совпавший префикс (как
       // `orders.shipping._zone`). До индекса — «ab» и самая низкая цена. Индекс никуда не уходит.
-      function euro(c) { return (c / 100).toFixed(2).replace(".", ",") + "\u00a0€"; }
-      function fill(text, map) {
-        return text.replace(/\{(\w+)\}/g, function (all, k) { return k in map ? map[k] : all; });
-      }
+      {% include "storefront/_zone_pick.html" %}
       var zoneSay = null;
       function syncZone(o) {
         var field = document.getElementById("ff-plz");
@@ -114,17 +111,7 @@ Sperrgut) — честный текст, а не обещание самовыв
           var plz = ((field && field.value) || "").replace(/\D/g, "");
           var prices = JSON.parse(box.dataset.zones);
           var note = box.querySelector("[data-zone-note]"), text = note.dataset.ask;
-          var hit = null, size = 0;
-          // четыре цифры — целый индекс в AT и CH, а в DE — ещё не весь: ждём пятую, если зоны её знают
-          var known = plz.length >= 5 || (plz.length === 4 && !prices.zones.some(function (z) {
-            return z.p.some(function (p) { return p.length > 4 && p.indexOf(plz) === 0; });
-          }));
-          prices.zones.forEach(function (z) {
-            z.p.forEach(function (p) {
-              if (plz.indexOf(p) === 0 && p.length > size) { hit = z; size = p.length; }
-            });
-          });
-          hit = hit || prices.rest;
+          var known = knownPlz(prices, plz), hit = pickZone(prices, plz);
           var goods = +box.dataset.goods || 0;
           var free = !!hit && (!hit.fee || (goods && hit.free && goods >= hit.free));
           // сервер сверит: дороже показанного не спишет, без точной цены не продаст
@@ -221,11 +208,28 @@ Sperrgut) — честный текст, а не обещание самовыв
         });
         ["input", "change"].forEach(function (type) {
           document.addEventListener(type, function (e) {
-            if (e.target && e.target.id === "ff-plz") sync();
+            if (e.target && e.target.id === "ff-plz") { keepStart(); sync(); }
           });
+        });
+        document.addEventListener("change", function (e) {
+          if (e.target && e.target.name === "fulfillment") keepStart();
         });
         window.addEventListener("pageshow", sync);
       }
+      // FB-34.60.6b: способ и индекс, выбранные на главной («Lieferung»); другие сайты их не пишут.
+      // Правка в корзине обновляет выбор: после отказа сервера страница вернёт то же
+      function keepStart() {
+        var start = readStart(), o = document.querySelector("[data-ship-option]:checked"), f = document.getElementById("ff-plz");
+        if (start) writeStart({ key: o ? o.value : start.key, plz: f ? f.value : start.plz });
+      }
+      (function () {
+        var start = readStart(), f = document.getElementById("ff-plz");
+        if (!start) return;
+        document.querySelectorAll("input[type=radio][data-ship-option]").forEach(function (o) {
+          if (o.value === start.key) o.checked = true;
+        });
+        if (f && !f.value) f.value = start.plz;
+      })();
       sync();
       // блоки самовывоза (#pickup-select, #pickup-slot) стоят в корзине НИЖЕ партиала —
       // при первом проходе их ещё нет в DOM (ревью SHP-2)

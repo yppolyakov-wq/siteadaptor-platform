@@ -42834,3 +42834,43 @@ msgstr "mümkün değil"
 
 msgid "Bitte geben Sie Ihre vollständige Postleitzahl ein, dann sehen Sie den genauen Lieferpreis."
 msgstr "Kesin teslimat ücretini görmek için lütfen posta kodunuzu eksiksiz girin."
+
+msgid "Lieferdienst"
+msgstr "Teslimat servisi"
+
+msgid "Für Lieferdienste: Tomatenrot und Hellblau, kräftige Überschriften, runde Fotos."
+msgstr "Teslimat servisleri için: domates kırmızısı ve açık mavi, güçlü başlıklar, yuvarlak fotoğraflar."
+
+msgid "Postleitzahl → Bereiche → Beliebt → Liefergebiet"
+msgstr "Posta kodu → Bölümler → Popüler → Teslimat bölgesi"
+
+msgid "Liefern"
+msgstr "Teslimat"
+
+msgid "Selbst abholen"
+msgstr "Gel-al"
+
+msgid "Ihre Postleitzahl"
+msgstr "Posta kodunuz"
+
+msgid "Jetzt bestellen"
+msgstr "Şimdi sipariş ver"
+
+msgid "Hierhin liefern wir"
+msgstr "Teslimat bölgelerimiz"
+
+msgid "Zum Abholen bestellen"
+msgstr "Gel-al siparişi ver"
+
+msgid "keiner"
+msgstr "yok"
+
+msgid "je nach Ort"
+msgstr "bölgeye göre"
+
+msgid "Wie möchten Sie Ihr Essen bekommen?"
+msgstr "Yemeğinizi nasıl almak istersiniz?"
+
+#, python-format
+msgid "%(name)s: in den Warenkorb"
+msgstr "%(name)s: sepete ekle"

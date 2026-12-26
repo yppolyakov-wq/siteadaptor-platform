@@ -1,0 +1,82 @@
+{% load i18n %}{% comment %}FB-34.60.6b: карточка «Liefern / Selbst abholen». Вход: start (`orders/delivery_start.py`). У полей нет имён, которые
+читает сервер: индекс остаётся в браузере (`_zone_pick.html`), корзина берёт его оттуда.{% endcomment %}
+{% url 'storefront-products' as menu_url %}{% with first=start.first %}
+<form method="get" action="{{ menu_url }}" class="lf-card" data-lf-card data-couriers="{{ start.couriers_json }}" data-pickup="{{ start.pickup.key }}">
+  {% if first and start.pickup %}<fieldset class="lf-seg" data-lf-js hidden disabled>
+    <legend class="sr-only">{% trans "Wie möchten Sie Ihr Essen bekommen?" %}</legend>
+    <label><input type="radio" name="weg" value="courier" checked><span>{% trans "Liefern" %}</span></label>
+    <label><input type="radio" name="weg" value="pickup"><span>{% trans "Selbst abholen" %}</span></label>
+  </fieldset>{% endif %}
+  {% if first %}<div data-lf-panel="courier">
+    <div data-lf-js hidden><label class="lf-label" for="lf-plz">{% trans "Ihre Postleitzahl" %}</label>
+    <input id="lf-plz" class="lf-input" type="text" inputmode="numeric" maxlength="10" autocomplete="postal-code" aria-describedby="lf-note"></div>
+    <div role="status" aria-atomic="true" data-lf-status>
+      <dl class="lf-facts">
+        <div data-lf-time-row{% if not first.time %} hidden{% endif %}><dt>{% trans "Lieferzeit" %}</dt><dd data-lf-time>{{ first.time }}</dd></div>
+        <div><dt>{% trans "Mindestbestellwert" %}</dt><dd data-lf-min>{% if first.min.varies %}{% if first.min.text %}{% trans "ab" %} {{ first.min.text }}{% else %}{% trans "je nach Ort" %}{% endif %}{% else %}{% firstof first.min.text _("keiner") %}{% endif %}</dd></div>
+        <div><dt>{% trans "Lieferung" %}</dt><dd data-lf-fee>{% if first.fee.varies %}{% if first.fee.text %}{% trans "ab" %} {{ first.fee.text }}{% else %}{% trans "je nach Ort" %}{% endif %}{% else %}{% firstof first.fee.text _("kostenlos") %}{% endif %}</dd></div>
+      </dl>
+      <p class="lf-note" id="lf-note" data-lf-note data-none="{% trans "Nach {plz} liefern wir leider nicht." %}" data-more="{% trans "Ab {free} kostenlos." %}" data-free="{% trans "kostenlos" %}" data-no-min="{% trans "keiner" %}"></p>
+    </div>
+  </div>{% endif %}
+  {% if start.pickup %}<div data-lf-panel="pickup"{% if first %} hidden{% endif %}>
+    {% if not first %}<p class="lf-label">{% trans "Selbst abholen" %}</p>{% endif %}
+    <dl class="lf-facts lf-facts-wide">
+      {% with place=start.pickup.locations.0 %}{% firstof place.address place.name request.tenant.address as where %}{% if where %}<div><dt>{% trans "Abholort" %}</dt><dd class="whitespace-pre-line">{{ where }}</dd></div>{% endif %}{% endwith %}
+      {% if start.pickup.min_cents %}<div><dt>{% trans "Mindestbestellwert" %}</dt><dd>{{ start.pickup.min_text }}</dd></div>{% endif %}
+      {% if start.pickup.fee_cents %}<div><dt>{% trans "Preis" %}</dt><dd>{{ start.pickup.fee_text }} €</dd></div>{% endif %}
+    </dl>
+  </div>{% endif %}
+  <button type="submit" class="lf-btn">{% trans "Jetzt bestellen" %}</button>
+</form>{% endwith %}
+<script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
+(function () {
+  {% include "storefront/_zone_pick.html" %}
+  var form = document.querySelector("[data-lf-card]"), couriers = JSON.parse(form.dataset.couriers);
+  var plz = document.getElementById("lf-plz"), note = form.querySelector("[data-lf-note]");
+  var part = function (name) { return form.querySelector("[data-lf-" + name + "]"); };
+  // до индекса — то, что написал сервер
+  var open = {}; ["time", "min", "fee"].forEach(function (k) { if (part(k)) open[k] = part(k).textContent; });
+  function way() { var r = form.querySelector("input[name=weg]:checked"); return r ? r.value : couriers.length ? "courier" : "pickup"; }
+  function put(el, text) { if (el && el.textContent !== text) el.textContent = text; }
+  function digits() { return plz ? plz.value.replace(/\D/g, "").slice(0, 5) : ""; }
+  // первый по порядку владельца курьер, который туда возит
+  function find(code) {
+    var out = { known: false, hit: null, courier: couriers[0] };
+    for (var i = 0; i < couriers.length && !out.hit; i++) {
+      if (!knownPlz(couriers[i].prices, code)) continue;
+      out.known = true;
+      var hit = pickZone(couriers[i].prices, code);
+      if (hit) { out.hit = hit; out.courier = couriers[i]; }
+    }
+    return out;
+  }
+  function show() {
+    var by = way();
+    form.querySelectorAll("[data-lf-panel]").forEach(function (p) { p.hidden = p.dataset.lfPanel !== by; });
+    if (!plz) return;
+    var code = digits(), f = find(code), none = f.known && !f.hit, hit = f.hit;
+    put(part("time"), hit ? f.courier.time : open.time);
+    part("time-row").hidden = !part("time").textContent;
+    put(part("min"), hit ? (hit.min ? euro(hit.min) : note.dataset.noMin) : none ? "–" : open.min);
+    put(part("fee"), hit ? (hit.fee ? euro(hit.fee) : note.dataset.free) : none ? "–" : open.fee);
+    put(note, none ? fill(note.dataset.none, { plz: code }) : hit && hit.fee && hit.free ? fill(note.dataset.more, { free: euro(hit.free) }) : "");
+    note.classList.toggle("lf-note-none", none);
+    if (none) plz.setAttribute("aria-invalid", "true"); else plz.removeAttribute("aria-invalid");
+  }
+  function keep() { writeStart({ key: way() === "pickup" ? form.dataset.pickup : (find(digits()).courier || {}).key || "", plz: digits() }); }
+  function restore() {
+    var start = readStart();
+    if (start) {
+      form.querySelectorAll("input[name=weg]").forEach(function (r) { r.checked = (r.value === "pickup") === (start.key === form.dataset.pickup); });
+      if (plz) plz.value = start.plz;
+    }
+    show();
+  }
+  form.querySelectorAll("[data-lf-js]").forEach(function (el) { el.hidden = false; el.disabled = false; });
+  form.addEventListener("input", function () { show(); keep(); });
+  form.addEventListener("submit", function (e) { e.preventDefault(); keep(); location.assign(form.action); });
+  window.addEventListener("pageshow", restore);
+  restore();
+})();
+</script>

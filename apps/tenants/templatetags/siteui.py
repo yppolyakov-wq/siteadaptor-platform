@@ -1824,6 +1824,30 @@ def _closed_today(request) -> bool:
     return openinghours.open_on(hours, timezone.localdate()) is False
 
 
+@register.simple_tag(takes_context=True)
+def delivery_start(context):
+    """FB-34.60.6b: «liefern oder abholen» для первого экрана и зон (`orders/delivery_start.py`);
+    None — заказов на сайте нет или нечем получить."""
+    request = context.get("request")
+    if request is None or not context.get("storefront_orders_enabled"):
+        return None
+    memo = getattr(request, "_delivery_start", None)
+    if memo is None:
+        from apps.orders import delivery_start as start
+
+        memo = (_menu_part(lambda: start.for_home(request.tenant)),)
+        request._delivery_start = memo
+    return memo[0]
+
+
+@register.simple_tag
+def lead_dish(lead, products):
+    """FB-34.60.6b: блюдо у фото первого экрана (`menu_card.lead_dish`)."""
+    from apps.catalog import menu_card
+
+    return _menu_part(lambda: menu_card.lead_dish(lead, products))
+
+
 @register.simple_tag
 def menu_excerpt(groups):
     """FB-34.20.3: выдержка карты для главной (`menu_card.excerpt`)."""

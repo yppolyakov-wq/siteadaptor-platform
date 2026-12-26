@@ -1,0 +1,42 @@
+{% load i18n siteui %}{% comment %}FB-34.60.6b: «Hierhin liefern wir» и «Selbst abholen» — секция контактов устройства «Lieferung». Условия зон — те же,
+что в корзине (`orders/delivery_start.py`); без заказов остаются адрес, часы и карта.{% endcomment %}
+{% delivery_start as start %}{% with t=request.tenant %}
+{% if start or t.address or t.opening_hours or t.public_phone or t.public_email or t.open_status or t.latitude %}
+<section data-reveal class="lf-where{% if start.couriers %} lf-where-two{% endif %}">
+  {% if start.couriers %}<div class="min-w-0">
+    <h2 class="lf-h2" id="liefergebiet">{% trans "Hierhin liefern wir" %}</h2>
+    {% for c in start.couriers %}<div class="lf-courier">
+      {% if start.couriers|length > 1 %}<h3 class="lf-label">{{ c.label }}</h3>{% endif %}
+      <ul role="list" class="lf-zones">{% for z in c.rows %}<li class="lf-zone{% if c.time %} lf-zone-time{% endif %}">
+        <span class="lf-zone-name">{% if z.plz %}{% trans "PLZ" %} {{ z.plz }}{% elif c.zoned %}{% trans "Übrige Orte" %}{% else %}{% firstof c.area _("Lieferung") %}{% endif %}</span>
+        {% if c.time %}<span><span class="sr-only">{% trans "Lieferzeit" %}: </span>{{ c.time }}</span>{% endif %}
+        <span><b>{% if z.min %}{{ z.min }} €{% else %}{% trans "keiner" %}{% endif %}</b><span class="lf-muted lf-under">{% trans "Mindestbestellwert" %}</span></span>
+        <span><b>{% if z.fee %}{{ z.fee }} €{% else %}{% trans "kostenlos" %}{% endif %}</b><span class="lf-muted lf-under">{% trans "Lieferung" %}{% if z.free %}, {% blocktrans with eur=z.free %}kostenlos ab {{ eur }} €{% endblocktrans %}{% endif %}</span></span>
+      </li>{% endfor %}</ul>
+      {% if c.closed %}<p class="lf-muted">{% trans "Nur in diese Gebiete." %}</p>{% endif %}
+      {% if c.zoned and c.area %}<p class="lf-muted">{{ c.area }}</p>{% endif %}
+    </div>{% endfor %}
+    <p><a href="{% url 'storefront-shipping' %}" class="lf-link">{% trans "Versandkosten" %}</a></p>
+  </div>{% endif %}
+  <div class="min-w-0">
+    <h2 class="lf-h2">{% if start.pickup %}{% trans "Selbst abholen" %}{% else %}{% trans "So finden Sie uns" %}{% endif %}</h2>
+    <p class="lf-open">{% with st=t.open_status %}{% include "storefront/_open_badge.html" %}{% endwith %}</p>
+    {% if start.pickup.locations %}<ul role="list">{% for p in start.pickup.locations %}<li>{{ p.name }}{% if p.address %}, {{ p.address }}{% endif %}</li>{% endfor %}</ul>{% elif t.address %}<p class="whitespace-pre-line">{{ t.address }}</p>{% endif %}
+    {% with week=t.opening_hours_week %}{% if week %}<ul role="list" class="lf-hours" aria-label="{% trans "Opening hours" %}">{% for line in week %}<li>{{ line }}</li>{% endfor %}</ul>{% elif t.opening_hours %}<p class="lf-hours whitespace-pre-line">{{ t.opening_hours_localized }}</p>{% endif %}{% endwith %}
+    <ul role="list" class="lf-contacts">
+      {% if t.public_phone %}<li><a href="tel:{{ t.public_phone }}" class="lf-link">{{ t.public_phone }}</a></li>{% endif %}
+      {% if t.public_email %}<li><a href="mailto:{{ t.public_email }}" class="lf-link">{{ t.public_email }}</a></li>{% endif %}
+      {% if storefront_inbox_enabled %}<li><a href="{% url 'storefront-message' %}?kind=callback&amp;label={% filter urlencode %}{% trans 'Callback request' %}{% endfilter %}" class="lf-link">{% trans "Request a callback" %}</a></li>{% endif %}
+    </ul>
+    <p class="lf-actions">{% if start.pickup %}<a href="{% url 'storefront-products' %}" class="lf-btn" data-lf-pickup="{{ start.pickup.key }}">{% trans "Zum Abholen bestellen" %}</a>{% endif %}{% if t.map_url %}<a href="{{ t.map_url }}" rel="noopener" class="lf-btn lf-btn-ghost">{% trans "Route planen" %}</a>{% endif %}</p>
+  </div>
+  {% if t.latitude and t.longitude and section_row.style != "compact" %}<div class="lf-map">{% include "storefront/sections/_contact_map.html" %}</div>{% endif %}
+</section>
+{% if start.pickup %}<script{% if request.csp_nonce %} nonce="{{ request.csp_nonce }}"{% endif %}>
+(function () {
+  {% include "storefront/_zone_pick.html" %}
+  var link = document.querySelector("[data-lf-pickup]");
+  if (link) link.addEventListener("click", function () { writeStart({ key: link.dataset.lfPickup, plz: (readStart() || {}).plz || "" }); });
+})();
+</script>{% endif %}
+{% endif %}{% endwith %}

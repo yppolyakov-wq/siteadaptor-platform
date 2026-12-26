@@ -42774,3 +42774,43 @@ msgstr "nicht möglich"
 
 msgid "Bitte geben Sie Ihre vollständige Postleitzahl ein, dann sehen Sie den genauen Lieferpreis."
 msgstr "Bitte geben Sie Ihre vollständige Postleitzahl ein, dann sehen Sie den genauen Lieferpreis."
+
+msgid "Lieferdienst"
+msgstr "Lieferdienst"
+
+msgid "Für Lieferdienste: Tomatenrot und Hellblau, kräftige Überschriften, runde Fotos."
+msgstr "Für Lieferdienste: Tomatenrot und Hellblau, kräftige Überschriften, runde Fotos."
+
+msgid "Postleitzahl → Bereiche → Beliebt → Liefergebiet"
+msgstr "Postleitzahl → Bereiche → Beliebt → Liefergebiet"
+
+msgid "Liefern"
+msgstr "Liefern"
+
+msgid "Selbst abholen"
+msgstr "Selbst abholen"
+
+msgid "Ihre Postleitzahl"
+msgstr "Ihre Postleitzahl"
+
+msgid "Jetzt bestellen"
+msgstr "Jetzt bestellen"
+
+msgid "Hierhin liefern wir"
+msgstr "Hierhin liefern wir"
+
+msgid "Zum Abholen bestellen"
+msgstr "Zum Abholen bestellen"
+
+msgid "keiner"
+msgstr "keiner"
+
+msgid "je nach Ort"
+msgstr "je nach Ort"
+
+msgid "Wie möchten Sie Ihr Essen bekommen?"
+msgstr "Wie möchten Sie Ihr Essen bekommen?"
+
+#, python-format
+msgid "%(name)s: in den Warenkorb"
+msgstr "%(name)s: in den Warenkorb"

@@ -101,7 +101,7 @@ def test_every_archetype_sees_exactly_one_fokus():
         keys = [b["key"] for b in sitetemplates.bundles_for(bt)]
         assert keys[0].startswith("fokus"), (bt, keys)  # рекомендованная — первая
         assert set(DEAL_BUNDLES) <= set(keys), (bt, keys)
-        own = {"bakery": ["theke"], "restaurant": ["speisekarte"]}.get(bt, [])  # FB-34
+        own = {"bakery": ["theke"], "restaurant": ["speisekarte", "lieferung"]}.get(bt, [])  # FB-34
         assert [k for k in keys if k in own] == own, (bt, keys)
         assert len(keys) == 1 + len(own) + len(DEAL_BUNDLES), (bt, keys)
 
