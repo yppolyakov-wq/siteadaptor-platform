@@ -42967,6 +42967,38 @@ msgstr "Для майстерні й невеликої марки: мало р�
 msgid "Versprechen → wenige Stücke → Werkstatt → Stimme"
 msgstr "Обіцянка → трохи речей → майстерня → відгук"
 
+msgid "Alles bis"
+msgstr "Усе до"
+
+msgid "Fund der Woche"
+msgstr "Знахідка тижня"
+
+msgid "Fund der Woche → nach Preis → Neues → letzte Stücke"
+msgstr "Знахідка тижня → за ціною → новинки → останні штуки"
+
+#, python-format
+msgid "Fund der Woche, bis %(d)s"
+msgstr "Знахідка тижня, до %(d)s"
+
+msgid "Für Restposten und Schnäppchen: Einstieg nach Preis, runde Formen, Bonbonfarben."
+msgstr "Для залишків і вигідних знахідок: вхід за ціною, круглі форми, цукеркові кольори."
+
+msgid "Größe wählen"
+msgstr "Обрати розмір"
+
+msgid "Nach Preis"
+msgstr "За ціною"
+
+msgid "Nur noch ein paar"
+msgstr "Залишилось трохи"
+
+msgid "Outlet"
+msgstr "Аутлет"
+
+#, python-format
+msgid "Sie sparen %(eur)s %(c)s"
+msgstr "Ви заощаджуєте %(eur)s %(c)s"
+
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"
 msgstr "fb33-stack-anchor-s34"
@@ -43078,35 +43110,3 @@ msgstr "Імпорт перервався. Частину рядків, можл
 #. FB-33 стопка 34 — 34g, файл импорта не читается
 msgid "Die Datei lässt sich nicht lesen. Bitte speichern Sie sie in Excel als „CSV UTF-8“ oder als .xlsx und laden Sie sie erneut hoch."
 msgstr "Файл не вдається прочитати. Збережіть його в Excel як «CSV UTF-8» або .xlsx і завантажте ще раз."
-
-msgid "Alles bis"
-msgstr "Усе до"
-
-msgid "Fund der Woche"
-msgstr "Знахідка тижня"
-
-msgid "Fund der Woche → nach Preis → Neues → letzte Stücke"
-msgstr "Знахідка тижня → за ціною → новинки → останні штуки"
-
-#, python-format
-msgid "Fund der Woche, bis %(d)s"
-msgstr "Знахідка тижня, до %(d)s"
-
-msgid "Für Restposten und Schnäppchen: Einstieg nach Preis, runde Formen, Bonbonfarben."
-msgstr "Для залишків і вигідних знахідок: вхід за ціною, круглі форми, цукеркові кольори."
-
-msgid "Größe wählen"
-msgstr "Обрати розмір"
-
-msgid "Nach Preis"
-msgstr "За ціною"
-
-msgid "Nur noch ein paar"
-msgstr "Залишилось трохи"
-
-msgid "Outlet"
-msgstr "Аутлет"
-
-#, python-format
-msgid "Sie sparen %(eur)s %(c)s"
-msgstr "Ви заощаджуєте %(eur)s %(c)s"

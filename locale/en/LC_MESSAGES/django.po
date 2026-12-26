@@ -42544,6 +42544,38 @@ msgstr "For a workshop or small brand: few pieces, big words, plenty of craft."
 msgid "Versprechen → wenige Stücke → Werkstatt → Stimme"
 msgstr "Promise → a few pieces → workshop → a voice"
 
+msgid "Alles bis"
+msgstr "Everything up to"
+
+msgid "Fund der Woche"
+msgstr "Find of the week"
+
+msgid "Fund der Woche → nach Preis → Neues → letzte Stücke"
+msgstr "Find of the week → by price → new → last pieces"
+
+#, python-format
+msgid "Fund der Woche, bis %(d)s"
+msgstr "Find of the week, until %(d)s"
+
+msgid "Für Restposten und Schnäppchen: Einstieg nach Preis, runde Formen, Bonbonfarben."
+msgstr "For clearance stock and bargains: start by price, round shapes, candy colours."
+
+msgid "Größe wählen"
+msgstr "Choose a size"
+
+msgid "Nach Preis"
+msgstr "By price"
+
+msgid "Nur noch ein paar"
+msgstr "Only a few left"
+
+msgid "Outlet"
+msgstr "Outlet"
+
+#, python-format
+msgid "Sie sparen %(eur)s %(c)s"
+msgstr "You save %(eur)s %(c)s"
+
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"
 msgstr "fb33-stack-anchor-s34"
@@ -42651,35 +42683,3 @@ msgstr "The import was interrupted. Some of the rows may already be saved. Pleas
 #. FB-33 стопка 34 — 34g, файл импорта не читается
 msgid "Die Datei lässt sich nicht lesen. Bitte speichern Sie sie in Excel als „CSV UTF-8“ oder als .xlsx und laden Sie sie erneut hoch."
 msgstr "The file cannot be read. Please save it in Excel as “CSV UTF-8” or as .xlsx and upload it again."
-
-msgid "Alles bis"
-msgstr "Everything up to"
-
-msgid "Fund der Woche"
-msgstr "Find of the week"
-
-msgid "Fund der Woche → nach Preis → Neues → letzte Stücke"
-msgstr "Find of the week → by price → new → last pieces"
-
-#, python-format
-msgid "Fund der Woche, bis %(d)s"
-msgstr "Find of the week, until %(d)s"
-
-msgid "Für Restposten und Schnäppchen: Einstieg nach Preis, runde Formen, Bonbonfarben."
-msgstr "For clearance stock and bargains: start by price, round shapes, candy colours."
-
-msgid "Größe wählen"
-msgstr "Choose a size"
-
-msgid "Nach Preis"
-msgstr "By price"
-
-msgid "Nur noch ein paar"
-msgstr "Only a few left"
-
-msgid "Outlet"
-msgstr "Outlet"
-
-#, python-format
-msgid "Sie sparen %(eur)s %(c)s"
-msgstr "You save %(eur)s %(c)s"

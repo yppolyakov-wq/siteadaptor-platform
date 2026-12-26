@@ -42691,6 +42691,38 @@ msgstr "Atölye ve küçük marka için: az parça, büyük sözler, bol el iş�
 msgid "Versprechen → wenige Stücke → Werkstatt → Stimme"
 msgstr "Söz → az parça → atölye → bir ses"
 
+msgid "Alles bis"
+msgstr "Tümü en çok"
+
+msgid "Fund der Woche"
+msgstr "Haftanın fırsatı"
+
+msgid "Fund der Woche → nach Preis → Neues → letzte Stücke"
+msgstr "Haftanın fırsatı → fiyata göre → yeniler → son parçalar"
+
+#, python-format
+msgid "Fund der Woche, bis %(d)s"
+msgstr "Haftanın fırsatı, son gün %(d)s"
+
+msgid "Für Restposten und Schnäppchen: Einstieg nach Preis, runde Formen, Bonbonfarben."
+msgstr "Seri sonu ve fırsatlar için: fiyata göre giriş, yuvarlak hatlar, şeker renkleri."
+
+msgid "Größe wählen"
+msgstr "Beden seçin"
+
+msgid "Nach Preis"
+msgstr "Fiyata göre"
+
+msgid "Nur noch ein paar"
+msgstr "Son birkaç adet"
+
+msgid "Outlet"
+msgstr "Outlet"
+
+#, python-format
+msgid "Sie sparen %(eur)s %(c)s"
+msgstr "%(eur)s %(c)s tasarruf ediyorsunuz"
+
 #. FB-33 стопка 34 — граница стопки (в интерфейс не выводится)
 msgid "fb33-stack-anchor-s34"
 msgstr "fb33-stack-anchor-s34"
@@ -42798,35 +42830,3 @@ msgstr "İçe aktarma yarıda kesildi. Satırların bir kısmı kaydedilmiş ola
 #. FB-33 стопка 34 — 34g, файл импорта не читается
 msgid "Die Datei lässt sich nicht lesen. Bitte speichern Sie sie in Excel als „CSV UTF-8“ oder als .xlsx und laden Sie sie erneut hoch."
 msgstr "Dosya okunamıyor. Lütfen Excel'de “CSV UTF-8” veya .xlsx olarak kaydedip yeniden yükleyin."
-
-msgid "Alles bis"
-msgstr "Tümü en çok"
-
-msgid "Fund der Woche"
-msgstr "Haftanın fırsatı"
-
-msgid "Fund der Woche → nach Preis → Neues → letzte Stücke"
-msgstr "Haftanın fırsatı → fiyata göre → yeniler → son parçalar"
-
-#, python-format
-msgid "Fund der Woche, bis %(d)s"
-msgstr "Haftanın fırsatı, son gün %(d)s"
-
-msgid "Für Restposten und Schnäppchen: Einstieg nach Preis, runde Formen, Bonbonfarben."
-msgstr "Seri sonu ve fırsatlar için: fiyata göre giriş, yuvarlak hatlar, şeker renkleri."
-
-msgid "Größe wählen"
-msgstr "Beden seçin"
-
-msgid "Nach Preis"
-msgstr "Fiyata göre"
-
-msgid "Nur noch ein paar"
-msgstr "Son birkaç adet"
-
-msgid "Outlet"
-msgstr "Outlet"
-
-#, python-format
-msgid "Sie sparen %(eur)s %(c)s"
-msgstr "%(eur)s %(c)s tasarruf ediyorsunuz"
