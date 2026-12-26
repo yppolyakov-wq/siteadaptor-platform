@@ -30,7 +30,13 @@ _COUNTS = {
 }
 
 
-_PROMO_TYPES = (Promotion.RESERVATION, Promotion.DISCOUNT)
+_PROMO_TYPES = {
+    "": Promotion.RESERVATION,
+    "reservation": Promotion.RESERVATION,
+    "discount": Promotion.DISCOUNT,
+    "reservierung": Promotion.RESERVATION,  # так вид назван в немецком кабинете
+    "rabatt": Promotion.DISCOUNT,
+}
 
 
 class PromotionProcessor(BaseProcessor):
@@ -48,7 +54,7 @@ class PromotionProcessor(BaseProcessor):
             errors.append(f"discount_percent must be between 0 and {MAX_DISCOUNT_PERCENT}")
         errors += amount_errors(data, "price_override", "compare_at_price")
         errors += moment_errors(data, "starts_at", "ends_at") + flag_errors(data, "auto_confirm")
-        if cell_text(data.get("promo_type")).lower() not in ("", *_PROMO_TYPES):
+        if cell_text(data.get("promo_type")).lower() not in _PROMO_TYPES:
             errors.append("promo_type must be reservation or discount")
         # 34g: опечатка в артикуле отвязывала товар от акции
         sku = cell_text(data.get("product_sku"))
@@ -84,7 +90,7 @@ class PromotionProcessor(BaseProcessor):
         if psku:
             product = Product.objects.filter(sku=psku).first()
 
-        promo_type = cell_text(data.get("promo_type")).lower() or Promotion.RESERVATION
+        promo_type = _PROMO_TYPES[cell_text(data.get("promo_type")).lower()]
 
         fields = {
             "title": title,

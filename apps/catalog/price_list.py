@@ -22,7 +22,8 @@ from django.utils.translation import gettext as _
 OWNER_PRICES_KEY = "prices_by_owner"
 
 _SIZE_RE = re.compile(r"^\s*(\d+(?:[.,]\d+)?)\s*(g|gr|kg|ml|l)?\.?\s*$", re.I)
-_UNCLEAR_SIZE = re.compile(r"\s*[1-9]\d{0,2}[.,]\d{3}(?!\d)")
+# «1.000 g» — тысяча или один. «2,500 kg» и «0,500 l» — обычная запись, они понятны.
+_UNCLEAR_SIZE = re.compile(r"\s*[1-9]\d{0,2}[.,]\d{3}\s*(?:(?:gr?|ml)\.?)?\s*$", re.I)
 _MAX_GRAMS = 10_000_000  # столбец content_amount — numeric(10, 3)
 # Синонимы действий: файл пишут руками на разных языках.
 _ACTIONS = {

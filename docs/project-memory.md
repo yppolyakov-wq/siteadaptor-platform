@@ -740,6 +740,8 @@ FB-33 стопка 20 (после выката, 2026-12-05):
 - apps/core/money.py — `parse_amount`, один разбор сумм во всех формах кабинета (D6.0b).
 - `apps/core/money.py` — разбор сумм из форм (`MoneyField`).
 - `apps/imports/processors/base.py::parse_count`, `count_errors`, `cell_text` (34e) — целые числа и текст ячейки в импорте CSV и Excel: непонятное число — ошибка строки в превью. Там же `i18n_lags` — перевод отстал от нового немецкого текста.
+- `apps/core/money.py::parse_cell_amount` (34g) — сумма из ячейки файла (импорт, прайс-лист, `update_prices`) поверх `parse_money`: «1.200» — ошибка, число Excel — всегда число. Рядом с `parse_count` — `parse_flag` (да/нет), `parse_moment` (дата), `length_errors`.
+- `apps/imports/tasks.py::PREVIEW_MARK` (34g) — метка сопоставления колонок: по ней ключи задач превью и запуска; обогнанное превью не пишет. `ImportJob.error_summary` — только код, подробности сбоя — в журнале.
 - `apps/core/money_contract.py` — одно чтение денег сделки (итог, оплачено, возвращено, ждём, проведено), карты состояний оплаты, `settle_payment`.
 - apps/core/nav_registry.py — единый реестр навигации кабинета (сайдбар, подпункты `sidebar_children`, палитра, подсветка, EXPECTED_UNLISTED-инвариант в apps/core/tests/test_x0_x7_locks.py).
 - `apps/core/nav_registry.py` — единый реестр навигации; `HUB_TABS` в `apps/core/templatetags/cabinet.py` — производная. (`apps/tenants/cabinet.py` — нет в коде.)

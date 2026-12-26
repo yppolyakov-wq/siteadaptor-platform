@@ -42723,3 +42723,7 @@ msgstr "Kaydetme her zamankinden uzun sürüyor. Lütfen listeyi kontrol edin: K
 #. FB-33 стопка 34 — 34g, сбой импорта
 msgid "Der Import wurde abgebrochen. Ein Teil der Zeilen ist vielleicht schon gespeichert. Bitte prüfen Sie Ihre Liste, bevor Sie die Datei erneut hochladen."
 msgstr "İçe aktarma yarıda kesildi. Satırların bir kısmı kaydedilmiş olabilir. Dosyayı yeniden yüklemeden önce lütfen listenizi kontrol edin."
+
+#. FB-33 стопка 34 — 34g, файл импорта не читается
+msgid "Die Datei lässt sich nicht lesen. Bitte speichern Sie sie in Excel als „CSV UTF-8“ oder als .xlsx und laden Sie sie erneut hoch."
+msgstr "Dosya okunamıyor. Lütfen Excel'de “CSV UTF-8” veya .xlsx olarak kaydedip yeniden yükleyin."

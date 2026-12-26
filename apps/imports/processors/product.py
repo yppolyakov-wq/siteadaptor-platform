@@ -159,7 +159,7 @@ class ProductProcessor(BaseProcessor):
             number = _parse_measure(data.get(key))
             if number is not None and 0 < number <= cap:
                 fields[key] = number
-        if str(data.get("bulky") or "").strip():
+        if data.get("bulky") not in (None, ""):  # `False` и 0 из Excel — это «нет», а не пусто
             fields["bulky"] = parse_flag(data.get("bulky"), default=False)
 
         if update_existing:
@@ -230,10 +230,25 @@ class ProductVariantProcessor(BaseProcessor):
             errors.append("parent product not found")
         if not any(cell_text(data.get(key)) for key in ("label", "size", "color")):
             errors.append("label or size/color is required")
+        else:
+            errors += self._label_errors(data)
         errors += amount_errors(data, "price")
         errors += amount_errors(data, "content_amount", **_CONTENT)
         errors += count_errors(data, _COUNTS) + flag_errors(data, "is_active")
         return errors + length_errors(data, _VARIANT_LENGTHS)
+
+    def _label_errors(self, data) -> list[str]:
+        """34g: строка нашла вариант по размеру и цвету, а название занято соседним — база
+        отказала бы (`variant_product_label_uniq`), и вся пачка осталась бы незаписанной."""
+        product = _find_parent_product(data)
+        axes = [cell_text(data.get(key)) for key in ("label", "size", "color")]
+        if product is None or not axes[0]:
+            return []
+        own = self._existing(product, *axes)
+        others = ProductVariant.objects.filter(product=product, label=axes[0])
+        if own is not None and others.exclude(pk=own.pk).exists():
+            return ["label is already used by another variant"]
+        return []
 
     def _existing(self, product, label, size, color):
         variant = None

@@ -45,6 +45,7 @@ S34_MSGIDS = (
     # 34g: быстрая акция — первая отправка не ответила; сбой импорта
     "Das Speichern dauert länger als sonst. Bitte prüfen Sie die Liste: Fehlt Ihre Aktion, senden Sie sie bitte noch einmal ab.",
     "Der Import wurde abgebrochen. Ein Teil der Zeilen ist vielleicht schon gespeichert. Bitte prüfen Sie Ihre Liste, bevor Sie die Datei erneut hochladen.",
+    "Die Datei lässt sich nicht lesen. Bitte speichern Sie sie in Excel als „CSV UTF-8“ oder als .xlsx und laden Sie sie erneut hoch.",
 )
 PLURALS = {
     LAGS: "Bei %(n)s Artikeln wurde der deutsche Text geändert, die Übersetzungen sind noch die alten.",

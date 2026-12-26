@@ -1,16 +1,18 @@
 """FB-33 34g: сбой импорта без трассировки на экране; повторное сопоставление колонок."""
 
 import logging
+from datetime import timedelta
 
 import pytest
 from django.contrib.auth import get_user_model
+from django.contrib.messages import get_messages
 from django.contrib.messages.middleware import MessageMiddleware
 from django.contrib.sessions.middleware import SessionMiddleware
 from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.template.loader import render_to_string
 from django.test import RequestFactory
-from django.utils import translation
+from django.utils import timezone, translation
 
 from apps.catalog.models import Product
 from apps.imports import tasks, views
@@ -46,14 +48,16 @@ def _drain(queue):
     return done
 
 
-def _request(view, job, data=None):
-    req = RequestFactory().post("/", data or {})
+def _request(view, job, data=None, method="post", seen=None):
+    req = getattr(RequestFactory(), method)("/", data or {})
     SessionMiddleware(lambda r: None).process_request(req)
     MessageMiddleware(lambda r: None).process_request(req)
     req.user = get_user_model().objects.get_or_create(username="chef")[0]
     req.tenant = None
     response = view(req, pk=job.pk)
     job.refresh_from_db()
+    if seen is not None:
+        seen.extend(str(m) for m in get_messages(req))
     return response
 
 
@@ -227,3 +231,61 @@ def test_an_old_traceback_in_the_base_is_not_shown():
     # удачный повтор после сбоя: прежний отказ не виден
     html = _card(ImportJob.objects.create(status="completed", error_summary=trace))
     assert "Traceback" not in html and "abgebrochen" not in html
+
+
+# --- ревью 34g -----------------------------------------------------------------------------
+
+
+def test_a_waiting_run_does_not_write_by_a_newer_mapping(queue):
+    """Запуск ждал в очереди, а колонки сопоставили заново и новое превью уже готово."""
+    job = _new_job()
+    _request(views.import_map, job, RIGHT)
+    _drain(queue)
+    _request(views.import_preview, job)
+    run = queue.pop()
+    _request(views.import_map, job, RIGHT)
+    _drain(queue)
+    task, kw = run
+    task(**kw)
+    job.refresh_from_db()
+    assert job.status == "previewed" and not Product.objects.exists()
+    _request(views.import_preview, job)
+    _drain(queue)
+    assert Product.objects.count() == 2
+
+
+def test_a_stuck_import_can_be_mapped_again(queue):
+    """Воркер убит посреди записи: «running» навсегда — не тупик."""
+    job = _new_job()
+    ImportJob.objects.filter(pk=job.pk).update(
+        status="running", updated_at=timezone.now() - timedelta(hours=1)
+    )
+    response = _request(views.import_map, job, RIGHT)
+    assert response.url.endswith("/preview/") and job.status == "mapped"
+
+
+def test_preview_page_of_a_broken_run_does_not_blame_the_check():
+    job = _new_job()
+    ImportJob.objects.filter(pk=job.pk).update(status="failed", error_summary="run_failed")
+    html = _request(views.import_preview, job, method="get").content.decode()
+    assert "Der Import wurde abgebrochen." in html and "Die Prüfung ist" not in html
+
+
+@pytest.mark.parametrize(
+    ("name", "body"),
+    [
+        ("p.csv", "Name;Preis\nBrötchen;1\n".encode("cp1252")),  # «CSV (Trennzeichen-getrennt)»
+        ("p.csv", "Name;Preis\nBrot;1\n".encode("utf-16")),
+        ("p.csv", b"Name;Preis\nBr\x00ot;1\n"),
+        ("p.xlsx", b"PK\x03\x04 kaputt"),
+        ("p.xlsx", b"Name;Preis\n"),
+    ],
+    ids=["ansi", "utf16", "nul", "broken-xlsx", "csv-as-xlsx"],
+)
+@pytest.mark.parametrize("method", ["get", "post"])
+def test_an_unreadable_file_is_explained_not_a_500(queue, name, body, method):
+    job = ImportJob.objects.create(status="uploaded", source_file=SimpleUploadedFile(name, body))
+    req_messages = []
+    response = _request(views.import_map, job, method=method, seen=req_messages)
+    assert response.status_code == 302 and response.url.endswith("/start/")
+    assert "CSV UTF-8" in req_messages[0] and not queue

@@ -43016,3 +43016,7 @@ msgstr "Сохранение идёт дольше обычного. Прове�
 #. FB-33 стопка 34 — 34g, сбой импорта
 msgid "Der Import wurde abgebrochen. Ein Teil der Zeilen ist vielleicht schon gespeichert. Bitte prüfen Sie Ihre Liste, bevor Sie die Datei erneut hochladen."
 msgstr "Импорт прервался. Часть строк, возможно, уже сохранена. Проверьте список, прежде чем загружать файл ещё раз."
+
+#. FB-33 стопка 34 — 34g, файл импорта не читается
+msgid "Die Datei lässt sich nicht lesen. Bitte speichern Sie sie in Excel als „CSV UTF-8“ oder als .xlsx und laden Sie sie erneut hoch."
+msgstr "Файл не читается. Сохраните его в Excel как «CSV UTF-8» или .xlsx и загрузите ещё раз."

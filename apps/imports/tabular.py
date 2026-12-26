@@ -4,8 +4,17 @@
 выбранный разделитель (delimiter_key), для Excel он игнорируется.
 """
 
+import csv
+from xml.etree.ElementTree import ParseError
+from zipfile import BadZipFile
+
+from openpyxl.utils.exceptions import InvalidFileException
+
 from . import csvutil, xlsxutil
-from .csvutil import apply_mapping  # noqa: F401 — реэкспорт для tasks.py
+from .csvutil import EXTRA_CELLS, apply_mapping  # noqa: F401 — реэкспорт для tasks.py
+
+# 34g: файл не читается: не UTF-8 (обычный «CSV» немецкого Excel), битый или переименованный.
+UNREADABLE = (ValueError, KeyError, csv.Error, BadZipFile, InvalidFileException, ParseError)
 
 EXCEL_SUFFIXES = (".xlsx", ".xlsm")
 CSV_SUFFIXES = (".csv",)

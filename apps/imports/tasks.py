@@ -7,7 +7,7 @@ schema_context(schema_name). Идемпотентность — через idemp
 
 import logging
 
-from django.db import transaction
+from django.db import DataError, IntegrityError, transaction
 from django_tenants.utils import schema_context
 
 from apps.core.jobs import idempotent_task
@@ -15,7 +15,7 @@ from apps.core.sale_locks import lock_for_sale
 
 from .models import ImportJob, ImportRow
 from .processors import get_processor
-from .tabular import apply_mapping, read_rows
+from .tabular import EXTRA_CELLS, apply_mapping, read_rows
 
 BATCH_SIZE = 500
 # 34e: пометка записанной строки (не ошибка, статус «ok»): немецкий текст изменён, а перевод
@@ -73,15 +73,29 @@ def _count_lagged(job) -> None:
     job.options = {**(job.options or {}), I18N_LAGGED: count}
 
 
+def _row_errors(processor, raw, data) -> list[str]:
+    if raw.get(EXTRA_CELLS):
+        return ["more cells than columns"]
+    return processor.validate(data)
+
+
 def _write_row(processor, row, job, *, update_existing, match_field) -> bool:
     """Записать строку. False — строка негодна сейчас, что бы ни говорило превью: оно могло
     быть посчитано до выката, а родитель варианта — удалён после него (34e)."""
     data = apply_mapping(row.raw, job.column_mapping)
-    errors = processor.validate(data)
+    errors = _row_errors(processor, row.raw, data)
     if errors:
         row.status, row.errors = "error", errors
         return False
-    obj = processor.create_or_update(data, update_existing=update_existing, match_field=match_field)
+    try:
+        with transaction.atomic():  # 34g: отказ базы — ошибка строки, а не всей пачки
+            obj = processor.create_or_update(
+                data, update_existing=update_existing, match_field=match_field
+            )
+    except (DataError, IntegrityError):
+        logger.exception("import %s: line %s refused by the database", job.pk, row.line_no)
+        row.status, row.errors = "error", ["row could not be saved"]
+        return False
     row.created_object_id = str(obj.pk)
     if getattr(obj, "import_i18n_lagged", False):
         row.errors = [I18N_LAGGED]
@@ -99,7 +113,7 @@ def _lock_batch(processor, batch, job, **how) -> None:
 
 
 def _preview_row(processor, job, line_no, raw) -> ImportRow:
-    errors = processor.validate(apply_mapping(raw, job.column_mapping))
+    errors = _row_errors(processor, raw, apply_mapping(raw, job.column_mapping))
     status = "error" if errors else "ok"
     return ImportRow(job=job, line_no=line_no, raw=raw, status=status, errors=errors)
 
@@ -148,15 +162,18 @@ def preview_import(dedupe_key=None, schema_name=None, job_id=None):
 
 
 @idempotent_task()
-def run_import(dedupe_key=None, schema_name=None, job_id=None):
-    """Запись валидных строк батчами (транзакция на батч)."""
+def run_import(dedupe_key=None, schema_name=None, job_id=None, mark=None):
+    """Запись валидных строк батчами (транзакция на батч).
+
+    `mark` — сопоставление, чьё превью владелец видел, нажимая «Run import» (34g)."""
     try:
         with schema_context(schema_name):
             with transaction.atomic():
                 job = ImportJob.objects.select_for_update().get(id=job_id)
-                if job.status == "mapped":  # 34g: колонки сопоставили заново, превью ещё нет
-                    logger.info("import %s: run dropped, no preview yet", job_id)
-                    return {"skipped": True, "reason": "no preview"}
+                seen = mark is None or (mark == _mark(job) and job.status == "previewed")
+                if job.status == "mapped" or not seen:  # колонки уже сопоставили заново
+                    logger.info("import %s: run dropped, preview changed", job_id)
+                    return {"skipped": True, "reason": "preview changed"}
                 job.status = "running"
                 job.processed_rows = 0
                 job.save(update_fields=["status", "processed_rows", "updated_at"])

@@ -133,7 +133,7 @@ def test_the_screens_keep_their_own_rules():
 
 FLAGS = [
     *((raw, True) for raw in ("1", "ja", "JA", " Ja ", "j", "yes", "y", "true", "TRUE", "wahr")),
-    *((raw, True) for raw in ("WAHR", "on", "x", "X", "aktiv", "да", "Да", "evet", "так")),
+    *((raw, True) for raw in ("WAHR", "on", "x", "X", "aktiv", "да", "Да", "evet", "так", "✓")),
     *((raw, True) for raw in (True, 1, 1.0)),
     *((raw, False) for raw in ("0", "nein", "NEIN", "n", "no", "false", "FALSCH", "off")),
     *((raw, False) for raw in ("inaktiv", "нет", "hayır", "HAYIR", "ні", False, 0, 0.0)),
@@ -311,7 +311,7 @@ def test_a_bad_variant_cell_is_an_error_of_its_row_only(field, raw, error):
         ("ends_at", "2026-02-30", "ends_at is not a valid date"),
         ("auto_confirm", "nö", "auto_confirm must be yes or no"),
         ("product_sku", "B-9", "product_sku not found"),
-        ("promo_type", "Rabatt", "promo_type must be reservation or discount"),
+        ("promo_type", "Gutschein", "promo_type must be reservation or discount"),
     ],
 )
 def test_a_bad_promotion_cell_is_an_error_of_its_row_only(field, raw, error):
@@ -423,3 +423,98 @@ def test_price_list_pack_with_a_thousands_dot(tea):
     for size, action in (("1.000 g", "nur"), ("2.000 g", ""), ("99999999 kg", "nur"), ("0", "nur")):
         with pytest.raises(price_list.PriceListError):
             price_list.check_row("HT1", size, "20", action)
+
+
+@pytest.mark.parametrize(("size", "label"), [("2,500 kg", "2,5 kg"), ("1.250 kg", "1,25 kg")])
+def test_price_list_kilograms_with_three_digits_are_clear(tea, size, label):
+    """Ревью 34g: три знака у веса в кг — обычная запись, раньше такие строки входили."""
+    ProductVariant.objects.create(product=tea, label=label, price=Decimal("1"))
+    price_list.apply_row("HT1", size, "20", "")
+    assert tea.variants.get(label=label).price == Decimal("20.00")
+
+
+def test_price_list_article_from_excel_with_a_float(tea):
+    Product.objects.filter(pk=tea.pk).update(sku="4711")
+    job = _job("price_list", ["sku", "size", "price"], [4711.0, 100.0, 5], kind="xlsx")
+    assert job.error_rows == 0, job.rows.get().errors
+
+
+# --- ревью 34g -----------------------------------------------------------------------------
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("raw", "value"), [("Reservierung", "reservation"), ("Rabatt", "discount"), ("", "reservation")]
+)
+def test_promotion_type_as_the_cabinet_names_it(raw, value):
+    _run(_job("promotion", ["title_de", "promo_type"], ["A", raw], match_field="title_de"))
+    assert Promotion.objects.get().promo_type == value
+
+
+@pytest.mark.django_db
+def test_a_decimal_comma_that_split_the_cell_is_an_error():
+    """«Brot,3,50» в файле с запятой: цена читалась как 3,00, а «50» молча терялось."""
+    job = ImportJob.objects.create(
+        status="mapped",
+        source_file=SimpleUploadedFile("p.csv", b"Name,Preis\nBrot,3,50\nEis,2.50,\nTee,1.20\n"),
+        column_mapping={"Name": "name_de", "Preis": "base_price"},
+        options={"delimiter": "comma"},
+    )
+    from apps.imports.tests.test_fb33_s34e_counts import _preview
+
+    job = _preview(job)
+    assert (job.ok_rows, job.error_rows) == (2, 1)  # пустой хвост — не ошибка
+    assert job.rows.get(line_no=1).errors == ["more cells than columns"]
+    job.rows.update(status="ok", errors=[])  # старое превью
+    _run(job)
+    assert sorted(p.name["de"] for p in Product.objects.all()) == ["Eis", "Tee"]
+
+
+@pytest.mark.django_db
+def test_a_variant_label_taken_by_another_variant_is_a_row_error():
+    p = _product()
+    for size in ("S", "M"):
+        ProductVariant.objects.create(product=p, label=size, size=size)
+    good = {"product_sku": "B-1", "label": "L", "size": "L"}
+    bad = {"product_sku": "B-1", "label": "M", "size": "S"}
+    assert _one_bad("product_variant", good, bad) == ["label is already used by another variant"]
+    assert sorted(p.variants.values_list("label", "size")) == [("L", "L"), ("M", "M"), ("S", "S")]
+
+
+@pytest.mark.django_db
+def test_a_row_the_base_refuses_does_not_take_the_batch_with_it(monkeypatch, caplog):
+    from django.db import connection
+
+    from apps.imports.processors.product import ProductProcessor
+
+    real = ProductProcessor.create_or_update
+
+    def write(self, data, **kw):
+        obj = real(self, data, **kw)
+        if data["sku"] == "B-1":
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT 'x'::integer")
+        return obj
+
+    monkeypatch.setattr(ProductProcessor, "create_or_update", write)
+    job = _run(_job("product", PRODUCT, ["B-1", "Brot", "1"], ["B-2", "Eis", "2"]))
+    assert (job.ok_rows, job.error_rows, job.processed_rows) == (1, 1, 1)
+    assert job.rows.get(line_no=1).errors == ["row could not be saved"]
+    assert [p.sku for p in Product.objects.all()] == ["B-2"]
+    assert any("line 1" in r.getMessage() for r in caplog.records)
+
+
+@pytest.mark.django_db
+def test_excel_false_clears_the_bulky_flag():
+    p = _product(bulky=True)
+    _run(_job("product", [*PRODUCT, "bulky"], ["B-1", "Brot", 1, False], kind="xlsx"))
+    p.refresh_from_db()
+    assert p.bulky is False
+
+
+@pytest.mark.django_db
+def test_the_export_apostrophe_is_not_counted_in_the_length():
+    """Артикул «-…» в 100 знаков выгрузка пишет с защитным апострофом — это не «слишком длинный»."""
+    sku = "-" + "5" * 99
+    job = _run(_job("product", PRODUCT, ["'" + sku, "Brot", "1"]))
+    assert job.error_rows == 0 and Product.objects.get().sku == sku

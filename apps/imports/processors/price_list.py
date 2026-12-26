@@ -7,13 +7,13 @@
 from apps.catalog import price_list
 from apps.catalog.models import Product
 
-from .base import BaseProcessor
+from .base import BaseProcessor, cell_text
 
 
 def _row(data: dict):
     return (
-        str(data.get("sku") or ""),
-        str(data.get("size") or ""),
+        cell_text(data.get("sku")),
+        cell_text(data.get("size")),
         data.get("price"),  # как есть: число Excel однозначно, текст «1.200» — нет (34g)
         str(data.get("action") or ""),
     )

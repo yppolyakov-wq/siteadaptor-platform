@@ -7,6 +7,9 @@
 import csv
 import io
 
+# 34g: ячейки правее последнего заголовка. «Brot,3,50» в файле с запятой: цена — «3», а «50» здесь.
+EXTRA_CELLS = "__extra__"
+
 # Поддерживаемые разделители (значение из формы → реальный символ).
 DELIMITERS = {
     "auto": None,
@@ -24,7 +27,10 @@ def _text(django_file) -> str:
     except (OSError, ValueError):
         pass
     raw = django_file.read()
-    return raw.decode("utf-8-sig") if isinstance(raw, bytes) else raw
+    text = raw.decode("utf-8-sig") if isinstance(raw, bytes) else raw
+    if "\x00" in text:  # 34g: UTF-16 или не текст; такой знак база не примет
+        raise ValueError("NUL in the file")
+    return text
 
 
 def detect_delimiter(django_file) -> str:
@@ -57,8 +63,11 @@ def read_headers(django_file, delimiter_key: str | None = None) -> list[str]:
 def read_rows(django_file, delimiter_key: str | None = None):
     """Стримить строки CSV как dict {header: value} (DictReader)."""
     delim = _resolve_delimiter(django_file, delimiter_key)
-    reader = csv.DictReader(io.StringIO(_text(django_file)), delimiter=delim)
+    reader = csv.DictReader(io.StringIO(_text(django_file)), delimiter=delim, restkey=EXTRA_CELLS)
     for row in reader:
+        # пустой хвост («a;b;;») — не ошибка; непустой скажет о себе в превью
+        if not any(cell.strip() for cell in row.get(EXTRA_CELLS, ())):
+            row.pop(EXTRA_CELLS, None)
         yield {(k.strip() if k else k): v for k, v in row.items()}
 
 

@@ -72,7 +72,7 @@ def count_errors(data: dict, limits: dict) -> list[str]:
 
 
 # 34g: языки кабинета; «x» — обычная отметка в таблице. `HAYIR`.lower() даёт «hayir».
-_TRUE = frozenset("1 true yes y ja j wahr on x aktiv active да evet так".split())
+_TRUE = frozenset("1 true yes y ja j wahr on x aktiv active да evet так ✓ ✔".split())
 _FALSE = frozenset(
     "0 false no n nein falsch off inaktiv inactive нет hayır hayir ні".split()  # i18n: ввод
 )
